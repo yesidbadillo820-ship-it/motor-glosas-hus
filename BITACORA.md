@@ -91,6 +91,62 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (2) — Empieza la mesa de pruebas, y algo que se guardaba a medias
+
+Vamos a probar el motor con glosas de verdad: leer el dictamen como si
+fuéramos la EPS y decidir si convence. Al ir a arrancar apareció un problema
+que había que tapar primero.
+
+**Lo que estaba mal.** Cuando usted marca una glosa como LEVANTADA, el motor
+lo anotaba en un solo lugar. Pero la plataforma pregunta lo mismo de dos
+formas distintas según la pantalla:
+
+| Sí se enteraban | No se enteraban |
+|---|---|
+| El precedente interno de la confianza | **La plata recuperada** |
+| El banco de argumentos ganadores de la IA | **El tablero de gerencia** (% de éxito) |
+| El conciliador | **El ranking de gestores** |
+| | La búsqueda de casos parecidos |
+
+O sea: usted podía marcar cien glosas levantadas y **la pantalla de plata
+recuperada seguía en cero**, sin que nada le avisara. Habría hecho el trabajo
+y la mitad no se registraba. Ya quedó arreglado: ahora se anota en los dos
+lados de una vez, por la pantalla y por el cambio de a montones.
+
+**Una cosa que el motor NO hace a propósito:** cuando usted levanta una glosa,
+no supone que la plata recuperada sea el valor objetado. Si no se le dice
+cuánto entró, la deja marcada y la pantalla de plata recuperada la lista como
+«levantada sin valor». Es preferible que le pregunte a que se invente cifras.
+
+**La herramienta nueva.** `tools/mesa_de_pruebas.py` es el ciclo completo:
+
+1. **Traer glosas para revisar** — salen las que más plata valen, con lo que
+   dijo la EPS, lo que contestó el motor, la confianza, qué modelo de IA la
+   redactó, y **si ese servicio tiene tarifa pactada cargada o no**.
+2. **Marcar el veredicto** — levantada o ratificada, con la razón. Queda
+   constancia de quién, cuándo y por qué.
+3. **Ver qué tarifas faltan** — de las glosas pendientes, cuáles tienen tarifa
+   cargada y cuáles no, ordenado por la plata que pesa cada código, y saca los
+   archivos listos para llenar el valor y subirlos.
+
+**Dos trampas del archivo de tarifas, encontradas probándolo contra el
+cargador de verdad del motor en vez de suponer que servía:**
+
+- El cargue le pone **la misma entidad a todo el archivo**. Si hubieran ido
+  COOSALUD y MUTUAL juntas, la tarifa de una quedaba guardada bajo el nombre
+  de la otra, y el motor habría defendido facturas con una tarifa ajena sin
+  que nada avisara. Por eso ahora sale **un archivo por entidad**.
+- El archivo lleva **una sola hoja**. Una segunda hoja con el valor *glosado*
+  también la leía el cargue, y la tomaba por el valor *pactado* — justo lo
+  contrario de lo que se quiere guardar.
+
+**Cómo se empieza, en el PC del motor:**
+
+    venv\Scripts\python.exe tools\mesa_de_pruebas.py --siguientes 5
+
+Eso saca las cinco primeras para pegar en el chat. Instrucciones completas en
+`tools/README_mesa_de_pruebas.md`.
+
 ### 14-09-2026 — Ya está el texto de COBERTURA: la HUS545379 queda lista
 
 El área dictó el texto para las glosas de **COBERTURA (CO4601)** y quedó fijo
@@ -14426,7 +14482,9 @@ de la que más cuesta a la que menos:
    HOY** (ver «lo ya hecho», 09-09 tarde). SURA, SALUD TOTAL, EMSSANAR, SAVIA
    y MUTUAL SER ya se pueden elegir por su nombre real.
 4. **⛔ EL CUELLO DE BOTELLA REAL — medido el 09-09-2026: 0 de 397 glosas
-   tienen veredicto.** No es «no se actualiza en todas»: es que **no se
+   tienen veredicto.** **14-09: ya hay con qué atacarlo** —
+   `tools/mesa_de_pruebas.py`, y se arregló que el veredicto se guardaba a
+   medias (ver la entrada del 14-09). Falta hacerlo, glosa por glosa. No es «no se actualiza en todas»: es que **no se
    actualiza en ninguna**. Las 397 están en «RESPONDIDA».
    **Es lo primero que hay que arreglar y no cuesta nada.** De ahí se alimentan DOS cosas a la vez: el
    «precedente interno» del puntaje de confianza, Y el banco de argumentos

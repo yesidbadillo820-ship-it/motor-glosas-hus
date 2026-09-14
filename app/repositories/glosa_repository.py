@@ -1,8 +1,43 @@
+from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from app.models.db import GlosaRecord
 from app.models.schemas import AnalyticsResult
+
+# Los cuatro estados en que la EPS ya dijo su última palabra. Son los mismos
+# que ya usan `diagnostico_calidad.py` y `scripts/diagnostico_calidad_ia.py`.
+ESTADOS_CON_VEREDICTO_EPS = frozenset({"LEVANTADA", "RATIFICADA", "ACEPTADA", "CONCILIADA"})
+
+
+def sellar_veredicto_eps(glosa: GlosaRecord, estado: str) -> None:
+    """Deja constancia del veredicto en los DOS campos, no en uno solo.
+
+    El motor está partido en dos mitades que preguntan lo mismo de distinta
+    forma. Unas leen `estado` (el precedente interno del puntaje de confianza,
+    el banco de argumentos ganadores, el conciliador). Otras leen
+    `decision_eps` y `fecha_decision_eps` (la plata recuperada, el tablero de
+    gerencia, el ranking de gestores, el modelo que predice ratificaciones,
+    la búsqueda de precedentes del RAG).
+
+    Marcar el veredicto solo escribía `estado`. O sea: el auditor marcaba cien
+    glosas como LEVANTADAS y la pantalla de plata recuperada seguía en cero,
+    sin que nada avisara. Esto escribe los dos de una vez.
+
+    La fecha se pone solo si no había: si la EPS decidió hace tres semanas y
+    se está registrando hoy, esa fecha es la del registro, pero si alguien ya
+    anotó la de verdad no se le pisa.
+
+    `valor_recuperado` NO se toca acá a propósito: `plata_recuperada.py` avisa
+    cuando una LEVANTADA no tiene valor, y suponer que es el objetado sería
+    inventarse plata que nadie confirmó.
+    """
+    estado_norm = (estado or "").strip().upper()
+    if estado_norm not in ESTADOS_CON_VEREDICTO_EPS:
+        return
+    glosa.decision_eps = estado_norm
+    if not getattr(glosa, "fecha_decision_eps", None):
+        glosa.fecha_decision_eps = datetime.now(timezone.utc)
 
 
 def buscar_duplicados_factura(
@@ -624,6 +659,9 @@ class GlosaRepository:
         glosa = self.obtener_por_id(glosa_id)
         if glosa:
             glosa.estado = nuevo_estado
+            # Si es un veredicto final de la EPS, queda en los dos campos:
+            # media plataforma lee `estado` y la otra media `decision_eps`.
+            sellar_veredicto_eps(glosa, nuevo_estado)
             if responsable:
                 glosa.responsable = responsable
             self.db.commit()

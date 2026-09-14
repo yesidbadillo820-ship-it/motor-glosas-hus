@@ -1,5 +1,56 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (2) — Mesa de pruebas, y el veredicto que se guardaba a medias
+
+**El defecto, encontrado al ir a empezar.** Marcar el veredicto de la EPS
+escribía `GlosaRecord.estado` y nada más. Pero el motor está partido en dos
+mitades que preguntan lo mismo de distinta forma:
+
+| Leen `estado` | Leen `decision_eps` / `fecha_decision_eps` |
+|---|---|
+| `confidence_scorer` (precedente interno) | `plata_recuperada` |
+| `few_shot_gold` (argumentos ganadores) | `dashboard_ejecutivo` (ranking y % ratificación) |
+| `conciliador_ia`, `ia_tools`, `asistente_maestro` | `usuarios` (productividad de gestores) |
+| | `rag_service` (búsqueda de precedentes) |
+| | `ml_ratificacion`, `detector_anomalias` |
+
+O sea: marcar cien glosas como LEVANTADAS dejaba la plata recuperada en cero,
+el tablero de gerencia en 0 % de éxito y el ranking de gestores vacío, **sin
+que nada avisara**. Síntoma silencioso: todo «funciona», los números no se
+mueven.
+
+**El arreglo.** `sellar_veredicto_eps()` en `app/repositories/glosa_repository.py`
+escribe los dos campos cuando el estado es uno de los cuatro veredictos
+finales (`LEVANTADA`, `RATIFICADA`, `ACEPTADA`, `CONCILIADA` — la misma
+constante que ya usaban los dos diagnósticos de calidad). Lo llaman
+`GlosaRepository.actualizar_estado` (el PATCH de una glosa) y
+`/glosas/bulk-actualizar-estado` (el de a muchas), que son las dos puertas.
+`fecha_decision_eps` solo se pone si no había: si alguien anotó la fecha real
+de la EPS, no se le pisa. `valor_recuperado` **no** se toca — `plata_recuperada`
+ya avisa cuando falta, y suponer que es el objetado sería inventarse plata.
+
+**`tools/mesa_de_pruebas.py` (nuevo).** El ciclo de trabajo: `--siguientes N`
+trae las glosas sin veredicto que más valen, con lo que dijo la EPS, lo que
+contestó el motor, la confianza, el modelo que la redactó y si el servicio
+tiene tarifa pactada; `--levantar` / `--ratificar` marcan el veredicto con
+constancia en la bitácora de auditoría; `--tarifas [--excel]` dice qué tarifas
+faltan y saca los archivos para cargarlas.
+
+**Dos trampas del archivo de tarifas, encontradas probándolo contra el lector
+real del motor (`parsear_excel_tarifas`), no suponiéndolo:**
+
+1. El cargue le pone **una sola EPS a todo el archivo**. Con las entidades
+   mezcladas, la tarifa de MUTUAL quedaba guardada bajo COOSALUD. → Un archivo
+   por entidad.
+2. Una segunda hoja con el valor **glosado** también la lee el cargue, y la
+   toma por el valor **pactado**. → Una sola hoja; lo que pesa cada código se
+   muestra en pantalla, no dentro del archivo que se sube.
+
+**Pruebas:** 17 en `tests/test_api/test_el_veredicto_queda_en_los_dos_campos.py`
+(verificadas reinyectando el defecto: **10 fallan**) y 25 en
+`tests/test_tools/test_mesa_de_pruebas.py`, incluida una que llena el archivo
+generado y lo pasa por el lector de verdad del motor.
+
 ## Sesión 14-sep-2026 — El texto de COBERTURA que dictó el área
 
 El área entregó el texto definitivo para las glosas **CO4601**. Reemplaza al
