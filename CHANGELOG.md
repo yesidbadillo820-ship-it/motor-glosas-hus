@@ -1,5 +1,338 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (7) — El tercer sitio que escribía el veredicto a medias
+
+Al completar los 30 veredictos pendientes sobre la base real, **ninguno** tenía
+rastro en la bitácora de auditoría. La causa: no los marcó una persona.
+
+**`texto_fijo_detector.py:270`** — cuando llega el documento de la EPS, el
+detector lo clasifica, aplica el texto canónico y pone
+`glosa.estado = clase["estado_sugerido"]`. Unas líneas más abajo pone también
+`fecha_decision_eps`… **pero no `decision_eps`**. Es el mismo defecto que se
+arregló esta mañana en el PATCH de una glosa y en el cambio masivo, en un
+tercer sitio que no se había mirado: 30 glosas RATIFICADAS por **$88.177.921**
+que la plata recuperada, el tablero de gerencia, el ranking de gestores y
+`ml_ratificacion` no veían.
+
+Ahora llama a `sellar_veredicto_eps()`, que sella solo los cuatro veredictos
+finales — `EXTEMPORANEA` pasa de largo, que es lo correcto: es una etapa del
+trámite, no una decisión de la entidad.
+
+**Y una corrección en el reporte del saneador.** Contaba «con rastro en la
+bitácora» y «sin rastro», pero le decía al auditor que las segundas *«quedan
+sin fecha»* — cuando muchas ya la traían puesta por este mismo detector.
+Contar una cosa y reportar otra es exactamente lo que pasó con la columna de
+tarifas. Ahora son tres cuentas separadas: fecha de la bitácora, fecha que ya
+traían, y sin fecha de ninguna parte.
+
+**Pruebas:** 3 en `test_texto_fijo_detector.py` (sella RATIFICADA; no sella
+EXTEMPORANEA; no pisa una glosa ya decidida) — verificadas quitando el sello:
+**falla**. Y 2 en `test_sanear_veredictos.py` para las tres cuentas de la fecha.
+
+## Sesión 14-sep-2026 (6) — La unificación iba en la dirección equivocada
+
+**El error.** Se preguntó «¿cuál nombre deja?» como si fuera una elección
+libre. No lo era: el código ya tenía la respuesta en dos lugares, y ninguno se
+miró antes de mover 311 glosas.
+
+1. **`recepcion_service.py:462`** — `("FAMISANAR", "FAMISANAR EPS")`. El
+   importador renombra a **«FAMISANAR EPS»** todo lo que llega del portal. El
+   comentario de arriba lo dice: la clave canónica es la de `CONTRATOS_HUS`
+   «para que la IA use los mismos nombres que conocen sus bloques de contexto
+   contractual».
+2. **`main.py:115`** — el motor **siembra** en cada arranque un
+   `ContratoRecord` por cada llave de `CONTRATOS_DEFAULT` que no encuentre, y
+   `"FAMISANAR EPS"` es una de ellas. El motor arranca cada ~5 minutos con el
+   auto-despliegue.
+
+Juntas: unificar hacia «FAMISANAR» se deshacía solo con el próximo lote, y
+además dejaba un contrato cascarón bajo el nombre canónico — o sea, la división
+volvía **con un contrato de menos**.
+
+**La guardia.** `nombres_canonicos()` lee las dos fuentes y `unificar()` se
+niega cuando el ORIGEN es canónico y el DESTINO no, diciendo el comando al
+revés. Cuando ninguno lo es —el caso de ADRES— no estorba.
+
+**El cascarón del sembrador.** `_es_contrato_recien_sembrado()` reconoce el
+contrato que crea `main.py:115`: texto igual al de `CONTRATOS_DEFAULT`, sin
+`pdf_path` y sin cláusulas. Ese no bloquea la unificación (se reemplaza por el
+del origen, que es el real); uno con PDF sí la bloquea, porque lo cargó el
+coordinador.
+
+**Pruebas:** el bloque de unificación se rehízo entero en la dirección
+correcta (43 en el archivo). Nuevas: la guardia rechaza la dirección mala y
+propone la buena; dos nombres no canónicos se unifican en cualquier sentido
+(ADRES); el cascarón no bloquea; uno con PDF sí.
+
+## Sesión 14-sep-2026 (5) — La columna «tarifa pactada» estaba mintiendo
+
+**El error.** `mesa_de_pruebas._tiene_tarifa` reimplementaba la búsqueda de
+tarifa con **la mitad** de la lógica del motor: solo el
+`TarifaContratadaRecord.eps.ilike('%eps%')`. El buscador real
+(`tarifa_lookup_service._buscar`) hace **dos pasadas**: esa, y una segunda por
+palabras significativas (`dictamen_stale._matchea_eps`), que es la que hace que
+una glosa de «FAMISANAR EPS» alcance las tarifas cargadas como «FAMISANAR».
+
+Comprobado ejecutando el matcher del motor: `_matchea_eps("FAMISANAR EPS",
+"FAMISANAR")` → **True**.
+
+**Qué produjo.** La mesa reportó «TARIFA PACTADA: NO» en cinco glosas de
+FAMISANAR donde el motor sí encuentra tarifa, y el plan de `--unificar` mostró
+«0 tarifas» para «FAMISANAR EPS» frente a 6.655 de «FAMISANAR» — una cifra que
+habría llevado a decidir la unificación por una razón que no existe.
+
+**El arreglo.** Ninguna de las dos herramientas calcula ya nada: preguntan.
+`_tiene_tarifa` delega en `tarifa_lookup_service._buscar`, y la columna TARIFAS
+del saneador cuenta con `_matchea_eps` sobre los nombres distintos de la tabla.
+Es la misma regla del repo que ya vale para los pesos (`tools/_dinero.py`): una
+sola implementación, no una copia a medias en cada herramienta.
+
+**Lo que sí sigue en pie para unificar**, y que no depende de las tarifas: el
+precedente interno (`confidence_scorer.py:82` → `GlosaRecord.eps == eps`), el
+banco de argumentos ganadores (`few_shot_gold.py:167`, `ilike` sin comodines =
+exacto) y **el contrato y las cláusulas** (`glosa_service.py:906`,
+`glosa_ia_prompts.py:343` → `== eps.upper()`). Los tres comparan el nombre
+exacto.
+
+**Pruebas:** 4 nuevas. La de la mesa reinyecta la mitad de la lógica y **falla**.
+
+## Sesión 14-sep-2026 (4) — Unificar el nombre de una EPS sin dejarla sin contrato
+
+El auditor decidió los nombres: `FAMISANAR` y `ADRES`. `sanear_veredictos.py`
+gana `--unificar "ORIGEN=>DESTINO"` (repetible), que **solo muestra el plan**
+hasta que se le pasa `--aplicar`.
+
+**La trampa que esto evita.** El contrato y las cláusulas se buscan por el
+nombre EXACTO de la entidad — `glosa_service.py:916` hace
+`ClausulaContrato.eps == eps.upper()`, y lo mismo `glosa_ia_prompts.py:343`.
+Renombrarle la EPS a 303 glosas sin llevarles el contrato las deja sin cláusula
+y sin tarifa pactada: justo lo que el motor necesita para argumentar, y justo
+lo que se le viene reclamando a los dictámenes. Por eso el comando mueve las
+dos cosas o no mueve ninguna, y se niega cuando los dos nombres tienen contrato
+o cláusulas propias.
+
+**El orden importa, y está probado.** `contratos.eps` es **llave primaria** y
+`clausulas_contrato.eps` es una **llave foránea que la base sí hace cumplir**
+(`PRAGMA foreign_keys=ON` en `database.py:25`). Renombrar el contrato en sitio
+falla con *FOREIGN KEY constraint failed*. El comando crea la fila nueva
+copiando **todas** las columnas (PDF y metadatos incluidos), mueve las
+cláusulas a ella y recién entonces borra la vieja.
+
+Las tarifas NO se mueven: se buscan por coincidencia parcial
+(`tarifa.eps ILIKE '%<eps>%'`), así que un nombre más corto alcanza más
+tarifas, nunca menos.
+
+**Una prueba que no probaba nada, corregida.** El fixture de
+`test_sanear_veredictos.py` creaba el SQLite en memoria sin los PRAGMAs del
+motor. Con el renombrado en sitio reinyectado, las 35 pruebas pasaban —
+mientras la base del hospital lo rechazaba. Ahora el fixture llama a
+`registrar_pragmas_sqlite()`, la misma función que usa producción (extraída en
+su día precisamente para poder probarla), y con el defecto reinyectado **falla**.
+
+**Pruebas:** 10 nuevas (35 en el archivo), la mayoría sobre lo que el comando
+debe **negarse** a hacer: unir cuando los dos lados tienen contrato, cuando los
+dos tienen cláusulas, o copiar el contrato a medias perdiendo el PDF.
+
+## Sesión 14-sep-2026 (3) — Los 62 veredictos que media plataforma no veía
+
+**Segunda corrección de la mesa (misma tarde, corrida real).** Faltaba una
+tercera familia sin analizar: `detector_pre_ia` — la regla del coordinador
+aparta las glosas de más de $2M para verificación manual antes de pasarlas por
+IA, y su dictamen dice «pendiente de análisis con IA». Tres de las cinco
+primeras eran de esas. Ahora se filtra por `MODELOS_SIN_ANALIZAR` **y** por
+`AVISOS_SIN_ANALIZAR` sobre el texto, para que un cuarto marcador con otro
+nombre de modelo siga quedando fuera.
+
+**Corrección de criterio en `sanear_veredictos.py`.** `SUBSIDIADO` y
+`CONTRIBUTIVO` estaban en `_RUIDO`, o sea que la herramienta proponía unificar
+«ALIANZA … SUBSIDIADO» con «ALIANZA … CONTRIBUTIVO». Son contratos distintos,
+con tarifas que pueden diferir y plata que no se mezcla. Ahora el informe tiene
+dos secciones: los nombres a unificar (mismo contrato escrito distinto) y, por
+separado y sin proponer nada, el mismo pagador en dos regímenes.
+
+
+**Corrección de la propia mesa, encontrada en su primera corrida real.** El
+filtro era «que tenga dictamen», y el aviso de importación (*«Glosa importada
+desde recepción · Pendiente de análisis»*) también vive en ese campo. Resultado:
+de las 3.028 glosas, las cinco de mayor valor que trajo eran tres sin analizar
+(`modelo_ia='importacion_recepcion'`) y dos de plantilla (`texto_fijo`).
+Ahora se excluyen ambas por defecto, con `--incluir-sin-analizar` y
+`--incluir-texto-fijo` para pedirlas a propósito. Además el texto sale sin el
+HTML de presentación (`sin_html`) y los renglones que el portal repite por
+unidad del servicio se colapsan indicando cuántas veces venían
+(`sin_repeticiones`) — presentación, el dato guardado no se toca.
+
+
+El diagnóstico sobre la base real del hospital (3.028 glosas) dejó ver dos
+cosas que el arreglo del veredicto no cubría.
+
+**1. Los veredictos de antes.** Hay 62 glosas con veredicto final de la EPS
+(32 LEVANTADA, 30 RATIFICADA) marcadas cuando el motor lo anotaba en un solo
+campo. El arreglo de la sesión anterior vale de ahí en adelante; esas 62
+siguen invisibles para `plata_recuperada`, `dashboard_ejecutivo`, `usuarios`,
+`rag_service`, `ml_ratificacion` y `detector_anomalias`.
+
+`tools/sanear_veredictos.py` (nuevo) las completa. La fecha sale de la
+**bitácora de auditoría** (`AuditLogRecord` con `campo='estado'` y
+`valor_nuevo` igual al estado actual, la más reciente): no es cuándo decidió
+la EPS, es cuándo se registró, que es lo más cerca de la verdad sin
+inventarla. Donde no hay rastro, la fecha **queda en blanco a propósito** —
+ponerle la de hoy diría que la EPS decidió hoy, y la de creación que decidió
+antes de que le contestáramos. Por eso el saneo no usa la fecha que pone
+`sellar_veredicto_eps` (correcta al marcar hoy, mentira al completar lo de
+antes): llama al sello por la decisión de qué estados cuentan, y la fecha la
+pone él.
+
+**2. La misma entidad con dos nombres.** `FAMISANAR EPS` (303 glosas) y
+`FAMISANAR` (83); `ADRES-ACCIDENTES DE TRANSITO` (72) y `ADRES ACCIDENTES DE
+TRANSITO` (9), que difieren en un guion. No es cosmético:
+`confidence_scorer.py:82` compara `GlosaRecord.eps == eps` —exacto— y
+`few_shot_gold.py:167` usa `ilike` sin comodines, que es lo mismo. Una glosa
+escrita de una forma **no encuentra los casos ganados escritos de la otra**. Y
+la búsqueda de tarifa pactada hace `tarifa.eps ILIKE '%<eps de la glosa>%'`,
+así que una glosa de «FAMISANAR EPS» tampoco alcanza una tarifa cargada como
+«FAMISANAR».
+
+La herramienta lo **informa y no lo toca**: agrupa por nombre normalizado (sin
+tildes, sin signos, sin las palabras de razón social ni las letras sueltas de
+«E.P.S.»/«S.A.S.», sin el régimen) y dice cuántos casos ganados quedan fuera
+del alcance del nombre principal. Cuál nombre es el bueno lo decide el área.
+
+**Pruebas:** 24 en `tests/test_tools/test_sanear_veredictos.py`, la mayoría
+sobre lo que la herramienta NO debe hacer: inventarse una fecha, robarle la de
+otra glosa, sellar estados que no son veredicto (EXTEMPORANEA,
+REQUIERE_SOPORTES), suponer la plata recuperada, o juntar dos pagadores
+distintos (AXA SOAT UVB y AXA SOAT UVT siguen separados).
+
+## Sesión 14-sep-2026 (2) — Mesa de pruebas, y el veredicto que se guardaba a medias
+
+**El defecto, encontrado al ir a empezar.** Marcar el veredicto de la EPS
+escribía `GlosaRecord.estado` y nada más. Pero el motor está partido en dos
+mitades que preguntan lo mismo de distinta forma:
+
+| Leen `estado` | Leen `decision_eps` / `fecha_decision_eps` |
+|---|---|
+| `confidence_scorer` (precedente interno) | `plata_recuperada` |
+| `few_shot_gold` (argumentos ganadores) | `dashboard_ejecutivo` (ranking y % ratificación) |
+| `conciliador_ia`, `ia_tools`, `asistente_maestro` | `usuarios` (productividad de gestores) |
+| | `rag_service` (búsqueda de precedentes) |
+| | `ml_ratificacion`, `detector_anomalias` |
+
+O sea: marcar cien glosas como LEVANTADAS dejaba la plata recuperada en cero,
+el tablero de gerencia en 0 % de éxito y el ranking de gestores vacío, **sin
+que nada avisara**. Síntoma silencioso: todo «funciona», los números no se
+mueven.
+
+**El arreglo.** `sellar_veredicto_eps()` en `app/repositories/glosa_repository.py`
+escribe los dos campos cuando el estado es uno de los cuatro veredictos
+finales (`LEVANTADA`, `RATIFICADA`, `ACEPTADA`, `CONCILIADA` — la misma
+constante que ya usaban los dos diagnósticos de calidad). Lo llaman
+`GlosaRepository.actualizar_estado` (el PATCH de una glosa) y
+`/glosas/bulk-actualizar-estado` (el de a muchas), que son las dos puertas.
+`fecha_decision_eps` solo se pone si no había: si alguien anotó la fecha real
+de la EPS, no se le pisa. `valor_recuperado` **no** se toca — `plata_recuperada`
+ya avisa cuando falta, y suponer que es el objetado sería inventarse plata.
+
+**`tools/mesa_de_pruebas.py` (nuevo).** El ciclo de trabajo: `--siguientes N`
+trae las glosas sin veredicto que más valen, con lo que dijo la EPS, lo que
+contestó el motor, la confianza, el modelo que la redactó y si el servicio
+tiene tarifa pactada; `--levantar` / `--ratificar` marcan el veredicto con
+constancia en la bitácora de auditoría; `--tarifas [--excel]` dice qué tarifas
+faltan y saca los archivos para cargarlas.
+
+**Dos trampas del archivo de tarifas, encontradas probándolo contra el lector
+real del motor (`parsear_excel_tarifas`), no suponiéndolo:**
+
+1. El cargue le pone **una sola EPS a todo el archivo**. Con las entidades
+   mezcladas, la tarifa de MUTUAL quedaba guardada bajo COOSALUD. → Un archivo
+   por entidad.
+2. Una segunda hoja con el valor **glosado** también la lee el cargue, y la
+   toma por el valor **pactado**. → Una sola hoja; lo que pesa cada código se
+   muestra en pantalla, no dentro del archivo que se sube.
+
+**Pruebas:** 17 en `tests/test_api/test_el_veredicto_queda_en_los_dos_campos.py`
+(verificadas reinyectando el defecto: **10 fallan**) y 25 en
+`tests/test_tools/test_mesa_de_pruebas.py`, incluida una que llena el archivo
+generado y lo pasa por el lector de verdad del motor.
+
+## Sesión 14-sep-2026 — El texto de COBERTURA que dictó el área
+
+El área entregó el texto definitivo para las glosas **CO4601**. Reemplaza al
+provisional en `tools/consolidar_coosalud.py` (`OBS_POR_TIPO["COBERTURA"]`),
+que es la única copia: `tools/respuesta_tramites_dgh.py` importa ese mismo
+diccionario, así que el portal de COOSALUD y el archivo de TRÁMITES de DGH
+salen con el mismo escrito.
+
+**Qué cambió en el argumento:** el provisional atacaba la glosa alegando que
+se apoyaba en la Resolución 3047 de 2008, derogada. El del área no discute la
+norma: se para en el **contrato** (objeto, alcance y condiciones de los
+contratos 68001S00060339-24 y 68001C00060340-24) y en la **liquidación**
+(tarifa SOAT vigente SMLV − 20 % y/o tarifa institucional por resolución
+interna). Conserva el cierre de aceptación tácita del art. 57 de la Ley
+1438/2011 con el Decreto 441 de 2022.
+
+**Transcrito sin retoques y verificado carácter por carácter** (879) contra lo
+que dictó el área — el escrito lo firma el hospital y lo lee la EPS.
+
+**Anotado en el código, no corregido:** el texto de TARIFAS dice «SMLV menos
+el 15 %» y este dice «SMLV − 20 %». Así los entregó el área; emparejarlos por
+cuenta propia sería inventar. Hay una prueba que deja constancia de que la
+diferencia es deliberada, para que nadie la «arregle» a ojo.
+
+**Pruebas:** 4 nuevas en `tests/test_tools/test_coosalud_copago_sin_base_dgh.py`
+(el texto dice lo que dictó el área; ya no discute sobre la resolución
+derogada; COBERTURA no se queda sin texto en el bot de trámites —si se
+quedara, la factura entera saldría del cargue como si la respondieran las
+doctoras—; y la diferencia de descuento es a propósito). Verificadas
+reinyectando el texto viejo: **3 de las 4 fallan**.
+
+## Sesión 11-sep-2026 (7) — La contraseña inicial deja de servir para todo
+
+Auditoría externa recibida y **verificada contra el código antes de actuar**.
+Los hallazgos de seguridad se confirmaron uno por uno; el titular de «596
+rutas muertas» no (7 de 8 muestreadas sí se referencian; su método excluyó
+`tests/`), y la afirmación de que el login vive en `/auth/login` es falsa
+(está en `/token`, `auth_router.py:21`). El parche adjunto **no se aplicó**:
+en un sistema con datos clínicos cada cambio se escribe y se prueba acá.
+
+**La cadena de tres eslabones, verificada:**
+1. `scripts/generar_excel_usuarios.py:136` con la clave derivada del correo.
+2. `docs/usuarios_motor_glosas.xlsx` (29 usuarios + la regla en la hoja) en el
+   repositorio desde la PR #303.
+3. `app/api/deps.py` **no mencionaba** `must_change_password` (22 menciones en
+   `app/`, ninguna en el punto donde se autoriza).
+
+- **`app/api/deps.py`** — `get_usuario_actual()` recibe el `Request` y llama a
+  `_con_clave_temporal_solo_puede_cambiarla()`: con la marca puesta, todo
+  responde **428 Precondition Required** salvo `RUTAS_CON_CLAVE_TEMPORAL`
+  (cambiar-password, logout, `/usuarios/yo`, `/sistema/version`, `/health`).
+  `request=None` (llamadas internas y tests legacy) no corta nada.
+- **`scripts/generar_excel_usuarios.py`** — `_clave_inicial_al_azar()` con
+  `secrets`, 14 caracteres, garantía de letra+número+símbolo y sin
+  `l/I/1/O/0` (estas claves se dictan por teléfono). Corregido también el
+  texto de la hoja, que enseñaba la regla vieja.
+- **`.gitignore` + `git rm --cached`** — el Excel sale del control de
+  versiones; queda la regla y un comodín `*credenciales*.xlsx`.
+- **`tools/revisar_claves_iniciales.py`** (nuevo) — el arreglo no cubre a los
+  usuarios que YA existían y perdieron la marca. Compara con
+  `verify_password` la clave de la regla vieja contra el hash guardado y
+  reporta quién sigue en riesgo. Sin `--marcar` **no escribe nada**; con
+  `--marcar` solo pone `must_change_password=1` (nunca toca `password_hash`).
+- **Pruebas** — `tests/test_api/test_la_clave_inicial_no_sirve_para_todo.py`
+  (14, contra la app real con `TestClient`: 5 rutas bloqueadas, el que ya
+  cambió no se entera, y **nadie queda encerrado** —puede cambiar, salir y
+  verse—) y `tests/test_tools/test_revisar_claves_iniciales.py` (6, una lee
+  el AST y falla si la herramienta llegara a escribir `password_hash`).
+  Verificado reinyectando el defecto: 6 pruebas caen.
+  Suite completa: **12.845 en verde**.
+
+**Pendiente, NO hecho, requiere decisión:** reescribir el historial de git
+para borrar el Excel de los commits viejos (rompe los clones de todos), CSP
+con nonce (obliga a sacar 523 `onclick=` inline), cookie HttpOnly en vez de
+`localStorage`, bloqueo por intentos fallidos, y la actualización de las
+dependencias con CVE.
+
+
 ## Sesión 11-sep-2026 (6) — Los pings de IA de Diagnóstico, de 25 s a 6 s
 
 Tercera medición con el cronómetro, una hora de uso real (3.348 peticiones):

@@ -94,7 +94,10 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      (`xx`, `XXXX-XX-XX`) en vez de dar por buena una respuesta a medio llenar.
    - Los textos se editan al inicio de `consolidar_coosalud.py`
      (constantes `OBS_POR_TIPO`, `PLANTILLA_OBS_EXTEMPORANEA`, `DESC_RTA_*`).
-     Última actualización del área: **07-09-2026**.
+     Última actualización del área: **14-09-2026** (texto de COBERTURA).
+   - **Los textos son del área, no del programador.** Cada uno va firmado a
+     nombre del hospital ante la EPS, así que no se reescriben «para que suenen
+     mejor»: hay pruebas que los fijan palabra por palabra.
 
    - El `OBJECIONES.xlsx` queda con **una sola hoja** (como la guía), ya limpio
      para el cargue. Lo que DGH rechazaría se deja **FUERA** y se guarda en un

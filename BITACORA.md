@@ -136,6 +136,460 @@ encontró el renglón (casi siempre por el valor) pero dejó la alerta, y en los
 37 sin cruce prefirió la celda vacía antes que adivinar.
 
 
+### 14-09-2026 (9) — De dónde salían los 30 veredictos invisibles
+
+Se completaron los **30 veredictos a medias** ($88.177.921). Y al hacerlo saltó
+algo: **ninguno de los 30 tenía firma en la bitácora de auditoría.**
+
+**Por qué:** no los marcó una persona. Cuando llega el documento de la EPS
+ratificando, el motor lo reconoce solo, aplica el texto canónico y anota la
+glosa como RATIFICADA. Es legítimo —la EPS sí ratificó— solo que la firma es de
+la máquina.
+
+**Lo que estaba mal ahí:** ese reconocimiento automático escribía el estado y
+la fecha, **pero no el veredicto**. Es el mismo hueco que tapé esta mañana en
+las dos pantallas, en un tercer sitio que no había mirado. Por eso las 30
+estaban invisibles, y por eso mañana habrían aparecido otras nuevas. **Ya quedó
+tapado en el origen.**
+
+**Y me corrijo otra vez, en chiquito:** la herramienta le dijo «30 quedan sin
+fecha», y eso no era exacto. Contaba «sin rastro en la bitácora», pero varias
+sí traían fecha —se la había puesto ese mismo reconocimiento automático—.
+Ahora el reporte separa las tres cosas: las que tienen fecha de la bitácora,
+las que ya la traían, y las que de verdad no tienen ninguna.
+
+**Cómo queda el marcador del motor:** 32 levantadas y 37 ratificadas con
+veredicto completo. Todavía es poco sobre 3.028 glosas, pero ya no es cero, y
+sobre todo: **lo que se marque de aquí en adelante se registra entero**, venga
+de una persona o del reconocimiento automático.
+
+### 14-09-2026 (8) — Unifiqué los nombres al revés, y hay que devolverlo
+
+Segundo error mío de la tarde, y este sí cambió datos. Lo cuento completo.
+
+**Qué pasó.** Le pregunté «¿cuál nombre deja?» como si fuera una decisión
+libre suya. **No lo era: el motor ya tenía la respuesta escrita en dos
+lugares**, y yo no los miré antes de mover 311 glosas.
+
+- **El importador** renombra a **«FAMISANAR EPS»** todo lo que llega del
+  portal. O sea que el próximo lote habría vuelto a crear glosas con el nombre
+  viejo.
+- **El motor siembra el contrato** de «FAMISANAR EPS» cada vez que arranca y no
+  lo encuentra. Y arranca cada cinco minutos.
+
+Juntas, las dos cosas iban a deshacer la unificación solas — y peor: habrían
+dejado un contrato vacío bajo el nombre bueno. La división volvía **con un
+contrato de menos**.
+
+**Qué se hizo — RESUELTO el mismo 14-09.** Se devolvió con una línea:
+
+    venv\Scripts\python.exe tools\sanear_veredictos.py ^
+        --unificar "FAMISANAR=>FAMISANAR EPS" --aplicar
+
+Las 394 glosas, el contrato **con su PDF** y las 4 cláusulas quedaron bajo
+«FAMISANAR EPS». No se perdió nada: el trabajo de juntarlas quedó hecho, y
+ahora bajo el nombre que el importador y el sembrador sí usan, así que no se
+va a volver a partir sola.
+
+**Para que no vuelva a pasar.** La herramienta ahora **se niega** a unificar
+hacia un nombre que el motor no usa, y dice cuál es el comando al revés. Y
+reconoce el contrato cascarón que siembra el arranque, para que no bloquee la
+unificación de verdad.
+
+**Lo de ADRES también quedó hecho.** Ninguno de sus dos nombres es de los que
+el motor produce, así que ahí sí era elección libre: se dejó el que tiene más
+glosas. Las 9 de «ADRES ACCIDENTES DE TRANSITO» pasaron a
+«ADRES-ACCIDENTES DE TRANSITO», y las 81 quedaron juntas
+($296.725.547).
+
+**Que ADRES salga sin contrato y sin tarifas es correcto, no es un hueco:** las
+reclamaciones de accidentes de tránsito no van por contrato bilateral sino por
+el manual tarifario SOAT, que el motor tiene en otro catálogo.
+
+**Estado al cierre del día:**
+
+| Entidad | Glosas | Bajo un solo nombre |
+|---|---|---|
+| FAMISANAR EPS | 394 | sí, con contrato y 4 cláusulas |
+| ADRES-ACCIDENTES DE TRANSITO | 81 | sí |
+
+### 14-09-2026 (7) — Me equivoqué con la columna de «tarifa pactada»
+
+Corrijo algo que le dije hoy y que estaba mal.
+
+**Lo que le reporté:** que cinco glosas de FAMISANAR no tenían tarifa pactada,
+y que las 311 de «FAMISANAR EPS» no alcanzaban ninguna de las 6.655 tarifas
+cargadas.
+
+**La verdad:** el motor **sí las encuentra**. Cuando busca la tarifa hace dos
+intentos, no uno: primero por el nombre tal cual, y si falla, comparando las
+palabras del nombre. Con el segundo, «FAMISANAR EPS» alcanza perfectamente las
+tarifas guardadas como «FAMISANAR». Lo comprobé ejecutando el propio buscador
+del motor.
+
+**Por qué me equivoqué:** mi herramienta hacía la búsqueda por su cuenta, y
+solo copió el primer intento. Con media regla, la columna decía «NO» donde el
+motor dice «sí».
+
+**Corregido, y de la forma correcta:** las herramientas ya no calculan nada —
+le preguntan al buscador del motor. Es la misma lección de los pesos: una sola
+implementación de cada regla, no una copia a medias en cada herramienta.
+
+**Qué cambia de lo que veníamos hablando:**
+
+- **De las tarifas, nada que arreglar.** Ese frente estaba bien y yo lo
+  reporté mal.
+- **Unificar los nombres sigue valiendo la pena**, pero por las otras tres
+  razones, que sí comparan el nombre exacto: el precedente interno, el banco de
+  argumentos ganadores, y **el contrato con sus cláusulas**. Eso último es lo
+  concreto: las 83 glosas que hoy están como «FAMISANAR» no tienen contrato ni
+  cláusulas, y las 311 de «FAMISANAR EPS» sí. Unificarlas se lo da a las 83.
+
+### 14-09-2026 (6) — Las siete ratificadas, y unificar los nombres sin romper nada
+
+**Las siete glosas de la mesa quedaron RATIFICADAS.** Es el primer dato real
+que el motor tiene de su propio trabajo: 32 levantadas y ahora 37 ratificadas.
+
+**Y se decidió el nombre de las entidades partidas en dos:** queda `FAMISANAR`
+(no «FAMISANAR EPS») y queda `ADRES`.
+
+**Lo que encontré al ir a hacerlo, y que habría roto 303 glosas.** El motor
+busca el contrato y sus cláusulas por el nombre **exacto** de la entidad. Si
+uno le cambia el nombre a las glosas y no le lleva el contrato detrás, esas
+glosas se quedan **sin cláusula y sin tarifa pactada** — que es precisamente lo
+que le venimos reclamando a los dictámenes: que argumentan sin el contrato en
+la mano.
+
+Así que el comando nuevo mueve las dos cosas juntas, o no mueve ninguna. Y se
+niega a hacerlo cuando los dos nombres tienen contrato propio o cláusulas
+propias, porque ahí ya no es un nombre mal escrito: son dos contratos, y cuál
+queda lo decide el área.
+
+**Cómo se usa (primero muestra el plan, no cambia nada):**
+
+    venv\Scripts\python.exe tools\sanear_veredictos.py ^
+        --unificar "FAMISANAR EPS=>FAMISANAR"
+
+Para hacerlo de verdad se agrega `--aplicar`. Queda constancia glosa por glosa
+en la bitácora de auditoría, con el nombre viejo y el nuevo.
+
+**Una prueba mía que no probaba nada.** Volví a meter el error a propósito —
+renombrar el contrato en sitio— y las 35 pruebas pasaron tan campantes, aunque
+la base del hospital lo rechaza. Resulta que la base de prueba no hacía cumplir
+las reglas de integridad y la de verdad sí. Corregido: ahora la de prueba
+arranca con la misma configuración del motor, y con el error metido **sí
+falla**. Sin eso, yo le habría dicho que estaba probado y no lo estaba.
+
+### 14-09-2026 (5) — La mesa encontró lo que tenía que encontrar
+
+Primera tanda de glosas reales revisadas. **El motor tiene defectos serios en
+los escritos, y son de los que la EPS usa para ratificar.** Están listados en
+el chat de hoy; acá queda lo esencial.
+
+**Lo peor: el motor afirma tener documentos que NO tiene.** En la glosa de
+Sanidad Militar (HUS0000541440, $55.985.100), la entidad objeta *«no se
+evidencia factura de compra y cotización avalada por Sanidad Militar»*. El
+escrito contesta que *«los documentos de compra y cotización requeridos están
+integrados en los soportes entregados»* y enumera factura electrónica, CUV,
+RIPS e historia clínica — que **no son** ni una factura de compra ni una
+cotización avalada. Es exactamente lo que sigue pendiente de conseguir.
+
+**Dos escritos le hablan a la entidad equivocada.** Uno registrado a FAMISANAR
+sale dirigido a COMPENSAR, y otro a NUEVA EPS. El motor lo avisa arriba del
+escrito, pero el texto queda así. Ya sabemos cómo termina eso: nombrar a otro
+pagador es regalarle la glosa.
+
+**Un escrito se contradice con lo que el propio motor tiene cargado**, y el
+motor mismo lo dice al final del dictamen: argumenta «SOAT pleno» cuando lo
+pactado es «SOAT UVB −5 %», y le exige a la entidad probar una tarifa que el
+hospital ya tiene cargada y que sale impresa en el mismo documento.
+
+**Y hay errores de bulto**: pedir el levantamiento de «la glosa
+S‑13‑1‑03‑1‑04958» (que es el número del CONTRATO, no de la glosa); nombrar
+«atención de urgencias» donde el servicio es una cesárea; citar contra
+nosotros una cláusula que dice que la decisión «no será objeto de rebatimiento
+alguno»; y frases que se cortan a la mitad («liquidado bajo esquema SOAT,
+sobre, interpuesta por…»).
+
+**Dos correcciones más a mis propias herramientas:**
+
+1. **La mesa seguía trayendo glosas sin analizar.** Faltaba una tercera
+   familia: las que el detector aparta por alta cuantía (más de $2M se
+   verifican a mano antes de pasarlas por IA). Tres de las cinco primeras eran
+   de esas. Ahora se filtra por el modelo Y por el texto del dictamen, que dice
+   «pendiente de análisis».
+2. **Yo había juntado subsidiado y contributivo como si fueran la misma
+   entidad.** Error de criterio mío: son contratos distintos, con tarifas que
+   pueden diferir y plata que no se mezcla. Ahora se listan aparte, como
+   información, y el programa NO propone unirlos.
+
+### 14-09-2026 (4) — La mesa mandaba a juzgar respuestas que nadie había escrito
+
+Primera corrida de la mesa de pruebas sobre la base real, y salió mal — pero
+mal de la forma útil: se vio de una.
+
+Las cinco glosas que trajo eran las cinco que más plata valían ($151, $147,
+$114, $97 y $97 millones), y **ninguna servía para probar el motor**:
+
+- **Tres nunca las analizó nadie.** Entraron por importación y su «dictamen»
+  decía *«Glosa importada desde recepción · Pendiente de análisis y respuesta
+  por el gestor asignado»*. Eso es un aviso de que falta trabajarlas.
+- **Dos eran la plantilla de extemporaneidad.** Texto fijo, correcto, pero no
+  lo escribió ninguna inteligencia artificial.
+
+O sea que le pedí al auditor que juzgara respuestas que nadie había redactado.
+El filtro que puse era «que tenga dictamen», y el aviso de importación TAMBIÉN
+es un texto guardado en esa casilla.
+
+**Corregido:** ahora solo salen las glosas que el motor analizó de verdad. Las
+otras dos familias se pueden pedir a propósito con `--incluir-texto-fijo` y
+`--incluir-sin-analizar`, por si algún día se quieren revisar.
+
+**Y de paso, dos cosas para que se pueda leer:**
+
+- El dictamen sale **sin las etiquetas** con que se pinta en pantalla. Antes
+  llegaba con todo el `<div style="background:#fee2e2...">` encima, tapando el
+  argumento, que es justo lo que hay que juzgar.
+- **El renglón que el portal repite** una vez por cada unidad del servicio se
+  muestra **una sola vez**, diciendo cuántas veces venía. En una de esas
+  glosas el mismo texto de $94.695 venía cinco veces seguidas, y en otra once.
+
+### 14-09-2026 (3) — El diagnóstico sobre la base de verdad: lo que dijo
+
+Se corrió el diagnóstico sobre las **3.028 glosas** del motor. Tres cosas que
+conviene tener claras.
+
+**1. La confianza de 78,7 no es la de la IA.** De las 1.999 glosas con
+puntaje, **1.486 las escribió «texto_fijo»** — o sea, texto que no redactó
+ninguna inteligencia artificial: la extemporaneidad, los textos del área. Su
+82,4 mide qué tan completo quedó un formato, no qué tan bien argumenta nadie.
+**La cifra de la IA de verdad es 68,0**, sobre 513 glosas. Y hay **1.029
+glosas sin puntaje del todo**.
+
+**2. La pregunta del modelo sigue sin respuesta, y no por falta de datos.**
+Cero llamadas a Anthropic registradas. Groq tiene 513 glosas a 68 puntos y
+Claude no tiene ninguna: no hay con qué comparar. Un lote de 20 o 30 glosas
+analizadas con el otro modelo lo resuelve, y el costo real en dólares queda
+anotado solo.
+
+**3. Las tarifas ya no son el problema que eran.** 19.051 filas cargadas. El
+frente que en agosto estaba vacío, hoy está poblado.
+
+**Lo que encontré revisándolo, y ya tiene herramienta:**
+
+**62 veredictos que media plataforma no ve.** Hay 32 glosas levantadas y 30
+ratificadas marcadas *antes* del arreglo de esta mañana, cuando el veredicto
+se anotaba en un solo lugar. Para la plata recuperada, el tablero de gerencia
+y el ranking de gestores, esas 62 siguen sin decidir. Es trabajo ya ganado que
+no se ve en ninguna pantalla.
+
+**La misma EPS escrita de dos formas.** «FAMISANAR EPS» (303 glosas) y
+«FAMISANAR» (83). «ADRES-ACCIDENTES DE TRANSITO» (72) y «ADRES ACCIDENTES DE
+TRANSITO» (9) — se diferencian en un guion. Eso no es cosmético: **el motor
+busca los casos que ya ganó comparando el nombre exacto.** Una glosa escrita
+de una forma no encuentra los precedentes de la otra, y tampoco alcanza una
+tarifa cargada bajo el otro nombre. El motor tiene la respuesta buena guardada
+y no la ve.
+
+**La herramienta nueva:**
+
+    venv\Scripts\python.exe tools\sanear_veredictos.py
+
+Solo mira. Le dice cuántos veredictos están a medias y qué entidades están
+partidas en dos. Para completar los veredictos, se vuelve a correr con
+`--arreglar`.
+
+**Dos cosas que hace a propósito y conviene saber:**
+
+- **La fecha del veredicto sale de la bitácora de auditoría**, que dice cuándo
+  se registró. Donde no hay rastro, **la deja en blanco**: ponerle la de hoy
+  sería decir que la EPS decidió hoy. Esas glosas cuentan para la plata
+  recuperada y para el precedente, pero no salen en los informes por fecha.
+- **Los nombres de las EPS no los toca.** Cuál es el bueno lo decide el área.
+  La herramienta le dice cuántos casos ganados se están perdiendo por cada
+  grupo; usted me dice cuál nombre deja y yo preparo el cambio.
+
+### 14-09-2026 (2) — Empieza la mesa de pruebas, y algo que se guardaba a medias
+
+Vamos a probar el motor con glosas de verdad: leer el dictamen como si
+fuéramos la EPS y decidir si convence. Al ir a arrancar apareció un problema
+que había que tapar primero.
+
+**Lo que estaba mal.** Cuando usted marca una glosa como LEVANTADA, el motor
+lo anotaba en un solo lugar. Pero la plataforma pregunta lo mismo de dos
+formas distintas según la pantalla:
+
+| Sí se enteraban | No se enteraban |
+|---|---|
+| El precedente interno de la confianza | **La plata recuperada** |
+| El banco de argumentos ganadores de la IA | **El tablero de gerencia** (% de éxito) |
+| El conciliador | **El ranking de gestores** |
+| | La búsqueda de casos parecidos |
+
+O sea: usted podía marcar cien glosas levantadas y **la pantalla de plata
+recuperada seguía en cero**, sin que nada le avisara. Habría hecho el trabajo
+y la mitad no se registraba. Ya quedó arreglado: ahora se anota en los dos
+lados de una vez, por la pantalla y por el cambio de a montones.
+
+**Una cosa que el motor NO hace a propósito:** cuando usted levanta una glosa,
+no supone que la plata recuperada sea el valor objetado. Si no se le dice
+cuánto entró, la deja marcada y la pantalla de plata recuperada la lista como
+«levantada sin valor». Es preferible que le pregunte a que se invente cifras.
+
+**La herramienta nueva.** `tools/mesa_de_pruebas.py` es el ciclo completo:
+
+1. **Traer glosas para revisar** — salen las que más plata valen, con lo que
+   dijo la EPS, lo que contestó el motor, la confianza, qué modelo de IA la
+   redactó, y **si ese servicio tiene tarifa pactada cargada o no**.
+2. **Marcar el veredicto** — levantada o ratificada, con la razón. Queda
+   constancia de quién, cuándo y por qué.
+3. **Ver qué tarifas faltan** — de las glosas pendientes, cuáles tienen tarifa
+   cargada y cuáles no, ordenado por la plata que pesa cada código, y saca los
+   archivos listos para llenar el valor y subirlos.
+
+**Dos trampas del archivo de tarifas, encontradas probándolo contra el
+cargador de verdad del motor en vez de suponer que servía:**
+
+- El cargue le pone **la misma entidad a todo el archivo**. Si hubieran ido
+  COOSALUD y MUTUAL juntas, la tarifa de una quedaba guardada bajo el nombre
+  de la otra, y el motor habría defendido facturas con una tarifa ajena sin
+  que nada avisara. Por eso ahora sale **un archivo por entidad**.
+- El archivo lleva **una sola hoja**. Una segunda hoja con el valor *glosado*
+  también la leía el cargue, y la tomaba por el valor *pactado* — justo lo
+  contrario de lo que se quiere guardar.
+
+**Cómo se empieza, en el PC del motor:**
+
+    venv\Scripts\python.exe tools\mesa_de_pruebas.py --siguientes 5
+
+Eso saca las cinco primeras para pegar en el chat. Instrucciones completas en
+`tools/README_mesa_de_pruebas.md`.
+
+### 14-09-2026 — Ya está el texto de COBERTURA: la HUS545379 queda lista
+
+El área dictó el texto para las glosas de **COBERTURA (CO4601)** y quedó fijo
+en el bot. Eso cierra lo último que faltaba de la factura **HUS545379**: son
+**281 glosas por $47.882.455** que estaban esperando ese escrito.
+
+**Qué dice ahora, en corto:** que el hospital no acepta la glosa porque todo
+lo facturado está dentro del objeto, el alcance y las condiciones de los
+contratos 68001S00060339-24 y 68001C00060340-24, y que la liquidación se hizo
+con la tarifa SOAT vigente (SMLV − 20 %) o con la tarifa institucional del
+HUS. Cierra recordándole a la EPS que si no se pronuncia en diez días
+hábiles, la glosa se levanta sola y la factura queda en firme para pago.
+
+**Qué había antes:** un texto provisional que atacaba la glosa diciendo que
+COOSALUD se apoyaba en una resolución derogada. El del área no entra en esa
+discusión: se para en el contrato, que es terreno más firme.
+
+**Se transcribió sin cambiarle una coma** —879 caracteres, comprobados uno a
+uno— porque ese escrito lo firma el hospital y lo lee la entidad. También
+quedó una prueba que salta si alguien lo modifica desde el código.
+
+**Una cosa que le toca mirar a usted, y no la toqué a propósito:** el texto de
+COBERTURA dice **SMLV − 20 %** y el de TARIFAS, que va en el mismo lote, dice
+**SMLV menos el 15 %**. Los dos los entregó el área tal cual. Puede ser
+correcto (contratos o tarifas distintas), pero si es un error de dedo, es de
+los que la EPS aprovecha. Yo no emparejo cifras por mi cuenta: se lo dejo
+anotado en el código y acá.
+
+**Dónde quedó:** en `tools/consolidar_coosalud.py`, que es la única copia. El
+bot de TRÁMITES de DGH lee ese mismo diccionario, así que el portal de
+COOSALUD y el archivo de DGH salen con el mismo escrito, sin riesgo de que se
+desincronicen.
+
+### 14-09-2026 — Se revisó quién seguía con la clave del primer día: nadie en riesgo
+
+El viernes se cerró la puerta (la clave del correo dejó de servir para
+trabajar). Faltaba la comprobación en el PC del motor, porque el arreglo
+frena a la gente **solo si está marcada**, y los usuarios viejos venían de
+antes.
+
+Hoy el auditor corrió la herramienta de revisión —que no cambia nada, solo
+mira— y este es el resultado:
+
+| | |
+|---|---|
+| Usuarios revisados | **28** |
+| Con la clave vieja y **ya marcados** (el motor los frena) | **10** |
+| Con la clave vieja y **sin marcar** (entrarían a todo) | **0** |
+
+**No hubo que tocar nada.** No hizo falta correr la herramienta con
+`--marcar`: no había a quién marcar.
+
+**Cómo se lee esto en limpio:**
+
+- **18 gestores ya cambiaron su contraseña** en algún momento: entran y
+  trabajan normal, nada que hacer con ellos.
+- **10 siguen con la contraseña del primer día**, pero están marcados. Eso
+  quiere decir que el motor **no los deja hacer nada** hasta que la cambien:
+  cuando entren les va a pedir una clave nueva y de ahí en adelante trabajan
+  normal. No se les cambió la contraseña ni se les sacó de la sesión.
+- **Nadie queda con la clave vieja y la puerta abierta.** Eso era lo que
+  había que confirmar, y quedó confirmado sobre el motor de verdad, no sobre
+  una suposición.
+
+**Por qué 28 y no 29:** la hoja de credenciales listaba 29; el motor tiene 28
+usuarios registrados hoy. Uno de la hoja nunca llegó a crearse o se retiró.
+No hay ninguno de más ni ninguno sin revisar.
+
+**Queda anotado para cuando entre gente nueva:** los usuarios que se creen de
+ahora en adelante ya nacen con contraseña al azar, así que esta revisión no
+hay que repetirla por rutina. Vale la pena volver a correrla solo si alguna
+vez se vuelven a crear usuarios a mano.
+
+### 11-09-2026 (7) — La contraseña del primer día servía para todo
+
+Llegó una auditoría externa del motor. Antes de creerle nada, **comprobé sus
+acusaciones una por una contra el código**. En lo de seguridad tenía razón, y
+hay una que había que arreglar ya.
+
+**Tres cosas que por separado parecen menores, y juntas son una puerta
+abierta:**
+
+1. La contraseña inicial de cada gestor **era la parte de su correo antes de
+   la arroba**. Si su correo es `glosashus04@sinacsc.com`, su contraseña era
+   `glosashus04`.
+2. La hoja de Excel con **los 29 usuarios, sus correos y esa regla escrita**
+   estaba guardada en el repositorio del proyecto.
+3. El motor marcaba a cada quien con «tiene que cambiar la clave», el login
+   lo avisaba y la pantalla lo mostraba… **pero nunca lo exigía**.
+
+Junte las tres: **cualquiera que supiera el correo de un gestor podía entrar
+como él y usar el motor completo.** En un sistema con historias clínicas eso
+no es una deuda para después.
+
+**Lo que se hizo hoy:**
+
+- **La clave inicial ya no sirve para trabajar.** Quien no la haya cambiado
+  puede hacer exactamente tres cosas: cambiarla, salirse y ver su propio
+  nombre. Todo lo demás le contesta que primero cambie la contraseña.
+- **Pero nadie queda encerrado**, que era el riesgo del arreglo: se comprobó
+  que sí puede cambiarla, que al hacerlo la marca se le quita sola, y que de
+  ahí en adelante trabaja normal.
+- **Las contraseñas nuevas ya no se pueden adivinar**: cada usuario nace con
+  una clave al azar de 14 caracteres, sin las letras y números que se
+  confunden al dictarlos por teléfono (la ele con el uno, la o con el cero).
+- **La hoja con las credenciales salió del repositorio** y quedó una regla
+  para que no vuelva a entrar por un descuido. El archivo sigue en el disco
+  del hospital: lo que se quitó es que viajara con el código.
+
+**Lo que le queda a usted, y es importante:** los 29 gestores que ya existen
+**siguen con la contraseña vieja**. El arreglo los frena solo si están
+marcados. Para saber quién está en riesgo hay una herramienta nueva:
+
+    venv\Scripts\python.exe tools\revisar_claves_iniciales.py
+
+Eso **no cambia nada**: solo dice quién sigue con la clave del primer día. Si
+sale alguien, se vuelve a correr con `--marcar` y a esa persona el motor le
+pedirá una contraseña nueva la próxima vez que entre. **A nadie se le cambia
+la clave ni se le saca de la sesión.**
+
+**Sobre el resto del informe:** lo de seguridad es cierto. Lo de «596 rutas
+muertas» está exagerado — tomé ocho al azar y siete sí se usan; su método no
+miró las pruebas. Y se equivoca al decir que el login vive en `/auth/login`:
+vive en `/token`, y existe. Por eso no apliqué el parche que venía adjunto:
+en un sistema con datos de pacientes, cada cambio lo escribo y lo pruebo yo.
 ### 11-09-2026 — CAPITAL SALUD entra a la pantalla (décima entidad)
 
 **El auditor pasó el export de CAPITAL SALUD por el botón «Objeciones DGH» y
@@ -14249,6 +14703,30 @@ valor leido del PDF o con el objetado.
 
 ## 3) PENDIENTE
 
+### Seguridad del motor — tres decisiones que son suyas (11-09, al día 14-09)
+
+La revisión de claves ya se hizo y **no hay nadie en riesgo** (14-09). Lo que
+queda del informe de seguridad **no lo empiezo sin su palabra**, porque cada
+una toca a terceros:
+
+- **Borrar la hoja de credenciales del historial de git.** Hoy ya no viaja con
+  el código, pero sigue en los commits viejos. Sacarla de ahí **rompe la copia
+  del repositorio de todo el que lo tenga bajado** y hay que volver a bajarlo.
+- **Bloqueo por intentos fallidos y clave más exigente** (12 caracteres,
+  mezcla obligatoria). **Cambia cómo entran los gestores**, y si alguien se
+  equivoca tres veces se queda por fuera un rato. Es una decisión de área, no
+  técnica.
+- **Actualizar las librerías con alertas de seguridad.** Hay que volver a
+  probar el motor completo después, porque tocan la base de todo.
+
+### Motor de Glosas — la evaluación continua de la IA (11-09)
+
+Hoy **nadie puede decir si un cambio mejora o empeora los dictámenes**: se
+cambia un modelo o un texto y no hay con qué comparar. Es el mismo problema
+que tuvimos con la lentitud, que solo se pudo arreglar después de poder
+medirla. Propuesto y esperando su palabra.
+
+
 ### COOSALUD — paquete del 07-09, lo único que falta (11-09)
 - **36 facturas esperan a las doctoras: 783 glosas de calidad,
   $206.642.528.** Es lo único pendiente de este paquete; soportes, tarifas,
@@ -14322,7 +14800,9 @@ de la que más cuesta a la que menos:
    HOY** (ver «lo ya hecho», 09-09 tarde). SURA, SALUD TOTAL, EMSSANAR, SAVIA
    y MUTUAL SER ya se pueden elegir por su nombre real.
 4. **⛔ EL CUELLO DE BOTELLA REAL — medido el 09-09-2026: 0 de 397 glosas
-   tienen veredicto.** No es «no se actualiza en todas»: es que **no se
+   tienen veredicto.** **14-09: ya hay con qué atacarlo** —
+   `tools/mesa_de_pruebas.py`, y se arregló que el veredicto se guardaba a
+   medias (ver la entrada del 14-09). Falta hacerlo, glosa por glosa. No es «no se actualiza en todas»: es que **no se
    actualiza en ninguna**. Las 397 están en «RESPONDIDA».
    **Es lo primero que hay que arreglar y no cuesta nada.** De ahí se alimentan DOS cosas a la vez: el
    «precedente interno» del puntaje de confianza, Y el banco de argumentos
@@ -14423,10 +14903,12 @@ de la que más cuesta a la que menos:
 
 
 ### COOSALUD — paquete del 07-09 (GI-33-5434-2026)
-- **DECISIÓN SUYA: el texto de COBERTURA.** Son 281 glosas CO4601 en la factura
-  HUS545379 ($47.882.455). Apenas el área dicte el texto, se deja fijo en
-  `consolidar_coosalud.py` junto a los de TARIFAS, AUTORIZACIÓN, FACTURACIÓN y
-  SOPORTES, y esa factura queda lista. No se inventa.
+- ~~**DECISIÓN SUYA: el texto de COBERTURA.**~~ **RESUELTO el 14-09.** El área
+  lo dictó y quedó fijo en `consolidar_coosalud.py` junto a los de TARIFAS,
+  AUTORIZACIÓN, FACTURACIÓN y SOPORTES. Las 281 glosas CO4601 de la HUS545379
+  ($47.882.455) ya salen contestadas. **Queda una cosa por confirmar con el
+  área:** ese texto dice «SMLV − 20 %» y el de TARIFAS dice «SMLV menos el
+  15 %»; van en el mismo lote.
 - **Falta la base de servicios de DGH.** Bajar el export SERVICIOS FACTURADOS de
   COOSALUD con facturación del **26/06/2026 al 02/08/2026** y recortarlo con
   FILTRAR BASE DGH usando el TXT de las 560. Sin ella, SLNSERPRO lleva el CUPS

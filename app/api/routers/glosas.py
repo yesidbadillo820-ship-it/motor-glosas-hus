@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import GlosaExpedienteOut, GlosaHistorialItem
 from app.database import get_db, SessionLocal
-from app.repositories.glosa_repository import GlosaRepository
+from app.repositories.glosa_repository import GlosaRepository, sellar_veredicto_eps
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.audit_repository import AuditRepository
 from app.services.glosa_service import GlosaService
@@ -6963,6 +6963,11 @@ def bulk_actualizar_estado(
             continue
         estado_anterior = g.estado
         g.estado = nuevo_estado_norm
+        # Igual que el PATCH de una sola glosa: un veredicto final de la EPS
+        # queda sellado también en `decision_eps` y `fecha_decision_eps`. Sin
+        # esto, marcar cien glosas LEVANTADAS dejaba la plata recuperada, el
+        # tablero de gerencia y el ranking de gestores en cero.
+        sellar_veredicto_eps(g, nuevo_estado_norm)
         actualizadas += 1
         audit_repo.registrar(
             usuario_email=current_user.email,
