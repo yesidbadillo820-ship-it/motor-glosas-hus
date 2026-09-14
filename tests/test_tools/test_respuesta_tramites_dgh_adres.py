@@ -127,8 +127,9 @@ def _respuesta(
     texto: str,
     aceptado: str,
     tipo: str = "ÍTEM",
+    declarado: str | None = None,
 ) -> dict[str, str]:
-    return {
+    fila = {
         bot.R_FACTURA: factura,
         bot.R_GLOSADO: glosado,
         bot.R_CODIGO: codigo,
@@ -140,6 +141,9 @@ def _respuesta(
         bot.R_ACEPTADO: aceptado,
         bot.R_TIPO: tipo,
     }
+    if declarado is not None:
+        fila[bot.R_DECLARADO] = declarado
+    return fila
 
 
 CAB_TRAMITE = {
@@ -630,3 +634,153 @@ class TestLecturaDeTextos:
     def test_el_espacio_duro_no_rompe_la_comparacion(self):
         """El export de DGH mete `\\xa0` en medio del texto de la glosa."""
         assert bot.clave("3209- La ayuda\xa0diagnóstica") == bot.clave("3209- La ayuda diagnostica")
+
+
+class TestElValorQueSeDeclara:
+    """La columna «VALOR ACEPTADO QUE SE DECLARA» (AI) manda sobre «VALOR
+    ACEPTADO» (W). W repite la cifra en cada renglón de un servicio cobrado
+    varias veces y no está topada; AI viene consolidada y topada."""
+
+    def test_la_columna_declarada_le_gana_a_la_otra(self, libros):
+        """En la HUS413877 el motor traía $551.400 aceptados sobre una glosa de
+        $162.300: la columna declarada lo topa donde debe."""
+        tramite, rtas, salida = libros(
+            [
+                _renglon(
+                    "HUS0000413877",
+                    "21709",
+                    "Abdomen total",
+                    "162300",
+                    "3209- La ayuda diagnóstica no tiene justificación-ABDOMEN TOTAL",
+                )
+            ],
+            [
+                _respuesta(
+                    "HUS413877",
+                    "21709",
+                    "Abdomen total",
+                    "162300",
+                    "3209- La ayuda diagnóstica no tiene justificación",
+                    "ABDOMEN TOTAL",
+                    "SE ACEPTA",
+                    "3209-SE ACEPTA Abdomen total POR VALOR $551.400",
+                    "551400",
+                    declarado="162300",
+                )
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        fila = _leidas(salida)[2]
+        assert fila["AK"] == "162300"
+        assert fila["AJ"] == "RE9702"
+
+    def test_lo_consolidado_vuelve_a_repartirse_entre_sus_renglones(self, libros):
+        """El motor pone los cuatro catéteres de $5.100 como $20.400 en el primer
+        renglón y $0 en los otros tres. Si se dejara así, ese renglón solo podría
+        descontar $5.100 —su tope— y $15.300 se perderían en el camino."""
+        glosa = "3206- El material no esta justificado"
+        anot = "MATERIAL (CATETER INTRAVENOSO 22) NO ESTA JUSTIFICADO"
+        renglon = _renglon(
+            "HUS0000408762", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", f"{glosa}-{anot}"
+        )
+        rta = "3206-SE ACEPTA CATETER INTRAVENOSO 22 POR VALOR $5.100"
+        respuestas = [
+            _respuesta(
+                "HUS408762",
+                "2016DM-0000215-R2",
+                "CATETER INTRAVENOSO 22",
+                "5100",
+                glosa,
+                anot,
+                "SE ACEPTA",
+                rta,
+                "5100",
+                declarado=("20400" if i == 0 else "0"),
+            )
+            for i in range(4)
+        ]
+        tramite, rtas, salida = libros([dict(renglon) for _ in range(4)], respuestas)
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        filas = _leidas(salida)
+        assert [filas[n]["AK"] for n in (2, 3, 4, 5)] == ["5100"] * 4
+        assert sum(int(filas[n]["AK"]) for n in (2, 3, 4, 5)) == 20400
+
+    def test_el_export_viejo_sin_esa_columna_sigue_sirviendo(self, libros):
+        """Un Excel exportado antes de que existiera la columna no puede romper
+        el bot: se cae a VALOR ACEPTADO como siempre."""
+        tramite, rtas, salida = libros(
+            [_renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", OBS_3206)],
+            [
+                _respuesta(
+                    "HUS405724",
+                    "2016DM-0000215-R2",
+                    "CATETER INTRAVENOSO 22",
+                    "5100",
+                    GLOSA_3206,
+                    ANOT_3206,
+                    "SE ACEPTA",
+                    RTA_3206,
+                    "5100",
+                )
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        assert _leidas(salida)[2]["AK"] == "5100"
+
+    def test_el_pdf_viejo_no_pisa_una_decision_del_motor(self, tmp_path):
+        """El PDF se imprimió antes de que el gestor decidiera. Si pisara al
+        motor, devolvería la cifra vieja: solo llena los renglones sin decidir."""
+        decidida = bot.Respuesta(
+            fila=2,
+            factura="HUS405724",
+            codigo="19399",
+            servicio="Factor Rh anti D o factor D",
+            glosado=104300,
+            causal="4508",
+            texto_adres="X",
+            respuesta="4508-SE ACEPTA Factor Rh POR VALOR $104.300",
+            aceptado=104300,
+            tipo="ÍTEM",
+        )
+        sin_decidir = bot.Respuesta(
+            fila=3,
+            factura="HUS405724",
+            codigo="19400",
+            servicio="Factor Rh (C, c, E, e)",
+            glosado=232800,
+            causal="4508",
+            texto_adres="Y",
+            respuesta="4508--Factor Rh (C, c, E, e)POR VALOR DE  $232.800",
+            aceptado=0,
+            tipo="ÍTEM",
+        )
+        carpeta = tmp_path / "ev"
+        carpeta.mkdir()
+        viejos = [
+            {
+                "factura": "HUS405724",
+                "glosado": 104300,
+                "servicio": "Factor Rh anti D o factor D",
+                "respuesta": "4508-SE OBJETA-Factor Rh POR VALOR $104.300",
+                "aceptado": 0,
+            },
+            {
+                "factura": "HUS405724",
+                "glosado": 232800,
+                "servicio": "Factor Rh (C, c, E, e)",
+                "respuesta": "4508-SE ACEPTA Factor Rh (C, c, E, e) POR VALOR $232.800",
+                "aceptado": 232800,
+            },
+        ]
+        import leer_evidencias_adres
+
+        original = leer_evidencias_adres.leer_carpeta
+        leer_evidencias_adres.leer_carpeta = lambda *a, **k: list(viejos)
+        try:
+            respaldadas = bot.aplicar_pdfs_radicados([decidida, sin_decidir], carpeta)
+        finally:
+            leer_evidencias_adres.leer_carpeta = original
+
+        assert respaldadas == 1
+        assert decidida.aceptado == 104300 and not decidida.radicada
+        assert sin_decidir.aceptado == 232800 and sin_decidir.radicada

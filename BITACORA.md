@@ -99,6 +99,60 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (11) — Los valores aceptados estaban mal, y por dos razones
+
+**Lo que reclamó Yesid.** *«El que me entregó no trae bien los valores aceptados
+y demás.»* Y mandó el Excel que saca el sistema **con fecha de hoy**. Tenía
+razón, y el error era doble.
+
+**Primera razón: el Excel que usé estaba viejo.** Trabajé con el export del
+**02-09**, cuando el motor solo tenía **412 glosas decididas de 1.087**. El de
+hoy las tiene **todas**. Por eso a un montón de renglones les salía cero: no es
+que no se aceptara nada, es que ese día todavía no estaban trabajadas.
+
+**Segunda razón: estaba leyendo la columna equivocada.** El Excel del motor trae
+dos columnas de plata y yo leía la que no era:
+
+| Columna | Qué tiene |
+|---|---|
+| `VALOR ACEPTADO` (la que usaba) | **Repite** la cifra en cada renglón de un servicio cobrado varias veces, y **no está topada** |
+| `VALOR ACEPTADO QUE SE DECLARA` (la buena) | Viene **consolidada** en un solo renglón y **topada** en lo glosado |
+
+Con la columna vieja, los cuatro catéteres de $5.100 de una factura salían con
+$5.100 cada uno. Y en la **HUS413877** declaraba **$551.400 aceptados sobre una
+glosa de $162.300** — que era, de hecho, el aviso que yo mismo le había pasado
+ayer. No era un problema de la factura: era esa columna. Con la columna buena el
+aviso desaparece solo.
+
+**Cómo quedó el archivo** (`31078_RECEPCION_TRAMITE.xlsx`):
+
+| | Antes (mal) | Ahora |
+|---|---|---|
+| Renglones diligenciados | 2.109 | **2.109** (sin vacíos) |
+| Valor aceptado | $22.051.435 | **$26.053.361** |
+| RE9702 (se acepta todo) | 219 | **226** · $16.334.852 |
+| RE9801 (se acepta parte) | 38 | **42** · $9.718.509 |
+| RE9901 (no se acepta) | 1.852 | **1.841** |
+| Facturas que aceptan más de lo objetado | 1 (HUS413877) | **ninguna** |
+
+Son **$4.001.926 más** de lo aceptado que antes no aparecía.
+
+**De dónde salió cada respuesta ahora:** 985 de la respuesta radicada
+($25.580.361) · 1.099 de glosa total del FURIPS ($0) · 13 de reparto ($11.200) ·
+12 de cirugía bajo código SOAT ($461.800). Ya no queda ningún renglón en
+«sin reconocimiento»: el motor tiene decidida toda la parte que se responde
+servicio por servicio.
+
+**Una cosa más, para que no vuelva a pasar.** El export del motor es **una
+foto**: hay que sacarlo **el mismo día** que se arma el trámite. Si se saca con
+la mitad de las glosas sin decidir, la mitad del trámite sale en cero. Quedó
+escrito en la guía del bot, en letra grande.
+
+**Queda sin colocar $3.234.300** de lo que el motor declara aceptado. No es un
+error: pasa cuando la ADRES glosa el mismo servicio dos veces con causales
+distintas y en DGH hay una sola línea donde descontar. La grande es la
+**HUS407666** ($2.712.800, el «Abdomen total»).
+
 ### 14-09-2026 (10) — El trámite del RADICADO 31078 en DGH quedó diligenciado completo: 2.109 de 2.109
 
 **Lo que reclamó Yesid.** La entrega anterior dejaba renglones en blanco:
@@ -14805,6 +14859,22 @@ valor leido del PDF o con el objetado.
 - **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
   UNA sola factura del archivo `31078_RECEPCION_TRAMITE.xlsx`, ver que quede
   bien radicada, y solo entonces subir las 81.
+- **Los $3.234.300 que no cupieron.** Son aceptaciones del mismo servicio glosado
+  dos veces con causales distintas, y en DGH hay una sola línea donde
+  descontarlas. Revisar si falta cargar objeción (la grande: HUS407666,
+  $2.712.800).
+- **Decidir las glosas del formulario FURIPS.** Las causales 2102 y 2103 de las
+  10 facturas de glosa total siguen **sin decidir** por el gestor. Hoy el trámite
+  va en RE9901 con la observación que explica que no hay reconocimiento. Si el
+  área decide aceptar algo, hay que volver a correr el bot y volver a subir.
+- **~~Revisar HUS413877~~ — NO ERA DE LA FACTURA.** El aviso de ayer («acepta
+  $389.100 más de lo objetado») venía de leer la columna equivocada del Excel del
+  motor. Con la columna correcta no hay ninguna factura en esa situación.
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
+  UNA sola factura del archivo `31078_RECEPCION_TRAMITE.xlsx`, ver que quede
+  bien radicada, y solo entonces subir las 81.
 - **Revisar HUS413877.** La respuesta acepta $389.100 más de lo que esa factura
   tiene objetado en DGH. Decidir si falta cargar objeción o si la aceptación
   quedó de más.
@@ -15996,6 +16066,17 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   son para que el área los mire, no se unieron por parecido.
 
 ## 4) PARA MAÑANA
+
+### Trámite del RADICADO 31078 — lo primero
+1. **Abrir `31078_RECEPCION_TRAMITE.xlsx`** y mirar las columnas **AI a AL**:
+   ninguna puede estar vacía (ya se verificó, pero la revisión es del área).
+2. **Piloto de UNA factura** en DGH. Si queda bien radicada, subir el resto.
+3. **Si DGH devuelve algún error de cargue**, pegar la pantalla del error en el
+   chat: el bot se ajusta y se vuelve a generar el archivo, no se corrige a mano.
+4. Para el siguiente paquete: **primero** exportar el Excel del motor (*Glosas
+   ADRES → Exportar Excel*) **ese mismo día**, y después doble clic en
+   **`tools\RESPUESTA TRAMITES DGH ADRES.cmd`**, arrastrando el export de DGH,
+   ese Excel y la carpeta de PDF.
 
 ### Trámite del RADICADO 31078 — lo primero
 1. **Abrir `31078_RECEPCION_TRAMITE.xlsx`** y mirar las columnas **AI a AL**:

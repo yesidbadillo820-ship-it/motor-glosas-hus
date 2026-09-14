@@ -91,6 +91,12 @@ DESTINO = ("AI", "AJ", "AK", "AL")
 R_FACTURA, R_GLOSADO, R_CODIGO, R_SERVICIO = "C", "I", "M", "N"
 R_GLOSA, R_ANOTACION, R_CODIGO_NUM = "O", "P", "Q"
 R_DECISION, R_RESPUESTA, R_ACEPTADO, R_TIPO = "S", "U", "W", "AG"
+# «VALOR ACEPTADO QUE SE DECLARA»: la cifra buena. La columna VALOR ACEPTADO (W)
+# repite el valor en CADA renglón de un servicio cobrado varias veces —cuatro
+# catéteres de $5.100 salen con $5.100 cada uno—, y además no está topada: en la
+# HUS413877 declaraba $551.400 sobre una glosa de $162.300. La columna AI ya trae
+# la plata consolidada en un solo renglón del grupo y topada en lo glosado.
+R_DECLARADO = "AI"
 
 # Causales en que la ADRES glosa la reclamación ENTERA por el formulario FURIPS:
 # no hay —ni puede haber— una respuesta servicio por servicio.
@@ -303,15 +309,39 @@ def leer_respuestas(ruta: str | Path, hoja: str = HOJA_RESPUESTAS) -> list[Respu
                 causal=causal(glosa) or str(celdas.get(R_CODIGO_NUM) or "").strip(),
                 texto_adres=clave(glosa + anotacion),
                 respuesta=str(celdas.get(R_RESPUESTA) or "").strip(),
-                aceptado=a_entero(celdas.get(R_ACEPTADO)),
+                aceptado=a_entero(celdas.get(R_DECLARADO) or celdas.get(R_ACEPTADO)),
                 tipo=str(celdas.get(R_TIPO) or "").strip(),
             )
         )
-    return fuera
+    return _repartir_lo_declarado(fuera)
+
+
+def _repartir_lo_declarado(respuestas: list[Respuesta]) -> list[Respuesta]:
+    """Devuelve la plata declarada a los renglones del grupo que la generaron.
+
+    El motor consolida lo aceptado de un servicio repetido en UN solo renglón:
+    los cuatro catéteres de $5.100 salen como $20.400 en el primero y $0 en los
+    otros tres. Si se deja así, ese renglón solo puede descontar $5.100 —su
+    tope— y los otros $15.300 se pierden. Se reparte de vuelta, mismo total y
+    topado en lo glosado de cada renglón, para que la plata caiga donde está."""
+    grupos: dict[tuple, list[Respuesta]] = collections.defaultdict(list)
+    for r in respuestas:
+        grupos[(r.factura, clave(r.codigo), r.glosado)].append(r)
+    for grupo in grupos.values():
+        queda = sum(r.aceptado for r in grupo)
+        for r in grupo:
+            toma = min(r.glosado, queda) if r.glosado else queda
+            r.aceptado, r.saldo = toma, toma
+            queda -= toma
+    return respuestas
 
 
 def aplicar_pdfs_radicados(respuestas: list[Respuesta], carpeta: str | Path) -> int:
-    """El PDF manda: es la respuesta que se firmó y se radicó ante la ADRES.
+    """Completa con el PDF radicado los renglones que el motor dejó SIN DECIDIR.
+
+    El PDF es la respuesta firmada, pero se imprime en un momento dado: si el
+    gestor decidió después, el motor va más adelante. Por eso el PDF ya no pisa
+    un renglón decidido —eso devolvía la cifra vieja— y solo llena los huecos.
 
     Devuelve cuántas respuestas quedaron respaldadas por su PDF."""
     from leer_evidencias_adres import leer_carpeta  # noqa: PLC0415
@@ -321,7 +351,9 @@ def aplicar_pdfs_radicados(respuestas: list[Respuesta], carpeta: str | Path) -> 
         for pdf in list(libres):
             suya = causal(pdf["respuesta"])
             for r in respuestas:
-                if r.radicada or r.factura != pdf["factura"] or r.glosado != pdf["glosado"]:
+                if r.radicada or r.decidida or r.factura != pdf["factura"]:
+                    continue
+                if r.glosado != pdf["glosado"]:
                     continue
                 if exigir_causal and suya and r.causal != suya:
                     continue
