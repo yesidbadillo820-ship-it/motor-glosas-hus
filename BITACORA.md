@@ -91,6 +91,49 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (5) — La mesa encontró lo que tenía que encontrar
+
+Primera tanda de glosas reales revisadas. **El motor tiene defectos serios en
+los escritos, y son de los que la EPS usa para ratificar.** Están listados en
+el chat de hoy; acá queda lo esencial.
+
+**Lo peor: el motor afirma tener documentos que NO tiene.** En la glosa de
+Sanidad Militar (HUS0000541440, $55.985.100), la entidad objeta *«no se
+evidencia factura de compra y cotización avalada por Sanidad Militar»*. El
+escrito contesta que *«los documentos de compra y cotización requeridos están
+integrados en los soportes entregados»* y enumera factura electrónica, CUV,
+RIPS e historia clínica — que **no son** ni una factura de compra ni una
+cotización avalada. Es exactamente lo que sigue pendiente de conseguir.
+
+**Dos escritos le hablan a la entidad equivocada.** Uno registrado a FAMISANAR
+sale dirigido a COMPENSAR, y otro a NUEVA EPS. El motor lo avisa arriba del
+escrito, pero el texto queda así. Ya sabemos cómo termina eso: nombrar a otro
+pagador es regalarle la glosa.
+
+**Un escrito se contradice con lo que el propio motor tiene cargado**, y el
+motor mismo lo dice al final del dictamen: argumenta «SOAT pleno» cuando lo
+pactado es «SOAT UVB −5 %», y le exige a la entidad probar una tarifa que el
+hospital ya tiene cargada y que sale impresa en el mismo documento.
+
+**Y hay errores de bulto**: pedir el levantamiento de «la glosa
+S‑13‑1‑03‑1‑04958» (que es el número del CONTRATO, no de la glosa); nombrar
+«atención de urgencias» donde el servicio es una cesárea; citar contra
+nosotros una cláusula que dice que la decisión «no será objeto de rebatimiento
+alguno»; y frases que se cortan a la mitad («liquidado bajo esquema SOAT,
+sobre, interpuesta por…»).
+
+**Dos correcciones más a mis propias herramientas:**
+
+1. **La mesa seguía trayendo glosas sin analizar.** Faltaba una tercera
+   familia: las que el detector aparta por alta cuantía (más de $2M se
+   verifican a mano antes de pasarlas por IA). Tres de las cinco primeras eran
+   de esas. Ahora se filtra por el modelo Y por el texto del dictamen, que dice
+   «pendiente de análisis».
+2. **Yo había juntado subsidiado y contributivo como si fueran la misma
+   entidad.** Error de criterio mío: son contratos distintos, con tarifas que
+   pueden diferir y plata que no se mezcla. Ahora se listan aparte, como
+   información, y el programa NO propone unirlos.
+
 ### 14-09-2026 (4) — La mesa mandaba a juzgar respuestas que nadie había escrito
 
 Primera corrida de la mesa de pruebas sobre la base real, y salió mal — pero

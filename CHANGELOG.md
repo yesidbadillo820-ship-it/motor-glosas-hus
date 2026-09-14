@@ -2,6 +2,22 @@
 
 ## Sesión 14-sep-2026 (3) — Los 62 veredictos que media plataforma no veía
 
+**Segunda corrección de la mesa (misma tarde, corrida real).** Faltaba una
+tercera familia sin analizar: `detector_pre_ia` — la regla del coordinador
+aparta las glosas de más de $2M para verificación manual antes de pasarlas por
+IA, y su dictamen dice «pendiente de análisis con IA». Tres de las cinco
+primeras eran de esas. Ahora se filtra por `MODELOS_SIN_ANALIZAR` **y** por
+`AVISOS_SIN_ANALIZAR` sobre el texto, para que un cuarto marcador con otro
+nombre de modelo siga quedando fuera.
+
+**Corrección de criterio en `sanear_veredictos.py`.** `SUBSIDIADO` y
+`CONTRIBUTIVO` estaban en `_RUIDO`, o sea que la herramienta proponía unificar
+«ALIANZA … SUBSIDIADO» con «ALIANZA … CONTRIBUTIVO». Son contratos distintos,
+con tarifas que pueden diferir y plata que no se mezcla. Ahora el informe tiene
+dos secciones: los nombres a unificar (mismo contrato escrito distinto) y, por
+separado y sin proponer nada, el mismo pagador en dos regímenes.
+
+
 **Corrección de la propia mesa, encontrada en su primera corrida real.** El
 filtro era «que tenga dictamen», y el aviso de importación (*«Glosa importada
 desde recepción · Pendiente de análisis»*) también vive en ese campo. Resultado:

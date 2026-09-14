@@ -64,8 +64,15 @@ YA_DECIDIDAS = ("LEVANTADA", "RATIFICADA", "ACEPTADA", "CONCILIADA")
 # respuesta: mandarlas a juzgar es pedirle al auditor que evalúe una hoja en
 # blanco. Medido el 14-09-2026 sobre la base real: de 3.028 glosas, las cinco
 # que más plata valían eran todas de estas.
-MODELO_SIN_ANALIZAR = "importacion_recepcion"
-AVISO_SIN_ANALIZAR = "Glosa importada desde recepción"
+# Son DOS familias, no una: las importadas de recepción, y las que el detector
+# apartó por la regla del coordinador (más de $2M se verifica a mano antes de
+# analizar con IA). En las dos el texto guardado dice que falta trabajarlas.
+MODELOS_SIN_ANALIZAR = ("importacion_recepcion", "detector_pre_ia")
+
+# Y por si aparece una tercera: el propio texto lo dice. Se filtra por las dos
+# cosas —el modelo y lo que dice el texto— porque una sola no basta: hubo
+# glosas sin modelo anotado, y podría haber modelos nuevos.
+AVISOS_SIN_ANALIZAR = ("Glosa importada desde recepción", "pendiente de análisis")
 
 # Texto de plantilla —extemporaneidad, los textos del área—. Es válido y hay
 # 1.486, pero no lo escribió ninguna IA: revisarlo mide si un formato quedó
@@ -160,9 +167,10 @@ def _candidatas(db, args):
     # Lo que NO sirve para probar el motor, salvo que se pida expresamente.
     if not getattr(args, "incluir_sin_analizar", False):
         q = q.filter(
-            (GlosaRecord.modelo_ia.is_(None)) | (GlosaRecord.modelo_ia != MODELO_SIN_ANALIZAR)
+            (GlosaRecord.modelo_ia.is_(None)) | (GlosaRecord.modelo_ia.notin_(MODELOS_SIN_ANALIZAR))
         )
-        q = q.filter(~GlosaRecord.dictamen.like(f"%{AVISO_SIN_ANALIZAR}%"))
+        for aviso in AVISOS_SIN_ANALIZAR:
+            q = q.filter(~GlosaRecord.dictamen.ilike(f"%{aviso}%"))
     if not getattr(args, "incluir_texto_fijo", False):
         q = q.filter(
             (GlosaRecord.modelo_ia.is_(None)) | (GlosaRecord.modelo_ia != MODELO_TEXTO_FIJO)

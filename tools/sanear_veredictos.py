@@ -47,6 +47,11 @@ ANCHO = 74
 
 # Palabras que sobran al comparar nombres de entidad: son el mismo pagador con
 # la razón social más larga o más corta.
+# El régimen NO entra en _RUIDO: subsidiado y contributivo son el mismo pagador
+# pero con contrato distinto, tarifas que pueden diferir y plata que no se
+# mezcla. Se reportan aparte, como información, no como nombres a unificar.
+_REGIMENES = ("SUBSIDIADO", "CONTRIBUTIVO")
+
 _RUIDO = {
     "EPS",
     "SAS",
@@ -57,8 +62,6 @@ _RUIDO = {
     "A",
     "ESS",
     "IPS",
-    "SUBSIDIADO",
-    "CONTRIBUTIVO",
     "DEL",
     "DE",
     "LA",
@@ -72,6 +75,11 @@ def _linea(titulo: str = "") -> None:
     if titulo:
         print(f" {titulo}")
         print("═" * ANCHO)
+
+
+def _sin_regimen(nombre: str) -> str:
+    """El nombre normalizado sin la palabra del régimen, solo para comparar."""
+    return " ".join(p for p in normalizar_eps(nombre).split() if p not in _REGIMENES)
 
 
 def normalizar_eps(nombre: str) -> str:
@@ -209,20 +217,6 @@ def informe_eps(db, top: int) -> None:
         .group_by(GlosaRecord.eps)
         .all()
     )
-
-    grupos: dict[str, list] = {}
-    for eps, n, valor in filas:
-        if not (eps or "").strip():
-            continue
-        grupos.setdefault(normalizar_eps(eps), []).append((eps, int(n), float(valor or 0)))
-
-    repetidas = {k: v for k, v in grupos.items() if len(v) > 1}
-    _linea("2) LA MISMA ENTIDAD, ESCRITA DE VARIAS FORMAS")
-    if not repetidas:
-        print("Cada entidad aparece con un solo nombre. Nada que revisar.")
-        return
-
-    # Cuántos casos ganados quedan fuera del alcance del nombre principal.
     levantadas = dict(
         db.query(GlosaRecord.eps, func.count(GlosaRecord.id))
         .filter(GlosaRecord.estado == "LEVANTADA")
@@ -230,34 +224,71 @@ def informe_eps(db, top: int) -> None:
         .all()
     )
 
-    print(
-        "El precedente interno compara el nombre EXACTO de la entidad. Cuando\n"
-        "la misma EPS está escrita de dos formas, una glosa nueva no encuentra\n"
-        "los casos que ya se ganaron con la otra: el motor tiene la respuesta\n"
-        "buena guardada y no la ve.\n"
-    )
-    ordenados = sorted(repetidas.values(), key=lambda v: -sum(x[1] for x in v))
-    perdidos_total = 0
-    for variantes in ordenados[:top]:
-        variantes = sorted(variantes, key=lambda x: -x[1])
-        principal = variantes[0][0]
-        perdidos = sum(levantadas.get(eps, 0) for eps, _, _ in variantes[1:])
-        perdidos_total += perdidos
-        print(f"  ── {principal}")
-        for eps, n, valor in variantes:
-            marca = "  (la principal)" if eps == principal else ""
-            lev = levantadas.get(eps, 0)
-            extra = f"  · {lev} ganada{'s' if lev != 1 else ''}" if lev else ""
-            plural = "glosas" if n != 1 else "glosa "
-            print(f"     {n:>5} {plural}  {a_texto(valor):>16}  «{eps}»{marca}{extra}")
-        print()
+    # Se agrupa dos veces porque son dos preguntas distintas:
+    #   · por nombre normalizado → el MISMO contrato escrito de dos formas;
+    #   · por nombre sin el régimen → el mismo pagador en subsidiado y en
+    #     contributivo, que son contratos distintos y NO se unifican.
+    por_nombre: dict[str, list] = {}
+    por_pagador: dict[str, set] = {}
+    for eps, n, valor in filas:
+        if not (eps or "").strip():
+            continue
+        clave = normalizar_eps(eps)
+        por_nombre.setdefault(clave, []).append((eps, int(n), float(valor or 0)))
+        por_pagador.setdefault(_sin_regimen(eps), set()).add(clave)
 
-    print(f"Casos ganados que el nombre principal no alcanza a ver: {perdidos_total}")
+    repetidas = {k: v for k, v in por_nombre.items() if len(v) > 1}
+    regimenes = {k: v for k, v in por_pagador.items() if len(v) > 1}
+
+    _linea("2) LA MISMA ENTIDAD, ESCRITA DE VARIAS FORMAS")
+    if not repetidas:
+        print("Ningún nombre está partido en dos por escribirse distinto.")
+    else:
+        print(
+            "El precedente interno compara el nombre EXACTO de la entidad. Cuando\n"
+            "la misma EPS está escrita de dos formas, una glosa nueva no encuentra\n"
+            "los casos que ya se ganaron con la otra: el motor tiene la respuesta\n"
+            "buena guardada y no la ve.\n"
+        )
+        ordenados = sorted(repetidas.values(), key=lambda v: -sum(x[1] for x in v))
+        perdidos_total = 0
+        for variantes in ordenados[:top]:
+            variantes = sorted(variantes, key=lambda x: -x[1])
+            principal = variantes[0][0]
+            perdidos_total += sum(levantadas.get(eps, 0) for eps, _, _ in variantes[1:])
+            print(f"  ── {principal}")
+            for eps, n, valor in variantes:
+                marca = "  (la principal)" if eps == principal else ""
+                lev = levantadas.get(eps, 0)
+                extra = f"  · {lev} ganada{'s' if lev != 1 else ''}" if lev else ""
+                plural = "glosas" if n != 1 else "glosa "
+                print(f"     {n:>5} {plural}  {a_texto(valor):>16}  «{eps}»{marca}{extra}")
+            print()
+        print(f"Casos ganados que el nombre principal no alcanza a ver: {perdidos_total}")
+        print(
+            "\nESTO NO SE ARREGLA SOLO, y es a propósito: cuál de los nombres es el\n"
+            "bueno lo decide el área, no un programa. Dígame cuál deja de cada\n"
+            "grupo y le preparo el cambio."
+        )
+
+    if not regimenes:
+        return
+    print()
+    _linea("3) EL MISMO PAGADOR EN DOS REGÍMENES — esto NO se unifica")
     print(
-        "\nESTO NO SE ARREGLA SOLO, y es a propósito: cuál de los nombres es el\n"
-        "bueno lo decide el área, no un programa. Dígame cuál deja de cada\n"
-        "grupo y le preparo el cambio."
+        "Subsidiado y contributivo son contratos distintos, con tarifas que\n"
+        "pueden diferir y plata que no se mezcla. Van separados a propósito; se\n"
+        "listan para que se sepa que están ahí y que lo ganado con uno no le\n"
+        "sirve al otro como precedente.\n"
     )
+    for claves in sorted(
+        regimenes.values(), key=lambda cs: -sum(x[1] for c in cs for x in por_nombre[c])
+    )[:top]:
+        for clave in sorted(claves):
+            for eps, n, valor in sorted(por_nombre[clave], key=lambda x: -x[1]):
+                plural = "glosas" if n != 1 else "glosa "
+                print(f"     {n:>5} {plural}  {a_texto(valor):>16}  «{eps}»")
+        print()
 
 
 # ─── Entrada ─────────────────────────────────────────────────────────────────
