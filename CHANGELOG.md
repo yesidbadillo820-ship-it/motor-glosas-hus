@@ -1,5 +1,34 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (7) — El tercer sitio que escribía el veredicto a medias
+
+Al completar los 30 veredictos pendientes sobre la base real, **ninguno** tenía
+rastro en la bitácora de auditoría. La causa: no los marcó una persona.
+
+**`texto_fijo_detector.py:270`** — cuando llega el documento de la EPS, el
+detector lo clasifica, aplica el texto canónico y pone
+`glosa.estado = clase["estado_sugerido"]`. Unas líneas más abajo pone también
+`fecha_decision_eps`… **pero no `decision_eps`**. Es el mismo defecto que se
+arregló esta mañana en el PATCH de una glosa y en el cambio masivo, en un
+tercer sitio que no se había mirado: 30 glosas RATIFICADAS por **$88.177.921**
+que la plata recuperada, el tablero de gerencia, el ranking de gestores y
+`ml_ratificacion` no veían.
+
+Ahora llama a `sellar_veredicto_eps()`, que sella solo los cuatro veredictos
+finales — `EXTEMPORANEA` pasa de largo, que es lo correcto: es una etapa del
+trámite, no una decisión de la entidad.
+
+**Y una corrección en el reporte del saneador.** Contaba «con rastro en la
+bitácora» y «sin rastro», pero le decía al auditor que las segundas *«quedan
+sin fecha»* — cuando muchas ya la traían puesta por este mismo detector.
+Contar una cosa y reportar otra es exactamente lo que pasó con la columna de
+tarifas. Ahora son tres cuentas separadas: fecha de la bitácora, fecha que ya
+traían, y sin fecha de ninguna parte.
+
+**Pruebas:** 3 en `test_texto_fijo_detector.py` (sella RATIFICADA; no sella
+EXTEMPORANEA; no pisa una glosa ya decidida) — verificadas quitando el sello:
+**falla**. Y 2 en `test_sanear_veredictos.py` para las tres cuentas de la fecha.
+
 ## Sesión 14-sep-2026 (6) — La unificación iba en la dirección equivocada
 
 **El error.** Se preguntó «¿cuál nombre deja?» como si fuera una elección

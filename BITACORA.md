@@ -91,6 +91,33 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (9) — De dónde salían los 30 veredictos invisibles
+
+Se completaron los **30 veredictos a medias** ($88.177.921). Y al hacerlo saltó
+algo: **ninguno de los 30 tenía firma en la bitácora de auditoría.**
+
+**Por qué:** no los marcó una persona. Cuando llega el documento de la EPS
+ratificando, el motor lo reconoce solo, aplica el texto canónico y anota la
+glosa como RATIFICADA. Es legítimo —la EPS sí ratificó— solo que la firma es de
+la máquina.
+
+**Lo que estaba mal ahí:** ese reconocimiento automático escribía el estado y
+la fecha, **pero no el veredicto**. Es el mismo hueco que tapé esta mañana en
+las dos pantallas, en un tercer sitio que no había mirado. Por eso las 30
+estaban invisibles, y por eso mañana habrían aparecido otras nuevas. **Ya quedó
+tapado en el origen.**
+
+**Y me corrijo otra vez, en chiquito:** la herramienta le dijo «30 quedan sin
+fecha», y eso no era exacto. Contaba «sin rastro en la bitácora», pero varias
+sí traían fecha —se la había puesto ese mismo reconocimiento automático—.
+Ahora el reporte separa las tres cosas: las que tienen fecha de la bitácora,
+las que ya la traían, y las que de verdad no tienen ninguna.
+
+**Cómo queda el marcador del motor:** 32 levantadas y 37 ratificadas con
+veredicto completo. Todavía es poco sobre 3.028 glosas, pero ya no es cero, y
+sobre todo: **lo que se marque de aquí en adelante se registra entero**, venga
+de una persona o del reconocimiento automático.
+
 ### 14-09-2026 (8) — Unifiqué los nombres al revés, y hay que devolverlo
 
 Segundo error mío de la tarde, y este sí cambió datos. Lo cuento completo.

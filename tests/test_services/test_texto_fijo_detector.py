@@ -36,6 +36,10 @@ def _mock_glosa(**kw):
         fecha_documento_dgh=None,
         dictamen="",
         modelo_ia="",
+        decision_eps=None,
+        fecha_decision_eps=None,
+        valor_objetado=1_000_000.0,
+        valor_recuperado=0.0,
     )
     defaults.update(kw)
     return SimpleNamespace(**defaults)
@@ -181,6 +185,47 @@ class TestAplicar:
         assert "RATIFICADA" in g.dictamen.upper()
         assert "texto_fijo" in g.modelo_ia
         assert "RATIFICADA" in g.modelo_ia
+
+    def test_ratificada_sella_el_veredicto_en_los_dos_campos(self):
+        """El defecto que dejó 30 glosas invisibles, tapado en el origen.
+
+        Este detector escribía `estado` y `fecha_decision_eps` pero NO
+        `decision_eps`. Media plataforma lee un campo y media el otro: la plata
+        recuperada, el tablero de gerencia, el ranking de gestores y el modelo
+        que predice ratificaciones leen `decision_eps`. Resultado medido el
+        14-09-2026 sobre la base real: 30 glosas RATIFICADAS por $88.177.921
+        que ninguna de esas pantallas veía, y nada avisaba.
+        """
+        g = _mock_glosa(estado="PENDIENTE", radicado_info="OBSERVACIÓN: GLOSA RATIFICADA POR LA EPS")
+
+        aplicar_texto_fijo_si_corresponde(g)
+
+        assert g.estado == "RATIFICADA"
+        assert g.decision_eps == "RATIFICADA"
+        assert g.fecha_decision_eps is not None
+
+    def test_la_extemporanea_no_es_un_veredicto_de_la_eps(self):
+        """EXTEMPORANEA es una etapa del trámite, no una decisión de la EPS.
+
+        Sellarla diría que la entidad ya falló, y no ha fallado: lo que pasó es
+        que se le venció el plazo para objetar.
+        """
+        g = _mock_glosa(estado="PENDIENTE", dias_radicacion_dgh=25)
+
+        aplicar_texto_fijo_si_corresponde(g)
+
+        assert g.estado == "EXTEMPORANEA"
+        assert g.decision_eps is None
+
+    def test_no_pisa_el_veredicto_de_una_glosa_ya_decidida(self):
+        """Si ya estaba LEVANTADA, el detector no le toca el estado — y por lo
+        mismo tampoco puede sellarle un veredicto distinto encima."""
+        g = _mock_glosa(estado="LEVANTADA", radicado_info="OBSERVACIÓN: GLOSA RATIFICADA POR LA EPS")
+
+        aplicar_texto_fijo_si_corresponde(g)
+
+        assert g.estado == "LEVANTADA"
+        assert g.decision_eps is None
 
     def test_ratificada_asigna_codigo_respuesta_RE9901(self):
         """Ronda 38: el codigo_respuesta debe grabarse automáticamente."""

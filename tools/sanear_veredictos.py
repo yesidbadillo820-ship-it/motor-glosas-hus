@@ -166,12 +166,21 @@ def informe_veredictos(db) -> list:
 
 
 def arreglar_veredictos(db, glosas: list) -> None:
+    """Completa el veredicto y deja la fecha en el estado más honesto posible.
+
+    La fecha tiene tres desenlaces y hay que contarlos aparte, porque no
+    significan lo mismo. La primera versión contaba «con rastro en la bitácora»
+    y «sin rastro», y al auditor le decía que las segundas «quedan sin fecha» —
+    cuando muchas ya la traían puesta por `texto_fijo_detector`, que se la pone
+    al clasificar el documento de la EPS. Contar una cosa y reportar otra es
+    exactamente lo que ya pasó hoy con la columna de tarifas.
+    """
     from app.repositories.glosa_repository import sellar_veredicto_eps
 
     if not glosas:
         return
     _linea("COMPLETANDO LOS VEREDICTOS")
-    con_fecha = sin_fecha = 0
+    de_bitacora = ya_tenian = sin_fecha = 0
     for g in glosas:
         fecha = _fecha_del_registro(db, g.id, g.estado)
         previa = g.fecha_decision_eps
@@ -183,20 +192,30 @@ def arreglar_veredictos(db, glosas: list) -> None:
         if g.decision_eps:
             g.fecha_decision_eps = fecha if fecha is not None else previa
         if fecha is not None:
-            con_fecha += 1
+            de_bitacora += 1
+        elif previa is not None:
+            ya_tenian += 1
         else:
             sin_fecha += 1
     db.commit()
 
     print(f"  Completadas ....................... {len(glosas)}")
-    print(f"  Con la fecha que dice la bitácora . {con_fecha}")
-    print(f"  Sin rastro de la fecha ............ {sin_fecha}")
+    print(f"  Con la fecha que dice la bitácora . {de_bitacora}")
+    print(f"  Con la fecha que ya traían ........ {ya_tenian}")
+    print(f"  Sin fecha de ninguna parte ........ {sin_fecha}")
+    if ya_tenian:
+        print(
+            "\n  Las que «ya traían fecha» no pasaron por la bitácora de auditoría"
+            "\n  porque no las marcó una persona: las clasificó el motor al recibir"
+            "\n  el documento de la EPS, y ahí mismo les puso la fecha. Es legítimo;"
+            "\n  solo que la firma es de la máquina, no de un gestor."
+        )
     if sin_fecha:
         print(
-            "\n  Esas quedan sin fecha a propósito. Cuentan para la plata recuperada"
-            "\n  y para el precedente, pero no van a salir en los informes que se"
-            "\n  arman por fecha. Ponerles la de hoy sería decir que la EPS decidió"
-            "\n  hoy, y no es cierto."
+            "\n  Las que quedan sin fecha se dejan así a propósito. Cuentan para la"
+            "\n  plata recuperada y para el precedente, pero no van a salir en los"
+            "\n  informes que se arman por fecha. Ponerles la de hoy sería decir que"
+            "\n  la EPS decidió hoy, y no es cierto."
         )
 
 
