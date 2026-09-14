@@ -1,5 +1,36 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 — El texto de COBERTURA que dictó el área
+
+El área entregó el texto definitivo para las glosas **CO4601**. Reemplaza al
+provisional en `tools/consolidar_coosalud.py` (`OBS_POR_TIPO["COBERTURA"]`),
+que es la única copia: `tools/respuesta_tramites_dgh.py` importa ese mismo
+diccionario, así que el portal de COOSALUD y el archivo de TRÁMITES de DGH
+salen con el mismo escrito.
+
+**Qué cambió en el argumento:** el provisional atacaba la glosa alegando que
+se apoyaba en la Resolución 3047 de 2008, derogada. El del área no discute la
+norma: se para en el **contrato** (objeto, alcance y condiciones de los
+contratos 68001S00060339-24 y 68001C00060340-24) y en la **liquidación**
+(tarifa SOAT vigente SMLV − 20 % y/o tarifa institucional por resolución
+interna). Conserva el cierre de aceptación tácita del art. 57 de la Ley
+1438/2011 con el Decreto 441 de 2022.
+
+**Transcrito sin retoques y verificado carácter por carácter** (879) contra lo
+que dictó el área — el escrito lo firma el hospital y lo lee la EPS.
+
+**Anotado en el código, no corregido:** el texto de TARIFAS dice «SMLV menos
+el 15 %» y este dice «SMLV − 20 %». Así los entregó el área; emparejarlos por
+cuenta propia sería inventar. Hay una prueba que deja constancia de que la
+diferencia es deliberada, para que nadie la «arregle» a ojo.
+
+**Pruebas:** 4 nuevas en `tests/test_tools/test_coosalud_copago_sin_base_dgh.py`
+(el texto dice lo que dictó el área; ya no discute sobre la resolución
+derogada; COBERTURA no se queda sin texto en el bot de trámites —si se
+quedara, la factura entera saldría del cargue como si la respondieran las
+doctoras—; y la diferencia de descuento es a propósito). Verificadas
+reinyectando el texto viejo: **3 de las 4 fallan**.
+
 ## Sesión 11-sep-2026 (7) — La contraseña inicial deja de servir para todo
 
 Auditoría externa recibida y **verificada contra el código antes de actuar**.

@@ -91,6 +91,39 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 — Ya está el texto de COBERTURA: la HUS545379 queda lista
+
+El área dictó el texto para las glosas de **COBERTURA (CO4601)** y quedó fijo
+en el bot. Eso cierra lo último que faltaba de la factura **HUS545379**: son
+**281 glosas por $47.882.455** que estaban esperando ese escrito.
+
+**Qué dice ahora, en corto:** que el hospital no acepta la glosa porque todo
+lo facturado está dentro del objeto, el alcance y las condiciones de los
+contratos 68001S00060339-24 y 68001C00060340-24, y que la liquidación se hizo
+con la tarifa SOAT vigente (SMLV − 20 %) o con la tarifa institucional del
+HUS. Cierra recordándole a la EPS que si no se pronuncia en diez días
+hábiles, la glosa se levanta sola y la factura queda en firme para pago.
+
+**Qué había antes:** un texto provisional que atacaba la glosa diciendo que
+COOSALUD se apoyaba en una resolución derogada. El del área no entra en esa
+discusión: se para en el contrato, que es terreno más firme.
+
+**Se transcribió sin cambiarle una coma** —879 caracteres, comprobados uno a
+uno— porque ese escrito lo firma el hospital y lo lee la entidad. También
+quedó una prueba que salta si alguien lo modifica desde el código.
+
+**Una cosa que le toca mirar a usted, y no la toqué a propósito:** el texto de
+COBERTURA dice **SMLV − 20 %** y el de TARIFAS, que va en el mismo lote, dice
+**SMLV menos el 15 %**. Los dos los entregó el área tal cual. Puede ser
+correcto (contratos o tarifas distintas), pero si es un error de dedo, es de
+los que la EPS aprovecha. Yo no emparejo cifras por mi cuenta: se lo dejo
+anotado en el código y acá.
+
+**Dónde quedó:** en `tools/consolidar_coosalud.py`, que es la única copia. El
+bot de TRÁMITES de DGH lee ese mismo diccionario, así que el portal de
+COOSALUD y el archivo de DGH salen con el mismo escrito, sin riesgo de que se
+desincronicen.
+
 ### 14-09-2026 — Se revisó quién seguía con la clave del primer día: nadie en riesgo
 
 El viernes se cerró la puerta (la clave del correo dejó de servir para
@@ -14494,10 +14527,12 @@ de la que más cuesta a la que menos:
 
 
 ### COOSALUD — paquete del 07-09 (GI-33-5434-2026)
-- **DECISIÓN SUYA: el texto de COBERTURA.** Son 281 glosas CO4601 en la factura
-  HUS545379 ($47.882.455). Apenas el área dicte el texto, se deja fijo en
-  `consolidar_coosalud.py` junto a los de TARIFAS, AUTORIZACIÓN, FACTURACIÓN y
-  SOPORTES, y esa factura queda lista. No se inventa.
+- ~~**DECISIÓN SUYA: el texto de COBERTURA.**~~ **RESUELTO el 14-09.** El área
+  lo dictó y quedó fijo en `consolidar_coosalud.py` junto a los de TARIFAS,
+  AUTORIZACIÓN, FACTURACIÓN y SOPORTES. Las 281 glosas CO4601 de la HUS545379
+  ($47.882.455) ya salen contestadas. **Queda una cosa por confirmar con el
+  área:** ese texto dice «SMLV − 20 %» y el de TARIFAS dice «SMLV menos el
+  15 %»; van en el mismo lote.
 - **Falta la base de servicios de DGH.** Bajar el export SERVICIOS FACTURADOS de
   COOSALUD con facturación del **26/06/2026 al 02/08/2026** y recortarlo con
   FILTRAR BASE DGH usando el TXT de las 560. Sin ella, SLNSERPRO lleva el CUPS

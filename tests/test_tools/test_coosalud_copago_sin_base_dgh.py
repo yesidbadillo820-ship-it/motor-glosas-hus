@@ -207,3 +207,68 @@ def test_una_descripcion_muy_corta_no_cruza(coo):
 def test_sin_indice_no_estalla(coo):
     # Bases viejas (sin el índice nuevo) tienen que seguir corriendo.
     assert coo.cruzar_por_principio_desc({}, "538183", "OXIGENO") is None
+
+
+# ─── El texto de COBERTURA que dictó el área (14-09-2026) ────────────────────
+#
+# Son las 281 glosas CO4601 de la HUS545379 ($47.882.455). Antes había un texto
+# provisional; el área dictó el suyo y ESE es el que va. Estas pruebas están
+# para que nadie lo "mejore" con buena intención: el escrito lo firma el
+# hospital y lo lee la EPS, no se retoca desde el código.
+
+
+def test_cobertura_dice_lo_que_dicto_el_area(coo):
+    texto = coo.OBS_POR_TIPO["COBERTURA"]
+
+    # Arranca negando la glosa, sin rodeos.
+    assert texto.startswith("E.S.E. HUS NO ACEPTA GLOSA POR COBERTURA,")
+    # El argumento es el contrato: objeto, alcance y condiciones.
+    assert (
+        "OBJETO, ALCANCE Y CONDICIONES DEL CONTRATO N° 68001S00060339-24 "
+        "Y 68001C00060340-24" in texto
+    )
+    assert "PLENAMENTE VIGENTE PARA LA PRESTACIÓN DEL SERVICIO" in texto
+    # Y la liquidación: SOAT o tarifa institucional.
+    assert "TARIFA SOAT VIGENTE (SMLV - 20%)" in texto
+    assert "TARIFA INSTITUCIONAL DEBIDAMENTE ADOPTADA MEDIANTE RESOLUCIÓN INTERNA" in texto
+    # Cierra con la aceptación tácita, que es lo que pone a correr el reloj.
+    assert "ARTÍCULO 57 DE LA LEY 1438 DE 2011" in texto
+    assert "DECRETO 441 DE 2022" in texto
+    assert "DIEZ (10) DÍAS HÁBILES" in texto
+    assert "ACEPTACIÓN TÁCITA" in texto
+    assert texto.endswith("QUEDANDO LA FACTURA EN FIRME PARA SU INMEDIATO PAGO")
+
+
+def test_cobertura_ya_no_discute_sobre_la_resolucion_derogada(coo):
+    # El texto provisional atacaba la glosa diciendo que se apoyaba en la
+    # Resolución 3047 de 2008, derogada. El área lo quitó: ahora el argumento
+    # es el contrato. Si alguien devuelve el texto viejo, esta prueba lo canta.
+    texto = coo.OBS_POR_TIPO["COBERTURA"]
+
+    assert "3047 DE 2008" not in texto
+    assert "DEROGADA" not in texto
+    assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA" not in texto
+
+
+def test_cobertura_no_se_queda_sin_el_texto_en_el_archivo_de_tramites(coo):
+    # El bot de trámites de DGH lee ESTE mismo diccionario. Si COBERTURA se
+    # quedara sin texto, la factura entera saldría del cargue como si la
+    # tuvieran que responder las doctoras — y a cartera no le avisa nadie.
+    import respuesta_tramites_dgh as rt
+
+    assert rt.OBS_POR_TIPO is coo.OBS_POR_TIPO
+    assert rt.OBS_POR_TIPO.get("COBERTURA")
+    assert coo.TIPO_POR_PREFIJO["CO"] == "COBERTURA"
+
+
+def test_cobertura_y_tarifas_no_dicen_el_mismo_descuento(coo):
+    # Deliberado, y anotado en el código: el texto de TARIFAS habla de SMLV
+    # menos 15 % y el de COBERTURA de SMLV - 20 %. Así los entregó el área.
+    # La prueba deja constancia de que es a propósito: si un día el área
+    # unifica la cifra, esta prueba falla y obliga a mirar los dos textos
+    # juntos en vez de emparejar uno a ojo.
+    cobertura = coo.OBS_POR_TIPO["COBERTURA"]
+    tarifas = coo.OBS_POR_TIPO["TARIFAS"]
+
+    assert "(SMLV - 20%)" in cobertura
+    assert "MENOS EL 15%" in tarifas.replace("  ", " ")
