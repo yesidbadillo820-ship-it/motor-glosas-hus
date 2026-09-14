@@ -228,10 +228,34 @@ def test_dos_pagadores_distintos_siguen_distintos(san):
     )
 
 
-def test_el_regimen_no_parte_la_entidad(san):
-    assert san.normalizar_eps("ALIANZA MEDELLIN ANTIOQUIA EPS SAS SUBSIDIADO") == (
-        san.normalizar_eps("ALIANZA MEDELLIN ANTIOQUIA CONTRIBUTIVO")
+def test_el_regimen_si_separa_la_entidad(san):
+    # Corregido el 14-09 al ver la salida real. Yo había puesto el régimen como
+    # palabra de relleno y eso era un error de criterio: subsidiado y
+    # contributivo son contratos distintos, con tarifas que pueden diferir y
+    # plata que no se mezcla. Juntarlos habría propuesto unificar lo que el
+    # área tiene separado a propósito.
+    assert san.normalizar_eps("ALIANZA MEDELLIN ANTIOQUIA EPS SAS SUBSIDIADO") != (
+        san.normalizar_eps("ALIANZA MEDELLIN ANTIOQUIA EPS SAS CONTRIBUTIVO")
     )
+
+
+def test_quitando_el_regimen_se_reconoce_al_mismo_pagador(san):
+    # Para poder listarlos juntos como información, sin proponer unirlos.
+    assert san._sin_regimen("PROTEGER EPS S.A.S. SUBSIDIADO") == san._sin_regimen(
+        "PROTEGER EPS S.A.S. CONTRIBUTIVO"
+    )
+
+
+def test_el_regimen_se_informa_aparte_y_no_como_nombre_a_unificar(san, db, capsys):
+    _glosa(db, eps="PROTEGER EPS S.A.S. SUBSIDIADO", estado="RESPONDIDA")
+    _glosa(db, eps="PROTEGER EPS S.A.S. CONTRIBUTIVO", estado="RESPONDIDA")
+
+    san.informe_eps(db, top=10)
+
+    salida = capsys.readouterr().out
+    assert "Ningún nombre está partido en dos" in salida
+    assert "EL MISMO PAGADOR EN DOS REGÍMENES" in salida
+    assert "esto NO se unifica" in salida
 
 
 def test_un_nombre_vacio_no_revienta(san):

@@ -403,6 +403,28 @@ def test_el_aviso_de_sin_analizar_se_caza_aunque_el_modelo_venga_vacio(mesa, db)
     assert mesa._candidatas(db, _filtros()).count() == 0
 
 
+def test_la_glosa_que_el_detector_aparto_por_alta_cuantia_tampoco(mesa, db):
+    # Segunda familia sin analizar, encontrada en la corrida del 14-09: la regla
+    # del coordinador aparta las de más de $2M para que el gestor las verifique
+    # a mano ANTES de analizar con IA. Su texto lo dice: "pendiente de análisis
+    # con IA". Tres de las cinco primeras eran de estas.
+    _glosa(
+        db,
+        dictamen="📄 GLOSA REQUIERE SOPORTES — pendiente de análisis con IA",
+        modelo_ia="detector_pre_ia",
+    )
+
+    assert mesa._candidatas(db, _filtros()).count() == 0
+
+
+def test_el_texto_pendiente_de_analisis_basta_para_dejarla_fuera(mesa, db):
+    # Se filtra por el modelo Y por el texto: si mañana aparece un tercer
+    # marcador con otro nombre de modelo, el texto lo sigue delatando.
+    _glosa(db, dictamen="Esta glosa está pendiente de análisis con IA", modelo_ia="modelo_nuevo")
+
+    assert mesa._candidatas(db, _filtros()).count() == 0
+
+
 def test_la_plantilla_de_extemporaneidad_tampoco(mesa, db):
     # Es válida y hay 1.486, pero no la escribió ninguna IA: revisarla mide si
     # un formato quedó completo, no si el motor argumenta bien.
