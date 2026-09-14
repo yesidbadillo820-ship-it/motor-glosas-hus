@@ -20,6 +20,7 @@ Lo que se cuida aquí:
 from __future__ import annotations
 
 import datetime as dt
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -1005,3 +1006,179 @@ class TestElCuadreContraElMotor:
         )
         assert len(cuadres) == 1
         assert cuadres[0].hueco == -4100
+
+
+class TestElSoporteNoContradiceElValor:
+    """Un renglón con plata aceptada no puede llevar un texto que diga lo
+    contrario. Pasó en la HUS407666: la fila del «Abdomen total» quedó con
+    $2.692.000 aceptados y una observación que empezaba «2108-SE SUBSANA»."""
+
+    def test_el_derrame_deja_dicho_de_donde_salio_la_plata(self, libros):
+        """La ADRES glosó el mismo servicio por dos causales: subsanó una y
+        aceptó la otra. DGH tiene un solo renglón. La plata entra, pero el texto
+        tiene que citar la respuesta que SÍ acepta."""
+        glosa_sub = "2108- La factura allega soportes incompletos"
+        glosa_acp = "3209- La ayuda diagnóstica no tiene justificación"
+        anot = "ABDOMEN TOTAL"
+        tramite, rtas, salida = libros(
+            [
+                _renglon(
+                    "HUS0000407666",
+                    "21715",
+                    "TOMOGRAFIA COMPUTADA DE ABDOMEN",
+                    "2692000",
+                    f"{glosa_sub}-{anot}",
+                )
+            ],
+            [
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    glosa_sub,
+                    anot,
+                    "SE SUBSANA",
+                    "2108-SE SUBSANA-Abdomen total POR VALOR DE $2.692.000",
+                    "0",
+                ),
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    glosa_acp,
+                    anot,
+                    "SE ACEPTA",
+                    "3209-SE ACEPTA Abdomen total POR VALOR $1.745.500",
+                    "1745500",
+                ),
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        fila = _leidas(salida)[2]
+        assert fila["AK"] == "1745500"
+        assert "3209-SE ACEPTA" in fila["AL"]
+        assert "sale de la respuesta a la causal 3209" in fila["AL"]
+
+    def test_ningun_renglon_con_plata_se_queda_sin_sustento_de_aceptacion(self, libros):
+        glosa_sub = "2108- La factura allega soportes incompletos"
+        glosa_acp = "3209- La ayuda diagnóstica no tiene justificación"
+        anot = "ABDOMEN TOTAL"
+        tramite, rtas, salida = libros(
+            [
+                _renglon("HUS0000407666", "21715", "TOMOGRAFIA", "2692000", f"{glosa_sub}-{anot}"),
+                _renglon("HUS0000407666", "19827", "PROTROMBINA", "49900", f"{glosa_acp}-PT"),
+            ],
+            [
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    glosa_sub,
+                    anot,
+                    "SE SUBSANA",
+                    "2108-SE SUBSANA-Abdomen total",
+                    "0",
+                ),
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    glosa_acp,
+                    anot,
+                    "SE ACEPTA",
+                    "3209-SE ACEPTA Abdomen total POR VALOR $1.745.500",
+                    "1745500",
+                ),
+                _respuesta(
+                    "HUS407666",
+                    "19827",
+                    "Protrombina, tiempo PT",
+                    "49900",
+                    glosa_acp,
+                    "PT",
+                    "SE OBJETA",
+                    "3209-SE OBJETA-Protrombina POR VALOR DE $49.900",
+                    "0",
+                ),
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        acepta = re.compile(r"(?<!NO )SE ACEPTA")
+        for celdas in _leidas(salida).values():
+            if int(celdas["AK"]) > 0:
+                assert acepta.search(bot.sin_tildes(celdas["AL"]).upper())
+
+    def test_avisa_cuando_la_respuesta_amarrada_es_de_otra_causal(self, libros):
+        """El renglón se objetó por 3209 y la única respuesta libre del servicio
+        es de 3109: hay que decirlo, no dejarlo pasar callado."""
+        tramite, rtas, salida = libros(
+            [
+                _renglon(
+                    "HUS0000407666",
+                    "21708",
+                    "TOMOGRAFIA COMPUTADA DE COLUMNA",
+                    "160900",
+                    "3209- La ayuda diagnóstica no tiene justificación-COLUMNA",
+                )
+            ],
+            [
+                _respuesta(
+                    "HUS407666",
+                    "21708",
+                    "TOMOGRAFIA COMPUTADA DE COLUMNA",
+                    "643400",
+                    "3109- Soporte de ayuda diagnóstica",
+                    "COLUMNA SIN SOPORTE",
+                    "SE SUBSANA",
+                    "3109-SE SUBSANA-Columna cervical POR VALOR DE $643.400",
+                    "0",
+                )
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        texto = _leidas(salida)[2]["AL"]
+        assert "se objetó por la causal 3209" in texto
+        assert "causal 3109" in texto
+
+
+class TestQueFaltaCargarEnDGH:
+    def test_dice_el_servicio_y_cuanto_falta(self, libros, capsys):
+        """No basta con avisar que no cuadra: hay que decir QUÉ servicio y
+        CUÁNTA objeción falta cargar, que es lo único que lo arregla."""
+        glosa = "3209- La ayuda diagnóstica no tiene justificación"
+        tramite, rtas, salida = libros(
+            [_renglon("HUS0000407666", "21715", "TOMOGRAFIA", "2692000", f"{glosa}-ABDOMEN")],
+            [
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    glosa,
+                    "ABDOMEN",
+                    "SE ACEPTA",
+                    "3209-SE ACEPTA Abdomen total POR VALOR $1.745.500",
+                    "1745500",
+                ),
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    "4308- La reclamación presenta mayor valor",
+                    "ABDOMEN",
+                    "SE ACEPTA",
+                    "4308-SE ACEPTA Abdomen total POR VALOR $1.698.400",
+                    "1698400",
+                ),
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        texto = capsys.readouterr().out
+        assert "FALTA CARGAR" in texto
+        assert "21715" in texto
+        assert _leidas(salida)[2]["AK"] == "2692000"

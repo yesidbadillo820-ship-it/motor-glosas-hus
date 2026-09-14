@@ -489,8 +489,22 @@ def decidir(
         acepta = min(resp.saldo, renglon.valor) if renglon.valor else resp.saldo
         resp.saldo -= acepta
         grupos_de_fila[fila].add(grupo_de_servicio(resp))
+        # Si la respuesta que quedó libre es de OTRA causal, hay que decirlo: el
+        # renglón está objetado por una causal y el soporte habla de otra.
+        distinta = (
+            ""
+            if not renglon.causal or not resp.causal or renglon.causal == resp.causal
+            else (
+                f"  [Este renglón se objetó por la causal {renglon.causal} y la respuesta "
+                f"radicada que le corresponde es la de la causal {resp.causal} sobre el mismo "
+                f"servicio: la ADRES glosó el servicio por las dos.]"
+            )
+        )
         fallo[fila] = Decision(
-            codigo_respuesta(acepta, renglon.valor), acepta, resp.respuesta, "respuesta radicada"
+            codigo_respuesta(acepta, renglon.valor),
+            acepta,
+            resp.respuesta + distinta,
+            "respuesta radicada",
         )
 
     # 2. cirugías objetadas bajo el código SOAT del procedimiento
@@ -666,6 +680,14 @@ def _derramar(
             if toma <= 0:
                 continue
             fallo[renglon.fila].aceptado += toma
+            # El soporte tiene que decir de dónde salió esa plata. Sin esto, un
+            # renglón podía quedar con $2.692.000 aceptados y un texto que
+            # empieza «SE SUBSANA», que es decir lo contrario del valor.
+            fallo[renglon.fila].observacion += (
+                f"  || El valor aceptado de este servicio sale de la respuesta a la causal "
+                f"{resp.causal or 'del ADRES'}, que la ADRES glosó aparte sobre el mismo "
+                f"servicio y la cuenta por cobrar tiene en un solo renglón — {resp.respuesta}"
+            )
             resp.saldo -= toma
             if resp.saldo <= 0:
                 break
@@ -811,6 +833,52 @@ def cuadre_por_factura(
     return [Cuadre(f, declarado.get(f, 0), colocado.get(f, 0)) for f in facturas]
 
 
+def falta_por_objetar(
+    renglones: list[Renglon],
+    respuestas: list[Respuesta],
+    decisiones: dict[int, Decision],
+) -> list[tuple[str, str, str, int, int, int]]:
+    """Qué servicio se quedó sin dónde descontar, y cuánto le falta a DGH.
+
+    Cuando el trámite no cuadra no es que el cruce fallara: es que el hospital
+    aceptó de un servicio MÁS de lo que ese servicio tiene objetado en la cuenta
+    por cobrar. Caso real de la HUS407666: la ADRES glosó «Abdomen total»
+    (código 21715) CUATRO veces por $2.692.000 cada una, el hospital aceptó
+    $3.443.900 entre dos de ellas, y en DGH ese código tiene UNA sola línea de
+    $2.692.000. Los $751.900 que sobran no caben en ningún renglón sin aceptar
+    más de lo objetado, que DGH rechaza.
+
+    Esto NO se arregla en el archivo: se arregla cargando en DGH la objeción que
+    falta. Por eso se devuelve el detalle —factura, código, servicio, declarado,
+    objetado y faltante— para que el área lo cargue y la próxima corrida cuadre.
+
+    Devuelve tuplas (factura, código, servicio, declarado, objetado, falta).
+    """
+    objetado: dict[tuple[str, str], int] = collections.defaultdict(int)
+    for renglon in renglones:
+        objetado[(renglon.factura, clave(renglon.codigo))] += renglon.valor
+    colocado: dict[tuple[str, str], int] = collections.defaultdict(int)
+    for renglon in renglones:
+        colocado[(renglon.factura, clave(renglon.codigo))] += decisiones[renglon.fila].aceptado
+
+    fuera = []
+    for resp in respuestas:
+        if resp.saldo <= 0:
+            continue
+        llave = (resp.factura, clave(resp.codigo))
+        fuera.append(
+            (
+                resp.factura,
+                resp.codigo,
+                resp.servicio,
+                colocado[llave] + resp.saldo,
+                objetado[llave],
+                resp.saldo,
+            )
+        )
+    return sorted(fuera, key=lambda x: -x[5])
+
+
 def declarado_por_factura(respuestas: list[Respuesta]) -> dict[str, int]:
     """Lo que el motor declara aceptado de cada factura. Hay que llamarla ANTES
     de `decidir()`: decidir gasta el saldo de cada respuesta al colocarlo."""
@@ -882,6 +950,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"   · {via:<44} {cuantos:>5}   {pesos(plata):>15}")
 
     cuadres = cuadre_por_factura(renglones, decisiones, declarado)
+    faltantes = falta_por_objetar(renglones, respuestas, decisiones)
     descuadradas = [c for c in cuadres if c.hueco > 0]
     de_mas = [c for c in cuadres if c.hueco < 0]
     print()
@@ -895,15 +964,23 @@ def main(argv: list[str] | None = None) -> int:
     print(f"   · sin colocar ................. {pesos(sum(c.hueco for c in descuadradas)):>15}")
     if descuadradas:
         print()
-        print("   Las que no cuadran. El motor acepta plata que en DGH no tiene dónde")
-        print("   descontarse: pasa cuando la ADRES glosa el MISMO servicio dos veces con")
-        print("   causales distintas y la cuenta por cobrar tiene una sola línea. Vale la")
-        print("   pena revisar si a esas facturas les falta cargar objeción:")
+        print("   Las que no cuadran, y POR QUÉ. No es que el cruce falle: el hospital")
+        print("   aceptó de un servicio más de lo que ese servicio tiene objetado en DGH.")
+        print("   Meterlo igual sería aceptar por encima de lo objetado, que DGH rechaza.")
+        print("   Se arregla CARGANDO EN DGH la objeción que falta, no en este archivo:")
+        print()
         for c in sorted(descuadradas, key=lambda x: -x.hueco):
             print(
                 f"   · {c.factura:<12} declarado {pesos(c.declarado):>14}"
                 f"   colocado {pesos(c.colocado):>14}   falta {pesos(c.hueco):>12}"
             )
+            for fac, cod, serv, decl, obj, falta in faltantes:
+                if fac == c.factura:
+                    print(
+                        f"        el servicio {cod} ({serv[:32]}) tiene objetados {pesos(obj)}"
+                        f" en DGH y el hospital le aceptó {pesos(decl)}:"
+                        f" FALTA CARGAR {pesos(falta)} de objeción."
+                    )
 
     if a.revisar:
         quejas = revisar(a.tramite, a.salida)
