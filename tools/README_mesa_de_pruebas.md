@@ -74,6 +74,37 @@ inventarse plata que nadie confirmó.
 Cada marca queda en la bitácora de auditoría con el antes, el después y la
 razón.
 
+### 2.bis Devolver un veredicto (`--deshacer`)
+
+> **Lo que hay que saber antes de marcar.** El veredicto de la mesa se escribe
+> en la base **de producción**, en los mismos campos que usa una decisión real
+> de la EPS. Para el resto del motor, una `RATIFICADA` marcada acá pesa lo
+> mismo que una que mandó la entidad: la pantalla **«Mi día» la da por
+> cerrada** y el **tablero de gerencia, el ranking de gestores y la búsqueda de
+> precedentes la cuentan como decidida**. (El reloj de vencimientos sí sigue
+> corriendo: `RATIFICADA` no lo detiene.)
+>
+> Por eso, marque cuando esté decidido. Y si se marcó de más, se devuelve:
+
+```
+venv\Scripts\python.exe tools\mesa_de_pruebas.py --deshacer 2761,1709,1715
+```
+
+Devuelve cada glosa al estado que tenía **antes** de que la mesa la marcara,
+despinta el sello de la EPS (`decision_eps` y su fecha), borra la nota que
+escribió la mesa y devuelve la plata que se hubiera anotado.
+
+**No adivina nada.** Se abstiene —y lo dice en pantalla— en tres casos:
+
+| Dice | Por qué |
+|---|---|
+| «no la marcó la mesa» | no hay movimiento con su firma en la bitácora de auditoría |
+| «alguien la cambió después» | el estado de hoy no es el que dejó la marca; pisarlo sería borrar trabajo de otro |
+| «ya se había devuelto» | esa marca ya se deshizo una vez |
+
+Todo queda anotado: cada devolución deja su propio renglón en la bitácora de
+auditoría, con el antes y el después.
+
 ### 3. Ver qué tarifas faltan y cargarlas
 
 ```
