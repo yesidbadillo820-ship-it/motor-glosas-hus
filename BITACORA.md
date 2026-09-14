@@ -14910,6 +14910,45 @@ Información Financiera y Asistencial»). Quedó registrado en
   interoperabilidad v1.0.2 del 14-08-2026, API v1.0.6): se le pidió al
   auditor descargar el de interoperabilidad para buscar ahí esa puerta.
 
+### 14-09-2026 (segunda parte) — El manual oficial cerró la pregunta de las devoluciones
+
+El auditor descargó el **Manual de Interoperabilidad del Módulo 3 v1.0.2** y
+la **especificación completa de la API v1.0.6**. Se leyeron enteros y
+respondieron la pregunta que llevaba un mes abierta:
+
+**La subsanación de DEVOLUCIONES NO EXISTE.** De las 46 rutas de la API,
+ninguna es «responder la reiteración de una devolución». El art. 6 de la
+Res. 2284/2023 (citado completo en el manual) termina el trámite así: la EPS
+formula UNA única vez (5 días hábiles), el prestador responde (5 días; el
+silencio es aceptación tácita y nota crédito) y la EPS acepta o reitera
+(5 días; **si calla, la devolución se entiende injustificada**). Después de
+la reiteración no hay más trámite en SIIFA: sigue **refacturar, nota crédito
+o conciliación**, por fuera.
+
+**Lo que eso cambia para nosotros:**
+
+- **Las 4 devoluciones ratificadas de SANITAS del HUS ($14.049.088) NO
+  estaban vencidas de una etapa: esa etapa no existe.** Un mes creyendo que
+  había un trámite manual urgente en el portal — no lo hay. Lo que procede
+  es operativo: son DE5601 (soportes no radicados a tiempo), así que el
+  camino es refacturar y volver a radicar con soportes, o llevarlas a
+  conciliación.
+- **El semáforo se corrigió** (`siifa_estado_tramite.py`): la devolución
+  reiterada tiene ahora su propia etapa «sin más trámite en SIIFA», sin el
+  reloj falso de 7 días; las devoluciones corren con sus plazos reales
+  (5/5/5 hábiles, no 15/10); y cuando la EPS deja vencer su plazo sin
+  decidir, el informe dice «la devolución se entiende INJUSTIFICADA
+  (art. 6.3)» — eso es una victoria, no una mora cualquiera.
+- **El armador de subsanación** ya no dice «puerta sin confirmar»: dice que
+  no existe, con la cita del manual.
+
+**Dos hallazgos más del manual:** (1) las aseguradoras **SOAT** y los planes
+voluntarios usan OTRA familia de rutas (`SeguimientoFacturaObjecion`, con
+hilo de mensajes e historial) — pendiente sondear en solo-lectura si
+nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
+(2) el **módulo 4 de pagos** ya tiene rutas en la misma API
+(`SeguimientoFacturaPago`), la base para verificar que lo levantado se pague.
+
 ---
 
 ## 3) PENDIENTE
@@ -16493,9 +16532,11 @@ solo renglón, dígalo y se hace.
   sale al final del dictamen, con la factura ya puesta. Si lo echa de menos,
   dígalo y se devuelve.
 
-**SIIFA (actualizado 31-08):** (a) las **4 devoluciones ratificadas de
-SANITAS del HUS ($14.049.088)** siguen pendientes de trámite MANUAL en el
-portal — vencidas, es lo más urgente; (b) definir el código de las **847
+**SIIFA (actualizado 14-09):** (a) las **4 devoluciones ratificadas de
+SANITAS del HUS ($14.049.088)**: confirmado con el manual oficial que NO
+existe subsanación de devoluciones — el trámite en SIIFA terminó; lo que
+procede es refacturar/re-radicar con soportes (DE5601) o conciliar, por
+fuera de la plataforma; (b) definir el código de las **847
 devoluciones de SANITAS en Socorro ($7,9 millones)** (RE9601 injustificada /
 RE9501 fuera de términos / RE9701 aceptar) y cargarlas; (c) responder lo
 del HUS al corte 24-08 (la glosa SOAT HUS538952 vencida y las ~9 nuevas) y

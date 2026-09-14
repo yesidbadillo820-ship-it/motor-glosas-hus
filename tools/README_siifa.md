@@ -231,10 +231,11 @@ cargue la deja fuera. Las dos opciones no se combinan (escriben el mismo
 campo).
 
 > **Las devoluciones reiteradas salen aparte, en la hoja
-> `DEVOLUCIONES_NO_CARGAR`, sin código ni texto.** Su puerta de subsanación no
-> está confirmada; mandarlas por la de glosas escribiría sobre otro registro y
-> el reporte diría OK. Para averiguar si esa puerta existe:
-> `py tools\siifa_sondear_endpoints.py` (sólo consulta, no escribe nada).
+> `DEVOLUCIONES_NO_CARGAR`, sin código ni texto.** CONFIRMADO con el manual
+> oficial (Interoperabilidad Módulo 3 v1.0.2 y API v1.0.6): la subsanación de
+> devoluciones **no existe** — el art. 6 de la Res. 2284/2023 termina el
+> trámite en la reiteración de la EPS. Lo que sigue (refacturar, nota crédito
+> o conciliación) va por fuera de SIIFA.
 
 ### Revisar el archivo ANTES de cargar (`siifa_revisar_antes_de_cargar.py`)
 
