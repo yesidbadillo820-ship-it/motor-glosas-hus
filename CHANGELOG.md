@@ -1,5 +1,47 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (10) — El sobrante del cruce volvía a nadie, y el bot no cuadraba solo
+
+El auditor filtró una factura en los dos Excel y comparó las sumas de la barra de
+estado: el motor decía $104.900 y el trámite $99.800. Y pidió resolverlo «no solo
+este caso sino cualquier otro caso igual».
+
+- **`_derramar()`.** El cruce casa UNA respuesta con UN renglón, pero la ADRES y
+  DGH no parten el cobro igual: la ADRES glosó el catéter cinco veces de $5.100
+  (aceptó las cinco, $25.500) y DGH lo cargó en cuatro líneas de $5.100, $5.100,
+  $10.200 y $5.100 (también $25.500). El cruce ponía $5.100 en cada línea y
+  dejaba la quinta respuesta colgando. Ahora todo sobrante se vierte en los
+  renglones del MISMO grupo de servicio (factura, código, valor glosado) que
+  tengan hueco, sin pasar de lo objetado de cada uno y sin cruzar de servicio.
+  Los renglones sin respuesta —los que dicen «NO SE ACEPTA»— no pertenecen a
+  ningún grupo y no reciben nada: su texto no puede contradecir al valor.
+- **La nota del reparto se escribe al final**, con el valor ya definitivo, para
+  que no diga «ya está agotado» sobre un renglón al que el derrame le devolvió
+  plata.
+- **`cuadre_por_factura()`.** Declarado por el motor contra colocado en el
+  trámite, factura por factura, impreso al terminar. Es el control que el auditor
+  hacía a mano. Avisa en vez de hacer fallar —hay descuadres legítimos, cuando la
+  plata no tiene dónde descontarse en DGH— pero lo contrario, escribir MÁS de lo
+  que el motor declara, sí es una queja de `--revisar`.
+- **Corrección de la sesión (8).** Allí se dijo que `VALOR ACEPTADO` (W) repetía
+  la plata y se cambió a `VALOR ACEPTADO QUE SE DECLARA` (AI). **Era falso**: las
+  dos columnas suman lo mismo ($29.676.761), solo que la W viene renglón por
+  renglón y la AI consolidada por servicio. Se vuelve a leer la W —la que el
+  auditor suma en pantalla— y la AI queda de respaldo, repartiéndola solo si de
+  verdad viene consolidada. La única diferencia real entre ambas son $389.100 en
+  un renglón de la HUS413877, donde el gestor homologó un servicio y declaró más
+  de lo glosado; no se topa ahí a propósito, porque el tope que manda es lo
+  objetado en DGH y topar dos veces escondería el descuadre.
+- **8 pruebas nuevas** (40): los cinco catéteres contra cuatro líneas, el tope por
+  renglón, que no se pase a otro servicio, que no caiga en un «NO SE ACEPTA», que
+  la nota concuerde con el valor final, y el cuadre que avisa sin hacer fallar.
+
+RADICADO 31078: **$28.465.861** colocados de $29.676.761 declarados, **78 de 81
+facturas cuadran exacto**. Los $1.210.900 restantes están en tres facturas donde
+los renglones de ese servicio ya están llenos hasta lo objetado (HUS407666,
+HUS413877, HUS405985): no es un error del cruce, es que en DGH no hay dónde
+descontarlos.
+
 ## Sesión 14-sep-2026 (9) — El trámite del ADRES leía la columna de plata equivocada
 
 El auditor: *«No trae bien los valores aceptados»*, y mandó el Excel que saca el
