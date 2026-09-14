@@ -735,6 +735,30 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
         r"PRESUNCI[ÓO]N\s+DE\s+(?:VERACIDAD|LEGALIDAD|BUENA\s+FE)",
         r"presunci",
     ),
+    # 14-09-2026 (mesa de pruebas, tanda 1). La glosa #2694 de DMBUG por
+    # $6.390.700 apoyó TODO su argumento en «LA LEY 1438/2011, ARTÍCULO 56, QUE
+    # ESTABLECE QUE LA ENTIDAD PAGADORA NO PUEDE EXIGIR DOCUMENTOS ADICIONALES
+    # NO PREVISTOS EN EL MANUAL ÚNICO DE GLOSAS». El Art. 56 real se llama
+    # «Pagos a los prestadores»: plazos, intereses de mora y prohibición de
+    # auditoría previa. No dice una palabra de documentos adicionales.
+    #
+    # Lo que duele es que la regla SÍ existe y el dictamen la tenía al lado: es
+    # el Art. 21 del Decreto 4747 de 2007 —«no podrá exigir soportes
+    # adicionales a los definidos para el efecto por el Ministerio»—, que
+    # ganaba el caso. El escrito salió sellado con «la revisión automática de
+    # citas no encontró nada» porque esta lista miraba ocho temas y este no
+    # era uno.
+    #
+    # El prompt ya lo prohibía en PROHIBICIONES DURAS («Citar Art. 56 ni Art.
+    # 57 Ley 1438/2011 salvo que el plazo SEA el argumento») y la IA lo citó
+    # igual: una prohibición que nadie comprueba no frena nada.
+    (
+        "la prohibición de exigir soportes o documentos adicionales",
+        r"(?:DOCUMENTOS?|SOPORTES?|ANEXOS?)\s+(?:ADICIONALES?|NO\s+PREVISTOS?|DISTINTOS?)",
+        r"soportes adicionales|documentos adicionales|anexos adicionales|"
+        r"soportes distintos|documentos distintos|"
+        r"soportes no previstos|documentos no previstos",
+    ),
 )
 
 # 25-08-2026 (3.ª auditoría). El dictamen GL-127 dijo «LA LEY 1438/2011 ART. 57

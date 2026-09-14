@@ -91,6 +91,71 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (11) — Arrancó la mesa de pruebas: 5 de 5 ratificadas, y el error que más caro sale
+
+**Primera tanda calificada.** Salieron las cinco glosas sin veredicto que más
+plata valen ($29.727.400 en total) y se leyeron como si fuéramos la EPS. Las
+**cinco se ratifican**. Ninguna convence. Quedaron marcadas en el motor con su
+razón, así que ya hay 5 glosas con veredicto de las 574 que estaban en blanco.
+
+| Glosa | Causal | Valor | Por qué no convence |
+|---|---|---|---|
+| #2761 | SO4201 | $6.898.700 | Dice que el SOAT «incluye la lista de precios» sin una sola cifra, y no aporta la factura de compra que le pidieron |
+| #1709 | SO0601 | $6.400.000 | Afirma que «el procedimiento no incluye dispositivos» sin saber qué procedimiento se facturó |
+| #1715 | SO0601 | $6.400.000 | La misma glosa que la anterior, contestada distinto; no identifica factura ni paciente |
+| #2694 | SO4201 | $6.390.700 | Todo el argumento se apoya en una norma que no dice lo que se le atribuye |
+| #2827 | SO0101 | $4.638.000 | Glosaron la epicrisis de la estancia y el escrito nunca habla de la epicrisis |
+
+**El hallazgo que más vale.** Las cinco son glosas de **soportes**, y contra una
+glosa de soportes solo gana el soporte. El motor escribe que los documentos
+están, pero **no señala ni un folio, ni una fecha, ni un número de factura**. A
+la entidad le basta pedir el folio para ratificar.
+
+**Y el error de norma, que ya quedó cerrado.** La glosa #2694 apoyó todo su
+argumento en «la Ley 1438 de 2011, artículo 56, que establece que la entidad no
+puede exigir documentos adicionales». Ese artículo se llama «Pagos a los
+prestadores»: habla de plazos e intereses de mora. **No menciona los documentos
+adicionales.** La regla sí existe y el escrito la tenía dos renglones más
+abajo: es el **artículo 21 del Decreto 4747 de 2007**, que dice, con todas las
+letras, que la entidad «no podrá exigir soportes adicionales a los definidos
+por el Ministerio». Ese artículo ganaba el caso.
+
+Lo más incómodo: **el motor ya tenía prohibido citar ese artículo 56** (está
+escrito entre sus prohibiciones duras) **y ya tenía apuntado cuál era el
+correcto**. Lo citó igual. Una prohibición que nadie comprueba no frena nada.
+
+**Qué se cambió.** Se le agregó al revisor automático de citas el tema que le
+faltaba: «no exigir soportes o documentos adicionales». Ese revisor sabe cazar
+cuando a un artículo se le atribuye algo que no dice, pero **solo vigilaba ocho
+temas** y este no era uno — por eso el dictamen salió sellado con «la revisión
+automática de citas no encontró nada». Ahora son nueve.
+
+**Cómo se comprobó.** Nueve pruebas nuevas, verificadas en rojo sin el arreglo y
+en verde con él. Se cuidó lo contrario con la misma fuerza: la misma idea
+citando el artículo correcto **no** se marca, y una cita correcta de otra norma
+tampoco — una alarma en falso sobre un papel que se radica ante la EPS es peor
+que no revisar. Corrieron además las 727 pruebas de normas y citas del motor:
+todo en verde.
+
+**Un hueco que se deja anotado a propósito.** La glosa #1715 cometió el mismo
+error de norma pero escrito de otra forma («en los términos de…»), y esa forma
+todavía se escapa. No se ensanchó la red porque esa expresión también se usa
+para simplemente remitir a una norma, y ensancharla afecta a los nueve temas a
+la vez. Queda con su prueba, para decidirlo con la siguiente tanda.
+
+**Lo que hay que mirar y no es de programación:**
+
+- **Los cinco dictámenes los escribió el mismo modelo de IA**
+  (`groq/openai/gpt-oss-120b`). Antes de reescribir reglas, conviene saber si el
+  problema es el motor o es ese modelo.
+- **Al motor no le han cargado ningún anexo técnico de soportes.** Tres de los
+  cinco escritos se defienden diciendo que cumplen el Anexo 1 de la Resolución
+  2284 de 2023 — que es justamente el único documento que el motor no puede
+  leer. Está afirmando que cumple una lista que no conoce.
+- **El motor avisó bien en las cinco y el escrito salió igual.** Las alarmas
+  («afirma sin probar», «revise el código») acertaron antes de radicar. La falla
+  no fue de la alarma: fue que la alarma no frena nada.
+
 ### 14-09-2026 (10) — FAMISANAR: el bot ya entiende «SE GLOSA»
 
 Quedó aplicada la mejora chica que estaba **propuesta desde el 04-09** y que no
