@@ -91,6 +91,46 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (10) — FAMISANAR: el bot ya entiende «SE GLOSA»
+
+Quedó aplicada la mejora chica que estaba **propuesta desde el 04-09** y que no
+se tocaba sin visto bueno del área.
+
+**Qué pasaba.** FAMISANAR no manda el servicio en una columna aparte: el nombre
+va metido dentro del texto de la objeción. El bot sabía sacarlo cuando el texto
+decía «SE OBJETA…» o «SE RECONOCE…», pero **no cuando decía «SE GLOSA…»**. En
+esos renglones se quedaba sin el nombre y sólo podía cruzar por el valor.
+
+**Qué se veía en la práctica.** El caso del lote del 4 de septiembre: un FA0701
+de **$51.800** cuyo texto decía «SE GLOSA ACETAMINOFEN 1000MG/100ML». El
+servicio estaba bien identificado, pero el renglón salía en confianza **BAJA**
+con el aviso «verificar antes de subir» y se iba a la hoja REVISAR, dándole
+trabajo a mano al auditor sin necesidad. Y si en esa factura hubiera **dos**
+servicios con el mismo valor, el renglón habría salido en blanco.
+
+**Qué se cambió.** Una sola línea en `tools/organizar_objeciones_famisanar.py`:
+el lector de texto ahora reconoce también «SE GLOSA» y «SE GLOSAN». **Nada más
+se tocó**: ni el motor de cruce, ni las reglas del archivo, ni los otros nueve
+bots de entidades.
+
+**Lo que NO cambia** (las reglas del área siguen igual): el verbo sólo aporta el
+**nombre** del servicio. El código de `SLNSERPRO` se sigue tomando únicamente
+del export del DGH de esa factura — **no se inventa ningún código**; y si dos
+servicios empatan y el texto no nombra a ninguno, la celda queda **vacía** para
+completarla a mano.
+
+**Cómo se comprobó.** Seis pruebas nuevas en
+`tests/test_tools/test_organizar_objeciones_famisanar.py`. Se verificó que
+**fallan sin el arreglo y pasan con él**: el renglón del acetaminofén pasa de
+**BAJA a ALTA**, y en la factura con dos servicios del mismo valor el nombre
+desempata y llena el código, mientras el renglón que no nombra nada se queda
+vacío, como manda la regla. Corrieron además las **445 pruebas** de todos los
+bots de objeciones y del motor de cruce, y las 16 de la pantalla de objeciones:
+todo en verde, sin cambios en los otros lotes.
+
+La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
+pantalla usa este mismo bot.
+
 ### 14-09-2026 (9) — De dónde salían los 30 veredictos invisibles
 
 Se completaron los **30 veredictos a medias** ($88.177.921). Y al hacerlo saltó
