@@ -196,7 +196,9 @@ class TestAplicar:
         14-09-2026 sobre la base real: 30 glosas RATIFICADAS por $88.177.921
         que ninguna de esas pantallas veía, y nada avisaba.
         """
-        g = _mock_glosa(estado="PENDIENTE", radicado_info="OBSERVACIÓN: GLOSA RATIFICADA POR LA EPS")
+        g = _mock_glosa(
+            estado="PENDIENTE", radicado_info="OBSERVACIÓN: GLOSA RATIFICADA POR LA EPS"
+        )
 
         aplicar_texto_fijo_si_corresponde(g)
 
@@ -220,7 +222,9 @@ class TestAplicar:
     def test_no_pisa_el_veredicto_de_una_glosa_ya_decidida(self):
         """Si ya estaba LEVANTADA, el detector no le toca el estado — y por lo
         mismo tampoco puede sellarle un veredicto distinto encima."""
-        g = _mock_glosa(estado="LEVANTADA", radicado_info="OBSERVACIÓN: GLOSA RATIFICADA POR LA EPS")
+        g = _mock_glosa(
+            estado="LEVANTADA", radicado_info="OBSERVACIÓN: GLOSA RATIFICADA POR LA EPS"
+        )
 
         aplicar_texto_fijo_si_corresponde(g)
 
