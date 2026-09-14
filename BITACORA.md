@@ -6,7 +6,7 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 11-09-2026
+**Última actualización:** 14-09-2026
 
 ---
 
@@ -21,7 +21,7 @@
 |---|----------|-------------------|-----------------|
 | 1 | **Motor de Glosas (app web)** | La aplicación de `app/` que redacta con IA las respuestas técnico-jurídicas a las glosas (contrato, tarifas, norma). Corre en el PC del hospital (Docker, `/opt/motor-glosas`, se actualiza sola ~5 min tras cada cambio). | Todo cambio con su prueba de pytest, PR y CI en verde; la producción se actualiza sola. |
 | 2 | **Pre-auditoría SINAC** | Módulo del motor (página `/preauditoria`): radicación del paquete ADRES, devoluciones con oficio PDF y consecutivo, observaciones, informes de gestión. | Igual que el motor: es parte de la app. Los arreglos salen de lo que los 4 auditores ven en pantalla. |
-| 3 | **Proyecto ADRES / FURIPS** | Reclamaciones ADRES (victimas/eventos): validador FURIPS (Circular 022/2023), generador FUR, armado de carpetas de radicación (ej. paquete 31068), objeciones del ADRES en DGH, respuestas de glosa y descuento de valores aceptados en FURIPS2. | Los archivos viven en `Z:\...\00.00PROYECTO ADRES`; Claude no ve ese disco: usted sube los archivos al chat o Claude entrega comandos/bots listos. |
+| 3 | **Proyecto ADRES / FURIPS** | Reclamaciones ADRES (victimas/eventos): validador FURIPS (Circular 022/2023), generador FUR, armado de carpetas de radicación (ej. paquete 31068), objeciones del ADRES en DGH, respuestas de glosa, registro de la respuesta del trámite en DGH y descuento de valores aceptados en FURIPS2. | Los archivos viven en `Z:\...\00.00PROYECTO ADRES`; Claude no ve ese disco: usted sube los archivos al chat o Claude entrega comandos/bots listos. |
 | 4 | **COOSALUD** | Organizar el ZIP del portal en lotes → consolidar → OBJECIONES para DGH → responder en el portal VCO (vco.ctamedicas.com). | SIEMPRE piloto de 1 factura antes del masivo. Guía: `docs/CONTEXTO_COOSALUD.md`. |
 | 5 | **Dispensario Médico / SIMED** | Glosas y notas crédito del Dispensario (Sanidad Ejército) + la conciliación (expediente por factura, actas, las 147 facturas). | Validar el CUV antes de cargar notas (`tools/verificar_cuv_notas.py`). Guías: `docs/CONTEXTO_DISPENSARIO_*.md`. |
 | 6 | **SIIFA (MinSalud)** | Informe masivo de seguimientos y respuesta de glosas por la API oficial (no es portal de EPS). | Piloto con `--solo-id` antes de cualquier masivo. Guía: `docs/CONTEXTO_SIIFA.md`. |
@@ -79,6 +79,14 @@ Cuando nazca un proyecto o bot nuevo, se agrega a esta tabla en el mismo commit.
    - `tools/completar_informe_xml_dian.py` + `COMPLETAR_INFORME_XML.cmd` —
      completa el informe de devoluciones DE4401 de NUEVA EPS leyendo los XML
      DIAN del repositorio de facturación (v2.1: subcarpetas, ZIP, DIAGNOSTICO).
+   - `tools/respuesta_tramites_dgh_adres.py` +
+     `RESPUESTA TRAMITES DGH ADRES.cmd` (14-09) — **último paso del ciclo**:
+     registra en DGH la respuesta del trámite (FECHA DE CARGUE, CODIGO
+     RESPUESTA, VALOR ACEPTADO, OBSERVACION) en todos los renglones, cruzando
+     el export de seguimiento contra el Excel del motor y los PDF radicados.
+     No confundir con `respuesta_tramites_dgh.py`, que es el de COOSALUD.
+   - `tools/leer_evidencias_adres.py` (14-09) — lee de vuelta los PDF
+     `RTA_ADRES_HUS*.pdf` que arma el motor: qué se firmó y se radicó.
    - Bots PDF de doble clic: `UNIR_PDFS.cmd`, `PDF_A_CMD.cmd`,
      `PDF_A_CMD_EN_CARPETA.cmd`.
 
@@ -90,6 +98,96 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 14-09-2026 (10) — El trámite del RADICADO 31078 en DGH quedó diligenciado completo: 2.109 de 2.109
+
+**Lo que reclamó Yesid.** La entrega anterior dejaba renglones en blanco:
+113 sin respuesta y 261 sin observación. Su palabra fue clara: *«no me sirven
+datos vacíos, todo debe ir diligenciado según lo que se trabajó sin saltarse
+nada»*. Tenía razón: un renglón sin las cuatro columnas hace que DGH rechace el
+cargue y esa glosa se queda sin responder.
+
+**Qué se hizo.** Se cambió la fuente. Antes se cruzaba solo contra los 81 PDF
+radicados (965 respuestas) y por eso faltaba con qué responder. Ahora se cruza
+además contra **el Excel que exporta el propio motor** (pantalla *Glosas ADRES →
+Exportar Excel* del paquete 31078), que trae la respuesta **renglón por renglón
+con su servicio**. Con las dos fuentes juntas ya no queda ninguna celda vacía.
+
+**El archivo que se entrega:** `31078_RECEPCION_TRAMITE.xlsx`.
+
+| | |
+|---|---|
+| Renglones diligenciados | **2.109 de 2.109 (100 %)** |
+| Celdas vacías | **0** |
+| Fecha de cargue | 14/09/2026 |
+| Valor objetado | $297.117.244 |
+| Valor aceptado | **$22.051.435** |
+| RE9901 (no se acepta nada) | 1.852 renglones |
+| RE9702 (se acepta todo) | 219 renglones · $15.273.226 |
+| RE9801 (se acepta una parte) | 38 renglones · $6.778.209 |
+
+**De dónde salió la respuesta de cada renglón** (y esto es lo importante: no se
+inventó ninguna, cada una dice de dónde viene):
+
+| De dónde | Renglones | Aceptado |
+|---|---|---|
+| Respuesta radicada ante el ADRES | 920 | $21.579.235 |
+| Glosa total del FURIPS (causales 2102/2103/2010/3122) | 1.099 | $0 |
+| Reparto de una misma glosa en varios renglones | 47 | $11.200 |
+| Cirugía objetada bajo el código SOAT | 12 | $461.000 |
+| Sin reconocimiento en la respuesta radicada | 31 | $0 |
+
+**Por qué 1.099 renglones van en cero y eso NO es dejarlos vacíos.** En 10
+facturas el ADRES no glosó servicio por servicio: glosó **la reclamación
+completa por el formulario FURIPS** (causales 2102, 2103, 2010 y 3122). Esas
+facturas son HUS406456, HUS406911, HUS407525, HUS408043, HUS408762, HUS410476,
+HUS410924, HUS411355, HUS414002 y HUS414157, y entre las diez suman 1.275
+renglones en DGH. Se revisaron **los 81 PDF radicados y el detalle completo del
+motor**: sobre esas causales no hay ni un peso reconocido. Así que el renglón
+queda en RE9901 con valor aceptado 0 y **la observación lo dice con todas sus
+letras**: que el ADRES glosó el formulario entero, que la respuesta radicada no
+reconoce valor sobre ese servicio y que el hospital sostiene el cobro.
+
+**El enredo que había que resolver.** DGH y el ADRES no llaman igual a los
+servicios: DGH dice `FMQ0114` y el ADRES `2016DM-0000215-R2`, para el mismo
+catéter. Y encima una sola glosa del ADRES puede venir partida en varios
+renglones de la cuenta por cobrar. Lo único que sí viaja igual es **el texto de
+la glosa**: cuando el auditor objetó en DGH, pegó en «Observaciones» la causal y
+la anotación tal como las escribió el ADRES. Ese texto es la huella con la que
+se amarró cada renglón.
+
+**Dos avisos para el área, con nombre propio:**
+
+1. **HUS413877.** La respuesta radicada acepta $1.908.800, pero en DGH esa
+   factura solo tiene objetados $1.519.700: hay **$389.100 aceptados que no
+   tienen dónde descontarse**. Hay que revisar si falta cargar objeción o si la
+   aceptación quedó de más.
+2. **$6.399.000 de aceptaciones no cupieron en ningún renglón** (18 respuestas).
+   Pasa cuando el ADRES glosa el mismo servicio dos veces con causales distintas
+   (por ejemplo «Abdomen total» por 3209 y por 4308) y DGH tiene una sola línea:
+   la plata se acepta **una sola vez**, que es lo correcto. Las más grandes están
+   en HUS407666 ($3.443.900) y HUS408284 ($1.976.700).
+
+**Lo que quedó en el repositorio** (para no volver a hacerlo a mano):
+
+- `tools/respuesta_tramites_dgh_adres.py` — el bot que llena las cuatro columnas
+  del trámite de DGH para el ciclo ADRES/FURIPS. Es el hermano del que ya existía
+  para COOSALUD (`respuesta_tramites_dgh.py`), y **no se deben mezclar**.
+- `tools/leer_evidencias_adres.py` — lee de vuelta los PDF `RTA_ADRES_HUS*.pdf`
+  que arma el motor, para saber qué se firmó y se radicó.
+- `tools/RESPUESTA TRAMITES DGH ADRES.cmd` — el bot de doble clic para Windows.
+- `tools/README_respuesta_tramites_dgh_adres.md` — la guía.
+- `tests/test_tools/test_respuesta_tramites_dgh_adres.py` — 28 pruebas: que no
+  queden vacíos, que una aceptación no se pague dos veces, que nadie acepte más
+  de lo que objetó, la factura en cero, el trámite vacío, la fecha al revés, y
+  que el archivo no salga «[Reparado]».
+
+**Por qué el archivo no dice «[Reparado]».** El export de DGH trae por dentro
+una marca (`mc:Ignorable`) y su tabla de textos. Al guardarlo con las librerías
+normales de Excel se pierden las dos cosas y Excel lo abre reparado y en blanco.
+Por eso el bot reescribe **solo la hoja, como texto, por dentro del archivo**.
+Eso también garantiza lo otro que se verificó: **las columnas A hasta AH quedaron
+intactas, ni un byte movido**.
 
 ### 14-09-2026 — SALUD TOTAL cambió sus encabezados, y una factura glosada al 100 %
 
@@ -14703,6 +14801,22 @@ valor leido del PDF o con el objetado.
 
 ## 3) PENDIENTE
 
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
+  UNA sola factura del archivo `31078_RECEPCION_TRAMITE.xlsx`, ver que quede
+  bien radicada, y solo entonces subir las 81.
+- **Revisar HUS413877.** La respuesta acepta $389.100 más de lo que esa factura
+  tiene objetado en DGH. Decidir si falta cargar objeción o si la aceptación
+  quedó de más.
+- **Decidir las glosas del formulario FURIPS.** En el motor, las causales 2102 y
+  2103 de las 10 facturas de glosa total siguen **sin decidir** por el gestor.
+  Hoy el trámite va en RE9901 con la observación que explica que no hay
+  reconocimiento. Si el área decide aceptar algo de esas glosas, hay que volver a
+  correr el bot y volver a subir.
+- **Los $6.399.000 que no cupieron.** Son aceptaciones del mismo servicio glosado
+  dos veces con causales distintas. Revisar factura por factura si en DGH falta
+  una línea donde descontarlas (las grandes: HUS407666 y HUS408284).
+
 ### Seguridad del motor — tres decisiones que son suyas (11-09, al día 14-09)
 
 La revisión de claves ya se hizo y **no hay nadie en riesgo** (14-09). Lo que
@@ -15882,6 +15996,16 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   son para que el área los mire, no se unieron por parecido.
 
 ## 4) PARA MAÑANA
+
+### Trámite del RADICADO 31078 — lo primero
+1. **Abrir `31078_RECEPCION_TRAMITE.xlsx`** y mirar las columnas **AI a AL**:
+   ninguna puede estar vacía (ya se verificó, pero la revisión es del área).
+2. **Piloto de UNA factura** en DGH. Si queda bien radicada, subir el resto.
+3. **Si DGH devuelve algún error de cargue**, pegar la pantalla del error en el
+   chat: el bot se ajusta y se vuelve a generar el archivo, no se corrige a mano.
+4. Para el siguiente paquete ya no hay que pedir nada especial: doble clic en
+   **`tools\RESPUESTA TRAMITES DGH ADRES.cmd`**, arrastrar el export de DGH, el
+   Excel del motor y la carpeta de PDF, y sale el archivo listo.
 
 **COOSALUD 07-09 — ya solo faltan las doctoras.** Repartir las 36 facturas de
 calidad ($206.642.528) y llenar la columna del médico, que el archivo de

@@ -1,5 +1,54 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (8) — El trámite de DGH del ADRES se diligencia completo, sin renglones vacíos
+
+El auditor devolvió la entrega anterior del RADICADO 31078: 113 renglones sin
+respuesta y 261 sin observación. *«No me sirven datos vacíos, todo debe ir
+diligenciado según lo que se trabajó sin saltarse nada.»* Un renglón sin las
+cuatro columnas hace que DGH rechace el cargue y esa glosa se queda sin responder.
+
+- **`tools/respuesta_tramites_dgh_adres.py` (nuevo).** Llena `FECHA DE CARGUE`,
+  `CODIGO RESPUESTA`, `VALOR ACEPTADO` y `OBSERVACION` del export de seguimiento
+  de DGH para el ciclo ADRES/FURIPS, en **todos** los renglones. Es el hermano de
+  `respuesta_tramites_dgh.py` (COOSALUD), que responde por extemporaneidad y no
+  se debe mezclar con este.
+- **La fuente que faltaba.** Antes solo se cruzaba contra los PDF radicados
+  (965 respuestas para 2.109 renglones). Ahora se cruza además contra el export
+  del propio motor (*Glosas ADRES → Exportar Excel*), que trae la respuesta
+  renglón por renglón con su servicio. Los PDF siguen mandando cuando existen:
+  son lo que se firmó y se radicó.
+- **El amarre va por el texto de la glosa, no por el código.** DGH usa su código
+  interno (`FMQ0114`) y el ADRES el del INVIMA o el CUPS (`2016DM-0000215-R2`)
+  para el mismo catéter. Lo que sí viaja igual es la causal + anotación que el
+  auditor pegó en «Observaciones» al objetar. Se puntea cada pareja (texto +100,
+  causal +40, valor +30, servicio +25, código +15) y se casan de mayor a menor,
+  exigiendo siempre una prueba fuerte: coincidir solo en plata no prueba nada,
+  hay cientos de renglones de $5.100.
+- **Una aceptación se aplica una sola vez.** Una glosa del ADRES puede venir
+  partida en varios renglones de la cuenta por cobrar (el ADRES glosa $209.100 de
+  radiografías y DGH los tiene en tres líneas de $69.700). El valor aceptado se
+  reparte con saldo: cuando se agota, los demás renglones van en cero con la nota
+  que lo explica. Sin eso se regalaría plata que nadie aceptó.
+- **Lo que no tiene respuesta de un solo renglón se dice, no se deja en blanco.**
+  En 10 facturas el ADRES glosó la reclamación completa por el formulario FURIPS
+  (causales 2102, 2103, 2010, 3122): 1.275 renglones de DGH sin respuesta
+  servicio por servicio. Revisados los 81 PDF y el detalle del motor no hay ni un
+  peso reconocido, así que van en `RE9901` con la observación que dice el porqué.
+- **`tools/leer_evidencias_adres.py` (nuevo).** El camino de vuelta de los PDF
+  que arma `app/services/evidencia_adres_pdf.py`. Pega las filas que `splitInRow`
+  parte entre páginas; sin eso media respuesta se perdería.
+- **No sale «[Reparado]».** El export de DGH trae `mc:Ignorable` y su tabla de
+  textos compartidos, y openpyxl pierde las dos cosas al guardar. La hoja se
+  reescribe como texto por dentro del zip: eso también garantiza que las columnas
+  `A..AH` no se muevan ni un byte, que es lo que verifica `--revisar`.
+- **28 pruebas nuevas** con los casos borde: trámite vacío, factura en cero, la
+  misma aceptación en dos renglones, aceptar más de lo objetado, fecha al revés,
+  volver a correr el bot sobre un archivo ya diligenciado y texto con caracteres
+  de control.
+
+Resultado en el RADICADO 31078: **2.109 de 2.109 renglones diligenciados**, cero
+celdas vacías, $22.051.435 aceptados de $297.117.244 objetados.
+
 ## Sesión 14-sep-2026 (7) — El tercer sitio que escribía el veredicto a medias
 
 Al completar los 30 veredictos pendientes sobre la base real, **ninguno** tenía
