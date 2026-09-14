@@ -784,3 +784,224 @@ class TestElValorQueSeDeclara:
         assert respaldadas == 1
         assert decidida.aceptado == 104300 and not decidida.radicada
         assert sin_decidir.aceptado == 232800 and sin_decidir.radicada
+
+
+class TestElSobranteVuelveASuRenglon:
+    """El cruce casa UNA respuesta con UN renglón, pero la ADRES y DGH no
+    siempre parten el cobro igual. En la HUS405724 la ADRES glosó el catéter
+    CINCO veces de $5.100 —aceptó las cinco, $25.500— y DGH lo cargó en CUATRO
+    líneas: $5.100, $5.100, $10.200 y $5.100, que también suman $25.500. El
+    cruce puso $5.100 en cada línea y dejó la quinta respuesta colgando, aunque
+    la de $10.200 tenía hueco justo para ella: el trámite declaraba $99.800
+    donde el motor declaraba $104.900."""
+
+    GLOSA = "3206- El material no esta justificado"
+    ANOT = "MATERIAL (CATETER INTRAVENOSO 22) NO ESTA JUSTIFICADO"
+    RTA = "3206-SE ACEPTA CATETER INTRAVENOSO 22 POR VALOR $5.100"
+
+    def _cinco_respuestas(self, factura="HUS405724"):
+        return [
+            _respuesta(
+                factura,
+                "2016DM-0000215-R2",
+                "CATETER INTRAVENOSO 22",
+                "5100",
+                self.GLOSA,
+                self.ANOT,
+                "SE ACEPTA",
+                self.RTA,
+                "5100",
+            )
+            for _ in range(5)
+        ]
+
+    def test_el_caso_de_la_hus405724(self, libros):
+        """Cinco glosas de $5.100 contra cuatro líneas de DGH que suman lo mismo:
+        se tiene que colocar la plata completa, no $5.100 menos."""
+        obs = f"{self.GLOSA}-{self.ANOT}"
+        renglones = [
+            _renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", v, obs)
+            for v in ("5100", "5100", "10200", "5100")
+        ]
+        tramite, rtas, salida = libros(renglones, self._cinco_respuestas())
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        filas = _leidas(salida)
+        valores = [int(filas[n]["AK"]) for n in (2, 3, 4, 5)]
+        assert sum(valores) == 25500
+        assert filas[4]["AK"] == "10200"  # la línea doble recibió el sobrante
+        assert filas[4]["AJ"] == "RE9702"
+
+    def test_el_sobrante_no_pasa_del_tope_de_cada_renglon(self, libros):
+        """Cinco glosas aceptadas de $5.100 ($25.500) contra dos líneas de DGH
+        que solo suman $10.200: se coloca $10.200 y el resto se queda fuera,
+        porque nadie puede aceptar más de lo que objetó."""
+        obs = f"{self.GLOSA}-{self.ANOT}"
+        renglones = [
+            _renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", obs)
+            for _ in range(2)
+        ]
+        tramite, rtas, salida = libros(renglones, self._cinco_respuestas())
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        filas = _leidas(salida)
+        assert [filas[2]["AK"], filas[3]["AK"]] == ["5100", "5100"]
+
+    def test_el_sobrante_no_se_pasa_a_otro_servicio(self, libros):
+        """Lo aceptado de un servicio jamás puede caer en otro: sería declarar
+        aceptada una glosa que el hospital está defendiendo."""
+        obs_cateter = f"{self.GLOSA}-{self.ANOT}"
+        obs_venda = "3106- Soporte de material-VENDA ELASTICA SIN SOPORTE"
+        tramite, rtas, salida = libros(
+            [
+                _renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", obs_cateter),
+                _renglon(
+                    "HUS0000405724", "FMQ0055", "VENDA ELASTICA 6 X 5 YARDAS", "99000", obs_venda
+                ),
+            ],
+            self._cinco_respuestas()
+            + [
+                _respuesta(
+                    "HUS405724",
+                    "2017DM-0016044",
+                    "VENDA ELASTICA 6 X 5 YARDAS",
+                    "99000",
+                    "3106- Soporte de material",
+                    "VENDA ELASTICA SIN SOPORTE",
+                    "SE OBJETA",
+                    "3106-SE OBJETA-VENDA ELASTICA POR VALOR DE $99.000",
+                    "0",
+                )
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        filas = _leidas(salida)
+        assert filas[2]["AK"] == "5100"
+        assert filas[3]["AK"] == "0"  # la venda se objetó: no recibe nada
+        assert filas[3]["AJ"] == "RE9901"
+
+    def test_el_renglon_que_dice_no_se_acepta_no_recibe_sobrante(self, libros):
+        """Un renglón de glosa total del FURIPS lleva escrito «NO SE ACEPTA». Si
+        le cayera plata, el texto contradiría al valor y el soporte quedaría
+        falseado."""
+        tramite, rtas, salida = libros(
+            [
+                _renglon("HUS0000411355", "FMQ0114", "CATETER INTRAVENOSO 22", "500000", OBS_2102),
+                _renglon(
+                    "HUS0000411355",
+                    "FMQ0114",
+                    "CATETER INTRAVENOSO 22",
+                    "5100",
+                    f"{self.GLOSA}-{self.ANOT}",
+                ),
+            ],
+            self._cinco_respuestas("HUS411355"),
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        filas = _leidas(salida)
+        assert filas[2]["AK"] == "0"
+        assert "NO SE ACEPTA" in filas[2]["AL"]
+        assert filas[3]["AK"] == "5100"
+
+    def test_la_nota_del_reparto_concuerda_con_el_valor_final(self, libros):
+        """Si el derrame le devuelve plata a un renglón repartido, su nota no
+        puede seguir diciendo que el valor «ya está agotado»."""
+        obs = f"{self.GLOSA}-{self.ANOT}"
+        renglones = [
+            _renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", v, obs)
+            for v in ("5100", "5100", "10200", "5100")
+        ]
+        tramite, rtas, salida = libros(renglones, self._cinco_respuestas())
+        assert bot.main([tramite, rtas, salida]) == 0
+        for celdas in _leidas(salida).values():
+            if "agotado" in celdas["AL"]:
+                assert celdas["AK"] == "0"
+
+
+class TestElCuadreContraElMotor:
+    """El auditor cazó el error a mano: filtró la factura en los dos Excel y
+    comparó las sumas de la barra de estado ($104.900 contra $99.800). Eso lo
+    tiene que hacer el bot solo, para que no se vuelva a entregar en silencio."""
+
+    def test_avisa_la_factura_que_no_cuadra(self, libros, capsys):
+        """La ADRES glosó el mismo servicio dos veces con causales distintas y en
+        DGH hay una sola línea: esa plata no tiene dónde descontarse. No es un
+        error —no hace fallar la corrida— pero tiene que verse."""
+        tramite, rtas, salida = libros(
+            [
+                _renglon(
+                    "HUS0000407666",
+                    "21715",
+                    "TOMOGRAFIA COMPUTADA DE ABDOMEN",
+                    "2692000",
+                    "3209- La ayuda diagnóstica no tiene justificación-ABDOMEN TOTAL",
+                )
+            ],
+            [
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    "3209- La ayuda diagnóstica no tiene justificación",
+                    "ABDOMEN TOTAL",
+                    "SE ACEPTA",
+                    "3209-SE ACEPTA Abdomen total POR VALOR $2.692.000",
+                    "2692000",
+                ),
+                _respuesta(
+                    "HUS407666",
+                    "21715",
+                    "Abdomen total",
+                    "2692000",
+                    "4404- La reclamación presenta mayor valor",
+                    "MAYOR VALOR EN ABDOMEN TOTAL",
+                    "SE ACEPTA",
+                    "4404-SE ACEPTA Abdomen total POR VALOR $751.900",
+                    "751900",
+                ),
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        salida_texto = capsys.readouterr().out
+        assert "cuadre contra el motor" in salida_texto
+        assert "HUS407666" in salida_texto
+        assert _leidas(salida)[2]["AK"] == "2692000"
+
+    def test_la_factura_que_cuadra_no_sale_en_la_lista(self, libros, capsys):
+        tramite, rtas, salida = libros(
+            [_renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", OBS_3206)],
+            [
+                _respuesta(
+                    "HUS405724",
+                    "2016DM-0000215-R2",
+                    "CATETER INTRAVENOSO 22",
+                    "5100",
+                    GLOSA_3206,
+                    ANOT_3206,
+                    "SE ACEPTA",
+                    RTA_3206,
+                    "5100",
+                )
+            ],
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        texto = capsys.readouterr().out
+        assert "facturas que cuadran exacto . 1 de 1" in texto
+        assert "Las que no cuadran" not in texto
+
+    def test_escribir_mas_de_lo_declarado_si_es_un_error(self):
+        """Lo contrario del hueco: si el trámite declarara MÁS de lo que el motor
+        reconoce, el hospital estaría regalando plata. Eso sí hace fallar."""
+        renglon = bot.Renglon(
+            fila=2,
+            factura="HUS405724",
+            concepto="SO0301",
+            codigo="FMQ0114",
+            servicio="CATETER INTRAVENOSO 22",
+            valor=5100,
+            observaciones=OBS_3206,
+        )
+        cuadres = bot.cuadre_por_factura(
+            [renglon], {2: bot.Decision("RE9702", 5100, "x", "prueba")}, {"HUS405724": 1000}
+        )
+        assert len(cuadres) == 1
+        assert cuadres[0].hueco == -4100

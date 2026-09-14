@@ -126,6 +126,69 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (12) — El sobrante volvió a su renglón, y ahora el bot cuadra solo
+
+**Lo que mostró Yesid.** Filtró la HUS405724 en los dos Excel y comparó las
+sumas de la barra de estado: el motor decía **$104.900** y mi archivo **$99.800**.
+Faltaban $5.100. Y pidió, con razón: *«resuelva y no solo este caso sino
+cualquier otro caso igual»*.
+
+**Qué pasaba.** La ADRES y DGH no parten el cobro igual. La ADRES glosó el
+catéter **cinco veces de $5.100** —y aceptó las cinco, $25.500— mientras que DGH
+lo cargó en **cuatro líneas**: $5.100, $5.100, **$10.200** y $5.100, que también
+suman $25.500. Mi cruce casaba una respuesta con un renglón: puso $5.100 en cada
+una de las cuatro y dejó la quinta respuesta colgando, aunque la línea de
+$10.200 tenía sitio exactamente para ella.
+
+**Cómo quedó resuelto (la regla, no el parche).** Un pase final que devuelve el
+sobrante a los renglones **de su mismo servicio** —misma factura, mismo código,
+mismo valor glosado— que todavía tengan hueco. Nunca pasa del valor objetado de
+cada renglón, nunca mueve plata de un servicio a otro, y nunca cae en un renglón
+que dice «NO SE ACEPTA».
+
+| | Antes | Ahora |
+|---|---|---|
+| Valor aceptado en el trámite | $26.053.361 | **$28.465.861** |
+| Plata declarada sin colocar | $3.234.300 | **$1.210.900** |
+| Facturas que cuadran exacto | 69 de 81 | **78 de 81** |
+
+Se recuperaron **$2.412.500** que el motor sí declaraba y el trámite dejaba por
+fuera. **La HUS405724 ahora cuadra exacto: $104.900 contra $104.900.**
+
+**Una corrección mía, con nombre propio.** Ayer escribí que la columna «VALOR
+ACEPTADO» del Excel del motor repetía la plata y por eso me había pasado a
+«VALOR ACEPTADO QUE SE DECLARA». **Eso era falso.** Las dos columnas suman lo
+mismo ($29.676.761), solo que una trae la plata renglón por renglón y la otra
+consolidada en un renglón por servicio. El bot volvió a leer la primera, que es
+la que usted filtra y suma en pantalla.
+
+**Las tres facturas que no cuadran, y por qué es correcto que no cuadren.**
+Faltan $1.210.900 por colocar, y en las tres el motivo es el mismo: **en DGH no
+hay dónde descontar esa plata**, porque los renglones de ese servicio ya están
+llenos hasta lo que se objetó. Se verificó uno por uno.
+
+| Factura | Declara el motor | Coloca el trámite | Falta | Por qué |
+|---|---|---|---|---|
+| HUS407666 | $4.282.100 | $3.530.200 | $751.900 | La ADRES glosó «Abdomen total» **dos veces con causales distintas** (3209 y 4404) y el hospital aceptó en las dos; DGH tiene **una sola línea** de $2.692.000, ya llena. |
+| HUS413877 | $1.908.800 | $1.519.700 | $389.100 | El gestor **homologó** la ayuda diagnóstica y declaró $551.400 sobre una glosa de $162.300. Esa factura solo tiene **tres renglones objetados en DGH**, que suman $1.519.700 — y el trámite ya los coloca completos. |
+| HUS405985 | $482.400 | $412.500 | $69.900 | Lo mismo con el «Factor Rh anti D»: glosado dos veces, una sola línea en DGH. |
+
+Meter esa plata sería **aceptar más de lo que se objetó**, que DGH rechaza y que
+además estaría mal contabilizado. Lo que hay que mirar es al revés: **si a esas
+tres facturas les faltó cargar objeción.**
+
+**Y para que no se vuelva a descubrir a mano.** El bot ahora imprime solo el
+control que usted hizo con la barra de estado: declarado por el motor contra
+colocado en el trámite, factura por factura, y lista las que no cuadran. Avisa
+en vez de hacer fallar —hay descuadres legítimos— pero lo que sí hace fallar es
+lo contrario: que el trámite declare MÁS de lo que el motor reconoce.
+
+**8 pruebas nuevas** (40 en total): el caso de los cinco catéteres contra cuatro
+líneas, que el sobrante no pase del tope de cada renglón, que no se pase a otro
+servicio, que no caiga en un renglón que dice «NO SE ACEPTA», que la nota del
+reparto concuerde con el valor final, y que el cuadre avise la factura
+descuadrada sin hacer fallar la corrida.
+
 ### 14-09-2026 (11) — Los valores aceptados estaban mal, y por dos razones
 
 **Lo que reclamó Yesid.** *«El que me entregó no trae bien los valores aceptados
@@ -15033,6 +15096,19 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
+  UNA sola factura del archivo `31078_RECEPCION_TRAMITE.xlsx`, ver que quede
+  bien radicada, y solo entonces subir las 81.
+- **Revisar si a estas tres facturas les faltó cargar objeción.** El hospital
+  acepta plata que en DGH no tiene dónde descontarse: **HUS407666** ($751.900),
+  **HUS413877** ($389.100) y **HUS405985** ($69.900). En las tres, los renglones
+  de ese servicio ya están llenos hasta lo objetado.
+- **Decidir las glosas del formulario FURIPS.** Las causales 2102 y 2103 de las
+  10 facturas de glosa total siguen **sin decidir** por el gestor. Hoy el trámite
+  va en RE9901 con la observación que explica que no hay reconocimiento. Si el
+  área decide aceptar algo, hay que volver a correr el bot y volver a subir.
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
