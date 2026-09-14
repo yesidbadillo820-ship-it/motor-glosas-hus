@@ -170,6 +170,40 @@ def test_sin_rastro_en_la_bitacora_la_fecha_queda_en_blanco(san, db):
     assert g.fecha_decision_eps is None
 
 
+def test_la_fecha_que_ya_traia_se_conserva_y_se_cuenta_aparte(san, db, capsys):
+    # Caso real de las 30 del 14-09: las puso `texto_fijo_detector` al
+    # clasificar el documento de la EPS, y ese mismo detector ya les pone la
+    # fecha. No hay rastro en la bitácora porque no las marcó una persona.
+    # Contarlas como «sin fecha» le decía al auditor algo que no era.
+    de_antes = datetime(2026, 8, 3, 9, 15, tzinfo=timezone.utc)
+    g = _glosa(db, estado="RATIFICADA", decision_eps=None, fecha_decision_eps=de_antes)
+
+    san.arreglar_veredictos(db, [g])
+
+    db.refresh(g)
+    assert g.decision_eps == "RATIFICADA"
+    assert g.fecha_decision_eps.replace(tzinfo=None) == de_antes.replace(tzinfo=None)
+    salida = capsys.readouterr().out
+    assert "Con la fecha que ya traían ........ 1" in salida
+    assert "Sin fecha de ninguna parte ........ 0" in salida
+    assert "las clasificó el motor" in salida
+
+
+def test_la_bitacora_le_gana_a_la_fecha_que_ya_traia(san, db, capsys):
+    # Si una persona la marcó, esa fecha es la buena: dice cuándo se registró
+    # de verdad, no cuándo la tocó un proceso automático.
+    de_antes = datetime(2026, 8, 3, tzinfo=timezone.utc)
+    de_la_bitacora = datetime(2026, 8, 20, 14, 30, tzinfo=timezone.utc)
+    g = _glosa(db, estado="LEVANTADA", decision_eps=None, fecha_decision_eps=de_antes)
+    _auditoria(db, g.id, "LEVANTADA", de_la_bitacora)
+
+    san.arreglar_veredictos(db, [g])
+
+    db.refresh(g)
+    assert g.fecha_decision_eps.replace(tzinfo=None) == de_la_bitacora.replace(tzinfo=None)
+    assert "Con la fecha que dice la bitácora . 1" in capsys.readouterr().out
+
+
 def test_si_hay_varios_registros_manda_el_ultimo(san, db):
     # Una glosa pudo pasar por RATIFICADA y volver; vale la última vez que
     # quedó en el estado que tiene hoy.

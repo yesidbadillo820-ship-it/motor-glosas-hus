@@ -268,6 +268,21 @@ def aplicar_texto_fijo_si_corresponde(glosa) -> Optional[dict]:
             "BORRADOR",
         ):
             glosa.estado = clase["estado_sugerido"]
+            # 14-09-2026. Acá también hay que sellar el veredicto en
+            # `decision_eps`, no solo en `estado`: media plataforma lee un
+            # campo y media el otro (la plata recuperada, el tablero de
+            # gerencia, el ranking de gestores y el modelo que predice
+            # ratificaciones leen `decision_eps`). Este detector escribía
+            # `estado` y la fecha, pero no el veredicto — y así dejó 30 glosas
+            # RATIFICADAS por $88.177.921 que ninguna de esas pantallas veía.
+            # Solo sella los cuatro veredictos finales: EXTEMPORANEA y las
+            # demás etapas del trámite pasan de largo, que es lo correcto.
+            try:
+                from app.repositories.glosa_repository import sellar_veredicto_eps
+
+                sellar_veredicto_eps(glosa, clase["estado_sugerido"])
+            except Exception:
+                pass
         # ⚡ Ronda 21+34 (fix): marcar workflow_state como RESPONDIDA para que
         # salga de la bandeja de pendientes. Las RATIFICADAS y EXTEMPORÁNEAS
         # no necesitan que el auditor haga click en "Responder" — el texto
