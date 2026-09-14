@@ -321,7 +321,13 @@ def resolver_fila(factura, valor, obs, acta_fila, general):
         # los esconderia la plata de uno de ellos.
         aceptadas = [c for c in grupo if c["val"] > 0]
         if aceptadas:
-            conceptos = [c["concepto"] for c in aceptadas if c["concepto"]]
+            # La linea en blanco es lo que separa una glosa de la siguiente, asi
+            # que dentro de un concepto no puede haber ninguna: el 1,2% de los
+            # renglones de la circularizacion trae una, y sin esto el lector no
+            # distingue donde termina una glosa y empieza otra.
+            conceptos = [
+                re.sub(r"\n\s*\n+", "\n", c["concepto"]) for c in aceptadas if c["concepto"]
+            ]
             sin_aceptar = [c for c in aceptadas if "ACEPTA" not in c["concepto"].upper()]
             if sin_aceptar:
                 notas.append(

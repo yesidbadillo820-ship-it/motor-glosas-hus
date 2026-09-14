@@ -10,6 +10,33 @@
 
 ---
 
+### Glosas aceptadas de AGOSTO 2026 (14-09)
+
+Se diligenció el consolidado de agosto con la herramienta del repo
+(`tools/completar_tramite_glosas_aceptadas.py`, o el bot de doble clic
+`tools/GLOSAS ACEPTADAS.bat`): **195 filas de tipo Acta**, a las que solo les
+faltaba el texto de la respuesta porque el número y la fecha del acta ya
+venían puestos. Las 290 filas de trámite no se tocaron.
+
+**El hallazgo del mes:** 73 de esas 195 filas son del **acta 858 del
+Dispensario Médico Bucaramanga**, y **esa acta no está cargada en la
+circularización**. Para esas filas la respuesta se tomó del texto de la propia
+nota crédito, que es correcto pero no queda respaldado por la base. Hay que
+pedir que suban el acta 858 a la circularización. Ojo además: dentro del mismo
+consolidado el acta 858 aparece con **dos fechas distintas** (13 y 31 de
+agosto), lo cual también hay que aclarar.
+
+De las 121 filas que sí cruzaron contra la circularización, **108 cuadran al
+peso** y 13 tienen diferencia, todas avisadas en la columna de novedades.
+
+**Mejora a la herramienta:** el 1,2% de los conceptos de la circularización
+trae una línea en blanco adentro, y como la línea en blanco es justo lo que
+separa una glosa de la siguiente, el lector no podía distinguir dónde termina
+una y empieza otra. Ya se corrige al escribir. Se agregaron además las
+primeras **20 pruebas automáticas** de esta herramienta, con los casos reales
+de junio, julio y agosto.
+
+
 ## 0) MAPA DE PROYECTOS — el menú para empezar cualquier chat
 
 > Cuando arranque un chat nuevo, Claude debe PREGUNTAR: **«¿Sobre qué proyecto
