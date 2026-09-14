@@ -119,3 +119,8 @@ static/mercados/
 # vuelva a entrar por un `git add .` distraído.
 docs/usuarios_motor_glosas.xlsx
 *credenciales*.xlsx
+
+# Archivos que saca `tools/mesa_de_pruebas.py --tarifas --excel` para llenar y
+# cargar en la pantalla Tarifas. Se generan en el PC del motor con datos del
+# hospital y se suben ahí mismo: no tienen por qué viajar con el código.
+TARIFAS_POR_CARGAR_*.xlsx

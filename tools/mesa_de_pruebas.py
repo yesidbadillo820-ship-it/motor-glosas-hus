@@ -1,0 +1,390 @@
+"""mesa_de_pruebas.py — Probar el motor glosa por glosa, como si fuéramos la EPS.
+
+La idea (14-09-2026): en vez de suponer si el motor contesta bien, se toman
+glosas de verdad, se lee el dictamen poniéndose en los zapatos de la entidad,
+y si el escrito convence se marca LEVANTADA. Si no convence, RATIFICADA y
+queda la nota de por qué.
+
+Para qué sirve además de comprobar: el motor aprende SOLO de las glosas que
+tienen veredicto. El «precedente interno» del puntaje de confianza y el banco
+de argumentos ganadores que se le muestran a la IA leen de ahí. Al 09-09-2026
+había 0 de 397 glosas marcadas — o sea, el motor no tenía de dónde aprender
+por más glosas que entraran.
+
+Corre en el PC del motor (Claude Code no ve esa base de datos). SOLO LEE,
+salvo que se le pida marcar expresamente.
+
+USO
+    :: 1) Traer el siguiente lote para revisar en el chat
+    venv\\Scripts\\python.exe tools\\mesa_de_pruebas.py --siguientes 5
+
+       Filtros útiles:
+         --causal TA        solo glosas de tarifas (TA, FA, SO, AU, CO, CL)
+         --eps COOSALUD     solo de esa entidad
+         --desde-valor 1000000   solo las de más de un millón
+
+    :: 2) Después de leerlas, marcar el veredicto
+    venv\\Scripts\\python.exe tools\\mesa_de_pruebas.py --levantar 12,15,18
+    venv\\Scripts\\python.exe tools\\mesa_de_pruebas.py --ratificar 14 ^
+        --nota "no cita el contrato"
+
+       --levantar acepta --recuperado para anotar la plata que entró. Sin él,
+       la glosa queda LEVANTADA pero la pantalla de plata recuperada avisa que
+       falta el valor: no se supone, se pregunta.
+
+    :: 3) Ver qué tarifas hacen falta y sacar el archivo para cargarlas
+    venv\\Scripts\\python.exe tools\\mesa_de_pruebas.py --tarifas
+    venv\\Scripts\\python.exe tools\\mesa_de_pruebas.py --tarifas --excel
+
+Permisos: sesión normal del auditor, sin «Ejecutar como administrador».
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# El motor de pesos único de tools/ (ver tools/_dinero.py). Escribir otra vez
+# «cómo se muestra un valor en pesos» es como llegaron a convivir diez copias
+# de la regla, cuatro de ellas mal.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _dinero import a_texto  # noqa: E402
+
+
+# Estados en los que la glosa ya no sirve de prueba: la EPS ya decidió.
+YA_DECIDIDAS = ("LEVANTADA", "RATIFICADA", "ACEPTADA", "CONCILIADA")
+ANCHO = 78
+
+
+def _linea(titulo: str = "") -> None:
+    print("═" * ANCHO)
+    if titulo:
+        print(f" {titulo}")
+        print("═" * ANCHO)
+
+
+def _tiene_tarifa(db, eps: str, cups: str) -> bool:
+    """¿Hay tarifa pactada cargada para esa EPS y ese código?
+
+    Mismo criterio que usa el motor al analizar (`/tarifas-contratadas/buscar`):
+    la EPS por coincidencia parcial, el código exacto, y solo tarifas activas.
+    """
+    from app.models.db import TarifaContratadaRecord
+
+    if not cups or not eps:
+        return False
+    return (
+        db.query(TarifaContratadaRecord)
+        .filter(TarifaContratadaRecord.activa == 1)
+        .filter(TarifaContratadaRecord.eps.ilike(f"%{eps.strip()}%"))
+        .filter(TarifaContratadaRecord.codigo_cups == cups.strip())
+        .first()
+        is not None
+    )
+
+
+def _candidatas(db, args):
+    """Las glosas que sirven para probar: con dictamen y sin veredicto."""
+    from app.models.db import GlosaRecord
+
+    q = (
+        db.query(GlosaRecord)
+        .filter(GlosaRecord.dictamen.isnot(None))
+        .filter(GlosaRecord.dictamen != "")
+    )
+    q = q.filter((GlosaRecord.estado.is_(None)) | (GlosaRecord.estado.notin_(YA_DECIDIDAS)))
+    if args.causal:
+        q = q.filter(GlosaRecord.codigo_glosa.ilike(f"{args.causal.strip().upper()}%"))
+    if args.eps:
+        q = q.filter(GlosaRecord.eps.ilike(f"%{args.eps.strip()}%"))
+    if args.desde_valor:
+        q = q.filter(GlosaRecord.valor_objetado >= args.desde_valor)
+    # De mayor a menor valor: si el motor se equivoca, que se vea donde duele.
+    return q.order_by(GlosaRecord.valor_objetado.desc())
+
+
+# ─── 1) Traer el siguiente lote ──────────────────────────────────────────────
+
+
+def mostrar_siguientes(db, args) -> int:
+    total_sin_veredicto = _candidatas(
+        db, argparse.Namespace(causal=None, eps=None, desde_valor=None)
+    ).count()
+    glosas = _candidatas(db, args).limit(args.siguientes).all()
+
+    _linea(f"MESA DE PRUEBAS — {len(glosas)} glosas para revisar")
+    if not glosas:
+        print("No quedan glosas con dictamen y sin veredicto que cumplan el filtro.")
+        print("Pruebe sin filtros, o con --causal de otra familia.")
+        return 0
+
+    print(f"Sin veredicto en total: {total_sin_veredicto}")
+    print("Copie todo lo de abajo y péguelo en el chat.\n")
+
+    for g in glosas:
+        con_tarifa = _tiene_tarifa(db, g.eps or "", g.cups_servicio or "")
+        _linea()
+        print(f"GLOSA #{g.id}   {g.codigo_glosa or 's/código'}   {a_texto(g.valor_objetado)}")
+        print(f"  EPS ............ {g.eps or '—'}")
+        print(f"  Factura ........ {g.factura or '—'}")
+        print(
+            f"  Servicio ....... {(g.cups_servicio or '—')}  {(g.servicio_descripcion or '')[:45]}"
+        )
+        print(f"  Etapa .......... {g.etapa or '—'}   Estado: {g.estado or '—'}")
+        print(f"  Confianza ...... {g.confianza_nivel or '—'} ({g.confianza_score or 0:.0f})")
+        print(f"  Modelo de IA ... {g.modelo_ia or '—'}")
+        if g.cups_servicio:
+            print(
+                "  TARIFA PACTADA . "
+                + (
+                    "SÍ, cargada"
+                    if con_tarifa
+                    else "NO — el motor no puede comparar cifra contra cifra"
+                )
+            )
+        else:
+            print("  TARIFA PACTADA . no aplica (la glosa no trae código de servicio)")
+        if g.texto_glosa_original:
+            print("\n  ── LO QUE DIJO LA EPS ──")
+            print("  " + (g.texto_glosa_original or "").strip()[: args.largo].replace("\n", "\n  "))
+        print("\n  ── LO QUE CONTESTÓ EL MOTOR ──")
+        print("  " + (g.dictamen or "").strip()[: args.largo].replace("\n", "\n  "))
+        if len(g.dictamen or "") > args.largo:
+            print(f"  […recortado; son {len(g.dictamen)} caracteres. Use --largo para ver más]")
+        print()
+
+    _linea("PARA MARCAR CUANDO DECIDAN")
+    ids = ",".join(str(g.id) for g in glosas)
+    print(f"  ...mesa_de_pruebas.py --levantar  {ids}")
+    print(f'  ...mesa_de_pruebas.py --ratificar {ids} --nota "por qué no convenció"')
+    return 0
+
+
+# ─── 2) Marcar el veredicto ──────────────────────────────────────────────────
+
+
+def marcar(db, ids: list[int], estado: str, nota: str, recuperado: float | None) -> int:
+    from app.models.db import GlosaRecord
+    from app.repositories.audit_repository import AuditRepository
+    from app.repositories.glosa_repository import sellar_veredicto_eps
+
+    audit = AuditRepository(db)
+    hechas, no_estan = 0, []
+    _linea(f"MARCANDO {len(ids)} GLOSAS COMO {estado}")
+    for gid in ids:
+        g = db.query(GlosaRecord).filter(GlosaRecord.id == gid).first()
+        if not g:
+            no_estan.append(gid)
+            continue
+        antes = g.estado
+        g.estado = estado
+        # Los dos campos, no uno: media plataforma lee `estado` y la otra
+        # media `decision_eps`.
+        sellar_veredicto_eps(g, estado)
+        if estado == "LEVANTADA" and recuperado is not None:
+            g.valor_recuperado = recuperado
+        if nota:
+            g.observacion_eps = nota[:1000]
+        audit.registrar(
+            usuario_email="mesa_de_pruebas",
+            usuario_rol="AUDITOR",
+            accion="MESA_DE_PRUEBAS",
+            tabla="glosas",
+            registro_id=gid,
+            campo="estado",
+            valor_anterior=antes,
+            valor_nuevo=estado,
+            detalle=(nota or "Veredicto de la mesa de pruebas")[:300],
+        )
+        hechas += 1
+        falta_plata = estado == "LEVANTADA" and not (g.valor_recuperado or 0)
+        aviso = "  ← falta anotar la plata recuperada" if falta_plata else ""
+        print(f"  #{gid}  {antes or '—'} → {estado}  {a_texto(g.valor_objetado)}{aviso}")
+    db.commit()
+
+    print()
+    print(f"Marcadas: {hechas}")
+    if no_estan:
+        print(f"No existen esos números de glosa: {no_estan}")
+    if estado == "LEVANTADA" and recuperado is None:
+        print(
+            "\nOJO: quedaron LEVANTADAS sin valor recuperado. La pantalla de plata\n"
+            "     recuperada las va a listar como «levantadas sin valor». Si la EPS\n"
+            "     pagó el objetado completo, vuelva a correr con --recuperado."
+        )
+    return 0
+
+
+# ─── 3) Qué tarifas hacen falta ──────────────────────────────────────────────
+
+
+def revisar_tarifas(db, args) -> int:
+    from app.models.db import TarifaContratadaRecord
+
+    _linea("TARIFAS PACTADAS — qué hay y qué falta")
+    print(f"Filas cargadas hoy en el catálogo: {db.query(TarifaContratadaRecord).count()}")
+
+    glosas = _candidatas(db, args).all()
+    con_cups = [g for g in glosas if (g.cups_servicio or "").strip()]
+    print(
+        f"Glosas sin veredicto: {len(glosas)}  ·  de esas, con código de servicio: {len(con_cups)}"
+    )
+    if not con_cups:
+        print("Ninguna trae código de servicio: no hay nada que cruzar contra el catálogo.")
+        return 0
+
+    faltan: dict[tuple[str, str], dict] = {}
+    tienen = 0
+    for g in con_cups:
+        eps = (g.eps or "").strip()
+        cups = (g.cups_servicio or "").strip()
+        if _tiene_tarifa(db, eps, cups):
+            tienen += 1
+            continue
+        clave = (eps.upper(), cups)
+        d = faltan.setdefault(
+            clave,
+            {
+                "eps": eps,
+                "cups": cups,
+                "descripcion": (g.servicio_descripcion or "").strip(),
+                "glosas": 0,
+                "valor": 0.0,
+            },
+        )
+        d["glosas"] += 1
+        d["valor"] += float(g.valor_objetado or 0)
+        if not d["descripcion"]:
+            d["descripcion"] = (g.servicio_descripcion or "").strip()
+
+    print(f"\n  CON tarifa cargada ... {tienen} glosas")
+    print(
+        f"  SIN tarifa cargada ... {len(con_cups) - tienen} glosas, en {len(faltan)} códigos distintos"
+    )
+    if not faltan:
+        print("\nTodas las glosas pendientes tienen su tarifa pactada. Nada que cargar.")
+        return 0
+
+    orden = sorted(faltan.values(), key=lambda d: -d["valor"])
+    print(f"\nLos {min(args.top, len(orden))} códigos que más plata representan:\n")
+    print(f"  {'EPS':<22} {'CÓDIGO':<12} {'GLOSAS':>7} {'VALOR':>16}  SERVICIO")
+    for d in orden[: args.top]:
+        print(
+            f"  {d['eps'][:22]:<22} {d['cups'][:12]:<12} {d['glosas']:>7} "
+            f"{a_texto(d['valor']):>16}  {d['descripcion'][:28]}"
+        )
+
+    if args.excel:
+        rutas = _escribir_plantillas(orden)
+        print(f"\nSe generaron {len(rutas)} archivos, UNO POR ENTIDAD:\n")
+        for eps, ruta in rutas:
+            print(f"  {eps:<24} {ruta.name}")
+        print(
+            "\nVa uno por entidad a propósito: el cargue de tarifas le pone LA MISMA\n"
+            "EPS a todo el archivo. Si fueran juntas, la tarifa de una entidad\n"
+            "quedaría guardada bajo el nombre de la otra, y el motor defendería\n"
+            "facturas con una tarifa que no es."
+        )
+        print(
+            "\nQué hacer con cada uno: llenar la columna VALOR (y CONTRATO si se\n"
+            "sabe) y subirlo en la pantalla Tarifas, eligiendo esa entidad."
+        )
+    else:
+        print("\nAgregue --excel para sacar los archivos listos para llenar y cargar.")
+    return 0
+
+
+def _escribir_plantillas(filas: list[dict]) -> list[tuple[str, Path]]:
+    """Un archivo POR ENTIDAD, listo para llenar el valor y cargarlo.
+
+    Dos cosas aprendidas probándolo contra el propio lector del motor:
+
+    1. El cargue le pone UNA sola EPS a todo el archivo. Si se mandaran las
+       entidades mezcladas, la tarifa de MUTUAL quedaría guardada bajo
+       COOSALUD — y el motor defendería facturas con una tarifa ajena sin que
+       nada avise. Por eso va un archivo por entidad.
+    2. Una sola hoja. Una segunda hoja con el valor GLOSADO la leía también el
+       cargue y lo tomaba por el valor PACTADO, que es justo lo contrario de
+       lo que se quiere guardar. Lo que pesa cada código se muestra en
+       pantalla, no dentro del archivo que se sube.
+
+    El nombre de la hoja es el que el motor usa como «modalidad» cuando la
+    fila no la trae, así que dice algo sensato.
+    """
+    from openpyxl import Workbook
+
+    por_eps: dict[str, list[dict]] = {}
+    for d in filas:
+        por_eps.setdefault(d["eps"] or "SIN ENTIDAD", []).append(d)
+
+    salidas: list[tuple[str, Path]] = []
+    for eps, suyas in sorted(por_eps.items(), key=lambda kv: -sum(d["valor"] for d in kv[1])):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "TARIFA PACTADA"
+        ws.append(["eps", "contrato", "cups", "descripcion", "valor", "modalidad"])
+        for d in suyas:
+            ws.append([eps, "", d["cups"], d["descripcion"], "", ""])
+        ws.freeze_panes = "A2"
+        for col, ancho in zip("ABCDEF", (26, 22, 14, 46, 14, 22)):
+            ws.column_dimensions[col].width = ancho
+        limpio = "".join(c if c.isalnum() else "_" for c in eps).strip("_")[:28]
+        ruta = Path.cwd() / f"TARIFAS_POR_CARGAR_{limpio}_{datetime.now(timezone.utc):%d%m%Y}.xlsx"
+        wb.save(ruta)
+        salidas.append((eps, ruta))
+    return salidas
+
+
+# ─── Entrada ─────────────────────────────────────────────────────────────────
+
+
+def _ids(texto: str) -> list[int]:
+    """Los números de glosa, escritos como se quiera: «12,15 18» o «12;15»."""
+    return [int(x) for x in re.split(r"[,;\s]+", texto or "") if x.strip()]
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        description="Mesa de pruebas del motor: revisar glosas y marcar el veredicto.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("--siguientes", type=int, metavar="N", help="traer las próximas N glosas")
+    p.add_argument("--levantar", metavar="IDS", help="marcar LEVANTADA (nos convenció)")
+    p.add_argument("--ratificar", metavar="IDS", help="marcar RATIFICADA (no nos convenció)")
+    p.add_argument("--nota", default="", help="por qué se decidió así")
+    p.add_argument("--recuperado", type=float, help="plata que entró, al levantar")
+    p.add_argument("--tarifas", action="store_true", help="qué tarifas pactadas faltan")
+    p.add_argument("--excel", action="store_true", help="sacar el archivo para cargarlas")
+    p.add_argument("--top", type=int, default=25, help="cuántos códigos mostrar (25)")
+    p.add_argument("--causal", help="filtrar por familia: TA, FA, SO, AU, CO, CL")
+    p.add_argument("--eps", help="filtrar por entidad")
+    p.add_argument("--desde-valor", type=float, help="solo glosas de más de este valor")
+    p.add_argument("--largo", type=int, default=2500, help="cuánto texto mostrar (2500)")
+    args = p.parse_args(argv)
+
+    if not any([args.siguientes, args.levantar, args.ratificar, args.tarifas]):
+        p.print_help()
+        print("\nEmpiece por:  --siguientes 5")
+        return 2
+
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        if args.tarifas:
+            return revisar_tarifas(db, args)
+        if args.levantar:
+            return marcar(db, _ids(args.levantar), "LEVANTADA", args.nota, args.recuperado)
+        if args.ratificar:
+            return marcar(db, _ids(args.ratificar), "RATIFICADA", args.nota, None)
+        return mostrar_siguientes(db, args)
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

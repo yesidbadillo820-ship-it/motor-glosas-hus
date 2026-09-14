@@ -91,6 +91,135 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (2) — Empieza la mesa de pruebas, y algo que se guardaba a medias
+
+Vamos a probar el motor con glosas de verdad: leer el dictamen como si
+fuéramos la EPS y decidir si convence. Al ir a arrancar apareció un problema
+que había que tapar primero.
+
+**Lo que estaba mal.** Cuando usted marca una glosa como LEVANTADA, el motor
+lo anotaba en un solo lugar. Pero la plataforma pregunta lo mismo de dos
+formas distintas según la pantalla:
+
+| Sí se enteraban | No se enteraban |
+|---|---|
+| El precedente interno de la confianza | **La plata recuperada** |
+| El banco de argumentos ganadores de la IA | **El tablero de gerencia** (% de éxito) |
+| El conciliador | **El ranking de gestores** |
+| | La búsqueda de casos parecidos |
+
+O sea: usted podía marcar cien glosas levantadas y **la pantalla de plata
+recuperada seguía en cero**, sin que nada le avisara. Habría hecho el trabajo
+y la mitad no se registraba. Ya quedó arreglado: ahora se anota en los dos
+lados de una vez, por la pantalla y por el cambio de a montones.
+
+**Una cosa que el motor NO hace a propósito:** cuando usted levanta una glosa,
+no supone que la plata recuperada sea el valor objetado. Si no se le dice
+cuánto entró, la deja marcada y la pantalla de plata recuperada la lista como
+«levantada sin valor». Es preferible que le pregunte a que se invente cifras.
+
+**La herramienta nueva.** `tools/mesa_de_pruebas.py` es el ciclo completo:
+
+1. **Traer glosas para revisar** — salen las que más plata valen, con lo que
+   dijo la EPS, lo que contestó el motor, la confianza, qué modelo de IA la
+   redactó, y **si ese servicio tiene tarifa pactada cargada o no**.
+2. **Marcar el veredicto** — levantada o ratificada, con la razón. Queda
+   constancia de quién, cuándo y por qué.
+3. **Ver qué tarifas faltan** — de las glosas pendientes, cuáles tienen tarifa
+   cargada y cuáles no, ordenado por la plata que pesa cada código, y saca los
+   archivos listos para llenar el valor y subirlos.
+
+**Dos trampas del archivo de tarifas, encontradas probándolo contra el
+cargador de verdad del motor en vez de suponer que servía:**
+
+- El cargue le pone **la misma entidad a todo el archivo**. Si hubieran ido
+  COOSALUD y MUTUAL juntas, la tarifa de una quedaba guardada bajo el nombre
+  de la otra, y el motor habría defendido facturas con una tarifa ajena sin
+  que nada avisara. Por eso ahora sale **un archivo por entidad**.
+- El archivo lleva **una sola hoja**. Una segunda hoja con el valor *glosado*
+  también la leía el cargue, y la tomaba por el valor *pactado* — justo lo
+  contrario de lo que se quiere guardar.
+
+**Cómo se empieza, en el PC del motor:**
+
+    venv\Scripts\python.exe tools\mesa_de_pruebas.py --siguientes 5
+
+Eso saca las cinco primeras para pegar en el chat. Instrucciones completas en
+`tools/README_mesa_de_pruebas.md`.
+
+### 14-09-2026 — Ya está el texto de COBERTURA: la HUS545379 queda lista
+
+El área dictó el texto para las glosas de **COBERTURA (CO4601)** y quedó fijo
+en el bot. Eso cierra lo último que faltaba de la factura **HUS545379**: son
+**281 glosas por $47.882.455** que estaban esperando ese escrito.
+
+**Qué dice ahora, en corto:** que el hospital no acepta la glosa porque todo
+lo facturado está dentro del objeto, el alcance y las condiciones de los
+contratos 68001S00060339-24 y 68001C00060340-24, y que la liquidación se hizo
+con la tarifa SOAT vigente (SMLV − 20 %) o con la tarifa institucional del
+HUS. Cierra recordándole a la EPS que si no se pronuncia en diez días
+hábiles, la glosa se levanta sola y la factura queda en firme para pago.
+
+**Qué había antes:** un texto provisional que atacaba la glosa diciendo que
+COOSALUD se apoyaba en una resolución derogada. El del área no entra en esa
+discusión: se para en el contrato, que es terreno más firme.
+
+**Se transcribió sin cambiarle una coma** —879 caracteres, comprobados uno a
+uno— porque ese escrito lo firma el hospital y lo lee la entidad. También
+quedó una prueba que salta si alguien lo modifica desde el código.
+
+**Una cosa que le toca mirar a usted, y no la toqué a propósito:** el texto de
+COBERTURA dice **SMLV − 20 %** y el de TARIFAS, que va en el mismo lote, dice
+**SMLV menos el 15 %**. Los dos los entregó el área tal cual. Puede ser
+correcto (contratos o tarifas distintas), pero si es un error de dedo, es de
+los que la EPS aprovecha. Yo no emparejo cifras por mi cuenta: se lo dejo
+anotado en el código y acá.
+
+**Dónde quedó:** en `tools/consolidar_coosalud.py`, que es la única copia. El
+bot de TRÁMITES de DGH lee ese mismo diccionario, así que el portal de
+COOSALUD y el archivo de DGH salen con el mismo escrito, sin riesgo de que se
+desincronicen.
+
+### 14-09-2026 — Se revisó quién seguía con la clave del primer día: nadie en riesgo
+
+El viernes se cerró la puerta (la clave del correo dejó de servir para
+trabajar). Faltaba la comprobación en el PC del motor, porque el arreglo
+frena a la gente **solo si está marcada**, y los usuarios viejos venían de
+antes.
+
+Hoy el auditor corrió la herramienta de revisión —que no cambia nada, solo
+mira— y este es el resultado:
+
+| | |
+|---|---|
+| Usuarios revisados | **28** |
+| Con la clave vieja y **ya marcados** (el motor los frena) | **10** |
+| Con la clave vieja y **sin marcar** (entrarían a todo) | **0** |
+
+**No hubo que tocar nada.** No hizo falta correr la herramienta con
+`--marcar`: no había a quién marcar.
+
+**Cómo se lee esto en limpio:**
+
+- **18 gestores ya cambiaron su contraseña** en algún momento: entran y
+  trabajan normal, nada que hacer con ellos.
+- **10 siguen con la contraseña del primer día**, pero están marcados. Eso
+  quiere decir que el motor **no los deja hacer nada** hasta que la cambien:
+  cuando entren les va a pedir una clave nueva y de ahí en adelante trabajan
+  normal. No se les cambió la contraseña ni se les sacó de la sesión.
+- **Nadie queda con la clave vieja y la puerta abierta.** Eso era lo que
+  había que confirmar, y quedó confirmado sobre el motor de verdad, no sobre
+  una suposición.
+
+**Por qué 28 y no 29:** la hoja de credenciales listaba 29; el motor tiene 28
+usuarios registrados hoy. Uno de la hoja nunca llegó a crearse o se retiró.
+No hay ninguno de más ni ninguno sin revisar.
+
+**Queda anotado para cuando entre gente nueva:** los usuarios que se creen de
+ahora en adelante ya nacen con contraseña al azar, así que esta revisión no
+hay que repetirla por rutina. Vale la pena volver a correrla solo si alguna
+vez se vuelven a crear usuarios a mano.
+
 ### 11-09-2026 (7) — La contraseña del primer día servía para todo
 
 Llegó una auditoría externa del motor. Antes de creerle nada, **comprobé sus
@@ -14256,6 +14385,30 @@ valor leido del PDF o con el objetado.
 
 ## 3) PENDIENTE
 
+### Seguridad del motor — tres decisiones que son suyas (11-09, al día 14-09)
+
+La revisión de claves ya se hizo y **no hay nadie en riesgo** (14-09). Lo que
+queda del informe de seguridad **no lo empiezo sin su palabra**, porque cada
+una toca a terceros:
+
+- **Borrar la hoja de credenciales del historial de git.** Hoy ya no viaja con
+  el código, pero sigue en los commits viejos. Sacarla de ahí **rompe la copia
+  del repositorio de todo el que lo tenga bajado** y hay que volver a bajarlo.
+- **Bloqueo por intentos fallidos y clave más exigente** (12 caracteres,
+  mezcla obligatoria). **Cambia cómo entran los gestores**, y si alguien se
+  equivoca tres veces se queda por fuera un rato. Es una decisión de área, no
+  técnica.
+- **Actualizar las librerías con alertas de seguridad.** Hay que volver a
+  probar el motor completo después, porque tocan la base de todo.
+
+### Motor de Glosas — la evaluación continua de la IA (11-09)
+
+Hoy **nadie puede decir si un cambio mejora o empeora los dictámenes**: se
+cambia un modelo o un texto y no hay con qué comparar. Es el mismo problema
+que tuvimos con la lentitud, que solo se pudo arreglar después de poder
+medirla. Propuesto y esperando su palabra.
+
+
 ### COOSALUD — paquete del 07-09, lo único que falta (11-09)
 - **36 facturas esperan a las doctoras: 783 glosas de calidad,
   $206.642.528.** Es lo único pendiente de este paquete; soportes, tarifas,
@@ -14329,7 +14482,9 @@ de la que más cuesta a la que menos:
    HOY** (ver «lo ya hecho», 09-09 tarde). SURA, SALUD TOTAL, EMSSANAR, SAVIA
    y MUTUAL SER ya se pueden elegir por su nombre real.
 4. **⛔ EL CUELLO DE BOTELLA REAL — medido el 09-09-2026: 0 de 397 glosas
-   tienen veredicto.** No es «no se actualiza en todas»: es que **no se
+   tienen veredicto.** **14-09: ya hay con qué atacarlo** —
+   `tools/mesa_de_pruebas.py`, y se arregló que el veredicto se guardaba a
+   medias (ver la entrada del 14-09). Falta hacerlo, glosa por glosa. No es «no se actualiza en todas»: es que **no se
    actualiza en ninguna**. Las 397 están en «RESPONDIDA».
    **Es lo primero que hay que arreglar y no cuesta nada.** De ahí se alimentan DOS cosas a la vez: el
    «precedente interno» del puntaje de confianza, Y el banco de argumentos
@@ -14430,10 +14585,12 @@ de la que más cuesta a la que menos:
 
 
 ### COOSALUD — paquete del 07-09 (GI-33-5434-2026)
-- **DECISIÓN SUYA: el texto de COBERTURA.** Son 281 glosas CO4601 en la factura
-  HUS545379 ($47.882.455). Apenas el área dicte el texto, se deja fijo en
-  `consolidar_coosalud.py` junto a los de TARIFAS, AUTORIZACIÓN, FACTURACIÓN y
-  SOPORTES, y esa factura queda lista. No se inventa.
+- ~~**DECISIÓN SUYA: el texto de COBERTURA.**~~ **RESUELTO el 14-09.** El área
+  lo dictó y quedó fijo en `consolidar_coosalud.py` junto a los de TARIFAS,
+  AUTORIZACIÓN, FACTURACIÓN y SOPORTES. Las 281 glosas CO4601 de la HUS545379
+  ($47.882.455) ya salen contestadas. **Queda una cosa por confirmar con el
+  área:** ese texto dice «SMLV − 20 %» y el de TARIFAS dice «SMLV menos el
+  15 %»; van en el mismo lote.
 - **Falta la base de servicios de DGH.** Bajar el export SERVICIOS FACTURADOS de
   COOSALUD con facturación del **26/06/2026 al 02/08/2026** y recortarlo con
   FILTRAR BASE DGH usando el TXT de las 560. Sin ella, SLNSERPRO lleva el CUPS

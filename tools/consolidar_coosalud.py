@@ -266,8 +266,11 @@ OBS_POR_TIPO = {
         "DE PLENO DERECHO LA ACEPTACIÓN TÁCITA Y SE DARÁ POR LEVANTADA LA "
         "RESPECTIVA GLOSA, QUEDANDO LA FACTURA EN FIRME PARA SU INMEDIATO PAGO"
     ),
-    # Texto dictado por el área el 14-09-2026. El que estaba antes era un
-    # borrador provisional; este es el oficial y se transcribe tal cual.
+    # Texto dictado por el área el 14-09-2026 para las 281 glosas CO4601 de la
+    # HUS545379. Reemplaza al provisional, que argumentaba sobre la Resolución
+    # 3047 de 2008 derogada. OJO al leerlo junto al de TARIFAS: aquel dice
+    # "SMLV menos el 15%" y este dice "SMLV - 20%". Así los entregó el área y
+    # así se transcriben — no se empareja uno con el otro por cuenta propia.
     "COBERTURA": (
         "E.S.E. HUS NO ACEPTA GLOSA POR COBERTURA, TODOS LOS SERVICIOS "
         "ASISTENCIALES PRESENTADOS EN EL COBRO SE FACTURARON EN TOTAL "

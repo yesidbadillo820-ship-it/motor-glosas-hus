@@ -240,3 +240,35 @@ def test_una_descripcion_muy_corta_no_cruza(coo):
 def test_sin_indice_no_estalla(coo):
     # Bases viejas (sin el índice nuevo) tienen que seguir corriendo.
     assert coo.cruzar_por_principio_desc({}, "538183", "OXIGENO") is None
+
+
+# ─── COBERTURA: lo que el texto del área arrastra consigo ────────────────────
+#
+# Que el texto sea el correcto ya lo fija `test_cobertura_lleva_el_texto_que_
+# dicto_el_area`, arriba. Lo de acá es lo que ese texto arrastra y nadie más
+# mira: por dónde más sale, y una diferencia entre dos textos del área que es
+# deliberada y no se debe "emparejar".
+
+
+def test_cobertura_no_se_queda_sin_el_texto_en_el_archivo_de_tramites(coo):
+    # El bot de trámites de DGH lee ESTE mismo diccionario. Si COBERTURA se
+    # quedara sin texto, la factura entera saldría del cargue como si la
+    # tuvieran que responder las doctoras — y a cartera no le avisa nadie.
+    import respuesta_tramites_dgh as rt
+
+    assert rt.OBS_POR_TIPO is coo.OBS_POR_TIPO
+    assert rt.OBS_POR_TIPO.get("COBERTURA")
+    assert coo.TIPO_POR_PREFIJO["CO"] == "COBERTURA"
+
+
+def test_cobertura_y_tarifas_no_dicen_el_mismo_descuento(coo):
+    # Deliberado, y anotado en el código: el texto de TARIFAS habla de SMLV
+    # menos 15 % y el de COBERTURA de SMLV - 20 %. Así los entregó el área.
+    # La prueba deja constancia de que es a propósito: si un día el área
+    # unifica la cifra, esta prueba falla y obliga a mirar los dos textos
+    # juntos en vez de emparejar uno a ojo.
+    cobertura = coo.OBS_POR_TIPO["COBERTURA"]
+    tarifas = coo.OBS_POR_TIPO["TARIFAS"]
+
+    assert "(SMLV - 20%)" in cobertura
+    assert "MENOS EL 15%" in tarifas.replace("  ", " ")
