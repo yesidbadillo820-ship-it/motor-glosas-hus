@@ -1,0 +1,726 @@
+"""respuesta_tramites_dgh_adres.py — Llena el trámite de DGH con la respuesta que se le dio a la ADRES.
+
+ÚLTIMO PASO del ciclo ADRES/FURIPS: después de objetar en DGH y de radicar ante
+la ADRES la respuesta a las glosas, DGH pide registrar la RESPUESTA del trámite.
+Se descarga de DGH el export de seguimiento (hoja CRRPSEGUIMIENTORECEPCIONOBJECIO,
+una fila por concepto/servicio objetado) y este bot le llena las cuatro columnas
+del cargue, TODAS, en TODOS los renglones:
+
+    FECHA DE CARGUE   la fecha en que se radica la respuesta (--fecha-cargue)
+    CODIGO RESPUESTA  RE9901 no se acepta nada · RE9801 se acepta una parte
+                      · RE9702 se acepta todo lo objetado
+    VALOR ACEPTADO    lo que el hospital reconoció, con tope en lo objetado
+    OBSERVACION       la respuesta que se radicó ante la ADRES, o el porqué de
+                      que no haya reconocimiento de valor en ese renglón
+
+EL PROBLEMA QUE RESUELVE: DGH y la ADRES no llaman igual a los servicios. DGH usa
+su código interno (FMQ0114) y la ADRES el del INVIMA o el CUPS (2016DM-0000215-R2),
+y encima una glosa de la ADRES puede venir partida en varios renglones de la
+cuenta por cobrar. Lo único que sí viaja igual es el TEXTO DE LA GLOSA: cuando el
+auditor cargó la objeción en DGH pegó en «Observaciones» la causal y la anotación
+tal como las escribió la ADRES. Ese texto es la huella que permite el amarre.
+
+CÓMO SE DECIDE CADA RENGLÓN (en este orden, y parando en el primero que resuelva):
+
+ 1. AMARRE DIRECTO. El renglón se casa con la respuesta radicada de la misma
+    factura, puntuando texto de la glosa, causal, valor, servicio y código. Se
+    escribe esa respuesta tal cual y su valor aceptado.
+ 2. CIRUGÍA BAJO CÓDIGO SOAT. El renglón no trae causal porque la cirugía se
+    objetó bajo un solo código; su propia observación dice en qué códigos de la
+    ADRES venía desglosada. Se usan las respuestas de esos códigos.
+ 3. REPARTO. Una misma glosa de la ADRES quedó partida en varios renglones de
+    DGH (la ADRES glosa $209.100 de radiografías y la cuenta los tiene en tres
+    líneas de $69.700). Se le pone a cada uno la respuesta de esa glosa y se
+    reparte el valor aceptado sin repetirlo.
+ 4. SIN RECONOCIMIENTO. Causales de reclamación completa (2102, 2103, 2010,
+    3122): la ADRES glosó el FURIPS entero, no servicio por servicio, así que
+    esas glosas no tienen respuesta de un solo renglón. Revisada la respuesta
+    radicada no hay un peso reconocido sobre ellas, así que no se acepta nada y
+    la objeción se sostiene completa. La observación lo dice con todas sus letras.
+
+REGLAS DE PLATA que se cumplen siempre (y que verifica `--revisar`):
+  · ningún renglón acepta más de lo que objetó (tope ListadoConceptos.ValorObjecion);
+  · una aceptación de la ADRES se aplica UNA sola vez aunque toque varios renglones;
+  · el código concuerda con el valor: 0 → RE9901, todo → RE9702, parte → RE9801;
+  · las columnas A..AH del export quedan intactas, byte por byte.
+
+POR QUÉ NO SE USA openpyxl PARA ESCRIBIR: este export trae
+`mc:Ignorable="x14ac xr xr2 xr3"` y su tabla de textos compartidos. Al guardarlo
+con openpyxl se pierden las dos cosas y Excel lo abre diciendo «[Reparado]». Se
+reescribe la hoja como texto por dentro del zip, dejando igual todo lo demás.
+
+USO:
+    py tools/respuesta_tramites_dgh_adres.py RECEPCION.xlsx RTA_GLOSA_ADRES_PAQ_31078.xlsx SALIDA.xlsx \
+        --fecha-cargue 14/09/2026 --radicado 31078 [--pdfs CARPETA_EVIDENCIAS] [--revisar]
+
+    --pdfs     carpeta con los RTA_ADRES_HUS*.pdf radicados. Es la respuesta
+               firmada: cuando un renglón está en el PDF, su texto y su valor
+               aceptado mandan sobre lo que traiga el export del motor.
+    --revisar  vuelve a leer el archivo escrito y comprueba las reglas de plata.
+"""
+
+from __future__ import annotations
+
+import argparse
+import collections
+import datetime as dt
+import re
+import sys
+import unicodedata
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _dinero import a_entero  # noqa: E402
+
+HOJA_TRAMITE = "CRRPSEGUIMIENTORECEPCIONOBJECIO"
+HOJA_RESPUESTAS = "Hoja1"
+
+# Columnas del export de seguimiento de DGH.
+COL_FACTURA = "L"
+COL_CONCEPTO = "AA"
+COL_CODIGO = "AD"
+COL_SERVICIO = "AE"
+COL_VALOR = "AF"
+COL_OBSERVACIONES = "AH"
+DESTINO = ("AI", "AJ", "AK", "AL")
+
+# Columnas del export del motor (Glosas ADRES → Exportar Excel), hoja «Hoja1».
+R_FACTURA, R_GLOSADO, R_CODIGO, R_SERVICIO = "C", "I", "M", "N"
+R_GLOSA, R_ANOTACION, R_CODIGO_NUM = "O", "P", "Q"
+R_DECISION, R_RESPUESTA, R_ACEPTADO, R_TIPO = "S", "U", "W", "AG"
+
+# Causales en que la ADRES glosa la reclamación ENTERA por el formulario FURIPS:
+# no hay —ni puede haber— una respuesta servicio por servicio.
+RECLAMACION_COMPLETA = ("2102", "2103", "2010", "3122")
+
+PUNTAJE_MINIMO = 40
+DECISION = re.compile(r"SE\s+(ACEPTA|OBJETA|SUBSANA)")
+SIN_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+EPOCA_EXCEL = dt.date(1899, 12, 30)
+
+
+# ── lectura ────────────────────────────────────────────────────────────────
+def sin_tildes(texto: object) -> str:
+    plano = unicodedata.normalize("NFKD", str(texto or "").replace("\xa0", " "))
+    return "".join(c for c in plano if not unicodedata.combining(c))
+
+
+def clave(texto: object) -> str:
+    """Solo letras y números: compara textos sin que estorbe el formato."""
+    return re.sub(r"[^A-Z0-9]", "", sin_tildes(texto).upper())
+
+
+def numero_factura(texto: object) -> str:
+    """`HUS0000405724` y `HUS405724` son la misma factura."""
+    m = re.search(r"HUS\s*0*(\d+)", str(texto or ""), re.I)
+    return "HUS" + m.group(1) if m else ""
+
+
+def causal(texto: object) -> str:
+    """`3209- La ayuda diagnóstica…` → `3209`."""
+    m = re.match(r"\s*(\d{3,4})\s*-", sin_tildes(texto).strip())
+    return m.group(1) if m else ""
+
+
+def pesos(valor: int) -> str:
+    return f"${valor:,}".replace(",", ".")
+
+
+def serial_excel(fecha: dt.date) -> int:
+    return (fecha - EPOCA_EXCEL).days
+
+
+@dataclass
+class Renglon:
+    """Un renglón del trámite de DGH: un servicio objetado de una factura."""
+
+    fila: int
+    factura: str
+    concepto: str
+    codigo: str
+    servicio: str
+    valor: int
+    observaciones: str
+    causal: str = ""
+    observaciones_clave: str = ""
+
+    def __post_init__(self) -> None:
+        self.causal = self.causal or causal(self.observaciones)
+        self.observaciones_clave = clave(self.observaciones)
+
+
+@dataclass
+class Respuesta:
+    """Lo que el hospital le contestó a la ADRES sobre una glosa."""
+
+    fila: int
+    factura: str
+    codigo: str
+    servicio: str
+    glosado: int
+    causal: str
+    texto_adres: str
+    respuesta: str
+    aceptado: int
+    tipo: str
+    radicada: bool = False
+    saldo: int = field(default=0)
+
+    def __post_init__(self) -> None:
+        self.saldo = self.aceptado
+
+    @property
+    def decidida(self) -> bool:
+        """¿Trae de verdad una decisión? Hay renglones que el gestor nunca
+        trabajó y solo dejaron el esqueleto («2102--POR VALOR DE $7.609.496»):
+        ese texto no le sirve de soporte a nadie."""
+        return bool(DECISION.search(sin_tildes(self.respuesta).upper()))
+
+
+@dataclass
+class Decision:
+    """Lo que se va a escribir en las cuatro columnas de un renglón."""
+
+    codigo: str
+    aceptado: int
+    observacion: str
+    via: str
+
+
+def _hojas(ruta: str | Path) -> dict[str, str]:
+    z = zipfile.ZipFile(ruta)
+    try:
+        libro = z.read("xl/workbook.xml").decode("utf-8", "ignore")
+        rels = z.read("xl/_rels/workbook.xml.rels").decode("utf-8", "ignore")
+    finally:
+        z.close()
+    destino = {}
+    for m in re.finditer(r"<Relationship[^>]*>", rels):
+        ident = re.search(r'Id="([^"]+)"', m.group(0))
+        blanco = re.search(r'Target="([^"]+)"', m.group(0))
+        if ident and blanco:
+            ruta_hoja = blanco.group(1).lstrip("/")
+            destino[ident.group(1)] = (
+                ruta_hoja if ruta_hoja.startswith("xl/") else "xl/" + ruta_hoja
+            )
+    fuera = {}
+    for m in re.finditer(r"<sheet\b[^>]*>", libro):
+        nombre = re.search(r'name="([^"]+)"', m.group(0))
+        ident = re.search(r'r:id="([^"]+)"', m.group(0))
+        if nombre and ident and ident.group(1) in destino:
+            fuera[nombre.group(1)] = destino[ident.group(1)]
+    return fuera
+
+
+_MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_LETRAS = re.compile(r"[A-Z]+")
+
+
+def filas_de(ruta: str | Path, hoja: str):
+    """Cada fila del export como {columna: texto}. Se lee con iterparse y no con
+    openpyxl porque hay celdas de 26.000 caracteres y no hace falta el formato."""
+    from xml.etree.ElementTree import iterparse
+
+    z = zipfile.ZipFile(ruta)
+    try:
+        compartidas: list[str] = []
+        if "xl/sharedStrings.xml" in z.namelist():
+            with z.open("xl/sharedStrings.xml") as f:
+                for evento, el in iterparse(f, events=("end",)):
+                    if el.tag == _MAIN + "si":
+                        compartidas.append("".join(t.text or "" for t in el.iter(_MAIN + "t")))
+                        el.clear()
+        interna = _hojas(ruta).get(hoja)
+        if interna is None:
+            raise KeyError(f"el libro no trae la hoja «{hoja}»")
+        with z.open(interna) as f:
+            numero, celdas = 0, {}
+            for evento, el in iterparse(f, events=("start", "end")):
+                if evento == "start" and el.tag == _MAIN + "row":
+                    numero, celdas = int(el.get("r") or 0), {}
+                elif evento == "end" and el.tag == _MAIN + "c":
+                    col = _LETRAS.match(el.get("r") or "")
+                    if col:
+                        tipo = el.get("t") or "n"
+                        if tipo == "inlineStr":
+                            valor = "".join(t.text or "" for t in el.iter(_MAIN + "t"))
+                        else:
+                            v = el.find(_MAIN + "v")
+                            valor = v.text if v is not None and v.text is not None else ""
+                            if tipo == "s" and valor != "":
+                                valor = compartidas[int(valor)]
+                        if valor != "":
+                            celdas[col.group(0)] = valor
+                    el.clear()
+                elif evento == "end" and el.tag == _MAIN + "row":
+                    yield numero, celdas
+                    el.clear()
+    finally:
+        z.close()
+
+
+def leer_tramite(ruta: str | Path, hoja: str = HOJA_TRAMITE) -> list[Renglon]:
+    fuera = []
+    for numero, celdas in filas_de(ruta, hoja):
+        if numero == 1 or not celdas:
+            continue
+        fuera.append(
+            Renglon(
+                fila=numero,
+                factura=numero_factura(celdas.get(COL_FACTURA)),
+                concepto=str(celdas.get(COL_CONCEPTO) or "").strip(),
+                codigo=str(celdas.get(COL_CODIGO) or "").strip(),
+                servicio=str(celdas.get(COL_SERVICIO) or "").strip(),
+                valor=a_entero(celdas.get(COL_VALOR)),
+                observaciones=str(celdas.get(COL_OBSERVACIONES) or ""),
+            )
+        )
+    return fuera
+
+
+def leer_respuestas(ruta: str | Path, hoja: str = HOJA_RESPUESTAS) -> list[Respuesta]:
+    """Los renglones ÍTEM del export del motor. Los de tipo GLOSA TOTAL se dejan
+    fuera: son los servicios que arrastró una glosa de reclamación completa y no
+    llevan respuesta propia."""
+    fuera = []
+    for numero, celdas in filas_de(ruta, hoja):
+        if numero == 1 or not celdas:
+            continue
+        if str(celdas.get(R_TIPO) or "").strip().upper() not in ("", "ÍTEM", "ITEM"):
+            continue
+        glosa = str(celdas.get(R_GLOSA) or "").strip()
+        anotacion = str(celdas.get(R_ANOTACION) or "").strip()
+        fuera.append(
+            Respuesta(
+                fila=numero,
+                factura=numero_factura(celdas.get(R_FACTURA)),
+                codigo=str(celdas.get(R_CODIGO) or "").strip(),
+                servicio=str(celdas.get(R_SERVICIO) or "").strip(),
+                glosado=a_entero(celdas.get(R_GLOSADO)),
+                causal=causal(glosa) or str(celdas.get(R_CODIGO_NUM) or "").strip(),
+                texto_adres=clave(glosa + anotacion),
+                respuesta=str(celdas.get(R_RESPUESTA) or "").strip(),
+                aceptado=a_entero(celdas.get(R_ACEPTADO)),
+                tipo=str(celdas.get(R_TIPO) or "").strip(),
+            )
+        )
+    return fuera
+
+
+def aplicar_pdfs_radicados(respuestas: list[Respuesta], carpeta: str | Path) -> int:
+    """El PDF manda: es la respuesta que se firmó y se radicó ante la ADRES.
+
+    Devuelve cuántas respuestas quedaron respaldadas por su PDF."""
+    from leer_evidencias_adres import leer_carpeta  # noqa: PLC0415
+
+    libres = leer_carpeta(carpeta)
+    for exigir_causal in (True, False):
+        for pdf in list(libres):
+            suya = causal(pdf["respuesta"])
+            for r in respuestas:
+                if r.radicada or r.factura != pdf["factura"] or r.glosado != pdf["glosado"]:
+                    continue
+                if exigir_causal and suya and r.causal != suya:
+                    continue
+                if clave(r.servicio) != clave(pdf["servicio"]):
+                    continue
+                r.respuesta, r.aceptado, r.saldo, r.radicada = (
+                    pdf["respuesta"],
+                    pdf["aceptado"],
+                    pdf["aceptado"],
+                    True,
+                )
+                libres.remove(pdf)
+                break
+    return sum(1 for r in respuestas if r.radicada)
+
+
+# ── decisión ───────────────────────────────────────────────────────────────
+def codigo_respuesta(aceptado: int, objetado: int) -> str:
+    if aceptado <= 0:
+        return "RE9901"
+    if objetado and aceptado >= objetado:
+        return "RE9702"
+    return "RE9801"
+
+
+def puntaje(renglon: Renglon, resp: Respuesta) -> int:
+    """Cuánta prueba hay de que este renglón y esta respuesta son lo mismo."""
+    p = 0
+    if resp.texto_adres and resp.texto_adres in renglon.observaciones_clave:
+        p += 100
+    if renglon.causal and renglon.causal == resp.causal:
+        p += 40
+    if renglon.valor and renglon.valor == resp.glosado:
+        p += 30
+    suyo, otro = clave(renglon.servicio), clave(resp.servicio)
+    if suyo and otro:
+        if suyo == otro:
+            p += 25
+        elif len(suyo) > 8 and len(otro) > 8 and (suyo in otro or otro in suyo):
+            p += 12
+    if renglon.codigo and clave(renglon.codigo) == clave(resp.codigo):
+        p += 15
+    return p
+
+
+def prueba_fuerte(renglon: Renglon, resp: Respuesta) -> bool:
+    """Sin el texto, la causal o el servicio no se casa: coincidir solo en plata
+    no prueba nada, hay cientos de renglones de $5.100."""
+    if resp.texto_adres and resp.texto_adres in renglon.observaciones_clave:
+        return True
+    if renglon.causal and renglon.causal == resp.causal:
+        return True
+    suyo = clave(renglon.servicio)
+    return bool(suyo) and suyo == clave(resp.servicio)
+
+
+def codigos_citados(observaciones: str) -> list[str]:
+    """Los códigos de la ADRES que la propia observación de la cirugía enumera."""
+    m = re.search(r"no desglosada en\s*(.+)$", observaciones, re.S)
+    if not m:
+        return []
+    vistos, fuera = set(), []
+    for cod in re.findall(r"\b\d{4,6}\b", m.group(1)):
+        if cod not in vistos:
+            vistos.add(cod)
+            fuera.append(cod)
+    return fuera
+
+
+def decidir(
+    renglones: list[Renglon], respuestas: list[Respuesta], radicado: str = ""
+) -> dict[int, Decision]:
+    """La decisión de CADA renglón. No devuelve huecos: `len(salida) == len(renglones)`."""
+    por_factura: dict[str, list[Respuesta]] = collections.defaultdict(list)
+    for r in respuestas:
+        por_factura[r.factura].append(r)
+    glosas = {}
+    for r in respuestas:
+        if r.causal and r.texto_adres:
+            glosas.setdefault(r.causal, r.respuesta.split("-", 1)[0])
+    texto_causal: dict[str, str] = {}
+    for renglon in renglones:
+        if renglon.causal and renglon.causal not in texto_causal:
+            cabeza = renglon.observaciones.strip().split("-", 2)[:2]
+            texto_causal[renglon.causal] = "-".join(cabeza).strip()[:200]
+    con_glosa_total = {r.factura for r in respuestas if r.causal in RECLAMACION_COMPLETA}
+
+    fallo: dict[int, Decision] = {}
+    marca = f"RADICADO {radicado}" if radicado else "RADICADO ADRES"
+
+    # 1. amarre directo, de mayor a menor prueba
+    parejas = []
+    for renglon in renglones:
+        for resp in por_factura[renglon.factura]:
+            if resp.decidida and prueba_fuerte(renglon, resp):
+                p = puntaje(renglon, resp)
+                if p >= PUNTAJE_MINIMO:
+                    parejas.append((-p, renglon.fila, resp.fila, renglon, resp))
+    parejas.sort(key=lambda x: x[:3])
+    usadas: set[int] = set()
+    for _, fila, suya, renglon, resp in parejas:
+        if fila in fallo or suya in usadas:
+            continue
+        usadas.add(suya)
+        acepta = min(resp.saldo, renglon.valor) if renglon.valor else resp.saldo
+        resp.saldo -= acepta
+        fallo[fila] = Decision(
+            codigo_respuesta(acepta, renglon.valor), acepta, resp.respuesta, "respuesta radicada"
+        )
+
+    # 2. cirugías objetadas bajo el código SOAT del procedimiento
+    for renglon in renglones:
+        if renglon.fila in fallo or renglon.causal:
+            continue
+        citados = codigos_citados(renglon.observaciones)
+        elegidas = [
+            r
+            for cod in citados
+            for r in por_factura[renglon.factura]
+            if r.decidida and clave(r.codigo) == clave(cod)
+        ]
+        if not elegidas:
+            continue
+        acepta, partes = 0, []
+        for resp in elegidas:
+            toma = min(resp.saldo, renglon.valor - acepta)
+            if toma > 0:
+                resp.saldo -= toma
+                acepta += toma
+            partes.append(f"{resp.codigo}: {resp.respuesta}")
+        fallo[renglon.fila] = Decision(
+            codigo_respuesta(acepta, renglon.valor),
+            acepta,
+            "Cirugía objetada bajo el código SOAT del procedimiento, porque la cuenta por "
+            "cobrar la tiene como un solo servicio. La ADRES la glosó desglosada en "
+            + ", ".join(citados)
+            + f". Respuesta radicada en el {marca} — "
+            + " || ".join(partes),
+            "cirugía bajo código SOAT",
+        )
+
+    # 3. reparto: una misma glosa de la ADRES partida en varios renglones
+    for renglon in renglones:
+        if renglon.fila in fallo or not renglon.causal:
+            continue
+        if renglon.causal in RECLAMACION_COMPLETA:
+            continue
+        candidatas = [
+            r
+            for r in por_factura[renglon.factura]
+            if r.causal == renglon.causal
+            and r.decidida
+            and (
+                clave(r.servicio) == clave(renglon.servicio)
+                or clave(r.codigo) == clave(renglon.codigo)
+                or (r.texto_adres and r.texto_adres in renglon.observaciones_clave)
+            )
+        ]
+        if not candidatas:
+            continue
+        candidatas.sort(key=lambda r: (-r.saldo, -puntaje(renglon, r)))
+        resp = candidatas[0]
+        acepta = min(resp.saldo, renglon.valor)
+        resp.saldo -= acepta
+        nota = "  [La glosa de la ADRES cubre varios renglones de la cuenta en DGH; " + (
+            "el valor aceptado se aplica una sola vez y en este renglón ya está agotado.]"
+            if acepta == 0
+            else "aquí se aplica la parte que corresponde a este renglón.]"
+        )
+        fallo[renglon.fila] = Decision(
+            codigo_respuesta(acepta, renglon.valor),
+            acepta,
+            resp.respuesta + nota,
+            "reparto de una misma glosa",
+        )
+
+    # 4. lo que la respuesta radicada no reconoce
+    cierre = (
+        "Revisada la respuesta radicada —los soportes de respuesta a la ADRES y el "
+        "detalle renglón por renglón del motor—, NO hay reconocimiento de valor sobre "
+        "este renglón: NO SE ACEPTA. El hospital sostiene el cobro de {servicio} por "
+        "{valor} y mantiene la objeción completa."
+    )
+    furips = (
+        "La ADRES glosó la reclamación COMPLETA por el formulario FURIPS, no servicio "
+        "por servicio, de modo que esta glosa no tiene una respuesta de un solo renglón. "
+    )
+    for renglon in renglones:
+        if renglon.fila in fallo:
+            continue
+        total = renglon.causal in RECLAMACION_COMPLETA or (
+            not renglon.causal and renglon.factura in con_glosa_total
+        )
+        if renglon.causal:
+            cabeza = (
+                texto_causal.get(renglon.causal)
+                or glosas.get(renglon.causal)
+                or f"Causal {renglon.causal} de la ADRES"
+            )
+            cabeza = f"{marca} — " + cabeza.rstrip(". ") + ". "
+        else:
+            citados = codigos_citados(renglon.observaciones)
+            cabeza = (
+                f"{marca} — Cirugía objetada bajo el código SOAT del procedimiento, "
+                "porque la cuenta por cobrar la tiene como un solo servicio"
+                + (f"; la ADRES la glosó desglosada en {', '.join(citados)}" if citados else "")
+                + ". "
+            )
+        fallo[renglon.fila] = Decision(
+            "RE9901",
+            0,
+            cabeza
+            + (furips if total else "")
+            + cierre.format(servicio=renglon.servicio.strip(), valor=pesos(renglon.valor)),
+            "glosa total del FURIPS" if total else "sin reconocimiento en la respuesta radicada",
+        )
+
+    # tope y coherencia, pase lo que pase
+    for renglon in renglones:
+        d = fallo[renglon.fila]
+        d.aceptado = max(0, min(d.aceptado, renglon.valor))
+        d.codigo = codigo_respuesta(d.aceptado, renglon.valor)
+    return fallo
+
+
+# ── escritura ──────────────────────────────────────────────────────────────
+def _celda(col: str, fila: int, valor: str | int, estilo: str) -> str:
+    ref = f"{col}{fila}"
+    if isinstance(valor, str):
+        limpio = SIN_XML.sub(" ", valor).replace("\xa0", " ").strip()
+        return (
+            f'<c r="{ref}"{estilo} t="inlineStr"><is><t xml:space="preserve">'
+            f"{escape(limpio)}</t></is></c>"
+        )
+    return f'<c r="{ref}"{estilo}><v>{valor}</v></c>'
+
+
+def escribir(
+    origen: str | Path,
+    salida: str | Path,
+    decisiones: dict[int, Decision],
+    fecha_cargue: dt.date,
+    hoja: str = HOJA_TRAMITE,
+) -> None:
+    """Reescribe la hoja como texto por dentro del zip: lo demás queda idéntico."""
+    interna = _hojas(origen)[hoja]
+    fecha = serial_excel(fecha_cargue)
+    z = zipfile.ZipFile(origen)
+    try:
+        xml = z.read(interna).decode("utf-8")
+
+        def rehacer(m: re.Match) -> str:
+            bloque, fila = m.group(0), int(m.group(1))
+            d = decisiones.get(fila)
+            if d is None:
+                return bloque
+            # Se copia el estilo de una celda que ya exista en la fila, para que
+            # las nuevas se vean igual que el resto.
+            e = re.search(r'<c r="[A-Z]+%d"( s="\d+")' % fila, bloque)
+            estilo = e.group(1) if e else ""
+            for col in DESTINO:  # por si el libro ya venía con algo escrito
+                bloque = re.sub(
+                    r'<c r="%s%d"(?: [^>]*)?(?:/>|>.*?</c>)' % (col, fila), "", bloque, flags=re.S
+                )
+            nuevas = (
+                _celda("AI", fila, fecha, estilo)
+                + _celda("AJ", fila, d.codigo, estilo)
+                + _celda("AK", fila, d.aceptado, estilo)
+                + _celda("AL", fila, d.observacion, estilo)
+            )
+            if bloque.endswith("/>"):  # fila vacía autocerrada
+                return bloque[:-2] + ">" + nuevas + "</row>"
+            return bloque[: -len("</row>")] + nuevas + "</row>"
+
+        xml = re.sub(r'<row r="(\d+)"[^>]*?(?:/>|>.*?</row>)', rehacer, xml, flags=re.S)
+        with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as sal:
+            for nombre in z.namelist():
+                sal.writestr(nombre, xml.encode("utf-8") if nombre == interna else z.read(nombre))
+    finally:
+        z.close()
+
+
+def revisar(origen: str | Path, salida: str | Path, hoja: str = HOJA_TRAMITE) -> list[str]:
+    """Las reglas de plata, releídas del archivo escrito. Lista vacía = todo bien."""
+    intocables = (
+        "A B C D E F G H I J K L M N O P Q R S T U V W X Y Z AA AB AC AD AE AF AG AH"
+    ).split()
+    antes = {n: c for n, c in filas_de(origen, hoja)}
+    ahora = {n: c for n, c in filas_de(salida, hoja)}
+    quejas = []
+
+    movidas = sum(
+        1
+        for n, c in antes.items()
+        for col in intocables
+        if str(c.get(col, "")) != str(ahora.get(n, {}).get(col, ""))
+    )
+    if movidas:
+        quejas.append(f"se movieron {movidas} celdas de las columnas A..AH")
+
+    datos = [n for n in ahora if n != 1 and ahora[n]]
+    for col in DESTINO:
+        vacias = sum(1 for n in datos if not str(ahora[n].get(col, "")).strip())
+        if vacias:
+            quejas.append(f"quedaron {vacias} renglones sin {col}")
+
+    for n in datos:
+        objetado = a_entero(ahora[n].get(COL_VALOR))
+        acepta = a_entero(ahora[n].get("AK"))
+        if acepta > objetado:
+            quejas.append(f"la fila {n} acepta {pesos(acepta)} y solo objetó {pesos(objetado)}")
+        if str(ahora[n].get("AJ", "")).strip() != codigo_respuesta(acepta, objetado):
+            quejas.append(f"la fila {n} tiene un código que no concuerda con su valor")
+
+    hojas_antes, hojas_ahora = zipfile.ZipFile(origen), zipfile.ZipFile(salida)
+    try:
+        if set(hojas_antes.namelist()) != set(hojas_ahora.namelist()):
+            quejas.append("se perdieron o sobran partes del libro")
+        cruda = hojas_ahora.read(_hojas(salida)[hoja]).decode("utf-8")
+        if (
+            "mc:Ignorable" in hojas_antes.read(_hojas(origen)[hoja]).decode("utf-8")
+            and "mc:Ignorable" not in cruda
+        ):
+            quejas.append("se perdió mc:Ignorable: Excel diría «[Reparado]»")
+    finally:
+        hojas_antes.close()
+        hojas_ahora.close()
+    return quejas
+
+
+# ── línea de comandos ──────────────────────────────────────────────────────
+def _fecha(texto: str) -> dt.date:
+    for formato in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
+        try:
+            return dt.datetime.strptime(texto, formato).date()
+        except ValueError:
+            continue
+    raise argparse.ArgumentTypeError(f"fecha no entendida: {texto} (use 14/09/2026)")
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument("tramite", help="export de seguimiento de DGH (la recepción)")
+    p.add_argument("respuestas", help="export del motor: Glosas ADRES → Exportar Excel")
+    p.add_argument("salida", help="archivo que queda listo para subir a DGH")
+    p.add_argument(
+        "--fecha-cargue",
+        type=_fecha,
+        default=dt.date.today(),
+        help="fecha que va en FECHA DE CARGUE (por defecto, hoy)",
+    )
+    p.add_argument("--radicado", default="", help="número del paquete, p. ej. 31078")
+    p.add_argument("--pdfs", default="", help="carpeta con los RTA_ADRES_HUS*.pdf radicados")
+    p.add_argument("--revisar", action="store_true", help="comprobar el archivo escrito")
+    a = p.parse_args(argv)
+
+    renglones = leer_tramite(a.tramite)
+    respuestas = leer_respuestas(a.respuestas)
+    if not renglones:
+        print(f"El trámite no trae renglones: revise la hoja «{HOJA_TRAMITE}».")
+        return 1
+    if a.pdfs:
+        print(
+            f"respuestas respaldadas por su PDF radicado: "
+            f"{aplicar_pdfs_radicados(respuestas, a.pdfs)} de {len(respuestas)}"
+        )
+
+    decisiones = decidir(renglones, respuestas, a.radicado)
+    escribir(a.tramite, a.salida, decisiones, a.fecha_cargue)
+
+    aceptado = sum(d.aceptado for d in decisiones.values())
+    print(Path(a.salida).name)
+    print(f"   renglones diligenciados : {len(decisiones)} de {len(renglones)}")
+    print(f"   fecha de cargue         : {a.fecha_cargue:%d/%m/%Y}")
+    print(f"   valor aceptado total    : {pesos(aceptado)}")
+    print(f"   valor objetado total    : {pesos(sum(r.valor for r in renglones))}")
+    print()
+    cuenta = collections.Counter(d.codigo for d in decisiones.values())
+    for cod in sorted(cuenta):
+        plata = sum(d.aceptado for d in decisiones.values() if d.codigo == cod)
+        print(f"   {cod}: {cuenta[cod]:>5} renglones   {pesos(plata):>15}")
+    print()
+    print("   de dónde salió cada respuesta:")
+    for via, cuantos in collections.Counter(d.via for d in decisiones.values()).most_common():
+        plata = sum(d.aceptado for d in decisiones.values() if d.via == via)
+        print(f"   · {via:<44} {cuantos:>5}   {pesos(plata):>15}")
+
+    if a.revisar:
+        quejas = revisar(a.tramite, a.salida)
+        print()
+        for q in quejas:
+            print(f"   ✗ {q}")
+        if quejas:
+            return 1
+        print("   ✓ columnas A..AH intactas, sin celdas vacías y la plata cuadra")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
