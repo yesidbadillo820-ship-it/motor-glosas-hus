@@ -109,23 +109,37 @@ Juntas, las dos cosas iban a deshacer la unificación solas — y peor: habrían
 dejado un contrato vacío bajo el nombre bueno. La división volvía **con un
 contrato de menos**.
 
-**Qué hay que hacer.** Devolverlo, que es una sola línea:
+**Qué se hizo — RESUELTO el mismo 14-09.** Se devolvió con una línea:
 
     venv\Scripts\python.exe tools\sanear_veredictos.py ^
         --unificar "FAMISANAR=>FAMISANAR EPS" --aplicar
 
-Probado sobre una copia del estado real: deja las 394 glosas, el contrato **con
-su PDF** y las 4 cláusulas bajo «FAMISANAR EPS». No se pierde nada — el trabajo
-de juntarlas queda hecho, solo que bajo el nombre correcto.
+Las 394 glosas, el contrato **con su PDF** y las 4 cláusulas quedaron bajo
+«FAMISANAR EPS». No se perdió nada: el trabajo de juntarlas quedó hecho, y
+ahora bajo el nombre que el importador y el sembrador sí usan, así que no se
+va a volver a partir sola.
 
 **Para que no vuelva a pasar.** La herramienta ahora **se niega** a unificar
 hacia un nombre que el motor no usa, y dice cuál es el comando al revés. Y
 reconoce el contrato cascarón que siembra el arranque, para que no bloquee la
 unificación de verdad.
 
-**Lo de ADRES, de paso, queda resuelto:** ninguno de sus dos nombres es de los
-que el motor produce, así que ahí sí es elección libre. Conviene el que tiene
-más glosas, «ADRES-ACCIDENTES DE TRANSITO» (72 contra 9).
+**Lo de ADRES también quedó hecho.** Ninguno de sus dos nombres es de los que
+el motor produce, así que ahí sí era elección libre: se dejó el que tiene más
+glosas. Las 9 de «ADRES ACCIDENTES DE TRANSITO» pasaron a
+«ADRES-ACCIDENTES DE TRANSITO», y las 81 quedaron juntas
+($296.725.547).
+
+**Que ADRES salga sin contrato y sin tarifas es correcto, no es un hueco:** las
+reclamaciones de accidentes de tránsito no van por contrato bilateral sino por
+el manual tarifario SOAT, que el motor tiene en otro catálogo.
+
+**Estado al cierre del día:**
+
+| Entidad | Glosas | Bajo un solo nombre |
+|---|---|---|
+| FAMISANAR EPS | 394 | sí, con contrato y 4 cláusulas |
+| ADRES-ACCIDENTES DE TRANSITO | 81 | sí |
 
 ### 14-09-2026 (7) — Me equivoqué con la columna de «tarifa pactada»
 
