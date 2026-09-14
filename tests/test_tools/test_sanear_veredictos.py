@@ -28,7 +28,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.tz import ahora_utc
-from app.database import Base
+from app.database import Base, registrar_pragmas_sqlite
 from app.models.db import AuditLogRecord, GlosaRecord
 
 _TOOLS = Path(__file__).resolve().parents[2] / "tools"
@@ -50,6 +50,11 @@ def db():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
+    # Los mismos PRAGMAs del motor de verdad — sobre todo foreign_keys=ON.
+    # Sin esto la base de prueba deja pasar cosas que la del hospital rechaza:
+    # se probó, y el renombrado del contrato en sitio (que allá revienta con
+    # FOREIGN KEY constraint failed) acá pasaba tranquilo.
+    registrar_pragmas_sqlite(engine)
     Base.metadata.create_all(engine)
     s = sessionmaker(bind=engine)()
     try:
@@ -286,3 +291,157 @@ def test_el_informe_dice_cuantos_casos_ganados_se_pierden(san, db, capsys):
     san.informe_eps(db, top=10)
 
     assert "no alcanza a ver: 2" in capsys.readouterr().out
+
+
+# ─── Unificar dos nombres de la misma entidad ────────────────────────────────
+#
+# La trampa que esto evita: el contrato y las cláusulas se buscan por el nombre
+# EXACTO de la entidad (`glosa_service.py:916` → `ClausulaContrato.eps ==
+# eps.upper()`). Renombrarle la EPS a 303 glosas sin llevarles el contrato las
+# deja sin cláusula y sin tarifa pactada — justo lo que el motor necesita para
+# argumentar. Y `contratos.eps` es LLAVE PRIMARIA con las cláusulas colgando de
+# una llave foránea que la base sí hace cumplir: renombrarla en sitio revienta.
+
+
+def _contrato(db, eps, detalles="S-13-1-03-1-04958", clausulas=0):
+    from app.models.db import ClausulaContrato, ContratoRecord
+
+    db.add(ContratoRecord(eps=eps.upper(), detalles=detalles))
+    db.commit()
+    for i in range(clausulas):
+        db.add(
+            ClausulaContrato(
+                eps=eps.upper(), tema="TARIFAS", titulo="T", texto_literal=f"clausula {i}"
+            )
+        )
+    db.commit()
+
+
+def _eps_de_las_glosas(db):
+    from sqlalchemy import func
+
+    return dict(
+        db.query(GlosaRecord.eps, func.count(GlosaRecord.id)).group_by(GlosaRecord.eps).all()
+    )
+
+
+def test_el_plan_no_cambia_nada(san, db, capsys):
+    _glosa(db, eps="FAMISANAR EPS", estado="RESPONDIDA")
+    _contrato(db, "FAMISANAR EPS", clausulas=3)
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=False)
+
+    assert _eps_de_las_glosas(db) == {"FAMISANAR EPS": 1}
+    assert "SOLO EL PLAN" in capsys.readouterr().out
+
+
+def test_al_aplicar_se_mueven_glosas_contrato_y_clausulas(san, db):
+    from app.models.db import ClausulaContrato, ContratoRecord
+
+    for _ in range(3):
+        _glosa(db, eps="FAMISANAR EPS", estado="RESPONDIDA")
+    _glosa(db, eps="FAMISANAR", estado="RESPONDIDA")
+    _contrato(db, "FAMISANAR EPS", clausulas=4)
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=True)
+
+    assert _eps_de_las_glosas(db) == {"FAMISANAR": 4}
+    assert [c.eps for c in db.query(ContratoRecord).all()] == ["FAMISANAR"]
+    assert db.query(ClausulaContrato).filter(ClausulaContrato.eps == "FAMISANAR").count() == 4
+    assert db.query(ClausulaContrato).filter(ClausulaContrato.eps == "FAMISANAR EPS").count() == 0
+
+
+def test_el_contrato_se_copia_entero_no_solo_el_numero(san, db):
+    # Si se copiara solo `detalles`, el PDF del contrato y sus metadatos se
+    # perderían en el camino sin que nada avisara.
+    from app.models.db import ContratoRecord
+
+    _glosa(db, eps="FAMISANAR EPS", estado="RESPONDIDA")
+    db.add(
+        ContratoRecord(
+            eps="FAMISANAR EPS",
+            detalles="S-13-1-03-1-04958",
+            pdf_path="/data/contratos/famisanar.pdf",
+        )
+    )
+    db.commit()
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=True)
+
+    nuevo = db.query(ContratoRecord).filter(ContratoRecord.eps == "FAMISANAR").one()
+    assert nuevo.detalles == "S-13-1-03-1-04958"
+    assert nuevo.pdf_path == "/data/contratos/famisanar.pdf"
+
+
+def test_si_los_dos_nombres_tienen_contrato_no_se_toca_nada(san, db, capsys):
+    # Unirlos dejaría uno de los dos contratos sin dueño, y son contratos
+    # distintos con tarifas distintas.
+    _glosa(db, eps="FAMISANAR EPS", estado="RESPONDIDA")
+    _glosa(db, eps="FAMISANAR", estado="RESPONDIDA")
+    _contrato(db, "FAMISANAR EPS", detalles="CONTRATO-A")
+    _contrato(db, "FAMISANAR", detalles="CONTRATO-B")
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=True)
+
+    assert _eps_de_las_glosas(db) == {"FAMISANAR EPS": 1, "FAMISANAR": 1}
+    assert "NO SE TOCA" in capsys.readouterr().out
+
+
+def test_si_los_dos_tienen_clausulas_no_se_toca_nada(san, db, capsys):
+    # Juntarlas mezclaría cláusulas de dos contratos distintos, y de ahí salen
+    # las citas literales del dictamen.
+    _glosa(db, eps="FAMISANAR EPS", estado="RESPONDIDA")
+    _contrato(db, "FAMISANAR EPS", clausulas=2)
+    _contrato(db, "FAMISANAR", clausulas=5)
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=True)
+
+    assert _eps_de_las_glosas(db) == {"FAMISANAR EPS": 1}
+    assert "NO SE TOCA" in capsys.readouterr().out
+
+
+def test_el_destino_ya_tiene_el_contrato_y_las_glosas_lo_van_a_encontrar(san, db, capsys):
+    from app.models.db import ContratoRecord
+
+    _glosa(db, eps="FAMISANAR EPS", estado="RESPONDIDA")
+    _contrato(db, "FAMISANAR", clausulas=3)
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=True)
+
+    assert _eps_de_las_glosas(db) == {"FAMISANAR": 1}
+    assert db.query(ContratoRecord).count() == 1
+    assert "ya tiene el contrato" in capsys.readouterr().out
+
+
+def test_un_nombre_de_origen_sin_glosas_no_hace_nada(san, db, capsys):
+    _glosa(db, eps="FAMISANAR", estado="RESPONDIDA")
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=True)
+
+    assert _eps_de_las_glosas(db) == {"FAMISANAR": 1}
+    assert "Nada que mover" in capsys.readouterr().out
+
+
+def test_queda_constancia_glosa_por_glosa(san, db):
+    # Es un cambio sobre datos del hospital: tiene que poderse reconstruir.
+    for _ in range(3):
+        _glosa(db, eps="ADRES-ACCIDENTES DE TRANSITO", estado="RESPONDIDA")
+
+    san.unificar(
+        db, [("ADRES-ACCIDENTES DE TRANSITO", "ADRES ACCIDENTES DE TRANSITO")], aplicar=True
+    )
+
+    filas = db.query(AuditLogRecord).filter(AuditLogRecord.accion == "UNIFICAR_EPS").all()
+    assert len(filas) == 3
+    assert filas[0].campo == "eps"
+    assert filas[0].valor_anterior == "ADRES-ACCIDENTES DE TRANSITO"
+    assert filas[0].valor_nuevo == "ADRES ACCIDENTES DE TRANSITO"
+
+
+def test_sin_contrato_en_ninguno_de_los_dos_se_avisa(san, db, capsys):
+    _glosa(db, eps="FAMISANAR EPS", estado="RESPONDIDA")
+
+    san.unificar(db, [("FAMISANAR EPS", "FAMISANAR")], aplicar=True)
+
+    assert _eps_de_las_glosas(db) == {"FAMISANAR": 1}
+    assert "no empeora nada" in capsys.readouterr().out
