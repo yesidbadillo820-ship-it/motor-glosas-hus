@@ -25,9 +25,31 @@ rechace el cargue y la glosa se queda sin responder.
    `CRRPSEGUIMIENTORECEPCIONOBJECIO`, una fila por concepto/servicio objetado.
 2. **El Excel del motor**: pantalla *Glosas ADRES → Exportar Excel* del paquete.
    Trae la respuesta renglón por renglón con su servicio, en la hoja `Hoja1`.
-3. *(Opcional pero recomendado)* **La carpeta con los PDF radicados**
-   (`RTA_ADRES_HUS405724.pdf`…). Es la respuesta firmada: cuando un renglón está
-   ahí, su texto y su valor aceptado mandan sobre cualquier otra fuente.
+3. *(Opcional)* **La carpeta con los PDF radicados**
+   (`RTA_ADRES_HUS405724.pdf`…). Solo se usa para **llenar los renglones que el
+   motor dejó sin decidir**. El PDF se imprimió en un momento dado; si el gestor
+   decidió después, el motor va más adelante, así que el PDF ya no pisa un
+   renglón decidido — eso devolvía la cifra vieja.
+
+> **Exporte el Excel del motor el mismo día que arme el trámite.** El export es
+> una foto: si se toma con la mitad de las glosas sin decidir, la mitad del
+> trámite sale en cero. (Pasó el 14-09: con el export del 02-09 salían
+> $22.051.435 aceptados y con el del mismo día, $26.053.361.)
+
+### Qué columna del Excel del motor se lee
+
+El valor sale de **`VALOR ACEPTADO QUE SE DECLARA`** (columna AI), no de
+`VALOR ACEPTADO` (columna W). La W tiene dos problemas: repite la cifra en
+**cada** renglón de un servicio cobrado varias veces —cuatro catéteres de
+$5.100 salen con $5.100 cada uno— y **no está topada**: en la HUS413877
+declaraba $551.400 aceptados sobre una glosa de $162.300. La AI viene
+consolidada en un solo renglón del grupo y topada en lo glosado.
+
+Como la AI deja el total en un renglón y ceros en los demás, el bot **la
+reparte de vuelta** entre los renglones del grupo (misma factura, mismo código,
+mismo valor glosado), topando cada uno en lo suyo. Sin ese reparto el primer
+renglón solo podría descontar su propio tope y el resto de la plata se perdería.
+Si el Excel es viejo y no trae la columna AI, se cae a la W.
 
 ## Cómo se usa
 

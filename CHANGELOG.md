@@ -1,5 +1,37 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (9) — El trámite del ADRES leía la columna de plata equivocada
+
+El auditor: *«No trae bien los valores aceptados»*, y mandó el Excel que saca el
+sistema con fecha de hoy. El error era doble.
+
+- **La columna.** El export del motor trae `VALOR ACEPTADO` (W) y `VALOR
+  ACEPTADO QUE SE DECLARA` (AI). Se leía la W, que **repite** la cifra en cada
+  renglón de un servicio cobrado varias veces —cuatro catéteres de $5.100 salen
+  con $5.100 cada uno— y **no está topada**: en la HUS413877 declaraba $551.400
+  aceptados sobre una glosa de $162.300. Ahora se lee la AI, que viene
+  consolidada y topada; si el Excel es viejo y no la trae, se cae a la W.
+- **`_repartir_lo_declarado()`.** La AI deja el total del grupo en un renglón y
+  ceros en los demás. Tomada tal cual, ese renglón solo puede descontar su propio
+  tope y el resto se pierde: de los $20.400 de los cuatro catéteres se colocaban
+  $5.100. Se reparte de vuelta entre los renglones de (factura, código, valor
+  glosado), topando cada uno en lo suyo.
+- **El PDF ya no pisa una decisión del motor.** El PDF radicado se imprime en un
+  momento dado; si el gestor decidió después, el motor va más adelante. Antes el
+  PDF sobrescribía y devolvía la cifra vieja. Ahora solo llena los renglones que
+  el motor dejó sin decidir.
+- **El export es una foto.** Queda escrito en el README: hay que sacarlo el mismo
+  día que se arma el trámite. Con el del 02-09 (412 glosas decididas de 1.087)
+  salían $22.051.435; con el del 14-09 (las 1.087), $26.053.361.
+- **4 pruebas nuevas** (32): que la columna declarada le gane a la otra, que tope
+  el valor inflado de la HUS413877, que lo consolidado se reparta sin perder
+  plata, que un export viejo sin esa columna siga sirviendo, y que el PDF viejo
+  no pise una decisión del motor.
+
+RADICADO 31078: 2.109 de 2.109 renglones, cero vacíos, **$26.053.361** aceptados
+($4.001.926 más que la entrega anterior) y ninguna factura aceptando por encima
+de lo objetado.
+
 ## Sesión 14-sep-2026 (8) — El cruce contra el DGH ahora pesa las palabras propias
 
 El lote de SALUD TOTAL del 9-sep dejó **37 de 268 renglones sin `SLNSERPRO`**.
