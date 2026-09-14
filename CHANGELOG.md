@@ -1,5 +1,56 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (12) — Cuadrar la factura con lo que hay, y cuatro defectos del derrame
+
+El auditor: cargar en DGH la objeción que falta ya no es posible. «Cuadre el
+archivo con la información que tenemos y no me ponga problemas.»
+
+- **`_cuadrar_la_factura()`.** Lo aceptado que no cabe en el renglón de su
+  servicio se aplica en otros renglones de la MISMA factura con saldo. La cuenta
+  cierra con lo que se le respondió a la ADRES y se sigue respetando que ningún
+  renglón acepte más de lo que objetó. Cada renglón que recibe deja escrito de
+  qué respuesta salió y por qué cayó ahí. 80 de 81 facturas cuadran exacto
+  ($29.287.661 de $29.676.761); la que falta, la HUS413877, ya está aceptada al
+  100 % de lo que DGH tiene objetado.
+- **Cuatro defectos que halló la verificación adversarial**, todos cerrados:
+  la clave de grupo no llevaba el nombre del servicio (CATETER 18 y 20 comparten
+  código INVIMA y precio, y 115 respuestas vienen sin código); un renglón podía
+  recibir plata de otro servicio solo porque el cruce lo había amarrado por el
+  texto pegado en sus observaciones (`_es_del_servicio` le exige prueba propia);
+  $173.700 cayeron sobre renglones cuyo texto decía «SE OBJETA» (ahora la
+  observación encabeza con la respuesta que reconoce el valor); y el paso de
+  cirugías inscribía el renglón en grupos que no le habían dado un peso.
+- **45 pruebas.** Controles sobre el paquete completo: 0 renglones por encima de
+  lo objetado, 0 facturas por encima de lo declarado, 0 renglones con plata cuyo
+  texto no diga «SE ACEPTA».
+
+## Sesión 14-sep-2026 (11) — El soporte decía «SE SUBSANA» sobre $2.692.000 aceptados
+
+El auditor abrió la HUS407666 en los dos Excel: el motor $4.282.100, el trámite
+$3.530.200. *«Necesito que todo cuadre, no que me pase y diga que no se puede.»*
+La pantalla dejaba ver dos defectos, y detrás de ellos el motivo real.
+
+- **El derrame dejaba el texto viejo.** Un renglón podía recibir la plata de la
+  respuesta que acepta y quedarse con la observación de la que subsana: la fila
+  del «Abdomen total» tenía $2.692.000 aceptados bajo un texto que empezaba
+  «2108-SE SUBSANA». Ahora el derrame **añade la respuesta de la que salió la
+  plata**, con su causal, para que el soporte diga lo que el valor hace.
+- **Amarres de otra causal, callados.** Un renglón objetado por 3209 podía
+  quedarse con la respuesta de 3109 del mismo servicio sin avisar. Ahora lo dice
+  en la observación.
+- **`falta_por_objetar()`.** Cuando una factura no cuadra no es que el cruce
+  falle: es que el hospital aceptó de un servicio MÁS de lo que ese servicio
+  tiene objetado en DGH. El informe final ahora nombra el servicio, cuánto hay
+  objetado, cuánto se aceptó y **cuánta objeción falta cargar** — que es lo único
+  que lo arregla. En el 31078: 21715 de la HUS407666 ($751.900), 21709 de la
+  HUS413877 ($389.100) y 19399 de la HUS405985 ($69.900).
+- **4 pruebas nuevas** (44), entre ellas la que recorre el archivo entero y exige
+  que **ningún renglón con plata lleve un texto que no diga «SE ACEPTA»**.
+
+Comprobado sobre las 81 facturas del 31078: cero renglones con el soporte
+contradiciendo al valor, 78 de 81 cuadran exacto, y las 3 que no traen escrito
+qué hay que cargar en DGH para que cuadren.
+
 ## Sesión 14-sep-2026 (10) — El sobrante del cruce volvía a nadie, y el bot no cuadraba solo
 
 El auditor filtró una factura en los dos Excel y comparó las sumas de la barra de
