@@ -14890,6 +14890,26 @@ verificado no se proclama cifra** — se cita que el codigo esta pactado y se
 remite la fila, sin valor; la cifra solo aparece cuando coincide con el
 valor leido del PDF o con el objetado.
 
+### 14-09-2026 — La página oficial del SIIFA: normativa, módulos y mesa de ayuda
+
+El auditor trajo la página oficial del Ministerio («Sistema Integral de
+Información Financiera y Asistencial»). Quedó registrado en
+`docs/CONTEXTO_SIIFA.md` lo que nos faltaba:
+
+- **La normativa propia del sistema:** Decreto 228 de 2025 y Resolución 1962
+  de 2025 (antes solo citábamos la Res. 2284/2023, que sigue rigiendo los
+  plazos del trámite de glosas).
+- **El SIIFA tiene 4 módulos, no 3:** el de **Seguimiento a pagos** es aparte
+  del de facturas. Todavía no lo usamos — es el paso natural que sigue:
+  verificar que lo que la EPS levanta de verdad se pague.
+- **La mesa de ayuda oficial:** soporte.siifa@minsalud.gov.co, Bogotá
+  601 330 5043, resto del país 018000960020. Es la vía para preguntar por la
+  **puerta de subsanación de devoluciones**, que sigue sin confirmarse y
+  mantiene en trámite manual las 4 devoluciones ratificadas del HUS.
+- **Hay manuales oficiales frescos del Módulo 3** (funcional e
+  interoperabilidad v1.0.2 del 14-08-2026, API v1.0.6): se le pidió al
+  auditor descargar el de interoperabilidad para buscar ahí esa puerta.
+
 ---
 
 ## 3) PENDIENTE
