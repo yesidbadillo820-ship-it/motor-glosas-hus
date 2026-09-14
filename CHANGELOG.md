@@ -1,5 +1,54 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (9) — CAJACOPI (entidad 11) y dos correcciones del cruce
+
+**`tools/organizar_objeciones_cajacopi.py`** (nuevo) — undécima entidad. Su
+export trae `FACTURA | CODIGO GLOSA | CODIGO SERVICIO | SERVICIO | CANTIDAD DE
+SERVICIOS | VALOR GLOSA`: es de las pocas que manda **código y nombre** del
+servicio en columnas propias, así que el cruce tiene las tres señales.
+`codigo_servicio()` separa el sufijo entre paréntesis (`441302 (I)` → `441302`,
+que en el DGH es `441302H`) y deja que el valor desempate. Registrada en
+`app/services/objeciones_dgh_service.py` (señas `CANTIDAD DE SERVICIOS` +
+`CODIGO SERVICIO`, que ninguna otra usa) y nombrada en la ayuda de la pantalla.
+Lote del 10-sep: 25/25 en ALTA, 0 en REVISAR, 0 vacías; pantalla y consola dan
+el mismo archivo byte a byte.
+
+**`avisos_de_valor()` en `tools/_cruce_dgh.py`** (nuevo, para todas las
+entidades) — suma `CROVALOBJ` por `(factura, SLNSERPRO)` sobre el archivo
+terminado y lo compara con lo facturado para ese servicio. No cambia el
+archivo; sale en `Resultado.avisos` y en el log. Detecta la doble glosa que en
+MUTUAL costó $2.173.710 el 7-sep.
+
+**Dos defectos del cruce por palabras propias (sesión 8), que ese aviso
+destapó:**
+
+1. La señal de nombre (hasta 5,0 puntos) podía superar una coincidencia exacta
+   de valor (3,5). En `HUS0000541476`, «PORTATIL REGION RADIOGRAFIA DE TORAX»
+   se cruzaba con `871121` (RADIOGRAFÍA DE TÓRAX, vu $140.000) en vez de
+   `ART27P12` (PORTÁTILES, vu $102.700 y total $205.400 exacto). Igual con la
+   extensión de anestesia.
+2. Entre dos servicios con el mismo valor unitario no se miraba cuántas
+   unidades facturó el hospital: `FMQ2053` (×5) y `FMQ3598` (×7) a $61.200, y
+   la objeción de $428.400 iba al de 5.
+
+**La regla que los resuelve**, verificada contra los 12 casos decisivos: el
+valor identifica sólo si el renglón que coincide **comparte al menos una
+palabra propia** con el nombre que mandó la entidad (`ctx["valor_senala_otro"]`
+y el tope `TOPE_NOMBRE_SIN_VALOR = 2.0`); si no comparte ninguna, la
+coincidencia es casualidad y manda el nombre — una jeringa no es un catéter
+porque valgan lo mismo. Se suma `cuadra con el total facturado del servicio`
+(+1,0), con la misma condición.
+
+Dos de los «5 códigos corregidos» que reportó la sesión 8 en SALUD TOTAL
+(RADIOGRAFÍA PORTÁTIL y EXTENSIÓN DE ANESTESIA) eran en realidad regresiones;
+quedan corregidos. Sobre el archivo entregado esa mañana: 10 renglones cambian
+a un código mejor y BAJA pasa de 26 a 10. DISPENSARIO, MUTUAL 7-sep, MUTUAL
+8-sep y CAPITAL salen **idénticos**.
+
+17 pruebas nuevas del bot de CAJACOPI y 9 más en `test_cruce_dgh.py` con los
+casos reales (jeringa/catéter, proteína C/Coombs, portátil/radiografía, las dos
+bombas de nutrición).
+
 ## Sesión 14-sep-2026 (9) — El trámite del ADRES leía la columna de plata equivocada
 
 El auditor: *«No trae bien los valores aceptados»*, y mandó el Excel que saca el
