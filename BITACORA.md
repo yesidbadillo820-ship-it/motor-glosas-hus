@@ -91,6 +91,71 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (13) — Tarifas: 5 de 5 ratificadas, y el motor tenía la calculadora apagada
+
+**Segunda tanda, esta vez de TARIFAS.** La apuesta era que aquí le iría mejor,
+porque el motor tiene el contrato cargado y puede comparar cifra contra cifra.
+**Le fue peor.** Otras cinco ratificadas.
+
+**El defecto, uno solo y en las cinco: no hay una sola cuenta.** Ninguno dice
+cuánto vale la UVB, ni cuántas UVB vale el procedimiento, ni la multiplicación,
+ni el menos 5 %. Los cinco afirman que el valor «se ajusta» o «corresponde
+exactamente», y ninguno lo demuestra. En una glosa de tarifa, eso es pedirle a
+la entidad que crea.
+
+**Lo que duele: la calculadora existe y está apagada.** El hospital tiene su
+propio liquidador de cirugías (`app/services/liquidador_cirugias.py`). Se corrió
+y responde al instante, con el desglose de los cinco componentes del grupo
+quirúrgico:
+
+| CUPS | Servicio | Tarifa pactada (UVB −5 %) | Lo objetado |
+|---|---|---|---|
+| 740001 | CESÁREA SEGMENTARIA | **$2.072.200** (grupo 8, 180,12 UVB) | $1.980.300 |
+| 735301 | ASISTENCIA DEL PARTO | **$1.885.200** (grupo 7, 163,87 UVB) | $1.042.000 |
+
+Esa herramienta **nunca se llama desde el análisis de glosas**: su único usuario
+en todo el programa es la pantalla manual de liquidación. El motor escribe
+dictámenes de tarifa con la calculadora del hospital apagada al lado.
+
+*(Ojo al leer la tabla: de la glosa no se sabe si lo objetado es el total
+facturado o sólo la diferencia. Eso lo confirma el auditor contra la factura —
+aquí no se supone.)*
+
+**La plata que se dejó sobre la mesa (#1703).** La EPS puso las dos cifras:
+facturado $310.000 por día, pactado $263.500, cuatro días, «DIFERENCIA
+OBJETADA». La diferencia real es **$186.000** y la EPS objetó **$1.240.000**, o
+sea el renglón completo: **$1.054.000 objetados de más**. El hospital tenía
+ganado el 85 % del caso con una resta, y no la hizo. El motor tampoco: su aviso
+dice «$930.000 de más» porque confundió la tarifa de un día con el total de
+cuatro.
+
+**Dos correcciones a lo que se creía.**
+
+- **Las cláusulas del contrato SÍ están cargadas.** Se daban por inventadas las
+  citas de la Cláusula Cuarta, la Sexta y el anexo tarifario 2026 de FAMISANAR,
+  y son fieles al texto que el motor tiene guardado. Lo que falta no es el
+  contrato: falta **la tarifa por código**, que es otra cosa y está vacía.
+- **El freno antes de radicar ya existe.** El motor ya sabe marcar un dictamen
+  como no radicable. Lo que falló no fue el freno: fue que a dos de los cinco
+  no se les puso la marca.
+
+**Lo que se arregló hoy, y es de una palabra.** Dos glosas gemelas hicieron la
+misma barbaridad —exigirle a la entidad que pruebe la tarifa pactada que el
+hospital tiene cargada e impresa en el mismo papel— y sólo una disparó la
+alarma: la que escribió «tarifa **pactada**». La que escribió «tarifa
+**contractual**» salió limpia, sin un solo aviso, siendo **el peor dictamen de
+la tanda** (traía además dos huecos de plantilla y una «cláusula
+anti-rebatimiento» que se inventó). Ahora el detector reconoce pactada,
+contractual, convenida y acordada. Seis pruebas.
+
+**Lo que sigue, en orden de lo que más salva por lo que menos cuesta:**
+
+1. **Que un dictamen de tarifa no salga sin una cifra calculada.** El freno ya
+   existe; falta la marca.
+2. **Enchufar el liquidador al análisis de glosas.** Convierte el freno en
+   solución: de detener el escrito a escribirlo bien.
+3. **Cargar la tarifa por código** (la tabla está vacía).
+
 ### 14-09-2026 (12) — El ciclo de aprendizaje no cerraba, y ya está medido por qué
 
 **La pregunta.** La mesa de pruebas nació para que el motor aprendiera de las

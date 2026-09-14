@@ -3064,9 +3064,15 @@ _RE_NORMA_DEL_VACIO_TARIFARIO = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
+# 14-09-2026 (mesa de pruebas, tanda 2). Antes solo enganchaba «tarifa
+# PACTADA». La glosa #2959 escribió «FAMISANAR EPS NO HA APORTADO EVIDENCIA
+# DOCUMENTAL DE UNA TARIFA CONTRACTUAL DISTINTA» —la misma barbaridad, con
+# otra palabra— y salió sin ninguna alarma, siendo el peor dictamen de la
+# tanda. Su gemela #2840, que dijo «pactada», sí la disparó. Un sinónimo de
+# menos dejaba pasar el defecto entero.
 _RE_EXIGE_PRUEBA_DEL_PACTO = re.compile(
     r"NO\s+HA\s+(?:APORTADO|ACREDITADO|DEMOSTRADO|PROBADO)"
-    r"(?:(?!\.).){0,120}?TARIFA\s+PACTADA",
+    r"(?:(?!\.).){0,120}?TARIFA\s+(?:PACTADA|CONTRACTUAL|CONVENIDA|ACORDADA)",
     re.IGNORECASE | re.DOTALL,
 )
 
