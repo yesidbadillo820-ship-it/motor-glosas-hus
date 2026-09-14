@@ -10,6 +10,33 @@
 
 ---
 
+### Glosas aceptadas de AGOSTO 2026 (14-09)
+
+Se diligenció el consolidado de agosto con la herramienta del repo
+(`tools/completar_tramite_glosas_aceptadas.py`, o el bot de doble clic
+`tools/GLOSAS ACEPTADAS.bat`): **195 filas de tipo Acta**, a las que solo les
+faltaba el texto de la respuesta porque el número y la fecha del acta ya
+venían puestos. Las 290 filas de trámite no se tocaron.
+
+**El hallazgo del mes:** 73 de esas 195 filas son del **acta 858 del
+Dispensario Médico Bucaramanga**, y **esa acta no está cargada en la
+circularización**. Para esas filas la respuesta se tomó del texto de la propia
+nota crédito, que es correcto pero no queda respaldado por la base. Hay que
+pedir que suban el acta 858 a la circularización. Ojo además: dentro del mismo
+consolidado el acta 858 aparece con **dos fechas distintas** (13 y 31 de
+agosto), lo cual también hay que aclarar.
+
+De las 121 filas que sí cruzaron contra la circularización, **108 cuadran al
+peso** y 13 tienen diferencia, todas avisadas en la columna de novedades.
+
+**Mejora a la herramienta:** el 1,2% de los conceptos de la circularización
+trae una línea en blanco adentro, y como la línea en blanco es justo lo que
+separa una glosa de la siguiente, el lector no podía distinguir dónde termina
+una y empieza otra. Ya se corrige al escribir. Se agregaron además las
+primeras **20 pruebas automáticas** de esta herramienta, con los casos reales
+de junio, julio y agosto.
+
+
 ## 0) MAPA DE PROYECTOS — el menú para empezar cualquier chat
 
 > Cuando arranque un chat nuevo, Claude debe PREGUNTAR: **«¿Sobre qué proyecto
@@ -153,6 +180,99 @@ error: pasa cuando la ADRES glosa el mismo servicio dos veces con causales
 distintas y en DGH hay una sola línea donde descontar. La grande es la
 **HUS407666** ($2.712.800, el «Abdomen total»).
 
+### 14-09-2026 (2) — «Tantísimos servicios vacíos»: el motor comparaba mal los nombres
+
+Usted reclamó que en el lote de SALUD TOTAL del 9 de septiembre quedaron
+**37 servicios sin código** y muchos en confianza baja. Tenía razón, y el
+problema no era del archivo de la entidad: era del motor.
+
+**Qué pasaba.** SALUD TOTAL manda el nombre reglamentario completo del
+medicamento y el DGH tiene el nombre corto del hospital:
+
+| Lo que manda SALUD TOTAL | Lo que tiene el DGH |
+|---|---|
+| CEFTRIAXONA (SAL SODICA) POLVO PARA RECONSTITUIR A SOL. INY. 1 G | CEFTRIAXONA AMP X 1 GR |
+| METOCLOPRAMIDA SOLUCION INYECTABLE 10 MG/2 ML | METOCLOPRAMIDA AMP X 10MG/2ML |
+| SONDA FOLLEY 2 VIAS # 18 | SONDA FOLEY DOS VIAS NO. 18 FR |
+
+El motor comparaba los dos textos enteros, letra por letra, y el parecido se
+hundía por todas las palabras que la entidad agrega de más. Y había algo peor:
+palabras como **SOLUCIÓN** o **INYECTABLE** pesaban lo mismo que el nombre del
+medicamento, así que **CLINDAMICINA se le parecía más a MIDAZOLAM que a
+CLINDAMICINA** (las dos decían «SOLUCIÓN INYECTABLE»).
+
+**Qué se arregló.** Ahora el motor mide las **palabras propias**: las que
+dentro de ESA factura no usa ningún otro servicio. «CEFTRIAXONA» aparece en un
+solo renglón de la factura y por eso identifica; «SOLUCIÓN» aparece en veinte y
+no identifica nada. También aguanta que esté mal escrito (FOLLEY/FOLEY,
+HUMIDIFICADOR/HUMIFICADOR) y que la entidad diga «2 VIAS» donde el DGH dice
+«DOS VIAS».
+
+**Las cuatro reglas del archivo NO se tocaron.** Sigue prohibido inventar
+códigos, `CTNCENCOS` sigue vacía, van todos los renglones y en empate se sigue
+dejando la celda vacía. Lo único que cambió es que el motor ahora RECONOCE
+servicios que antes se le escapaban.
+
+**Resultado en el lote de SALUD TOTAL:**
+
+| | Antes | Ahora |
+|---|---|---|
+| Servicios sin código | 37 | **5** |
+| Confianza ALTA | 96 | **179** |
+| Renglones en REVISAR | 88 | **31** |
+
+**Ojo con esto:** el archivo que se había entregado tenía **5 códigos MAL
+puestos**, y quedaron corregidos:
+
+| Servicio | Decía (mal) | Ahora |
+|---|---|---|
+| JERINGA DESECHABLE 5ML | CATETER INTRAVENOSO 18 | FMQ0177-4 |
+| EQUIPO MACROGOTEO | CATETER INTRAVENOSO 18 | FMQ0164 |
+| JERINGA DESECHABLE 20ML | la de 10 ML | FMQ0179-2 |
+| RADIOGRAFIA DE TORAX | PORTÁTILES RADIOGRAFÍA Y ECOGRAFÍA | 871121 |
+| EXTENSIÓN DE ANESTESIA | EXTENSIÓN SECUNDARIA CANAL B | FMQ0163-1 |
+
+**Los otros lotes también mejoraron, y ninguno empeoró.** Se volvieron a correr
+los cinco lotes ya entregados y se compararon renglón por renglón: **ninguna
+celda que ya tenía código quedó vacía**.
+
+| Lote | Vacías antes | Vacías ahora |
+|---|---|---|
+| DISPENSARIO 7-sep | 1 | **0** |
+| MUTUAL 7-sep | 0 | 0 |
+| MUTUAL 8-sep | 4 | **2** |
+| CAPITAL SALUD 9-sep | 2 | 2 |
+| SALUD TOTAL 9-sep | 37 | **5** |
+
+**De paso quedó 8 veces más rápido.** El lote de SALUD TOTAL tardaba
+**42 segundos** y ahora tarda **5**: se dejó de comparar la misma objeción
+contra los mil renglones de la factura cuando no comparte ni una palabra con
+casi ninguno.
+
+**Lo que sigue quedando vacío, y por qué no se llena.** Son 9 celdas en total y
+NO se llenaron porque sería adivinar:
+
+| Cuántas | Caso | Por qué |
+|---|---|---|
+| 3 | CLORURO DE SODIO 0.9 % 500 ML (SALUD TOTAL) | El DGH lo llama **SOLUCIÓN SALINA NORMAL**: es lo mismo, pero no comparten ni una palabra |
+| 3 | PARACETAMOL (CAPITAL ×2, MUTUAL ×1) | El DGH lo llama **ACETAMINOFÉN**: mismo medicamento, otro nombre |
+| 1 | TORNILLO DE ANCLAJE SUTURETAK 2.4 MM ($3.981.912) | En esa factura hay **dos tornillos** que se le parecen igual |
+| 1 | EQ VOLUMETRICO ADMT SLN BURETA | Viene todo abreviado |
+| 1 | MUTUAL HUS0000544255 $121.800 | Ese renglón **no está** en el export del DGH |
+
+**Novedad útil:** cuando una celda queda vacía, la hoja REVISAR ahora dice
+**contra qué renglón compararla** (por ejemplo «lo más parecido: FMQ0535 EQUIPO
+DE ADMINISTRACIÓN VOLUMÉTRICA… BURETROL» o «empatan FMO00223 y FMO01332»), para
+completarla en un minuto sabiendo qué se está escogiendo. Cuando el motor no
+tiene ninguna pista confiable, no inventa una: deja la casilla en blanco.
+
+**Queda para decidir:** seis de esas nueve celdas son el mismo problema — el
+mismo medicamento con dos nombres (CLORURO DE SODIO/SOLUCIÓN SALINA,
+PARACETAMOL/ACETAMINOFÉN). Se puede hacer un archivito de equivalencias que
+**usted** llene (nombre de la entidad → nombre del hospital) para que el motor
+las resuelva solo de aquí en adelante. **No se hizo por cuenta propia**: esa
+lista es información del hospital, no algo que Claude deba inventar. Diga si la
+quiere y se arma.
 ### 14-09-2026 (10) — El trámite del RADICADO 31078 en DGH quedó diligenciado completo: 2.109 de 2.109
 
 **Lo que reclamó Yesid.** La entrega anterior dejaba renglones en blanco:
@@ -14851,6 +14971,65 @@ verificado no se proclama cifra** — se cita que el codigo esta pactado y se
 remite la fila, sin valor; la cifra solo aparece cuando coincide con el
 valor leido del PDF o con el objetado.
 
+### 14-09-2026 — La página oficial del SIIFA: normativa, módulos y mesa de ayuda
+
+El auditor trajo la página oficial del Ministerio («Sistema Integral de
+Información Financiera y Asistencial»). Quedó registrado en
+`docs/CONTEXTO_SIIFA.md` lo que nos faltaba:
+
+- **La normativa propia del sistema:** Decreto 228 de 2025 y Resolución 1962
+  de 2025 (antes solo citábamos la Res. 2284/2023, que sigue rigiendo los
+  plazos del trámite de glosas).
+- **El SIIFA tiene 4 módulos, no 3:** el de **Seguimiento a pagos** es aparte
+  del de facturas. Todavía no lo usamos — es el paso natural que sigue:
+  verificar que lo que la EPS levanta de verdad se pague.
+- **La mesa de ayuda oficial:** soporte.siifa@minsalud.gov.co, Bogotá
+  601 330 5043, resto del país 018000960020. Es la vía para preguntar por la
+  **puerta de subsanación de devoluciones**, que sigue sin confirmarse y
+  mantiene en trámite manual las 4 devoluciones ratificadas del HUS.
+- **Hay manuales oficiales frescos del Módulo 3** (funcional e
+  interoperabilidad v1.0.2 del 14-08-2026, API v1.0.6): se le pidió al
+  auditor descargar el de interoperabilidad para buscar ahí esa puerta.
+
+### 14-09-2026 (segunda parte) — El manual oficial cerró la pregunta de las devoluciones
+
+El auditor descargó el **Manual de Interoperabilidad del Módulo 3 v1.0.2** y
+la **especificación completa de la API v1.0.6**. Se leyeron enteros y
+respondieron la pregunta que llevaba un mes abierta:
+
+**La subsanación de DEVOLUCIONES NO EXISTE.** De las 46 rutas de la API,
+ninguna es «responder la reiteración de una devolución». El art. 6 de la
+Res. 2284/2023 (citado completo en el manual) termina el trámite así: la EPS
+formula UNA única vez (5 días hábiles), el prestador responde (5 días; el
+silencio es aceptación tácita y nota crédito) y la EPS acepta o reitera
+(5 días; **si calla, la devolución se entiende injustificada**). Después de
+la reiteración no hay más trámite en SIIFA: sigue **refacturar, nota crédito
+o conciliación**, por fuera.
+
+**Lo que eso cambia para nosotros:**
+
+- **Las 4 devoluciones ratificadas de SANITAS del HUS ($14.049.088) NO
+  estaban vencidas de una etapa: esa etapa no existe.** Un mes creyendo que
+  había un trámite manual urgente en el portal — no lo hay. Lo que procede
+  es operativo: son DE5601 (soportes no radicados a tiempo), así que el
+  camino es refacturar y volver a radicar con soportes, o llevarlas a
+  conciliación.
+- **El semáforo se corrigió** (`siifa_estado_tramite.py`): la devolución
+  reiterada tiene ahora su propia etapa «sin más trámite en SIIFA», sin el
+  reloj falso de 7 días; las devoluciones corren con sus plazos reales
+  (5/5/5 hábiles, no 15/10); y cuando la EPS deja vencer su plazo sin
+  decidir, el informe dice «la devolución se entiende INJUSTIFICADA
+  (art. 6.3)» — eso es una victoria, no una mora cualquiera.
+- **El armador de subsanación** ya no dice «puerta sin confirmar»: dice que
+  no existe, con la cita del manual.
+
+**Dos hallazgos más del manual:** (1) las aseguradoras **SOAT** y los planes
+voluntarios usan OTRA familia de rutas (`SeguimientoFacturaObjecion`, con
+hilo de mensajes e historial) — pendiente sondear en solo-lectura si
+nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
+(2) el **módulo 4 de pagos** ya tiene rutas en la misma API
+(`SeguimientoFacturaPago`), la base para verificar que lo levantado se pague.
+
 ---
 
 ## 3) PENDIENTE
@@ -16461,9 +16640,11 @@ solo renglón, dígalo y se hace.
   sale al final del dictamen, con la factura ya puesta. Si lo echa de menos,
   dígalo y se devuelve.
 
-**SIIFA (actualizado 31-08):** (a) las **4 devoluciones ratificadas de
-SANITAS del HUS ($14.049.088)** siguen pendientes de trámite MANUAL en el
-portal — vencidas, es lo más urgente; (b) definir el código de las **847
+**SIIFA (actualizado 14-09):** (a) las **4 devoluciones ratificadas de
+SANITAS del HUS ($14.049.088)**: confirmado con el manual oficial que NO
+existe subsanación de devoluciones — el trámite en SIIFA terminó; lo que
+procede es refacturar/re-radicar con soportes (DE5601) o conciliar, por
+fuera de la plataforma; (b) definir el código de las **847
 devoluciones de SANITAS en Socorro ($7,9 millones)** (RE9601 injustificada /
 RE9501 fuera de términos / RE9701 aceptar) y cargarlas; (c) responder lo
 del HUS al corte 24-08 (la glosa SOAT HUS538952 vencida y las ~9 nuevas) y

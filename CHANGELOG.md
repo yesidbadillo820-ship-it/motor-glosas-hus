@@ -32,6 +32,59 @@ RADICADO 31078: 2.109 de 2.109 renglones, cero vacíos, **$26.053.361** aceptado
 ($4.001.926 más que la entrega anterior) y ninguna factura aceptando por encima
 de lo objetado.
 
+## Sesión 14-sep-2026 (8) — El cruce contra el DGH ahora pesa las palabras propias
+
+El lote de SALUD TOTAL del 9-sep dejó **37 de 268 renglones sin `SLNSERPRO`**.
+La causa no era el archivo de la entidad: `parecido_desc()` compara los dos
+nombres completos con `SequenceMatcher` y el parecido se hunde cuando la
+entidad manda el nombre reglamentario largo («CEFTRIAXONA (SAL SODICA) POLVO
+PARA RECONSTITUIR A SOL. INY. 1 G») contra el nombre corto del hospital
+(«CEFTRIAXONA AMP X 1 GR»). Peor: las palabras de presentación pesaban igual
+que el principio activo, así que en la factura HUS0000549009 **MIDAZOLAM
+(0,712) le ganaba a CLINDAMICINA (0,582)** para la objeción de CLINDAMICINA —
+el motor escribía el código equivocado o ninguno.
+
+**`tools/_cruce_dgh.py`** — señal nueva, aditiva, sin tocar ninguna de las
+cuatro reglas fijas del archivo de OBJECIONES:
+
+- `PRESENTACION_DESC` — lista de palabras de forma/envase/unidad (SOLUCION,
+  INYECTABLE, AMP, TABLETA, ML, MG…) que pesan **cero**: dicen cómo viene el
+  producto, no cuál es.
+- `pesos_propios(lineas)` — peso IDF de cada palabra **dentro de esa factura**:
+  la que usan muchos servicios no distingue; la que usa uno solo, sí.
+- `parecido_propio(ta, linea, peso)` — media armónica de la cobertura en los
+  dos sentidos, para que un nombre corto del DGH no «cruce» con cualquier
+  nombre largo que lo contenga. Empareja variantes de escritura
+  (FOLLEY/FOLEY, HUMIDIFICADOR/HUMIFICADOR) con `SequenceMatcher ≥ 0,86`.
+- `_calificar_propias()` decide **por código, no por renglón**, y exige margen
+  sobre el segundo candidato: `PROPIO_FUERTE=0,55` con margen `0,12`, o
+  `PROPIO_MINIMO=0,30` con margen `0,15`. En empate no califica ninguno — la
+  celda queda vacía (regla 6).
+- En `_puntuar()` los dos caminos del nombre (texto completo / palabras
+  propias) se toman **por el máximo, nunca sumados**, para no inflar la
+  confianza.
+- `Cruce.candidato` — cuando no alcanza, el reporte dice contra qué comparar
+  («lo más parecido: FMQ0535 …» / «empatan FMO00223 y FMO01332»). No se
+  escribe en `SLNSERPRO`.
+
+**Rendimiento — de 42 s a 5 s** en ese mismo lote (8×). El cuello era
+`SequenceMatcher` (6,1 M llamadas, 61 s de CPU): se memoiza `parecido_desc()`,
+se precalculan los pesos por factura al leer el export, y un índice de palabras
+evita puntuar renglones que no comparten nada con la objeción.
+
+**Verificación sobre los cinco lotes ya entregados**, comparando `SLNSERPRO`
+renglón por renglón: **ninguna celda que tenía código quedó vacía**. SALUD
+TOTAL 37→5 vacías (y 5 códigos que estaban **equivocados** quedaron
+corregidos), DISPENSARIO 1→0, MUTUAL 8-sep 4→2; MUTUAL 7-sep y CAPITAL sin
+cambios. `verificar_reglas()` pasa en los cinco.
+
+Las 9 celdas que siguen vacías son sinónimos farmacéuticos (CLORURO DE
+SODIO/SOLUCIÓN SALINA, PARACETAMOL/ACETAMINOFÉN), un empate real entre dos
+tornillos y un renglón que no está en el export. Llenarlas exigiría una tabla
+de equivalencias que debe aportar el hospital, no el motor.
+
+10 pruebas nuevas en `tests/test_tools/test_cruce_dgh.py` con los casos reales
+del lote.
 ## Sesión 14-sep-2026 (8) — El trámite de DGH del ADRES se diligencia completo, sin renglones vacíos
 
 El auditor devolvió la entrega anterior del RADICADO 31078: 113 renglones sin
