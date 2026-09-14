@@ -1,5 +1,40 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (6) — La unificación iba en la dirección equivocada
+
+**El error.** Se preguntó «¿cuál nombre deja?» como si fuera una elección
+libre. No lo era: el código ya tenía la respuesta en dos lugares, y ninguno se
+miró antes de mover 311 glosas.
+
+1. **`recepcion_service.py:462`** — `("FAMISANAR", "FAMISANAR EPS")`. El
+   importador renombra a **«FAMISANAR EPS»** todo lo que llega del portal. El
+   comentario de arriba lo dice: la clave canónica es la de `CONTRATOS_HUS`
+   «para que la IA use los mismos nombres que conocen sus bloques de contexto
+   contractual».
+2. **`main.py:115`** — el motor **siembra** en cada arranque un
+   `ContratoRecord` por cada llave de `CONTRATOS_DEFAULT` que no encuentre, y
+   `"FAMISANAR EPS"` es una de ellas. El motor arranca cada ~5 minutos con el
+   auto-despliegue.
+
+Juntas: unificar hacia «FAMISANAR» se deshacía solo con el próximo lote, y
+además dejaba un contrato cascarón bajo el nombre canónico — o sea, la división
+volvía **con un contrato de menos**.
+
+**La guardia.** `nombres_canonicos()` lee las dos fuentes y `unificar()` se
+niega cuando el ORIGEN es canónico y el DESTINO no, diciendo el comando al
+revés. Cuando ninguno lo es —el caso de ADRES— no estorba.
+
+**El cascarón del sembrador.** `_es_contrato_recien_sembrado()` reconoce el
+contrato que crea `main.py:115`: texto igual al de `CONTRATOS_DEFAULT`, sin
+`pdf_path` y sin cláusulas. Ese no bloquea la unificación (se reemplaza por el
+del origen, que es el real); uno con PDF sí la bloquea, porque lo cargó el
+coordinador.
+
+**Pruebas:** el bloque de unificación se rehízo entero en la dirección
+correcta (43 en el archivo). Nuevas: la guardia rechaza la dirección mala y
+propone la buena; dos nombres no canónicos se unifican en cualquier sentido
+(ADRES); el cascarón no bloquea; uno con PDF sí.
+
 ## Sesión 14-sep-2026 (5) — La columna «tarifa pactada» estaba mintiendo
 
 **El error.** `mesa_de_pruebas._tiene_tarifa` reimplementaba la búsqueda de
