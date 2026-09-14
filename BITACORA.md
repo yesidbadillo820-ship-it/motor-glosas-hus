@@ -91,6 +91,92 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (4) — La mesa mandaba a juzgar respuestas que nadie había escrito
+
+Primera corrida de la mesa de pruebas sobre la base real, y salió mal — pero
+mal de la forma útil: se vio de una.
+
+Las cinco glosas que trajo eran las cinco que más plata valían ($151, $147,
+$114, $97 y $97 millones), y **ninguna servía para probar el motor**:
+
+- **Tres nunca las analizó nadie.** Entraron por importación y su «dictamen»
+  decía *«Glosa importada desde recepción · Pendiente de análisis y respuesta
+  por el gestor asignado»*. Eso es un aviso de que falta trabajarlas.
+- **Dos eran la plantilla de extemporaneidad.** Texto fijo, correcto, pero no
+  lo escribió ninguna inteligencia artificial.
+
+O sea que le pedí al auditor que juzgara respuestas que nadie había redactado.
+El filtro que puse era «que tenga dictamen», y el aviso de importación TAMBIÉN
+es un texto guardado en esa casilla.
+
+**Corregido:** ahora solo salen las glosas que el motor analizó de verdad. Las
+otras dos familias se pueden pedir a propósito con `--incluir-texto-fijo` y
+`--incluir-sin-analizar`, por si algún día se quieren revisar.
+
+**Y de paso, dos cosas para que se pueda leer:**
+
+- El dictamen sale **sin las etiquetas** con que se pinta en pantalla. Antes
+  llegaba con todo el `<div style="background:#fee2e2...">` encima, tapando el
+  argumento, que es justo lo que hay que juzgar.
+- **El renglón que el portal repite** una vez por cada unidad del servicio se
+  muestra **una sola vez**, diciendo cuántas veces venía. En una de esas
+  glosas el mismo texto de $94.695 venía cinco veces seguidas, y en otra once.
+
+### 14-09-2026 (3) — El diagnóstico sobre la base de verdad: lo que dijo
+
+Se corrió el diagnóstico sobre las **3.028 glosas** del motor. Tres cosas que
+conviene tener claras.
+
+**1. La confianza de 78,7 no es la de la IA.** De las 1.999 glosas con
+puntaje, **1.486 las escribió «texto_fijo»** — o sea, texto que no redactó
+ninguna inteligencia artificial: la extemporaneidad, los textos del área. Su
+82,4 mide qué tan completo quedó un formato, no qué tan bien argumenta nadie.
+**La cifra de la IA de verdad es 68,0**, sobre 513 glosas. Y hay **1.029
+glosas sin puntaje del todo**.
+
+**2. La pregunta del modelo sigue sin respuesta, y no por falta de datos.**
+Cero llamadas a Anthropic registradas. Groq tiene 513 glosas a 68 puntos y
+Claude no tiene ninguna: no hay con qué comparar. Un lote de 20 o 30 glosas
+analizadas con el otro modelo lo resuelve, y el costo real en dólares queda
+anotado solo.
+
+**3. Las tarifas ya no son el problema que eran.** 19.051 filas cargadas. El
+frente que en agosto estaba vacío, hoy está poblado.
+
+**Lo que encontré revisándolo, y ya tiene herramienta:**
+
+**62 veredictos que media plataforma no ve.** Hay 32 glosas levantadas y 30
+ratificadas marcadas *antes* del arreglo de esta mañana, cuando el veredicto
+se anotaba en un solo lugar. Para la plata recuperada, el tablero de gerencia
+y el ranking de gestores, esas 62 siguen sin decidir. Es trabajo ya ganado que
+no se ve en ninguna pantalla.
+
+**La misma EPS escrita de dos formas.** «FAMISANAR EPS» (303 glosas) y
+«FAMISANAR» (83). «ADRES-ACCIDENTES DE TRANSITO» (72) y «ADRES ACCIDENTES DE
+TRANSITO» (9) — se diferencian en un guion. Eso no es cosmético: **el motor
+busca los casos que ya ganó comparando el nombre exacto.** Una glosa escrita
+de una forma no encuentra los precedentes de la otra, y tampoco alcanza una
+tarifa cargada bajo el otro nombre. El motor tiene la respuesta buena guardada
+y no la ve.
+
+**La herramienta nueva:**
+
+    venv\Scripts\python.exe tools\sanear_veredictos.py
+
+Solo mira. Le dice cuántos veredictos están a medias y qué entidades están
+partidas en dos. Para completar los veredictos, se vuelve a correr con
+`--arreglar`.
+
+**Dos cosas que hace a propósito y conviene saber:**
+
+- **La fecha del veredicto sale de la bitácora de auditoría**, que dice cuándo
+  se registró. Donde no hay rastro, **la deja en blanco**: ponerle la de hoy
+  sería decir que la EPS decidió hoy. Esas glosas cuentan para la plata
+  recuperada y para el precedente, pero no salen en los informes por fecha.
+- **Los nombres de las EPS no los toca.** Cuál es el bueno lo decide el área.
+  La herramienta le dice cuántos casos ganados se están perdiendo por cada
+  grupo; usted me dice cuál nombre deja y yo preparo el cambio.
+
 ### 14-09-2026 (2) — Empieza la mesa de pruebas, y algo que se guardaba a medias
 
 Vamos a probar el motor con glosas de verdad: leer el dictamen como si

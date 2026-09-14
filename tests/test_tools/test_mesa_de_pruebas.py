@@ -81,7 +81,13 @@ def _glosa(db, **extra):
 
 
 def _filtros(**kw):
-    base = {"causal": None, "eps": None, "desde_valor": None}
+    base = {
+        "causal": None,
+        "eps": None,
+        "desde_valor": None,
+        "incluir_texto_fijo": False,
+        "incluir_sin_analizar": False,
+    }
     base.update(kw)
     return argparse.Namespace(**base)
 
@@ -367,3 +373,124 @@ def test_una_entidad_con_nombre_raro_no_rompe_el_nombre_del_archivo(mesa, tmp_pa
     _, ruta = salidas[0]
     assert ruta.exists()
     assert "/" not in ruta.name and "\\" not in ruta.name
+
+
+# ─── Lo que NO sirve para probar el motor ────────────────────────────────────
+#
+# Medido el 14-09-2026 contra la base real: de 3.028 glosas, las CINCO que más
+# plata valían eran todas inservibles como prueba —tres sin analizar y dos con
+# plantilla—. Se le pidió al auditor juzgar respuestas que nadie había escrito.
+
+
+def test_una_glosa_que_nadie_ha_analizado_no_entra(mesa, db):
+    # Su "dictamen" dice «Glosa importada desde recepción · Pendiente de
+    # análisis». Es un aviso de que falta trabajarla, no una respuesta:
+    # mandarla a juzgar es pedirle al auditor que evalúe una hoja en blanco.
+    _glosa(
+        db,
+        dictamen="<div><b>Glosa importada desde recepción.</b><br>Pendiente de análisis</div>",
+        modelo_ia="importacion_recepcion",
+    )
+
+    assert mesa._candidatas(db, _filtros()).count() == 0
+
+
+def test_el_aviso_de_sin_analizar_se_caza_aunque_el_modelo_venga_vacio(mesa, db):
+    # Las importaciones viejas pueden no traer el modelo anotado; el texto del
+    # aviso sí está siempre.
+    _glosa(db, dictamen="<div>Glosa importada desde recepción. Pendiente</div>", modelo_ia=None)
+
+    assert mesa._candidatas(db, _filtros()).count() == 0
+
+
+def test_la_plantilla_de_extemporaneidad_tampoco(mesa, db):
+    # Es válida y hay 1.486, pero no la escribió ninguna IA: revisarla mide si
+    # un formato quedó completo, no si el motor argumenta bien.
+    _glosa(db, dictamen="ESE HUS NO ACEPTA GLOSA EXTEMPORÁNEA...", modelo_ia="texto_fijo")
+
+    assert mesa._candidatas(db, _filtros()).count() == 0
+
+
+def test_la_que_si_redacto_la_ia_entra(mesa, db):
+    g = _glosa(db, modelo_ia="groq/openai/gpt-oss-120b")
+
+    assert [x.id for x in mesa._candidatas(db, _filtros()).all()] == [g.id]
+
+
+def test_una_glosa_vieja_sin_modelo_anotado_entra(mesa, db):
+    # Tiene dictamen de verdad y no es el aviso: sirve para revisar.
+    g = _glosa(db, dictamen="E.S.E. HUS NO ACEPTA LA GLOSA POR TARIFAS...", modelo_ia=None)
+
+    assert [x.id for x in mesa._candidatas(db, _filtros()).all()] == [g.id]
+
+
+def test_se_pueden_pedir_las_de_plantilla_a_proposito(mesa, db):
+    g = _glosa(db, modelo_ia="texto_fijo")
+
+    ids = [x.id for x in mesa._candidatas(db, _filtros(incluir_texto_fijo=True)).all()]
+
+    assert ids == [g.id]
+
+
+def test_se_pueden_pedir_las_sin_analizar_a_proposito(mesa, db):
+    g = _glosa(db, dictamen="Glosa importada desde recepción", modelo_ia="importacion_recepcion")
+
+    ids = [x.id for x in mesa._candidatas(db, _filtros(incluir_sin_analizar=True)).all()]
+
+    assert ids == [g.id]
+
+
+# ─── Que el texto se pueda leer en el chat ───────────────────────────────────
+
+
+def test_el_dictamen_sale_sin_etiquetas_de_pantalla(mesa):
+    # El dictamen se guarda con el HTML con que se pinta. En el chat eso es
+    # ruido que tapa el argumento, que es lo que hay que juzgar.
+    crudo = (
+        '<div style="background:#fee2e2;padding:20px;">'
+        "<h4>GLOSA EXTEMPORÁNEA</h4>"
+        "<p>ESE HUS NO ACEPTA.<br>Art. 57 Ley 1438.</p></div>"
+    )
+
+    limpio = mesa.sin_html(crudo)
+
+    assert "<" not in limpio and "style" not in limpio
+    assert "GLOSA EXTEMPORÁNEA" in limpio
+    assert "ESE HUS NO ACEPTA." in limpio
+    assert "Art. 57 Ley 1438." in limpio
+
+
+def test_los_simbolos_escapados_vuelven_a_ser_simbolos(mesa):
+    assert mesa.sin_html("Art. 57 &amp; 58 &mdash; m&aacute;s del 50&nbsp;%").startswith(
+        "Art. 57 & 58 — más del 50"
+    )
+
+
+def test_el_renglon_repetido_veinte_veces_se_muestra_una(mesa):
+    # El portal repite el renglón una vez por cada unidad del servicio. Leer
+    # cinco copias no agrega nada y tapa lo que sí hay que mirar.
+    uno = "TA2901 MAYOR VALOR COBRADO EN SERVICIO (890426-ANESTESIOLOGIA)$94695 "
+
+    salida = mesa.sin_repeticiones(uno * 5)
+
+    assert salida.count("890426") == 1
+    assert "[se repite 5 veces]" in salida
+
+
+def test_un_texto_que_no_se_repite_se_deja_igual(mesa):
+    # Lo de verdad no se toca: esto es presentación, no limpieza del dato.
+    texto = "CONCEPTO 1: TA2901 servicio 890402\nCONCEPTO 2: TA2901 servicio 890468"
+
+    assert mesa.sin_repeticiones(texto) == texto
+
+
+def test_dos_frases_cortas_parecidas_no_cuentan_como_repeticion(mesa):
+    # El umbral de 20 caracteres evita que «si si» o «no no» se lean como un
+    # renglón repetido.
+    assert mesa.sin_repeticiones("ab ab") == "ab ab"
+
+
+def test_el_recorte_avisa_cuanto_falta(mesa):
+    salida = mesa.para_leer("<p>" + "A" * 500 + "</p>", largo=100)
+
+    assert "[…recortado; son 500 caracteres" in salida
