@@ -91,6 +91,65 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (12) — El ciclo de aprendizaje no cerraba, y ya está medido por qué
+
+**La pregunta.** La mesa de pruebas nació para que el motor aprendiera de las
+glosas que el auditor califica. ¿De verdad aprende? Se comprobó corriendo el
+motor, no razonándolo. **La respuesta era no.**
+
+**Lo que pasaba.** A la IA se le muestran ejemplos de dictámenes que ya
+ganaron, y tenía **dos cupos**. El banco fijo del HUS —51 respuestas modelo
+escritas por el equipo— tiene prelación absoluta y **se quedaba con los dos**.
+En las cinco familias que tienen banco (TA tarifas, SO soportes, CO cobertura,
+FA facturación, CL clínico) el dictamen que el auditor aprobaba **no llegaba
+nunca**. En autorizaciones, que no tiene banco, sí entraba.
+
+Traducido: se podían calificar tres semanas de tarifas y concluir, con razón
+aparente, que la IA no aprende.
+
+| Cupos de ejemplo | Lo que recibe la IA |
+|---|---|
+| 2 (como estaba) | banco, banco |
+| 3 | banco, banco, **el caso que el auditor aprobó** |
+
+**Lo que se cambió, en tres pasos.**
+
+1. **La mesa ahora le avisa al aprendizaje.** Antes guardaba el veredicto y
+   nada más. Va en su propio resguardo: si el aprendizaje falla, el veredicto
+   no se pierde — marcar es lo que el auditor vino a hacer.
+2. **Levantar en la mesa deja plantilla aunque no haya plata anotada.** Lo
+   decidió el área. En la mesa nadie ha pagado todavía: el auditor está
+   simulando a la EPS, y lo que afirma es «este escrito convence», no «entró
+   plata». La exigencia de la cifra **sigue en pie para las decisiones reales
+   de la EPS**, que es donde la plata existe. La plantilla se titula «mesa de
+   pruebas» y no «$0», porque cero pesos recuperados y *nadie ha pagado* no son
+   lo mismo.
+3. **Cabe un ejemplo más detrás del banco** (de dos a tres).
+
+**Lo que NO se hizo, a propósito.** El diagnóstico proponía quitarle un cupo al
+banco. No se tocó: su prelación absoluta es una decisión del 21 de mayo, tomada
+porque las plantillas viejas traían citas inventadas — y lo visto hoy muestra
+que ese riesgo sigue vivo. El banco sigue primero y sigue completo; sólo cabe
+uno más detrás.
+
+**Y se le puso marcha atrás a la mesa (`--deshacer`).** Hacía falta: el
+veredicto de la mesa se escribe en la base **de producción**, en los mismos
+campos que una decisión real de la EPS. Una RATIFICADA marcada en la mesa
+pesaba igual que una que mandó la entidad — «Mi día» la da por cerrada y el
+tablero de gerencia la cuenta como decidida. Esto no se advirtió antes de la
+primera tanda y **se marcaron cinco glosas** que hubo que devolver. Ya se
+devolvieron las cinco. *(En el mensaje de un commit quedó escrito «diez»: fueron
+cinco. La tanda de tarifas se leyó pero nunca se marcó.)*
+
+`--deshacer` devuelve el estado anterior, despinta el sello de la EPS, borra la
+nota que escribió la mesa y devuelve la plata. **No adivina**: se abstiene, y lo
+dice en pantalla, si la glosa no la marcó la mesa, si alguien la cambió después,
+o si esa marca ya se devolvió.
+
+**Ojo con esto para el PC del motor:** ese equipo **no está en la rama** donde
+se viene trabajando. Un `git pull` allá trae otra cosa. Mientras se decide cómo
+se juntan las ramas, lo urgente se entrega como script suelto.
+
 ### 14-09-2026 (11) — Arrancó la mesa de pruebas: 5 de 5 ratificadas, y el error que más caro sale
 
 **Primera tanda calificada.** Salieron las cinco glosas sin veredicto que más

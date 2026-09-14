@@ -662,3 +662,94 @@ def test_la_orden_deshacer_existe_en_la_linea_de_comandos(mesa, db, monkeypatch)
 
     db.refresh(g)
     assert g.estado == "RESPONDIDA"
+
+
+# ─── Que el veredicto llegue de verdad al cerebro de la IA ───────────────────
+#
+# 14-09-2026. Hasta hoy la mesa guardaba el veredicto y nada más. Se midió con
+# la semilla real del hospital: marcando 4 glosas LEVANTADAS de FAMISANAR EPS +
+# TA0801, el prompt de la IA seguía recibiendo el banco genérico del HUS por los
+# dos canales, y el dictamen que el auditor aprobó no llegaba nunca. Podíamos
+# calificar tres semanas de tarifas y concluir, con razón aparente, que la IA
+# no aprende.
+
+_DICTAMEN_LARGO = (
+    "<h4>ARGUMENTACIÓN JURÍDICA</h4> ESE HUS NO ACEPTA LA GLOSA TA0801 por "
+    "cuanto el valor facturado corresponde exactamente a la tarifa pactada en "
+    "el anexo tarifario del contrato S-13-1-03-1-04958, liquidada a la UVB "
+    "vigente menos el cinco por ciento. Se solicita el levantamiento."
+)
+
+
+def test_levantar_deja_el_argumento_de_ejemplo_para_la_ia(mesa, db):
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, eps="FAMISANAR EPS", codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    mesa.marcar(db, [g.id], "LEVANTADA", "citó la cláusula del anexo", None)
+
+    gold = db.query(PlantillaGoldRecord).filter(PlantillaGoldRecord.glosa_origen_id == g.id).one()
+    assert gold.eps == "FAMISANAR EPS" and gold.codigo_glosa == "TA0801"
+    assert gold.activa == 1
+    assert "ESE HUS NO ACEPTA" in gold.argumento
+
+
+def test_sin_anotar_plata_la_plantilla_igual_se_crea(mesa, db):
+    """En la mesa nadie ha pagado todavía: exigir la cifra sería inventarla."""
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    mesa.marcar(db, [g.id], "LEVANTADA", "", None)
+
+    db.refresh(g)
+    assert not (g.valor_recuperado or 0), "no se inventa plata"
+    assert db.query(PlantillaGoldRecord).filter_by(glosa_origen_id=g.id).count() == 1
+
+
+def test_ratificar_no_crea_plantilla(mesa, db):
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    mesa.marcar(db, [g.id], "RATIFICADA", "no convenció", None)
+
+    assert db.query(PlantillaGoldRecord).count() == 0
+
+
+def test_si_el_aprendizaje_revienta_el_veredicto_no_se_pierde(mesa, db, monkeypatch):
+    """Marcar es lo que el auditor vino a hacer. Aprender es lo que el motor
+    hace después: si falla, no puede costarle el veredicto."""
+
+    def _explota(*a, **kw):
+        raise RuntimeError("la base de plantillas no responde")
+
+    monkeypatch.setattr(
+        "app.services.aprendizaje_feedback.aprender_de_decision_eps", _explota, raising=True
+    )
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    assert mesa.marcar(db, [g.id], "LEVANTADA", "convenció", None) == 0
+
+    db.refresh(g)
+    assert g.estado == "LEVANTADA"
+    assert g.decision_eps == "LEVANTADA"
+
+
+def test_deshacer_no_se_traga_el_error_del_aprendizaje(mesa, db):
+    """Devolver una LEVANTADA que dejó plantilla: la plantilla queda, y eso hay
+    que saberlo. Se deja anotado acá para que el día que se cierre ese cabo la
+    prueba avise, en vez de descubrirlo en producción."""
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+    mesa.marcar(db, [g.id], "LEVANTADA", "convenció", None)
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert g.estado == "RESPONDIDA"
+    assert db.query(PlantillaGoldRecord).filter_by(glosa_origen_id=g.id).count() == 1, (
+        "hoy la plantilla sobrevive al deshacer; si esto falla es que ya se cerró "
+        "ese cabo — actualizá la prueba y la bitácora"
+    )

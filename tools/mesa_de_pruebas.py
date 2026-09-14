@@ -308,10 +308,31 @@ def marcar(db, ids: list[int], estado: str, nota: str, recuperado: float | None)
                 valor_nuevo=str(recuperado),
                 detalle="Plata anotada desde la mesa de pruebas",
             )
+        # Avisarle al aprendizaje, que es de lo que vive esta mesa. Sin este
+        # renglón el veredicto se guardaba y nada más: se midió el 14-09 que en
+        # tarifas, soportes, cobertura, facturación y clínico el banco genérico
+        # del HUS se quedaba con los dos cupos de ejemplos del prompt y el
+        # dictamen aprobado por el auditor no llegaba nunca a la IA.
+        #
+        # Va en su propio try: si el aprendizaje falla, el veredicto NO se
+        # pierde. Marcar es lo que el auditor vino a hacer; aprender es lo que
+        # el motor hace después.
+        aprendido = ""
+        try:
+            from app.services.aprendizaje_feedback import aprender_de_decision_eps
+
+            r = aprender_de_decision_eps(db, g, estado, USUARIO_MESA) or {}
+            if r.get("accion") == "promovida":
+                aprendido = "  ← su argumento queda de ejemplo para la IA"
+            elif r.get("accion") == "desactivadas" and r.get("cantidad"):
+                aprendido = f"  ← se apagaron {r['cantidad']} plantilla(s) que fallaron"
+        except Exception as e:  # noqa: BLE001 — el veredicto manda
+            aprendido = f"  ← ojo: el aprendizaje no corrió ({type(e).__name__})"
+
         hechas += 1
         falta_plata = estado == "LEVANTADA" and not (g.valor_recuperado or 0)
         aviso = "  ← falta anotar la plata recuperada" if falta_plata else ""
-        print(f"  #{gid}  {antes or '—'} → {estado}  {a_texto(g.valor_objetado)}{aviso}")
+        print(f"  #{gid}  {antes or '—'} → {estado}  {a_texto(g.valor_objetado)}{aviso}{aprendido}")
     db.commit()
 
     print()
