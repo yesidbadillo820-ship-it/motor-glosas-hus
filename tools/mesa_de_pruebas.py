@@ -134,23 +134,26 @@ def para_leer(texto: str, largo: int) -> str:
 
 
 def _tiene_tarifa(db, eps: str, cups: str) -> bool:
-    """¿Hay tarifa pactada cargada para esa EPS y ese código?
+    """¿El motor encontraría tarifa pactada para esa entidad y ese servicio?
 
-    Mismo criterio que usa el motor al analizar (`/tarifas-contratadas/buscar`):
-    la EPS por coincidencia parcial, el código exacto, y solo tarifas activas.
+    OJO: esto NO se calcula acá. Pregunta con el buscador del propio motor
+    (`tarifa_lookup_service._buscar`), que es el que corre al analizar una
+    glosa. La primera versión de esta función reimplementaba solo la mitad
+    —el `ILIKE '%eps%'`— y por eso decía «NO» donde el motor sí encuentra:
+    el buscador de verdad tiene una SEGUNDA pasada que compara por palabras
+    significativas, y con ella «FAMISANAR EPS» alcanza las tarifas cargadas
+    como «FAMISANAR». Con la mitad de la lógica, la columna mentía.
     """
-    from app.models.db import TarifaContratadaRecord
-
-    if not cups or not eps:
+    if not (eps or "").strip() or not (cups or "").strip():
         return False
-    return (
-        db.query(TarifaContratadaRecord)
-        .filter(TarifaContratadaRecord.activa == 1)
-        .filter(TarifaContratadaRecord.eps.ilike(f"%{eps.strip()}%"))
-        .filter(TarifaContratadaRecord.codigo_cups == cups.strip())
-        .first()
-        is not None
-    )
+    try:
+        from app.services.tarifa_lookup_service import _buscar
+    except Exception:
+        return False
+    try:
+        return _buscar(db, eps, cups) is not None
+    except Exception:
+        return False
 
 
 def _candidatas(db, args):

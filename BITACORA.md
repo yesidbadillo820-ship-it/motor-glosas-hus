@@ -91,6 +91,38 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (7) — Me equivoqué con la columna de «tarifa pactada»
+
+Corrijo algo que le dije hoy y que estaba mal.
+
+**Lo que le reporté:** que cinco glosas de FAMISANAR no tenían tarifa pactada,
+y que las 311 de «FAMISANAR EPS» no alcanzaban ninguna de las 6.655 tarifas
+cargadas.
+
+**La verdad:** el motor **sí las encuentra**. Cuando busca la tarifa hace dos
+intentos, no uno: primero por el nombre tal cual, y si falla, comparando las
+palabras del nombre. Con el segundo, «FAMISANAR EPS» alcanza perfectamente las
+tarifas guardadas como «FAMISANAR». Lo comprobé ejecutando el propio buscador
+del motor.
+
+**Por qué me equivoqué:** mi herramienta hacía la búsqueda por su cuenta, y
+solo copió el primer intento. Con media regla, la columna decía «NO» donde el
+motor dice «sí».
+
+**Corregido, y de la forma correcta:** las herramientas ya no calculan nada —
+le preguntan al buscador del motor. Es la misma lección de los pesos: una sola
+implementación de cada regla, no una copia a medias en cada herramienta.
+
+**Qué cambia de lo que veníamos hablando:**
+
+- **De las tarifas, nada que arreglar.** Ese frente estaba bien y yo lo
+  reporté mal.
+- **Unificar los nombres sigue valiendo la pena**, pero por las otras tres
+  razones, que sí comparan el nombre exacto: el precedente interno, el banco de
+  argumentos ganadores, y **el contrato con sus cláusulas**. Eso último es lo
+  concreto: las 83 glosas que hoy están como «FAMISANAR» no tienen contrato ni
+  cláusulas, y las 311 de «FAMISANAR EPS» sí. Unificarlas se lo da a las 83.
+
 ### 14-09-2026 (6) — Las siete ratificadas, y unificar los nombres sin romper nada
 
 **Las siete glosas de la mesa quedaron RATIFICADAS.** Es el primer dato real

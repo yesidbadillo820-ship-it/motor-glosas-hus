@@ -294,6 +294,40 @@ def informe_eps(db, top: int) -> None:
 # ─── 3) Unificar un nombre de entidad con otro ───────────────────────────────
 
 
+def _tarifas_al_alcance(db, nombre: str) -> int:
+    """Cuántas tarifas activas alcanzaría una glosa con ESE nombre de entidad.
+
+    Se usa el mismo criterio que el motor al analizar, que NO es solo el
+    `ILIKE '%eps%'`: hay una segunda pasada que compara por palabras
+    significativas (`dictamen_stale._matchea_eps`). Contar solo con la primera
+    decía «0 tarifas» donde el motor encuentra miles, y esa cifra habría
+    llevado a decidir mal.
+    """
+    from app.models.db import TarifaContratadaRecord
+
+    try:
+        from app.services.dictamen_stale import _matchea_eps
+    except Exception:
+        return 0
+    nombres = [
+        r[0]
+        for r in db.query(TarifaContratadaRecord.eps)
+        .filter(TarifaContratadaRecord.activa == 1)
+        .distinct()
+        .all()
+        if r[0]
+    ]
+    suyos = [n for n in nombres if _matchea_eps(nombre, n)]
+    if not suyos:
+        return 0
+    return (
+        db.query(TarifaContratadaRecord)
+        .filter(TarifaContratadaRecord.activa == 1)
+        .filter(TarifaContratadaRecord.eps.in_(suyos))
+        .count()
+    )
+
+
 def _retrato(db, nombre: str) -> dict:
     """Todo lo que cuelga de ESE nombre exacto de entidad."""
     from sqlalchemy import func
@@ -302,7 +336,6 @@ def _retrato(db, nombre: str) -> dict:
         ClausulaContrato,
         ContratoRecord,
         GlosaRecord,
-        TarifaContratadaRecord,
     )
 
     arriba = (nombre or "").upper()
@@ -320,12 +353,7 @@ def _retrato(db, nombre: str) -> dict:
         "valor": float(valor or 0),
         "contrato": db.query(ContratoRecord).filter(ContratoRecord.eps == arriba).first(),
         "clausulas": db.query(ClausulaContrato).filter(ClausulaContrato.eps == arriba).count(),
-        "tarifas": (
-            db.query(TarifaContratadaRecord)
-            .filter(TarifaContratadaRecord.eps.ilike(f"%{nombre}%"))
-            .filter(TarifaContratadaRecord.activa == 1)
-            .count()
-        ),
+        "tarifas": _tarifas_al_alcance(db, nombre),
     }
 
 
