@@ -91,11 +91,19 @@ DESTINO = ("AI", "AJ", "AK", "AL")
 R_FACTURA, R_GLOSADO, R_CODIGO, R_SERVICIO = "C", "I", "M", "N"
 R_GLOSA, R_ANOTACION, R_CODIGO_NUM = "O", "P", "Q"
 R_DECISION, R_RESPUESTA, R_ACEPTADO, R_TIPO = "S", "U", "W", "AG"
-# «VALOR ACEPTADO QUE SE DECLARA»: la cifra buena. La columna VALOR ACEPTADO (W)
-# repite el valor en CADA renglón de un servicio cobrado varias veces —cuatro
-# catéteres de $5.100 salen con $5.100 cada uno—, y además no está topada: en la
-# HUS413877 declaraba $551.400 sobre una glosa de $162.300. La columna AI ya trae
-# la plata consolidada en un solo renglón del grupo y topada en lo glosado.
+# El export trae la plata aceptada en dos columnas que SUMAN LO MISMO, solo que
+# repartida distinto: VALOR ACEPTADO (W) la trae renglón por renglón —es la que
+# el auditor filtra y suma en pantalla— y VALOR ACEPTADO QUE SE DECLARA (AI) la
+# trae consolidada, con el total del servicio en un renglón y ceros en los demás.
+# Se lee la W, que es la que el auditor cuadra; la AI queda de respaldo por si un
+# export no la trajera, y entonces hay que volver a repartirla (ver abajo).
+#
+# Única diferencia real entre las dos, medida sobre el paquete 31078: la AI topa
+# cada renglón en lo glosado y la W no. En la HUS413877 el gestor homologó una
+# ayuda diagnóstica y declaró $551.400 sobre una glosa de $162.300. NO se topa
+# aquí a propósito: el tope que de verdad manda es lo OBJETADO en DGH, que se
+# aplica al colocar, y topar dos veces escondería el descuadre en vez de
+# informarlo.
 R_DECLARADO = "AI"
 
 # Causales en que la ADRES glosa la reclamación ENTERA por el formulario FURIPS:
@@ -309,7 +317,7 @@ def leer_respuestas(ruta: str | Path, hoja: str = HOJA_RESPUESTAS) -> list[Respu
                 causal=causal(glosa) or str(celdas.get(R_CODIGO_NUM) or "").strip(),
                 texto_adres=clave(glosa + anotacion),
                 respuesta=str(celdas.get(R_RESPUESTA) or "").strip(),
-                aceptado=a_entero(celdas.get(R_DECLARADO) or celdas.get(R_ACEPTADO)),
+                aceptado=a_entero(celdas.get(R_ACEPTADO) or celdas.get(R_DECLARADO)),
                 tipo=str(celdas.get(R_TIPO) or "").strip(),
             )
         )
@@ -317,17 +325,23 @@ def leer_respuestas(ruta: str | Path, hoja: str = HOJA_RESPUESTAS) -> list[Respu
 
 
 def _repartir_lo_declarado(respuestas: list[Respuesta]) -> list[Respuesta]:
-    """Devuelve la plata declarada a los renglones del grupo que la generaron.
+    """Reparte la plata que venga CONSOLIDADA en un solo renglón del servicio.
 
-    El motor consolida lo aceptado de un servicio repetido en UN solo renglón:
-    los cuatro catéteres de $5.100 salen como $20.400 en el primero y $0 en los
-    otros tres. Si se deja así, ese renglón solo puede descontar $5.100 —su
-    tope— y los otros $15.300 se pierden. Se reparte de vuelta, mismo total y
-    topado en lo glosado de cada renglón, para que la plata caiga donde está."""
+    Solo hace falta si el export no trajo VALOR ACEPTADO (W) y hubo que caer a
+    VALOR ACEPTADO QUE SE DECLARA (AI), que pone el total del servicio en un
+    renglón y ceros en los demás: los cuatro catéteres de $5.100 salen como
+    $20.400 en el primero y $0 en los otros tres. Dejado así, ese renglón solo
+    podría descontar $5.100 —su tope— y $15.300 se perderían.
+
+    Se reparte de vuelta, mismo total, sin pasar de lo glosado de cada renglón.
+    Si el grupo ya viene renglón por renglón —el caso normal, con la W— esto no
+    cambia nada: cada renglón se queda con lo suyo."""
     grupos: dict[tuple, list[Respuesta]] = collections.defaultdict(list)
     for r in respuestas:
         grupos[(r.factura, clave(r.codigo), r.glosado)].append(r)
     for grupo in grupos.values():
+        if len(grupo) == 1 or all(r.aceptado <= r.glosado for r in grupo):
+            continue  # ya viene renglón por renglón
         queda = sum(r.aceptado for r in grupo)
         for r in grupo:
             toma = min(r.glosado, queda) if r.glosado else queda
@@ -410,6 +424,26 @@ def prueba_fuerte(renglon: Renglon, resp: Respuesta) -> bool:
     return bool(suyo) and suyo == clave(resp.servicio)
 
 
+def grupo_de_servicio(resp: "Respuesta") -> tuple[str, str, str, int] | None:
+    """El servicio al que pertenece una respuesta: misma factura, mismo código,
+    MISMO NOMBRE y mismo valor glosado. Es la unidad con la que la ADRES repite
+    un cobro —los cinco catéteres de $5.100 de una factura son un solo grupo— y
+    por eso es también la unidad con la que se puede mover plata sin cambiarla
+    de servicio.
+
+    El nombre del servicio no sobra en la clave: el CATETER INTRAVENOSO 18 y el
+    20 comparten el código del INVIMA (2016DM-0000215-R2) y el mismo precio, así
+    que sin el nombre quedarían en el mismo grupo y la plata de uno podría caer
+    en el otro. Lo mismo con las respuestas que vienen sin código (115 en el
+    paquete 31078): agrupadas solo por código vacío se juntarían todas.
+
+    Devuelve None cuando no se puede formar un grupo de confianza —factura
+    ilegible, o ni código ni nombre—: sin factura se mezclarían dos cuentas."""
+    if not resp.factura or not (clave(resp.codigo) or clave(resp.servicio)):
+        return None
+    return (resp.factura, clave(resp.codigo), clave(resp.servicio), resp.glosado)
+
+
 def codigos_citados(observaciones: str) -> list[str]:
     """Los códigos de la ADRES que la propia observación de la cirugía enumera."""
     m = re.search(r"no desglosada en\s*(.+)$", observaciones, re.S)
@@ -442,6 +476,12 @@ def decidir(
     con_glosa_total = {r.factura for r in respuestas if r.causal in RECLAMACION_COMPLETA}
 
     fallo: dict[int, Decision] = {}
+    # De qué grupos de servicio salió cada renglón. Es lo que después deja
+    # derramar un sobrante SIN sacarlo del servicio que lo generó.
+    grupos_de_fila: dict[int, set[tuple[str, str, int]]] = collections.defaultdict(set)
+    # Renglones resueltos por reparto: su nota se escribe AL FINAL, cuando ya se
+    # sabe cuánto les quedó, para que el texto no contradiga al valor.
+    base_reparto: dict[int, str] = {}
     marca = f"RADICADO {radicado}" if radicado else "RADICADO ADRES"
 
     # 1. amarre directo, de mayor a menor prueba
@@ -460,8 +500,24 @@ def decidir(
         usadas.add(suya)
         acepta = min(resp.saldo, renglon.valor) if renglon.valor else resp.saldo
         resp.saldo -= acepta
+        if (g := grupo_de_servicio(resp)) is not None:
+            grupos_de_fila[fila].add(g)
+        # Si la respuesta que quedó libre es de OTRA causal, hay que decirlo: el
+        # renglón está objetado por una causal y el soporte habla de otra.
+        distinta = (
+            ""
+            if not renglon.causal or not resp.causal or renglon.causal == resp.causal
+            else (
+                f"  [Este renglón se objetó por la causal {renglon.causal} y la respuesta "
+                f"radicada que le corresponde es la de la causal {resp.causal} sobre el mismo "
+                f"servicio: la ADRES glosó el servicio por las dos.]"
+            )
+        )
         fallo[fila] = Decision(
-            codigo_respuesta(acepta, renglon.valor), acepta, resp.respuesta, "respuesta radicada"
+            codigo_respuesta(acepta, renglon.valor),
+            acepta,
+            resp.respuesta + distinta,
+            "respuesta radicada",
         )
 
     # 2. cirugías objetadas bajo el código SOAT del procedimiento
@@ -483,6 +539,11 @@ def decidir(
             if toma > 0:
                 resp.saldo -= toma
                 acepta += toma
+                # Solo los grupos que DE VERDAD le dieron plata: inscribirlo en
+                # los que aportaron $0 le abriría la puerta a recibir derrame de
+                # servicios que no son suyos.
+                if (g := grupo_de_servicio(resp)) is not None:
+                    grupos_de_fila[renglon.fila].add(g)
             partes.append(f"{resp.codigo}: {resp.respuesta}")
         fallo[renglon.fila] = Decision(
             codigo_respuesta(acepta, renglon.valor),
@@ -518,16 +579,33 @@ def decidir(
         resp = candidatas[0]
         acepta = min(resp.saldo, renglon.valor)
         resp.saldo -= acepta
-        nota = "  [La glosa de la ADRES cubre varios renglones de la cuenta en DGH; " + (
-            "el valor aceptado se aplica una sola vez y en este renglón ya está agotado.]"
-            if acepta == 0
-            else "aquí se aplica la parte que corresponde a este renglón.]"
-        )
+        if (g := grupo_de_servicio(resp)) is not None:
+            grupos_de_fila[renglon.fila].add(g)
+        base_reparto[renglon.fila] = resp.respuesta
         fallo[renglon.fila] = Decision(
             codigo_respuesta(acepta, renglon.valor),
             acepta,
-            resp.respuesta + nota,
+            resp.respuesta,
             "reparto de una misma glosa",
+        )
+
+    # 3b. derrame: el sobrante vuelve a los renglones de SU MISMO servicio
+    _derramar(renglones, respuestas, fallo, grupos_de_fila)
+
+    # 3c. y lo que aun así no cupo, a otros renglones de la MISMA factura, para
+    #     que la cuenta cierre con lo que se le respondió a la ADRES.
+    _cuadrar_la_factura(renglones, respuestas, fallo)
+
+    # La nota del reparto se escribe ahora, con el valor ya definitivo.
+    for fila, texto in base_reparto.items():
+        agotado = fallo[fila].aceptado == 0
+        fallo[fila].observacion = texto + (
+            "  [La glosa de la ADRES cubre varios renglones de la cuenta en DGH; "
+            + (
+                "el valor aceptado se aplica una sola vez y en este renglón ya está agotado.]"
+                if agotado
+                else "aquí se aplica la parte que corresponde a este renglón.]"
+            )
         )
 
     # 4. lo que la respuesta radicada no reconoce
@@ -577,6 +655,165 @@ def decidir(
         d.aceptado = max(0, min(d.aceptado, renglon.valor))
         d.codigo = codigo_respuesta(d.aceptado, renglon.valor)
     return fallo
+
+
+ACEPTA = re.compile(r"(?<!NO )SE ACEPTA")
+
+
+def _acepta(observacion: str) -> bool:
+    """¿El texto ya escrito reconoce valor? «NO SE ACEPTA» no cuenta."""
+    return bool(ACEPTA.search(sin_tildes(observacion).upper()))
+
+
+def _es_del_servicio(renglon: Renglon, resp: Respuesta) -> bool:
+    """¿Este renglón de DGH es de verdad del servicio de esta respuesta?
+
+    Que el cruce lo haya amarrado a alguna respuesta del grupo no basta: el
+    auditor pega en «Observaciones» el texto de la glosa, así que un renglón de
+    OTRO servicio puede quedar amarrado por el texto y terminar recibiendo plata
+    que no es suya (pasó con un KIT DE MONITOREO que iba a recibir el aceptado
+    del AGUA OXIGENADA). Se le exige prueba propia:
+
+      · el mismo nombre de servicio, o el mismo código; o
+      · que el renglón sea exactamente esa glosa (mismo valor que lo glosado); o
+      · que lleve pegado en sus observaciones el texto de esa glosa del ADRES.
+    """
+    if clave(renglon.servicio) and clave(renglon.servicio) == clave(resp.servicio):
+        return True
+    if clave(renglon.codigo) and clave(renglon.codigo) == clave(resp.codigo):
+        return True
+    if resp.glosado and renglon.valor == resp.glosado:
+        return True
+    return bool(resp.texto_adres) and resp.texto_adres in renglon.observaciones_clave
+
+
+def _derramar(
+    renglones: list[Renglon],
+    respuestas: list[Respuesta],
+    fallo: dict[int, Decision],
+    grupos_de_fila: dict[int, set[tuple[str, str, int]]],
+) -> None:
+    """Devuelve a la cuenta el sobrante que el cruce 1 a 1 dejó colgando.
+
+    El cruce casa UNA respuesta con UN renglón, pero la ADRES y DGH no siempre
+    parten el cobro igual. Caso real de la HUS405724: la ADRES glosó el catéter
+    CINCO veces de $5.100 —y aceptó las cinco, $25.500— mientras que DGH lo
+    cargó en CUATRO líneas: $5.100, $5.100, $10.200 y $5.100, que también suman
+    $25.500. El cruce puso $5.100 en cada línea y dejó la quinta respuesta sin
+    usar, aunque la línea de $10.200 tenía hueco justo para ella: el trámite
+    declaraba $99.800 donde el motor declaraba $104.900.
+
+    El sobrante se vierte SOLO en renglones del mismo grupo de servicio (misma
+    factura, mismo código, mismo valor glosado) y SOLO hasta el hueco que le
+    quede a cada uno. Así nunca se mueve plata de un servicio a otro, nunca se
+    acepta más de lo objetado y nunca se pasa de lo que el motor declara: el
+    sobrante ya estaba declarado, solo que sin un sitio donde caer.
+
+    Los renglones sin respuesta —los de glosa total del FURIPS, que dicen «NO SE
+    ACEPTA»— no pertenecen a ningún grupo y por eso no reciben nada: su texto no
+    puede quedar contradiciendo al valor.
+    """
+    por_grupo: dict[tuple[str, str, str, int], list[Renglon]] = collections.defaultdict(list)
+    for renglon in renglones:
+        for g in grupos_de_fila.get(renglon.fila, ()):
+            por_grupo[g].append(renglon)
+
+    for resp in sorted(respuestas, key=lambda r: r.fila):
+        if resp.saldo <= 0:
+            continue
+        g = grupo_de_servicio(resp)
+        if g is None:
+            continue
+        candidatos = [r for r in por_grupo.get(g, []) if _es_del_servicio(r, resp)]
+        # Primero el hueco más grande: deja menos renglones a medio aceptar, que
+        # es lo que el auditor tiene que revisar uno por uno en DGH.
+        for renglon in sorted(
+            candidatos, key=lambda x: (-(x.valor - fallo[x.fila].aceptado), x.fila)
+        ):
+            hueco = renglon.valor - fallo[renglon.fila].aceptado
+            toma = min(resp.saldo, hueco)
+            if toma <= 0:
+                continue
+            _anotar_origen(fallo[renglon.fila], resp, mismo_servicio=True)
+            fallo[renglon.fila].aceptado += toma
+            resp.saldo -= toma
+            if resp.saldo <= 0:
+                break
+
+
+def _anotar_origen(decision: Decision, resp: Respuesta, mismo_servicio: bool) -> None:
+    """Deja escrito de qué respuesta salió la plata que acaba de entrar.
+
+    Sin esto un renglón podía quedar con $2.692.000 aceptados bajo un texto que
+    empieza «SE SUBSANA», que es decir lo contrario del valor. Si el texto que ya
+    tenía NIEGA el reconocimiento, se reescribe encabezando con la respuesta que
+    paga; si ya reconocía, basta con añadir de dónde vino el resto."""
+    de_donde = (
+        "la ADRES glosó el mismo servicio por otra causal y la cuenta por cobrar lo tiene repartido"
+        if mismo_servicio
+        else "ese servicio no tiene en DGH un renglón con saldo donde descontarlo, así que se "
+        "aplica aquí para que la factura cuadre con lo que se le respondió a la ADRES"
+    )
+    if not _acepta(decision.observacion):
+        decision.observacion = (
+            f"{resp.respuesta}  || Este renglón se objetó en DGH por otro concepto; "
+            f"{de_donde}. La respuesta de su propia causal fue: {decision.observacion}"
+        )
+    elif resp.respuesta not in decision.observacion:
+        decision.observacion += (
+            f"  || Parte del valor aceptado sale de la respuesta a la causal "
+            f"{resp.causal or 'del ADRES'}: {de_donde} — {resp.respuesta}"
+        )
+
+
+def _cuadrar_la_factura(
+    renglones: list[Renglon],
+    respuestas: list[Respuesta],
+    fallo: dict[int, Decision],
+) -> int:
+    """Último paso: que la factura cuadre con lo que se le respondió a la ADRES.
+
+    Después del derrame por servicio puede quedar plata aceptada sin colocar,
+    porque ese servicio no tiene en DGH un renglón con saldo. Caso real del
+    paquete 31078: la ADRES glosó «Abdomen total» CUATRO veces por $2.692.000 y
+    el hospital aceptó $3.443.900, mientras DGH tiene UNA sola línea de
+    $2.692.000 que ya quedó llena.
+
+    Cargar en DGH la objeción que falta ya no es posible, así que el sobrante se
+    aplica en otros renglones de LA MISMA FACTURA que todavía tengan saldo, de
+    mayor a menor. Se sigue respetando lo único que DGH no perdona —ningún
+    renglón acepta más de lo que objetó— y la factura cierra con la cifra que el
+    hospital le declaró a la ADRES. Cada renglón que recibe deja escrito de qué
+    respuesta salió esa plata y por qué cayó ahí, para que el soporte se pueda
+    seguir renglón por renglón.
+
+    Devuelve cuánta plata se colocó por esta vía."""
+    por_factura: dict[str, list[Renglon]] = collections.defaultdict(list)
+    for renglon in renglones:
+        por_factura[renglon.factura].append(renglon)
+
+    movido = 0
+    for resp in sorted(respuestas, key=lambda r: r.fila):
+        if resp.saldo <= 0 or not resp.factura:
+            continue
+        # Solo renglones que ya tienen una respuesta de verdad: los que todavía
+        # no se han decidido son los de glosa total del FURIPS, que dicen «NO SE
+        # ACEPTA», y ahí no se mete plata.
+        abiertos = [x for x in por_factura.get(resp.factura, []) if x.fila in fallo]
+        for renglon in sorted(
+            abiertos, key=lambda x: (-(x.valor - fallo[x.fila].aceptado), x.fila)
+        ):
+            hueco = renglon.valor - fallo[renglon.fila].aceptado
+            toma = min(resp.saldo, hueco)
+            if toma <= 0:
+                continue
+            _anotar_origen(fallo[renglon.fila], resp, mismo_servicio=False)
+            fallo[renglon.fila].aceptado += toma
+            resp.saldo -= toma
+            movido += toma
+            if resp.saldo <= 0:
+                break
+    return movido
 
 
 # ── escritura ──────────────────────────────────────────────────────────────
@@ -684,6 +921,96 @@ def revisar(origen: str | Path, salida: str | Path, hoja: str = HOJA_TRAMITE) ->
     return quejas
 
 
+@dataclass
+class Cuadre:
+    """Lo que el motor declara aceptado de una factura contra lo que se pudo
+    escribir en su trámite."""
+
+    factura: str
+    declarado: int
+    colocado: int
+
+    @property
+    def hueco(self) -> int:
+        return self.declarado - self.colocado
+
+
+def cuadre_por_factura(
+    renglones: list[Renglon], decisiones: dict[int, Decision], declarado: dict[str, int]
+) -> list[Cuadre]:
+    """El control que el auditor hacía a mano: filtrar una factura en los dos
+    Excel y comparar las dos sumas de la barra de estado.
+
+    Así se descubrió que a la HUS405724 le faltaban $5.100 — el motor declaraba
+    $104.900 y el trámite escribía $99.800—. Un descuadre no siempre es un
+    error: cuando la ADRES glosa el MISMO servicio dos veces con causales
+    distintas y la cuenta por cobrar tiene una sola línea, esa plata no tiene
+    dónde descontarse en DGH y es correcto que quede fuera. Por eso se informa
+    factura por factura en vez de hacer fallar la corrida: lo que sí es un error
+    —escribir MÁS de lo que el motor declara— lo caza `revisar()`.
+    """
+    colocado: dict[str, int] = collections.defaultdict(int)
+    for renglon in renglones:
+        colocado[renglon.factura] += decisiones[renglon.fila].aceptado
+    facturas = sorted(set(declarado) | set(colocado))
+    return [Cuadre(f, declarado.get(f, 0), colocado.get(f, 0)) for f in facturas]
+
+
+def falta_por_objetar(
+    renglones: list[Renglon],
+    respuestas: list[Respuesta],
+    decisiones: dict[int, Decision],
+) -> list[tuple[str, str, str, int, int, int]]:
+    """Qué servicio se quedó sin dónde descontar, y cuánto le falta a DGH.
+
+    Cuando el trámite no cuadra no es que el cruce fallara: es que el hospital
+    aceptó de un servicio MÁS de lo que ese servicio tiene objetado en la cuenta
+    por cobrar. Caso real de la HUS407666: la ADRES glosó «Abdomen total»
+    (código 21715) CUATRO veces por $2.692.000 cada una, el hospital aceptó
+    $3.443.900 entre dos de ellas, y en DGH ese código tiene UNA sola línea de
+    $2.692.000. Los $751.900 que sobran no caben en ningún renglón sin aceptar
+    más de lo objetado, que DGH rechaza.
+
+    Esto NO se arregla en el archivo: se arregla cargando en DGH la objeción que
+    falta. Por eso se devuelve el detalle —factura, código, servicio, declarado,
+    objetado y faltante— para que el área lo cargue y la próxima corrida cuadre.
+
+    Devuelve tuplas (factura, código, servicio, declarado, objetado, falta).
+    """
+    objetado: dict[tuple[str, str], int] = collections.defaultdict(int)
+    for renglon in renglones:
+        objetado[(renglon.factura, clave(renglon.codigo))] += renglon.valor
+    colocado: dict[tuple[str, str], int] = collections.defaultdict(int)
+    for renglon in renglones:
+        colocado[(renglon.factura, clave(renglon.codigo))] += decisiones[renglon.fila].aceptado
+
+    fuera = []
+    for resp in respuestas:
+        if resp.saldo <= 0:
+            continue
+        llave = (resp.factura, clave(resp.codigo))
+        fuera.append(
+            (
+                resp.factura,
+                resp.codigo,
+                resp.servicio,
+                colocado[llave] + resp.saldo,
+                objetado[llave],
+                resp.saldo,
+            )
+        )
+    return sorted(fuera, key=lambda x: -x[5])
+
+
+def declarado_por_factura(respuestas: list[Respuesta]) -> dict[str, int]:
+    """Lo que el motor declara aceptado de cada factura. Hay que llamarla ANTES
+    de `decidir()`: decidir gasta el saldo de cada respuesta al colocarlo."""
+    fuera: dict[str, int] = collections.defaultdict(int)
+    for r in respuestas:
+        fuera[r.factura] += r.aceptado
+    return dict(fuera)
+
+
 # ── línea de comandos ──────────────────────────────────────────────────────
 def _fecha(texto: str) -> dt.date:
     for formato in ("%d/%m/%Y", "%Y-%m-%d", "%d-%m-%Y"):
@@ -723,6 +1050,8 @@ def main(argv: list[str] | None = None) -> int:
             f"{aplicar_pdfs_radicados(respuestas, a.pdfs)} de {len(respuestas)}"
         )
 
+    # Antes de decidir: decidir gasta el saldo de cada respuesta al colocarlo.
+    declarado = declarado_por_factura(respuestas)
     decisiones = decidir(renglones, respuestas, a.radicado)
     escribir(a.tramite, a.salida, decisiones, a.fecha_cargue)
 
@@ -743,8 +1072,62 @@ def main(argv: list[str] | None = None) -> int:
         plata = sum(d.aceptado for d in decisiones.values() if d.via == via)
         print(f"   · {via:<44} {cuantos:>5}   {pesos(plata):>15}")
 
+    cuadres = cuadre_por_factura(renglones, decisiones, declarado)
+    faltantes = falta_por_objetar(renglones, respuestas, decisiones)
+    descuadradas = [c for c in cuadres if c.hueco > 0]
+    de_mas = [c for c in cuadres if c.hueco < 0]
+    print()
+    print("   cuadre contra el motor (lo que el hospital declara aceptado):")
+    print(
+        f"   · facturas que cuadran exacto . {len(cuadres) - len(descuadradas) - len(de_mas)}"
+        f" de {len(cuadres)}"
+    )
+    print(f"   · declarado por el motor ...... {pesos(sum(c.declarado for c in cuadres)):>15}")
+    print(f"   · colocado en el trámite ...... {pesos(sum(c.colocado for c in cuadres)):>15}")
+    print(f"   · sin colocar ................. {pesos(sum(c.hueco for c in descuadradas)):>15}")
+    if descuadradas:
+        print()
+        print("   Las que no cuadran, y POR QUÉ. No es que el cruce falle: el hospital")
+        print("   aceptó MÁS de lo que hay objetado en DGH, y un renglón no puede aceptar")
+        print("   por encima de lo que objetó — DGH rechaza el cargue:")
+        print()
+        objetado_factura: dict[str, int] = collections.defaultdict(int)
+        for renglon in renglones:
+            objetado_factura[renglon.factura] += renglon.valor
+        for c in sorted(descuadradas, key=lambda x: -x.hueco):
+            print(
+                f"   · {c.factura:<12} declarado {pesos(c.declarado):>14}"
+                f"   colocado {pesos(c.colocado):>14}   falta {pesos(c.hueco):>12}"
+            )
+            if c.colocado >= objetado_factura[c.factura]:
+                print(
+                    f"        LA FACTURA ENTERA YA ESTÁ ACEPTADA AL TOPE: en DGH solo tiene"
+                    f" {pesos(objetado_factura[c.factura])} objetados y el hospital le declaró"
+                    f" {pesos(c.declarado)} a la ADRES. No cabe un peso más en ningún renglón."
+                )
+                for fac, cod, serv, decl, obj, falta in faltantes:
+                    if fac == c.factura:
+                        print(
+                            f"        Viene del servicio {cod} ({serv[:30]}): tiene objetados"
+                            f" {pesos(obj)} y se le aceptaron {pesos(decl)}. Hay que revisar si"
+                            f" faltó cargar objeción o si esa aceptación quedó de más."
+                        )
+            else:
+                for fac, cod, serv, decl, obj, falta in faltantes:
+                    if fac == c.factura:
+                        print(
+                            f"        el servicio {cod} ({serv[:32]}) tiene objetados {pesos(obj)}"
+                            f" en DGH y el hospital le aceptó {pesos(decl)}:"
+                            f" FALTA CARGAR {pesos(falta)} de objeción."
+                        )
+
     if a.revisar:
         quejas = revisar(a.tramite, a.salida)
+        for c in de_mas:
+            quejas.append(
+                f"la factura {c.factura} acepta {pesos(c.colocado)} y el motor solo "
+                f"declara {pesos(c.declarado)}"
+            )
         print()
         for q in quejas:
             print(f"   ✗ {q}")

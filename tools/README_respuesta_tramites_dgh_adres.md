@@ -38,18 +38,56 @@ rechace el cargue y la glosa se queda sin responder.
 
 ### Qué columna del Excel del motor se lee
 
-El valor sale de **`VALOR ACEPTADO QUE SE DECLARA`** (columna AI), no de
-`VALOR ACEPTADO` (columna W). La W tiene dos problemas: repite la cifra en
-**cada** renglón de un servicio cobrado varias veces —cuatro catéteres de
-$5.100 salen con $5.100 cada uno— y **no está topada**: en la HUS413877
-declaraba $551.400 aceptados sobre una glosa de $162.300. La AI viene
-consolidada en un solo renglón del grupo y topada en lo glosado.
+El valor sale de **`VALOR ACEPTADO`** (columna W): es la que trae la plata
+renglón por renglón y **la que el auditor filtra y suma en pantalla**. El export
+trae también `VALOR ACEPTADO QUE SE DECLARA` (columna AI), que **suma lo mismo**
+pero repartido distinto: el total del servicio en un renglón y ceros en los
+demás. La AI queda de respaldo por si un export no trajera la W; en ese caso hay
+que repartirla de vuelta antes de usarla, porque si no, el renglón que carga el
+total solo puede descontar su propio tope y el resto se pierde.
 
-Como la AI deja el total en un renglón y ceros en los demás, el bot **la
-reparte de vuelta** entre los renglones del grupo (misma factura, mismo código,
-mismo valor glosado), topando cada uno en lo suyo. Sin ese reparto el primer
-renglón solo podría descontar su propio tope y el resto de la plata se perdería.
-Si el Excel es viejo y no trae la columna AI, se cae a la W.
+> La única diferencia real entre las dos columnas, medida sobre el paquete
+> 31078, son **$389.100 en un solo renglón**: la AI topa cada renglón en lo
+> glosado y la W no. En la HUS413877 el gestor homologó una ayuda diagnóstica y
+> declaró $551.400 sobre una glosa de $162.300. El bot **no topa ahí a
+> propósito**: el tope que de verdad manda es lo objetado en DGH, y topar dos
+> veces escondería el descuadre en vez de informarlo.
+
+### El sobrante vuelve a su renglón
+
+La ADRES y DGH no siempre parten el cobro igual. Caso real de la HUS405724: la
+ADRES glosó el catéter **cinco veces de $5.100** —y aceptó las cinco, $25.500—
+mientras DGH lo cargó en **cuatro líneas**: $5.100, $5.100, $10.200 y $5.100,
+que también suman $25.500. El cruce es de a uno, así que ponía $5.100 en cada
+línea y dejaba la quinta respuesta colgando, aunque la de $10.200 tenía hueco
+justo para ella: el trámite declaraba $99.800 donde el motor declaraba $104.900.
+
+Por eso hay un pase final de **derrame**: todo sobrante se vierte en los
+renglones **del mismo grupo de servicio** (misma factura, mismo código, mismo
+valor glosado) que todavía tengan hueco. Nunca por encima de lo objetado de cada
+renglón, nunca entre servicios distintos, y nunca sobre un renglón que dice «NO
+SE ACEPTA» —esos no pertenecen a ningún grupo—, para que el texto no quede
+contradiciendo al valor.
+
+### El cuadre por factura
+
+Al final el bot imprime el control que antes se hacía a mano —filtrar la factura
+en los dos Excel y comparar las dos sumas de la barra de estado—:
+
+```
+   cuadre contra el motor (lo que el hospital declara aceptado):
+   · facturas que cuadran exacto . 78 de 81
+   · declarado por el motor ......     $29.676.761
+   · colocado en el trámite ......     $28.465.861
+   · sin colocar .................      $1.210.900
+```
+
+Y lista una por una las que no cuadran. **Un descuadre no siempre es un error**,
+por eso avisa en vez de hacer fallar la corrida: cuando la ADRES glosa el mismo
+servicio dos veces con causales distintas, o el gestor homologa un servicio y
+declara más de lo glosado, esa plata **no tiene dónde descontarse en DGH** y es
+correcto que quede fuera. Lo que sí es un error —escribir MÁS de lo que el motor
+declara— lo caza `--revisar` y hace fallar.
 
 ## Cómo se usa
 
