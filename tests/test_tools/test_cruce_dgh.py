@@ -520,3 +520,149 @@ class TestPalabrasPropias:
             ln.pesos, ln.indice, ln.usos = peso, indice, 0
         con_indice = cd.resolver_servicio(lineas, descripcion="CEFTRIAXONA SOL. INY. 1 G")
         assert sin_indice.linea.codigo == con_indice.linea.codigo == "A1"
+
+
+# ─── Nombre contra valor: cuál manda ─────────────────────────────────────────
+#
+# Casos reales que salieron mal cuando el cruce por palabras propias podía
+# aplastar una coincidencia exacta de valor, y al revés. La regla que los
+# separa a todos: un servicio que coincide en plata pero NO comparte ni una
+# palabra propia con lo que nombró la entidad es casualidad, no evidencia.
+
+
+def _factura(lineas):
+    """Lista de LineaDgh con los pesos y el índice ya calculados."""
+    ls = [_linea(*x) for x in lineas]
+    peso = cd.pesos_propios(ls)
+    indice = cd.indice_palabras(ls)
+    for linea in ls:
+        linea.pesos, linea.indice = peso, indice
+    return ls
+
+
+class TestElValorNoLeGanaAUnNombreQueNoTieneNadaQueVer:
+    def test_una_jeringa_no_es_un_cateter_porque_valgan_lo_mismo(self):
+        lineas = _factura(
+            [
+                ("FMQ0177-4", "JERINGA DESECHABLES 5ML", 1, 700),
+                ("FMQ0112", "CATETER INTRAVENOSO 18", 1, 5800),
+            ]
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="JERINGA DESECHABLE 5ML",
+            valor=5800,
+            valor_unitario=580,
+            cantidad=10,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "FMQ0177-4"
+
+    def test_la_proteina_c_no_es_un_coombs_porque_cuesten_igual(self):
+        lineas = _factura(
+            [
+                ("906913", "PROTEINA C REACTIVA ALTA PRECISION AUTOMATIZADO", 2, 197200),
+                ("911003", "ANTICUERPOS IRREGULARES DETECCION (COOMBS INDIRECTO)", 1, 21600),
+            ]
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="PROTEINA C REACTIVA ALTA PRECISION AUTOMATIZADO",
+            valor=21600,
+            valor_unitario=21600,
+            cantidad=1,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "906913"
+
+
+class TestElValorSiManda:
+    def test_el_portatil_es_el_cargo_de_portatiles_y_no_la_radiografia(self):
+        # La entidad llama «RADIOGRAFÍA DE TÓRAX» al cargo de PORTÁTILES; el
+        # valor identifica el renglón y el nombre comparte «PORTATIL», así que
+        # la coincidencia de plata no es casualidad.
+        lineas = _factura(
+            [
+                ("871121", "RADIOGRAFIA DE TORAX (P.A. O A.P. Y LATERAL)", 5, 700000),
+                ("ART27P12", "PORTATILES RADIOGRAFIA Y ECOGRAFIA", 2, 205400),
+            ]
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="PORTATIL REGION RADIOGRAFIA DE TORAX (P.A. O A.P. Y LATERAL)",
+            valor=205400,
+            valor_unitario=102700,
+            cantidad=2,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "ART27P12"
+
+    def test_la_radiografia_sola_sigue_siendo_la_radiografia(self):
+        lineas = _factura(
+            [
+                ("871121", "RADIOGRAFIA DE TORAX (P.A. O A.P. Y LATERAL)", 5, 700000),
+                ("ART27P12", "PORTATILES RADIOGRAFIA Y ECOGRAFIA", 2, 205400),
+            ]
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="RADIOGRAFIA DE TORAX (P.A. O A.P. Y LATERAL)",
+            valor=700000,
+            valor_unitario=140000,
+            cantidad=5,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "871121"
+
+
+class TestElTotalFacturadoDesempata:
+    def test_dos_servicios_al_mismo_precio_los_separa_cuántos_se_facturaron(self):
+        # Dos equipos de bomba de nutrición a $61.200 la unidad: uno de 5
+        # renglones y otro de 7. La objeción de $428.400 es 7 × 61.200.
+        lineas = _factura(
+            [("FMQ2053", "EQUIPO BOMBA NUTRICION ENTERAL TAPA ROSCA AMIKA", 1, 61200)] * 5
+            + [("FMQ3598", "EQUIPO BOMBA NUTRICION ENTERAL BOLSA X 1500ML AMIKA", 1, 61200)] * 7
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="EQUIPO BOMBA NUTRICION ENTERAL (9280)",
+            valor=428400,
+            valor_unitario=61200,
+            cantidad=7,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "FMQ3598"
+
+    def test_y_al_otro_le_toca_el_suyo(self):
+        lineas = _factura(
+            [("FMQ2053", "EQUIPO BOMBA NUTRICION ENTERAL TAPA ROSCA AMIKA", 1, 61200)] * 5
+            + [("FMQ3598", "EQUIPO BOMBA NUTRICION ENTERAL BOLSA X 1500ML AMIKA", 1, 61200)] * 7
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="EQUIPO PARA BOMBA DE NUTRICION ENTERAL CON PUNZON",
+            valor=306000,
+            valor_unitario=61200,
+            cantidad=5,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "FMQ2053"
+
+
+class TestAvisosDeValor:
+    def test_avisa_cuando_la_entidad_objeta_mas_de_lo_facturado(self):
+        dgh = {"HUS1": _factura([("21604H", "VIA VENOSA CENTRAL BILUMEN", 1, 1235900)])}
+        renglones = [
+            {"factura": "HUS1", "slnserpro": "21604H", "valor": 1235900},
+            {"factura": "HUS1", "slnserpro": "21604H", "valor": 1235900},
+        ]
+        avisos = cd.avisos_de_valor(renglones, dgh)
+        assert len(avisos) == 1 and "de más" in avisos[0]
+
+    def test_no_avisa_cuando_la_suma_cuadra(self):
+        dgh = {"HUS1": _factura([("912002", "TRANSFUSION GLOBULOS ROJOS", 1, 156300)] * 2)}
+        renglones = [{"factura": "HUS1", "slnserpro": "912002", "valor": 312600}]
+        assert cd.avisos_de_valor(renglones, dgh) == []
+
+    def test_sin_export_del_dgh_no_inventa_avisos(self):
+        assert cd.avisos_de_valor([{"factura": "HUS1", "slnserpro": "X", "valor": 1}], None) == []

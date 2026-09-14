@@ -226,6 +226,29 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
     ),
     Entidad(
+        id="cajacopi",
+        nombre="CAJACOPI",
+        corto="CAJACOPI",
+        modulo="organizar_objeciones_cajacopi",
+        # «CANTIDAD DE SERVICIOS» y «CODIGO SERVICIO» no las usa ninguna otra
+        # entidad: son las que separan este archivo del de CAPITAL SALUD, que
+        # también empieza por FACTURA y termina en VALOR GLOSA.
+        senas=(
+            "FACTURA",
+            "CODIGO GLOSA",
+            "CODIGO SERVICIO",
+            "SERVICIO",
+            "CANTIDAD DE SERVICIOS",
+            "VALOR GLOSA",
+        ),
+        columnas=6,
+        ayuda=(
+            "Export de CAJACOPI (hoja «Servicios Glosados»). Manda el código Y el "
+            "nombre del servicio en columnas propias, que es el mejor caso del cruce. "
+            "No trae columna de observación."
+        ),
+    ),
+    Entidad(
         id="capital",
         nombre="CAPITAL SALUD",
         corto="CAPITAL_SALUD",
@@ -613,6 +636,12 @@ def _filas_capital(
     return bot.construir_filas(bot.leer_capital(_uno(rutas)), fecha, servicios, trazas)
 
 
+def _filas_cajacopi(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+) -> list[dict]:
+    return bot.construir_filas(bot.leer_cajacopi(_uno(rutas)), fecha, servicios, trazas)
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -624,6 +653,7 @@ _ARMADORES = {
     "adres": _filas_adres,
     "mutual": _filas_mutual,
     "capital": _filas_capital,
+    "cajacopi": _filas_cajacopi,
 }
 
 
@@ -691,21 +721,23 @@ def procesar(
             raise ErrorObjeciones("El archivo de la entidad no trae ninguna objeción.")
 
         # Las reglas fijas se comprueban sobre lo que se va a entregar.
-        fallas = cruce.verificar_reglas(
-            [
-                {
-                    "factura": f["CRNCXC"],
-                    "slnserpro": f["SLNSERPRO"],
-                    "ctncencos": f["CTNCENCOS"],
-                    "crotipobj": f["CROTIPOBJ"],
-                    "codigo_glosa": f["CRNCONOBJ"],
-                    # El ADRES no dice el grupo en el código: lo trae aparte.
-                    "grupos": f.get("_grupos"),
-                }
-                for f in filas
-            ],
-            servicios,
-        )
+        revision = [
+            {
+                "factura": f["CRNCXC"],
+                "slnserpro": f["SLNSERPRO"],
+                "ctncencos": f["CTNCENCOS"],
+                "crotipobj": f["CROTIPOBJ"],
+                "codigo_glosa": f["CRNCONOBJ"],
+                "valor": f["CROVALOBJ"],
+                # El ADRES no dice el grupo en el código: lo trae aparte.
+                "grupos": f.get("_grupos"),
+            }
+            for f in filas
+        ]
+        fallas = cruce.verificar_reglas(revision, servicios)
+        # Un servicio glosado por más de lo facturado es doble glosa: no cambia
+        # el archivo, pero el auditor tiene que verlo antes de subirlo.
+        avisos.extend(cruce.avisos_de_valor(revision, servicios))
 
         _escribir_objeciones(bot, entidad.id, filas, salida_obj)
         cruce.escribir_reporte_cruce(trazas, salida_cruce, entidad=entidad.nombre)
@@ -744,7 +776,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         bot.escribir_consolidado(filas, salida)
     elif entidad_id == "dispensario":
         bot.escribir_excel([[f[c] for c in bot.ENCABEZADOS] for f in filas], salida)
-    elif entidad_id in ("sanitas", "mutual", "capital"):
+    elif entidad_id in ("sanitas", "mutual", "capital", "cajacopi"):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":
         bot.escribir_cargue([[f[c] for c in bot.COLUMNAS_CARGUE] for f in filas], salida)

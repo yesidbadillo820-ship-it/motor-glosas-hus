@@ -461,6 +461,9 @@ PUNTAJE_MINIMO = 3.0
 PROPIO_FUERTE = 0.55
 PROPIO_MINIMO = 0.30
 MARGEN_PROPIO_FUERTE = 0.12
+# Hasta dónde puede llegar el parecido del nombre cuando el valor de la
+# objeción identifica exacto a OTRO servicio de la factura.
+TOPE_NOMBRE_SIN_VALOR = 2.0
 MARGEN_PROPIO_MINIMO = 0.15
 UMBRAL_ALTA = 6.0
 UMBRAL_MEDIA = 4.5
@@ -539,12 +542,8 @@ def _puntuar(
         pts_propio = 3.2
         motivo_propio = f"único con esas palabras propias ({propio:.0%})"
 
-    if pts_propio > pts_nombre:
-        puntos += pts_propio
-        motivos.append(motivo_propio)
-    elif pts_nombre:
-        puntos += pts_nombre
-        motivos.append(motivo_nombre)
+    pts_texto = max(pts_propio, pts_nombre)
+    motivo_texto = motivo_propio if pts_propio > pts_nombre else motivo_nombre
 
     puntos_valor = 0.0
     if unitario and _mismo_valor(linea.unitario, unitario):
@@ -558,14 +557,42 @@ def _puntuar(
         motivos.append("valor")
     puntos += puntos_valor
 
+    # Un servicio cuyo VALOR coincide exacto, que es el único de la factura con
+    # ese valor y que además comparte alguna palabra con lo que nombró la
+    # entidad, está identificado: el parecido del nombre no puede quitárselo.
+    # (La entidad llamó «RADIOGRAFÍA DE TÓRAX» al cargo de PORTÁTILES, que es lo
+    # que de verdad facturó a ese precio.) Si en cambio el que coincide en valor
+    # no comparte NI UNA palabra propia con ese nombre, la coincidencia de plata
+    # es casualidad y manda el nombre: una jeringa no es un catéter porque valgan
+    # lo mismo.
+    if not puntos_valor and ctx.get("valor_senala_otro") and pts_texto > TOPE_NOMBRE_SIN_VALOR:
+        pts_texto = TOPE_NOMBRE_SIN_VALOR
+        motivo_texto = f"{motivo_texto} (pero el valor señala otro servicio)"
+    if pts_texto:
+        puntos += pts_texto
+        motivos.append(motivo_texto)
+
     if cantidad and linea.cantidad and _mismo_valor(linea.cantidad, cantidad):
         puntos += 0.5
         motivos.append("cantidad")
 
+    # El DGH parte el servicio en un renglón por unidad, así que lo que la
+    # entidad objeta suele ser la SUMA de esos renglones. Cuando esa suma cuadra
+    # exacto, identifica el servicio incluso entre dos que valen lo mismo por
+    # unidad (dos equipos de bomba de nutrición a $61.200: uno de 5 unidades y
+    # otro de 7, y la objeción es de $428.400 = 7 × 61.200).
+    if (
+        valor
+        and _mismo_valor(ctx.get("total_por_codigo", {}).get(linea.codigo, 0), valor)
+        and (propio > 0 or not ctx.get("hay_nombre"))
+    ):
+        puntos += 1.0
+        motivos.append("cuadra con el total facturado del servicio")
+
     # Un valor que en toda la factura sólo lo tiene UN servicio identifica el
     # renglón aunque la entidad use otro código y otro nombre.
     if puntos_valor:
-        if ctx.get("codigos_con_ese_valor") == 1:
+        if ctx.get("codigos_con_ese_valor") == 1 and (propio > 0 or not ctx.get("hay_nombre")):
             puntos += 1.5
             motivos.append("valor único en la factura")
         elif ctx.get("codigo_preferido") and linea.codigo == ctx["codigo_preferido"]:
@@ -690,11 +717,28 @@ def resolver_servicio(
     def nombre_exacto(linea: LineaDgh) -> bool:
         return any(parecido_desc(f, d) >= 0.99 for f in formas for d in linea.descripciones)
 
+    # Palabras propias: cuáles servicios de ESTA factura identifica el nombre
+    # que mandó la entidad. Se resuelve por CÓDIGO, no por renglón, porque el
+    # DGH repite el mismo servicio en varias líneas.
+    propio_por_linea, calidad_por_codigo, pista = _calificar_propias(lineas, descripcion)
+
     con_ese_valor = [x for x in lineas if coincide_valor(x)]
+    total_por_codigo: dict[str, float] = defaultdict(float)
+    for x in lineas:
+        total_por_codigo[x.codigo] += x.valor
+    # El valor identifica de verdad cuando UN solo servicio de la factura vale
+    # eso Y además tiene algo que ver con el nombre que mandó la entidad.
+    unico_por_valor = len({x.codigo for x in con_ese_valor}) == 1
+    valor_plausible = unico_por_valor and (
+        not formas or any(propio_por_linea.get(id(x), 0.0) > 0 for x in con_ese_valor)
+    )
     ctx = {
         "codigos_con_ese_valor": len({x.codigo for x in con_ese_valor}),
         "codigos_con_ese_nombre": len({x.codigo for x in lineas if nombre_exacto(x)}),
         "codigo_preferido": "",
+        "total_por_codigo": dict(total_por_codigo),
+        "hay_nombre": bool(formas),
+        "valor_senala_otro": valor_plausible,
     }
     # Si varias líneas comparten el valor, el nombre desempata.
     if ctx["codigos_con_ese_valor"] > 1 and formas:
@@ -708,11 +752,6 @@ def resolver_servicio(
         orden = sorted(por_codigo.items(), key=lambda kv: kv[1], reverse=True)
         if orden and orden[0][1] >= 0.30 and (len(orden) == 1 or orden[0][1] - orden[1][1] >= 0.15):
             ctx["codigo_preferido"] = orden[0][0]
-
-    # Palabras propias: cuáles servicios de ESTA factura identifica el nombre
-    # que mandó la entidad. Se resuelve por CÓDIGO, no por renglón, porque el
-    # DGH repite el mismo servicio en varias líneas.
-    propio_por_linea, calidad_por_codigo, pista = _calificar_propias(lineas, descripcion)
 
     mejor, mejor_pts, mejor_motivos = None, 0.0, []
     for linea in lineas:
@@ -835,6 +874,43 @@ def verificar_reglas(
                 "y CROTIPOBJ correcto en todas las facturas."
             )
     return fallas
+
+
+def avisos_de_valor(
+    renglones: list[dict], servicios_dgh: dict[str, list[LineaDgh]] | None
+) -> list[str]:
+    """Servicios donde la entidad objeta MÁS de lo que el hospital facturó.
+
+    Se mide sobre el archivo terminado: se suma `CROVALOBJ` de todos los
+    renglones que quedaron con el mismo `SLNSERPRO` en la misma factura y se
+    compara con lo que el DGH tiene facturado para ese servicio. Si la glosa
+    pasa de lo facturado, la entidad objetó dos veces el mismo renglón (le
+    pasó a MUTUAL en el lote del 7-sep, con $2.173.710 de más).
+
+    **No cambia el archivo**: el archivo lleva el 100% de los renglones, como
+    manda la regla. Sólo le avisa al auditor para que lo reclame.
+    """
+    if not servicios_dgh:
+        return []
+    glosado: dict[tuple[str, str], int] = defaultdict(int)
+    for r in renglones:
+        cod = str(r.get("slnserpro") or "").strip()
+        if cod:
+            glosado[(str(r.get("factura") or ""), cod)] += int(r.get("valor") or 0)
+
+    avisos: list[str] = []
+    for (factura, cod), suma in sorted(glosado.items()):
+        variantes = variantes_codigo(cod)
+        facturado = sum(
+            linea.valor for linea in servicios_dgh.get(factura, []) if variantes & linea.codigos
+        )
+        if facturado and suma > facturado:
+            avisos.append(
+                f"{factura} · servicio {cod}: la entidad objeta ${suma:,} y el hospital "
+                f"facturó ${facturado:,} — ${suma - facturado:,} de más. Revisar si "
+                "glosaron dos veces el mismo renglón."
+            )
+    return avisos
 
 
 # ─── Reporte de trabajo del auditor ──────────────────────────────────────────

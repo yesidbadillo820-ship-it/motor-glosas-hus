@@ -126,6 +126,74 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
+
+**CAJACOPI (entidad 11).** El botón no reconocía su archivo porque era entidad
+nueva. Ya está. Su formato es el más completo de todos: manda **el código Y el
+nombre** del servicio en columnas separadas, y por eso el lote del 10 de
+septiembre salió redondo:
+
+| | |
+|---|---|
+| Renglones | **25 de 25** cruzados |
+| Confianza | **ALTA en los 25** |
+| En REVISAR | **0** |
+| Servicios vacíos | **0** |
+| Total glosado | $46.224.600 |
+
+Dos cosas que el bot resolvió solo: el código `441302 (I)` (el paréntesis marca
+el mismo CUPS facturado por segunda vez, que en el DGH es `441302H`), y el
+`389103` de la vía venosa central, que en el hospital se llama `21604H`.
+
+**⚠ Hallazgo para reclamarle a CAJACOPI:** glosan la vía venosa central DOS
+veces ($1.235.900 cada una) y el hospital facturó UNA. Son **$1.235.900 que
+objetan sin que se hayan facturado**. Los dos renglones van en el archivo —la
+regla es que va el 100%— pero eso es reclamo directo.
+
+**Ahora la parte incómoda: dos errores míos, encontrados al verificar.**
+
+Al armar CAJACOPI le puse al programa un aviso nuevo: cuando la entidad objeta
+MÁS de lo que el hospital facturó por un servicio, lo dice. Ese aviso, aplicado
+a los lotes anteriores, destapó que **el cambio del cruce que hice esta misma
+mañana tenía dos fallas**:
+
+1. **El nombre podía aplastar al valor.** La entidad llamó «RADIOGRAFÍA DE
+   TÓRAX» a lo que el hospital facturó como «PORTÁTILES RADIOGRAFÍA Y
+   ECOGRAFÍA». El nombre se parecía tanto que le ganó al valor — y el valor
+   ($102.700, y $205.400 en total, exacto) era la prueba correcta. Le pasó
+   también a la «EXTENSIÓN DE ANESTESIA».
+2. **No se miraba cuántas unidades facturó el hospital.** Dos equipos de bomba
+   de nutrición cuestan igual por unidad ($61.200): uno tenía 5 renglones y
+   otro 7. La objeción de $428.400 es 7 × 61.200 — el de 7 — y se le puso el
+   de 5. Lo mismo con tres jeringas y con el omeprazol.
+
+**Lo que le dije esta mañana hay que corregirlo en dos renglones.** De los «5
+códigos corregidos» que le anuncié en SALUD TOTAL, **dos estaban peor que
+antes**: la RADIOGRAFÍA PORTÁTIL y la EXTENSIÓN DE ANESTESIA. Los otros tres
+(las dos jeringas y el macrogoteo) sí eran correcciones de verdad. Ya quedaron
+bien los cinco.
+
+**La regla que lo arregla, en cristiano:** si un servicio coincide en plata
+pero **no comparte ni una sola palabra** con lo que nombró la entidad, esa
+coincidencia es casualidad y no vale (una jeringa no es un catéter porque
+cuesten lo mismo). Si sí comparte alguna, entonces la plata manda sobre el
+parecido del nombre. Y cuando dos servicios valen igual por unidad, gana aquel
+cuyo **total facturado** cuadra con lo que objetan.
+
+**Resultado en SALUD TOTAL** (sobre lo que se le entregó esta mañana): 10
+renglones quedaron con un código mejor, y los de confianza baja bajaron de 26 a
+10. Los demás lotes (DISPENSARIO, MUTUAL 7 y 8, CAPITAL) quedaron **idénticos**:
+no se movió ni una celda.
+
+**El aviso nuevo vale para todas las entidades.** De aquí en adelante, cuando
+una EPS objete más de lo facturado por un servicio, la pantalla lo dice antes de
+que usted suba el archivo. Con los lotes de estos días encontró:
+
+| Lote | Hallazgo |
+|---|---|
+| CAJACOPI 10-sep | vía venosa central: $1.235.900 de más |
+| MUTUAL 8-sep | diclofenaco: $424 de más |
+| SALUD TOTAL 9-sep | dos servicios de la factura HUS0000541476 |
 ### 14-09-2026 (14) — El archivo ya cuadra: 80 de 81 facturas al peso
 
 **Lo que ordenó Yesid.** *«Cargar esas tres objeciones en DGH ya no se puede.
