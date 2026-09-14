@@ -1,5 +1,42 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (4) — Unificar el nombre de una EPS sin dejarla sin contrato
+
+El auditor decidió los nombres: `FAMISANAR` y `ADRES`. `sanear_veredictos.py`
+gana `--unificar "ORIGEN=>DESTINO"` (repetible), que **solo muestra el plan**
+hasta que se le pasa `--aplicar`.
+
+**La trampa que esto evita.** El contrato y las cláusulas se buscan por el
+nombre EXACTO de la entidad — `glosa_service.py:916` hace
+`ClausulaContrato.eps == eps.upper()`, y lo mismo `glosa_ia_prompts.py:343`.
+Renombrarle la EPS a 303 glosas sin llevarles el contrato las deja sin cláusula
+y sin tarifa pactada: justo lo que el motor necesita para argumentar, y justo
+lo que se le viene reclamando a los dictámenes. Por eso el comando mueve las
+dos cosas o no mueve ninguna, y se niega cuando los dos nombres tienen contrato
+o cláusulas propias.
+
+**El orden importa, y está probado.** `contratos.eps` es **llave primaria** y
+`clausulas_contrato.eps` es una **llave foránea que la base sí hace cumplir**
+(`PRAGMA foreign_keys=ON` en `database.py:25`). Renombrar el contrato en sitio
+falla con *FOREIGN KEY constraint failed*. El comando crea la fila nueva
+copiando **todas** las columnas (PDF y metadatos incluidos), mueve las
+cláusulas a ella y recién entonces borra la vieja.
+
+Las tarifas NO se mueven: se buscan por coincidencia parcial
+(`tarifa.eps ILIKE '%<eps>%'`), así que un nombre más corto alcanza más
+tarifas, nunca menos.
+
+**Una prueba que no probaba nada, corregida.** El fixture de
+`test_sanear_veredictos.py` creaba el SQLite en memoria sin los PRAGMAs del
+motor. Con el renombrado en sitio reinyectado, las 35 pruebas pasaban —
+mientras la base del hospital lo rechazaba. Ahora el fixture llama a
+`registrar_pragmas_sqlite()`, la misma función que usa producción (extraída en
+su día precisamente para poder probarla), y con el defecto reinyectado **falla**.
+
+**Pruebas:** 10 nuevas (35 en el archivo), la mayoría sobre lo que el comando
+debe **negarse** a hacer: unir cuando los dos lados tienen contrato, cuando los
+dos tienen cláusulas, o copiar el contrato a medias perdiendo el PDF.
+
 ## Sesión 14-sep-2026 (3) — Los 62 veredictos que media plataforma no veía
 
 **Segunda corrección de la mesa (misma tarde, corrida real).** Faltaba una

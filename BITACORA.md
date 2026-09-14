@@ -91,6 +91,41 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (6) — Las siete ratificadas, y unificar los nombres sin romper nada
+
+**Las siete glosas de la mesa quedaron RATIFICADAS.** Es el primer dato real
+que el motor tiene de su propio trabajo: 32 levantadas y ahora 37 ratificadas.
+
+**Y se decidió el nombre de las entidades partidas en dos:** queda `FAMISANAR`
+(no «FAMISANAR EPS») y queda `ADRES`.
+
+**Lo que encontré al ir a hacerlo, y que habría roto 303 glosas.** El motor
+busca el contrato y sus cláusulas por el nombre **exacto** de la entidad. Si
+uno le cambia el nombre a las glosas y no le lleva el contrato detrás, esas
+glosas se quedan **sin cláusula y sin tarifa pactada** — que es precisamente lo
+que le venimos reclamando a los dictámenes: que argumentan sin el contrato en
+la mano.
+
+Así que el comando nuevo mueve las dos cosas juntas, o no mueve ninguna. Y se
+niega a hacerlo cuando los dos nombres tienen contrato propio o cláusulas
+propias, porque ahí ya no es un nombre mal escrito: son dos contratos, y cuál
+queda lo decide el área.
+
+**Cómo se usa (primero muestra el plan, no cambia nada):**
+
+    venv\Scripts\python.exe tools\sanear_veredictos.py ^
+        --unificar "FAMISANAR EPS=>FAMISANAR"
+
+Para hacerlo de verdad se agrega `--aplicar`. Queda constancia glosa por glosa
+en la bitácora de auditoría, con el nombre viejo y el nuevo.
+
+**Una prueba mía que no probaba nada.** Volví a meter el error a propósito —
+renombrar el contrato en sitio— y las 35 pruebas pasaron tan campantes, aunque
+la base del hospital lo rechaza. Resulta que la base de prueba no hacía cumplir
+las reglas de integridad y la de verdad sí. Corregido: ahora la de prueba
+arranca con la misma configuración del motor, y con el error metido **sí
+falla**. Sin eso, yo le habría dicho que estaba probado y no lo estaba.
+
 ### 14-09-2026 (5) — La mesa encontró lo que tenía que encontrar
 
 Primera tanda de glosas reales revisadas. **El motor tiene defectos serios en

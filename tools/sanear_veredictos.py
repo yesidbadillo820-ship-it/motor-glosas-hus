@@ -291,6 +291,163 @@ def informe_eps(db, top: int) -> None:
         print()
 
 
+# ─── 3) Unificar un nombre de entidad con otro ───────────────────────────────
+
+
+def _retrato(db, nombre: str) -> dict:
+    """Todo lo que cuelga de ESE nombre exacto de entidad."""
+    from sqlalchemy import func
+
+    from app.models.db import (
+        ClausulaContrato,
+        ContratoRecord,
+        GlosaRecord,
+        TarifaContratadaRecord,
+    )
+
+    arriba = (nombre or "").upper()
+    glosas, valor = (
+        db.query(
+            func.count(GlosaRecord.id),
+            func.sum(func.coalesce(GlosaRecord.valor_objetado, 0)),
+        )
+        .filter(GlosaRecord.eps == nombre)
+        .one()
+    )
+    return {
+        "nombre": nombre,
+        "glosas": int(glosas or 0),
+        "valor": float(valor or 0),
+        "contrato": db.query(ContratoRecord).filter(ContratoRecord.eps == arriba).first(),
+        "clausulas": db.query(ClausulaContrato).filter(ClausulaContrato.eps == arriba).count(),
+        "tarifas": (
+            db.query(TarifaContratadaRecord)
+            .filter(TarifaContratadaRecord.eps.ilike(f"%{nombre}%"))
+            .filter(TarifaContratadaRecord.activa == 1)
+            .count()
+        ),
+    }
+
+
+def unificar(db, pares: list[tuple[str, str]], aplicar: bool) -> int:
+    """Pasa las glosas de un nombre de entidad a otro, con su contrato.
+
+    LA TRAMPA QUE ESTO EVITA. El contrato y las cláusulas se buscan por el
+    nombre EXACTO de la entidad (`ClausulaContrato.eps == eps.upper()`, ver
+    `glosa_service.py:916`). Cambiarle el nombre a 303 glosas sin mover su
+    contrato las deja sin la cláusula y sin la tarifa pactada — justo lo que el
+    motor necesita para argumentar, y justo lo que ya le venimos reclamando a
+    los dictámenes. Por eso acá se mueven las dos cosas o no se mueve ninguna.
+
+    Las tarifas NO se mueven: se buscan por coincidencia parcial
+    (`tarifa.eps ILIKE '%<eps>%'`), así que un nombre más corto alcanza más
+    tarifas, nunca menos.
+
+    No aplica nada sin `--aplicar`: primero se ve el plan.
+    """
+    from app.models.db import ClausulaContrato, ContratoRecord, GlosaRecord
+    from app.repositories.audit_repository import AuditRepository
+
+    _linea("UNIFICAR NOMBRES DE ENTIDAD" + ("" if aplicar else "  ·  SOLO EL PLAN"))
+    audit = AuditRepository(db)
+    hechos = 0
+
+    for origen, destino in pares:
+        a, b = _retrato(db, origen), _retrato(db, destino)
+        print(f"\n  «{origen}»  →  «{destino}»\n")
+        print(
+            f"     {'':<14} {'GLOSAS':>7} {'VALOR':>16} {'CONTRATO':>9} {'CLÁUSULAS':>10} {'TARIFAS':>8}"
+        )
+        for r in (a, b):
+            print(
+                f"     {('origen' if r is a else 'destino'):<14} {r['glosas']:>7} "
+                f"{a_texto(r['valor']):>16} {('sí' if r['contrato'] else 'NO'):>9} "
+                f"{r['clausulas']:>10} {r['tarifas']:>8}"
+            )
+
+        if not a["glosas"]:
+            print(f"\n     No hay ninguna glosa con el nombre «{origen}». Nada que mover.")
+            continue
+        if a["contrato"] and b["contrato"]:
+            print(
+                "\n     ⛔ NO SE TOCA: los dos nombres tienen contrato registrado."
+                "\n        Unirlos dejaría uno de los dos contratos sin dueño. Hay que"
+                "\n        decidir a mano cuál queda."
+            )
+            continue
+        if a["clausulas"] and b["clausulas"]:
+            print(
+                "\n     ⛔ NO SE TOCA: los dos nombres tienen cláusulas cargadas."
+                "\n        Juntarlas mezclaría cláusulas de dos contratos distintos."
+            )
+            continue
+
+        mueve_contrato = bool(a["contrato"]) and not b["contrato"]
+        mueve_clausulas = a["clausulas"] and not b["clausulas"]
+        print(
+            f"\n     Se moverían {a['glosas']} glosas"
+            + (", su contrato" if mueve_contrato else "")
+            + (f" y sus {a['clausulas']} cláusulas" if mueve_clausulas else "")
+            + "."
+        )
+        if b["contrato"] and not a["contrato"]:
+            print("     El destino ya tiene el contrato: las glosas lo van a encontrar.")
+        if not a["contrato"] and not b["contrato"]:
+            print(
+                "     ⚠ Ninguno de los dos tiene contrato registrado — el cambio no empeora nada."
+            )
+
+        if not aplicar:
+            continue
+
+        for g in db.query(GlosaRecord).filter(GlosaRecord.eps == origen).all():
+            audit.registrar(
+                usuario_email="sanear_veredictos",
+                usuario_rol="AUDITOR",
+                accion="UNIFICAR_EPS",
+                tabla="glosas",
+                registro_id=g.id,
+                campo="eps",
+                valor_anterior=origen,
+                valor_nuevo=destino,
+                detalle=f"Unificación de nombre de entidad: «{origen}» → «{destino}»",
+            )
+            g.eps = destino
+        # El contrato tiene la EPS como LLAVE PRIMARIA y las cláusulas apuntan
+        # a ella con una llave foránea que la base SÍ hace cumplir (probado).
+        # Renombrarla en sitio deja las cláusulas colgando a mitad de camino y
+        # la base lo rechaza. Así que: se crea la fila nueva, se mueven las
+        # cláusulas a ella, y recién entonces se borra la vieja.
+        if mueve_contrato:
+            viejo_contrato = a["contrato"]
+            copia = {
+                c.name: getattr(viejo_contrato, c.name)
+                for c in ContratoRecord.__table__.columns
+                if c.name != "eps"
+            }
+            db.add(ContratoRecord(eps=destino.upper(), **copia))
+            db.flush()
+        if mueve_clausulas:
+            db.query(ClausulaContrato).filter(ClausulaContrato.eps == origen.upper()).update(
+                {"eps": destino.upper()}, synchronize_session=False
+            )
+            db.flush()
+        if mueve_contrato:
+            db.query(ContratoRecord).filter(ContratoRecord.eps == origen.upper()).delete(
+                synchronize_session=False
+            )
+        db.commit()
+        hechos += a["glosas"]
+        print(f"     ✔ Hecho: {a['glosas']} glosas quedaron como «{destino}».")
+
+    if not aplicar and pares:
+        print("\n" + "═" * ANCHO)
+        print("Esto fue SOLO EL PLAN. Para hacerlo de verdad, agregue  --aplicar")
+    elif hechos:
+        print(f"\nGlosas renombradas en total: {hechos}")
+    return 0
+
+
 # ─── Entrada ─────────────────────────────────────────────────────────────────
 
 
@@ -304,12 +461,33 @@ def main(argv: list[str] | None = None) -> int:
         help="completa los veredictos a medias (los nombres de EPS nunca se tocan)",
     )
     p.add_argument("--top", type=int, default=15, help="cuántos grupos de EPS mostrar (15)")
+    p.add_argument(
+        "--unificar",
+        action="append",
+        metavar="ORIGEN=>DESTINO",
+        help='pasar las glosas de un nombre a otro, p. ej. "FAMISANAR EPS=>FAMISANAR". '
+        "Se puede repetir. Sin --aplicar solo muestra el plan.",
+    )
+    p.add_argument(
+        "--aplicar", action="store_true", help="hacer de verdad lo que muestra --unificar"
+    )
     args = p.parse_args(argv)
 
     from app.database import SessionLocal
 
     db = SessionLocal()
     try:
+        if args.unificar:
+            pares = []
+            for texto in args.unificar:
+                if "=>" not in texto:
+                    p.error(f'--unificar necesita la forma "ORIGEN=>DESTINO"; llegó: {texto!r}')
+                origen, destino = (x.strip() for x in texto.split("=>", 1))
+                if not origen or not destino:
+                    p.error(f"--unificar con un lado vacío: {texto!r}")
+                pares.append((origen, destino))
+            return unificar(db, pares, args.aplicar)
+
         glosas = informe_veredictos(db)
         print()
         informe_eps(db, args.top)
