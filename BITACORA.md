@@ -91,6 +91,46 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 — Se revisó quién seguía con la clave del primer día: nadie en riesgo
+
+El viernes se cerró la puerta (la clave del correo dejó de servir para
+trabajar). Faltaba la comprobación en el PC del motor, porque el arreglo
+frena a la gente **solo si está marcada**, y los usuarios viejos venían de
+antes.
+
+Hoy el auditor corrió la herramienta de revisión —que no cambia nada, solo
+mira— y este es el resultado:
+
+| | |
+|---|---|
+| Usuarios revisados | **28** |
+| Con la clave vieja y **ya marcados** (el motor los frena) | **10** |
+| Con la clave vieja y **sin marcar** (entrarían a todo) | **0** |
+
+**No hubo que tocar nada.** No hizo falta correr la herramienta con
+`--marcar`: no había a quién marcar.
+
+**Cómo se lee esto en limpio:**
+
+- **18 gestores ya cambiaron su contraseña** en algún momento: entran y
+  trabajan normal, nada que hacer con ellos.
+- **10 siguen con la contraseña del primer día**, pero están marcados. Eso
+  quiere decir que el motor **no los deja hacer nada** hasta que la cambien:
+  cuando entren les va a pedir una clave nueva y de ahí en adelante trabajan
+  normal. No se les cambió la contraseña ni se les sacó de la sesión.
+- **Nadie queda con la clave vieja y la puerta abierta.** Eso era lo que
+  había que confirmar, y quedó confirmado sobre el motor de verdad, no sobre
+  una suposición.
+
+**Por qué 28 y no 29:** la hoja de credenciales listaba 29; el motor tiene 28
+usuarios registrados hoy. Uno de la hoja nunca llegó a crearse o se retiró.
+No hay ninguno de más ni ninguno sin revisar.
+
+**Queda anotado para cuando entre gente nueva:** los usuarios que se creen de
+ahora en adelante ya nacen con contraseña al azar, así que esta revisión no
+hay que repetirla por rutina. Vale la pena volver a correrla solo si alguna
+vez se vuelven a crear usuarios a mano.
+
 ### 11-09-2026 (7) — La contraseña del primer día servía para todo
 
 Llegó una auditoría externa del motor. Antes de creerle nada, **comprobé sus
@@ -14255,6 +14295,30 @@ valor leido del PDF o con el objetado.
 ---
 
 ## 3) PENDIENTE
+
+### Seguridad del motor — tres decisiones que son suyas (11-09, al día 14-09)
+
+La revisión de claves ya se hizo y **no hay nadie en riesgo** (14-09). Lo que
+queda del informe de seguridad **no lo empiezo sin su palabra**, porque cada
+una toca a terceros:
+
+- **Borrar la hoja de credenciales del historial de git.** Hoy ya no viaja con
+  el código, pero sigue en los commits viejos. Sacarla de ahí **rompe la copia
+  del repositorio de todo el que lo tenga bajado** y hay que volver a bajarlo.
+- **Bloqueo por intentos fallidos y clave más exigente** (12 caracteres,
+  mezcla obligatoria). **Cambia cómo entran los gestores**, y si alguien se
+  equivoca tres veces se queda por fuera un rato. Es una decisión de área, no
+  técnica.
+- **Actualizar las librerías con alertas de seguridad.** Hay que volver a
+  probar el motor completo después, porque tocan la base de todo.
+
+### Motor de Glosas — la evaluación continua de la IA (11-09)
+
+Hoy **nadie puede decir si un cambio mejora o empeora los dictámenes**: se
+cambia un modelo o un texto y no hay con qué comparar. Es el mismo problema
+que tuvimos con la lentitud, que solo se pudo arreglar después de poder
+medirla. Propuesto y esperando su palabra.
+
 
 ### COOSALUD — paquete del 07-09, lo único que falta (11-09)
 - **36 facturas esperan a las doctoras: 783 glosas de calidad,
