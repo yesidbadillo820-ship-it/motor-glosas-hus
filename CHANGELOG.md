@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## Sesión 14-sep-2026 — El trámite de DGH del ADRES se diligencia completo, sin renglones vacíos
+## Sesión 14-sep-2026 (8) — El trámite de DGH del ADRES se diligencia completo, sin renglones vacíos
 
 El auditor devolvió la entrega anterior del RADICADO 31078: 113 renglones sin
 respuesta y 261 sin observación. *«No me sirven datos vacíos, todo debe ir
@@ -48,6 +48,1570 @@ cuatro columnas hace que DGH rechace el cargue y esa glosa se queda sin responde
 
 Resultado en el RADICADO 31078: **2.109 de 2.109 renglones diligenciados**, cero
 celdas vacías, $22.051.435 aceptados de $297.117.244 objetados.
+
+## Sesión 14-sep-2026 (7) — El tercer sitio que escribía el veredicto a medias
+
+Al completar los 30 veredictos pendientes sobre la base real, **ninguno** tenía
+rastro en la bitácora de auditoría. La causa: no los marcó una persona.
+
+**`texto_fijo_detector.py:270`** — cuando llega el documento de la EPS, el
+detector lo clasifica, aplica el texto canónico y pone
+`glosa.estado = clase["estado_sugerido"]`. Unas líneas más abajo pone también
+`fecha_decision_eps`… **pero no `decision_eps`**. Es el mismo defecto que se
+arregló esta mañana en el PATCH de una glosa y en el cambio masivo, en un
+tercer sitio que no se había mirado: 30 glosas RATIFICADAS por **$88.177.921**
+que la plata recuperada, el tablero de gerencia, el ranking de gestores y
+`ml_ratificacion` no veían.
+
+Ahora llama a `sellar_veredicto_eps()`, que sella solo los cuatro veredictos
+finales — `EXTEMPORANEA` pasa de largo, que es lo correcto: es una etapa del
+trámite, no una decisión de la entidad.
+
+**Y una corrección en el reporte del saneador.** Contaba «con rastro en la
+bitácora» y «sin rastro», pero le decía al auditor que las segundas *«quedan
+sin fecha»* — cuando muchas ya la traían puesta por este mismo detector.
+Contar una cosa y reportar otra es exactamente lo que pasó con la columna de
+tarifas. Ahora son tres cuentas separadas: fecha de la bitácora, fecha que ya
+traían, y sin fecha de ninguna parte.
+
+**Pruebas:** 3 en `test_texto_fijo_detector.py` (sella RATIFICADA; no sella
+EXTEMPORANEA; no pisa una glosa ya decidida) — verificadas quitando el sello:
+**falla**. Y 2 en `test_sanear_veredictos.py` para las tres cuentas de la fecha.
+
+## Sesión 14-sep-2026 (6) — La unificación iba en la dirección equivocada
+
+**El error.** Se preguntó «¿cuál nombre deja?» como si fuera una elección
+libre. No lo era: el código ya tenía la respuesta en dos lugares, y ninguno se
+miró antes de mover 311 glosas.
+
+1. **`recepcion_service.py:462`** — `("FAMISANAR", "FAMISANAR EPS")`. El
+   importador renombra a **«FAMISANAR EPS»** todo lo que llega del portal. El
+   comentario de arriba lo dice: la clave canónica es la de `CONTRATOS_HUS`
+   «para que la IA use los mismos nombres que conocen sus bloques de contexto
+   contractual».
+2. **`main.py:115`** — el motor **siembra** en cada arranque un
+   `ContratoRecord` por cada llave de `CONTRATOS_DEFAULT` que no encuentre, y
+   `"FAMISANAR EPS"` es una de ellas. El motor arranca cada ~5 minutos con el
+   auto-despliegue.
+
+Juntas: unificar hacia «FAMISANAR» se deshacía solo con el próximo lote, y
+además dejaba un contrato cascarón bajo el nombre canónico — o sea, la división
+volvía **con un contrato de menos**.
+
+**La guardia.** `nombres_canonicos()` lee las dos fuentes y `unificar()` se
+niega cuando el ORIGEN es canónico y el DESTINO no, diciendo el comando al
+revés. Cuando ninguno lo es —el caso de ADRES— no estorba.
+
+**El cascarón del sembrador.** `_es_contrato_recien_sembrado()` reconoce el
+contrato que crea `main.py:115`: texto igual al de `CONTRATOS_DEFAULT`, sin
+`pdf_path` y sin cláusulas. Ese no bloquea la unificación (se reemplaza por el
+del origen, que es el real); uno con PDF sí la bloquea, porque lo cargó el
+coordinador.
+
+**Pruebas:** el bloque de unificación se rehízo entero en la dirección
+correcta (43 en el archivo). Nuevas: la guardia rechaza la dirección mala y
+propone la buena; dos nombres no canónicos se unifican en cualquier sentido
+(ADRES); el cascarón no bloquea; uno con PDF sí.
+
+## Sesión 14-sep-2026 (5) — La columna «tarifa pactada» estaba mintiendo
+
+**El error.** `mesa_de_pruebas._tiene_tarifa` reimplementaba la búsqueda de
+tarifa con **la mitad** de la lógica del motor: solo el
+`TarifaContratadaRecord.eps.ilike('%eps%')`. El buscador real
+(`tarifa_lookup_service._buscar`) hace **dos pasadas**: esa, y una segunda por
+palabras significativas (`dictamen_stale._matchea_eps`), que es la que hace que
+una glosa de «FAMISANAR EPS» alcance las tarifas cargadas como «FAMISANAR».
+
+Comprobado ejecutando el matcher del motor: `_matchea_eps("FAMISANAR EPS",
+"FAMISANAR")` → **True**.
+
+**Qué produjo.** La mesa reportó «TARIFA PACTADA: NO» en cinco glosas de
+FAMISANAR donde el motor sí encuentra tarifa, y el plan de `--unificar` mostró
+«0 tarifas» para «FAMISANAR EPS» frente a 6.655 de «FAMISANAR» — una cifra que
+habría llevado a decidir la unificación por una razón que no existe.
+
+**El arreglo.** Ninguna de las dos herramientas calcula ya nada: preguntan.
+`_tiene_tarifa` delega en `tarifa_lookup_service._buscar`, y la columna TARIFAS
+del saneador cuenta con `_matchea_eps` sobre los nombres distintos de la tabla.
+Es la misma regla del repo que ya vale para los pesos (`tools/_dinero.py`): una
+sola implementación, no una copia a medias en cada herramienta.
+
+**Lo que sí sigue en pie para unificar**, y que no depende de las tarifas: el
+precedente interno (`confidence_scorer.py:82` → `GlosaRecord.eps == eps`), el
+banco de argumentos ganadores (`few_shot_gold.py:167`, `ilike` sin comodines =
+exacto) y **el contrato y las cláusulas** (`glosa_service.py:906`,
+`glosa_ia_prompts.py:343` → `== eps.upper()`). Los tres comparan el nombre
+exacto.
+
+**Pruebas:** 4 nuevas. La de la mesa reinyecta la mitad de la lógica y **falla**.
+
+## Sesión 14-sep-2026 (4) — Unificar el nombre de una EPS sin dejarla sin contrato
+
+El auditor decidió los nombres: `FAMISANAR` y `ADRES`. `sanear_veredictos.py`
+gana `--unificar "ORIGEN=>DESTINO"` (repetible), que **solo muestra el plan**
+hasta que se le pasa `--aplicar`.
+
+**La trampa que esto evita.** El contrato y las cláusulas se buscan por el
+nombre EXACTO de la entidad — `glosa_service.py:916` hace
+`ClausulaContrato.eps == eps.upper()`, y lo mismo `glosa_ia_prompts.py:343`.
+Renombrarle la EPS a 303 glosas sin llevarles el contrato las deja sin cláusula
+y sin tarifa pactada: justo lo que el motor necesita para argumentar, y justo
+lo que se le viene reclamando a los dictámenes. Por eso el comando mueve las
+dos cosas o no mueve ninguna, y se niega cuando los dos nombres tienen contrato
+o cláusulas propias.
+
+**El orden importa, y está probado.** `contratos.eps` es **llave primaria** y
+`clausulas_contrato.eps` es una **llave foránea que la base sí hace cumplir**
+(`PRAGMA foreign_keys=ON` en `database.py:25`). Renombrar el contrato en sitio
+falla con *FOREIGN KEY constraint failed*. El comando crea la fila nueva
+copiando **todas** las columnas (PDF y metadatos incluidos), mueve las
+cláusulas a ella y recién entonces borra la vieja.
+
+Las tarifas NO se mueven: se buscan por coincidencia parcial
+(`tarifa.eps ILIKE '%<eps>%'`), así que un nombre más corto alcanza más
+tarifas, nunca menos.
+
+**Una prueba que no probaba nada, corregida.** El fixture de
+`test_sanear_veredictos.py` creaba el SQLite en memoria sin los PRAGMAs del
+motor. Con el renombrado en sitio reinyectado, las 35 pruebas pasaban —
+mientras la base del hospital lo rechazaba. Ahora el fixture llama a
+`registrar_pragmas_sqlite()`, la misma función que usa producción (extraída en
+su día precisamente para poder probarla), y con el defecto reinyectado **falla**.
+
+**Pruebas:** 10 nuevas (35 en el archivo), la mayoría sobre lo que el comando
+debe **negarse** a hacer: unir cuando los dos lados tienen contrato, cuando los
+dos tienen cláusulas, o copiar el contrato a medias perdiendo el PDF.
+
+## Sesión 14-sep-2026 (3) — Los 62 veredictos que media plataforma no veía
+
+**Segunda corrección de la mesa (misma tarde, corrida real).** Faltaba una
+tercera familia sin analizar: `detector_pre_ia` — la regla del coordinador
+aparta las glosas de más de $2M para verificación manual antes de pasarlas por
+IA, y su dictamen dice «pendiente de análisis con IA». Tres de las cinco
+primeras eran de esas. Ahora se filtra por `MODELOS_SIN_ANALIZAR` **y** por
+`AVISOS_SIN_ANALIZAR` sobre el texto, para que un cuarto marcador con otro
+nombre de modelo siga quedando fuera.
+
+**Corrección de criterio en `sanear_veredictos.py`.** `SUBSIDIADO` y
+`CONTRIBUTIVO` estaban en `_RUIDO`, o sea que la herramienta proponía unificar
+«ALIANZA … SUBSIDIADO» con «ALIANZA … CONTRIBUTIVO». Son contratos distintos,
+con tarifas que pueden diferir y plata que no se mezcla. Ahora el informe tiene
+dos secciones: los nombres a unificar (mismo contrato escrito distinto) y, por
+separado y sin proponer nada, el mismo pagador en dos regímenes.
+
+
+**Corrección de la propia mesa, encontrada en su primera corrida real.** El
+filtro era «que tenga dictamen», y el aviso de importación (*«Glosa importada
+desde recepción · Pendiente de análisis»*) también vive en ese campo. Resultado:
+de las 3.028 glosas, las cinco de mayor valor que trajo eran tres sin analizar
+(`modelo_ia='importacion_recepcion'`) y dos de plantilla (`texto_fijo`).
+Ahora se excluyen ambas por defecto, con `--incluir-sin-analizar` y
+`--incluir-texto-fijo` para pedirlas a propósito. Además el texto sale sin el
+HTML de presentación (`sin_html`) y los renglones que el portal repite por
+unidad del servicio se colapsan indicando cuántas veces venían
+(`sin_repeticiones`) — presentación, el dato guardado no se toca.
+
+
+El diagnóstico sobre la base real del hospital (3.028 glosas) dejó ver dos
+cosas que el arreglo del veredicto no cubría.
+
+**1. Los veredictos de antes.** Hay 62 glosas con veredicto final de la EPS
+(32 LEVANTADA, 30 RATIFICADA) marcadas cuando el motor lo anotaba en un solo
+campo. El arreglo de la sesión anterior vale de ahí en adelante; esas 62
+siguen invisibles para `plata_recuperada`, `dashboard_ejecutivo`, `usuarios`,
+`rag_service`, `ml_ratificacion` y `detector_anomalias`.
+
+`tools/sanear_veredictos.py` (nuevo) las completa. La fecha sale de la
+**bitácora de auditoría** (`AuditLogRecord` con `campo='estado'` y
+`valor_nuevo` igual al estado actual, la más reciente): no es cuándo decidió
+la EPS, es cuándo se registró, que es lo más cerca de la verdad sin
+inventarla. Donde no hay rastro, la fecha **queda en blanco a propósito** —
+ponerle la de hoy diría que la EPS decidió hoy, y la de creación que decidió
+antes de que le contestáramos. Por eso el saneo no usa la fecha que pone
+`sellar_veredicto_eps` (correcta al marcar hoy, mentira al completar lo de
+antes): llama al sello por la decisión de qué estados cuentan, y la fecha la
+pone él.
+
+**2. La misma entidad con dos nombres.** `FAMISANAR EPS` (303 glosas) y
+`FAMISANAR` (83); `ADRES-ACCIDENTES DE TRANSITO` (72) y `ADRES ACCIDENTES DE
+TRANSITO` (9), que difieren en un guion. No es cosmético:
+`confidence_scorer.py:82` compara `GlosaRecord.eps == eps` —exacto— y
+`few_shot_gold.py:167` usa `ilike` sin comodines, que es lo mismo. Una glosa
+escrita de una forma **no encuentra los casos ganados escritos de la otra**. Y
+la búsqueda de tarifa pactada hace `tarifa.eps ILIKE '%<eps de la glosa>%'`,
+así que una glosa de «FAMISANAR EPS» tampoco alcanza una tarifa cargada como
+«FAMISANAR».
+
+La herramienta lo **informa y no lo toca**: agrupa por nombre normalizado (sin
+tildes, sin signos, sin las palabras de razón social ni las letras sueltas de
+«E.P.S.»/«S.A.S.», sin el régimen) y dice cuántos casos ganados quedan fuera
+del alcance del nombre principal. Cuál nombre es el bueno lo decide el área.
+
+**Pruebas:** 24 en `tests/test_tools/test_sanear_veredictos.py`, la mayoría
+sobre lo que la herramienta NO debe hacer: inventarse una fecha, robarle la de
+otra glosa, sellar estados que no son veredicto (EXTEMPORANEA,
+REQUIERE_SOPORTES), suponer la plata recuperada, o juntar dos pagadores
+distintos (AXA SOAT UVB y AXA SOAT UVT siguen separados).
+
+## Sesión 14-sep-2026 (2) — Mesa de pruebas, y el veredicto que se guardaba a medias
+
+**El defecto, encontrado al ir a empezar.** Marcar el veredicto de la EPS
+escribía `GlosaRecord.estado` y nada más. Pero el motor está partido en dos
+mitades que preguntan lo mismo de distinta forma:
+
+| Leen `estado` | Leen `decision_eps` / `fecha_decision_eps` |
+|---|---|
+| `confidence_scorer` (precedente interno) | `plata_recuperada` |
+| `few_shot_gold` (argumentos ganadores) | `dashboard_ejecutivo` (ranking y % ratificación) |
+| `conciliador_ia`, `ia_tools`, `asistente_maestro` | `usuarios` (productividad de gestores) |
+| | `rag_service` (búsqueda de precedentes) |
+| | `ml_ratificacion`, `detector_anomalias` |
+
+O sea: marcar cien glosas como LEVANTADAS dejaba la plata recuperada en cero,
+el tablero de gerencia en 0 % de éxito y el ranking de gestores vacío, **sin
+que nada avisara**. Síntoma silencioso: todo «funciona», los números no se
+mueven.
+
+**El arreglo.** `sellar_veredicto_eps()` en `app/repositories/glosa_repository.py`
+escribe los dos campos cuando el estado es uno de los cuatro veredictos
+finales (`LEVANTADA`, `RATIFICADA`, `ACEPTADA`, `CONCILIADA` — la misma
+constante que ya usaban los dos diagnósticos de calidad). Lo llaman
+`GlosaRepository.actualizar_estado` (el PATCH de una glosa) y
+`/glosas/bulk-actualizar-estado` (el de a muchas), que son las dos puertas.
+`fecha_decision_eps` solo se pone si no había: si alguien anotó la fecha real
+de la EPS, no se le pisa. `valor_recuperado` **no** se toca — `plata_recuperada`
+ya avisa cuando falta, y suponer que es el objetado sería inventarse plata.
+
+**`tools/mesa_de_pruebas.py` (nuevo).** El ciclo de trabajo: `--siguientes N`
+trae las glosas sin veredicto que más valen, con lo que dijo la EPS, lo que
+contestó el motor, la confianza, el modelo que la redactó y si el servicio
+tiene tarifa pactada; `--levantar` / `--ratificar` marcan el veredicto con
+constancia en la bitácora de auditoría; `--tarifas [--excel]` dice qué tarifas
+faltan y saca los archivos para cargarlas.
+
+**Dos trampas del archivo de tarifas, encontradas probándolo contra el lector
+real del motor (`parsear_excel_tarifas`), no suponiéndolo:**
+
+1. El cargue le pone **una sola EPS a todo el archivo**. Con las entidades
+   mezcladas, la tarifa de MUTUAL quedaba guardada bajo COOSALUD. → Un archivo
+   por entidad.
+2. Una segunda hoja con el valor **glosado** también la lee el cargue, y la
+   toma por el valor **pactado**. → Una sola hoja; lo que pesa cada código se
+   muestra en pantalla, no dentro del archivo que se sube.
+
+**Pruebas:** 17 en `tests/test_api/test_el_veredicto_queda_en_los_dos_campos.py`
+(verificadas reinyectando el defecto: **10 fallan**) y 25 en
+`tests/test_tools/test_mesa_de_pruebas.py`, incluida una que llena el archivo
+generado y lo pasa por el lector de verdad del motor.
+
+## Sesión 14-sep-2026 — El texto de COBERTURA que dictó el área
+
+El área entregó el texto definitivo para las glosas **CO4601**. Reemplaza al
+provisional en `tools/consolidar_coosalud.py` (`OBS_POR_TIPO["COBERTURA"]`),
+que es la única copia: `tools/respuesta_tramites_dgh.py` importa ese mismo
+diccionario, así que el portal de COOSALUD y el archivo de TRÁMITES de DGH
+salen con el mismo escrito.
+
+**Qué cambió en el argumento:** el provisional atacaba la glosa alegando que
+se apoyaba en la Resolución 3047 de 2008, derogada. El del área no discute la
+norma: se para en el **contrato** (objeto, alcance y condiciones de los
+contratos 68001S00060339-24 y 68001C00060340-24) y en la **liquidación**
+(tarifa SOAT vigente SMLV − 20 % y/o tarifa institucional por resolución
+interna). Conserva el cierre de aceptación tácita del art. 57 de la Ley
+1438/2011 con el Decreto 441 de 2022.
+
+**Transcrito sin retoques y verificado carácter por carácter** (879) contra lo
+que dictó el área — el escrito lo firma el hospital y lo lee la EPS.
+
+**Anotado en el código, no corregido:** el texto de TARIFAS dice «SMLV menos
+el 15 %» y este dice «SMLV − 20 %». Así los entregó el área; emparejarlos por
+cuenta propia sería inventar. Hay una prueba que deja constancia de que la
+diferencia es deliberada, para que nadie la «arregle» a ojo.
+
+**Pruebas:** 4 nuevas en `tests/test_tools/test_coosalud_copago_sin_base_dgh.py`
+(el texto dice lo que dictó el área; ya no discute sobre la resolución
+derogada; COBERTURA no se queda sin texto en el bot de trámites —si se
+quedara, la factura entera saldría del cargue como si la respondieran las
+doctoras—; y la diferencia de descuento es a propósito). Verificadas
+reinyectando el texto viejo: **3 de las 4 fallan**.
+
+## Sesión 11-sep-2026 (7) — La contraseña inicial deja de servir para todo
+
+Auditoría externa recibida y **verificada contra el código antes de actuar**.
+Los hallazgos de seguridad se confirmaron uno por uno; el titular de «596
+rutas muertas» no (7 de 8 muestreadas sí se referencian; su método excluyó
+`tests/`), y la afirmación de que el login vive en `/auth/login` es falsa
+(está en `/token`, `auth_router.py:21`). El parche adjunto **no se aplicó**:
+en un sistema con datos clínicos cada cambio se escribe y se prueba acá.
+
+**La cadena de tres eslabones, verificada:**
+1. `scripts/generar_excel_usuarios.py:136` con la clave derivada del correo.
+2. `docs/usuarios_motor_glosas.xlsx` (29 usuarios + la regla en la hoja) en el
+   repositorio desde la PR #303.
+3. `app/api/deps.py` **no mencionaba** `must_change_password` (22 menciones en
+   `app/`, ninguna en el punto donde se autoriza).
+
+- **`app/api/deps.py`** — `get_usuario_actual()` recibe el `Request` y llama a
+  `_con_clave_temporal_solo_puede_cambiarla()`: con la marca puesta, todo
+  responde **428 Precondition Required** salvo `RUTAS_CON_CLAVE_TEMPORAL`
+  (cambiar-password, logout, `/usuarios/yo`, `/sistema/version`, `/health`).
+  `request=None` (llamadas internas y tests legacy) no corta nada.
+- **`scripts/generar_excel_usuarios.py`** — `_clave_inicial_al_azar()` con
+  `secrets`, 14 caracteres, garantía de letra+número+símbolo y sin
+  `l/I/1/O/0` (estas claves se dictan por teléfono). Corregido también el
+  texto de la hoja, que enseñaba la regla vieja.
+- **`.gitignore` + `git rm --cached`** — el Excel sale del control de
+  versiones; queda la regla y un comodín `*credenciales*.xlsx`.
+- **`tools/revisar_claves_iniciales.py`** (nuevo) — el arreglo no cubre a los
+  usuarios que YA existían y perdieron la marca. Compara con
+  `verify_password` la clave de la regla vieja contra el hash guardado y
+  reporta quién sigue en riesgo. Sin `--marcar` **no escribe nada**; con
+  `--marcar` solo pone `must_change_password=1` (nunca toca `password_hash`).
+- **Pruebas** — `tests/test_api/test_la_clave_inicial_no_sirve_para_todo.py`
+  (14, contra la app real con `TestClient`: 5 rutas bloqueadas, el que ya
+  cambió no se entera, y **nadie queda encerrado** —puede cambiar, salir y
+  verse—) y `tests/test_tools/test_revisar_claves_iniciales.py` (6, una lee
+  el AST y falla si la herramienta llegara a escribir `password_hash`).
+  Verificado reinyectando el defecto: 6 pruebas caen.
+  Suite completa: **12.845 en verde**.
+
+**Pendiente, NO hecho, requiere decisión:** reescribir el historial de git
+para borrar el Excel de los commits viejos (rompe los clones de todos), CSP
+con nonce (obliga a sacar 523 `onclick=` inline), cookie HttpOnly en vez de
+`localStorage`, bloqueo por intentos fallidos, y la actualización de las
+dependencias con CVE.
+
+
+## Sesión 11-sep-2026 (6) — Los pings de IA de Diagnóstico, de 25 s a 6 s
+
+Tercera medición con el cronómetro, una hora de uso real (3.348 peticiones):
+**39 sobre 2 s (1,2 %, venía de 2,9 %)** y `GET /health` en **31 ms**. Con la
+tabla ordenada, la fila peor ya no era del índice:
+`GET /admin/diagnostico` con **2.200 ms de promedio y 15,3 s de pico**.
+
+- **Causa** — `diagnostico_completo()` hace un ping real (no un HEAD: un
+  `POST` de 4 tokens) a Anthropic y a Gemini, en serie. Los timeouts eran
+  `httpx.Timeout(connect=8, read=15)` y `Client(timeout=10.0)`: **hasta 25 s**
+  de espera. Los dos proveedores estaban caídos (`WinError 10054` /
+  `HTTP 503`), así que era espera pura.
+- **`app/api/routers/diagnostico.py`** — `_PING_TIMEOUT_S = 3.0` aplicado a
+  los dos. Techo de 6 s en el peor caso, y el resultado —incluido el fallo—
+  se cachea `_PING_TTL_S` (15 min), así que no se repaga en cada apertura.
+- **Pruebas** — `tests/test_api/test_el_diagnostico_no_hace_esperar.py` (6):
+  el tope existe y es ≤5 s, se aplica a los dos pings, no queda ningún
+  `timeout=` largo escrito a mano (la forma en que estos números vuelven a
+  crecer sin que nadie mire), el techo del peor caso es ≤10 s, y el fallo
+  también se cachea. Verificado reinyectando el 15.0.
+  Suite completa: 12.825 en verde.
+- **Nota de método** — la medición se tomó con el motor aún en `6371f71`
+  (arranque 11:04), o sea **sin** el `gc.freeze()` de la #708 fusionada a las
+  11:40. Los picos de 14,9 s / 13,5 s de la tabla son de ese arranque y no
+  se repitieron en la hora. Hay que remedir cuando el motor levante con
+  ambos arreglos.
+
+
+## Sesión 11-sep-2026 (5) — `gc.freeze()` sobre el índice: 455 ms de pausa global a cero
+
+Segunda vuelta de la medición, ya con el arreglo del arranque en producción:
+**24 de 826 peticiones sobre 2 s (2,9 %, venía de 34,5 %)** y `GET /health`
+—`SELECT 1`— en **93 ms de promedio**.
+
+- **Diagnóstico** — 93 ms en `/health` no es lentitud de ese endpoint: es una
+  pausa global que le cae encima a ~1 de cada 5 peticiones. El índice son
+  **811.598 objetos** que el recolector de ciclos recorre en cada pasada de
+  generación 2. Medido con el `SoporteEntry` real: **455 ms por pasada**
+  contra 2,2 ms sin el índice; `0,2 × 455 ≈ 91 ms`, que es el promedio
+  observado. El cálculo se hizo antes de tocar el código.
+- **`app/services/soportes_autodiscovery_service.py`** —
+  `_sacar_el_indice_del_camino_del_recolector()`: `gc.collect()` seguido de
+  `gc.freeze()`, llamado en las dos puertas por donde el índice entra a
+  memoria (`_cargar_de_disco()` y el cambiazo final de `rebuild()`).
+  Comprobado sobre el indexador real: **99 ms → 0 ms** con 300.000 archivos,
+  y el `lookup()` sigue devolviendo lo mismo.
+- **Seguridad** — `freeze()` solo excluye del recolector de CICLOS; el
+  refcounting sigue liberando. `SoporteEntry` es un dataclass plano sin
+  ciclos, así que el índice viejo muere al ser reemplazado.
+  `test_el_indice_viejo_SI_se_libera_al_reconstruir` lo demuestra con
+  `weakref`, no lo afirma.
+- **Pruebas** — 4 nuevas (19 en el archivo). Suite completa: 12.819 en verde.
+- **Pendiente propuesto, NO hecho** — quedan los picos de 13-15 s del
+  arranque: los **14,6 s** de abrir 358 MB de JSON y rearmar 811.598 objetos.
+  Ya no bloquean el event loop (van en hilo) pero sí compiten por el GIL. El
+  arreglo de fondo es mover el índice a SQLite —`lookup()` pasa a ser una
+  consulta indexada, sin carga inicial ni 1,5 GB de RAM—. Es un cambio
+  grande: queda propuesto, no metido de sorpresa.
+
+
+## Sesión 11-sep-2026 (4) — Abrir el índice de soportes congelaba el sitio entero
+
+Primer hallazgo del cronómetro instalado una hora antes. Medido en producción,
+un minuto después de un reinicio: **47 de 136 peticiones sobre 2 s**, y
+`GET /health` —un `SELECT 1`— en **330 ms de promedio y 3,1 s la peor**. Seis
+peticiones distintas terminando en el mismo segundo: cola, no lentitud
+individual.
+
+- **Causa** — `_ejecutar_safe()` llamaba `get_indexer()` **dentro de la
+  corrutina**. Esa llamada construye el singleton, y `__init__` hace
+  `_cargar_de_disco()`: hoy **358 MB de JSON y 811.598 `SoporteEntry`** que
+  rearmar. Medido en un árbol del tamaño real: `json.load` 10,4 s +
+  reconstrucción de objetos 4,2 s = **14,6 s de GIL tomado**, con el event
+  loop bloqueado y el sitio sin atender nada. En cada reinicio del
+  autodespliegue.
+  La ronda 30 ya había movido `rebuild()` a `asyncio.to_thread` con el
+  comentario «bloqueaba el event loop —congelando TODO el sitio—», pero dejó
+  `get_indexer()` fuera del hilo: `asyncio.to_thread(get_indexer().rebuild)`
+  evalúa `get_indexer()` en el loop antes de lanzar el hilo.
+- **`app/services/soportes_reindex_scheduler.py`** —
+  `indexador = await asyncio.to_thread(get_indexer)` y después
+  `await asyncio.to_thread(indexador.rebuild)`.
+- **Pruebas** — 4 nuevas en `test_el_indexador_no_machaca_el_servidor.py`
+  (15 en total): que abrir y recorrer van los dos al hilo, que no queda
+  ningún `get_indexer().algo` suelto en la corrutina, y una que mide el
+  **atraso real del event loop** con un indexador lento simulado y exige que
+  el sitio siga respondiendo. Verificado reinyectando el defecto.
+  Suite completa: 12.815 en verde.
+- **Pendiente de medir** — los números vienen del primer minuto tras un
+  reinicio, el peor momento posible. Hay que volver a medir en régimen
+  normal antes de concluir que no queda nada más.
+
+
+## Sesión 11-sep-2026 (2) — Cronómetro de peticiones: saber QUÉ está lento
+
+Al diagnosticar «la plataforma está lentísima» se pudo medir RAM (1,1 GB de
+16, con 3,5 libres), CPU (9 %), el share (17 ms) y el motor local (13 ms
+contra 130 ms por el túnel) — pero no había registro de cuánto tarda cada
+endpoint. La pregunta que importaba era la única sin instrumentar.
+
+- **`app/services/tiempos_peticiones.py`** (nuevo) — cronómetro en memoria,
+  acotado a propósito: `agrupar_ruta()` normaliza `/glosas/{n}`,
+  `/soportes-auto/factura/{factura}` y UUIDs para que mil glosas abiertas no
+  sean mil filas; tope de `MAX_RUTAS` (400) y `deque(maxlen=MAX_RECIENTES)`
+  (50) para las lentas. Ordena por `promedio × veces` —lo que se lleva el día
+  del auditor— y no por el pico. Sobre `SEGUNDOS_PARA_AVISAR` (2 s) escribe
+  `[LENTITUD]` en el log. Medido: **1,53 µs por petición** (0,012 % de una
+  petición real).
+- **`app/main.py`** — `_cronometro_middleware`, declarado **de último** a
+  propósito: Starlette monta los middlewares al revés, así que el último
+  declarado es el que envuelve a todos y mide lo que de verdad esperó el
+  usuario. El `finally` garantiza que también se anoten las que fallan, y el
+  `except` interno impide que medir tumbe una petición.
+- **`app/api/routers/diagnostico.py`** — `GET /admin/diagnostico/lentitud` y
+  `POST /admin/diagnostico/lentitud/reiniciar` (solo admin).
+- **`static/index.html`** — botón «⏱️ ¿Qué está lento?» en Diagnóstico,
+  `cargarLentitud()` / `renderLentitud()` / `reiniciarLentitud()`. Tabla por
+  pantalla + últimas lentas con hora, y la aclaración de que esto NO mide el
+  viaje por internet.
+- **Pruebas** — `tests/test_services/test_saber_que_esta_lento.py` (20):
+  agrupado de rutas, orden por peso real, topes de memoria, tolerancia a
+  valores raros, y que el cronómetro siga siendo el **último** middleware
+  declarado (si deja de serlo, mide de menos). Suite: 12.781 en verde.
+
+
+## Sesión 11-sep-2026 — El indexador de soportes deja de machacar el servidor
+
+Diagnóstico de «la plataforma está lentísima» a las 8:35 a.m. El indexador
+recorría `\\Prime\radicacion_2026` (101.991 facturas / 426.405 archivos) en
+horario laboral, disparado por el reinicio del autodespliegue de las 8:16.
+
+- **`app/services/soportes_reindex_scheduler.py`** — el build de arranque pasa
+  a `_ejecutar_safe(solo_si_hace_falta=True)`: si el índice tiene menos de
+  `_HORAS_PARA_NO_REPETIR` (20 h) no se recorre nada. El motor se reinicia
+  varias veces al día por el autodespliegue y cada reinicio disparaba un walk
+  completo que no aportaba nada sobre el de las 2 AM. El turno diario y el
+  botón «Reindexar ahora» (que llama sin la bandera) no cambian.
+- **`app/services/soportes_autodiscovery_service.py`** — nuevo
+  `_recorrer_con_contenido()`: un `scandir` por carpeta que devuelve
+  `(carpeta, archivos, firma)`. Antes había 3 `scandir` + 1 `stat` por
+  carpeta (os.walk descartaba su propia lista de archivos, `_firma_de`
+  relistaba para contar, y el cuerpo del bucle relistaba para leer) más un
+  `Path.stat()` por archivo. `_construir_entry()` acepta ahora el
+  `os.stat_result` que el listado ya trajo (en Windows viene en la misma
+  respuesta del directorio, sin viaje extra), y los compartidos de lote se
+  guardan como `(Path, stat)` para que la pasada 2 tampoco re-pregunte.
+  Nuevo método público `construido_hace()`. `_recorrer_carpetas()` y
+  `_firma_de()` se conservan para compatibilidad.
+  - **Cambio de semántica de la huella**: era `(mtime de la carpeta, nº de
+    entradas)`; ahora es `(mtime del archivo más nuevo, nº de entradas)`,
+    que se arma con el listado que de todos modos hay que pedir. La primera
+    corrida tras el despliegue re-lee todo una vez (las firmas viejas no
+    casan) y a partir de ahí el diferencial vuelve a saltar carpetas.
+- **Medido** con un contador de `scandir`/`stat` sobre un árbol de 3.000
+  facturas / 12.000 archivos con la estructura real: **23.712 → 3.910 viajes**
+  (6×), indexando idéntico.
+- **Pruebas** — `tests/test_services/test_el_indexador_no_machaca_el_servidor.py`
+  (11): tope de viajes por carpeta, el diferencial ve archivo nuevo / factura
+  nueva / archivo borrado, tamaño y fecha correctos, y las cuatro rutas del
+  arranque (fresco no recorre, viejo sí, sin índice sí, botón siempre). El
+  tope de viajes falla si se reinyecta el `stat` por archivo (verificado).
+  Suite completa: 12.761 en verde.
+
+
+## Sesión 10-sep-2026 (6) — Naturaleza contradicha, y Gemini con cupo propio
+
+- **`app/services/quality_gate/post_validator.py`** — nuevo
+  `check_no_contradice_la_naturaleza_del_servicio()` (ERROR, check 13). El
+  dictamen radicado decía «EL MEDICAMENTO IOBITRIDOL NO ES UN MEDIO DE
+  CONTRASTE, SINO UN SOLUCIÓN ANTISEPTICA» sobre una glosa que lo objeta
+  llamándolo medio de contraste, y sobre una factura que dice «equivalente a
+  30%P/V de yodo». El check es estrecho a propósito: salta solo cuando el
+  dictamen niega (`NO ES / NO SE TRATA DE / NO CORRESPONDE A / NO CONSTITUYE`)
+  una de las 11 naturalezas de `_NATURALEZAS_QUE_NO_SE_REDEFINEN` **y** esa
+  misma naturaleza está en lo que la entidad mandó. `_sin_tildes()` normaliza
+  los dos lados (en mayúscula sostenida casi nadie pone tildes, y sin eso el
+  caso real se escapaba). Las negaciones jurídicas —«no es extemporánea», «no
+  procede»— no se tocan.
+- **`app/core/config.py`, `app/services/glosa_service.py`, `.env.example`** —
+  `GEMINI_API_KEY_DICTAMEN` opcional: con una segunda llave gratis, los
+  dictámenes usan `self.gemini_dictamen` y el OCR se queda con `self.gemini`.
+  Vacía (lo de hoy) apunta al mismo cliente y no cambia nada.
+- **`app/services/glosa_service.py`** — `_es_falta_de_cuota()` y salida
+  inmediata del bucle de reintentos de Gemini ante un 429 / quota /
+  RESOURCE_EXHAUSTED, como Groq hace desde junio. Antes se quemaban 7 s y dos
+  peticiones más contra un cupo agotado.
+- **Pruebas** — `test_no_le_lleve_la_contraria_al_papel.py` (13) y
+  `test_gemini_con_su_propio_cupo.py` (19). Los 4 dictámenes reales de
+  producción pasan los dos checks nuevos. Suite completa: 12.750 en verde.
+- **Verificado sobre el papel:** el dictamen que se radicó ese día, pasado
+  hoy por el post-validador, queda en score 0 y **no aprobado**, con
+  `[medidas_fabricadas]` y `[naturaleza_contradicha]` nombrando las dos
+  mentiras.
+
+
+## Sesión 10-sep-2026 (5) — CI: reparto por duración medida, cuatro máquinas
+
+Las tres máquinas del reparto por nombre tardaban 2m34 / 3m51 / **4m46**: dos
+terminaban y esperaban a la tercera, y el reloj lo marca la más lenta. El
+reparto era por nombre de archivo (impares/pares) y los archivos no duran lo
+mismo — `tests/test_api/test_preauditoria.py` se lleva 96 s él solo.
+
+- **`scripts/repartir_pruebas.py`** (nuevo) — reparto goloso LPT por duración
+  medida: el archivo más pesado a la máquina más liviana. Determinista
+  (desempate por ruta, y a igual carga gana el grupo de menor número). Los
+  archivos sin medir valen la **mediana**, así que una prueba nueva entra
+  igual y nunca se queda por fuera. Sin tabla de duraciones reparte por
+  cantidad, que es exactamente lo que había antes. Subcomandos: `--grupos/
+  --grupo` (lo que consume el CI), `--resumen` y `--medir junit.xml [...]`
+  para rehacer las mediciones desde los artefactos del propio CI.
+- **`tests/duraciones_pruebas.json`** (nuevo, 60 KB) — 1.071 archivos medidos.
+- **`.github/workflows/ci.yml`** — matriz `grupo: [1, 2, 3, 4]`, nombre
+  «Tests (pytest · grupo N de 4)», y el paso de pruebas pasó del `case` de
+  bash a `mapfile -t OBJETIVO < <(python scripts/repartir_pruebas.py …)`. El
+  agregador `test-ok` no cambia: `needs.test.result` resume la matriz entera,
+  así que agregar o quitar grupos no toca nada más.
+- **Pruebas** — `tests/test_tools/test_repartir_pruebas.py` (19) y
+  `test_el_ci_no_deja_pruebas_afuera.py` reescrito sobre el nuevo reparto
+  (26): cobertura archivo por archivo, sin repetidos, sin grupos vacíos,
+  determinismo, balance ≤1,25×, degradación sin tabla, y avisos de tabla
+  vieja (cobertura ≥50 %, fantasmas ≤20 %).
+- **Medido en el CI de verdad** (PR #700, corrida 34545040058), job completo
+  con instalación incluida: **2m53 / 2m59 / 3m03 / 3m10**, contra los
+  2m34 / 3m51 / **4m46** del reparto por nombre. El *spread* pasó de 2m12 a
+  **17 s**. En local (2 núcleos, `taskset -c 0,1`): 141 / 133 / 127 / 128 s
+  contra 286 s. Suite completa 12.718 pruebas en verde.
+
+
+## Sesión 10-sep-2026 (4) — La cláusula citada sin retoques, y la rúbrica del comparador con dientes
+
+- **`app/services/glosa_service.py`** — `_neutralizar_valores_inventados()`
+  pisaba las cifras de las cláusulas del contrato inyectadas por el propio
+  motor (`_clausulas_contrato`, clave `texto_literal`), porque no venían en
+  la glosa. Resultado radicado: «TRES MIL DOSCIENTOS TREINTA Y CINCO MILLONES
+  CINCUENTA MIL PESOS MCTE (el valor objetado consignado en el expediente)».
+  Ahora `_extras_legitimos` incluye `_texto_clausulas`, `_val_fact_str` y
+  `_val_pact_str`. Y `_RE_PARENTESIS_NEUTRALIZADO` borra el paréntesis entero
+  cuando la cifra sí era inventada, en vez de dejar la frase neutra donde
+  debía ir un número; limpieza de dobles espacios y espacio-antes-de-coma.
+- **`tools/comparar_proveedores_ia.py`** — la rúbrica dejó de ser word
+  matching puro. Nuevos `Veredicto`, `CapturaDeAvisos` (handler sobre el
+  logger `motor_glosas`, nivel WARNING) y `_veredicto_del_motor()`, que leen
+  `score`, `confianza`, `bloqueado_para_radicar`, `motivos_bloqueo` y las 10
+  marcas de `AVISOS_QUE_DESCALIFICAN` (verificadas contra el código del
+  motor, no supuestas). `_correr()` devuelve el veredicto, `_tabla()` marca
+  LIMPIO / CON PEGAS y lista los reproches. Décima comprobación: el letrero
+  rojo de conceptos sin responder.
+- **Pruebas** — `tests/test_services/test_clausula_citada_sin_retoques.py`
+  (10) y 8 casos nuevos en `tests/test_tools/test_comparar_proveedores_ia.py`,
+  incluido uno que falla si alguien renombra una marca del motor y la rúbrica
+  se queda escuchando marcas muertas (verificado reinyectando el defecto).
+  8.470 pruebas de servicios, tools, utils y frontend en verde.
+
+
+## Sesión 10-sep-2026 (3) — `check_medidas_no_fabricadas`: dosis, unidades y números de ítem inventados
+
+Mismo caso (objeción 189801, causal FA0701 del IOBITRIDOL). El dictamen
+radicado afirmaba «EL ÍTEM 13 DE LA FACTURA INDICA LA ADQUISICIÓN DE CINCO
+UNIDADES DE 100 ML CADA UNA, TOTALIZANDO 500 ML» sobre un medicamento de
+50 ML. `check_valores_no_fabricados` no lo veía: solo mira cifras con `$` y
+separador de miles.
+
+- **`app/services/quality_gate/post_validator.py`** — nuevo
+  `check_medidas_no_fabricadas()` (severidad ERROR, check 12 del post-gate).
+  Extrae del dictamen y de la fuente todas las parejas *(número, unidad)*
+  —`_PAT_MEDIDA` con unidades canonizadas (CC≡ML, GR≡G≡GRS, UG≡MCG)—, los
+  `ÍTEM/RENGLÓN/FOLIO n` (`_PAT_ITEM`) y los conteos de envase
+  (`_PAT_CONTEO`), y marca lo que está en el dictamen y no en la fuente.
+  `_ANTES_QUE_NO_ES_MEDIDA` evita leer «ANEXO 3 G» como gramos;
+  `UN`/`UNA`/`UNO` quedan fuera de `_NUMERO_EN_LETRAS` a propósito (en
+  español son artículo, no cuenta) porque un ERROR falso cuesta una
+  regeneración de IA y una escalada a humano.
+- **`post_validar_dictamen()`, `ejecutar_quality_gate()`** — parámetro nuevo
+  `fuentes_adicionales: list[str] | None`.
+- **`app/services/quality_gate_adapter.py`** — pasa `[user_prompt]`, que es la
+  lista fiel de lo que la IA vio (glosa + contexto contractual + texto de los
+  soportes leídos). Así el check solo acusa lo que nadie le entregó.
+- **Pruebas** — `tests/test_services/test_medidas_que_nadie_conto.py` (18),
+  incluida una que corre los 4 dictámenes reales de `tests/benchmark/casos.json`
+  y dos que fallan si alguien desconecta el check del gate (verificado
+  reinyectando el defecto). 8.754 pruebas de servicios y API en verde.
+
+
+## Sesión 10-sep-2026 (2) — Cada causal con su valor, y el panel de soportes que dejó de mentir
+
+Los dos defectos salieron de la objeción real N° 189801 (factura
+HUS0000541440): ocho renglones, siete SO4201 por $55.882.100 y uno FA0701 por
+$103.000.
+
+- **`app/services/multi_codigo.py`** — `valores_por_codigo()` reescrita. Antes
+  abortaba (`{}`) al ver cualquier monto antes del primer código, y en la
+  objeción real ese monto es el VALOR FACTURA del encabezado: el reparto no se
+  intentaba nunca y los dos bloques del dictamen salían con el total global.
+  Ahora acumula **todas** las apariciones de cada código (SO4201 aparece
+  siete veces) atribuyendo el primer monto de cada tramo, y **cuadra la suma
+  contra el `TOTAL OBJETADO` declarado en el propio texto** (±1 peso). Si
+  cuadra, el reparto está probado contra el papel de la entidad; si no, se
+  devuelve `{}` en vez de adivinar. Sin total declarado se conserva la regla
+  estrecha anterior. Helpers `_a_numero()` / `_formatear()` para los formatos
+  colombianos (`$ 6.898.700,00`).
+- **`app/services/catalogo_glosas.py`** — `SOPORTE_QUE_EL_MOTOR_NO_VE` y
+  `soporte_que_el_motor_no_ve()`. SO4201 exige lista de precios pactada,
+  factura de compra y cotización avalada — documentos que no están en el
+  índice de radicación ni en los PDF del análisis. `soportes_que_pide()`
+  devuelve `()` para esos códigos en vez de caer al patrón de la familia SO
+  (historia clínica/epicrisis), que es lo que ponía el panel en verde.
+- **`app/api/routers/analizar.py`** — `_evidencia_de_los_soportes()` agrega
+  `pide_y_no_lo_veo`.
+- **`static/index.html`** — `renderEvidenciaSoportes()` nombra esos documentos
+  en la columna de exigidos y `hayDuda` impide que el panel se pinte en verde.
+- **Pruebas** — `tests/test_services/test_cada_causal_con_su_valor.py` (15) y
+  `tests/test_frontend/test_lo_que_el_motor_no_puede_ver.py` (8). Los 12 casos
+  de `test_gl206_valor_por_codigo.py` siguen pasando.
+
+
+## Sesión 09-sep-2026 (tarde, 8) — `evidencia_soportes`: la mitad que faltaba del panel de análisis
+
+El pedido original («que vean qué van a auditar, o también si es por tarifas
+que aparezca el Excel de la tarifa pactada») tenía dos partes. Se entregó la
+tarifaria en la sesión anterior; esta es la de soportes.
+
+Mismo patrón que `evidencia_tarifa`: los tres datos existían y se
+concatenaban como HTML dentro del dictamen (`_soportes_reales`,
+`_documentos_adjuntos`, `catalogo_glosas.soportes_que_pide`), fuera del
+alcance de la pantalla.
+
+- **`app/models/schemas.py`** — `GlosaResult.evidencia_soportes`.
+- **`app/api/routers/analizar.py`** — `_evidencia_de_los_soportes()` cruza las
+  tres fuentes: lo que la causal exige (Res. 2284), lo que el índice del
+  servidor de radicación reporta, y los PDF de este análisis. Deriva `faltan`
+  con la regla de que **basta uno** de los soportes válidos para la causal.
+  `None` sin número de factura.
+- **`static/index.html`** — `renderEvidenciaSoportes()` en tres columnas, con
+  remate accionable según el caso. Se pinta junto a `renderEvidenciaTarifa`,
+  antes del riesgo y de la recomendación.
+
+**`no_se_pudo_consultar`**: cuando el índice está reconstruyéndose (o revienta),
+`faltan` queda vacío y el panel dice «todavía no se sabe». Es el defecto que
+ya se pagó una vez — expedientes completos reportados como ausentes durante
+una reindexación, con bloqueo de radicación incluido.
+
+### Pruebas (35, todas comprobadas contra el código anterior)
+
+- `tests/test_api/test_la_evidencia_de_los_soportes.py` (18) — las tres
+  fuentes por separado, la regla de «basta uno», y los cuatro estados del
+  índice (con datos / vacío al día / reconstruyéndose / caído).
+- `tests/test_frontend/test_el_auditor_ve_que_soporte_le_falta.py` (17) —
+  ejecuta el pintor con Node contra las tres formas reales.
+
+
+## Sesión 09-sep-2026 (tarde, 7) — `_detectar_pagador_en_texto` no conocía los regímenes especiales
+
+Detectado en la prueba del auditor. Glosa «DISPENSARIO MEDICO · FA0801
+$275.000…» con `eps_dropdown="FAMISANAR EPS"`: `resolver_eps_efectiva`
+devolvió `("FAMISANAR EPS", False, "")` y el dictamen salió con el contrato
+S-13-1-03-1-04958 y la tarifa SOAT UVB −5 % de FAMISANAR sobre una factura de
+sanidad militar.
+
+`_TOKENS_PAGADOR_EN_TEXTO` tenía `DMBUG` y `DISPENSARIO MEDICO BUCARAMANGA`,
+pero no la forma corta ni DIGSA / SANIDAD EJÉRCITO / SANIDAD MILITAR, y no
+tenía la Policía Nacional ni FIDUPREVISORA.
+
+- **`app/services/glosa_ia_prompts.py`** — entradas nuevas en
+  `_TOKENS_PAGADOR_EN_TEXTO`, todas con **el canónico que ya existía**
+  (`DMBUG`, `FOMAG`): devolver uno distinto haría que `get_contrato()` buscara
+  con un nombre que la malla no conoce. En `_RE_EPS_SOLA`, CAJACOPI, SAVIA
+  SALUD, COMFENALCO y SUMIMEDICAL.
+
+### Pruebas (21, con 10 que fallan sin el arreglo)
+
+- `tests/test_services/test_el_dictamen_no_sale_con_el_contrato_de_otra_entidad.py`
+  — el caso exacto, las siete formas de nombrar la sanidad militar, y la
+  comprobación de que tres regímenes distintos resuelven a **tres contratos
+  distintos** y ninguno al de FAMISANAR. Más una clase entera de no-regresión
+  para las EPS del contributivo.
+
+
+## Sesión 09-sep-2026 (tarde, 6) — `_facturado_linea_cups` leía el pactado como facturado
+
+Detectado en la prueba del auditor. Sobre «VALOR FACTURADO $185.000 SUPERIOR AL
+PACTADO $157.250» con `cups="890201"`, `_extraer_valores_glosa` devolvía
+`facturado: 157250.0`. La recomendación resultante fue aceptar $105.350 en vez
+de $133.100 — y se aplicó.
+
+`_facturado_linea_cups` toma `valores[-1]` de la ventana posterior al CUPS,
+correcto para una fila de factura (`CANT VR_UNIT VR_PAC VR_ENT`) e incorrecto
+para prosa etiquetada. La guarda existente (`len(todos_montos) < 2 → 0.0`) no
+lo cubría: aquí hay dos montos.
+
+- **`app/utils/parsers_glosa.py`** — `_las_cifras_vienen_con_nombre(chunk)`
+  detecta las etiquetas que asignan significado a un monto (PACTADO,
+  CONTRATADO, RECONOCIDO, OBJETADO, GLOSADO, ACEPTA(DO), TARIFA
+  PACTADA/CONTRATADA/VIGENTE, DIFERENCIA). Cuando aparecen,
+  `_facturado_linea_cups` devuelve `0.0` y `_extraer_valores_glosa` cae a
+  `patrones_fact`, que lee por etiqueta. La regla estricta del CUPS (incidente
+  27-abr-2026) queda intacta para columnas mudas. Se añadió también
+  `\bFACTUR(?:Ó|O)\b` a `patrones_fact` («SE FACTURÓ $90.000»).
+
+### Pruebas (20, con 7 que fallan sin el arreglo)
+
+- `tests/test_services/test_no_confundir_lo_facturado_con_lo_pactado.py` —
+  el caso exacto del auditor, cuatro variantes de redacción, y la verificación
+  de que las filas de factura no se marcan como prosa. Las 8 de
+  `test_parser_facturado_cups.py` (incidente de abril) siguen pasando.
+
+
+## Sesión 09-sep-2026 (tarde, 5) — La evidencia de la tarifa, como dato y no como texto
+
+Pedido del área: al analizar una glosa de TARIFAS, ver el renglón del catálogo
+pactado y las cifras, para poder auditarlo. El cruce contra las 19.051 filas de
+`tarifas_contratadas` ya existía (`_pre_lookup_tarifa` → `evaluar_glosa_tarifa`),
+pero su salida se **prepend-eaba como HTML al `dictamen`**: no renderizable como
+tabla, y contaminando el escrito radicable.
+
+- **`app/models/schemas.py`** — `GlosaResult.evidencia_tarifa: Optional[dict]`.
+- **`app/api/routers/analizar.py`** — `_evidencia_de_la_tarifa(info_tarifa)`
+  estructura la fila del catálogo (CUPS, `codigo_ips`, descripción,
+  `valor_pactado`, `tipo_tarifa`/`factor_ajuste`, modalidad, contrato, vigencia
+  y `fuente_archivo`) más las cifras del caso. **La diferencia solo se calcula
+  con las dos cifras presentes** — en este motor `0` significa «no se pudo
+  leer», y restar contra él produciría un sobrecosto ficticio del tamaño de la
+  tarifa; los ceros se entregan como `None` y se enumeran en `no_se_pudo_leer`.
+  Devuelve `None` cuando no hay fila que mostrar. Se asigna al resultado tras
+  `service.analizar`.
+- **`static/index.html`** — `renderEvidenciaTarifa()` pinta las tres cifras, la
+  diferencia explicada en castellano (tres desenlaces: por encima, exacta, por
+  debajo), el aviso de homologación cuando `aplicada`, y un `<details>` con el
+  renglón del contrato. Se invoca **antes** de `renderRiesgoRatificacion` y
+  `renderAccionIA`: leído después del veredicto, nadie revisa la evidencia.
+
+### Pruebas (38, todas comprobadas contra el código anterior)
+
+- `tests/test_api/test_la_evidencia_de_la_tarifa.py` (21) — incluye los casos
+  de cifra ausente, diferencia cero legítima vs. incalculable, y homologación.
+- `tests/test_frontend/test_el_auditor_ve_la_tarifa_pactada.py` (17) — ejecuta
+  el pintor con Node contra las formas reales; comprueba sobre el texto plano
+  que no aparezca `$0` donde falta el dato, y que el orden en pantalla ponga la
+  evidencia antes del veredicto.
+
+
+## Sesión 09-sep-2026 (tarde, 4) — La Confianza se guarda; el panel dejó de confundir dos métricas
+
+El diagnóstico corrió contra la base real (397 glosas) y devolvió
+«Confianza promedio por modelo: 77%» — mientras el auditor ve 51% al pie de
+sus dictámenes. Los dos números eran ciertos y medían cosas distintas:
+
+- `historial.score` (77%) = `_calcular_score()`, fórmula fija por tipo de
+  glosa (99 extemporánea / 92 ratificación / 90 urgencia / 75 tarifa / 85
+  resto, +5 con PDF). No lee el escrito.
+- La Confianza (51%) = `confidence_scorer.calcular_confianza()`, siete
+  factores ponderados — **y no se persistía en ninguna parte**.
+
+Con lo cual la pregunta que motivó el diagnóstico («¿qué modelo de IA da
+mejor Confianza?») era incontestable, no por falta de volumen sino porque el
+número nunca se escribía.
+
+### Persistencia de la Confianza
+
+- **`app/models/db.py`** — `GlosaRecord.confianza_score` (Float, 0-100 para
+  que se lea igual que en pantalla) y `confianza_nivel` (String(10)). Sin
+  default: las 397 filas previas quedan en NULL, que es la verdad.
+- **`app/main.py`** — migración en caliente (`ADD COLUMN` para ambas), en el
+  patrón de las demás de `historial`.
+- **`app/repositories/glosa_repository.py`** — `crear()` las acepta.
+- **`app/api/routers/analizar.py`** — `_confianza_para_guardar(resultado)`
+  convierte `{score: 0.51}` → `(51.0, "medio")` y devuelve `(None, None)`
+  ante cualquier forma inesperada: **nunca 0**, que hundiría el promedio del
+  modelo sin explicación. Se escribe en las dos ramas (crear y re-analizar);
+  al re-analizar solo pisa si este análisis sí la calculó.
+
+### El panel deja de llamar Confianza a lo que no lo es
+
+- **`app/api/routers/diagnostico_calidad.py`** — `probabilidad_exito_por_modelo`
+  (la fórmula vieja, con su nombre) y `confianza_por_modelo` como objeto con
+  `glosas_con_confianza_guardada`, `detalle` (promedio + peor + mejor por
+  modelo) y `diagnostico`.
+- **`static/index.html`** — `_diagTabla()` como helper compartido. «Confianza
+  real por modelo» va **primero**; «Probabilidad de éxito (fórmula antigua)»
+  después, con la fórmula escrita y la advertencia de que no sirve para
+  comparar modelos. Sin datos aún, el recuadro dice qué hacer en vez de
+  mostrar un 0% que se leería como «el motor saca cero».
+
+### `TypeError` real en la consola del auditor
+
+`sinac-ux.js:216 Cannot read properties of undefined (reading 'toLowerCase')`,
+dos veces al entrar al portal: el gestor de contraseñas del navegador emite
+eventos `keydown` sin `e.key` al autocompletar (uno por campo). No tumbaba la
+página pero apagaba todos los atajos en ese evento.
+
+- **`static/sinac-ux.js`** — `const tecla = typeof e.key === 'string' ?
+  e.key.toLowerCase() : ''` con salida temprana; las dos llamadas (⌘K y el
+  `switch`) usan la variable. Las comparaciones `e.key === 'Escape'` se dejan:
+  con `undefined` dan `false`, no revientan.
+
+### Pruebas (33, todas comprobadas contra el código anterior)
+
+- `tests/test_api/test_la_confianza_se_guarda.py` (19) — conversión, los seis
+  casos que deben quedar en blanco, las columnas, la migración y las dos ramas
+  de guardado.
+- `tests/test_frontend/test_no_se_confunde_la_confianza_con_la_formula_vieja.py`
+  (9) — ejecuta el panel con Node contra la respuesta real de hoy (0 con
+  Confianza) y contra una futura con dos modelos. Compara sobre el **texto
+  plano**, no el HTML: buscar «0%» en el marcado encuentra `width:100%`.
+- `tests/test_frontend/test_el_autocompletado_no_revienta_los_atajos.py` (5) —
+  dispara el evento sin `key` contra el manejador real.
+
+
+## Sesión 09-sep-2026 (tarde, 3) — El diagnóstico en pantalla, y dos afirmaciones sin respaldo
+
+Las tres del mismo tipo: el motor decía algo que no le constaba.
+
+### 1. El diagnóstico de calidad, dentro del motor
+
+`GET /admin/diagnostico-calidad` se publicó por la mañana y resultó
+inalcanzable: escrita en la barra del navegador, la ruta responde
+`{"detail":"Token de autenticación requerido"}` — correctamente, porque el
+navegador no manda el Bearer. La ruta existía y nadie podía usarla.
+
+- **`static/index.html`** — panel `#admin-diagnostico-card` en la pantalla de
+  Usuarios, visible solo con rol `SUPER_ADMIN` (nace con `display:none` y lo
+  destapa `loadUsuarios()`, igual que los otros dos paneles de administrador).
+  `cargarDiagnosticoCalidad()` pide la ruta con `authH()` y `_diagPintar()`
+  la renderiza en español —cada cifra con la frase que dice qué significa—
+  en vez del JSON crudo. Falla visible en pantalla tanto por red caída como
+  por respuesta de error (`r.ok`), nunca solo en consola.
+
+### 2. La ratificación no afirma una respuesta previa que no consta
+
+`TEXTO_RATIFICADA` abre con «SE MANTIENE LA RESPUESTA DADA EN TRÁMITE DE LA
+GLOSA INICIAL». En el caso 4 de la prueba salió sobre una factura sin
+ninguna respuesta anterior en el historial.
+
+- **`app/services/glosa_service.py`** — `_hay_respuesta_inicial_registrada()`
+  consulta `historial` por número de factura y devuelve `True` / `False` /
+  `None`. `None` («no se sabe»: factura ausente del historial, sin número, o
+  base no disponible) **no** dispara nada, igual que el aviso de soportes con
+  el índice a medio construir. Solo `False` agrega el aviso `⛔ NO RADICAR
+  TODAVÍA: NO HAY RESPUESTA INICIAL REGISTRADA`, y la marca entra en
+  `_MARCAS_DE_BLOQUEO` para que `bloqueado_para_radicar` lo impida — un
+  hallazgo grave bloquea, no aconseja. La propia ratificación no se cuenta a
+  sí misma como la respuesta que mantiene.
+
+### 3. No se le atribuye a la IA lo que la IA no hizo
+
+Con `modelo_ia = "texto_fijo"` la IA nunca corrió y `accion_ia` sale de
+`_mapa_accion` (Python), pero el recuadro decía «💡 La IA recomienda
+DEFENDER 100%»: una segunda opinión inexistente, con autoridad prestada.
+
+- **`static/index.html`** — `renderAccionIA()` deriva la atribución de
+  `d.modelo_ia`: «📋 Regla fija del área» para `texto_fijo`, `plantilla`,
+  `abstencion` y `directo_auditor`; «💡 La IA recomienda» solo cuando la IA
+  analizó. Las cuatro frases del panel también salen de esa variable.
+
+### 4. Un CUM no se rotula CUPS en la ficha del prompt
+
+La regla 4 del system prompt ya prohibía escribir «CUPS» sobre un CUM. Pero
+el BLOQUE 1 —declarado AUTORITATIVO— rotulaba `• CUPS : 20123-1` y remataba
+con «USA ESTE CUPS». Entre una regla general y un dato concreto con una orden
+al lado, gana el dato: salió «el código homologado del CUPS facturado» sobre
+acetaminofén.
+
+- **`app/services/glosa_ia_prompts.py`** — `_es_codigo_cum()` (forma
+  `\d{4,9}-\d{1,3}`, la misma de `citation_verifier._FORMA_CUM`, duplicada
+  adrede porque este módulo arma el prompt y no puede depender del que revisa
+  el resultado). La fila usa la etiqueta real y, con un CUM, `_nota_cups`
+  prohíbe explícitamente «CUPS X», «el CUPS facturado» y «código homologado
+  del CUPS», más el Manual Tarifario SOAT (no rige precios de medicamentos).
+  Un CUPS con anexo (`39147B-18`) sigue siendo CUPS.
+
+### 5. Una corrección automática ya no deja una cita rota
+
+Salió publicado «…LEY 1438 DE 2011 ART. EL DECRETO 780…». Perseguir cuál de
+las decenas de redes cortó mal es interminable; se valida el resultado.
+
+- **`app/services/glosa_service.py`** — `_quitar_articulo_huerfano()` exige
+  las dos orillas: a la izquierda el final de una cita completa (`(?<=\d)`), a
+  la derecha el arranque de otra norma (`EL|DEL|LA|…` + `DECRETO|LEY|
+  RESOLUCIÓN|…`). Corre después de todas las redes que reescriben citas y
+  registra la corrección en `_correcciones` — el artículo perdido puede
+  hacerle falta al gestor. La prosa vaga pero correcta («el artículo del
+  decreto») no la dispara.
+
+### 6. El riesgo de ratificación no contradice al sello de bloqueo
+
+Salía «riesgo BAJO — alta probabilidad de levantamiento» junto a «⛔ NO
+RADICAR». Ambos los calcula el motor.
+
+- **`app/services/riesgo_ratificacion.py`** — `elevar_por_bloqueo(riesgo,
+  motivos)`: con bloqueo, piso en 61 (ALTO), color/icono/etiqueta coherentes y
+  cada motivo añadido a `factores`. No muta el dict original y sin bloqueo
+  devuelve el mismo objeto — `calcular_riesgo` sigue mandando.
+- **`app/services/glosa_service.py`** — se aplica justo después de calcular
+  `_motivos_bloqueo`, antes de armar el `GlosaResult`.
+
+No se tocó «DEFENDER 100%» junto a «riesgo ALTO»: no es contradicción — uno
+dice qué responde el hospital, el otro qué se espera de la entidad.
+
+### Pruebas (75, todas comprobadas contra el código anterior)
+
+- `tests/test_frontend/test_el_diagnostico_de_calidad_se_ve_en_pantalla.py` (4)
+- `tests/test_frontend/test_el_diagnostico_pinta_los_numeros_de_verdad.py` (11),
+  que EJECUTA el pintor con Node contra la forma real de la respuesta: las
+  otras leen el HTML como texto y no verían un «undefined» en pantalla.
+- `tests/test_frontend/test_no_dice_que_la_ia_recomienda_si_la_ia_no_corrio.py` (5)
+- `tests/test_services/test_no_se_mantiene_una_respuesta_que_no_existe.py` (15),
+  con SQLite en memoria, los tres desenlaces del helper y tres de extremo a
+  extremo por `GlosaService.analizar` (probadas contra el cableado desactivado).
+- `tests/test_services/test_un_medicamento_no_se_llama_cups.py` (17)
+- `tests/test_services/test_una_correccion_no_puede_dejar_una_cita_rota.py` (14)
+- `tests/test_services/test_el_riesgo_no_contradice_al_sello.py` (9)
+
+## Sesión 09-sep-2026 (tarde, 2) — `GET /admin/diagnostico-calidad`
+
+Los números detrás de la confianza baja solo se ven en la base real del
+hospital. Pedirle al auditor que corriera un script por consola era pasarle
+trabajo manual; esto lo vuelve un enlace que abre y copia.
+
+- **`app/api/routers/diagnostico_calidad.py`** (nuevo) — solo lectura, solo
+  SUPER_ADMIN. Devuelve: % de glosas con EPS genérica y el detalle de las
+  que sí tienen nombre; filas en `tarifas_contratadas` (con el diagnóstico
+  escrito cuando está vacía); cobertura de `clausulas_contrato`; % de glosas
+  con veredicto final de la EPS —de ahí se alimentan el precedente interno y
+  `few_shot_gold`, y por debajo del 30% lo dice explícitamente—; confianza
+  promedio **por `modelo_ia`** (la comparación Groq vs. Claude con datos
+  propios); y costo real por proveedor leído de `ai_calls`, con proyección
+  mensual al volumen actual.
+
+Complementa `scripts/diagnostico_calidad_ia.py` (misma información por
+consola, para quien tenga acceso al servidor).
+
+9 pruebas nuevas. Verificado contra un servidor real con datos sembrados.
+
+
+## Sesión 09-sep-2026 (tarde) — El desplegable de EPS no puede depender de tener contrato
+
+SURA, SALUD TOTAL, EMSSANAR, SAVIA y MUTUAL SER —entidades reales, con bot de
+portal propio y lógica propia en el resto del motor desde hace meses—
+nunca aparecían en «EPS / Entidad Pagadora» del botón Analizar: el
+desplegable se llenaba solo con `GET /contratos/`, o sea con las EPS que
+tienen `ContratoRecord`. El auditor solo podía elegir «OTRA / SIN DEFINIR»,
+y todo dictamen de esas cinco entidades salía genérico.
+
+- **`app/services/catalogo_eps.py`** (nuevo) — el catálogo fijo de entidades
+  reales, y `eps_seleccionables()` para unir varias fuentes sin repetidos.
+  Cada entidad agregada ya estaba en uso en otra parte del motor (bot de
+  portal, rama de lógica de negocio); no se inventó ninguna.
+- **`GET /contratos/eps-seleccionables`** — une tres fuentes: el catálogo
+  fijo, las EPS con `ContratoRecord`, y las que ya aparecen en
+  `GlosaRecord.eps` sin tenerlo. `/eps-sin-contrato` (ya existía) no bastaba
+  sola: solo lista EPS que YA están en el historial, y una EPS que nunca se
+  pudo seleccionar tampoco pudo quedar guardada con su nombre real — un
+  candado que se cierra solo.
+- **`loadContratos()`** — el `<select id="eps-sel">` del botón Analizar ahora
+  se llena también desde la ruta nueva. La grilla de la pantalla Contratos
+  sigue mostrando solo contratos reales (no se infla con entidades sin
+  contrato). El fallo de esa llamada avisa con `avisarNoCargo`, no se traga
+  en la consola (regla del `MASTER_IMPROVEMENT_PLAN.md`, 1.3).
+- **`extractor_factura.py`** — su lista propia de EPS conocidas (que se había
+  quedado atrás, sin MUTUAL SER/EMSSANAR/SAVIA) ahora importa del catálogo
+  nuevo: una sola fuente, no dos copias que se desincronizan.
+- **`scripts/diagnostico_calidad_ia.py`** (nuevo) — reporte de solo lectura
+  para correr en el servidor del hospital: EPS genéricas vs. con nombre,
+  filas en `tarifas_contratadas` (tarifa pactada por CUPS), cobertura de
+  `clausulas_contrato`, qué fracción de las glosas tiene ya el veredicto
+  final de la EPS registrado (de ahí se alimentan el precedente interno y el
+  banco de argumentos ganadores), el promedio de confianza real por
+  `modelo_ia`, y el **costo real** de Anthropic leído de `ai_calls` —esa
+  tabla ya existe y ya calcula el costo en dólares por llamada; no hay que
+  estimarlo, solo leerlo.
+
+39 pruebas nuevas. Comprobado en navegador: con la base vacía, las cinco
+entidades ya aparecen en el desplegable. El script de diagnóstico se probó
+con datos sembrados (65 glosas, dos modelos, EPS mixtas) y se limpiaron
+después.
+
+
+## Sesión 09-sep-2026 — Todo 401 va al manejador de sesión vencida
+
+El auditor abrió el motor a las 8:15 con la sesión de la noche anterior (el
+token dura 8 h) y en Usuarios le salió el `detail` crudo de FastAPI:
+«Error · Credenciales inválidas o token expirado».
+
+- **El envoltorio global de `fetch`** —el que ya existía para los 403— atrapa
+  ahora también el **401** y llama a `manejarSesionExpirada()`, que ya decía
+  «Tu sesión venció — vuelve a iniciar sesión» y devuelve al login
+  conservando el formulario. Va ahí porque es el único punto por el que pasan
+  las 173 llamadas: arreglarlo sitio por sitio dejaría el siguiente afuera.
+- **`/token` queda excluido**: el login contesta 401 con la contraseña mala y
+  eso no es una sesión vencida; su pantalla ya lo explica. Se compara la ruta
+  sin los parámetros.
+- `manejarSesionExpirada()` ya traía sus dos guardas y se conservan: no avisa
+  si no hay token guardado, y avisa **una sola vez** aunque varios sondeos de
+  fondo reciban 401 a la vez.
+
+8 pruebas nuevas. Comprobado en navegador con las rutas interceptadas: un 401
+en `/usuarios/`, `/2fa/estado` y `/notificaciones/badge` avisa una vez cada
+uno; en `/token`, ninguna.
+
+
+## Sesión 08-sep-2026 (noche, 4) — Lo que destapó la segunda corrida
+
+Los cinco casos, vueltos a correr tras los arreglos. Lo anterior quedó bien;
+salieron cuatro cosas nuevas.
+
+- **Un hallazgo de severidad ALTA bloquea.** `_bloqueos_para_radicar()` ahora
+  recibe `verificacion_citas`: una cita ALTA es bloqueo aunque no haya dejado
+  marca en el texto. En la pantalla, el pie del recuadro deja de decir «solo
+  orientativo» cuando hay graves. Caso 2: el verificador marcó
+  AFIRMACION_SIN_SOPORTE en ALTA y el dictamen salió sin sello verde pero sin
+  bloquear.
+- **`_cifra_del_escrito_no_es_la_de_la_glosa()`** — caso 1: la glosa objetaba
+  $19.500 y el texto radicable decía «POR UN VALOR OBJETADO DE $ 19.». Compara
+  solo las cifras que el escrito PRESENTA como valor objetado (topes, UVB y
+  valores de contrato tienen sus propias redes) con tolerancia del 1 %.
+  Bloquea.
+- **`_RE_NORMA_DEL_VACIO_TARIFARIO`** — la contradicción con la ficha, en otra
+  forma: invocar el art. 87 del Decreto 2423/1996 (servicios SIN tarifa
+  asignada) teniendo pacto. Sin pacto esa norma es legítima y no se marca.
+- **Telemetría**: `float(re.sub(r"[^\d.]", ...))` leía el punto de miles como
+  decimal — «$ 19.500» → 19.5 — y con dos puntos lanzaba `ValueError` y caía al
+  `except` con 0.0. Toda glosa ≥ $1M iba al bucket «<100K». Ahora usa
+  `parse_valor_cop`, que existe justo para esto.
+- **`_MARCAS_DE_BLOQUEO`** += «AFIRMA SIN PROBAR» (el escrito enumera los
+  soportes con los que se radicó sin señalar un folio).
+
+32 pruebas nuevas + 4 de pantalla. Comprobado en navegador: con ALTA, sello
+rojo y pie «no es opcional»; con MEDIA, sello verde y pie orientativo.
+
+
+## Sesión 08-sep-2026 (noche, 3) — El escrito no puede contradecir la ficha del motor
+
+Caso 1 de la prueba del botón Analizar (TA0701, COOSALUD). El motor tiene el
+contrato cargado y lo imprime en el recuadro del dictamen; la argumentación del
+mismo documento decía «EL VALOR LIQUIDADO COINCIDE CON LA TARIFA SOAT PLENO» y
+«COOSALUD NO HA APORTADO ELEMENTOS DE PRUEBA QUE DEMUESTREN LA EXISTENCIA DE
+UNA TARIFA PACTADA DISTINTA O INFERIOR».
+
+- **`_contradice_la_ficha_contractual(argumento, ficha)`** — cruza el texto del
+  argumento contra la ficha de `get_contrato`. Detecta tres cosas: decir «SOAT
+  PLENO» con descuento pactado, negar el contrato que el motor tiene, y
+  exigirle a la entidad probar una tarifa pactada que el hospital ya tiene.
+  Devuelve las frases con ambos valores nombrados, para que el gestor lea qué
+  contradice a qué.
+- **`_hay_tarifa_pactada_de_verdad(ficha)`** — las tres puertas que evitan el
+  falso positivo: sin contrato, con `_vigencia_vencida` o con
+  `_tarifa_indeterminada` no se marca, porque ahí decir «SOAT pleno» es
+  correcto. Y un pacto A SOAT pleno (factor 1.0) tampoco contradice.
+- **Bloquea, no avisa.** Nueva marca en `_MARCAS_DE_BLOQUEO`, así que el sello
+  sale rojo por la vía de la PR anterior. El aviso de `[PLATA-INVENTADA]` ya
+  existía y solo avisaba: el caso 1 salió sellado en verde encima de la
+  contradicción.
+- **No reescribe el argumento.** Redactarle la defensa jurídica al modelo es
+  peor que marcarlo.
+
+La red anterior (`_vigencia_vencida`) solo cubría el contrato vencido; con uno
+vigente nadie cruzaba el texto contra la ficha.
+
+28 pruebas nuevas, incluido el párrafo del caso real palabra por palabra.
+
+
+## Sesión 08-sep-2026 (noche, 2) — Cuatro señales del dictamen que se contradecían
+
+Prueba de cinco casos desde `/analizar` (TA0701, SO3401, CL0101, FA1605,
+CO4601). La IA no fallaba de fondo; fallaba lo que el motor decía de sí mismo.
+
+- **`GlosaResult.bloqueado_para_radicar` + `motivos_bloqueo`** — el motor ya
+  escribía «⛔ NO RADICAR TODAVÍA» en el texto pero no se lo decía a la
+  pantalla, que estampaba «✓ VALIDADO POR QUALITY GATE» encima.
+  `_bloqueos_para_radicar()` lee las marcas que el propio motor deja
+  (falta de soporte de la causal, entidad sin identificar, afirmar contenido
+  de documentos no aportados). En `renderResult`, si viene bloqueado el sello
+  es rojo (`.qg-bloqueado`, «⛔ NO LISTO PARA RADICAR») con los motivos en el
+  `title`; el verde solo cuando no. Respuestas sin el campo (caminos de
+  salida temprana, historial viejo) se comportan como antes.
+- **`_neutralizar_eps_generica_en_dictamen()`** — con la EPS en «OTRA / SIN
+  DEFINIR», el escrito radicable decía «INTERPUESTA POR OTRA / SIN DEFINIR» y
+  «SE SOLICITA A OTRA / SIN DEFINIR PRECISAR». Se sustituye por «LA ENTIDAD
+  RESPONSABLE DE PAGO» **solo la forma suelta**: la del aviso al gestor
+  («quedó como «OTRA / SIN DEFINIR»») se conserva. `_parrafo_cobertura_soat`
+  deja de usar el marcador como nombre. En los dos impresos (`imprimirDictamen`
+  e `imprimirLoteConsolidado`) el marcador sale como «ENTIDAD PAGADORA SIN
+  IDENTIFICAR».
+- **`_paciente_honesto()`** — el prompt daba por defecto «PACIENTE
+  IDENTIFICADO EN EXPEDIENTE» y la cabecera lo mostraba sobre facturas sin
+  expediente. Ahora el prompt, `dictamen_directo` y el post-proceso dicen
+  «PACIENTE NO IDENTIFICADO EN LOS SOPORTES» cuando no hay nombre.
+- **`_avisos_de_soportes_no_leidos()`** — los avisos «no se adjuntó ningún
+  soporte» y «sí se adjuntaron, pero ninguno de ese tipo» salían juntos con
+  cero PDF: el segundo se calculaba contra un texto vacío y todo le parecía
+  faltante. Ahora la decisión se toma una vez: sin soportes va el de cero; con
+  soportes, la revisión por tipo.
+
+63 pruebas nuevas (51 de servicio, 10 de pantalla, 2 actualizadas). Chequeo
+en navegador de `renderResult` con resultado simulado en los tres estados.
+
+
+## Sesión 08-sep-2026 (noche) — Los soportes de mesa van a disco, en flujo
+
+El auditor reportó que sus escaneos pesan **25–40 MB**. El tope era de 15 MB
+—un número escogido sin dato— y los dejaba a todos afuera. Pero subir el
+número a secas habría tumbado el motor.
+
+### Lo que había mal, y no era el tope
+
+- El archivo se guardaba como base64 en SQLite: +33% de tamaño.
+- `soportes_subidos()` hacía `query(SoporteMesaRecord).all()`, así que
+  SQLAlchemy traía **todas** las columnas, `contenido_b64` incluida. Listar
+  diez soportes de 40 MB eran ~500 MB de texto en memoria.
+- `docker-compose.yml` fija `mem_limit: 640m` y su propio comentario
+  documenta que el OOM killer ya mató procesos al azar antes.
+
+### Cómo queda
+
+- **`guardar_soporte_en_disco()`** — escribe en pedazos de 1 MB. La memoria
+  usada no depende del tamaño del archivo. El tope se comprueba **mientras**
+  se escribe: 500 MB se cortan a los 50, no se sostienen para después
+  rechazarlos. Lo escrito a medias se borra.
+- **`carpeta_de_soportes()`** — deriva de `SOPORTES_ROOT`, así que en el
+  hospital cae en `/data/soportes_mesa`: el volumen persistente, junto a la
+  base. El motor se autoactualiza cada 5 minutos; fuera del volumen, la
+  evidencia de una audiencia duraría minutos.
+- **Nombre en disco propio** (`AAAAMM/<uuid>.<ext>`) — el nombre que pone el
+  usuario puede traer `../` y escribir fuera de la carpeta.
+- **`sha256`** por soporte — un archivo alterado no sirve de evidencia.
+- **`soportes_subidos()`** pide solo las columnas que muestra.
+- **Descarga con `FileResponse`** — por pedazos, no entera en memoria.
+- **`MAX_BYTES_SOPORTE = 50 MB`**, y el mismo tope en el frontend.
+- Aviso en pantalla cuando el archivo pasa de 8 MB: «puede tardar, no cierre
+  la ventana». Sin eso, el auditor cree que se colgó y le da otra vez.
+
+### Compatibilidad
+
+`contenido_b64` pasa a ser opcional y se sigue leyendo: los soportes subidos
+esta tarde, antes del cambio, se bajan igual. Migración en `app/main.py` para
+`ruta_relativa` y `sha256`.
+
+15 pruebas nuevas, incluidas: que un escaneo de 30 MB entra, que el
+contenido NO queda en la base, que listar no lee los archivos, que lo
+rechazado no deja basura en disco, que un nombre con `../` no escribe fuera
+de la carpeta, y que la carpeta cae en el volumen persistente.
+
+
+## Sesión 08-sep-2026 — Suite en cero fallas, gates de verdad y subida de soportes
+
+### La suite ya no arrastra doce fallas
+
+- **`office_tools.modulos_libreoffice_faltantes()` / `libreoffice_puede_convertir()`** —
+  la causa real de las doce fallas: `libreoffice-core` instalado sin Writer,
+  Calc ni Draw. `hay_libreoffice()` solo miraba el ejecutable, así que
+  `soffice` «existía» y la conversión moría con «source file could not be
+  loaded» — un mensaje que manda a buscar un archivo dañado que no existe.
+  Ahora `a_pdf()` comprueba el módulo del tipo de archivo ANTES de intentar y
+  nombra el paquete a instalar.
+- **`scripts/preparar_entorno_pruebas.sh`** — instala LibreOffice completo y
+  `extract-msg` (con `--no-deps`: su dependencia `red-black-tree-mod` ya no
+  compila, y solo hace falta para re-escribir `.msg`, no para leerlos). Lo usa
+  el CI y sirve igual en un contenedor de desarrollo.
+- **`tests/test_tools/_entorno.py`** — en un PC sin las herramientas las
+  pruebas se saltan diciendo qué falta; en el CI,
+  `EXIGIR_HERRAMIENTAS_DE_PRUEBA=1` hace que la ausencia reviente al importar.
+  Un `skipif` ahí dejaría el CI verde con doce pruebas saltadas.
+
+### Gates que de verdad bloquean
+
+- **`scripts/revisar_vulnerabilidades.py`** — el paso de seguridad terminaba
+  en `|| true`: encontraba 22 vulnerabilidades y decía que todo estaba bien.
+  Ahora falla ante cualquier vulnerabilidad **nueva**; las conocidas están en
+  `seguridad/vulnerabilidades_conocidas.txt`, a la vista. Poner el gate en
+  cero de una vez dejaría el CI rojo permanentemente y bloquearía los propios
+  arreglos.
+- **Job `CI OK`** — una sola casilla que exige los tres pasos, para que el día
+  que se agregue un cuarto no quede fuera del gate.
+- **`.github/rulesets/motor-glosas-protegida.json`** — la protección lista
+  para importar. Aplicarla requiere permisos de dueño del repositorio.
+
+### El indexador ya no puede pintar en blanco
+
+- **`app/services/soportes_contrato.py`** — modelos Pydantic
+  (`SoporteDeFactura`, `RespuestaSoportes`) y `leer_soportes()`, el único
+  camino que deben usar las pantallas. Cinco estados explícitos:
+  `CON_SOPORTES`, `SIN_SOPORTES`, `INDEXANDO`, `SIN_INDICE` y
+  `DATOS_INVALIDOS`. Un registro malo se descarta y se **cuenta**; no tumba a
+  los buenos ni se cuela como fila vacía. Nunca lanza: un índice caído es un
+  estado que se pinta, no una excepción que tumba la mesa.
+- **`mesaPintarSoportes()`** en el frontend — una sola función pinta los cinco
+  estados. Los errores en rojo (`.mesa-sop-err`), lo que aún no se sabe en
+  ámbar (`.mesa-sop-duda`). «Dice que hay 3 y no se pudo leer ninguno» ya no
+  es una caja vacía.
+
+### Subir soportes en la mesa
+
+- **`SoporteMesaRecord`** — guardado en la base y no en el share: el índice
+  del hospital se reconstruye cada tantas horas y un archivo puesto a mano
+  desaparecería. Por factura, no por renglón.
+- **`validar_soporte()`** — peso (15 MB), tipo (PDF e imágenes) y **firma
+  real** del archivo: el `content-type` lo manda el navegador y un ejecutable
+  renombrado a `.pdf` llega diciendo «application/pdf».
+- **Cuatro rutas** bajo `/conciliaciones/mesa/{id}/soportes-subidos`. Una mesa
+  cerrada devuelve 409. La descarga filtra por mesa —cambiar el número en la
+  dirección no abre los soportes de otra audiencia— y sanea el nombre para
+  que no inyecte cabeceras.
+- **Frontend** — el peso se comprueba antes de mandar, el botón se bloquea
+  mientras sube (un doble clic no sube dos veces) y se desbloquea en
+  `finally`, con spinner que respeta `prefers-reduced-motion`.
+
+93 pruebas nuevas.
+
+
+## Sesión 07-sep-2026 (noche, 2) — La mesa muestra por qué se glosó y con qué refutar
+
+La tabla cortaba el motivo de la glosa a media línea y no decía si la factura
+tenía soportes. Con la EPS al frente, eso obligaba a abrir el Excel aparte.
+
+- **`glosa_del_motor()`** (`mesa_conciliacion.py`) — enlaza el renglón con la
+  glosa del historial por factura **y** código. Solo por factura traería la
+  primera de doce y se mostraría el dictamen de otra. Se guarda en
+  `MesaLineaRecord.glosa_id` al abrir la mesa (migración en `app/main.py`).
+- **`detalle_linea()`** — devuelve el dictamen del motor, los soportes y los
+  comentarios del equipo. Cuando la glosa no está en el motor (vino solo en el
+  archivo de la EPS) lo dice explícitamente en vez de responder vacío.
+- **`_soportes_de()`** — **tres** estados, no dos: `CON_SOPORTES`,
+  `SIN_SOPORTES` y `INDEXANDO`/`SIN_INDICE`. Decir «no tiene» mientras el
+  índice se construye induce a aceptar una glosa soportada.
+- **`soportes_de_la_mesa()`** — consulta por factura, no por renglón: doce
+  glosas de la misma factura comparten soportes y recorrer el índice doce
+  veces daría la misma respuesta.
+- **Pantalla** (`static/index.html`) — flecha que despliega el motivo completo
+  con `white-space:pre-wrap` (+ `title` para verlo al pasar el mouse), columna
+  de soportes con insignia, botón «Gestionar» que abre un cajón lateral con
+  cuatro secciones, y limpieza de la tabla (renglones alternados, hover,
+  `tabular-nums`).
+- **`.mesa-drawer[hidden]{display:none}`** — sin esta regla el `display:flex`
+  ganaba sobre `hidden` y el fondo invisible del cajón se comía todos los
+  clics de la página.
+
+Corregido en el camino:
+
+- `lookup()` del indexador devuelve **diccionarios**, no objetos: se leían con
+  `getattr` y el cajón mostraba «3 soportes» con tres nombres en blanco. Va
+  con prueba que falla contra el código anterior.
+- El ayudante `_funcion()` de `test_mesa_conciliacion_pantalla.py` cortaba el
+  cuerpo a 2.600 caracteres: agregarle una línea a la función dejaba el resto
+  fuera y las pruebas de «esto no aparece» (`toLocaleString`) pasaban sin
+  haber mirado. Ahora corta en la función siguiente.
+
+30 pruebas nuevas (11 de API, 18 de pantalla, 1 de regresión de soportes).
+
+
+## Sesión 07-sep-2026 (noche) — La mesa de conciliación vive en el motor
+
+El acta se arma, se guarda y se trabaja en pantalla; el Excel sale al final.
+
+- **`MesaConciliacionRecord` + `MesaLineaRecord`** — el acta en curso y sus
+  renglones. Tres dueños por renglón que no se mezclan: lo que trajo la EPS
+  (solo lectura), lo que decide la mesa y lo contable.
+- **`app/services/mesa_conciliacion.py`** — `abrir()`, `guardar_linea()`,
+  `resumen()`, `cerrar()`, `reabrir()` y `a_excel()`. Solo los campos de
+  `CAMPOS_EDITABLES` se tocan: el valor objetado y el código son de la EPS.
+  Guardar NO impide repartir de más —en una mesa se tantea— pero devuelve el
+  pendiente al instante y el `revisar()` lo atrapa al cerrar.
+- **`app/services/conceptos_nota_hus.py`** — el catálogo de contabilidad, 234
+  combinaciones. El centro de costo sale de `conceptos_glosa` (DGH) y se
+  consulta con vía ACTAS. Sin centro en el catálogo devuelve None: no se
+  aproxima una cuenta contable.
+- **Siete rutas** bajo `/conciliaciones/mesa`. Reabrir exige coordinador.
+- **Pantalla**: tabla con encabezado fijo, guardado automático, botones
+  «todo A/L/R» por renglón, renglones en ámbar cuando falta decidir, y la
+  tabla ancha recorriéndose en su propia caja.
+- **58 pruebas nuevas** (20 de ruta, 19 de pantalla, 19 de servicio y
+  catálogo).
+
+## Sesión 07-sep-2026 (hotfix) — El acta generada abría «[Reparado]»
+
+- **`_reponer_lo_que_openpyxl_se_lleva()`** — openpyxl no edita el `.xlsm`, lo
+  reconstruye, y descarta 3 de los 5 `definedNames` del modelo (los
+  `_FilterDatabase` de ACTA, GLOSAS y TRAMITES), dejando el superviviente
+  reasignado a `Hoja3`. También pierde `printerSettings` y las rels de una
+  hoja. Se repone todo desde el original tras guardar. `calcChain.xml` y
+  `sharedStrings.xml` se dejan fuera a propósito: son cachés, y un calcChain
+  previo a la escritura es en sí mismo un disparador de reparación.
+- **`_borrar_renglones_sobrantes()`** — el modelo trae 260 filas prebordeadas;
+  un acta de 3 líneas salía con 257 de cuadrícula vacía. Se les quita borde y
+  relleno en vez de borrar las filas: `delete_rows` correría el pie del acta
+  (bloque de observaciones y firmas, en celdas combinadas) y lo rompería. El
+  fin de la banda de datos se detecta por la primera combinación bajo el
+  encabezado, no por un número fijo.
+- **11 pruebas nuevas**: los 5 nombres sobreviven y cada autofiltro sigue en
+  su hoja, no falta ninguna parte salvo las dos cachés, las líneas reales
+  conservan su formato y el pie no se movió.
+
+## Sesión 07-sep-2026 (tarde) — Armar el ACTA SINAC desde la lista y el archivo de la EPS
+
+Faltaba el paso de **aguas arriba** del módulo de conciliación: ya se sabía
+leer, revisar y optimizar un acta llena, pero no armarla. Se hacía a mano.
+
+- **`app/services/acta_conciliacion_armar.py`** — cruza la lista de facturas
+  con el consolidado de la EPS y produce `Acta` + `LineaActa`, las mismas
+  estructuras de `acta_conciliacion_excel`, así que lo generado pasa tal cual
+  por el `revisar()` que ya existía: el acta sale llena **y cuadrada**.
+  - Llave del cruce tolerante a los tres formatos del número de factura.
+  - Encabezados de la EPS buscados **por nombre**, no por posición (cada EPS
+    manda el consolidado en otro orden), con emparejado exacto para que
+    «VALOR FACTURA» no le robe la columna a «FACTURA».
+  - Tipificación deducida del código (CL/FA/SO/TA), verificada contra las 257
+    líneas del acta 709 del Dispensario.
+  - `escribir_en_modelo()` vuelca sobre el `.xlsm` oficial con `keep_vba`,
+    resolviendo las celdas combinadas del encabezado (openpyxl solo deja
+    escribir en la superior izquierda del grupo).
+- **`ConciliacionTipificacionRecord`** — memoria por factura + código de lo
+  que decidió una persona. Lo que el código no puede deducir (pertinencia
+  mixta vs. médica) se pregunta una vez y queda guardado.
+- **`POST /conciliaciones/acta-excel/armar`** — con `solo_revisar` devuelve el
+  parte; si no, el `.xlsm` con el parte en la cabecera `X-Acta-Parte`.
+  **`POST /conciliaciones/acta-excel/aprender`** alimenta la memoria desde el
+  acta ya trabajada.
+- **Pantalla** en Conciliación: dos zonas de arrastre, las casillas del
+  encabezado, «Ver qué sale» y «Armar y descargar acta».
+- **`plantillas/ACTA_SINAC_modelo.xlsm`** — el formato oficial en blanco.
+- **58 pruebas nuevas** (39 de servicio, 19 de ruta y pantalla).
+
+Lo que NO se rellena solo: el tipo de las glosas de pertinencia (decisión
+clínica) y los valores de aceptar/levantar/ratificar, que se escriben en la
+audiencia.
+
+## Sesión 07-sep-2026 — Pre-Auditoría: tres defectos de producción
+
+Hallados auditando el código, no por una prueba fallida: los tres se
+manifiestan solo con volumen o con el paso del tiempo.
+
+- **HTTP 500 en facturas de más de 2.000 renglones.** `traducir()` corría
+  fuera del `try/except` del router, así que el tope de `items` del
+  `PayloadFactura` salía como `ValidationError` crudo — y el docstring del
+  endpoint promete que lo único que devuelve error es un cuerpo ilegible
+  (422). Además los modelos del RIPS no tenían tope, de modo que el cuerpo
+  entero se convertía en objetos Pydantic antes de que nada lo revisara: un
+  RIPS de cápita podía agotar la memoria del proceso, que es uno solo para
+  todo el hospital. Se sube `items` a 20.000, se agregan `MAX_POR_FAMILIA` y
+  `MAX_USUARIOS` en `preauditoria_rips.py` (cortan antes de construir), y se
+  envuelve `traducir()` con un 422 que explica la salida. Verificado: 2.001 y
+  5.000 ítems → 200; 20.001 → 422. No se trunca: descartar renglones en
+  silencio en una auditoría financiera es peor que rechazar.
+- **~265 MB por consulta en el tablero.** `db.query(PreAuditoriaEventoRecord)`
+  cargaba la entidad completa, incluido `payload_base` (531 KB en HUS559077),
+  para pintar una tabla que no lo muestra. Se pasa a `load_only` con las trece
+  columnas que la vista usa; `/eventos/{id}` sigue leyendo el payload entero,
+  que es una sola fila.
+- **`dinero_salvado` congelado a los 5.000 eventos.** El `limit(5000)` iba
+  sobre `order_by(id.asc())`, o sea que conservaba los más viejos: al mes de
+  uso la cifra dejaba de crecer, en silencio y a la baja. Se reemplaza por una
+  ventana de 90 días (`creado_en >= ahora - 90d`), sin tope de filas, y el
+  resumen devuelve `dias`. El orden ascendente se conserva: la lógica de
+  «bloqueada y después pasó» solo se lee hacia adelante en el tiempo.
+- **12 pruebas nuevas** en `tests/test_api/test_preauditoria_limites_y_metrica.py`,
+  cuatro de ellas candados contra el propio arreglo.
+
+## Sesión 04-sep-2026 (hotfix) — Falsos positivos de la Pre-Auditoría
+
+Primera prueba contra una factura real del share (`Rips_HUS559077.json`,
+531 KB, $141.720.044): respondió en **32 ms** pero con 63 alertas, dos
+fuentes de ruido propias.
+
+- **`regla_topes_tarifarios` calla sin EPS.** El RIPS de la Res. 2275 no trae
+  pagador; sin él `tarifa_pactada_de` caía al catálogo oficial del HUS y
+  comparaba contra el precio propio del hospital — 48 BLOQUEOS irresolubles,
+  mientras `omisiones` afirmaba que la tarifa no se había cruzado. Ahora la
+  guarda es `ctx.db is None or not payload.eps.strip()`, y el mensaje de
+  omisión dice la verdad. Con EPS la regla opera sin cambios.
+- **`regla_cruce_edad` ignora DISPOSITIVO y MEDICAMENTO.** En un artículo,
+  «neonatal / pediátrico / adulto» es talla o dosis, no paciente: el insumo
+  `FMQ0098` salía BLOQUEADO como servicio pediátrico en adulto. La regla
+  sigue firme en estancias, consultas y procedimientos.
+- **9 pruebas nuevas** (`tests/test_services/test_preauditoria_falsos_positivos.py`),
+  la mitad de ellas comprobando que el arreglo NO debilitó las reglas: UCI
+  pediátrica en adulto y procedimiento neonatal en adulto siguen bloqueando,
+  y con EPS los topes siguen disparando con el mismo valor en riesgo.
+
+## Sesión 04-sep-2026 — V3 Pilar 2: mapeo RIPS real + tablero
+
+Con el primer archivo real del HIS (`Rips_HUS558039.json`) se ajusta el
+endpoint al formato normativo y se construye la pantalla.
+
+- **`app/services/preauditoria_rips.py`** — modelos Pydantic del RIPS
+  (Res. 2275/2023) y traductor a `PayloadFactura`. Se traduce en vez de
+  reescribir las reglas: las nueve duras y sus 108 pruebas no se tocaron.
+  Lee las siete familias de servicios (`consultas`, `procedimientos`,
+  `urgencias`, `hospitalizacion`, `recienNacidos`, `medicamentos`,
+  `otrosServicios`) con `extra="ignore"` y arreglos en `null` tolerados.
+- **`POST /pre-auditoria/evaluar`** acepta el RIPS (se reconoce por
+  `usuarios`) o la forma interna; 422 explícito si no es ninguna.
+- **Tres huecos del RIPS, dichos en voz alta** en el campo `omisiones` de la
+  respuesta, no como alertas: sin EPS (no se cruza tarifa ni contrato), sin
+  notas clínicas (nuevo estado `OMITIDO_SIN_NOTAS`, la IA no corre y no
+  aborta) y sin total de factura. `eps` deja de ser obligatoria en
+  `PayloadFactura`.
+- **Con varios usuarios en una factura no se cruzan sexo ni edad**: el RIPS
+  no dice de quién es cada servicio cuando se leen juntos. La plata sí se
+  suma toda.
+- **`GET /pre-auditoria/resumen`** y `preauditoria_concurrente.resumen()` —
+  dinero salvado = facturas BLOQUEADAS que después volvieron a pasar; las que
+  nunca volvieron van aparte en `riesgo_sin_resolver`. Una sola consulta.
+- **Pantalla Pre-Auditoría** en `static/index.html` (panel `p-pre-auditoria`,
+  entrada de menú, prefijo `preAud*` porque `pa*` ya estaba tomado):
+  tarjetas, tabla con filtros por dictamen y factura, y modal de reparos.
+  Verificada en Chromium a 1280/900/480/360 px.
+- **70 pruebas nuevas**: 21 del traductor sobre el archivo real, 20 del
+  endpoint y el tablero, 29 de la pantalla.
+
+## Sesión 04-sep-2026 (hotfix) — Rescate de filas RECLAMADAS
+
+Tapa una fuga del Pilar 1: `reclamar_una` marcaba la fila `RECLAMADA` y, si el
+bot moría en el paso siguiente (playwright ausente, navegador que no arranca,
+portal que no abre), la fila quedaba invisible para todos — los demás equipos
+solo ven `PENDIENTE` y las personas miran las atoradas.
+
+- **`radicacion_eps.rescatar_reclamada()`** — devuelve la fila a `PENDIENTE`,
+  escribe el diagnóstico en `ultimo_error` y limpia el sello del equipo. Solo
+  actúa sobre `RECLAMADA`: cualquier otro estado responde `no_rescatable`, y en
+  particular `EN_PORTAL_SIN_CONFIRMAR` no se trae de vuelta jamás.
+- **Cortacircuito** — a `MAX_INTENTOS_RESCATE` (3) muta a `HUMANO_REQUERIDO` en
+  vez de seguir rebotando. El contador NO se incrementa en el rescate:
+  `reclamar_una` ya lo sumó al entregar la fila, y volver a sumarlo haría
+  saltar el corte a las dos vueltas en vez de a las tres.
+- **`POST /radicacion/{id}/rescatar`** — puerta del agente (token de máquina).
+- **`radicador_comun`** — `ColaMotor.rescatar()` (se traga los fallos de red:
+  se llama cuando el bot ya se está muriendo) y perímetro de rescate en
+  `correr()` alrededor del import de playwright, del arranque del navegador y
+  de `abrir_sesion`. `SesionNoDisponible` sigue yendo a `humano_requerido`, no
+  a la cola: un portal con captcha no es un equipo enfermo.
+- **27 pruebas nuevas** (`tests/test_api/test_rescate_fila_reclamada.py`),
+  incluida la caída del worker con la fila en la mano y el ciclo completo de
+  tres intentos hasta el cortacircuito.
+- Máquina de estados actualizada en `docs/ARQUITECTURA_V3_PILAR1_RPA.md`.
+
+## Sesión 04-sep-2026 — V3 Pilar 2: Pre-Auditoría Concurrente (backend)
+
+El HIS del hospital consulta el motor **antes de timbrar** una factura y recibe
+un dictamen en menos de 10 segundos. Solo backend y pruebas; la pantalla queda
+para después.
+
+- **`POST /pre-auditoria/evaluar`** — sincrónico, dos puertas: el HIS con
+  `X-Agente-Token` (comparado con `compare_digest`) y el auditor con su sesión.
+  Contrato rígido de salida: `status`, `alertas`, `valor_en_riesgo`,
+  `recomendacion_accion`, más trazabilidad.
+- **Cadena de validación (Chain of Responsibility)** en
+  `app/services/preauditoria_reglas_duras.py`: aritmética, topes tarifarios,
+  cruce de género y de edad, vías quirúrgicas excluyentes, coherencia de fechas
+  y estancia, doble facturación, contrato vigente y UCI sin criterio escrito.
+  Todas deterministas; ninguna inventa (sin tarifa cargada, la regla calla).
+- **Cruce clínico con Groq** (`preauditoria_cruce_clinico.py`) al final de la
+  cadena, con reloj propio: tope de 6 s y corte por `asyncio.wait_for`. Sus
+  hallazgos son siempre ADVERTENCIA — la IA nunca bloquea una factura. Modelo
+  dedicado (`preauditoria_modelo`, por defecto `llama-3.3-70b-versatile`): el
+  `groq_model` general es un razonador y no cabe en el presupuesto de tiempo.
+- **Presupuesto de latencia** en `preauditoria_concurrente.py`: techo duro de
+  10 s (reglas + IA + escritura), con degradación elegante si la IA falla.
+- **Tabla `pre_auditoria_eventos`** — un evento por evaluación, con el payload
+  tal como llegó, el dictamen, la plata en riesgo y los tiempos por tramo.
+- **Códigos de glosa oficiales** del Manual Único (`catalogo_glosas.py`)
+  proyectados por tipo de servicio; una prueba impide que se cuele un código
+  inventado.
+- `tarifa_lookup_service.tarifa_pactada_de()` y
+  `reglas_casos_fno.sexo_exigido_por_el_procedimiento()`: dos accesos públicos
+  a lógica que ya existía, para no duplicarla.
+- **108 pruebas nuevas** (64 de reglas, 44 de la ruta), con los casos que pidió
+  el auditor: múltiples cirugías por vías excluyentes y estancia en UCI
+  injustificada.
+- Arquitectura: `docs/ARQUITECTURA_V3_PILAR2_PREAUDITORIA.md`.
+
+## Sesión 04-sep-2026 — «El CSV son solo datos, no dice nada de velas»
+
+Duda razonable del usuario, y merecía una respuesta demostrable en vez de una
+explicación: **una vela japonesa ES esos cuatro números**. El cuerpo va de la
+apertura al cierre, hueca o llena según cuál quedó arriba, y las mechas hasta
+el máximo y el mínimo. TradingView pinta exactamente eso; el gráfico no añade
+ni un dato que no esté en el archivo.
+
+- **`mercados/dibujo.py` + `python -m mercados vela`**: dibuja una sesión en la
+  consola con cada precio señalado donde le corresponde, las cuentas del libro
+  ya hechas («mecha inferior 2,3 veces el cuerpo») y qué patrones encajan ahí.
+- Se guarda el **índice** de la sesión, no la vela: dos sesiones con los mismos
+  cuatro precios son iguales entre sí, y buscarlas por valor habría devuelto la
+  primera en vez de la pedida.
+- **11 pruebas nuevas** (130 en `tests/test_mercados`, 599 en total).
+
+## Sesión 31-ago-2026 (cierre) — Análisis de velas japonesas (`mercados/`)
+
+Módulo independiente que detecta los 28 patrones del libro de Luis M. González
+sobre un histórico en CSV y **mide si cumplen lo que el libro promete**. No
+predice precios ni genera señales de compra o venta: nada en el libro ni en la
+evidencia pública lo sostiene, y construirlo habría sido inventar.
+
+### Lo que trae
+- **28 detectores** (12 individuales, 16 combinados), cada uno con la
+  definición textual del libro y su caso de prueba construido a mano.
+- **Catálogo en JSON** con el texto del libro y la página de cada patrón,
+  validado contra los detectores por `python -m mercados revisar`.
+- **Lector de CSV** tolerante: cabecera ES/EN, separador `,`/`;`/tab, decimales
+  con coma o punto, orden ascendente o descendente. Columna faltante = mensaje
+  con nombre propio.
+- **Medición** con tasa base, intervalo de Wilson y veredicto en una línea.
+- **Aplicación web** instalable, sin internet, con cuatro pantallas.
+
+### Los tres cuidados que la hacen creíble
+- **Tasa base.** Cuántas veces el precio fue en esa dirección en TODAS las
+  sesiones. Sin esa comparación, en un mercado alcista todo patrón alcista
+  «funciona».
+- **Muestra mínima de 30 casos**, dicha explícitamente en cada veredicto.
+- **Corrección por comparaciones múltiples (Bonferroni).** Se hacen 112
+  preguntas (28 patrones × 4 horizontes): al 95 % de siempre, ~6 salen
+  «significativas» por azar. Comprobado con datos aleatorios: sin corregir
+  aparecía un patrón con +19 puntos sobre su base en 37 casos; con la
+  corrección, ninguno.
+
+### Accesibilidad de las gráficas
+El validador de la guía de visualización da **ΔE 4,1 (deutan)** entre el verde
+y el rojo: por debajo del mínimo de 8. El color no lleva significado — la vela
+que sube va **hueca** y la que baja **llena** (la forma original japonesa), y
+toda etiqueta de dirección lleva ▲/▼ junto a la palabra. Las barras de medición
+usan una sola serie con la base como marca de referencia; lo que no llega a 30
+casos sale rayado.
+
+### Honestidad de fuente
+Las etiquetas de fiabilidad del libro se muestran **atribuidas al autor** y sin
+respaldo declarado. La «Cubierta de la Nube Oscura» queda marcada con
+`"revisar"`: el libro no exige el cierre bajo la mitad del cuerpo que sí pide
+la literatura clásica, y se implementó lo que dice el libro.
+
+Pruebas: **112** (`tests/test_mercados`), 586 con las del ICFES y noruego.
+Comprobado además en Chromium a 390 px: cuatro pantallas, 28 fichas, 120 velas,
+sin errores de JavaScript ni desbordes.
 
 ## Sesión 31-ago-2026 (noche 6) — Todos los botones 🔊 estaban mudos
 

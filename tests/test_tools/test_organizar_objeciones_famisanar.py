@@ -391,3 +391,253 @@ def test_cli_consolidado(tmp_path):
 def test_cli_entrada_inexistente(tmp_path):
     rc = org.main(["--entrada", str(tmp_path / "no.xlsx"), "--salida", str(tmp_path / "o")])
     assert rc == 1
+
+
+# ─── Cruce contra los servicios facturados del DGH ───────────────────────────
+
+_HEADERS_DGH = [
+    "SERVICIOS DGH",
+    "DESCRIPCION INSTITUCIONAL",
+    "SLNSERPRO_CUPS",
+    "DESCRIPCION CUPS",
+    "CODIGO_MEDICAMENTO",
+    "NOMBRE_MEDICAMENTO",
+    "NOM_CENTRO_COSTO",
+    "FACTURA",
+    "CAT_SERVICIOS",
+    "Vr_SERVICIO",
+    "SALDO_FACT",
+]
+
+# Texto real: el código va PEGADO adelante del nombre y la etiqueta CÓDIGO
+# queda vacía (por eso antes entraba la palabra "VALOR" a SLNSERPRO).
+OBS_COD_ADELANTE = (
+    "Los dispositivos médicos que vienen relacionados o justificados en los "
+    "soportes de cobro no están incluidos en la respectiva cobertura  SERVICIO "
+    "SIN COBERTURA    FMQ0113 CATETER INTRAVENOSO 20   CÓDIGO    VALOR UNITARIO "
+    "FACTURADO POR IPS     $      5,800"
+)
+# FAMISANAR nombra los dispositivos con su propia nomenclatura (IUM).
+OBS_IUM = (
+    "Los dispositivos médicos que vienen relacionados o justificados en los "
+    "soportes de cobro no están incluidos en la respectiva cobertura  SERVICIO "
+    "SIN COBERTURA    LINEA INFUSION E INYECCION - JERINGA 1ML 25G x 16 mm   "
+    "CÓDIGO   91022534 VALOR UNITARIO FACTURADO POR IPS     $      1,300"
+)
+
+
+def _crear_dgh(ruta: Path, filas: list[list]) -> Path:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "DGDATATABLE"
+    ws.append(_HEADERS_DGH)
+    for f in filas:
+        ws.append(f)
+    wb.save(str(ruta))
+    return ruta
+
+
+class TestLecturaDelTexto:
+    def test_codigo_pegado_adelante_del_nombre(self):
+        # La etiqueta CÓDIGO va vacía: el código está delante del nombre.
+        assert org.extraer_cod_servicio(OBS_COD_ADELANTE) == ""  # "VALOR" ya no pasa
+        assert org.codigo_servicio_del_texto(OBS_COD_ADELANTE) == "FMQ0113"
+
+    def test_codigo_detras_de_la_etiqueta(self):
+        assert org.codigo_servicio_del_texto(OBS_COBERTURA) == "U19965499-11"
+        assert org.codigo_servicio_del_texto(OBS_TARIFA) == "903867"
+
+    def test_descripcion_de_cada_patron(self):
+        assert org.descripcion_del_texto(OBS_COD_ADELANTE) == "CATETER INTRAVENOSO 20"
+        assert org.descripcion_del_texto(OBS_COBERTURA) == "LOSARTAN (WIN) TABLETA POR 50 MG"
+        assert org.descripcion_del_texto(OBS_TARIFA).startswith("TRANSAMINASA GLUTAMICO")
+        assert org.descripcion_del_texto(OBS_CON_PREFIJO) == "ELECTRODO PARA MONITOREO ADULTO"
+
+    def test_valor_unitario_y_cantidad(self):
+        assert org.valor_unitario_del_texto(OBS_COD_ADELANTE) == 5800
+        assert org.valor_unitario_del_texto(OBS_TARIFA) == 0
+        assert org.cantidad_del_texto(OBS_TARIFA) == 1
+
+    def test_texto_vacio(self):
+        assert org.codigo_servicio_del_texto("") == ""
+        assert org.descripcion_del_texto("") == ""
+        assert org.valor_unitario_del_texto("") == 0
+
+
+class TestConstruirRegistrosConCruce:
+    def _archivos(self, tmp_path):
+        entrada = _crear_famisanar(
+            tmp_path / "FAMISANAR.xlsx",
+            [
+                ["HUS549272", "CO0601", 5800, OBS_COD_ADELANTE],
+                ["HUS549272", "CO0601", 1300, OBS_IUM],
+                ["HUS549272", "CL0801", 279900, OBS_AUD_EXTRA],
+            ],
+        )
+        dgh = _crear_dgh(
+            tmp_path / "DGH.xlsx",
+            [
+                [
+                    "FMQ0113",
+                    "CATETER INTRAVENOSO 20",
+                    "FMQ0113",
+                    "CATETER INTRAVENOSO 20",
+                    "",
+                    "",
+                    "URGENCIAS ADULTOS",
+                    "HUS0000549272",
+                    1,
+                    5800,
+                    100000,
+                ],
+                [
+                    "FMQ3616-1",
+                    "JERINGA 1ML + TAPON PARA DOSIS UNITARIA",
+                    "FMQ3616-1",
+                    "",
+                    "",
+                    "",
+                    "SALA DE PARTOS",
+                    "HUS0000549272",
+                    1,
+                    1300,
+                    100000,
+                ],
+            ],
+        )
+        return entrada, dgh
+
+    def test_slnserpro_queda_con_el_codigo_del_hospital(self, tmp_path):
+        entrada, dgh = self._archivos(tmp_path)
+        servicios = org.leer_servicios_dgh(dgh)
+        trazas: list[dict] = []
+        regs = org.construir_registros(
+            entrada,
+            fecha=_FECHA,
+            consecutivo=1,
+            codigo_sufijo="01",
+            mapa_codigos=None,
+            servicios_dgh=servicios,
+            trazas=trazas,
+        )
+        assert regs[0]["SLNSERPRO"] == "FMQ0113"
+        # El código IUM de FAMISANAR (91022534) queda con el del hospital.
+        assert regs[1]["SLNSERPRO"] == "FMQ3616-1"
+        # AUD EXTRA sin servicio: no se inventa nada.
+        assert regs[2]["SLNSERPRO"] is None
+        assert trazas[2]["confianza"] == "SIN CRUCE"
+
+    def test_ctncencos_va_siempre_vacia(self, tmp_path):
+        """Regla del área: en el archivo de FAMISANAR esa columna va en blanco,
+        aunque el cruce sepa el centro de costo (el export sólo trae el nombre
+        y la columna es de código). El dato sí queda en el reporte de cruce."""
+        entrada, dgh = self._archivos(tmp_path)
+        trazas: list[dict] = []
+        regs = org.construir_registros(
+            entrada,
+            fecha=_FECHA,
+            consecutivo=1,
+            codigo_sufijo="01",
+            mapa_codigos=None,
+            servicios_dgh=org.leer_servicios_dgh(dgh),
+            trazas=trazas,
+        )
+        assert all(reg["CTNCENCOS"] is None for reg in regs)
+        assert trazas[0]["centro_costo"] == "URGENCIAS ADULTOS"
+
+    def test_los_registros_conservan_las_16_columnas(self, tmp_path):
+        entrada, dgh = self._archivos(tmp_path)
+        regs = org.construir_registros(
+            entrada,
+            fecha=_FECHA,
+            consecutivo=1,
+            codigo_sufijo="01",
+            mapa_codigos=None,
+            servicios_dgh=org.leer_servicios_dgh(dgh),
+            trazas=[],
+        )
+        assert list(regs[0].keys()) == list(org.COLUMNAS_DISPENSARIO)
+
+    def test_sin_export_del_dgh_se_comporta_como_antes(self, tmp_path):
+        entrada, _ = self._archivos(tmp_path)
+        regs = org.construir_registros(
+            entrada, fecha=_FECHA, consecutivo=1, codigo_sufijo="01", mapa_codigos=None
+        )
+        assert regs[0]["CTNCENCOS"] is None
+        assert regs[1]["SLNSERPRO"] == "91022534"  # el código de FAMISANAR, tal cual
+
+    def test_export_del_dgh_que_no_lo_es(self, tmp_path):
+        malo = _crear_famisanar(tmp_path / "otro.xlsx", [["HUS1", "CO0601", 100, "x"]])
+        with pytest.raises(ValueError, match="export de servicios del DGH"):
+            org.leer_servicios_dgh(malo)
+
+
+class TestCliCruce:
+    def test_end_to_end_con_export_del_dgh(self, tmp_path):
+        entrada = _crear_famisanar(
+            tmp_path / "FAMISANAR.xlsx", [["HUS549272", "CO0601", 5800, OBS_COD_ADELANTE]]
+        )
+        dgh = _crear_dgh(
+            tmp_path / "DGH.xlsx",
+            [
+                [
+                    "FMQ0113",
+                    "CATETER INTRAVENOSO 20",
+                    "FMQ0113",
+                    "",
+                    "",
+                    "",
+                    "URGENCIAS ADULTOS",
+                    "HUS0000549272",
+                    1,
+                    5800,
+                    100000,
+                ]
+            ],
+        )
+        salida = tmp_path / "OBJECIONES.xlsx"
+        reporte = tmp_path / "CRUCE.xlsx"
+        assert (
+            org.main(
+                [
+                    "--entrada",
+                    str(entrada),
+                    "--servicios-dgh",
+                    str(dgh),
+                    "--salida",
+                    str(salida),
+                    "--consolidado",
+                    "--reporte-cruce",
+                    str(reporte),
+                    "--fecha",
+                    "2026-09-01",
+                ]
+            )
+            == 0
+        )
+        wb = openpyxl.load_workbook(str(salida))
+        ws = wb["OBJECIONES"]
+        headers = [c.value for c in ws[1]]
+        fila = dict(zip(headers, [c.value for c in ws[2]], strict=True))
+        assert fila["SLNSERPRO"] == "FMQ0113"
+        assert fila["CTNCENCOS"] is None
+        assert reporte.is_file()
+
+    def test_reporte_sin_export_del_dgh_avisa(self, tmp_path):
+        entrada = _crear_famisanar(
+            tmp_path / "FAMISANAR.xlsx", [["HUS549272", "CO0601", 5800, OBS_COD_ADELANTE]]
+        )
+        assert (
+            org.main(
+                [
+                    "--entrada",
+                    str(entrada),
+                    "--salida",
+                    str(tmp_path / "OBJECIONES.xlsx"),
+                    "--consolidado",
+                    "--reporte-cruce",
+                    str(tmp_path / "CRUCE.xlsx"),
+                ]
+            )
+            == 1
+        )

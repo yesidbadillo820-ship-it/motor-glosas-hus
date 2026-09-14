@@ -67,6 +67,7 @@ deploy/cloudflared/*.json
 # Suite Cartera HUS — contraseñas reales de los portales EPS (LOCAL, NUNCA al repo).
 # El .example SÍ se commitea (plantilla); el real y su respaldo NO.
 config/soportes_root.txt
+config/facturacion_electronica_root.txt
 tools/suite_cartera_hus/config/entidades.credenciales.json
 tools/suite_cartera_hus/config/entidades.credenciales.json.bak
 # Salidas generadas por la Suite (evidencias, control, objeciones de pacientes)
@@ -106,3 +107,20 @@ icfes-app.html
 # Aplicación del curso de noruego: se genera con `python -m noruego exportar`
 # a partir del léxico. Es un archivo derivado de ~1 MB, no se versiona.
 static/noruego/
+
+# Aplicación de análisis de velas: se genera con `python -m mercados exportar`
+# a partir del CSV que exporta el usuario. Es un archivo derivado, no se versiona.
+static/mercados/
+
+# Credenciales de los gestores — NUNCA versionadas (11-09-2026).
+# `docs/usuarios_motor_glosas.xlsx` trae el nombre, el correo y la contraseña
+# inicial de cada uno de los 29 usuarios del HUS. Estuvo en el repositorio
+# desde la PR #303; se sacó del control de versiones y quedó acá para que no
+# vuelva a entrar por un `git add .` distraído.
+docs/usuarios_motor_glosas.xlsx
+*credenciales*.xlsx
+
+# Archivos que saca `tools/mesa_de_pruebas.py --tarifas --excel` para llenar y
+# cargar en la pantalla Tarifas. Se generan en el PC del motor con datos del
+# hospital y se suben ahí mismo: no tienen por qué viajar con el código.
+TARIFAS_POR_CARGAR_*.xlsx

@@ -19,6 +19,7 @@ SLNSERPRO vacío (igual que las estancias en los archivos del Dispensario).
 MAPEO DE CAMPOS (FAMISANAR → 16 columnas):
     CRNCXC       ← NRO_FACTURA          (HUS532670 → HUS0000532670, 10 dígitos)
     CRNCONOBJ    ← CODIGO_DEVOLUCION    (ya viene de 6: CL0801, CO0701, TA0801…)
+    CTNCENCOS    ← SIEMPRE vacía (regla del área)
     SLNSERPRO    ← extraído del texto ("CÓDIGO <x>") y HOMOLOGADO al código HUS:
                    CUPS tal cual; medicamentos U/P → se quita la letra
                    (U20162259-04 → 20162259-04); dispositivos 9101xxxx → código
@@ -61,6 +62,16 @@ from pathlib import Path
 # Un solo lector de pesos para todos los bots (tools/_dinero.py): la copia
 # local multiplicaba por cien los valores con centavos.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _cruce_dgh import (  # noqa: E402
+    Cruce,
+    LineaDgh,
+    escribir_reporte_cruce,
+    factura_larga,
+    leer_servicios_dgh,
+    resolver_servicio,
+    traza,
+    verificar_reglas,
+)
 from _dinero import a_entero  # noqa: E402
 
 logger = logging.getLogger("organizar_famisanar")
@@ -180,19 +191,6 @@ def _num(v: object) -> int:
 
 # ─── Normalización de factura (corta → larga) ────────────────────────────────
 
-_RE_FACTURA = re.compile(r"^([A-Za-z]+)0*(\d+)$")
-
-
-def factura_larga(fac: object, ancho: int = 10) -> str:
-    """HUS532670 → HUS0000532670 (rellena con ceros a `ancho` dígitos).
-    Idempotente. Si no matchea el patrón, devuelve el texto tal cual."""
-    s = str(fac or "").strip()
-    m = _RE_FACTURA.match(s)
-    if not m:
-        return s
-    return m.group(1).upper() + m.group(2).zfill(ancho)
-
-
 # ─── Código de objeción ──────────────────────────────────────────────────────
 
 
@@ -219,9 +217,17 @@ _RE_COD_SERVICIO = re.compile(r"C[OÓ]DIGO\s+([A-Za-z0-9][A-Za-z0-9.\-]*)", re.I
 
 def extraer_cod_servicio(observacion: str) -> str:
     """Extrae el código de servicio embebido en el texto de la objeción.
-    Devuelve '' si el texto no trae código (p. ej. filas 'AUD EXTRA - …')."""
+    Devuelve '' si el texto no trae código (p. ej. filas 'AUD EXTRA - …').
+
+    Cuando FAMISANAR deja la etiqueta CÓDIGO vacía —"… CATETER INTRAVENOSO 20
+    CÓDIGO    VALOR UNITARIO FACTURADO…"— lo que sigue es la frase siguiente,
+    no un código: todo código de servicio trae al menos un dígito, así que sin
+    dígitos se descarta (antes entraba la palabra VALOR a SLNSERPRO)."""
     m = _RE_COD_SERVICIO.search(observacion or "")
-    return m.group(1).strip(".-") if m else ""
+    if not m:
+        return ""
+    cod = m.group(1).strip(".-")
+    return cod if any(c.isdigit() for c in cod) else ""
 
 
 # ─── Homologación: código FAMISANAR → código HUS ─────────────────────────────
@@ -271,14 +277,121 @@ def homologar_cod_servicio(cod: str, mapa: dict[str, str] | None = None) -> tupl
     return c, "igual"
 
 
+# ─── Lectura del servicio dentro del texto de la objeción ────────────────────
+#
+# FAMISANAR no manda el servicio en una columna: el código, el nombre, el valor
+# unitario y la cantidad van dentro del texto de la observación. Lo que se saca
+# de ahí alimenta el cruce contra el export del DGH (tools/_cruce_dgh.py), que
+# es el que traduce todo eso al código que Dinámica Gerencial reconoce.
+
+# Lo que se puede leer del texto de la objeción además del código: el nombre
+# del servicio y el valor unitario que FAMISANAR dice haber facturado.
+_RE_DESC_TARIFA = re.compile(
+    r"PARA\s+EL\s+SERVICIO\s+(?P<desc>.+?)\s+C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+)
+_RE_DESC_COBERTURA = re.compile(
+    r"SERVICIO\s+SIN\s+COBERTURA\s+(?P<desc>.+?)\s*C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+)
+_RE_DESC_AUTORIZACION = re.compile(
+    r"(?:\bPOS\b|NO\s+POS)\s+(?P<desc>.+?)\s*C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+)
+_RE_DESC_CANTIDAD = re.compile(
+    r"CANT\.?\s+DE\s+(?P<desc>.+?)\s+C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
+)
+_RE_DESC_AUD_EXTRA = re.compile(
+    r"SE\s+(?:OBJETAN?|RECONOCE)\s+(?P<desc>.+?)"
+    r"(?=\s+(?:CANT|CNT|CAN)\b|\s+C[ÓO]DIGO\b|\s{3,}|[,\.]\s|$)",
+    re.IGNORECASE | re.DOTALL,
+)
+_RE_UNITARIO = re.compile(
+    r"VALOR\s+(?:UNITARIO\s+)?FACTURADO\s+POR\s+(?:LA\s+)?IPS\s*(?:DE)?\s*\$?\s*([\d\.,]+)",
+    re.IGNORECASE,
+)
+# Código pegado adelante del nombre ("FMQ0113 CATETER INTRAVENOSO 20") y
+# código IUM largo pegado adelante ("1O1044511000101 OXIGENO").
+_RE_COD_PEGADO = re.compile(r"^(?P<cod>[A-Z]{2,4}\d[A-Z0-9\-\.]*)\s+(?P<resto>.{4,})$")
+
+
+def descripcion_del_texto(observacion: str) -> str:
+    """El nombre del servicio tal como lo escribió FAMISANAR, sacado del texto."""
+    t = " ".join((observacion or "").split())
+    if not t:
+        return ""
+    for rx in (
+        _RE_DESC_TARIFA,
+        _RE_DESC_COBERTURA,
+        _RE_DESC_AUTORIZACION,
+        _RE_DESC_CANTIDAD,
+        _RE_DESC_AUD_EXTRA,
+    ):
+        m = rx.search(t)
+        if not m:
+            continue
+        desc = " ".join(m.group("desc").split()).strip(" .-")
+        pegado = _RE_COD_PEGADO.match(desc)
+        if pegado:
+            desc = pegado.group("resto").strip()
+        return desc[:300]
+    return ""
+
+
+def valor_unitario_del_texto(observacion: str) -> int:
+    """El valor unitario que FAMISANAR declara haber facturado (0 si no viene)."""
+    m = _RE_UNITARIO.search(" ".join((observacion or "").split()))
+    return _num(m.group(1)) if m else 0
+
+
+def codigo_servicio_del_texto(observacion: str) -> str:
+    """El código del servicio, venga donde venga: detrás de la etiqueta CÓDIGO
+    o pegado adelante del nombre ("… SERVICIO SIN COBERTURA  FMQ0113 CATETER
+    INTRAVENOSO 20  CÓDIGO   VALOR UNITARIO…", donde la etiqueta va vacía)."""
+    cod = extraer_cod_servicio(observacion)
+    if cod:
+        return cod
+    t = " ".join((observacion or "").split())
+    for rx in (_RE_DESC_COBERTURA, _RE_DESC_TARIFA, _RE_DESC_AUTORIZACION, _RE_DESC_CANTIDAD):
+        m = rx.search(t)
+        if not m:
+            continue
+        cuerpo = " ".join(m.group("desc").split()).strip(" .-")
+        pegado = _RE_COD_PEGADO.match(cuerpo)
+        if pegado:
+            return pegado.group("cod")
+        # "DUN0018" solo: el nombre ES el código.
+        if re.fullmatch(r"[A-Z]{2,5}\d[A-Z0-9\-\.]*", cuerpo.upper()):
+            return cuerpo.upper()
+        break
+    return ""
+
+
+_RE_CANTIDAD_TEXTO = re.compile(r"DE\s+(\d+)\s*UNIDAD\(ES\)", re.IGNORECASE)
+_RE_CANTIDAD_FACT = re.compile(r"C(?:ANT|NT)\s*F\w*\s*(\d+)", re.IGNORECASE)
+
+
+def cantidad_del_texto(observacion: str) -> int:
+    """Las unidades que FAMISANAR dice haber objetado (0 si no vienen)."""
+    t = " ".join((observacion or "").split())
+    m = _RE_CANTIDAD_TEXTO.search(t) or _RE_CANTIDAD_FACT.search(t)
+    if not m:
+        return 0
+    try:
+        return int(m.group(1))
+    except ValueError:
+        return 0
+
+
 # ─── CROTIPOBJ: tipo de objeción por factura ─────────────────────────────────
 
 GRUPO_CLINICO = "CL"
 
 
 def crotipobj_factura(grupos: set[str]) -> int:
-    """Tipo de objeción de la factura según sus grupos de concepto (2 letras):
-    solo administrativos (TA/FA/SO/AU/CO…) → 0; solo CL → 1; mezcla con CL → 2.
+    """Tipo de objeción de la factura según sus grupos de concepto (2 letras).
+
+    Los tres valores que reconoce DGH: **0 = ADMINISTRATIVA** (sólo TA/FA/SO/
+    AU/CO…), **1 = MEDICA** (sólo CL) y **2 = MIXTA** (CL junto con cualquier
+    administrativa). Se decide por FACTURA, no por renglón: todas las
+    objeciones de una misma factura salen con el mismo valor.
     """
     tiene_cl = GRUPO_CLINICO in grupos
     tiene_admin = any(g != GRUPO_CLINICO for g in grupos)
@@ -325,12 +438,24 @@ def construir_registros(
     mapa_codigos: dict[str, str] | None,
     mapa_servicios: dict[str, str] | None = None,
     homologar: bool = True,
+    servicios_dgh: dict[str, list[LineaDgh]] | None = None,
+    trazas: list[dict] | None = None,
 ) -> list[dict]:
     """Lee el Excel de FAMISANAR y devuelve una lista de dicts, uno por
     objeción, con las 16 columnas del formato de trabajo. Con `homologar`
     (default), el código de servicio extraído del texto se convierte al del
     HUS (ver homologar_cod_servicio); `mapa_servicios` agrega equivalencias
-    explícitas (p. ej. los dispositivos 9101xxxx)."""
+    explícitas (p. ej. los dispositivos 9101xxxx).
+
+    Con `servicios_dgh` (el export de servicios facturados del DGH) se busca
+    además, factura por factura, de qué servicio habla cada objeción: cuando
+    el cruce es confiable, SLNSERPRO queda con el código REAL del hospital. Si
+    no lo es, se deja lo que se sabía por el texto y el renglón queda marcado
+    para revisión. CTNCENCOS va siempre vacía (ver el comentario abajo).
+
+    `trazas`, si se pasa, recibe un dict por objeción con el detalle del cruce
+    (qué se leyó del texto, con qué renglón del DGH cruzó y por qué). Va aparte
+    para que cada registro conserve exactamente las 16 columnas del formato."""
     try:
         from openpyxl import load_workbook
     except ImportError:
@@ -349,6 +474,7 @@ def construir_registros(
 
     consec_por_factura: dict[str, int] = {}
     sin_codigo = 0
+    cruces: dict[str, int] = defaultdict(int)
     homologados: dict[str, int] = defaultdict(int)
     sin_regla: dict[str, str] = {}
 
@@ -367,17 +493,41 @@ def construir_registros(
             consec_por_factura[crncxc] = consecutivo + len(consec_por_factura)
         codigo = codigo_objecion(cod_dev, codigo_sufijo, mapa_codigos)
         valor = _num(_cell(r, idx, "valor"))
-        cod_servicio = extraer_cod_servicio(observacion)
+        cod_servicio = codigo_servicio_del_texto(observacion)
+        cod_famisanar, regla = "", ""
         if not cod_servicio:
             sin_codigo += 1
         elif homologar:
             cod_famisanar = cod_servicio
             cod_servicio, regla = homologar_cod_servicio(cod_famisanar, mapa_servicios)
             homologados[regla] += 1
-            # Dispositivos FAMISANAR (9101xxxx…) sin equivalencia: quedan tal
-            # cual pero se reportan para completar el mapa con el maestro HUS.
-            if regla == "igual" and not re.fullmatch(r"\d{6}", cod_famisanar):
-                sin_regla[cod_famisanar] = observacion[:60]
+
+        # Cruce contra los servicios que el DGH tiene facturados en ESA factura.
+        cruce = Cruce()
+        if servicios_dgh is not None:
+            cruce = resolver_servicio(
+                servicios_dgh.get(crncxc, []),
+                codigo=cod_famisanar or cod_servicio,
+                descripcion=descripcion_del_texto(observacion),
+                valor=valor,
+                valor_unitario=valor_unitario_del_texto(observacion),
+                cantidad=cantidad_del_texto(observacion),
+            )
+            cruces[cruce.confianza] += 1
+            if cruce.linea is not None:
+                # Manda el código del hospital: es el que DGH reconoce.
+                cod_servicio = cruce.linea.codigo or cod_servicio
+        # Dispositivos FAMISANAR (9101xxxx…) sin equivalencia HUS: se reportan
+        # para completar el mapa con el maestro, pero sólo los que el cruce
+        # contra el DGH tampoco pudo ubicar — con el export a la mano la
+        # mayoría se resuelve sola y no hay nada que cargar al mapa.
+        if (
+            cod_famisanar
+            and regla == "igual"
+            and not re.fullmatch(r"\d{6}", cod_famisanar)
+            and cruce.linea is None
+        ):
+            sin_regla[cod_famisanar] = observacion[:60]
 
         registros.append(
             {
@@ -393,12 +543,31 @@ def construir_registros(
                 "CRNCONOBJ": codigo,
                 "SLNSERPRO": cod_servicio or None,
                 "IDRIPS": None,
+                # CTNCENCOS va SIEMPRE vacía en el archivo de FAMISANAR (regla
+                # del área). El export del DGH sólo trae el NOMBRE del centro
+                # de costo ("URGENCIAS ADULTOS") y esta columna es de código,
+                # así que llenarla con el nombre sería escribir un dato que no
+                # corresponde. El nombre sí queda en el reporte de cruce, para
+                # que el auditor pueda ubicar el renglón.
                 "CTNCENCOS": None,
                 "CROVALOBJ": valor,
                 "CRDOBSERV": construir_crdobserv(codigo, observacion, valor),
                 "CROTIPOBJ": 0,  # placeholder: se calcula por factura abajo
             }
         )
+        if trazas is not None:
+            trazas.append(
+                traza(
+                    factura=crncxc,
+                    codigo_objecion=codigo,
+                    valor=valor,
+                    cod_entidad=codigo_servicio_del_texto(observacion),
+                    desc_entidad=descripcion_del_texto(observacion),
+                    unitario_entidad=valor_unitario_del_texto(observacion),
+                    observacion=observacion,
+                    cruce=cruce,
+                )
+            )
     wb.close()
 
     # CROTIPOBJ por factura según la mezcla de conceptos.
@@ -422,6 +591,17 @@ def construir_registros(
         if homologados.get("mapa"):
             partes.append(f"{homologados['mapa']} por mapa de equivalencias")
         logger.info(f"  Homologación de códigos de servicio: {', '.join(partes)}.")
+    if servicios_dgh is not None:
+        total = sum(cruces.values()) or 1
+        ubicados = cruces["ALTA"] + cruces["MEDIA"]
+        logger.info(
+            f"  Cruce contra los servicios del DGH: {ubicados} de {total} servicios "
+            f"ubicados con confianza alta/media ({ubicados / total:.0%})."
+        )
+        logger.info(
+            f"    ALTA={cruces['ALTA']}  MEDIA={cruces['MEDIA']}  BAJA={cruces['BAJA']}  "
+            f"SIN CRUCE={cruces['SIN CRUCE']}  → revisar {cruces['BAJA'] + cruces['SIN CRUCE']}."
+        )
     if sin_regla:
         logger.warning(
             f"  ⚠ {len(sin_regla)} códigos de FAMISANAR SIN equivalencia HUS conocida "
@@ -592,6 +772,21 @@ def main(argv: list[str] | None = None) -> int:
         '(los dispositivos 9101xxxx): {"91017235": "<código HUS>", ...}.',
     )
     parser.add_argument(
+        "--servicios-dgh",
+        type=Path,
+        default=None,
+        help="Export de servicios facturados del DGH (columnas SERVICIOS DGH, "
+        "DESCRIPCION INSTITUCIONAL, NOM_CENTRO_COSTO, FACTURA, CAT_SERVICIOS, "
+        "Vr_SERVICIO). Con él, SLNSERPRO queda con el código real del hospital.",
+    )
+    parser.add_argument(
+        "--reporte-cruce",
+        type=Path,
+        default=None,
+        help="Excel de trabajo con el detalle del cruce (hojas CRUCE, REVISAR y "
+        "RESUMEN). Requiere --servicios-dgh.",
+    )
+    parser.add_argument(
         "--sin-homologar",
         action="store_true",
         help="Deja en SLNSERPRO el código tal cual viene de FAMISANAR (sin quitar la "
@@ -618,10 +813,31 @@ def main(argv: list[str] | None = None) -> int:
         logger.error(f"No existe el archivo de entrada: {args.entrada}")
         return 1
 
+    if args.reporte_cruce is not None and args.servicios_dgh is None:
+        logger.error("--reporte-cruce necesita --servicios-dgh (es el detalle de ese cruce).")
+        return 1
+
     fecha = _parse_fecha(args.fecha)
     mapa = _cargar_mapa(args.mapa_codigos)
     mapa_servicios = _cargar_mapa(args.mapa_servicios)
 
+    servicios_dgh = None
+    if args.servicios_dgh is not None:
+        if not args.servicios_dgh.is_file():
+            logger.error(f"No existe el export del DGH: {args.servicios_dgh}")
+            return 1
+        logger.info(f"Leyendo servicios facturados del DGH: {args.servicios_dgh.name}")
+        try:
+            servicios_dgh = leer_servicios_dgh(args.servicios_dgh, avisar=logger.warning)
+        except ValueError as e:
+            logger.error(str(e))
+            return 1
+        logger.info(
+            f"  {sum(len(v) for v in servicios_dgh.values())} renglones de servicio "
+            f"en {len(servicios_dgh)} facturas."
+        )
+
+    trazas: list[dict] = []
     logger.info(f"Leyendo glosas de FAMISANAR: {args.entrada.name}")
     registros = construir_registros(
         args.entrada,
@@ -631,10 +847,29 @@ def main(argv: list[str] | None = None) -> int:
         mapa_codigos=mapa,
         mapa_servicios=mapa_servicios,
         homologar=not args.sin_homologar,
+        servicios_dgh=servicios_dgh,
+        trazas=trazas,
     )
     if not registros:
         logger.error("No se encontró ninguna objeción en el archivo de entrada.")
         return 1
+
+    # Las reglas fijas del área se comprueban sobre lo que se va a entregar,
+    # no de memoria (ver verificar_reglas en tools/_cruce_dgh.py).
+    verificar_reglas(
+        [
+            {
+                "factura": reg["CRNCXC"],
+                "slnserpro": reg["SLNSERPRO"],
+                "ctncencos": reg["CTNCENCOS"],
+                "crotipobj": reg["CROTIPOBJ"],
+                "codigo_glosa": reg["CRNCONOBJ"],
+            }
+            for reg in registros
+        ],
+        servicios_dgh,
+        avisar=logger.info,
+    )
 
     if args.consolidado:
         escribir_consolidado(registros, args.salida)
@@ -644,6 +879,14 @@ def main(argv: list[str] | None = None) -> int:
             registros, args.salida, prefijo=args.prefijo, consecutivo=args.consecutivo
         )
         logger.info(f"\n{len(generados)} archivo(s) de FAMISANAR en: {args.salida}")
+
+    if args.reporte_cruce is not None:
+        escribir_reporte_cruce(trazas, args.reporte_cruce, entidad="FAMISANAR")
+        pendientes = sum(1 for t in trazas if t["aviso"] or t["confianza"] in ("BAJA", "SIN CRUCE"))
+        logger.info(
+            f"Detalle del cruce: {args.reporte_cruce} "
+            f"({pendientes} renglón(es) en la hoja REVISAR)."
+        )
 
     _resumen(registros)
     return 0

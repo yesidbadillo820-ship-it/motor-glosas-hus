@@ -216,6 +216,40 @@ def _concepto_glosa(codigo_glosa: str) -> str:
     return fallbacks.get(prefijo, "Glosa sin concepto específico asignado")
 
 
+# 09-09-2026 — LAS CIFRAS QUE VIENEN CON NOMBRE.
+# En una FILA DE FACTURA los montos son columnas mudas
+# («1,00  $247.663,00  $0,00  $247.663,00») y el último es el valor de la
+# línea. En el TEXTO DE UNA GLOSA, en cambio, la entidad le pone nombre a
+# cada cifra: «VALOR FACTURADO $185.000 SUPERIOR AL PACTADO $157.250». Ahí
+# el último monto NO es lo facturado — es lo pactado, que es lo contrario.
+_ETIQUETAS_DE_CIFRA = re.compile(
+    r"\bPACTAD[OA]S?\b|\bCONTRATAD[OA]S?\b|\bRECONOCID[OA]S?\b|"
+    r"\bOBJETAD[OA]S?\b|\bGLOSAD[OA]S?\b|\bACEPTA(?:D[OA]S?|MOS|N)?\b|"
+    r"\bTARIFA\s+(?:PACTADA|CONTRATADA|VIGENTE)\b|\bDIFERENCIA\b",
+    re.IGNORECASE,
+)
+
+
+def _las_cifras_vienen_con_nombre(chunk: str) -> bool:
+    """¿Este pedazo es prosa de glosa (cifras con nombre) o una fila de factura?
+
+    09-09-2026, caso real de la prueba del auditor. La glosa decía:
+
+        «VALOR FACTURADO $185.000 SUPERIOR AL PACTADO $157.250»
+
+    y el motor leyó **$157.250 como el valor facturado** —el último monto de
+    la ventana, que es la regla correcta para una fila de factura y la
+    equivocada para una frase—. Con eso recomendó aceptar $105.350 en vez de
+    $133.100: una diferencia de $27.750 que el hospital habría regalado, y
+    calculada además sobre una cifra leída al revés.
+
+    Cuando las cifras vienen con nombre, mandan los nombres: se devuelve
+    `True` para que el que llama use los patrones etiquetados, que sí leen
+    «FACTURADO» donde dice FACTURADO.
+    """
+    return bool(chunk) and bool(_ETIQUETAS_DE_CIFRA.search(chunk))
+
+
 def _facturado_linea_cups(texto: str, cups: str) -> float:
     """Busca el valor de LÍNEA del CUPS específico en la factura.
 
@@ -294,11 +328,54 @@ def _facturado_linea_cups(texto: str, cups: str) -> float:
     valores = [v for v in valores if v > 0]
     if not valores:
         return 0.0
+    # 09-09-2026: si las cifras del fragmento vienen con nombre, esto NO es
+    # una fila de factura y la regla del «último monto» miente. Se devuelve 0
+    # para que el que llama lea por las etiquetas, que es lo que corresponde.
+    if _las_cifras_vienen_con_nombre(chunk):
+        return 0.0
     # En facturas HUS la fila típica es "CANT  VR_UNIT  VR_PAC  VR_ENT".
     # El último monto significativo del chunk suele ser VR_ENT (valor
     # final de la línea). Si los dos últimos coinciden (cantidad=1 →
     # vr_unit == vr_ent), ambos son válidos.
     return valores[-1]
+
+
+# 10-09-2026 — UN CÓDIGO NO ES PLATA.
+#
+# Caso real de Yesid, factura HUS0000541440. La objeción decía:
+#
+#     «...presentan diferencias con las cantidades que fueron FACTURADAS
+#      224249-2 IOBITRIDOL 300MG/50ML (XENETIX)...»
+#
+# El patrón que busca «FACTURADAS <número>» se saltó el fin de renglón y
+# tomó «224249», que es el CÓDIGO del medicamento, como el valor de la
+# factura. El dictamen salió con un recuadro rojo diciéndole al auditor que
+# «la entidad objeta $55.985.100 sobre una factura de $224.249» — cuando la
+# factura de verdad valía $126.565.918.
+#
+# Lo peligroso no es el número: es que ese recuadro le dice al auditor que
+# tiene ganado el caso sin discutir el fondo. Si lo radica, la entidad abre
+# la factura, ve los $126 millones y ya no le cree nada más del escrito.
+#
+# Un código se reconoce por sus bordes: «224249-2» lleva pegado un guion y
+# otro dígito; «FMQ6476» lleva letras delante. La plata no.
+_RE_BORDE_DE_CODIGO_ANTES = re.compile(r"[A-Za-z0-9]$")
+_RE_BORDE_DE_CODIGO_DESPUES = re.compile(r"^(?:-\d|[A-Za-z])")
+
+
+def _es_pedazo_de_un_codigo(texto: str, ini: int, fin: int) -> bool:
+    """¿El número que capturé es en realidad parte de un código?
+
+    Mira lo que tiene pegado a los lados. Si antes hay una letra o un dígito
+    («FMQ6476», «HUS541440») o después viene «-<dígito>» o una letra
+    («224249-2», «20013906-1»), no es un monto: es un código de
+    medicamento, de material o de factura.
+    """
+    antes = texto[max(0, ini - 1) : ini]
+    despues = texto[fin : fin + 2]
+    if antes and _RE_BORDE_DE_CODIGO_ANTES.search(antes):
+        return True
+    return bool(despues and _RE_BORDE_DE_CODIGO_DESPUES.search(despues))
 
 
 def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
@@ -358,6 +435,10 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # Forma explícita de HUS: "VALOR UNITARIO FACTURADO POR IPS $ 206,400"
         # o "FACTURADO POR IPS $XXX" (tolera hasta 3 palabras entre POR y el valor)
         r"FACTURAD[OA]S?\s+(?:POR\s+(?:\w+\s+){0,3})?\$?\s*([\d][\d\.,]{3,})",
+        # 09-09-2026: la entidad también lo escribe en pasado — «SE FACTURÓ
+        # $90.000». Sin esto, la lectura por etiquetas no encontraba nada y
+        # el valor facturado quedaba en cero.
+        r"\bFACTUR(?:Ó|O)\b[^\d$]{0,20}\$?\s*([\d][\d\.,]{3,})",
         r"VALOR\s+(?:UNITARIO\s+)?FACTURADO[:\s]+(?:POR\s+(?:\w+\s+){0,3})?\$?\s*([\d][\d\.,]{3,})",
         r"COBRAD[OA]\s+(?:POR\s+(?:\w+\s+){0,3})?\$?\s*([\d][\d\.,]{3,})",
         # Ronda 30: '$' OBLIGATORIO — sin él "FACTURA 90228637" capturaba el
@@ -370,23 +451,33 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # La palabra "VALOR" o "UNITARIO" antes de CONTRATADO evita falsos
         # positivos con "TARIFA CONTRATADA CON EPS" (mención general).
         r"(?:VALOR|UNITARIO)\s+(?:UNITARIO\s+)?CONTRATAD[OA][^\d$]{0,140}\$?\s*([\d][\d\.,]{3,})",
-        r"RECONOCID[OA]S?\s+(?:SOLO\s+)?(?:POR\s+|EN\s+|:\s*)?\$?\s*([\d][\d\.,]{3,})",
+        r"RECONOCID[OA]S?[:\s]+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$?\s*([\d][\d\.,]{3,})",
         r"ACEPTAD[OA]S?\s+(?:POR\s+|EN\s+)?\$?\s*([\d][\d\.,]{3,})",
         r"VALOR\s+ACEPTADO[:\s]+\$?\s*([\d][\d\.,]{3,})",
         # "PAGA $X", "CUBRE $X"
         r"PAGAD[OA]S?\s+(?:POR\s+)?\$?\s*([\d][\d\.,]{3,})",
+        # 10-09-2026 — la entidad también lo escribe en pasado: «SE
+        # RECONOCIÓ SOLO $90.000». El patrón de arriba busca RECONOCIDO,
+        # así que esa frase daba cero. El «$» es obligatorio a propósito.
+        r"RECONOCI(?:Ó|O)\s+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
+        r"ACEPT(?:Ó|O)\s+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
     ]
     patrones_obj = [
         r"OBJET[ÁA]NDOSE\s+(?:UNA\s+DIFERENCIA\s+DE\s+)?\$?\s*([\d][\d\.,]{3,})",
-        r"OBJETAD[OA]S?\s+(?:POR\s+)?\$?\s*([\d][\d\.,]{3,})",
+        r"OBJETAD[OA]S?[:\s]+(?:POR\s+)?\$?\s*([\d][\d\.,]{3,})",
         r"DIFERENCIA\s+(?:DE\s+)?\$?\s*([\d][\d\.,]{3,})",
-        r"GLOSAD[OA]S?\s+(?:POR\s+)?\$?\s*([\d][\d\.,]{3,})",
+        r"GLOSAD[OA]S?[:\s]+(?:POR\s+)?\$?\s*([\d][\d\.,]{3,})",
+        # Idem, en pasado. «OBJETO» sin tilde es también un sustantivo
+        # («el objeto del contrato»), por eso el «$» no es opcional.
+        r"OBJET(?:Ó|O)\s+(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
+        r"GLOS(?:Ó|O)\s+(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
     ]
 
     def _primer_match(patrones: list) -> float:
         for pat in patrones:
-            m = re.search(pat, t)
-            if m:
+            for m in re.finditer(pat, t):
+                if _es_pedazo_de_un_codigo(t, m.start(1), m.end(1)):
+                    continue
                 v = _val(m.group(1))
                 if v > 0:
                     return v
@@ -402,6 +493,19 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
     val_fact = 0.0
     if cups:
         val_fact = _facturado_linea_cups(t, cups)
+        # 09-09-2026 — LA EXCEPCIÓN, Y ES ESTRECHA A PROPÓSITO. La regla de
+        # arriba («con CUPS conocido, su línea o cero») nació de un incidente
+        # real: en una factura de 9 conceptos el motor le pasaba a la IA el
+        # TOTAL de la factura como valor de cada línea. Esa regla se queda.
+        #
+        # Pero no aplica cuando el texto no es una factura sino la frase de la
+        # glosa, donde cada cifra viene con su nombre («VALOR FACTURADO
+        # $185.000 SUPERIOR AL PACTADO $157.250»). Ahí no hay filas que
+        # contaminar: hay etiquetas, y leerlas es más seguro que contar
+        # posiciones. Sin esto el motor tomaba el pactado como facturado y
+        # recomendaba aceptar una cifra calculada al revés.
+        if not val_fact and _las_cifras_vienen_con_nombre(t):
+            val_fact = _primer_match(patrones_fact)
     else:
         val_fact = _primer_match(patrones_fact)
 

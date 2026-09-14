@@ -1,4 +1,5 @@
 from app.core.config import espera_maxima
+from app.services.modelos_anthropic import temperatura_si_aplica
 import os
 import re
 import json
@@ -6,6 +7,9 @@ import hashlib
 import asyncio
 import time
 from datetime import datetime, timedelta
+
+from app.services import reglas_casos_fno as _rcf
+from app.services import ubicacion_soportes as _ubic
 from typing import Optional
 
 import httpx
@@ -170,16 +174,25 @@ _CACHE_IA: TTLCache = TTLCache(maxsize=500, ttl=3600)
 # Cache READ es 10% del precio de input normal (oferta estándar Anthropic).
 # Cache WRITE 5min: 1.25× input. WRITE 1h (extended-cache-ttl): 2× input.
 _TARIFAS_ANTHROPIC_USD_POR_MTOK = {
-    # Familia Sonnet 4.x
+    # Generación actual
+    "claude-sonnet-5": {"input": 2.0, "output": 10.0},
+    "claude-opus-5": {"input": 5.0, "output": 25.0},
+    # Familia Sonnet 4.x (se conservan: hay glosas ya costeadas con ellos)
     "claude-sonnet-4-6": {"input": 3.0, "output": 15.0},
     "claude-sonnet-4-5": {"input": 3.0, "output": 15.0},
     "claude-sonnet-4-7": {"input": 3.0, "output": 15.0},
-    # Familia Opus 4.x
-    "claude-opus-4-6": {"input": 15.0, "output": 75.0},
-    "claude-opus-4-7": {"input": 15.0, "output": 75.0},
-    # Familia Haiku
+    # 10-09-2026 — los Opus estaban a 15,00 / 75,00: el precio de la
+    # generación Opus 3, no la de estos. Sobreestimaba el costo por TRES.
+    # Los tres valen 5,00 / 25,00.
+    "claude-opus-4-6": {"input": 5.0, "output": 25.0},
+    "claude-opus-4-7": {"input": 5.0, "output": 25.0},
+    "claude-opus-4-8": {"input": 5.0, "output": 25.0},
+    # Familia Haiku. El nombre CON fecha estaba y el pelado no, pero el
+    # motor usa el pelado para el ping de `ia_status`: caía al default y se
+    # cobraba a 3,00 / 15,00 en vez de 1,00 / 5,00.
+    "claude-haiku-4-5": {"input": 1.0, "output": 5.0},
     "claude-haiku-4-5-20251001": {"input": 1.0, "output": 5.0},
-    # Default conservador
+    # Default conservador: sobreestimar es el error seguro de los dos.
     "_default": {"input": 3.0, "output": 15.0},
 }
 
@@ -971,7 +984,11 @@ def _tarifa_con_respaldo(
     if not m:
         return t  # no afirma un porcentaje: nada que verificar
     up = t.upper()
-    if any(n in up for n in _TARIFAS_NEUTRAS) and not m:
+    # 09-09-2026 — CONDICIÓN IMPOSIBLE, RETIRADA. Decía `... and not m`, y
+    # tres renglones arriba hay un `if not m: return t`: si se llega hasta
+    # acá, `m` SIEMPRE tiene valor. O sea que la guarda de las tarifas
+    # neutras nunca se aplicaba. Se deja el chequeo que sí importa.
+    if any(n in up for n in _TARIFAS_NEUTRAS):
         return t
 
     def _porcentajes(s: str) -> set:
@@ -1899,6 +1916,13 @@ _RE_MONTO_DICTAMEN = re.compile(
 _MIN_DIGITOS_MONTO = 4  # ignora cifras chicas ("$10", "$0.00") y porcentajes
 _FRASE_VALOR_NEUTRO = "el valor objetado consignado en el expediente"
 
+# «($3.235.050.000)» pisado queda «(el valor objetado consignado en el
+# expediente)». Ese paréntesis sobra: se borra entero.
+_RE_PARENTESIS_NEUTRALIZADO = re.compile(
+    r"\s*[(\[]\s*" + re.escape(_FRASE_VALOR_NEUTRO) + r"\s*[)\]]",
+    re.IGNORECASE,
+)
+
 # ── Ronda 14 (Bug K): constantes legítimas que el system prompt enseña a la IA ──
 # Regresión introducida por el sanitizer Bug J de ronda 13: cuando el dictamen
 # escribía "UVB 2026 = $12.110" (constante del manual SOAT incluida
@@ -2020,6 +2044,16 @@ def _neutralizar_valores_inventados(
             lambda m: m.group(1).lower() + " " + _FRASE_VALOR_NEUTRO,
             resultado,
         )
+        # 10-09-2026 — LA FRASE ENTRE PARÉNTESIS NUNCA SUENA A NADA.
+        # El paréntesis después de una suma escrita en letras existe para
+        # repetirla en números: «…CINCUENTA MIL PESOS MCTE ($50.000)». Pisar
+        # esa cifra deja «…CINCUENTA MIL PESOS MCTE (el valor objetado
+        # consignado en el expediente)», que además de no significar nada
+        # delata el retoque. Si la cifra no se puede sostener, lo honesto es
+        # que el paréntesis desaparezca y la suma en letras quede sola.
+        resultado = _RE_PARENTESIS_NEUTRALIZADO.sub("", resultado)
+        resultado = re.sub(r"[ \t]{2,}", " ", resultado)
+        resultado = re.sub(r"\s+([,.;:])", r"\1", resultado)
         logger.warning(
             f"[VALOR-INVENTADO] {n_neutralizados} cifra(s) monetaria(s) "
             f"NO presente(s) en el input del usuario → neutralizada(s). "
@@ -2259,7 +2293,25 @@ def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "") -> str:
     except Exception:
         return dictamen
 
+    # 09-09-2026 — EL ORDEN IMPORTA: DE MÁS ESPECÍFICO A MÁS GENERAL.
+    # «EL CONTRATO VIGENTE HASTA EL 30 DE JULIO ENTRE LAS PARTES» lo cazaba
+    # primero el patrón general («CONTRATO VIGENTE»), que lo dejaba en
+    # «…RIGIÓ LA RELACIÓN ENTRE LAS PARTES **HASTA EL 30 DE JULIO** ENTRE LAS
+    # PARTES»: la fecha colgando y la coletilla dos veces. Con el específico
+    # primero, se come la fecha y queda una sola frase.
+    #
+    # Todos llevan la coletilla «entre las partes» como OPCIONAL al final,
+    # porque el texto de reemplazo ya termina así y la frase original muchas
+    # veces la traía. Salió duplicada en un dictamen real del Dispensario.
+    _COLETILLA = r"(?:\s+(?:ENTRE|SUSCRITO\s+ENTRE)\s+LAS\s+PARTES)?"
     reemplazos = [
+        (
+            re.compile(
+                r"\bCONTRATO\s+VIGENTE\s+HASTA\s+[^.,;]{0,40}" + _COLETILLA,
+                re.IGNORECASE,
+            ),
+            "CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES",
+        ),
         (
             # OJO: solo la AFIRMACIÓN, nunca el número del contrato. La primera
             # versión de este patrón se comía «440-DIGSA/DMBUG-2025» al pasar
@@ -2268,22 +2320,24 @@ def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "") -> str:
             # «sigue vigente». Lo cazó la prueba antes de que llegara a
             # producción.
             re.compile(
-                r"\bPERMANECE\s+VIGENTE(?:\s+HASTA\s+[^.,;]{0,40})?",
+                r"\bPERMANECE\s+VIGENTE(?:\s+HASTA\s+[^.,;]{0,40})?" + _COLETILLA,
                 re.IGNORECASE,
             ),
             "RIGIÓ LA RELACIÓN ENTRE LAS PARTES",
         ),
         (
-            re.compile(r"\bCONTRATO\s+(?:SE\s+ENCUENTRA\s+)?VIGENTE\b", re.IGNORECASE),
+            re.compile(
+                r"\bCONTRATO\s+(?:SE\s+ENCUENTRA\s+)?VIGENTE\b" + _COLETILLA,
+                re.IGNORECASE,
+            ),
             "CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES",
         ),
         (
-            re.compile(r"\bSE\s+ENCUENTRA\s+EN\s+EJECUCI[ÓO]N\b", re.IGNORECASE),
+            re.compile(
+                r"\bSE\s+ENCUENTRA\s+EN\s+EJECUCI[ÓO]N\b" + _COLETILLA,
+                re.IGNORECASE,
+            ),
             "RIGIÓ LA RELACIÓN ENTRE LAS PARTES",
-        ),
-        (
-            re.compile(r"\bCONTRATO\s+VIGENTE\s+HASTA\s+[^.,;]{0,40}", re.IGNORECASE),
-            "CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES",
         ),
     ]
     resultado, total = dictamen, 0
@@ -2824,6 +2878,341 @@ def _sustituir_eps_generica_en_dictamen(
             f"(EPS auto-detectada del texto del usuario)"
         )
     return nuevo
+
+
+# ── 08-09-2026 — Cuatro señales que se contradecían en la misma pantalla ──
+# Prueba de cinco casos (TA0701, SO3401, CL0101, FA1605, CO4601). En ninguno
+# fallaba la IA de fondo; lo que fallaba era lo que el motor DECÍA de sí
+# mismo: sello verde junto a «⛔ NO RADICAR», «OTRA / SIN DEFINIR» escrito en
+# el texto radicable como si fuera el nombre de la EPS, «PACIENTE IDENTIFICADO
+# EN EXPEDIENTE» sobre una factura sin expediente, y dos avisos de soportes que
+# se desmentían entre sí. Las cuatro piezas van juntas porque son la misma
+# falla: contar una cosa y mostrar otra.
+
+_EPS_GENERICAS = frozenset(
+    {"", "OTRA", "SIN DEFINIR", "OTRA / SIN DEFINIR", "OTRA/SIN DEFINIR", "OTRA - SIN DEFINIR"}
+)
+
+
+def _es_eps_generica(eps) -> bool:
+    """¿La EPS es el marcador del desplegable y no una entidad?"""
+    return " ".join(str(eps or "").upper().split()) in _EPS_GENERICAS
+
+
+# Cómo se le habla a la entidad cuando no se sabe cuál es. Es una frase de
+# escrito jurídico, no un marcador de pantalla.
+ENTIDAD_SIN_IDENTIFICAR = "LA ENTIDAD RESPONSABLE DE PAGO"
+
+# Solo la forma «suelta». La que va entre comillas angulares es la del aviso
+# «⚠ REVISAR ANTES DE RADICAR: … (quedó como «OTRA / SIN DEFINIR»)», que
+# tiene que seguir diciendo exactamente eso: es la nota al gestor, no el
+# escrito a la EPS.
+_PAT_EPS_GENERICA_EN_TEXTO = re.compile(
+    r"(?<!«)\bOTRA\s*[/\-]\s*SIN\s+DEFINIR\b(?!»)", re.IGNORECASE
+)
+
+
+def _neutralizar_eps_generica_en_dictamen(dictamen: str, eps) -> str:
+    """Si nunca se supo la EPS, el marcador no puede quedar en el escrito.
+
+    Casos 4 y 5 de la prueba: «INTERPUESTA POR OTRA / SIN DEFINIR» y «SE
+    SOLICITA A OTRA / SIN DEFINIR PRECISAR EL TOPE». Eso es el texto del
+    desplegable de la pantalla metido en un documento que se radica ante la
+    EPS. `_sustituir_eps_generica_en_dictamen` ya cubre el caso en que la
+    EPS real se detectó en el texto; este cubre el otro: no se detectó nada y
+    aun así el escrito tiene que leerse como escrito.
+    """
+    if not dictamen or not _es_eps_generica(eps):
+        return dictamen
+    nuevo, n = _PAT_EPS_GENERICA_EN_TEXTO.subn(ENTIDAD_SIN_IDENTIFICAR, dictamen)
+    if n:
+        logger.warning(
+            f"[EPS-GENERICA-EN-TEXTO] {n} mención(es) del marcador «OTRA / SIN "
+            f"DEFINIR» sustituida(s) por «{ENTIDAD_SIN_IDENTIFICAR}» en el escrito"
+        )
+    return nuevo
+
+
+# Lo que se dice del paciente cuando no se sabe quién es. Antes el prompt
+# ponía por defecto «PACIENTE IDENTIFICADO EN EXPEDIENTE», y la pantalla lo
+# mostraba como cabecera —«DEFENSA TÉCNICA: PACIENTE IDENTIFICADO EN
+# EXPEDIENTE»— justo encima de «No se encontró el expediente de la factura».
+PACIENTE_SIN_IDENTIFICAR = "PACIENTE NO IDENTIFICADO EN LOS SOPORTES"
+
+_ETIQUETAS_DE_PACIENTE_VACIO = frozenset(
+    {
+        "",
+        "N/A",
+        "NA",
+        "NO IDENTIFICADO",
+        "PACIENTE",
+        "SIN NOMBRE",
+        "NO APARECE",
+        "NOMBRE SI APARECE",
+        "PACIENTE IDENTIFICADO EN EXPEDIENTE",
+        "PACIENTE IDENTIFICADO EN EL EXPEDIENTE",
+    }
+)
+
+
+def _paciente_honesto(pac) -> str:
+    """Un nombre de verdad se conserva; cualquier relleno se dice como lo que es."""
+    p = " ".join(str(pac or "").split()).strip()
+    llave = p.upper().strip(" .\"'«»")
+    if llave in _ETIQUETAS_DE_PACIENTE_VACIO or llave.startswith("PACIENTE IDENTIFICADO EN"):
+        return PACIENTE_SIN_IDENTIFICAR
+    return p
+
+
+# Las marcas que el propio motor deja en el texto cuando decide que el
+# dictamen NO está listo para radicar, y el motivo en una línea. La pantalla
+# las usa para no estampar el sello verde encima.
+# ── La cifra que dice el escrito vs. la que se está objetando ─────────
+# 08-09-2026, caso 1. La glosa objetaba $19.500 y el escrito radicable decía
+# «POR UN VALOR OBJETADO DE $ 19.». No es un adorno: la entidad tiene la
+# factura, ve que el número no cuadra, y con eso desestima sin entrar al
+# fondo. Da igual si lo cortó el modelo o una de las redes de limpieza — lo
+# que no puede pasar es que salga.
+#
+# Solo se miran las cifras que el propio escrito PRESENTA como el valor
+# objetado. Las demás (topes, valores de contrato, la UVB) tienen sus
+# propias redes y acá no se tocan.
+_RE_CIFRA_PRESENTADA_COMO_OBJETADO = re.compile(
+    r"VALOR\s+OBJETADO\s*(?:DE|:|ES|POR)?\s*\$\s*([\d\.,]+)"
+    r"|\$\s*([\d\.,]+)\s*(?:,\s*)?(?:COMO\s+)?VALOR\s+OBJETADO",
+    re.IGNORECASE,
+)
+
+
+def _cifra_del_escrito_no_es_la_de_la_glosa(argumento: str, valor_objetado) -> list[str]:
+    """Cifras que el escrito llama «valor objetado» y no coinciden con él.
+
+    Devuelve los fragmentos que no cuadran. Lista vacía = todas cuadran, o no
+    hay con qué comparar (sin valor objetado no se inventa una comparación).
+    """
+    from app.utils.moneda import parse_valor_cop
+
+    if not argumento:
+        return []
+    try:
+        esperado = parse_valor_cop(valor_objetado)
+    except Exception:  # noqa: BLE001
+        return []
+    if not esperado or esperado <= 0:
+        return []
+
+    malas: list[str] = []
+    for m in _RE_CIFRA_PRESENTADA_COMO_OBJETADO.finditer(_solo_texto_argumento(argumento)):
+        crudo = (m.group(1) or m.group(2) or "").strip().rstrip(".,")
+        if not crudo:
+            continue
+        try:
+            dice = parse_valor_cop(crudo)
+        except Exception:  # noqa: BLE001
+            continue
+        # Un peso de diferencia por redondeo no es una contradicción; el
+        # orden de magnitud sí lo es, y es lo que se ve a simple vista.
+        if dice > 0 and abs(dice - esperado) > max(1.0, esperado * 0.01):
+            texto = f"el escrito dice ${dice:,.0f} y lo objetado es ${esperado:,.0f}"
+            if texto not in malas:
+                malas.append(texto.replace(",", "."))
+    return malas
+
+
+# ── El escrito contra la ficha del propio motor (08-09-2026) ──────────
+# Prueba del caso 1, glosa TA0701 de COOSALUD. El motor TIENE el contrato
+# cargado —«68001C00060340-24 · SOAT -15 %», vigente hasta 2027— y lo imprime
+# en el recuadro del dictamen. Y en el mismo documento, la argumentación
+# decía:
+#
+#   «EL VALOR LIQUIDADO COINCIDE CON LA TARIFA SOAT PLENO […] COOSALUD NO HA
+#    APORTADO ELEMENTOS DE PRUEBA QUE DEMUESTREN LA EXISTENCIA DE UNA TARIFA
+#    PACTADA DISTINTA O INFERIOR.»
+#
+# Sí existe, y la tiene el hospital. En una glosa de TARIFA eso es concederle
+# a la entidad justo lo que objetó: le basta abrir el contrato —o leer el
+# recuadro de nuestro propio dictamen— para tumbar la respuesta sin discutir
+# el fondo.
+#
+# La red que ya existía solo miraba el caso del contrato VENCIDO. Con un
+# contrato vigente nadie cruzaba el texto contra la ficha. Y el aviso de
+# «plata que el motor no calculó» sí lo vio, pero solo avisaba: el dictamen
+# salió sellado en verde.
+#
+# Acá NO se reescribe el argumento —redactarle la defensa jurídica al modelo
+# es peor— : se BLOQUEA y se le dice al gestor qué contradice a qué.
+
+# «SOAT PLENO», «SOAT PLENA», «TARIFA SOAT PLENO».
+_RE_DICE_SOAT_PLENO = re.compile(r"\bSOAT\s+PLEN[AO]\b", re.IGNORECASE)
+# «NO EXISTE CONTRATO PACTADO», «SIN CONTRATO PACTADO», «no media contrato».
+_RE_DICE_SIN_CONTRATO = re.compile(
+    r"\b(?:NO\s+EXISTE|SIN|NO\s+MEDIA|NO\s+SE\s+SUSCRIBI[ÓO])\s+"
+    r"(?:NING[ÚU]N\s+)?(?:ACUERDO|CONTRATO)\s+(?:PACTAD[OA]|SUSCRITO|VIGENTE)?",
+    re.IGNORECASE,
+)
+# «NO HA APORTADO … TARIFA PACTADA DISTINTA O INFERIOR» — la entidad no tiene
+# que aportar lo que el hospital ya tiene guardado.
+# 08-09-2026, segunda corrida del caso 1. Ya no decía «SOAT PLENO», pero
+# invocó el ART. 87 DEL DECRETO 2423 DE 1996 —la regla para procedimientos
+# SIN tarifa asignada— teniendo el recuadro del mismo dictamen un «Tarifa
+# pactada: SOAT -15 %». Es la misma contradicción con otra cara: apoyarse en
+# la norma del vacío tarifario cuando sí hay pacto.
+_RE_NORMA_DEL_VACIO_TARIFARIO = re.compile(
+    r"ART[\u00cdI]CULO\s+87\b(?:(?!\.).){0,60}?DECRETO\s+2423"
+    r"|DECRETO\s+2423(?:(?!\.).){0,60}?ART[\u00cdI]CULO\s+87\b"
+    r"|NO\s+(?:SE\s+ENCUENTRE\s+DEFINIDO|TENGA\s+ASIGNADA\s+TARIFA)",
+    re.IGNORECASE | re.DOTALL,
+)
+
+_RE_EXIGE_PRUEBA_DEL_PACTO = re.compile(
+    r"NO\s+HA\s+(?:APORTADO|ACREDITADO|DEMOSTRADO|PROBADO)"
+    r"(?:(?!\.).){0,120}?TARIFA\s+PACTADA",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def _hay_tarifa_pactada_de_verdad(ficha) -> bool:
+    """¿La ficha del motor trae un pacto con descuento, cierto y vigente?
+
+    Las tres puertas son estrechas a propósito. Sin contrato, con la vigencia
+    terminada o con la tarifa indeterminada, el escrito PUEDE decir SOAT pleno
+    —es justo lo que se aplica a falta de pacto— y marcarlo sería un falso
+    positivo en la mitad de los dictámenes.
+    """
+    if not isinstance(ficha, dict):
+        return False
+    if ficha.get("_vigencia_vencida") or ficha.get("_tarifa_indeterminada"):
+        return False
+    numero = str(ficha.get("numero") or "").upper()
+    if not numero or "SIN CONTRATO" in numero or "VIGENCIA TERMINADA" in numero:
+        return False
+    tarifa = str(ficha.get("tarifa") or "").upper()
+    if not tarifa or "NO DETERMINADA" in tarifa:
+        return False
+    # Un pacto A SOAT pleno no contradice a un escrito que diga SOAT pleno.
+    try:
+        factor = float(ficha.get("factor") or 0)
+    except (TypeError, ValueError):
+        factor = 0.0
+    return bool(0 < factor < 1) or bool(re.search(r"-\s*\d+\s*%", tarifa))
+
+
+def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
+    """Frases del escrito que se dan de bruces con el contrato del motor.
+
+    Lista vacía = no hay contradicción, o no hay pacto contra el cual
+    contradecirse. Solo se leen frases del argumento, no del recuadro: el
+    recuadro es dato del motor y ya está bien.
+    """
+    if not argumento or not _hay_tarifa_pactada_de_verdad(ficha):
+        return []
+    texto = _solo_texto_argumento(argumento)
+    pactada = str(ficha.get("tarifa") or "").strip()
+    hallazgos: list[str] = []
+    if _RE_DICE_SOAT_PLENO.search(texto):
+        hallazgos.append(f"dice «SOAT PLENO» y lo pactado es «{pactada}»")
+    if _RE_DICE_SIN_CONTRATO.search(texto):
+        numero = str(ficha.get("numero") or "").strip()
+        hallazgos.append(f"dice que no hay contrato pactado y el motor tiene el {numero}")
+    if _RE_EXIGE_PRUEBA_DEL_PACTO.search(texto):
+        hallazgos.append("le exige a la entidad probar una tarifa pactada que el hospital ya tiene")
+    if _RE_NORMA_DEL_VACIO_TARIFARIO.search(texto):
+        hallazgos.append(
+            "se apoya en la norma de los servicios SIN tarifa asignada (art. 87 del "
+            f"Decreto 2423 de 1996) teniendo pactada «{pactada}»"
+        )
+    return hallazgos
+
+
+_MARCAS_DE_BLOQUEO = (
+    ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
+    ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
+    (
+        "AFIRMA CONTENIDO DE DOCUMENTOS QUE NO SE ADJUNTARON",
+        "Afirma lo que dice un documento que no se adjuntó",
+    ),
+    (
+        "DICE QUÉ CONTIENE UN DOCUMENTO QUE NO SE APORTÓ",
+        "Afirma lo que dice un documento que no se aportó",
+    ),
+    (
+        "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR",
+        "El escrito contradice el contrato que el motor tiene cargado",
+    ),
+    # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
+    # que «se radicó» la factura sin señalar un folio y sin un solo PDF
+    # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
+    ("AFIRMA SIN PROBAR", "Dice que aportó soportes pero no señala ninguno"),
+    (
+        "LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA",
+        "El valor que dice el escrito no es el valor objetado",
+    ),
+    # 09-09-2026 (caso 4). El texto de ratificación dice «se mantiene la
+    # respuesta dada en trámite de la glosa inicial» sobre una factura que
+    # no tiene ninguna respuesta previa registrada. Es lo primero que la
+    # entidad va a pedir, y no existe.
+    (
+        "NO HAY RESPUESTA INICIAL REGISTRADA",
+        "Dice que mantiene una respuesta anterior que no aparece",
+    ),
+)
+
+
+def _bloqueos_para_radicar(dictamen: str, verificacion_citas=None) -> list[str]:
+    """Los motivos por los que el motor marcó el dictamen como no radicable.
+
+    Lista vacía = el motor no lo bloqueó. No juzga la calidad del argumento:
+    solo lee lo que el motor ya encontró.
+
+    08-09-2026 (caso 2, SO3401). El verificador de citas encontró un hallazgo
+    de severidad ALTA —«el dictamen afirma lo que dice un documento clínico y
+    no se leyó ningún soporte»— y el dictamen salió sin sello verde… pero
+    tampoco bloqueado, y el recuadro remataba con «el gestor decide si corrige
+    o ignora — esto es solo orientativo». Un hallazgo que el propio motor
+    llama GRAVE no puede quedar en consejo.
+    """
+    motivos: list[str] = []
+    if dictamen:
+        up = dictamen.upper()
+        motivos += [motivo for marca, motivo in _MARCAS_DE_BLOQUEO if marca in up]
+    if isinstance(verificacion_citas, dict):
+        graves = [
+            i
+            for i in (verificacion_citas.get("issues") or [])
+            if isinstance(i, dict) and str(i.get("severidad", "")).upper() == "ALTA"
+        ]
+        if graves:
+            cuantos = len(graves)
+            motivos.append(
+                f"{cuantos} hallazgo(s) GRAVE(S) en la revisión de citas"
+                if cuantos > 1
+                else "Un hallazgo GRAVE en la revisión de citas"
+            )
+    # Sin duplicados y en el orden en que se encontraron.
+    vistos: list[str] = []
+    for m in motivos:
+        if m not in vistos:
+            vistos.append(m)
+    return vistos
+
+
+def _avisos_de_soportes_no_leidos(
+    dictamen: str, tiene_soportes: bool, texto_soportes: str
+) -> tuple[bool, list[str]]:
+    """Cuál de los dos avisos de soportes va. UNO, nunca los dos.
+
+    Devuelve `(aviso_de_cero_soportes, documentos_afirmados_sin_respaldo)`.
+
+    Casos 2, 3 y 5 de la prueba: sin un solo PDF adjunto salían a la vez «no
+    se le adjuntó ningún soporte» y, dos renglones abajo, «SÍ se adjuntaron
+    soportes, pero ninguno de ese tipo». El segundo se calculaba contra un
+    texto de soportes vacío, así que TODO le parecía faltante. Con cero
+    soportes, el aviso es el de cero soportes; la revisión por tipo de
+    documento solo tiene sentido cuando hubo algo que leer.
+    """
+    if not tiene_soportes:
+        return _afirma_hechos_clinicos_sin_soporte(dictamen, False), []
+    return False, _familias_afirmadas_sin_respaldo(dictamen, texto_soportes or "")
 
 
 # ── Ronda 14 (Bug L): normalizar dictamen "TODO EN MAYÚSCULAS" ──
@@ -4104,6 +4493,56 @@ def _quitar_signos_vacios(texto: str) -> str:
     return resultado
 
 
+# ── 09-09-2026 (caso 5): una corrección automática que corta mal ─────────
+# En el lote de prueba salió publicada la frase «…LEY 1438 DE 2011 ART. EL
+# DECRETO 780…». Ninguna norma se cita así: quedó un «ART.» huérfano, sin
+# número, porque una de las redes que corrigen el texto borró la cita
+# equivocada y se llevó por delante el número del artículo siguiente.
+#
+# Las redes son decenas y cada una recorta a su manera; perseguir cuál fue en
+# cada caso es interminable. Lo que sí se puede afirmar siempre es el
+# resultado: un «ART.»/«ARTÍCULO» sin número detrás no es una cita, es un
+# resto. Y en un documento que se radica ante la entidad, un resto así es la
+# prueba a la vista de que el escrito salió sin que nadie lo leyera.
+#
+# Se quita el resto —no la norma, que sigue sirviendo al argumento— y se
+# avisa, porque el artículo que se perdió puede hacerle falta al gestor.
+_ART_HUERFANO = re.compile(
+    # A la izquierda, el final de una cita ya completa: «…LEY 1438 DE 2011».
+    r"(?<=\d)\s+\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s+"
+    # A la derecha, en vez del número del artículo, el arranque de OTRA cita.
+    r"(?=(?:EL|LA|LOS|LAS|DEL|DE\s+LA|Y\s+EL)\s+"
+    r"(?:DECRETO|LEY|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO|SENTENCIA|C[ÓO]DIGO|MANUAL)\b)",
+    re.IGNORECASE,
+)
+
+
+def _quitar_articulo_huerfano(texto: str) -> tuple[str, bool]:
+    """Quita el «ART.» que quedó sin número tras una corrección automática.
+
+    Devuelve `(texto, se_corrigio)`.
+
+    Conservadora a propósito, con las dos orillas exigidas: solo actúa cuando
+    a la izquierda del «ART.» termina una cita («…LEY 1438 DE 2011») y a la
+    derecha, donde iba el número, arranca otra norma («EL DECRETO 780…»). Esa
+    es la huella exacta del corte, y no la de la prosa normal: «el artículo
+    del decreto» —vago pero correcto— no la deja, y «ART. 57», «ART.
+    2.5.3.4.3» o «ARTÍCULOS 57 Y SIGUIENTES» tampoco.
+    """
+    if not texto:
+        return texto, False
+    nuevo, n = _ART_HUERFANO.subn(" ", texto)
+    if not n:
+        return texto, False
+    nuevo = re.sub(r"[ \t]{2,}", " ", nuevo)
+    nuevo = re.sub(r"\s+([,;.])", r"\1", nuevo)
+    logger.warning(
+        f"[ART-HUERFANO] {n} «ART.» sin número retirado(s): una corrección "
+        "automática anterior cortó la cita a mitad."
+    )
+    return nuevo, True
+
+
 def _neutralizar_periodo_inventado(
     dictamen: str,
     texto_glosa: str = "",
@@ -4140,6 +4579,53 @@ def _neutralizar_periodo_inventado(
         f"retirados del dictamen final (años={quitados[:3]})."
     )
     return resultado
+
+
+# ── Pólizas, autorizaciones y radicados no son CUPS (02-09-2026, caso CO4601) ──
+# La glosa decía «PÓLIZA SOAT No. 7745120-3». El escrito salió con «EL SERVICIO
+# FACTURADO-3» y «RADIOGRAFÍA DE TÓRAX-3»: alguna red numérica se comió el
+# número de la póliza y dejó el sufijo pegado al nombre del servicio, y la red
+# de CUPS sin respaldo lo rotuló «código 7745120-3» y sacó el aviso de «revise
+# el CUPS» por un número que nunca fue un CUPS.
+#
+# Antes de que corra CUALQUIER red numérica, los identificadores con rótulo
+# propio —póliza, autorización, radicado, orden, lote, referencia— se sacan del
+# texto y se ponen de vuelta al final, intactos. Un identificador rotulado no es
+# un código de procedimiento y ninguna red tiene por qué tocarlo.
+_RE_IDENTIFICADOR_ROTULADO = re.compile(
+    r"\b(P[ÓO]LIZA(?:\s+SOAT)?|AUTORIZACI[ÓO]N|RADICADO|ORDEN|LOTE|REFERENCIA(?:\s+INTERNA)?|"
+    r"REMISI[ÓO]N|SOLICITUD|CONSECUTIVO)\b"
+    r"(\s*(?:SOAT\s*)?(?:N[°ºo]\.?|NO\.?|NRO\.?|N[ÚU]MERO)?\s*[:#]?\s*)"
+    r"([A-Z0-9][A-Z0-9\-/\.]{3,24})",
+    re.IGNORECASE,
+)
+
+
+def _enmascarar_identificadores(texto: str) -> "tuple[str, dict[str, str]]":
+    """Reemplaza cada identificador rotulado por una marca sin dígitos.
+
+    Devuelve `(texto_enmascarado, mapa)`. La marca es solo letras para que
+    ninguna red la confunda con un número; se restaura con `_desenmascarar`.
+    """
+    if not texto:
+        return texto, {}
+    mapa: dict[str, str] = {}
+
+    def _sub(m: "re.Match[str]") -> str:
+        ident = m.group(3)
+        if not any(ch.isdigit() for ch in ident):
+            return m.group(0)  # «ORDEN MÉDICA», «LOTE VENCIDO»: no es un número
+        clave = f"IDENTREF{chr(65 + len(mapa) % 26)}{len(mapa)}X"
+        mapa[clave] = ident
+        return f"{m.group(1)}{m.group(2)}{clave}"
+
+    return _RE_IDENTIFICADOR_ROTULADO.sub(_sub, texto), mapa
+
+
+def _desenmascarar(texto: str, mapa: dict[str, str]) -> str:
+    for clave, ident in (mapa or {}).items():
+        texto = texto.replace(clave, ident)
+    return texto
 
 
 def _neutralizar_cups_falsos(texto: str) -> str:
@@ -4394,21 +4880,84 @@ _RE_MODELO_HABLANDO_DE_PLATA = re.compile(
 )
 
 
-def _afirmacion_financiera_del_modelo(argumento: str) -> list[str]:
+def _afirmacion_financiera_del_modelo(argumento: str, respaldo: str = "") -> list[str]:
     """Frases de dinero que la IA escribió pese a tenerlo prohibido.
 
     Devuelve los fragmentos encontrados, para nombrárselos al gestor. Lista
     vacía = la IA respetó la prohibición y la defensa económica es la que
     inyectó el motor con los datos de la malla.
+
+    02-09-2026 — FALSO POSITIVO EN LA PRUEBA 1. Marcó «SOAT PLENA» y «UVB»
+    como inventados en un dictamen que salió por texto_fijo: la plantilla del
+    motor para tarifa sin contrato, que dice exactamente eso porque la ficha
+    de La Previsora dice «SOAT PLENO — UVB 2026 = $12.110». Acusaba al motor
+    de lo que el motor mismo puso. `respaldo` es el texto que el motor sí
+    respalda (la tarifa de la ficha, el párrafo económico): lo que aparezca
+    ahí no es invención.
     """
     if not argumento:
         return []
+    resp_up = (respaldo or "").upper()
     vistos: list[str] = []
     for m in _RE_MODELO_HABLANDO_DE_PLATA.finditer(argumento):
         frag = m.group(0).strip()
-        if frag.upper() not in {v.upper() for v in vistos}:
+        clave = re.sub(r"\s+", " ", frag.upper())
+        # «SOAT PLENA» en el argumento y «SOAT PLENO» en la ficha son lo mismo.
+        raiz = re.sub(r"[AO]\b", "", clave)
+        if resp_up and (clave in resp_up or (raiz and raiz in resp_up)):
+            continue
+        if clave not in {v.upper() for v in vistos}:
             vistos.append(frag)
     return vistos[:5]
+
+
+# ── Hechos clínicos que no están en ningún PDF (02-09-2026) ──
+# Pedido del auditor tras la prueba 3: «si el modelo no ha leído la historia
+# clínica, no puede inventarse un cuadro clínico o un triage para ganar la
+# glosa. Eso es fraude documental». En esa prueba el triage SÍ estaba en el
+# PDF adjunto; pero la regla es correcta y hoy no había nada que la hiciera
+# cumplir. Se vigilan los datos que se pueden comprobar exactos: el nivel de
+# triage, los códigos CIE-10 y las fechas. Un síntoma es prosa y no se puede
+# cotejar sin equivocarse; eso queda en el prompt.
+_RE_TRIAGE = re.compile(r"\bTRIAGE\s*(?:NIVEL\s*)?([IV1-5]{1,3})\b", re.IGNORECASE)
+_RE_CIE10 = re.compile(r"\b([A-TV-Z]\d{2}(?:\.\d{1,2})?)\b")
+_RE_FECHA_DMY = re.compile(r"\b(\d{1,2}/\d{1,2}/\d{4})\b")
+
+
+def _hechos_clinicos_sin_respaldo(argumento: str, contexto_pdf: str) -> list[str]:
+    """Triage, CIE-10 y fechas que el escrito afirma y ningún PDF trae.
+
+    Devuelve los datos sin respaldo, para nombrárselos al gestor. No borra:
+    quitar una oración clínica a ciegas puede dejar la defensa sin sentido, y
+    el gestor sí puede ir a la historia y comprobarlo.
+    """
+    if not argumento:
+        return []
+    ctx = (contexto_pdf or "").upper()
+    sin_respaldo: list[str] = []
+
+    def _norm_triage(t: str) -> str:
+        t = t.upper()
+        return {"1": "I", "2": "II", "3": "III", "4": "IV", "5": "V"}.get(t, t)
+
+    for m in _RE_TRIAGE.finditer(argumento):
+        nivel = _norm_triage(m.group(1))
+        if not re.search(
+            rf"TRIAGE\s*(?:NIVEL\s*)?(?:{nivel}|{ {'I': '1', 'II': '2', 'III': '3', 'IV': '4', 'V': '5'}.get(nivel, nivel) })\b",
+            ctx,
+        ):
+            sin_respaldo.append(f"TRIAGE {nivel}")
+    for m in _RE_CIE10.finditer(argumento):
+        cod = m.group(1).upper()
+        if cod not in ctx:
+            sin_respaldo.append(f"CIE-10 {cod}")
+    for m in _RE_FECHA_DMY.finditer(argumento):
+        f = m.group(1)
+        d, mth, y = f.split("/")
+        variantes = {f, f"{int(d):02d}/{int(mth):02d}/{y}", f"{y}-{int(mth):02d}-{int(d):02d}"}
+        if not any(v in ctx for v in variantes):
+            sin_respaldo.append(f"fecha {f}")
+    return list(dict.fromkeys(sin_respaldo))[:6]
 
 
 def _objecion_de_dinero_sin_resolver(texto_glosa: str, argumento: str) -> bool:
@@ -4776,7 +5325,8 @@ _RE_ELEMENTOS_MATERIALES = re.compile(
     r"HONORARIOS?|MATERIAL|OSTEOS[IÍ]NTESIS|INTERCONSULTA|URGENCIA|URGENTE)\w*\b"  # un servicio
     r"|\bCONTRATO\s+[A-Z0-9][A-Z0-9\-/\.]{3,}|\bCL[ÁA]USULA\b"  # lo contractual
     r"|\b(?:AUTORIZACI|SOPORTE|HISTORIA\s+CL[IÍ]NICA|EPICRISIS|RIPS|KARDEX|"
-    r"TARIFA|UVB|SOAT|PERTINENCIA|ATENCI[OÓ]N)\w*\b",  # la causal o el documento
+    r"TARIFA|UVB|SOAT|PERTINENCIA|ATENCI[OÓ]N|MIPRES)\w*\b"  # la causal o el documento
+    r"|\bNO\s*P[BO]S\b",  # medicamento fuera del plan (MIPRES/alto costo)
     re.IGNORECASE,
 )
 _RE_FECHA_EN_TEXTO = re.compile(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b")
@@ -4803,8 +5353,15 @@ def _glosa_sin_elementos(texto_glosa: str, contexto_pdf: str, cups: str = "") ->
     # y una glosa escrita en un solo renglón —«…SANCIÓN DEL 10 % AL VALOR
     # FACTURADO conforme a la Cláusula 18 del contrato…»— se borraba completa
     # y quedaba «vacía». Se abstenía de una glosa llena de elementos.
+    # Se quita SOLO el prefijo «CÓDIGO | FACTURA |», no el resto de la línea. La
+    # versión anterior comía hasta el fin de línea (`[^\n]*$`), y una glosa
+    # escrita en un solo renglón —«FA0102 | HUS… | ASMET. SE COBRA RITUXIMAB
+    # POR $4.500.000. NO SE ADJUNTA MIPRES…»— quedaba vacía y se abstenía: se
+    # devolvía «no identifica el servicio» cuando el servicio estaba ahí. Ese
+    # fue el falso positivo del Caso N (02-09-2026). El nombre de la entidad
+    # queda en el cuerpo (no trae elementos por sí solo).
     cuerpo = re.sub(
-        r"^\s*[A-Z]{2}\d{2,4}\s*\|\s*[A-Z0-9\-]+\s*\|[^\n]*$",  # «FA0205 | HUS… | ENTIDAD»
+        r"^\s*[A-Z]{2}\d{2,4}\s*\|\s*[A-Z0-9\-]+\s*\|\s*",  # «FA0205 | HUS… | »
         " ",
         texto_glosa or "",
         flags=re.IGNORECASE | re.MULTILINE,
@@ -4908,6 +5465,119 @@ def _parrafo_contrato_ajeno(texto_glosa: str, ficha_contrato: Optional[dict], ep
         "QUE PRETENDE FUNDAR SU OBJECIÓN."
     )
     return " ".join(partes)
+
+
+# ── Accidente de tránsito: quién paga primero, y quién lo prueba (02-09-2026) ──
+# Caso 6 (CO4601, COOSALUD). La entidad gloso toda la factura porque el hospital
+# «no acredita el agotamiento de la cobertura del SOAT». Sin un solo PDF, el
+# dictamen afirmó que la carga de probar el agotamiento era de la entidad («carga
+# dinámica»), que la Res. 2284 «confirma que los servicios deben ser reconocidos»
+# y omitió el Decreto 780 de 2016. Tres invenciones en un párrafo.
+#
+# La regla, en Colombia, es al revés: la IPS factura al SOAT, la IPS obtiene de la
+# aseguradora el certificado de agotamiento, y la IPS lo aporta. Sin certificado
+# entre los soportes, lo único sostenible es el orden de cobertura y anunciar el
+# documento. Eso se decide acá, en código, no en el prompt.
+def _es_glosa_cobertura_soat(texto_glosa: str) -> bool:
+    from app.services.glosa_ia_prompts import es_glosa_cobertura_soat
+
+    return es_glosa_cobertura_soat(texto_glosa)
+
+
+def _hay_certificado_agotamiento(contexto_pdf: str) -> bool:
+    from app.services.glosa_ia_prompts import hay_certificado_agotamiento
+
+    return hay_certificado_agotamiento(contexto_pdf)
+
+
+# Lo que el escrito NO puede decir sin el certificado. Se evalúa por ORACIÓN,
+# con las palabras en cualquier orden: «demostrar el agotamiento corresponde a
+# la entidad» y «corresponde a la entidad demostrar el agotamiento» son la
+# misma mentira dicha al revés.
+_RE_NIEGA = re.compile(
+    r"\bNO\s+(?:SE\s+)?(?:AFIRMA|ACREDITA|SOSTIENE)|\bSIN\s+(?:EL\s+)?CERTIFICADO|\bNO\s+CONSTA",
+    re.IGNORECASE,
+)
+
+
+def _oracion_afirma_agotamiento(o: str) -> bool:
+    u = o.upper()
+    if _RE_NIEGA.search(u):
+        return False
+    tiene = lambda *ws: all(re.search(w, u) for w in ws)  # noqa: E731
+    # «se agotó el tope / la cobertura está agotada / póliza agotada»
+    if tiene(r"\bAGOT[ÓO]\b|\bAGOTAD[OA]\b", r"\bTOPE\b|\bCOBERTURA\b|\bP[ÓO]LIZA\b"):
+        return True
+    # «el certificado se aportó / obra / está anexo»
+    if tiene(
+        r"CERTIFICA(?:DO|CI[ÓO]N)",
+        r"\bAPORT[ÓO]\b|\bAPORTAD[OA]\b|\bADJUNT[OA]\b|\bANEXAD[OA]\b|\bOBRA\b",
+    ):
+        return True
+    # carga dinámica aplicada al agotamiento / a la entidad pagadora
+    if tiene(r"CARGA\s+DIN[ÁA]MICA", r"AGOTAMIENTO|\bSOAT\b|\bADRES\b|ENTIDAD\s+PAGADORA|\bEPS\b"):
+        return True
+    # «corresponde a la entidad demostrar/probar/acreditar el agotamiento»
+    if tiene(r"\bENTIDAD\b|\bEPS\b|PAGADORA", r"DEMOSTRAR|PROBAR|ACREDITAR", r"AGOTAMIENTO"):
+        return True
+    # Res. 2284 como regla de pago/reconocimiento
+    if tiene(r"2284", r"RECONOC|DEB[AE]N?\s+SER\s+PAGAD|SIN\s+AGOTAR|TOPES?"):
+        return True
+    return False
+
+
+def _afirmaciones_soat_sin_respaldo(
+    argumento: str, con_certificado: bool
+) -> "tuple[str, list[str]]":
+    """Borra del argumento las oraciones que no se pueden sostener sin el
+    certificado. Devuelve `(argumento_limpio, oraciones_borradas)`. Con
+    certificado entre los soportes no se toca nada."""
+    if not argumento or con_certificado:
+        return argumento, []
+    oraciones = re.split(r"(?<=[.;])\s+", argumento)
+    quedan, borradas = [], []
+    for o in oraciones:
+        if _oracion_afirma_agotamiento(o):
+            borradas.append(o.strip()[:160])
+        else:
+            quedan.append(o)
+    if not borradas:
+        return argumento, []
+    limpio = re.sub(r"\s{2,}", " ", " ".join(quedan)).strip()
+    return limpio, borradas
+
+
+def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
+    """El párrafo de cobertura SOAT/ADRES, armado en Python.
+
+    Dice lo verificable —el orden de cobertura del Decreto 780 de 2016— y, sin
+    certificado, deja constancia de que se aportará y pide a la entidad precisar
+    el tope que considera no agotado. NO afirma que el tope se agotó: eso solo
+    lo prueba el certificado de la aseguradora, que obtiene y aporta la IPS.
+    """
+    # 08-09-2026: con la EPS en «OTRA / SIN DEFINIR» salía «SE SOLICITA A
+    # OTRA / SIN DEFINIR PRECISAR EL TOPE» — el marcador de la pantalla en el
+    # texto radicable, como si fuera el nombre de la entidad.
+    ent = ENTIDAD_SIN_IDENTIFICAR if _es_eps_generica(eps) else str(eps).upper().strip()
+    base = (
+        "EN CUANTO A LA OBJECIÓN POR TOPES DEL SOAT Y DEL ADRES: EL ORDEN DE "
+        "COBERTURA EN ACCIDENTES DE TRÁNSITO ES EL QUE FIJA EL DECRETO 780 DE 2016 "
+        "(RÉGIMEN ECAT/SOAT): LA PÓLIZA SOAT RESPONDE EN PRIMER LUGAR HASTA SU TOPE, "
+        "AGOTADO ÉSTE RESPONDE EL ADRES, Y SOLO DESPUÉS LA ENTIDAD PROMOTORA DE SALUD. "
+    )
+    if con_certificado:
+        return base + (
+            "EL AGOTAMIENTO DE LA COBERTURA DEL SOAT SE ACREDITA CON EL CERTIFICADO DE "
+            "LA ASEGURADORA QUE OBRA ENTRE LOS SOPORTES DE ESTA RESPUESTA, POR LO QUE "
+            f"LA FACTURACIÓN A {ent} PROCEDE EN EL ORDEN LEGAL."
+        )
+    return base + (
+        "ESTA INSTITUCIÓN NO AFIRMA EN ESTE ESCRITO QUE EL TOPE SE ENCUENTRE AGOTADO: "
+        "ESE HECHO SE ACREDITA ÚNICAMENTE CON EL CERTIFICADO DE AGOTAMIENTO EXPEDIDO "
+        "POR LA ASEGURADORA, QUE ESTA IPS GESTIONA Y APORTARÁ COMO SOPORTE. ENTRE TANTO, "
+        f"SE SOLICITA A {ent} PRECISAR EL TOPE Y EL VALOR QUE CONSIDERA NO AGOTADOS, "
+        "PARA CONCILIAR SOBRE CIFRAS Y NO SOBRE SUPUESTOS."
+    )
 
 
 def _parrafo_tarifario_determinista(
@@ -5259,6 +5929,15 @@ def _neutralizar_cups_sin_respaldo(texto: str, evidencia: str, codigo_glosa: str
             return ""
         if _cups_esta_en_catalogo(codigo):
             return m.group(0)  # es un CUPS de verdad: no se toca
+        # 02-09-2026 — un CUPS tiene 6 dígitos (a veces una letra). Un token con
+        # sufijo «-N», o con 7 dígitos o más, no es un CUPS por su sola forma:
+        # es una póliza, un radicado o una factura. Se retira la mención entera
+        # en vez de dejarla como «código …», que conserva la basura en el
+        # escrito y dispara el aviso de «revise el CUPS» por lo que nunca lo fue.
+        _solo_digitos = re.sub(r"\D", "", codigo)
+        if re.search(r"-\d+$", codigo) or len(_solo_digitos) >= 7:
+            borrados.append(codigo)
+            return ""
         # 27-08-2026 — EL CÓDIGO DE LA GLOSA NUNCA ES EL DEL SERVICIO.
         # Lo destapó el dictamen GL-135: la IA escribió «EL PROCEDIMIENTO
         # FACTURADO CON CUPS SO0102», y SO0102 es la CAUSAL de la glosa, no el
@@ -6454,6 +7133,60 @@ TEXTO_RATIFICADA = (
 )
 
 
+def _hay_respuesta_inicial_registrada(numero_factura: Optional[str]) -> Optional[bool]:
+    """¿La factura tiene ya una respuesta de la primera glosa en el historial?
+
+    09-09-2026, prueba del auditor (caso 4). El texto de ratificación —fijo,
+    del área— arranca diciendo «SE MANTIENE LA RESPUESTA DADA EN TRÁMITE DE
+    LA GLOSA INICIAL». Salió tal cual sobre una factura que en el historial
+    no tenía ninguna respuesta previa: el escrito afirmaba mantener algo que
+    no existe. A la entidad le basta pedir esa primera respuesta para tumbar
+    la ratificación entera.
+
+    Devuelve:
+      · ``True``  — hay al menos una respuesta previa (no ratificación) con
+        dictamen guardado para esa factura,
+      · ``False`` — la factura está en el historial y ninguna de sus filas
+        anteriores tiene dictamen,
+      · ``None``  — no se puede saber (sin número de factura, sin base, o la
+        factura no aparece del todo en el historial).
+
+    El ``None`` es deliberado y vale lo mismo que en el aviso de soportes:
+    **«no se sabe» no es «no existe»**. Una factura respondida antes de que
+    el motor existiera, o respondida en otro sistema, no aparece acá — y
+    acusar de inventar por eso sería el error contrario.
+    """
+    if not numero_factura or not str(numero_factura).strip():
+        return None
+    factura = str(numero_factura).strip()
+    try:
+        from app.database import SessionLocal
+        from app.models.db import GlosaRecord
+
+        db = SessionLocal()
+        try:
+            filas = (
+                db.query(GlosaRecord.etapa, GlosaRecord.dictamen)
+                .filter(GlosaRecord.factura == factura)
+                .all()
+            )
+            if not filas:
+                return None  # la factura no está en el historial: no se sabe
+            for etapa, dictamen in filas:
+                # La ratificación que se está respondiendo AHORA no cuenta
+                # como «la respuesta que se mantiene»: sería circular.
+                if "RATIF" in str(etapa or "").upper():
+                    continue
+                if (dictamen or "").strip():
+                    return True
+            return False
+        finally:
+            db.close()
+    except Exception as e:  # noqa: BLE001 — sin base no se acusa a nadie
+        logger.debug(f"[RATIFICADA-SIN-RESPUESTA] no se pudo revisar: {e}")
+        return None
+
+
 # ─── Texto fijo: DISPENSARIO MEDICO BUCARAMANGA (DMBUG) — concepto TARIFAS ───
 # Pedido por Yesid (abr 2026, hasta nueva orden): toda glosa de
 # DISPENSARIO MEDICO con código TA* debe responderse con este texto
@@ -6992,13 +7725,43 @@ _FAMILIAS_DOCUMENTALES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         r"ORDEN\s+M[ÉE]DICA|F[ÓO]RMULA\s+M[ÉE]DICA",
         ("ORDEN MEDICA", "ORDEN MÉDICA", "FORMULA MEDICA", "FÓRMULA MÉDICA", "PRESCRIPCION"),
     ),
+    # 02-09-2026 (caso CO4601, accidente de tránsito). El dictamen afirmó que
+    # el SOAT «se agotó» sin que existiera el certificado de la aseguradora
+    # entre los soportes. Ese certificado es un documento con nombre propio:
+    # si el escrito dice lo que contiene y no llegó, es invento.
+    (
+        "certificado de agotamiento del SOAT",
+        r"CERTIFICA(?:DO|CI[ÓO]N)\s+DE\s+AGOTAMIENTO|AGOTAMIENTO\s+DE\s+(?:LA\s+)?(?:COBERTURA|P[ÓO]LIZA|TOPE)"
+        r"|CERTIFICA(?:DO|CI[ÓO]N)\s+DE\s+LA\s+ASEGURADORA",
+        (
+            "CERTIFICADO DE AGOTAMIENTO",
+            "CERTIFICACION DE AGOTAMIENTO",
+            "CERTIFICACIÓN DE AGOTAMIENTO",
+            "AGOTAMIENTO DE COBERTURA",
+            "AGOTAMIENTO DE LA COBERTURA",
+            "TOPE AGOTADO",
+            "COBERTURA AGOTADA",
+            "PAGOS EFECTUADOS POR LA ASEGURADORA",
+        ),
+    ),
 )
 
 _VERBOS_DE_LECTURA = (
     r"\b(?:DETALLA|DETALLAN|DESCRIBE|DESCRIBEN|REGISTRA|REGISTRAN|CONSIGNA|"
     r"CONSIGNAN|REPORTA|REPORTAN|INDICA|INDICAN|EVIDENCIA|EVIDENCIAN|"
     r"DEMUESTRA|DEMUESTRAN|CONFIRMA|CONFIRMAN|ACREDITA|ACREDITAN|"
+    r"CONSTA|CONSTAN|SE[ÑN]ALA|SE[ÑN]ALAN|CERTIFICA|CERTIFICAN|ESTABLECE|ESTABLECEN|"
+    r"EXPEDID[OA]\s+POR|"
     r"SE\s+ENCUENTRAN?\s+ADJUNT[OA]S?|OBRA\s+EN\s+EL\s+EXPEDIENTE)\b"
+)
+
+# 02-09-2026 (caso 6). El modelo también «lee» un documento PONIÉNDOLO ANTES:
+# «SEGÚN EL CERTIFICADO…», «COMO CONSTA EN LA HISTORIA CLÍNICA…», «CONFORME
+# A LA EPICRISIS…». Es la misma afirmación con las palabras al revés, y la
+# red no la veía. Vale para todas las familias, no solo para el certificado.
+_INTRODUCE_LECTURA = (
+    r"\b(?:SEG[ÚU]N|COMO\s+CONSTA\s+EN|CONFORME\s+A|DE\s+ACUERDO\s+CON|"
+    r"TAL\s+COMO\s+(?:LO\s+)?(?:REGISTRA|SE[ÑN]ALA|INDICA))\s+(?:EL|LA|LOS|LAS)?\s*"
 )
 
 
@@ -7019,7 +7782,8 @@ def _familias_afirmadas_sin_respaldo(dictamen: str, texto_soportes: str) -> list
     faltan: list[str] = []
     for nombre, patron_doc, huellas in _FAMILIAS_DOCUMENTALES:
         afirma = re.search(
-            rf"(?:{patron_doc})[^.<]{{0,90}}?{_VERBOS_DE_LECTURA}",
+            rf"(?:{patron_doc})[^.<]{{0,90}}?{_VERBOS_DE_LECTURA}"
+            rf"|{_INTRODUCE_LECTURA}(?:{patron_doc})",
             dictamen,
             re.IGNORECASE,
         )
@@ -7578,8 +8342,56 @@ def _nombre_entidad_para_texto(eps: str, texto_contextual: str = "") -> str:
     return f"LA ENTIDAD {e}"
 
 
+def _fecha_del_formulario(data):
+    """La fecha del servicio que trae el formulario, o None si no la trae.
+
+    02-09-2026 (prueba 1). Con fecha, la plantilla fija nombra la UVB del año;
+    sin fecha, dice que hay que confirmarla. Nunca un año a ciegas. Va en un
+    helper de una línea para no engordar la llamada: hay una prueba que mira
+    una ventana fija de texto antes de `tipo_glosa = "TA_TARIFA"` y vigila que
+    la guarda del texto fijo siga exigiendo lo mismo de siempre.
+    """
+    return getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
+
+
+def _frase_uvb_segun_fecha(fecha_hecho) -> str:
+    """La frase del Manual SOAT/UVB de la plantilla fija, honesta con la fecha.
+
+    02-09-2026 — PRUEBA 1 (TA0301, La Previsora). La plantilla decía «MANUAL
+    TARIFARIO SOAT 2026 INDEXADO A UVB — VALOR UVB 2026: $12.110» en un
+    dictamen SIN fecha de prestación. Sin la fecha no se sabe qué UVB rige:
+    una atención de 2025 va con la UVB de 2025. Afirmar el año y el valor a
+    ciegas es justo lo que la entidad tumba pidiendo la liquidación.
+
+    Con fecha de 2026 se nombra el valor; con otro año, ese año; sin fecha se
+    dice que la UVB es la vigente a la fecha de prestación y que hay que
+    confirmarla antes de radicar. La norma (Circular 047/2025) se cita igual.
+    """
+    anio = getattr(fecha_hecho, "year", None)
+    if anio == 2026:
+        return (
+            "DE CONFORMIDAD CON LA CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE "
+            "SALUD (MANUAL TARIFARIO SOAT 2026 INDEXADO A UVB — VALOR UVB 2026: $12.110)"
+        )
+    if anio:
+        return (
+            "DE CONFORMIDAD CON LA CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE "
+            f"SALUD (MANUAL TARIFARIO SOAT INDEXADO A LA UVB VIGENTE EN {anio}, "
+            "AÑO DE LA PRESTACIÓN)"
+        )
+    return (
+        "DE CONFORMIDAD CON LA CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE "
+        "SALUD (MANUAL TARIFARIO SOAT INDEXADO A LA UVB VIGENTE A LA FECHA DE LA "
+        "PRESTACIÓN — VALOR A CONFIRMAR CON LA FECHA DEL SERVICIO ANTES DE RADICAR)"
+    )
+
+
 def generar_texto_injustificada(
-    eps: str, codigo: str = "", valor: str = "", texto_contextual: str = ""
+    eps: str,
+    codigo: str = "",
+    valor: str = "",
+    texto_contextual: str = "",
+    fecha_hecho=None,
 ) -> str:
     """Argumento fijo para glosas de tarifas SIN contrato pactado.
 
@@ -7621,8 +8433,7 @@ def generar_texto_injustificada(
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "
-        f"DE CONFORMIDAD CON LA CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE "
-        f"SALUD (MANUAL TARIFARIO SOAT 2026 INDEXADO A UVB — VALOR UVB 2026: $12.110) Y "
+        f"{_frase_uvb_segun_fecha(fecha_hecho)} Y "
         f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE "
         f"CONTRATO. POR SU PARTE, EL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO "
         f"CONSAGRA EL PRINCIPIO DE BUENA FE CONTRACTUAL, Y EL ARTÍCULO 177 DE "
@@ -7711,13 +8522,43 @@ def _en_pesos_colombianos(crudo: str) -> str:
     return "$ " + f"{int(limpio):,}".replace(",", ".")
 
 
+def _es_falta_de_cuota(e: BaseException) -> bool:
+    """¿El proveedor dijo «se le acabó el cupo» (429 / quota / rate limit)?
+
+    Insistir contra un 429 del tier gratis no recupera nada: gasta el tiempo
+    del auditor y peticiones de un cupo que ya no existe.
+    """
+    texto = f"{type(e).__name__} {e}".upper()
+    if getattr(getattr(e, "response", None), "status_code", None) == 429:
+        return True
+    return any(
+        marca in texto
+        for marca in ("429", "RATE LIMIT", "RATE_LIMIT", "QUOTA", "RESOURCE_EXHAUSTED")
+    )
+
+
+def _motivo_del_fallo(e: BaseException) -> str:
+    """El motivo de un fallo, que nunca puede quedar vacío.
+
+    10-09-2026. En el log del hospital salía «IA anthropic falló: .» — un
+    punto y nada más. El error era un corte de conexión, y esos vienen SIN
+    texto: `str(e)` devuelve la cadena vacía. El auditor veía que algo falló
+    y no tenía ni una palabra que buscar.
+
+    El nombre del tipo nunca está vacío, así que siempre se antepone.
+    """
+    texto = str(e).strip()
+    tipo = type(e).__name__
+    return f"{tipo}: {texto}" if texto else tipo
+
+
 class GlosaService:
     def __init__(
         self,
         groq_api_key: str = None,
         anthropic_api_key: str = None,
         primary_ai: str = "anthropic",
-        anthropic_model: str = "claude-sonnet-4-5",
+        anthropic_model: str = "claude-sonnet-5",
         # 19-08-2026. Estos parámetros NO llevan el nombre del modelo escrito
         # a mano: se resuelven contra `app/core/config.py`, que es la única
         # fuente de verdad. Antes cada uno traía su copia, y cuando el 05-08 se
@@ -7749,13 +8590,29 @@ class GlosaService:
         # de Fly), se normaliza a "groq" para no dejar el motor sin
         # proveedor primario válido.
         self.primary_ai = (primary_ai or "anthropic").lower()
-        if self.primary_ai in ("gemini", "openrouter"):
+        # 10-09-2026 — GEMINI VUELVE AL DICTAMEN.
+        #
+        # Salió en junio de 2026 con esta razón de Yesid: «no las veo
+        # trabajando y de pago ya tenemos Claude». Las dos mitades de esa
+        # frase cambiaron:
+        #
+        #   · «de pago ya tenemos Claude» — ahora los tokens de Claude los
+        #     paga él, y una tanda de glosas de prueba se los comió.
+        #   · «no las veo trabajando» — era otra generación del modelo.
+        #
+        # Y el tier gratis de Gemini da 250.000 tokens por minuto contra los
+        # 8.000 del gratis de Groq. Los prompts de este motor pesan unos
+        # 21.000: en Groq gratis **una sola glosa no cabe en el minuto**.
+        #
+        # OpenRouter sigue afuera: no hay llave configurada ni evidencia de
+        # que sirva. Si llega ese valor, se normaliza como antes.
+        if self.primary_ai == "openrouter":
             logger.warning(
-                f"[IA] primary_ai={self.primary_ai!r} ya no genera dictámenes "
+                "[IA] primary_ai='openrouter' no genera dictámenes "
                 "(proveedor retirado jun-2026). Normalizando a 'groq'."
             )
             self.primary_ai = "groq"
-        self.anthropic_model = anthropic_model or "claude-sonnet-4-5"
+        self.anthropic_model = anthropic_model or "claude-sonnet-5"
         # Cadena de modelos DENTRO de Groq (decision 16-jun-2026 ronda 8,
         # La cadena vigente vive en app/core/config.py — acá NO se repite,
         # porque repetirla fue justo lo que dejó el modelo muerto vivo dos
@@ -7769,11 +8626,16 @@ class GlosaService:
         self.groq_model_fallback_1 = groq_model_fallback_1 or _cfg.groq_model_fallback_1
         self.groq_model_fallback_2 = groq_model_fallback_2 or _cfg.groq_model_fallback_2
         self.groq_model_fallback_3 = groq_model_fallback_3 or _cfg.groq_model_fallback_3
-        # Google Gemini se conserva ÚNICAMENTE para lectura de PDFs
-        # escaneados: OCR (pdf_service.extraer_con_ocr) y la cadena
-        # multimodal del pdf_fallback_patch (A=Anthropic → B=Gemini PDF →
-        # C=Gemini Vision). NO participa en la generación de dictámenes
-        # vía _llamar_ia.
+        # Google Gemini hace dos cosas distintas y conviene no confundirlas:
+        #
+        #   · Lectura de PDFs escaneados — OCR (`pdf_service.extraer_con_ocr`)
+        #     y la cadena multimodal del `pdf_fallback_patch` (A=Anthropic →
+        #     B=Gemini PDF → C=Gemini Vision). Usa `gemini_model`.
+        #   · Redacción de dictámenes, desde el 10-09-2026, cuando
+        #     `PRIMARY_AI=gemini`. Usa `gemini_model_dictamen`, que es OTRO
+        #     ajuste a propósito: el modelo bueno para leer un escaneo no
+        #     tiene por qué ser el bueno para redactar un escrito jurídico,
+        #     y cambiar uno no puede cambiar el otro sin querer.
         from app.services.gemini_service import GeminiService
 
         gem_key = gemini_api_key or os.getenv("GEMINI_API_KEY", "")
@@ -7781,6 +8643,25 @@ class GlosaService:
             GeminiService(api_key=gem_key, default_model=gemini_model) if gem_key else None
         )
         self.gemini_model = gemini_model or _cfg.gemini_model
+        self.gemini_model_dictamen = _cfg.gemini_model_dictamen
+
+        # 10-09-2026 — DOS CUPOS EN VEZ DE UNO, si el hospital quiere.
+        # El primer día que Gemini redactó dictámenes se quedó sin cuota a
+        # media tarde, y no por los dictámenes: la misma llave la gasta el
+        # OCR de PDFs escaneados, que consume mucho más. Con una segunda
+        # llave gratis en `GEMINI_API_KEY_DICTAMEN`, los dictámenes van por
+        # ella y el OCR se queda con la primera. Sin ella —lo de hoy— este
+        # bloque deja `gemini_dictamen` apuntando al mismo servicio de
+        # siempre y no cambia nada.
+        _key_dictamen = (
+            getattr(_cfg, "gemini_api_key_dictamen", "") or os.getenv("GEMINI_API_KEY_DICTAMEN", "")
+        ).strip()
+        if _key_dictamen and _key_dictamen != gem_key:
+            self.gemini_dictamen = GeminiService(
+                api_key=_key_dictamen, default_model=self.gemini_model_dictamen
+            )
+        else:
+            self.gemini_dictamen = self.gemini
 
     async def analizar(
         self,
@@ -7800,6 +8681,11 @@ class GlosaService:
                 few_shots = []
             few_shots = list(few_shots) + [hint_gestor]
         texto_base = str(data.tabla_excel).strip().upper()
+        # Caso K (02-09-2026): texto basura. Antes de extraer código, CUPS y
+        # valor, se limpian los separadores basura (&&& /// _ ::: $$$) que
+        # rompían el `\b` del regex del código («FA0301_» no daba límite de
+        # palabra) y dejaban «N/A». No toca el encabezado «CÓD | FACTURA | EPS».
+        texto_base = _rcf.limpiar_ruido_glosa(texto_base)
 
         # 20-08-2026 — lo que la IA TIENE A LA VISTA para redactar: el
         # contexto de los PDF más el texto de la glosa. Con esto se revisa
@@ -7974,7 +8860,37 @@ class GlosaService:
         tipo_glosa = self._determinar_tipo_glosa(prefijo, texto_base)
 
         es_extemporanea = dias > DIAS_HABILES_LIMITE_EXTEMPORANEA
-        es_ratificacion = "RATIF" in str(data.etapa).upper()
+        # Ciclo de vida de la glosa (Caso J y regresión Caso Q, 02-09-2026).
+        # Clasificar la etapa procesal —INICIAL / RATIFICACION / CONCILIACION—
+        # para avisar al gestor con un badge y ajustar la defensa procesal.
+        _etapa_procesal = _rcf.clasificar_etapa_procesal(
+            texto_base, str(getattr(data, "etapa", "") or "")
+        )
+        # RUTEO A LA RATIFICACIÓN. «MANTIENE GLOSA», «se ratifica», «segunda
+        # instancia», «respuesta a conciliación» tienen que ir por la vía de
+        # ratificada (sostener la respuesta + exigir conciliación), NO tratarse
+        # como una glosa inicial de soportes. El Caso Q (SO0601 «MANTIENE
+        # GLOSA. EL HOSPITAL RESPONDIÓ FUERA DE TÉRMINOS») se respondía como si
+        # faltaran fotocopias. La ÚNICA excepción es la ratificación
+        # EXTEMPORÁNEA DE LA ENTIDAD: cuando las fechas radicación → recepción
+        # de la ratificación exceden el término, esa defensa de TIEMPO es la
+        # más fuerte y va al motor (caso SO0601 con fechas). Sin fechas que lo
+        # prueben, una ratificación es una ratificación.
+        _ratif_extemporanea = False
+        try:
+            _fx_rat = detectar_fechas_en_texto(texto_base)
+            _fr_rat = _fx_rat.get("fecha_radicacion")
+            _frat_rat = _fx_rat.get("fecha_ratificacion")
+            if _fr_rat and _frat_rat:
+                _dr_rat = self._calcular_dias_habiles(_fr_rat, _frat_rat)
+                _ratif_extemporanea = (
+                    _dr_rat is not None and _dr_rat > DIAS_HABILES_LIMITE_RATIFICACION
+                )
+        except Exception as _e_re:
+            logger.debug(f"[RATIF-EXTEMP] no evaluada: {_e_re}")
+        es_ratificacion = "RATIF" in str(data.etapa).upper() or (
+            _etapa_procesal != "INICIAL" and not _ratif_extemporanea
+        )
         tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
         es_urgencia = "URGENCIA" in texto_base or "URGENTE" in texto_base
         # Es tarifa SOLO si el prefijo del código es TA. FA=facturación,
@@ -7987,6 +8903,23 @@ class GlosaService:
         tiene_contrato = eps_key in (contratos_db or {})
 
         argumento_fijo = None
+        # Casos F, I, L, M, O (02-09-2026) — CONTRADICCIONES QUE EL MODELO NO
+        # DEBE «RAZONAR». La glosa trae en su propio texto un hecho que decide
+        # la respuesta: glosado $0 (informativa), incompatibilidad clínica
+        # (parto en hombre), fechas invertidas (alta antes del ingreso), tope
+        # SOAT no agotado con matemática correcta, u objeción de soportes bajo
+        # un código de tarifa. Python decide el dictamen; se aplica más abajo,
+        # con prioridad sobre las ramas de tarifa pero por debajo de la
+        # extemporaneidad y la ratificación (que ganan por plazo/etapa).
+        _forzado = None
+        _modo_pre = (getattr(data, "modo_respuesta", None) or "defender").lower()
+        if _modo_pre == "defender" and not es_ratificacion and not es_extemporanea:
+            try:
+                _forzado = _rcf.dictamen_forzado_por_contradiccion(
+                    texto_base, prefijo, codigo_det, valor_raw, str(data.eps or "")
+                )
+            except Exception as _e_fz:
+                logger.debug(f"[FORZADO] no evaluado: {_e_fz}")
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
@@ -8075,8 +9008,18 @@ class GlosaService:
                 codigo_det,
                 valor_raw,
                 texto_contextual=texto_base,
+                fecha_hecho=_fecha_del_formulario(data),
             )
             tipo_glosa = "TA_TARIFA"
+
+        # Aplicación del camino forzado (casos F, I, L, M, O). Gana sobre las
+        # ramas de tarifa de arriba —por eso va después—, pero no sobre la
+        # extemporaneidad ni la ratificación, que ya se descartaron al calcular
+        # `_forzado`. El texto lo arma Python; no pasa por la IA.
+        if _forzado:
+            argumento_fijo = _forzado["arg"]
+            tipo_glosa = _forzado["tipo"]
+            logger.info(f"[FORZADO] {_forzado['tipo']} ({codigo_det}): {_forzado['nota']}")
 
         # Modo de respuesta explicito por concepto (Sprint 1):
         # Si el auditor marco "aceptar_total" o "aceptar_parcial", sobreescribe
@@ -8187,6 +9130,12 @@ class GlosaService:
         else:
             cod_res, desc_res = "RE9901", "GLOSA NO ACEPTADA - SUBSANADA EN SU TOTALIDAD"
 
+        # El camino forzado (casos F, I, L, M, O) impone su propio código de
+        # respuesta: informativa (RE9701), aceptación por error/tope (RE9702) o
+        # defensa documental (RE9901). Va después de la cascada para ganarle.
+        if _forzado and argumento_fijo == _forzado["arg"]:
+            cod_res, desc_res = _forzado["cod"], _forzado["desc"]
+
         plantilla = obtener_plantilla_por_codigo(codigo_det)
         # 06-08-2026 (OT-012) — la plantilla del código corta el paso a la IA
         # y responde sola. Con una sola objeción está bien: es texto aprobado.
@@ -8200,22 +9149,61 @@ class GlosaService:
         usa_plantilla = plantilla is not None and len(self._subconceptos_actuales) < 2
         # 01-09-2026 (PRUEBA 5) — ¿hay con qué responder? Se decide acá, antes
         # de elegir camino, porque la abstención es un camino más: sin IA.
+        #
+        # 09-09-2026 — EL CUPS TENÍA QUE ESTAR AQUÍ Y NUNCA LLEGABA.
+        # Abajo, `_glosa_sin_elementos` corta en seco cuando hay un CUPS
+        # verificado: un servicio identificado ES un elemento, y con él no hay
+        # nada de qué abstenerse. Pero el CUPS se extraía 270 líneas más
+        # abajo, DENTRO de la rama de la IA —o sea, después de que esta
+        # decisión ya estaba tomada— y aquí se leía con `locals().get()`, que
+        # devolvía None siempre. El atajo del CUPS nunca se activó.
+        #
+        # Consecuencia: el motor podía negarse a responder una glosa que sí
+        # traía el servicio identificado, y devolver el texto de abstención en
+        # vez de una defensa. Se extrae acá, y la rama de la IA reutiliza este
+        # valor en vez de volver a calcularlo.
+        cups_verificado = ""
+        try:
+            from app.main import _extraer_cups_servicio as _extcups_pre
+
+            _c_pre, _ = _extcups_pre(texto_base, "")
+            cups_verificado = _c_pre or ""
+        except Exception as _e_cp:
+            # Sin extractor no se bloquea nada: queda vacío y la rama de la IA
+            # vuelve a intentarlo con su propio respaldo, como siempre.
+            logger.debug(f"[CUPS-PRE] no extraído antes de la abstención: {_e_cp}")
+
         _abstenerse = False
         try:
             # El formulario también trae evidencia: fechas (con ellas la
             # extemporaneidad SÍ se calcula), una tabla de Excel del
             # expediente, o una decisión ya tomada por el gestor (aceptar,
             # ratificar). Con cualquiera de esas, hay con qué responder.
+            # 09-09-2026 — SE QUITÓ `locals().get("tabla_excel")`.
+            # No existe ninguna variable local con ese nombre en este método
+            # (el texto pegado vive en `data.tabla_excel`, y de ahí sale
+            # `texto_base` al principio), así que esa línea devolvía None
+            # siempre: era código muerto.
+            #
+            # Y NO se arregla apuntándola a `data.tabla_excel`: ese campo es
+            # obligatorio en el formulario (`min_length=3`), o sea que
+            # `_hay_algo_mas` daría True SIEMPRE y la abstención no volvería a
+            # activarse nunca. La abstención existe por un caso real —la
+            # PRUEBA 5, FA0205: sin evidencia no se llama a la IA— y apagarla
+            # sería peor que el defecto.
+            #
+            # Lo que esa línea quería mirar ya lo mira quien corresponde:
+            # `_glosa_sin_elementos(texto_base, …)`, dos renglones abajo, se
+            # dedica justamente a decidir si ese texto trae elementos.
             _hay_algo_mas = bool(
                 getattr(data, "fecha_radicacion", None)
                 or getattr(data, "fecha_recepcion", None)
-                or (locals().get("tabla_excel") or "").strip()
                 or es_ratificacion
                 or es_extemporanea
                 or modo_resp != "defender"
             )
             _abstenerse = (not _hay_algo_mas) and _glosa_sin_elementos(
-                texto_base, contexto_pdf or "", str(locals().get("cups_verificado") or "")
+                texto_base, contexto_pdf or "", cups_verificado
             )
         except Exception as _e_ab:
             logger.debug(f"[ABSTENCION] predicado no evaluado: {_e_ab}")
@@ -8238,6 +9226,12 @@ class GlosaService:
                 "TARIFA_MATCH_PERFECTO": "DEFENDER_TOTAL",
                 "ACEPTADA_TOTAL": "ACEPTAR_TOTAL",
                 "ACEPTADA_PARCIAL": "ACEPTAR_PARCIAL",
+                # Casos forzados (02-09-2026): la acción la fija _rcf.
+                "ACEPTADA_ERROR_FACTURA": "ACEPTAR_TOTAL",
+                "ACEPTADA_FECHA_INVERTIDA": "ACEPTAR_TOTAL",
+                "ACEPTADA_SOAT_REMANENTE": "ACEPTAR_TOTAL",
+                "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
+                "INFORMATIVA_CERO": "",
             }
             accion_ia = _mapa_accion.get(tipo_glosa, "")
             try:
@@ -8262,6 +9256,12 @@ class GlosaService:
                 "ACEPTADA_TOTAL",
                 "ACEPTADA_PARCIAL",
                 "TARIFA_MATCH_PERFECTO",
+                # Casos forzados: texto curado en Python, no se retoca.
+                "ACEPTADA_ERROR_FACTURA",
+                "ACEPTADA_FECHA_INVERTIDA",
+                "ACEPTADA_SOAT_REMANENTE",
+                "FA_SOPORTES_FORZADO",
+                "INFORMATIVA_CERO",
             )
             arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
             # Sanitizer: aplicar al camino de texto_fijo para garantizar que
@@ -8475,12 +9475,15 @@ class GlosaService:
             # que trae números de ingreso/HC/folio que no son CUPS).
             # Ronda 47 fix: aceptar códigos alfanuméricos con sufijos tipo
             # '39147B-18', '372301H', 'FMQ6296', '19914262-04' (CUM medicamentos).
-            cups_verificado = ""
+            # Ya se extrajo arriba, antes de decidir la abstención. Solo se
+            # reintenta si aquello no dio nada (p. ej. import circular en el
+            # arranque), y entonces entra el respaldo de abajo.
             try:
-                from app.main import _extraer_cups_servicio as _extcups
+                if not cups_verificado:
+                    from app.main import _extraer_cups_servicio as _extcups
 
-                _c, _ = _extcups(texto_base, "")
-                cups_verificado = _c or ""
+                    _c, _ = _extcups(texto_base, "")
+                    cups_verificado = _c or ""
             except Exception:
                 # Fallback al regex viejo (solo dígitos) — no bloquear si hay
                 # un problema de import circular durante startup.
@@ -8656,6 +9659,43 @@ class GlosaService:
                         )
             except Exception as _e_dc:
                 logger.debug(f"[DEFENSA-CLINICA] no inyectada: {_e_dc}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  Etapa procesal (Caso J, 02-09-2026). Si la glosa está en
+            #  ratificación o conciliación, el modelo tiene PROHIBIDO
+            #  redactar como respuesta inicial: se prepende la instrucción de
+            #  sostener la defensa y exigir la mesa de conciliación / escalar a
+            #  Supersalud. Va antes del bloque de extemporaneidad para que ese,
+            #  si aplica (ratificación tardía), quede de primero.
+            # ═══════════════════════════════════════════════════════════
+            if _etapa_procesal != "INICIAL":
+                _etq = "RATIFICACIÓN" if _etapa_procesal == "RATIFICACION" else "CONCILIACIÓN"
+                _bloque_etapa = (
+                    "═══════════════ INSTRUCCIÓN PRIORITARIA — ETAPA PROCESAL "
+                    "═══════════════\n"
+                    f"[ETAPA {_etq} DETECTADA — NO ES UNA GLOSA INICIAL]\n"
+                    "Esta objeción ya fue respondida antes y la entidad la sostiene. "
+                    "PROHIBIDO redactar como respuesta inicial y PROHIBIDO pedir un simple "
+                    "«levantamiento» como el día uno. OBLIGATORIO: mantén y reafirma la "
+                    "defensa técnico-jurídica ya presentada en la glosa inicial, y exige de "
+                    "forma expresa la programación de la MESA DE CONCILIACIÓN DE AUDITORÍA "
+                    "MÉDICA Y/O TÉCNICA entre las partes (Art. 57 de la Ley 1438 de 2011); "
+                    "de no lograrse acuerdo, anuncia que el conflicto se elevará ante la "
+                    "SUPERINTENDENCIA NACIONAL DE SALUD (Art. 126 de la Ley 1438 de 2011).\n"
+                    "DISTINGUE EL MOTIVO: si la objeción es por VENCIMIENTO DE TÉRMINOS "
+                    "(una respuesta presentada fuera del plazo de ley) es un asunto de "
+                    "TIEMPOS, no de soportes — PROHIBIDO refutarla diciendo que «los "
+                    "documentos están presentes en el expediente»: tener los papeles no "
+                    "borra que se entregaron tarde. Discútela en el plano procesal (plazos "
+                    "y fechas), no documental.\n"
+                    "═══════════════════════════════════════════════════════════"
+                    "════════════════\n\n"
+                )
+                user_prompt = _bloque_etapa + user_prompt
+                logger.info(
+                    f"[ETAPA-PROCESAL] {_etapa_procesal} — bloque de segunda instancia "
+                    "prepend al prompt."
+                )
 
             # ═══════════════════════════════════════════════════════════
             #  Extemporaneidad de la RATIFICACIÓN (12-jun-2026, ronda 2 —
@@ -9077,7 +10117,7 @@ class GlosaService:
                     # Las palabras-clave críticas o valores ≥ $50M reventaban
                     # a Llama 4 Scout (rondas 14-15-16: Cart-T, Norwood, VIH).
                     elif _es_complejo_forzar_claude and self.primary_ai == "groq":
-                        _modelo_override = self.anthropic_model or "claude-sonnet-4-5"
+                        _modelo_override = self.anthropic_model or "claude-sonnet-5"
                         logger.warning(
                             "[ROUTING-IA] FORZANDO ANTHROPIC — primary_ai=groq pero "
                             f"caso complejo ({', '.join(_resultado_complej.motivos)}). "
@@ -9551,7 +10591,11 @@ class GlosaService:
             if razonamiento:
                 logger.info(f"IA razonamiento: {razonamiento[:200]}")
 
-            pac_ia = self._xml("paciente", res_ia, "NO IDENTIFICADO")
+            # 08-09-2026: la IA devolvía «PACIENTE IDENTIFICADO EN EXPEDIENTE» —el
+            # texto por defecto que le daba el prompt— sobre facturas SIN
+            # expediente, y la cabecera lo mostraba como si se hubiera
+            # identificado a alguien. Si no hay nombre, se dice que no lo hay.
+            pac_ia = _paciente_honesto(self._xml("paciente", res_ia, "NO IDENTIFICADO"))
             servicio_ia = self._xml("servicio", res_ia, "")
             # Ronda 19 (Bug DD, 30-jun-2026): limpiar el placeholder neutro
             # "el procedimiento/medicamento facturado según historia clínica"
@@ -9604,7 +10648,7 @@ class GlosaService:
                     servicio_ia,
                     texto_glosa=texto_base,
                     contexto_pdf=contexto_pdf,
-                    cups=str(locals().get("cups_verificado") or ""),
+                    cups=cups_verificado,
                 )
             except Exception as _e_si:
                 logger.debug(f"[SERVICIO-INVENTADO] guarda no aplicada: {_e_si}")
@@ -10233,6 +11277,42 @@ class GlosaService:
             except Exception as _e_ca:
                 logger.debug(f"[CONTRATO-AJENO] no aplicada: {_e_ca}")
 
+            # 02-09-2026 (CASO 6, CO4601) — COBERTURA SOAT/ADRES: LO QUE NO SE
+            # PUEDE DECIR SIN EL CERTIFICADO SE BORRA, Y EL PÁRRAFO CON EL ORDEN
+            # DE COBERTURA LO ARMA EL MOTOR.
+            try:
+                if arg_ia and _es_glosa_cobertura_soat(texto_base):
+                    _con_cert = _hay_certificado_agotamiento(contexto_pdf or "")
+                    arg_ia, _soat_borradas = _afirmaciones_soat_sin_respaldo(arg_ia, _con_cert)
+                    if _soat_borradas:
+                        _correcciones_previas.append(
+                            "Quité del escrito lo que afirmaba sobre el agotamiento del "
+                            "SOAT sin que exista el certificado de la aseguradora entre los "
+                            "soportes: " + " | ".join(_soat_borradas[:3])
+                        )
+                    if "DECRETO 780 DE 2016 (RÉGIMEN ECAT/SOAT)" not in arg_ia.upper():
+                        arg_ia = (
+                            arg_ia.rstrip()
+                            + " "
+                            + _parrafo_cobertura_soat(
+                                str(getattr(data, "eps", "") or ""), _con_cert
+                            )
+                        )
+                        _correcciones_previas.append(
+                            "Agregué el párrafo del orden de cobertura SOAT → ADRES → EPS "
+                            "(Decreto 780 de 2016), armado por el motor. "
+                            + (
+                                "El certificado de agotamiento sí está entre los soportes."
+                                if _con_cert
+                                else "Sin certificado de agotamiento no se afirma que el tope se agotó: se anuncia que se aportará."
+                            )
+                        )
+                    logger.info(
+                        f"[COBERTURA-SOAT] certificado={_con_cert} borradas={len(_soat_borradas)}"
+                    )
+            except Exception as _e_cs:
+                logger.debug(f"[COBERTURA-SOAT] no aplicada: {_e_cs}")
+
             # 01-09-2026 (PRUEBA 4, SO0102) — LA CUENTA LA HACE PYTHON.
             # La IA leyó bien el kardex —dijo «QUINCE (15) DOSIS ADMINISTRADAS
             # Y REGISTRADAS»— y después recomendó defender el 100 %. Sabía el
@@ -10278,6 +11358,79 @@ class GlosaService:
                     logger.warning(f"[DOC-NO-APORTADO] retirados: {_docs_fuera}")
             except Exception as _e_dn:
                 logger.debug(f"[DOC-NO-APORTADO] no aplicada: {_e_dn}")
+
+            # Caso G (02-09-2026, CO0302) — NO LEGITIMAR LA LEY QUE LA ENTIDAD
+            # INVENTÓ. Si la glosa se apoya en una norma que no existe en el
+            # corpus (p. ej. «Resolución 8888 de 2025»), el escrito no debe
+            # debatir su aplicabilidad como si existiera: se borra esa discusión
+            # y se deja constancia de que no está en el ordenamiento.
+            try:
+                _normas_fake = _rcf.normas_inexistentes_citadas(texto_base)
+                if _normas_fake and arg_ia:
+                    arg_ia, _leg_borradas = _rcf.no_legitimar_normas_ajenas(arg_ia, _normas_fake)
+                    if _leg_borradas:
+                        _correcciones_previas.append(
+                            "La entidad citó "
+                            + ", ".join(_normas_fake)
+                            + ", que no existe en el corpus normativo. Quité del escrito lo que "
+                            "la debatía como si existiera y dejé la defensa en normas vigentes."
+                        )
+                        logger.warning(
+                            f"[NORMA-AJENA-INEXISTENTE] {_normas_fake} borradas={len(_leg_borradas)}"
+                        )
+            except Exception as _e_ng:
+                logger.debug(f"[NORMA-AJENA-INEXISTENTE] no aplicada: {_e_ng}")
+
+            # Caso N (02-09-2026, FA0102) — MIPRES: REQUISITO, NO DEVOLUCIÓN. El
+            # servicio (medicamento NO PBS) SÍ está identificado; evadir con una
+            # devolución administrativa genérica es falso. Se exige el formato
+            # MIPRES como anexo obligatorio; si el escrito evadió, se reemplaza.
+            try:
+                if arg_ia and _rcf.glosa_exige_mipres(texto_base):
+                    _con_mipres = _rcf.hay_mipres_en_soportes(contexto_pdf or "")
+                    _parr_mip = _rcf.parrafo_mipres(_con_mipres)
+                    if _rcf.es_evasion_devolucion(arg_ia):
+                        arg_ia = _parr_mip
+                        _correcciones_previas.append(
+                            "El escrito evadía con una devolución administrativa genérica una "
+                            "glosa que sí identifica el servicio (medicamento) y el requisito "
+                            "(MIPRES). Lo reemplacé por el requerimiento del formato MIPRES."
+                        )
+                    elif "MIPRES" not in arg_ia.upper():
+                        arg_ia = arg_ia.rstrip() + " " + _parr_mip
+                        _correcciones_previas.append(
+                            "Agregué el requerimiento del formato MIPRES como anexo obligatorio "
+                            "para el medicamento no financiado con la UPC."
+                        )
+                    logger.info(f"[MIPRES] con_mipres={_con_mipres}")
+            except Exception as _e_mip:
+                logger.debug(f"[MIPRES] no aplicada: {_e_mip}")
+
+            # 03-09-2026 (V2, Pilar 3) — EL FOLIO EXACTO, NO «ESTÁ ADJUNTO».
+            # Decir «la epicrisis está adjunta» no prueba nada: al auditor de la
+            # EPS le toca buscarla. Acá Python abre los PDF, encuentra el
+            # documento que la glosa echa de menos y el escrito cita el folio
+            # REAL donde está. Si no aparece en ningún folio, no se cita nada:
+            # la ubicación no se inventa.
+            try:
+                _docs_pedidos = _ubic.documentos_que_pide_la_glosa(texto_base)
+                _pdfs_crudos = list(pdfs_raw_para_multimodal or [])
+                if arg_ia and _docs_pedidos and _pdfs_crudos:
+                    _hallazgos = _ubic.ubicar_documentos(_pdfs_crudos, _docs_pedidos)
+                    _parr_folio = _ubic.parrafo_ubicacion_soportes(_hallazgos)
+                    if _parr_folio and "ÍNTEGRAMENTE VISIBLE" not in arg_ia.upper():
+                        arg_ia = arg_ia.rstrip() + " " + _parr_folio
+                        _correcciones_previas.append(
+                            "Ubiqué en los PDF el soporte que la entidad echa de menos y el "
+                            "escrito ahora cita el folio exacto: "
+                            + "; ".join(
+                                f"{h['documento']} → folio {h['folio']} de {h['archivo']}"
+                                for h in _hallazgos[:3]
+                            )
+                        )
+                        logger.info(f"[FOLIOS-REALES] {_hallazgos}")
+            except Exception as _e_fol:
+                logger.debug(f"[FOLIOS-REALES] no aplicada: {_e_fol}")
 
             arg_limpio = arg_ia.replace("<br/>", " ").replace("*", "")
             # Ronda 17 (26-jun-2026): aplicar normalización de MAYÚSCULAS
@@ -10343,7 +11496,7 @@ class GlosaService:
                 # 01-09-2026 — el renglón del servicio ya no lo escribe el modelo.
                 servicio=(
                     _linea_servicio_determinista(
-                        str(locals().get("cups_verificado") or ""),
+                        cups_verificado,
                         servicio_ia,
                         texto_base,
                         str(locals().get("codigo_det") or ""),
@@ -10593,6 +11746,13 @@ class GlosaService:
             #  → la IA escribió "código CUPS 20260511" (es yyyymmdd, no
             #  CUPS). Se sustituye por "EL PROCEDIMIENTO FACTURADO".
             # ═══════════════════════════════════════════════════════════
+            # 02-09-2026 — las pólizas, autorizaciones y radicados salen del
+            # texto mientras corren las redes numéricas y vuelven intactos.
+            _mapa_ids: dict[str, str] = {}
+            try:
+                dictamen, _mapa_ids = _enmascarar_identificadores(dictamen)
+            except Exception as _e_ma:
+                logger.debug(f"[IDENTIFICADORES] enmascarado no aplicado: {_e_ma}")
             try:
                 _dictamen_sin_cups_falso = _neutralizar_cups_falsos(dictamen)
                 if _dictamen_sin_cups_falso != dictamen:
@@ -10673,7 +11833,27 @@ class GlosaService:
 
             # 01-09-2026 (GL-149) — CIFRAS QUE NADIE CALCULÓ.
             try:
-                _plata = _afirmacion_financiera_del_modelo(_solo_texto_argumento(dictamen) or "")
+                # Si el argumento no lo escribió la IA (plantilla fija,
+                # abstención), no hay «modelo hablando de plata» que vigilar.
+                _es_de_la_ia = str(locals().get("modelo_usado") or "") not in (
+                    "texto_fijo",
+                    "abstencion",
+                    "plantilla",
+                )
+                _respaldo_plata = " ".join(
+                    str(x or "")
+                    for x in (
+                        (locals().get("_ficha_vig") or {}).get("tarifa"),
+                        locals().get("_parr_tar"),
+                    )
+                )
+                _plata = (
+                    _afirmacion_financiera_del_modelo(
+                        _solo_texto_argumento(dictamen) or "", _respaldo_plata
+                    )
+                    if _es_de_la_ia
+                    else []
+                )
                 if _plata:
                     _correcciones.append(
                         "OJO: la argumentación afirma cosas de dinero que el motor "
@@ -10685,6 +11865,84 @@ class GlosaService:
                     logger.warning(f"[PLATA-INVENTADA] el modelo escribió: {_plata}")
             except Exception as _e_pi2:
                 logger.debug(f"[PLATA-INVENTADA] red no aplicada: {_e_pi2}")
+
+            # 08-09-2026 (caso 1, TA0701 COOSALUD) — EL ESCRITO CONTRA LA
+            # FICHA DEL PROPIO MOTOR. Esto BLOQUEA, no avisa: el aviso de
+            # «plata que el motor no calculó» ya había visto algo y el
+            # dictamen salió igual con el sello verde.
+            try:
+                _contra = _contradice_la_ficha_contractual(
+                    _solo_texto_argumento(dictamen) or "", locals().get("_ficha_vig")
+                )
+                if _contra:
+                    _detalle = "; ".join(_contra)
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO '
+                        "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"La argumentación {_detalle}. El contrato está cargado en el "
+                        "motor y sale impreso en el recuadro de este mismo dictamen: a "
+                        "la entidad le basta leerlo —o abrir su copia del contrato— "
+                        "para tumbar la respuesta sin discutir el fondo. En una glosa "
+                        "de tarifa, eso es concederle lo que objetó. <b>Corrija la "
+                        "argumentación para que hable de la tarifa pactada real antes "
+                        "de radicar.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: la argumentación contradice el contrato que el motor "
+                        f"tiene cargado ({_detalle}). El dictamen quedó marcado como "
+                        "NO listo para radicar."
+                    )
+                    logger.warning(f"[CONTRADICE-FICHA] {_detalle}")
+            except Exception as _e_cf3:
+                logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
+
+            # 08-09-2026 (caso 1) — LA CIFRA QUE DICE EL ESCRITO. La glosa
+            # objetaba $19.500 y el texto radicable decía «POR UN VALOR
+            # OBJETADO DE $ 19.». La entidad tiene la factura: ve que el
+            # número no cuadra y desestima sin entrar al fondo.
+            try:
+                _cifras_malas = _cifra_del_escrito_no_es_la_de_la_glosa(
+                    dictamen, locals().get("valor_raw")
+                )
+                if _cifras_malas:
+                    _det_c = "; ".join(_cifras_malas)
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA CIFRA DEL '
+                        "ESCRITO NO ES LA DE LA GLOSA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"En el texto que se radica, {_det_c}. La entidad tiene la "
+                        "factura: le basta comparar para desestimar la respuesta sin "
+                        "entrar en el fondo. <b>Corrija la cifra antes de radicar.</b>"
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        f"OJO: la cifra del escrito no cuadra con la glosa ({_det_c}). "
+                        "El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning(f"[CIFRA-QUE-NO-CUADRA] {_det_c}")
+            except Exception as _e_cq:
+                logger.debug(f"[CIFRA-QUE-NO-CUADRA] red no aplicada: {_e_cq}")
+
+            # 02-09-2026 — TRIAGE, CIE-10 O FECHAS QUE NINGÚN PDF TRAE.
+            try:
+                _clinico = _hechos_clinicos_sin_respaldo(
+                    _solo_texto_argumento(dictamen) or "", contexto_pdf or ""
+                )
+                if _clinico:
+                    _correcciones.append(
+                        "OJO: el escrito afirma datos clínicos que no están en ningún "
+                        "PDF aportado (" + ", ".join(_clinico) + "). Si la entidad abre "
+                        "la historia y no los encuentra, no pierde la glosa: expone al "
+                        "hospital. Compruébelos en la historia clínica o bórrelos."
+                    )
+                    logger.warning(f"[CLINICO-SIN-RESPALDO] {_clinico}")
+            except Exception as _e_cl:
+                logger.debug(f"[CLINICO-SIN-RESPALDO] red no aplicada: {_e_cl}")
 
             try:
                 _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
@@ -10719,6 +11977,10 @@ class GlosaService:
                         logger.debug(f"[CUPS-SIN-RESPALDO] no se pudo re-revisar: {_e_rev}")
             except Exception as _e_csr:
                 logger.debug(f"[CUPS-SIN-RESPALDO] red final no aplicada: {_e_csr}")
+            try:
+                dictamen = _desenmascarar(dictamen, _mapa_ids)
+            except Exception as _e_dm:
+                logger.debug(f"[IDENTIFICADORES] desenmascarado no aplicado: {_e_dm}")
 
             # Ronda 22 — RED FINAL: norma citada para el tema equivocado
             # (caso ECOOPSOS: Ley 1388/2010 —cáncer— citada para discapacidad
@@ -10782,6 +12044,26 @@ class GlosaService:
                     )
             except Exception as _e_am:
                 logger.debug(f"[ARTICULO-MAL-CITADO] red final no aplicada: {_e_am}")
+
+            # 09-09-2026 (caso 5) — EL RESTO QUE DEJA UNA CORRECCIÓN QUE CORTA
+            # MAL. Va DESPUÉS de todas las redes que reescriben citas, porque
+            # limpia lo que ellas dejan: un «ART.» sin número, pegado al
+            # arranque de la norma siguiente («…LEY 1438 DE 2011 ART. EL
+            # DECRETO 780…»). Se avisa además de limpiar: el artículo que se
+            # perdió puede hacerle falta al gestor.
+            try:
+                _sin_huerfano, _hubo_huerfano = _quitar_articulo_huerfano(dictamen)
+                if _hubo_huerfano:
+                    dictamen = _sin_huerfano
+                    _correcciones.append(
+                        "Una corrección anterior cortó una cita a mitad y dejó un "
+                        "«ART.» sin número delante de la norma siguiente. Retiré ese "
+                        "resto para que el escrito no salga con una cita rota. Si el "
+                        "artículo que se perdió le hacía falta al argumento, agrégalo "
+                        "a mano antes de radicar."
+                    )
+            except Exception as _e_ah:
+                logger.debug(f"[ART-HUERFANO] red final no aplicada: {_e_ah}")
 
             # 31-08-2026 — LA SEGUNDA OBJECIÓN QUE NADIE CONTESTÓ (CL4506).
             # No se escribe el argumento que falta: se avisa. El gestor sabe
@@ -10928,6 +12210,39 @@ class GlosaService:
             except Exception as _e_fs:
                 logger.debug(f"[FALTA-SOPORTE] aviso no aplicado: {_e_fs}")
 
+            # 09-09-2026 (caso 4) — NO SE MANTIENE UNA RESPUESTA QUE NO EXISTE.
+            # El texto fijo de ratificación abre afirmando que «se mantiene la
+            # respuesta dada en trámite de la glosa inicial». Cuando en el
+            # historial no hay ninguna respuesta anterior de esa factura, esa
+            # primera frase es falsa — y es justo lo primero que la entidad va
+            # a pedir para tumbar la ratificación completa.
+            try:
+                if es_ratificacion and "NO HAY RESPUESTA INICIAL REGISTRADA" not in dictamen:
+                    _hubo_respuesta = _hay_respuesta_inicial_registrada(
+                        getattr(data, "numero_factura", None)
+                    )
+                    # Solo False bloquea. `None` es «no se sabe» —factura que
+                    # no está en el historial, o base no disponible— y con eso
+                    # no se acusa a nadie de inventar.
+                    if _hubo_respuesta is False:
+                        logger.warning(
+                            f"[RATIFICADA-SIN-RESPUESTA] factura "
+                            f"{getattr(data, 'numero_factura', '')!r}: el escrito dice que "
+                            "mantiene la respuesta inicial y el historial no tiene ninguna."
+                        )
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⛔ NO RADICAR TODAVÍA: NO HAY RESPUESTA INICIAL REGISTRADA. "
+                            "Este escrito dice que se mantiene la respuesta dada a la glosa "
+                            "inicial, y en el historial de esta factura no aparece ninguna "
+                            "respuesta anterior. Es lo primero que la entidad va a pedir. "
+                            "Antes de radicar: cargue la respuesta inicial si se dio por "
+                            "fuera del motor, o —si de verdad nunca se respondió— conteste "
+                            "el fondo de la objeción en vez de remitirse a un trámite que "
+                            "no consta."
+                        )
+            except Exception as _e_rsr:
+                logger.debug(f"[RATIFICADA-SIN-RESPUESTA] aviso no aplicado: {_e_rsr}")
+
             # 27-08-2026 — LA GLOSA DE SOPORTES SE CONTESTA CON EL FOLIO.
             # Va después del aviso de arriba a propósito: aquel dice que el
             # soporte NO está en el expediente; este dice que SÍ está (o que
@@ -11061,10 +12376,36 @@ class GlosaService:
             # ═══════════════════════════════════════════════════════════
             try:
                 _texto_glosa_input = str(getattr(data, "tabla_excel", "") or "")
+                # 10-09-2026 — LA CLÁUSULA DEL CONTRATO TAMBIÉN ES LEGÍTIMA.
+                # El caso: el dictamen citó la CLÁUSULA SEGUNDA del contrato
+                # 440-DIGSA y salió así radicado:
+                #
+                #   «…ES POR LA SUMA DE TRES MIL DOSCIENTOS TREINTA Y CINCO
+                #    MILLONES CINCUENTA MIL PESOS MCTE (el valor objetado
+                #    consignado en el expediente), RESPALDADO CON EL CDP NO
+                #    58925 … POR CINCUENTA MIL PESOS M/CTE (el valor objetado
+                #    consignado en el expediente)…»
+                #
+                # Las cifras de esa cláusula no venían en la glosa, así que
+                # esta red las tomó por inventadas y las pisó — dentro de una
+                # transcripción literal del contrato. Una cláusula citada mal
+                # es peor que no citarla: la entidad abre su propio contrato,
+                # ve que no dice eso, y el dictamen entero pierde el peso.
+                # Las cláusulas se las inyecta el motor al prompt (arriba,
+                # `_clausulas_contrato`): sus cifras son del contrato firmado,
+                # no de la imaginación del modelo.
+                _texto_clausulas = " ".join(
+                    str(c.get("texto_literal") or c.get("texto") or "")
+                    for c in (_clausulas_contrato or [])
+                    if isinstance(c, dict)
+                )
                 _extras_legitimos = (
                     str(getattr(data, "numero_factura", "") or ""),
                     str(getattr(data, "numero_radicado", "") or ""),
                     str(getattr(data, "numero_contrato", "") or ""),
+                    _texto_clausulas,
+                    str(_val_fact_str or ""),
+                    str(_val_pact_str or ""),
                 )
                 _dictamen_sin_valor_falso = _neutralizar_valores_inventados(
                     dictamen,
@@ -11568,12 +12909,22 @@ class GlosaService:
         except Exception as _e_ct:
             logger.debug(f"[GLOSA-CONTRADICTORIA] aviso no agregado: {_e_ct}")
 
+        # 08-09-2026 — UN AVISO O EL OTRO, NUNCA LOS DOS. Se decide una sola
+        # vez, acá, y los dos bloques de abajo solo pintan lo que se decidió.
+        try:
+            _aviso_cero_soportes, _faltantes_por_tipo = _avisos_de_soportes_no_leidos(
+                dictamen, tiene_pdf, contexto_pdf or ""
+            )
+        except Exception as _e_asnl:
+            logger.debug(f"[AVISOS-SOPORTES] no se pudo decidir: {_e_asnl}")
+            _aviso_cero_soportes, _faltantes_por_tipo = False, []
+
         # ── Hechos clínicos sin un solo soporte adjunto (05-08-2026, OT-005) ──
         # Prueba real, glosa AU0401 de COMPENSAR sin PDF: "EL HISTORIAL MÉDICO
         # DETALLA SÍNTOMAS DE DOLOR ABDOMINAL AGUDO... EL INFORME DE RADIOLOGÍA
         # INDICA LA NECESIDAD DE CONTRASTE". Nadie subió esos documentos.
         try:
-            if _afirma_hechos_clinicos_sin_soporte(dictamen, tiene_pdf):
+            if _aviso_cero_soportes:
                 dictamen = dictamen + (
                     '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
                     'padding:16px;margin:15px 0;border-radius:8px;">'
@@ -11603,7 +12954,7 @@ class GlosaService:
         # Este mira POR TIPO: si afirma contenido de una historia clínica,
         # tiene que haber una historia clínica entre lo que se leyó.
         try:
-            _faltantes = _familias_afirmadas_sin_respaldo(dictamen, contexto_pdf or "")
+            _faltantes = _faltantes_por_tipo
             if _faltantes:
                 _lista = (
                     _faltantes[0]
@@ -11707,6 +13058,32 @@ class GlosaService:
         except Exception as _e_dev:
             logger.debug(f"[DEVOLUCION] aviso no agregado: {_e_dev}")
 
+        # 08-09-2026 — Lo último que se le hace al texto antes de entregarlo.
+        # (1) Si nunca se supo la EPS, «OTRA / SIN DEFINIR» no puede quedar en
+        #     el escrito radicable como si fuera su nombre.
+        # (2) Si el propio motor marcó el dictamen como no listo para radicar,
+        #     la pantalla tiene que saberlo para NO estamparle el sello verde.
+        try:
+            dictamen = _neutralizar_eps_generica_en_dictamen(dictamen, getattr(data, "eps", ""))
+        except Exception as _e_neg:
+            logger.debug(f"[EPS-GENERICA-EN-TEXTO] no aplicada: {_e_neg}")
+        # `verif_citas` va también: un hallazgo de severidad ALTA es un
+        # bloqueo aunque no haya dejado marca en el texto (caso 2).
+        _motivos_bloqueo = _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
+
+        # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
+        # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
+        # rojo de «NO RADICAR». Si el motor no deja radicar el escrito, la
+        # entidad va a encontrar el mismo defecto: el riesgo no puede quedar
+        # en verde. Manda el bloqueo, y cada motivo entra como factor a la
+        # vista para que se vea POR QUÉ subió.
+        try:
+            from app.services.riesgo_ratificacion import elevar_por_bloqueo
+
+            riesgo = elevar_por_bloqueo(riesgo, _motivos_bloqueo)
+        except Exception as _e_rb:
+            logger.debug(f"[RIESGO-BLOQUEO] no elevado: {_e_rb}")
+
         resultado = GlosaResult(
             tipo=f"RESPUESTA {cod_res}",
             resumen=f"DEFENSA TÉCNICA: {pac_ia}",
@@ -11716,6 +13093,7 @@ class GlosaService:
             paciente=pac_ia,
             mensaje_tiempo=msg_tiempo,
             color_tiempo=color_tiempo,
+            etapa_procesal=(locals().get("_etapa_procesal") or "INICIAL"),
             score=score,
             dias_restantes=max(0, DIAS_HABILES_LIMITE_EXTEMPORANEA - dias),
             modelo_ia=modelo_usado,
@@ -11734,6 +13112,8 @@ class GlosaService:
             # la IA no emitió el bloque). locals().get evita NameError si el
             # flujo no pasó por el bloque de extracción (p.ej. early-return).
             campos_estructurados=locals().get("_campos_finales"),
+            bloqueado_para_radicar=bool(_motivos_bloqueo),
+            motivos_bloqueo=(_motivos_bloqueo or None),
         )
         # Memoria (Render Free 512 MB): el análisis dejó en memoria PDFs
         # decodificados, prompts grandes, y caché de respuestas IA. Si no
@@ -11749,10 +13129,15 @@ class GlosaService:
 
         # PostHog event tracking. Best-effort, no falla si está down.
         # OJO: solo enviamos métricas, NUNCA texto del paciente / dictamen.
+        # 08-09-2026: esto era `float(re.sub(r"[^\d.]", "", valor_raw))`, que lee
+        # el punto de MILES como decimal: «$ 19.500» daba 19.5, y con dos puntos
+        # («$ 1.240.000») reventaba y caía en el except con 0.0. O sea que TODA
+        # glosa de más de un millón se contaba en el cajón «<100K».
+        # `parse_valor_cop` entiende el formato colombiano y existe justo para esto.
         try:
-            import re as _re
+            from app.utils.moneda import parse_valor_cop as _pvc_tel
 
-            _valor_num = float(_re.sub(r"[^\d.]", "", valor_raw or "") or 0)
+            _valor_num = float(_pvc_tel(valor_raw) or 0)
         except Exception:
             _valor_num = 0.0
         try:
@@ -12137,13 +13522,27 @@ class GlosaService:
                 _mejor = max(_hits, key=lambda x: _pvc_lab(x) or 0)
                 return _en_pesos_colombianos(_mejor)
 
+        # Caso H (02-09-2026) — GLOSA POR PORCENTAJE. «SE GLOSA EL 25 % DEL VALOR
+        # TOTAL DE LA FACTURA» sobre una factura de $10.000.000 son $2.500.000,
+        # no $10.000.000. Python hace la cuenta antes de que el patrón genérico
+        # agarre el total. Solo si hay porcentaje asociado al total Y una base.
+        _pct_val = _rcf.valor_glosa_por_porcentaje(t)
+        if _pct_val:
+            return _en_pesos_colombianos(f"{int(_pct_val):,}".replace(",", "."))
+
+        # Caso O (02-09-2026) — GLOSADO $0. Si el valor glosado/objetado es
+        # explícitamente cero, la glosa es informativa: el objetado ES $0. Sin
+        # esto, el patrón genérico agarraba el «ACEPTADO $500.000» de al lado.
+        if _rcf.glosa_es_informativa_cero(t):
+            return "$ 0.00"
+
         # EL FACTURADO NUNCA ES EL OBJETADO. Si el texto rotula un valor como
         # facturado (o cobrado, o total de la factura) y ningún rótulo de los
         # de arriba enganchó, ese número se saca del camino antes de que los
         # patrones genéricos lo agarren por ser el primero que aparece.
         # Se opera sobre una copia: el texto original no se toca.
         _t_sin_facturado = re.sub(
-            r"\b(?:valor|vr|vlr)\.?\s+(?:facturado|cobrado|total\s+factura)[:\s]*\$?\s*[\d][\d\.,]{2,}",
+            r"\b(?:valor|vr|vlr)?\.?\s*(?:facturado|cobrado|total\s+factura|aceptad[oa]|reconocid[oa])[:\s]*\$?\s*[\d][\d\.,]{2,}",
             " ",
             t,
             flags=re.IGNORECASE,
@@ -12727,7 +14126,23 @@ class GlosaService:
             # anexos a esta respuesta. Sin folios: el motor conoce el nombre
             # del archivo, no su foliación.
             if adjuntos:
-                bloque_adjuntos = _bloque_anexos + (aviso_adj or "")
+                # 02-09-2026 — PRUEBA 3, UX. Con dos PDF recién leídos, debajo
+                # salía «⏳ EL ÍNDICE SE ESTÁ RECONSTRUYENDO» y el auditor entendió
+                # que el motor no había leído nada — cuando el triage y el dolor
+                # torácico venían justamente de ese PDF. Son dos cosas distintas:
+                # lo adjunto ya se leyó; lo que el índice del servidor no puede
+                # confirmar todavía es el EXPEDIENTE institucional de la factura.
+                # Se dice con todas las letras, antes del aviso.
+                _aclaracion = ""
+                if aviso_adj:
+                    _aclaracion = (
+                        '<div style="color:#14304f;font-size:11px;margin-top:6px;">'
+                        f"Los {len(adjuntos)} archivo(s) anexos <b>sí se leyeron</b> para "
+                        "este dictamen. El aviso siguiente es sobre el <b>expediente "
+                        "institucional</b> de la factura en el servidor de radicación, "
+                        "no sobre lo que usted adjuntó.</div>"
+                    )
+                bloque_adjuntos = _bloque_anexos + _aclaracion + (aviso_adj or "")
             else:
                 # Sin expediente que respalde y sin nada adjunto, no se firma
                 # una relación de soportes.
@@ -13157,7 +14572,7 @@ class GlosaService:
         )
         _modelo_override_refinar = None
         if _complej_refinar.es_complejo and self.anthropic_key:
-            _modelo_override_refinar = self.anthropic_model or "claude-sonnet-4-5"
+            _modelo_override_refinar = self.anthropic_model or "claude-sonnet-5"
             logger.warning(
                 f"[REFINAR-DICTAMEN] FORZANDO ANTHROPIC "
                 f"({', '.join(_complej_refinar.motivos)}) — "
@@ -13211,6 +14626,77 @@ class GlosaService:
             getattr(self, "groq_model_fallback_3", None),
         )
         return [m for m in candidatos if m and not (m in vistos or vistos.add(m))]
+
+    async def _llamar_gemini_con_retry(
+        self, system: str, user: str, max_intentos: int = 3, llamada_corta: bool = False
+    ) -> tuple[str, str]:
+        """Llama a Gemini para REDACTAR un dictamen. Devuelve (texto, modelo).
+
+        10-09-2026 — Gemini vuelve al dictamen. Salió en junio de 2026 y las
+        dos razones de entonces cambiaron: los tokens de Claude ahora los paga
+        el hospital, y el modelo es de otra generación. El tier gratis de
+        Gemini da 250.000 tokens por minuto contra los 8.000 del gratis de
+        Groq; los prompts de este motor pesan unos 21.000, así que en Groq
+        gratis una sola glosa no cabe en el minuto.
+
+        Mismo contrato que los otros dos proveedores —(system, user) entra,
+        (texto, modelo) sale— y si falla LEVANTA, para que la cadena de
+        `_llamar_ia` pruebe el siguiente. No se traga errores: un dictamen
+        vacío servido en silencio es peor que un fallo visible.
+
+        `llamada_corta` marca las llamadas auxiliares (auto-crítica,
+        refinamiento). Se le baja el techo de salida, igual que hace Groq con
+        su reasoning_effort: no tiene sentido pagar 3.000 tokens de salida
+        para una respuesta de dos renglones.
+        """
+        cliente = getattr(self, "gemini_dictamen", None) or getattr(self, "gemini", None)
+        if not cliente:
+            raise RuntimeError("GEMINI_API_KEY no configurada")
+
+        modelo = self.gemini_model_dictamen or self.gemini_model
+        max_tokens = 1200 if llamada_corta else 3000
+        ultimo: Exception = RuntimeError("Gemini no respondió")
+
+        for intento in range(max_intentos):
+            try:
+                texto, modelo_usado = await cliente.completar(
+                    system=system,
+                    user=user,
+                    modelo=modelo,
+                    temperature=0.10,
+                    max_tokens=max_tokens,
+                )
+                if not (texto or "").strip():
+                    # Respuesta vacía: para el motor es un fallo, no un
+                    # dictamen. Si se devolviera, el auditor vería una hoja
+                    # en blanco con sello de validado.
+                    raise RuntimeError("Gemini devolvió una respuesta vacía")
+                return texto, f"gemini/{modelo_usado or modelo}"
+            except Exception as e:  # noqa: BLE001 — se reintenta y se relanza
+                ultimo = e
+                # 10-09-2026 — SIN CUOTA NO SE INSISTE.
+                # Un 429 del tier gratis no es un tropiezo del que se sale
+                # esperando dos segundos: es el cupo del día agotado. Antes
+                # se reintentaba igual, gastando siete segundos del auditor y
+                # otras dos peticiones contra un cupo que ya no existe. Groq
+                # hace lo mismo desde junio, por la misma razón. Se sale de
+                # una para que la cadena pruebe el siguiente proveedor.
+                if _es_falta_de_cuota(e):
+                    logger.warning(
+                        f"[IA] Gemini sin cuota ({_motivo_del_fallo(e)}). No se reintenta: "
+                        "se pasa al siguiente proveedor. Si se repite a diario, ponga una "
+                        "segunda llave gratis en GEMINI_API_KEY_DICTAMEN para que los "
+                        "dictámenes no compitan con la lectura de PDFs escaneados."
+                    )
+                    break
+                if intento < max_intentos - 1:
+                    espera = 2**intento
+                    logger.warning(
+                        f"[IA] Gemini falló (intento {intento + 1}/{max_intentos}): {e}. "
+                        f"Reintento en {espera}s."
+                    )
+                    await asyncio.sleep(espera)
+        raise ultimo
 
     async def _llamar_groq_con_retry(
         self, system: str, user: str, max_intentos: int = 4, llamada_corta: bool = False
@@ -13515,13 +15001,32 @@ class GlosaService:
 
         # Ronda 49: retry con backoff para timeouts transitorios de red
         # (connection reset, stream idle timeout, protocolo). Hasta 3 intentos.
-        _ERRORES_TRANSITORIOS = (
-            httpx.ReadTimeout,
-            httpx.ConnectTimeout,
-            httpx.PoolTimeout,
-            httpx.RemoteProtocolError,
-            httpx.ReadError,
-        )
+        # 10-09-2026 — ANTHROPIC FALLABA SIN DECIR POR QUÉ, Y SIN REINTENTAR.
+        #
+        # En el PC del hospital, cada llamada a Anthropic salía así en el log:
+        #
+        #     IA anthropic falló: . Intentando siguiente proveedor…
+        #
+        # Un punto después de los dos puntos: el motivo venía VACÍO. Y fallaba
+        # en medio segundo, o sea que no pasó por los tres reintentos.
+        #
+        # La causa: esta lista nombraba los errores de red UNO POR UNO y se
+        # dejó por fuera `httpx.ConnectError`, que es justo el que lanza una
+        # conexión cortada por el host remoto — el «WinError 10054» que el
+        # propio panel de Diagnóstico le venía mostrando al auditor. Al no
+        # estar en la lista, no se reintentaba: se propagaba de una.
+        #
+        # Ahora se atrapa `httpx.TransportError`, que es la clase MADRE de
+        # todos ellos (ConnectError, ConnectTimeout, ReadTimeout, ReadError,
+        # WriteError, WriteTimeout, PoolTimeout, RemoteProtocolError,
+        # ProxyError…). Enumerarlos a mano fue el error: cada vez que httpx
+        # agregue uno, esta lista volvería a quedarse corta en silencio.
+        #
+        # Lo que importa para el hospital: cuando la red del HUS corta la
+        # conexión con Anthropic —y la corta— el motor lo reintenta en vez de
+        # rendirse al primer intento. Y si aun así falla, ahora dice cuál fue
+        # el error en vez de dejar un punto.
+        _ERRORES_TRANSITORIOS = (httpx.TransportError,)
         # Headers: si activamos cache con TTL=1h necesitamos el beta header
         # 'extended-cache-ttl-2025-04-11'. Si no, payload normal.
         _headers = {
@@ -13565,7 +15070,7 @@ class GlosaService:
                         json={
                             "model": _modelo_efectivo,
                             "max_tokens": max_tokens_anthropic,
-                            "temperature": _temp_efectiva,
+                            **temperatura_si_aplica(_modelo_efectivo, _temp_efectiva),
                             "system": system_payload,
                             "messages": [{"role": "user", "content": user}],
                         },
@@ -13695,7 +15200,7 @@ class GlosaService:
                         json={
                             "model": modelo_efectivo,
                             "max_tokens": 4000,
-                            "temperature": 0.10,
+                            **temperatura_si_aplica(modelo_efectivo, 0.10),
                             "system": system,
                             "tools": TOOLS_DISPONIBLES,
                             "messages": messages,
@@ -13826,7 +15331,7 @@ class GlosaService:
                         # a multimodal se degradaba en silencio a Sonnet.
                         "model": modelo_override or self.anthropic_model,
                         "max_tokens": 3000,
-                        "temperature": 0.10,
+                        **temperatura_si_aplica(modelo_override or self.anthropic_model, 0.10),
                         "system": system,
                         "messages": [{"role": "user", "content": content_blocks}],
                     },
@@ -13967,11 +15472,23 @@ class GlosaService:
         # PDFs escaneados (pdf_service + pdf_fallback_patch) y NO entra
         # aqui; OpenRouter salio del proyecto.
         def _agregar_fallbacks(intentos: list, ya_incluido: str) -> None:
-            """Agrega los proveedores restantes en orden de preferencia."""
+            """Agrega los proveedores restantes en orden de preferencia.
+
+            Gemini va de último entre los respaldos a propósito: entró al
+            dictamen el 10-09-2026 y todavía no tiene historial en producción.
+            Quien lo quiera de primero lo pone en PRIMARY_AI.
+            """
             if ya_incluido != "anthropic" and self.anthropic_key:
                 intentos.append(("anthropic", self._llamar_anthropic))
             if ya_incluido != "groq" and self.groq:
                 intentos.append(("groq", self._llamar_groq_con_retry))
+            # `getattr` y no `self.gemini` a secas: hay pruebas —y caminos
+            # degradados— que arman el servicio con `GlosaService.__new__()`,
+            # saltándose el __init__, y solo le ponen los atributos que van a
+            # usar. Leer uno que no existe reventaba la cadena entera con un
+            # AttributeError, justo en el momento de elegir proveedor.
+            if ya_incluido != "gemini" and getattr(self, "gemini", None):
+                intentos.append(("gemini", self._llamar_gemini_con_retry))
 
         if modelo_override and self.anthropic_key:
             # modelo_override SIEMPRE va a Anthropic (Opus/Haiku especifico)
@@ -13985,6 +15502,11 @@ class GlosaService:
             # Fallback: Anthropic (calidad) despues.
             intentos = [("groq", self._llamar_groq_con_retry)]
             _agregar_fallbacks(intentos, "groq")
+        elif self.primary_ai == "gemini" and getattr(self, "gemini", None):
+            # El auditor eligió Gemini: es gratis y con mucho más margen por
+            # minuto que el gratis de Groq. Se respeta igual que los otros.
+            intentos = [("gemini", self._llamar_gemini_con_retry)]
+            _agregar_fallbacks(intentos, "gemini")
         else:
             # primary_ai desconocido o sin proveedor disponible para el
             # primary elegido: Groq (gratis/rapido) -> Anthropic (calidad).
@@ -14043,7 +15565,12 @@ class GlosaService:
                 )
                 if nombre == "anthropic":
                     _causa_anthropic = str(e)[:200]
-                logger.warning(f"IA {nombre} falló: {e}. Intentando siguiente proveedor…")
+                # `{e}` a secas dejaba «falló: .» cuando el error venía sin
+                # texto (pasa con los cortes de conexión). El TIPO nunca está
+                # vacío, así que el auditor siempre se lleva algo que buscar.
+                logger.warning(
+                    f"IA {nombre} falló: {_motivo_del_fallo(e)}. Intentando siguiente proveedor…"
+                )
                 continue
 
         logger.error(f"Todos los proveedores IA fallaron: {ultimo_error}")

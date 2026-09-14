@@ -30,6 +30,8 @@ ENV, mes, tamaño) lista para inyectar en el flujo de análisis.
 
 from __future__ import annotations
 
+import gc
+import json
 import logging
 import os
 import re
@@ -97,6 +99,39 @@ _RE_MES_RAIZ = re.compile(
     r"^\s*(?:\d{1,2}\.?\s*)?(" + "|".join(_MESES) + r")\s+(\d{4})\s*-\s*SOPORTES",
     re.IGNORECASE,
 )
+
+
+def _sacar_el_indice_del_camino_del_recolector() -> None:
+    """Que el recolector de basura deje de revisar el índice en cada pasada.
+
+    11-09-2026 — LA SEGUNDA MITAD DEL MISMO PROBLEMA.
+
+    Medido en producción con el cronómetro, en 13 minutos de trabajo normal:
+    `GET /health` —que solo hace `SELECT 1` y devuelve tres campos— con
+    **93 milésimas de promedio**. Debería estar en dos o tres.
+
+    La cuenta cuadra sola: el índice son **811.598 objetos** en memoria, y
+    cada vez que Python pasa a recoger basura los tiene que revisar TODOS.
+    Medido: **455 milésimas por pasada**, contra 2,2 sin el índice. Y
+    mientras revisa, el motor entero se detiene —no es una pantalla lenta,
+    son todas a la vez—. Si una de cada cinco peticiones cae encima de una
+    pasada, el promedio da justo esas 93 milésimas.
+
+    `gc.freeze()` le dice al recolector: «esto de acá no se mueve, no lo
+    vuelvas a revisar». Medido después: **de 455 ms a 0**.
+
+    POR QUÉ ES SEGURO, que es la pregunta obvia: `freeze()` solo saca los
+    objetos del recolector de CICLOS. La liberación normal por conteo de
+    referencias sigue igual, y estas entradas son datos planos —texto y
+    números— sin ciclos. Cuando el índice se reemplaza por uno nuevo, el
+    viejo se libera como siempre. Hay una prueba que lo comprueba con una
+    referencia débil, porque «no se acumula» no se afirma: se demuestra.
+    """
+    try:
+        gc.collect()  # primero se barre lo que sí es basura…
+        gc.freeze()  # …y lo que queda vivo deja de revisarse
+    except Exception as e:  # noqa: BLE001 — una optimización no tumba el motor
+        logger.debug(f"[SOPORTES] no se pudo congelar el índice para el GC: {e}")
 
 
 @dataclass
@@ -334,24 +369,214 @@ class SoportesIndexer:
         self._archivos_escaneados: int = 0
         self._archivos_indexados: int = 0
         self._construyendo: bool = False
+        # Escaneo diferencial (04-09-2026): huella de cada carpeta ya vista,
+        # para no volver a listarla si no ha cambiado.
+        self._firmas: dict[str, tuple[float, int]] = {}
+        self._carpetas_saltadas: int = 0
+        self._cargado_de_disco: bool = False
+        self._cargar_de_disco()
 
     def _esta_caliente(self) -> bool:
         if not self._indice:
             return False
         return (time.time() - self._construido_en) < self.ttl_segundos
 
+    def construido_hace(self) -> Optional[float]:
+        """Segundos desde el último recorrido de verdad. `None` si nunca hubo.
+
+        Cuenta desde el recorrido REAL, no desde que arrancó el proceso: el
+        índice se guarda en disco con su fecha, así que tras un reinicio esto
+        sigue diciendo la verdad. Es lo que le permite al arranque decidir si
+        vale la pena volver a recorrer el servidor o no.
+        """
+        if not self._indice or not self._construido_en:
+            return None
+        return time.time() - self._construido_en
+
+    # ── El índice sobrevive al reinicio (04-09-2026) ────────────────────
+    #
+    # ANTES: el índice vivía SOLO en memoria. Cada reinicio de uvicorn —y hay
+    # varios al día por el autodespliegue— lo borraba, y el motor volvía a
+    # recorrer 473.581 archivos por red: horas. Durante todo ese rato el
+    # buscador de soportes contestaba vacío.
+    #
+    # AHORA se guarda en disco y se recupera al arrancar. El motor abre con el
+    # índice de la última vez —utilizable desde el primer segundo— y encima
+    # la reconstrucción salta las carpetas que no han cambiado.
+
+    def _ruta_cache(self) -> Path:
+        return Path(__file__).resolve().parents[2] / "data" / "soportes_indice.json"
+
+    def _cargar_de_disco(self) -> None:
+        """Recupera el índice de la corrida anterior. Nunca revienta: si el
+        archivo no está o quedó a medias, se sigue como antes (desde cero)."""
+        ruta = self._ruta_cache()
+        try:
+            if not ruta.is_file():
+                return
+            with open(ruta, "r", encoding="utf-8") as f:
+                datos = json.load(f)
+            # Si cambió la raíz, el índice viejo no sirve para nada.
+            if str(datos.get("raiz") or "") != str(self.raiz):
+                logger.info("[SOPORTES] El índice guardado es de otra carpeta; se ignora.")
+                return
+            indice: dict[str, list[SoporteEntry]] = {}
+            for factura, filas in (datos.get("indice") or {}).items():
+                indice[factura] = [SoporteEntry(**fila) for fila in filas]
+            self._indice = indice
+            _sacar_el_indice_del_camino_del_recolector()
+            self._firmas = {k: (v[0], v[1]) for k, v in (datos.get("firmas") or {}).items()}
+            self._construido_en = float(datos.get("construido_en") or 0.0)
+            self._archivos_indexados = int(datos.get("archivos_indexados") or 0)
+            self._cargado_de_disco = True
+            logger.info(
+                f"[SOPORTES] Índice recuperado del disco: {len(self._indice)} facturas, "
+                f"{self._archivos_indexados} archivos. No hay que empezar de cero."
+            )
+        except Exception as e:  # noqa: BLE001 — un caché ilegible no tumba el motor
+            logger.warning(f"[SOPORTES] No se pudo recuperar el índice guardado: {e}")
+
+    def _guardar_en_disco(self) -> None:
+        """Deja el índice listo para el próximo arranque. Se escribe a un
+        temporal y se renombra: si se corta la luz a mitad, el archivo bueno
+        de la vez pasada sigue intacto."""
+        ruta = self._ruta_cache()
+        try:
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            datos = {
+                "raiz": str(self.raiz),
+                "construido_en": self._construido_en,
+                "archivos_indexados": self._archivos_indexados,
+                "firmas": {k: list(v) for k, v in self._firmas.items()},
+                "indice": {
+                    factura: [asdict(e) for e in filas] for factura, filas in self._indice.items()
+                },
+            }
+            tmp = ruta.with_suffix(".json.tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(datos, f, ensure_ascii=False)
+            tmp.replace(ruta)
+            logger.info(f"[SOPORTES] Índice guardado en {ruta.name}")
+        except Exception as e:  # noqa: BLE001 — no poder guardar no invalida el índice
+            logger.warning(f"[SOPORTES] No se pudo guardar el índice: {e}")
+
+    def _entradas_por_carpeta(self) -> dict[str, list[SoporteEntry]]:
+        """Lo ya sabido, ordenado por la carpeta donde vive cada archivo.
+
+        Es lo que permite reusar una carpeta intacta sin volver a leerla.
+        """
+        por_carpeta: dict[str, list[SoporteEntry]] = {}
+        for filas in self._indice.values():
+            for entry in filas:
+                try:
+                    padre = str(Path(entry.ruta).parent)
+                except Exception:  # noqa: BLE001
+                    continue
+                por_carpeta.setdefault(padre, []).append(entry)
+        return por_carpeta
+
+    @staticmethod
+    def _recorrer_carpetas(raiz: Path):
+        """Todas las carpetas colgando de la raíz, la raíz incluida.
+
+        Se conserva por compatibilidad (pruebas y llamadas externas). El
+        recorrido de verdad lo hace `_recorrer_con_contenido`, que en la misma
+        pasada devuelve lo que hay dentro — ver por qué ahí abajo.
+        """
+        yield raiz
+        for actual, subcarpetas, _archivos in os.walk(raiz, onerror=lambda e: None):
+            for sub in subcarpetas:
+                yield Path(actual) / sub
+
+    @staticmethod
+    def _recorrer_con_contenido(raiz: Path):
+        """Cada carpeta con su contenido y su huella, pidiéndolo UNA sola vez.
+
+        11-09-2026 — POR QUÉ SE REESCRIBIÓ. El servidor de archivos está al
+        otro lado de la red (`\\Prime\radicacion_2026`), y ahí lo caro no es
+        pensar: es cada ida y vuelta. La versión anterior pedía lo mismo
+        varias veces por carpeta:
+
+          1. `os.walk` listaba la carpeta… y botaba la lista de archivos.
+          2. `_firma_de` la volvía a listar solo para contar, más un `stat`.
+          3. si la carpeta había cambiado, se listaba una TERCERA vez.
+          4. y de cada archivo se volvía a preguntar tamaño y fecha, uno por
+             uno — 426.405 preguntas más.
+
+        Medido sobre un árbol igual al del hospital: **23.712 viajes al
+        servidor donde alcanzaban 3.904**. Seis veces más.
+
+        Ahora se lista cada carpeta una vez y se aprovecha todo lo que ese
+        listado ya trajo: los archivos, las subcarpetas, y el tamaño y la
+        fecha de cada uno (en Windows vienen en el mismo listado, no cuestan
+        otro viaje). La huella de la carpeta se arma con lo que ya se tiene.
+
+        Devuelve `(carpeta, archivos, firma)`. `firma` es `None` si no se
+        pudo leer; el caller decide qué hacer, igual que antes.
+        """
+        pendientes = [raiz]
+        while pendientes:
+            carpeta = pendientes.pop()
+            try:
+                with os.scandir(carpeta) as it:
+                    entradas = list(it)
+            except OSError as e:
+                logger.debug(f"[SOPORTES] No se pudo leer {carpeta}: {e}")
+                continue
+            archivos = []
+            mtime_max = 0.0
+            for entrada in entradas:
+                try:
+                    if entrada.is_dir(follow_symlinks=False):
+                        pendientes.append(Path(entrada.path))
+                        continue
+                    if not entrada.is_file(follow_symlinks=False):
+                        continue
+                    archivos.append(entrada)
+                    st = entrada.stat()
+                    if st.st_mtime > mtime_max:
+                        mtime_max = st.st_mtime
+                except OSError:
+                    continue
+            # La huella era (fecha de cambio de la carpeta, cuántas cosas
+            # tiene). Preguntar la fecha de la carpeta cuesta otro viaje, y
+            # la fecha del archivo más nuevo detecta lo mismo —algo entró o
+            # cambió— con lo que el listado ya trajo gratis.
+            yield carpeta, archivos, (mtime_max, len(entradas))
+
+    @staticmethod
+    def _firma_de(carpeta: Path) -> Optional[tuple[float, int]]:
+        """Huella barata de una carpeta: cuándo cambió y cuántas cosas tiene.
+
+        Se conserva para las pruebas y para quien la llame de fuera; el
+        recorrido ya no la usa porque arma la huella con el listado que de
+        todos modos tiene que pedir.
+        """
+        try:
+            with os.scandir(carpeta) as it:
+                n = sum(1 for _ in it)
+            return (carpeta.stat().st_mtime, n)
+        except OSError:
+            return None
+
     def _construir_entry(
         self,
         archivo: Path,
         factura_raw: str,
         factura_norm: str,
+        st: Optional[os.stat_result] = None,
     ) -> SoporteEntry:
+        """`st` es el tamaño y la fecha que el listado de la carpeta YA trajo.
+
+        Pasarlo ahorra una pregunta al servidor por cada archivo — 426.405 en
+        el servidor del hospital. Si no se pasa, se pregunta como antes.
+        """
         nombre = archivo.name
         clas = _clasificar_archivo(nombre)
         tipo_cod, tipo_desc = clas if clas else ("OTRO", "otro")
         meta = _extraer_metadata_path(archivo, self.raiz)
         try:
-            st = archivo.stat()
+            st = st if st is not None else archivo.stat()
             # Si el archivo es <1KB, redondeamos hacia arriba para que
             # NO muestre "0 KB" en la UI (cosmético).
             tamano_kb = max(1, st.st_size // 1024) if st.st_size > 0 else 0
@@ -400,9 +625,17 @@ class SoportesIndexer:
         try:
             self._construyendo = True
             inicio = time.time()
-            self._indice = {}
+            # EL ÍNDICE VIEJO NO SE BORRA (04-09-2026). Antes se hacía
+            # `self._indice = {}` aquí, y durante las HORAS que dura el
+            # recorrido el buscador contestaba vacío a todo el mundo: el motor
+            # quedaba ciego justo mientras trabajaba. Ahora se construye uno
+            # nuevo aparte y se cambia de golpe al final; mientras tanto se
+            # sigue respondiendo con el de la última vez.
+            nuevo_indice: dict[str, list[SoporteEntry]] = {}
+            nuevas_firmas: dict[str, tuple[float, int]] = {}
             self._archivos_escaneados = 0
             self._archivos_indexados = 0
+            self._carpetas_saltadas = 0
             self._ultimo_error = None
 
             if not self.raiz.exists():
@@ -416,49 +649,101 @@ class SoportesIndexer:
 
             # Pasa 1: con-factura vs sin-factura por carpeta padre
             facturas_por_carpeta: dict[Path, set[tuple[str, str]]] = {}
-            compartidos_por_carpeta: dict[Path, list[Path]] = {}
+            compartidos_por_carpeta: dict[Path, list[tuple[Path, Optional[os.stat_result]]]] = {}
 
-            for archivo in self.raiz.rglob("*"):
-                if not archivo.is_file():
+            # ESCANEO DIFERENCIAL. Se recorren las carpetas una por una; si
+            # una carpeta tiene la misma huella que la última vez (misma fecha
+            # de cambio y misma cantidad de elementos), NO se vuelve a mirar
+            # archivo por archivo: se reusa lo que ya se sabía de ella. Eso es
+            # lo caro cuando la carpeta está al otro lado de la red.
+            cache_por_carpeta = self._entradas_por_carpeta()
+
+            for carpeta, archivos_de_la_carpeta, firma in self._recorrer_con_contenido(self.raiz):
+                clave = str(carpeta)
+                if firma is not None:
+                    nuevas_firmas[clave] = firma
+
+                # Ojo con el `or []`: una carpeta intacta se salta AUNQUE no
+                # tenga archivos indexados. Las carpetas intermedias del árbol
+                # (año, mes, EPS…) son la mayoría y no indexan nada; si se
+                # releyeran todas, el escaneo diferencial no ahorraría casi
+                # nada. Lo que manda es la firma, no que hubiera contenido.
+                reutilizables = cache_por_carpeta.get(clave) or []
+                if firma is not None and self._firmas.get(clave) == firma:
+                    # Carpeta intacta: se reusa tal cual.
+                    # Se reusa TODO lo de esa carpeta —incluidos los
+                    # compartidos del lote (FURIPS, XML CUFE), que ya venían
+                    # asociados a su factura en la corrida anterior—, así que
+                    # no hace falta rehacer la pasada 2 para ella.
+                    self._carpetas_saltadas += 1
+                    for entry in reutilizables:
+                        nuevo_indice.setdefault(entry.factura_norm, []).append(entry)
+                        self._archivos_indexados += 1
                     continue
-                self._archivos_escaneados += 1
-                nombre = archivo.name
-                m = _RE_FACTURA.search(nombre)
-                if m:
-                    factura_raw = m.group(1).upper()
-                    factura_norm = normalizar_factura(factura_raw)
-                    if not factura_norm:
-                        continue
-                    entry = self._construir_entry(archivo, factura_raw, factura_norm)
-                    self._indice.setdefault(factura_norm, []).append(entry)
-                    self._archivos_indexados += 1
-                    facturas_por_carpeta.setdefault(archivo.parent, set()).add(
-                        (factura_raw, factura_norm)
-                    )
-                else:
-                    # Solo nos interesan compartidos clasificables (FURIPS,
-                    # XML CUFE, ResultadosMSPS). Files random como leeme.txt
-                    # se ignoran.
-                    if _clasificar_archivo(nombre) is not None:
-                        compartidos_por_carpeta.setdefault(archivo.parent, []).append(archivo)
+
+                # Carpeta nueva o cambiada: se mira de verdad — pero sin
+                # volver a pedirle la lista al servidor, que ya la trajo el
+                # recorrido junto con el tamaño y la fecha de cada archivo.
+                for entrada in archivos_de_la_carpeta:
+                    self._archivos_escaneados += 1
+                    nombre = entrada.name
+                    archivo = Path(entrada.path)
+                    try:
+                        st_archivo = entrada.stat()
+                    except OSError:
+                        st_archivo = None
+                    m = _RE_FACTURA.search(nombre)
+                    if m:
+                        factura_raw = m.group(1).upper()
+                        factura_norm = normalizar_factura(factura_raw)
+                        if not factura_norm:
+                            continue
+                        entry = self._construir_entry(
+                            archivo, factura_raw, factura_norm, st=st_archivo
+                        )
+                        nuevo_indice.setdefault(factura_norm, []).append(entry)
+                        self._archivos_indexados += 1
+                        facturas_por_carpeta.setdefault(carpeta, set()).add(
+                            (factura_raw, factura_norm)
+                        )
+                    else:
+                        # Solo nos interesan compartidos clasificables (FURIPS,
+                        # XML CUFE, ResultadosMSPS). Files random como
+                        # leeme.txt se ignoran.
+                        if _clasificar_archivo(nombre) is not None:
+                            compartidos_por_carpeta.setdefault(carpeta, []).append(
+                                (archivo, st_archivo)
+                            )
 
             # Pasa 2: asociar compartidos a las facturas de su carpeta
             for carpeta, archivos_compartidos in compartidos_por_carpeta.items():
                 facturas_carpeta = facturas_por_carpeta.get(carpeta, set())
                 if not facturas_carpeta:
                     continue
-                for archivo in archivos_compartidos:
+                for archivo, st_compartido in archivos_compartidos:
                     for factura_raw, factura_norm in facturas_carpeta:
-                        entry = self._construir_entry(archivo, factura_raw, factura_norm)
-                        self._indice.setdefault(factura_norm, []).append(entry)
+                        entry = self._construir_entry(
+                            archivo, factura_raw, factura_norm, st=st_compartido
+                        )
+                        nuevo_indice.setdefault(factura_norm, []).append(entry)
                         self._archivos_indexados += 1
 
+            # El cambiazo: hasta esta línea se estuvo respondiendo con el
+            # índice anterior.
+            self._indice = nuevo_indice
+            self._firmas = nuevas_firmas
+            # El índice viejo ya no lo referencia nadie: se libera por conteo
+            # de referencias (no hay ciclos) y el nuevo sale del camino del
+            # recolector, igual que al arrancar.
+            _sacar_el_indice_del_camino_del_recolector()
             self._construido_en = time.time()
             duracion = round(self._construido_en - inicio, 2)
             logger.info(
                 f"Soportes indexados: {self._archivos_indexados} archivos / "
-                f"{len(self._indice)} facturas únicas en {duracion}s"
+                f"{len(self._indice)} facturas únicas en {duracion}s "
+                f"({self._carpetas_saltadas} carpetas sin cambios, no se releyeron)"
             )
+            self._guardar_en_disco()
             return self.stats()
         finally:
             self._construyendo = False

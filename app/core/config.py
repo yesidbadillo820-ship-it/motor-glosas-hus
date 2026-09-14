@@ -143,7 +143,14 @@ class Settings(BaseSettings):
     groq_model_fallback_1: str = "qwen/qwen3-32b"
     groq_model_fallback_2: str = "llama-3.3-70b-versatile"
     groq_model_fallback_3: str = "llama-3.1-8b-instant"
-    anthropic_model: str = "claude-sonnet-4-5"
+
+    # Modelo del cruce clínico de la PRE-AUDITORÍA CONCURRENTE (V3, Pilar 2).
+    # A propósito NO es `groq_model`: ese es un razonador (gpt-oss-120b) y su
+    # cadena de pensamiento se descuenta del tiempo. La pre-auditoría le
+    # responde al facturador mientras espera frente a la pantalla y tiene un
+    # techo duro de 10 segundos, así que usa un modelo rápido de una pasada.
+    preauditoria_modelo: str = "llama-3.3-70b-versatile"
+    anthropic_model: str = "claude-sonnet-5"
     # Modelo Gemini para OCR de PDF escaneados (no escribe dictamenes).
     #
     # 19-08-2026. Tercer modelo que se muere en este archivo: primero
@@ -157,6 +164,24 @@ class Settings(BaseSettings):
     # no se muera. Si alguna vez se necesita fijar uno, poner GEMINI_MODEL en
     # el .env con un nombre de la lista de `?key=...&models`.
     gemini_model: str = "gemini-flash-latest"
+    # 10-09-2026 — el modelo con el que Gemini REDACTA dictámenes, aparte del
+    # que usa para leer PDFs escaneados. Son tareas distintas: el bueno para
+    # un escaneo no tiene por qué ser el bueno para un escrito jurídico, y
+    # cambiar uno no puede cambiar el otro sin querer. Solo se usa cuando
+    # PRIMARY_AI=gemini.
+    gemini_model_dictamen: str = "gemini-flash-latest"
+    # 10-09-2026 — LLAVE APARTE PARA LOS DICTÁMENES, opcional.
+    #
+    # El día que Gemini entró a redactar dictámenes se quedó sin cuota (429)
+    # a media tarde, y no por los dictámenes: la MISMA llave la usa el motor
+    # para leer PDFs escaneados, que es lo que más consume. Las dos tareas se
+    # comen el mismo cupo gratis del día, y la que pierde es la que el
+    # auditor está mirando.
+    #
+    # Si acá se pone una segunda llave gratis de Google, los dictámenes van
+    # por ella y el OCR se queda con la primera: dos cupos en vez de uno.
+    # Si se deja vacía —lo de hoy— no cambia absolutamente nada.
+    gemini_api_key_dictamen: str = ""
 
     allowed_origins: str = "http://localhost:3000,http://localhost:8000"
     smtp_host: str = "smtp.gmail.com"
@@ -200,6 +225,17 @@ class Settings(BaseSettings):
     # (degradación elegante total). Override por env:
     # GLOSA_CAMPOS_ESTRUCTURADOS=true.
     glosa_campos_estructurados: bool = False
+    # 09-09-2026 — LA DOCUMENTACIÓN DE LA API, APAGADA POR DEFECTO.
+    # `/docs` y `/redoc` estaban abiertos a cualquiera: publican el mapa
+    # completo del motor —cada ruta, cada parámetro, cada forma de dato— sin
+    # pedir contraseña. No es una brecha por sí sola (todo lo de adentro sigue
+    # exigiendo token), pero es el plano del edificio pegado en la puerta: le
+    # ahorra a cualquiera el trabajo de averiguar por dónde entrar.
+    #
+    # Apagado por defecto, a propósito: lo seguro tiene que ser lo que pasa
+    # cuando nadie configura nada. Para verlas en desarrollo, poner
+    # DOCS_PUBLICOS=1 en el .env.
+    docs_publicos: bool = False
 
     # Token compartido del agente local de lotes (tools/agente_lotes.py).
     # El agente corre headless en el PC del hospital y no puede usar JWT
@@ -266,6 +302,7 @@ _CLAVES_AL_ENTORNO = (
     ("GROQ_API_KEY", "groq_api_key"),
     ("ANTHROPIC_API_KEY", "anthropic_api_key"),
     ("GEMINI_API_KEY", "gemini_api_key"),
+    ("GEMINI_API_KEY_DICTAMEN", "gemini_api_key_dictamen"),
     ("PRIMARY_AI", "primary_ai"),
 )
 

@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from app.database import get_db
+from app.core.logging_utils import clave_para_log, huella_de_clave
 from app.api.deps import get_admin
 from app.core.config import get_settings
 from app.models.db import (
@@ -47,6 +48,24 @@ router = APIRouter(prefix="/admin/diagnostico", tags=["diagnostico"])
 
 _PING_CACHE: dict = {}
 _PING_TTL_S = 15 * 60
+
+# 11-09-2026 — CUÁNTO SE ESPERA A UNA IA QUE NO CONTESTA.
+#
+# Esta pantalla le pregunta «¿estás viva?» a Anthropic y a Gemini. Eran
+# **15 y 10 segundos** de espera, uno detrás del otro: hasta 25 segundos con
+# el auditor mirando la pantalla quieta.
+#
+# Medido con el cronómetro, en una hora de trabajo real del HUS:
+# `GET /admin/diagnostico` con **2.200 ms de promedio** y picos de 15,3 s,
+# 12,5 s y 8,3 s — la fila más lenta de toda la tabla, de lejos. Y los dos
+# proveedores llevaban rato caídos (`WinError 10054` en Anthropic, `HTTP 503`
+# en Gemini), así que esa espera era por una respuesta que no iba a llegar.
+#
+# Tres segundos alcanzan y sobran: **si una IA se demora más de tres segundos
+# en contestar «ok» a cuatro palabras, la respuesta que la pantalla tiene que
+# dar es justamente que está degradada**. Esperar veinticinco no aporta una
+# respuesta mejor, solo una más tarde.
+_PING_TIMEOUT_S = 3.0
 
 
 def _ping_cached(key: str, fn):
@@ -281,7 +300,7 @@ def diagnostico_completo(
             try:
                 import httpx
 
-                timeout = httpx.Timeout(connect=8.0, read=15.0, write=8.0, pool=5.0)
+                timeout = httpx.Timeout(_PING_TIMEOUT_S, pool=_PING_TIMEOUT_S)
                 with httpx.Client(timeout=timeout) as client:
                     resp = client.post(
                         "https://api.anthropic.com/v1/messages",
@@ -297,7 +316,7 @@ def diagnostico_completo(
                         },
                     )
                 if resp.status_code == 200:
-                    return "ok", f"API key OK · ping Haiku exitoso · {anthropic_key[:10]}…", {}
+                    return "ok", "API key OK · ping Haiku exitoso", {}
                 if resp.status_code == 400:
                     err_msg = ""
                     try:
@@ -321,7 +340,7 @@ def diagnostico_completo(
             except Exception as e:
                 return "warning", f"No se pudo hacer ping: {e}", {}
 
-        cache_key = f"anthropic::{anthropic_key[:6]}"
+        cache_key = f"anthropic::{huella_de_clave(anthropic_key)}"
         ping_estado, ping_msg, _ = _ping_cached(cache_key, _do_ping_anthropic)
 
         out["secciones"]["anthropic"] = {
@@ -329,10 +348,10 @@ def diagnostico_completo(
             "mensaje": ping_msg,
             "data": {
                 "primary_ai": os.getenv("PRIMARY_AI", "groq"),
-                "modelo_default": os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5"),
+                "modelo_default": os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5"),
                 "tool_use_habilitado": os.getenv("TOOL_USE_HABILITADO", "0") == "1",
                 "multi_agent_habilitado": os.getenv("MULTI_AGENT_HABILITADO", "0") == "1",
-                "key_prefix": anthropic_key[:12],
+                "clave": clave_para_log(anthropic_key),
             },
         }
 
@@ -361,7 +380,7 @@ def diagnostico_completo(
         out["secciones"]["groq"] = {
             "estado": "ok",
             "mensaje": (
-                f"API key configurada (fallback de Anthropic, prefijo {groq_key[:10]}…) · "
+                f"API key configurada (fallback de Anthropic: {clave_para_log(groq_key)}) · "
                 + " · ".join(partes_cadena)
             ),
             "data": {
@@ -410,12 +429,12 @@ def diagnostico_completo(
                     "contents": [{"role": "user", "parts": [{"text": "ping"}]}],
                     "generationConfig": {"maxOutputTokens": 4, "temperature": 0},
                 }
-                with _httpx_g.Client(timeout=10.0) as client:
+                with _httpx_g.Client(timeout=_PING_TIMEOUT_S) as client:
                     rg = client.post(url, json=payload, headers={"x-goog-api-key": gemini_key})
                 if rg.status_code == 200:
                     return (
                         "ok",
-                        f"API key OK · ping {gemini_modelo} exitoso · {gemini_key[:10]}…",
+                        f"API key OK · ping {gemini_modelo} exitoso",
                         {},
                     )
                 if rg.status_code in (400, 401, 403):
@@ -430,14 +449,14 @@ def diagnostico_completo(
             except Exception as _eg:
                 return "warning", f"No se pudo hacer ping: {str(_eg)[:120]}", {}
 
-        cache_key = f"gemini::{gemini_modelo}::{gemini_key[:6]}"
+        cache_key = f"gemini::{gemini_modelo}::{huella_de_clave(gemini_key)}"
         ping_estado, ping_msg, _ = _ping_cached(cache_key, _do_ping_gemini)
         out["secciones"]["gemini"] = {
             "estado": ping_estado,
             "mensaje": ping_msg,
             "data": {
                 "modelo": gemini_modelo,
-                "key_prefix": gemini_key[:10],
+                "clave": clave_para_log(gemini_key),
                 "rol": "solo OCR de PDFs escaneados (no genera dictámenes)",
                 "free_tier_info": "15 RPM / 1500 RPD para Flash · 2 RPM / 50 RPD para Pro",
             },
@@ -516,7 +535,7 @@ def diagnostico_completo(
                 else "POSTHOG_API_KEY configurada pero cliente no quedó activo"
             ),
             "data": {
-                "key_prefix": posthog_key[:10],
+                "clave": clave_para_log(posthog_key),
                 "host": os.getenv("POSTHOG_HOST", "https://us.posthog.com"),
             },
         }
@@ -603,3 +622,44 @@ def diagnostico_completo(
         out["estado_global"] = "ok"
 
     return out
+
+
+@router.get("/lentitud")
+def lentitud(
+    current_user: UsuarioRecord = Depends(get_admin),
+):
+    """Qué pantalla es la lenta. 11-09-2026.
+
+    Nació de un «*ayúdame a mirar por qué está tan lenta la plataforma*» que
+    no se pudo contestar con datos: se podía mirar la memoria, el procesador
+    y el servidor de archivos, pero el motor no anotaba en ninguna parte
+    cuánto tardaba en contestar. Tocó salir a suponer.
+
+    Ahora cada petición se cronometra y esto devuelve el resumen: cuántas
+    veces se abrió cada pantalla, cuánto tardó en promedio, cuál fue la peor,
+    y las últimas que pasaron del umbral.
+
+    Ojo con lo que NO mide: el viaje por internet. Esto cuenta desde que la
+    petición entra al motor hasta que sale. Si acá todo sale rápido y la
+    pantalla igual se siente pesada, la demora está en el camino —el túnel,
+    la red del hospital— y no adentro.
+    """
+    from app.services.tiempos_peticiones import resumen
+
+    return resumen(limite=25)
+
+
+@router.post("/lentitud/reiniciar")
+def lentitud_reiniciar(
+    current_user: UsuarioRecord = Depends(get_admin),
+):
+    """Vuelve a empezar la cuenta, para medir un rato concreto.
+
+    Sirve para lo que uno de verdad quiere hacer: «póngalo en cero, abro la
+    pantalla que se siente lenta, y miro qué salió».
+    """
+    from app.services.tiempos_peticiones import reiniciar, resumen
+
+    reiniciar()
+    logger.info(f"[LENTITUD] contador reiniciado por {current_user.email}")
+    return {"ok": True, "mensaje": "Contador en cero.", "estado": resumen()}

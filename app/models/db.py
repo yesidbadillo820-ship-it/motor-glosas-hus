@@ -44,6 +44,21 @@ class GlosaRecord(Base):
     modelo_ia = Column(String(100))
     workflow_state = Column(String(50), default="RADICADA")
     score = Column(Float, default=0.0)
+    # 09-09-2026. OJO: `score` de arriba NO es la «Confianza» que el auditor ve
+    # en pantalla. `score` es la fórmula vieja de probabilidad de éxito
+    # (`_calcular_score`: 99 si es extemporánea, 92 ratificación, 90 urgencia,
+    # 75 tarifa, 85 el resto, +5 con PDF). La Confianza es otra cosa: los siete
+    # factores de `confidence_scorer.calcular_confianza` —cláusula, precedente,
+    # soportes, citas, cálculo…— y hasta hoy se calculaba, se mostraba y se
+    # botaba.
+    #
+    # Por eso, con 397 glosas analizadas, la pregunta que el área necesitaba
+    # responder —«¿un modelo de IA da mejor Confianza que otro?»— no se podía
+    # contestar con datos: el número no estaba guardado en ninguna parte. Se
+    # guarda de 0 a 100 (no de 0 a 1) para que se lea igual que en pantalla.
+    confianza_score = Column(Float)
+    # «alto» | «medio» | «bajo» — el nivel que acompaña al número.
+    confianza_nivel = Column(String(10))
     prioridad = Column(String(50), default="NORMAL")
     responsable = Column(String(200))
     fecha_vencimiento = Column(DateTime(timezone=True))
@@ -273,6 +288,57 @@ class ComentarioGlosaRecord(Base):
     creado_en = Column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (Index("ix_comentarios_glosa", "glosa_id", "creado_en"),)
+
+
+class SoporteMesaRecord(Base):
+    """Un soporte que el auditor sube DESDE la mesa, en plena audiencia.
+
+    Va aparte del indexador del hospital a propósito. Aquel recorre el share
+    y solo LEE lo que ya estaba archivado; su índice se reconstruye entero
+    cada tantas horas, así que un archivo que se meta ahí a mano puede
+    desaparecer en la siguiente pasada. Lo que se sube en una mesa es
+    evidencia de esa mesa y no se puede perder: queda registrada con quién la
+    subió y cuándo, que es lo que después se cita en el acta.
+
+    EL ARCHIVO VA A DISCO, NO A LA BASE. Los escaneos que maneja cartera
+    pesan entre 25 y 40 MB. Guardarlos como base64 en SQLite los inflaba un
+    33% y, peor, obligaba a cargarlos enteros en memoria para cualquier cosa
+    —hasta para LISTARLOS—. El contenedor del hospital corre con 640 MB de
+    tope y el compose ya documenta que el OOM killer mató procesos antes:
+    listar diez soportes de 40 MB lo habría tumbado en plena audiencia.
+    Ahora solo se guardan los datos del archivo, y el archivo vive en
+    `/data/soportes_mesa/`, en el mismo volumen persistente que la base.
+
+    Se guarda por FACTURA, no por renglón: una factura con doce glosas
+    comparte sus soportes, y obligar a subir el mismo PDF doce veces en una
+    audiencia es tiempo que no hay.
+    """
+
+    __tablename__ = "soportes_mesa"
+
+    id = Column(Integer, primary_key=True, index=True)
+    mesa_id = Column(Integer, ForeignKey("mesas_conciliacion.id", ondelete="CASCADE"), index=True)
+    # Sin `index=True` acá: el índice compuesto de abajo ya cubre la búsqueda
+    # que de verdad se hace (los soportes de UNA factura de UNA mesa), y dos
+    # índices sobre lo mismo solo cuestan escrituras.
+    factura = Column(String(50))
+    nombre = Column(String(300))
+    mime_type = Column(String(100))
+    tamano_bytes = Column(Integer)
+    # Dónde quedó el archivo, relativo a la carpeta de soportes de mesa.
+    ruta_relativa = Column(String(400))
+    # Para saber si el archivo se dañó o alguien lo cambió por fuera. Un
+    # soporte alterado no sirve como evidencia, y peor: engaña.
+    sha256 = Column(String(64))
+    # Los soportes subidos ANTES de pasar a disco (08-09-2026) viven acá.
+    # Se siguen leyendo para no perder nada de lo ya cargado; los nuevos
+    # nunca lo usan.
+    contenido_b64 = Column(Text)
+    nota = Column(String(500))  # para qué sirve este soporte, en la mesa
+    subido_por = Column(String(200))
+    subido_en = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_soportes_mesa_por_factura", "mesa_id", "factura"),)
 
 
 class PlantillaGoldRecord(Base):
@@ -1282,6 +1348,12 @@ class FacturaPreauditoriaRecord(Base):
     ronda_actual = Column(Integer, default=1, nullable=False)  # 1=primera; 2+=subsanación
     num_subsanacion = Column(Integer, default=0, nullable=False)  # 0,1,2,3 = ronda_actual-1
     num_devoluciones = Column(Integer, default=0, nullable=False)  # veces devuelta (tope 3)
+    # Devoluciones EXTRA autorizadas por coordinación por encima del tope de 3
+    # (excepción puntual y con testigo). El tope efectivo es 3 + este número.
+    # Caso 07-09-2026: HUS315614 necesitó una cuarta devolución autorizada.
+    # server_default="0": el DDL lleva DEFAULT 0, así los INSERT crudos que
+    # omiten la columna (importador de consolidado, comparar acta) no fallan.
+    devoluciones_extra = Column(Integer, default=0, server_default="0", nullable=False)
     pendiente_subsanacion = Column(Integer, default=0, nullable=False)  # 0/1
 
     # Última auditoría
@@ -1513,3 +1585,337 @@ class TrabajoBotRecord(Base):
     registro = Column(Text)  # salida/resumen que reportó el agente
     progreso = Column(Text)  # último avance reportado ("factura 12 de 40…")
     cancelado_por = Column(String(200))
+
+
+class AutoPilotBitacoraRecord(Base):
+    """Bitácora INMUTABLE del Auto-Pilot (V2, Pilar 2, 03-09-2026).
+
+    Cada decisión de la máquina —y cada liberación humana— es una fila NUEVA.
+    Aquí no se edita ni se borra nada: el servicio solo inserta, y así queda
+    auditable quién decidió qué, con cuánta confianza y mirando qué soportes.
+    """
+
+    __tablename__ = "auto_pilot_bitacora"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    glosa_id = Column(Integer, index=True)
+    # CANDIDATA / RECHAZADA / LIBERADA_POR_HUMANO
+    decision = Column(String(40), index=True)
+    # La regla de negocio que produjo la decisión, en palabras.
+    regla_aplicada = Column(Text)
+    # Confianza matemática del evaluador (0-1). Nula si no se llegó a calcular.
+    confianza = Column(Float)
+    riesgo = Column(String(20))
+    # JSON con los identificadores de lo que la evaluación tuvo a la vista.
+    soportes_analizados = Column(Text)
+    # "auto-pilot" para la máquina; el correo del gestor cuando libera.
+    actor = Column(String(120), index=True)
+    # Trazabilidad del fallback (03-09-2026): el modelo que produjo el
+    # dictamen sobre el que se decidió — Claude (Anthropic) o el fallback
+    # de Groq, tal como quedó en historial.modelo_ia al generarlo.
+    modelo_utilizado = Column(String(100))
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  V3 · PILAR 1 — LIBRO DE RADICACIÓN EN LOS PORTALES DE LAS EPS
+#  (arquitectura aprobada: docs/ARQUITECTURA_V3_PILAR1_RPA.md)
+# ══════════════════════════════════════════════════════════════════════════
+
+# Los estados del libro. El orden cuenta la historia de una radicación.
+RAD_PENDIENTE = "PENDIENTE"
+RAD_RECLAMADA = "RECLAMADA"
+# Se pulsó «radicar» y NO se alcanzó a leer el comprobante: no se sabe si
+# quedó. Desde aquí está PROHIBIDO reintentar solo (ver radicacion_eps.py).
+RAD_EN_PORTAL_SIN_CONFIRMAR = "EN_PORTAL_SIN_CONFIRMAR"
+RAD_RADICADA = "RADICADA"
+RAD_VERIFICAR_MANUAL = "VERIFICAR_MANUAL"
+RAD_FALLIDA = "FALLIDA"
+RAD_HUMANO_REQUERIDO = "HUMANO_REQUERIDO"
+
+# Estados en los que la fila sigue "viva": mientras exista una así para una
+# glosa, no se puede encolar otra. Es lo que impide radicar dos veces.
+RAD_ESTADOS_VIVOS = (
+    RAD_PENDIENTE,
+    RAD_RECLAMADA,
+    RAD_EN_PORTAL_SIN_CONFIRMAR,
+    RAD_RADICADA,
+    RAD_VERIFICAR_MANUAL,
+    RAD_HUMANO_REQUERIDO,
+)
+
+
+class RadicacionEpsRecord(Base):
+    """Una fila por glosa que se va a radicar en el portal de su EPS.
+
+    Se INSERTA y se le cambia el estado; la evidencia (radicado, comprobante,
+    hash) NO se edita una vez escrita — misma doctrina que la bitácora del
+    Auto-Pilot: lo que pasó, pasó, y queda escrito.
+
+    `TrabajoBotRecord` es por CORRIDA del bot; esta tabla es por GLOSA. Sin
+    ella no se puede responder «¿esta factura quedó radicada?» sin ponerse a
+    interpretar texto libre.
+    """
+
+    __tablename__ = "radicaciones_eps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    glosa_id = Column(Integer, index=True, nullable=False)
+    # «eps|factura|codigo|etapa». ÚNICO: la base impide físicamente dos
+    # radicaciones vivas de la misma glosa aunque falle la lógica de arriba.
+    clave_idempotencia = Column(String(200), unique=True, nullable=False)
+    trabajo_bot_id = Column(Integer, index=True)
+
+    eps = Column(String(200), index=True)
+    portal = Column(String(60))  # COOSALUD, SIMED, MUTUAL_SER…
+
+    estado = Column(String(40), default=RAD_PENDIENTE, index=True)
+    intentos = Column(Integer, default=0)
+    ultimo_error = Column(Text)
+
+    # ── La evidencia. Se escribe una vez. ──
+    radicado_numero = Column(String(120))
+    comprobante_ruta = Column(String(500))
+    comprobante_sha256 = Column(String(64))
+
+    radicado_en = Column(DateTime(timezone=True))
+    verificado_en = Column(DateTime(timezone=True))
+    verificado_por = Column(String(200))
+    # "radicador-rpa" para el bot; el correo de la persona cuando confirma.
+    actor = Column(String(120), index=True)
+
+    __table_args__ = (Index("ix_radicaciones_eps_estado_eps", "estado", "eps"),)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  V3 · PILAR 2 — PRE-AUDITORÍA CONCURRENTE (antes de timbrar la factura)
+#  (arquitectura: docs/ARQUITECTURA_V3_PILAR2_PREAUDITORIA.md)
+# ══════════════════════════════════════════════════════════════════════════
+
+# El dictamen de la pre-auditoría. Tres estados y nada más: o la factura
+# sale, o sale con reparo, o no sale.
+PA_APROBADO = "APROBADO"
+PA_ADVERTENCIA = "ADVERTENCIA"
+PA_BLOQUEO = "BLOQUEO"
+
+# Qué debe hacer el facturador con el dictamen. Va en el contrato de salida
+# para que el HIS no tenga que interpretar el estado por su cuenta.
+PA_ACCION_TIMBRAR = "TIMBRAR"
+PA_ACCION_REVISAR = "REVISAR_ANTES_DE_TIMBRAR"
+PA_ACCION_CORREGIR = "CORREGIR_ANTES_DE_TIMBRAR"
+
+
+class PreAuditoriaEventoRecord(Base):
+    """Una fila por CADA evaluación que pide el HIS antes de timbrar.
+
+    Es un libro de eventos, no un estado: la fila se inserta y no se toca
+    más. Sirve para tres preguntas que hoy nadie puede responder:
+
+      · «¿esta factura pasó por la pre-auditoría, y qué le dijimos?»
+      · «¿cuánta plata evitamos que se glosara este mes?»
+      · «¿el facturador timbró a pesar del bloqueo?» (se cruza con la
+        factura real cuando llega la glosa).
+
+    Se guarda el payload que mandó el HIS TAL CUAL llegó. Si mañana una
+    regla resulta equivocada, se puede repetir la evaluación sobre los
+    mismos datos sin depender de que el HIS los conserve.
+    """
+
+    __tablename__ = "pre_auditoria_eventos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    # Identificación de lo evaluado. La factura puede venir provisional
+    # (aún no se timbra), por eso NO es única.
+    factura = Column(String(50), index=True)
+    eps = Column(String(200), index=True)
+    # Huella del payload: mismo contenido → misma huella. Permite ver que
+    # el HIS reintentó la misma factura sin cambiar nada.
+    huella_payload = Column(String(64), index=True)
+
+    # ── El dictamen ──
+    estado = Column(String(20), index=True)  # APROBADO / ADVERTENCIA / BLOQUEO
+    recomendacion_accion = Column(String(40))
+    valor_en_riesgo = Column(Float, default=0.0)
+    valor_factura = Column(Float, default=0.0)
+    total_alertas = Column(Integer, default=0)
+
+    # ── Lo que se tuvo a la vista y lo que se produjo (JSON en texto) ──
+    payload_base = Column(Text)
+    alertas = Column(Text)
+
+    # ── Trazabilidad de la cadena ──
+    # OK / OMITIDO_SIN_IA / OMITIDO_POR_TIEMPO / TIMEOUT / ERROR
+    cruce_clinico_estado = Column(String(30), index=True)
+    modelo_utilizado = Column(String(100))
+    duracion_ms = Column(Integer, default=0)
+    duracion_reglas_ms = Column(Integer, default=0)
+    duracion_ia_ms = Column(Integer, default=0)
+
+    # Quién pidió la evaluación: "his" cuando entra por token de máquina,
+    # el correo del usuario cuando la dispara una persona desde la pantalla.
+    actor = Column(String(120), index=True)
+
+    __table_args__ = (Index("ix_pre_auditoria_estado_creado", "estado", "creado_en"),)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  MEMORIA DE TIPIFICACIÓN PARA LAS MESAS DE CONCILIACIÓN
+# ══════════════════════════════════════════════════════════════════════════
+
+
+class ConciliacionTipificacionRecord(Base):
+    """Qué era cada glosa, para no volver a preguntarlo.
+
+    «Estas facturas son las mismas que trabajamos acá siempre», dijo el
+    auditor, y tiene razón: las cuentas vuelven mesa tras mesa. La
+    tipificación (TARIFAS, SOPORTES, PERTINENCIA, FACTURACIÓN) sale sola del
+    código de glosa, pero el TIPO —administrativa, mixta o médica— no: en las
+    de pertinencia lo decide un médico auditor mirando el caso.
+
+    Acá queda escrito lo que decidió, por factura y código. La próxima vez que
+    esa glosa aparezca en un acta, el armador ya lo sabe y no la marca. Con el
+    tiempo, hasta las de pertinencia se llenan solas.
+
+    Se guarda también lo que el motor dedujo, para poder mirar después en qué
+    se equivocó la deducción y en qué no.
+    """
+
+    __tablename__ = "conciliacion_tipificacion"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # La llave: la factura en dígitos (sin prefijo ni ceros) y el código.
+    factura_clave = Column(String(30), index=True, nullable=False)
+    cod_glosa = Column(String(12), index=True, nullable=False)
+
+    # TARIFAS / SOPORTES / PERTINENCIA / FACTURACION — se deduce del código.
+    tipificacion = Column(String(30))
+    # ADMINISTRATIVA / MIXTA / MEDICO — lo que decidió una persona.
+    tipo_glosa = Column(String(30), index=True)
+
+    # Lo que el motor había deducido solo, para poder auditar la deducción.
+    tipo_deducido = Column(String(30))
+    # Quién lo decidió y en qué acta.
+    definido_por = Column(String(200))
+    numero_acta = Column(String(60), index=True)
+
+    __table_args__ = (
+        Index("ix_conciliacion_tipif_llave", "factura_clave", "cod_glosa", unique=True),
+    )
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  LA MESA DE CONCILIACIÓN: EL ACTA VIVE EN EL MOTOR MIENTRAS SE TRABAJA
+# ══════════════════════════════════════════════════════════════════════════
+
+MESA_ABIERTA = "ABIERTA"
+MESA_CERRADA = "CERRADA"
+
+
+class MesaConciliacionRecord(Base):
+    """Un acta de conciliación en curso.
+
+    POR QUÉ EXISTE. Una audiencia con la EPS dura horas y se trabaja renglón
+    por renglón. Antes el acta se bajaba en Excel y se llenaba por fuera: si
+    se cerraba el archivo sin guardar, o dos personas lo abrían a la vez, el
+    trabajo de la mesa se perdía o se pisaba.
+
+    Ahora el acta se arma y **se queda acá**. Se trabaja en pantalla, cada
+    cambio queda escrito, y el Excel se genera al final, con lo conciliado.
+    Si se cierra el navegador o se va la luz, la mesa está donde se dejó.
+    """
+
+    __tablename__ = "mesas_conciliacion"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # ── El encabezado del acta, que escribe el auditor ──
+    nit = Column(String(30))
+    razon_social = Column(String(300))
+    numero_acta = Column(String(60), index=True)
+    periodo = Column(String(60))
+    fecha_conciliacion = Column(DateTime(timezone=True))
+
+    estado = Column(String(20), default=MESA_ABIERTA, index=True)
+    creado_por = Column(String(200), index=True)
+    cerrado_en = Column(DateTime(timezone=True))
+    cerrado_por = Column(String(200))
+
+    # Cuántas facturas traía la lista, para poder decir «de 63 facturas, 50
+    # tenían glosas» sin recalcularlo cada vez.
+    facturas_en_lista = Column(Integer, default=0)
+
+
+class MesaLineaRecord(Base):
+    """Un renglón del acta: una glosa de una factura.
+
+    Guarda las tres cosas que conviven en una línea y que tienen dueños
+    distintos: lo que trajo el archivo de la EPS (no se toca), lo que se
+    decide en la mesa (los valores y el texto) y lo contable (centro de
+    costo, cuenta y concepto de la nota crédito).
+    """
+
+    __tablename__ = "mesa_conciliacion_lineas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    mesa_id = Column(Integer, index=True, nullable=False)
+    orden = Column(Integer, default=0)
+
+    # La glosa del motor a la que corresponde este renglón, si la tenemos.
+    # Los renglones vienen del archivo de la EPS, no del historial, así que
+    # puede estar vacía: hay facturas que la EPS glosa y que el motor nunca
+    # recibió. Cuando está, abre la puerta al historial, a los comentarios
+    # del equipo y a los soportes que ya se le cargaron.
+    glosa_id = Column(Integer, index=True)
+
+    # ── Lo que vino del archivo de la EPS ──
+    item = Column(String(10))
+    radicado = Column(String(60))
+    factura = Column(String(50), index=True)
+    factura_clave = Column(String(30), index=True)
+    fecha_factura = Column(String(20))
+    cod_glosa = Column(String(12), index=True)
+    descripcion = Column(Text)
+    valor_factura = Column(Float, default=0.0)
+    glosa_inicial = Column(Float, default=0.0)
+
+    # ── Lo que se deduce, y lo que decide una persona ──
+    tipificacion = Column(String(30))
+    tipo_glosa = Column(String(30))
+    # Por qué esta línea necesita a alguien. Vacío si salió completa.
+    aviso = Column(Text)
+
+    # ── Lo que se escribe EN la mesa ──
+    acepta_ips = Column(Float, default=0.0)
+    levanta_entidad = Column(Float, default=0.0)
+    ratificado = Column(Float, default=0.0)
+    texto_conciliacion = Column(Text)
+
+    # ── Lo contable, para la nota crédito ──
+    centro_costo = Column(String(200))
+    cuenta_contable = Column(String(30))
+    concepto_nota = Column(String(10))
+
+    actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())
+    actualizado_por = Column(String(200))
+
+    __table_args__ = (Index("ix_mesa_lineas_mesa_orden", "mesa_id", "orden"),)
+
+    @property
+    def pendiente(self) -> float:
+        """Lo que queda por repartir en la mesa."""
+        return round(
+            (self.glosa_inicial or 0.0)
+            - (self.acepta_ips or 0.0)
+            - (self.levanta_entidad or 0.0)
+            - (self.ratificado or 0.0),
+            2,
+        )

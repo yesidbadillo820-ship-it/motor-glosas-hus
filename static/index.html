@@ -1068,7 +1068,82 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .refinar-status.err{color:#ef4444}
 
 /* ─── CONCILIACIÓN ─────────────────────────── */
-.concil-area{padding:1.5rem}
+.concil-area{flex:1;overflow-y:auto;padding:1.5rem;min-height:0}
+/* La mesa de conciliación: una tabla ancha que se recorre dentro de su
+   propia caja, para que el cuerpo de la página nunca se desborde. */
+.mesa-cifras{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.7rem}
+.mesa-cifras .c{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:.4rem .7rem;font-size:.78rem}
+.mesa-cifras .c b{display:block;font-size:.95rem;margin-top:.1rem}
+.mesa-tabla-wrap{overflow:auto;max-height:58vh;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg-card)}
+.mesa-tabla{width:100%;border-collapse:collapse;font-size:.76rem}
+.mesa-tabla th{position:sticky;top:0;z-index:1;background:var(--bg);text-align:left;padding:.45rem .5rem;border-bottom:1px solid var(--border);white-space:nowrap;font-weight:600}
+.mesa-tabla td{padding:.3rem .5rem;border-bottom:1px solid var(--border)}
+.mesa-tabla th.num,.mesa-tabla td.num{text-align:right}
+.mesa-tabla tr.falta{background:color-mix(in srgb,var(--c-amber,#d97706) 8%,transparent)}
+.mesa-tabla input,.mesa-tabla select{width:100%;min-width:80px;border:1px solid var(--border);border-radius:var(--r-sm,6px);padding:.2rem .35rem;font-size:.76rem;background:var(--bg-card);color:var(--text)}
+.mesa-tabla input.num{text-align:right}
+.mesa-tabla .serv{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.mesa-tabla .txt input{min-width:190px}
+.mesa-pend-0{color:var(--c-verde,#16a34a);font-weight:600}
+.mesa-pend-x{color:var(--c-red,#dc2626);font-weight:600}
+.mesa-todo{display:flex;gap:.15rem;margin-top:.15rem}
+.mesa-todo button{border:1px solid var(--border);background:var(--bg);border-radius:4px;font-size:.62rem;padding:.05rem .3rem;cursor:pointer;color:var(--text3)}
+.mesa-todo button:hover{border-color:var(--c-teal2);color:var(--text)}
+.mesa-nc{font-size:.68rem;color:var(--text3);white-space:nowrap}
+/* Limpieza de la tabla: filas alternas y menos peso visual en las líneas.
+   Con 146 renglones, la cuadrícula completa cansa y se pierde el renglón. */
+.mesa-tabla tbody tr:nth-child(even){background:color-mix(in srgb,var(--text3) 3%,transparent)}
+.mesa-tabla tbody tr:hover{background:color-mix(in srgb,var(--c-teal2) 6%,transparent)}
+.mesa-tabla td{border-bottom:1px solid color-mix(in srgb,var(--border) 55%,transparent)}
+.mesa-tabla .cod{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mesa-tabla .num,.mesa-tabla input.num{font-variant-numeric:tabular-nums}
+/* El botón que despliega el motivo completo, sin sacar al auditor de la fila. */
+.mesa-abrir{border:0;background:none;cursor:pointer;color:var(--text3);font-size:.8rem;padding:.1rem .25rem;line-height:1}
+.mesa-abrir:hover{color:var(--c-teal2)}
+.mesa-detalle td{background:var(--bg);padding:.6rem .9rem;font-size:.78rem;line-height:1.45;white-space:pre-wrap}
+/* Insignia de soportes: tres estados, y «no sé» NO se pinta como «no hay». */
+.mesa-sop{font-size:.72rem;white-space:nowrap;cursor:default}
+.mesa-sop.si{color:var(--c-verde,#16a34a);font-weight:600}
+.mesa-sop.no{color:var(--text3)}
+.mesa-sop.duda{color:var(--c-amber,#d97706)}
+/* Panel lateral de gestión. */
+.mesa-drawer{position:fixed;inset:0;z-index:1200;display:flex;justify-content:flex-end}
+/* El `display:flex` de arriba le gana al atributo `hidden` (una clase pesa
+   más que la hoja del navegador), y el panel quedaba SIEMPRE presente con su
+   fondo invisible tapando la página entera: ningún clic funcionaba. */
+.mesa-drawer[hidden]{display:none}
+.mesa-drawer-fondo{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.mesa-drawer-caja{position:relative;width:min(560px,94vw);height:100%;background:var(--bg-card);
+  border-left:1px solid var(--border);display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.18)}
+.mesa-drawer-caja header{display:flex;justify-content:space-between;align-items:center;gap:1rem;
+  padding:.9rem 1.1rem;border-bottom:1px solid var(--border)}
+.mesa-dr-cod{margin-left:.5rem;font-size:.76rem;color:var(--text3)}
+.mesa-drawer-cuerpo{flex:1;overflow-y:auto;padding:1.1rem;font-size:.82rem;line-height:1.5}
+.mesa-dr-seccion{margin-bottom:1.2rem}
+.mesa-dr-seccion h4{margin:0 0 .45rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text3)}
+.mesa-dr-caja{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:.6rem .75rem}
+.mesa-dr-dictamen{max-height:260px;overflow-y:auto}
+.mesa-dr-arch{display:flex;justify-content:space-between;gap:.6rem;padding:.28rem 0;border-bottom:1px solid var(--border)}
+.mesa-dr-arch{align-items:center;flex-wrap:wrap}
+/* Un problema del buscador de soportes NO se pinta como «no hay soportes».
+   Se ve como error, con su color, para que nadie lo lea como un dato. */
+.mesa-sop-err{display:block;padding:.5rem .6rem;border-radius:6px;
+  border:1px solid var(--c-red,#dc2626);color:var(--c-red,#dc2626);
+  background:color-mix(in srgb,var(--c-red,#dc2626) 8%,transparent);line-height:1.45}
+.mesa-sop-duda{display:block;padding:.5rem .6rem;border-radius:6px;
+  border:1px solid var(--c-amber,#d97706);color:var(--c-amber,#d97706);
+  background:color-mix(in srgb,var(--c-amber,#d97706) 8%,transparent);line-height:1.45}
+.mesa-subir{display:flex;flex-direction:column;gap:.45rem}
+.mesa-sub-cargando{display:flex;align-items:center;gap:.5rem;color:var(--text3)}
+.mesa-sub-ok{color:var(--c-green,#16a34a)}
+.mesa-spinner{width:.85rem;height:.85rem;border-radius:50%;flex:none;
+  border:2px solid var(--border);border-top-color:var(--sds-accent,#7c3aed);
+  animation:mesa-gira .7s linear infinite}
+@keyframes mesa-gira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.mesa-spinner{animation-duration:2.5s}}
+.mesa-dr-arch:last-child{border-bottom:0}
+.mesa-dr-com{border-left:2px solid var(--c-teal2);padding:.35rem .6rem;margin-bottom:.5rem;background:var(--bg)}
+.mesa-dr-com small{color:var(--text3);display:block;font-size:.7rem}
 .concil-grid{display:grid;grid-template-columns:340px 1fr;gap:1.5rem;margin-top:1rem}
 .stat-row{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
 .stat-mini{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:.8rem 1.2rem;min-width:110px}
@@ -1133,6 +1208,7 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .pill-time.ok{background:var(--c-green-light);color:var(--c-green)}
 .pill-gray{background:var(--bg);color:var(--text3);border:1px solid var(--border)}
 .pill-teal{background:var(--c-teal-light);color:var(--c-teal)}
+.pill-etapa{background:#fef3c7;color:#92400e;border:1px solid #f59e0b;font-weight:700}
 
 .res-score{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:1.1rem 1.25rem}
 .score-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:.6rem}
@@ -2184,9 +2260,67 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 }
 .search-trigger:hover{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.2)}
 .search-trigger .kbd{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.15);color:rgba(255,255,255,.8)}
+
+/* ── GUÍA CONVERSACIONAL AL ANALIZAR (10-09-2026) ─────────────────────── */
+.pa-modos{display:flex;gap:var(--sds-sp-1);margin-bottom:var(--sds-sp-3)}
+.pa-modo{flex:1;padding:var(--sds-sp-2);border:1px solid var(--border,#e2e8f0);
+  background:transparent;border-radius:var(--sds-radius-md);cursor:pointer;
+  font-size:.74rem;font-weight:600;color:var(--text3,#64748b);
+  transition:var(--sds-transition-fast)}
+.pa-modo.sel{background:var(--sds-blue-50);border-color:var(--sds-blue-500);color:var(--sds-blue-700)}
+.pa-hilo{max-height:46vh;overflow-y:auto;padding-right:var(--sds-sp-1);
+  margin-bottom:var(--sds-sp-3);display:flex;flex-direction:column;gap:var(--sds-sp-2)}
+.pa-burbuja{padding:var(--sds-sp-2) var(--sds-sp-3);border-radius:var(--sds-radius-lg);
+  font-size:.8rem;line-height:1.45;max-width:92%}
+/* La burbuja del motor usa las variables DEL MOTOR (--bg-card, --border,
+   --text), no los grises del sistema de diseño. Motivo, visto en pantalla:
+   --sds-gray-50 es #F5F7FA fijo y el fondo del motor en tema claro es
+   #F8FAFC — el mismo color. La burbuja desaparecía. Estas tres sí cambian
+   con el tema, así que se ve en claro y en oscuro. */
+.pa-bot{background:var(--bg-card,#fff);color:var(--text,#0f172a);
+  border:1px solid var(--border,#e2e8f0);align-self:flex-start;
+  border-bottom-left-radius:var(--sds-radius-sm)}
+/* Azul 700 y no 500: medido en pantalla, el blanco sobre --sds-blue-500
+   (#1E88E5) da 3,68:1 y el mínimo legible es 4,5:1. El 700 da 5,75:1.
+   Son las respuestas del propio gestor: tiene que poder releerlas. */
+.pa-yo{background:var(--sds-blue-700);color:#fff;align-self:flex-end;
+  border-bottom-right-radius:var(--sds-radius-sm)}
+.pa-yo i{color:rgba(255,255,255,.75)}
+.pa-actual{border-left:3px solid var(--sds-blue-500)}
+.pa-ayuda{display:block;margin-top:var(--sds-sp-1);font-size:.72rem;color:var(--text3,#64748b)}
+.pa-paso{display:flex;flex-direction:column;gap:var(--sds-sp-2)}
+.pa-input{width:100%;padding:var(--sds-sp-2);border:1px solid var(--border,#e2e8f0);
+  border-radius:var(--sds-radius-md);font-size:.8rem;font-family:inherit;
+  background:var(--bg-card,#fff);color:var(--text,#0f172a)}
+.pa-dos{display:flex;flex-direction:column;gap:var(--sds-sp-2)}
+.pa-ops{display:flex;flex-direction:column;gap:var(--sds-sp-1)}
+.pa-op{padding:var(--sds-sp-2) var(--sds-sp-3);border:1px solid var(--border,#e2e8f0);
+  background:var(--bg-card,#fff);color:var(--text,#0f172a);
+  border-radius:var(--sds-radius-md);cursor:pointer;
+  font-size:.8rem;text-align:left;transition:var(--sds-transition-fast)}
+.pa-op:hover{background:var(--sds-blue-50);border-color:var(--sds-blue-500)}
+.pa-btn-ancho{width:100%}
+.pa-pie{display:flex;gap:var(--sds-sp-3);justify-content:center;flex-wrap:wrap}
+.pa-link{background:none;border:none;color:var(--text3,#64748b);font-size:.74rem;
+  cursor:pointer;text-decoration:underline;padding:var(--sds-sp-1)}
+.pa-opc{font-weight:400;color:var(--text3,#94a3b8);text-transform:none}
+.pa-resumen{border:1px solid var(--border,#e2e8f0);border-radius:var(--sds-radius-md);
+  background:var(--bg-card,#fff);overflow:hidden}
+.pa-res-fila{display:flex;justify-content:space-between;gap:var(--sds-sp-3);
+  padding:var(--sds-sp-2) var(--sds-sp-3);font-size:.76rem;
+  border-bottom:1px solid var(--border,#e2e8f0)}
+.pa-res-fila:last-child{border-bottom:none}
+.pa-res-fila span{color:var(--text3,#64748b)}
+.pa-vacio{color:var(--text3,#94a3b8);font-weight:400}
+.pa-aviso{padding:var(--sds-sp-2) var(--sds-sp-3);border-radius:var(--sds-radius-md);
+  font-size:.76rem;line-height:1.4}
+.pa-aviso-revisar{background:var(--sds-revisar-bg);color:var(--sds-revisar)}
+.pa-aviso-falta{background:var(--sds-amber-bg);color:var(--sds-amber)}
+@media (max-width:640px){.pa-hilo{max-height:38vh}.pa-burbuja{max-width:100%}}
 </style>
 <!-- SINAC Design System 2.0 — Plan de Transformación, Ola 3 -->
 <link rel="stylesheet" href="/static/sinac-ds.css">
+<link rel="stylesheet" href="/static/healthtech.css">
 <!-- SINAC Analizar PRO — gauge, dictamen héroe, loading premium, chips con identidad -->
 <link rel="stylesheet" href="/static/sinac-analizar-pro.css">
 </head>
@@ -2379,7 +2513,10 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           <span class="sn-item-label">Expediente</span>
         </button>
-        <button class="sn-item" data-solo-coordinacion="1" data-tip="Plata recuperada" onclick="sidebarTab(this,'plata')" id="sn-plata">
+        <!-- 04-09-2026: Yesid pidió quitarlos del menú («nunca tendrán utilidad»).
+             Se ocultan (como «Plantillas Gold»), no se borran: reversible quitando
+             el display:none, y sin tocar el panel ni el backend. -->
+        <button class="sn-item" data-solo-coordinacion="1" data-oculto="1" data-tip="Plata recuperada" onclick="sidebarTab(this,'plata')" id="sn-plata" style="display:none">
           <svg class="i i-md" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
           <span class="sn-item-label">Plata recuperada</span>
         </button>
@@ -2397,7 +2534,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/><circle cx="12" cy="12" r="3"/></svg>
           <span class="sn-item-label">Automatización</span>
         </button>
-        <button class="sn-item" data-tip="Alertas" onclick="sidebarTab(this,'alertas')">
+        <!-- 04-09-2026: oculto a pedido de Yesid (ver nota arriba). Reversible. -->
+        <button class="sn-item" data-tip="Alertas" onclick="sidebarTab(this,'alertas')" style="display:none">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M6 8A6 6 0 0 1 18 8C18 15 21 17 21 17H3S6 15 6 8"/><path d="M10.3 21A1.94 1.94 0 0 0 13.7 21"/></svg>
           <span class="sn-item-label">Alertas</span>
           <span class="sn-badge" id="alert-badge-side" style="display:none">0</span>
@@ -2448,7 +2586,17 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 14l2 2 4-4"/></svg>
           <span class="sn-item-label">Glosas ADRES</span>
         </button>
-        <button class="sn-item" data-tip="Resumen mensual ejecutivo" onclick="sidebarTab(this,'resumen-mes')">
+        <button class="sn-item" data-tip="Objeciones DGH: subí las glosas y el export del DGH y salen los dos archivos" onclick="sidebarTab(this,'objeciones-dgh')">
+          <svg class="i i-md" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
+          <span class="sn-item-label">Objeciones DGH</span>
+        </button>
+        <button id="sn-pre-auditoria" class="sn-item" data-tip="Pre-Auditoría: lo que el HIS consulta antes de timbrar" onclick="sidebarTab(this,'pre-auditoria')">
+          <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 22S20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+          <span class="sn-item-label">Pre-Auditoría</span>
+        </button>
+        <!-- 04-09-2026: oculto a pedido de Yesid (ver nota arriba). Reversible.
+             También se quita de la barra consolidada de Reportes (pintarRepTabbars). -->
+        <button class="sn-item" data-tip="Resumen mensual ejecutivo" onclick="sidebarTab(this,'resumen-mes')" style="display:none">
           <svg class="i i-md" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
           <span class="sn-item-label">Resumen del mes</span>
         </button>
@@ -2456,7 +2604,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 22S20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z"/><path d="M9 12L11 14L15 10"/></svg>
           <span class="sn-item-label">Auditoría</span>
         </button>
-        <button class="sn-item" data-tip="Gobierno de IA (coordinación)" onclick="sidebarTab(this,'gobierno-ia')" id="sn-gobierno-ia">
+        <!-- 04-09-2026: oculto a pedido de Yesid (ver nota arriba). Reversible. -->
+        <button class="sn-item" data-tip="Gobierno de IA (coordinación)" onclick="sidebarTab(this,'gobierno-ia')" id="sn-gobierno-ia" style="display:none">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M12 8v4M12 16h.01"/></svg>
           <span class="sn-item-label">Gobierno IA</span>
         </button>
@@ -2514,6 +2663,27 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     <div class="panel active" id="p-analizar">
       <div class="sidebar">
         <div class="sb-body pa-compact">
+
+          <!-- 10-09-2026 · GUÍA CONVERSACIONAL ─────────────────────────────
+               Pedido de Yesid: que el motor acompañe al gestor paso a paso
+               en vez de mostrarle diez casillas de una. Un dato a la vez, y
+               NADA de análisis hasta tener el contexto completo.
+
+               No reemplaza el formulario: lo LLENA. Cada respuesta escribe
+               en el mismo campo de siempre (#eps-sel, #f-rad, #f-glosa…) y
+               al final se dispara el mismo `analizar()`. Quien prefiera el
+               formulario de toda la vida lo tiene a un clic, con todo lo
+               que ya haya contestado adentro. -->
+          <div class="pa-modos">
+            <button type="button" class="pa-modo sel" id="pa-modo-guia" onclick="paCambiarModo('guia')">Guiado</button>
+            <button type="button" class="pa-modo" id="pa-modo-form" onclick="paCambiarModo('form')">Formulario</button>
+          </div>
+          <div id="pa-guia">
+            <div id="pa-guia-hilo" class="pa-hilo" aria-live="polite"></div>
+            <div id="pa-guia-paso" class="pa-paso"></div>
+          </div>
+
+          <div id="pa-form-clasico" hidden>
           <!-- BLOQUE 1 · PAGADOR + PROCESO (unificado, compacto) -->
           <div class="sb-section pa-sec-clean">
             <div class="field pa-field-tight">
@@ -2623,6 +2793,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               </label>
             </div>
           </details>
+          </div><!-- /#pa-form-clasico -->
         </div>
         <div class="sb-footer">
           <button class="btn btn-primary" id="btn-analizar" onclick="analizar()" style="width:100%;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;">
@@ -2755,6 +2926,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                      Refrescar (Ctrl+R nativo) y Voz por contaminación visual; solo dejé las
                      acciones que el gestor usa día a día. -->
                 <button style="padding:.55rem 1.1rem;background:linear-gradient(90deg,#047857,#10b981);color:#fff;border:0;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 8px rgba(4,120,87,.35);" onclick="prepararElDia()" title="Aplica texto fijo + marca RESPONDIDAS las RATIFICADAS/EXTEMPORÁNEAS en 1 click">⚡ Preparar el día</button>
+                <button style="padding:.55rem 1.1rem;background:#fff7ed;color:#9a3412;border:1px solid #f59e0b;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;" onclick="verBorradoresAutoPilot()" title="Bandeja de Salida del Auto-Pilot: lo que la máquina dejó en PENDIENTE_APROBACION_HUMANA. Nada sale sin su clic.">📤 Borradores Auto-Pilot</button>
+                <button style="padding:.55rem 1.1rem;background:#eff6ff;color:#1e40af;border:1px solid #60a5fa;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;" onclick="verBandejaEsperaEPS()" title="Libro de radicación: lo que ya se subió al portal de la EPS con su comprobante, y lo que quedó atorado esperando que usted mire el portal.">📮 En espera de EPS</button>
                 <button class="btn-secondary" onclick="window.location.href='/importar-recepcion'" title="Subir Excel masivo — la IA auto-procesa cada glosa">📥 Importar Excel masivo</button>
                 <button class="btn-secondary" onclick="sidebarTab(document.querySelector('.sn-item[onclick*=\'mis-glosas\']'),'mis-glosas')" title="Ver glosas asignadas pendientes">📋 Mis glosas</button>
                 <button class="btn-secondary" onclick="nuevaGlosa()" title="Glosa nueva (Ctrl+N)">🆕 Nueva glosa</button>
@@ -3229,6 +3402,52 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     </div>
 
 
+    <!-- Objeciones DGH: los dos Excel entran, los dos archivos salen -->
+    <div class="panel" id="p-objeciones-dgh">
+      <div class="dash-area">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem">
+          <div>
+            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Objeciones DGH</div>
+            <div style="font-size:.78rem;color:var(--text3)">Subí las glosas que mandó la entidad y el export de servicios del DGH: salen el archivo para cargar y el respaldo con lo que hay que revisar</div>
+          </div>
+        </div>
+
+        <!-- Los dos archivos -->
+        <div class="chart-card" style="padding:1.1rem;margin-bottom:1rem">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
+            <div>
+              <label style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, ADRES o el acta del portal VCO). Se reconoce solo. De EMSSANAR son los PDF: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
+              <input type="file" id="obj-file-entidad" accept=".xlsx,.xlsm,.pdf" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
+              <div id="obj-cuantos" style="font-size:.72rem;color:var(--text3);margin-top:.3rem"></div>
+            </div>
+            <div>
+              <label style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">2. Servicios facturados del DGH</label>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El export con <code>FACTURA</code>, <code>SERVICIOS DGH</code> y <code>Vr_SERVICIO</code>. Sin él no hay cruce.</div>
+              <input type="file" id="obj-file-dgh" accept=".xlsx,.xlsm" onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
+            </div>
+          </div>
+          <div style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin-top:1rem">
+            <div>
+              <label style="display:block;font-size:.78rem;font-weight:600;margin-bottom:.25rem">Entidad</label>
+              <select id="obj-entidad" style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem">
+                <option value="">Reconocerla sola</option>
+              </select>
+            </div>
+            <div>
+              <label style="display:block;font-size:.78rem;font-weight:600;margin-bottom:.25rem">Fecha de la objeción</label>
+              <input type="date" id="obj-fecha" style="padding:.4rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem">
+            </div>
+            <button class="btn btn-primary" id="obj-btn" onclick="objProcesar()" disabled>Armar el archivo</button>
+            <div id="obj-estado" style="font-size:.8rem;color:var(--text3)"></div>
+          </div>
+        </div>
+
+        <!-- Resultado -->
+        <div id="obj-resultado"></div>
+      </div>
+    </div>
+
     <!-- Glosas ADRES: el gestor escribe una factura y trae todo -->
     <div class="panel" id="p-glosas-adres">
       <div class="dash-area">
@@ -3297,6 +3516,32 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <button class="btn btn-ghost" onclick="document.getElementById('ga-modal-cargue').style.display='none'">Cancelar</button>
           <button class="btn btn-primary" id="ga-btn-cargar" onclick="gaCargar()">Cargar</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Pre-Auditoría Concurrente (V3, Pilar 2): lo que el HIS consulta ANTES de timbrar -->
+    <div class="panel" id="p-pre-auditoria">
+      <div class="dash-area">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:.6rem">
+          <div>
+            <div style="font-size:1.15rem;font-weight:700;color:var(--text)">Pre-Auditoría Concurrente</div>
+            <div style="font-size:.78rem;color:var(--text3)">Lo que el sistema del hospital nos consulta <b>antes</b> de timbrar cada factura. Cada peso corregido acá es un peso que no entra a cartera.</div>
+          </div>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            <select id="preaud-estado" onchange="preAudCargar()" style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem">
+              <option value="">Todos los dictámenes</option>
+              <option value="BLOQUEO">Solo bloqueos</option>
+              <option value="ADVERTENCIA">Solo advertencias</option>
+              <option value="APROBADO">Solo aprobados</option>
+            </select>
+            <input id="preaud-factura" placeholder="Buscar factura" onkeydown="if(event.key==='Enter')preAudCargar()"
+                   style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem;width:150px">
+            <button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.8rem">⟳ Actualizar</button>
+          </div>
+        </div>
+
+        <div id="preaud-tarjetas" class="preaud-grid"></div>
+        <div id="preaud-tabla"></div>
       </div>
     </div>
 
@@ -4220,6 +4465,19 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </div>
           </div>
 
+          <div id="admin-diagnostico-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #c7d2fe;background:#eef2ff">
+            <h3 style="color:#3730a3">📊 Por qué la confianza no sube <span style="color:#4f46e5">Solo SUPER_ADMIN</span></h3>
+            <p style="font-size:.78rem;color:#312e81;line-height:1.55;margin-bottom:.85rem">
+              Los números reales de esta base de datos, no supuestos: cuántas glosas
+              quedaron sin entidad identificada, si el catálogo de tarifas pactadas
+              está cargado, cuántas glosas tienen ya el veredicto de la EPS —de ahí
+              salen el precedente interno y los ejemplos que recibe la IA— y qué
+              confianza promedio da cada modelo. <b>Solo lee. No cambia nada.</b>
+            </p>
+            <button class="btn btn-primary" style="background:#4f46e5" onclick="cargarDiagnosticoCalidad()">Ver el diagnóstico</button>
+            <div id="diag-calidad-salida" style="margin-top:.9rem"></div>
+          </div>
+
           <div id="admin-reset-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #fecaca;background:#fff5f5">
             <h3 style="color:#991b1b">Zona peligrosa <span style="color:#dc2626">Solo SUPER_ADMIN</span></h3>
             <p style="font-size:.78rem;color:#7f1d1d;line-height:1.55;margin-bottom:.85rem">
@@ -4288,6 +4546,101 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             📄 Generar Acta SINAC (multi-glosa)
           </button>
           <span style="font-size:.75rem;color:var(--text3);align-self:center">Formato oficial idéntico al ACTA_SINAC_N_XXX. Acepta N facturas en una sola acta.</span>
+        </div>
+
+        <!-- ARMAR el acta antes de la mesa: la lista de facturas + el archivo
+             que manda la EPS salen convertidos en el acta del formato oficial,
+             para no copiar doscientos renglones a mano. -->
+        <div class="form-card" style="margin-bottom:1rem">
+          <h3 style="margin:0 0 .3rem">🧰 Armar el acta (antes de la mesa)</h3>
+          <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--text3)">Subí <b>la lista de facturas</b> que van a esta mesa y <b>el archivo que mandó la EPS</b>. El sistema los cruza y arma el acta en el formato oficial, con la tipificación puesta. Lo que no se pueda deducir queda marcado <b>◄ DEFINIR</b> para que lo resuelva una persona.</p>
+
+          <div class="concil-armar-archivos" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.6rem">
+            <div class="auto-drop" id="armar-drop-fact" onclick="document.getElementById('armar-file-fact').click()"
+                 ondragover="event.preventDefault();this.classList.add('sobre')"
+                 ondragleave="this.classList.remove('sobre')"
+                 ondrop="armarSoltar(event,'fact')">
+              <div class="auto-drop-txt" id="armar-txt-fact">1 · Lista de facturas<small>una columna en Excel · .xlsx</small></div>
+              <input type="file" id="armar-file-fact" accept=".xlsx,.xlsm" onchange="armarElegido('fact')" hidden>
+            </div>
+            <div class="auto-drop" id="armar-drop-eps" onclick="document.getElementById('armar-file-eps').click()"
+                 ondragover="event.preventDefault();this.classList.add('sobre')"
+                 ondragleave="this.classList.remove('sobre')"
+                 ondrop="armarSoltar(event,'eps')">
+              <div class="auto-drop-txt" id="armar-txt-eps">2 · Archivo de la EPS<small>el consolidado de glosas · .xlsx</small></div>
+              <input type="file" id="armar-file-eps" accept=".xlsx,.xlsm" onchange="armarElegido('eps')" hidden>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem;margin-top:.7rem">
+            <div class="field"><label>NIT de la entidad</label><input type="text" id="armar-nit" placeholder="ej: 901541137"></div>
+            <div class="field"><label>Razón social</label><input type="text" id="armar-razon" placeholder="ej: DISPENSARIO MEDICO"></div>
+            <div class="field"><label>Número de acta</label><input type="text" id="armar-acta" placeholder="ej: 710"></div>
+            <div class="field"><label>Periodo</label><input type="text" id="armar-periodo" placeholder="ej: SEP 2026"></div>
+            <div class="field"><label>Fecha conciliación</label><input type="date" id="armar-fecha"></div>
+          </div>
+
+          <div id="armar-resumen" style="display:none;margin-top:.6rem"></div>
+          <div class="auto-acciones" style="margin-top:.6rem">
+            <button class="btn btn-ghost btn-sm" id="armar-btn-ver" onclick="armarVer()">Ver qué sale</button>
+            <button class="btn btn-sm" style="background:#7c3aed;color:#fff" id="armar-btn-mesa" onclick="mesaAbrir()">Abrir mesa en pantalla</button>
+            <button class="btn btn-primary btn-sm" id="armar-btn-bajar" onclick="armarDescargar()">Armar y descargar acta</button>
+          </div>
+          <div class="auto-estado" id="armar-estado" style="margin-top:.4rem"></div>
+        </div>
+
+        <!-- LA MESA: el acta vive en el motor y se trabaja acá, renglón por
+             renglón. Cada cambio se guarda solo; el Excel sale al final. -->
+        <div class="form-card" style="margin-bottom:1rem" id="mesa-card">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap">
+            <div>
+              <h3 style="margin:0 0 .3rem">🤝 Mesa de conciliación <span id="mesa-titulo" style="font-weight:400;color:var(--text3)"></span></h3>
+              <p style="margin:0;font-size:.8rem;color:var(--text3)" id="mesa-sub">Abrí una mesa desde el cuadro de arriba, o retomá una que dejaste a medias.</p>
+            </div>
+            <div class="auto-acciones" style="margin:0">
+              <select id="mesa-abiertas" onchange="mesaCargar(this.value)" style="max-width:280px">
+                <option value="">Retomar una mesa…</option>
+              </select>
+              <button class="btn btn-ghost btn-sm" onclick="mesaListar()">Actualizar</button>
+            </div>
+          </div>
+
+          <div id="mesa-cuerpo" style="display:none;margin-top:.8rem">
+            <div id="mesa-cifras" class="mesa-cifras"></div>
+            <div class="mesa-tabla-wrap">
+              <table class="mesa-tabla" id="mesa-tabla">
+                <thead><tr>
+                  <th></th><th>#</th><th>Factura</th><th>Código</th><th>Servicio</th>
+                  <th title="Soportes de la factura en el archivo del hospital">📎</th>
+                  <th class="num">Glosado</th><th>Tipo</th>
+                  <th class="num">Acepta IPS</th><th class="num">Levanta EPS</th><th class="num">Ratifica</th>
+                  <th class="num">Pendiente</th><th>Texto de la conciliación</th><th>Nota crédito</th><th></th>
+                </tr></thead>
+                <tbody id="mesa-filas"></tbody>
+              </table>
+            </div>
+            <div class="auto-acciones" style="margin-top:.7rem">
+              <button class="btn btn-primary btn-sm" onclick="mesaDescargar()">Descargar acta completa</button>
+              <button class="btn btn-sm" style="background:#059669;color:#fff" onclick="mesaCerrar()">Cerrar la mesa</button>
+              <span id="mesa-estado" class="auto-estado" style="align-self:center"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel lateral: lo que hace falta para refutar una glosa EN la
+             audiencia, sin salir de la mesa ni hacer esperar a la EPS. -->
+        <div id="mesa-drawer" class="mesa-drawer" hidden>
+          <div class="mesa-drawer-fondo" onclick="mesaCerrarPanel()"></div>
+          <aside class="mesa-drawer-caja" role="dialog" aria-label="Gestión del renglón">
+            <header>
+              <div>
+                <b id="mesa-dr-factura">—</b>
+                <span id="mesa-dr-cod" class="mesa-dr-cod"></span>
+              </div>
+              <button class="btn btn-ghost btn-sm" onclick="mesaCerrarPanel()">Cerrar</button>
+            </header>
+            <div class="mesa-drawer-cuerpo" id="mesa-dr-cuerpo"></div>
+          </aside>
         </div>
 
         <!-- El acta que se trabaja en Excel en la audiencia: se cuadra sola,
@@ -4927,6 +5280,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             <button class="btn-sm" onclick="diagReindexarSoportes()" style="background:#dbeafe;color:#1e40af;border-color:#bfdbfe;">Reindexar soportes</button>
             <button class="btn-sm" onclick="cargarBillingForense()" style="background:#fef2f2;color:#991b1b;border-color:#fecaca;">Billing forense IA</button>
             <button class="btn-sm" onclick="cargarIAStatus()" style="background:#f0fdf4;color:#15803d;border-color:#bbf7d0;">Estado de IAs</button>
+            <button class="btn-sm" onclick="cargarLentitud()" style="background:#fff7ed;color:#9a3412;border-color:#fed7aa;">⏱️ ¿Qué está lento?</button>
             <button class="btn-sm" onclick="probarCorreo(this)" style="background:#fefce8;color:#854d0e;border-color:#fde68a;">📧 Probar correo</button>
             <button class="btn-sm" onclick="verCorreosRecientes(this)" style="background:#eff6ff;color:#1e40af;border-color:#bfdbfe;">📬 Correos enviados</button>
           </div>
@@ -4935,6 +5289,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div id="diag-resumen" style="margin-bottom:1rem;"></div>
         <div id="diag-ia-status" style="margin-bottom:1rem;"></div>
         <div id="diag-billing" style="margin-bottom:1rem;"></div>
+        <div id="diag-lentitud" style="margin-bottom:1rem;"></div>
         <div id="diag-secciones"></div>
       </div>
     </div>
@@ -6531,11 +6886,14 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     pointer-events:none;
   }
   .card-doc.qg-ok .qg-seal{display:inline-block}
+  /* 08-09-2026: cuando el propio motor dice «NO RADICAR», el sello es rojo y
+     dice eso. Antes salía el verde en la misma card que la prohibición. */
+  .card-doc.qg-bloqueado .qg-seal{display:inline-block;background:#b91c1c;box-shadow:0 2px 8px rgba(185,28,28,.35)}
   /* En el dictamen el sello vive SOBRE la franja navy del hdr; se reserva
      espacio a la derecha para no tapar la fecha (el ID pesa más, por eso
      la regla va con #p-analizar). */
   .res-dictamen.card-doc .qg-seal{top:11px;border:1px solid rgba(255,255,255,.35)}
-  #p-analizar .res-dictamen.qg-ok .res-dictamen-hdr{padding-right:200px !important}
+  #p-analizar .res-dictamen.qg-ok .res-dictamen-hdr,#p-analizar .res-dictamen.qg-bloqueado .res-dictamen-hdr{padding-right:200px !important}
   /* Login en modo oscuro: pane derecho no debe quedar blanco brillante */
   body.dark .login-form-pane{background:var(--bg)}
   body.dark .login-hero{box-shadow:inset 0 0 0 100vmax rgba(0,0,0,.12)}
@@ -6748,6 +7106,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     .qg-seal{display:none}
     .card-doc.qg-ok .qg-seal{position:static;display:inline-block;float:right;background:#fff;
       color:#2E7D32;border:1.5px solid #2E7D32;box-shadow:none}
+    .card-doc.qg-bloqueado .qg-seal{position:static;display:inline-block;float:right;background:#fff;
+      color:#b91c1c;border:1.5px solid #b91c1c;box-shadow:none}
     .doc-membrete,.doc-footer{background:#fff !important}
     .doc-sello{color:#2E7D32 !important}
     #p-analizar .res-dictamen .res-dictamen-body{font-size:10pt !important;line-height:1.65 !important}
@@ -7138,6 +7498,27 @@ var _ultimo403 = 0;
   window.fetch = function(entrada, opciones){
     return original(entrada, opciones).then(function(res){
       try{
+        // ── 09-09-2026 — LA SESIÓN VENCIDA, DICHA COMO ES ────────────────
+        // El auditor abrió el motor por la mañana con la sesión de la noche
+        // anterior (el token dura 8 horas) y le salió un recuadro rojo que
+        // decía «Error · Credenciales inválidas o token expirado» — el texto
+        // crudo del servidor, escrito para un programador. La pantalla ya
+        // tenía el manejador bueno («Tu sesión venció, vuelve a iniciar
+        // sesión») pero solo lo llamaban unas pocas llamadas: hay 173 sitios
+        // que muestran errores y cada uno decidía por su cuenta.
+        //
+        // Va acá, en el mismo envoltorio del 403, porque es el único punto
+        // por el que pasan TODAS: da igual cuál de los 173 recibió el 401.
+        if (res && res.status === 401) {
+          var rutaAuth = '';
+          try { rutaAuth = (typeof entrada === 'string' ? entrada : (entrada && entrada.url) || ''); } catch(_){}
+          // El login mismo contesta 401 cuando la contraseña está mal: eso
+          // NO es una sesión vencida y su pantalla ya lo explica.
+          var soloRuta = String(rutaAuth).split('?')[0];
+          if (!/\/token$/.test(soloRuta)) {
+            if (typeof manejarSesionExpirada === 'function') manejarSesionExpirada();
+          }
+        }
         if (res && res.status === 403) {
           _ultimo403 = Date.now();
           var ruta = '';
@@ -7398,7 +7779,9 @@ function iniciarNarracion(traceId){
       ia_completada: function(){ return '✅ Dictamen redactado, afinando detalles…'; },
       persistido: function(){ return '💾 Guardado en el historial…'; },
       finalizado: function(){ return '🎉 ¡Listo!'; },
-      error: function(d){ return '⚠️ ' + (d.mensaje || 'Hubo un problema'); }
+      error: function(d){ return '⚠️ ' + (d.mensaje || 'Hubo un problema'); },
+      reconectando: function(){ return '📡 Se cortó la narración en vivo; reconectando… (el dictamen sigue generándose y se recogerá solo)'; },
+      sin_narracion: function(){ return '📡 La narración en vivo no volvió. El dictamen sigue generándose y aparecerá aquí al terminar.'; }
     };
     function agregar(tipo, datos){
       var fn = COPY[tipo]; if(!fn || !steps) return;
@@ -7420,7 +7803,13 @@ function iniciarNarracion(traceId){
     // empiece a redactarse el dictamen, asi que el panel se cerraba con el
     // trabajo a medias y parecia que se habia caido. 6 minutos.
     setTimeout(cerrar, 360000);
-    (async function(){
+    // 02-09-2026 — un corte del túnel NO puede apagar la narración en silencio.
+    // El bucle tiene nombre para poder reintentarlo una vez con el mismo
+    // trace_id: la cola del servidor sigue viva y entrega lo que falte. El
+    // dictamen llega igual por la consulta corta; esto es para que la pantalla
+    // no se quede muda. `terminado` marca que llegó un evento final legítimo.
+    var reintentado = false, terminado = false;
+    async function leer(){
       try {
         var resp = await fetch('/eventos/analizar/'+encodeURIComponent(traceId), {headers: authH(), signal: ctrl.signal});
         if(!resp.ok || !resp.body){ cerrar(); return; }
@@ -7442,12 +7831,21 @@ function iniciarNarracion(traceId){
             if(!ev) return;
             var datos={}; try{ datos=JSON.parse(data||'{}'); }catch(e){}
             agregar(ev, datos);
-            if(ev==='finalizado' || ev==='error' || ev==='timeout') cerrar();
+            if(ev==='finalizado' || ev==='error' || ev==='timeout'){ terminado = true; cerrar(); }
           });
         }
-      } catch(e){ /* abort/red: cierre silencioso */ }
+      } catch(e){ /* abort o red: se decide abajo si se reintenta */ }
+      if(cerrado || terminado){ cerrar(); return; }
+      if(!reintentado){
+        reintentado = true;
+        agregar('reconectando', {});
+        setTimeout(function(){ if(!cerrado) leer(); }, 1500);
+        return;
+      }
+      agregar('sin_narracion', {});
       cerrar();
-    })();
+    }
+    leer();
     return { cerrar: cerrar };
   } catch(e){ return { cerrar: function(){} }; }
 }
@@ -7608,7 +8006,9 @@ async function initApp(){
   document.getElementById('login-screen').classList.add('hidden');
   document.getElementById('app').classList.add('show');
   document.getElementById('hdr-user').textContent=USER_NAME;
-  if(localStorage.getItem('dark')==='1') document.body.classList.add('dark');
+  // Health-Tech (03-09-2026): el modo oscuro grafito es el predeterminado.
+  // La eleccion guardada del gestor sigue mandando ('0' = prefiere claro).
+  if(localStorage.getItem('dark')!=='0') document.body.classList.add('dark');
   // FABs flotantes (Mis tareas + Reportar fallo) — los mostramos AQUÍ
   // como salvavidas adicional al evento hus:auth, porque initApp se
   // ejecuta tanto en login fresh como en restore de sesión persistida.
@@ -8032,6 +8432,59 @@ async function refrescarKpisHeader(){
   }catch(e){/* silencioso, no bloquear UX */}
 }
 
+// ─── Bandeja de Salida / Borradores del Auto-Pilot (V2, Pilar 2) ─────────
+// La máquina NUNCA marca RESPONDIDA: lo que pasa sus reglas queda en
+// PENDIENTE_APROBACION_HUMANA y se muestra acá. Cada liberación es un clic
+// humano afirmativo, y queda a nombre de quien lo dio en la bitácora.
+async function verBorradoresAutoPilot(){
+  try{
+    var r = await fetch('/autopilot/borradores?limite=200', {headers: authH()});
+    if(!r.ok){ toast('Error', 'No se pudo consultar los borradores (HTTP '+r.status+')', 'error'); return; }
+    var d = await r.json();
+    var viejo = document.getElementById('ap-borradores-overlay');
+    if(viejo) viejo.remove();
+    var ov = document.createElement('div');
+    ov.id = 'ap-borradores-overlay';
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:1.5rem';
+    var filas = (d.borradores || []).map(function(g){
+      // Hotfix 03-09-2026: una glosa detenida por el cortacircuito OCR llega
+      // a esta bandeja con la nota "ERROR_OCR: ..." — se marca en rojo para
+      // que el gestor sepa que NO tiene dictamen y debe re-analizarla.
+      var esErrorOcr = ((g.nota_workflow||'').indexOf('ERROR_OCR') === 0);
+      var badgeOcr = esErrorOcr ? ' <span title="'+String(g.nota_workflow||'').replace(/"/g,'&quot;')+'" style="background:#fef2f2;color:#b91c1c;border:1px solid #fca5a5;border-radius:6px;padding:.1rem .4rem;font-size:.68rem;font-weight:800">⛔ ERROR_OCR</span>' : '';
+      return '<tr>'+
+        '<td style="padding:.45rem .6rem">'+(g.factura||'—')+badgeOcr+'</td>'+
+        '<td style="padding:.45rem .6rem">'+(g.eps||'—')+'</td>'+
+        '<td style="padding:.45rem .6rem">'+(g.codigo_glosa||'—')+'</td>'+
+        '<td style="padding:.45rem .6rem;text-align:right">'+fmtCOP(g.valor_objetado||0)+'</td>'+
+        '<td style="padding:.45rem .6rem"><button onclick="liberarBorradorAutoPilot('+g.glosa_id+')" style="background:#047857;color:#fff;border:0;border-radius:6px;padding:.35rem .8rem;font-weight:700;cursor:pointer">✓ Liberar</button></td>'+
+      '</tr>';
+    }).join('');
+    ov.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:820px;width:100%;max-height:80vh;overflow:auto;padding:1.2rem 1.4rem;box-shadow:0 20px 50px rgba(0,0,0,.3)">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem">'+
+        '<h3 style="margin:0;font-size:1rem;color:#9a3412">📤 Bandeja de Salida — Borradores del Auto-Pilot ('+(d.total||0)+')</h3>'+
+        '<button onclick="document.getElementById(\'ap-borradores-overlay\').remove()" style="border:0;background:none;font-size:1.2rem;cursor:pointer">✕</button>'+
+      '</div>'+
+      '<p style="font-size:.78rem;color:#64748b;margin:.2rem 0 .8rem">La máquina las dejó en <b>PENDIENTE_APROBACION_HUMANA</b>. Nada sale de aquí sin su clic; cada liberación queda a su nombre en la bitácora.</p>'+
+      ((d.total||0) === 0
+        ? '<p style="font-size:.85rem;color:#334155">No hay borradores en espera.</p>'
+        : '<table style="width:100%;border-collapse:collapse;font-size:.82rem"><thead><tr style="text-align:left;color:#64748b"><th style="padding:.45rem .6rem">Factura</th><th style="padding:.45rem .6rem">Entidad</th><th style="padding:.45rem .6rem">Glosa</th><th style="padding:.45rem .6rem;text-align:right">Valor</th><th></th></tr></thead><tbody>'+filas+'</tbody></table>')+
+    '</div>';
+    document.body.appendChild(ov);
+  }catch(e){ toast('Error', 'No se pudo abrir la bandeja de borradores', 'error'); }
+}
+
+async function liberarBorradorAutoPilot(glosaId){
+  if(!confirm('✓ Liberar borrador\n\nEsta glosa saldrá de la bandeja del Auto-Pilot y quedará RESPONDIDA a su nombre (queda registrado en la bitácora).\n\n¿Confirma la liberación?')) return;
+  try{
+    var r = await fetch('/autopilot/liberar/'+glosaId, {method:'POST', headers: authH()});
+    var d = await r.json();
+    if(!r.ok){ toast('No se liberó', d.detail || ('HTTP '+r.status), 'error'); return; }
+    toast('✓ Liberada', 'La glosa #'+glosaId+' salió de borradores y quedó a su nombre', 'success');
+    verBorradoresAutoPilot();
+  }catch(e){ toast('Error', 'No se pudo liberar el borrador', 'error'); }
+}
+
 // ─── Preparar el día (Ronda 37) — master action del coordinador ─────────
 // Un solo click que aplica texto fijo a RATIFICADAS/EXTEMPORÁNEAS, las marca
 // como RESPONDIDAS, y refresca la UI. Idempotente.
@@ -8152,6 +8605,7 @@ document.addEventListener('keydown', function(e){
       'p-mis-glosas': 'loadMisGlosas', 'p-historial': 'loadHist',
       'p-alertas': 'loadAlertas', 'p-resumen-mes': 'loadResumenMes',
       'p-glosas-adres': 'loadGlosasAdres',
+      'p-objeciones-dgh': 'objCargar',
       'p-usuarios': 'loadUsuarios',
       'p-conciliacion': 'loadConciliaciones', 'p-audit': 'loadAudit',
       'p-mi-desempeno': 'cargarMiDesempeno', 'p-papelera': 'cargarPapelera',
@@ -8576,7 +9030,9 @@ function tab(btn,id){
   }
   if(id==='dashboard') loadDash();
   if(id==='glosas-adres') loadGlosasAdres();
+  if(id==='objeciones-dgh') objCargar();
   if(id==='resumen-mes') loadResumenMes();
+  if(id==='pre-auditoria') preAudCargar();
   if(id==='mando'){ loadMando(); loadOperacion(); }
   if(id==='mi-dia') cargarMiDia();
   if(id==='plata') cargarPlata();
@@ -10944,28 +11400,58 @@ if(!window._concepto_parciales) window._concepto_parciales = {};
 // Auto-auditoría suave antes de marcar como RESPONDIDA. Si hay hallazgos
 // se muestra un modal con sugerencias; el gestor decide. Si todo OK, pasa
 // directo a marcar como RESPONDIDA con un mensaje celebratorio.
+//
+// Hotfix 03-09-2026 (prevención de error humano): el botón de estado final
+// se APAGA solo — nada de «de todos modos» — cuando el Quality Gate trae
+// hallazgos graves, el puntaje está en zona roja, o la confianza de la IA
+// no supera el umbral. El camino entonces es corregir (re-analizar) primero.
+var UMBRAL_CONFIANZA_RESPONDIDA = 0.85;
+
+function _bloqueosEstadoFinal(aud, ap){
+  var motivos = [];
+  ((aud && aud.hallazgos) || []).forEach(function(h){
+    if(h.severidad === 'alta') motivos.push('Hallazgo grave del control de calidad: ' + (h.titulo || 'anomalía'));
+  });
+  if(aud && typeof aud.puntaje === 'number' && aud.puntaje < 60){
+    motivos.push('Calidad del dictamen ' + aud.puntaje + '/100 (zona roja)');
+  }
+  if(ap && typeof ap.confianza === 'number' && ap.confianza < UMBRAL_CONFIANZA_RESPONDIDA){
+    motivos.push('La confianza de la IA (' + Math.round(ap.confianza*100) + '%) no supera el umbral del '
+      + Math.round(UMBRAL_CONFIANZA_RESPONDIDA*100) + '%');
+  }
+  return motivos;
+}
+
 async function _auditarYConfirmar(glosaId, factura){
   try{
+    var ap = null;
+    try{
+      var ra = await fetch('/autopilot/glosa/'+glosaId, {headers: authH()});
+      if(ra.ok) ap = await ra.json();
+    }catch(e){ /* sin evaluación del autopilot no se bloquea por confianza */ }
     var r = await fetch('/glosas/'+glosaId+'/auditoria', {headers: authH()});
     if(!r.ok) return true; // si la auditoría falla, no bloqueamos
     var aud = await r.json();
-    if(aud.ok){
+    var bloqueos = _bloqueosEstadoFinal(aud, ap);
+    if(aud.ok && bloqueos.length === 0){
       // Dictamen impecable — confirmación celebratoria simple
       return confirm('✨ Dictamen verificado — todo OK.\n\n' +
         (aud.celebracion || '') + '\n\n' +
         '¿Marcar la factura ' + (factura || '#'+glosaId) + ' como RESPONDIDA?');
     }
-    // Hay hallazgos — modal informativo con opción de continuar o corregir
-    return _mostrarModalAuditoria(glosaId, factura, aud);
+    // Hay hallazgos o bloqueos — modal informativo; con bloqueos, el botón
+    // de continuar sale deshabilitado (gris) con sus motivos.
+    return _mostrarModalAuditoria(glosaId, factura, aud, bloqueos);
   }catch(e){
     return confirm('¿Marcar la factura ' + (factura || '#'+glosaId) + ' como RESPONDIDA?');
   }
 }
 
-function _mostrarModalAuditoria(glosaId, factura, aud){
+function _mostrarModalAuditoria(glosaId, factura, aud, bloqueos){
   return new Promise(function(resolve){
     var prev = document.getElementById('auditoria-modal');
     if(prev) prev.remove();
+    var bloqueado = !!(bloqueos && bloqueos.length);
     var puntaje = aud.puntaje || 0;
     var color = puntaje >= 80 ? '#10b981' : puntaje >= 60 ? '#f59e0b' : '#dc2626';
     var titulo = puntaje >= 80
@@ -10999,9 +11485,22 @@ function _mostrarModalAuditoria(glosaId, factura, aud){
         +   '</div>'
         + '</div>';
     });
+    // Hotfix 03-09-2026: con bloqueos, la caja gris explica el porqué y el
+    // botón de estado final queda deshabilitado — no hay «de todos modos».
+    if(bloqueado){
+      html += '<div style="background:#f3f4f6;border:1px solid #d1d5db;border-radius:10px;padding:12px 14px;margin-bottom:4px;color:#374151;font-size:.8rem">'
+        + '<b>🔒 Bloqueado por seguridad:</b>'
+        + '<ul style="margin:.4rem 0 0 1.1rem;padding:0">'
+        + bloqueos.map(function(m){ return '<li>' + m + '</li>'; }).join('')
+        + '</ul>'
+        + '<div style="margin-top:.5rem;font-size:.74rem;color:#6b7280">Corrija el dictamen (re-analizar o editar) y vuelva a intentar: el botón se habilita solo cuando el control de calidad y la confianza lo permiten.</div>'
+        + '</div>';
+    }
     html += '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap">'
       +   '<button id="aud-corregir" class="btn btn-ghost" style="padding:10px 16px">Lo corrijo primero</button>'
-      +   '<button id="aud-continuar" class="btn" style="padding:10px 18px;background:'+color+';color:#fff;border:0;border-radius:8px;font-weight:700">Marcar RESPONDIDA de todos modos</button>'
+      +   (bloqueado
+            ? '<button id="aud-continuar" disabled title="' + bloqueos.join(' · ').replace(/"/g,'&quot;') + '" style="padding:10px 18px;background:#9ca3af;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:not-allowed;opacity:.9">🔒 Marcar RESPONDIDA (bloqueado)</button>'
+            : '<button id="aud-continuar" class="btn" style="padding:10px 18px;background:'+color+';color:#fff;border:0;border-radius:8px;font-weight:700">Marcar RESPONDIDA de todos modos</button>')
       + '</div>'
       + '</div>';
     var bg = document.createElement('div');
@@ -11010,7 +11509,10 @@ function _mostrarModalAuditoria(glosaId, factura, aud){
     bg.innerHTML = html;
     document.body.appendChild(bg);
     document.getElementById('aud-corregir').onclick = function(){ bg.remove(); resolve(false); };
-    document.getElementById('aud-continuar').onclick = function(){ bg.remove(); resolve(true); };
+    var btnCont = document.getElementById('aud-continuar');
+    if(btnCont && !btnCont.disabled){
+      btnCont.onclick = function(){ bg.remove(); resolve(true); };
+    }
   });
 }
 
@@ -11771,10 +12273,18 @@ async function poblarLandingKPIs(){
   //
   // Cuando no se sabe, se dice que no se sabe.
   var _hayAlertas = !!(alertas && Array.isArray(alertas.alertas));
-  var nVencen = 0, nVencidas = 0;
+  var nVencen = 0, nVencidas = 0, nCriticas = 0;
   if(_hayAlertas){
     nVencen = alertas.alertas.length;
     nVencidas = alertas.alertas.filter(function(a){ return (a.dias_restantes||0) <= 0; }).length;
+    // 03-09-2026 (V2, Pilar 4) — ROJO ANTES DE QUE SE VENZA. Hasta ahora solo
+    // se avisaba de lo YA vencido, que es cuando ya no hay nada que hacer. A
+    // 3 días hábiles o menos todavía se alcanza a responder: eso va en rojo.
+    // El plazo llega calculado EN CALIENTE por la API (radicación vs hoy,
+    // hábiles sin festivos); antes venía congelado desde el día del análisis.
+    nCriticas = alertas.alertas.filter(function(a){
+      var d = a.dias_restantes; return d != null && d > 0 && d <= 3;
+    }).length;
   }
   if($('land-alertas')) $('land-alertas').textContent = _hayAlertas ? nVencen : '—';
   var deltaA = $('land-alertas-delta');
@@ -11785,8 +12295,10 @@ async function poblarLandingKPIs(){
     } else {
       deltaA.textContent = nVencidas > 0
         ? (nVencidas + ' ya vencida' + (nVencidas===1?'':'s'))
-        : 'en 5 días';
-      deltaA.className = 'stat-card-delta ' + (nVencidas > 0 ? 'down' : 'neutral');
+        : nCriticas > 0
+          ? ('⚠ ' + nCriticas + ' crítica' + (nCriticas===1?'':'s') + ' — vence' + (nCriticas===1?'':'n') + ' en ≤3 días')
+          : 'en 5 días';
+      deltaA.className = 'stat-card-delta ' + ((nVencidas > 0 || nCriticas > 0) ? 'down' : 'neutral');
     }
   }
 
@@ -11874,6 +12386,200 @@ function poblarLandingInsights(metrics){
   // Mostrar el bloque solo si hay algo que mostrar
   var box = $('land-insights');
   if(box && (top.length > 0 || byTipo.length > 0)) box.style.display = '';
+}
+
+// ─── DIAGNÓSTICO DE CALIDAD (solo SUPER_ADMIN) ──────────────────
+// 09-09-2026. El endpoint /admin/diagnostico-calidad existe desde ayer,
+// pero pedirle al auditor que escriba esa URL en el navegador no sirve:
+// el navegador no manda el token y lo único que ve es
+// {"detail":"Token de autenticación requerido"}. Aquí sí, porque la
+// pantalla ya tiene la sesión iniciada. Y en vez del JSON crudo, se
+// pinta en español: cada número con la frase que dice qué significa.
+async function cargarDiagnosticoCalidad(){
+  var caja = document.getElementById('diag-calidad-salida');
+  if(!caja) return;
+  caja.innerHTML = '<div style="color:#4338ca;font-size:.82rem">Leyendo la base de datos…</div>';
+  try{
+    var r = await fetch('/admin/diagnostico-calidad', { headers: authH() });
+    if(!r.ok){
+      var det = '';
+      try{ det = (await r.json()).detail || ''; }catch(e){ det = await r.text(); }
+      caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem;background:#fef2f2;'
+        + 'border:1px solid #fecaca;border-radius:6px;padding:.65rem .8rem">'
+        + 'No se pudo leer el diagnóstico (código ' + r.status + '). ' + escHtml(String(det).substring(0,200))
+        + '</div>';
+      return;
+    }
+    caja.innerHTML = _pintarDiagnostico(await r.json());
+  }catch(e){
+    caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem;background:#fef2f2;'
+      + 'border:1px solid #fecaca;border-radius:6px;padding:.65rem .8rem">'
+      + 'No se pudo conectar con el servidor: ' + escHtml(e.message) + '</div>';
+  }
+}
+
+function _diagBloque(titulo, cuerpo, colorBorde){
+  return '<div style="background:#fff;border-left:3px solid ' + (colorBorde || '#6366f1')
+    + ';border-radius:6px;padding:.6rem .85rem;margin-bottom:.6rem">'
+    + '<div style="font-weight:700;color:#312e81;font-size:.78rem;text-transform:uppercase;'
+    + 'letter-spacing:.03em;margin-bottom:.3rem">' + titulo + '</div>'
+    + '<div style="font-size:.82rem;color:var(--text);line-height:1.55">' + cuerpo + '</div>'
+    + '</div>';
+}
+
+// Una tabla del diagnóstico. `columnas` es [clave, título, sufijo?]; la
+// primera va a la izquierda y las demás alineadas a la derecha, que es como
+// se leen las cifras.
+function _diagTabla(filas, columnas){
+  var thead = columnas.map(function(c, i){
+    return '<th style="text-align:' + (i ? 'right' : 'left') + ';padding:.2rem .5rem">'
+      + escHtml(c[1]) + '</th>';
+  }).join('');
+  var tbody = filas.map(function(f){
+    return '<tr>' + columnas.map(function(c, i){
+      var v = f[c[0]];
+      var txt = escHtml(v === null || v === undefined ? '—' : v) + (c[2] && v != null ? c[2] : '');
+      return '<td style="padding:.2rem .5rem;text-align:' + (i ? 'right' : 'left') + '">'
+        + (i === columnas.length - 1 || i === 2 ? '<b>' + txt + '</b>' : txt) + '</td>';
+    }).join('') + '</tr>';
+  }).join('');
+  return '<table style="width:100%;font-size:.8rem;border-collapse:collapse">'
+    + '<thead><tr style="color:var(--text3);font-size:.72rem;text-transform:uppercase">'
+    + thead + '</tr></thead><tbody>' + tbody + '</tbody></table>';
+}
+
+function _pintarDiagnostico(d){
+  if(!d || typeof d !== 'object') return '<div style="font-size:.82rem">Respuesta vacía.</div>';
+  var total = Number(d.glosas_analizadas || 0);
+  var html = '';
+
+  html += _diagBloque('Volumen', 'El motor ha analizado <b>' + total + '</b> glosas.'
+    + (total && total < 200
+      ? ' Con este volumen, el «precedente interno» —que exige una glosa YA levantada'
+        + ' con la misma EPS y el mismo tipo de código— va a coincidir pocas veces por'
+        + ' pura estadística, no porque algo esté roto.'
+      : ''));
+
+  if(d.nota) return html + _diagBloque('Nota', escHtml(d.nota), '#d97706');
+
+  if(d.eps){
+    var pct = Number(d.eps.pct_genericas || 0);
+    var lista = (d.eps.con_nombre_real || []).slice(0,10).map(function(x){
+      return '<li>' + escHtml(x.eps) + ' — ' + x.glosas + '</li>';
+    }).join('');
+    html += _diagBloque('Entidad pagadora',
+      '<b>' + d.eps.genericas + '</b> de ' + total + ' glosas (' + pct + '%) quedaron sin'
+      + ' entidad identificada («OTRA / SIN DEFINIR»).'
+      + (pct > 15
+        ? ' <b style="color:#b45309">Más de 1 de cada 7 es mucho.</b> Hasta el 09-09-2026'
+          + ' cualquier EPS sin contrato cargado SOLO se podía elegir como «OTRA»; con'
+          + ' el catálogo nuevo ya no. Las glosas viejas conservan el valor genérico.'
+        : '')
+      + (lista ? '<ul style="margin:.4rem 0 0 1.1rem;font-size:.8rem">' + lista + '</ul>' : ''),
+      pct > 15 ? '#d97706' : '#16a34a');
+  }
+
+  if(d.tarifas_pactadas_por_cups){
+    var nt = Number(d.tarifas_pactadas_por_cups.filas || 0);
+    html += _diagBloque('Tarifas pactadas por CUPS',
+      '<b>' + nt + '</b> filas cargadas. ' + escHtml(d.tarifas_pactadas_por_cups.diagnostico || '')
+      + (nt === 0
+        ? ' Cargar el Excel de tarifas de una sola EPS en la pantalla <b>Tarifas</b> sube'
+          + ' de inmediato la precisión de las glosas TA*, que son las más mecánicas.'
+        : ''),
+      nt === 0 ? '#dc2626' : '#16a34a');
+  }
+
+  if(d.contratos){
+    html += _diagBloque('Contratos',
+      'EPS con cláusulas extraídas: <b>' + d.contratos.eps_con_clausulas + '</b>. '
+      + 'Contratos registrados: <b>' + d.contratos.eps_con_registro_de_contrato + '</b>.');
+  }
+
+  if(d.veredicto_final_eps){
+    var v = d.veredicto_final_eps;
+    var porEstado = (v.por_estado || []).slice(0,8).map(function(x){
+      return '<li>' + escHtml(x.estado) + ' — ' + x.glosas + '</li>';
+    }).join('');
+    html += _diagBloque('Veredicto final de la EPS',
+      '<b>' + v.con_veredicto + '</b> de ' + total + ' (' + v.pct + '%) tienen registrado'
+      + ' si la EPS levantó, ratificó o aceptó. ' + escHtml(v.diagnostico || '')
+      + (porEstado ? '<ul style="margin:.4rem 0 0 1.1rem;font-size:.8rem">' + porEstado + '</ul>' : ''),
+      Number(v.pct || 0) < 30 ? '#d97706' : '#16a34a');
+
+    // 09-09-2026. Con 0 de 397, el diagnóstico solo señalaba el problema y
+    // dejaba al auditor sin saber qué hacer con él. Un tablero que diagnostica
+    // y no dice dónde se arregla se lee una vez y no se vuelve a abrir.
+    if(Number(v.pct || 0) < 30){
+      html += _diagBloque('◀ Qué hacer con esto',
+        '<b>Es lo que más rinde de toda esta lista, y no cuesta nada.</b> El motor '
+        + 'no puede aprender de su propio trabajo mientras no sepa cómo le fue: sin '
+        + 'una sola glosa levantada, el «precedente interno» —que vale 15 de los 100 '
+        + 'puntos de la Confianza— nunca se puede activar, y el banco de argumentos '
+        + 'ganadores que se le muestra a la IA como ejemplo está vacío.'
+        + '<div style="margin-top:.55rem;padding:.55rem .75rem;background:#f0fdf4;'
+        + 'border-left:3px solid #16a34a;border-radius:6px">'
+        + 'Se marca en <b>Mis Glosas</b>: marque las glosas con la casilla y use '
+        + '<b>⬆ EPS LEVANTÓ</b> o <b>❌ EPS RATIFICÓ</b>. Se puede de a 500 a la vez.'
+        + '</div>', '#16a34a');
+    }
+  }
+
+  // 09-09-2026, corrección. Este recuadro decía «Confianza promedio por
+  // modelo» y mostraba otra cosa: el promedio de `score`, que es la fórmula
+  // vieja de probabilidad de éxito. Daba 77% mientras el auditor veía 51% al
+  // pie del dictamen — y con ese número se habría decidido no cambiar de
+  // modelo. Ahora van los dos, cada uno con su nombre.
+  var conf = d.confianza_por_modelo || {};
+  var detalle = conf.detalle || [];
+  if(detalle.length){
+    html += _diagBloque('Confianza real por modelo',
+      _diagTabla(detalle, [
+        ['modelo','Modelo'], ['glosas','Glosas'],
+        ['confianza_promedio','Confianza','%'], ['peor','Peor','%'], ['mejor','Mejor','%'],
+      ])
+      + '<div style="margin-top:.45rem;color:var(--text3);font-size:.78rem">'
+      + escHtml(conf.diagnostico || '') + '</div>', '#16a34a');
+  } else {
+    html += _diagBloque('Confianza real por modelo',
+      '<b>' + (conf.glosas_con_confianza_guardada || 0) + '</b> de '
+      + (conf.de_un_total_de || 0) + ' glosas tienen guardada la Confianza —la misma '
+      + 'que sale al pie del dictamen—. '
+      + escHtml(conf.diagnostico || '')
+      + '<div style="margin-top:.5rem;padding:.5rem .7rem;background:#eff6ff;border-radius:6px;'
+      + 'font-size:.8rem;color:#1e3a8a">Analice unas glosas y vuelva a este botón: '
+      + 'ahí se verá qué modelo da mejor Confianza, con casos de este hospital.</div>',
+      '#d97706');
+  }
+
+  var exito = d.probabilidad_exito_por_modelo || [];
+  if(exito.length){
+    html += _diagBloque('Probabilidad de éxito (fórmula antigua)',
+      _diagTabla(exito, [['modelo','Modelo'], ['glosas','Glosas'], ['promedio','Promedio','%']])
+      + '<div style="margin-top:.45rem;color:var(--text3);font-size:.78rem">'
+      + 'Cuidado: <b>esto NO es la Confianza</b> del dictamen. Es una fórmula fija '
+      + 'por tipo de glosa (extemporánea 99, ratificación 92, urgencia 90, tarifa 75, '
+      + 'el resto 85, +5 si hay PDF): no mide qué tan bueno quedó el escrito ni sirve '
+      + 'para comparar modelos de IA. Se muestra solo porque es el número que quedó '
+      + 'guardado en las glosas viejas.</div>', '#94a3b8');
+  }
+
+  if(d.costo_ia && d.costo_ia.length){
+    var costos = d.costo_ia.map(function(x){
+      return '<li><b>' + escHtml(x.proveedor) + '</b>: ' + x.llamadas + ' llamadas · '
+        + 'USD $' + x.costo_total_usd + ' acumulado · $' + x.costo_promedio_usd + ' por llamada · '
+        + x.latencia_promedio_ms + ' ms · proyección a este volumen: <b>USD $'
+        + x.proyeccion_mensual_usd_a_este_volumen + '</b></li>';
+    }).join('');
+    html += _diagBloque('Costo real de la IA',
+      '<ul style="margin:0 0 0 1.1rem">' + costos + '</ul>');
+  } else {
+    html += _diagBloque('Costo real de la IA',
+      'Todavía no hay llamadas con costo registrado. El día que se pruebe otro proveedor'
+      + ' como principal, aunque sea con 20 o 30 glosas, el costo exacto de esa prueba'
+      + ' queda aquí en dólares: no hay que estimarlo.');
+  }
+  return html;
 }
 
 // ─── TEST SENTRY (solo SUPER_ADMIN) ─────────────────────────────
@@ -13732,6 +14438,14 @@ function aplicarPermisosDelMenu(){
   var puede = esDeCoordinacion();
   var items = document.querySelectorAll('[data-solo-coordinacion="1"]');
   for(var i = 0; i < items.length; i++){
+    // 07-09-2026: un botón marcado data-oculto se queda oculto aunque sea de
+    // coordinación. Es lo que pidió Yesid para «Plata recuperada»: sin esto,
+    // esta función le ganaba a su display:none y el botón reaparecía. El
+    // `getAttribute &&` deja pasar los elementos de mentira de las pruebas.
+    if(items[i].getAttribute && items[i].getAttribute('data-oculto') === '1'){
+      items[i].style.display = 'none';
+      continue;
+    }
     items[i].style.display = puede ? '' : 'none';
   }
   // Las secciones que quedan sin un solo botón visible tampoco deben dejar
@@ -13779,7 +14493,8 @@ function pintarRepTabbars(){
   if(verMando) tabs.push(['mando', '⚡ Mando']);
   tabs.push(['dashboard', '📊 Dashboard']);
   tabs.push(['glosas-adres', '📄 Glosas ADRES']);
-  tabs.push(['resumen-mes', '📅 Resumen del mes']);
+  // 04-09-2026: «Resumen del mes» salía dos veces (menú lateral y esta barra).
+  // Yesid pidió quitarlo: se saca también de acá. El panel sigue existiendo.
   document.querySelectorAll('.rep-tabbar-host').forEach(function(host){
     var activo = host.getAttribute('data-activo');
     host.innerHTML = '<div class="rep-tabbar">' + tabs.map(function(t){
@@ -16052,6 +16767,267 @@ function setTono(el){
   document.getElementById('tono-v').value=el.dataset.v;
 }
 
+
+// ─── GUÍA CONVERSACIONAL AL ANALIZAR ──────────────────────────────────────
+// 10-09-2026. Pedido de Yesid, con sus palabras: «que no se comporte como un
+// formulario automatizado; que actúe como un compañero de equipo que guía el
+// análisis paso a paso».
+//
+// Tres reglas que él fijó y que acá se cumplen POR CONSTRUCCIÓN, no por
+// buena voluntad del modelo:
+//
+//   1. Un dato a la vez. Nunca la plantilla completa de golpe.
+//   2. Cero suposiciones: si el gestor no lo dijo, el campo queda vacío.
+//   3. Dictamen pausado: no se analiza NADA hasta terminar de recoger.
+//
+// Por qué esta guía NO usa la IA para conversar: la lista de datos es fija y
+// siempre la misma. Un guion determinista no cuesta un peso, no se inventa un
+// paso ni se salta otro, y contesta al instante. La IA entra donde de verdad
+// aporta — en el análisis del final, que es el que ya existe.
+var PA_GUIA = { i: 0, datos: {}, arrancada: false };
+
+// El orden es el que pidió Yesid. `campo` es el input de siempre que llena
+// cada paso: la guía no guarda datos aparte, escribe en el formulario real.
+function paGuiaPasos(){
+  return [
+    { id:'eps',      campo:'eps-sel',   tipo:'eps',
+      pregunta:'¿Qué EPS o entidad nos está glosando?',
+      eco:function(v){ return 'Glosa de <b>' + escHtml(v) + '</b>.'; } },
+    { id:'etapa',    campo:'etapa-v',   tipo:'etapa',
+      pregunta:'¿En qué etapa vamos con esta glosa?',
+      eco:function(v){ return 'Etapa <b>' + escHtml(v) + '</b>.'; } },
+    { id:'fechas',   tipo:'fechas',
+      pregunta:'Ahora las dos fechas: ¿cuándo se radicó la factura y cuándo nos llegó la glosa?',
+      ayuda:'Son el único par de datos que decide si la glosa entró en término. Si no las tiene a la mano, siga sin ellas.',
+      opcional:true },
+    { id:'factura',  tipo:'factura',
+      pregunta:'¿Cuál es el número de factura?',
+      ayuda:'El radicado es opcional — si lo tiene, mejor.' },
+    { id:'valor',    campo:'f-valacp',  tipo:'valor',
+      pregunta:'¿Se aceptó algún valor de esta glosa?',
+      ayuda:'Si no se aceptó nada, déjelo en 0.',
+      opcional:true },
+    { id:'texto',    campo:'f-glosa',   tipo:'texto',
+      pregunta:'Péguele el concepto de la glosa, tal cual lo mandó la EPS.',
+      ayuda:'Con código, descripción, valores y la justificación que ellos escribieron. Entre más literal, mejor sale la defensa.' },
+    { id:'soportes', tipo:'soportes',
+      pregunta:'¿Le anexamos soportes en PDF?',
+      ayuda:'Historia clínica, epicrisis, orden médica, la tarifa pactada… Es opcional.',
+      opcional:true }
+  ];
+}
+
+// Las preguntas cortas de validación. NO sacan conclusiones jurídicas: la
+// extemporaneidad la decide el motor, que sabe contar días hábiles y tiene
+// los festivos cargados (`extemporaneidad_texto.py`). Acá solo se avisa de
+// lo que es imposible o de lo que falta.
+function paGuiaAvisos(d){
+  var avisos = [];
+  if(d.f_rad && d.f_rec && d.f_rec < d.f_rad){
+    avisos.push({t:'revisar', txt:'La glosa figura recibida ANTES de radicada la factura. Una de las dos fechas está al revés.'});
+  }
+  if(!d.f_rad || !d.f_rec){
+    avisos.push({t:'falta', txt:'Sin las dos fechas el motor no puede revisar si la glosa está extemporánea — que muchas veces es lo que gana el caso.'});
+  }
+  if(d.texto && d.texto.replace(/\s+/g,' ').trim().length < 40){
+    avisos.push({t:'revisar', txt:'El concepto quedó muy corto. ¿Eso fue todo lo que mandó la EPS?'});
+  }
+  if(!d.factura){
+    avisos.push({t:'falta', txt:'Sin número de factura no se pueden cruzar los soportes ni el contrato de esa atención.'});
+  }
+  return avisos;
+}
+
+// Pintor puro: recibe el estado y devuelve el HTML del hilo. Separado a
+// propósito para poder ejecutarlo en una prueba sin navegador.
+function paGuiaPintarHilo(estado){
+  var pasos = paGuiaPasos(), h = '';
+  h += '<div class="pa-burbuja pa-bot">Listo, vamos a analizarla. Se la pido de a poquito: <b>un dato a la vez</b>, y no opino nada hasta tenerlo todo.</div>';
+  for(var k = 0; k < estado.i && k < pasos.length; k++){
+    var p = pasos[k], v = estado.datos['_eco_' + p.id];
+    h += '<div class="pa-burbuja pa-bot">' + escHtml(p.pregunta) + '</div>';
+    h += '<div class="pa-burbuja pa-yo">' + (v || '<i>lo dejamos pendiente</i>') + '</div>';
+  }
+  if(estado.i < pasos.length){
+    var act = pasos[estado.i];
+    h += '<div class="pa-burbuja pa-bot pa-actual">' + escHtml(act.pregunta)
+       + (act.ayuda ? '<span class="pa-ayuda">' + escHtml(act.ayuda) + '</span>' : '')
+       + '</div>';
+  }
+  return h;
+}
+
+// El resumen del final, con los avisos. Tampoco toca el DOM: se prueba sola.
+function paGuiaPintarResumen(d){
+  var filas = [
+    ['Entidad', d.eps], ['Etapa', d.etapa],
+    ['Radicación', d.f_rad], ['Recepción', d.f_rec],
+    ['Factura', d.factura], ['Radicado', d.radicado],
+    ['Valor aceptado', d.valor ? fmtCOP(d.valor) : '$ 0'],
+    ['Soportes', d.n_soportes ? (d.n_soportes + ' PDF') : 'ninguno']
+  ];
+  var h = '<div class="pa-burbuja pa-bot"><b>Esto es lo que tenemos.</b> Revíselo antes de que lo mande a analizar.</div>';
+  h += '<div class="pa-resumen">';
+  for(var k = 0; k < filas.length; k++){
+    var val = filas[k][1];
+    h += '<div class="pa-res-fila"><span>' + escHtml(filas[k][0]) + '</span><b>'
+       + (val ? escHtml(String(val)) : '<i class="pa-vacio">sin dato</i>') + '</b></div>';
+  }
+  h += '</div>';
+  var avisos = paGuiaAvisos(d);
+  for(var j = 0; j < avisos.length; j++){
+    h += '<div class="pa-aviso pa-aviso-' + avisos[j].t + '">' + escHtml(avisos[j].txt) + '</div>';
+  }
+  return h;
+}
+
+function paCambiarModo(modo){
+  var guia = document.getElementById('pa-guia');
+  var form = document.getElementById('pa-form-clasico');
+  var bg = document.getElementById('pa-modo-guia'), bf = document.getElementById('pa-modo-form');
+  if(!guia || !form) return;
+  var esGuia = (modo === 'guia');
+  guia.hidden = !esGuia;
+  form.hidden = esGuia;
+  if(bg) bg.classList.toggle('sel', esGuia);
+  if(bf) bf.classList.toggle('sel', !esGuia);
+  if(esGuia && !PA_GUIA.arrancada) paGuiaArrancar();
+}
+
+function paGuiaArrancar(){
+  PA_GUIA = { i:0, datos:{}, arrancada:true };
+  paGuiaRender();
+}
+
+function paGuiaRender(){
+  var hilo = document.getElementById('pa-guia-hilo');
+  var caja = document.getElementById('pa-guia-paso');
+  if(!hilo || !caja) return;
+  var pasos = paGuiaPasos();
+  if(PA_GUIA.i >= pasos.length){
+    hilo.innerHTML = paGuiaPintarHilo(PA_GUIA) + paGuiaPintarResumen(PA_GUIA.datos);
+    caja.innerHTML =
+      '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaLanzar()">Analizar con IA</button>' +
+      '<button type="button" class="pa-link" onclick="paGuiaAtras()">Corregir el último dato</button>';
+    hilo.scrollTop = hilo.scrollHeight;
+    return;
+  }
+  hilo.innerHTML = paGuiaPintarHilo(PA_GUIA);
+  caja.innerHTML = paGuiaControl(pasos[PA_GUIA.i]);
+  hilo.scrollTop = hilo.scrollHeight;
+  var foco = caja.querySelector('input,textarea,select');
+  if(foco && foco.type !== 'file') foco.focus();
+}
+
+function paGuiaControl(p){
+  var saltar = p.opcional
+    ? '<button type="button" class="pa-link" onclick="paGuiaResponder(null)">Seguir sin este dato</button>' : '';
+  var atras = PA_GUIA.i > 0
+    ? '<button type="button" class="pa-link" onclick="paGuiaAtras()">Atrás</button>' : '';
+  var pie = '<div class="pa-pie">' + saltar + atras + '</div>';
+  if(p.tipo === 'eps'){
+    var sel = document.getElementById('eps-sel');
+    var ops = sel ? sel.innerHTML : '<option value="">(no se pudieron cargar las entidades)</option>';
+    return '<select id="pg-eps" class="pa-input">' + ops + '</select>'
+         + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-eps\').value)">Continuar</button>' + pie;
+  }
+  if(p.tipo === 'etapa'){
+    return '<div class="pa-ops">'
+      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'INICIAL\')">Respuesta inicial</button>'
+      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'RATIFICACION\')">Ratificación</button>'
+      + '<button type="button" class="pa-op" onclick="paGuiaResponder(\'RESPUESTA\')">Segunda respuesta</button>'
+      + '</div>' + pie;
+  }
+  if(p.tipo === 'fechas'){
+    return '<div class="pa-dos">'
+      + '<label class="pa-lbl-tiny">Radicación de la factura<input type="date" id="pg-rad" class="pa-input"/></label>'
+      + '<label class="pa-lbl-tiny">Recepción de la glosa<input type="date" id="pg-rec" class="pa-input"/></label>'
+      + '</div>'
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder({rad:document.getElementById(\'pg-rad\').value,rec:document.getElementById(\'pg-rec\').value})">Continuar</button>' + pie;
+  }
+  if(p.tipo === 'factura'){
+    return '<div class="pa-dos">'
+      + '<label class="pa-lbl-tiny">N.º de factura<input type="text" id="pg-fac" class="pa-input" placeholder="HUS0000541440"/></label>'
+      + '<label class="pa-lbl-tiny">N.º de radicado <span class="pa-opc">opcional</span><input type="text" id="pg-radic" class="pa-input"/></label>'
+      + '</div>'
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder({factura:document.getElementById(\'pg-fac\').value,radicado:document.getElementById(\'pg-radic\').value})">Continuar</button>' + pie;
+  }
+  if(p.tipo === 'valor'){
+    return '<input type="number" id="pg-val" class="pa-input" min="0" placeholder="0"/>'
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-val\').value)">Continuar</button>' + pie;
+  }
+  if(p.tipo === 'texto'){
+    return '<textarea id="pg-txt" class="pa-input" rows="7" placeholder="Pegue aquí el texto de la glosa…"></textarea>'
+      + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(document.getElementById(\'pg-txt\').value)">Continuar</button>' + pie;
+  }
+  // soportes: se reusa el input de archivos de siempre, sin moverlo de sitio.
+  return '<button type="button" class="pa-op pa-btn-ancho" onclick="document.getElementById(\'f-pdf\').click()">Elegir los PDF</button>'
+    + '<div id="pg-pdf-info" class="pa-ayuda"></div>'
+    + '<button type="button" class="btn btn-primary pa-btn-ancho" onclick="paGuiaResponder(\'ok\')">Continuar</button>' + pie;
+}
+
+// Cada respuesta se escribe en el campo de siempre. Si el gestor la salta,
+// el campo se queda como estaba: nada se inventa.
+function paGuiaResponder(v){
+  var p = paGuiaPasos()[PA_GUIA.i];
+  if(!p) return;
+  var d = PA_GUIA.datos, eco = null;
+  function _set(id, val){ var e = document.getElementById(id); if(e) e.value = val; }
+  if(v !== null && v !== undefined && v !== ''){
+    if(p.tipo === 'eps'){ d.eps = v; _set('eps-sel', v); eco = escHtml(v); }
+    else if(p.tipo === 'etapa'){
+      d.etapa = v; _set('etapa-v', v);
+      eco = {INICIAL:'Respuesta inicial', RATIFICACION:'Ratificación', RESPUESTA:'Segunda respuesta'}[v] || escHtml(v);
+    }
+    else if(p.tipo === 'fechas'){
+      d.f_rad = v.rad || ''; d.f_rec = v.rec || '';
+      _set('f-rad', d.f_rad); _set('f-rec', d.f_rec);
+      eco = (d.f_rad || '—') + ' → ' + (d.f_rec || '—');
+      if(!d.f_rad && !d.f_rec) eco = null;
+    }
+    else if(p.tipo === 'factura'){
+      d.factura = (v.factura || '').trim(); d.radicado = (v.radicado || '').trim();
+      _set('f-factura', d.factura); _set('f-radicado', d.radicado);
+      eco = d.factura ? escHtml(d.factura) : null;
+      if(eco && d.radicado) eco += ' · rad. ' + escHtml(d.radicado);
+    }
+    else if(p.tipo === 'valor'){
+      d.valor = Number(v) || 0; _set('f-valacp', d.valor);
+      eco = fmtCOP(d.valor);
+    }
+    else if(p.tipo === 'texto'){
+      d.texto = String(v); _set('f-glosa', d.texto);
+      var corto = d.texto.replace(/\s+/g, ' ').trim();
+      eco = escHtml(corto.length > 120 ? corto.slice(0, 120) + '…' : corto);
+    }
+    else if(p.tipo === 'soportes'){
+      var f = document.getElementById('f-pdf');
+      d.n_soportes = (f && f.files) ? f.files.length : 0;
+      eco = d.n_soportes ? (d.n_soportes + ' PDF anexados') : null;
+    }
+  }
+  d['_eco_' + p.id] = eco;
+  if(!eco && !p.opcional && p.tipo !== 'soportes'){
+    var caja = document.getElementById('pa-guia-paso');
+    if(caja && !caja.querySelector('.pa-aviso')){
+      caja.insertAdjacentHTML('afterbegin',
+        '<div class="pa-aviso pa-aviso-revisar">Ese dato hace falta para el análisis. Si no lo tiene, cámbiese al formulario y sígalo a mano.</div>');
+    }
+    return;
+  }
+  PA_GUIA.i++;
+  paGuiaRender();
+}
+
+function paGuiaAtras(){
+  if(PA_GUIA.i > 0) PA_GUIA.i--;
+  paGuiaRender();
+}
+
+function paGuiaLanzar(){
+  if(typeof analizar === 'function') analizar();
+}
+
 // ─── CONTRATOS ────────────────────────────────────────────────────────────
 async function loadContratos(){
   try{
@@ -16065,12 +17041,36 @@ async function loadContratos(){
     grid.innerHTML='';
     document.getElementById('n-contratos').textContent=data.length;
     data.forEach(function(c){
-      sel.innerHTML+='<option value="'+escHtml(c.eps)+'">'+escHtml(c.eps)+'</option>';
       hEps.innerHTML+='<option value="'+escHtml(c.eps)+'">'+escHtml(c.eps)+'</option>';
       grid.innerHTML+='<div class="contrato-card"><div class="contrato-eps">'+escHtml(c.eps)+'</div><div class="contrato-det">'+escHtml(c.detalles)+'</div></div>';
     });
+    // 09-09-2026 — el desplegable de Analizar NO puede limitarse a las EPS
+    // con contrato. SURA, SALUD TOTAL, EMSSANAR, SAVIA y MUTUAL SER son
+    // entidades reales sin contrato cargado, y sin esto solo se podían
+    // analizar como «OTRA / SIN DEFINIR»: todo dictamen suyo salía genérico.
+    // Va aparte de la grilla de contratos (arriba, que sí debe mostrar solo
+    // contratos de verdad) y no bloquea si falla: peor es nada, mejor es
+    // la lista completa.
+    try{
+      var r2 = await fetch('/contratos/eps-seleccionables', {headers:authH()});
+      if(r2.ok){
+        var eps = await r2.json();
+        (eps || []).forEach(function(nombre){
+          sel.innerHTML += '<option value="'+escHtml(nombre)+'">'+escHtml(nombre)+'</option>';
+        });
+      }
+    }catch(e){ avisarNoCargo('las entidades sin contrato', e); }
+    // La guía conversacional copia este desplegable en su primer paso. Si
+    // ya está pintada y todavía va en ese paso, se repinta para que las
+    // entidades aparezcan sin que el gestor tenga que recargar.
+    try{ if(PA_GUIA && PA_GUIA.arrancada && PA_GUIA.i === 0) paGuiaRender(); }catch(e){}
   }catch(e){ avisarNoCargo('los contratos', e); }
 }
+
+// La guía arranca sola: la pantalla de Analizar abre en modo Guiado.
+document.addEventListener('DOMContentLoaded', function(){
+  try{ if(document.getElementById('pa-guia')) paGuiaArrancar(); }catch(e){}
+});
 
 // ─── CONTRATOS · Metadatos enriquecidos (editor admin) ───────────────────
 // Llena las 12 columnas del PR #106 que consume el inyector
@@ -16440,6 +17440,33 @@ function ocultarPreviewAuditoria(){
   if(landing) landing.style.display = '';
 }
 
+// 02-09-2026 — Espera el resultado de /analizar/async con peticiones cortas.
+// Devuelve un objeto con la forma de la Response de antes (ok, status, json())
+// para que el resto de analizar() no cambie ni una línea.
+async function esperarResultadoAnalisis(traceId){
+  var cada=2500, tope=20*60*1000, inicio=Date.now(), sinRegistro=0;
+  while(Date.now()-inicio<tope){
+    var res=null;
+    try{ res=await fetch('/analizar/resultado/'+encodeURIComponent(traceId),{headers:authH()}); }
+    catch(e){ res=null; }  // un corte de red en una consulta corta no es fatal: se reintenta
+    if(res){
+      if(res.status===401){ return {ok:false,status:401,json:async function(){return{detail:'Sesión vencida'};}}; }
+      if(res.status===404){
+        // El registro puede tardar un instante en aparecer; pasados varios
+        // intentos seguidos sin registro, el análisis no existe.
+        if(++sinRegistro>=8){ return {ok:false,status:404,json:async function(){return{detail:'El análisis no quedó registrado. Vuelva a intentarlo.'};}}; }
+      } else if(res.ok){
+        sinRegistro=0;
+        var e=await res.json().catch(function(){return{estado:'en_curso'};});
+        if(e.estado==='listo'){ var d=e.resultado||{}; return {ok:true,status:200,json:async function(){return d;}}; }
+        if(e.estado==='error'){ var det=e.detail||'Error procesando análisis'; var st=e.status||500; return {ok:false,status:st,json:async function(){return{detail:det};}}; }
+      }
+    }
+    await new Promise(function(ok){ setTimeout(ok,cada); });
+  }
+  return {ok:false,status:504,json:async function(){return{detail:'El análisis sigue en curso. Revíselo en Historial en un momento: el dictamen se guarda al terminar.'};}};
+}
+
 async function analizar(modoOverride){
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
@@ -16543,7 +17570,22 @@ async function analizar(modoOverride){
   }
 
   try{
-    var r=await fetch('/analizar',{method:'POST',headers:authH(),body:fd});
+    // 02-09-2026 — PRUEBA 2 (CL4506): el túnel corta toda respuesta a los 100 s
+    // y una glosa pesada tarda más. El motor terminaba y guardaba, pero la
+    // respuesta nunca llegaba: «Error de conexión». Ahora el POST devuelve el
+    // trace_id enseguida y el resultado se recoge con peticiones cortas, que el
+    // túnel no alcanza a cortar. La narración en vivo sigue por su canal.
+    var r0=await fetch('/analizar/async',{method:'POST',headers:authH(),body:fd});
+    if(r0.status===401){logout();return;}
+    if(!r0.ok){
+      var er0=await r0.json().catch(function(){return{detail:'Error desconocido'}});
+      toast('Error en el análisis',er0.detail||'Verifique los datos','error');
+      if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
+      if(_narr) try{ _narr.cerrar(); }catch(e){}
+      hideLoading();_rehab();return;
+    }
+    var acuse=await r0.json().catch(function(){return{}});
+    var r=await esperarResultadoAnalisis(acuse.trace_id||_traceId);
     if(r.status===401){logout();return;}
     if(!r.ok){
       var er=await r.json().catch(function(){return{detail:'Error desconocido'}});
@@ -16574,12 +17616,32 @@ async function analizar(modoOverride){
   _rehab();
 }
 
+// Los caminos en los que el dictamen NO lo escribió la IA: texto fijo del
+// área (ratificación, extemporánea, plantillas curadas), abstención por
+// falta de elementos, plantilla, o el argumento que dictó el auditor.
+var _SIN_IA = ['texto_fijo','plantilla','abstencion','directo_auditor'];
+function _dictamenLoEscribioLaIA(d){
+  var m = String((d && d.modelo_ia) || '').toLowerCase();
+  return _SIN_IA.indexOf(m) === -1;
+}
+
 function renderAccionIA(d){
-  // Banner premium con la decisión autónoma de la IA: DEFENDER_TOTAL,
-  // ACEPTAR_PARCIAL, ACEPTAR_TOTAL o REVISAR. Incluye botón para
-  // pre-cargar los campos del formulario con los montos sugeridos.
+  // Banner premium con la decisión: DEFENDER_TOTAL, ACEPTAR_PARCIAL,
+  // ACEPTAR_TOTAL o REVISAR. Incluye botón para pre-cargar los campos
+  // del formulario con los montos sugeridos.
+  //
+  // 09-09-2026 (caso 4). Este recuadro decía «💡 La IA recomienda defender
+  // íntegramente la glosa» en dictámenes donde la IA NUNCA CORRIÓ: en una
+  // ratificación el motor devuelve el texto fijo del área (modelo_ia =
+  // 'texto_fijo') y la acción sale de una tabla en Python, no de un
+  // análisis. Atribuírselo a la IA le da al auditor una segunda opinión
+  // que no existe — y encima la más convincente de las dos.
+  // Ahora el recuadro dice de dónde salió de verdad la decisión.
   if(!d || !d.accion_ia) return '';
   var accion = String(d.accion_ia).toUpperCase();
+  var conIA = _dictamenLoEscribioLaIA(d);
+  var quien = conIA ? 'La IA' : 'El texto fijo del área';
+  var titulo = conIA ? '💡 La IA recomienda' : '📋 Regla fija del área';
   var aceptar = Number(d.valor_aceptar_ia || 0);
   var defender = Number(d.valor_defender_ia || 0);
   var fmt = function(v){ return fmtCOP(Number(v||0)); };
@@ -16587,22 +17649,22 @@ function renderAccionIA(d){
     'DEFENDER_TOTAL': {
       bg: 'linear-gradient(135deg,#dcfce7,#bbf7d0)',
       border: '#16a34a', icon: '🛡', label: 'DEFENDER 100%',
-      texto: 'La IA recomienda defender íntegramente la glosa. La objeción de la EPS no procede.',
+      texto: quien + ' defiende íntegramente la glosa: la objeción de la entidad no procede.',
     },
     'ACEPTAR_PARCIAL': {
       bg: 'linear-gradient(135deg,#fef3c7,#fde68a)',
       border: '#d97706', icon: '◐', label: 'ACEPTACIÓN PARCIAL',
-      texto: 'La IA recomienda aceptar el excedente real y defender el resto.',
+      texto: quien + ' acepta el excedente real y defiende el resto.',
     },
     'ACEPTAR_TOTAL': {
       bg: 'linear-gradient(135deg,#fee2e2,#fecaca)',
       border: '#dc2626', icon: '✓', label: 'ACEPTAR 100%',
-      texto: 'La IA considera que la objeción de la EPS es procedente.',
+      texto: quien + ' da por procedente la objeción de la entidad.',
     },
     'REVISAR': {
       bg: 'linear-gradient(135deg,#e0e7ff,#c7d2fe)',
       border: '#4f46e5', icon: '❗', label: 'REVISAR MANUALMENTE',
-      texto: 'La IA detectó datos faltantes o inconsistentes — confirma manualmente.',
+      texto: quien + ' encontró datos faltantes o inconsistentes: confírmelo a mano.',
     },
   }[accion] || { bg:'#f3f4f6', border:'#9ca3af', icon:'?', label: accion, texto:'' };
   var detalle = '';
@@ -16625,7 +17687,7 @@ function renderAccionIA(d){
     + '<div style="font-size:1.6rem;line-height:1">' + meta.icon + '</div>'
     + '<div style="flex:1;min-width:0">'
     + '<div style="font-weight:800;color:' + meta.border + ';letter-spacing:.04em;font-size:.78rem;text-transform:uppercase">'
-    + '💡 La IA recomienda · ' + meta.label + '</div>'
+    + titulo + ' · ' + meta.label + '</div>'
     + '<div style="margin-top:.3rem;color:var(--text);font-size:.9rem">' + meta.texto + '</div>'
     + detalle
     + btnAplicar
@@ -16742,7 +17804,14 @@ function renderVerificacionCitas(v){
           + (i.sugerencia ? '<div style="font-size:.73rem;color:#365314;margin-top:.2rem;"><b>Sugerencia:</b> '+escHtml(i.sugerencia)+'</div>' : '')
           + '</div>';
       }).join('')
-    +'<div style="font-size:.7rem;color:var(--text3);margin-top:.4rem;font-style:italic;">El gestor decide si corrige o ignora — esto es solo orientativo.</div>'
+    // 08-09-2026 (caso 2). Este pie decía SIEMPRE «el gestor decide si corrige
+    // o ignora — esto es solo orientativo», incluso debajo de un hallazgo que
+    // el propio motor acababa de llamar GRAVE. Un defecto grave no es un
+    // consejo: el dictamen queda bloqueado y hay que corregirlo.
+    +(graves>0
+        ? '<div style="font-size:.72rem;color:#991b1b;margin-top:.4rem;font-weight:600;">'
+          + 'Esto NO es opcional: con un hallazgo grave el dictamen queda marcado como no listo para radicar.</div>'
+        : '<div style="font-size:.7rem;color:var(--text3);margin-top:.4rem;font-style:italic;">El gestor decide si corrige o ignora — esto es solo orientativo.</div>')
     +'</div>';
   return html;
 }
@@ -17101,6 +18170,110 @@ async function verCorreosRecientes(btn){
   }
 }
 
+// ─── ¿Qué está lento? (11-09-2026) ────────────────────────────────────
+// Nació de un «¿por qué está tan lenta la plataforma?» que no se pudo
+// contestar con datos: el motor no anotaba cuánto tardaba en contestar y
+// tocó suponer. Ahora se cronometra cada petición y esto lo muestra.
+async function cargarLentitud(){
+  var caja = document.getElementById('diag-lentitud');
+  if(!caja) return;
+  caja.innerHTML = '<div style="color:var(--text3);font-size:.82rem">Midiendo…</div>';
+  try{
+    var r = await fetch('/admin/diagnostico/lentitud', { headers: authH() });
+    if(!r.ok){
+      caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem;background:#fef2f2;'
+        + 'border:1px solid #fecaca;border-radius:8px;padding:.7rem .9rem">'
+        + 'No se pudo leer (código ' + r.status + ').</div>';
+      return;
+    }
+    var d = await r.json();
+    renderLentitud(d);
+  }catch(e){
+    caja.innerHTML = '<div style="color:#b91c1c;font-size:.82rem">Error: ' + escHtml(e.message) + '</div>';
+  }
+}
+
+async function reiniciarLentitud(){
+  if(!confirm('¿Poner el contador en cero?\n\nSirve para medir un rato concreto: '
+    + 'lo pone en cero, abre la pantalla que se siente lenta, y vuelve acá a mirar.')) return;
+  try{
+    var r = await fetch('/admin/diagnostico/lentitud/reiniciar', { method:'POST', headers: authH() });
+    if(r.ok){ toast('Listo', 'Contador en cero. Use la pantalla lenta y vuelva.', 'success'); cargarLentitud(); }
+    else toast('Error', 'No se pudo reiniciar', 'error');
+  }catch(e){ toast('Error', e.message, 'error'); }
+}
+
+function renderLentitud(d){
+  var caja = document.getElementById('diag-lentitud');
+  if(!caja) return;
+  var mins = Math.round((d.midiendo_desde_seg || 0)/60);
+  var desde = mins < 1 ? 'menos de un minuto' : (mins < 60 ? mins + ' minutos' : Math.round(mins/60) + ' horas');
+  var filas = d.por_pantalla || [];
+  var lentas = d.ultimas_lentas || [];
+
+  var h = '<div style="background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:1rem 1.1rem">'
+    + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap">'
+    +   '<div>'
+    +     '<h3 style="margin:0 0 .2rem 0;font-size:1rem">⏱️ ¿Qué está lento?</h3>'
+    +     '<div style="font-size:.78rem;color:var(--text3)">'
+    +       'Midiendo hace ' + desde + ' · ' + fmtNum(d.peticiones||0) + ' peticiones · '
+    +       '<b>' + fmtNum(d.peticiones_lentas||0) + '</b> pasaron de ' + (d.umbral_seg||2) + ' s'
+    +     '</div>'
+    +   '</div>'
+    +   '<button class="btn-sm" onclick="reiniciarLentitud()">Poner en cero</button>'
+    + '</div>';
+
+  if(!filas.length){
+    h += '<div style="margin-top:.8rem;font-size:.82rem;color:var(--text3);background:var(--bg);'
+      + 'border:1px dashed var(--border);border-radius:8px;padding:.9rem">'
+      + 'Todavía no hay nada medido. Use el motor un rato y vuelva.</div>';
+  } else {
+    h += '<div style="overflow-x:auto;margin-top:.8rem"><table style="width:100%;border-collapse:collapse;font-size:.8rem">'
+      + '<thead><tr style="text-align:left;color:var(--text3);border-bottom:1px solid var(--border)">'
+      +   '<th style="padding:.4rem .5rem">Pantalla</th>'
+      +   '<th style="padding:.4rem .5rem;text-align:right">Veces</th>'
+      +   '<th style="padding:.4rem .5rem;text-align:right">Promedio</th>'
+      +   '<th style="padding:.4rem .5rem;text-align:right">La peor</th>'
+      +   '<th style="padding:.4rem .5rem;text-align:right">Lentas</th>'
+      + '</tr></thead><tbody>';
+    filas.forEach(function(f){
+      // Rojo lo que de verdad muerde: más de un segundo de promedio.
+      var color = f.promedio_s >= 1 ? '#b91c1c' : (f.promedio_s >= 0.4 ? '#9a3412' : 'var(--text)');
+      h += '<tr style="border-bottom:1px solid var(--border)">'
+        + '<td style="padding:.4rem .5rem;font-family:var(--font-mono);font-size:.74rem">' + escHtml(f.ruta) + '</td>'
+        + '<td style="padding:.4rem .5rem;text-align:right">' + fmtNum(f.veces) + '</td>'
+        + '<td style="padding:.4rem .5rem;text-align:right;color:' + color + ';font-weight:700">'
+        +   (f.promedio_s*1000).toFixed(0) + ' ms</td>'
+        + '<td style="padding:.4rem .5rem;text-align:right">' + f.peor_s.toFixed(1) + ' s</td>'
+        + '<td style="padding:.4rem .5rem;text-align:right">' + (f.lentas || '—') + '</td>'
+        + '</tr>';
+    });
+    h += '</tbody></table></div>';
+  }
+
+  if(lentas.length){
+    h += '<div style="margin-top:.9rem"><div style="font-size:.78rem;font-weight:700;color:var(--text2);margin-bottom:.35rem">'
+      + 'Las últimas que se pasaron de ' + (d.umbral_seg||2) + ' segundos</div>';
+    lentas.slice(0,10).forEach(function(x){
+      var hora = new Date(x.cuando*1000).toLocaleTimeString('es-CO');
+      h += '<div style="font-size:.74rem;font-family:var(--font-mono);color:var(--text2);'
+        + 'padding:.25rem 0;border-bottom:1px solid var(--border)">'
+        + hora + ' · <b style="color:#b91c1c">' + x.segundos.toFixed(1) + ' s</b> · '
+        + escHtml(x.metodo) + ' ' + escHtml(x.ruta) + '</div>';
+    });
+    h += '</div>';
+  }
+
+  h += '<div style="margin-top:.9rem;font-size:.76rem;color:var(--text3);background:var(--bg);'
+    + 'border:1px solid var(--border);border-radius:8px;padding:.6rem .8rem;line-height:1.5">'
+    + '<b>Esto cuenta solo lo que tarda el motor</b>, desde que le llega la petición hasta '
+    + 'que contesta. No cuenta el viaje por internet. Si acá todo sale rápido y la pantalla '
+    + 'igual se siente pesada, la demora está en el camino —el túnel o la red del hospital—, '
+    + 'no adentro del motor.</div>'
+    + '</div>';
+  caja.innerHTML = h;
+}
+
 async function cargarDiagnostico(){
   var resumen = document.getElementById('diag-resumen');
   var secciones = document.getElementById('diag-secciones');
@@ -17448,6 +18621,241 @@ function renderRiesgoRatificacion(r){
 //   A = 0 issues · B = solo MEDIA · C = alguna ALTA.
 // CONFIANZA: % real de confianza.score*100 + recomendación del backend.
 // La prob. de éxito histórica queda como dato secundario (.exito-mini).
+// ─── LA EVIDENCIA DE LOS SOPORTES ────────────────────────────────────
+// 09-09-2026, la otra mitad del pedido de Yesid: «que cuando analicen una
+// glosa vean qué van a auditar». Para una glosa de TARIFAS eso es el renglón
+// del contrato; para una de SOPORTES —donde más plata se pierde— es esta
+// lista: qué exige la causal, qué hay en el expediente, qué se adjuntó ahora
+// y, sobre todo, qué falta.
+//
+// Igual que con las tarifas, el motor ya tenía los tres datos y los horneaba
+// como HTML dentro del dictamen. Acá se pintan como lo que son.
+function renderEvidenciaSoportes(ev){
+  if(!ev) return '';
+  var pide = ev.pide_la_causal || [];
+  var hay = ev.hay_en_el_expediente || [];
+  var adj = ev.se_adjunto_en_este_analisis || [];
+  var faltan = ev.faltan || [];
+  // 10-09-2026 — lo que la causal exige y el motor NO sabe buscar. Va aparte
+  // de `faltan` a propósito: «no lo puedo ver» no es «no está».
+  var noLoVeo = ev.pide_y_no_lo_veo || [];
+  // Sin nada que decir, no se estorba: una glosa de tarifas sin requisitos
+  // de soporte y sin expediente indexado no necesita este recuadro.
+  if(!pide.length && !noLoVeo.length && !hay.length && !adj.length && !ev.no_se_pudo_consultar) return '';
+
+  var falta = faltan.length > 0;
+  // Con documentos que el motor no puede verificar, el recuadro NO sale
+  // verde. El verde dice «esto está resuelto», y sobre lo que no se pudo
+  // mirar eso es una tranquilidad falsa — la que costó dar por probados
+  // $55.882.100 en la objeción del Dispensario.
+  var hayDuda = ev.no_se_pudo_consultar || noLoVeo.length > 0;
+  var borde = hayDuda ? '#3b82f6' : (falta ? '#dc2626' : '#10b981');
+  var fondo = hayDuda ? 'linear-gradient(135deg,#eff6ff,#dbeafe)'
+            : (falta ? 'linear-gradient(135deg,#fef2f2,#fee2e2)'
+                     : 'linear-gradient(135deg,#f0fdf4,#ecfdf5)');
+  var titColor = hayDuda ? '#1e40af' : (falta ? '#b91c1c' : '#047857');
+
+  function _lista(items, vacio){
+    if(!items.length) return '<div style="color:var(--text3);font-size:.8rem">' + vacio + '</div>';
+    return '<ul style="margin:0;padding-left:1.1rem;font-size:.82rem;line-height:1.6">'
+      + items.map(function(x){ return '<li>' + escHtml(x) + '</li>'; }).join('') + '</ul>';
+  }
+
+  var col = function(titulo, cuerpo){
+    return '<div style="flex:1 1 190px;min-width:0;background:#fff;border:1px solid var(--border);'
+      + 'border-radius:8px;padding:.6rem .75rem">'
+      + '<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;'
+      + 'color:var(--text3);font-weight:700;margin-bottom:.35rem">' + titulo + '</div>'
+      + cuerpo + '</div>';
+  };
+
+  var columnas =
+      col('La causal ' + escHtml(ev.codigo_glosa || '') + ' exige',
+          _lista(pide.map(function(x){ return x.nombre; }).concat(noLoVeo),
+                 'Esta causal no exige un soporte concreto.'))
+    + col('Hay en el expediente',
+          ev.no_se_pudo_consultar
+            ? '<div style="color:#1e40af;font-size:.8rem;font-weight:600">Todavía no se sabe</div>'
+            : _lista(hay.map(function(x){ return x.nombre + (x.archivo ? ' (' + x.archivo + ')' : ''); }),
+                     'Ninguno encontrado en el servidor.'))
+    + col('Se adjuntó en este análisis',
+          _lista(adj, 'Ningún PDF adjunto.'));
+
+  var remate = '';
+  if(ev.no_se_pudo_consultar){
+    remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#dbeafe;'
+      + 'border:1px solid #3b82f6;font-size:.85rem;color:#1e3a8a">'
+      + '<b>El buscador de soportes está a medio armar.</b> Que no aparezcan '
+      + 'documentos <b>no</b> quiere decir que la factura no tenga expediente. '
+      + 'Espere a que la pantalla de <b>Soportes</b> diga que terminó y vuelva a analizar.'
+      + '</div>';
+  } else if(falta){
+    remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#fee2e2;'
+      + 'border:1px solid #dc2626;font-size:.85rem;color:#7f1d1d">'
+      + '<b>Falta ' + escHtml(faltan.join(' o ')) + '.</b> '
+      + 'Este dictamen argumenta, pero no prueba: a la entidad le basta pedir el '
+      + 'documento para ratificar la glosa. Anéxelo antes de radicar.'
+      + '</div>';
+  } else if(noLoVeo.length){
+    remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#dbeafe;'
+      + 'border:1px solid #3b82f6;font-size:.85rem;color:#1e3a8a">'
+      + '<b>Esto el motor no lo puede revisar por usted:</b> '
+      + escHtml(noLoVeo.join(' · ')) + '. '
+      + 'No son documentos clínicos, así que no están en el expediente que el motor indexa. '
+      + '<b>Búsquelos y anéxelos antes de radicar</b> — es literalmente lo que la entidad está pidiendo, '
+      + 'y ningún argumento jurídico los reemplaza.'
+      + '</div>';
+  } else if(pide.length){
+    remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#ecfdf5;'
+      + 'border:1px solid #10b981;font-size:.85rem;color:#065f46">'
+      + '<b>Está el soporte que la causal exige.</b> Nómbrelo en el escrito con su '
+      + 'folio y su fecha: la entidad no discute lo que está señalado.'
+      + '</div>';
+  }
+
+  return (
+    '<div class="card-premium" style="margin-top:1rem;padding:1rem 1.3rem;border:2px solid '
+    + borde + ';background:' + fondo + '">'
+    + '<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem">'
+    + '<div style="font-size:1.4rem;line-height:1">📎</div>'
+    + '<div><div style="font-weight:800;color:' + titColor + ';letter-spacing:.04em;'
+    + 'font-size:.78rem;text-transform:uppercase">Los soportes de esta glosa</div>'
+    + '<div style="font-size:.8rem;color:' + titColor + '">Factura '
+    + escHtml(ev.factura || '') + ' · lo que se exige, lo que hay y lo que falta.</div>'
+    + '</div></div>'
+    + '<div style="display:flex;gap:.6rem;flex-wrap:wrap">' + columnas + '</div>'
+    + remate
+    + '</div>'
+  );
+}
+
+// ─── LA EVIDENCIA DE LA TARIFA ───────────────────────────────────────
+// 09-09-2026, pedido de Yesid: «que cuando analicen una glosa vean qué van a
+// auditar, y si es por tarifas que aparezca el Excel de la tarifa pactada y
+// el valor para que ellos lo analicen».
+//
+// El motor ya cruzaba la factura contra las 19.051 filas del catálogo que
+// cargó el hospital, pero el resultado se pegaba como HTML DENTRO del
+// dictamen: la pantalla no podía pintarlo como tabla, y ese cuadro de trabajo
+// interno terminaba metido en el escrito que se radica ante la entidad.
+//
+// Acá se pinta como lo que es: el renglón exacto del contrato, con el archivo
+// de donde salió para que el auditor pueda ir a comprobarlo por su cuenta.
+function renderEvidenciaTarifa(ev){
+  if(!ev || !ev.fila_del_catalogo) return '';
+  var f = ev.fila_del_catalogo;
+  var c = ev.las_cifras_del_caso || {};
+  var faltan = c.no_se_pudo_leer || [];
+
+  // Cómo se pactó: un valor fijo, o un porcentaje sobre el SOAT.
+  var comoSePacto = f.valor_pactado ? fmtCOP(f.valor_pactado) : '—';
+  if(f.tipo_tarifa === 'SOAT_PORCENTAJE'){
+    var fa = Number(f.factor_ajuste || 0);
+    comoSePacto = 'SOAT ' + (fa > 0 ? '+' : '') + fa.toFixed(0) + '%'
+      + (f.valor_pactado ? ' → ' + fmtCOP(f.valor_pactado) : '');
+  }
+
+  var vigencia = '';
+  if(f.vigencia_desde || f.vigencia_hasta){
+    vigencia = (f.vigencia_desde ? fmtFechaCorta(f.vigencia_desde) : '—')
+             + ' a ' + (f.vigencia_hasta ? fmtFechaCorta(f.vigencia_hasta) : '—');
+  }
+
+  // El renglón del contrato: lo que el auditor va a mirar primero.
+  var ficha = [
+    ['Código en el contrato', escHtml(f.codigo_cups || f.codigo_ips || '—')],
+    ['Servicio', escHtml(f.descripcion || '—')],
+    ['Tarifa pactada', '<b style="color:#047857">' + comoSePacto + '</b>'],
+    ['Contrato', escHtml(f.contrato_numero || '—')],
+  ];
+  if(vigencia) ficha.push(['Vigencia', escHtml(vigencia)]);
+  if(f.modalidad) ficha.push(['Modalidad', escHtml(f.modalidad)]);
+  if(f.fuente_archivo) ficha.push(['Sale del archivo', '<span style="font-family:var(--font-mono);font-size:.76rem">' + escHtml(f.fuente_archivo) + '</span>']);
+
+  var fichaHtml = ficha.map(function(x){
+    return '<tr>'
+      + '<td style="padding:.3rem .6rem;color:var(--text3);white-space:nowrap;vertical-align:top">' + x[0] + '</td>'
+      + '<td style="padding:.3rem .6rem;color:var(--text)">' + x[1] + '</td>'
+      + '</tr>';
+  }).join('');
+
+  // Las cifras, una al lado de la otra. Lo que no se pudo leer se dice.
+  var _NO = '<span style="color:#b45309;font-weight:600">no se pudo leer</span>';
+  var cifras = [
+    ['Facturado por el HUS', c.facturado, '#0f172a'],
+    ['Pactado en el contrato', c.pactado, '#047857'],
+    ['Objetado por la entidad', c.objetado, '#b91c1c'],
+  ];
+  if(c.reconocido) cifras.push(['Reconocido por la entidad', c.reconocido, '#0369a1']);
+
+  var cifrasHtml = cifras.map(function(x){
+    return '<div style="flex:1 1 150px;min-width:0;background:#fff;border:1px solid var(--border);'
+      + 'border-radius:8px;padding:.55rem .7rem">'
+      + '<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);'
+      + 'font-weight:700;margin-bottom:.2rem">' + x[0] + '</div>'
+      + '<div style="font-size:1.05rem;font-weight:800;color:' + (x[1] ? x[2] : '#b45309') + '">'
+      + (x[1] ? fmtCOP(x[1]) : _NO) + '</div>'
+      + '</div>';
+  }).join('');
+
+  // La diferencia: solo cuando se pudo calcular de verdad.
+  var difHtml = '';
+  if(c.diferencia !== null && c.diferencia !== undefined){
+    var d = Number(c.diferencia);
+    var sobra = d > 0;
+    difHtml = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;'
+      + 'background:' + (sobra ? '#fef3c7' : '#ecfdf5') + ';border:1px solid '
+      + (sobra ? '#d97706' : '#10b981') + ';font-size:.85rem;color:'
+      + (sobra ? '#92400e' : '#065f46') + '">'
+      + (sobra
+          ? '<b>Se facturó ' + fmtCOP(Math.abs(d)) + ' por encima de lo pactado.</b> '
+            + 'Ese excedente es lo que la entidad puede sostener; el resto no.'
+          : (d === 0
+              ? '<b>Lo facturado coincide exactamente con lo pactado.</b> La objeción no tiene sustento tarifario.'
+              : '<b>Se facturó ' + fmtCOP(Math.abs(d)) + ' por DEBAJO de lo pactado.</b> '
+                + 'Revise: el hospital pudo estar cobrando de menos.'))
+      + '</div>';
+  } else {
+    difHtml = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#fffbeb;'
+      + 'border:1px solid #d97706;font-size:.85rem;color:#92400e">'
+      + '<b>No se puede calcular la diferencia</b> porque falta ' + escHtml(faltan.join(' y ') || 'un dato')
+      + '. Compruébelo en la factura antes de radicar: sin esa cifra, el cálculo del motor no se sostiene.'
+      + '</div>';
+  }
+
+  var homolog = '';
+  if(ev.homologacion){
+    homolog = '<div style="margin-top:.5rem;padding:.5rem .75rem;background:#eff6ff;border-left:3px solid #3b82f6;'
+      + 'border-radius:6px;font-size:.8rem;color:#1e3a8a">'
+      + '<b>Ojo: el cruce pasó por una homologación.</b> Se facturó '
+      + escHtml(ev.homologacion.codigo_entrada || '—') + ' y en el contrato el ítem figura como '
+      + escHtml(ev.homologacion.cups_oficial || ev.homologacion.codigo_ips_contrato || '—')
+      + '. ' + escHtml(ev.homologacion.norma || '') + '</div>';
+  }
+
+  return (
+    '<div class="card-premium" style="margin-top:1rem;padding:1rem 1.3rem;border:2px solid #10b981;'
+    + 'background:linear-gradient(135deg,#f0fdf4,#ecfdf5)">'
+    + '<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem">'
+    + '<div style="font-size:1.4rem;line-height:1">📑</div>'
+    + '<div>'
+    + '<div style="font-weight:800;color:#047857;letter-spacing:.04em;font-size:.78rem;text-transform:uppercase">'
+    + 'Lo que usted va a auditar</div>'
+    + '<div style="font-size:.8rem;color:#065f46">El renglón del contrato que cargó el hospital, contra lo facturado.</div>'
+    + '</div></div>'
+    + '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem">' + cifrasHtml + '</div>'
+    + difHtml
+    + homolog
+    + '<details style="margin-top:.7rem;border-top:1px dashed #a7f3d0;padding-top:.6rem">'
+    + '<summary style="cursor:pointer;font-size:.8rem;color:#047857;font-weight:700;outline:none">'
+    + 'Ver el renglón exacto del contrato</summary>'
+    + '<table style="width:100%;font-size:.82rem;border-collapse:collapse;margin-top:.5rem;'
+    + 'background:#fff;border-radius:6px;overflow:hidden">' + fichaHtml + '</table>'
+    + '</details>'
+    + '</div>'
+  );
+}
+
 function renderMedallasDictamen(d, scoreColor){
   var v = d.verificacion_citas;
   var issues = (v && v.issues) || [];
@@ -17539,6 +18947,13 @@ function renderResult(d){
   var _vc = d.verificacion_citas;
   var _seRevisó = !!(_vc && _vc.verificado !== false);
   var qgOk = !!(_vc && _seRevisó && !_qgIssues.some(function(i){ return i.severidad === 'ALTA'; }));
+  // 08-09-2026 — EL SELLO Y EL «⛔ NO RADICAR» NO PUEDEN CONVIVIR. En la
+  // prueba de cinco casos, cuatro salieron con el sello verde y, dos renglones
+  // abajo, la prohibición. El motor ahora manda `bloqueado_para_radicar` con
+  // sus motivos: si viene, el sello es rojo y dice lo que pasa.
+  var qgBloqueado = !!(d.bloqueado_para_radicar);
+  var qgMotivos = (d.motivos_bloqueo || []).join(' · ');
+  if(qgBloqueado) qgOk = false;
 
   var fechaLarga = new Date().toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric'});
 
@@ -17557,12 +18972,23 @@ function renderResult(d){
     +'<div class="res-title">'+d.resumen+'</div>'
     +'<div class="res-pills">'
     +'<span class="pill pill-code">'+d.codigo_glosa+'</span>'
+    +((d.etapa_procesal && d.etapa_procesal!=='INICIAL')
+        ? '<span class="pill pill-etapa">⚠️ ETAPA: '
+          +(d.etapa_procesal==='CONCILIACION'?'CONCILIACIÓN':'RATIFICACIÓN')
+          +' DETECTADA</span>'
+        : '')
     +'<span class="pill '+(isOk?'pill-time ok':'pill-time')+'">'+d.mensaje_tiempo+'</span>'
     +(d.valor_objetado!=='$ 0.00'?'<span class="pill pill-gray">'+d.valor_objetado+'</span>':'')
     +'<span class="pill pill-teal">'+d.modelo_ia+'</span>'
     +'</div></div>'
 
     + renderMedallasDictamen(d, scoreColor)
+    // 09-09-2026 — LA EVIDENCIA, ANTES QUE EL VEREDICTO. Va arriba del riesgo
+    // y de la recomendación a propósito: el auditor tiene que poder mirar el
+    // renglón del contrato y las cifras ANTES de leer qué concluyó el motor.
+    // Al revés, lee la conclusión y ya no revisa.
+    + renderEvidenciaTarifa(d.evidencia_tarifa)
+    + renderEvidenciaSoportes(d.evidencia_soportes)
     + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
     + (d.accion_ia ? renderAccionIA(d) : '')
 
@@ -17589,8 +19015,10 @@ function renderResult(d){
          + 'que haga nada.</div>'
          + '</div>'
        : '')
-    +'<div class="res-dictamen card-doc'+(qgOk?' qg-ok':'')+'">'
-    +'<span class="qg-seal" title="Verificación de citas legales sin hallazgos graves">✓ VALIDADO POR QUALITY GATE</span>'
+    +'<div class="res-dictamen card-doc'+(qgOk?' qg-ok':'')+(qgBloqueado?' qg-bloqueado':'')+'">'
+    +(qgBloqueado
+        ? '<span class="qg-seal" title="'+escHtml(qgMotivos || 'El motor marcó este dictamen como no listo para radicar')+'">⛔ NO LISTO PARA RADICAR</span>'
+        : '<span class="qg-seal" title="Verificación de citas legales sin hallazgos graves">✓ VALIDADO POR QUALITY GATE</span>')
     +'<div class="res-dictamen-hdr"><span>Dictamen Jurídico — ESE HUS</span>'
     +'<span style="opacity:.85;font-weight:500;white-space:nowrap">'+fechaLarga+'</span>'
     +'</div>'
@@ -17840,6 +19268,9 @@ function imprimirLoteConsolidado(){
   var factura = (document.getElementById('f-factura') && document.getElementById('f-factura').value) || '—';
   var radicado = (document.getElementById('f-radicado') && document.getElementById('f-radicado').value) || '—';
   var eps = (document.getElementById('eps-sel') && document.getElementById('eps-sel').value) || '—';
+  // 08-09-2026: «OTRA / SIN DEFINIR» es el marcador del desplegable, no una
+  // entidad. En el documento impreso salía como si lo fuera.
+  if(/^OTRA(\s*[\/\-]\s*SIN\s+DEFINIR)?$/i.test(String(eps).trim())) eps = 'ENTIDAD PAGADORA SIN IDENTIFICAR';
   var etapa = (document.getElementById('etapa-v') && document.getElementById('etapa-v').value) || 'RESPUESTA A GLOSA';
   var fecha = new Date().toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric'});
   var fechaCorta = new Date().toLocaleDateString('es-CO',{day:'2-digit',month:'2-digit',year:'numeric'});
@@ -18372,14 +19803,19 @@ function _renderKanbanFromData(){
       var diasColor = (typeof dias === 'number' && dias < 0) ? '#dc2626' :
                       (typeof dias === 'number' && dias <= 5) ? '#d97706' :
                       'var(--text3)';
+      // Health-Tech (03-09-2026): el texto de días se vuelve barra que se
+      // consume. Con el módulo sin cargar, queda el texto de siempre.
+      var vencHtml = (window.HT && HT.barraVencimiento && typeof dias === 'number')
+        ? HT.barraVencimiento(dias)
+        : '<span style="color:'+diasColor+';font-weight:600">'+(typeof dias === 'number' ? dias+'d' : '—')+'</span>';
       return '<div class="kanban-card" draggable="true" data-id="'+g.id+'" data-estado="'+estado+'" '+
         'style="background:var(--bg-card);border:1px solid var(--border);border-radius:7px;padding:.55rem .7rem;cursor:grab;transition:box-shadow .15s,transform .12s">'+
         '<div style="display:flex;justify-content:space-between;align-items:center;font-size:.7rem;color:var(--text3);margin-bottom:.2rem">'+
           '<b style="color:var(--text2)">'+escHtml(g.factura||'#'+g.id)+'</b>'+
-          '<span style="color:'+diasColor+';font-weight:600">'+(typeof dias === 'number' ? dias+'d' : '—')+'</span>'+
         '</div>'+
         '<div style="font-size:.78rem;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(g.eps||g.entidad||'—')+'</div>'+
         '<div style="font-size:.7rem;color:var(--text3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escHtml(g.codigo_glosa||'—')+' · '+cop(g.valor_objetado||0)+'</div>'+
+        '<div style="margin-top:.3rem">'+vencHtml+'</div>'+
       '</div>';
     }).join('');
     if(lista.length > 50){
@@ -19354,6 +20790,9 @@ function imprimirDictamen(){
   var fechaCorta=new Date().toLocaleDateString('es-CO',{day:'2-digit',month:'2-digit',year:'numeric'});
   var hora=new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});
   var eps = (document.getElementById('eps-sel') && document.getElementById('eps-sel').value) || '—';
+  // 08-09-2026: «OTRA / SIN DEFINIR» es el marcador del desplegable, no una
+  // entidad. En el documento impreso salía como si lo fuera.
+  if(/^OTRA(\s*[\/\-]\s*SIN\s+DEFINIR)?$/i.test(String(eps).trim())) eps = 'ENTIDAD PAGADORA SIN IDENTIFICAR';
   var factura = (document.getElementById('f-factura') && document.getElementById('f-factura').value) || '—';
   var radicado = (document.getElementById('f-radicado') && document.getElementById('f-radicado').value) || '—';
   var etapa = (document.getElementById('etapa-v') && document.getElementById('etapa-v').value) || 'RESPUESTA A GLOSA';
@@ -20083,6 +21522,210 @@ async function loadDashCobranza(){
   } catch(e){ avisarNoCargo('el tablero de cobranza', e); }
 }
 
+// ─── Objeciones DGH ───────────────────────────────────────────────────────
+// Las glosas de la entidad y el export del DGH entran, los dos archivos salen.
+// (EMSSANAR no manda Excel sino un PDF por factura: por eso se aceptan varios.)
+// El cruce lo hace el servidor
+// con los mismos bots de tools/, así que lo que se descarga acá es idéntico a
+// lo que sale por consola.
+var OBJ = { resultado: null, entidades: [] };
+
+async function objCargar(){
+  var sel = document.getElementById('obj-entidad');
+  var fecha = document.getElementById('obj-fecha');
+  if(fecha && !fecha.value) fecha.value = new Date().toISOString().slice(0,10);
+  if(!sel || OBJ.entidades.length) return;
+  try{
+    var r = await fetch('/objeciones-dgh/entidades', {headers: authH()});
+    if(!r.ok) return;
+    OBJ.entidades = await r.json();
+    OBJ.entidades.forEach(function(e){
+      var o = document.createElement('option');
+      o.value = e.id; o.textContent = e.nombre; o.title = e.ayuda;
+      sel.appendChild(o);
+    });
+  }catch(e){ /* el selector queda en «reconocerla sola», que es el caso normal */ }
+}
+
+function objArchivoElegido(){
+  var ent = document.getElementById('obj-file-entidad');
+  var dgh = document.getElementById('obj-file-dgh');
+  var btn = document.getElementById('obj-btn');
+  var listo = !!(ent && ent.files.length && dgh && dgh.files.length);
+  if(btn) btn.disabled = !listo;
+  var cuantos = document.getElementById('obj-cuantos');
+  if(cuantos) cuantos.textContent = (ent && ent.files.length > 1)
+    ? (ent.files.length + ' archivos marcados (uno por factura).') : '';
+  var estado = document.getElementById('obj-estado');
+  if(estado && !listo) estado.textContent = 'Faltan los archivos.';
+  else if(estado) estado.textContent = '';
+}
+
+async function objProcesar(){
+  var ent = document.getElementById('obj-file-entidad');
+  var dgh = document.getElementById('obj-file-dgh');
+  var btn = document.getElementById('obj-btn');
+  var estado = document.getElementById('obj-estado');
+  var caja = document.getElementById('obj-resultado');
+  if(!ent.files.length || !dgh.files.length){ estado.textContent = 'Faltan los archivos.'; return; }
+
+  btn.disabled = true;
+  estado.textContent = 'Cruzando… en archivos grandes puede tardar medio minuto.';
+  caja.innerHTML = '<div class="chart-card" style="padding:1.2rem;text-align:center;color:var(--text3);font-size:.85rem">Armando el archivo…</div>';
+  try{
+    var fd = new FormData();
+    // EMSSANAR manda un PDF por factura: van todos los que se hayan marcado.
+    for(var i = 0; i < ent.files.length; i++) fd.append('archivo_entidad', ent.files[i]);
+    fd.append('archivo_dgh', dgh.files[0]);
+    fd.append('entidad', document.getElementById('obj-entidad').value || '');
+    fd.append('fecha', document.getElementById('obj-fecha').value || '');
+    var r = await fetch('/objeciones-dgh/procesar', {method:'POST', headers: authH(), body: fd});
+    var d = await r.json();
+    if(!r.ok) throw new Error(d.detail || ('HTTP '+r.status));
+    OBJ.resultado = d;
+    estado.textContent = '';
+    objPintar(d);
+    toast('Archivo armado', d.objeciones+' objeciones de '+d.entidad, 'success');
+  }catch(e){
+    estado.textContent = '';
+    caja.innerHTML = '<div class="chart-card" style="padding:1.1rem;border-left:3px solid var(--c-red)">'
+      + '<div style="font-weight:700;margin-bottom:.3rem">No se pudo armar el archivo</div>'
+      + '<div style="font-size:.85rem;color:var(--text2)">' + objEsc(e.message) + '</div></div>';
+  }finally{ btn.disabled = false; }
+}
+
+async function objDescargar(btn, cual){
+  if(!OBJ.resultado) return;
+  var previo = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Bajando…';
+  try{
+    var url = '/objeciones-dgh/' + encodeURIComponent(OBJ.resultado.id) + '/' + cual;
+    var r = await fetch(url, {headers: authH()});
+    if(!r.ok){
+      var d = await r.json().catch(function(){ return {}; });
+      throw new Error(d.detail || ('HTTP '+r.status));
+    }
+    var blob = await r.blob();
+    var nombre = cual;
+    var cd = r.headers.get('Content-Disposition') || '';
+    var m = cd.match(/filename="?([^";]+)"?/);
+    if(m) nombre = m[1];
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  }catch(e){
+    toast('No se pudo descargar', e.message, 'error');
+  }finally{ btn.disabled = false; btn.textContent = previo; }
+}
+
+function objEsc(t){
+  return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+  });
+}
+
+function objChip(texto, color){
+  return '<span style="display:inline-block;padding:.12rem .5rem;border-radius:999px;font-size:.7rem;'
+    + 'font-weight:700;background:' + color + '22;color:' + color + '">' + objEsc(texto) + '</span>';
+}
+
+var OBJ_COLOR = {'ALTA':'var(--c-green)','MEDIA':'var(--c-amber)','BAJA':'var(--c-red)','SIN CRUCE':'var(--c-red)'};
+
+function objPintar(d){
+  var caja = document.getElementById('obj-resultado');
+
+  var reglas = d.reglas_ok
+    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código inventado y CROTIPOBJ correcto en todas las facturas.</div>'
+    : '<div style="font-size:.8rem;color:var(--c-red)"><b>Reglas incumplidas:</b><br>' + d.fallas_reglas.map(objEsc).join('<br>') + '</div>';
+
+  var tarjetas = ['ALTA','MEDIA','BAJA','SIN CRUCE'].map(function(k){
+    return '<div style="text-align:center;padding:.5rem .8rem;border:1px solid var(--border);border-radius:10px;min-width:82px">'
+      + '<div style="font-size:1.3rem;font-weight:800;color:' + OBJ_COLOR[k] + '">' + (d.confianza[k]||0) + '</div>'
+      + '<div style="font-size:.68rem;color:var(--text3);text-transform:uppercase;letter-spacing:.03em">' + k + '</div></div>';
+  }).join('');
+
+  var html = '<div class="chart-card" style="padding:1.1rem;margin-bottom:1rem">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.8rem;margin-bottom:.9rem">'
+    +   '<div>'
+    +     '<div style="font-size:1.05rem;font-weight:700">' + objEsc(d.entidad) + ' · ' + objEsc(d.fecha) + '</div>'
+    +     '<div style="font-size:.82rem;color:var(--text3)">' + d.objeciones + ' objeciones · '
+    +       d.facturas + ' factura(s) · ' + fmtCOP(d.valor_total) + '</div>'
+    +   '</div>'
+    +   '<div style="display:flex;gap:.45rem;flex-wrap:wrap">' + tarjetas + '</div>'
+    + '</div>'
+    + reglas
+    + '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">'
+    +   '<button class="btn btn-primary" onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
+    +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'
+    +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'paquete.zip\')" style="font-size:.82rem">📦 Los dos (ZIP)</button>'
+    + '</div>'
+    + '<div style="font-size:.72rem;color:var(--text3);margin-top:.5rem">El archivo lleva los ' + d.objeciones
+    +   ' renglones: los que no cruzaron van con la celda del servicio vacía para completarlos a mano.</div>'
+    + '</div>';
+
+  // Lo que hay que mirar antes de subir
+  if(d.revisar && d.revisar.length){
+    html += '<div class="chart-card" style="padding:1.1rem;margin-bottom:1rem">'
+      + '<div style="font-weight:700;margin-bottom:.2rem">Para revisar (' + d.revisar.length + ')</div>'
+      + '<div style="font-size:.76rem;color:var(--text3);margin-bottom:.7rem">Cruce débil, sin cruce o con alerta. Todo esto está también en la hoja REVISAR del respaldo.</div>'
+      + '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.78rem">'
+      + '<thead><tr style="text-align:left;color:var(--text3)">'
+      + '<th style="padding:.35rem .5rem">Factura</th><th style="padding:.35rem .5rem">Glosa</th>'
+      + '<th style="padding:.35rem .5rem;text-align:right">Valor</th>'
+      + '<th style="padding:.35rem .5rem">Dice la entidad</th><th style="padding:.35rem .5rem">Encontrado en el DGH</th>'
+      + '<th style="padding:.35rem .5rem">Confianza</th><th style="padding:.35rem .5rem">Qué revisar</th>'
+      + '</tr></thead><tbody>';
+    d.revisar.slice(0, 200).forEach(function(f){
+      html += '<tr style="border-top:1px solid var(--border)">'
+        + '<td style="padding:.35rem .5rem;white-space:nowrap">' + objEsc(f.factura) + '</td>'
+        + '<td style="padding:.35rem .5rem">' + objEsc(f.codigo_glosa) + '</td>'
+        + '<td style="padding:.35rem .5rem;text-align:right;white-space:nowrap">' + fmtCOP(f.valor) + '</td>'
+        + '<td style="padding:.35rem .5rem">' + objEsc(f.servicio_entidad || f.codigo_entidad || '—') + '</td>'
+        + '<td style="padding:.35rem .5rem">' + objEsc(f.codigo_dgh ? (f.codigo_dgh + ' · ' + f.servicio_dgh) : '(sin cruce)') + '</td>'
+        + '<td style="padding:.35rem .5rem">' + objChip(f.confianza, OBJ_COLOR[f.confianza] || 'var(--text3)') + '</td>'
+        + '<td style="padding:.35rem .5rem;color:var(--text2)">' + objEsc(f.aviso) + '</td>'
+        + '</tr>';
+    });
+    html += '</tbody></table></div>';
+    if(d.revisar.length > 200){
+      html += '<div style="font-size:.74rem;color:var(--text3);margin-top:.5rem">Se muestran las primeras 200; están todas en el archivo de respaldo.</div>';
+    }
+    html += '</div>';
+  }else{
+    html += '<div class="chart-card" style="padding:1.1rem;margin-bottom:1rem;font-size:.85rem;color:var(--c-green)">'
+      + '✓ No quedó nada por revisar: las ' + d.objeciones + ' objeciones tienen su servicio identificado.</div>';
+  }
+
+  // Por factura
+  if(d.por_factura && d.por_factura.length){
+    html += '<div class="chart-card" style="padding:1.1rem">'
+      + '<div style="font-weight:700;margin-bottom:.7rem">Por factura</div>'
+      + '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:.78rem">'
+      + '<thead><tr style="text-align:left;color:var(--text3)">'
+      + '<th style="padding:.35rem .5rem">Factura</th><th style="padding:.35rem .5rem;text-align:right">Objeciones</th>'
+      + '<th style="padding:.35rem .5rem;text-align:right">Valor</th>'
+      + '<th style="padding:.35rem .5rem;text-align:right">Sin código</th>'
+      + '<th style="padding:.35rem .5rem;text-align:right">Por revisar</th>'
+      + '<th style="padding:.35rem .5rem">Tipo</th></tr></thead><tbody>';
+    var TIPO = {0:'Administrativa', 1:'Médica', 2:'Mixta'};
+    d.por_factura.forEach(function(f){
+      html += '<tr style="border-top:1px solid var(--border)">'
+        + '<td style="padding:.35rem .5rem">' + objEsc(f.factura) + '</td>'
+        + '<td style="padding:.35rem .5rem;text-align:right">' + f.objeciones + '</td>'
+        + '<td style="padding:.35rem .5rem;text-align:right;white-space:nowrap">' + fmtCOP(f.valor) + '</td>'
+        + '<td style="padding:.35rem .5rem;text-align:right">' + (f.sin_codigo || 0) + '</td>'
+        + '<td style="padding:.35rem .5rem;text-align:right">' + (f.revisar || 0) + '</td>'
+        + '<td style="padding:.35rem .5rem">' + objEsc(TIPO[f.tipo] || f.tipo) + '</td>'
+        + '</tr>';
+    });
+    html += '</tbody></table></div></div>';
+  }
+
+  caja.innerHTML = html;
+}
+
 // ─── Glosas ADRES ─────────────────────────────────────────────────────────
 // El gestor escribe una factura y el sistema le trae todo: las glosas ya
 // clasificadas con su sugerencia, el detallado cruzado contra el reporte y el
@@ -20627,10 +22270,24 @@ function gaPintar(d){
          }).join('')+
          '</div></div>';
   }
-  if(r.por_asignar){
+  // Causal 4506 (doble área). Se avisa cuántas hay y, si el usuario puede
+  // repartir, botones para dejarlas todas en un área de una vez. Todo es
+  // reversible glosa por glosa en la columna «Clasificación» (04-09-2026).
+  var gaDobleArea = (d.glosas||[]).filter(function(g){ return (g.areas_posibles||[]).length; });
+  if(gaDobleArea.length){
+    var gaSinRepartir = gaDobleArea.filter(function(g){ return g.requiere_asignacion; }).length;
     h += '<div style="margin:1rem 0;padding:.7rem .9rem;border-radius:8px;border:1px solid #7c3aed;background:rgba(124,58,237,.10);font-size:.8rem">'+
-         '<b>'+r.por_asignar+' glosa(s) por repartir.</b> Esta causal la trabajan dos áreas: los gestores por FACTURACION y las médicas por PERTINENCIA. '+
-         'Solo un super admin puede asignarla.</div>';
+         '<b>'+gaDobleArea.length+' glosa(s) de doble área'+(gaSinRepartir ? ' — '+gaSinRepartir+' sin repartir' : '')+'.</b> '+
+         'La causal 4506 la trabajan dos áreas: los gestores por <b>FACTURACIÓN</b> y las médicas por <b>PERTINENCIA</b>. '+
+         'Ojo: el material de osteosíntesis y el de alto costo los revisa el médico auditor. '+
+         (gaPuedeRepartirArea()
+            ? 'Reparta cada una en la columna «Clasificación» — y cámbiela después si quedó en el área equivocada.'
+              +'<div style="margin-top:.5rem;display:flex;gap:.4rem;flex-wrap:wrap">'+
+                '<button class="btn btn-ghost" style="font-size:.75rem" onclick="gaTodasArea(\'FACTURACION\')" title="Poner en FACTURACIÓN todas las glosas de doble área de esta factura">Todas a FACTURACIÓN</button>'+
+                '<button class="btn btn-ghost" style="font-size:.75rem" onclick="gaTodasArea(\'PERTINENCIA\')" title="Poner en PERTINENCIA todas las glosas de doble área de esta factura">Todas a PERTINENCIA</button>'+
+              '</div>'
+            : 'La reparte el área (auditor o superior).')+
+         '</div>';
   }
 
   if((d.por_clasificacion||[]).length){
@@ -20731,19 +22388,44 @@ function gaPintar(d){
 
 // La causal 4506 la trabajan dos areas: los gestores por FACTURACION y las
 // medicas por PERTINENCIA. Quien la toma depende del procedimiento y de lo
-// glosado, asi que la reparte un super admin. El bot solo sugiere, con motivo.
+// glosado. El bot solo sugiere, con motivo; la reparte el area (auditor o
+// superior, abierto el 31-08-2026 — el mismo permiso del backend).
+//
+// 04-09-2026 (Yesid: «si por error coloco PERTINENCIA y eran FACTURACION ya no
+// puedo volver a reasignar»). Antes, en cuanto una glosa quedaba asignada esta
+// celda mostraba solo texto plano y no habia forma de corregir el area. Ahora
+// el selector queda SIEMPRE en las causales de doble area: se puede reasignar
+// cuantas veces haga falta (el backend siempre lo permitio — es reversible).
+function gaPuedeRepartirArea(){
+  return ['AUDITOR','COORDINADOR','SUPER_ADMIN'].indexOf((window.USER_ROL||'').toUpperCase()) >= 0;
+}
 function gaCeldaArea(g){
-  if(!g.requiere_asignacion) return escHtml(g.clasificacion||'—');
+  // Causal de una sola area: la clasificacion la dedujo el bot, no se toca aca.
+  if(!(g.areas_posibles||[]).length) return escHtml(g.clasificacion||'—');
+
+  var puedo = gaPuedeRepartirArea();
+  var yaAsignada = !g.requiere_asignacion;
+  // Lo que hay que dejar marcado en el selector: si ya se repartio, el area que
+  // quedo; si no, la que sugiere el bot.
+  var actual = yaAsignada ? (g.clasificacion||'') : (g.area_sugerida||'');
   var opciones = (g.areas_posibles||[]).map(function(a){
-    return '<option value="'+escHtml(a)+'"'+(g.area_sugerida===a?' selected':'')+'>'+escHtml(a)+'</option>';
+    return '<option value="'+escHtml(a)+'"'+(actual===a?' selected':'')+'>'+escHtml(a)+'</option>';
   }).join('');
-  var puedo = (window.USER_ROL === 'SUPER_ADMIN');
-  var h = '<span style="font-size:.66rem;padding:.15rem .4rem;border-radius:999px;background:rgba(124,58,237,.15);color:#7c3aed;font-weight:700">POR ASIGNAR</span>';
-  if(puedo){
-    h += '<select onchange="gaAsignarArea('+g.id+',this.value)" style="margin-top:.25rem;width:100%;font-size:.72rem;padding:.2rem;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text)">'+
-         '<option value="">— escoja el área —</option>'+opciones+'</select>';
+
+  var h = '';
+  if(yaAsignada){
+    h += '<span style="font-size:.72rem;font-weight:700;color:var(--text)">'+escHtml(g.clasificacion||'—')+'</span>';
+    if(g.area_asignada_por) h += '<div style="font-size:.62rem;color:var(--text3)">asignó: '+escHtml(g.area_asignada_por)+'</div>';
   }else{
-    h += '<div style="font-size:.68rem;color:var(--text3);margin-top:.2rem">sugerido: <b>'+escHtml(g.area_sugerida||'—')+'</b> · lo asigna un super admin</div>';
+    h += '<span style="font-size:.66rem;padding:.15rem .4rem;border-radius:999px;background:rgba(124,58,237,.15);color:#7c3aed;font-weight:700">POR ASIGNAR</span>';
+  }
+
+  if(puedo){
+    h += '<select onchange="gaAsignarArea('+g.id+',this.value)" title="Repartir o reasignar el área de esta glosa" style="margin-top:.25rem;width:100%;font-size:.72rem;padding:.2rem;border-radius:6px;border:1px solid var(--border);background:var(--bg-card);color:var(--text)">'+
+         (yaAsignada ? '' : '<option value="">— escoja el área —</option>')+opciones+'</select>';
+    if(yaAsignada) h += '<div style="font-size:.6rem;color:var(--text3);margin-top:.1rem">↪ cámbiela si quedó en el área equivocada</div>';
+  }else if(!yaAsignada){
+    h += '<div style="font-size:.68rem;color:var(--text3);margin-top:.2rem">sugerido: <b>'+escHtml(g.area_sugerida||'—')+'</b> · lo reparte el área</div>';
   }
   if(g.motivo_area) h += '<div style="font-size:.66rem;color:var(--text3);margin-top:.2rem">'+escHtml(g.motivo_area)+'</div>';
   return h;
@@ -20780,6 +22462,31 @@ async function gaAsignarArea(id, area){
     toast('Área asignada', 'Esta glosa la trabaja '+area, 'success');
     gaBuscar();
   }catch(e){ toast('No se pudo asignar', e.message, 'error'); }
+}
+
+// «TODO SALGA COMO FACTURACIÓN» (Yesid, 04-09-2026). Deja en un área todas las
+// glosas de doble área (4506) de la factura que está en pantalla, de una vez.
+// Es reversible: cualquiera se puede cambiar después en «Clasificación».
+async function gaTodasArea(area){
+  if(!area) return;
+  var gs = ((GA_DATOS && GA_DATOS.glosas) || []).filter(function(g){
+    return (g.areas_posibles||[]).length && g.clasificacion !== area;
+  });
+  if(!gs.length){ toast('Nada que cambiar', 'Todas las de doble área ya están en '+area, 'info'); return; }
+  if(!confirm('¿Poner en '+area+' las '+gs.length+' glosa(s) de doble área de esta factura?\n\n'+
+              'Recuerde: el material de osteosíntesis y el de alto costo los revisa el médico auditor. '+
+              'Puede cambiar cualquiera después.')) return;
+  var ok=0, err=0;
+  for(var i=0;i<gs.length;i++){
+    try{
+      var r = await fetch('/glosas-adres/glosa/'+gs[i].id+'/area', {method:'POST',
+        headers: Object.assign({'Content-Type':'application/json'}, authH()),
+        body: JSON.stringify({area: area})});
+      if(r.ok) ok++; else err++;
+    }catch(e){ err++; }
+  }
+  toast(ok+' glosa(s) en '+area, err ? (err+' no se pudieron') : 'Listo', err ? 'warning' : 'success');
+  gaBuscar();
 }
 
 async function gaCentro(id, valor){
@@ -22310,10 +24017,16 @@ async function loadAlertas(){
     list.innerHTML=data.map(function(a){
       var cls=a.dias_restantes<=2?'urgente':a.dias_restantes<=5?'media':'normal';
       var dc=a.dias_restantes<=2?'dias-red':a.dias_restantes<=5?'dias-amber':'dias-green';
+      // Health-Tech (03-09-2026): la fecha estática se vuelve barra que se
+      // consume (rojo ≤3 hábiles, ámbar 4-7, verde tenue >7). Si el módulo
+      // no cargó, se conserva el texto de siempre.
+      var venc = (window.HT && HT.barraVencimiento)
+        ? '<div style="min-width:150px;max-width:210px">'+HT.barraVencimiento(a.dias_restantes)+'</div>'
+        : '<div class="alerta-dias '+dc+'">'+a.dias_restantes+' días</div>';
       return '<div class="alerta-card '+cls+'">'
         +'<div class="alerta-info"><div class="alerta-eps">'+a.eps+'</div>'
         +'<div class="alerta-det">Cód: '+a.codigo_glosa+' — '+cop(a.valor_objetado)+' — Estado: '+a.estado+'</div></div>'
-        +'<div class="alerta-dias '+dc+'">'+a.dias_restantes+' días</div>'
+        +venc
         +'</div>';
     }).join('');
   } catch(e){list.innerHTML='<div style="color:var(--c-red);padding:1rem">Error cargando alertas</div>';}
@@ -23322,6 +25035,9 @@ async function loadUsuarios(){
   // Token de integración: solo SUPER_ADMIN
   var tokCard = document.getElementById('admin-token-card');
   if(tokCard) tokCard.style.display = (USER_ROL === 'SUPER_ADMIN') ? 'block' : 'none';
+  // Diagnóstico de calidad: solo SUPER_ADMIN
+  var diagCard = document.getElementById('admin-diagnostico-card');
+  if(diagCard) diagCard.style.display = (USER_ROL === 'SUPER_ADMIN') ? 'block' : 'none';
 
   var tbody=document.getElementById('usuarios-body');
   tbody.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text3)">Cargando…</td></tr>';
@@ -24154,6 +25870,586 @@ async function registrarResultadoConciliacion(id){
 // ─── ACTA SINAC multi-glosa ───────────────────────────────────────────────
 var AS_FILAS = [];
 
+// ── Armar el acta antes de la mesa: lista de facturas + archivo de la EPS ──
+function armarArchivo(cual){
+  var i = document.getElementById('armar-file-' + cual);
+  return (i && i.files && i.files[0]) || null;
+}
+function armarSoltar(ev, cual){
+  ev.preventDefault();
+  var drop = document.getElementById('armar-drop-' + cual);
+  if(drop) drop.classList.remove('sobre');
+  var fs = ev.dataTransfer && ev.dataTransfer.files;
+  if(!fs || !fs.length) return;
+  document.getElementById('armar-file-' + cual).files = fs;
+  armarElegido(cual);
+}
+function armarElegido(cual){
+  var f = armarArchivo(cual); if(!f) return;
+  var rotulo = (cual === 'fact') ? '1 · Lista de facturas' : '2 · Archivo de la EPS';
+  document.getElementById('armar-txt-' + cual).innerHTML =
+    '<b>' + escHtml(f.name) + '</b><small>' + rotulo + ' · ' + (f.size/1048576).toFixed(1) + ' MB</small>';
+  document.getElementById('armar-drop-' + cual).classList.add('con-archivo');
+  armarEstado('','');
+}
+function armarEstado(msg, clase){
+  var e = document.getElementById('armar-estado');
+  if(!e) return;
+  e.className = 'auto-estado ' + (clase||'');
+  e.innerHTML = msg;
+}
+function armarDatos(){
+  var fact = armarArchivo('fact'), eps = armarArchivo('eps');
+  if(!fact || !eps){
+    toast('Faltan archivos','Se necesitan los dos: la lista de facturas y el archivo de la EPS','warning');
+    return null;
+  }
+  var fd = new FormData();
+  fd.append('facturas', fact);
+  fd.append('archivo_eps', eps);
+  fd.append('nit', (document.getElementById('armar-nit').value||'').trim());
+  fd.append('razon_social', (document.getElementById('armar-razon').value||'').trim());
+  fd.append('numero_acta', (document.getElementById('armar-acta').value||'').trim());
+  fd.append('periodo', (document.getElementById('armar-periodo').value||'').trim());
+  fd.append('fecha_conciliacion', (document.getElementById('armar-fecha').value||'').trim());
+  return fd;
+}
+function armarPintarParte(d){
+  var html = '<div class="auto-resumen"><b>' + d.lineas + ' líneas de glosa</b> · '
+    + d.facturas_con_glosa + ' de ' + d.facturas_en_lista + ' facturas de la lista'
+    + ' · a conciliar ' + fmtCOP(d.valor_a_conciliar||0);
+  if(d.total_avisos){
+    html += '<br><b style="color:var(--c-amber,#d97706)">' + d.total_avisos
+      + ' casilla(s) que decide una persona:</b>';
+    (d.avisos||[]).slice(0,6).forEach(function(a){
+      var cuantos = (a.renglones && a.renglones > 1) ? ' (' + a.renglones + ' renglones)' : '';
+      html += '<br>· ' + escHtml(a.factura) + cuantos + ': ' + escHtml(a.motivo);
+    });
+    if(d.total_avisos > 6) html += '<br>· … y ' + (d.total_avisos-6) + ' más, marcadas ◄ DEFINIR en el acta';
+  } else {
+    html += '<br><b style="color:var(--c-verde,#16a34a)">Todas las líneas quedaron tipificadas solas.</b>';
+  }
+  if(d.sin_glosas && d.sin_glosas.length){
+    html += '<br><span style="color:var(--text3)">' + d.sin_glosas.length
+      + ' factura(s) de la lista no tienen glosas en el archivo de la EPS: '
+      + escHtml(d.sin_glosas.slice(0,5).join(', ')) + (d.sin_glosas.length>5 ? '…' : '') + '</span>';
+  }
+  if(d.fuera_de_lista && d.fuera_de_lista.length){
+    html += '<br><span style="color:var(--text3)">' + d.fuera_de_lista.length
+      + ' factura(s) del archivo de la EPS no estaban en la lista y quedaron fuera.</span>';
+  }
+  html += '</div>';
+  var res = document.getElementById('armar-resumen');
+  res.innerHTML = html; res.style.display = 'block';
+}
+async function armarVer(){
+  var fd = armarDatos(); if(!fd) return;
+  fd.append('solo_revisar', 'true');
+  armarEstado('Cruzando los dos archivos…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
+    if(r.status===403){ armarEstado('Tu perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    armarPintarParte(await r.json());
+    armarEstado('','');
+  }catch(e){ armarEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+async function armarDescargar(){
+  var fd = armarDatos(); if(!fd) return;
+  armarEstado('Armando el acta…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
+    if(r.status===403){ armarEstado('Tu perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    var parte = {};
+    try{ parte = JSON.parse(r.headers.get('X-Acta-Parte')||'{}'); }catch(_){}
+    var blob = await r.blob();
+    var url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url;
+    a.download = 'ACTA_SINAC_' + ((document.getElementById('armar-acta').value||'NUEVA').trim() || 'NUEVA') + '.xlsm';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    var aviso = parte.total_avisos
+      ? ' · ' + parte.total_avisos + ' casilla(s) marcadas ◄ DEFINIR'
+      : ' · todo tipificado';
+    armarEstado('Acta descargada: ' + (parte.lineas||0) + ' líneas' + aviso + '.','auto-ok');
+  }catch(e){ armarEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
+// ── La mesa de conciliación: el acta se trabaja acá, guardada en el motor ──
+var MESA = null;
+
+function mesaEstado(msg, clase){
+  var e = document.getElementById('mesa-estado');
+  if(!e) return;
+  e.className = 'auto-estado ' + (clase||'');
+  e.innerHTML = msg;
+}
+
+async function mesaAbrir(){
+  var fd = armarDatos(); if(!fd) return;
+  armarEstado('Armando la mesa…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd});
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    MESA = await r.json();
+    armarEstado('Mesa abierta: ' + MESA.resumen.lineas + ' renglones. Se trabaja abajo.','auto-ok');
+    mesaPintar();
+    mesaListar();
+    document.getElementById('mesa-card').scrollIntoView({behavior:'smooth', block:'start'});
+  }catch(e){ armarEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
+async function mesaListar(){
+  try{
+    var r = await fetch('/conciliaciones/mesa?limite=50', {headers: authH()});
+    if(!r.ok) return;
+    var ms = await r.json();
+    var sel = document.getElementById('mesa-abiertas');
+    sel.innerHTML = '<option value="">Retomar una mesa…</option>' + ms.map(function(m){
+      return '<option value="' + m.id + '">' + escHtml('#' + m.id + ' · acta ' + (m.numero_acta||'—')
+        + ' · ' + (m.razon_social||'').slice(0,28) + ' · ' + m.resumen.lineas + ' renglones'
+        + (m.estado === 'CERRADA' ? ' (cerrada)' : '')) + '</option>';
+    }).join('');
+  }catch(e){ /* la lista es una ayuda, no un bloqueo */ }
+}
+
+async function mesaCargar(id){
+  if(!id) return;
+  mesaEstado('Trayendo la mesa…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + id, {headers: authH()});
+    if(!r.ok){ var e0 = await r.json().catch(function(){return {}});
+      mesaEstado('No se pudo abrir esa mesa: ' + escHtml(e0.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+    MESA = await r.json();
+    mesaPintar();
+    mesaEstado('','');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
+function mesaPintar(){
+  if(!MESA) return;
+  var cerrada = MESA.estado === 'CERRADA';
+  document.getElementById('mesa-cuerpo').style.display = 'block';
+  document.getElementById('mesa-titulo').textContent =
+    '· acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '') + (cerrada ? ' · CERRADA' : '');
+  document.getElementById('mesa-sub').textContent = cerrada
+    ? 'Esta mesa está cerrada: se puede descargar el acta, pero no cambiar renglones.'
+    : 'Cada cambio se guarda solo. Los renglones en ámbar necesitan que una persona decida.';
+  mesaCifras();
+
+  var filas = MESA.lineas.map(function(l){
+    var falta = l.aviso ? ' class="falta"' : '';
+    var ro = cerrada ? ' disabled' : '';
+    var nc = l.cuenta_contable
+      ? escHtml(l.cuenta_contable + ' · ' + l.concepto_nota)
+      : (l.centro_costo ? '<span title="' + escHtml(l.centro_costo) + '">centro sin catálogo</span>' : '—');
+    return '<tr' + falta + ' data-id="' + l.id + '" title="' + escHtml(l.aviso || '') + '">'
+      + '<td><button class="mesa-abrir" title="Ver el motivo completo" onclick="mesaDesplegar(' + l.id + ', this)">▸</button></td>'
+      + '<td>' + escHtml(l.item) + '</td>'
+      + '<td class="cod">' + escHtml(l.factura) + '</td>'
+      + '<td class="cod">' + escHtml(l.cod_glosa) + '<br><small style="color:var(--text3)">' + escHtml(l.tipificacion) + '</small></td>'
+      + '<td><span class="serv" title="' + escHtml(l.descripcion) + '">' + escHtml(l.descripcion) + '</span></td>'
+      + '<td>' + mesaInsigniaSoportes(l.factura) + '</td>'
+      + '<td class="num">' + fmtCOP(l.glosa_inicial) + '</td>'
+      + '<td><select onchange="mesaGuardar(' + l.id + ', {tipo_glosa: this.value})"' + ro + '>'
+        + ['','ADMINISTRATIVA','MIXTA','MEDICO'].map(function(t){
+            return '<option value="' + t + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + (t||'— definir —') + '</option>';
+          }).join('')
+        + '</select></td>'
+      + ['acepta_ips','levanta_entidad','ratificado'].map(function(campo, i){
+          var letra = ['A','L','R'][i];
+          return '<td class="num"><input type="number" min="0" step="1" class="num" value="' + (l[campo]||0) + '"'
+            + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': parseFloat(this.value)||0})"' + ro + '>'
+            + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="Poner toda la glosa acá"'
+                + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">todo ' + letra + '</button></div>')
+            + '</td>';
+        }).join('')
+      + '<td class="num"><span class="mesa-pend-' + (Math.abs(l.pendiente) < 0.01 ? '0' : 'x') + '" data-pend="' + l.id + '">'
+        + fmtCOP(l.pendiente) + '</span></td>'
+      + '<td class="txt"><input type="text" value="' + escHtml(l.texto_conciliacion) + '"'
+        + ' onchange="mesaGuardar(' + l.id + ', {texto_conciliacion: this.value})"' + ro + '></td>'
+      + '<td class="mesa-nc">' + nc + '</td>'
+      + '<td><button class="btn btn-ghost btn-sm" style="padding:.15rem .45rem;font-size:.7rem"'
+        + ' onclick="mesaGestionar(' + l.id + ')">Gestionar</button></td>'
+      + '</tr>'
+      + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="15">'
+        + escHtml(l.descripcion || '(sin motivo)')
+        + (l.aviso ? '\n\n⚠ ' + escHtml(l.aviso) : '')
+      + '</td></tr>';
+  }).join('');
+  document.getElementById('mesa-filas').innerHTML = filas;
+  mesaTraerSoportes();
+}
+
+function mesaCifras(){
+  var r = MESA.resumen;
+  var c = [
+    ['Renglones', r.lineas], ['Facturas', r.facturas],
+    ['Glosado', fmtCOP(r.glosado)], ['Acepta IPS', fmtCOP(r.acepta_ips)],
+    ['Levanta EPS', fmtCOP(r.levanta_entidad)], ['Ratificado', fmtCOP(r.ratificado)],
+    ['Sin repartir', r.sin_repartir + ' renglón(es)'],
+    ['Falta decidir', r.con_aviso + ' renglón(es)']
+  ];
+  document.getElementById('mesa-cifras').innerHTML = c.map(function(x){
+    return '<div class="c">' + escHtml(x[0]) + '<b>' + x[1] + '</b></div>';
+  }).join('');
+}
+
+var MESA_SOPORTES = {};
+
+function mesaDesplegar(lineaId, boton){
+  var fila = document.getElementById('mesa-det-' + lineaId);
+  if(!fila) return;
+  fila.hidden = !fila.hidden;
+  boton.textContent = fila.hidden ? '▸' : '▾';
+}
+
+function mesaInsigniaSoportes(factura){
+  var s = MESA_SOPORTES[factura];
+  if(!s) return '<span class="mesa-sop duda" title="Todavía no se consultó">·</span>';
+  if(s.estado === 'CON_SOPORTES')
+    return '<span class="mesa-sop si" title="' + s.cuantos + ' archivo(s) en el archivo del hospital">📎 ' + s.cuantos + '</span>';
+  if(s.estado === 'SIN_SOPORTES')
+    return '<span class="mesa-sop no" title="No se encontraron soportes de esta factura">—</span>';
+  // INDEXANDO o SIN_INDICE: NO se dice «no tiene». Decirlo mientras el
+  // índice se arma manda a aceptar una glosa que sí estaba soportada.
+  return '<span class="mesa-sop duda" title="' + escHtml(s.detalle || 'Todavía no se sabe') + '">?</span>';
+}
+
+async function mesaTraerSoportes(){
+  if(!MESA) return;
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes', {headers: authH()});
+    if(!r.ok) return;
+    MESA_SOPORTES = await r.json();
+    // Se repintan solo las insignias, no la tabla: el auditor puede estar
+    // escribiendo en un renglón mientras esto llega.
+    MESA.lineas.forEach(function(l){
+      var tr = document.querySelector('#mesa-filas tr[data-id="' + l.id + '"]');
+      if(tr && tr.cells[5]) tr.cells[5].innerHTML = mesaInsigniaSoportes(l.factura);
+    });
+  }catch(e){ /* las insignias son una ayuda, no un bloqueo */ }
+}
+
+function mesaCerrarPanel(){
+  var d = document.getElementById('mesa-drawer');
+  if(d) d.hidden = true;
+}
+
+async function mesaGestionar(lineaId){
+  if(!MESA) return;
+  var d = document.getElementById('mesa-drawer');
+  var cuerpo = document.getElementById('mesa-dr-cuerpo');
+  d.hidden = false;
+  cuerpo.innerHTML = '<p style="color:var(--text3)">Trayendo el detalle…</p>';
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/linea/' + lineaId, {headers: authH()});
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      cuerpo.innerHTML = '<p class="auto-error">' + escHtml(e.detail || ('HTTP ' + r.status)) + '</p>';
+      return;
+    }
+    mesaPintarPanel(await r.json());
+  }catch(e){ cuerpo.innerHTML = '<p class="auto-error">Error de conexión: ' + escHtml(e.message) + '</p>'; }
+}
+
+function mesaPintarPanel(d){
+  document.getElementById('mesa-dr-factura').textContent = d.factura || '—';
+  document.getElementById('mesa-dr-cod').textContent = d.cod_glosa || '';
+  var h = '';
+
+  h += '<div class="mesa-dr-seccion"><h4>Lo que objeta la EPS</h4>'
+     + '<div class="mesa-dr-caja">' + escHtml(d.descripcion || '(sin motivo)') + '</div></div>';
+
+  if(d.glosa){
+    h += '<div class="mesa-dr-seccion"><h4>Nuestro dictamen</h4><div class="mesa-dr-caja mesa-dr-dictamen">'
+       + (d.glosa.dictamen || '<i style="color:var(--text3)">Esta glosa todavía no tiene dictamen escrito.</i>')
+       + '</div><small style="color:var(--text3)">Estado: ' + escHtml(d.glosa.workflow_state || '—')
+       + ' · objetado ' + fmtCOP(d.glosa.valor_objetado)
+       + (d.glosa.valor_aceptado ? ' · aceptado ' + fmtCOP(d.glosa.valor_aceptado) : '') + '</small></div>';
+  } else if(d.nota){
+    h += '<div class="mesa-dr-seccion"><h4>Historial</h4><div class="mesa-dr-caja" style="color:var(--text3)">'
+       + escHtml(d.nota) + '</div></div>';
+  }
+
+  h += '<div class="mesa-dr-seccion"><h4>Soportes de la factura</h4><div class="mesa-dr-caja">'
+     + mesaPintarSoportes(d.soportes) + '</div></div>';
+
+  h += '<div class="mesa-dr-seccion"><h4>Subir un soporte</h4>'
+     + mesaCajaDeSubida(d.factura) + '</div>';
+
+  h += '<div class="mesa-dr-seccion"><h4>Comentarios del equipo</h4>';
+  if(d.glosa_id){
+    h += '<div style="display:flex;gap:.4rem;margin-bottom:.6rem">'
+       + '<input type="text" id="mesa-dr-nuevo" placeholder="Anotá algo para el equipo…" style="flex:1">'
+       + '<button class="btn btn-primary btn-sm" onclick="mesaComentar(' + d.linea_id + ')">Anotar</button></div>';
+    h += (d.comentarios||[]).length
+      ? d.comentarios.map(function(c){
+          return '<div class="mesa-dr-com">' + escHtml(c.texto)
+               + '<small>' + escHtml(c.autor) + (c.creado_en ? ' · ' + c.creado_en.slice(0,16).replace('T',' ') : '') + '</small></div>';
+        }).join('')
+      : '<span style="color:var(--text3)">Todavía nadie anotó nada sobre esta glosa.</span>';
+  } else {
+    h += '<span style="color:var(--text3)">Este renglón no está enlazado a una glosa del motor, '
+       + 'así que no hay dónde guardar comentarios.</span>';
+  }
+  h += '</div>';
+
+  document.getElementById('mesa-dr-cuerpo').innerHTML = h;
+  mesaCargarSubidos(d.factura);
+}
+
+// El indexador puede contestar cinco cosas distintas y NINGUNA se pinta en
+// blanco. Una lista vacía porque no hay soportes y una lista vacía porque
+// el buscador se cayó se ven igual si uno no lo dice, y en una audiencia
+// esa confusión hace aceptar una glosa que sí estaba soportada.
+function mesaPintarSoportes(s){
+  s = s || {};
+  if(s.estado === 'CON_SOPORTES'){
+    var lista = (s.archivos || []).filter(function(a){ return a && a.nombre; });
+    if(!lista.length){
+      // Dijo que había, pero no vino ninguno legible. Antes esto pintaba
+      // una caja vacía: «3 soportes» y tres renglones en blanco.
+      return '<span class="mesa-sop-err">El buscador dice que hay ' + (s.cuantos||0)
+           + ' soporte(s) pero no se pudo leer ninguno. NO quiere decir que la '
+           + 'factura no los tenga: quiere decir que no se pudieron mostrar.</span>';
+    }
+    var h = lista.map(function(a){
+      var kb = a.tamano_kb ? ' · ' + Math.round(a.tamano_kb) + ' KB' : '';
+      return '<div class="mesa-dr-arch"><span>' + escHtml(a.nombre) + '</span>'
+           + '<small style="color:var(--text3)">' + escHtml(a.tipo_codigo || a.tipo || '') + kb + '</small></div>';
+    }).join('');
+    if(s.cuantos > lista.length) h += '<small>… y ' + (s.cuantos - lista.length) + ' más</small>';
+    if(s.descartados) h += '<div class="mesa-sop-err">' + escHtml(s.detalle || '') + '</div>';
+    return h;
+  }
+  if(s.estado === 'SIN_SOPORTES')
+    return '<span style="color:var(--text3)">' + escHtml(s.detalle
+      || 'No se encontraron soportes de esta factura en el archivo.') + '</span>';
+  if(s.estado === 'DATOS_INVALIDOS' || s.estado === 'SIN_INDICE')
+    return '<span class="mesa-sop-err">' + escHtml(s.detalle
+      || 'No se pudo consultar el archivo de soportes.') + '</span>';
+  // INDEXANDO, o cualquier estado que no se conozca: nunca «no tiene».
+  return '<span class="mesa-sop-duda">Todavía no se puede saber: '
+       + escHtml(s.detalle || 'el buscador de soportes no está listo') + '</span>';
+}
+
+function mesaCajaDeSubida(factura){
+  return '<div class="mesa-subir" data-factura="' + escHtml(factura || '') + '">'
+    + '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">'
+    +   '<input type="file" id="mesa-sub-file" accept=".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,'
+    +     'application/pdf,image/png,image/jpeg,image/webp,image/tiff">'
+    +   '<input type="text" id="mesa-sub-nota" placeholder="¿para qué sirve? (opcional)" style="flex:1;min-width:12rem">'
+    +   '<button class="btn btn-primary btn-sm" id="mesa-sub-btn" onclick="mesaSubirSoporte()">Subir</button>'
+    + '</div>'
+    + '<small style="color:var(--text3)">Solo PDF e imágenes, hasta 50 MB. '
+    +   'Un Excel o un Word hay que pasarlo antes a PDF.</small>'
+    + '<div id="mesa-sub-estado"></div>'
+    + '<div id="mesa-sub-lista"></div></div>';
+}
+
+async function mesaCargarSubidos(factura){
+  var caja = document.getElementById('mesa-sub-lista');
+  if(!caja || !MESA) return;
+  caja.innerHTML = '<small style="color:var(--text3)">Buscando lo ya subido…</small>';
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes-subidos?factura='
+                        + encodeURIComponent(factura || ''), {headers: authH()});
+    if(!r.ok){ caja.innerHTML = '<div class="mesa-sop-err">No se pudo leer lo subido (HTTP ' + r.status + ')</div>'; return; }
+    var xs = await r.json();
+    if(!Array.isArray(xs) || !xs.length){
+      caja.innerHTML = '<small style="color:var(--text3)">Todavía no se ha subido nada en esta mesa para esta factura.</small>';
+      return;
+    }
+    caja.innerHTML = xs.map(function(a){
+      var kb = a.tamano_bytes ? Math.round(a.tamano_bytes/1024) + ' KB' : '';
+      return '<div class="mesa-dr-arch">'
+        + '<a href="#" onclick="mesaBajarSoporte(' + a.id + ', event); return false">' + escHtml(a.nombre) + '</a>'
+        + '<small style="color:var(--text3)">' + kb + ' · ' + escHtml(a.subido_por || '') + '</small>'
+        + '<button class="btn btn-ghost btn-sm" title="Quitar" onclick="mesaQuitarSoporte(' + a.id + ')">✕</button>'
+        + (a.nota ? '<div style="width:100%"><small>' + escHtml(a.nota) + '</small></div>' : '')
+        + '</div>';
+    }).join('');
+  }catch(e){ caja.innerHTML = '<div class="mesa-sop-err">Error de conexión: ' + escHtml(e.message) + '</div>'; }
+}
+
+async function mesaSubirSoporte(){
+  var cont = document.querySelector('.mesa-subir');
+  var inp = document.getElementById('mesa-sub-file');
+  var btn = document.getElementById('mesa-sub-btn');
+  var est = document.getElementById('mesa-sub-estado');
+  if(!cont || !inp || !MESA) return;
+  var factura = cont.getAttribute('data-factura') || '';
+  var f = inp.files && inp.files[0];
+  if(!f){ est.innerHTML = '<div class="mesa-sop-err">Primero elija el archivo.</div>'; return; }
+
+  // El tope se comprueba ACÁ TAMBIÉN, antes de mandar: en la red del
+  // hospital, subir 40 MB para que el servidor los rechace son minutos
+  // perdidos con la EPS en la sala.
+  if(f.size > 50*1024*1024){
+    est.innerHTML = '<div class="mesa-sop-err">«' + escHtml(f.name) + '» pesa '
+      + (f.size/1048576).toFixed(1) + ' MB y el tope son 50 MB. Bájele el peso '
+      + 'con la caja de Herramientas PDF antes de subirlo.</div>';
+    return;
+  }
+  // Un escaneo de 40 MB por la red del hospital no es instantáneo. Sin este
+  // aviso, el auditor cree que se colgó y le da otra vez.
+  var pesado = f.size > 8*1024*1024;
+
+  // Estado de carga: el botón se bloquea para que un doble clic no suba el
+  // mismo soporte dos veces.
+  btn.disabled = true; inp.disabled = true;
+  var textoOriginal = btn.textContent;
+  btn.textContent = 'Subiendo…';
+  est.innerHTML = '<div class="mesa-sub-cargando"><span class="mesa-spinner"></span>'
+                + 'Subiendo «' + escHtml(f.name) + '»'
+                + (pesado ? ' (' + (f.size/1048576).toFixed(0) + ' MB — puede tardar, no cierre la ventana)' : '')
+                + '…</div>';
+  try{
+    var fd = new FormData();
+    fd.append('archivo', f);
+    fd.append('factura', factura);
+    fd.append('nota', (document.getElementById('mesa-sub-nota')||{}).value || '');
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes-subidos',
+                        {method:'POST', headers: authH(), body: fd});
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      est.innerHTML = '<div class="mesa-sop-err">' + escHtml(e.detail || ('No se pudo subir (HTTP ' + r.status + ')')) + '</div>';
+      return;
+    }
+    est.innerHTML = '<div class="mesa-sub-ok">Subido.</div>';
+    inp.value = '';
+    var nota = document.getElementById('mesa-sub-nota'); if(nota) nota.value = '';
+    mesaCargarSubidos(factura);
+    if(typeof mesaTraerSoportes === 'function') mesaTraerSoportes();
+  }catch(e){
+    est.innerHTML = '<div class="mesa-sop-err">Error de conexión: ' + escHtml(e.message) + '</div>';
+  }finally{
+    btn.disabled = false; inp.disabled = false; btn.textContent = textoOriginal;
+  }
+}
+
+async function mesaBajarSoporte(id, ev){
+  if(ev) ev.preventDefault();
+  if(!MESA) return;
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes-subidos/' + id, {headers: authH()});
+    if(!r.ok){ toast('No se pudo bajar el soporte (HTTP ' + r.status + ')', 'error'); return; }
+    var blob = await r.blob();
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = (r.headers.get('content-disposition')||'').split('filename="')[1]?.split('"')[0] || 'soporte';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+}
+
+async function mesaQuitarSoporte(id){
+  if(!MESA) return;
+  if(!confirm('¿Quitar este soporte de la mesa?')) return;
+  var cont = document.querySelector('.mesa-subir');
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/soportes-subidos/' + id,
+                        {method:'DELETE', headers: authH()});
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      toast(e.detail || ('No se pudo quitar (HTTP ' + r.status + ')'), 'error');
+      return;
+    }
+    mesaCargarSubidos(cont ? cont.getAttribute('data-factura') : '');
+  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
+}
+
+async function mesaComentar(lineaId){
+  var campo = document.getElementById('mesa-dr-nuevo');
+  var texto = (campo && campo.value || '').trim();
+  if(!texto){ toast('Falta el texto','Escribí el comentario antes de anotarlo','warning'); return; }
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/linea/' + lineaId + '/comentario', {
+      method:'POST', headers: Object.assign({'Content-Type':'application/json'}, authH()),
+      body: JSON.stringify({texto: texto})
+    });
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      toast('No se guardó', escHtml(e.detail || ('HTTP ' + r.status)), 'error'); return;
+    }
+    mesaGestionar(lineaId);
+  }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
+}
+
+async function mesaGuardar(lineaId, cambios){
+  if(!MESA) return;
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/linea/' + lineaId, {
+      method:'PATCH', headers: Object.assign({'Content-Type':'application/json'}, authH()),
+      body: JSON.stringify(cambios)
+    });
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      mesaEstado('No se guardó: ' + escHtml(e.detail||('HTTP '+r.status)),'auto-error');
+      return;
+    }
+    var d = await r.json();
+    var linea = MESA.lineas.filter(function(l){ return l.id === lineaId; })[0];
+    if(linea){ Object.assign(linea, cambios); linea.pendiente = d.pendiente; }
+    MESA.resumen = d.resumen;
+    var celda = document.querySelector('[data-pend="' + lineaId + '"]');
+    if(celda){
+      celda.textContent = fmtCOP(d.pendiente);
+      celda.className = 'mesa-pend-' + (Math.abs(d.pendiente) < 0.01 ? '0' : 'x');
+    }
+    mesaCifras();
+    mesaEstado('Guardado.','auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
+function mesaTodo(lineaId, campo){
+  var l = MESA.lineas.filter(function(x){ return x.id === lineaId; })[0];
+  if(!l) return;
+  var cambios = {acepta_ips:0, levanta_entidad:0, ratificado:0};
+  cambios[campo] = l.glosa_inicial;
+  mesaGuardar(lineaId, cambios).then(function(){ mesaPintar(); });
+}
+
+async function mesaDescargar(){
+  if(!MESA) return;
+  mesaEstado('Armando el acta…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.xlsm', {headers: authH()});
+    if(!r.ok){ var e1 = await r.json().catch(function(){return {}});
+      mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+    var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsm';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    mesaEstado('Acta descargada.','auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
+async function mesaCerrar(){
+  if(!MESA) return;
+  var r0 = MESA.resumen;
+  var aviso = r0.sin_repartir
+    ? 'Quedan ' + r0.sin_repartir + ' renglón(es) sin repartir. '
+    : '';
+  if(!confirm(aviso + '¿Cerrar la mesa? Después no se pueden cambiar los renglones.')) return;
+  mesaEstado('Cerrando…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/cerrar', {method:'POST', headers: authH()});
+    if(!r.ok){ var e2 = await r.json().catch(function(){return {}});
+      mesaEstado('No se pudo cerrar: ' + escHtml(e2.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+    var d = await r.json();
+    MESA.estado = 'CERRADA';
+    mesaPintar(); mesaListar();
+    var msg = 'Mesa cerrada. Se guardaron ' + (d.aprendido ? d.aprendido.nuevas : 0)
+      + ' tipificación(es) para la próxima.';
+    if(d.aviso_memoria) msg = escHtml(d.aviso_memoria);
+    mesaEstado(msg, d.aviso_memoria ? 'auto-error' : 'auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
 // ── Acta de la mesa (Excel): revisar cuadre, optimizar e imprimir ──
 function actaxArchivo(){
   var i = document.getElementById('actax-file');
@@ -24483,7 +26779,9 @@ window.addEventListener('DOMContentLoaded',function(){
   // auditor recarga la página. Sin esto, los botones que no le corresponden
   // reaparecen en cada F5 y el orden del menú dura un solo rato.
   try{ aplicarPermisosDelMenu(); }catch(e){}
-  if(localStorage.getItem('dark')==='1') document.body.classList.add('dark');
+  // Health-Tech (03-09-2026): el modo oscuro grafito es el predeterminado.
+  // La eleccion guardada del gestor sigue mandando ('0' = prefiere claro).
+  if(localStorage.getItem('dark')!=='0') document.body.classList.add('dark');
   // Registrar service worker para PWA (solo si es servido por HTTPS o localhost)
   if('serviceWorker' in navigator){
     navigator.serviceWorker.register('/sw.js').catch(function(){});
@@ -25014,10 +27312,10 @@ function _spotComandos(query){
     'analizar':'analizar','analiz':'analizar',
     'mis glosas':'mis-glosas','pendientes':'mis-glosas',
     'historial':'historial',
-    'alertas':'alertas','vencidas':'alertas',
+    // 04-09-2026: «Alertas» y «Resumen del mes» se ocultaron del menú a pedido
+    // de Yesid; se quitan también de los atajos de Ctrl+K para no reabrirlos.
     'dashboard':'dashboard','tablero':'dashboard',
     'adres':'glosas-adres','glosas adres':'glosas-adres','paquete':'glosas-adres',
-    'resumen del mes':'resumen-mes','resumen mes':'resumen-mes','resumen':'resumen-mes',
     'auditoria':'audit','auditoría':'audit','audit log':'audit',
     'usuarios':'usuarios','equipo':'usuarios',
     'contratos':'contratos',
@@ -26983,9 +29281,163 @@ function paAjustarMisGlosas(){
     return r;
   };
 })();
+
+// ═══════════════════════════════════════════════════════════════════════
+//  PRE-AUDITORÍA CONCURRENTE (V3, Pilar 2) — el tablero de prevención
+//
+//  El HIS del hospital consulta el motor ANTES de timbrar cada factura.
+//  Acá se ve qué le contestamos: cuántas pasaron, cuántas se bloquearon y
+//  —lo que de verdad importa— cuánta plata se corrigió antes de que la
+//  factura saliera. Prefijo preAud* porque pa* ya está tomado en esta
+//  página por el ajuste de «Mis glosas».
+// ═══════════════════════════════════════════════════════════════════════
+var PREAUD = { eventos: [], resumen: null };
+
+function preAudPill(estado){
+  var mapa = {
+    APROBADO:    ['✓ Aprobado',    'var(--sinac-green-600,#059669)'],
+    ADVERTENCIA: ['⚠ Advertencia', 'var(--sinac-amber-600,#D97706)'],
+    BLOQUEO:     ['⛔ Bloqueo',     'var(--sinac-red-600,#DC2626)']
+  };
+  var m = mapa[estado] || ['— ' + (estado || 'sin dictamen'), 'var(--text3)'];
+  return '<span style="display:inline-block;padding:.15rem .5rem;border-radius:999px;' +
+    'font-size:.72rem;font-weight:700;white-space:nowrap;color:#fff;background:' + m[1] + '">' +
+    escHtml(m[0]) + '</span>';
+}
+
+function preAudTarjeta(titulo, valor, nota, color){
+  return '<div class="chart-card" style="padding:.9rem 1rem">' +
+    '<div style="font-size:.72rem;color:var(--text3);text-transform:uppercase;letter-spacing:.04em">' + escHtml(titulo) + '</div>' +
+    '<div style="font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;margin-top:.15rem;color:' + (color || 'var(--text)') + '">' + valor + '</div>' +
+    '<div style="font-size:.72rem;color:var(--text3);margin-top:.15rem">' + escHtml(nota) + '</div>' +
+  '</div>';
+}
+
+function preAudPintarResumen(r){
+  var host = document.getElementById('preaud-tarjetas');
+  if(!host) return;
+  var pe = r.por_estado || {};
+  host.innerHTML =
+    preAudTarjeta('Dinero salvado', fmtCOP(r.dinero_salvado || 0),
+      (r.facturas_corregidas || 0) + ' factura(s) bloqueada(s) que se corrigieron y volvieron a pasar',
+      'var(--sinac-green-600,#059669)') +
+    preAudTarjeta('Riesgo sin resolver', fmtCOP(r.riesgo_sin_resolver || 0),
+      'Bloqueadas que todavía no han vuelto: no sabemos qué se hizo con ellas',
+      'var(--sinac-red-600,#DC2626)') +
+    preAudTarjeta('Evaluaciones', fmtNum(r.evaluaciones || 0),
+      (pe.APROBADO || 0) + ' aprobadas · ' + (pe.ADVERTENCIA || 0) + ' con reparo · ' + (pe.BLOQUEO || 0) + ' bloqueadas', null) +
+    preAudTarjeta('Facturas bloqueadas', fmtNum(r.facturas_bloqueadas || 0),
+      'Distintas, no evaluaciones: una factura puede consultarse varias veces', null);
+}
+
+function preAudFila(e){
+  var alertas = Number(e.total_alertas || 0);
+  var sinIA = String(e.cruce_clinico_estado || '').indexOf('OMITIDO') === 0;
+  return '<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="preAudVerDetalle(' + Number(e.id) + ')" title="Ver los reparos de esta evaluación">' +
+    '<td style="padding:.5rem .6rem;font-weight:600">' + escHtml(e.factura || '—') + '</td>' +
+    '<td style="padding:.5rem .6rem;color:var(--text3);font-size:.76rem;white-space:nowrap">' + escHtml(fmtFecha(e.creado_en)) + '</td>' +
+    '<td style="padding:.5rem .6rem">' + preAudPill(e.estado) + '</td>' +
+    '<td style="padding:.5rem .6rem;text-align:center">' + (alertas ? alertas : '—') + '</td>' +
+    '<td class="num" style="padding:.5rem .6rem;text-align:right">' + fmtCOP(e.valor_en_riesgo || 0) + '</td>' +
+    '<td class="num" style="padding:.5rem .6rem;text-align:right;color:var(--text3)">' + fmtCOP(e.valor_factura || 0) + '</td>' +
+    '<td style="padding:.5rem .6rem;font-size:.72rem;color:var(--text3);white-space:nowrap">' +
+      (sinIA ? 'sin cruce clínico' : escHtml(e.modelo_utilizado || '—')) + '</td>' +
+  '</tr>';
+}
+
+function preAudPintarTabla(lista){
+  var host = document.getElementById('preaud-tabla');
+  if(!host) return;
+  if(!lista.length){
+    host.innerHTML = '<div class="chart-card" style="padding:1.6rem;text-align:center;color:var(--text3)">' +
+      'Todavía no hay evaluaciones. Cuando el sistema del hospital empiece a consultar antes de timbrar, cada factura aparece acá.</div>';
+    return;
+  }
+  host.innerHTML = '<div class="chart-card" style="padding:.4rem;overflow-x:auto">' +
+    '<table style="width:100%;border-collapse:collapse;font-size:.82rem">' +
+    '<thead><tr style="text-align:left;color:var(--text3);font-size:.74rem">' +
+      '<th style="padding:.5rem .6rem">Factura</th>' +
+      '<th style="padding:.5rem .6rem">Fecha</th>' +
+      '<th style="padding:.5rem .6rem">Dictamen</th>' +
+      '<th style="padding:.5rem .6rem;text-align:center">Reparos</th>' +
+      '<th style="padding:.5rem .6rem;text-align:right">En riesgo</th>' +
+      '<th style="padding:.5rem .6rem;text-align:right">Valor factura</th>' +
+      '<th style="padding:.5rem .6rem">Cruce clínico</th>' +
+    '</tr></thead><tbody>' + lista.map(preAudFila).join('') + '</tbody></table></div>';
+}
+
+function preAudPedir(url){
+  return fetch(url, {headers: authH()}).then(function(r){
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  });
+}
+
+function preAudCargar(){
+  var host = document.getElementById('preaud-tabla');
+  if(host) host.innerHTML = '<div class="chart-card" style="padding:1.6rem;text-align:center;color:var(--text3)">Cargando…</div>';
+  var estado = (document.getElementById('preaud-estado') || {}).value || '';
+  var factura = ((document.getElementById('preaud-factura') || {}).value || '').trim();
+  var qs = '?limite=300';
+  if(estado) qs += '&estado=' + encodeURIComponent(estado);
+  if(factura) qs += '&factura=' + encodeURIComponent(factura);
+
+  preAudPedir('/pre-auditoria/resumen')
+    .then(function(r){ PREAUD.resumen = r; preAudPintarResumen(r); })
+    .catch(function(e){
+      var t = document.getElementById('preaud-tarjetas');
+      if(t) t.innerHTML = '<div class="chart-card" style="padding:1rem;color:var(--text3)">No se pudieron traer las cifras (' + escHtml(e.message || 'error') + ').</div>';
+    });
+
+  preAudPedir('/pre-auditoria/eventos' + qs)
+    .then(function(lista){ PREAUD.eventos = lista || []; preAudPintarTabla(PREAUD.eventos); })
+    .catch(function(e){
+      if(host) host.innerHTML = '<div class="chart-card" style="padding:1.4rem;color:var(--text3)">' +
+        'No se pudo leer el tablero de pre-auditoría (' + escHtml(e.message || 'error') + '). ' +
+        '<button class="btn btn-ghost" onclick="preAudCargar()" style="font-size:.78rem;margin-left:.4rem">Reintentar</button></div>';
+    });
+}
+
+function preAudVerDetalle(id){
+  preAudPedir('/pre-auditoria/eventos/' + id)
+    .then(function(e){
+      var alertas = e.alertas || [];
+      var cuerpo = alertas.length
+        ? alertas.map(function(a){
+            var color = a.severidad === 'BLOQUEO' ? 'var(--sinac-red-600,#DC2626)' : 'var(--sinac-amber-600,#D97706)';
+            return '<div style="border-left:3px solid ' + color + ';padding:.5rem .7rem;margin-bottom:.6rem;background:var(--bg-card);border-radius:6px">' +
+              '<div style="font-weight:700;font-size:.85rem">' + escHtml(a.titulo || '') +
+                ' <span style="font-weight:500;color:var(--text3);font-size:.75rem">' + escHtml(a.codigo_glosa || '') + '</span></div>' +
+              '<div style="font-size:.78rem;color:var(--text2);margin-top:.2rem">' + escHtml(a.detalle || '') + '</div>' +
+              '<div style="font-size:.72rem;color:var(--text3);margin-top:.25rem">' +
+                escHtml(a.origen === 'IA' ? 'Lo levantó la IA — lo decide el médico auditor' : 'Regla determinista') +
+                ' · en riesgo ' + fmtCOP(a.valor_en_riesgo || 0) + '</div>' +
+            '</div>';
+          }).join('')
+        : '<div style="color:var(--text3);font-size:.82rem">Sin reparos: esta factura pasó limpia.</div>';
+      preAudModal('Factura ' + escHtml(e.factura || '') + ' · ' + preAudPill(e.estado), cuerpo);
+    })
+    .catch(function(e){ toast('No se pudo abrir', e.message || 'Error', 'error'); });
+}
+
+function preAudModal(titulo, cuerpo){
+  var viejo = document.getElementById('preaud-modal');
+  if(viejo) viejo.remove();
+  var d = document.createElement('div');
+  d.id = 'preaud-modal';
+  d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center';
+  d.innerHTML = '<div style="background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:1.3rem;max-width:680px;width:92%;max-height:82vh;overflow:auto">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;margin-bottom:.9rem">' +
+      '<div style="font-weight:700;font-size:1rem">' + titulo + '</div>' +
+      '<button class="btn btn-ghost" onclick="document.getElementById(\'preaud-modal\').remove()" style="font-size:.8rem">✕ Cerrar</button>' +
+    '</div>' + cuerpo + '</div>';
+  d.addEventListener('click', function(ev){ if(ev.target === d) d.remove(); });
+  document.body.appendChild(d);
+}
 </script>
 <!-- SINAC UX 2.0 — Modo Enfocado + Command Palette + atajos -->
 <script src="/static/sinac-ux.js"></script>
+<script src="/static/healthtech.js"></script>
 <!-- SINAC Asistente Predictivo — Ola 4: detecta código/valor/plantilla en vivo -->
 <script src="/static/sinac-asistente.js"></script>
 <!-- SINAC Analizar PRO — transforma gauge/chips/dictamen vía MutationObserver -->

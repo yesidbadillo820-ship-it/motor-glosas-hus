@@ -4,6 +4,7 @@ import logging
 import re
 from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Request
+from sqlalchemy import desc, func
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel
@@ -106,6 +107,61 @@ def eps_sin_contrato(
         "total_eps_sin_contrato": len(items),
         "items": items,
     }
+
+
+@router.get("/eps-seleccionables", response_model=List[str])
+def eps_seleccionables(
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Las entidades que un auditor puede elegir para analizar una glosa.
+
+    09-09-2026. El desplegable de «EPS / Entidad Pagadora» del botón
+    Analizar se llenaba con `GET /contratos/`, así que solo ofrecía las
+    entidades con `ContratoRecord`: SURA, SALUD TOTAL, EMSSANAR, SAVIA y
+    MUTUAL SER —reales, con bot de portal y lógica propia en el resto del
+    motor— jamás aparecían, y el auditor solo podía elegir
+    «OTRA / SIN DEFINIR» para ellas. Todos esos dictámenes salían genéricos.
+
+    `/eps-sin-contrato` (arriba) no resuelve esto solo: solo lista EPS que
+    YA están en `GlosaRecord.eps`, y una EPS que nunca se pudo seleccionar
+    tampoco pudo quedar guardada con su nombre real — es un candado que se
+    cierra solo. Esta ruta une TRES fuentes para que eso no vuelva a pasar:
+    el catálogo fijo de entidades reales, las que ya tienen contrato, y las
+    que ya aparecen en el historial aunque no tengan contrato.
+    """
+    from app.models.db import GlosaRecord
+    from app.services.catalogo_eps import eps_seleccionables as _unir
+
+    # El marcador «OTRA / SIN DEFINIR» ya no se filtra acá: lo hace
+    # `eps_seleccionables` para TODAS las fuentes. Filtrarlo solo en el
+    # historial dejaba entrar el de los contratos, y en la captura de Yesid
+    # del 10-09-2026 el marcador salía dos veces en el desplegable.
+    con_contrato = [c.eps for c in db.query(ContratoRecord.eps).all() if c.eps]
+
+    # El historial va ORDENADO POR CUÁNTAS GLOSAS tiene cada grafía, de más a
+    # menos: cuando la misma entidad está escrita de dos maneras y ninguna
+    # tiene contrato, sobrevive la que de verdad se usa. El caso que lo pide:
+    # «DIRECCION DE SANIDAD EJERCITO - DISPENSARIO MEDICO BUCARAMANGA» tiene
+    # 332 glosas y «DISPENSARIO MEDICO» es una entrada del catálogo fijo.
+    en_historial = [
+        eps
+        for eps, _n in (
+            db.query(GlosaRecord.eps, func.count(GlosaRecord.id).label("n"))
+            .filter(GlosaRecord.eps.isnot(None))
+            .group_by(GlosaRecord.eps)
+            .order_by(desc("n"))
+            .all()
+        )
+        if eps and eps.strip()
+    ]
+    # `preferidas` = las que tienen contrato cargado. Cuando la misma entidad
+    # está escrita de dos maneras (el caso de Yesid del 10-09-2026: SALUD
+    # TOTAL / SALUD TOTAL EPS, DISPENSARIO MEDICO / DIRECCION DE SANIDAD
+    # EJERCITO - DISPENSARIO MEDICO BUCARAMANGA), sobrevive el nombre con el
+    # que está FIRMADO el contrato: es el que la entidad reconoce y el que
+    # debe salir citado en el dictamen.
+    return _unir(en_historial, preferidas=con_contrato)
 
 
 @router.get("/exportar.csv")
