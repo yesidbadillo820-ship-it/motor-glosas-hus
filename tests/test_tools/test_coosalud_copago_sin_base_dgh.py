@@ -143,6 +143,39 @@ def test_cobertura_la_responde_cartera_y_tiene_texto(coo):
     assert "CALIDAD" not in coo.OBS_POR_TIPO, "CALIDAD sí la responden las doctoras"
 
 
+def test_cobertura_lleva_el_texto_que_dicto_el_area(coo):
+    """El texto oficial del 14-09-2026, palabra por palabra.
+
+    Va a una EPS y se firma a nombre del hospital: si alguien lo reescribe
+    "para que suene mejor", esta prueba lo caza. Antes hubo un borrador
+    provisional que citaba la Resolución 3047 como derogada; el área lo
+    reemplazó por este.
+    """
+    esperado = (
+        "E.S.E. HUS NO ACEPTA GLOSA POR COBERTURA, TODOS LOS SERVICIOS "
+        "ASISTENCIALES PRESENTADOS EN EL COBRO SE FACTURARON EN TOTAL "
+        "CONFORMIDAD CON EL OBJETO, ALCANCE Y CONDICIONES DEL CONTRATO N° "
+        "68001S00060339-24 Y 68001C00060340-24, PLENAMENTE VIGENTE PARA LA "
+        "PRESTACIÓN DEL SERVICIO. ASIMISMO, SE APLICÓ LA LIQUIDACIÓN "
+        "CORRESPONDIENTE A LA TARIFA SOAT VIGENTE (SMLV - 20%) Y/O LA TARIFA "
+        "INSTITUCIONAL DEBIDAMENTE ADOPTADA MEDIANTE RESOLUCIÓN INTERNA DE LA "
+        "E.S.E. HUS. NOTA: DE CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE "
+        "2011, EN CONCORDANCIA CON EL DECRETO 441 DE 2022, SI LA ENTIDAD "
+        "RESPONSABLE DEL PAGO (ERP) NO SE PRONUNCIA O NO RATIFICA SU OBJECIÓN "
+        "DENTRO DE LOS DIEZ (10) DÍAS HÁBILES POSTERIORES A LA RECEPCIÓN DE "
+        "ESTA RESPUESTA, OPERARÁ DE PLENO DERECHO LA ACEPTACIÓN TÁCITA Y SE "
+        "DARÁ POR LEVANTADA LA RESPECTIVA GLOSA, QUEDANDO LA FACTURA EN FIRME "
+        "PARA SU INMEDIATO PAGO"
+    )
+    assert coo.OBS_POR_TIPO["COBERTURA"] == esperado
+
+
+def test_cobertura_ya_no_cita_la_resolucion_3047(coo):
+    # El borrador anterior le decía a COOSALUD que su norma estaba derogada.
+    # El texto del área no entra en esa discusión: se para en el contrato.
+    assert "3047" not in coo.OBS_POR_TIPO["COBERTURA"]
+
+
 def test_autorizacion_no_nombra_a_otro_pagador(coo):
     # El área entregó el texto nombrando a NUEVA EPS (venía de ese flujo).
     # Mandarle a COOSALUD una respuesta que nombra a otro pagador es regalarle
@@ -209,45 +242,12 @@ def test_sin_indice_no_estalla(coo):
     assert coo.cruzar_por_principio_desc({}, "538183", "OXIGENO") is None
 
 
-# ─── El texto de COBERTURA que dictó el área (14-09-2026) ────────────────────
+# ─── COBERTURA: lo que el texto del área arrastra consigo ────────────────────
 #
-# Son las 281 glosas CO4601 de la HUS545379 ($47.882.455). Antes había un texto
-# provisional; el área dictó el suyo y ESE es el que va. Estas pruebas están
-# para que nadie lo "mejore" con buena intención: el escrito lo firma el
-# hospital y lo lee la EPS, no se retoca desde el código.
-
-
-def test_cobertura_dice_lo_que_dicto_el_area(coo):
-    texto = coo.OBS_POR_TIPO["COBERTURA"]
-
-    # Arranca negando la glosa, sin rodeos.
-    assert texto.startswith("E.S.E. HUS NO ACEPTA GLOSA POR COBERTURA,")
-    # El argumento es el contrato: objeto, alcance y condiciones.
-    assert (
-        "OBJETO, ALCANCE Y CONDICIONES DEL CONTRATO N° 68001S00060339-24 "
-        "Y 68001C00060340-24" in texto
-    )
-    assert "PLENAMENTE VIGENTE PARA LA PRESTACIÓN DEL SERVICIO" in texto
-    # Y la liquidación: SOAT o tarifa institucional.
-    assert "TARIFA SOAT VIGENTE (SMLV - 20%)" in texto
-    assert "TARIFA INSTITUCIONAL DEBIDAMENTE ADOPTADA MEDIANTE RESOLUCIÓN INTERNA" in texto
-    # Cierra con la aceptación tácita, que es lo que pone a correr el reloj.
-    assert "ARTÍCULO 57 DE LA LEY 1438 DE 2011" in texto
-    assert "DECRETO 441 DE 2022" in texto
-    assert "DIEZ (10) DÍAS HÁBILES" in texto
-    assert "ACEPTACIÓN TÁCITA" in texto
-    assert texto.endswith("QUEDANDO LA FACTURA EN FIRME PARA SU INMEDIATO PAGO")
-
-
-def test_cobertura_ya_no_discute_sobre_la_resolucion_derogada(coo):
-    # El texto provisional atacaba la glosa diciendo que se apoyaba en la
-    # Resolución 3047 de 2008, derogada. El área lo quitó: ahora el argumento
-    # es el contrato. Si alguien devuelve el texto viejo, esta prueba lo canta.
-    texto = coo.OBS_POR_TIPO["COBERTURA"]
-
-    assert "3047 DE 2008" not in texto
-    assert "DEROGADA" not in texto
-    assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA" not in texto
+# Que el texto sea el correcto ya lo fija `test_cobertura_lleva_el_texto_que_
+# dicto_el_area`, arriba. Lo de acá es lo que ese texto arrastra y nadie más
+# mira: por dónde más sale, y una diferencia entre dos textos del área que es
+# deliberada y no se debe "emparejar".
 
 
 def test_cobertura_no_se_queda_sin_el_texto_en_el_archivo_de_tramites(coo):
