@@ -28,6 +28,19 @@ dijo la EPS, lo que contestó el motor, la confianza, el modelo de IA que la
 redactó y **si el servicio tiene tarifa pactada cargada**. Se copia y se pega
 en el chat para revisarlas juntas.
 
+**Qué NO trae, y por qué.** Solo salen las glosas que el motor **analizó de
+verdad**. Quedan fuera dos familias que no sirven para juzgarlo:
+
+- **Las que nadie ha analizado.** Entraron por importación y su «dictamen» dice
+  *«Glosa importada desde recepción · Pendiente de análisis»*. Es un aviso de
+  que falta trabajarlas, no una respuesta.
+- **Las contestadas con plantilla** (extemporaneidad, los textos del área).
+  Son válidas y son muchas, pero no las escribió ninguna IA: revisarlas mide si
+  un formato quedó completo, no si el motor argumenta bien.
+
+Se aprendió midiendo: de las 3.028 glosas de la base, **las cinco que más plata
+valían eran las cinco inservibles** — tres sin analizar y dos de plantilla.
+
 Filtros:
 
 | | |
@@ -36,6 +49,12 @@ Filtros:
 | `--eps COOSALUD` | solo esa entidad (basta un pedazo del nombre) |
 | `--desde-valor 1000000` | solo de un millón para arriba |
 | `--largo 5000` | ver más texto del dictamen (por defecto 2.500) |
+| `--incluir-texto-fijo` | también las de plantilla |
+| `--incluir-sin-analizar` | también las que nadie ha analizado |
+
+El texto sale **sin las etiquetas HTML** con que se pinta en pantalla, y los
+renglones que el portal repite una vez por unidad del servicio se muestran una
+sola vez, diciendo cuántas veces venían.
 
 ### 2. Marcar el veredicto
 

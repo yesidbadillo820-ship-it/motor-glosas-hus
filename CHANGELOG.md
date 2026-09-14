@@ -1,5 +1,60 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (3) — Los 62 veredictos que media plataforma no veía
+
+**Corrección de la propia mesa, encontrada en su primera corrida real.** El
+filtro era «que tenga dictamen», y el aviso de importación (*«Glosa importada
+desde recepción · Pendiente de análisis»*) también vive en ese campo. Resultado:
+de las 3.028 glosas, las cinco de mayor valor que trajo eran tres sin analizar
+(`modelo_ia='importacion_recepcion'`) y dos de plantilla (`texto_fijo`).
+Ahora se excluyen ambas por defecto, con `--incluir-sin-analizar` y
+`--incluir-texto-fijo` para pedirlas a propósito. Además el texto sale sin el
+HTML de presentación (`sin_html`) y los renglones que el portal repite por
+unidad del servicio se colapsan indicando cuántas veces venían
+(`sin_repeticiones`) — presentación, el dato guardado no se toca.
+
+
+El diagnóstico sobre la base real del hospital (3.028 glosas) dejó ver dos
+cosas que el arreglo del veredicto no cubría.
+
+**1. Los veredictos de antes.** Hay 62 glosas con veredicto final de la EPS
+(32 LEVANTADA, 30 RATIFICADA) marcadas cuando el motor lo anotaba en un solo
+campo. El arreglo de la sesión anterior vale de ahí en adelante; esas 62
+siguen invisibles para `plata_recuperada`, `dashboard_ejecutivo`, `usuarios`,
+`rag_service`, `ml_ratificacion` y `detector_anomalias`.
+
+`tools/sanear_veredictos.py` (nuevo) las completa. La fecha sale de la
+**bitácora de auditoría** (`AuditLogRecord` con `campo='estado'` y
+`valor_nuevo` igual al estado actual, la más reciente): no es cuándo decidió
+la EPS, es cuándo se registró, que es lo más cerca de la verdad sin
+inventarla. Donde no hay rastro, la fecha **queda en blanco a propósito** —
+ponerle la de hoy diría que la EPS decidió hoy, y la de creación que decidió
+antes de que le contestáramos. Por eso el saneo no usa la fecha que pone
+`sellar_veredicto_eps` (correcta al marcar hoy, mentira al completar lo de
+antes): llama al sello por la decisión de qué estados cuentan, y la fecha la
+pone él.
+
+**2. La misma entidad con dos nombres.** `FAMISANAR EPS` (303 glosas) y
+`FAMISANAR` (83); `ADRES-ACCIDENTES DE TRANSITO` (72) y `ADRES ACCIDENTES DE
+TRANSITO` (9), que difieren en un guion. No es cosmético:
+`confidence_scorer.py:82` compara `GlosaRecord.eps == eps` —exacto— y
+`few_shot_gold.py:167` usa `ilike` sin comodines, que es lo mismo. Una glosa
+escrita de una forma **no encuentra los casos ganados escritos de la otra**. Y
+la búsqueda de tarifa pactada hace `tarifa.eps ILIKE '%<eps de la glosa>%'`,
+así que una glosa de «FAMISANAR EPS» tampoco alcanza una tarifa cargada como
+«FAMISANAR».
+
+La herramienta lo **informa y no lo toca**: agrupa por nombre normalizado (sin
+tildes, sin signos, sin las palabras de razón social ni las letras sueltas de
+«E.P.S.»/«S.A.S.», sin el régimen) y dice cuántos casos ganados quedan fuera
+del alcance del nombre principal. Cuál nombre es el bueno lo decide el área.
+
+**Pruebas:** 24 en `tests/test_tools/test_sanear_veredictos.py`, la mayoría
+sobre lo que la herramienta NO debe hacer: inventarse una fecha, robarle la de
+otra glosa, sellar estados que no son veredicto (EXTEMPORANEA,
+REQUIERE_SOPORTES), suponer la plata recuperada, o juntar dos pagadores
+distintos (AXA SOAT UVB y AXA SOAT UVT siguen separados).
+
 ## Sesión 14-sep-2026 (2) — Mesa de pruebas, y el veredicto que se guardaba a medias
 
 **El defecto, encontrado al ir a empezar.** Marcar el veredicto de la EPS

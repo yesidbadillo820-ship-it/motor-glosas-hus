@@ -42,6 +42,7 @@ Permisos: sesión normal del auditor, sin «Ejecutar como administrador».
 from __future__ import annotations
 
 import argparse
+import html
 import re
 import sys
 from datetime import datetime, timezone
@@ -57,6 +58,20 @@ from _dinero import a_texto  # noqa: E402
 
 # Estados en los que la glosa ya no sirve de prueba: la EPS ya decidió.
 YA_DECIDIDAS = ("LEVANTADA", "RATIFICADA", "ACEPTADA", "CONCILIADA")
+
+# El motor marca así las glosas que entraron por importación y NADIE ha
+# analizado todavía. Su "dictamen" es un aviso de que falta trabajarlas, no una
+# respuesta: mandarlas a juzgar es pedirle al auditor que evalúe una hoja en
+# blanco. Medido el 14-09-2026 sobre la base real: de 3.028 glosas, las cinco
+# que más plata valían eran todas de estas.
+MODELO_SIN_ANALIZAR = "importacion_recepcion"
+AVISO_SIN_ANALIZAR = "Glosa importada desde recepción"
+
+# Texto de plantilla —extemporaneidad, los textos del área—. Es válido y hay
+# 1.486, pero no lo escribió ninguna IA: revisarlo mide si un formato quedó
+# completo, no si el motor argumenta bien.
+MODELO_TEXTO_FIJO = "texto_fijo"
+
 ANCHO = 78
 
 
@@ -65,6 +80,50 @@ def _linea(titulo: str = "") -> None:
     if titulo:
         print(f" {titulo}")
         print("═" * ANCHO)
+
+
+def sin_html(texto: str) -> str:
+    """El dictamen sin etiquetas: acá se lee, no se pinta en pantalla."""
+    t = re.sub(r"<br\s*/?>", "\n", texto or "", flags=re.I)
+    t = re.sub(r"</(p|div|h[1-6]|li|tr)\s*>", "\n", t, flags=re.I)
+    t = re.sub(r"<[^>]+>", "", t)
+    t = html.unescape(t)
+    t = re.sub(r"[ \t]+", " ", t)
+    return re.sub(r"\n\s*\n+", "\n\n", t).strip()
+
+
+def sin_repeticiones(texto: str) -> str:
+    """La misma frase repetida veinte veces se muestra una vez, y se dice cuántas.
+
+    Las observaciones del portal repiten el renglón una vez por cada unidad del
+    servicio: «...$94695 ...$94695 ...$94695». Leer veinte copias no agrega
+    nada y tapa lo que sí hay que mirar. Esto es solo presentación — el dato
+    guardado no se toca.
+    """
+    salida = []
+    for linea in (texto or "").split("\n"):
+        # El espacio del final se agrega a propósito: el renglón que se repite
+        # lleva separador entre copias pero no después de la última, y sin esto
+        # la última copia queda coja y no se reconoce el patrón.
+        cuerpo = re.sub(r"\s+", " ", linea.strip()) + " "
+        m = re.fullmatch(r"(.{20,}?)\1{1,}", cuerpo)
+        if m:
+            unidad = m.group(1)
+            veces = len(cuerpo) // len(unidad)
+            salida.append(f"{unidad.strip()}   [se repite {veces} veces]")
+        else:
+            salida.append(linea)
+    return "\n".join(salida)
+
+
+def para_leer(texto: str, largo: int) -> str:
+    """Un bloque de texto listo para pegar en el chat."""
+    limpio = sin_repeticiones(sin_html(texto))
+    recorte = limpio[:largo]
+    sangrado = "  " + recorte.replace("\n", "\n  ")
+    if len(limpio) > largo:
+        sangrado += f"\n  […recortado; son {len(limpio)} caracteres. Use --largo para ver más]"
+    return sangrado
 
 
 def _tiene_tarifa(db, eps: str, cups: str) -> bool:
@@ -97,6 +156,17 @@ def _candidatas(db, args):
         .filter(GlosaRecord.dictamen != "")
     )
     q = q.filter((GlosaRecord.estado.is_(None)) | (GlosaRecord.estado.notin_(YA_DECIDIDAS)))
+
+    # Lo que NO sirve para probar el motor, salvo que se pida expresamente.
+    if not getattr(args, "incluir_sin_analizar", False):
+        q = q.filter(
+            (GlosaRecord.modelo_ia.is_(None)) | (GlosaRecord.modelo_ia != MODELO_SIN_ANALIZAR)
+        )
+        q = q.filter(~GlosaRecord.dictamen.like(f"%{AVISO_SIN_ANALIZAR}%"))
+    if not getattr(args, "incluir_texto_fijo", False):
+        q = q.filter(
+            (GlosaRecord.modelo_ia.is_(None)) | (GlosaRecord.modelo_ia != MODELO_TEXTO_FIJO)
+        )
     if args.causal:
         q = q.filter(GlosaRecord.codigo_glosa.ilike(f"{args.causal.strip().upper()}%"))
     if args.eps:
@@ -111,9 +181,14 @@ def _candidatas(db, args):
 
 
 def mostrar_siguientes(db, args) -> int:
-    total_sin_veredicto = _candidatas(
-        db, argparse.Namespace(causal=None, eps=None, desde_valor=None)
-    ).count()
+    sin_filtros = argparse.Namespace(
+        causal=None,
+        eps=None,
+        desde_valor=None,
+        incluir_sin_analizar=args.incluir_sin_analizar,
+        incluir_texto_fijo=args.incluir_texto_fijo,
+    )
+    total_sin_veredicto = _candidatas(db, sin_filtros).count()
     glosas = _candidatas(db, args).limit(args.siguientes).all()
 
     _linea(f"MESA DE PRUEBAS — {len(glosas)} glosas para revisar")
@@ -150,11 +225,9 @@ def mostrar_siguientes(db, args) -> int:
             print("  TARIFA PACTADA . no aplica (la glosa no trae código de servicio)")
         if g.texto_glosa_original:
             print("\n  ── LO QUE DIJO LA EPS ──")
-            print("  " + (g.texto_glosa_original or "").strip()[: args.largo].replace("\n", "\n  "))
+            print(para_leer(g.texto_glosa_original, args.largo))
         print("\n  ── LO QUE CONTESTÓ EL MOTOR ──")
-        print("  " + (g.dictamen or "").strip()[: args.largo].replace("\n", "\n  "))
-        if len(g.dictamen or "") > args.largo:
-            print(f"  […recortado; son {len(g.dictamen)} caracteres. Use --largo para ver más]")
+        print(para_leer(g.dictamen, args.largo))
         print()
 
     _linea("PARA MARCAR CUANDO DECIDAN")
@@ -364,6 +437,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--eps", help="filtrar por entidad")
     p.add_argument("--desde-valor", type=float, help="solo glosas de más de este valor")
     p.add_argument("--largo", type=int, default=2500, help="cuánto texto mostrar (2500)")
+    p.add_argument(
+        "--incluir-texto-fijo",
+        action="store_true",
+        help="también las contestadas con plantilla (extemporaneidad, textos del área)",
+    )
+    p.add_argument(
+        "--incluir-sin-analizar",
+        action="store_true",
+        help="también las que nadie ha analizado (su dictamen es un aviso, no una respuesta)",
+    )
     args = p.parse_args(argv)
 
     if not any([args.siguientes, args.levantar, args.ratificar, args.tarifas]):
