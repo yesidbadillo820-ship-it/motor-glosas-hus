@@ -294,6 +294,62 @@ def informe_eps(db, top: int) -> None:
 # ─── 3) Unificar un nombre de entidad con otro ───────────────────────────────
 
 
+def nombres_canonicos() -> set[str]:
+    """Los nombres de entidad que el propio motor produce y espera.
+
+    Dos fuentes, las dos del código:
+
+      · `recepcion_service._TOKENS_EPS_CANONICA` — la tabla con que el
+        importador renombra lo que llega del portal. Ahí está, por ejemplo,
+        ("FAMISANAR", "FAMISANAR EPS"): toda glosa que entre nombrando
+        FAMISANAR se guarda como «FAMISANAR EPS».
+      · `main.CONTRATOS_DEFAULT` — los contratos que el motor siembra en cada
+        arranque si no los encuentra. Sus llaves son nombres de entidad.
+
+    POR QUÉ ESTO IMPORTA (lección del 14-09-2026). Se unificó «FAMISANAR EPS»
+    hacia «FAMISANAR» sin mirar esto, y las dos fuentes iban a deshacerlo
+    solas: el importador habría vuelto a crear glosas «FAMISANAR EPS» con el
+    próximo lote, y el sembrador habría creado un contrato «FAMISANAR EPS»
+    vacío en el siguiente arranque —que pasa cada cinco minutos—. La división
+    no solo volvía: volvía con un contrato de menos.
+    """
+    nombres: set[str] = set()
+    try:
+        from app.services.recepcion_service import _TOKENS_EPS_CANONICA
+
+        nombres.update(c.upper() for _, c in _TOKENS_EPS_CANONICA if c)
+    except Exception:
+        pass
+    try:
+        from app.main import CONTRATOS_DEFAULT
+
+        nombres.update(k.upper() for k in CONTRATOS_DEFAULT if k)
+    except Exception:
+        pass
+    return nombres
+
+
+def _es_contrato_recien_sembrado(contrato) -> bool:
+    """¿Es el contrato que el motor siembra solo al arrancar, y nada más?
+
+    `main.py:115` crea uno con el texto por defecto cada vez que arranca y no
+    encuentra ese nombre — y el motor arranca cada cinco minutos. Ese es un
+    cascarón: no tiene el PDF del contrato ni los metadatos que carga el
+    coordinador. Si al unificar aparece uno así en el destino, no es «los dos
+    tienen contrato»: es el sembrador que se adelantó, y el bueno es el otro.
+    """
+    if contrato is None:
+        return False
+    if getattr(contrato, "pdf_path", None):
+        return False
+    try:
+        from app.main import CONTRATOS_DEFAULT
+    except Exception:
+        return False
+    porDefecto = {(k or "").upper(): v for k, v in CONTRATOS_DEFAULT.items()}
+    return (contrato.detalles or "") == porDefecto.get((contrato.eps or "").upper(), object())
+
+
 def _tarifas_al_alcance(db, nombre: str) -> int:
     """Cuántas tarifas activas alcanzaría una glosa con ESE nombre de entidad.
 
@@ -396,13 +452,37 @@ def unificar(db, pares: list[tuple[str, str]], aplicar: bool) -> int:
         if not a["glosas"]:
             print(f"\n     No hay ninguna glosa con el nombre «{origen}». Nada que mover.")
             continue
-        if a["contrato"] and b["contrato"]:
+
+        # La guardia que faltó el 14-09: unificar hacia un nombre que el
+        # motor NO usa hace que la división vuelva sola.
+        canonicos = nombres_canonicos()
+        if canonicos and origen.upper() in canonicos and destino.upper() not in canonicos:
+            print(
+                f"\n     ⛔ NO SE TOCA: «{origen}» es el nombre que el motor usa y"
+                f"\n        «{destino}» no."
+                "\n        El importador renombra lo que llega del portal a ese nombre, y el"
+                "\n        motor siembra su contrato en cada arranque. Unificar al revés se"
+                "\n        deshace solo con el próximo lote, y encima deja un contrato vacío."
+                f"\n        Si lo que quiere es juntarlas, hágalo al revés:"
+                f'\n            --unificar "{destino}=>{origen}"'
+            )
+            continue
+        # Un cascarón sembrado por el arranque no cuenta como contrato de
+        # verdad: es el sembrador que se adelantó, y el bueno es el del origen.
+        destino_es_cascaron = _es_contrato_recien_sembrado(b["contrato"]) and not b["clausulas"]
+        if a["contrato"] and b["contrato"] and not destino_es_cascaron:
             print(
                 "\n     ⛔ NO SE TOCA: los dos nombres tienen contrato registrado."
                 "\n        Unirlos dejaría uno de los dos contratos sin dueño. Hay que"
                 "\n        decidir a mano cuál queda."
             )
             continue
+        if a["contrato"] and destino_es_cascaron:
+            print(
+                f"\n     El contrato de «{destino}» es el cascarón que el motor siembra al"
+                "\n     arrancar —sin PDF ni metadatos—. Se reemplaza por el del origen,"
+                "\n     que es el de verdad."
+            )
         if a["clausulas"] and b["clausulas"]:
             print(
                 "\n     ⛔ NO SE TOCA: los dos nombres tienen cláusulas cargadas."
@@ -410,7 +490,7 @@ def unificar(db, pares: list[tuple[str, str]], aplicar: bool) -> int:
             )
             continue
 
-        mueve_contrato = bool(a["contrato"]) and not b["contrato"]
+        mueve_contrato = bool(a["contrato"]) and (not b["contrato"] or destino_es_cascaron)
         mueve_clausulas = a["clausulas"] and not b["clausulas"]
         print(
             f"\n     Se moverían {a['glosas']} glosas"
@@ -446,6 +526,11 @@ def unificar(db, pares: list[tuple[str, str]], aplicar: bool) -> int:
         # Renombrarla en sitio deja las cláusulas colgando a mitad de camino y
         # la base lo rechaza. Así que: se crea la fila nueva, se mueven las
         # cláusulas a ella, y recién entonces se borra la vieja.
+        if mueve_contrato and destino_es_cascaron:
+            db.query(ContratoRecord).filter(ContratoRecord.eps == destino.upper()).delete(
+                synchronize_session=False
+            )
+            db.flush()
         if mueve_contrato:
             viejo_contrato = a["contrato"]
             copia = {

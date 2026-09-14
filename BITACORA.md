@@ -91,6 +91,42 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (8) — Unifiqué los nombres al revés, y hay que devolverlo
+
+Segundo error mío de la tarde, y este sí cambió datos. Lo cuento completo.
+
+**Qué pasó.** Le pregunté «¿cuál nombre deja?» como si fuera una decisión
+libre suya. **No lo era: el motor ya tenía la respuesta escrita en dos
+lugares**, y yo no los miré antes de mover 311 glosas.
+
+- **El importador** renombra a **«FAMISANAR EPS»** todo lo que llega del
+  portal. O sea que el próximo lote habría vuelto a crear glosas con el nombre
+  viejo.
+- **El motor siembra el contrato** de «FAMISANAR EPS» cada vez que arranca y no
+  lo encuentra. Y arranca cada cinco minutos.
+
+Juntas, las dos cosas iban a deshacer la unificación solas — y peor: habrían
+dejado un contrato vacío bajo el nombre bueno. La división volvía **con un
+contrato de menos**.
+
+**Qué hay que hacer.** Devolverlo, que es una sola línea:
+
+    venv\Scripts\python.exe tools\sanear_veredictos.py ^
+        --unificar "FAMISANAR=>FAMISANAR EPS" --aplicar
+
+Probado sobre una copia del estado real: deja las 394 glosas, el contrato **con
+su PDF** y las 4 cláusulas bajo «FAMISANAR EPS». No se pierde nada — el trabajo
+de juntarlas queda hecho, solo que bajo el nombre correcto.
+
+**Para que no vuelva a pasar.** La herramienta ahora **se niega** a unificar
+hacia un nombre que el motor no usa, y dice cuál es el comando al revés. Y
+reconoce el contrato cascarón que siembra el arranque, para que no bloquee la
+unificación de verdad.
+
+**Lo de ADRES, de paso, queda resuelto:** ninguno de sus dos nombres es de los
+que el motor produce, así que ahí sí es elección libre. Conviene el que tiene
+más glosas, «ADRES-ACCIDENTES DE TRANSITO» (72 contra 9).
+
 ### 14-09-2026 (7) — Me equivoqué con la columna de «tarifa pactada»
 
 Corrijo algo que le dije hoy y que estaba mal.
