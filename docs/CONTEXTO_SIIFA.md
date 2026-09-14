@@ -28,8 +28,7 @@ Libro 2 del Decreto 780 de 2016 y reglamenta el SIIFA) y **Resolución 1962
 de 2025** (estructura, módulos y manuales). Los plazos del trámite de glosas
 siguen siendo los de la Res. 2284/2023 y el art. 57 de la Ley 1438/2011.
 
-**Mesa de ayuda oficial de SIIFA** (para lo que no esté en los manuales,
-p. ej. la puerta de subsanación de devoluciones):
+**Mesa de ayuda oficial de SIIFA** (para lo que no esté en los manuales):
 - Correo: **soporte.siifa@minsalud.gov.co**
 - Teléfono: Bogotá **601 330 5043** · resto del país **018000960020**
 - Horario: lunes a viernes 7 a. m.–6 p. m., sábados 8 a. m.–1 p. m.
@@ -324,6 +323,49 @@ La regla nemotécnica del catálogo: **terminación 01 = devolución,
 terminación 02 = glosa** (RE9601↔RE9602 injustificada, RE9701↔RE9702
 aceptada). Ojo: una glosa respondida con RE9702 queda **aceptada** — esa
 plata no se pelea más; SIIFA no deja modificar una respuesta enviada.
+
+### Lo que dice el manual oficial del Módulo 3 (leído el 14-09-2026)
+
+Del **Manual de Interoperabilidad de Seguimiento a Facturas v1.0.2**
+(14-08-2026) y la **especificación API v1.0.6** (31-07-2026), revisados
+completos:
+
+**1. La subsanación de DEVOLUCIONES NO EXISTE — pregunta cerrada.** Las 46
+rutas de la API están listadas y no hay
+`SeguimientoFacturaDevolucion/ReiteracionRespuesta`. El trámite de una
+devolución (art. 6, Res. 2284/2023, citado completo en el manual) es:
+
+| Paso | Quién | Plazo |
+|---|---|---|
+| 6.1 Formular la devolución (UNA única vez) | EPS | 5 días hábiles desde la radicación |
+| 6.2 Responder (el silencio = aceptación tácita + nota crédito) | prestador | 5 días hábiles |
+| 6.3 Aceptar la respuesta o **reiterar** (si calla, la devolución **se entiende injustificada**) | EPS | 5 días hábiles |
+
+Ahí TERMINA el trámite en SIIFA. Una devolución reiterada se resuelve por
+fuera: **refacturar, nota crédito o conciliación**. Por eso el semáforo
+(`siifa_estado_tramite.py`) las clasifica en su propia etapa «Devolución
+reiterada — sin más trámite en SIIFA», sin reloj de 7 días, y usa los plazos
+5/5/5 para devoluciones (no los 15/10 de glosas).
+
+**2. Las aseguradoras SOAT y los planes voluntarios usan OTRA familia de
+rutas**, con modelo de **hilo de mensajes** (objeción → respuesta → decisión
+final en el mismo hilo, con `/historial`):
+`api/SeguimientoFacturaObjecion` (glosas SOAT) y
+`api/SeguimientoFacturaObjecionDevolucion` (devoluciones SOAT), con
+`/mensaje` para responder. Nuestras respuestas a glosas de Seguros de Vida
+Sura por la puerta normal (`SeguimientoFacturaGlosa/Respuesta`) fueron
+aceptadas, pero puede existir un canal paralelo de objeciones SOAT que el
+informe `List` no muestra — pendiente sondearlo (GET, solo lectura) con una
+factura SOAT conocida.
+
+**3. El módulo 4 (pagos) ya tiene rutas en la misma API:**
+`api/SeguimientoFacturaPago[...]` y `api/SeguimientoFacturaPagoEstado[...]`
+(GET por factura, resumen, estados). Es la base para la herramienta futura
+de «verificar que lo levantado se pague».
+
+**4. Existe `SeguimientoFacturaDevolucion/Respuesta/Masivo`** (respuestas de
+devolución en lote). No lo usamos —el bot va línea a línea con verificación—
+pero queda anotado por si un cargue gigante lo amerita.
 
 ## 5.ter) Cómo se responde A MANO en el portal (guía del auditor, 03-08-2026)
 

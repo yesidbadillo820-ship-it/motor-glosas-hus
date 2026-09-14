@@ -64,12 +64,66 @@ def test_glosa_reiterada_le_devuelve_la_pelota_al_hospital():
     assert et.LE_TOCA[et.POR_SUBSANAR] == "HOSPITAL"
 
 
-def test_devolucion_reiterada_tambien_le_toca_al_hospital():
+def test_devolucion_reiterada_no_tiene_etapa_de_subsanacion():
+    """Confirmado con el Manual de Interoperabilidad del Módulo 3 v1.0.2 y la
+    API v1.0.6 (14-09-2026): para devoluciones NO existe ReiteracionRespuesta,
+    y el art. 6 de la Res. 2284/2023 termina el trámite en la reiteración.
+    Meterla en la etapa 4 inventaba un plazo de 7 días que no existe."""
     f = _fila(
         tipo_seguimiento="DEVOLUCION",
         codigo_reiteracion="DRE003",
         descripcion_reiteracion="Devolución Reiterada",
     )
+
+    assert et.clasificar(f) == et.DEV_REITERADA
+    assert "fuera de SIIFA" in et.LE_TOCA[et.DEV_REITERADA]
+
+
+def test_la_devolucion_reiterada_dice_que_sigue_y_sin_reloj():
+    f = _fila(
+        tipo_seguimiento="DEVOLUCION",
+        codigo_reiteracion="DRE003",
+        descripcion_reiteracion="Devolución Reiterada",
+        fecha_respuesta="2026-07-01T10:00:00",
+    )
+
+    ev = et.evaluar([f], date(2026, 9, 14))[0]
+
+    assert "refacturar" in ev["situacion"]
+    assert "VENCIDA" not in ev["situacion"]
+
+
+def test_la_devolucion_sin_responder_corre_con_5_dias_no_15():
+    """Art. 6.2: el prestador tiene 5 días hábiles para responder una
+    devolución — no los 15 de una glosa. Con el plazo de glosa, una
+    devolución a 10 días se mostraba tranquila cuando ya estaba vencida."""
+    f = _fila(
+        tipo_seguimiento="DEVOLUCION",
+        tiene_respuesta="NO",
+        fecha_formulacion="2026-09-01T08:00:00",
+    )
+
+    ev = et.evaluar([f], date(2026, 9, 12))[0]  # 9 hábiles después
+
+    assert ev["situacion"].startswith("VENCIDA")
+
+
+def test_la_eps_que_calla_una_devolucion_la_vuelve_injustificada():
+    """Art. 6.3: si la EPS no notifica la reiteración en sus 5 días, la
+    devolución se entiende injustificada. Es una victoria, no simple mora."""
+    f = _fila(
+        tipo_seguimiento="DEVOLUCION",
+        fecha_respuesta="2026-08-18T10:00:00",
+    )
+
+    ev = et.evaluar([f], date(2026, 9, 14))[0]
+
+    assert ev["etapa"] == et.ESPERANDO_EPS
+    assert "INJUSTIFICADA" in ev["situacion"]
+
+
+def test_la_glosa_reiterada_sigue_en_su_etapa_4_de_siempre():
+    f = _fila(codigo_reiteracion="GRE003", descripcion_reiteracion="Glosa Reiterada")
 
     assert et.clasificar(f) == et.POR_SUBSANAR
 
