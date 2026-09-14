@@ -15,7 +15,31 @@ todo el sector salud:
 
 - **Módulo 1 — Contratación:** contratos entre ERP (EPS) e IPS (prestadores).
 - **Módulo 2 — FEV-RIPS:** facturación electrónica de venta y RIPS.
-- **Módulo 3 — Seguimiento de facturas:** devoluciones, **glosas** y pagos.
+- **Módulo 3 — Seguimiento a facturas:** radicación de la FEV, **devoluciones,
+  glosas** y el resultado de la auditoría. **Es el módulo donde trabajan
+  nuestros bots.**
+- **Módulo 4 — Seguimiento a pagos:** los pagos de las ERP/ADRES sobre la FEV,
+  anticipos y su amortización. (Todavía no lo usamos: es el paso natural
+  siguiente — verificar que lo levantado de verdad se pague.)
+
+**Normativa propia del sistema** (según la página oficial del Ministerio,
+verificada el 14-09-2026): **Decreto 228 de 2025** (adiciona la Parte 12 al
+Libro 2 del Decreto 780 de 2016 y reglamenta el SIIFA) y **Resolución 1962
+de 2025** (estructura, módulos y manuales). Los plazos del trámite de glosas
+siguen siendo los de la Res. 2284/2023 y el art. 57 de la Ley 1438/2011.
+
+**Mesa de ayuda oficial de SIIFA** (para lo que no esté en los manuales,
+p. ej. la puerta de subsanación de devoluciones):
+- Correo: **soporte.siifa@minsalud.gov.co**
+- Teléfono: Bogotá **601 330 5043** · resto del país **018000960020**
+- Horario: lunes a viernes 7 a. m.–6 p. m., sábados 8 a. m.–1 p. m.
+
+**Manuales oficiales del Módulo 3** (se descargan de la página del Ministerio
+«Sistema Integral de Información Financiera y Asistencial»): Manual Funcional
+de Seguimiento a Facturas v1.0.2 y **Manual de Interoperabilidad de
+Seguimiento a Facturas v1.0.2** (ambos del 14-08-2026), y la especificación
+de la API v1.0.6 (31-07-2026) con Swagger/Postman. Existe además un
+**ambiente de pruebas** separado del productivo.
 
 **NO es lo mismo que COOSALUD (vco.ctamedicas.com), SIMED (Dispensario) ni
 Dinámica Gerencial (DGH).** Esos son portales propios de cada pagador. SIIFA es
