@@ -6,7 +6,7 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 11-09-2026
+**Última actualización:** 14-09-2026
 
 ---
 
@@ -90,6 +90,100 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 14-09-2026 (2) — «Tantísimos servicios vacíos»: el motor comparaba mal los nombres
+
+Usted reclamó que en el lote de SALUD TOTAL del 9 de septiembre quedaron
+**37 servicios sin código** y muchos en confianza baja. Tenía razón, y el
+problema no era del archivo de la entidad: era del motor.
+
+**Qué pasaba.** SALUD TOTAL manda el nombre reglamentario completo del
+medicamento y el DGH tiene el nombre corto del hospital:
+
+| Lo que manda SALUD TOTAL | Lo que tiene el DGH |
+|---|---|
+| CEFTRIAXONA (SAL SODICA) POLVO PARA RECONSTITUIR A SOL. INY. 1 G | CEFTRIAXONA AMP X 1 GR |
+| METOCLOPRAMIDA SOLUCION INYECTABLE 10 MG/2 ML | METOCLOPRAMIDA AMP X 10MG/2ML |
+| SONDA FOLLEY 2 VIAS # 18 | SONDA FOLEY DOS VIAS NO. 18 FR |
+
+El motor comparaba los dos textos enteros, letra por letra, y el parecido se
+hundía por todas las palabras que la entidad agrega de más. Y había algo peor:
+palabras como **SOLUCIÓN** o **INYECTABLE** pesaban lo mismo que el nombre del
+medicamento, así que **CLINDAMICINA se le parecía más a MIDAZOLAM que a
+CLINDAMICINA** (las dos decían «SOLUCIÓN INYECTABLE»).
+
+**Qué se arregló.** Ahora el motor mide las **palabras propias**: las que
+dentro de ESA factura no usa ningún otro servicio. «CEFTRIAXONA» aparece en un
+solo renglón de la factura y por eso identifica; «SOLUCIÓN» aparece en veinte y
+no identifica nada. También aguanta que esté mal escrito (FOLLEY/FOLEY,
+HUMIDIFICADOR/HUMIFICADOR) y que la entidad diga «2 VIAS» donde el DGH dice
+«DOS VIAS».
+
+**Las cuatro reglas del archivo NO se tocaron.** Sigue prohibido inventar
+códigos, `CTNCENCOS` sigue vacía, van todos los renglones y en empate se sigue
+dejando la celda vacía. Lo único que cambió es que el motor ahora RECONOCE
+servicios que antes se le escapaban.
+
+**Resultado en el lote de SALUD TOTAL:**
+
+| | Antes | Ahora |
+|---|---|---|
+| Servicios sin código | 37 | **5** |
+| Confianza ALTA | 96 | **179** |
+| Renglones en REVISAR | 88 | **31** |
+
+**Ojo con esto:** el archivo que se había entregado tenía **5 códigos MAL
+puestos**, y quedaron corregidos:
+
+| Servicio | Decía (mal) | Ahora |
+|---|---|---|
+| JERINGA DESECHABLE 5ML | CATETER INTRAVENOSO 18 | FMQ0177-4 |
+| EQUIPO MACROGOTEO | CATETER INTRAVENOSO 18 | FMQ0164 |
+| JERINGA DESECHABLE 20ML | la de 10 ML | FMQ0179-2 |
+| RADIOGRAFIA DE TORAX | PORTÁTILES RADIOGRAFÍA Y ECOGRAFÍA | 871121 |
+| EXTENSIÓN DE ANESTESIA | EXTENSIÓN SECUNDARIA CANAL B | FMQ0163-1 |
+
+**Los otros lotes también mejoraron, y ninguno empeoró.** Se volvieron a correr
+los cinco lotes ya entregados y se compararon renglón por renglón: **ninguna
+celda que ya tenía código quedó vacía**.
+
+| Lote | Vacías antes | Vacías ahora |
+|---|---|---|
+| DISPENSARIO 7-sep | 1 | **0** |
+| MUTUAL 7-sep | 0 | 0 |
+| MUTUAL 8-sep | 4 | **2** |
+| CAPITAL SALUD 9-sep | 2 | 2 |
+| SALUD TOTAL 9-sep | 37 | **5** |
+
+**De paso quedó 8 veces más rápido.** El lote de SALUD TOTAL tardaba
+**42 segundos** y ahora tarda **5**: se dejó de comparar la misma objeción
+contra los mil renglones de la factura cuando no comparte ni una palabra con
+casi ninguno.
+
+**Lo que sigue quedando vacío, y por qué no se llena.** Son 9 celdas en total y
+NO se llenaron porque sería adivinar:
+
+| Cuántas | Caso | Por qué |
+|---|---|---|
+| 3 | CLORURO DE SODIO 0.9 % 500 ML (SALUD TOTAL) | El DGH lo llama **SOLUCIÓN SALINA NORMAL**: es lo mismo, pero no comparten ni una palabra |
+| 3 | PARACETAMOL (CAPITAL ×2, MUTUAL ×1) | El DGH lo llama **ACETAMINOFÉN**: mismo medicamento, otro nombre |
+| 1 | TORNILLO DE ANCLAJE SUTURETAK 2.4 MM ($3.981.912) | En esa factura hay **dos tornillos** que se le parecen igual |
+| 1 | EQ VOLUMETRICO ADMT SLN BURETA | Viene todo abreviado |
+| 1 | MUTUAL HUS0000544255 $121.800 | Ese renglón **no está** en el export del DGH |
+
+**Novedad útil:** cuando una celda queda vacía, la hoja REVISAR ahora dice
+**contra qué renglón compararla** (por ejemplo «lo más parecido: FMQ0535 EQUIPO
+DE ADMINISTRACIÓN VOLUMÉTRICA… BURETROL» o «empatan FMO00223 y FMO01332»), para
+completarla en un minuto sabiendo qué se está escogiendo. Cuando el motor no
+tiene ninguna pista confiable, no inventa una: deja la casilla en blanco.
+
+**Queda para decidir:** seis de esas nueve celdas son el mismo problema — el
+mismo medicamento con dos nombres (CLORURO DE SODIO/SOLUCIÓN SALINA,
+PARACETAMOL/ACETAMINOFÉN). Se puede hacer un archivito de equivalencias que
+**usted** llene (nombre de la entidad → nombre del hospital) para que el motor
+las resuelva solo de aquí en adelante. **No se hizo por cuenta propia**: esa
+lista es información del hospital, no algo que Claude deba inventar. Diga si la
+quiere y se arma.
 
 ### 14-09-2026 — SALUD TOTAL cambió sus encabezados, y una factura glosada al 100 %
 
