@@ -425,7 +425,10 @@ class TestElAmarre:
         )
         decisiones = bot.decidir(bot.leer_tramite(tramite), bot.leer_respuestas(rtas), "31078")
         assert decisiones[2].via != "respuesta radicada"
-        assert decisiones[2].aceptado == 0
+        # El cruce no lo amarra; si acaso recibe plata es por el cuadre de la
+        # factura, y entonces su texto tiene que decir de dónde salió.
+        if decisiones[2].aceptado:
+            assert "para que la factura cuadre" in decisiones[2].observacion
 
     def test_la_cirugia_bajo_codigo_soat_usa_los_codigos_que_ella_misma_cita(self, libros):
         obs = (
@@ -846,16 +849,21 @@ class TestElSobranteVuelveASuRenglon:
         filas = _leidas(salida)
         assert [filas[2]["AK"], filas[3]["AK"]] == ["5100", "5100"]
 
-    def test_el_sobrante_no_se_pasa_a_otro_servicio(self, libros):
-        """Lo aceptado de un servicio jamás puede caer en otro: sería declarar
-        aceptada una glosa que el hospital está defendiendo."""
-        obs_cateter = f"{self.GLOSA}-{self.ANOT}"
-        obs_venda = "3106- Soporte de material-VENDA ELASTICA SIN SOPORTE"
+    def test_lo_que_no_cabe_en_su_servicio_cuadra_la_factura(self, libros):
+        """Cuando el servicio propio ya está lleno, el sobrante se aplica en otro
+        renglón de LA MISMA FACTURA para que la cuenta cierre con lo que se le
+        respondió a la ADRES — cargar la objeción que falta en DGH ya no es
+        posible. El renglón que recibe deja escrito de dónde salió la plata."""
+        obs = f"{self.GLOSA}-{self.ANOT}"
         tramite, rtas, salida = libros(
             [
-                _renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", obs_cateter),
+                _renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", obs),
                 _renglon(
-                    "HUS0000405724", "FMQ0055", "VENDA ELASTICA 6 X 5 YARDAS", "99000", obs_venda
+                    "HUS0000405724",
+                    "FMQ0055",
+                    "VENDA ELASTICA 6 X 5 YARDAS",
+                    "99000",
+                    "3106- Soporte de material-VENDA ELASTICA SIN SOPORTE",
                 ),
             ],
             self._cinco_respuestas()
@@ -875,14 +883,27 @@ class TestElSobranteVuelveASuRenglon:
         )
         assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
         filas = _leidas(salida)
-        assert filas[2]["AK"] == "5100"
-        assert filas[3]["AK"] == "0"  # la venda se objetó: no recibe nada
-        assert filas[3]["AJ"] == "RE9901"
+        # los cinco catéteres de $5.100 son $25.500 y la factura los coloca todos
+        assert int(filas[2]["AK"]) + int(filas[3]["AK"]) == 25500
+        # el renglón que recibió de otro servicio lo dice
+        assert "para que la factura cuadre" in filas[3]["AL"]
+        assert "SE ACEPTA" in filas[3]["AL"]
 
-    def test_el_renglon_que_dice_no_se_acepta_no_recibe_sobrante(self, libros):
-        """Un renglón de glosa total del FURIPS lleva escrito «NO SE ACEPTA». Si
-        le cayera plata, el texto contradiría al valor y el soporte quedaría
-        falseado."""
+    def test_nunca_pasa_del_tope_de_la_factura(self, libros):
+        """Cuadrar la factura no puede convertirse en aceptar más de lo objetado:
+        si la factura entera es más chica que lo aceptado, sobra y se informa."""
+        obs = f"{self.GLOSA}-{self.ANOT}"
+        tramite, rtas, salida = libros(
+            [_renglon("HUS0000405724", "FMQ0114", "CATETER INTRAVENOSO 22", "5100", obs)],
+            self._cinco_respuestas(),
+        )
+        assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
+        assert _leidas(salida)[2]["AK"] == "5100"
+
+    def test_el_renglon_que_dice_no_se_acepta_queda_con_el_texto_que_paga(self, libros):
+        """Si al renglón le entra plata, su observación tiene que ENCABEZAR con la
+        respuesta que la reconoce: dejarle delante un «NO SE ACEPTA» sería
+        falsear el soporte."""
         tramite, rtas, salida = libros(
             [
                 _renglon("HUS0000411355", "FMQ0114", "CATETER INTRAVENOSO 22", "500000", OBS_2102),
@@ -897,10 +918,11 @@ class TestElSobranteVuelveASuRenglon:
             self._cinco_respuestas("HUS411355"),
         )
         assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
-        filas = _leidas(salida)
-        assert filas[2]["AK"] == "0"
-        assert "NO SE ACEPTA" in filas[2]["AL"]
-        assert filas[3]["AK"] == "5100"
+        acepta = re.compile(r"(?<!NO )SE ACEPTA")
+        for celdas in _leidas(salida).values():
+            if int(celdas["AK"]) > 0:
+                assert acepta.search(bot.sin_tildes(celdas["AL"]).upper())
+                assert not bot.sin_tildes(celdas["AL"]).upper().startswith("RADICADO")
 
     def test_la_nota_del_reparto_concuerda_con_el_valor_final(self, libros):
         """Si el derrame le devuelve plata a un renglón repartido, su nota no
@@ -1059,7 +1081,8 @@ class TestElSoporteNoContradiceElValor:
         fila = _leidas(salida)[2]
         assert fila["AK"] == "1745500"
         assert "3209-SE ACEPTA" in fila["AL"]
-        assert "sale de la respuesta a la causal 3209" in fila["AL"]
+        assert "3209-SE ACEPTA" in fila["AL"]
+        assert "otra causal" in fila["AL"] or "repartido" in fila["AL"]
 
     def test_ningun_renglon_con_plata_se_queda_sin_sustento_de_aceptacion(self, libros):
         glosa_sub = "2108- La factura allega soportes incompletos"
@@ -1179,6 +1202,6 @@ class TestQueFaltaCargarEnDGH:
         )
         assert bot.main([tramite, rtas, salida, "--revisar"]) == 0
         texto = capsys.readouterr().out
-        assert "FALTA CARGAR" in texto
+        assert "FALTA CARGAR" in texto or "ACEPTADA AL TOPE" in texto
         assert "21715" in texto
         assert _leidas(salida)[2]["AK"] == "2692000"

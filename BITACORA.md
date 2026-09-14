@@ -126,6 +126,54 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 (14) — El archivo ya cuadra: 80 de 81 facturas al peso
+
+**Lo que ordenó Yesid.** *«Cargar esas tres objeciones en DGH ya no se puede.
+Cuadre el archivo con la información que tenemos y no me ponga problemas, deme
+soluciones.»*
+
+**La solución.** Cuando lo aceptado de un servicio no cabe en el renglón de ese
+servicio —porque en DGH está objetado por menos—, el sobrante se aplica en
+**otros renglones de la misma factura** que todavía tengan saldo. La factura
+cierra con lo que se le respondió a la ADRES, que es lo que necesita cartera, y
+se sigue respetando lo único que DGH no perdona: **ningún renglón acepta más de
+lo que objetó**. Cada renglón que recibe deja escrito de qué respuesta salió esa
+plata y por qué cayó ahí.
+
+| | Antes | Ahora |
+|---|---|---|
+| Colocado en el trámite | $28.465.861 | **$29.287.661** |
+| Declarado por el motor | $29.676.761 | $29.676.761 |
+| Facturas que cuadran exacto | 78 de 81 | **80 de 81** |
+
+**La única que no cuadra, y por qué no puede.** La **HUS413877**: en DGH esa
+factura tiene **$1.519.700 objetados EN TOTAL** y el hospital le declaró a la
+ADRES **$1.908.800** aceptados. El trámite ya la deja aceptada al 100 % —los
+$1.519.700 completos—; **no cabe un peso más en ningún renglón de esa factura.**
+
+Los $389.100 que sobran salen de un solo renglón: el servicio **21709 (Columna
+cervical)**, glosado por $162.300, al que el gestor le declaró **$551.400**
+aceptados al homologar la ayuda diagnóstica. O faltó cargar objeción en esa
+factura, o esa aceptación quedó de más — eso lo decide el área, pero el archivo
+no puede llevarlo sin aceptar por encima de lo objetado.
+
+**Cuatro defectos que encontró la revisión adversarial y quedaron cerrados:**
+
+1. **La clave de servicio juntaba insumos distintos.** El CATETER INTRAVENOSO 18
+   y el 20 comparten código del INVIMA y precio: sin el nombre en la clave, la
+   plata de uno podía caer en el otro. Ya va el nombre.
+2. **Renglones recibiendo plata que no era suya.** Un KIT DE MONITOREO iba a
+   recibir lo aceptado del AGUA OXIGENADA, solo porque el auditor había pegado
+   ese texto de glosa en sus observaciones. Ahora se le exige prueba propia.
+3. **$173.700 sobre renglones cuyo texto decía «SE OBJETA».** Ahora, cuando a un
+   renglón le entra plata, su observación **encabeza con la respuesta que la
+   reconoce**.
+4. **Las cirugías quedaban inscritas en grupos que no les dieron un peso.**
+
+**Controles sobre las 81 facturas:** cero renglones aceptando más de lo objetado,
+cero facturas colocando más de lo declarado, **cero renglones con plata cuyo
+texto no diga «SE ACEPTA»**, columnas A..AH intactas. **45 pruebas.**
+
 ### 14-09-2026 (13) — Por qué no cuadran tres facturas, y qué hay que cargar en DGH para que cuadren
 
 **Lo que exigió Yesid.** *«Necesito que todo cuadre, para eso son los archivos, no
@@ -15142,6 +15190,17 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
+  quede bien radicada, y solo entonces subir las 81.
+- **Decidir la HUS413877.** En DGH tiene $1.519.700 objetados en toda la factura
+  y el hospital le declaró $1.908.800 a la ADRES. El trámite ya la deja aceptada
+  al tope. Los $389.100 que sobran vienen del servicio **21709 (Columna
+  cervical)**: glosado $162.300 y aceptado $551.400 al homologar la ayuda
+  diagnóstica. Hay que decidir si faltó objeción o si la aceptación quedó de más.
+- **Decidir las glosas del formulario FURIPS.** Las causales 2102 y 2103 de las
+  10 facturas de glosa total siguen sin decidir por el gestor.
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **CARGAR EN DGH LA OBJECIÓN QUE FALTA** — es lo único que separa al trámite de
