@@ -371,6 +371,15 @@ def _mutual_corto() -> bytes:
     )
 
 
+def _saludtotal_septiembre() -> bytes:
+    """El export de SALUD TOTAL de septiembre: rebautizó tres columnas."""
+    return _excel(
+        "Hoja1",
+        ["FACTURA", "NombreServicio", "CantidadFac", "VALOR GLOSA", "Observaciones", "CODIGO"],
+        [["HUS0000548556", "CATETER INTRAVENOSO 20", 1, 5800, "sin cobertura", "SO3601"]],
+    )
+
+
 def _capital() -> bytes:
     """Export de CAPITAL SALUD: sin código de servicio y con el código de glosa
     metido dentro de «DescripcionGlosa»."""
@@ -429,6 +438,16 @@ class TestDetectarEntidad:
         assert svc.detectar_entidad(_mutual_corto()).id == "mutual"
 
     def test_capital(self):
+        assert svc.detectar_entidad(_capital()).id == "capital"
+
+    def test_saludtotal_con_los_encabezados_nuevos(self):
+        """En septiembre cambió NumeroFac_ → FACTURA, ValorGlosaTotalxServ →
+        VALOR GLOSA y CodMotvGlosaEspc → CODIGO, y dejó de reconocerse."""
+        assert svc.detectar_entidad(_saludtotal_septiembre()).id == "saludtotal"
+
+    def test_el_formato_nuevo_de_saludtotal_no_se_confunde_con_capital(self):
+        """Los dos traen FACTURA y VALOR GLOSA: cada uno debe irse al suyo."""
+        assert svc.detectar_entidad(_saludtotal_septiembre()).id == "saludtotal"
         assert svc.detectar_entidad(_capital()).id == "capital"
 
     def test_un_pdf_es_de_emssanar(self, tmp_path):
@@ -703,6 +722,13 @@ class TestProcesar:
         assert r.valor_total == 5800
         assert r.reglas_ok and not r.fallas_reglas
         assert r.nombre_objeciones == "OBJECIONES_MUTUAL_08092026.xlsx"
+
+    def test_saludtotal_septiembre_de_punta_a_punta(self):
+        r = svc.procesar(_saludtotal_septiembre(), _dgh(), fecha="2026-09-09")
+        assert r.entidad_id == "saludtotal"
+        assert r.objeciones == 1 and r.valor_total == 5800
+        assert r.reglas_ok and not r.fallas_reglas
+        assert r.nombre_objeciones == "OBJECIONES_SALUDTOTAL_09092026.xlsx"
 
     def test_capital_de_punta_a_punta(self):
         """CAPITAL no manda código de servicio: se ubica por nombre y valor.

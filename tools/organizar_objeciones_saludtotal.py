@@ -129,6 +129,10 @@ def _norm_header(h: object) -> str:
 
 
 # Alias del export de SALUD TOTAL (tolerante a variaciones).
+#
+# EL FORMATO CAMBIA ENTRE LOTES. El export de septiembre rebautizó tres
+# columnas: «NumeroFac_» → «FACTURA», «ValorGlosaTotalxServ» → «VALOR GLOSA»
+# y «CodMotvGlosaEspc» → «CODIGO». Se aceptan los dos juegos de nombres.
 COLUMNAS_SALUDTOTAL = {
     "factura": {
         "NUMEROFAC_",
@@ -148,7 +152,17 @@ COLUMNAS_SALUDTOTAL = {
         "VALOR",
     },
     "observacion": {"OBSERVACIONES", "OBSERVACION", "OBSERVACION GLOSA"},
-    "motivo": {"CODMOTVGLOSAESPC", "COD MOTV GLOSA ESPC", "CODIGO GLOSA", "CODIGO_GLOSA", "MOTIVO"},
+    # SALUD TOTAL le cambia el nombre entre lotes: «CodMotvGlosaEspc» hasta el
+    # 4 de septiembre, «CODIGO» a secas desde el 9. Es el código de glosa.
+    "motivo": {
+        "CODMOTVGLOSAESPC",
+        "COD MOTV GLOSA ESPC",
+        "CODIGO",
+        "CODIGO GLOSA",
+        "CODIGO_GLOSA",
+        "COD GLOSA",
+        "MOTIVO",
+    },
 }
 IDX_FALLBACK = {
     "factura": 0,

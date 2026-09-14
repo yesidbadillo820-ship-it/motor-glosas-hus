@@ -141,9 +141,25 @@ ENTIDADES: tuple[Entidad, ...] = (
         nombre="SALUD TOTAL",
         corto="SALUDTOTAL",
         modulo="organizar_objeciones_saludtotal",
-        senas=("NUMEROFAC_", "NOMBRESERVICIO", "VALORGLOSATOTALXSERV", "CODMOTVGLOSAESPC"),
+        # SALUD TOTAL rebautizó tres columnas en septiembre (NumeroFac_ →
+        # FACTURA, ValorGlosaTotalxServ → VALOR GLOSA, CodMotvGlosaEspc →
+        # CODIGO). Se listan los dos juegos: las de ambos formatos reconocen
+        # cualquiera de los dos y las que cambiaron sólo suman.
+        senas=(
+            "NUMEROFAC_",
+            "VALORGLOSATOTALXSERV",
+            "CODMOTVGLOSAESPC",
+            "FACTURA",
+            "VALOR GLOSA",
+            "NOMBRESERVICIO",
+            "CANTIDADFAC",
+            "OBSERVACIONES",
+        ),
         columnas=6,
-        ayuda="Export NotificacionGLS. No manda código de servicio: se ubica por nombre y valor.",
+        ayuda=(
+            "Export NotificacionGLS (los encabezados cambian entre lotes). No manda "
+            "código de servicio: se ubica por nombre y valor."
+        ),
     ),
     Entidad(
         id="sanitas",

@@ -91,6 +91,51 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 14-09-2026 — SALUD TOTAL cambió sus encabezados, y una factura glosada al 100 %
+
+**El botón no reconoció el archivo de SALUD TOTAL.** No era entidad nueva —ya
+estaba en la pantalla desde el 8 de septiembre—: **la entidad le cambió el
+nombre a tres columnas** y la pantalla dejó de identificarla.
+
+| Antes | Ahora |
+|---|---|
+| `NumeroFac_` | `FACTURA` |
+| `ValorGlosaTotalxServ` | `VALOR GLOSA` |
+| `CodMotvGlosaEspc` | `CODIGO` |
+
+De las cuatro señas con que la pantalla la reconocía, tres desaparecieron.
+Ahora acepta los dos juegos de nombres, así que los lotes viejos y los nuevos
+entran igual. Se comprobó que cada archivo sigue yéndose a su entidad: SALUD
+TOTAL, CAPITAL, MUTUAL (en sus dos formatos), Dispensario, SANITAS y
+FAMISANAR, las siete correctas. **Es la segunda entidad que hace esto en una
+semana** —MUTUAL lo hizo el 8 de septiembre— así que conviene contar con que
+va a volver a pasar.
+
+**El lote del 9 de septiembre.** 268 objeciones de 6 facturas por
+**$144.654.628**, el lote más grande hasta ahora. Ninguna factura se glosa por
+encima del saldo. Cruzaron 180 con confianza alta o media; **88 quedaron para
+revisar** ($23.797.045) y 37 sin código de servicio, para llenar a mano.
+
+**LA ANOMALÍA: le están glosando una factura completa.** La
+**HUS0000541476** sale glosada por **$109.256.570, el 100 % de lo facturado**.
+Son 150 renglones y **144 llevan el mismo código `SO3601` con la misma
+observación**: *«sin tope soat tiene prefacturas — Factura proveniente de
+accidente de tránsito…»*. Eso no es una glosa servicio por servicio: es SALUD
+TOTAL diciendo que la cuenta entera es del SOAT y no de ella. Son
+**$105.767.870 de un solo concepto** y el 75 % de todo el lote. La defensa es
+una sola, de cobertura, no 144 defensas distintas.
+
+**Por qué este lote cruzó menos (67 % contra el 96 % de costumbre).** No es
+falla del motor: **SALUD TOTAL manda el nombre regulatorio completo del
+medicamento y el DGH tiene el nombre corto del hospital** — «OMEPRAZOL POLVO
+LIOFILIZADO PARA RECONSTITUIR A SOLUCIÓN…» contra «OMEPRAZOL AMP X 40 MG»,
+«ALIMENTO COMPLETO Y BALANCEADO SABOR VAINILLA» contra «ENSURE CLINICAL
+BOTELLA X 220 ml». Como esta entidad no manda código de servicio, el motor
+sólo tiene el nombre y el valor para comparar: en los de confianza baja sí
+encontró el renglón (casi siempre por el valor) pero dejó la alerta, y en los
+37 sin cruce prefirió la celda vacía antes que adivinar.
+
+
 ### 11-09-2026 — CAPITAL SALUD entra a la pantalla (décima entidad)
 
 **El auditor pasó el export de CAPITAL SALUD por el botón «Objeciones DGH» y
