@@ -1,5 +1,37 @@
 # Registro de cambios
 
+## Sesión 14-sep-2026 (5) — La columna «tarifa pactada» estaba mintiendo
+
+**El error.** `mesa_de_pruebas._tiene_tarifa` reimplementaba la búsqueda de
+tarifa con **la mitad** de la lógica del motor: solo el
+`TarifaContratadaRecord.eps.ilike('%eps%')`. El buscador real
+(`tarifa_lookup_service._buscar`) hace **dos pasadas**: esa, y una segunda por
+palabras significativas (`dictamen_stale._matchea_eps`), que es la que hace que
+una glosa de «FAMISANAR EPS» alcance las tarifas cargadas como «FAMISANAR».
+
+Comprobado ejecutando el matcher del motor: `_matchea_eps("FAMISANAR EPS",
+"FAMISANAR")` → **True**.
+
+**Qué produjo.** La mesa reportó «TARIFA PACTADA: NO» en cinco glosas de
+FAMISANAR donde el motor sí encuentra tarifa, y el plan de `--unificar` mostró
+«0 tarifas» para «FAMISANAR EPS» frente a 6.655 de «FAMISANAR» — una cifra que
+habría llevado a decidir la unificación por una razón que no existe.
+
+**El arreglo.** Ninguna de las dos herramientas calcula ya nada: preguntan.
+`_tiene_tarifa` delega en `tarifa_lookup_service._buscar`, y la columna TARIFAS
+del saneador cuenta con `_matchea_eps` sobre los nombres distintos de la tabla.
+Es la misma regla del repo que ya vale para los pesos (`tools/_dinero.py`): una
+sola implementación, no una copia a medias en cada herramienta.
+
+**Lo que sí sigue en pie para unificar**, y que no depende de las tarifas: el
+precedente interno (`confidence_scorer.py:82` → `GlosaRecord.eps == eps`), el
+banco de argumentos ganadores (`few_shot_gold.py:167`, `ilike` sin comodines =
+exacto) y **el contrato y las cláusulas** (`glosa_service.py:906`,
+`glosa_ia_prompts.py:343` → `== eps.upper()`). Los tres comparan el nombre
+exacto.
+
+**Pruebas:** 4 nuevas. La de la mesa reinyecta la mitad de la lógica y **falla**.
+
 ## Sesión 14-sep-2026 (4) — Unificar el nombre de una EPS sin dejarla sin contrato
 
 El auditor decidió los nombres: `FAMISANAR` y `ADRES`. `sanear_veredictos.py`

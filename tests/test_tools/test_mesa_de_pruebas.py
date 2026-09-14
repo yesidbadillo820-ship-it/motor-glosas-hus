@@ -166,6 +166,18 @@ def _tarifa(db, eps="COOSALUD EPS", cups="890201", activa=1):
     db.commit()
 
 
+def test_la_tarifa_cargada_con_el_nombre_corto_la_alcanza_el_nombre_largo(mesa, db):
+    # EL ERROR DEL 14-09, y por qué esta prueba existe. Esta función
+    # reimplementaba solo la MITAD de la búsqueda del motor —el `ILIKE
+    # '%eps%'`— y con eso decía «NO hay tarifa» para las 311 glosas de
+    # «FAMISANAR EPS», cuyas tarifas están cargadas como «FAMISANAR». El
+    # buscador de verdad tiene una segunda pasada por palabras significativas
+    # y sí las encuentra. Se le reportó al auditor una columna que mentía.
+    _tarifa(db, eps="FAMISANAR", cups="890201")
+
+    assert mesa._tiene_tarifa(db, "FAMISANAR EPS", "890201") is True
+
+
 def test_la_tarifa_se_encuentra_aunque_el_nombre_de_la_eps_no_sea_igualito(mesa, db):
     # En las glosas la entidad llega como "COOSALUD" y en el catálogo como
     # "COOSALUD EPS SAS". Es el mismo criterio que usa el motor al analizar.

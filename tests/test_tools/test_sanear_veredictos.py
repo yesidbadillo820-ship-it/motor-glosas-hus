@@ -445,3 +445,48 @@ def test_sin_contrato_en_ninguno_de_los_dos_se_avisa(san, db, capsys):
 
     assert _eps_de_las_glosas(db) == {"FAMISANAR": 1}
     assert "no empeora nada" in capsys.readouterr().out
+
+
+def test_la_columna_de_tarifas_cuenta_lo_que_el_motor_alcanza(san, db):
+    # Mismo error, misma tarde: la columna contaba solo con `ILIKE '%eps%'` y
+    # decía «0 tarifas» para «FAMISANAR EPS» cuando el motor alcanza todas las
+    # cargadas como «FAMISANAR». Con esa cifra se habría decidido mal.
+    from app.models.db import TarifaContratadaRecord
+
+    for i in range(7):
+        db.add(
+            TarifaContratadaRecord(
+                eps="FAMISANAR", codigo_cups=f"89010{i}", valor_pactado=50000.0, activa=1
+            )
+        )
+    db.commit()
+
+    assert san._tarifas_al_alcance(db, "FAMISANAR EPS") == 7
+    assert san._tarifas_al_alcance(db, "FAMISANAR") == 7
+
+
+def test_las_tarifas_de_otro_pagador_no_se_cuentan(san, db):
+    # La pasada por palabras es permisiva, no ciega: COMPENSAR no es FAMISANAR.
+    from app.models.db import TarifaContratadaRecord
+
+    db.add(
+        TarifaContratadaRecord(
+            eps="COMPENSAR EPS", codigo_cups="890201", valor_pactado=50000.0, activa=1
+        )
+    )
+    db.commit()
+
+    assert san._tarifas_al_alcance(db, "FAMISANAR EPS") == 0
+
+
+def test_una_tarifa_archivada_no_entra_en_la_cuenta(san, db):
+    from app.models.db import TarifaContratadaRecord
+
+    db.add(
+        TarifaContratadaRecord(
+            eps="FAMISANAR", codigo_cups="890201", valor_pactado=50000.0, activa=0
+        )
+    )
+    db.commit()
+
+    assert san._tarifas_al_alcance(db, "FAMISANAR EPS") == 0
