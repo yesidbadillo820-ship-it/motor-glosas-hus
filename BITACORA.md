@@ -922,6 +922,34 @@ verdad se bajaron. **Los archivos que se suben no cambian** — era un error de
 la cuenta que se muestra, no del cálculo—, así que el OBJECIONES que ya salió
 sigue sirviendo.
 
+**Cargado en DGH y cuadrado al peso.** El seguimiento de recepción de
+objeciones de DGH quedó con **504 facturas**, **1.373 servicios** y
+**$85.769.162** — exactamente lo mismo que generó el bot, servicio por
+servicio, sin uno de más ni de menos. DGH muestra 1.472 renglones y nosotros
+mandamos 1.600 porque el portal **junta** los renglones repetidos del mismo
+servicio (26 casos); el valor total no cambia. La HUS550811 también quedó
+cargada, con su `908856H` por $63.780.
+
+**Respondido en el portal de COOSALUD (VCO).** Los dos lotes se unieron en un
+solo Excel —la partición en 300 era por el tope de DGH, en VCO el bot va
+factura por factura— y el robot respondió **las 1.679 glosas en una corrida de
+2 horas y 20 minutos**: 501 facturas cerradas de una, y las otras tres se
+resolvieron enseguida:
+
+| Factura | Qué pasó | Cómo quedó |
+|---|---|---|
+| HUS551732 | El bot no vio el cartel de confirmación | Estaba **cerrada**: era cosmético |
+| HUS547990 | «No está en la Bolsa» | Ya estaba **cerrada** de antes |
+| HUS550492 | La tenía abierta otro auditor | Se corrió de nuevo y **cerró** |
+| HUS555848 | El portal **no ofrece RE9901** en el desplegable | **Pendiente** — quedó En Pausa |
+
+O sea **503 de 504 facturas cerradas**. Falta una sola glosa, de $40.120.
+
+**Un aviso que salió de paso:** el verificador contó **253 facturas de otros
+cargues esperando respuesta** en el portal (209 en la Bolsa y 44 En Pausa). El
+plazo para responder es de 15 días hábiles, así que hay que mirarlas antes de
+que alguna se venza. Quedaron listadas en `PENDIENTES_OTROS_LOTES.txt`.
+
 **Y el tercero, que sí mandaba a perder el tiempo.** En el archivo `REVISAR`
 quedaron dos electrodos de $2.400 (facturas **HUS547681** y **HUS549446**) con
 el motivo «servicio o saldo ya cubierto por otras glosas». Era falso: no había
@@ -16096,19 +16124,16 @@ Lo que hay que mirar en cada una:
   Res. 1885/2024**, y que por eso es un soporte adicional prohibido por el
   artículo 21 del Decreto 4747 de 2007.
 
-### Lote COOSALUD del 15-09 (504 facturas) — listo para subir
-- **Subir `OBJECIONES LOTE 01.xlsx` y `OBJECIONES LOTE 02.xlsx` por separado**
-  (el portal no recibe más de 300 facturas por archivo). Antes, el piloto de
-  costumbre: **una sola factura** primero, ver que quede bien radicada.
-- **Objetar a mano la HUS550811** (un servicio): `SLNSERPRO` **908856H**, valor
-  **$63.780**, glosa **TA2901**, tipo de objeción **0**. No está en la base de
-  DGH, así que quedó fuera del archivo y hay que cargarla directo en el portal.
-  Los otros dos renglones del `REVISAR` (los electrodos de HUS547681 y
-  HUS549446) **no se cargan**: son cuota moderadora del paciente.
-- **Revisar antes de subir** el archivo `REVISAR` y la hoja `NO_CRUZADOS` de
-  cada lote, y la hoja `VALOR_AJUSTADO` (50 objeciones capadas, 65 por copago).
-- **Si DGH devuelve errores de valor**, mirar primero las 55 facturas con
-  copago — las más grandes: HUS548102, HUS554789, HUS555241.
+### Lote COOSALUD del 15-09 — falta UNA glosa
+- **HUS555848 en VCO.** El portal no ofrece el código **RE9901** en el
+  desplegable de esa glosa (TA2901, $40.120, radicada a tiempo). La factura
+  quedó **En Pausa**, o sea abierta a medias. Hay que abrirla desde «En Pausa»,
+  ver qué códigos sí ofrece y decidir cuál corresponde.
+
+### COOSALUD — 253 facturas de otros cargues esperando en el portal
+- **209 en la Bolsa y 44 En Pausa**, listadas en `PENDIENTES_OTROS_LOTES.txt`.
+  Hay que ver de qué fecha son: el plazo de respuesta es de **15 días hábiles**
+  y una glosa sin responder a tiempo se pierde. Es el próximo lote.
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
