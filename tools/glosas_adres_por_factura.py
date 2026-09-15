@@ -180,8 +180,69 @@ def marcar_conteo(filas: list[FilaMacro]) -> list[bool]:
     return marcas
 
 
+def items_reales(causales) -> int:
+    """Cuántos servicios de verdad hay detrás de unos renglones repetidos.
+
+    El reporte del ADRES abre **un renglón por cada causal** del mismo
+    servicio. Si un servicio aparece 4 veces con 2 causales —cada causal dos
+    veces— son 2 servicios glosados por dos motivos cada uno.
+
+    Es la misma cuenta que hace `bloques_de_item`, pero mirando el grupo entero
+    y **sin depender de que los renglones vengan pegados uno debajo del otro**.
+    Esa diferencia es todo el asunto: en el reporte del paquete 31078, factura
+    HUS405985, los dos renglones del CUPS 19399 (FACTOR RH ANTI D, causales
+    4308 y 3209) llegan separados por cuatro filas, así que por contigüidad no
+    se detectan y el servicio —facturado una sola vez— quedaba con un tope del
+    doble de lo que vale.
+
+    **Solo se juntan renglones cuando el ciclo de causales está completo**, o
+    sea cuando TODAS las causales aparecen el mismo número de veces. Si no, se
+    cuentan todos los renglones y no se junta nada.
+
+    Esto último no es un detalle. Con causales 4302, 4302, 4302 y 4308 la
+    división da 4 // 2 = 2, pero la causal 4302 sola ya aparece tres veces: son
+    por lo menos TRES servicios. Contar dos le recortaría al hospital la mitad
+    de la plata que tiene derecho a reconocer, y sin decírselo a nadie. Ante la
+    duda se cuentan todos: el tope queda más alto, nunca más bajo.
+    """
+    causales = [str(c or "").strip() for c in causales]
+    if not causales:
+        return 1
+    veces: dict[str, int] = {}
+    for c in causales:
+        if c:
+            veces[c] = veces.get(c, 0) + 1
+    if not veces:  # ningún renglón trae causal: no hay con qué juntar
+        return len(causales)
+    repeticiones = set(veces.values())
+    if len(repeticiones) != 1 or sum(veces.values()) != len(causales):
+        return len(causales)  # ciclo incompleto: no se junta nada
+    return max(repeticiones.pop(), 1)
+
+
+def tope_del_item(glosados, causales) -> float:
+    """Lo máximo que se puede aceptar de un servicio, aunque venga repetido.
+
+    Es el valor del servicio por cuántas veces se prestó de verdad. El valor
+    del servicio se toma del renglón más alto del grupo: todos los renglones
+    del mismo ítem traen el mismo glosado, y si alguno viniera distinto, el
+    mayor es el prudente.
+    """
+    glosados = [g or 0 for g in glosados]
+    if not glosados:
+        return 0.0
+    return round(items_reales(causales) * max(glosados), 2)
+
+
 def aceptado_sin_duplicar(renglones) -> float:
-    """La plata aceptada, sin contar dos veces el mismo ítem — 19-08-2026.
+    """La plata aceptada de una factura, sin declararla dos veces al ADRES.
+
+    **Ésta es la regla VIEJA, y se conserva a propósito**: es la que se usó
+    para responder los paquetes que ya están cerrados y radicados. Volver a
+    calcularlos con otra regla les cambiaría la cifra a facturas que el ADRES
+    ya recibió, y el hospital quedaría con un papel que no coincide con su
+    propio sistema. Para lo que todavía se está trabajando se usa
+    `aceptado_topado_por_servicio`.
 
     `renglones` son cuádruples `(clave_item, valor_glosado, valor_aceptado,
     cuenta_valor)`. La `clave_item` junta los renglones que el reporte del
@@ -194,9 +255,6 @@ def aceptado_sin_duplicar(renglones) -> float:
       · repartir 300 y 400 entre causales  → 700, la suma;
       · aceptar solo en la que no cuenta   → 700, y no cero;
       · dos ítems iguales de verdad        → los dos, y no uno.
-
-    Vive acá porque este módulo ya es el que sabe qué renglones se repiten
-    (`marcar_conteo`), y lo usan tanto la pantalla como el texto que se radica.
     """
     grupos: dict = {}
     for clave, glosado, aceptado, cuenta in renglones:
@@ -208,6 +266,35 @@ def aceptado_sin_duplicar(renglones) -> float:
         if tope <= 0:  # ningún renglón marcado: no se castiga al gestor
             tope = max(g for g, _a, _c in filas)
         total += min(aceptado, tope)
+    return round(total, 2)
+
+
+def aceptado_topado_por_servicio(renglones) -> float:
+    """Lo mismo, pero sacando el tope de las CAUSALES en vez de la marca.
+
+    15-09-2026. `aceptado_sin_duplicar` saca el tope de la marca `cuenta_valor`,
+    que se calcula en el cargue mirando renglones **seguidos**. Cuando el
+    reporte los trae salteados —el caso de la factura HUS405985— esa marca
+    queda en «sí» en todas las filas, el tope sale al doble y el hospital le
+    declara al ADRES un servicio que facturó una sola vez.
+
+    Acá el tope sale de las causales del propio grupo (`tope_del_item`), que no
+    dependen del orden en que el ADRES imprimió el archivo.
+
+    `renglones` son cuádruples `(clave_item, causal, valor_glosado,
+    valor_aceptado)`.
+
+    **Solo se usa en las facturas que siguen abiertas.** Las que ya están
+    cerradas conservan su cifra, que es la que se radicó.
+    """
+    grupos: dict = {}
+    for clave, causal, glosado, aceptado in renglones:
+        grupos.setdefault(clave, []).append((causal, glosado or 0, aceptado or 0))
+    total = 0.0
+    for filas in grupos.values():
+        aceptado = sum(a for _c, _g, a in filas)
+        tope = tope_del_item([g for _c, g, _a in filas], [c for c, _g, _a in filas])
+        total += min(aceptado, tope) if tope > 0 else aceptado
     return round(total, 2)
 
 

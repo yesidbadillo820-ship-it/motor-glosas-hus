@@ -137,3 +137,84 @@ class TestNoSeDeclaraDobleNiEnBloque:
         d = consultar_factura(db, "HUS311371", paquete_id=pid)
         assert d["resumen"]["valor_aceptado"] == 100006.0, "se declaró el doble"
         assert d["resumen"]["valor_aceptado"] <= d["resumen"]["valor_glosado"]
+
+
+class TestElServicioRepetidoNoSeDeclaraDosVeces:
+    """15-09-2026. Factura HUS405985: el CUPS 19399 (FACTOR RH ANTI D,
+    $104.300) viene glosado con la causal 4308 y otra vez con la 3209, sobre un
+    servicio que el hospital facturó UNA sola vez.
+
+    Cada renglón se llena con SU valor —la carta que se radica responde causal
+    por causal y necesita el valor en cada una— pero **el total que se le
+    declara al ADRES está topado en lo que el servicio vale**.
+
+    Se intentó dejar el renglón hermano en cero y salió peor: la carta imprime
+    los renglones sin plata con la plantilla de los objetados, y quedaba una
+    línea «SE ACEPTA ... POR VALOR DE $104.300» sin cantidad y mal formada.
+    """
+
+    def _rh(self, db, **cambios):
+        comun = dict(
+            factura_clave="405985",
+            factura="HUS405985",
+            codigo="19399",
+            descripcion="Factor Rh anti D o factor D",
+            cant_reclamada=1.0,
+            cant_aprobada=0.0,
+            valor_glosado=104300.0,
+            sugerencia="SE ACEPTA",
+            confianza="APRENDIDA",
+        )
+        return _paquete(
+            db,
+            [
+                {**comun, "causal_codigo": "4308", **cambios.get("a", {})},
+                {**comun, "causal_codigo": "3209", **cambios.get("b", {})},
+            ],
+        )
+
+    def test_las_dos_quedan_decididas_y_con_su_valor(self, db):
+        pid = self._rh(db)
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        filas = db.query(GlosaAdresRecord).all()
+        assert {g.decision for g in filas} == {"SE ACEPTA"}
+        assert sorted(g.valor_aceptado or 0 for g in filas) == [104300.0, 104300.0]
+
+    def test_pero_el_total_declarado_no_pasa_de_lo_que_vale_el_servicio(self, db):
+        pid = self._rh(db)
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        d = consultar_factura(db, "HUS405985", paquete_id=pid)
+        assert d["resumen"]["valor_aceptado"] == 104300.0
+
+    def test_la_pantalla_avisa_que_el_servicio_viene_repetido(self, db):
+        """El gestor tiene que enterarse, no adivinarlo."""
+        pid = self._rh(db)
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        d = consultar_factura(db, "HUS405985", paquete_id=pid)
+        avisos = d["items_repetidos"]
+        assert len(avisos) == 1
+        assert avisos[0]["servicios"] == 1
+        assert avisos[0]["aceptado_escrito"] == 208600.0
+        assert avisos[0]["aceptado_declarado"] == 104300.0
+
+    def test_con_la_causal_repetida_son_dos_servicios_y_se_declaran_los_dos(self, db):
+        """Dos renglones con la MISMA causal pueden ser dos servicios de verdad.
+
+        Ahí el sistema no adivina ni recorta: el hospital puede haber prestado
+        el servicio dos veces y tiene derecho a reconocer los dos.
+        """
+        pid = self._rh(db, b={"causal_codigo": "4308", "consecutivo": "2"})
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        d = consultar_factura(db, "HUS405985", paquete_id=pid)
+        assert d["resumen"]["valor_aceptado"] == 208600.0
+
+    def test_dos_servicios_distintos_con_consecutivo_propio_no_se_recortan(self, db):
+        """Dos aplicaciones del mismo medicamento, cada una con su consecutivo.
+
+        El ADRES las numera distinto. Si el motor las juntara, le recortaría al
+        hospital la mitad de la plata sin decírselo a nadie.
+        """
+        pid = self._rh(db, a={"consecutivo": "7"}, b={"consecutivo": "12"})
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        d = consultar_factura(db, "HUS405985", paquete_id=pid)
+        assert d["resumen"]["valor_aceptado"] == 208600.0

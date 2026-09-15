@@ -61,7 +61,8 @@ from app.services.gestor_adres import SIN_GESTOR, quien_la_trabaja
 from app.services.preauditoria_adres import (
     COLUMNAS_APOYO,
     COLUMNAS_MACRO,
-    _clave_item,  # el criterio de «mismo ítem» vive allá; acá no se duplica
+    _clave_de,  # el criterio de «mismo ítem» vive allá; acá no se duplica
+    esta_cerrada,
     _fila_macro,
     aceptado_consolidado,
     cantidad_glosada,
@@ -239,16 +240,20 @@ def _reunir(db: Session, paquete_id: int) -> tuple[list[dict], list[dict]]:
     }
     aceptado_en_fila: dict[int, float] = {}
     aceptado_factura: dict[str, float] = {}
+    # Una factura CERRADA conserva la cifra con la que se respondió y se radicó
+    # (15-09-2026): el informe no puede contradecir el papel que ya salió.
+    cerradas = {f.factura_clave for f in fichas if esta_cerrada(f)}
     for clave, grupo in por_factura.items():
-        aceptado_factura[clave] = aceptado_consolidado(grupo)
+        cerrada = clave in cerradas
+        aceptado_factura[clave] = aceptado_consolidado(grupo, cerrada=cerrada)
         por_item: dict[tuple, list[GlosaAdresRecord]] = defaultdict(list)
         for g in grupo:
-            por_item[_clave_item(g.factura_clave, g.codigo, g.valor_glosado)].append(g)
+            por_item[_clave_de(g)].append(g)
         for filas in por_item.values():
             # Todo lo aceptado del ítem se pone en el renglón que cuenta: así la
             # columna suma exactamente lo que la pantalla le declara al ADRES.
             portador = next((g for g in filas if g.cuenta_valor), filas[0])
-            aceptado_en_fila[portador.id] = aceptado_consolidado(filas)
+            aceptado_en_fila[portador.id] = aceptado_consolidado(filas, cerrada=cerrada)
 
     datos = []
     for g in glosas:

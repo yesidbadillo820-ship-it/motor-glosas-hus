@@ -111,15 +111,22 @@ class TestLaCantidadGlosada:
 
 class TestLaCantidadQueSeLeDeclaraAlAdres:
     def test_se_acepta_la_cantidad_glosada_no_la_reclamada(self):
-        """Antes prellenaba `cant_reclamada`: declaraba 3 donde solo hay 2."""
+        """Antes prellenaba `cant_reclamada`: declaraba 3 donde solo hay 2.
+
+        15-09-2026: la regla se mudó a `gaTopeCantidad`, que es la misma que
+        usa el tope al escribir. Si el autorrelleno y el tope se separan, el
+        sistema escribe un número que él mismo rechaza después.
+        """
         texto = _html()
         m = re.search(r"async function gaDecidir\(id, valor\)\{.*?\n\}\n", texto, re.S)
         assert m, "no se encontró gaDecidir en index.html"
         cuerpo = m.group(0)
-        assert "cant_glosada" in cuerpo, "gaDecidir sigue sin mirar la cantidad glosada"
+        assert "gaTopeCantidad(g)" in cuerpo, "gaDecidir ya no usa el techo de la cantidad"
         assert "String(g.cant_reclamada || 1)" not in cuerpo, (
             "gaDecidir vuelve a declarar la cantidad RECLAMADA al ADRES"
         )
+        tope = _fuente_de("gaTopeCantidad", texto)
+        assert "cant_glosada" in tope, "gaTopeCantidad no mira la cantidad glosada"
 
 
 # ─── La tabla completa, renderizada de verdad ────────────────────────────────
@@ -222,7 +229,7 @@ console.log(JSON.stringify({
 """
 
 
-def _pintar_tabla() -> dict:
+def _pintar_tabla(datos: dict | None = None) -> dict:
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
     texto = _html()
@@ -246,12 +253,23 @@ def _pintar_tabla() -> dict:
             "gaClasifEfectiva",
             "gaGrupos",
             "gaAvisoRepetidas",
+            # 15-09-2026: `gaPintar` ahora avisa de los servicios que el ADRES
+            # trae en varios renglones, y la casilla del aceptado muestra su
+            # techo. Mismo cuento de siempre: sin traerlas, esto revienta con
+            # «gaAvisoItemsRepetidos is not defined».
+            "gaTopeCantidad",
+            "gaItemRepetidoDe",
+            "gaAvisoRepetidoEnFila",
+            "gaAvisoItemsRepetidos",
             "gaBarraFiltro",
             "gaAplicarFiltro",
             "gaPintar",
         )
     )
-    guion = _GUION_TABLA % (funciones, json.dumps(_DATOS, ensure_ascii=False))
+    guion = _GUION_TABLA % (
+        funciones,
+        json.dumps(datos if datos is not None else _DATOS, ensure_ascii=False),
+    )
     r = subprocess.run(
         ["node", "-e", guion], capture_output=True, text=True, timeout=30, encoding="utf-8"
     )
@@ -286,3 +304,177 @@ class TestLaTablaNoQuedaDescuadrada:
     def test_el_gestor_ve_el_techo_de_lo_que_puede_aceptar(self):
         html = _pintar_tabla()["html"]
         assert "glosado(s)" in html, "la casilla de aceptado no dice de cuántos ítems"
+
+    def test_el_techo_no_se_contradice_con_la_columna_de_al_lado(self):
+        """En una glosa de TARIFA el ADRES no glosó cantidad: glosó precio.
+
+        La columna «Glosado · Cant.» dice «0 · solo valor» y la casilla dice
+        que se puede aceptar 1. Los dos números son correctos, pero si la
+        casilla los llama «glosados» el mismo renglón se contradice solo.
+        """
+        html = _pintar_tabla()["html"]
+        assert "en discusión" in html, "el techo de la casilla no dice que es lo EN DISCUSIÓN"
+
+
+# ─── El tope al aceptar y el servicio repetido ───────────────────────────────
+#
+# 15-09-2026, reportado por Yesid con dos facturas:
+#
+#   · HUS405942 — el ADRES glosó $100 y el gestor pudo escribir 500;
+#   · HUS405985 — el CUPS 19399 (FACTOR RH ANTI D, $104.300) viene glosado dos
+#     veces, con la causal 4308 y con la 3209, y el servicio se facturó una
+#     sola vez.
+
+
+def _factura_con_repetido(aceptado_4308=0, aceptado_3209=104300):
+    """La HUS405985 reducida a lo que importa: el FACTOR RH en dos causales."""
+
+    def glosa(id_, causal, aceptado):
+        return {
+            "id": id_,
+            "causal_codigo": causal,
+            "causal_texto": "glosa del ADRES",
+            "codigo": "19399",
+            "descripcion": "Factor Rh anti D o factor D",
+            "cant_reclamada": 1,
+            "valor_reclamado": 104300,
+            "cant_aprobada": 0,
+            "valor_aprobado": 0,
+            "cant_glosada": 1,
+            "valor_glosado": 104300,
+            "clasificacion": "PERTINENCIA",
+            "centro_costos": "LABORATORIO CLINICO",
+            "decision": "SE ACEPTA" if aceptado else "SE OBJETA",
+            "valor_aceptado": aceptado,
+            "cantidad_aceptada": "1" if aceptado else "",
+            "observacion_tecnico": "",
+        }
+
+    return {
+        **_DATOS,
+        "factura": "HUS405985",
+        "glosas": [glosa(6, "4308", aceptado_4308), glosa(10, "3209", aceptado_3209)],
+        "items_repetidos": [
+            {
+                "codigo": "19399",
+                "descripcion": "Factor Rh anti D o factor D",
+                "valor_glosado": 104300,
+                "veces": 2,
+                "causales": ["4308", "3209"],
+                "servicios": 1,
+                "ids": [6, 10],
+                "aceptado_escrito": aceptado_4308 + aceptado_3209,
+                "aceptado_declarado": 104300,
+                "tope": 104300,
+                "aceptado_por_causal": ({"3209": aceptado_3209} if aceptado_3209 else {}),
+                "texto": (
+                    "El ADRES trae Factor Rh anti D o factor D en 2 renglones "
+                    "(causales 4308 y 3209), pero es UN solo servicio de $104300."
+                ),
+            }
+        ],
+    }
+
+
+class TestElTechoEnLaCasilla:
+    def test_la_casilla_de_plata_no_deja_escribir_mas_de_lo_glosado(self):
+        html = _pintar_tabla(_factura_con_repetido())["html"]
+        assert 'max="104300"' in html, "la casilla de aceptado no trae su techo"
+
+    def test_el_gestor_ve_cuanta_plata_le_glosaron(self):
+        html = _pintar_tabla(_factura_con_repetido())["html"]
+        assert "de $104300" in html
+
+    def test_un_valor_ya_guardado_por_encima_del_glosado_se_ve_en_rojo(self):
+        """HUS405942: $500 escritos sobre $100 glosados.
+
+        El total de arriba lo consolida y lo tapa, así que sin esta marca nadie
+        se entera de que el renglón quedó mal.
+        """
+        datos = {
+            **_DATOS,
+            "glosas": [{**_DATOS["glosas"][1], "decision": "SE ACEPTA", "valor_aceptado": 500}],
+        }
+        html = _pintar_tabla(datos)["html"]
+        assert "corríjalo" in html
+        assert "#991b1b" in html
+
+
+class TestElAvisoDeServicioRepetido:
+    def test_sale_el_banner_arriba_de_la_tabla(self):
+        html = _pintar_tabla(_factura_con_repetido())["html"]
+        assert "El ADRES glosó el mismo servicio en varios renglones" in html
+        assert "UN solo servicio" in html
+
+    def test_en_la_fila_dice_cuantas_veces_viene_y_en_que_otra_causal(self):
+        html = _pintar_tabla(_factura_con_repetido())["html"]
+        assert "Viene 2 veces" in html
+        assert "también en la causal 3209" in html
+
+    def test_en_la_fila_dice_cuanto_ya_se_acepto_en_la_otra(self):
+        """El dato que necesita el gestor que llega después de la médica."""
+        html = _pintar_tabla(_factura_con_repetido())["html"]
+        assert "Ya aceptado:" in html
+
+    def test_el_enlace_lleva_al_otro_renglon_y_no_a_si_mismo(self):
+        """Mandar al gestor a la fila donde ya está parado no le sirve.
+
+        Los dos renglones del FACTOR RH son el 6 (causal 4308) y el 10 (causal
+        3209): desde el 6 el enlace tiene que ir al 10, y desde el 10 al 6.
+        """
+        html = _pintar_tabla(_factura_con_repetido())["html"]
+        assert "gaIrAlRenglon(10)" in html, "desde el renglón 6 no lleva al 10"
+        assert "gaIrAlRenglon(6)" in html, "desde el renglón 10 no lleva al 6"
+        assert "ver el otro renglón" in html
+
+    def test_el_aviso_tambien_se_ve_en_la_glosa_que_se_objeta(self):
+        """La médica que objeta en una causal tiene que ver la otra."""
+        html = _pintar_tabla(_factura_con_repetido(aceptado_3209=0))["html"]
+        assert "Viene 2 veces" in html
+
+    def test_sin_repetidos_no_se_dice_nada(self):
+        """Nada de «0 servicios repetidos»."""
+        html = _pintar_tabla()["html"]
+        assert "El ADRES glosó el mismo servicio" not in html
+        assert "Viene 2 veces" not in html
+
+    def test_la_tabla_no_queda_descuadrada_con_el_aviso(self):
+        """El aviso va DENTRO de la celda del aceptado, no en una columna nueva."""
+        salida = _pintar_tabla(_factura_con_repetido())
+        assert len(set(salida["cabeceras"])) == 1, salida["cabeceras"]
+        assert set(salida["filas"]) == {salida["cabeceras"][0]}, salida["filas"]
+
+
+class TestElSaltoAlOtroRenglon:
+    """15-09-2026. Saltar al renglón hermano no puede borrar trabajo.
+
+    La casilla de observación técnica se guarda sola 900 milisegundos después
+    de que el gestor deja de escribir. Si el salto repinta la tabla entera —que
+    es reescribir el HTML—, lo que estaba escribiendo desaparece de la pantalla
+    aunque el guardado sí salga: queda una casilla en blanco con el sello
+    «guardado» al lado, y el gestor da por perdido lo que en realidad se salvó.
+    """
+
+    def _fuente(self):
+        return _fuente_de("gaIrAlRenglon", _html())
+
+    def test_no_repinta_la_tabla(self):
+        cuerpo = self._fuente()
+        assert "gaPintar(" not in cuerpo, (
+            "gaIrAlRenglon repinta la tabla y borra de la pantalla lo que el "
+            "gestor esté escribiendo"
+        )
+
+    def test_tampoco_le_vuelve_a_pedir_los_datos_al_servidor(self):
+        """Pedirlos otra vez pierde la vista y tarda; el dato ya está en pantalla."""
+        assert "gaBuscar(" not in self._fuente()
+
+    def test_destapa_las_filas_que_el_filtro_escondio(self):
+        """Si el renglón hermano está filtrado, el gestor no lo encuentra."""
+        cuerpo = self._fuente()
+        assert "GA_FILTRO" in cuerpo
+        assert "gaAplicarFiltro()" in cuerpo
+
+    def test_deja_las_casillas_del_filtro_en_blanco(self):
+        """Si no, la caja dice que filtra y la tabla muestra todo."""
+        assert "ga-filtro-" in self._fuente()

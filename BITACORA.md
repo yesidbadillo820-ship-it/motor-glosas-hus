@@ -10,6 +10,109 @@
 
 ---
 
+### Glosas ADRES: el tope de lo que se puede aceptar (15-09)
+
+Yesid reportó dos cosas de la pantalla de Glosas ADRES, y las dos eran ciertas.
+
+**Uno: se podía aceptar más plata de la que el ADRES glosó.** En la factura
+**HUS405942**, causal 4302, el ADRES glosó **$100** y el gestor escribió **500**
+en la casilla de aceptado. El sistema lo guardó sin decir nada. Ahora no se
+puede: ni más plata ni más ítems de los que el ADRES glosó en ese renglón. La
+casilla muestra el techo («de $100 · de 1 glosado(s)»), avisa en el momento en
+que se escribe de más, y el servidor lo rechaza también — así que tampoco entra
+por fuera de la pantalla.
+
+**Dos: el ADRES glosa dos veces un servicio facturado una sola vez.** En la
+factura **HUS405985**, el examen **19399 FACTOR RH ANTI D ($104.300)** viene en
+el reporte con la causal 4308 y otra vez con la 3209. Es un solo examen. Si la
+médica lo acepta en una causal y el gestor en la otra, quedan $208.600
+reconocidos sobre un servicio de $104.300. El gestor lo estaba resolviendo **a
+mano**, escribiendo en la observación: «ITEM ACEPTADO POR PERTINENCIA CON
+CODIGO GLOSA 3209 ASI: ...».
+
+**Por qué no lo detectaba el sistema.** Sí tenía un control para esto, pero solo
+funcionaba cuando los dos renglones venían **pegados**, uno debajo del otro. En
+esa factura llegan separados por cuatro filas, así que el control no veía nada:
+en las 18 filas quedó marcado «este renglón cuenta», y con eso el tope del
+FACTOR RH quedó en $208.600 en vez de $104.300. Ahora el sistema reconoce el
+servicio repetido **sin importar en qué orden venga el archivo**, mirando las
+causales del propio grupo.
+
+**Qué cambia en pantalla:**
+
+- Arriba de la tabla sale un aviso: «El ADRES glosó el mismo servicio en varios
+  renglones», con el nombre del servicio, cuántas veces viene, en qué causales,
+  y un botón para saltar a esos renglones.
+- En la casilla de cada renglón repetido: «Viene 2 veces · también en la causal
+  3209 · Ya aceptado: $104.300 en la 3209». El que llega de segundo a la
+  factura ve lo que hizo el primero **antes** de escribir.
+- Al marcar SE ACEPTA en la segunda causal de un servicio repetido, el sistema
+  **avisa** que ese mismo servicio ya tiene plata aceptada en la otra. El valor
+  se sigue escribiendo en los dos renglones —la carta responde causal por
+  causal y lo necesita—, pero el **total** que se le declara al ADRES ya no
+  pasa de lo que el servicio vale.
+- Un valor que quedó guardado de más **se ve en rojo** con el aviso «escrito
+  $500 sobre $100 glosados — corríjalo». Antes el total de arriba lo tapaba.
+
+**Y lo más serio, que no se veía:** la **carta que se radica al ADRES** estaba
+declarando **$208.600** de ese examen. Ya declara **$104.300**.
+
+De paso se corrigió otra cosa de la carta que iba en el sentido contrario: le
+faltaba copiar el código del servicio, así que agrupaba por factura y valor, y
+dos servicios **distintos** que casualmente valieran lo mismo se confundían.
+Ahí el hospital declaraba de **menos** — dos estudios de $159.400 aceptados
+salían declarados como uno.
+
+**LO MÁS IMPORTANTE DE TODO — las facturas ya cerradas no se tocan.** Yesid lo
+pidió mientras se estaba haciendo el arreglo, y con razón: *«ya hay un paquete
+de facturas que todas están cerradas y si eso se vuelve a corregir ya nos
+quedaría mal lo que tenemos»*. El arreglo no solo manda de ahora en adelante:
+también **vuelve a calcular** lo que ya estaba. Una factura cerrada ya se
+respondió y se radicó, así que si el sistema le cambiara la cifra, el papel que
+tiene el ADRES dejaría de coincidir con el del hospital.
+
+Entonces quedó así:
+
+| Estado de la factura | Qué pasa |
+|---|---|
+| **CERRADA** | Se queda **exactamente igual**: mismo total, misma carta, mismo informe. Lo único que cambia es que el aviso de pantalla sí le dice que ese servicio viene repetido, para que se sepa. |
+| PENDIENTE o EN PROCESO | Se arregla. |
+| Reabierta | Se arregla, porque reabrir es decir «hay que corregir algo». |
+
+Es decir: **se arreglan los paquetes que todavía se están trabajando**, no los
+que ya salieron.
+
+**Lo que NO se cambió, a propósito:** la cifra del **valor glosado** de las
+facturas. Ese número sigue saliendo igual que siempre. El reporte del ADRES
+repite renglones y por eso suma de más — en HUS405985 el detalle da
+$11.131.572 —, pero la cifra buena es la del archivo oficial de facturas del
+paquete, y el motor ya avisa cuando no cuadran. Cambiar el glosado sin ese
+archivo al lado sería inventar.
+
+**Lo que hay que preguntar:** en esa misma factura, el estudio **31121
+PERICARDIO ($159.400)** viene **cuatro veces**, con dos causales. Por la regla
+del reporte serían **dos** estudios, y la historia clínica dice que sí se
+hicieron dos ecografías. El sistema no lo afirma: avisa y deja que la persona
+lo revise contra el detallado. Igual con los **materiales de osteosíntesis**,
+que no traen código: ahí el sistema **no avisa nada**, porque sin código dos
+materiales distintos del mismo precio parecerían el mismo, y son $2,9 millones.
+
+**Lo que el arreglo NO alcanza a tapar, y hay que saberlo:** el **cuerpo** de
+la carta —la parte que enumera glosa por glosa— sigue sacando una línea por
+cada causal con su valor. O sea que si se acepta en las dos causales del mismo
+examen, el encabezado dice $104.300 (correcto) y abajo se ven dos líneas de
+$104.300. Por eso el aviso de pantalla recomienda aceptar en **un solo**
+renglón. Consolidar el cuerpo cambia un documento que se radica, y eso se
+consulta antes de tocarlo.
+
+**Ojo con esto al desplegar:** si alguna factura ya tenía aceptado de más, el
+tope nuevo **no le borra nada** — se sigue pudiendo trabajar, objetar, escribir
+observaciones y bajar el valor. Lo único que no deja es volver a subirlo. Para
+saber cuántos casos así quedaron, se entregó por chat el bot de solo lectura
+**REVISAR_ACEPTADO**.
+
+---
+
 ### Glosas aceptadas de AGOSTO 2026 (14-09)
 
 Se diligenció el consolidado de agosto con la herramienta del repo
