@@ -298,8 +298,14 @@ _RE_DESC_AUTORIZACION = re.compile(
 _RE_DESC_CANTIDAD = re.compile(
     r"CANT\.?\s+DE\s+(?P<desc>.+?)\s+C[ÓO]DIGO", re.IGNORECASE | re.DOTALL
 )
+# El verbo con el que FAMISANAR abre el renglón cuando no usa ninguna de las
+# cuatro plantillas de arriba. Además de «SE OBJETA» y «SE RECONOCE» entra
+# «SE GLOSA»: evidencia del lote del 04-09-2026, FA0701 de $51.800 con el texto
+# «SE GLOSA ACETAMINOFEN 1000MG/100ML». Sin este verbo el lector no sacaba el
+# nombre y el renglón cruzaba SÓLO por valor, quedando en confianza BAJA aunque
+# el servicio (20099563-3 PARACETAMOL) estuviera bien identificado.
 _RE_DESC_AUD_EXTRA = re.compile(
-    r"SE\s+(?:OBJETAN?|RECONOCE)\s+(?P<desc>.+?)"
+    r"SE\s+(?:OBJETAN?|RECONOCE|GLOSAN?)\s+(?P<desc>.+?)"
     r"(?=\s+(?:CANT|CNT|CAN)\b|\s+C[ÓO]DIGO\b|\s{3,}|[,\.]\s|$)",
     re.IGNORECASE | re.DOTALL,
 )

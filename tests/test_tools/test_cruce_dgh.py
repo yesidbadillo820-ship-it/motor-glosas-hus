@@ -666,3 +666,96 @@ class TestAvisosDeValor:
 
     def test_sin_export_del_dgh_no_inventa_avisos(self):
         assert cd.avisos_de_valor([{"factura": "HUS1", "slnserpro": "X", "valor": 1}], None) == []
+
+
+# ─── La regla 6: si empatan y el nombre no desempata, NO se adivina ──────────
+
+
+class TestElTotalTieneQueSenalarAUnoSolo:
+    """15-09-2026. Al juntar la rama de trabajo con producción aparecieron dos
+    cambios del cruce, buenos los dos, y uno tenía un efecto de lado.
+
+    La señal «cuadra con el total facturado del servicio» nació de un caso real
+    de MUTUAL —dos servicios al mismo valor unitario, uno de 5 unidades y otro
+    de 7, y la objeción de $428.400 = 7 × $61.200—. Ahí los totales son
+    DISTINTOS y el dato identifica al servicio.
+
+    Pero cuando los totales son IGUALES no identifica a nadie, y le sumaba a los
+    dos: empujaba a ambos por encima del mínimo y el cruce terminaba escogiendo
+    el primero de la lista. Eso choca de frente con la regla 6 del área —«si
+    varios empatan y el nombre no desempata, no se adivina: celda vacía»— y
+    escribir un código adivinado es peor que dejar la celda en blanco, porque se
+    sube al DGH.
+    """
+
+    @staticmethod
+    def _linea(cod, desc, valor, cant=1):
+        from _cruce_dgh import LineaDgh
+
+        return LineaDgh(
+            codigo=cod,
+            descripcion=desc,
+            desc_cups="",
+            nombre_med="",
+            cups="",
+            cod_med="",
+            centro="",
+            cant=cant,
+            valor=valor,
+        )
+
+    def test_dos_totales_iguales_y_sin_nombre_dejan_la_celda_vacia(self):
+        from _cruce_dgh import resolver_servicio
+
+        cruce = resolver_servicio(
+            [
+                self._linea("20099563-3", "ACETAMINOFEN 1000MG/100ML", 51800),
+                self._linea("20011111-1", "DIPIRONA 1G/2ML", 51800),
+            ],
+            valor=51800,
+        )
+        assert cruce.linea is None, f"se adivinó {cruce.linea.codigo if cruce.linea else ''}"
+        assert cruce.confianza == "SIN CRUCE"
+
+    def test_pero_si_la_glosa_nombra_uno_si_se_cruza(self):
+        from _cruce_dgh import resolver_servicio
+
+        cruce = resolver_servicio(
+            [
+                self._linea("20099563-3", "ACETAMINOFEN 1000MG/100ML", 51800),
+                self._linea("20011111-1", "DIPIRONA 1G/2ML", 51800),
+            ],
+            descripcion="ACETAMINOFEN 1000MG/100ML",
+            valor=51800,
+        )
+        assert cruce.linea is not None and cruce.linea.codigo == "20099563-3"
+        assert cruce.confianza == "ALTA"
+
+    def test_con_totales_distintos_la_senal_sigue_contando(self):
+        """El caso de MUTUAL no se puede perder: ahí el total SÍ identifica."""
+        from _cruce_dgh import _puntuar, variantes_codigo
+
+        lineas = [self._linea("FMQ3598", "EQUIPO DE BOMBA B", 61200) for _ in range(7)]
+        ctx = {
+            "total_por_codigo": {"FMQ2053": 306000.0, "FMQ3598": 428400.0},
+            "total_senala_uno": True,
+            "hay_nombre": False,
+            "codigos_con_ese_valor": 0,
+            "codigos_con_ese_nombre": 0,
+        }
+        _, motivos = _puntuar(lineas[0], variantes_codigo(""), [], 0, 428400, 0, ctx)
+        assert "cuadra con el total facturado del servicio" in motivos
+
+    def test_con_totales_iguales_la_senal_no_cuenta(self):
+        from _cruce_dgh import _puntuar, variantes_codigo
+
+        linea = self._linea("20099563-3", "ACETAMINOFEN", 51800)
+        ctx = {
+            "total_por_codigo": {"20099563-3": 51800.0, "20011111-1": 51800.0},
+            "total_senala_uno": False,
+            "hay_nombre": False,
+            "codigos_con_ese_valor": 2,
+            "codigos_con_ese_nombre": 0,
+        }
+        _, motivos = _puntuar(linea, variantes_codigo(""), [], 0, 51800, 0, ctx)
+        assert "cuadra con el total facturado del servicio" not in motivos

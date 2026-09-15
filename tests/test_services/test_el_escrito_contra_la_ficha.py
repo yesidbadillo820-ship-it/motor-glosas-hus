@@ -61,6 +61,39 @@ class TestElCasoReal:
         assert "ya tiene" in h
 
 
+class TestLaExigenciaDePruebaNoDependeDeUnaPalabra:
+    """14-09-2026, mesa de pruebas, tanda 2. Dos glosas gemelas de FAMISANAR
+    (TA5801, $1.042.000, el mismo servicio 735301) hicieron la misma barbaridad
+    —exigirle a la entidad que pruebe la tarifa pactada que el hospital tiene
+    cargada e impresa en el mismo papel— y solo una disparó la alarma:
+
+      · la #2840 escribió «una TARIFA PACTADA distinta»     → saltó
+      · la #2959 escribió «una TARIFA CONTRACTUAL distinta» → NO saltó
+
+    Y la #2959 era el peor dictamen de la tanda: salió limpio, sin un solo
+    aviso. Un sinónimo de menos dejaba pasar el defecto entero.
+    """
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            "LA ENTIDAD PAGADORA NO HA APORTADO ELEMENTOS DE PRUEBA QUE DEMUESTREN "
+            "LA EXISTENCIA DE UNA TARIFA PACTADA DISTINTA O INFERIOR",
+            "FAMISANAR EPS NO HA APORTADO EVIDENCIA DOCUMENTAL DE UNA TARIFA CONTRACTUAL DISTINTA",
+            "LA EPS NO HA ACREDITADO UNA TARIFA CONVENIDA DISTINTA",
+            "NO HA DEMOSTRADO LA EXISTENCIA DE UNA TARIFA ACORDADA INFERIOR",
+        ],
+    )
+    def test_se_caza_diga_pactada_contractual_convenida_o_acordada(self, frase):
+        h = " · ".join(_contradice_la_ficha_contractual(frase, COOSALUD))
+        assert "ya tiene" in h, f"se escapó: {frase[:60]}"
+
+    def test_no_se_marca_a_quien_solo_menciona_la_tarifa(self):
+        """No es lo mismo nombrar la tarifa que exigirle a la entidad probarla."""
+        d = "EL VALOR FACTURADO CORRESPONDE A LA TARIFA CONTRACTUAL VIGENTE."
+        assert not [x for x in _contradice_la_ficha_contractual(d, COOSALUD) if "ya tiene" in x]
+
+
 class TestCadaContradiccionPorSeparado:
     def test_decir_soat_pleno_con_descuento_pactado(self):
         d = "LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA."

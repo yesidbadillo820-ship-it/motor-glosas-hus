@@ -1583,6 +1583,27 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         ".",
     ),
+    # ── 15-09-2026 — LAS COMILLAS NO PUEDEN SALTAR UNA ETIQUETA ──
+    #
+    # Caso real, pantalla del auditor, glosa CO0601 de $1.400 (FAMISANAR).
+    # El dictamen salió con esto A LA VISTA, donde iba el bloque verde:
+    #
+    #   «…LA NORMATIVA VIGENTE APLICABLEbackground:#f0fdf4;border:2px solid
+    #     #16a34a;border-radius:8px;padding:12px;margin-top:10px;">»
+    #
+    # Es código de la pantalla impreso dentro del escrito que se radica ante
+    # la EPS. Por qué pasó: estos patrones neutralizan una cita inventada
+    # buscando «…ARTÍCULO N: "texto"», y el texto entre comillas se describía
+    # como «cualquier cosa que no sea comilla». Cuando la IA ABRE comillas y
+    # NO LAS CIERRA —que es lo que hizo—, esa descripción sigue de largo,
+    # atraviesa el HTML que arma el motor y cierra en la comilla de
+    # `style="`. El reemplazo se traga entonces el `<div style=` y deja el
+    # CSS desnudo.
+    #
+    # El arreglo es la clase de caracteres: una cita legal nunca lleva «<» ni
+    # «>», así que excluirlos impide que un reemplazo cruce una etiqueta. No
+    # se toca ningún patrón por lo demás.
+    #
     # ── Ronda 15 — Bug Q: alucinación de citas textuales ──
     # Casos del 25-jun: la IA inventaba "se cita textualmente la Cláusula
     # 5 del contrato: '...'" o "la Resolución X art. Y dispone: '...'" sin
@@ -1592,14 +1613,14 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
     # introductorios típicos que delatan la alucinación.
     (
         re.compile(
-            r"\bse\s+cita\s+textualmente\s+la\s+cl[áa]usula\s+\d+\s+del\s+contrato\s*:\s*[\"«][^\"»]*[\"»]\.?",
+            r"\bse\s+cita\s+textualmente\s+la\s+cl[áa]usula\s+\d+\s+del\s+contrato\s*:\s*[\"«][^\"»<>]*[\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales vigentes entre las partes",
     ),
     (
         re.compile(
-            r"\bla\s+cl[áa]usula\s+\d+\s+del\s+contrato\s+dice\s*:\s*[\"«][^\"»]*[\"»]\.?",
+            r"\bla\s+cl[áa]usula\s+\d+\s+del\s+contrato\s+dice\s*:\s*[\"«][^\"»<>]*[\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales pactadas",
@@ -1612,7 +1633,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(
             r"\bla\s+resoluci[óo]n\s+\d{1,5}\s+de\s+\d{4}\s+"
             r"(?:art\.?\s*\d+\s+)?(?:establece|dispone)\s+en\s+su\s+art[íi]culo\s+\d+\s*:\s*"
-            r"[\"«]los\s+servicios[^\"»]{0,250}[\"»]\.?",
+            r"[\"«]los\s+servicios[^\"»<>]{0,250}[\"»]\.?",
             re.IGNORECASE,
         ),
         "LA NORMATIVA CONTRACTUAL APLICABLE",
@@ -1629,7 +1650,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(
             r"\bCL[ÁA]USULA\s+\d+\s+(?:DEL\s+CONTRATO|DEL\s+ACUERDO|PACTADA)\s*:?\s*"
-            r"['\"«][^'\"»]{20,400}['\"»]\.?",
+            r"['\"«][^'\"»<>]{20,400}['\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales pactadas entre las partes",
@@ -1638,7 +1659,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(
             r"\bART[ÍI]CULO\s+\d+\s+(?:DEL\s+CONTRATO|DEL\s+ACUERDO)\s+"
             r"(?:DISPONE|ESTABLECE|SE[ÑN]ALA|REZA|INDICA)\s*:?\s*"
-            r"['\"«][^'\"»]{20,400}['\"»]\.?",
+            r"['\"«][^'\"»<>]{20,400}['\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales pactadas entre las partes",
@@ -1651,7 +1672,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(
             r"\b(?:RESOLUCI[ÓO]N|DECRETO|LEY|RES\.?|DEC\.?)\s+\d{1,5}\s+DE\s+\d{4}"
             r"\s*,?\s*ART[ÍI]CULO\s+\d+\s*:?\s*"
-            r"['\"«][^'\"»]{30,500}['\"»]\.?",
+            r"['\"«][^'\"»<>]{30,500}['\"»]\.?",
             re.IGNORECASE,
         ),
         "LA NORMATIVA VIGENTE APLICABLE",
@@ -2229,7 +2250,33 @@ _ES_NORMA_CITABLE = re.compile(
 )
 
 
-def _solo_normas_citables(normas_clave: str | None) -> str:
+# Ley 1438 de 2011: el Art. 56 es de PAGOS (plazos, intereses de mora,
+# prohibición de auditoría previa) y el Art. 57 es del TRÁMITE de glosas. El
+# prompt ya los tiene entre sus PROHIBICIONES DURAS —«Citar Art. 56 ni Art. 57
+# Ley 1438/2011 salvo que el plazo SEA el argumento»— y el catálogo viejo los
+# ficha como «cita frecuente pero INEXACTA».
+#
+# 15-09-2026. Aun así siguieron saliendo, y no en el cuerpo sino en el PIE de
+# «3 normas más relevantes», que iba de la IA al papel sin más filtro que el de
+# «¿esto parece una norma?». Apareció en cinco dictámenes de tres tandas
+# seguidas —#2694 y #2827 (soportes), #3049 y #2959 (tarifas) y la CO0601 de la
+# pantalla— y en ninguno se discutían plazos. Una prohibición que nadie
+# comprueba no frena nada.
+_ES_LEY_1438_DE_PLAZOS = re.compile(
+    r"LEY\s+1438\s*(?:DE\s+|[/\-])\s*2011[^|]{0,30}?ART[ÍI]?C?U?L?O?S?\.?\s*5[67]\b",
+    re.IGNORECASE,
+)
+
+# Cuándo SÍ es legítima: cuando lo que se discute es el tiempo.
+_EL_PLAZO_ES_EL_ARGUMENTO = re.compile(
+    r"EXTEMPOR[ÁA]NE|D[ÍI]AS\s+H[ÁA]BILES|\bPLAZOS?\b|\bT[ÉE]RMINOS?\b|"
+    r"INTERESES\s+MORATORIOS|\bEN\s+MORA\b|SILENCIO\s+ADMINISTRATIVO|"
+    r"VENCIMIENTO|OPORTUNIDAD\s+DE\s+LA\s+RESPUESTA",
+    re.IGNORECASE,
+)
+
+
+def _solo_normas_citables(normas_clave: str | None, argumento: str = "") -> str:
     """Deja en el FUNDAMENTO NORMATIVO solo lo que de verdad es una norma.
 
     POR QUÉ (24-08-2026). Una auditoría independiente de nueve dictámenes
@@ -2263,6 +2310,15 @@ def _solo_normas_citables(normas_clave: str | None) -> str:
             f"[FUNDAMENTO-NORMATIVO] {descartadas} renglón(es) descartado(s) por no "
             f"ser una norma citable: {normas_clave[:200]}"
         )
+    # Y fuera los Arts. 56/57 de la Ley 1438 cuando el caso no es de plazos.
+    if not _EL_PLAZO_ES_EL_ARGUMENTO.search(argumento or ""):
+        fuera = [r for r in citables if _ES_LEY_1438_DE_PLAZOS.search(r)]
+        if fuera:
+            citables = [r for r in citables if not _ES_LEY_1438_DE_PLAZOS.search(r)]
+            logger.warning(
+                "[FUNDAMENTO-NORMATIVO] fuera del pie por no discutirse plazos: "
+                f"{fuera} — el Art. 56 es de pagos y el 57 del trámite de glosas."
+            )
     return " | ".join(citables)
 
 
@@ -3064,9 +3120,15 @@ _RE_NORMA_DEL_VACIO_TARIFARIO = re.compile(
     re.IGNORECASE | re.DOTALL,
 )
 
+# 14-09-2026 (mesa de pruebas, tanda 2). Antes solo enganchaba «tarifa
+# PACTADA». La glosa #2959 escribió «FAMISANAR EPS NO HA APORTADO EVIDENCIA
+# DOCUMENTAL DE UNA TARIFA CONTRACTUAL DISTINTA» —la misma barbaridad, con
+# otra palabra— y salió sin ninguna alarma, siendo el peor dictamen de la
+# tanda. Su gemela #2840, que dijo «pactada», sí la disparó. Un sinónimo de
+# menos dejaba pasar el defecto entero.
 _RE_EXIGE_PRUEBA_DEL_PACTO = re.compile(
     r"NO\s+HA\s+(?:APORTADO|ACREDITADO|DEMOSTRADO|PROBADO)"
-    r"(?:(?!\.).){0,120}?TARIFA\s+PACTADA",
+    r"(?:(?!\.).){0,120}?TARIFA\s+(?:PACTADA|CONTRACTUAL|CONVENIDA|ACORDADA)",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -3124,6 +3186,99 @@ def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
     return hallazgos
 
 
+# ── Una glosa de tarifa que no trae una sola cifra ───────────────────────
+#
+# 15-09-2026 (mesa de pruebas, tanda 2). Los CINCO dictámenes de tarifa se
+# ratificaron y el defecto era el mismo en los cinco: afirmaban que el valor
+# «se ajusta», «coincide» o «corresponde EXACTAMENTE» y no escribían un solo
+# número. En una glosa de tarifa eso es pedirle a la entidad que crea.
+#
+# La red es estrecha a propósito, porque esta marca BLOQUEA: solo entra si la
+# causal es de la familia TA, si el escrito AFIRMA conformidad con una tarifa,
+# y si no hay ni rastro de cuenta —ni UVB, ni SMDLV, ni una multiplicación, ni
+# un segundo monto además del objetado—. Un dictamen de tarifa que discuta
+# motivación, extemporaneidad o competencia no la dispara: no afirma tarifa.
+_RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
+    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON|CONFORME\s+A)"
+    r"(?:\W+\w+){0,6}?\W+TARIFA",
+    re.IGNORECASE,
+)
+# Rastro de que alguien hizo la cuenta. Ojo: nombrar la UVB NO es hacer una
+# cuenta — «TARIFA SOAT UVB VIGENTE» es el NOMBRE de la tarifa, y con esa sola
+# palabra se escapaba el peor dictamen de la tanda 2 (la glosa #2959). Lo que
+# cuenta es una CIFRA pegada a la unidad: «163,87 UVB».
+_RE_HAY_CUENTA = re.compile(
+    r"\d[\d.,]*\s*(?:UVB|SMDLV)\b|(?:UVB|SMDLV)\s*[×x*]\s*\$?\s*\d|"
+    r"\bMULTIPLIC|[×x]\s*\$\s*\d",
+    re.IGNORECASE,
+)
+_RE_UN_MONTO = re.compile(r"\$\s?\d[\d\.,]{3,}")
+
+
+def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
+    """Motivo de bloqueo si un escrito de TARIFA no exhibe ninguna cuenta.
+
+    Devuelve cadena vacía cuando no aplica — que es casi siempre.
+    """
+    if not argumento or not str(codigo or "").strip().upper().startswith("TA"):
+        return ""
+    texto = _solo_texto_argumento(argumento) or ""
+    if not _RE_AFIRMA_CONFORMIDAD_TARIFARIA.search(texto):
+        return ""
+    if _RE_HAY_CUENTA.search(texto):
+        return ""
+    # Dos montos distintos ya son una comparación; uno solo es el objetado.
+    if len({m.group(0).replace(" ", "") for m in _RE_UN_MONTO.finditer(texto)}) >= 2:
+        return ""
+    return (
+        "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA. El escrito afirma que el "
+        "valor facturado se ajusta a la tarifa y no exhibe la liquidación: ni el "
+        "código, ni las UVB, ni la multiplicación, ni el resultado. En una glosa "
+        "de tarifa gana quien hace la cuenta — a la entidad le basta pedir la "
+        "liquidación para ratificar. Agregue la cuenta antes de radicar."
+    )
+
+
+# ── Afirmar que se cumple un anexo que el motor no puede leer ────────────
+#
+# 15-09-2026. La primera tanda de la mesa fueron cinco glosas de SOPORTES y las
+# cinco se ratificaron. TRES de esos escritos se defendieron diciendo que
+# CUMPLÍAN el Anexo Técnico 1 de la Resolución 2284 de 2023 o «la totalidad de
+# los soportes mínimos exigidos por el Anexo Técnico No. 5». El motor no tiene
+# cargado NINGÚN anexo técnico de soportes: afirmó cumplimiento de una lista que
+# no puede leer, y a la entidad le basta abrir el anexo para tumbarlo.
+#
+# La guarda se levanta SOLA el día que el anexo se cargue (ver
+# app/services/anexos_soportes.py): ahí la afirmación pasa a ser comprobable.
+_RE_AFIRMA_CUMPLIR_UN_ANEXO = re.compile(
+    r"(?:CUMPL\w+|ACREDIT\w+|SATISFAC\w+)(?:\W+\w+){0,8}?\W+ANEXO\s+(?:T[ÉE]CNICO|\d)"
+    r"|(?:SOPORTES|REQUISITOS|DOCUMENTOS)\s+M[ÍI]NIMOS(?:\W+\w+){0,6}?\W+ANEXO"
+    r"|(?:TOTALIDAD|CONFORMIDAD)(?:\W+\w+){0,8}?\W+ANEXO\s+(?:T[ÉE]CNICO|\d)",
+    re.IGNORECASE,
+)
+
+
+def _afirma_cumplir_un_anexo_que_no_se_puede_leer(argumento: str) -> str:
+    """Motivo de bloqueo si el escrito jura cumplir un anexo no cargado."""
+    if not argumento:
+        return ""
+    try:
+        from app.services.anexos_soportes import aviso_para_el_gestor, hay_algun_anexo_cargado
+
+        if hay_algun_anexo_cargado():
+            return ""
+        if not _RE_AFIRMA_CUMPLIR_UN_ANEXO.search(_solo_texto_argumento(argumento) or ""):
+            return ""
+        return (
+            "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER. "
+            + aviso_para_el_gestor()
+            + " Relacione los soportes que SÍ están en el expediente, con su folio, "
+            "en vez de jurar que se cumple la lista completa."
+        )
+    except Exception:  # noqa: BLE001 — sin el módulo la red simplemente no corre
+        return ""
+
+
 _MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
@@ -3143,6 +3298,14 @@ _MARCAS_DE_BLOQUEO = (
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
     ("AFIRMA SIN PROBAR", "Dice que aportó soportes pero no señala ninguno"),
+    (
+        "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
+        "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
+    ),
+    (
+        "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
+        "Jura cumplir un anexo técnico de soportes que no está cargado",
+    ),
     (
         "LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA",
         "El valor que dice el escrito no es el valor objetado",
@@ -3788,6 +3951,15 @@ def _normalizar_mayusculas_sostenidas_legacy(texto: str, umbral_pct: float = 0.4
     return nuevo
 
 
+# Artículo repetido que deja un reemplazo: «DE LA LA NORMATIVA», «EL EL
+# PROCEDIMIENTO». Se conserva el primero (con su caja) y se borra el segundo.
+# En español ningún par de estos se repite legítimamente.
+_RE_ARTICULO_DUPLICADO = re.compile(
+    r"\b(LA|EL|LOS|LAS|UNA|UN)\s+\1\s+",
+    re.IGNORECASE,
+)
+
+
 def _neutralizar_alucinaciones_prompt(texto: str) -> str:
     """Limpia placeholders que la IA copia de los ejemplos del prompt.
 
@@ -3809,9 +3981,16 @@ def _neutralizar_alucinaciones_prompt(texto: str) -> str:
             n_total += n
             resultado = nuevo
     if n_total:
-        # Limpieza gramatical: el reemplazo puede dejar artículos duplicados
-        resultado = re.sub(r"\bLA\s+la\s+", "la ", resultado)
-        resultado = re.sub(r"\bEL\s+el\s+", "el ", resultado)
+        # Limpieza gramatical: el reemplazo puede dejar artículos duplicados.
+        #
+        # 15-09-2026. Esto solo miraba «LA la» y «EL el» —mayúscula seguida de
+        # minúscula—, y los dictámenes van en MAYÚSCULAS SOSTENIDAS. Por eso en
+        # la tanda del 14-09 la glosa #2761 del Dispensario salió con
+        # «EN VIRTUD DE LA LA NORMATIVA VIGENTE APLICABLE, DE LA LA NORMATIVA
+        # VIGENTE APLICABLE»: el reemplazo entra empezando por su propio
+        # artículo y el de la frase original quedaba delante. Ahora se limpia
+        # sin importar la caja, conservando la del primero.
+        resultado = _RE_ARTICULO_DUPLICADO.sub(r"\1 ", resultado)
         logger.warning(
             f"[ALUCINACIONES-PROMPT] {n_total} placeholder(s) del prompt "
             "($100.000, CUPS 1234, GLOSA 12345, Res. 2641/2024) neutralizado(s)."
@@ -5778,6 +5957,57 @@ def _linea_servicio_determinista(
     if not descripcion:
         return ""
     return f"{descripcion} (CUPS {cups})" if en_catalogo else descripcion
+
+
+# ── Preposición colgando, y renglón que termina en guion ────────────────
+#
+# 15-09-2026. Lo mismo, en seis dictámenes de las tres tandas de la mesa:
+#
+#   «...POR CONCEPTO DE DIFERENCIA TARIFARIA SOBRE, INTERPUESTA POR...»
+#   «...POR CONCEPTO DE AUSENCIA DE SOPORTE DE DISPOSITIVOS MEDICOS SOBRE,...»
+#   «...DE DISPOSITIVOS MEDICOS FACTURADOS BAJO, INTERPUESTA POR...»
+#   «Servicio objetado: DISPOSITIVOS MEDICOS -»
+#   «Servicio objetado: PROCEDIMIENTO QUIRURGICO FACTURADO BAJO»
+#
+# Sale de una plantilla del estilo «...DE {concepto} SOBRE {servicio}, ...»
+# cuando {servicio} viene vacío: queda la preposición sola contra la coma. En
+# español ninguna preposición va pegada a una coma o a un punto, así que
+# quitarla no puede romper una frase correcta.
+_RE_PREPOSICION_COLGANDO = re.compile(
+    r"\s+(?:SOBRE|BAJO|PARA|CON|ANTE|TRAS|DESDE|HACIA|MEDIANTE|DURANTE|SEG[ÚU]N|"
+    r"ENTRE|HASTA|DE|EN|POR|A)\s*(?=[,.;:])",
+    re.IGNORECASE,
+)
+# Un renglón que se queda a medias: termina en separador («... MEDICOS -») o
+# en una preposición suelta («... FACTURADO BAJO»). Un párrafo bien escrito no
+# termina en ninguna de las dos cosas, así que el recorte es seguro.
+_RE_RENGLON_A_MEDIAS = re.compile(
+    r"(?:[ \t]*[-–—:;,]+|[ \t]+(?:SOBRE|BAJO|PARA|CON|ANTE|TRAS|DESDE|HACIA|"
+    r"MEDIANTE|DURANTE|SEG[ÚU]N|ENTRE|HASTA|DE|EN|POR)(?=[ \t]*$))+[ \t]*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
+def limpiar_frases_a_medias(texto: str) -> str:
+    """Quita la preposición que quedó sola contra una coma y el separador que
+    cuelga al final de un renglón. No toca nada más.
+
+    NO TOCA LOS RENGLONES CON ETIQUETAS. La regla del final de renglón borraría
+    el «;» que cierra una declaración de CSS —`padding:12px;`— y dejaría el
+    estilo roto dentro del escrito. Es exactamente el defecto que se corrigió
+    esta misma mañana en el limpiador de citas: un reemplazo que cruza una
+    etiqueta termina imprimiendo código en el papel que lee la EPS.
+    """
+    if not texto:
+        return texto
+    salida = []
+    for renglon in texto.split("\n"):
+        if "<" in renglon or ">" in renglon:
+            salida.append(renglon)
+            continue
+        limpio = _RE_PREPOSICION_COLGANDO.sub("", renglon)
+        salida.append(_RE_RENGLON_A_MEDIAS.sub("", limpio))
+    return "\n".join(salida)
 
 
 def _limpiar_linea_servicio_objetado(dictamen: str, codigo_glosa: str) -> str:
@@ -11899,6 +12129,69 @@ class GlosaService:
             except Exception as _e_cf3:
                 logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
 
+            # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
+            # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
+            # el defecto era el mismo: afirmaban que el valor «se ajusta» o
+            # «corresponde EXACTAMENTE» sin escribir un número. Esto BLOQUEA,
+            # como la red de arriba: el motor ya le entrega a la IA la
+            # liquidación del CUPS (ver `contexto_tarifa_oficial`), así que un
+            # escrito sin cuenta es un escrito que no la usó.
+            try:
+                _sin_cuenta = _glosa_de_tarifa_sin_una_cifra(
+                    _solo_texto_argumento(dictamen) or "",
+                    str(locals().get("codigo_det") or ""),
+                )
+                if _sin_cuenta:
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA RESPUESTA DE '
+                        "TARIFA NO TRAE UNA SOLA CIFRA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito afirma que el valor facturado se ajusta a la tarifa "
+                        "y no exhibe la liquidación: ni el código, ni las UVB, ni la "
+                        "multiplicación, ni el resultado. En una glosa de tarifa gana "
+                        "quien hace la cuenta — a la entidad le basta pedir la "
+                        "liquidación para ratificar. <b>Agregue la cuenta antes de "
+                        "radicar.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: es una glosa de tarifa y la respuesta no trae una sola "
+                        "cifra. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning("[TARIFA-SIN-CUENTA] escrito de tarifa sin liquidación")
+            except Exception as _e_tsc:
+                logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_tsc}")
+
+            # 15-09-2026 — JURAR QUE SE CUMPLE UN ANEXO QUE NO SE PUEDE LEER.
+            # Tres de los cinco dictámenes de la tanda 1 (soportes) se
+            # defendieron así. Se levanta sola cuando el anexo se cargue.
+            try:
+                _sin_anexo = _afirma_cumplir_un_anexo_que_no_se_puede_leer(
+                    _solo_texto_argumento(dictamen) or ""
+                )
+                if _sin_anexo:
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">AFIRMA CUMPLIR UN '
+                        "ANEXO QUE EL MOTOR NO PUEDE LEER</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito jura cumplir un anexo técnico de soportes que el "
+                        "motor no tiene cargado. Ese anexo es el que dice qué soportes "
+                        "son exigibles y es el que decide una glosa de soportes: a la "
+                        "entidad le basta abrirlo para tumbar la respuesta. <b>Relacione "
+                        "los soportes que SÍ están en el expediente, con su folio, en "
+                        "vez de jurar que se cumple la lista completa.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el escrito afirma cumplir un anexo técnico que el motor no "
+                        "tiene cargado. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning("[ANEXO-NO-CARGADO] el escrito jura cumplir un anexo")
+            except Exception as _e_anx:
+                logger.debug(f"[ANEXO-NO-CARGADO] red no aplicada: {_e_anx}")
+
             # 08-09-2026 (caso 1) — LA CIFRA QUE DICE EL ESCRITO. La glosa
             # objetaba $19.500 y el texto radicable decía «POR UN VALOR
             # OBJETADO DE $ 19.». La entidad tiene la factura: ve que el
@@ -13969,6 +14262,13 @@ class GlosaService:
         # por igual venga de donde venga: dictamen normal, plantilla fija o
         # refinado. Antes dependía de que el modelo obedeciera y salía
         # mezclado (05-08-2026, pedido de Yesid).
+        # 15-09-2026 — LAS FRASES QUE SE QUEDAN A MEDIAS. Seis dictámenes de
+        # las tres tandas de la mesa salieron con una preposición sola contra la
+        # coma («...DIFERENCIA TARIFARIA SOBRE, INTERPUESTA POR...») o con el
+        # renglón del servicio terminando en guion. Se limpia acá, mientras los
+        # campos todavía son texto: el limpiador no toca renglones con etiquetas.
+        argumento = limpiar_frases_a_medias(argumento)
+        servicio = limpiar_frases_a_medias(servicio) if servicio else servicio
         argumento = a_mayusculas_html(argumento)
         # 26-08-2026: los avisos que el motor le agrega al dictamen viajan como
         # texto plano para que las mallas puedan seguir leyéndolos. Acá, en el
@@ -13981,7 +14281,7 @@ class GlosaService:
         tarifa = a_mayusculas_html(tarifa) if tarifa else tarifa
         normas_clave = a_mayusculas_html(normas_clave) if normas_clave else normas_clave
         # Solo lo que de verdad es una norma llega al FUNDAMENTO NORMATIVO.
-        normas_clave = _solo_normas_citables(normas_clave)
+        normas_clave = _solo_normas_citables(normas_clave, argumento)
 
         # ── El valor objetado dice la verdad, no «$ 0.00» ──────────────────
         #

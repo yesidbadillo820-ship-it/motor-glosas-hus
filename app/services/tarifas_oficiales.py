@@ -612,6 +612,64 @@ def contexto_tarifa_oficial(cups: str) -> str:
             f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100)."
         )
 
+    # ── Cirugías: el SOAT no las tarifa por CUPS, sino por GRUPO ────────
+    #
+    # 15-09-2026 (mesa de pruebas, tanda 2). Los cinco dictámenes de tarifa se
+    # ratificaron y el defecto era el mismo en los cinco: ni una sola cuenta.
+    # Se midió por qué: para un CUPS quirúrgico este contexto salía VACÍO —cero
+    # caracteres— porque el tarifario SOAT está indexado por código SOAT y una
+    # cirugía no tiene uno solo, tiene CINCO componentes de su grupo. La IA se
+    # sentaba a escribir sin un número y escribía «corresponde exactamente».
+    #
+    # El hospital ya tenía la calculadora: `liquidador_cirugias`. Su único
+    # usuario en todo el programa era la pantalla manual de liquidación. Acá se
+    # enchufa al análisis, que es donde hace falta.
+    #
+    # Se liquida a SOAT PLENO a propósito: es lo que rige sin acuerdo de
+    # voluntades, y el ajuste contractual —si lo hay— se aplica sobre esta base,
+    # que es lo que dice el propio bloque.
+    if not soat:
+        try:
+            from app.services.liquidador_cirugias import es_cirugia_por_grupo, liquidar_cirugia
+
+            if es_cirugia_por_grupo(cups):
+                liq = liquidar_cirugia(cups) or {}
+                if liq.get("total_pesos"):
+                    renglones = "\n".join(
+                        f"  · {ln['concepto']} (cód. SOAT {ln['codigo_soat']}): "
+                        f"{ln['uvb']} UVB = {_pesos(ln['valor_pesos'])}"
+                        for ln in liq.get("lineas") or []
+                        if ln.get("disponible")
+                    )
+                    faltan = liq.get("componentes_faltantes") or []
+                    aviso_faltan = (
+                        f"\nOJO: no se pudo liquidar {len(faltan)} componente(s) "
+                        f"({', '.join(map(str, faltan))}): el total de abajo es PARCIAL "
+                        "y no puede presentarse como la liquidación completa."
+                        if faltan
+                        else ""
+                    )
+                    bloques.append(
+                        f"[LIQUIDACIÓN SOAT DE LA CIRUGÍA - CUPS {cups} · grupo quirúrgico "
+                        f"{liq.get('grupo')}]\n"
+                        f"Descripción: {liq.get('descripcion_cups')}\n"
+                        f"{renglones}\n"
+                        f"  TOTAL: {liq.get('total_uvb')} UVB × "
+                        f"{_pesos(liq.get('uvb_vigente'))} = "
+                        f"{_pesos(liq.get('total_pesos'))} a SOAT PLENO."
+                        f"{aviso_faltan}\n"
+                        "USA ESTAS CIFRAS. En una glosa de tarifa gana quien hace la "
+                        "cuenta: escribe el grupo quirúrgico, las UVB y el total, y "
+                        "compáralos con el valor facturado. Si lo facturado es IGUAL o "
+                        "MENOR que este total, dilo con las dos cifras — no hay mayor "
+                        "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
+                        "descuento sobre este total y muestra la operación. NUNCA "
+                        "escribas que el valor 'corresponde exactamente' sin exhibir "
+                        "la liquidación."
+                    )
+        except Exception:  # noqa: BLE001 — sin liquidación el bloque simplemente no va
+            pass
+
     return "\n\n".join(bloques)
 
 

@@ -137,6 +137,451 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 15-09-2026 (3) — Las ramas juntadas y el motor deja de jurar lo que no puede leer
+
+**Las ramas, arregladas.** El PC del motor trabaja sobre la rama **`motor-glosas`**,
+que es la de producción, y todo lo de estos dos días vivía en la rama de trabajo.
+Por eso un `git pull` allá traía otra cosa y había que entregar los bots como
+archivos sueltos. Ya se juntaron: se trajeron los **36 cambios** que tenía
+producción y no estaban en la rama de trabajo —bots de CAJACOPI, de trámites
+DGH/ADRES, de verificación de base DGH y otros—, **sin un solo conflicto**.
+
+**Y al juntarlas apareció algo que valía la pena encontrar.** Dos pruebas se
+cayeron. Una era mía y estaba mal escrita: miraba **cómo se llama** una señal por
+dentro («nombre»), y producción la había rebautizado («palabras propias»). Se
+arregló para que mire el resultado, no la etiqueta.
+
+**La otra sí era de fondo, y tocaba la regla 6 del área.** Producción le agregó
+al cruce una señal nueva —«cuadra con el total facturado del servicio»— que nació
+de un caso real de MUTUAL: dos servicios al mismo valor por unidad, uno de 5
+unidades y otro de 7, y la objeción de $428.400 = 7 × $61.200. Ahí los totales
+son **distintos** y el dato identifica al servicio. Buena señal.
+
+Pero cuando los totales son **iguales** no identifica a nadie, y les sumaba a los
+dos: empujaba a ambos por encima del mínimo y el cruce terminaba **escogiendo el
+primero de la lista**. Eso choca de frente con la regla 6 —«si varios empatan y
+el nombre no desempata, **no se adivina**: celda vacía»—, y un código adivinado
+es peor que una celda en blanco, porque se sube al DGH.
+
+El arreglo es de una condición: esa señal **solo cuenta cuando un único servicio
+de la factura suma exactamente lo objetado**. Con eso el caso de MUTUAL se
+conserva intacto y la regla 6 vuelve a cumplirse. Comprobado con las **489
+pruebas** de los bots de objeciones y del cruce, las de producción incluidas.
+
+Queda pedir que todo esto se suba a producción por el camino de siempre.
+
+**El motor deja de jurar que cumple un anexo que no puede leer.** Es el defecto
+de fondo de la primera tanda: tres de los cinco dictámenes de soportes se
+defendieron diciendo que **cumplían** el Anexo Técnico 1 de la Resolución 2284 de
+2023, y el motor no tiene cargado ningún anexo. A la entidad le basta abrirlo
+para tumbar la respuesta.
+
+Ahora, mientras el anexo no esté cargado, **esa afirmación frena el escrito**. En
+su lugar, el dictamen debe relacionar los soportes que **sí** están en el
+expediente, con su folio — que es lo único que se puede probar.
+
+**Y la guarda se levanta sola.** No es un castigo permanente: el día que se
+cargue el anexo, la afirmación pasa a ser comprobable y el freno desaparece
+solo. Quedó comprobado con una prueba que carga un anexo de mentiras y verifica
+que el escrito ya no se frena.
+
+**La estructura para recibirlo, lista.** Falta lo único que no se puede
+inventar: **el contenido del anexo oficial**. Para cargarlo está
+`tools/cargar_anexo_soportes.py`, que lee un Excel o un CSV de dos columnas:
+
+| SERVICIO | SOPORTE |
+|---|---|
+| internación | Epicrisis |
+| internación | Factura electrónica de venta |
+| urgencias | Hoja de atención de urgencias |
+
+El nombre del servicio se escribe **como lo diga el anexo**. Lo que no esté en el
+PDF no entra. El bot corre en seco por defecto y solo guarda con `--aplicar`;
+un archivo vacío **no carga nada**, a propósito: un anexo a medias se vería
+cargado y sería peor que ninguno.
+
+**Lo que hace falta de su parte:** conseguir el PDF oficial del **Anexo 1 de la
+Resolución 1885 de 2024** (el que rige hoy y sustituyó al Anexo Técnico 1 de la
+2284 de 2023) y pasar su listado a esas dos columnas. Con eso el motor deja de
+estar a ciegas en las glosas de soportes, que fueron cinco de cinco perdidas.
+
+**Sobre el modelo de IA.** Quedó decidido: se sigue con el que hay, porque es el
+mejor gratuito disponible. Eso no cambia el rumbo, lo confirma — **si el modelo
+es flojo, la defensa tiene que ser determinista**: guardas que se comprueban
+solas, no reglas escritas en el prompt que la IA puede ignorar. Es exactamente lo
+que se viene haciendo.
+
+**Sobre las normas derogadas.** Quedó decidido: siguen como aviso de gravedad
+media, sin frenar el escrito. Es razonable — citar una norma derogada puede ser
+correcto cuando el servicio se prestó mientras regía.
+
+### 15-09-2026 (2) — El motor tenía la calculadora apagada al lado, y ya quedó prendida
+
+Lo que la mesa de pruebas destapó en dos días se puede decir en una frase: de
+diez dictámenes de dos tandas, los diez murieron por **afirmar sin exhibir**. En
+soportes era «los documentos están» sin un folio; en tarifas, «el valor coincide»
+sin una cifra. Hoy se atacó eso de raíz.
+
+**① La calculadora, enchufada.** Se midió por qué los dictámenes de tarifa no
+traían números: para un procedimiento quirúrgico, la información de tarifa que se
+le entrega a la IA salía **vacía — cero caracteres**. El tarifario SOAT está
+ordenado por código SOAT, y una cirugía no tiene un código sino **cinco
+componentes** de su grupo quirúrgico. La IA se sentaba a escribir sin un número.
+
+Lo más duro: el hospital **ya tenía la calculadora** (`liquidador_cirugias`), y su
+único usuario en todo el programa era la pantalla manual de liquidación. El
+análisis de glosas no la llamaba nunca. Ahora sí. Lo que recibe la IA:
+
+| ASISTENCIA DEL PARTO (CUPS 735301) — grupo 7 | |
+|---|---|
+| Derechos de sala · cód. 39209 | 63,65 UVB = $770.800 |
+| Honorarios del ginecoobstetra · cód. 39005 | 33,91 UVB = $410.700 |
+| Ayudantía quirúrgica · cód. 39118 | 8,94 UVB = $108.300 |
+| Anestesiólogo · cód. 39105 | 19,98 UVB = $242.000 |
+| Materiales y medicamentos · cód. 39303 | 37,39 UVB = $452.800 |
+| **TOTAL** | **163,87 UVB × $12.110 = $1.984.500** |
+
+Y va con la orden expresa: *usa estas cifras; nunca escribas que el valor
+«corresponde exactamente» sin exhibir la liquidación*.
+
+**② El freno, con su marca.** El motor ya sabía marcar un dictamen como **no
+radicable**; lo que faltaba era la marca para este defecto. Ahora, **una respuesta
+de tarifa que afirme que el valor se ajusta y no traiga una sola cifra no sale**.
+La red es estrecha a propósito, porque esta marca bloquea: solo entra si la
+causal es de tarifa, si el escrito afirma conformidad y si no hay ni rastro de
+cuenta. Un escrito que discuta motivación o extemporaneidad no la dispara.
+
+Se cuidó un detalle que se había escapado: **nombrar la UVB no es hacer una
+cuenta**. «TARIFA SOAT UVB VIGENTE» es el *nombre* de la tarifa, y con esa sola
+palabra se colaba el peor dictamen de la tanda 2. Ahora hace falta una **cifra
+pegada** a la unidad: «163,87 UVB».
+
+**③ Las frases que se quedaban a medias.** En seis dictámenes de las tres tandas
+quedó una preposición sola contra la coma —«…DIFERENCIA TARIFARIA **SOBRE,**
+INTERPUESTA POR…», «…DISPOSITIVOS MÉDICOS FACTURADOS **BAJO,**…»— y el renglón
+del servicio terminando en guion: «Servicio objetado: DISPOSITIVOS MÉDICOS **-**».
+Sale de una plantilla «…DE {concepto} SOBRE {servicio}…» con el servicio vacío.
+Ya se limpia. **Y el limpiador no toca los renglones con etiquetas**, que es la
+lección de esta misma mañana: un reemplazo que cruza una etiqueta termina
+imprimiendo código en el papel que lee la EPS.
+
+**④ La glosa del Hospital Naval, respondida y guardada como ejemplo.** La factura
+HUS0000551353 (10 renglones, $665.410 objetados). Esa entidad **no tiene
+contrato**, así que rigen **dos tarifas y no una**: SOAT pleno para lo que el
+manual tarifa, y la tarifa institucional del HUS (Resoluciones 054 y 124 de 2026)
+para lo que no, por el artículo 87 del Decreto 2423 de 1996.
+
+- **El parto se cae solo:** se facturaron $1.510.500 y el manual da $1.984.500.
+  Estamos **$474.000 por debajo**. No hay mayor valor que glosar.
+- **La monitoría fetal:** el código 3705 que la entidad dice aceptar **no existe**
+  en el manual, y lo facturado fue *anteparto*, que el manual no tarifa.
+- **La estancia:** las tarifas de habitación se fijan por nivel de institución y
+  número de camas, **no por complejidad del paciente**.
+- **Los laboratorios:** el área decidió **no aceptarlos**, y hay con qué — la
+  causal FA5701 está mal aplicada dos veces: es de apoyo *terapéutico* y esos son
+  exámenes de laboratorio (*diagnóstico*), y es por diferencias en *cantidades*
+  mientras la entidad objeta *valor*.
+
+Las cinco respuestas quedaron como **ejemplos del par exacto** (entidad + código)
+con `tools/sembrar_ejemplos_naval.py`. No se metieron al banco genérico a
+propósito: el banco es por familia y sin nombre de entidad, y un texto que nombra
+al Hospital Naval se le inyectaría a todas las demás.
+
+**Una advertencia honesta sobre los laboratorios:** ese escrito gana por la
+**forma**, no por la tarifa. No dice que el valor facturado esté bien, porque no
+lo está. Si va a conciliación, el fondo tarifario reaparece.
+
+### 15-09-2026 — Se coló código de la pantalla dentro del escrito que se radica
+
+**Lo que se vio.** En la pantalla del auditor, la glosa **CO0601 de $1.400** de
+FAMISANAR —una jeringa desechable de 5 ml— salió con esto impreso **dentro de la
+argumentación jurídica**, justo donde debía ir el recuadro verde:
+
+> …LA NORMATIVA VIGENTE APLICABLE**background:#f0fdf4;border:2px solid
+> #16a34a;border-radius:8px;padding:12px;margin-top:10px;"&gt;**
+
+Eso es código de la pantalla dentro del papel que se le entrega a la EPS. Un
+auditor que reciba eso no discute el fondo: devuelve el documento.
+
+**Por qué pasaba.** El motor neutraliza las citas que la IA se inventa buscando
+«…ARTÍCULO N: "texto"». Al texto entre comillas lo describía como *cualquier
+cosa que no sea una comilla*. Cuando la IA **abre comillas y no las cierra**
+—que es lo que hizo—, esa descripción sigue de largo, atraviesa el HTML que arma
+el motor y cierra en la comilla de `style="`. El reemplazo se traga entonces la
+etiqueta `<div style=` y deja el CSS desnudo.
+
+Se reprodujo con el texto exacto de la pantalla antes de tocar nada, y salió
+carácter por carácter igual.
+
+**El arreglo.** Una cita legal nunca lleva «&lt;» ni «&gt;». Excluirlos impide
+que un reemplazo cruce una etiqueta. Son **seis** patrones con la misma falla,
+los seis corregidos. No se les tocó nada más: las citas inventadas se siguen
+neutralizando igual.
+
+**Y de paso, el «LA LA».** El mismo reemplazo empieza por su propio artículo, así
+que detrás de un «DE LA …» quedaba «DE LA **LA** NORMATIVA VIGENTE APLICABLE».
+Es el defecto que se vio el 14-09 en la glosa #2761 del Dispensario
+($6.898.700), repetido dos veces en la misma frase. La limpieza que ya existía
+solo miraba «LA la» —mayúscula y luego minúscula— y **los dictámenes van en
+MAYÚSCULAS SOSTENIDAS**, así que nunca enganchaba. Ahora limpia sin importar la
+caja.
+
+**Tercer arreglo: la Ley 1438 art. 56 sale del pie de normas.** Ese artículo es
+de **pagos** (plazos e intereses de mora) y el 57 es del **trámite** de glosas.
+El motor lo tiene prohibido por escrito y el catálogo lo ficha como cita
+inexacta, pero seguía saliendo — no en el cuerpo, sino en el pie de «3 normas
+más relevantes», que iba de la IA al papel con un solo filtro: «¿esto parece una
+norma?». Apareció en **cinco dictámenes de tres tandas seguidas** y en ninguno
+se discutían plazos. Ahora se cae del pie salvo que el caso sea de plazos, y la
+guarda mira el cuerpo del escrito para saberlo.
+
+**Cómo se comprobó.** 26 pruebas nuevas. Se verificó que **9 fallan sin los
+arreglos y las 26 pasan con ellos**. Se cuidó el otro lado con la misma fuerza:
+las citas inventadas se siguen neutralizando, el Art. 105 de la misma ley —que
+sí se cita legítimamente— no se toca, y cuando el plazo **sí** es el argumento,
+el Art. 56 se conserva. En verde: **8.929 pruebas** de servicios y pantallas.
+
+**Una cosa que casi reporto mal, y no era.** La **Resolución 2641 de 2024** que
+cita ese dictamen **sí existe**: es la clasificación CUPS que rigió en 2025. Lo
+que pasa es que **está derogada desde el 1 de enero de 2026** —la reemplazó la
+Resolución 2706 de 2025— y esta glosa es de 2026. El revisor de citas **sí lo
+detecta**, pero como aviso de gravedad **media**, y solo los graves frenan el
+documento.
+
+**Queda para decidir el área:** si citar una norma derogada debe frenar el
+escrito. No es obvio que sí: a veces citar una norma derogada es lo correcto,
+cuando el servicio se prestó mientras regía. El problema de fondo es el de
+siempre — **el motor no sabe la fecha del servicio**, y sin ella no puede
+decidirlo solo.
+
+### 14-09-2026 (13) — Tarifas: 5 de 5 ratificadas, y el motor tenía la calculadora apagada
+
+**Segunda tanda, esta vez de TARIFAS.** La apuesta era que aquí le iría mejor,
+porque el motor tiene el contrato cargado y puede comparar cifra contra cifra.
+**Le fue peor.** Otras cinco ratificadas.
+
+**El defecto, uno solo y en las cinco: no hay una sola cuenta.** Ninguno dice
+cuánto vale la UVB, ni cuántas UVB vale el procedimiento, ni la multiplicación,
+ni el menos 5 %. Los cinco afirman que el valor «se ajusta» o «corresponde
+exactamente», y ninguno lo demuestra. En una glosa de tarifa, eso es pedirle a
+la entidad que crea.
+
+**Lo que duele: la calculadora existe y está apagada.** El hospital tiene su
+propio liquidador de cirugías (`app/services/liquidador_cirugias.py`). Se corrió
+y responde al instante, con el desglose de los cinco componentes del grupo
+quirúrgico:
+
+| CUPS | Servicio | Tarifa pactada (UVB −5 %) | Lo objetado |
+|---|---|---|---|
+| 740001 | CESÁREA SEGMENTARIA | **$2.072.200** (grupo 8, 180,12 UVB) | $1.980.300 |
+| 735301 | ASISTENCIA DEL PARTO | **$1.885.200** (grupo 7, 163,87 UVB) | $1.042.000 |
+
+Esa herramienta **nunca se llama desde el análisis de glosas**: su único usuario
+en todo el programa es la pantalla manual de liquidación. El motor escribe
+dictámenes de tarifa con la calculadora del hospital apagada al lado.
+
+*(Ojo al leer la tabla: de la glosa no se sabe si lo objetado es el total
+facturado o sólo la diferencia. Eso lo confirma el auditor contra la factura —
+aquí no se supone.)*
+
+**La plata que se dejó sobre la mesa (#1703).** La EPS puso las dos cifras:
+facturado $310.000 por día, pactado $263.500, cuatro días, «DIFERENCIA
+OBJETADA». La diferencia real es **$186.000** y la EPS objetó **$1.240.000**, o
+sea el renglón completo: **$1.054.000 objetados de más**. El hospital tenía
+ganado el 85 % del caso con una resta, y no la hizo. El motor tampoco: su aviso
+dice «$930.000 de más» porque confundió la tarifa de un día con el total de
+cuatro.
+
+**Dos correcciones a lo que se creía.**
+
+- **Las cláusulas del contrato SÍ están cargadas.** Se daban por inventadas las
+  citas de la Cláusula Cuarta, la Sexta y el anexo tarifario 2026 de FAMISANAR,
+  y son fieles al texto que el motor tiene guardado. Lo que falta no es el
+  contrato: falta **la tarifa por código**, que es otra cosa y está vacía.
+- **El freno antes de radicar ya existe.** El motor ya sabe marcar un dictamen
+  como no radicable. Lo que falló no fue el freno: fue que a dos de los cinco
+  no se les puso la marca.
+
+**Lo que se arregló hoy, y es de una palabra.** Dos glosas gemelas hicieron la
+misma barbaridad —exigirle a la entidad que pruebe la tarifa pactada que el
+hospital tiene cargada e impresa en el mismo papel— y sólo una disparó la
+alarma: la que escribió «tarifa **pactada**». La que escribió «tarifa
+**contractual**» salió limpia, sin un solo aviso, siendo **el peor dictamen de
+la tanda** (traía además dos huecos de plantilla y una «cláusula
+anti-rebatimiento» que se inventó). Ahora el detector reconoce pactada,
+contractual, convenida y acordada. Seis pruebas.
+
+**Lo que sigue, en orden de lo que más salva por lo que menos cuesta:**
+
+1. **Que un dictamen de tarifa no salga sin una cifra calculada.** El freno ya
+   existe; falta la marca.
+2. **Enchufar el liquidador al análisis de glosas.** Convierte el freno en
+   solución: de detener el escrito a escribirlo bien.
+3. **Cargar la tarifa por código** (la tabla está vacía).
+
+### 14-09-2026 (12) — El ciclo de aprendizaje no cerraba, y ya está medido por qué
+
+**La pregunta.** La mesa de pruebas nació para que el motor aprendiera de las
+glosas que el auditor califica. ¿De verdad aprende? Se comprobó corriendo el
+motor, no razonándolo. **La respuesta era no.**
+
+**Lo que pasaba.** A la IA se le muestran ejemplos de dictámenes que ya
+ganaron, y tenía **dos cupos**. El banco fijo del HUS —51 respuestas modelo
+escritas por el equipo— tiene prelación absoluta y **se quedaba con los dos**.
+En las cinco familias que tienen banco (TA tarifas, SO soportes, CO cobertura,
+FA facturación, CL clínico) el dictamen que el auditor aprobaba **no llegaba
+nunca**. En autorizaciones, que no tiene banco, sí entraba.
+
+Traducido: se podían calificar tres semanas de tarifas y concluir, con razón
+aparente, que la IA no aprende.
+
+| Cupos de ejemplo | Lo que recibe la IA |
+|---|---|
+| 2 (como estaba) | banco, banco |
+| 3 | banco, banco, **el caso que el auditor aprobó** |
+
+**Lo que se cambió, en tres pasos.**
+
+1. **La mesa ahora le avisa al aprendizaje.** Antes guardaba el veredicto y
+   nada más. Va en su propio resguardo: si el aprendizaje falla, el veredicto
+   no se pierde — marcar es lo que el auditor vino a hacer.
+2. **Levantar en la mesa deja plantilla aunque no haya plata anotada.** Lo
+   decidió el área. En la mesa nadie ha pagado todavía: el auditor está
+   simulando a la EPS, y lo que afirma es «este escrito convence», no «entró
+   plata». La exigencia de la cifra **sigue en pie para las decisiones reales
+   de la EPS**, que es donde la plata existe. La plantilla se titula «mesa de
+   pruebas» y no «$0», porque cero pesos recuperados y *nadie ha pagado* no son
+   lo mismo.
+3. **Cabe un ejemplo más detrás del banco** (de dos a tres).
+
+**Lo que NO se hizo, a propósito.** El diagnóstico proponía quitarle un cupo al
+banco. No se tocó: su prelación absoluta es una decisión del 21 de mayo, tomada
+porque las plantillas viejas traían citas inventadas — y lo visto hoy muestra
+que ese riesgo sigue vivo. El banco sigue primero y sigue completo; sólo cabe
+uno más detrás.
+
+**Y se le puso marcha atrás a la mesa (`--deshacer`).** Hacía falta: el
+veredicto de la mesa se escribe en la base **de producción**, en los mismos
+campos que una decisión real de la EPS. Una RATIFICADA marcada en la mesa
+pesaba igual que una que mandó la entidad — «Mi día» la da por cerrada y el
+tablero de gerencia la cuenta como decidida. Esto no se advirtió antes de la
+primera tanda y **se marcaron cinco glosas** que hubo que devolver. Ya se
+devolvieron las cinco. *(En el mensaje de un commit quedó escrito «diez»: fueron
+cinco. La tanda de tarifas se leyó pero nunca se marcó.)*
+
+`--deshacer` devuelve el estado anterior, despinta el sello de la EPS, borra la
+nota que escribió la mesa y devuelve la plata. **No adivina**: se abstiene, y lo
+dice en pantalla, si la glosa no la marcó la mesa, si alguien la cambió después,
+o si esa marca ya se devolvió.
+
+**Ojo con esto para el PC del motor:** ese equipo **no está en la rama** donde
+se viene trabajando. Un `git pull` allá trae otra cosa. Mientras se decide cómo
+se juntan las ramas, lo urgente se entrega como script suelto.
+
+### 14-09-2026 (11) — Arrancó la mesa de pruebas: 5 de 5 ratificadas, y el error que más caro sale
+
+**Primera tanda calificada.** Salieron las cinco glosas sin veredicto que más
+plata valen ($29.727.400 en total) y se leyeron como si fuéramos la EPS. Las
+**cinco se ratifican**. Ninguna convence. Quedaron marcadas en el motor con su
+razón, así que ya hay 5 glosas con veredicto de las 574 que estaban en blanco.
+
+| Glosa | Causal | Valor | Por qué no convence |
+|---|---|---|---|
+| #2761 | SO4201 | $6.898.700 | Dice que el SOAT «incluye la lista de precios» sin una sola cifra, y no aporta la factura de compra que le pidieron |
+| #1709 | SO0601 | $6.400.000 | Afirma que «el procedimiento no incluye dispositivos» sin saber qué procedimiento se facturó |
+| #1715 | SO0601 | $6.400.000 | La misma glosa que la anterior, contestada distinto; no identifica factura ni paciente |
+| #2694 | SO4201 | $6.390.700 | Todo el argumento se apoya en una norma que no dice lo que se le atribuye |
+| #2827 | SO0101 | $4.638.000 | Glosaron la epicrisis de la estancia y el escrito nunca habla de la epicrisis |
+
+**El hallazgo que más vale.** Las cinco son glosas de **soportes**, y contra una
+glosa de soportes solo gana el soporte. El motor escribe que los documentos
+están, pero **no señala ni un folio, ni una fecha, ni un número de factura**. A
+la entidad le basta pedir el folio para ratificar.
+
+**Y el error de norma, que ya quedó cerrado.** La glosa #2694 apoyó todo su
+argumento en «la Ley 1438 de 2011, artículo 56, que establece que la entidad no
+puede exigir documentos adicionales». Ese artículo se llama «Pagos a los
+prestadores»: habla de plazos e intereses de mora. **No menciona los documentos
+adicionales.** La regla sí existe y el escrito la tenía dos renglones más
+abajo: es el **artículo 21 del Decreto 4747 de 2007**, que dice, con todas las
+letras, que la entidad «no podrá exigir soportes adicionales a los definidos
+por el Ministerio». Ese artículo ganaba el caso.
+
+Lo más incómodo: **el motor ya tenía prohibido citar ese artículo 56** (está
+escrito entre sus prohibiciones duras) **y ya tenía apuntado cuál era el
+correcto**. Lo citó igual. Una prohibición que nadie comprueba no frena nada.
+
+**Qué se cambió.** Se le agregó al revisor automático de citas el tema que le
+faltaba: «no exigir soportes o documentos adicionales». Ese revisor sabe cazar
+cuando a un artículo se le atribuye algo que no dice, pero **solo vigilaba ocho
+temas** y este no era uno — por eso el dictamen salió sellado con «la revisión
+automática de citas no encontró nada». Ahora son nueve.
+
+**Cómo se comprobó.** Nueve pruebas nuevas, verificadas en rojo sin el arreglo y
+en verde con él. Se cuidó lo contrario con la misma fuerza: la misma idea
+citando el artículo correcto **no** se marca, y una cita correcta de otra norma
+tampoco — una alarma en falso sobre un papel que se radica ante la EPS es peor
+que no revisar. Corrieron además las 727 pruebas de normas y citas del motor:
+todo en verde.
+
+**Un hueco que se deja anotado a propósito.** La glosa #1715 cometió el mismo
+error de norma pero escrito de otra forma («en los términos de…»), y esa forma
+todavía se escapa. No se ensanchó la red porque esa expresión también se usa
+para simplemente remitir a una norma, y ensancharla afecta a los nueve temas a
+la vez. Queda con su prueba, para decidirlo con la siguiente tanda.
+
+**Lo que hay que mirar y no es de programación:**
+
+- **Los cinco dictámenes los escribió el mismo modelo de IA**
+  (`groq/openai/gpt-oss-120b`). Antes de reescribir reglas, conviene saber si el
+  problema es el motor o es ese modelo.
+- **Al motor no le han cargado ningún anexo técnico de soportes.** Tres de los
+  cinco escritos se defienden diciendo que cumplen el Anexo 1 de la Resolución
+  2284 de 2023 — que es justamente el único documento que el motor no puede
+  leer. Está afirmando que cumple una lista que no conoce.
+- **El motor avisó bien en las cinco y el escrito salió igual.** Las alarmas
+  («afirma sin probar», «revise el código») acertaron antes de radicar. La falla
+  no fue de la alarma: fue que la alarma no frena nada.
+
+### 14-09-2026 (10) — FAMISANAR: el bot ya entiende «SE GLOSA»
+
+Quedó aplicada la mejora chica que estaba **propuesta desde el 04-09** y que no
+se tocaba sin visto bueno del área.
+
+**Qué pasaba.** FAMISANAR no manda el servicio en una columna aparte: el nombre
+va metido dentro del texto de la objeción. El bot sabía sacarlo cuando el texto
+decía «SE OBJETA…» o «SE RECONOCE…», pero **no cuando decía «SE GLOSA…»**. En
+esos renglones se quedaba sin el nombre y sólo podía cruzar por el valor.
+
+**Qué se veía en la práctica.** El caso del lote del 4 de septiembre: un FA0701
+de **$51.800** cuyo texto decía «SE GLOSA ACETAMINOFEN 1000MG/100ML». El
+servicio estaba bien identificado, pero el renglón salía en confianza **BAJA**
+con el aviso «verificar antes de subir» y se iba a la hoja REVISAR, dándole
+trabajo a mano al auditor sin necesidad. Y si en esa factura hubiera **dos**
+servicios con el mismo valor, el renglón habría salido en blanco.
+
+**Qué se cambió.** Una sola línea en `tools/organizar_objeciones_famisanar.py`:
+el lector de texto ahora reconoce también «SE GLOSA» y «SE GLOSAN». **Nada más
+se tocó**: ni el motor de cruce, ni las reglas del archivo, ni los otros nueve
+bots de entidades.
+
+**Lo que NO cambia** (las reglas del área siguen igual): el verbo sólo aporta el
+**nombre** del servicio. El código de `SLNSERPRO` se sigue tomando únicamente
+del export del DGH de esa factura — **no se inventa ningún código**; y si dos
+servicios empatan y el texto no nombra a ninguno, la celda queda **vacía** para
+completarla a mano.
+
+**Cómo se comprobó.** Seis pruebas nuevas en
+`tests/test_tools/test_organizar_objeciones_famisanar.py`. Se verificó que
+**fallan sin el arreglo y pasan con él**: el renglón del acetaminofén pasa de
+**BAJA a ALTA**, y en la factura con dos servicios del mismo valor el nombre
+desempata y llena el código, mientras el renglón que no nombra nada se queda
+vacío, como manda la regla. Corrieron además las **445 pruebas** de todos los
+bots de objeciones y del motor de cruce, y las 16 de la pantalla de objeciones:
+todo en verde, sin cambios en los otros lotes.
+
+La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
+pantalla usa este mismo bot.
 ### 15-09-2026 — Llega el lote nuevo de COOSALUD (504 facturas) y se mueve la carpeta del repo
 
 **Ojo con la ruta:** `C:\temp-notas` quedó vacía; el repo ahora vive en

@@ -528,3 +528,228 @@ def test_el_recorte_avisa_cuanto_falta(mesa):
     salida = mesa.para_leer("<p>" + "A" * 500 + "</p>", largo=100)
 
     assert "[…recortado; son 500 caracteres" in salida
+
+
+# ─── Devolver un veredicto de la mesa (--deshacer) ───────────────────────────
+#
+# 14-09-2026. El veredicto de la mesa se escribe en la base de PRODUCCIÓN: una
+# RATIFICADA marcada acá pesa lo mismo que una que mandó la EPS de verdad —la
+# pantalla «Mi día» la da por cerrada y el tablero de gerencia la cuenta como
+# decidida—. Se marcaron diez glosas de alto valor en la primera jornada y no
+# había forma de devolverlas.
+#
+# La regla del arreglo: se devuelve SOLO lo que la propia mesa dejó anotado en
+# la bitácora de auditoría, y nunca se pisa lo que tocó alguien más.
+
+
+def test_deshacer_devuelve_el_estado_y_despinta_los_dos_campos(mesa, db):
+    g = _glosa(db, estado="RESPONDIDA")
+    mesa.marcar(db, [g.id], "RATIFICADA", "no cita el contrato", None)
+    db.refresh(g)
+    assert g.estado == "RATIFICADA" and g.decision_eps == "RATIFICADA"
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert g.estado == "RESPONDIDA"
+    assert g.decision_eps is None, "el sello de la EPS no puede quedarse puesto"
+    assert g.fecha_decision_eps is None
+
+
+def test_deshacer_borra_la_nota_que_escribio_la_mesa(mesa, db):
+    g = _glosa(db)
+    mesa.marcar(db, [g.id], "RATIFICADA", "afirma sin probar", None)
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert not (g.observacion_eps or "")
+
+
+def test_deshacer_respeta_una_nota_que_no_escribio_la_mesa(mesa, db):
+    g = _glosa(db, observacion_eps="OJO: la EPS pidió el folio por correo")
+    mesa.marcar(db, [g.id], "RATIFICADA", "", None)  # sin nota: no la pisa
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert g.observacion_eps == "OJO: la EPS pidió el folio por correo"
+
+
+def test_deshacer_devuelve_tambien_la_plata_anotada(mesa, db):
+    g = _glosa(db, valor_objetado=146_400)
+    mesa.marcar(db, [g.id], "LEVANTADA", "", 146_400.0)
+    db.refresh(g)
+    assert g.valor_recuperado == 146_400.0
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert not (g.valor_recuperado or 0), "si no, el tablero de plata queda con una cifra fantasma"
+
+
+def test_deshacer_no_toca_una_glosa_que_la_mesa_no_marco(mesa, db):
+    g = _glosa(db, estado="RADICADA_EN_EPS")
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert g.estado == "RADICADA_EN_EPS", "sin rastro de la mesa no se adivina nada"
+
+
+def test_deshacer_no_pisa_lo_que_cambio_alguien_despues(mesa, db):
+    g = _glosa(db)
+    mesa.marcar(db, [g.id], "RATIFICADA", "no convenció", None)
+    g.estado = "CONCILIADA"  # otra persona, por otra pantalla
+    db.commit()
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert g.estado == "CONCILIADA", "devolverla sería borrar el trabajo de otro"
+
+
+def test_deshacer_dos_veces_no_devuelve_de_mas(mesa, db):
+    g = _glosa(db)
+    mesa.marcar(db, [g.id], "RATIFICADA", "no convenció", None)
+    mesa.deshacer(db, [g.id])
+    db.refresh(g)
+    assert g.estado == "RESPONDIDA"
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert g.estado == "RESPONDIDA", "la segunda vez no tiene nada que devolver"
+
+
+def test_queda_constancia_de_que_se_devolvio(mesa, db):
+    g = _glosa(db)
+    mesa.marcar(db, [g.id], "RATIFICADA", "no convenció", None)
+
+    mesa.deshacer(db, [g.id])
+
+    fila = (
+        db.query(AuditLogRecord)
+        .filter(AuditLogRecord.accion == mesa.ACCION_DESHACER)
+        .filter(AuditLogRecord.registro_id == g.id)
+        .one()
+    )
+    assert fila.valor_anterior == "RATIFICADA"
+    assert fila.valor_nuevo == "RESPONDIDA"
+
+
+def test_cinco_marcadas_de_un_golpe_se_devuelven_las_cinco(mesa, db):
+    """Las cinco de una tanda caben en el mismo segundo: si el orden se tomara
+    por la fecha y no por el consecutivo, saldrían barajadas."""
+    ids = [_glosa(db, valor_objetado=v).id for v in (1, 2, 3, 4, 5)]
+    mesa.marcar(db, ids, "RATIFICADA", "no convenció", None)
+
+    mesa.deshacer(db, ids)
+
+    for gid in ids:
+        g = db.query(GlosaRecord).filter(GlosaRecord.id == gid).one()
+        assert g.estado == "RESPONDIDA"
+        assert g.decision_eps is None
+
+
+def test_la_orden_deshacer_existe_en_la_linea_de_comandos(mesa, db, monkeypatch):
+    g = _glosa(db)
+    mesa.marcar(db, [g.id], "RATIFICADA", "no convenció", None)
+    monkeypatch.setattr("app.database.SessionLocal", lambda: db)
+    monkeypatch.setattr(db, "close", lambda: None)
+
+    assert mesa.main(["--deshacer", str(g.id)]) == 0
+
+    db.refresh(g)
+    assert g.estado == "RESPONDIDA"
+
+
+# ─── Que el veredicto llegue de verdad al cerebro de la IA ───────────────────
+#
+# 14-09-2026. Hasta hoy la mesa guardaba el veredicto y nada más. Se midió con
+# la semilla real del hospital: marcando 4 glosas LEVANTADAS de FAMISANAR EPS +
+# TA0801, el prompt de la IA seguía recibiendo el banco genérico del HUS por los
+# dos canales, y el dictamen que el auditor aprobó no llegaba nunca. Podíamos
+# calificar tres semanas de tarifas y concluir, con razón aparente, que la IA
+# no aprende.
+
+_DICTAMEN_LARGO = (
+    "<h4>ARGUMENTACIÓN JURÍDICA</h4> ESE HUS NO ACEPTA LA GLOSA TA0801 por "
+    "cuanto el valor facturado corresponde exactamente a la tarifa pactada en "
+    "el anexo tarifario del contrato S-13-1-03-1-04958, liquidada a la UVB "
+    "vigente menos el cinco por ciento. Se solicita el levantamiento."
+)
+
+
+def test_levantar_deja_el_argumento_de_ejemplo_para_la_ia(mesa, db):
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, eps="FAMISANAR EPS", codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    mesa.marcar(db, [g.id], "LEVANTADA", "citó la cláusula del anexo", None)
+
+    gold = db.query(PlantillaGoldRecord).filter(PlantillaGoldRecord.glosa_origen_id == g.id).one()
+    assert gold.eps == "FAMISANAR EPS" and gold.codigo_glosa == "TA0801"
+    assert gold.activa == 1
+    assert "ESE HUS NO ACEPTA" in gold.argumento
+
+
+def test_sin_anotar_plata_la_plantilla_igual_se_crea(mesa, db):
+    """En la mesa nadie ha pagado todavía: exigir la cifra sería inventarla."""
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    mesa.marcar(db, [g.id], "LEVANTADA", "", None)
+
+    db.refresh(g)
+    assert not (g.valor_recuperado or 0), "no se inventa plata"
+    assert db.query(PlantillaGoldRecord).filter_by(glosa_origen_id=g.id).count() == 1
+
+
+def test_ratificar_no_crea_plantilla(mesa, db):
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    mesa.marcar(db, [g.id], "RATIFICADA", "no convenció", None)
+
+    assert db.query(PlantillaGoldRecord).count() == 0
+
+
+def test_si_el_aprendizaje_revienta_el_veredicto_no_se_pierde(mesa, db, monkeypatch):
+    """Marcar es lo que el auditor vino a hacer. Aprender es lo que el motor
+    hace después: si falla, no puede costarle el veredicto."""
+
+    def _explota(*a, **kw):
+        raise RuntimeError("la base de plantillas no responde")
+
+    monkeypatch.setattr(
+        "app.services.aprendizaje_feedback.aprender_de_decision_eps", _explota, raising=True
+    )
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+
+    assert mesa.marcar(db, [g.id], "LEVANTADA", "convenció", None) == 0
+
+    db.refresh(g)
+    assert g.estado == "LEVANTADA"
+    assert g.decision_eps == "LEVANTADA"
+
+
+def test_deshacer_no_se_traga_el_error_del_aprendizaje(mesa, db):
+    """Devolver una LEVANTADA que dejó plantilla: la plantilla queda, y eso hay
+    que saberlo. Se deja anotado acá para que el día que se cierre ese cabo la
+    prueba avise, en vez de descubrirlo en producción."""
+    from app.models.db import PlantillaGoldRecord
+
+    g = _glosa(db, codigo_glosa="TA0801", dictamen=_DICTAMEN_LARGO)
+    mesa.marcar(db, [g.id], "LEVANTADA", "convenció", None)
+
+    mesa.deshacer(db, [g.id])
+
+    db.refresh(g)
+    assert g.estado == "RESPONDIDA"
+    assert db.query(PlantillaGoldRecord).filter_by(glosa_origen_id=g.id).count() == 1, (
+        "hoy la plantilla sobrevive al deshacer; si esto falla es que ya se cerró "
+        "ese cabo — actualizá la prueba y la bitácora"
+    )
