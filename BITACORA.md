@@ -145,6 +145,29 @@ sin esperar a las médicas. Ninguna factura pasa de 200 glosas, o sea que no
 hay que partir tandas. **Pendiente:** correr el consolidado con la base DGH de
 servicios facturados para generar el OBJECIONES de cada lote.
 
+**El tropiezo del día: la base de DGH era de otro lote.** Se corrió el
+consolidado con `SERVICIOS FACTURADOS DGH (9).xlsx` —la que estaba en
+Descargas— y el programa avisó: *«712 filas leídas · **0** de las 504 facturas
+trabajadas»*. O sea, esa base es del cargue anterior; no tiene ni una de estas
+facturas. El OBJECIONES se generó igual, pero **ese archivo no se sube**: sin
+cruce con DGH la columna `SLNSERPRO` no sale del export del hospital, y la
+regla del área es clara —**prohibido inventar códigos**.
+
+**Bot nuevo: `tools/verificar_base_dgh.py`.** Para no tener que correr el
+consolidado (que es lento) una vez por cada base descargada, este bot lee cada
+candidata **una sola vez** y dice en segundos cuántas facturas del cargue
+cubre, cuántas filas trae y entre qué facturas va. Si alguna cubre el 100%,
+la recomienda con la ruta lista para copiar; si ninguna sirve, lo dice sin
+rodeos: **hay que bajar del DGH la base de SERVICIOS FACTURADOS de estas
+facturas**. También descarta sola los archivos que no son la base (un listado
+suelto, un Excel abierto, uno dañado) en vez de tumbar la corrida.
+
+Se corre así, desde `C:\motor-glosas\repo`:
+
+```powershell
+py tools\verificar_base_dgh.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD 15SEP" --bases "D:\USUARIO CARTERA\Downloads"
+```
+
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
 
@@ -15278,6 +15301,16 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### Lote COOSALUD del 15-09 (504 facturas) — falta la base de DGH
+- **Conseguir la base de SERVICIOS FACTURADOS de ESTAS facturas.** Las que hay
+  en Descargas son de cargues anteriores: cubren **0 de las 504**. Correr
+  primero `tools\verificar_base_dgh.py` (dice en segundos si alguna sirve) y,
+  si ninguna cubre, bajarla del DGH para el rango **HUS546717 – HUS556314**.
+- **Volver a correr el consolidado con esa base.** El OBJECIONES que se generó
+  sin cruce **NO se sube**: `SLNSERPRO` no salió del export del hospital.
+- **Revisar el archivo `REVISAR (no van en el cargue)` de cada lote** antes de
+  subir, y subir **LOTE 01 y LOTE 02 por separado** (el portal tope 300).
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
