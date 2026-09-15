@@ -248,3 +248,62 @@ class TestCorridaCompleta:
         # La de CALIDAD no se responde sin --incluir-calidad: queda para el médico.
         assert facturas["HUS546718"]["grupos"] == []
         assert facturas["HUS546718"]["calidad"] == 1
+
+
+class TestCandidatos:
+    """Lección de la primera corrida real: 58 consolidados, uno con 12.334
+    glosas. El auditor cortó con Ctrl+C porque la ventana se quedó muda varios
+    minutos y parecía colgada — y además el mismo archivo estaba copiado en
+    Desktop, en Downloads y en ORGANIZADO, o sea que se leía tres veces."""
+
+    def test_no_lee_tres_veces_la_misma_copia(self, brp, tmp_path):
+        filas = [("HUS0000546717", "111", "TARIFAS", "RE9901", "NO ACEPTA")]
+        _consolidado(tmp_path / "Desktop" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx", filas)
+        _consolidado(tmp_path / "Downloads" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx", filas)
+        _consolidado(tmp_path / "Otra" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 02.xlsx", filas)
+
+        archivos, copias = brp.candidatos([tmp_path], brp.PATRONES_DEFECTO)
+
+        assert copias == 1, "la copia repetida se cuenta una sola vez"
+        assert sorted(p.name for p in archivos) == [
+            "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx",
+            "CONSOLIDADO RESPUESTAS GLOSAS LOTE 02.xlsx",
+        ]
+
+    def test_dos_archivos_del_mismo_nombre_pero_distintos_se_leen_los_dos(self, brp, tmp_path):
+        # Mismo nombre, distinto contenido: son lotes distintos, no una copia.
+        _consolidado(
+            tmp_path / "A" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx",
+            [("HUS0000546717", "111", "TARIFAS", "RE9901", "NO ACEPTA")],
+        )
+        _consolidado(
+            tmp_path / "B" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx",
+            [("HUS0000546718", "221", "TARIFAS", "RE9901", "NO ACEPTA")] * 30,
+        )
+        archivos, copias = brp.candidatos([tmp_path], brp.PATRONES_DEFECTO)
+        assert copias == 0
+        assert len(archivos) == 2
+
+    def test_una_carpeta_que_no_existe_no_tumba_nada(self, brp, tmp_path):
+        _consolidado(
+            tmp_path / "CONSOLIDADO RESPUESTAS GLOSAS.xlsx",
+            [("HUS0000546717", "111", "TARIFAS", "RE9901", "NO ACEPTA")],
+        )
+        archivos, _copias = brp.candidatos(
+            [tmp_path / "Z no existe", tmp_path], brp.PATRONES_DEFECTO
+        )
+        assert len(archivos) == 1
+
+    def test_avisa_que_archivo_esta_leyendo_antes_de_leerlo(
+        self, brp, tmp_path, monkeypatch, caplog
+    ):
+        _consolidado(
+            tmp_path / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx",
+            [("HUS0000546717", "111", "TARIFAS", "RE9901", "NO ACEPTA")],
+        )
+        pend = _pendientes(tmp_path / "p.txt", ["HUS546717"])
+        with caplog.at_level(logging.INFO):
+            assert _correr(brp, monkeypatch, pend, [tmp_path], tmp_path / "s.xlsx") == 0
+        assert "[1/1] leyendo CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx" in caplog.text
+        assert "NO está colgada" in caplog.text
+        assert "van 1 de 1 facturas" in caplog.text

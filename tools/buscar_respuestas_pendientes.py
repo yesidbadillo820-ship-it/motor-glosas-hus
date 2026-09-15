@@ -105,8 +105,14 @@ def leer_pendientes(ruta: Path) -> list[str]:
     return vistas
 
 
-def candidatos(carpetas: list[Path], patrones: tuple[str, ...]) -> list[Path]:
-    """Consolidados a revisar, del más nuevo al más viejo (gana el más nuevo)."""
+def candidatos(carpetas: list[Path], patrones: tuple[str, ...]) -> tuple[list[Path], int]:
+    """Consolidados a revisar, del más nuevo al más viejo (gana el más nuevo).
+
+    El mismo consolidado suele estar copiado en Desktop, en Downloads y en
+    ORGANIZADO. Leerlo tres veces es tiempo regalado —y estos archivos llegan a
+    30.000 filas—, así que las copias idénticas (mismo nombre y mismo tamaño)
+    se cuentan una sola vez. Devuelve (archivos, copias omitidas).
+    """
     hallados: dict[str, Path] = {}
     for carpeta in carpetas:
         if not carpeta.is_dir():
@@ -117,7 +123,18 @@ def candidatos(carpetas: list[Path], patrones: tuple[str, ...]) -> list[Path]:
                 continue
             if any(fnmatch(p.name.lower(), pat.lower()) for pat in patrones):
                 hallados.setdefault(str(p).casefold(), p)
-    return sorted(hallados.values(), key=lambda p: p.stat().st_mtime, reverse=True)
+    unicos: dict[tuple[str, int], Path] = {}
+    copias = 0
+    for p in sorted(hallados.values(), key=lambda q: q.stat().st_mtime, reverse=True):
+        try:
+            clave = (p.name.casefold(), p.stat().st_size)
+        except OSError:
+            continue
+        if clave in unicos:
+            copias += 1
+            continue
+        unicos[clave] = p
+    return list(unicos.values()), copias
 
 
 def _hoja(wb, nombre: str):
@@ -259,31 +276,43 @@ def main() -> int:
     logger.info(f"Facturas pendientes: {len(objetivo)}")
 
     patrones = tuple(args.patron) if args.patron else PATRONES_DEFECTO
-    archivos = candidatos([Path(c) for c in args.buscar], patrones)
+    archivos, copias = candidatos([Path(c) for c in args.buscar], patrones)
     if not archivos:
         logger.error(
             f"No encontré consolidados ({', '.join(patrones)}) en: {', '.join(args.buscar)}"
         )
         return 1
-    logger.info(f"Consolidados a revisar: {len(archivos)} (del más nuevo al más viejo)\n")
+    total_mb = sum(p.stat().st_size for p in archivos) / 1024 / 1024
+    logger.info(
+        f"Consolidados a revisar: {len(archivos)} ({total_mb:.0f} MB en total, "
+        "del más nuevo al más viejo)"
+    )
+    if copias:
+        logger.info(f"  ({copias} copia(s) del mismo archivo en otra carpeta: se leen una vez)")
+    logger.info("Los consolidados grandes tardan: la ventana NO está colgada.\n")
 
     elegidas: dict[str, dict] = {}  # id_glosa -> fila (gana el archivo más nuevo)
     cubiertas: set[str] = set()
-    for p in archivos:
+    for n, p in enumerate(archivos, 1):
+        mb = p.stat().st_size / 1024 / 1024
+        # Se avisa ANTES de leer: un consolidado de 30.000 filas tarda minutos
+        # y sin esta línea la ventana se queda muda y parece trabada.
+        logger.info(f"  [{n}/{len(archivos)}] leyendo {p.name} ({mb:.1f} MB)...")
         filas, error = cosechar(p, objetivo, args.hoja)
         if error:
-            logger.warning(f"  ✗ {p.name}: {error}")
+            logger.warning(f"      ✗ {error}")
             continue
-        nuevas = [f for f in filas if f["id_glosa"] not in elegidas]
         if not filas:
             continue
+        nuevas = [f for f in filas if f["id_glosa"] not in elegidas]
         for f in nuevas:
             elegidas[f["id_glosa"]] = f
         facturas = {f["numero_factura"] for f in filas}
         cubiertas |= facturas
         logger.info(
-            f"  ✓ {p.name}: {len(facturas)} factura(s) pendientes · "
-            f"{len(filas)} glosas ({len(nuevas)} nuevas)"
+            f"      ✓ {len(facturas)} factura(s) pendientes · "
+            f"{len(filas)} glosas ({len(nuevas)} nuevas) · "
+            f"van {len(cubiertas)} de {len(objetivo)} facturas"
         )
 
     if not elegidas:
