@@ -24,6 +24,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import re
 
 
 # ─── TARIFAS PROPIAS HUS — Resolución 124 de marzo 25 de 2026 ───────────────
@@ -710,3 +711,59 @@ def tarifa_a_banner_dict(cups: str) -> dict | None:
             "vigencia_hasta": None,
         }
     return None
+
+
+# ── Cuál de los números del texto es el CUPS ─────────────────────────────
+# 15-09-2026 (mesa de pruebas, tanda 4). La cesárea #3049 volvió a salir sin
+# una sola cifra aunque el liquidador de cirugías ya estaba montado y funciona.
+# El motivo no era el liquidador: era a QUÉ número se lo preguntaba.
+#
+# El texto de FAMISANAR viene así:
+#   «TA5801 1440278 Los cargos por procedimientos ... 740001 CESAREA
+#    SEGMENTARIA TRANSPERITONEAL $ 1.980.300 733101 - SALA DE PARTOS»
+#
+# El motor tomaba el PRIMER número que se pareciera a un código —1440278, que
+# es el radicado de la entidad— y le preguntaba al tarifario por él. No existe,
+# así que la respuesta era vacía y la IA se quedaba sin números, justo en una
+# glosa de tarifa, que es donde gana quien hace la cuenta.
+#
+# Acá no se adivina cuál es el CUPS: se le pregunta al catálogo por TODOS los
+# candidatos y se queda el que existe. Si existe más de uno —el CUPS del
+# procedimiento y el de un servicio institucional, por ejemplo— van los dos con
+# su nombre, y que la IA use el del servicio objetado: dos datos verificados no
+# son una adivinanza, y elegir por nosotros sí lo sería (regla 6 del proyecto).
+_RE_CANDIDATOS_A_CUPS = re.compile(r"\b(?=[0-9A-Z]*[0-9])[0-9]{2,7}[A-Z]?[0-9]{0,3}[A-Z]?\b")
+_MAX_CUPS_EN_EL_PROMPT = 3
+
+
+def contexto_de_los_cups_del_texto(texto: str) -> str:
+    """La liquidación oficial de los códigos del texto que el catálogo reconoce.
+
+    Cadena vacía si ninguno existe — que es lo honesto: sin código en el
+    catálogo no hay cifra que exhibir, y escribir una sería inventarla.
+    """
+    if not texto:
+        return ""
+    vistos: list[str] = []
+    for cand in _RE_CANDIDATOS_A_CUPS.findall(str(texto).upper()):
+        if cand not in vistos:
+            vistos.append(cand)
+    contextos: list[str] = []
+    reconocidos: list[str] = []
+    for cand in vistos:
+        ctx = contexto_tarifa_oficial(cand)
+        if ctx:
+            contextos.append(ctx.strip())
+            reconocidos.append(cand)
+        if len(contextos) >= _MAX_CUPS_EN_EL_PROMPT:
+            break
+    if not contextos:
+        return ""
+    if len(contextos) == 1:
+        return contextos[0]
+    encabezado = (
+        f"EL TEXTO TRAE {len(contextos)} CÓDIGOS QUE EL CATÁLOGO RECONOCE "
+        f"({', '.join(reconocidos)}). Usa el del servicio que la entidad objetó "
+        "y no mezcles las liquidaciones.\n\n"
+    )
+    return encabezado + "\n\n".join(contextos)

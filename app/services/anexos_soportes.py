@@ -131,3 +131,219 @@ def aviso_para_el_gestor() -> str:
         "puede afirmar que se cumple, sólo relacionar lo que de verdad está en "
         "el expediente."
     )
+
+
+# ── De qué servicio habla la glosa ───────────────────────────────────────
+# 15-09-2026 (mesa de pruebas, tanda 3). El anexo entró al motor pero sólo
+# para prohibir: servía para marcar el dictamen cuando la IA juraba cumplir
+# una lista que nadie podía leer. La IA seguía sin saber QUÉ exige la norma.
+#
+# La glosa #2694 lo mostró: el Dispensario exigía «factura de compra y
+# cotización avalada por Sanidad Militar» para una microguía. Ese documento NO
+# está en el Anexo 1 de la Resolución 1885 de 2024 — es un soporte adicional, y
+# exigirlo está prohibido por el artículo 21 del Decreto 4747 de 2007. Ese era
+# el argumento que ganaba la glosa, y el motor nunca lo hizo porque no tenía la
+# lista delante.
+#
+# Acá se elige el tipo de servicio SÓLO con señales inequívocas. Si el texto no
+# las trae, se devuelve cadena vacía: se prefiere no decir nada a decirle a la
+# IA que aplique la lista equivocada (regla 6 del proyecto — no se adivina).
+_SENALES_POR_SERVICIO: tuple[tuple[str, tuple[str, ...]], ...] = (
+    # El contexto manda sobre la técnica: una microguía usada en cirugía se
+    # soporta como cirugía, no como dispositivo ambulatorio.
+    (
+        "Servicios de internación o procedimientos quirúrgicos",
+        (
+            "internacion",
+            "internación",
+            "hospitalizacion",
+            "hospitalización",
+            "estancia",
+            "uci ",
+            "cuidado intensivo",
+            "cuidado intermedio",
+            "quirurgic",
+            "quirúrgic",
+            "cirugia",
+            "cirugía",
+            "sala de cirugia",
+            "sala de cirugía",
+            "sala de partos",
+            "cesarea",
+            "cesárea",
+            "descripcion quirurgica",
+            "descripción quirúrgica",
+            "acto quirurgico",
+            "acto quirúrgico",
+        ),
+    ),
+    (
+        "Atención de urgencias",
+        ("urgencia", "observacion de urgencias", "observación de urgencias", "triage"),
+    ),
+    (
+        "Consultas y procedimientos odontológicos en la atención ambulatoria",
+        ("odontolog", "odontológic"),
+    ),
+    (
+        "Transporte asistencial o no asistencial de personas",
+        ("transporte asistencial", "ambulancia", "traslado asistencial"),
+    ),
+    (
+        "Procedimientos de apoyo diagnóstico en la atención ambulatoria",
+        (
+            "apoyo diagnostico",
+            "apoyo diagnóstico",
+            "laboratorio clinico",
+            "laboratorio clínico",
+            "radiolog",
+            "tomograf",
+            "ecograf",
+            "resonancia",
+            "patologia",
+            "patología",
+            "hemograma",
+        ),
+    ),
+    (
+        "Procedimientos de complementación terapéutica en la atención ambulatoria",
+        (
+            "complementacion terapeutica",
+            "complementación terapéutica",
+            "apoyo terapeutico",
+            "apoyo terapéutico",
+            "fisioterap",
+            "terapia respiratoria",
+            "terapia fisica",
+            "terapia física",
+            "rehabilitacion",
+            "rehabilitación",
+            "dialisis",
+            "diálisis",
+        ),
+    ),
+    (
+        "Medicamentos (incluye oxígeno y equipo de administración) y APME de uso ambulatorio",
+        ("medicamento", "oxigeno", "oxígeno", "apme"),
+    ),
+    (
+        "Dispositivos médicos (incluye equipo) de uso ambulatorio",
+        ("dispositivo medico", "dispositivo médico", "insumo ambulatorio"),
+    ),
+    (
+        "Consultas en la atención ambulatoria, excepto odontología",
+        ("consulta externa", "consulta ambulatoria", "consulta especializada"),
+    ),
+)
+
+
+def tipo_de_servicio(texto: str) -> str:
+    """El tipo de servicio del anexo que corresponde al texto de la glosa.
+
+    Cadena vacía si el texto no trae una señal inequívoca. No se adivina: una
+    lista de soportes equivocada en el dictamen es peor que ninguna, porque la
+    entidad la usa para ratificar.
+    """
+    if not texto:
+        return ""
+    t = str(texto).lower()
+    for servicio, senales in _SENALES_POR_SERVICIO:
+        if any(s in t for s in senales):
+            return servicio
+    return ""
+
+
+def _relacion(items, con_numero=True):
+    if con_numero:
+        return "\n".join(f"  {i}. {x}" for i, x in enumerate(items, 1))
+    return "\n".join(f"  · {x}" for x in items)
+
+
+def todos_los_soportes_del_anexo(clave: str = "1885-2024-A1") -> list[str]:
+    """Todos los documentos que el anexo nombra, sin repetir y en orden.
+
+    Es el universo de lo exigible. Sirve para el caso más común y más caro: la
+    entidad pide un documento que NO está en el anexo. Eso se responde sin
+    saber de qué tipo de servicio se trata, porque no está para ninguno.
+    """
+    servicios = ((_cargar().get("anexos") or {}).get(clave) or {}).get("servicios") or {}
+    vistos: dict[str, None] = {}
+    for lista in servicios.values():
+        for x in lista or []:
+            vistos.setdefault(str(x), None)
+    return list(vistos)
+
+
+_REGLA_DEL_SOPORTE_ADICIONAL = (
+    "1. Si el documento que la entidad echa de menos NO figura arriba, ESE es "
+    "el argumento principal y va primero: es un SOPORTE ADICIONAL, no es "
+    "exigible, y pedirlo está prohibido por el artículo 21 del Decreto 4747 de "
+    "2007. Nómbralo con las mismas palabras con que lo pidió la entidad."
+)
+_REGLA_DEL_SI_APLICA = (
+    "2. Si el documento SÍ figura pero dice «si aplica», explica por qué no "
+    "aplica a este servicio (no hubo cirugía, no hubo anestesia, no fue "
+    "accidente de tránsito) en vez de afirmar que se aportó."
+)
+_REGLA_DE_NO_ENUMERAR = (
+    "3. NO enumeres soportes que no vengan en esta relación: sobran, y le "
+    "regalan a la entidad la excusa para pedirlos."
+)
+_REGLA_SIN_ADJUNTOS = (
+    "4. A ESTE ANÁLISIS NO SE LE ADJUNTÓ NINGÚN DOCUMENTO. Tienes PROHIBIDO "
+    "escribir que los soportes «obran», «se hallan», «reposan» o «fueron "
+    "aportados»: sería certificar ante la entidad algo que nadie abrió, y es el "
+    "defecto por el que se cae un dictamen. Escribe qué exige la norma, ofrece "
+    "el documento y exige que la entidad precise CUÁL echa de menos — probar la "
+    "ausencia le toca a ella."
+)
+
+
+def contexto_para_la_ia(texto_glosa: str, hay_soportes_adjuntos: bool = False) -> str:
+    """Lo que la IA necesita saber del anexo para responder una glosa de soportes.
+
+    Cadena vacía si el anexo no está cargado: sin la lista oficial el motor no
+    tiene nada que decir, y fingir que sí es justo el defecto que se corrige.
+
+    Dos formas, según lo que se sepa con certeza:
+      · Si el texto dice de qué servicio se trata, va la lista de ESE servicio.
+      · Si no lo dice, NO se adivina el servicio (regla 6 del proyecto): va el
+        universo del anexo, que alcanza para lo que más plata mueve — decir que
+        lo que la entidad pide no está en ninguna lista.
+    """
+    if not anexo_cargado():
+        return ""
+    meta = ANEXOS_QUE_DECIDEN["1885-2024-A1"]
+    cabecera = f"{meta['anexo'].upper()} DE LA {meta['norma'].upper()}"
+    servicio = tipo_de_servicio(texto_glosa)
+    exigidos = soportes_exigidos(servicio) if servicio else []
+    if exigidos:
+        bloque = (
+            f"SOPORTES EXIGIBLES SEGÚN EL {cabecera}, para «{servicio}» "
+            f"(la enumeración es taxativa):\n"
+            f"{_relacion(exigidos)}\n\n"
+            f"CÓMO SE USA ESTA LISTA:\n"
+            f"{_REGLA_DEL_SOPORTE_ADICIONAL}\n"
+            f"{_REGLA_DEL_SI_APLICA}\n"
+            f"{_REGLA_DE_NO_ENUMERAR}\n"
+        )
+    else:
+        universo = todos_los_soportes_del_anexo()
+        if not universo:
+            return ""
+        bloque = (
+            f"TODOS LOS SOPORTES QUE NOMBRA EL {cabecera}, sumando los doce "
+            f"tipos de servicio:\n"
+            f"{_relacion(universo, con_numero=False)}\n\n"
+            "CÓMO SE USA ESTA RELACIÓN:\n"
+            f"{_REGLA_DEL_SOPORTE_ADICIONAL}\n"
+            "2. El texto de la glosa NO dice con certeza de qué tipo de "
+            "servicio se trata, así que esta relación NO es la lista de este "
+            "servicio: es todo lo que el anexo nombra para cualquiera. Sirve "
+            "para una sola cosa —saber si lo que la entidad pide está o no "
+            "está—, y no para afirmar que un documento era exigible acá.\n"
+            f"{_REGLA_DE_NO_ENUMERAR}\n"
+        )
+    if not hay_soportes_adjuntos:
+        bloque += _REGLA_SIN_ADJUNTOS + "\n"
+    return bloque
