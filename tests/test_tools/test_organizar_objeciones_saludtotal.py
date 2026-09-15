@@ -272,3 +272,66 @@ class TestValorConCentavosNoSeInfla:
         assert org._num("$114.900") == 114900
         assert org._num(42800) == 42800
         assert org._num("") == 0
+
+
+# ─── SALUD TOTAL le cambia los encabezados entre lotes ───────────────────────
+
+
+def _crear_saludtotal_septiembre(ruta: Path, filas: list[list]) -> Path:
+    """El export de septiembre: rebautizó tres columnas.
+
+    NumeroFac_ → FACTURA, ValorGlosaTotalxServ → VALOR GLOSA y
+    CodMotvGlosaEspc → CODIGO. Las otras tres no cambiaron.
+    """
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(
+        ["FACTURA", "NombreServicio", "CantidadFac", "VALOR GLOSA", "Observaciones", "CODIGO"]
+    )
+    for f in filas:
+        ws.append(f)
+    wb.save(str(ruta))
+    return ruta
+
+
+_FILAS_SEPT = [
+    ["HUS0000541476", "INTERCONSULTA POR ESPECIALISTA EN ANESTESIOLOGIA", 5, 557000, "sin tope soat", "SO3601"],
+    ["HUS0000541476", "MEROPENEM POLVO PARA RECONSTITUIR", 1, 2015510, "sin tope soat", "TA0601"],
+]  # fmt: skip
+
+
+class TestElFormatoDeSeptiembre:
+    """El lote del 9 de septiembre llegó con otros encabezados y la pantalla
+    dejó de reconocerlo. Se aceptan los dos juegos de nombres."""
+
+    def test_el_lector_entiende_los_encabezados_nuevos(self, tmp_path):
+        ruta = _crear_saludtotal_septiembre(tmp_path / "ST.xlsx", _FILAS_SEPT)
+        regs = org.construir_registros(ruta, fecha=_FECHA, consecutivo=1)
+        assert len(regs) == 2
+        assert regs[0]["CRNCXC"] == "HUS0000541476"
+        assert regs[0]["CROVALOBJ"] == 557000
+        assert regs[0]["CRNCONOBJ"] == "SO3601"
+
+    def test_el_codigo_de_glosa_sale_de_la_columna_CODIGO(self, tmp_path):
+        """Antes se llamaba CodMotvGlosaEspc; ahora «CODIGO» a secas."""
+        ruta = _crear_saludtotal_septiembre(tmp_path / "ST.xlsx", _FILAS_SEPT)
+        regs = org.construir_registros(ruta, fecha=_FECHA, consecutivo=1)
+        assert [r["CRNCONOBJ"] for r in regs] == ["SO3601", "TA0601"]
+
+    def test_el_formato_viejo_sigue_funcionando(self, tmp_path):
+        """El arreglo suma nombres, no reemplaza: los lotes de agosto se
+        siguen leyendo igual."""
+        ruta = _crear_saludtotal(
+            tmp_path / "ST.xlsx",
+            [[464306, "FOSFORO EN SUERO", 13, 95082, "se objeta", "CL0801"]],
+        )
+        regs = org.construir_registros(ruta, fecha=_FECHA, consecutivo=1)
+        assert regs[0]["CRNCXC"] == "HUS0000464306"
+        assert regs[0]["CRNCONOBJ"] == "CL0801"
+
+    def test_las_reglas_se_siguen_cumpliendo(self, tmp_path):
+        ruta = _crear_saludtotal_septiembre(tmp_path / "ST.xlsx", _FILAS_SEPT)
+        regs = org.construir_registros(ruta, fecha=_FECHA, consecutivo=1)
+        assert all(r["CTNCENCOS"] is None for r in regs)
+        # Sólo administrativas (SO y TA) → la factura entera es tipo 0.
+        assert {r["CROTIPOBJ"] for r in regs} == {0}

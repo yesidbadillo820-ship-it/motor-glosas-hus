@@ -6,9 +6,47 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 11-09-2026
+**Última actualización:** 15-09-2026
 
 ---
+
+### Glosas aceptadas de AGOSTO 2026 (14-09)
+
+Se diligenció el consolidado de agosto con la herramienta del repo
+(`tools/completar_tramite_glosas_aceptadas.py`, o el bot de doble clic
+`tools/GLOSAS ACEPTADAS.bat`): **195 filas de tipo Acta**, a las que solo les
+faltaba el texto de la respuesta porque el número y la fecha del acta ya
+venían puestos. Las 290 filas de trámite no se tocaron.
+
+**El hallazgo del mes:** 73 de esas 195 filas son del **acta 858 del
+Dispensario Médico Bucaramanga**, y **esa acta no está cargada en la
+circularización**. Para esas filas la respuesta se tomó del texto de la propia
+nota crédito, que es correcto pero no queda respaldado por la base. Hay que
+pedir que suban el acta 858 a la circularización.
+
+**Fechas inconsistentes (revisado el 15-09):** dentro del mismo consolidado hay
+**dos actas que aparecen con dos fechas distintas cada una**, y eso hay que
+aclararlo antes de que el archivo salga del área, porque esa fecha es la que
+después se cita como respaldo del trámite:
+
+- **acta 858** — 13 y 31 de agosto,
+- **acta 855** — 27 de julio y 27 de agosto.
+
+**De dónde salió el texto de cada acta:** de las 8 actas del mes, **7 tomaron
+su texto de la circularización** (822, 854, 855, 857, 860, 862 y 864 — en total
+122 filas), que es el concepto de conciliación literal. Solo las 73 filas del
+acta 858 salieron del texto de la propia nota crédito, por no estar cargada.
+
+De las 121 filas que sí cruzaron contra la circularización, **108 cuadran al
+peso** y 13 tienen diferencia, todas avisadas en la columna de novedades.
+
+**Mejora a la herramienta:** el 1,2% de los conceptos de la circularización
+trae una línea en blanco adentro, y como la línea en blanco es justo lo que
+separa una glosa de la siguiente, el lector no podía distinguir dónde termina
+una y empieza otra. Ya se corrige al escribir. Se agregaron además las
+primeras **20 pruebas automáticas** de esta herramienta, con los casos reales
+de junio, julio y agosto.
+
 
 ## 0) MAPA DE PROYECTOS — el menú para empezar cualquier chat
 
@@ -21,7 +59,7 @@
 |---|----------|-------------------|-----------------|
 | 1 | **Motor de Glosas (app web)** | La aplicación de `app/` que redacta con IA las respuestas técnico-jurídicas a las glosas (contrato, tarifas, norma). Corre en el PC del hospital (Docker, `/opt/motor-glosas`, se actualiza sola ~5 min tras cada cambio). | Todo cambio con su prueba de pytest, PR y CI en verde; la producción se actualiza sola. |
 | 2 | **Pre-auditoría SINAC** | Módulo del motor (página `/preauditoria`): radicación del paquete ADRES, devoluciones con oficio PDF y consecutivo, observaciones, informes de gestión. | Igual que el motor: es parte de la app. Los arreglos salen de lo que los 4 auditores ven en pantalla. |
-| 3 | **Proyecto ADRES / FURIPS** | Reclamaciones ADRES (victimas/eventos): validador FURIPS (Circular 022/2023), generador FUR, armado de carpetas de radicación (ej. paquete 31068), objeciones del ADRES en DGH, respuestas de glosa y descuento de valores aceptados en FURIPS2. | Los archivos viven en `Z:\...\00.00PROYECTO ADRES`; Claude no ve ese disco: usted sube los archivos al chat o Claude entrega comandos/bots listos. |
+| 3 | **Proyecto ADRES / FURIPS** | Reclamaciones ADRES (victimas/eventos): validador FURIPS (Circular 022/2023), generador FUR, armado de carpetas de radicación (ej. paquete 31068), objeciones del ADRES en DGH, respuestas de glosa, registro de la respuesta del trámite en DGH y descuento de valores aceptados en FURIPS2. | Los archivos viven en `Z:\...\00.00PROYECTO ADRES`; Claude no ve ese disco: usted sube los archivos al chat o Claude entrega comandos/bots listos. |
 | 4 | **COOSALUD** | Organizar el ZIP del portal en lotes → consolidar → OBJECIONES para DGH → responder en el portal VCO (vco.ctamedicas.com). | SIEMPRE piloto de 1 factura antes del masivo. Guía: `docs/CONTEXTO_COOSALUD.md`. |
 | 5 | **Dispensario Médico / SIMED** | Glosas y notas crédito del Dispensario (Sanidad Ejército) + la conciliación (expediente por factura, actas, las 147 facturas). | Validar el CUV antes de cargar notas (`tools/verificar_cuv_notas.py`). Guías: `docs/CONTEXTO_DISPENSARIO_*.md`. |
 | 6 | **SIIFA (MinSalud)** | Informe masivo de seguimientos y respuesta de glosas por la API oficial (no es portal de EPS). | Piloto con `--solo-id` antes de cualquier masivo. Guía: `docs/CONTEXTO_SIIFA.md`. |
@@ -79,6 +117,14 @@ Cuando nazca un proyecto o bot nuevo, se agrega a esta tabla en el mismo commit.
    - `tools/completar_informe_xml_dian.py` + `COMPLETAR_INFORME_XML.cmd` —
      completa el informe de devoluciones DE4401 de NUEVA EPS leyendo los XML
      DIAN del repositorio de facturación (v2.1: subcarpetas, ZIP, DIAGNOSTICO).
+   - `tools/respuesta_tramites_dgh_adres.py` +
+     `RESPUESTA TRAMITES DGH ADRES.cmd` (14-09) — **último paso del ciclo**:
+     registra en DGH la respuesta del trámite (FECHA DE CARGUE, CODIGO
+     RESPUESTA, VALOR ACEPTADO, OBSERVACION) en todos los renglones, cruzando
+     el export de seguimiento contra el Excel del motor y los PDF radicados.
+     No confundir con `respuesta_tramites_dgh.py`, que es el de COOSALUD.
+   - `tools/leer_evidencias_adres.py` (14-09) — lee de vuelta los PDF
+     `RTA_ADRES_HUS*.pdf` que arma el motor: qué se firmó y se radicó.
    - Bots PDF de doble clic: `UNIR_PDFS.cmd`, `PDF_A_CMD.cmd`,
      `PDF_A_CMD_EN_CARPETA.cmd`.
 
@@ -458,6 +504,614 @@ todo en verde, sin cambios en los otros lotes.
 
 La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
 pantalla usa este mismo bot.
+### 15-09-2026 — Llega el lote nuevo de COOSALUD (504 facturas) y se mueve la carpeta del repo
+
+**Ojo con la ruta:** `C:\temp-notas` quedó vacía; el repo ahora vive en
+**`C:\motor-glosas\repo`**. Toda guía vieja que diga `cd C:\temp-notas` hay
+que leerla con esa carpeta.
+
+Llegó del portal el **ZIP del 15 de septiembre** (`COOSALUD.zip`, con 6 zips
+adentro). El organizador entra solo en los zips anidados, así que con un solo
+comando quedó armada la carpeta del cargue: **504 facturas** repartidas en
+**2 lotes** (300 + 204), con DETALLES, FACTURAS y GLOSAS alineados —misma
+factura en el mismo número de lote— y **cero archivos sin clasificar**.
+
+Lo que trae el lote: **1.679 glosas** por **$91.998.080**, todas con fecha
+12/09/2026. Es un lote **enteramente administrativo** (1.569 de TARIFAS y 110
+de AUTORIZACIÓN, **ninguna de calidad**), así que se puede responder completo
+sin esperar a las médicas. Ninguna factura pasa de 200 glosas, o sea que no
+hay que partir tandas. **Pendiente:** correr el consolidado con la base DGH de
+servicios facturados para generar el OBJECIONES de cada lote.
+
+**El tropiezo del día: la base de DGH era de otro lote.** Se corrió el
+consolidado con `SERVICIOS FACTURADOS DGH (9).xlsx` —la que estaba en
+Descargas— y el programa avisó: *«712 filas leídas · **0** de las 504 facturas
+trabajadas»*. O sea, esa base es del cargue anterior; no tiene ni una de estas
+facturas. El OBJECIONES se generó igual, pero **ese archivo no se sube**: sin
+cruce con DGH la columna `SLNSERPRO` no sale del export del hospital, y la
+regla del área es clara —**prohibido inventar códigos**.
+
+**Bot nuevo: `tools/verificar_base_dgh.py`.** Para no tener que correr el
+consolidado (que es lento) una vez por cada base descargada, este bot lee cada
+candidata **una sola vez** y dice en segundos cuántas facturas del cargue
+cubre, cuántas filas trae y entre qué facturas va. Si alguna cubre el 100%,
+la recomienda con la ruta lista para copiar; si ninguna sirve, lo dice sin
+rodeos: **hay que bajar del DGH la base de SERVICIOS FACTURADOS de estas
+facturas**. También descarta sola los archivos que no son la base (un listado
+suelto, un Excel abierto, uno dañado) en vez de tumbar la corrida.
+
+Se corre así, desde `C:\motor-glosas\repo`:
+
+```powershell
+py tools\verificar_base_dgh.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD 15SEP" --bases "D:\USUARIO CARTERA\Downloads"
+```
+
+**Y apareció la base buena.** El bot revisó las 15 que había en Descargas y
+ninguna servía (la mejor cubría 0 de 504; dos ni siquiera eran la base). Se
+bajó del DGH una nueva —**`DGReport.xlsx`**, 213.122 filas, NIT 900226715 de
+COOSALUD— y esa **cubre 503 de las 504**. La única que no trae es la
+**HUS550811**: sus renglones saldrán con `SLNSERPRO` vacío y van a la hoja
+`REVISAR` para llenarlos a mano (la regla es no inventar códigos).
+
+**Ojo con el nombre:** el DGH la entrega como `DGReport.xlsx`, no como
+«SERVICIOS FACTURADOS…». El bot ya la busca también con ese nombre, así que
+no hay que renombrarla; y la busca sin importar mayúsculas o minúsculas.
+
+**Y salieron los OBJECIONES.** Con esa base el consolidado corrió completo:
+
+| | LOTE 01 | LOTE 02 | Total |
+|---|---|---|---|
+| Facturas | 299 | 204 | **503** |
+| Renglones de objeción | 969 | 630 | **1.599** |
+| Glosas respondidas | 1.018 | 661 | **1.679** |
+
+Todas las respuestas salieron **a tiempo (RE9901)**: ninguna extemporánea.
+467 servicios cruzaron por respaldo (sufijo, base o descripción) y no por el
+código exacto, que para eso está el motor de puntaje.
+
+**Tres cosas para revisar antes de subir:**
+
+1. **La HUS550811 no quedó en el archivo.** Es la factura que la base DGH no
+   trae; sus **3 servicios** quedaron en la hoja `NO_CRUZADOS` y en el archivo
+   `REVISAR`. Hay que objetarlos **a mano en DGH**. (Por eso el LOTE 01 tiene
+   299 facturas y no 300: la regla es no inventar códigos, y un renglón sin
+   `SLNSERPRO` tumba el cargue entero.)
+2. **50 objeciones se caparon** al valor que DGH acepta (38 en el LOTE 01 y 12
+   en el LOTE 02): están todas listadas en la hoja `VALOR_AJUSTADO`. La causa
+   más común es el **copago** (cuota moderadora): DGH no deja objetar la parte
+   que paga el paciente, y si se objeta de más rechaza el cargue completo.
+3. **55 facturas traen copago** (43 en el LOTE 01 y 12 en el LOTE 02). Si DGH
+   devuelve errores de valor, casi seguro son esas. Las más grandes:
+   HUS548102 ($190.500), HUS554789 ($93.800) y HUS555241 ($41.620).
+
+**Dónde queda todo.** Por pedido del área, el trabajo de este lote vive en
+**`D:\USUARIO CARTERA\Documents\COOSALUD 15-09-2026`**: ahí van el ZIP que
+llegó del portal, la carpeta `CARGUE MASIVO COOSALUD 15SEP` (con GLOSAS,
+DETALLES, FACTURAS y los `CONSOLIDADOS` de cada lote) y la base `DGReport.xlsx`
+con la que se cruzó. Así, si mañana hay que rehacer o demostrar el cargue,
+está todo junto en una sola carpeta.
+
+**Otro aviso que engañaba.** El consolidado decía «3039 de las 504 facturas
+trabajadas» — y 3.039 eran **renglones**, no facturas. Con ese texto no había
+cómo darse cuenta de que faltaba una factura. Ahora dice las dos cifras
+(«3.039 renglones de 503 de las 504 facturas trabajadas») y **nombra las que
+la base no trae**, que es justo el dato que hay que completar a mano.
+
+**Y uno más, del mismo estilo.** El resumen decía «38 objeciones se CAPARON» y
+enseguida «47 de esas objeciones se caparon por COPAGO». 47 de 38 no se puede:
+estaba contando cada vez que el copago era el tope más bajo, aunque la glosa ya
+viniera por debajo y no hubiera nada que ajustar. Ya cuenta solo las que de
+verdad se bajaron. **Los archivos que se suben no cambian** — era un error de
+la cuenta que se muestra, no del cálculo—, así que el OBJECIONES que ya salió
+sigue sirviendo.
+
+
+### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
+
+**CAJACOPI (entidad 11).** El botón no reconocía su archivo porque era entidad
+nueva. Ya está. Su formato es el más completo de todos: manda **el código Y el
+nombre** del servicio en columnas separadas, y por eso el lote del 10 de
+septiembre salió redondo:
+
+| | |
+|---|---|
+| Renglones | **25 de 25** cruzados |
+| Confianza | **ALTA en los 25** |
+| En REVISAR | **0** |
+| Servicios vacíos | **0** |
+| Total glosado | $46.224.600 |
+
+Dos cosas que el bot resolvió solo: el código `441302 (I)` (el paréntesis marca
+el mismo CUPS facturado por segunda vez, que en el DGH es `441302H`), y el
+`389103` de la vía venosa central, que en el hospital se llama `21604H`.
+
+**⚠ Hallazgo para reclamarle a CAJACOPI:** glosan la vía venosa central DOS
+veces ($1.235.900 cada una) y el hospital facturó UNA. Son **$1.235.900 que
+objetan sin que se hayan facturado**. Los dos renglones van en el archivo —la
+regla es que va el 100%— pero eso es reclamo directo.
+
+**Ahora la parte incómoda: dos errores míos, encontrados al verificar.**
+
+Al armar CAJACOPI le puse al programa un aviso nuevo: cuando la entidad objeta
+MÁS de lo que el hospital facturó por un servicio, lo dice. Ese aviso, aplicado
+a los lotes anteriores, destapó que **el cambio del cruce que hice esta misma
+mañana tenía dos fallas**:
+
+1. **El nombre podía aplastar al valor.** La entidad llamó «RADIOGRAFÍA DE
+   TÓRAX» a lo que el hospital facturó como «PORTÁTILES RADIOGRAFÍA Y
+   ECOGRAFÍA». El nombre se parecía tanto que le ganó al valor — y el valor
+   ($102.700, y $205.400 en total, exacto) era la prueba correcta. Le pasó
+   también a la «EXTENSIÓN DE ANESTESIA».
+2. **No se miraba cuántas unidades facturó el hospital.** Dos equipos de bomba
+   de nutrición cuestan igual por unidad ($61.200): uno tenía 5 renglones y
+   otro 7. La objeción de $428.400 es 7 × 61.200 — el de 7 — y se le puso el
+   de 5. Lo mismo con tres jeringas y con el omeprazol.
+
+**Lo que le dije esta mañana hay que corregirlo en dos renglones.** De los «5
+códigos corregidos» que le anuncié en SALUD TOTAL, **dos estaban peor que
+antes**: la RADIOGRAFÍA PORTÁTIL y la EXTENSIÓN DE ANESTESIA. Los otros tres
+(las dos jeringas y el macrogoteo) sí eran correcciones de verdad. Ya quedaron
+bien los cinco.
+
+**La regla que lo arregla, en cristiano:** si un servicio coincide en plata
+pero **no comparte ni una sola palabra** con lo que nombró la entidad, esa
+coincidencia es casualidad y no vale (una jeringa no es un catéter porque
+cuesten lo mismo). Si sí comparte alguna, entonces la plata manda sobre el
+parecido del nombre. Y cuando dos servicios valen igual por unidad, gana aquel
+cuyo **total facturado** cuadra con lo que objetan.
+
+**Resultado en SALUD TOTAL** (sobre lo que se le entregó esta mañana): 10
+renglones quedaron con un código mejor, y los de confianza baja bajaron de 26 a
+10. Los demás lotes (DISPENSARIO, MUTUAL 7 y 8, CAPITAL) quedaron **idénticos**:
+no se movió ni una celda.
+
+**El aviso nuevo vale para todas las entidades.** De aquí en adelante, cuando
+una EPS objete más de lo facturado por un servicio, la pantalla lo dice antes de
+que usted suba el archivo. Con los lotes de estos días encontró:
+
+| Lote | Hallazgo |
+|---|---|
+| CAJACOPI 10-sep | vía venosa central: $1.235.900 de más |
+| MUTUAL 8-sep | diclofenaco: $424 de más |
+| SALUD TOTAL 9-sep | dos servicios de la factura HUS0000541476 |
+### 14-09-2026 (14) — El archivo ya cuadra: 80 de 81 facturas al peso
+
+**Lo que ordenó Yesid.** *«Cargar esas tres objeciones en DGH ya no se puede.
+Cuadre el archivo con la información que tenemos y no me ponga problemas, deme
+soluciones.»*
+
+**La solución.** Cuando lo aceptado de un servicio no cabe en el renglón de ese
+servicio —porque en DGH está objetado por menos—, el sobrante se aplica en
+**otros renglones de la misma factura** que todavía tengan saldo. La factura
+cierra con lo que se le respondió a la ADRES, que es lo que necesita cartera, y
+se sigue respetando lo único que DGH no perdona: **ningún renglón acepta más de
+lo que objetó**. Cada renglón que recibe deja escrito de qué respuesta salió esa
+plata y por qué cayó ahí.
+
+| | Antes | Ahora |
+|---|---|---|
+| Colocado en el trámite | $28.465.861 | **$29.287.661** |
+| Declarado por el motor | $29.676.761 | $29.676.761 |
+| Facturas que cuadran exacto | 78 de 81 | **80 de 81** |
+
+**La única que no cuadra, y por qué no puede.** La **HUS413877**: en DGH esa
+factura tiene **$1.519.700 objetados EN TOTAL** y el hospital le declaró a la
+ADRES **$1.908.800** aceptados. El trámite ya la deja aceptada al 100 % —los
+$1.519.700 completos—; **no cabe un peso más en ningún renglón de esa factura.**
+
+Los $389.100 que sobran salen de un solo renglón: el servicio **21709 (Columna
+cervical)**, glosado por $162.300, al que el gestor le declaró **$551.400**
+aceptados al homologar la ayuda diagnóstica. O faltó cargar objeción en esa
+factura, o esa aceptación quedó de más — eso lo decide el área, pero el archivo
+no puede llevarlo sin aceptar por encima de lo objetado.
+
+**Cuatro defectos que encontró la revisión adversarial y quedaron cerrados:**
+
+1. **La clave de servicio juntaba insumos distintos.** El CATETER INTRAVENOSO 18
+   y el 20 comparten código del INVIMA y precio: sin el nombre en la clave, la
+   plata de uno podía caer en el otro. Ya va el nombre.
+2. **Renglones recibiendo plata que no era suya.** Un KIT DE MONITOREO iba a
+   recibir lo aceptado del AGUA OXIGENADA, solo porque el auditor había pegado
+   ese texto de glosa en sus observaciones. Ahora se le exige prueba propia.
+3. **$173.700 sobre renglones cuyo texto decía «SE OBJETA».** Ahora, cuando a un
+   renglón le entra plata, su observación **encabeza con la respuesta que la
+   reconoce**.
+4. **Las cirugías quedaban inscritas en grupos que no les dieron un peso.**
+
+**Controles sobre las 81 facturas:** cero renglones aceptando más de lo objetado,
+cero facturas colocando más de lo declarado, **cero renglones con plata cuyo
+texto no diga «SE ACEPTA»**, columnas A..AH intactas. **45 pruebas.**
+
+### 14-09-2026 (13) — Por qué no cuadran tres facturas, y qué hay que cargar en DGH para que cuadren
+
+**Lo que exigió Yesid.** *«Necesito que todo cuadre, para eso son los archivos, no
+que me pase y diga que no se puede.»* Mandó la HUS407666 abierta en los dos
+Excel: el motor decía **$4.282.100** y el trámite **$3.530.200**.
+
+**Primero, dos errores míos que la pantalla dejaba ver.**
+
+1. **La fila del «Abdomen total» decía una cosa y hacía otra.** Tenía
+   **$2.692.000 aceptados** y una observación que empezaba **«2108-SE SUBSANA»**
+   —o sea, que no se acepta nada—. La plata estaba bien; el soporte estaba mal.
+   Pasa porque la ADRES glosó ese mismo servicio por varias causales: subsanó
+   una y aceptó otra, y en DGH hay un solo renglón. Ahora la observación **cita
+   la respuesta que sí acepta** y de qué causal vino.
+2. **Una fila objetada por la causal 3209 llevaba el texto de la 3109.** Ahora
+   lo dice con todas sus letras cuando la respuesta que le tocó es de otra
+   causal del mismo servicio.
+
+Se comprobó sobre las 81 facturas: **cero renglones con plata cuyo texto no diga
+«SE ACEPTA»**.
+
+**Y ahora, por qué no cuadra — que no es culpa del cruce.** En las tres facturas
+pasa lo mismo: **el hospital aceptó de un servicio más de lo que ese servicio
+tiene objetado en DGH.** En la HUS407666 la ADRES glosó «Abdomen total» (código
+21715) **cuatro veces** por $2.692.000 cada una, el hospital aceptó $3.443.900
+entre dos de ellas, y **en DGH ese código tiene UNA sola línea de $2.692.000**.
+El trámite ya la llena completa. Los $751.900 que sobran no caben en ningún
+renglón sin aceptar por encima de lo objetado, que DGH rechaza.
+
+**Eso no se arregla en el archivo: se arregla cargando la objeción que falta.**
+Y el bot ahora lo dice con nombre propio:
+
+| Factura | Servicio | Objetado hoy en DGH | Aceptó el hospital | **Falta cargar** |
+|---|---|---|---|---|
+| HUS407666 | 21715 — Abdomen total | $2.692.000 | $3.443.900 | **$751.900** |
+| HUS413877 | 21709 — Columna cervical | $162.300 | $551.400 | **$389.100** |
+| HUS405985 | 19399 — Factor Rh anti D | $104.300 | $174.200 | **$69.900** |
+
+Cargadas esas tres objeciones en DGH, la próxima corrida del bot cuadra las 81
+facturas sin tocar nada más.
+
+**Estado del archivo:** 2.109 de 2.109 renglones, **78 de 81 facturas cuadran
+exacto**, $28.465.861 colocados de $29.676.761. **4 pruebas nuevas** (44 en
+total), entre ellas la que impide que un renglón con plata lleve un soporte que
+la contradiga.
+
+### 14-09-2026 (12) — El sobrante volvió a su renglón, y ahora el bot cuadra solo
+
+**Lo que mostró Yesid.** Filtró la HUS405724 en los dos Excel y comparó las
+sumas de la barra de estado: el motor decía **$104.900** y mi archivo **$99.800**.
+Faltaban $5.100. Y pidió, con razón: *«resuelva y no solo este caso sino
+cualquier otro caso igual»*.
+
+**Qué pasaba.** La ADRES y DGH no parten el cobro igual. La ADRES glosó el
+catéter **cinco veces de $5.100** —y aceptó las cinco, $25.500— mientras que DGH
+lo cargó en **cuatro líneas**: $5.100, $5.100, **$10.200** y $5.100, que también
+suman $25.500. Mi cruce casaba una respuesta con un renglón: puso $5.100 en cada
+una de las cuatro y dejó la quinta respuesta colgando, aunque la línea de
+$10.200 tenía sitio exactamente para ella.
+
+**Cómo quedó resuelto (la regla, no el parche).** Un pase final que devuelve el
+sobrante a los renglones **de su mismo servicio** —misma factura, mismo código,
+mismo valor glosado— que todavía tengan hueco. Nunca pasa del valor objetado de
+cada renglón, nunca mueve plata de un servicio a otro, y nunca cae en un renglón
+que dice «NO SE ACEPTA».
+
+| | Antes | Ahora |
+|---|---|---|
+| Valor aceptado en el trámite | $26.053.361 | **$28.465.861** |
+| Plata declarada sin colocar | $3.234.300 | **$1.210.900** |
+| Facturas que cuadran exacto | 69 de 81 | **78 de 81** |
+
+Se recuperaron **$2.412.500** que el motor sí declaraba y el trámite dejaba por
+fuera. **La HUS405724 ahora cuadra exacto: $104.900 contra $104.900.**
+
+**Una corrección mía, con nombre propio.** Ayer escribí que la columna «VALOR
+ACEPTADO» del Excel del motor repetía la plata y por eso me había pasado a
+«VALOR ACEPTADO QUE SE DECLARA». **Eso era falso.** Las dos columnas suman lo
+mismo ($29.676.761), solo que una trae la plata renglón por renglón y la otra
+consolidada en un renglón por servicio. El bot volvió a leer la primera, que es
+la que usted filtra y suma en pantalla.
+
+**Las tres facturas que no cuadran, y por qué es correcto que no cuadren.**
+Faltan $1.210.900 por colocar, y en las tres el motivo es el mismo: **en DGH no
+hay dónde descontar esa plata**, porque los renglones de ese servicio ya están
+llenos hasta lo que se objetó. Se verificó uno por uno.
+
+| Factura | Declara el motor | Coloca el trámite | Falta | Por qué |
+|---|---|---|---|---|
+| HUS407666 | $4.282.100 | $3.530.200 | $751.900 | La ADRES glosó «Abdomen total» **dos veces con causales distintas** (3209 y 4404) y el hospital aceptó en las dos; DGH tiene **una sola línea** de $2.692.000, ya llena. |
+| HUS413877 | $1.908.800 | $1.519.700 | $389.100 | El gestor **homologó** la ayuda diagnóstica y declaró $551.400 sobre una glosa de $162.300. Esa factura solo tiene **tres renglones objetados en DGH**, que suman $1.519.700 — y el trámite ya los coloca completos. |
+| HUS405985 | $482.400 | $412.500 | $69.900 | Lo mismo con el «Factor Rh anti D»: glosado dos veces, una sola línea en DGH. |
+
+Meter esa plata sería **aceptar más de lo que se objetó**, que DGH rechaza y que
+además estaría mal contabilizado. Lo que hay que mirar es al revés: **si a esas
+tres facturas les faltó cargar objeción.**
+
+**Y para que no se vuelva a descubrir a mano.** El bot ahora imprime solo el
+control que usted hizo con la barra de estado: declarado por el motor contra
+colocado en el trámite, factura por factura, y lista las que no cuadran. Avisa
+en vez de hacer fallar —hay descuadres legítimos— pero lo que sí hace fallar es
+lo contrario: que el trámite declare MÁS de lo que el motor reconoce.
+
+**8 pruebas nuevas** (40 en total): el caso de los cinco catéteres contra cuatro
+líneas, que el sobrante no pase del tope de cada renglón, que no se pase a otro
+servicio, que no caiga en un renglón que dice «NO SE ACEPTA», que la nota del
+reparto concuerde con el valor final, y que el cuadre avise la factura
+descuadrada sin hacer fallar la corrida.
+
+### 14-09-2026 (11) — Los valores aceptados estaban mal, y por dos razones
+
+**Lo que reclamó Yesid.** *«El que me entregó no trae bien los valores aceptados
+y demás.»* Y mandó el Excel que saca el sistema **con fecha de hoy**. Tenía
+razón, y el error era doble.
+
+**Primera razón: el Excel que usé estaba viejo.** Trabajé con el export del
+**02-09**, cuando el motor solo tenía **412 glosas decididas de 1.087**. El de
+hoy las tiene **todas**. Por eso a un montón de renglones les salía cero: no es
+que no se aceptara nada, es que ese día todavía no estaban trabajadas.
+
+**Segunda razón: estaba leyendo la columna equivocada.** El Excel del motor trae
+dos columnas de plata y yo leía la que no era:
+
+| Columna | Qué tiene |
+|---|---|
+| `VALOR ACEPTADO` (la que usaba) | **Repite** la cifra en cada renglón de un servicio cobrado varias veces, y **no está topada** |
+| `VALOR ACEPTADO QUE SE DECLARA` (la buena) | Viene **consolidada** en un solo renglón y **topada** en lo glosado |
+
+Con la columna vieja, los cuatro catéteres de $5.100 de una factura salían con
+$5.100 cada uno. Y en la **HUS413877** declaraba **$551.400 aceptados sobre una
+glosa de $162.300** — que era, de hecho, el aviso que yo mismo le había pasado
+ayer. No era un problema de la factura: era esa columna. Con la columna buena el
+aviso desaparece solo.
+
+**Cómo quedó el archivo** (`31078_RECEPCION_TRAMITE.xlsx`):
+
+| | Antes (mal) | Ahora |
+|---|---|---|
+| Renglones diligenciados | 2.109 | **2.109** (sin vacíos) |
+| Valor aceptado | $22.051.435 | **$26.053.361** |
+| RE9702 (se acepta todo) | 219 | **226** · $16.334.852 |
+| RE9801 (se acepta parte) | 38 | **42** · $9.718.509 |
+| RE9901 (no se acepta) | 1.852 | **1.841** |
+| Facturas que aceptan más de lo objetado | 1 (HUS413877) | **ninguna** |
+
+Son **$4.001.926 más** de lo aceptado que antes no aparecía.
+
+**De dónde salió cada respuesta ahora:** 985 de la respuesta radicada
+($25.580.361) · 1.099 de glosa total del FURIPS ($0) · 13 de reparto ($11.200) ·
+12 de cirugía bajo código SOAT ($461.800). Ya no queda ningún renglón en
+«sin reconocimiento»: el motor tiene decidida toda la parte que se responde
+servicio por servicio.
+
+**Una cosa más, para que no vuelva a pasar.** El export del motor es **una
+foto**: hay que sacarlo **el mismo día** que se arma el trámite. Si se saca con
+la mitad de las glosas sin decidir, la mitad del trámite sale en cero. Quedó
+escrito en la guía del bot, en letra grande.
+
+**Queda sin colocar $3.234.300** de lo que el motor declara aceptado. No es un
+error: pasa cuando la ADRES glosa el mismo servicio dos veces con causales
+distintas y en DGH hay una sola línea donde descontar. La grande es la
+**HUS407666** ($2.712.800, el «Abdomen total»).
+
+### 14-09-2026 (2) — «Tantísimos servicios vacíos»: el motor comparaba mal los nombres
+
+Usted reclamó que en el lote de SALUD TOTAL del 9 de septiembre quedaron
+**37 servicios sin código** y muchos en confianza baja. Tenía razón, y el
+problema no era del archivo de la entidad: era del motor.
+
+**Qué pasaba.** SALUD TOTAL manda el nombre reglamentario completo del
+medicamento y el DGH tiene el nombre corto del hospital:
+
+| Lo que manda SALUD TOTAL | Lo que tiene el DGH |
+|---|---|
+| CEFTRIAXONA (SAL SODICA) POLVO PARA RECONSTITUIR A SOL. INY. 1 G | CEFTRIAXONA AMP X 1 GR |
+| METOCLOPRAMIDA SOLUCION INYECTABLE 10 MG/2 ML | METOCLOPRAMIDA AMP X 10MG/2ML |
+| SONDA FOLLEY 2 VIAS # 18 | SONDA FOLEY DOS VIAS NO. 18 FR |
+
+El motor comparaba los dos textos enteros, letra por letra, y el parecido se
+hundía por todas las palabras que la entidad agrega de más. Y había algo peor:
+palabras como **SOLUCIÓN** o **INYECTABLE** pesaban lo mismo que el nombre del
+medicamento, así que **CLINDAMICINA se le parecía más a MIDAZOLAM que a
+CLINDAMICINA** (las dos decían «SOLUCIÓN INYECTABLE»).
+
+**Qué se arregló.** Ahora el motor mide las **palabras propias**: las que
+dentro de ESA factura no usa ningún otro servicio. «CEFTRIAXONA» aparece en un
+solo renglón de la factura y por eso identifica; «SOLUCIÓN» aparece en veinte y
+no identifica nada. También aguanta que esté mal escrito (FOLLEY/FOLEY,
+HUMIDIFICADOR/HUMIFICADOR) y que la entidad diga «2 VIAS» donde el DGH dice
+«DOS VIAS».
+
+**Las cuatro reglas del archivo NO se tocaron.** Sigue prohibido inventar
+códigos, `CTNCENCOS` sigue vacía, van todos los renglones y en empate se sigue
+dejando la celda vacía. Lo único que cambió es que el motor ahora RECONOCE
+servicios que antes se le escapaban.
+
+**Resultado en el lote de SALUD TOTAL:**
+
+| | Antes | Ahora |
+|---|---|---|
+| Servicios sin código | 37 | **5** |
+| Confianza ALTA | 96 | **179** |
+| Renglones en REVISAR | 88 | **31** |
+
+**Ojo con esto:** el archivo que se había entregado tenía **5 códigos MAL
+puestos**, y quedaron corregidos:
+
+| Servicio | Decía (mal) | Ahora |
+|---|---|---|
+| JERINGA DESECHABLE 5ML | CATETER INTRAVENOSO 18 | FMQ0177-4 |
+| EQUIPO MACROGOTEO | CATETER INTRAVENOSO 18 | FMQ0164 |
+| JERINGA DESECHABLE 20ML | la de 10 ML | FMQ0179-2 |
+| RADIOGRAFIA DE TORAX | PORTÁTILES RADIOGRAFÍA Y ECOGRAFÍA | 871121 |
+| EXTENSIÓN DE ANESTESIA | EXTENSIÓN SECUNDARIA CANAL B | FMQ0163-1 |
+
+**Los otros lotes también mejoraron, y ninguno empeoró.** Se volvieron a correr
+los cinco lotes ya entregados y se compararon renglón por renglón: **ninguna
+celda que ya tenía código quedó vacía**.
+
+| Lote | Vacías antes | Vacías ahora |
+|---|---|---|
+| DISPENSARIO 7-sep | 1 | **0** |
+| MUTUAL 7-sep | 0 | 0 |
+| MUTUAL 8-sep | 4 | **2** |
+| CAPITAL SALUD 9-sep | 2 | 2 |
+| SALUD TOTAL 9-sep | 37 | **5** |
+
+**De paso quedó 8 veces más rápido.** El lote de SALUD TOTAL tardaba
+**42 segundos** y ahora tarda **5**: se dejó de comparar la misma objeción
+contra los mil renglones de la factura cuando no comparte ni una palabra con
+casi ninguno.
+
+**Lo que sigue quedando vacío, y por qué no se llena.** Son 9 celdas en total y
+NO se llenaron porque sería adivinar:
+
+| Cuántas | Caso | Por qué |
+|---|---|---|
+| 3 | CLORURO DE SODIO 0.9 % 500 ML (SALUD TOTAL) | El DGH lo llama **SOLUCIÓN SALINA NORMAL**: es lo mismo, pero no comparten ni una palabra |
+| 3 | PARACETAMOL (CAPITAL ×2, MUTUAL ×1) | El DGH lo llama **ACETAMINOFÉN**: mismo medicamento, otro nombre |
+| 1 | TORNILLO DE ANCLAJE SUTURETAK 2.4 MM ($3.981.912) | En esa factura hay **dos tornillos** que se le parecen igual |
+| 1 | EQ VOLUMETRICO ADMT SLN BURETA | Viene todo abreviado |
+| 1 | MUTUAL HUS0000544255 $121.800 | Ese renglón **no está** en el export del DGH |
+
+**Novedad útil:** cuando una celda queda vacía, la hoja REVISAR ahora dice
+**contra qué renglón compararla** (por ejemplo «lo más parecido: FMQ0535 EQUIPO
+DE ADMINISTRACIÓN VOLUMÉTRICA… BURETROL» o «empatan FMO00223 y FMO01332»), para
+completarla en un minuto sabiendo qué se está escogiendo. Cuando el motor no
+tiene ninguna pista confiable, no inventa una: deja la casilla en blanco.
+
+**Queda para decidir:** seis de esas nueve celdas son el mismo problema — el
+mismo medicamento con dos nombres (CLORURO DE SODIO/SOLUCIÓN SALINA,
+PARACETAMOL/ACETAMINOFÉN). Se puede hacer un archivito de equivalencias que
+**usted** llene (nombre de la entidad → nombre del hospital) para que el motor
+las resuelva solo de aquí en adelante. **No se hizo por cuenta propia**: esa
+lista es información del hospital, no algo que Claude deba inventar. Diga si la
+quiere y se arma.
+### 14-09-2026 (10) — El trámite del RADICADO 31078 en DGH quedó diligenciado completo: 2.109 de 2.109
+
+**Lo que reclamó Yesid.** La entrega anterior dejaba renglones en blanco:
+113 sin respuesta y 261 sin observación. Su palabra fue clara: *«no me sirven
+datos vacíos, todo debe ir diligenciado según lo que se trabajó sin saltarse
+nada»*. Tenía razón: un renglón sin las cuatro columnas hace que DGH rechace el
+cargue y esa glosa se queda sin responder.
+
+**Qué se hizo.** Se cambió la fuente. Antes se cruzaba solo contra los 81 PDF
+radicados (965 respuestas) y por eso faltaba con qué responder. Ahora se cruza
+además contra **el Excel que exporta el propio motor** (pantalla *Glosas ADRES →
+Exportar Excel* del paquete 31078), que trae la respuesta **renglón por renglón
+con su servicio**. Con las dos fuentes juntas ya no queda ninguna celda vacía.
+
+**El archivo que se entrega:** `31078_RECEPCION_TRAMITE.xlsx`.
+
+| | |
+|---|---|
+| Renglones diligenciados | **2.109 de 2.109 (100 %)** |
+| Celdas vacías | **0** |
+| Fecha de cargue | 14/09/2026 |
+| Valor objetado | $297.117.244 |
+| Valor aceptado | **$22.051.435** |
+| RE9901 (no se acepta nada) | 1.852 renglones |
+| RE9702 (se acepta todo) | 219 renglones · $15.273.226 |
+| RE9801 (se acepta una parte) | 38 renglones · $6.778.209 |
+
+**De dónde salió la respuesta de cada renglón** (y esto es lo importante: no se
+inventó ninguna, cada una dice de dónde viene):
+
+| De dónde | Renglones | Aceptado |
+|---|---|---|
+| Respuesta radicada ante el ADRES | 920 | $21.579.235 |
+| Glosa total del FURIPS (causales 2102/2103/2010/3122) | 1.099 | $0 |
+| Reparto de una misma glosa en varios renglones | 47 | $11.200 |
+| Cirugía objetada bajo el código SOAT | 12 | $461.000 |
+| Sin reconocimiento en la respuesta radicada | 31 | $0 |
+
+**Por qué 1.099 renglones van en cero y eso NO es dejarlos vacíos.** En 10
+facturas el ADRES no glosó servicio por servicio: glosó **la reclamación
+completa por el formulario FURIPS** (causales 2102, 2103, 2010 y 3122). Esas
+facturas son HUS406456, HUS406911, HUS407525, HUS408043, HUS408762, HUS410476,
+HUS410924, HUS411355, HUS414002 y HUS414157, y entre las diez suman 1.275
+renglones en DGH. Se revisaron **los 81 PDF radicados y el detalle completo del
+motor**: sobre esas causales no hay ni un peso reconocido. Así que el renglón
+queda en RE9901 con valor aceptado 0 y **la observación lo dice con todas sus
+letras**: que el ADRES glosó el formulario entero, que la respuesta radicada no
+reconoce valor sobre ese servicio y que el hospital sostiene el cobro.
+
+**El enredo que había que resolver.** DGH y el ADRES no llaman igual a los
+servicios: DGH dice `FMQ0114` y el ADRES `2016DM-0000215-R2`, para el mismo
+catéter. Y encima una sola glosa del ADRES puede venir partida en varios
+renglones de la cuenta por cobrar. Lo único que sí viaja igual es **el texto de
+la glosa**: cuando el auditor objetó en DGH, pegó en «Observaciones» la causal y
+la anotación tal como las escribió el ADRES. Ese texto es la huella con la que
+se amarró cada renglón.
+
+**Dos avisos para el área, con nombre propio:**
+
+1. **HUS413877.** La respuesta radicada acepta $1.908.800, pero en DGH esa
+   factura solo tiene objetados $1.519.700: hay **$389.100 aceptados que no
+   tienen dónde descontarse**. Hay que revisar si falta cargar objeción o si la
+   aceptación quedó de más.
+2. **$6.399.000 de aceptaciones no cupieron en ningún renglón** (18 respuestas).
+   Pasa cuando el ADRES glosa el mismo servicio dos veces con causales distintas
+   (por ejemplo «Abdomen total» por 3209 y por 4308) y DGH tiene una sola línea:
+   la plata se acepta **una sola vez**, que es lo correcto. Las más grandes están
+   en HUS407666 ($3.443.900) y HUS408284 ($1.976.700).
+
+**Lo que quedó en el repositorio** (para no volver a hacerlo a mano):
+
+- `tools/respuesta_tramites_dgh_adres.py` — el bot que llena las cuatro columnas
+  del trámite de DGH para el ciclo ADRES/FURIPS. Es el hermano del que ya existía
+  para COOSALUD (`respuesta_tramites_dgh.py`), y **no se deben mezclar**.
+- `tools/leer_evidencias_adres.py` — lee de vuelta los PDF `RTA_ADRES_HUS*.pdf`
+  que arma el motor, para saber qué se firmó y se radicó.
+- `tools/RESPUESTA TRAMITES DGH ADRES.cmd` — el bot de doble clic para Windows.
+- `tools/README_respuesta_tramites_dgh_adres.md` — la guía.
+- `tests/test_tools/test_respuesta_tramites_dgh_adres.py` — 28 pruebas: que no
+  queden vacíos, que una aceptación no se pague dos veces, que nadie acepte más
+  de lo que objetó, la factura en cero, el trámite vacío, la fecha al revés, y
+  que el archivo no salga «[Reparado]».
+
+**Por qué el archivo no dice «[Reparado]».** El export de DGH trae por dentro
+una marca (`mc:Ignorable`) y su tabla de textos. Al guardarlo con las librerías
+normales de Excel se pierden las dos cosas y Excel lo abre reparado y en blanco.
+Por eso el bot reescribe **solo la hoja, como texto, por dentro del archivo**.
+Eso también garantiza lo otro que se verificó: **las columnas A hasta AH quedaron
+intactas, ni un byte movido**.
+
+### 14-09-2026 — SALUD TOTAL cambió sus encabezados, y una factura glosada al 100 %
+
+**El botón no reconoció el archivo de SALUD TOTAL.** No era entidad nueva —ya
+estaba en la pantalla desde el 8 de septiembre—: **la entidad le cambió el
+nombre a tres columnas** y la pantalla dejó de identificarla.
+
+| Antes | Ahora |
+|---|---|
+| `NumeroFac_` | `FACTURA` |
+| `ValorGlosaTotalxServ` | `VALOR GLOSA` |
+| `CodMotvGlosaEspc` | `CODIGO` |
+
+De las cuatro señas con que la pantalla la reconocía, tres desaparecieron.
+Ahora acepta los dos juegos de nombres, así que los lotes viejos y los nuevos
+entran igual. Se comprobó que cada archivo sigue yéndose a su entidad: SALUD
+TOTAL, CAPITAL, MUTUAL (en sus dos formatos), Dispensario, SANITAS y
+FAMISANAR, las siete correctas. **Es la segunda entidad que hace esto en una
+semana** —MUTUAL lo hizo el 8 de septiembre— así que conviene contar con que
+va a volver a pasar.
+
+**El lote del 9 de septiembre.** 268 objeciones de 6 facturas por
+**$144.654.628**, el lote más grande hasta ahora. Ninguna factura se glosa por
+encima del saldo. Cruzaron 180 con confianza alta o media; **88 quedaron para
+revisar** ($23.797.045) y 37 sin código de servicio, para llenar a mano.
+
+**LA ANOMALÍA: le están glosando una factura completa.** La
+**HUS0000541476** sale glosada por **$109.256.570, el 100 % de lo facturado**.
+Son 150 renglones y **144 llevan el mismo código `SO3601` con la misma
+observación**: *«sin tope soat tiene prefacturas — Factura proveniente de
+accidente de tránsito…»*. Eso no es una glosa servicio por servicio: es SALUD
+TOTAL diciendo que la cuenta entera es del SOAT y no de ella. Son
+**$105.767.870 de un solo concepto** y el 75 % de todo el lote. La defensa es
+una sola, de cobertura, no 144 defensas distintas.
+
+**Por qué este lote cruzó menos (67 % contra el 96 % de costumbre).** No es
+falla del motor: **SALUD TOTAL manda el nombre regulatorio completo del
+medicamento y el DGH tiene el nombre corto del hospital** — «OMEPRAZOL POLVO
+LIOFILIZADO PARA RECONSTITUIR A SOLUCIÓN…» contra «OMEPRAZOL AMP X 40 MG»,
+«ALIMENTO COMPLETO Y BALANCEADO SABOR VAINILLA» contra «ENSURE CLINICAL
+BOTELLA X 220 ml». Como esta entidad no manda código de servicio, el motor
+sólo tiene el nombre y el valor para comparar: en los de confianza baja sí
+encontró el renglón (casi siempre por el valor) pero dejó la alerta, y en los
+37 sin cruce prefirió la celda vacía antes que adivinar.
+
 
 ### 14-09-2026 (9) — De dónde salían los 30 veredictos invisibles
 
@@ -15022,9 +15676,148 @@ verificado no se proclama cifra** — se cita que el codigo esta pactado y se
 remite la fila, sin valor; la cifra solo aparece cuando coincide con el
 valor leido del PDF o con el objetado.
 
+### 14-09-2026 — La página oficial del SIIFA: normativa, módulos y mesa de ayuda
+
+El auditor trajo la página oficial del Ministerio («Sistema Integral de
+Información Financiera y Asistencial»). Quedó registrado en
+`docs/CONTEXTO_SIIFA.md` lo que nos faltaba:
+
+- **La normativa propia del sistema:** Decreto 228 de 2025 y Resolución 1962
+  de 2025 (antes solo citábamos la Res. 2284/2023, que sigue rigiendo los
+  plazos del trámite de glosas).
+- **El SIIFA tiene 4 módulos, no 3:** el de **Seguimiento a pagos** es aparte
+  del de facturas. Todavía no lo usamos — es el paso natural que sigue:
+  verificar que lo que la EPS levanta de verdad se pague.
+- **La mesa de ayuda oficial:** soporte.siifa@minsalud.gov.co, Bogotá
+  601 330 5043, resto del país 018000960020. Es la vía para preguntar por la
+  **puerta de subsanación de devoluciones**, que sigue sin confirmarse y
+  mantiene en trámite manual las 4 devoluciones ratificadas del HUS.
+- **Hay manuales oficiales frescos del Módulo 3** (funcional e
+  interoperabilidad v1.0.2 del 14-08-2026, API v1.0.6): se le pidió al
+  auditor descargar el de interoperabilidad para buscar ahí esa puerta.
+
+### 14-09-2026 (segunda parte) — El manual oficial cerró la pregunta de las devoluciones
+
+El auditor descargó el **Manual de Interoperabilidad del Módulo 3 v1.0.2** y
+la **especificación completa de la API v1.0.6**. Se leyeron enteros y
+respondieron la pregunta que llevaba un mes abierta:
+
+**La subsanación de DEVOLUCIONES NO EXISTE.** De las 46 rutas de la API,
+ninguna es «responder la reiteración de una devolución». El art. 6 de la
+Res. 2284/2023 (citado completo en el manual) termina el trámite así: la EPS
+formula UNA única vez (5 días hábiles), el prestador responde (5 días; el
+silencio es aceptación tácita y nota crédito) y la EPS acepta o reitera
+(5 días; **si calla, la devolución se entiende injustificada**). Después de
+la reiteración no hay más trámite en SIIFA: sigue **refacturar, nota crédito
+o conciliación**, por fuera.
+
+**Lo que eso cambia para nosotros:**
+
+- **Las 4 devoluciones ratificadas de SANITAS del HUS ($14.049.088) NO
+  estaban vencidas de una etapa: esa etapa no existe.** Un mes creyendo que
+  había un trámite manual urgente en el portal — no lo hay. Lo que procede
+  es operativo: son DE5601 (soportes no radicados a tiempo), así que el
+  camino es refacturar y volver a radicar con soportes, o llevarlas a
+  conciliación.
+- **El semáforo se corrigió** (`siifa_estado_tramite.py`): la devolución
+  reiterada tiene ahora su propia etapa «sin más trámite en SIIFA», sin el
+  reloj falso de 7 días; las devoluciones corren con sus plazos reales
+  (5/5/5 hábiles, no 15/10); y cuando la EPS deja vencer su plazo sin
+  decidir, el informe dice «la devolución se entiende INJUSTIFICADA
+  (art. 6.3)» — eso es una victoria, no una mora cualquiera.
+- **El armador de subsanación** ya no dice «puerta sin confirmar»: dice que
+  no existe, con la cita del manual.
+
+**Dos hallazgos más del manual:** (1) las aseguradoras **SOAT** y los planes
+voluntarios usan OTRA familia de rutas (`SeguimientoFacturaObjecion`, con
+hilo de mensajes e historial) — pendiente sondear en solo-lectura si
+nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
+(2) el **módulo 4 de pagos** ya tiene rutas en la misma API
+(`SeguimientoFacturaPago`), la base para verificar que lo levantado se pague.
+
 ---
 
 ## 3) PENDIENTE
+
+### Lote COOSALUD del 15-09 (504 facturas) — listo para subir
+- **Subir `OBJECIONES LOTE 01.xlsx` y `OBJECIONES LOTE 02.xlsx` por separado**
+  (el portal no recibe más de 300 facturas por archivo). Antes, el piloto de
+  costumbre: **una sola factura** primero, ver que quede bien radicada.
+- **Objetar a mano la HUS550811** (3 servicios): no está en la base de DGH, así
+  que quedó fuera del archivo y hay que cargarla directo en el portal.
+- **Revisar antes de subir** el archivo `REVISAR` y la hoja `NO_CRUZADOS` de
+  cada lote, y la hoja `VALOR_AJUSTADO` (50 objeciones capadas, 65 por copago).
+- **Si DGH devuelve errores de valor**, mirar primero las 55 facturas con
+  copago — las más grandes: HUS548102, HUS554789, HUS555241.
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
+  quede bien radicada, y solo entonces subir las 81.
+- **Decidir la HUS413877.** En DGH tiene $1.519.700 objetados en toda la factura
+  y el hospital le declaró $1.908.800 a la ADRES. El trámite ya la deja aceptada
+  al tope. Los $389.100 que sobran vienen del servicio **21709 (Columna
+  cervical)**: glosado $162.300 y aceptado $551.400 al homologar la ayuda
+  diagnóstica. Hay que decidir si faltó objeción o si la aceptación quedó de más.
+- **Decidir las glosas del formulario FURIPS.** Las causales 2102 y 2103 de las
+  10 facturas de glosa total siguen sin decidir por el gestor.
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **CARGAR EN DGH LA OBJECIÓN QUE FALTA** — es lo único que separa al trámite de
+  cuadrar al 100 %:
+  · **HUS407666**, servicio **21715 (Abdomen total)**: faltan **$751.900**.
+  · **HUS413877**, servicio **21709 (Columna cervical)**: faltan **$389.100**.
+  · **HUS405985**, servicio **19399 (Factor Rh anti D)**: faltan **$69.900**.
+  Cargadas esas tres, se vuelve a correr el bot y las 81 facturas cuadran.
+- **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
+  UNA sola factura, ver que quede bien radicada, y solo entonces subir las 81.
+- **Decidir las glosas del formulario FURIPS.** Las causales 2102 y 2103 de las
+  10 facturas de glosa total siguen **sin decidir** por el gestor. Hoy el trámite
+  va en RE9901 con la observación que explica que no hay reconocimiento.
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
+  UNA sola factura del archivo `31078_RECEPCION_TRAMITE.xlsx`, ver que quede
+  bien radicada, y solo entonces subir las 81.
+- **Revisar si a estas tres facturas les faltó cargar objeción.** El hospital
+  acepta plata que en DGH no tiene dónde descontarse: **HUS407666** ($751.900),
+  **HUS413877** ($389.100) y **HUS405985** ($69.900). En las tres, los renglones
+  de ese servicio ya están llenos hasta lo objetado.
+- **Decidir las glosas del formulario FURIPS.** Las causales 2102 y 2103 de las
+  10 facturas de glosa total siguen **sin decidir** por el gestor. Hoy el trámite
+  va en RE9901 con la observación que explica que no hay reconocimiento. Si el
+  área decide aceptar algo, hay que volver a correr el bot y volver a subir.
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
+  UNA sola factura del archivo `31078_RECEPCION_TRAMITE.xlsx`, ver que quede
+  bien radicada, y solo entonces subir las 81.
+- **Los $3.234.300 que no cupieron.** Son aceptaciones del mismo servicio glosado
+  dos veces con causales distintas, y en DGH hay una sola línea donde
+  descontarlas. Revisar si falta cargar objeción (la grande: HUS407666,
+  $2.712.800).
+- **Decidir las glosas del formulario FURIPS.** Las causales 2102 y 2103 de las
+  10 facturas de glosa total siguen **sin decidir** por el gestor. Hoy el trámite
+  va en RE9901 con la observación que explica que no hay reconocimiento. Si el
+  área decide aceptar algo, hay que volver a correr el bot y volver a subir.
+- **~~Revisar HUS413877~~ — NO ERA DE LA FACTURA.** El aviso de ayer («acepta
+  $389.100 más de lo objetado») venía de leer la columna equivocada del Excel del
+  motor. Con la columna correcta no hay ninguna factura en esa situación.
+
+### Trámite del RADICADO 31078 en DGH (14-09)
+- **Piloto de una factura antes del cargue masivo.** Subir a DGH la respuesta de
+  UNA sola factura del archivo `31078_RECEPCION_TRAMITE.xlsx`, ver que quede
+  bien radicada, y solo entonces subir las 81.
+- **Revisar HUS413877.** La respuesta acepta $389.100 más de lo que esa factura
+  tiene objetado en DGH. Decidir si falta cargar objeción o si la aceptación
+  quedó de más.
+- **Decidir las glosas del formulario FURIPS.** En el motor, las causales 2102 y
+  2103 de las 10 facturas de glosa total siguen **sin decidir** por el gestor.
+  Hoy el trámite va en RE9901 con la observación que explica que no hay
+  reconocimiento. Si el área decide aceptar algo de esas glosas, hay que volver a
+  correr el bot y volver a subir.
+- **Los $6.399.000 que no cupieron.** Son aceptaciones del mismo servicio glosado
+  dos veces con causales distintas. Revisar factura por factura si en DGH falta
+  una línea donde descontarlas (las grandes: HUS407666 y HUS408284).
 
 ### Seguridad del motor — tres decisiones que son suyas (11-09, al día 14-09)
 
@@ -16206,6 +16999,27 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 
 ## 4) PARA MAÑANA
 
+### Trámite del RADICADO 31078 — lo primero
+1. **Abrir `31078_RECEPCION_TRAMITE.xlsx`** y mirar las columnas **AI a AL**:
+   ninguna puede estar vacía (ya se verificó, pero la revisión es del área).
+2. **Piloto de UNA factura** en DGH. Si queda bien radicada, subir el resto.
+3. **Si DGH devuelve algún error de cargue**, pegar la pantalla del error en el
+   chat: el bot se ajusta y se vuelve a generar el archivo, no se corrige a mano.
+4. Para el siguiente paquete: **primero** exportar el Excel del motor (*Glosas
+   ADRES → Exportar Excel*) **ese mismo día**, y después doble clic en
+   **`tools\RESPUESTA TRAMITES DGH ADRES.cmd`**, arrastrando el export de DGH,
+   ese Excel y la carpeta de PDF.
+
+### Trámite del RADICADO 31078 — lo primero
+1. **Abrir `31078_RECEPCION_TRAMITE.xlsx`** y mirar las columnas **AI a AL**:
+   ninguna puede estar vacía (ya se verificó, pero la revisión es del área).
+2. **Piloto de UNA factura** en DGH. Si queda bien radicada, subir el resto.
+3. **Si DGH devuelve algún error de cargue**, pegar la pantalla del error en el
+   chat: el bot se ajusta y se vuelve a generar el archivo, no se corrige a mano.
+4. Para el siguiente paquete ya no hay que pedir nada especial: doble clic en
+   **`tools\RESPUESTA TRAMITES DGH ADRES.cmd`**, arrastrar el export de DGH, el
+   Excel del motor y la carpeta de PDF, y sale el archivo listo.
+
 **COOSALUD 07-09 — ya solo faltan las doctoras.** Repartir las 36 facturas de
 calidad ($206.642.528) y llenar la columna del médico, que el archivo de
 COOSALUD no trae. **Vence el 14/09.** Todo lo demás de ese paquete ya está
@@ -16579,9 +17393,11 @@ solo renglón, dígalo y se hace.
   sale al final del dictamen, con la factura ya puesta. Si lo echa de menos,
   dígalo y se devuelve.
 
-**SIIFA (actualizado 31-08):** (a) las **4 devoluciones ratificadas de
-SANITAS del HUS ($14.049.088)** siguen pendientes de trámite MANUAL en el
-portal — vencidas, es lo más urgente; (b) definir el código de las **847
+**SIIFA (actualizado 14-09):** (a) las **4 devoluciones ratificadas de
+SANITAS del HUS ($14.049.088)**: confirmado con el manual oficial que NO
+existe subsanación de devoluciones — el trámite en SIIFA terminó; lo que
+procede es refacturar/re-radicar con soportes (DE5601) o conciliar, por
+fuera de la plataforma; (b) definir el código de las **847
 devoluciones de SANITAS en Socorro ($7,9 millones)** (RE9601 injustificada /
 RE9501 fuera de términos / RE9701 aceptar) y cargarlas; (c) responder lo
 del HUS al corte 24-08 (la glosa SOAT HUS538952 vencida y las ~9 nuevas) y
@@ -16870,7 +17686,10 @@ del otro (normal) o si son dos motores independientes (el problema del
 
 ## 5) Datos fijos que siempre se necesitan
 
-- **Carpeta de trabajo en Windows:** `C:\temp-notas` (ahí vive el repo).
+- **Carpeta de trabajo en Windows:** `C:\motor-glosas\repo` (ahí vive el repo).
+  *(Desde el 15-09-2026. Antes era `C:\temp-notas`, que quedó vacía — si una
+  guía vieja todavía dice `cd C:\temp-notas`, es esta carpeta la buena. Al
+  lado están `C:\motor-glosas\copias` y `C:\motor-glosas\rescate`.)*
 - **Credenciales:** siempre en variables de entorno (`COOSALUD_USER`,
   `COOSALUD_PASSWORD`). Nunca escritas en archivos ni en comandos.
 - **Índice de soportes:** `D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt`.

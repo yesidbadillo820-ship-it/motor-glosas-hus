@@ -28,12 +28,13 @@ USO:
     py responder_glosas_siifa.py --excel "D:\\...\\SUBSANACION.xlsx" ^
         --accion reiteracion-respuesta --piloto 1 --reporte "piloto_sub.csv"
 
-OJO CON LAS DEVOLUCIONES REITERADAS. La subsanación por API está confirmada
-sólo para GLOSAS (`PUT /api/SeguimientoFacturaGlosa/ReiteracionRespuesta`).
-Para una DEVOLUCIÓN reiterada no se conoce la puerta, y mandarla por la de
-glosas escribiría sobre otro registro. Por eso salen en una hoja aparte,
-marcadas, y el bot de cargue las bloquea. Para saber si esa puerta existe:
-`py siifa_sondear_endpoints.py` (sólo consulta, no escribe nada).
+OJO CON LAS DEVOLUCIONES REITERADAS. La subsanación existe sólo para GLOSAS
+(`PUT /api/SeguimientoFacturaGlosa/ReiteracionRespuesta`). Para las
+DEVOLUCIONES quedó CONFIRMADO con el Manual de Interoperabilidad del Módulo 3
+v1.0.2 y la API v1.0.6 (14-09-2026) que la puerta NO EXISTE: el art. 6 de la
+Res. 2284/2023 termina el trámite en la reiteración de la EPS, y lo que sigue
+—refacturar, nota crédito o conciliación— va por fuera de SIIFA. Por eso
+salen en una hoja aparte, marcadas, y el bot de cargue las bloquea.
 
 INSTALACIÓN (una vez):
     py -m pip install openpyxl
@@ -50,7 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _dinero import a_entero  # noqa: E402
 import siifa_perfiles as perfiles  # noqa: E402
-from siifa_estado_tramite import POR_SUBSANAR, clasificar  # noqa: E402
+from siifa_estado_tramite import DEV_REITERADA, POR_SUBSANAR, clasificar  # noqa: E402
 from siifa_redactar_respuestas import LIMITE_OBSERVACION, argumento_para  # noqa: E402
 
 # El mismo código con el que se respondió que no se acepta la glosa. La
@@ -215,7 +216,7 @@ def armar(
         )
     glosas, devoluciones = [], []
     for f in filas:
-        if clasificar(f) != POR_SUBSANAR:
+        if clasificar(f) not in (POR_SUBSANAR, DEV_REITERADA):
             continue
         fila = {
             "ID_SEGUIMIENTO_FACTURA_GLOSA": f.get("id_seguimiento_factura_glosa", ""),
@@ -233,8 +234,11 @@ def armar(
             fila["CODIGO_RESPUESTA"] = ""
             fila["OBSERVACION_RESPUESTA"] = ""
             fila["REVISAR"] = (
-                "DEVOLUCIÓN REITERADA: la puerta de subsanación de devoluciones no está "
-                "confirmada. NO cargar por la de glosas. Sondear primero."
+                "DEVOLUCIÓN REITERADA: NO cargar. La API de SIIFA no tiene "
+                "subsanación de devoluciones (Manual de Interoperabilidad del "
+                "Módulo 3 v1.0.2 y API v1.0.6) y el art. 6 de la Res. 2284/2023 "
+                "termina ahí el trámite: sigue refacturar, nota crédito o "
+                "conciliación, por fuera de SIIFA."
             )
             devoluciones.append(fila)
         elif texto_fijo:
@@ -365,9 +369,9 @@ def main() -> None:
         )
         print(f"  Devoluciones reiteradas     : {len(devoluciones):>4}   {_pesos(valor_dev)}")
         print()
-        print("  Las devoluciones NO se cargan: su puerta de subsanación no está")
-        print("  confirmada y mandarlas por la de glosas escribiría sobre otro")
-        print("  registro. Quedan en la hoja DEVOLUCIONES_NO_CARGAR.")
+        print("  Las devoluciones NO se cargan: la API no tiene subsanación de")
+        print("  devoluciones (confirmado en el manual oficial). Su trámite sigue")
+        print("  por fuera de SIIFA. Quedan en la hoja DEVOLUCIONES_NO_CARGAR.")
     print()
     print(f"  Archivo: {salida}")
     print()

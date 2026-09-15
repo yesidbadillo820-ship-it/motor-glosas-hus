@@ -23,6 +23,7 @@ que la lógica del cruce no se duplique y se separe entre bots.
 from __future__ import annotations
 
 import difflib
+import math
 import re
 import unicodedata
 from collections import defaultdict
@@ -66,6 +67,22 @@ VACIAS_DESC = frozenset(
     }
 )  # fmt: skip
 
+# Palabras de PRESENTACIÓN: dicen CÓMO viene el medicamento o el insumo
+# (la forma, el envase, la unidad de medida), nunca QUÉ es. Casi todos los
+# renglones de una factura las comparten, así que si pesaran igual que el
+# principio activo, 'CLINDAMICINA ... SOLUCION INYECTABLE' se cruzaría con
+# 'MIDAZOLAM ... SOLUCION INYECTABLE' sólo por esas dos palabras.
+PRESENTACION_DESC = frozenset(
+    """
+    SOLUCION SOLUCIONES SLN SOL INYECTABLE INY INYECCION INYECTABLES
+    AMPOLLA AMPOLLAS AMP TABLETA TABLETAS TAB CAPSULA CAPSULAS CAP
+    COMPRIMIDO GRAGEA POLVO LIOFILIZADO SUSPENSION JARABE CREMA UNGUENTO
+    GEL GOTAS OVULO SUPOSITORIO PARCHE INFUSION PERFUSION VIAL FRASCO FCO
+    BOLSA BOLSAS SOBRE SACHET UNIDAD UNIDADES RECONSTITUIR ESTERIL
+    MG ML L G GR GRS KG MCG UG UI MEQ MMOL CC MT MTS CM MM FR FRENCH NO NUM
+    """.split()
+)
+
 _RE_NO_ALFA = re.compile(r"[^A-Z0-9 ]+")
 _RE_NUM_LETRA = re.compile(r"(?<=\d)(?=[A-Z])")
 _RE_LETRA_NUM = re.compile(r"(?<=[A-Z])(?=\d)")
@@ -95,12 +112,29 @@ def palabras_desc(desc: str) -> set[str]:
     return {w for w in t.split() if w and w not in VACIAS_DESC}
 
 
+# El mismo par de nombres se compara una y otra vez (una objeción contra los
+# mil renglones de la factura, y la misma objeción en varias facturas).
+_CACHE_PARECIDO: dict[tuple[str, str], float] = {}
+
+
 def parecido_desc(a: str, b: str) -> float:
     """0..1 — parecido entre dos nombres de servicio ya normalizados."""
     if not a or not b:
         return 0.0
     if a == b:
         return 1.0
+    clave = (a, b) if a <= b else (b, a)
+    guardado = _CACHE_PARECIDO.get(clave)
+    if guardado is not None:
+        return guardado
+    r = _parecido_desc(a, b)
+    if len(_CACHE_PARECIDO) > 200_000:
+        _CACHE_PARECIDO.clear()
+    _CACHE_PARECIDO[clave] = r
+    return r
+
+
+def _parecido_desc(a: str, b: str) -> float:
     ratio = difflib.SequenceMatcher(None, a, b).ratio()
     if a in b or b in a:
         ratio = max(ratio, 0.90)
@@ -121,6 +155,128 @@ def parecido_desc(a: str, b: str) -> float:
             cobertura = min(cobertura, 0.55)
         ratio = max(ratio, cobertura * 0.85)
     return ratio
+
+
+# ─── Cruce por las palabras PROPIAS del servicio ─────────────────────────────
+#
+# La entidad manda el nombre reglamentario completo ('CEFTRIAXONA (SAL SODICA)
+# POLVO PARA RECONSTITUIR A SOLUCION INYECTABLE 1 G') y el DGH el nombre corto
+# del hospital ('CEFTRIAXONA AMP X 1 GR'). Comparar letra a letra los dos
+# nombres no sirve: el parecido se hunde por las palabras que la entidad agrega
+# de más. Lo que sí identifica el servicio son sus palabras PROPIAS: las que
+# dentro de ESA factura casi ningún otro renglón usa. 'CEFTRIAXONA' aparece en
+# un solo servicio de la factura; 'SOLUCION' aparece en veinte.
+
+
+def pesos_propios(lineas: list["LineaDgh"]) -> dict[str, float]:
+    """Cuánto identifica cada palabra DENTRO de esta factura.
+
+    Una palabra que usan muchos servicios de la factura no distingue nada y
+    pesa poco; la que usa uno solo pesa mucho. Las palabras de presentación
+    (SOLUCION, AMP, ML…) pesan cero: nunca dicen qué servicio es.
+    """
+    por_codigo: dict[str, set[str]] = {}
+    for linea in lineas:
+        propias = por_codigo.setdefault(linea.codigo, set())
+        for palabras in linea.palabras.values():
+            propias |= palabras
+    total = max(len(por_codigo), 1)
+    cuantos: dict[str, int] = {}
+    for palabras in por_codigo.values():
+        for w in palabras:
+            cuantos[w] = cuantos.get(w, 0) + 1
+    return {
+        w: 0.0 if w in PRESENTACION_DESC else math.log(1 + total / n) for w, n in cuantos.items()
+    }
+
+
+def _emparejar(ta: set[str], tb: set[str]) -> tuple[set[str], set[str]]:
+    """Palabras compartidas, aceptando de paso las variantes de escritura:
+    FOLLEY/FOLEY, HUMIDIFICADOR/HUMIFICADOR, FILTRO/FILTROS. Devuelve las
+    palabras emparejadas vistas desde cada lado."""
+    comunes = ta & tb
+    sueltas_a = [w for w in ta - comunes if len(w) >= 5 and not w.isdigit()]
+    sueltas_b = [w for w in tb - comunes if len(w) >= 5 and not w.isdigit()]
+    if not sueltas_a or not sueltas_b:
+        return comunes, comunes
+    lado_a, lado_b = set(comunes), set(comunes)
+    for wb in sueltas_b:
+        for wa in sueltas_a:
+            if _casi_igual(wa, wb):
+                lado_a.add(wa)
+                lado_b.add(wb)
+                break
+    return lado_a, lado_b
+
+
+# Las mismas palabras se comparan una y otra vez contra todos los renglones de
+# la factura: se guarda el resultado.
+_CACHE_CASI_IGUAL: dict[tuple[str, str], bool] = {}
+
+
+def _casi_igual(a: str, b: str) -> bool:
+    """La misma palabra escrita distinto (FOLLEY/FOLEY, FILTRO/FILTROS)."""
+    if abs(len(a) - len(b)) > 3 or a[0] != b[0]:
+        return False
+    clave = (a, b) if a <= b else (b, a)
+    r = _CACHE_CASI_IGUAL.get(clave)
+    if r is None:
+        if len(_CACHE_CASI_IGUAL) > 100_000:
+            _CACHE_CASI_IGUAL.clear()
+        r = difflib.SequenceMatcher(None, a, b).ratio() >= 0.86
+        _CACHE_CASI_IGUAL[clave] = r
+    return r
+
+
+def _masa(palabras: set[str], peso: dict[str, float]) -> float:
+    return sum(peso.get(w, 1.0) for w in palabras)
+
+
+def claves_busqueda(palabras: set[str]) -> set[str]:
+    """Por qué buscar un nombre: cada palabra y, si es larga, sus tres primeras
+    letras, para que FOLLEY alcance a FOLEY y FILTRO a FILTROS."""
+    claves = set(palabras)
+    claves |= {w[:3] for w in palabras if len(w) >= 5 and not w.isdigit()}
+    return claves
+
+
+def indice_palabras(lineas: list["LineaDgh"]) -> dict[str, list["LineaDgh"]]:
+    """Qué renglones de la factura puede nombrar cada palabra. Sirve para no
+    puntuar los mil renglones de una factura contra una objeción que no tiene
+    ni una palabra en común con casi ninguno."""
+    indice: dict[str, list[LineaDgh]] = defaultdict(list)
+    for linea in lineas:
+        propias = set()
+        for palabras in linea.palabras.values():
+            propias |= palabras
+        for clave in claves_busqueda(propias):
+            indice[clave].append(linea)
+    return dict(indice)
+
+
+def parecido_propio(ta: set[str], linea: "LineaDgh", peso: dict[str, float]) -> float:
+    """0..1 — qué tanto se identifican entre sí el nombre de la entidad y el de
+    esta línea del DGH, contando sólo lo que de verdad distingue.
+
+    Se mide en los dos sentidos y se combina (media armónica): la entidad tiene
+    que reconocer al DGH y el DGH a la entidad. Si sólo se midiera de un lado,
+    un nombre corto del DGH se 'cruzaría' con cualquier nombre largo que lo
+    contuviera."""
+    masa_a = _masa(ta, peso)
+    if masa_a <= 0:
+        return 0.0
+    mejor = 0.0
+    for tb in linea.palabras.values():
+        masa_b = _masa(tb, peso)
+        if masa_b <= 0:
+            continue
+        lado_a, lado_b = _emparejar(ta, tb)
+        ca = min(_masa(lado_a, peso) / masa_a, 1.0)
+        cb = min(_masa(lado_b, peso) / masa_b, 1.0)
+        if ca <= 0 or cb <= 0:
+            continue
+        mejor = max(mejor, 2 * ca * cb / (ca + cb))
+    return mejor
 
 
 def variantes_codigo(cod: object) -> set[str]:
@@ -188,6 +344,9 @@ class LineaDgh:
         "codigo",
         "descripcion",
         "descripciones",
+        "palabras",
+        "pesos",
+        "indice",
         "codigos",
         "centro_costo",
         "cantidad",
@@ -206,6 +365,9 @@ class LineaDgh:
         self.codigo = codigo or cups or cod_med
         self.descripcion = descripcion or desc_cups or nombre_med
         self.descripciones = {norm_desc(d) for d in (descripcion, desc_cups, nombre_med) if d}
+        self.palabras = {d: palabras_desc(d) for d in self.descripciones}
+        self.pesos: dict[str, float] | None = None
+        self.indice: dict[str, list[LineaDgh]] | None = None
         self.codigos: set[str] = set()
         for c in (codigo, cups, cod_med):
             self.codigos |= variantes_codigo(c)
@@ -275,7 +437,16 @@ def leer_servicios_dgh(ruta: Path, avisar=None) -> dict[str, list[LineaDgh]]:
                     valor=a_entero(dato(fila, "valor")),
                 )
             )
-        return dict(fuera)
+        servicios = dict(fuera)
+        # Los pesos de las palabras dependen de la factura entera, así que se
+        # calculan una vez acá y no una vez por cada objeción que se cruza.
+        for lineas in servicios.values():
+            peso = pesos_propios(lineas)
+            indice = indice_palabras(lineas)
+            for linea in lineas:
+                linea.pesos = peso
+                linea.indice = indice
+        return servicios
     finally:
         wb.close()
 
@@ -284,6 +455,16 @@ def leer_servicios_dgh(ruta: Path, avisar=None) -> dict[str, list[LineaDgh]]:
 
 TOLERANCIA_PESOS = 0.5
 PUNTAJE_MINIMO = 3.0
+# Cruce por palabras propias: hace falta identificación suficiente Y que
+# ningún otro servicio de la factura se le acerque (regla 6: en empate no
+# se adivina, la celda queda vacía).
+PROPIO_FUERTE = 0.55
+PROPIO_MINIMO = 0.30
+MARGEN_PROPIO_FUERTE = 0.12
+# Hasta dónde puede llegar el parecido del nombre cuando el valor de la
+# objeción identifica exacto a OTRO servicio de la factura.
+TOPE_NOMBRE_SIN_VALOR = 2.0
+MARGEN_PROPIO_MINIMO = 0.15
 UMBRAL_ALTA = 6.0
 UMBRAL_MEDIA = 4.5
 
@@ -296,14 +477,20 @@ AVISO_NOMBRE = "el nombre del servicio no coincide con el del DGH: confirmar el 
 class Cruce:
     """Resultado de buscar el servicio de una objeción en el export del DGH."""
 
-    __slots__ = ("linea", "confianza", "motivos", "puntaje", "aviso")
+    __slots__ = ("linea", "confianza", "motivos", "puntaje", "aviso", "candidato")
 
-    def __init__(self, linea=None, confianza="SIN CRUCE", motivos="", puntaje=0.0, aviso=""):
+    def __init__(
+        self, linea=None, confianza="SIN CRUCE", motivos="", puntaje=0.0, aviso="", candidato=""
+    ):
         self.linea = linea
         self.confianza = confianza
         self.motivos = motivos
         self.puntaje = puntaje
         self.aviso = aviso
+        # Lo más parecido que se encontró cuando NO alcanzó para escribirlo:
+        # no se usa para llenar SLNSERPRO, se le muestra al auditor para que
+        # complete a mano sabiendo contra qué.
+        self.candidato = candidato
 
 
 def _mismo_valor(a: float, b: float) -> bool:
@@ -318,6 +505,8 @@ def _puntuar(
     valor: int,
     cantidad: int,
     ctx: dict,
+    propio: float = 0.0,
+    calidad_propio: str = "",
 ):
     """Qué tanto esta línea del DGH se parece a lo que dice la objeción."""
     puntos = 0.0
@@ -335,12 +524,26 @@ def _puntuar(
     for forma in formas:
         for d in linea.descripciones:
             mejor_desc = max(mejor_desc, parecido_desc(forma, d))
+
+    # Dos maneras de reconocer el servicio por su nombre: el parecido del texto
+    # completo, y las palabras propias (las que sólo este servicio usa en esta
+    # factura). Se toma la que mejor lo identifique, NUNCA las dos sumadas.
+    pts_nombre, motivo_nombre = 0.0, ""
     if mejor_desc >= 0.99:
-        puntos += 3.0
-        motivos.append("nombre exacto")
+        pts_nombre, motivo_nombre = 3.0, "nombre exacto"
     elif mejor_desc >= 0.55:
-        puntos += 3.0 * mejor_desc
-        motivos.append(f"nombre {mejor_desc:.0%}")
+        pts_nombre, motivo_nombre = 3.0 * mejor_desc, f"nombre {mejor_desc:.0%}"
+
+    pts_propio, motivo_propio = 0.0, ""
+    if calidad_propio == "fuerte":
+        pts_propio = 3.0 + 2.0 * propio
+        motivo_propio = f"palabras propias {propio:.0%}"
+    elif calidad_propio == "unico":
+        pts_propio = 3.2
+        motivo_propio = f"único con esas palabras propias ({propio:.0%})"
+
+    pts_texto = max(pts_propio, pts_nombre)
+    motivo_texto = motivo_propio if pts_propio > pts_nombre else motivo_nombre
 
     puntos_valor = 0.0
     if unitario and _mismo_valor(linea.unitario, unitario):
@@ -354,14 +557,42 @@ def _puntuar(
         motivos.append("valor")
     puntos += puntos_valor
 
+    # Un servicio cuyo VALOR coincide exacto, que es el único de la factura con
+    # ese valor y que además comparte alguna palabra con lo que nombró la
+    # entidad, está identificado: el parecido del nombre no puede quitárselo.
+    # (La entidad llamó «RADIOGRAFÍA DE TÓRAX» al cargo de PORTÁTILES, que es lo
+    # que de verdad facturó a ese precio.) Si en cambio el que coincide en valor
+    # no comparte NI UNA palabra propia con ese nombre, la coincidencia de plata
+    # es casualidad y manda el nombre: una jeringa no es un catéter porque valgan
+    # lo mismo.
+    if not puntos_valor and ctx.get("valor_senala_otro") and pts_texto > TOPE_NOMBRE_SIN_VALOR:
+        pts_texto = TOPE_NOMBRE_SIN_VALOR
+        motivo_texto = f"{motivo_texto} (pero el valor señala otro servicio)"
+    if pts_texto:
+        puntos += pts_texto
+        motivos.append(motivo_texto)
+
     if cantidad and linea.cantidad and _mismo_valor(linea.cantidad, cantidad):
         puntos += 0.5
         motivos.append("cantidad")
 
+    # El DGH parte el servicio en un renglón por unidad, así que lo que la
+    # entidad objeta suele ser la SUMA de esos renglones. Cuando esa suma cuadra
+    # exacto, identifica el servicio incluso entre dos que valen lo mismo por
+    # unidad (dos equipos de bomba de nutrición a $61.200: uno de 5 unidades y
+    # otro de 7, y la objeción es de $428.400 = 7 × 61.200).
+    if (
+        valor
+        and _mismo_valor(ctx.get("total_por_codigo", {}).get(linea.codigo, 0), valor)
+        and (propio > 0 or not ctx.get("hay_nombre"))
+    ):
+        puntos += 1.0
+        motivos.append("cuadra con el total facturado del servicio")
+
     # Un valor que en toda la factura sólo lo tiene UN servicio identifica el
     # renglón aunque la entidad use otro código y otro nombre.
     if puntos_valor:
-        if ctx.get("codigos_con_ese_valor") == 1:
+        if ctx.get("codigos_con_ese_valor") == 1 and (propio > 0 or not ctx.get("hay_nombre")):
             puntos += 1.5
             motivos.append("valor único en la factura")
         elif ctx.get("codigo_preferido") and linea.codigo == ctx["codigo_preferido"]:
@@ -379,11 +610,84 @@ def _puntuar(
     # Código igual y nombre distinto: si el valor coincide es la misma línea y
     # la entidad escribió mal el nombre (busca el código en CUPS y no en el
     # catálogo del hospital); si el valor no coincide, no es el mismo servicio.
-    if "código" in motivos and formas and mejor_desc < 0.35:
+    if "código" in motivos and formas and mejor_desc < 0.35 and propio < 0.35:
         if not puntos_valor:
             puntos -= 2.5
         motivos.append("¡el nombre no concuerda!")
     return puntos, motivos
+
+
+def _calificar_propias(
+    lineas: list[LineaDgh], descripcion: str
+) -> tuple[dict[int, float], dict[str, str], str]:
+    """Mide el cruce por palabras propias y dice de cuáles códigos de la factura
+    puede uno fiarse.
+
+    Un código califica sólo si se identifica bien Y ningún otro servicio de la
+    factura se le acerca: si dos empatan, ninguno califica y la celda queda
+    vacía (regla 6, no se adivina)."""
+    ta: set[str] = set()
+    for forma in formas_descripcion(descripcion):
+        ta |= palabras_desc(forma)
+    if not ta or not lineas:
+        return {}, {}, ""
+
+    peso = lineas[0].pesos
+    indice = lineas[0].indice
+    if peso is None:  # listas armadas a mano (pruebas): se calcula al vuelo
+        peso = pesos_propios(lineas)
+    if indice is None:
+        indice = indice_palabras(lineas)
+
+    candidatas: list[LineaDgh] = []
+    vistas: set[int] = set()
+    for clave in claves_busqueda(ta):
+        for linea in indice.get(clave, ()):
+            if id(linea) not in vistas:
+                vistas.add(id(linea))
+                candidatas.append(linea)
+
+    por_linea: dict[int, float] = {}
+    por_codigo: dict[str, float] = {}
+    for linea in candidatas:
+        v = parecido_propio(ta, linea, peso)
+        por_linea[id(linea)] = v
+        if v > por_codigo.get(linea.codigo, 0.0):
+            por_codigo[linea.codigo] = v
+
+    orden = sorted(por_codigo.values(), reverse=True)
+    primero = orden[0] if orden else 0.0
+    segundo = orden[1] if len(orden) > 1 else 0.0
+    margen = primero - segundo
+    calidad: dict[str, str] = {}
+    for codigo, v in por_codigo.items():
+        if v < primero:
+            continue
+        if v >= PROPIO_FUERTE and margen >= MARGEN_PROPIO_FUERTE:
+            calidad[codigo] = "fuerte"
+        elif v >= PROPIO_MINIMO and margen >= MARGEN_PROPIO_MINIMO:
+            calidad[codigo] = "unico"
+
+    # Pista para el auditor cuando no alcance: cuál se le pareció más y por qué
+    # no se escribió. No se escribe en SLNSERPRO; se muestra en el reporte.
+    pista = ""
+    if not calidad and por_codigo:
+        parecidos = sorted(
+            (c for c, v in por_codigo.items() if v >= primero - 0.05),
+            key=lambda c: -por_codigo[c],
+        )
+        cual = {linea.codigo: linea for linea in reversed(candidatas)}
+        if len(parecidos) > 1 and primero >= 0.35:
+            # Varios se le parecen igual: se nombran para que el auditor elija,
+            # nunca se escribe ninguno (regla 6).
+            pista = "empatan " + " y ".join(
+                f"{c} ({cual[c].descripcion[:40]})" for c in parecidos[:3]
+            )
+        elif len(parecidos) == 1 and (primero >= 0.35 or (primero >= 0.20 and segundo < 0.10)):
+            # Uno solo se le parece, pero no lo suficiente para escribirlo.
+            c = parecidos[0]
+            pista = f"lo más parecido: {c} ({cual[c].descripcion[:60]}, {por_codigo[c]:.0%})"
+    return por_linea, calidad, pista
 
 
 def resolver_servicio(
@@ -413,11 +717,28 @@ def resolver_servicio(
     def nombre_exacto(linea: LineaDgh) -> bool:
         return any(parecido_desc(f, d) >= 0.99 for f in formas for d in linea.descripciones)
 
+    # Palabras propias: cuáles servicios de ESTA factura identifica el nombre
+    # que mandó la entidad. Se resuelve por CÓDIGO, no por renglón, porque el
+    # DGH repite el mismo servicio en varias líneas.
+    propio_por_linea, calidad_por_codigo, pista = _calificar_propias(lineas, descripcion)
+
     con_ese_valor = [x for x in lineas if coincide_valor(x)]
+    total_por_codigo: dict[str, float] = defaultdict(float)
+    for x in lineas:
+        total_por_codigo[x.codigo] += x.valor
+    # El valor identifica de verdad cuando UN solo servicio de la factura vale
+    # eso Y además tiene algo que ver con el nombre que mandó la entidad.
+    unico_por_valor = len({x.codigo for x in con_ese_valor}) == 1
+    valor_plausible = unico_por_valor and (
+        not formas or any(propio_por_linea.get(id(x), 0.0) > 0 for x in con_ese_valor)
+    )
     ctx = {
         "codigos_con_ese_valor": len({x.codigo for x in con_ese_valor}),
         "codigos_con_ese_nombre": len({x.codigo for x in lineas if nombre_exacto(x)}),
         "codigo_preferido": "",
+        "total_por_codigo": dict(total_por_codigo),
+        "hay_nombre": bool(formas),
+        "valor_senala_otro": valor_plausible,
     }
     # Si varias líneas comparten el valor, el nombre desempata.
     if ctx["codigos_con_ese_valor"] > 1 and formas:
@@ -434,7 +755,18 @@ def resolver_servicio(
 
     mejor, mejor_pts, mejor_motivos = None, 0.0, []
     for linea in lineas:
-        pts, motivos = _puntuar(linea, cods, formas, valor_unitario, valor, cantidad, ctx)
+        propio = propio_por_linea.get(id(linea), 0.0)
+        pts, motivos = _puntuar(
+            linea,
+            cods,
+            formas,
+            valor_unitario,
+            valor,
+            cantidad,
+            ctx,
+            propio,
+            calidad_por_codigo.get(linea.codigo, ""),
+        )
         # A igualdad de puntaje, preferir una línea todavía no usada: la entidad
         # manda una objeción por unidad y el DGH tiene un renglón por unidad.
         pts_desempate = pts - min(linea.usos, 3) * 0.15
@@ -443,7 +775,10 @@ def resolver_servicio(
 
     if mejor is None or mejor_pts < PUNTAJE_MINIMO:
         return Cruce(
-            motivos=", ".join(mejor_motivos), puntaje=round(mejor_pts, 2), aviso=AVISO_SIN_CRUCE
+            motivos=", ".join(mejor_motivos),
+            puntaje=round(mejor_pts, 2),
+            aviso=AVISO_SIN_CRUCE,
+            candidato=pista,
         )
 
     mejor.usos += 1
@@ -539,6 +874,43 @@ def verificar_reglas(
                 "y CROTIPOBJ correcto en todas las facturas."
             )
     return fallas
+
+
+def avisos_de_valor(
+    renglones: list[dict], servicios_dgh: dict[str, list[LineaDgh]] | None
+) -> list[str]:
+    """Servicios donde la entidad objeta MÁS de lo que el hospital facturó.
+
+    Se mide sobre el archivo terminado: se suma `CROVALOBJ` de todos los
+    renglones que quedaron con el mismo `SLNSERPRO` en la misma factura y se
+    compara con lo que el DGH tiene facturado para ese servicio. Si la glosa
+    pasa de lo facturado, la entidad objetó dos veces el mismo renglón (le
+    pasó a MUTUAL en el lote del 7-sep, con $2.173.710 de más).
+
+    **No cambia el archivo**: el archivo lleva el 100% de los renglones, como
+    manda la regla. Sólo le avisa al auditor para que lo reclame.
+    """
+    if not servicios_dgh:
+        return []
+    glosado: dict[tuple[str, str], int] = defaultdict(int)
+    for r in renglones:
+        cod = str(r.get("slnserpro") or "").strip()
+        if cod:
+            glosado[(str(r.get("factura") or ""), cod)] += int(r.get("valor") or 0)
+
+    avisos: list[str] = []
+    for (factura, cod), suma in sorted(glosado.items()):
+        variantes = variantes_codigo(cod)
+        facturado = sum(
+            linea.valor for linea in servicios_dgh.get(factura, []) if variantes & linea.codigos
+        )
+        if facturado and suma > facturado:
+            avisos.append(
+                f"{factura} · servicio {cod}: la entidad objeta ${suma:,} y el hospital "
+                f"facturó ${facturado:,} — ${suma - facturado:,} de más. Revisar si "
+                "glosaron dos veces el mismo renglón."
+            )
+    return avisos
 
 
 # ─── Reporte de trabajo del auditor ──────────────────────────────────────────
@@ -706,6 +1078,6 @@ def traza(
         "confianza": cruce.confianza,
         "motivos": cruce.motivos,
         "puntaje": cruce.puntaje,
-        "aviso": cruce.aviso,
+        "aviso": f"{cruce.aviso} — {cruce.candidato}" if cruce.candidato else cruce.aviso,
         "observacion": observacion,
     }
