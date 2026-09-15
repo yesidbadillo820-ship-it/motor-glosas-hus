@@ -10,6 +10,109 @@
 
 ---
 
+### Glosas ADRES: el tope de lo que se puede aceptar (15-09)
+
+Yesid reportó dos cosas de la pantalla de Glosas ADRES, y las dos eran ciertas.
+
+**Uno: se podía aceptar más plata de la que el ADRES glosó.** En la factura
+**HUS405942**, causal 4302, el ADRES glosó **$100** y el gestor escribió **500**
+en la casilla de aceptado. El sistema lo guardó sin decir nada. Ahora no se
+puede: ni más plata ni más ítems de los que el ADRES glosó en ese renglón. La
+casilla muestra el techo («de $100 · de 1 glosado(s)»), avisa en el momento en
+que se escribe de más, y el servidor lo rechaza también — así que tampoco entra
+por fuera de la pantalla.
+
+**Dos: el ADRES glosa dos veces un servicio facturado una sola vez.** En la
+factura **HUS405985**, el examen **19399 FACTOR RH ANTI D ($104.300)** viene en
+el reporte con la causal 4308 y otra vez con la 3209. Es un solo examen. Si la
+médica lo acepta en una causal y el gestor en la otra, quedan $208.600
+reconocidos sobre un servicio de $104.300. El gestor lo estaba resolviendo **a
+mano**, escribiendo en la observación: «ITEM ACEPTADO POR PERTINENCIA CON
+CODIGO GLOSA 3209 ASI: ...».
+
+**Por qué no lo detectaba el sistema.** Sí tenía un control para esto, pero solo
+funcionaba cuando los dos renglones venían **pegados**, uno debajo del otro. En
+esa factura llegan separados por cuatro filas, así que el control no veía nada:
+en las 18 filas quedó marcado «este renglón cuenta», y con eso el tope del
+FACTOR RH quedó en $208.600 en vez de $104.300. Ahora el sistema reconoce el
+servicio repetido **sin importar en qué orden venga el archivo**, mirando las
+causales del propio grupo.
+
+**Qué cambia en pantalla:**
+
+- Arriba de la tabla sale un aviso: «El ADRES glosó el mismo servicio en varios
+  renglones», con el nombre del servicio, cuántas veces viene, en qué causales,
+  y un botón para saltar a esos renglones.
+- En la casilla de cada renglón repetido: «Viene 2 veces · también en la causal
+  3209 · Ya aceptado: $104.300 en la 3209». El que llega de segundo a la
+  factura ve lo que hizo el primero **antes** de escribir.
+- Al marcar SE ACEPTA en la segunda causal de un servicio repetido, el sistema
+  **avisa** que ese mismo servicio ya tiene plata aceptada en la otra. El valor
+  se sigue escribiendo en los dos renglones —la carta responde causal por
+  causal y lo necesita—, pero el **total** que se le declara al ADRES ya no
+  pasa de lo que el servicio vale.
+- Un valor que quedó guardado de más **se ve en rojo** con el aviso «escrito
+  $500 sobre $100 glosados — corríjalo». Antes el total de arriba lo tapaba.
+
+**Y lo más serio, que no se veía:** la **carta que se radica al ADRES** estaba
+declarando **$208.600** de ese examen. Ya declara **$104.300**.
+
+De paso se corrigió otra cosa de la carta que iba en el sentido contrario: le
+faltaba copiar el código del servicio, así que agrupaba por factura y valor, y
+dos servicios **distintos** que casualmente valieran lo mismo se confundían.
+Ahí el hospital declaraba de **menos** — dos estudios de $159.400 aceptados
+salían declarados como uno.
+
+**LO MÁS IMPORTANTE DE TODO — las facturas ya cerradas no se tocan.** Yesid lo
+pidió mientras se estaba haciendo el arreglo, y con razón: *«ya hay un paquete
+de facturas que todas están cerradas y si eso se vuelve a corregir ya nos
+quedaría mal lo que tenemos»*. El arreglo no solo manda de ahora en adelante:
+también **vuelve a calcular** lo que ya estaba. Una factura cerrada ya se
+respondió y se radicó, así que si el sistema le cambiara la cifra, el papel que
+tiene el ADRES dejaría de coincidir con el del hospital.
+
+Entonces quedó así:
+
+| Estado de la factura | Qué pasa |
+|---|---|
+| **CERRADA** | Se queda **exactamente igual**: mismo total, misma carta, mismo informe. Lo único que cambia es que el aviso de pantalla sí le dice que ese servicio viene repetido, para que se sepa. |
+| PENDIENTE o EN PROCESO | Se arregla. |
+| Reabierta | Se arregla, porque reabrir es decir «hay que corregir algo». |
+
+Es decir: **se arreglan los paquetes que todavía se están trabajando**, no los
+que ya salieron.
+
+**Lo que NO se cambió, a propósito:** la cifra del **valor glosado** de las
+facturas. Ese número sigue saliendo igual que siempre. El reporte del ADRES
+repite renglones y por eso suma de más — en HUS405985 el detalle da
+$11.131.572 —, pero la cifra buena es la del archivo oficial de facturas del
+paquete, y el motor ya avisa cuando no cuadran. Cambiar el glosado sin ese
+archivo al lado sería inventar.
+
+**Lo que hay que preguntar:** en esa misma factura, el estudio **31121
+PERICARDIO ($159.400)** viene **cuatro veces**, con dos causales. Por la regla
+del reporte serían **dos** estudios, y la historia clínica dice que sí se
+hicieron dos ecografías. El sistema no lo afirma: avisa y deja que la persona
+lo revise contra el detallado. Igual con los **materiales de osteosíntesis**,
+que no traen código: ahí el sistema **no avisa nada**, porque sin código dos
+materiales distintos del mismo precio parecerían el mismo, y son $2,9 millones.
+
+**Lo que el arreglo NO alcanza a tapar, y hay que saberlo:** el **cuerpo** de
+la carta —la parte que enumera glosa por glosa— sigue sacando una línea por
+cada causal con su valor. O sea que si se acepta en las dos causales del mismo
+examen, el encabezado dice $104.300 (correcto) y abajo se ven dos líneas de
+$104.300. Por eso el aviso de pantalla recomienda aceptar en **un solo**
+renglón. Consolidar el cuerpo cambia un documento que se radica, y eso se
+consulta antes de tocarlo.
+
+**Ojo con esto al desplegar:** si alguna factura ya tenía aceptado de más, el
+tope nuevo **no le borra nada** — se sigue pudiendo trabajar, objetar, escribir
+observaciones y bajar el valor. Lo único que no deja es volver a subirlo. Para
+saber cuántos casos así quedaron, se entregó por chat el bot de solo lectura
+**REVISAR_ACEPTADO**.
+
+---
+
 ### Glosas aceptadas de AGOSTO 2026 (14-09)
 
 Se diligenció el consolidado de agosto con la herramienta del repo
@@ -915,6 +1018,34 @@ viniera por debajo y no hubiera nada que ajustar. Ya cuenta solo las que de
 verdad se bajaron. **Los archivos que se suben no cambian** — era un error de
 la cuenta que se muestra, no del cálculo—, así que el OBJECIONES que ya salió
 sigue sirviendo.
+
+**Cargado en DGH y cuadrado al peso.** El seguimiento de recepción de
+objeciones de DGH quedó con **504 facturas**, **1.373 servicios** y
+**$85.769.162** — exactamente lo mismo que generó el bot, servicio por
+servicio, sin uno de más ni de menos. DGH muestra 1.472 renglones y nosotros
+mandamos 1.600 porque el portal **junta** los renglones repetidos del mismo
+servicio (26 casos); el valor total no cambia. La HUS550811 también quedó
+cargada, con su `908856H` por $63.780.
+
+**Respondido en el portal de COOSALUD (VCO).** Los dos lotes se unieron en un
+solo Excel —la partición en 300 era por el tope de DGH, en VCO el bot va
+factura por factura— y el robot respondió **las 1.679 glosas en una corrida de
+2 horas y 20 minutos**: 501 facturas cerradas de una, y las otras tres se
+resolvieron enseguida:
+
+| Factura | Qué pasó | Cómo quedó |
+|---|---|---|
+| HUS551732 | El bot no vio el cartel de confirmación | Estaba **cerrada**: era cosmético |
+| HUS547990 | «No está en la Bolsa» | Ya estaba **cerrada** de antes |
+| HUS550492 | La tenía abierta otro auditor | Se corrió de nuevo y **cerró** |
+| HUS555848 | El portal **no ofrece RE9901** en el desplegable | **Pendiente** — quedó En Pausa |
+
+O sea **503 de 504 facturas cerradas**. Falta una sola glosa, de $40.120.
+
+**Un aviso que salió de paso:** el verificador contó **253 facturas de otros
+cargues esperando respuesta** en el portal (209 en la Bolsa y 44 En Pausa). El
+plazo para responder es de 15 días hábiles, así que hay que mirarlas antes de
+que alguna se venza. Quedaron listadas en `PENDIENTES_OTROS_LOTES.txt`.
 
 **Y el tercero, que sí mandaba a perder el tiempo.** En el archivo `REVISAR`
 quedaron dos electrodos de $2.400 (facturas **HUS547681** y **HUS549446**) con
@@ -16111,19 +16242,36 @@ Lo que hay que mirar en cada una:
   Res. 1885/2024**, y que por eso es un soporte adicional prohibido por el
   artículo 21 del Decreto 4747 de 2007.
 
-### Lote COOSALUD del 15-09 (504 facturas) — listo para subir
-- **Subir `OBJECIONES LOTE 01.xlsx` y `OBJECIONES LOTE 02.xlsx` por separado**
-  (el portal no recibe más de 300 facturas por archivo). Antes, el piloto de
-  costumbre: **una sola factura** primero, ver que quede bien radicada.
-- **Objetar a mano la HUS550811** (un servicio): `SLNSERPRO` **908856H**, valor
-  **$63.780**, glosa **TA2901**, tipo de objeción **0**. No está en la base de
-  DGH, así que quedó fuera del archivo y hay que cargarla directo en el portal.
-  Los otros dos renglones del `REVISAR` (los electrodos de HUS547681 y
-  HUS549446) **no se cargan**: son cuota moderadora del paciente.
-- **Revisar antes de subir** el archivo `REVISAR` y la hoja `NO_CRUZADOS` de
-  cada lote, y la hoja `VALOR_AJUSTADO` (50 objeciones capadas, 65 por copago).
-- **Si DGH devuelve errores de valor**, mirar primero las 55 facturas con
-  copago — las más grandes: HUS548102, HUS554789, HUS555241.
+### Lote COOSALUD del 15-09 — falta UNA glosa
+- **HUS555848 en VCO.** El portal no ofrece el código **RE9901** en el
+  desplegable de esa glosa (TA2901, $40.120, radicada a tiempo). La factura
+  quedó **En Pausa**, o sea abierta a medias. Hay que abrirla desde «En Pausa»,
+  ver qué códigos sí ofrece y decidir cuál corresponde.
+
+### COOSALUD — 253 facturas de otros cargues esperando en el portal
+- **209 en la Bolsa y 44 En Pausa.** Se cruzaron con la base de DGH y el reparto
+  no es parejo: **las 44 «En Pausa» son el 95% de la plata** ($2.506 millones de
+  saldo contra $139 millones de las 209) y son las más viejas — hay facturas de
+  junio, con 93 días. Alguien las abrió en el portal y nunca las terminó.
+  Quedaron priorizadas en `PENDIENTES COOSALUD PRIORIZADO.xlsx`, de la más
+  vieja a la más nueva, con su saldo.
+- **Empezar por esas 44**, no por las 209: son menos, son más viejas, valen más
+  y ya están abiertas (a varias puede faltarles un solo grupo por responder).
+- **Bot nuevo: `tools/buscar_respuestas_pendientes.py`.** Para contestarlas el
+  robot necesita el Excel con la respuesta de cada glosa, y esas respuestas ya
+  estaban escritas: repartidas en **153 consolidados** de lotes viejos, en
+  decenas de carpetas del disco. Este bot los recorre todos, arma **un solo
+  Excel** con las glosas de las facturas pendientes y dice **de cuáles no hay
+  respuesta en ninguna parte** — de esas, y solo de esas, hay que bajar el
+  export del portal. Si una glosa aparece en dos consolidados, manda la del
+  archivo más nuevo.
+
+  ```powershell
+  py tools\buscar_respuestas_pendientes.py --pendientes "D:\...\PENDIENTES_OTROS_LOTES.txt" --buscar "D:\USUARIO CARTERA\Desktop" --buscar "D:\USUARIO CARTERA\Documents" --salida "D:\...\RESPUESTAS PENDIENTES.xlsx"
+  ```
+- **Ojo con el plazo:** el reloj legal son **15 días hábiles desde la glosa**, y
+  esa fecha no está en la base de DGH — está en el portal. Las fechas del
+  archivo priorizado son de la FACTURA: sirven de semáforo, no de plazo.
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
