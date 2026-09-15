@@ -109,3 +109,40 @@ def test_las_de_copago_nunca_pasan_de_las_capadas(coo, cruces, caplog):
     assert len(ajustados) == 1
     assert "1 objeciones se CAPARON" in caplog.text
     assert "1 de esas objeciones se caparon por COPAGO" in caplog.text
+
+
+# ─── El motivo que sale en REVISAR cuando la objeción no cabe ────────────────
+#
+# Lección del lote del 15-09-2026: dos electrodos de $2.400 (HUS547681 y
+# HUS549446) salieron de los OBJECIONES con el motivo «servicio o saldo ya
+# cubierto por otras glosas». Era falso: no había otras glosas. Los $2.400
+# completos eran cuota moderadora, o sea plata del paciente. Con el motivo
+# viejo el auditor se iba a buscar unas glosas que no existían, o peor, a
+# cargar a mano una objeción que DGH le iba a rechazar.
+
+
+def test_si_el_copago_se_come_el_servicio_el_motivo_lo_dice(coo, cruces):
+    # El caso de los electrodos: valor del servicio $4.700, copago $4.700.
+    _filas, no_cruzados, _ajustados = coo.generar_objeciones(
+        [_servicio("903883", 4700, 4700, 4700)], datetime(2026, 9, 15), cruces=cruces
+    )
+
+    assert len(no_cruzados) == 1
+    motivo = no_cruzados[0][5]
+    assert "COPAGO" in motivo
+    assert "la paga el paciente" in motivo
+    assert "otras glosas" not in motivo
+
+
+def test_si_otra_glosa_se_comio_el_cupo_el_motivo_sigue_siendo_ese(coo, cruces):
+    # Dos glosas sobre el mismo servicio de $9.000: la primera lo agota.
+    glosados = [_servicio("890201", 9000, 0, 9000), _servicio("890201", 9000, 0, 9000)]
+    glosados[1]["id_detalle"] = "det-890201-segunda"
+
+    filas, no_cruzados, _ajustados = coo.generar_objeciones(
+        glosados, datetime(2026, 9, 15), cruces=cruces
+    )
+
+    assert len(filas) == 1, "solo cabe una objeción de $9.000"
+    assert len(no_cruzados) == 1
+    assert "ya cubierto por otras glosas" in no_cruzados[0][5]
