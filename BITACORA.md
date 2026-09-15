@@ -6,7 +6,7 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 14-09-2026
+**Última actualización:** 15-09-2026
 
 ---
 
@@ -136,6 +136,49 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 15-09-2026 — Llega el lote nuevo de COOSALUD (504 facturas) y se mueve la carpeta del repo
+
+**Ojo con la ruta:** `C:\temp-notas` quedó vacía; el repo ahora vive en
+**`C:\motor-glosas\repo`**. Toda guía vieja que diga `cd C:\temp-notas` hay
+que leerla con esa carpeta.
+
+Llegó del portal el **ZIP del 15 de septiembre** (`COOSALUD.zip`, con 6 zips
+adentro). El organizador entra solo en los zips anidados, así que con un solo
+comando quedó armada la carpeta del cargue: **504 facturas** repartidas en
+**2 lotes** (300 + 204), con DETALLES, FACTURAS y GLOSAS alineados —misma
+factura en el mismo número de lote— y **cero archivos sin clasificar**.
+
+Lo que trae el lote: **1.679 glosas** por **$91.998.080**, todas con fecha
+12/09/2026. Es un lote **enteramente administrativo** (1.569 de TARIFAS y 110
+de AUTORIZACIÓN, **ninguna de calidad**), así que se puede responder completo
+sin esperar a las médicas. Ninguna factura pasa de 200 glosas, o sea que no
+hay que partir tandas. **Pendiente:** correr el consolidado con la base DGH de
+servicios facturados para generar el OBJECIONES de cada lote.
+
+**El tropiezo del día: la base de DGH era de otro lote.** Se corrió el
+consolidado con `SERVICIOS FACTURADOS DGH (9).xlsx` —la que estaba en
+Descargas— y el programa avisó: *«712 filas leídas · **0** de las 504 facturas
+trabajadas»*. O sea, esa base es del cargue anterior; no tiene ni una de estas
+facturas. El OBJECIONES se generó igual, pero **ese archivo no se sube**: sin
+cruce con DGH la columna `SLNSERPRO` no sale del export del hospital, y la
+regla del área es clara —**prohibido inventar códigos**.
+
+**Bot nuevo: `tools/verificar_base_dgh.py`.** Para no tener que correr el
+consolidado (que es lento) una vez por cada base descargada, este bot lee cada
+candidata **una sola vez** y dice en segundos cuántas facturas del cargue
+cubre, cuántas filas trae y entre qué facturas va. Si alguna cubre el 100%,
+la recomienda con la ruta lista para copiar; si ninguna sirve, lo dice sin
+rodeos: **hay que bajar del DGH la base de SERVICIOS FACTURADOS de estas
+facturas**. También descarta sola los archivos que no son la base (un listado
+suelto, un Excel abierto, uno dañado) en vez de tumbar la corrida.
+
+Se corre así, desde `C:\motor-glosas\repo`:
+
+```powershell
+py tools\verificar_base_dgh.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD 15SEP" --bases "D:\USUARIO CARTERA\Downloads"
+```
+
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
 
@@ -15270,6 +15313,16 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
+### Lote COOSALUD del 15-09 (504 facturas) — falta la base de DGH
+- **Conseguir la base de SERVICIOS FACTURADOS de ESTAS facturas.** Las que hay
+  en Descargas son de cargues anteriores: cubren **0 de las 504**. Correr
+  primero `tools\verificar_base_dgh.py` (dice en segundos si alguna sirve) y,
+  si ninguna cubre, bajarla del DGH para el rango **HUS546717 – HUS556314**.
+- **Volver a correr el consolidado con esa base.** El OBJECIONES que se generó
+  sin cruce **NO se sube**: `SLNSERPRO` no salió del export del hospital.
+- **Revisar el archivo `REVISAR (no van en el cargue)` de cada lote** antes de
+  subir, y subir **LOTE 01 y LOTE 02 por separado** (el portal tope 300).
+
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
   quede bien radicada, y solo entonces subir las 81.
@@ -17206,7 +17259,10 @@ del otro (normal) o si son dos motores independientes (el problema del
 
 ## 5) Datos fijos que siempre se necesitan
 
-- **Carpeta de trabajo en Windows:** `C:\temp-notas` (ahí vive el repo).
+- **Carpeta de trabajo en Windows:** `C:\motor-glosas\repo` (ahí vive el repo).
+  *(Desde el 15-09-2026. Antes era `C:\temp-notas`, que quedó vacía — si una
+  guía vieja todavía dice `cd C:\temp-notas`, es esta carpeta la buena. Al
+  lado están `C:\motor-glosas\copias` y `C:\motor-glosas\rescate`.)*
 - **Credenciales:** siempre en variables de entorno (`COOSALUD_USER`,
   `COOSALUD_PASSWORD`). Nunca escritas en archivos ni en comandos.
 - **Índice de soportes:** `D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt`.
