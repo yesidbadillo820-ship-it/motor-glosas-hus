@@ -1165,6 +1165,7 @@ def cargar_base_dgh(
     nom_med_idx: dict[str, set] = {}  # factura -> {(nombre_medicamento_norm, código DGH)}
     valor: dict[tuple[str, str], float] = {}
     saldo: dict[str, float] = {}
+    facturas_en_base: set[str] = set()
     total = 0
     for row in it:
         total += 1
@@ -1173,6 +1174,7 @@ def cargar_base_dgh(
         fact = norm_factura(celda(row, idx_fact))
         if fact not in facturas_trabajadas:
             continue
+        facturas_en_base.add(fact)
 
         servicio = norm_codigo(celda(row, idx_srv))
         cod_med = norm_codigo(celda(row, idx_cod_med))
@@ -1241,11 +1243,21 @@ def cargar_base_dgh(
     }
 
     logger.info(
-        "Base DGH: %d filas leídas · %d de las %d facturas trabajadas.",
+        "Base DGH: %d filas leídas · %d renglones de %d de las %d facturas trabajadas.",
         total,
         len(filas_filtradas),
+        len(facturas_en_base),
         len(facturas_trabajadas),
     )
+    faltan = sorted(facturas_trabajadas - facturas_en_base)
+    if faltan:
+        logger.warning(
+            "  OJO: %d factura(s) del cargue NO están en la base DGH: %s%s. "
+            "Sus servicios saldrán sin SLNSERPRO (hay que completarlos a mano en DGH).",
+            len(faltan),
+            " · ".join(faltan[:8]),
+            " …" if len(faltan) > 8 else "",
+        )
     if not filas_filtradas:
         raise ValueError(
             f"la base '{path.name}' no contiene NINGUNA de las "

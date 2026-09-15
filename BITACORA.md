@@ -190,6 +190,45 @@ COOSALUD— y esa **cubre 503 de las 504**. La única que no trae es la
 «SERVICIOS FACTURADOS…». El bot ya la busca también con ese nombre, así que
 no hay que renombrarla; y la busca sin importar mayúsculas o minúsculas.
 
+**Y salieron los OBJECIONES.** Con esa base el consolidado corrió completo:
+
+| | LOTE 01 | LOTE 02 | Total |
+|---|---|---|---|
+| Facturas | 299 | 204 | **503** |
+| Renglones de objeción | 969 | 630 | **1.599** |
+| Glosas respondidas | 1.018 | 661 | **1.679** |
+
+Todas las respuestas salieron **a tiempo (RE9901)**: ninguna extemporánea.
+467 servicios cruzaron por respaldo (sufijo, base o descripción) y no por el
+código exacto, que para eso está el motor de puntaje.
+
+**Tres cosas para revisar antes de subir:**
+
+1. **La HUS550811 no quedó en el archivo.** Es la factura que la base DGH no
+   trae; sus **3 servicios** quedaron en la hoja `NO_CRUZADOS` y en el archivo
+   `REVISAR`. Hay que objetarlos **a mano en DGH**. (Por eso el LOTE 01 tiene
+   299 facturas y no 300: la regla es no inventar códigos, y un renglón sin
+   `SLNSERPRO` tumba el cargue entero.)
+2. **50 objeciones se caparon** al valor que DGH acepta, y **65 de ellas por
+   copago** (cuota moderadora): DGH no deja objetar la parte que paga el
+   paciente. Quedan listadas en la hoja `VALOR_AJUSTADO`.
+3. **55 facturas traen copago** (43 en el LOTE 01 y 12 en el LOTE 02). Si DGH
+   devuelve errores de valor, casi seguro son esas. Las más grandes:
+   HUS548102 ($190.500), HUS554789 ($93.800) y HUS555241 ($41.620).
+
+**Dónde queda todo.** Por pedido del área, el trabajo de este lote vive en
+**`D:\USUARIO CARTERA\Documents\COOSALUD 15-09-2026`**: ahí van el ZIP que
+llegó del portal, la carpeta `CARGUE MASIVO COOSALUD 15SEP` (con GLOSAS,
+DETALLES, FACTURAS y los `CONSOLIDADOS` de cada lote) y la base `DGReport.xlsx`
+con la que se cruzó. Así, si mañana hay que rehacer o demostrar el cargue,
+está todo junto en una sola carpeta.
+
+**Otro aviso que engañaba.** El consolidado decía «3039 de las 504 facturas
+trabajadas» — y 3.039 eran **renglones**, no facturas. Con ese texto no había
+cómo darse cuenta de que faltaba una factura. Ahora dice las dos cifras
+(«3.039 renglones de 503 de las 504 facturas trabajadas») y **nombra las que
+la base no trae**, que es justo el dato que hay que completar a mano.
+
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
 
@@ -15324,14 +15363,16 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
-### Lote COOSALUD del 15-09 (504 facturas) — ya está la base, falta consolidar
-- **Volver a correr el consolidado con `DGReport.xlsx`** (la base nueva, que
-  cubre 503 de 504). El OBJECIONES que se generó sin cruce **NO se sube**:
-  `SLNSERPRO` no salió del export del hospital.
-- **La HUS550811 no está en la base.** Sus renglones van con `SLNSERPRO` vacío
-  y hay que llenarlos a mano desde el DGH antes de subir.
-- **Revisar el archivo `REVISAR (no van en el cargue)` de cada lote** antes de
-  subir, y subir **LOTE 01 y LOTE 02 por separado** (el portal tope 300).
+### Lote COOSALUD del 15-09 (504 facturas) — listo para subir
+- **Subir `OBJECIONES LOTE 01.xlsx` y `OBJECIONES LOTE 02.xlsx` por separado**
+  (el portal no recibe más de 300 facturas por archivo). Antes, el piloto de
+  costumbre: **una sola factura** primero, ver que quede bien radicada.
+- **Objetar a mano la HUS550811** (3 servicios): no está en la base de DGH, así
+  que quedó fuera del archivo y hay que cargarla directo en el portal.
+- **Revisar antes de subir** el archivo `REVISAR` y la hoja `NO_CRUZADOS` de
+  cada lote, y la hoja `VALOR_AJUSTADO` (50 objeciones capadas, 65 por copago).
+- **Si DGH devuelve errores de valor**, mirar primero las 55 facturas con
+  copago — las más grandes: HUS548102, HUS554789, HUS555241.
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
