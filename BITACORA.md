@@ -22,9 +22,20 @@ venían puestos. Las 290 filas de trámite no se tocaron.
 Dispensario Médico Bucaramanga**, y **esa acta no está cargada en la
 circularización**. Para esas filas la respuesta se tomó del texto de la propia
 nota crédito, que es correcto pero no queda respaldado por la base. Hay que
-pedir que suban el acta 858 a la circularización. Ojo además: dentro del mismo
-consolidado el acta 858 aparece con **dos fechas distintas** (13 y 31 de
-agosto), lo cual también hay que aclarar.
+pedir que suban el acta 858 a la circularización.
+
+**Fechas inconsistentes (revisado el 15-09):** dentro del mismo consolidado hay
+**dos actas que aparecen con dos fechas distintas cada una**, y eso hay que
+aclararlo antes de que el archivo salga del área, porque esa fecha es la que
+después se cita como respaldo del trámite:
+
+- **acta 858** — 13 y 31 de agosto,
+- **acta 855** — 27 de julio y 27 de agosto.
+
+**De dónde salió el texto de cada acta:** de las 8 actas del mes, **7 tomaron
+su texto de la circularización** (822, 854, 855, 857, 860, 862 y 864 — en total
+122 filas), que es el concepto de conciliación literal. Solo las 73 filas del
+acta 858 salieron del texto de la propia nota crédito, por no estar cargada.
 
 De las 121 filas que sí cruzaron contra la circularización, **108 cuadran al
 peso** y 13 tienen diferencia, todas avisadas en la columna de novedades.
