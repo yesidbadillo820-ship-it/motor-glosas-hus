@@ -1583,6 +1583,27 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         ),
         ".",
     ),
+    # ── 15-09-2026 — LAS COMILLAS NO PUEDEN SALTAR UNA ETIQUETA ──
+    #
+    # Caso real, pantalla del auditor, glosa CO0601 de $1.400 (FAMISANAR).
+    # El dictamen salió con esto A LA VISTA, donde iba el bloque verde:
+    #
+    #   «…LA NORMATIVA VIGENTE APLICABLEbackground:#f0fdf4;border:2px solid
+    #     #16a34a;border-radius:8px;padding:12px;margin-top:10px;">»
+    #
+    # Es código de la pantalla impreso dentro del escrito que se radica ante
+    # la EPS. Por qué pasó: estos patrones neutralizan una cita inventada
+    # buscando «…ARTÍCULO N: "texto"», y el texto entre comillas se describía
+    # como «cualquier cosa que no sea comilla». Cuando la IA ABRE comillas y
+    # NO LAS CIERRA —que es lo que hizo—, esa descripción sigue de largo,
+    # atraviesa el HTML que arma el motor y cierra en la comilla de
+    # `style="`. El reemplazo se traga entonces el `<div style=` y deja el
+    # CSS desnudo.
+    #
+    # El arreglo es la clase de caracteres: una cita legal nunca lleva «<» ni
+    # «>», así que excluirlos impide que un reemplazo cruce una etiqueta. No
+    # se toca ningún patrón por lo demás.
+    #
     # ── Ronda 15 — Bug Q: alucinación de citas textuales ──
     # Casos del 25-jun: la IA inventaba "se cita textualmente la Cláusula
     # 5 del contrato: '...'" o "la Resolución X art. Y dispone: '...'" sin
@@ -1592,14 +1613,14 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
     # introductorios típicos que delatan la alucinación.
     (
         re.compile(
-            r"\bse\s+cita\s+textualmente\s+la\s+cl[áa]usula\s+\d+\s+del\s+contrato\s*:\s*[\"«][^\"»]*[\"»]\.?",
+            r"\bse\s+cita\s+textualmente\s+la\s+cl[áa]usula\s+\d+\s+del\s+contrato\s*:\s*[\"«][^\"»<>]*[\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales vigentes entre las partes",
     ),
     (
         re.compile(
-            r"\bla\s+cl[áa]usula\s+\d+\s+del\s+contrato\s+dice\s*:\s*[\"«][^\"»]*[\"»]\.?",
+            r"\bla\s+cl[áa]usula\s+\d+\s+del\s+contrato\s+dice\s*:\s*[\"«][^\"»<>]*[\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales pactadas",
@@ -1612,7 +1633,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(
             r"\bla\s+resoluci[óo]n\s+\d{1,5}\s+de\s+\d{4}\s+"
             r"(?:art\.?\s*\d+\s+)?(?:establece|dispone)\s+en\s+su\s+art[íi]culo\s+\d+\s*:\s*"
-            r"[\"«]los\s+servicios[^\"»]{0,250}[\"»]\.?",
+            r"[\"«]los\s+servicios[^\"»<>]{0,250}[\"»]\.?",
             re.IGNORECASE,
         ),
         "LA NORMATIVA CONTRACTUAL APLICABLE",
@@ -1629,7 +1650,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
     (
         re.compile(
             r"\bCL[ÁA]USULA\s+\d+\s+(?:DEL\s+CONTRATO|DEL\s+ACUERDO|PACTADA)\s*:?\s*"
-            r"['\"«][^'\"»]{20,400}['\"»]\.?",
+            r"['\"«][^'\"»<>]{20,400}['\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales pactadas entre las partes",
@@ -1638,7 +1659,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(
             r"\bART[ÍI]CULO\s+\d+\s+(?:DEL\s+CONTRATO|DEL\s+ACUERDO)\s+"
             r"(?:DISPONE|ESTABLECE|SE[ÑN]ALA|REZA|INDICA)\s*:?\s*"
-            r"['\"«][^'\"»]{20,400}['\"»]\.?",
+            r"['\"«][^'\"»<>]{20,400}['\"»]\.?",
             re.IGNORECASE,
         ),
         "según las cláusulas contractuales pactadas entre las partes",
@@ -1651,7 +1672,7 @@ _PATRONES_ALUCINADOS_PROMPT: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(
             r"\b(?:RESOLUCI[ÓO]N|DECRETO|LEY|RES\.?|DEC\.?)\s+\d{1,5}\s+DE\s+\d{4}"
             r"\s*,?\s*ART[ÍI]CULO\s+\d+\s*:?\s*"
-            r"['\"«][^'\"»]{30,500}['\"»]\.?",
+            r"['\"«][^'\"»<>]{30,500}['\"»]\.?",
             re.IGNORECASE,
         ),
         "LA NORMATIVA VIGENTE APLICABLE",
@@ -2229,7 +2250,33 @@ _ES_NORMA_CITABLE = re.compile(
 )
 
 
-def _solo_normas_citables(normas_clave: str | None) -> str:
+# Ley 1438 de 2011: el Art. 56 es de PAGOS (plazos, intereses de mora,
+# prohibición de auditoría previa) y el Art. 57 es del TRÁMITE de glosas. El
+# prompt ya los tiene entre sus PROHIBICIONES DURAS —«Citar Art. 56 ni Art. 57
+# Ley 1438/2011 salvo que el plazo SEA el argumento»— y el catálogo viejo los
+# ficha como «cita frecuente pero INEXACTA».
+#
+# 15-09-2026. Aun así siguieron saliendo, y no en el cuerpo sino en el PIE de
+# «3 normas más relevantes», que iba de la IA al papel sin más filtro que el de
+# «¿esto parece una norma?». Apareció en cinco dictámenes de tres tandas
+# seguidas —#2694 y #2827 (soportes), #3049 y #2959 (tarifas) y la CO0601 de la
+# pantalla— y en ninguno se discutían plazos. Una prohibición que nadie
+# comprueba no frena nada.
+_ES_LEY_1438_DE_PLAZOS = re.compile(
+    r"LEY\s+1438\s*(?:DE\s+|[/\-])\s*2011[^|]{0,30}?ART[ÍI]?C?U?L?O?S?\.?\s*5[67]\b",
+    re.IGNORECASE,
+)
+
+# Cuándo SÍ es legítima: cuando lo que se discute es el tiempo.
+_EL_PLAZO_ES_EL_ARGUMENTO = re.compile(
+    r"EXTEMPOR[ÁA]NE|D[ÍI]AS\s+H[ÁA]BILES|\bPLAZOS?\b|\bT[ÉE]RMINOS?\b|"
+    r"INTERESES\s+MORATORIOS|\bEN\s+MORA\b|SILENCIO\s+ADMINISTRATIVO|"
+    r"VENCIMIENTO|OPORTUNIDAD\s+DE\s+LA\s+RESPUESTA",
+    re.IGNORECASE,
+)
+
+
+def _solo_normas_citables(normas_clave: str | None, argumento: str = "") -> str:
     """Deja en el FUNDAMENTO NORMATIVO solo lo que de verdad es una norma.
 
     POR QUÉ (24-08-2026). Una auditoría independiente de nueve dictámenes
@@ -2263,6 +2310,15 @@ def _solo_normas_citables(normas_clave: str | None) -> str:
             f"[FUNDAMENTO-NORMATIVO] {descartadas} renglón(es) descartado(s) por no "
             f"ser una norma citable: {normas_clave[:200]}"
         )
+    # Y fuera los Arts. 56/57 de la Ley 1438 cuando el caso no es de plazos.
+    if not _EL_PLAZO_ES_EL_ARGUMENTO.search(argumento or ""):
+        fuera = [r for r in citables if _ES_LEY_1438_DE_PLAZOS.search(r)]
+        if fuera:
+            citables = [r for r in citables if not _ES_LEY_1438_DE_PLAZOS.search(r)]
+            logger.warning(
+                "[FUNDAMENTO-NORMATIVO] fuera del pie por no discutirse plazos: "
+                f"{fuera} — el Art. 56 es de pagos y el 57 del trámite de glosas."
+            )
     return " | ".join(citables)
 
 
@@ -3794,6 +3850,15 @@ def _normalizar_mayusculas_sostenidas_legacy(texto: str, umbral_pct: float = 0.4
     return nuevo
 
 
+# Artículo repetido que deja un reemplazo: «DE LA LA NORMATIVA», «EL EL
+# PROCEDIMIENTO». Se conserva el primero (con su caja) y se borra el segundo.
+# En español ningún par de estos se repite legítimamente.
+_RE_ARTICULO_DUPLICADO = re.compile(
+    r"\b(LA|EL|LOS|LAS|UNA|UN)\s+\1\s+",
+    re.IGNORECASE,
+)
+
+
 def _neutralizar_alucinaciones_prompt(texto: str) -> str:
     """Limpia placeholders que la IA copia de los ejemplos del prompt.
 
@@ -3815,9 +3880,16 @@ def _neutralizar_alucinaciones_prompt(texto: str) -> str:
             n_total += n
             resultado = nuevo
     if n_total:
-        # Limpieza gramatical: el reemplazo puede dejar artículos duplicados
-        resultado = re.sub(r"\bLA\s+la\s+", "la ", resultado)
-        resultado = re.sub(r"\bEL\s+el\s+", "el ", resultado)
+        # Limpieza gramatical: el reemplazo puede dejar artículos duplicados.
+        #
+        # 15-09-2026. Esto solo miraba «LA la» y «EL el» —mayúscula seguida de
+        # minúscula—, y los dictámenes van en MAYÚSCULAS SOSTENIDAS. Por eso en
+        # la tanda del 14-09 la glosa #2761 del Dispensario salió con
+        # «EN VIRTUD DE LA LA NORMATIVA VIGENTE APLICABLE, DE LA LA NORMATIVA
+        # VIGENTE APLICABLE»: el reemplazo entra empezando por su propio
+        # artículo y el de la frase original quedaba delante. Ahora se limpia
+        # sin importar la caja, conservando la del primero.
+        resultado = _RE_ARTICULO_DUPLICADO.sub(r"\1 ", resultado)
         logger.warning(
             f"[ALUCINACIONES-PROMPT] {n_total} placeholder(s) del prompt "
             "($100.000, CUPS 1234, GLOSA 12345, Res. 2641/2024) neutralizado(s)."
@@ -13987,7 +14059,7 @@ class GlosaService:
         tarifa = a_mayusculas_html(tarifa) if tarifa else tarifa
         normas_clave = a_mayusculas_html(normas_clave) if normas_clave else normas_clave
         # Solo lo que de verdad es una norma llega al FUNDAMENTO NORMATIVO.
-        normas_clave = _solo_normas_citables(normas_clave)
+        normas_clave = _solo_normas_citables(normas_clave, argumento)
 
         # ── El valor objetado dice la verdad, no «$ 0.00» ──────────────────
         #

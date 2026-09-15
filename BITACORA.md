@@ -91,6 +91,69 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 15-09-2026 — Se coló código de la pantalla dentro del escrito que se radica
+
+**Lo que se vio.** En la pantalla del auditor, la glosa **CO0601 de $1.400** de
+FAMISANAR —una jeringa desechable de 5 ml— salió con esto impreso **dentro de la
+argumentación jurídica**, justo donde debía ir el recuadro verde:
+
+> …LA NORMATIVA VIGENTE APLICABLE**background:#f0fdf4;border:2px solid
+> #16a34a;border-radius:8px;padding:12px;margin-top:10px;"&gt;**
+
+Eso es código de la pantalla dentro del papel que se le entrega a la EPS. Un
+auditor que reciba eso no discute el fondo: devuelve el documento.
+
+**Por qué pasaba.** El motor neutraliza las citas que la IA se inventa buscando
+«…ARTÍCULO N: "texto"». Al texto entre comillas lo describía como *cualquier
+cosa que no sea una comilla*. Cuando la IA **abre comillas y no las cierra**
+—que es lo que hizo—, esa descripción sigue de largo, atraviesa el HTML que arma
+el motor y cierra en la comilla de `style="`. El reemplazo se traga entonces la
+etiqueta `<div style=` y deja el CSS desnudo.
+
+Se reprodujo con el texto exacto de la pantalla antes de tocar nada, y salió
+carácter por carácter igual.
+
+**El arreglo.** Una cita legal nunca lleva «&lt;» ni «&gt;». Excluirlos impide
+que un reemplazo cruce una etiqueta. Son **seis** patrones con la misma falla,
+los seis corregidos. No se les tocó nada más: las citas inventadas se siguen
+neutralizando igual.
+
+**Y de paso, el «LA LA».** El mismo reemplazo empieza por su propio artículo, así
+que detrás de un «DE LA …» quedaba «DE LA **LA** NORMATIVA VIGENTE APLICABLE».
+Es el defecto que se vio el 14-09 en la glosa #2761 del Dispensario
+($6.898.700), repetido dos veces en la misma frase. La limpieza que ya existía
+solo miraba «LA la» —mayúscula y luego minúscula— y **los dictámenes van en
+MAYÚSCULAS SOSTENIDAS**, así que nunca enganchaba. Ahora limpia sin importar la
+caja.
+
+**Tercer arreglo: la Ley 1438 art. 56 sale del pie de normas.** Ese artículo es
+de **pagos** (plazos e intereses de mora) y el 57 es del **trámite** de glosas.
+El motor lo tiene prohibido por escrito y el catálogo lo ficha como cita
+inexacta, pero seguía saliendo — no en el cuerpo, sino en el pie de «3 normas
+más relevantes», que iba de la IA al papel con un solo filtro: «¿esto parece una
+norma?». Apareció en **cinco dictámenes de tres tandas seguidas** y en ninguno
+se discutían plazos. Ahora se cae del pie salvo que el caso sea de plazos, y la
+guarda mira el cuerpo del escrito para saberlo.
+
+**Cómo se comprobó.** 26 pruebas nuevas. Se verificó que **9 fallan sin los
+arreglos y las 26 pasan con ellos**. Se cuidó el otro lado con la misma fuerza:
+las citas inventadas se siguen neutralizando, el Art. 105 de la misma ley —que
+sí se cita legítimamente— no se toca, y cuando el plazo **sí** es el argumento,
+el Art. 56 se conserva. En verde: **8.929 pruebas** de servicios y pantallas.
+
+**Una cosa que casi reporto mal, y no era.** La **Resolución 2641 de 2024** que
+cita ese dictamen **sí existe**: es la clasificación CUPS que rigió en 2025. Lo
+que pasa es que **está derogada desde el 1 de enero de 2026** —la reemplazó la
+Resolución 2706 de 2025— y esta glosa es de 2026. El revisor de citas **sí lo
+detecta**, pero como aviso de gravedad **media**, y solo los graves frenan el
+documento.
+
+**Queda para decidir el área:** si citar una norma derogada debe frenar el
+escrito. No es obvio que sí: a veces citar una norma derogada es lo correcto,
+cuando el servicio se prestó mientras regía. El problema de fondo es el de
+siempre — **el motor no sabe la fecha del servicio**, y sin ella no puede
+decidirlo solo.
+
 ### 14-09-2026 (13) — Tarifas: 5 de 5 ratificadas, y el motor tenía la calculadora apagada
 
 **Segunda tanda, esta vez de TARIFAS.** La apuesta era que aquí le iría mejor,
