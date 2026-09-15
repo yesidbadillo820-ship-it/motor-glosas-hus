@@ -3991,11 +3991,67 @@ def _neutralizar_alucinaciones_prompt(texto: str) -> str:
         # artículo y el de la frase original quedaba delante. Ahora se limpia
         # sin importar la caja, conservando la del primero.
         resultado = _RE_ARTICULO_DUPLICADO.sub(r"\1 ", resultado)
+        resultado = _colapsar_repeticiones(resultado, _FRASES_DE_RELLENO)
         logger.warning(
             f"[ALUCINACIONES-PROMPT] {n_total} placeholder(s) del prompt "
             "($100.000, CUPS 1234, GLOSA 12345, Res. 2641/2024) neutralizado(s)."
         )
     return resultado
+
+
+# ── Cuando el mismo remiendo sale tres veces seguidas ────────────────────
+# 15-09-2026 (mesa de pruebas, tanda 3). La glosa #2694 del Dispensario salió
+# con «…Y DE ACUERDO CON LA NORMATIVA VIGENTE APLICABLE, LA NORMATIVA VIGENTE
+# APLICABLE, Y LA NORMATIVA VIGENTE APLICABLE, SE SOLICITA…». No era un error
+# del modelo: el modelo había citado tres normas distintas con su texto
+# entrecomillado inventado, y la red las tapó a las tres con la MISMA frase
+# neutra, una detrás de otra. El lector de la entidad no ve una red de
+# seguridad; ve un escrito que repite tres veces lo mismo y deja de tomarlo en
+# serio. Cuando la frase de relleno queda enumerada consigo misma, se deja una.
+_CONECTORES_DE_ENUMERACION = (
+    r"\s*(?:[,;]\s*)?(?:Y\s+|E\s+)?"
+    r"(?:DE\s+ACUERDO\s+CON\s+|CONFORME\s+A\s+|EN\s+VIRTUD\s+DE\s+|"
+    r"DE\s+|DEL\s+|EN\s+|CON\s+|A\s+|POR\s+|SEG[\u00daU]N\s+)?"
+)
+
+
+def _colapsar_repeticiones(texto: str, frases: "tuple[str, ...]") -> str:
+    """Deja una sola vez la frase de relleno que quedó enumerada consigo misma.
+
+    Solo actúa sobre las frases que el propio motor inyecta como reemplazo:
+    nunca sobre lo que escribió el modelo. Repetir «LA NORMATIVA VIGENTE
+    APLICABLE» tres veces no agrega nada y sí le quita seriedad al escrito.
+    """
+    if not texto:
+        return texto
+    resultado = texto
+    for frase in frases:
+        f = r"\s+".join(re.escape(x) for x in frase.split())
+        pat = re.compile(rf"(?:{f})(?:{_CONECTORES_DE_ENUMERACION}(?:{f}))+", re.IGNORECASE)
+        nuevo, n = pat.subn(frase, resultado)
+        if n:
+            logger.warning(
+                f"[RELLENO-REPETIDO] «{frase[:40]}…» salía enumerada consigo "
+                f"misma {n} vez(ces); se dejó una sola."
+            )
+            resultado = nuevo
+    return resultado
+
+
+# Las frases de relleno que inyectan las redes. Se sacan de las propias tablas
+# para que, si mañana se agrega un remiendo nuevo, quede cubierto sin tocar
+# esto. Solo las largas: una de dos palabras podría repetirse con sentido.
+_FRASES_DE_RELLENO = tuple(
+    sorted(
+        {
+            r
+            for _, r in (*_PATRONES_ALUCINADOS_PROMPT, *_PATRONES_PLACEHOLDERS_TEMPLATE)
+            if isinstance(r, str) and len(r) >= 15 and "\\" not in r
+        },
+        key=len,
+        reverse=True,
+    )
+)
 
 
 def _neutralizar_placeholders_template(texto: str) -> str:
@@ -4034,6 +4090,7 @@ def _neutralizar_placeholders_template(texto: str) -> str:
         # "facturado por el valor… consignado…" → frase fluida sin "EL"
         # duplicado tras "POR" cuando el placeholder ya inyectó el "el".
         resultado = re.sub(r"\bPOR\s+EL\s+EL\b", "POR EL", resultado, flags=re.IGNORECASE)
+        resultado = _colapsar_repeticiones(resultado, _FRASES_DE_RELLENO)
         logger.warning(
             f"[PLACEHOLDERS-TEMPLATE] {n_total} placeholder(s) del esqueleto "
             "del prompt ($X, CÓDIGO YX, paciente Z, etc.) neutralizado(s)."
@@ -4050,6 +4107,66 @@ _PAT_AVISO_DEL_MOTOR = re.compile(
     r"(⛔[^\n]*|⚠ REVISAR ANTES DE RADICAR[^\n]*)",
     re.IGNORECASE,
 )
+
+
+# ── El revisor de citas no debe leer lo que escribió el propio motor ─────
+# 15-09-2026 (mesa de pruebas, tanda 3). La glosa #3049 de FAMISANAR salió con
+# un HALLAZGO GRAVE —«cita literal falsa»— sobre este texto:
+#   «SOAT UVB VIGENTE -5 % (servicios CUPS) / VALOR FIJO (medicamentos y
+#    suministros)»
+# Esa frase no la escribió la IA: la escribió EL MOTOR, en su propio aviso de
+# «el escrito contradice la tarifa pactada», citando entre comillas el contrato
+# que él mismo tiene cargado. El revisor de citas corre otra vez al final —
+# después de que los avisos ya están pegados al dictamen— y lee el aviso como
+# si fuera parte del escrito del hospital.
+#
+# El daño es doble: el dictamen queda marcado NO RADICABLE por una cita que es
+# verdadera, y el gestor aprende a desconfiar del sello. Peor todavía: un
+# hallazgo falso tapa a los de verdad, que son los que cuestan plata.
+#
+# El revisor tiene que leer lo que el hospital le dice a la entidad. Lo que el
+# motor le dice al gestor se descuenta antes de revisar.
+_MARCADORES_DE_VOZ_DEL_MOTOR = (
+    "⛔",
+    "⚠",
+    "🚨",
+    "SIN responder",
+    "Entidad pagadora corregida",
+    *(marca for marca, _ in _MARCAS_DE_BLOQUEO),
+)
+_RE_DIV_SIN_ANIDAR = re.compile(
+    r"<div\b[^>]*>(?:(?!<div\b|</div>).)*?</div>",
+    re.DOTALL | re.IGNORECASE,
+)
+
+
+def _sin_la_voz_del_motor(html: str) -> str:
+    """Devuelve el dictamen sin los avisos que el motor le agregó al gestor.
+
+    Solo quita bloques completos que llevan una marca inconfundible del motor
+    (⛔, ⚠, 🚨 o el título de una de las marcas de bloqueo). Si no encuentra
+    ninguno, devuelve el texto tal cual: nunca recorta el escrito.
+    """
+    if not html:
+        return html
+
+    def _es_del_motor(bloque: str) -> bool:
+        return any(m in bloque for m in _MARCADORES_DE_VOZ_DEL_MOTOR)
+
+    # Dos pasadas: los avisos pueden venir uno dentro de otro nivel de <div>.
+    limpio = html
+    for _ in range(2):
+        nuevo = _RE_DIV_SIN_ANIDAR.sub(
+            lambda m: "" if _es_del_motor(m.group(0)) else m.group(0), limpio
+        )
+        if nuevo == limpio:
+            break
+        limpio = nuevo
+    # Los avisos que todavía viajan como texto plano (antes de resaltarlos).
+    limpio = "\n".join(
+        r for r in limpio.split("\n") if not r.lstrip().startswith(("⛔", "⚠", "🚨"))
+    )
+    return limpio
 
 
 def _resaltar_avisos(html: str) -> str:
@@ -6008,6 +6125,58 @@ def limpiar_frases_a_medias(texto: str) -> str:
         limpio = _RE_PREPOSICION_COLGANDO.sub("", renglon)
         salida.append(_RE_RENGLON_A_MEDIAS.sub("", limpio))
     return "\n".join(salida)
+
+
+# ── La frase que quedó partida a la mitad ────────────────────────────────
+# 15-09-2026 (mesa de pruebas, tanda 3). La glosa #3049 de FAMISANAR salió con
+# «…LO CUAL ES APLICABLE AL PRESENTE SERVICIO.OS A LA UVB MENOS CINCO POR
+# CIENTO.». Ese «.OS» es el rabo de una palabra: una de las redes borró la
+# cláusula inventada que el modelo decía transcribir y el corte cayó dentro de
+# una palabra, dejando pegado al punto un pedazo sin sentido. La entidad lo lee
+# como un escrito mal armado, y con razón.
+#
+# Acá no se intenta adivinar qué decía la frase —eso sería inventar—: se borra
+# la oración mutilada completa, desde el pedazo hasta el punto siguiente. Lo
+# que quedaba antes del punto, que sí está bien escrito, no se toca.
+#
+# Un punto pegado a letras no es español normal, pero hay excepciones legítimas
+# y por eso se excluyen: las abreviaturas llevan punto DESPUÉS («S.A.S.»,
+# «EE.UU.»), los artículos llevan número («ART.87»), y un pedazo que además
+# sea una palabra de verdad («…SERVICIO.LA ENTIDAD…») es un espacio que falta,
+# no una mutilación: ese caso no se toca porque borrar sería perder texto bueno.
+_PEDAZOS_QUE_SI_SON_PALABRA = frozenset(
+    """A E O U Y I II III IV V VI VII VIII IX X EL LA LO DE EN SE ES SI NO AL SU
+    UN SU LOS LAS DEL CON POR QUE SUS ESE ESA UNA HUS EPS IPS UCI PBS CUP ART NUM
+    INC LIT PAR CAP PAG SAS NIT IVA RES DEC LEY""".split()
+)
+_RE_FRASE_MUTILADA = re.compile(
+    r"\.(?P<pedazo>[A-ZÁÉÍÓÚÑ]{1,3})(?=\s)[^.<>]{0,400}\.",
+)
+
+
+def _quitar_frase_mutilada(texto: str) -> str:
+    """Borra la oración que quedó empezando con el rabo de una palabra.
+
+    Trabaja SOLO sobre el texto que está fuera de las etiquetas: dentro de una
+    etiqueta viven los estilos, y un reemplazo que cruce una etiqueta termina
+    imprimiendo código en el papel que lee la entidad (ya pasó una vez).
+    """
+    if not texto or "." not in texto:
+        return texto
+
+    def _sub(m: "re.Match[str]") -> str:
+        if m.group("pedazo").upper() in _PEDAZOS_QUE_SI_SON_PALABRA:
+            return m.group(0)
+        logger.warning(
+            f"[FRASE-MUTILADA] se borró una oración que empezaba con el rabo de "
+            f"una palabra («.{m.group('pedazo')} …»): {m.group(0)[:90]}"
+        )
+        return "."
+
+    return "".join(
+        parte if parte.startswith("<") else _RE_FRASE_MUTILADA.sub(_sub, parte)
+        for parte in re.split(r"(<[^>]*>)", texto)
+    )
 
 
 def _limpiar_linea_servicio_objetado(dictamen: str, codigo_glosa: str) -> str:
@@ -11852,7 +12021,12 @@ class GlosaService:
         try:
             from app.services.citation_verifier import verificar_citas as _vc
 
-            verif_citas = _vc(dictamen, eps=str(data.eps or ""), evidencia=_evidencia_leida)
+            # El revisor lee el escrito del hospital, no los avisos del motor.
+            verif_citas = _vc(
+                _sin_la_voz_del_motor(dictamen),
+                eps=str(data.eps or ""),
+                evidencia=_evidencia_leida,
+            )
 
             # ═══════════════════════════════════════════════════════════
             #  RED FINAL ronda 2 (12-jun-2026, fix #2): NUNCA radicar una
@@ -11876,7 +12050,7 @@ class GlosaService:
                     if _dictamen_descomillado != dictamen:
                         dictamen = _dictamen_descomillado
                         verif_citas = _vc(
-                            dictamen,
+                            _sin_la_voz_del_motor(dictamen),
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
                         )
@@ -12262,7 +12436,7 @@ class GlosaService:
                     # Se vuelve a revisar, como ya se hacía tras descomillar.
                     try:
                         verif_citas = _vc(
-                            dictamen,
+                            _sin_la_voz_del_motor(dictamen),
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
                         )
@@ -12438,7 +12612,7 @@ class GlosaService:
             try:
                 if dictamen != _dictamen_antes_de_las_redes_de_normas:
                     verif_citas = _vc(
-                        dictamen,
+                        _sin_la_voz_del_motor(dictamen),
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
                     )
@@ -14268,6 +14442,7 @@ class GlosaService:
         # renglón del servicio terminando en guion. Se limpia acá, mientras los
         # campos todavía son texto: el limpiador no toca renglones con etiquetas.
         argumento = limpiar_frases_a_medias(argumento)
+        argumento = _quitar_frase_mutilada(argumento)
         servicio = limpiar_frases_a_medias(servicio) if servicio else servicio
         argumento = a_mayusculas_html(argumento)
         # 26-08-2026: los avisos que el motor le agrega al dictamen viajan como
@@ -14360,9 +14535,21 @@ class GlosaService:
         bloque_normas = ""
         if normas_clave:
             normas_html = normas_clave.replace("|", "<br>")
+            # 15-09-2026 (mesa de pruebas, tanda 3). El título decía «3 normas»
+            # fuera lo que fuera que hubiera debajo. En la glosa #2827 salieron
+            # DOS y el letrero seguía anunciando tres: la entidad cuenta y ve
+            # que falta una. El número se cuenta sobre lo que de verdad quedó
+            # —el filtro de normas citables puede haber sacado alguna— y se
+            # escribe en singular cuando es una sola.
+            _n_normas = len([x for x in normas_clave.split("|") if x.strip()])
+            _rotulo_normas = (
+                "1 norma relevante para este caso"
+                if _n_normas == 1
+                else f"{_n_normas} normas más relevantes para este caso"
+            )
             bloque_normas = f"""
             <div style="background:#dbeafe;border:2px solid #3b82f6;border-radius:8px;padding:12px;margin-top:10px;">
-                <div style="font-weight:bold;color:#1e40af;margin-bottom:8px;">FUNDAMENTO NORMATIVO — 3 normas más relevantes para este caso:</div>
+                <div style="font-weight:bold;color:#1e40af;margin-bottom:8px;">FUNDAMENTO NORMATIVO — {_rotulo_normas}:</div>
                 <div style="color:#1e3a8a;line-height:1.8;">{normas_html}</div>
             </div>"""
 
