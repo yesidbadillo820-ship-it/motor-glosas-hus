@@ -3186,6 +3186,59 @@ def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
     return hallazgos
 
 
+# ── Una glosa de tarifa que no trae una sola cifra ───────────────────────
+#
+# 15-09-2026 (mesa de pruebas, tanda 2). Los CINCO dictámenes de tarifa se
+# ratificaron y el defecto era el mismo en los cinco: afirmaban que el valor
+# «se ajusta», «coincide» o «corresponde EXACTAMENTE» y no escribían un solo
+# número. En una glosa de tarifa eso es pedirle a la entidad que crea.
+#
+# La red es estrecha a propósito, porque esta marca BLOQUEA: solo entra si la
+# causal es de la familia TA, si el escrito AFIRMA conformidad con una tarifa,
+# y si no hay ni rastro de cuenta —ni UVB, ni SMDLV, ni una multiplicación, ni
+# un segundo monto además del objetado—. Un dictamen de tarifa que discuta
+# motivación, extemporaneidad o competencia no la dispara: no afirma tarifa.
+_RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
+    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON|CONFORME\s+A)"
+    r"(?:\W+\w+){0,6}?\W+TARIFA",
+    re.IGNORECASE,
+)
+# Rastro de que alguien hizo la cuenta. Ojo: nombrar la UVB NO es hacer una
+# cuenta — «TARIFA SOAT UVB VIGENTE» es el NOMBRE de la tarifa, y con esa sola
+# palabra se escapaba el peor dictamen de la tanda 2 (la glosa #2959). Lo que
+# cuenta es una CIFRA pegada a la unidad: «163,87 UVB».
+_RE_HAY_CUENTA = re.compile(
+    r"\d[\d.,]*\s*(?:UVB|SMDLV)\b|(?:UVB|SMDLV)\s*[×x*]\s*\$?\s*\d|"
+    r"\bMULTIPLIC|[×x]\s*\$\s*\d",
+    re.IGNORECASE,
+)
+_RE_UN_MONTO = re.compile(r"\$\s?\d[\d\.,]{3,}")
+
+
+def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
+    """Motivo de bloqueo si un escrito de TARIFA no exhibe ninguna cuenta.
+
+    Devuelve cadena vacía cuando no aplica — que es casi siempre.
+    """
+    if not argumento or not str(codigo or "").strip().upper().startswith("TA"):
+        return ""
+    texto = _solo_texto_argumento(argumento) or ""
+    if not _RE_AFIRMA_CONFORMIDAD_TARIFARIA.search(texto):
+        return ""
+    if _RE_HAY_CUENTA.search(texto):
+        return ""
+    # Dos montos distintos ya son una comparación; uno solo es el objetado.
+    if len({m.group(0).replace(" ", "") for m in _RE_UN_MONTO.finditer(texto)}) >= 2:
+        return ""
+    return (
+        "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA. El escrito afirma que el "
+        "valor facturado se ajusta a la tarifa y no exhibe la liquidación: ni el "
+        "código, ni las UVB, ni la multiplicación, ni el resultado. En una glosa "
+        "de tarifa gana quien hace la cuenta — a la entidad le basta pedir la "
+        "liquidación para ratificar. Agregue la cuenta antes de radicar."
+    )
+
+
 _MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
@@ -3205,6 +3258,10 @@ _MARCAS_DE_BLOQUEO = (
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
     ("AFIRMA SIN PROBAR", "Dice que aportó soportes pero no señala ninguno"),
+    (
+        "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
+        "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
+    ),
     (
         "LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA",
         "El valor que dice el escrito no es el valor objetado",
@@ -5856,6 +5913,57 @@ def _linea_servicio_determinista(
     if not descripcion:
         return ""
     return f"{descripcion} (CUPS {cups})" if en_catalogo else descripcion
+
+
+# ── Preposición colgando, y renglón que termina en guion ────────────────
+#
+# 15-09-2026. Lo mismo, en seis dictámenes de las tres tandas de la mesa:
+#
+#   «...POR CONCEPTO DE DIFERENCIA TARIFARIA SOBRE, INTERPUESTA POR...»
+#   «...POR CONCEPTO DE AUSENCIA DE SOPORTE DE DISPOSITIVOS MEDICOS SOBRE,...»
+#   «...DE DISPOSITIVOS MEDICOS FACTURADOS BAJO, INTERPUESTA POR...»
+#   «Servicio objetado: DISPOSITIVOS MEDICOS -»
+#   «Servicio objetado: PROCEDIMIENTO QUIRURGICO FACTURADO BAJO»
+#
+# Sale de una plantilla del estilo «...DE {concepto} SOBRE {servicio}, ...»
+# cuando {servicio} viene vacío: queda la preposición sola contra la coma. En
+# español ninguna preposición va pegada a una coma o a un punto, así que
+# quitarla no puede romper una frase correcta.
+_RE_PREPOSICION_COLGANDO = re.compile(
+    r"\s+(?:SOBRE|BAJO|PARA|CON|ANTE|TRAS|DESDE|HACIA|MEDIANTE|DURANTE|SEG[ÚU]N|"
+    r"ENTRE|HASTA|DE|EN|POR|A)\s*(?=[,.;:])",
+    re.IGNORECASE,
+)
+# Un renglón que se queda a medias: termina en separador («... MEDICOS -») o
+# en una preposición suelta («... FACTURADO BAJO»). Un párrafo bien escrito no
+# termina en ninguna de las dos cosas, así que el recorte es seguro.
+_RE_RENGLON_A_MEDIAS = re.compile(
+    r"(?:[ \t]*[-–—:;,]+|[ \t]+(?:SOBRE|BAJO|PARA|CON|ANTE|TRAS|DESDE|HACIA|"
+    r"MEDIANTE|DURANTE|SEG[ÚU]N|ENTRE|HASTA|DE|EN|POR)(?=[ \t]*$))+[ \t]*$",
+    re.MULTILINE | re.IGNORECASE,
+)
+
+
+def limpiar_frases_a_medias(texto: str) -> str:
+    """Quita la preposición que quedó sola contra una coma y el separador que
+    cuelga al final de un renglón. No toca nada más.
+
+    NO TOCA LOS RENGLONES CON ETIQUETAS. La regla del final de renglón borraría
+    el «;» que cierra una declaración de CSS —`padding:12px;`— y dejaría el
+    estilo roto dentro del escrito. Es exactamente el defecto que se corrigió
+    esta misma mañana en el limpiador de citas: un reemplazo que cruza una
+    etiqueta termina imprimiendo código en el papel que lee la EPS.
+    """
+    if not texto:
+        return texto
+    salida = []
+    for renglon in texto.split("\n"):
+        if "<" in renglon or ">" in renglon:
+            salida.append(renglon)
+            continue
+        limpio = _RE_PREPOSICION_COLGANDO.sub("", renglon)
+        salida.append(_RE_RENGLON_A_MEDIAS.sub("", limpio))
+    return "\n".join(salida)
 
 
 def _limpiar_linea_servicio_objetado(dictamen: str, codigo_glosa: str) -> str:
@@ -11977,6 +12085,40 @@ class GlosaService:
             except Exception as _e_cf3:
                 logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
 
+            # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
+            # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
+            # el defecto era el mismo: afirmaban que el valor «se ajusta» o
+            # «corresponde EXACTAMENTE» sin escribir un número. Esto BLOQUEA,
+            # como la red de arriba: el motor ya le entrega a la IA la
+            # liquidación del CUPS (ver `contexto_tarifa_oficial`), así que un
+            # escrito sin cuenta es un escrito que no la usó.
+            try:
+                _sin_cuenta = _glosa_de_tarifa_sin_una_cifra(
+                    _solo_texto_argumento(dictamen) or "",
+                    str(locals().get("codigo_det") or ""),
+                )
+                if _sin_cuenta:
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">LA RESPUESTA DE '
+                        "TARIFA NO TRAE UNA SOLA CIFRA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito afirma que el valor facturado se ajusta a la tarifa "
+                        "y no exhibe la liquidación: ni el código, ni las UVB, ni la "
+                        "multiplicación, ni el resultado. En una glosa de tarifa gana "
+                        "quien hace la cuenta — a la entidad le basta pedir la "
+                        "liquidación para ratificar. <b>Agregue la cuenta antes de "
+                        "radicar.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: es una glosa de tarifa y la respuesta no trae una sola "
+                        "cifra. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning("[TARIFA-SIN-CUENTA] escrito de tarifa sin liquidación")
+            except Exception as _e_tsc:
+                logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_tsc}")
+
             # 08-09-2026 (caso 1) — LA CIFRA QUE DICE EL ESCRITO. La glosa
             # objetaba $19.500 y el texto radicable decía «POR UN VALOR
             # OBJETADO DE $ 19.». La entidad tiene la factura: ve que el
@@ -14047,6 +14189,13 @@ class GlosaService:
         # por igual venga de donde venga: dictamen normal, plantilla fija o
         # refinado. Antes dependía de que el modelo obedeciera y salía
         # mezclado (05-08-2026, pedido de Yesid).
+        # 15-09-2026 — LAS FRASES QUE SE QUEDAN A MEDIAS. Seis dictámenes de
+        # las tres tandas de la mesa salieron con una preposición sola contra la
+        # coma («...DIFERENCIA TARIFARIA SOBRE, INTERPUESTA POR...») o con el
+        # renglón del servicio terminando en guion. Se limpia acá, mientras los
+        # campos todavía son texto: el limpiador no toca renglones con etiquetas.
+        argumento = limpiar_frases_a_medias(argumento)
+        servicio = limpiar_frases_a_medias(servicio) if servicio else servicio
         argumento = a_mayusculas_html(argumento)
         # 26-08-2026: los avisos que el motor le agrega al dictamen viajan como
         # texto plano para que las mallas puedan seguir leyéndolos. Acá, en el

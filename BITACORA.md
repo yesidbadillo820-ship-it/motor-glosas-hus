@@ -91,6 +91,82 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 15-09-2026 (2) — El motor tenía la calculadora apagada al lado, y ya quedó prendida
+
+Lo que la mesa de pruebas destapó en dos días se puede decir en una frase: de
+diez dictámenes de dos tandas, los diez murieron por **afirmar sin exhibir**. En
+soportes era «los documentos están» sin un folio; en tarifas, «el valor coincide»
+sin una cifra. Hoy se atacó eso de raíz.
+
+**① La calculadora, enchufada.** Se midió por qué los dictámenes de tarifa no
+traían números: para un procedimiento quirúrgico, la información de tarifa que se
+le entrega a la IA salía **vacía — cero caracteres**. El tarifario SOAT está
+ordenado por código SOAT, y una cirugía no tiene un código sino **cinco
+componentes** de su grupo quirúrgico. La IA se sentaba a escribir sin un número.
+
+Lo más duro: el hospital **ya tenía la calculadora** (`liquidador_cirugias`), y su
+único usuario en todo el programa era la pantalla manual de liquidación. El
+análisis de glosas no la llamaba nunca. Ahora sí. Lo que recibe la IA:
+
+| ASISTENCIA DEL PARTO (CUPS 735301) — grupo 7 | |
+|---|---|
+| Derechos de sala · cód. 39209 | 63,65 UVB = $770.800 |
+| Honorarios del ginecoobstetra · cód. 39005 | 33,91 UVB = $410.700 |
+| Ayudantía quirúrgica · cód. 39118 | 8,94 UVB = $108.300 |
+| Anestesiólogo · cód. 39105 | 19,98 UVB = $242.000 |
+| Materiales y medicamentos · cód. 39303 | 37,39 UVB = $452.800 |
+| **TOTAL** | **163,87 UVB × $12.110 = $1.984.500** |
+
+Y va con la orden expresa: *usa estas cifras; nunca escribas que el valor
+«corresponde exactamente» sin exhibir la liquidación*.
+
+**② El freno, con su marca.** El motor ya sabía marcar un dictamen como **no
+radicable**; lo que faltaba era la marca para este defecto. Ahora, **una respuesta
+de tarifa que afirme que el valor se ajusta y no traiga una sola cifra no sale**.
+La red es estrecha a propósito, porque esta marca bloquea: solo entra si la
+causal es de tarifa, si el escrito afirma conformidad y si no hay ni rastro de
+cuenta. Un escrito que discuta motivación o extemporaneidad no la dispara.
+
+Se cuidó un detalle que se había escapado: **nombrar la UVB no es hacer una
+cuenta**. «TARIFA SOAT UVB VIGENTE» es el *nombre* de la tarifa, y con esa sola
+palabra se colaba el peor dictamen de la tanda 2. Ahora hace falta una **cifra
+pegada** a la unidad: «163,87 UVB».
+
+**③ Las frases que se quedaban a medias.** En seis dictámenes de las tres tandas
+quedó una preposición sola contra la coma —«…DIFERENCIA TARIFARIA **SOBRE,**
+INTERPUESTA POR…», «…DISPOSITIVOS MÉDICOS FACTURADOS **BAJO,**…»— y el renglón
+del servicio terminando en guion: «Servicio objetado: DISPOSITIVOS MÉDICOS **-**».
+Sale de una plantilla «…DE {concepto} SOBRE {servicio}…» con el servicio vacío.
+Ya se limpia. **Y el limpiador no toca los renglones con etiquetas**, que es la
+lección de esta misma mañana: un reemplazo que cruza una etiqueta termina
+imprimiendo código en el papel que lee la EPS.
+
+**④ La glosa del Hospital Naval, respondida y guardada como ejemplo.** La factura
+HUS0000551353 (10 renglones, $665.410 objetados). Esa entidad **no tiene
+contrato**, así que rigen **dos tarifas y no una**: SOAT pleno para lo que el
+manual tarifa, y la tarifa institucional del HUS (Resoluciones 054 y 124 de 2026)
+para lo que no, por el artículo 87 del Decreto 2423 de 1996.
+
+- **El parto se cae solo:** se facturaron $1.510.500 y el manual da $1.984.500.
+  Estamos **$474.000 por debajo**. No hay mayor valor que glosar.
+- **La monitoría fetal:** el código 3705 que la entidad dice aceptar **no existe**
+  en el manual, y lo facturado fue *anteparto*, que el manual no tarifa.
+- **La estancia:** las tarifas de habitación se fijan por nivel de institución y
+  número de camas, **no por complejidad del paciente**.
+- **Los laboratorios:** el área decidió **no aceptarlos**, y hay con qué — la
+  causal FA5701 está mal aplicada dos veces: es de apoyo *terapéutico* y esos son
+  exámenes de laboratorio (*diagnóstico*), y es por diferencias en *cantidades*
+  mientras la entidad objeta *valor*.
+
+Las cinco respuestas quedaron como **ejemplos del par exacto** (entidad + código)
+con `tools/sembrar_ejemplos_naval.py`. No se metieron al banco genérico a
+propósito: el banco es por familia y sin nombre de entidad, y un texto que nombra
+al Hospital Naval se le inyectaría a todas las demás.
+
+**Una advertencia honesta sobre los laboratorios:** ese escrito gana por la
+**forma**, no por la tarifa. No dice que el valor facturado esté bien, porque no
+lo está. Si va a conciliación, el fondo tarifario reaparece.
+
 ### 15-09-2026 — Se coló código de la pantalla dentro del escrito que se radica
 
 **Lo que se vio.** En la pantalla del auditor, la glosa **CO0601 de $1.400** de

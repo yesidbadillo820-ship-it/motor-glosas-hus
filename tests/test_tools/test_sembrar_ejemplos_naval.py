@@ -82,11 +82,30 @@ def test_la_ia_las_recibe_para_esa_entidad_y_ese_codigo(sembrador, db):
         assert got[0].eps == sembrador.ENTIDAD
 
 
-def test_no_se_siembra_la_causal_que_se_acepto(sembrador, db):
-    """Los laboratorios (FA5701) se aceptaron porque la entidad reconoció el
-    SOAT pleno al centavo. No hay defensa que enseñar ahí, y meter una sería
-    enseñarle a la IA a pelear una glosa que el hospital perdió bien perdida."""
-    assert not [p for p in sembrador.PLANTILLAS if p["codigo_glosa"] == "FA5701"]
+def test_la_de_los_laboratorios_no_pelea_la_tarifa_sino_la_causal(sembrador, db):
+    """15-09-2026, decisión del área: los laboratorios (FA5701) NO se aceptan.
+
+    El primer análisis recomendó aceptarlos, porque la entidad reconoció el SOAT
+    pleno al centavo y se facturó por encima. El área decidió no aceptar, y hay
+    con qué: la causal está mal aplicada dos veces —FA5701 es de apoyo
+    TERAPÉUTICO y esos son exámenes de laboratorio (apoyo DIAGNÓSTICO), y es por
+    diferencias en CANTIDADES mientras la entidad objeta VALOR—.
+
+    Lo que esta prueba cuida es que el ejemplo defienda por la CAUSAL y no por
+    la tarifa: afirmar que el valor facturado está bien sería mentir, y sería
+    enseñarle a la IA justo el defecto que mató los diez dictámenes de la mesa.
+    """
+    fa = next(p for p in sembrador.PLANTILLAS if p["codigo_glosa"] == "FA5701")
+    a = fa["argumento"].upper()
+    assert "INDEBIDA APLICACION DE LA CAUSAL" in a
+    assert "APOYO DIAGNOSTICO" in a and "APOYO TERAPEUTICO" in a
+    assert "TAXATIVO" in a
+    for mentira in (
+        "EL VALOR FACTURADO CORRESPONDE A LA TARIFA",
+        "SE AJUSTA A LA TARIFA",
+        "COINCIDE CON LA TARIFA",
+    ):
+        assert mentira not in a, f"el ejemplo afirma lo que no es: {mentira}"
 
 
 class TestElTextoEnsenaLoCorrecto:
@@ -108,7 +127,7 @@ class TestElTextoEnsenaLoCorrecto:
     def test_todas_le_piden_a_la_entidad_mostrar_su_liquidacion(self, sembrador):
         for p in sembrador.PLANTILLAS:
             a = p["argumento"].upper()
-            assert "PRECISE" in a, p["codigo_glosa"]
+            assert "PRECIS" in a, p["codigo_glosa"]
 
     def test_las_de_tarifa_nombran_las_dos_tarifas_aplicables(self, sembrador):
         """Sin contrato rigen SOAT pleno y, para lo que el manual no tarifa, la

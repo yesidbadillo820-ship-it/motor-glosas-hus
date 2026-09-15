@@ -199,3 +199,70 @@ class TestLaLey1438NoSeCuelaEnElPie:
         from app.services.glosa_service import _solo_normas_citables
 
         assert _solo_normas_citables("LEY 1438 DE 2011 ART. 56", "COBERTURA.") == ""
+
+
+# ─── Frases que se quedan a medias ──────────────────────────────────────────
+
+
+class TestLaPreposicionQueQuedoColgando:
+    """15-09-2026. En SEIS dictámenes de las tres tandas de la mesa:
+
+        «...POR CONCEPTO DE DIFERENCIA TARIFARIA SOBRE, INTERPUESTA POR...»
+        «...DE DISPOSITIVOS MÉDICOS FACTURADOS BAJO, INTERPUESTA POR...»
+        «Servicio objetado: DISPOSITIVOS MÉDICOS -»
+
+    Sale de una plantilla «...DE {concepto} SOBRE {servicio}, ...» con el
+    servicio vacío. En español ninguna preposición va pegada a una coma.
+    """
+
+    @pytest.mark.parametrize(
+        "antes,despues",
+        [
+            (
+                "POR CONCEPTO DE DIFERENCIA TARIFARIA SOBRE, INTERPUESTA POR FAMISANAR.",
+                "POR CONCEPTO DE DIFERENCIA TARIFARIA, INTERPUESTA POR FAMISANAR.",
+            ),
+            (
+                "DE DISPOSITIVOS MÉDICOS FACTURADOS BAJO, INTERPUESTA POR LA EPS.",
+                "DE DISPOSITIVOS MÉDICOS FACTURADOS, INTERPUESTA POR LA EPS.",
+            ),
+            (
+                "Servicio objetado: DISPOSITIVOS MÉDICOS -",
+                "Servicio objetado: DISPOSITIVOS MÉDICOS",
+            ),
+            (
+                "Servicio objetado: PROCEDIMIENTO QUIRÚRGICO FACTURADO BAJO",
+                "Servicio objetado: PROCEDIMIENTO QUIRÚRGICO FACTURADO",
+            ),
+        ],
+    )
+    def test_los_casos_reales_quedan_limpios(self, antes, despues):
+        from app.services.glosa_service import limpiar_frases_a_medias
+
+        assert limpiar_frases_a_medias(antes) == despues
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "ESE HUS NO ACEPTA LA GLOSA Y SOLICITA EL PAGO ÍNTEGRO DE LO FACTURADO.",
+            "SE APORTAN LA HISTORIA CLÍNICA, LOS RIPS Y LA FACTURA ELECTRÓNICA.",
+            "EL VALOR FACTURADO, CONFORME AL MANUAL, CORRESPONDE A LA TARIFA.",
+            "Servicio objetado: ASISTENCIA DEL PARTO CON O SIN EPISIORRAFIA",
+            "Contrato: SIN CONTRATO PACTADO",
+            "Tarifa aplicada: SOAT PLENO",
+            "",
+        ],
+    )
+    def test_no_toca_una_frase_bien_escrita(self, texto):
+        from app.services.glosa_service import limpiar_frases_a_medias
+
+        assert limpiar_frases_a_medias(texto) == texto
+
+    def test_no_se_mete_con_el_html(self):
+        """La lección de esta misma mañana: la regla del final de renglón
+        borraría el «;» que cierra una declaración de CSS y dejaría el estilo
+        roto dentro del escrito que lee la EPS."""
+        from app.services.glosa_service import limpiar_frases_a_medias
+
+        html = '<div style="background:#f0fdf4;border:2px solid #16a34a;padding:12px;">'
+        assert limpiar_frases_a_medias(html) == html
