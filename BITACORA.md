@@ -147,6 +147,48 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 15-09-2026 (4) — Llegó el anexo, y el motor dejó de estar a ciegas en soportes
+
+El área consiguió el **PDF oficial de la Resolución 1885 de 2024**, que es la que
+sustituyó el Anexo Técnico No. 1 de la Resolución 2284 de 2023. Ese anexo es el
+documento que decide una glosa de soportes, y era lo único que no se podía
+inventar.
+
+**Quedó cargado**: se transcribió de las páginas 10 a 12 el listado
+«SOPORTES DE COBRO SEGÚN MODALIDAD DE PAGO» — **12 tipos de servicio y 73
+soportes exigibles**, palabra por palabra, con constancia de dónde salió.
+
+**Lo que el motor ya sabe decir.** Para una **internación o procedimiento
+quirúrgico**, el anexo exige: factura de venta en salud, orden o prescripción
+facultativa, **epicrisis**, hoja de administración de medicamentos,
+interpretación de los apoyos diagnósticos en la epicrisis, descripción
+quirúrgica y registro de anestesia *si aplican*, lista de precios cuando no hay
+contrato, la factura del cobro al SOAT/ADRES en accidente de tránsito, los RIPS
+y la evidencia del envío del trámite.
+
+**Por qué esto importa tanto.** La primera tanda de la mesa fueron cinco glosas
+de soportes y las cinco se perdieron. La #2827 era exactamente esto: FAMISANAR
+glosó por **«ausencia total, parcial o inconsistencia en la epicrisis que
+soporta la estancia»**, y el escrito contestó «se radicó con la totalidad de los
+soportes» sin nombrar la epicrisis ni un folio. Ahora se puede responder con el
+anexo en la mano: qué exige, cuál de esos documentos está en el expediente y con
+qué folio.
+
+**Y algo que el anexo destapa de una vez.** Los escritos de la tanda 1 enumeraban
+«descripción quirúrgica y registro anestésico» en una estancia de cuidado
+intermedio neonatal. El anexo dice que esos dos van **«si aplica»** — en una
+estancia sin cirugía, no aplican. Enumerarlos de plantilla es justo lo que le
+mostraba a la entidad que el escrito no se leyó.
+
+**La prohibición se levantó sola**, como estaba previsto: el motor ya no frena el
+escrito que afirme cumplir el anexo, porque ahora esa afirmación **se puede
+comprobar**. Las pruebas que daban por hecho que no había anexo se reescribieron
+para cubrir los dos estados — el de antes y el de hoy.
+
+**Lo que sigue faltando de esa familia:** el **Anexo Técnico No. 5 de la
+Resolución 3047 de 2008**, que es el que aplica a servicios prestados **antes del
+1 de abril de 2026**. Para lo de 2026 en adelante ya está lo que hace falta.
+
 ### 15-09-2026 (3) — Las ramas juntadas y el motor deja de jurar lo que no puede leer
 
 **Las ramas, arregladas.** El PC del motor trabaja sobre la rama **`motor-glosas`**,
