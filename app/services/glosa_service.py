@@ -3239,6 +3239,67 @@ def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
     )
 
 
+# ── El motor hizo la cuenta y el escrito no la muestra ───────────────────
+#
+# 15-09-2026 (mesa de pruebas, tanda 5). La cesárea #3049 salió por tercera vez
+# sin una sola cifra, y esta vez se comprobó que la liquidación SÍ le había
+# llegado a la IA: el prompt traía «grupo quirúrgico 8 · 180,12 UVB ·
+# $2.181.300 a SOAT pleno» con la orden de usarla. La IA la ignoró, y el
+# dictamen salió con el sello verde «VALIDADO · ENVIAR».
+#
+# La red anterior no lo frenó por dos motivos: exigía una forma concreta de
+# afirmar («se ajusta», «corresponde exactamente») y se conformaba con que
+# hubiera UNA cifra — y la había: el valor objetado, repetido de vuelta.
+#
+# Esta red no discute cómo está redactado. Pregunta una sola cosa, y es
+# comprobable: si el motor calculó la liquidación, ¿aparece en el escrito? Se
+# da por exhibida con cualquiera de las cifras calculadas, con las UVB, o con
+# dos montos distintos (dos montos ya son una comparación). Repetir el valor
+# objetado no cuenta como cuenta.
+_RE_CIFRA_SUELTA = re.compile(r"\d[\d.,]*")
+
+
+def _solo_digitos(cifra: str) -> str:
+    return re.sub(r"[^\d]", "", cifra or "")
+
+
+def _cifras_de(texto: str) -> set[str]:
+    return {d for m in _RE_CIFRA_SUELTA.findall(texto or "") if (d := _solo_digitos(m))}
+
+
+def _la_liquidacion_calculada_no_aparece(argumento: str, texto_glosa: str, codigo: str) -> str:
+    """Motivo de bloqueo si el motor liquidó el CUPS y el escrito no lo muestra.
+
+    Cadena vacía cuando no hay liquidación que exhibir — que es lo honesto: si
+    el catálogo no reconoce ningún código del texto, no hay cuenta que exigir.
+    """
+    if not argumento or not str(codigo or "").strip().upper().startswith("TA"):
+        return ""
+    try:
+        from app.services.tarifas_oficiales import contexto_de_los_cups_del_texto
+
+        liquidacion = contexto_de_los_cups_del_texto(texto_glosa or "")
+    except Exception:  # noqa: BLE001 — sin tarifario no se le exige nada al escrito
+        return ""
+    if not liquidacion:
+        return ""
+    texto = _solo_texto_argumento(argumento) or ""
+    if _RE_HAY_CUENTA.search(texto):
+        return ""
+    if len({m.group(0).replace(" ", "") for m in _RE_UN_MONTO.finditer(texto)}) >= 2:
+        return ""
+    if _cifras_de(liquidacion) & _cifras_de(texto):
+        return ""
+    return (
+        "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA. El tarifario oficial "
+        "ya liquidó este servicio y esa liquidación se le entregó a la IA; el "
+        "escrito salió sin ninguna de esas cifras. En una glosa de tarifa gana "
+        "quien hace la cuenta: a la entidad le basta pedir la liquidación para "
+        "ratificar. Use «Refinar con IA» para que el dictamen exhiba las UVB, la "
+        "multiplicación y el total, y compárelos con lo facturado."
+    )
+
+
 # ── Afirmar que se cumple un anexo que el motor no puede leer ────────────
 #
 # 15-09-2026. La primera tanda de la mesa fueron cinco glosas de SOPORTES y las
@@ -3301,6 +3362,13 @@ _MARCAS_DE_BLOQUEO = (
     (
         "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
         "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
+    ),
+    # 15-09-2026 (tanda 5). La de arriba se conformaba con una cifra cualquiera
+    # —y el valor objetado, repetido, contaba—. Esta exige la liquidación que el
+    # propio motor calculó y le entregó a la IA.
+    (
+        "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA",
+        "El motor liquidó el CUPS y el escrito no exhibe ninguna de esas cifras",
     ),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
@@ -7759,8 +7827,27 @@ def _glosa_es_de_soportes(codigo: str, texto_glosa: str) -> bool:
     )
 
 
+# 15-09-2026. Lo que hay que hacer cuando el motor no pudo mirar el servidor.
+# El servidor de radicación del HUS tiene 822.164 archivos indexados, y el motor
+# sólo los mira si alguien escribió el número de factura. Ese campo vive en un
+# acordeón «Facturación (opcional)» cerrado: el gestor no lo ve y el dictamen
+# sale afirmando lo que nadie abrió. Cuando falta el número, el aviso tiene que
+# decir eso —no «busque el folio a mano»—, porque escribirlo resuelve el caso.
+_COMO_VER_LOS_SOPORTES = (
+    " Ojo con esto primero: este análisis se hizo SIN número de factura, y sin él "
+    "el motor no puede mirar el servidor de radicación. Escriba el N° de factura "
+    "en el formulario y vuelva a analizar: el dictamen va a poder nombrar los "
+    "soportes que de verdad están, con su nombre de archivo, y esta advertencia "
+    "desaparece sola."
+)
+
+
 def _avisar_si_afirma_soportes_sin_probarlos(
-    dictamen: str, codigo: str, texto_glosa: str, evidencia: str
+    dictamen: str,
+    codigo: str,
+    texto_glosa: str,
+    evidencia: str,
+    sin_numero_de_factura: bool = False,
 ) -> str:
     """Avisa cuando la respuesta a una glosa de soportes no señala el folio.
 
@@ -7791,6 +7878,7 @@ def _avisar_si_afirma_soportes_sin_probarlos(
             "en qué documento, en qué folio o de qué fecha está lo que ella busca, ni qué "
             "profesional lo firmó. Use el Auditor Forense de esta misma pantalla para "
             "ubicarlo y agréguelo: la entidad no discute lo que está probado."
+            + (_COMO_VER_LOS_SOPORTES if sin_numero_de_factura else "")
         )
 
     if afirma_en_bloque:
@@ -7804,6 +7892,7 @@ def _avisar_si_afirma_soportes_sin_probarlos(
             "entidad le basta pedir el folio para ratificar la glosa. Ubique el documento "
             "con el Auditor Forense y nómbrelo, o cambie la afirmación por lo que sí se "
             "puede probar y exíjale a la entidad que precise qué folio echa de menos."
+            + (_COMO_VER_LOS_SOPORTES if sin_numero_de_factura else "")
         )
     return dictamen
 
@@ -9786,12 +9875,23 @@ class GlosaService:
 
                     ctx_oficial = contexto_de_los_cups_del_texto(texto_base)
                     if ctx_oficial:
+                        # 15-09-2026 (tanda 5). Este bloque ya le llegaba a la
+                        # IA con la liquidación completa de la cesárea y la IA
+                        # la ignoró: el dictamen salió sin una cifra y con el
+                        # sello verde. Pedir no alcanzaba; ahora se le dice qué
+                        # pasa si no la usa, y una red lo comprueba después
+                        # (`_la_liquidacion_calculada_no_aparece`).
                         system_prompt += (
-                            "\n\n═══ VALOR OFICIAL CONOCIDO DEL CUPS ═══\n"
+                            "\n\n═══ LA CUENTA YA ESTÁ HECHA — ÚSALA ═══\n"
                             + ctx_oficial
                             + "\n═══════════════════════════════════════\n"
-                            "USA ESTE VALOR EXACTO EN EL DICTAMEN. Cita la "
-                            "resolución en el argumento. No inventes cifras."
+                            "ESTO NO ES OPCIONAL. El dictamen TIENE que escribir "
+                            "estas cifras: las UVB, la multiplicación y el total, y "
+                            "compararlos con el valor facturado. Un escrito de "
+                            "tarifa que no exhibe la cuenta queda BLOQUEADO y no se "
+                            "puede radicar, por bien redactado que esté. Repetir el "
+                            "valor objetado NO es hacer la cuenta. No inventes "
+                            "cifras distintas de estas."
                         )
                 except Exception:
                     pass
@@ -12397,6 +12497,41 @@ class GlosaService:
                         "cifra. El dictamen quedó marcado como NO listo para radicar."
                     )
                     logger.warning("[TARIFA-SIN-CUENTA] escrito de tarifa sin liquidación")
+            except Exception as _e_sc:
+                logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_sc}")
+
+            # 15-09-2026 (tanda 5) — LA CUENTA QUE EL MOTOR YA HIZO. La red de
+            # arriba se conformaba con una cifra cualquiera, y el valor objetado
+            # repetido de vuelta contaba como cifra. Esta pregunta lo único que
+            # importa: el motor liquidó el CUPS y se lo entregó a la IA, ¿la IA
+            # lo usó? Si no, no se radica.
+            try:
+                _sin_la_cuenta_del_motor = _la_liquidacion_calculada_no_aparece(
+                    _solo_texto_argumento(dictamen) or "",
+                    str(getattr(data, "tabla_excel", "") or ""),
+                    str(locals().get("codigo_det") or ""),
+                )
+                if _sin_la_cuenta_del_motor:
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL MOTOR HIZO LA '
+                        "CUENTA Y EL ESCRITO NO LA MUESTRA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El tarifario oficial ya liquidó este servicio y esa liquidación "
+                        "se le entregó a la IA; el escrito salió sin ninguna de esas "
+                        "cifras. En una glosa de tarifa gana quien hace la cuenta: a la "
+                        "entidad le basta pedir la liquidación para ratificar. "
+                        "<b>Use «Refinar con IA» para que el dictamen exhiba las UVB, la "
+                        "multiplicación y el total, y los compare con lo facturado.</b>"
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el motor ya tenía liquidado este CUPS y el escrito no usó "
+                        "ninguna de esas cifras. El dictamen quedó marcado como NO listo "
+                        "para radicar."
+                    )
+                    logger.warning("[LIQUIDACION-IGNORADA] la IA no usó la cuenta del motor")
             except Exception as _e_tsc:
                 logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_tsc}")
 
@@ -12783,6 +12918,9 @@ class GlosaService:
                     str(codigo_det or ""),
                     str(getattr(data, "tabla_excel", "") or ""),
                     _evidencia_leida or "",
+                    sin_numero_de_factura=not str(
+                        getattr(data, "numero_factura", "") or ""
+                    ).strip(),
                 )
             except Exception as _e_sf:
                 logger.debug(f"[SOPORTE-SIN-FOLIO] aviso no aplicado: {_e_sf}")

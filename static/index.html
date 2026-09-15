@@ -2690,6 +2690,18 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <label class="pa-lbl-tiny">EPS / Entidad Pagadora <span style="color:#ef4444">*</span></label>
               <select id="eps-sel" required></select>
             </div>
+            <!-- 15-09-2026 · ESTE CAMPO ESTABA ESCONDIDO Y ES EL QUE MÁS PESA.
+                 Vivía en el acordeón «Facturación (opcional)», cerrado por
+                 defecto. Sin él, el motor NO mira el servidor de radicación
+                 —822.164 archivos indexados— y el dictamen sale afirmando que
+                 los soportes están sin haber abierto ninguno. De opcional no
+                 tiene nada: es lo que convierte una afirmación en una prueba. -->
+            <div class="field pa-field-tight">
+              <label class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
+              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value)"/>
+              <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
+              <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
+            </div>
             <div class="pa-row-2">
               <div class="field pa-field-tight">
                 <label class="pa-lbl-tiny">Etapa</label>
@@ -2724,12 +2736,6 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <span class="pa-acc-hint">opcional</span>
             </summary>
             <div class="pa-acc-body">
-              <div class="field pa-field-tight">
-                <label class="pa-lbl-tiny">N° Factura</label>
-                <input type="text" id="f-factura" placeholder="FV-2024-00001" oninput="buscarConceptosFactura(this.value)"/>
-                <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
-                <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
-              </div>
               <div class="pa-row-2">
                 <div class="field pa-field-tight"><label class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
                 <div class="field pa-field-tight"><label class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0"/></div>
@@ -16802,7 +16808,7 @@ function paGuiaPasos(){
       opcional:true },
     { id:'factura',  tipo:'factura',
       pregunta:'¿Cuál es el número de factura?',
-      ayuda:'El radicado es opcional — si lo tiene, mejor.' },
+      ayuda:'Es el dato que enciende los soportes: con él el motor abre el servidor de radicación y el dictamen puede nombrar los documentos que de verdad están. El radicado es opcional — si lo tiene, mejor.' },
     { id:'valor',    campo:'f-valacp',  tipo:'valor',
       pregunta:'¿Se aceptó algún valor de esta glosa?',
       ayuda:'Si no se aceptó nada, déjelo en 0.',
@@ -16833,7 +16839,7 @@ function paGuiaAvisos(d){
     avisos.push({t:'revisar', txt:'El concepto quedó muy corto. ¿Eso fue todo lo que mandó la EPS?'});
   }
   if(!d.factura){
-    avisos.push({t:'falta', txt:'Sin número de factura no se pueden cruzar los soportes ni el contrato de esa atención.'});
+    avisos.push({t:'falta', txt:'Sin número de factura el motor no puede mirar el servidor de radicación: el dictamen no va a poder nombrar ni un soporte, y a la EPS le basta pedir el folio para ratificar.'});
   }
   return avisos;
 }
