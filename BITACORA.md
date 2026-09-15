@@ -6,7 +6,7 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 14-09-2026
+**Última actualización:** 15-09-2026
 
 ---
 
@@ -125,6 +125,26 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 15-09-2026 — Llega el lote nuevo de COOSALUD (504 facturas) y se mueve la carpeta del repo
+
+**Ojo con la ruta:** `C:\temp-notas` quedó vacía; el repo ahora vive en
+**`C:\motor-glosas\repo`**. Toda guía vieja que diga `cd C:\temp-notas` hay
+que leerla con esa carpeta.
+
+Llegó del portal el **ZIP del 15 de septiembre** (`COOSALUD.zip`, con 6 zips
+adentro). El organizador entra solo en los zips anidados, así que con un solo
+comando quedó armada la carpeta del cargue: **504 facturas** repartidas en
+**2 lotes** (300 + 204), con DETALLES, FACTURAS y GLOSAS alineados —misma
+factura en el mismo número de lote— y **cero archivos sin clasificar**.
+
+Lo que trae el lote: **1.679 glosas** por **$91.998.080**, todas con fecha
+12/09/2026. Es un lote **enteramente administrativo** (1.569 de TARIFAS y 110
+de AUTORIZACIÓN, **ninguna de calidad**), así que se puede responder completo
+sin esperar a las médicas. Ninguna factura pasa de 200 glosas, o sea que no
+hay que partir tandas. **Pendiente:** correr el consolidado con la base DGH de
+servicios facturados para generar el OBJECIONES de cada lote.
+
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
 
@@ -17195,7 +17215,10 @@ del otro (normal) o si son dos motores independientes (el problema del
 
 ## 5) Datos fijos que siempre se necesitan
 
-- **Carpeta de trabajo en Windows:** `C:\temp-notas` (ahí vive el repo).
+- **Carpeta de trabajo en Windows:** `C:\motor-glosas\repo` (ahí vive el repo).
+  *(Desde el 15-09-2026. Antes era `C:\temp-notas`, que quedó vacía — si una
+  guía vieja todavía dice `cd C:\temp-notas`, es esta carpeta la buena. Al
+  lado están `C:\motor-glosas\copias` y `C:\motor-glosas\rescate`.)*
 - **Credenciales:** siempre en variables de entorno (`COOSALUD_USER`,
   `COOSALUD_PASSWORD`). Nunca escritas en archivos ni en comandos.
 - **Índice de soportes:** `D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt`.
