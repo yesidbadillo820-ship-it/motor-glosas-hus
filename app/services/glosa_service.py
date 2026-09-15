@@ -4142,11 +4142,25 @@ def _neutralizar_placeholders_template(texto: str) -> str:
         # quedan secuencias antinaturales tipo "CUYO el", "AL el", "DE
         # el", "PARA el" duplicado. Eliminamos el conector cuando viene
         # seguido del determinante "el/la" ya inyectado.
+        # 15-09-2026 (lote de 22 de la factura HUS0000549506) — ESTA LIMPIEZA SE
+        # COMÍA EL «DE». Iba con IGNORECASE, y así «DE LA» entraba como conector
+        # «DE» + artículo «LA»: el reemplazo dejaba sólo «LA». En el lote salió
+        # «EL LEVANTAMIENTO LA GLOSA», «LA AFIRMACIÓN LA AUDITORÍA», «EL VALOR LA
+        # TARIFA», «ART. 10 LA RESOLUCIÓN 3100» y hasta «el anexo 1 la resolución
+        # 1885 de 2024» en la tabla de soportes. Un escrito así se lee mal y a la
+        # entidad le sobra con eso para no tomárselo en serio.
+        #
+        # La firma del defecto es el choque de cajas: el conector viene del
+        # esqueleto en MAYÚSCULA y el artículo lo inyecta la red en minúscula
+        # («CUYO X» → «CUYO el código»). Se exige esa combinación exacta, sin
+        # IGNORECASE: así «DE LA GLOSA» —todo en mayúscula, escrito por la IA— y
+        # «de la resolución» —todo en minúscula, de la tabla de soportes— quedan
+        # los dos intactos, y sólo se limpia el remiendo de la propia red.
         resultado = re.sub(
-            r"\b(CUYO|CUYA|EN\s+EL|EN\s+LA|AL|A\s+LA|DEL?|DE\s+LA|PARA\s+EL|PARA\s+LA|CON\s+EL|CON\s+LA)\s+(el|la|del|de\s+la)\s+",
+            r"\b(CUYO|CUYA|EN\s+EL|EN\s+LA|AL|A\s+LA|DEL?|DE\s+LA|PARA\s+EL|"
+            r"PARA\s+LA|CON\s+EL|CON\s+LA)\s+(el|la|del|de\s+la)\s+",
             r"\2 ",
             resultado,
-            flags=re.IGNORECASE,
         )
         # Dobles redundantes "el el", "la la", "facturado facturado".
         resultado = re.sub(
