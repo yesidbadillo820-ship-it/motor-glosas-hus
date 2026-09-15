@@ -221,6 +221,27 @@ def buscar_subconjunto(vals, objetivo):
     return alcanzables.get(objetivo)
 
 
+def cargar_gestores(ruta):
+    """{numero de acta: gestor} desde la hoja CONCILIACIONES REALIZADAS.
+
+    Es la unica hoja que dice quien llevo cada conciliacion. Se indexa por el
+    numero de acta (col M); el gestor esta en la col K.
+    """
+    wb = openpyxl.load_workbook(ruta, read_only=True)
+    if "CONCILIACIONES REALIZADAS" not in wb.sheetnames:
+        wb.close()
+        return {}
+    ws = wb["CONCILIACIONES REALIZADAS"]
+    por_acta = {}
+    for fila in ws.iter_rows(min_row=3, max_col=13, values_only=True):
+        acta = numero_de_acta(fila[12])
+        gestor = limpiar(fila[10])
+        if acta and gestor:
+            por_acta[acta] = gestor
+    wb.close()
+    return por_acta
+
+
 def cargar_general(ruta):
     wb = openpyxl.load_workbook(ruta, read_only=True)
     ws = wb["GENERAL"]
@@ -420,6 +441,7 @@ def main():
         print("(los archivos venian al reves; se corrigio el orden solo)")
 
     general = cargar_general(ruta_circ)
+    gestores = cargar_gestores(ruta_circ)
     wb = openpyxl.load_workbook(ruta_bd)
     ws, fila_enc, col = localizar_hoja_y_encabezados(wb)
     letra = openpyxl.utils.get_column_letter
@@ -444,6 +466,7 @@ def main():
     print(f"Novedades se escriben en la columna {letra(col_novedad + 1)}")
 
     reporte, llenas, solo_respuesta = [], 0, 0
+    gestor_por_fila = {}
     for fila in ws.iter_rows(min_row=fila_enc + 1):
         factura = limpiar(fila[col["factura"]].value)
         if not factura:
@@ -454,8 +477,11 @@ def main():
         # tienen respuesta, para poder volver a correr sobre un archivo ya
         # diligenciado cuando cambian las reglas o se corrige la circularizacion.
         # Las de tipo TRAMITE nunca se tocan: ese texto no sale del acta.
+        # "ACTA", pero tambien "ACTA- ALBA": el auditor a veces le agrega el
+        # nombre del gestor a la celda del tipo. Lo que no puede entrar es
+        # TRAMITE, cuyo texto no sale del acta.
         es_acta = (
-            normalizar(fila[col["tipo_tramite"]].value) == "ACTA"
+            normalizar(fila[col["tipo_tramite"]].value).startswith("ACTA")
             if "tipo_tramite" in col
             else False
         )
@@ -477,6 +503,8 @@ def main():
         if fecha and fila[col["fecha"]].value is None:
             fila[col["fecha"]].value = fecha
             fila[col["fecha"]].number_format = "dd/mm/yyyy"
+        if acta and gestores.get(acta):
+            gestor_por_fila[fila[0].row] = gestores[acta]
         llenas += 1
         if acta_fila and fila[col["fecha"]].value is not None:
             solo_respuesta += 1
@@ -492,6 +520,20 @@ def main():
                     "nota": n,
                 }
             )
+
+    # Columna del gestor, pegada a la respuesta: es lo primero que pregunta el
+    # auditor cuando un acta trae una inconsistencia. Se inserta despues de
+    # escribir todo lo demas, para que openpyxl corra solo las columnas que ya
+    # quedaron puestas (incluida la de novedad).
+    ENC_GESTOR = "GESTOR DEL ACTA"
+    ya_esta = any(normalizar(c.value) == ENC_GESTOR for c in ws[fila_enc])
+    if gestor_por_fila and not ya_esta:
+        destino = col["respuesta"] + 2  # 1-based, inmediatamente a la derecha
+        ws.insert_cols(destino)
+        ws.cell(row=fila_enc, column=destino).value = ENC_GESTOR
+        for nfila, gestor in gestor_por_fila.items():
+            ws.cell(row=nfila, column=destino).value = gestor
+        print(f"Gestor del acta en la columna {letra(destino)} ({len(gestor_por_fila)} filas)")
 
     wb.save(ruta_salida)
     print(f"Filas diligenciadas: {llenas} (de ellas {solo_respuesta} ya traian numero y fecha)")

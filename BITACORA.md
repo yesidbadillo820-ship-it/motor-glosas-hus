@@ -24,6 +24,16 @@ circularización**. Para esas filas la respuesta se tomó del texto de la propia
 nota crédito, que es correcto pero no queda respaldado por la base. Hay que
 pedir que suban el acta 858 a la circularización.
 
+**Actualización del 15-09 (circularización nueva + gestor):** el área cargó el
+**acta 858** a la circularización, así que se rehízo el cruce: esas 73 filas ya
+no toman el texto de la nota crédito sino el concepto literal del acta. Los
+avisos del mes bajaron de **95 a 31**.
+
+Se agregó además la columna **«GESTOR DEL ACTA»**, pegada a la de respuesta,
+que dice quién llevó la conciliación de cada acta (sale de la hoja
+CONCILIACIONES REALIZADAS). En agosto: Johan Acuña 79 filas, Iván Mauricio
+Arciniegas 73, Alba Pérez 25, Irma Janeth Ríos 17 y Edwin Vargas 1.
+
 **Fechas inconsistentes (revisado el 15-09):** dentro del mismo consolidado hay
 **dos actas que aparecen con dos fechas distintas cada una**, y eso hay que
 aclararlo antes de que el archivo salga del área, porque esa fecha es la que
