@@ -4701,10 +4701,48 @@ def _excede_lo_facturado(facturado: float, objetado: float) -> bool:
     return f > 0 and o > f and (o - f) > (f * _MARGEN_EXCESO_FACTURADO)
 
 
+# Señales de que la cifra facturada que trae el texto es el precio de UNA
+# unidad, y de que sí hay un total. (15-09-2026, lote de la factura
+# HUS0000549506: la entidad escribió «VALOR UNITARIO FACTURADO POR IPS $1.000»
+# por una jeringa y objetó $2.000, que son las DOS jeringas. El motor comparó
+# el precio de una contra el total de dos y le dijo a FAMISANAR, en rojo, que
+# estaba objetando más de lo facturado. Era falso, y acusar en falso a la
+# entidad cuesta la credibilidad de todo el escrito.)
+_RE_FACTURADO_UNITARIO = re.compile(
+    r"(?:VALOR\s+)?UNITARI[OA]\s+(?:FACTURAD[OA]|COBRAD[OA])"
+    r"|FACTURAD[OA]\s+(?:POR\s+)?UNIDAD",
+    re.IGNORECASE,
+)
+_RE_FACTURADO_TOTAL = re.compile(
+    r"VALOR\s+TOTAL\b|TOTAL\s+FACTURAD[OA]|VALOR\s+DE\s+LA\s+FACTURA"
+    r"|TOTAL\s+(?:DE\s+LA\s+)?FACTURA|SUBTOTAL",
+    re.IGNORECASE,
+)
+
+
+def _el_facturado_es_de_una_sola_unidad(texto: str) -> bool:
+    """¿Lo único que declara el texto como facturado es el precio unitario?
+
+    Si es así, NO se puede comparar contra el valor objetado, que viene por el
+    total de las unidades. Sin el total no hay cuenta que hacer, y la regla del
+    proyecto es que sin evidencia no se afirma nada.
+    """
+    if not texto:
+        return False
+    return bool(_RE_FACTURADO_UNITARIO.search(texto)) and not _RE_FACTURADO_TOTAL.search(texto)
+
+
 def _facturado_y_objetado(texto: str) -> tuple:
-    """(facturado, objetado) leídos del texto de la glosa. 0.0 lo que falte."""
+    """(facturado, objetado) leídos del texto de la glosa. 0.0 lo que falte.
+
+    El facturado sale en 0.0 cuando el texto sólo declara el precio unitario:
+    compararlo contra el objetado —que va por el total— produce una acusación
+    falsa. Ver `_el_facturado_es_de_una_sola_unidad`.
+    """
     if not texto:
         return (0.0, 0.0)
+    if _el_facturado_es_de_una_sola_unidad(texto):
+        return (0.0, _monto_por_etiqueta(texto, _ETIQUETAS_OBJETADO))
     fact = _monto_por_etiqueta(texto, _ETIQUETAS_FACTURADO)
     obj = _monto_por_etiqueta(texto, _ETIQUETAS_OBJETADO)
     if fact and obj:
