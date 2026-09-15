@@ -179,6 +179,17 @@ Se corre así, desde `C:\motor-glosas\repo`:
 py tools\verificar_base_dgh.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD 15SEP" --bases "D:\USUARIO CARTERA\Downloads"
 ```
 
+**Y apareció la base buena.** El bot revisó las 15 que había en Descargas y
+ninguna servía (la mejor cubría 0 de 504; dos ni siquiera eran la base). Se
+bajó del DGH una nueva —**`DGReport.xlsx`**, 213.122 filas, NIT 900226715 de
+COOSALUD— y esa **cubre 503 de las 504**. La única que no trae es la
+**HUS550811**: sus renglones saldrán con `SLNSERPRO` vacío y van a la hoja
+`REVISAR` para llenarlos a mano (la regla es no inventar códigos).
+
+**Ojo con el nombre:** el DGH la entrega como `DGReport.xlsx`, no como
+«SERVICIOS FACTURADOS…». El bot ya la busca también con ese nombre, así que
+no hay que renombrarla; y la busca sin importar mayúsculas o minúsculas.
+
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
 
@@ -15313,13 +15324,12 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
-### Lote COOSALUD del 15-09 (504 facturas) — falta la base de DGH
-- **Conseguir la base de SERVICIOS FACTURADOS de ESTAS facturas.** Las que hay
-  en Descargas son de cargues anteriores: cubren **0 de las 504**. Correr
-  primero `tools\verificar_base_dgh.py` (dice en segundos si alguna sirve) y,
-  si ninguna cubre, bajarla del DGH para el rango **HUS546717 – HUS556314**.
-- **Volver a correr el consolidado con esa base.** El OBJECIONES que se generó
-  sin cruce **NO se sube**: `SLNSERPRO` no salió del export del hospital.
+### Lote COOSALUD del 15-09 (504 facturas) — ya está la base, falta consolidar
+- **Volver a correr el consolidado con `DGReport.xlsx`** (la base nueva, que
+  cubre 503 de 504). El OBJECIONES que se generó sin cruce **NO se sube**:
+  `SLNSERPRO` no salió del export del hospital.
+- **La HUS550811 no está en la base.** Sus renglones van con `SLNSERPRO` vacío
+  y hay que llenarlos a mano desde el DGH antes de subir.
 - **Revisar el archivo `REVISAR (no van en el cargue)` de cada lote** antes de
   subir, y subir **LOTE 01 y LOTE 02 por separado** (el portal tope 300).
 

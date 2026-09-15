@@ -130,6 +130,17 @@ class TestCandidatas:
             "SERVICIOS FACTURADOS COOSALUD.xlsx",
         ]
 
+    def test_halla_el_export_crudo_del_dgh(self, vb, tmp_path):
+        # La base se baja del DGH como "DGReport.xlsx"; si el auditor no la
+        # renombra, el bot igual tiene que encontrarla en Descargas.
+        descargas = tmp_path / "Downloads"
+        _base(descargas / "DGReport.xlsx", [])
+        _base(descargas / "DGReport (1).xlsx", [])
+        _base(descargas / "DGREPORT VIEJO.xlsx", [])
+        _base(descargas / "cuentas de cobro.xlsx", [])
+        nombres = sorted(p.name for p in vb._candidatas([str(descargas)]))
+        assert nombres == ["DGREPORT VIEJO.xlsx", "DGReport (1).xlsx", "DGReport.xlsx"]
+
     def test_ignora_bloqueos_de_excel_y_duplicados(self, vb, tmp_path):
         descargas = tmp_path / "Downloads"
         base = _base(descargas / "SERVICIOS FACTURADOS DGH.xlsx", [])
