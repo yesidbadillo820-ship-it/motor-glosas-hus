@@ -6279,8 +6279,28 @@ def _quitar_causal_propia_del_cuerpo(texto: str, codigo_glosa: str) -> str:
     # Se consume aquí, dentro del trozo que de verdad se borra, en vez de
     # barrer espacios por todo el escrito: ese barrido global ya se llevó una
     # vez por delante los títulos multi-código.
+    # 15-09-2026 (mesa de pruebas, tandas 3 y 4) — LA PREPOSICIÓN SE VA CON EL
+    # CÓDIGO. El esqueleto del prompt pedía «...POR CONCEPTO DE [TIPO] SOBRE EL
+    # CÓDIGO [CÓDIGO] APLICADA POR [ENTIDAD]...», y esta red borraba «EL CÓDIGO
+    # SO0101» dejando el «SOBRE» colgado contra la coma: «...AUSENCIA EN LA
+    # EPICRISIS SOBRE, IMPUTADA POR FAMISANAR EPS...». Salió en los seis
+    # dictámenes de las dos tandas. La preposición sólo existía para presentar
+    # el código; si el código se va, se va con ella.
+    _ANTES_DEL_CODIGO = (
+        r"(?:\b(?:sobre|respecto\s+(?:de|del|a)|en\s+relaci[óo]n\s+con|"
+        r"frente\s+a|acerca\s+de|en\s+cuanto\s+a)\s+)?"
+    )
     limpio = re.sub(
-        rf"\s*[,;–—-]?\s*(?:\b(?:con|del|de|el|la)\s+)?(?:c[óo]digo|cups)\s*[:\-]?\s*{_cod}\b",
+        rf"\s*[,;–—-]?\s*{_ANTES_DEL_CODIGO}(?:\b(?:con|del|de|el|la)\s+)?"
+        rf"(?:c[óo]digo|cups)\s*[:\-]?\s*{_cod}\b",
+        "",
+        limpio,
+        flags=re.IGNORECASE,
+    )
+    # La misma presentación pero sin la palabra «código»: «SOBRE SO0101».
+    limpio = re.sub(
+        rf"\s*[,;–—-]?\s*\b(?:sobre|respecto\s+(?:de|del|a)|en\s+relaci[óo]n\s+con|"
+        rf"frente\s+a|acerca\s+de|en\s+cuanto\s+a)\s+{_cod}\b",
         "",
         limpio,
         flags=re.IGNORECASE,
@@ -6295,6 +6315,17 @@ def _quitar_causal_propia_del_cuerpo(texto: str, codigo_glosa: str) -> str:
     # del escrito. El separador que precede al código ya lo consume el propio
     # patrón de arriba, así que no hace falta ningún barrido global.
     limpio = re.sub(r"[ \t]{2,}", " ", limpio)
+    # 15-09-2026 — LA SEGUNDA PASADA, Y POR QUÉ HACE FALTA ACÁ. El limpiador de
+    # frases a medias corre cuando se ARMA el dictamen, y esta red corre
+    # DESPUÉS, sobre el dictamen ya armado. O sea que la preposición que esta
+    # red deja huérfana no la alcanza nadie: así salieron los seis dictámenes de
+    # las tandas 3 y 4. Se repasa acá mismo, y sólo si de verdad se borró algo,
+    # para que el barrido no toque un escrito que esta red no tocó.
+    if limpio != texto:
+        limpio = "".join(
+            parte if parte.startswith("<") else _RE_PREPOSICION_COLGANDO.sub("", parte)
+            for parte in re.split(r"(<[^>]*>)", limpio)
+        )
     return limpio if limpio.strip() else texto
 
 
@@ -9742,22 +9773,26 @@ class GlosaService:
             # números duros, no con suposiciones.
             if prefijo == "TA":
                 try:
-                    import re as _re_ta
+                    # 15-09-2026 (mesa de pruebas, tanda 4). Acá se tomaba el
+                    # PRIMER número que se pareciera a un código. En el texto de
+                    # FAMISANAR ese número es el radicado de la entidad
+                    # (1440278), no el CUPS (740001): el tarifario contestaba
+                    # vacío y la IA se quedaba sin cifras justo en una glosa de
+                    # tarifa. Ahora se le pregunta al catálogo por todos los
+                    # candidatos y se queda con los que existen.
                     from app.services.tarifas_oficiales import (
-                        contexto_tarifa_oficial,
+                        contexto_de_los_cups_del_texto,
                     )
 
-                    m_cups = _re_ta.search(r"\b(\d{4,7}[A-Z]?\d*)\b", texto_base)
-                    if m_cups:
-                        ctx_oficial = contexto_tarifa_oficial(m_cups.group(1))
-                        if ctx_oficial:
-                            system_prompt += (
-                                "\n\n═══ VALOR OFICIAL CONOCIDO DEL CUPS ═══\n"
-                                + ctx_oficial
-                                + "\n═══════════════════════════════════════\n"
-                                "USA ESTE VALOR EXACTO EN EL DICTAMEN. Cita la "
-                                "resolución en el argumento. No inventes cifras."
-                            )
+                    ctx_oficial = contexto_de_los_cups_del_texto(texto_base)
+                    if ctx_oficial:
+                        system_prompt += (
+                            "\n\n═══ VALOR OFICIAL CONOCIDO DEL CUPS ═══\n"
+                            + ctx_oficial
+                            + "\n═══════════════════════════════════════\n"
+                            "USA ESTE VALOR EXACTO EN EL DICTAMEN. Cita la "
+                            "resolución en el argumento. No inventes cifras."
+                        )
                 except Exception:
                     pass
             # 15-09-2026 (mesa de pruebas, tanda 3) — EL ANEXO DE SOPORTES, PARA
