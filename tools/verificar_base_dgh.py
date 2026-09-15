@@ -30,6 +30,7 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -57,6 +58,11 @@ PATRONES_BASE: tuple[str, ...] = (
     "*SERVICIOS*FACTURADOS*.xlsx",
     "*SERVICIOS*FACTURADOS*.csv",
     "*SERVICIOS*FACTURADOS*.txt",
+    # El export crudo de Dinamica Gerencial se baja con este nombre: DGReport.xlsx,
+    # DGReport (1).xlsx... Si el auditor no lo renombra, tambien hay que hallarlo.
+    "DGReport*.xlsx",
+    "DGReport*.csv",
+    "DGReport*.txt",
 )
 
 
@@ -117,8 +123,15 @@ def _candidatas(rutas: list[str]) -> list[Path]:
         if p.is_file():
             out.append(p)
         elif p.is_dir():
+            # fnmatch y no glob: en Windows da igual, pero asi "DGREPORT.XLSX"
+            # tambien se halla si el archivo llego con otras mayusculas.
             halladas = sorted(
-                {q for patron in PATRONES_BASE for q in p.glob(patron)},
+                (
+                    q
+                    for q in p.iterdir()
+                    if q.is_file()
+                    and any(fnmatch(q.name.lower(), patron.lower()) for patron in PATRONES_BASE)
+                ),
                 key=lambda q: q.name.upper(),
             )
             halladas = [q for q in halladas if not q.name.startswith(("~$", "."))]
