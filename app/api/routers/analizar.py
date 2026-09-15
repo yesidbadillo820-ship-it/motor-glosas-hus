@@ -183,6 +183,44 @@ def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
     )
 
 
+def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups):
+    """La glosa ya guardada que este análisis puede ACTUALIZAR, o None.
+
+    El anti-duplicado existe para un caso concreto: el auditor abre una glosa
+    ya respondida y le vuelve a dar Analizar. Entonces se actualiza la fila en
+    vez de crear otra.
+
+    15-09-2026 — tenía un hueco que costaba dictámenes. Cuando de un concepto
+    no se lograba leer el CUPS, la búsqueda se hacía sólo por factura + código
+    de glosa + etapa, y se llevaba por delante la fila de OTRO renglón de la
+    misma factura: le borraba al auditor el dictamen ya generado y encima se
+    quedaba con el CUPS ajeno. Pasó en la factura HUS0000549506, donde el
+    concepto del CUPS 120B01 pisó al del 881202 (los dos son TA5801).
+
+    Sin CUPS no hay forma de probar que sean el mismo servicio, y la regla del
+    proyecto es que no se adivina: si la fila guardada sí tiene CUPS, es de
+    otro renglón y se deja en paz.
+    """
+    if not numero_factura or not codigo_glosa:
+        return None
+
+    from sqlalchemy import or_ as _or
+
+    from app.models.db import GlosaRecord as _GR
+
+    q = (
+        db.query(_GR)
+        .filter(_GR.factura == numero_factura)
+        .filter(_GR.codigo_glosa == codigo_glosa)
+        .filter(_GR.etapa == etapa)
+    )
+    if cups:
+        q = q.filter(_GR.cups_servicio == cups)
+    else:
+        q = q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
+    return q.order_by(_GR.creado_en.desc()).first()
+
+
 async def _pdfs_del_servidor_para_forense(
     numero_factura: Optional[str],
     req_id: str,
@@ -898,18 +936,9 @@ async def _persistir_y_responder(
     # sabe el ID, pero esto es la doble salvaguarda en el server.
     existente = None
     try:
-        if numero_factura and resultado.codigo_glosa:
-            from app.models.db import GlosaRecord as _GR
-
-            q = (
-                db.query(_GR)
-                .filter(_GR.factura == numero_factura)
-                .filter(_GR.codigo_glosa == resultado.codigo_glosa)
-                .filter(_GR.etapa == etapa)
-            )
-            if cup_ext:
-                q = q.filter(_GR.cups_servicio == cup_ext)
-            existente = q.order_by(_GR.creado_en.desc()).first()
+        existente = fila_que_se_puede_reutilizar(
+            db, numero_factura, resultado.codigo_glosa, etapa, cup_ext
+        )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
 
