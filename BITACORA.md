@@ -209,9 +209,10 @@ código exacto, que para eso está el motor de puntaje.
    `REVISAR`. Hay que objetarlos **a mano en DGH**. (Por eso el LOTE 01 tiene
    299 facturas y no 300: la regla es no inventar códigos, y un renglón sin
    `SLNSERPRO` tumba el cargue entero.)
-2. **50 objeciones se caparon** al valor que DGH acepta, y **65 de ellas por
-   copago** (cuota moderadora): DGH no deja objetar la parte que paga el
-   paciente. Quedan listadas en la hoja `VALOR_AJUSTADO`.
+2. **50 objeciones se caparon** al valor que DGH acepta (38 en el LOTE 01 y 12
+   en el LOTE 02): están todas listadas en la hoja `VALOR_AJUSTADO`. La causa
+   más común es el **copago** (cuota moderadora): DGH no deja objetar la parte
+   que paga el paciente, y si se objeta de más rechaza el cargue completo.
 3. **55 facturas traen copago** (43 en el LOTE 01 y 12 en el LOTE 02). Si DGH
    devuelve errores de valor, casi seguro son esas. Las más grandes:
    HUS548102 ($190.500), HUS554789 ($93.800) y HUS555241 ($41.620).
@@ -228,6 +229,14 @@ trabajadas» — y 3.039 eran **renglones**, no facturas. Con ese texto no habí
 cómo darse cuenta de que faltaba una factura. Ahora dice las dos cifras
 («3.039 renglones de 503 de las 504 facturas trabajadas») y **nombra las que
 la base no trae**, que es justo el dato que hay que completar a mano.
+
+**Y uno más, del mismo estilo.** El resumen decía «38 objeciones se CAPARON» y
+enseguida «47 de esas objeciones se caparon por COPAGO». 47 de 38 no se puede:
+estaba contando cada vez que el copago era el tope más bajo, aunque la glosa ya
+viniera por debajo y no hubiera nada que ajustar. Ya cuenta solo las que de
+verdad se bajaron. **Los archivos que se suben no cambian** — era un error de
+la cuenta que se muestra, no del cálculo—, así que el OBJECIONES que ya salió
+sigue sirviendo.
 
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce

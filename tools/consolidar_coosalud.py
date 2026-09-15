@@ -1376,16 +1376,24 @@ def generar_objeciones(
                 # servicio". Se capa la línea a lo que DGH sí acepta.
                 vserv = a_numero(srv.get("valor_servicio"))
                 copago = a_numero(srv.get("copago")) or 0.0
+                cupo_por_copago = False
                 if vserv is not None and copago > 0.5:
                     tope_copago = vserv - copago
                     if tope_copago < cupo:
                         cupo = tope_copago
-                        capados_copago += 1
+                        cupo_por_copago = True
                 if cupo <= 0.5:
                     motivo = "sin cupo en DGH (servicio o saldo ya cubierto por otras glosas)"
                 elif valobj > cupo + 0.5:
                     # Capar al máximo que DGH acepta y registrar el ajuste.
                     capado = int(round(cupo))
+                    # Solo cuenta como "capada por copago" si el copago fue el
+                    # tope que MANDÓ y además hubo que bajarle el valor: antes se
+                    # contaba cada vez que el copago era el menor tope, aunque la
+                    # glosa ya viniera por debajo, y el resumen decía "47 de esas
+                    # 38", que no se puede.
+                    if cupo_por_copago:
+                        capados_copago += 1
                     ajustados.append(
                         [
                             factura_dgh(fact),
