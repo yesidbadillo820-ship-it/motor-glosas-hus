@@ -452,6 +452,14 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # positivos con "TARIFA CONTRATADA CON EPS" (mención general).
         r"(?:VALOR|UNITARIO)\s+(?:UNITARIO\s+)?CONTRATAD[OA][^\d$]{0,140}\$?\s*([\d][\d\.,]{3,})",
         r"RECONOCID[OA]S?[:\s]+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$?\s*([\d][\d\.,]{3,})",
+        # 15-09-2026, Dispensario, factura HUS0000545118. La entidad escribe
+        # «RECONOCIDA A TARIFAS SOAT UVB COD 39140 POR VALOR DE 87.400 PESOS»:
+        # entre RECONOCIDA y la cifra van la tarifa y el código, así que el
+        # patrón de arriba —que exige la cifra pegada— devolvía cero. El motor
+        # se quedaba sin saber cuánto había pagado la entidad, que es el dato
+        # del que cuelga toda la comparación de tarifas. Se ancla a RECONOCID*
+        # y se corta en el punto para no saltar a la cifra de otra oración.
+        r"RECONOCID[OA]S?\b[^.;]{0,90}?POR\s+VALOR\s+DE\s+\$?\s*([\d][\d\.,]{3,})",
         r"ACEPTAD[OA]S?\s+(?:POR\s+|EN\s+)?\$?\s*([\d][\d\.,]{3,})",
         r"VALOR\s+ACEPTADO[:\s]+\$?\s*([\d][\d\.,]{3,})",
         # "PAGA $X", "CUBRE $X"

@@ -3378,6 +3378,14 @@ _MARCAS_DE_BLOQUEO = (
         "EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ",
         "Responde a otra cosa: no nombra ni una vez lo que la entidad reclama",
     ),
+    # 15-09-2026 (tanda 6, Dispensario). El texto fijo del DMBUG cierra pidiendo
+    # «el reconocimiento del valor pactado en el Anexo No. 1» sin mirar nunca
+    # cuánto es ese valor ni cuánto pagó ya la entidad. Si el contrato paga menos
+    # de lo que la entidad reconoció, el escrito le está firmando un descuento.
+    (
+        "EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA RECONOCIÓ",
+        "Reclama la tarifa del contrato, que es menor a lo que ya le pagaron",
+    ),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
         "Jura cumplir un anexo técnico de soportes que no está cargado",
@@ -4730,6 +4738,44 @@ def _el_facturado_es_de_una_sola_unidad(texto: str) -> bool:
     if not texto:
         return False
     return bool(_RE_FACTURADO_UNITARIO.search(texto)) and not _RE_FACTURADO_TOTAL.search(texto)
+
+
+def _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_glosa: str) -> tuple:
+    """¿El escrito reclama la tarifa del contrato habiendo cobrado ya más?
+
+    Devuelve ``(sí_o_no, pactado, reconocido)``. Cuando falta cualquiera de las
+    dos cifras devuelve ``(False, 0.0, 0.0)``: sin los dos números no hay cuenta
+    que hacer, y la regla del proyecto es que sin evidencia no se afirma nada.
+
+    15-09-2026, Dispensario, factura HUS0000545118. El texto fijo del DMBUG
+    cierra pidiendo «EL RECONOCIMIENTO DEL VALOR PACTADO EN EL ANEXO No. 1» sin
+    mirar en ningún momento cuánto vale ese ítem del anexo ni cuánto reconoció
+    ya la entidad. Se comprobó corriendo la rama con tres tarifas de contrato
+    distintas —una por debajo de lo reconocido, una por encima, y sin catálogo—:
+    sale el mismo escrito, letra por letra, en los tres casos. O sea que el
+    motor está pidiendo una cifra que nunca miró. Cuando esa cifra es menor a lo
+    que la entidad ya pagó, el escrito le firma el descuento al pagador.
+    """
+    try:
+        pactado = float((info_tarifa or {}).get("valor_pactado_calc") or 0.0)
+    except (TypeError, ValueError):
+        pactado = 0.0
+    try:
+        reconocido = float((info_tarifa or {}).get("valor_reconocido") or 0.0)
+    except (TypeError, ValueError):
+        reconocido = 0.0
+    if not reconocido:
+        # La entidad casi siempre lo escribe en la glosa; si el catálogo no lo
+        # trae, se lee de ahí antes de darse por vencido.
+        try:
+            from app.utils.parsers_glosa import _extraer_valores_glosa
+
+            reconocido = float(_extraer_valores_glosa(texto_glosa or "").get("reconocido") or 0.0)
+        except Exception:
+            reconocido = 0.0
+    if pactado <= 0 or reconocido <= 0:
+        return (False, pactado, reconocido)
+    return (pactado < reconocido, pactado, reconocido)
 
 
 def _facturado_y_objetado(texto: str) -> tuple:
@@ -9564,6 +9610,24 @@ class GlosaService:
                     logger.info(f"[DMBUG-ITEM] anexo probado con el ítem: {_item.strip()[:90]}")
             except Exception as _e_it:
                 logger.debug(f"[DMBUG-ITEM] no se pudo nombrar el ítem: {_e_it}")
+            # 15-09-2026 — el texto cierra pidiendo «el valor pactado en el
+            # Anexo No. 1» sin haber mirado nunca cuánto es. Si resulta ser
+            # menos de lo que la entidad ya reconoció, radicar eso es firmarle
+            # un descuento al pagador: se avisa y el dictamen no sale a radicar.
+            try:
+                _menos, _pact, _recon = _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_base)
+                if _menos:
+                    argumento_fijo += (
+                        "\n\n⚠ EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA "
+                        f"RECONOCIÓ. El escrito reclama la tarifa del contrato "
+                        f"(${_pact:,.0f}) y la entidad ya reconoció ${_recon:,.0f}: "
+                        f"radicarlo así le regala ${_recon - _pact:,.0f} en este "
+                        "renglón. Revise con el área si la tarifa del anexo es la que "
+                        "corresponde antes de responder."
+                    )
+                    logger.warning(f"[DMBUG-PIDE-MENOS] pactado={_pact} < reconocido={_recon}")
+            except Exception as _e_pm:
+                logger.debug(f"[DMBUG-PIDE-MENOS] no evaluado: {_e_pm}")
             tipo_glosa = "TA_DMBUG_FIJO"
         elif (
             es_tarifa
