@@ -182,3 +182,50 @@ class TestEstaEnchufadoDeVerdad:
     def test_el_freno_corre_sobre_el_dictamen_armado(self):
         assert "_reclamo_eps = lo_que_echa_de_menos(" in self.FUENTE
         assert "not el_escrito_contesta(" in self.FUENTE
+
+
+class TestElPromptNoSeContradiceASiMismo:
+    """El motor le ordenaba a la IA la fórmula que él mismo prohíbe.
+
+    La regla 8 del prompt dice, con todas las letras, «NO escribas SOBRE EL
+    CODIGO [X]». Dos mil seiscientas líneas más abajo, el bloque de complejidad
+    BAJA le entregaba a la IA el molde «...POR CONCEPTO DE [X] SOBRE [CÓDIGO]...».
+    La IA obedecía la orden más cercana al caso, escribía el «SOBRE» huérfano, y
+    el motor lo borraba después con una red de limpieza. Seis dictámenes de la
+    mesa salieron con la frase coja por esta contradicción.
+    """
+
+    FUENTE = Path("app/services/glosa_ia_prompts.py").read_text(encoding="utf-8")
+
+    def test_ya_no_ordena_el_sobre_que_prohibe(self):
+        assert "SOBRE [CÓDIGO]... DADO QUE" not in self.FUENTE
+
+    def test_la_prohibicion_viaja_con_el_molde(self):
+        bloque = self.FUENTE[self.FUENTE.index("COMPLEJIDAD DETECTADA: BAJA") :][:1200]
+        assert "NO escribas 'SOBRE [CÓDIGO]'" in bloque
+
+
+class TestP1NombraLoQueLaEntidadPidio:
+    """«[TIPO]» es la etiqueta del catálogo, no lo que preguntaron.
+
+    El molde de P1 mandaba identificar la glosa por su TIPO —soportes, tarifas,
+    pertinencia—. Esa etiqueta es la que llevó al motor a contestar «presunta
+    ausencia de soporte en historia clínica» cuando le pidieron una resolución
+    interna de tarifas: las dos son glosas de soportes, y el molde no distinguía.
+    """
+
+    FUENTE = Path("app/services/glosa_ia_prompts.py").read_text(encoding="utf-8")
+
+    def test_p1_advierte_que_el_tipo_no_es_la_pregunta(self):
+        p1 = self.FUENTE[self.FUENTE.index("P1 IDENTIFICACIÓN + EVIDENCIA") :][:2200]
+        assert "Esa etiqueta NO es lo que" in p1
+        assert "CON LAS PALABRAS DE ELLA" in p1
+
+    def test_p1_trae_el_caso_de_la_ambulancia_como_ejemplo(self):
+        p1 = self.FUENTE[self.FUENTE.index("P1 IDENTIFICACIÓN + EVIDENCIA") :][:2200]
+        assert "RESOLUCIÓN INTERNA DE TARIFAS" in p1
+        assert "PRESUNTA AUSENCIA DE SOPORTE EN HISTORIA CLÍNICA" in p1
+
+    def test_la_orden_va_antes_de_las_normas(self):
+        p1 = self.FUENTE[self.FUENTE.index("P1 IDENTIFICACIÓN + EVIDENCIA") :][:2200]
+        assert "ANTES de cualquier" in p1
