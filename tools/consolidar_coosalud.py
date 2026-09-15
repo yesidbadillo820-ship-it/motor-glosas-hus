@@ -1383,7 +1383,18 @@ def generar_objeciones(
                         cupo = tope_copago
                         cupo_por_copago = True
                 if cupo <= 0.5:
-                    motivo = "sin cupo en DGH (servicio o saldo ya cubierto por otras glosas)"
+                    if cupo_por_copago:
+                        # El copago se comió el servicio entero: esa plata la
+                        # paga el paciente, no la EPS. No hay nada que objetar
+                        # ni que cargar a mano — antes decía "ya cubierto por
+                        # otras glosas" y mandaba al auditor a buscar glosas
+                        # que no existían (caso de los electrodos del 15-09).
+                        motivo = (
+                            "sin cupo: el COPAGO (cuota moderadora) cubre todo el servicio "
+                            "— esa parte la paga el paciente, no la EPS"
+                        )
+                    else:
+                        motivo = "sin cupo en DGH (servicio o saldo ya cubierto por otras glosas)"
                 elif valobj > cupo + 0.5:
                     # Capar al máximo que DGH acepta y registrar el ajuste.
                     capado = int(round(cupo))

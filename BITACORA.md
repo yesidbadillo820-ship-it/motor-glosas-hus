@@ -205,10 +205,22 @@ código exacto, que para eso está el motor de puntaje.
 **Tres cosas para revisar antes de subir:**
 
 1. **La HUS550811 no quedó en el archivo.** Es la factura que la base DGH no
-   trae; sus **3 servicios** quedaron en la hoja `NO_CRUZADOS` y en el archivo
-   `REVISAR`. Hay que objetarlos **a mano en DGH**. (Por eso el LOTE 01 tiene
-   299 facturas y no 300: la regla es no inventar códigos, y un renglón sin
-   `SLNSERPRO` tumba el cargue entero.)
+   trae. Tiene **un solo servicio glosado**, y hay que objetarlo **a mano en
+   DGH**. (Por eso el LOTE 01 tiene 299 facturas y no 300: la regla es no
+   inventar códigos, y un renglón sin `SLNSERPRO` tumba el cargue entero.)
+
+   El auditor bajó el *facturado* de esa factura y con eso se completó:
+
+   | | |
+   |---|---|
+   | Servicio (`SLNSERPRO`) | **908856H** — IDENTIFICACIÓN DE OTRO VIRUS POR PRUEBAS MOLECULARES |
+   | Valor del servicio en DGH | $374.200 |
+   | **Valor a objetar** | **$63.780** |
+   | Glosa | **TA2901** (TARIFAS) → tipo objeción **0, administrativa** |
+
+   El hospital lo tiene como `908856H` y COOSALUD glosó `908856`, sin la H: es
+   el mismo servicio (nombre y valor idénticos). No hay que capar nada — no
+   tiene copago y se glosaron $63.780 de un servicio de $374.200.
 2. **50 objeciones se caparon** al valor que DGH acepta (38 en el LOTE 01 y 12
    en el LOTE 02): están todas listadas en la hoja `VALOR_AJUSTADO`. La causa
    más común es el **copago** (cuota moderadora): DGH no deja objetar la parte
@@ -237,6 +249,16 @@ viniera por debajo y no hubiera nada que ajustar. Ya cuenta solo las que de
 verdad se bajaron. **Los archivos que se suben no cambian** — era un error de
 la cuenta que se muestra, no del cálculo—, así que el OBJECIONES que ya salió
 sigue sirviendo.
+
+**Y el tercero, que sí mandaba a perder el tiempo.** En el archivo `REVISAR`
+quedaron dos electrodos de $2.400 (facturas **HUS547681** y **HUS549446**) con
+el motivo «servicio o saldo ya cubierto por otras glosas». Era falso: no había
+otras glosas. Los $2.400 completos eran **cuota moderadora**, o sea plata del
+paciente, y DGH no deja objetar esa parte. Con el motivo viejo el auditor se
+iba a poner a buscar unas glosas que no existían —o peor, a cargar a mano una
+objeción que DGH le iba a rechazar—. Ahora el motivo dice de frente que el
+copago cubre todo el servicio y que esa plata la paga el paciente. **Los dos
+renglones están bien por fuera del archivo: no hay nada que cargar a mano.**
 
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
@@ -15376,8 +15398,11 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 - **Subir `OBJECIONES LOTE 01.xlsx` y `OBJECIONES LOTE 02.xlsx` por separado**
   (el portal no recibe más de 300 facturas por archivo). Antes, el piloto de
   costumbre: **una sola factura** primero, ver que quede bien radicada.
-- **Objetar a mano la HUS550811** (3 servicios): no está en la base de DGH, así
-  que quedó fuera del archivo y hay que cargarla directo en el portal.
+- **Objetar a mano la HUS550811** (un servicio): `SLNSERPRO` **908856H**, valor
+  **$63.780**, glosa **TA2901**, tipo de objeción **0**. No está en la base de
+  DGH, así que quedó fuera del archivo y hay que cargarla directo en el portal.
+  Los otros dos renglones del `REVISAR` (los electrodos de HUS547681 y
+  HUS549446) **no se cargan**: son cuota moderadora del paciente.
 - **Revisar antes de subir** el archivo `REVISAR` y la hoja `NO_CRUZADOS` de
   cada lote, y la hoja `VALOR_AJUSTADO` (50 objeciones capadas, 65 por copago).
 - **Si DGH devuelve errores de valor**, mirar primero las 55 facturas con
