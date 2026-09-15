@@ -1353,6 +1353,16 @@ P1 IDENTIFICACIÓN + EVIDENCIA (60-90 palabras):
    ⚠ Si NO tenés fecha, valor o número de factura: NO los inventes; redactalos
      como "consignado en el expediente", pero el primer párrafo sí debe
      incluir TODOS los datos disponibles del caso.
+   ★ REGLA DEL 15-09-2026 — LA MÁS IMPORTANTE DE P1: "[TIPO]" es la etiqueta
+     del catálogo (soportes, tarifas, pertinencia). Esa etiqueta NO es lo que
+     la entidad preguntó. Después de la primera oración, y ANTES de cualquier
+     norma, el párrafo DEBE nombrar el documento o el hecho concreto que la
+     entidad echó de menos, CON LAS PALABRAS DE ELLA:
+       • Glosa: "SIN SOPORTE DE RESOLUCIÓN INTERNA DE TARIFAS"
+         → BIEN: "...LA ENTIDAD ECHA DE MENOS LA RESOLUCIÓN INTERNA DE TARIFAS..."
+         → MAL:  "...PRESUNTA AUSENCIA DE SOPORTE EN HISTORIA CLÍNICA..."
+     Si el escrito no nombra lo que le pidieron, la entidad lo da por no
+     contestado y ratifica sin entrar al fondo: no importa cuántas normas traiga.
 
 P2 REFUTACIÓN CON EVIDENCIA (80-120 palabras):
    Comparación visual cuando hay cifras:
@@ -3853,7 +3863,8 @@ def build_user_prompt(
             f"  LONGITUD DE RESPUESTA OBLIGATORIA: SOLO 2 PÁRRAFOS, 130-180 palabras total.\n"
             f"  Estructura condensada:\n"
             f"    • P1 (60-80 palabras): Identificación + refutación del motivo en una sola oración enumerada\n"
-            f"      ('ESE HUS NO ACEPTA LA GLOSA... POR CONCEPTO DE [X] SOBRE [CÓDIGO]... DADO QUE...').\n"
+            f"      ('ESE HUS NO ACEPTA LA GLOSA [CÓDIGO DE GLOSA] POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
+            f"      NO escribas 'SOBRE [CÓDIGO]': el código va pegado a la palabra GLOSA.\n"
             f"    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
             f"      + contacto. TODO en un solo párrafo fluido.\n"
             f"  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"

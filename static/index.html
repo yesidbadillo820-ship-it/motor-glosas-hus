@@ -2690,6 +2690,18 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <label class="pa-lbl-tiny">EPS / Entidad Pagadora <span style="color:#ef4444">*</span></label>
               <select id="eps-sel" required></select>
             </div>
+            <!-- 15-09-2026 · ESTE CAMPO ESTABA ESCONDIDO Y ES EL QUE MÁS PESA.
+                 Vivía en el acordeón «Facturación (opcional)», cerrado por
+                 defecto. Sin él, el motor NO mira el servidor de radicación
+                 —822.164 archivos indexados— y el dictamen sale afirmando que
+                 los soportes están sin haber abierto ninguno. De opcional no
+                 tiene nada: es lo que convierte una afirmación en una prueba. -->
+            <div class="field pa-field-tight">
+              <label class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
+              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value)"/>
+              <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
+              <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
+            </div>
             <div class="pa-row-2">
               <div class="field pa-field-tight">
                 <label class="pa-lbl-tiny">Etapa</label>
@@ -2724,12 +2736,6 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <span class="pa-acc-hint">opcional</span>
             </summary>
             <div class="pa-acc-body">
-              <div class="field pa-field-tight">
-                <label class="pa-lbl-tiny">N° Factura</label>
-                <input type="text" id="f-factura" placeholder="FV-2024-00001" oninput="buscarConceptosFactura(this.value)"/>
-                <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
-                <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
-              </div>
               <div class="pa-row-2">
                 <div class="field pa-field-tight"><label class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
                 <div class="field pa-field-tight"><label class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0"/></div>
@@ -11691,6 +11697,12 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
   // así que capturamos el HTML resultante tras cada iteración y al final los
   // renderizamos todos juntos con separador y acordeón por concepto).
   var resultadosHtml = [];
+  // 15-09-2026 — prueba de identidad de cada tarjeta. Sin esto, el lote
+  // guardaba lo que hubiera en pantalla; si un concepto fallaba, guardaba el
+  // dictamen del anterior con el rótulo del actual. Así salieron tres
+  // conceptos ajenos en la factura HUS0000549506 ($708.600 en juego).
+  var _idPrevio = null;
+  var _htmlPrevio = '';
   var area = document.getElementById('result-area');
   // Limpiar cualquier "Dictamen ya generado" o tarjeta previa que
   // haya quedado de una llamada anterior a responderGlosa(). Si no
@@ -11712,12 +11724,24 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
     await new Promise(function(r){ setTimeout(r, 300); });
     toast('Analizando '+n+'/'+total, 'Código ' + (g.codigo_glosa||'?'), 'info');
     try{
-      await analizar();
+      var _pintoAlgo = await analizar();
       // Capturar el HTML que analizar() dejó en result-area + snapshot
       // completo de lastResult (necesario para el PDF consolidado que usa
       // la misma plantilla que imprimirDictamen: dictamen, codigo, paciente).
       var htmlGenerado = area ? area.innerHTML : '';
-      if(htmlGenerado && htmlGenerado.length > 100){
+      var _idAhora = (lastResult && lastResult.glosa_id) || null;
+      // Tres pruebas, y las tres tienen que pasar para guardar la tarjeta:
+      //   1. analizar() confirma que pintó un dictamen (antes no lo decía);
+      //   2. lo que hay en pantalla cambió respecto de la vuelta anterior;
+      //   3. el consecutivo no se repite (un GL-XXXX repetido es el mismo
+      //      dictamen pintado dos veces, no dos dictámenes).
+      // Si alguna falla, el concepto se cuenta como FALLIDO y no se guarda:
+      // preferimos que el auditor vea 19 de 22 a que radique un escrito que
+      // contesta la glosa de otro renglón.
+      var _esDeEsteConcepto = (_pintoAlgo === true)
+        && htmlGenerado !== _htmlPrevio
+        && (!_idAhora || _idAhora !== _idPrevio);
+      if(_esDeEsteConcepto && htmlGenerado && htmlGenerado.length > 100){
         resultadosHtml.push({
           n: n,
           codigo: (g.codigo_glosa || '—'),
@@ -11735,8 +11759,15 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
             glosa_id: lastResult.glosa_id || null,
           } : null,
         });
+        procesados++;
+        _idPrevio = _idAhora;
+        _htmlPrevio = htmlGenerado;
+      } else {
+        fallidos++;
+        console.error('Concepto ' + n + ': el motor no devolvió un dictamen '
+          + 'propio de este renglón; se descarta para no radicar el del '
+          + 'concepto anterior.');
       }
-      procesados++;
     }catch(e){
       fallidos++;
       console.error('Error procesando concepto ' + n + ':', e);
@@ -11827,7 +11858,10 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
 
   // Resumen final (toast)
   if(fallidos > 0){
-    toast('Lote completado con errores', procesados + ' procesados, ' + fallidos + ' fallidos', 'warning');
+    toast('Faltan ' + fallidos + ' de ' + total + ' conceptos',
+      'Se generaron ' + procesados + '. Los otros ' + fallidos + ' NO quedaron: '
+      + 'analícelos de nuevo uno por uno. No se guardaron a medias para que '
+      + 'ningún renglón salga contestando la glosa de otro.', 'warning');
   } else {
     toast('✓ Lote completado', total + ' conceptos procesados exitosamente', 'success');
   }
@@ -16802,7 +16836,7 @@ function paGuiaPasos(){
       opcional:true },
     { id:'factura',  tipo:'factura',
       pregunta:'¿Cuál es el número de factura?',
-      ayuda:'El radicado es opcional — si lo tiene, mejor.' },
+      ayuda:'Es el dato que enciende los soportes: con él el motor abre el servidor de radicación y el dictamen puede nombrar los documentos que de verdad están. El radicado es opcional — si lo tiene, mejor.' },
     { id:'valor',    campo:'f-valacp',  tipo:'valor',
       pregunta:'¿Se aceptó algún valor de esta glosa?',
       ayuda:'Si no se aceptó nada, déjelo en 0.',
@@ -16833,7 +16867,7 @@ function paGuiaAvisos(d){
     avisos.push({t:'revisar', txt:'El concepto quedó muy corto. ¿Eso fue todo lo que mandó la EPS?'});
   }
   if(!d.factura){
-    avisos.push({t:'falta', txt:'Sin número de factura no se pueden cruzar los soportes ni el contrato de esa atención.'});
+    avisos.push({t:'falta', txt:'Sin número de factura el motor no puede mirar el servidor de radicación: el dictamen no va a poder nombrar ni un soporte, y a la EPS le basta pedir el folio para ratificar.'});
   }
   return avisos;
 }
@@ -17516,6 +17550,13 @@ async function analizar(modoOverride){
   if(btnAud) btnAud.disabled=true;
   // Re-habilitador unificado — usar al volver de cada rama early-return
   function _rehab(){ btn.disabled=false; if(btnAud) btnAud.disabled=false; }
+  // 15-09-2026 — contaminación entre conceptos. Cuando el análisis fallaba,
+  // esta función avisaba por toast y hacía `return` a secas: quien la llamaba
+  // no tenía forma de saber que no hubo dictamen. El lote lo daba por bueno y
+  // fotografiaba lo que quedó en pantalla, que era el dictamen del concepto
+  // ANTERIOR. Ahora devuelve true SÓLO si llegó a pintar; todas las demás
+  // salidas devuelven undefined, que no es true.
+  var _pintoDictamen = false;
   showLoading();
 
   var fd=new FormData();
@@ -17604,6 +17645,7 @@ async function analizar(modoOverride){
     if(typeof _paCancelarSimulador === 'function') _paCancelarSimulador();
     if(typeof paHidePipeline === 'function') paHidePipeline();
     renderResult(d);
+    _pintoDictamen = true;
     toast('Análisis completado','Defensa jurídica generada','success');
     // Limpiar draft tras submit exitoso
     if(typeof _draftClear === 'function'){ _draftClear(); _draftClear('nueva'); }
@@ -17614,6 +17656,7 @@ async function analizar(modoOverride){
   if(_narr) try{ _narr.cerrar(); }catch(e){}  // Capa de Vida: cerrar narración
   hideLoading();
   _rehab();
+  return _pintoDictamen;
 }
 
 // Los caminos en los que el dictamen NO lo escribió la IA: texto fijo del
@@ -18918,7 +18961,10 @@ function renderMedallasDictamen(d, scoreColor){
 }
 
 function renderResult(d){
-  var isOk=!d.mensaje_tiempo.includes('EXTEMPOR');
+  // 15-09-2026: si el backend no manda `mensaje_tiempo`, esta línea reventaba
+  // y el dictamen NO se pintaba — pero el error se lo tragaba el catch de
+  // analizar(), así que en pantalla quedaba el dictamen del concepto anterior.
+  var isOk=!String((d && d.mensaje_tiempo) || '').includes('EXTEMPOR');
   var scoreColor=d.score>=85?'#15803d':d.score>=65?'#b45309':'#b91c1c';
   // Fijar la glosa actual para que los botones Refinar/Gold operen sobre ella
   CURRENT_GLOSA_ID = d.glosa_id || null;
