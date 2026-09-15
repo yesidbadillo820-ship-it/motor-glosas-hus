@@ -65,6 +65,19 @@ class TestLaPlata:
         """Guardar solo la observación o el centro de costos no toca el tope."""
         revisar_topes_del_renglon(valor_glosado=100, valor_aceptado=None)
 
+    def test_el_mensaje_no_pide_escribir_una_cifra_que_tambien_se_rechaza(self):
+        """Con centavos, el techo se escribe redondeado HACIA ABAJO.
+
+        Con $100,60 glosados, redondear a «$101» dejaba al gestor dando
+        vueltas: el mensaje le pedía escribir $101 y $101 también se rechazaba.
+        """
+        with pytest.raises(ValueError) as e:
+            revisar_topes_del_renglon(valor_glosado=100.60, valor_aceptado=200)
+        assert "$100" in str(e.value)
+        assert "$101" not in str(e.value)
+        # Y lo que el mensaje dice que se puede escribir, se puede escribir.
+        revisar_topes_del_renglon(valor_glosado=100.60, valor_aceptado=100)
+
 
 class TestLaCantidad:
     def test_aceptar_los_items_glosados_es_lo_normal(self):
@@ -110,6 +123,17 @@ class TestLaCantidad:
         with pytest.raises(ValueError):
             revisar_topes_del_renglon(
                 valor_glosado=9200, cant_reclamada=3, cant_aprobada=1, cantidad_aceptada="-1"
+            )
+
+    def test_un_numero_imposible_no_tumba_el_guardado(self):
+        """«inf» y «nan» son números para Python pero no son cantidades.
+
+        Sin atajarlos, escribirlos reventaba con un error de programador en la
+        pantalla del auditor, y eso el repo no lo permite.
+        """
+        for escrito in ("inf", "-inf", "nan", "Infinity"):
+            revisar_topes_del_renglon(
+                valor_glosado=9200, cant_reclamada=3, cant_aprobada=1, cantidad_aceptada=escrito
             )
 
     def test_sin_cantidades_cargadas_no_se_valida(self):

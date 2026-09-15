@@ -17,7 +17,7 @@ from app.models.db import GlosaAdresRecord
 from app.services.preauditoria_adres import items_repetidos
 
 
-def _g(codigo, causal, glosado, *, id_=None, desc="", aceptado=0.0, total=False):
+def _g(codigo, causal, glosado, *, id_=None, desc="", aceptado=0.0, total=False, consecutivo=""):
     return GlosaAdresRecord(
         id=id_,
         paquete_id=1,
@@ -29,6 +29,7 @@ def _g(codigo, causal, glosado, *, id_=None, desc="", aceptado=0.0, total=False)
         valor_glosado=glosado,
         valor_aceptado=aceptado,
         glosa_total=total,
+        consecutivo=consecutivo,
     )
 
 
@@ -86,6 +87,9 @@ class TestElCasoReal:
         assert "UN solo servicio" in texto
         assert "$104.300" in texto
         assert "4308" in texto and "3209" in texto
+        # No se le promete lo que el papel no cumple: la carta responde causal
+        # por causal y ahí el valor sí se ve repetido.
+        assert "causal por causal" in texto
 
     def test_el_aviso_dice_cuanto_ya_se_acepto_en_la_otra_causal(self):
         """El dato que necesita el que llega segundo a la factura."""
@@ -124,16 +128,36 @@ class TestElCasoReal:
 
 
 class TestLoQueNoSeAfirma:
-    def test_los_materiales_sin_cups_no_se_avisan(self):
-        """Las dos filas de $2.990.899 del KIT DE BIOPSIA quedan por fuera.
+    def test_los_materiales_sin_cups_si_se_avisan(self):
+        """El KIT DE BIOPSIA VERTEBRAL viene dos veces por $2.990.899.
 
-        Sin código, la clave del ítem se reduce a (factura, valor) y dos
-        materiales distintos del mismo precio saldrían como si fueran uno.
-        Son $2,9 millones: donde no hay evidencia, no se afirma.
+        No trae código, pero la clave del ítem incluye el nombre del servicio,
+        así que no se confunde con los otros materiales. Y tiene que avisarse:
+        son 28 veces más plata que el FACTOR RH. Si el motor le pone tope a esa
+        plata, el gestor se tiene que enterar.
         """
-        avisos = items_repetidos(_hus405985())
-        assert all(a["codigo"] for a in avisos)
-        assert not [a for a in avisos if a["valor_glosado"] == 2990899]
+        avisos = [a for a in items_repetidos(_hus405985()) if a["valor_glosado"] == 2990899]
+        assert len(avisos) == 1
+        kit = avisos[0]
+        assert kit["veces"] == 2 and kit["servicios"] == 1
+        assert sorted(kit["causales"]) == ["2110", "4406"]
+        assert "KIT DE BIOPSIA" in kit["texto"]
+
+    def test_los_materiales_distintos_del_mismo_precio_no_se_confunden(self):
+        """CEMENTO y CÁNULA no son el mismo material aunque costaran igual."""
+        filas = [
+            _g("", "2110", 500000, id_=1, desc="CEMENTO PARA VERTEBROPLASTIA"),
+            _g("", "4406", 500000, id_=2, desc="CANULA BIPSY INGRESO CEMENTO"),
+        ]
+        assert items_repetidos(filas) == []
+
+    def test_dos_servicios_con_consecutivo_propio_no_se_juntan(self):
+        """El ADRES numera cada ítem: consecutivos distintos son servicios distintos."""
+        filas = [
+            _g("19399", "4308", 104300, id_=1, desc="Factor Rh anti D", consecutivo="7"),
+            _g("19399", "3209", 104300, id_=2, desc="Factor Rh anti D", consecutivo="12"),
+        ]
+        assert items_repetidos(filas) == []
 
     def test_las_glosas_totales_no_se_avisan(self):
         """La pantalla no las muestra: señalar una fila invisible confunde."""
@@ -151,3 +175,53 @@ class TestElOrden:
     def test_primero_lo_que_mas_se_repite(self):
         avisos = items_repetidos(_hus405985())
         assert [a["codigo"] for a in avisos][0] == "31121"  # viene 4 veces
+
+
+class TestElAvisoDiceLaPlataCompleta:
+    """El número con el que el gestor decide no puede salir corto."""
+
+    def test_suma_lo_aceptado_cuando_la_causal_viene_en_dos_renglones(self):
+        """31121 PERICARDIO: dos ecografías, las dos glosadas por la 3209.
+
+        Con un diccionario por causal el segundo renglón pisaba al primero y el
+        aviso decía $159.400 cuando ya había $318.800 escritos.
+        """
+        filas = [
+            _g("31121", "3209", 159400, id_=1, desc="Pericardio", aceptado=159400),
+            _g("31121", "3108", 159400, id_=2, desc="Pericardio"),
+            _g("31121", "3209", 159400, id_=3, desc="Pericardio", aceptado=159400),
+            _g("31121", "3108", 159400, id_=4, desc="Pericardio"),
+        ]
+        aviso = items_repetidos(filas)[0]
+        assert aviso["aceptado_por_causal"] == {"3209": 318800.0}
+        assert "$318.800" in aviso["texto"]
+
+
+class TestCuantosServiciosSon:
+    """La cuenta que decide el tope. Si sale corta, se recorta plata."""
+
+    def test_una_causal_que_se_repite_tres_veces_son_tres_servicios(self):
+        """El caso que casi cuesta la mitad de una factura.
+
+        Cuatro renglones con causales 4302, 4302, 4302 y 4308: la división
+        4 // 2 da 2, pero la causal 4302 sola ya aparece tres veces. Son por lo
+        menos TRES servicios, y contar dos le recortaría al hospital la mitad
+        de lo que tiene derecho a reconocer.
+        """
+        filas = [
+            _g("19942122-09", "4302", 26075, id_=1, desc="OMEPRAZOL"),
+            _g("19942122-09", "4302", 26075, id_=2, desc="OMEPRAZOL"),
+            _g("19942122-09", "4302", 26075, id_=3, desc="OMEPRAZOL"),
+            _g("19942122-09", "4308", 26075, id_=4, desc="OMEPRAZOL"),
+        ]
+        aviso = items_repetidos(filas)[0]
+        assert aviso["servicios"] == 4
+        assert aviso["tope"] == 104300
+
+    def test_el_ciclo_completo_de_causales_si_se_junta(self):
+        """3209, 3108, 3209, 3108: cada causal dos veces = dos servicios."""
+        filas = [
+            _g("31121", c, 159400, id_=i + 1, desc="Pericardio")
+            for i, c in enumerate(["3209", "3108", "3209", "3108"])
+        ]
+        assert items_repetidos(filas)[0]["servicios"] == 2

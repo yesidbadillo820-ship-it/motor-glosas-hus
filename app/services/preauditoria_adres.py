@@ -16,6 +16,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import sys
 import tempfile
 from collections import defaultdict
@@ -47,6 +48,7 @@ from ajustar_detallado_glosas import (  # noqa: E402
 )
 from glosas_adres_por_factura import (  # noqa: E402
     aceptado_sin_duplicar,
+    aceptado_topado_por_servicio,
     items_reales,
     leer_oficiales,
     marcar_conteo,
@@ -701,7 +703,7 @@ def datos_evidencia_del_paquete(
                     "decididas": len(decididas),
                     "pendientes": len(propias) - len(decididas),
                     "valor_glosado": sum((g.valor_glosado or 0) for g in propias if g.cuenta_valor),
-                    "valor_aceptado": aceptado_consolidado(propias),
+                    "valor_aceptado": aceptado_consolidado(propias, cerrada=esta_cerrada(f)),
                     "glosas_totales_ocultas": len(totales),
                     "valor_glosas_totales": sum(
                         (g.valor_glosado or 0) for g in totales if g.cuenta_valor
@@ -805,6 +807,9 @@ def consultar_factura(
         .filter(FacturaAdresRecord.factura_clave == clave)
         .first()
     )
+    # Una factura CERRADA ya se respondió y se radicó: sus cifras se conservan
+    # tal como se calcularon ese día (pedido de Yesid, 15-09-2026).
+    cerrada = esta_cerrada(ficha)
     decididas = [g for g in glosas if g.decision]
     sigue_glosado = sum(
         (i.valor_nuevo or 0) for i in items if i.accion in ("CONSERVADO", "AJUSTADO")
@@ -832,7 +837,7 @@ def consultar_factura(
             # Solo los renglones que cuentan: el mismo ítem con varias causales
             # sale varias veces y su plata es una sola.
             "valor_glosado": sum((g.valor_glosado or 0) for g in glosas if g.cuenta_valor),
-            "valor_aceptado": aceptado_consolidado(glosas),
+            "valor_aceptado": aceptado_consolidado(glosas, cerrada=cerrada),
             "valor_reclamado": sum((g.valor_reclamado or 0) for g in glosas if g.cuenta_valor),
             "items_detallado": len(items),
             "sigue_glosado_detallado": sigue_glosado,
@@ -849,7 +854,7 @@ def consultar_factura(
         # Se calcula acá y no en la pantalla para que el aviso agrupe con la
         # MISMA clave con la que se consolida la plata: dos criterios distintos
         # serían dos verdades distintas en la misma pantalla.
-        "items_repetidos": items_repetidos(glosas),
+        "items_repetidos": items_repetidos(glosas, cerrada=cerrada),
         "estado": ficha.estado if ficha else "PENDIENTE",
         "cerrada_por": ficha.cerrada_por if ficha else None,
         "cerrada_en": ficha.cerrada_en.isoformat() if ficha and ficha.cerrada_en else None,
@@ -930,17 +935,56 @@ def _cantidad_texto(cant: float) -> str:
     return str(int(cant)) if abs(cant - round(cant)) < 0.0001 else str(cant)
 
 
-def _clave_item(factura_clave: str, codigo: str | None, valor_glosado: float | None) -> tuple:
-    """Los renglones del MISMO ítem: misma factura, mismo código, mismo glosado.
+def _clave_item(
+    factura_clave: str,
+    codigo: str | None,
+    valor_glosado: float | None,
+    consecutivo: str | None = None,
+    descripcion: str | None = None,
+) -> tuple:
+    """Los renglones del MISMO ítem, para juntar lo que el reporte repite.
 
-    Es la misma clave con la que el importador devuelve las decisiones previas
-    (línea 239), y agrupa los renglones que el reporte del ADRES abre por
-    causal sobre un solo servicio.
+    Agrupa los renglones que el reporte del ADRES abre por causal sobre un solo
+    servicio: misma factura, mismo consecutivo, mismo código, mismo servicio y
+    mismo valor glosado.
+
+    **El consecutivo y el nombre del servicio son los que evitan un error caro**
+    (15-09-2026). El ADRES numera cada ítem de la reclamación con su
+    «Consecutivo Item»: dos aplicaciones distintas del mismo medicamento llevan
+    números distintos aunque coincidan en código y precio, y son dos servicios,
+    no uno. Y hay renglones que llegan **sin código** —los materiales de
+    osteosíntesis, por ejemplo—: sin el nombre del servicio, dos materiales
+    distintos del mismo precio caerían en el mismo grupo y al hospital se le
+    recortaría plata que sí le corresponde. En la HUS405985 eso serían $2,9
+    millones del KIT DE BIOPSIA VERTEBRAL.
+
+    Cuando el reporte no trae consecutivo —que es lo corriente— la clave queda
+    igual que antes y no cambia nada.
     """
-    return (factura_clave, (codigo or "").strip().upper(), round(valor_glosado or 0, 2))
+    return (
+        factura_clave,
+        str(consecutivo or "").strip(),
+        (codigo or "").strip().upper(),
+        (descripcion or "").strip().upper(),
+        round(valor_glosado or 0, 2),
+    )
 
 
-def aceptado_consolidado(glosas) -> float:
+def _clave_de(g) -> tuple:
+    """La clave del ítem de un renglón de la base."""
+    return _clave_item(g.factura_clave, g.codigo, g.valor_glosado, g.consecutivo, g.descripcion)
+
+
+def esta_cerrada(ficha) -> bool:
+    """¿Esta factura ya se respondió y se radicó?
+
+    Las cerradas conservan las cifras con que se respondieron: el papel que
+    tiene el ADRES y el que tiene el hospital tienen que decir lo mismo.
+    """
+    return bool(ficha is not None and (ficha.estado or "").strip().upper() == "CERRADA")
+
+
+def aceptado_consolidado(glosas, *, cerrada: bool = False) -> float:
     """La plata aceptada de una factura, sin declararla dos veces al ADRES.
 
     19-08-2026. El reporte del ADRES abre un renglón por cada causal del mismo
@@ -956,9 +1000,14 @@ def aceptado_consolidado(glosas) -> float:
     El arreglo NO es copiar el filtro `cuenta_valor`: si el gestor objeta el
     renglón que cuenta y acepta el que no cuenta, el aceptado saldría cero —
     otro dictamen falso, al revés. Se consolida por ítem y se pone tope en lo
-    que ese servicio vale, contando cuántas veces se prestó de verdad según
-    las causales del grupo (15-09-2026: antes el tope salía de `cuenta_valor`,
-    que no ve los renglones repetidos cuando el reporte los trae salteados).
+    que ese servicio vale.
+
+    15-09-2026. El tope pasó a salir de las causales del grupo, porque la marca
+    `cuenta_valor` no ve los renglones repetidos cuando el reporte los trae
+    salteados. **Con `cerrada=True` se conserva la regla vieja**: una factura ya
+    respondida y radicada no puede cambiar de cifra en el sistema, o el papel
+    que tiene el ADRES deja de coincidir con el que tiene el hospital.
+
     Da bien en los cuatro casos:
 
       · acepta todo en las dos causales   → el valor del ítem, una vez;
@@ -966,9 +1015,23 @@ def aceptado_consolidado(glosas) -> float:
       · acepta solo en la que no cuenta   → 700, no cero;
       · dos ítems iguales de verdad       → 1.400, no 700.
     """
-    return aceptado_sin_duplicar(
+    if cerrada:
+        # Una factura CERRADA ya se respondió y se radicó: su cifra no se
+        # vuelve a calcular. Pedido de Yesid el 15-09-2026, con un paquete
+        # entero cerrado encima: «lo que ya está en el sistema dejarlo así...
+        # la idea es arreglar paquetes subidos que no estén completos».
+        return aceptado_sin_duplicar(
+            (
+                _clave_item(g.factura_clave, g.codigo, g.valor_glosado),
+                g.valor_glosado or 0,
+                g.valor_aceptado or 0,
+                bool(g.cuenta_valor),
+            )
+            for g in glosas
+        )
+    return aceptado_topado_por_servicio(
         (
-            _clave_item(g.factura_clave, g.codigo, g.valor_glosado),
+            _clave_de(g),
             g.causal_codigo,
             g.valor_glosado or 0,
             g.valor_aceptado or 0,
@@ -977,7 +1040,7 @@ def aceptado_consolidado(glosas) -> float:
     )
 
 
-def items_repetidos(glosas) -> list[dict]:
+def items_repetidos(glosas, *, cerrada: bool = False) -> list[dict]:
     """Los servicios que el reporte del ADRES trae en más de un renglón.
 
     15-09-2026, reportado por Yesid: «hay veces que el ADRES me lo glosa dos
@@ -989,20 +1052,21 @@ def items_repetidos(glosas) -> list[dict]:
     resolver a mano, escribiendo en la observación «ITEM ACEPTADO POR
     PERTINENCIA CON CODIGO GLOSA 3209 ASI: ...». Esto es para que no le toque.
 
-    **Solo avisa, no decide.** Dos cosas se dejan por fuera a propósito:
+    **Solo avisa, no decide.** Se dejan por fuera los renglones de **glosa
+    total**, que la pantalla no muestra: señalar una fila invisible deja al
+    gestor buscando algo que no está.
 
-      · los renglones **sin CUPS** (materiales de osteosíntesis, por ejemplo):
-        sin código, la clave del ítem se reduce a factura y valor, y dos
-        materiales distintos del mismo precio saldrían como si fueran uno.
-        Avisar de un repetido que no existe es peor que no avisar;
-      · los renglones de **glosa total**, que la pantalla no muestra: señalar
-        una fila invisible deja al gestor buscando algo que no está.
+    Los renglones **sin CUPS** —los materiales de osteosíntesis— sí se avisan,
+    porque la clave del ítem incluye el nombre del servicio y no los confunde.
+    Y tienen que avisarse: en la HUS405985 el KIT DE BIOPSIA VERTEBRAL viene
+    dos veces por $2.990.899, veintiocho veces más plata que el FACTOR RH. Si
+    el motor le pone tope a esa plata, el gestor tiene que enterarse.
     """
     grupos: dict[tuple, list] = {}
     for g in glosas:
-        if g.glosa_total or not (g.codigo or "").strip():
+        if g.glosa_total:
             continue
-        grupos.setdefault(_clave_item(g.factura_clave, g.codigo, g.valor_glosado), []).append(g)
+        grupos.setdefault(_clave_de(g), []).append(g)
 
     avisos: list[dict] = []
     for filas in grupos.values():
@@ -1016,11 +1080,17 @@ def items_repetidos(glosas) -> list[dict]:
                 causales.append(causal)
         servicios = items_reales([g.causal_codigo for g in filas])
         unidad = primera.valor_glosado or 0
-        aceptado_por_causal = {
-            (g.causal_codigo or "").strip(): g.valor_aceptado or 0
-            for g in filas
-            if (g.valor_aceptado or 0) > 0
-        }
+        # Se SUMA por causal. Con un diccionario por comprensión, cuando la
+        # misma causal viene en dos renglones el segundo pisaba al primero y el
+        # aviso mostraba la mitad de la plata que ya hay escrita — justo el
+        # número con el que el gestor decide si acepta o no.
+        aceptado_por_causal: dict[str, float] = {}
+        for g in filas:
+            if (g.valor_aceptado or 0) > 0:
+                causal = (g.causal_codigo or "").strip()
+                aceptado_por_causal[causal] = round(
+                    aceptado_por_causal.get(causal, 0) + (g.valor_aceptado or 0), 2
+                )
         avisos.append(
             {
                 "codigo": primera.codigo,
@@ -1031,7 +1101,7 @@ def items_repetidos(glosas) -> list[dict]:
                 "servicios": servicios,
                 "ids": [g.id for g in filas],
                 "aceptado_escrito": round(sum(g.valor_aceptado or 0 for g in filas), 2),
-                "aceptado_declarado": aceptado_consolidado(filas),
+                "aceptado_declarado": aceptado_consolidado(filas, cerrada=cerrada),
                 "tope": tope_del_item(
                     [g.valor_glosado for g in filas], [g.causal_codigo for g in filas]
                 ),
@@ -1055,8 +1125,9 @@ def _texto_item_repetido(primera, veces, causales, servicios, unidad, aceptado_p
     if servicios == 1:
         return (
             f"El ADRES trae {nombre} en {veces} renglones (causales {lista}), pero es UN solo "
-            f"servicio de {_pesos(unidad)}. Acéptelo en un renglón: aunque acepte en los dos, "
-            f"al ADRES no se le declara más de {_pesos(unidad)}.{ya}"
+            f"servicio de {_pesos(unidad)}. Acéptelo en un solo renglón: el total que se le "
+            f"declara al ADRES nunca pasa de {_pesos(unidad)}, pero la carta responde causal "
+            f"por causal y ahí sí se vería el valor repetido.{ya}"
         )
     return (
         f"El ADRES trae {nombre} {veces} veces, con las causales {lista}. Por las causales "
@@ -1111,9 +1182,13 @@ def _cantidad_numero(texto: str | None) -> float | None:
     if not limpio:
         return None
     try:
-        return float(limpio)
+        numero = float(limpio)
     except ValueError:
         return None
+    # «inf» y «nan» son números para Python pero no son cantidades. Sin esto,
+    # escribir «inf» tumbaba el guardado con un error de programador en
+    # pantalla, y la regla del repo es que eso no se le muestra al auditor.
+    return numero if math.isfinite(numero) else None
 
 
 def revisar_topes_del_renglon(
@@ -1147,10 +1222,13 @@ def revisar_topes_del_renglon(
         # decide sin el área.
         if techo > 0 and valor_aceptado > techo + 0.01:
             de_la_causal = f" (causal {causal})" if causal else ""
+            # El techo se escribe redondeado HACIA ABAJO. Con `_pesos` a secas,
+            # un glosado de $100,60 salía como «$101» y el mensaje le pedía al
+            # gestor escribir justo la cifra que el sistema le rechaza.
             raise ValueError(
                 f"No se puede aceptar {_pesos(valor_aceptado)} en este renglón: el ADRES "
-                f"solo le glosó {_pesos(techo)}{de_la_causal}. "
-                f"Escriba {_pesos(techo)} o menos."
+                f"solo le glosó {_pesos(math.floor(techo))}{de_la_causal}. "
+                f"Escriba {_pesos(math.floor(techo))} o menos."
             )
 
     cantidad = _cantidad_numero(cantidad_aceptada)
@@ -1240,14 +1318,18 @@ def _agrupar(glosas: list[GlosaAdresRecord]) -> list[dict]:
     return sorted(grupos.values(), key=lambda d: -d["valor"])
 
 
-def _fila_macro(g: GlosaAdresRecord) -> FilaMacro:
-    """Convierte la fila de la base al modelo que arma el texto de respuesta."""
+def _fila_macro(g: GlosaAdresRecord, *, con_codigo: bool = False) -> FilaMacro:
+    """Convierte la fila de la base al modelo que arma el texto de respuesta.
+
+    `con_codigo` copia el CUPS (15-09-2026). Sin él, la carta agrupa los
+    renglones por (factura, "", valor glosado) y confunde servicios distintos
+    que por casualidad valen lo mismo, declarando de MENOS. Va apagado por
+    defecto porque encenderlo cambia la agrupación, y las facturas ya cerradas
+    y radicadas conservan las cifras con las que se respondieron.
+    """
     return FilaMacro(
         factura=g.factura,
-        # El CUPS se copia desde el 15-09-2026. Sin él, la carta agrupaba los
-        # renglones por (factura, "", valor glosado) y confundía servicios
-        # distintos que por casualidad valen lo mismo.
-        codigo=g.codigo or "",
+        codigo=(g.codigo or "") if con_codigo else "",
         descripcion=g.descripcion or "",
         descripcion_glosa=g.causal_texto or "",
         valor_glosado=g.valor_glosado or 0,
@@ -1266,7 +1348,24 @@ def texto_respuesta_factura(db: Session, numero: str, *, paquete_id: int | None 
     if paquete_id:
         q = q.filter(GlosaAdresRecord.paquete_id == paquete_id)
     glosas = q.order_by(GlosaAdresRecord.id).all()
-    return armar_texto_respuesta([_fila_macro(g) for g in glosas])
+    # Una factura CERRADA conserva la carta con la que se respondió: se arma
+    # con el criterio viejo. Las que siguen abiertas usan el arreglo.
+    ficha = (
+        db.query(FacturaAdresRecord)
+        .filter(FacturaAdresRecord.factura_clave == clave)
+        .order_by(FacturaAdresRecord.id.desc())
+        .first()
+        if not paquete_id
+        else db.query(FacturaAdresRecord)
+        .filter(FacturaAdresRecord.paquete_id == paquete_id)
+        .filter(FacturaAdresRecord.factura_clave == clave)
+        .first()
+    )
+    arreglar = not esta_cerrada(ficha)
+    return armar_texto_respuesta(
+        [_fila_macro(g, con_codigo=arreglar) for g in glosas],
+        topar_por_servicio=arreglar,
+    )
 
 
 # ─── Decidir ─────────────────────────────────────────────────────────────────
@@ -1540,6 +1639,8 @@ def listar_facturas(
             GlosaAdresRecord.cuenta_valor,
             GlosaAdresRecord.codigo,
             GlosaAdresRecord.causal_codigo,
+            GlosaAdresRecord.consecutivo,
+            GlosaAdresRecord.descripcion,
         )
         .filter(GlosaAdresRecord.paquete_id == paquete_id)
         .all()
@@ -1557,6 +1658,8 @@ def listar_facturas(
         cuenta,
         codigo,
         causal,
+        consecutivo,
+        descripcion,
     ) in filas:
         a = avance.setdefault(
             clave,
@@ -1580,15 +1683,32 @@ def listar_facturas(
             continue
         a["glosas"] += 1
         aceptados_por_item.setdefault(clave, []).append(
-            (_clave_item(clave, codigo, glosado), causal, glosado or 0, aceptado or 0)
+            (
+                _clave_item(clave, codigo, glosado, consecutivo, descripcion),
+                causal,
+                glosado or 0,
+                aceptado or 0,
+                bool(cuenta),
+                _clave_item(clave, codigo, glosado),  # la clave vieja, para las cerradas
+            )
         )
         if decision:
             a["decididas"] += 1
         if por_asignar:
             a["por_asignar"] += 1
 
+    # Cada factura con su regla: las CERRADAS conservan la cifra con la que se
+    # respondieron; las abiertas usan el tope por servicio.
+    cerradas = {f.factura_clave for f in fichas if esta_cerrada(f)}
     for clave, renglones in aceptados_por_item.items():
-        avance[clave]["valor_aceptado"] = aceptado_sin_duplicar(renglones)
+        if clave in cerradas:
+            avance[clave]["valor_aceptado"] = aceptado_sin_duplicar(
+                (r[5], r[2], r[3], r[4]) for r in renglones
+            )
+        else:
+            avance[clave]["valor_aceptado"] = aceptado_topado_por_servicio(
+                (r[0], r[1], r[2], r[3]) for r in renglones
+            )
 
     salida = []
     for f in fichas:
@@ -1769,36 +1889,6 @@ def aplicar_sugerencias(
     n = 0
     ahora = datetime.now(UTC)
     pendientes = q.all()
-    # 15-09-2026. Un servicio que el ADRES glosó en dos renglones NO se llena
-    # dos veces. Antes, un clic en este botón le ponía $104.300 al renglón de
-    # la causal 4308 y otros $104.300 al de la 3209, sobre el mismo FACTOR RH
-    # que el hospital facturó una sola vez (HUS405985). Era el sistema, no la
-    # persona, el que escribía el doble.
-    #
-    # Solo se frena donde el propio reporte lo prueba —tantos renglones como
-    # causales distintas, o sea un servicio glosado por varios motivos—. Donde
-    # la causal se repite pueden ser dos servicios de verdad, y ahí no se
-    # adivina: se llena como siempre y el aviso de la pantalla lo dice.
-    hermanas = db.query(GlosaAdresRecord).filter(
-        GlosaAdresRecord.paquete_id == paquete_id,
-        GlosaAdresRecord.glosa_total.is_(False),
-    )
-    if factura:
-        hermanas = hermanas.filter(GlosaAdresRecord.factura_clave == normalizar_factura(factura))
-    del_paquete = hermanas.all()
-    de_un_solo_servicio: set = set()
-    con_plata: set = set()
-    grupos: dict = {}
-    for g in del_paquete:
-        if not (g.codigo or "").strip():
-            continue
-        grupos.setdefault(_clave_item(g.factura_clave, g.codigo, g.valor_glosado), []).append(g)
-    for clave, filas in grupos.items():
-        if len(filas) > 1 and items_reales([g.causal_codigo for g in filas]) == 1:
-            de_un_solo_servicio.add(clave)
-            if any((g.valor_aceptado or 0) > 0 for g in filas):
-                con_plata.add(clave)
-
     for glosa in pendientes:
         glosa.decision = glosa.sugerencia
         # Aceptar es reconocer plata: hay que decir CUÁNTA. Este camino solo
@@ -1807,17 +1897,20 @@ def aplicar_sugerencias(
         # cuerpo enumeraba las glosas aceptadas por su valor completo. Se llena
         # igual que cuando el gestor acepta de a una desde la pantalla: todo lo
         # glosado del renglón, y la cantidad glosada (no la reclamada).
+        # 15-09-2026. Cada renglón se llena con SU valor, también cuando el
+        # ADRES repitió el servicio en varias causales. Se intentó dejar el
+        # renglón hermano en cero y salió peor: la carta que se radica imprime
+        # los renglones sin plata con la plantilla de los objetados, así que
+        # quedaba una línea «SE ACEPTA ... POR VALOR DE $104.300» sin cantidad
+        # y mal formada. La plata ya no se duplica donde importa —el total que
+        # se le declara al ADRES está topado en lo que el servicio vale— y la
+        # pantalla le avisa al gestor que el servicio viene repetido.
         if glosa.decision == "SE ACEPTA" and not (glosa.valor_aceptado or 0):
-            clave = _clave_item(glosa.factura_clave, glosa.codigo, glosa.valor_glosado)
-            repetido_con_plata = clave in de_un_solo_servicio and clave in con_plata
-            if not repetido_con_plata:
-                glosa.valor_aceptado = glosa.valor_glosado or 0
-                if clave in de_un_solo_servicio:
-                    con_plata.add(clave)  # el siguiente renglón del mismo servicio ya no
-                if not (glosa.cantidad_aceptada or "").strip():
-                    glosa.cantidad_aceptada = _cantidad_texto(
-                        cantidad_en_discusion(glosa.cant_reclamada, glosa.cant_aprobada) or 1
-                    )
+            glosa.valor_aceptado = glosa.valor_glosado or 0
+            if not (glosa.cantidad_aceptada or "").strip():
+                glosa.cantidad_aceptada = _cantidad_texto(
+                    cantidad_en_discusion(glosa.cant_reclamada, glosa.cant_aprobada) or 1
+                )
         glosa.decidido_por = usuario
         glosa.decidido_en = ahora
         n += 1

@@ -305,6 +305,16 @@ class TestLaTablaNoQuedaDescuadrada:
         html = _pintar_tabla()["html"]
         assert "glosado(s)" in html, "la casilla de aceptado no dice de cuántos ítems"
 
+    def test_el_techo_no_se_contradice_con_la_columna_de_al_lado(self):
+        """En una glosa de TARIFA el ADRES no glosó cantidad: glosó precio.
+
+        La columna «Glosado · Cant.» dice «0 · solo valor» y la casilla dice
+        que se puede aceptar 1. Los dos números son correctos, pero si la
+        casilla los llama «glosados» el mismo renglón se contradice solo.
+        """
+        html = _pintar_tabla()["html"]
+        assert "en discusión" in html, "el techo de la casilla no dice que es lo EN DISCUSIÓN"
+
 
 # ─── El tope al aceptar y el servicio repetido ───────────────────────────────
 #
@@ -406,6 +416,17 @@ class TestElAvisoDeServicioRepetido:
         html = _pintar_tabla(_factura_con_repetido())["html"]
         assert "Ya aceptado:" in html
 
+    def test_el_enlace_lleva_al_otro_renglon_y_no_a_si_mismo(self):
+        """Mandar al gestor a la fila donde ya está parado no le sirve.
+
+        Los dos renglones del FACTOR RH son el 6 (causal 4308) y el 10 (causal
+        3209): desde el 6 el enlace tiene que ir al 10, y desde el 10 al 6.
+        """
+        html = _pintar_tabla(_factura_con_repetido())["html"]
+        assert "gaIrAlRenglon(10)" in html, "desde el renglón 6 no lleva al 10"
+        assert "gaIrAlRenglon(6)" in html, "desde el renglón 10 no lleva al 6"
+        assert "ver el otro renglón" in html
+
     def test_el_aviso_tambien_se_ve_en_la_glosa_que_se_objeta(self):
         """La médica que objeta en una causal tiene que ver la otra."""
         html = _pintar_tabla(_factura_con_repetido(aceptado_3209=0))["html"]
@@ -422,3 +443,38 @@ class TestElAvisoDeServicioRepetido:
         salida = _pintar_tabla(_factura_con_repetido())
         assert len(set(salida["cabeceras"])) == 1, salida["cabeceras"]
         assert set(salida["filas"]) == {salida["cabeceras"][0]}, salida["filas"]
+
+
+class TestElSaltoAlOtroRenglon:
+    """15-09-2026. Saltar al renglón hermano no puede borrar trabajo.
+
+    La casilla de observación técnica se guarda sola 900 milisegundos después
+    de que el gestor deja de escribir. Si el salto repinta la tabla entera —que
+    es reescribir el HTML—, lo que estaba escribiendo desaparece de la pantalla
+    aunque el guardado sí salga: queda una casilla en blanco con el sello
+    «guardado» al lado, y el gestor da por perdido lo que en realidad se salvó.
+    """
+
+    def _fuente(self):
+        return _fuente_de("gaIrAlRenglon", _html())
+
+    def test_no_repinta_la_tabla(self):
+        cuerpo = self._fuente()
+        assert "gaPintar(" not in cuerpo, (
+            "gaIrAlRenglon repinta la tabla y borra de la pantalla lo que el "
+            "gestor esté escribiendo"
+        )
+
+    def test_tampoco_le_vuelve_a_pedir_los_datos_al_servidor(self):
+        """Pedirlos otra vez pierde la vista y tarda; el dato ya está en pantalla."""
+        assert "gaBuscar(" not in self._fuente()
+
+    def test_destapa_las_filas_que_el_filtro_escondio(self):
+        """Si el renglón hermano está filtrado, el gestor no lo encuentra."""
+        cuerpo = self._fuente()
+        assert "GA_FILTRO" in cuerpo
+        assert "gaAplicarFiltro()" in cuerpo
+
+    def test_deja_las_casillas_del_filtro_en_blanco(self):
+        """Si no, la caja dice que filtra y la tabla muestra todo."""
+        assert "ga-filtro-" in self._fuente()

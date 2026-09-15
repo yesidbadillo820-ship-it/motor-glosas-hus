@@ -140,7 +140,10 @@ def revisar_cantidades() -> None:
         "Una glosa de tarifa deja declarar el item reclamado",
         not rechaza(valor_glosado=100, cant_reclamada=1, cant_aprobada=1, cantidad_aceptada="1"),
     )
-    revisar("La casilla de aceptar trae su techo en pantalla", 'max="' in index)
+    revisar(
+        "La casilla de aceptar trae su techo en pantalla",
+        """' max="'+glosado+'"'""" in index,
+    )
     revisar(
         "La pantalla avisa cuando el ADRES repite un servicio",
         "El ADRES glosó el mismo servicio en varios renglones" in index,
@@ -152,39 +155,49 @@ def revisar_cantidades() -> None:
 
 def revisar_aceptado_doble() -> None:
     titulo("2) Al ADRES no se le declara dos veces la misma plata")
-    from glosas_adres_por_factura import aceptado_sin_duplicar
+    from glosas_adres_por_factura import (
+        aceptado_sin_duplicar,
+        aceptado_topado_por_servicio,
+    )
 
-    # Cada renglon es (clave del item, causal, valor glosado, valor aceptado).
-    # El tope sale de las CAUSALES del grupo: un servicio glosado por dos
-    # motivos es uno solo, aunque el reporte lo traiga en renglones salteados.
+    # LA REGLA VIEJA, la del tope por la marca «cuenta para la plata». Es la que
+    # conservan las facturas ya CERRADAS: las que se respondieron y radicaron
+    # con ella no pueden cambiar de cifra.
+    # Renglones: (clave del item, glosado, aceptado, cuenta para la plata).
     tac = ("HUS311371", "879101", 700000.0)
-    rh = ("HUS405985", "19399", 104300.0)
-    casos = [
+    casos_viejos = [
         (
             "Acepta en las dos causales del mismo item",
-            [(tac, "3209", 700000, 700000), (tac, "3106", 700000, 700000)],
+            [(tac, 700000, 700000, True), (tac, 700000, 700000, False)],
             700000,
         ),
         (
             "Reparte 300.000 y 400.000 entre las causales",
-            [(tac, "3209", 700000, 300000), (tac, "3106", 700000, 400000)],
+            [(tac, 700000, 300000, True), (tac, 700000, 400000, False)],
             700000,
         ),
         (
-            "Acepta en una sola de las dos causales",
-            [(tac, "3209", 700000, 0), (tac, "3106", 700000, 700000)],
+            "Acepta solo en el renglon repetido",
+            [(tac, 700000, 0, True), (tac, 700000, 700000, False)],
             700000,
         ),
-        (
-            "Acepta parcial 200.000",
-            [(tac, "3209", 700000, 200000), (tac, "3106", 700000, 0)],
-            200000,
-        ),
+        ("Acepta parcial 200.000", [(tac, 700000, 200000, True), (tac, 700000, 0, False)], 200000),
         (
             "Dos items iguales de verdad cuentan los dos",
-            [(tac, "3209", 700000, 700000), (tac, "3209", 700000, 700000)],
+            [(tac, 700000, 700000, True), (tac, 700000, 700000, True)],
             1400000,
         ),
+    ]
+    for nombre, renglones, esperado in casos_viejos:
+        got = aceptado_sin_duplicar(renglones)
+        revisar(nombre, got == esperado, f"declara ${got:,.0f}".replace(",", "."))
+
+    # LA REGLA NUEVA (15-09-2026), para las facturas que siguen ABIERTAS: el
+    # tope sale de las causales del grupo y no de la marca, que no ve los
+    # renglones repetidos cuando el reporte los trae salteados.
+    # Renglones: (clave del item, causal, glosado, aceptado).
+    rh = ("HUS405985", "19399", 104300.0)
+    casos_nuevos = [
         (
             "HUS405985: el FACTOR RH no se declara dos veces",
             [(rh, "4308", 104300, 104300), (rh, "3209", 104300, 104300)],
@@ -199,9 +212,24 @@ def revisar_aceptado_doble() -> None:
             ],
             104300,
         ),
+        (
+            "Con la causal repetida son servicios de verdad y se declaran todos",
+            [(tac, "3209", 700000, 700000), (tac, "3209", 700000, 700000)],
+            1400000,
+        ),
+        (
+            "Un ciclo incompleto de causales NO recorta plata",
+            [
+                (rh, "4302", 104300, 104300),
+                (rh, "4302", 104300, 104300),
+                (rh, "4302", 104300, 104300),
+                (rh, "4308", 104300, 104300),
+            ],
+            417200,
+        ),
     ]
-    for nombre, renglones, esperado in casos:
-        got = aceptado_sin_duplicar(renglones)
+    for nombre, renglones, esperado in casos_nuevos:
+        got = aceptado_topado_por_servicio(renglones)
         revisar(nombre, got == esperado, f"declara ${got:,.0f}".replace(",", "."))
 
     from preauditar_glosas_adres import FilaMacro, armar_texto_respuesta

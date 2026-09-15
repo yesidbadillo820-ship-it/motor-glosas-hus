@@ -22054,9 +22054,20 @@ function gaAvisoItemsRepetidos(d){
 // Llevar al gestor hasta el renglón hermano. Se limpia el filtro primero: si
 // el aviso habla de «la causal 3209» y esa fila está escondida por el filtro,
 // el gestor se queda buscando algo que no está en pantalla.
+//
+// NO se vuelve a pintar la tabla. Repintarla reescribe el HTML entero, y con
+// él las casillas de observación técnica: lo que el gestor estuviera
+// escribiendo desaparecía de la pantalla —aunque el guardado automático sí
+// saliera 900 ms después—, y quedaba una casilla en blanco con el sello
+// «guardado» al lado. Acá solo se destapan las filas que el filtro escondió,
+// que es lo único que hace falta.
 function gaIrAlRenglon(id){
   GA_FILTRO = {texto:'', causal:'', clasificacion:'', estado:''};
-  if(GA_DATOS) gaPintar(GA_DATOS);   // de local: no se le vuelve a pedir al servidor
+  ['texto','causal','clasificacion','estado'].forEach(function(campo){
+    var c = document.getElementById('ga-filtro-'+campo);
+    if(c) c.value = '';
+  });
+  gaAplicarFiltro();
   var fila = document.getElementById('ga-fila-'+id);
   if(!fila) return;
   fila.scrollIntoView({behavior:'smooth', block:'center'});
@@ -22600,8 +22611,14 @@ function gaAvisoRepetidoEnFila(g, d){
     }
   });
   if(ya.length) h += '<div style="margin-top:.15rem">Ya aceptado: '+ya.join(' y ')+'</div>';
-  h += '<div style="margin-top:.2rem"><a href="#" onclick="gaIrAlRenglon('+Number(it.ids[0])+');return false;" '+
-       'style="color:#92400e;font-weight:700">ver esos renglones</a></div></div>';
+  // Al renglón HERMANO, no a este: mandar al gestor a la fila donde ya está
+  // parado no le sirve de nada.
+  var otro = (it.ids||[]).filter(function(x){ return x !== g.id; })[0];
+  if(otro != null){
+    h += '<div style="margin-top:.2rem"><a href="#" onclick="gaIrAlRenglon('+Number(otro)+');return false;" '+
+         'style="color:#92400e;font-weight:700">ver el otro renglón</a></div>';
+  }
+  h += '</div>';
   return h;
 }
 
@@ -22633,7 +22650,7 @@ function gaCeldaAceptado(g, d){
     // los que glosó.
     '<div style="font-size:.62rem;color:var(--text3);text-align:right">'+
       (glosado > 0 ? 'de '+fmtCOP(glosado)+' · ' : '')+'de '+gaCant(gaTopeCantidad(g))+
-      ' glosado(s)</div>'+
+      ' glosado(s) en discusión</div>'+
     (deMas ? '<div style="font-size:.62rem;color:#991b1b;font-weight:700;text-align:right">'+
              'escrito '+fmtCOP(valor)+' sobre '+fmtCOP(glosado)+' glosados — corríjalo</div>' : '')+
     repetido+
@@ -22712,26 +22729,27 @@ async function gaDecidir(id, valor){
   // aceptada 3», tres ítems donde solo hay dos en discusión.
   var cuerpo = {decision: valor};
   var g = gaGlosaDe(id);
-  var repetidoConPlata = false;
+  // 15-09-2026. Cada renglón se llena con SU valor, también cuando el ADRES
+  // repitió el servicio en varias causales: la carta que se radica responde
+  // causal por causal y necesita el valor en cada una. Lo que no se duplica es
+  // el TOTAL que se le declara al ADRES, que va topado en lo que el servicio
+  // vale. El aviso de la celda le dice al gestor que el servicio viene
+  // repetido y cuánto hay ya aceptado en la otra causal.
+  var avisoRepetido = '';
   if(valor === 'SE ACEPTA'){
     if(g && !(g.valor_aceptado > 0)){
-      // 15-09-2026. Si este servicio viene repetido y un renglón hermano YA
-      // tiene plata aceptada, acá NO se precarga nada. Era el sistema —no la
-      // persona— el que escribía el valor dos veces: la médica aceptaba en su
-      // causal, el gestor marcaba SE ACEPTA en la otra y el motor le ponía el
-      // valor completo otra vez. Es lo que pasó con el FACTOR RH de la
-      // HUS405985.
       var it = gaItemRepetidoDe(GA_DATOS, g);
       if(it && it.servicios === 1){
         var ya = it.aceptado_por_causal || {};
         for(var c in ya){
-          if(String(c) !== String(g.causal_codigo||'').trim() && ya[c] > 0) repetidoConPlata = true;
+          if(String(c) !== String(g.causal_codigo||'').trim() && ya[c] > 0){
+            avisoRepetido = ' · ojo: este mismo servicio ya tiene ' + fmtCOP(ya[c]) +
+              ' aceptados en la causal ' + c + ', y es un solo servicio';
+          }
         }
       }
-      if(!repetidoConPlata){
-        cuerpo.valor_aceptado = g.valor_glosado || 0;
-        cuerpo.cantidad_aceptada = String(gaTopeCantidad(g) || 1);
-      }
+      cuerpo.valor_aceptado = g.valor_glosado || 0;
+      cuerpo.cantidad_aceptada = String(gaTopeCantidad(g) || 1);
     }
   } else if(g && (g.valor_aceptado > 0)){
     cuerpo.valor_aceptado = 0;
@@ -22745,11 +22763,9 @@ async function gaDecidir(id, valor){
     var extra = cuerpo.valor_aceptado > 0
       ? ' · se acepta ' + fmtCOP(cuerpo.valor_aceptado) + ' (cambialo si fue parcial)'
       : '';
-    if(repetidoConPlata){
-      extra = ' · este servicio ya tiene plata aceptada en la otra causal, así que acá'+
-              ' queda en cero para no declararlo dos veces';
-    }
-    toast('Guardado', valor ? ('Glosa marcada como ' + valor + extra) : 'Decisión borrada', 'success');
+    toast('Guardado',
+          valor ? ('Glosa marcada como ' + valor + extra + avisoRepetido) : 'Decisión borrada',
+          avisoRepetido ? 'warning' : 'success');
     gaBuscar();
   }catch(e){ toast('No se pudo guardar', e.message, 'error'); }
 }

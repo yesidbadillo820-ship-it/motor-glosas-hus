@@ -184,25 +184,40 @@ def items_reales(causales) -> int:
     """Cuántos servicios de verdad hay detrás de unos renglones repetidos.
 
     El reporte del ADRES abre **un renglón por cada causal** del mismo
-    servicio. Así que si un servicio aparece 4 veces con 2 causales, son 2
-    servicios glosados cada uno por dos motivos — no 4 servicios ni 1.
+    servicio. Si un servicio aparece 4 veces con 2 causales —cada causal dos
+    veces— son 2 servicios glosados por dos motivos cada uno.
 
-    Es la misma cuenta que hace `bloques_de_item` (`len(bloque) // distintas`),
-    pero mirando el grupo entero y **sin depender de que los renglones vengan
-    pegados uno debajo del otro**. Esa diferencia es todo el asunto: en el
-    reporte del paquete 31078, factura HUS405985, los dos renglones del CUPS
-    19399 (FACTOR RH ANTI D, causales 4308 y 3209) llegan separados por cuatro
-    filas, así que por contigüidad no se detectan y el servicio —facturado una
-    sola vez— quedaba con un tope del doble de lo que vale.
+    Es la misma cuenta que hace `bloques_de_item`, pero mirando el grupo entero
+    y **sin depender de que los renglones vengan pegados uno debajo del otro**.
+    Esa diferencia es todo el asunto: en el reporte del paquete 31078, factura
+    HUS405985, los dos renglones del CUPS 19399 (FACTOR RH ANTI D, causales
+    4308 y 3209) llegan separados por cuatro filas, así que por contigüidad no
+    se detectan y el servicio —facturado una sola vez— quedaba con un tope del
+    doble de lo que vale.
 
-    Si la división no es exacta no se adivina: se cuentan todos los renglones,
-    que es el resultado prudente (el tope queda más alto, nunca más bajo).
+    **Solo se juntan renglones cuando el ciclo de causales está completo**, o
+    sea cuando TODAS las causales aparecen el mismo número de veces. Si no, se
+    cuentan todos los renglones y no se junta nada.
+
+    Esto último no es un detalle. Con causales 4302, 4302, 4302 y 4308 la
+    división da 4 // 2 = 2, pero la causal 4302 sola ya aparece tres veces: son
+    por lo menos TRES servicios. Contar dos le recortaría al hospital la mitad
+    de la plata que tiene derecho a reconocer, y sin decírselo a nadie. Ante la
+    duda se cuentan todos: el tope queda más alto, nunca más bajo.
     """
     causales = [str(c or "").strip() for c in causales]
-    distintas = len({c for c in causales if c}) or 1
-    if len(causales) % distintas:
+    if not causales:
+        return 1
+    veces: dict[str, int] = {}
+    for c in causales:
+        if c:
+            veces[c] = veces.get(c, 0) + 1
+    if not veces:  # ningún renglón trae causal: no hay con qué juntar
         return len(causales)
-    return max(len(causales) // distintas, 1)
+    repeticiones = set(veces.values())
+    if len(repeticiones) != 1 or sum(veces.values()) != len(causales):
+        return len(causales)  # ciclo incompleto: no se junta nada
+    return max(repeticiones.pop(), 1)
 
 
 def tope_del_item(glosados, causales) -> float:
@@ -222,24 +237,55 @@ def tope_del_item(glosados, causales) -> float:
 def aceptado_sin_duplicar(renglones) -> float:
     """La plata aceptada de una factura, sin declararla dos veces al ADRES.
 
-    `renglones` son cuádruples `(clave_item, causal, valor_glosado,
-    valor_aceptado)`. La `clave_item` junta los renglones que el reporte del
+    **Ésta es la regla VIEJA, y se conserva a propósito**: es la que se usó
+    para responder los paquetes que ya están cerrados y radicados. Volver a
+    calcularlos con otra regla les cambiaría la cifra a facturas que el ADRES
+    ya recibió, y el hospital quedaría con un papel que no coincide con su
+    propio sistema. Para lo que todavía se está trabajando se usa
+    `aceptado_topado_por_servicio`.
+
+    `renglones` son cuádruples `(clave_item, valor_glosado, valor_aceptado,
+    cuenta_valor)`. La `clave_item` junta los renglones que el reporte del
     ADRES abre por causal sobre un mismo servicio.
 
-    Se suma lo aceptado de cada ítem y se le pone tope en lo que ese servicio
-    vale de verdad (`tope_del_item`). Con eso:
+    Se suma lo aceptado de cada ítem y se le pone tope en lo que ese ítem
+    tiene GLOSADO de verdad (la suma de sus renglones que cuentan). Con eso:
 
       · aceptar todo en las dos causales   → el valor del ítem, una sola vez;
       · repartir 300 y 400 entre causales  → 700, la suma;
-      · aceptar solo en una de las dos     → lo aceptado, y no cero;
+      · aceptar solo en la que no cuenta   → 700, y no cero;
       · dos ítems iguales de verdad        → los dos, y no uno.
+    """
+    grupos: dict = {}
+    for clave, glosado, aceptado, cuenta in renglones:
+        grupos.setdefault(clave, []).append((glosado or 0, aceptado or 0, bool(cuenta)))
+    total = 0.0
+    for filas in grupos.values():
+        aceptado = sum(a for _g, a, _c in filas)
+        tope = sum(g for g, _a, c in filas if c)
+        if tope <= 0:  # ningún renglón marcado: no se castiga al gestor
+            tope = max(g for g, _a, _c in filas)
+        total += min(aceptado, tope)
+    return round(total, 2)
 
-    15-09-2026. Antes el tope salía de la marca `cuenta_valor`, que se calcula
-    en el cargue mirando renglones **seguidos**. Cuando el reporte los trae
-    salteados —el caso de HUS405985— esa marca queda en «sí» en todos, el tope
-    sale al doble y el hospital le declara al ADRES un servicio que facturó una
-    sola vez. Ahora el tope se saca de las causales del propio grupo, que no
+
+def aceptado_topado_por_servicio(renglones) -> float:
+    """Lo mismo, pero sacando el tope de las CAUSALES en vez de la marca.
+
+    15-09-2026. `aceptado_sin_duplicar` saca el tope de la marca `cuenta_valor`,
+    que se calcula en el cargue mirando renglones **seguidos**. Cuando el
+    reporte los trae salteados —el caso de la factura HUS405985— esa marca
+    queda en «sí» en todas las filas, el tope sale al doble y el hospital le
+    declara al ADRES un servicio que facturó una sola vez.
+
+    Acá el tope sale de las causales del propio grupo (`tope_del_item`), que no
     dependen del orden en que el ADRES imprimió el archivo.
+
+    `renglones` son cuádruples `(clave_item, causal, valor_glosado,
+    valor_aceptado)`.
+
+    **Solo se usa en las facturas que siguen abiertas.** Las que ya están
+    cerradas conservan su cifra, que es la que se radicó.
     """
     grupos: dict = {}
     for clave, causal, glosado, aceptado in renglones:

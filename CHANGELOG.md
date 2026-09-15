@@ -15,6 +15,16 @@ la macro en la casilla de cantidad. Solo mira lo que llega en el guardado, no lo
 que ya está en la base: una factura con un valor viejo inflado se sigue
 pudiendo trabajar y corregir.
 
+**Las facturas CERRADAS conservan sus cifras.** `esta_cerrada(ficha)` decide, y
+se consulta en `consultar_factura`, `texto_respuesta_factura`, el avance por
+gestor y el informe Excel. `aceptado_sin_duplicar` (la regla vieja, por
+`cuenta_valor`) se conserva íntegra con sus ocho pruebas y es la que se usa en
+las cerradas; `aceptado_topado_por_servicio` (la nueva, por causales) solo
+corre en las que siguen abiertas. `_fila_macro(con_codigo=...)` y
+`armar_texto_respuesta(topar_por_servicio=...)` van apagados por defecto, así
+que los bots de consola no cambian de comportamiento. Pedido del auditor: una
+factura ya radicada no puede cambiar de cifra en el sistema.
+
 **El tope de lo aceptado dejó de depender de `cuenta_valor` (HUS405985).**
 `aceptado_sin_duplicar()` en `tools/glosas_adres_por_factura.py` ahora recibe
 `(clave del ítem, causal, glosado, aceptado)` y saca el tope de las causales del
@@ -25,10 +35,23 @@ HUS405985— quedaban todos marcados y el tope salía al doble. Los cuatro
 desenlaces documentados de la función se conservan, con sus pruebas reescritas
 sobre causales de verdad. **El valor glosado no se tocó.**
 
-**`_fila_macro()` copia el CUPS.** Sin él, la carta que se radica agrupaba por
-`(factura, "", valor glosado)`: el FACTOR RH aceptado en sus dos causales
-declaraba $208.600 de un servicio de $104.300, y dos servicios distintos del
-mismo valor se confundían.
+**`_fila_macro()` copia el CUPS.** Sin él, la carta agrupaba por
+`(factura, "", valor glosado)` y dos servicios **distintos** del mismo valor
+glosado se confundían: dos estudios de $159.400 aceptados salían declarados
+como $159.400. Iba en el sentido contrario al defecto principal — declaraba de
+menos, no de más.
+
+**`_clave_item()` incluye el consecutivo y el nombre del servicio.** El ADRES
+numera cada ítem de la reclamación: dos aplicaciones del mismo medicamento
+llevan consecutivos distintos y son dos servicios. Y los renglones sin CUPS
+—materiales de osteosíntesis— necesitan el nombre para no confundirse entre
+ellos ($2,9 millones en una sola factura del paquete 31078).
+
+**`items_reales()` no junta ciclos incompletos.** Con causales 4302, 4302, 4302
+y 4308 la división `4 // 2` da 2, pero la 4302 sola ya aparece tres veces: son
+al menos tres servicios. Solo se juntan renglones cuando TODAS las causales
+aparecen el mismo número de veces; si no, se cuentan todos y el tope queda más
+alto, nunca más bajo.
 
 **`items_repetidos()`** (nuevo, expuesto en `consultar_factura`) — los servicios
 que el reporte trae en más de un renglón, agrupados con la misma clave con la
@@ -37,10 +60,12 @@ código la clave colapsa y el aviso sería falso) y las **glosas totales** (que 
 pantalla no muestra). Dice cuántas veces viene, en qué causales, cuántos
 servicios parecen ser y cuánto hay ya aceptado en cada causal.
 
-**`aplicar_sugerencias()` dejó de escribir la plata dos veces.** Donde el propio
-reporte lo prueba —tantos renglones como causales distintas— solo el primero se
-lleva el valor; los dos quedan decididos igual. Donde la causal se repite se
-llena como antes: pueden ser dos servicios de verdad.
+**`aplicar_sugerencias()` sigue llenando cada renglón con su valor.** Se probó
+dejar el renglón hermano en cero y salió peor: `rta_glosa_completa` imprime los
+renglones sin plata con la plantilla de los objetados, así que la carta quedaba
+con una línea «SE ACEPTA … POR VALOR DE $104.300» sin cantidad y mal formada.
+La plata no se duplica donde importa —el total declarado va topado— y el aviso
+de la pantalla le dice al gestor que el servicio viene repetido.
 
 **Pantalla (`static/index.html`).** `gaTopeCantidad`, `gaItemRepetidoDe`,
 `gaAvisoRepetidoEnFila`, `gaAvisoItemsRepetidos` y `gaIrAlRenglon` (nuevas);
