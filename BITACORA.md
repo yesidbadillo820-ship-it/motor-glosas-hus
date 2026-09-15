@@ -147,6 +147,78 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 15-09-2026 (5) — Tercera tanda de la mesa: los defectos los ponía el motor
+
+Se volvieron a analizar **tres glosas ya perdidas** para medir si los arreglos
+del día sirvieron: la cesárea #3049, la epicrisis neonatal #2827 y la microguía
+del Dispensario #2694. Los tres dictámenes salieron **no radicables**, que está
+bien —los frenos funcionaron—, pero salieron con defectos **nuevos**.
+
+**Lo primero, y es lo que más pesa: el PC del motor estaba corriendo el código
+del día anterior.** Se comprobó pasando por el código del repositorio las frases
+exactas que salieron en pantalla: las mismas frases salen limpias. O sea que las
+tres pruebas no midieron los arreglos, midieron el motor viejo. **Antes de
+volver a probar hay que hacer `git pull` en `C:\motor-glosas\repo`** (sesión
+normal, sin «ejecutar como administrador»), y reiniciar el motor.
+
+**Lo segundo: cinco defectos que sí eran del código, y los cinco los ponía el
+propio motor al limpiar el escrito. Ninguno era de la IA.**
+
+1. *El sello acusaba al motor de sus propias palabras.* En la cesárea marcó
+   «hallazgo GRAVE — cita literal falsa» sobre una frase que había escrito el
+   motor mismo, citando el contrato que él tiene cargado. El revisor de citas
+   corre otra vez al final, cuando los avisos ya están pegados al dictamen, y
+   los leía como si fueran del hospital. El dictamen quedaba «no radicable» por
+   una cita verdadera — y un hallazgo falso tapa a los de verdad, que son los
+   que cuestan plata. Ahora el revisor lee el escrito del hospital y descuenta
+   los avisos del motor, en **todas** las revisiones.
+2. *«LA NORMATIVA VIGENTE APLICABLE» tres veces seguidas* en la microguía. La
+   IA había citado tres normas con texto inventado y la red las tapó a las tres
+   con la misma frase. Ahora queda una sola.
+3. *«…AL PRESENTE SERVICIO.OS A LA UVB MENOS CINCO POR CIENTO».* Ese «.OS» es el
+   rabo de una palabra: el corte cayó dentro de ella al borrar una cláusula
+   inventada. Ahora se borra la oración mutilada completa — no se completa,
+   porque adivinar qué decía sería inventar.
+4. *El letrero decía «3 normas» y debajo había dos.* La entidad cuenta. Ahora el
+   número se cuenta sobre lo que de verdad quedó.
+5. *El letrero rojo «concepto SIN responder» señalaba el único concepto que el
+   escrito sí respondía*, y de paso le quitaba 8 puntos al dictamen. El motor
+   buscaba la palabra «material» y el escrito decía «procedimiento». Ahora el
+   código del renglón vale como respuesta, y entró el vocabulario de soportes
+   —lista de precios, factura de compra, epicrisis, historia clínica,
+   descripción quirúrgica, registro de anestesia, orden médica, RIPS— que
+   faltaba entero.
+
+**Lo tercero, y es lo que más va a rendir: el anexo entró para prohibir, y
+ahora también argumenta.** Hasta hoy el Anexo 1 de la Resolución 1885 de 2024
+sólo lo veía la guarda que marca el dictamen cuando la IA jura cumplir una
+lista que nadie puede leer. **La IA nunca veía la lista.**
+
+Lo que eso costó se ve en la microguía: el Dispensario exigía «factura de
+compra y cotización avalada por Sanidad Militar» para un material de
+$6.390.700. Ese documento **no está en el anexo** — y no está para ninguno de
+los doce tipos de servicio. Es un **soporte adicional**, y exigirlo lo prohíbe
+el **artículo 21 del Decreto 4747 de 2007**. Ese era el argumento que ganaba la
+glosa, y el motor no lo hizo porque no tenía la lista delante.
+
+Ahora, en toda glosa de soportes, a la IA le llega:
+
+- la lista **taxativa** del anexo para ese tipo de servicio, cuando el texto de
+  la glosa dice con certeza de cuál se trata (internación, urgencias, cirugía…);
+- cuando **no** lo dice, no se adivina el servicio —regla 6 del proyecto—: le
+  llega el universo completo del anexo, advertido de que no es la lista de ese
+  servicio, que sirve sólo para saber si lo que la entidad pide está o no está;
+- la regla del soporte adicional, la del «si aplica» (una estancia neonatal no
+  tiene descripción quirúrgica ni registro de anestesia), y la prohibición de
+  escribir que los soportes «obran» o «fueron aportados» **cuando al análisis no
+  se le adjuntó ningún documento**.
+
+**Pruebas:** 39 nuevas (24 de los cinco defectos, con los textos reales que
+salieron en pantalla, y 15 del anexo). La suite completa quedó en verde.
+
+**Lo que sigue:** hacer el `git pull` en el PC del motor y **repetir las tres
+pruebas**. Recién ahí se mide el antes y el después de verdad.
+
 ### 15-09-2026 (4) — Llegó el anexo, y el motor dejó de estar a ciegas en soportes
 
 El área consiguió el **PDF oficial de la Resolución 1885 de 2024**, que es la que
@@ -15890,6 +15962,36 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### El PC del motor estaba atrasado — hacer `git pull` y repetir las pruebas
+
+Las tres pruebas del 15-09 se corrieron con el código del día anterior, así que
+no midieron nada. En `C:\motor-glosas\repo`, **sesión normal, sin «ejecutar
+como administrador»**:
+
+```powershell
+cd C:\motor-glosas\repo
+git log -1 --format="%h  %ad  %s" --date=short
+git pull origin motor-glosas
+git log -1 --format="%h  %ad  %s" --date=short
+```
+
+Si la primera línea y la última son distintas, estaba atrasado. Después
+reiniciar el motor y **volver a analizar las tres glosas** (cesárea #3049,
+epicrisis neonatal #2827, microguía #2694) para medir el antes y el después.
+
+Lo que hay que mirar en cada una:
+
+- **Cesárea:** que el dictamen traiga la liquidación — grupo 8, 180,12 UVB,
+  $2.181.300 a SOAT pleno / $2.072.200 con el −5 % — en vez de decir
+  «corresponde exactamente» sin una cifra.
+- **Epicrisis neonatal:** que hable de la **epicrisis**, que es lo que el anexo
+  exige para una internación, y que **no** enumere «descripción quirúrgica» ni
+  «registro de anestesia» — en una estancia neonatal sin cirugía no aplican.
+- **Microguía:** que el argumento principal sea que la «factura de compra y
+  cotización avalada por Sanidad Militar» **no está en el Anexo 1 de la
+  Res. 1885/2024**, y que por eso es un soporte adicional prohibido por el
+  artículo 21 del Decreto 4747 de 2007.
 
 ### Lote COOSALUD del 15-09 (504 facturas) — listo para subir
 - **Subir `OBJECIONES LOTE 01.xlsx` y `OBJECIONES LOTE 02.xlsx` por separado**

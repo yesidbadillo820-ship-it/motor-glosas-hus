@@ -9760,6 +9760,34 @@ class GlosaService:
                             )
                 except Exception:
                     pass
+            # 15-09-2026 (mesa de pruebas, tanda 3) — EL ANEXO DE SOPORTES, PARA
+            # ARGUMENTAR Y NO SÓLO PARA PROHIBIR. El Anexo 1 de la Res. 1885 de
+            # 2024 entró ayer al motor, pero sólo lo veía la guarda que marca el
+            # dictamen cuando la IA jura cumplir una lista que nadie puede leer.
+            # La IA seguía sin verla.
+            #
+            # La glosa #2694 mostró lo que eso cuesta: el Dispensario exigía
+            # «factura de compra y cotización avalada por Sanidad Militar» para
+            # una microguía de $6.390.700, y ese documento no está en el anexo —
+            # no lo está para ningún servicio. Era un soporte adicional, y
+            # exigirlo lo prohíbe el artículo 21 del Decreto 4747 de 2007. Ese
+            # era el argumento que ganaba la glosa y el motor no lo hizo porque
+            # no tenía la lista delante.
+            if prefijo == "SO":
+                try:
+                    from app.services.anexos_soportes import contexto_para_la_ia
+
+                    ctx_anexo = contexto_para_la_ia(
+                        texto_base, hay_soportes_adjuntos=bool((contexto_pdf or "").strip())
+                    )
+                    if ctx_anexo:
+                        system_prompt += (
+                            "\n\n═══ QUÉ SOPORTES EXIGE LA NORMA ═══\n"
+                            + ctx_anexo
+                            + "═══════════════════════════════════\n"
+                        )
+                except Exception as _e_anexo:
+                    logger.debug(f"[ANEXO-SOPORTES] no inyectado al prompt: {_e_anexo}")
             # Detectar si es aseguradora SOAT (sin contrato o con contrato UVB)
             # para que el prompt IA agregue obligatoriamente la cita al Manual
             # Tarifario SOAT vigente. Revisa eps + texto_base (por si la EPS
