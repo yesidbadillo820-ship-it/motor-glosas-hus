@@ -147,6 +147,99 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 15-09-2026 (7) — El motor contestaba el TIPO de glosa, no LA glosa
+
+Lo señaló el auditor después de seis tandas de la mesa, y es **el defecto de
+fondo del que colgaban todos los demás**:
+
+> «la respuesta del motor es meramente normativa, mil normas mil resoluciones,
+>  pero no me dice nada que realmente ayude a levantar la glosa… siempre se va
+>  por otra cosa en vez de ir al punto.»
+
+El caso que lo prueba, medido renglón por renglón:
+
+| | |
+|---|---|
+| **La entidad objetó** | «SE OBJETA TRASLADO EN AMBULANCIA SIN SOPORTE DE **RESOLUCIÓN INTERNA DE TARIFAS** PRESENTADA EN FACTURA» |
+| **El motor contestó** | «…PRESUNTA AUSENCIA DE SOPORTE EN **HISTORIA CLÍNICA**…» + siete resoluciones |
+| **Veces que el escrito nombró** | «traslado» 0 · «ambulancia» 0 · «resolución interna» 0 · «tarifas» 0 |
+| **Veces que nombró** | «historia clínica» **3** — que la entidad nunca mencionó |
+| **Sello que le puso el motor** | ✓ VALIDADO · 85 % · riesgo BAJO |
+
+Ese dictamen tenía las normas bien, las citas verificadas y el sello verde, y la
+glosa se pierde igual: **la entidad da por no contestado lo que no le nombran**,
+y ratifica sin entrar al fondo.
+
+**Por qué pasaba.** El motor clasificaba la glosa por su **tipo** de catálogo
+—soportes, tarifas, pertinencia— y respondía al tipo. Pero «sin soporte de
+resolución interna de tarifas» y «sin epicrisis» son **las dos** glosas de
+soportes, y el molde del escrito no las distinguía. Encima había una
+contradicción dentro del propio motor: una regla le prohíbe a la IA escribir
+«SOBRE EL CÓDIGO…», y 2.600 renglones más abajo el mismo motor **se lo ordenaba**.
+La IA obedecía la orden más cercana y el motor borraba después el destrozo con
+una red de limpieza. De ahí salían las frases cojas de seis dictámenes.
+
+**Lo que se hizo.** Tres cosas, y ninguna adivina nada:
+
+1. **El motor ahora lee qué le están pidiendo, con las palabras de la entidad.**
+   De «SIN SOPORTE DE RESOLUCIÓN INTERNA DE TARIFAS» saca «resolución interna de
+   tarifas» y eso entra al escrito como **lo primero que hay que contestar**. Si
+   el texto de la glosa no trae una fórmula reconocible, devuelve vacío y el
+   motor sigue como antes: preferimos no decir nada a inventar.
+2. **El escrito debe nombrarlo antes de citar una sola norma.** Las normas van
+   después del argumento, y sólo las que sostienen ESE argumento.
+3. **Freno nuevo:** si el dictamen terminado no habla de lo que la entidad pidió,
+   sale **no radicable** con el aviso «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD
+   PIDIÓ». Se probó contra el dictamen real de la ambulancia: **lo bloquea**.
+
+**Lo que cambia para el analista.** Antes, un dictamen podía salir con sello
+verde sin haber contestado la pregunta, y eso no se notaba hasta que la EPS
+ratificaba. Ahora ese dictamen no sale a radicar.
+
+**Cambio de criterio de la mesa de pruebas.** Hasta hoy los dictámenes se
+calificaban por lo que tenían **de más** (una norma derogada, una cifra
+inventada, una palabra partida). De aquí en adelante la primera pregunta de cada
+dictamen es la del auditor: **¿contesta lo que la entidad preguntó?** Si no, lo
+demás no importa.
+
+Pruebas: 13.364 en verde. Archivos nuevos:
+`app/services/lo_que_pide_la_entidad.py` y sus 24 pruebas.
+
+---
+
+### 15-09-2026 (6) — El motor ya usa el servidor de soportes, y por qué no lo usaba
+
+El servidor tiene **103.252 facturas y 822.164 archivos** indexados en
+`\\Prime\radicacion_2026`, y los dictámenes seguían diciendo «no existe
+evidencia suficiente». La causa era de una sola pieza: **todo el circuito de
+soportes arranca del número de factura**, y esa casilla estaba escondida dentro
+del acordeón cerrado «Facturación (opcional)». Sin número de factura el motor no
+le pregunta nada al servidor: no es que no encuentre los soportes, es que no
+sabe por cuál factura preguntar.
+
+Se arregló por tres lados a la vez:
+
+1. **La casilla salió a la luz.** `N° Factura` ya no vive en un acordeón
+   opcional: está en el primer bloque, al lado de la EPS, rotulada
+   **«N° Factura · enciende los soportes»**.
+2. **Rescate automático.** Si el analista no la llena, el motor busca el número
+   dentro del texto de la glosa pegada. Sólo lo usa si encuentra **uno solo** y
+   ese tiene archivos en el servidor; con dos candidatos no adivina.
+3. **Aviso honesto.** Si no hay número de factura, el dictamen ya no afirma que
+   los soportes fueron remitidos: lo dice y explica cómo encenderlos.
+
+**Lo que se ganó, medido.** En el lote de 22 conceptos de la factura
+HUS0000549506, el concepto 16 pasó de «no existe evidencia» a **nombrar el
+archivo `EPI_900006037_HUS549506.pdf`**, y el lote pasó de **51 % REVISAR a
+85 % ENVIAR**.
+
+También entró el **Anexo 1 de la Resolución 1885 de 2024** —la lista taxativa de
+soportes exigibles, 12 tipos de servicio y 73 soportes— para que el motor pueda
+decirle a la EPS, con la norma en la mano, cuándo le está pidiendo un soporte
+que **no** puede exigir (Decreto 4747/2007, art. 21).
+
+---
+
 ### 15-09-2026 (5) — Tercera tanda de la mesa: los defectos los ponía el motor
 
 Se volvieron a analizar **tres glosas ya perdidas** para medir si los arreglos
@@ -154,12 +247,16 @@ del día sirvieron: la cesárea #3049, la epicrisis neonatal #2827 y la microgu�
 del Dispensario #2694. Los tres dictámenes salieron **no radicables**, que está
 bien —los frenos funcionaron—, pero salieron con defectos **nuevos**.
 
-**Lo primero, y es lo que más pesa: el PC del motor estaba corriendo el código
-del día anterior.** Se comprobó pasando por el código del repositorio las frases
-exactas que salieron en pantalla: las mismas frases salen limpias. O sea que las
-tres pruebas no midieron los arreglos, midieron el motor viejo. **Antes de
-volver a probar hay que hacer `git pull` en `C:\motor-glosas\repo`** (sesión
-normal, sin «ejecutar como administrador»), y reiniciar el motor.
+**CORRECCIÓN (15-09-2026, más tarde): lo que sigue en este párrafo lo escribí
+mal y quedó desmentido.** Dije aquí que «el PC del motor estaba corriendo el
+código del día anterior» y que por eso las tres pruebas no medían nada. **Era
+falso, y el PC estaba al día.** Me equivoqué al comprobarlo: probé la frase
+contra la red de limpieza que corre al ARMAR el escrito, y el defecto lo ponía
+otra red que corre DESPUÉS, sobre el dictamen ya armado. Las frases cojas salen
+igual con el código más nuevo. Queda escrito para que nadie vuelva a perder una
+tarde haciendo `git pull` buscando un problema que no está ahí. (El `git pull`
+en `C:\motor-glosas\repo` sigue siendo necesario para estrenar arreglos —
+sesión normal, sin «ejecutar como administrador»— pero no era la causa de esto.)
 
 **Lo segundo: cinco defectos que sí eran del código, y los cinco los ponía el
 propio motor al limpiar el escrito. Ninguno era de la IA.**
@@ -15963,11 +16060,32 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
-### El PC del motor estaba atrasado — hacer `git pull` y repetir las pruebas
+### ⛔ NO RADICAR TODAVÍA dos lotes de respuestas
 
-Las tres pruebas del 15-09 se corrieron con el código del día anterior, así que
-no midieron nada. En `C:\motor-glosas\repo`, **sesión normal, sin «ejecutar
-como administrador»**:
+Dos lotes que ya salieron del motor **no se pueden subir al portal** hasta que se
+arreglen. Están en revisión y se avisa apenas estén:
+
+- **Factura HUS0000549506 (22 conceptos).** Hay **contaminación entre
+  conceptos**: en el PDF consolidado, las páginas 20/21 y 23/24 son el mismo
+  texto, sólo cambian el número de página, un identificador y el CUPS — el
+  cuerpo es el del concepto anterior. Tres renglones quedaron contestando algo
+  que no es lo suyo: 120B01 ($660.300), FMQ0158 ($42.800) y 871121 ($5.500).
+  Son **$708.600 regalados** de los $6.169.368 objetados, en una sola factura.
+- **Factura HUS0000545118 (Dispensario, 5 conceptos DMBUG).** El texto fijo que
+  usa el motor **pide menos plata de la que la entidad ya paga**: el contrato
+  liquida al 0,80 del SOAT y la entidad está pagando SOAT pleno, así que el
+  escrito termina reclamando **−$19.428** en el CUPS 890435 y **−$19.893** en el
+  890701, por renglón. Radicarlo así es firmarle un descuento a la entidad.
+
+### Repetir las tres pruebas de la mesa con el motor al día
+
+**Ojo:** en esta sección decía antes que «el PC del motor estaba atrasado». Eso
+**era un error mío** (está corregido arriba, en la entrada del 15-09 (5)): el PC
+estaba al día y el defecto lo ponía el propio motor. El `git pull` sigue
+haciendo falta para estrenar los arreglos de hoy, pero no era la causa.
+
+En `C:\motor-glosas\repo`, **sesión normal, sin «ejecutar como
+administrador»**:
 
 ```powershell
 cd C:\motor-glosas\repo
@@ -15976,8 +16094,8 @@ git pull origin motor-glosas
 git log -1 --format="%h  %ad  %s" --date=short
 ```
 
-Si la primera línea y la última son distintas, estaba atrasado. Después
-reiniciar el motor y **volver a analizar las tres glosas** (cesárea #3049,
+Si la primera línea y la última son distintas, faltaba traer los arreglos.
+Después reiniciar el motor y **volver a analizar las tres glosas** (cesárea #3049,
 epicrisis neonatal #2827, microguía #2694) para medir el antes y el después.
 
 Lo que hay que mirar en cada una:
