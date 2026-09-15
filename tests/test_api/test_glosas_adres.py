@@ -347,14 +347,18 @@ class TestValorAceptado:
     """
 
     def test_se_guarda_el_valor_y_la_cantidad_aceptada(self, client, paquete):
+        # La cantidad declarada es 1 y no 2: el reporte de prueba trae 1 ítem
+        # reclamado y 0 aprobados, así que solo hay 1 en discusión. Decir 2 era
+        # justo el defecto que reportó Yesid el 15-09-2026, y desde esa fecha
+        # el servidor lo rechaza.
         g = client.get("/glosas-adres/factura/HUS0000352890").json()["glosas"][0]
         r = client.post(
             f"/glosas-adres/glosa/{g['id']}",
-            json={"decision": "SE ACEPTA", "valor_aceptado": 37600, "cantidad_aceptada": "2"},
+            json={"decision": "SE ACEPTA", "valor_aceptado": 37600, "cantidad_aceptada": "1"},
         )
         assert r.status_code == 200, r.text
         assert r.json()["valor_aceptado"] == pytest.approx(37600)
-        assert r.json()["cantidad_aceptada"] == "2"
+        assert r.json()["cantidad_aceptada"] == "1"
 
     def test_el_resumen_de_la_factura_lo_suma(self, client, paquete):
         g = client.get("/glosas-adres/factura/HUS0000352890").json()["glosas"][0]
@@ -412,6 +416,100 @@ class TestValorAceptado:
         # La fórmula de la macro para el caso aceptado.
         assert "CANTIDAD ACEPTADA" in texto
         assert "$37.600" in texto
+
+
+class TestElTopeDeLoAceptado:
+    """No se acepta más de lo que el ADRES glosó — reportado el 15-09-2026.
+
+    Yesid, con la factura HUS405942: «el valor glosado es 100 pesos pero si el
+    gestor coloca mas el sistema lo deja colocar y ese es un error porque si en
+    cualquier momento colocan un precio que no es, todo saldra mal y despues a
+    mirar donde no cuadra».
+    """
+
+    def _primera(self, client):
+        return client.get("/glosas-adres/factura/HUS0000352890").json()["glosas"][0]
+
+    def test_aceptar_mas_de_lo_glosado_se_rechaza(self, client, paquete):
+        g = self._primera(client)  # glosado $37.600
+        r = client.post(
+            f"/glosas-adres/glosa/{g['id']}",
+            json={"decision": "SE ACEPTA", "valor_aceptado": 50000},
+        )
+        assert r.status_code == 400
+        assert "37.600" in r.json()["detail"]
+
+    def test_y_no_queda_guardado_a_medias(self, client, paquete):
+        g = self._primera(client)
+        client.post(
+            f"/glosas-adres/glosa/{g['id']}",
+            json={"decision": "SE ACEPTA", "valor_aceptado": 50000},
+        )
+        de_nuevo = self._primera(client)
+        assert not (de_nuevo["valor_aceptado"] or 0)
+        assert not de_nuevo["decision"]  # tampoco se escribió la decisión
+
+    def test_aceptar_lo_glosado_sigue_funcionando(self, client, paquete):
+        g = self._primera(client)
+        r = client.post(
+            f"/glosas-adres/glosa/{g['id']}",
+            json={"decision": "SE ACEPTA", "valor_aceptado": 37600},
+        )
+        assert r.status_code == 200, r.text
+
+    def test_un_valor_negativo_se_rechaza(self, client, paquete):
+        g = self._primera(client)
+        r = client.post(f"/glosas-adres/glosa/{g['id']}", json={"valor_aceptado": -500})
+        assert r.status_code == 400
+
+    def test_declarar_mas_items_de_los_glosados_se_rechaza(self, client, paquete):
+        g = self._primera(client)  # 1 reclamado, 0 aprobados → 1 en discusión
+        r = client.post(f"/glosas-adres/glosa/{g['id']}", json={"cantidad_aceptada": "2"})
+        assert r.status_code == 400
+
+    def test_el_texto_libre_de_la_macro_se_sigue_guardando(self, client, paquete):
+        g = self._primera(client)
+        r = client.post(f"/glosas-adres/glosa/{g['id']}", json={"cantidad_aceptada": "SEGÚN ANEXO"})
+        assert r.status_code == 200, r.text
+        assert r.json()["cantidad_aceptada"] == "SEGÚN ANEXO"
+
+    def test_una_factura_con_un_valor_viejo_de_mas_no_queda_trancada(
+        self, client, db_session, paquete
+    ):
+        """La garantía: el tope es para lo que se escriba de ahora en adelante.
+
+        Si el tope mirara lo que ya está guardado, una factura con un valor
+        inflado de antes no se podría ni corregir, y el gestor quedaría con una
+        factura muerta en las manos.
+        """
+        from app.models.db import GlosaAdresRecord
+
+        g = self._primera(client)
+        fila = db_session.get(GlosaAdresRecord, g["id"])
+        fila.valor_aceptado = 99999  # como llegó de la macro o de un guardado viejo
+        db_session.commit()
+
+        # Todo lo demás se sigue pudiendo trabajar…
+        assert (
+            client.post(
+                f"/glosas-adres/glosa/{g['id']}", json={"decision": "SE OBJETA"}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                f"/glosas-adres/glosa/{g['id']}",
+                json={"observacion_tecnico": "SE OBJETA LA GLOSA."},
+            ).status_code
+            == 200
+        )
+        # …y corregirlo hacia abajo también.
+        r = client.post(
+            f"/glosas-adres/glosa/{g['id']}",
+            json={"decision": "SE ACEPTA", "valor_aceptado": 37600},
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["valor_aceptado"] == pytest.approx(37600)
 
 
 class TestDecision:

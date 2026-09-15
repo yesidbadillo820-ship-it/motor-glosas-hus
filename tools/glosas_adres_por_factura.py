@@ -180,34 +180,75 @@ def marcar_conteo(filas: list[FilaMacro]) -> list[bool]:
     return marcas
 
 
-def aceptado_sin_duplicar(renglones) -> float:
-    """La plata aceptada, sin contar dos veces el mismo ítem — 19-08-2026.
+def items_reales(causales) -> int:
+    """Cuántos servicios de verdad hay detrás de unos renglones repetidos.
 
-    `renglones` son cuádruples `(clave_item, valor_glosado, valor_aceptado,
-    cuenta_valor)`. La `clave_item` junta los renglones que el reporte del
+    El reporte del ADRES abre **un renglón por cada causal** del mismo
+    servicio. Así que si un servicio aparece 4 veces con 2 causales, son 2
+    servicios glosados cada uno por dos motivos — no 4 servicios ni 1.
+
+    Es la misma cuenta que hace `bloques_de_item` (`len(bloque) // distintas`),
+    pero mirando el grupo entero y **sin depender de que los renglones vengan
+    pegados uno debajo del otro**. Esa diferencia es todo el asunto: en el
+    reporte del paquete 31078, factura HUS405985, los dos renglones del CUPS
+    19399 (FACTOR RH ANTI D, causales 4308 y 3209) llegan separados por cuatro
+    filas, así que por contigüidad no se detectan y el servicio —facturado una
+    sola vez— quedaba con un tope del doble de lo que vale.
+
+    Si la división no es exacta no se adivina: se cuentan todos los renglones,
+    que es el resultado prudente (el tope queda más alto, nunca más bajo).
+    """
+    causales = [str(c or "").strip() for c in causales]
+    distintas = len({c for c in causales if c}) or 1
+    if len(causales) % distintas:
+        return len(causales)
+    return max(len(causales) // distintas, 1)
+
+
+def tope_del_item(glosados, causales) -> float:
+    """Lo máximo que se puede aceptar de un servicio, aunque venga repetido.
+
+    Es el valor del servicio por cuántas veces se prestó de verdad. El valor
+    del servicio se toma del renglón más alto del grupo: todos los renglones
+    del mismo ítem traen el mismo glosado, y si alguno viniera distinto, el
+    mayor es el prudente.
+    """
+    glosados = [g or 0 for g in glosados]
+    if not glosados:
+        return 0.0
+    return round(items_reales(causales) * max(glosados), 2)
+
+
+def aceptado_sin_duplicar(renglones) -> float:
+    """La plata aceptada de una factura, sin declararla dos veces al ADRES.
+
+    `renglones` son cuádruples `(clave_item, causal, valor_glosado,
+    valor_aceptado)`. La `clave_item` junta los renglones que el reporte del
     ADRES abre por causal sobre un mismo servicio.
 
-    Se suma lo aceptado de cada ítem y se le pone tope en lo que ese ítem
-    tiene GLOSADO de verdad (la suma de sus renglones que cuentan). Con eso:
+    Se suma lo aceptado de cada ítem y se le pone tope en lo que ese servicio
+    vale de verdad (`tope_del_item`). Con eso:
 
       · aceptar todo en las dos causales   → el valor del ítem, una sola vez;
       · repartir 300 y 400 entre causales  → 700, la suma;
-      · aceptar solo en la que no cuenta   → 700, y no cero;
+      · aceptar solo en una de las dos     → lo aceptado, y no cero;
       · dos ítems iguales de verdad        → los dos, y no uno.
 
-    Vive acá porque este módulo ya es el que sabe qué renglones se repiten
-    (`marcar_conteo`), y lo usan tanto la pantalla como el texto que se radica.
+    15-09-2026. Antes el tope salía de la marca `cuenta_valor`, que se calcula
+    en el cargue mirando renglones **seguidos**. Cuando el reporte los trae
+    salteados —el caso de HUS405985— esa marca queda en «sí» en todos, el tope
+    sale al doble y el hospital le declara al ADRES un servicio que facturó una
+    sola vez. Ahora el tope se saca de las causales del propio grupo, que no
+    dependen del orden en que el ADRES imprimió el archivo.
     """
     grupos: dict = {}
-    for clave, glosado, aceptado, cuenta in renglones:
-        grupos.setdefault(clave, []).append((glosado or 0, aceptado or 0, bool(cuenta)))
+    for clave, causal, glosado, aceptado in renglones:
+        grupos.setdefault(clave, []).append((causal, glosado or 0, aceptado or 0))
     total = 0.0
     for filas in grupos.values():
-        aceptado = sum(a for _g, a, _c in filas)
-        tope = sum(g for g, _a, c in filas if c)
-        if tope <= 0:  # ningún renglón marcado: no se castiga al gestor
-            tope = max(g for g, _a, _c in filas)
-        total += min(aceptado, tope)
+        aceptado = sum(a for _c, _g, a in filas)
+        tope = tope_del_item([g for _c, g, _a in filas], [c for c, _g, _a in filas])
+        total += min(aceptado, tope) if tope > 0 else aceptado
     return round(total, 2)
 
 

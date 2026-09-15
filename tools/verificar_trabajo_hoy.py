@@ -117,6 +117,35 @@ def revisar_cantidades() -> None:
     revisar("La tabla pinta las tres cantidades", "gaCantGlosada(g)" in index)
     revisar("La casilla de aceptar dice de cuantos items", "glosado(s)" in index)
 
+    # 15-09-2026, factura HUS405942: el ADRES glosó $100 y se pudieron escribir
+    # 500. Ni la pantalla ni el servidor lo impedian.
+    from app.services.preauditoria_adres import revisar_topes_del_renglon
+
+    def rechaza(**kw) -> bool:
+        try:
+            revisar_topes_del_renglon(**kw)
+        except ValueError:
+            return True
+        return False
+
+    revisar(
+        "No deja aceptar mas plata de la glosada (HUS405942: 500 sobre $100)",
+        rechaza(valor_glosado=100, valor_aceptado=500),
+    )
+    revisar(
+        "Deja aceptar exactamente lo glosado",
+        not rechaza(valor_glosado=100, valor_aceptado=100),
+    )
+    revisar(
+        "Una glosa de tarifa deja declarar el item reclamado",
+        not rechaza(valor_glosado=100, cant_reclamada=1, cant_aprobada=1, cantidad_aceptada="1"),
+    )
+    revisar("La casilla de aceptar trae su techo en pantalla", 'max="' in index)
+    revisar(
+        "La pantalla avisa cuando el ADRES repite un servicio",
+        "El ADRES glosó el mismo servicio en varios renglones" in index,
+    )
+
 
 # ─── 2. Al ADRES no se le declara dos veces la misma plata ───────────────────
 
@@ -125,28 +154,50 @@ def revisar_aceptado_doble() -> None:
     titulo("2) Al ADRES no se le declara dos veces la misma plata")
     from glosas_adres_por_factura import aceptado_sin_duplicar
 
+    # Cada renglon es (clave del item, causal, valor glosado, valor aceptado).
+    # El tope sale de las CAUSALES del grupo: un servicio glosado por dos
+    # motivos es uno solo, aunque el reporte lo traiga en renglones salteados.
     tac = ("HUS311371", "879101", 700000.0)
+    rh = ("HUS405985", "19399", 104300.0)
     casos = [
         (
             "Acepta en las dos causales del mismo item",
-            [(tac, 700000, 700000, True), (tac, 700000, 700000, False)],
+            [(tac, "3209", 700000, 700000), (tac, "3106", 700000, 700000)],
             700000,
         ),
         (
             "Reparte 300.000 y 400.000 entre las causales",
-            [(tac, 700000, 300000, True), (tac, 700000, 400000, False)],
+            [(tac, "3209", 700000, 300000), (tac, "3106", 700000, 400000)],
             700000,
         ),
         (
-            "Acepta solo en el renglon repetido",
-            [(tac, 700000, 0, True), (tac, 700000, 700000, False)],
+            "Acepta en una sola de las dos causales",
+            [(tac, "3209", 700000, 0), (tac, "3106", 700000, 700000)],
             700000,
         ),
-        ("Acepta parcial 200.000", [(tac, 700000, 200000, True), (tac, 700000, 0, False)], 200000),
+        (
+            "Acepta parcial 200.000",
+            [(tac, "3209", 700000, 200000), (tac, "3106", 700000, 0)],
+            200000,
+        ),
         (
             "Dos items iguales de verdad cuentan los dos",
-            [(tac, 700000, 700000, True), (tac, 700000, 700000, True)],
+            [(tac, "3209", 700000, 700000), (tac, "3209", 700000, 700000)],
             1400000,
+        ),
+        (
+            "HUS405985: el FACTOR RH no se declara dos veces",
+            [(rh, "4308", 104300, 104300), (rh, "3209", 104300, 104300)],
+            104300,
+        ),
+        (
+            "...y da lo mismo aunque los renglones vengan salteados",
+            [
+                (rh, "4308", 104300, 104300),
+                (tac, "3209", 700000, 0),
+                (rh, "3209", 104300, 104300),
+            ],
+            104300,
         ),
     ]
     for nombre, renglones, esperado in casos:

@@ -1051,7 +1051,7 @@ def armar_texto_respuesta(filas: list[FilaMacro], prefijo: str = "") -> str:
     """
     # Import acá adentro: `glosas_adres_por_factura` importa `FilaMacro` de
     # este módulo, así que arriba haría un círculo.
-    from glosas_adres_por_factura import aceptado_sin_duplicar, marcar_conteo
+    from glosas_adres_por_factura import aceptado_sin_duplicar
 
     aceptadas: dict[str, float] = {}
     otras: list[str] = []
@@ -1059,7 +1059,6 @@ def armar_texto_respuesta(filas: list[FilaMacro], prefijo: str = "") -> str:
     # ítem. El reporte abre un renglón por causal y el gestor decide renglón
     # por renglón: aceptando en las dos causales de un TAC glosado $700.000,
     # el encabezado decía $1.400.000. 19-08-2026.
-    marcas = marcar_conteo(filas)
     total_aceptado = aceptado_sin_duplicar(
         (
             (
@@ -1067,11 +1066,11 @@ def armar_texto_respuesta(filas: list[FilaMacro], prefijo: str = "") -> str:
                 (f.codigo or "").strip().upper(),
                 round(f.valor_glosado or 0, 2),
             ),
+            f.codigo_numerico,
             f.valor_glosado or 0,
             f.valor_aceptado or 0,
-            marca,
         )
-        for f, marca in zip(filas, marcas, strict=True)
+        for f in filas
     )
 
     for f in filas:

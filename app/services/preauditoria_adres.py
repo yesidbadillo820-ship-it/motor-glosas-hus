@@ -47,8 +47,10 @@ from ajustar_detallado_glosas import (  # noqa: E402
 )
 from glosas_adres_por_factura import (  # noqa: E402
     aceptado_sin_duplicar,
+    items_reales,
     leer_oficiales,
     marcar_conteo,
+    tope_del_item,
 )
 from preauditar_glosas_adres import (  # noqa: E402
     CATALOGO_CENTROS_COSTOS,
@@ -80,6 +82,7 @@ __all__ = [
     "TEXTO_EXTEMPORANEA",
     "aprender_decisiones",
     "armar_texto_respuesta",
+    "cantidad_en_discusion",
     "asignar_area",
     "catalogo_centros",
     "centro_de_costos",
@@ -93,6 +96,8 @@ __all__ = [
     "guardar_decision",
     "importar_bitacora",
     "importar_reporte",
+    "items_repetidos",
+    "revisar_topes_del_renglon",
     "sugerir",
     "texto_respuesta_factura",
 ]
@@ -840,6 +845,11 @@ def consultar_factura(
         },
         "valor_glosado_oficial": ficha.valor_glosado_oficial if ficha else None,
         "aviso_descuadre": _aviso_descuadre(ficha, todas),
+        # Los servicios que el reporte del ADRES trae en más de un renglón.
+        # Se calcula acá y no en la pantalla para que el aviso agrupe con la
+        # MISMA clave con la que se consolida la plata: dos criterios distintos
+        # serían dos verdades distintas en la misma pantalla.
+        "items_repetidos": items_repetidos(glosas),
         "estado": ficha.estado if ficha else "PENDIENTE",
         "cerrada_por": ficha.cerrada_por if ficha else None,
         "cerrada_en": ficha.cerrada_en.isoformat() if ficha and ficha.cerrada_en else None,
@@ -946,7 +956,10 @@ def aceptado_consolidado(glosas) -> float:
     El arreglo NO es copiar el filtro `cuenta_valor`: si el gestor objeta el
     renglón que cuenta y acepta el que no cuenta, el aceptado saldría cero —
     otro dictamen falso, al revés. Se consolida por ítem y se pone tope en lo
-    glosado, que da bien en los cuatro casos:
+    que ese servicio vale, contando cuántas veces se prestó de verdad según
+    las causales del grupo (15-09-2026: antes el tope salía de `cuenta_valor`,
+    que no ve los renglones repetidos cuando el reporte los trae salteados).
+    Da bien en los cuatro casos:
 
       · acepta todo en las dos causales   → el valor del ítem, una vez;
       · reparte 300 y 400 entre causales  → 700, la suma;
@@ -956,11 +969,100 @@ def aceptado_consolidado(glosas) -> float:
     return aceptado_sin_duplicar(
         (
             _clave_item(g.factura_clave, g.codigo, g.valor_glosado),
+            g.causal_codigo,
             g.valor_glosado or 0,
             g.valor_aceptado or 0,
-            bool(g.cuenta_valor),
         )
         for g in glosas
+    )
+
+
+def items_repetidos(glosas) -> list[dict]:
+    """Los servicios que el reporte del ADRES trae en más de un renglón.
+
+    15-09-2026, reportado por Yesid: «hay veces que el ADRES me lo glosa dos
+    veces un servicio que yo he facturado una sola vez y si aceptan este precio
+    dos veces me saldra este servicio duplicado y aceptado dos veces».
+
+    Caso real, factura HUS405985: el CUPS 19399 (FACTOR RH ANTI D, $104.300)
+    viene con la causal 4308 y otra vez con la 3209. El gestor lo tuvo que
+    resolver a mano, escribiendo en la observación «ITEM ACEPTADO POR
+    PERTINENCIA CON CODIGO GLOSA 3209 ASI: ...». Esto es para que no le toque.
+
+    **Solo avisa, no decide.** Dos cosas se dejan por fuera a propósito:
+
+      · los renglones **sin CUPS** (materiales de osteosíntesis, por ejemplo):
+        sin código, la clave del ítem se reduce a factura y valor, y dos
+        materiales distintos del mismo precio saldrían como si fueran uno.
+        Avisar de un repetido que no existe es peor que no avisar;
+      · los renglones de **glosa total**, que la pantalla no muestra: señalar
+        una fila invisible deja al gestor buscando algo que no está.
+    """
+    grupos: dict[tuple, list] = {}
+    for g in glosas:
+        if g.glosa_total or not (g.codigo or "").strip():
+            continue
+        grupos.setdefault(_clave_item(g.factura_clave, g.codigo, g.valor_glosado), []).append(g)
+
+    avisos: list[dict] = []
+    for filas in grupos.values():
+        if len(filas) < 2:
+            continue
+        primera = filas[0]
+        causales = []
+        for g in filas:
+            causal = (g.causal_codigo or "").strip()
+            if causal and causal not in causales:
+                causales.append(causal)
+        servicios = items_reales([g.causal_codigo for g in filas])
+        unidad = primera.valor_glosado or 0
+        aceptado_por_causal = {
+            (g.causal_codigo or "").strip(): g.valor_aceptado or 0
+            for g in filas
+            if (g.valor_aceptado or 0) > 0
+        }
+        avisos.append(
+            {
+                "codigo": primera.codigo,
+                "descripcion": primera.descripcion,
+                "valor_glosado": unidad,
+                "veces": len(filas),
+                "causales": causales,
+                "servicios": servicios,
+                "ids": [g.id for g in filas],
+                "aceptado_escrito": round(sum(g.valor_aceptado or 0 for g in filas), 2),
+                "aceptado_declarado": aceptado_consolidado(filas),
+                "tope": tope_del_item(
+                    [g.valor_glosado for g in filas], [g.causal_codigo for g in filas]
+                ),
+                "aceptado_por_causal": aceptado_por_causal,
+                "texto": _texto_item_repetido(
+                    primera, len(filas), causales, servicios, unidad, aceptado_por_causal
+                ),
+            }
+        )
+    return sorted(avisos, key=lambda a: (-a["veces"], -(a["valor_glosado"] or 0)))
+
+
+def _texto_item_repetido(primera, veces, causales, servicios, unidad, aceptado_por_causal) -> str:
+    """El aviso en español, para que el gestor sepa qué hacer sin preguntar."""
+    nombre = (primera.descripcion or primera.codigo or "Este servicio").strip()
+    lista = " y ".join(causales) if len(causales) <= 2 else ", ".join(causales)
+    ya = ""
+    if aceptado_por_causal:
+        partes = [f"{_pesos(v)} en la causal {c}" for c, v in sorted(aceptado_por_causal.items())]
+        ya = f" Ya hay {' y '.join(partes)}."
+    if servicios == 1:
+        return (
+            f"El ADRES trae {nombre} en {veces} renglones (causales {lista}), pero es UN solo "
+            f"servicio de {_pesos(unidad)}. Acéptelo en un renglón: aunque acepte en los dos, "
+            f"al ADRES no se le declara más de {_pesos(unidad)}.{ya}"
+        )
+    return (
+        f"El ADRES trae {nombre} {veces} veces, con las causales {lista}. Por las causales "
+        f"parecen {servicios} servicios de {_pesos(unidad)} cada uno, pero el sistema no puede "
+        f"saber si de verdad se prestaron {servicios} veces o si el reporte los repitió. "
+        f"Revíselo contra el detallado antes de aceptar.{ya}"
     )
 
 
@@ -978,6 +1080,90 @@ def cantidad_glosada(cant_reclamada: float | None, cant_aprobada: float | None) 
     $100 glosados). Cero es la respuesta correcta y la pantalla lo explica.
     """
     return max(0.0, round((cant_reclamada or 0) - (cant_aprobada or 0), 4))
+
+
+def cantidad_en_discusion(cant_reclamada: float | None, cant_aprobada: float | None) -> float:
+    """Cuántos ítems del renglón se pueden aceptar como máximo.
+
+    Es la cantidad glosada; y cuando esa da CERO pero sí hay glosa, la que está
+    en discusión es la RECLAMADA, porque ahí no le glosaron cantidad sino
+    tarifa. Caso real: HUS405942, causal 4302 — el ADRES reclamó 1 consulta de
+    urgencias, aprobó 1 y glosó $100. La cantidad glosada es 0 y la que se
+    puede aceptar es 1.
+
+    La regla ya estaba escrita en dos sitios (al aplicar sugerencias y en la
+    pantalla). Vive acá una sola vez para que el tope y el autorrelleno no se
+    contradigan: si se separan, el sistema escribe un número que él mismo
+    rechaza después.
+    """
+    glosada = cantidad_glosada(cant_reclamada, cant_aprobada)
+    return glosada if glosada > 0 else max(0.0, round(cant_reclamada or 0, 4))
+
+
+def _cantidad_numero(texto: str | None) -> float | None:
+    """La cantidad aceptada como número, o `None` si no es un número.
+
+    La casilla es de texto porque la macro del equipo escribía cosas como
+    «2 UND» o «SEGÚN ANEXO». Eso se respeta: lo que no se puede leer como
+    número no se rechaza, se guarda tal cual.
+    """
+    limpio = str(texto or "").strip().replace(",", ".")
+    if not limpio:
+        return None
+    try:
+        return float(limpio)
+    except ValueError:
+        return None
+
+
+def revisar_topes_del_renglon(
+    *,
+    valor_glosado: float | None,
+    cant_reclamada: float | None = None,
+    cant_aprobada: float | None = None,
+    valor_aceptado: float | None = None,
+    cantidad_aceptada: str | None = None,
+    causal: str | None = None,
+) -> None:
+    """No se puede aceptar más plata ni más ítems de los que el ADRES glosó.
+
+    15-09-2026, reportado por Yesid con la factura HUS405942: el ADRES glosó
+    $100 en la causal 4302 y el gestor pudo escribir 500 en la casilla de
+    aceptado. El sistema lo guardó sin decir nada. Aceptar es reconocer plata:
+    reconocer más de la que le glosaron descuadra la factura y el descuadre
+    aparece mucho después, cuando ya nadie sabe de dónde salió.
+
+    Levanta `ValueError` con el mensaje que va a leer el gestor; el router lo
+    convierte en un 400. **Solo mira lo que llega en el guardado**, nunca lo
+    que ya está en la base: si mirara lo guardado, una factura con un valor
+    viejo por encima del tope quedaría trancada y no se podría ni corregir.
+    """
+    if valor_aceptado is not None:
+        if valor_aceptado < 0:
+            raise ValueError("No se puede aceptar un valor negativo.")
+        techo = valor_glosado or 0
+        # Renglón sin plata glosada: se deja como estaba. Topar en cero
+        # cambiaría lo que sale impreso en la carta y en el PDF, y eso no se
+        # decide sin el área.
+        if techo > 0 and valor_aceptado > techo + 0.01:
+            de_la_causal = f" (causal {causal})" if causal else ""
+            raise ValueError(
+                f"No se puede aceptar {_pesos(valor_aceptado)} en este renglón: el ADRES "
+                f"solo le glosó {_pesos(techo)}{de_la_causal}. "
+                f"Escriba {_pesos(techo)} o menos."
+            )
+
+    cantidad = _cantidad_numero(cantidad_aceptada)
+    if cantidad is None:
+        return
+    if cantidad < 0:
+        raise ValueError("No se puede aceptar una cantidad negativa.")
+    tope_cant = cantidad_en_discusion(cant_reclamada, cant_aprobada)
+    if tope_cant > 0 and cantidad > tope_cant + 0.0001:
+        raise ValueError(
+            f"No se pueden aceptar {_cantidad_texto(cantidad)} ítems en este renglón: el "
+            f"ADRES solo dejó {_cantidad_texto(tope_cant)} en discusión."
+        )
 
 
 def glosa_dict(g: GlosaAdresRecord) -> dict:
@@ -1058,6 +1244,10 @@ def _fila_macro(g: GlosaAdresRecord) -> FilaMacro:
     """Convierte la fila de la base al modelo que arma el texto de respuesta."""
     return FilaMacro(
         factura=g.factura,
+        # El CUPS se copia desde el 15-09-2026. Sin él, la carta agrupaba los
+        # renglones por (factura, "", valor glosado) y confundía servicios
+        # distintos que por casualidad valen lo mismo.
+        codigo=g.codigo or "",
         descripcion=g.descripcion or "",
         descripcion_glosa=g.causal_texto or "",
         valor_glosado=g.valor_glosado or 0,
@@ -1098,6 +1288,17 @@ def guardar_decision(
     glosa = db.get(GlosaAdresRecord, glosa_id)
     if glosa is None:
         raise LookupError(f"No existe la glosa {glosa_id}")
+    # Antes de escribir nada: no se acepta más de lo que el ADRES glosó en este
+    # renglón. Se revisa acá y no en el router para que ningún otro camino se
+    # lo salte, y antes de tocar la fila para no dejarla a medio escribir.
+    revisar_topes_del_renglon(
+        valor_glosado=glosa.valor_glosado,
+        cant_reclamada=glosa.cant_reclamada,
+        cant_aprobada=glosa.cant_aprobada,
+        valor_aceptado=valor_aceptado,
+        cantidad_aceptada=cantidad_aceptada,
+        causal=glosa.causal_codigo,
+    )
     if decision is not None:
         limpia = decision.strip().upper()
         if limpia and limpia not in DECISIONES:
@@ -1338,6 +1539,7 @@ def listar_facturas(
             GlosaAdresRecord.requiere_asignacion,
             GlosaAdresRecord.cuenta_valor,
             GlosaAdresRecord.codigo,
+            GlosaAdresRecord.causal_codigo,
         )
         .filter(GlosaAdresRecord.paquete_id == paquete_id)
         .all()
@@ -1345,7 +1547,17 @@ def listar_facturas(
     # Los renglones aceptados se guardan agrupados por ítem para consolidarlos
     # después: el mismo servicio sale una vez por causal y su plata es una sola.
     aceptados_por_item: dict[str, list] = {}
-    for clave, total, decision, glosado, aceptado, por_asignar, cuenta, codigo in filas:
+    for (
+        clave,
+        total,
+        decision,
+        glosado,
+        aceptado,
+        por_asignar,
+        cuenta,
+        codigo,
+        causal,
+    ) in filas:
         a = avance.setdefault(
             clave,
             {
@@ -1368,7 +1580,7 @@ def listar_facturas(
             continue
         a["glosas"] += 1
         aceptados_por_item.setdefault(clave, []).append(
-            (_clave_item(clave, codigo, glosado), glosado or 0, aceptado or 0, bool(cuenta))
+            (_clave_item(clave, codigo, glosado), causal, glosado or 0, aceptado or 0)
         )
         if decision:
             a["decididas"] += 1
@@ -1556,7 +1768,38 @@ def aplicar_sugerencias(
         q = q.filter(GlosaAdresRecord.confianza == solo_confianza)
     n = 0
     ahora = datetime.now(UTC)
-    for glosa in q.all():
+    pendientes = q.all()
+    # 15-09-2026. Un servicio que el ADRES glosó en dos renglones NO se llena
+    # dos veces. Antes, un clic en este botón le ponía $104.300 al renglón de
+    # la causal 4308 y otros $104.300 al de la 3209, sobre el mismo FACTOR RH
+    # que el hospital facturó una sola vez (HUS405985). Era el sistema, no la
+    # persona, el que escribía el doble.
+    #
+    # Solo se frena donde el propio reporte lo prueba —tantos renglones como
+    # causales distintas, o sea un servicio glosado por varios motivos—. Donde
+    # la causal se repite pueden ser dos servicios de verdad, y ahí no se
+    # adivina: se llena como siempre y el aviso de la pantalla lo dice.
+    hermanas = db.query(GlosaAdresRecord).filter(
+        GlosaAdresRecord.paquete_id == paquete_id,
+        GlosaAdresRecord.glosa_total.is_(False),
+    )
+    if factura:
+        hermanas = hermanas.filter(GlosaAdresRecord.factura_clave == normalizar_factura(factura))
+    del_paquete = hermanas.all()
+    de_un_solo_servicio: set = set()
+    con_plata: set = set()
+    grupos: dict = {}
+    for g in del_paquete:
+        if not (g.codigo or "").strip():
+            continue
+        grupos.setdefault(_clave_item(g.factura_clave, g.codigo, g.valor_glosado), []).append(g)
+    for clave, filas in grupos.items():
+        if len(filas) > 1 and items_reales([g.causal_codigo for g in filas]) == 1:
+            de_un_solo_servicio.add(clave)
+            if any((g.valor_aceptado or 0) > 0 for g in filas):
+                con_plata.add(clave)
+
+    for glosa in pendientes:
         glosa.decision = glosa.sugerencia
         # Aceptar es reconocer plata: hay que decir CUÁNTA. Este camino solo
         # copiaba la decisión y dejaba el valor en cero, así que la carta al
@@ -1565,12 +1808,16 @@ def aplicar_sugerencias(
         # igual que cuando el gestor acepta de a una desde la pantalla: todo lo
         # glosado del renglón, y la cantidad glosada (no la reclamada).
         if glosa.decision == "SE ACEPTA" and not (glosa.valor_aceptado or 0):
-            glosa.valor_aceptado = glosa.valor_glosado or 0
-            if not (glosa.cantidad_aceptada or "").strip():
-                cant = cantidad_glosada(glosa.cant_reclamada, glosa.cant_aprobada)
-                if cant <= 0:  # glosa de tarifa: la cantidad en discusión es la reclamada
-                    cant = glosa.cant_reclamada or 0
-                glosa.cantidad_aceptada = _cantidad_texto(cant or 1)
+            clave = _clave_item(glosa.factura_clave, glosa.codigo, glosa.valor_glosado)
+            repetido_con_plata = clave in de_un_solo_servicio and clave in con_plata
+            if not repetido_con_plata:
+                glosa.valor_aceptado = glosa.valor_glosado or 0
+                if clave in de_un_solo_servicio:
+                    con_plata.add(clave)  # el siguiente renglón del mismo servicio ya no
+                if not (glosa.cantidad_aceptada or "").strip():
+                    glosa.cantidad_aceptada = _cantidad_texto(
+                        cantidad_en_discusion(glosa.cant_reclamada, glosa.cant_aprobada) or 1
+                    )
         glosa.decidido_por = usuario
         glosa.decidido_en = ahora
         n += 1

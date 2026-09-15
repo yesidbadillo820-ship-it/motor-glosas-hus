@@ -137,3 +137,70 @@ class TestNoSeDeclaraDobleNiEnBloque:
         d = consultar_factura(db, "HUS311371", paquete_id=pid)
         assert d["resumen"]["valor_aceptado"] == 100006.0, "se declaró el doble"
         assert d["resumen"]["valor_aceptado"] <= d["resumen"]["valor_glosado"]
+
+
+class TestNoLlenaDosVecesElMismoServicio:
+    """15-09-2026. El botón masivo escribía la plata dos veces él solo.
+
+    Factura HUS405985: el CUPS 19399 (FACTOR RH ANTI D, $104.300) viene glosado
+    con la causal 4308 y otra vez con la 3209, sobre un servicio que el hospital
+    facturó UNA sola vez. Un clic en «aplicar sugerencias» le ponía $104.300 a
+    cada renglón. La doble declaración no la escribía la persona: la escribía el
+    sistema.
+    """
+
+    def _rh(self, db, **cambios):
+        comun = dict(
+            factura_clave="405985",
+            factura="HUS405985",
+            codigo="19399",
+            descripcion="Factor Rh anti D o factor D",
+            cant_reclamada=1.0,
+            cant_aprobada=0.0,
+            valor_glosado=104300.0,
+            sugerencia="SE ACEPTA",
+            confianza="APRENDIDA",
+        )
+        return _paquete(
+            db,
+            [
+                {**comun, "causal_codigo": "4308", **cambios.get("a", {})},
+                {**comun, "causal_codigo": "3209", **cambios.get("b", {})},
+            ],
+        )
+
+    def test_solo_un_renglon_se_lleva_la_plata(self, db):
+        pid = self._rh(db)
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        valores = sorted(g.valor_aceptado or 0 for g in db.query(GlosaAdresRecord).all())
+        assert valores == [0.0, 104300.0], valores
+
+    def test_las_dos_quedan_decididas_igual(self, db):
+        """No se le quita el trabajo a nadie: las dos quedan SE ACEPTA."""
+        pid = self._rh(db)
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        assert {g.decision for g in db.query(GlosaAdresRecord).all()} == {"SE ACEPTA"}
+
+    def test_si_la_medica_ya_acepto_en_su_causal_no_se_vuelve_a_escribir(self, db):
+        """El caso real: la médica aceptó primero, el gestor aplica después."""
+        pid = self._rh(db, a={"decision": "SE ACEPTA", "valor_aceptado": 104300.0})
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        total = sum(g.valor_aceptado or 0 for g in db.query(GlosaAdresRecord).all())
+        assert total == 104300.0
+
+    def test_al_adres_se_le_declara_el_servicio_una_sola_vez(self, db):
+        pid = self._rh(db)
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        d = consultar_factura(db, "HUS405985", paquete_id=pid)
+        assert d["resumen"]["valor_aceptado"] == 104300.0
+
+    def test_con_la_causal_repetida_si_se_llenan_las_dos(self, db):
+        """Dos renglones con la MISMA causal pueden ser dos servicios de verdad.
+
+        Ahí el sistema no adivina: llena las dos y el aviso de la pantalla le
+        dice al gestor que lo revise contra el detallado.
+        """
+        pid = self._rh(db, b={"causal_codigo": "4308"})
+        aplicar_sugerencias(db, paquete_id=pid, usuario="coord")
+        valores = sorted(g.valor_aceptado or 0 for g in db.query(GlosaAdresRecord).all())
+        assert valores == [104300.0, 104300.0]

@@ -1,5 +1,61 @@
 # Registro de cambios
 
+## Sesión 15-sep-2026 — Glosas ADRES: tope del aceptado y servicio repetido
+
+Dos defectos reportados por el auditor, los dos reproducidos con facturas
+reales del paquete 31078.
+
+**Tope por renglón (HUS405942).** `revisar_topes_del_renglon()` y
+`cantidad_en_discusion()` en `app/services/preauditoria_adres.py`, conectadas en
+`guardar_decision()`: no se puede aceptar más plata ni más ítems de los que el
+ADRES glosó en ese renglón. El `ValueError` sale en español y el router ya lo
+traduce a 400. Deja pasar el caso de la glosa de **tarifa** (cantidad glosada 0
+con plata glosada: el ítem en discusión es el reclamado) y el **texto libre** de
+la macro en la casilla de cantidad. Solo mira lo que llega en el guardado, no lo
+que ya está en la base: una factura con un valor viejo inflado se sigue
+pudiendo trabajar y corregir.
+
+**El tope de lo aceptado dejó de depender de `cuenta_valor` (HUS405985).**
+`aceptado_sin_duplicar()` en `tools/glosas_adres_por_factura.py` ahora recibe
+`(clave del ítem, causal, glosado, aceptado)` y saca el tope de las causales del
+propio grupo, con `items_reales()` y `tope_del_item()`. La marca `cuenta_valor`
+se calcula en el cargue con `bloques_de_item()`, que solo junta renglones
+**contiguos**: cuando el reporte los trae salteados —18 de 18 filas en
+HUS405985— quedaban todos marcados y el tope salía al doble. Los cuatro
+desenlaces documentados de la función se conservan, con sus pruebas reescritas
+sobre causales de verdad. **El valor glosado no se tocó.**
+
+**`_fila_macro()` copia el CUPS.** Sin él, la carta que se radica agrupaba por
+`(factura, "", valor glosado)`: el FACTOR RH aceptado en sus dos causales
+declaraba $208.600 de un servicio de $104.300, y dos servicios distintos del
+mismo valor se confundían.
+
+**`items_repetidos()`** (nuevo, expuesto en `consultar_factura`) — los servicios
+que el reporte trae en más de un renglón, agrupados con la misma clave con la
+que se consolida la plata. Deja por fuera los renglones **sin CUPS** (sin
+código la clave colapsa y el aviso sería falso) y las **glosas totales** (que la
+pantalla no muestra). Dice cuántas veces viene, en qué causales, cuántos
+servicios parecen ser y cuánto hay ya aceptado en cada causal.
+
+**`aplicar_sugerencias()` dejó de escribir la plata dos veces.** Donde el propio
+reporte lo prueba —tantos renglones como causales distintas— solo el primero se
+lleva el valor; los dos quedan decididos igual. Donde la causal se repite se
+llena como antes: pueden ser dos servicios de verdad.
+
+**Pantalla (`static/index.html`).** `gaTopeCantidad`, `gaItemRepetidoDe`,
+`gaAvisoRepetidoEnFila`, `gaAvisoItemsRepetidos` y `gaIrAlRenglon` (nuevas);
+`gaCeldaAceptado(g, d)` recibe el dictamen; `max` en la casilla de plata, aviso
+antes de mandar el guardado, `detail` del servidor leído en vez de «HTTP 400»,
+marca roja sobre lo que quedó guardado de más, y `gaDecidir` ya no precarga la
+plata en un renglón cuyo hermano ya la tiene.
+
+**Pruebas:** `test_adres_topes_del_renglon.py` (19) y `test_adres_items_repetidos.py`
+(11) nuevos; `TestElTopeDeLoAceptado` en `test_glosas_adres.py`;
+`TestElCasoDeLaHUS405985` y dos pruebas de la carta en
+`test_adres_aceptado_no_se_cuenta_doble.py`; `TestNoLlenaDosVecesElMismoServicio`
+en `test_adres_aplicar_sugerencias_llena_el_valor.py`; y nueve de pantalla
+corridas con Node en `test_glosas_adres_cantidades.py`.
+
 ## Sesión 14-sep-2026 (9) — CAJACOPI (entidad 11) y dos correcciones del cruce
 
 **`tools/organizar_objeciones_cajacopi.py`** (nuevo) — undécima entidad. Su
