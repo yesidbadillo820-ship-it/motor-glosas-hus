@@ -3370,6 +3370,14 @@ _MARCAS_DE_BLOQUEO = (
         "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA",
         "El motor liquidó el CUPS y el escrito no exhibe ninguna de esas cifras",
     ),
+    # 15-09-2026 — LA MADRE DE TODAS. Un escrito puede tener las normas bien, las
+    # citas verificadas y el sello verde, y perder la glosa igual porque no
+    # contesta lo que preguntaron. Es el defecto que más caro sale y el único que
+    # ninguna otra malla veía.
+    (
+        "EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ",
+        "Responde a otra cosa: no nombra ni una vez lo que la entidad reclama",
+    ),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
         "Jura cumplir un anexo técnico de soportes que no está cargado",
@@ -10147,6 +10155,29 @@ class GlosaService:
             if _flag_campos:
                 system_prompt = system_prompt + _instruccion_campos_estructurados()
 
+            # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
+            # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
+            # «la resolución interna de tarifas» y el dictamen salió con 196
+            # palabras, siete resoluciones, tres menciones a la historia clínica
+            # —que nadie nombró— y CERO menciones al traslado, a la ambulancia o a
+            # las tarifas. El motor contestaba al TIPO de glosa, no a LA glosa.
+            #
+            # Va de últimas a propósito: es lo que tiene que quedar más fresco
+            # cuando el modelo empieza a escribir. Y no interpreta nada — le
+            # repite a la IA las palabras de la propia entidad.
+            try:
+                from app.services.lo_que_pide_la_entidad import (
+                    instruccion_para_la_ia,
+                    lo_que_echa_de_menos,
+                )
+
+                _reclamo = lo_que_echa_de_menos(texto_base)
+                if _reclamo:
+                    system_prompt = system_prompt + "\n\n" + instruccion_para_la_ia(_reclamo)
+                    logger.info(f"[LO-QUE-PIDEN] la entidad reclama: «{_reclamo['objeto'][:80]}»")
+            except Exception as _e_rec:
+                logger.debug(f"[LO-QUE-PIDEN] no inyectado: {_e_rec}")
+
             user_prompt = build_user_prompt(
                 texto_glosa=texto_base,
                 contexto_pdf=contexto_pdf,
@@ -12546,6 +12577,51 @@ class GlosaService:
                         "para radicar."
                     )
                     logger.warning("[LIQUIDACION-IGNORADA] la IA no usó la cuenta del motor")
+            except Exception as _e_lq:
+                logger.debug(f"[LIQUIDACION-IGNORADA] red no aplicada: {_e_lq}")
+
+            # 15-09-2026 — ¿EL ESCRITO CONTESTA LO QUE LE PREGUNTARON?
+            # La glosa del traslado en ambulancia pedía «la resolución interna de
+            # tarifas» y el dictamen habló de la historia clínica, con siete
+            # resoluciones y el sello verde. Todas las mallas del motor estaban en
+            # verde y la glosa se perdía igual, porque la entidad da por no
+            # contestado lo que no le nombran y descuenta sin entrar al fondo.
+            #
+            # El listón es bajo a propósito: basta con que el escrito nombre UNA de
+            # las palabras que distinguen el reclamo. No se califica la redacción —
+            # se caza al escrito que se fue por otro lado por completo.
+            try:
+                from app.services.lo_que_pide_la_entidad import (
+                    el_escrito_contesta,
+                    lo_que_echa_de_menos,
+                )
+
+                _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
+                if _reclamo_eps and not el_escrito_contesta(
+                    _solo_texto_argumento(dictamen) or "", _reclamo_eps
+                ):
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
+                        "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"La entidad reclama <b>«{_reclamo_eps['objeto']}»</b> y el escrito no "
+                        "lo nombra ni una vez. Responde a otra cosa —normalmente al tipo de "
+                        "glosa, no a esta glosa— y cita normas correctas sobre un asunto que "
+                        "nadie discutió. La entidad lo lee, ve que no le contestaron, y "
+                        "ratifica sin entrar al fondo. <b>Use «Refinar con IA» y pídale que "
+                        "conteste eso, con esas palabras.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el escrito no nombra lo que la entidad reclama "
+                        f"(«{_reclamo_eps['objeto'][:70]}»). El dictamen quedó marcado como "
+                        "NO listo para radicar."
+                    )
+                    logger.warning(
+                        f"[NO-CONTESTA] la entidad pide «{_reclamo_eps['objeto'][:60]}» "
+                        "y el escrito no lo nombra"
+                    )
             except Exception as _e_tsc:
                 logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_tsc}")
 

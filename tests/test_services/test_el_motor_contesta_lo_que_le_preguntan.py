@@ -1,0 +1,184 @@
+"""El defecto de fondo: el motor no contestaba la glosa, contestaba el tipo de glosa.
+
+15-09-2026, señalado por el auditor después de seis tandas de la mesa de pruebas:
+
+    «la respuesta del motor es meramente normativa, mil normas mil resoluciones,
+     pero no me dice nada que realmente ayude a levantar la glosa... siempre se va
+     por otra cosa en vez de ir al punto.»
+
+El caso que lo prueba:
+
+    Glosa:    «SE OBJETA TRASLADO EN AMBULANCIA SIN SOPORTE DE RESOLUCIÓN INTERNA
+               DE TARIFAS PRESENTADA EN FACTURA»
+    Dictamen: 196 palabras, SIETE resoluciones, tres menciones a la historia
+              clínica —que la entidad nunca nombró— y CERO menciones al traslado,
+              a la ambulancia o a las tarifas. Sello ✓ VALIDADO, 85%, riesgo BAJO.
+
+Por eso el bucle de correcciones no terminaba: cada malla cazaba una mentira del
+escrito, y ninguna miraba si el escrito contestaba la pregunta. Un dictamen puede
+tener las normas bien, las citas verificadas y el sello verde, y perder la glosa
+igual — la entidad da por no contestado lo que no le nombran, y descuenta sin
+entrar al fondo.
+"""
+
+from pathlib import Path
+
+from app.services.lo_que_pide_la_entidad import (
+    aviso_de_que_no_contesto,
+    el_escrito_contesta,
+    instruccion_para_la_ia,
+    lo_que_echa_de_menos,
+)
+
+GLOSA_AMBULANCIA = (
+    "SO4201 Existe ausencia total, parcial o inconsistencia de la lista de precios - "
+    "SE OBJETA TRASLADO EN AMBULANCIA SIN SOPORTE DE RESOLUCION INTERNA DE TARIFAS "
+    "PRESENTADA EN FACTURA"
+)
+DICTAMEN_QUE_SALIO = (
+    "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE PRESUNTA AUSENCIA DE SOPORTE EN HISTORIA "
+    "CLINICA, DADO QUE LA HISTORIA CLINICA INTEGRAL DEL USUARIO FUE EFECTIVAMENTE "
+    "REMITIDA COMO PARTE DE LOS SOPORTES DE LA CUENTA DE COBRO, EN CUMPLIMIENTO DE LA "
+    "RESOLUCION 1995 DE 1999, DE LA RESOLUCION 839 DE 2017 Y DEL ANEXO TECNICO NO. 5 DE "
+    "LA RESOLUCION 3047 DE 2008. LA HISTORIA CLINICA CONSTITUYE UN DOCUMENTO UNICO E "
+    "INDIVISIBLE. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO INTEGRO."
+)
+
+
+class TestSeLeeLoQueLaEntidadPide:
+    """Con las palabras de ella. No se interpreta ni se traduce."""
+
+    def test_el_caso_de_la_ambulancia(self):
+        r = lo_que_echa_de_menos(GLOSA_AMBULANCIA)
+        assert r["objeto"] == "RESOLUCION INTERNA DE TARIFAS PRESENTADA EN FACTURA"
+        assert "TARIFAS" in r["claves"] and "INTERNA" in r["claves"]
+
+    def test_la_microguia_del_dispensario(self):
+        r = lo_que_echa_de_menos(
+            "SO4201 - CUPS FMQ6276 - Valor objetado: $ 6.390.700 - SE OBJETA MATERIAL DE "
+            "PROCEDIMIENTO NO SE EVIDENCIA FRA DE COMPRA Y COTIZACION AVALADA POR SANIDAD "
+            "MILITAR PARA SU RESPECTIVO COBRO."
+        )
+        assert "COTIZACION" in r["claves"]
+        assert "SANIDAD" in r["claves"]
+
+    def test_la_epicrisis_neonatal(self):
+        """El corte tiene que parar antes del código y del valor."""
+        r = lo_que_echa_de_menos(
+            "SO0101 1418936 Existe ausencia total, parcial o inconsistencia en la epicrisis "
+            "que soporta la estancia u observación de urgencias 105M01 INTERNACION EN UNIDAD "
+            "DE CUIDADO INTERMEDIO NEONATAL $ 4.638.000"
+        )
+        assert r["objeto"] == "epicrisis que soporta la estancia u observación de urgencias"
+        assert "EPICRISIS" in r["claves"]
+        assert "105M01" not in r["objeto"]
+        assert "$" not in r["objeto"]
+
+    def test_la_incubadora_por_mayor_valor_cobrado(self):
+        r = lo_que_echa_de_menos(
+            "TA5801 SE REALIZA OBJECIÓN POR MAYOR VALOR COBRADO DE ACUERDO A TARIFA "
+            "CONTRATADA CON EPS FAMISANAR PARA EL SERVICIO INTERNACION EN UNIDAD DE CUIDADO "
+            "BASICO NEONATAL CÓDIGO 120B01 SE RECONOCE LO AUTORIZADO"
+        )
+        assert "TARIFA" in r["claves"]
+        assert "SE RECONOCE" not in r["objeto"]
+
+    def test_la_jeringa_sin_cobertura(self):
+        r = lo_que_echa_de_menos(
+            "CO0601 Los dispositivos médicos que vienen relacionados o justificados en los "
+            "soportes de cobro no están incluidos en la respectiva cobertura SERVICIO SIN "
+            "COBERTURA FMQ0178-5 JERINGA DESECHABLE 10 ML"
+        )
+        assert r["claves"] == ["COBERTURA"]
+
+
+class TestCuandoNoSeSabeNoSeInventa:
+    """Regla 6 del proyecto. Sin fórmula reconocible el motor sigue como antes."""
+
+    def test_una_glosa_de_tarifa_generica_no_produce_reclamo(self):
+        """Esa la cubre la red de la liquidación, no esta. Un reclamo débil acá
+        sería un bloqueo falso."""
+        assert not lo_que_echa_de_menos(
+            "TA5801 Los cargos por procedimientos quirúrgicos presentan diferencias con los "
+            "valores pactados o establecidos por la norma 740001 CESAREA $ 1.980.300"
+        )
+
+    def test_texto_vacio(self):
+        assert lo_que_echa_de_menos("") == {}
+        assert lo_que_echa_de_menos(None) == {}
+
+    def test_sin_reclamo_no_se_exige_nada(self):
+        assert el_escrito_contesta("cualquier cosa", {})
+
+    def test_sin_reclamo_no_hay_aviso(self):
+        assert aviso_de_que_no_contesto({}) == ""
+        assert instruccion_para_la_ia({}) == ""
+
+
+class TestElEscritoQueSeFuePorOtroLadoSeDetiene:
+    def test_el_dictamen_real_de_la_ambulancia_queda_bloqueado(self):
+        r = lo_que_echa_de_menos(GLOSA_AMBULANCIA)
+        assert not el_escrito_contesta(DICTAMEN_QUE_SALIO, r)
+
+    def test_un_escrito_que_va_al_punto_pasa(self):
+        r = lo_que_echa_de_menos(GLOSA_AMBULANCIA)
+        bueno = (
+            "ESE HUS NO ACEPTA LA GLOSA SO4201. LA ENTIDAD ECHA DE MENOS LA RESOLUCIÓN "
+            "INTERNA DE TARIFAS DEL TRASLADO EN AMBULANCIA; ESA RESOLUCIÓN SE APORTA CON "
+            "ESTA RESPUESTA."
+        )
+        assert el_escrito_contesta(bueno, r)
+
+    def test_citar_siete_normas_no_cuenta_como_contestar(self):
+        """Las palabras de relleno del oficio no prueban que se fue al punto."""
+        r = lo_que_echa_de_menos(GLOSA_AMBULANCIA)
+        puro_derecho = (
+            "EN VIRTUD DE LA RESOLUCIÓN 1995 DE 1999, LA RESOLUCIÓN 2284 DE 2023 Y EL "
+            "DECRETO 4747 DE 2007, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA SOBRE LA "
+            "FACTURA Y EL RECONOCIMIENTO DEL VALOR DEL SERVICIO."
+        )
+        assert not el_escrito_contesta(puro_derecho, r)
+
+    def test_basta_con_que_nombre_una_de_las_claves(self):
+        """El listón es bajo a propósito: caza al que se fue por otro lado, no
+        califica la redacción."""
+        r = lo_que_echa_de_menos(GLOSA_AMBULANCIA)
+        assert el_escrito_contesta("EL HOSPITAL APORTA SUS TARIFAS INSTITUCIONALES.", r)
+
+    def test_el_aviso_nombra_lo_que_la_entidad_pidio(self):
+        r = lo_que_echa_de_menos(GLOSA_AMBULANCIA)
+        aviso = aviso_de_que_no_contesto(r)
+        assert "RESOLUCION INTERNA DE TARIFAS" in aviso
+        assert "Refinar con IA" in aviso
+
+
+class TestLaInstruccionQueLeLlegaALaIA:
+    def test_le_dice_que_citar_normas_no_es_contestar(self):
+        texto = instruccion_para_la_ia(lo_que_echa_de_menos(GLOSA_AMBULANCIA))
+        assert "Citar normas NO es contestar" in texto
+        assert "RESOLUCION INTERNA DE TARIFAS" in texto
+
+    def test_le_dice_que_ofrezca_el_documento_si_no_esta(self):
+        texto = instruccion_para_la_ia(lo_que_echa_de_menos(GLOSA_AMBULANCIA))
+        assert "decilo y ofrecelo" in texto
+
+
+class TestEstaEnchufadoDeVerdad:
+    FUENTE = Path("app/services/glosa_service.py").read_text(encoding="utf-8")
+
+    def test_va_de_ultimas_en_el_prompt(self):
+        i_reclamo = self.FUENTE.index("_reclamo = lo_que_echa_de_menos(texto_base)")
+        i_user = self.FUENTE.index("user_prompt = build_user_prompt(")
+        assert i_reclamo < i_user
+        assert "instruccion_para_la_ia(_reclamo)" in self.FUENTE
+
+    def test_es_una_marca_que_bloquea(self):
+        from app.services.glosa_service import _MARCAS_DE_BLOQUEO
+
+        assert "EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ" in [
+            m for m, _ in _MARCAS_DE_BLOQUEO
+        ]
+
+    def test_el_freno_corre_sobre_el_dictamen_armado(self):
+        assert "_reclamo_eps = lo_que_echa_de_menos(" in self.FUENTE
+        assert "not el_escrito_contesta(" in self.FUENTE
