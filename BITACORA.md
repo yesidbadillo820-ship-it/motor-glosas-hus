@@ -10,6 +10,109 @@
 
 ---
 
+### Glosas ADRES: el tope de lo que se puede aceptar (15-09)
+
+Yesid reportó dos cosas de la pantalla de Glosas ADRES, y las dos eran ciertas.
+
+**Uno: se podía aceptar más plata de la que el ADRES glosó.** En la factura
+**HUS405942**, causal 4302, el ADRES glosó **$100** y el gestor escribió **500**
+en la casilla de aceptado. El sistema lo guardó sin decir nada. Ahora no se
+puede: ni más plata ni más ítems de los que el ADRES glosó en ese renglón. La
+casilla muestra el techo («de $100 · de 1 glosado(s)»), avisa en el momento en
+que se escribe de más, y el servidor lo rechaza también — así que tampoco entra
+por fuera de la pantalla.
+
+**Dos: el ADRES glosa dos veces un servicio facturado una sola vez.** En la
+factura **HUS405985**, el examen **19399 FACTOR RH ANTI D ($104.300)** viene en
+el reporte con la causal 4308 y otra vez con la 3209. Es un solo examen. Si la
+médica lo acepta en una causal y el gestor en la otra, quedan $208.600
+reconocidos sobre un servicio de $104.300. El gestor lo estaba resolviendo **a
+mano**, escribiendo en la observación: «ITEM ACEPTADO POR PERTINENCIA CON
+CODIGO GLOSA 3209 ASI: ...».
+
+**Por qué no lo detectaba el sistema.** Sí tenía un control para esto, pero solo
+funcionaba cuando los dos renglones venían **pegados**, uno debajo del otro. En
+esa factura llegan separados por cuatro filas, así que el control no veía nada:
+en las 18 filas quedó marcado «este renglón cuenta», y con eso el tope del
+FACTOR RH quedó en $208.600 en vez de $104.300. Ahora el sistema reconoce el
+servicio repetido **sin importar en qué orden venga el archivo**, mirando las
+causales del propio grupo.
+
+**Qué cambia en pantalla:**
+
+- Arriba de la tabla sale un aviso: «El ADRES glosó el mismo servicio en varios
+  renglones», con el nombre del servicio, cuántas veces viene, en qué causales,
+  y un botón para saltar a esos renglones.
+- En la casilla de cada renglón repetido: «Viene 2 veces · también en la causal
+  3209 · Ya aceptado: $104.300 en la 3209». El que llega de segundo a la
+  factura ve lo que hizo el primero **antes** de escribir.
+- Al marcar SE ACEPTA en la segunda causal de un servicio repetido, el sistema
+  **avisa** que ese mismo servicio ya tiene plata aceptada en la otra. El valor
+  se sigue escribiendo en los dos renglones —la carta responde causal por
+  causal y lo necesita—, pero el **total** que se le declara al ADRES ya no
+  pasa de lo que el servicio vale.
+- Un valor que quedó guardado de más **se ve en rojo** con el aviso «escrito
+  $500 sobre $100 glosados — corríjalo». Antes el total de arriba lo tapaba.
+
+**Y lo más serio, que no se veía:** la **carta que se radica al ADRES** estaba
+declarando **$208.600** de ese examen. Ya declara **$104.300**.
+
+De paso se corrigió otra cosa de la carta que iba en el sentido contrario: le
+faltaba copiar el código del servicio, así que agrupaba por factura y valor, y
+dos servicios **distintos** que casualmente valieran lo mismo se confundían.
+Ahí el hospital declaraba de **menos** — dos estudios de $159.400 aceptados
+salían declarados como uno.
+
+**LO MÁS IMPORTANTE DE TODO — las facturas ya cerradas no se tocan.** Yesid lo
+pidió mientras se estaba haciendo el arreglo, y con razón: *«ya hay un paquete
+de facturas que todas están cerradas y si eso se vuelve a corregir ya nos
+quedaría mal lo que tenemos»*. El arreglo no solo manda de ahora en adelante:
+también **vuelve a calcular** lo que ya estaba. Una factura cerrada ya se
+respondió y se radicó, así que si el sistema le cambiara la cifra, el papel que
+tiene el ADRES dejaría de coincidir con el del hospital.
+
+Entonces quedó así:
+
+| Estado de la factura | Qué pasa |
+|---|---|
+| **CERRADA** | Se queda **exactamente igual**: mismo total, misma carta, mismo informe. Lo único que cambia es que el aviso de pantalla sí le dice que ese servicio viene repetido, para que se sepa. |
+| PENDIENTE o EN PROCESO | Se arregla. |
+| Reabierta | Se arregla, porque reabrir es decir «hay que corregir algo». |
+
+Es decir: **se arreglan los paquetes que todavía se están trabajando**, no los
+que ya salieron.
+
+**Lo que NO se cambió, a propósito:** la cifra del **valor glosado** de las
+facturas. Ese número sigue saliendo igual que siempre. El reporte del ADRES
+repite renglones y por eso suma de más — en HUS405985 el detalle da
+$11.131.572 —, pero la cifra buena es la del archivo oficial de facturas del
+paquete, y el motor ya avisa cuando no cuadran. Cambiar el glosado sin ese
+archivo al lado sería inventar.
+
+**Lo que hay que preguntar:** en esa misma factura, el estudio **31121
+PERICARDIO ($159.400)** viene **cuatro veces**, con dos causales. Por la regla
+del reporte serían **dos** estudios, y la historia clínica dice que sí se
+hicieron dos ecografías. El sistema no lo afirma: avisa y deja que la persona
+lo revise contra el detallado. Igual con los **materiales de osteosíntesis**,
+que no traen código: ahí el sistema **no avisa nada**, porque sin código dos
+materiales distintos del mismo precio parecerían el mismo, y son $2,9 millones.
+
+**Lo que el arreglo NO alcanza a tapar, y hay que saberlo:** el **cuerpo** de
+la carta —la parte que enumera glosa por glosa— sigue sacando una línea por
+cada causal con su valor. O sea que si se acepta en las dos causales del mismo
+examen, el encabezado dice $104.300 (correcto) y abajo se ven dos líneas de
+$104.300. Por eso el aviso de pantalla recomienda aceptar en **un solo**
+renglón. Consolidar el cuerpo cambia un documento que se radica, y eso se
+consulta antes de tocarlo.
+
+**Ojo con esto al desplegar:** si alguna factura ya tenía aceptado de más, el
+tope nuevo **no le borra nada** — se sigue pudiendo trabajar, objetar, escribir
+observaciones y bajar el valor. Lo único que no deja es volver a subirlo. Para
+saber cuántos casos así quedaron, se entregó por chat el bot de solo lectura
+**REVISAR_ACEPTADO**.
+
+---
+
 ### Glosas aceptadas de AGOSTO 2026 (14-09)
 
 Se diligenció el consolidado de agosto con la herramienta del repo
@@ -22,9 +125,20 @@ venían puestos. Las 290 filas de trámite no se tocaron.
 Dispensario Médico Bucaramanga**, y **esa acta no está cargada en la
 circularización**. Para esas filas la respuesta se tomó del texto de la propia
 nota crédito, que es correcto pero no queda respaldado por la base. Hay que
-pedir que suban el acta 858 a la circularización. Ojo además: dentro del mismo
-consolidado el acta 858 aparece con **dos fechas distintas** (13 y 31 de
-agosto), lo cual también hay que aclarar.
+pedir que suban el acta 858 a la circularización.
+
+**Fechas inconsistentes (revisado el 15-09):** dentro del mismo consolidado hay
+**dos actas que aparecen con dos fechas distintas cada una**, y eso hay que
+aclararlo antes de que el archivo salga del área, porque esa fecha es la que
+después se cita como respaldo del trámite:
+
+- **acta 858** — 13 y 31 de agosto,
+- **acta 855** — 27 de julio y 27 de agosto.
+
+**De dónde salió el texto de cada acta:** de las 8 actas del mes, **7 tomaron
+su texto de la circularización** (822, 854, 855, 857, 860, 862 y 864 — en total
+122 filas), que es el concepto de conciliación literal. Solo las 73 filas del
+acta 858 salieron del texto de la propia nota crédito, por no estar cargada.
 
 De las 121 filas que sí cruzaron contra la circularización, **108 cuadran al
 peso** y 13 tienen diferencia, todas avisadas en la columna de novedades.
@@ -144,6 +258,110 @@ de AUTORIZACIÓN, **ninguna de calidad**), así que se puede responder completo
 sin esperar a las médicas. Ninguna factura pasa de 200 glosas, o sea que no
 hay que partir tandas. **Pendiente:** correr el consolidado con la base DGH de
 servicios facturados para generar el OBJECIONES de cada lote.
+
+**El tropiezo del día: la base de DGH era de otro lote.** Se corrió el
+consolidado con `SERVICIOS FACTURADOS DGH (9).xlsx` —la que estaba en
+Descargas— y el programa avisó: *«712 filas leídas · **0** de las 504 facturas
+trabajadas»*. O sea, esa base es del cargue anterior; no tiene ni una de estas
+facturas. El OBJECIONES se generó igual, pero **ese archivo no se sube**: sin
+cruce con DGH la columna `SLNSERPRO` no sale del export del hospital, y la
+regla del área es clara —**prohibido inventar códigos**.
+
+**Bot nuevo: `tools/verificar_base_dgh.py`.** Para no tener que correr el
+consolidado (que es lento) una vez por cada base descargada, este bot lee cada
+candidata **una sola vez** y dice en segundos cuántas facturas del cargue
+cubre, cuántas filas trae y entre qué facturas va. Si alguna cubre el 100%,
+la recomienda con la ruta lista para copiar; si ninguna sirve, lo dice sin
+rodeos: **hay que bajar del DGH la base de SERVICIOS FACTURADOS de estas
+facturas**. También descarta sola los archivos que no son la base (un listado
+suelto, un Excel abierto, uno dañado) en vez de tumbar la corrida.
+
+Se corre así, desde `C:\motor-glosas\repo`:
+
+```powershell
+py tools\verificar_base_dgh.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD 15SEP" --bases "D:\USUARIO CARTERA\Downloads"
+```
+
+**Y apareció la base buena.** El bot revisó las 15 que había en Descargas y
+ninguna servía (la mejor cubría 0 de 504; dos ni siquiera eran la base). Se
+bajó del DGH una nueva —**`DGReport.xlsx`**, 213.122 filas, NIT 900226715 de
+COOSALUD— y esa **cubre 503 de las 504**. La única que no trae es la
+**HUS550811**: sus renglones saldrán con `SLNSERPRO` vacío y van a la hoja
+`REVISAR` para llenarlos a mano (la regla es no inventar códigos).
+
+**Ojo con el nombre:** el DGH la entrega como `DGReport.xlsx`, no como
+«SERVICIOS FACTURADOS…». El bot ya la busca también con ese nombre, así que
+no hay que renombrarla; y la busca sin importar mayúsculas o minúsculas.
+
+**Y salieron los OBJECIONES.** Con esa base el consolidado corrió completo:
+
+| | LOTE 01 | LOTE 02 | Total |
+|---|---|---|---|
+| Facturas | 299 | 204 | **503** |
+| Renglones de objeción | 969 | 630 | **1.599** |
+| Glosas respondidas | 1.018 | 661 | **1.679** |
+
+Todas las respuestas salieron **a tiempo (RE9901)**: ninguna extemporánea.
+467 servicios cruzaron por respaldo (sufijo, base o descripción) y no por el
+código exacto, que para eso está el motor de puntaje.
+
+**Tres cosas para revisar antes de subir:**
+
+1. **La HUS550811 no quedó en el archivo.** Es la factura que la base DGH no
+   trae. Tiene **un solo servicio glosado**, y hay que objetarlo **a mano en
+   DGH**. (Por eso el LOTE 01 tiene 299 facturas y no 300: la regla es no
+   inventar códigos, y un renglón sin `SLNSERPRO` tumba el cargue entero.)
+
+   El auditor bajó el *facturado* de esa factura y con eso se completó:
+
+   | | |
+   |---|---|
+   | Servicio (`SLNSERPRO`) | **908856H** — IDENTIFICACIÓN DE OTRO VIRUS POR PRUEBAS MOLECULARES |
+   | Valor del servicio en DGH | $374.200 |
+   | **Valor a objetar** | **$63.780** |
+   | Glosa | **TA2901** (TARIFAS) → tipo objeción **0, administrativa** |
+
+   El hospital lo tiene como `908856H` y COOSALUD glosó `908856`, sin la H: es
+   el mismo servicio (nombre y valor idénticos). No hay que capar nada — no
+   tiene copago y se glosaron $63.780 de un servicio de $374.200.
+2. **50 objeciones se caparon** al valor que DGH acepta (38 en el LOTE 01 y 12
+   en el LOTE 02): están todas listadas en la hoja `VALOR_AJUSTADO`. La causa
+   más común es el **copago** (cuota moderadora): DGH no deja objetar la parte
+   que paga el paciente, y si se objeta de más rechaza el cargue completo.
+3. **55 facturas traen copago** (43 en el LOTE 01 y 12 en el LOTE 02). Si DGH
+   devuelve errores de valor, casi seguro son esas. Las más grandes:
+   HUS548102 ($190.500), HUS554789 ($93.800) y HUS555241 ($41.620).
+
+**Dónde queda todo.** Por pedido del área, el trabajo de este lote vive en
+**`D:\USUARIO CARTERA\Documents\COOSALUD 15-09-2026`**: ahí van el ZIP que
+llegó del portal, la carpeta `CARGUE MASIVO COOSALUD 15SEP` (con GLOSAS,
+DETALLES, FACTURAS y los `CONSOLIDADOS` de cada lote) y la base `DGReport.xlsx`
+con la que se cruzó. Así, si mañana hay que rehacer o demostrar el cargue,
+está todo junto en una sola carpeta.
+
+**Otro aviso que engañaba.** El consolidado decía «3039 de las 504 facturas
+trabajadas» — y 3.039 eran **renglones**, no facturas. Con ese texto no había
+cómo darse cuenta de que faltaba una factura. Ahora dice las dos cifras
+(«3.039 renglones de 503 de las 504 facturas trabajadas») y **nombra las que
+la base no trae**, que es justo el dato que hay que completar a mano.
+
+**Y uno más, del mismo estilo.** El resumen decía «38 objeciones se CAPARON» y
+enseguida «47 de esas objeciones se caparon por COPAGO». 47 de 38 no se puede:
+estaba contando cada vez que el copago era el tope más bajo, aunque la glosa ya
+viniera por debajo y no hubiera nada que ajustar. Ya cuenta solo las que de
+verdad se bajaron. **Los archivos que se suben no cambian** — era un error de
+la cuenta que se muestra, no del cálculo—, así que el OBJECIONES que ya salió
+sigue sirviendo.
+
+**Y el tercero, que sí mandaba a perder el tiempo.** En el archivo `REVISAR`
+quedaron dos electrodos de $2.400 (facturas **HUS547681** y **HUS549446**) con
+el motivo «servicio o saldo ya cubierto por otras glosas». Era falso: no había
+otras glosas. Los $2.400 completos eran **cuota moderadora**, o sea plata del
+paciente, y DGH no deja objetar esa parte. Con el motivo viejo el auditor se
+iba a poner a buscar unas glosas que no existían —o peor, a cargar a mano una
+objeción que DGH le iba a rechazar—. Ahora el motivo dice de frente que el
+copago cubre todo el servicio y que esa plata la paga el paciente. **Los dos
+renglones están bien por fuera del archivo: no hay nada que cargar a mano.**
 
 
 ### 14-09-2026 (3) — CAJACOPI entra a la pantalla, y dos errores míos en el cruce
@@ -15278,6 +15496,20 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### Lote COOSALUD del 15-09 (504 facturas) — listo para subir
+- **Subir `OBJECIONES LOTE 01.xlsx` y `OBJECIONES LOTE 02.xlsx` por separado**
+  (el portal no recibe más de 300 facturas por archivo). Antes, el piloto de
+  costumbre: **una sola factura** primero, ver que quede bien radicada.
+- **Objetar a mano la HUS550811** (un servicio): `SLNSERPRO` **908856H**, valor
+  **$63.780**, glosa **TA2901**, tipo de objeción **0**. No está en la base de
+  DGH, así que quedó fuera del archivo y hay que cargarla directo en el portal.
+  Los otros dos renglones del `REVISAR` (los electrodos de HUS547681 y
+  HUS549446) **no se cargan**: son cuota moderadora del paciente.
+- **Revisar antes de subir** el archivo `REVISAR` y la hoja `NO_CRUZADOS` de
+  cada lote, y la hoja `VALOR_AJUSTADO` (50 objeciones capadas, 65 por copago).
+- **Si DGH devuelve errores de valor**, mirar primero las 55 facturas con
+  copago — las más grandes: HUS548102, HUS554789, HUS555241.
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
