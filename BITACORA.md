@@ -16131,9 +16131,29 @@ Lo que hay que mirar en cada una:
   ver qué códigos sí ofrece y decidir cuál corresponde.
 
 ### COOSALUD — 253 facturas de otros cargues esperando en el portal
-- **209 en la Bolsa y 44 En Pausa**, listadas en `PENDIENTES_OTROS_LOTES.txt`.
-  Hay que ver de qué fecha son: el plazo de respuesta es de **15 días hábiles**
-  y una glosa sin responder a tiempo se pierde. Es el próximo lote.
+- **209 en la Bolsa y 44 En Pausa.** Se cruzaron con la base de DGH y el reparto
+  no es parejo: **las 44 «En Pausa» son el 95% de la plata** ($2.506 millones de
+  saldo contra $139 millones de las 209) y son las más viejas — hay facturas de
+  junio, con 93 días. Alguien las abrió en el portal y nunca las terminó.
+  Quedaron priorizadas en `PENDIENTES COOSALUD PRIORIZADO.xlsx`, de la más
+  vieja a la más nueva, con su saldo.
+- **Empezar por esas 44**, no por las 209: son menos, son más viejas, valen más
+  y ya están abiertas (a varias puede faltarles un solo grupo por responder).
+- **Bot nuevo: `tools/buscar_respuestas_pendientes.py`.** Para contestarlas el
+  robot necesita el Excel con la respuesta de cada glosa, y esas respuestas ya
+  estaban escritas: repartidas en **153 consolidados** de lotes viejos, en
+  decenas de carpetas del disco. Este bot los recorre todos, arma **un solo
+  Excel** con las glosas de las facturas pendientes y dice **de cuáles no hay
+  respuesta en ninguna parte** — de esas, y solo de esas, hay que bajar el
+  export del portal. Si una glosa aparece en dos consolidados, manda la del
+  archivo más nuevo.
+
+  ```powershell
+  py tools\buscar_respuestas_pendientes.py --pendientes "D:\...\PENDIENTES_OTROS_LOTES.txt" --buscar "D:\USUARIO CARTERA\Desktop" --buscar "D:\USUARIO CARTERA\Documents" --salida "D:\...\RESPUESTAS PENDIENTES.xlsx"
+  ```
+- **Ojo con el plazo:** el reloj legal son **15 días hábiles desde la glosa**, y
+  esa fecha no está en la base de DGH — está en el portal. Las fechas del
+  archivo priorizado son de la FACTURA: sirven de semáforo, no de plazo.
 
 ### Trámite del RADICADO 31078 en DGH (14-09)
 - **Piloto de una factura antes del cargue masivo.** Subir UNA sola, ver que
