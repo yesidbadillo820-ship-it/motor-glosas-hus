@@ -137,6 +137,84 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 15-09-2026 (3) — Las ramas juntadas y el motor deja de jurar lo que no puede leer
+
+**Las ramas, arregladas.** El PC del motor trabaja sobre la rama **`motor-glosas`**,
+que es la de producción, y todo lo de estos dos días vivía en la rama de trabajo.
+Por eso un `git pull` allá traía otra cosa y había que entregar los bots como
+archivos sueltos. Ya se juntaron: se trajeron los **36 cambios** que tenía
+producción y no estaban en la rama de trabajo —bots de CAJACOPI, de trámites
+DGH/ADRES, de verificación de base DGH y otros—, **sin un solo conflicto**.
+
+**Y al juntarlas apareció algo que valía la pena encontrar.** Dos pruebas se
+cayeron. Una era mía y estaba mal escrita: miraba **cómo se llama** una señal por
+dentro («nombre»), y producción la había rebautizado («palabras propias»). Se
+arregló para que mire el resultado, no la etiqueta.
+
+**La otra sí era de fondo, y tocaba la regla 6 del área.** Producción le agregó
+al cruce una señal nueva —«cuadra con el total facturado del servicio»— que nació
+de un caso real de MUTUAL: dos servicios al mismo valor por unidad, uno de 5
+unidades y otro de 7, y la objeción de $428.400 = 7 × $61.200. Ahí los totales
+son **distintos** y el dato identifica al servicio. Buena señal.
+
+Pero cuando los totales son **iguales** no identifica a nadie, y les sumaba a los
+dos: empujaba a ambos por encima del mínimo y el cruce terminaba **escogiendo el
+primero de la lista**. Eso choca de frente con la regla 6 —«si varios empatan y
+el nombre no desempata, **no se adivina**: celda vacía»—, y un código adivinado
+es peor que una celda en blanco, porque se sube al DGH.
+
+El arreglo es de una condición: esa señal **solo cuenta cuando un único servicio
+de la factura suma exactamente lo objetado**. Con eso el caso de MUTUAL se
+conserva intacto y la regla 6 vuelve a cumplirse. Comprobado con las **489
+pruebas** de los bots de objeciones y del cruce, las de producción incluidas.
+
+Queda pedir que todo esto se suba a producción por el camino de siempre.
+
+**El motor deja de jurar que cumple un anexo que no puede leer.** Es el defecto
+de fondo de la primera tanda: tres de los cinco dictámenes de soportes se
+defendieron diciendo que **cumplían** el Anexo Técnico 1 de la Resolución 2284 de
+2023, y el motor no tiene cargado ningún anexo. A la entidad le basta abrirlo
+para tumbar la respuesta.
+
+Ahora, mientras el anexo no esté cargado, **esa afirmación frena el escrito**. En
+su lugar, el dictamen debe relacionar los soportes que **sí** están en el
+expediente, con su folio — que es lo único que se puede probar.
+
+**Y la guarda se levanta sola.** No es un castigo permanente: el día que se
+cargue el anexo, la afirmación pasa a ser comprobable y el freno desaparece
+solo. Quedó comprobado con una prueba que carga un anexo de mentiras y verifica
+que el escrito ya no se frena.
+
+**La estructura para recibirlo, lista.** Falta lo único que no se puede
+inventar: **el contenido del anexo oficial**. Para cargarlo está
+`tools/cargar_anexo_soportes.py`, que lee un Excel o un CSV de dos columnas:
+
+| SERVICIO | SOPORTE |
+|---|---|
+| internación | Epicrisis |
+| internación | Factura electrónica de venta |
+| urgencias | Hoja de atención de urgencias |
+
+El nombre del servicio se escribe **como lo diga el anexo**. Lo que no esté en el
+PDF no entra. El bot corre en seco por defecto y solo guarda con `--aplicar`;
+un archivo vacío **no carga nada**, a propósito: un anexo a medias se vería
+cargado y sería peor que ninguno.
+
+**Lo que hace falta de su parte:** conseguir el PDF oficial del **Anexo 1 de la
+Resolución 1885 de 2024** (el que rige hoy y sustituyó al Anexo Técnico 1 de la
+2284 de 2023) y pasar su listado a esas dos columnas. Con eso el motor deja de
+estar a ciegas en las glosas de soportes, que fueron cinco de cinco perdidas.
+
+**Sobre el modelo de IA.** Quedó decidido: se sigue con el que hay, porque es el
+mejor gratuito disponible. Eso no cambia el rumbo, lo confirma — **si el modelo
+es flojo, la defensa tiene que ser determinista**: guardas que se comprueban
+solas, no reglas escritas en el prompt que la IA puede ignorar. Es exactamente lo
+que se viene haciendo.
+
+**Sobre las normas derogadas.** Quedó decidido: siguen como aviso de gravedad
+media, sin frenar el escrito. Es razonable — citar una norma derogada puede ser
+correcto cuando el servicio se prestó mientras regía.
+
 ### 15-09-2026 (2) — El motor tenía la calculadora apagada al lado, y ya quedó prendida
 
 Lo que la mesa de pruebas destapó en dos días se puede decir en una frase: de

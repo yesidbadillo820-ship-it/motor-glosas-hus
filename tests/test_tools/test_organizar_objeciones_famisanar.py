@@ -716,8 +716,12 @@ class TestVerboSeGlosa:
         )
         assert regs[0]["SLNSERPRO"] == "20099563-3"
         assert trazas[0]["confianza"] == "ALTA"
-        assert "nombre" in trazas[0]["motivos"]
         assert trazas[0]["aviso"] == ""
+        # Se mira el RESULTADO, no cómo se llame la señal por dentro: el motor
+        # de cruce rebautizó «nombre N%» como «palabras propias N%» el 12-09 y
+        # esta prueba se caía sin que nada estuviera mal.
+        motivos = trazas[0]["motivos"]
+        assert "nombre" in motivos or "palabras propias" in motivos, motivos
 
     def test_cuando_dos_servicios_valen_lo_mismo_el_nombre_desempata(self, tmp_path):
         """Regla 6 del área: si varios servicios de la factura empatan en valor,

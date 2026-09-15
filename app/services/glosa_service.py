@@ -3239,6 +3239,46 @@ def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
     )
 
 
+# ── Afirmar que se cumple un anexo que el motor no puede leer ────────────
+#
+# 15-09-2026. La primera tanda de la mesa fueron cinco glosas de SOPORTES y las
+# cinco se ratificaron. TRES de esos escritos se defendieron diciendo que
+# CUMPLÍAN el Anexo Técnico 1 de la Resolución 2284 de 2023 o «la totalidad de
+# los soportes mínimos exigidos por el Anexo Técnico No. 5». El motor no tiene
+# cargado NINGÚN anexo técnico de soportes: afirmó cumplimiento de una lista que
+# no puede leer, y a la entidad le basta abrir el anexo para tumbarlo.
+#
+# La guarda se levanta SOLA el día que el anexo se cargue (ver
+# app/services/anexos_soportes.py): ahí la afirmación pasa a ser comprobable.
+_RE_AFIRMA_CUMPLIR_UN_ANEXO = re.compile(
+    r"(?:CUMPL\w+|ACREDIT\w+|SATISFAC\w+)(?:\W+\w+){0,8}?\W+ANEXO\s+(?:T[ÉE]CNICO|\d)"
+    r"|(?:SOPORTES|REQUISITOS|DOCUMENTOS)\s+M[ÍI]NIMOS(?:\W+\w+){0,6}?\W+ANEXO"
+    r"|(?:TOTALIDAD|CONFORMIDAD)(?:\W+\w+){0,8}?\W+ANEXO\s+(?:T[ÉE]CNICO|\d)",
+    re.IGNORECASE,
+)
+
+
+def _afirma_cumplir_un_anexo_que_no_se_puede_leer(argumento: str) -> str:
+    """Motivo de bloqueo si el escrito jura cumplir un anexo no cargado."""
+    if not argumento:
+        return ""
+    try:
+        from app.services.anexos_soportes import aviso_para_el_gestor, hay_algun_anexo_cargado
+
+        if hay_algun_anexo_cargado():
+            return ""
+        if not _RE_AFIRMA_CUMPLIR_UN_ANEXO.search(_solo_texto_argumento(argumento) or ""):
+            return ""
+        return (
+            "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER. "
+            + aviso_para_el_gestor()
+            + " Relacione los soportes que SÍ están en el expediente, con su folio, "
+            "en vez de jurar que se cumple la lista completa."
+        )
+    except Exception:  # noqa: BLE001 — sin el módulo la red simplemente no corre
+        return ""
+
+
 _MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
@@ -3261,6 +3301,10 @@ _MARCAS_DE_BLOQUEO = (
     (
         "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
         "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
+    ),
+    (
+        "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
+        "Jura cumplir un anexo técnico de soportes que no está cargado",
     ),
     (
         "LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA",
@@ -12118,6 +12162,35 @@ class GlosaService:
                     logger.warning("[TARIFA-SIN-CUENTA] escrito de tarifa sin liquidación")
             except Exception as _e_tsc:
                 logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_tsc}")
+
+            # 15-09-2026 — JURAR QUE SE CUMPLE UN ANEXO QUE NO SE PUEDE LEER.
+            # Tres de los cinco dictámenes de la tanda 1 (soportes) se
+            # defendieron así. Se levanta sola cuando el anexo se cargue.
+            try:
+                _sin_anexo = _afirma_cumplir_un_anexo_que_no_se_puede_leer(
+                    _solo_texto_argumento(dictamen) or ""
+                )
+                if _sin_anexo:
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">AFIRMA CUMPLIR UN '
+                        "ANEXO QUE EL MOTOR NO PUEDE LEER</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito jura cumplir un anexo técnico de soportes que el "
+                        "motor no tiene cargado. Ese anexo es el que dice qué soportes "
+                        "son exigibles y es el que decide una glosa de soportes: a la "
+                        "entidad le basta abrirlo para tumbar la respuesta. <b>Relacione "
+                        "los soportes que SÍ están en el expediente, con su folio, en "
+                        "vez de jurar que se cumple la lista completa.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el escrito afirma cumplir un anexo técnico que el motor no "
+                        "tiene cargado. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning("[ANEXO-NO-CARGADO] el escrito jura cumplir un anexo")
+            except Exception as _e_anx:
+                logger.debug(f"[ANEXO-NO-CARGADO] red no aplicada: {_e_anx}")
 
             # 08-09-2026 (caso 1) — LA CIFRA QUE DICE EL ESCRITO. La glosa
             # objetaba $19.500 y el texto radicable decía «POR UN VALOR
