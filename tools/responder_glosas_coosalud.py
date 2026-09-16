@@ -767,6 +767,37 @@ def leer_estados(page: Page) -> dict[str, str]:
     return estados
 
 
+def leer_pendientes_accionables(page: Page) -> set[str]:
+    """IDs de glosas SIN RESPUESTA que ADEMÁS tienen checkbox, es decir, que el
+    portal deja responder de verdad.
+
+    Un renglón que dice 'SIN RESPUESTA' pero NO tiene casilla no es una glosa
+    accionable (fila de resumen, devolución, o un concepto que ya viene resuelto
+    y el portal no deja marcar): el bot no puede tildarlo ni responderlo, así que
+    no debe bloquear el cierre de la factura. Lección del 16-09-2026 con la
+    HUS531879: mostraba '2 pendientes' sin checkbox y en realidad solo faltaba
+    confirmarla."""
+    try:
+        ids = page.evaluate(
+            """() => {
+                const out = [];
+                for (const tr of document.querySelectorAll('tr')) {
+                    const tds = tr.querySelectorAll('td');
+                    if (tds.length < 5) continue;
+                    const id = (tds[0].innerText || '').trim();
+                    if (!/^\\d{6,}$/.test(id)) continue;
+                    const texto = (tr.innerText || '').toUpperCase();
+                    if (!texto.includes('SIN RESPUESTA')) continue;
+                    if (tr.querySelector("input[type='checkbox']")) out.push(id);
+                }
+                return out;
+            }"""
+        )
+        return set(ids)
+    except Exception:
+        return set()
+
+
 def esperar_glosas(page: Page, timeout_s: int = 120) -> dict[str, str]:
     """Espera a que la grilla GLOSAS tenga filas y se ESTABILICE (la página de
     la cuenta carga por partes: primero GESTION CUENTA, después GLOSAS; y tras
@@ -1223,6 +1254,7 @@ def procesar_factura(
     evidencias: Path,
     max_grupos: int = 0,
     cerrar_residuales: bool = False,
+    solo_terminar: bool = False,
 ) -> dict:
     total_glosas = sum(len(g["ids"]) for g in grupos)
     reg = {
@@ -1239,11 +1271,47 @@ def procesar_factura(
         estados = esperar_glosas(page)  # releer ya con 'Mostrar: Todos' aplicado
 
         respondidas_previas = sum(1 for e in estados.values() if e == "RESPONDIDA")
-        pendientes_portal = {i for i, e in estados.items() if e == "SIN RESPUESTA"}
+        sin_respuesta = {i for i, e in estados.items() if e == "SIN RESPUESTA"}
+        # Solo son "pendientes" de verdad las que el portal deja responder (tienen
+        # checkbox). Las que dicen SIN RESPUESTA pero no tienen casilla (resumen,
+        # devolución, concepto ya resuelto) no se pueden tocar y no deben bloquear
+        # el cierre.
+        accionables = leer_pendientes_accionables(page)
+        pendientes_portal = sin_respuesta & accionables
+        fantasma = sin_respuesta - accionables
         logger.info(
             f"  portal: {len(estados)} glosas en grilla, "
             f"{respondidas_previas} ya respondidas, {len(pendientes_portal)} pendientes"
+            + (
+                f" (+{len(fantasma)} SIN RESPUESTA sin checkbox, no accionables)"
+                if fantasma
+                else ""
+            )
         )
+
+        if solo_terminar:
+            # No se responde nada: finalizar si ya no queda ninguna glosa
+            # ACCIONABLE sin responder. Las SIN RESPUESTA sin checkbox no se
+            # pueden responder y no bloquean (la factura solo falta confirmarla).
+            if pendientes_portal:
+                reg["estado"] = "PENDIENTES"
+                reg["detalle"] = (
+                    f"{len(pendientes_portal)} glosa(s) SIN RESPUESTA accionables en el "
+                    "portal; no se termina (respóndalas primero)"
+                )
+                return reg
+            if fantasma:
+                logger.info(
+                    f"  {len(fantasma)} renglón(es) SIN RESPUESTA sin checkbox: no se "
+                    "pueden responder, no bloquean; se confirma la factura"
+                )
+            estado_fin = terminar_respuesta(page, factura, evidencias)
+            reg["estado"] = estado_fin
+            reg["glosas"] = respondidas_previas
+            reg["detalle"] = f"{respondidas_previas} glosas ya respondidas; evidencia capturada" + (
+                f"; {len(fantasma)} SIN RESPUESTA sin checkbox ignoradas" if fantasma else ""
+            )
+            return reg
 
         grupos_hechos = 0
         tandas_hechas = 0  # respuestas enviadas en ESTA carga de página
@@ -1332,12 +1400,15 @@ def procesar_factura(
             reg["detalle"] = f"{grupos_hechos} grupos respondidos (sin Terminar)"
             return reg
 
-        # ¿Quedó algo sin responder? Damos paciencia: tras el último grupo
-        # la grilla puede tardar en reflejar los cambios; releemos hasta 20s.
+        # ¿Quedó algo ACCIONABLE sin responder? Damos paciencia: tras el último
+        # grupo la grilla puede tardar en reflejar los cambios; releemos hasta 20s.
+        # Solo cuentan las que tienen checkbox (las SIN RESPUESTA sin casilla no
+        # se pueden responder y no deben bloquear).
         deadline = time.time() + 20
         while True:
             estados = leer_estados(page)
-            aun_pendientes = sum(1 for e in estados.values() if e == "SIN RESPUESTA")
+            accionables = leer_pendientes_accionables(page)
+            aun_pendientes = len(accionables)
             if aun_pendientes == 0 or time.time() > deadline:
                 break
             page.wait_for_timeout(1000)
@@ -1351,7 +1422,9 @@ def procesar_factura(
         # pertinencia. Esto permite Terminar la factura completa en una pasada
         # sin tener que abrir cada glosa residual a mano.
         if cerrar_residuales and aun_pendientes > 0:
-            ids_residuales = [i for i, e in estados.items() if e == "SIN RESPUESTA"]
+            # Solo las accionables (con checkbox): las SIN RESPUESTA sin casilla
+            # no se pueden marcar y romperían la corrida.
+            ids_residuales = sorted(accionables)
             logger.info(
                 f"  --cerrar-residuales: respondiendo {len(ids_residuales)} glosa(s) "
                 f"residual(es) con cód {COD_GENERICO_RESIDUALES}"
@@ -1392,9 +1465,9 @@ def procesar_factura(
                     if len(confirmadas_res) >= len(tanda):
                         break
                     page.wait_for_timeout(1500)
-            # Releer estado final
+            # Releer estado final (solo cuentan las accionables)
             estados = leer_estados(page)
-            aun_pendientes = sum(1 for e in estados.values() if e == "SIN RESPUESTA")
+            aun_pendientes = len(leer_pendientes_accionables(page))
 
         if calidad > 0:
             # Los conceptos CALIDAD no se responden: la factura queda ABIERTA
@@ -1409,13 +1482,20 @@ def procesar_factura(
             reg["estado"] = "PENDIENTES"
             reg["detalle"] = (
                 f"{grupos_hechos} grupos ok, pero el portal aún muestra {aun_pendientes} "
-                "SIN RESPUESTA (glosas del portal que no están en el Excel)"
+                "glosa(s) accionable(s) SIN RESPUESTA sin responder"
             )
             return reg
 
+        if fantasma:
+            logger.info(
+                f"  {len(fantasma)} renglón(es) SIN RESPUESTA sin checkbox: no accionables, "
+                "no bloquean; se confirma la factura"
+            )
         estado_fin = terminar_respuesta(page, factura, evidencias)
         reg["estado"] = estado_fin
-        reg["detalle"] = f"{grupos_hechos} grupos respondidos, evidencia capturada"
+        reg["detalle"] = f"{grupos_hechos} grupos respondidos, evidencia capturada" + (
+            f"; {len(fantasma)} SIN RESPUESTA sin checkbox ignoradas" if fantasma else ""
+        )
     except FacturaNoEnBolsa as e:
         reg["estado"] = "NO_EN_BOLSA"
         reg["detalle"] = str(e)
@@ -1437,7 +1517,10 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "--excel", type=Path, required=True, help="Excel consolidado de glosas COOSALUD."
+        "--excel",
+        type=Path,
+        default=None,
+        help="Excel consolidado de glosas COOSALUD (no hace falta con --solo-terminar).",
     )
     parser.add_argument("--hoja", type=str, default="BASE", help="Hoja a procesar (default BASE).")
     parser.add_argument(
@@ -1504,7 +1587,20 @@ def main() -> int:
             "mostrando glosas SIN RESPUESTA (residuales que no están en el "
             "Excel), responderlas con código RE9901 y texto genérico de "
             "pertinencia, y Terminar la factura. Sin este flag, el bot deja "
-            "la factura en estado PENDIENTES."
+            "la factura en estado PENDIENTES. TAMBIÉN se puede usar SIN --excel "
+            "(con --lista/--facturas/--solo): responde TODA glosa SIN RESPUESTA "
+            "de esas facturas con el texto de pertinencia y las Termina."
+        ),
+    )
+    parser.add_argument(
+        "--solo-terminar",
+        action="store_true",
+        help=(
+            "NO responde nada: abre cada factura y, SOLO si todas sus glosas ya "
+            "están RESPONDIDA, da 'Terminar Respuesta' y saca la evidencia. Si "
+            "alguna sigue SIN RESPUESTA, no la termina y la reporta PENDIENTES. "
+            "Para las facturas En Pausa que el equipo médico ya respondió y solo "
+            "falta finalizar. No necesita --excel; use --lista o --facturas."
         ),
     )
     parser.add_argument("--log", type=Path, default=None)
@@ -1515,27 +1611,81 @@ def main() -> int:
     user, password = cargar_credenciales()
     logger.info(f"Usuario COOSALUD: {user}")
 
-    facturas = leer_excel(args.excel, args.hoja, incluir_calidad=args.incluir_calidad)
-    if args.incluir_calidad:
-        logger.info(
-            "  --incluir-calidad: las glosas CALIDAD también se responden con su texto del Excel."
+    if args.solo_terminar and args.cerrar_residuales:
+        logger.error(
+            "--solo-terminar y --cerrar-residuales no se combinan: uno finaliza sin "
+            "responder y el otro responde lo que quede pendiente. Elegí uno."
         )
-    tot_glosas = sum(len(g["ids"]) for f in facturas.values() for g in f["grupos"])
-    tot_calidad = sum(f["calidad"] for f in facturas.values())
-    logger.info(
-        f"Hoja {args.hoja}: {len(facturas)} facturas, {tot_glosas:,} glosas a responder"
-        + (f" (+{tot_calidad} CALIDAD excluidas)" if tot_calidad else "")
-        + "."
-    )
+        return 1
+    # Modos que no necesitan Excel: se alimentan de --solo/--facturas/--lista.
+    #  · --solo-terminar: no responde nada, solo Termina lo ya respondido.
+    #  · --cerrar-residuales SIN --excel: responde CADA glosa SIN RESPUESTA con el
+    #    texto de PERTINENCIA (RE9901) y Termina la factura, sin planilla por glosa.
+    sin_excel = args.solo_terminar or (args.cerrar_residuales and args.excel is None)
+    if sin_excel:
+        etiqueta = "--solo-terminar" if args.solo_terminar else "--cerrar-residuales"
+        if args.todas:
+            logger.error(f"{etiqueta} no va con --todas: use --lista o --facturas.")
+            return 1
+        if args.solo:
+            objetivos = [args.solo.strip().upper()]
+        elif args.facturas:
+            objetivos = [f.strip().upper() for f in args.facturas.split(",") if f.strip()]
+        else:  # --lista
+            if not args.lista.is_file():
+                logger.error(f"No existe el archivo de lista: {args.lista}")
+                return 1
+            texto = args.lista.read_text(encoding="utf-8-sig", errors="replace")
+            objetivos = [
+                x.strip().upper() for x in texto.replace(",", "\n").splitlines() if x.strip()
+            ]
+        # sin repetidas, conservando el orden
+        vistas: set[str] = set()
+        facturas = {}
+        for f in objetivos:
+            if f and f not in vistas:
+                vistas.add(f)
+                facturas[f] = {"grupos": [], "calidad": 0}
+        if not facturas:
+            logger.error("La lista de facturas está vacía.")
+            return 1
+        if args.solo_terminar:
+            logger.info(
+                f"--solo-terminar: {len(facturas)} factura(s); no se responde, solo finalizar."
+            )
+        else:
+            logger.info(
+                f"--cerrar-residuales sin Excel: {len(facturas)} factura(s); cada glosa "
+                f"SIN RESPUESTA se responde con el texto de PERTINENCIA "
+                f"({COD_GENERICO_RESIDUALES}) y se Termina la factura."
+            )
+    else:
+        if args.excel is None:
+            logger.error(
+                "Falta --excel (solo se puede omitir con --solo-terminar o --cerrar-residuales)."
+            )
+            return 1
+        facturas = leer_excel(args.excel, args.hoja, incluir_calidad=args.incluir_calidad)
+        if args.incluir_calidad:
+            logger.info(
+                "  --incluir-calidad: las glosas CALIDAD también se responden con su texto del Excel."
+            )
+        tot_glosas = sum(len(g["ids"]) for f in facturas.values() for g in f["grupos"])
+        tot_calidad = sum(f["calidad"] for f in facturas.values())
+        logger.info(
+            f"Hoja {args.hoja}: {len(facturas)} facturas, {tot_glosas:,} glosas a responder"
+            + (f" (+{tot_calidad} CALIDAD excluidas)" if tot_calidad else "")
+            + "."
+        )
 
-    if args.solo:
+    if args.solo and not sin_excel:
         objetivo = args.solo.strip().upper()
         facturas = {k: v for k, v in facturas.items() if k.upper() == objetivo}
         if not facturas:
             logger.error(f"No hallé la factura {args.solo} en la hoja {args.hoja}.")
             return 1
 
-    if args.facturas or args.lista:
+    if (args.facturas or args.lista) and not sin_excel:
         if args.lista:
             if not args.lista.is_file():
                 logger.error(f"No existe el archivo de lista: {args.lista}")
@@ -1672,7 +1822,7 @@ def main() -> int:
                     f"[{i}/{len(facturas)}] {factura} — {len(grupos)} grupo(s), "
                     f"{sum(len(g['ids']) for g in grupos)} glosas{extra}"
                 )
-                if not grupos:
+                if not grupos and not args.solo_terminar and not args.cerrar_residuales:
                     registrar(
                         {
                             "factura": factura,
@@ -1696,6 +1846,7 @@ def main() -> int:
                         args.evidencias,
                         max_grupos=args.max_grupos,
                         cerrar_residuales=args.cerrar_residuales,
+                        solo_terminar=args.solo_terminar,
                     )
                     if reg["estado"] == "ERROR" and intento < INTENTOS_FACTURA:
                         det = reg["detalle"]

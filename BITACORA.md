@@ -6,7 +6,122 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 15-09-2026
+**Última actualización:** 16-09-2026
+
+---
+
+### ADRES 31078: los folios de soportes de CAROLINA, armados (16-09, tarde)
+
+Después de cuadrar los detallados, se siguió con **unir los soportes y ponerles
+la portada**, como se hizo con el paquete 31068.
+
+**Quedó hecho:** las **25 facturas de CAROLINA** con su folio clínico
+`680010079201_HUS######_EPICRIS.pdf`, **759 páginas**, cada uno con su carátula
+de índice al frente. Falta OSCAR, que es el mismo comando cambiando la carpeta.
+
+**Tres cosas que se encontraron trabajando, y que habrían costado plata:**
+
+1. **El bot de doble clic no abría.** `UNIR_SOPORTES_ADRES.cmd` se moría apenas
+   arrancaba con «No se esperaba ... en este momento». La causa: el paréntesis
+   de «(solo la primera vez)» dentro de un aviso **cierra el bloque del `if`**
+   en CMD. El mismo renglón estaba copiado en **siete bots**. Arreglado, con una
+   prueba que revisa los 62 `.cmd` y `.bat` del repo para que no vuelva.
+
+2. **Nadie había podido generar la RESPUESTA A GLOSA del 31078.** Es el renglón
+   1 del folio clínico —lo que el hospital le contesta a la ADRES— y las 25
+   carpetas salían sin ella. No era descuido del gestor:
+   `respuestas_adres_por_factura.py` leía la primera hoja del Excel del motor,
+   que ahora es «CÓMO LEER», y contestaba «la macro no trae ninguna factura».
+   Arreglado; se generaron los **81 PDF** del paquete.
+
+3. **Las respuestas que había en el servidor eran del export del 14-09.** Entre
+   el 14 y el 16 el gestor **bajó el valor aceptado en cuatro facturas**:
+
+   | Factura | 14-09 | 16-09 | Diferencia |
+   |---|---:|---:|---:|
+   | HUS407666 | $4.282.100 | $2.536.600 | −$1.745.500 |
+   | HUS413877 | $1.908.800 | $1.408.800 | −$500.000 |
+   | HUS405985 | $482.400 | $412.500 | −$69.900 |
+   | HUS408043 | $253.900 | $245.900 | −$8.000 |
+
+   Radicar las viejas le habría dicho por escrito a la ADRES que el hospital
+   acepta **$2.323.400 más** de lo que hoy acepta. Se reemplazaron por las del
+   16-09. **Regla que deja esto: las respuestas se generan el mismo día del
+   export, y la carpeta se nombra con la fecha.**
+
+**El bot ahora trae los tres documentos que no viven en la carpeta del gestor:**
+la respuesta a glosa con `--respuestas`, la factura con `--carpeta-facturas` y
+el detallado con `--detallados`. Antes había que copiarlos a mano a las 76
+carpetas.
+
+**Lo que queda pendiente de auditoría, no de sistemas:**
+
+- **La epicrisis falta en 23 de las 25.** El folio que se radicó en el 31068
+  tampoco la llevaba —su carátula tiene solo RESPUESTA A GLOSA e HISTORIA
+  CLÍNICA—, así que es decisión del área, no un bloqueo.
+- **Dos facturas con mucha plata y poco soporte:** la **HUS408043**
+  ($61.007.166 glosados, 210 glosas) tiene un solo archivo de **5 KB**, y la
+  **HUS414157** ($103.100.022, 275 glosas) un solo `HC.pdf`. El bot arma el
+  folio igual; el contenido hay que mirarlo antes de radicar.
+- **El folio de la FACTURA** se dejó para después, por decisión del área.
+
+---
+
+### ADRES 31078: el detallado de cada factura, ya sin lo que se aceptó (16-09)
+
+Yesid mandó el Excel de respuesta del **16-09** y las **76 facturas detalladas**
+del paquete 31078, con un encargo: quitarle a cada factura la plata que el
+hospital ya **aceptó**, para que el detallado muestre solo lo que se sigue
+reclamando, y dejar además un **PDF por factura**.
+
+**Se entregó:** 76 Excel ajustados, 76 PDF y el cuadre factura por factura. El
+detallado de las 76 pasó de **$343.646.447 a $316.867.471**: se le quitaron
+**$26.778.976**.
+
+**Los $27.353.361 que la macro acepta quedaron explicados al peso:**
+
+| | |
+|---|---|
+| Se descontó del detallado | **$26.778.976** |
+| Facturas que la macro acepta pero **no tienen detallado** en el paquete (5) | $499.595 |
+| Renglones que **ya venían descontados** a mano por el gestor | $74.790 |
+
+Las cinco facturas sin detallado son **HUS412986** ($358.595), **HUS411859**
+($113.000), **HUS413289** ($13.900), **HUS413604** ($8.300) y **HUS410260**
+($5.800): hay que sacar el detallado de esas cinco y volver a correr el bot para
+que esa plata también salga.
+
+**Lo que se le arregló al bot (`descontar_aceptado_detallado.py`):**
+
+1. **No encontraba la macro.** El Excel que hoy exporta el motor trae primero las
+   hojas de lectura (CÓMO LEER, RESUMEN, POR GESTOR…) y el detalle queda de
+   última, en Hoja1. El bot leía la primera hoja a ciegas y contestaba, tan
+   tranquilo, que no había nada que descontar. Ahora busca la hoja con facturas.
+2. **La plata del desglose de una cirugía no bajaba de ninguna parte.** Cuando el
+   hospital acepta plata de los honorarios del cirujano, esa plata está dentro
+   del procedimiento, que es el que va al subtotal. Antes bajaba el renglón de
+   los honorarios y el total se quedaba quieto: el detallado le seguía cobrando
+   a la ADRES algo ya aceptado. Eran **$12.900 en la HUS455655**.
+3. **Había un segundo modelo de factura que el bot no conocía**: el que imprime
+   el CUPS de la cirugía como dato y cobra los renglones de abajo. Eran **$105.400
+   en la HUS411830**. Ahora prueba los dos modelos y se queda con el que
+   reproduce exacto el subtotal del archivo.
+4. **Descontaba dos veces lo que el gestor ya había descontado a mano.** Llegaron
+   así la HUS407676, la HUS409911 y un renglón de la HUS410035. Ahora lo reconoce
+   por el valor unitario y lo avisa en vez de repetirlo.
+5. **Imprimía tarifas que no existen.** De 19 Ensure a $13.700 se aceptaron 5, y
+   el detallado salía «19 x $10.094,74» en vez de «14 x $13.700» — invitando a
+   una glosa nueva por tarifa. Ahora baja la cantidad y deja la tarifa quieta.
+6. **Una letra perdía la plata.** `HUMIFICADOR` (ADRES) contra `HUMIDIFICADOR`
+   (hospital) es el mismo insumo; eran **$13.200 en la HUS407819**.
+
+**Bot de doble clic nuevo:** `tools\DETALLADOS SIN ACEPTADO Y PDF.cmd` — pide la
+carpeta con un Excel por factura y el Excel del motor, y deja al lado los Excel
+ajustados, los PDF y la bitácora. Sesión normal, sin permisos de administrador.
+
+**Ojo con esto antes de radicar:** filtre la bitácora por **CUADRA = NO**. Ahí
+salen las facturas donde lo descontado no coincide con la macro, que son las dos
+situaciones de arriba (sin detallado, o ya descontadas a mano).
 
 ---
 
@@ -1017,6 +1132,128 @@ todo en verde, sin cambios en los otros lotes.
 
 La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
 pantalla usa este mismo bot.
+### 16-09-2026 (4) — Cerrar facturas En Pausa: renglones «sin respuesta» que en realidad solo faltaba confirmar
+
+Para cerrar en VCO las **38 facturas En Pausa** (por ~$2.243 millones), se
+mejoró el bot en dos pasos:
+
+1. **`--cerrar-residuales` ahora corre sin `--excel`** (con `--lista`): responde
+   cada glosa SIN RESPUESTA que quede con el texto de **PERTINENCIA (RE9901)** y
+   Termina la factura. Antes solo servía de complemento a una planilla.
+
+2. **El bot ya distingue las «pendientes de verdad» de los renglones fantasma.**
+   La HUS531879 mostraba «2 pendientes» y no dejaba cerrarla, pero **el auditor
+   confirmó que ya tenía todo respondido: solo faltaba confirmarla.** Resultó
+   que esos 2 renglones decían «SIN RESPUESTA» pero **no tenían casilla
+   (checkbox)** —el bot no los podía marcar y por eso fallaba—. Ahora una glosa
+   solo cuenta como pendiente **si tiene casilla** (si el portal deja
+   responderla). Un renglón «SIN RESPUESTA» sin casilla (resumen, devolución o
+   concepto ya resuelto) **no se puede responder y ya no bloquea el cierre**; el
+   bot lo anota en el log y confirma la factura.
+
+Con esto, `--cerrar-residuales --lista` responde lo que se pueda y **confirma
+las que solo faltaba cerrar**, en una sola pasada. Como siempre: **piloto de 1
+factura con `--con-cabeza` primero**, revisar en el portal, y luego la lista.
+Todo con prueba de `pytest`.
+
+### 16-09-2026 (3) — Las 7 «sin masivo»: respuestas de calidad listas para VCO
+
+De las 44 En Pausa, **7 facturas no aparecían en ningún masivo de DGH**
+(HUS527358, HUS529493, HUS530150, HUS530676, HUS531001, HUS531885, HUS533202).
+El auditor pegó las glosas de **calidad (pertinencia)** de esas facturas —todas
+**SIN RESPUESTA** en VCO— y pidió armarles la respuesta para cargarlas y cerrar.
+
+**Lo que se encontró al revisar el pegado y el Excel de recepción de DGH:**
+
+- Solo llegaron **5 de las 7**. **HUS531885 y HUS533202 no están** ni en lo
+  pegado ni en la recepción de DGH; sin sus glosas no se pueden armar.
+- **HUS531001 es un «glosón de la cuenta completa»:** la EPS objetó por
+  pertinencia **1.122 renglones por $132.780.881** (paciente con síndrome
+  mielodisplásico con exceso de blastos). En VCO tiene 1.122 glosas de calidad,
+  pero en la recepción de DGH figuran solo **22** (las de omeprazol) — vale la
+  pena confirmar por qué DGH recibió tan pocas.
+
+**Entregable:** `RESPUESTAS CALIDAD VCO - 5 FACTURAS.xlsx`, hoja BASE con las
+**1.133 glosas de calidad SIN RESPUESTA** ($155.854.798), cada una con código
+**RE9901 (NO ACEPTO)** y un texto **genérico técnico-jurídico de pertinencia**:
+se apoya en la **autonomía del médico tratante (art. 17, Ley 1751/2015)**,
+remite a la **historia clínica** y activa la **aceptación tácita (art. 57 Ley
+1438/2011 + Decreto 441/2022)**. **No se inventó ningún dato clínico.** Se carga
+con `responder_glosas_coosalud.py --incluir-calidad` (piloto de 1 factura
+primero).
+
+**Ojo que no se negocia:** la respuesta de CALIDAD la dicta el **área médica**
+(por eso `consolidar` la deja vacía). Este texto es la **postura defensiva
+genérica** —protege y para el reloj, no concede nada—, pero para la conciliación
+formal, sobre todo en HUS531001 y en el omeprazol (CL0701, criterios INVIMA), el
+argumento del especialista pesa mucho más. Si las doctoras pasan su texto, se
+reemplaza la columna `OBSERVACION RTA GLOSA`.
+
+**Queda pendiente:** (1) cambiar el texto de HUS531001 por el del
+oncohematólogo si lo entregan; (2) conseguir las glosas de calidad de HUS531885
+y HUS533202 para armarlas.
+
+### 16-09-2026 (2) — Finalizar las 44 En Pausa que el médico ya respondió
+
+Quedaban las **44 facturas En Pausa** (las de mayor valor, ~$2.500 millones):
+el equipo médico ya había respondido TODAS sus glosas de calidad en el portal,
+y solo faltaba dar **«Terminar Respuesta»** y sacar la evidencia de cada una.
+
+El bot normal no servía para esto: al ver glosas de CALIDAD dejaba la factura
+abierta (`SOLO_CALIDAD` / `OK_CALIDAD_ABIERTA`) en vez de finalizarla. Y forzarlo
+con `--incluir-calidad` tenía un riesgo real: si alguna glosa hubiera quedado
+SIN RESPUESTA, el bot la habría respondido con el texto genérico de tarifas
+sobre una glosa de pertinencia — un error grave, y en las facturas más caras.
+
+**Solución: el modo nuevo `--solo-terminar`.** No responde absolutamente nada:
+abre cada factura y **solo si el portal ya no tiene ninguna glosa SIN RESPUESTA**
+da Terminar y captura la evidencia. Si queda una pendiente, no la cierra a
+medias: la reporta `PENDIENTES` para responderla primero. No necesita `--excel`;
+se le pasa la lista de facturas.
+
+```powershell
+py tools\responder_glosas_coosalud.py --solo-terminar ^
+  --lista "D:\...\44_EN_PAUSA.txt" ^
+  --reporte "D:\...\REPORTE_FINALIZAR_44.csv" ^
+  --evidencias "D:\...\EVIDENCIAS 44"
+```
+
+Como siempre, primero el piloto de una con `--con-cabeza` para ver que solo
+finalice y no toque nada.
+
+### 16-09-2026 — Las 161 pendientes del portal, ya con OBJECIONES y respuesta
+
+El auditor bajó del portal el ZIP de las **161 facturas** que el 15-sep habían
+quedado **sin respuesta** en la Bolsa de COOSALUD (las que no aparecían en
+ningún consolidado viejo). Se comprobó: el paquete son **exactamente esas 161**,
+ni una de más ni de menos, todas en la Bolsa. Rango HUS547282 – HUS558158.
+
+Lo bueno: **la base de DGH de ayer (`DGReport.xlsx`) las cubre a las 161** (van
+en su rango), así que no hubo que descargar nada nuevo. Con eso se corrió todo
+el proceso de siempre:
+
+| | |
+|---|---|
+| Facturas | **161** (un solo lote, no llega a 300) |
+| Glosas | **559** por **$30.021.409** |
+| OBJECIONES (DGH) | **542 renglones**, $27.985.331 objetado |
+| Tipos | 524 TARIFAS + 35 AUTORIZACIÓN — **ninguna de calidad** |
+| Respuestas | **559 a tiempo (RE9901)**, 0 extemporáneas |
+| Sin cruce con DGH | **0** — todo cruzó (más limpio que el lote del 15) |
+| Objeciones capadas | 9 (hoja `VALOR_AJUSTADO`), 2 por copago; bajaron $276.237 |
+| Facturas con copago | 15 (la mayor, HUS552365, $133.100) |
+
+**Dos entregables**, ambos verificados contra la base real:
+- `OBJECIONES COOSALUD 16-09-2026.xlsx` → se sube a **DGH**. `CTNCENCOS` toda
+  vacía, `CROTIPOBJ` todo 0 (administrativa), `SLNSERPRO` en todas las filas.
+- `RESPUESTAS GLOSAS COOSALUD 16-09-2026.xlsx` → se responde en **VCO** con el
+  bot `responder_glosas_coosalud.py`. Sin glosas de calidad, así que cierran
+  completas (no quedan abiertas para el equipo médico).
+
+Como no hay copago que tumbe el cargue ni facturas fuera de la base, este lote
+no tiene el cabo suelto que sí tuvo el del 15 (la HUS550811). Queda el piloto de
+una factura y, si pasa, la corrida de las 161.
+
 ### 15-09-2026 — Llega el lote nuevo de COOSALUD (504 facturas) y se mueve la carpeta del repo
 
 **Ojo con la ruta:** `C:\temp-notas` quedó vacía; el repo ahora vive en

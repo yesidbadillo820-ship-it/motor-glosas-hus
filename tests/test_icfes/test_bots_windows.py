@@ -13,6 +13,7 @@ Dos fallas reales que estas pruebas evitan:
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -94,3 +95,69 @@ def test_el_menu_llama_solo_a_comandos_que_existen():
             llamados.add(resto[0].strip('"'))
     desconocidos = llamados - validos
     assert not desconocidos, f"el menú llama a comandos que no existen: {desconocidos}"
+
+
+# ─── El paréntesis que cierra el bloque antes de tiempo ──────────────────────
+
+
+def _todos_los_bots() -> list[Path]:
+    return sorted(TOOLS.glob("*.cmd")) + sorted(TOOLS.glob("*.bat"))
+
+
+def echos_que_rompen_el_bloque(texto: str) -> list[tuple[int, str]]:
+    """Los `echo` dentro de un bloque `( … )` con un paréntesis sin escapar.
+
+    En CMD, el `)` de «(solo la primera vez)» **cierra el bloque `if`** en el
+    que está, y lo que quede detrás —esos tres puntos— se vuelve un comando
+    suelto. El bot muere apenas arranca con «No se esperaba ... en este
+    momento.», y como CMD lee el bloque entero de una vez, muere aunque el
+    `if` no se cumpla.
+
+    Lo enseñó el 16-09-2026: `UNIR_SOPORTES_ADRES.cmd` se cayó en el PC de
+    cartera justo después de imprimir su encabezado, y el mismo renglón copiado
+    estaba en otros seis bots. Se arregla escribiendo `^(` y `^)`.
+    """
+    malos: list[tuple[int, str]] = []
+    nivel = 0
+    for numero, linea in enumerate(texto.replace("\r\n", "\n").split("\n"), start=1):
+        limpia = linea.strip()
+        if limpia.upper().startswith(("REM ", "::")):
+            continue
+        es_echo = limpia[:4].lower() == "echo" and limpia[4:5] in ("", " ", ".", ":")
+        if es_echo:
+            if nivel > 0 and re.search(r"(?<!\^)[()]", limpia):
+                malos.append((numero, limpia))
+            continue  # un echo nunca abre ni cierra un bloque
+        nivel = max(0, nivel + limpia.count("(") - limpia.count(")"))
+    return malos
+
+
+def test_ningun_bot_cierra_su_bloque_con_un_parentesis_de_texto():
+    malos = []
+    for archivo in _todos_los_bots():
+        texto = archivo.read_bytes().decode("utf-8", errors="replace")
+        for numero, linea in echos_que_rompen_el_bloque(texto):
+            malos.append(f"{archivo.name}:{numero}  {linea}")
+    assert not malos, "paréntesis sin escapar dentro de un bloque:\n" + "\n".join(malos)
+
+
+def test_el_detector_reconoce_el_caso_real():
+    """El renglón exacto que tumbó el bot en el PC de cartera."""
+    roto = (
+        "@echo off\n"
+        'py -c "import pypdf" >nul 2>&1\n'
+        "if errorlevel 1 (\n"
+        "  echo   Instalando pypdf (solo la primera vez)...\n"
+        "  py -m pip install pypdf\n"
+        ")\n"
+    )
+    assert echos_que_rompen_el_bloque(roto) == [
+        (4, "echo   Instalando pypdf (solo la primera vez)...")
+    ]
+    assert not echos_que_rompen_el_bloque(roto.replace("(solo", "^(solo").replace("vez)", "vez^)"))
+
+
+def test_el_detector_deja_pasar_el_parentesis_fuera_de_un_bloque():
+    """Fuera de un bloque el paréntesis es texto y no rompe nada."""
+    bueno = "@echo off\necho   Arrastre la carpeta (o pegue la ruta) y pulse Enter.\n"
+    assert not echos_que_rompen_el_bloque(bueno)

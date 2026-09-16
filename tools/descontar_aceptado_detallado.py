@@ -44,6 +44,7 @@ import glob
 import logging
 import sys
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -55,6 +56,8 @@ from ajustar_detallado_glosas import (  # noqa: E402
     _abrir_libro,
     _celdas_numericas,
     _norm,
+    _norm_desc,
+    hoja_de_la_macro,
     _parse_valor,
     detectar_estructura,
     emparejar,
@@ -115,6 +118,9 @@ class ResultadoFactura:
         return round(self.subtotal_antes - self.subtotal_despues, 2)
 
 
+# Qué tan parecidas tienen que ser dos descripciones para cruzarlas de última.
+UMBRAL_PARECIDO = 0.92
+
 # Lo que el equipo escribe en la columna OBSERVACION cuando NO acepta.
 RESPUESTAS_QUE_NO_ACEPTAN = ("OBJETA", "SUBSANA")
 
@@ -140,7 +146,7 @@ def leer_aceptados(ruta: Path) -> tuple[dict[str, list[FilaGlosa]], dict[str, li
     """
     wb = _abrir_libro(ruta, solo_datos=True, solo_lectura=True)
     try:
-        ws = wb.worksheets[0]
+        ws = hoja_de_la_macro(wb, COL_FACTURA)
         salida: dict[str, list[FilaGlosa]] = {}
         descartes: dict[str, list[str]] = {}
         for n_fila, fila in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
@@ -255,25 +261,90 @@ def _cuentan_por_bloque(items: list) -> list[bool]:
     return cuenta
 
 
+def _procedimiento_informativo(items: list) -> list[bool]:
+    """El modelo contrario: el procedimiento no suma y su desglose sí.
+
+    Hay facturas donde el sistema imprime el CUPS de la cirugía **como dato**,
+    con su tarifa de referencia, y lo que de verdad cobra son los renglones de
+    abajo —cirujano, anestesiólogo, ayudantía, derechos de sala, materiales—.
+    Ahí el que no cuenta es el procedimiento, justo al revés que en el modelo
+    de arriba, y se nota en que su valor no es la suma de lo que trae debajo.
+
+    El caso que lo enseñó es la HUS411830 del paquete 31078: la osteosíntesis
+    ($1.375.600) y la reducción cerrada ($1.045.200) son exactamente los
+    $2.420.800 que le sobran a la suma de los renglones contra el subtotal que
+    trae el archivo, y los honorarios de abajo suman $888.900 que sí están
+    dentro de él.
+    """
+    cuenta = [True] * len(items)
+    i = 0
+    while i < len(items):
+        if not items[i].desglose:
+            i += 1
+            continue
+        if i > 0 and not items[i - 1].desglose:
+            cuenta[i - 1] = False  # el procedimiento de encima es informativo
+        while i < len(items) and items[i].desglose:
+            i += 1
+    return cuenta
+
+
+def _reproduce(items: list, cuenta: list[bool], subtotal: float) -> bool:
+    suma = sum(i.vr_ent for i, c in zip(items, cuenta, strict=True) if c)
+    return abs(round(suma, 2) - subtotal) < 0.01
+
+
 def filas_que_cuentan(items: list, subtotal: float) -> tuple[list[bool], bool]:
     """(qué renglones suman, ¿el modelo cuadra con el subtotal del archivo?)
 
-    La comprobación de cierre del bot: si la suma de los renglones que el
-    modelo da por buenos **no** reproduce el subtotal que trae el archivo, es
-    que esta factura no se entendió. En ese caso solo se dan por seguros los
-    renglones con consecutivo —que siempre suman— y la factura queda marcada
-    para que el auditor la revise: nunca se escribe un subtotal que no se pueda
-    justificar.
+    La comprobación de cierre del bot: el modelo elegido tiene que reproducir
+    el subtotal que trae el archivo. Se prueban los dos que existen —el
+    desglose está dentro del procedimiento, o el procedimiento es informativo y
+    lo que cobra es el desglose— y gana el que dé el número exacto.
 
-    En el paquete 31068 el modelo cuadra en 318 de las 320 facturas.
+    Si ninguno lo da, esta factura no se entendió: solo se dan por seguros los
+    renglones con consecutivo y queda marcada para que el auditor la revise.
+    Nunca se escribe un subtotal que no se pueda justificar.
+
+    En el paquete 31068 el primer modelo cuadra en 318 de las 320 facturas.
     """
     cuenta = _cuentan_por_bloque(items)
-    if (
-        abs(round(sum(i.vr_ent for i, c in zip(items, cuenta, strict=True) if c), 2) - subtotal)
-        < 0.01
-    ):
+    if _reproduce(items, cuenta, subtotal):
         return cuenta, True
+    otro = _procedimiento_informativo(items)
+    if _reproduce(items, otro, subtotal):
+        return otro, True
     return [not i.desglose for i in items], False
+
+
+def padre_que_suma(items: list, cuenta: list[bool], i: int, cuadra: bool = True) -> int | None:
+    """El procedimiento del que cuelga un renglón de desglose, si ese sí suma.
+
+    Cuando el hospital acepta plata de un renglón que no suma —los honorarios
+    del cirujano dentro de una cirugía—, bajarle el valor a ese renglón no basta:
+    esa plata también está dentro del procedimiento que lo tiene encima, que es
+    el que va al subtotal. Si no se le baja también al procedimiento, el
+    detallado le sigue cobrando a la ADRES algo que el hospital ya aceptó.
+
+    Solo se hace cuando el modelo de la factura **reproduce** el subtotal que
+    trae el archivo: ahí se sabe con certeza cuál renglón es el procedimiento y
+    que es el que suma. Si el subtotal no se pudo explicar, no se toca nada de
+    esto y la factura queda con su aviso de revisar a mano: nunca se escribe un
+    total que no se pueda justificar.
+
+    El caso que lo enseñó es la HUS455655 del paquete 31078: $12.900 aceptados
+    repartidos entre cirujano, anestesiólogo, ayudantía, derechos de sala y
+    materiales de dos cirugías, que se le quitaron a los renglones y no bajaban
+    de ninguna parte del total.
+    """
+    if not cuadra or not items[i].desglose or cuenta[i]:
+        return None
+    j = i - 1
+    while j >= 0 and items[j].desglose:
+        j -= 1
+    if j < 0 or not cuenta[j]:
+        return None
+    return j
 
 
 def _agrupar(glosas: list[FilaGlosa]) -> list[ItemReporte]:
@@ -287,6 +358,121 @@ def _agrupar(glosas: list[FilaGlosa]) -> list[ItemReporte]:
             items[clave] = item
         item.filas.append(g)
     return list(items.values())
+
+
+def ya_venia_descontado(item, rep) -> bool:
+    """¿Este renglón ya trae puesto el descuento de lo aceptado?
+
+    Algunos detallados llegan con el trabajo hecho a mano: el gestor ya le bajó
+    al renglón lo que el hospital aceptó. Volver a bajárselo lo dejaría cobrando
+    de menos, y eso es plata del hospital que se pierde sin que nadie lo note.
+
+    Se reconoce por el **valor unitario**: cuando alguien descuenta a mano, le
+    baja el unitario del renglón, y lo que le bajó —por la cantidad del
+    renglón— da exactamente lo aceptado. Si el unitario del detallado sigue
+    siendo la tarifa que la ADRES reclama, el renglón está intacto y se
+    descuenta normal.
+
+    Mirar solo el total no sirve: la HUS413200 trae una sola ampolla de
+    IOBITRIDOL ($103.000) de las dos que la ADRES reclama ($206.000) y acepta
+    una. Ahí "lo que tiene más lo aceptado" también da el reclamado, y el
+    renglón no estaba tocado: hay que descontarlo.
+
+    El caso que lo enseñó es la HUS407676 del paquete 31078, que llegó con la
+    consulta de urgencias en $79.500 —ya sin los $1.900 aceptados— y las dos
+    hemoclasificaciones en cero.
+    """
+    aceptado = round(rep.valor_glosado, 2)
+    cantidad = item.cantidad or 0
+    if aceptado <= 0 or cantidad <= 0 or rep.cant_reclamada <= 0:
+        return False
+    if abs(round(cantidad * item.vr_unit, 2) - round(item.vr_ent, 2)) >= 0.01:
+        # Cantidad por unitario no da el valor del renglón: nadie lo descontó a
+        # mano —quien descuenta deja los tres números cuadrados—, es el sistema
+        # el que imprime un unitario que no corresponde. Se descuenta normal.
+        return False
+    tarifa = rep.valor_reclamado / rep.cant_reclamada
+    if tarifa <= item.vr_unit:
+        return False
+    return abs(round((tarifa - item.vr_unit) * cantidad, 2) - aceptado) < 0.01
+
+
+def _parecido(a: str, b: str) -> float:
+    return SequenceMatcher(None, a, b).ratio()
+
+
+def emparejar_por_parecido(items, pares, huerfanos):
+    """Última oportunidad para lo que solo se diferencia en una letra.
+
+    La descripción de la ADRES y la del hospital son la misma con un error de
+    dedo: `HUMIFICADOR DE BAJO FLUJO` contra `HUMIDIFICADOR DE BAJO FLUJO`. Las
+    rondas por código, descripción y valor no las juntan, y esa plata aceptada
+    se quedaba sin descontar de ninguna parte.
+
+    Solo se acepta cuando el parecido es casi total y la pareja es única de los
+    dos lados, para no cruzar por descarte dos servicios distintos.
+    """
+    libres = [(i, d) for i, d in enumerate(items) if i not in pares]
+    nuevos: dict[int, tuple] = {}
+    quedan = []
+    for rep in huerfanos:
+        objetivo = _norm_desc(rep.descripcion)
+        if not objetivo:
+            quedan.append(rep)
+            continue
+        cand = [
+            (i, d)
+            for i, d in libres
+            if _parecido(_norm_desc(d.nombre), objetivo) >= UMBRAL_PARECIDO
+        ]
+        otros = [
+            r
+            for r in huerfanos
+            if r is not rep and _parecido(_norm_desc(r.descripcion), objetivo) >= UMBRAL_PARECIDO
+        ]
+        if len(cand) == 1 and not otros:
+            i, d = cand[0]
+            nuevos[i] = (rep, "descripcion-parecida")
+            libres = [(k, x) for k, x in libres if k != i]
+        else:
+            quedan.append(rep)
+    return nuevos, quedan
+
+
+def bajar_item(idx, item, nuevo: float) -> None:
+    """Le escribe al renglón su nuevo valor, por cantidad o por unitario.
+
+    Cuando lo aceptado son **unidades enteras** y queda al menos una, se le baja
+    la CANTIDAD y el precio unitario se deja como está. Es lo que de verdad
+    pasó: el hospital deja de cobrar tantas unidades de ese insumo, y el
+    unitario —que es justo lo que la ADRES audita— sigue siendo la tarifa.
+
+    Repartir el descuento en el unitario imprimía tarifas que no existen: en la
+    HUS407819, de 19 Ensure a $13.700 se aceptaron 5, y el detallado salía con
+    "19 x $10.094,74" en vez de "14 x $13.700". Eso se presta para una glosa
+    nueva por tarifa sobre un renglón que estaba bien.
+
+    Si lo aceptado no son unidades enteras, o si el renglón queda en cero, se
+    conserva la cantidad y se recalcula el unitario, como siempre.
+    """
+    quitado = round(item.vr_ent - nuevo, 2)
+    unidades = quitado / item.vr_unit if item.vr_unit else 0.0
+    enteras = bool(item.vr_unit) and abs(unidades - round(unidades)) < 1e-6
+    quedan = item.cantidad - round(unidades) if enteras and item.cantidad else 0
+    if item.celda_vr_ent is not None:
+        idx.escribir(item.celda_vr_ent, nuevo)
+    if enteras and quedan >= 1 and item.celda_cantidad is not None:
+        idx.escribir(item.celda_cantidad, quedan)
+        item.cantidad = quedan
+    elif item.cantidad:
+        unit = round(nuevo / item.cantidad, 2)
+        for celda in idx.celdas(item.fila):
+            if celda is item.celda_vr_ent or celda is item.celda_cantidad:
+                continue
+            if _parse_valor(celda.valor) == item.vr_unit and item.vr_unit:
+                idx.escribir(celda, unit)
+                break
+    item.vr_ent = nuevo
 
 
 def procesar_archivo(
@@ -360,11 +546,25 @@ def procesar_archivo(
 
         reporte = _agrupar(filas_macro)
         pares, huerfanos = emparejar(items, reporte)
+        if huerfanos:
+            extra, huerfanos = emparejar_por_parecido(items, pares, huerfanos)
+            pares.update(extra)
 
-        for i, (rep, criterio) in pares.items():
+        # Lo que se le quita a un renglón de desglose hay que quitárselo también
+        # al procedimiento que lo tiene encima: es el que va al subtotal.
+        en_el_procedimiento: dict[int, float] = {}
+
+        for i, (rep, criterio) in sorted(pares.items()):
             item = items[i]
             aceptado = round(rep.valor_glosado, 2)  # acá vive el ACEPTADO
             if aceptado <= 0:
+                continue
+            if ya_venia_descontado(item, rep):
+                res.sin_cruzar.append(
+                    f"{item.codigo} {item.nombre[:40]}: el detallado ya venía con los "
+                    f"${aceptado:,.0f} aceptados descontados (quedó en ${item.vr_ent:,.0f} "
+                    f"de ${rep.valor_reclamado:,.0f}); no se volvió a descontar"
+                )
                 continue
             nuevo = round(item.vr_ent - aceptado, 2)
             if nuevo < 0:
@@ -388,18 +588,30 @@ def procesar_archivo(
                     causales=rep.causales,
                 )
             )
-            if item.celda_vr_ent is not None:
-                idx.escribir(item.celda_vr_ent, nuevo)
-            # El VR UNIT se recalcula para que cuadre con la cantidad.
-            if item.cantidad:
-                unit = round(nuevo / item.cantidad, 2)
-                for celda in idx.celdas(item.fila):
-                    if celda is item.celda_vr_ent or celda is item.celda_cantidad:
-                        continue
-                    if _parse_valor(celda.valor) == item.vr_unit and item.vr_unit:
-                        idx.escribir(celda, unit)
-                        break
-            item.vr_ent = nuevo
+            padre = padre_que_suma(items, cuenta_fila, i, cuadra)
+            if padre is not None:
+                en_el_procedimiento[padre] = round(
+                    en_el_procedimiento.get(padre, 0.0) + (item.vr_ent - nuevo), 2
+                )
+            bajar_item(idx, item, nuevo)
+
+        for j, plata in sorted(en_el_procedimiento.items()):
+            padre = items[j]
+            nuevo = round(max(0.0, padre.vr_ent - plata), 2)
+            res.items_tocados.append(padre)
+            res.descuentos.append(
+                Descuento(
+                    factura=numero,
+                    codigo=padre.codigo,
+                    nombre=padre.nombre,
+                    vr_ent_antes=padre.vr_ent,
+                    aceptado=round(padre.vr_ent - nuevo, 2),
+                    vr_ent_despues=nuevo,
+                    cruce="reflejo-en-el-procedimiento",
+                    causales="lo aceptado en su desglose (cirujano, anestesia, sala…)",
+                )
+            )
+            bajar_item(idx, padre, nuevo)
 
         for rep in huerfanos:
             res.sin_cruzar.append(
