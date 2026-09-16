@@ -99,6 +99,15 @@ set "DETALLADOS=%DETALLADOS:"=%"
 set "ARGDET="
 if defined DETALLADOS if exist "%DETALLADOS%\" set "ARGDET=--detallados "%DETALLADOS%""
 
+REM --- 4ter) Carpeta de las notas credito -----------------------------
+echo.
+echo   Carpeta con la NOTA CREDITO de cada factura. Es el renglon 4 del
+echo   folio de la FACTURA. Enter para saltarla (si aun no las han sacado).
+set /p "NOTAS=  Notas credito: "
+set "NOTAS=%NOTAS:"=%"
+set "ARGNC="
+if defined NOTAS if exist "%NOTAS%\" set "ARGNC=--notas "%NOTAS%""
+
 echo.
 echo   (Opcional) Excel con las facturas a trabajar. Enter para todas.
 set /p "LISTA=  Lista: "
@@ -113,7 +122,7 @@ echo.
 echo ------------------------------------------------------------
 echo   PASO 1 de 2 - SIMULACION (no se arma nada todavia)
 echo ------------------------------------------------------------
-%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGRTA% %ARGDET% %ARGLISTA% --convertir-detallado --reporte-csv "%REPORTE%"
+%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGRTA% %ARGDET% %ARGNC% %ARGLISTA% --convertir-detallado --reporte-csv "%REPORTE%"
 if errorlevel 1 (
   echo.
   pause
@@ -139,7 +148,7 @@ if /i not "%SEGURO%"=="SI" (
   exit /b 0
 )
 
-%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGRTA% %ARGDET% %ARGLISTA% --convertir-detallado --aplicar --reporte-csv "%REPORTE%"
+%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGRTA% %ARGDET% %ARGNC% %ARGLISTA% --convertir-detallado --aplicar --reporte-csv "%REPORTE%"
 echo.
 echo   Cada factura quedo con sus dos folios:
 echo     ^<NIT^>_^<FACTURA^>_EPICRIS.pdf   y   ^<NIT^>_^<FACTURA^>_FACTURA.pdf
