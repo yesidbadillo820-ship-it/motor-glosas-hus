@@ -1,5 +1,29 @@
 # Registro de cambios
 
+## Sesión 16-sep-2026 (noche) — El folio de la factura del ADRES 31078
+
+**Los 96 folios del paquete.** CAROLINA (25 facturas: 759 páginas de folio
+clínico + 320 del folio de la factura) y OSCAR (23: 316 + 233). El folio de la
+factura sale en el orden del área —factura · detallado sin lo aceptado ·
+representación gráfica · nota crédito—; como la representación gráfica ya viene
+dentro del PDF del XML, el bot parte ese PDF y mete el detallado en la mitad en
+vez de pegar una segunda.
+
+**`indice_facturas()` ya no entrega un folio como si fuera la factura.** El
+folio se llama igual que la factura del XML (`<NIT>_<FACTURA>_FACTURA.pdf`), y
+el área entrega el paquete dejando los folios en esa misma carpeta, encima de
+la original. En la corrida siguiente el bot se llevaría el folio: quedaría un
+folio DENTRO de otro, con la carátula vieja en la mitad. `copiar_facturas()`
+ahora mira la firma que el bot le deja adentro a lo que escribe
+(`es_folio_nuestro()`), y si el PDF es suyo no lo copia, no arma el folio de esa
+factura y avisa con el estado `ES UN FOLIO, NO LA FACTURA ORIGINAL` y la ruta
+que hay que corregir. La factura que ya esté en la carpeta del gestor sigue
+mandando sobre la del XML, así que volver a correr el bot sobre lo ya armado
+—cuando lleguen las notas crédito que faltan— no cambia nada.
+
+`tests/test_tools/test_unir_soportes_adres.py`: de 236 a **239 pruebas**.
+
+
 ## Sesión 16-sep-2026 (tarde) — Los folios de soportes del ADRES 31078
 
 Tres defectos salieron armando los folios de CAROLINA, los tres con prueba.
