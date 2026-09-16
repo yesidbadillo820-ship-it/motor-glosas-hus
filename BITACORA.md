@@ -906,6 +906,39 @@ todo en verde, sin cambios en los otros lotes.
 
 La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
 pantalla usa este mismo bot.
+### 16-09-2026 — Las 161 pendientes del portal, ya con OBJECIONES y respuesta
+
+El auditor bajó del portal el ZIP de las **161 facturas** que el 15-sep habían
+quedado **sin respuesta** en la Bolsa de COOSALUD (las que no aparecían en
+ningún consolidado viejo). Se comprobó: el paquete son **exactamente esas 161**,
+ni una de más ni de menos, todas en la Bolsa. Rango HUS547282 – HUS558158.
+
+Lo bueno: **la base de DGH de ayer (`DGReport.xlsx`) las cubre a las 161** (van
+en su rango), así que no hubo que descargar nada nuevo. Con eso se corrió todo
+el proceso de siempre:
+
+| | |
+|---|---|
+| Facturas | **161** (un solo lote, no llega a 300) |
+| Glosas | **559** por **$30.021.409** |
+| OBJECIONES (DGH) | **542 renglones**, $27.985.331 objetado |
+| Tipos | 524 TARIFAS + 35 AUTORIZACIÓN — **ninguna de calidad** |
+| Respuestas | **559 a tiempo (RE9901)**, 0 extemporáneas |
+| Sin cruce con DGH | **0** — todo cruzó (más limpio que el lote del 15) |
+| Objeciones capadas | 9 (hoja `VALOR_AJUSTADO`), 2 por copago; bajaron $276.237 |
+| Facturas con copago | 15 (la mayor, HUS552365, $133.100) |
+
+**Dos entregables**, ambos verificados contra la base real:
+- `OBJECIONES COOSALUD 16-09-2026.xlsx` → se sube a **DGH**. `CTNCENCOS` toda
+  vacía, `CROTIPOBJ` todo 0 (administrativa), `SLNSERPRO` en todas las filas.
+- `RESPUESTAS GLOSAS COOSALUD 16-09-2026.xlsx` → se responde en **VCO** con el
+  bot `responder_glosas_coosalud.py`. Sin glosas de calidad, así que cierran
+  completas (no quedan abiertas para el equipo médico).
+
+Como no hay copago que tumbe el cargue ni facturas fuera de la base, este lote
+no tiene el cabo suelto que sí tuvo el del 15 (la HUS550811). Queda el piloto de
+una factura y, si pasa, la corrida de las 161.
+
 ### 15-09-2026 — Llega el lote nuevo de COOSALUD (504 facturas) y se mueve la carpeta del repo
 
 **Ojo con la ruta:** `C:\temp-notas` quedó vacía; el repo ahora vive en
