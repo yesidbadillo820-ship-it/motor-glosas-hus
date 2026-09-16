@@ -76,6 +76,18 @@ set "FACTURAS=%FACTURAS:"=%"
 set "ARGFAC="
 if defined FACTURAS if exist "%FACTURAS%\" set "ARGFAC=--carpeta-facturas "%FACTURAS%""
 
+REM --- 4bis) Carpeta de los detallados ya descontados ------------------
+echo.
+echo   Carpeta con el detallado de cada factura, en PDF (renglon 2 del
+echo   folio de la FACTURA). Es la que deja DETALLADOS SIN ACEPTADO Y PDF.cmd,
+echo   ya sin la plata que el hospital acepto.
+echo   Enter para saltarla (si el detallado ya esta en la carpeta de cada
+echo   factura, o viene pegado dentro del PDF de la factura).
+set /p "DETALLADOS=  Detallados: "
+set "DETALLADOS=%DETALLADOS:"=%"
+set "ARGDET="
+if defined DETALLADOS if exist "%DETALLADOS%\" set "ARGDET=--detallados "%DETALLADOS%""
+
 echo.
 echo   (Opcional) Excel con las facturas a trabajar. Enter para todas.
 set /p "LISTA=  Lista: "
@@ -90,7 +102,7 @@ echo.
 echo ------------------------------------------------------------
 echo   PASO 1 de 2 - SIMULACION (no se arma nada todavia)
 echo ------------------------------------------------------------
-%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGLISTA% --convertir-detallado --reporte-csv "%REPORTE%"
+%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGDET% %ARGLISTA% --convertir-detallado --reporte-csv "%REPORTE%"
 if errorlevel 1 (
   echo.
   pause
@@ -116,7 +128,7 @@ if /i not "%SEGURO%"=="SI" (
   exit /b 0
 )
 
-%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGLISTA% --convertir-detallado --aplicar --reporte-csv "%REPORTE%"
+%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGDET% %ARGLISTA% --convertir-detallado --aplicar --reporte-csv "%REPORTE%"
 echo.
 echo   Cada factura quedo con sus dos folios:
 echo     ^<NIT^>_^<FACTURA^>_EPICRIS.pdf   y   ^<NIT^>_^<FACTURA^>_FACTURA.pdf

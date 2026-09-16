@@ -1651,6 +1651,8 @@ ESTADO_COPIADA = "COPIADA"
 ESTADO_SE_COPIARIA = "SE COPIARIA"
 ESTADO_YA_ESTABA = "YA ESTABA"
 ESTADO_SIN_FACTURA = "NO ESTA LA FACTURA"
+ESTADO_SIN_DETALLADO = "NO ESTA EL DETALLADO"
+ESTADO_YA_LO_TRAE = "LA FACTURA YA LO TRAE ADENTRO"
 
 
 @dataclass
@@ -1703,6 +1705,65 @@ def copiar_facturas(
             fac.prefijo = nit
             fac.destino_epicris = fac.carpeta / nombre_folio(nit, fac.factura, SUFIJO_EPICRIS)
             fac.destino_factura = fac.carpeta / nombre_folio(nit, fac.factura, SUFIJO_FACTURA)
+        copias.append(
+            Copia(fac.factura, origen, destino, ESTADO_COPIADA if aplicar else ESTADO_SE_COPIARIA)
+        )
+    return copias
+
+
+def copiar_detallados(
+    plan: list[Factura], indice: dict[str, Path], aplicar: bool = False
+) -> list[Copia]:
+    """Trae a cada carpeta el detallado de su factura, como con el PDF del XML.
+
+    El detallado es el renglón 2 del folio de la FACTURA, pero no vive en la
+    carpeta del gestor: sale aparte, de `descontar_aceptado_detallado.py`, ya
+    sin la plata que el hospital aceptó. Antes había que copiarlo a mano a las
+    setenta y seis carpetas antes de armar los folios.
+
+    Se llama después de `revisar_facturas()` a propósito: si el PDF de la
+    factura ya trae el detallado pegado adentro, no se le agrega otro —el folio
+    subiría al ADRES con el detallado dos veces—.
+
+    El PDF se copia **con la palabra DETALLADO en el nombre**. Los detallados
+    salen llamándose solo `HUS405985.pdf`, y con ese nombre el bot no sabría
+    que son el detallado: se irían a OTROS del folio clínico.
+
+    Las mismas dos reglas de la factura: no se pisa nada de lo que ya esté en la
+    carpeta, y un archivo bloqueado o el share caído se salta esa factura sin
+    tumbar las demás.
+    """
+    copias: list[Copia] = []
+    for fac in plan:
+        if any(s.grupo.clave == "DETALLADO" for s in fac.soportes_factura) or fac.detallados:
+            copias.append(Copia(fac.factura, None, None, ESTADO_YA_ESTABA))
+            continue
+        if "DETALLADO" in fac.trae_la_factura:
+            copias.append(Copia(fac.factura, None, None, ESTADO_YA_LO_TRAE))
+            continue
+        origen = indice.get(fac.factura)
+        if origen is None:
+            copias.append(Copia(fac.factura, None, None, ESTADO_SIN_DETALLADO))
+            continue
+        es_pdf = origen.suffix.lower() == ".pdf"
+        destino = fac.carpeta / (nombre_detallado_pdf(origen).name if es_pdf else origen.name)
+        if destino.exists():
+            copias.append(Copia(fac.factura, origen, destino, ESTADO_NO_PISA))
+            continue
+        if aplicar:
+            try:
+                shutil.copy2(origen, destino)
+            except OSError as e:
+                logger.warning("  %s: no pude copiar el detallado (%s)", fac.factura, e)
+                fac.omitidos.append(f"no pude copiar el detallado: {e}")
+                copias.append(Copia(fac.factura, origen, destino, ESTADO_ERROR))
+                continue
+        if es_pdf:
+            _sumar_al_folio(fac, destino, GRUPO_DETALLADO)
+        else:
+            # En Excel no entra al folio: queda anotado para --convertir-detallado.
+            fac.detallados.append(destino)
+            fac.detallados_sin_pdf.append(destino)
         copias.append(
             Copia(fac.factura, origen, destino, ESTADO_COPIADA if aplicar else ESTADO_SE_COPIARIA)
         )
@@ -2137,6 +2198,7 @@ def _resumen_folios(
     copias: list[Copia],
     conversiones: list[tuple[str, Path, str]],
     aplicar: bool,
+    copias_detallado: list[Copia] | None = None,
 ) -> None:
     """Lo que quedó (o quedaría) en cada carpeta: los dos folios de la factura."""
     verbo = "Se armaron" if aplicar else "Se armarían"
@@ -2172,6 +2234,18 @@ def _resumen_folios(
             logger.info(
                 "   Sin PDF de factura (%d): %s", len(sin_factura), ", ".join(sin_factura[:12])
             )
+
+    if copias_detallado:
+        cuenta = {}
+        for c in copias_detallado:
+            cuenta[c.estado] = cuenta.get(c.estado, 0) + 1
+        logger.info(
+            "\nDetallado traído de su carpeta: %s",
+            ", ".join(f"{n} {estado}" for estado, n in sorted(cuenta.items())),
+        )
+        sin_det = [c.factura for c in copias_detallado if c.estado == ESTADO_SIN_DETALLADO]
+        if sin_det:
+            logger.info("   Sin detallado (%d): %s", len(sin_det), ", ".join(sin_det[:12]))
 
     if conversiones:
         logger.info("\nDetallados que estaban en Excel (%d):", len(conversiones))
@@ -2494,6 +2568,7 @@ def main(argv: list[str] | None = None) -> int:
                 ", ".join(sueltas),
             )
     copias: list[Copia] = []
+    copias_detallado: list[Copia] = []
     conversiones: list[tuple[str, Path, str]] = []
     nits: set[str] = set()
     if args.folio:
@@ -2511,6 +2586,13 @@ def main(argv: list[str] | None = None) -> int:
             copias = copiar_facturas(plan, indice, args.aplicar)
         # Antes de agregarle nada, mirar qué trae la factura pegado adentro.
         revisar_facturas(plan, indice)
+        if args.detallados:
+            if not args.detallados.is_dir():
+                logger.error("No existe la carpeta de detallados: %s", args.detallados)
+                return 1
+            copias_detallado = copiar_detallados(
+                plan, _indice_detallados(args.detallados), args.aplicar
+            )
         if args.convertir_detallado:
             conversiones = convertir_detallados(plan, args.aplicar)
         aplicar_folios(plan, args.aplicar, args.prefijo, not args.sin_caratula)
@@ -2573,7 +2655,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     if args.folio:
-        _resumen_folios(plan, copias, conversiones, args.aplicar)
+        _resumen_folios(plan, copias, conversiones, args.aplicar, copias_detallado)
     else:
         if args.renombrar:
             verbo = "Se renombraron" if args.aplicar else "Se renombrarían"

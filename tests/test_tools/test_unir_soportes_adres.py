@@ -2250,3 +2250,155 @@ def test_el_comando_trae_los_xml(tmp_path):
     )
 
     assert (gi / "680010079201_HUS403233_FACTURA.xml").exists()
+
+
+# ─── El detallado que se trae de su propia carpeta ───────────────────────────
+#
+# El detallado es el renglón 2 del folio de la FACTURA, pero no vive en la
+# carpeta del gestor: sale de `descontar_aceptado_detallado.py`, ya sin la plata
+# que el hospital aceptó. Antes había que copiarlo a mano a las 76 carpetas.
+
+
+def test_el_detallado_se_trae_a_la_carpeta_y_entra_al_folio(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "HC.pdf")
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert [(c.factura, c.estado) for c in copias] == [("HUS405985", org.ESTADO_COPIADA)]
+    # Se copia CON la palabra DETALLADO: si no, el bot no sabría qué es y en la
+    # corrida siguiente se iría a OTROS del folio clínico.
+    assert (raiz / "HUS405985" / "HUS405985 DETALLADO.pdf").exists()
+
+    org.aplicar_folios(plan, aplicar=True)
+    folio = raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6  # 4 de factura + 2 del detallado
+    assert (raiz / "HUS405985" / "2 DETALLADO.pdf").exists()
+
+
+def test_el_detallado_va_de_segundo_detras_de_la_factura(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    _pdf(raiz / "HUS405985" / "REPRESENTACION GRAFICA.pdf", paginas=3)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA", "DETALLADO", "DIAN"]
+
+
+def test_no_se_trae_el_detallado_si_la_factura_ya_lo_trae_adentro(tmp_path):
+    """El caso de la HUS311736: el PDF del XML ya es el folio completo."""
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "680010079201_HUS311736_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS311736.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    plan[0].trae_la_factura = {"FACTURA": (1, 2), "DETALLADO": (3, 4)}
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_LO_TRAE
+    assert not (raiz / "HUS311736" / "HUS311736 DETALLADO.pdf").exists()
+
+
+def test_no_se_trae_el_detallado_si_la_carpeta_ya_tiene_uno(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "DETALLADO.pdf", paginas=9)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_ESTABA
+    assert len(pypdf.PdfReader(str(raiz / "HUS405985" / "DETALLADO.pdf")).pages) == 9
+
+
+def test_el_detallado_que_no_esta_se_avisa_y_no_se_inventa(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS999" / "HC.pdf")
+    det = tmp_path / "DET"
+    det.mkdir()
+    plan = org.planificar(raiz)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert copias[0].estado == org.ESTADO_SIN_DETALLADO
+
+
+def test_copiar_detallados_sin_aplicar_no_copia_pero_muestra_el_folio(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=False)
+    assert copias[0].estado == org.ESTADO_SE_COPIARIA
+    assert not (raiz / "HUS405985" / "HUS405985 DETALLADO.pdf").exists()
+    # La simulación igual muestra el folio como va a quedar de verdad.
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA", "DETALLADO"]
+
+
+def test_el_detallado_en_excel_queda_para_convertir(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    det.mkdir()
+    (det / "HUS405985.xlsx").write_bytes(b"no es un pdf")
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert (raiz / "HUS405985" / "HUS405985.xlsx").exists()
+    assert plan[0].detallados_sin_pdf == [raiz / "HUS405985" / "HUS405985.xlsx"]
+    # En Excel NO entra al folio: al folio solo entran PDF.
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA"]
+
+
+def test_dos_corridas_dejan_el_mismo_folio_de_factura(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    for _ in range(2):
+        plan = org.planificar(raiz)
+        org.revisar_facturas(plan)
+        org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+        org.aplicar_folios(plan, aplicar=True)
+    folio = raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_con_detallados_de_punta_a_punta(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "HC.pdf")
+    xml = tmp_path / "XML"
+    _pdf(xml / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    assert (
+        org.main(
+            [
+                "--folio",
+                "--carpeta",
+                str(raiz),
+                "--carpeta-facturas",
+                str(xml),
+                "--detallados",
+                str(det),
+                "--aplicar",
+            ]
+        )
+        == 0
+    )
+    folio = raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_avisa_si_la_carpeta_de_detallados_no_existe(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "HC.pdf")
+    assert (
+        org.main(["--folio", "--carpeta", str(raiz), "--detallados", str(tmp_path / "no_existe")])
+        == 1
+    )
