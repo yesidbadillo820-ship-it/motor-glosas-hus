@@ -8990,6 +8990,27 @@ def _fecha_del_formulario(data):
     return getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
 
 
+def _regimen_tarifario_aplicado(tarifa_propia: str) -> str:
+    """Bajo qué tarifa se facturó, dicho una sola vez y sin mezclar regímenes."""
+    if tarifa_propia:
+        return (
+            "LA FACTURACIÓN SE REALIZÓ CONFORME AL MANUAL DE TARIFAS PROPIAS DE "
+            "LA ESE HOSPITAL UNIVERSITARIO DE SANTANDER. "
+        )
+    return "LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA. "
+
+
+def _frase_de_la_tarifa_institucional(texto: str) -> str:
+    """Envoltorio tolerante: si el catálogo falla, el escrito sigue saliendo."""
+    try:
+        from app.services.tarifas_oficiales import frase_de_la_tarifa_institucional
+
+        return frase_de_la_tarifa_institucional(texto or "")
+    except Exception as _e:  # pragma: no cover - el catálogo no debe tumbar nada
+        logger.debug(f"[TARIFA-PROPIA] no se pudo nombrar: {_e}")
+        return ""
+
+
 def _frase_uvb_segun_fecha(fecha_hecho) -> str:
     """La frase del Manual SOAT/UVB de la plantilla fija, honesta con la fecha.
 
@@ -9055,6 +9076,15 @@ def generar_texto_injustificada(
     """
     entidad = _nombre_entidad_para_texto(eps, texto_contextual=texto_contextual)
     codigo_str = codigo if codigo else "DE TARIFAS"
+    # 16-09-2026 — de esto depende CÓMO se argumenta, no sólo qué se agrega.
+    # Decir «se facturó a SOAT pleno» y al mismo tiempo exhibir la tarifa propia
+    # del HUS es mezclar dos regímenes distintos, y el auditor de la EPS ya
+    # ratificó nueve renglones del acta de septiembre por exactamente eso:
+    # «LOS CODIGOS FACTURADOS POR LA IPS PERTENECEN A TARIFA PROPIA POR LO CUAL
+    # NO SE PUEDEN RECONOCER YA QUE DICHOS SERVICIOS TIENE COD SOAT». Si el
+    # código está en el manual del HUS, el argumento es la tarifa institucional;
+    # si no está, es el SOAT supletorio. Nunca los dos.
+    _tarifa_propia = _frase_de_la_tarifa_institucional(texto_contextual)
     valor_str = (
         valor
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
@@ -9076,11 +9106,19 @@ def generar_texto_injustificada(
         f"OBJETADO DE {valor_str}. "
         f"LA OBJECIÓN NO SE AJUSTA AL MARCO CONTRACTUAL NI NORMATIVO POR LAS "
         f"SIGUIENTES RAZONES: EN PRIMER LUGAR, NO EXISTE CONTRATO PACTADO ENTRE "
-        f"LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA A LA DEL MANUAL "
-        f"SOAT, POR LO QUE LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA. "
+        f"LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA. "
+        f"{_regimen_tarifario_aplicado(_tarifa_propia)}"
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "
+        # 16-09-2026 — LA TARIFA VA ANTES QUE LAS NORMAS. Del acta de
+        # conciliación del 2-3 de septiembre: 146 renglones objetados, CERO
+        # levantados, y el motivo más repetido del auditor de la EPS es «NO SE
+        # ANEXA TARIFA INSTITUCIONAL». Pide el documento, no el fundamento. Si
+        # el catálogo del HUS tiene el código, acá va con su resolución; si no
+        # lo tiene, no se escribe nada y el freno de «sin una sola cifra»
+        # bloquea el dictamen, que es lo correcto: sin la tarifa se pierde.
+        f"{_tarifa_propia}"
         f"{_frase_uvb_segun_fecha(fecha_hecho)} Y "
         f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE "
         f"CONTRATO. POR SU PARTE, EL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO "
