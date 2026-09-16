@@ -6,7 +6,65 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 15-09-2026
+**Última actualización:** 16-09-2026
+
+---
+
+### ADRES 31078: el detallado de cada factura, ya sin lo que se aceptó (16-09)
+
+Yesid mandó el Excel de respuesta del **16-09** y las **76 facturas detalladas**
+del paquete 31078, con un encargo: quitarle a cada factura la plata que el
+hospital ya **aceptó**, para que el detallado muestre solo lo que se sigue
+reclamando, y dejar además un **PDF por factura**.
+
+**Se entregó:** 76 Excel ajustados, 76 PDF y el cuadre factura por factura. El
+detallado de las 76 pasó de **$343.646.447 a $316.867.471**: se le quitaron
+**$26.778.976**.
+
+**Los $27.353.361 que la macro acepta quedaron explicados al peso:**
+
+| | |
+|---|---|
+| Se descontó del detallado | **$26.778.976** |
+| Facturas que la macro acepta pero **no tienen detallado** en el paquete (5) | $499.595 |
+| Renglones que **ya venían descontados** a mano por el gestor | $74.790 |
+
+Las cinco facturas sin detallado son **HUS412986** ($358.595), **HUS411859**
+($113.000), **HUS413289** ($13.900), **HUS413604** ($8.300) y **HUS410260**
+($5.800): hay que sacar el detallado de esas cinco y volver a correr el bot para
+que esa plata también salga.
+
+**Lo que se le arregló al bot (`descontar_aceptado_detallado.py`):**
+
+1. **No encontraba la macro.** El Excel que hoy exporta el motor trae primero las
+   hojas de lectura (CÓMO LEER, RESUMEN, POR GESTOR…) y el detalle queda de
+   última, en Hoja1. El bot leía la primera hoja a ciegas y contestaba, tan
+   tranquilo, que no había nada que descontar. Ahora busca la hoja con facturas.
+2. **La plata del desglose de una cirugía no bajaba de ninguna parte.** Cuando el
+   hospital acepta plata de los honorarios del cirujano, esa plata está dentro
+   del procedimiento, que es el que va al subtotal. Antes bajaba el renglón de
+   los honorarios y el total se quedaba quieto: el detallado le seguía cobrando
+   a la ADRES algo ya aceptado. Eran **$12.900 en la HUS455655**.
+3. **Había un segundo modelo de factura que el bot no conocía**: el que imprime
+   el CUPS de la cirugía como dato y cobra los renglones de abajo. Eran **$105.400
+   en la HUS411830**. Ahora prueba los dos modelos y se queda con el que
+   reproduce exacto el subtotal del archivo.
+4. **Descontaba dos veces lo que el gestor ya había descontado a mano.** Llegaron
+   así la HUS407676, la HUS409911 y un renglón de la HUS410035. Ahora lo reconoce
+   por el valor unitario y lo avisa en vez de repetirlo.
+5. **Imprimía tarifas que no existen.** De 19 Ensure a $13.700 se aceptaron 5, y
+   el detallado salía «19 x $10.094,74» en vez de «14 x $13.700» — invitando a
+   una glosa nueva por tarifa. Ahora baja la cantidad y deja la tarifa quieta.
+6. **Una letra perdía la plata.** `HUMIFICADOR` (ADRES) contra `HUMIDIFICADOR`
+   (hospital) es el mismo insumo; eran **$13.200 en la HUS407819**.
+
+**Bot de doble clic nuevo:** `tools\DETALLADOS SIN ACEPTADO Y PDF.cmd` — pide la
+carpeta con un Excel por factura y el Excel del motor, y deja al lado los Excel
+ajustados, los PDF y la bitácora. Sesión normal, sin permisos de administrador.
+
+**Ojo con esto antes de radicar:** filtre la bitácora por **CUADRA = NO**. Ahí
+salen las facturas donde lo descontado no coincide con la macro, que son las dos
+situaciones de arriba (sin detallado, o ya descontadas a mano).
 
 ---
 
