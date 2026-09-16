@@ -9010,6 +9010,38 @@ def _fecha_del_formulario(data):
     return getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
 
 
+def _hay_tarifa_pactada_para(eps: str, texto: str) -> bool:
+    """¿El catálogo de tarifas del contrato tiene alguno de los códigos del texto?
+
+    Devuelve False cuando no se puede comprobar: sin el dato no se afirma que el
+    servicio esté pactado. Es la diferencia entre un argumento que se sostiene y
+    una afirmación que la entidad tumba mostrando su propio anexo.
+    """
+    if not eps or not texto:
+        return False
+    try:
+        from app.database import SessionLocal
+        from app.models.db import TarifaContratadaRecord as _T
+        from app.services.tarifas_oficiales import _RE_CANDIDATOS_A_CUPS
+
+        codigos = list(dict.fromkeys(_RE_CANDIDATOS_A_CUPS.findall(str(texto).upper())))[:6]
+        if not codigos:
+            return False
+        db = SessionLocal()
+        try:
+            return (
+                db.query(_T.id)
+                .filter(_T.eps.ilike(f"%{eps.strip()[:40]}%"))
+                .filter((_T.codigo_cups.in_(codigos)) | (_T.codigo_ips.in_(codigos)))
+                .first()
+                is not None
+            )
+        finally:
+            db.close()
+    except Exception:  # sin catálogo no se afirma nada
+        return False
+
+
 def _hay_contrato_en_la_malla(eps: str) -> bool:
     """¿La malla tiene ALGÚN contrato de este pagador, con fecha o sin ella?
 
@@ -9051,7 +9083,11 @@ def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
     )
 
 
-def _regimen_tarifario_aplicado(tarifa_propia: str, hay_contrato_vigente: bool = False) -> str:
+def _regimen_tarifario_aplicado(
+    tarifa_propia: str,
+    hay_contrato_vigente: bool = False,
+    tarifa_pactada_del_servicio: bool = False,
+) -> str:
     """Bajo qué tarifa se facturó, dicho una sola vez y sin mezclar regímenes.
 
     16-09-2026 — NUNCA «SOAT PLENO» CON CONTRATO VIVO. Si hay contrato vigente y
@@ -9060,7 +9096,24 @@ def _regimen_tarifario_aplicado(tarifa_propia: str, hay_contrato_vigente: bool =
     «SOAT pleno» ES la glosa. La entidad sólo tiene que leerlo y ratificar.
     """
     if hay_contrato_vigente:
-        return "LA FACTURACIÓN SE REALIZÓ CONFORME A LA TARIFA PACTADA EN ESE CONTRATO. "
+        # 16-09-2026 — TRES SITUACIONES, NO DOS. Del anexo tarifario de COOSALUD
+        # que entregó el auditor: de los 4.073 renglones de tarifa del cargue,
+        # sólo 344 tienen su código en el Anexo 1. Los otros 3.729
+        # ($167.002.427) son servicios que el contrato NO tarifa — consulta de
+        # urgencias 890701 y 890750, colonoscopia 452305, derechos de sala…
+        #
+        # Para esos, decir «se facturó conforme a la tarifa pactada» sería
+        # falso: no hay tarifa pactada para ellos. Y decir «no existe contrato»
+        # también, porque el contrato existe. Lo cierto —y lo que sostiene el
+        # cobro— es que el contrato no cubre ESE servicio, y para lo no pactado
+        # rige el manual supletorio.
+        if tarifa_pactada_del_servicio:
+            return "LA FACTURACIÓN SE REALIZÓ CONFORME A LA TARIFA PACTADA EN ESE CONTRATO. "
+        return (
+            "AHORA BIEN, EL ANEXO TARIFARIO DE ESE CONTRATO NO CONTEMPLA UNA "
+            "TARIFA PACTADA PARA EL SERVICIO OBJETADO, POR LO QUE FRENTE A ÉL "
+            "RIGE SUPLETORIAMENTE EL MANUAL TARIFARIO. "
+        )
     if tarifa_propia:
         return (
             "LA FACTURACIÓN SE REALIZÓ CONFORME AL MANUAL DE TARIFAS PROPIAS DE "
@@ -9159,6 +9212,8 @@ def generar_texto_injustificada(
     # «SOAT pleno» podría ser la confesión de la glosa, y decir «la tarifa
     # pactada» podría ser falso si el servicio quedó fuera del plazo.
     _sin_regimen = fecha_hecho is None and _hay_contrato_en_la_malla(eps)
+    # ¿El contrato tarifa ESTE servicio? Sin el dato no se afirma que sí.
+    _hay_pactada = _hay_tarifa_pactada_para(eps, texto_contextual)
     valor_str = (
         valor
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
@@ -9180,7 +9235,7 @@ def generar_texto_injustificada(
         f"OBJETADO DE {valor_str}. "
         f"LA OBJECIÓN NO SE AJUSTA AL MARCO CONTRACTUAL NI NORMATIVO POR LAS "
         f"SIGUIENTES RAZONES: EN PRIMER LUGAR, {_premisa_del_contrato(eps, fecha_hecho)}"
-        f"{'' if _sin_regimen else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo)}"
+        f"{'' if _sin_regimen else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo, _hay_pactada)}"
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "

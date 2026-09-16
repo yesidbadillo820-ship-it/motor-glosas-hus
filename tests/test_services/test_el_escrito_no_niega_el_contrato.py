@@ -73,8 +73,26 @@ class TestElEscritoNoConfiesaLaGlosa:
         """COOSALUD pactó SOAT −15 %: decir «SOAT pleno» ES el mayor valor."""
         assert "SOAT PLENA" not in _texto("COOSALUD")
 
-    def test_y_dice_que_facturo_a_la_tarifa_pactada(self):
-        assert "CONFORME A LA TARIFA PACTADA EN ESE CONTRATO" in _texto("COOSALUD")
+    def test_y_reconoce_el_contrato_por_su_numero(self):
+        assert "68001C00060340-24" in _texto("COOSALUD")
+
+    def test_sin_el_anexo_tarifario_no_afirma_que_el_servicio_este_pactado(self):
+        """16-09-2026, tarde — esta prueba pedía «CONFORME A LA TARIFA PACTADA».
+
+        Con el anexo de COOSALUD en la mano se vio que eso tampoco se puede
+        afirmar a ciegas: de los 4.073 renglones de tarifa del cargue, sólo 344
+        tienen su código en el Anexo 1. Para los otros 3.729 ($167.002.427) no
+        hay tarifa pactada, y decir que sí la hay es una afirmación que la
+        entidad tumba mostrando su propio anexo.
+
+        Mientras el catálogo no esté cargado, el escrito dice la tercera cosa,
+        que es cierta en los dos casos: el contrato existe, no tarifa ese
+        servicio, y para lo no pactado rige el manual supletorio.
+        """
+        t = _texto("COOSALUD")
+        assert "NO CONTEMPLA UNA TARIFA PACTADA PARA EL SERVICIO OBJETADO" in t
+        assert "NO EXISTE CONTRATO" not in t
+        assert "SOAT PLENA" not in t
 
     def test_sin_pacto_vigente_el_soat_pleno_si_es_correcto(self):
         """Sin tarifa pactada rige el manual supletorio: ahí sí se dice."""
