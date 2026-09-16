@@ -41,7 +41,7 @@ if not exist "%BASE%descontar_aceptado_detallado.py" (
 
 %PYEXE% -c "import openpyxl" >nul 2>&1
 if errorlevel 1 (
-  echo   Instalando openpyxl (solo la primera vez)...
+  echo   Instalando openpyxl ^(solo la primera vez^)...
   %PYEXE% -m pip install --quiet openpyxl
 )
 
