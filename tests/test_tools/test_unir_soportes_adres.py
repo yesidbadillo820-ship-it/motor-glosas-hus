@@ -2402,3 +2402,116 @@ def test_main_avisa_si_la_carpeta_de_detallados_no_existe(tmp_path):
         org.main(["--folio", "--carpeta", str(raiz), "--detallados", str(tmp_path / "no_existe")])
         == 1
     )
+
+
+# ─── La respuesta a glosa, que también se trae de su carpeta ─────────────────
+#
+# Es el renglón 1 del folio clínico y el documento más importante: lo que el
+# hospital le contesta a la ADRES. Sale de `respuestas_adres_por_factura.py`
+# como `RTA_ADRES_<FACTURA>.pdf` y era el único que había que copiar a mano.
+
+
+def test_la_respuesta_a_glosa_se_trae_y_queda_de_primera(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf", paginas=3)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert [(c.factura, c.estado) for c in copias] == [("HUS406048", org.ESTADO_COPIADA)]
+    assert [s.grupo.clave for s in plan[0].soportes] == ["RESPUESTA", "HISTORIA"]
+
+    org.aplicar_folios(plan, aplicar=True, prefijo="680010079201")
+    folio = raiz / "HUS406048" / "680010079201_HUS406048_EPICRIS.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6  # carátula + 2 + 3
+    assert (raiz / "HUS406048" / "1 RESPUESTA A GLOSA.pdf").exists()
+
+
+def test_no_se_trae_la_respuesta_si_la_carpeta_ya_tiene_una(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "RESPUESTA A GLOSA.pdf", paginas=9)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_ESTABA
+    assert not (raiz / "HUS406048" / "RTA_ADRES_HUS406048.pdf").exists()
+
+
+def test_la_respuesta_que_no_esta_se_avisa_y_no_se_inventa(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS999" / "HC.pdf")
+    rtas = tmp_path / "RTA"
+    rtas.mkdir()
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert copias[0].estado == org.ESTADO_SIN_RESPUESTA
+
+
+def test_copiar_respuestas_sin_aplicar_no_copia_pero_muestra_el_folio(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf")
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf")
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=False)
+    assert copias[0].estado == org.ESTADO_SE_COPIARIA
+    assert not (raiz / "HUS406048" / "RTA_ADRES_HUS406048.pdf").exists()
+    assert [s.grupo.clave for s in plan[0].soportes] == ["RESPUESTA", "HISTORIA"]
+
+
+def test_la_respuesta_no_se_cuela_en_el_folio_de_la_factura(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "680010079201_HUS406048_FACTURA.pdf", paginas=4)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert [s.grupo.clave for s in plan[0].soportes] == ["RESPUESTA"]
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA"]
+
+
+def test_dos_corridas_dejan_el_mismo_folio_clinico(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf", paginas=3)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    for _ in range(2):
+        plan = org.planificar(raiz)
+        org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+        org.aplicar_folios(plan, aplicar=True, prefijo="680010079201")
+    folio = raiz / "HUS406048" / "680010079201_HUS406048_EPICRIS.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_con_respuestas_de_punta_a_punta(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf", paginas=3)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    assert (
+        org.main(
+            [
+                "--folio",
+                "--carpeta",
+                str(raiz),
+                "--respuestas",
+                str(rtas),
+                "--prefijo",
+                "680010079201",
+                "--aplicar",
+            ]
+        )
+        == 0
+    )
+    folio = raiz / "HUS406048" / "680010079201_HUS406048_EPICRIS.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_avisa_si_la_carpeta_de_respuestas_no_existe(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf")
+    assert (
+        org.main(["--folio", "--carpeta", str(raiz), "--respuestas", str(tmp_path / "nada")]) == 1
+    )
