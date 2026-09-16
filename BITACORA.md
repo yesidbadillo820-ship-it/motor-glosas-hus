@@ -10,6 +10,63 @@
 
 ---
 
+### ADRES 31078: los folios de soportes de CAROLINA, armados (16-09, tarde)
+
+Después de cuadrar los detallados, se siguió con **unir los soportes y ponerles
+la portada**, como se hizo con el paquete 31068.
+
+**Quedó hecho:** las **25 facturas de CAROLINA** con su folio clínico
+`680010079201_HUS######_EPICRIS.pdf`, **759 páginas**, cada uno con su carátula
+de índice al frente. Falta OSCAR, que es el mismo comando cambiando la carpeta.
+
+**Tres cosas que se encontraron trabajando, y que habrían costado plata:**
+
+1. **El bot de doble clic no abría.** `UNIR_SOPORTES_ADRES.cmd` se moría apenas
+   arrancaba con «No se esperaba ... en este momento». La causa: el paréntesis
+   de «(solo la primera vez)» dentro de un aviso **cierra el bloque del `if`**
+   en CMD. El mismo renglón estaba copiado en **siete bots**. Arreglado, con una
+   prueba que revisa los 62 `.cmd` y `.bat` del repo para que no vuelva.
+
+2. **Nadie había podido generar la RESPUESTA A GLOSA del 31078.** Es el renglón
+   1 del folio clínico —lo que el hospital le contesta a la ADRES— y las 25
+   carpetas salían sin ella. No era descuido del gestor:
+   `respuestas_adres_por_factura.py` leía la primera hoja del Excel del motor,
+   que ahora es «CÓMO LEER», y contestaba «la macro no trae ninguna factura».
+   Arreglado; se generaron los **81 PDF** del paquete.
+
+3. **Las respuestas que había en el servidor eran del export del 14-09.** Entre
+   el 14 y el 16 el gestor **bajó el valor aceptado en cuatro facturas**:
+
+   | Factura | 14-09 | 16-09 | Diferencia |
+   |---|---:|---:|---:|
+   | HUS407666 | $4.282.100 | $2.536.600 | −$1.745.500 |
+   | HUS413877 | $1.908.800 | $1.408.800 | −$500.000 |
+   | HUS405985 | $482.400 | $412.500 | −$69.900 |
+   | HUS408043 | $253.900 | $245.900 | −$8.000 |
+
+   Radicar las viejas le habría dicho por escrito a la ADRES que el hospital
+   acepta **$2.323.400 más** de lo que hoy acepta. Se reemplazaron por las del
+   16-09. **Regla que deja esto: las respuestas se generan el mismo día del
+   export, y la carpeta se nombra con la fecha.**
+
+**El bot ahora trae los tres documentos que no viven en la carpeta del gestor:**
+la respuesta a glosa con `--respuestas`, la factura con `--carpeta-facturas` y
+el detallado con `--detallados`. Antes había que copiarlos a mano a las 76
+carpetas.
+
+**Lo que queda pendiente de auditoría, no de sistemas:**
+
+- **La epicrisis falta en 23 de las 25.** El folio que se radicó en el 31068
+  tampoco la llevaba —su carátula tiene solo RESPUESTA A GLOSA e HISTORIA
+  CLÍNICA—, así que es decisión del área, no un bloqueo.
+- **Dos facturas con mucha plata y poco soporte:** la **HUS408043**
+  ($61.007.166 glosados, 210 glosas) tiene un solo archivo de **5 KB**, y la
+  **HUS414157** ($103.100.022, 275 glosas) un solo `HC.pdf`. El bot arma el
+  folio igual; el contenido hay que mirarlo antes de radicar.
+- **El folio de la FACTURA** se dejó para después, por decisión del área.
+
+---
+
 ### ADRES 31078: el detallado de cada factura, ya sin lo que se aceptó (16-09)
 
 Yesid mandó el Excel de respuesta del **16-09** y las **76 facturas detalladas**

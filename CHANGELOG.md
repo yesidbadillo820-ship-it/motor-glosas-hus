@@ -1,5 +1,38 @@
 # Registro de cambios
 
+## Sesión 16-sep-2026 (tarde) — Los folios de soportes del ADRES 31078
+
+Tres defectos salieron armando los folios de CAROLINA, los tres con prueba.
+
+**El paréntesis que cerraba el bloque (7 bots).** `UNIR_SOPORTES_ADRES.cmd` moría
+al arrancar con «No se esperaba ... en este momento»: el `)` de
+`echo Instalando pypdf (solo la primera vez)...` **cierra el bloque del `if`** en
+CMD, y los tres puntos quedan de comando suelto. Como CMD lee el bloque entero de
+una vez, el bot moría aunque el `if` no se cumpliera. Mismo renglón en
+`OBJECIONES_ADRES`, `RESPUESTA TRAMITES DGH ADRES`, `DETALLADOS SIN ACEPTADO Y
+PDF`, `BUSCAR_FACTURA`, `VIGILANTE_NOCTURNO` y `CONSOLIDAR COOSALUD`. Se escribe
+`^(` y `^)`. Guarda: `echos_que_rompen_el_bloque()` en
+`tests/test_icfes/test_bots_windows.py`, sobre los 62 `.cmd` y `.bat` del repo.
+
+**`hoja_de_la_macro()` compartido.** `respuestas_adres_por_factura.py` tenía el
+mismo `wb.worksheets[0]` que ya se le había corregido al descontador: con el
+export nuevo contestaba «La macro no trae ninguna factura» y generaba cero
+documentos. El ayudante se movió a `ajustar_detallado_glosas.py` —de donde los
+dos bots ya importan `_abrir_libro` y `normalizar_factura`— con la columna de la
+factura como parámetro. Con el export del 16-09: 81 PDF y 81 Word, $27.353.361.
+
+**`copiar_respuestas()` y `--respuestas`.** La respuesta a glosa era el único de
+los tres documentos del folio que había que copiar a mano a las 76 carpetas; la
+factura ya la traía `--carpeta-facturas` y el detallado `--detallados`. Hermana
+de las otras dos, con los mismos candados. Hizo falta `_sumar_al_clinico()`,
+porque el `_sumar_al_folio()` que había solo servía para el folio de la factura.
+
+Pruebas: `test_unir_soportes_adres.py` de 207 a 225;
+`test_respuestas_adres_por_factura.py` de 26 a 27; `test_bots_windows.py` de 12 a
+15.
+
+**Resultado en el 31078:** 25 folios clínicos de CAROLINA, 759 páginas.
+
 ## Sesión 16-sep-2026 — Detallados del ADRES 31078 sin lo aceptado, y en PDF
 
 Encargo del auditor sobre el paquete **31078**: quitarle al detallado de cada
