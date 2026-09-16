@@ -40,11 +40,20 @@ def portal(rgc, monkeypatch):
     Devuelve un dict con el que cada prueba fija los estados de la grilla y lee
     si terminar_respuesta se ejecutó.
     """
-    caja = {"estados": {}, "termino": False}
+    caja = {"estados": {}, "termino": False, "fantasma": set()}
 
     monkeypatch.setattr(rgc, "abrir_factura", lambda page, factura: None)
     monkeypatch.setattr(rgc, "preparar_grilla", lambda page: None)
     monkeypatch.setattr(rgc, "esperar_glosas", lambda page, **kw: dict(caja["estados"]))
+    # Accionables = SIN RESPUESTA con checkbox. Por defecto todas tienen checkbox;
+    # las de caja["fantasma"] simulan renglones SIN RESPUESTA sin casilla.
+    monkeypatch.setattr(
+        rgc,
+        "leer_pendientes_accionables",
+        lambda page: (
+            {i for i, e in caja["estados"].items() if e == "SIN RESPUESTA"} - caja["fantasma"]
+        ),
+    )
 
     def _terminar(page, factura, evidencias):
         caja["termino"] = True
@@ -82,6 +91,26 @@ def test_si_queda_una_sin_respuesta_no_se_termina(rgc, portal, tmp_path):
     assert portal["termino"] is False, "NO debía terminar con una glosa pendiente"
     assert reg["estado"] == "PENDIENTES"
     assert "1 glosa(s) SIN RESPUESTA" in reg["detalle"]
+
+
+def test_sin_respuesta_sin_checkbox_no_bloquea(rgc, portal, tmp_path):
+    # Lección HUS531879: un renglón SIN RESPUESTA SIN checkbox (no accionable)
+    # no debe impedir confirmar — la factura solo faltaba terminarla.
+    portal["estados"] = {"1": "RESPONDIDA", "2": "SIN RESPUESTA", "3": "RESPONDIDA"}
+    portal["fantasma"] = {"2"}  # esa fila no tiene casilla
+    reg = _procesar(rgc, tmp_path)
+    assert portal["termino"] is True, "la pendiente no es accionable: debía confirmar"
+    assert reg["estado"] == "OK"
+    assert "sin checkbox ignoradas" in reg["detalle"]
+
+
+def test_una_accionable_sigue_bloqueando(rgc, portal, tmp_path):
+    # Resguardo: si la SIN RESPUESTA sí tiene checkbox (accionable), no se cierra.
+    portal["estados"] = {"1": "RESPONDIDA", "2": "SIN RESPUESTA"}
+    portal["fantasma"] = set()  # tiene casilla → es real
+    reg = _procesar(rgc, tmp_path)
+    assert portal["termino"] is False
+    assert reg["estado"] == "PENDIENTES"
 
 
 def test_calidad_no_impide_terminar_en_este_modo(rgc, portal, tmp_path):

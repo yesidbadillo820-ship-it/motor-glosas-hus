@@ -767,6 +767,37 @@ def leer_estados(page: Page) -> dict[str, str]:
     return estados
 
 
+def leer_pendientes_accionables(page: Page) -> set[str]:
+    """IDs de glosas SIN RESPUESTA que ADEMÁS tienen checkbox, es decir, que el
+    portal deja responder de verdad.
+
+    Un renglón que dice 'SIN RESPUESTA' pero NO tiene casilla no es una glosa
+    accionable (fila de resumen, devolución, o un concepto que ya viene resuelto
+    y el portal no deja marcar): el bot no puede tildarlo ni responderlo, así que
+    no debe bloquear el cierre de la factura. Lección del 16-09-2026 con la
+    HUS531879: mostraba '2 pendientes' sin checkbox y en realidad solo faltaba
+    confirmarla."""
+    try:
+        ids = page.evaluate(
+            """() => {
+                const out = [];
+                for (const tr of document.querySelectorAll('tr')) {
+                    const tds = tr.querySelectorAll('td');
+                    if (tds.length < 5) continue;
+                    const id = (tds[0].innerText || '').trim();
+                    if (!/^\\d{6,}$/.test(id)) continue;
+                    const texto = (tr.innerText || '').toUpperCase();
+                    if (!texto.includes('SIN RESPUESTA')) continue;
+                    if (tr.querySelector("input[type='checkbox']")) out.push(id);
+                }
+                return out;
+            }"""
+        )
+        return set(ids)
+    except Exception:
+        return set()
+
+
 def esperar_glosas(page: Page, timeout_s: int = 120) -> dict[str, str]:
     """Espera a que la grilla GLOSAS tenga filas y se ESTABILICE (la página de
     la cuenta carga por partes: primero GESTION CUENTA, después GLOSAS; y tras
@@ -1240,27 +1271,46 @@ def procesar_factura(
         estados = esperar_glosas(page)  # releer ya con 'Mostrar: Todos' aplicado
 
         respondidas_previas = sum(1 for e in estados.values() if e == "RESPONDIDA")
-        pendientes_portal = {i for i, e in estados.items() if e == "SIN RESPUESTA"}
+        sin_respuesta = {i for i, e in estados.items() if e == "SIN RESPUESTA"}
+        # Solo son "pendientes" de verdad las que el portal deja responder (tienen
+        # checkbox). Las que dicen SIN RESPUESTA pero no tienen casilla (resumen,
+        # devolución, concepto ya resuelto) no se pueden tocar y no deben bloquear
+        # el cierre.
+        accionables = leer_pendientes_accionables(page)
+        pendientes_portal = sin_respuesta & accionables
+        fantasma = sin_respuesta - accionables
         logger.info(
             f"  portal: {len(estados)} glosas en grilla, "
             f"{respondidas_previas} ya respondidas, {len(pendientes_portal)} pendientes"
+            + (
+                f" (+{len(fantasma)} SIN RESPUESTA sin checkbox, no accionables)"
+                if fantasma
+                else ""
+            )
         )
 
         if solo_terminar:
-            # No se responde nada: solo finalizar si el portal ya no tiene
-            # ninguna glosa SIN RESPUESTA. Si queda alguna, NO se termina —
-            # se reporta para que se responda primero (nunca se cierra a medias).
+            # No se responde nada: finalizar si ya no queda ninguna glosa
+            # ACCIONABLE sin responder. Las SIN RESPUESTA sin checkbox no se
+            # pueden responder y no bloquean (la factura solo falta confirmarla).
             if pendientes_portal:
                 reg["estado"] = "PENDIENTES"
                 reg["detalle"] = (
-                    f"{len(pendientes_portal)} glosa(s) SIN RESPUESTA en el portal; "
-                    "no se termina (respóndalas primero)"
+                    f"{len(pendientes_portal)} glosa(s) SIN RESPUESTA accionables en el "
+                    "portal; no se termina (respóndalas primero)"
                 )
                 return reg
+            if fantasma:
+                logger.info(
+                    f"  {len(fantasma)} renglón(es) SIN RESPUESTA sin checkbox: no se "
+                    "pueden responder, no bloquean; se confirma la factura"
+                )
             estado_fin = terminar_respuesta(page, factura, evidencias)
             reg["estado"] = estado_fin
             reg["glosas"] = respondidas_previas
-            reg["detalle"] = f"{respondidas_previas} glosas ya respondidas; evidencia capturada"
+            reg["detalle"] = f"{respondidas_previas} glosas ya respondidas; evidencia capturada" + (
+                f"; {len(fantasma)} SIN RESPUESTA sin checkbox ignoradas" if fantasma else ""
+            )
             return reg
 
         grupos_hechos = 0
@@ -1350,12 +1400,15 @@ def procesar_factura(
             reg["detalle"] = f"{grupos_hechos} grupos respondidos (sin Terminar)"
             return reg
 
-        # ¿Quedó algo sin responder? Damos paciencia: tras el último grupo
-        # la grilla puede tardar en reflejar los cambios; releemos hasta 20s.
+        # ¿Quedó algo ACCIONABLE sin responder? Damos paciencia: tras el último
+        # grupo la grilla puede tardar en reflejar los cambios; releemos hasta 20s.
+        # Solo cuentan las que tienen checkbox (las SIN RESPUESTA sin casilla no
+        # se pueden responder y no deben bloquear).
         deadline = time.time() + 20
         while True:
             estados = leer_estados(page)
-            aun_pendientes = sum(1 for e in estados.values() if e == "SIN RESPUESTA")
+            accionables = leer_pendientes_accionables(page)
+            aun_pendientes = len(accionables)
             if aun_pendientes == 0 or time.time() > deadline:
                 break
             page.wait_for_timeout(1000)
@@ -1369,7 +1422,9 @@ def procesar_factura(
         # pertinencia. Esto permite Terminar la factura completa en una pasada
         # sin tener que abrir cada glosa residual a mano.
         if cerrar_residuales and aun_pendientes > 0:
-            ids_residuales = [i for i, e in estados.items() if e == "SIN RESPUESTA"]
+            # Solo las accionables (con checkbox): las SIN RESPUESTA sin casilla
+            # no se pueden marcar y romperían la corrida.
+            ids_residuales = sorted(accionables)
             logger.info(
                 f"  --cerrar-residuales: respondiendo {len(ids_residuales)} glosa(s) "
                 f"residual(es) con cód {COD_GENERICO_RESIDUALES}"
@@ -1410,9 +1465,9 @@ def procesar_factura(
                     if len(confirmadas_res) >= len(tanda):
                         break
                     page.wait_for_timeout(1500)
-            # Releer estado final
+            # Releer estado final (solo cuentan las accionables)
             estados = leer_estados(page)
-            aun_pendientes = sum(1 for e in estados.values() if e == "SIN RESPUESTA")
+            aun_pendientes = len(leer_pendientes_accionables(page))
 
         if calidad > 0:
             # Los conceptos CALIDAD no se responden: la factura queda ABIERTA
@@ -1427,13 +1482,20 @@ def procesar_factura(
             reg["estado"] = "PENDIENTES"
             reg["detalle"] = (
                 f"{grupos_hechos} grupos ok, pero el portal aún muestra {aun_pendientes} "
-                "SIN RESPUESTA (glosas del portal que no están en el Excel)"
+                "glosa(s) accionable(s) SIN RESPUESTA sin responder"
             )
             return reg
 
+        if fantasma:
+            logger.info(
+                f"  {len(fantasma)} renglón(es) SIN RESPUESTA sin checkbox: no accionables, "
+                "no bloquean; se confirma la factura"
+            )
         estado_fin = terminar_respuesta(page, factura, evidencias)
         reg["estado"] = estado_fin
-        reg["detalle"] = f"{grupos_hechos} grupos respondidos, evidencia capturada"
+        reg["detalle"] = f"{grupos_hechos} grupos respondidos, evidencia capturada" + (
+            f"; {len(fantasma)} SIN RESPUESTA sin checkbox ignoradas" if fantasma else ""
+        )
     except FacturaNoEnBolsa as e:
         reg["estado"] = "NO_EN_BOLSA"
         reg["detalle"] = str(e)

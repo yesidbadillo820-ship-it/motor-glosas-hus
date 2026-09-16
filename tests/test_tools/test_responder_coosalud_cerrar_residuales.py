@@ -65,13 +65,21 @@ def portal(rgc, monkeypatch):
     """Aísla Playwright y simula la grilla del portal con estado que cambia:
     cuando el bot 'responde' un grupo, las glosas marcadas pasan a RESPONDIDA.
     """
-    caja = {"estados": {}, "termino": False, "respondidos": [], "marcados": []}
+    caja = {"estados": {}, "termino": False, "respondidos": [], "marcados": [], "fantasma": set()}
 
     monkeypatch.setattr(rgc, "time", _FakeTime())
     monkeypatch.setattr(rgc, "abrir_factura", lambda page, factura: None)
     monkeypatch.setattr(rgc, "preparar_grilla", lambda page: None)
     monkeypatch.setattr(rgc, "esperar_glosas", lambda page, **kw: dict(caja["estados"]))
     monkeypatch.setattr(rgc, "leer_estados", lambda page: dict(caja["estados"]))
+    # Accionables = SIN RESPUESTA con checkbox; caja["fantasma"] = filas sin casilla.
+    monkeypatch.setattr(
+        rgc,
+        "leer_pendientes_accionables",
+        lambda page: (
+            {i for i, e in caja["estados"].items() if e == "SIN RESPUESTA"} - caja["fantasma"]
+        ),
+    )
     monkeypatch.setattr(rgc, "_desmarcar_todo", lambda page: None)
 
     def _marcar(page, ids, todas_pendientes=False):
@@ -143,6 +151,30 @@ def test_no_reescribe_las_ya_respondidas(rgc, portal, tmp_path):
     _procesar(rgc, tmp_path)
     ids_tocados = {i for r in portal["respondidos"] for i in r["ids"]}
     assert ids_tocados == {"2"}
+
+
+def test_ignora_sin_respuesta_sin_checkbox_y_termina(rgc, portal, tmp_path):
+    # Lección HUS531879: una fila SIN RESPUESTA sin casilla no se puede responder;
+    # el bot no debe intentarlo (fallaría con timeout) ni bloquear: la ignora y
+    # confirma la factura con las accionables ya respondidas.
+    portal["estados"] = {"1": "RESPONDIDA", "2": "SIN RESPUESTA", "3": "SIN RESPUESTA"}
+    portal["fantasma"] = {"3"}  # la fila 3 no tiene casilla
+    reg = _procesar(rgc, tmp_path)
+    ids_tocados = {i for r in portal["respondidos"] for i in r["ids"]}
+    assert ids_tocados == {"2"}, "solo la accionable; la fila sin casilla no se toca"
+    assert portal["termino"] is True
+    assert reg["estado"] == "OK"
+
+
+def test_solo_fantasma_confirma_sin_responder_nada(rgc, portal, tmp_path):
+    # El caso exacto de HUS531879: 2 pendientes sin casilla, nada que responder,
+    # solo confirmar.
+    portal["estados"] = {"1": "RESPONDIDA", "2": "SIN RESPUESTA", "3": "SIN RESPUESTA"}
+    portal["fantasma"] = {"2", "3"}
+    reg = _procesar(rgc, tmp_path)
+    assert portal["respondidos"] == [], "sin accionables: no responde nada"
+    assert portal["termino"] is True
+    assert reg["estado"] == "OK"
 
 
 class TestArgumentos:

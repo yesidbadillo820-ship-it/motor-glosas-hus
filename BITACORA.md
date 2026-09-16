@@ -1021,6 +1021,30 @@ todo en verde, sin cambios en los otros lotes.
 
 La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
 pantalla usa este mismo bot.
+### 16-09-2026 (4) — Cerrar facturas En Pausa: renglones «sin respuesta» que en realidad solo faltaba confirmar
+
+Para cerrar en VCO las **38 facturas En Pausa** (por ~$2.243 millones), se
+mejoró el bot en dos pasos:
+
+1. **`--cerrar-residuales` ahora corre sin `--excel`** (con `--lista`): responde
+   cada glosa SIN RESPUESTA que quede con el texto de **PERTINENCIA (RE9901)** y
+   Termina la factura. Antes solo servía de complemento a una planilla.
+
+2. **El bot ya distingue las «pendientes de verdad» de los renglones fantasma.**
+   La HUS531879 mostraba «2 pendientes» y no dejaba cerrarla, pero **el auditor
+   confirmó que ya tenía todo respondido: solo faltaba confirmarla.** Resultó
+   que esos 2 renglones decían «SIN RESPUESTA» pero **no tenían casilla
+   (checkbox)** —el bot no los podía marcar y por eso fallaba—. Ahora una glosa
+   solo cuenta como pendiente **si tiene casilla** (si el portal deja
+   responderla). Un renglón «SIN RESPUESTA» sin casilla (resumen, devolución o
+   concepto ya resuelto) **no se puede responder y ya no bloquea el cierre**; el
+   bot lo anota en el log y confirma la factura.
+
+Con esto, `--cerrar-residuales --lista` responde lo que se pueda y **confirma
+las que solo faltaba cerrar**, en una sola pasada. Como siempre: **piloto de 1
+factura con `--con-cabeza` primero**, revisar en el portal, y luego la lista.
+Todo con prueba de `pytest`.
+
 ### 16-09-2026 (3) — Las 7 «sin masivo»: respuestas de calidad listas para VCO
 
 De las 44 En Pausa, **7 facturas no aparecían en ningún masivo de DGH**
