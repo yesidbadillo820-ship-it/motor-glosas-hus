@@ -10,6 +10,48 @@
 
 ---
 
+### El oficio de devolución que no abría el PDF (16-09)
+
+Yesid, con la pantalla de **Pre-auditoría → Oficios de devolución**: al pedir el
+PDF del oficio **DEV-PRE-AUD-0178-2026** (12 facturas, $52.435.894) salía un
+aviso que decía **«No se pudo descargar»** y nada más. Los demás oficios abrían
+bien — y ese dato fue el que resolvió el caso: si fuera el servidor o la
+sesión, fallarían todos. Era algo de **esas** facturas.
+
+**Qué pasaba.** Son dos cosas distintas, las dos encontradas y las dos
+arregladas:
+
+1. **Una observación muy larga tumbaba el oficio entero.** Pasando unas **1.800
+   letras** en la observación de una factura, ese renglón queda más alto que la
+   hoja y el documento no se puede armar. Ahora el texto se recorta a 1.200
+   letras y **el oficio dice que lo recortó**, con cuántas letras faltan: un
+   papel que se entrega no puede esconder que le falta texto. La observación
+   completa sigue entera en el sistema.
+2. **Un nombre con símbolos raros hacía lo mismo.** El PDF lee el texto como si
+   fueran etiquetas, así que una entidad llamada «IPS \<NUEVA\> SAS» —o un «&»
+   suelto en el número de factura o en el NIT— reventaba el documento. La
+   observación ya venía protegida; las demás casillas del cuadro no, y esas
+   vienen del archivo que manda la entidad.
+
+**Y lo que más molestaba: el aviso no decía nada.** Ahora cada caso se llama por
+su nombre y siempre queda el número del error:
+
+- sesión vencida → «cierre sesión y vuelva a entrar»;
+- el documento ya no está → «refresque la página (Ctrl+F5)»;
+- el motor no contestó a tiempo → «suele ser la conexión del servidor»;
+- falló armando el documento → sale **cuál oficio**, cuántas facturas y el
+  motivo técnico, para que mandar la pantalla al chat sirva de algo.
+
+**De paso:** si el archivo del logo queda a medias —cosa que ya pasó cuando el
+autodespliegue se cayó a mitad de la bajada—, el oficio **sale igual**, con el
+nombre escrito en vez del logo. Antes se caía el documento completo por un
+adorno.
+
+**45 pruebas nuevas** con el caso real: las 12 facturas, observaciones de ocho
+mil letras, los nombres con símbolos y el logo dañado.
+
+---
+
 ### ADRES 31078: los folios de soportes de CAROLINA, armados (16-09, tarde)
 
 Después de cuadrar los detallados, se siguió con **unir los soportes y ponerles

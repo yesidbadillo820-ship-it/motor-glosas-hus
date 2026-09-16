@@ -1056,9 +1056,23 @@ async function eliminarOficioDevolucion(id, consecutivo, nFacturas){
     await Promise.all([cargarDevoluciones(), cargarConsolidado(), cargarOficios()]);
   }catch(e){ alert(e.message); }
 }
+// 16-09-2026. Cuando el servidor contesta sin explicación, el aviso decía
+// «No se pudo descargar» y ahí se acababa: el auditor no sabía si era el
+// documento, su sesión o la conexión, y no tenía nada que mandar al chat.
+// Ahora cada caso se nombra y siempre queda el número del error.
+function motivoDescarga(codigo, detalle){
+  if(detalle) return detalle;
+  if(codigo===401 || codigo===403) return 'Su sesión se venció. Cierre sesión, vuelva a entrar e inténtelo otra vez.';
+  if(codigo===404) return 'Ese documento ya no está en el sistema. Refresque la página (Ctrl+F5).';
+  if(codigo===429) return 'El sistema recibió muchas peticiones seguidas. Espere un minuto y vuelva a intentar.';
+  if(codigo===502 || codigo===503 || codigo===504)
+    return 'El motor no contestó a tiempo. Suele ser la conexión del servidor: espere un momento y reintente.';
+  if(codigo>=500) return 'El motor falló armando el documento (error '+codigo+'). Mande esta pantalla al chat.';
+  return 'No se pudo descargar (error '+codigo+').';
+}
 async function verPdf(url,descargar,nombre){
   try{ var r=await fetch(url,{headers:authH()});
-    if(!r.ok){ var det=''; try{ det=(await r.json()).detail||''; }catch(e2){} throw new Error(det||'No se pudo descargar'); }
+    if(!r.ok){ var det=''; try{ det=(await r.json()).detail||''; }catch(e2){} throw new Error(motivoDescarga(r.status, det)); }
     var b=await r.blob();
     var u=URL.createObjectURL(b);
     if(descargar){ var a=document.createElement('a'); a.href=u; a.download=nombre||'CONSOLIDADO_PRE_AUDITORIA.xlsx'; a.click(); }
