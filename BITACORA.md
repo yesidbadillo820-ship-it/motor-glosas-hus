@@ -10,6 +10,40 @@
 
 ---
 
+### «Al día» no era al día: el motor servía código viejo desde la memoria (16-09, tarde)
+
+El arreglo del PDF de los oficios entró a producción a las 4:20 p.m., Yesid
+actualizó… y el error siguió saliendo **genérico**, cuando el arreglo lo hace
+salir con nombre propio. La pista estaba en su propia pantalla: el bot
+`ACTUALIZAR_PAGINA` decía «YA ESTÁ AL DÍA» — y era verdad **del disco**, no
+del motor.
+
+**La trampa, paso a paso:** el autodespliegue bajó el código un minuto antes,
+pero no alcanzó a reiniciar el motor. Cuando Yesid corrió `ACTUALIZAR_PAGINA`,
+el bot comparó el disco con GitHub, los vio iguales, dijo «al día» y **se
+despidió en el paso [2/5] — sin llegar nunca al paso [5/5], que es el que
+reinicia**. Quedó lo peor de los dos mundos: disco nuevo, motor viejo en la
+memoria, y los dos bots diciendo que todo estaba bien. Es pariente directo de
+lo que otro chat encontró el 15-09 («el diagnóstico decía al día con el motor
+sirviendo código viejo»).
+
+**El arreglo:** ahora, cuando el disco está al día, el bot hace la segunda
+pregunta que faltaba — se la hace **al propio motor**. La página tiene una
+dirección (`/sistema/version`) donde el motor confiesa cuántos segundos lleva
+corriendo su proceso, y git sabe hace cuánto se movió el código en el disco.
+Si el proceso es **más viejo** que el código, está sirviendo la versión
+anterior desde la memoria: el bot lo dice, lo deja en el registro y **lo
+reinicia ahí mismo**. Y si el motor ni contesta, también lo reinicia — antes
+decía «al día» incluso con la página caída.
+
+**Para el que lea esto en el futuro:** si un arreglo «no llega» a la página
+aunque GitHub diga mezclado, la pregunta no es qué hay en el disco sino qué
+está **corriendo**. Se responde en un clic: `iaglosassinac.help/sistema/version`
+— si `proceso_lleva_segundos` es más viejo que el último cambio, falta el
+reinicio, y correr `ACTUALIZAR_PAGINA.cmd` (ya con este arreglo) lo hace solo.
+
+---
+
 ### El oficio de devolución que no abría el PDF (16-09)
 
 Yesid, con la pantalla de **Pre-auditoría → Oficios de devolución**: al pedir el
