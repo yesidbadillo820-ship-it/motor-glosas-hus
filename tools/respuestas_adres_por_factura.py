@@ -45,7 +45,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from _dinero import a_numero, a_texto  # noqa: E402
-from ajustar_detallado_glosas import _abrir_libro, normalizar_factura  # noqa: E402
+from ajustar_detallado_glosas import (  # noqa: E402
+    _abrir_libro,
+    hoja_de_la_macro,
+    normalizar_factura,
+)
 
 logger = logging.getLogger("respuestas_adres")
 
@@ -132,7 +136,8 @@ def leer_macro(ruta: Path, paquete: str | None = None, gestor: str | None = None
     wb = _abrir_libro(ruta, solo_datos=True, solo_lectura=True)
     try:
         salida: dict[str, Factura] = {}
-        for fila in wb.worksheets[0].iter_rows(min_row=2, values_only=True):
+        hoja = hoja_de_la_macro(wb, COL_FACTURA)
+        for fila in hoja.iter_rows(min_row=2, values_only=True):
             if len(fila) < COL_VALOR_ACEPTADO:
                 continue
             numero = str(fila[COL_FACTURA - 1] or "").strip()

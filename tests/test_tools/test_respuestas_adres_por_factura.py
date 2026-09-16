@@ -85,6 +85,24 @@ def parrafos(ruta: Path) -> list[str]:
 
 
 class TestLeerLaMacro:
+    def test_lee_la_hoja_buena_aunque_la_macro_traiga_portadas(self, tmp_path):
+        """El Excel que hoy exporta el motor trae CÓMO LEER, RESUMEN… delante.
+
+        Con `wb.worksheets[0]` el bot contestaba «La macro no trae ninguna
+        factura» y no generaba ni un documento. Lo enseñó el paquete 31078.
+        """
+        macro = escribir_macro(tmp_path / "m.xlsx", [fila("HUS1", glosado=100)])
+        wb = openpyxl.load_workbook(macro)
+        detalle = wb.worksheets[0]
+        for i, titulo in enumerate(("CÓMO LEER", "RESUMEN", "POR GESTOR")):
+            wb.create_sheet(titulo, i)["A1"] = "Hoja de lectura, sin renglones."
+        wb.move_sheet(detalle, offset=len(wb.worksheets))
+        wb.save(macro)
+
+        datos = rr.leer_macro(macro)
+        assert set(datos) == {"1"}
+        assert datos["1"].radicacion == "14344788"
+
     def test_agrupa_por_factura_con_sus_datos(self, tmp_path):
         macro = escribir_macro(
             tmp_path / "m.xlsx",

@@ -57,6 +57,7 @@ from ajustar_detallado_glosas import (  # noqa: E402
     _celdas_numericas,
     _norm,
     _norm_desc,
+    hoja_de_la_macro,
     _parse_valor,
     detectar_estructura,
     emparejar,
@@ -124,29 +125,6 @@ UMBRAL_PARECIDO = 0.92
 RESPUESTAS_QUE_NO_ACEPTAN = ("OBJETA", "SUBSANA")
 
 
-def hoja_de_la_macro(wb):
-    """La hoja donde de verdad están las respuestas del paquete.
-
-    Las macros viejas traían una sola hoja. El Excel que hoy exporta el motor
-    trae primero las de lectura para el auditor —CÓMO LEER, RESUMEN, POR QUÉ NOS
-    GLOSAN, POR ÁREA Y CENTRO, POR GESTOR, FACTURAS— y el detalle renglón por
-    renglón queda de última, en `Hoja1`. Tomar la primera hoja a ciegas hacía que
-    el bot no encontrara ni una factura y dijera, tan tranquilo, que no había
-    nada que descontar.
-
-    Se busca, en orden, la primera hoja cuya columna del número de factura
-    traiga facturas del hospital. Si ninguna la trae, se devuelve la primera,
-    para que el mensaje de "esta macro no sirve" salga donde siempre.
-    """
-    for ws in wb.worksheets:
-        for fila in ws.iter_rows(min_row=2, max_row=40, values_only=True):
-            if len(fila) < COL_FACTURA:
-                continue
-            if str(fila[COL_FACTURA - 1] or "").strip().upper().startswith("HUS"):
-                return ws
-    return wb.worksheets[0]
-
-
 def leer_aceptados(ruta: Path) -> tuple[dict[str, list[FilaGlosa]], dict[str, list[str]]]:
     """(filas con VALOR ACEPTADO por factura, filas descartadas por factura).
 
@@ -168,7 +146,7 @@ def leer_aceptados(ruta: Path) -> tuple[dict[str, list[FilaGlosa]], dict[str, li
     """
     wb = _abrir_libro(ruta, solo_datos=True, solo_lectura=True)
     try:
-        ws = hoja_de_la_macro(wb)
+        ws = hoja_de_la_macro(wb, COL_FACTURA)
         salida: dict[str, list[FilaGlosa]] = {}
         descartes: dict[str, list[str]] = {}
         for n_fila, fila in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
