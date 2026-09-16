@@ -1525,7 +1525,9 @@ def main() -> int:
             "mostrando glosas SIN RESPUESTA (residuales que no están en el "
             "Excel), responderlas con código RE9901 y texto genérico de "
             "pertinencia, y Terminar la factura. Sin este flag, el bot deja "
-            "la factura en estado PENDIENTES."
+            "la factura en estado PENDIENTES. TAMBIÉN se puede usar SIN --excel "
+            "(con --lista/--facturas/--solo): responde TODA glosa SIN RESPUESTA "
+            "de esas facturas con el texto de pertinencia y las Termina."
         ),
     )
     parser.add_argument(
@@ -1547,9 +1549,21 @@ def main() -> int:
     user, password = cargar_credenciales()
     logger.info(f"Usuario COOSALUD: {user}")
 
-    if args.solo_terminar:
+    if args.solo_terminar and args.cerrar_residuales:
+        logger.error(
+            "--solo-terminar y --cerrar-residuales no se combinan: uno finaliza sin "
+            "responder y el otro responde lo que quede pendiente. Elegí uno."
+        )
+        return 1
+    # Modos que no necesitan Excel: se alimentan de --solo/--facturas/--lista.
+    #  · --solo-terminar: no responde nada, solo Termina lo ya respondido.
+    #  · --cerrar-residuales SIN --excel: responde CADA glosa SIN RESPUESTA con el
+    #    texto de PERTINENCIA (RE9901) y Termina la factura, sin planilla por glosa.
+    sin_excel = args.solo_terminar or (args.cerrar_residuales and args.excel is None)
+    if sin_excel:
+        etiqueta = "--solo-terminar" if args.solo_terminar else "--cerrar-residuales"
         if args.todas:
-            logger.error("--solo-terminar no va con --todas: use --lista o --facturas.")
+            logger.error(f"{etiqueta} no va con --todas: use --lista o --facturas.")
             return 1
         if args.solo:
             objetivos = [args.solo.strip().upper()]
@@ -1573,10 +1587,21 @@ def main() -> int:
         if not facturas:
             logger.error("La lista de facturas está vacía.")
             return 1
-        logger.info(f"--solo-terminar: {len(facturas)} factura(s); no se responde, solo finalizar.")
+        if args.solo_terminar:
+            logger.info(
+                f"--solo-terminar: {len(facturas)} factura(s); no se responde, solo finalizar."
+            )
+        else:
+            logger.info(
+                f"--cerrar-residuales sin Excel: {len(facturas)} factura(s); cada glosa "
+                f"SIN RESPUESTA se responde con el texto de PERTINENCIA "
+                f"({COD_GENERICO_RESIDUALES}) y se Termina la factura."
+            )
     else:
         if args.excel is None:
-            logger.error("Falta --excel (solo se puede omitir con --solo-terminar).")
+            logger.error(
+                "Falta --excel (solo se puede omitir con --solo-terminar o --cerrar-residuales)."
+            )
             return 1
         facturas = leer_excel(args.excel, args.hoja, incluir_calidad=args.incluir_calidad)
         if args.incluir_calidad:
@@ -1591,14 +1616,14 @@ def main() -> int:
             + "."
         )
 
-    if args.solo and not args.solo_terminar:
+    if args.solo and not sin_excel:
         objetivo = args.solo.strip().upper()
         facturas = {k: v for k, v in facturas.items() if k.upper() == objetivo}
         if not facturas:
             logger.error(f"No hallé la factura {args.solo} en la hoja {args.hoja}.")
             return 1
 
-    if (args.facturas or args.lista) and not args.solo_terminar:
+    if (args.facturas or args.lista) and not sin_excel:
         if args.lista:
             if not args.lista.is_file():
                 logger.error(f"No existe el archivo de lista: {args.lista}")
@@ -1735,7 +1760,7 @@ def main() -> int:
                     f"[{i}/{len(facturas)}] {factura} — {len(grupos)} grupo(s), "
                     f"{sum(len(g['ids']) for g in grupos)} glosas{extra}"
                 )
-                if not grupos and not args.solo_terminar:
+                if not grupos and not args.solo_terminar and not args.cerrar_residuales:
                     registrar(
                         {
                             "factura": factura,
