@@ -1223,6 +1223,7 @@ def procesar_factura(
     evidencias: Path,
     max_grupos: int = 0,
     cerrar_residuales: bool = False,
+    solo_terminar: bool = False,
 ) -> dict:
     total_glosas = sum(len(g["ids"]) for g in grupos)
     reg = {
@@ -1244,6 +1245,23 @@ def procesar_factura(
             f"  portal: {len(estados)} glosas en grilla, "
             f"{respondidas_previas} ya respondidas, {len(pendientes_portal)} pendientes"
         )
+
+        if solo_terminar:
+            # No se responde nada: solo finalizar si el portal ya no tiene
+            # ninguna glosa SIN RESPUESTA. Si queda alguna, NO se termina —
+            # se reporta para que se responda primero (nunca se cierra a medias).
+            if pendientes_portal:
+                reg["estado"] = "PENDIENTES"
+                reg["detalle"] = (
+                    f"{len(pendientes_portal)} glosa(s) SIN RESPUESTA en el portal; "
+                    "no se termina (respóndalas primero)"
+                )
+                return reg
+            estado_fin = terminar_respuesta(page, factura, evidencias)
+            reg["estado"] = estado_fin
+            reg["glosas"] = respondidas_previas
+            reg["detalle"] = f"{respondidas_previas} glosas ya respondidas; evidencia capturada"
+            return reg
 
         grupos_hechos = 0
         tandas_hechas = 0  # respuestas enviadas en ESTA carga de página
@@ -1437,7 +1455,10 @@ def main() -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
-        "--excel", type=Path, required=True, help="Excel consolidado de glosas COOSALUD."
+        "--excel",
+        type=Path,
+        default=None,
+        help="Excel consolidado de glosas COOSALUD (no hace falta con --solo-terminar).",
     )
     parser.add_argument("--hoja", type=str, default="BASE", help="Hoja a procesar (default BASE).")
     parser.add_argument(
@@ -1507,6 +1528,17 @@ def main() -> int:
             "la factura en estado PENDIENTES."
         ),
     )
+    parser.add_argument(
+        "--solo-terminar",
+        action="store_true",
+        help=(
+            "NO responde nada: abre cada factura y, SOLO si todas sus glosas ya "
+            "están RESPONDIDA, da 'Terminar Respuesta' y saca la evidencia. Si "
+            "alguna sigue SIN RESPUESTA, no la termina y la reporta PENDIENTES. "
+            "Para las facturas En Pausa que el equipo médico ya respondió y solo "
+            "falta finalizar. No necesita --excel; use --lista o --facturas."
+        ),
+    )
     parser.add_argument("--log", type=Path, default=None)
     args = parser.parse_args()
     setup_logging(args.log)
@@ -1515,27 +1547,58 @@ def main() -> int:
     user, password = cargar_credenciales()
     logger.info(f"Usuario COOSALUD: {user}")
 
-    facturas = leer_excel(args.excel, args.hoja, incluir_calidad=args.incluir_calidad)
-    if args.incluir_calidad:
+    if args.solo_terminar:
+        if args.todas:
+            logger.error("--solo-terminar no va con --todas: use --lista o --facturas.")
+            return 1
+        if args.solo:
+            objetivos = [args.solo.strip().upper()]
+        elif args.facturas:
+            objetivos = [f.strip().upper() for f in args.facturas.split(",") if f.strip()]
+        else:  # --lista
+            if not args.lista.is_file():
+                logger.error(f"No existe el archivo de lista: {args.lista}")
+                return 1
+            texto = args.lista.read_text(encoding="utf-8-sig", errors="replace")
+            objetivos = [
+                x.strip().upper() for x in texto.replace(",", "\n").splitlines() if x.strip()
+            ]
+        # sin repetidas, conservando el orden
+        vistas: set[str] = set()
+        facturas = {}
+        for f in objetivos:
+            if f and f not in vistas:
+                vistas.add(f)
+                facturas[f] = {"grupos": [], "calidad": 0}
+        if not facturas:
+            logger.error("La lista de facturas está vacía.")
+            return 1
+        logger.info(f"--solo-terminar: {len(facturas)} factura(s); no se responde, solo finalizar.")
+    else:
+        if args.excel is None:
+            logger.error("Falta --excel (solo se puede omitir con --solo-terminar).")
+            return 1
+        facturas = leer_excel(args.excel, args.hoja, incluir_calidad=args.incluir_calidad)
+        if args.incluir_calidad:
+            logger.info(
+                "  --incluir-calidad: las glosas CALIDAD también se responden con su texto del Excel."
+            )
+        tot_glosas = sum(len(g["ids"]) for f in facturas.values() for g in f["grupos"])
+        tot_calidad = sum(f["calidad"] for f in facturas.values())
         logger.info(
-            "  --incluir-calidad: las glosas CALIDAD también se responden con su texto del Excel."
+            f"Hoja {args.hoja}: {len(facturas)} facturas, {tot_glosas:,} glosas a responder"
+            + (f" (+{tot_calidad} CALIDAD excluidas)" if tot_calidad else "")
+            + "."
         )
-    tot_glosas = sum(len(g["ids"]) for f in facturas.values() for g in f["grupos"])
-    tot_calidad = sum(f["calidad"] for f in facturas.values())
-    logger.info(
-        f"Hoja {args.hoja}: {len(facturas)} facturas, {tot_glosas:,} glosas a responder"
-        + (f" (+{tot_calidad} CALIDAD excluidas)" if tot_calidad else "")
-        + "."
-    )
 
-    if args.solo:
+    if args.solo and not args.solo_terminar:
         objetivo = args.solo.strip().upper()
         facturas = {k: v for k, v in facturas.items() if k.upper() == objetivo}
         if not facturas:
             logger.error(f"No hallé la factura {args.solo} en la hoja {args.hoja}.")
             return 1
 
-    if args.facturas or args.lista:
+    if (args.facturas or args.lista) and not args.solo_terminar:
         if args.lista:
             if not args.lista.is_file():
                 logger.error(f"No existe el archivo de lista: {args.lista}")
@@ -1672,7 +1735,7 @@ def main() -> int:
                     f"[{i}/{len(facturas)}] {factura} — {len(grupos)} grupo(s), "
                     f"{sum(len(g['ids']) for g in grupos)} glosas{extra}"
                 )
-                if not grupos:
+                if not grupos and not args.solo_terminar:
                     registrar(
                         {
                             "factura": factura,
@@ -1696,6 +1759,7 @@ def main() -> int:
                         args.evidencias,
                         max_grupos=args.max_grupos,
                         cerrar_residuales=args.cerrar_residuales,
+                        solo_terminar=args.solo_terminar,
                     )
                     if reg["estado"] == "ERROR" and intento < INTENTOS_FACTURA:
                         det = reg["detalle"]

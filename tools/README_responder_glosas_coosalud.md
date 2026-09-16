@@ -280,6 +280,7 @@ PDX), el bot:
 |---|---|---|
 | `--hoja` | `BASE` | Qué hoja del Excel leer (`BASE` o `CALIDAD`). |
 | `--incluir-calidad` | off | Responder también glosas tipo CALIDAD con su texto del Excel (cierra la factura sin dejarla en pausa). |
+| `--solo-terminar` | off | **No responde nada.** Abre cada factura y, solo si TODAS sus glosas ya están RESPONDIDA, da «Terminar Respuesta» y saca la evidencia. Si queda alguna SIN RESPUESTA, no la cierra y la reporta `PENDIENTES`. Para las facturas En Pausa que el equipo médico ya respondió y solo falta finalizar. No necesita `--excel`; use `--lista` o `--facturas`. |
 | `--max-grupos N` | 0 | Responder máximo N grupos por factura (debug). |
 | `--max-facturas N` | 0 | Procesar máximo N facturas (piloto). |
 | `--saltar-csv arch.csv` | — | Lee reportes previos y omite facturas ya marcadas `OK`, `NO_EN_BOLSA`, `OK_CALIDAD_ABIERTA` o `SOLO_CALIDAD`. Se puede repetir varias veces. |
