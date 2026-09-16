@@ -160,6 +160,20 @@ epicrisis—. Quedan como `HUS406456 DETALLADO.pdf` y
 solo porque la F va antes que la I; si a una le faltara su `_FACTURA.pdf`, el
 folio se armaría con la póliza y nadie se enteraría.
 
+**Y si en la carpeta del XML lo que hay es un FOLIO, el bot no se lo lleva.**
+El folio de la factura se llama IGUAL que la factura del XML
+(`680010079201_HUS406048_FACTURA.pdf`), así que cuando el área entrega el
+paquete dejando los folios armados en esa misma carpeta —encima de la factura
+original—, el nombre ya no distingue nada. El bot lo distingue por la **firma**
+que le deja adentro a todo lo que escribe: si el PDF es suyo, no lo copia, no
+arma el folio de esa factura y avisa
+«es un folio, no la factura original». Sin ese candado quedaría un folio DENTRO
+de otro folio, con la carátula vieja en la mitad, y así subiría al ADRES.
+
+La factura que ya esté en la carpeta del gestor manda sobre la del XML, así que
+las facturas ya armadas se pueden volver a correr sin susto —por ejemplo cuando
+llegan las notas crédito que faltaban—.
+
 La respuesta a glosa es la que más duele olvidar: es lo que el hospital le
 contesta a la ADRES. En el 31078 el bot se corrió antes de copiarlas y las 25
 carpetas de CAROLINA salieron con el aviso «falta RESPUESTA A GLOSA» — por eso

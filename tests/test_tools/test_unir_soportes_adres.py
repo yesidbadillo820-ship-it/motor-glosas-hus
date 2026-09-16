@@ -2657,3 +2657,74 @@ def test_la_poliza_no_puede_pasar_por_factura(tmp_path):
     assert indice["HUS999"].name == "680010079201_HUS999_INFOPOL.pdf"
     assert not org.es_factura("680010079201_HUS999_INFOPOL.pdf")
     assert org.es_factura("680010079201_HUS406456_FACTURA.pdf")
+
+
+# ─── El folio que el área deja en la carpeta del XML ──────────────────────────
+
+
+def _folio_de_factura_ya_armado(tmp_path: Path) -> Path:
+    """Arma un folio de verdad y devuelve su ruta, ya con la firma del bot."""
+    raiz = tmp_path / "YA ARMADA"
+    fac = raiz / "HUS311736"
+    _pdf(fac / "680010079201_HUS311736_FACTURA.pdf")
+    _pdf(fac / "HUS311736 DETALLADO.pdf")
+    org.armar_folios(raiz, aplicar=True)
+    folio = fac / "680010079201_HUS311736_FACTURA.pdf"
+    assert org.es_folio_nuestro(folio), "el folio de prueba salió sin firma"
+    return folio
+
+
+def test_el_folio_que_quedo_en_la_carpeta_del_xml_no_pasa_por_factura(tmp_path):
+    """El folio se llama igual que la factura: sin la firma, nadie los distingue.
+
+    El área entrega los folios dejándolos en la misma carpeta del XML, encima
+    de la factura original. Si el bot se llevara ese PDF en la corrida
+    siguiente, armaría un folio DENTRO de otro folio, con la carátula vieja en
+    la mitad, y el ADRES lo recibiría así.
+    """
+    xml = tmp_path / "XML"
+    xml.mkdir()
+    (xml / "680010079201_HUS311736_FACTURA.pdf").write_bytes(
+        _folio_de_factura_ya_armado(tmp_path).read_bytes()
+    )
+
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "HC.pdf")
+    plan = org.planificar(raiz)
+    copias = org.copiar_facturas(plan, org.indice_facturas(xml), aplicar=True)
+
+    assert copias[0].estado == org.ESTADO_ES_FOLIO
+    assert not (raiz / "HUS311736" / "680010079201_HUS311736_FACTURA.pdf").exists()
+    assert plan[0].omitidos and "no la factura original" in plan[0].omitidos[0]
+
+
+def test_la_factura_que_ya_esta_en_la_carpeta_manda_sobre_la_del_xml(tmp_path):
+    """Las facturas ya armadas se pueden volver a correr sin susto.
+
+    Cuando lleguen las notas crédito que faltaban, el área vuelve a correr el
+    bot apuntando a la carpeta del XML donde ya dejó los folios. Como la
+    factura original ya está en la carpeta de la factura, el XML ni se mira.
+    """
+    xml = tmp_path / "XML"
+    xml.mkdir()
+    (xml / "680010079201_HUS311736_FACTURA.pdf").write_bytes(
+        _folio_de_factura_ya_armado(tmp_path).read_bytes()
+    )
+
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "1 FACTURA.pdf", paginas=3)
+    copias = org.copiar_facturas(org.planificar(raiz), org.indice_facturas(xml), aplicar=True)
+
+    assert copias[0].estado == org.ESTADO_YA_ESTABA
+
+
+def test_una_factura_de_verdad_sigue_pasando(tmp_path):
+    """El candado mira la firma, no el nombre: la factura del XML no se frena."""
+    xml = tmp_path / "XML"
+    _pdf(xml / "680010079201_HUS311736_FACTURA.pdf")
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "HC.pdf")
+    copias = org.copiar_facturas(org.planificar(raiz), org.indice_facturas(xml), aplicar=True)
+
+    assert copias[0].estado == org.ESTADO_COPIADA
+    assert (raiz / "HUS311736" / "680010079201_HUS311736_FACTURA.pdf").exists()
