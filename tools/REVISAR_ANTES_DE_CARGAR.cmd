@@ -54,14 +54,12 @@ REM --- Que archivo revisar ---
 set "ARCHIVO=%~1"
 if not "%ARCHIVO%"=="" goto :revisar
 
+REM  El listado se arma con una subrutina y no con un bloque anidado: dentro
+REM  de un ( ... ) de CMD, un `echo` con parentesis sin escapar mata el bot
+REM  entero al leerlo, aunque esa rama no se ejecute. Lo aprendio el repo el
+REM  16-09-2026 con UNIR_SOPORTES_ADRES.cmd, y una prueba lo vigila.
 set /a N=0
-for %%F in ("%AQUI%*.xlsx") do (
-  echo %%~nxF | findstr /b /i "AUDITORIA_ ~$" >nul || (
-    set /a N+=1
-    call set "OPCION_%%N%%=%%~fF"
-    call echo    [%%N%%] %%~nxF
-  )
-)
+for %%F in ("%AQUI%*.xlsx") do call :ofrecer "%%~fF" "%%~nxF"
 if %N%==0 (
   echo   No hay ningun Excel junto a este archivo.
   echo   Copia aca el Excel de respuestas y vuelve a darle doble clic.
@@ -94,3 +92,11 @@ if errorlevel 1 (
 echo.
 pause
 exit /b 0
+
+REM --- Ofrece un Excel, saltandose los que ya son una auditoria ------------
+:ofrecer
+echo.%~2 | findstr /b /i "AUDITORIA_ ~$" >nul && goto :eof
+set /a N+=1
+call set "OPCION_%%N%%=%~1"
+call echo    [%%N%%] %~2
+goto :eof
