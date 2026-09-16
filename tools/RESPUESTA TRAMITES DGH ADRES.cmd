@@ -80,7 +80,7 @@ if defined PDFS (
   %PYEXE% -c "import pdfplumber" >nul 2>&1
   if errorlevel 1 (
     echo.
-    echo   Instalando pdfplumber (solo la primera vez)...
+    echo   Instalando pdfplumber ^(solo la primera vez^)...
     %PYEXE% -m pip install --quiet pdfplumber
   )
 )

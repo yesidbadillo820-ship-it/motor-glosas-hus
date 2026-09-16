@@ -105,7 +105,7 @@ goto inicio
 :probar
 if not exist "%~dp0RUN_NOCTURNO.cmd" (
   echo.
-  echo   [!] Primero instala la tarea (opcion 1).
+  echo   [!] Primero instala la tarea ^(opcion 1^).
   echo.
   pause
   goto inicio

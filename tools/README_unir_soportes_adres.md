@@ -107,6 +107,32 @@ y entran solas de cuartas, sin rehacer nada.
 **El DETALLADO ya no queda por fuera**: antes se dejaba en Excel aparte; ahora
 es el renglón 2 de este folio, en PDF.
 
+**Y ya no hay que copiarlo a mano carpeta por carpeta.** El detallado no vive
+en la carpeta del gestor: sale de
+[`descontar_aceptado_detallado.py`](README_descontar_aceptado_detallado.md), ya
+sin la plata que el hospital aceptó. Con **`--detallados`** el bot lo trae él
+mismo a cada carpeta, igual que trae la factura con `--carpeta-facturas`:
+
+```
+py tools\unir_soportes_adres.py --folio ^
+    --carpeta      "Z:\...\TECNICOS\CAROLINA" ^
+    --carpeta-facturas "Z:\...\4.FACTURAS CON XML\XML" ^
+    --detallados   "Z:\...\DETALLADOS_31078_PDF"
+```
+
+Tres cosas que hace solo:
+
+- **Lo copia con la palabra DETALLADO en el nombre.** Salen llamándose solo
+  `HUS405985.pdf`, y con ese nombre el bot no sabría que son el detallado: se
+  irían a OTROS del folio **clínico**. Quedan como `HUS405985 DETALLADO.pdf`.
+- **No se lo pone si la factura ya lo trae pegado adentro** (el caso de la
+  HUS311736): el folio subiría al ADRES con el detallado dos veces.
+- **No pisa nada** de lo que ya esté en la carpeta, y un archivo bloqueado o el
+  share caído se salta esa factura sin tumbar las demás.
+
+Si el detallado está en Excel, lo copia igual y lo deja anotado para
+`--convertir-detallado`.
+
 ### Ojo: la factura del XML a veces YA es el folio completo
 
 En el paquete 31068, el `680010079201_HUS311736_FACTURA.pdf` que viene con el
@@ -215,6 +241,7 @@ py tools\unir_soportes_adres.py --folio ^
 | `--carpeta` | La carpeta del gestor (CAROLINA, CLAUDIA, OSCAR…) |
 | `--folio` | El trabajo completo: numerar y armar los DOS folios |
 | `--carpeta-facturas` | Carpeta `4.FACTURAS CON XML\XML`, de donde se trae el PDF de cada factura |
+| `--detallados` | Carpeta con el detallado de cada factura, ya en PDF. El bot lo trae a cada carpeta |
 | `--convertir-detallado` | Pasar a PDF el detallado que esté en Excel |
 | `--prefijo` | NIT para nombrar los folios, si los archivos no lo traen |
 | `--facturas archivo.xlsx` | Solo las facturas de esa lista. Sin esto, todas las carpetas |
@@ -297,7 +324,7 @@ En el reporte CSV:
 
 ## 6) Pruebas
 
-`tests/test_tools/test_unir_soportes_adres.py` (149 pruebas). Cubren el orden
+`tests/test_tools/test_unir_soportes_adres.py` (217 pruebas). Cubren el orden
 completo de los trece grupos del folio clínico y los cuatro del de la factura,
 que gane la palabra más larga, que las abreviaturas no casen dentro de otras
 palabras, que ningún archivo se pierda, que sin `--aplicar` no se escriba nada,
