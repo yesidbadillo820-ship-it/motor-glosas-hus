@@ -3198,9 +3198,20 @@ def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
 # y si no hay ni rastro de cuenta —ni UVB, ni SMDLV, ni una multiplicación, ni
 # un segundo monto además del objetado—. Un dictamen de tarifa que discuta
 # motivación, extemporaneidad o competencia no la dispara: no afirma tarifa.
+# 16-09-2026 — el cargue a DGH del 16-09 destapó que la red tenía dos huecos y
+# por ellos se coló la plantilla fija de tarifas en 3.522 renglones ($336
+# millones objetados), todos sin una sola cifra:
+#   · «CONFORME AL MANUAL TARIFARIO»: la «L» de «AL» rompía el patrón, que
+#     pedía «CONFORME A» seguido de espacio.
+#   · «LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA»: afirmar que se
+#     facturó A una tarifa es afirmar conformidad igual que decir que «se
+#     ajusta», y no estaba en la lista.
+# Las dos formas afirman lo mismo: que el valor facturado es el de la tarifa.
+# Quien lo afirma tiene que exhibir la cuenta.
 _RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
-    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON|CONFORME\s+A)"
-    r"(?:\W+\w+){0,6}?\W+TARIFA",
+    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON"
+    r"|CONFORME\s+AL?\b|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
+    r"(?:\W+\w+){0,6}?\W*TARIFA",
     re.IGNORECASE,
 )
 # Rastro de que alguien hizo la cuenta. Ojo: nombrar la UVB NO es hacer una
@@ -9004,10 +9015,22 @@ def _frase_uvb_segun_fecha(fecha_hecho) -> str:
             f"SALUD (MANUAL TARIFARIO SOAT INDEXADO A LA UVB VIGENTE EN {anio}, "
             "AÑO DE LA PRESTACIÓN)"
         )
+    # 16-09-2026 — ESTA FRASE SE LE ESTABA DICIENDO A LA EPS. El paréntesis
+    # cerraba con «VALOR A CONFIRMAR CON LA FECHA DEL SERVICIO ANTES DE
+    # RADICAR», que es una instrucción para el auditor del HUS, no un argumento
+    # jurídico. Salió radicada en 3.599 renglones del cargue del 16-09 —
+    # $288 millones objetados— y lo que la entidad lee es al hospital diciendo
+    # por escrito que no confirmó el valor que está reclamando. Con eso ratifica
+    # sin discutir el fondo.
+    #
+    # La frase de abajo es cierta y completa sin la confesión: sin fecha de
+    # prestación no se afirma un año ni un valor de UVB, se cita la norma y
+    # punto. El aviso para el auditor va aparte, con la voz del motor (⚠), que
+    # es la que el dictamen sabe quitar antes de radicar.
     return (
         "DE CONFORMIDAD CON LA CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE "
         "SALUD (MANUAL TARIFARIO SOAT INDEXADO A LA UVB VIGENTE A LA FECHA DE LA "
-        "PRESTACIÓN — VALOR A CONFIRMAR CON LA FECHA DEL SERVICIO ANTES DE RADICAR)"
+        "PRESTACIÓN DEL SERVICIO)"
     )
 
 

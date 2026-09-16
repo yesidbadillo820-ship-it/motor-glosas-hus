@@ -27,7 +27,24 @@ class TestLaUvbNoSeAfirmaAOjo:
         t = generar_texto_injustificada("LA PREVISORA", "TA0301", "$ 1.254.000")
         assert "12.110" not in t
         assert "SOAT 2026" not in t
-        assert "CONFIRMAR CON LA FECHA DEL SERVICIO" in t
+        assert "UVB VIGENTE A LA FECHA DE LA PRESTACIÓN DEL SERVICIO" in t
+
+    def test_y_no_le_confiesa_a_la_entidad_que_falta_confirmar(self):
+        """16-09-2026 — esta prueba pedía lo contrario, y estaba equivocada.
+
+        Para no afirmar la UVB a ciegas, la plantilla cerraba el paréntesis con
+        «VALOR A CONFIRMAR CON LA FECHA DEL SERVICIO ANTES DE RADICAR». El
+        cuidado era el correcto; el medio, no: esa frase es una instrucción para
+        el auditor del HUS y salió radicada a la EPS en 3.599 renglones del
+        cargue del 16-09 — $288 millones objetados. Lo que la entidad lee es al
+        hospital diciéndole por escrito que no confirmó el valor que reclama.
+
+        Sin fecha se cita la norma y se dice que rige la UVB de la fecha de
+        prestación. Eso es cierto, completo, y no le regala nada a la entidad.
+        """
+        t = generar_texto_injustificada("LA PREVISORA", "TA0301", "$ 1.254.000")
+        assert "ANTES DE RADICAR" not in t.upper()
+        assert "A CONFIRMAR" not in t.upper()
 
     def test_con_fecha_de_2026_va_el_valor(self):
         t = generar_texto_injustificada(
