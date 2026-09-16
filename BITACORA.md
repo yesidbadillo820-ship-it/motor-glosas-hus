@@ -1021,6 +1021,34 @@ todo en verde, sin cambios en los otros lotes.
 
 La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
 pantalla usa este mismo bot.
+### 16-09-2026 (2) — Finalizar las 44 En Pausa que el médico ya respondió
+
+Quedaban las **44 facturas En Pausa** (las de mayor valor, ~$2.500 millones):
+el equipo médico ya había respondido TODAS sus glosas de calidad en el portal,
+y solo faltaba dar **«Terminar Respuesta»** y sacar la evidencia de cada una.
+
+El bot normal no servía para esto: al ver glosas de CALIDAD dejaba la factura
+abierta (`SOLO_CALIDAD` / `OK_CALIDAD_ABIERTA`) en vez de finalizarla. Y forzarlo
+con `--incluir-calidad` tenía un riesgo real: si alguna glosa hubiera quedado
+SIN RESPUESTA, el bot la habría respondido con el texto genérico de tarifas
+sobre una glosa de pertinencia — un error grave, y en las facturas más caras.
+
+**Solución: el modo nuevo `--solo-terminar`.** No responde absolutamente nada:
+abre cada factura y **solo si el portal ya no tiene ninguna glosa SIN RESPUESTA**
+da Terminar y captura la evidencia. Si queda una pendiente, no la cierra a
+medias: la reporta `PENDIENTES` para responderla primero. No necesita `--excel`;
+se le pasa la lista de facturas.
+
+```powershell
+py tools\responder_glosas_coosalud.py --solo-terminar ^
+  --lista "D:\...\44_EN_PAUSA.txt" ^
+  --reporte "D:\...\REPORTE_FINALIZAR_44.csv" ^
+  --evidencias "D:\...\EVIDENCIAS 44"
+```
+
+Como siempre, primero el piloto de una con `--con-cabeza` para ver que solo
+finalice y no toque nada.
+
 ### 16-09-2026 — Las 161 pendientes del portal, ya con OBJECIONES y respuesta
 
 El auditor bajó del portal el ZIP de las **161 facturas** que el 15-sep habían
