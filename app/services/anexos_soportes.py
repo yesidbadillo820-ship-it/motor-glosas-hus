@@ -347,3 +347,107 @@ def contexto_para_la_ia(texto_glosa: str, hay_soportes_adjuntos: bool = False) -
     if not hay_soportes_adjuntos:
         bloque += _REGLA_SIN_ADJUNTOS + "\n"
     return bloque
+
+
+# ── El soporte que le piden, y dónde está ────────────────────────────────
+#
+# 16-09-2026, señalado por el auditor sobre el lote de la factura HUS0000549506:
+#
+#   «sigue saliendo lo mismo: pura normatividad y no una respuesta dirigida a
+#    contestar la glosa como es. La normatividad es importante, pero no que sea
+#    el único recurso para responder la glosa sin citar ni mirar los soportes.»
+#
+# El caso que lo prueba, el concepto de más plata del lote ($4.638.000):
+#
+#   La entidad objetó : «AUSENCIA DE EPICRISIS QUE SOPORTE LA ESTANCIA
+#                        HOSPITALARIA DE 12 DIAS»
+#   En el expediente  : EPI_900006037_HUS549506.pdf  ← la epicrisis
+#   El escrito dijo   : «LA FACTURA FUE RADICADA ACOMPAÑADA DE LA TOTALIDAD DE
+#                        LOS SOPORTES MÍNIMOS EXIGIDOS POR EL ANEXO TÉCNICO
+#                        No. 5…» + una lista genérica de nueve documentos.
+#
+# El motor SABÍA cuál soporte exige la causal y TENÍA el archivo con su nombre:
+# lo pinta en el panel de la pantalla. Pero ese cruce se calculaba DESPUÉS de
+# que la IA escribiera, sólo para el panel, así que la IA nunca lo vio. Y el
+# propio motor terminaba pidiéndole al auditor —por escrito— que hiciera a mano
+# lo que él ya podía hacer: «nómbrelo en el escrito con su folio y su fecha».
+#
+# Que esto es lo que decide la glosa no es opinión: en el acta de conciliación
+# del 2 y 3 de septiembre el auditor de la EPS ratificó 31 renglones diciendo
+# «NO SE ANEXA SOPORTE DE PATOLOGIA PARA VERIFICAR Y SUBSANAR OBJECION —
+# ANEXAN OTROS DOCUMENTOS QUE NO SE ESTAN SOLICITANDO EN LA GLOSA INICIAL».
+# Pide UN documento y le mandan nueve que no pidió.
+
+_COMO_SE_LLAMA = {
+    "historia_clinica": "la historia clínica",
+    "epicrisis": "la epicrisis",
+    "hoja_atencion_urgencias": "la hoja de atención de urgencias",
+    "hoja_administracion_medicamentos": "la hoja de administración de medicamentos",
+    "descripcion_quirurgica": "la descripción quirúrgica",
+    "registro_anestesia": "el registro de anestesia",
+    "factura_electronica": "la factura electrónica de venta",
+    "rips": "los RIPS radicados",
+    "cuv": "el CUV — constancia de validación del Ministerio",
+    "autorizacion": "la autorización",
+}
+
+
+def el_soporte_que_piden_y_donde_esta(codigo_glosa: str, numero_factura: str) -> str:
+    """Lo que la causal exige, cruzado contra lo que de verdad hay en el expediente.
+
+    Cadena vacía cuando no se puede probar nada: sin causal reconocida, sin
+    número de factura, sin índice, o cuando el documento exigido NO está. Eso
+    último es deliberado — si el soporte no aparece, el escrito no debe decir
+    que sí, y hay otras mallas que se encargan de avisarlo.
+    """
+    if not codigo_glosa or not str(numero_factura or "").strip():
+        return ""
+    try:
+        from app.services.catalogo_glosas import soportes_que_pide
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        exige = list(soportes_que_pide(codigo_glosa) or ())
+        if not exige:
+            return ""
+        encontrados = get_indexer().lookup(str(numero_factura).strip()) or []
+    except Exception:  # sin catálogo o sin índice no se afirma nada
+        return ""
+
+    archivos: dict[str, str] = {}
+    for s in encontrados:
+        if not isinstance(s, dict):
+            continue
+        tipo = str(s.get("tipo") or "")
+        nombre = str(s.get("nombre_archivo") or "").strip()
+        if tipo and nombre and tipo not in archivos:
+            archivos[tipo] = nombre
+
+    hallados = [(t, archivos[t]) for t in exige if t in archivos]
+    if not hallados:
+        return ""
+
+    renglones = "\n".join(f"  · {_COMO_SE_LLAMA.get(t, t)} — archivo «{a}»" for t, a in hallados)
+    frase = (
+        "los documentos que siguen, y están radicados"
+        if len(hallados) > 1
+        else "el documento que sigue, y está radicado"
+    )
+    return (
+        "═══ EL SOPORTE QUE LE PIDEN YA ESTÁ EN EL EXPEDIENTE — NÓMBRELO ═══\n"
+        f"La causal {codigo_glosa} se contesta con {frase} "
+        f"con la factura {str(numero_factura).strip()}:\n"
+        f"{renglones}\n\n"
+        "ESTO NO ES OPCIONAL, Y VA ANTES QUE CUALQUIER NORMA:\n"
+        "1. Nombrá el archivo TAL CUAL está escrito arriba, dentro del "
+        "argumento. No «los soportes», no «la totalidad de los soportes»: el "
+        "nombre del archivo.\n"
+        "2. NO enumeres los demás soportes de la factura. La entidad pidió "
+        "ESTE. Mandarle nueve documentos que no pidió es la razón que ella "
+        "misma escribió 31 veces para ratificar: «anexan otros documentos que "
+        "no se están solicitando en la glosa inicial».\n"
+        "3. Las normas van DESPUÉS, y sólo para sostener que ese documento "
+        "basta. Un escrito que cita siete resoluciones y no nombra el "
+        "documento que le pidieron es un escrito que la entidad da por no "
+        "contestado.\n"
+        "═══════════════════════════════════════════════════════\n"
+    )
