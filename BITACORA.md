@@ -1021,6 +1021,43 @@ todo en verde, sin cambios en los otros lotes.
 
 La mejora también se nota en la **pantalla de objeciones** del motor, porque esa
 pantalla usa este mismo bot.
+### 16-09-2026 (3) — Las 7 «sin masivo»: respuestas de calidad listas para VCO
+
+De las 44 En Pausa, **7 facturas no aparecían en ningún masivo de DGH**
+(HUS527358, HUS529493, HUS530150, HUS530676, HUS531001, HUS531885, HUS533202).
+El auditor pegó las glosas de **calidad (pertinencia)** de esas facturas —todas
+**SIN RESPUESTA** en VCO— y pidió armarles la respuesta para cargarlas y cerrar.
+
+**Lo que se encontró al revisar el pegado y el Excel de recepción de DGH:**
+
+- Solo llegaron **5 de las 7**. **HUS531885 y HUS533202 no están** ni en lo
+  pegado ni en la recepción de DGH; sin sus glosas no se pueden armar.
+- **HUS531001 es un «glosón de la cuenta completa»:** la EPS objetó por
+  pertinencia **1.122 renglones por $132.780.881** (paciente con síndrome
+  mielodisplásico con exceso de blastos). En VCO tiene 1.122 glosas de calidad,
+  pero en la recepción de DGH figuran solo **22** (las de omeprazol) — vale la
+  pena confirmar por qué DGH recibió tan pocas.
+
+**Entregable:** `RESPUESTAS CALIDAD VCO - 5 FACTURAS.xlsx`, hoja BASE con las
+**1.133 glosas de calidad SIN RESPUESTA** ($155.854.798), cada una con código
+**RE9901 (NO ACEPTO)** y un texto **genérico técnico-jurídico de pertinencia**:
+se apoya en la **autonomía del médico tratante (art. 17, Ley 1751/2015)**,
+remite a la **historia clínica** y activa la **aceptación tácita (art. 57 Ley
+1438/2011 + Decreto 441/2022)**. **No se inventó ningún dato clínico.** Se carga
+con `responder_glosas_coosalud.py --incluir-calidad` (piloto de 1 factura
+primero).
+
+**Ojo que no se negocia:** la respuesta de CALIDAD la dicta el **área médica**
+(por eso `consolidar` la deja vacía). Este texto es la **postura defensiva
+genérica** —protege y para el reloj, no concede nada—, pero para la conciliación
+formal, sobre todo en HUS531001 y en el omeprazol (CL0701, criterios INVIMA), el
+argumento del especialista pesa mucho más. Si las doctoras pasan su texto, se
+reemplaza la columna `OBSERVACION RTA GLOSA`.
+
+**Queda pendiente:** (1) cambiar el texto de HUS531001 por el del
+oncohematólogo si lo entregan; (2) conseguir las glosas de calidad de HUS531885
+y HUS533202 para armarlas.
+
 ### 16-09-2026 (2) — Finalizar las 44 En Pausa que el médico ya respondió
 
 Quedaban las **44 facturas En Pausa** (las de mayor valor, ~$2.500 millones):
