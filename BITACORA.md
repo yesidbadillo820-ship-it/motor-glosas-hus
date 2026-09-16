@@ -10,15 +10,17 @@
 
 ---
 
-### ADRES 31078: los 96 folios armados, y las 28 facturas que no tienen soportes (16-09, noche)
+### ADRES 31078: el paquete entero armado y entregado — 76 facturas, 152 folios (16-09, noche)
 
-Se terminó de armar el paquete. **CAROLINA y OSCAR quedaron completos**:
+Se terminó de armar el 31078 **completo**. Las 76 facturas del paquete quedaron
+con sus dos folios, y todos están ya en la carpeta de entrega.
 
-| Gestor | Facturas | Folio clínico | Folio de la factura |
-|---|---|---|---|
-| CAROLINA | 25 | 759 páginas | 320 páginas |
-| OSCAR | 23 | 316 páginas | 233 páginas |
-| **Total** | **48** | **96 folios** | |
+| De dónde | Facturas | Páginas EPICRIS | Páginas FACTURA |
+|---|---:|---:|---:|
+| CAROLINA | 25 | 759 | 320 |
+| OSCAR | 23 | 316 | 233 |
+| Sin soportes recogidos | 28 | 94 | 257 |
+| **Total** | **76** | **1.169** | **810** |
 
 El folio de la factura quedó en el orden que pidió el área: **1 factura ·
 2 detallado (ya sin lo que se aceptó) · 3 representación gráfica · 4 nota
@@ -26,24 +28,43 @@ crédito**. La representación gráfica **ya viene dentro** del PDF del XML, as�
 que el bot no le pega otra encima: parte ese PDF y mete el detallado en la
 mitad.
 
-Cada folio quedó **dentro de la carpeta de su factura**, junto a sus soportes
-(`…\SOPORTES\TECNICOS\OSCAR\HUS405724\680010079201_HUS405724_FACTURA.pdf`).
-Las carpetas de origen —el XML, los detallados y las notas— no se tocaron: el
-bot copia, no mueve.
+**Dónde quedó todo.** Los 152 folios están en
+`…\5.PAQUETE 31078-RAD.JULIO 23\5.FACTURAS - XML\XML`, que es la carpeta de
+entrega: **76 `_EPICRIS.pdf` y 76 `_FACTURA.pdf`**. Como el folio de la factura
+se llama igual que la factura original, las 76 facturas originales se guardaron
+antes en la carpeta hermana
+`5.FACTURAS - XML\FACTURAS ORIGINALES ANTES DEL FOLIO 16092026`. Nada se
+perdió y nada se movió de las carpetas de origen: el bot copia.
 
-**Faltan 8 notas crédito** (3 de CAROLINA: HUS410924, HUS411949, HUS413544;
-5 de OSCAR: HUS406687, HUS408280, HUS410359, HUS411737, HUS412949). No es un
-error: todavía no las han sacado. Cuando lleguen se vuelve a correr el mismo
-comando y entran solas de cuartas, sin dañar lo ya armado.
+**La lección del día: no dar una factura por perdida por no tener carpeta de
+soportes.** A media tarde 28 facturas ($50,7 millones) estaban apuntadas aquí
+como «hay que recoger soportes o radicar solo la respuesta», porque no tenían
+carpeta bajo `SOPORTES\TECNICOS` —LEIDY, LAURA y ZULAY no habían subido nada—.
+El auditor insistió en que en el paquete estaba todo, y tenía razón: una
+búsqueda por número en todo el árbol mostró que las 28 tenían **factura**
+(carpeta del XML), **detallado ajustado**, **respuesta a glosa**
+(`SOPORTES\RTA_ADRES_16092026`) y **nota crédito** 17 de ellas. Bastó con
+crearles 28 carpetas vacías en `SOPORTES\TECNICOS\SIN SOPORTES RECOGIDOS` y
+correr el mismo bot: los 56 folios salieron completos. **Antes de pedirle
+soportes a un gestor, hay que mirar qué insumos ya están en el paquete.**
 
-**Por qué son 48 folios y no 76.** El paquete tiene **81 facturas**; 76 tienen
-detallado. De esas, **solo 48 tienen carpeta de soportes recogida**. Las otras
-**33 (por $51.117.218)** no tienen carpeta en `SOPORTES\TECNICOS` — y 5 de
-ellas tampoco tienen detallado, por eso la cuenta da 48 + 28 = 76. Bajo
-`TECNICOS` solo existen las carpetas de CAROLINA y OSCAR: **LEIDY, LAURA y
-ZULAY no han subido nada**. El listado está en `CONTROL_FOLIOS_31078` y en
-`SIN_SOPORTES_31078.txt`. Es decisión del área: recoger los soportes, o radicar
-esas facturas solo con la respuesta a glosa.
+Lo que esas 28 no tienen es historia clínica: su folio clínico lleva la
+carátula y la respuesta a glosa, nada más. Eso queda dicho para que el área
+sepa qué está radicando.
+
+**Faltan 19 notas crédito.** No es un error: todavía no las han sacado. Cuando
+lleguen se vuelve a correr el mismo comando y entran solas de cuartas, sin
+dañar lo ya armado.
+
+- CAROLINA (3): HUS410924, HUS411949, HUS413544.
+- OSCAR (5): HUS406687, HUS408280, HUS410359, HUS411737, HUS412949.
+- Sin soportes (11): HUS405882, HUS406915, HUS407662, HUS411008, HUS411717,
+  HUS411866, HUS411886, HUS412314, HUS412958, HUS412985, HUS413616.
+
+**Las 5 que no se armaron** (para llegar a las 81 del trámite): HUS412986,
+HUS411859, HUS413289, HUS413604 y HUS410260. A esas **no les llegó la factura
+en el paquete** —no están en la carpeta del XML— y tampoco tienen detallado.
+No hay con qué armarles folio; el área tiene que reclamarlas.
 
 **Un candado nuevo en el bot.** El área entrega el paquete dejando los folios
 armados en la misma carpeta del XML, encima de la factura original — y el folio

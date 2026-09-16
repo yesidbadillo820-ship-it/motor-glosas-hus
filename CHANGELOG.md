@@ -2,6 +2,17 @@
 
 ## Sesión 16-sep-2026 (noche) — El folio de la factura del ADRES 31078
 
+**El paquete 31078 quedó armado entero: 76 facturas, 152 folios**, todos en la
+carpeta de entrega (`5.FACTURAS - XML\XML`), con las 76 facturas originales
+guardadas aparte antes de que el folio las pisara. 1.169 páginas en los EPICRIS
+y 810 en los FACTURA.
+
+De esas 76, **28 no tenían carpeta de soportes** y estuvieron a punto de
+quedarse por fuera. Sí tenían todo lo demás en el paquete —factura, detallado
+ajustado, respuesta a glosa y 17 con nota crédito—, así que bastó crearles la
+carpeta vacía y correr el mismo bot.
+
+
 **Los 96 folios del paquete.** CAROLINA (25 facturas: 759 páginas de folio
 clínico + 320 del folio de la factura) y OSCAR (23: 316 + 233). El folio de la
 factura sale en el orden del área —factura · detallado sin lo aceptado ·
