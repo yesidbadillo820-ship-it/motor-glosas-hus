@@ -93,10 +93,9 @@ class TestNoBloqueaLoQueSiEstaBien:
     """Una red que bloquea de más es peor que no tenerla."""
 
     def test_deja_pasar_el_escrito_que_si_hace_la_cuenta(self):
-        bueno = _el_escrito().replace(
-            "TARIFA SOAT PLENA.",
-            "TARIFA SOAT PLENA: EL CUPS 890701 ESTÁ TARIFADO EN 8,07 UVB × "
-            "$12.110 = $97.728, QUE ES EL VALOR FACTURADO.",
+        bueno = _el_escrito() + (
+            " EL CUPS 890701 ESTÁ TARIFADO EN 8,07 UVB × $12.110 = $97.728, "
+            "QUE ES EL VALOR FACTURADO."
         )
         assert not _glosa_de_tarifa_sin_una_cifra(bueno, "TA2901")
 

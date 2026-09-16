@@ -79,9 +79,23 @@ class TestNoSeMezclanLosDosRegimenes:
         assert "MANUAL DE TARIFAS PROPIAS" in t
 
     def test_sin_tarifa_propia_mantiene_el_soat_supletorio(self):
-        t = _escrito(SIN_TARIFA)
+        """Con un pagador SIN contrato, que es donde el SOAT supletorio aplica.
+
+        16-09-2026: esta prueba usaba COOSALUD y por eso empezó a fallar. Bien
+        que fallara: COOSALUD tiene contrato a SOAT −15 %, así que afirmarle
+        «SOAT pleno» es confesarle el mayor valor que objetó.
+        """
+        t = _quitar_causal_propia_del_cuerpo(
+            generar_texto_injustificada(
+                "ASEGURADORA SIN CONTRATO", "TA2901", "$ 97.671", texto_contextual=SIN_TARIFA
+            ),
+            "TA2901",
+        )
         assert "TARIFA SOAT PLENA" in t
         assert "TARIFAS PROPIAS" not in t
+
+    def test_a_coosalud_no_se_le_afirma_soat_pleno(self):
+        assert "TARIFA SOAT PLENA" not in _escrito(SIN_TARIFA)
 
     def test_la_norma_del_soat_se_cita_en_los_dos_casos(self):
         for g in (CON_TARIFA, SIN_TARIFA):

@@ -8058,6 +8058,26 @@ def _item_del_anexo_dmbug(cups: str | None) -> str:
         return ""
 
 
+def _la_malla_conoce_contrato(pagador: str, fecha_hecho) -> bool:
+    """¿La malla contractual tiene un contrato de este pagador para esa fecha?
+
+    Con fecha, exige que el contrato cubriera el servicio. Sin fecha basta con
+    que el pagador tenga contrato: negarlo sería peor que no decir nada.
+    """
+    try:
+        from app.services import malla_contractual as _malla
+
+        if fecha_hecho is None:
+            # Sin fecha del servicio no se puede saber si el contrato lo
+            # cubría: un contrato de 2017 no prueba nada de una atención de
+            # 2026. Se deja decidir a la tabla de contratos, como siempre, y la
+            # premisa de más abajo se encarga de no negar lo que sí existe.
+            return False
+        return _malla.vigente(pagador, fecha_hecho) is not None
+    except Exception:  # la malla nunca puede tumbar un dictamen
+        return False
+
+
 def _dmbug_cubierto_por_el_contrato(fecha_hecho) -> bool:
     """¿El servicio se prestó dentro del plazo del contrato 440-DIGSA/DMBUG-2025?
 
@@ -8990,8 +9010,57 @@ def _fecha_del_formulario(data):
     return getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
 
 
-def _regimen_tarifario_aplicado(tarifa_propia: str) -> str:
-    """Bajo qué tarifa se facturó, dicho una sola vez y sin mezclar regímenes."""
+def _hay_contrato_en_la_malla(eps: str) -> bool:
+    """¿La malla tiene ALGÚN contrato de este pagador, con fecha o sin ella?
+
+    Distinto de `_la_malla_conoce_contrato`, que exige que el contrato cubriera
+    la fecha del servicio. Acá sólo interesa saber si existe vínculo, para no
+    afirmar un régimen tarifario a ciegas cuando no se sabe la fecha.
+    """
+    try:
+        from app.services.malla_contractual import contratos_de
+
+        return bool(contratos_de(eps or ""))
+    except Exception:  # la malla nunca puede tumbar un dictamen
+        return False
+
+
+def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
+    """De qué contrato se parte. Nunca se niega uno que existe.
+
+    16-09-2026. El texto arrancaba siempre con «NO EXISTE CONTRATO PACTADO ENTRE
+    LAS PARTES». Es la premisa de la que cuelga todo lo demás, y en el cargue
+    del 16-09 salió falsa 2.785 veces a COOSALUD —que tiene dos contratos
+    vigentes a SOAT −15%— y 11 veces al Dispensario, que tiene el 440-DIGSA.
+
+    El auditor explicó el caso del Dispensario: el contrato existe y opera hasta
+    agotar el recurso; lo vencido es el plazo, y la adición que lo revive aún no
+    se ha suscrito. Eso se dice tal cual: es cierto, y conserva el argumento de
+    que en ausencia de tarifa pactada vigente rige el manual supletorio.
+    """
+    try:
+        from app.services.malla_contractual import premisa_contractual
+
+        premisa = premisa_contractual(eps or "", fecha_hecho)
+        if premisa:
+            return premisa
+    except Exception as _e:  # la malla nunca puede tumbar un dictamen
+        logger.debug(f"[PREMISA-CONTRATO] no evaluada: {_e}")
+    return (
+        "NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA. "
+    )
+
+
+def _regimen_tarifario_aplicado(tarifa_propia: str, hay_contrato_vigente: bool = False) -> str:
+    """Bajo qué tarifa se facturó, dicho una sola vez y sin mezclar regímenes.
+
+    16-09-2026 — NUNCA «SOAT PLENO» CON CONTRATO VIVO. Si hay contrato vigente y
+    el escrito dice que se facturó a SOAT pleno, está confesando por escrito el
+    mayor valor que le objetaron: el contrato de COOSALUD es SOAT −15%, así que
+    «SOAT pleno» ES la glosa. La entidad sólo tiene que leerlo y ratificar.
+    """
+    if hay_contrato_vigente:
+        return "LA FACTURACIÓN SE REALIZÓ CONFORME A LA TARIFA PACTADA EN ESE CONTRATO. "
     if tarifa_propia:
         return (
             "LA FACTURACIÓN SE REALIZÓ CONFORME AL MANUAL DE TARIFAS PROPIAS DE "
@@ -9085,6 +9154,11 @@ def generar_texto_injustificada(
     # código está en el manual del HUS, el argumento es la tarifa institucional;
     # si no está, es el SOAT supletorio. Nunca los dos.
     _tarifa_propia = _frase_de_la_tarifa_institucional(texto_contextual)
+    _contrato_vivo = _la_malla_conoce_contrato(eps or "", fecha_hecho)
+    # Sin fecha, con contrato en la malla, no se afirma ningún régimen: decir
+    # «SOAT pleno» podría ser la confesión de la glosa, y decir «la tarifa
+    # pactada» podría ser falso si el servicio quedó fuera del plazo.
+    _sin_regimen = fecha_hecho is None and _hay_contrato_en_la_malla(eps)
     valor_str = (
         valor
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
@@ -9105,9 +9179,8 @@ def generar_texto_injustificada(
         f"INTERPUESTA POR {entidad} BAJO EL CÓDIGO {codigo_str}, POR VALOR "
         f"OBJETADO DE {valor_str}. "
         f"LA OBJECIÓN NO SE AJUSTA AL MARCO CONTRACTUAL NI NORMATIVO POR LAS "
-        f"SIGUIENTES RAZONES: EN PRIMER LUGAR, NO EXISTE CONTRATO PACTADO ENTRE "
-        f"LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA. "
-        f"{_regimen_tarifario_aplicado(_tarifa_propia)}"
+        f"SIGUIENTES RAZONES: EN PRIMER LUGAR, {_premisa_del_contrato(eps, fecha_hecho)}"
+        f"{'' if _sin_regimen else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo)}"
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "
@@ -9586,7 +9659,29 @@ class GlosaService:
         es_tarifa = prefijo == "TA"
 
         eps_key = str(data.eps).upper().replace(" / SIN DEFINIR", "").strip()
-        tiene_contrato = eps_key in (contratos_db or {})
+        # 16-09-2026 — EL DEFECTO MÁS CARO DEL CARGUE DEL 16-09.
+        #
+        # Esta línea leía SOLO `contratos_db`. Si la tabla de contratos del PC
+        # no tiene cargado al pagador, `tiene_contrato` sale en False y la glosa
+        # de tarifa se contesta con el texto de «SIN CONTRATO», que afirma:
+        #
+        #   «NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES … POR LO QUE LA
+        #    FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA»
+        #
+        # Salió 2.785 veces a COOSALUD en el cargue del 16-09. Y la malla
+        # contractual del propio proyecto tiene DOS contratos de COOSALUD
+        # vigentes —68001S00060339-24 y 68001C00060340-24—, los dos a
+        # **SOAT −15%**. O sea que el escrito le estaba diciendo a COOSALUD, por
+        # escrito, que facturó a SOAT pleno cuando lo pactado era SOAT −15%:
+        # eso no es una defensa, es la confesión de la glosa que le pusieron
+        # («mayor valor cobrado»). La entidad sólo tiene que leerlo y ratificar.
+        #
+        # La malla es fuente de verdad del proyecto igual que la tabla, y no
+        # depende de que alguien haya cargado un Excel en ese PC. Basta con que
+        # UNA de las dos conozca el contrato para no negarlo.
+        tiene_contrato = eps_key in (contratos_db or {}) or _la_malla_conoce_contrato(
+            eps_key, _fecha_del_formulario(data)
+        )
 
         argumento_fijo = None
         # Casos F, I, L, M, O (02-09-2026) — CONTRADICCIONES QUE EL MODELO NO
