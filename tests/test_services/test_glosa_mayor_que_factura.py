@@ -15,7 +15,11 @@ el de extemporaneidad: el dictamen no cambia, se le pone el dato al lado.
 
 from __future__ import annotations
 
-from app.services.glosa_service import _facturado_y_objetado, _monto_por_etiqueta
+from app.services.glosa_service import (
+    _excede_lo_facturado,
+    _facturado_y_objetado,
+    _monto_por_etiqueta,
+)
 
 
 class TestLeeLosDosMontos:
@@ -146,3 +150,57 @@ class TestLaReglaViveEnElMotor:
         src = inspect.getsource(GlosaService.analizar)
         assert "_excede_lo_facturado(" in src
         assert "* 0.01)" not in src, "el umbral volvió a quedar escrito en línea"
+
+
+class TestElPrecioDeUnaJeringaNoEsElTotalFacturado:
+    """15-09-2026, factura HUS0000549506, dos conceptos del lote de 22.
+
+    La entidad escribió «VALOR UNITARIO FACTURADO POR IPS $ 1.000» —el precio
+    de UNA jeringa— y objetó $2.000, que son las dos. El motor leyó $1.000 como
+    si fuera el total facturado, vio que $2.000 lo supera y le pegó al escrito
+    un recuadro rojo diciéndole a FAMISANAR que estaba objetando más de lo que
+    el hospital facturó.
+
+    Era falso. Y una acusación falsa contra la entidad no sólo se cae sola: le
+    quita credibilidad a todo lo demás que dice el escrito, que sí es cierto.
+
+    Sin el total no hay cuenta que hacer, y sin cuenta no se acusa.
+    """
+
+    UNA_JERINGA = (
+        "SE OBJETA INSUMO JERINGA 10 ML. VALOR UNITARIO FACTURADO POR IPS "
+        "$ 1.000. VALOR OBJETADO $ 2.000. SERVICIO SIN COBERTURA."
+    )
+
+    def test_no_toma_el_unitario_como_total(self):
+        fact, obj = _facturado_y_objetado(self.UNA_JERINGA)
+        assert fact == 0.0, "El precio de una unidad no es el total facturado."
+
+    def test_el_objetado_si_se_sigue_leyendo(self):
+        _, obj = _facturado_y_objetado(self.UNA_JERINGA)
+        assert obj == 2000.0
+
+    def test_no_se_acusa_a_la_entidad(self):
+        fact, obj = _facturado_y_objetado(self.UNA_JERINGA)
+        assert not _excede_lo_facturado(fact, obj)
+
+    def test_si_el_texto_trae_el_total_si_se_usa(self):
+        """Cuando hay total, la comparación es legítima y se hace."""
+        con_total = (
+            "VALOR UNITARIO FACTURADO POR IPS $ 1.000. VALOR TOTAL FACTURADO "
+            "$ 2.000. VALOR OBJETADO $ 2.500."
+        )
+        fact, obj = _facturado_y_objetado(con_total)
+        assert fact == 2000.0 and obj == 2500.0
+
+    def test_y_ahi_si_se_avisa_del_exceso(self):
+        con_total = (
+            "VALOR UNITARIO FACTURADO POR IPS $ 1.000. VALOR TOTAL FACTURADO "
+            "$ 1.000.000. VALOR OBJETADO $ 1.800.000."
+        )
+        assert _excede_lo_facturado(*_facturado_y_objetado(con_total))
+
+    def test_la_glosa_normal_no_se_ve_afectada(self):
+        """Sin la palabra UNITARIO, todo sigue igual que antes."""
+        normal = "VALOR FACTURADO $ 1.500.000 VALOR OBJETADO $ 1.850.000"
+        assert _facturado_y_objetado(normal) == (1500000.0, 1850000.0)

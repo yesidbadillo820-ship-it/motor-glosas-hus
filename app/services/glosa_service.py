@@ -3198,9 +3198,20 @@ def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
 # y si no hay ni rastro de cuenta —ni UVB, ni SMDLV, ni una multiplicación, ni
 # un segundo monto además del objetado—. Un dictamen de tarifa que discuta
 # motivación, extemporaneidad o competencia no la dispara: no afirma tarifa.
+# 16-09-2026 — el cargue a DGH del 16-09 destapó que la red tenía dos huecos y
+# por ellos se coló la plantilla fija de tarifas en 3.522 renglones ($336
+# millones objetados), todos sin una sola cifra:
+#   · «CONFORME AL MANUAL TARIFARIO»: la «L» de «AL» rompía el patrón, que
+#     pedía «CONFORME A» seguido de espacio.
+#   · «LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA»: afirmar que se
+#     facturó A una tarifa es afirmar conformidad igual que decir que «se
+#     ajusta», y no estaba en la lista.
+# Las dos formas afirman lo mismo: que el valor facturado es el de la tarifa.
+# Quien lo afirma tiene que exhibir la cuenta.
 _RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
-    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON|CONFORME\s+A)"
-    r"(?:\W+\w+){0,6}?\W+TARIFA",
+    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON"
+    r"|CONFORME\s+AL?\b|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
+    r"(?:\W+\w+){0,6}?\W*TARIFA",
     re.IGNORECASE,
 )
 # Rastro de que alguien hizo la cuenta. Ojo: nombrar la UVB NO es hacer una
@@ -3377,6 +3388,14 @@ _MARCAS_DE_BLOQUEO = (
     (
         "EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ",
         "Responde a otra cosa: no nombra ni una vez lo que la entidad reclama",
+    ),
+    # 15-09-2026 (tanda 6, Dispensario). El texto fijo del DMBUG cierra pidiendo
+    # «el reconocimiento del valor pactado en el Anexo No. 1» sin mirar nunca
+    # cuánto es ese valor ni cuánto pagó ya la entidad. Si el contrato paga menos
+    # de lo que la entidad reconoció, el escrito le está firmando un descuento.
+    (
+        "EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA RECONOCIÓ",
+        "Reclama la tarifa del contrato, que es menor a lo que ya le pagaron",
     ),
     (
         "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
@@ -4701,10 +4720,86 @@ def _excede_lo_facturado(facturado: float, objetado: float) -> bool:
     return f > 0 and o > f and (o - f) > (f * _MARGEN_EXCESO_FACTURADO)
 
 
+# Señales de que la cifra facturada que trae el texto es el precio de UNA
+# unidad, y de que sí hay un total. (15-09-2026, lote de la factura
+# HUS0000549506: la entidad escribió «VALOR UNITARIO FACTURADO POR IPS $1.000»
+# por una jeringa y objetó $2.000, que son las DOS jeringas. El motor comparó
+# el precio de una contra el total de dos y le dijo a FAMISANAR, en rojo, que
+# estaba objetando más de lo facturado. Era falso, y acusar en falso a la
+# entidad cuesta la credibilidad de todo el escrito.)
+_RE_FACTURADO_UNITARIO = re.compile(
+    r"(?:VALOR\s+)?UNITARI[OA]\s+(?:FACTURAD[OA]|COBRAD[OA])"
+    r"|FACTURAD[OA]\s+(?:POR\s+)?UNIDAD",
+    re.IGNORECASE,
+)
+_RE_FACTURADO_TOTAL = re.compile(
+    r"VALOR\s+TOTAL\b|TOTAL\s+FACTURAD[OA]|VALOR\s+DE\s+LA\s+FACTURA"
+    r"|TOTAL\s+(?:DE\s+LA\s+)?FACTURA|SUBTOTAL",
+    re.IGNORECASE,
+)
+
+
+def _el_facturado_es_de_una_sola_unidad(texto: str) -> bool:
+    """¿Lo único que declara el texto como facturado es el precio unitario?
+
+    Si es así, NO se puede comparar contra el valor objetado, que viene por el
+    total de las unidades. Sin el total no hay cuenta que hacer, y la regla del
+    proyecto es que sin evidencia no se afirma nada.
+    """
+    if not texto:
+        return False
+    return bool(_RE_FACTURADO_UNITARIO.search(texto)) and not _RE_FACTURADO_TOTAL.search(texto)
+
+
+def _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_glosa: str) -> tuple:
+    """¿El escrito reclama la tarifa del contrato habiendo cobrado ya más?
+
+    Devuelve ``(sí_o_no, pactado, reconocido)``. Cuando falta cualquiera de las
+    dos cifras devuelve ``(False, 0.0, 0.0)``: sin los dos números no hay cuenta
+    que hacer, y la regla del proyecto es que sin evidencia no se afirma nada.
+
+    15-09-2026, Dispensario, factura HUS0000545118. El texto fijo del DMBUG
+    cierra pidiendo «EL RECONOCIMIENTO DEL VALOR PACTADO EN EL ANEXO No. 1» sin
+    mirar en ningún momento cuánto vale ese ítem del anexo ni cuánto reconoció
+    ya la entidad. Se comprobó corriendo la rama con tres tarifas de contrato
+    distintas —una por debajo de lo reconocido, una por encima, y sin catálogo—:
+    sale el mismo escrito, letra por letra, en los tres casos. O sea que el
+    motor está pidiendo una cifra que nunca miró. Cuando esa cifra es menor a lo
+    que la entidad ya pagó, el escrito le firma el descuento al pagador.
+    """
+    try:
+        pactado = float((info_tarifa or {}).get("valor_pactado_calc") or 0.0)
+    except (TypeError, ValueError):
+        pactado = 0.0
+    try:
+        reconocido = float((info_tarifa or {}).get("valor_reconocido") or 0.0)
+    except (TypeError, ValueError):
+        reconocido = 0.0
+    if not reconocido:
+        # La entidad casi siempre lo escribe en la glosa; si el catálogo no lo
+        # trae, se lee de ahí antes de darse por vencido.
+        try:
+            from app.utils.parsers_glosa import _extraer_valores_glosa
+
+            reconocido = float(_extraer_valores_glosa(texto_glosa or "").get("reconocido") or 0.0)
+        except Exception:
+            reconocido = 0.0
+    if pactado <= 0 or reconocido <= 0:
+        return (False, pactado, reconocido)
+    return (pactado < reconocido, pactado, reconocido)
+
+
 def _facturado_y_objetado(texto: str) -> tuple:
-    """(facturado, objetado) leídos del texto de la glosa. 0.0 lo que falte."""
+    """(facturado, objetado) leídos del texto de la glosa. 0.0 lo que falte.
+
+    El facturado sale en 0.0 cuando el texto sólo declara el precio unitario:
+    compararlo contra el objetado —que va por el total— produce una acusación
+    falsa. Ver `_el_facturado_es_de_una_sola_unidad`.
+    """
     if not texto:
         return (0.0, 0.0)
+    if _el_facturado_es_de_una_sola_unidad(texto):
+        return (0.0, _monto_por_etiqueta(texto, _ETIQUETAS_OBJETADO))
     fact = _monto_por_etiqueta(texto, _ETIQUETAS_FACTURADO)
     obj = _monto_por_etiqueta(texto, _ETIQUETAS_OBJETADO)
     if fact and obj:
@@ -7963,6 +8058,26 @@ def _item_del_anexo_dmbug(cups: str | None) -> str:
         return ""
 
 
+def _la_malla_conoce_contrato(pagador: str, fecha_hecho) -> bool:
+    """¿La malla contractual tiene un contrato de este pagador para esa fecha?
+
+    Con fecha, exige que el contrato cubriera el servicio. Sin fecha basta con
+    que el pagador tenga contrato: negarlo sería peor que no decir nada.
+    """
+    try:
+        from app.services import malla_contractual as _malla
+
+        if fecha_hecho is None:
+            # Sin fecha del servicio no se puede saber si el contrato lo
+            # cubría: un contrato de 2017 no prueba nada de una atención de
+            # 2026. Se deja decidir a la tabla de contratos, como siempre, y la
+            # premisa de más abajo se encarga de no negar lo que sí existe.
+            return False
+        return _malla.vigente(pagador, fecha_hecho) is not None
+    except Exception:  # la malla nunca puede tumbar un dictamen
+        return False
+
+
 def _dmbug_cubierto_por_el_contrato(fecha_hecho) -> bool:
     """¿El servicio se prestó dentro del plazo del contrato 440-DIGSA/DMBUG-2025?
 
@@ -8895,6 +9010,129 @@ def _fecha_del_formulario(data):
     return getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
 
 
+def _hay_tarifa_pactada_para(eps: str, texto: str) -> bool:
+    """¿El catálogo de tarifas del contrato tiene alguno de los códigos del texto?
+
+    Devuelve False cuando no se puede comprobar: sin el dato no se afirma que el
+    servicio esté pactado. Es la diferencia entre un argumento que se sostiene y
+    una afirmación que la entidad tumba mostrando su propio anexo.
+    """
+    if not eps or not texto:
+        return False
+    try:
+        from app.database import SessionLocal
+        from app.models.db import TarifaContratadaRecord as _T
+        from app.services.tarifas_oficiales import _RE_CANDIDATOS_A_CUPS
+
+        codigos = list(dict.fromkeys(_RE_CANDIDATOS_A_CUPS.findall(str(texto).upper())))[:6]
+        if not codigos:
+            return False
+        db = SessionLocal()
+        try:
+            return (
+                db.query(_T.id)
+                .filter(_T.eps.ilike(f"%{eps.strip()[:40]}%"))
+                .filter((_T.codigo_cups.in_(codigos)) | (_T.codigo_ips.in_(codigos)))
+                .first()
+                is not None
+            )
+        finally:
+            db.close()
+    except Exception:  # sin catálogo no se afirma nada
+        return False
+
+
+def _hay_contrato_en_la_malla(eps: str) -> bool:
+    """¿La malla tiene ALGÚN contrato de este pagador, con fecha o sin ella?
+
+    Distinto de `_la_malla_conoce_contrato`, que exige que el contrato cubriera
+    la fecha del servicio. Acá sólo interesa saber si existe vínculo, para no
+    afirmar un régimen tarifario a ciegas cuando no se sabe la fecha.
+    """
+    try:
+        from app.services.malla_contractual import contratos_de
+
+        return bool(contratos_de(eps or ""))
+    except Exception:  # la malla nunca puede tumbar un dictamen
+        return False
+
+
+def _premisa_del_contrato(eps: str, fecha_hecho) -> str:
+    """De qué contrato se parte. Nunca se niega uno que existe.
+
+    16-09-2026. El texto arrancaba siempre con «NO EXISTE CONTRATO PACTADO ENTRE
+    LAS PARTES». Es la premisa de la que cuelga todo lo demás, y en el cargue
+    del 16-09 salió falsa 2.785 veces a COOSALUD —que tiene dos contratos
+    vigentes a SOAT −15%— y 11 veces al Dispensario, que tiene el 440-DIGSA.
+
+    El auditor explicó el caso del Dispensario: el contrato existe y opera hasta
+    agotar el recurso; lo vencido es el plazo, y la adición que lo revive aún no
+    se ha suscrito. Eso se dice tal cual: es cierto, y conserva el argumento de
+    que en ausencia de tarifa pactada vigente rige el manual supletorio.
+    """
+    try:
+        from app.services.malla_contractual import premisa_contractual
+
+        premisa = premisa_contractual(eps or "", fecha_hecho)
+        if premisa:
+            return premisa
+    except Exception as _e:  # la malla nunca puede tumbar un dictamen
+        logger.debug(f"[PREMISA-CONTRATO] no evaluada: {_e}")
+    return (
+        "NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA. "
+    )
+
+
+def _regimen_tarifario_aplicado(
+    tarifa_propia: str,
+    hay_contrato_vigente: bool = False,
+    tarifa_pactada_del_servicio: bool = False,
+) -> str:
+    """Bajo qué tarifa se facturó, dicho una sola vez y sin mezclar regímenes.
+
+    16-09-2026 — NUNCA «SOAT PLENO» CON CONTRATO VIVO. Si hay contrato vigente y
+    el escrito dice que se facturó a SOAT pleno, está confesando por escrito el
+    mayor valor que le objetaron: el contrato de COOSALUD es SOAT −15%, así que
+    «SOAT pleno» ES la glosa. La entidad sólo tiene que leerlo y ratificar.
+    """
+    if hay_contrato_vigente:
+        # 16-09-2026 — TRES SITUACIONES, NO DOS. Del anexo tarifario de COOSALUD
+        # que entregó el auditor: de los 4.073 renglones de tarifa del cargue,
+        # sólo 344 tienen su código en el Anexo 1. Los otros 3.729
+        # ($167.002.427) son servicios que el contrato NO tarifa — consulta de
+        # urgencias 890701 y 890750, colonoscopia 452305, derechos de sala…
+        #
+        # Para esos, decir «se facturó conforme a la tarifa pactada» sería
+        # falso: no hay tarifa pactada para ellos. Y decir «no existe contrato»
+        # también, porque el contrato existe. Lo cierto —y lo que sostiene el
+        # cobro— es que el contrato no cubre ESE servicio, y para lo no pactado
+        # rige el manual supletorio.
+        if tarifa_pactada_del_servicio:
+            return "LA FACTURACIÓN SE REALIZÓ CONFORME A LA TARIFA PACTADA EN ESE CONTRATO. "
+        return (
+            "AHORA BIEN, EL ANEXO TARIFARIO DE ESE CONTRATO NO CONTEMPLA UNA "
+            "TARIFA PACTADA PARA EL SERVICIO OBJETADO, POR LO QUE FRENTE A ÉL "
+            "RIGE SUPLETORIAMENTE EL MANUAL TARIFARIO. "
+        )
+    if tarifa_propia:
+        return (
+            "LA FACTURACIÓN SE REALIZÓ CONFORME AL MANUAL DE TARIFAS PROPIAS DE "
+            "LA ESE HOSPITAL UNIVERSITARIO DE SANTANDER. "
+        )
+    return "LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA. "
+
+
+def _frase_de_la_tarifa_institucional(texto: str) -> str:
+    """Envoltorio tolerante: si el catálogo falla, el escrito sigue saliendo."""
+    try:
+        from app.services.tarifas_oficiales import frase_de_la_tarifa_institucional
+
+        return frase_de_la_tarifa_institucional(texto or "")
+    except Exception as _e:  # pragma: no cover - el catálogo no debe tumbar nada
+        logger.debug(f"[TARIFA-PROPIA] no se pudo nombrar: {_e}")
+        return ""
+
+
 def _frase_uvb_segun_fecha(fecha_hecho) -> str:
     """La frase del Manual SOAT/UVB de la plantilla fija, honesta con la fecha.
 
@@ -8920,10 +9158,22 @@ def _frase_uvb_segun_fecha(fecha_hecho) -> str:
             f"SALUD (MANUAL TARIFARIO SOAT INDEXADO A LA UVB VIGENTE EN {anio}, "
             "AÑO DE LA PRESTACIÓN)"
         )
+    # 16-09-2026 — ESTA FRASE SE LE ESTABA DICIENDO A LA EPS. El paréntesis
+    # cerraba con «VALOR A CONFIRMAR CON LA FECHA DEL SERVICIO ANTES DE
+    # RADICAR», que es una instrucción para el auditor del HUS, no un argumento
+    # jurídico. Salió radicada en 3.599 renglones del cargue del 16-09 —
+    # $288 millones objetados— y lo que la entidad lee es al hospital diciendo
+    # por escrito que no confirmó el valor que está reclamando. Con eso ratifica
+    # sin discutir el fondo.
+    #
+    # La frase de abajo es cierta y completa sin la confesión: sin fecha de
+    # prestación no se afirma un año ni un valor de UVB, se cita la norma y
+    # punto. El aviso para el auditor va aparte, con la voz del motor (⚠), que
+    # es la que el dictamen sabe quitar antes de radicar.
     return (
         "DE CONFORMIDAD CON LA CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE "
         "SALUD (MANUAL TARIFARIO SOAT INDEXADO A LA UVB VIGENTE A LA FECHA DE LA "
-        "PRESTACIÓN — VALOR A CONFIRMAR CON LA FECHA DEL SERVICIO ANTES DE RADICAR)"
+        "PRESTACIÓN DEL SERVICIO)"
     )
 
 
@@ -8948,6 +9198,22 @@ def generar_texto_injustificada(
     """
     entidad = _nombre_entidad_para_texto(eps, texto_contextual=texto_contextual)
     codigo_str = codigo if codigo else "DE TARIFAS"
+    # 16-09-2026 — de esto depende CÓMO se argumenta, no sólo qué se agrega.
+    # Decir «se facturó a SOAT pleno» y al mismo tiempo exhibir la tarifa propia
+    # del HUS es mezclar dos regímenes distintos, y el auditor de la EPS ya
+    # ratificó nueve renglones del acta de septiembre por exactamente eso:
+    # «LOS CODIGOS FACTURADOS POR LA IPS PERTENECEN A TARIFA PROPIA POR LO CUAL
+    # NO SE PUEDEN RECONOCER YA QUE DICHOS SERVICIOS TIENE COD SOAT». Si el
+    # código está en el manual del HUS, el argumento es la tarifa institucional;
+    # si no está, es el SOAT supletorio. Nunca los dos.
+    _tarifa_propia = _frase_de_la_tarifa_institucional(texto_contextual)
+    _contrato_vivo = _la_malla_conoce_contrato(eps or "", fecha_hecho)
+    # Sin fecha, con contrato en la malla, no se afirma ningún régimen: decir
+    # «SOAT pleno» podría ser la confesión de la glosa, y decir «la tarifa
+    # pactada» podría ser falso si el servicio quedó fuera del plazo.
+    _sin_regimen = fecha_hecho is None and _hay_contrato_en_la_malla(eps)
+    # ¿El contrato tarifa ESTE servicio? Sin el dato no se afirma que sí.
+    _hay_pactada = _hay_tarifa_pactada_para(eps, texto_contextual)
     valor_str = (
         valor
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
@@ -8968,12 +9234,19 @@ def generar_texto_injustificada(
         f"INTERPUESTA POR {entidad} BAJO EL CÓDIGO {codigo_str}, POR VALOR "
         f"OBJETADO DE {valor_str}. "
         f"LA OBJECIÓN NO SE AJUSTA AL MARCO CONTRACTUAL NI NORMATIVO POR LAS "
-        f"SIGUIENTES RAZONES: EN PRIMER LUGAR, NO EXISTE CONTRATO PACTADO ENTRE "
-        f"LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA A LA DEL MANUAL "
-        f"SOAT, POR LO QUE LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA. "
+        f"SIGUIENTES RAZONES: EN PRIMER LUGAR, {_premisa_del_contrato(eps, fecha_hecho)}"
+        f"{'' if _sin_regimen else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo, _hay_pactada)}"
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "
+        # 16-09-2026 — LA TARIFA VA ANTES QUE LAS NORMAS. Del acta de
+        # conciliación del 2-3 de septiembre: 146 renglones objetados, CERO
+        # levantados, y el motivo más repetido del auditor de la EPS es «NO SE
+        # ANEXA TARIFA INSTITUCIONAL». Pide el documento, no el fundamento. Si
+        # el catálogo del HUS tiene el código, acá va con su resolución; si no
+        # lo tiene, no se escribe nada y el freno de «sin una sola cifra»
+        # bloquea el dictamen, que es lo correcto: sin la tarifa se pierde.
+        f"{_tarifa_propia}"
         f"{_frase_uvb_segun_fecha(fecha_hecho)} Y "
         f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE "
         f"CONTRATO. POR SU PARTE, EL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO "
@@ -9441,7 +9714,29 @@ class GlosaService:
         es_tarifa = prefijo == "TA"
 
         eps_key = str(data.eps).upper().replace(" / SIN DEFINIR", "").strip()
-        tiene_contrato = eps_key in (contratos_db or {})
+        # 16-09-2026 — EL DEFECTO MÁS CARO DEL CARGUE DEL 16-09.
+        #
+        # Esta línea leía SOLO `contratos_db`. Si la tabla de contratos del PC
+        # no tiene cargado al pagador, `tiene_contrato` sale en False y la glosa
+        # de tarifa se contesta con el texto de «SIN CONTRATO», que afirma:
+        #
+        #   «NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES … POR LO QUE LA
+        #    FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA»
+        #
+        # Salió 2.785 veces a COOSALUD en el cargue del 16-09. Y la malla
+        # contractual del propio proyecto tiene DOS contratos de COOSALUD
+        # vigentes —68001S00060339-24 y 68001C00060340-24—, los dos a
+        # **SOAT −15%**. O sea que el escrito le estaba diciendo a COOSALUD, por
+        # escrito, que facturó a SOAT pleno cuando lo pactado era SOAT −15%:
+        # eso no es una defensa, es la confesión de la glosa que le pusieron
+        # («mayor valor cobrado»). La entidad sólo tiene que leerlo y ratificar.
+        #
+        # La malla es fuente de verdad del proyecto igual que la tabla, y no
+        # depende de que alguien haya cargado un Excel en ese PC. Basta con que
+        # UNA de las dos conozca el contrato para no negarlo.
+        tiene_contrato = eps_key in (contratos_db or {}) or _la_malla_conoce_contrato(
+            eps_key, _fecha_del_formulario(data)
+        )
 
         argumento_fijo = None
         # Casos F, I, L, M, O (02-09-2026) — CONTRADICCIONES QUE EL MODELO NO
@@ -9526,6 +9821,24 @@ class GlosaService:
                     logger.info(f"[DMBUG-ITEM] anexo probado con el ítem: {_item.strip()[:90]}")
             except Exception as _e_it:
                 logger.debug(f"[DMBUG-ITEM] no se pudo nombrar el ítem: {_e_it}")
+            # 15-09-2026 — el texto cierra pidiendo «el valor pactado en el
+            # Anexo No. 1» sin haber mirado nunca cuánto es. Si resulta ser
+            # menos de lo que la entidad ya reconoció, radicar eso es firmarle
+            # un descuento al pagador: se avisa y el dictamen no sale a radicar.
+            try:
+                _menos, _pact, _recon = _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_base)
+                if _menos:
+                    argumento_fijo += (
+                        "\n\n⚠ EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA "
+                        f"RECONOCIÓ. El escrito reclama la tarifa del contrato "
+                        f"(${_pact:,.0f}) y la entidad ya reconoció ${_recon:,.0f}: "
+                        f"radicarlo así le regala ${_recon - _pact:,.0f} en este "
+                        "renglón. Revise con el área si la tarifa del anexo es la que "
+                        "corresponde antes de responder."
+                    )
+                    logger.warning(f"[DMBUG-PIDE-MENOS] pactado={_pact} < reconocido={_recon}")
+            except Exception as _e_pm:
+                logger.debug(f"[DMBUG-PIDE-MENOS] no evaluado: {_e_pm}")
             tipo_glosa = "TA_DMBUG_FIJO"
         elif (
             es_tarifa

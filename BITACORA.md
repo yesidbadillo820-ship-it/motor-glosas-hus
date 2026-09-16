@@ -365,6 +365,117 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 16-09-2026 — El escrito le confesaba a COOSALUD la glosa que le ponían
+
+Día de evidencia real. El auditor entregó tres cosas: el cargue completo a DGH
+(5.104 respuestas), 131 actas de conciliación y el paquete del contrato de
+COOSALUD. Todo lo de abajo sale de ahí, no de suposiciones.
+
+**1. El cargue a DGH: de $531 millones objetados se salvaban $55.**
+
+Leídos los 5.104 renglones como los leería la EPS:
+
+| Veredicto | Renglones | Valor |
+|---|---:|---:|
+| Ratificada segura | 3.607 | $288.443.307 |
+| Ratificada muy probable | 728 | $96.990.676 |
+| Riesgo alto | 540 | $91.119.754 |
+| Se podían ganar | 229 | $54.827.899 |
+
+Dos causas, las dos del motor:
+
+- **Una nota interna radicada a la EPS**, en 3.599 renglones ($288 millones). El
+  escrito cerraba la cita de la norma con «VALOR A CONFIRMAR CON LA FECHA DEL
+  SERVICIO ANTES DE RADICAR». Eso es una instrucción para el auditor del HUS.
+  Lo que la entidad lee es al hospital diciéndole por escrito que reclama una
+  cifra que no verificó.
+- **La respuesta de tarifas sin una sola cifra**, 3.522 renglones ($336
+  millones). La entidad objeta «mayor valor cobrado $97.671» —toda la discusión
+  es el número— y el escrito contestaba con siete normas sin escribir uno más.
+  El freno que bloquea eso existía desde el 15-09 y no se disparaba por dos
+  huecos de redacción: «CONFORME **AL** MANUAL TARIFARIO» (la «L» rompía el
+  patrón) y «SE REALIZÓ **BAJO** TARIFA SOAT PLENA».
+
+**2. Lo más caro: el escrito confesaba la glosa.**
+
+El texto de tarifas arrancaba siempre con «NO EXISTE CONTRATO PACTADO ENTRE LAS
+PARTES… POR LO QUE LA FACTURACIÓN SE REALIZÓ BAJO TARIFA SOAT PLENA». Salió
+**2.785 veces a COOSALUD**. Y COOSALUD tiene dos contratos vigentes, los dos a
+**SOAT −15 %**.
+
+Léalo como el auditor de ellos: le objetan «mayor valor cobrado» y el hospital
+responde que facturó a SOAT pleno teniendo pactado SOAT −15 %. No es una
+defensa: es la confesión. Pasaba porque el motor preguntaba «¿hay contrato?»
+sólo a la tabla de la base de datos; si ese PC no la tenía cargada, contestaba
+que no, aunque la malla contractual del proyecto supiera que sí.
+
+**3. El Dispensario, explicado por el auditor.**
+
+«Tenemos un contrato que ya se venció, pero para que el hospital no le cierre
+sus servicios le hacen un incremento de dinero, y cada vez que llega a cero
+vuelven y le hacen otro. Por el momento no se ha hecho ningún otro.»
+
+El motor decía las dos cosas a la vez: 22 renglones afirmaban el contrato
+vigente y 11 que no existía. La verdad es la tercera y ahora se dice tal cual:
+el contrato existe y opera hasta agotar el recurso, lo vencido es el plazo, y a
+la fecha del servicio no obraba adición.
+
+**4. Y con el anexo de COOSALUD, una cuarta situación.**
+
+De los 4.073 renglones de tarifa de COOSALUD, sólo **344** tienen su código en
+el Anexo 1. Los otros **3.729 ($167 millones)** son servicios que el contrato no
+tarifa: consulta de urgencias, colonoscopia, derechos de sala. Para esos, decir
+«se facturó a la tarifa pactada» también es falso. Lo cierto —y lo que sostiene
+el cobro— es que el contrato no cubre ese servicio y para lo no pactado rige el
+manual supletorio.
+
+Además, el lector del motor botaba la columna «COD. PROPIO» del anexo: de 2.964
+filas cargaba **cero** códigos del HUS. Ahí vive 129A02H (internación adultos
+alta complejidad), el de más plata objetada de todo el cargue: 59 renglones,
+$34.195.200, pactado en $398.580. Ahora entran 1.005.
+
+**5. Las 131 actas: las glosas SÍ se ganan.**
+
+$25.763 millones glosados, $8.426 millones levantados. Por familia: cobertura
+75,9 %, autorizaciones 73,2 %, soportes 69,4 %, **tarifas 51,1 %**. Una glosa de
+tarifa no está perdida de entrada; está perdida si el escrito no trae la tarifa.
+
+La frase que la entidad escribe cuando levanta aparece **459 veces** y no cita
+siete normas: «EPS LEVANTA GLOSA SEGÚN **TARIFAS PRESENTADAS** Y AJUSTADAS SEGÚN
+DEC 2423/96 VIGENTE PARA LA PRESTACIÓN DEL SERVICIO. **SOPORTES PRESENTADOS** Y
+JUSTIFICADOS». Y cuando ratifica: «NO SE ANEXA TARIFA INSTITUCIONAL». Pide el
+documento, no el fundamento. Quedó en `data/lo_que_levanta_la_entidad.json`.
+
+**6. Por qué el motor contestaba con defectos ya corregidos.**
+
+Se cayó la página (502) y el diagnóstico salió todo en verde, incluido «versión
+al día». Pero el proceso que atiende la página había arrancado a las **12:16** y
+el último código era de las **14:12**: llevaba dos horas sirviendo código
+anterior. El `ESTADO_MOTOR` miraba **la carpeta**, y el motor lee el código una
+sola vez, cuando arranca.
+
+La causa no es una falla: el autodespliegue **aplaza el reinicio mientras haya
+gente trabajando**, hasta una hora. Está bien pensado, pero no se veía. Ahora el
+diagnóstico compara la hora de arranque del proceso contra el último commit,
+dice de cuántas horas es el atraso, explica que está aplazado y da la orden para
+aplicarlo: `tools\autodeploy_motor_local.cmd YA`.
+
+**Es la explicación de que el 15-09 se arreglara «COOSALUD BAJO» y al día
+siguiente siguiera saliendo** — y de que yo le dijera al auditor que su PC
+estaba desactualizado cuando no lo estaba: el PC sí tenía el código; el motor
+vivo, no.
+
+**7. Un bot para no depender de nadie.**
+
+`tools\REVISAR_ANTES_DE_CARGAR.cmd` (doble clic, sesión normal). Le pone al lado
+el Excel de respuestas y en un minuto dice renglón por renglón cuál se pierde y
+por qué, con la plata. Nació de un reclamo justo del auditor: «y muchas otras
+que ya le he pasado muchas veces estos documentos». Se comprobó pasándoselo a
+los archivos de agosto: **la misma nota interna ya estaba el 20 de agosto**.
+
+---
+
+
 ### 15-09-2026 (7) — El motor contestaba el TIPO de glosa, no LA glosa
 
 Lo señaló el auditor después de seis tandas de la mesa, y es **el defecto de

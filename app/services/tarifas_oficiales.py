@@ -767,3 +767,56 @@ def contexto_de_los_cups_del_texto(texto: str) -> str:
         "y no mezcles las liquidaciones.\n\n"
     )
     return encabezado + "\n\n".join(contextos)
+
+
+# ── La tarifa institucional del HUS, escrita para la EPS ──────────────────
+#
+# 16-09-2026. Del acta de conciliación del 2 y 3 de septiembre que entregó el
+# auditor: 146 renglones, $211.374.401 objetados, CERO levantados. El auditor de
+# la EPS escribió su motivo 146 veces, y el más repetido no pide una norma:
+#
+#     «SE MANTIENE GLOSA NO SE ANEXA TARIFA INSTITUCIONAL PARA MEDICAMENTO
+#      E INSUMOS»                                            (42 veces)
+#     «SE RATITIFA GLOSA POR MAYOR VALOR FACTURADO PARA LA FECHA DE LA
+#      ATENCION»                                             (40 veces)
+#     «SE RATIFICA GLOSA NO SE ANEXA SOPORTE DE PATOLOGIA… ANEXAN OTROS
+#      DOCUMENTOS QUE NO SE ESTAN SOLICITANDO EN LA GLOSA INICIAL» (31 veces)
+#
+# Pide el DOCUMENTO de la tarifa, no el fundamento jurídico de la tarifa. El
+# motor tiene 2.594 códigos tarifados del HUS con su número de resolución, y no
+# los estaba nombrando en ningún escrito. De los 4.305 renglones de tarifa del
+# cargue del 16-09, 1.991 ($103.096.186) tienen su código en ese catálogo.
+
+
+def frase_de_la_tarifa_institucional(texto: str) -> str:
+    """La tarifa propia del HUS del código que aparezca en el texto.
+
+    Cadena vacía si ningún código del texto está en el catálogo. Se nombra el
+    código, la descripción, el valor y la resolución que lo fija — que es lo que
+    la entidad pide cuando dice «no se anexa tarifa institucional».
+
+    No se afirma que ese valor sea el facturado: el catálogo no sabe qué se
+    facturó, y afirmarlo sería inventar. Se aporta la tarifa; la comparación la
+    hace quien tiene la factura.
+    """
+    if not texto:
+        return ""
+    for cand in _RE_CANDIDATOS_A_CUPS.findall(str(texto).upper()):
+        fila = buscar_tarifa_propia_hus(cand)
+        if not fila:
+            continue
+        valor = fila.get("valor_pesos_2026")
+        if not valor:
+            continue
+        desc = str(fila.get("descripcion") or "").strip()
+        desc = f" ({desc})" if desc else ""
+        return (
+            f"EN CUANTO A LA TARIFA INSTITUCIONAL REQUERIDA: EL CÓDIGO "
+            f"{fila.get('codigo_ips') or cand}{desc} SE ENCUENTRA TARIFADO EN "
+            f"{_pesos(float(valor))} EN EL MANUAL DE TARIFAS PROPIAS DE LA ESE "
+            f"HOSPITAL UNIVERSITARIO DE SANTANDER, ADOPTADO MEDIANTE LAS "
+            f"RESOLUCIONES 054, 124 Y 283 DE 2026, VIGENTES PARA LA FECHA DE "
+            f"PRESTACIÓN DEL SERVICIO Y AJUSTADAS CONFORME AL DECRETO 2423 DE "
+            f"1996, QUE SE APORTA COMO SOPORTE DE LA TARIFA APLICADA. "
+        )
+    return ""
