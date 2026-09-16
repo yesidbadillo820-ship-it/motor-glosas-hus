@@ -1670,6 +1670,7 @@ ESTADO_SIN_DETALLADO = "NO ESTA EL DETALLADO"
 ESTADO_SIN_RESPUESTA = "NO ESTA LA RESPUESTA"
 ESTADO_SIN_NOTA = "NO ESTA LA NOTA CREDITO"
 ESTADO_YA_LO_TRAE = "LA FACTURA YA LO TRAE ADENTRO"
+ESTADO_ES_FOLIO = "ES UN FOLIO, NO LA FACTURA ORIGINAL"
 
 
 @dataclass
@@ -1699,6 +1700,24 @@ def copiar_facturas(
         origen = indice.get(fac.factura)
         if origen is None:
             copias.append(Copia(fac.factura, None, None, ESTADO_SIN_FACTURA))
+            continue
+        # El folio de la factura se llama IGUAL que la factura del XML
+        # (`<NIT>_<FACTURA>_FACTURA.pdf`). Cuando el área deja los folios
+        # armados en la misma carpeta del XML —que es como los entrega al
+        # ADRES—, el folio pisa a la factura original y el bot, en la corrida
+        # siguiente, se llevaría el folio creyendo que es la factura: quedaría
+        # un folio DENTRO de otro, con la carátula vieja en la mitad. La firma
+        # que el bot le deja adentro a lo suyo es la que lo distingue; el
+        # nombre no distingue nada.
+        if es_folio_nuestro(origen):
+            aviso = (
+                f"«{origen.name}» de la carpeta del XML es un folio que armó este bot, "
+                "no la factura original. Apunte «--carpeta-facturas» a la carpeta donde "
+                "estén las facturas originales."
+            )
+            logger.warning("  %s: %s", fac.factura, aviso)
+            fac.omitidos.append(aviso)
+            copias.append(Copia(fac.factura, origen, None, ESTADO_ES_FOLIO))
             continue
         destino = fac.carpeta / origen.name
         if destino.exists():
@@ -2381,6 +2400,18 @@ def _resumen_folios(
         if sin_factura:
             logger.info(
                 "   Sin PDF de factura (%d): %s", len(sin_factura), ", ".join(sin_factura[:12])
+            )
+        son_folio = [c.factura for c in copias if c.estado == ESTADO_ES_FOLIO]
+        if son_folio:
+            logger.warning(
+                "   OJO (%d): en la carpeta del XML hay un FOLIO armado, no la factura "
+                "original: %s",
+                len(son_folio),
+                ", ".join(son_folio[:12]),
+            )
+            logger.warning(
+                "   No se armó el folio de esas facturas: habría quedado un folio dentro "
+                "de otro. Apunte «--carpeta-facturas» a las facturas originales."
             )
 
     if copias_respuesta:

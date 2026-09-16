@@ -10,6 +10,51 @@
 
 ---
 
+### ADRES 31078: los 96 folios armados, y las 28 facturas que no tienen soportes (16-09, noche)
+
+Se terminó de armar el paquete. **CAROLINA y OSCAR quedaron completos**:
+
+| Gestor | Facturas | Folio clínico | Folio de la factura |
+|---|---|---|---|
+| CAROLINA | 25 | 759 páginas | 320 páginas |
+| OSCAR | 23 | 316 páginas | 233 páginas |
+| **Total** | **48** | **96 folios** | |
+
+El folio de la factura quedó en el orden que pidió el área: **1 factura ·
+2 detallado (ya sin lo que se aceptó) · 3 representación gráfica · 4 nota
+crédito**. La representación gráfica **ya viene dentro** del PDF del XML, así
+que el bot no le pega otra encima: parte ese PDF y mete el detallado en la
+mitad.
+
+Cada folio quedó **dentro de la carpeta de su factura**, junto a sus soportes
+(`…\SOPORTES\TECNICOS\OSCAR\HUS405724\680010079201_HUS405724_FACTURA.pdf`).
+Las carpetas de origen —el XML, los detallados y las notas— no se tocaron: el
+bot copia, no mueve.
+
+**Faltan 8 notas crédito** (3 de CAROLINA: HUS410924, HUS411949, HUS413544;
+5 de OSCAR: HUS406687, HUS408280, HUS410359, HUS411737, HUS412949). No es un
+error: todavía no las han sacado. Cuando lleguen se vuelve a correr el mismo
+comando y entran solas de cuartas, sin dañar lo ya armado.
+
+**Por qué son 48 folios y no 76.** El paquete tiene **81 facturas**; 76 tienen
+detallado. De esas, **solo 48 tienen carpeta de soportes recogida**. Las otras
+**33 (por $51.117.218)** no tienen carpeta en `SOPORTES\TECNICOS` — y 5 de
+ellas tampoco tienen detallado, por eso la cuenta da 48 + 28 = 76. Bajo
+`TECNICOS` solo existen las carpetas de CAROLINA y OSCAR: **LEIDY, LAURA y
+ZULAY no han subido nada**. El listado está en `CONTROL_FOLIOS_31078` y en
+`SIN_SOPORTES_31078.txt`. Es decisión del área: recoger los soportes, o radicar
+esas facturas solo con la respuesta a glosa.
+
+**Un candado nuevo en el bot.** El área entrega el paquete dejando los folios
+armados en la misma carpeta del XML, encima de la factura original — y el folio
+**se llama igual** que la factura. Sin nada que los distinga, en la corrida
+siguiente el bot se llevaría el folio creyendo que es la factura y quedaría un
+folio DENTRO de otro, con la carátula vieja en la mitad, y así subiría al ADRES.
+Ahora lo distingue por la firma que él mismo le deja adentro a lo que escribe:
+si el PDF es suyo, no lo copia y avisa «es un folio, no la factura original».
+
+---
+
 ### ADRES 31078: los folios de soportes de CAROLINA, armados (16-09, tarde)
 
 Después de cuadrar los detallados, se siguió con **unir los soportes y ponerles
