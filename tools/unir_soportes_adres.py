@@ -297,6 +297,7 @@ GRUPOS_FACTURA: tuple[Grupo, ...] = (
 GRUPO_FACTURA = next(g for g in GRUPOS_FACTURA if g.clave == "FACTURA")
 GRUPO_DETALLADO = next(g for g in GRUPOS_FACTURA if g.clave == "DETALLADO")
 GRUPO_RESPUESTA = next(g for g in GRUPOS if g.clave == "RESPUESTA")
+GRUPO_NOTAS = next(g for g in GRUPOS_FACTURA if g.clave == "NOTAS")
 
 # Los renglones del folio de la factura que SÍ tienen que estar hoy. El 4
 # (notas crédito) no se cuenta como falta: todavía no las han sacado.
@@ -1578,9 +1579,22 @@ def indice_facturas(carpeta: Path) -> dict[str, Path]:
     indice: dict[str, Path] = {}
     for r in sorted(carpeta.rglob("*.pdf")):
         numero = factura_del_nombre(r.name)
-        if numero:
-            indice.setdefault(numero, r)
+        if not numero:
+            continue
+        # En la carpeta del XML, junto a `..._FACTURA.pdf` vive el
+        # `..._INFOPOL.pdf` de la póliza. Hoy gana la factura solo porque la F
+        # va antes que la I en el alfabeto; si a una le faltara su
+        # `_FACTURA.pdf`, el folio se armaría con la póliza y nadie se
+        # enteraría. Manda la palabra, no el orden.
+        previo = indice.get(numero)
+        if previo is None or (not es_factura(previo.name) and es_factura(r.name)):
+            indice[numero] = r
     return indice
+
+
+def es_factura(nombre: str) -> bool:
+    limpio = _norm(Path(nombre).stem)
+    return any(_norm(p) in limpio for p in GRUPO_FACTURA.palabras)
 
 
 # La factura que viene con el XML no siempre es solo la factura. En el paquete
@@ -1654,6 +1668,7 @@ ESTADO_YA_ESTABA = "YA ESTABA"
 ESTADO_SIN_FACTURA = "NO ESTA LA FACTURA"
 ESTADO_SIN_DETALLADO = "NO ESTA EL DETALLADO"
 ESTADO_SIN_RESPUESTA = "NO ESTA LA RESPUESTA"
+ESTADO_SIN_NOTA = "NO ESTA LA NOTA CREDITO"
 ESTADO_YA_LO_TRAE = "LA FACTURA YA LO TRAE ADENTRO"
 
 
@@ -1772,6 +1787,54 @@ def copiar_detallados(
     return copias
 
 
+def copiar_notas(
+    plan: list[Factura], indice: dict[str, Path], aplicar: bool = False
+) -> list[Copia]:
+    """Trae a cada carpeta su NOTA CRÉDITO, el renglón 4 del folio de la factura.
+
+    Es el último de los cuatro documentos que no viven en la carpeta del gestor.
+    Las notas salen de su propia carpeta del paquete, con el número por todo
+    nombre, y por eso se copian **con la palabra NOTA CREDITO**: si no, el bot
+    no sabría qué son y se irían a OTROS del folio clínico.
+
+    Se llama después de `revisar_facturas()`: si el PDF de la factura ya trae la
+    nota pegada adentro —pasó en el 31068—, no se le agrega otra.
+
+    Mismos candados que las otras tres: no se pisa nada de lo que ya esté en la
+    carpeta, y un archivo bloqueado o el share caído salta esa factura sin
+    tumbar las demás.
+    """
+    copias: list[Copia] = []
+    for fac in plan:
+        if any(s.grupo.clave == "NOTAS" for s in fac.soportes_factura):
+            copias.append(Copia(fac.factura, None, None, ESTADO_YA_ESTABA))
+            continue
+        if "NOTAS" in fac.trae_la_factura:
+            copias.append(Copia(fac.factura, None, None, ESTADO_YA_LO_TRAE))
+            continue
+        origen = indice.get(fac.factura)
+        if origen is None:
+            copias.append(Copia(fac.factura, None, None, ESTADO_SIN_NOTA))
+            continue
+        destino = fac.carpeta / nombre_nota_pdf(origen).name
+        if destino.exists():
+            copias.append(Copia(fac.factura, origen, destino, ESTADO_NO_PISA))
+            continue
+        if aplicar:
+            try:
+                shutil.copy2(origen, destino)
+            except OSError as e:
+                logger.warning("  %s: no pude copiar la nota crédito (%s)", fac.factura, e)
+                fac.omitidos.append(f"no pude copiar la nota crédito: {e}")
+                copias.append(Copia(fac.factura, origen, destino, ESTADO_ERROR))
+                continue
+        _sumar_al_folio(fac, destino, GRUPO_NOTAS)
+        copias.append(
+            Copia(fac.factura, origen, destino, ESTADO_COPIADA if aplicar else ESTADO_SE_COPIARIA)
+        )
+    return copias
+
+
 def revisar_facturas(plan: list[Factura], indice: dict[str, Path] | None = None) -> None:
     """Mira dentro del PDF de cada factura qué renglones ya trae pegados.
 
@@ -1856,6 +1919,24 @@ def copiar_respuestas(
 
 
 ESTADO_SE_PASARIA = "SE PASARIA A PDF"
+
+
+def nombre_nota_pdf(origen: Path) -> Path:
+    """La nota crédito con un nombre que el bot vuelva a reconocer.
+
+    En el servidor vienen con el número por todo nombre (`HUS406456.pdf`), y con
+    ese nombre el bot no sabe qué son: se van a OTROS del folio **clínico**, o
+    sea pegadas al final de la epicrisis en vez de ser el renglón 4 del folio de
+    la factura. Con la palabra puesta se reconocen siempre.
+    """
+    if es_nota_credito(origen.name):
+        return origen
+    return origen.with_name(f"{origen.stem} NOTA CREDITO.pdf")
+
+
+def es_nota_credito(nombre: str) -> bool:
+    limpio = _norm(Path(nombre).stem)
+    return any(_norm(p) in limpio for p in GRUPO_NOTAS.palabras)
 
 
 def nombre_detallado_pdf(origen: Path) -> Path:
@@ -2209,6 +2290,11 @@ def construir_parser() -> argparse.ArgumentParser:
         "«<NIT>_<FACTURA>_FACTURA.pdf» suelto en «--salida».",
     )
     p.add_argument(
+        "--notas",
+        type=Path,
+        help="Carpeta con las notas crédito (HUS######.pdf). El bot las trae a cada carpeta.",
+    )
+    p.add_argument(
         "--respuestas",
         type=Path,
         help="Carpeta con los RTA_ADRES_<FACTURA>.pdf. El bot los trae a cada carpeta.",
@@ -2260,6 +2346,7 @@ def _resumen_folios(
     aplicar: bool,
     copias_detallado: list[Copia] | None = None,
     copias_respuesta: list[Copia] | None = None,
+    copias_nota: list[Copia] | None = None,
 ) -> None:
     """Lo que quedó (o quedaría) en cada carpeta: los dos folios de la factura."""
     verbo = "Se armaron" if aplicar else "Se armarían"
@@ -2319,6 +2406,18 @@ def _resumen_folios(
         sin_det = [c.factura for c in copias_detallado if c.estado == ESTADO_SIN_DETALLADO]
         if sin_det:
             logger.info("   Sin detallado (%d): %s", len(sin_det), ", ".join(sin_det[:12]))
+
+    if copias_nota:
+        cuenta = {}
+        for c in copias_nota:
+            cuenta[c.estado] = cuenta.get(c.estado, 0) + 1
+        logger.info(
+            "\nNota crédito traída de su carpeta: %s",
+            ", ".join(f"{n} {estado}" for estado, n in sorted(cuenta.items())),
+        )
+        sin_nc = [c.factura for c in copias_nota if c.estado == ESTADO_SIN_NOTA]
+        if sin_nc:
+            logger.info("   Sin nota crédito (%d): %s", len(sin_nc), ", ".join(sin_nc[:12]))
 
     if conversiones:
         logger.info("\nDetallados que estaban en Excel (%d):", len(conversiones))
@@ -2643,6 +2742,7 @@ def main(argv: list[str] | None = None) -> int:
     copias: list[Copia] = []
     copias_detallado: list[Copia] = []
     copias_respuesta: list[Copia] = []
+    copias_nota: list[Copia] = []
     conversiones: list[tuple[str, Path, str]] = []
     nits: set[str] = set()
     if args.folio:
@@ -2674,6 +2774,11 @@ def main(argv: list[str] | None = None) -> int:
             copias_detallado = copiar_detallados(
                 plan, _indice_detallados(args.detallados), args.aplicar
             )
+        if args.notas:
+            if not args.notas.is_dir():
+                logger.error("No existe la carpeta de notas crédito: %s", args.notas)
+                return 1
+            copias_nota = copiar_notas(plan, _indice_detallados(args.notas), args.aplicar)
         if args.convertir_detallado:
             conversiones = convertir_detallados(plan, args.aplicar)
         aplicar_folios(plan, args.aplicar, args.prefijo, not args.sin_caratula)
@@ -2737,7 +2842,13 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.folio:
         _resumen_folios(
-            plan, copias, conversiones, args.aplicar, copias_detallado, copias_respuesta
+            plan,
+            copias,
+            conversiones,
+            args.aplicar,
+            copias_detallado,
+            copias_respuesta,
+            copias_nota,
         )
     else:
         if args.renombrar:
