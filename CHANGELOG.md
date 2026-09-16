@@ -1,5 +1,59 @@
 # Registro de cambios
 
+## Sesión 16-sep-2026 — Detallados del ADRES 31078 sin lo aceptado, y en PDF
+
+Encargo del auditor sobre el paquete **31078**: quitarle al detallado de cada
+factura la plata que el hospital ya aceptó y dejar un PDF por factura. Se usó
+`tools/descontar_aceptado_detallado.py` (que ya existía, del 31068) y salieron
+seis defectos, todos reproducidos con facturas reales y con prueba.
+
+**`hoja_de_la_macro()`.** El bot leía `wb.worksheets[0]`. El Excel que hoy
+exporta el motor trae primero CÓMO LEER, RESUMEN, POR QUÉ NOS GLOSAN, POR ÁREA Y
+CENTRO, POR GESTOR y FACTURAS, y el detalle queda en `Hoja1`. Resultado: cero
+facturas leídas y el mensaje «la macro no trae ningún VALOR ACEPTADO». Ahora se
+busca la primera hoja cuya columna C traiga facturas `HUS…`.
+
+**`_procedimiento_informativo()` + `filas_que_cuentan()`.** Segundo modelo del
+subtotal: el procedimiento se imprime como dato y lo que cobra es el desglose.
+Se prueban los dos modelos y gana el que reproduce **exacto** el subtotal del
+archivo; si ninguno lo reproduce se conserva la salida conservadora de siempre
+(solo renglones numerados) con el aviso REVISAR A MANO. Caso: **HUS411830**,
+$105.400.
+
+**`padre_que_suma()`.** Lo aceptado en un renglón de desglose ahora también le
+baja al procedimiento que lo contiene, que es el que va al subtotal. Solo cuando
+el modelo reproduce el subtotal. Caso: **HUS455655**, $12.900. *Cambia una
+conducta documentada:* antes el subtotal no se movía —la prueba
+`test_cuando_el_desglose_no_suma_el_subtotal_solo_baja_lo_del_padre` lo
+afirmaba—, lo que dejaba el detallado cobrando plata ya aceptada. La prueba se
+reescribió como `test_lo_aceptado_en_el_desglose_tambien_le_baja_al_procedimiento`.
+
+**`ya_venia_descontado()`.** No volver a descontar lo que el gestor ya descontó a
+mano. Se reconoce por el unitario —(tarifa − unitario) × cantidad == aceptado— y
+se exige que cantidad × unitario dé el valor del renglón. Mirar solo el total
+daba falso positivo en la **HUS413200** (una ampolla de dos reclamadas) y en la
+**HUS408311** (unitario impreso que no corresponde). Casos reales: HUS407676,
+HUS409911, HUS410035.
+
+**`bajar_item()`.** Si lo aceptado son unidades enteras y queda al menos una,
+baja la **cantidad** y deja la tarifa quieta. Antes repartía el descuento en el
+unitario e imprimía tarifas inexistentes (**HUS407819**: `19 x $10.094,74` en vez
+de `14 x $13.700`), que invitan a una glosa nueva por tarifa.
+
+**`emparejar_por_parecido()`.** Última ronda de cruce por parecido ≥ 0,92, única
+de los dos lados. `HUMIFICADOR` (ADRES) contra `HUMIDIFICADOR` (hospital):
+$13.200 de la HUS407819 que no se descontaban de ninguna parte.
+
+**`tools/DETALLADOS SIN ACEPTADO Y PDF.cmd`** (nuevo, CRLF): encadena el
+descuento y `excel_a_pdf.py`. Sesión normal, sin elevación.
+
+**Resultado del 31078:** 76 facturas, de $343.646.447 a $316.867.471
+(−$26.778.976). Los $27.353.361 que acepta la macro quedan explicados: $26.778.976
+descontados, $499.595 de cinco facturas sin detallado en el paquete y $74.790 que
+ya venían descontados.
+
+Pruebas: `tests/test_tools/test_descontar_aceptado_detallado.py` pasa de 40 a 56.
+
 ## Sesión 15-sep-2026 — Glosas ADRES: tope del aceptado y servicio repetido
 
 Dos defectos reportados por el auditor, los dos reproducidos con facturas
