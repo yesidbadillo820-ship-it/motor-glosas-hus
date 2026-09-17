@@ -4294,11 +4294,60 @@ def _resaltar_avisos(html: str) -> str:
     return _PAT_AVISO_DEL_MOTOR.sub(_sub, html)
 
 
+# ── La respuesta «definitiva», por frases enteras ────────────────────────
+#
+# 17-09-2026. En la factura 555368 el escrito salió diciendo «ADEMÁS, EL
+# CONTRATO ESTABLECE QUE LA PRESENTE RESPUESTA ES DEFINITIVA Y NO ADMITE NUEVA
+# OBJECIÓN», y en la 548636 lo mismo entrecomillado. Ninguna respuesta de glosa
+# es definitiva: la entidad siempre puede ratificar. Y además se lo atribuye a
+# un contrato que nadie aportó.
+#
+# Los patrones de arriba no la cazaban por dos huecos —el sujeto «LA PRESENTE
+# RESPUESTA» y la forma «DE CARÁCTER DEFINITIVO»—, pero ensancharlos no sirve:
+# son patrones de FRAGMENTO, y al ampliarlos cortaban a mitad de palabra
+# («EL CONTRATO ESTABLECE QU ESTAS DISPOSICIONES»). Un escrito mutilado es peor
+# que la frase, porque la frase se ve al leer y el recorte no.
+#
+# Por eso esta red va aparte y borra la FRASE COMPLETA, con el mismo freno de
+# siempre: sólo si es corta. Una frase larga lleva argumento adentro.
+_PAT_RESPUESTA_DEFINITIVA = re.compile(
+    r"(?:ESTA|LA\s+PRESENTE|EL\s+PRESENTE)\s+"
+    r"(?:RESPUESTA|COMUNICACI[ÓO]N|DICTAMEN|ESCRITO)"
+    r"[^\.\n]{0,60}?"
+    r"(?:ES|SER[ÁA]|RESULTA)\s+(?:DE\s+CAR[ÁA]CTER\s+)?(?:DEFINITIV[OA]|INAPELABLE|FINAL)"
+    r"|NO\s+ADMITE\s+(?:NUEVA\s+|MAYOR\s+|ULTERIOR\s+|NINGUNA\s+)?"
+    r"(?:OBJECI[ÓO]N|REBATIMIENTO|CONTROVERSIA|IMPUGNACI[ÓO]N)",
+    re.IGNORECASE,
+)
+_LARGO_MAXIMO_FRASE_ABSURDA = 300
+
+
+def _quitar_la_frase_de_la_respuesta_definitiva(texto: str) -> str:
+    """Borra entera la frase que declara la respuesta definitiva."""
+    if not texto or not _PAT_RESPUESTA_DEFINITIVA.search(texto):
+        return texto
+    frases = re.split(r"(?<=[\.!?])\s+", texto)
+    quedan, fuera = [], 0
+    for f in frases:
+        if _PAT_RESPUESTA_DEFINITIVA.search(f) and len(f) <= _LARGO_MAXIMO_FRASE_ABSURDA:
+            fuera += 1
+            continue
+        quedan.append(f)
+    if not fuera:
+        logger.info(
+            "[FRASE-DEFINITIVA] la declaración de respuesta definitiva va dentro de una "
+            "frase larga; no se puede quitar sola sin mutilar el escrito."
+        )
+        return texto
+    logger.warning(f"[FRASE-DEFINITIVA] {fuera} frase(s) sin valor legal retiradas del dictamen.")
+    return re.sub(r"\s{2,}", " ", " ".join(quedan)).strip()
+
+
 def _neutralizar_frases_absurdas(texto: str) -> str:
     """Elimina muletillas arrogantes sin valor legal del dictamen."""
     if not texto:
         return texto
-    resultado = texto
+    resultado = _quitar_la_frase_de_la_respuesta_definitiva(texto)
     n_total = 0
     for pat in _PATRONES_FRASES_ABSURDAS:
         nuevo, n = pat.subn(" ", resultado)
