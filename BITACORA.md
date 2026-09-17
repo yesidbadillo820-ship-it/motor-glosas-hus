@@ -52,6 +52,36 @@ corrigió: **una glosa que no nombra servicio no cruza**, aunque el valor calce.
 
 ---
 
+### El panel decía «puse el párrafo» y el escrito salía sin él (17-09, cierre)
+
+Yesid reanalizó las facturas **548808** y **555368** con los arreglos ya en
+producción. Lo bueno primero: la entidad **sale identificada** (DISPENSARIO
+MEDICO), los códigos salen bien —**468013H** y **853104H**, se acabó el
+«TA2301H»—, el riesgo de ratificación bajó de **ALTO a BAJO**, y los catorce
+dictámenes pasaron el Quality Gate en vez de quedar marcados «no listo para
+radicar». El de tarifas encontró además el contrato y quedó en la mejor
+posición posible: *facturado $5.349.321 contra pactado $5.724.748 — la glosa es
+injustificada*.
+
+**Y algo mío no estaba funcionando.** El panel decía «Quité esa frase y puse la
+respuesta del área» y la ARGUMENTACIÓN JURÍDICA salía **sin una palabra** del
+párrafo.
+
+**Por qué.** El párrafo se agregaba justo después de leer el argumento de la
+IA, y más abajo el pase de refinamiento **le vuelve a pedir el argumento al
+modelo y reemplaza el texto entero**. Se lo llevaba por delante. El aviso al
+gestor sí quedaba escrito: el panel decía una cosa y el escrito otra.
+
+Lo mismo le había pasado antes al párrafo del contrato ajeno, y **el propio
+código lo tiene documentado en un comentario**. Volvió a pasar porque no había
+una prueba que lo vigilara. Ahora la hay: tres pruebas que comprueban el
+**orden dentro del archivo** —que todo párrafo que arma el motor se agregue
+después del refinamiento y después de los recortes, y que ninguno avise sin
+tocar de verdad el escrito—. Es lo único que lo evita.
+
+Quedaron movidos al mismo punto los dos: el de la Resolución 100 y el del
+acuerdo de voluntades.
+
 ### «IPS sin acuerdo de voluntades»: el escrito le daba la razón (17-09, noche)
 
 El Dispensario objeta servicios y consultas diciendo que **no existiría un
