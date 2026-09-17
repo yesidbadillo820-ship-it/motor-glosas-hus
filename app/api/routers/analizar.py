@@ -792,9 +792,16 @@ async def _persistir_y_responder(
     data,
     current_user,
     req_id: str,
+    concepto_id: Optional[str] = None,
 ):
     """Cierra el flujo: aplica banner de tarifa, decide estado, construye
-    dictamen final, persiste GlosaRecord, guarda snapshot de versión."""
+    dictamen final, persiste GlosaRecord, guarda snapshot de versión.
+
+    ``concepto_id`` nombra el renglón concreto de la factura que se está
+    respondiendo. Cuando viene, el anti-duplicado NO se aplica: quien nombra
+    un renglón está pidiendo la respuesta de ESE renglón, no reabriendo una
+    glosa ya contestada.
+    """
     # Cinturón (incidente 04-08-2026): un texto con firma de error del
     # proveedor de IA jamás se persiste como dictamen, venga de donde venga
     # (caché envenenado, camino viejo, lo que sea).
@@ -936,9 +943,29 @@ async def _persistir_y_responder(
     # sabe el ID, pero esto es la doble salvaguarda en el server.
     existente = None
     try:
-        existente = fila_que_se_puede_reutilizar(
-            db, numero_factura, resultado.codigo_glosa, etapa, cup_ext
-        )
+        # 17-09-2026 — EL ANTI-DUPLICADO SE COMÍA RENGLONES BUENOS.
+        #
+        # Factura HUS0000549506: el lote de 22 conceptos entregó 17. Los cinco
+        # que faltaron —el 3, y el 12 al 15— no fallaron: son renglones que
+        # comparten factura, código de glosa y CUPS con uno anterior. La
+        # HUS0000549506 trae CUATRO bolsas de dextrosa 1982214-2 de $5.100, en
+        # servicios distintos, y el anti-duplicado las juntó en una sola fila.
+        # Comprobado corriendo la búsqueda contra una base en memoria: el
+        # concepto 12 reutiliza la fila del concepto 11 y le pisa el dictamen.
+        #
+        # El anti-duplicado existe para otra cosa: que el auditor abra una
+        # glosa ya respondida y le dé Analizar otra vez. En ese flujo la
+        # pantalla no manda concepto_id —redirige a /reanalizar—, así que
+        # nombrar un renglón y reabrir una glosa no se confunden.
+        if str(concepto_id or "").strip():
+            logger.info(
+                f"[{req_id}] [ANTI-DUP] renglón {concepto_id} de la factura "
+                f"{numero_factura}: fila propia, no se reutiliza ninguna"
+            )
+        else:
+            existente = fila_que_se_puede_reutilizar(
+                db, numero_factura, resultado.codigo_glosa, etapa, cup_ext
+            )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
 
@@ -1137,6 +1164,10 @@ async def analizar_async(
     valor_aceptado_parcial: Optional[float] = Form(0.0),
     usar_pdf_nativo_soportes: Optional[bool] = Form(False),
     trace_id: Optional[str] = Form(None),
+    # 17-09-2026 — cuál renglón de la factura es este. Sin el dato, el
+    # anti-duplicado junta en una sola fila los renglones que comparten
+    # factura, código de glosa y CUPS, y en una factura eso pasa de verdad.
+    concepto_id: Optional[str] = Form(None),
     archivos: Optional[list[UploadFile]] = File(None),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
@@ -1181,6 +1212,7 @@ async def analizar_async(
             usar_pdf_nativo_soportes=usar_pdf_nativo_soportes,
             archivos=_archivos,
             current_user=current_user,
+            concepto_id=concepto_id,
         )
     )
     return {"trace_id": _tid, "estado": "en_curso"}
@@ -1204,6 +1236,7 @@ async def _correr_analisis_en_fondo(
     archivos: list[tuple[str, bytes, str]],
     current_user: UsuarioRecord,
     overrides: Optional[dict] = None,
+    concepto_id: Optional[str] = None,
 ) -> None:
     """Corre la MISMA lógica del camino bloqueante y deja el resultado en
     `resultados_analisis`. Nada de aquí puede escapar como excepción: un
@@ -1259,6 +1292,7 @@ async def _correr_analisis_en_fondo(
             db=db,
             service=service,
             current_user=current_user,
+            concepto_id=concepto_id,
         )
         _res.cerrar_ok(trace_id, jsonable_encoder(respuesta), getattr(respuesta, "id", None))
     except HTTPException as e:
@@ -2058,6 +2092,7 @@ async def _analizar_impl(
     db: Session,
     service: GlosaService,
     current_user: UsuarioRecord,
+    concepto_id: Optional[str] = None,
 ):
     from app.services.progreso_analisis import publicar as _publicar_progreso
 
@@ -2364,6 +2399,7 @@ async def _analizar_impl(
             data,
             current_user,
             req_id,
+            concepto_id=concepto_id,
         )
         _publicar_progreso(
             _tid,

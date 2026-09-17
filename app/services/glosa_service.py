@@ -10491,6 +10491,25 @@ class GlosaService:
             except Exception as _e_rec:
                 logger.debug(f"[LO-QUE-PIDEN] no inyectado: {_e_rec}")
 
+            # 16-09-2026 — EL SOPORTE QUE LE PIDEN, CON NOMBRE Y APELLIDO.
+            # El motor ya cruzaba «lo que la causal exige» contra «lo que hay
+            # en el expediente», pero lo hacía DESPUÉS de que la IA escribiera,
+            # sólo para pintar el panel. La IA nunca veía ese cruce: por eso el
+            # concepto de $4.638.000 de la factura HUS0000549506 contestó una
+            # glosa por ausencia de epicrisis con una lista genérica de nueve
+            # soportes, teniendo EPI_900006037_HUS549506.pdf en el expediente.
+            try:
+                from app.services.anexos_soportes import el_soporte_que_piden_y_donde_esta
+
+                _donde = el_soporte_que_piden_y_donde_esta(
+                    codigo_det, str(getattr(data, "numero_factura", "") or "")
+                )
+                if _donde:
+                    system_prompt = system_prompt + "\n\n" + _donde
+                    logger.info(f"[SOPORTE-CON-NOMBRE] {codigo_det}: el archivo va en el prompt")
+            except Exception as _e_sop:
+                logger.debug(f"[SOPORTE-CON-NOMBRE] no inyectado: {_e_sop}")
+
             user_prompt = build_user_prompt(
                 texto_glosa=texto_base,
                 contexto_pdf=contexto_pdf,
