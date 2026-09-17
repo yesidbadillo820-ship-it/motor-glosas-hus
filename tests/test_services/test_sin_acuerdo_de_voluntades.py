@@ -189,3 +189,77 @@ def test_un_insumo_que_no_esta_en_el_anexo_si_recibe_el_parrafo():
     salida, toco = _con_el_acuerdo_de_voluntades("ESE HUS NO ACEPTA LA GLOSA.", fmq)
     assert toco
     assert TEXTO_DEL_AREA in salida
+
+
+# ── El defecto que no cazó ninguna prueba: DÓNDE se inyecta ──────────
+#
+# 17-09-2026, segunda vuelta. Yesid reanalizó las facturas 548808 y 555368 y
+# el panel decía «Quité esa frase y puse la respuesta del área» mientras la
+# ARGUMENTACIÓN JURÍDICA salía sin una palabra del párrafo.
+#
+# El párrafo se agregaba justo después de leer el <argumento> de la IA, y más
+# abajo el pase de refinamiento hace `arg_ia = _arg_refinado` —le vuelve a
+# pedir el argumento al modelo y reemplaza el string entero—, así que se lo
+# llevaba por delante. El aviso al gestor sí quedaba: el panel decía una cosa
+# y el escrito otra.
+#
+# Ya había pasado antes, con el párrafo del contrato ajeno, y el propio código
+# lo tiene escrito en un comentario. Volvió a pasar porque no había prueba.
+# Ésta lo es: comprueba el ORDEN en el archivo, que es lo único que lo evita.
+
+import re as _re
+from pathlib import Path as _Path
+
+_FUENTE = (
+    _Path(__file__).resolve().parents[2] / "app" / "services" / "glosa_service.py"
+).read_text(encoding="utf-8")
+
+
+def _donde(marca: str) -> int:
+    i = _FUENTE.find(marca)
+    assert i > 0, f"ya no existe en el código: {marca}"
+    return i
+
+
+def test_los_parrafos_del_motor_se_agregan_despues_del_refinamiento():
+    """Después de `arg_ia = _arg_refinado` nada vuelve a reemplazar el texto."""
+    refinamiento = _donde("arg_ia = _arg_refinado")
+    for marca in (
+        '"[CONTRATO-AJENO] refutación inyectada al inicio"',
+        '"[MAOS] párrafo de la Resolución 100 inyectado"',
+        '"[ACUERDO-VOLUNTADES] párrafo del área inyectado"',
+    ):
+        assert _donde(marca) > refinamiento, (
+            f"{marca} se inyecta ANTES del refinamiento: el escrito saldrá sin él "
+            "y el panel dirá que sí se puso."
+        )
+
+
+def test_los_parrafos_del_motor_se_agregan_despues_de_los_recortes():
+    """`truncar_despues_de_levantamiento` corta lo que venga tras el cierre."""
+    recorte = _donde("truncar_despues_de_levantamiento(arg_ia)")
+    for marca in (
+        '"[MAOS] párrafo de la Resolución 100 inyectado"',
+        '"[ACUERDO-VOLUNTADES] párrafo del área inyectado"',
+    ):
+        assert _donde(marca) > recorte, f"{marca} se inyecta antes de un recorte que se lo lleva"
+
+
+def test_cada_parrafo_inyectado_avisa_al_gestor():
+    """Si el motor mete un párrafo, el gestor tiene que verlo en «lo corregido».
+
+    Es la otra mitad de la lección: un párrafo sin aviso es invisible, y un
+    aviso sin párrafo —lo que pasó— es peor, porque miente.
+    """
+    for marca in (
+        '"[MAOS] párrafo de la Resolución 100 inyectado"',
+        '"[ACUERDO-VOLUNTADES] párrafo del área inyectado"',
+    ):
+        i = _donde(marca)
+        vecindad = _FUENTE[max(0, i - 1400) : i]
+        assert "_correcciones_previas.append" in vecindad, (
+            f"{marca} no deja constancia para el gestor"
+        )
+        assert _re.search(r"arg_ia\s*=\s*arg_ia\.rstrip\(\)|arg_ia,\s*_puso_adv", vecindad), (
+            f"{marca} avisa sin tocar el argumento"
+        )
