@@ -10,6 +10,64 @@
 
 ---
 
+### El dictamen escribía un código que no existe, y decía no conocer a la entidad (17-09, noche)
+
+Yesid analizó cuatro facturas del **Dispensario Médico Bucaramanga** —548636,
+548638, 548808 y 555368, catorce conceptos— y pasó el resultado. Dos defectos
+del motor, los dos suyos (no de la IA), los dos arreglados y probados.
+
+**1. «EL CÓDIGO TA2301H».** En los dos renglones de tarifa el escrito salió
+diciendo:
+
+    «EN CUANTO A LA TARIFA INSTITUCIONAL REQUERIDA: EL CÓDIGO TA2301H
+     (MOVILIZACION DE INTESTINO GRUESO VIA ABIERTA) SE ENCUENTRA TARIFADO
+     EN $6.296.900…»
+
+`TA2301H` no existe en ninguna parte. **TA2301 es la causal de la entidad** y
+la «H» es lo que quedó del código real del hospital: **468013H**. En la otra
+factura pasó igual con la mamoplastia (**853104H**).
+
+Lo escribió una red de limpieza del propio motor: al buscar códigos inventados
+agarraba sólo los dígitos —«468013»— sin mirar que venía una letra detrás, lo
+daba por número inventado y lo cambiaba por la causal, dejando la «H» pegada.
+
+Y cae justo donde más duele. Del acta de conciliación del 2 y 3 de septiembre
+—146 renglones, $211.374.401 objetados, **cero levantados**— el motivo más
+repetido del auditor de la EPS fue «NO SE ANEXA TARIFA INSTITUCIONAL». La
+frase que aporta esa tarifa es precisamente la que salía con el código roto, y
+el propio motor le advierte al gestor cómo se lo tumban: *«Cruzo el CUPS. Si no
+existe, o es un código institucional suyo presentado como CUPS, ratifico la
+glosa completa»*.
+
+**El arreglo.** Un código no se juzga partido por la mitad, y **un número que
+el catálogo reconoce ya no se reemplaza nunca**: 898201 (estudio de coloración
+básica) y 814712 (sutura de menisco) son CUPS reales de dígitos puros que
+también corrían ese riesgo. Lo que sí se sigue corrigiendo: el número de la
+factura, el «CÓDIGO N/A», el «CÓDIGO 001» y las causales ajenas.
+
+**2. «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA».** Los catorce dictámenes salieron
+con ese aviso rojo y con «SIN CONTRATO PACTADO», mientras la caja de conceptos
+—dos centímetros más arriba, en la misma pantalla— decía «Entidad: DISPENSARIO
+MEDICO BUCARAMANGA».
+
+El motor tenía el dato y el escrito afirmaba lo contrario. El desplegable se
+llenaba comparando **letra por letra**: la glosa guarda el *plan* («DIRECCION
+DE SANIDAD EJERCITO - DISPENSARIO MEDICO BUCARAMANGA») y el desplegable ofrece
+el nombre con el que está **firmado el contrato** («DISPENSARIO MEDICO»). Dos
+grafías de la misma entidad, y la comparación nunca acertaba.
+
+Ahora se reconocen las dos, con la **regla 6** de siempre: si varias entidades
+del desplegable empatan y el nombre no desempata, **no se adivina** —se queda
+en «OTRA / SIN DEFINIR»— y jamás se pisa lo que el auditor ya escogió.
+
+**Lo que esto NO arregla, y hay que decirlo.** Estos catorce dictámenes se
+generaron **antes** del arreglo: siguen con el código roto y sin entidad. Hay
+que volver a analizarlos. Y el motor **todavía no usa la Resolución 100 de 2026
+ni el Anexo 09** al contestar las glosas de osteosíntesis (SO0601 / SO4201 con
+códigos FMO/FMQ): esos catorce escritos defienden con historia clínica y
+Decreto 4747, no con la tarifa institucional que fija el acto. Eso es lo que
+falta, y es lo que de verdad levanta este lote.
+
 ### El rescate decía «saltadas: 3» y no decía por qué (17-09, tarde)
 
 Con el rescate ya arreglado —viendo por fin las 690 glosas— se lanzó un
@@ -18413,6 +18471,18 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   son para que el área los mire, no se unieron por parecido.
 
 ## 4) PARA MAÑANA
+
+**Dispensario: volver a analizar las cuatro facturas del 17-09.** Los catorce
+dictámenes de 548636, 548638, 548808 y 555368 salieron con el código roto
+(«TA2301H») y sin entidad. Con los arreglos de anoche en producción, se
+vuelven a correr y salen bien. **No radicar los viejos.**
+
+**Meterle la Resolución 100 de 2026 al dictamen.** Es el pendiente grande. El
+motor ya tiene el acto y los 1.175 precios del Anexo 09 (pantalla «Tarifas» y
+`/maos`), pero cuando contesta una glosa de osteosíntesis del Dispensario
+—SO0601 / SO4201 con códigos FMO/FMQ, que es TODO este lote— no los nombra:
+argumenta con historia clínica y Decreto 4747. La entidad objeta el precio;
+hay que contestarle con el precio.
 
 **COOSALUD — cerrar el GI-33-5487-2026.** Falta una sola factura
 (HUS0000547990, $182.930): a mano en el portal y el paquete queda en 665/665.

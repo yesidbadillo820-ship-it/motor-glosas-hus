@@ -4328,10 +4328,43 @@ _PAT_CODIGO_EN_DICTAMEN = re.compile(
     # puros, e.g. "CÓDIGO 001", "CÓDIGO 12345"). Evidencia caso 12: el
     # dictamen escribió "SOBRE EL CÓDIGO 001" y el regex anterior pedía
     # ≥4 dígitos. Ahora captura también 1-3 dígitos puros.
+    # 17-09-2026 — EL `(?![A-Z0-9])` DEL FINAL NO ES ADORNO. Sin él, en
+    # «EL CÓDIGO 468013H» el patrón se llevaba sólo «468013», lo daba por
+    # número inventado y lo cambiaba por la causal: el dictamen de la
+    # factura HUS0000548808 del Dispensario salió diciendo «EL CÓDIGO
+    # TA2301H» —un código que no existe en ninguna parte— y justo dentro
+    # de la frase que aporta la tarifa institucional, que es el documento
+    # que la entidad está pidiendo. Un código partido por la mitad no se
+    # juzga: no se toca.
     r"(?:SOBRE\s+EL\s+|CON\s+|DE\s+LA\s+GLOSA\s+|GLOSA\s+)?C[ÓO]DIGO\s+"
-    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)",
+    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)(?![A-Z0-9])",
     re.IGNORECASE,
 )
+
+
+def _numero_es_codigo_verificable(codigo: str) -> bool:
+    """True si ese número es un código real (CUPS oficial o tarifa propia HUS).
+
+    17-09-2026. La misma lección de `_cups_esta_en_catalogo`, por el otro
+    lado: un código que el motor PUEDE verificar nunca se reemplaza por la
+    causal de la glosa. 898201 (estudio de coloración básica) y 814712
+    (sutura de menisco) son CUPS reales de dígitos puros; sin esta
+    comprobación el dictamen los cambiaba por «SO0801» y la entidad
+    ratificaba por un código que no le cruza contra su sistema.
+
+    Si el catálogo no carga, se responde True: dejar un número dudoso es
+    menos grave que escribir un código que no existe.
+    """
+    c = (codigo or "").strip().upper()
+    if not c:
+        return False
+    try:
+        from app.services.cups_soat_service import descripcion_cups
+        from app.services.tarifas_oficiales import buscar_tarifa_propia_hus
+
+        return bool(descripcion_cups(c)) or bool(buscar_tarifa_propia_hus(c))
+    except Exception:  # pragma: no cover - sin catálogo no se reemplaza nada
+        return True
 
 
 def _normalizar_codigo_dictamen(
@@ -4368,6 +4401,11 @@ def _normalizar_codigo_dictamen(
         # Si es 'N/A' o número puro, claramente no es código → corregir
         # al real (principal).
         if cod_visto in {"N/A", "N.A."} or cod_visto.isdigit():
+            # 17-09-2026 — un número que el catálogo reconoce NO es un
+            # código inventado: es el CUPS del servicio. Cambiarlo por la
+            # causal deja al escrito citando un código que no existe.
+            if cod_visto.isdigit() and _numero_es_codigo_verificable(cod_visto):
+                return m.group(0)
             n_sub += 1
             return m.group(0).replace(m.group(1), codigo_real_up)
         # Si es otro código alfanumérico válido distinto del real y NO está
