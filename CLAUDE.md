@@ -105,7 +105,13 @@ corrida.
    (sólo TA/FA/SO/AU/CO…), **1 = MEDICA** (sólo CL), **2 = MIXTA** (CL junto con
    administrativas).
 3. **`SLNSERPRO`: prohibido inventar códigos, y ninguna celda vacía.** Todo
-   código escrito debe existir en el export del DGH **de esa factura**. DGH
+   código escrito debe salir de la fuente, no de la cabeza: en casi todas las
+   entidades, del export del DGH **de esa factura**; **en el ADRES, del código
+   SOAT que la propia glosa nombra** (39145, 21102), porque su cuenta por
+   cobrar tiene los servicios registrados por el tarifario SOAT y no por el
+   CUPS del hospital — poner el CUPS hace que DGH rechace el archivo entero
+   con «la cuenta por cobrar no tiene asociado el servicio» (así se cayó el
+   cargue del 02-09-2026, las 41 filas). DGH
    rechaza el archivo con la celda en blanco, así que lo que el cruce no
    resuelva se completa con un servicio **de esa misma factura** y queda
    marcado en `REVISAR` para que el auditor lo confirme. Lo que nunca se hace
