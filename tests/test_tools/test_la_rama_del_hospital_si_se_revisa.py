@@ -74,8 +74,27 @@ class TestLaRamaDelHospitalSeRevisa:
 
 class TestNoSeAflojoLoQueYaSeRevisaba:
     def test_las_ramas_de_trabajo_siguen_revisandose(self):
-        ramas = _ramas_de("push")
-        assert "claude/**" in ramas
+        """Siguen revisándose, pero por `pull_request`, no por `push`.
+
+        17-09-2026. Hasta hoy `claude/**` estaba en los DOS disparadores, y
+        cada commit de una rama de trabajo con su PR abierto levantaba el CI
+        completo dos veces sobre el mismo código. La segunda corrida no
+        comprobaba nada que la primera no hubiera comprobado: gastaba la
+        mitad de los minutos del mes en repetirla.
+
+        El PR mira exactamente el mismo código, así que no se afloja nada.
+        """
+        assert "claude/**" not in _ramas_de("push"), (
+            "`claude/**` volvió al disparador de `push`. Con el PR abierto "
+            "eso corre el CI dos veces sobre el mismo commit y gasta el doble "
+            "de minutos sin comprobar nada nuevo."
+        )
+        # Lo que de verdad cuida que una rama de trabajo se revise: su PR.
+        assert RAMA_DEL_HOSPITAL in _ramas_de("pull_request"), (
+            "Sin `push` en las ramas de trabajo, el PR contra la rama del "
+            "hospital es LO ÚNICO que las revisa. Si esto se cae, las ramas "
+            "de trabajo se fusionarían sin que nada las mirara."
+        )
 
     def test_el_ci_sigue_haciendo_las_tres_cosas(self):
         """Formato, reglas de alta señal y pruebas. Si alguna se cae de la
