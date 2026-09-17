@@ -29,7 +29,17 @@ BASE de cuatro columnas. Son la misma glosa en dos momentos distintos.
 **Ninguna celda de servicio quedó vacía**, porque DGH rechaza el archivo así.
 El cruce resolvió 24 renglones; los otros 18 se completaron con un servicio de
 **la misma factura** —nunca uno inventado— y quedaron marcados en la hoja
-REVISAR para que el auditor los confirme.
+REVISAR para que el auditor los confirme. Una glosa más se **repartió**: en
+`HUS0000413717` las dos glosas habían caído sobre la radiografía de hombro
+teniendo la factura dos radiografías, húmero y hombro.
+
+**Y se corrigió la regla escrita.** Las reglas fijas del archivo de OBJECIONES
+(en `CLAUDE.md`) decían que la celda sin cruce «queda vacía», que es justo lo
+contrario de lo que el área necesita. Ya dicen lo correcto: el código nunca se
+inventa —tiene que existir en el export del DGH de esa factura— pero **ninguna
+celda sale en blanco**. Quedó anotado que hoy sólo el bot del ADRES lo hace: a
+los bots de las demás entidades se les pone cuando llegue su próximo lote, que
+es cuando hay datos reales contra los cuales comprobarlo.
 
 La clave estuvo en los 21 renglones de ayuda diagnóstica. El ADRES no pone el
 nombre del servicio sino la **lista de partes del cuerpo** del tarifario SOAT:
@@ -18643,6 +18653,30 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**ADRES, lote del 17-09: confirmar los 19 renglones de la hoja REVISAR.** En
+`CRUCE_ADRES_17092026.xlsx` están marcados uno por uno, con el motivo: 18 los
+completó el bot y 1 lo repartió. Hay que darles el visto bueno antes de cargar,
+y hacer el piloto de UNA factura.
+
+**ADRES: reclamarle dos cosas al lote del 17-09.**
+- `HUS0000464331`: le glosaron **$143.000** a una factura con **$71.500** de
+  saldo. Son dos glosas `SO6101` de $71.500 sobre una factura que tiene **un
+  solo servicio** de $71.500. Es la misma plata cobrada dos veces.
+- `HUS0000413717`: dos glosas de cien pesos por ayuda diagnóstica sobre una
+  factura con dos radiografías. Ya quedan repartidas, pero conviene confirmarlo.
+
+**Las demás entidades: ponerles el «ninguna celda vacía».** Hoy sólo lo hace el
+bot del ADRES sobre la BASE codificada. A FAMISANAR, SAVIA, Dispensario, MUTUAL
+y los demás se les pone cuando llegue su próximo lote, que es cuando hay datos
+reales contra los cuales comprobarlo.
+
+**El CI del repositorio lleva dos días caído.** Todos los jobs de todas las
+ramas mueren en segundos y los logs devuelven 404. Lo más probable es que se
+acabaron los minutos de GitHub Actions de la cuenta: se revisa en
+*Settings → Billing and plans*. Mientras esté así, ningún cambio se puede
+verificar en GitHub —todo se verifica localmente— y eso hay que tenerlo
+presente antes de fusionar.
 
 **Dispensario: volver a analizar las cuatro facturas del 17-09.** Los catorce
 dictámenes de 548636, 548638, 548808 y 555368 salieron con el código roto
