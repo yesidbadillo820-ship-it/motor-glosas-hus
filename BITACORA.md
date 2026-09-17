@@ -10,6 +10,90 @@
 
 ---
 
+### El escrito salió con media palabra pegada a un punto (17-09, cierre)
+
+Factura **HUS0000548808**, concepto 2. La argumentación decía:
+
+```
+…Y CONSTITUYE EL DOCUMENTO DE COMPRA REQUERIDO.OS MEDICUQUIRÚRGICOS.
+EN TERCER LUGAR, TODOS LOS SOPORTES EXIGIBLES…
+```
+
+Ese **`.OS`** pegado al punto es el rabo de una palabra. Y el escrito pasa de
+«EN PRIMER LUGAR» a «EN TERCER LUGAR» sin segundo: ahí estaba la frase que el
+motor borró —con razón, porque transcribía una cláusula de un contrato que no
+llegó entre los soportes—. Lo que estuvo mal fue **cómo** la borró.
+
+**La causa:** el recorte terminaba **a los 80 caracteres contados a ciegas**,
+sin llegar al punto. Si a la frase le quedaba más cola que eso, el corte caía
+dentro de una palabra y el pedazo sobrante quedaba soldado al punto anterior.
+
+No era la primera vez. El **15-09** salió igual en FAMISANAR («…AL PRESENTE
+SERVICIO.OS A LA UVB MENOS CINCO POR CIENTO») y entonces se tapó el síntoma con
+una red aparte que en este camino no corre. La causa siguió viva doce días y
+volvió a salir en un escrito que iba a radicarse.
+
+**Lo que se arregló:** el recorte ahora se lleva **la oración entera, hasta su
+punto** —que es lo que la propia red ya prometiía hacer—. No cuentan como punto
+final el de los miles (`$1.980.000`), el de una abreviatura («ART. 87»,
+«RES. 2284») ni el que va pegado a otra letra («S.A.S.»). Y detrás queda la red
+del 15-09 como respaldo.
+
+Al alargar el recorte apareció un segundo defecto, más callado: la red perdona
+las **citas de normas** —eso está bien, el Art. 17 de la Ley 1751 se transcribe
+a diario— pero miraba la frase completa. Bastaba que la oración terminara
+nombrando un decreto para que una **cláusula inventada quedara a salvo**: la red
+se apagaba justo en los escritos más trabajados, que son los que citan normas.
+Ahora mira **a quién se le atribuye** el texto entrecomillado, que es lo que va
+antes de las comillas.
+
+**17 pruebas**, incluida la frase exacta que salió en pantalla.
+
+### El panel y el cuadro decían cosas distintas del mismo dato (17-09, cierre)
+
+Misma factura, **concepto 5**. En la misma pantalla, con dos renglones de
+distancia:
+
+| «Lo que usted va a auditar» | «📋 Tarifa pactada encontrada» |
+|---|---|
+| Facturado por el HUS: **no se pudo leer** | Valor facturado HUS: **$5.349.321** |
+| Objetado por la entidad: **no se pudo leer** | Valor objetado EPS: **$5.349.321** |
+| «No se puede calcular la diferencia…» | «El hospital facturó $5.349.321, MENOR al pactado. La glosa es INJUSTIFICADA» |
+
+Un auditor que ve a la misma pantalla **afirmar y negar el mismo dato** deja de
+creerle a las dos mitades, y hace bien.
+
+**La causa:** hay **dos consultas de tarifa**. La primera corre antes de la IA y
+nace **ciega a la plata del caso** —entra con el objetado en cero, fijo—. La
+segunda corre después y sí tiene el objetado del formulario. El panel se armaba
+con la ciega; el cuadro, con la que sabe. Ahora **las dos mitades se arman con
+la misma**.
+
+**Lo que destapó el arreglo —y es lo importante—:** ese facturado **tampoco se
+leyó de la factura**. Cuando la glosa no lo trae, el motor lo **supone igual a
+lo objetado**, porque lo corriente es que la entidad objete el renglón completo.
+El supuesto es razonable; lo que no se podía era pintarlo con la misma firmeza
+que un dato leído, **porque de él cuelga la conclusión** que el auditor lee dos
+renglones más abajo. Ahora el panel y el cuadro lo dicen con todas las letras:
+
+> **El facturado no se leyó de la factura.** La glosa no lo trae, y el motor lo
+> supuso igual a lo objetado ($ 5.349.321) porque lo corriente es que la entidad
+> objete el renglón completo. Compruébelo en la factura antes de radicar: la
+> conclusión de abajo se apoya en esa cifra.
+
+El supuesto **no se quita** —quitarlo dejaría al auditor peor, con un «facturó
+$0»—: se marca. Es la regla de la casa —**no inventar**— aplicada a un número
+propio.
+
+**20 pruebas** (12 del motor, 8 corriendo la pantalla de verdad con Node), entre
+ellas la que habría cazado el defecto: no qué dice cada mitad por separado, sino
+**cuál de las dos consultas termina pintando el panel**. Las que ya existían
+probaban los datos, no el cableado.
+
+Esto cierra, por lo menos a medias, el pendiente del **valor facturado de la
+548808**: el motor ya no lo afirma como si lo hubiera leído. La cifra real de la
+factura sigue haciendo falta para saber si la conclusión se sostiene.
+
 ### ADRES: el archivo llevaba el código equivocado, y DGH lo había rechazado (17-09, noche)
 
 El área mandó el archivo de errores del cargue del **02-09** y el manual del
@@ -18769,8 +18853,18 @@ presente antes de fusionar.
 
 **Dispensario: volver a analizar las cuatro facturas del 17-09.** Los catorce
 dictámenes de 548636, 548638, 548808 y 555368 salieron con el código roto
-(«TA2301H»), sin entidad y sin la Resolución 100. Con los tres arreglos en
-producción, se vuelven a correr y salen bien. **No radicar los viejos.**
+(«TA2301H»), sin entidad y sin la Resolución 100. Después de eso se corrigieron
+además la frase partida a la mitad («REQUERIDO.OS MEDICU…»), el párrafo del
+acuerdo de voluntades, la frase «respuesta definitiva», la ficha técnica encima
+del escrito y el panel de la tarifa. **Ninguno de los dictámenes viejos sirve:
+se vuelven a correr los catorce.**
+
+**Dispensario — el valor facturado de la HUS0000548808.** En el renglón de
+MOVILIZACIÓN DE INTESTINO GRUESO (CUPS 468013H, $5.349.321 objetados) la glosa
+no dice cuánto se facturó. El motor lo supone igual a lo objetado —y desde el
+17-09 lo **advierte en pantalla**, en vez de afirmarlo—, pero sobre ese supuesto
+descansa el «facturó menos de lo pactado, la glosa es injustificada». Basta
+mirar la factura y confirmar la cifra.
 
 **Reparar 55 renglones del anexo DEROGADO (Res. 194).** Ocho traen la cabecera
 del PDF metida dentro de la descripción y 47 están vacías. El anexo VIGENTE

@@ -5681,8 +5681,24 @@ def _contratos_citados_en_glosa(texto_glosa: str) -> list[str]:
 # entre comillas está transcribiendo esa cláusula, se diga con el verbo que se
 # diga. Si el contrato no llegó entre los soportes, esa transcripción no la
 # leyó nadie.
+# 17-09-2026, HUS0000548808 concepto 2 (DISPENSARIO). El escrito salió con
+# «CONSTITUYE EL DOCUMENTO DE COMPRA REQUERIDO.OS INSUMOS MEDICOQUIRÚRGICOS.»
+# Ese «.OS» es el rabo de «TODOS LOS…»: el recorte de abajo se comía la oración
+# inventada pero cortaba a los 80 caracteres, a mitad de palabra, y dejaba el
+# pedazo pegado al punto anterior. La entidad lee un escrito mal armado —y lo
+# es—. Es el mismo defecto que el 15-09 salió en FAMISANAR («.OS A LA UVB…»):
+# entonces se tapó el síntoma con una red aparte y quedó viva la causa.
+#
+# El arreglo es hacer lo que el docstring ya prometía: borrar LA ORACIÓN, hasta
+# su punto. No cuenta como punto final el de los miles ($1.980.000), el de una
+# abreviatura («ART. 87», «RES. 2284») ni el que va pegado a otra letra
+# («S.A.S.»). Si no aparece ese punto —o si antes se cruza una etiqueta HTML—
+# no se borra nada: dejar el párrafo intacto es preferible a partirlo.
+_RESTO_DE_LA_ORACION = r"(?:[^.<>]|\.(?=\s*\d)|\.(?=[^\W\d_])){0,400}"
 _RE_CLAUSULA_TRANSCRITA = re.compile(
-    r"[^.]*?\bCL[ÁA]USULA\b[^.]{0,200}?[«\"“][^«»\"“”]{20,}[»\"”][^.]{0,80}\.?",
+    r"[^.]*?\bCL[ÁA]USULA\b[^.]{0,200}?[«\"“][^«»\"“”]{20,}[»\"”]"
+    + _RESTO_DE_LA_ORACION
+    + r"(?:\.|$)",
     re.IGNORECASE,
 )
 
@@ -5730,7 +5746,16 @@ def _clausulas_transcritas_sin_respaldo(
 
     def _borrar(m: "re.Match[str]") -> str:
         frag = m.group(0).strip()
-        if _RE_ES_CITA_DE_NORMA.search(frag):
+        # La excepción de las normas mira la ATRIBUCIÓN, no la cola de la
+        # oración. Lo que decide si esto es la cita de una norma o la de una
+        # cláusula es a quién se le atribuye el texto entrecomillado, y eso se
+        # escribe ANTES de las comillas. Mirando la oración entera bastaba con
+        # que terminara nombrando un decreto —«CONFORME AL ART. 87 DEL DECRETO
+        # 2423…»— para que una cláusula inventada quedara a salvo (17-09-2026).
+        _hasta_las_comillas = min(
+            (frag.find(c) for c in '«"“' if frag.find(c) >= 0), default=len(frag)
+        )
+        if _RE_ES_CITA_DE_NORMA.search(frag[:_hasta_las_comillas]):
             return m.group(0)
         borrados.append(frag[:160])
         return ""
@@ -5738,6 +5763,11 @@ def _clausulas_transcritas_sin_respaldo(
     limpio = _RE_CLAUSULA_TRANSCRITA.sub(_borrar, dictamen)
     if not borrados:
         return dictamen, []
+    # Red de respaldo (17-09-2026). El recorte de arriba ya termina en punto,
+    # pero si alguna vez vuelve a quedar un pedazo de palabra pegado al punto
+    # anterior, esa oración mutilada se va entera. Vale más un párrafo de menos
+    # que un renglón sin sentido en el papel que radica el hospital.
+    limpio = _quitar_frase_mutilada(limpio)
     limpio = re.sub(r"\s{2,}", " ", limpio)
     limpio = re.sub(r"\s+([.,;:])", r"\1", limpio)
     return limpio, borrados

@@ -18933,6 +18933,22 @@ function renderEvidenciaTarifa(ev){
       + '</div>';
   }).join('');
 
+  // EL SUPUESTO, DICHO EN LA MISMA CAJA (17-09-2026, HUS0000548808).
+  // Cuando la glosa no trae el facturado, el motor lo supone igual a lo
+  // objetado. Salía pintado con la misma firmeza que un dato leído de la
+  // factura, y de ese número cuelga el «facturó menos de lo pactado, la glosa
+  // es injustificada» que el auditor lee abajo. Ahora se ve cuál de los dos es.
+  var asumidoHtml = '';
+  if(c.facturado_asumido && c.facturado){
+    asumidoHtml = '<div style="margin-top:.5rem;padding:.5rem .75rem;border-radius:8px;background:#fffbeb;'
+      + 'border-left:3px solid #d97706;font-size:.82rem;color:#92400e">'
+      + '<b>El facturado no se leyó de la factura.</b> La glosa no lo trae, y el motor lo supuso igual '
+      + 'a lo objetado (' + fmtCOP(c.facturado) + ') porque lo corriente es que la entidad objete el '
+      + 'renglón completo. Compruébelo en la factura antes de radicar: la conclusión de abajo se '
+      + 'apoya en esa cifra.'
+      + '</div>';
+  }
+
   // La diferencia: solo cuando se pudo calcular de verdad.
   var difHtml = '';
   if(c.diferencia !== null && c.diferencia !== undefined){
@@ -18979,6 +18995,7 @@ function renderEvidenciaTarifa(ev){
     + '<div style="font-size:.8rem;color:#065f46">El renglón del contrato que cargó el hospital, contra lo facturado.</div>'
     + '</div></div>'
     + '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem">' + cifrasHtml + '</div>'
+    + asumidoHtml
     + difHtml
     + homolog
     + '<details style="margin-top:.7rem;border-top:1px dashed #a7f3d0;padding-top:.6rem">'
