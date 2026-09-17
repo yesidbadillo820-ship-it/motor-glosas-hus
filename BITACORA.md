@@ -6,7 +6,89 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 16-09-2026
+**Última actualización:** 17-09-2026
+
+---
+
+### El motor cotizaba con un tarifario derogado hacía seis meses (17-09)
+
+Llegaron once renglones glosados por el **Dispensario Médico de Bucaramanga**:
+objetan el 25 % o el 30 % del valor de los dispositivos diciendo que **«no
+está soportado con factura de compra»**. Para contestarlos había que sacar el
+precio oficial de cada insumo — y ahí apareció lo gordo.
+
+**El motor respondía con la Resolución 194 de 2025.** Esa resolución está
+**derogada**: el artículo segundo de la **Resolución 100 del 6 de marzo de
+2026** la dejó sin efecto junto con su anexo 9. Seis meses contestando con un
+acto que ya no existe, y nadie lo había notado porque el módulo leía un solo
+archivo, sin fecha.
+
+**Cuánto costaba.** De los 1.115 códigos que están en los dos anexos:
+
+- **1.106 subieron de precio.** El dictamen pedía de menos — hasta
+  **$1.160.400** en un solo ítem.
+- **9 bajaron, y esos son los graves.** La *PLACA LCP ANGOSTA CONVENCIONAL DE
+  4.5 MM* figuraba en **$2.601.900** y el acto vigente dice **$189.200**. Un
+  escrito con ese número le entrega a la entidad, firmado por el hospital,
+  **$2.412.700 de cobro por encima de su propia tarifa**.
+- **101 códigos ya no existen** en el anexo nuevo y **60 son nuevos** — de esos
+  60 el motor decía «no está en el Anexo 09».
+
+**Qué se hizo.** El motor ahora guarda **los dos anexos** y elige por **fecha
+del servicio**: una atención de enero de 2026 se defiende con la 194 y una de
+agosto con la 100, que es como se defiende una factura. El buscador de la
+pantalla tiene un campo de fecha y dice con qué resolución está contestando.
+Entre el 6 y el 10 de marzo —donde no consta la publicación— **avisa en vez de
+afirmar**.
+
+**Y el escrito cambió de argumento.** Antes recitaba normas. Ahora abre
+diciendo qué objetó la entidad, con sus palabras, y sigue con el hecho: *el
+valor facturado es, al peso, el precio del Anexo 09*, más la fecha en que **se
+les envió por correo** (10 de marzo de 2026, a `DMBUG REGIONAL II` entre otros
+26 destinatarios). Eso es lo que contesta «sobrecosto sin lista de precios».
+
+### El lote del Dispensario no se contesta todo igual (17-09)
+
+Los once renglones se iban a contestar con **una misma plantilla** que decía
+que todos están en el Anexo 09. **Cuatro no lo están** — y la entidad tiene ese
+anexo desde marzo, así que le bastaba abrirlo:
+
+| Qué es | Cuántos | Plata | Qué se responde |
+|---|---|---|---|
+| Osteosíntesis en el Anexo 09 | 4 | $2.227.050 | Respuesta completa. El precio facturado es **exactamente** el del anexo, al peso. |
+| Renglón con el CUPS del procedimiento | 1 | $1.342.375 | Se responde, **marcado**: $5.369.500 es el precio de las *suturas meniscales*, una sola vez en todo el anexo. Confirmar contra la descripción quirúrgica. |
+| Insumo que no es osteosíntesis (FMQ) | 4 | $2.273.725 | **Sin Anexo 09.** Va sólo lo cierto: la factura de compra **no es soporte exigible**. Falta que Costos entregue el acto que fija ese precio. |
+| Otra causal (patología sin interpretación) | 2 | $381.928 | **Fuera del lote.** No se gana con tarifario: se gana con el informe del estudio y la evolución donde se interpretó. |
+
+**El argumento que sirve para los once:** el listado de soportes de cobro del
+**numeral 2.8 del Anexo Técnico No. 1 de la Resolución 1885 de 2024** es
+taxativo, y **la factura de compra del proveedor no está ahí**. El **artículo
+21 del Decreto 4747 de 2007** dice, textual, que *«la entidad responsable del
+pago no podrá exigir soportes adicionales a los definidos para el efecto por
+el Ministerio de la Protección Social»*.
+
+**El bot nuevo:** `tools\RESPONDER_OSTEOSINTESIS.cmd` — doble clic, sin
+permisos de administrador. Se le arrastra el export del DGH y saca las
+respuestas en `.csv` y `.md`, ya separadas en esos cuatro grupos, con una
+columna **«Verificar antes de radicar»** que hay que leer antes de subir nada.
+
+**Un detalle que salió del cruce:** el Dispensario escribe que objeta el 30 %
+de la grapadora `FMQ5118`, pero **$494.155 no es el 30 % de ningún valor
+entero**. O aplicaron otro porcentaje o hay más de una unidad. Está marcado
+para revisar contra la factura.
+
+### Lo del 17-09 en la mañana (venía sin registrar)
+
+Tres arreglos que entraron en producción con el PR #764:
+
+1. **El escrito nombra el soporte que le piden.** Ante una glosa por falta de
+   epicrisis ya no recita nueve normas: dice el nombre del archivo que está
+   radicado con la factura, y tiene prohibido enumerar los demás soportes.
+2. **No se pierden renglones del lote.** Cuatro bolsas de dextrosa con la misma
+   factura, el mismo código y el mismo CUPS se colapsaban en una sola. El lote
+   entregaba 17 de 22.
+3. **No se regala plata de un clic.** El botón de «aplicar recomendación»
+   desaparece cuando el cruce contra el contrato dice que no puede decidir.
 
 ---
 
@@ -16678,6 +16760,25 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
+### 📌 Costos tiene que entregar el tarifario de los insumos médico-quirúrgicos
+
+La Resolución 100 de 2026 y su Anexo 09 cubren **material de osteosíntesis**
+(códigos FMO). No cubren los insumos médico-quirúrgicos (códigos **FMQ**):
+grapadoras lineales, recargas, tijeras de ultrasonido, reservorios J-VAC.
+
+El Dispensario está objetando el 30 % de esos insumos por «sobrecosto sin
+lista de precios», y el numeral **2.8.8** del Anexo Técnico No. 1 de la
+Resolución 1885 de 2024 **sí hace exigible la lista de precios** cuando la
+tecnología no está en el listado anexo al acuerdo de voluntades. O sea: acá la
+entidad tiene un punto, y no se le puede contestar con el anexo de
+osteosíntesis.
+
+**Qué hay que pedirle a Costos:** el acto administrativo que fija el precio de
+venta de los insumos médico-quirúrgicos, con su anexo. Cuando llegue, se carga
+igual que el de osteosíntesis y el motor lo usa solo. Sin él, esos renglones
+se radican con un hueco marcado — cuatro en el lote del 16-09, **$2.273.725**.
+
+
 ### ⛔ NO RADICAR TODAVÍA dos lotes de respuestas
 
 Dos lotes que ya salieron del motor **no se pueden subir al portal** hasta que se
@@ -18008,6 +18109,27 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   son para que el área los mire, no se unieron por parecido.
 
 ## 4) PARA MAÑANA
+
+### El lote del Dispensario del 16-09 — antes de subirlo al portal
+1. **Cuatro renglones están listos** ($2.227.050): FMO01718, FMO01720,
+   FMO00487 y FMO01702. El precio facturado es, al peso, el del Anexo 09.
+2. **Uno hay que confirmar** ($1.342.375): el renglón 814712 de la factura
+   HUS0000548636 llegó rotulado como «SUTURA DE MENISCO … POR ARTROSCOPIA»
+   pero su valor, $5.369.500, es el de las *suturas meniscales* del anexo —
+   y sólo el de ésas, en las 29 páginas. **Mirar la descripción quirúrgica**:
+   si lo facturado fue el insumo, se radica; si fue el procedimiento, la
+   respuesta es otra.
+3. **Cuatro esperan a Costos** ($2.273.725): los FMQ. Ver el PENDIENTE de
+   arriba.
+4. **Dos salen del lote** ($381.928): el estudio de patología 898201 de la
+   factura HUS0000555368, glosado porque no aparece interpretado en la
+   evolución. Se contesta con el informe del estudio y señalando la evolución
+   donde se interpretó. **Ojo:** viene facturado dos veces en la misma
+   factura — si de verdad fueron dos estudios, el informe tiene que
+   mostrarlo.
+5. **Preguntar al Dispensario por la grapadora FMQ5118**: dicen que objetan el
+   30 % y $494.155 no es el 30 % de ningún valor entero.
+
 
 ### Trámite del RADICADO 31078 — lo primero
 1. **Abrir `31078_RECEPCION_TRAMITE.xlsx`** y mirar las columnas **AI a AL**:
