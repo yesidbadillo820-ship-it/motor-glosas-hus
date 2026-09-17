@@ -53,6 +53,55 @@ No muestra contraseñas: sólo rol, correo, si está activa y si pide código de
 6 dígitos. La que diga **SUPER_ADMIN** es la del rescate.
 
 ---
+### COOSALUD del 15 y 16: el paquete ya estaba subido, faltaba el expediente (17-09)
+
+**Lo que se creyó al principio, y no era.** Llegó el export
+`GLOSAS_16_SEPTIEMBRE` con 665 facturas de COOSALUD y se armó el paquete
+**GI-33-5487-2026** como si estuviera por subir. No lo estaba: el auditor ya
+las había contestado en el portal los días 15 y 16, y los pantallazos estaban
+regados en dos carpetas distintas. Lo que faltaba no era trabajo de portal —
+era **armar el expediente**.
+
+**El lote.** 665 facturas, 1.953 objeciones, **$113.754.493**. Radicadas del 01
+al 04 de septiembre y glosadas el 15 y 16: entre 10 y 11 días hábiles, así que
+**ninguna es extemporánea** y todas van con RE9901. Solo tres códigos en todo
+el lote —TA2901 (1.622), TA0701 (186) y AU0202 (145)—, o sea **puras tarifas y
+autorización**: ninguna de calidad, ninguna de soportes, ninguna devolución. Es
+el lote más limpio que ha llegado.
+
+**El cruce de la evidencia.** Se juntaron los 706 pantallazos de esos días en
+la carpeta del GI y se cruzaron contra las 665 factura por factura:
+
+| | |
+|---|---|
+| Ya subidas, con su pantallazo | **664** |
+| Valor sustentado | **$113.571.563** |
+| Falta | **1 factura** (HUS0000547990, $182.930, vence el 06/10) |
+| Pantallazos que eran de otros lotes | 42 |
+
+Los 42 ajenos se apartaron a una subcarpeta `_NO SON DE ESTE LOTE`: el filtro
+que los recogió miró la fecha, no a qué paquete pertenecían, y un expediente
+que puede ir a conciliación no puede llevar evidencias de facturas ajenas. La
+carpeta quedó con **664 pantallazos y 664 facturas**, cuadrada.
+
+**Y esos 42 ajenos resultaron ser una buena noticia.** No eran basura: son
+cierres del paquete anterior (GI-33-5434-2026) que la bitácora todavía tenía
+como pendientes. **Las cinco facturas que el 11-09 quedaron abiertas esperando
+al médico están las cinco cerradas** (HUS543423, HUS543720, HUS543929,
+HUS545255, HUS545281), y de las gruesas que se nombraban entre las 36 que
+esperaban a las doctoras, cuatro ya están cerradas —HUS543423, HUS543160,
+HUS541431, HUS543764—; solo HUS540907 y HUS545287 no aparecen. También apareció
+cerrada **HUS525129**, que venía desde agosto marcada como «nunca se trabajó».
+
+**Dispensario del mismo export: 28 facturas, y 17 hay que mirarlas dos veces.**
+Del archivo se separaron las 28 del Ejército (las otras 665 son COOSALUD): 40
+objeciones por **$24.092.800**, ninguna con GI todavía. **17 se recibieron el 08
+y el 09 de septiembre, o sea antes del corte del export que produjo el lote
+GI-33-5462-2026**, así que pueden estar ya cargadas ahí; las otras **11 son
+nuevas seguro** (recibidas el 10 y el 11) y son el grueso: **$15.438.224**. Se
+entregó el Excel separado en esos dos grupos y el comando para confirmarlo
+contra la carpeta del GI anterior. Una factura, HUS0000548749, sale del cargue
+por ser de calidad y ya trae su médico: ZULAY GONZALEZ.
 
 ### 690 glosas quedaron sin contestar y nada iba a volver por ellas (17-09, tarde)
 
@@ -16858,6 +16907,32 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
+### COOSALUD GI-33-5487-2026 — lo que falta del paquete (17-09)
+- **Una sola factura: HUS0000547990, $182.930.** Es la única de las 665 sin
+  pantallazo de cierre. Vence el **06/10**. Lo más corto es contestarla a mano
+  en el portal (RE9901 con el texto de tarifas o autorización según el
+  concepto) y meter el pantallazo en `EVIDENCIAS VCO`: bajar el ZIP y armar el
+  consolidado completo por una factura de ese valor no se justifica.
+- El expediente ya está cuadrado: 664 pantallazos, 664 facturas, y los 42 que
+  eran de otros lotes apartados en `_NO SON DE ESTE LOTE`.
+
+### COOSALUD — las 36 de calidad del paquete anterior: revisar cuántas quedan (17-09)
+- La bitácora las cuenta como pendientes ($206.642.528), pero **al menos ocho
+  ya están cerradas** (se vieron sus pantallazos el 17-09). **Pedir el listado
+  de la carpeta `EVIDENCIAS CIERRE 38`** y cruzarlo para saber el número real.
+  Puede que ese frente esté casi cerrado y se esté arrastrando un pendiente que
+  ya no existe.
+- De las gruesas, las que NO aparecen cerradas son **HUS540907** y
+  **HUS545287**.
+
+### Dispensario del export del 16-09 — 28 facturas sin GI (17-09)
+- **Confirmar si 17 ya están en el GI-33-5462-2026.** Se recibieron el 08 y 09
+  de septiembre, antes del corte del export que produjo ese lote. El comando
+  para comprobarlo va en el ZIP entregado. Son $8.654.576.
+- **Las 11 nuevas ($15.438.224)** se pueden trabajar ya: recibidas el 10 y 11
+  de septiembre, no pueden estar repetidas.
+- **HUS0000548749** sale del cargue (calidad) y va para ZULAY GONZALEZ.
+
 ### 📌 Costos tiene que entregar el tarifario de los insumos médico-quirúrgicos
 
 La Resolución 100 de 2026 y su Anexo 09 cubren **material de osteosíntesis**
@@ -18207,6 +18282,18 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   son para que el área los mire, no se unieron por parecido.
 
 ## 4) PARA MAÑANA
+
+**COOSALUD — cerrar el GI-33-5487-2026.** Falta una sola factura
+(HUS0000547990, $182.930): a mano en el portal y el paquete queda en 665/665.
+
+**Limpiar el pendiente de las 36 de calidad.** Pasar al chat el listado de
+`EVIDENCIAS CIERRE 38` para cruzarlo. Se está arrastrando un pendiente de
+$206.642.528 que probablemente ya es mucho menor.
+
+**Dispensario del 16-09.** Correr el comando que confirma cuáles de las 17
+dudosas ya están en el GI-33-5462-2026, y ponerle GI a las 11 que sí son
+nuevas ($15.438.224).
+
 
 ### Las 690 glosas sin contestar — hay que lanzarlas a mano la primera vez
 
