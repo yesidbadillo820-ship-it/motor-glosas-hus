@@ -53,6 +53,19 @@ OBS_CONSULTA = _obs(
     "Consulta de urgencias",
     "100",
 )
+# La glosa de ayuda diagnóstica: el ADRES manda la lista de partes del cuerpo.
+OBS_RX = _obs(
+    "4308- mayor valor en ayuda diagnostica",
+    "21102",
+    "Brazo, pierna, rodilla, femur, hombro, omoplato",
+    "100",
+)
+OBS_ESPECIALIZADA = _obs(
+    "Consulta ambulatoria de medicina especializada",
+    "39143",
+    "Consulta ambulatoria de medicina especializada",
+    "71.500",
+)
 # Así viene la glosa de la reclamación completa: sin código y sin servicio.
 OBS_SIN_SERVICIO = (
     "2103- Existe inconsistencia entre el formulario de reclamación y los "
@@ -111,69 +124,61 @@ def test_los_pesos_con_punto_de_miles_no_se_vuelven_centavos(entrada, esperado):
     assert ob.a_entero(entrada) == esperado
 
 
-# ─── El cruce del servicio ───────────────────────────────────────────────────
+# ─── Qué va en SLNSERPRO ─────────────────────────────────────────────────────
 
 
-def test_cruza_cuando_el_nombre_del_adres_es_el_principio_del_nombre_de_dgh():
-    """«Consulta de urgencias» ↔ «CONSULTA DE URGENCIAS, POR ESPECIALISTA…»."""
-    dgh = {
-        "HUS0000405315": [
-            _linea("890793", "CONSULTA DE URGENCIAS, POR ESPECIALISTA EN URGENCIAS", 85900),
-            _linea("AG0036", "BOLSA PARA EMBALAJE DE CADAVERES ADULTO", 43000),
-        ]
-    }
-    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
-    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
-    assert registros[0]["SLNSERPRO"] == "890793"
+def test_en_slnserpro_va_el_codigo_soat_de_la_glosa():
+    """Lo que DGH espera en las cuentas del ADRES.
 
-
-def test_el_codigo_soat_del_texto_no_se_escribe_como_servicio():
-    """39145 es del tarifario SOAT: si el cruce falla, la celda va VACÍA."""
-    dgh = {"HUS0000405315": [_linea("FMQ0177", "JERINGA DESECHABLES 5ML", 700)]}
-    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
-    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
-    assert registros[0]["SLNSERPRO"] is None
-    assert "39145" not in str(registros[0]["SLNSERPRO"])
-
-
-def test_una_glosa_sin_servicio_no_cruza_aunque_el_valor_coincida():
-    """El error del lote del 17-09, con los datos que lo produjeron.
-
-    HUS0000464331 tenía UN servicio por $71.500 y una glosa de $71.500 que
-    habla del formulario de reclamación, no de un servicio. Cruzar por el
-    valor le ponía ese código y la factura quedaba objetada dos veces sobre el
-    mismo renglón.
+    El cargue del 02-09-2026 se cayó entero —las 41 filas— por llevar el CUPS
+    del hospital (890793, 873313): «la cuenta por cobrar no tiene asociado el
+    servicio». La cuenta por cobrar del ADRES tiene los servicios registrados
+    por el tarifario SOAT.
     """
     dgh = {
-        "HUS0000464331": [
-            _linea("890364", "CONSULTA DE CONTROL POR ESPECIALISTA EN MEDICINA FISICA", 71500)
+        "HUS0000405315": [
+            _linea("890793", "CONSULTA DE URGENCIAS, POR ESPECIALISTA EN URGENCIAS", 85900)
         ]
     }
-    filas = [("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO)]
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
     registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
-    assert registros[0]["SLNSERPRO"] is None
-    # Y el renglón sigue en el archivo, con su valor intacto.
-    assert registros[0]["CROVALOBJ"] == 71500
+    assert registros[0]["SLNSERPRO"] == "39145"
 
 
-def test_el_empate_no_se_adivina():
-    """Dos servicios de la factura que el nombre no desempata → celda vacía."""
+def test_el_cups_del_hospital_no_va_en_la_celda():
+    """890793 es el código del hospital: en el archivo del ADRES no va."""
     dgh = {
-        "HUS0000414166": [
-            _linea("873312", "RADIOGRAFIA DE FEMUR (AP, LATERAL)", 95400),
-            _linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400),
+        "HUS0000405315": [
+            _linea("890793", "CONSULTA DE URGENCIAS, POR ESPECIALISTA EN URGENCIAS", 85900)
         ]
     }
-    obs = _obs("4308- mayor valor", "21102", "Brazo, pierna, rodilla, femur, hombro", "100")
-    filas = [("HUS0000414166", "TA0801", 100, obs)]
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
     registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
-    assert registros[0]["SLNSERPRO"] is None
+    assert registros[0]["SLNSERPRO"] != "890793"
 
 
-def test_sin_el_export_del_dgh_ninguna_celda_se_llena():
+def test_la_celda_se_llena_aunque_no_haya_export_del_dgh():
+    """El código sale de la glosa, no del export: sin --dgh también sale."""
     filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
     registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=None)
+    assert registros[0]["SLNSERPRO"] == "39145"
+
+
+def test_cada_causal_lleva_su_propio_codigo_soat():
+    filas = [
+        ("HUS0000405942", "TA0201", 100, OBS_CONSULTA),
+        ("HUS0000405942", "TA0801", 100, OBS_RX),
+    ]
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA)
+    assert [r["SLNSERPRO"] for r in registros] == ["39145", "21102"]
+
+
+def test_una_glosa_que_no_nombra_servicio_sale_sin_codigo_del_cruce():
+    """Queda para el paso de completar, no se inventa en el cruce."""
+    filas = [("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO)]
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA)
     assert registros[0]["SLNSERPRO"] is None
+    assert registros[0]["CROVALOBJ"] == 71500
 
 
 # ─── Las cuatro reglas fijas del área ────────────────────────────────────────
@@ -231,16 +236,19 @@ def test_van_todos_los_renglones_aunque_no_cruce_ninguno():
 
 
 def test_el_archivo_terminado_pasa_las_reglas_del_area():
-    """La comprobación que manda CLAUDE.md: sobre el archivo, no de memoria."""
-    dgh = {
-        "HUS0000405315": [_linea("890793", "CONSULTA DE URGENCIAS, POR ESPECIALISTA", 85900)],
-        "HUS0000464331": [_linea("890364", "CONSULTA DE CONTROL POR ESPECIALISTA", 71500)],
-    }
+    """La comprobación que manda CLAUDE.md: sobre el archivo, no de memoria.
+
+    Para el ADRES la regla de no inventar se lee así: todo `SLNSERPRO` escrito
+    tiene que ser un código SOAT que salga de la propia BASE.
+    """
     filas = [
         ("HUS0000405315", "TA0201", 100, OBS_CONSULTA),
-        ("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO),
+        ("HUS0000405942", "TA0801", 100, OBS_RX),
     ]
-    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    assert ob.codigos_que_no_nombra_la_glosa(registros, trazas) == []
+    # Y las otras dos reglas, con el motor común (sin el contrato del DGH).
     fallas = verificar_reglas(
         [
             {
@@ -252,9 +260,18 @@ def test_el_archivo_terminado_pasa_las_reglas_del_area():
             }
             for r in registros
         ],
-        dgh,
+        None,
     )
     assert fallas == []
+
+
+def test_un_codigo_que_la_base_no_nombra_se_delata():
+    """Si alguien mete a mano un código que ninguna glosa nombra, se ve."""
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    registros[0]["SLNSERPRO"] = "999999"
+    assert ob.codigos_que_no_nombra_la_glosa(registros, trazas) == ["HUS0000405315:999999"]
 
 
 # ─── Formato de las 16 columnas ──────────────────────────────────────────────
@@ -372,152 +389,72 @@ def test_lee_la_base_de_punta_a_punta(tmp_path):
     assert idx == {"factura": 0, "codigo": 1, "valor": 2, "observacion": 3}
 
 
-# ─── Completar las celdas vacías (DGH no las acepta en blanco) ───────────────
-
-# Así viene la glosa de ayuda diagnóstica: el ADRES no pone el nombre de un
-# servicio sino la lista de partes del cuerpo del tarifario SOAT.
-OBS_RX = _obs(
-    "4308- mayor valor en ayuda diagnostica",
-    "21102",
-    "Brazo, pierna, rodilla, femur, hombro, omoplato",
-    "100",
-)
+# ─── Completar las celdas que quedaron sin código ────────────────────────────
 
 
-def _completar(filas, dgh):
-    trazas: list[dict] = []
-    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
-    llenadas = ob.completar_servicios(registros, trazas, dgh)
-    movidos = ob.repartir_repetidos(registros, trazas, dgh)
-    return registros, trazas, llenadas, movidos
+def test_la_glosa_de_la_reclamacion_toma_el_codigo_de_su_factura():
+    """HUS0000464331: una glosa habla del formulario y no nombra servicio.
 
-
-def test_la_lista_de_partes_del_cuerpo_desempata():
-    """TOBILLO no está en la lista de la glosa; RODILLA sí."""
-    dgh = {
-        "HUS0000406804": [
-            _linea("873431", "RADIOGRAFIA DE TOBILLO (AP, LATERAL Y ROTACION INTERNA)", 73500),
-            _linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400),
-        ]
-    }
-    registros, _, llenadas, _ = _completar([("HUS0000406804", "TA0801", 100, OBS_RX)], dgh)
-    assert llenadas == 1
-    assert registros[0]["SLNSERPRO"] == "873420"
-
-
-def test_con_un_solo_servicio_no_hay_nada_que_escoger():
-    dgh = {"HUS0000412498": [_linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400)]}
-    registros, _, llenadas, _ = _completar([("HUS0000412498", "TA0801", 100, OBS_RX)], dgh)
-    assert llenadas == 1
-    assert registros[0]["SLNSERPRO"] == "873420"
-
-
-def test_dos_glosas_no_se_van_al_mismo_renglon_habiendo_dos_candidatos():
-    """Dos glosas iguales y dos radiografías que la glosa nombra: una a cada una."""
-    dgh = {
-        "HUS0000411684": [
-            _linea("873204", "RADIOGRAFIA DE HOMBRO", 95400),
-            _linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400),
-        ]
-    }
-    filas = [("HUS0000411684", "TA0801", 100, OBS_RX), ("HUS0000411684", "TA0801", 100, OBS_RX)]
-    registros, _, _, _ = _completar(filas, dgh)
-    assert {r["SLNSERPRO"] for r in registros} == {"873204", "873420"}
-
-
-def test_reparte_las_que_el_cruce_amontono_en_un_solo_renglon():
-    """El caso de HUS0000413717, con sus datos.
-
-    El ADRES dice «brazo» y el DGH «húmero»: el cruce no los relaciona, así
-    que las dos glosas caían sobre la radiografía de HOMBRO. Habiendo otra
-    radiografía sin objetar, se reparte — es aritmética, no anatomía.
+    La otra glosa de esa factura nombra el 39143, y es el único. La
+    reclamación es por ese servicio, así que ése va.
     """
-    dgh = {
-        "HUS0000413717": [
-            _linea("873121", "RADIOGRAFIA DE HUMERO", 95400),
-            _linea("873204", "RADIOGRAFIA DE HOMBRO", 95400),
-        ]
-    }
-    filas = [("HUS0000413717", "TA0801", 100, OBS_RX), ("HUS0000413717", "TA0801", 100, OBS_RX)]
-    registros, _, _, movidos = _completar(filas, dgh)
-    assert movidos == 1
-    assert {r["SLNSERPRO"] for r in registros} == {"873121", "873204"}
-    assert ob.avisos_de_repetido(registros) == []
-
-
-def test_no_reparte_si_la_factura_tiene_un_solo_servicio():
-    """HUS0000464331: dos glosas y un servicio. No hay a dónde moverlas."""
-    dgh = {"HUS0000464331": [_linea("890364", "CONSULTA DE CONTROL POR ESPECIALISTA", 71500)]}
     filas = [
         ("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO),
-        ("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO),
+        ("HUS0000464331", "SO6101", 71500, OBS_ESPECIALIZADA),
     ]
-    registros, _, _, movidos = _completar(filas, dgh)
-    assert movidos == 0
-    assert all(r["SLNSERPRO"] == "890364" for r in registros)
-    # Y el aviso sigue ahí para que el auditor lo reclame.
-    assert len(ob.avisos_de_repetido(registros)) == 1
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    assert ob.completar_codigos_soat(registros, trazas) == 1
+    assert [r["SLNSERPRO"] for r in registros] == ["39143", "39143"]
 
 
-def test_la_glosa_sin_servicio_se_completa_por_el_valor():
-    dgh = {
-        "HUS0000464331": [
-            _linea("FMQ0177", "JERINGA DESECHABLES 5ML", 700),
-            _linea("890364", "CONSULTA DE CONTROL POR ESPECIALISTA", 71500),
-        ]
-    }
-    registros, trazas, llenadas, _ = _completar(
-        [("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO)], dgh
-    )
-    assert llenadas == 1
-    assert registros[0]["SLNSERPRO"] == "890364"
-    assert "el valor del renglón coincide" in trazas[0]["aviso"]
+def test_si_la_factura_nombra_varios_codigos_no_se_escoge():
+    """Dos códigos distintos en la factura: no se adivina cuál es."""
+    filas = [
+        ("HUS0000405942", "SO6101", 100, OBS_SIN_SERVICIO),
+        ("HUS0000405942", "TA0201", 100, OBS_CONSULTA),
+        ("HUS0000405942", "TA0801", 100, OBS_RX),
+    ]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    assert ob.completar_codigos_soat(registros, trazas) == 0
+    assert registros[0]["SLNSERPRO"] is None
+
+
+def test_si_la_factura_no_nombra_ninguno_tampoco_se_inventa():
+    filas = [("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO)]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    assert ob.completar_codigos_soat(registros, trazas) == 0
+    assert registros[0]["SLNSERPRO"] is None
 
 
 def test_lo_completado_queda_marcado_para_revisar():
-    dgh = {"HUS0000412498": [_linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400)]}
-    _, trazas, _, _ = _completar([("HUS0000412498", "TA0801", 100, OBS_RX)], dgh)
+    filas = [
+        ("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO),
+        ("HUS0000464331", "SO6101", 71500, OBS_ESPECIALIZADA),
+    ]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    ob.completar_codigos_soat(registros, trazas)
     assert ob.AVISO_COMPLETADO in trazas[0]["aviso"]
     assert trazas[0]["confianza"] == "BAJA"
 
 
-def test_completar_nunca_escribe_un_codigo_de_otra_factura():
-    """La regla que no se negocia: el código sale del DGH de ESA factura."""
-    dgh = {
-        "HUS0000412498": [_linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400)],
-        "HUS0000406046": [_linea("873313", "RADIOGRAFIA DE PIERNA (AP, LATERAL)", 95400)],
-    }
-    filas = [("HUS0000412498", "TA0801", 100, OBS_RX), ("HUS0000406046", "TA0801", 100, OBS_RX)]
-    registros, _, _, _ = _completar(filas, dgh)
-    assert registros[0]["SLNSERPRO"] == "873420"
-    assert registros[1]["SLNSERPRO"] == "873313"
-    fallas = verificar_reglas(
-        [
-            {
-                "factura": r["CRNCXC"],
-                "slnserpro": r["SLNSERPRO"],
-                "ctncencos": r["CTNCENCOS"],
-                "crotipobj": r["CROTIPOBJ"],
-                "codigo_glosa": r["CRNCONOBJ"],
-            }
-            for r in registros
-        ],
-        dgh,
-    )
-    assert fallas == []
+def test_completar_no_toca_lo_que_ya_tiene_codigo():
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    assert ob.completar_codigos_soat(registros, trazas) == 0
+    assert registros[0]["SLNSERPRO"] == "39145"
 
 
-def test_sin_el_export_del_dgh_no_se_completa_nada():
-    """Sin con qué comparar no se escribe nada: es la regla de no inventar."""
-    registros, trazas, llenadas, movidos = _completar(
-        [("HUS0000412498", "TA0801", 100, OBS_RX)], None
-    )
-    assert (llenadas, movidos) == (0, 0)
-    assert registros[0]["SLNSERPRO"] is None
-
-
-def test_una_factura_que_no_esta_en_el_dgh_queda_vacia():
-    dgh = {"HUS0000999999": [_linea("873420", "RADIOGRAFIA DE RODILLA", 95400)]}
-    registros, _, llenadas, _ = _completar([("HUS0000412498", "TA0801", 100, OBS_RX)], dgh)
-    assert llenadas == 0
-    assert registros[0]["SLNSERPRO"] is None
+def test_lo_completado_tambien_pasa_la_comprobacion():
+    filas = [
+        ("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO),
+        ("HUS0000464331", "SO6101", 71500, OBS_ESPECIALIZADA),
+    ]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    ob.completar_codigos_soat(registros, trazas)
+    assert ob.codigos_que_no_nombra_la_glosa(registros, trazas) == []

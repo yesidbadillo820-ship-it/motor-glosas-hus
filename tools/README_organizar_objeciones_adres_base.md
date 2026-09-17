@@ -34,72 +34,46 @@ La BASE trae cuatro columnas:
 
 ## 3) De dónde sale el código del servicio (`SLNSERPRO`)
 
-La BASE **no trae columna de servicio**. El servicio viene metido en el texto
-de la observación:
+**Va el código SOAT que la glosa nombra** — 39145, 21102, 39143… La BASE no
+trae columna de servicio: el código viene metido en el texto de la observación,
+y de ahí lo saca el bot.
 
     4302- La reclamación presenta mayor valor en consulta
     -Procedimientos-39145-Consulta de urgencias. . POR VALOR $100
-                     ╰──┬──╯ ╰────────┬────────╯
-                   código SOAT    descripción
+                     ╰──┬──╯
+                  esto es lo que va en SLNSERPRO
 
-El bot lo rescata de ahí y con eso **cruza contra el export del DGH de ESA
-factura**, con el motor de puntaje común (`tools/_cruce_dgh.py`): el nombre
-único manda, el valor ayuda a desempatar, y si varios servicios de la factura
-empatan y el nombre no desempata, **el cruce no adivina**: deja el renglón sin
-resolver y pasa al paso de completar (punto 3.1), que elige entre los servicios
-de esa misma factura y lo manda a `REVISAR` marcado.
+**Ojo, que esto costó un cargue entero.** Para las cuentas del ADRES, DGH tiene
+los servicios registrados por el **tarifario SOAT**, no por el CUPS del
+hospital. Si en esa celda va el CUPS —`890793` la consulta de urgencias,
+`873313` la radiografía de pierna—, DGH rechaza **todas** las filas con:
 
-**El código SOAT del texto NO se escribe en `SLNSERPRO`.** `39145` y `21102`
-son del tarifario del SOAT, no de DGH: escribirlos sería inventar un código que
-no existe en la factura. Sirven de pista para el cruce y nada más.
+    cuenta por cobrar (HUS0000405315), servicio (890793):
+    la cuenta por cobrar no tiene asociado el servicio.
 
-**Una glosa que no nombra ningún servicio no cruza.** Las causales de la
-reclamación completa vienen así, sin código ni nombre:
+Así se cayó el cargue del **02-09-2026**: las 41 filas, una por una. El
+`MANUAL_SOAT_UVB` traduce entre los dos mundos (`SERVICIO IPS` ↔ `CODIGO_SOAT`)
+y sirve para entender la equivalencia, pero **el archivo lleva el SOAT**.
+
+### Qué pasa entonces con el cruce contra el DGH
+
+El bot sigue cruzando la glosa contra el export de servicios facturados, pero
+ya **no** para llenar la celda: para mostrarle al auditor **a qué renglón
+facturado apunta cada glosa** en el archivo de cruce, y para los avisos. Por eso
+`--dgh` sigue valiendo la pena aunque no decida nada.
+
+### La glosa que no nombra servicio
+
+Las causales de la reclamación entera vienen sin código:
 
     2103- Existe inconsistencia entre el formulario de reclamación
     y los soportes -Reclamacion--. . POR VALOR $71.500
 
-Ahí lo único que quedaría para cruzar es el valor, y por ahí se cuela el error:
-en el lote del 17-09 la factura `HUS0000464331` tenía un solo servicio por el
-mismo monto de la glosa, así que cruzar por valor le ponía ese código a una
-glosa que habla del formulario, y la factura quedaba objetada **dos veces sobre
-el mismo renglón**. Sin servicio nombrado el cruce no resuelve; la celda la
-llena el paso de completar, por el valor, y queda marcada en `REVISAR`.
-
----
-
-## 3.1) Ninguna celda de servicio sale vacía
-
-**DGH rechaza el archivo con `SLNSERPRO` en blanco**, así que lo que el cruce no
-resuelve **se completa**, siempre con un servicio que **esa misma factura**
-tiene en el export del DGH. Nunca con uno inventado: ésa es la regla que no se
-negocia, y `verificar_reglas()` la comprueba sobre el archivo terminado.
-
-El orden para elegir:
-
-1. **El que la glosa nombra.** El ADRES no pone el nombre de un servicio sino
-   la lista de partes del cuerpo del tarifario SOAT: «Brazo, pierna, rodilla,
-   fémur, hombro, omóplato». **Esa lista es justamente lo que desempata**: si
-   la factura trae una radiografía de TOBILLO y una de RODILLA, la que la glosa
-   nombra es la de rodilla.
-2. **Uno por servicio.** Dos glosas no se van al mismo renglón mientras quede
-   otro candidato libre.
-3. **Si la glosa no nombra nada** (las causales de la reclamación entera),
-   manda el servicio cuyo valor coincide con el de la glosa; y si ninguno
-   coincide, el de más peso de la factura.
-
-Y después se **reparte lo que quedó amontonado**: el cruce mira cada renglón
-por separado, así que dos glosas iguales caen las dos en el mismo servicio
-aunque la factura tenga con qué repartirlas. En `HUS0000413717` había dos
-glosas de cien pesos por ayuda diagnóstica y **dos** radiografías —húmero y
-hombro—: el ADRES dice «brazo» y el DGH «húmero», así que el cruce no los
-relaciona y las dos glosas caían sobre el hombro. Se reparten. Es aritmética,
-no anatomía: dos glosas iguales sobre un solo renglón, habiendo otro del mismo
-tipo sin objetar, están mal puestas.
-
-**Todo lo completado y lo repartido queda marcado en `REVISAR`** con el porqué,
-para que el auditor lo confirme antes de cargar. Con `--dejar-vacias` se
-entrega el archivo tal como salió del cruce.
+Ésas se completan con el código SOAT que nombran **las otras glosas de esa misma
+factura**, y sólo si es uno solo: la glosa habla de la reclamación, y la
+reclamación es por ese servicio. Si la factura no nombra ninguno, o nombra
+varios, la celda se queda para que el auditor la ponga. Todo lo completado queda
+marcado en `REVISAR`.
 
 ---
 
@@ -114,8 +88,10 @@ corrida, no de memoria:
 2. **`CROTIPOBJ` se decide por FACTURA**, no por renglón: **0 = ADMINISTRATIVA**
    (sólo TA/FA/SO/AU/CO…), **1 = MEDICA** (sólo CL), **2 = MIXTA** (CL junto con
    administrativas).
-3. **`SLNSERPRO`: prohibido inventar códigos.** Todo código escrito existe en el
-   export del DGH de esa factura.
+3. **`SLNSERPRO`: prohibido inventar códigos, y ninguna celda vacía.** Para el
+   ADRES la regla se lee así: todo código escrito es un código SOAT que **sale
+   de la propia BASE** —el que nombra esa glosa, o el único que nombran las
+   otras glosas de su factura—. Se comprueba sobre el archivo terminado.
 4. **El archivo lleva el 100% de los renglones**, para que los totales cuadren
    con lo que reportó el ADRES. Nunca se borran filas ni se cambian valores.
 
@@ -177,17 +153,10 @@ ojo humano antes de subir.
 42 glosas, 28 facturas, **$147.000**. Casi todo son diferencias de cien pesos
 («mayor valor en consulta», «mayor valor en ayuda diagnóstica»).
 
-- **19 renglones** de «Consulta de urgencias» cruzaron contra
-  `890793 CONSULTA DE URGENCIAS, POR ESPECIALISTA…` — el nombre del ADRES es el
-  principio del de DGH.
-- **21 renglones** de ayuda diagnóstica traen como nombre la **lista de partes
-  del cuerpo** del tarifario SOAT («Brazo, pierna, rodilla, fémur, hombro,
-  omoplato»). Eso no es el nombre de un servicio, es una enumeración — pero es
-  la enumeración la que desempata: descarta la radiografía de TOBILLO, la de
-  CADERA y la de CLAVÍCULA, y en 9 facturas la radiografía era una sola.
-- **Ninguna celda salió vacía**: 24 las resolvió el cruce, 18 se completaron
-  con un renglón de la misma factura y 1 se repartió. Las 41 que no son cruce
-  de confianza ALTA están en `REVISAR`.
+- **Ninguna celda salió vacía.** 41 renglones llevan el código SOAT que su
+  propia glosa nombra —`39145` la consulta de urgencias, `21102` la ayuda
+  diagnóstica— y 1 se completó con el `39143` que nombra la otra glosa de su
+  factura.
 - **`HUS0000464331`**: $143.000 glosados contra $71.500 de saldo. Dos glosas
   `SO6101` por $71.500 cada una sobre una factura con **un solo servicio** de
-  $71.500. El aviso de saldo lo marcó.
+  $71.500. El aviso de saldo lo marcó; es para reclamárselo al ADRES.

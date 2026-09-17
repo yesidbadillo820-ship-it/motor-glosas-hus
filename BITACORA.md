@@ -10,6 +10,35 @@
 
 ---
 
+### ADRES: el archivo llevaba el código equivocado, y DGH lo había rechazado (17-09, noche)
+
+El área mandó el archivo de errores del cargue del **02-09** y el manual del
+SOAT. DGH había rechazado **las 41 filas**, todas con el mismo mensaje:
+
+> «cuenta por cobrar (HUS0000405315), servicio (890793): **la cuenta por cobrar
+> no tiene asociado el servicio**».
+
+**El bot estaba poniendo el código del hospital y había que poner el del SOAT.**
+En la columna del servicio iba el CUPS —`890793` la consulta de urgencias,
+`873313` la radiografía de pierna—, que es como el hospital nombra sus
+servicios. Pero la cuenta por cobrar del ADRES los tiene registrados por el
+**tarifario SOAT**: `39145` y `21102`. Por eso DGH decía que la cuenta no tenía
+asociado el servicio: le estábamos hablando en otro idioma.
+
+Lo peor es que el bot tenía escrito lo contrario como si fuera ley —«el código
+SOAT del texto NO se escribe, sería inventarlo»—. Ya quedó al derecho, en el
+bot, en su guía y en las reglas fijas del `CLAUDE.md`.
+
+**Los dos archivos se rehicieron**: las 42 objeciones, $147.000, ninguna celda
+vacía, y ahora con `39145`, `21102` y `39143` en la columna del servicio.
+
+**La lección:** cuando la entidad rechaza un cargue, el mensaje del portal dice
+exactamente qué está mal. «La cuenta por cobrar no tiene asociado el servicio»
+no era un error de formato ni de cruce: era que el código pertenecía a otro
+tarifario. Vale la pena leerlo despacio antes de suponer.
+
+---
+
 ### ADRES: lote nuevo de objeciones, y un cruce que se iba a equivocar (17-09)
 
 Llegó un lote chico del ADRES en el formato **ya codificado** (la

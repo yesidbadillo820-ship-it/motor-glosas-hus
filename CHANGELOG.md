@@ -1,5 +1,42 @@
 # Registro de cambios
 
+## Sesión 17-sep-2026 (noche) — En el ADRES, `SLNSERPRO` lleva el código SOAT
+
+**El bot ponía el código equivocado.** `organizar_objeciones_adres_base.py`
+llenaba `SLNSERPRO` con el CUPS del hospital que encontraba en el export del
+DGH —`890793` para la consulta de urgencias, `873313` para la radiografía de
+pierna—, y hasta lo tenía escrito como regla: «el código SOAT del texto NO se
+escribe en SLNSERPRO, sería inventar un código». Era al revés.
+
+Para las cuentas del ADRES, DGH tiene los servicios registrados por el
+**tarifario SOAT**. Con el CUPS rechaza todas las filas:
+
+    cuenta por cobrar (HUS0000405315), servicio (890793):
+    la cuenta por cobrar no tiene asociado el servicio.
+
+Así se cayó el cargue del **02-09-2026**, las 41 filas, una por una. Lo corrigió
+el área el 17-09 con el archivo de errores y el `MANUAL_SOAT_UVB` en la mano.
+
+Ahora `SLNSERPRO` lleva **el código SOAT que la glosa nombra**, que el bot ya
+sacaba del texto de la observación para cruzar. El cruce contra el export del
+DGH se mantiene, pero sólo para mostrarle al auditor a qué renglón facturado
+apunta cada glosa y para los avisos: ya no decide la celda.
+
+**`completar_codigos_soat()`** reemplaza a `completar_servicios()` y
+`repartir_repetidos()`, que se habían armado sobre la premisa equivocada. Sólo
+les falta código a las glosas que no nombran servicio (las causales de la
+reclamación entera): se completan con el código SOAT que nombran las otras
+glosas de esa misma factura, y sólo si es uno solo.
+
+**`codigos_que_no_nombra_la_glosa()`** reemplaza al contrato «el código existe
+en el export del DGH», que para el ADRES no aplica. La regla de no inventar se
+comprueba igual sobre el archivo terminado: todo `SLNSERPRO` escrito tiene que
+ser un código SOAT que salga de la propia BASE.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **49 pruebas**. Se
+reescribieron 15 que afirmaban el comportamiento equivocado.
+
+
 ## Sesión 17-sep-2026 — Objeciones del ADRES desde la BASE ya codificada
 
 **`tools/organizar_objeciones_adres_base.py`** (nuevo). Hermano de
