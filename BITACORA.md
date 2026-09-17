@@ -58,6 +58,39 @@ corrigió: **una glosa que no nombra servicio no cruza**, aunque el valor calce.
 
 ---
 
+### La ficha técnica quedó encima del escrito (17-09, cierre)
+
+Factura **HUS0000548808**, concepto 3. La ARGUMENTACIÓN JURÍDICA salió
+arrancando así:
+
+```
+PROCEDIMIENTO QUIRÚRGICO FMQ5120
+440-DIGSA/DMBUG-2025
+SOAT PLENO
+RESOLUCIÓN 2284/2023 | RESOLUCIÓN 1995/1999 | DECRETO 4747/2007
+DEFENDER_TOTAL
+$0
+$ 695.760
+ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE…
+```
+
+Son los **valores de los otros campos** —servicio, contrato, tarifa, normas,
+recomendación, lo aceptado, lo defendido—. El modelo los escribió sin etiqueta,
+el motor no encontró el `<argumento>` y cayó al respaldo: **tomar la respuesta
+entera**. El escrito sale con la ficha técnica encima, y al auditor de la
+entidad eso le dice que el dictamen lo armó una máquina sin que nadie lo
+leyera.
+
+**El corte** va por donde el argumento siempre abre —«ESE HUS…», que lo exige
+el formato de la casa— y **sólo si lo de arriba son renglones cortos**: un
+renglón largo es prosa, y prosa arriba significa que el argumento de verdad
+empieza antes. En ese caso no se toca nada. **8 pruebas**, una de ellas para
+ese freno.
+
+Queda sin resolver, del mismo concepto: el escrito **termina en seco**, sin
+pedir el levantamiento, y el servicio quedó nombrado «PROCEDIMIENTO QUIRÚRGICO
+FMQ5120», que no es el nombre de nada.
+
 ### «La presente respuesta es definitiva»: una frase que sólo delata (17-09, cierre)
 
 En la reanálisis de Yesid, la factura **555368** concepto 1 salió con esto — y

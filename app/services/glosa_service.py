@@ -630,6 +630,55 @@ _PAT_TAG_SUELTO_LINEA = re.compile(
 _PAT_TAGS_PREFIJO = re.compile(r"(?im)^\s*tags?\.\s+")
 
 
+# ── Cuando la IA no cierra la etiqueta, el motor se traga los campos ──────
+#
+# 17-09-2026, factura HUS0000548808 concepto 3. La ARGUMENTACIÓN JURÍDICA salió
+# arrancando así, y la entidad lo iba a leer igual:
+#
+#     PROCEDIMIENTO QUIRÚRGICO FMQ5120
+#     440-DIGSA/DMBUG-2025
+#     SOAT PLENO
+#     RESOLUCIÓN 2284/2023 | RESOLUCIÓN 1995/1999 | DECRETO 4747/2007
+#     DEFENDER_TOTAL
+#     $0
+#     $ 695.760
+#     ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE…
+#
+# Son los VALORES de los otros campos —servicio, contrato, tarifa, normas,
+# recomendación, aceptado, defendido—. El modelo los escribió sin etiqueta, la
+# extracción de `<argumento>` no encontró nada y el motor cayó al respaldo:
+# tomar la respuesta entera. El escrito sale con la ficha técnica encima.
+#
+# El argumento SIEMPRE abre igual —«ESE HUS…», lo exige el formato de la casa—,
+# así que el corte es por ahí y sólo si lo de arriba son renglones cortos: un
+# renglón largo es prosa, y prosa arriba significa que el argumento de verdad
+# empieza antes. En ese caso no se toca nada.
+_RE_ARRANQUE_DEL_ARGUMENTO = re.compile(r"(?m)^\s*(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\b")
+_LARGO_DE_UN_CAMPO_SUELTO = 120
+
+
+def _quitar_los_campos_sueltos(texto: str) -> str:
+    """Corta la ficha de campos que quedó encima del argumento."""
+    if not texto:
+        return texto
+    m = _RE_ARRANQUE_DEL_ARGUMENTO.search(texto)
+    if not m or m.start() == 0:
+        return texto
+    arriba = [ln.strip() for ln in texto[: m.start()].splitlines() if ln.strip()]
+    if not arriba:
+        return texto
+    if any(len(ln) > _LARGO_DE_UN_CAMPO_SUELTO for ln in arriba):
+        # Hay prosa antes del arranque: el argumento empieza más arriba y
+        # cortar acá se llevaría parte de la defensa.
+        return texto
+    logger.warning(
+        f"[CAMPOS-SUELTOS] {len(arriba)} renglón(es) de la ficha técnica retirados "
+        "de la argumentación: la IA no cerró la etiqueta y el respaldo tomó la "
+        "respuesta entera."
+    )
+    return texto[m.start() :].strip()
+
+
 def _limpiar_chain_of_thought(texto: str) -> str:
     """Sanitiza el output de la IA quitando rastros de chain-of-thought.
 
@@ -11903,6 +11952,9 @@ class GlosaService:
                     arg_ia = res_ia[start:end].strip() if end > start else res_ia
                 else:
                     arg_ia = res_ia
+                # El respaldo se trae la respuesta entera, y con ella la ficha
+                # de campos que el modelo escribió sin etiqueta.
+                arg_ia = _quitar_los_campos_sueltos(arg_ia)
 
             # Ronda 3 (16-jun-2026): sanitizador de chain-of-thought ANTES
             # de cualquier otro procesamiento. Razonadores como qwen3 (y
