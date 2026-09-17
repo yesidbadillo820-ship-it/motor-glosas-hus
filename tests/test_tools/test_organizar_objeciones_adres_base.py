@@ -370,3 +370,154 @@ def test_lee_la_base_de_punta_a_punta(tmp_path):
     filas, idx = ob.leer_base(entrada)
     assert len(filas) == 1
     assert idx == {"factura": 0, "codigo": 1, "valor": 2, "observacion": 3}
+
+
+# ─── Completar las celdas vacías (DGH no las acepta en blanco) ───────────────
+
+# Así viene la glosa de ayuda diagnóstica: el ADRES no pone el nombre de un
+# servicio sino la lista de partes del cuerpo del tarifario SOAT.
+OBS_RX = _obs(
+    "4308- mayor valor en ayuda diagnostica",
+    "21102",
+    "Brazo, pierna, rodilla, femur, hombro, omoplato",
+    "100",
+)
+
+
+def _completar(filas, dgh):
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    llenadas = ob.completar_servicios(registros, trazas, dgh)
+    movidos = ob.repartir_repetidos(registros, trazas, dgh)
+    return registros, trazas, llenadas, movidos
+
+
+def test_la_lista_de_partes_del_cuerpo_desempata():
+    """TOBILLO no está en la lista de la glosa; RODILLA sí."""
+    dgh = {
+        "HUS0000406804": [
+            _linea("873431", "RADIOGRAFIA DE TOBILLO (AP, LATERAL Y ROTACION INTERNA)", 73500),
+            _linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400),
+        ]
+    }
+    registros, _, llenadas, _ = _completar([("HUS0000406804", "TA0801", 100, OBS_RX)], dgh)
+    assert llenadas == 1
+    assert registros[0]["SLNSERPRO"] == "873420"
+
+
+def test_con_un_solo_servicio_no_hay_nada_que_escoger():
+    dgh = {"HUS0000412498": [_linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400)]}
+    registros, _, llenadas, _ = _completar([("HUS0000412498", "TA0801", 100, OBS_RX)], dgh)
+    assert llenadas == 1
+    assert registros[0]["SLNSERPRO"] == "873420"
+
+
+def test_dos_glosas_no_se_van_al_mismo_renglon_habiendo_dos_candidatos():
+    """Dos glosas iguales y dos radiografías que la glosa nombra: una a cada una."""
+    dgh = {
+        "HUS0000411684": [
+            _linea("873204", "RADIOGRAFIA DE HOMBRO", 95400),
+            _linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400),
+        ]
+    }
+    filas = [("HUS0000411684", "TA0801", 100, OBS_RX), ("HUS0000411684", "TA0801", 100, OBS_RX)]
+    registros, _, _, _ = _completar(filas, dgh)
+    assert {r["SLNSERPRO"] for r in registros} == {"873204", "873420"}
+
+
+def test_reparte_las_que_el_cruce_amontono_en_un_solo_renglon():
+    """El caso de HUS0000413717, con sus datos.
+
+    El ADRES dice «brazo» y el DGH «húmero»: el cruce no los relaciona, así
+    que las dos glosas caían sobre la radiografía de HOMBRO. Habiendo otra
+    radiografía sin objetar, se reparte — es aritmética, no anatomía.
+    """
+    dgh = {
+        "HUS0000413717": [
+            _linea("873121", "RADIOGRAFIA DE HUMERO", 95400),
+            _linea("873204", "RADIOGRAFIA DE HOMBRO", 95400),
+        ]
+    }
+    filas = [("HUS0000413717", "TA0801", 100, OBS_RX), ("HUS0000413717", "TA0801", 100, OBS_RX)]
+    registros, _, _, movidos = _completar(filas, dgh)
+    assert movidos == 1
+    assert {r["SLNSERPRO"] for r in registros} == {"873121", "873204"}
+    assert ob.avisos_de_repetido(registros) == []
+
+
+def test_no_reparte_si_la_factura_tiene_un_solo_servicio():
+    """HUS0000464331: dos glosas y un servicio. No hay a dónde moverlas."""
+    dgh = {"HUS0000464331": [_linea("890364", "CONSULTA DE CONTROL POR ESPECIALISTA", 71500)]}
+    filas = [
+        ("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO),
+        ("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO),
+    ]
+    registros, _, _, movidos = _completar(filas, dgh)
+    assert movidos == 0
+    assert all(r["SLNSERPRO"] == "890364" for r in registros)
+    # Y el aviso sigue ahí para que el auditor lo reclame.
+    assert len(ob.avisos_de_repetido(registros)) == 1
+
+
+def test_la_glosa_sin_servicio_se_completa_por_el_valor():
+    dgh = {
+        "HUS0000464331": [
+            _linea("FMQ0177", "JERINGA DESECHABLES 5ML", 700),
+            _linea("890364", "CONSULTA DE CONTROL POR ESPECIALISTA", 71500),
+        ]
+    }
+    registros, trazas, llenadas, _ = _completar(
+        [("HUS0000464331", "SO6101", 71500, OBS_SIN_SERVICIO)], dgh
+    )
+    assert llenadas == 1
+    assert registros[0]["SLNSERPRO"] == "890364"
+    assert "el valor del renglón coincide" in trazas[0]["aviso"]
+
+
+def test_lo_completado_queda_marcado_para_revisar():
+    dgh = {"HUS0000412498": [_linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400)]}
+    _, trazas, _, _ = _completar([("HUS0000412498", "TA0801", 100, OBS_RX)], dgh)
+    assert ob.AVISO_COMPLETADO in trazas[0]["aviso"]
+    assert trazas[0]["confianza"] == "BAJA"
+
+
+def test_completar_nunca_escribe_un_codigo_de_otra_factura():
+    """La regla que no se negocia: el código sale del DGH de ESA factura."""
+    dgh = {
+        "HUS0000412498": [_linea("873420", "RADIOGRAFIA DE RODILLA (AP, LATERAL)", 95400)],
+        "HUS0000406046": [_linea("873313", "RADIOGRAFIA DE PIERNA (AP, LATERAL)", 95400)],
+    }
+    filas = [("HUS0000412498", "TA0801", 100, OBS_RX), ("HUS0000406046", "TA0801", 100, OBS_RX)]
+    registros, _, _, _ = _completar(filas, dgh)
+    assert registros[0]["SLNSERPRO"] == "873420"
+    assert registros[1]["SLNSERPRO"] == "873313"
+    fallas = verificar_reglas(
+        [
+            {
+                "factura": r["CRNCXC"],
+                "slnserpro": r["SLNSERPRO"],
+                "ctncencos": r["CTNCENCOS"],
+                "crotipobj": r["CROTIPOBJ"],
+                "codigo_glosa": r["CRNCONOBJ"],
+            }
+            for r in registros
+        ],
+        dgh,
+    )
+    assert fallas == []
+
+
+def test_sin_el_export_del_dgh_no_se_completa_nada():
+    """Sin con qué comparar no se escribe nada: es la regla de no inventar."""
+    registros, trazas, llenadas, movidos = _completar(
+        [("HUS0000412498", "TA0801", 100, OBS_RX)], None
+    )
+    assert (llenadas, movidos) == (0, 0)
+    assert registros[0]["SLNSERPRO"] is None
+
+
+def test_una_factura_que_no_esta_en_el_dgh_queda_vacia():
+    dgh = {"HUS0000999999": [_linea("873420", "RADIOGRAFIA DE RODILLA", 95400)]}
+    registros, _, llenadas, _ = _completar([("HUS0000412498", "TA0801", 100, OBS_RX)], dgh)
+    assert llenadas == 0
+    assert registros[0]["SLNSERPRO"] is None

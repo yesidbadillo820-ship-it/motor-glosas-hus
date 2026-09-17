@@ -26,22 +26,28 @@ ayuda diagnóstica».
 existía lee el Excel «ADRES DANIEL» crudo, que trae otras columnas; este lee la
 BASE de cuatro columnas. Son la misma glosa en dos momentos distintos.
 
-**Del cruce salieron 24 renglones con código y 18 vacíos.** Los vacíos van
-igual en el archivo, con la celda en blanco, como manda la regla: el auditor los
-completa a mano con la hoja REVISAR. Los 21 renglones de ayuda diagnóstica son
-el caso difícil: el ADRES no pone el nombre del servicio sino la **lista de
-partes del cuerpo** del tarifario SOAT («Brazo, pierna, rodilla, fémur,
-hombro, omóplato»), y con eso no se puede saber cuál de las radiografías de la
-factura fue. Donde había más de una, la celda quedó vacía a propósito.
+**Ninguna celda de servicio quedó vacía**, porque DGH rechaza el archivo así.
+El cruce resolvió 24 renglones; los otros 18 se completaron con un servicio de
+**la misma factura** —nunca uno inventado— y quedaron marcados en la hoja
+REVISAR para que el auditor los confirme.
+
+La clave estuvo en los 21 renglones de ayuda diagnóstica. El ADRES no pone el
+nombre del servicio sino la **lista de partes del cuerpo** del tarifario SOAT:
+«Brazo, pierna, rodilla, fémur, hombro, omóplato». Al principio se trató esa
+lista como ruido, y era al revés: **la lista es justamente lo que desempata**.
+Descarta la radiografía de TOBILLO, la de CADERA y la de CLAVÍCULA, y en 9
+facturas la radiografía era una sola, así que no había ni qué escoger.
 
 **Dos cosas para reclamarle al ADRES:**
 
 - **`HUS0000464331`**: le glosaron **$143.000** y la factura tiene **$71.500**
   de saldo. Son dos glosas `SO6101` de $71.500 cada una sobre una factura que
   tiene **un solo servicio** de $71.500. Es la misma plata cobrada dos veces.
-- **`HUS0000413717`**: dos glosas de cien pesos cayeron sobre el mismo renglón
-  (la radiografía de hombro). La factura tiene dos radiografías —húmero y
-  hombro— así que lo más probable es que sea una para cada una.
+- **`HUS0000413717`**: dos glosas de cien pesos caían sobre el mismo renglón
+  (la radiografía de hombro) teniendo la factura **dos** radiografías —húmero y
+  hombro—. Pasa porque el ADRES dice «brazo» y el DGH «húmero», y el bot no
+  tiene por qué saber que son lo mismo. Ya quedan repartidas, una a cada
+  radiografía.
 
 **La lección del día:** el bot estuvo a punto de entregar mal esa primera
 factura. Como la glosa de `HUS0000464331` no nombra ningún servicio (habla del
