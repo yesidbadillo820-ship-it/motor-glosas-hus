@@ -1,0 +1,200 @@
+"""Pruebas del consolidador de evidencias (PNG → PDF del expediente).
+
+Lo que se cuida acá es lo que se rompió de verdad el 17-09: el auditor pidió
+unir 706 pantallazos de un paquete y con Pillow no se podía, porque su
+escritor de PDF acumula el documento en memoria y el consumo crece LINEAL con
+las páginas (unos 5,6 MB cada una: cerca de 4 GB en 706). Ahora se escribe con
+reportlab, página por página.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+from evidencias_a_pdf import (  # noqa: E402
+    consolidar,
+    factura_de,
+    leer_lista,
+    main,
+    reunir_paginas,
+)
+
+PIL = pytest.importorskip("PIL", reason="hace falta Pillow para fabricar los PNG de prueba")
+
+
+def _png(carpeta: Path, nombre: str, tam=(400, 300)) -> Path:
+    from PIL import Image
+
+    carpeta.mkdir(parents=True, exist_ok=True)
+    p = carpeta / nombre
+    Image.new("RGB", tam, (240, 240, 250)).save(p)
+    return p
+
+
+def _paginas_del_pdf(pdf: Path) -> int:
+    """Cuenta páginas leyendo el PDF crudo.
+
+    A propósito no se usa pypdf: no es dependencia del proyecto y una prueba
+    no puede exigir instalar algo nuevo para leer un número.
+    """
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
+
+
+class TestElPdfSale:
+    def test_une_las_paginas_en_el_orden_dado(self, tmp_path):
+        ps = [_png(tmp_path, f"HUS{500000 + i}_cierre.png") for i in range(3)]
+        out = tmp_path / "salida.pdf"
+        assert consolidar(ps, out) == 3
+        assert out.is_file()
+        assert _paginas_del_pdf(out) == 3
+
+    def test_con_gi_agrega_la_caratula(self, tmp_path):
+        ps = [_png(tmp_path, f"HUS{500000 + i}_cierre.png") for i in range(3)]
+        sin = tmp_path / "sin.pdf"
+        con = tmp_path / "con.pdf"
+        consolidar(ps, sin)
+        consolidar(ps, con, gi="GI-33-5487-2026")
+        assert _paginas_del_pdf(con) == _paginas_del_pdf(sin) + 1, (
+            "con --gi tiene que haber una página más: la carátula"
+        )
+
+    def test_el_gi_queda_escrito_en_el_pdf(self, tmp_path):
+        ps = [_png(tmp_path, "HUS0000547990_cierre.png")]
+        out = tmp_path / "con_gi.pdf"
+        consolidar(ps, out, gi="GI-33-5487-2026")
+        crudo = out.read_bytes()
+        # reportlab guarda el texto comprimido, y encima lo codifica en ASCII85
+        # (los flujos terminan en «~>»). Se prueban las dos capas.
+        import base64
+        import zlib
+
+        texto = b""
+        for m in re.finditer(rb"stream\r?\n(.*?)endstream", crudo, re.S):
+            dato = m.group(1).strip()
+            for intento in (
+                lambda d: zlib.decompress(base64.a85decode(d, adobe=True)),
+                lambda d: zlib.decompress(d),
+                lambda d: base64.a85decode(d, adobe=True),
+                lambda d: d,
+            ):
+                try:
+                    texto += intento(dato)
+                    break
+                except Exception:
+                    continue
+        assert b"GI-33-5487-2026" in texto, "el código del paquete no quedó en el PDF"
+        assert b"HUS0000547990" in texto, "la factura no quedó al pie de su folio"
+
+    def test_sin_gi_no_escribe_pie(self, tmp_path):
+        ps = [_png(tmp_path, "HUS0000547990_cierre.png")]
+        out = tmp_path / "sin_gi.pdf"
+        consolidar(ps, out)
+        assert b"GI-33" not in out.read_bytes()
+
+
+class TestLoQueRompioEl1709:
+    def test_la_memoria_no_crece_con_el_numero_de_paginas(self, tmp_path):
+        """El defecto que impedía el expediente de 706 folios.
+
+        Se mide el pico de memoria con pocas páginas y con muchas: si el
+        escritor acumulara, el segundo sería varias veces el primero.
+        """
+        resource = pytest.importorskip("resource", reason="solo en Unix")
+        from PIL import Image
+
+        car = tmp_path / "png"
+        car.mkdir()
+        for i in range(120):
+            Image.new("RGB", (1200, 800), (240, 240, 250)).save(car / f"p{i:04d}.png")
+        todas = sorted(car.iterdir())
+
+        consolidar(todas[:20], tmp_path / "pocas.pdf")
+        pico_pocas = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        consolidar(todas, tmp_path / "muchas.pdf")
+        pico_muchas = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+
+        crecimiento_mb = (pico_muchas - pico_pocas) / 1024
+        assert crecimiento_mb < 150, (
+            f"la memoria creció {crecimiento_mb:.0f} MB al pasar de 20 a 120 páginas. "
+            f"Con Pillow crecía ~5,6 MB por página y 706 folios pedían 4 GB; si esto "
+            f"falla, el escritor volvió a acumular y el expediente grande no se puede armar."
+        )
+
+    def test_una_imagen_dañada_no_tumba_el_expediente(self, tmp_path):
+        """700 folios no se pueden perder porque uno esté corrupto."""
+        ps = [_png(tmp_path, "HUS500001_cierre.png")]
+        mala = tmp_path / "HUS500002_cierre.png"
+        mala.write_bytes(b"esto no es un PNG")
+        ps.append(mala)
+        ps.append(_png(tmp_path, "HUS500003_cierre.png"))
+        out = tmp_path / "salida.pdf"
+        assert consolidar(ps, out, gi="GI-33-5487-2026") == 2, (
+            "las dos buenas tienen que entrar; la dañada se salta"
+        )
+        assert out.is_file()
+
+    def test_dice_cuales_quedaron_fuera(self, tmp_path, capsys):
+        mala = tmp_path / "HUS500002_cierre.png"
+        mala.write_bytes(b"roto")
+        consolidar([_png(tmp_path, "HUS500001_cierre.png"), mala], tmp_path / "s.pdf")
+        salida = capsys.readouterr().out
+        assert "NO se pudieron abrir" in salida
+        assert "HUS500002" in salida
+
+
+class TestElPieNombraLaFactura:
+    @pytest.mark.parametrize(
+        "nombre,esperado",
+        [
+            ("HUS0000547990_cierre.png", "HUS0000547990"),
+            ("EVIDENCIAS_VCO__HUS547990_cierre.png", "HUS547990"),
+            ("hus123_cierre.png", "HUS123"),
+            ("pantallazo.png", ""),
+        ],
+    )
+    def test_saca_la_factura_del_nombre(self, nombre, esperado):
+        assert factura_de(Path(nombre)) == esperado
+
+
+class TestLasFuentesDePaginas:
+    def test_lista_conserva_el_orden_y_aguanta_comillas(self, tmp_path):
+        a, b = _png(tmp_path, "b.png"), _png(tmp_path, "a.png")
+        lst = tmp_path / "l.txt"
+        lst.write_text(f'"{a}"\n# comentario\n\n{b}\n', encoding="utf-8")
+        assert leer_lista(lst) == [a, b], "el orden del archivo manda, no el alfabético"
+
+    def test_carpeta_ordena_por_nombre_y_filtra_lo_que_no_es_imagen(self, tmp_path):
+        _png(tmp_path, "b.png")
+        _png(tmp_path, "a.png")
+        (tmp_path / "notas.txt").write_text("x", encoding="utf-8")
+        args = type("A", (), {"lista": None, "paginas": None, "carpeta": tmp_path})()
+        nombres = [p.name for p in reunir_paginas(args)]
+        assert nombres == ["a.png", "b.png"]
+
+    def test_sin_paginas_no_escribe_nada(self, tmp_path):
+        with pytest.raises(SystemExit):
+            consolidar([], tmp_path / "s.pdf")
+        assert not (tmp_path / "s.pdf").exists()
+
+    def test_un_archivo_que_no_esta_se_avisa_antes_de_empezar(self, tmp_path, capsys):
+        with pytest.raises(SystemExit):
+            consolidar([tmp_path / "no_existe.png"], tmp_path / "s.pdf")
+        assert "no existen" in capsys.readouterr().err
+
+
+class TestLaLineaDeComandos:
+    def test_le_pone_pdf_si_falta_la_extension(self, tmp_path):
+        p = _png(tmp_path, "HUS1_cierre.png")
+        main(["--paginas", str(p), "--salida", str(tmp_path / "sin_extension")])
+        assert (tmp_path / "sin_extension.pdf").is_file()
+
+    def test_exige_una_fuente(self):
+        with pytest.raises(SystemExit):
+            main(["--salida", "x.pdf"])
