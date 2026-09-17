@@ -10,6 +10,61 @@
 
 ---
 
+### El rescate decía «saltadas: 3» y no decía por qué (17-09, tarde)
+
+Con el rescate ya arreglado —viendo por fin las 690 glosas— se lanzó un
+piloto de tres desde la consola del navegador y contestó:
+
+    {"procesadas":0, "saltadas":3, "fallidas":0}
+
+Tres vistas, tres dejadas, y ni una palabra del motivo.
+
+**Lo que faltaba.** Las glosas **no tienen guardado el texto de la objeción**.
+La IA no las saltó por permisos ni por error: las saltó porque no hay nada
+que leer. Ese texto se compila desde la hoja de **CONCEPTOS** del export del
+DGH, y esas glosas se importaron con una versión anterior que todavía no lo
+hacía. Los conceptos sí están —uno por glosa—; el texto, en cero.
+
+**El importador de hoy sirve.** Se corrió contra el mismo archivo de Yesid,
+en limpio: 693 glosas, 1.993 conceptos, **las 693 con su texto** (1.064 letras
+en la de ejemplo). O sea que lo que quedó mal es el dato, no el programa.
+
+**La reparación, probada antes de recomendarla.** Se simuló el estado exacto
+del PC —conceptos sí, texto no, y una glosa ya contestada— y se volvió a
+subir el mismo archivo:
+
+| | |
+|---|---|
+| creadas / actualizadas / duplicadas | 0 / 0 / **693** |
+| conceptos creados / actualizados | 0 / 1.993 |
+| glosas con texto después | **693 de 693** |
+| la respuesta ya escrita | **intacta**, estado RESPONDIDA |
+
+Los renglones entran como **duplicados exactos**: ni una glosa se toca.
+
+**Y se arregló el aviso que costó la hora.** El rescate ahora dice el motivo y
+la salida, no sólo el número:
+
+    "saltadas_por": {"sin_texto_de_la_glosa": 690},
+    "que_hacer": ["...volvé a subir el mismo archivo por «Importar
+                   recepción» —no duplica nada ni pisa lo ya contestado—
+                   y el texto queda compilado. (690 glosas)"]
+
+Es el mismo patrón de siempre en este motor: un dato que no está, contado
+como si fuera normal. «Al día» sin estar al día; «está el soporte» cuando no
+prueba nada; «saltadas: 3» sin decir qué falta. Un número sin salida manda a
+leer código; una frase manda a resolverlo.
+
+**De paso quedó claro por qué PowerShell no podía entrar.** Desde la consola
+del navegador —con la sesión que el gestor ya tiene abierta— la llamada
+funciona. Contra el mismo motor, con la misma cuenta, `Invoke-RestMethod`
+contesta «Email o contraseña incorrectos». Es del cliente, no del motor:
+PowerShell 5.1 manda el formulario con la codificación del sistema, y una
+clave con tilde o ñ llega con otros bytes. Queda anotado para arreglar —que
+un script no pueda autenticarse estorba para automatizar—, pero no bloquea.
+
+---
+
 ### «Email o contraseña incorrectos» cuando la contraseña estaba bien (17-09, tarde)
 
 Yesid fue a lanzar el rescate de las 690 glosas y el motor no lo dejó entrar.
@@ -18295,7 +18350,38 @@ dudosas ya están en el GI-33-5462-2026, y ponerle GI a las 11 que sí son
 nuevas ($15.438.224).
 
 
-### Las 690 glosas sin contestar — hay que lanzarlas a mano la primera vez
+### Las 690 glosas sin contestar — PRIMERO reparar el texto, después lanzar
+
+**Paso 0, sin el cual lo demás no sirve.** Menú → **Importar recepción** y
+subir **el mismo archivo del DGH** que ya se subió, con sus dos hojas. No
+duplica ni pisa lo contestado: los renglones entran como duplicados exactos.
+Eso devuelve el texto de la objeción, que es lo que la IA necesita para poder
+responder. Sin ese paso, el rescate las salta todas.
+
+**Paso 1, el piloto.** En la página del motor (ya logueado), F12 → Consola:
+
+```js
+(async () => {
+  const t = localStorage.getItem('hus_token');
+  const r = await fetch('/admin/pre-analisis?limite=3', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + t }
+  });
+  console.log(r.status, await r.text());
+})();
+```
+
+Tiene que decir `procesadas: 3`. Si dice `saltadas`, lea el campo `que_hacer`
+que viene en la misma respuesta: ahí está el motivo y la salida.
+
+**Paso 2, el resto.** Igual pero con `limite=200`, repitiendo hasta que
+conteste `"no hay glosas pendientes"`. **Mientras corre, no reinicie el motor
+ni corra el autodespliegue.**
+
+**Ojo con PowerShell:** desde la consola del navegador funciona; con
+`Invoke-RestMethod` la autenticación falla por cómo manda la contraseña. Use
+el navegador.
+
+### Detalle del rescate (lo que decía antes de este arreglo)
 
 El arreglo del 17-09 hace que el motor **pueda** verlas; no las contesta solo
 de golpe. El pre-análisis de las 6 de la mañana toma **20 por día**, y a ese

@@ -90,6 +90,27 @@ async def ejecutar_pre_analisis_background(limite: int = 20) -> dict:
         _EJECUCION_EN_CURSO = False
 
 
+# Qué hacer con cada motivo, en palabras del auditor. Un número sin salida
+# manda a leer código; una frase manda a resolverlo.
+_QUE_HACER: dict[str, str] = {
+    "sin_texto_de_la_glosa": (
+        "No tienen guardado el texto de la objeción, así que no hay qué "
+        "analizar. Ese texto sale de la hoja de CONCEPTOS del export del DGH: "
+        "volvé a subir el mismo archivo por «Importar recepción» —no duplica "
+        "nada ni pisa lo ya contestado, los renglones entran como duplicados— "
+        "y el texto queda compilado. Después corré el rescate otra vez."
+    ),
+    "para_analisis_manual": (
+        "Tienen texto pero no son de resolución automática: las contesta el "
+        "gestor desde la pantalla de la glosa."
+    ),
+}
+
+
+def _que_hacer_con(motivos: dict[str, int]) -> list[str]:
+    return [f"{_QUE_HACER[k]} ({n} glosas)" for k, n in motivos.items() if k in _QUE_HACER]
+
+
 def sin_dictamen_de_verdad():
     """La condición SQL de «esta glosa no tiene respuesta todavía».
 
@@ -158,6 +179,14 @@ async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
     saltadas = 0
     fallidas = 0
     match_perfecto = 0
+    # 17-09-2026 — POR QUÉ SE CUENTA EL MOTIVO Y NO SÓLO EL NÚMERO.
+    # El rescate contestó «saltadas: 3» y nada más. Tres glosas vistas, tres
+    # dejadas, sin decir por qué. Averiguarlo costó leer el código: les
+    # faltaba el texto de la objeción, porque se importaron con una versión
+    # anterior que no lo compilaba desde los conceptos. Con el motivo a la
+    # vista, eso se resolvía en un minuto — y el auditor sabe que la salida
+    # es «vuelva a subir el archivo», no «el motor no sirve».
+    motivos: dict[str, int] = {}
     try:
         candidatas = glosas_sin_responder(db, limite=limite)
         if not candidatas:
@@ -190,6 +219,7 @@ async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
                 # Solo procesamos glosas con texto original disponible
                 if not g.texto_glosa_original or len(g.texto_glosa_original) < 20:
                     saltadas += 1
+                    motivos["sin_texto_de_la_glosa"] = motivos.get("sin_texto_de_la_glosa", 0) + 1
                     continue
                 # Intento rápido: match perfecto de tarifa (sin IA)
                 from app.services.tarifa_lookup_service import evaluar_glosa_tarifa
@@ -232,18 +262,23 @@ async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
                 # El resto se deja al análisis manual del auditor
                 # (no invocamos IA aquí para no consumir tokens en background)
                 saltadas += 1
+                motivos["para_analisis_manual"] = motivos.get("para_analisis_manual", 0) + 1
             except Exception as e:
                 fallidas += 1
                 logger.warning(f"[PRE-ANALISIS] Glosa {g.id} falló: {e}")
                 db.rollback()
                 continue
-        return {
+        salida = {
             "procesadas": procesadas,
             "match_perfecto_sin_ia": match_perfecto,
             "saltadas": saltadas,
             "fallidas": fallidas,
             "timestamp": datetime.now().isoformat(),
         }
+        if motivos:
+            salida["saltadas_por"] = motivos
+            salida["que_hacer"] = _que_hacer_con(motivos)
+        return salida
     finally:
         db.close()
 
