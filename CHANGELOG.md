@@ -1,5 +1,50 @@
 # Registro de cambios
 
+## Sesión 17-sep-2026 — Objeciones del ADRES desde la BASE ya codificada
+
+**`tools/organizar_objeciones_adres_base.py`** (nuevo). Hermano de
+`organizar_objeciones_adres.py` para la otra forma en que llega el trabajo del
+ADRES: la `BASE_PARA_GLOSAS_CODIFICADA` de cuatro columnas —FACTURA, CODIGO,
+VALOR GLOSA, OBSERVACION— con el código del Manual Único ya puesto, en vez del
+Excel «ADRES DANIEL» crudo. Entrega el par que pide el área,
+`OBJECIONES_ADRES_<DDMMAAAA>.xlsx` + `CRUCE_ADRES_<DDMMAAAA>.xlsx`, sobre el
+motor de puntaje común (`tools/_cruce_dgh.py`) y con `verificar_reglas()`
+corriendo sobre el archivo terminado.
+
+El servicio no viene en una columna: va metido en el texto de la observación
+(`-Procedimientos-39145-Consulta de urgencias. . POR VALOR $100`). El bot lo
+rescata de ahí para cruzar, y **nunca escribe ese código en `SLNSERPRO`**: es
+del tarifario del SOAT, no de DGH.
+
+**Una glosa que no nombra servicio no cruza, aunque el valor calce.** Las
+causales de la reclamación completa vienen sin código ni nombre
+(`-Reclamacion--`). Sin nombre, lo único que queda para cruzar es el valor — y
+en el lote del 17-09 la factura `HUS0000464331` tenía un solo servicio por el
+mismo monto de la glosa, así que el cruce por valor le puso ese código a una
+glosa que habla del formulario de reclamación: la factura quedaba objetada dos
+veces sobre el mismo renglón.
+
+**`avisos_de_repetido()`.** Avisa cuando dos objeciones de una factura quedan
+sobre el mismo `SLNSERPRO`. Puede ser legítimo, pero también es como se ve un
+cruce que erró, y `avisos_de_valor()` no lo alcanza a ver: las glosas de cien
+pesos nunca se pasan de lo facturado. Con esto salió `HUS0000413717`, donde dos
+glosas cayeron sobre la radiografía de hombro teniendo la factura dos
+radiografías.
+
+**`avisos_de_saldo()`.** Con `--saldos`, avisa las facturas donde el ADRES
+objeta más de lo que la factura tiene de saldo. Ninguno de los tres avisos toca
+el archivo: la regla del 100% de los renglones manda.
+
+**El último corte manda al leer la observación.** La expresión que rescata el
+servicio tomaba el PRIMER corte posible, así que en
+`4308- corto-Procedimientos-21102-…` el código salía como
+`Procedimientos-21102`. En este lote no se notó por casualidad —el texto de la
+causal era más largo que el tope del grupo— y en el siguiente habría salido
+mal. Lo encontró una prueba, no el archivo entregado.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **42 pruebas**.
+
+
 ## Sesión 16-sep-2026 (noche) — El folio de la factura del ADRES 31078
 
 **El paquete 31078 quedó armado entero: 76 facturas, 152 folios**, todos en la

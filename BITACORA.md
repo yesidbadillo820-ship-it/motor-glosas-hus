@@ -6,7 +6,49 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 16-09-2026
+**Última actualización:** 17-09-2026
+
+---
+
+### ADRES: lote nuevo de objeciones, y un cruce que se iba a equivocar (17-09)
+
+Llegó un lote chico del ADRES en el formato **ya codificado** (la
+`BASE_PARA_GLOSAS_CODIFICADA`, con el código del Manual Único puesto por el
+área) más el export de servicios del DGH y el archivo de saldos.
+
+**Quedó hecho:** los dos archivos del lote —`OBJECIONES_ADRES_17092026.xlsx`
+(el que se sube, 16 columnas) y `CRUCE_ADRES_17092026.xlsx` (el respaldo, con
+la hoja REVISAR)— sobre **42 glosas de 28 facturas por $147.000**. Casi todo
+son diferencias de cien pesos por «mayor valor en consulta» y «mayor valor en
+ayuda diagnóstica».
+
+**Hubo que hacer un bot nuevo**, `organizar_objeciones_adres_base.py`. El que ya
+existía lee el Excel «ADRES DANIEL» crudo, que trae otras columnas; este lee la
+BASE de cuatro columnas. Son la misma glosa en dos momentos distintos.
+
+**Del cruce salieron 24 renglones con código y 18 vacíos.** Los vacíos van
+igual en el archivo, con la celda en blanco, como manda la regla: el auditor los
+completa a mano con la hoja REVISAR. Los 21 renglones de ayuda diagnóstica son
+el caso difícil: el ADRES no pone el nombre del servicio sino la **lista de
+partes del cuerpo** del tarifario SOAT («Brazo, pierna, rodilla, fémur,
+hombro, omóplato»), y con eso no se puede saber cuál de las radiografías de la
+factura fue. Donde había más de una, la celda quedó vacía a propósito.
+
+**Dos cosas para reclamarle al ADRES:**
+
+- **`HUS0000464331`**: le glosaron **$143.000** y la factura tiene **$71.500**
+  de saldo. Son dos glosas `SO6101` de $71.500 cada una sobre una factura que
+  tiene **un solo servicio** de $71.500. Es la misma plata cobrada dos veces.
+- **`HUS0000413717`**: dos glosas de cien pesos cayeron sobre el mismo renglón
+  (la radiografía de hombro). La factura tiene dos radiografías —húmero y
+  hombro— así que lo más probable es que sea una para cada una.
+
+**La lección del día:** el bot estuvo a punto de entregar mal esa primera
+factura. Como la glosa de `HUS0000464331` no nombra ningún servicio (habla del
+formulario de reclamación), lo único que quedaba para cruzar era el valor — y
+el valor coincidía exacto con el único servicio de la factura. El cruce le puso
+ese código y la factura quedaba objetada dos veces sobre el mismo renglón. Se
+corrigió: **una glosa que no nombra servicio no cruza**, aunque el valor calce.
 
 ---
 
