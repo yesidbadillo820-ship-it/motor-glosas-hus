@@ -3982,9 +3982,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="maos-fila">
             <input id="maos-q" placeholder="Código FMO o descripción: tornillo cortical 3.5"
                    onkeydown="if(event.key==='Enter') maosBuscar()">
+            <input id="maos-fecha" type="date" title="Fecha del servicio o de la factura"
+                   style="flex:0 0 auto;min-width:150px" onchange="maosBuscar()">
             <button class="btn btn-primary btn-sm" onclick="maosBuscar()">Buscar</button>
           </div>
-          <small class="maos-nota">Anexo 09 de la Resolución 194 de 2025 · 1.216 códigos con su precio.</small>
+          <small class="maos-nota" id="maos-nota">Anexo 09 de la resolución vigente. La fecha decide cuál: la Resolución 100 de 2026 derogó a la 194 de 2025 el 6 de marzo.</small>
           <div id="maos-resultado"></div>
         </div>
         <div class="malla-cards" id="malla-cards"></div>
@@ -24302,14 +24304,27 @@ function vencClase(u){
 // La EPS objeta el valor diciendo que "no está pactado". La respuesta está en
 // un PDF de 18 páginas y 1.216 códigos que había que revisar a ojo.
 
+// La fecha del servicio manda sobre la de hoy: la Resolución 100 de 2026
+// derogó el anexo de la 194 de 2025, y una factura de enero se defiende con
+// el precio que regía ese día. Sin fecha se responde con el acto en firme.
+function maosFecha(){
+  var el = document.getElementById('maos-fecha');
+  var v = (el && el.value || '').trim();
+  return v ? '&fecha=' + encodeURIComponent(v) : '';
+}
+
 async function maosBuscar(){
   var q = (document.getElementById('maos-q') || {}).value || '';
   var cont = document.getElementById('maos-resultado');
   if(!q.trim()){ cont.innerHTML=''; return; }
   cont.innerHTML = '<div class="maos-cargando">Buscando…</div>';
   try{
-    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q.trim()), {headers: authH()});
+    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q.trim()) + maosFecha(), {headers: authH()});
     var d = await r.json();
+    var nota = document.getElementById('maos-nota');
+    if(nota && d.resolucion){
+      nota.textContent = 'Anexo 09 de la ' + d.resolucion + ' — la que rige la fecha consultada.';
+    }
     if(!d.encontrado){
       cont.innerHTML = '<div class="maos-nada">' + escHtml(d.mensaje || 'Sin resultados.') + '</div>';
       return;
@@ -24324,6 +24339,8 @@ async function maosBuscar(){
         + '</tr>';
     });
     cont.innerHTML = h + '</tbody></table><div id="maos-defensa"></div>';
+    var av = (d.resultados[0] || {}).advertencia;
+    if(av) cont.innerHTML += '<div class="maos-nada">⚠ ' + escHtml(av) + '</div>';
     if(d.defensa) maosPintarDefensa(d.defensa);
   }catch(e){
     cont.innerHTML = '<div class="maos-nada">No se pudo consultar: ' + escHtml(e.message) + '</div>';
@@ -24332,7 +24349,7 @@ async function maosBuscar(){
 
 async function maosDefensa(codigo){
   try{
-    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo), {headers: authH()});
+    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo) + '?' + maosFecha().replace(/^&/,''), {headers: authH()});
     var d = await r.json();
     if(!r.ok){ toast('No disponible', d.detail || '', 'warning'); return; }
     maosPintarDefensa(d.defensa);
