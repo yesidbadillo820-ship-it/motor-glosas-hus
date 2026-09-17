@@ -198,3 +198,59 @@ class TestLaLineaDeComandos:
     def test_exige_una_fuente(self):
         with pytest.raises(SystemExit):
             main(["--salida", "x.pdf"])
+
+
+class TestDejarFueraLosFoliosAjenos:
+    """17-09-2026. En la carpeta del GI-33-5487-2026 aparecieron 42
+    pantallazos de otros paquetes: el filtro que los recogió miró la fecha y
+    no el lote. Un expediente que puede ir a conciliación no puede llevar
+    folios de facturas ajenas firmados con un GI que no es el suyo."""
+
+    def test_saca_las_facturas_de_la_lista(self, tmp_path, capsys):
+        from evidencias_a_pdf import main
+
+        car = tmp_path / "png"
+        for n in ("HUS0000547990", "HUS525129", "HUS0000548005"):
+            _png(car, f"{n}_cierre.png")
+        fuera = tmp_path / "ajenas.txt"
+        fuera.write_text("HUS525129\n", encoding="utf-8")
+        out = tmp_path / "s.pdf"
+        main(
+            [
+                "--carpeta",
+                str(car),
+                "--salida",
+                str(out),
+                "--excluir",
+                str(fuera),
+                "--gi",
+                "GI-33-5487-2026",
+            ]
+        )
+        salida = capsys.readouterr().out
+        assert "Se dejaron FUERA 1 folios" in salida
+        # 2 folios + carátula
+        assert _paginas_del_pdf(out) == 3
+
+    def test_los_ceros_de_adelante_no_la_dejan_pasar(self, tmp_path, capsys):
+        """El pantallazo se llama HUS525129 y la lista puede decir
+        HUS0000525129: es la misma factura."""
+        from evidencias_a_pdf import main
+
+        car = tmp_path / "png"
+        _png(car, "HUS525129_cierre.png")
+        _png(car, "HUS0000547990_cierre.png")
+        fuera = tmp_path / "ajenas.txt"
+        fuera.write_text("HUS0000525129\n", encoding="utf-8")
+        main(["--carpeta", str(car), "--salida", str(tmp_path / "s.pdf"), "--excluir", str(fuera)])
+        assert "Se dejaron FUERA 1 folios" in capsys.readouterr().out
+
+    def test_avisa_cuando_la_lista_no_saca_nada(self, tmp_path, capsys):
+        from evidencias_a_pdf import main
+
+        car = tmp_path / "png"
+        _png(car, "HUS0000547990_cierre.png")
+        fuera = tmp_path / "ajenas.txt"
+        fuera.write_text("HUS999999\n", encoding="utf-8")
+        main(["--carpeta", str(car), "--salida", str(tmp_path / "s.pdf"), "--excluir", str(fuera)])
+        assert "ninguno de los que figuran en la lista" in capsys.readouterr().out

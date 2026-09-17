@@ -83,6 +83,27 @@ def reunir_paginas(args) -> list[Path]:
     sys.exit(2)
 
 
+def leer_facturas(ruta: Path) -> set[str]:
+    """Las facturas de un TXT, normalizadas (HUS0000547990 == HUS547990)."""
+    fuera: set[str] = set()
+    for enc in ("utf-8-sig", "utf-8", "latin-1"):
+        try:
+            texto = ruta.read_text(encoding=enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:
+        raise RuntimeError(f"No pude leer: {ruta}")
+    for t in re.findall(r"HUS\d+", texto, re.IGNORECASE):
+        fuera.add(normalizar_factura(t))
+    return fuera
+
+
+def normalizar_factura(valor: str) -> str:
+    m = re.match(r"^HUS0*(\d+)$", str(valor).strip().upper())
+    return "HUS" + m.group(1) if m else str(valor).strip().upper()
+
+
 def factura_de(ruta: Path) -> str:
     """La factura que nombra el archivo, para que el pie diga a cuál pertenece."""
     m = re.search(r"(HUS\d+)", ruta.name, re.IGNORECASE)
@@ -196,6 +217,12 @@ def main(argv: list[str] | None = None) -> int:
     fuente.add_argument("--carpeta", type=Path, help="Carpeta con PNG/JPG, ordenadas por nombre.")
     p.add_argument("--salida", type=Path, required=True, help="Ruta del PDF de salida.")
     p.add_argument(
+        "--excluir",
+        type=Path,
+        help="TXT con facturas que NO van en este expediente (una por linea). "
+        "Sirve para que no se cuelen folios de otro paquete.",
+    )
+    p.add_argument(
         "--gi",
         default="",
         help="Codigo del paquete (ej. GI-33-5487-2026). Se escribe al pie de "
@@ -204,6 +231,14 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
 
     paginas = reunir_paginas(args)
+    if args.excluir is not None:
+        fuera = leer_facturas(args.excluir)
+        antes = len(paginas)
+        paginas = [p for p in paginas if normalizar_factura(factura_de(p)) not in fuera]
+        quitadas = antes - len(paginas)
+        print(f"Se dejaron FUERA {quitadas} folios que no son de este paquete.")
+        if quitadas == 0:
+            print("  (ninguno de los que figuran en la lista estaba en la carpeta)")
     salida = args.salida
     if salida.suffix.lower() != ".pdf":
         salida = salida.with_suffix(".pdf")
