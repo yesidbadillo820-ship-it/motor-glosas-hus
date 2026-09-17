@@ -46,11 +46,14 @@ está cumplido y consta.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import date, datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger("motor_glosas")
 
 _DATOS = Path(__file__).resolve().parent.parent / "data"
 
@@ -429,6 +432,111 @@ def defensa_para(codigo: str, fecha: Any = None) -> str | None:
         "ENCUENTRA DEBIDAMENTE SOPORTADO Y SE SOLICITA EL LEVANTAMIENTO TOTAL DE "
         "LA GLOSA."
     )
+
+
+# La cabecera que corre arriba de cada página del anexo. Cuando el extractor
+# la lee a la vez que la descripción, las dos cadenas salen entrelazadas letra
+# por letra: «PUNTA DE RADIOFAR. ESCUUMEINNICSITARO DE MATERIAL DE…».
+_CABECERA_DEL_ANEXO = "OSTEOSINTESIS, ACCESORIOS E INSUMOS"
+
+
+def descripcion_dudosa(descripcion: str) -> bool:
+    """True si esa descripción no se puede poner en un escrito que se radica.
+
+    17-09-2026. El anexo DEROGADO (Res. 194) trae 8 renglones con la cabecera
+    de la página metida dentro de la descripción y 47 sin descripción. El anexo
+    VIGENTE (Res. 100) no tiene ninguno de los dos problemas.
+
+    No se reconstruyen: sin el PDF de la 194 a la vista, recomponer el texto
+    sería inventarlo. Se marcan, y quien escribe el dictamen se abstiene.
+    """
+    d = (descripcion or "").strip().upper()
+    return not d or _CABECERA_DEL_ANEXO in d
+
+
+def porcentaje_exacto(valor: Any, precio: Any) -> int | None:
+    """El porcentaje ENTERO que `valor` representa de `precio`, si es exacto.
+
+    17-09-2026. De los cuatro renglones de osteosíntesis del Dispensario:
+
+        FMO01718  anexo $5.339.200  objetado $1.334.800  → 25 %
+        FMO01720  anexo $3.183.700  objetado   $795.925  → 25 %
+        FMO00487  anexo   $349.000  objetado    $87.250  → 25 %
+        FMO01702  anexo    $36.300  objetado     $9.075  → 25 %
+
+    Los cuatro dan 25 % clavado, sin decimales. Eso no es casualidad: la
+    entidad liquidó su objeción sobre el precio del anexo, o sea que conocía
+    el precio que dice desconocer.
+
+    Devuelve None si no cuadra exacto. Un «aproximadamente el 25 %» en un
+    escrito que se radica es una cuenta que la entidad rehace y descuadra.
+    """
+    try:
+        v = int(round(float(valor)))
+        p = int(round(float(precio)))
+    except (TypeError, ValueError):
+        return None
+    if v <= 0 or p <= 0 or v > p:
+        return None
+    pct = round(v * 100 / p)
+    if pct <= 0 or pct >= 100:
+        return None
+    # Exacto de verdad: reconstruir el valor desde el porcentaje y el precio.
+    return pct if p * pct % 100 == 0 and p * pct // 100 == v else None
+
+
+def parrafo_para_el_dictamen(texto: str, valor_objetado: Any = None, fecha: Any = None) -> str:
+    """El párrafo de la Resolución 100 para el dictamen, o cadena vacía.
+
+    17-09-2026. El motor tenía el acto, el anexo y los 1.175 precios cargados
+    —pantalla «Tarifas» y `/maos`— y NO los usaba al contestar. Los catorce
+    dictámenes del Dispensario del 17-09 defendieron material de osteosíntesis
+    con historia clínica y Decreto 4747: argumentos correctos sobre otra cosa.
+    La entidad objeta EL PRECIO; hay que contestarle CON EL PRECIO.
+
+    Sólo se escribe cuando se puede probar:
+
+      · si el texto no trae un código FMO, no sale nada;
+      · si el código no está en el anexo vigente para esa fecha, tampoco
+        —el parágrafo de la fórmula existe, pero aplicarlo exige el COSTO,
+        que el motor no tiene, y suponerlo sería inventar—;
+      · si el texto trae VARIOS códigos del anexo y no se sabe cuál se
+        objeta, no se adivina (regla 6 del proyecto): no sale nada.
+    """
+    del_anexo = [c for c in codigos_en(texto or "") if buscar(c, fecha) is not None]
+    if len(del_anexo) != 1:
+        return ""
+    ficha = buscar(del_anexo[0], fecha)
+    if ficha is None:  # pragma: no cover - lo acaba de comprobar el filtro
+        return ""
+    # Una descripción que no se entiende no se radica. Pasa en el anexo
+    # derogado, nunca en el vigente.
+    if descripcion_dudosa(ficha["descripcion"]):
+        logger.warning(
+            "[MAOS] %s: la descripción del anexo %s no es legible; no se escribe "
+            "el párrafo. Hay que reparar el dato contra el PDF del acto.",
+            ficha["codigo"],
+            ficha["resolucion"]["numero"],
+        )
+        return ""
+    parrafo = defensa_para(del_anexo[0], fecha) or ""
+    if not parrafo:  # pragma: no cover
+        return ""
+    pct = porcentaje_exacto(valor_objetado, ficha["precio"]) if valor_objetado else None
+    if pct:
+        pesos_anexo = f"{ficha['precio']:,.0f}".replace(",", ".")
+        pesos_obj = f"{int(round(float(valor_objetado))):,.0f}".replace(",", ".")
+        parrafo += (
+            f" SE AÑADE QUE EL VALOR OBJETADO (${pesos_obj}) EQUIVALE EXACTAMENTE "
+            f"AL {pct}% DE LA TARIFA INSTITUCIONAL FIJADA EN EL ANEXO No. 9 PARA "
+            f"ESTE CÓDIGO (${pesos_anexo}), DE MODO QUE LA PROPIA LIQUIDACIÓN DE "
+            "LA OBJECIÓN SE HIZO SOBRE EL PRECIO INSTITUCIONAL QUE SE AFIRMA NO "
+            "SOPORTADO."
+        )
+    aviso = ficha.get("advertencia")
+    if aviso:
+        parrafo += f"\n\n⚠ {aviso}"
+    return parrafo
 
 
 def resumen(fecha: Any = None) -> dict[str, Any]:

@@ -10,7 +10,10 @@ todas las sesiones y todos los chats de Claude Code.
 - **Al TERMINAR la sesión:** actualiza **`BITACORA.md`** con:
   - lo que **se hizo hoy** (agregado en "LO YA HECHO" con la **fecha**),
   - lo que **quedó pendiente** (sección **PENDIENTE**),
-  - lo próximo a trabajar (sección **PARA MAÑANA**).
+  - lo próximo a trabajar (sección **LO QUE SIGUE**, antes «PARA MAÑANA»).
+  Ojo con el nombre: lo pidió Yesid el 17-09-2026 —«todos mis trabajos son
+  para ya mismo, no para mañana»—. Lo que se anote ahí es trabajo
+  pendiente de hacer, no trabajo aplazado.
   Mantén el formato existente del archivo e incluye la actualización en el
   commit final (y push).
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
