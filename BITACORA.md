@@ -10,6 +10,50 @@
 
 ---
 
+### «Email o contraseña incorrectos» cuando la contraseña estaba bien (17-09, tarde)
+
+Yesid fue a lanzar el rescate de las 690 glosas y el motor no lo dejó entrar.
+Dos cosas distintas, y la primera fue un error mío al darle el comando.
+
+**1. La cuenta no tenía el permiso.** El botón del rescate
+(`/admin/pre-analisis`) exige rol **SUPER_ADMIN**, y
+`glosashus09@sinacsc.com` es una cuenta de gestor. Aunque la contraseña
+hubiera entrado, habría contestado «Se requiere rol SUPER_ADMIN». Había que
+verificar el rol antes de mandar el comando, y no se hizo.
+
+**2. Y el motor comparaba el correo letra por letra.** Si la cuenta quedó
+guardada como «GlosasHUS09@…», escribirla en minúsculas **no entra** — y el
+mensaje que sale es «Email o contraseña incorrectos», que manda a buscar el
+problema en la contraseña. Uno la cambia, la vuelve a escribir, la resetea, y
+el correo sigue sin coincidir.
+
+Ningún correo distingue mayúsculas —ni el servidor que lo entrega ni la
+libreta de direcciones—, así que el motor tampoco. **Arreglado.** Con un
+cuidado: la coincidencia exacta va primero, y la búsqueda sin mayúsculas sólo
+se acepta **cuando hay una sola cuenta**. Si existieran «Admin@…» y
+«admin@…», adivinar sería dejar entrar a una cuenta con el correo de la otra;
+en ese caso el motor no elige.
+
+**Para saber con qué cuenta entrar**, en el PC del motor:
+
+```powershell
+cd C:\motor-glosas\repo
+$py = "venv\Scripts\python.exe"; if (-not (Test-Path $py)) { $py = "python" }
+@'
+import sqlite3
+c = sqlite3.connect("glosas.db")
+q = "select rol, email, coalesce(activo,1), coalesce(totp_activo,0) from usuarios order by rol, email"
+print(f"{"ROL":<14} {"ACTIVO":<7} {"2FA":<5} CORREO")
+for rol, email, activo, totp in c.execute(q):
+    print(f"{str(rol):<14} {"si" if activo else "NO":<7} {"si" if totp else "no":<5} {email}")
+'@ | & $py -
+```
+
+No muestra contraseñas: sólo rol, correo, si está activa y si pide código de
+6 dígitos. La que diga **SUPER_ADMIN** es la del rescate.
+
+---
+
 ### 690 glosas quedaron sin contestar y nada iba a volver por ellas (17-09, tarde)
 
 Yesid importó **693 glosas de recepción** al motor y exportó el resultado.
