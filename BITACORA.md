@@ -10,6 +10,54 @@
 
 ---
 
+### La Resolución 100 estaba cargada y el dictamen no la usaba (17-09, noche)
+
+Yesid lo dijo sin rodeos: **«todos mis trabajos son para ya mismo»**. Tenía
+razón y esto no podía quedar para mañana.
+
+**El hueco.** El motor tiene la Resolución 100 de 2026, el Anexo No. 9 y sus
+1.175 precios cargados desde hace días —se ven en «Tarifas» y en `/maos`— y **al
+contestar no los nombraba**. Los catorce dictámenes del Dispensario de esa
+noche defendieron material de osteosíntesis con historia clínica y Decreto
+4747: argumentos correctos, sobre otra cosa. La entidad objeta **el precio**.
+
+**Y el precio se defiende solo.** En los cuatro renglones de osteosíntesis del
+lote, lo objetado es el **25 % clavado** de la tarifa del anexo:
+
+| Código | Anexo No. 9 | Objetado | |
+|---|---|---|---|
+| FMO01718 · PUNTA DE RADIOFRECUENCIA | $5.339.200 | $1.334.800 | 25 % exacto |
+| FMO01720 · CUCHILLA DE SHAVER | $3.183.700 | $795.925 | 25 % exacto |
+| FMO00487 · TORNILLO CORTICAL 2.7MM | $349.000 | $87.250 | 25 % exacto |
+| FMO01702 · CLAVO DE KIRSCHNER 1,0MM | $36.300 | $9.075 | 25 % exacto |
+
+Sin decimales, los cuatro. Eso no es casualidad: **la entidad liquidó su
+objeción sobre el mismo precio institucional que dice no tener soportado**. El
+escrito ahora se lo dice con esa cuenta.
+
+**Lo que se agregó al dictamen.** Un párrafo armado con el anexo —no redactado
+por la IA— con el código, su descripción, su precio, la resolución que lo fija,
+el Decreto 2423 de 1996 que la habilita, y la fecha del correo del 10 de marzo
+de 2026 con que se le comunicó a la entidad. Eso último es lo que contesta el
+«sobrecosto sin lista de precios». Va junto al párrafo tarifario que ya existía
+y por la misma razón: lo arma el motor con datos duros.
+
+**Dónde se calla, que es lo que lo hace confiable.** No escribe nada si el
+código no está en el anexo (los cuatro FMQ del lote son insumo
+médico-quirúrgico, no osteosíntesis: aplicar la fórmula del parágrafo exigiría
+el COSTO, que el motor no tiene); no escribe la cuenta del porcentaje si no da
+exacta; y si el texto trae **dos** códigos del anexo y no se sabe cuál se
+objeta, **no adivina** (regla 6).
+
+**Un hallazgo de paso.** El anexo **derogado** (Res. 194) tiene **8 descripciones
+con la cabecera del PDF entremezclada** —«PUNTA DE RADIOFAR. ESCUUMEINNICSITARO
+DE MATERIAL DE OSTEOSINTESIS…»— y **47 vacías**. El vigente está limpio. Para
+servicios anteriores al 7 de marzo de 2026 el motor **se abstiene** antes que
+radicar un texto ilegible, y queda anotado en LO QUE SIGUE: repararlo exige el
+PDF de la 194, que no está a la vista.
+
+**22 pruebas nuevas.**
+
 ### El dictamen escribía un código que no existe, y decía no conocer a la entidad (17-09, noche)
 
 Yesid analizó cuatro facturas del **Dispensario Médico Bucaramanga** —548636,
@@ -18470,19 +18518,23 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   de una descripción quedaron marcados **REQUIERE VALIDACIÓN** en el maestro:
   son para que el área los mire, no se unieron por parecido.
 
-## 4) PARA MAÑANA
+## 4) LO QUE SIGUE
+
+> Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
+> **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
+> semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
 **Dispensario: volver a analizar las cuatro facturas del 17-09.** Los catorce
 dictámenes de 548636, 548638, 548808 y 555368 salieron con el código roto
-(«TA2301H») y sin entidad. Con los arreglos de anoche en producción, se
-vuelven a correr y salen bien. **No radicar los viejos.**
+(«TA2301H»), sin entidad y sin la Resolución 100. Con los tres arreglos en
+producción, se vuelven a correr y salen bien. **No radicar los viejos.**
 
-**Meterle la Resolución 100 de 2026 al dictamen.** Es el pendiente grande. El
-motor ya tiene el acto y los 1.175 precios del Anexo 09 (pantalla «Tarifas» y
-`/maos`), pero cuando contesta una glosa de osteosíntesis del Dispensario
-—SO0601 / SO4201 con códigos FMO/FMQ, que es TODO este lote— no los nombra:
-argumenta con historia clínica y Decreto 4747. La entidad objeta el precio;
-hay que contestarle con el precio.
+**Reparar 55 renglones del anexo DEROGADO (Res. 194).** Ocho traen la cabecera
+del PDF metida dentro de la descripción y 47 están vacías. El anexo VIGENTE
+(Res. 100) está limpio, así que esto sólo pesa para servicios anteriores al 7
+de marzo de 2026 — y ahí el motor hoy se abstiene de escribir el párrafo antes
+que radicar un texto ilegible. Para arreglarlo hace falta **el PDF de la
+Resolución 194 de 2025**: sin él, reconstruir el texto sería inventarlo.
 
 **COOSALUD — cerrar el GI-33-5487-2026.** Falta una sola factura
 (HUS0000547990, $182.930): a mano en el portal y el paquete queda en 665/665.

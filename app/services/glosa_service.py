@@ -11744,6 +11744,49 @@ class GlosaService:
             except Exception as _e_pt:
                 logger.debug(f"[PARRAFO-TARIFARIO] no aplicado: {_e_pt}")
 
+            # 17-09-2026 — LA RESOLUCIÓN 100 ESTABA CARGADA Y EL DICTAMEN NO LA
+            # USABA. El motor tiene el acto, el Anexo No. 9 y sus 1.175 precios
+            # —pantalla «Tarifas» y /maos— desde hace días, y al contestar no
+            # los nombraba: los catorce dictámenes del Dispensario del 17-09
+            # defendieron material de osteosíntesis con historia clínica y
+            # Decreto 4747. Argumentos correctos sobre otra cosa. La entidad
+            # objeta EL PRECIO y hay que contestarle CON EL PRECIO.
+            #
+            # Va acá, junto al párrafo tarifario, y por la misma razón: lo arma
+            # el motor con el anexo, no el modelo. Y no se dispara por causal
+            # sino por PRUEBA —que el código objetado esté en el anexo—, porque
+            # esta glosa llega como SO0601, como SO4201 y como TA, y en las tres
+            # la respuesta es el acto administrativo.
+            try:
+                if arg_ia:
+                    from app.services import maos as _maos
+                    from app.utils.moneda import parse_valor_cop as _pvc_maos
+
+                    try:
+                        _val_maos = _pvc_maos(str(locals().get("valor_raw") or ""))
+                    except Exception:
+                        _val_maos = None
+                    _parr_maos = _maos.parrafo_para_el_dictamen(
+                        texto_base,
+                        _val_maos,
+                        getattr(data, "fecha_radicacion", None)
+                        or getattr(data, "fecha_recepcion", None),
+                    )
+                    # En MAYÚSCULA a los dos lados: el párrafo escribe
+                    # «Anexo No. 9» y `arg_ia.upper()` lo vuelve «NO.».
+                    if _parr_maos and "ANEXO NO. 9" not in arg_ia.upper():
+                        arg_ia = arg_ia.rstrip() + " " + _parr_maos
+                        _correcciones_previas.append(
+                            "La entidad objeta el precio de un material de osteosíntesis "
+                            "y el escrito no lo nombraba. Agregué el párrafo con el "
+                            "código del Anexo No. 9, su precio, la resolución que lo "
+                            "fija y la fecha en que se le comunicó a la entidad — sacado "
+                            "del anexo, no redactado por la IA."
+                        )
+                        logger.info("[MAOS] párrafo de la Resolución 100 inyectado")
+            except Exception as _e_ma:
+                logger.debug(f"[MAOS] párrafo no aplicado: {_e_ma}")
+
             normas_clave = self._xml("normas_clave", res_ia, "")
 
             # ── Mejora #3: cruzar campos estructurados vs deterministas ──
