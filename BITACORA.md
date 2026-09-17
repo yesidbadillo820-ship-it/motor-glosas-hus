@@ -68,6 +68,66 @@ corrigió: **una glosa que no nombra servicio no cruza**, aunque el valor calce.
 
 ---
 
+### La ficha técnica quedó encima del escrito (17-09, cierre)
+
+Factura **HUS0000548808**, concepto 3. La ARGUMENTACIÓN JURÍDICA salió
+arrancando así:
+
+```
+PROCEDIMIENTO QUIRÚRGICO FMQ5120
+440-DIGSA/DMBUG-2025
+SOAT PLENO
+RESOLUCIÓN 2284/2023 | RESOLUCIÓN 1995/1999 | DECRETO 4747/2007
+DEFENDER_TOTAL
+$0
+$ 695.760
+ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE…
+```
+
+Son los **valores de los otros campos** —servicio, contrato, tarifa, normas,
+recomendación, lo aceptado, lo defendido—. El modelo los escribió sin etiqueta,
+el motor no encontró el `<argumento>` y cayó al respaldo: **tomar la respuesta
+entera**. El escrito sale con la ficha técnica encima, y al auditor de la
+entidad eso le dice que el dictamen lo armó una máquina sin que nadie lo
+leyera.
+
+**El corte** va por donde el argumento siempre abre —«ESE HUS…», que lo exige
+el formato de la casa— y **sólo si lo de arriba son renglones cortos**: un
+renglón largo es prosa, y prosa arriba significa que el argumento de verdad
+empieza antes. En ese caso no se toca nada. **8 pruebas**, una de ellas para
+ese freno.
+
+Queda sin resolver, del mismo concepto: el escrito **termina en seco**, sin
+pedir el levantamiento, y el servicio quedó nombrado «PROCEDIMIENTO QUIRÚRGICO
+FMQ5120», que no es el nombre de nada.
+
+### «La presente respuesta es definitiva»: una frase que sólo delata (17-09, cierre)
+
+En la reanálisis de Yesid, la factura **555368** concepto 1 salió con esto — y
+además marcada **✓ VALIDADO POR QUALITY GATE**:
+
+> «ADEMÁS, EL CONTRATO ESTABLECE QUE LA PRESENTE RESPUESTA ES DEFINITIVA Y NO
+> ADMITE NUEVA OBJECIÓN.»
+
+**Dos cosas mal en una frase.** Ninguna respuesta de glosa es definitiva: la
+entidad siempre puede ratificar, y el artículo 57 de la Ley 1438 le da el
+trámite para hacerlo. Y encima se lo atribuye a **un contrato que nadie
+aportó**. En la 548636 salió la misma frase, entrecomillada.
+
+**Por qué se coló.** La red de frases sin valor legal conocía «ESTA RESPUESTA
+ES DEFINITIVA», pero no el sujeto «LA PRESENTE RESPUESTA», ni la forma «ES DE
+CARÁCTER DEFINITIVO», ni «NO ADMITE NUEVA OBJECIÓN» —que es justo la palabra
+del trámite de glosas—.
+
+**Y no se arregló ensanchando los patrones viejos.** Se intentó y salió peor:
+son patrones de *fragmento* y al ampliarlos cortaban a mitad de palabra —«EL
+CONTRATO ESTABLECE **QU** ESTAS DISPOSICIONES»—. Un escrito mutilado es peor
+que la frase, porque **la frase se ve al leer y el recorte no**. La red nueva
+borra la **frase entera**, y sólo si es corta: una frase larga lleva argumento
+adentro y ésa no se toca.
+
+**8 pruebas**, una de ellas dedicada a que no quede ninguna palabra partida.
+
 ### El panel decía «puse el párrafo» y el escrito salía sin él (17-09, cierre)
 
 Yesid reanalizó las facturas **548808** y **555368** con los arreglos ya en
