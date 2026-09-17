@@ -10,6 +10,119 @@
 
 ---
 
+### El dictamen escribía un código que no existe, y decía no conocer a la entidad (17-09, noche)
+
+Yesid analizó cuatro facturas del **Dispensario Médico Bucaramanga** —548636,
+548638, 548808 y 555368, catorce conceptos— y pasó el resultado. Dos defectos
+del motor, los dos suyos (no de la IA), los dos arreglados y probados.
+
+**1. «EL CÓDIGO TA2301H».** En los dos renglones de tarifa el escrito salió
+diciendo:
+
+    «EN CUANTO A LA TARIFA INSTITUCIONAL REQUERIDA: EL CÓDIGO TA2301H
+     (MOVILIZACION DE INTESTINO GRUESO VIA ABIERTA) SE ENCUENTRA TARIFADO
+     EN $6.296.900…»
+
+`TA2301H` no existe en ninguna parte. **TA2301 es la causal de la entidad** y
+la «H» es lo que quedó del código real del hospital: **468013H**. En la otra
+factura pasó igual con la mamoplastia (**853104H**).
+
+Lo escribió una red de limpieza del propio motor: al buscar códigos inventados
+agarraba sólo los dígitos —«468013»— sin mirar que venía una letra detrás, lo
+daba por número inventado y lo cambiaba por la causal, dejando la «H» pegada.
+
+Y cae justo donde más duele. Del acta de conciliación del 2 y 3 de septiembre
+—146 renglones, $211.374.401 objetados, **cero levantados**— el motivo más
+repetido del auditor de la EPS fue «NO SE ANEXA TARIFA INSTITUCIONAL». La
+frase que aporta esa tarifa es precisamente la que salía con el código roto, y
+el propio motor le advierte al gestor cómo se lo tumban: *«Cruzo el CUPS. Si no
+existe, o es un código institucional suyo presentado como CUPS, ratifico la
+glosa completa»*.
+
+**El arreglo.** Un código no se juzga partido por la mitad, y **un número que
+el catálogo reconoce ya no se reemplaza nunca**: 898201 (estudio de coloración
+básica) y 814712 (sutura de menisco) son CUPS reales de dígitos puros que
+también corrían ese riesgo. Lo que sí se sigue corrigiendo: el número de la
+factura, el «CÓDIGO N/A», el «CÓDIGO 001» y las causales ajenas.
+
+**2. «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA».** Los catorce dictámenes salieron
+con ese aviso rojo y con «SIN CONTRATO PACTADO», mientras la caja de conceptos
+—dos centímetros más arriba, en la misma pantalla— decía «Entidad: DISPENSARIO
+MEDICO BUCARAMANGA».
+
+El motor tenía el dato y el escrito afirmaba lo contrario. El desplegable se
+llenaba comparando **letra por letra**: la glosa guarda el *plan* («DIRECCION
+DE SANIDAD EJERCITO - DISPENSARIO MEDICO BUCARAMANGA») y el desplegable ofrece
+el nombre con el que está **firmado el contrato** («DISPENSARIO MEDICO»). Dos
+grafías de la misma entidad, y la comparación nunca acertaba.
+
+Ahora se reconocen las dos, con la **regla 6** de siempre: si varias entidades
+del desplegable empatan y el nombre no desempata, **no se adivina** —se queda
+en «OTRA / SIN DEFINIR»— y jamás se pisa lo que el auditor ya escogió.
+
+**Lo que esto NO arregla, y hay que decirlo.** Estos catorce dictámenes se
+generaron **antes** del arreglo: siguen con el código roto y sin entidad. Hay
+que volver a analizarlos. Y el motor **todavía no usa la Resolución 100 de 2026
+ni el Anexo 09** al contestar las glosas de osteosíntesis (SO0601 / SO4201 con
+códigos FMO/FMQ): esos catorce escritos defienden con historia clínica y
+Decreto 4747, no con la tarifa institucional que fija el acto. Eso es lo que
+falta, y es lo que de verdad levanta este lote.
+
+### El rescate decía «saltadas: 3» y no decía por qué (17-09, tarde)
+
+Con el rescate ya arreglado —viendo por fin las 690 glosas— se lanzó un
+piloto de tres desde la consola del navegador y contestó:
+
+    {"procesadas":0, "saltadas":3, "fallidas":0}
+
+Tres vistas, tres dejadas, y ni una palabra del motivo.
+
+**Lo que faltaba.** Las glosas **no tienen guardado el texto de la objeción**.
+La IA no las saltó por permisos ni por error: las saltó porque no hay nada
+que leer. Ese texto se compila desde la hoja de **CONCEPTOS** del export del
+DGH, y esas glosas se importaron con una versión anterior que todavía no lo
+hacía. Los conceptos sí están —uno por glosa—; el texto, en cero.
+
+**El importador de hoy sirve.** Se corrió contra el mismo archivo de Yesid,
+en limpio: 693 glosas, 1.993 conceptos, **las 693 con su texto** (1.064 letras
+en la de ejemplo). O sea que lo que quedó mal es el dato, no el programa.
+
+**La reparación, probada antes de recomendarla.** Se simuló el estado exacto
+del PC —conceptos sí, texto no, y una glosa ya contestada— y se volvió a
+subir el mismo archivo:
+
+| | |
+|---|---|
+| creadas / actualizadas / duplicadas | 0 / 0 / **693** |
+| conceptos creados / actualizados | 0 / 1.993 |
+| glosas con texto después | **693 de 693** |
+| la respuesta ya escrita | **intacta**, estado RESPONDIDA |
+
+Los renglones entran como **duplicados exactos**: ni una glosa se toca.
+
+**Y se arregló el aviso que costó la hora.** El rescate ahora dice el motivo y
+la salida, no sólo el número:
+
+    "saltadas_por": {"sin_texto_de_la_glosa": 690},
+    "que_hacer": ["...volvé a subir el mismo archivo por «Importar
+                   recepción» —no duplica nada ni pisa lo ya contestado—
+                   y el texto queda compilado. (690 glosas)"]
+
+Es el mismo patrón de siempre en este motor: un dato que no está, contado
+como si fuera normal. «Al día» sin estar al día; «está el soporte» cuando no
+prueba nada; «saltadas: 3» sin decir qué falta. Un número sin salida manda a
+leer código; una frase manda a resolverlo.
+
+**De paso quedó claro por qué PowerShell no podía entrar.** Desde la consola
+del navegador —con la sesión que el gestor ya tiene abierta— la llamada
+funciona. Contra el mismo motor, con la misma cuenta, `Invoke-RestMethod`
+contesta «Email o contraseña incorrectos». Es del cliente, no del motor:
+PowerShell 5.1 manda el formulario con la codificación del sistema, y una
+clave con tilde o ñ llega con otros bytes. Queda anotado para arreglar —que
+un script no pueda autenticarse estorba para automatizar—, pero no bloquea.
+
+---
+
 ### «Email o contraseña incorrectos» cuando la contraseña estaba bien (17-09, tarde)
 
 Yesid fue a lanzar el rescate de las 690 glosas y el motor no lo dejó entrar.
@@ -18359,6 +18472,18 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 
 ## 4) PARA MAÑANA
 
+**Dispensario: volver a analizar las cuatro facturas del 17-09.** Los catorce
+dictámenes de 548636, 548638, 548808 y 555368 salieron con el código roto
+(«TA2301H») y sin entidad. Con los arreglos de anoche en producción, se
+vuelven a correr y salen bien. **No radicar los viejos.**
+
+**Meterle la Resolución 100 de 2026 al dictamen.** Es el pendiente grande. El
+motor ya tiene el acto y los 1.175 precios del Anexo 09 (pantalla «Tarifas» y
+`/maos`), pero cuando contesta una glosa de osteosíntesis del Dispensario
+—SO0601 / SO4201 con códigos FMO/FMQ, que es TODO este lote— no los nombra:
+argumenta con historia clínica y Decreto 4747. La entidad objeta el precio;
+hay que contestarle con el precio.
+
 **COOSALUD — cerrar el GI-33-5487-2026.** Falta una sola factura
 (HUS0000547990, $182.930): a mano en el portal y el paquete queda en 665/665.
 
@@ -18371,7 +18496,38 @@ dudosas ya están en el GI-33-5462-2026, y ponerle GI a las 11 que sí son
 nuevas ($15.438.224).
 
 
-### Las 690 glosas sin contestar — hay que lanzarlas a mano la primera vez
+### Las 690 glosas sin contestar — PRIMERO reparar el texto, después lanzar
+
+**Paso 0, sin el cual lo demás no sirve.** Menú → **Importar recepción** y
+subir **el mismo archivo del DGH** que ya se subió, con sus dos hojas. No
+duplica ni pisa lo contestado: los renglones entran como duplicados exactos.
+Eso devuelve el texto de la objeción, que es lo que la IA necesita para poder
+responder. Sin ese paso, el rescate las salta todas.
+
+**Paso 1, el piloto.** En la página del motor (ya logueado), F12 → Consola:
+
+```js
+(async () => {
+  const t = localStorage.getItem('hus_token');
+  const r = await fetch('/admin/pre-analisis?limite=3', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + t }
+  });
+  console.log(r.status, await r.text());
+})();
+```
+
+Tiene que decir `procesadas: 3`. Si dice `saltadas`, lea el campo `que_hacer`
+que viene en la misma respuesta: ahí está el motivo y la salida.
+
+**Paso 2, el resto.** Igual pero con `limite=200`, repitiendo hasta que
+conteste `"no hay glosas pendientes"`. **Mientras corre, no reinicie el motor
+ni corra el autodespliegue.**
+
+**Ojo con PowerShell:** desde la consola del navegador funciona; con
+`Invoke-RestMethod` la autenticación falla por cómo manda la contraseña. Use
+el navegador.
+
+### Detalle del rescate (lo que decía antes de este arreglo)
 
 El arreglo del 17-09 hace que el motor **pueda** verlas; no las contesta solo
 de golpe. El pre-análisis de las 6 de la mañana toma **20 por día**, y a ese

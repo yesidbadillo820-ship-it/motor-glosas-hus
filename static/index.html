@@ -11675,14 +11675,63 @@ function cargarConceptoDeFactura(keyOrId){
     editor.value = textoFinal;
   }
   // Auto-seleccionar la EPS si la conocemos
-  if(g.eps){
-    var sel = document.getElementById('eps-sel');
-    if(sel){
-      for(var i=0;i<sel.options.length;i++){
-        if(sel.options[i].value === g.eps){ sel.selectedIndex = i; break; }
+  seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
+}
+
+// ─── LA ENTIDAD DEL CONCEPTO, PUESTA EN EL DESPLEGABLE ──────────────
+// 17-09-2026. Cuatro facturas del Dispensario analizadas y los catorce
+// dictámenes salieron con «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA» y «SIN
+// CONTRATO PACTADO»: el desplegable se quedó en «OTRA / SIN DEFINIR» aunque
+// la propia caja de conceptos, dos centímetros más arriba, decía «Entidad:
+// DISPENSARIO MEDICO BUCARAMANGA».
+//
+// Por qué: esto comparaba con `===` contra el valor de la opción. La glosa
+// trae el PLAN («DIRECCION DE SANIDAD EJERCITO - DISPENSARIO MEDICO
+// BUCARAMANGA») y el desplegable trae el nombre con el que está FIRMADO el
+// contrato («DISPENSARIO MEDICO») —así lo resuelve a propósito
+// `eps_seleccionables`, ver contratos.py—. Dos nombres de la misma entidad
+// que no son la misma cadena: el `===` nunca acertó.
+//
+// Regla 6 del repo, la de los cruces: si varias opciones empatan y el nombre
+// no desempata, NO SE ADIVINA. Acá se elige sólo cuando queda una sola
+// candidata, y jamás se pisa lo que el auditor ya escogió.
+function seleccionarEntidadEnDesplegable(planEps, nombreCorto){
+  var sel = document.getElementById('eps-sel');
+  if(!sel || !sel.options || !sel.options.length) return '';
+  var GENERICA = 'OTRA / SIN DEFINIR';
+  // Lo que el auditor ya eligió manda: no se toca.
+  if(sel.value && sel.value !== GENERICA) return sel.value;
+  var norm = function(s){ return String(s||'').toUpperCase().replace(/\s+/g,' ').trim(); };
+  var nombres = [norm(planEps), norm(nombreCorto)].filter(function(n){ return n && n !== GENERICA; });
+  if(!nombres.length) return '';
+  var poner = function(valor){
+    for(var i=0;i<sel.options.length;i++){
+      if(sel.options[i].value === valor){ sel.selectedIndex = i; return valor; }
+    }
+    return '';
+  };
+  // 1) El nombre tal cual, que es el caso normal.
+  for(var n=0;n<nombres.length;n++){
+    for(var i=0;i<sel.options.length;i++){
+      if(norm(sel.options[i].value) === nombres[n]){ return poner(sel.options[i].value); }
+    }
+  }
+  // 2) La misma entidad escrita de otra manera: una contiene a la otra.
+  //    Sólo si queda UNA candidata. El límite de 5 letras evita que una
+  //    sigla corta se enganche dentro de cualquier razón social.
+  var candidatas = [];
+  for(var i=0;i<sel.options.length;i++){
+    var op = norm(sel.options[i].value);
+    if(!op || op === GENERICA || op.length < 5) continue;
+    for(var n=0;n<nombres.length;n++){
+      if(op.indexOf(nombres[n]) >= 0 || nombres[n].indexOf(op) >= 0){
+        if(candidatas.indexOf(sel.options[i].value) < 0) candidatas.push(sel.options[i].value);
+        break;
       }
     }
   }
+  if(candidatas.length === 1) return poner(candidatas[0]);
+  return '';
 }
 
 function responderTodosLosConceptos(){
