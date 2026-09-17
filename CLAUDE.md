@@ -92,25 +92,37 @@ incumplieron por vivir sólo en el chat. Los bots que las aplican son
 y `verificar_reglas()` las comprueba **sobre el archivo terminado** en cada
 corrida.
 
+> **Ojo con la regla 3 (ninguna celda vacía):** hoy la implementa
+> `organizar_objeciones_adres_base.py`. Los bots de las demás entidades todavía
+> entregan la celda en blanco cuando el cruce no resuelve. A cada uno se le pone
+> cuando llegue su próximo lote, que es cuando hay datos reales contra los
+> cuales comprobarlo — no antes, y no a ciegas.
+
 1. **`CTNCENCOS` va vacía siempre.** Sin excepciones, aunque el cruce sepa el
    centro de costo (el export del DGH trae el *nombre* y la columna es de
    código). El dato sí se muestra en el reporte de cruce, como pista.
 2. **`CROTIPOBJ` se decide por FACTURA**, no por renglón: **0 = ADMINISTRATIVA**
    (sólo TA/FA/SO/AU/CO…), **1 = MEDICA** (sólo CL), **2 = MIXTA** (CL junto con
    administrativas).
-3. **`SLNSERPRO`: prohibido inventar códigos.** Todo código escrito debe existir
-   en el export del DGH **de esa factura**. Sin cruce confiable la celda queda
-   vacía.
+3. **`SLNSERPRO`: prohibido inventar códigos, y ninguna celda vacía.** Todo
+   código escrito debe existir en el export del DGH **de esa factura**. DGH
+   rechaza el archivo con la celda en blanco, así que lo que el cruce no
+   resuelva se completa con un servicio **de esa misma factura** y queda
+   marcado en `REVISAR` para que el auditor lo confirme. Lo que nunca se hace
+   es escribir un código que la factura no tiene. (Lo precisó Yesid el
+   17-09-2026: «no puede ir ninguna celda de SLNSERPRO vacía, por eso le envié
+   los archivos necesarios para analizar la glosa y colocar el servicio».)
 4. **El código de glosa va limpio:** `"TA08 01 TARIFAS-…"` → `TA0801`.
 5. **El archivo de OBJECIONES lleva el 100% de los renglones**, para que los
-   totales cuadren con lo que reportó la entidad. Los que no cruzaron van con
-   `SLNSERPRO` vacío para completarlos a mano — **nunca se borran filas** y
-   **nunca se sobrescribe una celda que el auditor ya llenó**.
+   totales cuadren con lo que reportó la entidad: **nunca se borran filas**,
+   **nunca se cambian los valores** y **nunca se sobrescribe una celda que el
+   auditor ya llenó**.
 6. **Orden del cruce** (el motor es de puntaje, pero los desenlaces son estos):
    nombre exacto y único en la factura manda, aunque el valor difiera por
    tarifa; si el nombre no coincide pero el valor sí, cruza con confianza BAJA o
    MEDIA; si varios servicios de la factura empatan y el nombre no desempata,
-   **no se adivina**: celda vacía y el renglón va a `REVISAR`.
+   **no se adivina**: el cruce no resuelve y el renglón pasa al paso de
+   completar de la regla 3, marcado en `REVISAR`.
 7. **Dos entregables por lote:** `OBJECIONES_<ENTIDAD>_<DDMMAAAA>.xlsx` (el que
    se sube, 16 columnas) y `CRUCE_<ENTIDAD>_<DDMMAAAA>.xlsx` (respaldo, con la
    hoja `REVISAR`: lo que quedó sin cruce, en BAJA o con alerta —incluidas las
