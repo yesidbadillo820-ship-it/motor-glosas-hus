@@ -3041,3 +3041,54 @@ class TestLaCausaDeLaDevolucion:
         assert causa_de("") == SIN_TEXTO
         assert causa_de("   ") == SIN_TEXTO
         assert causa_de("revisar con el jefe") == OTROS
+
+
+class TestElPdfDelOficioDiceQuePasoCuandoFalla:
+    """16-09-2026. Reportado por Yesid con una pantalla de la Pre-auditoría.
+
+    Al pedir el PDF de un oficio de devolución salía un aviso que decía
+    **«No se pudo descargar»** y se acababa ahí: ni qué oficio, ni por qué, ni
+    qué hacer. Con eso el auditor no puede ni pedir ayuda, porque no tiene qué
+    contar. El servidor contestaba con un error pelado —sin texto—, y la
+    pantalla no tenía nada que mostrar.
+    """
+
+    def _setup(self, client, envio=ENV, factura=F1, valor=250700):
+        _subir_radicacion(client, [_rad_fila(envio, factura, valor)])
+        _subir_dgreport(client, [factura])
+        o = _crear_oficio(client, f"FHUS-{envio}", "2026-07-20T08:00")
+        _escribir(client, o["id"], envio)
+        return o, _factura_id(client, factura)
+
+    def _oficio_devuelto(self, client):
+        o, fid = self._setup(client)
+        assert _devolver(client, fid, motivo="Falta FURIPS").status_code == 200
+        return client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion").json()
+
+    def test_el_caso_normal_sigue_dando_el_pdf(self, client):
+        dev = self._oficio_devuelto(client)
+        r = client.get(dev["pdf_url"])
+        assert r.status_code == 200
+        assert r.content.startswith(b"%PDF")
+
+    def test_si_falla_el_servidor_dice_cual_oficio_y_por_que(self, client, monkeypatch):
+        dev = self._oficio_devuelto(client)
+
+        def revienta(**_kw):
+            raise RuntimeError("se acabó el espacio en disco")
+
+        monkeypatch.setattr("app.api.routers.preauditoria.generar_pdf_oficio_devolucion", revienta)
+        r = client.get(dev["pdf_url"])
+        assert r.status_code == 500
+        detalle = r.json()["detail"]
+        # El consecutivo, para saber CUÁL oficio es…
+        assert dev["consecutivo"] in detalle
+        # …el motivo técnico, para que sirva de algo mandarlo al chat…
+        assert "se acabó el espacio en disco" in detalle
+        # …y qué hacer con eso.
+        assert "chat" in detalle.lower()
+
+    def test_un_oficio_que_no_existe_lo_dice_claro(self, client):
+        r = client.get("/preauditoria/oficios-devolucion/999999/pdf")
+        assert r.status_code == 404
+        assert "no encontrado" in r.json()["detail"].lower()

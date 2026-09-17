@@ -9,7 +9,23 @@ on:
     # ciegas. Ese dia el portal se cayo tras un reinicio y la correccion
     # entro sin que ningun CI llegara a terminar sobre el resultado
     # fusionado.
-    branches: ["main", "develop", "motor-glosas", "claude/**"]
+    #
+    # 17-09-2026 — LAS RAMAS DE TRABAJO SALIERON DE ESTA LISTA, Y NO ES UN
+    # DESCUIDO. Estaban en los dos disparadores: cada commit de una rama
+    # `claude/**` con su PR abierto levantaba el CI COMPLETO DOS VECES sobre
+    # el mismo codigo (visto el 17-09: runs 2310 por `push` y 2311 por
+    # `pull_request`, ambos sobre 643b0018, seis trabajos cada uno). La
+    # segunda corrida no comprobaba nada nuevo: gastaba la mitad de los
+    # minutos del mes en repetir la primera.
+    #
+    # Las ramas de trabajo SIGUEN revisandose, por `pull_request`, que mira
+    # exactamente el mismo codigo. Lo unico que se pierde es el CI de una
+    # rama que todavia no tiene PR — y una rama sin PR no se esta
+    # proponiendo para fusionar.
+    #
+    # `motor-glosas` se queda en `push` por la razon del 21-08 que explica el
+    # comentario de arriba: hay que revisar el resultado FUSIONADO.
+    branches: ["main", "develop", "motor-glosas"]
   pull_request:
     branches: ["main", "develop", "motor-glosas"]
 

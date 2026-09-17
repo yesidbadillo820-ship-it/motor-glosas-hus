@@ -24,9 +24,12 @@ import asyncio
 from datetime import datetime, timedelta
 from typing import Optional
 
+from sqlalchemy import or_
+
 from app.core.logging_utils import logger
 from app.database import SessionLocal
 from app.models.db import GlosaRecord
+from app.services.detector_requiere_soportes import PATRONES_PLACEHOLDER_SQL
 
 
 # Estado global del scheduler
@@ -87,14 +90,87 @@ async def ejecutar_pre_analisis_background(limite: int = 20) -> dict:
         _EJECUCION_EN_CURSO = False
 
 
+# Qué hacer con cada motivo, en palabras del auditor. Un número sin salida
+# manda a leer código; una frase manda a resolverlo.
+_QUE_HACER: dict[str, str] = {
+    "sin_texto_de_la_glosa": (
+        "No tienen guardado el texto de la objeción, así que no hay qué "
+        "analizar. Ese texto sale de la hoja de CONCEPTOS del export del DGH: "
+        "volvé a subir el mismo archivo por «Importar recepción» —no duplica "
+        "nada ni pisa lo ya contestado, los renglones entran como duplicados— "
+        "y el texto queda compilado. Después corré el rescate otra vez."
+    ),
+    "para_analisis_manual": (
+        "Tienen texto pero no son de resolución automática: las contesta el "
+        "gestor desde la pantalla de la glosa."
+    ),
+}
+
+
+def _que_hacer_con(motivos: dict[str, int]) -> list[str]:
+    return [f"{_QUE_HACER[k]} ({n} glosas)" for k, n in motivos.items() if k in _QUE_HACER]
+
+
+def sin_dictamen_de_verdad():
+    """La condición SQL de «esta glosa no tiene respuesta todavía».
+
+    Son tres casos y los tres cuentan igual: el campo vacío, el campo nulo y
+    el campo con el letrero que deja el importador. El tercero es el que
+    faltaba, y era el único que aparecía de a cientos.
+    """
+    return or_(
+        GlosaRecord.dictamen.is_(None),
+        GlosaRecord.dictamen == "",
+        *[GlosaRecord.dictamen.ilike(p) for p in PATRONES_PLACEHOLDER_SQL],
+    )
+
+
+def glosas_sin_responder(db, limite: int = 20, dias: int = 30) -> list:
+    """Las glosas que esperan respuesta, las más urgentes primero.
+
+    Vive aparte del procesamiento para poder probarla contra una base de
+    verdad: el defecto del 17-09-2026 no estaba en cómo se procesaba una
+    glosa, sino en cuáles se buscaban.
+    """
+    desde = datetime.now() - timedelta(days=dias)
+    return (
+        db.query(GlosaRecord)
+        .filter(GlosaRecord.estado.in_(["RADICADA", "EN_REVISION", "BORRADOR"]))
+        .filter(GlosaRecord.creado_en >= desde)
+        .filter(sin_dictamen_de_verdad())
+        .order_by(
+            GlosaRecord.fecha_vencimiento.asc().nullslast(),
+            GlosaRecord.creado_en.desc(),
+        )
+        .limit(limite)
+        .all()
+    )
+
+
 async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
     """Busca glosas sin dictamen generado y las pre-analiza.
 
     Criterio de candidatas:
       - estado IN ('RADICADA', 'EN_REVISION', 'BORRADOR')
-      - dictamen IS NULL o vacío
+      - dictamen IS NULL, vacío, **o el relleno del importador**
       - creado_en dentro de los últimos 30 días
       - ordenadas por fecha_vencimiento ASC (las más urgentes primero)
+
+    17-09-2026 — POR QUÉ DICE «O EL RELLENO DEL IMPORTADOR». Yesid importó
+    693 glosas de recepción y exportó el resultado: 690 salieron con el texto
+    «Glosa importada desde recepción. Pendiente de análisis y respuesta por el
+    gestor asignado.» — **$137.608.356 sin contestar**, once de ellas venciendo
+    el 29 de septiembre.
+
+    El lote de IA que corre al importar sí sabe leer ese relleno y no lo
+    confunde con una respuesta. Pero corre dentro del proceso del motor: si el
+    motor se reinicia —un autodespliegue, por ejemplo— el lote muere a medias
+    y nada lo retoma.
+
+    Lo que tenía que retomarlo era esto, y no podía: el filtro pedía
+    `dictamen IS NULL o vacío`, y esas glosas **tienen** dictamen — uno falso.
+    O sea que las únicas glosas que necesitaban el rescate eran justamente las
+    que el rescate no podía ver, y se quedaban así para siempre.
 
     Retorna dict con estadísticas.
     """
@@ -103,20 +179,16 @@ async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
     saltadas = 0
     fallidas = 0
     match_perfecto = 0
+    # 17-09-2026 — POR QUÉ SE CUENTA EL MOTIVO Y NO SÓLO EL NÚMERO.
+    # El rescate contestó «saltadas: 3» y nada más. Tres glosas vistas, tres
+    # dejadas, sin decir por qué. Averiguarlo costó leer el código: les
+    # faltaba el texto de la objeción, porque se importaron con una versión
+    # anterior que no lo compilaba desde los conceptos. Con el motivo a la
+    # vista, eso se resolvía en un minuto — y el auditor sabe que la salida
+    # es «vuelva a subir el archivo», no «el motor no sirve».
+    motivos: dict[str, int] = {}
     try:
-        hace_30d = datetime.now() - timedelta(days=30)
-        candidatas = (
-            db.query(GlosaRecord)
-            .filter(GlosaRecord.estado.in_(["RADICADA", "EN_REVISION", "BORRADOR"]))
-            .filter(GlosaRecord.creado_en >= hace_30d)
-            .filter((GlosaRecord.dictamen.is_(None)) | (GlosaRecord.dictamen == ""))
-            .order_by(
-                GlosaRecord.fecha_vencimiento.asc().nullslast(),
-                GlosaRecord.creado_en.desc(),
-            )
-            .limit(limite)
-            .all()
-        )
+        candidatas = glosas_sin_responder(db, limite=limite)
         if not candidatas:
             return {"procesadas": 0, "mensaje": "no hay glosas pendientes"}
 
@@ -147,6 +219,7 @@ async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
                 # Solo procesamos glosas con texto original disponible
                 if not g.texto_glosa_original or len(g.texto_glosa_original) < 20:
                     saltadas += 1
+                    motivos["sin_texto_de_la_glosa"] = motivos.get("sin_texto_de_la_glosa", 0) + 1
                     continue
                 # Intento rápido: match perfecto de tarifa (sin IA)
                 from app.services.tarifa_lookup_service import evaluar_glosa_tarifa
@@ -189,18 +262,23 @@ async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
                 # El resto se deja al análisis manual del auditor
                 # (no invocamos IA aquí para no consumir tokens en background)
                 saltadas += 1
+                motivos["para_analisis_manual"] = motivos.get("para_analisis_manual", 0) + 1
             except Exception as e:
                 fallidas += 1
                 logger.warning(f"[PRE-ANALISIS] Glosa {g.id} falló: {e}")
                 db.rollback()
                 continue
-        return {
+        salida = {
             "procesadas": procesadas,
             "match_perfecto_sin_ia": match_perfecto,
             "saltadas": saltadas,
             "fallidas": fallidas,
             "timestamp": datetime.now().isoformat(),
         }
+        if motivos:
+            salida["saltadas_por"] = motivos
+            salida["que_hacer"] = _que_hacer_con(motivos)
+        return salida
     finally:
         db.close()
 

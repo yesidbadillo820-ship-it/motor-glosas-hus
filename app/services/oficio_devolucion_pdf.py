@@ -18,6 +18,7 @@ import re
 from io import BytesIO
 from xml.sax.saxutils import escape as _xml_escape
 
+from app.core.logging_utils import logger
 from app.core.tz import ahora_bogota, dias_completos
 
 # Regla del área (08-09-2026): cuando una factura tiene varias observaciones,
@@ -48,6 +49,12 @@ NOTA = (
 )
 
 
+# Máximo de letras que se imprimen de una observación. Pasando unas 1.800 la
+# fila queda más alta que la hoja y el PDF no se puede armar (probado). Se deja
+# margen: el oficio tiene que salir siempre.
+MAX_LETRAS_MOTIVO = 1200
+
+
 def _formatear_cop(valor: float) -> str:
     entero = f"{int(round(valor or 0)):,}".replace(",", ".")
     return f"$ {entero}"
@@ -70,19 +77,49 @@ def partes_del_motivo(texto) -> list[str]:
     return [s or p for s, p in zip(sin_numero, partes, strict=True)]
 
 
+def _texto_celda(valor) -> str:
+    """Lo que va en una celda del cuadro, sin que el PDF lo lea como etiqueta."""
+    texto = str(valor if valor is not None else "").strip()
+    return _xml_escape(texto) if texto else "—"
+
+
+def _recortar(texto: str, cupo: int) -> str:
+    """Recorta a `cupo` letras **diciendo** que recortó y cuánto falta.
+
+    Un documento que se entrega no puede esconder que le falta texto. La
+    observación completa sigue entera en el sistema.
+    """
+    if len(texto) <= cupo:
+        return texto
+    sobran = len(texto) - cupo
+    return f"{texto[:cupo].rstrip()}… [texto recortado: {sobran} letras más en el sistema]"
+
+
 def motivo_para_pdf(texto) -> str:
     """El motivo listo para el párrafo del PDF.
 
     Varias observaciones → numeradas y con un renglón en blanco entre ellas
     (el «doble salto» que pidió el área). Una sola → tal cual. Siempre
     escapado: antes un «<» o un «&» dentro del motivo rompía el PDF.
+
+    Y siempre acotado. 16-09-2026, reportado por Yesid: un oficio —y solo ese—
+    no abría el PDF, y la pantalla únicamente decía «No se pudo descargar». Era
+    una observación larguísima: pasando unas 1.800 letras, la fila de esa
+    factura queda más alta que la hoja y el documento entero no se puede armar.
+    El auditor se quedaba sin oficio y sin saber por qué.
     """
     partes = partes_del_motivo(texto)
     if not partes:
         return "—"
     if len(partes) == 1:
-        return _xml_escape(partes[0])
-    return "<br/><br/>".join(f"{n}- {_xml_escape(p)}" for n, p in enumerate(partes, 1))
+        return _recortar(_xml_escape(partes[0]), MAX_LETRAS_MOTIVO)
+    # Se recorta observación por observación y no el texto ya armado: cortar
+    # sobre el texto junto partiría una etiqueta «<br/>» por la mitad y el PDF
+    # se caería igual. El cupo se reparte entre todas, con un mínimo decente.
+    cupo = max(MAX_LETRAS_MOTIVO // len(partes), 120)
+    return "<br/><br/>".join(
+        f"{n}- {_recortar(_xml_escape(p), cupo)}" for n, p in enumerate(partes, 1)
+    )
 
 
 def generar_pdf_oficio_devolucion(
@@ -108,6 +145,7 @@ def generar_pdf_oficio_devolucion(
     from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY
     from reportlab.lib.pagesizes import landscape, letter
     from reportlab.lib.styles import ParagraphStyle
+    from reportlab.lib.utils import ImageReader
     from reportlab.lib.units import cm
     from reportlab.platypus import (
         Image,
@@ -175,10 +213,23 @@ def generar_pdf_oficio_devolucion(
     story = []
 
     # --- Encabezado: logo + título + consecutivo/fecha -------------
+    # El logo es un adorno: si el archivo está dañado o quedó a medias —cosa
+    # que pasa cuando el autodespliegue se cae a mitad de la bajada—, el oficio
+    # sale igual con el nombre escrito. Antes no: reventaba el PDF entero y el
+    # auditor solo veía «No se pudo descargar», sin manera de saber por qué.
+    logo = Paragraph("<b>SINAC SC SAS</b>", st_meta)
     if os.path.exists(RUTA_LOGO):
-        logo = Image(RUTA_LOGO, width=5.2 * cm, height=0.92 * cm)  # relación ~5.67:1
-    else:
-        logo = Paragraph("<b>SINAC SC SAS</b>", st_meta)
+        try:
+            # `Image` no abre el archivo hasta que se arma el documento, así
+            # que se lee AQUÍ entero para que un archivo dañado falle ahora
+            # —donde se puede seguir sin él— y no al final, cuando ya no hay
+            # manera de salvar el oficio. Se leen los píxeles y no solo el
+            # tamaño: un archivo bajado a medias conserva la cabecera buena y
+            # solo revienta cuando se llega a la parte que falta.
+            ImageReader(RUTA_LOGO).getRGBData()
+            logo = Image(RUTA_LOGO, width=5.2 * cm, height=0.92 * cm)  # relación ~5.67:1
+        except Exception:  # noqa: BLE001 - un logo ilegible no tumba el oficio
+            logger.warning("El logo %s no se pudo leer: el oficio sale sin él.", RUTA_LOGO)
     fecha_txt = ""
     if fecha_generado is not None:
         fecha_txt = fecha_generado.strftime("%d/%m/%Y")
@@ -236,16 +287,20 @@ def generar_pdf_oficio_devolucion(
         total += float(f.get("valor") or 0)
         ff = f.get("fecha_factura")
         ff_txt = ff.strftime("%d/%m/%Y") if ff else "—"
+        # TODAS las celdas van escapadas. El PDF lee el texto como si fueran
+        # etiquetas, así que un nombre de entidad como «IPS <NUEVA> SAS» —o un
+        # «&» suelto— tumbaba el oficio entero. El motivo ya se escapaba; los
+        # demás campos no, y vienen del archivo que manda la entidad.
         filas.append(
             [
                 Paragraph(str(i), st_celda),
-                Paragraph(str(f.get("envio") or "—"), st_celda),
-                Paragraph(str(f.get("factura") or "—"), st_celda),
+                Paragraph(_texto_celda(f.get("envio")), st_celda),
+                Paragraph(_texto_celda(f.get("factura")), st_celda),
                 Paragraph(ff_txt, st_celda),
                 Paragraph(_formatear_cop(f.get("valor") or 0), st_celda),
-                Paragraph(str(f.get("nit") or "—"), st_celda),
-                Paragraph(str(f.get("entidad") or "—"), st_celda),
-                Paragraph(str(f.get("oficio") or numero_radicado or "—"), st_celda),
+                Paragraph(_texto_celda(f.get("nit")), st_celda),
+                Paragraph(_texto_celda(f.get("entidad")), st_celda),
+                Paragraph(_texto_celda(f.get("oficio") or numero_radicado), st_celda),
                 Paragraph(motivo_para_pdf(f.get("motivo_devolucion")), st_celda),
             ]
         )

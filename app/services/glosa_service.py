@@ -4328,10 +4328,43 @@ _PAT_CODIGO_EN_DICTAMEN = re.compile(
     # puros, e.g. "CÓDIGO 001", "CÓDIGO 12345"). Evidencia caso 12: el
     # dictamen escribió "SOBRE EL CÓDIGO 001" y el regex anterior pedía
     # ≥4 dígitos. Ahora captura también 1-3 dígitos puros.
+    # 17-09-2026 — EL `(?![A-Z0-9])` DEL FINAL NO ES ADORNO. Sin él, en
+    # «EL CÓDIGO 468013H» el patrón se llevaba sólo «468013», lo daba por
+    # número inventado y lo cambiaba por la causal: el dictamen de la
+    # factura HUS0000548808 del Dispensario salió diciendo «EL CÓDIGO
+    # TA2301H» —un código que no existe en ninguna parte— y justo dentro
+    # de la frase que aporta la tarifa institucional, que es el documento
+    # que la entidad está pidiendo. Un código partido por la mitad no se
+    # juzga: no se toca.
     r"(?:SOBRE\s+EL\s+|CON\s+|DE\s+LA\s+GLOSA\s+|GLOSA\s+)?C[ÓO]DIGO\s+"
-    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)",
+    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)(?![A-Z0-9])",
     re.IGNORECASE,
 )
+
+
+def _numero_es_codigo_verificable(codigo: str) -> bool:
+    """True si ese número es un código real (CUPS oficial o tarifa propia HUS).
+
+    17-09-2026. La misma lección de `_cups_esta_en_catalogo`, por el otro
+    lado: un código que el motor PUEDE verificar nunca se reemplaza por la
+    causal de la glosa. 898201 (estudio de coloración básica) y 814712
+    (sutura de menisco) son CUPS reales de dígitos puros; sin esta
+    comprobación el dictamen los cambiaba por «SO0801» y la entidad
+    ratificaba por un código que no le cruza contra su sistema.
+
+    Si el catálogo no carga, se responde True: dejar un número dudoso es
+    menos grave que escribir un código que no existe.
+    """
+    c = (codigo or "").strip().upper()
+    if not c:
+        return False
+    try:
+        from app.services.cups_soat_service import descripcion_cups
+        from app.services.tarifas_oficiales import buscar_tarifa_propia_hus
+
+        return bool(descripcion_cups(c)) or bool(buscar_tarifa_propia_hus(c))
+    except Exception:  # pragma: no cover - sin catálogo no se reemplaza nada
+        return True
 
 
 def _normalizar_codigo_dictamen(
@@ -4368,6 +4401,11 @@ def _normalizar_codigo_dictamen(
         # Si es 'N/A' o número puro, claramente no es código → corregir
         # al real (principal).
         if cod_visto in {"N/A", "N.A."} or cod_visto.isdigit():
+            # 17-09-2026 — un número que el catálogo reconoce NO es un
+            # código inventado: es el CUPS del servicio. Cambiarlo por la
+            # causal deja al escrito citando un código que no existe.
+            if cod_visto.isdigit() and _numero_es_codigo_verificable(cod_visto):
+                return m.group(0)
             n_sub += 1
             return m.group(0).replace(m.group(1), codigo_real_up)
         # Si es otro código alfanumérico válido distinto del real y NO está
@@ -9177,6 +9215,41 @@ def _frase_uvb_segun_fecha(fecha_hecho) -> str:
     )
 
 
+def _con_el_acuerdo_de_voluntades(argumento: str, texto_glosa: str) -> tuple[str, bool]:
+    """Si la entidad objeta «no hay contrato», el escrito deja de concedérselo.
+
+    17-09-2026, texto y criterio del área de Cartera. Devuelve el argumento y
+    si se tocó, para que el gestor lo vea en «lo que el motor corrigió».
+
+    El orden importa: PRIMERO se quita la frase con la que el motor concedía
+    la premisa —«NO EXISTE CONTRATO PACTADO ENTRE LAS PARTES»— y DESPUÉS entra
+    el párrafo que la rebate. Al revés, el escrito diría las dos cosas y la
+    entidad lo tumba sin entrar al fondo: «el documento se contradice solo».
+    """
+    if not argumento:
+        return argumento, False
+    try:
+        from app.services import acuerdo_de_voluntades as _adv
+
+        if not _adv.objeta_falta_de_contrato(texto_glosa or ""):
+            return argumento, False
+        if _adv.TEXTO[:60] in argumento:
+            return argumento, False
+        # La excepción que pidió el área: el material de osteosíntesis ya se
+        # defiende con el precio del Anexo No. 9 de la Resolución 100. Ésa es
+        # defensa de TARIFA; ésta, de CONTRATO. Juntas se estorban.
+        from app.services import maos as _maos_adv
+
+        if _maos_adv.parrafo_para_el_dictamen(texto_glosa or ""):
+            logger.info("[ACUERDO-VOLUNTADES] es osteosíntesis del anexo: manda la Resolución 100.")
+            return argumento, False
+        limpio = _adv.sin_la_concesion(argumento)
+        return limpio.rstrip() + " " + _adv.parrafo(), True
+    except Exception as _e_adv:  # nunca puede tumbar un dictamen
+        logger.debug(f"[ACUERDO-VOLUNTADES] no aplicado: {_e_adv}")
+        return argumento, False
+
+
 def generar_texto_injustificada(
     eps: str,
     codigo: str = "",
@@ -9220,7 +9293,7 @@ def generar_texto_injustificada(
         else "EL VALOR INDICADO EN EL EXPEDIENTE"
     )
 
-    return (
+    texto = (
         f"ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE TARIFAS "
         # 31-08-2026 — DECÍA «FACTURADA POR» Y EL NÚMERO ES EL OBJETADO.
         # Mientras el motor confundía facturado con glosado, la etiqueta
@@ -9260,6 +9333,9 @@ def generar_texto_injustificada(
         f"DE CONCILIACIÓN DE AUDITORÍA (ART. 20 DEC. 4747/2007). "
         f"COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO."
     )
+    # 17-09-2026 — cuando la objeción es «no hay acuerdo de voluntades», este
+    # texto abría concediéndoselo. Ver `_con_el_acuerdo_de_voluntades`.
+    return _con_el_acuerdo_de_voluntades(texto, texto_contextual)[0]
 
 
 # ─── El dictamen no puede negar un contrato que el motor SÍ encontró ─────────
@@ -10491,6 +10567,25 @@ class GlosaService:
             except Exception as _e_rec:
                 logger.debug(f"[LO-QUE-PIDEN] no inyectado: {_e_rec}")
 
+            # 16-09-2026 — EL SOPORTE QUE LE PIDEN, CON NOMBRE Y APELLIDO.
+            # El motor ya cruzaba «lo que la causal exige» contra «lo que hay
+            # en el expediente», pero lo hacía DESPUÉS de que la IA escribiera,
+            # sólo para pintar el panel. La IA nunca veía ese cruce: por eso el
+            # concepto de $4.638.000 de la factura HUS0000549506 contestó una
+            # glosa por ausencia de epicrisis con una lista genérica de nueve
+            # soportes, teniendo EPI_900006037_HUS549506.pdf en el expediente.
+            try:
+                from app.services.anexos_soportes import el_soporte_que_piden_y_donde_esta
+
+                _donde = el_soporte_que_piden_y_donde_esta(
+                    codigo_det, str(getattr(data, "numero_factura", "") or "")
+                )
+                if _donde:
+                    system_prompt = system_prompt + "\n\n" + _donde
+                    logger.info(f"[SOPORTE-CON-NOMBRE] {codigo_det}: el archivo va en el prompt")
+            except Exception as _e_sop:
+                logger.debug(f"[SOPORTE-CON-NOMBRE] no inyectado: {_e_sop}")
+
             user_prompt = build_user_prompt(
                 texto_glosa=texto_base,
                 contexto_pdf=contexto_pdf,
@@ -11686,6 +11781,74 @@ class GlosaService:
                         logger.info("[PARRAFO-TARIFARIO] inyectado por el motor")
             except Exception as _e_pt:
                 logger.debug(f"[PARRAFO-TARIFARIO] no aplicado: {_e_pt}")
+
+            # 17-09-2026 — LA RESOLUCIÓN 100 ESTABA CARGADA Y EL DICTAMEN NO LA
+            # USABA. El motor tiene el acto, el Anexo No. 9 y sus 1.175 precios
+            # —pantalla «Tarifas» y /maos— desde hace días, y al contestar no
+            # los nombraba: los catorce dictámenes del Dispensario del 17-09
+            # defendieron material de osteosíntesis con historia clínica y
+            # Decreto 4747. Argumentos correctos sobre otra cosa. La entidad
+            # objeta EL PRECIO y hay que contestarle CON EL PRECIO.
+            #
+            # Va acá, junto al párrafo tarifario, y por la misma razón: lo arma
+            # el motor con el anexo, no el modelo. Y no se dispara por causal
+            # sino por PRUEBA —que el código objetado esté en el anexo—, porque
+            # esta glosa llega como SO0601, como SO4201 y como TA, y en las tres
+            # la respuesta es el acto administrativo.
+            try:
+                if arg_ia:
+                    from app.services import maos as _maos
+                    from app.utils.moneda import parse_valor_cop as _pvc_maos
+
+                    try:
+                        _val_maos = _pvc_maos(str(locals().get("valor_raw") or ""))
+                    except Exception:
+                        _val_maos = None
+                    _parr_maos = _maos.parrafo_para_el_dictamen(
+                        texto_base,
+                        _val_maos,
+                        getattr(data, "fecha_radicacion", None)
+                        or getattr(data, "fecha_recepcion", None),
+                    )
+                    # En MAYÚSCULA a los dos lados: el párrafo escribe
+                    # «Anexo No. 9» y `arg_ia.upper()` lo vuelve «NO.».
+                    if _parr_maos and "ANEXO NO. 9" not in arg_ia.upper():
+                        arg_ia = arg_ia.rstrip() + " " + _parr_maos
+                        _correcciones_previas.append(
+                            "La entidad objeta el precio de un material de osteosíntesis "
+                            "y el escrito no lo nombraba. Agregué el párrafo con el "
+                            "código del Anexo No. 9, su precio, la resolución que lo "
+                            "fija y la fecha en que se le comunicó a la entidad — sacado "
+                            "del anexo, no redactado por la IA."
+                        )
+                        logger.info("[MAOS] párrafo de la Resolución 100 inyectado")
+            except Exception as _e_ma:
+                logger.debug(f"[MAOS] párrafo no aplicado: {_e_ma}")
+
+            # 17-09-2026 — «IPS SIN ACUERDO DE VOLUNTADES VIGENTE».
+            # El Dispensario objeta servicios y consultas con ese pretexto
+            # (facturas HUS0000548558 y HUS0000548778) y el escrito le daba la
+            # razón sin querer: abría diciendo «NO EXISTE CONTRATO PACTADO
+            # ENTRE LAS PARTES». Concedida la premisa, lo demás no se sostiene.
+            #
+            # Va DESPUÉS del párrafo de la Resolución 100 y sólo si aquél no
+            # entró: el material de osteosíntesis ya se defiende con el precio
+            # del Anexo No. 9, que es defensa de tarifa y no de contrato. Dos
+            # párrafos sobre lo mismo se estorban.
+            try:
+                if arg_ia and not locals().get("_parr_maos"):
+                    arg_ia, _puso_adv = _con_el_acuerdo_de_voluntades(arg_ia, texto_base)
+                    if _puso_adv:
+                        _correcciones_previas.append(
+                            "La entidad objetaba que no hay acuerdo de voluntades vigente "
+                            "y el escrito se lo concedía. Quité esa frase y puse la "
+                            "respuesta del área: la relación se mantuvo activa por las "
+                            "adiciones presupuestales sucesivas, y sin tarifa convenida "
+                            "la pagadora tampoco tiene título para fijarla ella."
+                        )
+                        logger.info("[ACUERDO-VOLUNTADES] párrafo del área inyectado")
+            except Exception as _e_av:
+                logger.debug(f"[ACUERDO-VOLUNTADES] no aplicado: {_e_av}")
 
             normas_clave = self._xml("normas_clave", res_ia, "")
 

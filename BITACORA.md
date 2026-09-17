@@ -52,6 +52,511 @@ corrigió: **una glosa que no nombra servicio no cruza**, aunque el valor calce.
 
 ---
 
+### «IPS sin acuerdo de voluntades»: el escrito le daba la razón (17-09, noche)
+
+El Dispensario objeta servicios y consultas diciendo que **no existiría un
+acuerdo de voluntades vigente** con el hospital —facturas HUS0000548558 y
+HUS0000548778— y con esa premisa descuenta la diferencia entre la tarifa
+institucional y el manual SOAT que impone por su cuenta.
+
+**Y el motor se lo concedía.** El escrito abría diciendo «NO EXISTE CONTRATO
+PACTADO ENTRE LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA» — que es
+exactamente lo que la entidad necesita que digamos. Concedida la premisa, el
+resto del argumento no tiene de dónde agarrarse. Y es el propio aviso que el
+motor le da al gestor: *«el documento se contradice solo: leo las dos mitades y
+tumbo sin entrar en el fondo»*.
+
+**Lo que se hizo.** El texto de respuesta lo fijó el área de Cartera y va
+**literal**, sin una coma de más. Dice tres cosas y cierra con una pinza:
+
+1. la relación contractual **se mantuvo activa** por las adiciones
+   presupuestales sucesivas, que amparan las atenciones prestadas;
+2. eso **convalida la tarifa institucional** e invalida cualquier ajuste
+   unilateral o la imposición del SOAT no pactado;
+3. **la pinza**: si la pagadora afirma que no hay tarifa convenida, entonces
+   tampoco tiene título para fijar ella el valor ni para descontar nada.
+
+El orden en que entra importa: **primero se quita la frase que concedía**, y
+después entra el párrafo que la rebate. Al revés, el escrito diría las dos
+cosas.
+
+**Dónde NO se aplica.** En el material de osteosíntesis del Anexo No. 9, que ya
+se defiende con la Resolución 100 de 2026. Ésa es defensa de **tarifa**; ésta,
+de **contrato**. Dos párrafos sobre lo mismo se estorban. Un insumo que no está
+en el anexo (los FMQ) sí lo recibe.
+
+**Y la red que borra tiene dos frenos**, porque en este repositorio ya hubo una
+que se llevó cosas por delante: sólo cae la frase que niega el contrato **y no
+rebate nada**, y sólo si es corta. Una frase larga lleva argumento adentro;
+mutilarla sería peor que la contradicción, porque la contradicción se ve al
+leer y el recorte no.
+
+**15 pruebas nuevas**, incluida una que compara el párrafo carácter por carácter
+con el que entregó Cartera: si alguien lo cambia sin que el área lo pida, se cae.
+
+### La Resolución 100 estaba cargada y el dictamen no la usaba (17-09, noche)
+
+Yesid lo dijo sin rodeos: **«todos mis trabajos son para ya mismo»**. Tenía
+razón y esto no podía quedar para mañana.
+
+**El hueco.** El motor tiene la Resolución 100 de 2026, el Anexo No. 9 y sus
+1.175 precios cargados desde hace días —se ven en «Tarifas» y en `/maos`— y **al
+contestar no los nombraba**. Los catorce dictámenes del Dispensario de esa
+noche defendieron material de osteosíntesis con historia clínica y Decreto
+4747: argumentos correctos, sobre otra cosa. La entidad objeta **el precio**.
+
+**Y el precio se defiende solo.** En los cuatro renglones de osteosíntesis del
+lote, lo objetado es el **25 % clavado** de la tarifa del anexo:
+
+| Código | Anexo No. 9 | Objetado | |
+|---|---|---|---|
+| FMO01718 · PUNTA DE RADIOFRECUENCIA | $5.339.200 | $1.334.800 | 25 % exacto |
+| FMO01720 · CUCHILLA DE SHAVER | $3.183.700 | $795.925 | 25 % exacto |
+| FMO00487 · TORNILLO CORTICAL 2.7MM | $349.000 | $87.250 | 25 % exacto |
+| FMO01702 · CLAVO DE KIRSCHNER 1,0MM | $36.300 | $9.075 | 25 % exacto |
+
+Sin decimales, los cuatro. Eso no es casualidad: **la entidad liquidó su
+objeción sobre el mismo precio institucional que dice no tener soportado**. El
+escrito ahora se lo dice con esa cuenta.
+
+**Lo que se agregó al dictamen.** Un párrafo armado con el anexo —no redactado
+por la IA— con el código, su descripción, su precio, la resolución que lo fija,
+el Decreto 2423 de 1996 que la habilita, y la fecha del correo del 10 de marzo
+de 2026 con que se le comunicó a la entidad. Eso último es lo que contesta el
+«sobrecosto sin lista de precios». Va junto al párrafo tarifario que ya existía
+y por la misma razón: lo arma el motor con datos duros.
+
+**Dónde se calla, que es lo que lo hace confiable.** No escribe nada si el
+código no está en el anexo (los cuatro FMQ del lote son insumo
+médico-quirúrgico, no osteosíntesis: aplicar la fórmula del parágrafo exigiría
+el COSTO, que el motor no tiene); no escribe la cuenta del porcentaje si no da
+exacta; y si el texto trae **dos** códigos del anexo y no se sabe cuál se
+objeta, **no adivina** (regla 6).
+
+**Un hallazgo de paso.** El anexo **derogado** (Res. 194) tiene **8 descripciones
+con la cabecera del PDF entremezclada** —«PUNTA DE RADIOFAR. ESCUUMEINNICSITARO
+DE MATERIAL DE OSTEOSINTESIS…»— y **47 vacías**. El vigente está limpio. Para
+servicios anteriores al 7 de marzo de 2026 el motor **se abstiene** antes que
+radicar un texto ilegible, y queda anotado en LO QUE SIGUE: repararlo exige el
+PDF de la 194, que no está a la vista.
+
+**22 pruebas nuevas.**
+
+### El dictamen escribía un código que no existe, y decía no conocer a la entidad (17-09, noche)
+
+Yesid analizó cuatro facturas del **Dispensario Médico Bucaramanga** —548636,
+548638, 548808 y 555368, catorce conceptos— y pasó el resultado. Dos defectos
+del motor, los dos suyos (no de la IA), los dos arreglados y probados.
+
+**1. «EL CÓDIGO TA2301H».** En los dos renglones de tarifa el escrito salió
+diciendo:
+
+    «EN CUANTO A LA TARIFA INSTITUCIONAL REQUERIDA: EL CÓDIGO TA2301H
+     (MOVILIZACION DE INTESTINO GRUESO VIA ABIERTA) SE ENCUENTRA TARIFADO
+     EN $6.296.900…»
+
+`TA2301H` no existe en ninguna parte. **TA2301 es la causal de la entidad** y
+la «H» es lo que quedó del código real del hospital: **468013H**. En la otra
+factura pasó igual con la mamoplastia (**853104H**).
+
+Lo escribió una red de limpieza del propio motor: al buscar códigos inventados
+agarraba sólo los dígitos —«468013»— sin mirar que venía una letra detrás, lo
+daba por número inventado y lo cambiaba por la causal, dejando la «H» pegada.
+
+Y cae justo donde más duele. Del acta de conciliación del 2 y 3 de septiembre
+—146 renglones, $211.374.401 objetados, **cero levantados**— el motivo más
+repetido del auditor de la EPS fue «NO SE ANEXA TARIFA INSTITUCIONAL». La
+frase que aporta esa tarifa es precisamente la que salía con el código roto, y
+el propio motor le advierte al gestor cómo se lo tumban: *«Cruzo el CUPS. Si no
+existe, o es un código institucional suyo presentado como CUPS, ratifico la
+glosa completa»*.
+
+**El arreglo.** Un código no se juzga partido por la mitad, y **un número que
+el catálogo reconoce ya no se reemplaza nunca**: 898201 (estudio de coloración
+básica) y 814712 (sutura de menisco) son CUPS reales de dígitos puros que
+también corrían ese riesgo. Lo que sí se sigue corrigiendo: el número de la
+factura, el «CÓDIGO N/A», el «CÓDIGO 001» y las causales ajenas.
+
+**2. «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA».** Los catorce dictámenes salieron
+con ese aviso rojo y con «SIN CONTRATO PACTADO», mientras la caja de conceptos
+—dos centímetros más arriba, en la misma pantalla— decía «Entidad: DISPENSARIO
+MEDICO BUCARAMANGA».
+
+El motor tenía el dato y el escrito afirmaba lo contrario. El desplegable se
+llenaba comparando **letra por letra**: la glosa guarda el *plan* («DIRECCION
+DE SANIDAD EJERCITO - DISPENSARIO MEDICO BUCARAMANGA») y el desplegable ofrece
+el nombre con el que está **firmado el contrato** («DISPENSARIO MEDICO»). Dos
+grafías de la misma entidad, y la comparación nunca acertaba.
+
+Ahora se reconocen las dos, con la **regla 6** de siempre: si varias entidades
+del desplegable empatan y el nombre no desempata, **no se adivina** —se queda
+en «OTRA / SIN DEFINIR»— y jamás se pisa lo que el auditor ya escogió.
+
+**Lo que esto NO arregla, y hay que decirlo.** Estos catorce dictámenes se
+generaron **antes** del arreglo: siguen con el código roto y sin entidad. Hay
+que volver a analizarlos. Y el motor **todavía no usa la Resolución 100 de 2026
+ni el Anexo 09** al contestar las glosas de osteosíntesis (SO0601 / SO4201 con
+códigos FMO/FMQ): esos catorce escritos defienden con historia clínica y
+Decreto 4747, no con la tarifa institucional que fija el acto. Eso es lo que
+falta, y es lo que de verdad levanta este lote.
+
+### El rescate decía «saltadas: 3» y no decía por qué (17-09, tarde)
+
+Con el rescate ya arreglado —viendo por fin las 690 glosas— se lanzó un
+piloto de tres desde la consola del navegador y contestó:
+
+    {"procesadas":0, "saltadas":3, "fallidas":0}
+
+Tres vistas, tres dejadas, y ni una palabra del motivo.
+
+**Lo que faltaba.** Las glosas **no tienen guardado el texto de la objeción**.
+La IA no las saltó por permisos ni por error: las saltó porque no hay nada
+que leer. Ese texto se compila desde la hoja de **CONCEPTOS** del export del
+DGH, y esas glosas se importaron con una versión anterior que todavía no lo
+hacía. Los conceptos sí están —uno por glosa—; el texto, en cero.
+
+**El importador de hoy sirve.** Se corrió contra el mismo archivo de Yesid,
+en limpio: 693 glosas, 1.993 conceptos, **las 693 con su texto** (1.064 letras
+en la de ejemplo). O sea que lo que quedó mal es el dato, no el programa.
+
+**La reparación, probada antes de recomendarla.** Se simuló el estado exacto
+del PC —conceptos sí, texto no, y una glosa ya contestada— y se volvió a
+subir el mismo archivo:
+
+| | |
+|---|---|
+| creadas / actualizadas / duplicadas | 0 / 0 / **693** |
+| conceptos creados / actualizados | 0 / 1.993 |
+| glosas con texto después | **693 de 693** |
+| la respuesta ya escrita | **intacta**, estado RESPONDIDA |
+
+Los renglones entran como **duplicados exactos**: ni una glosa se toca.
+
+**Y se arregló el aviso que costó la hora.** El rescate ahora dice el motivo y
+la salida, no sólo el número:
+
+    "saltadas_por": {"sin_texto_de_la_glosa": 690},
+    "que_hacer": ["...volvé a subir el mismo archivo por «Importar
+                   recepción» —no duplica nada ni pisa lo ya contestado—
+                   y el texto queda compilado. (690 glosas)"]
+
+Es el mismo patrón de siempre en este motor: un dato que no está, contado
+como si fuera normal. «Al día» sin estar al día; «está el soporte» cuando no
+prueba nada; «saltadas: 3» sin decir qué falta. Un número sin salida manda a
+leer código; una frase manda a resolverlo.
+
+**De paso quedó claro por qué PowerShell no podía entrar.** Desde la consola
+del navegador —con la sesión que el gestor ya tiene abierta— la llamada
+funciona. Contra el mismo motor, con la misma cuenta, `Invoke-RestMethod`
+contesta «Email o contraseña incorrectos». Es del cliente, no del motor:
+PowerShell 5.1 manda el formulario con la codificación del sistema, y una
+clave con tilde o ñ llega con otros bytes. Queda anotado para arreglar —que
+un script no pueda autenticarse estorba para automatizar—, pero no bloquea.
+
+---
+
+### «Email o contraseña incorrectos» cuando la contraseña estaba bien (17-09, tarde)
+
+Yesid fue a lanzar el rescate de las 690 glosas y el motor no lo dejó entrar.
+Dos cosas distintas, y la primera fue un error mío al darle el comando.
+
+**1. La cuenta no tenía el permiso.** El botón del rescate
+(`/admin/pre-analisis`) exige rol **SUPER_ADMIN**, y
+`glosashus09@sinacsc.com` es una cuenta de gestor. Aunque la contraseña
+hubiera entrado, habría contestado «Se requiere rol SUPER_ADMIN». Había que
+verificar el rol antes de mandar el comando, y no se hizo.
+
+**2. Y el motor comparaba el correo letra por letra.** Si la cuenta quedó
+guardada como «GlosasHUS09@…», escribirla en minúsculas **no entra** — y el
+mensaje que sale es «Email o contraseña incorrectos», que manda a buscar el
+problema en la contraseña. Uno la cambia, la vuelve a escribir, la resetea, y
+el correo sigue sin coincidir.
+
+Ningún correo distingue mayúsculas —ni el servidor que lo entrega ni la
+libreta de direcciones—, así que el motor tampoco. **Arreglado.** Con un
+cuidado: la coincidencia exacta va primero, y la búsqueda sin mayúsculas sólo
+se acepta **cuando hay una sola cuenta**. Si existieran «Admin@…» y
+«admin@…», adivinar sería dejar entrar a una cuenta con el correo de la otra;
+en ese caso el motor no elige.
+
+**Para saber con qué cuenta entrar**, en el PC del motor:
+
+```powershell
+cd C:\motor-glosas\repo
+$py = "venv\Scripts\python.exe"; if (-not (Test-Path $py)) { $py = "python" }
+@'
+import sqlite3
+c = sqlite3.connect("glosas.db")
+q = "select rol, email, coalesce(activo,1), coalesce(totp_activo,0) from usuarios order by rol, email"
+print(f"{"ROL":<14} {"ACTIVO":<7} {"2FA":<5} CORREO")
+for rol, email, activo, totp in c.execute(q):
+    print(f"{str(rol):<14} {"si" if activo else "NO":<7} {"si" if totp else "no":<5} {email}")
+'@ | & $py -
+```
+
+No muestra contraseñas: sólo rol, correo, si está activa y si pide código de
+6 dígitos. La que diga **SUPER_ADMIN** es la del rescate.
+
+---
+### COOSALUD del 15 y 16: el paquete ya estaba subido, faltaba el expediente (17-09)
+
+**Lo que se creyó al principio, y no era.** Llegó el export
+`GLOSAS_16_SEPTIEMBRE` con 665 facturas de COOSALUD y se armó el paquete
+**GI-33-5487-2026** como si estuviera por subir. No lo estaba: el auditor ya
+las había contestado en el portal los días 15 y 16, y los pantallazos estaban
+regados en dos carpetas distintas. Lo que faltaba no era trabajo de portal —
+era **armar el expediente**.
+
+**El lote.** 665 facturas, 1.953 objeciones, **$113.754.493**. Radicadas del 01
+al 04 de septiembre y glosadas el 15 y 16: entre 10 y 11 días hábiles, así que
+**ninguna es extemporánea** y todas van con RE9901. Solo tres códigos en todo
+el lote —TA2901 (1.622), TA0701 (186) y AU0202 (145)—, o sea **puras tarifas y
+autorización**: ninguna de calidad, ninguna de soportes, ninguna devolución. Es
+el lote más limpio que ha llegado.
+
+**El cruce de la evidencia.** Se juntaron los 706 pantallazos de esos días en
+la carpeta del GI y se cruzaron contra las 665 factura por factura:
+
+| | |
+|---|---|
+| Ya subidas, con su pantallazo | **664** |
+| Valor sustentado | **$113.571.563** |
+| Falta | **1 factura** (HUS0000547990, $182.930, vence el 06/10) |
+| Pantallazos que eran de otros lotes | 42 |
+
+Los 42 ajenos se apartaron a una subcarpeta `_NO SON DE ESTE LOTE`: el filtro
+que los recogió miró la fecha, no a qué paquete pertenecían, y un expediente
+que puede ir a conciliación no puede llevar evidencias de facturas ajenas. La
+carpeta quedó con **664 pantallazos y 664 facturas**, cuadrada.
+
+**Y esos 42 ajenos resultaron ser una buena noticia.** No eran basura: son
+cierres del paquete anterior (GI-33-5434-2026) que la bitácora todavía tenía
+como pendientes. **Las cinco facturas que el 11-09 quedaron abiertas esperando
+al médico están las cinco cerradas** (HUS543423, HUS543720, HUS543929,
+HUS545255, HUS545281), y de las gruesas que se nombraban entre las 36 que
+esperaban a las doctoras, cuatro ya están cerradas —HUS543423, HUS543160,
+HUS541431, HUS543764—; solo HUS540907 y HUS545287 no aparecen. También apareció
+cerrada **HUS525129**, que venía desde agosto marcada como «nunca se trabajó».
+
+**Dispensario del mismo export: 28 facturas, y 17 hay que mirarlas dos veces.**
+Del archivo se separaron las 28 del Ejército (las otras 665 son COOSALUD): 40
+objeciones por **$24.092.800**, ninguna con GI todavía. **17 se recibieron el 08
+y el 09 de septiembre, o sea antes del corte del export que produjo el lote
+GI-33-5462-2026**, así que pueden estar ya cargadas ahí; las otras **11 son
+nuevas seguro** (recibidas el 10 y el 11) y son el grueso: **$15.438.224**. Se
+entregó el Excel separado en esos dos grupos y el comando para confirmarlo
+contra la carpeta del GI anterior. Una factura, HUS0000548749, sale del cargue
+por ser de calidad y ya trae su médico: ZULAY GONZALEZ.
+
+### 690 glosas quedaron sin contestar y nada iba a volver por ellas (17-09, tarde)
+
+Yesid importó **693 glosas de recepción** al motor y exportó el resultado.
+Salieron así:
+
+| ESTADO IA | Glosas | Plata |
+|---|---|---|
+| RADICADA (sin respuesta) | **690** | **$137.608.356** |
+| RESPONDIDA | 3 | $238.937 |
+
+Las 690 traían la misma frase, palabra por palabra:
+
+> «Glosa importada desde recepción. Pendiente de análisis y respuesta por el
+> gestor asignado.»
+
+Noventa letras. Ni una respuesta. Once de esas glosas vencen el **29 de
+septiembre** y 504 el **6 de octubre**.
+
+**Lo que pasó, en dos pasos.** Al importar, el motor lanza la IA sobre las
+glosas nuevas. Ese lote corre **dentro del proceso del motor**, de a dos
+glosas por vez: 693 glosas son horas. Si el motor se reinicia en el medio —un
+autodespliegue basta— el lote muere y no queda rastro de por dónde iba.
+
+**Y el rescate no podía rescatar.** Para eso existe el pre-análisis de las 6
+de la mañana: busca glosas pendientes y las contesta. Buscaba las que tuvieran
+**el dictamen vacío**… y estas glosas **tienen** dictamen: tienen el letrero.
+Nunca entraban. Las únicas que necesitaban el rescate eran justamente las que
+el rescate no podía ver, y ahí se quedaban — no un día: para siempre, porque
+el lote de la importación sólo corre al importar.
+
+Es el mismo defecto de siempre en este motor, con otra cara: **un campo que
+dice que hay algo donde no hay nada**. Igual que «al día» con el motor
+sirviendo código viejo, igual que «está el soporte» cuando el soporte no
+prueba lo que la causal pide.
+
+**El arreglo.** El letrero dejó de estar escrito suelto dentro del importador:
+ahora tiene nombre (`dictamen_pendiente`) y hay una sola función que lo
+reconoce (`es_placeholder`). El pre-análisis lo busca a propósito, y **se puede
+correr las veces que haga falta**: lo que ya quedó contestado sale solo de la
+lista, así que si el motor se reinicia a mitad de camino, la siguiente corrida
+sigue por donde iba. Antes eso era imposible.
+
+**Qué trae el lote, para saber qué esperar:** 1.993 conceptos glosados, casi
+todos de COOSALUD.
+
+| Causal | Conceptos | Qué objetan |
+|---|---|---|
+| TA2901 | 1.622 | «MAYOR VALOR COBRADO EN SERVICIO» — es el cruce contra la tarifa pactada |
+| TA0701 | 186 | Mayor valor en medicamento |
+| AU0202 | 145 | La consulta no corresponde a la autorizada |
+| SO (varias) | 11 | Los once renglones del Dispensario de esta mañana |
+
+---
+
+### El motor cotizaba con un tarifario derogado hacía seis meses (17-09)
+
+Llegaron once renglones glosados por el **Dispensario Médico de Bucaramanga**:
+objetan el 25 % o el 30 % del valor de los dispositivos diciendo que **«no
+está soportado con factura de compra»**. Para contestarlos había que sacar el
+precio oficial de cada insumo — y ahí apareció lo gordo.
+
+**El motor respondía con la Resolución 194 de 2025.** Esa resolución está
+**derogada**: el artículo segundo de la **Resolución 100 del 6 de marzo de
+2026** la dejó sin efecto junto con su anexo 9. Seis meses contestando con un
+acto que ya no existe, y nadie lo había notado porque el módulo leía un solo
+archivo, sin fecha.
+
+**Cuánto costaba.** De los 1.115 códigos que están en los dos anexos:
+
+- **1.106 subieron de precio.** El dictamen pedía de menos — hasta
+  **$1.160.400** en un solo ítem.
+- **9 bajaron, y esos son los graves.** La *PLACA LCP ANGOSTA CONVENCIONAL DE
+  4.5 MM* figuraba en **$2.601.900** y el acto vigente dice **$189.200**. Un
+  escrito con ese número le entrega a la entidad, firmado por el hospital,
+  **$2.412.700 de cobro por encima de su propia tarifa**.
+- **101 códigos ya no existen** en el anexo nuevo y **60 son nuevos** — de esos
+  60 el motor decía «no está en el Anexo 09».
+
+**Qué se hizo.** El motor ahora guarda **los dos anexos** y elige por **fecha
+del servicio**: una atención de enero de 2026 se defiende con la 194 y una de
+agosto con la 100, que es como se defiende una factura. El buscador de la
+pantalla tiene un campo de fecha y dice con qué resolución está contestando.
+Entre el 6 y el 10 de marzo —donde no consta la publicación— **avisa en vez de
+afirmar**.
+
+**Y el escrito cambió de argumento.** Antes recitaba normas. Ahora abre
+diciendo qué objetó la entidad, con sus palabras, y sigue con el hecho: *el
+valor facturado es, al peso, el precio del Anexo 09*, más la fecha en que **se
+les envió por correo** (10 de marzo de 2026, a `DMBUG REGIONAL II` entre otros
+26 destinatarios). Eso es lo que contesta «sobrecosto sin lista de precios».
+
+### El lote del Dispensario no se contesta todo igual (17-09)
+
+Los once renglones se iban a contestar con **una misma plantilla** que decía
+que todos están en el Anexo 09. **Cuatro no lo están** — y la entidad tiene ese
+anexo desde marzo, así que le bastaba abrirlo:
+
+| Qué es | Cuántos | Plata | Qué se responde |
+|---|---|---|---|
+| Osteosíntesis en el Anexo 09 | 4 | $2.227.050 | Respuesta completa. El precio facturado es **exactamente** el del anexo, al peso. |
+| Renglón con el CUPS del procedimiento | 1 | $1.342.375 | Se responde, **marcado**: $5.369.500 es el precio de las *suturas meniscales*, una sola vez en todo el anexo. Confirmar contra la descripción quirúrgica. |
+| Insumo que no es osteosíntesis (FMQ) | 4 | $2.273.725 | **Sin Anexo 09.** Va sólo lo cierto: la factura de compra **no es soporte exigible**. Falta que Costos entregue el acto que fija ese precio. |
+| Otra causal (patología sin interpretación) | 2 | $381.928 | **Fuera del lote.** No se gana con tarifario: se gana con el informe del estudio y la evolución donde se interpretó. |
+
+**El argumento que sirve para los once:** el listado de soportes de cobro del
+**numeral 2.8 del Anexo Técnico No. 1 de la Resolución 1885 de 2024** es
+taxativo, y **la factura de compra del proveedor no está ahí**. El **artículo
+21 del Decreto 4747 de 2007** dice, textual, que *«la entidad responsable del
+pago no podrá exigir soportes adicionales a los definidos para el efecto por
+el Ministerio de la Protección Social»*.
+
+**El bot nuevo:** `tools\RESPONDER_OSTEOSINTESIS.cmd` — doble clic, sin
+permisos de administrador. Se le arrastra el export del DGH y saca las
+respuestas en `.csv` y `.md`, ya separadas en esos cuatro grupos, con una
+columna **«Verificar antes de radicar»** que hay que leer antes de subir nada.
+
+**Un detalle que salió del cruce:** el Dispensario escribe que objeta el 30 %
+de la grapadora `FMQ5118`, pero **$494.155 no es el 30 % de ningún valor
+entero**. O aplicaron otro porcentaje o hay más de una unidad. Está marcado
+para revisar contra la factura.
+
+### Lo del 17-09 en la mañana (venía sin registrar)
+
+Tres arreglos que entraron en producción con el PR #764:
+
+1. **El escrito nombra el soporte que le piden.** Ante una glosa por falta de
+   epicrisis ya no recita nueve normas: dice el nombre del archivo que está
+   radicado con la factura, y tiene prohibido enumerar los demás soportes.
+2. **No se pierden renglones del lote.** Cuatro bolsas de dextrosa con la misma
+   factura, el mismo código y el mismo CUPS se colapsaban en una sola. El lote
+   entregaba 17 de 22.
+3. **No se regala plata de un clic.** El botón de «aplicar recomendación»
+   desaparece cuando el cruce contra el contrato dice que no puede decidir.
+
+---
+
+### «Al día» no era al día: el motor servía código viejo desde la memoria (16-09, tarde)
+
+El arreglo del PDF de los oficios entró a producción a las 4:20 p.m., Yesid
+actualizó… y el error siguió saliendo **genérico**, cuando el arreglo lo hace
+salir con nombre propio. La pista estaba en su propia pantalla: el bot
+`ACTUALIZAR_PAGINA` decía «YA ESTÁ AL DÍA» — y era verdad **del disco**, no
+del motor.
+
+**La trampa, paso a paso:** el autodespliegue bajó el código un minuto antes,
+pero no alcanzó a reiniciar el motor. Cuando Yesid corrió `ACTUALIZAR_PAGINA`,
+el bot comparó el disco con GitHub, los vio iguales, dijo «al día» y **se
+despidió en el paso [2/5] — sin llegar nunca al paso [5/5], que es el que
+reinicia**. Quedó lo peor de los dos mundos: disco nuevo, motor viejo en la
+memoria, y los dos bots diciendo que todo estaba bien. Es pariente directo de
+lo que otro chat encontró el 15-09 («el diagnóstico decía al día con el motor
+sirviendo código viejo»).
+
+**El arreglo:** ahora, cuando el disco está al día, el bot hace la segunda
+pregunta que faltaba — se la hace **al propio motor**. La página tiene una
+dirección (`/sistema/version`) donde el motor confiesa cuántos segundos lleva
+corriendo su proceso, y git sabe hace cuánto se movió el código en el disco.
+Si el proceso es **más viejo** que el código, está sirviendo la versión
+anterior desde la memoria: el bot lo dice, lo deja en el registro y **lo
+reinicia ahí mismo**. Y si el motor ni contesta, también lo reinicia — antes
+decía «al día» incluso con la página caída.
+
+**Para el que lea esto en el futuro:** si un arreglo «no llega» a la página
+aunque GitHub diga mezclado, la pregunta no es qué hay en el disco sino qué
+está **corriendo**. Se responde en un clic: `iaglosassinac.help/sistema/version`
+— si `proceso_lleva_segundos` es más viejo que el último cambio, falta el
+reinicio, y correr `ACTUALIZAR_PAGINA.cmd` (ya con este arreglo) lo hace solo.
+
+---
+
+### El oficio de devolución que no abría el PDF (16-09)
+
+Yesid, con la pantalla de **Pre-auditoría → Oficios de devolución**: al pedir el
+PDF del oficio **DEV-PRE-AUD-0178-2026** (12 facturas, $52.435.894) salía un
+aviso que decía **«No se pudo descargar»** y nada más. Los demás oficios abrían
+bien — y ese dato fue el que resolvió el caso: si fuera el servidor o la
+sesión, fallarían todos. Era algo de **esas** facturas.
+
+**Qué pasaba.** Son dos cosas distintas, las dos encontradas y las dos
+arregladas:
+
+1. **Una observación muy larga tumbaba el oficio entero.** Pasando unas **1.800
+   letras** en la observación de una factura, ese renglón queda más alto que la
+   hoja y el documento no se puede armar. Ahora el texto se recorta a 1.200
+   letras y **el oficio dice que lo recortó**, con cuántas letras faltan: un
+   papel que se entrega no puede esconder que le falta texto. La observación
+   completa sigue entera en el sistema.
+2. **Un nombre con símbolos raros hacía lo mismo.** El PDF lee el texto como si
+   fueran etiquetas, así que una entidad llamada «IPS \<NUEVA\> SAS» —o un «&»
+   suelto en el número de factura o en el NIT— reventaba el documento. La
+   observación ya venía protegida; las demás casillas del cuadro no, y esas
+   vienen del archivo que manda la entidad.
+
+**Y lo que más molestaba: el aviso no decía nada.** Ahora cada caso se llama por
+su nombre y siempre queda el número del error:
+
+- sesión vencida → «cierre sesión y vuelva a entrar»;
+- el documento ya no está → «refresque la página (Ctrl+F5)»;
+- el motor no contestó a tiempo → «suele ser la conexión del servidor»;
+- falló armando el documento → sale **cuál oficio**, cuántas facturas y el
+  motivo técnico, para que mandar la pantalla al chat sirva de algo.
+
+**De paso:** si el archivo del logo queda a medias —cosa que ya pasó cuando el
+autodespliegue se cayó a mitad de la bajada—, el oficio **sale igual**, con el
+nombre escrito en vez del logo. Antes se caía el documento completo por un
+adorno.
+
+**45 pruebas nuevas** con el caso real: las 12 facturas, observaciones de ocho
+mil letras, los nombres con símbolos y el logo dañado.
 ### ADRES 31078: el paquete entero armado y entregado — 76 facturas, 152 folios (16-09, noche)
 
 Se terminó de armar el 31078 **completo**. Las 76 facturas del paquete quedaron
@@ -472,6 +977,62 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 17-09-2026 — Dispensario: cargado el GI-33-5486-2026, y el pagador cambió de argumento
+
+**Lo que llegó.** El export `GLOSAS_16_SEPTIEMBRE` traía 693 glosas: 665 de
+COOSALUD y **28 del Dispensario**, que son las que se trabajaron. En total 40
+objeciones por **$24.092.800**.
+
+**El cambio de fondo, que vale para todo lo que viene.** Hasta ahora la entidad
+discutía la tarifa contra el anexo del contrato. En este lote ya no: sus
+observaciones dicen «IPS SIN ACUERDO DE VOLUNTADES VIGENTE», «NO HAY CONTRATO
+VIGENTE NI ACUERDO DE TARIFAS» y «SE RECONOCE SOAT UVB». Y tienen de dónde
+agarrarse: la cláusula quinta del contrato 440-DIGSA/DMBUG-2025 fija el plazo de
+ejecución **hasta el 30 de julio de 2026**, y las 28 facturas de este lote son de
+**agosto**. El auditor confirmó que no hay prórroga.
+
+**Cómo se responde ahora.** El escrito **no menciona el contrato ni una sola
+vez**: escribir que venció es firmarle el argumento a la entidad. El eje es la
+contradicción del propio pagador — alega que no hay acuerdo de voluntades y, con
+esa misma mano, liquida el servicio a una tarifa que él escoge. Si no hay tarifa
+convenida, tampoco hay título para imponer una ni para descontar la diferencia. Y
+quien objeta carga con la motivación y el soporte. Sin una sola cifra, como quedó
+la regla del 07-09.
+
+**Las de insumos, que casi se quedan sin responder.** La entidad descuenta el 25%
+y el 30% del valor de dispositivos por no venir la factura de compra. La primera
+entrega las dejó esperando el documento y el auditor lo paró en seco: una glosa
+sin responder se pierde completa. Se redactaron todas con este argumento: la
+entidad no objeta el valor del dispositivo sino **una fracción de él**, y eso la
+delata — si el soporte fuera condición del reconocimiento, el reparo alcanzaría el
+ítem entero y no un porcentaje escogido por ella. En una de las facturas la propia
+objeción admite que el descuento es provisional y sujeto a conciliación.
+
+**Lo que se cargó.** **38 objeciones por $23.043.352 en 27 facturas**, en dos
+corridas de 7,5 y 6,1 minutos, con 26 pantallazos y el PDF de evidencias en
+`D:\USUARIO CARTERA\Documents\GI-33-5486-2026\`. Las dos de calidad de la
+HUS0000548749 salieron del cargue por la directriz y quedaron para ZULAY GONZALEZ.
+Novedad: **las seis devoluciones sí entraron por la grilla de glosas**, al
+contrario de lo que pasó con la HUS0000541223 el mes pasado; entre ellas la
+HUS0000548808 con sus cinco objeciones por $9.788.922.
+
+**El motor de glosas: 3 respuestas de 693.** El auditor subió el archivo a la
+aplicación y 690 glosas quedaron solo radicadas («pendiente de análisis y respuesta
+por el gestor asignado»). De las tres que sí redactó, ninguna se podía radicar: una
+escribía que el contrato «ya no está vigente» —el argumento del pagador—, dos
+defendían diciendo que el ítem se liquidó a SOAT cuando el anexo lo pacta como
+tarifa propia de la ESE, una citaba una cláusula que el contrato no tiene, las tres
+traían cifras y anunciaban ocho soportes que no se adjuntaron, y todas usaban el
+centro de costo 731101 como si fuera el CUPS. Queda anotado para quien trabaje el
+motor.
+
+**Una corrección del lote anterior.** En la entrada del 10-09 quedó escrito que el
+portal reclamaba «12 objeciones que no vinieron en el export». No era eso. La
+pantalla de la HUS0000551425 mostró que de sus tres objeciones solo quedó
+respondida una: las otras dos estaban redactadas en el Excel y **el robot no las
+guardó**. El aviso «cantidad de glosas pendientes por contestar» hay que leerlo
+literal, y la única forma de saber la verdad es abrir la grilla.
 
 ### 16-09-2026 — El escrito le confesaba a COOSALUD la glosa que le ponían
 
@@ -16647,6 +17208,71 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
+### COOSALUD GI-33-5487-2026 — lo que falta del paquete (17-09)
+- **Una sola factura: HUS0000547990, $182.930.** Es la única de las 665 sin
+  pantallazo de cierre. Vence el **06/10**. Lo más corto es contestarla a mano
+  en el portal (RE9901 con el texto de tarifas o autorización según el
+  concepto) y meter el pantallazo en `EVIDENCIAS VCO`: bajar el ZIP y armar el
+  consolidado completo por una factura de ese valor no se justifica.
+- El expediente ya está cuadrado: 664 pantallazos, 664 facturas, y los 42 que
+  eran de otros lotes apartados en `_NO SON DE ESTE LOTE`.
+
+### COOSALUD — las 36 de calidad del paquete anterior: revisar cuántas quedan (17-09)
+- La bitácora las cuenta como pendientes ($206.642.528), pero **al menos ocho
+  ya están cerradas** (se vieron sus pantallazos el 17-09). **Pedir el listado
+  de la carpeta `EVIDENCIAS CIERRE 38`** y cruzarlo para saber el número real.
+  Puede que ese frente esté casi cerrado y se esté arrastrando un pendiente que
+  ya no existe.
+- De las gruesas, las que NO aparecen cerradas son **HUS540907** y
+  **HUS545287**.
+
+### Dispensario del export del 16-09 — RESUELTO el 17-09: ninguna estaba repetida
+- Se cruzaron las **28 facturas** contra el Excel del GI-33-5462-2026 y contra el
+  lote del 04-sep: **cero coincidencias**. El robot lo confirmó al cargarlas —
+  ninguna salió como «ya contestada». Quedaron todas en el **GI-33-5486-2026**.
+- **HUS0000548749** salió del cargue por la directriz de calidad y está con
+  ZULAY GONZALEZ: dos objeciones por $1.049.448, vencen el 02/10.
+
+### Dispensario GI-33-5486-2026 — lo que falta del paquete (17-09)
+- **HUS0000548558 ($35.136): verificar que la respuesta quedó.** El robot
+  registró la objeción pero el portal devolvió un mensaje distinto al de éxito,
+  así que esa factura no tiene pantallazo. Se comprueba volviendo a correr el
+  robot sólo para ella: si dice «ya contestada → omito», quedó.
+- **Documentos que refuerzan lo ya respondido** (las respuestas están cargadas;
+  el papel se aporta en conciliación): factura de compra de los insumos de
+  **HUS0000548636** y **HUS0000548638**; informe de patología de los dos
+  especímenes de **HUS0000555368**; descripción quirúrgica de **HUS0000548808**.
+- **La resolución interna de tarifas del HUS vigente en agosto de 2026**: número
+  y fecha. Los escritos dicen que se facturó a la tarifa que la institución tiene
+  definida; con la resolución eso deja de ser una afirmación y pasa a ser prueba.
+  Sirve para este lote y para todos los que vengan mientras no haya contrato.
+
+### Dispensario GI-33-5462-2026 — quedó una factura a medio cargar (17-09)
+- **HUS0000551425**: de sus tres objeciones sólo quedó respondida la #2. Las #1 y
+  #3 ($118.050) estaban redactadas y el robot no las guardó. Se rematan
+  corriendo el robot sólo para esa factura, sin `--rehacer`.
+- Con la misma lupa hay que mirar **HUS0000549713, HUS0000549861, HUS0000551822 y
+  HUS0000551985**, que salieron con el mismo aviso del portal.
+
+### 📌 Costos tiene que entregar el tarifario de los insumos médico-quirúrgicos
+
+La Resolución 100 de 2026 y su Anexo 09 cubren **material de osteosíntesis**
+(códigos FMO). No cubren los insumos médico-quirúrgicos (códigos **FMQ**):
+grapadoras lineales, recargas, tijeras de ultrasonido, reservorios J-VAC.
+
+El Dispensario está objetando el 30 % de esos insumos por «sobrecosto sin
+lista de precios», y el numeral **2.8.8** del Anexo Técnico No. 1 de la
+Resolución 1885 de 2024 **sí hace exigible la lista de precios** cuando la
+tecnología no está en el listado anexo al acuerdo de voluntades. O sea: acá la
+entidad tiene un punto, y no se le puede contestar con el anexo de
+osteosíntesis.
+
+**Qué hay que pedirle a Costos:** el acto administrativo que fija el precio de
+venta de los insumos médico-quirúrgicos, con su anexo. Cuando llegue, se carga
+igual que el de osteosíntesis y el motor lo usa solo. Sin él, esos renglones
+se radican con un hueco marcado — cuatro en el lote del 16-09, **$2.273.725**.
+
+
 ### ⛔ NO RADICAR TODAVÍA dos lotes de respuestas
 
 Dos lotes que ya salieron del motor **no se pueden subir al portal** hasta que se
@@ -17976,7 +18602,121 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   de una descripción quedaron marcados **REQUIERE VALIDACIÓN** en el maestro:
   son para que el área los mire, no se unieron por parecido.
 
-## 4) PARA MAÑANA
+## 4) LO QUE SIGUE
+
+> Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
+> **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
+> semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Dispensario: volver a analizar las cuatro facturas del 17-09.** Los catorce
+dictámenes de 548636, 548638, 548808 y 555368 salieron con el código roto
+(«TA2301H»), sin entidad y sin la Resolución 100. Con los tres arreglos en
+producción, se vuelven a correr y salen bien. **No radicar los viejos.**
+
+**Reparar 55 renglones del anexo DEROGADO (Res. 194).** Ocho traen la cabecera
+del PDF metida dentro de la descripción y 47 están vacías. El anexo VIGENTE
+(Res. 100) está limpio, así que esto sólo pesa para servicios anteriores al 7
+de marzo de 2026 — y ahí el motor hoy se abstiene de escribir el párrafo antes
+que radicar un texto ilegible. Para arreglarlo hace falta **el PDF de la
+Resolución 194 de 2025**: sin él, reconstruir el texto sería inventarlo.
+
+**COOSALUD — cerrar el GI-33-5487-2026.** Falta una sola factura
+(HUS0000547990, $182.930): a mano en el portal y el paquete queda en 665/665.
+
+**Limpiar el pendiente de las 36 de calidad.** Pasar al chat el listado de
+`EVIDENCIAS CIERRE 38` para cruzarlo. Se está arrastrando un pendiente de
+$206.642.528 que probablemente ya es mucho menor.
+
+**Dispensario del 16-09.** Correr el comando que confirma cuáles de las 17
+dudosas ya están en el GI-33-5462-2026, y ponerle GI a las 11 que sí son
+nuevas ($15.438.224).
+
+
+### Las 690 glosas sin contestar — PRIMERO reparar el texto, después lanzar
+
+**Paso 0, sin el cual lo demás no sirve.** Menú → **Importar recepción** y
+subir **el mismo archivo del DGH** que ya se subió, con sus dos hojas. No
+duplica ni pisa lo contestado: los renglones entran como duplicados exactos.
+Eso devuelve el texto de la objeción, que es lo que la IA necesita para poder
+responder. Sin ese paso, el rescate las salta todas.
+
+**Paso 1, el piloto.** En la página del motor (ya logueado), F12 → Consola:
+
+```js
+(async () => {
+  const t = localStorage.getItem('hus_token');
+  const r = await fetch('/admin/pre-analisis?limite=3', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + t }
+  });
+  console.log(r.status, await r.text());
+})();
+```
+
+Tiene que decir `procesadas: 3`. Si dice `saltadas`, lea el campo `que_hacer`
+que viene en la misma respuesta: ahí está el motivo y la salida.
+
+**Paso 2, el resto.** Igual pero con `limite=200`, repitiendo hasta que
+conteste `"no hay glosas pendientes"`. **Mientras corre, no reinicie el motor
+ni corra el autodespliegue.**
+
+**Ojo con PowerShell:** desde la consola del navegador funciona; con
+`Invoke-RestMethod` la autenticación falla por cómo manda la contraseña. Use
+el navegador.
+
+### Detalle del rescate (lo que decía antes de este arreglo)
+
+El arreglo del 17-09 hace que el motor **pueda** verlas; no las contesta solo
+de golpe. El pre-análisis de las 6 de la mañana toma **20 por día**, y a ese
+paso 690 glosas tardan más de un mes — cuando las primeras vencen el 29 de
+septiembre.
+
+**Se lanza así**, en el PC del motor, con la sesión normal (sin «ejecutar como
+administrador»). Pide la contraseña del motor y no la guarda en ningún lado:
+
+```powershell
+$u = Read-Host "Correo del motor"
+$p = Read-Host "Contrasena" -AsSecureString
+$c = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+       [Runtime.InteropServices.Marshal]::SecureStringToBSTR($p))
+$t = (Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8080/token" `
+        -Body @{username=$u; password=$c}).access_token
+Invoke-RestMethod -Method Post -TimeoutSec 5400 `
+  -Uri "http://127.0.0.1:8080/admin/pre-analisis?limite=200" `
+  -Headers @{Authorization="Bearer $t"} | ConvertTo-Json -Depth 4
+```
+
+**De a 200 y repitiendo**, no 690 de una: así, si el motor se reinicia en el
+medio, sólo se pierde lo de esa tanda. Lo que ya quedó contestado **sale solo
+de la lista**, así que la corrida siguiente sigue por donde iba — eso es lo
+que se arregló. Cuando devuelva `"no hay glosas pendientes"`, terminó.
+
+**Mientras corre, no reinicie el motor** ni corra el autodespliegue.
+
+**Decisión del área:** si quiere que el rescate diario se coma más de 20 al
+día, se cambia en una línea — pero eso multiplica el gasto de IA por día. Es
+plata y es una decisión de Cartera, no del código.
+
+
+### El lote del Dispensario del 16-09 — antes de subirlo al portal
+1. **Cuatro renglones están listos** ($2.227.050): FMO01718, FMO01720,
+   FMO00487 y FMO01702. El precio facturado es, al peso, el del Anexo 09.
+2. **Uno hay que confirmar** ($1.342.375): el renglón 814712 de la factura
+   HUS0000548636 llegó rotulado como «SUTURA DE MENISCO … POR ARTROSCOPIA»
+   pero su valor, $5.369.500, es el de las *suturas meniscales* del anexo —
+   y sólo el de ésas, en las 29 páginas. **Mirar la descripción quirúrgica**:
+   si lo facturado fue el insumo, se radica; si fue el procedimiento, la
+   respuesta es otra.
+3. **Cuatro esperan a Costos** ($2.273.725): los FMQ. Ver el PENDIENTE de
+   arriba.
+4. **Dos salen del lote** ($381.928): el estudio de patología 898201 de la
+   factura HUS0000555368, glosado porque no aparece interpretado en la
+   evolución. Se contesta con el informe del estudio y señalando la evolución
+   donde se interpretó. **Ojo:** viene facturado dos veces en la misma
+   factura — si de verdad fueron dos estudios, el informe tiene que
+   mostrarlo.
+5. **Preguntar al Dispensario por la grapadora FMQ5118**: dicen que objetan el
+   30 % y $494.155 no es el 30 % de ningún valor entero.
+
 
 ### Trámite del RADICADO 31078 — lo primero
 1. **Abrir `31078_RECEPCION_TRAMITE.xlsx`** y mirar las columnas **AI a AL**:

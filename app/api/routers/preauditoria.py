@@ -35,6 +35,7 @@ from app.api.deps import (
     get_usuario_actual,
 )
 from app.core.tz import TZ_BOGOTA, a_utc
+from app.core.logging_utils import logger
 from app.database import get_db
 from app.models.db import (
     ROL_COORDINADOR,
@@ -1316,14 +1317,27 @@ def descargar_pdf_oficio_devolucion(
         }
         for e in eventos
     ]
-    pdf = generar_pdf_oficio_devolucion(
-        consecutivo=dev.consecutivo,
-        fecha_generado=fecha_local.astimezone(TZ_BOGOTA) if fecha_local else None,
-        numero_radicado=recepcion.numero_radicado if recepcion else "",
-        facturas=filas_pdf,
-        generado_por=dev.generado_por or "",
-        fecha_recibido=recibido_local.astimezone(TZ_BOGOTA) if recibido_local else None,
-    )
+    try:
+        pdf = generar_pdf_oficio_devolucion(
+            consecutivo=dev.consecutivo,
+            fecha_generado=fecha_local.astimezone(TZ_BOGOTA) if fecha_local else None,
+            numero_radicado=recepcion.numero_radicado if recepcion else "",
+            facturas=filas_pdf,
+            generado_por=dev.generado_por or "",
+            fecha_recibido=recibido_local.astimezone(TZ_BOGOTA) if recibido_local else None,
+        )
+    except Exception as e:  # noqa: BLE001 - el motivo va al log y a la pantalla
+        # 16-09-2026. Cuando algo salía mal armando el PDF, el servidor
+        # contestaba con un error pelado —sin texto— y la pantalla solo podía
+        # decir «No se pudo descargar». El auditor quedaba sin saber si era el
+        # oficio, su sesión o el servidor, y sin nada que mandarle al chat.
+        logger.exception("Fallo armando el PDF del oficio de devolución %s", dev.consecutivo)
+        raise HTTPException(
+            500,
+            f"No se pudo armar el PDF del oficio {dev.consecutivo} "
+            f"({len(filas_pdf)} factura(s)). Motivo técnico: {type(e).__name__}: {e}. "
+            "Mándele esta pantalla al chat y se revisa.",
+        ) from e
     return StreamingResponse(
         BytesIO(pdf),
         media_type="application/pdf",

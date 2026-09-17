@@ -3982,9 +3982,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="maos-fila">
             <input id="maos-q" placeholder="Código FMO o descripción: tornillo cortical 3.5"
                    onkeydown="if(event.key==='Enter') maosBuscar()">
+            <input id="maos-fecha" type="date" title="Fecha del servicio o de la factura"
+                   style="flex:0 0 auto;min-width:150px" onchange="maosBuscar()">
             <button class="btn btn-primary btn-sm" onclick="maosBuscar()">Buscar</button>
           </div>
-          <small class="maos-nota">Anexo 09 de la Resolución 194 de 2025 · 1.216 códigos con su precio.</small>
+          <small class="maos-nota" id="maos-nota">Anexo 09 de la resolución vigente. La fecha decide cuál: la Resolución 100 de 2026 derogó a la 194 de 2025 el 6 de marzo.</small>
           <div id="maos-resultado"></div>
         </div>
         <div class="malla-cards" id="malla-cards"></div>
@@ -11624,6 +11626,11 @@ function cargarConceptoDeFactura(keyOrId){
     g = conceptos.find(function(x){ return x.id === keyOrId; });
   }
   if(!g) return;
+  // 17-09-2026 — QUIÉN ES ESTE RENGLÓN. Viaja al servidor para que el
+  // anti-duplicado no lo confunda con otro de la misma factura que comparta
+  // código de glosa y CUPS. Se fija acá —el único sitio que lo sabe— y se
+  // limpia en nuevaGlosa(), para que una glosa suelta no herede el último.
+  window._conceptoEnCurso = (g.concepto_id != null ? g.concepto_id : null);
   // Guardar el modo y el valor parcial del concepto actual para que
   // analizar() los envie al backend
   var modoKey = (typeof keyOrId === 'string') ? keyOrId : null;
@@ -11668,14 +11675,63 @@ function cargarConceptoDeFactura(keyOrId){
     editor.value = textoFinal;
   }
   // Auto-seleccionar la EPS si la conocemos
-  if(g.eps){
-    var sel = document.getElementById('eps-sel');
-    if(sel){
-      for(var i=0;i<sel.options.length;i++){
-        if(sel.options[i].value === g.eps){ sel.selectedIndex = i; break; }
+  seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
+}
+
+// ─── LA ENTIDAD DEL CONCEPTO, PUESTA EN EL DESPLEGABLE ──────────────
+// 17-09-2026. Cuatro facturas del Dispensario analizadas y los catorce
+// dictámenes salieron con «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA» y «SIN
+// CONTRATO PACTADO»: el desplegable se quedó en «OTRA / SIN DEFINIR» aunque
+// la propia caja de conceptos, dos centímetros más arriba, decía «Entidad:
+// DISPENSARIO MEDICO BUCARAMANGA».
+//
+// Por qué: esto comparaba con `===` contra el valor de la opción. La glosa
+// trae el PLAN («DIRECCION DE SANIDAD EJERCITO - DISPENSARIO MEDICO
+// BUCARAMANGA») y el desplegable trae el nombre con el que está FIRMADO el
+// contrato («DISPENSARIO MEDICO») —así lo resuelve a propósito
+// `eps_seleccionables`, ver contratos.py—. Dos nombres de la misma entidad
+// que no son la misma cadena: el `===` nunca acertó.
+//
+// Regla 6 del repo, la de los cruces: si varias opciones empatan y el nombre
+// no desempata, NO SE ADIVINA. Acá se elige sólo cuando queda una sola
+// candidata, y jamás se pisa lo que el auditor ya escogió.
+function seleccionarEntidadEnDesplegable(planEps, nombreCorto){
+  var sel = document.getElementById('eps-sel');
+  if(!sel || !sel.options || !sel.options.length) return '';
+  var GENERICA = 'OTRA / SIN DEFINIR';
+  // Lo que el auditor ya eligió manda: no se toca.
+  if(sel.value && sel.value !== GENERICA) return sel.value;
+  var norm = function(s){ return String(s||'').toUpperCase().replace(/\s+/g,' ').trim(); };
+  var nombres = [norm(planEps), norm(nombreCorto)].filter(function(n){ return n && n !== GENERICA; });
+  if(!nombres.length) return '';
+  var poner = function(valor){
+    for(var i=0;i<sel.options.length;i++){
+      if(sel.options[i].value === valor){ sel.selectedIndex = i; return valor; }
+    }
+    return '';
+  };
+  // 1) El nombre tal cual, que es el caso normal.
+  for(var n=0;n<nombres.length;n++){
+    for(var i=0;i<sel.options.length;i++){
+      if(norm(sel.options[i].value) === nombres[n]){ return poner(sel.options[i].value); }
+    }
+  }
+  // 2) La misma entidad escrita de otra manera: una contiene a la otra.
+  //    Sólo si queda UNA candidata. El límite de 5 letras evita que una
+  //    sigla corta se enganche dentro de cualquier razón social.
+  var candidatas = [];
+  for(var i=0;i<sel.options.length;i++){
+    var op = norm(sel.options[i].value);
+    if(!op || op === GENERICA || op.length < 5) continue;
+    for(var n=0;n<nombres.length;n++){
+      if(op.indexOf(nombres[n]) >= 0 || nombres[n].indexOf(op) >= 0){
+        if(candidatas.indexOf(sel.options[i].value) < 0) candidatas.push(sel.options[i].value);
+        break;
       }
     }
   }
+  if(candidatas.length === 1) return poner(candidatas[0]);
+  return '';
 }
 
 function responderTodosLosConceptos(){
@@ -17564,6 +17620,12 @@ async function analizar(modoOverride){
   var _traceId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
     : ('t-' + Date.now() + '-' + Math.floor(Math.random()*1e6));
   fd.append('trace_id', _traceId);
+  // 17-09-2026 — QUIÉN ES ESTE RENGLÓN. Sin esto, el anti-duplicado del
+  // servidor junta en una sola fila los renglones que comparten factura,
+  // código de glosa y CUPS — y en una factura eso pasa de verdad: la
+  // HUS0000549506 trae CUATRO bolsas de dextrosa 1982214-2 de $5.100, en
+  // servicios distintos. Se colapsaron en una y el lote entregó 17 de 22.
+  if(window._conceptoEnCurso != null) fd.append('concepto_id', String(window._conceptoEnCurso));
   var _narr = (typeof iniciarNarracion === 'function') ? iniciarNarracion(_traceId) : null;
   fd.append('eps',eps);
   fd.append('etapa',document.getElementById('etapa-v').value);
@@ -17717,11 +17779,41 @@ function renderAccionIA(d){
     if(aceptar > 0) detalle += '<div><b style="color:#d97706">A aceptar:</b> ' + fmt(aceptar) + '</div>';
     detalle += '</div>';
   }
+  // 17-09-2026 — UN BOTON QUE REGALA PLATA SOBRE UNA CUENTA QUE NO CUADRA.
+  //
+  // Factura HUS0000549506, concepto 20 (fluoroscopia 873501). El cruce contra
+  // el contrato salio asi: facturado $330.300, pactado $76.200, objetado por
+  // la entidad $109.800. La diferencia facturado-pactado ($254.100) EXCEDE lo
+  // que la entidad objeto, y por eso el propio cruce concluyo «Revisar
+  // manualmente: revisar si hay mas CUPS involucrados o si la tarifa cargada
+  // es la correcta», devolviendo aceptar = 0.
+  //
+  // Y al lado, la IA recomendaba ACEPTAR 100% con un boton de un solo clic
+  // por $109.800. Dos recomendadores que se contradicen, y el que tiene los
+  // numeros del contrato en la mano es el que dice «no se». El de la corazonada
+  // es el que trae el boton.
+  //
+  // Cuando el cruce contra el contrato dice REVISAR, la recomendacion de la IA
+  // se muestra —es informacion— pero SIN boton: esa plata se decide mirando el
+  // contrato, no de un clic.
+  var cruceDudoso = false;
+  try{
+    var recCruce = d.evidencia_tarifa && d.evidencia_tarifa.recomendacion;
+    cruceDudoso = !!(recCruce && String(recCruce.accion||'').toUpperCase() === 'REVISAR');
+  }catch(e){ cruceDudoso = false; }
   var btnAplicar = '';
-  if(aceptar > 0){
+  if(aceptar > 0 && !cruceDudoso){
     btnAplicar = '<button onclick="aplicarRecomendacionIA(' + aceptar + ',\'' + accion + '\')" ' +
       'class="btn btn-primary" style="margin-top:.8rem;background:' + meta.border + '">' +
       'Aplicar recomendación (' + fmt(aceptar) + ')</button>';
+  } else if(aceptar > 0 && cruceDudoso){
+    btnAplicar = '<div style="margin-top:.8rem;padding:.6rem .8rem;border-radius:8px;'
+      + 'background:#fff7ed;border:1px solid #fb923c;font-size:.85rem;color:#7c2d12">'
+      + '<b>Sin botón a propósito.</b> El cruce contra el contrato no cuadra '
+      + '—la diferencia con lo pactado no coincide con lo que la entidad objetó—, '
+      + 'así que esta cifra no se aplica de un clic. Mire el recuadro del contrato '
+      + 'de arriba y confirme la tarifa antes de aceptar ' + fmt(aceptar) + '.'
+      + '</div>';
   }
   return (
     '<div class="card-premium" style="margin-top:1rem;padding:1rem 1.3rem;background:' + meta.bg +
@@ -19588,6 +19680,8 @@ async function guardarComoPlantillaGoldInline(){
 }
 
 function nuevaGlosa(){
+  // Una glosa nueva no hereda el renglón de la anterior.
+  window._conceptoEnCurso = null;
   document.getElementById('f-glosa').value='';
   document.getElementById('f-valacp').value='0';
   document.getElementById('f-factura').value='';
@@ -24259,14 +24353,27 @@ function vencClase(u){
 // La EPS objeta el valor diciendo que "no está pactado". La respuesta está en
 // un PDF de 18 páginas y 1.216 códigos que había que revisar a ojo.
 
+// La fecha del servicio manda sobre la de hoy: la Resolución 100 de 2026
+// derogó el anexo de la 194 de 2025, y una factura de enero se defiende con
+// el precio que regía ese día. Sin fecha se responde con el acto en firme.
+function maosFecha(){
+  var el = document.getElementById('maos-fecha');
+  var v = (el && el.value || '').trim();
+  return v ? '&fecha=' + encodeURIComponent(v) : '';
+}
+
 async function maosBuscar(){
   var q = (document.getElementById('maos-q') || {}).value || '';
   var cont = document.getElementById('maos-resultado');
   if(!q.trim()){ cont.innerHTML=''; return; }
   cont.innerHTML = '<div class="maos-cargando">Buscando…</div>';
   try{
-    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q.trim()), {headers: authH()});
+    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q.trim()) + maosFecha(), {headers: authH()});
     var d = await r.json();
+    var nota = document.getElementById('maos-nota');
+    if(nota && d.resolucion){
+      nota.textContent = 'Anexo 09 de la ' + d.resolucion + ' — la que rige la fecha consultada.';
+    }
     if(!d.encontrado){
       cont.innerHTML = '<div class="maos-nada">' + escHtml(d.mensaje || 'Sin resultados.') + '</div>';
       return;
@@ -24281,6 +24388,8 @@ async function maosBuscar(){
         + '</tr>';
     });
     cont.innerHTML = h + '</tbody></table><div id="maos-defensa"></div>';
+    var av = (d.resultados[0] || {}).advertencia;
+    if(av) cont.innerHTML += '<div class="maos-nada">⚠ ' + escHtml(av) + '</div>';
     if(d.defensa) maosPintarDefensa(d.defensa);
   }catch(e){
     cont.innerHTML = '<div class="maos-nada">No se pudo consultar: ' + escHtml(e.message) + '</div>';
@@ -24289,7 +24398,7 @@ async function maosBuscar(){
 
 async function maosDefensa(codigo){
   try{
-    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo), {headers: authH()});
+    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo) + '?' + maosFecha().replace(/^&/,''), {headers: authH()});
     var d = await r.json();
     if(!r.ok){ toast('No disponible', d.detail || '', 'warning'); return; }
     maosPintarDefensa(d.defensa);
