@@ -10,6 +10,145 @@
 
 ---
 
+### «Al día» no era al día: el motor servía código viejo desde la memoria (16-09, tarde)
+
+El arreglo del PDF de los oficios entró a producción a las 4:20 p.m., Yesid
+actualizó… y el error siguió saliendo **genérico**, cuando el arreglo lo hace
+salir con nombre propio. La pista estaba en su propia pantalla: el bot
+`ACTUALIZAR_PAGINA` decía «YA ESTÁ AL DÍA» — y era verdad **del disco**, no
+del motor.
+
+**La trampa, paso a paso:** el autodespliegue bajó el código un minuto antes,
+pero no alcanzó a reiniciar el motor. Cuando Yesid corrió `ACTUALIZAR_PAGINA`,
+el bot comparó el disco con GitHub, los vio iguales, dijo «al día» y **se
+despidió en el paso [2/5] — sin llegar nunca al paso [5/5], que es el que
+reinicia**. Quedó lo peor de los dos mundos: disco nuevo, motor viejo en la
+memoria, y los dos bots diciendo que todo estaba bien. Es pariente directo de
+lo que otro chat encontró el 15-09 («el diagnóstico decía al día con el motor
+sirviendo código viejo»).
+
+**El arreglo:** ahora, cuando el disco está al día, el bot hace la segunda
+pregunta que faltaba — se la hace **al propio motor**. La página tiene una
+dirección (`/sistema/version`) donde el motor confiesa cuántos segundos lleva
+corriendo su proceso, y git sabe hace cuánto se movió el código en el disco.
+Si el proceso es **más viejo** que el código, está sirviendo la versión
+anterior desde la memoria: el bot lo dice, lo deja en el registro y **lo
+reinicia ahí mismo**. Y si el motor ni contesta, también lo reinicia — antes
+decía «al día» incluso con la página caída.
+
+**Para el que lea esto en el futuro:** si un arreglo «no llega» a la página
+aunque GitHub diga mezclado, la pregunta no es qué hay en el disco sino qué
+está **corriendo**. Se responde en un clic: `iaglosassinac.help/sistema/version`
+— si `proceso_lleva_segundos` es más viejo que el último cambio, falta el
+reinicio, y correr `ACTUALIZAR_PAGINA.cmd` (ya con este arreglo) lo hace solo.
+
+---
+
+### El oficio de devolución que no abría el PDF (16-09)
+
+Yesid, con la pantalla de **Pre-auditoría → Oficios de devolución**: al pedir el
+PDF del oficio **DEV-PRE-AUD-0178-2026** (12 facturas, $52.435.894) salía un
+aviso que decía **«No se pudo descargar»** y nada más. Los demás oficios abrían
+bien — y ese dato fue el que resolvió el caso: si fuera el servidor o la
+sesión, fallarían todos. Era algo de **esas** facturas.
+
+**Qué pasaba.** Son dos cosas distintas, las dos encontradas y las dos
+arregladas:
+
+1. **Una observación muy larga tumbaba el oficio entero.** Pasando unas **1.800
+   letras** en la observación de una factura, ese renglón queda más alto que la
+   hoja y el documento no se puede armar. Ahora el texto se recorta a 1.200
+   letras y **el oficio dice que lo recortó**, con cuántas letras faltan: un
+   papel que se entrega no puede esconder que le falta texto. La observación
+   completa sigue entera en el sistema.
+2. **Un nombre con símbolos raros hacía lo mismo.** El PDF lee el texto como si
+   fueran etiquetas, así que una entidad llamada «IPS \<NUEVA\> SAS» —o un «&»
+   suelto en el número de factura o en el NIT— reventaba el documento. La
+   observación ya venía protegida; las demás casillas del cuadro no, y esas
+   vienen del archivo que manda la entidad.
+
+**Y lo que más molestaba: el aviso no decía nada.** Ahora cada caso se llama por
+su nombre y siempre queda el número del error:
+
+- sesión vencida → «cierre sesión y vuelva a entrar»;
+- el documento ya no está → «refresque la página (Ctrl+F5)»;
+- el motor no contestó a tiempo → «suele ser la conexión del servidor»;
+- falló armando el documento → sale **cuál oficio**, cuántas facturas y el
+  motivo técnico, para que mandar la pantalla al chat sirva de algo.
+
+**De paso:** si el archivo del logo queda a medias —cosa que ya pasó cuando el
+autodespliegue se cayó a mitad de la bajada—, el oficio **sale igual**, con el
+nombre escrito en vez del logo. Antes se caía el documento completo por un
+adorno.
+
+**45 pruebas nuevas** con el caso real: las 12 facturas, observaciones de ocho
+mil letras, los nombres con símbolos y el logo dañado.
+### ADRES 31078: el paquete entero armado y entregado — 76 facturas, 152 folios (16-09, noche)
+
+Se terminó de armar el 31078 **completo**. Las 76 facturas del paquete quedaron
+con sus dos folios, y todos están ya en la carpeta de entrega.
+
+| De dónde | Facturas | Páginas EPICRIS | Páginas FACTURA |
+|---|---:|---:|---:|
+| CAROLINA | 25 | 759 | 320 |
+| OSCAR | 23 | 316 | 233 |
+| Sin soportes recogidos | 28 | 94 | 257 |
+| **Total** | **76** | **1.169** | **810** |
+
+El folio de la factura quedó en el orden que pidió el área: **1 factura ·
+2 detallado (ya sin lo que se aceptó) · 3 representación gráfica · 4 nota
+crédito**. La representación gráfica **ya viene dentro** del PDF del XML, así
+que el bot no le pega otra encima: parte ese PDF y mete el detallado en la
+mitad.
+
+**Dónde quedó todo.** Los 152 folios están en
+`…\5.PAQUETE 31078-RAD.JULIO 23\5.FACTURAS - XML\XML`, que es la carpeta de
+entrega: **76 `_EPICRIS.pdf` y 76 `_FACTURA.pdf`**. Como el folio de la factura
+se llama igual que la factura original, las 76 facturas originales se guardaron
+antes en la carpeta hermana
+`5.FACTURAS - XML\FACTURAS ORIGINALES ANTES DEL FOLIO 16092026`. Nada se
+perdió y nada se movió de las carpetas de origen: el bot copia.
+
+**La lección del día: no dar una factura por perdida por no tener carpeta de
+soportes.** A media tarde 28 facturas ($50,7 millones) estaban apuntadas aquí
+como «hay que recoger soportes o radicar solo la respuesta», porque no tenían
+carpeta bajo `SOPORTES\TECNICOS` —LEIDY, LAURA y ZULAY no habían subido nada—.
+El auditor insistió en que en el paquete estaba todo, y tenía razón: una
+búsqueda por número en todo el árbol mostró que las 28 tenían **factura**
+(carpeta del XML), **detallado ajustado**, **respuesta a glosa**
+(`SOPORTES\RTA_ADRES_16092026`) y **nota crédito** 17 de ellas. Bastó con
+crearles 28 carpetas vacías en `SOPORTES\TECNICOS\SIN SOPORTES RECOGIDOS` y
+correr el mismo bot: los 56 folios salieron completos. **Antes de pedirle
+soportes a un gestor, hay que mirar qué insumos ya están en el paquete.**
+
+Lo que esas 28 no tienen es historia clínica: su folio clínico lleva la
+carátula y la respuesta a glosa, nada más. Eso queda dicho para que el área
+sepa qué está radicando.
+
+**Faltan 19 notas crédito.** No es un error: todavía no las han sacado. Cuando
+lleguen se vuelve a correr el mismo comando y entran solas de cuartas, sin
+dañar lo ya armado.
+
+- CAROLINA (3): HUS410924, HUS411949, HUS413544.
+- OSCAR (5): HUS406687, HUS408280, HUS410359, HUS411737, HUS412949.
+- Sin soportes (11): HUS405882, HUS406915, HUS407662, HUS411008, HUS411717,
+  HUS411866, HUS411886, HUS412314, HUS412958, HUS412985, HUS413616.
+
+**Las 5 que no se armaron** (para llegar a las 81 del trámite): HUS412986,
+HUS411859, HUS413289, HUS413604 y HUS410260. A esas **no les llegó la factura
+en el paquete** —no están en la carpeta del XML— y tampoco tienen detallado.
+No hay con qué armarles folio; el área tiene que reclamarlas.
+
+**Un candado nuevo en el bot.** El área entrega el paquete dejando los folios
+armados en la misma carpeta del XML, encima de la factura original — y el folio
+**se llama igual** que la factura. Sin nada que los distinga, en la corrida
+siguiente el bot se llevaría el folio creyendo que es la factura y quedaría un
+folio DENTRO de otro, con la carátula vieja en la mitad, y así subiría al ADRES.
+Ahora lo distingue por la firma que él mismo le deja adentro a lo que escribe:
+si el PDF es suyo, no lo copia y avisa «es un folio, no la factura original».
+
+---
+
 ### ADRES 31078: los folios de soportes de CAROLINA, armados (16-09, tarde)
 
 Después de cuadrar los detallados, se siguió con **unir los soportes y ponerles

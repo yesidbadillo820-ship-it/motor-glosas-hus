@@ -82,13 +82,34 @@ if errorlevel 1 (
 
 for /f %%a in ('git rev-parse HEAD') do set "LOCAL=%%a"
 for /f %%a in ('git rev-parse origin/motor-glosas') do set "REMOTO=%%a"
-if "%LOCAL%"=="%REMOTO%" (
-  echo.
-  echo  [OK] La pagina YA ESTA AL DIA: no hay nada nuevo que bajar.
-  echo       Si aun ve la pantalla vieja, es el navegador: Ctrl + F5.
-  goto :final
-)
+if not "%LOCAL%"=="%REMOTO%" goto :hay_cambios
 
+REM  16-09-2026. LA TRAMPA QUE SE LLEVO A YESID: el autodespliegue bajo el
+REM  codigo un minuto antes SIN alcanzar a reiniciar el motor, este bot
+REM  encontro el disco al dia y se despedia AQUI MISMO, sin pasar nunca por
+REM  el paso [5/5] que reinicia. Resultado: disco nuevo, motor viejo en la
+REM  memoria, y los dos bots diciendo "al dia" mientras la pagina servia el
+REM  codigo anterior. Ahora se le pregunta al propio motor: /version dice
+REM  cuantos segundos lleva corriendo el proceso, y el reflog de git dice
+REM  hace cuanto se movio el codigo en el disco. Si el proceso es MAS VIEJO
+REM  que el codigo (con 30 segundos de margen), esta sirviendo la version
+REM  anterior y hay que reiniciarlo. Si el motor ni contesta, tambien: el
+REM  reinicio lo revive.
+echo.
+echo  [OK] El codigo en DISCO ya esta al dia. Falta lo segundo:
+echo       comprobar que el MOTOR este corriendo ese codigo y no uno viejo.
+powershell -NoProfile -Command "$ref = git -C '%REPO%' reflog -1 --date=unix; if($ref -notmatch 'HEAD@\{(\d+)\}'){ exit 0 }; $edadCodigo = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$Matches[1]; try { $v = Invoke-RestMethod -Uri 'http://127.0.0.1:8080/sistema/version' -TimeoutSec 5 } catch { exit 1 }; if($null -eq $v.proceso_lleva_segundos){ exit 0 }; if([double]$v.proceso_lleva_segundos -gt ($edadCodigo + 30)){ exit 1 }; exit 0"
+if errorlevel 1 (
+  echo  [!] El motor esta corriendo un codigo MAS VIEJO que el del disco
+  echo      ^(o no esta contestando^): se reinicia ya mismo.
+  echo [%date% %time%] motor con codigo viejo en memoria: reinicio desde ACTUALIZAR_PAGINA >> "%LOG%"
+  goto :reiniciar
+)
+echo  [OK] La pagina YA ESTA AL DIA y el motor esta corriendo esa version.
+echo       Si aun ve la pantalla vieja, es el navegador: Ctrl + F5.
+goto :final
+
+:hay_cambios
 echo.
 echo  [3/5] Cambios que van a entrar:
 git log --oneline HEAD..origin/motor-glosas
@@ -106,6 +127,7 @@ REM  psycopg2 es solo para PostgreSQL: aca la base es SQLite, se salta.
 findstr /v /i "psycopg2" "%REPO%\requirements.txt" > "%REPO%\data\requirements_local.txt"
 "%REPO%\venv\Scripts\python.exe" -m pip install -r "%REPO%\data\requirements_local.txt" -q
 
+:reiniciar
 echo  [5/5] Reiniciando el motor de la pagina ^(puerto 8080^)...
 REM  Se le pide que se cierre y solo si no hace caso en 8 segundos se
 REM  fuerza: asi lo que estuviera contestando alcanza a terminar.
