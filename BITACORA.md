@@ -733,6 +733,62 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 17-09-2026 — Dispensario: cargado el GI-33-5486-2026, y el pagador cambió de argumento
+
+**Lo que llegó.** El export `GLOSAS_16_SEPTIEMBRE` traía 693 glosas: 665 de
+COOSALUD y **28 del Dispensario**, que son las que se trabajaron. En total 40
+objeciones por **$24.092.800**.
+
+**El cambio de fondo, que vale para todo lo que viene.** Hasta ahora la entidad
+discutía la tarifa contra el anexo del contrato. En este lote ya no: sus
+observaciones dicen «IPS SIN ACUERDO DE VOLUNTADES VIGENTE», «NO HAY CONTRATO
+VIGENTE NI ACUERDO DE TARIFAS» y «SE RECONOCE SOAT UVB». Y tienen de dónde
+agarrarse: la cláusula quinta del contrato 440-DIGSA/DMBUG-2025 fija el plazo de
+ejecución **hasta el 30 de julio de 2026**, y las 28 facturas de este lote son de
+**agosto**. El auditor confirmó que no hay prórroga.
+
+**Cómo se responde ahora.** El escrito **no menciona el contrato ni una sola
+vez**: escribir que venció es firmarle el argumento a la entidad. El eje es la
+contradicción del propio pagador — alega que no hay acuerdo de voluntades y, con
+esa misma mano, liquida el servicio a una tarifa que él escoge. Si no hay tarifa
+convenida, tampoco hay título para imponer una ni para descontar la diferencia. Y
+quien objeta carga con la motivación y el soporte. Sin una sola cifra, como quedó
+la regla del 07-09.
+
+**Las de insumos, que casi se quedan sin responder.** La entidad descuenta el 25%
+y el 30% del valor de dispositivos por no venir la factura de compra. La primera
+entrega las dejó esperando el documento y el auditor lo paró en seco: una glosa
+sin responder se pierde completa. Se redactaron todas con este argumento: la
+entidad no objeta el valor del dispositivo sino **una fracción de él**, y eso la
+delata — si el soporte fuera condición del reconocimiento, el reparo alcanzaría el
+ítem entero y no un porcentaje escogido por ella. En una de las facturas la propia
+objeción admite que el descuento es provisional y sujeto a conciliación.
+
+**Lo que se cargó.** **38 objeciones por $23.043.352 en 27 facturas**, en dos
+corridas de 7,5 y 6,1 minutos, con 26 pantallazos y el PDF de evidencias en
+`D:\USUARIO CARTERA\Documents\GI-33-5486-2026\`. Las dos de calidad de la
+HUS0000548749 salieron del cargue por la directriz y quedaron para ZULAY GONZALEZ.
+Novedad: **las seis devoluciones sí entraron por la grilla de glosas**, al
+contrario de lo que pasó con la HUS0000541223 el mes pasado; entre ellas la
+HUS0000548808 con sus cinco objeciones por $9.788.922.
+
+**El motor de glosas: 3 respuestas de 693.** El auditor subió el archivo a la
+aplicación y 690 glosas quedaron solo radicadas («pendiente de análisis y respuesta
+por el gestor asignado»). De las tres que sí redactó, ninguna se podía radicar: una
+escribía que el contrato «ya no está vigente» —el argumento del pagador—, dos
+defendían diciendo que el ítem se liquidó a SOAT cuando el anexo lo pacta como
+tarifa propia de la ESE, una citaba una cláusula que el contrato no tiene, las tres
+traían cifras y anunciaban ocho soportes que no se adjuntaron, y todas usaban el
+centro de costo 731101 como si fuera el CUPS. Queda anotado para quien trabaje el
+motor.
+
+**Una corrección del lote anterior.** En la entrada del 10-09 quedó escrito que el
+portal reclamaba «12 objeciones que no vinieron en el export». No era eso. La
+pantalla de la HUS0000551425 mostró que de sus tres objeciones solo quedó
+respondida una: las otras dos estaban redactadas en el Excel y **el robot no las
+guardó**. El aviso «cantidad de glosas pendientes por contestar» hay que leerlo
+literal, y la única forma de saber la verdad es abrir la grilla.
+
 ### 16-09-2026 — El escrito le confesaba a COOSALUD la glosa que le ponían
 
 Día de evidencia real. El auditor entregó tres cosas: el cargue completo a DGH
@@ -16925,13 +16981,33 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 - De las gruesas, las que NO aparecen cerradas son **HUS540907** y
   **HUS545287**.
 
-### Dispensario del export del 16-09 — 28 facturas sin GI (17-09)
-- **Confirmar si 17 ya están en el GI-33-5462-2026.** Se recibieron el 08 y 09
-  de septiembre, antes del corte del export que produjo ese lote. El comando
-  para comprobarlo va en el ZIP entregado. Son $8.654.576.
-- **Las 11 nuevas ($15.438.224)** se pueden trabajar ya: recibidas el 10 y 11
-  de septiembre, no pueden estar repetidas.
-- **HUS0000548749** sale del cargue (calidad) y va para ZULAY GONZALEZ.
+### Dispensario del export del 16-09 — RESUELTO el 17-09: ninguna estaba repetida
+- Se cruzaron las **28 facturas** contra el Excel del GI-33-5462-2026 y contra el
+  lote del 04-sep: **cero coincidencias**. El robot lo confirmó al cargarlas —
+  ninguna salió como «ya contestada». Quedaron todas en el **GI-33-5486-2026**.
+- **HUS0000548749** salió del cargue por la directriz de calidad y está con
+  ZULAY GONZALEZ: dos objeciones por $1.049.448, vencen el 02/10.
+
+### Dispensario GI-33-5486-2026 — lo que falta del paquete (17-09)
+- **HUS0000548558 ($35.136): verificar que la respuesta quedó.** El robot
+  registró la objeción pero el portal devolvió un mensaje distinto al de éxito,
+  así que esa factura no tiene pantallazo. Se comprueba volviendo a correr el
+  robot sólo para ella: si dice «ya contestada → omito», quedó.
+- **Documentos que refuerzan lo ya respondido** (las respuestas están cargadas;
+  el papel se aporta en conciliación): factura de compra de los insumos de
+  **HUS0000548636** y **HUS0000548638**; informe de patología de los dos
+  especímenes de **HUS0000555368**; descripción quirúrgica de **HUS0000548808**.
+- **La resolución interna de tarifas del HUS vigente en agosto de 2026**: número
+  y fecha. Los escritos dicen que se facturó a la tarifa que la institución tiene
+  definida; con la resolución eso deja de ser una afirmación y pasa a ser prueba.
+  Sirve para este lote y para todos los que vengan mientras no haya contrato.
+
+### Dispensario GI-33-5462-2026 — quedó una factura a medio cargar (17-09)
+- **HUS0000551425**: de sus tres objeciones sólo quedó respondida la #2. Las #1 y
+  #3 ($118.050) estaban redactadas y el robot no las guardó. Se rematan
+  corriendo el robot sólo para esa factura, sin `--rehacer`.
+- Con la misma lupa hay que mirar **HUS0000549713, HUS0000549861, HUS0000551822 y
+  HUS0000551985**, que salieron con el mismo aviso del portal.
 
 ### 📌 Costos tiene que entregar el tarifario de los insumos médico-quirúrgicos
 
