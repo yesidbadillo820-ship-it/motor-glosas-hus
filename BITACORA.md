@@ -10,6 +10,60 @@
 
 ---
 
+### 690 glosas quedaron sin contestar y nada iba a volver por ellas (17-09, tarde)
+
+Yesid importó **693 glosas de recepción** al motor y exportó el resultado.
+Salieron así:
+
+| ESTADO IA | Glosas | Plata |
+|---|---|---|
+| RADICADA (sin respuesta) | **690** | **$137.608.356** |
+| RESPONDIDA | 3 | $238.937 |
+
+Las 690 traían la misma frase, palabra por palabra:
+
+> «Glosa importada desde recepción. Pendiente de análisis y respuesta por el
+> gestor asignado.»
+
+Noventa letras. Ni una respuesta. Once de esas glosas vencen el **29 de
+septiembre** y 504 el **6 de octubre**.
+
+**Lo que pasó, en dos pasos.** Al importar, el motor lanza la IA sobre las
+glosas nuevas. Ese lote corre **dentro del proceso del motor**, de a dos
+glosas por vez: 693 glosas son horas. Si el motor se reinicia en el medio —un
+autodespliegue basta— el lote muere y no queda rastro de por dónde iba.
+
+**Y el rescate no podía rescatar.** Para eso existe el pre-análisis de las 6
+de la mañana: busca glosas pendientes y las contesta. Buscaba las que tuvieran
+**el dictamen vacío**… y estas glosas **tienen** dictamen: tienen el letrero.
+Nunca entraban. Las únicas que necesitaban el rescate eran justamente las que
+el rescate no podía ver, y ahí se quedaban — no un día: para siempre, porque
+el lote de la importación sólo corre al importar.
+
+Es el mismo defecto de siempre en este motor, con otra cara: **un campo que
+dice que hay algo donde no hay nada**. Igual que «al día» con el motor
+sirviendo código viejo, igual que «está el soporte» cuando el soporte no
+prueba lo que la causal pide.
+
+**El arreglo.** El letrero dejó de estar escrito suelto dentro del importador:
+ahora tiene nombre (`dictamen_pendiente`) y hay una sola función que lo
+reconoce (`es_placeholder`). El pre-análisis lo busca a propósito, y **se puede
+correr las veces que haga falta**: lo que ya quedó contestado sale solo de la
+lista, así que si el motor se reinicia a mitad de camino, la siguiente corrida
+sigue por donde iba. Antes eso era imposible.
+
+**Qué trae el lote, para saber qué esperar:** 1.993 conceptos glosados, casi
+todos de COOSALUD.
+
+| Causal | Conceptos | Qué objetan |
+|---|---|---|
+| TA2901 | 1.622 | «MAYOR VALOR COBRADO EN SERVICIO» — es el cruce contra la tarifa pactada |
+| TA0701 | 186 | Mayor valor en medicamento |
+| AU0202 | 145 | La consulta no corresponde a la autorizada |
+| SO (varias) | 11 | Los once renglones del Dispensario de esta mañana |
+
+---
+
 ### El motor cotizaba con un tarifario derogado hacía seis meses (17-09)
 
 Llegaron once renglones glosados por el **Dispensario Médico de Bucaramanga**:
@@ -18109,6 +18163,40 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   son para que el área los mire, no se unieron por parecido.
 
 ## 4) PARA MAÑANA
+
+### Las 690 glosas sin contestar — hay que lanzarlas a mano la primera vez
+
+El arreglo del 17-09 hace que el motor **pueda** verlas; no las contesta solo
+de golpe. El pre-análisis de las 6 de la mañana toma **20 por día**, y a ese
+paso 690 glosas tardan más de un mes — cuando las primeras vencen el 29 de
+septiembre.
+
+**Se lanza así**, en el PC del motor, con la sesión normal (sin «ejecutar como
+administrador»). Pide la contraseña del motor y no la guarda en ningún lado:
+
+```powershell
+$u = Read-Host "Correo del motor"
+$p = Read-Host "Contrasena" -AsSecureString
+$c = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+       [Runtime.InteropServices.Marshal]::SecureStringToBSTR($p))
+$t = (Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8080/token" `
+        -Body @{username=$u; password=$c}).access_token
+Invoke-RestMethod -Method Post -TimeoutSec 5400 `
+  -Uri "http://127.0.0.1:8080/admin/pre-analisis?limite=200" `
+  -Headers @{Authorization="Bearer $t"} | ConvertTo-Json -Depth 4
+```
+
+**De a 200 y repitiendo**, no 690 de una: así, si el motor se reinicia en el
+medio, sólo se pierde lo de esa tanda. Lo que ya quedó contestado **sale solo
+de la lista**, así que la corrida siguiente sigue por donde iba — eso es lo
+que se arregló. Cuando devuelva `"no hay glosas pendientes"`, terminó.
+
+**Mientras corre, no reinicie el motor** ni corra el autodespliegue.
+
+**Decisión del área:** si quiere que el rescate diario se coma más de 20 al
+día, se cambia en una línea — pero eso multiplica el gasto de IA por día. Es
+plata y es una decisión de Cartera, no del código.
+
 
 ### El lote del Dispensario del 16-09 — antes de subirlo al portal
 1. **Cuatro renglones están listos** ($2.227.050): FMO01718, FMO01720,
