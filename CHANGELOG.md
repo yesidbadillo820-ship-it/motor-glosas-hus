@@ -42,7 +42,23 @@ servicio tomaba el PRIMER corte posible, así que en
 causal era más largo que el tope del grupo— y en el siguiente habría salido
 mal. Lo encontró una prueba, no el archivo entregado.
 
-`tests/test_tools/test_organizar_objeciones_adres_base.py`: **42 pruebas**.
+**Ninguna celda de servicio sale vacía.** DGH rechaza el archivo con
+`SLNSERPRO` en blanco, así que lo que el cruce no resuelve se completa con un
+servicio de ESA factura —nunca inventado— y queda marcado en `REVISAR`. Elige
+el que la glosa nombra: el ADRES no pone el nombre de un servicio sino la lista
+de partes del cuerpo del tarifario SOAT («Brazo, pierna, rodilla, fémur,
+hombro, omóplato»), y esa lista es justamente lo que desempata entre las
+radiografías de la factura. Con `--dejar-vacias` se entrega tal como salió del
+cruce.
+
+**`repartir_repetidos()`.** El cruce mira cada renglón por separado, así que dos
+glosas iguales de una factura caen las dos en el mismo servicio aunque la
+factura tenga con qué repartirlas. En `HUS0000413717` había dos glosas de cien
+pesos y dos radiografías —húmero y hombro—: el ADRES dice «brazo» y el DGH
+«húmero», así que el cruce no los relaciona. Se reparten a un renglón de la
+misma familia que esté libre. Es aritmética, no anatomía.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **52 pruebas**.
 
 
 ## Sesión 16-sep-2026 (noche) — El folio de la factura del ADRES 31078

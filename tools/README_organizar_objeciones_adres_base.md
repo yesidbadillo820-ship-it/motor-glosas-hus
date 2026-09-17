@@ -45,8 +45,9 @@ de la observación:
 El bot lo rescata de ahí y con eso **cruza contra el export del DGH de ESA
 factura**, con el motor de puntaje común (`tools/_cruce_dgh.py`): el nombre
 único manda, el valor ayuda a desempatar, y si varios servicios de la factura
-empatan y el nombre no desempata, **no se adivina**: la celda queda vacía y el
-renglón va a `REVISAR`.
+empatan y el nombre no desempata, **el cruce no adivina**: deja el renglón sin
+resolver y pasa al paso de completar (punto 3.1), que elige entre los servicios
+de esa misma factura y lo manda a `REVISAR` marcado.
 
 **El código SOAT del texto NO se escribe en `SLNSERPRO`.** `39145` y `21102`
 son del tarifario del SOAT, no de DGH: escribirlos sería inventar un código que
@@ -62,7 +63,43 @@ Ahí lo único que quedaría para cruzar es el valor, y por ahí se cuela el err
 en el lote del 17-09 la factura `HUS0000464331` tenía un solo servicio por el
 mismo monto de la glosa, así que cruzar por valor le ponía ese código a una
 glosa que habla del formulario, y la factura quedaba objetada **dos veces sobre
-el mismo renglón**. Sin servicio nombrado, celda vacía.
+el mismo renglón**. Sin servicio nombrado el cruce no resuelve; la celda la
+llena el paso de completar, por el valor, y queda marcada en `REVISAR`.
+
+---
+
+## 3.1) Ninguna celda de servicio sale vacía
+
+**DGH rechaza el archivo con `SLNSERPRO` en blanco**, así que lo que el cruce no
+resuelve **se completa**, siempre con un servicio que **esa misma factura**
+tiene en el export del DGH. Nunca con uno inventado: ésa es la regla que no se
+negocia, y `verificar_reglas()` la comprueba sobre el archivo terminado.
+
+El orden para elegir:
+
+1. **El que la glosa nombra.** El ADRES no pone el nombre de un servicio sino
+   la lista de partes del cuerpo del tarifario SOAT: «Brazo, pierna, rodilla,
+   fémur, hombro, omóplato». **Esa lista es justamente lo que desempata**: si
+   la factura trae una radiografía de TOBILLO y una de RODILLA, la que la glosa
+   nombra es la de rodilla.
+2. **Uno por servicio.** Dos glosas no se van al mismo renglón mientras quede
+   otro candidato libre.
+3. **Si la glosa no nombra nada** (las causales de la reclamación entera),
+   manda el servicio cuyo valor coincide con el de la glosa; y si ninguno
+   coincide, el de más peso de la factura.
+
+Y después se **reparte lo que quedó amontonado**: el cruce mira cada renglón
+por separado, así que dos glosas iguales caen las dos en el mismo servicio
+aunque la factura tenga con qué repartirlas. En `HUS0000413717` había dos
+glosas de cien pesos por ayuda diagnóstica y **dos** radiografías —húmero y
+hombro—: el ADRES dice «brazo» y el DGH «húmero», así que el cruce no los
+relaciona y las dos glosas caían sobre el hombro. Se reparten. Es aritmética,
+no anatomía: dos glosas iguales sobre un solo renglón, habiendo otro del mismo
+tipo sin objetar, están mal puestas.
+
+**Todo lo completado y lo repartido queda marcado en `REVISAR`** con el porqué,
+para que el auditor lo confirme antes de cargar. Con `--dejar-vacias` se
+entrega el archivo tal como salió del cruce.
 
 ---
 
@@ -80,8 +117,7 @@ corrida, no de memoria:
 3. **`SLNSERPRO`: prohibido inventar códigos.** Todo código escrito existe en el
    export del DGH de esa factura.
 4. **El archivo lleva el 100% de los renglones**, para que los totales cuadren
-   con lo que reportó el ADRES. Los que no cruzaron van con `SLNSERPRO` vacío
-   para completarlos a mano; nunca se borran filas.
+   con lo que reportó el ADRES. Nunca se borran filas ni se cambian valores.
 
 ---
 
@@ -130,8 +166,9 @@ py -m pip install openpyxl
 El bot **devuelve código de error si alguna regla falla**, así que si se
 encadena en un `.cmd` la corrida se detiene sola.
 
-**Antes del cargue masivo, el piloto de UNA factura** — y complete a mano los
-`SLNSERPRO` vacíos con la hoja `REVISAR`: DGH no acepta esa celda en blanco.
+**Antes del cargue masivo, el piloto de UNA factura** — y revise en la hoja
+`REVISAR` los renglones que el bot completó o repartió: son los que necesitan
+ojo humano antes de subir.
 
 ---
 
@@ -145,10 +182,12 @@ encadena en un `.cmd` la corrida se detiene sola.
   principio del de DGH.
 - **21 renglones** de ayuda diagnóstica traen como nombre la **lista de partes
   del cuerpo** del tarifario SOAT («Brazo, pierna, rodilla, fémur, hombro,
-  omoplato»). Eso no es el nombre de un servicio, es una enumeración: cuando la
-  factura tiene más de una radiografía de la lista, el nombre no desempata y la
-  celda queda vacía. Las que cruzaron lo hicieron en confianza **BAJA** y están
-  todas en `REVISAR`.
+  omoplato»). Eso no es el nombre de un servicio, es una enumeración — pero es
+  la enumeración la que desempata: descarta la radiografía de TOBILLO, la de
+  CADERA y la de CLAVÍCULA, y en 9 facturas la radiografía era una sola.
+- **Ninguna celda salió vacía**: 24 las resolvió el cruce, 18 se completaron
+  con un renglón de la misma factura y 1 se repartió. Las 41 que no son cruce
+  de confianza ALTA están en `REVISAR`.
 - **`HUS0000464331`**: $143.000 glosados contra $71.500 de saldo. Dos glosas
   `SO6101` por $71.500 cada una sobre una factura con **un solo servicio** de
   $71.500. El aviso de saldo lo marcó.
