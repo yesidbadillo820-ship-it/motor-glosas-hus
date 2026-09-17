@@ -10,6 +10,48 @@
 
 ---
 
+### «IPS sin acuerdo de voluntades»: el escrito le daba la razón (17-09, noche)
+
+El Dispensario objeta servicios y consultas diciendo que **no existiría un
+acuerdo de voluntades vigente** con el hospital —facturas HUS0000548558 y
+HUS0000548778— y con esa premisa descuenta la diferencia entre la tarifa
+institucional y el manual SOAT que impone por su cuenta.
+
+**Y el motor se lo concedía.** El escrito abría diciendo «NO EXISTE CONTRATO
+PACTADO ENTRE LAS PARTES QUE CONTEMPLE UNA TARIFA CONVENIDA DISTINTA» — que es
+exactamente lo que la entidad necesita que digamos. Concedida la premisa, el
+resto del argumento no tiene de dónde agarrarse. Y es el propio aviso que el
+motor le da al gestor: *«el documento se contradice solo: leo las dos mitades y
+tumbo sin entrar en el fondo»*.
+
+**Lo que se hizo.** El texto de respuesta lo fijó el área de Cartera y va
+**literal**, sin una coma de más. Dice tres cosas y cierra con una pinza:
+
+1. la relación contractual **se mantuvo activa** por las adiciones
+   presupuestales sucesivas, que amparan las atenciones prestadas;
+2. eso **convalida la tarifa institucional** e invalida cualquier ajuste
+   unilateral o la imposición del SOAT no pactado;
+3. **la pinza**: si la pagadora afirma que no hay tarifa convenida, entonces
+   tampoco tiene título para fijar ella el valor ni para descontar nada.
+
+El orden en que entra importa: **primero se quita la frase que concedía**, y
+después entra el párrafo que la rebate. Al revés, el escrito diría las dos
+cosas.
+
+**Dónde NO se aplica.** En el material de osteosíntesis del Anexo No. 9, que ya
+se defiende con la Resolución 100 de 2026. Ésa es defensa de **tarifa**; ésta,
+de **contrato**. Dos párrafos sobre lo mismo se estorban. Un insumo que no está
+en el anexo (los FMQ) sí lo recibe.
+
+**Y la red que borra tiene dos frenos**, porque en este repositorio ya hubo una
+que se llevó cosas por delante: sólo cae la frase que niega el contrato **y no
+rebate nada**, y sólo si es corta. Una frase larga lleva argumento adentro;
+mutilarla sería peor que la contradicción, porque la contradicción se ve al
+leer y el recorte no.
+
+**15 pruebas nuevas**, incluida una que compara el párrafo carácter por carácter
+con el que entregó Cartera: si alguien lo cambia sin que el área lo pida, se cae.
+
 ### La Resolución 100 estaba cargada y el dictamen no la usaba (17-09, noche)
 
 Yesid lo dijo sin rodeos: **«todos mis trabajos son para ya mismo»**. Tenía
