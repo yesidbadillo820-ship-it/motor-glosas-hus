@@ -589,6 +589,27 @@ def _agregar_banner_tarifa_post(
                     },
                 }
         if info_tarifa.get("encontrada"):
+            # ── EL PANEL Y EL CUADRO DECÍAN COSAS DISTINTAS (17-09-2026) ──
+            #
+            # HUS0000548808, concepto 5. El panel «Lo que usted va a auditar»
+            # decía «Facturado: no se pudo leer · Objetado: no se pudo leer» y
+            # dos renglones más abajo, en el mismo concepto, el cuadro de la
+            # tarifa imprimía $5.349.321 en las dos casillas. Un auditor que ve
+            # a la misma pantalla afirmar y negar el mismo dato deja de creerle
+            # a las dos mitades, y con razón.
+            #
+            # La causa es que hay dos consultas de tarifa: la PREVIA, que corre
+            # antes de la IA y nace ciega a la plata del caso —entra con
+            # `valor_objetado=0.0` fijo—, y esta, que ya tiene el objetado del
+            # formulario y el facturado leído de la factura. El panel se armaba
+            # con la ciega. Acá se rearma con esta, que sabe más: mismo dato en
+            # las dos mitades de la pantalla.
+            try:
+                _ev_post = _evidencia_de_la_tarifa(info_tarifa)
+                if _ev_post:
+                    resultado.evidencia_tarifa = _ev_post
+            except Exception as _e_ev_post:
+                logger.debug(f"[{req_id}] evidencia de tarifa no rearmada: {_e_ev_post}")
             banner = _generar_banner_tarifa_html(info_tarifa)
             if banner:
                 resultado.dictamen = banner + (resultado.dictamen or "")
@@ -2049,6 +2070,11 @@ def _evidencia_de_la_tarifa(info_tarifa: Optional[dict]) -> Optional[dict]:
         },
         "las_cifras_del_caso": {
             "facturado": facturado or None,
+            # El facturado no siempre se lee: cuando la glosa no lo trae, el
+            # motor lo supone igual a lo objetado. La pantalla tiene que poder
+            # distinguir un dato leído de uno supuesto —sobre todo porque de
+            # él cuelga el «facturó menos de lo pactado» (17-09-2026).
+            "facturado_asumido": bool(info_tarifa.get("facturado_asumido")),
             "pactado": pactado or None,
             "objetado": objetado or None,
             "reconocido": reconocido or None,
