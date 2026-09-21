@@ -1,5 +1,49 @@
 # Registro de cambios
 
+## Sesión 21-sep-2026 (tarde) — Las 547 sin código, y que todo cuadre
+
+Dos cosas pidió el área, y las dos quedaron: **ninguna celda de servicio vacía**
+y **cada factura sumando lo que el ADRES reporta glosado**.
+
+**Las 547.** El tarifario SOAT no codifica dispositivos, insumos ni material de
+osteosíntesis, así que el ADRES los manda sin código: 547 de las 1.650 glosas
+del lote. DGH no acepta `SLNSERPRO` en blanco. Ahora el bot baja cuatro
+escalones hasta llenarla, y ninguno inventa nada —el código siempre sale de esa
+misma factura—:
+
+1. el código SOAT que la propia glosa nombra;
+2. el renglón que el cruce encontró en el export del DGH de esa factura,
+   traducido al SOAT cuando `MANUAL_SOAT_UVB` lo traduce (`--manual-soat`);
+3. el único código SOAT que nombran las otras glosas de su factura;
+4. **nuevo** — `completar_de_la_factura()`: el renglón de esa factura que mejor
+   encaja, por palabras compartidas (2 puntos) y valor exacto (1 punto); si
+   nada puntea, el de más peso. Dos glosas no se amontonan en un renglón
+   mientras quede otro libre.
+
+El escalón 4 es el que cerró el archivo: 531 celdas las llenó el escalón 2 y
+las **16** que quedaban, el 4. Ahí caen el dispositivo que cada uno llama
+distinto —«CAUCHO SUCCION 3M X 6.4 MM. REF LM-86-300» del ADRES contra «TUBO
+SILICONADO PARA SUCCION SIN CANULA DE YANKAUER» del hospital, los dos de
+**$37.800**— y las causales que van por la reclamación entera. Todo lo que
+llena el escalón 4 sale marcado en `REVISAR`.
+
+**El cuadre.** El detalle del ADRES cuenta la misma plata más de una vez:
+sumaba **$445.185.555** contra los **$261.806.946** que el propio ADRES reporta.
+Con `--valor-glosado` el bot deja cada factura en su cifra exacta, quitando de
+menos invasivo a más —las causales de la reclamación entera, un grupo de causal
+completo (combinaciones de hasta cuatro códigos), el subconjunto más ajustado
+por encima de la meta y, de último recurso, ajustar el renglón mayor—. Lo
+quitado y lo ajustado va al archivo de cruce con su motivo. Como `CROTIPOBJ` es
+de la factura entera, se vuelve a decidir con los renglones que quedaron.
+
+Resultado del lote del 21-09: **1.107 objeciones · 37 facturas ·
+$261.806.946**, **37 de 37 facturas cuadran**, **0 celdas vacías** y ningún
+código que no salga de su propia factura.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **77 pruebas**
+(19 nuevas: el manual del SOAT, los escalones 2 y 4, y el cuadre).
+
+
 ## Sesión 21-sep-2026 — El ADRES cambió la forma de la observación
 
 El bot no podía leer el paquete nuevo. El ADRES manda el servicio metido en el
