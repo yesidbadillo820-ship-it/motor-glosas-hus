@@ -163,16 +163,25 @@ foreach ($n in $notas) {
 }
 
 # ---------- Salidas ----------
+# La lista del robot lleva SOLO las notas con CUV aprobado: cargar una nota
+# con CUV rechazado al SIMED la deja mal radicada (regla del repo).
+$listas = @($resultados | Where-Object { $_.Veredicto -eq "LISTA_PARA_CARGAR" })
 $listaCsv = Join-Path $baseLote "lista_acta869.csv"
-$notas | ForEach-Object { [PSCustomObject]@{ "NOTA CREDITO" = $_.NE; "FACTURA HUS" = "HUS" + $_.HUS } } |
-  Export-Csv $listaCsv -NoTypeInformation -Encoding UTF8
+if ($listas.Count -gt 0) {
+  $listas | ForEach-Object { [PSCustomObject]@{ "NOTA CREDITO" = $_.NE; "FACTURA HUS" = $_.Factura } } |
+    Export-Csv $listaCsv -NoTypeInformation -Encoding UTF8
+} elseif (Test-Path $listaCsv) {
+  # No dejar una lista vieja que incluya notas hoy bloqueadas.
+  Remove-Item $listaCsv -Force
+}
 $repCsv = Join-Path $baseLote "verificacion_cuv_acta869.csv"
 $resultados | Export-Csv $repCsv -NoTypeInformation -Encoding UTF8
 
 Write-Host ""
-Write-Host "Lista para el robot : $listaCsv" -ForegroundColor Cyan
+if ($listas.Count -gt 0) {
+  Write-Host "Lista para el robot : $listaCsv  (SOLO las $($listas.Count) aprobadas)" -ForegroundColor Cyan
+}
 Write-Host "Reporte del chequeo : $repCsv" -ForegroundColor Cyan
-$listas = @($resultados | Where-Object { $_.Veredicto -eq "LISTA_PARA_CARGAR" })
 Write-Host ""
 Write-Host ("VEREDICTO: {0} de {1} notas LISTAS PARA CARGAR." -f $listas.Count, $notas.Count) -ForegroundColor Cyan
 if ($listas.Count -gt 0) {

@@ -1199,6 +1199,23 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ### 21-09-2026 — Llegan las notas crédito del ACTA 869 (Dispensario): lote preparado para cargar
 
+**Resultado del chequeo (misma tarde):** el auditor corrió el script y el
+veredicto fue **3 de 7 listas para cargar**:
+
+- **Listas (CUV aprobado):** 335508 (fact. 420099 — ¡la del validador caído
+  de junio, destrabada al fin!), 335511 (443566) y 335512 (486894). Quedan
+  para piloto + cargue en SIMED.
+- **Bloqueadas (CUV rechazado):** las 3 re-emitidas del informe del 24-08
+  **repitieron exactamente el mismo rechazo** — emitieron nota nueva pero el
+  RIPS nunca se corrigió: 332799 (436861, RVC086 diagnóstico repetido),
+  332841 (441161, RVC086) y 332803 (442517, RVG20 precio máximo del
+  medicamento CUM 20131527-2 sobre la Circular 19/2024). Y 310538 (471130)
+  trae un rechazo NUEVO: **RVG01, fecha de fallecimiento del paciente
+  anterior a la prestación del servicio** (dato del RIPS a corregir).
+- Se corrigió el script para que la lista del robot salga SOLO con las
+  aprobadas (la primera versión incluía las 7 y el masivo habría intentado
+  cargar las rechazadas).
+
 Llegó el ZIP del acta 869 con **7 CRRP de notas crédito** — es Facturación
 respondiendo lo pedido el 24-08: las notas de 443566 y 486894 (2 de las 3
 "aceptadas sin NC"), y notas NUEVAS para las que estaban con CUV rechazado:
@@ -18498,14 +18515,19 @@ Tres cosas, en este orden:
 ### Notas crédito del Dispensario (actualizado 21-09)
 - ~~Cargar al SIMED las notas del acta 858 con CUV vigente~~ **Hecho el
   mismo 24-08: las 21 del acta 858 quedaron cargadas (21/21 OK).**
-- **LO PRIMERO — Acta 869 (llegó el 21-09):** correr
-  `powershell -ExecutionPolicy Bypass -File tools\lotes\preparar_acta869.ps1`
-  (arma el lote `LOTE_ACTA869_2026-09`, copia XML/CUV del share y verifica
-  el CUV de las 7 notas: 310538, 332799, 332803, 332841, 335508, 335511,
-  335512). Con el reporte en mano: piloto de 1 nota con
-  `cargar_soportes_simed.py --solo <NE> --con-cabeza` y después el masivo
-  con `--lista`. Las 7 facturas: 471130, 436861, 442517, 441161, 420099,
-  443566, 486894.
+- **LO PRIMERO — Acta 869, cargar las 3 aprobadas:** el chequeo del 21-09 dio
+  **3 listas / 4 bloqueadas**. Piloto con la 335508 (fact. 420099, browser
+  visible) y luego las otras 2 (335511 y 335512) con la lista
+  `lista_acta869.csv` del lote (ya sale SOLO con las aprobadas):
+  `py tools\cargar_soportes_simed.py --destino "D:\USUARIO CARTERA\Documents\NOTAS ANTIGUAS\LOTE_ACTA869_2026-09\NOTAS" --solo 335508 --con-cabeza --reporte ...`
+  Anotar el resultado del cargue aquí.
+- **Acta 869, escalar las 4 rechazadas a SISTEMAS** (texto de correo listo en
+  el chat del 21-09): 332799 (436861, RVC086) y 332841 (441161, RVC086) y
+  332803 (442517, RVG20 precio CUM 20131527-2) **repitieron el rechazo del
+  informe del 24-08 — la nota nueva sin corregir el RIPS no sirve**; y
+  310538 (471130, RVG01: fecha de fallecimiento del paciente anterior a la
+  atención — corregir ese dato en el RIPS). Cuando SISTEMAS revalide:
+  re-correr `preparar_acta869.ps1` (detecta solo el CUV nuevo) y cargar.
 - **Las 13 anulaciones/trámite con CUV vigente** (notas 332526, 332710,
   332712, 332724, 332746, 332747, 332749, 332774, 332798, 332952, 333121,
   333122, 333198) no van por la pantalla de glosas del robot: definir con el
