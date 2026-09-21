@@ -301,11 +301,17 @@ regenerarlo desde cero.
   Arco 12 sin resolverse — la verdad queda reservada para después de este
   bloque, tal como exige la regla del proyecto.
 
+- **Guion capítulo a capítulo, en progreso** (`capitulos/`, ver
+  `capitulos/INDICE.md`): formato de guion de manga (página/panel/
+  diálogo). Arco 1, capítulos 1 y 2 escritos (protagonista central
+  confirmado: Alejandro Magno).
+
 **Todavía por desarrollar:**
 - Historia verdadera de Apeiron (cuál de las 4 hipótesis, si alguna,
   resulta cierta) y el final de la obra — deliberadamente no desarrollado
   todavía, reservado para el tramo final según la regla del proyecto.
-- Guion capítulo a capítulo (todavía no se ha escrito ni un capítulo).
+- El resto del guion capítulo a capítulo (Arco 1 continúa desde el
+  capítulo 3; Arcos 2-12 completos).
 
 ## 17) Próximo bloque recomendado (orden sugerido por el autor)
 
