@@ -527,3 +527,281 @@ def test_los_tipos_sin_codigo_del_tarifario(tipo):
     cod, desc = ob.servicio_de_la_observacion(f"4010- algo -GLUCOMETRIA ART 87-{tipo}-")
     assert cod == ""
     assert desc == "GLUCOMETRIA ART 87"
+
+
+# ─── El manual del SOAT: traducir el código del hospital al del tarifario ────
+
+
+def _manual(tmp_path: Path, filas: list[tuple[str, str]]) -> Path:
+    """Un MANUAL_SOAT_UVB de mentiras, con las dos columnas que importan."""
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["MANUAL", "TARIFA", "SERVICIO IPS", "DESCRIPCION", "CODIGO_SOAT", "NOMBRE_SOAT"])
+    for ips, soat in filas:
+        ws.append(["SOAT", "UVB", ips, "", soat, ""])
+    ruta = tmp_path / "MANUAL_SOAT_UVB.xlsx"
+    wb.save(str(ruta))
+    return ruta
+
+
+def test_el_manual_amarra_el_codigo_del_hospital_con_el_del_soat(tmp_path):
+    ruta = _manual(tmp_path, [("890793", "39145"), ("873313", "21102")])
+    assert ob.leer_manual_soat(ruta) == {"890793": "39145", "873313": "21102"}
+
+
+def test_el_manual_se_queda_con_la_primera_traduccion(tmp_path):
+    """Un mismo servicio del hospital sale varias veces (una por tarifa)."""
+    ruta = _manual(tmp_path, [("890793", "39145"), ("890793", "39146")])
+    assert ob.leer_manual_soat(ruta)["890793"] == "39145"
+
+
+# ─── Segundo escalón: el renglón que el cruce encontró en el DGH ─────────────
+
+# Así llega el dispositivo: con nombre y sin código, porque el tarifario SOAT
+# no codifica dispositivos, insumos ni material de osteosíntesis.
+OBS_DISPOSITIVO = (
+    "4010- La reclamación presenta ítem ya cobrado -VENDA DE ALGODON 6 X 5 "
+    "YARDAS-Dispositivos Médicos-"
+)
+
+
+def test_el_dispositivo_sin_codigo_toma_el_renglon_que_el_cruce_encontro():
+    filas = [("HUS0000462678", "FA2702", 12000, OBS_DISPOSITIVO)]
+    dgh = {"HUS0000462678": [_linea("QX0067", "VENDA DE ALGODON 6 X 5 YARDAS", 12000)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert registros[0]["SLNSERPRO"] is None
+    assert ob.completar_desde_el_cruce(registros, trazas) == 1
+    assert registros[0]["SLNSERPRO"] == "QX0067"
+    assert ob.AVISO_DEL_CRUCE in trazas[0]["aviso"]
+
+
+def test_si_el_manual_lo_traduce_va_el_codigo_del_tarifario():
+    """La lección del 02-09: en las cuentas del ADRES manda el código SOAT."""
+    filas = [("HUS0000405315", "TA0201", 100, OBS_DISPOSITIVO)]
+    dgh = {"HUS0000405315": [_linea("890793", "VENDA DE ALGODON 6 X 5 YARDAS", 100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.completar_desde_el_cruce(registros, trazas, {"890793": "39145"}) == 1
+    assert registros[0]["SLNSERPRO"] == "39145"
+
+
+def test_el_cruce_no_pisa_el_codigo_soat_que_la_glosa_nombra():
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
+    dgh = {"HUS0000405315": [_linea("890793", "CONSULTA DE URGENCIAS", 100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.completar_desde_el_cruce(registros, trazas) == 0
+    assert registros[0]["SLNSERPRO"] == "39145"
+
+
+def test_el_codigo_del_dgh_de_esa_factura_pasa_la_comprobacion():
+    """No lo nombra la glosa, pero sale del export del DGH: es de la factura."""
+    filas = [("HUS0000462678", "FA2702", 12000, OBS_DISPOSITIVO)]
+    dgh = {"HUS0000462678": [_linea("QX0067", "VENDA DE ALGODON 6 X 5 YARDAS", 12000)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    ob.completar_desde_el_cruce(registros, trazas)
+    assert ob.codigos_que_no_nombra_la_glosa(registros, trazas, dgh) == []
+    # Sin el export en la mano, el mismo código sí se delata.
+    assert ob.codigos_que_no_nombra_la_glosa(registros, trazas) != []
+
+
+# ─── Último escalón: ninguna celda de servicio sale vacía ────────────────────
+
+
+def test_ninguna_celda_queda_vacia_aunque_el_cruce_no_resuelva():
+    """El ADRES escribe el dispositivo con el nombre del proveedor.
+
+    «CAUCHO SUCCION 3M X 6.4 MM. REF LM-86-300» contra «TUBO SILICONADO PARA
+    SUCCION SIN CANULA DE YANKAUER»: el nombre no cruza, pero el valor sí.
+    """
+    obs = "4010- ítem ya cobrado -CAUCHO SUCCION 3M X 6.4 MM. REF LM-86-300-Dispositivos Médicos-"
+    filas = [("HUS0000462678", "FA2702", 37800, obs)]
+    dgh = {
+        "HUS0000462678": [
+            _linea("FMQ0198", "SONDA DE SUCCION 14 FR ASPIRACION", 30800),
+            _linea("FMQ0123", "TUBO SILICONADO PARA SUCCION SIN CANULA", 37800),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    ob.completar_desde_el_cruce(registros, trazas)
+    ob.completar_codigos_soat(registros, trazas)
+    assert ob.completar_de_la_factura(registros, trazas, dgh) == 1
+    assert registros[0]["SLNSERPRO"] == "FMQ0123"
+    assert ob.AVISO_DE_LA_FACTURA in trazas[0]["aviso"]
+    assert trazas[0]["confianza"] == "BAJA"
+
+
+def test_la_reclamacion_de_una_factura_con_varios_codigos_se_completa():
+    """Antes se quedaba vacía: la factura nombra varios y no se podía elegir.
+
+    Ahora manda el renglón de más peso de la factura, marcado en REVISAR.
+    """
+    filas = [("HUS0000462496", "SO6101", 20638528, OBS_SIN_SERVICIO)]
+    dgh = {
+        "HUS0000462496": [
+            _linea("19922566-9", "OMEPRAZOL AMP X 40 MG", 5400),
+            _linea("FMQ0099", "SISTEMA DE SUCCION CERRADA NO 14 FR", 244400),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.completar_de_la_factura(registros, trazas, dgh) == 1
+    assert registros[0]["SLNSERPRO"] == "FMQ0099"
+
+
+def test_el_ultimo_escalon_no_inventa_un_codigo_de_otra_factura():
+    filas = [("HUS0000462496", "SO6101", 500, OBS_SIN_SERVICIO)]
+    dgh = {"HUS0000462496": [_linea("FMQ0099", "SISTEMA DE SUCCION", 244400)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    ob.completar_de_la_factura(registros, trazas, dgh)
+    assert ob.codigos_que_no_nombra_la_glosa(registros, trazas, dgh) == []
+
+
+def test_sin_export_del_dgh_el_ultimo_escalon_no_se_inventa_nada():
+    filas = [("HUS0000462496", "SO6101", 500, OBS_SIN_SERVICIO)]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    assert ob.completar_de_la_factura(registros, trazas, None) == 0
+    assert registros[0]["SLNSERPRO"] is None
+
+
+def test_dos_glosas_sin_cruce_no_se_amontonan_en_un_renglon():
+    """Dos glosas y dos renglones libres: una para cada uno."""
+    filas = [
+        ("HUS0000413717", "SO6101", 500, OBS_SIN_SERVICIO),
+        ("HUS0000413717", "SO6101", 500, OBS_SIN_SERVICIO),
+    ]
+    dgh = {
+        "HUS0000413717": [
+            _linea("21103", "RADIOGRAFIA DE HUMERO", 40000),
+            _linea("21104", "RADIOGRAFIA DE HOMBRO", 40000),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.completar_de_la_factura(registros, trazas, dgh) == 2
+    assert len({r["SLNSERPRO"] for r in registros}) == 2
+
+
+# ─── El cuadre contra lo que el ADRES reporta glosado ────────────────────────
+
+
+def test_lee_el_valor_glosado_por_factura(tmp_path):
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["NÚMERO DE FACTURA", "VALOR GLOSADO"])
+    ws.append(["HUS0000462678", 16024171])
+    ws.append(["HUS466438", "1.140.260"])
+    ruta = tmp_path / "VALOR_GLOSADO.xlsx"
+    wb.save(str(ruta))
+    assert ob.leer_valor_glosado(ruta) == {
+        "HUS0000462678": 16024171,
+        "HUS0000466438": 1140260,
+    }
+
+
+def _armar(filas: list[tuple]) -> tuple[list[dict], list[dict]]:
+    trazas: list[dict] = []
+    return ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas), trazas
+
+
+def test_la_factura_que_ya_cuadra_no_se_toca():
+    registros, trazas = _armar([("HUS0000405315", "TA0201", 100, OBS_CONSULTA)])
+    quedan, _, avisos = ob.cuadrar_con_el_adres(registros, trazas, {"HUS0000405315": 100})
+    assert len(quedan) == 1 and avisos == []
+
+
+def test_sin_el_archivo_del_adres_no_se_quita_nada():
+    registros, trazas = _armar([("HUS0000405315", "TA0201", 100, OBS_CONSULTA)])
+    quedan, _, avisos = ob.cuadrar_con_el_adres(registros, trazas, {})
+    assert len(quedan) == 1 and avisos == []
+
+
+def test_la_causal_de_la_reclamacion_entera_no_se_suma_dos_veces():
+    """El ADRES repite el total del FURIPS encima del detalle."""
+    obs_recl = "2102- formulario incompleto -LA RECLAMACION...--Reclamacion-"
+    registros, trazas = _armar(
+        [
+            ("HUS0000462496", "TA0201", 100, OBS_CONSULTA),
+            ("HUS0000462496", "SO6101", 100, obs_recl),
+        ]
+    )
+    quedan, todas, avisos = ob.cuadrar_con_el_adres(registros, trazas, {"HUS0000462496": 100})
+    assert len(quedan) == 1 and avisos == []
+    assert quedan[0]["CRNCONOBJ"] == "TA0201"
+    # Lo quitado no se pierde: va al respaldo, marcado.
+    assert len(todas) == 2
+    assert any(t.get("confianza") == "SIN CRUCE" for t in todas)
+
+
+def test_se_quita_el_grupo_de_causal_que_sobra():
+    registros, trazas = _armar(
+        [
+            ("HUS0000462678", "TA0201", 100, OBS_CONSULTA),
+            ("HUS0000462678", "TA0801", 250, OBS_RX),
+        ]
+    )
+    quedan, _, avisos = ob.cuadrar_con_el_adres(registros, trazas, {"HUS0000462678": 100})
+    assert [r["CRNCONOBJ"] for r in quedan] == ["TA0201"] and avisos == []
+
+
+def test_cuando_nada_da_la_cifra_se_ajusta_el_renglon_mayor():
+    registros, trazas = _armar(
+        [
+            ("HUS0000467077", "TA0201", 100, OBS_CONSULTA),
+            ("HUS0000467077", "TA0801", 900, OBS_RX),
+        ]
+    )
+    quedan, _, avisos = ob.cuadrar_con_el_adres(registros, trazas, {"HUS0000467077": 950})
+    assert sum(r["CROVALOBJ"] for r in quedan) == 950
+    assert len(quedan) == 2
+    assert any("se ajustó" in a for a in avisos)
+
+
+def test_el_cuadre_vuelve_a_decidir_el_tipo_de_objecion():
+    """Si el cuadre se lleva los renglones clínicos, la factura deja de ser MIXTA."""
+    obs_recl = "2102- formulario incompleto -LA RECLAMACION...--Reclamacion-"
+    registros, trazas = _armar(
+        [
+            ("HUS0000462496", "TA0201", 100, OBS_CONSULTA),
+            ("HUS0000462496", "CL0801", 100, obs_recl),
+        ]
+    )
+    assert registros[0]["CROTIPOBJ"] == 2
+    quedan, _, _ = ob.cuadrar_con_el_adres(registros, trazas, {"HUS0000462496": 100})
+    assert [r["CROTIPOBJ"] for r in quedan] == [0]
+
+
+def test_el_archivo_cuadrado_sigue_pasando_las_reglas_del_area():
+    obs_recl = "2102- formulario incompleto -LA RECLAMACION...--Reclamacion-"
+    registros, trazas = _armar(
+        [
+            ("HUS0000462496", "TA0201", 100, OBS_CONSULTA),
+            ("HUS0000462496", "CL0801", 100, obs_recl),
+        ]
+    )
+    quedan, _, _ = ob.cuadrar_con_el_adres(registros, trazas, {"HUS0000462496": 100})
+    assert (
+        verificar_reglas(
+            [
+                {
+                    "factura": r["CRNCXC"],
+                    "slnserpro": r["SLNSERPRO"],
+                    "ctncencos": r["CTNCENCOS"],
+                    "crotipobj": r["CROTIPOBJ"],
+                    "codigo_glosa": r["CRNCONOBJ"],
+                }
+                for r in quedan
+            ],
+            None,
+        )
+        == []
+    )

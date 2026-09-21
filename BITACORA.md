@@ -1197,6 +1197,56 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 21-09-2026 (tarde) — ADRES, lote nuevo: las 547 sin código quedaron con código y las 37 facturas cuadran
+
+Yesid lo dijo de una: **«que todo cuadre y todos con códigos SOAT»** y **«todas
+las 547 deben cuadrar y todos los valores de lo glosado también»**. Quedaron las
+dos cosas.
+
+**Los dos archivos del lote** (`OBJECIONES_ADRES_21092026.xlsx` y
+`CRUCE_ADRES_21092026.xlsx`): **1.107 objeciones · 37 facturas ·
+$261.806.946**.
+
+**Ninguna celda de servicio salió vacía.** De las 1.650 glosas del paquete, el
+ADRES mandó **547 sin código** —dispositivos médicos, insumos y material de
+osteosíntesis, que el tarifario SOAT no codifica—, y DGH no acepta esa celda en
+blanco. El bot ahora baja cuatro escalones hasta llenarla, y **ninguno inventa
+nada: el código siempre sale de esa misma factura**:
+
+1. el código SOAT que la propia glosa nombra (39145, 21102…);
+2. el renglón que el cruce encontró en el export del DGH de esa factura,
+   traducido al SOAT con el `MANUAL_SOAT_UVB` — **531 celdas**;
+3. el único código SOAT que nombran las otras glosas de su factura;
+4. el renglón de esa factura que mejor encaja, por nombre y por valor — las
+   **16** que faltaban.
+
+El escalón 4 es nuevo y es el que cerró el archivo. Ahí cayó, por ejemplo, el
+dispositivo que cada uno llama distinto: el ADRES escribe «CAUCHO SUCCION 3M X
+6.4 MM. REF LM-86-300» y el hospital «TUBO SILICONADO PARA SUCCION SIN CANULA
+DE YANKAUER» — el nombre no cruza, pero los dos renglones valen **$37.800**.
+Y también las causales que van por la reclamación entera («formulario
+incompleto», «inconsistencia entre el formulario y los soportes»), que no son
+por un servicio sino por el total de la cuenta: ésas toman el renglón de más
+peso. **Las 16 están marcadas en la hoja REVISAR** para que el auditor las
+confirme antes de subir.
+
+**Los valores ahora cuadran con lo que reporta el ADRES.** El detalle que ellos
+mandan **cuenta la misma plata más de una vez**: sumaba **$445.185.555** contra
+los **$261.806.946** que el propio ADRES reporta como glosado — $183 millones de
+diferencia en 25 facturas. El bot recibe el archivo de valor glosado y deja cada
+factura en su cifra exacta, quitando primero lo que repite (las causales de la
+reclamación entera, que traen el total del FURIPS encima del detalle), después
+un grupo de causal completo, y sólo de último recurso ajustando el renglón
+mayor —que fue lo que tocó en dos facturas, la HUS0000462678 y la
+HUS0000467077—. Nada se pierde: todo lo quitado y lo ajustado queda en el
+archivo de cruce, en REVISAR, con el motivo. **37 de 37 facturas cuadran.**
+
+**Lo que hay que reclamarle al ADRES de este lote** (quedó en LO QUE SIGUE):
+cuatro renglones donde ellos objetan más de lo que el hospital facturó —
+HUS0000462678 en tres servicios de succión ($10.800, $8.000 y $28.000 de más) y
+HUS0000467208 en el servicio 19992 ($91.000 de más)—. Es la misma plata contada
+dos veces.
+
 ### 21-09-2026 — Llegan las notas crédito del ACTA 869 (Dispensario): lote preparado para cargar
 
 **Resultado del chequeo (misma tarde):** el auditor corrió el script y el
@@ -17537,6 +17587,21 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### ADRES — el lote del 21-09, antes de cargarlo
+- **Confirmar los 16 renglones que el bot completó con un servicio de la misma
+  factura.** Están marcados uno por uno en la hoja `REVISAR` de
+  `CRUCE_ADRES_21092026.xlsx`, con el motivo de cada uno. Son los únicos que
+  necesitan ojo humano: los otros 1.091 salieron del código que la glosa nombra
+  o del renglón que el cruce encontró.
+- **Revisar lo que el cuadre quitó.** El detalle del ADRES repetía $183
+  millones; lo quitado quedó listado en `REVISAR`. Vale la pena mirarlo antes
+  de subir, por si alguna de esas causales sí era plata aparte.
+- **Piloto de UNA factura** antes del cargue masivo, como siempre.
+- **Reclamarle al ADRES** los cuatro renglones donde objetan más de lo
+  facturado: `HUS0000462678` (servicios 29522-04, 29523-4 y 29523-5, por
+  $10.800, $8.000 y $28.000 de más) y `HUS0000467208` (servicio 19992, $91.000
+  de más).
 
 ### Dispensario — el tercer masivo, antes de cargarlo (21-09)
 - El archivo ya está completo y se puede cargar:
