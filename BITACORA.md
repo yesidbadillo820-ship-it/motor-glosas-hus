@@ -1263,17 +1263,40 @@ de julio no discuten la tarifa sino los días de estancia y el número de
 atenciones, y ahí el argumento correcto es que las cantidades son las que
 están registradas en la historia clínica, no el de «el código es propio».
 
-**Lo único que falta y por qué.** Las columnas **`Oid`** y
-**`ListadoConceptos.Oid`** van vacías (marcadas en amarillo en el archivo): son
-el número interno con el que el DGH identifica cada objeción, no vienen en el
-archivo de recepción por tramitar y sin ellas el cargue no sabe a qué objeción
-pegarle la respuesta. Se completan sacando del DGH el export de siempre —el de
-las 34 columnas— filtrado por el Dispensario y por fecha de objeción entre el
-**23/07/2026 y el 14/08/2026**, y corriendo el bot `pegar_oid_3.py`, que
-empareja por consecutivo + código de glosa + código de servicio + valor y
-rellena también el saldo y el usuario que confirmó. Se probó con un export
-simulado: pega los 116, incluidas las 38 objeciones repetidas de la
-HUS0000532482, cada una con su Oid distinto.
+**El enredo de los Oid, que costó media tarde.** El DGH identifica cada
+objeción con dos números y hacen falta los dos: el **`Oid`**, que es del
+trámite (uno por factura), y el **`ListadoConceptos.Oid`**, que es del renglón
+(uno por objeción). El archivo de recepción por tramitar no trae ninguno.
+
+Lo que enredó todo es que Dinámica Gerencial saca las objeciones por **dos
+reportes con nombres casi iguales**, y solo uno sirve:
+
+| Reporte | Hoja | Columnas | ¿Trae el Oid del renglón? |
+|---|---|---|---|
+| Recepción de objeciones | `CRRPRECEPCIONOBJECION` | 26 | **No** |
+| **Seguimiento** recepción de objeciones | `CRRPSEGUIMIENTORECEPCIONOBJECIO` | 34 | **Sí** |
+
+El segundo es el bueno, y no es ningún reporte raro: es el mismo de donde
+salen los archivos de glosas de cada mes. Se vio clarísimo en la
+HUS0000532482: en el reporte corto sus 38 objeciones vienen todas con el mismo
+número, el 609759, así que no había forma de saber a cuál pegarle cada
+respuesta.
+
+**Cómo se resolvió.** Yesid pasó las bases de glosas de julio, agosto y
+septiembre, que son de ese reporte bueno. Los 116 renglones salieron completos:
+**89 en la de julio y 27 en la de agosto** —los 46 trámites, cada renglón con
+su propio número—. El bot los pegó todos y de paso llenó el saldo de la factura
+y el usuario que confirmó. El archivo quedó listo para cargar:
+`MASIVO_DISPENSARIO_21092026_3_FINAL.xlsx`.
+
+**Un detalle que ya está resuelto en el bot.** Esas bases son hojas de trabajo
+del área, no exports crudos: llevan el título en las primeras filas (el
+encabezado está en la fila 5 en julio, en la 3 en agosto y en la 4 en
+septiembre) y tienen columnas renombradas a mano —`FACTURA`,
+`Consecutivo - NO GLOSA`, y el valor del renglón como `ValorObjecion` a
+secas—. El bot ahora busca el encabezado donde esté, reconoce esos nombres,
+acepta varias bases de una vez y distingue solo cuál archivo es el masivo, así
+que no importa en qué orden se le pasen.
 
 **Ojo con tres de este lote** (ya venían marcadas del 18-09 para mirar antes de
 enviar): **HUS0000532482** (dicen que se cobraron 2 días de estancia de más:
@@ -17515,17 +17538,20 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
-### Dispensario — los Oid del tercer masivo (21-09)
-- `MASIVO_DISPENSARIO_21092026_3.xlsx` está armado con las **116 objeciones de
-  julio y agosto** ($18.788.156, 46 facturas), pero le faltan las columnas
-  `Oid` y `ListadoConceptos.Oid`. **Sin ellas el DGH no recibe el cargue.**
-- Qué hacer: sacar del DGH el export de las 34 columnas del Dispensario
-  (U220311) con fecha de objeción del **23/07/2026 al 14/08/2026** y correr
-  `python pegar_oid_3.py EXPORT.xlsx`. El bot deja el archivo listo y avisa si
-  algún renglón no cruzó.
+### Dispensario — el tercer masivo, antes de cargarlo (21-09)
+- El archivo ya está completo y se puede cargar:
+  `MASIVO_DISPENSARIO_21092026_3_FINAL.xlsx`, **116 objeciones de julio y
+  agosto, 46 facturas, $18.788.156**, con los dos Oid puestos.
 - Antes de enviarlo, confrontar con historia clínica la **HUS0000532482**
-  (días de estancia), la **HUS0000538141** (desbridamiento facturado dos veces)
-  y la **HUS0000533024** (anticuerpos irregulares antes de 72 horas).
+  (dicen que se cobraron 2 días de estancia de más), la **HUS0000538141**
+  (dicen que un desbridamiento se facturó dos veces) y la **HUS0000533024**
+  (dicen que los anticuerpos irregulares no se reconocen antes de 72 horas de
+  la transfusión).
+- El export que se usó trajo además **14 renglones que no van en este masivo**,
+  por $12.761.012: **seis devoluciones** (consecutivos 186548, 186549, 186550,
+  187900, 187901 y 187902, por $12.451.512), que van por su propio trámite, y
+  **ocho de pertinencia médica** (186087, 186089 y 186090, por $309.500), que
+  son de auditoría médica. Quedan sin trabajar.
 
 ### COOSALUD GI-33-5487-2026 — lo que falta del paquete (17-09)
 - **Una sola factura: HUS0000547990, $182.930.** Es la única de las 665 sin
