@@ -1273,6 +1273,18 @@ veredicto fue **3 de 7 listas para cargar**:
   PDFs, JSON del RIPS enviado, CUV, carpeta RIPS completa— a una subcarpeta
   por factura en `EXPEDIENTES_PARA_NOTAS_2026-09`, y de paso lee el CUV de
   cada una (aprobado/rechazado y por qué). Genera `_RESUMEN.csv`.
+- **Verificación de fechas de las 8 (misma noche):** el auditor corrió el
+  script, subió los expedientes al chat y se comparó la atención del RIPS
+  contra el periodo del XML de cada factura. Resultado: **las 8 con CUV
+  aprobado; 6 cuadran al minuto; 2 con el fin del periodo del XML
+  descuadrado** — 559335 declara fin 13-may-2025 cuando el egreso real fue
+  12-mar-2025 (+62 días; es la de $34,9 millones) y 553306 declara fin
+  18-mar cuando el egreso fue 17-mar (+18 horas). El CUV no detecta ese
+  descuadre porque el Ministerio valida el RIPS, no el periodo del XML.
+  También se aclaró una confusión: las fechas "19-feb/12-mar" que se
+  estaban comparando eran de la 559335, no de la 554159 (esa cuadra
+  perfecta). Informe corto en Word:
+  `tools\lotes\VERIFICACION_FECHAS_8_FACTURAS.docx`.
 
 Llegó el ZIP del acta 869 con **7 CRRP de notas crédito** — es Facturación
 respondiendo lo pedido el 24-08: las notas de 443566 y 486894 (2 de las 3
@@ -18615,11 +18627,13 @@ Tres cosas, en este orden:
 - ~~Cargar al SIMED las notas del acta 858 con CUV vigente~~ **Hecho el
   mismo 24-08: las 21 del acta 858 quedaron cargadas (21/21 OK).**
 - **Expedientes para notas de las 8 facturas radicadas de sept** (553003,
-  553016, 553306, 553762, 554159, 554912, 559329, 559335): correr
-  `powershell -ExecutionPolicy Bypass -File tools\lotes\armar_expedientes_facturas_sep26.ps1`
-  — arma `EXPEDIENTES_PARA_NOTAS_2026-09\<factura>\` con todo lo del share
-  (RIPS enviado, CUV, XML, PDFs) y el `_RESUMEN.csv` con el estado del CUV
-  de cada una. Con los expedientes en mano se preparan las notas.
+  553016, 553306, 553762, 554159, 554912, 559329, 559335): expedientes
+  armados y verificados el 21-09 (las 8 con CUV aprobado). **Antes de
+  emitir las notas de 559335 y 553306, consultar con FACTURACIÓN el fin
+  del periodo declarado en su XML** (559335: fin 13-may vs egreso real
+  12-mar, +62 días; 553306: +18 horas) — es un flanco de objeción
+  documental. Para las fechas de atención de las notas, usar las del RIPS.
+  Detalle: `tools\lotes\VERIFICACION_FECHAS_8_FACTURAS.docx`.
 - **LO PRIMERO — Acta 869, cargar las 3 aprobadas:** el chequeo del 21-09 dio
   **3 listas / 4 bloqueadas**. Piloto con la 335508 (fact. 420099, browser
   visible) y luego las otras 2 (335511 y 335512) con la lista
