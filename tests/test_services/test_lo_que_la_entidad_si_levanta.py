@@ -35,13 +35,42 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from app.services.tarifas_oficiales import frase_de_la_tarifa_institucional
 
-DATOS = json.loads(
-    (Path(__file__).resolve().parents[2] / "data" / "lo_que_levanta_la_entidad.json").read_text(
-        encoding="utf-8"
+# ── LA EVIDENCIA NO VIAJÓ CON EL CÓDIGO (21-09-2026) ────────────────────────
+#
+# Este archivo decía, arriba, que guardaba la lección de las 131 actas «para
+# que no se pierda en un chat como se perdió las veces anteriores». Se perdió
+# igual, y por un renglon del .gitignore: `data/*` está ignorado, y a este
+# archivo nunca se le puso la excepción `!data/...` que sí tienen los otros
+# cuatro catálogos. O sea que nunca entró al repositorio: vivió sólo en la
+# máquina donde se generó el 16-09, y cuando esa máquina se rehizo, se fue.
+#
+# Y de paso tumbaba TODO. La lectura estaba al importar el módulo, así que en
+# un clon limpio pytest ni siquiera terminaba de recoger: «Interrupted: 1 error
+# during collection», y las otras 13.729 pruebas no corrían. Un proyecto donde
+# nadie puede correr una prueba en un equipo nuevo no tiene pruebas.
+#
+# Acá sólo se arregla lo segundo: si el archivo no está, estas ocho se saltan
+# con el motivo escrito y el resto de la batería corre. Lo primero —recuperar
+# el dato— necesita las actas del auditor: reconstruirlo desde lo que afirman
+# estas mismas pruebas sería inventarlo, y además dejaría unas pruebas que se
+# comprueban contra sí mismas. La excepción del .gitignore ya quedó puesta,
+# para que el día que vuelva el archivo viaje con el código.
+_RUTA_EVIDENCIA = Path(__file__).resolve().parents[2] / "data" / "lo_que_levanta_la_entidad.json"
+
+if not _RUTA_EVIDENCIA.exists():
+    pytest.skip(
+        f"Falta {_RUTA_EVIDENCIA.relative_to(Path(__file__).resolve().parents[2])}: la "
+        "evidencia de las 131 actas de conciliación no está en el repositorio. "
+        "Hay que volver a generarla desde las actas del auditor y versionarla —la "
+        "excepción del .gitignore ya está puesta—.",
+        allow_module_level=True,
     )
-)
+
+DATOS = json.loads(_RUTA_EVIDENCIA.read_text(encoding="utf-8"))
 # 876802H — MAMOGRAFÍA BILATERAL, $119.500 en el manual propio del HUS.
 CON_TARIFA = "TA2901 MAYOR VALOR COBRADO (876802H-MAMOGRAFIA BILATERAL)$20300"
 
