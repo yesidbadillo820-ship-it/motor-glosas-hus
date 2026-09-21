@@ -273,13 +273,28 @@ regenerarlo desde cero.
   Luz y Juicio, Instinto Primordial, Engaño y Sombra, Transformación
   Cíclica, Artesanos y Sabios).
 
+- **Mapa de la guerra, completo** (`mapa-de-la-guerra.md`): Pangea Nova,
+  Fortaleza Cero, el Velo del Edén, la Cúspide, y los 20 frentes de guerra
+  (uno por cada rivalidad humano-dios ya fijada), agrupados en las seis
+  regiones humanas correspondientes a sus facciones.
+- **Las 10 Llaves de Apeiron, completas** (`diez-llaves.md`): qué General
+  Divino rompe cada una si muere (secreto en la ficción, fijado en este
+  documento), qué cambia en el mundo, ventaja/desventaja para cada bando,
+  precio y qué fragmento del misterio de Apeiron revela cada una.
+  Escalada de severidad: Espacio → Clima → Lenguaje → Materia → Luz →
+  Curación → Gravedad → Tiempo → Muerte → Instante Cero. Los otros 10
+  Generales Divinos (los no vinculados a una Llave) pueden morir sin ese
+  efecto — fuente de incertidumbre real para ambos bandos.
+
 **Todavía por desarrollar:**
-- Relaciones entre comandantes / entre dioses / entre los 12 Hermanos
-  (más allá de las facciones ya trazadas — alianzas y traiciones puntuales).
-- Mapa de la guerra, sistema logístico, jerarquía de poder.
+- Relaciones puntuales entre comandantes / entre dioses / entre los 12
+  Hermanos más allá de las facciones ya trazadas (alianzas y traiciones
+  específicas, no solo de bloque).
+- Jerarquía de poder relativa entre los 40 comandantes (quién es más
+  fuerte que quién, dentro de las reglas de "no power scaling simple").
 - Arcos narrativos y orden estratégico de las batallas.
-- Muertes importantes y consecuencias de cada Llave.
-- Historia verdadera de Apeiron.
+- Historia verdadera de Apeiron (cuál de las 4 hipótesis, si alguna,
+  resulta cierta — reservado para el tramo final).
 - Final de la obra.
 
 ## 17) Próximo bloque recomendado (orden sugerido por el autor)
