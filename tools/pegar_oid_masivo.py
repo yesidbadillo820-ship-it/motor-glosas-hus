@@ -32,10 +32,12 @@ if len(sys.argv) < 3:
 EXPORT = sys.argv[1]
 MASIVO = sys.argv[2]
 
+# Lo minimo que debe traer el export para poder emparejar.  El
+# 'ListadoConceptos.Oid' es opcional: el reporte CRRPRECEPCIONOBJECION no lo
+# trae (solo el Oid del tramite) y el de las 34 columnas si.
 NEC = [
     "Consecutivo",
     "Oid",
-    "ListadoConceptos.Oid",
     "ListadoConceptos.ConceptoObjecion.Codigo",
     "ListadoConceptos.ServicioProductoFactura.Codigo",
     "ListadoConceptos.ValorObjecion",
@@ -64,8 +66,10 @@ for sn in wb.sheetnames:
         break
 if hoja is None:
     sys.exit(
-        "ERROR: ninguna hoja del export trae las columnas Oid / ListadoConceptos.Oid.\n"
-        "Hojas encontradas: " + ", ".join(wb.sheetnames)
+        "ERROR: ninguna hoja del export trae las columnas necesarias:\n  "
+        + "\n  ".join(NEC)
+        + "\nHojas encontradas: "
+        + ", ".join(wb.sheetnames)
     )
 ws = wb[hoja]
 it = ws.iter_rows(values_only=True)
@@ -73,6 +77,7 @@ H = list(next(it))
 I = {h: i for i, h in enumerate(H)}
 tieneSaldo = "FacturaCartera.Saldo" in I
 tieneConf = "UsuarioConfirmacion.Descripcion" in I
+tieneDetalle = "ListadoConceptos.Oid" in I
 
 cola = defaultdict(deque)
 extra = {}
@@ -88,7 +93,7 @@ for r in it:
         limpia(r[I["ListadoConceptos.ServicioProductoFactura.Codigo"]]),
         num(r[I["ListadoConceptos.ValorObjecion"]]),
     )
-    cola[k].append((r[I["Oid"]], r[I["ListadoConceptos.Oid"]]))
+    cola[k].append((r[I["Oid"]], r[I["ListadoConceptos.Oid"]] if tieneDetalle else None))
     if c not in extra:
         extra[c] = (
             r[I["FacturaCartera.Saldo"]] if tieneSaldo else None,
@@ -97,6 +102,11 @@ for r in it:
         )
 wb.close()
 print("export: hoja '%s', %d renglones" % (hoja, n))
+if not tieneDetalle:
+    print(
+        "AVISO: este export no trae la columna 'ListadoConceptos.Oid'.\n"
+        "       Se pega el Oid del tramite; el del renglon queda pendiente."
+    )
 
 # ── 2. pegar en el masivo ─────────────────────────────────────────────
 wm = openpyxl.load_workbook(MASIVO)
@@ -114,9 +124,10 @@ for fila in range(2, om.max_row + 1):
     if cola.get(k):
         oid, loid = cola[k].popleft()
         om.cell(row=fila, column=23).value = oid  # W  Oid
-        om.cell(row=fila, column=28).value = loid  # AB ListadoConceptos.Oid
         om.cell(row=fila, column=23).fill = openpyxl.styles.PatternFill(fill_type=None)
-        om.cell(row=fila, column=28).fill = openpyxl.styles.PatternFill(fill_type=None)
+        if loid is not None:
+            om.cell(row=fila, column=28).value = loid  # AB ListadoConceptos.Oid
+            om.cell(row=fila, column=28).fill = openpyxl.styles.PatternFill(fill_type=None)
         if cons in extra:
             saldo, conf, confn = extra[cons]
             if saldo is not None:
@@ -131,9 +142,17 @@ for fila in range(2, om.max_row + 1):
 wm.save(MASIVO)
 
 print("Oid pegados : %d de %d" % (puestos, om.max_row - 1))
+if not tieneDetalle:
+    print("Falta todavia la columna 'ListadoConceptos.Oid' (AB) en los %d renglones." % puestos)
 if faltan:
     print("\nSIN OID (%d) - revisar a mano:" % len(faltan))
     for f in faltan:
         print("  fila %d  consecutivo %s  %s  %s  $%s" % f)
-else:
+elif tieneDetalle:
     print("\nLISTO: el archivo quedo completo y se puede cargar.")
+else:
+    print(
+        "\nCruzaron todos los renglones, pero el archivo AUN NO se puede cargar:\n"
+        "hace falta un export que traiga 'ListadoConceptos.Oid' (el de las 34\n"
+        "columnas, el mismo de los archivos GLOSAS_<fecha>.xlsx)."
+    )
