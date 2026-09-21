@@ -19416,7 +19416,60 @@ async function aplicarRefinarLote(glosaId, indice){
 // consolidado conserva el encabezado institucional (Elaboró/Confirmó,
 // Nº OBJECIÓN, VALOR OBJETADO, FACTURA, RADICADO, EPS/PAGADOR) y no
 // incluye los botones de UI ni duplicados.
-function imprimirLoteConsolidado(){
+// ─── FASE 1 (21-09-2026): EL CONSOLIDADO LO ARMA EL SERVIDOR ───────────
+//
+// Lo armaba esta función, en el navegador, y por eso salía con tres defectos
+// que se vieron al regenerar la factura HUS0000549506:
+//
+//   1. PERDÍA CONCEPTOS EN SILENCIO. Salió con 21 de 22, y el que faltó era el
+//      más caro: SO0101, $4.638.000, el 75 % de la plata de la factura. La
+//      portada declaraba «Valor total objetado: $1.531.368» como si esa fuera
+//      la factura entera, y la pantalla decía «✓ Lote completado» con visto
+//      bueno. Lo que no se contesta se ratifica.
+//   2. Imprimía «about:blank» en las 23 páginas.
+//   3. Perdía la relación de soportes, el fundamento normativo y el CUPS —lo
+//      mismo que perdía el botón individual—.
+//
+// Ahora lo pide al servidor. Cada concepto sale del MISMO generador del botón
+// individual, así que hereda sus arreglos, y la portada dice cuántos conceptos
+// tiene la factura, cuántos trae el documento y —nombrados, con su valor— los
+// que NO. Los faltantes los busca el servidor en la base: no se adivinan acá.
+async function imprimirLoteConsolidado(){
+  var lote = window._lote_resultados || [];
+  if(!lote.length){ toast('Sin lote','No hay dictámenes consolidados','warning'); return; }
+
+  var ids = lote.map(function(r){ return (r.snap && r.snap.glosa_id) || r.glosa_id; })
+                .filter(function(x){ return !!x; });
+  if(!ids.length){
+    toast('No se puede armar el consolidado',
+      'Los conceptos todavía no tienen número interno, así que el servidor no '
+      + 'puede armar el documento. Analice la factura y vuelva a intentarlo.',
+      'error');
+    return;
+  }
+  try{
+    var r = await fetch('/glosas/lote/consolidado.pdf?ids=' + ids.join(','), {headers: authH()});
+    if(!r.ok){
+      var d = {}; try{ d = await r.json(); }catch(_){}
+      toast('Error', d.detail || 'No se pudo armar el consolidado ('+r.status+')', 'error');
+      return;
+    }
+    var blob = await r.blob();
+    var cd = r.headers.get('content-disposition') || '';
+    var m = cd.match(/filename="?([^";]+)"?/);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (m && m[1]) || 'respuesta-consolidada.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    toast('Consolidado listo',
+      'Revise la PORTADA: dice cuántos conceptos tiene la factura y cuáles '
+      + 'quedaron sin responder.', 'success');
+  }catch(e){ toast('Error', 'Conexión: ' + e.message, 'error'); }
+}
+
+// ── Lo de abajo queda sin uso hasta terminar de limpiar la Fase 1 ──
+function _imprimirLoteConsolidadoNavegadorViejo(){
   var lote = window._lote_resultados || [];
   if(!lote.length){ toast('Sin lote','No hay dictámenes consolidados','warning'); return; }
 

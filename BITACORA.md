@@ -10,6 +10,66 @@
 
 ---
 
+### FASE 1 (cierre) — El consolidado ya dice lo que NO trae (21-09)
+
+Era el defecto más caro que quedaba. Al regenerar la **HUS0000549506**, el PDF
+consolidado salió con **21 conceptos de 22** y su portada declaraba:
+
+> Conceptos: 21 · **Valor total objetado: $1.531.368**
+
+La entidad había objetado **$6.169.368**. Faltaba el concepto 16 —SO0101,
+internación en cuidado intermedio neonatal, **$4.638.000**, el 75 % de la plata—
+y **en ninguna parte del papel decía que faltaba**. La pantalla mostró
+«✓ Lote completado» con visto bueno.
+
+Lo que no se contesta, la entidad lo da por aceptado. Radicar ese PDF era
+regalar $4.638.000.
+
+**No era un error de cálculo.** Era la guarda del 15-09 funcionando: cuando el
+motor no puede garantizar que un dictamen es de ese renglón, lo descarta antes
+que darle el de otro —correcto—. Lo que nadie manejó fue la consecuencia: el
+documento salía incompleto presentándose como completo.
+
+#### La portada nueva
+
+| | |
+|---|---|
+| Conceptos de la factura | **22** |
+| Conceptos en este documento | **21** |
+| Valor que este documento responde | $ 1.531.368 |
+| **Valor SIN responder** | **$ 4.638.000** |
+
+Y debajo, en rojo y antes del índice, el concepto que falta **con su nombre y su
+valor**, y el aviso: *«Lo que no se contesta la entidad lo da por aceptado»*.
+
+Los faltantes **no se adivinan**: el servidor los busca en la base por número de
+factura. Si un concepto de esa factura no tiene dictamen, sale en la portada.
+
+#### Cómo se hizo, y por qué así
+
+**No se reescribió el generador que ya funciona.** Cada concepto se produce con
+el **mismo** `generar_pdf_dictamen` del botón individual —la página que el
+auditor ya validó, con sus cinco bloques— y las páginas se unen. Así el
+consolidado **hereda gratis** cada arreglo del individual, que es exactamente lo
+que no pasaba con tres generadores distintos.
+
+De paso desaparecieron el «about:blank» de las 23 hojas y la fecha del
+navegador, porque ya no hay navegador de por medio.
+
+**23 pruebas**, medidas sobre los 21 escritos reales de esa misma factura.
+
+#### Estado de la Fase 1
+
+| Documento | Quién lo arma |
+|---|---|
+| Dictamen individual | **El servidor** |
+| Consolidado del lote | **El servidor** |
+| Excel radicable | El servidor (ya estaba) |
+
+Los tres generadores pasaron a uno. Queda por limpiar el código muerto del
+navegador —está sin uso, marcado— y el router `dictamen_pdf.py` que no llama
+nadie.
+
 ### FASE 1 — Un solo generador, y el papel que se radicaba estaba incompleto (21-09)
 
 Yesid autorizó matar los generadores redundantes con una condición escrita: *«no
