@@ -46,6 +46,34 @@ _MESES_ES = [
 ]
 
 
+# ─── «OTRA / SIN DEFINIR» NO ES UNA ENTIDAD (08-09-2026, movida acá el 21-09) ──
+#
+# Es el marcador del desplegable cuando el auditor no eligió pagador. En el
+# documento impreso salía como si fuera el nombre de la entidad a la que se
+# radica. La regla vivía en el JavaScript que armaba el papel; al pasar el
+# documento al servidor (Fase 1) se habría quedado atrás — lo cazó la prueba
+# del 08-09 que la custodiaba. Ahora vive donde se arma el documento, así que
+# vale para el dictamen individual Y para el consolidado.
+# El marcador viaja con varias caras: el desplegable guarda «OTRA / SIN
+# DEFINIR», y `resolver_entidad_mostrar` lo devuelve recortado a «SIN DEFINIR».
+# Las dos son el mismo «el auditor no eligió pagador», y ninguna es el nombre de
+# una entidad. La primera versión de esta regla sólo cazaba la primera cara y el
+# documento individual seguía saliendo con «EPS / Entidad: SIN DEFINIR».
+_MARCADOR_SIN_ELEGIR = re.compile(
+    r"^\s*(OTRA(\s*[/\-]\s*SIN\s+DEFINIR)?|SIN\s+DEFINIR|SIN\s+IDENTIFICAR|N/?A)\s*$",
+    re.IGNORECASE,
+)
+SIN_IDENTIFICAR = "ENTIDAD PAGADORA SIN IDENTIFICAR"
+
+
+def entidad_para_el_papel(nombre) -> str:
+    """El nombre de la entidad como debe salir impreso."""
+    texto = str(nombre or "").strip()
+    if not texto or texto == "—" or _MARCADOR_SIN_ELEGIR.match(texto):
+        return SIN_IDENTIFICAR
+    return texto
+
+
 def _fecha_larga_bogota() -> str:
     """'Bucaramanga, 10 de junio de 2026' en hora de Colombia."""
     hoy = ahora_bogota()
@@ -221,6 +249,7 @@ def generar_pdf_dictamen(glosa) -> bytes:
         )
     except Exception:
         entidad = getattr(glosa, "eps", None) or "—"
+    entidad = entidad_para_el_papel(entidad)
 
     datos = [
         ["EPS / Entidad", entidad[:90]],
@@ -640,7 +669,9 @@ def generar_pdf_consolidado(
 
     primera = con_escrito[0]
     factura = getattr(primera, "factura", "") or ""
-    entidad = getattr(primera, "tercero_nombre", None) or getattr(primera, "eps", "") or ""
+    entidad = entidad_para_el_papel(
+        getattr(primera, "tercero_nombre", None) or getattr(primera, "eps", "")
+    )
 
     salida = pymupdf.open()
     portada = pymupdf.open(

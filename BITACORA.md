@@ -58,6 +58,23 @@ navegador, porque ya no hay navegador de por medio.
 
 **23 pruebas**, medidas sobre los 21 escritos reales de esa misma factura.
 
+#### Y el gate lo paró antes de entregarlo
+
+La batería completa salió **ROJA**: una prueba del 08-09 cuidaba que el
+documento impreso **no dijera «OTRA / SIN DEFINIR»** —el marcador del
+desplegable cuando nadie eligió pagador— como si fuera el nombre de la entidad.
+Esa regla vivía en el JavaScript que armaba el papel, y al mover el documento al
+servidor **se quedó atrás**.
+
+Se movió la regla a donde ahora se arma el documento, así que ahora cubre el
+consolidado **y** el dictamen individual. Y al comprobarlo apareció una segunda
+cara del mismo marcador: `resolver_entidad_mostrar` lo devuelve recortado a
+«**SIN DEFINIR**», y el dictamen individual salía con «EPS / Entidad: SIN
+DEFINIR». La regla caza las dos, más «N/A» y el guión.
+
+Es exactamente para lo que sirve el gate local: una regla que se pierde al mover
+código no la ve nadie leyendo el diff.
+
 #### Estado de la Fase 1
 
 | Documento | Quién lo arma |
