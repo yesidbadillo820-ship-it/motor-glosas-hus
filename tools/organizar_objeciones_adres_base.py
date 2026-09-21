@@ -180,30 +180,60 @@ def _celda(fila: tuple, idx: dict[str, int], clave: str) -> object:
     return fila[i] if i is not None and i < len(fila) else None
 
 
-# El servicio va embutido al final de la observación, con esta forma:
+# El ADRES manda la observación en dos formas, y las dos hay que leerlas.
+#
+# FORMA A (paquete 31073, septiembre): el servicio va en la mitad y el texto
+# cierra con el valor.
 #
 #   … -Procedimientos-39145-Consulta de urgencias. . POR VALOR $100
 #      ╰────┬───────╯ ╰─┬─╯ ╰────────┬──────────╯
 #          tipo       código      descripción
 #
-# Se exige código Y descripción no vacíos a propósito: las glosas de la
-# reclamación entera vienen como «-Reclamacion--. . POR VALOR $71.500», sin
-# servicio, y ésas no tienen nada que cruzar. Si la forma no calza, el renglón
-# sale con SLNSERPRO vacío y va a REVISAR: nunca se adivina el servicio.
-# El `.*` del principio es GOLOSO a propósito: manda el ÚLTIMO corte posible,
-# que es el del servicio. Sin él, en «4308- mayor valor-Procedimientos-21102-…»
-# el primer corte también calza y el código sale como «Procedimientos-21102».
-# En este lote no se notó por pura casualidad —el texto de la causal era más
-# largo que el tope del grupo `tipo`— y en el lote siguiente habría salido mal.
-# El código va sin guiones por lo mismo: con guiones se come el tipo. Un
-# registro INVIMA con guiones (2016DM-0000315-R2) no se extrae, y el renglón
-# va a REVISAR en vez de salir mal leído.
+# FORMA B (paquete de septiembre 21): al revés — el nombre primero y el código
+# de último, sin el valor al final.
+#
+#   SE GLOSA--Terapia física, sesión-Procedimientos-29112
+#              ╰──────┬──────────╯ ╰────┬───────╯ ╰─┬─╯
+#                 descripción          tipo       código
+#
+# La forma B se ancla en el TIPO, que es un vocabulario cerrado, y no en los
+# guiones: los códigos de medicamento traen guión adentro («29523-4») y contarlos
+# de atrás para adelante los partiría en dos.
+TIPOS_ELEMENTO: tuple[str, ...] = (
+    "Procedimientos",
+    "Medicamentos",
+    "Dispositivos Médicos",
+    "Material de Osteosíntesis",
+    "Insumo",
+    "Insumos",
+    "No incluido manual tarifario",
+    "Reclamacion",
+    "Reclamación",
+)
+
+# Forma A. El `.*` del principio es GOLOSO a propósito: manda el ÚLTIMO corte
+# posible, que es el del servicio. Sin él, en
+# «4308- mayor valor-Procedimientos-21102-…» el primer corte también calza y el
+# código sale como «Procedimientos-21102». En el lote del 17-09 no se notó por
+# pura casualidad —el texto de la causal era más largo que el tope del grupo
+# `tipo`— y en el siguiente habría salido mal.
 RE_SERVICIO = re.compile(
     r".*-(?P<tipo>[^-]{3,40})"
     r"-(?P<codigo>[A-Za-z0-9.]{3,30})"
     r"-(?P<desc>[^-].*?)"
     r"\s*\.\s*\.\s*POR\s+VALOR",
     re.IGNORECASE | re.DOTALL,
+)
+
+# Forma B, anclada al final del texto y al vocabulario de tipos. El código puede
+# venir vacío: los dispositivos médicos, los insumos y el material de
+# osteosíntesis no tienen código en el tarifario SOAT, y las causales de la
+# reclamación entera («-Reclamacion-») no nombran servicio ninguno.
+RE_SERVICIO_FINAL = re.compile(
+    r"-(?P<desc>[^-]*)"
+    r"-(?P<tipo>" + "|".join(re.escape(t) for t in TIPOS_ELEMENTO) + r")"
+    r"-(?P<codigo>[A-Za-z0-9.\-]*)\s*$",
+    re.IGNORECASE,
 )
 
 
@@ -213,7 +243,8 @@ def servicio_de_la_observacion(texto: object) -> tuple[str, str]:
     Cadenas vacías cuando la glosa no habla de un servicio (las causales de la
     reclamación completa) o cuando el texto no trae la forma esperada.
     """
-    m = RE_SERVICIO.search(str(texto or ""))
+    t = str(texto or "")
+    m = RE_SERVICIO.search(t) or RE_SERVICIO_FINAL.search(t)
     if not m:
         return "", ""
     return m.group("codigo").strip(), " ".join(m.group("desc").split())
