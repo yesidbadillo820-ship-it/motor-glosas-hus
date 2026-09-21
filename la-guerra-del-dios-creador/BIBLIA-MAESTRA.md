@@ -225,17 +225,43 @@ Apeiron. **No diseñar arcos ni batallas grandes hasta cerrar esas bases.**
 
 ## 16) Estado del proyecto
 
-**Cerrado:** Apeiron · Instante Cero · 12 Hermanos · concepto de las 10
-Llaves · 20 Generales Divinos (lista base) · 20 Comandantes Humanos ·
-Sargón de Acad en #18 · Catalina de Erauso en #6 · Simo Häyhä en #19 ·
-Tomoe Gozen/Caín/Harriet Tubman/Nzinga fuera · regla de los Ecos
-Primordiales · guerra en lugar de torneo · misterio de Apeiron sin revelar
-· **20 Ecos Primordiales completos y verificados** (`ecos-primordiales.md`).
+**Cerrado y sellado (canon congelado, no modificar sin autorización
+explícita del autor):**
+
+- Apeiron · Instante Cero · 4 hipótesis sin confirmar sobre por qué fue
+  encerrado (Purga / Crisol / Malentendido / Verdad desconocida — ninguna
+  es canon todavía).
+- Los 12 Hermanos (con fisuras políticas propias, no un bloque unido).
+- **Los 20 Comandantes Humanos, elenco definitivo y cerrado:** Alejandro
+  Magno, Juana de Arco, Miyamoto Musashi, Boudica, Aníbal Barca, Catalina
+  de Erauso, Gengis Kan, Espartaco, Leónidas I, Artemisia I de Caria, Shaka
+  Zulu, Ricardo I de Inglaterra, Khalid ibn al-Walid, Yi Sun-sin, Vlad III,
+  Nakano Takeko, Subotai, Sargón de Acad, Simo Häyhä, Pachacútec. **Fuera
+  del canon, no reintroducir:** Tomoe Gozen, Caín, Harriet Tubman, Nzinga,
+  Zenobia, Chandragupta, Lozen.
+- **Los 20 Generales Divinos, con poder y ejército completos**
+  (`generales-divinos.md`): Zeus, Amaterasu, Susanoo, Perún, Quetzalcóatl,
+  Loki, Erlang Shen, Hades, Ogún, Ishtar, Tūmatauenga, Indra, Sekhmet,
+  Huitzilopochtli, Anubis, Morrígan, Shiva, Viracocha, Odín, Lugh. Regla:
+  máximo 2 dioses por cultura (se corrigió un error que tenía 3 griegos —
+  Athena fue reemplazada por Viracocha).
+- **Tabla de rivalidades humano-dios, definitiva y completa** (20 de 20,
+  sin nombres ya descartados) — ver `generales-divinos.md`.
+- No existe un nivel intermedio de "8 Generales" — quedó absorbido en la
+  lista de 20 Generales Divinos.
+- Regla de los Ecos Primordiales · guerra en lugar de torneo · misterio de
+  Apeiron sin revelar · **20 Ecos Primordiales completos y verificados**
+  (`ecos-primordiales.md`).
+
+**Nota de continuidad:** este proyecto se desarrolla en paralelo con Gemini
+(el autor lleva ambas conversaciones). El canon de comandantes humanos,
+12 Hermanos y reglas generales fue fijado y congelado explícitamente por el
+autor tras varias rondas de auditoría histórica con Gemini — cualquier
+sesión futura debe respetar ese canon tal como queda documentado acá, no
+regenerarlo desde cero.
 
 **Todavía por desarrollar:**
-- Ejércitos humanos (20).
-- Poderes definitivos de los 20 dioses.
-- Ejércitos divinos (20).
+- Ejércitos humanos (20) en el mismo nivel de detalle que los divinos.
 - Relaciones entre comandantes / entre dioses / entre los 12 Hermanos.
 - Mapa de la guerra, sistema logístico, jerarquía de poder.
 - Arcos narrativos y orden estratégico de las batallas.
