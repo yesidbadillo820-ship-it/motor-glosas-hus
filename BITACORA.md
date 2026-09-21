@@ -1265,6 +1265,14 @@ veredicto fue **3 de 7 listas para cargar**:
 - Se corrigió el script para que la lista del robot salga SOLO con las
   aprobadas (la primera versión incluía las 7 y el masivo habría intentado
   cargar las rechazadas).
+- **Más tarde llegó otro pedido:** armar el expediente de **8 facturas
+  radicadas el 10 y 11-09** (Excel FACTURAS_RADICADAS: 553003, 553016,
+  553306, 553762, 554159, 554912, 559329, 559335) para hacerles notas
+  crédito. Quedó `tools\lotes\armar_expedientes_facturas_sep26.ps1`: trae
+  del share (`FACTURAS_SALUD` del periodo) TODO lo de cada factura —XML,
+  PDFs, JSON del RIPS enviado, CUV, carpeta RIPS completa— a una subcarpeta
+  por factura en `EXPEDIENTES_PARA_NOTAS_2026-09`, y de paso lee el CUV de
+  cada una (aprobado/rechazado y por qué). Genera `_RESUMEN.csv`.
 
 Llegó el ZIP del acta 869 con **7 CRRP de notas crédito** — es Facturación
 respondiendo lo pedido el 24-08: las notas de 443566 y 486894 (2 de las 3
@@ -18606,6 +18614,12 @@ Tres cosas, en este orden:
 ### Notas crédito del Dispensario (actualizado 21-09)
 - ~~Cargar al SIMED las notas del acta 858 con CUV vigente~~ **Hecho el
   mismo 24-08: las 21 del acta 858 quedaron cargadas (21/21 OK).**
+- **Expedientes para notas de las 8 facturas radicadas de sept** (553003,
+  553016, 553306, 553762, 554159, 554912, 559329, 559335): correr
+  `powershell -ExecutionPolicy Bypass -File tools\lotes\armar_expedientes_facturas_sep26.ps1`
+  — arma `EXPEDIENTES_PARA_NOTAS_2026-09\<factura>\` con todo lo del share
+  (RIPS enviado, CUV, XML, PDFs) y el `_RESUMEN.csv` con el estado del CUV
+  de cada una. Con los expedientes en mano se preparan las notas.
 - **LO PRIMERO — Acta 869, cargar las 3 aprobadas:** el chequeo del 21-09 dio
   **3 listas / 4 bloqueadas**. Piloto con la 335508 (fact. 420099, browser
   visible) y luego las otras 2 (335511 y 335512) con la lista
