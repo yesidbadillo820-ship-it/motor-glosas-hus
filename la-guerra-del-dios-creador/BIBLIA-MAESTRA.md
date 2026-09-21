@@ -266,8 +266,16 @@ regenerarlo desde cero.
   del Pragmatismo, Eje de la Voluntad, Eje de los Lobos Solitarios, Eje
   Defensivo — La Muralla del Sur).
 
+- **Los 20 Ejércitos Divinos, completos** (`ejercitos-divinos.md`): fuente
+  de tropas (no son infinitos — dependen de fe, juramento, muerte o ritual
+  según el dios), composición, mando, unidad de élite, doctrina, terreno,
+  debilidad estratégica, y las **seis facciones divinas** (Orden Absoluto,
+  Luz y Juicio, Instinto Primordial, Engaño y Sombra, Transformación
+  Cíclica, Artesanos y Sabios).
+
 **Todavía por desarrollar:**
-- Relaciones entre comandantes / entre dioses / entre los 12 Hermanos.
+- Relaciones entre comandantes / entre dioses / entre los 12 Hermanos
+  (más allá de las facciones ya trazadas — alianzas y traiciones puntuales).
 - Mapa de la guerra, sistema logístico, jerarquía de poder.
 - Arcos narrativos y orden estratégico de las batallas.
 - Muertes importantes y consecuencias de cada Llave.
