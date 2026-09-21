@@ -351,6 +351,18 @@ def generar_pdf_dictamen(glosa) -> bytes:
             st_pie,
         )
     )
+    # 21-09-2026 (Fase 1) — LOS CORREOS DONDE LA ENTIDAD CONTESTA.
+    # Único campo que el papel del navegador traía y este no. Se comparó campo
+    # por campo contra los 22 escritos reales que el motor ya había producido,
+    # y salió éste: sin los correos, la entidad no sabe a dónde responder la
+    # glosa ni a dónde mandar el soporte que falte.
+    story.append(
+        Paragraph(
+            "Cualquier información sobre esta respuesta a los correos "
+            "institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co",
+            st_pie,
+        )
+    )
 
     doc.build(story)
     return buf.getvalue()

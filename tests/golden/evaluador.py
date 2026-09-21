@@ -394,6 +394,15 @@ def _evaluar_papel_real(caso: dict) -> list[dict]:
         "no se encuentra el arranque del escrito",
     )
 
+    # 21-09-2026 — un escrito que no pide nada. El concepto 1 de la 549506
+    # cierra con «SE REAFIRMA QUE LA COBERTURA ES INTEGRAL» y nunca solicita el
+    # levantamiento. La entidad no tiene qué conceder: puede archivarlo.
+    _check(
+        "pide_el_levantamiento",
+        "LEVANTAMIENTO" in texto.upper() or "SE SOLICITA" in texto.upper(),
+        "el escrito no pide nada — la entidad no tiene qué conceder",
+    )
+
     cod = (caso.get("codigo_glosa") or "").strip().upper()
     _check(
         "nombra_la_causal",

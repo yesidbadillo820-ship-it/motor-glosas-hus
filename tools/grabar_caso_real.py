@@ -113,6 +113,8 @@ def defectos_del_papel(e: dict) -> list[str]:
     val = re.sub(r"[^0-9]", "", e.get("valor_objetado") or "")
     if not val or int(val) == 0:
         malos.append("reclama_una_plata")
+    if "LEVANTAMIENTO" not in texto.upper() and "SE SOLICITA" not in texto.upper():
+        malos.append("pide_el_levantamiento")
     eps = (e.get("eps") or "").strip().upper()
     if not eps or "SIN IDENTIFICAR" in eps:
         malos.append("identifica_a_la_entidad")

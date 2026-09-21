@@ -20987,6 +20987,45 @@ function imprimirDictamen(){
     return;
   }
 
+  // ─── FASE 1 (21-09-2026): UN SOLO GENERADOR DE DOCUMENTO ───────────────
+  //
+  // Este botón imprimía el papel DESDE EL NAVEGADOR, y por eso el documento
+  // que se radicaba salía incompleto y sucio. Se comprobó contra los 22
+  // escritos reales guardados en el juego dorado: de todo lo que el dictamen
+  // muestra en pantalla, al papel sólo llegaba el párrafo del argumento.
+  //
+  // NO llegaba NINGUNO de estos:
+  //     · la RELACIÓN DE SOPORTES APORTADOS, con el marco legal de cada
+  //       documento — que en una glosa de soportes ES el argumento
+  //     · el FUNDAMENTO NORMATIVO (las tres normas del caso)
+  //     · el servicio objetado con su CUPS
+  //     · el contrato aplicable (llegaba en 1 de los 22)
+  //     · el consecutivo del dictamen
+  //
+  // Y sí llegaba lo que no debía: «about:blank» impreso en las 23 páginas y
+  // la fecha del navegador en cada hoja.
+  //
+  // El generador del SERVIDOR ya traía los cinco bloques —se comprobó antes de
+  // escribir una línea— y además el espacio de firma y sello, la hora de
+  // Colombia y el aviso de verificar antes de radicar. Ya existía
+  // `descargarPdfRespuesta()`, completa y funcionando, y no la llamaba nadie.
+  //
+  // Desde acá el botón la usa. Un solo generador: lo que se arregle en él
+  // llega a todas partes, que es lo que no pasaba con tres.
+  if (lastResult.glosa_id) {
+    descargarPdfRespuesta(lastResult.glosa_id);
+    return;
+  }
+  // Sin glosa guardada no hay qué pedirle al servidor. Antes de la Fase 1 esto
+  // imprimía igual, desde el navegador; ahora se dice y no se saca el papel.
+  toast('No se imprime: la glosa no está guardada',
+    'El dictamen todavía no tiene número interno, así que el servidor no puede '
+    + 'armar el documento. Analice o guarde la glosa y vuelva a intentarlo.',
+    'error');
+  return;
+
+  // ── Lo de abajo queda como estaba, sin uso, hasta terminar la Fase 1 ──
+  /* eslint-disable no-unreachable */
   var w=window.open('','_blank');
   // 21-09-2026 — EL «Nº OBJECIÓN» ERA INVENTADO. Acá había un
   // `Math.floor(100000 + Math.random()*900000)`, y el comentario al lado lo

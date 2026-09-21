@@ -10,6 +10,80 @@
 
 ---
 
+### FASE 1 — Un solo generador, y el papel que se radicaba estaba incompleto (21-09)
+
+Yesid autorizó matar los generadores redundantes con una condición escrita: *«no
+me importa que el PDF cambie su aspecto visual, siempre y cuando el documento
+contenga absolutamente todos los campos, normativas y requisitos legales
+obligatorios para poder radicarlo»*.
+
+**Antes de tocar una línea se midió.** Contra los 22 papeles reales guardados en
+la Fase 0. Y lo que salió cambió el trabajo entero.
+
+#### El papel que se radicaba ya estaba incompleto
+
+De todo lo que el dictamen muestra en pantalla, al papel sólo llegaba **el
+párrafo del argumento**. No llegaba ninguno de estos, en ninguno de los 22:
+
+| Bloque | ¿Llegaba? |
+|---|---|
+| La argumentación jurídica | Sí |
+| **RELACIÓN DE SOPORTES APORTADOS** (los 11 documentos con su marco legal) | **Ninguno** |
+| **FUNDAMENTO NORMATIVO** (las 3 normas del caso) | **Ninguno** |
+| **Servicio objetado** con su CUPS | **Ninguno** |
+| **Contrato** aplicable | 1 de 22 |
+| **Consecutivo** del dictamen | **Ninguno** |
+
+En una glosa de soportes, esa tabla **es el argumento**: es la que prueba que se
+aportó lo que la causal exige. Se estaba radicando sin ella.
+
+Y sí llegaba lo que no debía: «about:blank» impreso en las 23 páginas.
+
+#### La buena noticia: no había que construir nada
+
+**El generador del servidor ya traía los cinco bloques.** Se comprobó antes de
+escribir código. Y además traía el espacio de firma y sello, la hora de
+Colombia y el aviso de verificar antes de radicar.
+
+Más todavía: ya existía `descargarPdfRespuesta()` —completa, funcionando— **y
+no la llamaba nadie**. El botón imprimía desde el navegador teniendo eso al
+lado.
+
+Así que la Fase 1 resultó ser **apuntar el botón**, no construir bloques. Tres
+cambios pequeños en vez de una reescritura.
+
+#### Lo que se hizo
+
+1. **El botón «🖨 Imprimir / PDF radicable» llama al generador del servidor.**
+   Con eso llegan los cinco bloques, desaparece el «about:blank» y los arreglos
+   se aplican **una sola vez** en vez de tres.
+2. **Los correos institucionales al pie del documento del servidor** —
+   `cartera@hus.gov.co` y `glosasydevoluciones@hus.gov.co`—. Era el único campo
+   que el papel viejo traía y el nuevo no. Sin ellos la entidad no sabe a dónde
+   contestar.
+3. **Sin glosa guardada ya no se saca papel.** Antes imprimía igual.
+
+#### Lo que la prueba cazó, otra vez
+
+**Un escrito que no pide nada.** El concepto 1 de la 549506 (CO0601, $2.000)
+cierra con «SE REAFIRMA QUE LA COBERTURA ES INTEGRAL» y **nunca solicita el
+levantamiento**. La entidad no tiene qué conceder: puede archivarlo. Quedó como
+invariante vigilada y ese papel lo declara.
+
+Y cazó un error **mío**: mi primera prueba le exigía la petición de levantamiento
+a todos los papeles. Eso no mide si se perdió algo —mide mi suposición—. La
+invariante correcta compara **lo viejo contra lo nuevo**: lo que el papel viejo
+traía, el nuevo tiene que traerlo.
+
+**49 pruebas nuevas** de aceptación, medidas contra los papeles reales.
+
+#### Lo que falta de la Fase 1
+
+El **PDF consolidado del lote** sigue armado por el navegador. Es el que pierde
+conceptos en silencio —los $4.638.000 de la 549506— y el que trae el
+«about:blank» en cada hoja. Necesita un generador en el servidor que arme el
+consolidado; es el siguiente paso.
+
 ### FASE 0 — La red de seguridad, instalada (21-09)
 
 Yesid paró la máquina de parches y pidió un análisis estructural. El
