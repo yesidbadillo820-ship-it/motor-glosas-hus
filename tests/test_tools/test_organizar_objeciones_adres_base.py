@@ -458,3 +458,72 @@ def test_lo_completado_tambien_pasa_la_comprobacion():
     registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
     ob.completar_codigos_soat(registros, trazas)
     assert ob.codigos_que_no_nombra_la_glosa(registros, trazas) == []
+
+
+# ─── La otra forma de la observación (el código de último) ───────────────────
+
+# El ADRES manda la observación en dos formas. En la de septiembre 21 el nombre
+# va primero y el código de último, sin el valor al final.
+OBS_B_TERAPIA = "SE GLOSA--Terapia física, sesión-Procedimientos-29112"
+OBS_B_MEDICAMENTO = (
+    "4010- ítem ya cobrado -DEXTROSA AL 10% USP BOLSA PLASTICA PVC GRADO "
+    "MEDICO POR 500 ML-Medicamentos-1982214-2"
+)
+OBS_B_DISPOSITIVO = (
+    "4010- SE RECONOCE 1 VENDA DE CADA TIPO -VENDA DE ALGODON 6 X 5 YARDAS-Dispositivos Médicos-"
+)
+OBS_B_RECLAMACION = (
+    "2103- Existe inconsistencia entre el formulario de reclamación y los "
+    "soportes EN RELACION CON (FECHA DE EGRESO).--Reclamacion-"
+)
+
+
+def test_lee_la_forma_con_el_codigo_al_final():
+    assert ob.servicio_de_la_observacion(OBS_B_TERAPIA) == ("29112", "Terapia física, sesión")
+
+
+def test_el_codigo_de_medicamento_conserva_su_guion():
+    """`1982214-2` es un registro INVIMA: partirlo en dos lo dañaría.
+
+    Por eso la forma B se ancla en el TIPO —vocabulario cerrado— y no en
+    contar guiones de atrás para adelante.
+    """
+    cod, desc = ob.servicio_de_la_observacion(OBS_B_MEDICAMENTO)
+    assert cod == "1982214-2"
+    assert desc.startswith("DEXTROSA AL 10%")
+
+
+def test_un_dispositivo_medico_no_tiene_codigo_soat():
+    """El tarifario SOAT no codifica dispositivos: el ADRES los manda sin código.
+
+    Se rescata el nombre igual, que es con lo que el auditor lo ubica.
+    """
+    cod, desc = ob.servicio_de_la_observacion(OBS_B_DISPOSITIVO)
+    assert cod == ""
+    assert desc == "VENDA DE ALGODON 6 X 5 YARDAS"
+
+
+def test_la_reclamacion_completa_tampoco_trae_codigo_en_la_forma_b():
+    assert ob.servicio_de_la_observacion(OBS_B_RECLAMACION) == ("", "")
+
+
+def test_las_dos_formas_conviven():
+    """El bot no puede quedarse con una: los dos paquetes siguen llegando."""
+    assert ob.servicio_de_la_observacion(OBS_CONSULTA)[0] == "39145"
+    assert ob.servicio_de_la_observacion(OBS_B_TERAPIA)[0] == "29112"
+
+
+def test_la_forma_b_llega_hasta_slnserpro():
+    filas = [("HUS0000461890", "SO6101", 31800, OBS_B_TERAPIA)]
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA)
+    assert registros[0]["SLNSERPRO"] == "29112"
+    assert registros[0]["CROVALOBJ"] == 31800
+
+
+@pytest.mark.parametrize(
+    "tipo", ["Material de Osteosíntesis", "Insumo", "No incluido manual tarifario"]
+)
+def test_los_tipos_sin_codigo_del_tarifario(tipo):
+    cod, desc = ob.servicio_de_la_observacion(f"4010- algo -GLUCOMETRIA ART 87-{tipo}-")
+    assert cod == ""
+    assert desc == "GLUCOMETRIA ART 87"

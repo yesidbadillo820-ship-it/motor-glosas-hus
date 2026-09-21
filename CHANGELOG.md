@@ -1,5 +1,31 @@
 # Registro de cambios
 
+## Sesión 21-sep-2026 — El ADRES cambió la forma de la observación
+
+El bot no podía leer el paquete nuevo. El ADRES manda el servicio metido en el
+texto de la observación, y cambió el orden:
+
+    forma A (31073)   …-Procedimientos-39145-Consulta de urgencias. . POR VALOR $100
+    forma B (21-09)   SE GLOSA--Terapia física, sesión-Procedimientos-29112
+
+En la forma B el código va de último y no hay valor al final, así que la
+expresión de la forma A no calza con ninguna de las 1.650 glosas del lote.
+
+`servicio_de_la_observacion()` ahora prueba las dos. La forma B se ancla en el
+**tipo de elemento** —vocabulario cerrado: `Procedimientos`, `Medicamentos`,
+`Dispositivos Médicos`, `Material de Osteosíntesis`, `Insumo`, `No incluido
+manual tarifario`, `Reclamacion`— y no en contar guiones: los códigos de
+medicamento son registros INVIMA con guión adentro (`1982214-2`, `39007-02`) y
+contarlos de atrás para adelante los partiría en dos.
+
+Sobre el lote real: **1.103 de 1.650 glosas** salen con código (893 del
+tarifario SOAT y 202 registros INVIMA). Las otras 547 son dispositivos médicos,
+insumos y material de osteosíntesis, que el tarifario SOAT **no codifica**: el
+ADRES las manda sin código y el bot rescata el nombre.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **58 pruebas**.
+
+
 ## Sesión 17-sep-2026 (noche) — En el ADRES, `SLNSERPRO` lleva el código SOAT
 
 **El bot ponía el código equivocado.** `organizar_objeciones_adres_base.py`

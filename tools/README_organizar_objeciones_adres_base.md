@@ -55,6 +55,36 @@ Así se cayó el cargue del **02-09-2026**: las 41 filas, una por una. El
 `MANUAL_SOAT_UVB` traduce entre los dos mundos (`SERVICIO IPS` ↔ `CODIGO_SOAT`)
 y sirve para entender la equivalencia, pero **el archivo lleva el SOAT**.
 
+### El ADRES manda la observación en DOS formas
+
+Las dos hay que leerlas, porque los dos paquetes siguen llegando.
+
+**Forma A** (paquete 31073): el servicio va en la mitad y el texto cierra con
+el valor.
+
+    … -Procedimientos-39145-Consulta de urgencias. . POR VALOR $100
+       ╰────┬───────╯ ╰─┬─╯ ╰────────┬──────────╯
+           tipo       código      descripción
+
+**Forma B** (paquete del 21-09): al revés — el nombre primero y el código de
+último, sin el valor al final.
+
+    SE GLOSA--Terapia física, sesión-Procedimientos-29112
+               ╰──────┬──────────╯ ╰────┬───────╯ ╰─┬─╯
+                  descripción          tipo       código
+
+La forma B se ancla en el **tipo de elemento**, que es un vocabulario cerrado
+—`Procedimientos`, `Medicamentos`, `Dispositivos Médicos`, `Material de
+Osteosíntesis`, `Insumo`, `No incluido manual tarifario`, `Reclamacion`— y no
+en contar guiones: los códigos de medicamento son registros INVIMA con guión
+adentro (`1982214-2`, `39007-02`) y contarlos de atrás para adelante los
+partiría en dos.
+
+**Hay elementos que el ADRES manda SIN código**, y no es un error del bot: el
+tarifario SOAT no codifica dispositivos médicos, insumos ni material de
+osteosíntesis. En el paquete del 21-09 fueron **547 de 1.650 glosas**. El
+nombre sí se rescata, que es con lo que el auditor los ubica.
+
 ### Qué pasa entonces con el cruce contra el DGH
 
 El bot sigue cruzando la glosa contra el export de servicios facturados, pero
