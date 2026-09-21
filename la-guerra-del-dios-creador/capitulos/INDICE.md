@@ -10,7 +10,8 @@
 |---|---|---|---|
 | 1 | El Ritual Prohibido | Alejandro Magno | ✅ |
 | 2 | Mil Rostros, Ninguna Verdad | Catalina de Erauso | ✅ |
-| 3 | El Rey que No Pidió Corona | — | ⏳ pendiente |
+| 3 | El Rey que No Pidió Corona | Alejandro Magno / Espartaco | ✅ |
+| 4 | El Primer Frente | — | ⏳ pendiente |
 
 ## Arcos 2-12
 
