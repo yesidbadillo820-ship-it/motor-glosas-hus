@@ -240,6 +240,33 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 21-09-2026 — Llegan las notas crédito del ACTA 869 (Dispensario): lote preparado para cargar
+
+Llegó el ZIP del acta 869 con **7 CRRP de notas crédito** — es Facturación
+respondiendo lo pedido el 24-08: las notas de 443566 y 486894 (2 de las 3
+"aceptadas sin NC"), y notas NUEVAS para las que estaban con CUV rechazado:
+436861 y 441161 (diagnóstico repetido), 442517 (precio de medicamento) y
+420099 (la del validador caído de junio). También vino la de 471130.
+
+**Trampa detectada y esquivada:** el número del NOMBRE de cada PDF
+(NC252372, NC273940…) es el consecutivo contable, NO la Nota Electrónica.
+La NE real se leyó del CONTENIDO de cada CRRP: 471130→**310538**,
+436861→**332799**, 442517→**332803**, 441161→**332841**, 420099→**335508**,
+443566→**335511**, 486894→**335512**. Con el número del nombre, nada habría
+cruzado con el share ni con el CUV.
+
+Quedó listo `tools\lotes\preparar_acta869.ps1`: un solo comando que arma las
+carpetas del lote (`LOTE_ACTA869_2026-09`), copia XML y CUV del share,
+verifica el CUV de cada nota y dice cuáles quedan LISTAS PARA CARGAR y
+cuáles bloqueadas. También `tools\lotes\lista_acta869_dispensario.csv` (la
+lista NE↔factura para el robot). El cargue al SIMED va después del chequeo:
+piloto de 1 y luego masivo.
+
+**Ojo:** en la grilla del portal también aparecen 404136, 410675 y 435485
+(las 3 con RVC086 desde junio) — para esas NO vino nota nueva en el ZIP;
+siguen bloqueadas. Y de las 3 pedidas a Facturación sigue faltando la de
+**443525**.
+
 ### 15-09-2026 — Llega el lote nuevo de COOSALUD (504 facturas) y se mueve la carpeta del repo
 
 **Ojo con la ruta:** `C:\temp-notas` quedó vacía; el repo ahora vive en
@@ -16349,21 +16376,30 @@ Tres cosas, en este orden:
   «Reemplazar» marcado — el 010101 debe quedar en $777.793.
 
 
-### Notas crédito del Dispensario (nuevo, 24-08)
+### Notas crédito del Dispensario (actualizado 21-09)
 - ~~Cargar al SIMED las notas del acta 858 con CUV vigente~~ **Hecho el
   mismo 24-08: las 21 del acta 858 quedaron cargadas (21/21 OK).**
+- **LO PRIMERO — Acta 869 (llegó el 21-09):** correr
+  `powershell -ExecutionPolicy Bypass -File tools\lotes\preparar_acta869.ps1`
+  (arma el lote `LOTE_ACTA869_2026-09`, copia XML/CUV del share y verifica
+  el CUV de las 7 notas: 310538, 332799, 332803, 332841, 335508, 335511,
+  335512). Con el reporte en mano: piloto de 1 nota con
+  `cargar_soportes_simed.py --solo <NE> --con-cabeza` y después el masivo
+  con `--lista`. Las 7 facturas: 471130, 436861, 442517, 441161, 420099,
+  443566, 486894.
 - **Las 13 anulaciones/trámite con CUV vigente** (notas 332526, 332710,
   332712, 332724, 332746, 332747, 332749, 332774, 332798, 332952, 333121,
   333122, 333198) no van por la pantalla de glosas del robot: definir con el
   gestor del Dispensario por qué canal las recibe y enviarlas (las carpetas
   ya están completas y renombradas).
-- **SISTEMAS:** entregarles el informe de los 52 rechazos de CUV y hacerles
-  seguimiento — 47 solo necesitan revalidación (timeout del validador), 2
-  con diagnóstico repetido (436861 y 441161), 1 precio de medicamento
-  (442517), 2 factura referenciada (549496 y 545752). Cuando revaliden:
-  recopiar los CUV del share, re-verificar y cargar las nuevas en firme.
-- **Facturación:** pedir las notas crédito de las 3 facturas aceptadas en el
-  acta 858 que no aparecen en el CRRP: 443525, 443566 y 486894.
+- **SISTEMAS:** de los 52 rechazos del informe del 24-08, con el acta 869
+  Facturación ya re-emitió las notas de 436861, 441161 y 442517 (el CUV
+  nuevo se comprueba con el script de arriba). Siguen pendientes las 2 de
+  factura referenciada (549496 y 545752) y el resto de revalidaciones por
+  timeout. Y de junio siguen SIN nota nueva las 3 con RVC086: 404136,
+  410675 y 435485 (aparecen en la grilla de conciliadas pero no hay CRRP).
+- **Facturación:** de las 3 aceptadas sin NC del acta 858 llegaron 443566 y
+  486894 en el acta 869; **sigue faltando la de 443525**.
 - **Acta 879:** quedan 2 líneas de la factura 474268 (CL0801, $6.093) sin
   texto de la doctora, y 3 líneas sin decidir (478141 $1, 487192 $20,
   481589 $1.705.924); confirmar fecha y número contra el PDF firmado.
