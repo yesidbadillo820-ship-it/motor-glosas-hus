@@ -741,7 +741,25 @@ def _parsear_simple_fijo(
         "SERVICIO",
         "ESPECIALIDAD",  # Ronda 46: hojas AMBULATORIO/PAQUETES del HUS
     )
-    idx_cod_ips = _indice_columna(headers, "CODIGO IPS", "CODIGO PROPIO")
+    # 16-09-2026 — el anexo tarifario de COOSALUD titula esa columna «COD.
+    # PROPIO» (con punto y abreviada) y el lector la botaba entera: 0 de 2.964
+    # filas quedaban con código institucional. Ahí viven los códigos con letra
+    # del HUS, que son con los que la EPS glosa — incluido 129A02H
+    # (internación adultos alta complejidad), el de más plata objetada del
+    # cargue del 16-09: 59 renglones, $34.195.200. Se agregan las formas en que
+    # las EPS titulan de verdad esa columna.
+    idx_cod_ips = _indice_columna(
+        headers,
+        "CODIGO IPS",
+        "CODIGO PROPIO",
+        "COD. PROPIO",
+        "COD PROPIO",
+        "COD. IPS",
+        "COD IPS",
+        "CODIGO INSTITUCIONAL",
+        "COD. INSTITUCIONAL",
+        "CODIGO INTERNO",
+    )
 
     if idx_cups is None or idx_valor is None:
         return []

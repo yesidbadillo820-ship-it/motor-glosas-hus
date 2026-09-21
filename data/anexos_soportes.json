@@ -1,0 +1,110 @@
+{
+  "_meta": {
+    "fuente": "Resolución 1885 de 2024 (MinSalud, 30-sep-2024), Anexo Técnico No. 1, págs. 10-12 — PDF oficial aportado por el área",
+    "transcrito_por": "Auditoría de cuentas médicas HUS",
+    "fecha": "2026-09-15"
+  },
+  "anexos": {
+    "1885-2024-A1": {
+      "servicios": {
+        "Modalidades de pago prospectivas (listado máximo estándar)": [
+          "Factura de venta en salud",
+          "Copia de la hoja de atención de urgencias o epicrisis, según aplique",
+          "Copia de la hoja de administración de medicamentos, si aplica",
+          "Copia del comprobante de recibido del usuario, si aplica",
+          "Interpretación de los apoyos diagnósticos en la hoja de atención de urgencias, si aplica",
+          "Copia del resumen de atención o epicrisis, si aplica",
+          "Copia de la descripción quirúrgica, si aplica",
+          "Copia del registro de anestesia, si aplica",
+          "Reportes normativos relacionados con las intervenciones individuales para la promoción y el mantenimiento de la salud, atención de población materno perinatal y con condiciones crónicas y de alto costo, si aplica",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Consultas en la atención ambulatoria, excepto odontología": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia del registro específico de la atención ambulatoria",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Consultas y procedimientos odontológicos en la atención ambulatoria": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia de la hoja de atención odontológica",
+          "Copia del registro específico de la atención ambulatoria",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Procedimientos de apoyo diagnóstico en la atención ambulatoria": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia de los resultados o interpretación de los procedimientos de apoyo diagnóstico, según aplique",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Procedimientos de complementación terapéutica en la atención ambulatoria": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia del registro específico de atención ambulatoria",
+          "Copia de la planilla de recibido firmada o medio tecnológico de recibido",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Medicamentos (incluye oxígeno y equipo de administración) y APME de uso ambulatorio": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia del comprobante de recibido del usuario",
+          "Copia de la hoja de administración de medicamentos, si aplica",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Dispositivos médicos (incluye equipo) de uso ambulatorio": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia de la planilla de recibido firmada o medio tecnológico de recibido",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS. No aplica en los proveedores de tecnologías en salud que no prestan directamente servicios de salud a la persona",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Atención de urgencias": [
+          "Factura de venta en salud",
+          "Copia de la hoja de atención de urgencia o epicrisis en caso de haber estado en observación",
+          "Copia de la hoja de administración de medicamentos",
+          "Interpretación de los procedimientos de apoyo diagnóstico en la hoja de atención de urgencia o epicrisis en caso de haber estado en observación",
+          "Copia de la lista de precios de las tecnologías en salud no incluidos en el listado anexo al acuerdo de voluntades o cuando no haya contrato",
+          "Copia de la factura o detalle de cargos por el cobro al SOAT, la ADRES o la entidad que haga sus veces, en caso de accidente de tránsito",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Servicios de internación o procedimientos quirúrgicos": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia de la epicrisis",
+          "Copia de la hoja de administración de medicamentos",
+          "Interpretación de los procedimientos de apoyo diagnóstico en la epicrisis",
+          "Copia de la descripción quirúrgica, si aplica",
+          "Copia del registro de anestesia, si aplica",
+          "Copia de la lista de precios de las tecnologías en salud no incluidos en el listado anexo al acuerdo de voluntades o cuando no haya contrato",
+          "Copia de la factura o detalle de cargos por el cobro al SOAT, la ADRES o la entidad que haga sus veces, en caso de accidente de tránsito",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Transporte asistencial o no asistencial de personas": [
+          "Factura de venta en salud",
+          "Copia de la orden o prescripción facultativa",
+          "Copia de la hoja de administración de medicamentos, si aplica",
+          "Copia de la hoja de traslado asistencial de pacientes, el tiquete de transporte de pasajeros para el transporte no asistencial reglamentado por la DIAN, de la empresa que presta el servicio según aplique, o el pactado por las partes en caso de excepción",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS",
+          "Evidencia del envío del trámite respectivo, si aplica"
+        ],
+        "Intervenciones individuales para la promoción y el mantenimiento de la salud, atención de población materno perinatal y con condiciones crónicas y de alto costo": [
+          "Factura de venta en salud",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS"
+        ],
+        "Intervenciones colectivas": [
+          "Factura de venta en salud",
+          "Registro Individual de Prestación de Servicios de Salud — RIPS"
+        ]
+      }
+    }
+  }
+}

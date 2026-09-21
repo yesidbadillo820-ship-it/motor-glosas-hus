@@ -59,6 +59,66 @@ MAX_CHARS_POR_SOPORTE = 5_000
 PRIORIDAD_TIPOS_SOPORTE = ["HEV", "RIPS", "FEV", "OPF", "PDE", "PDX", "CRC", "AD"]
 
 
+# ── El número de factura que nadie escribió ──────────────────────────────
+# 15-09-2026. El servidor de radicación tiene 822.164 archivos indexados y el
+# motor los ignoraba: TODO el circuito de soportes —el inventario verificado,
+# los folios del auditor forense, el texto de los PDF— arranca con el número de
+# factura, y ese campo vive en un acordeón «Facturación (opcional)» cerrado por
+# defecto. El gestor no lo ve, no lo llena, y el dictamen sale afirmando que los
+# soportes están sin haber mirado un solo archivo. Los seis dictámenes de las
+# tandas 3 y 4 salieron así.
+#
+# Acá se rescata el número del propio texto de la glosa, y no se adivina: se le
+# pregunta al servidor por cada candidato y sólo se acepta si UNO responde con
+# archivos. Si responden dos, no se elige ninguno (regla 6 del proyecto).
+_RE_FACTURA_CON_PREFIJO = re.compile(r"\bHUS\s*-?\s*0*(\d{3,12})\b", re.IGNORECASE)
+_RE_FACTURA_SUELTA = re.compile(r"\b(\d{5,9})\b")
+
+
+def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
+    """El número de factura escrito en la glosa que el servidor sí tiene.
+
+    Cadena vacía si no hay ninguno, si ninguno tiene archivos o si hay más de
+    uno: sin certeza es mejor no mirar nada que mirar el expediente de otro
+    paciente.
+    """
+    if not texto_glosa:
+        return ""
+    candidatos = [m.group(0).strip() for m in _RE_FACTURA_CON_PREFIJO.finditer(texto_glosa)]
+    if not candidatos:
+        candidatos = _RE_FACTURA_SUELTA.findall(texto_glosa)
+    if not candidatos:
+        return ""
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        indexador = get_indexer()
+    except Exception as e:  # noqa: BLE001 - sin índice no hay nada que rescatar
+        logger.warning(f"[{req_id}] Indexador no disponible para rescatar la factura: {e}")
+        return ""
+    con_archivos: list[str] = []
+    for cand in dict.fromkeys(candidatos):
+        try:
+            if indexador.lookup(cand):
+                con_archivos.append(cand)
+        except Exception:  # noqa: BLE001 - un candidato malo no tumba la búsqueda
+            continue
+        if len(con_archivos) > 1:
+            break
+    if len(con_archivos) != 1:
+        if con_archivos:
+            logger.info(
+                f"[{req_id}] El texto trae {len(con_archivos)} facturas que el "
+                "servidor reconoce: no se elige ninguna."
+            )
+        return ""
+    logger.info(
+        f"[{req_id}] Factura rescatada del texto de la glosa: {con_archivos[0]} "
+        "(el campo venía vacío)."
+    )
+    return con_archivos[0]
+
+
 def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
     """La lista EXACTA de soportes del expediente, para el prompt del dictamen.
 
@@ -121,6 +181,44 @@ def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
         "la glosa.\n"
         "═══ FIN DEL INVENTARIO ═══\n"
     )
+
+
+def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups):
+    """La glosa ya guardada que este análisis puede ACTUALIZAR, o None.
+
+    El anti-duplicado existe para un caso concreto: el auditor abre una glosa
+    ya respondida y le vuelve a dar Analizar. Entonces se actualiza la fila en
+    vez de crear otra.
+
+    15-09-2026 — tenía un hueco que costaba dictámenes. Cuando de un concepto
+    no se lograba leer el CUPS, la búsqueda se hacía sólo por factura + código
+    de glosa + etapa, y se llevaba por delante la fila de OTRO renglón de la
+    misma factura: le borraba al auditor el dictamen ya generado y encima se
+    quedaba con el CUPS ajeno. Pasó en la factura HUS0000549506, donde el
+    concepto del CUPS 120B01 pisó al del 881202 (los dos son TA5801).
+
+    Sin CUPS no hay forma de probar que sean el mismo servicio, y la regla del
+    proyecto es que no se adivina: si la fila guardada sí tiene CUPS, es de
+    otro renglón y se deja en paz.
+    """
+    if not numero_factura or not codigo_glosa:
+        return None
+
+    from sqlalchemy import or_ as _or
+
+    from app.models.db import GlosaRecord as _GR
+
+    q = (
+        db.query(_GR)
+        .filter(_GR.factura == numero_factura)
+        .filter(_GR.codigo_glosa == codigo_glosa)
+        .filter(_GR.etapa == etapa)
+    )
+    if cups:
+        q = q.filter(_GR.cups_servicio == cups)
+    else:
+        q = q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
+    return q.order_by(_GR.creado_en.desc()).first()
 
 
 async def _pdfs_del_servidor_para_forense(
@@ -491,6 +589,27 @@ def _agregar_banner_tarifa_post(
                     },
                 }
         if info_tarifa.get("encontrada"):
+            # ── EL PANEL Y EL CUADRO DECÍAN COSAS DISTINTAS (17-09-2026) ──
+            #
+            # HUS0000548808, concepto 5. El panel «Lo que usted va a auditar»
+            # decía «Facturado: no se pudo leer · Objetado: no se pudo leer» y
+            # dos renglones más abajo, en el mismo concepto, el cuadro de la
+            # tarifa imprimía $5.349.321 en las dos casillas. Un auditor que ve
+            # a la misma pantalla afirmar y negar el mismo dato deja de creerle
+            # a las dos mitades, y con razón.
+            #
+            # La causa es que hay dos consultas de tarifa: la PREVIA, que corre
+            # antes de la IA y nace ciega a la plata del caso —entra con
+            # `valor_objetado=0.0` fijo—, y esta, que ya tiene el objetado del
+            # formulario y el facturado leído de la factura. El panel se armaba
+            # con la ciega. Acá se rearma con esta, que sabe más: mismo dato en
+            # las dos mitades de la pantalla.
+            try:
+                _ev_post = _evidencia_de_la_tarifa(info_tarifa)
+                if _ev_post:
+                    resultado.evidencia_tarifa = _ev_post
+            except Exception as _e_ev_post:
+                logger.debug(f"[{req_id}] evidencia de tarifa no rearmada: {_e_ev_post}")
             banner = _generar_banner_tarifa_html(info_tarifa)
             if banner:
                 resultado.dictamen = banner + (resultado.dictamen or "")
@@ -694,9 +813,16 @@ async def _persistir_y_responder(
     data,
     current_user,
     req_id: str,
+    concepto_id: Optional[str] = None,
 ):
     """Cierra el flujo: aplica banner de tarifa, decide estado, construye
-    dictamen final, persiste GlosaRecord, guarda snapshot de versión."""
+    dictamen final, persiste GlosaRecord, guarda snapshot de versión.
+
+    ``concepto_id`` nombra el renglón concreto de la factura que se está
+    respondiendo. Cuando viene, el anti-duplicado NO se aplica: quien nombra
+    un renglón está pidiendo la respuesta de ESE renglón, no reabriendo una
+    glosa ya contestada.
+    """
     # Cinturón (incidente 04-08-2026): un texto con firma de error del
     # proveedor de IA jamás se persiste como dictamen, venga de donde venga
     # (caché envenenado, camino viejo, lo que sea).
@@ -838,18 +964,29 @@ async def _persistir_y_responder(
     # sabe el ID, pero esto es la doble salvaguarda en el server.
     existente = None
     try:
-        if numero_factura and resultado.codigo_glosa:
-            from app.models.db import GlosaRecord as _GR
-
-            q = (
-                db.query(_GR)
-                .filter(_GR.factura == numero_factura)
-                .filter(_GR.codigo_glosa == resultado.codigo_glosa)
-                .filter(_GR.etapa == etapa)
+        # 17-09-2026 — EL ANTI-DUPLICADO SE COMÍA RENGLONES BUENOS.
+        #
+        # Factura HUS0000549506: el lote de 22 conceptos entregó 17. Los cinco
+        # que faltaron —el 3, y el 12 al 15— no fallaron: son renglones que
+        # comparten factura, código de glosa y CUPS con uno anterior. La
+        # HUS0000549506 trae CUATRO bolsas de dextrosa 1982214-2 de $5.100, en
+        # servicios distintos, y el anti-duplicado las juntó en una sola fila.
+        # Comprobado corriendo la búsqueda contra una base en memoria: el
+        # concepto 12 reutiliza la fila del concepto 11 y le pisa el dictamen.
+        #
+        # El anti-duplicado existe para otra cosa: que el auditor abra una
+        # glosa ya respondida y le dé Analizar otra vez. En ese flujo la
+        # pantalla no manda concepto_id —redirige a /reanalizar—, así que
+        # nombrar un renglón y reabrir una glosa no se confunden.
+        if str(concepto_id or "").strip():
+            logger.info(
+                f"[{req_id}] [ANTI-DUP] renglón {concepto_id} de la factura "
+                f"{numero_factura}: fila propia, no se reutiliza ninguna"
             )
-            if cup_ext:
-                q = q.filter(_GR.cups_servicio == cup_ext)
-            existente = q.order_by(_GR.creado_en.desc()).first()
+        else:
+            existente = fila_que_se_puede_reutilizar(
+                db, numero_factura, resultado.codigo_glosa, etapa, cup_ext
+            )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
 
@@ -1048,6 +1185,10 @@ async def analizar_async(
     valor_aceptado_parcial: Optional[float] = Form(0.0),
     usar_pdf_nativo_soportes: Optional[bool] = Form(False),
     trace_id: Optional[str] = Form(None),
+    # 17-09-2026 — cuál renglón de la factura es este. Sin el dato, el
+    # anti-duplicado junta en una sola fila los renglones que comparten
+    # factura, código de glosa y CUPS, y en una factura eso pasa de verdad.
+    concepto_id: Optional[str] = Form(None),
     archivos: Optional[list[UploadFile]] = File(None),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
@@ -1092,6 +1233,7 @@ async def analizar_async(
             usar_pdf_nativo_soportes=usar_pdf_nativo_soportes,
             archivos=_archivos,
             current_user=current_user,
+            concepto_id=concepto_id,
         )
     )
     return {"trace_id": _tid, "estado": "en_curso"}
@@ -1115,6 +1257,7 @@ async def _correr_analisis_en_fondo(
     archivos: list[tuple[str, bytes, str]],
     current_user: UsuarioRecord,
     overrides: Optional[dict] = None,
+    concepto_id: Optional[str] = None,
 ) -> None:
     """Corre la MISMA lógica del camino bloqueante y deja el resultado en
     `resultados_analisis`. Nada de aquí puede escapar como excepción: un
@@ -1170,6 +1313,7 @@ async def _correr_analisis_en_fondo(
             db=db,
             service=service,
             current_user=current_user,
+            concepto_id=concepto_id,
         )
         _res.cerrar_ok(trace_id, jsonable_encoder(respuesta), getattr(respuesta, "id", None))
     except HTTPException as e:
@@ -1926,6 +2070,11 @@ def _evidencia_de_la_tarifa(info_tarifa: Optional[dict]) -> Optional[dict]:
         },
         "las_cifras_del_caso": {
             "facturado": facturado or None,
+            # El facturado no siempre se lee: cuando la glosa no lo trae, el
+            # motor lo supone igual a lo objetado. La pantalla tiene que poder
+            # distinguir un dato leído de uno supuesto —sobre todo porque de
+            # él cuelga el «facturó menos de lo pactado» (17-09-2026).
+            "facturado_asumido": bool(info_tarifa.get("facturado_asumido")),
             "pactado": pactado or None,
             "objetado": objetado or None,
             "reconocido": reconocido or None,
@@ -1969,6 +2118,7 @@ async def _analizar_impl(
     db: Session,
     service: GlosaService,
     current_user: UsuarioRecord,
+    concepto_id: Optional[str] = None,
 ):
     from app.services.progreso_analisis import publicar as _publicar_progreso
 
@@ -2128,6 +2278,13 @@ async def _analizar_impl(
         # inyectamos como contexto IA. Esto permite que el dictamen mencione
         # paciente, servicios y fechas reales sin que el gestor tenga que
         # buscar y subir cada PDF a mano.
+        # Si el gestor no escribió la factura, se rescata del texto de la glosa:
+        # sin ella, nada de lo que sigue mira el servidor de radicación.
+        if not (numero_factura or "").strip():
+            _factura_del_texto = _factura_que_reconoce_el_servidor(tabla_excel, req_id)
+            if _factura_del_texto:
+                numero_factura = _factura_del_texto
+
         contexto_soportes_auto = await _extraer_soportes_del_servidor(
             numero_factura=numero_factura,
             contexto_pdf_existente=contexto_pdf,
@@ -2268,6 +2425,7 @@ async def _analizar_impl(
             data,
             current_user,
             req_id,
+            concepto_id=concepto_id,
         )
         _publicar_progreso(
             _tid,

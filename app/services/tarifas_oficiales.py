@@ -24,6 +24,7 @@ from __future__ import annotations
 import gzip
 import json
 import os
+import re
 
 
 # ─── TARIFAS PROPIAS HUS — Resolución 124 de marzo 25 de 2026 ───────────────
@@ -612,6 +613,64 @@ def contexto_tarifa_oficial(cups: str) -> str:
             f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100)."
         )
 
+    # ── Cirugías: el SOAT no las tarifa por CUPS, sino por GRUPO ────────
+    #
+    # 15-09-2026 (mesa de pruebas, tanda 2). Los cinco dictámenes de tarifa se
+    # ratificaron y el defecto era el mismo en los cinco: ni una sola cuenta.
+    # Se midió por qué: para un CUPS quirúrgico este contexto salía VACÍO —cero
+    # caracteres— porque el tarifario SOAT está indexado por código SOAT y una
+    # cirugía no tiene uno solo, tiene CINCO componentes de su grupo. La IA se
+    # sentaba a escribir sin un número y escribía «corresponde exactamente».
+    #
+    # El hospital ya tenía la calculadora: `liquidador_cirugias`. Su único
+    # usuario en todo el programa era la pantalla manual de liquidación. Acá se
+    # enchufa al análisis, que es donde hace falta.
+    #
+    # Se liquida a SOAT PLENO a propósito: es lo que rige sin acuerdo de
+    # voluntades, y el ajuste contractual —si lo hay— se aplica sobre esta base,
+    # que es lo que dice el propio bloque.
+    if not soat:
+        try:
+            from app.services.liquidador_cirugias import es_cirugia_por_grupo, liquidar_cirugia
+
+            if es_cirugia_por_grupo(cups):
+                liq = liquidar_cirugia(cups) or {}
+                if liq.get("total_pesos"):
+                    renglones = "\n".join(
+                        f"  · {ln['concepto']} (cód. SOAT {ln['codigo_soat']}): "
+                        f"{ln['uvb']} UVB = {_pesos(ln['valor_pesos'])}"
+                        for ln in liq.get("lineas") or []
+                        if ln.get("disponible")
+                    )
+                    faltan = liq.get("componentes_faltantes") or []
+                    aviso_faltan = (
+                        f"\nOJO: no se pudo liquidar {len(faltan)} componente(s) "
+                        f"({', '.join(map(str, faltan))}): el total de abajo es PARCIAL "
+                        "y no puede presentarse como la liquidación completa."
+                        if faltan
+                        else ""
+                    )
+                    bloques.append(
+                        f"[LIQUIDACIÓN SOAT DE LA CIRUGÍA - CUPS {cups} · grupo quirúrgico "
+                        f"{liq.get('grupo')}]\n"
+                        f"Descripción: {liq.get('descripcion_cups')}\n"
+                        f"{renglones}\n"
+                        f"  TOTAL: {liq.get('total_uvb')} UVB × "
+                        f"{_pesos(liq.get('uvb_vigente'))} = "
+                        f"{_pesos(liq.get('total_pesos'))} a SOAT PLENO."
+                        f"{aviso_faltan}\n"
+                        "USA ESTAS CIFRAS. En una glosa de tarifa gana quien hace la "
+                        "cuenta: escribe el grupo quirúrgico, las UVB y el total, y "
+                        "compáralos con el valor facturado. Si lo facturado es IGUAL o "
+                        "MENOR que este total, dilo con las dos cifras — no hay mayor "
+                        "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
+                        "descuento sobre este total y muestra la operación. NUNCA "
+                        "escribas que el valor 'corresponde exactamente' sin exhibir "
+                        "la liquidación."
+                    )
+        except Exception:  # noqa: BLE001 — sin liquidación el bloque simplemente no va
+            pass
+
     return "\n\n".join(bloques)
 
 
@@ -652,3 +711,112 @@ def tarifa_a_banner_dict(cups: str) -> dict | None:
             "vigencia_hasta": None,
         }
     return None
+
+
+# ── Cuál de los números del texto es el CUPS ─────────────────────────────
+# 15-09-2026 (mesa de pruebas, tanda 4). La cesárea #3049 volvió a salir sin
+# una sola cifra aunque el liquidador de cirugías ya estaba montado y funciona.
+# El motivo no era el liquidador: era a QUÉ número se lo preguntaba.
+#
+# El texto de FAMISANAR viene así:
+#   «TA5801 1440278 Los cargos por procedimientos ... 740001 CESAREA
+#    SEGMENTARIA TRANSPERITONEAL $ 1.980.300 733101 - SALA DE PARTOS»
+#
+# El motor tomaba el PRIMER número que se pareciera a un código —1440278, que
+# es el radicado de la entidad— y le preguntaba al tarifario por él. No existe,
+# así que la respuesta era vacía y la IA se quedaba sin números, justo en una
+# glosa de tarifa, que es donde gana quien hace la cuenta.
+#
+# Acá no se adivina cuál es el CUPS: se le pregunta al catálogo por TODOS los
+# candidatos y se queda el que existe. Si existe más de uno —el CUPS del
+# procedimiento y el de un servicio institucional, por ejemplo— van los dos con
+# su nombre, y que la IA use el del servicio objetado: dos datos verificados no
+# son una adivinanza, y elegir por nosotros sí lo sería (regla 6 del proyecto).
+_RE_CANDIDATOS_A_CUPS = re.compile(r"\b(?=[0-9A-Z]*[0-9])[0-9]{2,7}[A-Z]?[0-9]{0,3}[A-Z]?\b")
+_MAX_CUPS_EN_EL_PROMPT = 3
+
+
+def contexto_de_los_cups_del_texto(texto: str) -> str:
+    """La liquidación oficial de los códigos del texto que el catálogo reconoce.
+
+    Cadena vacía si ninguno existe — que es lo honesto: sin código en el
+    catálogo no hay cifra que exhibir, y escribir una sería inventarla.
+    """
+    if not texto:
+        return ""
+    vistos: list[str] = []
+    for cand in _RE_CANDIDATOS_A_CUPS.findall(str(texto).upper()):
+        if cand not in vistos:
+            vistos.append(cand)
+    contextos: list[str] = []
+    reconocidos: list[str] = []
+    for cand in vistos:
+        ctx = contexto_tarifa_oficial(cand)
+        if ctx:
+            contextos.append(ctx.strip())
+            reconocidos.append(cand)
+        if len(contextos) >= _MAX_CUPS_EN_EL_PROMPT:
+            break
+    if not contextos:
+        return ""
+    if len(contextos) == 1:
+        return contextos[0]
+    encabezado = (
+        f"EL TEXTO TRAE {len(contextos)} CÓDIGOS QUE EL CATÁLOGO RECONOCE "
+        f"({', '.join(reconocidos)}). Usa el del servicio que la entidad objetó "
+        "y no mezcles las liquidaciones.\n\n"
+    )
+    return encabezado + "\n\n".join(contextos)
+
+
+# ── La tarifa institucional del HUS, escrita para la EPS ──────────────────
+#
+# 16-09-2026. Del acta de conciliación del 2 y 3 de septiembre que entregó el
+# auditor: 146 renglones, $211.374.401 objetados, CERO levantados. El auditor de
+# la EPS escribió su motivo 146 veces, y el más repetido no pide una norma:
+#
+#     «SE MANTIENE GLOSA NO SE ANEXA TARIFA INSTITUCIONAL PARA MEDICAMENTO
+#      E INSUMOS»                                            (42 veces)
+#     «SE RATITIFA GLOSA POR MAYOR VALOR FACTURADO PARA LA FECHA DE LA
+#      ATENCION»                                             (40 veces)
+#     «SE RATIFICA GLOSA NO SE ANEXA SOPORTE DE PATOLOGIA… ANEXAN OTROS
+#      DOCUMENTOS QUE NO SE ESTAN SOLICITANDO EN LA GLOSA INICIAL» (31 veces)
+#
+# Pide el DOCUMENTO de la tarifa, no el fundamento jurídico de la tarifa. El
+# motor tiene 2.594 códigos tarifados del HUS con su número de resolución, y no
+# los estaba nombrando en ningún escrito. De los 4.305 renglones de tarifa del
+# cargue del 16-09, 1.991 ($103.096.186) tienen su código en ese catálogo.
+
+
+def frase_de_la_tarifa_institucional(texto: str) -> str:
+    """La tarifa propia del HUS del código que aparezca en el texto.
+
+    Cadena vacía si ningún código del texto está en el catálogo. Se nombra el
+    código, la descripción, el valor y la resolución que lo fija — que es lo que
+    la entidad pide cuando dice «no se anexa tarifa institucional».
+
+    No se afirma que ese valor sea el facturado: el catálogo no sabe qué se
+    facturó, y afirmarlo sería inventar. Se aporta la tarifa; la comparación la
+    hace quien tiene la factura.
+    """
+    if not texto:
+        return ""
+    for cand in _RE_CANDIDATOS_A_CUPS.findall(str(texto).upper()):
+        fila = buscar_tarifa_propia_hus(cand)
+        if not fila:
+            continue
+        valor = fila.get("valor_pesos_2026")
+        if not valor:
+            continue
+        desc = str(fila.get("descripcion") or "").strip()
+        desc = f" ({desc})" if desc else ""
+        return (
+            f"EN CUANTO A LA TARIFA INSTITUCIONAL REQUERIDA: EL CÓDIGO "
+            f"{fila.get('codigo_ips') or cand}{desc} SE ENCUENTRA TARIFADO EN "
+            f"{_pesos(float(valor))} EN EL MANUAL DE TARIFAS PROPIAS DE LA ESE "
+            f"HOSPITAL UNIVERSITARIO DE SANTANDER, ADOPTADO MEDIANTE LAS "
+            f"RESOLUCIONES 054, 124 Y 283 DE 2026, VIGENTES PARA LA FECHA DE "
+            f"PRESTACIÓN DEL SERVICIO Y AJUSTADAS CONFORME AL DECRETO 2423 DE "
+            f"1996, QUE SE APORTA COMO SOPORTE DE LA TARIFA APLICADA. "
+        )
+    return ""

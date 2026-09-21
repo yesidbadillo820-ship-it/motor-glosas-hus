@@ -1,0 +1,453 @@
+"""Los anexos técnicos de soportes: lo que el motor SABE y lo que NO.
+
+POR QUÉ EXISTE (15-09-2026). La primera tanda de la mesa de pruebas fueron
+cinco glosas de SOPORTES y las cinco se ratificaron. Contra una glosa de
+soportes solo gana el soporte, y el documento que dice **cuáles son exigibles**
+es un anexo técnico — justamente el único que el motor no tiene cargado.
+
+Peor: tres de esos cinco dictámenes se defendieron diciendo que **cumplían** el
+Anexo Técnico 1 de la Resolución 2284 de 2023. El motor afirmó cumplimiento de
+una lista que no puede leer. A la entidad le basta abrir el anexo para tumbarlo.
+
+QUÉ HACE ESTE MÓDULO. Dos cosas, y ninguna es inventar el anexo:
+
+1. Dice con honestidad si un anexo está cargado o no (`anexo_cargado`).
+2. Cuando esté cargado, entrega qué soportes exige (`soportes_exigidos`).
+
+Mientras no lo esté, el motor tiene PROHIBIDO afirmar que lo cumple — esa
+guarda vive en `glosa_service` y consulta a este módulo.
+
+CÓMO SE CARGA. Con el archivo `data/anexos_soportes.json`, que hoy no existe
+porque nadie ha transcrito el anexo oficial. Su forma está en
+`ESTRUCTURA_ESPERADA`, y `tools/cargar_anexo_soportes.py` lo arma a partir del
+listado que entregue el área. No se siembra con contenido de ejemplo a
+propósito: un anexo a medias es peor que ninguno, porque se vería cargado.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+
+logger = logging.getLogger(__name__)
+
+_RUTA = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+    "data",
+    "anexos_soportes.json",
+)
+
+# Los anexos que deciden una glosa de soportes. La vigencia es la que ya está
+# verificada en `normativa_completa.py`; acá solo se registra cuál manda.
+ANEXOS_QUE_DECIDEN: dict[str, dict] = {
+    "2284-2023-A1": {
+        "norma": "Resolución 2284 de 2023",
+        "anexo": "Anexo Técnico No. 1",
+        "que_contiene": "Los soportes exigibles para cobrar cada tipo de servicio.",
+        "vigencia": "Desde el 1 de abril de 2026 (sustituido su anexo por el Anexo 1 de la Res. 1885 de 2024).",
+    },
+    "1885-2024-A1": {
+        "norma": "Resolución 1885 de 2024",
+        "anexo": "Anexo 1",
+        "que_contiene": "Sustituye el Anexo Técnico 1 de la Resolución 2284 de 2023.",
+        "vigencia": "El que rige hoy.",
+    },
+    "3047-2008-A5": {
+        "norma": "Resolución 3047 de 2008",
+        "anexo": "Anexo Técnico No. 5",
+        "que_contiene": "Los soportes exigibles bajo la norma anterior.",
+        "vigencia": "Sólo para servicios prestados ANTES del 1 de abril de 2026.",
+    },
+}
+
+# La forma que debe tener data/anexos_soportes.json. Se documenta acá para que
+# quien transcriba el anexo sepa exactamente qué se espera.
+ESTRUCTURA_ESPERADA = {
+    "_meta": {
+        "fuente": "PDF oficial del anexo (ruta o URL) — de dónde se transcribió",
+        "transcrito_por": "quién",
+        "fecha": "AAAA-MM-DD",
+    },
+    "anexos": {
+        "1885-2024-A1": {
+            "servicios": {
+                "<tipo de servicio, p. ej. 'internación'>": [
+                    "<soporte exigible 1>",
+                    "<soporte exigible 2>",
+                ]
+            }
+        }
+    },
+}
+
+
+def _cargar() -> dict:
+    if not os.path.exists(_RUTA):
+        return {}
+    try:
+        with open(_RUTA, encoding="utf-8") as f:
+            return json.load(f) or {}
+    except Exception as e:  # noqa: BLE001 — sin anexo el motor sigue, sólo que sin él
+        logger.warning(f"[ANEXOS] {os.path.basename(_RUTA)} no se pudo leer: {e}")
+        return {}
+
+
+def anexo_cargado(clave: str = "1885-2024-A1") -> bool:
+    """¿El motor puede leer ese anexo? Hoy, casi con seguridad, no."""
+    datos = (_cargar().get("anexos") or {}).get(clave) or {}
+    return bool((datos.get("servicios") or {}))
+
+
+def hay_algun_anexo_cargado() -> bool:
+    return any(anexo_cargado(k) for k in ANEXOS_QUE_DECIDEN)
+
+
+def soportes_exigidos(tipo_servicio: str, clave: str = "1885-2024-A1") -> list[str]:
+    """Los soportes que el anexo exige para ese servicio.
+
+    Lista vacía si el anexo no está cargado o si no reconoce el servicio. NUNCA
+    se devuelve una lista «probable»: sin el anexo no hay con qué responder.
+    """
+    if not tipo_servicio:
+        return []
+    servicios = ((_cargar().get("anexos") or {}).get(clave) or {}).get("servicios") or {}
+    clave_norm = str(tipo_servicio).strip().lower()
+    for nombre, lista in servicios.items():
+        if str(nombre).strip().lower() == clave_norm:
+            return [str(x) for x in (lista or [])]
+    return []
+
+
+def aviso_para_el_gestor() -> str:
+    """Lo que hay que decirle al auditor mientras el anexo no esté cargado."""
+    if hay_algun_anexo_cargado():
+        return ""
+    faltan = ", ".join(f"{v['norma']} {v['anexo']}" for v in ANEXOS_QUE_DECIDEN.values())
+    return (
+        "El motor NO tiene cargado ningún anexo técnico de soportes "
+        f"({faltan}). Ese es el documento que dice qué soportes son exigibles y "
+        "es el que decide una glosa de soportes: mientras no esté, el motor no "
+        "puede afirmar que se cumple, sólo relacionar lo que de verdad está en "
+        "el expediente."
+    )
+
+
+# ── De qué servicio habla la glosa ───────────────────────────────────────
+# 15-09-2026 (mesa de pruebas, tanda 3). El anexo entró al motor pero sólo
+# para prohibir: servía para marcar el dictamen cuando la IA juraba cumplir
+# una lista que nadie podía leer. La IA seguía sin saber QUÉ exige la norma.
+#
+# La glosa #2694 lo mostró: el Dispensario exigía «factura de compra y
+# cotización avalada por Sanidad Militar» para una microguía. Ese documento NO
+# está en el Anexo 1 de la Resolución 1885 de 2024 — es un soporte adicional, y
+# exigirlo está prohibido por el artículo 21 del Decreto 4747 de 2007. Ese era
+# el argumento que ganaba la glosa, y el motor nunca lo hizo porque no tenía la
+# lista delante.
+#
+# Acá se elige el tipo de servicio SÓLO con señales inequívocas. Si el texto no
+# las trae, se devuelve cadena vacía: se prefiere no decir nada a decirle a la
+# IA que aplique la lista equivocada (regla 6 del proyecto — no se adivina).
+_SENALES_POR_SERVICIO: tuple[tuple[str, tuple[str, ...]], ...] = (
+    # El contexto manda sobre la técnica: una microguía usada en cirugía se
+    # soporta como cirugía, no como dispositivo ambulatorio.
+    (
+        "Servicios de internación o procedimientos quirúrgicos",
+        (
+            "internacion",
+            "internación",
+            "hospitalizacion",
+            "hospitalización",
+            "estancia",
+            "uci ",
+            "cuidado intensivo",
+            "cuidado intermedio",
+            "quirurgic",
+            "quirúrgic",
+            "cirugia",
+            "cirugía",
+            "sala de cirugia",
+            "sala de cirugía",
+            "sala de partos",
+            "cesarea",
+            "cesárea",
+            "descripcion quirurgica",
+            "descripción quirúrgica",
+            "acto quirurgico",
+            "acto quirúrgico",
+        ),
+    ),
+    (
+        "Atención de urgencias",
+        ("urgencia", "observacion de urgencias", "observación de urgencias", "triage"),
+    ),
+    (
+        "Consultas y procedimientos odontológicos en la atención ambulatoria",
+        ("odontolog", "odontológic"),
+    ),
+    (
+        "Transporte asistencial o no asistencial de personas",
+        ("transporte asistencial", "ambulancia", "traslado asistencial"),
+    ),
+    (
+        "Procedimientos de apoyo diagnóstico en la atención ambulatoria",
+        (
+            "apoyo diagnostico",
+            "apoyo diagnóstico",
+            "laboratorio clinico",
+            "laboratorio clínico",
+            "radiolog",
+            "tomograf",
+            "ecograf",
+            "resonancia",
+            "patologia",
+            "patología",
+            "hemograma",
+        ),
+    ),
+    (
+        "Procedimientos de complementación terapéutica en la atención ambulatoria",
+        (
+            "complementacion terapeutica",
+            "complementación terapéutica",
+            "apoyo terapeutico",
+            "apoyo terapéutico",
+            "fisioterap",
+            "terapia respiratoria",
+            "terapia fisica",
+            "terapia física",
+            "rehabilitacion",
+            "rehabilitación",
+            "dialisis",
+            "diálisis",
+        ),
+    ),
+    (
+        "Medicamentos (incluye oxígeno y equipo de administración) y APME de uso ambulatorio",
+        ("medicamento", "oxigeno", "oxígeno", "apme"),
+    ),
+    (
+        "Dispositivos médicos (incluye equipo) de uso ambulatorio",
+        ("dispositivo medico", "dispositivo médico", "insumo ambulatorio"),
+    ),
+    (
+        "Consultas en la atención ambulatoria, excepto odontología",
+        ("consulta externa", "consulta ambulatoria", "consulta especializada"),
+    ),
+)
+
+
+def tipo_de_servicio(texto: str) -> str:
+    """El tipo de servicio del anexo que corresponde al texto de la glosa.
+
+    Cadena vacía si el texto no trae una señal inequívoca. No se adivina: una
+    lista de soportes equivocada en el dictamen es peor que ninguna, porque la
+    entidad la usa para ratificar.
+    """
+    if not texto:
+        return ""
+    t = str(texto).lower()
+    for servicio, senales in _SENALES_POR_SERVICIO:
+        if any(s in t for s in senales):
+            return servicio
+    return ""
+
+
+def _relacion(items, con_numero=True):
+    if con_numero:
+        return "\n".join(f"  {i}. {x}" for i, x in enumerate(items, 1))
+    return "\n".join(f"  · {x}" for x in items)
+
+
+def todos_los_soportes_del_anexo(clave: str = "1885-2024-A1") -> list[str]:
+    """Todos los documentos que el anexo nombra, sin repetir y en orden.
+
+    Es el universo de lo exigible. Sirve para el caso más común y más caro: la
+    entidad pide un documento que NO está en el anexo. Eso se responde sin
+    saber de qué tipo de servicio se trata, porque no está para ninguno.
+    """
+    servicios = ((_cargar().get("anexos") or {}).get(clave) or {}).get("servicios") or {}
+    vistos: dict[str, None] = {}
+    for lista in servicios.values():
+        for x in lista or []:
+            vistos.setdefault(str(x), None)
+    return list(vistos)
+
+
+_REGLA_DEL_SOPORTE_ADICIONAL = (
+    "1. Si el documento que la entidad echa de menos NO figura arriba, ESE es "
+    "el argumento principal y va primero: es un SOPORTE ADICIONAL, no es "
+    "exigible, y pedirlo está prohibido por el artículo 21 del Decreto 4747 de "
+    "2007. Nómbralo con las mismas palabras con que lo pidió la entidad."
+)
+_REGLA_DEL_SI_APLICA = (
+    "2. Si el documento SÍ figura pero dice «si aplica», explica por qué no "
+    "aplica a este servicio (no hubo cirugía, no hubo anestesia, no fue "
+    "accidente de tránsito) en vez de afirmar que se aportó."
+)
+_REGLA_DE_NO_ENUMERAR = (
+    "3. NO enumeres soportes que no vengan en esta relación: sobran, y le "
+    "regalan a la entidad la excusa para pedirlos."
+)
+_REGLA_SIN_ADJUNTOS = (
+    "4. A ESTE ANÁLISIS NO SE LE ADJUNTÓ NINGÚN DOCUMENTO. Tienes PROHIBIDO "
+    "escribir que los soportes «obran», «se hallan», «reposan» o «fueron "
+    "aportados»: sería certificar ante la entidad algo que nadie abrió, y es el "
+    "defecto por el que se cae un dictamen. Escribe qué exige la norma, ofrece "
+    "el documento y exige que la entidad precise CUÁL echa de menos — probar la "
+    "ausencia le toca a ella."
+)
+
+
+def contexto_para_la_ia(texto_glosa: str, hay_soportes_adjuntos: bool = False) -> str:
+    """Lo que la IA necesita saber del anexo para responder una glosa de soportes.
+
+    Cadena vacía si el anexo no está cargado: sin la lista oficial el motor no
+    tiene nada que decir, y fingir que sí es justo el defecto que se corrige.
+
+    Dos formas, según lo que se sepa con certeza:
+      · Si el texto dice de qué servicio se trata, va la lista de ESE servicio.
+      · Si no lo dice, NO se adivina el servicio (regla 6 del proyecto): va el
+        universo del anexo, que alcanza para lo que más plata mueve — decir que
+        lo que la entidad pide no está en ninguna lista.
+    """
+    if not anexo_cargado():
+        return ""
+    meta = ANEXOS_QUE_DECIDEN["1885-2024-A1"]
+    cabecera = f"{meta['anexo'].upper()} DE LA {meta['norma'].upper()}"
+    servicio = tipo_de_servicio(texto_glosa)
+    exigidos = soportes_exigidos(servicio) if servicio else []
+    if exigidos:
+        bloque = (
+            f"SOPORTES EXIGIBLES SEGÚN EL {cabecera}, para «{servicio}» "
+            f"(la enumeración es taxativa):\n"
+            f"{_relacion(exigidos)}\n\n"
+            f"CÓMO SE USA ESTA LISTA:\n"
+            f"{_REGLA_DEL_SOPORTE_ADICIONAL}\n"
+            f"{_REGLA_DEL_SI_APLICA}\n"
+            f"{_REGLA_DE_NO_ENUMERAR}\n"
+        )
+    else:
+        universo = todos_los_soportes_del_anexo()
+        if not universo:
+            return ""
+        bloque = (
+            f"TODOS LOS SOPORTES QUE NOMBRA EL {cabecera}, sumando los doce "
+            f"tipos de servicio:\n"
+            f"{_relacion(universo, con_numero=False)}\n\n"
+            "CÓMO SE USA ESTA RELACIÓN:\n"
+            f"{_REGLA_DEL_SOPORTE_ADICIONAL}\n"
+            "2. El texto de la glosa NO dice con certeza de qué tipo de "
+            "servicio se trata, así que esta relación NO es la lista de este "
+            "servicio: es todo lo que el anexo nombra para cualquiera. Sirve "
+            "para una sola cosa —saber si lo que la entidad pide está o no "
+            "está—, y no para afirmar que un documento era exigible acá.\n"
+            f"{_REGLA_DE_NO_ENUMERAR}\n"
+        )
+    if not hay_soportes_adjuntos:
+        bloque += _REGLA_SIN_ADJUNTOS + "\n"
+    return bloque
+
+
+# ── El soporte que le piden, y dónde está ────────────────────────────────
+#
+# 16-09-2026, señalado por el auditor sobre el lote de la factura HUS0000549506:
+#
+#   «sigue saliendo lo mismo: pura normatividad y no una respuesta dirigida a
+#    contestar la glosa como es. La normatividad es importante, pero no que sea
+#    el único recurso para responder la glosa sin citar ni mirar los soportes.»
+#
+# El caso que lo prueba, el concepto de más plata del lote ($4.638.000):
+#
+#   La entidad objetó : «AUSENCIA DE EPICRISIS QUE SOPORTE LA ESTANCIA
+#                        HOSPITALARIA DE 12 DIAS»
+#   En el expediente  : EPI_900006037_HUS549506.pdf  ← la epicrisis
+#   El escrito dijo   : «LA FACTURA FUE RADICADA ACOMPAÑADA DE LA TOTALIDAD DE
+#                        LOS SOPORTES MÍNIMOS EXIGIDOS POR EL ANEXO TÉCNICO
+#                        No. 5…» + una lista genérica de nueve documentos.
+#
+# El motor SABÍA cuál soporte exige la causal y TENÍA el archivo con su nombre:
+# lo pinta en el panel de la pantalla. Pero ese cruce se calculaba DESPUÉS de
+# que la IA escribiera, sólo para el panel, así que la IA nunca lo vio. Y el
+# propio motor terminaba pidiéndole al auditor —por escrito— que hiciera a mano
+# lo que él ya podía hacer: «nómbrelo en el escrito con su folio y su fecha».
+#
+# Que esto es lo que decide la glosa no es opinión: en el acta de conciliación
+# del 2 y 3 de septiembre el auditor de la EPS ratificó 31 renglones diciendo
+# «NO SE ANEXA SOPORTE DE PATOLOGIA PARA VERIFICAR Y SUBSANAR OBJECION —
+# ANEXAN OTROS DOCUMENTOS QUE NO SE ESTAN SOLICITANDO EN LA GLOSA INICIAL».
+# Pide UN documento y le mandan nueve que no pidió.
+
+_COMO_SE_LLAMA = {
+    "historia_clinica": "la historia clínica",
+    "epicrisis": "la epicrisis",
+    "hoja_atencion_urgencias": "la hoja de atención de urgencias",
+    "hoja_administracion_medicamentos": "la hoja de administración de medicamentos",
+    "descripcion_quirurgica": "la descripción quirúrgica",
+    "registro_anestesia": "el registro de anestesia",
+    "factura_electronica": "la factura electrónica de venta",
+    "rips": "los RIPS radicados",
+    "cuv": "el CUV — constancia de validación del Ministerio",
+    "autorizacion": "la autorización",
+}
+
+
+def el_soporte_que_piden_y_donde_esta(codigo_glosa: str, numero_factura: str) -> str:
+    """Lo que la causal exige, cruzado contra lo que de verdad hay en el expediente.
+
+    Cadena vacía cuando no se puede probar nada: sin causal reconocida, sin
+    número de factura, sin índice, o cuando el documento exigido NO está. Eso
+    último es deliberado — si el soporte no aparece, el escrito no debe decir
+    que sí, y hay otras mallas que se encargan de avisarlo.
+    """
+    if not codigo_glosa or not str(numero_factura or "").strip():
+        return ""
+    try:
+        from app.services.catalogo_glosas import soportes_que_pide
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        exige = list(soportes_que_pide(codigo_glosa) or ())
+        if not exige:
+            return ""
+        encontrados = get_indexer().lookup(str(numero_factura).strip()) or []
+    except Exception:  # sin catálogo o sin índice no se afirma nada
+        return ""
+
+    archivos: dict[str, str] = {}
+    for s in encontrados:
+        if not isinstance(s, dict):
+            continue
+        tipo = str(s.get("tipo") or "")
+        nombre = str(s.get("nombre_archivo") or "").strip()
+        if tipo and nombre and tipo not in archivos:
+            archivos[tipo] = nombre
+
+    hallados = [(t, archivos[t]) for t in exige if t in archivos]
+    if not hallados:
+        return ""
+
+    renglones = "\n".join(f"  · {_COMO_SE_LLAMA.get(t, t)} — archivo «{a}»" for t, a in hallados)
+    frase = (
+        "los documentos que siguen, y están radicados"
+        if len(hallados) > 1
+        else "el documento que sigue, y está radicado"
+    )
+    return (
+        "═══ EL SOPORTE QUE LE PIDEN YA ESTÁ EN EL EXPEDIENTE — NÓMBRELO ═══\n"
+        f"La causal {codigo_glosa} se contesta con {frase} "
+        f"con la factura {str(numero_factura).strip()}:\n"
+        f"{renglones}\n\n"
+        "ESTO NO ES OPCIONAL, Y VA ANTES QUE CUALQUIER NORMA:\n"
+        "1. Nombrá el archivo TAL CUAL está escrito arriba, dentro del "
+        "argumento. No «los soportes», no «la totalidad de los soportes»: el "
+        "nombre del archivo.\n"
+        "2. NO enumeres los demás soportes de la factura. La entidad pidió "
+        "ESTE. Mandarle nueve documentos que no pidió es la razón que ella "
+        "misma escribió 31 veces para ratificar: «anexan otros documentos que "
+        "no se están solicitando en la glosa inicial».\n"
+        "3. Las normas van DESPUÉS, y sólo para sostener que ese documento "
+        "basta. Un escrito que cita siete resoluciones y no nombra el "
+        "documento que le pidieron es un escrito que la entidad da por no "
+        "contestado.\n"
+        "═══════════════════════════════════════════════════════\n"
+    )

@@ -744,6 +744,29 @@ def _no_aplicar_extemporaneidad(observacion: str) -> bool:
     )
 
 
+def dictamen_pendiente(nota_observacion: str = "") -> str:
+    """El aviso que queda en el campo del dictamen mientras no hay respuesta.
+
+    NO ES UN DICTAMEN. Es un letrero, y el resto del motor tiene que poder
+    reconocerlo como tal: quien lea el campo `dictamen` y encuentre esto debe
+    entender que la glosa **está sin contestar**, no que ya se contestó.
+
+    Es pública y tiene nombre propio desde el 17-09-2026 porque estaba escrita
+    suelta dentro del importador, y el rescate diario —el pre-análisis de las
+    6 a. m.— no la reconocía: buscaba glosas con el dictamen vacío, y éstas lo
+    tienen lleno de esto. 690 glosas por $137.608.356 se quedaron así.
+    `detector_requiere_soportes.es_placeholder()` es quien lo reconoce, y una
+    prueba ata las dos puntas.
+    """
+    return (
+        '<div style="padding:15px;background:#f8fafc;border-radius:8px;">'
+        "<b>Glosa importada desde recepción.</b><br>"
+        "Pendiente de análisis y respuesta por el gestor asignado."
+        f"{nota_observacion}"
+        "</div>"
+    )
+
+
 def _dictamen_ratificada(eps: str, factura: str, radicado_info: str) -> str:
     return f"""
     <div style="background:#ede9fe;border-left:4px solid #7c3aed;padding:20px;margin:15px 0;border-radius:8px;">
@@ -1254,13 +1277,8 @@ class RecepcionService:
                         if observacion_tecnico
                         else ""
                     )
-                    dictamen = (
-                        f'<div style="padding:15px;background:#f8fafc;border-radius:8px;">'
-                        f"<b>Glosa importada desde recepción.</b><br>"
-                        f"Pendiente de análisis y respuesta por el gestor asignado."
-                        f"{nota_obs}"
-                        f"</div>"
-                    )
+
+                    dictamen = dictamen_pendiente(nota_obs)
 
                 # Upsert por (factura + consecutivo_dgh) o solo factura si no hay consecutivo
                 q = self.db.query(GlosaRecord).filter(GlosaRecord.factura == factura)

@@ -71,7 +71,7 @@ Bot de doble clic para Windows: **`tools/UNIR_SOPORTES_ADRES.cmd`**.
 
 | # | Grupo | Cómo lo reconoce en el nombre del archivo |
 |---|---|---|
-| 1 | RESPUESTA A GLOSA | `RESPUESTA A GLOSA`, `RTA GLOSA`, `RESPUESTA`, y `RTA ADRES` (así se llama el PDF que arma `respuestas_adres_por_factura.py`) |
+| 1 | RESPUESTA A GLOSA | `RESPUESTA A GLOSA`, `RTA GLOSA`, `RESPUESTA`, y `RTA ADRES` (así se llama el PDF que arma `respuestas_adres_por_factura.py`). El bot lo trae con **`--respuestas`** |
 | 2 | EPICRISIS | `EPICRISIS`, `EPICRIS`, `EPI` |
 | 3 | HISTORIA CLÍNICA — consulta de urgencias | `CONSULTA DE URGENCIAS`, `URGENCIAS`, `TRIAGE` |
 | 4 | HISTORIA CLÍNICA — terapias | `TERAPIAS`, `FISIOTERAPIA`, `RESPIRATORIA` |
@@ -97,15 +97,89 @@ Dentro de un mismo grupo los archivos van en **orden natural** de nombre
 | 1 | FACTURA | `FACTURA`, `FACTURA DE VENTA` | De la carpeta `4.FACTURAS CON XML\XML`, como `680010079201_HUS######_FACTURA.pdf`. El bot la trae solo con `--carpeta-facturas` |
 | 2 | DETALLADO | `DETALLADO`, `DETALLE DE FACTURA` | Del detallado en Excel. Con `--convertir-detallado` el bot lo pasa a PDF |
 | 3 | REPRESENTACIÓN GRÁFICA DIAN | `REPRESENTACION GRAFICA`, `DIAN` | La que sale de la DIAN |
-| 4 | NOTAS CRÉDITO | `NOTAS CREDITO`, `NOTA DE CREDITO`, `NOTA ELECTRONICA` y `NC` —así las nombra el hospital: `NC_263272_HUS352904.pdf` | Las de los valores aceptados |
+| 4 | NOTAS CRÉDITO | `NOTAS CREDITO`, `NOTA DE CREDITO`, `NOTA ELECTRONICA` y `NC` —así las nombra el hospital: `NC_263272_HUS352904.pdf`. El bot las trae con **`--notas`** | Las de los valores aceptados |
 
-**Las NOTAS CRÉDITO quedan pendientes a propósito.** Todavía no las han sacado,
-así que el bot **no las cuenta como falta**: avisa cuántas faltan y sigue. El
-día que estén, se dejan en la carpeta de la factura, se vuelve a correr el bot
-y entran solas de cuartas, sin rehacer nada.
+**Las NOTAS CRÉDITO no se cuentan como falta.** El bot avisa cuántas faltan y
+sigue. Cuando estén, basta apuntarle la carpeta con `--notas` y entran solas de
+cuartas, sin rehacer nada. En el 31078 salieron en
+`5.PAQUETE 31078-RAD.JULIO 23\Notas`, con el número por todo nombre.
 
 **El DETALLADO ya no queda por fuera**: antes se dejaba en Excel aparte; ahora
 es el renglón 2 de este folio, en PDF.
+
+**Y ya no hay que copiarlo a mano carpeta por carpeta.** El detallado no vive
+en la carpeta del gestor: sale de
+[`descontar_aceptado_detallado.py`](README_descontar_aceptado_detallado.md), ya
+sin la plata que el hospital aceptó. Con **`--detallados`** el bot lo trae él
+mismo a cada carpeta, igual que trae la factura con `--carpeta-facturas`:
+
+```
+py tools\unir_soportes_adres.py --folio ^
+    --carpeta      "Z:\...\TECNICOS\CAROLINA" ^
+    --carpeta-facturas "Z:\...\4.FACTURAS CON XML\XML" ^
+    --detallados   "Z:\...\DETALLADOS_31078_PDF"
+```
+
+Tres cosas que hace solo:
+
+- **Lo copia con la palabra DETALLADO en el nombre.** Salen llamándose solo
+  `HUS405985.pdf`, y con ese nombre el bot no sabría que son el detallado: se
+  irían a OTROS del folio **clínico**. Quedan como `HUS405985 DETALLADO.pdf`.
+- **No se lo pone si la factura ya lo trae pegado adentro** (el caso de la
+  HUS311736): el folio subiría al ADRES con el detallado dos veces.
+- **No pisa nada** de lo que ya esté en la carpeta, y un archivo bloqueado o el
+  share caído se salta esa factura sin tumbar las demás.
+
+Si el detallado está en Excel, lo copia igual y lo deja anotado para
+`--convertir-detallado`.
+
+### Los cuatro documentos que el bot trae solo
+
+Ninguno de los cuatro vive en la carpeta del gestor, y antes había que copiarlos
+a mano a las setenta y seis carpetas:
+
+| Opción | Qué trae | De dónde sale |
+|---|---|---|
+| `--respuestas` | La **RESPUESTA A GLOSA**, renglón 1 del folio clínico | `respuestas_adres_por_factura.py` |
+| `--carpeta-facturas` | La **FACTURA**, renglón 1 del folio de la factura | La carpeta del XML |
+| `--detallados` | El **DETALLADO**, renglón 2 del folio de la factura | `descontar_aceptado_detallado.py` |
+| `--notas` | La **NOTA CRÉDITO**, renglón 4 del folio de la factura | La carpeta `Notas` del paquete |
+
+Los cuatro con los mismos candados: no pisan nada de lo que ya esté en la
+carpeta, un archivo bloqueado o el share caído salta esa factura sin tumbar las
+demás, y la simulación muestra el folio como va a quedar de verdad.
+
+**El detallado y la nota se copian con su palabra en el nombre.** Los dos salen
+llamándose solo `HUS406456.pdf`, y con ese nombre el bot no sabría qué son: se
+irían a OTROS del folio **clínico** —la nota crédito pegada al final de la
+epicrisis—. Quedan como `HUS406456 DETALLADO.pdf` y
+`HUS406456 NOTA CREDITO.pdf`.
+
+**En la carpeta del XML manda la palabra, no el alfabeto.** Junto a
+`..._FACTURA.pdf` vive el `..._INFOPOL.pdf` de la póliza. Hoy la factura gana
+solo porque la F va antes que la I; si a una le faltara su `_FACTURA.pdf`, el
+folio se armaría con la póliza y nadie se enteraría.
+
+**Y si en la carpeta del XML lo que hay es un FOLIO, el bot no se lo lleva.**
+El folio de la factura se llama IGUAL que la factura del XML
+(`680010079201_HUS406048_FACTURA.pdf`), así que cuando el área entrega el
+paquete dejando los folios armados en esa misma carpeta —encima de la factura
+original—, el nombre ya no distingue nada. El bot lo distingue por la **firma**
+que le deja adentro a todo lo que escribe: si el PDF es suyo, no lo copia, no
+arma el folio de esa factura y avisa
+«es un folio, no la factura original». Sin ese candado quedaría un folio DENTRO
+de otro folio, con la carátula vieja en la mitad, y así subiría al ADRES.
+
+La factura que ya esté en la carpeta del gestor manda sobre la del XML, así que
+las facturas ya armadas se pueden volver a correr sin susto —por ejemplo cuando
+llegan las notas crédito que faltaban—.
+
+La respuesta a glosa es la que más duele olvidar: es lo que el hospital le
+contesta a la ADRES. En el 31078 el bot se corrió antes de copiarlas y las 25
+carpetas de CAROLINA salieron con el aviso «falta RESPUESTA A GLOSA» — por eso
+ahora la trae él.
+
+---
 
 ### Ojo: la factura del XML a veces YA es el folio completo
 
@@ -215,6 +289,9 @@ py tools\unir_soportes_adres.py --folio ^
 | `--carpeta` | La carpeta del gestor (CAROLINA, CLAUDIA, OSCAR…) |
 | `--folio` | El trabajo completo: numerar y armar los DOS folios |
 | `--carpeta-facturas` | Carpeta `4.FACTURAS CON XML\XML`, de donde se trae el PDF de cada factura |
+| `--respuestas` | Carpeta con los `RTA_ADRES_<FACTURA>.pdf`. El bot los trae a cada carpeta |
+| `--notas` | Carpeta con las notas crédito. El bot las trae a cada carpeta |
+| `--detallados` | Carpeta con el detallado de cada factura, ya en PDF. El bot lo trae a cada carpeta |
 | `--convertir-detallado` | Pasar a PDF el detallado que esté en Excel |
 | `--prefijo` | NIT para nombrar los folios, si los archivos no lo traen |
 | `--facturas archivo.xlsx` | Solo las facturas de esa lista. Sin esto, todas las carpetas |
@@ -297,7 +374,7 @@ En el reporte CSV:
 
 ## 6) Pruebas
 
-`tests/test_tools/test_unir_soportes_adres.py` (149 pruebas). Cubren el orden
+`tests/test_tools/test_unir_soportes_adres.py` (236 pruebas). Cubren el orden
 completo de los trece grupos del folio clínico y los cuatro del de la factura,
 que gane la palabra más larga, que las abreviaturas no casen dentro de otras
 palabras, que ningún archivo se pierda, que sin `--aplicar` no se escriba nada,

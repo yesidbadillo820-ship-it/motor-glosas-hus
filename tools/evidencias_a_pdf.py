@@ -1,35 +1,59 @@
 """Consolida varias imágenes (PNG/JPG) en un único PDF multipágina.
 
-Pensado para juntar los pantallazos de evidencia que deja
-responder_glosas_simed.py (uno por factura cargada) en un solo PDF para
-adjuntar a la EPS.
+Pensado para juntar los pantallazos de evidencia que dejan los bots del
+portal (uno por factura cerrada) en un solo PDF para el expediente.
 
 Uso típico:
 
-    py tools\\evidencias_a_pdf.py --lista lista.txt --salida GI-33-5096-2026.pdf
-    py tools\\evidencias_a_pdf.py --paginas a.png b.png c.png --salida out.pdf
+    py tools\\evidencias_a_pdf.py --carpeta EVIDENCIAS --salida GI-33-5487-2026.pdf ^
+        --gi GI-33-5487-2026
+    py tools\\evidencias_a_pdf.py --lista lista.txt --salida out.pdf
+    py tools\\evidencias_a_pdf.py --paginas a.png b.png --salida out.pdf
 
 Orden de las páginas:
 - Con --lista: el del archivo (una ruta por línea), conserva el orden de lectura.
 - Con --paginas: el de la línea de comandos.
 - Con --carpeta: ordenado por nombre de archivo ascendente.
 
-Requiere Pillow (`pip install Pillow`).
+Con --gi se le pone el código del paquete a TODAS las páginas (pie de página)
+y se antepone una carátula. Un folio suelto sigue diciendo de qué expediente
+salió, que es lo que pide una conciliación.
+
+17-09-2026 — POR QUÉ ESTO YA NO USA PILLOW PARA ESCRIBIR EL PDF.
+El auditor pidió unir 706 pantallazos de un solo paquete. Con Pillow no se
+podía: su escritor de PDF acumula el documento en memoria, y el consumo crece
+LINEAL con las páginas —medido acá: 50 → 302 MB, 150 → 852 MB, 300 → 1.677 MB,
+o sea unos 5,6 MB por página—. A 706 páginas son cerca de 4 GB y el PC del
+auditor se cae. Pasarle las imágenes de a una con un generador no cambia nada:
+lo que acumula es el escritor, no la lectura.
+
+Con reportlab —que ya es dependencia del proyecto— cada página se escribe y se
+suelta: medido con las mismas imágenes, **38 MB planos** con 50, 150 y 300
+páginas. Además permite escribir el GI encima, que con Pillow no se podía.
+
+Requiere reportlab (ya está en requirements.txt).
 """
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+from datetime import date
 from pathlib import Path
 
+EXTS = {".png", ".jpg", ".jpeg"}
+# Margen de la hoja y alto reservado al pie donde va el GI.
+MARGEN = 28
+ALTO_PIE = 26
 
-def _exigir_pillow():
+
+def _exigir_reportlab():
     try:
-        import PIL  # noqa: F401
+        import reportlab  # noqa: F401
     except ImportError:
         print(
-            "ERROR: este script requiere Pillow.\n       pip install Pillow",
+            "ERROR: este script requiere reportlab.\n       pip install reportlab",
             file=sys.stderr,
         )
         sys.exit(2)
@@ -54,14 +78,66 @@ def reunir_paginas(args) -> list[Path]:
         if not args.carpeta.is_dir():
             print(f"ERROR: --carpeta no es directorio: {args.carpeta}", file=sys.stderr)
             sys.exit(2)
-        exts = {".png", ".jpg", ".jpeg"}
-        return sorted(p for p in args.carpeta.iterdir() if p.suffix.lower() in exts)
+        return sorted(p for p in args.carpeta.iterdir() if p.suffix.lower() in EXTS)
     print("ERROR: pasá --lista, --paginas o --carpeta.", file=sys.stderr)
     sys.exit(2)
 
 
-def consolidar(paginas: list[Path], salida: Path) -> None:
-    from PIL import Image
+def leer_facturas(ruta: Path) -> set[str]:
+    """Las facturas de un TXT, normalizadas (HUS0000547990 == HUS547990)."""
+    fuera: set[str] = set()
+    for enc in ("utf-8-sig", "utf-8", "latin-1"):
+        try:
+            texto = ruta.read_text(encoding=enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:
+        raise RuntimeError(f"No pude leer: {ruta}")
+    for t in re.findall(r"HUS\d+", texto, re.IGNORECASE):
+        fuera.add(normalizar_factura(t))
+    return fuera
+
+
+def normalizar_factura(valor: str) -> str:
+    m = re.match(r"^HUS0*(\d+)$", str(valor).strip().upper())
+    return "HUS" + m.group(1) if m else str(valor).strip().upper()
+
+
+def factura_de(ruta: Path) -> str:
+    """La factura que nombra el archivo, para que el pie diga a cuál pertenece."""
+    m = re.search(r"(HUS\d+)", ruta.name, re.IGNORECASE)
+    return m.group(1).upper() if m else ""
+
+
+def _caratula(c, gi: str, total: int, ancho: float, alto: float) -> None:
+    y = alto - 150
+    c.setFont("Helvetica-Bold", 26)
+    c.drawCentredString(ancho / 2, y, gi)
+    y -= 46
+    c.setFont("Helvetica", 14)
+    c.drawCentredString(ancho / 2, y, "EVIDENCIAS DE RESPUESTA EN EL PORTAL")
+    y -= 22
+    c.drawCentredString(ancho / 2, y, "E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER")
+    y -= 60
+    c.setFont("Helvetica", 11)
+    c.drawCentredString(ancho / 2, y, f"{total} pantallazos de cierre, uno por factura")
+    y -= 20
+    c.drawCentredString(ancho / 2, y, f"Documento generado el {date.today().strftime('%d/%m/%Y')}")
+    c.setFont("Helvetica-Oblique", 9)
+    c.drawCentredString(
+        ancho / 2,
+        70,
+        "Cada folio lleva el código del paquete y el número de factura al pie.",
+    )
+    c.showPage()
+
+
+def consolidar(paginas: list[Path], salida: Path, gi: str = "") -> int:
+    """Escribe el PDF página por página. Devuelve cuántas quedaron dentro."""
+    from reportlab.lib.pagesizes import landscape, letter
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas
 
     if not paginas:
         print("ERROR: no hay páginas para consolidar.", file=sys.stderr)
@@ -69,26 +145,65 @@ def consolidar(paginas: list[Path], salida: Path) -> None:
 
     faltan = [p for p in paginas if not p.is_file()]
     if faltan:
-        print("ERROR: no existen estos archivos:", file=sys.stderr)
-        for p in faltan:
+        print(f"ERROR: no existen {len(faltan)} de los {len(paginas)} archivos:", file=sys.stderr)
+        for p in faltan[:10]:
             print(f"  - {p}", file=sys.stderr)
+        if len(faltan) > 10:
+            print(f"  ... y {len(faltan) - 10} más", file=sys.stderr)
         sys.exit(1)
 
-    imgs = []
-    for p in paginas:
-        im = Image.open(p)
-        if im.mode != "RGB":
-            im = im.convert("RGB")
-        imgs.append(im)
-
     salida.parent.mkdir(parents=True, exist_ok=True)
-    first, rest = imgs[0], imgs[1:]
-    first.save(str(salida), save_all=True, append_images=rest, format="PDF")
-    print(f"OK: {len(imgs)} paginas -> {salida}")
+    ancho, alto = landscape(letter)
+    c = canvas.Canvas(str(salida), pagesize=landscape(letter))
+    if gi:
+        _caratula(c, gi, len(paginas), ancho, alto)
+
+    y0 = MARGEN + (ALTO_PIE if gi else 0)
+    alto_util = alto - MARGEN - y0
+    hechas = 0
+    dañadas: list[tuple[Path, str]] = []
+    for i, p in enumerate(paginas, 1):
+        try:
+            img = ImageReader(str(p))
+            c.drawImage(
+                img,
+                MARGEN,
+                y0,
+                width=ancho - 2 * MARGEN,
+                height=alto_util,
+                preserveAspectRatio=True,
+                anchor="c",
+            )
+        except Exception as e:
+            # Un pantallazo dañado no puede tumbar un expediente de 700 folios:
+            # se anota, se sigue, y al final se dice cuáles fueron.
+            dañadas.append((p, str(e).split("\n")[0][:80]))
+            continue
+        if gi:
+            c.setFont("Helvetica", 8)
+            fac = factura_de(p)
+            izq = f"{gi}   ·   {fac}" if fac else gi
+            c.drawString(MARGEN, MARGEN + 8, izq)
+            c.drawRightString(ancho - MARGEN, MARGEN + 8, f"Página {i} de {len(paginas)}")
+        c.showPage()
+        hechas += 1
+    c.save()
+
+    print(f"OK: {hechas} paginas -> {salida}")
+    if gi:
+        print(f"    con el codigo {gi} al pie y caratula")
+    if dañadas:
+        print(f"\n⚠ {len(dañadas)} imagenes NO se pudieron abrir y quedaron FUERA:")
+        for p, err in dañadas[:15]:
+            print(f"    {p.name}: {err}")
+        if len(dañadas) > 15:
+            print(f"    ... y {len(dañadas) - 15} mas")
+        print("  Revise esas facturas antes de entregar el expediente.")
+    return hechas
 
 
-def main() -> int:
-    _exigir_pillow()
+def main(argv: list[str] | None = None) -> int:
+    _exigir_reportlab()
     p = argparse.ArgumentParser(
         description="Consolida PNG/JPG en un solo PDF multipagina.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -101,13 +216,33 @@ def main() -> int:
     fuente.add_argument("--paginas", nargs="+", help="Rutas inline separadas por espacio.")
     fuente.add_argument("--carpeta", type=Path, help="Carpeta con PNG/JPG, ordenadas por nombre.")
     p.add_argument("--salida", type=Path, required=True, help="Ruta del PDF de salida.")
-    args = p.parse_args()
+    p.add_argument(
+        "--excluir",
+        type=Path,
+        help="TXT con facturas que NO van en este expediente (una por linea). "
+        "Sirve para que no se cuelen folios de otro paquete.",
+    )
+    p.add_argument(
+        "--gi",
+        default="",
+        help="Codigo del paquete (ej. GI-33-5487-2026). Se escribe al pie de "
+        "cada folio y se antepone una caratula.",
+    )
+    args = p.parse_args(argv)
 
     paginas = reunir_paginas(args)
+    if args.excluir is not None:
+        fuera = leer_facturas(args.excluir)
+        antes = len(paginas)
+        paginas = [p for p in paginas if normalizar_factura(factura_de(p)) not in fuera]
+        quitadas = antes - len(paginas)
+        print(f"Se dejaron FUERA {quitadas} folios que no son de este paquete.")
+        if quitadas == 0:
+            print("  (ninguno de los que figuran en la lista estaba en la carpeta)")
     salida = args.salida
     if salida.suffix.lower() != ".pdf":
         salida = salida.with_suffix(".pdf")
-    consolidar(paginas, salida)
+    consolidar(paginas, salida, args.gi.strip())
     return 0
 
 

@@ -45,7 +45,7 @@ if not exist "%MOTOR%" goto sinmotor
 REM --- 4) Requiere facturas.txt y pide donde buscar -------------------
 if not exist "%~dp0facturas.txt" (
   echo [ERROR] Falta facturas.txt junto a este .cmd - una factura por linea
-  echo         (sirve HUS0000533470, HUS533470 o 533470).
+  echo         ^(sirve HUS0000533470, HUS533470 o 533470^).
   echo.
   pause
   exit /b 2

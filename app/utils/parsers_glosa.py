@@ -452,6 +452,14 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # positivos con "TARIFA CONTRATADA CON EPS" (mención general).
         r"(?:VALOR|UNITARIO)\s+(?:UNITARIO\s+)?CONTRATAD[OA][^\d$]{0,140}\$?\s*([\d][\d\.,]{3,})",
         r"RECONOCID[OA]S?[:\s]+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$?\s*([\d][\d\.,]{3,})",
+        # 15-09-2026, Dispensario, factura HUS0000545118. La entidad escribe
+        # «RECONOCIDA A TARIFAS SOAT UVB COD 39140 POR VALOR DE 87.400 PESOS»:
+        # entre RECONOCIDA y la cifra van la tarifa y el código, así que el
+        # patrón de arriba —que exige la cifra pegada— devolvía cero. El motor
+        # se quedaba sin saber cuánto había pagado la entidad, que es el dato
+        # del que cuelga toda la comparación de tarifas. Se ancla a RECONOCID*
+        # y se corta en el punto para no saltar a la cifra de otra oración.
+        r"RECONOCID[OA]S?\b[^.;]{0,90}?POR\s+VALOR\s+DE\s+\$?\s*([\d][\d\.,]{3,})",
         r"ACEPTAD[OA]S?\s+(?:POR\s+|EN\s+)?\$?\s*([\d][\d\.,]{3,})",
         r"VALOR\s+ACEPTADO[:\s]+\$?\s*([\d][\d\.,]{3,})",
         # "PAGA $X", "CUBRE $X"
@@ -613,7 +621,20 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
     # que la origino era justamente el que estaba escondido. Paso en el
     # dictamen GL-204. Ahora la fila se pinta igual y dice que falta.
     _FALTA = '<span style="color:#b45309;">no registrado en el caso</span>'
-    filas_tabla.append(("Valor facturado HUS", _pesos(val_fact) if val_fact > 0 else _FALTA))
+    # 17-09-2026 — EL SUPUESTO, DICHO EN LA MISMA FILA. Cuando la glosa no trae
+    # el facturado, el motor lo supone igual a lo objetado. Es un supuesto
+    # razonable y hasta hoy salía escrito con la misma firmeza que un dato
+    # leído, sosteniendo la recomendación de abajo. Ahora se ve cuál de los dos
+    # es (HUS0000548808, concepto 5).
+    _ASUMIDO = (
+        ' <span style="color:#b45309;font-weight:600;font-size:.8em">'
+        "(no se leyó de la factura: se supuso igual a lo objetado)</span>"
+    )
+    if val_fact > 0:
+        _fact_txt = _pesos(val_fact) + (_ASUMIDO if info_tarifa.get("facturado_asumido") else "")
+    else:
+        _fact_txt = _FALTA
+    filas_tabla.append(("Valor facturado HUS", _fact_txt))
     if val_rec > 0:
         filas_tabla.append(("Valor reconocido EPS", f"{_pesos(val_rec)}"))
     filas_tabla.append(

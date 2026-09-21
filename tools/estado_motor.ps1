@@ -201,6 +201,55 @@ else {
     $avisos += "El PC tiene codigo viejo: hay una version mas nueva ya consultada y sin aplicar."
 }
 
+# --- Y lo que de verdad importa: que codigo cargo el motor que ATIENDE ---
+#
+# 16-09-2026. Todo lo de arriba mira LA CARPETA. El motor del 8080 lee el
+# codigo UNA VEZ, cuando arranca, y se queda con el: el autodespliegue puede
+# bajar diez versiones nuevas y ese proceso sigue contestando con la que cargo.
+#
+# Ese dia el diagnostico decia "version 179c73b7 - al dia" y el motor llevaba
+# dos horas sirviendo codigo anterior al ultimo commit (proceso de las 12:16,
+# commit de las 14:12). Es la causa de que salieran dictamenes con defectos ya
+# corregidos, y de haber perdido una tarde buscando el problema en el codigo
+# cuando el codigo estaba bien.
+if ($aqui) {
+    Push-Location $Repo
+    $fechaCommit = (git log -1 --format=%cI 2>$null)
+    Pop-Location
+    $pidPublico = $null
+    try {
+        $pidPublico = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction Stop |
+            Select-Object -ExpandProperty OwningProcess -Unique | Select-Object -First 1
+    } catch { $pidPublico = $null }
+    if ($pidPublico -and $fechaCommit) {
+        $arranque = $null
+        try { $arranque = (Get-Process -Id $pidPublico -ErrorAction Stop).StartTime } catch { $arranque = $null }
+        if ($arranque) {
+            $commit = [datetime]::Parse($fechaCommit)
+            if ($arranque -lt $commit) {
+                $horas = [math]::Round(($commit - $arranque).TotalHours, 1)
+                Write-Host ("   [OJO] el motor que atiende la pagina arranco " + $arranque.ToString("dd/MM HH:mm") + " y el ultimo codigo es de " + $commit.ToString("dd/MM HH:mm"))
+                Write-Host ("         esta contestando con codigo de " + $horas + " horas antes: los arreglos nuevos NO estan puestos")
+                # Casi siempre la causa no es una falla: el autodespliegue
+                # aplaza el reinicio mientras haya gente trabajando (hasta una
+                # hora). Es correcto, pero hasta hoy no se veia por ningun lado.
+                $espera = Join-Path $Repo "data\deploy_aplazado.txt"
+                if (Test-Path $espera) {
+                    $desde = (Get-Content $espera -TotalCount 1).Trim()
+                    Write-Host ("         motivo: el autodespliegue lo aplazo porque habia gente trabajando (desde " + $desde + ")")
+                    $avisos += "El motor de la pagina esta sirviendo CODIGO VIEJO. No es una falla: el autodespliegue aplaza el reinicio mientras haya gente trabajando. Para aplicarlo YA, en una ventana de comandos: tools\autodeploy_motor_local.cmd YA  (avisele antes a las gestoras: la pagina parpadea unos segundos)."
+                }
+                else {
+                    $avisos += "El motor de la pagina esta sirviendo CODIGO VIEJO: arranco antes del ultimo commit. Para aplicarlo, en una ventana de comandos: tools\autodeploy_motor_local.cmd YA  (la pagina parpadea unos segundos; avisele antes a las gestoras)."
+                }
+            }
+            else {
+                Write-Host ("   [OK] el motor que atiende la pagina arranco " + $arranque.ToString("dd/MM HH:mm") + ": ya tiene el codigo de " + $commit.ToString("dd/MM HH:mm"))
+            }
+        }
+    }
+}
+
 # Lo ultimo que dijo el autodespliegue de si mismo. Sus lineas empiezan
 # con [fecha hora]; el resto del archivo puede traer otras cosas.
 $adlog = Join-Path $Repo "data\autodeploy.log"

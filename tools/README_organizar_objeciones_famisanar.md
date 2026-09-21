@@ -86,6 +86,15 @@ Puntúa cada renglón del DGH por tres cosas:
   un solo servicio, identifica la línea aunque el código y el nombre sean de
   otro catálogo. Si lo comparten varios, desempata el nombre.
 
+> **De dónde sale el nombre.** FAMISANAR no manda el servicio en una columna:
+> va dentro del texto de la objeción, detrás de una de estas plantillas —
+> «PARA EL SERVICIO …», «SERVICIO SIN COBERTURA …», «… POS …», «CANT. DE …» o,
+> cuando no usa ninguna, del verbo con el que abre el renglón: **SE OBJETA**,
+> **SE RECONOCE** o **SE GLOSA**. Este último se agregó con el lote del
+> 04-09-2026 (un FA0701 de $51.800 cuyo texto decía «SE GLOSA ACETAMINOFEN
+> 1000MG/100ML»): sin él el nombre no se leía, el renglón cruzaba sólo por
+> valor y salía en **BAJA** aunque el servicio estuviera bien identificado.
+
 Cada renglón queda con su **nivel de confianza**:
 
 | Confianza | Qué significa |

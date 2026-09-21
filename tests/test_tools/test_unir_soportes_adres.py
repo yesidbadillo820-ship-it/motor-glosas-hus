@@ -2250,3 +2250,481 @@ def test_el_comando_trae_los_xml(tmp_path):
     )
 
     assert (gi / "680010079201_HUS403233_FACTURA.xml").exists()
+
+
+# ─── El detallado que se trae de su propia carpeta ───────────────────────────
+#
+# El detallado es el renglón 2 del folio de la FACTURA, pero no vive en la
+# carpeta del gestor: sale de `descontar_aceptado_detallado.py`, ya sin la plata
+# que el hospital aceptó. Antes había que copiarlo a mano a las 76 carpetas.
+
+
+def test_el_detallado_se_trae_a_la_carpeta_y_entra_al_folio(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "HC.pdf")
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert [(c.factura, c.estado) for c in copias] == [("HUS405985", org.ESTADO_COPIADA)]
+    # Se copia CON la palabra DETALLADO: si no, el bot no sabría qué es y en la
+    # corrida siguiente se iría a OTROS del folio clínico.
+    assert (raiz / "HUS405985" / "HUS405985 DETALLADO.pdf").exists()
+
+    org.aplicar_folios(plan, aplicar=True)
+    folio = raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6  # 4 de factura + 2 del detallado
+    assert (raiz / "HUS405985" / "2 DETALLADO.pdf").exists()
+
+
+def test_el_detallado_va_de_segundo_detras_de_la_factura(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    _pdf(raiz / "HUS405985" / "REPRESENTACION GRAFICA.pdf", paginas=3)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA", "DETALLADO", "DIAN"]
+
+
+def test_no_se_trae_el_detallado_si_la_factura_ya_lo_trae_adentro(tmp_path):
+    """El caso de la HUS311736: el PDF del XML ya es el folio completo."""
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "680010079201_HUS311736_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS311736.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    plan[0].trae_la_factura = {"FACTURA": (1, 2), "DETALLADO": (3, 4)}
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_LO_TRAE
+    assert not (raiz / "HUS311736" / "HUS311736 DETALLADO.pdf").exists()
+
+
+def test_no_se_trae_el_detallado_si_la_carpeta_ya_tiene_uno(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "DETALLADO.pdf", paginas=9)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_ESTABA
+    assert len(pypdf.PdfReader(str(raiz / "HUS405985" / "DETALLADO.pdf")).pages) == 9
+
+
+def test_el_detallado_que_no_esta_se_avisa_y_no_se_inventa(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS999" / "HC.pdf")
+    det = tmp_path / "DET"
+    det.mkdir()
+    plan = org.planificar(raiz)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert copias[0].estado == org.ESTADO_SIN_DETALLADO
+
+
+def test_copiar_detallados_sin_aplicar_no_copia_pero_muestra_el_folio(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    copias = org.copiar_detallados(plan, org._indice_detallados(det), aplicar=False)
+    assert copias[0].estado == org.ESTADO_SE_COPIARIA
+    assert not (raiz / "HUS405985" / "HUS405985 DETALLADO.pdf").exists()
+    # La simulación igual muestra el folio como va a quedar de verdad.
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA", "DETALLADO"]
+
+
+def test_el_detallado_en_excel_queda_para_convertir(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    det.mkdir()
+    (det / "HUS405985.xlsx").write_bytes(b"no es un pdf")
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    assert (raiz / "HUS405985" / "HUS405985.xlsx").exists()
+    assert plan[0].detallados_sin_pdf == [raiz / "HUS405985" / "HUS405985.xlsx"]
+    # En Excel NO entra al folio: al folio solo entran PDF.
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA"]
+
+
+def test_dos_corridas_dejan_el_mismo_folio_de_factura(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    for _ in range(2):
+        plan = org.planificar(raiz)
+        org.revisar_facturas(plan)
+        org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+        org.aplicar_folios(plan, aplicar=True)
+    folio = raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_con_detallados_de_punta_a_punta(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "HC.pdf")
+    xml = tmp_path / "XML"
+    _pdf(xml / "680010079201_HUS405985_FACTURA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS405985.pdf", paginas=2)
+    assert (
+        org.main(
+            [
+                "--folio",
+                "--carpeta",
+                str(raiz),
+                "--carpeta-facturas",
+                str(xml),
+                "--detallados",
+                str(det),
+                "--aplicar",
+            ]
+        )
+        == 0
+    )
+    folio = raiz / "HUS405985" / "680010079201_HUS405985_FACTURA.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_avisa_si_la_carpeta_de_detallados_no_existe(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS405985" / "HC.pdf")
+    assert (
+        org.main(["--folio", "--carpeta", str(raiz), "--detallados", str(tmp_path / "no_existe")])
+        == 1
+    )
+
+
+# ─── La respuesta a glosa, que también se trae de su carpeta ─────────────────
+#
+# Es el renglón 1 del folio clínico y el documento más importante: lo que el
+# hospital le contesta a la ADRES. Sale de `respuestas_adres_por_factura.py`
+# como `RTA_ADRES_<FACTURA>.pdf` y era el único que había que copiar a mano.
+
+
+def test_la_respuesta_a_glosa_se_trae_y_queda_de_primera(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf", paginas=3)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert [(c.factura, c.estado) for c in copias] == [("HUS406048", org.ESTADO_COPIADA)]
+    assert [s.grupo.clave for s in plan[0].soportes] == ["RESPUESTA", "HISTORIA"]
+
+    org.aplicar_folios(plan, aplicar=True, prefijo="680010079201")
+    folio = raiz / "HUS406048" / "680010079201_HUS406048_EPICRIS.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6  # carátula + 2 + 3
+    assert (raiz / "HUS406048" / "1 RESPUESTA A GLOSA.pdf").exists()
+
+
+def test_no_se_trae_la_respuesta_si_la_carpeta_ya_tiene_una(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "RESPUESTA A GLOSA.pdf", paginas=9)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_ESTABA
+    assert not (raiz / "HUS406048" / "RTA_ADRES_HUS406048.pdf").exists()
+
+
+def test_la_respuesta_que_no_esta_se_avisa_y_no_se_inventa(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS999" / "HC.pdf")
+    rtas = tmp_path / "RTA"
+    rtas.mkdir()
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert copias[0].estado == org.ESTADO_SIN_RESPUESTA
+
+
+def test_copiar_respuestas_sin_aplicar_no_copia_pero_muestra_el_folio(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf")
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf")
+    plan = org.planificar(raiz)
+    copias = org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=False)
+    assert copias[0].estado == org.ESTADO_SE_COPIARIA
+    assert not (raiz / "HUS406048" / "RTA_ADRES_HUS406048.pdf").exists()
+    assert [s.grupo.clave for s in plan[0].soportes] == ["RESPUESTA", "HISTORIA"]
+
+
+def test_la_respuesta_no_se_cuela_en_el_folio_de_la_factura(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "680010079201_HUS406048_FACTURA.pdf", paginas=4)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    plan = org.planificar(raiz)
+    org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+    assert [s.grupo.clave for s in plan[0].soportes] == ["RESPUESTA"]
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == ["FACTURA"]
+
+
+def test_dos_corridas_dejan_el_mismo_folio_clinico(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf", paginas=3)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    for _ in range(2):
+        plan = org.planificar(raiz)
+        org.copiar_respuestas(plan, org._indice_detallados(rtas), aplicar=True)
+        org.aplicar_folios(plan, aplicar=True, prefijo="680010079201")
+    folio = raiz / "HUS406048" / "680010079201_HUS406048_EPICRIS.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_con_respuestas_de_punta_a_punta(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf", paginas=3)
+    rtas = tmp_path / "RTA"
+    _pdf(rtas / "RTA_ADRES_HUS406048.pdf", paginas=2)
+    assert (
+        org.main(
+            [
+                "--folio",
+                "--carpeta",
+                str(raiz),
+                "--respuestas",
+                str(rtas),
+                "--prefijo",
+                "680010079201",
+                "--aplicar",
+            ]
+        )
+        == 0
+    )
+    folio = raiz / "HUS406048" / "680010079201_HUS406048_EPICRIS.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 6
+
+
+def test_main_avisa_si_la_carpeta_de_respuestas_no_existe(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406048" / "HC.pdf")
+    assert (
+        org.main(["--folio", "--carpeta", str(raiz), "--respuestas", str(tmp_path / "nada")]) == 1
+    )
+
+
+# ─── La nota crédito, el cuarto y último que el bot trae solo ────────────────
+
+
+@pytest.mark.parametrize(
+    ("nombre", "esperado"),
+    [
+        ("HUS406456.pdf", "HUS406456 NOTA CREDITO.pdf"),
+        ("NC_263272_HUS352904.pdf", "NC_263272_HUS352904.pdf"),
+        ("HUS406456 NOTA CREDITO.pdf", "HUS406456 NOTA CREDITO.pdf"),
+    ],
+)
+def test_nombre_con_que_se_copia_la_nota(nombre, esperado):
+    """Sin la palabra, un HUS######.pdf se va a OTROS del folio CLÍNICO."""
+    assert org.nombre_nota_pdf(Path(nombre)).name == esperado
+
+
+def test_la_nota_credito_se_trae_y_queda_de_cuarta(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406456" / "680010079201_HUS406456_FACTURA.pdf", paginas=3)
+    _pdf(raiz / "HUS406456" / "REPRESENTACION GRAFICA.pdf", paginas=2)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS406456.pdf", paginas=2)
+    notas = tmp_path / "NOTAS"
+    _pdf(notas / "HUS406456.pdf", paginas=1)
+
+    plan = org.planificar(raiz)
+    org.revisar_facturas(plan)
+    org.copiar_detallados(plan, org._indice_detallados(det), aplicar=True)
+    copias = org.copiar_notas(plan, org._indice_detallados(notas), aplicar=True)
+    assert [(c.factura, c.estado) for c in copias] == [("HUS406456", org.ESTADO_COPIADA)]
+    assert (raiz / "HUS406456" / "HUS406456 NOTA CREDITO.pdf").exists()
+    assert [s.grupo.clave for s in plan[0].soportes_factura] == [
+        "FACTURA",
+        "DETALLADO",
+        "DIAN",
+        "NOTAS",
+    ]
+    # Y NO se cuela en el folio clínico.
+    assert [s.grupo.clave for s in plan[0].soportes] == []
+
+
+def test_no_se_trae_la_nota_si_la_factura_ya_la_trae_adentro(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "680010079201_HUS311736_FACTURA.pdf", paginas=4)
+    notas = tmp_path / "NOTAS"
+    _pdf(notas / "HUS311736.pdf", paginas=1)
+    plan = org.planificar(raiz)
+    plan[0].trae_la_factura = {"FACTURA": (1, 2), "NOTAS": (3, 4)}
+    copias = org.copiar_notas(plan, org._indice_detallados(notas), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_LO_TRAE
+    assert not (raiz / "HUS311736" / "HUS311736 NOTA CREDITO.pdf").exists()
+
+
+def test_no_se_trae_la_nota_si_la_carpeta_ya_tiene_una(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406456" / "NC_263272_HUS406456.pdf", paginas=5)
+    notas = tmp_path / "NOTAS"
+    _pdf(notas / "HUS406456.pdf", paginas=1)
+    plan = org.planificar(raiz)
+    copias = org.copiar_notas(plan, org._indice_detallados(notas), aplicar=True)
+    assert copias[0].estado == org.ESTADO_YA_ESTABA
+
+
+def test_la_nota_que_no_esta_se_avisa_y_no_se_inventa(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS999" / "HC.pdf")
+    notas = tmp_path / "NOTAS"
+    notas.mkdir()
+    plan = org.planificar(raiz)
+    copias = org.copiar_notas(plan, org._indice_detallados(notas), aplicar=True)
+    assert copias[0].estado == org.ESTADO_SIN_NOTA
+
+
+def test_copiar_notas_sin_aplicar_no_copia(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406456" / "680010079201_HUS406456_FACTURA.pdf", paginas=3)
+    notas = tmp_path / "NOTAS"
+    _pdf(notas / "HUS406456.pdf", paginas=1)
+    plan = org.planificar(raiz)
+    copias = org.copiar_notas(plan, org._indice_detallados(notas), aplicar=False)
+    assert copias[0].estado == org.ESTADO_SE_COPIARIA
+    assert not (raiz / "HUS406456" / "HUS406456 NOTA CREDITO.pdf").exists()
+
+
+def test_el_folio_de_la_factura_sale_en_el_orden_del_area(tmp_path):
+    """FACTURA, DETALLADO, REPRESENTACIÓN GRÁFICA, NOTA CRÉDITO."""
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406456" / "680010079201_HUS406456_FACTURA.pdf", paginas=3)
+    _pdf(raiz / "HUS406456" / "REPRESENTACION GRAFICA.pdf", paginas=4)
+    det = tmp_path / "DET"
+    _pdf(det / "HUS406456.pdf", paginas=6)
+    notas = tmp_path / "NOTAS"
+    _pdf(notas / "HUS406456.pdf", paginas=1)
+    assert (
+        org.main(
+            [
+                "--folio",
+                "--carpeta",
+                str(raiz),
+                "--detallados",
+                str(det),
+                "--notas",
+                str(notas),
+                "--prefijo",
+                "680010079201",
+                "--aplicar",
+            ]
+        )
+        == 0
+    )
+    folio = raiz / "HUS406456" / "680010079201_HUS406456_FACTURA.pdf"
+    assert len(pypdf.PdfReader(str(folio)).pages) == 14  # 3 + 6 + 4 + 1
+
+
+def test_main_avisa_si_la_carpeta_de_notas_no_existe(tmp_path):
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS406456" / "HC.pdf")
+    assert org.main(["--folio", "--carpeta", str(raiz), "--notas", str(tmp_path / "nada")]) == 1
+
+
+# ─── En la carpeta del XML manda la palabra FACTURA, no el alfabeto ──────────
+
+
+def test_la_poliza_no_puede_pasar_por_factura(tmp_path):
+    """Junto a `..._FACTURA.pdf` vive `..._INFOPOL.pdf`, de la póliza.
+
+    Hoy gana la factura solo porque la F va antes que la I. Si a una le faltara
+    su `_FACTURA.pdf`, el folio se armaría con la póliza y nadie se enteraría.
+    """
+    xml = tmp_path / "XML"
+    _pdf(xml / "680010079201_HUS406456_INFOPOL.pdf")
+    _pdf(xml / "680010079201_HUS406456_FACTURA.pdf")
+    # Y una a la que solo le llegó la póliza: no se toma como su factura.
+    _pdf(xml / "680010079201_HUS999_INFOPOL.pdf")
+
+    indice = org.indice_facturas(xml)
+    assert indice["HUS406456"].name == "680010079201_HUS406456_FACTURA.pdf"
+    assert indice["HUS999"].name == "680010079201_HUS999_INFOPOL.pdf"
+    assert not org.es_factura("680010079201_HUS999_INFOPOL.pdf")
+    assert org.es_factura("680010079201_HUS406456_FACTURA.pdf")
+
+
+# ─── El folio que el área deja en la carpeta del XML ──────────────────────────
+
+
+def _folio_de_factura_ya_armado(tmp_path: Path) -> Path:
+    """Arma un folio de verdad y devuelve su ruta, ya con la firma del bot."""
+    raiz = tmp_path / "YA ARMADA"
+    fac = raiz / "HUS311736"
+    _pdf(fac / "680010079201_HUS311736_FACTURA.pdf")
+    _pdf(fac / "HUS311736 DETALLADO.pdf")
+    org.armar_folios(raiz, aplicar=True)
+    folio = fac / "680010079201_HUS311736_FACTURA.pdf"
+    assert org.es_folio_nuestro(folio), "el folio de prueba salió sin firma"
+    return folio
+
+
+def test_el_folio_que_quedo_en_la_carpeta_del_xml_no_pasa_por_factura(tmp_path):
+    """El folio se llama igual que la factura: sin la firma, nadie los distingue.
+
+    El área entrega los folios dejándolos en la misma carpeta del XML, encima
+    de la factura original. Si el bot se llevara ese PDF en la corrida
+    siguiente, armaría un folio DENTRO de otro folio, con la carátula vieja en
+    la mitad, y el ADRES lo recibiría así.
+    """
+    xml = tmp_path / "XML"
+    xml.mkdir()
+    (xml / "680010079201_HUS311736_FACTURA.pdf").write_bytes(
+        _folio_de_factura_ya_armado(tmp_path).read_bytes()
+    )
+
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "HC.pdf")
+    plan = org.planificar(raiz)
+    copias = org.copiar_facturas(plan, org.indice_facturas(xml), aplicar=True)
+
+    assert copias[0].estado == org.ESTADO_ES_FOLIO
+    assert not (raiz / "HUS311736" / "680010079201_HUS311736_FACTURA.pdf").exists()
+    assert plan[0].omitidos and "no la factura original" in plan[0].omitidos[0]
+
+
+def test_la_factura_que_ya_esta_en_la_carpeta_manda_sobre_la_del_xml(tmp_path):
+    """Las facturas ya armadas se pueden volver a correr sin susto.
+
+    Cuando lleguen las notas crédito que faltaban, el área vuelve a correr el
+    bot apuntando a la carpeta del XML donde ya dejó los folios. Como la
+    factura original ya está en la carpeta de la factura, el XML ni se mira.
+    """
+    xml = tmp_path / "XML"
+    xml.mkdir()
+    (xml / "680010079201_HUS311736_FACTURA.pdf").write_bytes(
+        _folio_de_factura_ya_armado(tmp_path).read_bytes()
+    )
+
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "1 FACTURA.pdf", paginas=3)
+    copias = org.copiar_facturas(org.planificar(raiz), org.indice_facturas(xml), aplicar=True)
+
+    assert copias[0].estado == org.ESTADO_YA_ESTABA
+
+
+def test_una_factura_de_verdad_sigue_pasando(tmp_path):
+    """El candado mira la firma, no el nombre: la factura del XML no se frena."""
+    xml = tmp_path / "XML"
+    _pdf(xml / "680010079201_HUS311736_FACTURA.pdf")
+    raiz = tmp_path / "G"
+    _pdf(raiz / "HUS311736" / "HC.pdf")
+    copias = org.copiar_facturas(org.planificar(raiz), org.indice_facturas(xml), aplicar=True)
+
+    assert copias[0].estado == org.ESTADO_COPIADA
+    assert (raiz / "HUS311736" / "680010079201_HUS311736_FACTURA.pdf").exists()

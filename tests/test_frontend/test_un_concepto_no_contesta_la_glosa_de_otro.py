@@ -1,0 +1,234 @@
+"""Un renglón del lote no puede salir contestando la glosa de otro.
+
+15-09-2026. En el lote de 22 conceptos de la factura HUS0000549506, el PDF
+consolidado traía páginas repetidas: la 20 y la 21 eran el mismo escrito, y
+también la 23 y la 24. Sólo cambiaban el número de página, el consecutivo
+GL-XXXX y el CUPS del encabezado — el cuerpo era el del concepto anterior.
+Tres renglones quedaron así: 120B01 ($660.300), FMQ0158 ($42.800) y 871121
+($5.500). **$708.600** que se regalan si ese PDF se radica.
+
+La causa, encontrada en el código y reproducida:
+
+  1. `analizar()` no avisaba cuando el análisis fallaba. Mostraba un aviso
+     en pantalla y hacía `return` a secas — sin lanzar excepción. Por eso el
+     `catch` del lote nunca se disparaba y el concepto se contaba como bueno.
+  2. Nadie limpia `#result-area` ni `lastResult` entre conceptos. El único
+     sitio que lo hace es `nuevaGlosa()`, y el lote no la llama.
+  3. El lote entonces fotografiaba lo que había en pantalla —el dictamen del
+     concepto ANTERIOR— y lo guardaba con el rótulo del concepto ACTUAL, que
+     sí sale de la lista. De ahí el encabezado correcto con el cuerpo ajeno.
+
+El guardarraíl que había, `htmlGenerado.length > 100`, no protegía de nada: el
+dictamen viejo mide miles de caracteres.
+
+Esta prueba corre **el bucle de verdad** de `static/index.html` con Node, con
+un DOM de mentiras y un `analizar()` que se comporta como el real: cuando el
+análisis falla no lanza, no devuelve `true` y deja la pantalla intacta. Que ese
+sea el comportamiento real del `analizar()` verdadero lo comprueba la segunda
+clase de esta prueba, leyendo su código.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+INDEX = RAIZ / "static" / "index.html"
+
+
+@pytest.fixture(autouse=True)
+def _hay_node():
+    if not shutil.which("node"):  # pragma: no cover
+        pytest.skip("node no está instalado en este entorno")
+
+
+def _funcion(nombre: str) -> str:
+    """Saca una función de index.html tal cual está, balanceando llaves."""
+    pagina = INDEX.read_text(encoding="utf-8", errors="ignore")
+    i = pagina.index(nombre)
+    prof, k = 0, pagina.index("{", i)
+    while k < len(pagina):
+        if pagina[k] == "{":
+            prof += 1
+        elif pagina[k] == "}":
+            prof -= 1
+            if prof == 0:
+                break
+        k += 1
+    return pagina[i : k + 1]
+
+
+# Conceptos que fallan en el análisis. No se escogen para que cuadre nada: son
+# tres posiciones cualesquiera, una al principio, una en medio y una al final.
+FALLAN = "[3, 12, 22]"
+
+BANCO = """
+var FALLAN = __FALLAN__;
+// ── DOM de mentiras: lo mínimo que toca el bucle ─────────────────────────
+var _area = { innerHTML: '', querySelector: function(){ return { scrollTop: 0 }; } };
+var _textarea = { value: '' };
+var document = {
+  getElementById: function(id){
+    if(id === 'result-area') return _area;
+    if(id === 'f-glosa') return _textarea;
+    return null;
+  },
+  querySelector: function(){ return null; },
+};
+var window = {};
+var lastResult = null;
+var _siguienteId = 3200;
+
+function cargarConceptoDeFactura(k){ _textarea.value = 'TEXTO DE LA GLOSA DEL CONCEPTO ' + k; }
+function fmtCOP(v){ return '$' + v; }
+function toast(){}
+function esc(s){ return String(s || ''); }
+
+// ── analizar() con el MISMO contrato que el real ──────────────────────────
+// Camino bueno: pinta el dictamen, llena lastResult y devuelve true.
+// Camino malo:  no pinta, no toca lastResult, NO lanza y no devuelve true.
+var _vuelta = 0;
+async function analizar(){
+  _vuelta++;
+  if(FALLAN.indexOf(_vuelta) !== -1){ return; }
+  _siguienteId++;
+  lastResult = { glosa_id: _siguienteId, dictamen: 'DICTAMEN DEL CONCEPTO ' + _vuelta,
+                 codigo_glosa: 'X', valor_objetado: '$0', paciente: 'P', tipo: 'T' };
+  _area.innerHTML = '<div>DICTAMEN DEL CONCEPTO ' + _vuelta + '</div>'
+    + '.'.repeat(500);
+  return true;
+}
+"""
+
+SALIDA = """
+(async function(){
+  var conceptos = [];
+  for(var i = 1; i <= 22; i++){
+    conceptos.push({ id: i, concepto_id: i, codigo_glosa: 'G' + i,
+                     cups: 'CUPS' + i, valor_objetado: 1000 * i });
+  }
+  await procesarConceptosSecuencial(conceptos, 0, 22);
+  var guardados = window._lote_resultados || [];
+  var lineas = [];
+  for(var j = 0; j < guardados.length; j++){
+    var t = guardados[j];
+    var m = /DICTAMEN DEL CONCEPTO (\\d+)/.exec(t.snap ? t.snap.dictamen : '');
+    lineas.push(t.cups + ' => ' + (m ? m[1] : '?'));
+  }
+  process.stdout.write('GUARDADOS=' + guardados.length + '\\n' + lineas.join('\\n'));
+})();
+"""
+
+
+def _correr(tmp_path: Path, bucle: str) -> dict[str, str]:
+    guion = tmp_path / "lote.mjs"
+    guion.write_text(
+        BANCO.replace("__FALLAN__", FALLAN)
+        + bucle
+        + SALIDA.replace("setTimeout(r, 1500)", "setTimeout(r, 0)"),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        ["node", str(guion)], capture_output=True, text=True, timeout=180, check=False
+    )
+    assert r.returncode == 0, f"El lote reventó:\n{r.stderr[:2000]}"
+    filas = {}
+    for linea in r.stdout.splitlines():
+        if "=>" in linea:
+            cups, quien = linea.split(" => ")
+            filas[cups.strip()] = quien.strip()
+        elif linea.startswith("GUARDADOS="):
+            filas["_total"] = linea.split("=", 1)[1]
+    return filas
+
+
+class TestElLoteDeVerdad:
+    """Corre `procesarConceptosSecuencial` tal como está en la página."""
+
+    def test_ninguna_tarjeta_trae_el_dictamen_de_otro_concepto(self, tmp_path):
+        bucle = (
+            _funcion("async function procesarConceptosSecuencial")
+            .replace("setTimeout(r, 1500)", "setTimeout(r, 0)")
+            .replace("setTimeout(r, 300)", "setTimeout(r, 0)")
+        )
+        filas = _correr(tmp_path, bucle)
+        ajenas = [
+            f"{cups} trae el dictamen del concepto {quien}"
+            for cups, quien in filas.items()
+            if cups != "_total" and cups != "CUPS" + quien
+        ]
+        assert not ajenas, "Tarjetas con el escrito de otro renglón: " + "; ".join(ajenas)
+
+    def test_los_conceptos_que_fallaron_no_se_guardan_a_medias(self, tmp_path):
+        """19 de 22, no 22 de 22. El auditor tiene que ver que faltan tres."""
+        bucle = (
+            _funcion("async function procesarConceptosSecuencial")
+            .replace("setTimeout(r, 1500)", "setTimeout(r, 0)")
+            .replace("setTimeout(r, 300)", "setTimeout(r, 0)")
+        )
+        filas = _correr(tmp_path, bucle)
+        assert filas["_total"] == "19"
+
+    def test_sin_el_arreglo_la_contaminacion_aparece(self, tmp_path):
+        """La prueba de que esta prueba sirve: con el código viejo, falla."""
+        viejo = _funcion("async function procesarConceptosSecuencial")
+        viejo = viejo.replace("setTimeout(r, 1500)", "setTimeout(r, 0)")
+        viejo = viejo.replace("setTimeout(r, 300)", "setTimeout(r, 0)")
+        viejo = viejo.replace("var _pintoAlgo = await analizar();", "await analizar();")
+        viejo = re.sub(
+            r"var _esDeEsteConcepto = \(_pintoAlgo === true\)[^;]*;",
+            "var _esDeEsteConcepto = true;",
+            viejo,
+        )
+        filas = _correr(tmp_path, viejo)
+        ajenas = [
+            cups for cups, quien in filas.items() if cups != "_total" and cups != "CUPS" + quien
+        ]
+        assert len(ajenas) == 3, f"Se esperaban las tres tarjetas contaminadas: {filas}"
+
+
+class TestAnalizarAvisaCuandoNoPinto:
+    """El contrato del que depende todo lo de arriba, leído en el código real."""
+
+    FUENTE = _funcion("async function analizar(modoOverride)")
+
+    def test_devuelve_true_solo_despues_de_pintar(self):
+        i_pinta = self.FUENTE.index("renderResult(d);")
+        i_marca = self.FUENTE.index("_pintoDictamen = true;")
+        assert i_pinta < i_marca, "La marca de éxito no puede ir antes de pintar."
+
+    def test_ninguna_salida_de_error_devuelve_true(self):
+        for salida in re.findall(r"return\s+([^;]*);", self.FUENTE):
+            limpio = salida.strip()
+            assert limpio != "true", "Hay un camino que se declara bueno sin pintar."
+
+    def test_al_final_entrega_el_veredicto(self):
+        assert "return _pintoDictamen;" in self.FUENTE
+
+
+class TestRenderResultNoRevientaPorUnCampoQueFalta:
+    """Si reventaba, el dictamen no se pintaba y quedaba el del anterior."""
+
+    FUENTE = _funcion("function renderResult(d)")
+
+    def test_soporta_mensaje_tiempo_ausente_o_nulo(self):
+        assert "d.mensaje_tiempo.includes" not in self.FUENTE
+
+    def test_lo_corre_de_verdad_sin_ese_campo(self, tmp_path):
+        """Corre la línea REAL de la página, con el dato faltante."""
+        linea = next(ln.strip() for ln in self.FUENTE.splitlines() if "var isOk=" in ln)
+        guion = tmp_path / "rr.mjs"
+        guion.write_text(
+            "var d = {};\n" + linea + "\nprocess.stdout.write(String(isOk));\n",
+            encoding="utf-8",
+        )
+        r = subprocess.run(
+            ["node", str(guion)], capture_output=True, text=True, timeout=30, check=False
+        )
+        assert r.returncode == 0, f"La línea real revienta sin mensaje_tiempo:\n{r.stderr[:500]}"
+        assert r.stdout == "true", "Sin fecha, el dictamen debe tratarse como en plazo."

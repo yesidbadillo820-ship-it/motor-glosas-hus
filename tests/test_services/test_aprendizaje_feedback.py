@@ -102,3 +102,81 @@ def test_decision_sin_eps_skip():
     g = _fake_glosa(eps=None)
     r = aprender_de_decision_eps(db, g, "LEVANTADA", "test@hus.gov.co")
     assert r["accion"] == "skip"
+
+
+# ─── La mesa de pruebas puede dejar plantilla sin plata ──────────────────────
+#
+# 14-09-2026. En la mesa el auditor lee el dictamen poniéndose en los zapatos
+# de la EPS: lo que afirma al levantar es «este escrito convence», no «entró
+# plata». Todavía no ha entrado un peso.
+#
+# Con la exigencia de plata puesta para todos, la mesa dejaba al auditor entre
+# dos salidas malas: anotar plata que ninguna EPS pagó —inventarse plata, justo
+# lo que el motor tiene prohibido— o quedarse sin plantilla. Se midió: con el
+# valor en 0 la respuesta era «skip: sin valor_recuperado > 0» y el prompt de
+# la IA seguía recibiendo solo el banco genérico del HUS.
+#
+# La exigencia SIGUE EN PIE para las decisiones reales de la EPS, que es donde
+# la plata existe de verdad. Esa es la que cuida
+# `test_decision_levantada_sin_recuperado_skip`, aquí arriba.
+
+
+def _db_sin_duplicados():
+    db = MagicMock()
+    q = MagicMock()
+    q.filter.return_value = q
+    q.order_by.return_value = q
+    q.all.return_value = []
+    q.first.return_value = None
+    db.query.return_value = q
+    return db
+
+
+def test_levantada_sin_plata_desde_la_mesa_si_deja_plantilla():
+    from app.services.aprendizaje_feedback import ORIGEN_MESA_DE_PRUEBAS
+
+    db = _db_sin_duplicados()
+    g = _fake_glosa(id=77, valor_recuperado=0)
+
+    r = aprender_de_decision_eps(db, g, "LEVANTADA", ORIGEN_MESA_DE_PRUEBAS)
+
+    assert r["accion"] == "promovida", r
+    assert db.add.called
+
+
+def test_desde_la_pantalla_la_exigencia_de_plata_sigue_en_pie():
+    """El permiso es SOLO para la mesa: una decisión real de la EPS que dice
+    haber levantado sin un peso recuperado sigue sin dejar plantilla."""
+    db = _db_sin_duplicados()
+    g = _fake_glosa(valor_recuperado=0)
+
+    r = aprender_de_decision_eps(db, g, "LEVANTADA", "gestor@hus.gov.co")
+
+    assert r["accion"] == "skip"
+    assert r["razon"] == "sin valor_recuperado > 0"
+
+
+def test_la_plantilla_de_la_mesa_no_se_titula_cero_pesos():
+    """«$0» diría que se recuperaron cero pesos. Lo cierto es que nadie ha
+    pagado todavía: son cosas distintas y la pantalla de Gold las muestra."""
+    from app.services.aprendizaje_feedback import ORIGEN_MESA_DE_PRUEBAS
+
+    db = _db_sin_duplicados()
+    g = _fake_glosa(id=78, valor_recuperado=0)
+
+    aprender_de_decision_eps(db, g, "LEVANTADA", ORIGEN_MESA_DE_PRUEBAS)
+
+    creada = db.add.call_args[0][0]
+    assert "$0" not in creada.titulo
+    assert "mesa de pruebas" in creada.titulo
+    assert "Sin valor recuperado anotado" in creada.notas
+
+
+def test_con_plata_el_titulo_sigue_llevando_la_cifra():
+    db = _db_sin_duplicados()
+    g = _fake_glosa(id=79, valor_recuperado=2_350_000)
+
+    aprender_de_decision_eps(db, g, "LEVANTADA", "gestor@hus.gov.co")
+
+    creada = db.add.call_args[0][0]
+    assert "$2,350,000" in creada.titulo

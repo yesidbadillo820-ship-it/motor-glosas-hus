@@ -108,3 +108,69 @@ class TestLaPantallaDeEstadoDelataElCandado:
         mensajes salen rotos en pantalla."""
         for n, linea in enumerate(_texto(ESTADO).splitlines(), 1):
             assert all(ord(c) < 128 for c in linea), f"línea {n} tiene tildes"
+
+
+class TestAlDiaEnDiscoNoEsAlDiaEnMemoria:
+    """El bot ya no se despide sin mirar qué código está SIRVIENDO el motor.
+
+    16-09-2026, le pasó a Yesid con el PDF de los oficios de devolución: el
+    autodespliegue bajó el código un minuto antes SIN alcanzar a reiniciar el
+    motor. Este bot encontró el disco al día y se despedía en el paso [2/5]
+    —«YA ESTA AL DIA»— sin llegar nunca al paso [5/5] que reinicia. Resultado:
+    disco nuevo, motor viejo en la memoria, y los dos bots diciendo «al día»
+    mientras la página servía el código anterior.
+
+    La salida: el motor sabe confesar cuánto lleva corriendo su proceso
+    (`/sistema/version` → `proceso_lleva_segundos`), y git sabe hace cuánto se
+    movió el código en el disco (el reflog). Si el proceso es más viejo que el
+    código, hay que reiniciar aunque el disco esté al día.
+    """
+
+    def test_con_el_disco_al_dia_le_pregunta_al_motor_que_esta_corriendo(self):
+        t = _texto(MANUAL)
+        assert "proceso_lleva_segundos" in t, (
+            "el bot volvió a fiarse solo del disco: no le pregunta al motor "
+            "qué código está sirviendo"
+        )
+        assert "reflog" in t, "sin el reflog no sabe hace cuánto se movió el código"
+
+    def test_usa_la_direccion_buena_del_motor(self):
+        """La ruta es /sistema/version — /version a secas da 404.
+
+        Con la dirección mala, la pregunta falla siempre y el bot reiniciaría
+        el motor en cada corrida sin necesidad.
+        """
+        t = _texto(MANUAL)
+        assert "8080/sistema/version" in t
+        assert "8080/version" not in t.replace("8080/sistema/version", "")
+
+    def test_si_el_motor_es_mas_viejo_que_el_codigo_va_derecho_al_reinicio(self):
+        t = _texto(MANUAL)
+        assert "goto :reiniciar" in t
+        # …y la etiqueta vive exactamente sobre el paso que reinicia.
+        m = re.search(r"^:reiniciar\s*$\n(.*)", t, re.M)
+        assert m and "[5/5] Reiniciando el motor" in m.group(1), (
+            "la etiqueta :reiniciar no está sobre el paso [5/5]"
+        )
+
+    def test_el_camino_con_cambios_sigue_intacto(self):
+        """Cuando SÍ hay algo que bajar, el flujo de siempre: 3 → 4 → 5."""
+        t = _texto(MANUAL)
+        assert 'if not "%LOCAL%"=="%REMOTO%" goto :hay_cambios' in t
+        assert t.index(":hay_cambios") < t.index("[3/5] Cambios que van a entrar")
+
+    def test_el_reinicio_por_codigo_viejo_queda_en_el_registro(self):
+        """Un reinicio que nadie pidió tiene que poder explicarse después."""
+        assert "motor con codigo viejo en memoria" in _texto(MANUAL)
+
+    def test_la_ruta_del_motor_existe_es_publica_y_dice_lo_que_el_bot_necesita(self):
+        """El candado entero cuelga de esta ruta: si cambia, el bot queda ciego."""
+        from fastapi.testclient import TestClient
+
+        from app.main import app
+
+        r = TestClient(app).get("/sistema/version")
+        assert r.status_code == 200, "/sistema/version dejó de ser pública"
+        d = r.json()
+        assert "proceso_lleva_segundos" in d
+        assert "commit" in d
