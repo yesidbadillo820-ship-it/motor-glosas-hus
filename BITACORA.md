@@ -10,6 +10,86 @@
 
 ---
 
+### El PDF que se radica llevaba impresos nuestros avisos internos (21-09)
+
+Se midió la cobertura de pruebas de todo el proyecto para decidir por dónde
+reforzar. Al mirar el **PDF radicable** —el único papel que la entidad lee de
+verdad— apareció esto, y no es un hueco de pruebas: es plata.
+
+El motor le pone al dictamen unos recuadros de colores con avisos **para quien
+lo revisa**. Viven dentro del campo del dictamen, y el PDF imprime ese campo tal
+cual. O sea que la entidad recibía, con la firma del hospital encima:
+
+> ⚠️ **Conceptos de la glosa SIN responder** (la EPS los daría por aceptados)
+> ⚠️ **Cláusulas del contrato SIN responder** (el silencio equivale a
+> concesión tácita — refiná con IA antes de radicar)
+> ⚠️ **Defensa clínica débil**
+> 📋 **Tarifa pactada encontrada en el contrato** · Defender 100%
+> 💡 **Recomendación:** … La glosa es INJUSTIFICADA
+> Fuente: PROPUESTA ECONOMICA CONTRATO 440-DIGSA-DMBUG-2025.XLSX
+
+**Son tres daños distintos y los tres graves:**
+
+1. Le entrega al pagador nuestra deliberación interna, y hasta el nombre del
+   Excel de tarifas del hospital.
+2. **Le confiesa por escrito** que hay conceptos sin contestar y concesión
+   tácita. Es el argumento exacto con el que ratifica.
+3. Firma como hospital el consejo de un programa —«la glosa es
+   INJUSTIFICADA»—, que no es lenguaje de un escrito jurídico.
+
+De paso iba el aviso que se puso el 17-09 para el auditor: «el facturado no se
+leyó de la factura». Dicho a la entidad, es regalarle que no miramos la factura.
+
+**Por qué nadie lo había visto.** El exportador a DGH ya los quitaba desde hace
+meses; el PDF no. Y las 22 pruebas que ya existían del PDF comprobaban que el
+documento saliera **bien armado** —encabezado, tabla, firma—, no **qué se
+colaba adentro**. Nadie había abierto el PDF generado a leerle el texto.
+
+**Lo que se arregló.** Los recuadros se quitan del papel y siguen saliendo en
+pantalla, que es donde sirven. El recorte cuenta la anidación de las etiquetas
+en vez de cortar por caracteres —la lección del 17-09, cuando un corte a ciegas
+partió una frase y salió «REQUERIDO.OS MEDICU…»—, y si el HTML viene roto no se
+adivina dónde termina el recuadro: se deja como está antes que borrar el
+escrito.
+
+**27 pruebas**, que abren el PDF generado y le leen el texto. Una de ellas cazó
+un defecto de mi propio limpiador: un aviso anidado dentro del dictamen hacía
+que se borrara el dictamen entero. Se corrigió antes de entregar.
+
+**Queda igual en el Excel radicable** —el que se sube a los portales— y en el
+Excel de recepción: se comprobó que tienen la misma fuga. Es el mismo arreglo,
+pero son otros dos documentos con sus propias pruebas; se hace aparte.
+
+### La batería no corría en un equipo nuevo, y una evidencia se perdió (21-09)
+
+Al ir a medir la cobertura, el proyecto no arrancó. **Cero pruebas.** Una sola
+leía un archivo al cargarse, ese archivo no estaba, y pytest abortaba la
+recolección completa: las otras 13.729 ni se intentaban.
+
+El archivo era `data/lo_que_levanta_la_entidad.json`: el análisis de las **131
+actas de conciliación, 9.748 renglones, $25.763.120.808 glosados y
+$8.426.048.201 levantados** que entregó Yesid el 16-09. Es lo que le enseñó al
+motor que las glosas de tarifas se ganan el 51,1 % de las veces y con qué frase
+exacta levanta la entidad.
+
+**No estaba porque nunca entró al repositorio.** La carpeta `data/*` está
+ignorada y hay cuatro catálogos con permiso expreso para viajar; a este nunca se
+le dio. Vivió sólo en la máquina donde se generó, y al rehacerse esa máquina se
+fue. El encabezado del propio archivo de pruebas decía que lo guardaba «para que
+la lección no se pierda en un chat como se perdió las veces anteriores».
+
+Se arregló la mitad que se puede: el permiso del `.gitignore` ya está puesto, y
+la falta del archivo ya no tumba la batería —esas ocho pruebas se saltan
+diciendo por qué y las otras 13.729 corren—. **La otra mitad, el dato, necesita
+las actas otra vez**: reconstruirlo desde lo que afirman esas mismas pruebas
+sería inventarlo.
+
+**El mapa de cobertura, ya medido:** 79 % del proyecto. Las pantallas al 74,9 %
+y el motor al 82,9 %. Y una advertencia sobre ese número: el botón peor
+cubierto del proyecto —`routers/dictamen_pdf.py`, 15 %— está así porque es
+**código muerto**: nadie lo llama. Poca cobertura puede querer decir «sin
+probar» o «sin usar», y son conclusiones opuestas.
+
 ### El escrito salió con media palabra pegada a un punto (17-09, cierre)
 
 Factura **HUS0000548808**, concepto 2. La argumentación decía:

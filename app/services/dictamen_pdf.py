@@ -23,7 +23,11 @@ from io import BytesIO
 from xml.sax.saxutils import escape as _xml_escape
 
 from app.core.tz import ahora_bogota
-from app.utils.html_a_texto import dictamen_a_texto_plano, extraer_tabla_cabecera
+from app.utils.html_a_texto import (
+    dictamen_a_texto_plano,
+    extraer_tabla_cabecera,
+    quitar_cuadros_de_trabajo,
+)
 
 _MESES_ES = [
     "enero",
@@ -256,7 +260,16 @@ def generar_pdf_dictamen(glosa) -> bytes:
     story.append(Spacer(1, 14))
 
     # ── Cuerpo: dictamen (HTML → tabla reportlab + párrafos) ────────
-    filas_cabecera, html_resto = extraer_tabla_cabecera(glosa.dictamen or "")
+    # 21-09-2026 — LOS AVISOS INTERNOS NO VAN EN EL PAPEL QUE SE RADICA.
+    # El dictamen guardado trae antepuestos los recuadros de trabajo (el cruce
+    # de la tarifa, «conceptos sin responder», «cláusulas sin responder»,
+    # «defensa clínica débil», «entidad pagadora corregida»). En pantalla son
+    # justo lo que el auditor tiene que ver; impresos, le entregan al pagador
+    # nuestra deliberación interna —y, en dos de ellos, una confesión—.
+    # Se quitan ACÁ y no en el conversor: el conversor también alimenta la
+    # pantalla, donde los avisos sí deben salir.
+    _html_dictamen = quitar_cuadros_de_trabajo(glosa.dictamen or "")
+    filas_cabecera, html_resto = extraer_tabla_cabecera(_html_dictamen)
     if filas_cabecera:
         n_cols = max(len(f) for f in filas_cabecera)
 
@@ -291,7 +304,7 @@ def generar_pdf_dictamen(glosa) -> bytes:
     story.append(Paragraph("RESPUESTA DEL HOSPITAL", st_seccion))
     texto_dictamen = dictamen_a_texto_plano(html_resto)
     if not texto_dictamen:
-        texto_dictamen = dictamen_a_texto_plano(glosa.dictamen)
+        texto_dictamen = dictamen_a_texto_plano(_html_dictamen)
     for parrafo in texto_dictamen.split("\n\n"):
         if parrafo.strip():
             story.append(Paragraph(_parrafo_multilinea(parrafo.strip()), st_cuerpo))
