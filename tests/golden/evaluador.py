@@ -19,6 +19,7 @@ Uso programático:
 from __future__ import annotations
 
 import json
+import re
 import os
 
 _CASOS_PATH = os.path.join(os.path.dirname(__file__), "casos_glosas.json")
@@ -286,6 +287,137 @@ def _evaluar_dictamen_con_bugs(caso: dict) -> list[dict]:
     return res
 
 
+# ─── LOS PAPELES REALES (21-09-2026, Fase 0) ──────────────────────────────
+#
+# Cada uno de estos es un escrito que el motor produjo DE VERDAD para una
+# factura DE VERDAD, capturado del PDF con `tools/grabar_caso_real.py`. No son
+# ejemplos inventados: son lo que la entidad habría leído.
+#
+# Las invariantes de abajo no salieron de un manual. Cada una es un defecto que
+# ya nos costó encontrar leyendo un PDF con los ojos, y que a partir de ahora
+# se comprueba solo, gratis y en segundos, sobre todos los papeles guardados:
+#
+#   · los recuadros de trabajo filtrándose al documento que se radica (21-09)
+#   · la frase partida a la mitad, «REQUERIDO.OS MEDICU…» (17-09)
+#   · «LA PRESENTE RESPUESTA ES DEFINITIVA», que sólo delata (17-09)
+#   · la ficha técnica impresa encima del escrito (17-09)
+#   · el escrito que reclama $0.00 por una causal «N/A» (21-09)
+#
+# Un caso puede declarar `defectos_conocidos`: es el papel malo guardado A
+# PROPÓSITO, como evidencia de lo que el motor NO debe volver a producir. Esa
+# invariante no se le exige a él —ya sabemos que la incumple— pero sí a todos
+# los demás.
+_RECUADROS_INTERNOS = (
+    "tarifa pactada encontrada",
+    "conceptos de la glosa sin responder",
+    "cláusulas del contrato sin responder",
+    "defensa clínica débil",
+    "entidad pagadora corregida",
+    "recomendación:",
+    "no se leyó de la factura",
+)
+# Un punto pegado a 1-3 mayúsculas es el rabo de una palabra partida… salvo
+# cuando es la extensión de un archivo («FEV_900006037_HUS549506.PDF») o una
+# abreviatura normal. Lo enseñaron los papeles reales: la primera versión de
+# esta invariante marcó como frase partida el nombre de un soporte.
+_NO_ES_RABO = frozenset(
+    "PDF XML ZIP DOC XLS CSV JPG PNG TXT COM GOV ORG NET EDU "
+    "A E O U Y I II III IV V VI VII VIII IX X EL LA LO DE EN SE ES SI NO AL "
+    "SU UN LOS LAS DEL CON POR QUE SUS ESE ESA UNA HUS EPS IPS UCI PBS CUP "
+    "ART NUM INC LIT PAR CAP PAG SAS NIT IVA RES DEC LEY".split()
+)
+_RABO_CANDIDATO = re.compile(r"\.([A-ZÁÉÍÓÚÑ]{1,3})(?=\s)")
+
+
+def _frase_partida(texto: str):
+    """La primera frase que quedó empezando con el rabo de una palabra."""
+    for m in _RABO_CANDIDATO.finditer(texto):
+        if m.group(1).upper() not in _NO_ES_RABO:
+            return m
+    return None
+
+
+_EMOJIS_DE_RECUADRO = ("⚠", "📋", "💡", "✅", "🛡", "❗")
+
+
+def _evaluar_papel_real(caso: dict) -> list[dict]:
+    """Las invariantes del papel que se radica, sobre un escrito real."""
+    texto = caso.get("texto") or ""
+    conocidos = set(caso.get("defectos_conocidos") or [])
+    res: list[dict] = []
+
+    def _check(nombre: str, ok: bool, detalle: str = "") -> None:
+        if nombre in conocidos:
+            res.append(
+                {
+                    "criterio": f"{nombre}__defecto_conocido",
+                    "ok": True,
+                    "detalle": "guardado a propósito como evidencia",
+                }
+            )
+            return
+        res.append({"criterio": nombre, "ok": ok, "detalle": detalle})
+
+    bajo = texto.lower()
+    filtrados = [m for m in _RECUADROS_INTERNOS if m in bajo]
+    _check(
+        "sin_recuadros_internos",
+        not filtrados,
+        f"el papel lleva nuestro trabajo interno: {filtrados}",
+    )
+
+    rabo = _frase_partida(texto)
+    _check(
+        "sin_media_palabra_pegada",
+        rabo is None,
+        f"frase partida: «{texto[max(0, rabo.start() - 40) : rabo.start() + 40]}»" if rabo else "",
+    )
+
+    _check(
+        "sin_respuesta_definitiva",
+        "RESPUESTA ES DEFINITIVA" not in texto.upper(),
+        "el escrito se declara definitivo — sólo delata que lo armó una máquina",
+    )
+
+    sobran = [e for e in _EMOJIS_DE_RECUADRO if e in texto]
+    _check("sin_emojis_de_recuadro", not sobran, f"quedaron emojis de pantalla: {sobran}")
+
+    _check(
+        "sin_encabezados_del_navegador",
+        "about:blank" not in bajo,
+        "el papel trae impresa la barra del navegador",
+    )
+
+    _check(
+        "trae_la_argumentacion",
+        "ESE HUS NO ACEPTA" in texto.upper(),
+        "no se encuentra el arranque del escrito",
+    )
+
+    cod = (caso.get("codigo_glosa") or "").strip().upper()
+    _check(
+        "nombra_la_causal",
+        bool(cod) and cod not in {"N/A", "NA", "—"},
+        f"el papel no dice por qué causal responde (salió «{cod or 'vacío'}»)",
+    )
+
+    val = re.sub(r"[^0-9]", "", caso.get("valor_objetado") or "")
+    _check(
+        "reclama_una_plata",
+        bool(val) and int(val) > 0,
+        f"reclama {caso.get('valor_objetado') or 'nada'} — la entidad lo desestima sin leerlo",
+    )
+
+    eps = (caso.get("eps") or "").strip().upper()
+    _check(
+        "identifica_a_la_entidad",
+        bool(eps) and "SIN IDENTIFICAR" not in eps,
+        f"no se sabe a quién se radica (salió «{eps or 'vacío'}»)",
+    )
+
+    return res
+
+
 def evaluar_todo() -> dict:
     """Corre TODOS los casos y devuelve un reporte agregado.
 
@@ -305,6 +437,16 @@ def evaluar_todo() -> dict:
 
     for caso in data.get("casos_glosa", []):
         res = _evaluar_caso_glosa(caso)
+        detalle[caso["id"]] = res
+        for r in res:
+            total += 1
+            if r["ok"]:
+                aprobados += 1
+            else:
+                fallos.append({"caso": caso["id"], **r})
+
+    for caso in data.get("papeles_reales", []):
+        res = _evaluar_papel_real(caso)
         detalle[caso["id"]] = res
         for r in res:
             total += 1

@@ -10,6 +10,81 @@
 
 ---
 
+### FASE 0 — La red de seguridad, instalada (21-09)
+
+Yesid paró la máquina de parches y pidió un análisis estructural. El
+diagnóstico, con números del repositorio:
+
+| | |
+|---|---|
+| `glosa_service.py` | **17.033 líneas** · 225 funciones · **207 patrones regex** |
+| `static/index.html` | **29.818 líneas** en un solo bloque de código |
+| Redes que se silencian solas al fallar | **38** |
+| Generadores distintos del mismo documento | **3** |
+
+**La causa raíz:** el motor corrige **prosa** después de generarla, en vez de
+armar el documento desde **datos**. Con 207 redes reescribiendo la misma cadena
+hay 207² interferencias posibles —por eso arreglar una cosa rompe otra, y no es
+descuido: es aritmética—. Y el mismo documento se genera en tres sitios, así
+que cada arreglo hay que aplicarlo tres veces y nunca se aplica tres veces.
+
+**Una distinción que importa:** no todo era regresión. El número de objeción
+inventado y los recuadros filtrándose al PDF llevaban **mucho tiempo** ahí. No
+se rompieron esta semana: no había cómo verlos. El proyecto no estaba
+empeorando —se estaba viendo por primera vez—.
+
+#### Lo que quedó instalado
+
+**1. Un solo comando.** `tools\VERIFICAR.cmd` (doble clic, **sesión normal**) y
+`scripts/verificar.sh` para el contenedor. Corre formato, errores, el juego
+dorado y las 13.800 pruebas, y termina diciendo **VERDE** o **ROJO**. Si dice
+ROJO, no se radica.
+
+> No se espera al CI de GitHub. Está caído y sin minutos —pero además **el
+> local es más rápido**: la batería entera en menos de cuatro minutos. El
+> semáforo de GitHub nunca fue el gate real.
+
+**2. El grabador de casos reales.** `tools/grabar_caso_real.py` toma el PDF que
+produjo el motor y guarda cada escrito en el juego dorado. A partir de ahí ese
+caso se prueba **gratis, sin llamar a la IA, en menos de un segundo**, para
+siempre. Los US$30 que se quemaron habrían quedado guardados como pruebas
+permanentes.
+
+**3. Los 22 papeles reales, ya adentro.** Los 21 escritos de la
+**HUS0000549506** más el papel defectuoso de la **HUS0000468334**, capturados
+de los PDF que mandó Yesid. El juego dorado pasó de 27 casos a **49**, y de 65
+criterios a **270**. Corre en **0,7 segundos**.
+
+El grabador **quita el nombre del paciente** antes de escribir —el juego dorado
+se versiona— y hay una prueba que lo comprueba.
+
+#### Lo que la red cazó en su primera corrida
+
+**`about:blank` impreso en las 23 páginas del PDF consolidado**, más la fecha y
+la hora del navegador en cada hoja. El auditor de FAMISANAR abre el documento y
+lee «about:blank» página por página. Nadie lo había visto. Queda declarado como
+defecto conocido en los 22 papeles y **se cierra con la Fase 1**.
+
+Y cazó dos errores **míos**, antes de entregar: una invariante que confundía
+`FEV_900006037_HUS549506.PDF` con una frase partida, y el propio comando de
+verificación, que llamaba a `ruff` de una forma que en este equipo no existe.
+
+#### La regla nueva, mientras dure la Fase 1
+
+> **No se agrega una red nueva sin retirar otra.**
+
+Si un defecto sólo se arregla con una red más, primero se pregunta si se puede
+arreglar con un **dato**. Quedó escrito en `CLAUDE.md`.
+
+#### Lo que sigue: Fase 1, ya autorizada
+
+Matar los dos generadores del navegador y el router muerto; queda **uno solo**,
+el del servidor. Yesid lo autorizó con una condición: *«no me importa que el
+PDF cambie su aspecto visual, siempre y cuando el documento contenga
+absolutamente todos los campos, normativas y requisitos legales obligatorios
+para poder radicarlo»*. Eso se comprueba con los 22 papeles reales: el
+documento nuevo tiene que traer lo mismo que trae el viejo, campo por campo.
+
 ### El papel llevaba un número de objeción INVENTADO (21-09, cierre)
 
 Yesid imprimió un dictamen con el botón «🖨 Imprimir / PDF radicable» y mandó el
