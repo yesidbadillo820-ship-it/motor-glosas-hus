@@ -286,16 +286,26 @@ regenerarlo desde cero.
   Generales Divinos (los no vinculados a una Llave) pueden morir sin ese
   efecto — fuente de incertidumbre real para ambos bandos.
 
+- **Jerarquía de poder, completa** (`jerarquia-de-poder.md`): tres niveles
+  de escala (no de fuerza), las tres preguntas que deciden cualquier
+  combate, tres arquetipos de enfrentamiento, comodines declarados
+  (Catalina de Erauso, Simo Häyhä, Loki, Khaos) y matrices de contraste
+  no obvias — todo sin caer en power scaling lineal.
+- **Los 12 grandes arcos, completos** (`arcos-narrativos.md`): desde el
+  Despertar hasta el Instante Cero. Fija qué 10 Generales Divinos mueren
+  y en qué arco (coincidiendo con las 10 Llaves ya definidas), más
+  Sekhmet como la única muerte "sin Llave" (subvierte la expectativa del
+  lector en el Arco 2). Dos comandantes humanos caen: **Leónidas I**
+  (Arco 7, defendiendo El Paso) y **Nakano Takeko** (Arco 11, cuando su
+  Último Aliento por fin se agota). El misterio de Apeiron llega hasta el
+  Arco 12 sin resolverse — la verdad queda reservada para después de este
+  bloque, tal como exige la regla del proyecto.
+
 **Todavía por desarrollar:**
-- Relaciones puntuales entre comandantes / entre dioses / entre los 12
-  Hermanos más allá de las facciones ya trazadas (alianzas y traiciones
-  específicas, no solo de bloque).
-- Jerarquía de poder relativa entre los 40 comandantes (quién es más
-  fuerte que quién, dentro de las reglas de "no power scaling simple").
-- Arcos narrativos y orden estratégico de las batallas.
 - Historia verdadera de Apeiron (cuál de las 4 hipótesis, si alguna,
-  resulta cierta — reservado para el tramo final).
-- Final de la obra.
+  resulta cierta) y el final de la obra — deliberadamente no desarrollado
+  todavía, reservado para el tramo final según la regla del proyecto.
+- Guion capítulo a capítulo (todavía no se ha escrito ni un capítulo).
 
 ## 17) Próximo bloque recomendado (orden sugerido por el autor)
 
