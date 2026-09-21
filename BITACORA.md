@@ -1197,6 +1197,51 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 21-09-2026 — Dispensario: armado el tercer archivo de cargue masivo (las 116 que faltaban)
+
+**De dónde salen.** El archivo `RECEPCION DE OBJECIONES POR TRAMITAR A SEPT 18`
+trae **543 objeciones** del Dispensario. El 18-09 se armaron los dos primeros
+archivos de cargue masivo con **427** de ellas; las **116 restantes** quedaron
+por fuera porque son glosas viejas —de **julio y agosto**, consecutivos 186091
+a 187941— y no aparecen en ninguno de los exports del DGH que se tenían
+(los de agosto y septiembre arrancan en el consecutivo 188220).
+
+**Lo que se entregó.** `MASIVO_DISPENSARIO_21092026_3.xlsx`: **116 renglones,
+46 facturas, $18.788.156** objetados. Mismo formato de los dos anteriores
+—hoja `CRRPSEGUIMIENTORECEPCIONOBJECIO`, las 34 columnas del export del DGH más
+`FECHA DE CARGUE` (2026-09-21), `CODIGO RESPUESTA` (RE9901), `VALOR ACEPTADO`
+(0) y `OBSERVACION`—. Caben en un solo archivo porque el tope del cargue es de
+400 facturas.
+
+**Los textos de respuesta.** Cuatro, según el concepto de la objeción:
+tarifas (65), facturación por cantidades (37), facturación por servicio
+«incluido en otro» (5) y soportes (9). El de cantidades es nuevo: las glosas
+de julio no discuten la tarifa sino los días de estancia y el número de
+atenciones, y ahí el argumento correcto es que las cantidades son las que
+están registradas en la historia clínica, no el de «el código es propio».
+
+**Lo único que falta y por qué.** Las columnas **`Oid`** y
+**`ListadoConceptos.Oid`** van vacías (marcadas en amarillo en el archivo): son
+el número interno con el que el DGH identifica cada objeción, no vienen en el
+archivo de recepción por tramitar y sin ellas el cargue no sabe a qué objeción
+pegarle la respuesta. Se completan sacando del DGH el export de siempre —el de
+las 34 columnas— filtrado por el Dispensario y por fecha de objeción entre el
+**23/07/2026 y el 14/08/2026**, y corriendo el bot `pegar_oid_3.py`, que
+empareja por consecutivo + código de glosa + código de servicio + valor y
+rellena también el saldo y el usuario que confirmó. Se probó con un export
+simulado: pega los 116, incluidas las 38 objeciones repetidas de la
+HUS0000532482, cada una con su Oid distinto.
+
+**Ojo con tres de este lote** (ya venían marcadas del 18-09 para mirar antes de
+enviar): **HUS0000532482** (dicen que se cobraron 2 días de estancia de más:
+ingreso 17 de mayo, egreso 18 de junio), **HUS0000538141** (dicen que un
+desbridamiento se facturó dos veces el mismo día) y **HUS0000533024** (dicen
+que los anticuerpos irregulares no se reconocen antes de 72 horas de la
+transfusión). En las tres la respuesta quedó redactada —ninguna glosa se deja
+sin contestar, porque sin respuesta se pierde completa— pero conviene
+confrontarlas con la historia clínica antes del cargue.
+
+
 ### 17-09-2026 — Dispensario: cargado el GI-33-5486-2026, y el pagador cambió de argumento
 
 **Lo que llegó.** El export `GLOSAS_16_SEPTIEMBRE` traía 693 glosas: 665 de
@@ -17426,6 +17471,18 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### Dispensario — los Oid del tercer masivo (21-09)
+- `MASIVO_DISPENSARIO_21092026_3.xlsx` está armado con las **116 objeciones de
+  julio y agosto** ($18.788.156, 46 facturas), pero le faltan las columnas
+  `Oid` y `ListadoConceptos.Oid`. **Sin ellas el DGH no recibe el cargue.**
+- Qué hacer: sacar del DGH el export de las 34 columnas del Dispensario
+  (U220311) con fecha de objeción del **23/07/2026 al 14/08/2026** y correr
+  `python pegar_oid_3.py EXPORT.xlsx`. El bot deja el archivo listo y avisa si
+  algún renglón no cruzó.
+- Antes de enviarlo, confrontar con historia clínica la **HUS0000532482**
+  (días de estancia), la **HUS0000538141** (desbridamiento facturado dos veces)
+  y la **HUS0000533024** (anticuerpos irregulares antes de 72 horas).
 
 ### COOSALUD GI-33-5487-2026 — lo que falta del paquete (17-09)
 - **Una sola factura: HUS0000547990, $182.930.** Es la única de las 665 sin
