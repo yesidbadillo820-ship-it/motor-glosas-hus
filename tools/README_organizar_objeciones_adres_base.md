@@ -123,6 +123,46 @@ auditor lo confirme antes de subir.
 
 ---
 
+## 3.ter) La comprobación que DGH hace de verdad
+
+**Lo que costó 146 renglones el 18-09-2026.** Veníamos dando por hecho que el
+código SOAT que la glosa nombra siempre servía. No es así: DGH sólo acepta un
+servicio que **la cuenta por cobrar de esa factura** tenga asociado, y si no lo
+tiene rechaza el renglón con
+
+    Consecutivo (7), fila (45), cuenta por cobrar (HUS0000462027),
+    servicio (39006): la cuenta por cobrar no tiene asociado el servicio.
+
+Medido sobre los 927 renglones de ese cargue, sin una sola excepción en contra:
+
+| Lo que llevaba el renglón | Aceptados | Rechazados |
+|---|---|---|
+| Un código del export del DGH **de esa factura** | **408** | 0 |
+| Su traducción con el `MANUAL_SOAT_UVB` | **368** | 0 |
+| Cualquier otra cosa | 5 | **146** |
+
+Los 88 más repetidos de los rechazados son la **familia quirúrgica**:
+honorarios de cirujano (28), de anestesiólogo (21), de ayudantía (20) y
+derechos de sala (19). El hospital no los registra como servicio aparte en la
+cuenta del ADRES, así que el `39006` de «Honorarios Cirujano Grupo 08» no
+existe para DGH por más que el ADRES lo nombre.
+
+Por eso el bot, **después** de los cuatro escalones, comprueba renglón por
+renglón que la cuenta tenga el servicio, y el que no lo tenga lo cambia por el
+renglón de esa misma factura que mejor encaja (`cambiar_los_que_la_cuenta_no_
+tiene()`), marcándolo en `REVISAR` con el código que la glosa nombraba. **La
+plata y la causal no se tocan**: sigue siendo la misma objeción por el mismo
+valor; lo que cambia es a qué servicio de la cuenta se cuelga.
+
+> **Ojo con los honorarios.** Cuando la factura no ofrece nada equivalente —y
+> con los honorarios y los derechos de sala casi nunca ofrece— el servicio que
+> queda es un **sustituto** para que DGH acepte el renglón, no el servicio
+> real. En `HUS0000462027` la cuenta tiene un solo servicio (`221401
+> NASOSINUSCOPIA`) y ahí quedaron las dos glosas. Eso es lo que el auditor
+> revisa en `REVISAR` antes de subir.
+
+---
+
 ## 3.bis) El cuadre contra lo que el ADRES reporta glosado
 
 El detalle que manda el ADRES **cuenta la misma plata más de una vez**: encima
@@ -156,11 +196,11 @@ corrida, no de memoria:
 2. **`CROTIPOBJ` se decide por FACTURA**, no por renglón: **0 = ADMINISTRATIVA**
    (sólo TA/FA/SO/AU/CO…), **1 = MEDICA** (sólo CL), **2 = MIXTA** (CL junto con
    administrativas).
-3. **`SLNSERPRO`: prohibido inventar códigos, y ninguna celda vacía.** Para el
-   ADRES la regla se lee así: todo código escrito **sale de esa misma
-   factura** —el SOAT que nombra la glosa, el que nombran las otras glosas de
-   su factura, o un renglón del export del DGH de esa factura—. Se comprueba
-   sobre el archivo terminado.
+3. **`SLNSERPRO`: prohibido inventar códigos, ninguna celda vacía, y el
+   servicio tiene que existir en la cuenta por cobrar.** Todo código escrito
+   sale de esa misma factura, y además **está en el export del DGH de esa
+   factura o es su traducción del manual del SOAT** — lo demás DGH lo rechaza
+   (ver 3.ter). Se comprueba sobre el archivo terminado.
 4. **Los totales cuadran con lo que reportó el ADRES.** Con `--valor-glosado`
    manda la cifra del ADRES: lo que el detalle repite se quita y queda listado
    en `REVISAR`. Sin ese archivo el bot entrega el 100% de los renglones tal

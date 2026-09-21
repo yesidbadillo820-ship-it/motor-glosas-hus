@@ -805,3 +805,122 @@ def test_el_archivo_cuadrado_sigue_pasando_las_reglas_del_area():
         )
         == []
     )
+
+
+# ─── Lo que DGH comprueba: que la cuenta por cobrar tenga ese servicio ───────
+#
+# La lección del archivo de errores del 18-09-2026: de 927 renglones cargados
+# rechazó 146, todos con «la cuenta por cobrar no tiene asociado el servicio».
+# Medido sobre ese archivo, lo que pasa es exactamente dos cosas — un código
+# del export del DGH de esa factura (408 de 408) o su traducción del manual
+# del SOAT (368 de 368) — y lo que no es ninguna de las dos no pasó ni una vez.
+
+# Así viene la glosa de honorarios: el ADRES nombra un código SOAT (39006) que
+# la cuenta por cobrar del hospital no tiene registrado como servicio aparte.
+OBS_HONORARIOS = _obs(
+    "4010- ítem ya cobrado ",
+    "39006",
+    "Honorarios Cirujano Grupo 08",
+    "431.100",
+)
+
+
+def test_la_cuenta_por_cobrar_reconoce_el_codigo_del_export():
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    assert ob._codigos_de_la_cuenta(dgh) == {"HUS0000462027": {"221401"}}
+
+
+def test_la_cuenta_por_cobrar_tambien_reconoce_la_traduccion_del_manual():
+    dgh = {"HUS0000405315": [_linea("890793", "CONSULTA DE URGENCIAS", 100)]}
+    assert ob._codigos_de_la_cuenta(dgh, {"890793": "39145"}) == {
+        "HUS0000405315": {"890793", "39145"}
+    }
+
+
+def test_el_codigo_que_la_cuenta_no_tiene_se_delata():
+    """HUS0000462027: la cuenta tiene un solo servicio y no es el 39006."""
+    filas = [("HUS0000462027", "FA2702", 431100, OBS_HONORARIOS)]
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert registros[0]["SLNSERPRO"] == "39006"
+    assert ob.codigos_que_la_cuenta_no_tiene(registros, dgh) == ["HUS0000462027:39006"]
+
+
+def test_el_codigo_que_la_cuenta_no_tiene_se_cambia():
+    filas = [("HUS0000462027", "FA2702", 431100, OBS_HONORARIOS)]
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh) == 1
+    assert registros[0]["SLNSERPRO"] == "221401"
+    assert ob.codigos_que_la_cuenta_no_tiene(registros, dgh) == []
+
+
+def test_el_cambio_queda_marcado_con_lo_que_decia_la_glosa():
+    filas = [("HUS0000462027", "FA2702", 431100, OBS_HONORARIOS)]
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh)
+    assert ob.AVISO_CAMBIADO in trazas[0]["aviso"]
+    assert "39006" in trazas[0]["aviso"]
+    assert trazas[0]["confianza"] == "BAJA"
+
+
+def test_el_cambio_no_toca_la_plata_ni_la_causal():
+    """Regla del área: nunca se cambian los valores. Sólo cambia el servicio."""
+    filas = [("HUS0000462027", "FA2702", 431100, OBS_HONORARIOS)]
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh)
+    assert registros[0]["CROVALOBJ"] == 431100
+    assert registros[0]["CRNCONOBJ"] == "FA2702"
+
+
+def test_el_codigo_que_la_cuenta_si_tiene_no_se_toca():
+    """El 39145 que la glosa nombra ES lo que la cuenta tiene traducido."""
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
+    dgh = {"HUS0000405315": [_linea("890793", "CONSULTA DE URGENCIAS", 100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh, {"890793": "39145"}) == 0
+    assert registros[0]["SLNSERPRO"] == "39145"
+
+
+def test_sin_export_del_dgh_no_se_cambia_ni_se_comprueba():
+    """Sin el export no hay con qué comprobar: no se toca nada."""
+    filas = [("HUS0000462027", "FA2702", 431100, OBS_HONORARIOS)]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, None) == 0
+    assert ob.codigos_que_la_cuenta_no_tiene(registros, None) == []
+    assert registros[0]["SLNSERPRO"] == "39006"
+
+
+def test_la_factura_que_no_viene_en_el_export_no_se_delata():
+    """No se puede afirmar que la cuenta no tiene el servicio si no hay export."""
+    filas = [("HUS0000462027", "FA2702", 431100, OBS_HONORARIOS)]
+    dgh = {"HUS0000405315": [_linea("890793", "CONSULTA DE URGENCIAS", 100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.codigos_que_la_cuenta_no_tiene(registros, dgh) == []
+
+
+def test_el_cambio_reparte_y_no_amontona():
+    """Dos honorarios rechazados y dos renglones en la cuenta: uno para cada uno."""
+    filas = [
+        ("HUS0000462319", "FA2702", 372800, OBS_HONORARIOS),
+        ("HUS0000462319", "FA2702", 346500, OBS_HONORARIOS),
+    ]
+    dgh = {
+        "HUS0000462319": [
+            _linea("814505", "RECONSTRUCCION DE LIGAMENTO CRUZADO", 372800),
+            _linea("10A004", "INTERNACION COMPLEJIDAD ALTA", 346500),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh) == 2
+    assert {r["SLNSERPRO"] for r in registros} == {"814505", "10A004"}
