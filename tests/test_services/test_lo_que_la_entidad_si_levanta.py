@@ -61,22 +61,27 @@ from app.services.tarifas_oficiales import frase_de_la_tarifa_institucional
 # para que el día que vuelva el archivo viaje con el código.
 _RUTA_EVIDENCIA = Path(__file__).resolve().parents[2] / "data" / "lo_que_levanta_la_entidad.json"
 
-if not _RUTA_EVIDENCIA.exists():
-    pytest.skip(
-        f"Falta {_RUTA_EVIDENCIA.relative_to(Path(__file__).resolve().parents[2])}: la "
-        "evidencia de las 131 actas de conciliación no está en el repositorio. "
-        "Hay que volver a generarla desde las actas del auditor y versionarla —la "
-        "excepción del .gitignore ya está puesta—.",
-        allow_module_level=True,
-    )
-
-DATOS = json.loads(_RUTA_EVIDENCIA.read_text(encoding="utf-8"))
+# 21-09-2026, segunda vuelta. El salto era de TODO el archivo, y se llevaba
+# por delante cuatro pruebas que no leen el JSON para nada: las que comprueban
+# que el ESCRITO del motor use la fórmula con la que la entidad levanta. Esas
+# valen igual sin la evidencia y ahora corren siempre. Sólo esperan el archivo
+# las cuatro que lo custodian.
+_HAY_EVIDENCIA = _RUTA_EVIDENCIA.exists()
+_FALTA_LA_EVIDENCIA = (
+    f"Falta {_RUTA_EVIDENCIA.name}: la evidencia de las 131 actas de conciliación no "
+    "está en el repositorio. Hay que volver a generarla desde las actas del auditor "
+    "y versionarla —la excepción del .gitignore ya está puesta—."
+)
+DATOS = json.loads(_RUTA_EVIDENCIA.read_text(encoding="utf-8")) if _HAY_EVIDENCIA else {}
 # 876802H — MAMOGRAFÍA BILATERAL, $119.500 en el manual propio del HUS.
 CON_TARIFA = "TA2901 MAYOR VALOR COBRADO (876802H-MAMOGRAFIA BILATERAL)$20300"
 
 
+@pytest.mark.skipif(not _HAY_EVIDENCIA, reason=_FALTA_LA_EVIDENCIA)
 class TestLaEvidenciaEstaGuardada:
-    """Se perdió dos veces por vivir sólo en un chat. Ahora está en el repo."""
+    """Se perdió dos veces por vivir sólo en un chat. Y una tercera por un
+    renglón del .gitignore: `data/*` está ignorado y a este archivo nunca se le
+    puso la excepción, así que nunca viajó con el código."""
 
     def test_trae_las_familias_con_su_porcentaje_real(self):
         fam = DATOS["por_familia"]

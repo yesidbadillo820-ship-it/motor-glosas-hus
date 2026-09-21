@@ -10,6 +10,47 @@
 
 ---
 
+### El Excel que se radica llevaba la misma fuga, y el correo interno NO (21-09)
+
+Tapada la del PDF, se revisó el otro documento que sale del hospital. Tenía el
+mismo hueco: la columna **RESPUESTA ESE HUS** del Excel radicable —el que se
+sube a los portales— vuelca el dictamen guardado, y ahí van los recuadros de
+trabajo. En la celda que abre el auditor de la entidad se leía «conceptos sin
+responder», «concesión tácita», «la glosa es INJUSTIFICADA» y el nombre de
+nuestro Excel de tarifas.
+
+**Y una corrección de lo que se dijo ayer.** Se había anotado que la fuga estaba
+también en el Excel de recepción. **No lo es.** Ese archivo va **por correo a
+los gestores del HUS**, no a la entidad: ahí los avisos son justamente lo que el
+gestor tiene que leer antes de radicar. Quitárselos sería dejarlo sin la
+advertencia que le evita regalar una glosa.
+
+La regla, para que quede escrita: **un documento que sale del hospital se
+limpia; uno que se queda adentro, no.** Hay una prueba que lo custodia: si
+alguien le mete el filtro al Excel de recepción, la prueba lo avisa, para que
+sea una decisión y no un descuido.
+
+**25 pruebas**, por las dos puertas de la celda (el dictamen de la glosa y el
+del concepto) y con la comprobación de que un dictamen sin recuadros sale
+exactamente igual que antes.
+
+### Volvieron cuatro pruebas que estaban apagadas de más (21-09)
+
+Las ocho pruebas de las 131 actas se saltaban todas por falta del archivo
+perdido. Al mirarlas de cerca, **sólo cuatro lo necesitan**: las que custodian
+la evidencia. Las otras cuatro comprueban que el **escrito del motor** use la
+fórmula con la que la entidad levanta —la tarifa con su valor, la fecha de
+prestación, el Decreto 2423 de 1996 y la resolución que fija la tarifa— y no
+leen el archivo para nada. Ya corren siempre.
+
+**Sobre recuperar el dato: no se va a reconstruir desde las pruebas.** Se podría
+—los números están escritos en el encabezado del propio archivo— pero quedarían
+unas pruebas que se comprueban contra sí mismas, que no protegen nada, y un
+archivo en `data/` que el día de mañana alguien tomaría por evidencia real. Como
+nadie más lee ese archivo —sólo esas cuatro pruebas—, reconstruirlo no daría
+ninguna ventaja y sí un riesgo. **Se espera a las actas**, y mientras tanto el
+salto dice con todas las letras qué falta y qué hay que hacer.
+
 ### El PDF que se radica llevaba impresos nuestros avisos internos (21-09)
 
 Se midió la cobertura de pruebas de todo el proyecto para decidir por dónde
