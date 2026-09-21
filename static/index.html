@@ -19530,7 +19530,9 @@ function imprimirLoteConsolidado(){
       tmpDiv.querySelectorAll('button, [class*="refinar-"], .btn-row, [id^="lote-"]').forEach(function(el){ el.remove(); });
       argumento = tmpDiv.innerText.replace(/\s+/g, ' ').trim();
     }
-    var tramite = Math.floor(100000 + Math.random()*900000);
+    // 21-09-2026 — el mismo número inventado que en el dictamen individual.
+    // Va el consecutivo real de cada concepto; si no lo hay, una raya.
+    var consecutivoHus = (s.glosa_id || rr.glosa_id) ? ('GL-' + (s.glosa_id || rr.glosa_id)) : '—';
     conceptos += '<div class="concepto-page wrap">'
       + '<div class="hdr">'
       +   '<div class="hdr-logo"><img src="/static/logo.png" alt="HUS"/></div>'
@@ -19547,7 +19549,7 @@ function imprimirLoteConsolidado(){
       + '<table class="info-tbl"><tbody>'
       +   '<tr><td class="k">FECHA DOCUMENTO:</td><td>' + esc(fechaCorta) + '</td>'
       +   '<td class="k2">ESTADO:</td><td>' + esc(tipoRes || 'RESPUESTA') + '</td></tr>'
-      +   '<tr><td class="k">Nº OBJECIÓN:</td><td>' + tramite + '</td>'
+      +   '<tr><td class="k">CONSECUTIVO HUS:</td><td>' + esc(consecutivoHus) + '</td>'
       +   '<td class="k2">VALOR OBJETADO:</td><td><b>' + esc(valorObj) + '</b></td></tr>'
       +   '<tr><td class="k">FACTURA:</td><td>' + esc(factura) + '</td>'
       +   '<td class="k2">RADICADO:</td><td>' + esc(radicado) + '</td></tr>'
@@ -20937,9 +20939,30 @@ function _extraerArgumentoLimpio(dictamenHtml){
   return txt.replace(/\s+/g, ' ').trim();
 }
 
+// ─── LO QUE UN PAPEL RADICABLE NO PUEDE NO TENER (21-09-2026) ──────────
+//
+// Yesid imprimió un dictamen y salió así: «CÓDIGO GLOSA: N/A», «VALOR
+// OBJETADO: $ 0.00» dos veces, «EPS / PAGADOR: ENTIDAD PAGADORA SIN
+// IDENTIFICAR», y hasta el nombre del archivo decía «Dictamen Glosa N/A».
+// Un documento que reclama cero pesos por una causal que no nombra, a una
+// entidad que no identifica, no es un escrito: es una plantilla impresa.
+// La entidad lo desestima sin entrar a leerlo.
+//
+// El motor sabía que le faltaban esos datos —los pintó como «N/A» y «$0.00»
+// en la pantalla— y aun así imprimió. Ahora no: se niega y dice qué falta.
+function loQueLeFaltaParaRadicar(res, eps, factura){
+  var falta = [];
+  var cod = String((res && res.codigo_glosa) || '').trim().toUpperCase();
+  if(!cod || cod === 'N/A' || cod === 'NA' || cod === '—') falta.push('el código de la glosa');
+  var val = String((res && res.valor_objetado) || '').replace(/[^0-9]/g, '');
+  if(!val || Number(val) === 0) falta.push('el valor objetado');
+  if(!eps || eps === '—' || /SIN\s+IDENTIFICAR/i.test(eps)) falta.push('la entidad pagadora');
+  if(!factura || factura === '—') falta.push('el número de factura');
+  return falta;
+}
+
 function imprimirDictamen(){
   if(!lastResult) return;
-  var w=window.open('','_blank');
   // Helper local: escape HTML para el print (no depender de escHtml global)
   var escHtmlPrint = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var text = _extraerArgumentoLimpio(lastResult.dictamen);
@@ -20953,7 +20976,26 @@ function imprimirDictamen(){
   var factura = (document.getElementById('f-factura') && document.getElementById('f-factura').value) || '—';
   var radicado = (document.getElementById('f-radicado') && document.getElementById('f-radicado').value) || '—';
   var etapa = (document.getElementById('etapa-v') && document.getElementById('etapa-v').value) || 'RESPUESTA A GLOSA';
-  var tramite = Math.floor(100000 + Math.random()*900000);  // consecutivo ficticio para el doc
+
+  // Se comprueba ANTES de abrir la ventana: si falta algo, no se imprime.
+  var _falta = loQueLeFaltaParaRadicar(lastResult, eps, factura);
+  if(_falta.length){
+    toast('No se imprime: el papel no es radicable',
+      'Le falta ' + _falta.join(', ') + '. Un escrito con «N/A» o «$0.00» encima lo '
+      + 'desestima la entidad sin leerlo. Complete esos datos y vuelva a imprimir.',
+      'error');
+    return;
+  }
+
+  var w=window.open('','_blank');
+  // 21-09-2026 — EL «Nº OBJECIÓN» ERA INVENTADO. Acá había un
+  // `Math.floor(100000 + Math.random()*900000)`, y el comentario al lado lo
+  // decía: «consecutivo ficticio para el doc». Un número sacado al azar por el
+  // navegador, impreso como número de objeción en un papel que firma el
+  // hospital y que no corresponde a NADA en el sistema de la entidad. Ahora va
+  // el consecutivo de verdad —el mismo GL-#### que el dictamen muestra en
+  // pantalla— y si no lo hay, va una raya. Nunca un número inventado.
+  var consecutivoHus = lastResult.glosa_id ? ('GL-' + lastResult.glosa_id) : '—';
   var elaborado = (USER_NAME || 'HUS').toUpperCase().substring(0,20);
   // Contar archivos PDF adjuntos
   var nAdjuntos = 0;
@@ -21047,7 +21089,7 @@ function imprimirDictamen(){
     +'<table class="info-tbl"><tbody>'
     +'<tr><td class="k">FECHA DOCUMENTO:</td><td>'+fechaCorta+'</td>'
     +'<td class="k2">ESTADO:</td><td>'+(lastResult.tipo||'RESPUESTA')+'</td></tr>'
-    +'<tr><td class="k">Nº OBJECIÓN:</td><td>'+tramite+'</td>'
+    +'<tr><td class="k">CONSECUTIVO HUS:</td><td>'+escHtmlPrint(consecutivoHus)+'</td>'
     +'<td class="k2">VALOR OBJETADO:</td><td><b>'+lastResult.valor_objetado+'</b></td></tr>'
     +'<tr><td class="k">FACTURA:</td><td>'+factura+'</td>'
     +'<td class="k2">RADICADO:</td><td>'+radicado+'</td></tr>'

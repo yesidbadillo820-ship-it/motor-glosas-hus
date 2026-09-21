@@ -10,6 +10,73 @@
 
 ---
 
+### El papel llevaba un número de objeción INVENTADO (21-09, cierre)
+
+Yesid imprimió un dictamen con el botón «🖨 Imprimir / PDF radicable» y mandó el
+papel. Decía esto:
+
+```
+Nº OBJECIÓN: 169353            VALOR OBJETADO: $ 0.00
+FACTURA: HUS468334             RADICADO: —
+EPS / PAGADOR: ENTIDAD PAGADORA SIN IDENTIFICAR
+CÓDIGO GLOSA: N/A
+```
+
+**El número de objeción era inventado.** Salía de un sorteo del navegador
+—`Math.random()`— y el comentario al lado lo decía con todas las letras:
+*«consecutivo ficticio para el doc»*. Un número al azar, impreso como número de
+objeción en un papel que **firma el hospital**, que no corresponde a nada en el
+sistema de la entidad y que **cambia cada vez que se imprime la misma glosa**.
+Estaba en los DOS caminos de impresión del navegador: el dictamen individual y
+el PDF consolidado del lote.
+
+Ahora va el consecutivo de verdad —el mismo **GL-####** que el dictamen muestra
+en pantalla— y si no lo hay, una raya. La etiqueta también cambió: decía
+«Nº OBJECIÓN», que promete el número de la entidad, y ahora dice
+«**CONSECUTIVO HUS**», que es lo que de verdad es.
+
+**Y el botón imprimía aunque no hubiera nada que radicar.** El motor sabía que
+faltaban los datos —los pintó como «N/A» y «$0.00» en la pantalla— y aun así
+sacó el papel. Un escrito que reclama cero pesos por una causal que no nombra, a
+una entidad que no identifica, la entidad lo desestima sin entrar a leerlo.
+Ahora el botón **se niega y dice qué falta**: el código de la glosa, el valor
+objetado, la entidad pagadora o el número de factura. La comprobación corre
+ANTES de abrir la ventana —si corriera después, el navegador ya habría abierto
+la pestaña con el papel malo adentro—.
+
+**25 pruebas**, corriendo el freno de verdad con Node. Cuatro de ellas vigilan
+el código de impresión, porque el defecto no era una frase: era un
+`Math.random()` puesto donde va un número de objeción, y una prueba de texto no
+lo veía. Y una última, que faltaba hace mucho: **que el JavaScript de la página
+compile**. `static/index.html` tiene más de 27.000 líneas y se edita con
+scripts; un paréntesis de más no rompe una función, deja la **pantalla en
+blanco**, y no había nada que lo vigilara.
+
+### Lo que salió al regenerar la 549506 — OJO ANTES DE RADICAR (21-09)
+
+El lote se volvió a correr y el PDF consolidado tiene tres cosas:
+
+**1. Falta el concepto más caro: $4.638.000.** El PDF trae **21 conceptos de
+22**. El ausente es el **16: SO0101, CUPS 105M01, INTERNACIÓN EN UNIDAD DE
+CUIDADO INTERMEDIO NEONATAL**. La portada declara *«Valor total objetado:
+$1.531.368»* cuando la entidad objetó **$6.169.368**, y la pantalla dijo
+«✓ Lote completado» con visto bueno. Es la guarda del 15-09 funcionando
+—descarta antes que dar el dictamen de otro renglón— pero **la consecuencia
+quedó sin manejar**: se pierde el renglón más caro en silencio. Lo que no se
+contesta se ratifica.
+
+**2. Lleva tres escritos que el motor dio por NO radicables**, sin marca alguna
+en el papel: el concepto 17 (la cifra del escrito dice $348.000 y lo objetado es
+$261.000), el 19 (cita inventada, severidad ALTA, confianza 37 %) y el 22 (se
+apoya en el art. 87 del Decreto 2423 —el de servicios SIN tarifa— teniendo
+tarifa pactada). Son **$926.800** de los $1.531.368 que el PDF sí trae.
+
+**3. La numeración sale rota:** «concepto 22/21», «concepto 17/21».
+
+**Radicable hoy de esa factura: $604.568.** Lo demás necesita mano. Los dos
+primeros defectos quedan anotados para arreglar: que la portada diga la verdad
+cuando falte un concepto, y que los marcados «no listo» salgan señalados.
+
 ### El Excel que se radica llevaba la misma fuga, y el correo interno NO (21-09)
 
 Tapada la del PDF, se revisó el otro documento que sale del hospital. Tenía el
