@@ -260,8 +260,13 @@ autor tras varias rondas de auditoría histórica con Gemini — cualquier
 sesión futura debe respetar ese canon tal como queda documentado acá, no
 regenerarlo desde cero.
 
+- **Los 20 Ejércitos Humanos, completos** (`ejercitos-humanos.md`): tamaño,
+  composición, mando, unidad de élite, doctrina, terreno ideal/adverso,
+  debilidad estratégica, y las **cuatro facciones** que los agrupan (Eje
+  del Pragmatismo, Eje de la Voluntad, Eje de los Lobos Solitarios, Eje
+  Defensivo — La Muralla del Sur).
+
 **Todavía por desarrollar:**
-- Ejércitos humanos (20) en el mismo nivel de detalle que los divinos.
 - Relaciones entre comandantes / entre dioses / entre los 12 Hermanos.
 - Mapa de la guerra, sistema logístico, jerarquía de poder.
 - Arcos narrativos y orden estratégico de las batallas.
