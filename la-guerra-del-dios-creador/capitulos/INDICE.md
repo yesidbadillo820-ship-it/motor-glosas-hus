@@ -127,9 +127,26 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 14 | El Eje Invertido | Miyamoto Musashi | ⏳ pendiente |
+| 14 | El Eje Invertido | Miyamoto Musashi | ✅ |
 
-## Arcos 10-12
+> Arco 9 completo (1/1 capítulos). Musashi enfrenta a Susanoo en un duelo
+> de filosofías especulares; cuando la técnica definitiva de Susanoo
+> (genuinamente impredecible, incluso para él) hace fallar la Quinta
+> Postura por primera vez en la guerra, Musashi debe contradecir su
+> propio Eco —El Anillo Vacío, dejar de leer— para sobrevivir y ganar.
+> Se rompe la Llave 7 (El Eje Invertido): la gravedad se deforma en
+> zonas impredecibles y el combate 3D se vuelve la norma. De los tres
+> miembros originales de Instinto Primordial solo queda Tūmatauenga, que
+> pasa a operar completamente solo. Cliffhanger: Musashi encuentra un
+> fragmento de arma que no pertenece a ninguna mitología conocida.
+
+## Arco 10 — El Flujo Dislocado
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 15 | El Flujo Dislocado | Simo Häyhä | ⏳ pendiente |
+
+## Arcos 11-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
