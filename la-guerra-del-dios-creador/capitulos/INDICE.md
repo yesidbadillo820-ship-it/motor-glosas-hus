@@ -61,9 +61,23 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 9 | La Ira de los Elementos | Boudica | ⏳ pendiente |
+| 9 | La Ira de los Elementos | Boudica | ✅ |
 
-## Arcos 6-12
+> Arco 5 completo (1/1 capítulos). Boudica mata a Perún usando por
+> primera vez la técnica máxima de su Eco ("El Último Azote"), quedando
+> gravemente herida de forma permanente. Llave 2 — La Ira de los
+> Elementos, rota: colapsa el sistema climático de Pangea Nova, forzando
+> una tregua táctica entre los dos bloques humanos divididos. Erlang
+> Shen empieza a cuestionar en privado el liderazgo de Zeus. Cliffhanger:
+> Khaos, uno de los Doce Hermanos, visita a Boudica en persona.
+
+## Arco 6 — La Torre Fragmentada
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 10 | La Torre Fragmentada | Catalina de Erauso | ⏳ pendiente |
+
+## Arcos 7-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
