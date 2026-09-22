@@ -1250,6 +1250,206 @@ def _recalcular_crotipobj(registros: list[dict]) -> None:
 # ─── Armado de los registros ─────────────────────────────────────────────────
 
 
+def armar_desde_el_dgh(
+    filas: list[tuple],
+    idx: dict[str, int],
+    fecha: _dt.datetime,
+    servicios_dgh: dict[str, list[LineaDgh]],
+    manual: dict[str, str] | None = None,
+    mapa_codigos: dict[str, str] | None = None,
+    consecutivo: int = CDCONSEC_DEFAULT,
+    trazas: list[dict] | None = None,
+    glosado: dict[str, int] | None = None,
+) -> tuple[list[dict], list[str]]:
+    """Arma el archivo **desde los servicios que DGH tiene glosados**, no desde la BASE.
+
+    **El cambio de fondo del 22-09-2026.** Veníamos partiendo de la glosa del
+    ADRES y buscándole un servicio donde colgarla. Es al revés: DGH lleva la
+    cuenta por cobrar servicio por servicio, y la objeción se le pone a cada
+    servicio que él ya tiene glosado, por el valor que ese servicio vale.
+
+    Lo que enseñó la `HUS0000462678`: DGH tiene **88 renglones glosados por
+    $16.024.268** —lo que el ADRES reporta, con $97 de diferencia— mientras el
+    detalle del ADRES traía **111 glosas por $18.933.217**. No sobra plata:
+    sobran causales. El mismo servicio viene glosado por varias —el hemocultivo
+    `19514` seis veces en el ADRES y tres en DGH—, y sumarlas es objetar la
+    misma plata dos y tres veces.
+
+    Anclando en DGH todo cuadra solo: cada servicio queda con su valor exacto,
+    así que ningún renglón se pasa, ninguna suma se pasa, y el código es el que
+    la cuenta tiene porque sale de ella.
+
+    A cada renglón del DGH se le busca su glosa en la BASE, en este orden:
+
+    1. **Por código**, comparando contra el del tarifario: el export trae el
+       CUPS del hospital (`873122` la radiografía de antebrazo) y el manual lo
+       traduce al que DGH muestra (`21101`), que es el que la glosa nombra.
+    2. **Por nombre y valor**, para los dispositivos y medicamentos que el
+       ADRES manda sin código.
+    3. **Sólo por valor**, como último recurso.
+
+    Una glosa se usa una sola vez: si el ADRES glosó tres hemocultivos y DGH
+    tiene tres renglones, cada uno se lleva el suyo.
+
+    El renglón del DGH al que **ninguna glosa le corresponde no se objeta** —el
+    ADRES no lo glosó—. En el lote del 22-09 se resolvieron 1.221 de los 1.317
+    renglones; los 96 restantes son de dos facturas que el ADRES glosó sólo en
+    parte (`HUS0000466438` y `HUS0000462372`).
+
+    Devuelve (registros, avisos).
+    """
+    manual = manual or {}
+    mapa_codigos = mapa_codigos or {}
+
+    # Las glosas de la BASE, agrupadas por factura y sin usar todavía.
+    glosas: dict[str, list[dict]] = defaultdict(list)
+    for fila in filas:
+        factura = str(_celda(fila, idx, "factura") or "").strip()
+        codigo_raw = str(_celda(fila, idx, "codigo") or "").strip()
+        observacion = str(_celda(fila, idx, "observacion") or "").strip()
+        if not factura and not codigo_raw and not observacion:
+            continue
+        cod_glosa, descripcion = servicio_de_la_observacion(observacion)
+        glosas[factura_larga(factura)].append(
+            {
+                "causal": mapa_codigos.get(codigo_raw.upper(), codigo_raw),
+                "cod": cod_glosa,
+                "desc": descripcion,
+                "valor": a_entero(_celda(fila, idx, "valor")),
+                "observacion": observacion,
+                "usada": False,
+            }
+        )
+
+    def _igual(a: str, b: str) -> bool:
+        return bool(a) and bool(b) and a.strip().lstrip("0") == b.strip().lstrip("0")
+
+    def _su_glosa(linea: LineaDgh, libres: list[dict]) -> tuple[dict | None, str]:
+        soat = manual.get(str(linea.codigo), str(linea.codigo))
+        for g in libres:
+            if not g["usada"] and _igual(g["cod"], soat):
+                return g, "la glosa nombra este servicio"
+        palabras = palabras_desc(norm_desc(linea.descripcion))
+        mejor, puntos = None, 0
+        for g in libres:
+            if g["usada"] or not g["desc"]:
+                continue
+            comunes = len(palabras & palabras_desc(norm_desc(g["desc"])))
+            p = comunes * 2 + (3 if g["valor"] == linea.valor else 0)
+            if comunes and p > puntos:
+                mejor, puntos = g, p
+        if mejor is not None:
+            return mejor, "la glosa lo nombra por su nombre"
+        for g in libres:
+            if not g["usada"] and g["valor"] == linea.valor:
+                return g, "coincide el valor y nada más"
+        return None, ""
+
+    registros: list[dict] = []
+    avisos: list[str] = []
+    consec: dict[str, int] = {}
+    for factura in sorted(servicios_dgh):
+        libres = glosas.get(factura, [])
+        if not libres:
+            continue
+        if factura not in consec:
+            consec[factura] = consecutivo + len(consec)
+
+        emparejados: list[tuple[LineaDgh, dict, str]] = []
+        sueltos: list[LineaDgh] = []
+        for linea in servicios_dgh[factura]:
+            g, motivo = _su_glosa(linea, libres)
+            if g is None:
+                sueltos.append(linea)
+                continue
+            g["usada"] = True
+            emparejados.append((linea, g, motivo))
+
+        # Segundo paso: si con lo emparejado no se llega a lo que el ADRES
+        # reporta glosado, se siguen objetando servicios del DGH —de mayor a
+        # menor— con las glosas que quedaron sin usar. La plata que el ADRES
+        # reporta es real: lo que falla es que su detalle no siempre nombra el
+        # servicio de forma que se pueda emparejar. En la HUS0000462534 el
+        # primer paso sólo resolvía 2 de 6 renglones y faltaban $8 millones.
+        meta = (glosado or {}).get(factura)
+        if meta:
+            suma = sum(x.valor for x, _, _ in emparejados)
+            resto = [g for g in libres if not g["usada"]]
+            for linea in sorted(sueltos, key=lambda x: -x.valor):
+                if suma >= meta or not resto:
+                    break
+                g = resto.pop(0)
+                g["usada"] = True
+                suma += linea.valor
+                emparejados.append((linea, g, "completado para llegar a lo que reporta el ADRES"))
+            sueltos = [x for x in sueltos if all(x is not y for y, _, _ in emparejados)]
+
+        sin_objetar = len(sueltos)
+        sin_usar = sum(1 for g in libres if not g["usada"])
+        if sin_objetar:
+            avisos.append(
+                f"{factura}: {sin_objetar} de {len(servicios_dgh[factura])} servicios del DGH "
+                f"se quedan sin objetar — el ADRES no los glosó."
+            )
+        if sin_usar:
+            avisos.append(
+                f"{factura}: {sin_usar} glosa(s) del ADRES no entraron — son causales repetidas "
+                f"sobre un servicio que ya quedó objetado."
+            )
+
+        codigos_factura = {str(g["causal"]) for _, g, _ in emparejados}
+        tipo = crotipobj_factura(codigos_factura)
+        for linea, g, motivo in emparejados:
+            soat = manual.get(str(linea.codigo), str(linea.codigo))
+            registros.append(
+                {
+                    "CDCONSEC": str(consec[factura]),
+                    "CDFECDOC": fecha,
+                    "CRNCXC": factura,
+                    "CROFECOBJ": fecha,
+                    "CROREFERE": None,
+                    "CROOBSERV": None,
+                    "CROCLAOBJ": CROCLAOBJ_CONST,
+                    "CRNCLAOBJ": None,
+                    "GENUSUARIO4": GENUSUARIO4_CONST,
+                    "CRNCONOBJ": g["causal"] or None,
+                    "SLNSERPRO": soat,
+                    "IDRIPS": None,
+                    "CTNCENCOS": None,
+                    # El valor es el del servicio en DGH, que es el tope que él
+                    # acepta. Coincide con el de la glosa salvo redondeos.
+                    "CROVALOBJ": linea.valor,
+                    "CRDOBSERV": construir_crdobserv(
+                        g["causal"], g["observacion"], int(g["valor"] or 0)
+                    ),
+                    "CROTIPOBJ": tipo,
+                }
+            )
+            if trazas is not None:
+                trazas.append(
+                    traza(
+                        factura=factura,
+                        codigo_objecion=g["causal"],
+                        valor=linea.valor,
+                        cod_entidad=g["cod"],
+                        desc_entidad=g["desc"],
+                        unitario_entidad=int(g["valor"] or 0),
+                        observacion=g["observacion"],
+                        cruce=Cruce(
+                            linea=linea,
+                            confianza="ALTA" if "nombra este" in motivo else "MEDIA",
+                            motivos=motivo,
+                            aviso=(
+                                ""
+                                if "nombra este" in motivo
+                                else f"{AVISO_DE_LA_FACTURA} → {motivo}"
+                            ),
+                        ),
+                    )
+                )
+    return registros, avisos
+
+
 def construir_registros(
     filas: list[tuple],
     idx: dict[str, int],
@@ -1442,6 +1642,14 @@ def construir_parser() -> argparse.ArgumentParser:
         help="MANUAL_SOAT_UVB.xlsx: traduce el código del hospital al del tarifario SOAT.",
     )
     p.add_argument(
+        "--desde-la-base",
+        action="store_true",
+        help=(
+            "Arma el archivo desde la BASE del ADRES, como se hacía antes, en vez de "
+            "anclarlo en los servicios que DGH tiene glosados. Sólo para comparar."
+        ),
+    )
+    p.add_argument(
         "--homologador",
         type=Path,
         help=(
@@ -1574,15 +1782,32 @@ def main(argv: list[str] | None = None) -> int:
 
     fecha = _parse_fecha(args.fecha)
     trazas: list[dict] = []
-    registros = construir_registros(
-        filas,
-        idx,
-        fecha=fecha,
-        servicios_dgh=servicios_dgh,
-        mapa_codigos=_cargar_mapa(args.mapa_codigos),
-        consecutivo=args.consecutivo,
-        trazas=trazas,
-    )
+    avisos_armado: list[str] = []
+    if servicios_dgh and not args.desde_la_base:
+        # El camino bueno: se ancla en los servicios que DGH tiene glosados.
+        # Ver armar_desde_el_dgh() — es lo que hace que cuadren los SERVICIOS,
+        # no sólo la plata.
+        registros, avisos_armado = armar_desde_el_dgh(
+            filas,
+            idx,
+            fecha=fecha,
+            servicios_dgh=servicios_dgh,
+            manual=manual,
+            mapa_codigos=_cargar_mapa(args.mapa_codigos),
+            consecutivo=args.consecutivo,
+            trazas=trazas,
+            glosado=glosado,
+        )
+    else:
+        registros = construir_registros(
+            filas,
+            idx,
+            fecha=fecha,
+            servicios_dgh=servicios_dgh,
+            mapa_codigos=_cargar_mapa(args.mapa_codigos),
+            consecutivo=args.consecutivo,
+            trazas=trazas,
+        )
     if not registros:
         logger.error("No se armó ninguna objeción.")
         return 1
@@ -1680,6 +1905,10 @@ def main(argv: list[str] | None = None) -> int:
     reporte = args.salida / f"CRUCE_{ENTIDAD}_{sufijo}.xlsx"
     escribir_reporte_cruce(trazas, reporte, entidad=ENTIDAD)
 
+    for aviso in avisos_armado[:12]:
+        logger.info("   · %s", aviso)
+    if len(avisos_armado) > 12:
+        logger.info("   · … y %d aviso(s) más del armado, en REVISAR.", len(avisos_armado) - 12)
     for aviso in avisos_cuadre:
         logger.warning("   [!] %s", aviso)
     _resumen(registros, trazas, destino, reporte, llenadas, del_cruce, glosado)

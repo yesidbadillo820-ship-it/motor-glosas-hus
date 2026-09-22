@@ -36,6 +36,47 @@ RIPS** (solo el entero de meses).
 `tests/test_services/test_egreso_rips_service.py` (9), 2 del guardado desde
 la revisión de atención y 9 de columnas del Excel + validación del preview en
 `tests/test_api/test_preauditoria.py`.
+## Sesión 22-sep-2026 (noche) — El archivo se arma desde los servicios del DGH
+
+**El cambio de fondo, y el que hizo que cuadraran los servicios y no sólo la
+plata.** Se venía partiendo de la glosa del ADRES y buscándole un servicio
+donde colgarla. Es al revés: DGH lleva la cuenta por cobrar servicio por
+servicio, y la objeción se le pone a cada servicio que él ya tiene glosado,
+por el valor que ese servicio vale.
+
+Lo enseñó la `HUS0000462678`: DGH tiene **88 renglones por $16.024.268** —lo
+que el ADRES reporta, con $97 de diferencia— mientras el detalle del ADRES
+traía **111 glosas por $18.933.217**. No sobra plata: sobran causales. El
+hemocultivo `19514` viene glosado seis veces en el ADRES y DGH lo tiene tres.
+
+`armar_desde_el_dgh()` recorre los renglones del export y a cada uno le busca
+su glosa —por código traducido al tarifario, por nombre y valor, o sólo por
+valor—, usando cada glosa una sola vez. El renglón que ninguna glosa nombra no
+se objeta. Y si con eso no se llega a lo que el ADRES reporta, un segundo paso
+sigue objetando servicios de mayor a menor con las glosas que sobraron, todo
+marcado en `REVISAR`.
+
+Sobre el lote completo:
+
+| | antes | después |
+|---|---|---|
+| Servicios que no están en el DGH de su factura | 0 | **0** |
+| Renglones que pasan el valor de su servicio | 0 | **0** |
+| Servicios cuya suma pasa su valor | 0 | **0** |
+| Con código que DGH ya rechazó | 0 | **0** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+| Renglones | 1.383 partidos | **1.243**, uno por servicio |
+
+La `HUS0000462678` queda con sus **88 renglones exactos por $16.024.171**, los
+mismos que muestra la pantalla de glosas de DGH.
+
+Queda pendiente llenar `IDRIPS`: es el `Id RIPS` de esa pantalla y el export de
+servicios facturados no lo trae. Con él, el emparejamiento deja de depender de
+nombres. `--desde-la-base` arma como antes, para comparar.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **117 pruebas**
+(10 nuevas).
+
 
 ## Sesión 22-sep-2026 (tarde) — Ningún servicio carga más plata de la que vale
 

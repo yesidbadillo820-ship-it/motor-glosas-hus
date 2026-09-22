@@ -125,6 +125,70 @@ auditor lo confirme antes de subir.
 
 ---
 
+## 3.sexies) El archivo se arma desde los servicios que DGH tiene glosados
+
+**El cambio de fondo del 22-09-2026, y el que hizo que cuadraran los
+servicios y no sólo la plata.** Se venía partiendo de la glosa del ADRES y
+buscándole un servicio donde colgarla. Es al revés: DGH lleva la cuenta por
+cobrar servicio por servicio, y la objeción se le pone a **cada servicio que
+él ya tiene glosado, por el valor que ese servicio vale**.
+
+Lo enseñó la `HUS0000462678`:
+
+| | |
+|---|---|
+| Renglones que DGH tiene glosados | **88** por **$16.024.268** |
+| Lo que el ADRES reporta glosado | **$16.024.171** — $97 de diferencia |
+| Glosas que traía el detalle del ADRES | **111** por **$18.933.217** |
+
+**No sobra plata: sobran causales.** El mismo servicio viene glosado por
+varias —el hemocultivo `19514` seis veces en el ADRES y tres en DGH— y
+sumarlas todas es objetar la misma plata dos y tres veces. De ahí salían los
+$2,9 millones de más y los mensajes de «el VALOR OBJECION no puede ser mayor
+al valor del servicio».
+
+Anclando en DGH **todo cuadra solo**: cada servicio queda con su valor exacto,
+así que ningún renglón se pasa, ninguna suma se pasa, y el código es el que la
+cuenta tiene porque sale de ella.
+
+### Cómo se empareja
+
+A cada renglón del DGH se le busca su glosa en la BASE, y una glosa se usa una
+sola vez:
+
+1. **Por código**, contra el del tarifario: el export trae el CUPS del hospital
+   (`873122` la radiografía de antebrazo) y el manual lo traduce al que DGH
+   muestra (`21101`), que es el que la glosa nombra.
+2. **Por nombre y valor**, para los dispositivos y medicamentos que el ADRES
+   manda sin código: «COLLAR CERVICAL PARA INMOVILIZACION TALLA S» ↔
+   `FMQ0319-S`.
+3. **Sólo por valor**, de último recurso.
+
+El renglón del DGH al que ninguna glosa le corresponde **no se objeta**: el
+ADRES no lo glosó.
+
+### El segundo paso, para no dejar plata por fuera
+
+Si con lo emparejado no se llega a lo que el ADRES reporta glosado, se siguen
+objetando servicios del DGH —de mayor a menor— con las glosas que quedaron sin
+usar. La plata que el ADRES reporta es real; lo que falla es que su detalle no
+siempre nombra el servicio de forma que se pueda emparejar. En la
+`HUS0000462534` el primer paso sólo resolvía 2 de 6 renglones y faltaban $8
+millones. Todo lo que entra por este segundo paso queda marcado en `REVISAR`.
+
+### Lo que falta para que sea exacto
+
+La columna **`IDRIPS` sigue vacía** porque el export de servicios facturados no
+la trae. Es el `Id RIPS` de la pantalla de glosas de DGH —`44593`, `44958` y
+`45323` para los tres hemocultivos— y es lo que distingue un renglón de otro
+cuando el mismo servicio va varias veces. **Si se consigue ese export** (con
+`Tipo · Id RIPS · Servicio · Valor Servicio`), el emparejamiento deja de
+depender de nombres.
+
+Con `--desde-la-base` se arma como antes, sólo para comparar.
+
+---
+
 ## 3.quinquies) Ningún servicio carga más plata de la que vale
 
 **La tercera cosa que DGH comprueba**, y la que tumbó el cargue del

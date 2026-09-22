@@ -2868,6 +2868,112 @@ def exportar_paquete_multi_zip(
     )
 
 
+@router.get("/lote/consolidado.pdf")
+def descargar_consolidado_de_la_factura(
+    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 50)"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """UN PDF con todos los conceptos de la factura, y una portada honesta.
+
+    Fase 1 (21-09-2026). El consolidado lo armaba el NAVEGADOR y por eso salía
+    con tres defectos, vistos al regenerar la factura HUS0000549506:
+
+      1. PERDÍA CONCEPTOS EN SILENCIO — salió con 21 de 22, y el que faltó era
+         el más caro: $4.638.000, el 75 % de la plata. La portada declaraba el
+         total de lo que sí traía como si fuera la factura entera.
+      2. Imprimía «about:blank» en las 23 páginas.
+      3. Perdía la relación de soportes, el fundamento normativo y el CUPS.
+
+    Acá cada concepto se produce con el MISMO generador del botón individual
+    —así hereda todos sus arreglos— y la portada dice cuántos conceptos tiene
+    la factura, cuántos trae el documento y, nombrados, los que NO.
+
+    Los conceptos que faltan NO se adivinan: se buscan en la base por número de
+    factura. Si un concepto de esa factura no tiene dictamen, sale en la
+    portada con su valor. Declarado ANTES de /{glosa_id} por el resolver.
+    """
+    from fastapi.responses import StreamingResponse
+
+    from app.services.dictamen_pdf import (
+        generar_pdf_consolidado,
+        nombre_archivo_consolidado,
+    )
+
+    try:
+        ids_list = [int(x.strip()) for x in ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(400, "ids debe ser CSV de enteros")
+    if not ids_list:
+        raise HTTPException(400, "ids no puede estar vacío")
+    if len(ids_list) > 50:
+        raise HTTPException(400, "máximo 50 conceptos por consolidado")
+
+    encontradas = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids_list))}
+    # Se respeta el orden en que el auditor los pidió.
+    glosas = [encontradas[i] for i in ids_list if i in encontradas]
+    if not glosas:
+        raise HTTPException(404, "Ninguna glosa encontrada")
+
+    con_escrito = [g for g in glosas if (g.dictamen or "").strip()]
+    if not con_escrito:
+        raise HTTPException(404, "Ninguno de los conceptos tiene dictamen generado")
+
+    # ── Lo que NO va en el documento, buscado en la base, no adivinado ──
+    faltantes: list[dict] = []
+    vistos = {g.id for g in con_escrito}
+    factura = (con_escrito[0].factura or "").strip()
+    if factura:
+        hermanas = db.query(GlosaRecord).filter(GlosaRecord.factura == factura).all()
+        for h in hermanas:
+            if h.id in vistos:
+                continue
+            faltantes.append(
+                {
+                    "codigo_glosa": h.codigo_glosa or "",
+                    "cups": getattr(h, "cups", "") or "",
+                    "descripcion": (getattr(h, "descripcion_servicio", "") or "")
+                    or (h.codigo_glosa or ""),
+                    "valor_objetado": float(h.valor_objetado or 0),
+                }
+            )
+    # Los pedidos que ni siquiera están en la base: también se dicen.
+    for i in ids_list:
+        if i not in encontradas:
+            faltantes.append(
+                {
+                    "codigo_glosa": f"#{i}",
+                    "descripcion": "concepto no encontrado en la base",
+                    "valor_objetado": 0.0,
+                }
+            )
+
+    try:
+        pdf = generar_pdf_consolidado(
+            con_escrito,
+            faltantes,
+            elaborado=(current_user.nombre or current_user.email or ""),
+        )
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+    logger.info(
+        f"[consolidado] factura={factura} conceptos={len(con_escrito)} "
+        f"sin_responder={len(faltantes)} por={current_user.email}"
+    )
+    fname = nombre_archivo_consolidado(factura)
+    return StreamingResponse(
+        io_consolidado(pdf),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+def io_consolidado(datos: bytes):
+    """El PDF ya está en memoria; se entrega de una."""
+    yield datos
+
+
 @router.get("/lote/pdf-zip")
 def exportar_pdfs_radicables_zip(
     ids: str = Query(..., description="IDs CSV, ej '1,2,3' (máx 50)"),

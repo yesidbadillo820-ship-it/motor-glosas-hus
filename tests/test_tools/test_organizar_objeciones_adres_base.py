@@ -1207,3 +1207,126 @@ def test_el_homologador_trae_lo_que_el_manual_no_tiene(tmp_path):
     ruta = tmp_path / "HOMOLOGADOR.xlsx"
     wb.save(str(ruta))
     assert ob.leer_homologador_cups_soat(ruta) == {"053114": "1503", "814505": "13725"}
+
+
+# ─── Anclar en los servicios que DGH tiene glosados ─────────────────────────
+#
+# El cambio de fondo del 22-09-2026. Se venía partiendo de la glosa del ADRES
+# y buscándole un servicio; es al revés. En la HUS0000462678, DGH tiene 88
+# renglones por $16.024.268 —lo que el ADRES reporta, con $97 de diferencia—
+# y el detalle del ADRES traía 111 glosas por $18.933.217: no sobra plata,
+# sobran causales repetidas sobre el mismo servicio.
+
+
+def test_un_renglon_por_servicio_del_dgh_con_su_valor():
+    filas = [("HUS0000462678", "FA2702", 97900, OBS_CONSULTA)]
+    dgh = {"HUS0000462678": [_linea("39145", "CONSULTA DE URGENCIAS", 97900)]}
+    trazas: list[dict] = []
+    regs, _ = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert len(regs) == 1
+    assert regs[0]["SLNSERPRO"] == "39145"
+    assert regs[0]["CROVALOBJ"] == 97900
+
+
+def test_el_valor_es_el_del_servicio_en_dgh():
+    """El tope que DGH acepta es el valor del servicio, no el de la glosa."""
+    filas = [("HUS0000462678", "FA2702", 409500, OBS_CONSULTA)]
+    dgh = {"HUS0000462678": [_linea("39145", "CONSULTA DE URGENCIAS", 72000)]}
+    regs, _ = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    assert regs[0]["CROVALOBJ"] == 72000
+
+
+def test_el_codigo_del_export_se_traduce_al_que_dgh_muestra():
+    """El export trae 873122 y DGH muestra 21101: el manual los amarra."""
+    obs = _obs("4308- mayor valor ", "21101", "Antebrazo", "69.700")
+    filas = [("HUS0000462678", "TA0801", 69700, obs)]
+    dgh = {"HUS0000462678": [_linea("873122", "RADIOGRAFIA DE ANTEBRAZO", 69700)]}
+    regs, _ = ob.armar_desde_el_dgh(
+        filas, IDX, fecha=FECHA, servicios_dgh=dgh, manual={"873122": "21101"}
+    )
+    assert regs[0]["SLNSERPRO"] == "21101"
+
+
+def test_la_causal_repetida_sobre_el_mismo_servicio_no_entra():
+    """El hemocultivo venía 2 veces en el ADRES y DGH lo tiene 1 vez."""
+    obs = _obs("4010- ítem ya cobrado ", "19514", "Hemocultivo", "97.900")
+    filas = [
+        ("HUS0000462678", "FA2702", 97900, obs),
+        ("HUS0000462678", "SO0801", 97900, obs),
+    ]
+    dgh = {"HUS0000462678": [_linea("19514", "HEMOCULTIVO", 97900)]}
+    regs, avisos = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    assert len(regs) == 1
+    assert any("no entraron" in a for a in avisos)
+
+
+def test_cada_repeticion_del_dgh_se_lleva_su_glosa():
+    """Tres hemocultivos glosados y tres renglones en DGH: uno para cada uno."""
+    obs = _obs("4010- ítem ya cobrado ", "19514", "Hemocultivo", "97.900")
+    filas = [("HUS0000462678", "FA2702", 97900, obs)] * 3
+    dgh = {"HUS0000462678": [_linea("19514", "HEMOCULTIVO", 97900) for _ in range(3)]}
+    regs, _ = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    assert len(regs) == 3
+    assert sum(r["CROVALOBJ"] for r in regs) == 293700
+
+
+def test_el_dispositivo_sin_codigo_se_empareja_por_nombre():
+    obs = "4010- ítem ya cobrado -COLLAR CERVICAL PARA INMOVILIZACION TALLA S-Dispositivos Médicos-"
+    filas = [("HUS0000462678", "FA2702", 90800, obs)]
+    dgh = {"HUS0000462678": [_linea("FMQ0319-S", "COLLAR CERVICAL PARA INMOVILIZACION", 90800)]}
+    regs, _ = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    assert regs[0]["SLNSERPRO"] == "FMQ0319-S"
+
+
+def test_el_servicio_que_el_adres_no_gloso_no_se_objeta():
+    filas = [("HUS0000462678", "FA2702", 97900, OBS_CONSULTA)]
+    dgh = {
+        "HUS0000462678": [
+            _linea("39145", "CONSULTA DE URGENCIAS", 97900),
+            _linea("19304", "HEMOGRAMA", 34300),
+        ]
+    }
+    regs, avisos = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    assert len(regs) == 1
+    assert any("sin objetar" in a for a in avisos)
+
+
+def test_se_completa_hasta_lo_que_el_adres_reporta_glosado():
+    """HUS0000462534: el primer paso dejaba $8 millones por fuera."""
+    obs = "4010- ítem ya cobrado -ALGO QUE NO CRUZA-Dispositivos Médicos-"
+    filas = [
+        ("HUS0000462534", "FA2702", 97900, OBS_CONSULTA),
+        ("HUS0000462534", "FA2702", 500000, obs),
+    ]
+    dgh = {
+        "HUS0000462534": [
+            _linea("39145", "CONSULTA DE URGENCIAS", 97900),
+            _linea("1501", "RIZOTOMIA", 500000),
+        ]
+    }
+    regs, _ = ob.armar_desde_el_dgh(
+        filas, IDX, fecha=FECHA, servicios_dgh=dgh, glosado={"HUS0000462534": 597900}
+    )
+    assert sum(r["CROVALOBJ"] for r in regs) == 597900
+    assert {r["SLNSERPRO"] for r in regs} == {"39145", "1501"}
+
+
+def test_el_archivo_anclado_en_el_dgh_pasa_las_tres_comprobaciones():
+    obs = _obs("4010- ítem ya cobrado ", "19514", "Hemocultivo", "97.900")
+    filas = [
+        ("HUS0000462678", "FA2702", 97900, obs),
+        ("HUS0000462678", "SO0801", 97900, obs),
+    ]
+    dgh = {"HUS0000462678": [_linea("19514", "HEMOCULTIVO", 97900)]}
+    regs, _ = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    assert ob.valores_que_no_caben_en_el_servicio(regs, dgh) == []
+    assert ob.codigos_que_la_cuenta_no_tiene(regs, dgh) == []
+    assert all(r["SLNSERPRO"] for r in regs)
+
+
+def test_crotipobj_se_decide_con_las_causales_que_quedaron():
+    obs = _obs("3209- sin justificación ", "19514", "Hemocultivo", "97.900")
+    filas = [("HUS0000462678", "CL0801", 97900, obs)]
+    dgh = {"HUS0000462678": [_linea("19514", "HEMOCULTIVO", 97900)]}
+    regs, _ = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
+    assert regs[0]["CROTIPOBJ"] == 1

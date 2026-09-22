@@ -12,6 +12,8 @@ CI muestre EXACTAMENTE qué criterio falló y en qué caso.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from tests.golden.evaluador import cargar_casos, evaluar_todo
@@ -35,7 +37,12 @@ def test_golden_set_cobertura_minima():
     (si baja mucho, alguien borró casos sin querer)."""
     # 06-08-2026: subió de 30 a 60 al entrar los casos reales de las dos
     # tandas de prueba del hospital. Si baja, alguien borró casos.
-    assert _REPORTE["total_criterios"] >= 65
+    # 21-09-2026 (Fase 0): subió a 250 al entrar los PAPELES REALES — los 22
+    # escritos que el motor produjo para las facturas HUS0000549506 y
+    # HUS0000468334, capturados del PDF con tools/grabar_caso_real.py. Cada
+    # factura que se trabaje de verdad se graba y queda acá: se prueba gratis,
+    # sin llamar a la IA, para siempre.
+    assert _REPORTE["total_criterios"] >= 250
 
 
 def _ids_criterios():
@@ -64,3 +71,27 @@ def test_dataset_bien_formado():
         assert "id" in caso and "glosa" in caso and "criterios" in caso
     for caso in data["dictamenes_con_bugs"]:
         assert "id" in caso and "dictamen_sucio" in caso and "aplicar" in caso
+
+
+def test_los_papeles_reales_estan_bien_guardados():
+    """Los escritos que el motor produjo de verdad, con su identificación."""
+    data = cargar_casos()
+    papeles = data.get("papeles_reales", [])
+    assert len(papeles) >= 20, "Alguien borró papeles reales del juego dorado."
+    ids = [p["id"] for p in papeles]
+    assert len(ids) == len(set(ids)), "Hay papeles con el mismo identificador."
+    for p in papeles:
+        assert re.fullmatch(r"[A-Za-z0-9_]+", p["id"]), f"Id con caracteres raros: {p['id']}"
+        assert p.get("texto", "").strip(), f"{p['id']} quedó sin texto."
+        assert p.get("fuente"), f"{p['id']} no dice de qué PDF salió."
+
+
+def test_ningun_papel_real_lleva_datos_del_paciente():
+    """El juego dorado se versiona en el repositorio: el nombre del paciente
+    se reemplaza al grabar. Si alguna vez entra uno, esta prueba lo dice."""
+    for p in cargar_casos().get("papeles_reales", []):
+        for m in re.finditer(r"DEFENSA\s+T[ÉE]CNICA:\s*(.+)", p.get("texto", "")):
+            nombre = m.group(1).split("$")[0].strip()
+            assert nombre == "<PACIENTE>", (
+                f"{p['id']} tiene un nombre de paciente versionado: «{nombre[:40]}»"
+            )
