@@ -19416,7 +19416,60 @@ async function aplicarRefinarLote(glosaId, indice){
 // consolidado conserva el encabezado institucional (Elaboró/Confirmó,
 // Nº OBJECIÓN, VALOR OBJETADO, FACTURA, RADICADO, EPS/PAGADOR) y no
 // incluye los botones de UI ni duplicados.
-function imprimirLoteConsolidado(){
+// ─── FASE 1 (21-09-2026): EL CONSOLIDADO LO ARMA EL SERVIDOR ───────────
+//
+// Lo armaba esta función, en el navegador, y por eso salía con tres defectos
+// que se vieron al regenerar la factura HUS0000549506:
+//
+//   1. PERDÍA CONCEPTOS EN SILENCIO. Salió con 21 de 22, y el que faltó era el
+//      más caro: SO0101, $4.638.000, el 75 % de la plata de la factura. La
+//      portada declaraba «Valor total objetado: $1.531.368» como si esa fuera
+//      la factura entera, y la pantalla decía «✓ Lote completado» con visto
+//      bueno. Lo que no se contesta se ratifica.
+//   2. Imprimía «about:blank» en las 23 páginas.
+//   3. Perdía la relación de soportes, el fundamento normativo y el CUPS —lo
+//      mismo que perdía el botón individual—.
+//
+// Ahora lo pide al servidor. Cada concepto sale del MISMO generador del botón
+// individual, así que hereda sus arreglos, y la portada dice cuántos conceptos
+// tiene la factura, cuántos trae el documento y —nombrados, con su valor— los
+// que NO. Los faltantes los busca el servidor en la base: no se adivinan acá.
+async function imprimirLoteConsolidado(){
+  var lote = window._lote_resultados || [];
+  if(!lote.length){ toast('Sin lote','No hay dictámenes consolidados','warning'); return; }
+
+  var ids = lote.map(function(r){ return (r.snap && r.snap.glosa_id) || r.glosa_id; })
+                .filter(function(x){ return !!x; });
+  if(!ids.length){
+    toast('No se puede armar el consolidado',
+      'Los conceptos todavía no tienen número interno, así que el servidor no '
+      + 'puede armar el documento. Analice la factura y vuelva a intentarlo.',
+      'error');
+    return;
+  }
+  try{
+    var r = await fetch('/glosas/lote/consolidado.pdf?ids=' + ids.join(','), {headers: authH()});
+    if(!r.ok){
+      var d = {}; try{ d = await r.json(); }catch(_){}
+      toast('Error', d.detail || 'No se pudo armar el consolidado ('+r.status+')', 'error');
+      return;
+    }
+    var blob = await r.blob();
+    var cd = r.headers.get('content-disposition') || '';
+    var m = cd.match(/filename="?([^";]+)"?/);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (m && m[1]) || 'respuesta-consolidada.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    toast('Consolidado listo',
+      'Revise la PORTADA: dice cuántos conceptos tiene la factura y cuáles '
+      + 'quedaron sin responder.', 'success');
+  }catch(e){ toast('Error', 'Conexión: ' + e.message, 'error'); }
+}
+
+// ── Lo de abajo queda sin uso hasta terminar de limpiar la Fase 1 ──
+function _imprimirLoteConsolidadoNavegadorViejo(){
   var lote = window._lote_resultados || [];
   if(!lote.length){ toast('Sin lote','No hay dictámenes consolidados','warning'); return; }
 
@@ -19530,7 +19583,9 @@ function imprimirLoteConsolidado(){
       tmpDiv.querySelectorAll('button, [class*="refinar-"], .btn-row, [id^="lote-"]').forEach(function(el){ el.remove(); });
       argumento = tmpDiv.innerText.replace(/\s+/g, ' ').trim();
     }
-    var tramite = Math.floor(100000 + Math.random()*900000);
+    // 21-09-2026 — el mismo número inventado que en el dictamen individual.
+    // Va el consecutivo real de cada concepto; si no lo hay, una raya.
+    var consecutivoHus = (s.glosa_id || rr.glosa_id) ? ('GL-' + (s.glosa_id || rr.glosa_id)) : '—';
     conceptos += '<div class="concepto-page wrap">'
       + '<div class="hdr">'
       +   '<div class="hdr-logo"><img src="/static/logo.png" alt="HUS"/></div>'
@@ -19547,7 +19602,7 @@ function imprimirLoteConsolidado(){
       + '<table class="info-tbl"><tbody>'
       +   '<tr><td class="k">FECHA DOCUMENTO:</td><td>' + esc(fechaCorta) + '</td>'
       +   '<td class="k2">ESTADO:</td><td>' + esc(tipoRes || 'RESPUESTA') + '</td></tr>'
-      +   '<tr><td class="k">Nº OBJECIÓN:</td><td>' + tramite + '</td>'
+      +   '<tr><td class="k">CONSECUTIVO HUS:</td><td>' + esc(consecutivoHus) + '</td>'
       +   '<td class="k2">VALOR OBJETADO:</td><td><b>' + esc(valorObj) + '</b></td></tr>'
       +   '<tr><td class="k">FACTURA:</td><td>' + esc(factura) + '</td>'
       +   '<td class="k2">RADICADO:</td><td>' + esc(radicado) + '</td></tr>'
@@ -20937,9 +20992,30 @@ function _extraerArgumentoLimpio(dictamenHtml){
   return txt.replace(/\s+/g, ' ').trim();
 }
 
+// ─── LO QUE UN PAPEL RADICABLE NO PUEDE NO TENER (21-09-2026) ──────────
+//
+// Yesid imprimió un dictamen y salió así: «CÓDIGO GLOSA: N/A», «VALOR
+// OBJETADO: $ 0.00» dos veces, «EPS / PAGADOR: ENTIDAD PAGADORA SIN
+// IDENTIFICAR», y hasta el nombre del archivo decía «Dictamen Glosa N/A».
+// Un documento que reclama cero pesos por una causal que no nombra, a una
+// entidad que no identifica, no es un escrito: es una plantilla impresa.
+// La entidad lo desestima sin entrar a leerlo.
+//
+// El motor sabía que le faltaban esos datos —los pintó como «N/A» y «$0.00»
+// en la pantalla— y aun así imprimió. Ahora no: se niega y dice qué falta.
+function loQueLeFaltaParaRadicar(res, eps, factura){
+  var falta = [];
+  var cod = String((res && res.codigo_glosa) || '').trim().toUpperCase();
+  if(!cod || cod === 'N/A' || cod === 'NA' || cod === '—') falta.push('el código de la glosa');
+  var val = String((res && res.valor_objetado) || '').replace(/[^0-9]/g, '');
+  if(!val || Number(val) === 0) falta.push('el valor objetado');
+  if(!eps || eps === '—' || /SIN\s+IDENTIFICAR/i.test(eps)) falta.push('la entidad pagadora');
+  if(!factura || factura === '—') falta.push('el número de factura');
+  return falta;
+}
+
 function imprimirDictamen(){
   if(!lastResult) return;
-  var w=window.open('','_blank');
   // Helper local: escape HTML para el print (no depender de escHtml global)
   var escHtmlPrint = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var text = _extraerArgumentoLimpio(lastResult.dictamen);
@@ -20953,7 +21029,65 @@ function imprimirDictamen(){
   var factura = (document.getElementById('f-factura') && document.getElementById('f-factura').value) || '—';
   var radicado = (document.getElementById('f-radicado') && document.getElementById('f-radicado').value) || '—';
   var etapa = (document.getElementById('etapa-v') && document.getElementById('etapa-v').value) || 'RESPUESTA A GLOSA';
-  var tramite = Math.floor(100000 + Math.random()*900000);  // consecutivo ficticio para el doc
+
+  // Se comprueba ANTES de abrir la ventana: si falta algo, no se imprime.
+  var _falta = loQueLeFaltaParaRadicar(lastResult, eps, factura);
+  if(_falta.length){
+    toast('No se imprime: el papel no es radicable',
+      'Le falta ' + _falta.join(', ') + '. Un escrito con «N/A» o «$0.00» encima lo '
+      + 'desestima la entidad sin leerlo. Complete esos datos y vuelva a imprimir.',
+      'error');
+    return;
+  }
+
+  // ─── FASE 1 (21-09-2026): UN SOLO GENERADOR DE DOCUMENTO ───────────────
+  //
+  // Este botón imprimía el papel DESDE EL NAVEGADOR, y por eso el documento
+  // que se radicaba salía incompleto y sucio. Se comprobó contra los 22
+  // escritos reales guardados en el juego dorado: de todo lo que el dictamen
+  // muestra en pantalla, al papel sólo llegaba el párrafo del argumento.
+  //
+  // NO llegaba NINGUNO de estos:
+  //     · la RELACIÓN DE SOPORTES APORTADOS, con el marco legal de cada
+  //       documento — que en una glosa de soportes ES el argumento
+  //     · el FUNDAMENTO NORMATIVO (las tres normas del caso)
+  //     · el servicio objetado con su CUPS
+  //     · el contrato aplicable (llegaba en 1 de los 22)
+  //     · el consecutivo del dictamen
+  //
+  // Y sí llegaba lo que no debía: «about:blank» impreso en las 23 páginas y
+  // la fecha del navegador en cada hoja.
+  //
+  // El generador del SERVIDOR ya traía los cinco bloques —se comprobó antes de
+  // escribir una línea— y además el espacio de firma y sello, la hora de
+  // Colombia y el aviso de verificar antes de radicar. Ya existía
+  // `descargarPdfRespuesta()`, completa y funcionando, y no la llamaba nadie.
+  //
+  // Desde acá el botón la usa. Un solo generador: lo que se arregle en él
+  // llega a todas partes, que es lo que no pasaba con tres.
+  if (lastResult.glosa_id) {
+    descargarPdfRespuesta(lastResult.glosa_id);
+    return;
+  }
+  // Sin glosa guardada no hay qué pedirle al servidor. Antes de la Fase 1 esto
+  // imprimía igual, desde el navegador; ahora se dice y no se saca el papel.
+  toast('No se imprime: la glosa no está guardada',
+    'El dictamen todavía no tiene número interno, así que el servidor no puede '
+    + 'armar el documento. Analice o guarde la glosa y vuelva a intentarlo.',
+    'error');
+  return;
+
+  // ── Lo de abajo queda como estaba, sin uso, hasta terminar la Fase 1 ──
+  /* eslint-disable no-unreachable */
+  var w=window.open('','_blank');
+  // 21-09-2026 — EL «Nº OBJECIÓN» ERA INVENTADO. Acá había un
+  // `Math.floor(100000 + Math.random()*900000)`, y el comentario al lado lo
+  // decía: «consecutivo ficticio para el doc». Un número sacado al azar por el
+  // navegador, impreso como número de objeción en un papel que firma el
+  // hospital y que no corresponde a NADA en el sistema de la entidad. Ahora va
+  // el consecutivo de verdad —el mismo GL-#### que el dictamen muestra en
+  // pantalla— y si no lo hay, va una raya. Nunca un número inventado.
+  var consecutivoHus = lastResult.glosa_id ? ('GL-' + lastResult.glosa_id) : '—';
   var elaborado = (USER_NAME || 'HUS').toUpperCase().substring(0,20);
   // Contar archivos PDF adjuntos
   var nAdjuntos = 0;
@@ -21047,7 +21181,7 @@ function imprimirDictamen(){
     +'<table class="info-tbl"><tbody>'
     +'<tr><td class="k">FECHA DOCUMENTO:</td><td>'+fechaCorta+'</td>'
     +'<td class="k2">ESTADO:</td><td>'+(lastResult.tipo||'RESPUESTA')+'</td></tr>'
-    +'<tr><td class="k">Nº OBJECIÓN:</td><td>'+tramite+'</td>'
+    +'<tr><td class="k">CONSECUTIVO HUS:</td><td>'+escHtmlPrint(consecutivoHus)+'</td>'
     +'<td class="k2">VALOR OBJETADO:</td><td><b>'+lastResult.valor_objetado+'</b></td></tr>'
     +'<tr><td class="k">FACTURA:</td><td>'+factura+'</td>'
     +'<td class="k2">RADICADO:</td><td>'+radicado+'</td></tr>'

@@ -134,6 +134,60 @@ corrida.
    hoja `REVISAR`: lo que quedó sin cruce, en BAJA o con alerta —incluidas las
    de confianza MEDIA marcadas).
 
+## ⭐ EL QUALITY GATE ES LA MÁQUINA LOCAL (Fase 0, 21-09-2026)
+
+Lo fijó Yesid después del análisis estructural del 21-09, y no se negocia.
+
+**Un solo comando antes de dar cualquier cambio por bueno:**
+
+```
+tools\VERIFICAR.cmd          (Windows, doble clic, sesión normal)
+bash scripts/verificar.sh    (contenedor o Linux)
+```
+
+Corre formato, errores, el juego dorado y las más de 13.800 pruebas, y termina
+diciendo **VERDE** o **ROJO**. Si dice ROJO, no se radica y no se fusiona.
+
+**No se espera al CI de GitHub.** Está caído y sin minutos, pero además el local
+es más rápido: la batería entera corre en menos de cuatro minutos repartida
+entre los núcleos. El semáforo de GitHub nunca fue el gate real.
+
+### Cada caso real se graba. Una vez. Para siempre.
+
+El motor se probaba corriendo la IA de verdad contra facturas de verdad y
+leyendo el PDF con los ojos. Eso cuesta plata en cada corrida, no es repetible,
+y el defecto encontrado se perdía al cerrar la pantalla. Se quemaron US$30 en
+tokens descubriendo defectos que no quedaron guardados en ninguna parte.
+
+**La regla:** cada vez que se corra una factura de verdad, el papel que produjo
+el motor se graba en el juego dorado:
+
+```
+python tools/grabar_caso_real.py "ruta\del\papel.pdf"
+```
+
+A partir de ahí ese caso se prueba **gratis, sin llamar a la IA y en menos de un
+segundo**, en cada corrida, para siempre. Un defecto encontrado una vez no
+vuelve.
+
+El juego dorado vive en `tests/golden/casos_glosas.json` y se versiona. El
+grabador **quita el nombre del paciente** antes de escribir, y hay una prueba
+que lo comprueba. Cada papel guardado declara sus propios defectos
+(`defectos_conocidos`), para que el gate quede verde y el defecto siga visible.
+
+### La regla de las redes (mientras dure la Fase 1)
+
+`app/services/glosa_service.py` tiene **207 patrones** que reescriben la misma
+cadena de texto, uno tras otro. Con N redes sobre la misma cadena hay N²
+interferencias posibles: por eso arreglar una cosa rompe otra. Hasta que la
+Fase 1 deje **un solo generador de documento**, rige esto:
+
+> **No se agrega una red nueva sin retirar otra.**
+
+Si un defecto sólo se puede arreglar con una red más, primero se pregunta si se
+puede arreglar con un **dato** — un campo que falte, una validación de la
+estructura — que es lo que no se interfiere con nada.
+
 ## Trabajo holístico y calidad total
 
 ### Principio de impacto sistémico

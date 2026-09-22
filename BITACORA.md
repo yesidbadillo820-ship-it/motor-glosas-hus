@@ -10,6 +10,473 @@
 
 ---
 
+### «CLÁUSULA X» en un papel que se iba a radicar (22-09)
+
+Factura **HUS0000538275** del Dispensario. Dos de los tres escritos salieron
+con esto:
+
+| Concepto | Lo que decía el papel | Valor |
+|---|---|---|
+| AU0601 | «SE AÑADE LA CLÁUSULA PREVENTIVA: EN LOS TÉRMINOS DE **CLÁUSULA X**» | $804.000 |
+| AU0602 | «EN VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE **DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS**» | $85.000 |
+
+**«CLÁUSULA X» es un espacio sin llenar.** Lo segundo es un pedazo de la causal
+que escribió la propia entidad, pegado a media oración. Son **$889.000** de los
+$1.327.400 de esa factura. El concepto 2 además traía una comilla que se abría y
+nunca se cerraba, y **se contradecía solo**: el argumento decía «contrato vigente
+hasta el 30 de julio de 2026» y el renglón de abajo «vigencia terminada, venció
+2026-07-30».
+
+**Una cosa que iba a acusar y resultó estar bien:** la Cláusula Quinta que el
+concepto 1 cita textualmente **es real** —está cargada en la base y el
+verificador la validó contra el texto del contrato—. No se tocó.
+
+#### La causa, y por qué NO se arregló con otro regex
+
+Las tres frases rotas salen de **la misma red**: la que neutraliza una cita que
+no se puede verificar quitándole las comillas y dejándola como paráfrasis. La
+idea es buena —no se radica una cita inventada, pero no se pierde el contenido
+del argumento— y **se conserva**.
+
+Lo que faltaba es que **nunca miraba QUÉ estaba conservando**. Cuando lo
+entrecomillado era un relleno o un jirón, el resultado no era una paráfrasis: era
+basura visible en un documento legal.
+
+Ahora la red **juzga el contenido**. Si es una proposición —se puede leer como
+una frase— se conserva igual que siempre. Si es relleno («CLÁUSULA X»,
+«ARTÍCULO N», «[ENTIDAD]», menos de seis palabras) **o es un pedazo copiado de
+la glosa**, se borra la oración entera — con el cuidado del 17-09: hasta el
+punto, sin cortar palabras, sin cruzar etiquetas y sin partir los miles.
+
+> **No es una red nueva: es ésta, mirando lo que antes no miraba.** La regla del
+> 21-09 dice que no se agrega una red sin retirar otra. Un regex más habría
+> sido la red 208, y mañana aparece la forma 209.
+
+**21 pruebas.** Y una cazó un error mío: la limpieza de comillas huérfanas sólo
+corría cuando se borraba una oración, no siempre que la red tocaba el texto.
+
+#### Lo que queda pendiente de esa factura
+
+- El concepto 2 dice el servicio en genérico —«PROCEDIMIENTO QUIRÚRGICO, código
+  FMQ0429»— cuando el nombre real es POLICLIOXANONA 3.0. Es el mismo defecto
+  del FMQ5120 del 17-09, que sigue vivo.
+- El concepto 3 (CL0101, $438.400) quedó generándose y no se alcanzó a revisar.
+- **No radicar esos dos conceptos** hasta regenerarlos con este arreglo.
+
+### FASE 1 (cierre) — El consolidado ya dice lo que NO trae (21-09)
+
+Era el defecto más caro que quedaba. Al regenerar la **HUS0000549506**, el PDF
+consolidado salió con **21 conceptos de 22** y su portada declaraba:
+
+> Conceptos: 21 · **Valor total objetado: $1.531.368**
+
+La entidad había objetado **$6.169.368**. Faltaba el concepto 16 —SO0101,
+internación en cuidado intermedio neonatal, **$4.638.000**, el 75 % de la plata—
+y **en ninguna parte del papel decía que faltaba**. La pantalla mostró
+«✓ Lote completado» con visto bueno.
+
+Lo que no se contesta, la entidad lo da por aceptado. Radicar ese PDF era
+regalar $4.638.000.
+
+**No era un error de cálculo.** Era la guarda del 15-09 funcionando: cuando el
+motor no puede garantizar que un dictamen es de ese renglón, lo descarta antes
+que darle el de otro —correcto—. Lo que nadie manejó fue la consecuencia: el
+documento salía incompleto presentándose como completo.
+
+#### La portada nueva
+
+| | |
+|---|---|
+| Conceptos de la factura | **22** |
+| Conceptos en este documento | **21** |
+| Valor que este documento responde | $ 1.531.368 |
+| **Valor SIN responder** | **$ 4.638.000** |
+
+Y debajo, en rojo y antes del índice, el concepto que falta **con su nombre y su
+valor**, y el aviso: *«Lo que no se contesta la entidad lo da por aceptado»*.
+
+Los faltantes **no se adivinan**: el servidor los busca en la base por número de
+factura. Si un concepto de esa factura no tiene dictamen, sale en la portada.
+
+#### Cómo se hizo, y por qué así
+
+**No se reescribió el generador que ya funciona.** Cada concepto se produce con
+el **mismo** `generar_pdf_dictamen` del botón individual —la página que el
+auditor ya validó, con sus cinco bloques— y las páginas se unen. Así el
+consolidado **hereda gratis** cada arreglo del individual, que es exactamente lo
+que no pasaba con tres generadores distintos.
+
+De paso desaparecieron el «about:blank» de las 23 hojas y la fecha del
+navegador, porque ya no hay navegador de por medio.
+
+**23 pruebas**, medidas sobre los 21 escritos reales de esa misma factura.
+
+#### Y el gate lo paró antes de entregarlo
+
+La batería completa salió **ROJA**: una prueba del 08-09 cuidaba que el
+documento impreso **no dijera «OTRA / SIN DEFINIR»** —el marcador del
+desplegable cuando nadie eligió pagador— como si fuera el nombre de la entidad.
+Esa regla vivía en el JavaScript que armaba el papel, y al mover el documento al
+servidor **se quedó atrás**.
+
+Se movió la regla a donde ahora se arma el documento, así que ahora cubre el
+consolidado **y** el dictamen individual. Y al comprobarlo apareció una segunda
+cara del mismo marcador: `resolver_entidad_mostrar` lo devuelve recortado a
+«**SIN DEFINIR**», y el dictamen individual salía con «EPS / Entidad: SIN
+DEFINIR». La regla caza las dos, más «N/A» y el guión.
+
+Es exactamente para lo que sirve el gate local: una regla que se pierde al mover
+código no la ve nadie leyendo el diff.
+
+#### Estado de la Fase 1
+
+| Documento | Quién lo arma |
+|---|---|
+| Dictamen individual | **El servidor** |
+| Consolidado del lote | **El servidor** |
+| Excel radicable | El servidor (ya estaba) |
+
+Los tres generadores pasaron a uno. Queda por limpiar el código muerto del
+navegador —está sin uso, marcado— y el router `dictamen_pdf.py` que no llama
+nadie.
+
+### FASE 1 — Un solo generador, y el papel que se radicaba estaba incompleto (21-09)
+
+Yesid autorizó matar los generadores redundantes con una condición escrita: *«no
+me importa que el PDF cambie su aspecto visual, siempre y cuando el documento
+contenga absolutamente todos los campos, normativas y requisitos legales
+obligatorios para poder radicarlo»*.
+
+**Antes de tocar una línea se midió.** Contra los 22 papeles reales guardados en
+la Fase 0. Y lo que salió cambió el trabajo entero.
+
+#### El papel que se radicaba ya estaba incompleto
+
+De todo lo que el dictamen muestra en pantalla, al papel sólo llegaba **el
+párrafo del argumento**. No llegaba ninguno de estos, en ninguno de los 22:
+
+| Bloque | ¿Llegaba? |
+|---|---|
+| La argumentación jurídica | Sí |
+| **RELACIÓN DE SOPORTES APORTADOS** (los 11 documentos con su marco legal) | **Ninguno** |
+| **FUNDAMENTO NORMATIVO** (las 3 normas del caso) | **Ninguno** |
+| **Servicio objetado** con su CUPS | **Ninguno** |
+| **Contrato** aplicable | 1 de 22 |
+| **Consecutivo** del dictamen | **Ninguno** |
+
+En una glosa de soportes, esa tabla **es el argumento**: es la que prueba que se
+aportó lo que la causal exige. Se estaba radicando sin ella.
+
+Y sí llegaba lo que no debía: «about:blank» impreso en las 23 páginas.
+
+#### La buena noticia: no había que construir nada
+
+**El generador del servidor ya traía los cinco bloques.** Se comprobó antes de
+escribir código. Y además traía el espacio de firma y sello, la hora de
+Colombia y el aviso de verificar antes de radicar.
+
+Más todavía: ya existía `descargarPdfRespuesta()` —completa, funcionando— **y
+no la llamaba nadie**. El botón imprimía desde el navegador teniendo eso al
+lado.
+
+Así que la Fase 1 resultó ser **apuntar el botón**, no construir bloques. Tres
+cambios pequeños en vez de una reescritura.
+
+#### Lo que se hizo
+
+1. **El botón «🖨 Imprimir / PDF radicable» llama al generador del servidor.**
+   Con eso llegan los cinco bloques, desaparece el «about:blank» y los arreglos
+   se aplican **una sola vez** en vez de tres.
+2. **Los correos institucionales al pie del documento del servidor** —
+   `cartera@hus.gov.co` y `glosasydevoluciones@hus.gov.co`—. Era el único campo
+   que el papel viejo traía y el nuevo no. Sin ellos la entidad no sabe a dónde
+   contestar.
+3. **Sin glosa guardada ya no se saca papel.** Antes imprimía igual.
+
+#### Lo que la prueba cazó, otra vez
+
+**Un escrito que no pide nada.** El concepto 1 de la 549506 (CO0601, $2.000)
+cierra con «SE REAFIRMA QUE LA COBERTURA ES INTEGRAL» y **nunca solicita el
+levantamiento**. La entidad no tiene qué conceder: puede archivarlo. Quedó como
+invariante vigilada y ese papel lo declara.
+
+Y cazó un error **mío**: mi primera prueba le exigía la petición de levantamiento
+a todos los papeles. Eso no mide si se perdió algo —mide mi suposición—. La
+invariante correcta compara **lo viejo contra lo nuevo**: lo que el papel viejo
+traía, el nuevo tiene que traerlo.
+
+**49 pruebas nuevas** de aceptación, medidas contra los papeles reales.
+
+#### Lo que falta de la Fase 1
+
+El **PDF consolidado del lote** sigue armado por el navegador. Es el que pierde
+conceptos en silencio —los $4.638.000 de la 549506— y el que trae el
+«about:blank» en cada hoja. Necesita un generador en el servidor que arme el
+consolidado; es el siguiente paso.
+
+### FASE 0 — La red de seguridad, instalada (21-09)
+
+Yesid paró la máquina de parches y pidió un análisis estructural. El
+diagnóstico, con números del repositorio:
+
+| | |
+|---|---|
+| `glosa_service.py` | **17.033 líneas** · 225 funciones · **207 patrones regex** |
+| `static/index.html` | **29.818 líneas** en un solo bloque de código |
+| Redes que se silencian solas al fallar | **38** |
+| Generadores distintos del mismo documento | **3** |
+
+**La causa raíz:** el motor corrige **prosa** después de generarla, en vez de
+armar el documento desde **datos**. Con 207 redes reescribiendo la misma cadena
+hay 207² interferencias posibles —por eso arreglar una cosa rompe otra, y no es
+descuido: es aritmética—. Y el mismo documento se genera en tres sitios, así
+que cada arreglo hay que aplicarlo tres veces y nunca se aplica tres veces.
+
+**Una distinción que importa:** no todo era regresión. El número de objeción
+inventado y los recuadros filtrándose al PDF llevaban **mucho tiempo** ahí. No
+se rompieron esta semana: no había cómo verlos. El proyecto no estaba
+empeorando —se estaba viendo por primera vez—.
+
+#### Lo que quedó instalado
+
+**1. Un solo comando.** `tools\VERIFICAR.cmd` (doble clic, **sesión normal**) y
+`scripts/verificar.sh` para el contenedor. Corre formato, errores, el juego
+dorado y las 13.800 pruebas, y termina diciendo **VERDE** o **ROJO**. Si dice
+ROJO, no se radica.
+
+> No se espera al CI de GitHub. Está caído y sin minutos —pero además **el
+> local es más rápido**: la batería entera en menos de cuatro minutos. El
+> semáforo de GitHub nunca fue el gate real.
+
+**2. El grabador de casos reales.** `tools/grabar_caso_real.py` toma el PDF que
+produjo el motor y guarda cada escrito en el juego dorado. A partir de ahí ese
+caso se prueba **gratis, sin llamar a la IA, en menos de un segundo**, para
+siempre. Los US$30 que se quemaron habrían quedado guardados como pruebas
+permanentes.
+
+**3. Los 22 papeles reales, ya adentro.** Los 21 escritos de la
+**HUS0000549506** más el papel defectuoso de la **HUS0000468334**, capturados
+de los PDF que mandó Yesid. El juego dorado pasó de 27 casos a **49**, y de 65
+criterios a **270**. Corre en **0,7 segundos**.
+
+El grabador **quita el nombre del paciente** antes de escribir —el juego dorado
+se versiona— y hay una prueba que lo comprueba.
+
+#### Lo que la red cazó en su primera corrida
+
+**`about:blank` impreso en las 23 páginas del PDF consolidado**, más la fecha y
+la hora del navegador en cada hoja. El auditor de FAMISANAR abre el documento y
+lee «about:blank» página por página. Nadie lo había visto. Queda declarado como
+defecto conocido en los 22 papeles y **se cierra con la Fase 1**.
+
+Y cazó dos errores **míos**, antes de entregar: una invariante que confundía
+`FEV_900006037_HUS549506.PDF` con una frase partida, y el propio comando de
+verificación, que llamaba a `ruff` de una forma que en este equipo no existe.
+
+#### La regla nueva, mientras dure la Fase 1
+
+> **No se agrega una red nueva sin retirar otra.**
+
+Si un defecto sólo se arregla con una red más, primero se pregunta si se puede
+arreglar con un **dato**. Quedó escrito en `CLAUDE.md`.
+
+#### Lo que sigue: Fase 1, ya autorizada
+
+Matar los dos generadores del navegador y el router muerto; queda **uno solo**,
+el del servidor. Yesid lo autorizó con una condición: *«no me importa que el
+PDF cambie su aspecto visual, siempre y cuando el documento contenga
+absolutamente todos los campos, normativas y requisitos legales obligatorios
+para poder radicarlo»*. Eso se comprueba con los 22 papeles reales: el
+documento nuevo tiene que traer lo mismo que trae el viejo, campo por campo.
+
+### El papel llevaba un número de objeción INVENTADO (21-09, cierre)
+
+Yesid imprimió un dictamen con el botón «🖨 Imprimir / PDF radicable» y mandó el
+papel. Decía esto:
+
+```
+Nº OBJECIÓN: 169353            VALOR OBJETADO: $ 0.00
+FACTURA: HUS468334             RADICADO: —
+EPS / PAGADOR: ENTIDAD PAGADORA SIN IDENTIFICAR
+CÓDIGO GLOSA: N/A
+```
+
+**El número de objeción era inventado.** Salía de un sorteo del navegador
+—`Math.random()`— y el comentario al lado lo decía con todas las letras:
+*«consecutivo ficticio para el doc»*. Un número al azar, impreso como número de
+objeción en un papel que **firma el hospital**, que no corresponde a nada en el
+sistema de la entidad y que **cambia cada vez que se imprime la misma glosa**.
+Estaba en los DOS caminos de impresión del navegador: el dictamen individual y
+el PDF consolidado del lote.
+
+Ahora va el consecutivo de verdad —el mismo **GL-####** que el dictamen muestra
+en pantalla— y si no lo hay, una raya. La etiqueta también cambió: decía
+«Nº OBJECIÓN», que promete el número de la entidad, y ahora dice
+«**CONSECUTIVO HUS**», que es lo que de verdad es.
+
+**Y el botón imprimía aunque no hubiera nada que radicar.** El motor sabía que
+faltaban los datos —los pintó como «N/A» y «$0.00» en la pantalla— y aun así
+sacó el papel. Un escrito que reclama cero pesos por una causal que no nombra, a
+una entidad que no identifica, la entidad lo desestima sin entrar a leerlo.
+Ahora el botón **se niega y dice qué falta**: el código de la glosa, el valor
+objetado, la entidad pagadora o el número de factura. La comprobación corre
+ANTES de abrir la ventana —si corriera después, el navegador ya habría abierto
+la pestaña con el papel malo adentro—.
+
+**25 pruebas**, corriendo el freno de verdad con Node. Cuatro de ellas vigilan
+el código de impresión, porque el defecto no era una frase: era un
+`Math.random()` puesto donde va un número de objeción, y una prueba de texto no
+lo veía. Y una última, que faltaba hace mucho: **que el JavaScript de la página
+compile**. `static/index.html` tiene más de 27.000 líneas y se edita con
+scripts; un paréntesis de más no rompe una función, deja la **pantalla en
+blanco**, y no había nada que lo vigilara.
+
+### Lo que salió al regenerar la 549506 — OJO ANTES DE RADICAR (21-09)
+
+El lote se volvió a correr y el PDF consolidado tiene tres cosas:
+
+**1. Falta el concepto más caro: $4.638.000.** El PDF trae **21 conceptos de
+22**. El ausente es el **16: SO0101, CUPS 105M01, INTERNACIÓN EN UNIDAD DE
+CUIDADO INTERMEDIO NEONATAL**. La portada declara *«Valor total objetado:
+$1.531.368»* cuando la entidad objetó **$6.169.368**, y la pantalla dijo
+«✓ Lote completado» con visto bueno. Es la guarda del 15-09 funcionando
+—descarta antes que dar el dictamen de otro renglón— pero **la consecuencia
+quedó sin manejar**: se pierde el renglón más caro en silencio. Lo que no se
+contesta se ratifica.
+
+**2. Lleva tres escritos que el motor dio por NO radicables**, sin marca alguna
+en el papel: el concepto 17 (la cifra del escrito dice $348.000 y lo objetado es
+$261.000), el 19 (cita inventada, severidad ALTA, confianza 37 %) y el 22 (se
+apoya en el art. 87 del Decreto 2423 —el de servicios SIN tarifa— teniendo
+tarifa pactada). Son **$926.800** de los $1.531.368 que el PDF sí trae.
+
+**3. La numeración sale rota:** «concepto 22/21», «concepto 17/21».
+
+**Radicable hoy de esa factura: $604.568.** Lo demás necesita mano. Los dos
+primeros defectos quedan anotados para arreglar: que la portada diga la verdad
+cuando falte un concepto, y que los marcados «no listo» salgan señalados.
+
+### El Excel que se radica llevaba la misma fuga, y el correo interno NO (21-09)
+
+Tapada la del PDF, se revisó el otro documento que sale del hospital. Tenía el
+mismo hueco: la columna **RESPUESTA ESE HUS** del Excel radicable —el que se
+sube a los portales— vuelca el dictamen guardado, y ahí van los recuadros de
+trabajo. En la celda que abre el auditor de la entidad se leía «conceptos sin
+responder», «concesión tácita», «la glosa es INJUSTIFICADA» y el nombre de
+nuestro Excel de tarifas.
+
+**Y una corrección de lo que se dijo ayer.** Se había anotado que la fuga estaba
+también en el Excel de recepción. **No lo es.** Ese archivo va **por correo a
+los gestores del HUS**, no a la entidad: ahí los avisos son justamente lo que el
+gestor tiene que leer antes de radicar. Quitárselos sería dejarlo sin la
+advertencia que le evita regalar una glosa.
+
+La regla, para que quede escrita: **un documento que sale del hospital se
+limpia; uno que se queda adentro, no.** Hay una prueba que lo custodia: si
+alguien le mete el filtro al Excel de recepción, la prueba lo avisa, para que
+sea una decisión y no un descuido.
+
+**25 pruebas**, por las dos puertas de la celda (el dictamen de la glosa y el
+del concepto) y con la comprobación de que un dictamen sin recuadros sale
+exactamente igual que antes.
+
+### Volvieron cuatro pruebas que estaban apagadas de más (21-09)
+
+Las ocho pruebas de las 131 actas se saltaban todas por falta del archivo
+perdido. Al mirarlas de cerca, **sólo cuatro lo necesitan**: las que custodian
+la evidencia. Las otras cuatro comprueban que el **escrito del motor** use la
+fórmula con la que la entidad levanta —la tarifa con su valor, la fecha de
+prestación, el Decreto 2423 de 1996 y la resolución que fija la tarifa— y no
+leen el archivo para nada. Ya corren siempre.
+
+**Sobre recuperar el dato: no se va a reconstruir desde las pruebas.** Se podría
+—los números están escritos en el encabezado del propio archivo— pero quedarían
+unas pruebas que se comprueban contra sí mismas, que no protegen nada, y un
+archivo en `data/` que el día de mañana alguien tomaría por evidencia real. Como
+nadie más lee ese archivo —sólo esas cuatro pruebas—, reconstruirlo no daría
+ninguna ventaja y sí un riesgo. **Se espera a las actas**, y mientras tanto el
+salto dice con todas las letras qué falta y qué hay que hacer.
+
+### El PDF que se radica llevaba impresos nuestros avisos internos (21-09)
+
+Se midió la cobertura de pruebas de todo el proyecto para decidir por dónde
+reforzar. Al mirar el **PDF radicable** —el único papel que la entidad lee de
+verdad— apareció esto, y no es un hueco de pruebas: es plata.
+
+El motor le pone al dictamen unos recuadros de colores con avisos **para quien
+lo revisa**. Viven dentro del campo del dictamen, y el PDF imprime ese campo tal
+cual. O sea que la entidad recibía, con la firma del hospital encima:
+
+> ⚠️ **Conceptos de la glosa SIN responder** (la EPS los daría por aceptados)
+> ⚠️ **Cláusulas del contrato SIN responder** (el silencio equivale a
+> concesión tácita — refiná con IA antes de radicar)
+> ⚠️ **Defensa clínica débil**
+> 📋 **Tarifa pactada encontrada en el contrato** · Defender 100%
+> 💡 **Recomendación:** … La glosa es INJUSTIFICADA
+> Fuente: PROPUESTA ECONOMICA CONTRATO 440-DIGSA-DMBUG-2025.XLSX
+
+**Son tres daños distintos y los tres graves:**
+
+1. Le entrega al pagador nuestra deliberación interna, y hasta el nombre del
+   Excel de tarifas del hospital.
+2. **Le confiesa por escrito** que hay conceptos sin contestar y concesión
+   tácita. Es el argumento exacto con el que ratifica.
+3. Firma como hospital el consejo de un programa —«la glosa es
+   INJUSTIFICADA»—, que no es lenguaje de un escrito jurídico.
+
+De paso iba el aviso que se puso el 17-09 para el auditor: «el facturado no se
+leyó de la factura». Dicho a la entidad, es regalarle que no miramos la factura.
+
+**Por qué nadie lo había visto.** El exportador a DGH ya los quitaba desde hace
+meses; el PDF no. Y las 22 pruebas que ya existían del PDF comprobaban que el
+documento saliera **bien armado** —encabezado, tabla, firma—, no **qué se
+colaba adentro**. Nadie había abierto el PDF generado a leerle el texto.
+
+**Lo que se arregló.** Los recuadros se quitan del papel y siguen saliendo en
+pantalla, que es donde sirven. El recorte cuenta la anidación de las etiquetas
+en vez de cortar por caracteres —la lección del 17-09, cuando un corte a ciegas
+partió una frase y salió «REQUERIDO.OS MEDICU…»—, y si el HTML viene roto no se
+adivina dónde termina el recuadro: se deja como está antes que borrar el
+escrito.
+
+**27 pruebas**, que abren el PDF generado y le leen el texto. Una de ellas cazó
+un defecto de mi propio limpiador: un aviso anidado dentro del dictamen hacía
+que se borrara el dictamen entero. Se corrigió antes de entregar.
+
+**Queda igual en el Excel radicable** —el que se sube a los portales— y en el
+Excel de recepción: se comprobó que tienen la misma fuga. Es el mismo arreglo,
+pero son otros dos documentos con sus propias pruebas; se hace aparte.
+
+### La batería no corría en un equipo nuevo, y una evidencia se perdió (21-09)
+
+Al ir a medir la cobertura, el proyecto no arrancó. **Cero pruebas.** Una sola
+leía un archivo al cargarse, ese archivo no estaba, y pytest abortaba la
+recolección completa: las otras 13.729 ni se intentaban.
+
+El archivo era `data/lo_que_levanta_la_entidad.json`: el análisis de las **131
+actas de conciliación, 9.748 renglones, $25.763.120.808 glosados y
+$8.426.048.201 levantados** que entregó Yesid el 16-09. Es lo que le enseñó al
+motor que las glosas de tarifas se ganan el 51,1 % de las veces y con qué frase
+exacta levanta la entidad.
+
+**No estaba porque nunca entró al repositorio.** La carpeta `data/*` está
+ignorada y hay cuatro catálogos con permiso expreso para viajar; a este nunca se
+le dio. Vivió sólo en la máquina donde se generó, y al rehacerse esa máquina se
+fue. El encabezado del propio archivo de pruebas decía que lo guardaba «para que
+la lección no se pierda en un chat como se perdió las veces anteriores».
+
+Se arregló la mitad que se puede: el permiso del `.gitignore` ya está puesto, y
+la falta del archivo ya no tumba la batería —esas ocho pruebas se saltan
+diciendo por qué y las otras 13.729 corren—. **La otra mitad, el dato, necesita
+las actas otra vez**: reconstruirlo desde lo que afirman esas mismas pruebas
+sería inventarlo.
+
+**El mapa de cobertura, ya medido:** 79 % del proyecto. Las pantallas al 74,9 %
+y el motor al 82,9 %. Y una advertencia sobre ese número: el botón peor
+cubierto del proyecto —`routers/dictamen_pdf.py`, 15 %— está así porque es
+**código muerto**: nadie lo llama. Poca cobertura puede querer decir «sin
+probar» o «sin usar», y son conclusiones opuestas.
+
 ### El escrito salió con media palabra pegada a un punto (17-09, cierre)
 
 Factura **HUS0000548808**, concepto 2. La argumentación decía:

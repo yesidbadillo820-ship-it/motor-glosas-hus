@@ -35,19 +35,53 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from app.services.tarifas_oficiales import frase_de_la_tarifa_institucional
 
-DATOS = json.loads(
-    (Path(__file__).resolve().parents[2] / "data" / "lo_que_levanta_la_entidad.json").read_text(
-        encoding="utf-8"
-    )
+# ── LA EVIDENCIA NO VIAJÓ CON EL CÓDIGO (21-09-2026) ────────────────────────
+#
+# Este archivo decía, arriba, que guardaba la lección de las 131 actas «para
+# que no se pierda en un chat como se perdió las veces anteriores». Se perdió
+# igual, y por un renglon del .gitignore: `data/*` está ignorado, y a este
+# archivo nunca se le puso la excepción `!data/...` que sí tienen los otros
+# cuatro catálogos. O sea que nunca entró al repositorio: vivió sólo en la
+# máquina donde se generó el 16-09, y cuando esa máquina se rehizo, se fue.
+#
+# Y de paso tumbaba TODO. La lectura estaba al importar el módulo, así que en
+# un clon limpio pytest ni siquiera terminaba de recoger: «Interrupted: 1 error
+# during collection», y las otras 13.729 pruebas no corrían. Un proyecto donde
+# nadie puede correr una prueba en un equipo nuevo no tiene pruebas.
+#
+# Acá sólo se arregla lo segundo: si el archivo no está, estas ocho se saltan
+# con el motivo escrito y el resto de la batería corre. Lo primero —recuperar
+# el dato— necesita las actas del auditor: reconstruirlo desde lo que afirman
+# estas mismas pruebas sería inventarlo, y además dejaría unas pruebas que se
+# comprueban contra sí mismas. La excepción del .gitignore ya quedó puesta,
+# para que el día que vuelva el archivo viaje con el código.
+_RUTA_EVIDENCIA = Path(__file__).resolve().parents[2] / "data" / "lo_que_levanta_la_entidad.json"
+
+# 21-09-2026, segunda vuelta. El salto era de TODO el archivo, y se llevaba
+# por delante cuatro pruebas que no leen el JSON para nada: las que comprueban
+# que el ESCRITO del motor use la fórmula con la que la entidad levanta. Esas
+# valen igual sin la evidencia y ahora corren siempre. Sólo esperan el archivo
+# las cuatro que lo custodian.
+_HAY_EVIDENCIA = _RUTA_EVIDENCIA.exists()
+_FALTA_LA_EVIDENCIA = (
+    f"Falta {_RUTA_EVIDENCIA.name}: la evidencia de las 131 actas de conciliación no "
+    "está en el repositorio. Hay que volver a generarla desde las actas del auditor "
+    "y versionarla —la excepción del .gitignore ya está puesta—."
 )
+DATOS = json.loads(_RUTA_EVIDENCIA.read_text(encoding="utf-8")) if _HAY_EVIDENCIA else {}
 # 876802H — MAMOGRAFÍA BILATERAL, $119.500 en el manual propio del HUS.
 CON_TARIFA = "TA2901 MAYOR VALOR COBRADO (876802H-MAMOGRAFIA BILATERAL)$20300"
 
 
+@pytest.mark.skipif(not _HAY_EVIDENCIA, reason=_FALTA_LA_EVIDENCIA)
 class TestLaEvidenciaEstaGuardada:
-    """Se perdió dos veces por vivir sólo en un chat. Ahora está en el repo."""
+    """Se perdió dos veces por vivir sólo en un chat. Y una tercera por un
+    renglón del .gitignore: `data/*` está ignorado y a este archivo nunca se le
+    puso la excepción, así que nunca viajó con el código."""
 
     def test_trae_las_familias_con_su_porcentaje_real(self):
         fam = DATOS["por_familia"]

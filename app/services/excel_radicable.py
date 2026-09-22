@@ -55,7 +55,7 @@ from app.services.contexto_contractual_enriquecido import _regimen_especial_text
 from app.services.dictamen_secciones import extraer_seccion_por_codigo
 from app.services.glosa_ia_prompts import get_contrato
 from app.services.recepcion_excel_response import _truncar_para_celda
-from app.utils.html_a_texto import dictamen_a_texto_plano
+from app.utils.html_a_texto import dictamen_a_texto_plano, quitar_cuadros_de_trabajo
 
 # ─── Paleta y estilos (calcados del archivo de referencia del dueño) ─────────
 _VERDE_HUS = "FF1B5E3F"  # fill títulos/header
@@ -222,6 +222,24 @@ def _color_decision(decision: str) -> str:
     return _GRIS_PENDIENTE
 
 
+# ── Lo que va en la celda que LEE LA ENTIDAD (21-09-2026) ──────────────────
+#
+# Mismo defecto que se corrigió en el PDF radicable y por la misma razón: el
+# dictamen guardado trae antepuestos los recuadros de trabajo del motor
+# —«conceptos sin responder», «cláusulas sin responder», «defensa clínica
+# débil», el cruce de la tarifa con el nombre de nuestro Excel interno—, y esta
+# hoja es «el archivo que se radica ante la entidad pagadora». Volcarlos ahí le
+# entrega al pagador nuestra deliberación y, en dos de ellos, una confesión.
+#
+# Ojo con no pasarse de largo: el Excel-respuesta de recepción
+# (recepcion_excel_response.py) NO lleva este filtro a propósito. Ese va por
+# correo a los gestores del hospital, y ahí los avisos son justamente lo que
+# tienen que leer antes de radicar.
+def _texto_para_la_entidad(html: str) -> str:
+    """HTML del dictamen → texto de celda, sin los recuadros internos."""
+    return _truncar_para_celda(dictamen_a_texto_plano(quitar_cuadros_de_trabajo(html or "")))
+
+
 def _respuesta_fila(
     glosa: GlosaRecord,
     concepto: ConceptoGlosaRecord | None,
@@ -240,7 +258,7 @@ def _respuesta_fila(
     fila recibe SOLO su sección — el flujo de análisis no se toca.
     """
     if concepto is not None and (concepto.dictamen_html or "").strip():
-        return _truncar_para_celda(dictamen_a_texto_plano(concepto.dictamen_html))
+        return _texto_para_la_entidad(concepto.dictamen_html)
     if (glosa.dictamen or "").strip():
         if concepto is not None and multi_concepto:
             cod_glosa = (glosa.codigo_glosa or "").strip().upper()
@@ -253,7 +271,7 @@ def _respuesta_fila(
                 codigo_principal=cod_glosa or None,
             )
             if seccion:
-                return _truncar_para_celda(dictamen_a_texto_plano(seccion))
+                return _texto_para_la_entidad(seccion)
             if cod_concepto and cod_glosa and cod_concepto != cod_glosa:
                 # El dictamen no trae sección para este código (la glosa se
                 # analizó como un todo): nota corta y profesional en vez de
@@ -266,7 +284,7 @@ def _respuesta_fila(
         # Glosa de un solo concepto (o concepto = código principal sin
         # sección divisible): status quo — dictamen completo, que incluye
         # la cabecera del documento.
-        return _truncar_para_celda(dictamen_a_texto_plano(glosa.dictamen))
+        return _texto_para_la_entidad(glosa.dictamen)
     return f"PENDIENTE DE ANÁLISIS — {(glosa.estado or 'SIN ESTADO').upper()}"
 
 
