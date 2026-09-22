@@ -144,9 +144,26 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 15 | El Flujo Dislocado | Simo Häyhä | ⏳ pendiente |
+| 15 | El Flujo Dislocado | Simo Häyhä | ✅ |
 
-## Arcos 11-12
+> Arco 10 completo (1/1 capítulos). Odín, tras observar la guerra entera
+> sin intervenir, ataca personalmente a Simo Häyhä —su único punto ciego
+> real— antes de que se convierta en la excepción exacta a su propia
+> profecía. Muere confesando que ya había visto este momento y decidió
+> enfrentarlo de todas formas: primera pista fuerte de la Hipótesis B
+> (ver el futuro no garantiza poder, ni querer, evitarlo). Se rompe la
+> Llave 8 (El Flujo Dislocado): el tiempo deja de ser lineal en varias
+> regiones. Cliffhanger: un civil afectado por el flujo temporal
+> pronuncia, antes de morir, la palabra "Aitíon" — posible fragmento del
+> verdadero nombre de Apeiron.
 
-Pendientes — se escriben en orden, uno a la vez, para no adelantar
-revelaciones ni perder consistencia con lo ya escrito.
+## Arco 11 — El Velo Roto
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 16 | El Velo Roto | Espartaco | ⏳ pendiente |
+| 17 | Último Aliento | Nakano Takeko | ⏳ pendiente |
+
+## Arco 12
+
+Pendiente — se escribe al final, cierre de toda esta fase de la saga.

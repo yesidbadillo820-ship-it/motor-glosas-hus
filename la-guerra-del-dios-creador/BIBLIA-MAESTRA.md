@@ -303,15 +303,27 @@ regenerarlo desde cero.
 
 - **Guion capítulo a capítulo, en progreso** (`capitulos/`, ver
   `capitulos/INDICE.md`): formato de guion de manga (página/panel/
-  diálogo). Arco 1, capítulos 1 y 2 escritos (protagonista central
-  confirmado: Alejandro Magno).
+  diálogo). Arcos 1-10 completos (capítulos 1-15). Protagonista central
+  confirmado: Alejandro Magno. Nueve Generales Divinos vinculados a
+  Llave ya caídos en el guion (Quetzalcóatl, Perún, Loki, Ogún, Amaterasu,
+  Anubis, Susanoo, Odín — más Sekhmet, sin Llave, en el Arco 2); falta
+  solo Hades (Arco 11) y Zeus (Arco 12, cierre). Leónidas I ya cayó
+  (Arco 7); falta la caída de Nakano Takeko (Arco 11).
+- **Detalle emergente del guion, no confirmado como canon todavía:** en
+  el Capítulo 15 aparece, por primera vez, una palabra pronunciada por un
+  civil afectado por el Flujo Dislocado: *"Aitíon"*. Es una pista textual
+  sembrada a propósito, pensada como posible fragmento del verdadero
+  nombre de Apeiron (a reutilizar y expandir en los Arcos 11-12, sin
+  confirmar su significado hasta el tramo final). Cualquier continuación
+  debe mantener esta palabra consistente si el hilo se retoma.
 
 **Todavía por desarrollar:**
 - Historia verdadera de Apeiron (cuál de las 4 hipótesis, si alguna,
   resulta cierta) y el final de la obra — deliberadamente no desarrollado
   todavía, reservado para el tramo final según la regla del proyecto.
-- El resto del guion capítulo a capítulo (Arco 1 continúa desde el
-  capítulo 3; Arcos 2-12 completos).
+- El resto del guion capítulo a capítulo (Arco 11 en adelante: Espartaco
+  vs. Hades, la caída definitiva de Nakano Takeko, y el Arco 12 final
+  contra Zeus con el despertar de Apeiron).
 
 ## 17) Próximo bloque recomendado (orden sugerido por el autor)
 
