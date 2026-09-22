@@ -182,19 +182,37 @@
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
 | 18 | El Asalto al Olimpo | Alejandro Magno | ✅ |
-| 19 | El Instante Cero | Alejandro Magno | ⏳ pendiente |
+| 19 | El Instante Cero | Alejandro Magno | ✅ |
 
-> Capítulo 18: los 19 comandantes humanos sobrevivientes, unidos por
-> primera vez desde el Cisma, asaltan el Olimpo Suspendido. Los nueve
-> Generales Divinos restantes y los Doce Hermanos, cada uno por su
-> propia razón, deciden no intervenir: Zeus pelea completamente solo.
-> Espartaco resulta inmune a su Decreto de Sumisión (rechaza toda
-> autoridad por principio); cuando Zeus responde con su técnica
-> definitiva (El Olimpo Desciende), Alejandro rompe el límite de su
-> propio Eco por segunda vez en la guerra ("El Segundo que Contiene un
-> Imperio") para coordinar a los 18 restantes sin dar una orden que Zeus
-> pueda someter, y lo mata en el único instante en que su trono queda
-> expuesto. Zeus, undécimo y último General vinculado a una Llave, cae.
+> **Arco 12 completo (2/2 capítulos). SAGA COMPLETA (19 capítulos, 12
+> arcos).** Capítulo 18: los 19 comandantes humanos sobrevivientes,
+> unidos por primera vez desde el Cisma, asaltan el Olimpo Suspendido.
+> Los nueve Generales Divinos restantes y los Doce Hermanos, cada uno
+> por su propia razón, deciden no intervenir: Zeus pelea completamente
+> solo. Espartaco resulta inmune a su Decreto de Sumisión; Alejandro
+> rompe el límite de su propio Eco por segunda vez en la guerra para
+> coordinar a los 18 restantes y mata a Zeus, undécimo y último General
+> vinculado a una Llave. Capítulo 19: se rompe la décima y última Llave
+> (El Instante Cero); las leyes de los Doce Hermanos empiezan a
+> apagarse una por una; Mnemosyne revela, sin confirmar ninguna
+> hipótesis, que algo dentro de Instante Cero permitió o sintió el
+> ritual de resurrección del Capítulo 1 desde el principio; y Apeiron
+> abre los ojos por primera vez en mil millones de años para mirar
+> directamente a Alejandro Magno, como si lo reconociera de un futuro ya
+> vivido. La verdad sobre Apeiron y el destino final de los 18
+> sobrevivientes quedan deliberadamente sin resolver para el tramo
+> siguiente de la historia.
+
+## Balance final de esta fase
+
+- **Generales Divinos caídos (11 de 20):** Sekhmet (sin Llave), Quetzalcóatl,
+  Perún, Loki, Ogún, Amaterasu, Anubis, Susanoo, Odín, Hades, Zeus.
+- **Generales Divinos sobrevivientes (9 de 20):** Erlang Shen, Ishtar,
+  Tūmatauenga, Indra, Huitzilopochtli, Morrígan, Shiva, Viracocha, Lugh.
+- **Comandantes humanos caídos (2 de 20):** Leónidas I (Arco 7), Nakano
+  Takeko (Arco 11).
+- **Comandantes humanos sobrevivientes (18 de 20).**
+- **Llaves rotas: 10 de 10.**
 
 > Cierre final de esta fase de la saga, en dos capítulos: el asalto
 > conjunto de los 19 comandantes humanos sobrevivientes contra el Olimpo

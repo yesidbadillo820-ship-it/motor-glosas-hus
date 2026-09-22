@@ -301,29 +301,38 @@ regenerarlo desde cero.
   Arco 12 sin resolverse — la verdad queda reservada para después de este
   bloque, tal como exige la regla del proyecto.
 
-- **Guion capítulo a capítulo, en progreso** (`capitulos/`, ver
+- **Guion capítulo a capítulo, COMPLETO** (`capitulos/`, ver
   `capitulos/INDICE.md`): formato de guion de manga (página/panel/
-  diálogo). Arcos 1-10 completos (capítulos 1-15). Protagonista central
-  confirmado: Alejandro Magno. Nueve Generales Divinos vinculados a
-  Llave ya caídos en el guion (Quetzalcóatl, Perún, Loki, Ogún, Amaterasu,
-  Anubis, Susanoo, Odín — más Sekhmet, sin Llave, en el Arco 2); falta
-  solo Hades (Arco 11) y Zeus (Arco 12, cierre). Leónidas I ya cayó
-  (Arco 7); falta la caída de Nakano Takeko (Arco 11).
+  diálogo). Los 12 arcos y 19 capítulos están escritos, de principio a
+  fin — desde el ritual de resurrección (Capítulo 1) hasta el despertar
+  de Apeiron (Capítulo 19). Protagonista central confirmado: Alejandro
+  Magno. Balance final: 11 de 20 Generales Divinos caídos (Sekhmet sin
+  Llave, más los 10 vinculados a las 10 Llaves, todas rotas), 9
+  sobrevivientes (Erlang Shen, Ishtar, Tūmatauenga, Indra, Huitzilopochtli,
+  Morrígan, Shiva, Viracocha, Lugh); 2 de 20 comandantes humanos caídos
+  (Leónidas I en el Arco 7, Nakano Takeko en el Arco 11), 18
+  sobrevivientes.
 - **Detalle emergente del guion, no confirmado como canon todavía:** en
   el Capítulo 15 aparece, por primera vez, una palabra pronunciada por un
-  civil afectado por el Flujo Dislocado: *"Aitíon"*. Es una pista textual
-  sembrada a propósito, pensada como posible fragmento del verdadero
-  nombre de Apeiron (a reutilizar y expandir en los Arcos 11-12, sin
-  confirmar su significado hasta el tramo final). Cualquier continuación
-  debe mantener esta palabra consistente si el hilo se retoma.
+  civil afectado por el Flujo Dislocado: *"Aitíon"*. En el Capítulo 19,
+  Mnemosyne revela —sin confirmar ninguna de las 4 hipótesis— que algo
+  dentro de Instante Cero permitió o sintió el ritual de resurrección del
+  Capítulo 1 desde el principio, y que alguien más (no ella) alteró un
+  recuerdo relacionado con ese momento hace mucho tiempo. El capítulo
+  cierra con Apeiron abriendo los ojos y mirando directamente a Alejandro
+  Magno, como si lo reconociera de un futuro ya vivido. Ninguna hipótesis
+  queda confirmada. Cualquier continuación de la saga (una posible
+  "segunda fase") debe partir de este punto exacto y mantener consistente
+  la palabra "Aitíon" y la revelación parcial de Mnemosyne.
 
-**Todavía por desarrollar:**
+**Todavía por desarrollar (deliberadamente, fuera de este bloque):**
 - Historia verdadera de Apeiron (cuál de las 4 hipótesis, si alguna,
-  resulta cierta) y el final de la obra — deliberadamente no desarrollado
-  todavía, reservado para el tramo final según la regla del proyecto.
-- El resto del guion capítulo a capítulo (Arco 11 en adelante: Espartaco
-  vs. Hades, la caída definitiva de Nakano Takeko, y el Arco 12 final
-  contra Zeus con el despertar de Apeiron).
+  resulta cierta) y el final real de la obra — reservado para una
+  eventual segunda fase de la saga, si el autor decide continuarla.
+- Todo lo que ocurre después de que Apeiron despierta: su primer acto
+  real, la reacción de los 18 comandantes sobrevivientes, el destino de
+  los Doce Hermanos tras el colapso ontológico, y si alguna de las
+  hipótesis A-F termina confirmándose.
 
 ## 17) Próximo bloque recomendado (orden sugerido por el autor)
 
