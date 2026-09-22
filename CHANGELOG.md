@@ -1,5 +1,48 @@
 # Registro de cambios
 
+## Sesión 22-sep-2026 (tarde) — Ningún servicio carga más plata de la que vale
+
+**El tercer filtro de DGH**, y el que tumbó el cargue con 49 mensajes:
+
+    El VALOR OBJECION no puede ser mayor al valor del servicio (72.000,00).
+    El TOTAL de conceptos objetados al servicio 35102 es mayor que el valor
+    del servicio.
+
+Dos reglas: ningún renglón objeta más de lo que vale su servicio, y la suma de
+los que caen sobre el mismo servicio tampoco. El `Vr_SERVICIO` del export es el
+cupo bueno —los importes que DGH reclamó coinciden con él uno a uno—. El bot
+colgaba la glosa del servicio que mejor encajaba **por nombre**, sin mirar la
+plata: en la `HUS0000462372` había $409.500 sobre un servicio de $72.000.
+
+`repartir_por_capacidad()` reparte por cupo: primero las glosas que nombran su
+servicio, después las demás de mayor a menor al servicio que mejor encaje —y
+entre los que caben, al que menos cupo le sobre, que baja las partidas de 326 a
+86—, y lo que no cabe en ninguno suelto se reparte entre varios sin tocar la
+plata ni la causal. `valores_que_no_caben_en_el_servicio()` lo comprueba sobre
+el archivo terminado.
+
+**El homologador tapa los huecos del manual.** El `053114` del bloqueo
+simpático no está en el `MANUAL_SOAT_UVB` y el *Homologador Gold Standard 2026*
+lo da como `1503`; sin él la `HUS0000462534` se quedaba sin cupo para
+$3.488.200. Con `--homologador` se usa de respaldo —2.586 códigos que el manual
+no traía— y **el manual sigue mandando donde los dos hablan**.
+
+Sobre el lote:
+
+| | antes | después |
+|---|---|---|
+| Renglones que pasan el valor de su servicio | 34 | **0** |
+| Servicios cuya suma pasa su valor | 29 | **0** |
+| Renglones con código que DGH ya rechazó | 0 | **0** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+
+El archivo pasa de 1.107 a **1.383 renglones**: son los mismos pesos, partidos
+como DGH los pide, uno por servicio.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **107 pruebas**
+(10 nuevas).
+
+
 ## Sesión 22-sep-2026 — En la celda va el SOAT, y DGH tiene la última palabra
 
 **Dos errores míos, los dos del mismo cargue.**

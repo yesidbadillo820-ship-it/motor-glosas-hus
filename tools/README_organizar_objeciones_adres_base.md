@@ -25,6 +25,7 @@ codificado.
 | `--dgh` | `SERVICIOS_FACTURADOS_DGH.xlsx` (hoja `DGDATATABLE`) | Los servicios que DGH tiene facturados en cada factura. **Sin esto no se puede llenar `SLNSERPRO`** |
 | `--manual-soat` | `MANUAL_SOAT_UVB.xlsx` | Traduce el código del hospital al del tarifario SOAT (`SERVICIO IPS` ↔ `CODIGO_SOAT`) |
 | `--valor-glosado` | `VALOR_GLOSADO_ADRES_POR_FACTURA.xlsx` | Cuánto debe sumar cada factura. **Sin esto el archivo no cuadra con lo que reporta el ADRES** |
+| `--homologador` | `01. Homologador Gold Standard CUPS a SOAT 2026.xlsx` | Respaldo del manual: **sólo tapa los códigos que el manual no trae** (2.586). Donde los dos hablan, manda el manual |
 | `--errores` | Los archivos de errores que ya devolvió DGH | La memoria: lo que aceptó y lo que rechazó. **Páselos todos, siempre** |
 | `--saldos` | `SALDOS_ADRES_DGH.xlsx` | Opcional. Para avisar si el ADRES objeta más de lo que la factura tiene de saldo |
 | `--salida` | Carpeta destino | Ahí quedan los dos archivos |
@@ -124,6 +125,42 @@ auditor lo confirme antes de subir.
 
 ---
 
+## 3.quinquies) Ningún servicio carga más plata de la que vale
+
+**La tercera cosa que DGH comprueba**, y la que tumbó el cargue del
+**22-09-2026** con 49 mensajes:
+
+    El VALOR OBJECION no puede ser mayor al valor del servicio (72.000,00).
+    El TOTAL de conceptos objetados al servicio 35102 es mayor que el valor
+    del servicio.
+
+Son **dos reglas**: ningún renglón objeta más de lo que vale su servicio, y la
+suma de los renglones que caen sobre el mismo servicio tampoco. El export del
+DGH trae ese valor —`Vr_SERVICIO`— y los importes que DGH reclamó coinciden con
+él uno a uno, así que es el cupo bueno. Antes el bot colgaba la glosa del
+servicio que mejor encajaba **por nombre**, sin mirar si la plata cabía: en la
+`HUS0000462372` había $409.500 colgados de un servicio de $72.000.
+
+`repartir_por_capacidad()` reparte por cupo, factura por factura:
+
+1. **Primero las glosas que nombran su servicio.** Si el cupo alcanza, ahí se
+   quedan: ésa es la verdad del ADRES y no se mueve.
+2. **Después las demás, de mayor a menor**, al servicio con cupo que mejor
+   encaje — y entre los que caben, **al que menos cupo le sobre**, para que los
+   renglones grandes queden libres para las glosas grandes (con «el de más
+   cupo» había que partir 326 renglones; así, 86).
+3. **Lo que no cabe en ningún servicio suelto se reparte entre varios.** Les
+   pasa a las causales de la reclamación entera, que son por el total de la
+   cuenta. **La plata y la causal no cambian**: los pedazos suman exactamente
+   lo mismo, y todos quedan marcados en `REVISAR`.
+
+Antes de repartir vale la pena mirar que la plata quepa: en el lote del 22-09,
+las 37 facturas objetaban $261,8 millones contra $274,2 facturados, así que
+cabía. Si no cupiera, el ADRES estaría objetando más de lo que el hospital
+facturó y eso es para reclamárselo, no para acomodarlo.
+
+---
+
 ## 3.quater) El veredicto de DGH: lo único que sabe qué tiene cada cuenta
 
 **La regla de 3.ter estaba mal, y el segundo archivo de errores lo demostró.**
@@ -163,11 +200,16 @@ vuelve a perder.
     --errores "D:\ADRES\ERRORES_18-09.xlsx" "D:\ADRES\ERRORES_21-09.xlsx" ^
 ```
 
-> **Ojo, el manual manda sobre el homologador.** Donde el `MANUAL_SOAT_UVB` y
-> el *Homologador Gold Standard CUPS→SOAT 2026* dicen cosas distintas —el
-> `814505` es `18235` para el manual y `13725` para el homologador—, vale el
-> manual: de los 124 códigos rechazados, la traducción del manual acierta 30
-> veces y la del homologador ninguna. Lo confirmó el área el 22-09-2026.
+> **Ojo, el manual manda sobre el homologador — pero el homologador tapa sus
+> huecos.** Donde los dos dicen cosas distintas —el `814505` es `18235` para el
+> `MANUAL_SOAT_UVB` y `13725` para el *Homologador Gold Standard CUPS→SOAT
+> 2026*—, vale el manual: de los 124 códigos rechazados, su traducción acierta
+> 30 veces y la del homologador ninguna. Lo confirmó el área el 22-09-2026.
+>
+> Pero el manual tiene huecos, y ahí el homologador sí manda: el `053114` del
+> bloqueo simpático **no está en el manual**, y sin su `1503` la
+> `HUS0000462534` se quedaba sin cupo para $3.488.200. Son 2.586 códigos que
+> el manual no traía. Por eso se pasan los dos archivos.
 
 ---
 
@@ -280,6 +322,8 @@ py tools\organizar_objeciones_adres_base.py ^
     --base          "D:\ADRES\BASE_PARA_GLOSAS_CODIFICADA.xlsx" ^
     --dgh           "D:\ADRES\SERVICIOS_FACTURADOS_DGH.xlsx" ^
     --manual-soat   "D:\ADRES\MANUAL_SOAT_UVB.xlsx" ^
+    --homologador   "D:\ADRES\HOMOLOGADOR_CUPS_SOAT_2026.xlsx" ^
+    --errores       "D:\ADRES\ERRORES_18-09.xlsx" "D:\ADRES\ERRORES_21-09.xlsx" ^
     --valor-glosado "D:\ADRES\VALOR_GLOSADO_ADRES_POR_FACTURA.xlsx" ^
     --saldos        "D:\ADRES\SALDOS_ADRES_DGH.xlsx" ^
     --salida        "D:\ADRES\OBJECIONES"
