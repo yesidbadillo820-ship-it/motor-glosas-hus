@@ -1197,6 +1197,64 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 22-09-2026 (noche) — El archivo se arma al revés: desde los servicios que DGH ya tiene glosados
+
+Yesid lo dijo claro: **«me cuadran los valores pero no los servicios, y
+necesito que me cuadren los servicios porque ésta es una glosa total de la
+factura»**. Tenía razón, y el problema era de raíz: **el bot venía armando el
+archivo al revés**.
+
+Se partía de la glosa del ADRES y se le buscaba un servicio donde colgarla.
+Debe ser al contrario: **DGH lleva la cuenta por cobrar servicio por servicio**,
+y la objeción se le pone a cada servicio que él ya tiene glosado, por el valor
+que ese servicio vale.
+
+**La prueba, con su propia factura `HUS0000462678`:**
+
+| | |
+|---|---|
+| Renglones que DGH tiene glosados | **88** por **$16.024.268** |
+| Lo que el ADRES reporta glosado | **$16.024.171** — $97 de diferencia |
+| Glosas que traía el detalle del ADRES | **111** por **$18.933.217** |
+
+**No sobra plata: sobran causales.** El mismo servicio viene glosado por varias
+—el hemocultivo `19514` seis veces en el ADRES y DGH lo tiene tres— y sumarlas
+todas es objetar la misma plata dos y tres veces. De ahí salían los $2,9
+millones de más y los mensajes de «el VALOR OBJECION no puede ser mayor al
+valor del servicio».
+
+Y el reparto por cupo que se había hecho en la tarde, en vez de arreglarlo,
+**desordenaba los servicios**: movía la glosa del collar cervical a otro
+renglón para que la plata cupiera. Por eso cuadraban los valores y no los
+servicios.
+
+**Cómo quedó.** A cada renglón del DGH se le busca su glosa: primero por código
+—el manual traduce el `873122` del export al `21101` que DGH muestra—, luego
+por nombre para los dispositivos, y por valor de último. Cada glosa se usa una
+sola vez. El renglón que ninguna glosa nombra no se objeta, porque el ADRES no
+lo glosó. Y si así no se llega a lo que el ADRES reporta, un segundo paso sigue
+objetando servicios de mayor a menor con las glosas que sobraron, marcado en
+REVISAR.
+
+**El archivo entregado:**
+
+| | antes | ahora |
+|---|---|---|
+| Servicios que no están en el DGH de su factura | 0 | **0** |
+| Renglones que pasan el valor de su servicio | 0 | **0** |
+| Servicios cuya suma pasa su valor | 0 | **0** |
+| Con código que DGH ya rechazó | 0 | **0** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+| Renglones | 1.383, con 86 partidos | **1.243**, uno por servicio |
+
+La `HUS0000462678` queda con sus **88 renglones exactos por $16.024.171**, los
+mismos que muestra la pantalla de glosas de DGH.
+
+**Lo que falta para que sea exacto:** la columna `IDRIPS` sigue vacía. Es el
+`Id RIPS` de esa pantalla de DGH —`44593`, `44958` y `45323` para los tres
+hemocultivos— y es lo que distingue un renglón de otro cuando el mismo
+servicio va varias veces. El export de servicios facturados no lo trae.
+
 ### 22-09-2026 (tarde) — El tercer filtro de DGH: ningún servicio puede cargar más plata de la que vale
 
 Yesid acomodó el archivo, lo grabó en el sistema y salieron **49 mensajes
@@ -17760,6 +17818,19 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### ADRES — lo que falta del lote (22-09, noche)
+- **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
+  RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.
+  Con ella se llena `IDRIPS` y el emparejamiento deja de depender de nombres.
+- **Revisar `HUS0000462372` y `HUS0000462534`**: el ADRES no glosó toda la
+  factura, así que para llegar a lo que reporta hubo que completar con
+  servicios que su detalle no nombra. Están marcados en `REVISAR`.
+- Subir `OBJECIONES_ADRES_22092026.xlsx` completo, con piloto de una factura
+  primero, y **guardar el archivo de errores** que devuelva DGH para pasármelo.
+- **Preguntarle a facturación** por qué las cuentas del ADRES quedan con tan
+  pocos servicios registrados y por qué los honorarios y los derechos de sala
+  no figuran como servicio aparte.
 
 ### ADRES — el lote del 22-09, antes de volverlo a grabar
 - Subir `OBJECIONES_ADRES_22092026.xlsx` **completo, de una sola vez**, con el
