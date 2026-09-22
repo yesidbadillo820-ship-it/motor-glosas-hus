@@ -21,7 +21,15 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 5 | El Desierto no Perdona | Khalid ibn al-Walid | ⏳ pendiente |
+| 5 | El Desierto no Perdona | Khalid ibn al-Walid | ✅ |
+| 6 | El Estrecho del Dragón | Yi Sun-sin | ⏳ pendiente |
+
+> Capítulo 5: muerte de Sekhmet, primer General Divino caído de la
+> guerra. Pendiente para el capítulo 6: la batalla secundaria de Yi
+> Sun-sin contra la Flota de Amaterasu, la revelación de que ninguna
+> Llave se rompió con la muerte de Sekhmet, la desestabilización de la
+> facción de Instinto Primordial en la Cúspide, y el cliffhanger del
+> espía humano que encuentra la primera mención escrita de las Llaves.
 
 ## Arcos 3-12
 
