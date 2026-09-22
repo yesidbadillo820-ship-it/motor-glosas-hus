@@ -92,9 +92,26 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 11 | El Paso y la Forja | Leónidas I | ⏳ pendiente |
+| 11 | El Paso y la Forja | Leónidas I / Pachacútec | ✅ |
 
-## Arcos 8-12
+> Arco 7 completo (1/1 capítulos). Ogún marcha personalmente sobre El
+> Paso — Termópilas Cósmico; Leónidas sostiene la línea horas con "El
+> Paso Caliente" mientras Pachacútec abre un camino oculto bajo tierra
+> (Qhapaq Ñan) hasta la retaguardia de Ogún. Leónidas muere usando su
+> técnica máxima — primer comandante humano de los veinte en caer —
+> justo cuando Pachacútec asesta el golpe final sobre Ogún. Se rompe la
+> Llave 4 (El Hierro Blando): las armas de ambos bandos pierden
+> durabilidad al azar. Cliffhanger: el cuerpo de Leónidas no se
+> descompone y su Eco sigue "defendiendo" el lugar donde cayó.
+
+## Arco 8 — El Sol Oscuro y la Herida Eterna
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 12 | El Sol Oscuro | Juana de Arco | ⏳ pendiente |
+| 13 | La Herida Eterna | Vlad III | ⏳ pendiente |
+
+## Arcos 9-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
