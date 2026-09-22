@@ -48,9 +48,22 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 8 | El Cisma Humano | Juana de Arco | ⏳ pendiente |
+| 8 | El Cisma Humano | Juana de Arco | ✅ |
 
-## Arcos 5-12
+> Arco 4 completo (1/1 capítulos). Sin muertes ni Llaves rotas: la
+> coalición humana se divide de facto en dos bloques operativos (Juana
+> / Espartaco / Leónidas / Nakano frente a Vlad / Gengis Kan / Sargón),
+> Alejandro queda oscilando entre ambos, y Boudica se une al bloque de
+> Vlad por rabia acumulada, no por convicción. Zeus decide no atacar el
+> cisma directamente y dejar que se ensanche solo.
+
+## Arco 5 — La Ira de los Elementos
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 9 | La Ira de los Elementos | Boudica | ⏳ pendiente |
+
+## Arcos 6-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
