@@ -75,9 +75,26 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 10 | La Torre Fragmentada | Catalina de Erauso | ⏳ pendiente |
+| 10 | La Torre Fragmentada | Catalina de Erauso | ✅ |
 
-## Arcos 7-12
+> Arco 6 completo (1/1 capítulos). Loki se infiltra en la Compañía Sin
+> Nombre e intenta hacerse pasar por Catalina ante su propia tropa; ella
+> lo derrota exponiéndose a un riesgo real que él no puede replicar
+> (Confesión bajo la Herida) y lo mata en el único terreno donde el
+> engaño no sirve. Loki confiesa, moribundo, que buscaba algo
+> relacionado con Mnemosyne entre los humanos. Se rompe la Llave 3 (La
+> Torre Fragmentada): el lenguaje deja de ser confiable en Pangea Nova,
+> causando la primera derrota táctica real de la Falange del Horizonte
+> de Alejandro. Cliffhanger: Catalina encuentra, entre las pertenencias
+> de Loki, un fragmento de recuerdo ajeno a todos los que conoce.
+
+## Arco 7 — El Paso y la Forja
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 11 | El Paso y la Forja | Leónidas I | ⏳ pendiente |
+
+## Arcos 8-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
