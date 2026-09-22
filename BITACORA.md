@@ -10,6 +10,59 @@
 
 ---
 
+### «CLÁUSULA X» en un papel que se iba a radicar (22-09)
+
+Factura **HUS0000538275** del Dispensario. Dos de los tres escritos salieron
+con esto:
+
+| Concepto | Lo que decía el papel | Valor |
+|---|---|---|
+| AU0601 | «SE AÑADE LA CLÁUSULA PREVENTIVA: EN LOS TÉRMINOS DE **CLÁUSULA X**» | $804.000 |
+| AU0602 | «EN VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE **DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS**» | $85.000 |
+
+**«CLÁUSULA X» es un espacio sin llenar.** Lo segundo es un pedazo de la causal
+que escribió la propia entidad, pegado a media oración. Son **$889.000** de los
+$1.327.400 de esa factura. El concepto 2 además traía una comilla que se abría y
+nunca se cerraba, y **se contradecía solo**: el argumento decía «contrato vigente
+hasta el 30 de julio de 2026» y el renglón de abajo «vigencia terminada, venció
+2026-07-30».
+
+**Una cosa que iba a acusar y resultó estar bien:** la Cláusula Quinta que el
+concepto 1 cita textualmente **es real** —está cargada en la base y el
+verificador la validó contra el texto del contrato—. No se tocó.
+
+#### La causa, y por qué NO se arregló con otro regex
+
+Las tres frases rotas salen de **la misma red**: la que neutraliza una cita que
+no se puede verificar quitándole las comillas y dejándola como paráfrasis. La
+idea es buena —no se radica una cita inventada, pero no se pierde el contenido
+del argumento— y **se conserva**.
+
+Lo que faltaba es que **nunca miraba QUÉ estaba conservando**. Cuando lo
+entrecomillado era un relleno o un jirón, el resultado no era una paráfrasis: era
+basura visible en un documento legal.
+
+Ahora la red **juzga el contenido**. Si es una proposición —se puede leer como
+una frase— se conserva igual que siempre. Si es relleno («CLÁUSULA X»,
+«ARTÍCULO N», «[ENTIDAD]», menos de seis palabras) **o es un pedazo copiado de
+la glosa**, se borra la oración entera — con el cuidado del 17-09: hasta el
+punto, sin cortar palabras, sin cruzar etiquetas y sin partir los miles.
+
+> **No es una red nueva: es ésta, mirando lo que antes no miraba.** La regla del
+> 21-09 dice que no se agrega una red sin retirar otra. Un regex más habría
+> sido la red 208, y mañana aparece la forma 209.
+
+**21 pruebas.** Y una cazó un error mío: la limpieza de comillas huérfanas sólo
+corría cuando se borraba una oración, no siempre que la red tocaba el texto.
+
+#### Lo que queda pendiente de esa factura
+
+- El concepto 2 dice el servicio en genérico —«PROCEDIMIENTO QUIRÚRGICO, código
+  FMQ0429»— cuando el nombre real es POLICLIOXANONA 3.0. Es el mismo defecto
+  del FMQ5120 del 17-09, que sigue vivo.
+- El concepto 3 (CL0101, $438.400) quedó generándose y no se alcanzó a revisar.
+- **No radicar esos dos conceptos** hasta regenerarlos con este arreglo.
+
 ### FASE 1 (cierre) — El consolidado ya dice lo que NO trae (21-09)
 
 Era el defecto más caro que quedaba. Al regenerar la **HUS0000549506**, el PDF

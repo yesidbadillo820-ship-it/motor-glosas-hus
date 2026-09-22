@@ -7235,7 +7235,95 @@ _PAT_DESCOMILLAR_ATRIBUIDA = re.compile(
 )
 
 
-def _descomillar_citas_falsas(texto: str, issues) -> str:
+# ── ¿Lo entrecomillado ES una cita, o es relleno? (22-09-2026) ────────────
+#
+# Factura HUS0000538275 del Dispensario. Dos de los tres escritos salieron con
+# esto, y los dos iban a radicarse:
+#
+#   concepto 1:  «SE AÑADE LA CLÁUSULA PREVENTIVA: EN LOS TÉRMINOS DE
+#                 CLÁUSULA X.»                              ($804.000)
+#   concepto 2:  «EN VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE
+#                 DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS»
+#                                                            ($85.000)
+#
+# «CLÁUSULA X» es un espacio sin llenar. Lo segundo es un pedazo de la causal
+# que la propia entidad escribió, pegado a media oración.
+#
+# Los dos salen de esta misma red. Su idea era buena y se conserva: una cita
+# que no se puede verificar pierde las comillas y queda como paráfrasis, así no
+# se radica una cita textual inventada PERO no se pierde el contenido del
+# argumento. El problema es que nunca miraba QUÉ estaba conservando. Cuando lo
+# entrecomillado era un relleno o un jirón, el resultado no era una paráfrasis
+# neutra: era basura visible en un documento legal.
+#
+# Ahora se juzga el contenido. Si es una proposición —se puede leer como una
+# frase con sentido— se conserva como antes. Si no lo es, **se borra la oración
+# entera**, con el mismo cuidado del 17-09: hasta el punto, sin cortar palabras
+# y sin cruzar etiquetas.
+#
+# NO es una red nueva: es ésta, mirando lo que antes no miraba. La regla de la
+# casa desde el 21-09 dice que no se agrega una red sin retirar otra.
+_PAT_RELLENO_EN_LA_CITA = re.compile(
+    r"\bCL[ÁA]USULAS?\s+[XN]\b"
+    r"|\bART[ÍI]CULOS?\s+[XN]\b"
+    r"|\bART\.\s*[XN]\b"
+    r"|\[[A-ZÁÉÍÓÚÑ_ ]{3,}\]"
+    r"|\bX{3,}\b"
+    r"|\bN/?A\b",
+    re.IGNORECASE,
+)
+_MINIMO_DE_PALABRAS_DE_UNA_CITA = 6
+
+
+def _es_una_proposicion_citable(contenido: str, texto_glosa: str = "") -> bool:
+    """¿Esto se puede leer como una frase, o es relleno?"""
+    limpio = re.sub(r"<[^>]+>", " ", contenido or "")
+    limpio = re.sub(r"\s+", " ", limpio).strip()
+    if not limpio:
+        return False
+    if _PAT_RELLENO_EN_LA_CITA.search(limpio):
+        return False
+    if len(limpio.split()) < _MINIMO_DE_PALABRAS_DE_UNA_CITA:
+        return False
+    # Un pedazo de la glosa que escribió la entidad no es una cita nuestra: es
+    # la causal copiada. Pegarla a media oración con «en los términos de»
+    # produce el concepto 2 de la 538275.
+    if texto_glosa:
+        _n = lambda t: re.sub(r"[^a-záéíóúñ0-9 ]", "", t.lower())  # noqa: E731
+        cita_n, glosa_n = _n(limpio), _n(texto_glosa)
+        if len(cita_n) >= 25 and cita_n in glosa_n:
+            return False
+    return True
+
+
+_MARCA_DE_ORACION_MUERTA = "\x00CITA-SIN-RESPALDO\x00"
+
+
+def _borrar_las_oraciones_marcadas(texto: str) -> str:
+    """Se lleva la oración entera donde quedó una marca, hasta su punto.
+
+    Mismo cuidado que la red de las cláusulas del 17-09: no cuentan como punto
+    final el de los miles ($1.980.000), el de una abreviatura («ART. 87») ni el
+    que va pegado a otra letra; y no se cruza una etiqueta HTML.
+    """
+    while _MARCA_DE_ORACION_MUERTA in texto:
+        i = texto.index(_MARCA_DE_ORACION_MUERTA)
+        # Hacia atrás: hasta el punto que cierra la oración anterior.
+        ini = 0
+        for m in re.finditer(r"\.(?!\s*\d)(?![^\W\d_])|>", texto[:i]):
+            ini = m.end()
+        # Hacia adelante: hasta el punto que cierra ésta.
+        fin = len(texto)
+        resto = texto[i + len(_MARCA_DE_ORACION_MUERTA) :]
+        m = re.search(r"\.(?!\s*\d)(?![^\W\d_])|(?=<)", resto)
+        if m:
+            fin = i + len(_MARCA_DE_ORACION_MUERTA) + m.end()
+        texto = texto[:ini] + texto[fin:]
+    texto = re.sub(r"\s{2,}", " ", texto)
+    return re.sub(r"\s+([.,;:])", r"\1", texto).strip()
+
+
+def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
     """Quita las comillas de las citas marcadas CITA_LITERAL_FALSA.
 
     Recibe el dictamen y los issues del citation_verifier; para cada
@@ -7302,6 +7390,11 @@ def _descomillar_citas_falsas(texto: str, issues) -> str:
         contenido = m.group(1)
         if _es_falsa(contenido):
             n_reemplazos += 1
+            # 22-09-2026: si lo entrecomillado no es una frase con sentido
+            # —un relleno como «CLÁUSULA X», o un jirón de la propia causal—
+            # no se descomilla: se marca la oración para que se vaya entera.
+            if not _es_una_proposicion_citable(contenido, texto_glosa):
+                return _MARCA_DE_ORACION_MUERTA
             # Ronda 26: si la cita ya arranca con un conector propio
             # ("Conforme a...", "Según...", "De acuerdo..."), anteponer
             # "en los términos de" produce "en los términos de conforme
@@ -7316,6 +7409,8 @@ def _descomillar_citas_falsas(texto: str, issues) -> str:
         contenido = m.group(2)
         if _es_falsa(contenido):
             n_reemplazos += 1
+            if not _es_una_proposicion_citable(contenido, texto_glosa):
+                return _MARCA_DE_ORACION_MUERTA
             # El verbo de atribución (group 1) ya está en el span; el
             # contexto previo se mide desde el inicio del match completo.
             return m.group(1) + _conector_por_contexto(texto, m.start()) + contenido
@@ -7331,10 +7426,20 @@ def _descomillar_citas_falsas(texto: str, issues) -> str:
         # 05-08 en tres dictámenes seguidos (AURORA, COOSALUD y COMPENSAR).
         # El verbo ya dice que es una atribución: sobra el conector.
         resultado = _reparar_atribucion_colgada(resultado)
+    if _MARCA_DE_ORACION_MUERTA in resultado:
+        resultado = _borrar_las_oraciones_marcadas(resultado)
+    # Una comilla que se abre y nunca se cierra delata el recorte igual que un
+    # renglón partido — salió así en el concepto 2 de la 538275. Se limpia
+    # SIEMPRE que la red haya tocado el texto, no sólo cuando borró una
+    # oración: la primera versión de esto sólo miraba el segundo caso.
+    if n_reemplazos and resultado.count("«") != resultado.count("»"):
+        resultado = resultado.replace("«", "").replace("»", "")
+        resultado = re.sub(r"\s{2,}", " ", resultado).strip()
     if n_reemplazos:
         logger.warning(
-            f"[DESCOMILLAR-CITAS] {n_reemplazos} cita(s) literal(es) FALSA(s) "
-            "neutralizadas como paráfrasis sin comillas (red final ronda 2)."
+            f"[DESCOMILLAR-CITAS] {n_reemplazos} cita(s) literal(es) FALSA(s): "
+            "las que eran una frase quedaron como paráfrasis sin comillas; las "
+            "que eran relleno se fueron con su oración."
         )
     return resultado
 
@@ -12848,7 +12953,7 @@ class GlosaService:
             try:
                 if verif_citas and verif_citas.get("issues"):
                     _dictamen_descomillado = _descomillar_citas_falsas(
-                        dictamen, verif_citas["issues"]
+                        dictamen, verif_citas["issues"], texto_glosa=texto_base
                     )
                     if _dictamen_descomillado != dictamen:
                         dictamen = _dictamen_descomillado
