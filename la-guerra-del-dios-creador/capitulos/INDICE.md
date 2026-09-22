@@ -161,8 +161,18 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 16 | El Velo Roto | Espartaco | ⏳ pendiente |
+| 16 | El Velo Roto | Espartaco | ✅ |
 | 17 | Último Aliento | Nakano Takeko | ⏳ pendiente |
+
+> Capítulo 16: Espartaco invade el Inframundo de Hades para liberar las
+> almas de soldados caídos que Hades retenía encadenadas como
+> advertencia. Usa Cadena Rota sobre las propias almas encadenadas
+> (activa resistencia real = condición exacta de su Eco) y mata a Hades
+> cuando su ejército, alimentado por la muerte, se seca al liberarse sus
+> prisioneros. Se rompe la Llave 9 (El Velo Roto): las almas de los
+> caídos permanecen donde murieron. Shiva y Viracocha dudan en voz alta
+> del sentido de seguir la guerra igual. Cliffhanger: en paralelo, Nakano
+> Takeko sostiene una posición imposible en Aizu.
 
 ## Arco 12
 
