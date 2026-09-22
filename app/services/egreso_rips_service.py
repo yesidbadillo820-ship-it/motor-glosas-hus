@@ -24,8 +24,10 @@ import time
 from datetime import UTC, date, datetime, timedelta
 from typing import Iterable, Optional
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from app.core.logging_utils import logger
 from app.models.db import EgresoRipsRecord
 from app.services.prescripcion_adres import meses_completos_entre
 from app.services.rips_fechas_atencion import fechas_de_archivo
@@ -41,6 +43,43 @@ REINTENTO_FALLIDAS_DIAS = 7
 
 NOTA_SIN_RUTA = "ruta del servidor sin configurar"
 NOTA_PENDIENTE = "pendiente de leer (vuelva a exportar)"
+NOTA_SIN_MEMORIA = "la memoria de egresos no está disponible (vuelva a exportar)"
+
+# SQLite viejos aceptan máximo ~999 variables por consulta: la memoria se
+# consulta por lotes para que un consolidado de miles de facturas no tumbe
+# el export (caso real 22-09-2026: el Excel salió con error 500).
+LOTE_CONSULTA = 500
+
+
+def _memoria_de(db: Session, facturas: list[str]) -> Optional[dict[str, EgresoRipsRecord]]:
+    """Lo ya aprendido de estas facturas, por lotes.
+
+    Si la tabla no existe —el arranque del motor tolera una base bloqueada y
+    sigue sin crearla (caso real 22-09-2026: el export contestó error 500 por
+    «no such table»)— se crea aquí mismo y se sigue con la memoria vacía.
+    Si ni eso se puede, devuelve `None`: sin memoria no se lee ni se guarda,
+    pero el Excel sale igual, con su nota.
+    """
+    try:
+        memoria: dict[str, EgresoRipsRecord] = {}
+        for i in range(0, len(facturas), LOTE_CONSULTA):
+            lote = facturas[i : i + LOTE_CONSULTA]
+            for r in db.query(EgresoRipsRecord).filter(EgresoRipsRecord.factura.in_(lote)).all():
+                memoria[r.factura] = r
+        return memoria
+    except OperationalError:
+        db.rollback()
+        try:
+            EgresoRipsRecord.__table__.create(bind=db.get_bind(), checkfirst=True)
+            logger.warning(
+                "La tabla preaud_egresos_rips no existía (el arranque no pudo "
+                "crearla): se creó ahora y la memoria arranca vacía."
+            )
+            return {}
+        except Exception:
+            db.rollback()
+            logger.exception("No se pudo crear la tabla preaud_egresos_rips")
+            return None
 
 
 def _meses(egreso: Optional[datetime], hoy: date) -> Optional[int]:
@@ -124,12 +163,13 @@ def egresos_de(
     if not pedidas:
         return salida
 
-    en_memoria = {
-        r.factura: r
-        for r in db.query(EgresoRipsRecord)
-        .filter(EgresoRipsRecord.factura.in_([f for f, _ in pedidas]))
-        .all()
-    }
+    en_memoria = _memoria_de(db, [f for f, _ in pedidas])
+    sin_dato = {"fecha_egreso": None, "meses": None, "egreso_deducido": False}
+    if en_memoria is None:
+        # Sin memoria no se lee ni se guarda: leer sin poder anotar gastaría
+        # el presupuesto de cada export en lo mismo. El estado se cura solo
+        # (el próximo export o el próximo arranque crean la tabla).
+        return {factura: dict(sin_dato, nota=NOTA_SIN_MEMORIA) for factura, _ in pedidas}
 
     raiz = raiz_facturacion_electronica()
     limite = time.monotonic() + max(presupuesto_segundos, 0.0)
@@ -151,34 +191,35 @@ def egresos_de(
             salida[factura] = _dictamen(reg, hoy)
             continue
         if not raiz:
-            salida[factura] = {
-                "fecha_egreso": None,
-                "meses": None,
-                "egreso_deducido": False,
-                "nota": NOTA_SIN_RUTA,
-            }
+            salida[factura] = dict(sin_dato, nota=NOTA_SIN_RUTA)
             continue
         if time.monotonic() > limite:
-            salida[factura] = {
-                "fecha_egreso": None,
-                "meses": None,
-                "egreso_deducido": False,
-                "nota": NOTA_PENDIENTE,
-            }
+            salida[factura] = dict(sin_dato, nota=NOTA_PENDIENTE)
             continue
-        # Lectura de verdad, dentro del presupuesto.
-        ubicado = localizar(factura, f_factura, raiz=raiz)
-        fechas = fechas_de_archivo(ubicado.ruta) if ubicado.encontrado else None
-        guardar_egreso(
-            db,
-            factura,
-            fechas,
-            problema=ubicado.problema or "no se encontró el RIPS en el servidor",
-        )
-        hubo_lecturas = True
-        reg = db.query(EgresoRipsRecord).filter(EgresoRipsRecord.factura == factura).one()
-        salida[factura] = _dictamen(reg, hoy)
+        # Lectura de verdad, dentro del presupuesto. Un tropiezo con UNA
+        # factura (el share que se cae a mitad de camino, un archivo raro)
+        # anota su nota y sigue: nunca tumba el Excel completo.
+        try:
+            ubicado = localizar(factura, f_factura, raiz=raiz)
+            fechas = fechas_de_archivo(ubicado.ruta) if ubicado.encontrado else None
+            guardar_egreso(
+                db,
+                factura,
+                fechas,
+                problema=ubicado.problema or "no se encontró el RIPS en el servidor",
+            )
+            hubo_lecturas = True
+            reg = db.query(EgresoRipsRecord).filter(EgresoRipsRecord.factura == factura).one()
+            salida[factura] = _dictamen(reg, hoy)
+        except Exception:
+            db.rollback()
+            logger.exception("No se pudo leer/guardar el egreso de %s", factura)
+            salida[factura] = dict(sin_dato, nota=NOTA_PENDIENTE)
 
     if hubo_lecturas:
-        db.commit()
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("No se pudo guardar la memoria de egresos de esta corrida")
     return salida

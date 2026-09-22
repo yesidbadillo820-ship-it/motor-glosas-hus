@@ -41,7 +41,7 @@ from app.models.db import (
     OficioRecepcionRecord,
     RadicacionCuentaRecord,
 )
-from app.services.egreso_rips_service import egresos_de
+from app.services.egreso_rips_service import NOTA_SIN_MEMORIA, egresos_de
 
 # OJO: acá abajo vive PLAZO_DIAS_HABILES = 3 (los días para AUDITAR un
 # oficio). El de radicar es otro plazo y entra con su apellido.
@@ -1198,16 +1198,22 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
         )
 
     # Los meses desde el egreso del RIPS, con presupuesto corto: lo aprendido
-    # sale gratis y lo que no alcance queda «pendiente de leer».
-    egresos = egresos_de(
-        db,
-        [(r.factura, r.f_factura) for r in src],
-        presupuesto_segundos=PRESUPUESTO_RIPS_PREVIEW_SEGUNDOS,
-    )
+    # sale gratis y lo que no alcance queda «pendiente de leer». Si la memoria
+    # falla, la vista previa sale igual — validar el envío no puede depender
+    # de una columna informativa.
+    try:
+        egresos = egresos_de(
+            db,
+            [(r.factura, r.f_factura) for r in src],
+            presupuesto_segundos=PRESUPUESTO_RIPS_PREVIEW_SEGUNDOS,
+        )
+    except Exception:
+        logger.exception("La vista previa del envío no pudo leer la memoria de egresos")
+        egresos = {}
     for fx in facturas:
-        e = egresos.get(fx["factura"]) or {}
-        fx["meses_egreso"] = e.get("meses")
-        fx["meses_egreso_nota"] = e.get("nota", "")
+        e = egresos.get(fx["factura"])
+        fx["meses_egreso"] = e.get("meses") if e else None
+        fx["meses_egreso_nota"] = e.get("nota", "") if e else NOTA_SIN_MEMORIA
 
     vencidas_plazo = [fx["factura"] for fx in facturas if fx["plazo"]["vencida"] is True]
     alerta_plazo = ""

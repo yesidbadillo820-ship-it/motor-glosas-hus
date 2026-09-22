@@ -3220,3 +3220,60 @@ class TestLaVistaPreviaValidaElEnvio:
         f = p["facturas"][0]
         assert f["meses_egreso"] is None
         assert f["meses_egreso_nota"] == "ruta del servidor sin configurar"
+
+
+class TestElExportNoSeMuerePorLaMemoria:
+    """22-09-2026, pantalla real de Yesid: el primer export tras el deploy
+    contestó «error 500». La causa: el arranque del motor tolera una base
+    bloqueada y arrancó sin crear la tabla nueva de egresos — y el export
+    se moría por una columna que es un agregado. Nunca más."""
+
+    def _con_una_factura(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+
+    def test_sin_la_tabla_de_egresos_el_excel_sale_igual(self, client, db_session):
+        from sqlalchemy import text
+
+        from openpyxl import load_workbook
+
+        self._con_una_factura(client)
+        db_session.execute(text("DROP TABLE preaud_egresos_rips"))
+        db_session.commit()
+        r = client.get("/preauditoria/consolidado/export.xlsx")
+        assert r.status_code == 200, r.text
+        fa = load_workbook(BytesIO(r.content))["FACTURAS"]
+        fila = {f[2].value: f for f in fa.iter_rows(min_row=5) if f[2].value}[F1]
+        # La tabla se creó sola y la celda explica lo que falta de verdad.
+        assert fila[23].value == "ruta del servidor sin configurar"
+        assert db_session.execute(
+            text("SELECT name FROM sqlite_master WHERE name='preaud_egresos_rips'")
+        ).fetchone()
+
+    def test_la_vista_previa_tampoco_se_muere(self, client, db_session):
+        from sqlalchemy import text
+
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        db_session.execute(text("DROP TABLE preaud_egresos_rips"))
+        db_session.commit()
+        p = client.get(f"/preauditoria/oficios/{o['id']}/envios/{ENV}/preview")
+        assert p.status_code == 200, p.text
+        assert p.json()["facturas"][0]["meses_egreso_nota"]
+
+    def test_si_el_armado_revienta_el_error_dice_por_que(self, client, monkeypatch):
+        # Mismo criterio del PDF del oficio (16-09): que el aviso nombre el
+        # motivo técnico, para que mandar la pantalla al chat sirva de algo.
+        self._con_una_factura(client)
+
+        def revienta(*a, **k):
+            raise RuntimeError("se acabó el espacio en disco")
+
+        monkeypatch.setattr("app.services.preauditoria_excel.construir_consolidado_excel", revienta)
+        r = client.get("/preauditoria/consolidado/export.xlsx")
+        assert r.status_code == 500
+        detalle = r.json()["detail"]
+        assert "Excel del consolidado" in detalle
+        assert "se acabó el espacio en disco" in detalle
+        assert "chat" in detalle.lower()

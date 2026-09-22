@@ -40,7 +40,8 @@ from app.models.db import (
     OficioRecepcionRecord,
     RadicacionCuentaRecord,
 )
-from app.services.egreso_rips_service import egresos_de
+from app.core.logging_utils import logger
+from app.services.egreso_rips_service import NOTA_SIN_MEMORIA, egresos_de
 from app.services.plazo_radicacion import dictamen_plazo
 
 FUENTE = "Arial"
@@ -315,12 +316,18 @@ def _reunir(db: Session) -> list[dict]:
 
     # Los meses desde el egreso del RIPS (pedido del 22-09-2026: «solo meses,
     # nada de 9 meses y 22 días»). Memoria primero; lo que no alcance a leerse
-    # queda anotado y sale en el próximo export.
-    egresos = egresos_de(db, [(d["factura"], d["f_factura"]) for d in datos])
+    # queda anotado y sale en el próximo export. Y pase lo que pase con esa
+    # memoria, el Excel SALE: la columna es un agregado, no puede tumbar el
+    # informe entero (lección del 22-09: el export contestó error 500).
+    try:
+        egresos = egresos_de(db, [(d["factura"], d["f_factura"]) for d in datos])
+    except Exception:
+        logger.exception("El Excel del consolidado no pudo leer la memoria de egresos")
+        egresos = {}
     for d in datos:
-        e = egresos.get(d["factura"]) or {}
-        d["meses_egreso"] = e.get("meses")
-        d["meses_egreso_nota"] = e.get("nota", "")
+        e = egresos.get(d["factura"])
+        d["meses_egreso"] = e.get("meses") if e else None
+        d["meses_egreso_nota"] = e.get("nota", "") if e else NOTA_SIN_MEMORIA
     return datos
 
 

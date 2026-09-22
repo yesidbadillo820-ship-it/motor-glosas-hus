@@ -1102,7 +1102,18 @@ def exportar_consolidado(
     """
     from app.services.preauditoria_excel import construir_consolidado_excel
 
-    contenido = construir_consolidado_excel(db, generado_por=_nombre_auditor(current_user))
+    # Si el armado revienta, el aviso en pantalla debe DECIR por qué (mismo
+    # criterio del PDF del oficio, 16-09): un «error 500» pelado no le sirve
+    # de nada al auditor ni al chat.
+    try:
+        contenido = construir_consolidado_excel(db, generado_por=_nombre_auditor(current_user))
+    except Exception as e:
+        logger.exception("Fallo armando el Excel del consolidado")
+        raise HTTPException(
+            500,
+            "No se pudo armar el Excel del consolidado. Motivo técnico: "
+            f"{type(e).__name__}: {e}. Mándele esta pantalla al chat y se revisa.",
+        )
     dia = datetime.now(TZ_BOGOTA).strftime("%d-%m-%Y")
     return StreamingResponse(
         BytesIO(contenido),
