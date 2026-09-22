@@ -1197,6 +1197,53 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 21-09-2026 (noche) — Por qué DGH tumbó 146 renglones, y cómo queda arreglado
+
+Yesid mandó el archivo de errores del cargue del 18-09. De **927 renglones**,
+DGH aceptó 781 y **rechazó 146**, todos con el mismo mensaje: «la cuenta por
+cobrar no tiene asociado el servicio».
+
+**La causa es nuestra, de una suposición que traíamos mal.** Veníamos poniendo
+el código SOAT que la glosa nombra, dando por hecho que siempre servía. No
+sirve siempre: **DGH sólo acepta un servicio que la cuenta por cobrar de esa
+factura tenga registrado**. Crucé los 927 renglones contra el export del DGH y
+el resultado no deja duda:
+
+| Lo que llevaba el renglón | Aceptados | Rechazados |
+|---|---|---|
+| Un código del export del DGH de esa factura | **408** | **0** |
+| Su traducción con el manual del SOAT | **368** | **0** |
+| Cualquier otra cosa | 5 | **146** |
+
+Los que más se cayeron son los **quirúrgicos**: 28 honorarios de cirujano, 21
+de anestesiólogo, 20 de ayudantía y 19 derechos de sala. El hospital no los
+registra como servicio aparte en la cuenta del ADRES, así que el 39006 de
+«Honorarios Cirujano Grupo 08» sencillamente no existe para DGH por más que el
+ADRES lo nombre.
+
+**Lo que se hizo:**
+
+- **El bot ya lo comprueba y lo corrige solo.** Antes de entregar, mira si la
+  cuenta tiene ese servicio; el que no lo tenga lo cambia por un renglón de esa
+  misma factura y lo deja marcado en `REVISAR` con el código que la glosa
+  nombraba. La plata y la causal no se tocan.
+- **Se revisó el archivo del 21-09 que ya se había entregado: llevaba 151
+  renglones que se iban a caer igual.** Quedó corregido y se volvió a enviar —
+  ahora los 1.107 pasan la comprobación, siguen cuadrando en $261.806.946 y
+  ninguna celda queda vacía.
+- **Se entregó aparte `OBJECIONES_ADRES_RECHAZADAS_CORREGIDAS.xlsx`** con los
+  146 rechazados ya con el código cambiado, para volverlos a subir sin rearmar
+  nada. Trae la hoja `QUE_CAMBIO` con el antes y el después de cada uno.
+
+**Lo que le toca mirar al auditor:** de esos 146, hay **85 a los que la factura
+no les ofrece nada equivalente** (los honorarios y los derechos de sala). A
+ésos el bot les puso el renglón de más peso de la factura para que DGH los
+acepte, pero **el servicio es un sustituto, no el real**. En `HUS0000462027` la
+cuenta por cobrar tiene **un solo servicio** —`221401 NASOSINUSCOPIA`— y ahí
+quedaron las dos glosas de honorarios y de sala. Vale la pena preguntarle a
+facturación por qué esas cuentas del ADRES quedaron con tan pocos servicios
+registrados.
+
 ### 21-09-2026 (tarde) — ADRES, lote nuevo: las 547 sin código quedaron con código y las 37 facturas cuadran
 
 Yesid lo dijo de una: **«que todo cuadre y todos con códigos SOAT»** y **«todas
@@ -17607,6 +17654,17 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### ADRES — los 146 renglones que DGH rechazó del cargue del 18-09
+- Volver a subir `OBJECIONES_ADRES_RECHAZADAS_CORREGIDAS.xlsx` (los 146 ya con
+  el código cambiado). Piloto de una factura primero.
+- **Revisar los 85 del sustituto.** Son los honorarios y los derechos de sala:
+  la cuenta por cobrar no tiene esos servicios, así que el bot les colgó el
+  renglón de más peso de la factura. La plata está bien; el servicio es de
+  relleno. Están en la hoja `QUE_CAMBIO`.
+- **Preguntarle a facturación** por qué las cuentas del ADRES quedan con tan
+  pocos servicios registrados — `HUS0000462027` tiene uno solo para una
+  factura con honorarios, derechos de sala y nasosinuscopia.
 
 ### ADRES — el lote del 21-09, antes de cargarlo
 - **Confirmar los 16 renglones que el bot completó con un servicio de la misma

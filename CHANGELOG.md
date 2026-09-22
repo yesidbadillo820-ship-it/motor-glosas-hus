@@ -1,5 +1,45 @@
 # Registro de cambios
 
+## Sesión 21-sep-2026 (noche) — DGH sólo acepta servicios que la cuenta tenga
+
+**El archivo de errores del cargue del 18-09 lo dejó medido.** De 927
+renglones subidos, DGH rechazó **146**, todos con el mismo mensaje:
+
+    Consecutivo (7), fila (45), cuenta por cobrar (HUS0000462027),
+    servicio (39006): la cuenta por cobrar no tiene asociado el servicio.
+
+Cruzando los 927 contra el export del DGH, sin una sola excepción en contra:
+
+| Lo que llevaba el renglón | Aceptados | Rechazados |
+|---|---|---|
+| Un código del export del DGH de esa factura | **408** | 0 |
+| Su traducción con el `MANUAL_SOAT_UVB` | **368** | 0 |
+| Cualquier otra cosa | 5 | **146** |
+
+Veníamos dando por hecho que el código SOAT que la glosa nombra siempre
+servía. Sirve sólo cuando coincide con lo que la cuenta por cobrar tiene.
+Los 88 más repetidos de los rechazados son la familia quirúrgica —honorarios
+de cirujano (28), de anestesiólogo (21), de ayudantía (20) y derechos de sala
+(19)—: el hospital no los registra como servicio aparte en la cuenta del
+ADRES.
+
+`cambiar_los_que_la_cuenta_no_tiene()` corre después de los cuatro escalones y
+cambia el código que la cuenta no tiene por el renglón de esa misma factura
+que mejor encaja, marcándolo en `REVISAR` con el que la glosa nombraba. La
+plata y la causal no se tocan. `codigos_que_la_cuenta_no_tiene()` lo comprueba
+sobre el archivo terminado y devuelve error si queda alguno.
+
+De paso se sacó el escogedor de renglón a `_mejor_renglon()`, que ahora
+comparten el cuarto escalón y el cambio.
+
+**Sobre el lote del 21-09 ya entregado: llevaba 151 renglones que DGH habría
+rechazado igual.** Con el arreglo son **0**, y sigue cuadrando en
+$261.806.946 con 0 celdas vacías.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **87 pruebas**
+(10 nuevas).
+
+
 ## Sesión 21-sep-2026 (tarde) — Las 547 sin código, y que todo cuadre
 
 Dos cosas pidió el área, y las dos quedaron: **ninguna celda de servicio vacía**
