@@ -35,9 +35,22 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 7 | El Espacio Fragmentado | Aníbal Barca | ⏳ pendiente |
+| 7 | La Ruta que No Existía | Aníbal Barca | ✅ |
 
-## Arcos 4-12
+> Arco 3 completo (1/1 capítulos). Aníbal cruza por debajo del Cielo de
+> Obsidiana (Subotai lo cubre con doce columnas señuelo) y mata a
+> Quetzalcóatl, primer General Divino vinculado a una Llave en caer.
+> Llave 1 — El Espacio Fragmentado, rota: los continentes de Pangea Nova
+> se desplazan y fusionan; el territorio de Sargón de Acad queda
+> adyacente al Inframundo de Hades.
+
+## Arco 4 — El Cisma Humano
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 8 | El Cisma Humano | Juana de Arco | ⏳ pendiente |
+
+## Arcos 5-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
