@@ -108,10 +108,28 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 12 | El Sol Oscuro | Juana de Arco | ⏳ pendiente |
-| 13 | La Herida Eterna | Vlad III | ⏳ pendiente |
+| 12 | El Sol Oscuro | Juana de Arco | ✅ |
+| 13 | La Herida Eterna | Vlad III | ✅ |
 
-## Arcos 9-12
+> Arco 8 completo (2/2 capítulos). Juana vence a Amaterasu demostrando
+> que su luz no era la única posible (descubre en combate una variante
+> nueva de su Eco); Vlad III vence a Anubis con la única defensa que su
+> Juicio del Alma nunca previó, la aceptación total de sus propios actos.
+> Dos Llaves rotas en el mismo arco: Llave 5 (El Sol Oscuro, luz
+> permanentemente atenuada) y Llave 6 (La Herida Eterna, ninguna herida
+> vuelve a cicatrizar sola). La facción de Luz y Juicio queda reducida a
+> Indra, que empieza a dudar de su propia doctrina. Aletheia confronta a
+> Mnemosyne sobre el origen de los humanos resucitados; Mnemosyne se
+> niega a responder, pero a solas susurra la primera frase completa de
+> la obra sobre Apeiron.
+
+## Arco 9 — El Eje Invertido
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 14 | El Eje Invertido | Miyamoto Musashi | ⏳ pendiente |
+
+## Arcos 10-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
