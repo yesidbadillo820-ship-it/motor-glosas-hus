@@ -378,7 +378,11 @@ def avisos_de_repetido(registros: list[dict]) -> list[str]:
     return avisos
 
 
-def completar_codigos_soat(registros: list[dict], trazas: list[dict]) -> int:
+def completar_codigos_soat(
+    registros: list[dict],
+    trazas: list[dict],
+    veredicto: dict[str, dict[str, set[str]]] | None = None,
+) -> int:
     """Llena las celdas que quedaron sin código SOAT. DGH no las acepta vacías.
 
     Sólo les falta a las glosas que **no nombran ningún servicio**: las causales
@@ -402,6 +406,7 @@ def completar_codigos_soat(registros: list[dict], trazas: list[dict]) -> int:
         if reg["SLNSERPRO"]:
             continue
         candidatos = por_factura.get(reg["CRNCXC"], set())
+        candidatos -= (veredicto or {}).get(str(reg["CRNCXC"]), {}).get("mal", set())
         if len(candidatos) != 1:
             continue
         codigo = next(iter(candidatos))
@@ -414,8 +419,58 @@ def completar_codigos_soat(registros: list[dict], trazas: list[dict]) -> int:
     return llenadas
 
 
+def leer_veredicto_dgh(rutas: list[Path]) -> dict[str, dict[str, set[str]]]:
+    """Lo que DGH ya dijo, factura por factura, en los archivos de errores.
+
+    **Es la única fuente que de verdad sabe qué tiene cada cuenta por cobrar.**
+    El export de servicios facturados NO lo es: el archivo de errores del
+    21-09-2026 rechazó 65 códigos que estaban en ese export, uno por uno.
+
+    Cada archivo de errores es el archivo que se subió con una columna más,
+    `MensajeValidacion`: vacía si DGH aceptó el renglón, y con el motivo si lo
+    rechazó. De ahí salen dos listas por factura — lo que acepta y lo que
+    rechaza —, y el veredicto es del **código**, no del renglón: en los 1.607
+    renglones de los dos archivos no hay un solo código aceptado en una factura
+    y rechazado en otra.
+    """
+    from openpyxl import load_workbook
+
+    veredicto: dict[str, dict[str, set[str]]] = defaultdict(lambda: {"ok": set(), "mal": set()})
+    for ruta in rutas:
+        wb = load_workbook(str(ruta), read_only=True, data_only=True)
+        try:
+            ws = wb.worksheets[0]
+            filas = ws.iter_rows(values_only=True)
+            cabecera = [_norm_header(c) for c in (next(filas, ()) or ())]
+            try:
+                i_fac = cabecera.index("CRNCXC")
+                i_ser = cabecera.index("SLNSERPRO")
+                i_msg = cabecera.index("MENSAJEVALIDACION")
+            except ValueError:
+                logger.error(
+                    "%s no parece un archivo de errores de DGH: le faltan CRNCXC, "
+                    "SLNSERPRO o MensajeValidacion.",
+                    ruta.name,
+                )
+                raise SystemExit(2) from None
+            for f in filas:
+                if not f or len(f) <= max(i_fac, i_ser, i_msg) or not f[i_fac]:
+                    continue
+                factura = factura_larga(str(f[i_fac]).strip())
+                servicio = str(f[i_ser] or "").strip()
+                if not servicio:
+                    continue
+                donde = "mal" if str(f[i_msg] or "").strip() else "ok"
+                veredicto[factura][donde].add(servicio)
+        finally:
+            wb.close()
+    return dict(veredicto)
+
+
 def _codigos_de_la_cuenta(
-    servicios_dgh: dict[str, list[LineaDgh]] | None, manual: dict[str, str] | None = None
+    servicios_dgh: dict[str, list[LineaDgh]] | None,
+    manual: dict[str, str] | None = None,
+    veredicto: dict[str, dict[str, set[str]]] | None = None,
 ) -> dict[str, set[str]]:
     """{factura: los códigos que su cuenta por cobrar SÍ tiene en DGH}.
 
@@ -433,6 +488,12 @@ def _codigos_de_la_cuenta(
             buenos[factura].add(str(linea.codigo))
             if str(linea.codigo) in manual:
                 buenos[factura].add(manual[str(linea.codigo)])
+    # Donde DGH ya dio su veredicto, manda el veredicto: lo que aceptó es
+    # bueno aunque no esté en el export, y lo que rechazó no lo es aunque sí
+    # esté. Es el único dato que sabe de verdad qué tiene la cuenta.
+    for factura, dicho in (veredicto or {}).items():
+        buenos[factura] |= dicho.get("ok", set())
+        buenos[factura] -= dicho.get("mal", set())
     return buenos
 
 
@@ -442,7 +503,9 @@ def _mejor_renglon(
     valor: int,
     usos: dict[tuple[str, str], int],
     factura: str,
-) -> tuple[LineaDgh, str]:
+    manual: dict[str, str] | None = None,
+    prohibidos: set[str] | None = None,
+) -> tuple[LineaDgh, str, str]:
     """El renglón de la factura que mejor encaja con lo que dice la glosa.
 
     Por puntaje: palabras compartidas con el nombre que trae la glosa (2
@@ -450,7 +513,19 @@ def _mejor_renglon(
     —dos glosas no se amontonan en un renglón mientras quede otro libre— y
     luego el de más valor. Devuelve el renglón y el porqué, para `REVISAR`.
     """
+    manual = manual or {}
+    prohibidos = prohibidos or set()
     mias = palabras_desc(norm_desc(descripcion))
+
+    def soat(linea: LineaDgh) -> str:
+        """El código que se escribe: el del tarifario, no el del hospital.
+
+        Lo enseñó el archivo de errores del 21-09-2026: el bot venía poniendo
+        el código del export tal cual —`221401` la nasosinuscopia, `10A004` la
+        internación— y DGH los rechazó todos. El manual los traduce: `221401`
+        es `18108`, `10A004` es `38134`.
+        """
+        return manual.get(str(linea.codigo), str(linea.codigo))
 
     def puntos(linea: LineaDgh) -> int:
         p = 0
@@ -460,7 +535,9 @@ def _mejor_renglon(
             p += 1
         return p
 
-    elegido = max(lineas, key=lambda x: (puntos(x), -usos[(factura, x.codigo)], x.valor))
+    # Lo que DGH ya rechazó para esta factura no se vuelve a escribir.
+    sirven = [x for x in lineas if soat(x) not in prohibidos] or list(lineas)
+    elegido = max(sirven, key=lambda x: (puntos(x), -usos[(factura, soat(x))], x.valor))
     gano = puntos(elegido)
     if gano >= 3:
         motivo = "la glosa lo nombra y el valor del renglón coincide"
@@ -470,7 +547,7 @@ def _mejor_renglon(
         motivo = "el valor del renglón coincide con la glosa"
     else:
         motivo = "el renglón de más peso de la factura"
-    return elegido, motivo
+    return elegido, motivo, soat(elegido)
 
 
 def _usos_por_renglon(registros: list[dict]) -> dict[tuple[str, str], int]:
@@ -487,6 +564,7 @@ def cambiar_los_que_la_cuenta_no_tiene(
     trazas: list[dict],
     servicios_dgh: dict[str, list[LineaDgh]] | None,
     manual: dict[str, str] | None = None,
+    veredicto: dict[str, dict[str, set[str]]] | None = None,
 ) -> int:
     """Cambia el código que DGH va a rechazar por uno que la cuenta SÍ tiene.
 
@@ -512,7 +590,7 @@ def cambiar_los_que_la_cuenta_no_tiene(
     """
     if not servicios_dgh:
         return 0
-    buenos = _codigos_de_la_cuenta(servicios_dgh, manual)
+    buenos = _codigos_de_la_cuenta(servicios_dgh, manual, veredicto)
     usos = _usos_por_renglon(registros)
 
     cambiados = 0
@@ -525,11 +603,17 @@ def cambiar_los_que_la_cuenta_no_tiene(
         if not lineas:
             continue
 
-        elegido, motivo = _mejor_renglon(
-            lineas, tz.get("desc_entidad") or "", int(reg["CROVALOBJ"] or 0), usos, factura
+        elegido, motivo, codigo = _mejor_renglon(
+            lineas,
+            tz.get("desc_entidad") or "",
+            int(reg["CROVALOBJ"] or 0),
+            usos,
+            factura,
+            manual,
+            (veredicto or {}).get(factura, {}).get("mal"),
         )
-        usos[(factura, elegido.codigo)] += 1
-        reg["SLNSERPRO"] = elegido.codigo
+        usos[(factura, codigo)] += 1
+        reg["SLNSERPRO"] = codigo
         cambiados += 1
 
         tz["cod_dgh"] = elegido.codigo
@@ -539,8 +623,7 @@ def cambiar_los_que_la_cuenta_no_tiene(
         tz["confianza"] = "BAJA"
         tz["motivos"] = f"cambiado: la cuenta no tiene el {cod} · {motivo}"
         tz["aviso"] = (
-            f"{AVISO_CAMBIADO} → la glosa decía {cod}, va {elegido.codigo} "
-            f"{elegido.descripcion} ({motivo})"
+            f"{AVISO_CAMBIADO} → la glosa decía {cod}, va {codigo} {elegido.descripcion} ({motivo})"
         )
     return cambiados
 
@@ -550,6 +633,7 @@ def completar_de_la_factura(
     trazas: list[dict],
     servicios_dgh: dict[str, list[LineaDgh]] | None,
     manual: dict[str, str] | None = None,
+    veredicto: dict[str, dict[str, set[str]]] | None = None,
 ) -> int:
     """Último escalón: ninguna celda de servicio puede salir vacía.
 
@@ -591,10 +675,15 @@ def completar_de_la_factura(
         if not lineas:
             continue
 
-        elegido, motivo = _mejor_renglon(
-            lineas, tz.get("desc_entidad") or "", int(reg["CROVALOBJ"] or 0), usos, factura
+        elegido, motivo, codigo = _mejor_renglon(
+            lineas,
+            tz.get("desc_entidad") or "",
+            int(reg["CROVALOBJ"] or 0),
+            usos,
+            factura,
+            manual,
+            (veredicto or {}).get(factura, {}).get("mal"),
         )
-        codigo = manual.get(elegido.codigo, elegido.codigo)
         usos[(factura, codigo)] += 1
         reg["SLNSERPRO"] = codigo
         llenadas += 1
@@ -613,6 +702,7 @@ def codigos_que_la_cuenta_no_tiene(
     registros: list[dict],
     servicios_dgh: dict[str, list[LineaDgh]] | None,
     manual: dict[str, str] | None = None,
+    veredicto: dict[str, dict[str, set[str]]] | None = None,
 ) -> list[str]:
     """Lo que DGH comprueba: que la cuenta por cobrar tenga ese servicio.
 
@@ -622,7 +712,7 @@ def codigos_que_la_cuenta_no_tiene(
     """
     if not servicios_dgh:
         return []
-    buenos = _codigos_de_la_cuenta(servicios_dgh, manual)
+    buenos = _codigos_de_la_cuenta(servicios_dgh, manual, veredicto)
     malos: list[str] = []
     for reg in registros:
         cod = str(reg.get("SLNSERPRO") or "")
@@ -708,7 +798,10 @@ def leer_manual_soat(ruta: Path) -> dict[str, str]:
 
 
 def completar_desde_el_cruce(
-    registros: list[dict], trazas: list[dict], manual: dict[str, str] | None = None
+    registros: list[dict],
+    trazas: list[dict],
+    manual: dict[str, str] | None = None,
+    veredicto: dict[str, dict[str, set[str]]] | None = None,
 ) -> int:
     """Llena con el servicio que el cruce encontró en el DGH de ESA factura.
 
@@ -730,6 +823,10 @@ def completar_desde_el_cruce(
             continue
         del_dgh = str(tz["cod_dgh"])
         codigo = manual.get(del_dgh, del_dgh)
+        # Lo que DGH ya rechazó para esta factura no se escribe: que lo
+        # resuelva el escalón siguiente con otro renglón de la misma factura.
+        if codigo in (veredicto or {}).get(str(reg["CRNCXC"]), {}).get("mal", set()):
+            continue
         reg["SLNSERPRO"] = codigo
         llenadas += 1
         comose = "traducido con el manual del SOAT" if del_dgh in manual else "el código del DGH"
@@ -1103,6 +1200,18 @@ def construir_parser() -> argparse.ArgumentParser:
         help="MANUAL_SOAT_UVB.xlsx: traduce el código del hospital al del tarifario SOAT.",
     )
     p.add_argument(
+        "--errores",
+        type=Path,
+        nargs="*",
+        default=[],
+        help=(
+            "Archivo(s) de errores que devolvió DGH (el que se subió, con la columna "
+            "MensajeValidacion). Es lo único que sabe de verdad qué servicios tiene "
+            "cada cuenta por cobrar: lo que aceptó se puede volver a usar y lo que "
+            "rechazó no se vuelve a escribir."
+        ),
+    )
+    p.add_argument(
         "--valor-glosado",
         type=Path,
         help="Excel con lo que debe sumar CADA factura. Con esto el archivo se cuadra "
@@ -1175,6 +1284,22 @@ def main(argv: list[str] | None = None) -> int:
         manual = leer_manual_soat(args.manual_soat)
         logger.info("Manual del SOAT: %d códigos del hospital con su código SOAT", len(manual))
 
+    veredicto: dict[str, dict[str, set[str]]] = {}
+    if args.errores:
+        faltan = [x for x in args.errores if not x.is_file()]
+        if faltan:
+            logger.error("No existe el archivo de errores: %s", ", ".join(map(str, faltan)))
+            return 1
+        veredicto = leer_veredicto_dgh(list(args.errores))
+        acep = len({c for d in veredicto.values() for c in d["ok"]})
+        rech = len({c for d in veredicto.values() for c in d["mal"]})
+        logger.info(
+            "Veredicto de DGH: %d factura(s) · %d código(s) que aceptó · %d que rechazó",
+            len(veredicto),
+            acep,
+            rech,
+        )
+
     glosado: dict[str, int] = {}
     if args.valor_glosado:
         if not args.valor_glosado.is_file():
@@ -1207,12 +1332,14 @@ def main(argv: list[str] | None = None) -> int:
     #   2. el renglón que el cruce encontró en el DGH de esa factura;
     #   3. el único código SOAT que nombran las otras glosas de la factura;
     #   4. el renglón de esa misma factura que mejor encaja (valor y nombre).
-    del_cruce = 0 if args.dejar_vacias else completar_desde_el_cruce(registros, trazas, manual)
-    llenadas = 0 if args.dejar_vacias else completar_codigos_soat(registros, trazas)
+    del_cruce = (
+        0 if args.dejar_vacias else completar_desde_el_cruce(registros, trazas, manual, veredicto)
+    )
+    llenadas = 0 if args.dejar_vacias else completar_codigos_soat(registros, trazas, veredicto)
     llenadas += (
         0
         if args.dejar_vacias
-        else completar_de_la_factura(registros, trazas, servicios_dgh, manual)
+        else completar_de_la_factura(registros, trazas, servicios_dgh, manual, veredicto)
     )
     # Y por último la comprobación que DGH hace de verdad: que la cuenta por
     # cobrar TENGA ese servicio. El código que la glosa nombra no siempre lo
@@ -1221,7 +1348,7 @@ def main(argv: list[str] | None = None) -> int:
     cambiados = (
         0
         if args.dejar_vacias
-        else cambiar_los_que_la_cuenta_no_tiene(registros, trazas, servicios_dgh, manual)
+        else cambiar_los_que_la_cuenta_no_tiene(registros, trazas, servicios_dgh, manual, veredicto)
     )
 
     registros, trazas, avisos_cuadre = cuadrar_con_el_adres(registros, trazas, glosado)
@@ -1255,7 +1382,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         logger.info("  ✓ Todos los SLNSERPRO son códigos SOAT que la propia BASE nombra.")
 
-    sin_asociar = codigos_que_la_cuenta_no_tiene(registros, servicios_dgh, manual)
+    sin_asociar = codigos_que_la_cuenta_no_tiene(registros, servicios_dgh, manual, veredicto)
     if sin_asociar:
         fallas.append(
             f"SLNSERPRO: {len(sin_asociar)} servicio(s) que la cuenta por cobrar NO tiene "

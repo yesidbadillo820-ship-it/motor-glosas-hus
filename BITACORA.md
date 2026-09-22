@@ -1197,6 +1197,63 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 22-09-2026 — Por qué seguían cayéndose renglones: era el código del hospital, no el del SOAT
+
+Yesid mandó el segundo archivo de errores y lo preguntó de frente: **«si
+entonces sabe cuáles son, ¿por qué me arma un archivo con códigos que no deben
+ir?»**. La respuesta es que **fue un error del programa, no de los datos**. Él
+había mandado todo lo necesario.
+
+**El error.** El bot tiene un paso que cambia el servicio cuando la cuenta por
+cobrar no lo tiene. Ese paso escribía **el código del export del DGH tal cual,
+sin traducirlo** con el MANUAL_SOAT_UVB. El manual estaba cargado y la
+traducción existía. Por eso salió `221401` (la nasosinuscopia del hospital) en
+vez de `18108`, y `10A004` en vez de `38134`.
+
+La prueba está en el propio archivo del ADRES: **`10A004` rechazado y `38134`
+—que es su traducción— aceptado en 9 facturas**. El mismo servicio, los dos
+códigos, veredictos opuestos. **En la celda va siempre el código del tarifario
+SOAT, nunca el del hospital.**
+
+**El segundo error, más de fondo: la regla que se había sacado estaba mal.** Con
+el primer archivo de errores se concluyó que «lo que está en el export del DGH
+pasa». No pasa: este segundo archivo rechazó **65 códigos que estaban en ese
+export**. El export de servicios facturados **no es** la lista de lo que la
+cuenta por cobrar tiene registrado.
+
+**Lo único que sabe qué tiene cada cuenta es lo que DGH ya dictaminó.** Así que
+ahora el bot aprende de los archivos de errores: se los pasa con `--errores` y
+de ahí saca, factura por factura, **287 códigos que aceptó y 124 que rechazó**.
+Lo que rechazó **no lo vuelve a escribir nunca**. Guarde todos los archivos de
+errores: cada uno es memoria que ya no se pierde.
+
+**El archivo corregido** (`OBJECIONES_ADRES_22092026.xlsx`, uno solo, completo):
+
+| | antes | ahora |
+|---|---|---|
+| Renglones con un código que DGH **ya rechazó** | 77 | **0** |
+| Códigos del hospital sin traducir a SOAT | 102 | **0** |
+| Renglones con un código que DGH **ya aceptó** | — | **1.035 de 1.107** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+| Celdas vacías | 0 | **0** |
+
+Quedan **72 renglones que nunca se han probado** —17 de ellos en 9 facturas que
+jamás se han subido—, marcados en REVISAR. De ésos no hay veredicto de nadie
+todavía.
+
+**El manual manda sobre el homologador.** Donde discrepan —el `814505` es
+`18235` para el MANUAL_SOAT_UVB y `13725` para el Homologador Gold Standard
+2026—, vale el manual. Lo decidió Yesid y la evidencia le da la razón: de los
+124 códigos rechazados, la traducción del manual acierta 30 veces y la del
+homologador ninguna.
+
+**Y una regla nueva del área, dicha el mismo día:** *«dame el archivo de
+objeciones completo, no lo dividas, no separes, que por eso es que siempre nos
+quedan cosas por fuera»*. **El archivo de objeciones se entrega completo, nunca
+en pedazos.** Se comprobó con números: el archivo completo ya traía los 146
+renglones que se habían mandado aparte, con los mismos valores, más 20 facturas
+que en el pedazo no iban.
+
 ### 21-09-2026 (noche) — Por qué DGH tumbó 146 renglones, y cómo queda arreglado
 
 Yesid mandó el archivo de errores del cargue del 18-09. De **927 renglones**,
@@ -17654,6 +17711,19 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### ADRES — volver a subir el lote, ahora con los códigos buenos (22-09)
+- Subir `OBJECIONES_ADRES_22092026.xlsx` **completo, de una sola vez**. Piloto
+  de una factura primero, como siempre.
+- **Guardar el archivo de errores que devuelva DGH** y pasármelo: el bot lo usa
+  como memoria (`--errores`) y ya no repite un código tumbado. Los dos que hay
+  se guardan también, no se botan.
+- **Revisar los 72 renglones nunca probados** en la hoja `REVISAR` — 17 están
+  en 9 facturas que nunca se han subido, así que de ésos no hay veredicto.
+- **Preguntarle a facturación** por qué las cuentas del ADRES quedan con tan
+  pocos servicios registrados, y por qué los honorarios y los derechos de sala
+  no están como servicio aparte. Ése es el problema de fondo y no se arregla
+  desde el archivo de objeciones.
 
 ### ADRES — los 146 renglones que DGH rechazó del cargue del 18-09
 - Volver a subir `OBJECIONES_ADRES_RECHAZADAS_CORREGIDAS.xlsx` (los 146 ya con

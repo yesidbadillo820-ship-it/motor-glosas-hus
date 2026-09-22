@@ -924,3 +924,136 @@ def test_el_cambio_reparte_y_no_amontona():
     registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
     assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh) == 2
     assert {r["SLNSERPRO"] for r in registros} == {"814505", "10A004"}
+
+
+# ─── El veredicto de DGH: aprender de los archivos de errores ────────────────
+#
+# El archivo de errores del 21-09-2026 tumbó la regla que se había sacado del
+# primero: «lo que está en el export del DGH pasa». No pasa — rechazó 65
+# códigos que estaban en ese export. El export NO es la lista de lo que la
+# cuenta por cobrar tiene. Lo único que lo sabe es lo que DGH ya dictaminó, y
+# la prueba está en el par 10A004 / 38134: el código del hospital rechazado y
+# su traducción del manual aceptada en 9 facturas.
+
+
+def _errores(tmp_path: Path, filas: list[tuple[str, str, str]], nombre="ERRORES.xlsx") -> Path:
+    """Un archivo de errores de DGH: lo que se subió + MensajeValidacion."""
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append([*ob.COLUMNAS, "MensajeValidacion"])
+    for factura, servicio, mensaje in filas:
+        fila = [None] * len(ob.COLUMNAS)
+        fila[ob.COLUMNAS.index("CRNCXC")] = factura
+        fila[ob.COLUMNAS.index("SLNSERPRO")] = servicio
+        ws.append([*fila, mensaje or None])
+    ruta = tmp_path / nombre
+    wb.save(str(ruta))
+    return ruta
+
+
+SIN_ASOCIAR = (
+    "cuenta por cobrar (X), servicio (Y): la cuenta por cobrar no tiene asociado el servicio."
+)
+
+
+def test_lee_lo_que_dgh_acepto_y_lo_que_rechazo(tmp_path):
+    ruta = _errores(
+        tmp_path,
+        [
+            ("HUS0000462027", "38134", ""),
+            ("HUS0000462027", "221401", SIN_ASOCIAR),
+        ],
+    )
+    v = ob.leer_veredicto_dgh([ruta])
+    assert v["HUS0000462027"]["ok"] == {"38134"}
+    assert v["HUS0000462027"]["mal"] == {"221401"}
+
+
+def test_junta_varios_archivos_de_errores(tmp_path):
+    a = _errores(tmp_path, [("HUS0000462027", "38134", "")], "A.xlsx")
+    b = _errores(tmp_path, [("HUS0000462027", "221401", SIN_ASOCIAR)], "B.xlsx")
+    v = ob.leer_veredicto_dgh([a, b])
+    assert v["HUS0000462027"] == {"ok": {"38134"}, "mal": {"221401"}}
+
+
+def test_el_veredicto_lee_la_factura_corta_como_larga(tmp_path):
+    ruta = _errores(tmp_path, [("HUS462027", "38134", "")])
+    assert "HUS0000462027" in ob.leer_veredicto_dgh([ruta])
+
+
+def test_lo_que_dgh_acepto_vale_aunque_no_este_en_el_export():
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    v = {"HUS0000462027": {"ok": {"19304"}, "mal": set()}}
+    assert "19304" in ob._codigos_de_la_cuenta(dgh, None, v)["HUS0000462027"]
+
+
+def test_lo_que_dgh_rechazo_no_vale_aunque_si_este_en_el_export():
+    """El export tiene el 221401 y DGH lo rechazó: manda DGH."""
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    v = {"HUS0000462027": {"ok": set(), "mal": {"221401"}}}
+    assert "221401" not in ob._codigos_de_la_cuenta(dgh, None, v)["HUS0000462027"]
+
+
+def test_en_la_celda_va_el_codigo_soat_no_el_del_hospital():
+    """El error del 21-09: se escribía 221401 y el manual decía 18108."""
+    filas = [("HUS0000462027", "FA2702", 431100, OBS_HONORARIOS)]
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh, {"221401": "18108"}) == 1
+    assert registros[0]["SLNSERPRO"] == "18108"
+
+
+def test_no_se_vuelve_a_escribir_un_codigo_que_dgh_ya_tumbo():
+    """Quedando otro renglón en la factura, se toma el otro."""
+    filas = [("HUS0000462319", "FA2702", 500, OBS_HONORARIOS)]
+    dgh = {
+        "HUS0000462319": [
+            _linea("10A004", "INTERNACION COMPLEJIDAD ALTA", 900000),
+            _linea("19304", "HEMOGRAMA", 20000),
+        ]
+    }
+    v = {"HUS0000462319": {"ok": {"19304"}, "mal": {"10A004"}}}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh, None, v)
+    assert registros[0]["SLNSERPRO"] == "19304"
+    assert ob.codigos_que_la_cuenta_no_tiene(registros, dgh, None, v) == []
+
+
+def test_si_todo_lo_de_la_factura_esta_tumbado_no_se_deja_vacia():
+    """La regla de la celda llena manda: se pone algo y queda en REVISAR."""
+    filas = [("HUS0000462027", "FA2702", 500, OBS_HONORARIOS)]
+    dgh = {"HUS0000462027": [_linea("221401", "NASOSINUSCOPIA", 775100)]}
+    v = {"HUS0000462027": {"ok": set(), "mal": {"221401"}}}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh, None, v)
+    assert registros[0]["SLNSERPRO"] == "221401"
+    assert ob.AVISO_CAMBIADO in trazas[0]["aviso"]
+
+
+def test_el_ultimo_escalon_tambien_evita_lo_que_dgh_tumbo():
+    filas = [("HUS0000462319", "SO6101", 500, OBS_SIN_SERVICIO)]
+    dgh = {
+        "HUS0000462319": [
+            _linea("10A004", "INTERNACION COMPLEJIDAD ALTA", 900000),
+            _linea("19304", "HEMOGRAMA", 20000),
+        ]
+    }
+    v = {"HUS0000462319": {"ok": {"19304"}, "mal": {"10A004"}}}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.completar_de_la_factura(registros, trazas, dgh, None, v) == 1
+    assert registros[0]["SLNSERPRO"] == "19304"
+
+
+def test_sin_veredicto_todo_sigue_como_estaba():
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
+    dgh = {"HUS0000405315": [_linea("890793", "CONSULTA DE URGENCIAS", 100)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh, {"890793": "39145"}) == 0
+    assert registros[0]["SLNSERPRO"] == "39145"
