@@ -1,5 +1,48 @@
 # Registro de cambios
 
+## Sesión 22-sep-2026 — En la celda va el SOAT, y DGH tiene la última palabra
+
+**Dos errores míos, los dos del mismo cargue.**
+
+**1. Se escribía el código del hospital.** El paso que cambia el servicio
+cuando la cuenta no lo tiene ponía **el código del export del DGH tal cual**,
+sin pasarlo por el `MANUAL_SOAT_UVB`. El manual estaba cargado y la traducción
+existía. La prueba, en el propio archivo de errores: `10A004` rechazado y
+`38134` —su traducción— aceptado en 9 facturas; `221401` rechazado cuando
+debía ir `18108`. Ahora `_mejor_renglon()` devuelve el código ya traducido y
+**en la celda va siempre el del tarifario**.
+
+**2. La regla de la sesión anterior estaba mal.** Del primer archivo de errores
+se concluyó que «un código del export del DGH de esa factura pasa». El segundo
+lo desmiente: rechazó **65 códigos que estaban en ese export**. El export no es
+la lista de lo que la cuenta por cobrar tiene.
+
+Lo único que lo sabe es lo que DGH ya dictaminó. `leer_veredicto_dgh()` lee los
+archivos de errores (`--errores`, varios a la vez) y saca, por factura, lo que
+aceptó y lo que rechazó: **287 códigos aceptados y 124 rechazados** en los
+1.607 renglones de los dos archivos, y el veredicto es del código, no del
+renglón — ni uno solo aceptado en una factura y rechazado en otra. Ese
+veredicto manda sobre el export en `_codigos_de_la_cuenta()`, y los cuatro
+escalones y el cambio **nunca vuelven a escribir un código tumbado**.
+
+Sobre el lote del 21-09, que ya se había entregado:
+
+| | antes | después |
+|---|---|---|
+| Renglones con código que DGH ya rechazó | 77 | **0** |
+| Códigos del hospital sin traducir | 102 | **0** |
+| Renglones con código que DGH ya aceptó | — | **1.035 de 1.107** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+
+**El manual manda sobre el homologador.** Donde discrepan —`814505` es `18235`
+para el `MANUAL_SOAT_UVB` y `13725` para el *Homologador Gold Standard 2026*—,
+vale el manual: de los 124 rechazados, su traducción acierta 30 veces y la del
+homologador ninguna. Lo confirmó el área.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **97 pruebas**
+(10 nuevas).
+
+
 ## Sesión 21-sep-2026 (noche) — DGH sólo acepta servicios que la cuenta tenga
 
 **El archivo de errores del cargue del 18-09 lo dejó medido.** De 927

@@ -25,6 +25,7 @@ codificado.
 | `--dgh` | `SERVICIOS_FACTURADOS_DGH.xlsx` (hoja `DGDATATABLE`) | Los servicios que DGH tiene facturados en cada factura. **Sin esto no se puede llenar `SLNSERPRO`** |
 | `--manual-soat` | `MANUAL_SOAT_UVB.xlsx` | Traduce el código del hospital al del tarifario SOAT (`SERVICIO IPS` ↔ `CODIGO_SOAT`) |
 | `--valor-glosado` | `VALOR_GLOSADO_ADRES_POR_FACTURA.xlsx` | Cuánto debe sumar cada factura. **Sin esto el archivo no cuadra con lo que reporta el ADRES** |
+| `--errores` | Los archivos de errores que ya devolvió DGH | La memoria: lo que aceptó y lo que rechazó. **Páselos todos, siempre** |
 | `--saldos` | `SALDOS_ADRES_DGH.xlsx` | Opcional. Para avisar si el ADRES objeta más de lo que la factura tiene de saldo |
 | `--salida` | Carpeta destino | Ahí quedan los dos archivos |
 
@@ -120,6 +121,53 @@ El escalón 4 es el que cierra el archivo. Ahí caen dos cosas de verdad:
 Dos glosas no se amontonan en el mismo renglón mientras quede otro libre.
 **Todo lo que llena el escalón 4 queda marcado en `REVISAR`** para que el
 auditor lo confirme antes de subir.
+
+---
+
+## 3.quater) El veredicto de DGH: lo único que sabe qué tiene cada cuenta
+
+**La regla de 3.ter estaba mal, y el segundo archivo de errores lo demostró.**
+Del primero se había concluido que «un código del export del DGH de esa factura
+pasa». No pasa: el archivo del **21-09-2026** rechazó **65 códigos que estaban
+en ese export**. El export de servicios facturados **no es** la lista de lo que
+la cuenta por cobrar tiene.
+
+Y buena parte de esos rechazos eran culpa del bot, no del dato: el paso que
+cambia el código escribía **el código del export tal cual, sin traducirlo** con
+el `MANUAL_SOAT_UVB`. La prueba está en el mismo archivo:
+
+| Código | Qué es | Veredicto de DGH |
+|---|---|---|
+| `10A004` | el del hospital | **rechazado** |
+| `38134` | su traducción del manual | **aceptado en 9 facturas** |
+| `221401` | NASOSINUSCOPIA, el del hospital | **rechazado** |
+| `18108` | su traducción del manual | lo que había que escribir |
+
+**En la celda va siempre el código del tarifario, nunca el del hospital.**
+
+### De dónde sale la verdad
+
+Lo único que sabe qué servicios tiene una cuenta por cobrar es **lo que DGH ya
+dictaminó**. Por eso el bot ahora lee los archivos de errores con `--errores`:
+son el archivo que se subió con una columna más, `MensajeValidacion` —vacía si
+lo aceptó, con el motivo si lo rechazó—. De los dos archivos salen **287
+códigos aceptados y 124 rechazados**, y el veredicto es del **código**, no del
+renglón: en los 1.607 renglones no hay uno solo aceptado en una factura y
+rechazado en otra.
+
+Con eso, el bot **nunca vuelve a escribir un código que DGH ya tumbó**. Guarde
+todos los archivos de errores y páselos siempre: cada uno es memoria que no se
+vuelve a perder.
+
+```powershell
+    --errores "D:\ADRES\ERRORES_18-09.xlsx" "D:\ADRES\ERRORES_21-09.xlsx" ^
+```
+
+> **Ojo, el manual manda sobre el homologador.** Donde el `MANUAL_SOAT_UVB` y
+> el *Homologador Gold Standard CUPS→SOAT 2026* dicen cosas distintas —el
+> `814505` es `18235` para el manual y `13725` para el homologador—, vale el
+> manual: de los 124 códigos rechazados, la traducción del manual acierta 30
+> veces y la del homologador ninguna. Lo confirmó el área el 22-09-2026.
 
 ---
 
