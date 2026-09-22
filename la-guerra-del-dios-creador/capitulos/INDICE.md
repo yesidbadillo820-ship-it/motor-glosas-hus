@@ -22,16 +22,22 @@
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
 | 5 | El Desierto no Perdona | Khalid ibn al-Walid | ✅ |
-| 6 | El Estrecho del Dragón | Yi Sun-sin | ⏳ pendiente |
+| 6 | El Estrecho del Dragón | Yi Sun-sin | ✅ |
 
-> Capítulo 5: muerte de Sekhmet, primer General Divino caído de la
-> guerra. Pendiente para el capítulo 6: la batalla secundaria de Yi
-> Sun-sin contra la Flota de Amaterasu, la revelación de que ninguna
-> Llave se rompió con la muerte de Sekhmet, la desestabilización de la
-> facción de Instinto Primordial en la Cúspide, y el cliffhanger del
-> espía humano que encuentra la primera mención escrita de las Llaves.
+> Arco 2 completo (2/2 capítulos). Cierra con la revelación de que la
+> muerte de Sekhmet no rompió ninguna Llave, la fractura abierta entre
+> Susanoo y Tūmatauenga dentro de la facción de Instinto Primordial, y
+> el hallazgo de Tobías: una tablilla capturada en territorio de Sekhmet
+> que menciona "diez" algo vinculado a un símbolo de llave partida —
+> primera pista humana de la existencia de las Llaves.
 
-## Arcos 3-12
+## Arco 3 — El Espacio Fragmentado
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 7 | El Espacio Fragmentado | Aníbal Barca | ⏳ pendiente |
+
+## Arcos 4-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
