@@ -162,18 +162,30 @@
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
 | 16 | El Velo Roto | Espartaco | ✅ |
-| 17 | Último Aliento | Nakano Takeko | ⏳ pendiente |
+| 17 | Último Aliento | Nakano Takeko | ✅ |
 
-> Capítulo 16: Espartaco invade el Inframundo de Hades para liberar las
-> almas de soldados caídos que Hades retenía encadenadas como
-> advertencia. Usa Cadena Rota sobre las propias almas encadenadas
-> (activa resistencia real = condición exacta de su Eco) y mata a Hades
-> cuando su ejército, alimentado por la muerte, se seca al liberarse sus
-> prisioneros. Se rompe la Llave 9 (El Velo Roto): las almas de los
-> caídos permanecen donde murieron. Shiva y Viracocha dudan en voz alta
-> del sentido de seguir la guerra igual. Cliffhanger: en paralelo, Nakano
-> Takeko sostiene una posición imposible en Aizu.
+> Arco 11 completo (2/2 capítulos). Capítulo 16: Espartaco invade el
+> Inframundo de Hades para liberar las almas de soldados caídos que
+> Hades retenía encadenadas como advertencia. Rompe la Llave 9 (El Velo
+> Roto): las almas de los caídos permanecen donde murieron. Capítulo 17:
+> Nakano Takeko agota, por primera vez en la guerra, el límite de su
+> Último Aliento; usa su técnica máxima para salvar a su escuadrón y
+> muere sin ningún margen de aplazamiento — segunda y última comandante
+> humana de los veinte en caer, con un cierre fiel a su muerte histórica
+> (pide a su hermana Yūko que le impida al enemigo tomar su cabeza).
+> Cliffhanger: rumores de que su silueta sigue de pie en el lugar donde
+> cayó. Con esto, 10 de 10 Llaves rotas menos la última (El Instante
+> Cero) y solo Zeus queda entre la coalición y el cierre de esta fase.
 
-## Arco 12
+## Arco 12 — El Instante Cero
 
-Pendiente — se escribe al final, cierre de toda esta fase de la saga.
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 18 | El Instante Cero | Alejandro Magno | ⏳ pendiente |
+
+> Capítulo final de esta fase de la saga: el asalto conjunto de los 19
+> comandantes humanos sobrevivientes contra el Olimpo Suspendido, la
+> caída de Zeus, la ruptura de la última Llave y el despertar de
+> Apeiron. Se escribe con especial cuidado para no resolver
+> prematuramente el misterio central, tal como exige la regla del
+> proyecto.
