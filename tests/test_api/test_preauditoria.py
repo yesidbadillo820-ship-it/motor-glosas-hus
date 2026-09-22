@@ -3092,3 +3092,131 @@ class TestElPdfDelOficioDiceQuePasoCuandoFalla:
         r = client.get("/preauditoria/oficios-devolucion/999999/pdf")
         assert r.status_code == 404
         assert "no encontrado" in r.json()["detail"].lower()
+
+
+# ------------------------------------------------------------------
+# Las columnas nuevas del Excel y la validación del envío ANTES de entrar
+# ------------------------------------------------------------------
+
+
+class TestPlazoYMesesEnElConsolidado:
+    """22-09-2026, pedido de Yesid: que el Excel diga si a la factura ya se le
+    vencieron los 22 días hábiles para radicar (desde la fecha de la factura),
+    cuántos meses lleva desde el egreso del RIPS (solo meses), y si el número
+    del envío ya venía asociado a otro oficio — y que todo eso también se
+    valide en la vista previa, ANTES de ingresar el envío."""
+
+    # Columnas nuevas de la hoja FACTURAS (V, W, X, Y → índices 21-24).
+    COL_DIAS, COL_VENCIDA, COL_MESES, COL_OTRO_OFICIO = 21, 22, 23, 24
+
+    def _filas_facturas(self, client):
+        from openpyxl import load_workbook
+
+        r = client.get("/preauditoria/consolidado/export.xlsx")
+        assert r.status_code == 200, r.text
+        fa = load_workbook(BytesIO(r.content))["FACTURAS"]
+        return fa, {f[2].value: f for f in fa.iter_rows(min_row=5) if f[2].value}
+
+    def test_la_devuelta_con_fecha_vieja_sale_vencida_y_en_rojo(self, client, db_session):
+        # CxC.Fecha de la fuente de prueba: 20-05-2026 → hoy ya pasó de sobra.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _devolver(client, _factura_id(client, F1))
+        fa, filas = self._filas_facturas(client)
+        fila = filas[F1]
+        assert fila[self.COL_VENCIDA].value == "VENCIDA"
+        assert "F8CECC" in str(fila[self.COL_VENCIDA].fill.fgColor.rgb)  # rojo
+        assert isinstance(fila[self.COL_DIAS].value, int)
+        assert fila[self.COL_DIAS].value > 22
+
+    def test_la_radicada_no_asusta_con_vencida(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _radicar(client, _factura_id(client, F1))
+        _, filas = self._filas_facturas(client)
+        assert filas[F1][self.COL_VENCIDA].value == "ya radicada"
+
+    def test_sin_ruta_del_servidor_los_meses_lo_dicen(self, client, db_session):
+        # En el entorno de prueba no hay config/facturacion_electronica_root.txt:
+        # la celda debe DECIRLO, no fingir que la factura no tiene RIPS.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        assert filas[F1][self.COL_MESES].value == "ruta del servidor sin configurar"
+
+    def test_dice_en_que_otro_oficio_venia_el_envio(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 100)])
+        _subir_dgreport(client, [F1, F2])
+        o1 = _crear_oficio(client, radicado="FHUS-AS-I01700-26")
+        _escribir(client, o1["id"], ENV)
+        _devolver(client, _factura_id(client, F2))
+        o2 = _crear_oficio(client, radicado="FHUS-AS-I01701-26", fecha="2026-07-25T08:30")
+        _escribir(client, o2["id"], ENV)  # la recarga reingresa la devuelta
+        _, filas = self._filas_facturas(client)
+        # F2 quedó en el oficio 2: su envío ya venía en el 1 (y al revés).
+        assert "FHUS-AS-I01700-26" in (filas[F2][self.COL_OTRO_OFICIO].value or "")
+        assert "FHUS-AS-I01701-26" in (filas[F1][self.COL_OTRO_OFICIO].value or "")
+
+    def test_un_envio_de_un_solo_oficio_no_marca_nada(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        assert not (filas[F1][self.COL_OTRO_OFICIO].value or "")
+
+    def test_el_encabezado_trae_las_columnas_nuevas(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        fa, _ = self._filas_facturas(client)
+        encabezados = [fa.cell(4, c).value for c in range(22, 26)]
+        assert encabezados == [
+            "Días hábiles desde la factura",
+            "¿Vencida para radicar? (22 háb.)",
+            "Meses desde el egreso (RIPS)",
+            "El envío ya venía en otro oficio",
+        ]
+        # …y el filtro del encabezado las cubre.
+        assert fa.auto_filter.ref.startswith("A4:Y")
+
+
+class TestLaVistaPreviaValidaElEnvio:
+    """La respuesta a «¿cómo haríamos para validar estos envíos antes de
+    ingresarlos?»: el botón «Ver antes» ya trae el veredicto del plazo, los
+    meses del egreso y en qué otro oficio venía el envío."""
+
+    def test_avisa_las_facturas_con_el_plazo_vencido(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 100)])
+        o = _crear_oficio(client)
+        p = client.get(f"/preauditoria/oficios/{o['id']}/envios/{ENV}/preview").json()
+        assert p["vencidas_plazo"] == 2
+        assert "22 días hábiles" in p["alerta_plazo"]
+        assert F1 in p["alerta_plazo"]
+        por_factura = {f["factura"]: f for f in p["facturas"]}
+        assert por_factura[F1]["plazo"]["texto"] == "VENCIDA"
+        assert por_factura[F1]["plazo"]["vencida"] is True
+
+    def test_la_ya_radicada_no_infla_la_alerta(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _radicar(client, _factura_id(client, F1))
+        o2 = _crear_oficio(client, radicado="FHUS-AS-I01702-26", fecha="2026-07-25T08:30")
+        p = client.get(f"/preauditoria/oficios/{o2['id']}/envios/{ENV}/preview").json()
+        assert p["vencidas_plazo"] == 0
+        assert p["alerta_plazo"] == ""
+        assert p["facturas"][0]["plazo"]["texto"] == "ya radicada"
+
+    def test_trae_los_meses_o_la_nota_de_por_que_no(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        p = client.get(f"/preauditoria/oficios/{o['id']}/envios/{ENV}/preview").json()
+        f = p["facturas"][0]
+        assert f["meses_egreso"] is None
+        assert f["meses_egreso_nota"] == "ruta del servidor sin configurar"

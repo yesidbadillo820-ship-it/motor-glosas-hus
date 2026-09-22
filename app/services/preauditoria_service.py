@@ -41,6 +41,16 @@ from app.models.db import (
     OficioRecepcionRecord,
     RadicacionCuentaRecord,
 )
+from app.services.egreso_rips_service import egresos_de
+
+# OJO: acá abajo vive PLAZO_DIAS_HABILES = 3 (los días para AUDITAR un
+# oficio). El de radicar es otro plazo y entra con su apellido.
+from app.services.plazo_radicacion import PLAZO_DIAS_HABILES as PLAZO_RADICAR_DIAS_HABILES
+from app.services.plazo_radicacion import dictamen_plazo
+
+# La vista previa de un envío es un clic interactivo: el presupuesto para leer
+# RIPS del servidor es corto. Lo ya aprendido sale de la memoria sin costo.
+PRESUPUESTO_RIPS_PREVIEW_SEGUNDOS = 10.0
 
 # Regla del proceso: una misma factura se acepta devuelta máximo 3 veces.
 MAX_DEVOLUCIONES = 3
@@ -1115,7 +1125,15 @@ def _nuevo_evento(
 
 
 def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dict:
-    """Simula escribir un envío sin tocar la BD (para confirmar antes)."""
+    """Simula escribir un envío sin tocar el consolidado (para confirmar antes).
+
+    Además de la simulación, VALIDA el envío antes de ingresarlo (pedido del
+    22-09-2026): si ya venía en otro oficio, si a alguna factura ya se le
+    vencieron los 22 días hábiles desde su fecha, y cuántos meses lleva cada
+    una desde el egreso del RIPS. Lo único que puede escribir es la memoria
+    de egresos (`preaud_egresos_rips`), que es un apunte, no estado del
+    consolidado.
+    """
     envio = str(envio).strip()
     cargas = (
         db.query(EnvioCargadoRecord)
@@ -1163,6 +1181,9 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
             clasif = "YA_ABIERTA"
             pendientes_otro += 1
         dg = db.query(DgReportRecord).filter(DgReportRecord.factura == r.factura).one_or_none()
+        plazo = dictamen_plazo(
+            r.f_factura, ya_radicada=(canon is not None and canon.estado == "RADICADA")
+        )
         facturas.append(
             {
                 "factura": r.factura,
@@ -1172,9 +1193,34 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
                 "entidad": r.entidad,
                 "correo_fe": dg.correo_fe if dg else "NO",
                 "clasificacion": clasif,
+                "plazo": plazo,
             }
         )
+
+    # Los meses desde el egreso del RIPS, con presupuesto corto: lo aprendido
+    # sale gratis y lo que no alcance queda «pendiente de leer».
+    egresos = egresos_de(
+        db,
+        [(r.factura, r.f_factura) for r in src],
+        presupuesto_segundos=PRESUPUESTO_RIPS_PREVIEW_SEGUNDOS,
+    )
+    for fx in facturas:
+        e = egresos.get(fx["factura"]) or {}
+        fx["meses_egreso"] = e.get("meses")
+        fx["meses_egreso_nota"] = e.get("nota", "")
+
+    vencidas_plazo = [fx["factura"] for fx in facturas if fx["plazo"]["vencida"] is True]
+    alerta_plazo = ""
+    if vencidas_plazo:
+        alerta_plazo = (
+            f"{len(vencidas_plazo)} factura(s) de este envío ya pasaron los "
+            f"{PLAZO_RADICAR_DIAS_HABILES} días hábiles desde la fecha de la factura y siguen "
+            f"sin radicar: {', '.join(vencidas_plazo[:10])}"
+            + ("…" if len(vencidas_plazo) > 10 else "")
+        )
     return {
+        "vencidas_plazo": len(vencidas_plazo),
+        "alerta_plazo": alerta_plazo,
         "envio": envio,
         "existe_en_fuente": bool(src),
         "ya_cargado": bool(ya),

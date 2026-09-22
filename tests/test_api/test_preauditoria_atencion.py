@@ -171,3 +171,30 @@ class TestNoRompeLoQueYaHabia:
         d = client.get(f"/preauditoria/facturas/{f.id}").json()
         assert d["factura"] == "HUS0000556635"
         assert "prescripcion" not in d  # el DTO de siempre no se tocó
+
+
+class TestAuditarAlimentaLaMemoriaDeEgresos:
+    """22-09-2026: la revisión de atención guarda el egreso que leyó en
+    `preaud_egresos_rips`, para que el Excel del consolidado saque los meses
+    sin volver al servidor. Auditar también es aprender."""
+
+    def test_revisar_deja_el_egreso_aprendido(self, client, db_session, servidor):
+        from app.models.db import EgresoRipsRecord
+
+        f = _factura_adres(db_session)
+        _sembrar_rips(servidor, "202403", "HUS0000556635", "2024-03-10 08:00", "2024-03-25 14:00")
+        assert client.get(f"/preauditoria/facturas/{f.id}/atencion").status_code == 200
+        reg = db_session.query(EgresoRipsRecord).filter_by(factura="HUS0000556635").one()
+        assert reg.fecha_egreso is not None
+        assert reg.fecha_egreso.strftime("%Y-%m-%d") == "2024-03-25"
+
+    def test_sin_rips_la_falla_tambien_queda_anotada(self, client, db_session, servidor):
+        # Así el export no gasta su presupuesto buscando lo mismo cada vez;
+        # a los 7 días el servicio reintenta solo.
+        from app.models.db import EgresoRipsRecord
+
+        f = _factura_adres(db_session)  # sin sembrar el archivo
+        assert client.get(f"/preauditoria/facturas/{f.id}/atencion").status_code == 200
+        reg = db_session.query(EgresoRipsRecord).filter_by(factura="HUS0000556635").one()
+        assert reg.fecha_egreso is None
+        assert reg.problema

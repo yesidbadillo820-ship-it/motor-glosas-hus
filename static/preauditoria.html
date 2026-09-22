@@ -706,6 +706,20 @@ async function previewEnvio(id){
     // facturación ya las haya sacado del envío (el DGH mostraría una menos).
     (p.avisos_fuente||[]).forEach(function(a){ h+='<div class="aviso aviso-warn">🕵️ '+esc(a)+'</div>'; });
     (p.alertas_limite_devoluciones||[]).forEach(function(a){ h+='<div class="aviso aviso-err">⚠️ '+esc(a)+'</div>'; });
+    // Validación ANTES de ingresar (22-09-2026): plazo de 22 días hábiles
+    // desde la fecha de la factura y meses desde el egreso del RIPS.
+    if(p.alerta_plazo){ h+='<div class="aviso aviso-err">⏰ '+esc(p.alerta_plazo)+'</div>'; }
+    var fsPrev=p.facturas||[];
+    var leidas=fsPrev.filter(function(f){ return f.meses_egreso!=null; });
+    if(leidas.length){
+      leidas.sort(function(a,b){ return b.meses_egreso-a.meses_egreso; });
+      var masViejas=leidas.slice(0,5).map(function(f){ return f.factura+': '+f.meses_egreso; }).join(', ');
+      h+='<div class="aviso aviso-info">🗓️ Meses desde el egreso (RIPS) — leídas '+leidas.length+' de '+fsPrev.length+' factura(s). Las de más meses: '+esc(masViejas)+'.</div>';
+    }
+    var sinLeer=fsPrev.filter(function(f){ return f.meses_egreso==null && f.meses_egreso_nota; });
+    if(sinLeer.length){
+      h+='<div class="aviso aviso-warn">🗓️ Sin egreso leído en '+sinLeer.length+' factura(s) ('+esc(sinLeer[0].meses_egreso_nota)+'): los meses van saliendo en el Excel del consolidado a medida que se leen.</div>';
+    }
     msg.innerHTML=h;
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
