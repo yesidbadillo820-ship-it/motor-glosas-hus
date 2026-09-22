@@ -1664,6 +1664,340 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 22-09-2026 (tarde) — El tercer filtro de DGH: ningún servicio puede cargar más plata de la que vale
+
+Yesid acomodó el archivo, lo grabó en el sistema y salieron **49 mensajes
+nuevos**. **Buena señal: el problema de los códigos desapareció.** Estos son de
+otra cosa.
+
+**Qué reclamaba DGH:**
+
+    El VALOR OBJECION no puede ser mayor al valor del servicio (72.000,00).
+    El TOTAL de conceptos objetados al servicio ... es mayor que el valor del
+    servicio.
+
+Son dos reglas que no estábamos cumpliendo: **ningún renglón puede objetar más
+de lo que vale su servicio**, y **la suma de los renglones que caen sobre el
+mismo servicio, tampoco**. El bot colgaba la glosa del servicio que mejor
+encajaba por nombre, sin mirar si la plata cabía. En la `HUS0000462372` había
+una glosa de **$409.500** colgada de un servicio que vale **$72.000**.
+
+**Lo primero fue comprobar que la plata cupiera**, porque si no, el problema
+sería del ADRES y no del archivo. Sí cabe: en las 37 facturas lo objetado
+($261,8 millones) nunca pasa lo facturado ($274,2 millones). Era sólo cuestión
+de repartir bien.
+
+**Cómo quedó el reparto:** la glosa que nombra su servicio se queda ahí si el
+cupo alcanza; las demás van al servicio con cupo que mejor encaje; y **86
+glosas que valen más que cualquier servicio suelto se reparten entre varios**.
+La plata y la causal no cambian —los pedazos suman exactamente lo mismo— y todo
+queda marcado en REVISAR. Por eso el archivo pasó de 1.107 a **1.383
+renglones**: son los mismos pesos, expresados como DGH los pide, uno por
+servicio.
+
+**Y apareció un hueco que el homologador tapa.** El `053114` (bloqueo
+simpático, $3.488.200 en la `HUS0000462534`) **no está en el MANUAL_SOAT_UVB**,
+y el Homologador Gold Standard 2026 sí lo tiene: **`1503`**. Sin él esa factura
+se quedaba corta de cupo. Así que ahora se pasan los dos archivos: **el manual
+manda donde los dos hablan** —como lo decidió Yesid— y el homologador sólo tapa
+huecos, que son 2.586 códigos.
+
+**El archivo entregado** (`OBJECIONES_ADRES_22092026.xlsx`):
+
+| | antes | ahora |
+|---|---|---|
+| Renglones que pasan el valor de su servicio | 34 | **0** |
+| Servicios cuya suma pasa su valor | 29 | **0** |
+| Renglones con código que DGH ya rechazó | 0 | **0** |
+| Renglones con código que DGH ya aceptó | — | **1.160 de 1.383** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+| Celdas vacías · CTNCENCOS con dato · CROTIPOBJ mal | 0 · 0 · 0 | **0 · 0 · 0** |
+
+### 22-09-2026 — Por qué seguían cayéndose renglones: era el código del hospital, no el del SOAT
+
+Yesid mandó el segundo archivo de errores y lo preguntó de frente: **«si
+entonces sabe cuáles son, ¿por qué me arma un archivo con códigos que no deben
+ir?»**. La respuesta es que **fue un error del programa, no de los datos**. Él
+había mandado todo lo necesario.
+
+**El error.** El bot tiene un paso que cambia el servicio cuando la cuenta por
+cobrar no lo tiene. Ese paso escribía **el código del export del DGH tal cual,
+sin traducirlo** con el MANUAL_SOAT_UVB. El manual estaba cargado y la
+traducción existía. Por eso salió `221401` (la nasosinuscopia del hospital) en
+vez de `18108`, y `10A004` en vez de `38134`.
+
+La prueba está en el propio archivo del ADRES: **`10A004` rechazado y `38134`
+—que es su traducción— aceptado en 9 facturas**. El mismo servicio, los dos
+códigos, veredictos opuestos. **En la celda va siempre el código del tarifario
+SOAT, nunca el del hospital.**
+
+**El segundo error, más de fondo: la regla que se había sacado estaba mal.** Con
+el primer archivo de errores se concluyó que «lo que está en el export del DGH
+pasa». No pasa: este segundo archivo rechazó **65 códigos que estaban en ese
+export**. El export de servicios facturados **no es** la lista de lo que la
+cuenta por cobrar tiene registrado.
+
+**Lo único que sabe qué tiene cada cuenta es lo que DGH ya dictaminó.** Así que
+ahora el bot aprende de los archivos de errores: se los pasa con `--errores` y
+de ahí saca, factura por factura, **287 códigos que aceptó y 124 que rechazó**.
+Lo que rechazó **no lo vuelve a escribir nunca**. Guarde todos los archivos de
+errores: cada uno es memoria que ya no se pierde.
+
+**El archivo corregido** (`OBJECIONES_ADRES_22092026.xlsx`, uno solo, completo):
+
+| | antes | ahora |
+|---|---|---|
+| Renglones con un código que DGH **ya rechazó** | 77 | **0** |
+| Códigos del hospital sin traducir a SOAT | 102 | **0** |
+| Renglones con un código que DGH **ya aceptó** | — | **1.035 de 1.107** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+| Celdas vacías | 0 | **0** |
+
+Quedan **72 renglones que nunca se han probado** —17 de ellos en 9 facturas que
+jamás se han subido—, marcados en REVISAR. De ésos no hay veredicto de nadie
+todavía.
+
+**El manual manda sobre el homologador.** Donde discrepan —el `814505` es
+`18235` para el MANUAL_SOAT_UVB y `13725` para el Homologador Gold Standard
+2026—, vale el manual. Lo decidió Yesid y la evidencia le da la razón: de los
+124 códigos rechazados, la traducción del manual acierta 30 veces y la del
+homologador ninguna.
+
+**Y una regla nueva del área, dicha el mismo día:** *«dame el archivo de
+objeciones completo, no lo dividas, no separes, que por eso es que siempre nos
+quedan cosas por fuera»*. **El archivo de objeciones se entrega completo, nunca
+en pedazos.** Se comprobó con números: el archivo completo ya traía los 146
+renglones que se habían mandado aparte, con los mismos valores, más 20 facturas
+que en el pedazo no iban.
+
+### 21-09-2026 (noche) — Por qué DGH tumbó 146 renglones, y cómo queda arreglado
+
+Yesid mandó el archivo de errores del cargue del 18-09. De **927 renglones**,
+DGH aceptó 781 y **rechazó 146**, todos con el mismo mensaje: «la cuenta por
+cobrar no tiene asociado el servicio».
+
+**La causa es nuestra, de una suposición que traíamos mal.** Veníamos poniendo
+el código SOAT que la glosa nombra, dando por hecho que siempre servía. No
+sirve siempre: **DGH sólo acepta un servicio que la cuenta por cobrar de esa
+factura tenga registrado**. Crucé los 927 renglones contra el export del DGH y
+el resultado no deja duda:
+
+| Lo que llevaba el renglón | Aceptados | Rechazados |
+|---|---|---|
+| Un código del export del DGH de esa factura | **408** | **0** |
+| Su traducción con el manual del SOAT | **368** | **0** |
+| Cualquier otra cosa | 5 | **146** |
+
+Los que más se cayeron son los **quirúrgicos**: 28 honorarios de cirujano, 21
+de anestesiólogo, 20 de ayudantía y 19 derechos de sala. El hospital no los
+registra como servicio aparte en la cuenta del ADRES, así que el 39006 de
+«Honorarios Cirujano Grupo 08» sencillamente no existe para DGH por más que el
+ADRES lo nombre.
+
+**Lo que se hizo:**
+
+- **El bot ya lo comprueba y lo corrige solo.** Antes de entregar, mira si la
+  cuenta tiene ese servicio; el que no lo tenga lo cambia por un renglón de esa
+  misma factura y lo deja marcado en `REVISAR` con el código que la glosa
+  nombraba. La plata y la causal no se tocan.
+- **Se revisó el archivo del 21-09 que ya se había entregado: llevaba 151
+  renglones que se iban a caer igual.** Quedó corregido y se volvió a enviar —
+  ahora los 1.107 pasan la comprobación, siguen cuadrando en $261.806.946 y
+  ninguna celda queda vacía.
+- **Se entregó aparte `OBJECIONES_ADRES_RECHAZADAS_CORREGIDAS.xlsx`** con los
+  146 rechazados ya con el código cambiado, para volverlos a subir sin rearmar
+  nada. Trae la hoja `QUE_CAMBIO` con el antes y el después de cada uno.
+
+**Lo que le toca mirar al auditor:** de esos 146, hay **85 a los que la factura
+no les ofrece nada equivalente** (los honorarios y los derechos de sala). A
+ésos el bot les puso el renglón de más peso de la factura para que DGH los
+acepte, pero **el servicio es un sustituto, no el real**. En `HUS0000462027` la
+cuenta por cobrar tiene **un solo servicio** —`221401 NASOSINUSCOPIA`— y ahí
+quedaron las dos glosas de honorarios y de sala. Vale la pena preguntarle a
+facturación por qué esas cuentas del ADRES quedaron con tan pocos servicios
+registrados.
+
+### 21-09-2026 (tarde) — ADRES, lote nuevo: las 547 sin código quedaron con código y las 37 facturas cuadran
+
+Yesid lo dijo de una: **«que todo cuadre y todos con códigos SOAT»** y **«todas
+las 547 deben cuadrar y todos los valores de lo glosado también»**. Quedaron las
+dos cosas.
+
+**Los dos archivos del lote** (`OBJECIONES_ADRES_21092026.xlsx` y
+`CRUCE_ADRES_21092026.xlsx`): **1.107 objeciones · 37 facturas ·
+$261.806.946**.
+
+**Ninguna celda de servicio salió vacía.** De las 1.650 glosas del paquete, el
+ADRES mandó **547 sin código** —dispositivos médicos, insumos y material de
+osteosíntesis, que el tarifario SOAT no codifica—, y DGH no acepta esa celda en
+blanco. El bot ahora baja cuatro escalones hasta llenarla, y **ninguno inventa
+nada: el código siempre sale de esa misma factura**:
+
+1. el código SOAT que la propia glosa nombra (39145, 21102…);
+2. el renglón que el cruce encontró en el export del DGH de esa factura,
+   traducido al SOAT con el `MANUAL_SOAT_UVB` — **531 celdas**;
+3. el único código SOAT que nombran las otras glosas de su factura;
+4. el renglón de esa factura que mejor encaja, por nombre y por valor — las
+   **16** que faltaban.
+
+El escalón 4 es nuevo y es el que cerró el archivo. Ahí cayó, por ejemplo, el
+dispositivo que cada uno llama distinto: el ADRES escribe «CAUCHO SUCCION 3M X
+6.4 MM. REF LM-86-300» y el hospital «TUBO SILICONADO PARA SUCCION SIN CANULA
+DE YANKAUER» — el nombre no cruza, pero los dos renglones valen **$37.800**.
+Y también las causales que van por la reclamación entera («formulario
+incompleto», «inconsistencia entre el formulario y los soportes»), que no son
+por un servicio sino por el total de la cuenta: ésas toman el renglón de más
+peso. **Las 16 están marcadas en la hoja REVISAR** para que el auditor las
+confirme antes de subir.
+
+**Los valores ahora cuadran con lo que reporta el ADRES.** El detalle que ellos
+mandan **cuenta la misma plata más de una vez**: sumaba **$445.185.555** contra
+los **$261.806.946** que el propio ADRES reporta como glosado — $183 millones de
+diferencia en 25 facturas. El bot recibe el archivo de valor glosado y deja cada
+factura en su cifra exacta, quitando primero lo que repite (las causales de la
+reclamación entera, que traen el total del FURIPS encima del detalle), después
+un grupo de causal completo, y sólo de último recurso ajustando el renglón
+mayor —que fue lo que tocó en dos facturas, la HUS0000462678 y la
+HUS0000467077—. Nada se pierde: todo lo quitado y lo ajustado queda en el
+archivo de cruce, en REVISAR, con el motivo. **37 de 37 facturas cuadran.**
+
+**Lo que hay que reclamarle al ADRES de este lote** (quedó en LO QUE SIGUE):
+cuatro renglones donde ellos objetan más de lo que el hospital facturó —
+HUS0000462678 en tres servicios de succión ($10.800, $8.000 y $28.000 de más) y
+HUS0000467208 en el servicio 19992 ($91.000 de más)—. Es la misma plata contada
+dos veces.
+
+### 21-09-2026 — Llegan las notas crédito del ACTA 869 (Dispensario): lote preparado para cargar
+
+**Resultado del chequeo (misma tarde):** el auditor corrió el script y el
+veredicto fue **3 de 7 listas para cargar**:
+
+- **Listas (CUV aprobado):** 335508 (fact. 420099 — ¡la del validador caído
+  de junio, destrabada al fin!), 335511 (443566) y 335512 (486894). Quedan
+  para piloto + cargue en SIMED.
+- **Bloqueadas (CUV rechazado):** las 3 re-emitidas del informe del 24-08
+  **repitieron exactamente el mismo rechazo** — emitieron nota nueva pero el
+  RIPS nunca se corrigió: 332799 (436861, RVC086 diagnóstico repetido),
+  332841 (441161, RVC086) y 332803 (442517, RVG20 precio máximo del
+  medicamento CUM 20131527-2 sobre la Circular 19/2024). Y 310538 (471130)
+  trae un rechazo NUEVO: **RVG01, fecha de fallecimiento del paciente
+  anterior a la prestación del servicio** (dato del RIPS a corregir).
+- Se corrigió el script para que la lista del robot salga SOLO con las
+  aprobadas (la primera versión incluía las 7 y el masivo habría intentado
+  cargar las rechazadas).
+- **Más tarde llegó otro pedido:** armar el expediente de **8 facturas
+  radicadas el 10 y 11-09** (Excel FACTURAS_RADICADAS: 553003, 553016,
+  553306, 553762, 554159, 554912, 559329, 559335) para hacerles notas
+  crédito. Quedó `tools\lotes\armar_expedientes_facturas_sep26.ps1`: trae
+  del share (`FACTURAS_SALUD` del periodo) TODO lo de cada factura —XML,
+  PDFs, JSON del RIPS enviado, CUV, carpeta RIPS completa— a una subcarpeta
+  por factura en `EXPEDIENTES_PARA_NOTAS_2026-09`, y de paso lee el CUV de
+  cada una (aprobado/rechazado y por qué). Genera `_RESUMEN.csv`.
+- **Verificación de fechas de las 8 (misma noche):** el auditor corrió el
+  script, subió los expedientes al chat y se comparó la atención del RIPS
+  contra el periodo del XML de cada factura. Resultado: **las 8 con CUV
+  aprobado; 6 cuadran al minuto; 2 con el fin del periodo del XML
+  descuadrado** — 559335 declara fin 13-may-2025 cuando el egreso real fue
+  12-mar-2025 (+62 días; es la de $34,9 millones) y 553306 declara fin
+  18-mar cuando el egreso fue 17-mar (+18 horas). El CUV no detecta ese
+  descuadre porque el Ministerio valida el RIPS, no el periodo del XML.
+  También se aclaró una confusión: las fechas "19-feb/12-mar" que se
+  estaban comparando eran de la 559335, no de la 554159 (esa cuadra
+  perfecta). Informe corto en Word:
+  `tools\lotes\VERIFICACION_FECHAS_8_FACTURAS.docx`.
+
+Llegó el ZIP del acta 869 con **7 CRRP de notas crédito** — es Facturación
+respondiendo lo pedido el 24-08: las notas de 443566 y 486894 (2 de las 3
+"aceptadas sin NC"), y notas NUEVAS para las que estaban con CUV rechazado:
+436861 y 441161 (diagnóstico repetido), 442517 (precio de medicamento) y
+420099 (la del validador caído de junio). También vino la de 471130.
+
+**Trampa detectada y esquivada:** el número del NOMBRE de cada PDF
+(NC252372, NC273940…) es el consecutivo contable, NO la Nota Electrónica.
+La NE real se leyó del CONTENIDO de cada CRRP: 471130→**310538**,
+436861→**332799**, 442517→**332803**, 441161→**332841**, 420099→**335508**,
+443566→**335511**, 486894→**335512**. Con el número del nombre, nada habría
+cruzado con el share ni con el CUV.
+
+Quedó listo `tools\lotes\preparar_acta869.ps1`: un solo comando que arma las
+carpetas del lote (`LOTE_ACTA869_2026-09`), copia XML y CUV del share,
+verifica el CUV de cada nota y dice cuáles quedan LISTAS PARA CARGAR y
+cuáles bloqueadas. También `tools\lotes\lista_acta869_dispensario.csv` (la
+lista NE↔factura para el robot). El cargue al SIMED va después del chequeo:
+piloto de 1 y luego masivo.
+
+**Ojo:** en la grilla del portal también aparecen 404136, 410675 y 435485
+(las 3 con RVC086 desde junio) — para esas NO vino nota nueva en el ZIP;
+siguen bloqueadas. Y de las 3 pedidas a Facturación sigue faltando la de
+**443525**.
+### 21-09-2026 — Dispensario: armado el tercer archivo de cargue masivo (las 116 que faltaban)
+
+**De dónde salen.** El archivo `RECEPCION DE OBJECIONES POR TRAMITAR A SEPT 18`
+trae **543 objeciones** del Dispensario. El 18-09 se armaron los dos primeros
+archivos de cargue masivo con **427** de ellas; las **116 restantes** quedaron
+por fuera porque son glosas viejas —de **julio y agosto**, consecutivos 186091
+a 187941— y no aparecen en ninguno de los exports del DGH que se tenían
+(los de agosto y septiembre arrancan en el consecutivo 188220).
+
+**Lo que se entregó.** `MASIVO_DISPENSARIO_21092026_3.xlsx`: **116 renglones,
+46 facturas, $18.788.156** objetados. Mismo formato de los dos anteriores
+—hoja `CRRPSEGUIMIENTORECEPCIONOBJECIO`, las 34 columnas del export del DGH más
+`FECHA DE CARGUE` (2026-09-21), `CODIGO RESPUESTA` (RE9901), `VALOR ACEPTADO`
+(0) y `OBSERVACION`—. Caben en un solo archivo porque el tope del cargue es de
+400 facturas.
+
+**Los textos de respuesta.** Cuatro, según el concepto de la objeción:
+tarifas (65), facturación por cantidades (37), facturación por servicio
+«incluido en otro» (5) y soportes (9). El de cantidades es nuevo: las glosas
+de julio no discuten la tarifa sino los días de estancia y el número de
+atenciones, y ahí el argumento correcto es que las cantidades son las que
+están registradas en la historia clínica, no el de «el código es propio».
+
+**El enredo de los Oid, que costó media tarde.** El DGH identifica cada
+objeción con dos números y hacen falta los dos: el **`Oid`**, que es del
+trámite (uno por factura), y el **`ListadoConceptos.Oid`**, que es del renglón
+(uno por objeción). El archivo de recepción por tramitar no trae ninguno.
+
+Lo que enredó todo es que Dinámica Gerencial saca las objeciones por **dos
+reportes con nombres casi iguales**, y solo uno sirve:
+
+| Reporte | Hoja | Columnas | ¿Trae el Oid del renglón? |
+|---|---|---|---|
+| Recepción de objeciones | `CRRPRECEPCIONOBJECION` | 26 | **No** |
+| **Seguimiento** recepción de objeciones | `CRRPSEGUIMIENTORECEPCIONOBJECIO` | 34 | **Sí** |
+
+El segundo es el bueno, y no es ningún reporte raro: es el mismo de donde
+salen los archivos de glosas de cada mes. Se vio clarísimo en la
+HUS0000532482: en el reporte corto sus 38 objeciones vienen todas con el mismo
+número, el 609759, así que no había forma de saber a cuál pegarle cada
+respuesta.
+
+**Cómo se resolvió.** Yesid pasó las bases de glosas de julio, agosto y
+septiembre, que son de ese reporte bueno. Los 116 renglones salieron completos:
+**89 en la de julio y 27 en la de agosto** —los 46 trámites, cada renglón con
+su propio número—. El bot los pegó todos y de paso llenó el saldo de la factura
+y el usuario que confirmó. El archivo quedó listo para cargar:
+`MASIVO_DISPENSARIO_21092026_3_FINAL.xlsx`.
+
+**Un detalle que ya está resuelto en el bot.** Esas bases son hojas de trabajo
+del área, no exports crudos: llevan el título en las primeras filas (el
+encabezado está en la fila 5 en julio, en la 3 en agosto y en la 4 en
+septiembre) y tienen columnas renombradas a mano —`FACTURA`,
+`Consecutivo - NO GLOSA`, y el valor del renglón como `ValorObjecion` a
+secas—. El bot ahora busca el encabezado donde esté, reconoce esos nombres,
+acepta varias bases de una vez y distingue solo cuál archivo es el masivo, así
+que no importa en qué orden se le pasen.
+
+**Ojo con tres de este lote** (ya venían marcadas del 18-09 para mirar antes de
+enviar): **HUS0000532482** (dicen que se cobraron 2 días de estancia de más:
+ingreso 17 de mayo, egreso 18 de junio), **HUS0000538141** (dicen que un
+desbridamiento se facturó dos veces el mismo día) y **HUS0000533024** (dicen
+que los anticuerpos irregulares no se reconocen antes de 72 horas de la
+transfusión). En las tres la respuesta quedó redactada —ninguna glosa se deja
+sin contestar, porque sin respuesta se pierde completa— pero conviene
+confrontarlas con la historia clínica antes del cargue.
+
+
 ### 17-09-2026 — Dispensario: cargado el GI-33-5486-2026, y el pagador cambió de argumento
 
 **Lo que llegó.** El export `GLOSAS_16_SEPTIEMBRE` traía 693 glosas: 665 de
@@ -17894,6 +18228,74 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
+### ADRES — el lote del 22-09, antes de volverlo a grabar
+- Subir `OBJECIONES_ADRES_22092026.xlsx` **completo, de una sola vez**, con el
+  piloto de una factura primero.
+- **Revisar las 86 glosas que el bot repartió entre varios servicios** (hoja
+  `REVISAR`). Son las causales de la reclamación entera, que valen más que
+  cualquier servicio suelto de su factura. La plata y la causal no cambiaron;
+  lo que cambió es que ahora van en varios renglones en vez de uno. Si el área
+  prefiere no partirlas, se listan aparte y se resuelven a mano.
+- **Guardar el archivo de errores que devuelva DGH** y pasármelo, junto con los
+  anteriores: el bot los usa como memoria (`--errores`).
+- **Preguntarle a facturación** por qué las cuentas del ADRES quedan con tan
+  pocos servicios registrados, y por qué los honorarios y los derechos de sala
+  no están como servicio aparte. Ése es el problema de fondo.
+
+### ADRES — volver a subir el lote, ahora con los códigos buenos (22-09)
+- Subir `OBJECIONES_ADRES_22092026.xlsx` **completo, de una sola vez**. Piloto
+  de una factura primero, como siempre.
+- **Guardar el archivo de errores que devuelva DGH** y pasármelo: el bot lo usa
+  como memoria (`--errores`) y ya no repite un código tumbado. Los dos que hay
+  se guardan también, no se botan.
+- **Revisar los 72 renglones nunca probados** en la hoja `REVISAR` — 17 están
+  en 9 facturas que nunca se han subido, así que de ésos no hay veredicto.
+- **Preguntarle a facturación** por qué las cuentas del ADRES quedan con tan
+  pocos servicios registrados, y por qué los honorarios y los derechos de sala
+  no están como servicio aparte. Ése es el problema de fondo y no se arregla
+  desde el archivo de objeciones.
+
+### ADRES — los 146 renglones que DGH rechazó del cargue del 18-09
+- Volver a subir `OBJECIONES_ADRES_RECHAZADAS_CORREGIDAS.xlsx` (los 146 ya con
+  el código cambiado). Piloto de una factura primero.
+- **Revisar los 85 del sustituto.** Son los honorarios y los derechos de sala:
+  la cuenta por cobrar no tiene esos servicios, así que el bot les colgó el
+  renglón de más peso de la factura. La plata está bien; el servicio es de
+  relleno. Están en la hoja `QUE_CAMBIO`.
+- **Preguntarle a facturación** por qué las cuentas del ADRES quedan con tan
+  pocos servicios registrados — `HUS0000462027` tiene uno solo para una
+  factura con honorarios, derechos de sala y nasosinuscopia.
+
+### ADRES — el lote del 21-09, antes de cargarlo
+- **Confirmar los 16 renglones que el bot completó con un servicio de la misma
+  factura.** Están marcados uno por uno en la hoja `REVISAR` de
+  `CRUCE_ADRES_21092026.xlsx`, con el motivo de cada uno. Son los únicos que
+  necesitan ojo humano: los otros 1.091 salieron del código que la glosa nombra
+  o del renglón que el cruce encontró.
+- **Revisar lo que el cuadre quitó.** El detalle del ADRES repetía $183
+  millones; lo quitado quedó listado en `REVISAR`. Vale la pena mirarlo antes
+  de subir, por si alguna de esas causales sí era plata aparte.
+- **Piloto de UNA factura** antes del cargue masivo, como siempre.
+- **Reclamarle al ADRES** los cuatro renglones donde objetan más de lo
+  facturado: `HUS0000462678` (servicios 29522-04, 29523-4 y 29523-5, por
+  $10.800, $8.000 y $28.000 de más) y `HUS0000467208` (servicio 19992, $91.000
+  de más).
+
+### Dispensario — el tercer masivo, antes de cargarlo (21-09)
+- El archivo ya está completo y se puede cargar:
+  `MASIVO_DISPENSARIO_21092026_3_FINAL.xlsx`, **116 objeciones de julio y
+  agosto, 46 facturas, $18.788.156**, con los dos Oid puestos.
+- Antes de enviarlo, confrontar con historia clínica la **HUS0000532482**
+  (dicen que se cobraron 2 días de estancia de más), la **HUS0000538141**
+  (dicen que un desbridamiento se facturó dos veces) y la **HUS0000533024**
+  (dicen que los anticuerpos irregulares no se reconocen antes de 72 horas de
+  la transfusión).
+- El export que se usó trajo además **14 renglones que no van en este masivo**,
+  por $12.761.012: **seis devoluciones** (consecutivos 186548, 186549, 186550,
+  187900, 187901 y 187902, por $12.451.512), que van por su propio trámite, y
+  **ocho de pertinencia médica** (186087, 186089 y 186090, por $309.500), que
+  son de auditoría médica. Quedan sin trabajar.
+
 ### COOSALUD GI-33-5487-2026 — lo que falta del paquete (17-09)
 - **Una sola factura: HUS0000547990, $182.930.** Es la única de las 665 sin
   pantallazo de cierre. Vence el **06/10**. Lo más corto es contestarla a mano
@@ -18879,21 +19281,43 @@ Tres cosas, en este orden:
   «Reemplazar» marcado — el 010101 debe quedar en $777.793.
 
 
-### Notas crédito del Dispensario (nuevo, 24-08)
+### Notas crédito del Dispensario (actualizado 21-09)
 - ~~Cargar al SIMED las notas del acta 858 con CUV vigente~~ **Hecho el
   mismo 24-08: las 21 del acta 858 quedaron cargadas (21/21 OK).**
+- **Expedientes para notas de las 8 facturas radicadas de sept** (553003,
+  553016, 553306, 553762, 554159, 554912, 559329, 559335): expedientes
+  armados y verificados el 21-09 (las 8 con CUV aprobado). **Antes de
+  emitir las notas de 559335 y 553306, consultar con FACTURACIÓN el fin
+  del periodo declarado en su XML** (559335: fin 13-may vs egreso real
+  12-mar, +62 días; 553306: +18 horas) — es un flanco de objeción
+  documental. Para las fechas de atención de las notas, usar las del RIPS.
+  Detalle: `tools\lotes\VERIFICACION_FECHAS_8_FACTURAS.docx`.
+- **LO PRIMERO — Acta 869, cargar las 3 aprobadas:** el chequeo del 21-09 dio
+  **3 listas / 4 bloqueadas**. Piloto con la 335508 (fact. 420099, browser
+  visible) y luego las otras 2 (335511 y 335512) con la lista
+  `lista_acta869.csv` del lote (ya sale SOLO con las aprobadas):
+  `py tools\cargar_soportes_simed.py --destino "D:\USUARIO CARTERA\Documents\NOTAS ANTIGUAS\LOTE_ACTA869_2026-09\NOTAS" --solo 335508 --con-cabeza --reporte ...`
+  Anotar el resultado del cargue aquí.
+- **Acta 869, escalar las 4 rechazadas a SISTEMAS** (texto de correo listo en
+  el chat del 21-09): 332799 (436861, RVC086) y 332841 (441161, RVC086) y
+  332803 (442517, RVG20 precio CUM 20131527-2) **repitieron el rechazo del
+  informe del 24-08 — la nota nueva sin corregir el RIPS no sirve**; y
+  310538 (471130, RVG01: fecha de fallecimiento del paciente anterior a la
+  atención — corregir ese dato en el RIPS). Cuando SISTEMAS revalide:
+  re-correr `preparar_acta869.ps1` (detecta solo el CUV nuevo) y cargar.
 - **Las 13 anulaciones/trámite con CUV vigente** (notas 332526, 332710,
   332712, 332724, 332746, 332747, 332749, 332774, 332798, 332952, 333121,
   333122, 333198) no van por la pantalla de glosas del robot: definir con el
   gestor del Dispensario por qué canal las recibe y enviarlas (las carpetas
   ya están completas y renombradas).
-- **SISTEMAS:** entregarles el informe de los 52 rechazos de CUV y hacerles
-  seguimiento — 47 solo necesitan revalidación (timeout del validador), 2
-  con diagnóstico repetido (436861 y 441161), 1 precio de medicamento
-  (442517), 2 factura referenciada (549496 y 545752). Cuando revaliden:
-  recopiar los CUV del share, re-verificar y cargar las nuevas en firme.
-- **Facturación:** pedir las notas crédito de las 3 facturas aceptadas en el
-  acta 858 que no aparecen en el CRRP: 443525, 443566 y 486894.
+- **SISTEMAS:** de los 52 rechazos del informe del 24-08, con el acta 869
+  Facturación ya re-emitió las notas de 436861, 441161 y 442517 (el CUV
+  nuevo se comprueba con el script de arriba). Siguen pendientes las 2 de
+  factura referenciada (549496 y 545752) y el resto de revalidaciones por
+  timeout. Y de junio siguen SIN nota nueva las 3 con RVC086: 404136,
+  410675 y 435485 (aparecen en la grilla de conciliadas pero no hay CRRP).
+- **Facturación:** de las 3 aceptadas sin NC del acta 858 llegaron 443566 y
+  486894 en el acta 869; **sigue faltando la de 443525**.
 - **Acta 879:** quedan 2 líneas de la factura 474268 (CL0801, $6.093) sin
   texto de la doctora, y 3 líneas sin decidir (478141 $1, 487192 $20,
   481589 $1.705.924); confirmar fecha y número contra el PDF firmado.

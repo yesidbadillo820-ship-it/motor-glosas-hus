@@ -1,5 +1,201 @@
 # Registro de cambios
 
+## Sesión 22-sep-2026 (tarde) — Ningún servicio carga más plata de la que vale
+
+**El tercer filtro de DGH**, y el que tumbó el cargue con 49 mensajes:
+
+    El VALOR OBJECION no puede ser mayor al valor del servicio (72.000,00).
+    El TOTAL de conceptos objetados al servicio 35102 es mayor que el valor
+    del servicio.
+
+Dos reglas: ningún renglón objeta más de lo que vale su servicio, y la suma de
+los que caen sobre el mismo servicio tampoco. El `Vr_SERVICIO` del export es el
+cupo bueno —los importes que DGH reclamó coinciden con él uno a uno—. El bot
+colgaba la glosa del servicio que mejor encajaba **por nombre**, sin mirar la
+plata: en la `HUS0000462372` había $409.500 sobre un servicio de $72.000.
+
+`repartir_por_capacidad()` reparte por cupo: primero las glosas que nombran su
+servicio, después las demás de mayor a menor al servicio que mejor encaje —y
+entre los que caben, al que menos cupo le sobre, que baja las partidas de 326 a
+86—, y lo que no cabe en ninguno suelto se reparte entre varios sin tocar la
+plata ni la causal. `valores_que_no_caben_en_el_servicio()` lo comprueba sobre
+el archivo terminado.
+
+**El homologador tapa los huecos del manual.** El `053114` del bloqueo
+simpático no está en el `MANUAL_SOAT_UVB` y el *Homologador Gold Standard 2026*
+lo da como `1503`; sin él la `HUS0000462534` se quedaba sin cupo para
+$3.488.200. Con `--homologador` se usa de respaldo —2.586 códigos que el manual
+no traía— y **el manual sigue mandando donde los dos hablan**.
+
+Sobre el lote:
+
+| | antes | después |
+|---|---|---|
+| Renglones que pasan el valor de su servicio | 34 | **0** |
+| Servicios cuya suma pasa su valor | 29 | **0** |
+| Renglones con código que DGH ya rechazó | 0 | **0** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+
+El archivo pasa de 1.107 a **1.383 renglones**: son los mismos pesos, partidos
+como DGH los pide, uno por servicio.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **107 pruebas**
+(10 nuevas).
+
+
+## Sesión 22-sep-2026 — En la celda va el SOAT, y DGH tiene la última palabra
+
+**Dos errores míos, los dos del mismo cargue.**
+
+**1. Se escribía el código del hospital.** El paso que cambia el servicio
+cuando la cuenta no lo tiene ponía **el código del export del DGH tal cual**,
+sin pasarlo por el `MANUAL_SOAT_UVB`. El manual estaba cargado y la traducción
+existía. La prueba, en el propio archivo de errores: `10A004` rechazado y
+`38134` —su traducción— aceptado en 9 facturas; `221401` rechazado cuando
+debía ir `18108`. Ahora `_mejor_renglon()` devuelve el código ya traducido y
+**en la celda va siempre el del tarifario**.
+
+**2. La regla de la sesión anterior estaba mal.** Del primer archivo de errores
+se concluyó que «un código del export del DGH de esa factura pasa». El segundo
+lo desmiente: rechazó **65 códigos que estaban en ese export**. El export no es
+la lista de lo que la cuenta por cobrar tiene.
+
+Lo único que lo sabe es lo que DGH ya dictaminó. `leer_veredicto_dgh()` lee los
+archivos de errores (`--errores`, varios a la vez) y saca, por factura, lo que
+aceptó y lo que rechazó: **287 códigos aceptados y 124 rechazados** en los
+1.607 renglones de los dos archivos, y el veredicto es del código, no del
+renglón — ni uno solo aceptado en una factura y rechazado en otra. Ese
+veredicto manda sobre el export en `_codigos_de_la_cuenta()`, y los cuatro
+escalones y el cambio **nunca vuelven a escribir un código tumbado**.
+
+Sobre el lote del 21-09, que ya se había entregado:
+
+| | antes | después |
+|---|---|---|
+| Renglones con código que DGH ya rechazó | 77 | **0** |
+| Códigos del hospital sin traducir | 102 | **0** |
+| Renglones con código que DGH ya aceptó | — | **1.035 de 1.107** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+
+**El manual manda sobre el homologador.** Donde discrepan —`814505` es `18235`
+para el `MANUAL_SOAT_UVB` y `13725` para el *Homologador Gold Standard 2026*—,
+vale el manual: de los 124 rechazados, su traducción acierta 30 veces y la del
+homologador ninguna. Lo confirmó el área.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **97 pruebas**
+(10 nuevas).
+
+
+## Sesión 21-sep-2026 (noche) — DGH sólo acepta servicios que la cuenta tenga
+
+**El archivo de errores del cargue del 18-09 lo dejó medido.** De 927
+renglones subidos, DGH rechazó **146**, todos con el mismo mensaje:
+
+    Consecutivo (7), fila (45), cuenta por cobrar (HUS0000462027),
+    servicio (39006): la cuenta por cobrar no tiene asociado el servicio.
+
+Cruzando los 927 contra el export del DGH, sin una sola excepción en contra:
+
+| Lo que llevaba el renglón | Aceptados | Rechazados |
+|---|---|---|
+| Un código del export del DGH de esa factura | **408** | 0 |
+| Su traducción con el `MANUAL_SOAT_UVB` | **368** | 0 |
+| Cualquier otra cosa | 5 | **146** |
+
+Veníamos dando por hecho que el código SOAT que la glosa nombra siempre
+servía. Sirve sólo cuando coincide con lo que la cuenta por cobrar tiene.
+Los 88 más repetidos de los rechazados son la familia quirúrgica —honorarios
+de cirujano (28), de anestesiólogo (21), de ayudantía (20) y derechos de sala
+(19)—: el hospital no los registra como servicio aparte en la cuenta del
+ADRES.
+
+`cambiar_los_que_la_cuenta_no_tiene()` corre después de los cuatro escalones y
+cambia el código que la cuenta no tiene por el renglón de esa misma factura
+que mejor encaja, marcándolo en `REVISAR` con el que la glosa nombraba. La
+plata y la causal no se tocan. `codigos_que_la_cuenta_no_tiene()` lo comprueba
+sobre el archivo terminado y devuelve error si queda alguno.
+
+De paso se sacó el escogedor de renglón a `_mejor_renglon()`, que ahora
+comparten el cuarto escalón y el cambio.
+
+**Sobre el lote del 21-09 ya entregado: llevaba 151 renglones que DGH habría
+rechazado igual.** Con el arreglo son **0**, y sigue cuadrando en
+$261.806.946 con 0 celdas vacías.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **87 pruebas**
+(10 nuevas).
+
+
+## Sesión 21-sep-2026 (tarde) — Las 547 sin código, y que todo cuadre
+
+Dos cosas pidió el área, y las dos quedaron: **ninguna celda de servicio vacía**
+y **cada factura sumando lo que el ADRES reporta glosado**.
+
+**Las 547.** El tarifario SOAT no codifica dispositivos, insumos ni material de
+osteosíntesis, así que el ADRES los manda sin código: 547 de las 1.650 glosas
+del lote. DGH no acepta `SLNSERPRO` en blanco. Ahora el bot baja cuatro
+escalones hasta llenarla, y ninguno inventa nada —el código siempre sale de esa
+misma factura—:
+
+1. el código SOAT que la propia glosa nombra;
+2. el renglón que el cruce encontró en el export del DGH de esa factura,
+   traducido al SOAT cuando `MANUAL_SOAT_UVB` lo traduce (`--manual-soat`);
+3. el único código SOAT que nombran las otras glosas de su factura;
+4. **nuevo** — `completar_de_la_factura()`: el renglón de esa factura que mejor
+   encaja, por palabras compartidas (2 puntos) y valor exacto (1 punto); si
+   nada puntea, el de más peso. Dos glosas no se amontonan en un renglón
+   mientras quede otro libre.
+
+El escalón 4 es el que cerró el archivo: 531 celdas las llenó el escalón 2 y
+las **16** que quedaban, el 4. Ahí caen el dispositivo que cada uno llama
+distinto —«CAUCHO SUCCION 3M X 6.4 MM. REF LM-86-300» del ADRES contra «TUBO
+SILICONADO PARA SUCCION SIN CANULA DE YANKAUER» del hospital, los dos de
+**$37.800**— y las causales que van por la reclamación entera. Todo lo que
+llena el escalón 4 sale marcado en `REVISAR`.
+
+**El cuadre.** El detalle del ADRES cuenta la misma plata más de una vez:
+sumaba **$445.185.555** contra los **$261.806.946** que el propio ADRES reporta.
+Con `--valor-glosado` el bot deja cada factura en su cifra exacta, quitando de
+menos invasivo a más —las causales de la reclamación entera, un grupo de causal
+completo (combinaciones de hasta cuatro códigos), el subconjunto más ajustado
+por encima de la meta y, de último recurso, ajustar el renglón mayor—. Lo
+quitado y lo ajustado va al archivo de cruce con su motivo. Como `CROTIPOBJ` es
+de la factura entera, se vuelve a decidir con los renglones que quedaron.
+
+Resultado del lote del 21-09: **1.107 objeciones · 37 facturas ·
+$261.806.946**, **37 de 37 facturas cuadran**, **0 celdas vacías** y ningún
+código que no salga de su propia factura.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **77 pruebas**
+(19 nuevas: el manual del SOAT, los escalones 2 y 4, y el cuadre).
+
+
+## Sesión 21-sep-2026 — El ADRES cambió la forma de la observación
+
+El bot no podía leer el paquete nuevo. El ADRES manda el servicio metido en el
+texto de la observación, y cambió el orden:
+
+    forma A (31073)   …-Procedimientos-39145-Consulta de urgencias. . POR VALOR $100
+    forma B (21-09)   SE GLOSA--Terapia física, sesión-Procedimientos-29112
+
+En la forma B el código va de último y no hay valor al final, así que la
+expresión de la forma A no calza con ninguna de las 1.650 glosas del lote.
+
+`servicio_de_la_observacion()` ahora prueba las dos. La forma B se ancla en el
+**tipo de elemento** —vocabulario cerrado: `Procedimientos`, `Medicamentos`,
+`Dispositivos Médicos`, `Material de Osteosíntesis`, `Insumo`, `No incluido
+manual tarifario`, `Reclamacion`— y no en contar guiones: los códigos de
+medicamento son registros INVIMA con guión adentro (`1982214-2`, `39007-02`) y
+contarlos de atrás para adelante los partiría en dos.
+
+Sobre el lote real: **1.103 de 1.650 glosas** salen con código (893 del
+tarifario SOAT y 202 registros INVIMA). Las otras 547 son dispositivos médicos,
+insumos y material de osteosíntesis, que el tarifario SOAT **no codifica**: el
+ADRES las manda sin código y el bot rescata el nombre.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **58 pruebas**.
+
+
 ## Sesión 17-sep-2026 (noche) — En el ADRES, `SLNSERPRO` lleva el código SOAT
 
 **El bot ponía el código equivocado.** `organizar_objeciones_adres_base.py`
