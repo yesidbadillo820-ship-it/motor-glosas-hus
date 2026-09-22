@@ -1,5 +1,41 @@
 # Registro de cambios
 
+## Sesión 22-sep-2026 (tarde) — El consolidado avisa el plazo de radicar, los meses del egreso y el envío repetido
+
+Pedido de Yesid sobre el Excel del consolidado de Pre-auditoría, con las dos
+reglas confirmadas por él: los **22 días hábiles se cuentan desde la fecha de
+la factura** (CxC.Fecha) y los **meses se cuentan desde el egreso real del
+RIPS** (solo el entero de meses).
+
+- **`app/services/plazo_radicacion.py` (nuevo):** `dictamen_plazo()` con el
+  calendario colombiano de festivos (`festivos_colombia`). Textos:
+  `VENCIDA` / `VIGENTE (quedan N háb.)` / `ya radicada` / `sin fecha de
+  factura`. Los 22 días son **regla operativa del área (22-09-2026)**, no una
+  cita normativa — queda documentado porque este repo ya tuvo una cita legal
+  inventada con ese mismo número.
+- **`app/services/egreso_rips_service.py` (nuevo) + tabla
+  `preaud_egresos_rips`:** memoria de egresos del RIPS. Memoria primero;
+  lo que falte se lee del servidor con presupuesto de 45 s por export (el
+  túnel corta las respuestas largas) y queda «pendiente de leer»; las fallas
+  se recuerdan y se reintentan a los 7 días; sin ruta configurada la celda
+  dice «ruta del servidor sin configurar». La revisión de atención
+  (`preauditoria_atencion_service.revisar`) **también escribe la memoria**:
+  auditar llena el Excel.
+- **`preauditoria_excel.py`:** 4 columnas nuevas **al final** de la hoja
+  FACTURAS (V–Y; las 21 de siempre no se mueven, las fórmulas de las otras
+  hojas siguen apuntando igual): días hábiles desde la factura, ¿vencida para
+  radicar? (rojo si VENCIDA), meses desde el egreso (o la nota de por qué no),
+  y el envío ya venía en otro oficio (ámbar, con el radicado). El mapa
+  envío→oficios se arma con una sola consulta, nunca una por factura.
+- **`preview_envio` + pantalla:** el botón «Ver antes» valida el envío ANTES
+  de ingresarlo — alerta con las facturas que ya pasaron los 22 días hábiles,
+  los meses de las que ya se conocen y (como ya hacía) el otro oficio donde
+  venía el envío.
+
+**29 pruebas nuevas:** `tests/test_services/test_plazo_radicacion.py` (10),
+`tests/test_services/test_egreso_rips_service.py` (9), 2 del guardado desde
+la revisión de atención y 9 de columnas del Excel + validación del preview en
+`tests/test_api/test_preauditoria.py`.
 ## Sesión 22-sep-2026 (noche) — El archivo se arma desde los servicios del DGH
 
 **El cambio de fondo, y el que hizo que cuadraran los servicios y no sólo la

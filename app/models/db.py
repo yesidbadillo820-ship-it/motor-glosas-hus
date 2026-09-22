@@ -1202,6 +1202,33 @@ class ItemDetalladoAdresRecord(Base):
 # ============================================================
 
 
+class EgresoRipsRecord(Base):
+    """La fecha de egreso de una factura, leída del RIPS y guardada.
+
+    22-09-2026. El Excel del consolidado muestra los meses transcurridos desde
+    el egreso (lo pidió Yesid, y es el reloj de la prescripción). Esa fecha
+    vive en el RIPS del servidor de facturación electrónica: leerla en vivo
+    para miles de filas tardaría más de lo que aguanta la conexión del motor.
+    Acá se guarda la primera lectura y las siguientes salen al instante.
+
+    También se guardan las lecturas FALLIDAS (`problema` dice por qué), para
+    no gastar el tiempo de cada export volviendo a buscar un RIPS que no
+    está; a la semana se reintenta, por si ya lo subieron.
+    """
+
+    __tablename__ = "preaud_egresos_rips"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura = Column(String(30), nullable=False, unique=True, index=True)
+    fecha_egreso = Column(DateTime(timezone=True), nullable=True)
+    # El RIPS no traía fecha de salida y se dedujo de la última atención (se
+    # puede quedar corta: caso HUS559324). La pantalla y el Excel lo dicen.
+    egreso_deducido = Column(Boolean, default=False, nullable=False)
+    archivo = Column(String(400), nullable=True)
+    problema = Column(String(300), nullable=True)
+    leido_en = Column(DateTime(timezone=True), nullable=False)
+
+
 class OficioRecepcionRecord(Base):
     """Oficio radicado por Facturación que entrega facturas a pre-auditoría.
 

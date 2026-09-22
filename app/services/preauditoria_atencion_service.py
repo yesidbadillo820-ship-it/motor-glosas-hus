@@ -37,7 +37,7 @@ from app.services.cotejo_fechas_atencion import ADVIERTE, GRAVE, cotejar, hay_re
 from app.services.fechas_declaradas_factura import buscar as buscar_declaradas
 from app.services.prescripcion_adres import MESES_PLAZO_ADRES, evaluar
 from app.services.rips_fechas_atencion import fechas_de_archivo
-from app.services.rips_localizador import localizar
+from app.services.rips_localizador import localizar, raiz_facturacion_electronica
 
 # Motivo por el que no se revisó, cuando no aplica.
 NO_ES_ADRES = "Esta factura no es del ADRES: el plazo desde el egreso no le aplica."
@@ -74,6 +74,20 @@ def revisar(
 
     ubicado = localizar(factura, fuente.get("f_factura"))
     fechas = fechas_de_archivo(ubicado.ruta) if ubicado.encontrado else None
+
+    # Lo que se leyó del servidor queda aprendido para el Excel del consolidado
+    # (columna «Meses desde egreso (RIPS)»): cada factura que se audita llena la
+    # memoria sin costo extra. Si el guardado falla, la revisión sigue igual.
+    # Solo se anota con la ruta configurada: sin ruta no hubo búsqueda real y
+    # anotar «sin RIPS» taparía la lectura de verdad durante días.
+    try:
+        if raiz_facturacion_electronica():
+            from app.services.egreso_rips_service import guardar_egreso
+
+            guardar_egreso(db, factura, fechas, problema=ubicado.problema or "")
+            db.commit()
+    except Exception:
+        db.rollback()
 
     # Las fechas que el hospital DECLARÓ: salen del XML de la factura
     # electrónica (o del resultado del validador), que están en la misma

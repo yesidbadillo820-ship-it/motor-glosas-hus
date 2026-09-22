@@ -6,7 +6,7 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 17-09-2026
+**Última actualización:** 22-09-2026
 
 ---
 
@@ -1664,6 +1664,43 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 22-09-2026 (tarde) — El Excel del consolidado avisa el plazo, los meses y el envío repetido
+
+Pedido de Yesid con el pantallazo del consolidado: que el Excel diga **si a la
+factura ya se le vencieron los 22 días hábiles para radicar**, **cuántos meses
+lleva desde el egreso** (solo meses: «9», nada de «9 meses y 22 días»), **si el
+número del envío ya venía asociado a otro oficio**, y que esas mismas cosas se
+puedan **validar ANTES de ingresar un envío** a la plataforma.
+
+Quedó así:
+
+- **Cuatro columnas nuevas al final de la hoja FACTURAS** del Excel del botón
+  «Exportar» (las de siempre no se movieron ni un puesto, para no descuadrar a
+  nadie): *Días hábiles desde la factura*, *¿Vencida para radicar? (22 háb.)*
+  —en **rojo** cuando está VENCIDA; si ya se radicó dice «ya radicada» en vez
+  de asustar—, *Meses desde el egreso (RIPS)* y *El envío ya venía en otro
+  oficio* (en ámbar, con el número del otro oficio).
+- Los 22 días hábiles se cuentan **desde la fecha de la factura** y con el
+  calendario colombiano de festivos (el mismo del control de prescripción).
+  Es la regla que fijó el área este 22-09, y así quedó escrito en el código.
+- Los **meses desde el egreso** salen del RIPS del servidor de facturación
+  electrónica. Como leer el servidor es lento, el sistema **va guardando en
+  memoria** lo que ya leyó: cada export lee las que alcance (45 segundos) y
+  las demás quedan «pendiente de leer (vuelva a exportar)» — el siguiente
+  export arranca donde quedó. Además, **cada factura que un gestor abre en
+  «Auditar» también queda aprendida**: auditar llena la memoria sola.
+- **La validación antes de ingresar**: el botón **«Ver antes»** del envío
+  ahora avisa también cuántas facturas ya pasaron los 22 días hábiles (y
+  cuáles), los meses desde el egreso de las que ya se conocen, y —como ya lo
+  hacía— en qué otro oficio venía el envío. Todo eso se ve ANTES de cargar.
+
+**OJO, para que salgan los meses:** en el PC del motor debe existir el archivo
+`config\facturacion_electronica_root.txt` con la ruta del servidor (pendiente
+desde el 08-09, ver PENDIENTE). Mientras no exista, la celda dice «ruta del
+servidor sin configurar» — no se inventa nada.
+
+**29 pruebas nuevas** (el plazo con festivos, la memoria de egresos, las
+columnas del Excel y la validación del envío).
 ### 22-09-2026 (noche) — El archivo se arma al revés: desde los servicios que DGH ya tiene glosados
 
 Yesid lo dijo claro: **«me cuadran los valores pero no los servicios, y
@@ -18286,6 +18323,15 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
+### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09)
+- **Crear en el PC del motor** el archivo
+  `config\facturacion_electronica_root.txt` con una sola línea:
+  `\\172.16.32.83\factura_electronica_net22` (pendiente desde el 08-09 — es el
+  mismo archivo que necesita la ventana de «Auditar» del ADRES). Sin él, la
+  columna de meses dice «ruta del servidor sin configurar».
+- Los **primeros exports** van a salir con varias facturas «pendiente de leer
+  (vuelva a exportar)»: es normal, cada export lee un tanto y la memoria se va
+  llenando sola. Con los días la columna sale completa de una.
 ### ADRES — lo que falta del lote (22-09, noche)
 - **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
   RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.
