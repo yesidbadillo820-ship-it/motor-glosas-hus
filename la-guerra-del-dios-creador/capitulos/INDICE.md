@@ -181,11 +181,24 @@
 
 | # | Título | Protagonista de hilo conductor | Estado |
 |---|---|---|---|
-| 18 | El Instante Cero | Alejandro Magno | ⏳ pendiente |
+| 18 | El Asalto al Olimpo | Alejandro Magno | ✅ |
+| 19 | El Instante Cero | Alejandro Magno | ⏳ pendiente |
 
-> Capítulo final de esta fase de la saga: el asalto conjunto de los 19
-> comandantes humanos sobrevivientes contra el Olimpo Suspendido, la
-> caída de Zeus, la ruptura de la última Llave y el despertar de
-> Apeiron. Se escribe con especial cuidado para no resolver
-> prematuramente el misterio central, tal como exige la regla del
-> proyecto.
+> Capítulo 18: los 19 comandantes humanos sobrevivientes, unidos por
+> primera vez desde el Cisma, asaltan el Olimpo Suspendido. Los nueve
+> Generales Divinos restantes y los Doce Hermanos, cada uno por su
+> propia razón, deciden no intervenir: Zeus pelea completamente solo.
+> Espartaco resulta inmune a su Decreto de Sumisión (rechaza toda
+> autoridad por principio); cuando Zeus responde con su técnica
+> definitiva (El Olimpo Desciende), Alejandro rompe el límite de su
+> propio Eco por segunda vez en la guerra ("El Segundo que Contiene un
+> Imperio") para coordinar a los 18 restantes sin dar una orden que Zeus
+> pueda someter, y lo mata en el único instante en que su trono queda
+> expuesto. Zeus, undécimo y último General vinculado a una Llave, cae.
+
+> Cierre final de esta fase de la saga, en dos capítulos: el asalto
+> conjunto de los 19 comandantes humanos sobrevivientes contra el Olimpo
+> Suspendido y la caída de Zeus (18), seguido de la ruptura de la última
+> Llave, el colapso ontológico y el despertar de Apeiron (19). Se escribe
+> con especial cuidado para no resolver prematuramente el misterio
+> central, tal como exige la regla del proyecto.
