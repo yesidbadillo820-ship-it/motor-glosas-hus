@@ -1057,3 +1057,153 @@ def test_sin_veredicto_todo_sigue_como_estaba():
     registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
     assert ob.cambiar_los_que_la_cuenta_no_tiene(registros, trazas, dgh, {"890793": "39145"}) == 0
     assert registros[0]["SLNSERPRO"] == "39145"
+
+
+# ─── Ningún servicio carga más plata de la que vale ─────────────────────────
+#
+# La tercera cosa que DGH comprueba, y la que tumbó el cargue del 22-09-2026
+# con 49 mensajes: «El VALOR OBJECION no puede ser mayor al valor del servicio
+# (72.000,00)» y «El TOTAL de conceptos objetados al servicio ... es mayor que
+# el valor del servicio». El Vr_SERVICIO del export es el cupo bueno: los
+# importes que DGH reclamó coinciden con él uno a uno.
+
+
+def test_la_objecion_que_cabe_se_queda_donde_esta():
+    filas = [("HUS0000405315", "TA0201", 100, OBS_CONSULTA)]
+    dgh = {"HUS0000405315": [_linea("39145", "CONSULTA DE URGENCIAS", 85900)]}
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    regs, _, movidas, partidas = ob.repartir_por_capacidad(registros, trazas, dgh)
+    assert (movidas, partidas) == (0, 0)
+    assert regs[0]["SLNSERPRO"] == "39145"
+
+
+def test_la_objecion_que_no_cabe_se_mueve_a_un_servicio_con_cupo():
+    """HUS0000462372: $409.500 colgados de un servicio de $72.000."""
+    obs = _obs("4010- ítem ya cobrado ", "39145", "Consulta de urgencias", "409.500")
+    filas = [("HUS0000462372", "FA2702", 409500, obs)]
+    dgh = {
+        "HUS0000462372": [
+            _linea("39145", "CONSULTA DE URGENCIAS", 72000),
+            _linea("19304", "HEMOGRAMA", 500000),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    regs, tzs, movidas, partidas = ob.repartir_por_capacidad(registros, trazas, dgh)
+    assert (movidas, partidas) == (1, 0)
+    assert regs[0]["SLNSERPRO"] == "19304"
+    assert regs[0]["CROVALOBJ"] == 409500
+    assert ob.AVISO_SIN_CUPO in tzs[0]["aviso"]
+
+
+def test_dos_objeciones_no_se_pasan_del_valor_del_servicio_sumadas():
+    """La otra regla: el TOTAL sobre un servicio tampoco puede pasarse."""
+    obs = _obs("4010- ítem ya cobrado ", "39145", "Consulta de urgencias", "60.000")
+    filas = [
+        ("HUS0000462372", "FA2702", 60000, obs),
+        ("HUS0000462372", "FA2702", 60000, obs),
+    ]
+    dgh = {
+        "HUS0000462372": [
+            _linea("39145", "CONSULTA DE URGENCIAS", 72000),
+            _linea("19304", "HEMOGRAMA", 500000),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    regs, _, _, _ = ob.repartir_por_capacidad(registros, trazas, dgh)
+    assert ob.valores_que_no_caben_en_el_servicio(regs, dgh) == []
+    assert {r["SLNSERPRO"] for r in regs} == {"39145", "19304"}
+
+
+def test_la_glosa_de_la_reclamacion_entera_se_reparte_entre_varios():
+    """No cabe en ninguno suelto: se parte, y los pedazos suman lo mismo."""
+    filas = [("HUS0000462496", "SO6101", 900, OBS_SIN_SERVICIO)]
+    dgh = {
+        "HUS0000462496": [
+            _linea("19304", "HEMOGRAMA", 500),
+            _linea("19305", "PARCIAL DE ORINA", 400),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    regs, tzs, _, partidas = ob.repartir_por_capacidad(registros, trazas, dgh)
+    assert partidas == 1
+    assert len(regs) == 2
+    assert sum(r["CROVALOBJ"] for r in regs) == 900
+    assert {r["SLNSERPRO"] for r in regs} == {"19304", "19305"}
+    assert all(ob.AVISO_PARTIDO in t["aviso"] for t in tzs)
+
+
+def test_al_partir_no_cambia_la_causal_ni_la_factura():
+    filas = [("HUS0000462496", "SO6101", 900, OBS_SIN_SERVICIO)]
+    dgh = {
+        "HUS0000462496": [
+            _linea("19304", "HEMOGRAMA", 500),
+            _linea("19305", "PARCIAL DE ORINA", 400),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    regs, _, _, _ = ob.repartir_por_capacidad(registros, trazas, dgh)
+    assert {r["CRNCONOBJ"] for r in regs} == {"SO6101"}
+    assert {r["CRNCXC"] for r in regs} == {"HUS0000462496"}
+    assert {r["CROTIPOBJ"] for r in regs} == {0}
+
+
+def test_el_cupo_se_suma_cuando_dos_renglones_son_el_mismo_servicio():
+    obs = _obs("4010- ítem ya cobrado ", "39145", "Consulta de urgencias", "150.000")
+    filas = [("HUS0000462372", "FA2702", 150000, obs)]
+    dgh = {
+        "HUS0000462372": [
+            _linea("39145", "CONSULTA DE URGENCIAS", 80000),
+            _linea("39145", "CONSULTA DE URGENCIAS", 80000),
+        ]
+    }
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, servicios_dgh=dgh, trazas=trazas)
+    regs, _, movidas, partidas = ob.repartir_por_capacidad(registros, trazas, dgh)
+    assert (movidas, partidas) == (0, 0)
+    assert regs[0]["SLNSERPRO"] == "39145"
+
+
+def test_sin_export_del_dgh_no_se_reparte_nada():
+    filas = [("HUS0000462372", "FA2702", 409500, OBS_CONSULTA)]
+    trazas: list[dict] = []
+    registros = ob.construir_registros(filas, IDX, fecha=FECHA, trazas=trazas)
+    regs, tzs, movidas, partidas = ob.repartir_por_capacidad(registros, trazas, None)
+    assert (len(regs), movidas, partidas) == (1, 0, 0)
+
+
+def test_la_comprobacion_del_cupo_delata_el_renglon_que_se_pasa():
+    registros = [{"CRNCXC": "HUS0000462372", "SLNSERPRO": "39145", "CROVALOBJ": 409500}]
+    dgh = {"HUS0000462372": [_linea("39145", "CONSULTA DE URGENCIAS", 72000)]}
+    assert len(ob.valores_que_no_caben_en_el_servicio(registros, dgh)) == 1
+
+
+def test_el_cupo_se_mide_sobre_el_codigo_ya_traducido():
+    """El export trae 890793 y en la celda va 39145: el cupo es el mismo."""
+    registros = [{"CRNCXC": "HUS0000405315", "SLNSERPRO": "39145", "CROVALOBJ": 50}]
+    dgh = {"HUS0000405315": [_linea("890793", "CONSULTA DE URGENCIAS", 100)]}
+    assert ob.valores_que_no_caben_en_el_servicio(registros, dgh, {"890793": "39145"}) == []
+
+
+# ─── El homologador tapa los huecos del manual, sin quitarle el mando ───────
+
+
+def test_el_homologador_trae_lo_que_el_manual_no_tiene(tmp_path):
+    """El 053114 del bloqueo simpático no está en el manual; el homologador sí."""
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "CUPS"
+    for _ in range(5):
+        ws.append([])
+    ws.append(["ORDEN", "CUPS VIGENTE", "DESCRIPCIÓN", "Código SOAT", "Descripción SOAT"])
+    ws.append([1, "053114", "BLOQUEO SIMPATICO REGIONAL", "1503", "BLOQUEOS SIMPATICOS"])
+    ws.append([2, "814505", "RECONSTRUCCION LIGAMENTO CRUZADO", "13725", "CORRECCION LIGAMENTARIA"])
+    ruta = tmp_path / "HOMOLOGADOR.xlsx"
+    wb.save(str(ruta))
+    assert ob.leer_homologador_cups_soat(ruta) == {"053114": "1503", "814505": "13725"}

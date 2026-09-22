@@ -1197,6 +1197,55 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 22-09-2026 (tarde) — El tercer filtro de DGH: ningún servicio puede cargar más plata de la que vale
+
+Yesid acomodó el archivo, lo grabó en el sistema y salieron **49 mensajes
+nuevos**. **Buena señal: el problema de los códigos desapareció.** Estos son de
+otra cosa.
+
+**Qué reclamaba DGH:**
+
+    El VALOR OBJECION no puede ser mayor al valor del servicio (72.000,00).
+    El TOTAL de conceptos objetados al servicio ... es mayor que el valor del
+    servicio.
+
+Son dos reglas que no estábamos cumpliendo: **ningún renglón puede objetar más
+de lo que vale su servicio**, y **la suma de los renglones que caen sobre el
+mismo servicio, tampoco**. El bot colgaba la glosa del servicio que mejor
+encajaba por nombre, sin mirar si la plata cabía. En la `HUS0000462372` había
+una glosa de **$409.500** colgada de un servicio que vale **$72.000**.
+
+**Lo primero fue comprobar que la plata cupiera**, porque si no, el problema
+sería del ADRES y no del archivo. Sí cabe: en las 37 facturas lo objetado
+($261,8 millones) nunca pasa lo facturado ($274,2 millones). Era sólo cuestión
+de repartir bien.
+
+**Cómo quedó el reparto:** la glosa que nombra su servicio se queda ahí si el
+cupo alcanza; las demás van al servicio con cupo que mejor encaje; y **86
+glosas que valen más que cualquier servicio suelto se reparten entre varios**.
+La plata y la causal no cambian —los pedazos suman exactamente lo mismo— y todo
+queda marcado en REVISAR. Por eso el archivo pasó de 1.107 a **1.383
+renglones**: son los mismos pesos, expresados como DGH los pide, uno por
+servicio.
+
+**Y apareció un hueco que el homologador tapa.** El `053114` (bloqueo
+simpático, $3.488.200 en la `HUS0000462534`) **no está en el MANUAL_SOAT_UVB**,
+y el Homologador Gold Standard 2026 sí lo tiene: **`1503`**. Sin él esa factura
+se quedaba corta de cupo. Así que ahora se pasan los dos archivos: **el manual
+manda donde los dos hablan** —como lo decidió Yesid— y el homologador sólo tapa
+huecos, que son 2.586 códigos.
+
+**El archivo entregado** (`OBJECIONES_ADRES_22092026.xlsx`):
+
+| | antes | ahora |
+|---|---|---|
+| Renglones que pasan el valor de su servicio | 34 | **0** |
+| Servicios cuya suma pasa su valor | 29 | **0** |
+| Renglones con código que DGH ya rechazó | 0 | **0** |
+| Renglones con código que DGH ya aceptó | — | **1.160 de 1.383** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+| Celdas vacías · CTNCENCOS con dato · CROTIPOBJ mal | 0 · 0 · 0 | **0 · 0 · 0** |
+
 ### 22-09-2026 — Por qué seguían cayéndose renglones: era el código del hospital, no el del SOAT
 
 Yesid mandó el segundo archivo de errores y lo preguntó de frente: **«si
@@ -17711,6 +17760,20 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
+
+### ADRES — el lote del 22-09, antes de volverlo a grabar
+- Subir `OBJECIONES_ADRES_22092026.xlsx` **completo, de una sola vez**, con el
+  piloto de una factura primero.
+- **Revisar las 86 glosas que el bot repartió entre varios servicios** (hoja
+  `REVISAR`). Son las causales de la reclamación entera, que valen más que
+  cualquier servicio suelto de su factura. La plata y la causal no cambiaron;
+  lo que cambió es que ahora van en varios renglones en vez de uno. Si el área
+  prefiere no partirlas, se listan aparte y se resuelven a mano.
+- **Guardar el archivo de errores que devuelva DGH** y pasármelo, junto con los
+  anteriores: el bot los usa como memoria (`--errores`).
+- **Preguntarle a facturación** por qué las cuentas del ADRES quedan con tan
+  pocos servicios registrados, y por qué los honorarios y los derechos de sala
+  no están como servicio aparte. Ése es el problema de fondo.
 
 ### ADRES — volver a subir el lote, ahora con los códigos buenos (22-09)
 - Subir `OBJECIONES_ADRES_22092026.xlsx` **completo, de una sola vez**. Piloto
