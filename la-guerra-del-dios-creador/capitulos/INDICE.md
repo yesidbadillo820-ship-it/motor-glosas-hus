@@ -11,9 +11,19 @@
 | 1 | El Ritual Prohibido | Alejandro Magno | ✅ |
 | 2 | Mil Rostros, Ninguna Verdad | Catalina de Erauso | ✅ |
 | 3 | El Rey que No Pidió Corona | Alejandro Magno / Espartaco | ✅ |
-| 4 | El Primer Frente | — | ⏳ pendiente |
+| 4 | El Primer Frente | Alejandro Magno | ✅ |
 
-## Arcos 2-12
+> Arco 1 completo (4/4 capítulos). Cierra con Zeus declarando la guerra
+> abierta tras el primer choque real contra un ejército divino (los
+> Olímpicos) en las Llanuras del Horizonte.
+
+## Arco 2 — Primera Sangre
+
+| # | Título | Protagonista de hilo conductor | Estado |
+|---|---|---|---|
+| 5 | El Desierto no Perdona | Khalid ibn al-Walid | ⏳ pendiente |
+
+## Arcos 3-12
 
 Pendientes — se escriben en orden, uno a la vez, para no adelantar
 revelaciones ni perder consistencia con lo ya escrito.
