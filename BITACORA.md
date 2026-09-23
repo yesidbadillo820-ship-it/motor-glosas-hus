@@ -10,6 +10,38 @@
 
 ---
 
+### La alerta de facturas sin enviar congelaba el navegador — ya arreglado (23-09, urgente)
+
+Cuarto sobresalto del mismo día. Yesid avisó que un auditor no pudo generar
+un oficio de devolución; al revisar salió que la pantalla se quedaba
+congelada con el aviso de Chrome **«La página no responde»**. Esta vez el
+motor NO tenía la culpa —ya contestaba rápido, por el arreglo de hace un
+rato—: el que se ahogaba era el **navegador**.
+
+**La causa:** la lista nueva de «facturas que Facturación aún no ha
+enviado» se carga sola, sin que nadie la pida, apenas se abre la página. Y
+la traía **completa, de un solo golpe** — sin límite. La fuente de
+Radicación tiene cerca de **190.000 filas**, y como el módulo de
+Pre-auditoría es nuevo, casi ninguna tiene todavía una factura cruzada: la
+lista de "pendientes" podía traer decenas de miles de filas de una vez. El
+navegador se trababa armando esa tabla gigante, y por eso la pantalla no
+respondía — no era un error, era que se quedaba pensando.
+
+**Arreglado:** la lista ahora se pide **de a 50**, con los mismos botones
+de página (← Pág X/Y →) que ya tiene la tabla de Oficios desde hace meses.
+Los números de arriba (cuántas están sin enviar, cuántas vencidas, cuánta
+plata) siguen contando el total real, no solo lo que se ve en pantalla.
+
+**No hace falta reiniciar el motor** (no es una columna ni un índice
+nuevo): basta con bajar la página nueva —doble clic en
+`tools\ACTUALIZAR_PAGINA.cmd`, o esperar el autodespliegue— y en cada PC
+apretar **Ctrl + F5**.
+
+**8 pruebas nuevas** (5 de la lista con muchas facturas pendientes, 3 de
+que la pantalla de verdad pide por páginas).
+
+---
+
 ### La alerta de facturas sin enviar dejaba lentos todos los PC — ya arreglado (23-09, urgente)
 
 Minutos después del hotfix anterior, Yesid avisó: la página cargó, pero

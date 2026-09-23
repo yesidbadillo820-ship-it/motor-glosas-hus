@@ -198,6 +198,16 @@ class TestAlertaDeLos12DiasDeFacturacion:
             r"if\(v==='fuentes'\)\{[^}]*cargarPendientesFacturacion\(\);?[^}]*\}", t
         ), "no se refresca al entrar a la pestaña Fuentes"
 
+    def test_trae_un_paginador(self):
+        """23-09-2026, caso real: la fuente tiene ~190.000 filas y esta
+        lista salía completa de un solo golpe — el navegador se congelaba
+        armando la tabla ("La página no responde"). Debe pedirse de a
+        páginas, igual que la tabla de Oficios."""
+        t = _texto()
+        assert 'id="pg-pendientes-fact"' in t
+        assert "pager(document.getElementById('pg-pendientes-fact')" in t
+        assert "per_page=50" in t
+
     def test_se_refresca_al_subir_un_excel_de_radicacion_nuevo(self):
         """Subir Radicación puede traer facturas nuevas: la alerta debe
         verlas sin que el auditor tenga que cambiar de pestaña."""
@@ -209,8 +219,8 @@ class TestAlertaDeLos12DiasDeFacturacion:
             pytest.skip("node no está instalado en este entorno")
         bloques = _bloques()
         cuerpo = "\n".join(bloques)
-        m = re.search(r"async function cargarPendientesFacturacion\(\)\{.*?\n\}", cuerpo, re.S)
-        assert m, "no existe cargarPendientesFacturacion()"
+        m = re.search(r"async function cargarPendientesFacturacion\(page\)\{.*?\n\}", cuerpo, re.S)
+        assert m, "no existe cargarPendientesFacturacion(page)"
         # Se simulan las piezas que la función usa (fetch, DOM) para poder
         # correrla de verdad, no solo mirar el texto.
         prueba = (
@@ -223,6 +233,8 @@ function cop(v){ return '$ '+Math.round(v||0); }
 function fDia(iso){ return iso||'—'; }
 function cargandoTabla(){}
 function errorTabla(){}
+var PAGER_LLAMADO = null;
+function pager(el,data,fn){ PAGER_LLAMADO = {data:data, fn:fn}; }
 var HTML = {};
 function el(id){
   if(!HTML[id]) HTML[id] = { _html: '', set innerHTML(v){ this._html = v; }, get innerHTML(){ return this._html; } };
@@ -234,9 +246,12 @@ var RESP = {
     {factura:'HUS1', envio:'1', entidad:'EPS X', valor:100000, f_factura:'2026-05-20',
      dias_habiles:40, vencida:true, texto:'VENCIDA'}
   ],
-  total: 1, vencidas: 1, valor_vencido: 100000
+  total: 1, page: 1, per_page: 50, vencidas: 1, valor_vencido: 100000
 };
-async function api(url){ assert.strictEqual(url, '/preauditoria/fuentes/pendientes-facturacion'); return RESP; }
+async function api(url){
+  assert.strictEqual(url, '/preauditoria/fuentes/pendientes-facturacion?page=1&per_page=50');
+  return RESP;
+}
 """
             + m.group(0)
             + """
@@ -246,6 +261,9 @@ cargarPendientesFacturacion().then(function(){
   assert.ok(filas.indexOf('HUS1') !== -1);
   var resumen = document.getElementById('pf-resumen').innerHTML;
   assert.ok(resumen.indexOf('>1<') !== -1, 'no muestra el total');
+  assert.ok(PAGER_LLAMADO, 'no llamó al paginador');
+  assert.strictEqual(PAGER_LLAMADO.data.total, 1);
+  assert.strictEqual(PAGER_LLAMADO.fn, 'cargarPendientesFacturacion');
 });
 """
         )

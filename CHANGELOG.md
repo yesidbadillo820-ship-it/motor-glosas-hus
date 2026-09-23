@@ -1,5 +1,51 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar congelaba el navegador ("La página no responde")
+
+Tercer incidente real de la misma tanda, reportado por Yesid después de que
+otro auditor no pudo generar un oficio de devolución: la pantalla se quedaba
+en blanco con el aviso de Chrome **«La página no responde»**. Esta vez NO
+era el servidor —el hotfix anterior ya lo había dejado respondiendo en
+0,2s—: era el **navegador**, congelado armando en un solo golpe una tabla
+con la lista completa de "facturas que Facturación aún no ha enviado".
+
+**La causa:** la fuente RADICACIÓN tiene del orden de **190.000 filas**
+(dato que ya dejaba escrito un comentario del propio código, en la búsqueda
+de oficios). Como el módulo de Pre-auditoría es nuevo, casi ninguna tiene
+factura cruzada todavía, así que el listado de "pendientes" —que corre
+SOLO, sin que el auditor pida nada, apenas se abre la página— venía
+devolviendo decenas de miles de filas de un tirón, y el navegador se
+trababa construyendo esa tabla entera de una vez. Ni la consulta al
+servidor ni la suite de pruebas lo alcanzaban a ver: las pruebas de este
+hotfix se hicieron con 120 facturas, un número que ya alcanza a mostrar el
+problema (aunque no a congelar nada), porque una prueba con 190.000 filas de
+verdad sería lenta de correr cada vez.
+
+**El arreglo:** el mismo patrón que ya usa la tabla de Oficios desde hace
+meses —paginar de a 50—, aplicado ahora también a esta lista nueva:
+
+- **`app/api/routers/preauditoria.py`:** `GET
+  /preauditoria/fuentes/pendientes-facturacion` ahora recibe `page` y
+  `per_page` y solo devuelve esa página en `items`; `total`, `vencidas` y
+  `valor_vencido` siguen contando TODAS las pendientes, no solo la página
+  visible, para que el aviso no mienta sobre cuántas faltan.
+- **`static/preauditoria.html`:** la tarjeta de la pestaña Fuentes ahora
+  trae su paginador (los mismos botones ← Pág X/Y →  de la tabla de
+  Oficios) y pide de a 50 en vez de todo junto.
+
+No hace falta reiniciar el motor para nada de la base de datos esta vez —es
+código de la página, no una columna ni un índice nuevos—, pero sí toca
+bajar el código nuevo con `ACTUALIZAR_PAGINA.cmd` (o esperar el
+autodespliegue) y refrescar el navegador con Ctrl+F5 en cada PC.
+
+**8 pruebas nuevas** (5 en la API, comprobando que con muchas pendientes
+`items` viene recortado pero `total`/`vencidas` cuentan todo y que las
+páginas no se repiten filas; 3 en el frontend, comprobando que la tarjeta
+trae su paginador y que la función de verdad lo llama). Suite completa del
+repositorio en verde (14.509 pruebas; la única caída es un chequeo de que
+este contenedor de nube tenga LibreOffice completo, un tema del entorno de
+este chat, no del código).
+
 ## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar dejaba el motor sin atender a nadie
 
 Incidente real, minutos después del hotfix anterior: la página cargó, pero

@@ -429,18 +429,33 @@ def listar_radicacion(
 
 @router.get("/fuentes/pendientes-facturacion")
 def pendientes_facturacion(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
     """Facturas que Facturación ya generó pero TODAVÍA no ha entregado a
     Pre-auditoría — la alerta de los 12 días hábiles (23-09-2026, reunión
     con Facturación). Ordenadas de la más atrasada a la más reciente.
+
+    23-09-2026, caso real: la fuente RADICACIÓN tiene del orden de 190.000
+    filas, casi todas sin factura cruzada en Pre-auditoría (el módulo es
+    nuevo). Esta lista salía COMPLETA, sin paginar, y el navegador se
+    congelaba armando una tabla de decenas de miles de filas de un solo
+    golpe ("La página no responde") — apenas se abría la pantalla, porque
+    esta consulta corre sola al entrar. `total`/`vencidas`/`valor_vencido`
+    siguen contando TODAS las pendientes (para que el aviso no mienta);
+    solo `items` se recorta a la página pedida, igual que ya hace
+    `listar_oficios`.
     """
     filas = svc.facturas_pendientes_de_facturacion(db)
     vencidas = [f for f in filas if f["vencida"] is True]
+    inicio = (page - 1) * per_page
     return {
-        "items": filas,
+        "items": filas[inicio : inicio + per_page],
         "total": len(filas),
+        "page": page,
+        "per_page": per_page,
         "vencidas": len(vencidas),
         "valor_vencido": sum(f["valor"] or 0 for f in vencidas),
     }

@@ -159,6 +159,7 @@
       <thead><tr><th>Factura</th><th>Envío</th><th>Entidad</th><th class="num">Valor</th>
         <th>Fecha factura</th><th class="num">Días hábiles</th><th>Estado</th></tr></thead>
       <tbody id="tb-pendientes-fact"></tbody></table></div>
+    <div class="pager" id="pg-pendientes-fact"></div>
   </div>
 
   <div class="card" id="zona-admin" style="display:none;border:1px solid var(--rojo)">
@@ -510,10 +511,17 @@ async function cargarResumenFuentes(){
 // 23-09-2026: alerta de los 12 días hábiles que tiene Facturación para
 // entregar la factura a Pre-auditoría. Sale de la fuente Radicación: son las
 // que ya se generaron pero todavía no llegaron a ningún oficio.
-async function cargarPendientesFacturacion(){
+async function cargarPendientesFacturacion(page){
+  page=page||1;
   cargandoTabla('tb-pendientes-fact', 7);
   try{
-    var d=await api('/preauditoria/fuentes/pendientes-facturacion');
+    // 23-09-2026: la fuente Radicación tiene ~190.000 filas y esta lista
+    // corre sola al entrar a la página — sin paginar, el navegador se
+    // congelaba armando de un golpe una tabla de decenas de miles de filas
+    // ("La página no responde"). Se pide de a 50, igual que la tabla de
+    // Oficios; total/vencidas/valor_vencido siguen siendo del conteo
+    // completo, no solo de la página que se ve.
+    var d=await api('/preauditoria/fuentes/pendientes-facturacion?page='+page+'&per_page=50');
     document.getElementById('pf-resumen').innerHTML=
       '<div class="kpi"><div class="v">'+d.total+'</div><div class="l">Sin enviar</div></div>'+
       '<div class="kpi k-rojo"><div class="v">'+d.vencidas+'</div><div class="l">Ya pasaron los 12 días hábiles</div></div>'+
@@ -522,15 +530,16 @@ async function cargarPendientesFacturacion(){
     if(!d.items.length){
       tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--gris)">'+
         'No hay facturas pendientes de Facturación 🎉</td></tr>';
-      return;
+    }else{
+      tb.innerHTML=d.items.map(function(f){
+        return '<tr'+(f.vencida?' style="background:#fde8e6"':'')+'>'+
+          '<td>'+esc(f.factura)+'</td><td>'+esc(f.envio)+'</td><td>'+esc(f.entidad||'—')+'</td>'+
+          '<td class="num">'+cop(f.valor)+'</td><td>'+fDia(f.f_factura)+'</td>'+
+          '<td class="num">'+(f.dias_habiles==null?'—':f.dias_habiles)+'</td>'+
+          '<td>'+esc(f.texto)+'</td></tr>';
+      }).join('');
     }
-    tb.innerHTML=d.items.map(function(f){
-      return '<tr'+(f.vencida?' style="background:#fde8e6"':'')+'>'+
-        '<td>'+esc(f.factura)+'</td><td>'+esc(f.envio)+'</td><td>'+esc(f.entidad||'—')+'</td>'+
-        '<td class="num">'+cop(f.valor)+'</td><td>'+fDia(f.f_factura)+'</td>'+
-        '<td class="num">'+(f.dias_habiles==null?'—':f.dias_habiles)+'</td>'+
-        '<td>'+esc(f.texto)+'</td></tr>';
-    }).join('');
+    pager(document.getElementById('pg-pendientes-fact'),d,'cargarPendientesFacturacion');
   }catch(e){ errorTabla('tb-pendientes-fact', 7, e); }
 }
 
