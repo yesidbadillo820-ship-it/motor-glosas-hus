@@ -1482,6 +1482,14 @@ class OficioDevolucionRecord(Base):
     )
     fecha_generado = Column(DateTime(timezone=True), server_default=func.now())
     generado_por = Column(String(200), nullable=True)
+    # El código interno (prefijo del correo, ej. "glosashus15") de quien lo
+    # generó — 23-09-2026, pedido de Yesid: el PDF que se entrega a
+    # Facturación no debe llevar el nombre real del auditor, solo su código.
+    # Se guarda aparte de `generado_por` (el nombre) porque ese campo sigue
+    # usándose tal cual en el resto de pantallas ("de resto como está queda
+    # bien"); solo el PDF lee esta columna. Nula en los oficios de antes de
+    # este cambio — el PDF la reconstruye por nombre como respaldo.
+    generado_por_codigo = Column(String(80), nullable=True)
     total_facturas = Column(Integer, default=0, nullable=False)
     total_valor = Column(Float, default=0.0, nullable=False)
 

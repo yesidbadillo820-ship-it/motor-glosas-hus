@@ -1082,6 +1082,92 @@ class TestDevolucionYStats:
         assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-"
         assert len(pdf.content) > 2000
 
+    def test_el_pdf_lleva_el_codigo_del_auditor_no_su_nombre(self, client, db_session):
+        """23-09-2026: el PDF se entrega a Facturación y no debe llevar el
+        nombre real de quien lo generó, solo su código interno."""
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+
+        elias = UsuarioRecord(
+            id=3,
+            nombre="ELIAS CARVAJAL",
+            email="glosashus15@sinacsc.com",
+            rol="SUPER_ADMIN",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        db_session.add(elias)
+        db_session.commit()
+        app.dependency_overrides[get_usuario_actual] = lambda: elias
+        o = self._setup_devueltas(client)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+        assert "glosashus15" in texto
+        assert "ELIAS CARVAJAL" not in texto
+        # …y el nombre real sí sigue disponible tal cual en el listado normal
+        # (esto NO cambió: solo el PDF entregado a Facturación se codifica).
+        listado = client.get("/preauditoria/oficios-devolucion").json()
+        assert listado["items"][0]["generado_por"] == "ELIAS CARVAJAL"
+
+    def test_un_oficio_de_antes_de_este_cambio_reconstruye_el_codigo_por_nombre(
+        self, client, db_session
+    ):
+        """Los oficios generados antes de este cambio no guardaron el código:
+        el PDF lo reconstruye buscando el nombre en Usuarios."""
+        from app.models.db import OficioDevolucionRecord
+
+        db_session.add(
+            UsuarioRecord(
+                id=4,
+                nombre="YENFERSON ORTEGA",
+                email="glosashus07@sinacsc.com",
+                rol="AUDITOR",
+                activo=1,
+                password_hash=get_password_hash("xxxx"),
+            )
+        )
+        o = self._setup_devueltas(client)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        # Simula un oficio viejo: sin generado_por_codigo, solo con el nombre.
+        dev = db_session.get(OficioDevolucionRecord, r.json()["id"])
+        dev.generado_por = "YENFERSON ORTEGA"
+        dev.generado_por_codigo = None
+        db_session.commit()
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+        assert "glosashus07" in texto
+        assert "YENFERSON ORTEGA" not in texto
+
+    def test_si_el_nombre_es_de_un_equipo_compartido_no_adivina_el_codigo(self, client, db_session):
+        """Caso real: el EQUIPO ASEGURADORAS comparte el mismo nombre entre
+        varios correos. Sin poder saber cuál lo generó, el PDF muestra el
+        nombre tal cual — nunca el código de OTRA persona."""
+        from app.models.db import OficioDevolucionRecord
+
+        for correo in ("glosashus12@sinacsc.com", "glosashus10@sinacsc.com"):
+            db_session.add(
+                UsuarioRecord(
+                    nombre="A_A_A_A (EQUIPO ASEGURADORAS)",
+                    email=correo,
+                    rol="AUDITOR",
+                    activo=1,
+                    password_hash=get_password_hash("xxxx"),
+                )
+            )
+        o = self._setup_devueltas(client)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        dev = db_session.get(OficioDevolucionRecord, r.json()["id"])
+        dev.generado_por = "A_A_A_A (EQUIPO ASEGURADORAS)"
+        dev.generado_por_codigo = None
+        db_session.commit()
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+        assert "A_A_A_A (EQUIPO ASEGURADORAS)" in texto
+
     def test_sin_devueltas_400(self, client):
         _subir_radicacion(client, [_rad_fila(ENV, F3, 73500)])
         o = _crear_oficio(client)

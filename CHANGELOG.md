@@ -1,5 +1,34 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 — El PDF que se entrega a Facturación ya no lleva el nombre del auditor
+
+Pedido de Yesid: en el PDF del oficio de devolución (el que se entrega a
+Facturación), el pie decía «Elaborado por: ELIAS CARVAJAL» — debe salir el
+código interno del auditor (`glosashus09`, `glosashus11`, `glosashus02`…), no
+su nombre. En el resto del sistema (listado de oficios, consolidado, quién
+auditó cada factura) el nombre real sigue exactamente igual.
+
+- **`app/services/codigo_auditor.py` (nuevo):** `codigo_de_usuario()` toma el
+  prefijo del correo corporativo (`glosashus15@sinacsc.com` → `glosashus15`),
+  que ya es el identificador único de cada persona — no se inventó nada.
+  `codigo_desde_nombre()` lo reconstruye buscando por nombre para los oficios
+  de antes de este cambio; si el nombre le pertenece a varios usuarios a la
+  vez (el EQUIPO ASEGURADORAS comparte nombre entre 4 correos), devuelve
+  `None` en vez de adivinar — nunca el código de otra persona.
+- **`OficioDevolucionRecord.generado_por_codigo` (columna nueva):** se guarda
+  al crear el oficio, junto al nombre (que no se toca). El PDF usa el código
+  guardado; si es un oficio viejo sin código, lo reconstruye por nombre; si
+  ni eso resuelve, cae al nombre tal cual — nunca una celda vacía.
+- Cambio aislado al endpoint del PDF (`generar_pdf_oficio_devolucion` ya era
+  agnóstico al contenido del parámetro `generado_por`): no se tocó ninguna
+  otra pantalla.
+
+**12 pruebas nuevas**: el código en sí (prefijo del correo, respaldo al
+nombre, nombre compartido → `None`) y el PDF completo por API (código nuevo,
+respaldo por nombre de un oficio viejo, nombre compartido sin adivinar, y que
+el listado de oficios sigue mostrando el nombre real). Suites locales en
+verde.
+
 ## Sesión 22-sep-2026 (noche) — El export del consolidado no se muere por la memoria de egresos
 
 Caso real minutos después del deploy: «Exportar Excel» → error 500. Causa:

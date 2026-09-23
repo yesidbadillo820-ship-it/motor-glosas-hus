@@ -6,7 +6,30 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 22-09-2026
+**Última actualización:** 23-09-2026
+
+---
+
+### El PDF que se entrega a Facturación ya no lleva el nombre del auditor (23-09)
+
+Pedido de Yesid sobre el PDF del oficio de devolución (el que se le entrega a
+Facturación): que al pie, donde decía «Elaborado por: ELIAS CARVAJAL», salga
+el **código interno** del auditor —ejemplo `glosashus09`, `glosashus11`,
+`glosashus02`— en vez del nombre real. En el resto de pantallas (el listado
+de oficios, el consolidado, quién auditó cada factura) el nombre sigue
+exactamente igual: esto es solo para el papel que sale del sistema.
+
+El código es el mismo que ya usa cada quien para entrar (el prefijo de su
+correo, `glosashus15@sinacsc.com` → `glosashus15`) — no se inventó nada
+nuevo. Se guarda aparte del nombre al momento de generar el oficio, así que
+los oficios de ahora en adelante ya salen con su código propio; los de
+antes de este cambio lo reconstruyen buscando el nombre en Usuarios —y si
+el nombre es de los que comparte varias personas (el EQUIPO ASEGURADORAS,
+que tiene 4 correos con el mismo nombre puesto), no se adivina: se deja el
+nombre tal cual, para no arriesgarse a poner el código de otra persona.
+
+**12 pruebas nuevas** (8 del código en sí y 4 del PDF completo, incluyendo el
+caso del nombre compartido).
 
 ---
 
@@ -18350,15 +18373,21 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
-### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09)
-- **Crear en el PC del motor** el archivo
-  `config\facturacion_electronica_root.txt` con una sola línea:
-  `\\172.16.32.83\factura_electronica_net22` (pendiente desde el 08-09 — es el
-  mismo archivo que necesita la ventana de «Auditar» del ADRES). Sin él, la
-  columna de meses dice «ruta del servidor sin configurar».
-- Los **primeros exports** van a salir con varias facturas «pendiente de leer
-  (vuelva a exportar)»: es normal, cada export lee un tanto y la memoria se va
-  llenando sola. Con los días la columna sale completa de una.
+### Pre-auditoría — la alerta de los 12 días hábiles de Facturación (23-09)
+Reunión con Facturación: acordaron que ellos tienen **12 días hábiles desde
+que se genera la factura** para enviarla a Cartera/Pre-auditoría, y Yesid
+pidió una alerta para vigilar ese plazo por factura. **Falta precisar con él
+un solo dato antes de construirla** —qué cuenta como «ya la enviaron»— para
+no inventar la regla (mismo cuidado que con los 22 días de radicar). Se le
+preguntó en el chat del 23-09; en cuanto responda, se arma.
+
+### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09,
+ya resuelto el 23-09)
+- ~~Crear en el PC del motor el archivo
+  `config\facturacion_electronica_root.txt`~~ — **ya está creado**: el
+  Excel del 23-09 mostró «pendiente de leer», no «ruta del servidor sin
+  configurar». Sigue el llenado normal de la memoria con cada export y con
+  cada factura que se audita.
 ### ADRES — lo que falta del lote (22-09, noche)
 - **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
   RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.
