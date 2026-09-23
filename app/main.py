@@ -738,6 +738,31 @@ async def lifespan(app: FastAPI):
             pass
         logger.warning(f"MIGRACIÓN pre-auditoría generado_por_codigo: {e}")
 
+    # Pre-auditoría (23-09-2026, caso real Edgar Silva): el código del auditor
+    # que decidió CADA factura se guarda ahora en el propio evento, al
+    # momento de crearlo — no reconstruido después por el nombre, que no
+    # puede distinguir cuando dos cuentas comparten el mismo nombre real
+    # (`carterahus02` y `devoluciones1` compartían ese nombre). Mismo
+    # ALTER TABLE manual de siempre: `create_all()` no le agrega columnas a
+    # una tabla que ya existía.
+    try:
+        if _tiene_tabla("preaud_factura_eventos") and not _tiene_columna(
+            "preaud_factura_eventos", "auditor_codigo"
+        ):
+            logger.warning(
+                "MIGRACIÓN pre-auditoría: agregando auditor_codigo a los eventos de factura"
+            )
+            db.execute(
+                text("ALTER TABLE preaud_factura_eventos ADD COLUMN auditor_codigo VARCHAR(80)")
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría auditor_codigo: {e}")
+
     # Pre-auditoría: el mismo envío puede volver en un oficio posterior —
     # facturación reenvía las subsanaciones con el MISMO número de envío
     # (caso real 30-07-2026). El candado único pasa de (envio) a

@@ -330,18 +330,22 @@ def generar_pdf_oficio_devolucion(
     # las 8 columnas de antes de agregar AUDITOR (18,8cm) — así MOTIVO (el
     # resto del ancho) le queda EXACTAMENTE igual que antes, letra por letra,
     # y no se repite el defecto de la observación larga que no cabía en la
-    # hoja (ver `TestLaObservacionLargaNoTumbaElOficio`).
+    # hoja (ver `TestLaObservacionLargaNoTumbaElOficio`). Los anchos de las
+    # demás se calcularon con `stringWidth` (Helvetica 7.5pt) sobre los
+    # valores reales más largos que se ven en producción — no a ojo—, para
+    # que códigos como `radicadevoluciones` (el más largo de los reales, ver
+    # `usuarios`) no se partan a media palabra.
     anchos = [
-        0.75 * cm,  # No.
-        1.45 * cm,  # ENVIO
-        2.75 * cm,  # FACTURA
-        1.9 * cm,  # F_FACTURA
-        2.1 * cm,  # VALOR
-        2.1 * cm,  # NIT
-        3.3 * cm,  # ENTIDAD
-        2.6 * cm,  # OFICIO
-        1.85 * cm,  # AUDITOR
-        ancho_util - (0.75 + 1.45 + 2.75 + 1.9 + 2.1 + 2.1 + 3.3 + 2.6 + 1.85) * cm,  # MOTIVO
+        0.8 * cm,  # No.
+        1.3 * cm,  # ENVIO
+        2.5 * cm,  # FACTURA
+        1.75 * cm,  # F_FACTURA
+        2.0 * cm,  # VALOR
+        1.75 * cm,  # NIT
+        3.0 * cm,  # ENTIDAD
+        2.85 * cm,  # OFICIO
+        2.85 * cm,  # AUDITOR
+        ancho_util - (0.8 + 1.3 + 2.5 + 1.75 + 2.0 + 1.75 + 3.0 + 2.85 + 2.85) * cm,  # MOTIVO
     ]
     tabla = Table(filas, colWidths=anchos, repeatRows=1)
     tabla.setStyle(

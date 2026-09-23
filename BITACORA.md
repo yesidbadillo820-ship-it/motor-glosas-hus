@@ -10,6 +10,37 @@
 
 ---
 
+### El código del auditor ya no se adivina por el nombre: queda grabado al momento (23-09)
+
+A los pocos minutos, Yesid mostró un caso real: en un PDF salió el nombre
+**"EDGAR SILVA"** en vez de un código. La causa: "EDGAR SILVA" resultó ser
+el nombre de **dos cuentas de correo distintas** (`carterahus02` y
+`devoluciones1`) — igual que ya pasaba con el "EQUIPO ASEGURADORAS". Cuando
+el sistema no puede saber con certeza cuál de las dos decidió, prefiere
+mostrar el nombre real antes que arriesgarse a poner el código de la cuenta
+equivocada.
+
+**Arreglado de raíz:** en vez de averiguar el código DESPUÉS, buscando por
+nombre, ahora se guarda el código de quien decide **en el mismo instante**
+en que radica o devuelve la factura — ya no hay nada que adivinar, porque en
+ese momento el sistema sabe con certeza qué cuenta está actuando. Yesid
+confirmó: de aquí en adelante, Edgar Silva queda con la cuenta
+`carterahus02`.
+
+**Necesita reiniciar el motor** (columna nueva en la base de datos).
+
+Este caso puntual (la factura HUS0000560475, oficio DEV-PRE-AUD-0196-2026)
+ya quedó atrás — es de antes del arreglo, así que si se vuelve a descargar
+ese PDF puntual puede seguir mostrando el nombre. Los oficios generados de
+ahora en adelante ya no tienen este riesgo, sin importar cuántas cuentas
+compartan el mismo nombre real.
+
+**5 pruebas nuevas** (la migración de la columna nueva, y un caso de punta a
+punta con dos cuentas compartiendo el nombre "EDGAR SILVA" que confirma que
+cada una queda con su propio código, nunca con el nombre real).
+
+---
+
 ### En el PDF de devolución, cada factura ya dice quién la auditó a ELLA (23-09)
 
 Pedido de Yesid: no basta con que el PDF diga el código de quien lo genera
