@@ -1,5 +1,39 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (noche) — Hotfix: el PDF de oficio de devolución revienta sin la migración de la columna nueva
+
+Incidente real minutos después de mergear el PR de ayer (código del auditor):
+descargar CUALQUIER PDF de oficio de devolución contestaba error 500.
+Confirmado con el registro del servidor (`data\servidor.log`, sin Docker en
+este PC): `sqlalchemy.exc.OperationalError: no such column:
+preaud_oficios_devolucion.generado_por_codigo`.
+
+**Causa:** `Base.metadata.create_all()` (lo que corre siempre al arrancar)
+crea tablas que faltan, pero **nunca agrega columnas nuevas a una tabla que
+ya existía** — `preaud_oficios_devolucion` ya existía desde antes. Este
+repositorio resuelve ese caso con un `ALTER TABLE` manual guardado por
+`_tiene_columna()` en `app/main.py` (ya hay ~20 ejemplos); a la columna
+`generado_por_codigo` del PR de ayer le faltó ese paso.
+
+- **`app/main.py`:** agregada la migración
+  `ALTER TABLE preaud_oficios_devolucion ADD COLUMN generado_por_codigo VARCHAR(80)`,
+  guardada igual que las demás (no revienta si ya existe, no revienta si la
+  tabla no existe). **Requiere reiniciar el motor** para tomar efecto — un
+  simple `git pull` no alcanza, la migración corre al arrancar.
+- **4 pruebas nuevas** que reproducen el error 500 real con SQL crudo (fila
+  insertada como quedaría con el código de antes de este cambio, sin la
+  columna) y confirman que con la migración deja de reventar, que correrla
+  dos veces no falla, y que un despliegue de cero no la necesita.
+
+**Por qué la suite completa (14.416 pruebas) no lo agarró:** el fixture
+`client` de los tests de API reemplaza a propósito el arranque real de
+producción —donde viven estas migraciones— por uno mínimo que solo llama
+`create_all()` (para no cargar con los reintentos y schedulers del arranque
+real en cada prueba). Ninguna prueba existente ejercitaba el camino real de
+agregar una columna a una tabla vieja; la nueva sí, de forma aislada. Sigue
+siendo un hueco de cobertura para el próximo cambio de este tipo — no hay
+arreglo estructural en este PR, solo se dejó anotado en la bitácora.
+
 ## Sesión 23-sep-2026 (tarde) — La alerta de los 12 días hábiles de Facturación
 
 Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días
