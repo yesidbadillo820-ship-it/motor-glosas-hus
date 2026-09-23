@@ -184,3 +184,94 @@ class TestGuardarEgreso:
         db_session.commit()
         reg = db_session.query(EgresoRipsRecord).filter_by(factura="HUS0000500009").one()
         assert reg.fecha_egreso is not None
+
+
+class TestLaMemoriaQueNoExiste:
+    """22-09-2026, caso real: el arranque del motor tolera una base bloqueada
+    y sigue sin crear la tabla nueva — y el primer export contestó error 500
+    («no such table: preaud_egresos_rips»). La memoria debe curarse sola, y si
+    ni eso se puede, el Excel sale igual con su nota."""
+
+    def test_si_falta_la_tabla_se_crea_sola_y_responde(self, db_session, monkeypatch):
+        from sqlalchemy import text
+
+        db_session.execute(text("DROP TABLE preaud_egresos_rips"))
+        db_session.commit()
+        monkeypatch.setattr(svc, "raiz_facturacion_electronica", lambda: "")
+        r = svc.egresos_de(db_session, [("HUS0000500010", date(2026, 5, 20))], hoy=HOY)
+        assert r["HUS0000500010"]["nota"] == svc.NOTA_SIN_RUTA
+        # …y la tabla quedó creada: el estado malo no se queda.
+        assert db_session.execute(
+            text("SELECT name FROM sqlite_master WHERE name='preaud_egresos_rips'")
+        ).fetchone()
+
+    def test_si_ni_se_puede_crear_el_export_sale_con_su_nota(self, db_session, monkeypatch):
+        from sqlalchemy import text
+
+        db_session.execute(text("DROP TABLE preaud_egresos_rips"))
+        db_session.commit()
+
+        def no_se_puede(*a, **k):
+            raise RuntimeError("base bloqueada")
+
+        monkeypatch.setattr(svc.EgresoRipsRecord.__table__, "create", no_se_puede)
+        monkeypatch.setattr(svc, "localizar", _no_debe_buscar)
+        r = svc.egresos_de(db_session, [("HUS0000500011", date(2026, 5, 20))], hoy=HOY)
+        assert r["HUS0000500011"]["meses"] is None
+        assert r["HUS0000500011"]["nota"] == svc.NOTA_SIN_MEMORIA
+
+
+class TestElConsolidadoGrande:
+    def test_miles_de_facturas_no_tumban_la_consulta(self, db_session, monkeypatch):
+        # SQLite viejos aceptan ~999 variables por consulta: la memoria se lee
+        # por lotes. Se siembra una factura en el primer lote y otra en el
+        # tercero para probar que TODOS los lotes se leen.
+        db_session.add(
+            EgresoRipsRecord(
+                factura="HUS0000600001",
+                fecha_egreso=datetime(2026, 3, 22),
+                leido_en=datetime.now(UTC),
+            )
+        )
+        db_session.add(
+            EgresoRipsRecord(
+                factura="HUS0000601100",
+                fecha_egreso=datetime(2026, 1, 22),
+                leido_en=datetime.now(UTC),
+            )
+        )
+        db_session.commit()
+        monkeypatch.setattr(svc, "raiz_facturacion_electronica", lambda: "")
+        monkeypatch.setattr(svc, "localizar", _no_debe_buscar)
+        filas = [(f"HUS0000{600000 + i}", date(2026, 5, 20)) for i in range(1, 1201)]
+        r = svc.egresos_de(db_session, filas, hoy=HOY)
+        assert len(r) == 1200
+        assert r["HUS0000600001"]["meses"] == 6
+        assert r["HUS0000601100"]["meses"] == 8
+        assert r["HUS0000600002"]["nota"] == svc.NOTA_SIN_RUTA
+
+
+class TestUnTropiezoNoTumbaElExcel:
+    def test_la_factura_que_revienta_queda_pendiente_y_las_demas_siguen(
+        self, db_session, monkeypatch
+    ):
+        monkeypatch.setattr(svc, "raiz_facturacion_electronica", lambda: r"\\Prime\fe")
+
+        def localiza(factura, *a, **k):
+            if factura == "HUS0000500012":
+                raise OSError("el share se cayó a mitad de camino")
+            return RipsUbicado(ruta=r"\\Prime\fe\ok.json")
+
+        monkeypatch.setattr(svc, "localizar", localiza)
+        monkeypatch.setattr(
+            svc,
+            "fechas_de_archivo",
+            lambda ruta: FechasAtencion(fecha_egreso=datetime(2026, 8, 1)),
+        )
+        r = svc.egresos_de(
+            db_session,
+            [("HUS0000500012", date(2026, 8, 2)), ("HUS0000500013", date(2026, 8, 2))],
+            hoy=HOY,
+        )
+        assert r["HUS0000500012"]["nota"] == svc.NOTA_PENDIENTE
+        assert r["HUS0000500013"]["meses"] == 1

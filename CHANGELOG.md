@@ -1,5 +1,30 @@
 # Registro de cambios
 
+## Sesión 22-sep-2026 (noche) — El export del consolidado no se muere por la memoria de egresos
+
+Caso real minutos después del deploy: «Exportar Excel» → error 500. Causa:
+el arranque del motor tolera una base bloqueada (reintenta y **arranca
+igual**, main.py) — arrancó sin crear `preaud_egresos_rips` y el export nuevo
+murió con «no such table» por una columna agregada.
+
+- **`egreso_rips_service`:** `_memoria_de()` lee la memoria **por lotes de
+  500** (SQLite viejos limitan el `IN` a ~999 variables) y, si la tabla no
+  existe, **la crea ahí mismo** (`checkfirst=True`) y sigue con memoria
+  vacía; si ni eso se puede, devuelve `None` y todas las celdas salen con
+  `NOTA_SIN_MEMORIA` — sin lecturas ni escrituras que fallarían igual. La
+  lectura viva de cada factura y el `commit` final quedan guardados con
+  try/except: un tropiezo anota su nota y sigue.
+- **`preauditoria_excel._reunir` y `preview_envio`:** cinturón propio — si
+  `egresos_de` revienta por lo que sea, el Excel y la vista previa salen
+  igual, con la nota en la celda y el detalle en el log.
+- **Router del export:** mismo patrón del PDF del 16-09 — el 500 ahora dice
+  el motivo técnico («Motivo técnico: X. Mándele esta pantalla al chat»),
+  que el frontend ya muestra (`motivoDescarga` usa `detail`).
+
+**7 pruebas nuevas** (4 de servicio: tabla ausente ×2, lotes de 1.200
+facturas, el tropiezo por factura; 3 de API: export 200 con tabla ausente y
+autocurada, preview 200, error 500 que habla).
+
 ## Sesión 22-sep-2026 (tarde) — El consolidado avisa el plazo de radicar, los meses del egreso y el envío repetido
 
 Pedido de Yesid sobre el Excel del consolidado de Pre-auditoría, con las dos

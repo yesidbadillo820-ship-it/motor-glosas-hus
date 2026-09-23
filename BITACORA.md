@@ -1664,6 +1664,33 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 22-09-2026 (noche) — El primer export salió con «error 500», y quedó blindado
+
+Yesid mergeó lo del plazo/meses/envío, actualizó la página y al primer clic de
+«Exportar Excel» salió: **«El motor falló armando el documento (error 500)»**.
+
+**La causa:** cuando el motor arranca, si la base de datos está ocupada un
+instante (pasa justo en el reinicio del deploy), **arranca igual y sigue sin
+crear la tabla nueva** donde vive la memoria de egresos. El export nuevo la
+buscó, no la encontró y se cayó completo — por una columna que es un agregado.
+
+**Lo que quedó arreglado (tres cinturones):**
+
+1. **La memoria se cura sola.** Si la tabla no está, el propio export la crea
+   ahí mismo y sigue; si ni eso se puede, la celda dice «la memoria de egresos
+   no está disponible (vuelva a exportar)» y **el Excel sale igual**.
+2. **Los consolidados de miles de facturas ya no arriesgan la consulta**: la
+   memoria se lee por tandas (los SQLite viejos aceptan máximo ~999 datos por
+   pregunta), y un tropiezo con UNA factura (el servidor que se cae a mitad de
+   camino) anota su nota y sigue con las demás.
+3. **Si aun así algo revienta, el aviso dice POR QUÉ** (igual que el del PDF
+   del oficio): ya no sale «error 500» pelado sino el motivo técnico, para que
+   mandar la pantalla al chat sirva de algo.
+
+**7 pruebas nuevas** que reproducen el caso real (tabla ausente → el Excel
+sale y la tabla queda creada; la vista previa tampoco se muere; el error
+habla). Al volver a exportar después de este arreglo, el Excel debe salir.
+
 ### 22-09-2026 (tarde) — El Excel del consolidado avisa el plazo, los meses y el envío repetido
 
 Pedido de Yesid con el pantallazo del consolidado: que el Excel diga **si a la
