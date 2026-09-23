@@ -10,6 +10,38 @@
 
 ---
 
+### El PDF de oficio de devolución quedó caído (error 500) apenas se mergeó lo del código del auditor — ya arreglado (23-09, urgente)
+
+Minutos después de mergear el PR de ayer (código del auditor + los 12 días
+de Facturación), Yesid probó descargar un PDF de oficio de devolución y
+salió: **«El motor falló armando el documento (error 500)»** en TODOS los
+oficios, viejos y nuevos.
+
+**La causa, encontrada con el registro del servidor que mandó Yesid**
+(`data\servidor.log`): a la tabla de oficios de devolución se le agregó una
+columna nueva (`generado_por_codigo`, para el código del auditor), pero al
+motor **arrancar solo no le agrega columnas nuevas a una tabla que ya
+existía** — eso solo pasa con un paso aparte que este repositorio siempre
+usa para este caso, y esta vez se me olvidó agregarlo. Sin la columna, hasta
+abrir el oficio más sencillo reventaba.
+
+**Arreglado:** el paso que faltaba, agregado en `app/main.py` (el mismo
+patrón que ya usan como 20 columnas más de este sistema). **Necesita un
+reinicio del motor para tomar efecto** — no basta con que el código esté
+actualizado, el motor tiene que arrancar de nuevo para correr ese paso.
+
+**Ojo con esto (para que no se repita):** la suite completa de pruebas —los
+más de 14.000 casos que corro antes de cada entrega— **NO alcanza a probar
+este tipo de error**, porque las pruebas arrancan el motor con un atajo que
+se salta justamente el paso donde viven estas columnas nuevas (para no
+demorarse los minutos que tarda el arranque real). Se agregó una prueba que
+sí lo prueba de verdad para este caso, pero el hueco de fondo —que ningún
+cambio de este tipo se prueba solo con la suite de siempre— sigue abierto.
+Toca acordarse de probarlo a mano (crear una columna, reiniciar, verificar)
+cada vez que se agregue una columna a una tabla que ya tenía datos.
+
+---
+
 ### La alerta de los 12 días hábiles que tiene Facturación para enviar la factura (23-09)
 
 Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días

@@ -687,6 +687,33 @@ async def lifespan(app: FastAPI):
             pass
         logger.warning(f"MIGRACIÓN pre-auditoría observaciones: {e}")
 
+    # Pre-auditoría (23-09-2026): el PDF del oficio de devolución que se
+    # entrega a Facturación ya no lleva el nombre real del auditor, solo su
+    # código interno — guardado en esta columna nueva. `Base.metadata.
+    # create_all()` NO agrega columnas a una tabla que ya existe (caso real:
+    # el primer PDF tras el deploy contestó error 500, "no such column:
+    # preaud_oficios_devolucion.generado_por_codigo" — sin este ALTER TABLE,
+    # ningún PDF de oficio de devolución se podía descargar).
+    try:
+        if _tiene_tabla("preaud_oficios_devolucion") and not _tiene_columna(
+            "preaud_oficios_devolucion", "generado_por_codigo"
+        ):
+            logger.warning(
+                "MIGRACIÓN pre-auditoría: agregando generado_por_codigo a oficios de devolución"
+            )
+            db.execute(
+                text(
+                    "ALTER TABLE preaud_oficios_devolucion ADD COLUMN generado_por_codigo VARCHAR(80)"
+                )
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría generado_por_codigo: {e}")
+
     # Pre-auditoría: el mismo envío puede volver en un oficio posterior —
     # facturación reenvía las subsanaciones con el MISMO número de envío
     # (caso real 30-07-2026). El candado único pasa de (envio) a
