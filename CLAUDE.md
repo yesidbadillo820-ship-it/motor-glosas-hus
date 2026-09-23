@@ -79,6 +79,12 @@ Después de leer `BITACORA.md`, la PRIMERA respuesta de un chat nuevo debe:
   (`tools/verificar_cuv_notas.py`) — el portal acepta notas con CUV inválido
   pero quedan mal radicadas.
 - Antes de un cargue masivo con un robot, correr un piloto de 1 factura.
+- **Si el cargue de OBJECIONES a DGH sale con error, se vuelve a subir el
+  archivo COMPLETO, nunca solo la parte corregida.** Así el arreglo sea un
+  solo dato de un solo renglón: se reconstruye el archivo entero (mismo
+  CDCONSEC 1..N corrido, las 16 columnas) y se entrega ese único archivo
+  completo para cargar — nunca un archivo aparte "solo con lo nuevo" ni un
+  "consolidado de referencia que no se sube". (Regla del auditor, 23-09-2026.)
 - Claude Code no tiene acceso al disco D:, al share del hospital ni a los
   portales: para tocar esos recursos, entregar el comando PowerShell listo
   para copiar/pegar y pedir la salida al auditor.

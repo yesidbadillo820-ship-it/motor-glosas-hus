@@ -18396,6 +18396,52 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 (2) el **módulo 4 de pagos** ya tiene rutas en la misma API
 (`SeguimientoFacturaPago`), la base para verificar que lo levantado se pague.
 
+### 22 y 23-09-2026 — Paquete COOSALUD 22-09: el cargue, los errores de DGH y la regla nueva de "recargar todo completo"
+
+Se trabajó completo el paquete `COOSALUD.zip` + `COOSALUD-1.zip` (139
+facturas) que el auditor entregó ese día: se organizó, se consolidó y se
+armó el archivo de OBJECIONES para DGH y el de RESPUESTAS para VCO.
+
+**El primer tropiezo (y la causa):** por la premura, el archivo de
+OBJECIONES se armó SIN cruzar contra la base real del DGH (el listado
+"SERVICIOS FACTURADOS"). DGH rechazó **1.124 de 6.728 renglones** (109
+facturas, $215 millones) con el error "la cuenta por cobrar no tiene
+asociado el servicio": el código que usa el portal de COOSALUD no siempre es
+el mismo código interno que tiene el DGH para ese mismo servicio.
+
+**La corrección:** el auditor exportó del DGH la base de servicios de esas
+109 facturas. Ese export, de 88 MB, no cabía para subirlo aquí — se recortó
+con un script a solo las 109 facturas. En el primer recorte se coló un error
+(la columna que se usó para filtrar no era la correcta) y salió vacío; ya
+corregido, sirvió para cruzar **97 de las 109 facturas** — las otras 12
+(las más antiguas) no salieron porque el export completo del DGH **topó el
+límite de un millón de filas de Excel** y se cortó justo ahí. El auditor
+sacó luego un segundo export (`DGReport2025coosalud.xlsx`) que sí traía esas
+12, y con los dos juntos quedó la base completa.
+
+Con la base completa se recruzaron los 1.124 renglones (motor de
+`tools/consolidar_coosalud.py`, el mismo de siempre: nombre y código exactos
+mandan, nunca se inventa un código) y quedaron **1.100 corregidos** y 24 sin
+cruce confiable (la mayoría porque DGH dice que el servicio existe pero "no
+hay renglones seleccionables" — hay que completarlos a mano en la pantalla).
+
+**El segundo tropiezo — y la regla nueva:** al reponer solo 2 facturas
+sueltas que faltaban (un archivito aparte, no el OBJECIONES completo), DGH
+las rechazó con "Debe suministrar un tipo de objeción para el documento": al
+armar esas 2 líneas a mano se dejó vacía la columna `CROTIPOBJ` (el tipo de
+objeción — 0/1/2 — que normalmente pone el motor automático). Se corrigió,
+pero el auditor fijó ahí una **regla que no se negocia de ahora en
+adelante**: si DGH devuelve CUALQUIER error en el cargue de OBJECIONES, **se
+corrige y se vuelve a subir el archivo COMPLETO, nunca un archivo aparte
+"solo con lo nuevo" ni "solo lo corregido".** Aunque el arreglo sea un solo
+dato de un solo renglón. Ya quedó escrita en `CLAUDE.md` (sección "Reglas
+del repo") para que ningún chat nuevo la repita.
+
+**Cómo quedó:** archivo `OBJECIONES COOSALUD 22-09-2026 - COMPLETO PARA
+CARGAR.xlsx` con las 129 facturas (127 del cargue original + las 2 viejas ya
+resueltas), 6.754 renglones, $488.496.450 — es el que se sube, completo, sin
+importar qué tan chico sea el arreglo de la próxima vuelta.
+
 ---
 
 ## 3) PENDIENTE
@@ -18552,6 +18598,24 @@ venta de los insumos médico-quirúrgicos, con su anexo. Cuando llegue, se carga
 igual que el de osteosíntesis y el motor lo usa solo. Sin él, esos renglones
 se radican con un hueco marcado — cuatro en el lote del 16-09, **$2.273.725**.
 
+### COOSALUD 22-09 — lo que falta del paquete de 139 facturas
+
+- **Subir `OBJECIONES COOSALUD 22-09-2026 - COMPLETO PARA CARGAR.xlsx`**
+  (129 facturas, 6.754 renglones) y confirmar que quede limpio.
+- **6 renglones de la factura HUS0000456337** rebotaron por "el valor
+  objeción no puede ser mayor al valor del servicio", con unos topes que no
+  coinciden con la base DGH que tenemos — hay que abrir esa factura en la
+  pantalla de DGH, ver el valor real disponible de cada una de sus 8 líneas,
+  y con esos datos armar (completo, con la regla de arriba) el archivo
+  corregido.
+- **10 de las 12 facturas viejas** (HUS347999, HUS349203, HUS350346,
+  HUS350361, HUS350375, HUS354673, HUS354850, HUS355428, HUS356176,
+  HUS356219) tienen 24 renglones ($2,1 millones) sin cruce confiable —
+  completar a mano en DGH o pedir que el auditor confirme el código en
+  pantalla para poder incluirlos en la próxima vuelta del archivo completo.
+- **Falta el resultado de la corrida de VCO** (`--todas` sobre las 139
+  facturas, `reporte_vco_22sep.csv`) — quedan 7 facturas con 18 glosas de
+  CALIDAD que solo puede cerrar el equipo médico.
 
 ### ⛔ NO RADICAR TODAVÍA dos lotes de respuestas
 
