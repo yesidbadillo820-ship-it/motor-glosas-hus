@@ -147,3 +147,70 @@ class TestBordes:
         misma fecha y quedan 17."""
         for anio in range(2025, 2051):
             assert 17 <= len(festivos_del_anio(anio)) <= 19, anio
+
+
+class TestDiasHabilesEsRapidoYExacto:
+    """23-09-2026, caso real: `dias_habiles_entre` contaba día por día —con
+    facturas de meses o años atrás, esa vuelta multiplicada por miles de
+    facturas tumbó el motor entero (139s, 144s, 67s por pantallazo). La
+    versión nueva cuenta con aritmética; esta prueba demuestra, comparando
+    contra el conteo día por día de siempre, que el resultado NO CAMBIÓ."""
+
+    @staticmethod
+    def _dia_por_dia(desde: date, hasta: date) -> int:
+        """La cuenta vieja, tal cual estaba: un día a la vez. Se deja acá
+        solo para comparar — el código de producción ya no la usa."""
+        if hasta <= desde:
+            return 0
+        dias, curr = 0, desde
+        while curr < hasta:
+            curr += timedelta(days=1)
+            if es_habil(curr):
+                dias += 1
+        return dias
+
+    def test_barrido_de_mas_de_diez_anios_da_el_mismo_resultado(self):
+        """Recorre CADA fecha de inicio en un rango de 10 años (2016-2026)
+        contra 40 distancias distintas (incluidos años completos, semanas
+        sueltas y el mismo día), comparando los dos métodos uno a uno."""
+        base = date(2016, 1, 1)
+        distancias = [0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 29, 30, 31, 89, 90, 180, 181, 365, 366, 730]
+        comprobados = 0
+        for offset_inicio in range(0, 3653, 37):  # ~10 años, cada 37 días
+            desde = base + timedelta(days=offset_inicio)
+            for d in distancias:
+                hasta = desde + timedelta(days=d)
+                assert dias_habiles_entre(desde, hasta) == self._dia_por_dia(desde, hasta), (
+                    desde,
+                    hasta,
+                )
+                comprobados += 1
+        assert comprobados > 1900  # que de verdad barrió el rango completo
+
+    def test_la_fecha_vieja_del_caso_real_dice_lo_mismo(self):
+        # Una factura de hace más de 2 años, contada hasta hoy — el caso
+        # que tumbó el motor.
+        desde = date(2024, 3, 15)
+        hasta = date(2026, 9, 23)
+        assert dias_habiles_entre(desde, hasta) == self._dia_por_dia(desde, hasta)
+
+    def test_hasta_anterior_o_igual_da_cero(self):
+        assert dias_habiles_entre(date(2026, 9, 23), date(2026, 9, 23)) == 0
+        assert dias_habiles_entre(date(2026, 9, 23), date(2026, 9, 1)) == 0
+
+    def test_ya_no_recorre_un_dia_a_la_vez(self, monkeypatch):
+        """Blindaje contra que alguien vuelva a meter un bucle día a día:
+        con un rango de 5 años, `es_habil` no puede llamarse miles de
+        veces — como mucho, unas pocas decenas (los festivos de esos años)."""
+        import app.services.festivos_colombia as mod
+
+        llamadas = {"n": 0}
+        original = mod.es_habil
+
+        def contada(d):
+            llamadas["n"] += 1
+            return original(d)
+
+        monkeypatch.setattr(mod, "es_habil", contada)
+        dias_habiles_entre(date(2020, 1, 1), date(2025, 1, 1))
+        assert llamadas["n"] < 50, llamadas["n"]

@@ -132,12 +132,46 @@ def dias_habiles_entre(desde: date, hasta: date) -> int:
     Es el mismo criterio que ya usaba el motor para la extemporaneidad: se
     cuenta a partir del día siguiente. Si `hasta` es anterior a `desde`,
     devuelve 0 — un plazo no corre hacia atrás.
+
+    CASO REAL (23-09-2026): la alerta de facturas sin enviar (12 días
+    hábiles de Facturación) contaba esto para CADA factura sin auditar
+    todavía, algunas con `desde` de meses o años atrás. La versión vieja
+    contaba día por día —cientos o miles de vueltas por factura—, y con
+    varios miles de facturas eso tumbó el motor entero por más de dos
+    minutos por pantallazo (registro real: `GET
+    /preauditoria/fuentes/pendientes-facturacion` tardó 139s, 144s, 67s).
+    Esta versión cuenta los días de semana con aritmética (sin recorrerlos
+    uno a uno) y solo resta los festivos de los años que el rango toca —
+    el costo pasa de «un paso por día» a «un paso por año», y con eso una
+    factura de hace tres años cuesta lo mismo que una de ayer.
     """
     if hasta <= desde:
         return 0
-    dias, curr = 0, desde
-    while curr < hasta:
-        curr += timedelta(days=1)
-        if es_habil(curr):
+    desde_conteo = desde + timedelta(days=1)
+    dias = _dias_de_semana_entre(desde_conteo, hasta)
+    for anio in range(desde_conteo.year, hasta.year + 1):
+        for festivo in festivos_del_anio(anio):
+            # Un festivo que ya cae en fin de semana no se resta: nunca se
+            # contó como hábil en `_dias_de_semana_entre`, y restarlo de
+            # nuevo dejaría el conteo corto.
+            if desde_conteo <= festivo <= hasta and festivo.weekday() < 5:
+                dias -= 1
+    return dias
+
+
+def _dias_de_semana_entre(desde_conteo: date, hasta: date) -> int:
+    """Días de lunes a viernes en `[desde_conteo, hasta]` (ambos incluidos),
+    sin festivos, contados con aritmética — no un día a la vez.
+
+    Cada semana completa aporta 5; lo que sobra (menos de 7 días) se cuenta
+    a mano, que es un tope fijo de 6 vueltas, sin importar qué tan largo
+    sea el rango.
+    """
+    total_dias = (hasta - desde_conteo).days + 1
+    semanas_completas, sobran = divmod(total_dias, 7)
+    dias = semanas_completas * 5
+    dia_semana = desde_conteo.weekday()  # 0=lunes … 6=domingo
+    for i in range(sobran):
+        if (dia_semana + i) % 7 < 5:
             dias += 1
     return dias
