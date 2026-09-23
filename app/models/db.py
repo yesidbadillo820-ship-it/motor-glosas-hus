@@ -1265,7 +1265,7 @@ class RadicacionCuentaRecord(Base):
     __tablename__ = "preaud_fuente_radicacion"
 
     id = Column(Integer, primary_key=True, index=True)
-    factura = Column(String(30), nullable=False)  # identidad de la fuente
+    factura = Column(String(30), nullable=False, index=True)  # identidad de la fuente
     envio = Column(String(30), nullable=False, index=True)
     f_recibido = Column(DateTime(timezone=True), nullable=True)  # Radicacion.FechaDocumento
     f_factura = Column(DateTime(timezone=True), nullable=True)  # CxC.Fecha

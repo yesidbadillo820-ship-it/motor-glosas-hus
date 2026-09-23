@@ -1,5 +1,52 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar dejaba el motor sin atender a nadie
+
+Incidente real, minutos después del hotfix anterior: la página cargó, pero
+quedó muy lenta y dejó lentos **todos los PC** donde estaba abierta a la
+vez. El registro del servidor mostró la causa exacta: `GET
+/preauditoria/fuentes/pendientes-facturacion` tardando **139s, 144s y 67s**
+por llamada — mientras esa consulta corre (síncrona, en un hilo del motor),
+ninguna otra pantalla de ningún otro PC puede avanzar.
+
+**Dos causas, las dos del PR de ayer (#799):**
+
+1. `preaud_fuente_radicacion.factura` —la columna por la que ahora se cruza
+   contra `preaud_facturas`— nunca tuvo índice. Sin él, el cruce es un
+   recorrido completo de la tabla en cada llamada.
+2. `festivos_colombia.dias_habiles_entre()` contaba **un día a la vez**
+   entre la fecha de la factura y hoy. Para una factura de meses o años
+   atrás son cientos o miles de vueltas; multiplicado por miles de facturas
+   sin cruzar en el peor de los casos, la cuenta se volvió el cuello de
+   botella real.
+
+**El arreglo:**
+
+- **`app/models/db.py` + `app/main.py`:** `index=True` en
+  `RadicacionCuentaRecord.factura` y el `CREATE INDEX IF NOT EXISTS`
+  correspondiente para la tabla que ya existía en producción (misma lección
+  del hotfix anterior, para un índice en vez de una columna). **Requiere
+  reiniciar el motor.**
+- **`app/services/festivos_colombia.py`:** `dias_habiles_entre()` reescrito
+  para contar con aritmética (semanas completas × 5, más el resto) y restar
+  solo los festivos de los años que el rango toca, en vez de recorrer cada
+  día. El costo pasa de «un paso por día» a «un paso por año» — una factura
+  de hace 3 años cuesta casi lo mismo que una de ayer. Usado también por el
+  plazo de radicar (22 días) y el plazo de envío de Facturación (12 días):
+  ambos quedan más rápidos sin cambiar ni un resultado.
+
+**Verificación de la velocidad:** con 5.000 facturas de prueba sin cruzar
+(fechas de hasta ~3 años atrás, el peor caso real), la consulta pasó de
+139s a **0,2s**.
+
+**9 pruebas nuevas**: 4 comparan el conteo nuevo contra el método viejo
+(día por día) en más de 1.900 combinaciones de fechas a lo largo de 10
+años —incluida la fecha exacta del caso real— para probar que el resultado
+es idéntico, y una blinda contra que alguien vuelva a meter un bucle día a
+día; 5 prueban que el índice se crea solo, es idempotente y no cambia lo
+que se puede consultar. Suites locales en verde (269 pruebas de las áreas
+tocadas + suite completa del repositorio).
+
 ## Sesión 23-sep-2026 (noche) — Hotfix: el PDF de oficio de devolución revienta sin la migración de la columna nueva
 
 Incidente real minutos después de mergear el PR de ayer (código del auditor):

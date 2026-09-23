@@ -638,6 +638,30 @@ async def lifespan(app: FastAPI):
                 pass
             logger.warning(f"MIGRACIÓN índice {_ix_nombre}: {e}")
 
+    # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
+    # enviar cruza `preaud_fuente_radicacion` contra `preaud_facturas` por
+    # `factura`. `preaud_fuente_radicacion.factura` nunca tuvo índice —
+    # cruzarla sin uno es recorrer la tabla entera cada vez, y con miles de
+    # filas eso dejó el motor entero sin atender a nadie más por minutos
+    # (registro real: ese único cruce tardó hasta 144 segundos). El índice
+    # es nuevo en el modelo; `create_all()` no lo agrega a una tabla que ya
+    # existía, así que se crea acá, igual que los demás de este bloque.
+    try:
+        if _tiene_tabla("preaud_fuente_radicacion"):
+            db.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_preaud_fuente_radicacion_factura "
+                    "ON preaud_fuente_radicacion (factura)"
+                )
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice preaud_fuente_radicacion.factura: {e}")
+
     # Pre-auditoría v2: la tabla `preaud_facturas` cambió de forma
     # oficio-céntrica (Modelo A, con `oficio_id`) a factura canónica (Modelo B,
     # con `num_subsanacion`). create_all() NO altera una tabla existente, así

@@ -10,6 +10,39 @@
 
 ---
 
+### La alerta de facturas sin enviar dejaba lentos todos los PC — ya arreglado (23-09, urgente)
+
+Minutos después del hotfix anterior, Yesid avisó: la página cargó, pero
+quedó **muy lenta, y dejó lentos los PC donde la tenía abierta** (varios a
+la vez). El registro del servidor ya lo mostraba: la tarjeta nueva de
+«Facturas que Facturación aún no ha enviado» estaba tardando **139, 144 y
+67 segundos por consulta** — y mientras esa consulta corre, el motor no
+puede atender ninguna otra pantalla en ningún otro PC. Por eso se sentía
+lento en todas partes a la vez, no solo en la pestaña de Fuentes.
+
+**Dos causas, las dos mías, del cambio de ayer:**
+
+1. La tabla de Radicación nunca tuvo un índice en `factura` (la columna por
+   la que ahora se cruza contra el consolidado). Sin índice, cruzarla es
+   recorrerla entera cada vez.
+2. El conteo de «días hábiles» contaba **día por día** desde la fecha de
+   la factura hasta hoy. Para una factura de hace meses o años, eso son
+   cientos o miles de vueltas — multiplicado por miles de facturas sin
+   cruzar, el motor se quedaba pegado varios minutos en una sola consulta.
+
+**Arreglado:** el índice que faltaba (mismo mecanismo del hotfix de hace un
+rato — **necesita reiniciar el motor**) y el conteo de días hábiles ahora
+se calcula con aritmética en vez de recorrer un día a la vez (mismo
+resultado exacto, comprobado contra el método viejo con más de 1.900
+fechas de prueba). Con 5.000 facturas de prueba en el peor caso posible,
+la consulta pasó de 139 segundos a **0,2 segundos**.
+
+**9 pruebas nuevas** entre las dos partes del arreglo (4 del conteo de días
+hábiles, comparado contra el método viejo con más de 1.900 fechas; 5 del
+índice).
+
+---
+
 ### El PDF de oficio de devolución quedó caído (error 500) apenas se mergeó lo del código del auditor — ya arreglado (23-09, urgente)
 
 Minutos después de mergear el PR de ayer (código del auditor + los 12 días
