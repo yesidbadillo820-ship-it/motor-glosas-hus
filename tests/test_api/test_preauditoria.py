@@ -3416,7 +3416,14 @@ class TestPendientesDeFacturacion:
         o = _crear_oficio(client)
         _escribir(client, o["id"], ENV)
         r = client.get("/preauditoria/fuentes/pendientes-facturacion")
-        assert r.json() == {"items": [], "total": 0, "vencidas": 0, "valor_vencido": 0}
+        assert r.json() == {
+            "items": [],
+            "total": 0,
+            "page": 1,
+            "per_page": 50,
+            "vencidas": 0,
+            "valor_vencido": 0,
+        }
 
     def test_una_factura_reciente_esta_vigente(self, client):
         from datetime import timedelta
@@ -3433,7 +3440,14 @@ class TestPendientesDeFacturacion:
 
     def test_sin_facturas_pendientes_el_listado_sale_vacio(self, client):
         r = client.get("/preauditoria/fuentes/pendientes-facturacion")
-        assert r.json() == {"items": [], "total": 0, "vencidas": 0, "valor_vencido": 0}
+        assert r.json() == {
+            "items": [],
+            "total": 0,
+            "page": 1,
+            "per_page": 50,
+            "vencidas": 0,
+            "valor_vencido": 0,
+        }
 
     def test_ordena_la_mas_atrasada_primero(self, client):
         from datetime import timedelta
@@ -3451,3 +3465,60 @@ class TestPendientesDeFacturacion:
         )
         d = client.get("/preauditoria/fuentes/pendientes-facturacion").json()
         assert [f["factura"] for f in d["items"]] == ["HUS0000900011", "HUS0000900010"]
+
+    def test_caso_real_muchas_pendientes_no_vienen_todas_en_items(self, client):
+        """23-09-2026, caso real: la fuente Radicación tiene ~190.000 filas
+        y este listado corría sin paginar — el navegador se congelaba
+        armando de un golpe una tabla de decenas de miles de filas ("La
+        página no responde"), aunque el motor ya contestara rápido. Con 120
+        facturas pendientes, `items` debe traer solo una página (50), aunque
+        `total`/`vencidas` sigan contando las 120."""
+        filas = [
+            [
+                str(i),
+                f"HUS000090{i:04d}",
+                "2026-06-01 00:00:00",
+                "2026-05-20 00:00:00",
+                1000,
+                "900",
+                "EPS A",
+            ]
+            + ["Radicado_Entidad"]
+            for i in range(120)
+        ]
+        _subir_radicacion(client, filas)
+        d = client.get("/preauditoria/fuentes/pendientes-facturacion").json()
+        assert d["total"] == 120
+        assert d["vencidas"] == 120
+        assert len(d["items"]) == 50
+        assert d["page"] == 1
+        assert d["per_page"] == 50
+
+    def test_la_pagina_2_trae_las_siguientes_50(self, client):
+        filas = [
+            [
+                str(i),
+                f"HUS000091{i:04d}",
+                "2026-06-01 00:00:00",
+                "2026-05-20 00:00:00",
+                1000,
+                "900",
+                "EPS A",
+            ]
+            + ["Radicado_Entidad"]
+            for i in range(120)
+        ]
+        _subir_radicacion(client, filas)
+        d1 = client.get("/preauditoria/fuentes/pendientes-facturacion?page=1").json()
+        d2 = client.get("/preauditoria/fuentes/pendientes-facturacion?page=2").json()
+        assert len(d2["items"]) == 50
+        assert d2["page"] == 2
+        facturas_1 = {f["factura"] for f in d1["items"]}
+        facturas_2 = {f["factura"] for f in d2["items"]}
+        assert facturas_1.isdisjoint(facturas_2)
+
+    def test_per_page_se_puede_pedir_mas_chico(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        d = client.get("/preauditoria/fuentes/pendientes-facturacion?per_page=5").json()
+        assert d["per_page"] == 5
+        assert len(d["items"]) == 1
