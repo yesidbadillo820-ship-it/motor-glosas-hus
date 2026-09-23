@@ -1111,6 +1111,70 @@ class TestDevolucionYStats:
         listado = client.get("/preauditoria/oficios-devolucion").json()
         assert listado["items"][0]["generado_por"] == "ELIAS CARVAJAL"
 
+    def test_cada_factura_lleva_el_codigo_de_quien_la_audito_a_ella_no_de_quien_genero(
+        self, client, db_session
+    ):
+        """23-09-2026, pedido de Yesid: un oficio puede juntar facturas que
+        auditó gente distinta — el PDF debe decir, por CADA factura, quién
+        la gestionó a ELLA, no solo el código de quien generó el documento
+        completo (que puede ser un tercero, como un coordinador)."""
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+
+        maricela = UsuarioRecord(
+            id=5,
+            nombre="MARICELA ROJAS",
+            email="glosashus05@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        jhon = UsuarioRecord(
+            id=6,
+            nombre="JHON JAIMES",
+            email="glosashus04@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        db_session.add_all([maricela, jhon])
+        db_session.commit()
+
+        _subir_radicacion(
+            client,
+            [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 10615224)],
+        )
+        _subir_dgreport(client, [F1, F2])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+
+        app.dependency_overrides[get_usuario_actual] = lambda: maricela
+        _devolver(client, _factura_id(client, F1))
+        app.dependency_overrides[get_usuario_actual] = lambda: jhon
+        _devolver(client, _factura_id(client, F2))
+
+        # Un tercero (coordinador) genera el oficio: su código NO debe
+        # aparecer pegado a ninguna factura, solo en el pie de página.
+        admin = _actuar_como_admin(db_session)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+
+        # Ningún nombre real de auditor sale en el PDF.
+        assert "MARICELA ROJAS" not in texto
+        assert "JHON JAIMES" not in texto
+        assert admin.nombre not in texto
+
+        # F2 (HUS...521070) va antes que F1 (HUS...521680) — orden por
+        # factura— y cada código queda pegado a SU propia factura, no a la
+        # del vecino ni a la de quien generó el oficio.
+        i_f2 = texto.index(F2)
+        i_cod_jhon = texto.index("glosashus04")
+        i_f1 = texto.index(F1)
+        i_cod_maricela = texto.index("glosashus05")
+        assert i_f2 < i_cod_jhon < i_f1 < i_cod_maricela
+
     def test_un_oficio_de_antes_de_este_cambio_reconstruye_el_codigo_por_nombre(
         self, client, db_session
     ):

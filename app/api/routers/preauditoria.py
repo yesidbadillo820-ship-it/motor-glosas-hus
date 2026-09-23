@@ -1351,6 +1351,13 @@ def descargar_pdf_oficio_devolucion(
     )
     fecha_local = a_utc(dev.fecha_generado)
     recibido_local = a_utc(recepcion.fecha_recibido) if recepcion else None
+    # 23-09-2026: cada factura del oficio la pudo auditar alguien distinto —el
+    # código de quien GENERA el oficio (abajo, `codigo_pdf`) es solo uno para
+    # todo el documento. `e.auditor` es el nombre sellado en el EVENTO de esa
+    # devolución puntual (no la fila canónica, que un reingreso posterior
+    # pudo cambiar), así que es la fuente correcta para "quién auditó esta
+    # factura" — igual fallback que `codigo_pdf`: código si se encuentra, si
+    # no el nombre tal cual, nunca una celda vacía.
     filas_pdf = [
         {
             "envio": e.envio,
@@ -1361,6 +1368,7 @@ def descargar_pdf_oficio_devolucion(
             "entidad": e.entidad_snapshot,
             "oficio": e.oficio_fhus or (recepcion.numero_radicado if recepcion else ""),
             "motivo_devolucion": e.motivo,
+            "auditor_codigo": codigo_desde_nombre(db, e.auditor or "") or e.auditor or "",
         }
         for e in eventos
     ]
