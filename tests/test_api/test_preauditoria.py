@@ -3194,6 +3194,8 @@ class TestPlazoYMesesEnElConsolidado:
 
     # Columnas nuevas de la hoja FACTURAS (V, W, X, Y → índices 21-24).
     COL_DIAS, COL_VENCIDA, COL_MESES, COL_OTRO_OFICIO = 21, 22, 23, 24
+    # Z, AA (23-09-2026: plazo de 12 días hábiles de Facturación).
+    COL_FACT_DIAS, COL_FACT_TEXTO = 25, 26
 
     def _filas_facturas(self, client):
         from openpyxl import load_workbook
@@ -3255,6 +3257,29 @@ class TestPlazoYMesesEnElConsolidado:
         _, filas = self._filas_facturas(client)
         assert not (filas[F1][self.COL_OTRO_OFICIO].value or "")
 
+    def test_facturacion_tardia_sale_en_rojo(self, client, db_session):
+        # CxC.Fecha 20-05-2026, oficio creado el 20-07-2026 (fecha por
+        # defecto de _crear_oficio): más de 12 días hábiles de sobra.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        fila = filas[F1]
+        assert "TARDÍA" in fila[self.COL_FACT_TEXTO].value
+        assert "F8CECC" in str(fila[self.COL_FACT_TEXTO].fill.fgColor.rgb)  # rojo
+        assert isinstance(fila[self.COL_FACT_DIAS].value, int)
+        assert fila[self.COL_FACT_DIAS].value > 12
+
+    def test_facturacion_a_tiempo_no_sale_en_rojo(self, client, db_session):
+        # Un oficio recibido pocos días después de la factura: a tiempo.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client, fecha="2026-05-25T08:00")
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        fila = filas[F1]
+        assert "A TIEMPO" in fila[self.COL_FACT_TEXTO].value
+        assert fila[self.COL_FACT_TEXTO].fill.fgColor.rgb in (None, "00000000")
+
     def test_el_encabezado_trae_las_columnas_nuevas(self, client, db_session):
         _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
         o = _crear_oficio(client)
@@ -3267,8 +3292,9 @@ class TestPlazoYMesesEnElConsolidado:
             "Meses desde el egreso (RIPS)",
             "El envío ya venía en otro oficio",
         ]
-        # …y el filtro del encabezado las cubre.
-        assert fa.auto_filter.ref.startswith("A4:Y")
+        # …y el filtro del encabezado las cubre (más las dos del plazo de
+        # Facturación, columnas Z y AA, del 23-09-2026).
+        assert fa.auto_filter.ref.startswith("A4:AA")
 
 
 class TestLaVistaPreviaValidaElEnvio:
@@ -3363,3 +3389,65 @@ class TestElExportNoSeMuerePorLaMemoria:
         assert "Excel del consolidado" in detalle
         assert "se acabó el espacio en disco" in detalle
         assert "chat" in detalle.lower()
+
+
+class TestPendientesDeFacturacion:
+    """23-09-2026, reunión con Facturación: 12 días hábiles desde que se
+    genera la factura para entregarla a Pre-auditoría. Esta es la alerta
+    para vigilarlo ANTES de que lleguen — facturas que están en la fuente
+    de Radicación pero que todavía no entraron a ningún oficio."""
+
+    def test_una_factura_sin_oficio_sale_vencida(self, client):
+        # _rad_fila trae una fecha de factura vieja (20-05-2026): con la
+        # fecha real de hoy, ya pasaron de sobra los 12 días hábiles.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["total"] == 1
+        assert d["items"][0]["factura"] == F1
+        assert d["items"][0]["vencida"] is True
+        assert d["items"][0]["texto"] == "VENCIDA"
+        assert d["vencidas"] == 1
+        assert d["valor_vencido"] == 250700
+
+    def test_una_vez_escrita_en_un_oficio_desaparece_del_listado(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        assert r.json() == {"items": [], "total": 0, "vencidas": 0, "valor_vencido": 0}
+
+    def test_una_factura_reciente_esta_vigente(self, client):
+        from datetime import timedelta
+
+        reciente = (datetime.now() - timedelta(days=3)).strftime("%Y-%m-%d 00:00:00")
+        fila = ["999999", "HUS0000900001", "2026-06-01 00:00:00", reciente, 400000, "900", "EPS X"]
+        _subir_radicacion(client, [fila + ["Radicado_Entidad"]])
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        d = r.json()
+        assert d["total"] == 1
+        assert d["items"][0]["vencida"] is False
+        assert "VIGENTE" in d["items"][0]["texto"]
+        assert d["vencidas"] == 0
+
+    def test_sin_facturas_pendientes_el_listado_sale_vacio(self, client):
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        assert r.json() == {"items": [], "total": 0, "vencidas": 0, "valor_vencido": 0}
+
+    def test_ordena_la_mas_atrasada_primero(self, client):
+        from datetime import timedelta
+
+        poco = (datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d 00:00:00")
+        mucho = (datetime.now() - timedelta(days=60)).strftime("%Y-%m-%d 00:00:00")
+        _subir_radicacion(
+            client,
+            [
+                ["1", "HUS0000900010", "2026-06-01 00:00:00", poco, 1000, "900", "EPS A"]
+                + ["Radicado_Entidad"],
+                ["2", "HUS0000900011", "2026-06-01 00:00:00", mucho, 2000, "900", "EPS A"]
+                + ["Radicado_Entidad"],
+            ],
+        )
+        d = client.get("/preauditoria/fuentes/pendientes-facturacion").json()
+        assert [f["factura"] for f in d["items"]] == ["HUS0000900011", "HUS0000900010"]

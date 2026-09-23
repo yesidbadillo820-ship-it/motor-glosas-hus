@@ -427,6 +427,25 @@ def listar_radicacion(
     }
 
 
+@router.get("/fuentes/pendientes-facturacion")
+def pendientes_facturacion(
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Facturas que Facturación ya generó pero TODAVÍA no ha entregado a
+    Pre-auditoría — la alerta de los 12 días hábiles (23-09-2026, reunión
+    con Facturación). Ordenadas de la más atrasada a la más reciente.
+    """
+    filas = svc.facturas_pendientes_de_facturacion(db)
+    vencidas = [f for f in filas if f["vencida"] is True]
+    return {
+        "items": filas,
+        "total": len(filas),
+        "vencidas": len(vencidas),
+        "valor_vencido": sum(f["valor"] or 0 for f in vencidas),
+    }
+
+
 # ------------------------------------------------------------------
 # 3. Oficios de recepción (FHUS + fecha/hora de recibido)
 # ------------------------------------------------------------------

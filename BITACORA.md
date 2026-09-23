@@ -10,6 +10,33 @@
 
 ---
 
+### La alerta de los 12 días hábiles que tiene Facturación para enviar la factura (23-09)
+
+Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días
+hábiles desde que se genera la factura** para entregarla a Cartera/
+Pre-auditoría. Yesid pidió una alerta para vigilar ese plazo. Se precisó con
+él (para no inventar la regla) que el plazo **se detiene cuando llega el
+oficio que trae la factura** — el mismo dato que el sistema ya guarda de
+cada una — y que la quería ver en dos partes:
+
+- **En la pestaña «Fuentes»**, una tarjeta nueva: **«⏰ Facturas que
+  Facturación aún no ha enviado (12 días hábiles)»**. Lista las que ya se
+  generaron pero todavía no han llegado a ningún oficio, con cuántas están
+  vencidas y cuánta plata suman — las más atrasadas primero. Se actualiza
+  sola al entrar a la pestaña y al subir un Excel de Radicación nuevo.
+- **En el Excel del consolidado**, dos columnas más al final de la hoja
+  FACTURAS: *Días hábiles que tardó Facturación en enviarla* y *¿A tiempo el
+  envío de Facturación? (12 háb.)* — para las que ya llegaron, dice si
+  llegó a tiempo o tarde y cuántos días de más, sin que ese número siga
+  creciendo después de que la factura ya entró (queda congelado en la
+  fecha de llegada, no sigue contando hasta hoy).
+
+**20 pruebas nuevas** (el plazo en sí, la consulta de pendientes, el Excel y
+la tarjeta nueva de la pantalla, incluida una que corre de verdad el
+JavaScript para comprobar que la fila vencida sale en rojo).
+
+---
+
 ### El PDF que se entrega a Facturación ya no lleva el nombre del auditor (23-09)
 
 Pedido de Yesid sobre el PDF del oficio de devolución (el que se le entrega a
@@ -18372,14 +18399,6 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 ---
 
 ## 3) PENDIENTE
-
-### Pre-auditoría — la alerta de los 12 días hábiles de Facturación (23-09)
-Reunión con Facturación: acordaron que ellos tienen **12 días hábiles desde
-que se genera la factura** para enviarla a Cartera/Pre-auditoría, y Yesid
-pidió una alerta para vigilar ese plazo por factura. **Falta precisar con él
-un solo dato antes de construirla** —qué cuenta como «ya la enviaron»— para
-no inventar la regla (mismo cuidado que con los 22 días de radicar). Se le
-preguntó en el chat del 23-09; en cuanto responda, se arma.
 
 ### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09,
 ya resuelto el 23-09)
