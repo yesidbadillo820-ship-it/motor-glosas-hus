@@ -133,7 +133,13 @@ def generar_pdf_oficio_devolucion(
     """Arma el PDF del oficio de devolución y devuelve los bytes.
 
     `facturas`: lista de dicts con envio, factura, fecha_factura, valor,
-    nit, entidad y motivo_devolucion.
+    nit, entidad, motivo_devolucion y auditor_codigo.
+
+    `auditor_codigo` (23-09-2026): quién auditó/gestionó ESA factura en
+    particular — distinto de `generado_por`, que es quien generó el oficio
+    completo (un documento puede juntar facturas devueltas por auditores
+    distintos). Ya viene resuelto por quien llama (código si se encontró,
+    si no el nombre tal cual): este módulo solo lo imprime.
 
     `fecha_recibido`: cuándo se recibió el oficio de recepción (con hora).
     Junto con `fecha_generado` permite imprimir los días que la cuenta estuvo
@@ -279,6 +285,7 @@ def generar_pdf_oficio_devolucion(
         "NIT",
         "ENTIDAD",
         "OFICIO",
+        "AUDITOR",
         "MOTIVO",
     ]
     filas = [[Paragraph(f"<b>{h}</b>", st_celda_b) for h in encabezados]]
@@ -301,6 +308,7 @@ def generar_pdf_oficio_devolucion(
                 Paragraph(_texto_celda(f.get("nit")), st_celda),
                 Paragraph(_texto_celda(f.get("entidad")), st_celda),
                 Paragraph(_texto_celda(f.get("oficio") or numero_radicado), st_celda),
+                Paragraph(_texto_celda(f.get("auditor_codigo")), st_celda),
                 Paragraph(motivo_para_pdf(f.get("motivo_devolucion")), st_celda),
             ]
         )
@@ -315,18 +323,25 @@ def generar_pdf_oficio_devolucion(
             "",
             "",
             "",
+            "",
         ]
     )
+    # OJO: la suma de estas 9 (todas menos MOTIVO) da lo mismo que sumaban
+    # las 8 columnas de antes de agregar AUDITOR (18,8cm) — así MOTIVO (el
+    # resto del ancho) le queda EXACTAMENTE igual que antes, letra por letra,
+    # y no se repite el defecto de la observación larga que no cabía en la
+    # hoja (ver `TestLaObservacionLargaNoTumbaElOficio`).
     anchos = [
-        0.9 * cm,
-        1.7 * cm,
-        2.9 * cm,
-        1.9 * cm,
-        2.1 * cm,
-        2.1 * cm,
-        4.2 * cm,
-        3.0 * cm,
-        ancho_util - (0.9 + 1.7 + 2.9 + 1.9 + 2.1 + 2.1 + 4.2 + 3.0) * cm,
+        0.75 * cm,  # No.
+        1.45 * cm,  # ENVIO
+        2.75 * cm,  # FACTURA
+        1.9 * cm,  # F_FACTURA
+        2.1 * cm,  # VALOR
+        2.1 * cm,  # NIT
+        3.3 * cm,  # ENTIDAD
+        2.6 * cm,  # OFICIO
+        1.85 * cm,  # AUDITOR
+        ancho_util - (0.75 + 1.45 + 2.75 + 1.9 + 2.1 + 2.1 + 3.3 + 2.6 + 1.85) * cm,  # MOTIVO
     ]
     tabla = Table(filas, colWidths=anchos, repeatRows=1)
     tabla.setStyle(
@@ -335,7 +350,7 @@ def generar_pdf_oficio_devolucion(
                 ("BACKGROUND", (0, 0), (-1, 0), navy),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("SPAN", (0, -1), (3, -1)),
-                ("SPAN", (5, -1), (8, -1)),
+                ("SPAN", (5, -1), (9, -1)),
                 ("GRID", (0, 0), (-1, -1), 0.4, HexColor("#9db3d6")),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
                 ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, HexColor("#eef3fb")]),

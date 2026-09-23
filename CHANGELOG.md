@@ -1,5 +1,43 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (noche) — El PDF de devolución dice, por CADA factura, quién la auditó
+
+Pedido de Yesid: en el PDF del oficio de devolución, además del código de
+quien GENERA el documento (ya resuelto en un cambio anterior de hoy), cada
+factura debe decir quién la gestionó/auditó A ELLA — porque un mismo oficio
+puede juntar facturas que decidieron auditores distintos, y hasta ahora el
+único código impreso era el de quien hace clic en "Generar oficio" (que no
+siempre es quien las auditó una por una).
+
+**La fuente correcta ya existía, sin usarse:** cada `FacturaEventoRecord`
+(el historial inmutable de una factura) guarda su propio `auditor`, y al
+generar el oficio ese evento de la devolución queda sellado a
+`oficio_devolucion_id` — así que aunque la factura se vuelva a auditar
+después, el PDF de ESTE oficio sigue mostrando quién la auditó EN ESTA
+ronda. El PDF ya leía esos eventos sellados; solo le faltaba imprimir ese
+dato.
+
+**El arreglo:**
+
+- **`app/api/routers/preauditoria.py`:** al armar la fila de cada factura
+  para el PDF, se agrega `auditor_codigo` resuelto igual que el código de
+  quien genera (nombre → código interno vía `codigo_desde_nombre`; si el
+  nombre es compartido o no se encuentra, se cae al nombre tal cual —nunca
+  una celda vacía—).
+- **`app/services/oficio_devolucion_pdf.py`:** nueva columna **AUDITOR** en
+  la tabla de facturas. Los anchos de las demás columnas se ajustaron para
+  hacerle campo, cuidando que la columna MOTIVO (la sensible: una
+  observación larga puede volver una fila más alta que la hoja, ver el
+  hotfix del 16-09) quede con el mismo ancho exacto de antes.
+
+**13 pruebas nuevas**: 4 de servicio (la columna aparece, cada código queda
+pegado a SU factura y no a la del vecino, el respaldo por nombre no deja
+nada vacío) y 1 de API de punta a punta (dos auditores distintos deciden
+dos facturas, un tercero —coordinador— genera el oficio, y el PDF trae el
+código de cada uno pegado a SU factura, ninguno de los tres nombres reales
+aparece, y el código de quien generó el oficio no se cuela en ninguna
+factura ajena).
+
 ## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar congelaba el navegador ("La página no responde")
 
 Tercer incidente real de la misma tanda, reportado por Yesid después de que

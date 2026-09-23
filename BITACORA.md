@@ -10,6 +10,29 @@
 
 ---
 
+### En el PDF de devolución, cada factura ya dice quién la auditó a ELLA (23-09)
+
+Pedido de Yesid: no basta con que el PDF diga el código de quien lo genera
+(ejemplo `glosashus09`) — un mismo oficio puede juntar facturas que
+auditaron personas distintas, y en cada factura hace falta ver quién la
+gestionó a ELLA, no solo quién imprimió el documento completo.
+
+**Arreglado:** la tabla del PDF trae ahora una columna **AUDITOR**, con el
+código de quien decidió esa factura en particular (mismo código interno de
+siempre, ejemplo `glosashus11`). Si el nombre no se puede convertir a
+código con seguridad (caso raro: varias cuentas comparten el mismo nombre,
+como el EQUIPO ASEGURADORAS), se deja el nombre tal cual — nunca una celda
+vacía ni un código adivinado.
+
+No hace falta reiniciar el motor ni bajar nada especial: solo actualizar la
+página con `ACTUALIZAR_PAGINA.cmd` como siempre.
+
+**13 pruebas nuevas** (que el código de cada factura sale pegado a SU
+factura y no a la del vecino, que el código de quien genera el oficio no se
+cuela en ninguna factura ajena, y que nunca queda una celda vacía).
+
+---
+
 ### La alerta de facturas sin enviar congelaba el navegador — ya arreglado (23-09, urgente)
 
 Cuarto sobresalto del mismo día. Yesid avisó que un auditor no pudo generar
