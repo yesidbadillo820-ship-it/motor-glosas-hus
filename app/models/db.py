@@ -1438,6 +1438,14 @@ class FacturaEventoRecord(Base):
     f_recibido = Column(DateTime(timezone=True), nullable=True)
     resultado = Column(String(15), nullable=True)
     auditor = Column(String(120), index=True, nullable=True)
+    # 23-09-2026, caso real: un mismo nombre ("EDGAR SILVA") puede pertenecer
+    # a DOS cuentas a la vez (`carterahus02`, `devoluciones1`) — igual que ya
+    # pasaba con "A_A_A_A (EQUIPO ASEGURADORAS)". Reconstruir el código DESDE
+    # el nombre, después del hecho, no puede distinguir cuál de las dos fue:
+    # por diseño se niega a adivinar y el PDF cae al nombre tal cual. Este
+    # campo se llena al momento del evento, cuando sí se sabe con certeza qué
+    # cuenta decidió — sin reconstrucción, sin ambigüedad posible.
+    auditor_codigo = Column(String(80), nullable=True)
     motivo = Column(Text, nullable=True)
     # Lo que escribió el auditor al decidir. A diferencia del motivo (que solo
     # aplica a las devoluciones), la observación se guarda también cuando la

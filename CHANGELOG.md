@@ -1,5 +1,52 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (noche) — El código del auditor se sella al momento, no se adivina después por el nombre
+
+Minutos después del cambio anterior, Yesid reportó un caso real: el PDF de
+un oficio de devolución mostró **"EDGAR SILVA"** (el nombre real) en vez de
+un código. La causa no fue un defecto de la lógica de reconstrucción por
+nombre —esa ya funcionaba— sino que **"EDGAR SILVA" es el nombre de DOS
+cuentas a la vez** (`carterahus02` y `devoluciones1`), el mismo tipo de
+ambigüedad ya conocido del "EQUIPO ASEGURADORAS". El sistema, por diseño,
+se niega a adivinar cuál de las dos decidió, así que cae al nombre — que es
+justo lo que el PDF no debe mostrar.
+
+**El arreglo de fondo:** en vez de reconstruir el código DESPUÉS del hecho
+buscando por nombre (que nunca puede deshacer una ambigüedad real), ahora
+se guarda el código de quien decide **en el momento mismo del evento**
+—cuando sí se sabe con certeza qué cuenta está actuando, sin nada que
+adivinar—. Mismo patrón ya usado para el código de quien genera el oficio
+completo (`generado_por_codigo`), aplicado ahora también a cada evento de
+factura (`FacturaEventoRecord.auditor_codigo`).
+
+- **`app/models/db.py` + `app/main.py`:** columna nueva `auditor_codigo` en
+  `preaud_factura_eventos`, con su `ALTER TABLE` manual de siempre.
+  **Necesita reiniciar el motor.**
+- **`app/services/preauditoria_service.py`:** `_nuevo_evento()` y
+  `auditar_factura()` reciben el código de quien está decidiendo y lo
+  sellan en el evento.
+- **`app/api/routers/preauditoria.py`:** al radicar/devolver, se pasa
+  `codigo_de_usuario(current_user)`; al armar el PDF, se prefiere el código
+  ya sellado en el evento y solo se reconstruye por nombre para los eventos
+  de ANTES de este cambio (con el mismo riesgo de ambigüedad de siempre para
+  esos, ya documentado).
+
+**Además, en el camino:** al escribir el comentario de este cambio se
+descubrió que una prueba ya existente —`test_edgar_silva_aparece_una_sola_vez`,
+de un incidente real de agosto (la cuenta `devoluciones1` rebotaba correos;
+el área ya había decidido dejar solo `carterahus02` como la cuenta de
+Edgar)— se rompía por casualidad: el comentario nuevo escribía
+`"EDGAR SILVA"` entre comillas dobles, coincidiendo con la expresión que esa
+prueba usa para vigilar que ese nombre no se vuelva a sembrar dos veces.
+Se reescribió el comentario sin comillas para no chocar con esa prueba.
+
+**5 pruebas nuevas** (4 de la migración de la columna, con el mismo caso
+real reproducido con SQL crudo; 1 de punta a punta con dos cuentas
+compartiendo el nombre "EDGAR SILVA", confirmando que cada una queda con SU
+propio código y ninguna con el nombre real). Suite completa: **14.518
+passed, 37 skipped** (la única caída sigue siendo el chequeo de LibreOffice
+de este contenedor de nube, ajeno al código).
+
 ## Sesión 23-sep-2026 (noche) — El PDF de devolución dice, por CADA factura, quién la auditó
 
 Pedido de Yesid: en el PDF del oficio de devolución, además del código de

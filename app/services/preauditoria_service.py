@@ -1144,6 +1144,7 @@ def _nuevo_evento(
     oficio: Optional[OficioRecepcionRecord],
     fuente: dict,
     usuario: str,
+    usuario_codigo: Optional[str] = None,
     motivo: str = None,
     observaciones: str = None,
     resultado: str = None,
@@ -1162,6 +1163,13 @@ def _nuevo_evento(
         f_recibido=oficio.fecha_recibido if oficio else None,
         resultado=resultado if resultado is not None else factura_row.resultado_actual,
         auditor=usuario,
+        # 23-09-2026: el código de quien decide, guardado AQUÍ, al momento
+        # del evento — no reconstruido después por el nombre, que no puede
+        # distinguir cuando dos cuentas comparten el mismo nombre real (caso
+        # real: "EDGAR SILVA" son DOS cuentas, `carterahus02` y
+        # `devoluciones1`). Sin ambigüedad posible: se sabe con certeza qué
+        # cuenta es, porque es la que está actuando ahora mismo.
+        auditor_codigo=usuario_codigo,
         motivo=motivo,
         observaciones=observaciones,
         oficio_devolucion_id=oficio_devolucion_id,
@@ -1622,6 +1630,7 @@ def auditar_factura(
     canon: FacturaPreauditoriaRecord,
     resultado: str,
     usuario: str,
+    usuario_codigo: Optional[str] = None,
     motivo: str = None,
     observaciones: str = None,
 ) -> dict:
@@ -1725,6 +1734,7 @@ def auditar_factura(
                 oficio=oficio,
                 fuente=fuente,
                 usuario=usuario,
+                usuario_codigo=usuario_codigo,
                 observaciones=canon.observaciones,
                 resultado=RESULTADO_RADICAR,
             )
@@ -1756,6 +1766,7 @@ def auditar_factura(
                 oficio=oficio,
                 fuente=fuente,
                 usuario=usuario,
+                usuario_codigo=usuario_codigo,
                 motivo=motivo.strip(),
                 observaciones=canon.observaciones,
                 resultado=RESULTADO_DEVUELTA,
@@ -1788,6 +1799,7 @@ def auditar_factura(
                 oficio=oficio,
                 fuente=fuente,
                 usuario=usuario,
+                usuario_codigo=usuario_codigo,
                 # La observación viaja también en la fila REVERTIDA: al revisar
                 # el historial se ve qué había anotado quien decidió antes.
                 observaciones=canon.observaciones,

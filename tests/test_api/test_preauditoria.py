@@ -1175,6 +1175,64 @@ class TestDevolucionYStats:
         i_cod_maricela = texto.index("glosashus05")
         assert i_f2 < i_cod_jhon < i_f1 < i_cod_maricela
 
+    def test_dos_cuentas_con_el_mismo_nombre_real_no_se_confunden(self, client, db_session):
+        """Caso real (23-09-2026): "EDGAR SILVA" resultó ser el nombre de
+        DOS cuentas a la vez (`carterahus02` y `devoluciones1`). El PDF
+        mostró el nombre real en vez de un código, porque reconstruir el
+        código DESPUÉS del hecho, por nombre, no puede saber cuál de las dos
+        decidió. El arreglo: el código se sella en el propio evento AL
+        MOMENTO de auditar (cuando sí se sabe con certeza qué cuenta actuó),
+        así que esta ambigüedad ya no debe afectar a los oficios nuevos."""
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+
+        edgar_carterahus = UsuarioRecord(
+            id=7,
+            nombre="EDGAR SILVA",
+            email="carterahus02@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        edgar_devoluciones = UsuarioRecord(
+            id=8,
+            nombre="EDGAR SILVA",
+            email="devoluciones1@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        db_session.add_all([edgar_carterahus, edgar_devoluciones])
+        db_session.commit()
+
+        _subir_radicacion(
+            client,
+            [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 10615224)],
+        )
+        _subir_dgreport(client, [F1, F2])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+
+        app.dependency_overrides[get_usuario_actual] = lambda: edgar_carterahus
+        _devolver(client, _factura_id(client, F1))
+        app.dependency_overrides[get_usuario_actual] = lambda: edgar_devoluciones
+        _devolver(client, _factura_id(client, F2))
+
+        _actuar_como_admin(db_session)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+
+        # Nunca el nombre real, ni siquiera para el caso ambiguo.
+        assert "EDGAR SILVA" not in texto
+        # Cada código pegado a SU factura — no el de la otra cuenta de Edgar.
+        i_f2 = texto.index(F2)
+        i_cod_devoluciones = texto.index("devoluciones1")
+        i_f1 = texto.index(F1)
+        i_cod_carterahus = texto.index("carterahus02")
+        assert i_f2 < i_cod_devoluciones < i_f1 < i_cod_carterahus
+
     def test_un_oficio_de_antes_de_este_cambio_reconstruye_el_codigo_por_nombre(
         self, client, db_session
     ):

@@ -893,6 +893,7 @@ def auditar_factura(
         f,
         _MAP_RESULTADO[body.resultado],
         _nombre_auditor(current_user),
+        usuario_codigo=codigo_de_usuario(current_user),
         motivo=body.motivo_devolucion,
         observaciones=body.observaciones,
     )
@@ -1353,11 +1354,13 @@ def descargar_pdf_oficio_devolucion(
     recibido_local = a_utc(recepcion.fecha_recibido) if recepcion else None
     # 23-09-2026: cada factura del oficio la pudo auditar alguien distinto —el
     # código de quien GENERA el oficio (abajo, `codigo_pdf`) es solo uno para
-    # todo el documento. `e.auditor` es el nombre sellado en el EVENTO de esa
-    # devolución puntual (no la fila canónica, que un reingreso posterior
-    # pudo cambiar), así que es la fuente correcta para "quién auditó esta
-    # factura" — igual fallback que `codigo_pdf`: código si se encuentra, si
-    # no el nombre tal cual, nunca una celda vacía.
+    # todo el documento. `e.auditor_codigo` es el código sellado en el EVENTO
+    # al momento de decidir esa devolución puntual: no hay que adivinar nada,
+    # es la cuenta que de verdad estaba actuando. Los eventos de antes de este
+    # cambio no lo tienen (`None`): para esos se reconstruye por el nombre
+    # (`e.auditor`), con el mismo riesgo de siempre si el nombre es compartido
+    # entre varias cuentas (caso real: "EDGAR SILVA" son dos cuentas a la
+    # vez) — ahí sí, sin forma de saber cuál fue, se cae al nombre tal cual.
     filas_pdf = [
         {
             "envio": e.envio,
@@ -1368,7 +1371,9 @@ def descargar_pdf_oficio_devolucion(
             "entidad": e.entidad_snapshot,
             "oficio": e.oficio_fhus or (recepcion.numero_radicado if recepcion else ""),
             "motivo_devolucion": e.motivo,
-            "auditor_codigo": codigo_desde_nombre(db, e.auditor or "") or e.auditor or "",
+            "auditor_codigo": (
+                e.auditor_codigo or codigo_desde_nombre(db, e.auditor or "") or e.auditor or ""
+            ),
         }
         for e in eventos
     ]
