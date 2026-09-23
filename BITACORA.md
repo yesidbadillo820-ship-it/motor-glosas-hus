@@ -6,7 +6,57 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 22-09-2026
+**Última actualización:** 23-09-2026
+
+---
+
+### La alerta de los 12 días hábiles que tiene Facturación para enviar la factura (23-09)
+
+Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días
+hábiles desde que se genera la factura** para entregarla a Cartera/
+Pre-auditoría. Yesid pidió una alerta para vigilar ese plazo. Se precisó con
+él (para no inventar la regla) que el plazo **se detiene cuando llega el
+oficio que trae la factura** — el mismo dato que el sistema ya guarda de
+cada una — y que la quería ver en dos partes:
+
+- **En la pestaña «Fuentes»**, una tarjeta nueva: **«⏰ Facturas que
+  Facturación aún no ha enviado (12 días hábiles)»**. Lista las que ya se
+  generaron pero todavía no han llegado a ningún oficio, con cuántas están
+  vencidas y cuánta plata suman — las más atrasadas primero. Se actualiza
+  sola al entrar a la pestaña y al subir un Excel de Radicación nuevo.
+- **En el Excel del consolidado**, dos columnas más al final de la hoja
+  FACTURAS: *Días hábiles que tardó Facturación en enviarla* y *¿A tiempo el
+  envío de Facturación? (12 háb.)* — para las que ya llegaron, dice si
+  llegó a tiempo o tarde y cuántos días de más, sin que ese número siga
+  creciendo después de que la factura ya entró (queda congelado en la
+  fecha de llegada, no sigue contando hasta hoy).
+
+**20 pruebas nuevas** (el plazo en sí, la consulta de pendientes, el Excel y
+la tarjeta nueva de la pantalla, incluida una que corre de verdad el
+JavaScript para comprobar que la fila vencida sale en rojo).
+
+---
+
+### El PDF que se entrega a Facturación ya no lleva el nombre del auditor (23-09)
+
+Pedido de Yesid sobre el PDF del oficio de devolución (el que se le entrega a
+Facturación): que al pie, donde decía «Elaborado por: ELIAS CARVAJAL», salga
+el **código interno** del auditor —ejemplo `glosashus09`, `glosashus11`,
+`glosashus02`— en vez del nombre real. En el resto de pantallas (el listado
+de oficios, el consolidado, quién auditó cada factura) el nombre sigue
+exactamente igual: esto es solo para el papel que sale del sistema.
+
+El código es el mismo que ya usa cada quien para entrar (el prefijo de su
+correo, `glosashus15@sinacsc.com` → `glosashus15`) — no se inventó nada
+nuevo. Se guarda aparte del nombre al momento de generar el oficio, así que
+los oficios de ahora en adelante ya salen con su código propio; los de
+antes de este cambio lo reconstruyen buscando el nombre en Usuarios —y si
+el nombre es de los que comparte varias personas (el EQUIPO ASEGURADORAS,
+que tiene 4 correos con el mismo nombre puesto), no se adivina: se deja el
+nombre tal cual, para no arriesgarse a poner el código de otra persona.
+
+**12 pruebas nuevas** (8 del código en sí y 4 del PDF completo, incluyendo el
+caso del nombre compartido).
 
 ---
 
@@ -18350,15 +18400,13 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 
 ## 3) PENDIENTE
 
-### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09)
-- **Crear en el PC del motor** el archivo
-  `config\facturacion_electronica_root.txt` con una sola línea:
-  `\\172.16.32.83\factura_electronica_net22` (pendiente desde el 08-09 — es el
-  mismo archivo que necesita la ventana de «Auditar» del ADRES). Sin él, la
-  columna de meses dice «ruta del servidor sin configurar».
-- Los **primeros exports** van a salir con varias facturas «pendiente de leer
-  (vuelva a exportar)»: es normal, cada export lee un tanto y la memoria se va
-  llenando sola. Con los días la columna sale completa de una.
+### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09,
+ya resuelto el 23-09)
+- ~~Crear en el PC del motor el archivo
+  `config\facturacion_electronica_root.txt`~~ — **ya está creado**: el
+  Excel del 23-09 mostró «pendiente de leer», no «ruta del servidor sin
+  configurar». Sigue el llenado normal de la memoria con cada export y con
+  cada factura que se audita.
 ### ADRES — lo que falta del lote (22-09, noche)
 - **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
   RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.

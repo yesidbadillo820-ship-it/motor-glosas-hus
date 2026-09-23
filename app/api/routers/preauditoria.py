@@ -51,6 +51,7 @@ from app.models.db import (
 )
 from app.services import preauditoria_atencion_service as atencion_svc
 from app.services import preauditoria_service as svc
+from app.services.codigo_auditor import codigo_de_usuario, codigo_desde_nombre
 from app.services.oficio_devolucion_pdf import generar_pdf_oficio_devolucion
 
 router = APIRouter(prefix="/preauditoria", tags=["preauditoria"])
@@ -423,6 +424,25 @@ def listar_radicacion(
         "total": total,
         "page": page,
         "per_page": per_page,
+    }
+
+
+@router.get("/fuentes/pendientes-facturacion")
+def pendientes_facturacion(
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Facturas que Facturación ya generó pero TODAVÍA no ha entregado a
+    Pre-auditoría — la alerta de los 12 días hábiles (23-09-2026, reunión
+    con Facturación). Ordenadas de la más atrasada a la más reciente.
+    """
+    filas = svc.facturas_pendientes_de_facturacion(db)
+    vencidas = [f for f in filas if f["vencida"] is True]
+    return {
+        "items": filas,
+        "total": len(filas),
+        "vencidas": len(vencidas),
+        "valor_vencido": sum(f["valor"] or 0 for f in vencidas),
     }
 
 
@@ -1198,6 +1218,7 @@ def generar_oficio_devolucion(
         numero=numero,
         oficio_recepcion_id=oficio_id,
         generado_por=_nombre_auditor(current_user),
+        generado_por_codigo=codigo_de_usuario(current_user),
         total_facturas=len(devueltas),
         total_valor=total_valor,
     )
@@ -1328,13 +1349,24 @@ def descargar_pdf_oficio_devolucion(
         }
         for e in eventos
     ]
+    # El PDF se entrega a Facturación: no lleva el nombre real del auditor,
+    # solo su código interno (23-09-2026). Los oficios nuevos ya guardan el
+    # código al crearse; los de antes de este cambio lo reconstruyen por
+    # nombre — y si el nombre es compartido (EQUIPO ASEGURADORAS) o no se
+    # encuentra, se cae al nombre tal cual, nunca una celda vacía.
+    codigo_pdf = (
+        dev.generado_por_codigo
+        or codigo_desde_nombre(db, dev.generado_por or "")
+        or dev.generado_por
+        or ""
+    )
     try:
         pdf = generar_pdf_oficio_devolucion(
             consecutivo=dev.consecutivo,
             fecha_generado=fecha_local.astimezone(TZ_BOGOTA) if fecha_local else None,
             numero_radicado=recepcion.numero_radicado if recepcion else "",
             facturas=filas_pdf,
-            generado_por=dev.generado_por or "",
+            generado_por=codigo_pdf,
             fecha_recibido=recibido_local.astimezone(TZ_BOGOTA) if recibido_local else None,
         )
     except Exception as e:  # noqa: BLE001 - el motivo va al log y a la pantalla

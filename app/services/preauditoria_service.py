@@ -885,6 +885,56 @@ def _avisos_de_fuente_rezagada(src: list) -> list[str]:
     ]
 
 
+# ------------------------------------------------------------------
+# Facturas que Facturación aún NO ha enviado a Pre-auditoría
+# ------------------------------------------------------------------
+
+
+def facturas_pendientes_de_facturacion(db: Session, hoy: Optional[date] = None) -> list[dict]:
+    """Facturas que Facturación ya generó pero TODAVÍA no ha entregado.
+
+    23-09-2026, pedido de Yesid tras la reunión con Facturación: ellos
+    tienen 12 días hábiles desde que se genera la factura para entregarla a
+    Pre-auditoría. Esta es la alerta para «estar pendiente» — ANTES de que
+    lleguen, no después.
+
+    Sale de la fuente RADICACIÓN (`RadicacionCuentaRecord`), que ya trae
+    toda factura que Facturación reportó, haya llegado a un oficio o no: un
+    LEFT JOIN a la factura canónica y se queda con las que no tienen fila
+    ahí — nunca una consulta por factura. Las más atrasadas primero; las
+    que no traen fecha de factura, al final (no hay urgencia que calcular).
+    """
+    from app.services.plazo_envio_facturacion import dictamen_envio
+
+    sin_llegar = (
+        db.query(RadicacionCuentaRecord)
+        .outerjoin(
+            FacturaPreauditoriaRecord,
+            FacturaPreauditoriaRecord.factura == RadicacionCuentaRecord.factura,
+        )
+        .filter(FacturaPreauditoriaRecord.id.is_(None))
+        .all()
+    )
+    filas = []
+    for r in sin_llegar:
+        plazo = dictamen_envio(r.f_factura, hoy=hoy)
+        filas.append(
+            {
+                "envio": r.envio,
+                "factura": r.factura,
+                "f_factura": r.f_factura.date().isoformat() if r.f_factura else None,
+                "valor": r.valor or 0.0,
+                "nit": r.nit,
+                "entidad": r.entidad,
+                "dias_habiles": plazo["dias_habiles"],
+                "vencida": plazo["vencida"],
+                "texto": plazo["texto"],
+            }
+        )
+    filas.sort(key=lambda f: (f["dias_habiles"] is None, -(f["dias_habiles"] or 0)))
+    return filas
+
+
 # ==================================================================
 # ¿Por qué el oficio muestra más envíos que facturas?
 # ==================================================================

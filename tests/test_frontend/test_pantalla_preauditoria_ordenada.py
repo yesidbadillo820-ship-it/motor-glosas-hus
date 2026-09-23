@@ -176,3 +176,82 @@ assert.strictEqual(cuentaEnvio({envio:'232619', total_facturas:1, en_este_oficio
         t = _texto()
         assert "var sinDato=(!e.total_facturas || e.total_facturas<=0);" in t
         assert "var completo=sinDato || (hay===e.total_facturas);" in t
+
+
+class TestAlertaDeLos12DiasDeFacturacion:
+    """23-09-2026: la alerta de los 12 días hábiles que tiene Facturación
+    para entregar la factura — debe tener su tarjeta, su tabla y quedar
+    conectada a la carga inicial (no solo dibujada y muda)."""
+
+    def test_la_tarjeta_y_la_tabla_existen(self):
+        t = _texto()
+        assert "Facturas que Facturación aún no ha enviado" in t
+        assert "12 días hábiles" in t
+        assert 'id="tb-pendientes-fact"' in t
+        assert 'id="pf-resumen"' in t
+
+    def test_se_carga_al_entrar_a_fuentes_y_al_abrir_la_pagina(self):
+        t = _texto()
+        assert "cargarPendientesFacturacion();" in t
+        # Al hacer clic en la pestaña Fuentes:
+        assert re.search(
+            r"if\(v==='fuentes'\)\{[^}]*cargarPendientesFacturacion\(\);?[^}]*\}", t
+        ), "no se refresca al entrar a la pestaña Fuentes"
+
+    def test_se_refresca_al_subir_un_excel_de_radicacion_nuevo(self):
+        """Subir Radicación puede traer facturas nuevas: la alerta debe
+        verlas sin que el auditor tenga que cambiar de pestaña."""
+        t = _texto()
+        assert "if(tipo==='radicacion') cargarPendientesFacturacion();" in t
+
+    def test_la_funcion_compila_y_pinta_la_fila_vencida_en_rojo(self, tmp_path):
+        if not shutil.which("node"):  # pragma: no cover
+            pytest.skip("node no está instalado en este entorno")
+        bloques = _bloques()
+        cuerpo = "\n".join(bloques)
+        m = re.search(r"async function cargarPendientesFacturacion\(\)\{.*?\n\}", cuerpo, re.S)
+        assert m, "no existe cargarPendientesFacturacion()"
+        # Se simulan las piezas que la función usa (fetch, DOM) para poder
+        # correrla de verdad, no solo mirar el texto.
+        prueba = (
+            """
+const assert = require('assert');
+var TOKEN = 'x';
+function authH(extra){ return Object.assign({}, extra||{}); }
+function esc(t){ return String(t==null?'':t); }
+function cop(v){ return '$ '+Math.round(v||0); }
+function fDia(iso){ return iso||'—'; }
+function cargandoTabla(){}
+function errorTabla(){}
+var HTML = {};
+function el(id){
+  if(!HTML[id]) HTML[id] = { _html: '', set innerHTML(v){ this._html = v; }, get innerHTML(){ return this._html; } };
+  return HTML[id];
+}
+var document = { getElementById: el };
+var RESP = {
+  items: [
+    {factura:'HUS1', envio:'1', entidad:'EPS X', valor:100000, f_factura:'2026-05-20',
+     dias_habiles:40, vencida:true, texto:'VENCIDA'}
+  ],
+  total: 1, vencidas: 1, valor_vencido: 100000
+};
+async function api(url){ assert.strictEqual(url, '/preauditoria/fuentes/pendientes-facturacion'); return RESP; }
+"""
+            + m.group(0)
+            + """
+cargarPendientesFacturacion().then(function(){
+  var filas = document.getElementById('tb-pendientes-fact').innerHTML;
+  assert.ok(filas.indexOf('#fde8e6') !== -1, 'la vencida no salió resaltada en rojo');
+  assert.ok(filas.indexOf('HUS1') !== -1);
+  var resumen = document.getElementById('pf-resumen').innerHTML;
+  assert.ok(resumen.indexOf('>1<') !== -1, 'no muestra el total');
+});
+"""
+        )
+        archivo = tmp_path / "pendientes.js"
+        archivo.write_text(prueba, encoding="utf-8")
+        r = subprocess.run(
+            ["node", str(archivo)], capture_output=True, text=True, timeout=60, errors="replace"
+        )
+        assert r.returncode == 0, r.stderr[:1500]

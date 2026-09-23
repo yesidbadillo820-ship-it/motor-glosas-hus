@@ -42,6 +42,7 @@ from app.models.db import (
 )
 from app.core.logging_utils import logger
 from app.services.egreso_rips_service import NOTA_SIN_MEMORIA, egresos_de
+from app.services.plazo_envio_facturacion import dictamen_envio
 from app.services.plazo_radicacion import dictamen_plazo
 
 FUENTE = "Arial"
@@ -283,6 +284,11 @@ def _reunir(db: Session) -> list[dict]:
         plazo = dictamen_plazo(
             _fecha(rad.f_factura if rad else None), ya_radicada=(f.estado == "RADICADA")
         )
+        # 23-09-2026, reunión con Facturación: 12 días hábiles desde que se
+        # genera la factura hasta que le llega a Pre-auditoría. Se cuenta con
+        # el f_recibido CANÓNICO (del oficio que la trajo), nunca el de la
+        # fuente de Radicación — son fechas de dos hitos distintos.
+        envio_fact = dictamen_envio(rad.f_factura if rad else None, f_recibido=f.f_recibido)
         datos.append(
             {
                 "envio": envio,
@@ -311,6 +317,9 @@ def _reunir(db: Session) -> list[dict]:
                 "plazo_vencida": plazo["vencida"],
                 "plazo_texto": plazo["texto"],
                 "envio_en_otros_oficios": ", ".join(otros_oficios),
+                "envio_fact_dias": envio_fact["dias_habiles"],
+                "envio_fact_vencido": envio_fact["vencida"],
+                "envio_fact_texto": envio_fact["texto"],
             }
         )
 
@@ -348,7 +357,7 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         "Todo lo que se sabe de cada factura: quién la recibió, qué se le observó, si se radicó o se "
         "devolvió, por qué y quién decidió. Use los filtros del encabezado para buscar por entidad, "
         "gestor, causa o resultado.",
-        25,
+        27,
     )
     cols = [
         ("Envío", 10),
@@ -376,6 +385,8 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         ("¿Vencida para radicar? (22 háb.)", 17),
         ("Meses desde el egreso (RIPS)", 15),
         ("El envío ya venía en otro oficio", 24),
+        ("Días hábiles que tardó Facturación en enviarla", 14),
+        ("¿A tiempo el envío de Facturación? (12 háb.)", 20),
     ]
     _encabezado(fa, 4, [c[0] for c in cols], [c[1] for c in cols])
     color = {"DEVUELTA": ROJO, "RADICAR": VERDE, "PENDIENTE": AMBAR}
@@ -407,6 +418,8 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
             d["plazo_texto"],
             d["meses_egreso"] if d["meses_egreso"] is not None else d["meses_egreso_nota"],
             d["envio_en_otros_oficios"],
+            "" if d["envio_fact_dias"] is None else d["envio_fact_dias"],
+            d["envio_fact_texto"],
         ]
         for j, v in enumerate(valores, 1):
             c = fa.cell(f, j, v)
@@ -416,7 +429,7 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
                 c.number_format = '"$"#,##0'
             if j in (4, 5, 19):
                 c.number_format = "DD/MM/YYYY"
-            if j in (15, 16, 17, 22):
+            if j in (15, 16, 17, 22, 26):
                 c.alignment = Alignment(horizontal="center", vertical="top")
             if j == 11:
                 c.fill = PatternFill("solid", fgColor=color.get(v, GRIS))
@@ -425,11 +438,14 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
                 c.font = Font(name=FUENTE, size=9, bold=True)
             if j == 25 and v:
                 c.fill = PatternFill("solid", fgColor=AMBAR)
+            if j == 27 and d["envio_fact_vencido"]:
+                c.fill = PatternFill("solid", fgColor=ROJO)
+                c.font = Font(name=FUENTE, size=9, bold=True)
         fa.row_dimensions[f].height = 28
     ult = 4 + len(datos)
     fa.freeze_panes = "D5"
     if datos:
-        fa.auto_filter.ref = f"A4:Y{ult}"
+        fa.auto_filter.ref = f"A4:AA{ult}"
     fin = max(ult, 5)
     RES = f"FACTURAS!$K$5:$K${fin}"
     CAU = f"FACTURAS!$L$5:$L${fin}"

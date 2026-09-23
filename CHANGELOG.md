@@ -1,5 +1,70 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (tarde) — La alerta de los 12 días hábiles de Facturación
+
+Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días
+hábiles desde que se genera la factura** para entregarla a Cartera/
+Pre-auditoría. Precisado con Yesid (`AskUserQuestion`) para no inventar la
+regla: el plazo se detiene **cuando llega el oficio que trae la factura**
+(el mismo `f_recibido` canónico que ya guarda el sistema, no el de la
+fuente de Radicación); y la quería ver tanto en un listado nuevo como en
+el Excel del consolidado.
+
+- **`app/services/plazo_envio_facturacion.py` (nuevo):** `dictamen_envio()`.
+  Dos mediciones distintas, no una sola relabeleada: si la factura **ya
+  llegó** (se conoce `f_recibido`), el reloj ya paró — cuenta los días
+  hábiles ENTRE la factura y esa llegada, congelado para siempre («A TIEMPO
+  (tardó N háb.)» / «TARDÍA (tardó N háb., M de más)»); si **todavía no ha
+  llegado**, cuenta desde la factura hasta HOY, igual que el plazo de
+  radicar («VENCIDA» / «VIGENTE (quedan N háb.)»).
+- **`preauditoria_service.facturas_pendientes_de_facturacion()`:** las
+  facturas de la fuente Radicación que aún no tienen fila en la factura
+  canónica (no han entrado a ningún oficio) — un LEFT JOIN, nunca una
+  consulta por factura. Endpoint nuevo `GET
+  /preauditoria/fuentes/pendientes-facturacion`.
+- **Pantalla (pestaña Fuentes):** tarjeta nueva «⏰ Facturas que Facturación
+  aún no ha enviado (12 días hábiles)», con el total, cuántas vencidas y su
+  valor, y la tabla ordenada de la más atrasada a la más reciente. Se
+  refresca al entrar a la pestaña y al subir un Excel de Radicación.
+- **Excel del consolidado:** dos columnas más (Z, AA) — *Días hábiles que
+  tardó Facturación* y *¿A tiempo el envío de Facturación? (12 háb.)*, roja
+  cuando se pasó. El filtro del encabezado ahora cubre `A4:AA`.
+
+**20 pruebas nuevas**: el plazo en sí (9, incluida que el conteo no sigue
+creciendo tras la llegada), la consulta de pendientes por API (5), las dos
+columnas del Excel (2) y la tarjeta de la pantalla (4, una de ellas corre
+el JavaScript de verdad con Node para comprobar el resaltado en rojo).
+Suites locales en verde.
+
+## Sesión 23-sep-2026 — El PDF que se entrega a Facturación ya no lleva el nombre del auditor
+
+Pedido de Yesid: en el PDF del oficio de devolución (el que se entrega a
+Facturación), el pie decía «Elaborado por: ELIAS CARVAJAL» — debe salir el
+código interno del auditor (`glosashus09`, `glosashus11`, `glosashus02`…), no
+su nombre. En el resto del sistema (listado de oficios, consolidado, quién
+auditó cada factura) el nombre real sigue exactamente igual.
+
+- **`app/services/codigo_auditor.py` (nuevo):** `codigo_de_usuario()` toma el
+  prefijo del correo corporativo (`glosashus15@sinacsc.com` → `glosashus15`),
+  que ya es el identificador único de cada persona — no se inventó nada.
+  `codigo_desde_nombre()` lo reconstruye buscando por nombre para los oficios
+  de antes de este cambio; si el nombre le pertenece a varios usuarios a la
+  vez (el EQUIPO ASEGURADORAS comparte nombre entre 4 correos), devuelve
+  `None` en vez de adivinar — nunca el código de otra persona.
+- **`OficioDevolucionRecord.generado_por_codigo` (columna nueva):** se guarda
+  al crear el oficio, junto al nombre (que no se toca). El PDF usa el código
+  guardado; si es un oficio viejo sin código, lo reconstruye por nombre; si
+  ni eso resuelve, cae al nombre tal cual — nunca una celda vacía.
+- Cambio aislado al endpoint del PDF (`generar_pdf_oficio_devolucion` ya era
+  agnóstico al contenido del parámetro `generado_por`): no se tocó ninguna
+  otra pantalla.
+
+**12 pruebas nuevas**: el código en sí (prefijo del correo, respaldo al
+nombre, nombre compartido → `None`) y el PDF completo por API (código nuevo,
+respaldo por nombre de un oficio viejo, nombre compartido sin adivinar, y que
+el listado de oficios sigue mostrando el nombre real). Suites locales en
+verde.
+
 ## Sesión 22-sep-2026 (noche) — El export del consolidado no se muere por la memoria de egresos
 
 Caso real minutos después del deploy: «Exportar Excel» → error 500. Causa:
