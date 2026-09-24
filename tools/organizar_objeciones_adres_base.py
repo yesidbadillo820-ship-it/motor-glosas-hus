@@ -524,12 +524,10 @@ def leer_veredicto_dgh(rutas: list[Path]) -> dict[str, dict[str, set[str]]]:
     return dict(veredicto)
 
 
+# DGH escribe «82.234,00»: miles con punto, centavos con coma. Lo lee el lector
+# único de pesos (`_dinero.a_entero`), como todo el repositorio: la prueba
+# `test_un_solo_lector_de_pesos` no deja que aparezca otro.
 RE_VALOR_DEL_SERVICIO = re.compile(r"valor del servicio\s*\(\s*([\d.,]+)\s*\)", re.IGNORECASE)
-
-
-def _pesos_de_dgh(texto: str) -> int:
-    """`82.234,00` → 82234: DGH escribe los miles con punto y los centavos con coma."""
-    return int(texto.split(",")[0].replace(".", "") or 0)
 
 
 def leer_valores_de_dgh(pares: list[tuple[Path, Path]]) -> dict[str, set[int]]:
@@ -591,7 +589,7 @@ def leer_valores_de_dgh(pares: list[tuple[Path, Path]]) -> dict[str, set[int]]:
                 factura = documentos.get(str(f[i_doc]).strip())
                 m = RE_VALOR_DEL_SERVICIO.search(str(f[i_msg] or ""))
                 if factura and m:
-                    valores[factura].add(_pesos_de_dgh(m.group(1)))
+                    valores[factura].add(a_entero(m.group(1)))
         finally:
             wb.close()
     return dict(valores)
