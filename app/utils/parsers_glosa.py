@@ -732,12 +732,81 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
 """
 
 
+# ── ¿La glosa es de urgencias? (movido de glosa_service.py el 24-09-2026) ──
+# Una sola regla para las tres partes del motor que la necesitan: la red que
+# quita del escrito el art. 168 de la Ley 100 cuando no aplica, el bloque de
+# normas con texto literal del prompt y la lista de normas del agente
+# jurídico. Mientras la red usaba esta regla y el prompt no, el motor le
+# entregaba a la IA el artículo de urgencias en una cirugía programada y
+# después lo borraba del escrito a medias (AU0602 de la HUS0000538275,
+# GL-4637 y GL-4640). Las dos expresiones se trajeron sin cambiar una letra.
+#
+# Marcadores de URGENCIA REAL (debe estar al menos uno para conservar Art. 168)
+_RE_URGENCIA_LEGITIMA = re.compile(
+    r"\bURGENCIA\b|\bURGENTE\b|\bEMERGENCIA\b|TRIAGE|TRIAJE|"
+    r"C[ÓO]DIGO\s+AZUL|REANIMACI[ÓO]N|\bRCP\b|"
+    r"PARO\s+CARDIO|HEMORRAGI[AC]|\bSHOCK\b|"
+    r"ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIA",
+    re.IGNORECASE,
+)
+
+# Marcadores de servicio CRÓNICO/ELECTIVO/AMBULATORIO (negación de urgencia)
+# Ronda 18 (Bug X, 26-jun-2026): agregados los marcadores que detectaron los
+# 3 casos super difíciles del 26-jun (auditoría Yesid): implante coclear,
+# da Vinci, prostatectomía radical, Norwood/Glenn/Fontan (electivas), TMS,
+# Cart-T (programada). En todos ellos la IA invocaba "atención inicial de
+# urgencias" como muletilla y el dictamen perdía credibilidad ante la EPS.
+_RE_NO_ES_URGENCIA = re.compile(
+    r"\bELECTIV|\bAMBULATORI|\bPROGRAMAD|"
+    r"\bABA\b|TEA\b|TRASTORNO\s+ESPECTRO\s+AUTISTA|"
+    r"TERAPIA\s+ENZIM[ÁA]TIC|TRASPLANT|HEMODI[ÁA]LISIS\s+CR[ÓO]NIC|"
+    r"\bDOPPLER\b|\bECOGRAF[ÍI]A\b|"
+    r"\bRADIOCIRUG[ÍI]A\b|CRANEOT?OM[ÍI]A\s+TUMORAL|"
+    r"REHABILITACI[ÓO]N|REINTERVENCI[ÓO]N|"
+    r"\d+\s*d[ií]as\s+UCI|HOSPITALIZACI[ÓO]N\s+DE\s+\d+|"
+    # Ronda 18 (Bug X): cirugías programadas de alto costo
+    r"IMPLANTE\s+COCLEAR|DA\s+VINCI|CIRUG[ÍI]A\s+ROB[ÓO]TIC|"
+    r"PROSTATECTOM[ÍI]A\s+RADICAL|PROSTATECTOM[ÍI]A|"
+    r"NORWOOD|FONTAN|GLENN|HLHS|"
+    # Terapias programadas en sala (no urgencia vital)
+    r"CART[\-\s]?T|TISAGENLECLEUCEL|AXICABTAGENE|"
+    r"\bTMS\b|ESTIMULACI[ÓO]N\s+MAGN[ÉE]TICA|"
+    r"\bEPICEL\b|QUERATINOCITOS\s+CULTIV|"
+    # Salud mental refractaria (no urgencia inicial)
+    r"PSIQUI[ÁA]TRIC\s+REFRACTAR|ESQUIZOFRENIA\s+REFRACTARIA|"
+    # Oncología programada
+    r"QUIMIOTERAPIA\s+PROGRAMAD|RADIOTERAPIA\s+PROGRAMAD|"
+    # Pediátrico programado
+    r"NEONATAL\s+PROGRAMAD|VENTANA\s+CR[ÍI]TICA",
+    re.IGNORECASE,
+)
+
+
+def es_glosa_de_urgencias(texto_glosa: Optional[str]) -> bool:
+    """True si el texto de la glosa habla de urgencias y no de un servicio
+    electivo, programado o crónico: el criterio con el que el motor decide si
+    el art. 168 de la Ley 100 viene al caso."""
+    t = texto_glosa or ""
+    return bool(_RE_URGENCIA_LEGITIMA.search(t)) and not _RE_NO_ES_URGENCIA.search(t)
+
+
+# «CUPS FMQ943», «CUPS: 129A02H», «CUPS N° 890201»: el código que el texto de
+# la glosa rotula como CUPS. Tiene que llevar algún número («CUPS DETALLADO EN
+# LA FACTURA» no es un código) y termina donde termina la palabra.
+_RE_CODIGO_ROTULADO_CUPS = re.compile(
+    r"\bCUPS\s*[:#]?\s*(?:N[°º.]\s*)?((?=[A-Z0-9\-]*\d)[A-Z0-9][A-Z0-9\-]{2,24})(?![A-Z0-9])",
+    re.IGNORECASE,
+)
+
+
 def _extraer_cups_servicio(
     texto_glosa: str, contexto_pdf: str = "", montos_excluir=None
 ) -> tuple[str, str]:
     """Extrae tupla (CUPS, descripción_servicio) desde el texto de la glosa/PDF.
 
     PRIORIDAD para el CUPS:
+      0. El código que el TEXTO DE LA GLOSA rotula como CUPS («CUPS FMQ943»,
+         «CUPS 129A02H»), con los mismos filtros de los pasos siguientes.
       1. En el TEXTO DE LA GLOSA, buscar un número de 4-8 dígitos delimitado
          por guiones/espacios después del código del tipo (FA0202 - ... - 890602 - ...).
       2. Si no, cualquier número 5-6 dígitos EN EL TEXTO DE LA GLOSA.
@@ -835,7 +904,7 @@ def _extraer_cups_servicio(
                     return True
         return False
 
-    def _es_cups_valido(token: str) -> bool:
+    def _es_cups_valido(token: str, minimo_de_digitos: int = 4) -> bool:
         if not token or GLOSA_CODES.match(token):
             return False
         tu = token.upper()
@@ -866,12 +935,33 @@ def _extraer_cups_servicio(
             return False
         # Debe tener al menos 4 dígitos (CUPS reales son 4-8 dígitos)
         digitos = sum(1 for c in token if c.isdigit())
-        return digitos >= 4
+        return digitos >= minimo_de_digitos
+
+    # 0) El código que la propia glosa ROTULA como CUPS. 24-09-2026, factura
+    # HUS0000538275 del Dispensario (GL-4639 y GL-4641). El renglón del
+    # concepto decía «CUPS FMQ943 - DRENAJE DE SILICONA X 19 FR SIN
+    # CONECTOR-REF: 2230 - …» y «CUPS 129A02H - INTERNACION ADULTOS…», y los
+    # pasos de abajo no leían ninguno de los dos: exigen cuatro cifras
+    # seguidas, y FMQ943 tiene tres y 129A02H lleva una letra en medio. Del
+    # primero se quedaron con 2230, la REFERENCIA del drenaje; del segundo, con
+    # nada. La IA recibió «CUPS: 2230» y «el procedimiento facturado», y
+    # defendió lo que le dijeron: un código que no es y un procedimiento en vez
+    # de la estancia que objetó la entidad.
+    #
+    # Si la glosa dice cuál es el código, ese es. Pasa por los mismos filtros
+    # (causal, fecha, factura, plata, pedazo de contrato); solo se acepta con
+    # tres cifras en vez de cuatro, porque el rótulo ya dice qué es.
+    if texto_glosa:
+        for m in _RE_CODIGO_ROTULADO_CUPS.finditer(texto_glosa):
+            cand = m.group(1).strip("-")
+            if _es_cups_valido(cand, minimo_de_digitos=3):
+                cups = cand
+                break
 
     # 1) Patrón específico del formato de glosa: "- 890602 -" o "- 890602 ESTUDIO…"
     # Acepta también sufijos alfanuméricos del HUS: "372301H", "039001H1",
     # "39147B-18", "FMQ6296", "19914262-04" (medicamentos CUM), etc.
-    if texto_glosa:
+    if texto_glosa and not cups:
         # Itera todos los matches; toma el primero que NO sea código de glosa
         for m in re.finditer(
             r"(?:^|\s|[-·,])\s*([A-Z]{0,3}\d{4,8}[A-Z]?\d{0,2}(?:-\d{1,3})?)\s*(?:[-·,]|\s+[A-ZÁÉÍÓÚÑ])",

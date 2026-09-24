@@ -18,6 +18,11 @@ from fastapi import HTTPException
 from groq import AsyncGroq
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
+from app.utils.parsers_glosa import (
+    _RE_NO_ES_URGENCIA,
+    _RE_URGENCIA_LEGITIMA,
+    es_glosa_de_urgencias,
+)
 
 
 class IANoDisponibleError(RuntimeError):
@@ -2147,45 +2152,10 @@ def _neutralizar_valores_inventados(
 # código). Si el texto no contiene marcadores de urgencia → quitar Art. 168.
 # Si el debate evidente no es obligación EPS → quitar Art. 177.
 
-# Marcadores de URGENCIA REAL (debe estar al menos uno para conservar Art. 168)
-_RE_URGENCIA_LEGITIMA = re.compile(
-    r"\bURGENCIA\b|\bURGENTE\b|\bEMERGENCIA\b|TRIAGE|TRIAJE|"
-    r"C[ÓO]DIGO\s+AZUL|REANIMACI[ÓO]N|\bRCP\b|"
-    r"PARO\s+CARDIO|HEMORRAGI[AC]|\bSHOCK\b|"
-    r"ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIA",
-    re.IGNORECASE,
-)
-
-# Marcadores de servicio CRÓNICO/ELECTIVO/AMBULATORIO (negación de urgencia)
-# Ronda 18 (Bug X, 26-jun-2026): agregados los marcadores que detectaron los
-# 3 casos super difíciles del 26-jun (auditoría Yesid): implante coclear,
-# da Vinci, prostatectomía radical, Norwood/Glenn/Fontan (electivas), TMS,
-# Cart-T (programada). En todos ellos la IA invocaba "atención inicial de
-# urgencias" como muletilla y el dictamen perdía credibilidad ante la EPS.
-_RE_NO_ES_URGENCIA = re.compile(
-    r"\bELECTIV|\bAMBULATORI|\bPROGRAMAD|"
-    r"\bABA\b|TEA\b|TRASTORNO\s+ESPECTRO\s+AUTISTA|"
-    r"TERAPIA\s+ENZIM[ÁA]TIC|TRASPLANT|HEMODI[ÁA]LISIS\s+CR[ÓO]NIC|"
-    r"\bDOPPLER\b|\bECOGRAF[ÍI]A\b|"
-    r"\bRADIOCIRUG[ÍI]A\b|CRANEOT?OM[ÍI]A\s+TUMORAL|"
-    r"REHABILITACI[ÓO]N|REINTERVENCI[ÓO]N|"
-    r"\d+\s*d[ií]as\s+UCI|HOSPITALIZACI[ÓO]N\s+DE\s+\d+|"
-    # Ronda 18 (Bug X): cirugías programadas de alto costo
-    r"IMPLANTE\s+COCLEAR|DA\s+VINCI|CIRUG[ÍI]A\s+ROB[ÓO]TIC|"
-    r"PROSTATECTOM[ÍI]A\s+RADICAL|PROSTATECTOM[ÍI]A|"
-    r"NORWOOD|FONTAN|GLENN|HLHS|"
-    # Terapias programadas en sala (no urgencia vital)
-    r"CART[\-\s]?T|TISAGENLECLEUCEL|AXICABTAGENE|"
-    r"\bTMS\b|ESTIMULACI[ÓO]N\s+MAGN[ÉE]TICA|"
-    r"\bEPICEL\b|QUERATINOCITOS\s+CULTIV|"
-    # Salud mental refractaria (no urgencia inicial)
-    r"PSIQUI[ÁA]TRIC\s+REFRACTAR|ESQUIZOFRENIA\s+REFRACTARIA|"
-    # Oncología programada
-    r"QUIMIOTERAPIA\s+PROGRAMAD|RADIOTERAPIA\s+PROGRAMAD|"
-    # Pediátrico programado
-    r"NEONATAL\s+PROGRAMAD|VENTANA\s+CR[ÍI]TICA",
-    re.IGNORECASE,
-)
+# Los marcadores de urgencia (_RE_URGENCIA_LEGITIMA) y de servicio electivo
+# (_RE_NO_ES_URGENCIA) viven en app/utils/parsers_glosa.py desde el 24-09-2026:
+# con la misma regla decide el prompt si le entrega el art. 168 a la IA, y esta
+# red si lo quita del escrito. Se importan arriba, con el resto.
 
 # Marcadores de "debate financiero EPS" (donde Art. 177 SÍ aplica)
 _RE_DEBATE_OBLIG_EPS = re.compile(
@@ -2283,7 +2253,9 @@ def _neutralizar_art_168_fuera_de_contexto(
     txt = texto_glosa or ""
     es_urgencia_real = bool(_RE_URGENCIA_LEGITIMA.search(txt))
     es_cronico_electivo = bool(_RE_NO_ES_URGENCIA.search(txt))
-    if es_urgencia_real and not es_cronico_electivo:
+    # La misma regla con la que el prompt decide si le entrega el artículo a
+    # la IA (24-09-2026): lo que aquí se quitaría, allá no se entrega.
+    if es_glosa_de_urgencias(txt):
         return dictamen  # cita es aplicable, no tocar
 
     # Patrón: cualquier mención de Art. 168 Ley 100 (variantes)
@@ -7061,12 +7033,21 @@ def _el_parrafo_va_en_mayusculas(texto: str, posicion: int) -> bool:
     return bool(letras) and sum(1 for c in letras if c.isupper()) / len(letras) >= 0.6
 
 
-def _neutralizar_cups_sin_respaldo(texto: str, evidencia: str, codigo_glosa: str = "") -> str:
+def _neutralizar_cups_sin_respaldo(
+    texto: str,
+    evidencia: str,
+    codigo_glosa: str = "",
+    rotulados: "Optional[list[str]]" = None,
+) -> str:
     """Quita del dictamen los CUPS que no están ni en el expediente ni en el catálogo.
 
     Conservadora por diseño: solo borra el código cuando NO aparece en lo que
     la IA leyó Y ADEMÁS no se puede verificar en el catálogo. Se conserva la
     descripción del servicio — lo que sale es el número, que es lo inventado.
+
+    `rotulados`, si se pasa, recibe los códigos del expediente que quedaron
+    escritos como «código» (24-09-2026): la red que corrige el código de la
+    glosa tiene que saber que esos no son una causal mal escrita.
     """
     if not texto:
         return texto
@@ -7141,6 +7122,8 @@ def _neutralizar_cups_sin_respaldo(texto: str, evidencia: str, codigo_glosa: str
     # Sin repetir: el aviso del GL-135 salió «348240, 348240».
     despojados = list(dict.fromkeys(despojados))
     borrados = list(dict.fromkeys(borrados))
+    if rotulados is not None:
+        rotulados.extend(despojados)
     if despojados:
         logger.warning(
             f"[CUPS-SIN-RESPALDO] {len(despojados)} código(s) del expediente que NO están "
@@ -11715,6 +11698,8 @@ class GlosaService:
                     tipo_tarifa=_tipo_t_agente,
                     valor_facturado=_fact_agente,
                     valor_reconocido=_rec_agente,
+                    # El texto de la glosa decide si el art. 168 viene al caso.
+                    texto_glosa=str(getattr(data, "tabla_excel", "") or ""),
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes
@@ -13901,11 +13886,13 @@ class GlosaService:
             except Exception as _e_cl:
                 logger.debug(f"[CLINICO-SIN-RESPALDO] red no aplicada: {_e_cl}")
 
+            _codigos_rotulados: list[str] = []
             try:
                 _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
                     dictamen,
                     _evidencia_leida,
                     str(locals().get("codigo_det") or ""),
+                    _codigos_rotulados,
                 )
                 if _dictamen_cups_respaldado != dictamen:
                     dictamen = _dictamen_cups_respaldado
@@ -14467,6 +14454,16 @@ class GlosaService:
                 # En multi-código el dictamen agrupa varios códigos con
                 # secciones por cada uno — todos son válidos.
                 _codigos_validos = list(codigos_detectados) if codigos_detectados else None
+                # 24-09-2026 (AU0601 de la HUS0000538275, GL-4639). La red de
+                # los CUPS deja como «CÓDIGO 2230» un código del expediente que
+                # no está en el catálogo; esta red veía «CÓDIGO 2230», lo tomaba
+                # por la causal mal escrita y lo cambiaba por «CÓDIGO AU0601», y
+                # la última milla del router borraba eso por ser la causal.
+                # Salió «CONFORME AL Y OBJETADO», y un aviso que decía que el
+                # código había quedado en el escrito. Lo que la otra red rotuló
+                # a propósito no se corrige.
+                if _codigos_rotulados:
+                    _codigos_validos = (_codigos_validos or []) + _codigos_rotulados
                 _dictamen_cod_ok = _normalizar_codigo_dictamen(
                     dictamen, codigo_det or "", _codigos_validos
                 )

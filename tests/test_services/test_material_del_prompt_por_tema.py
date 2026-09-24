@@ -69,11 +69,28 @@ class TestLaGlosaQueSiPreguntaPorAutorizacion:
     def test_no_se_le_quitan_articulos(self):
         assert _articulos_fuera_de_tema("AU0101", GLOSA_CON_AUTORIZACION) == set()
 
-    def test_el_prompt_conserva_el_texto_de_urgencias(self):
-        p = build_user_prompt(
+    def test_el_texto_de_urgencias_va_solo_si_la_glosa_es_de_urgencias(self):
+        """24-09-2026 — CAMBIÓ LO QUE DECÍA ESTA PRUEBA. Pedía que una glosa
+        «sin autorización previa» recibiera siempre el texto del art. 168. Pero
+        si el texto de la glosa no dice que fue urgencia, la red del art. 168
+        (ronda 13) borra esa cita del escrito, y el propio prompt manda no
+        afirmar urgencias cuando no constan (MÓDULO AU, supuesto B). Entregar
+        el artículo y borrarlo después dejaba el texto de urgencias atribuido
+        a «las reglas generales del sistema» (AU0602 de la HUS0000538275,
+        GL-4640). Ahora una sola regla decide las dos cosas
+        (`es_glosa_de_urgencias`); ver
+        test_el_art_168_no_se_le_entrega_sin_urgencia.py."""
+        sin_urgencia = build_user_prompt(
             texto_glosa=GLOSA_CON_AUTORIZACION, codigo="AU0101", contexto_pdf="", eps="NUEVA EPS"
         ).upper()
-        assert "NO REQUIERE CONTRATO NI ORDEN PREVIA" in p
+        assert "NO REQUIERE CONTRATO NI ORDEN PREVIA" not in sin_urgencia
+        con_urgencia = build_user_prompt(
+            texto_glosa="AU0101 - Atención de URGENCIA prestada SIN AUTORIZACION previa de la EPS.",
+            codigo="AU0101",
+            contexto_pdf="",
+            eps="NUEVA EPS",
+        ).upper()
+        assert "NO REQUIERE CONTRATO NI ORDEN PREVIA" in con_urgencia
 
     def test_otras_formas_de_nombrar_la_autorizacion(self):
         for t in (
