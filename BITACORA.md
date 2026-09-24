@@ -27,8 +27,10 @@ quedaron guardados», sin decir que faltaba uno.
    `git pull` a mano, **el autodespliegue tampoco lo reinicia** —ni siquiera
    con `YA`—, porque para él «ya no hay nada nuevo». Se reinició a mano a las
    11:45 a. m. y `/sistema/version` confirmó que quedó con el commit
-   `6afad37`. *(Falta la última confirmación: que AU0602, analizado de nuevo
-   con el motor ya al día, salga sin la comilla.)*
+   `6afad37`. **Confirmado con el caso real (24-09, tarde):** el lote volvió
+   a sacar el AU0602 (GL-4634) con **el mismo texto de la IA, letra por
+   letra**, que el GL-4632 de la mañana, y ya sin la `«`. El mismo texto de
+   entrada da otra salida: la causa era el motor viejo en memoria.
 2. **La explicación del PR #809 era falsa, y se corrigió.** Se había dicho
    que la red de citas del 22-09 no alcanzaba a ver esa comilla. Sí la
    quitaba: se probó con el texto crudo reconstruido. Lo que pasaba es que
@@ -167,12 +169,135 @@ esa lista.
 - `ACTUALIZAR_PAGINA.cmd` puede decir «LISTO» sin haber reiniciado si el motor
   corre con otra cuenta de Windows: se confirma con `proceso_arrancado_en`.
 - En la alerta del concepto CL0101 aparece el código **425458**, que no sale en
-  ninguna otra parte de ese concepto. Sin explicar todavía.
+  ninguna otra parte de ese concepto. *(Explicado a medias en la entrada de
+  abajo: el aviso queda aunque el código ya no esté en el escrito.)*
 - ~~Cuando la red de la frase «definitiva» actúa, junta los párrafos del
   argumento en uno solo.~~ Arreglado en la segunda revisión (ver arriba).
 - **Lo que se validó del «papel nuevo» de la Fase 1 (21-09) muy probablemente
   se vio con el motor viejo** (punto 1). Hay que volver a mirarlo con el motor
   ya al día.
+
+**El AU0602 volvió a salir, y trajo un defecto que la red del 22-09 decía
+haber quitado (24-09, tarde).** En el lote de la 538275 (GL-4633 a GL-4635)
+salieron los tres conceptos. Pero el AU0602 sigue diciendo «EN VIRTUD DE LA
+DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS MÉDICOS NO CORRESPONDEN A
+LOS AUTORIZADOS». Así, parece que **el hospital mismo dice que los dispositivos
+no corresponden a lo autorizado**, que es justo lo que alega la entidad.
+
+- **Por qué (comprobado):** la red de citas reconoce un «pedazo de la causal
+  de la entidad» solo si aparece **seguido, palabra por palabra**, en el texto
+  de la glosa. La IA lo resumió, saltándose palabras de la causal. La red no
+  lo reconoció, lo tomó por una cita válida y le puso delante «EN LOS TÉRMINOS
+  DE». Se reprodujo **letra por letra** el GL-4634 con el texto crudo
+  reconstruido. (El crudo es una reconstrucción: el original está en la
+  memoria de la IA del PC. Que salga idéntico lo hace muy probable.)
+- **Y es peor:** si la red sí lo hubiera reconocido, habría borrado la oración
+  entera, que termina en «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA». El
+  escrito se habría quedado **sin petición**. Hoy eso no pasa solo porque la
+  detección falla.
+- **Error propio:** la prueba del 24-09 con el texto de este caso
+  (`TestLaComillaDelAU0602`) solo miraba la comilla, no este pedazo. Pasó
+  en verde con el defecto adentro.
+
+Otras cosas que se vieron en los mismos tres papeles:
+
+- «código FMQ0429» sale **en minúscula** dentro de un escrito todo en
+  mayúsculas. La red que le quita el rótulo «CUPS» a un código que no está en
+  el catálogo escribe siempre «código» en minúscula. La regla de la casa es
+  respetar las mayúsculas del párrafo.
+- **El aviso «⚠ REVISE EL CÓDIGO» nombra códigos que ya no están en el
+  escrito:** el 2230 en el AU0601 y el 425458 en el CL0101. Eso explica a
+  medias el 425458. El aviso se agrega cuando el escrito llamó CUPS a un
+  código que está en el expediente; después, algo quitó esa mención y el
+  aviso se quedó. *(Qué red la quita: sin comprobar.)*
+- **El AU0602 se contradice solo.** El cuerpo dice «FACTURADO CONFORME A LA
+  TARIFA SOAT PLENO EN EL CONTRATO 440-DIGSA/DMBUG-2025», y la ficha dice
+  que ese contrato pactaba factor 0.80 y que la tarifa no se puede
+  determinar. El arreglo de la tarifa corrige la ficha, no el cuerpo.
+- **Sin fechas:** los tres conceptos dicen «Fechas no ingresadas». Sin la
+  fecha del servicio, el motor no puede decir qué tarifa rige, y el contrato
+  venció el 30-07-2026.
+
+**La red de citas: lo que se arregló y lo que no (24-09, tarde).** Yesid
+escogió «arreglar ya, con revisión». El primer arreglo tenía dos partes:
+reconocer la causal aunque viniera resumida, y quitar solo la cláusula del
+pedazo. **La revisión adversarial lo tumbó con seis defectos, todos metidos
+por el propio arreglo**, y se retiró antes de llegar al hospital:
+
+- **Borraba refutaciones buenas.** «…DEFINE LA CAUSAL SO0601 COMO «…»,
+  SUPUESTO QUE NO CONCURRE: LA PUNTA ESTÁ SOPORTADA CON LA FACTURA DE
+  COMPRA…» se iba entera. Lo mismo pasaba con una ratificación que citaba el
+  art. 57, que era la única defensa contra la extemporaneidad.
+- **Cortaba la petición** cuando el pedazo iba en su misma cláusula: quedaba
+  «SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO.» o «SOLICITAMOS.».
+
+**Lo que de verdad pasa en el AU0602 (comprobado).** Esa «cita» es, letra por
+letra, la «definición taxativa» que el propio motor le entrega a la IA.
+
+- El catálogo de causales (`catalogo_glosas.py`) dice que tiene «la
+  definición exacta» de cada código, pero guarda un **resumen**: «Dispositivos
+  médicos no corresponden a los autorizados.».
+- El texto oficial del Manual es el que la entidad pega en la glosa: «Los
+  dispositivos médicos que vienen relacionados o justificados en los
+  soportes… no corresponden a los autorizados, sin la debida justificación».
+- El prompt le da a la IA ese resumen **entre comillas**, como si fuera el
+  texto literal, y la IA lo cita.
+- El verificador, con razón, no lo reconoce como texto literal. La red le
+  quita las comillas y le pone «EN LOS TÉRMINOS DE», y así queda como una
+  afirmación del hospital.
+
+Por la forma, ninguna red puede distinguir ese uso torpe de una refutación
+legítima que cita la misma definición. **El arreglo va en el dato**, es decir,
+en qué se le entrega a la IA como definición. Eso cambia el prompt de todos
+los análisis, así que lo decidió Yesid: **«avisarle a la IA»**. Ya está hecho
+en el mismo PR:
+
+- el prompt le da el resumen **sin comillas** y rotulado como «resumen del
+  motor, NO es el texto literal del Manual Único»;
+- le ordena no citarlo entre comillas y nombrar la causal por su código o con
+  sus palabras;
+- se corrigió también el encabezado del catálogo, que decía «definición
+  exacta».
+
+Esto está probado solo con pruebas armadas: **falta el caso real** (ver
+PENDIENTE). **Hasta verlo, el AU0602 se corrige a mano antes de radicar.**
+
+**Lo que sí quedó:**
+
+- **La oración de la petición ya no se borra si es la única.** La red del
+  22-09 borraba entera la oración que traía un relleno o un pedazo de la
+  causal, aunque fuera la de «SE SOLICITA EL LEVANTAMIENTO», y el escrito
+  quedaba sin petición. Su propia prueba lo hacía sin notarlo. Ahora esa
+  oración se queda, con la cita como paráfrasis, y se anota para revisarla a
+  mano, **salvo que la petición ya vaya entera en otra oración del mismo
+  bloque**: entonces se borra como antes. Es la misma regla de la frase
+  «definitiva».
+- Borrar una oración ya no junta los párrafos del argumento, ni deja
+  renglones en blanco arriba o abajo del recuadro.
+- Una comilla suelta ya no hace que la red quite **todas** las comillas del
+  escrito, incluidas las de una cita buena de otro párrafo, ni que junte los
+  párrafos. Venía del 22-09.
+- «CÓDIGO» sale en mayúsculas cuando el párrafo va en mayúsculas.
+- **La protección pasó por dos revisiones.** La primera versión se salvaba
+  por la sola palabra LEVANTAMIENTO y volvía a meter el relleno del concepto 1
+  de la 538275; la revisión corta lo cazó y se corrigió. Con 600 argumentos
+  armados al azar:
+  - peticiones perdidas: antes 54, ahora **0**;
+  - argumentos con los párrafos juntados: antes 433, ahora 0;
+  - relleno visible: 86. Son a propósito los casos en que esa oración es la
+    única que trae la petición.
+- Cada cosa tiene su prueba. Fallan 13 con la versión de la mañana, 8 con
+  el arreglo tumbado y 7 con la primera versión de la protección. Así ninguno
+  de esos errores puede volver sin que el gate lo cace.
+- **Lo que NO se arregló** (es de la Fase 1): la contradicción de tarifa entre
+  el cuerpo y la ficha, y los avisos de código que ya no está en el escrito.
+
+**Señalado de paso: el gate de `motor-glosas` estuvo en ROJO** entre el PR #811
+y el #813 (ADRES, de otra sesión). El #811 agregó `_pesos_de_dgh`, un segundo
+lector de pesos, y la regla del repositorio (`test_un_solo_lector_de_pesos`)
+lo prohíbe. Esta sesión lo cambió por el lector único `_dinero.a_entero`, y la
+sesión del ADRES hizo lo mismo en el #813. Se dejó su versión, que es igual.
+Da los mismos números en el formato de DGH («82.234,00» → 82234).
 
 ---
 
@@ -2218,10 +2343,12 @@ corto: el motor del PC no se había reiniciado y seguía con código de antes de
 en rojo. Se reinició el motor, el autodespliegue ya no cree en un rojo que
 nadie corrió, se corrigió la red de comillas del #809 (cuya explicación era
 falsa), una red que se podía llevar la petición de levantamiento, y la tarjeta
-del lote ahora dice qué concepto faltó y por qué. Dos revisiones adversariales
-cazaron más defectos —varios metidos por los propios arreglos del día—, todos
-corregidos antes de llegar al hospital: la petición de levantamiento ya no la
-recorta ninguna red y los párrafos del argumento ya no se juntan.
+del lote ahora dice qué concepto faltó y por qué. Las revisiones adversariales
+cazaron más defectos, varios metidos por los propios arreglos del día; todos se
+corrigieron o se retiraron antes de llegar al hospital. En la tarde se encontró
+por qué el AU0602 dice «EN LOS TÉRMINOS DE DISPOSITIVOS…»: la IA cita la
+«definición taxativa» que el mismo motor le da, que es un resumen y no el texto
+oficial. El arreglo de fondo queda por decidir.
 
 ### 24-09-2026 — Frente 12: 14 documentos nuevos, y una alerta que solo aparece si se leen dos oraciones separadas por tres páginas
 
@@ -19010,9 +19137,48 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 - Cuando la frase «definitiva» va en la misma oración que la petición, la
   oración se deja entera: en el registro sale `[FRASE-DEFINITIVA] … Revísela a
   mano`. Falta que la pantalla también lo avise.
-- **Confirmar que AU0602 de la HUS0000538275, analizado con el motor ya
-  reiniciado, sale SIN la comilla `«`.** Es la última prueba de que la causa
-  era el motor viejo en memoria.
+- ~~Confirmar que AU0602 de la HUS0000538275, analizado con el motor ya
+  reiniciado, sale SIN la comilla `«`.~~ **Confirmado** (GL-4634: el mismo
+  texto de la IA, ya sin la comilla).
+- ~~«código» en minúscula~~: **arreglado** (24-09, tarde).
+- **LO PRIMERO — probar con el caso real el arreglo de la «definición
+  taxativa» (PR #814).** Yesid escogió la opción (a): el prompt le da a la IA
+  el resumen del catálogo sin comillas y le ordena no citarlo. Después de
+  fusionar y actualizar el PC, volver a analizar el AU0602 de la 538275.
+  Como el prompt cambió, **la IA vuelve a responder** (no usa la respuesta
+  guardada) y el texto será otro. Hay que revisar que no cite la causal entre
+  comillas ni diga «EN LOS TÉRMINOS DE DISPOSITIVOS…». Costo avisado: cada
+  glosa vuelve a consultar la IA una vez, y los textos cambian.
+  Si no alcanza, quedan las otras dos opciones:
+  (b) darle a la IA el texto de la causal tal como viene en la glosa;
+  (c) corregir el catálogo con el texto oficial del Manual; hace falta la
+  fuente, no se inventa.
+  Mientras tanto, el AU0602 se corrige a mano antes de radicar: quitar «EN
+  VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS MÉDICOS NO
+  CORRESPONDEN A LOS AUTORIZADOS, Y».
+- ~~`catalogo_glosas.py` dice «definición exacta»~~: corregido; el encabezado
+  ahora dice que es un resumen.
+- La red de citas toma por «pedazo de la causal» una cita que aparece seguida
+  en la glosa, aunque la entidad y el hospital citen la misma norma. Viene
+  del 22-09. El arreglo del 24-09 agrandaba ese hueco y se retiró. Con la
+  protección nueva, al menos ya no se lleva la petición.
+- La protección de la petición (red de citas) avisa solo en el registro del
+  servidor: falta que la pantalla también lo diga, igual que con la frase
+  «definitiva». Además, cuando una cita queda como paráfrasis, el sello de
+  citas se recalcula sobre el texto ya sin comillas y puede quedar en 0: un
+  relleno conservado no se marca. No se agregó un aviso pegado al escrito
+  porque podría salir impreso en el PDF que se radica. Hay que mirar primero
+  cómo el PDF separa la «voz del motor».
+- El aviso «⚠ REVISE EL CÓDIGO» que nombra códigos que ya no están en el
+  escrito (2230 del AU0601 y 425458 del CL0101 de la 538275): encontrar qué
+  red quita la mención después de que se escribió el aviso.
+- La contradicción entre el cuerpo y la ficha en la tarifa («SOAT PLENO EN EL
+  CONTRATO» contra «factor 0.80, tarifa no determinada»). Es de la Fase 1: un
+  solo generador que no diga dos cosas.
+- **Confirmar que el PC corre el código del PR #810** (`3320722`):
+  `/sistema/version` con `proceso_arrancado_en` posterior a la actualización.
+  La pantalla del lote no lo prueba: con los tres conceptos bien, la tarjeta
+  dice lo mismo en la versión vieja y en la nueva.
 - **Mirar `C:\motor-glosas\repo\data\autodeploy.log`** (las últimas líneas que
   empiezan con `[`): si dice «EN ROJO: NO se aplica», el PC tiene llave de
   GitHub y el arreglo de hoy (`NOCORRIO`) es lo que lo destraba; si dice «no
@@ -19028,7 +19194,6 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   `autodeploy … YA` cuando ve código viejo.
 - `ACTUALIZAR_PAGINA.cmd`: que confirme el reinicio con `proceso_arrancado_en`
   antes de decir «LISTO».
-- El código **425458** en la alerta del concepto CL0101 de la 538275.
 - Palabras sueltas («…DE LO FACTURADO, TODA.») cuando una red quita una
   cláusula pegada a la petición. Se ve al leer; el arreglo de fondo es la
   Fase 1.
@@ -20604,6 +20769,16 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
+**Lo primero, 24-09 tarde:** fusionar el PR #814, actualizar el PC y volver a
+analizar el AU0602 de la 538275. La IA va a responder de nuevo (el prompt
+cambió): revisar que no cite la causal entre comillas (ver PENDIENTE).
+Mientras tanto, ese escrito se corrige a mano. La comilla del AU0602 ya quedó
+confirmada. Desde ahora,
+**actualizar siempre con `tools\autodeploy_motor_local.cmd YA`, nunca con
+`git pull`**. Mientras GitHub
+**ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
+(`OBJECIONES_ADRES_18092026.xlsx`) y traer el archivo de errores de DGH si
+alguna vuelve a caer. Con ese archivo el bot aprende solo (`--errores` o
 **ADRES, 24-09 noche:** subir el archivo completo de las 9
 (`OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx`). Si DGH trae errores de
 valor, pasarme el archivo o la pantalla: el bot aprende solo (`--errores` o

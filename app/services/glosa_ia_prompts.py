@@ -3529,8 +3529,16 @@ def build_user_prompt(
             "[NORMATIVA-LITERAL] bloque de normativa literal no construido", exc_info=True
         )
 
-    # Definición taxativa del código de glosa (Manual Único Res. 2284/2023)
-    # para refutación directa en párrafo 2
+    # De qué trata el código de glosa, para la refutación directa del párrafo 2.
+    #
+    # 24-09-2026 (AU0602 de la HUS0000538275, GL-4634). Esto se le daba a la IA
+    # como «DEFINICIÓN TAXATIVA DEL CÓDIGO … (Manual Único Res. 2284/2023)» y
+    # ENTRE COMILLAS, pero el catálogo guarda un RESUMEN de cada causal, no el
+    # texto literal del Manual. La IA lo citaba; el verificador, con razón, no
+    # lo reconocía como literal; y la red de citas le quitaba las comillas y le
+    # ponía «EN LOS TÉRMINOS DE»: el escrito quedaba diciendo «…EN LOS TÉRMINOS
+    # DE DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS», que es lo que
+    # alega la entidad. Ahora va sin comillas y dicho como lo que es.
     bloque_taxativo_str = ""
     try:
         from app.services.catalogo_glosas import obtener_concepto
@@ -3538,11 +3546,14 @@ def build_user_prompt(
         concepto = obtener_concepto(codigo) or ""
         if concepto:
             bloque_taxativo_str = (
-                f"\n[DEFINICIÓN TAXATIVA DEL CÓDIGO {codigo} (Manual Único Res. 2284/2023)]\n"
-                f"«{concepto}»\n"
-                f"⚠ Tu refutación en el párrafo 2 DEBE explicar por qué el supuesto fáctico "
-                f"del código NO concurre en el caso (o sí concurre parcialmente), atacando "
-                f"la definición taxativa punto por punto.\n"
+                f"\n[DE QUÉ TRATA LA CAUSAL {codigo} — resumen del motor, NO es el texto "
+                f"literal del Manual Único (Res. 2284/2023)]\n"
+                f"{concepto}\n"
+                f"⚠ NO cites este resumen entre comillas ni lo presentes como texto de la "
+                f"norma: nombra la causal por su código ({codigo}) o dila con tus palabras, "
+                f"sin comillas. Tu refutación en el párrafo 2 DEBE explicar por qué el "
+                f"supuesto fáctico de la causal NO concurre en el caso (o sí concurre "
+                f"parcialmente), punto por punto.\n"
             )
     except Exception:
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)
@@ -4075,10 +4086,10 @@ def build_user_prompt(
 DATOS CLÍNICOS DEL EXPEDIENTE (úsalos SOLO si aportan al argumento; omítelos si no):
 {clinicos_str}
 {bloque_datos_clinicos_str}{bloque_regimen_str}{bloque_perfil_str}{bloque_normativa_str}{bloque_clausulas_contrato_str}{bloque_contexto_enriquecido_str}{bloque_taxativo_str}{bloque_antirebatimiento_str}{bloque_calculo_str}{bloque_complejidad_str}{bloque_multicodigo_str}{bloque_segunda_objecion_str}{bloque_nota_operatoria_str}{bloque_soat_str}{bloque_vicios_str}{bloque_ratificacion_str}{bloque_referencias_str}
-═══ BLOQUE 2: CONCEPTO OFICIAL DEL CÓDIGO {codigo} (Manual Único Res. 2284/2023) ═══
+═══ BLOQUE 2: DE QUÉ TRATA EL CÓDIGO {codigo} (resumen del motor, NO es el texto literal del Manual Único Res. 2284/2023) ═══
 {concepto_oficial}
 
-⚠ USA esta definición como fuente de verdad. Si el Manual dice "INCLUIDAS EN PAQUETE", tu argumento DEBE demostrar que NO están incluidas o que son servicios DISTINTOS.
+⚠ USA esta definición como fuente de verdad sobre QUÉ objeta la causal, pero NO la cites entre comillas: es un resumen, no el texto de la norma. Si el Manual dice "INCLUIDAS EN PAQUETE", tu argumento DEBE demostrar que NO están incluidas o que son servicios DISTINTOS.
 
 ═══ BLOQUE 3: TEXTO EXACTO DE LA GLOSA (de la entidad pagadora) ═══
 {texto_glosa}

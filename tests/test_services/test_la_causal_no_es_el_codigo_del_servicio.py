@@ -68,7 +68,7 @@ class TestLoQueSeConserva:
     def test_un_codigo_del_expediente_que_no_es_causal_sigue_como_codigo(self):
         d = "SERVICIO CON CUPS 348240"
         r = _neutralizar_cups_sin_respaldo(d, "DGH tiene 348240")
-        assert "código 348240" in r
+        assert "CÓDIGO 348240" in r, "con las mayúsculas del párrafo"
         assert "REVISE EL CÓDIGO ANTES DE RADICAR" in r
 
     def test_el_aviso_no_repite_el_mismo_codigo(self):
