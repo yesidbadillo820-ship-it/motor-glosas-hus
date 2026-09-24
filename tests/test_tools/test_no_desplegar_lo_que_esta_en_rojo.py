@@ -139,11 +139,14 @@ class TestLaOrdenDelAuditorSigueMandando:
 
 
 class TestElScriptQueConsulta:
-    def test_solo_contesta_una_de_cuatro_palabras(self, ps1: str):
+    def test_solo_contesta_una_de_cinco_palabras(self, ps1: str):
+        """La quinta, NOCORRIO, entró el 24-09-2026: GitHub dio «failure» sin
+        haber corrido nada (cuenta sin minutos). Ver
+        test_el_rojo_que_nadie_corrio.py."""
         import re
 
         respuestas = set(re.findall(r'Responder\s+"([A-Z]+)"', ps1))
-        assert respuestas == {"VERDE", "ROJO", "CORRIENDO", "NOSESABE"}, respuestas
+        assert respuestas == {"VERDE", "ROJO", "CORRIENDO", "NOSESABE", "NOCORRIO"}, respuestas
 
     def test_si_la_consulta_falla_dice_nosesabe_y_no_rojo(self, ps1: str):
         i = ps1.find("Invoke-RestMethod")
@@ -194,9 +197,31 @@ class TestLaLlaveNuncaSeSube:
             )
 
     def test_el_archivo_de_la_llave_no_esta_versionado(self):
-        assert not (RAIZ / "data" / "github_token.txt").exists()
+        """Lo que importa es que git no la suba, no que no exista en el disco.
+
+        En el PC de cartera la llave SÍ está en data/github_token.txt: es donde
+        el autodespliegue la busca. La versión anterior de esta prueba miraba el
+        disco, y el gate de ese PC salía ROJO justo cuando la llave estaba bien
+        puesta (lo encontró la revisión del 24-09-2026)."""
+        import shutil
+        import subprocess
+
         ignorados = (RAIZ / ".gitignore").read_text(encoding="utf-8")
         assert "data/*" in ignorados, "la carpeta data no está ignorada"
+        if not shutil.which("git"):
+            pytest.skip("git no está en este equipo")
+        if subprocess.run(["git", "rev-parse"], cwd=RAIZ, capture_output=True).returncode:
+            pytest.skip("esta carpeta no es un repositorio de git")
+        versionado = subprocess.run(
+            ["git", "ls-files", "--error-unmatch", "data/github_token.txt"],
+            cwd=RAIZ,
+            capture_output=True,
+        )
+        assert versionado.returncode != 0, "data/github_token.txt está versionado en git"
+        ignorado = subprocess.run(
+            ["git", "check-ignore", "-q", "data/github_token.txt"], cwd=RAIZ, capture_output=True
+        )
+        assert ignorado.returncode == 0, "git no ignora data/github_token.txt"
 
 
 class TestLosFinalesDeLineaDeWindows:

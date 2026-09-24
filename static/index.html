@@ -11759,6 +11759,29 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
   // conceptos ajenos en la factura HUS0000549506 ($708.600 en juego).
   var _idPrevio = null;
   var _htmlPrevio = '';
+  // 24-09-2026 — lo que faltó, con su motivo. La tarjeta final decía «Todos
+  // quedaron guardados» aunque faltara uno, y el aviso con la razón se borraba
+  // a los 5 segundos: así desapareció el AU0602 ($85.000) de la 538275.
+  var faltaron = [];
+  function _anotarFalta(g, n, motivo){
+    faltaron.push({ n: n, codigo: (g.codigo_glosa || '—'), cups: (g.cups || ''),
+                    valor: (g.valor_objetado || 0),
+                    motivo: motivo || 'el motor no devolvió un dictamen' });
+  }
+  function _cajaDeLoQueFalto(lista){
+    var escF = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+    var h = '<div class="lote-faltaron" style="margin:0 0 14px 0;padding:10px 12px;border:2px solid #dc2626;border-radius:8px;background:#fef2f2;color:#7f1d1d;font-size:.85rem;">';
+    h += '<b>Estos conceptos NO tienen dictamen:</b><ul style="margin:.4rem 0 .4rem 1.1rem;padding:0;">';
+    for(var q = 0; q < lista.length; q++){
+      var f = lista[q];
+      h += '<li>Concepto ' + f.n + '/' + total + ' · <b>' + escF(f.codigo) + '</b>'
+        + (f.cups ? ' · CUPS ' + escF(f.cups) : '') + ' · ' + fmtCOP(f.valor || 0)
+        + ' — ' + escF(f.motivo) + '</li>';
+    }
+    h += '</ul>Analícelos aparte: clic en el concepto, en la lista de la izquierda, y «Analizar con IA». '
+      + 'No radique la factura hasta tenerlos todos.</div>';
+    return h;
+  }
   var area = document.getElementById('result-area');
   // Limpiar cualquier "Dictamen ya generado" o tarjeta previa que
   // haya quedado de una llamada anterior a responderGlosa(). Si no
@@ -11774,6 +11797,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
     var editor = document.getElementById('f-glosa');
     if(!editor || !editor.value || editor.value.trim().length < 15){
       fallidos++;
+      _anotarFalta(g, n, 'el texto de la glosa quedó vacío o incompleto');
       toast('⚠ Concepto '+n+'/'+total+' saltado', 'Texto insuficiente: ' + (g.codigo_glosa||'?'), 'warning');
       continue;
     }
@@ -11820,12 +11844,17 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
         _htmlPrevio = htmlGenerado;
       } else {
         fallidos++;
+        _anotarFalta(g, n, window._ultimoErrorAnalisis
+          || (_pintoAlgo === true
+            ? 'el motor devolvió el mismo dictamen del concepto anterior'
+            : 'el motor no devolvió un dictamen'));
         console.error('Concepto ' + n + ': el motor no devolvió un dictamen '
           + 'propio de este renglón; se descarta para no radicar el del '
           + 'concepto anterior.');
       }
     }catch(e){
       fallidos++;
+      _anotarFalta(g, n, 'falló la pantalla: ' + ((e && e.message) || e));
       console.error('Error procesando concepto ' + n + ':', e);
     }
     await new Promise(function(r){ setTimeout(r, 1500); });
@@ -11835,6 +11864,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
     if(resultadosHtml.length > 0 && area){
       // Guardar el lote para PDF consolidado y refinar individual
       window._lote_resultados = resultadosHtml.slice();
+      window._lote_faltaron = faltaron.length;
       var esc = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
     // Wrapper con scroll propio + flex:1 para ocupar todo el alto del result-area.
     // Esto GARANTIZA que el scroll funcione aunque haya muchos dictamenes largos,
@@ -11850,18 +11880,32 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
 
     var out = '<div class="batch-results-wrap" style="flex:1;overflow-y:auto;overflow-x:hidden;padding:1rem 1.5rem;min-height:0;max-height:100%;width:100%;">';
     out += '<div style="background:#f0f9ff;border:2px solid #0369a1;border-radius:10px;padding:16px;margin-bottom:18px;position:sticky;top:0;z-index:10;">';
-    out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
-    out += '<p style="margin:0;font-size:.85rem;color:#334155;">Cada concepto abajo tiene su propio dictamen. Haz click en la barra para expandir/colapsar. Todos quedaron guardados en Historial / Mis Glosas.</p>';
+    if(faltaron.length){
+      // La lista va DEBAJO de este encabezado fijo, no adentro: con muchas
+      // fallas, adentro tapaba los dictámenes que sí salieron.
+      out += '<h3 style="margin:0 0 8px 0;color:#b91c1c;">⚠ Lote incompleto — ' + resultadosHtml.length + ' de ' + total + ' dictámenes generados</h3>';
+      out += '<p style="margin:0;font-size:.85rem;color:#334155;">Los dictámenes de abajo sí quedaron guardados en Historial / Mis Glosas. Los de la lista roja, no.</p>';
+    } else {
+      out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
+      out += '<p style="margin:0;font-size:.85rem;color:#334155;">Cada concepto abajo tiene su propio dictamen. Haz click en la barra para expandir/colapsar. Todos quedaron guardados en Historial / Mis Glosas.</p>';
+    }
     out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Tip:</b> desplázate con la rueda del mouse (o Page Down) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
     out += '<div style="margin-top:.8rem;padding-top:.8rem;border-top:1px solid #bae6fd;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">';
     out += '<button type="button" onclick="imprimirLoteConsolidado()" style="padding:.55rem 1rem;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(3,105,161,.3);">📄 Descargar PDF consolidado</button>';
-    if(glosaPadreId){
+    if(glosaPadreId && !faltaron.length){
       out += '<button type="button" id="btn-marcar-respondida" onclick="marcarFacturaRespondida('+glosaPadreId+',\''+facturaActual+'\',this)" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
+    } else if(glosaPadreId){
+      // Un clic la sacaría de pendientes con conceptos sin contestar.
+      out += '<span class="lote-sin-marcar" style="font-size:.78rem;color:#b91c1c;font-weight:600;">No se puede marcar como RESPONDIDA: faltan ' + faltaron.length + ' concepto(s).</span>';
     }
-    out += '<span style="font-size:.75rem;color:var(--text3);flex:1;">PDF incluye los ' + resultadosHtml.length + ' dictámenes en páginas separadas, listo para radicar ante la EPS.</span>';
+    // 24-09-2026: la portada del consolidado todavía no sabe nombrar bien los
+    // conceptos que faltan (ver BITACORA, PENDIENTE); no se promete.
+    out += '<span style="font-size:.75rem;color:var(--text3);flex:1;">PDF incluye los ' + resultadosHtml.length + ' dictámenes en páginas separadas'
+      + (faltaron.length ? '; NO trae los conceptos de la lista roja.' : ', listo para radicar ante la EPS.') + '</span>';
     out += '</div>';
     out += '</div>';
+    if(faltaron.length) out += _cajaDeLoQueFalto(faltaron);
     for(var j = 0; j < resultadosHtml.length; j++){
       var r = resultadosHtml[j];
       var valorFmt = fmtCOP(r.valor || 0);
@@ -11910,6 +11954,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
       var w = area.querySelector('.batch-results-wrap');
       if(w) w.scrollTop = 0;
     }, 50);
+  } else if(area && faltaron.length){
+    area.innerHTML = '<div style="padding:1rem 1.5rem;"><h3 style="margin:0 0 8px 0;color:#b91c1c;">'
+      + '⚠ El lote no generó ningún dictamen</h3>' + _cajaDeLoQueFalto(faltaron) + '</div>';
   }
 
   // Resumen final (toast)
@@ -17557,10 +17604,21 @@ async function esperarResultadoAnalisis(traceId){
   return {ok:false,status:504,json:async function(){return{detail:'El análisis sigue en curso. Revíselo en Historial en un momento: el dictamen se guarda al terminar.'};}};
 }
 
+// 24-09-2026 — el motivo de la última falla, para el lote. El aviso rojo se
+// borra a los 5 segundos; sin esto, la tarjeta del lote no podía decir POR
+// QUÉ faltó un concepto (así desapareció el AU0602 de la 538275).
+function _motivoDelError(detalle, estado){
+  if(typeof detalle === 'string' && detalle.trim()) return detalle.trim();
+  if(detalle){ try{ return JSON.stringify(detalle); }catch(e){} }
+  return 'el servidor respondió con error ' + estado;
+}
+
 async function analizar(modoOverride){
+  window._ultimoErrorAnalisis = null;
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
   if(!eps){
+    window._ultimoErrorAnalisis = 'no hay EPS seleccionada';
     toast('Campo requerido','Seleccione la EPS','warning');
     var e = document.getElementById('eps-sel');
     if(e){
@@ -17571,6 +17629,7 @@ async function analizar(modoOverride){
     return;
   }
   if(glosa.length<15){
+    window._ultimoErrorAnalisis = 'el texto de la glosa tiene menos de 15 caracteres';
     toast('Campo requerido','Ingrese la descripción completa de la glosa (mínimo 15 caracteres)','warning');
     var t = document.getElementById('f-glosa');
     if(t){
@@ -17658,16 +17717,18 @@ async function analizar(modoOverride){
     fd.append('usar_pdf_nativo_soportes', 'true');
   }
   if(files.length > 10){
+    window._ultimoErrorAnalisis = 'más de 10 soportes adjuntos';
     toast('Demasiados archivos','Máximo 10 soportes por glosa. Seleccionaste '+files.length,'error');
     hideLoading();_rehab();return;
   }
   var tamTotal = 0;
   for(var i=0;i<files.length;i++){
-    if(files[i].size>15*1024*1024){toast('Archivo muy grande',files[i].name+' supera 15MB','error');hideLoading();_rehab();return;}
+    if(files[i].size>15*1024*1024){window._ultimoErrorAnalisis = files[i].name + ' supera 15 MB';toast('Archivo muy grande',files[i].name+' supera 15MB','error');hideLoading();_rehab();return;}
     tamTotal += files[i].size;
     fd.append('archivos',files[i]);
   }
   if(tamTotal > 80*1024*1024){
+    window._ultimoErrorAnalisis = 'los soportes suman más de 80 MB';
     toast('Tamaño total excesivo','La suma de archivos supera 80MB','error');
     hideLoading();_rehab();return;
   }
@@ -17679,9 +17740,10 @@ async function analizar(modoOverride){
     // trace_id enseguida y el resultado se recoge con peticiones cortas, que el
     // túnel no alcanza a cortar. La narración en vivo sigue por su canal.
     var r0=await fetch('/analizar/async',{method:'POST',headers:authH(),body:fd});
-    if(r0.status===401){logout();return;}
+    if(r0.status===401){window._ultimoErrorAnalisis = 'la sesión venció: vuelva a ingresar';logout();return;}
     if(!r0.ok){
       var er0=await r0.json().catch(function(){return{detail:'Error desconocido'}});
+      window._ultimoErrorAnalisis = _motivoDelError(er0.detail, r0.status);
       toast('Error en el análisis',er0.detail||'Verifique los datos','error');
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
@@ -17689,9 +17751,10 @@ async function analizar(modoOverride){
     }
     var acuse=await r0.json().catch(function(){return{}});
     var r=await esperarResultadoAnalisis(acuse.trace_id||_traceId);
-    if(r.status===401){logout();return;}
+    if(r.status===401){window._ultimoErrorAnalisis = 'la sesión venció: vuelva a ingresar';logout();return;}
     if(!r.ok){
       var er=await r.json().catch(function(){return{detail:'Error desconocido'}});
+      window._ultimoErrorAnalisis = _motivoDelError(er.detail, r.status);
       toast('Error en el análisis',er.detail||'Verifique los datos','error');
       // Bug 10-jun-2026: el simulador del pipeline seguía marcando verde
       // aunque el backend ya falló (pre-validación) — el usuario veía
@@ -17712,6 +17775,7 @@ async function analizar(modoOverride){
     // Limpiar draft tras submit exitoso
     if(typeof _draftClear === 'function'){ _draftClear(); _draftClear('nueva'); }
   } catch(e){
+    window._ultimoErrorAnalisis = 'no se pudo conectar con el servidor';
     toast('Error de conexión','No se pudo conectar con el servidor','error');
     if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
   }
@@ -19462,9 +19526,16 @@ async function imprimirLoteConsolidado(){
     a.download = (m && m[1]) || 'respuesta-consolidada.pdf';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
-    toast('Consolidado listo',
-      'Revise la PORTADA: dice cuántos conceptos tiene la factura y cuáles '
-      + 'quedaron sin responder.', 'success');
+    // 24-09-2026: este aviso decía que la portada nombra lo que quedó sin
+    // responder. No es así: los conceptos que fallaron en el lote nunca se
+    // guardaron, así que la portada no los ve; y su lista de «no responde»
+    // mete la glosa padre y análisis viejos (PENDIENTE de la bitácora).
+    var faltan = window._lote_faltaron || 0;
+    toast(faltan ? 'Consolidado INCOMPLETO' : 'Consolidado listo',
+      (faltan ? 'El PDF NO trae los ' + faltan + ' concepto(s) de la lista roja. ' : '')
+      + 'Antes de radicar, revise a mano la lista «no responde» de la portada: '
+      + 'todavía puede incluir la glosa padre y análisis anteriores.',
+      faltan ? 'warning' : 'success');
   }catch(e){ toast('Error', 'Conexión: ' + e.message, 'error'); }
 }
 

@@ -232,3 +232,212 @@ class TestRenderResultNoRevientaPorUnCampoQueFalta:
         )
         assert r.returncode == 0, f"La línea real revienta sin mensaje_tiempo:\n{r.stderr[:500]}"
         assert r.stdout == "true", "Sin fecha, el dictamen debe tratarse como en plazo."
+
+
+# ── La tarjeta final dice qué faltó y por qué (24-09-2026) ──────────────
+#
+# En el lote de la HUS0000538275 el concepto AU0602 ($85.000) no se generó. La
+# página sí lo avisó, pero el aviso se borra a los 5 segundos, y la tarjeta que
+# se queda en pantalla decía «Lote completado — 2 dictámenes generados … Todos
+# quedaron guardados». Nada decía que faltaba uno, ni por qué.
+
+SALIDA_TARJETA = """
+(async function(){
+  window._factura_conceptos = [{ id: 4400 }];   // la glosa padre de la factura
+  var conceptos = [];
+  for(var i = 1; i <= 22; i++){
+    conceptos.push({ id: i, concepto_id: i, codigo_glosa: 'G' + i,
+                     cups: 'CUPS' + i, valor_objetado: 1000 * i });
+  }
+  await procesarConceptosSecuencial(conceptos, 0, 22);
+  process.stdout.write(_area.innerHTML + '\\n<!--FALTARON=' + window._lote_faltaron + '-->');
+})();
+"""
+
+
+def _tarjeta(tmp_path: Path, fallan: str, motivo_js: str = "'IA no disponible'") -> str:
+    banco = (
+        BANCO.replace("__FALLAN__", fallan)
+        .replace("_vuelta++;", "_vuelta++; window._ultimoErrorAnalisis = null;")
+        .replace(
+            "if(FALLAN.indexOf(_vuelta) !== -1){ return; }",
+            "if(FALLAN.indexOf(_vuelta) !== -1){ window._ultimoErrorAnalisis = "
+            + motivo_js
+            + "; return; }",
+        )
+    )
+    bucle = (
+        _funcion("async function procesarConceptosSecuencial")
+        .replace("setTimeout(r, 1500)", "setTimeout(r, 0)")
+        .replace("setTimeout(r, 300)", "setTimeout(r, 0)")
+    )
+    guion = tmp_path / "tarjeta.mjs"
+    guion.write_text(banco + bucle + SALIDA_TARJETA, encoding="utf-8")
+    # node escribe UTF-8; sin decirlo, Python en un Windows en español lo lee
+    # como cp1252 y «—» llega como «â€”»: el gate del PC saldría ROJO sin defecto.
+    r = subprocess.run(
+        ["node", str(guion)], capture_output=True, encoding="utf-8", timeout=180, check=False
+    )
+    assert r.returncode == 0, f"El lote reventó:\n{r.stderr[:2000]}"
+    return r.stdout
+
+
+class TestLaTarjetaDiceLoQueFalto:
+    def test_dice_cuales_faltaron_y_por_que(self, tmp_path):
+        html = _tarjeta(tmp_path, "[3, 12, 22]", "'Todos los proveedores de IA fallaron'")
+        assert "Lote incompleto — 19 de 22" in html
+        caja = html[html.index("lote-faltaron") :]
+        for n, codigo in ((3, "G3"), (12, "G12"), (22, "G22")):
+            assert f"Concepto {n}/22 · <b>{codigo}</b>" in caja, f"no aparece el concepto {n}"
+        assert caja.count("<li>") == 3
+        assert "Todos los proveedores de IA fallaron" in caja, "falta el motivo"
+
+    def test_no_dice_que_todos_quedaron_guardados(self, tmp_path):
+        html = _tarjeta(tmp_path, "[2]")
+        assert "Todos quedaron guardados" not in html, (
+            "con un concepto faltante, la tarjeta no puede decir que todos quedaron guardados"
+        )
+        assert "Lote completado" not in html
+
+    def test_sin_fallas_la_tarjeta_sigue_igual(self, tmp_path):
+        html = _tarjeta(tmp_path, "[]")
+        assert "✓ Lote completado — 22 dictámenes generados" in html
+        assert "Todos quedaron guardados" in html
+        assert "lote-faltaron" not in html
+
+    def test_si_fallan_todos_tambien_se_dice(self, tmp_path):
+        html = _tarjeta(tmp_path, "[" + ", ".join(str(i) for i in range(1, 23)) + "]")
+        assert "El lote no generó ningún dictamen" in html
+        assert html.count("<li>") == 22
+
+    def test_con_faltantes_no_ofrece_marcar_la_factura_respondida(self, tmp_path):
+        """Revisión 24-09: un clic la sacaba de pendientes con un concepto sin contestar."""
+        html = _tarjeta(tmp_path, "[2]")
+        assert "marcarFacturaRespondida(" not in html
+        assert "No se puede marcar como RESPONDIDA: faltan 1 concepto(s)." in html
+
+    def test_sin_faltantes_si_la_ofrece(self, tmp_path):
+        html = _tarjeta(tmp_path, "[]")
+        assert "marcarFacturaRespondida(4400" in html
+
+    def test_la_lista_roja_no_va_dentro_del_encabezado_fijo(self, tmp_path):
+        """Revisión 24-09: dentro del encabezado fijo, con muchas fallas, tapaba
+        los dictámenes que sí salieron."""
+        html = _tarjeta(tmp_path, "[" + ", ".join(str(i) for i in range(1, 19)) + "]")
+        fin_encabezado = html.index("Descargar PDF consolidado")
+        caja = html.index("lote-faltaron")
+        primer_dictamen = html.index("<details")
+        assert fin_encabezado < caja < primer_dictamen
+
+    def test_no_promete_que_el_pdf_nombra_lo_que_falta(self, tmp_path):
+        """Revisión 24-09: la portada del consolidado todavía no sabe nombrarlos."""
+        html = _tarjeta(tmp_path, "[3]")
+        assert "su portada dice" not in html
+        assert "NO trae los conceptos de la lista roja" in html
+
+    def test_el_motivo_del_servidor_no_se_pinta_como_html(self, tmp_path):
+        html = _tarjeta(tmp_path, "[5]", "'<img src=x onerror=alert(1)>'")
+        assert "&lt;img src=x onerror=alert(1)&gt;" in html
+        assert "<img src=x" not in html
+
+    def test_el_lote_deja_anotado_cuantos_faltaron(self, tmp_path):
+        """Para que el botón del PDF no diga lo contrario que la tarjeta."""
+        assert "<!--FALTARON=3-->" in _tarjeta(tmp_path, "[3, 12, 22]")
+        assert "<!--FALTARON=0-->" in _tarjeta(tmp_path, "[]")
+
+
+# ── El aviso del botón «Descargar PDF consolidado» (segunda revisión, 24-09) ──
+#
+# La tarjeta ya decía «NO trae los conceptos de la lista roja», pero un clic
+# después el aviso verde del botón decía «Revise la PORTADA: dice … cuáles
+# quedaron sin responder». La portada no los nombra: los que fallaron nunca se
+# guardaron. Y su lista de «no responde» todavía mete la glosa padre y análisis
+# viejos (PENDIENTE de la bitácora).
+
+AVISO_DEL_PDF = """
+var _avisos = [];
+function toast(t, m, tipo){ _avisos.push([t, m, tipo]); }
+function authH(){ return {}; }
+var window = { _lote_resultados: [{ glosa_id: 4630 }, { glosa_id: 4631 }],
+               _lote_faltaron: __FALTARON__ };
+var URL = { createObjectURL: function(){ return 'blob:x'; }, revokeObjectURL: function(){} };
+var document = { createElement: function(){ return { click: function(){}, remove: function(){} }; },
+                 body: { appendChild: function(){} } };
+function setTimeout(){}
+async function fetch(){
+  return { ok: true, blob: async function(){ return {}; },
+           headers: { get: function(){ return 'attachment; filename="c.pdf"'; } } };
+}
+__FUNCION__
+(async function(){
+  await imprimirLoteConsolidado();
+  process.stdout.write(JSON.stringify(_avisos));
+})();
+"""
+
+
+def _aviso_del_pdf(tmp_path: Path, faltaron: str) -> list[list[str]]:
+    import json
+
+    guion = tmp_path / "aviso.mjs"
+    guion.write_text(
+        AVISO_DEL_PDF.replace("__FALTARON__", faltaron).replace(
+            "__FUNCION__", _funcion("async function imprimirLoteConsolidado")
+        ),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        ["node", str(guion)],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr[:1000]
+    return json.loads(r.stdout)
+
+
+class TestElAvisoDelPdfNoContradiceLaTarjeta:
+    def test_con_faltantes_dice_que_el_pdf_esta_incompleto(self, tmp_path):
+        [(titulo, mensaje, tipo)] = _aviso_del_pdf(tmp_path, "2")
+        assert titulo == "Consolidado INCOMPLETO"
+        assert "NO trae los 2 concepto(s) de la lista roja" in mensaje
+        assert tipo == "warning"
+
+    def test_nunca_promete_que_la_portada_nombra_lo_que_falta(self, tmp_path):
+        for faltaron in ("0", "2", "undefined"):
+            for _, mensaje, _ in _aviso_del_pdf(tmp_path, faltaron):
+                assert "quedaron sin responder" not in mensaje
+                assert "revise a mano" in mensaje
+
+    def test_sin_faltantes_sale_listo(self, tmp_path):
+        [(titulo, _, tipo)] = _aviso_del_pdf(tmp_path, "0")
+        assert (titulo, tipo) == ("Consolidado listo", "success")
+
+
+class TestAnalizarGuardaElMotivo:
+    FUENTE = _funcion("async function analizar(modoOverride)")
+
+    def test_empieza_sin_motivo_viejo(self):
+        """Si no se limpia, un concepto que falla sin motivo heredaría el del anterior."""
+        primeras = self.FUENTE.split("\n", 3)[:3]
+        assert any("window._ultimoErrorAnalisis = null;" in x for x in primeras)
+
+    def test_tambien_en_las_salidas_antes_de_llamar_al_servidor(self):
+        """Revisión 24-09: sin esto la tarjeta culpaba al «motor» de un análisis
+        que ni se pidió (falta la EPS, soporte pesado, sesión vencida)."""
+        for motivo in (
+            "'no hay EPS seleccionada'",
+            "'el texto de la glosa tiene menos de 15 caracteres'",
+            "'más de 10 soportes adjuntos'",
+            "' supera 15 MB'",
+            "'los soportes suman más de 80 MB'",
+        ):
+            assert motivo in self.FUENTE, f"falta el motivo {motivo}"
+        assert self.FUENTE.count("'la sesión venció: vuelva a ingresar'") == 2
+
+    def test_lo_anota_en_cada_salida_de_error_del_servidor(self):
+        assert self.FUENTE.count("window._ultimoErrorAnalisis = _motivoDelError(") == 2
+        assert "window._ultimoErrorAnalisis = 'no se pudo conectar con el servidor';" in (
+            self.FUENTE
+        )

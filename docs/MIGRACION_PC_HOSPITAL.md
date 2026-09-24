@@ -222,6 +222,14 @@ gcloud compute instances delete motor-glosas --zone=us-west1-a
 - **Nada cambia para los auditores**: misma dirección, mismos usuarios.
 - **Nada cambia para el desarrollo**: los PR se fusionan en GitHub y el PC
   los aplica solo en ≤5 minutos (tarea Autodeploy).
+  **Dos salvedades (24-09-2026):** (1) el autodespliegue no aplica un commit
+  cuya revisión de GitHub salió en rojo; mientras la cuenta no tenga minutos
+  de Actions, solo aplica lo que GitHub no alcanzó a correr (`NOCORRIO`, ver
+  `tools/estado_revision.ps1`). (2) Si alguien hace `git pull` a mano, el
+  autodespliegue ya no ve nada nuevo y **no reinicia el motor**: el disco
+  queda nuevo y el motor viejo. Para eso está `tools\ACTUALIZAR_PAGINA.cmd`, y
+  lo recomendable es actualizar siempre con
+  `tools\autodeploy_motor_local.cmd YA` en vez de `git pull`.
 - **La copia de seguridad** sale a diario del PC hacia la carpeta elegida.
   El sistema además guarda sus copias internas a las 3:00 a. m. como
   siempre (retiene 14).

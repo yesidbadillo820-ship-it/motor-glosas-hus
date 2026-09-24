@@ -185,15 +185,7 @@ rem                             no es lo mismo que saber que esta mal,
 rem                             y dejar el hospital sin desplegar por
 rem                             una consulta que falla seria peor.
 rem
-rem  LA ORDEN DEL AUDITOR SIGUE MANDANDO: llamando al bot con YA se
-rem  aplica aunque este en rojo. Se anota en mayusculas para que
-rem  quede el rastro. Asi esto nunca puede dejar el hospital atascado:
-rem  si la revision se queda roja por algo ajeno, hay salida.
-rem
-rem  LA LLAVE DE GITHUB, si el repositorio es privado: se pone en
-rem  data\github_token.txt (ese archivo NO se sube al repositorio) o en
-rem  la variable GITHUB_TOKEN. Sin llave, y si el repositorio es
-rem  publico, la consulta funciona igual.
+rem  (Siguen notas despues del git reset: ver LA REGLA DEL BYTE.)
 rem ---------------------------------------------------------------
 set "REVISION="
 for /f "usebackq delims=" %%R in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%REPO%\tools\estado_revision.ps1" -Sha "%REMOTO%" -Repo "%REPO%"`) do set "REVISION=%%R"
@@ -218,10 +210,52 @@ if "%REVISION%"=="CORRIENDO" (
 if "%REVISION%"=="NOSESABE" (
   echo [%date% %time%] no se pudo preguntar por la revision automatica ^(sin internet, sin llave, o GitHub no contesto^): se aplica igual, como hasta hoy. Si esto sale siempre, revise data\github_token.txt >> "%LOG%"
 )
+if "%REVISION%"=="NOCORRIO" (
+  echo [%date% %time%] GitHub no corrio la revision de %REMOTO:~0,7% ^(sin minutos: ninguna maquina la tomo^). Se aplica igual: el control real es el gate local >> "%LOG%"
+)
 
 
+rem  RELLENO DE LA REGLA DEL BYTE (ver la explicacion despues del git
+rem  reset). Existe para que lo de arriba mida siempre lo mismo: si se
+rem  agrega texto arriba, se quita de aqui; si se quita, se agrega.
+rem --------------------------------
 echo [%date% %time%] codigo nuevo detectado: %REMOTO:~0,7% — aplicando... >> "%LOG%"
 git reset --hard origin/motor-glosas >> "%LOG%" 2>&1
+rem ---------------------------------------------------------------
+rem  LA REGLA DEL BYTE (24-09-2026). LEER ANTES DE TOCAR LO DE ARRIBA.
+rem
+rem  Windows no carga un .cmd en memoria: lo relee del disco renglon por
+rem  renglon, siguiendo por la posicion en BYTES donde iba. El git reset
+rem  de arriba REEMPLAZA este mismo archivo mientras corre. Si el archivo
+rem  nuevo mide un solo byte de mas o de menos antes de este punto, el
+rem  que va corriendo retoma a mitad de otro renglon y se salta el
+rem  reinicio del motor: el disco queda nuevo, el motor sigue con el
+rem  codigo viejo en memoria, y el registro no dice nada.
+rem
+rem  Por eso lo de arriba de este punto mide SIEMPRE 11675 bytes (con
+rem  finales de linea CRLF). Lo cuida tests/test_tools/
+rem  test_la_regla_del_byte.py. Lo nuevo se escribe aqui abajo. Si hay
+rem  que cambiar algo de arriba, se compensa en el renglon de relleno
+rem  que esta justo antes de "codigo nuevo detectado".
+rem ---------------------------------------------------------------
+rem  Notas de la puerta de arriba, traidas aqui por esa regla:
+rem
+rem  GITHUB NO LA CORRIO -> se aplica, y queda anotado (24-09-2026).
+rem  Desde el 15-09 la cuenta no tiene minutos de Actions: GitHub marca
+rem  "fallo" en tres segundos sin prestar maquina. Un rojo de verdad
+rem  -una revision que SI corrio y fallo- sigue frenando. Lo decidio
+rem  Yesid. El dato que lo distingue esta en tools\estado_revision.ps1.
+rem
+rem  LA ORDEN DEL AUDITOR SIGUE MANDANDO: llamando al bot con YA se
+rem  aplica aunque este en rojo. Se anota en mayusculas para que
+rem  quede el rastro. Asi esto nunca puede dejar el hospital atascado:
+rem  si la revision se queda roja por algo ajeno, hay salida.
+rem
+rem  LA LLAVE DE GITHUB, si el repositorio es privado: se pone en
+rem  data\github_token.txt (ese archivo NO se sube al repositorio) o en
+rem  la variable GITHUB_TOKEN. Sin llave, y si el repositorio es
+rem  publico, la consulta funciona igual.
+rem ---------------------------------------------------------------
 rem psycopg2 es solo para PostgreSQL: aca la base es SQLite, se salta
 findstr /v /i "psycopg2" "%REPO%\requirements.txt" > "%REPO%\data\requirements_local.txt"
 "%REPO%\venv\Scripts\python.exe" -m pip install -r "%REPO%\data\requirements_local.txt" -q >> "%LOG%" 2>&1

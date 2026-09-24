@@ -10,6 +10,172 @@
 
 ---
 
+### Los arreglos no le llegaban al motor del hospital, y la comilla no era lo que parecía (24-09, tarde)
+
+**Lo que se vio.** Yesid bajó el arreglo de la comilla rota (PR #809) con
+`git pull`, volvió a analizar la factura **HUS0000538275** y el concepto
+**AU0602** ($85.000) salió **idéntico letra por letra** al de antes, con la
+misma `«` sin cerrar. En el «Analizar todos» de esa misma factura, además,
+el AU0602 **desapareció**: la tarjeta decía «2 dictámenes generados … Todos
+quedaron guardados», sin decir que faltaba uno.
+
+**Lo que era de verdad (comprobado, no supuesto):**
+
+1. **El motor del PC de cartera estaba corriendo código de antes del 22-09.**
+   Un `git pull` cambia los archivos del disco, pero el motor que ya está
+   prendido no los relee: sigue con lo que cargó al arrancar. Y después de un
+   `git pull` a mano, **el autodespliegue tampoco lo reinicia** —ni siquiera
+   con `YA`—, porque para él «ya no hay nada nuevo». Se reinició a mano a las
+   11:45 a. m. y `/sistema/version` confirmó que quedó con el commit
+   `6afad37`. *(Falta la última confirmación: que AU0602, analizado de nuevo
+   con el motor ya al día, salga sin la comilla.)*
+2. **La explicación del PR #809 era falsa, y se corrigió.** Se había dicho
+   que la red de citas del 22-09 no alcanzaba a ver esa comilla. Sí la
+   quitaba: se probó con el texto crudo reconstruido. Lo que pasaba es que
+   esa red nunca había corrido en el PC (punto 1). La red del #809 quedó como
+   red de seguridad, corregida (ver abajo).
+3. **Por qué el autodespliegue no bajaba nada solo.** Antes de aplicar, le
+   pregunta a GitHub si la revisión automática pasó; si dice «rojo», no
+   aplica. Desde el **15-09** la cuenta de GitHub no tiene minutos, y GitHub
+   marca **todo** en rojo sin haber corrido nada. *(El repositorio es
+   privado: si el PC no tiene llave de GitHub, la pregunta falla y el
+   autodespliegue aplica igual. El registro `data\autodeploy.log` dice cuál
+   de los dos casos es el del PC — falta mirarlo.)*
+4. **El texto idéntico no era la IA repitiéndose.** El motor guarda 30 días la
+   respuesta cruda de la IA y la reutiliza con la misma glosa. Es normal y
+   ahorra plata; los arreglos se aplican después, sobre ese texto.
+5. **Los «dos motores» eran uno solo.** El `python.exe` de la carpeta `venv`
+   solo abre al Python del sistema, que es el que hace el trabajo: por eso en
+   el Administrador de tareas siempre se ven dos, uno hijo del otro.
+
+**Lo que se arregló hoy** (un PR, cada cosa con su prueba y comprobada
+dañándola a propósito):
+
+- **Autodespliegue — «que no crea en ese rojo»** (lo decidió Yesid). Si GitHub
+  marca «fallo» pero ninguna máquina corrió la revisión (el dato de GitHub es
+  `runner_id 0`, sin pasos), el autodespliegue lo anota como `NOCORRIO` y
+  aplica. Un rojo de verdad —una revisión que sí corrió y falló— o uno que no
+  se pueda comprobar, sigue frenando. Se probó ejecutando el script con
+  PowerShell de verdad en 20 situaciones.
+- **La comilla sin pareja.** La red del #809 contaba comillas en todo el
+  documento (una `»` suelta en otra parte la desactivaba) y corría antes de
+  otras cuarenta redes que todavía borran texto. Ahora empareja cada `«` con
+  su `»` dentro de su párrafo y corre de última.
+- **La frase «LA PRESENTE RESPUESTA ES DEFINITIVA» se podía llevar la petición
+  de levantamiento.** La red que la borra partía frases solo en «punto y
+  espacio»; con `«…DE LA GLOSA.» NO ADMITE REBATIMIENTO` borraba también la
+  petición, y con etiquetas pegadas dejaba un párrafo sin cerrar. Corregido.
+- **La tarjeta del lote dice qué faltó y por qué.** Ahora dice «Lote
+  incompleto — 2 de 3», trae en rojo cada concepto que falta con su código,
+  valor y el motivo que dio el servidor, y ya no dice «Todos quedaron
+  guardados» cuando no es cierto.
+
+**Lo que cazó la revisión adversarial antes de que llegara al hospital.** Se
+pusieron agentes independientes a tratar de romper el cambio, y un segundo
+agente confirmó cada hallazgo. Dos eran defectos que había metido **el propio
+arreglo de hoy**:
+
+- **La regla del byte.** Windows no carga un `.cmd` en memoria: lo relee del
+  disco renglón por renglón, contando bytes. El autodespliegue hace
+  `git reset`, que **reemplaza su propio archivo mientras corre**. La primera
+  versión del arreglo tenía 841 bytes de más antes de ese punto, y el
+  autodespliegue del PC habría seguido leyendo a mitad de otro renglón y
+  saltado **justo el reinicio del motor**: el mismo motor viejo que se estaba
+  arreglando. Ahora lo de arriba del reset mide exactamente lo mismo que antes
+  (11675 bytes) y una prueba lo cuida y explica la regla.
+- **La petición de levantamiento.** El arreglo de la frase «definitiva» dejaba
+  sola la última oración del argumento; si esa oración traía la petición y la
+  frase juntas («SE SOLICITA EL LEVANTAMIENTO…, TODA VEZ QUE LA PRESENTE
+  RESPUESTA ES DEFINITIVA»), **se borraba la petición**. Ahora una oración con
+  petición nunca se borra: se deja entera y se anota para revisarla a mano.
+- De la tarjeta del lote: ya no ofrece «Marcar factura como RESPONDIDA» si
+  falta un concepto, la lista roja ya no tapa los dictámenes, dice el motivo
+  también cuando el análisis ni se pidió (sin EPS, sesión vencida, soporte
+  pesado), y **ya no promete que el PDF consolidado diga qué falta** (ver el
+  primer punto de PENDIENTE: la portada no lo dice bien).
+- La prueba de la llave de GitHub ponía en rojo el gate del PC justo cuando la
+  llave estaba bien puesta. Corregida.
+
+**Una segunda revisión, solo sobre los arreglos de la primera.** Como dos
+arreglos ya habían metido defectos, se volvió a poner a otros agentes a
+romperlos. Encontraron cuatro cosas reales, y se corrigieron (cada una con su
+prueba, que falla con la versión anterior y pasa con la nueva):
+
+- **Las abreviaturas partían la petición.** El arreglo de la frase
+  «definitiva» tomaba el punto de «ART. 168», «FACTURA NO. 555368» o «E.S.E.
+  HOSPITAL» como fin de oración. La cola quedaba sola con la frase definitiva,
+  se borraba, y el escrito terminaba en «…CONFORME AL ART.». Ya no se corta
+  ahí.
+- **El freno de la petición era demasiado ancho.** Bastaba la palabra
+  LEVANTAMIENTO para que se quedara casi al pie de la letra la frase de la
+  555368 («EL CONTRATO ESTABLECE QUE LA PRESENTE RESPUESTA ES DEFINITIVA…, LO
+  QUE HACE PROCEDENTE EL LEVANTAMIENTO DE LA GLOSA»), aunque la petición de
+  verdad fuera en otra oración. Ahora el freno solo se pone cuando borrar esa
+  oración dejaría el escrito sin petición.
+- **Otras redes seguían recortando la petición (esto viene de junio).** Unas
+  redes viejas se comen «hasta 40 letras antes de NO ADMITE REBATIMIENTO» y
+  dejaban «…SE SOLICIT», «…DE LA GLOSA AU060» o «…YA QU». Ahora la petición
+  (SE SOLICITA … LEVANTAMIENTO … DE LA GLOSA y su código) **no la toca ninguna
+  red**, y ninguna red deja una palabra partida por la mitad: prefiere quitar
+  de menos.
+- **El aviso verde del PDF consolidado** decía «Revise la PORTADA: dice …
+  cuáles quedaron sin responder», justo lo que la tarjeta ya no promete. Ahora,
+  si faltaron conceptos, dice «Consolidado INCOMPLETO» y cuántos, y siempre
+  pide revisar a mano la lista de la portada.
+- De paso: tres pruebas de la tarjeta del lote habrían puesto **en ROJO el
+  gate del PC** si ese equipo tiene node instalado, porque Windows lee la
+  salida de node con otra codificación («—» llega como «â€”»). Corregidas.
+- Y se arregló lo de los párrafos que estaba en «Señalado de paso»: cuando una
+  de estas redes actuaba, juntaba **todo el argumento en un solo párrafo**.
+  Ahora cada párrafo se queda en su sitio.
+
+Lo que queda, a la vista: cuando una red quita una cláusula arrogante pegada a
+la petición, puede quedar una palabra suelta («…DE LO FACTURADO, TODA.»). Se ve
+al leer y no se pierde texto sin que se note. El arreglo de fondo es la Fase 1
+(un solo generador de documento, sin redes que se pisan).
+
+**⚠ La portada del PDF consolidado lista mal lo que falta (viene del 21-09,
+Fase 1).** Para decir qué conceptos «NO responde» el documento, toma todas las
+otras filas de la factura. Eso mete la glosa padre, con el valor de toda la
+factura, y —como cada análisis por concepto crea una fila nueva— también los
+dictámenes de las corridas anteriores. Si una factura se analizó más de una
+vez, **esa lista y el «Valor SIN responder» de la portada salen inflados**.
+Hasta que se arregle: no radique la portada del consolidado sin revisar a mano
+esa lista.
+
+**Para no volver a caer en lo mismo:**
+
+- **Para actualizar el motor, NO use `git pull`.** Use
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal):
+  baja el código y reinicia el motor. Si ya hizo un `git pull` a mano, el que
+  reinicia bien es `tools\ACTUALIZAR_PAGINA.cmd`.
+- **Para saber qué código está corriendo** abra `/sistema/version` y mire
+  `proceso_arrancado_en` (cuándo arrancó el motor). El campo `commit` dice lo
+  que hay en el DISCO, no lo que está corriendo.
+- `REINICIAR_MOTOR.cmd` (opción 17 del menú) **solo reinicia el motor de
+  pruebas** (puerto 8000), no el del hospital.
+
+**Señalado de paso** (nadie lo preguntó, pero no cuadra):
+
+- **La clave del túnel de Cloudflare quedó visible** en una salida de
+  PowerShell pegada al chat. Conviene renovarla (Cloudflare Zero Trust →
+  Networks → Tunnels → el túnel del motor) y revisar que haya **un solo
+  conector**. Al renovarla hay que poner la nueva en el PC.
+- `estado_motor.ps1` recomienda `autodeploy … YA` cuando ve código viejo, y
+  eso no hace nada después de un `git pull` a mano: debería recomendar
+  `ACTUALIZAR_PAGINA.cmd`.
+- `ACTUALIZAR_PAGINA.cmd` puede decir «LISTO» sin haber reiniciado si el motor
+  corre con otra cuenta de Windows: se confirma con `proceso_arrancado_en`.
+- En la alerta del concepto CL0101 aparece el código **425458**, que no sale en
+  ninguna otra parte de ese concepto. Sin explicar todavía.
+- ~~Cuando la red de la frase «definitiva» actúa, junta los párrafos del
+  argumento en uno solo.~~ Arreglado en la segunda revisión (ver arriba).
+- **Lo que se validó del «papel nuevo» de la Fase 1 (21-09) muy probablemente
+  se vio con el motor viejo** (punto 1). Hay que volver a mirarlo con el motor
+  ya al día.
+
+---
+
 ### Se escribe la ley de la bitácora, y un repaso de lo suelto de la semana (24-09)
 
 **Por qué esta entrada es distinta.** El usuario pidió que quedara como regla
@@ -1873,7 +2039,7 @@ de junio, julio y agosto.
 
 | # | Proyecto | Qué es y qué hace | Cómo trabajamos |
 |---|----------|-------------------|-----------------|
-| 1 | **Motor de Glosas (app web)** | La aplicación de `app/` que redacta con IA las respuestas técnico-jurídicas a las glosas (contrato, tarifas, norma). Corre en el PC del hospital (Docker, `/opt/motor-glosas`, se actualiza sola ~5 min tras cada cambio). | Todo cambio con su prueba de pytest, PR y CI en verde; la producción se actualiza sola. |
+| 1 | **Motor de Glosas (app web)** | La aplicación de `app/` que redacta con IA las respuestas técnico-jurídicas a las glosas (contrato, tarifas, norma). Corre en el PC de cartera con Python directo (`C:\motor-glosas\repo`, sin Docker desde agosto), publicado con el túnel de Cloudflare. Se actualiza con `tools\autodeploy_motor_local.cmd` (cada 5 min, o a mano con `YA`); un `git pull` a mano NO reinicia el motor (24-09). | Todo cambio con su prueba de pytest, PR y gate local en VERDE (`tools\VERIFICAR.cmd`); el CI de GitHub está sin minutos desde el 15-09. |
 | 2 | **Pre-auditoría SINAC** | Módulo del motor (página `/preauditoria`): radicación del paquete ADRES, devoluciones con oficio PDF y consecutivo, observaciones, informes de gestión. | Igual que el motor: es parte de la app. Los arreglos salen de lo que los 4 auditores ven en pantalla. |
 | 3 | **Proyecto ADRES / FURIPS** | Reclamaciones ADRES (victimas/eventos): validador FURIPS (Circular 022/2023), generador FUR, armado de carpetas de radicación (ej. paquete 31068), objeciones del ADRES en DGH, respuestas de glosa, registro de la respuesta del trámite en DGH y descuento de valores aceptados en FURIPS2. | Los archivos viven en `Z:\...\00.00PROYECTO ADRES`; Claude no ve ese disco: usted sube los archivos al chat o Claude entrega comandos/bots listos. |
 | 4 | **COOSALUD** | Organizar el ZIP del portal en lotes → consolidar → OBJECIONES para DGH → responder en el portal VCO (vco.ctamedicas.com). | SIEMPRE piloto de 1 factura antes del masivo. Guía: `docs/CONTEXTO_COOSALUD.md`. |
@@ -1952,6 +2118,19 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 24-09-2026 (tarde) — El motor del hospital corría código viejo; se destrabó el autodespliegue
+
+Detalle arriba, en «Los arreglos no le llegaban al motor del hospital». En
+corto: el motor del PC no se había reiniciado y seguía con código de antes del
+22-09; el autodespliegue no bajaba nada porque GitHub (sin minutos) marca todo
+en rojo. Se reinició el motor, el autodespliegue ya no cree en un rojo que
+nadie corrió, se corrigió la red de comillas del #809 (cuya explicación era
+falsa), una red que se podía llevar la petición de levantamiento, y la tarjeta
+del lote ahora dice qué concepto faltó y por qué. Dos revisiones adversariales
+cazaron más defectos —varios metidos por los propios arreglos del día—, todos
+corregidos antes de llegar al hospital: la petición de levantamiento ya no la
+recorta ninguna red y los párrafos del argumento ya no se juntan.
 
 ### 24-09-2026 — Frente 12: 14 documentos nuevos, y una alerta que solo aparece si se leen dos oraciones separadas por tres páginas
 
@@ -18723,6 +18902,57 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ## 3) PENDIENTE
 
+### Motor del hospital y AU0602 (24-09, tarde — ver la entrada de arriba)
+
+- **LO PRIMERO — la portada del PDF consolidado** (`/glosas/lote/consolidado.pdf`,
+  `app/api/routers/glosas.py`): los «conceptos que este documento no responde»
+  deben salir de los conceptos de la factura (`ConceptoGlosaRecord`), no de
+  todas las filas de la factura. Hoy mete la glosa padre y los dictámenes de
+  corridas anteriores, y el «Valor SIN responder» sale inflado. La fila del
+  dictamen no guarda de qué concepto es: el arreglo de fondo es guardar ese
+  dato (un campo, no una red).
+- **La regla del byte, arreglo permanente:** que el autodespliegue no pueda
+  reescribirse a sí mismo mientras corre (meter el bloque del reset entre
+  paréntesis, o correr una copia desde la carpeta temporal). Hay que
+  probarlo en Windows antes: aquí no hay cmd.exe. Lo mismo aplica a
+  `servidor_motor_local.cmd`, que corre sin parar como vigilante.
+- Cuando la frase «definitiva» va en la misma oración que la petición, la
+  oración se deja entera: en el registro sale `[FRASE-DEFINITIVA] … Revísela a
+  mano`. Falta que la pantalla también lo avise.
+- **Confirmar que AU0602 de la HUS0000538275, analizado con el motor ya
+  reiniciado, sale SIN la comilla `«`.** Es la última prueba de que la causa
+  era el motor viejo en memoria.
+- **Mirar `C:\motor-glosas\repo\data\autodeploy.log`** (las últimas líneas que
+  empiezan con `[`): si dice «EN ROJO: NO se aplica», el PC tiene llave de
+  GitHub y el arreglo de hoy (`NOCORRIO`) es lo que lo destraba; si dice «no
+  se pudo preguntar … se aplica igual», no tiene llave.
+- **Por qué AU0602 se cayó en el lote.** El motivo quedó en
+  `data\servidor.log`, entre «Glosa guardada ID=4630» y «ID=4631». Desde hoy
+  la tarjeta del lote lo muestra en pantalla.
+- **Volver a mirar el «papel nuevo» de la Fase 1** con el motor al día: lo que
+  se validó antes probablemente salió del motor viejo.
+- **Renovar la clave del túnel de Cloudflare** y revisar que haya un solo
+  conector (quedó visible en el chat el 24-09).
+- `estado_motor.ps1`: que recomiende `ACTUALIZAR_PAGINA.cmd` y no
+  `autodeploy … YA` cuando ve código viejo.
+- `ACTUALIZAR_PAGINA.cmd`: que confirme el reinicio con `proceso_arrancado_en`
+  antes de decir «LISTO».
+- El código **425458** en la alerta del concepto CL0101 de la 538275.
+- Palabras sueltas («…DE LO FACTURADO, TODA.») cuando una red quita una
+  cláusula pegada a la petición. Se ve al leer; el arreglo de fondo es la
+  Fase 1.
+- **La regla del byte, otra razón para el arreglo permanente** (lo vio la
+  segunda revisión): si dos PR agregan cada uno un renglón arriba del reset y
+  los dos compensan quitando el MISMO renglón de relleno, git los junta sin
+  conflicto y la regla queda rota sin que ninguna prueba lo vea (cada PR, solo,
+  pasó el gate). Hasta el arreglo permanente: correr el gate también sobre la
+  rama ya fusionada.
+- **Pruebas de pantalla en un Windows con node:** unos 30 archivos de prueba
+  leen la salida de node sin decir que es UTF-8. Las que comparan texto con
+  tildes o rayas saldrían en ROJO en el PC sin que haya defecto. Se arregló en
+  las del lote; las demás no se han revisado una por una. Arreglo de una vez:
+  que `tools\VERIFICAR.cmd` ponga `PYTHONUTF8=1` (hay que probarlo en Windows).
+
 ### De la semana del 23-24-09 (chat aparte, ver detalle arriba en la entrada 24-09)
 
 - **SALUD TOTAL — corregir en el CÓDIGO del motor** (no solo a mano) que un
@@ -20275,6 +20505,12 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Lo primero, 24-09 tarde:** confirmar AU0602 sin la comilla con el motor ya
+reiniciado, y desde ahora **actualizar siempre con
+`tools\autodeploy_motor_local.cmd YA`, nunca con `git pull`**. Mientras GitHub
+no tenga minutos, el autodespliegue aplica solo lo que GitHub no alcanzó a
+correr (`NOCORRIO`), y el gate de verdad es el local.
 
 **Lo más urgente de la semana del 23-24-09:** el SER correcto de HUS555303
 (sin eso esa radicación a ADRES sigue trabada) y correr `DIAGNOSTICO_FECHA.bat`

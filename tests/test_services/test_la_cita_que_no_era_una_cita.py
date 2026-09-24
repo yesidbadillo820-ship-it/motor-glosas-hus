@@ -196,39 +196,87 @@ class TestElRecorteNoParteElEscrito:
         assert "ÚLTIMO." in r
 
 
-class TestLaComillaQueNingunaRedVioNunca:
-    """24-09-2026, mismo concepto AU0602 de la 538275, otra vuelta.
+_CRUDO_AU0602 = (
+    "EN VIRTUD DE LA DEFINICIÓN TAXATIVA, «DISPOSITIVOS MÉDICOS NO CORRESPONDEN A "
+    "LOS AUTORIZADOS», Y DE ACUERDO CON LAS REGLAS GENERALES DEL SISTEMA GENERAL DE "
+    "SEGURIDAD SOCIAL EN SALUD, « EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA Y "
+    "DE LA RESOLUCIÓN 2284/2023, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+)
+_GLOSA_AU0602 = (
+    "AU0602 - Los dispositivos médicos que vienen relacionados o justificados en los "
+    "soportes de la factura de venta en salud no corresponden a los autorizados, sin "
+    "la debida justificación"
+)
 
-    El escrito traía DOS citas. `_descomillar_citas_falsas` resolvió bien la
-    primera —el verificador SÍ la marcó CITA_LITERAL_FALSA—, pero la segunda
-    («EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA…») nunca apareció en
-    los `issues`: ninguna red la tocó, y salió con la comilla de apertura
-    puesta por la IA y la de cierre perdida en algún punto del camino.
 
-    Perseguir cuál de las 207 redes se comió esa comilla no tiene fin. Lo
-    que sí se puede afirmar es el resultado: al final del escrito, si «/»
-    no cuadran, se quitan las dos — es un dato de estructura (un conteo),
-    no una interpretación de contenido, así que no es la red 208.
+class TestLaComillaDelAU0602:
+    """24-09-2026, concepto AU0602 de la 538275, otra vuelta — y lo que de verdad pasó.
+
+    El escrito salió con «SALUD, « EN APLICACIÓN DEL PRINCIPIO PACTA SUNT
+    SERVANDA…»: una comilla que abre y nunca cierra. La primera explicación
+    (PR #809) fue que la red de citas del 22-09 no la había visto. Era falsa:
+    esa red SÍ la quita —la prueba de abajo lo demuestra con el texto crudo
+    reconstruido—. El motor del PC de cartera seguía corriendo código de antes
+    del 22-09 porque nadie lo había reiniciado después de bajarlo.
     """
 
-    def test_la_comilla_que_ninguna_red_marco_se_quita_igual(self):
-        texto = (
-            "EN VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS "
-            "MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS, Y DE ACUERDO CON LAS REGLAS "
-            "GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD, «EN "
-            "APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA Y DE LA RESOLUCIÓN "
-            "2284/2023, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
-        )
-        # `_descomillar_citas_falsas` con issues=[] no toca nada — así llegó
-        # este texto a producción: la segunda cita no estaba en los `issues`.
-        assert _descomillar_citas_falsas(texto, []) == texto, (
-            "si esto ya no reproduce el defecto, cambió el comportamiento de "
-            "la red de citas y hay que revisar el caso de nuevo"
-        )
-        r = _quitar_comillas_sin_cerrar(texto)
-        assert r.count("«") == r.count("»") == 0, f"quedó una comilla sin pareja: {r}"
-        assert "PACTA SUNT SERVANDA" in r, "se perdió el argumento, no solo el signo"
+    def test_la_red_del_22_09_ya_la_quitaba(self):
+        issues = [
+            {
+                "tipo": "CITA_LITERAL_FALSA",
+                "cita": "«DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS»",
+            }
+        ]
+        r = _descomillar_citas_falsas(_CRUDO_AU0602, issues, texto_glosa=_GLOSA_AU0602)
+        assert "«" not in r and "»" not in r, r
+        assert "PACTA SUNT SERVANDA" in r
         assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in r
+
+
+class TestLaComillaSinPareja:
+    """La red de seguridad del final: empareja signos, como paréntesis.
+
+    La primera versión (24-09) contaba « y » en todo el documento y quitaba
+    todas si no cuadraban. Dos huecos, probados ese mismo día: una » suelta en
+    otro bloque cuadraba la cuenta, y corría antes de redes que todavía borran
+    texto. Ahora empareja dentro de cada bloque y corre al final de todo.
+    """
+
+    ORACION = (
+        "SALUD, « EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA Y DE LA "
+        "RESOLUCIÓN 2284/2023, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+
+    def test_la_comilla_que_abre_y_no_cierra_se_quita(self):
+        r = _quitar_comillas_sin_cerrar(self.ORACION)
+        assert "«" not in r
+        assert "SALUD, EN APLICACIÓN" in r, f"quedó el hueco del signo: {r!r}"
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in r
+
+    def test_una_raya_suelta_en_otro_bloque_no_la_salva(self):
+        """Con el conteo global esto daba 1 y 1, y no se tocaba nada."""
+        texto = f"<p>{self.ORACION}</p><p>NOTA DEL PIE» FIN.</p>"
+        r = _quitar_comillas_sin_cerrar(texto)
+        assert "«" not in r and "»" not in r, r
+        assert r.count("<p>") == r.count("</p>") == 2
+
+    def test_la_cita_bien_cerrada_de_otro_bloque_se_conserva(self):
+        buena = "<p>EL ART. 1 DISPONE: «LA SALUD ES UN DERECHO FUNDAMENTAL».</p>"
+        r = _quitar_comillas_sin_cerrar(buena + f"<p>{self.ORACION}</p>")
+        assert r.startswith(buena), r
+        assert r.count("«") == r.count("»") == 1
+
+    def test_la_raya_de_cierre_sin_apertura_se_quita(self):
+        r = _quitar_comillas_sin_cerrar("SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.» FIN.")
+        assert r == "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA. FIN."
+
+    def test_las_citas_anidadas_se_conservan(self):
+        texto = "EL CONTRATO DICE: «EL PAGADOR RECONOCERÁ «LO FACTURADO» EN 30 DÍAS»."
+        assert _quitar_comillas_sin_cerrar(texto) == texto
+
+    def test_no_empareja_de_un_bloque_a_otro(self):
+        r = _quitar_comillas_sin_cerrar("<p>«ABRE AQUÍ</p><p>Y CIERRA ALLÁ»</p>")
+        assert r == "<p>ABRE AQUÍ</p><p>Y CIERRA ALLÁ</p>"
 
     def test_una_cita_balanceada_no_se_toca(self):
         texto = "EL CONTRATO ESTABLECE: «LO PACTADO ES LEY PARA LAS PARTES». FIN."
@@ -237,3 +285,30 @@ class TestLaComillaQueNingunaRedVioNunca:
     def test_texto_sin_comillas_no_se_toca(self):
         texto = "ESE HUS NO ACEPTA LA GLOSA POR LO EXPUESTO."
         assert _quitar_comillas_sin_cerrar(texto) == texto
+
+
+class TestCorreAlFinalDeTodo:
+    """Si corre antes que otra red que borra texto, esa red puede dejarle una
+    comilla huérfana cuando ya nadie revisa. Se comprueba en el código: después
+    de esta llamada, nada vuelve a modificar el dictamen antes de entregarlo."""
+
+    def test_nada_toca_el_dictamen_despues(self):
+        import re
+        from pathlib import Path
+
+        fuente = (
+            Path(__file__).resolve().parents[2] / "app" / "services" / "glosa_service.py"
+        ).read_text(encoding="utf-8")
+        assert fuente.count("_quitar_comillas_sin_cerrar(dictamen)") == 1, (
+            "la red se llama en un solo lugar: al final"
+        )
+        ini = fuente.index("_quitar_comillas_sin_cerrar(dictamen)")
+        fin = fuente.index("resultado = GlosaResult(", ini)
+        despues = [
+            linea.strip()
+            for linea in fuente[ini:fin].splitlines()
+            if re.match(r"\s*dictamen\s*(\+?=)", linea)
+        ]
+        assert despues == ["dictamen = _dictamen_comillas_ok"], (
+            f"algo modifica el dictamen después de la red de comillas: {despues}"
+        )
