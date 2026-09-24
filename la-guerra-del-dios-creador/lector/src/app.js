@@ -29,7 +29,7 @@
     e.append(k.nodeType ? k : document.createTextNode(String(k)));
   }
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+  const md = s => esc(s).replace(/&quot;([^&]+?)&quot;/g, '«$1»').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
   const plain = s => String(s || '').replace(/\*+/g, '').trim();
   function unwrap(s) { // quita el *…* que envuelve una cartela entera
     const t = String(s || '').trim();
@@ -60,7 +60,7 @@
   const icon = (k) => el('span', { html: ICON[k], 'aria-hidden': 'true', style: { display: 'inline-grid' } });
 
   // ================================================================ canon
-  const ARC_COLORS = [['#8a6a24', '#e0b25a'], ['#a3242a', '#e8636a'], ['#2f7a68', '#4fcfb0'], ['#556270', '#9fb4c4'], ['#43458a', '#9ea3ff'], ['#8a3a91', '#e08de8'], ['#a4501c', '#ef9a53'], ['#8a6d1f', '#dcb555'], ['#1f6b6b', '#57e0d6'], ['#2f6690', '#7fc4f0'], ['#4a2f6e', '#b58cf2'], ['#7a1a1a', '#ff5c5c']];
+  const ARC_COLORS = [['#765a1c', '#e0b25a'], ['#a3242a', '#e8636a'], ['#246656', '#4fcfb0'], ['#556270', '#9fb4c4'], ['#43458a', '#9ea3ff'], ['#8a3a91', '#e08de8'], ['#a4501c', '#ef9a53'], ['#745b18', '#dcb555'], ['#1f6b6b', '#57e0d6'], ['#2f6690', '#7fc4f0'], ['#4a2f6e', '#b58cf2'], ['#7a1a1a', '#ff5c5c']];
 
   const HUMANOS = ['alejandro_magno', 'juana_de_arco', 'miyamoto_musashi', 'boudica', 'anibal_barca', 'gengis_kan', 'espartaco', 'leonidas_i', 'artemisia_i', 'shaka_zulu', 'ricardo_i', 'khalid_ibn_al_walid', 'yi_sunsin', 'vlad_iii', 'nakano_takeko', 'subotai', 'sargon_de_acad', 'catalina_de_erauso', 'simo_hayha', 'pachacutec'];
   const SECUNDARIOS = ['archivista_nerea', 'tobias', 'yuko_nakano'];
@@ -219,7 +219,15 @@
     r.style.setProperty('--fs', S.fs);
     setArc(curArc);
   }
-  mqDark.addEventListener && mqDark.addEventListener('change', () => applySettings());
+  function themeChanged() {
+    // los lienzos y colores calculados con el tema anterior se rehacen conservando la posición
+    const y = window.scrollY, sheetOpen = !!sheetEl;
+    if (sheetOpen) { sheetEl.remove(); sheetEl = null; }
+    route(true);
+    requestAnimationFrame(() => window.scrollTo(0, y));
+    if (sheetOpen) openSettings();
+  }
+  mqDark.addEventListener && mqDark.addEventListener('change', () => { if (S.theme === 'auto') { applySettings(); themeChanged(); } });
 
   // ================================================================ pintura diferida
   const DPR = () => Math.min(window.devicePixelRatio || 1, 2);
@@ -294,7 +302,7 @@
   }
 
   function keysEl(count, big) {
-    const k = el('span', { class: 'keys' + (big ? ' lg' : ''), title: count + ' de 10 Llaves rotas', 'aria-label': count + ' de 10 Llaves rotas' });
+    const k = el('span', { class: 'keys' + (big ? ' lg' : ''), role: 'img', title: count + ' de 10 Llaves rotas', 'aria-label': count + ' de 10 Llaves rotas' });
     for (let i = 0; i < 10; i++) k.append(el('i', { class: 'key' + (i < count ? ' broken' : '') }));
     return k;
   }
@@ -375,18 +383,14 @@
         el('a', { class: 'tile', href: '#/mapa' }, el('span', { class: 'eyebrow' }, '20 frentes · 10 Llaves'), el('b', {}, 'Mapa de Pangea Nova'), el('p', {}, 'Del Exterior a la Cúspide. El mapa cambia cuando se rompen las Llaves.'))),
       el('p', { class: 'foot' }, 'La Guerra del Dios Creador · edición coleccionista'));
     const hdr = header({});
-    hdr.style.background = 'transparent'; hdr.style.borderColor = 'transparent';
-    hdr.style.color = '#efe9dc';
-    listen(window, 'scroll', () => {
-      const solid = window.scrollY > window.innerHeight * 0.7;
-      hdr.style.background = solid ? '' : 'transparent'; hdr.style.borderColor = solid ? '' : 'transparent'; hdr.style.color = solid ? '' : '#efe9dc';
-    }, { passive: true });
+    hdr.classList.add('on-cover');
+    listen(window, 'scroll', () => { hdr.classList.toggle('on-cover', window.scrollY <= window.innerHeight * 0.7); }, { passive: true });
     app().append(el('div', { class: 'view home' }, hdr, cover, sec));
     requestAnimationFrame(paintCover);
     let rw = window.innerWidth;
     listen(window, 'resize', debounce(() => { if (Math.abs(window.innerWidth - rw) > 40) { rw = window.innerWidth; paintCover(); } }, 250));
   }
-  function debounce(fn, ms) { let t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
+  function debounce(fn, ms) { let t; onDispose(() => clearTimeout(t)); return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
 
   // ================================================================ índice
   function chapterThumbMeta(f) {
@@ -412,7 +416,8 @@
         const f = BYNUM.get(c.num), read = READ.has(c.num);
         const th = el('div', { class: 'th' });
         const tk = TITLE_ART[c.num];
-        if (tk && artSrc(tk)) th.append(el('img', { src: artSrc(tk), alt: '', loading: 'lazy', style: { objectPosition: '50% 20%' } }));
+        const firstUse = tk && Object.keys(TITLE_ART).map(Number).sort((x, y) => x - y).find(k => TITLE_ART[k] === tk) === c.num;
+        if (tk && firstUse && artSrc(tk)) th.append(el('img', { src: artSrc(tk), alt: '', loading: 'lazy', style: { objectPosition: '50% 20%' } }));
         else {
           const m = chapterThumbMeta(f);
           th.append(lazyCanvas(el('canvas', { 'aria-hidden': 'true' }), cv => Art.paintPanel(cv, Object.assign({}, m, { shot: m.shot === 'primer_plano' ? 'primer_plano' : 'vertical' }), { seed: 'thumb' + c.num, accent: l, chapter: c.num, focusX: 0.5, dimmed: wsFor(c.num).dimmed })));
@@ -465,9 +470,11 @@
     const f = BYNUM.get(n);
     const ws = wsFor(n);
     setArc(f.ai, brokenBefore(n).length / 10);
+    const keepScroll = startPage === -1;
+    if (keepScroll) startPage = 0;
     const last = store.get('last', null);
-    if (!startPage && last && last.c === n && last.p > 1) startPage = last.p;
-    store.set('last', { c: n, p: startPage || 1 });
+    if (!startPage && !keepScroll && last && last.c === n && last.p > 1) startPage = last.p;
+    if (!keepScroll) store.set('last', { c: n, p: startPage || 1 });
 
     const cast = pageCast(f);
     let curPage = startPage || 1;
@@ -500,12 +507,13 @@
     if (startPage > 1) {
       const target = $('#pg-' + startPage, strip);
       if (target) requestAnimationFrame(() => { window.scrollTo(0, target.getBoundingClientRect().top + window.scrollY - 60); });
-    } else window.scrollTo(0, 0);
+    } else if (!keepScroll) window.scrollTo(0, 0);
 
     // progreso y página actual
     const prog = $('.prog', hdr);
     const marks = () => $$('.pgmark', strip);
     const onScroll = () => {
+      if (!strip.isConnected) return;
       const st = strip.getBoundingClientRect();
       const p = clamp(-st.top / Math.max(1, st.height - window.innerHeight), 0, 1);
       prog.style.width = (p * 100).toFixed(1) + '%';
@@ -521,13 +529,17 @@
 
     // re-maquetar al cruzar el umbral de ancho
     let lay = readerLayout(Math.min(window.innerWidth, 780));
+    let lastW = window.innerWidth;
     listen(window, 'resize', debounce(() => {
+      if (!strip.isConnected || window.innerWidth === lastW) return; // la barra del navegador móvil solo cambia el alto
+      lastW = window.innerWidth;
       const nl = readerLayout(Math.min(window.innerWidth, 780));
       if (nl.wide !== lay.wide || nl.side !== lay.side) {
         lay = nl;
         const mark = marks().filter(m => m.getBoundingClientRect().top < window.innerHeight * 0.45).pop();
         const p = mark ? +mark.dataset.p : 1;
         const ns = buildStrip(f, ws, lay);
+        releaseStrip(strip);
         strip.replaceWith(ns); strip = ns;
         afterMount(strip);
         const t = $('#pg-' + p, strip); if (t) window.scrollTo(0, t.getBoundingClientRect().top + window.scrollY - 60);
@@ -542,7 +554,7 @@
       if (e.key === 'P' && FLAT[i - 1]) location.hash = '#/c/' + FLAT[i - 1].n;
     });
   }
-  function throttle(fn, ms) { let t = 0, pend = null; return function () { const now = performance.now(); if (now - t > ms) { t = now; fn(); } else { clearTimeout(pend); pend = setTimeout(() => { t = performance.now(); fn(); }, ms); } }; }
+  function throttle(fn, ms) { let t = 0, pend = null; onDispose(() => clearTimeout(pend)); return function () { const now = performance.now(); if (now - t > ms) { t = now; fn(); } else { clearTimeout(pend); pend = setTimeout(() => { t = performance.now(); fn(); }, ms); } }; }
 
   let eyeCanvases = [];
   function eyeScroll() {
@@ -551,11 +563,19 @@
       const r = c.getBoundingClientRect(), vh = window.innerHeight;
       if (r.bottom < 0 || r.top > vh) continue;
       const t = clamp(((vh - r.top) / (vh + r.height)) * 1.5 - 0.15, 0, 1);
-      if (Math.abs(t - (+c.dataset.t || -1)) < 0.015) continue;
+      if (Math.abs(t - (+c.dataset.t || -1)) < 0.015 && c.dataset.w === String(Math.round(r.width))) continue;
+      c.dataset.w = String(Math.round(r.width));
       c.dataset.t = t;
-      if (!c.width) { const k = Math.min(DPR(), 1400 / r.width); c.width = Math.round(r.width * k); c.height = Math.round(r.height * k); }
+      const k = Math.min(DPR(), 1400 / r.width), w = Math.round(r.width * k), h = Math.round(r.height * k);
+      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
       Art.paintEye(c, t, { accent: ARC_COLORS[11][0] });
     }
+  }
+
+  // Suelta una tira que ya no se muestra: observadores y memoria de sus lienzos.
+  function releaseStrip(old) {
+    (old._dispose || []).forEach(fn => { try { fn(); } catch (e) { /* nada */ } });
+    for (const c of $$('canvas', old)) { if (paintIO) paintIO.unobserve(c); jobs.delete(c); c.width = c.height = 0; }
   }
 
   function afterMount(strip) {
@@ -566,6 +586,7 @@
       const seen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { e.target.classList.add('seen'); seen.unobserve(e.target); } }, { threshold: 0.2 });
       $$('.pn', strip).forEach(p => seen.observe(p));
       onDispose(() => seen.disconnect());
+      (strip._dispose = strip._dispose || []).push(() => seen.disconnect());
     } else $$('.pn', strip).forEach(p => p.classList.add('seen'));
     eyeCanvases = $$('canvas.eye', strip);
     eyeScroll();
@@ -603,6 +624,7 @@
       const items = pg.panels.map(pn => {
         const id = 'p' + pg.num + '.' + pn.num;
         const meta = metaFor(n, id, pn);
+        if (!meta.focus) meta.focus = meta.characters.find(t => Art.LOOK[t] || HERM.has(t)) || '';
         const txt = pn.blocks.filter(b => b.type !== 'desc').reduce((s, b) => s + plain(b.text).length, 0);
         return { pg, pn, id, meta, txt };
       });
@@ -617,7 +639,9 @@
       }
       strip.append(sec);
     }
-    strip.append(endCard(f));
+    const ecEl = endCard(f);
+    strip.append(ecEl);
+    strip._dispose = [() => ecEl._io && ecEl._io.disconnect()];
     return strip;
   }
 
@@ -718,7 +742,7 @@
     const side = mode === 'solo' && shot === 'vertical' && ctx.lay.side && L.box.children.length > 0;
     if (mode === 'pair') ratio = 1.0;
     else if (shot === 'splash') { ratio = 1.3; cls.push('bleed'); }
-    else if (shot === 'ancho') ratio = 0.5;
+    else if (shot === 'ancho') ratio = !ctx.lay.wide && (L.box.children.length || meta.sfx) ? 0.64 : 0.5;
     else if (shot === 'vertical') { ratio = side ? 1.55 : 1.3; if (!side) cls.push('w-72', 'al-c'); else { cls.push('side'); if (k % 2) cls.push('flip'); } }
     else if (shot === 'primer_plano') { ratio = 0.84; cls.push(ctx.lay.side ? 'w-72' : 'w-80', focusX < 0.5 ? 'al-l' : 'al-r'); }
     else if (shot === 'detalle') { ratio = 0.72; cls.push('w-62', 'al-c'); }
@@ -765,9 +789,11 @@
 
   // Ajuste de rotulación: solapa los globos sobre la viñeta, apunta colas, escala onomatopeyas.
   function fitAll(strip) {
+    const CAPS = { splash: 0.28, ancho: 0.3, vertical: 0.18, normal: 0.24, primer_plano: 0.22, detalle: 0.3 };
     const overlapFor = (fig, lh, ah) => {
-      const cap = fig.classList.contains('shot-primer_plano') ? 0.24 : fig.classList.contains('shot-splash') ? 0.3 : 0.36;
-      return lh ? Math.min(ah * cap, Math.max(0, lh - 16)) : 0;
+      if ($('.hermano', fig)) return 0; // la prosa de los Hermanos no tiene fondo: nunca bajo el arte
+      const shot = (fig.className.match(/shot-(\w+)/) || [])[1];
+      return lh ? Math.min(ah * (CAPS[shot] || 0.24), Math.max(0, lh - 16)) : 0;
     };
     // en parejas, los dos artes arrancan a la misma altura
     const pairOv = new Map();
@@ -796,12 +822,13 @@
           const br = bl.getBoundingClientRect();
           // una cola que caería sobre otro globo se omite: apunta solo la fila de abajo
           const blocked = rects.some((o, j) => j !== i && o.top >= br.bottom - 4 && o.top < br.bottom + 40 && o.left < br.right - 20 && o.right > br.left + 20);
-          if (lt.dataset.vis !== '1' && !bl.classList.contains('thought')) { bl.classList.add('notail'); return; }
+          if (lt.dataset.vis !== '1') { bl.classList.add('notail'); return; }
           bl.classList.toggle('notail', blocked);
           if (blocked) return;
           const tok = lt.dataset.tok;
           const target = ar.left + ar.width * (tok && tok !== fig.dataset.focus ? 1 - fx : fx);
-          const tx = clamp(target - br.left, 30, br.width - 30);
+          const pad = bl.classList.contains('oval') ? br.width * 0.32 : 30;
+          const tx = clamp(target - br.left, pad, br.width - pad);
           bl.style.setProperty('--tx', tx + 'px');
           bl.style.setProperty('--sk', (target < br.left + tx - 4 ? -22 : target > br.left + tx + 4 ? 22 : 0) + 'deg');
           bl.style.setProperty('--td', (target < br.left + br.width / 2 ? -12 : 12) + 'px');
@@ -810,11 +837,12 @@
       const sfx = $('.sfx', A);
       if (sfx) {
         const w = A.offsetWidth, ah = A.offsetHeight, len = Math.max(3, sfx.textContent.length);
-        const sz = clamp(Math.min(w * 0.16, (w * 0.56) / (len * 0.74)), 15, 104);
+        // cabe en el lado libre de la figura y va en la franja alta, bajo los globos y sobre las cabezas
+        const free = Math.max(0.3, (fx >= 0.5 ? fx : 1 - fx) - 0.08);
+        const sz = clamp(Math.min(w * 0.14, (w * 0.5) / (len * 0.74), (w * free) / (len * 0.74)), 15, 96);
         sfx.style.setProperty('--sz', sz.toFixed(0) + 'px');
-        // la onomatopeya nunca queda bajo los globos que se solapan con el arte
-        const topPx = (+sfx.dataset.top || 40) / 100 * ah;
-        sfx.style.top = Math.min(Math.max(topPx, ov + sz * 0.35), Math.max(ov, ah - sz * 1.2)).toFixed(0) + 'px';
+        const jitter = ((+sfx.dataset.top || 40) - 30) / 30 * ah * 0.08;
+        sfx.style.top = Math.min(ov + sz * 0.3 + jitter, Math.max(ov, ah - sz * 1.2)).toFixed(0) + 'px';
       }
     }
   }
@@ -863,7 +891,7 @@
     if (il && artSrc(il.portrait)) pic = el('img', { src: artSrc(il.portrait), alt: '' });
     else pic = lazyCanvas(el('canvas', { 'aria-hidden': 'true' }), cv => Art.paintPortrait(cv, t, { accent: ARC_COLORS[BYNUM.get(n).ai][1], dim: true }));
     return el('div', { class: 'fcard' }, pic, el('div', {},
-      el('span', { class: 'tag' }, (GODS.has(t) ? 'General Divino' : 'Comandante humano') + ' · cae en el capítulo ' + n),
+      el('span', { class: 'tag' }, (GODS.has(t) ? 'General Divino' : 'Comandante humano') + ' · cap. ' + n),
       el('b', {}, NAMES[t]),
       c.epitafio ? el('p', { class: 'ep' }, c.epitafio) : null));
   }
@@ -885,9 +913,10 @@
     } else if (FALLEN[n] && FALLEN[n].some(t => GODS.has(t))) {
       ec.append(el('div', { class: 'llave' }, el('div', { class: 'k' }, 'Ninguna Llave se rompe'), el('p', {}, 'Un General Divino ha caído y el sello sigue intacto. No todas las muertes abren la prisión.')));
     }
-    if (f.c.closingText) ec.append(el('div', { class: 'closing', html: md(f.c.closingText) }));
+    const closing = String(f.c.closingText || '').replace(/\s*Contin[uú]a en[^*]*/i, '').replace(/Arco (\d+)/g, (m, d) => 'Arco ' + (ROMAN[d - 1] || d)).replace(/^\*\s*\*$/, '').trim();
+    if (plain(closing)) ec.append(el('div', { class: 'closing', html: md(closing.endsWith('*') || !closing.startsWith('*') ? closing : closing + '*') }));
     const nav = el('div', { class: 'nav' });
-    if (next) nav.append(el('a', { class: 'btn primary', href: '#/c/' + next.n }, 'Capítulo ' + next.n + ': ' + chTitle(next.n), icon('next')));
+    if (next) nav.append(el('a', { class: 'btn primary next', href: '#/c/' + next.n }, el('span', {}, el('small', {}, 'Siguiente · Cap. ' + next.n), el('b', {}, chTitle(next.n))), icon('next')));
     nav.append(el('a', { class: 'btn', href: '#/indice' }, 'Índice'), el('a', { class: 'btn', href: '#/codice' }, 'Códice'), el('a', { class: 'btn', href: '#/mapa' }, 'Mapa'));
     ec.append(nav);
     // al llegar al final: capítulo leído y la Llave se rompe en pantalla
@@ -902,6 +931,7 @@
       }, { threshold: 0.35 });
       io.observe(ec); if (kbox) io.observe(kbox);
       onDispose(() => io.disconnect());
+      ec._io = io;
     } else { READ.add(n); saveRead(); if (kbox) kbox.classList.add('go'); }
     return ec;
   }
@@ -979,12 +1009,14 @@
     const panel = el('div', { class: 'panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': label || 'Detalle', tabindex: '-1' }, x, content);
     sheetEl = el('div', { class: 'sheet', onclick: e => { if (e.target === sheetEl) closeSheet(); } }, panel);
     document.body.append(sheetEl);
+    app().inert = true;
     requestAnimationFrame(() => { sheetEl && sheetEl.classList.add('on'); panel.focus(); });
     for (const c of $$('canvas', panel)) if (jobs.has(c)) schedule(c);
   }
   function closeSheet() {
     if (!sheetEl) return;
     const s = sheetEl; sheetEl = null;
+    app().inert = false;
     s.classList.remove('on');
     setTimeout(() => s.remove(), 250);
     if (sheetPrevFocus && sheetPrevFocus.focus) try { sheetPrevFocus.focus(); } catch (e) { /* nada */ }
@@ -992,9 +1024,10 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 
   function openSettings() {
+    const LABELS = { theme: 'Tema', dir: 'Acotaciones', names: 'Nombres en los globos', motion: 'Animaciones', fs: 'Tamaño del texto' };
     const seg = (key, opts) => {
-      const s = el('div', { class: 'seg', role: 'group' });
-      for (const [v, label] of opts) s.append(el('button', { 'aria-pressed': String(S[key] === v), onclick: () => { S[key] = v; store.set('settings', S); applySettings(); $$('button', s).forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === v))); if (key === 'fs' || key === 'dir' || key === 'names') { const st = $('#strip'); if (st) { fitAll(st); } } if (key === 'theme') { repaintVisible(); } } }, label));
+      const s = el('div', { class: 'seg', role: 'group', 'aria-label': LABELS[key] });
+      for (const [v, label] of opts) s.append(el('button', { 'aria-pressed': String(S[key] === v), onclick: () => { S[key] = v; store.set('settings', S); applySettings(); $$('button', s).forEach((b, i) => b.setAttribute('aria-pressed', String(opts[i][0] === v))); if (key === 'fs' || key === 'dir' || key === 'names') { const st = $('#strip'); if (st) { fitAll(st); } } if (key === 'theme') themeChanged(); } }, label));
       return s;
     };
     const body = el('div', { class: 'set' },
@@ -1067,7 +1100,8 @@
     const w = el('div', { class: 'wrap' }, el('div', { class: 'eyebrow' }, 'Atlas'), el('h1', {}, 'Pangea Nova'), el('p', { class: 'lede' }, 'El Exterior de los humanos, el Velo del Edén y la Cúspide suspendida de los dioses. Cada Llave que lees romperse cambia este mapa.'), box, legend, info, el('h2', { style: { font: '800 26px/1.2 var(--serif)', margin: '44px 0 0' } }, 'Las diez Llaves'), kl);
     app().append(el('div', { class: 'view page-view' }, header({ back: '#/', title: 'Mapa', sub: 'Pangea Nova' }), w));
     requestAnimationFrame(paint);
-    listen(window, 'resize', debounce(paint, 200));
+    let mw = window.innerWidth;
+    listen(window, 'resize', debounce(() => { if (window.innerWidth !== mw) { mw = window.innerWidth; paint(); } }, 200));
   }
 
   function paintMap(cv, R) {
@@ -1113,10 +1147,13 @@
     for (const rg of REGIONS) {
       const a = rg.a * Math.PI / 180, rr = S0 * (rg.inner ? 0.14 : 0.245);
       g.font = `italic 800 ${Math.max(10, W / 58)}px 'Shippori Mincho B1', serif`;
-      g.fillStyle = dark ? 'rgba(233,227,213,.72)' : 'rgba(26,24,21,.7)';
+      g.fillStyle = dark ? '#d8d1c3' : '#1f1d19';
+      g.strokeStyle = dark ? '#211e1b' : '#dcd5c5'; g.lineWidth = Math.max(3, W / 160); g.lineJoin = 'round';
       const words = rg.name.split(' '), half = Math.ceil(words.length / 2);
-      g.fillText(words.slice(0, half).join(' '), cx + Math.cos(a) * rr, cy + Math.sin(a) * rr - W / 90);
-      g.fillText(words.slice(half).join(' '), cx + Math.cos(a) * rr, cy + Math.sin(a) * rr + W / 90);
+      for (const [txt, dy] of [[words.slice(0, half).join(' '), -W / 90], [words.slice(half).join(' '), W / 90]]) {
+        g.strokeText(txt, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr + dy);
+        g.fillText(txt, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr + dy);
+      }
     }
     // el Velo del Edén
     for (let k = 0; k < 3; k++) { g.strokeStyle = hexA(dark ? '#7fe0d0' : '#2f7a68', 0.5 - k * 0.14); g.lineWidth = W / 300 * (1 + k * 1.5); g.setLineDash([W / 120, W / 160]); g.lineDashOffset = k * 7; g.beginPath(); g.arc(cx, cy, S0 * 0.385, 0, Math.PI * 2); g.stroke(); }
@@ -1155,18 +1192,18 @@
   }
 
   // ================================================================ rutas
-  function route() {
+  function route(keep) {
     reset();
     const parts = location.hash.replace(/^#\/?/, '').split('/');
-    const top = () => window.scrollTo(0, 0);
-    if (parts[0] === 'c' && BYNUM.has(+parts[1])) return viewReader(+parts[1], +parts[2] || 0);
+    const top = () => { if (keep !== true) window.scrollTo(0, 0); };
+    if (parts[0] === 'c' && BYNUM.has(+parts[1])) return viewReader(+parts[1], keep === true ? -1 : (+parts[2] || 0));
     top();
     if (parts[0] === 'indice') return viewIndex();
     if (parts[0] === 'codice') return viewCodex();
     if (parts[0] === 'mapa') return viewMap();
     return viewHome();
   }
-  window.addEventListener('hashchange', route);
+  window.addEventListener('hashchange', () => route());
   applySettings();
   route();
 })();

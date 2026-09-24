@@ -353,4 +353,4 @@ solos. Y en algún lugar de ese mapa, sin que nadie en Fortaleza Cero lo
 sepa todavía, existen diez llaves que ningún humano ha visto jamás.*
 
 **TEXTO FINAL DE CAPÍTULO:** *Fin del Arco 2 — Primera Sangre. Continúa
-en el Arco 3, Capítulo 7: "El Espacio Fragmentado".*
+en el Arco 3, Capítulo 7: "La Ruta que No Existía".*

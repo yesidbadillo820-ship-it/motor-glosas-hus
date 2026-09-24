@@ -333,4 +333,4 @@ guerra: Zeus, en el Olimpo Suspendido, esperando la última batalla que él
 mismo prometió desde el Capítulo 4.*
 
 **TEXTO FINAL DE CAPÍTULO:** *Fin del Arco 11 — El Velo Roto. Continúa en
-el Arco 12, Capítulo 18: "El Instante Cero".*
+el Arco 12, Capítulo 18: "El Asalto al Olimpo".*

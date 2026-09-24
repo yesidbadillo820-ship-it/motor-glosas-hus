@@ -1297,11 +1297,14 @@
     for (let i = 0; i < 6; i++) crackLines(g, r.range(W * 0.2, W * 0.8), r.range(ty, H), W * 0.12, r.range(0, TAU), r, 1, P.ink, 0);
     g.restore();
     for (let i = 0; i < 3; i++) flame(g, r.range(W * 0.05, W * 0.95), r.range(H * 0.12, H * 0.3), H * 0.02, P, E.accentOn);
-    for (const side of [-1, 1]) {
-      const x = side < 0 ? W * 0.06 : W * 0.94;
-      g.fillStyle = '#050505'; g.beginPath(); g.ellipse(x, H * 0.62, W * 0.12, H * 0.2, 0, 0, TAU); g.fill();
-      g.beginPath(); g.arc(x, H * 0.36, W * 0.07, 0, TAU); g.fill();
+    // marcas de territorios sobre la losa: el mapa de piedra
+    g.strokeStyle = hexA(P.ink, 0.75); g.lineWidth = Math.max(1.2, W / 300);
+    for (let i = 0; i < 10; i++) {
+      const mx = lerp(W * 0.26, W * 0.74, r()), my = lerp(ty + (H - ty) * 0.15, H * 0.9, r()), k = W * 0.012;
+      g.beginPath(); g.moveTo(mx - k, my - k); g.lineTo(mx + k, my + k); g.moveTo(mx + k, my - k); g.lineTo(mx - k, my + k); g.stroke();
     }
+    // consejeros en el borde del encuadre, de hombros para arriba y mirando la mesa
+    for (const side of [-1, 1]) figure(g, null, side < 0 ? W * 0.05 : W * 0.95, H * 1.32, H * 0.95, '#050505', r, { flip: side > 0, wind: 0 });
   };
 
   function desertBase(g, W, H, p, r, E, crimson) {
@@ -1385,11 +1388,12 @@
     const P = E.P;
     fill(g, P.paper, 0, 0, W, H);
     tone(g, 0, 0, W, H, (x, y) => 0.08 + (1 - y / H) * 0.32, { color: P.ink });
-    const ix = W * r.range(0.35, 0.65), iy = H * 0.34, iw = W * 0.42;
+    // la isla flota alta: su base nunca baja a la altura de las cabezas
+    const ix = W * r.range(0.35, 0.65), iy = H * 0.15, iw = W * 0.38;
     g.fillStyle = P.ink;
     g.beginPath(); g.moveTo(ix - iw, iy); g.lineTo(ix + iw, iy);
-    g.lineTo(ix + iw * 0.5, iy + H * 0.1); g.lineTo(ix + iw * 0.15, iy + H * 0.26); g.lineTo(ix - iw * 0.2, iy + H * 0.16); g.lineTo(ix - iw * 0.6, iy + H * 0.08); g.closePath(); g.fill();
-    for (let i = -4; i <= 4; i++) column(g, ix + i * iw * 0.2, iy, iw * 0.05, H * 0.12, P, { shade: 0.2 });
+    g.lineTo(ix + iw * 0.5, iy + H * 0.06); g.lineTo(ix + iw * 0.15, iy + H * 0.15); g.lineTo(ix - iw * 0.2, iy + H * 0.1); g.lineTo(ix - iw * 0.6, iy + H * 0.05); g.closePath(); g.fill();
+    for (let i = -4; i <= 4; i++) column(g, ix + i * iw * 0.2, iy, iw * 0.05, H * 0.1, P, { shade: 0.2 });
     for (let i = 0; i < 6; i++) cloud(g, r.range(0, W), r.range(H * 0.55, H * 1.0), r.range(W * 0.3, W * 0.6), r.range(H * 0.1, H * 0.18), P, r, false);
     if (p.effect === 'relampago' || p.intensity >= 4) lightning(g, r.range(W * 0.2, W * 0.8), iy + H * 0.05, H * 0.5, P, r, { core: P.paper, glow: E.accentOn ? P.accent : '#ffffff' });
   };
@@ -1752,17 +1756,22 @@
     const backWeather = ['niebla', 'humo', 'ceniza'].includes(p.weather);
     if (backWeather && !selfWeather.includes(p.scene) && !painted) weatherFx(g, W, H, p.weather, P, r, dark);
 
-    // multitudes
+    // multitudes: en escenas oscuras llevan contraluz para no perderse en el fondo
+    const crowdLit = (baseY, o) => {
+      const key = 'crowd' + (env.seed || '') + baseY.toFixed(0);
+      if (dark) { g.save(); g.globalAlpha = 0.55; crowd(g, W, H, baseY - Math.max(1.5, 1.5 * DPX), P, makeRng(key), Object.assign({}, o, { color: P.paper })); g.restore(); }
+      crowd(g, W, H, baseY, P, makeRng(key), o);
+    };
     const chars = p.characters || [];
     if (!painted && p.shot !== 'primer_plano') {
       if (chars.includes('cambiantes')) {
         const baseY = H * 0.9, s = H * 0.26;
         for (let i = 0; i < 9; i++) { const x = W * (0.08 + i * 0.105); g.fillStyle = figColor; g.beginPath(); g.arc(x, baseY - s * 0.86, s * 0.1, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - s * 0.14, baseY - s * 0.74); g.lineTo(x + s * 0.14, baseY - s * 0.74); g.lineTo(x + s * 0.18, baseY); g.lineTo(x - s * 0.18, baseY); g.fill(); if (!dark) { g.strokeStyle = P.paper; g.lineWidth = 1.2; g.beginPath(); g.arc(x, baseY - s * 0.84, s * 0.05, 0.2, Math.PI - 0.2); g.stroke(); } }
       }
-      if (chars.includes('ejercito_divino') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowd(g, W, H, H * 0.97, P, r, { rows: 2, size: 0.07, spears: true, shields: true, color: figColor });
-      if (chars.includes('ejercito_humano') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowd(g, W, H, H * 0.99, P, r, { rows: 1, size: 0.08, spears: true, color: figColor });
+      if (chars.includes('ejercito_divino') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowdLit(H * 0.97, { rows: 2, size: 0.07, spears: true, shields: true, color: figColor });
+      if (chars.includes('ejercito_humano') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowdLit(H * 0.99, { rows: 1, size: 0.08, spears: true, color: figColor });
       if (chars.includes('muertos')) ghosts(g, W, H, H * 0.95, P, r, 6);
-      if (chars.includes('civiles') || chars.includes('multitud')) crowd(g, W, H, H * 0.99, P, r, { rows: 1, size: 0.07, color: figColor, spacing: 0.9 });
+      if (chars.includes('civiles') || chars.includes('multitud')) crowdLit(H * 0.99, { rows: 1, size: 0.07, color: figColor, spacing: 0.9 });
     }
 
     // figura principal en silueta (si no hay ilustración)
@@ -1808,6 +1817,12 @@
       g.fillStyle = sg; g.fillRect(0, 0, W, H); g.restore();
     }
 
+    // figura genérica cuando la viñeta habla de alguien sin silueta propia
+    if (!painted && !(p.focus && (LOOK[p.focus] || HERMANOS.has(p.focus))) && !chars.some(t => LOOK[t]) && !['detalle', 'primer_plano'].includes(p.shot) && !['mapa_mundo', 'vacio'].includes(p.scene) && /vigía|oficial|mensajero|guerrero|soldado|centinela|explorador|jinete|sacerdote|arquero/i.test(env.text || '')) {
+      const gx = W * (env.focusX != null ? env.focusX : 0.3);
+      figure(g, null, gx, H * 0.97, H * 0.46, figColor, r, { flip: gx > W * 0.55, outline: P.paper, outlineAlpha: dark ? 0.5 : 0.9, rim: dark ? P.paper : null, rimAlpha: 0.6 });
+    }
+
     // efectos
     const fx = p.effect;
     if (fx === 'lineas_velocidad') speedLines(g, W, H, P, r, { color: dark ? P.paper : P.ink, alpha: 0.75 });
@@ -1843,6 +1858,7 @@
 
   // El ojo de Apeiron: animación del capítulo final.
   function paintEye(canvas, t, env) {
+    setDensity(canvas);
     const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const P = { ink: '#000', paper: '#f3f1ea', accent: env.accent || '#ff4d4d' };
     const r = makeRng('apeiron');
@@ -1875,7 +1891,7 @@
     g.strokeStyle = 'rgba(245,243,236,0.7)'; g.lineWidth = Math.max(1.2, W / 350);
     g.beginPath(); g.moveTo(cx - ew, cy); g.bezierCurveTo(cx - ew * 0.45, cy - eh * open * 1.25, cx + ew * 0.45, cy - eh * open * 1.25, cx + ew, cy); g.stroke();
     // figura humana diminuta para la escala
-    figure(g, 'alejandro_magno', W * 0.5, H * 0.97, H * 0.05, 'rgba(245,243,236,0.8)', r);
+    figure(g, 'alejandro_magno', W * 0.5, H * 0.97, Math.max(H * 0.06, 30 * DPX), 'rgba(245,243,236,0.85)', r);
   }
 
   // Retrato para fichas y memoriales: busto grande en contraluz.

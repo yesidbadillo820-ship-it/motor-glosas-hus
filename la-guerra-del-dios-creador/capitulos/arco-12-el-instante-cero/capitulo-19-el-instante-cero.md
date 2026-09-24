@@ -360,6 +360,5 @@ todas las personas posibles en toda la creación, mirar primero a un
 hombre que murió de fiebre en Babilonia hace dos mil trescientos años.*
 
 **TEXTO FINAL:** *Fin de esta fase de "La Guerra del Dios Creador". La
-verdad sobre Apeiron —y el destino final de los dieciocho— se reserva,
-tal como exige la regla del proyecto, para el tramo siguiente de la
-historia.*
+verdad sobre Apeiron —y el destino final de los dieciocho— aguarda en el
+siguiente tramo de la guerra.*

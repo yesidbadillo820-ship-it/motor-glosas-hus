@@ -92,7 +92,12 @@ function parseChapter(filePath) {
       continue;
     }
 
-    m = trimmed.match(/^\*\*PANEL\s+(\d+)\*\*\s*(?:\(([^)]*)\))?/i);
+    let header = trimmed;
+    if (/^\*\*PANEL\s+\d+\*\*\s*\([^)]*$/i.test(header)) {
+      // la etiqueta entre paréntesis sigue en las líneas siguientes
+      while (i + 1 < lines.length && lines[i + 1].trim() && !/\)/.test(header)) header += ' ' + lines[++i].trim();
+    }
+    m = header.match(/^\*\*PANEL\s+(\d+)\*\*\s*(?:\(([^)]*)\))?/i);
     if (m) {
       flushPara();
       currentPanel = { num: parseInt(m[1], 10), tag: m[2] || null, blocks: [] };
