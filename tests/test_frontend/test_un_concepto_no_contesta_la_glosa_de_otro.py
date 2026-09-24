@@ -232,3 +232,97 @@ class TestRenderResultNoRevientaPorUnCampoQueFalta:
         )
         assert r.returncode == 0, f"La línea real revienta sin mensaje_tiempo:\n{r.stderr[:500]}"
         assert r.stdout == "true", "Sin fecha, el dictamen debe tratarse como en plazo."
+
+
+# ── La tarjeta final dice qué faltó y por qué (24-09-2026) ──────────────
+#
+# En el lote de la HUS0000538275 el concepto AU0602 ($85.000) no se generó. La
+# página sí lo avisó, pero el aviso se borra a los 5 segundos, y la tarjeta que
+# se queda en pantalla decía «Lote completado — 2 dictámenes generados … Todos
+# quedaron guardados». Nada decía que faltaba uno, ni por qué.
+
+SALIDA_TARJETA = """
+(async function(){
+  var conceptos = [];
+  for(var i = 1; i <= 22; i++){
+    conceptos.push({ id: i, concepto_id: i, codigo_glosa: 'G' + i,
+                     cups: 'CUPS' + i, valor_objetado: 1000 * i });
+  }
+  await procesarConceptosSecuencial(conceptos, 0, 22);
+  process.stdout.write(_area.innerHTML);
+})();
+"""
+
+
+def _tarjeta(tmp_path: Path, fallan: str, motivo_js: str = "'IA no disponible'") -> str:
+    banco = (
+        BANCO.replace("__FALLAN__", fallan)
+        .replace("_vuelta++;", "_vuelta++; window._ultimoErrorAnalisis = null;")
+        .replace(
+            "if(FALLAN.indexOf(_vuelta) !== -1){ return; }",
+            "if(FALLAN.indexOf(_vuelta) !== -1){ window._ultimoErrorAnalisis = "
+            + motivo_js
+            + "; return; }",
+        )
+    )
+    bucle = (
+        _funcion("async function procesarConceptosSecuencial")
+        .replace("setTimeout(r, 1500)", "setTimeout(r, 0)")
+        .replace("setTimeout(r, 300)", "setTimeout(r, 0)")
+    )
+    guion = tmp_path / "tarjeta.mjs"
+    guion.write_text(banco + bucle + SALIDA_TARJETA, encoding="utf-8")
+    r = subprocess.run(
+        ["node", str(guion)], capture_output=True, text=True, timeout=180, check=False
+    )
+    assert r.returncode == 0, f"El lote reventó:\n{r.stderr[:2000]}"
+    return r.stdout
+
+
+class TestLaTarjetaDiceLoQueFalto:
+    def test_dice_cuales_faltaron_y_por_que(self, tmp_path):
+        html = _tarjeta(tmp_path, "[3, 12, 22]", "'Todos los proveedores de IA fallaron'")
+        assert "Lote incompleto — 19 de 22" in html
+        caja = html[html.index("lote-faltaron") :]
+        for n, codigo in ((3, "G3"), (12, "G12"), (22, "G22")):
+            assert f"Concepto {n}/22 · <b>{codigo}</b>" in caja, f"no aparece el concepto {n}"
+        assert caja.count("<li>") == 3
+        assert "Todos los proveedores de IA fallaron" in caja, "falta el motivo"
+
+    def test_no_dice_que_todos_quedaron_guardados(self, tmp_path):
+        html = _tarjeta(tmp_path, "[2]")
+        assert "Todos quedaron guardados" not in html, (
+            "con un concepto faltante, la tarjeta no puede decir que todos quedaron guardados"
+        )
+        assert "Lote completado" not in html
+
+    def test_sin_fallas_la_tarjeta_sigue_igual(self, tmp_path):
+        html = _tarjeta(tmp_path, "[]")
+        assert "✓ Lote completado — 22 dictámenes generados" in html
+        assert "Todos quedaron guardados" in html
+        assert "lote-faltaron" not in html
+
+    def test_si_fallan_todos_tambien_se_dice(self, tmp_path):
+        html = _tarjeta(tmp_path, "[" + ", ".join(str(i) for i in range(1, 23)) + "]")
+        assert "El lote no generó ningún dictamen" in html
+        assert html.count("<li>") == 22
+
+    def test_el_motivo_del_servidor_no_se_pinta_como_html(self, tmp_path):
+        html = _tarjeta(tmp_path, "[5]", "'<img src=x onerror=alert(1)>'")
+        assert "&lt;img src=x onerror=alert(1)&gt;" in html
+        assert "<img src=x" not in html
+
+
+class TestAnalizarGuardaElMotivo:
+    FUENTE = _funcion("async function analizar(modoOverride)")
+
+    def test_empieza_sin_motivo_viejo(self):
+        """Si no se limpia, un concepto que falla sin motivo heredaría el del anterior."""
+        primeras = self.FUENTE.split("\n", 3)[:3]
+        assert any("window._ultimoErrorAnalisis = null;" in x for x in primeras)
+
+    def test_lo_anota_en_cada_salida_de_error_del_servidor(self):
+        assert self.FUENTE.count("window._ultimoErrorAnalisis = _motivoDelError(") == 2
+        assert "window._ultimoErrorAnalisis = 'no se pudo conectar con el servidor';" in (
+            self.FUENTE
+        )
