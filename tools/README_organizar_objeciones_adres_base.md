@@ -27,6 +27,7 @@ codificado.
 | `--valor-glosado` | `VALOR_GLOSADO_ADRES_POR_FACTURA.xlsx` | Cuánto debe sumar cada factura. **Sin esto el archivo no cuadra con lo que reporta el ADRES** |
 | `--homologador` | `01. Homologador Gold Standard CUPS a SOAT 2026.xlsx` | Respaldo del manual: **sólo tapa los códigos que el manual no trae** (2.586). Donde los dos hablan, manda el manual |
 | `--errores` | Los archivos de errores que ya devolvió DGH | La memoria: lo que aceptó y lo que rechazó. **Páselos todos, siempre** |
+| `--errores-al-grabar` | Los errores al GRABAR (hoja `VALIDACIONIMPORTACION`) **y** el archivo que se había subido | Lo que cada servicio vale de verdad en DGH, que a veces es unos pesos menos que en el export. Van de a par; se puede repetir |
 | `--saldos` | `SALDOS_ADRES_DGH.xlsx` | Opcional. Para avisar si el ADRES objeta más de lo que la factura tiene de saldo |
 | `--salida` | Carpeta destino | Ahí quedan los dos archivos |
 
@@ -186,6 +187,36 @@ cuando el mismo servicio va varias veces. **Si se consigue ese export** (con
 depender de nombres.
 
 Con `--desde-la-base` se arma como antes, sólo para comparar.
+
+---
+
+## 3.septies) El valor que DGH dijo al grabar manda sobre el del export
+
+El cargue del 22-09-2026 dejó **9 facturas por fuera** (DGH rechaza la factura
+entera si una sola fila falla). Una de las causas se pudo probar con lo que DGH
+ya había contestado antes, y el bot la corrige solo.
+
+En la `HUS0000466660` la bomba de infusión `FMQ0158` vale **$82.236** en el
+export y **$82.234** en DGH. El archivo la objetó por $82.236 —$2 de más— y
+DGH tumbó la factura. DGH lo había dicho el 22-09 al grabar:
+
+    El VALOR OBJECION no puede ser mayor al valor del servicio (82.234,00).
+
+Esa hoja (`VALIDACIONIMPORTACION`) no trae la factura, sólo el `Documento`
+(el `CDCONSEC`), así que se le pasa al bot **junto con el archivo que se
+subió**: `--errores-al-grabar ERRORES_2.xlsx OBJECIONES_que_se_subio.xlsx`. El
+bot busca en la factura el renglón que vale **un poco más** (hasta $100) y le
+pone el valor de DGH. Si dos renglones podrían ser, no adivina: avisa y no toca
+ninguno. Nunca sube un valor —objetar de menos DGH no lo rechaza—.
+
+**Una hipótesis que se descartó, para no volver a ella.** Se pensó que la
+`HUS0000467077` había caído por llevar la ecografía `881701` con `31122` (la
+traducción del manual) y no con `31108` (el que nombra la glosa y el que DGH
+aceptó el 21-09). No es eso: en la `HUS0000465872` y la `HUS0000468465` la
+misma ecografía entró con `31108` el 21-09 **y** con `31122` el 22-09. DGH
+acepta los dos para ese servicio. La prueba contra las facturas que sí entraron
+es la que lo tumbó: **toda hipótesis se prueba contra las que entraron antes de
+tocar el bot**.
 
 ---
 
@@ -388,6 +419,7 @@ py tools\organizar_objeciones_adres_base.py ^
     --manual-soat   "D:\ADRES\MANUAL_SOAT_UVB.xlsx" ^
     --homologador   "D:\ADRES\HOMOLOGADOR_CUPS_SOAT_2026.xlsx" ^
     --errores       "D:\ADRES\ERRORES_18-09.xlsx" "D:\ADRES\ERRORES_21-09.xlsx" ^
+    --errores-al-grabar "D:\ADRES\ERRORES_2.xlsx" "D:\ADRES\OBJECIONES_que_se_subio.xlsx" ^
     --valor-glosado "D:\ADRES\VALOR_GLOSADO_ADRES_POR_FACTURA.xlsx" ^
     --saldos        "D:\ADRES\SALDOS_ADRES_DGH.xlsx" ^
     --salida        "D:\ADRES\OBJECIONES"

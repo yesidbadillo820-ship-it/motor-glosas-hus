@@ -172,6 +172,11 @@ AVISO_SIN_SERVICIO = (
     "la glosa no nombra ningún servicio (es de la reclamación completa): no hay contra qué cruzar"
 )
 
+# Lo más que se aparta el valor de un renglón del export del que DGH dice
+# tener, para darlo por el mismo servicio redondeado distinto. Los casos
+# medidos son de 1 y 2 pesos (cantidad × unitario redondeado a otro lado).
+TOLERANCIA_REDONDEO = 100
+
 # ─── Lectura de la BASE ──────────────────────────────────────────────────────
 
 COLUMNAS_BASE: dict[str, set[str]] = {
@@ -499,7 +504,9 @@ def leer_veredicto_dgh(rutas: list[Path]) -> dict[str, dict[str, set[str]]]:
             except ValueError:
                 logger.error(
                     "%s no parece un archivo de errores de DGH: le faltan CRNCXC, "
-                    "SLNSERPRO o MensajeValidacion.",
+                    "SLNSERPRO o MensajeValidacion. Si es el de la hoja "
+                    "VALIDACIONIMPORTACION (los errores al GRABAR), va con "
+                    "--errores-al-grabar junto con el archivo que se subió.",
                     ruta.name,
                 )
                 raise SystemExit(2) from None
@@ -515,6 +522,116 @@ def leer_veredicto_dgh(rutas: list[Path]) -> dict[str, dict[str, set[str]]]:
         finally:
             wb.close()
     return dict(veredicto)
+
+
+RE_VALOR_DEL_SERVICIO = re.compile(r"valor del servicio\s*\(\s*([\d.,]+)\s*\)", re.IGNORECASE)
+
+
+def _pesos_de_dgh(texto: str) -> int:
+    """`82.234,00` → 82234: DGH escribe los miles con punto y los centavos con coma."""
+    return int(texto.split(",")[0].replace(".", "") or 0)
+
+
+def leer_valores_de_dgh(pares: list[tuple[Path, Path]]) -> dict[str, set[int]]:
+    """{factura: lo que DGH dijo que valen sus servicios} en los errores al GRABAR.
+
+    Cuando DGH rechaza al grabar, su hoja `VALIDACIONIMPORTACION` dice
+    «El VALOR OBJECION no puede ser mayor al valor del servicio (82.234,00)».
+    Ese número es **el valor que el servicio tiene en la cuenta por cobrar**, y
+    no siempre es el del export: en la `HUS0000466660` la bomba de infusión
+    `FMQ0158` vale $82.236 en el export y $82.234 en DGH. El archivo del
+    22-09-2026 la objetó por $82.236 —$2 de más— y DGH dejó la factura entera
+    por fuera.
+
+    La hoja no trae la factura, sólo el `Documento` (el `CDCONSEC`); por eso
+    cada archivo de errores va con el archivo que se subió, que dice qué
+    factura es cada documento. `pares` = [(errores, subido), …].
+    """
+    from openpyxl import load_workbook
+
+    valores: dict[str, set[int]] = defaultdict(set)
+    for errores, subido in pares:
+        documentos: dict[str, str] = {}
+        wb = load_workbook(str(subido), read_only=True, data_only=True)
+        try:
+            filas = wb.worksheets[0].iter_rows(values_only=True)
+            cabecera = [_norm_header(c) for c in (next(filas, ()) or ())]
+            try:
+                i_doc = cabecera.index("CDCONSEC")
+                i_fac = cabecera.index("CRNCXC")
+            except ValueError:
+                logger.error(
+                    "%s no parece un archivo de OBJECIONES: le falta CDCONSEC o CRNCXC.",
+                    subido.name,
+                )
+                raise SystemExit(2) from None
+            for f in filas:
+                if f and len(f) > max(i_doc, i_fac) and f[i_doc] is not None and f[i_fac]:
+                    documentos[str(f[i_doc]).strip()] = factura_larga(str(f[i_fac]).strip())
+        finally:
+            wb.close()
+
+        wb = load_workbook(str(errores), read_only=True, data_only=True)
+        try:
+            filas = wb.worksheets[0].iter_rows(values_only=True)
+            cabecera = [_norm_header(c) for c in (next(filas, ()) or ())]
+            try:
+                i_doc = cabecera.index("DOCUMENTO")
+                i_msg = cabecera.index("MENSAJEVALIDACION")
+            except ValueError:
+                logger.error(
+                    "%s no parece un archivo de errores al grabar de DGH: le falta "
+                    "Documento o MensajeValidacion.",
+                    errores.name,
+                )
+                raise SystemExit(2) from None
+            for f in filas:
+                if not f or len(f) <= max(i_doc, i_msg) or f[i_doc] is None:
+                    continue
+                factura = documentos.get(str(f[i_doc]).strip())
+                m = RE_VALOR_DEL_SERVICIO.search(str(f[i_msg] or ""))
+                if factura and m:
+                    valores[factura].add(_pesos_de_dgh(m.group(1)))
+        finally:
+            wb.close()
+    return dict(valores)
+
+
+def ajustar_al_valor_de_dgh(
+    servicios_dgh: dict[str, list[LineaDgh]] | None, valores: dict[str, set[int]]
+) -> list[str]:
+    """Baja al valor de DGH el renglón del export que DGH tiene por menos.
+
+    Por cada valor que DGH dijo (ver `leer_valores_de_dgh`): si un renglón de
+    esa factura ya vale eso, el export está bien y no se toca nada. Si no, se
+    busca el renglón que vale **un poco más** —hasta `TOLERANCIA_REDONDEO`
+    pesos—, que es el mismo servicio redondeado distinto, y se le pone el valor
+    de DGH. Si hay dos o más que podrían ser, no se adivina: se avisa y no se
+    toca ninguno. Nunca se sube un valor —objetar de menos no lo rechaza DGH—.
+
+    Cambia las líneas en su sitio y devuelve los avisos para el auditor.
+    """
+    avisos: list[str] = []
+    for factura, dichos in sorted(valores.items()):
+        lineas = (servicios_dgh or {}).get(factura, [])
+        for valor in sorted(dichos):
+            if not lineas or any(x.valor == valor for x in lineas):
+                continue
+            cerca = [x for x in lineas if 0 < x.valor - valor <= TOLERANCIA_REDONDEO]
+            if len(cerca) > 1:
+                avisos.append(
+                    f"{factura}: DGH dice que un servicio vale ${valor:,} y {len(cerca)} "
+                    f"renglones del export podrían ser; no se tocó ninguno."
+                )
+                continue
+            if cerca:
+                x = cerca[0]
+                avisos.append(
+                    f"{factura}: {x.codigo} {x.descripcion} vale ${x.valor:,} en el export "
+                    f"y ${valor:,} en DGH; se objeta lo de DGH."
+                )
+                x.valor = valor
+    return avisos
 
 
 def _codigos_de_la_cuenta(
@@ -1670,6 +1787,19 @@ def construir_parser() -> argparse.ArgumentParser:
         ),
     )
     p.add_argument(
+        "--errores-al-grabar",
+        type=Path,
+        nargs=2,
+        action="append",
+        default=[],
+        metavar=("ERRORES", "SUBIDO"),
+        help=(
+            "Los errores que DGH devolvió al GRABAR (hoja VALIDACIONIMPORTACION) y el "
+            "archivo que se había subido. De ahí sale lo que cada servicio vale de verdad "
+            "en DGH, que a veces es unos pesos menos que en el export. Se puede repetir."
+        ),
+    )
+    p.add_argument(
         "--valor-glosado",
         type=Path,
         help="Excel con lo que debe sumar CADA factura. Con esto el archivo se cuadra "
@@ -1770,6 +1900,21 @@ def main(argv: list[str] | None = None) -> int:
             len(veredicto),
             acep,
             rech,
+        )
+
+    avisos_valor_dgh: list[str] = []
+    if args.errores_al_grabar:
+        faltan = [x for par in args.errores_al_grabar for x in par if not x.is_file()]
+        if faltan:
+            logger.error("No existe: %s", ", ".join(map(str, faltan)))
+            return 1
+        valores_dgh = leer_valores_de_dgh([tuple(par) for par in args.errores_al_grabar])
+        avisos_valor_dgh = ajustar_al_valor_de_dgh(servicios_dgh, valores_dgh)
+        logger.info(
+            "Errores al grabar: %d valor(es) de servicio que DGH dijo · %d renglón(es) "
+            "del export ajustado(s) a lo de DGH",
+            sum(len(v) for v in valores_dgh.values()),
+            sum(1 for a in avisos_valor_dgh if "se objeta lo de DGH" in a),
         )
 
     glosado: dict[str, int] = {}
@@ -1905,6 +2050,8 @@ def main(argv: list[str] | None = None) -> int:
     reporte = args.salida / f"CRUCE_{ENTIDAD}_{sufijo}.xlsx"
     escribir_reporte_cruce(trazas, reporte, entidad=ENTIDAD)
 
+    for aviso in avisos_valor_dgh:
+        logger.warning("   [!] %s", aviso)
     for aviso in avisos_armado[:12]:
         logger.info("   · %s", aviso)
     if len(avisos_armado) > 12:

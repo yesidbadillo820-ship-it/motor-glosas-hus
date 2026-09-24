@@ -1,5 +1,37 @@
 # Registro de cambios
 
+## Sesión 24-sep-2026 (noche) — ADRES: las 9 facturas que DGH dejó por fuera
+
+El cargue del `OBJECIONES_ADRES_22092026.xlsx` entró en 28 facturas y dejó
+**9 por fuera** (DGH tumba la factura entera si una fila falla):
+`HUS0000462496, 462534, 462678, 463165, 465590, 466660, 466916, 467077, 468782`.
+No llegó el archivo de errores de ese cargue; se reconstruyó con lo que DGH
+ya había contestado antes (ERRRORES_1, ERRORES y ERRORES_2).
+
+**Una causa probada, que el bot ahora corrige solo — `HUS0000466660`, el
+valor.** La bomba `FMQ0158` vale $82.236 en el export y **$82.234 en DGH**; se
+objetó por $82.236. DGH lo había dicho al grabar el 22-09. Nuevo
+`leer_valores_de_dgh()` lee la hoja `VALIDACIONIMPORTACION` junto con el
+archivo que se subió (el `Documento` es el `CDCONSEC`), y
+`ajustar_al_valor_de_dgh()` baja al valor de DGH el único renglón que vale
+hasta $100 más. Nunca sube un valor; si dos renglones podrían ser, avisa y no
+toca. Opción nueva `--errores-al-grabar ERRORES SUBIDO` (repetible).
+
+**Descartada:** que la `HUS0000467077` cayera por el `31122` de la ecografía
+`881701` (la glosa nombra `31108`). La misma ecografía entró con `31108` y con
+`31122` en la `HUS0000465872` y la `HUS0000468465`. Se había programado la
+regla «el código de la glosa aceptado por DGH gana sobre el manual» y se quitó
+antes del commit: rearmando las 37 facturas, cambiaba dos que ya habían entrado.
+
+- `leer_veredicto_dgh()` ahora dice con qué opción va el archivo de
+  `VALIDACIONIMPORTACION` si se lo pasan por `--errores`.
+
+**Sin explicar con los datos que hay** (se necesita el mensaje de DGH o su
+pantalla de la cuenta): ver `BITACORA.md`, 24-09 noche.
+
+- `tools/organizar_objeciones_adres_base.py`, `tools/README_organizar_objeciones_adres_base.md`
+  (sección 3.septies), 8 pruebas nuevas (125 en el archivo).
+
 ## Sesión 23-sep-2026 (noche) — El código del auditor se sella al momento, no se adivina después por el nombre
 
 Minutos después del cambio anterior, Yesid reportó un caso real: el PDF de

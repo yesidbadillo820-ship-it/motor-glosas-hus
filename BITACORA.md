@@ -2119,6 +2119,59 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 24-09-2026 (noche) — ADRES: por qué DGH dejó por fuera 9 facturas, y el archivo para volverlas a subir
+
+Yesid subió el `OBJECIONES_ADRES_22092026.xlsx`: entraron 28 facturas y
+**quedaron por fuera 9** —`HUS0000462496, 462534, 462678, 463165, 465590,
+466660, 466916, 467077, 468782`—. DGH tumba la factura entera si una sola de
+sus filas falla. No llegó el archivo de errores de ese cargue, así que la causa
+se buscó en lo que DGH ya había contestado antes (los errores del 21-09, del
+22-09 al mediodía y del 22-09 en la tarde, al grabar).
+
+**Una causa quedó probada, y el bot ya la corrige solo:** en la
+`HUS0000466660` la bomba de infusión `FMQ0158` vale **$82.236** en el export y
+**$82.234** en DGH (DGH lo dijo al grabar el 22-09). Se objetó por $82.236:
+**$2 de más**, y por eso cayó la factura entera. Ahora va por $82.234 y los $2
+pasan a la cirugía de esa misma factura, que tiene cupo. El bot aprende esos
+valores con la opción nueva `--errores-al-grabar`.
+
+**Una sospecha que se descartó:** se pensó que la `HUS0000467077` había caído
+porque dos ecografías iban con **31122** (lo que dice el manual) y no con
+**31108** (lo que nombra la glosa del ADRES). No es eso: en otras dos facturas
+que sí entraron (`HUS0000465872` y `HUS0000468465`) la misma ecografía pasó con
+los dos códigos. Se había alcanzado a programar el cambio y se quitó antes de
+subirlo, porque al rearmar las 37 facturas cambiaba dos que ya estaban bien.
+
+**Lo que se comprobó y está bien en las 9:** ningún servicio pasa el valor
+que DGH dijo tener en ninguno de sus 48 mensajes de valor, y en la
+`HUS0000462678` los 88 renglones coinciden uno por uno con la pantalla de DGH.
+Tampoco es el orden de las filas repetidas ni las causales: dos facturas que
+sí entraron (`HUS0000462319`, `HUS0000465872`) tienen el mismo orden y DGH
+aceptó en otras facturas todas las causales, salvo siete (`SO3601`, `FA0205`,
+`SO0401`, `FA0703`, `FA0802`, `FA0502`, `SO2301`) que todavía no han
+entrado en ninguna factura grabada: no hay prueba ni a favor ni en contra.
+
+**Lo que NO se puede saber sin el mensaje de DGH:**
+
+- `HUS0000462534`: los dos bloqueos simpáticos (`053114`, $1.744.100 c/u)
+  van con **1503**, que sale del homologador y DGH nunca lo ha visto. Si no es
+  ése, hay que mirar en la pantalla de glosas de DGH qué código tiene esa
+  cuenta para el bloqueo simpático.
+- `HUS0000462496` y `HUS0000463165`: **nunca se habían subido servicio por
+  servicio** (el 22-09 en la tarde iban en un solo renglón), así que casi todos
+  sus códigos son nuevos para DGH. En la 462496 hay dos traducciones de cirugía
+  sin probar (`1165` reducción de fractura craneal y `5350` ligadura de vasos).
+  Y el potasio arterial **`19792G`** en DGH tiene un espacio al final
+  (`"19792G "`); el bot lo escribe sin el espacio.
+- `HUS0000462678`, `465590`, `466916`, `467077`, `468782`: todos sus códigos
+  y valores están probados contra DGH. Con lo que hay no se ve el motivo.
+
+**Se entregó** `OBJECIONES_ADRES_18092026.xlsx` (607 filas, 9 facturas,
+$138.759.641, 9/9 cuadran con el ADRES; fecha 18-09 porque así la dejó Yesid)
+y `CRUCE_ADRES_18092026.xlsx`. Frente al archivo que se subió cambian sólo dos
+filas, las dos de la 466660: la bomba y la cirugía. Rearmadas las 37 facturas
+con el bot nuevo, las 28 que ya entraron salen idénticas.
+
 ### 24-09-2026 (tarde) — El motor del hospital corría código viejo; se destrabó el autodespliegue
 
 Detalle arriba, en «Los arreglos no le llegaban al motor del hospital». En
@@ -18987,6 +19040,15 @@ ya resuelto el 23-09)
   Excel del 23-09 mostró «pendiente de leer», no «ruta del servidor sin
   configurar». Sigue el llenado normal de la memoria con cada export y con
   cada factura que se audita.
+### ADRES — las 9 facturas que quedaron por fuera (24-09, noche)
+- **Subir `OBJECIONES_ADRES_18092026.xlsx`** (las 9) y **guardar el archivo de
+  errores que devuelva DGH** —la hoja `VALIDACIONIMPORTACION` o el de
+  `MensajeValidacion`— para pasármelo junto con el archivo subido. DGH graba
+  las que estén bien y dice por qué no graba las otras.
+- Si la `HUS0000462534` vuelve a caer: mirar en la pantalla de glosas de DGH
+  qué código tiene esa cuenta para el **bloqueo simpático** (va con 1503).
+- Si caen la 462496 o la 463165 por el **potasio arterial `19792G`**: probar
+  el código con el espacio al final, como lo tiene DGH.
 ### ADRES — lo que falta del lote (22-09, noche)
 - **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
   RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.
@@ -20505,6 +20567,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
+(`OBJECIONES_ADRES_18092026.xlsx`) y traer el archivo de errores de DGH si
+alguna vuelve a caer. Con ese archivo el bot aprende solo (`--errores` o
+`--errores-al-grabar`).
 
 **Lo primero, 24-09 tarde:** confirmar AU0602 sin la comilla con el motor ya
 reiniciado, y desde ahora **actualizar siempre con

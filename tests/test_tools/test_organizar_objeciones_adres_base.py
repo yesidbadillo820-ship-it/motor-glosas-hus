@@ -1330,3 +1330,113 @@ def test_crotipobj_se_decide_con_las_causales_que_quedaron():
     dgh = {"HUS0000462678": [_linea("19514", "HEMOCULTIVO", 97900)]}
     regs, _ = ob.armar_desde_el_dgh(filas, IDX, fecha=FECHA, servicios_dgh=dgh)
     assert regs[0]["CROTIPOBJ"] == 1
+
+
+# ─── El valor que DGH dijo al grabar manda sobre el del export ──────────────
+#
+# El cargue del 22-09-2026 dejó 9 facturas por fuera. En la HUS0000466660 la
+# bomba de infusión FMQ0158 vale $82.236 en el export y $82.234 en DGH —lo dijo
+# DGH al grabar ese mismo día— y se objetó por $82.236.
+
+
+def _errores_al_grabar(tmp_path: Path, mensajes: list[tuple[str, str]]) -> Path:
+    """La hoja VALIDACIONIMPORTACION que DGH devuelve al grabar."""
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "VALIDACIONIMPORTACION"
+    ws.append(["Documento", "Validacion", "MensajeValidacion", "FilaValidacion"])
+    for documento, mensaje in mensajes:
+        ws.append([documento, f"Detalle Objeción {documento}", mensaje, None])
+    ruta = tmp_path / "ERRORES_2.xlsx"
+    wb.save(str(ruta))
+    return ruta
+
+
+def _subido(tmp_path: Path, documentos: dict[str, str]) -> Path:
+    """El OBJECIONES que se subió: dice qué factura es cada documento."""
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.append(list(ob.COLUMNAS))
+    for documento, factura in documentos.items():
+        fila = [None] * len(ob.COLUMNAS)
+        fila[ob.COLUMNAS.index("CDCONSEC")] = documento
+        fila[ob.COLUMNAS.index("CRNCXC")] = factura
+        ws.append(fila)
+    ruta = tmp_path / "SUBIDO.xlsx"
+    wb.save(str(ruta))
+    return ruta
+
+
+VALOR_DGH = (
+    "ENTIDAD: (DG.Entidades.Cartera.CRENRecepcionObjecionDetalle)  _x000d_\n"
+    "El VALOR OBJECION no puede ser mayor al valor del servicio (82.234,00)."
+)
+TOTAL_DGH = (
+    "ENTIDAD: (DG.Entidades.Cartera.CRENRecepcionObjecionDetalle)  _x000d_\n"
+    "El TOTAL de conceptos objetados al servicio 35102 (67.600,00) es mayor que el "
+    "valor del servicio(33.800,00)."
+)
+
+
+def test_lee_lo_que_dgh_dice_que_vale_cada_servicio(tmp_path):
+    err = _errores_al_grabar(tmp_path, [("31", VALOR_DGH), ("33", TOTAL_DGH)])
+    sub = _subido(tmp_path, {"31": "HUS0000466660", "33": "HUS0000467077"})
+    assert ob.leer_valores_de_dgh([(err, sub)]) == {
+        "HUS0000466660": {82234},
+        "HUS0000467077": {33800},
+    }
+
+
+def test_el_documento_que_no_esta_en_el_subido_no_se_inventa(tmp_path):
+    err = _errores_al_grabar(tmp_path, [("99", VALOR_DGH)])
+    sub = _subido(tmp_path, {"31": "HUS0000466660"})
+    assert ob.leer_valores_de_dgh([(err, sub)]) == {}
+
+
+def test_el_renglon_redondeado_distinto_baja_a_lo_de_dgh():
+    dgh = {
+        "HUS0000466660": [
+            _linea("FMQ0158", "EQUIPO DE BOMBA DE INFUSION", 82236),
+            _linea("793711", "REDUCCION ABIERTA DE FRACTURA DE PERONE", 2264000),
+        ]
+    }
+    avisos = ob.ajustar_al_valor_de_dgh(dgh, {"HUS0000466660": {82234}})
+    assert [x.valor for x in dgh["HUS0000466660"]] == [82234, 2264000]
+    assert any("82,236" in a and "82,234" in a for a in avisos)
+
+
+def test_si_el_export_ya_trae_el_valor_de_dgh_no_se_toca_nada():
+    dgh = {"HUS0000466660": [_linea("FMQ0158", "BOMBA", 82234), _linea("X", "OTRO", 82236)]}
+    assert ob.ajustar_al_valor_de_dgh(dgh, {"HUS0000466660": {82234}}) == []
+    assert [x.valor for x in dgh["HUS0000466660"]] == [82234, 82236]
+
+
+def test_nunca_se_sube_un_valor():
+    """DGH dice 477.141 y el export 477.140: objetar un peso de menos no se rechaza."""
+    dgh = {"HUS0000466916": [_linea("FMQ0168", "FILTROS HMEF", 477140)]}
+    assert ob.ajustar_al_valor_de_dgh(dgh, {"HUS0000466916": {477141}}) == []
+    assert dgh["HUS0000466916"][0].valor == 477140
+
+
+def test_si_dos_renglones_podrian_ser_no_se_adivina():
+    dgh = {"HUS0000466660": [_linea("A", "UNO", 82236), _linea("B", "DOS", 82240)]}
+    avisos = ob.ajustar_al_valor_de_dgh(dgh, {"HUS0000466660": {82234}})
+    assert [x.valor for x in dgh["HUS0000466660"]] == [82236, 82240]
+    assert any("no se tocó" in a for a in avisos)
+
+
+def test_lo_que_esta_lejos_no_es_redondeo():
+    dgh = {"HUS0000466660": [_linea("FMQ0158", "BOMBA", 90000)]}
+    assert ob.ajustar_al_valor_de_dgh(dgh, {"HUS0000466660": {82234}}) == []
+    assert dgh["HUS0000466660"][0].valor == 90000
+
+
+def test_el_archivo_de_grabar_por_errores_avisa_con_que_opcion_va(tmp_path, caplog):
+    err = _errores_al_grabar(tmp_path, [("31", VALOR_DGH)])
+    with pytest.raises(SystemExit):
+        ob.leer_veredicto_dgh([err])
+    assert "--errores-al-grabar" in caplog.text
