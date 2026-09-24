@@ -38,6 +38,7 @@ import pytest
 from app.services.glosa_service import (
     _descomillar_citas_falsas,
     _es_una_proposicion_citable,
+    _quitar_comillas_sin_cerrar,
 )
 
 
@@ -193,3 +194,46 @@ class TestElRecorteNoParteElEscrito:
         r = _descomillar_citas_falsas(texto, _issue(cita))
         assert r.count("<p>") == r.count("</p>"), f"HTML roto: {r}"
         assert "ÚLTIMO." in r
+
+
+class TestLaComillaQueNingunaRedVioNunca:
+    """24-09-2026, mismo concepto AU0602 de la 538275, otra vuelta.
+
+    El escrito traía DOS citas. `_descomillar_citas_falsas` resolvió bien la
+    primera —el verificador SÍ la marcó CITA_LITERAL_FALSA—, pero la segunda
+    («EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA…») nunca apareció en
+    los `issues`: ninguna red la tocó, y salió con la comilla de apertura
+    puesta por la IA y la de cierre perdida en algún punto del camino.
+
+    Perseguir cuál de las 207 redes se comió esa comilla no tiene fin. Lo
+    que sí se puede afirmar es el resultado: al final del escrito, si «/»
+    no cuadran, se quitan las dos — es un dato de estructura (un conteo),
+    no una interpretación de contenido, así que no es la red 208.
+    """
+
+    def test_la_comilla_que_ninguna_red_marco_se_quita_igual(self):
+        texto = (
+            "EN VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS "
+            "MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS, Y DE ACUERDO CON LAS REGLAS "
+            "GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD, «EN "
+            "APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA Y DE LA RESOLUCIÓN "
+            "2284/2023, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        # `_descomillar_citas_falsas` con issues=[] no toca nada — así llegó
+        # este texto a producción: la segunda cita no estaba en los `issues`.
+        assert _descomillar_citas_falsas(texto, []) == texto, (
+            "si esto ya no reproduce el defecto, cambió el comportamiento de "
+            "la red de citas y hay que revisar el caso de nuevo"
+        )
+        r = _quitar_comillas_sin_cerrar(texto)
+        assert r.count("«") == r.count("»") == 0, f"quedó una comilla sin pareja: {r}"
+        assert "PACTA SUNT SERVANDA" in r, "se perdió el argumento, no solo el signo"
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in r
+
+    def test_una_cita_balanceada_no_se_toca(self):
+        texto = "EL CONTRATO ESTABLECE: «LO PACTADO ES LEY PARA LAS PARTES». FIN."
+        assert _quitar_comillas_sin_cerrar(texto) == texto
+
+    def test_texto_sin_comillas_no_se_toca(self):
+        texto = "ESE HUS NO ACEPTA LA GLOSA POR LO EXPUESTO."
+        assert _quitar_comillas_sin_cerrar(texto) == texto

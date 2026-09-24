@@ -5110,6 +5110,30 @@ def _quitar_signos_vacios(texto: str) -> str:
     return resultado
 
 
+# ── 24-09-2026 — comilla que abre y nunca cierra ────────────────────────
+# Caso real: HUS0000538275, concepto AU0602. El escrito traía dos citas
+# entrecomilladas; el verificador de citas marcó la primera como falsa y
+# `_descomillar_citas_falsas` la resolvió bien («EN LOS TÉRMINOS DE...»),
+# pero la segunda («EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA...»)
+# nunca quedó en los `issues` del verificador —ninguna red la tocó— y
+# salió con la comilla de apertura puesta y la de cierre perdida.
+# Perseguir CUÁL de las 207 redes se la comió es lo de siempre: no se
+# puede, y mañana es otra. Lo que sí se puede afirmar del RESULTADO: en
+# un escrito que se radica, una comilla sin pareja es la huella de un
+# corte, la haya hecho quien la haya hecho. Por eso esto no mira redes ni
+# contenido —es un dato de estructura, no una interpretación—: si al
+# final del escrito el número de « no cuadra con el de », se quitan las
+# dos. No se pierde el argumento (nunca fue una cita completa si le falta
+# la mitad del signo), solo el adorno tipográfico que quedó roto.
+def _quitar_comillas_sin_cerrar(texto: str) -> str:
+    """Si «/» no cuadran en el escrito final, se quitan las dos."""
+    if not texto or texto.count("«") == texto.count("»"):
+        return texto
+    resultado = texto.replace("«", "").replace("»", "")
+    resultado = re.sub(r"[ \t]{2,}", " ", resultado)
+    return re.sub(r"\s+([.,;:])", r"\1", resultado).strip()
+
+
 # ── 09-09-2026 (caso 5): una corrección automática que corta mal ─────────
 # En el lote de prueba salió publicada la frase «…LEY 1438 DE 2011 ART. EL
 # DECRETO 780…». Ninguna norma se cita así: quedó un «ART.» huérfano, sin
@@ -13051,6 +13075,21 @@ class GlosaService:
                     logger.info("[SIGNOS-VACIOS] comillas o paréntesis huérfanos removidos")
             except Exception as _e_sv:
                 logger.debug(f"[SIGNOS-VACIOS] limpieza no aplicada: {_e_sv}")
+
+            # ═══════════════════════════════════════════════════════════
+            #  24-09-2026 — RED FINAL comilla sin cerrar. Va de últimas,
+            #  después de todas las anteriores: por más que una red
+            #  de arriba deje una comilla huérfana (o la deje la IA sin
+            #  que ninguna red la haya tocado), esto la cacha por el
+            #  conteo, no por el contenido.
+            # ═══════════════════════════════════════════════════════════
+            try:
+                _dictamen_comillas_ok = _quitar_comillas_sin_cerrar(dictamen)
+                if _dictamen_comillas_ok != dictamen:
+                    dictamen = _dictamen_comillas_ok
+                    logger.warning("[COMILLA-SIN-CERRAR] « sin pareja retirada del escrito final")
+            except Exception as _e_cs:
+                logger.debug(f"[COMILLA-SIN-CERRAR] limpieza no aplicada: {_e_cs}")
 
             # ═══════════════════════════════════════════════════════════
             #  Ronda 3 (16-jun-2026) — RED FINAL CUPS falsos.
