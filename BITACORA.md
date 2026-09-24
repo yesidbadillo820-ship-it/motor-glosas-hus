@@ -6,6 +6,8 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
+**Última actualización:** 24-09-2026
+**Última actualización:** 15-09-2026
 **Última actualización:** 23-09-2026
 
 ---
@@ -1864,6 +1866,44 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 24-09-2026 — Frente 12: 14 documentos nuevos, y una alerta que solo aparece si se leen dos oraciones separadas por tres páginas
+
+**El caso.** Llegó un paquete de 14 PDF: una valoración médica domiciliaria
+completa (con su historia, fórmula, exámenes, interconsultas, decisiones e
+insumos) más seis autorizaciones nuevas de la EPS. Se incorporaron al
+expediente con el mismo método de siempre: cada dato con su documento y su
+página de respaldo, nada inventado — 5 registros nuevos y 3 actualizados,
+14 documentos nuevos, 4 contradicciones nuevas (van 20).
+
+**El hallazgo que vale la pena contar.** El mismo documento, de la misma
+consulta, describe la lesión de la paciente como «grado 4» tres veces —en
+el motivo de consulta, en antecedentes y en el análisis médico— y como
+«grado 2 a 3» una sola vez, en el renglón del examen físico de piel.
+Ninguna búsqueda de palabra clave lo iba a encontrar: hay que leer las dos
+partes y compararlas. Quedó anotado como pregunta para el médico, no como
+una mejora que la aplicación decidió por su cuenta — el mismo criterio que
+ya se usó con la creatinina baja hace dos semanas.
+
+**Un bug propio, encontrado antes de publicarlo.** Al escribir el script
+que agrega estos documentos, la primera versión funcionaba bien la primera
+vez que se corría, pero duplicaba texto si se corría una segunda vez —
+justo el mismo defecto que, sin querer, ya había dejado duplicaciones en
+tres registros de una corrida de hace dos semanas. Se corrigió antes de
+tocar el archivo real, se aprovechó para limpiar esas tres duplicaciones
+viejas, y se probó corriendo el script dos veces seguidas para confirmar
+que ya no duplica nada.
+
+**Cómo se probó.** 93 pruebas del motor de lectura y 143 de navegador,
+todas en verde. Una de las 143 hubo que ajustarla: medía si un examen
+seguía «en rojo», y ese examen dejó de estar en rojo porque por fin lo
+autorizaron. La prueba se corrigió para verificar lo que de verdad importa
+—que sigue marcado como importante— y no un color que cambió con toda la
+razón del mundo.
+
+**Entregado:** el tablero actualizado, por el chat.
+
+---
 
 ### 22-09-2026 (noche) — El primer export salió con «error 500», y quedó blindado
 
@@ -19135,30 +19175,28 @@ de la que más cuesta a la que menos:
   HUS543764 ($15,8 mill).
 - **Responder el portal antes del 14/09/2026.** Eso sí se puede hacer ya.
 
-### Cuidados médicos de la familiar — URGENTE (11-09)
-- **Radicar hoy la petición a la EPS por el soporte nutricional**: lleva 27
-  días formulado y sin entregar, y es la única vía de alimentación de la
-  paciente. Exigir número de radicado.
-- **A las 48 horas del radicado, si no llega el alimento:** queja en la
-  Superintendencia Nacional de Salud **y** tutela con medida provisional, el
-  mismo día. Los tres escritos están listos, solo falta llenar nombre, cédula
-  y correo.
-- **Aprovechar el control de nutrición del 15-09** para que quede por escrito:
-  el peso real, la cantidad diaria correcta, cuál sonda tiene la paciente, el
-  examen de la glucemia que nadie ordenó, y la prescripción renovada.
-
-### Cuidados médicos de la familiar — EPS Sura (07-09)
-- **Radicar el memorial de impulso** al proceso de la Supersalud (el plazo de
-  respuesta ya se venció) y **la queja a Sura** por lo que sigue sin
-  autorizar (oxígeno de respaldo, renovación del aspirador, terapias física y
-  ocupacional, pañales, ambulancia). Los dos borradores están en el tablero
-  HTML entregado el 07-09.
-- **Agendar esta semana la visita del médico domiciliario** (autorizada el
-  01-09): ahí se renuevan la fórmula del mes (vence hacia el 14-09) y el
-  MIPRES de los pañales (la última entrega se acaba hacia el 16-09).
-- **Agendar** geriatría, nefrología, fisiatría y los laboratorios a domicilio
-  (con ayuno de 8–10 horas, menos la creatinina), y **confirmar el inicio**
-  de las terapias de deglución y respiratoria ya autorizadas.
+### Cuidados médicos de la familiar (24-09 — reemplaza las notas del 07 y 11-09, ya superadas)
+- **Aclarar por escrito qué está pasando con la alimentación**: la visita
+  médica domiciliaria del 14-09 registra otra vía (ya no la de antes) y otra
+  fórmula distinta a la que se venía reclamando. No se puede asumir que el
+  problema se resolvió solo: hay que preguntarlo directo en el próximo
+  control y dejarlo por escrito.
+- **Confirmar si ya despacharon** los 8 medicamentos crónicos que la EPS
+  aprobó el 18-09 (la fecha en que debían asignar prestador ya pasó).
+- **Agendar** las citas y terapias que la EPS ya autorizó entre el 18 y el
+  20-09 (neurología con prestador ya asignado; geriatría, medicina interna,
+  neurocirugía, gastroenterología, trabajo social y cuidado paliativo
+  todavía sin asignar) y confirmar el inicio de las terapias de deglución,
+  respiratoria y física a domicilio.
+- **Confirmar con el proveedor de pañales** si ya hay unidades para entregar
+  o si hay que esperar hasta el 19-10 (el MIPRES ya se renovó por 6 meses,
+  pero el documento no aclara si hay algún vacío de por medio).
+- **Tomar los exámenes de azúcar y colesterol** ya autorizados (piden ayuno
+  de 8 a 10 horas, menos uno de ellos) — es la primera vez en más de un mes
+  que hay orden y autorización a la vez para esto.
+- **Preguntarle al médico o a la enfermera de curación** por el grado real
+  de la lesión en la piel: el mismo documento del 14-09 la describe de dos
+  maneras distintas en dos secciones distintas.
 
 ### Objeciones DGH — lo que falta decidir (08-09)
 - **VCO:** ¿debe seguir las cuatro reglas (CTNCENCOS vacía y CROTIPOBJ por
@@ -20341,20 +20379,12 @@ punta hasta bajar el acta. Es lo único que dice si sirve en una audiencia. Si
 al cerrar sale «No se pudo cerrar», ahora la pantalla muestra el motivo exacto:
 copiarlo al chat.
 
-### Cuidados médicos de la familiar — lo primero de todo
-1. **Confirmar que la EPS entregó el alimento.** Si no, radicar la queja en la
-   Superintendencia y la tutela con medida provisional el mismo día.
-2. Terminar la versión premium de la app (lo visual, los gráficos, el informe
-   en PDF, los perfiles con permisos y el centro de avisos). El expediente y
-   los datos ya están al día; falta la capa de presentación.
-
-### Cuidados médicos de la familiar — lo primero
-1. Radicar el **Borrador A** (impulso a la Supersalud) por el correo oficial
-   que la misma Supersalud indicó, y el **Borrador B** (queja) en la oficina
-   de Sura pidiendo radicado escrito. Ambos están en el tablero HTML del
-   07-09 con botón de copiar.
-2. Llamar a la IPS del programa domiciliario para **agendar la visita del
-   médico** antes de que se venza la fórmula del mes.
+### Cuidados médicos de la familiar — lo primero (24-09, reemplaza las notas del 07 y 11-09)
+1. **Preguntar por escrito qué fórmula y qué vía de alimentación tiene
+   Emely hoy** — la visita del 14-09 cambió ambos datos sin explicarlo, y no
+   se puede dar por resuelto el reclamo anterior sin esa aclaración.
+2. Confirmar si ya llegaron los 8 medicamentos crónicos aprobados el 18-09 y
+   agendar las citas y terapias que faltan por asignar.
 
 ### Objeciones para DGH — lo primero
 1. Revisar la hoja **REVISAR** de los cuatro cruces y hacer el **piloto de
