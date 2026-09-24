@@ -156,3 +156,104 @@ class TestLaCitaDeUrgencias:
         glosa = "CL0101 - ESTANCIA NO PERTINENTE. PACIENTE INGRESA POR URGENCIAS, TRIAGE II."
         html = _dictamen(NORMAS_GL4637)
         assert _neutralizar_art_168_fuera_de_contexto(html, texto_glosa=glosa) == html
+
+
+class TestLoQueCazoLaRevision:
+    """Revisión adversarial corta del 24-09 (noche) sobre el primer arreglo. El
+    texto citado podía cruzar etiquetas: con una comilla sin cerrar tomaba como
+    cierre la comilla de un atributo `style="…"` y se llevaba la petición y dos
+    `</div>`. Estas pruebas miran el HTML entero, no solo el texto."""
+
+    NORMAS = "RESOLUCIÓN 2284/2023|DECRETO 1795/2000"
+
+    def _salida(self, argumento: str, normas: str = NORMAS) -> str:
+        return _neutralizar_art_168_fuera_de_contexto(
+            _dictamen(normas, argumento), texto_glosa=GLOSA_AU0602
+        )
+
+    def _sano(self, salida: str) -> None:
+        assert salida.count("<div") == salida.count("</div>"), "el HTML quedó desbalanceado"
+        assert "SE SOLICITA EL LEVANTAMIENTO" in salida, "se perdió la petición"
+        assert "background:" not in _argumento(salida), "el CSS quedó dentro del escrito"
+
+    def test_la_comilla_sin_cerrar_no_rompe_el_documento(self):
+        self._sano(
+            self._salida(
+                "ESE HUS NO ACEPTA LA GLOSA AU0602. EL ARTÍCULO 168 DE LA LEY 100 DE 1993 "
+                "ESTABLECE QUE «LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA EN FORMA "
+                "OBLIGATORIA. POR LO ANTERIOR, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+            )
+        )
+
+    def test_la_respuesta_cortada_tampoco(self):
+        self._sano(
+            self._salida(
+                "ESE HUS NO ACEPTA LA GLOSA AU0602. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA. "
+                "EL ARTÍCULO 168 DE LA LEY 100 DE 1993 SEÑALA QUE «LA ATENCIÓN INICIAL DE "
+                "URGENCIAS DEBE SER PRESTADA EN FORMA OBLIGATORIA POR TODAS LAS ENTIDADES"
+            )
+        )
+
+    def test_comillas_mezcladas(self):
+        self._sano(
+            self._salida(
+                'ESE HUS NO ACEPTA LA GLOSA AU0602. EL ARTÍCULO 168 DE LA LEY 100 DE 1993 "LA '
+                "ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA EN FORMA OBLIGATORIA”, Y LA "
+                "RESOLUCIÓN 2284/2023 EXIGE MOTIVAR LA GLOSA. SE SOLICITA EL LEVANTAMIENTO DE LA "
+                "GLOSA."
+            )
+        )
+
+    def test_la_cita_entre_comillas_rectas(self):
+        """La comilla que CIERRA la cita no es la que abre un texto citado."""
+        salida = self._salida(
+            'ESE HUS NO ACEPTA LA GLOSA AU0602. LA EPS SUSTENTA LA GLOSA EN "EL ARTÍCULO 168 DE '
+            'LA LEY 100 DE 1993" Y EN LA RESOLUCIÓN 3047 DE 2008, QUE NO APLICAN A UNA CIRUGÍA '
+            "PROGRAMADA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        self._sano(salida)
+        assert '" Y EN LA RESOLUCIÓN 3047 DE 2008' in salida
+
+    def test_dos_citas_entre_comillas_rectas_no_se_pegan(self):
+        salida = self._salida(
+            'ESE HUS NO ACEPTA LA GLOSA AU0602. LA EPS INVOCA "EL ARTÍCULO 168 DE LA LEY 100 DE '
+            '1993" Y "LA RESOLUCIÓN 3047 DE 2008" SIN MOTIVAR. SE SOLICITA EL LEVANTAMIENTO DE LA '
+            "GLOSA."
+        )
+        assert f'{FRASE_GENERAL}" Y "LA RESOLUCIÓN 3047 DE 2008" SIN MOTIVAR' in salida
+
+    def test_la_otra_norma_del_renglon_se_queda_en_el_fundamento(self):
+        salida = self._salida(
+            "ESE HUS NO ACEPTA LA GLOSA AU0602. EL DECRETO 780 DE 2016 REGULA LA AUTORIZACIÓN. "
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            "ARTÍCULO 168 DE LA LEY 100 DE 1993 Y DECRETO 780 DE 2016|RESOLUCIÓN 2284/2023",
+        )
+        fundamento = _fundamento(salida)
+        assert "DECRETO 780 DE 2016" in fundamento, fundamento
+        assert "168" not in fundamento and FRASE_GENERAL not in fundamento
+        assert "2 normas más relevantes para este caso" in fundamento
+
+    def test_en_virtud_del_articulo_no_se_come_la_palabra(self):
+        """Venía de antes: «EN VIRTUD DEL ARTÍCULO 168…» salía «EN VIRTUD DLAS…»."""
+        salida = _neutralizar_art_168_fuera_de_contexto(
+            "EN VIRTUD DEL ARTÍCULO 168 DE LA LEY 100 DE 1993, SE SOLICITA EL LEVANTAMIENTO.",
+            texto_glosa=GLOSA_AU0602,
+        )
+        assert salida.startswith(f"EN VIRTUD DE {FRASE_GENERAL}, SE SOLICITA"), salida
+
+
+class TestLaPeticionNoSeVaConLaFraseDeUrgencias:
+    """La frase suelta de urgencias se corta hasta el punto. Si quedó sin
+    punto y siguió derecho hasta la petición, se llevaba la petición: en 600
+    argumentos armados al azar, 109 veces con la versión de antes. Ahora lo de
+    urgencias se va y la petición se queda."""
+
+    def test_la_peticion_pegada_a_la_frase_de_urgencias_se_queda(self):
+        salida = _neutralizar_art_168_fuera_de_contexto(
+            "ESE HUS NO ACEPTA LA GLOSA. EL ARTÍCULO 168 DE LA LEY 100 DE 1993 «LA ATENCIÓN "
+            "INICIAL DE URGENCIAS DEBE SER PRESTADA EN FORMA OBLIGATORIA A TODOS SE SOLICITA EL "
+            "LEVANTAMIENTO DE LA GLOSA.",
+            texto_glosa=GLOSA_AU0602,
+        )
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in salida, salida
+        assert "ATENCIÓN INICIAL DE URGENCIAS" not in salida

@@ -367,7 +367,30 @@ el #814, actualizó el PC y volvió a correr el lote de la 538275.
   el aviso «REVISE EL CÓDIGO 2230» puede seguir saliendo (ver PENDIENTE).
 - Pruebas con los tres casos reales y la plantilla real: fallan 7 con la
   versión anterior, que además da «PROCEDIMIENTO QUIRÚRGICO» para el CL0101.
-  Gate local VERDE (14413). Revisión adversarial corta, aparte.
+- **La revisión adversarial corta tumbó la primera versión con seis defectos**,
+  todos metidos por el arreglo. Se corrigieron antes de llegar al hospital:
+  - con una comilla sin cerrar, la red del art. 168 cruzaba las etiquetas
+    del documento y se llevaba la petición, dejando el estilo (CSS) escrito
+    dentro del argumento. Pasaba en 323 de 600 argumentos armados al azar;
+  - con la cita entre comillas rectas, pegaba palabras;
+  - en el recuadro de normas borraba el renglón entero, aunque trajera otra
+    norma («… Y DECRETO 780 DE 2016»);
+  - el «Servicio objetado» copiado de la glosa apagaba el aviso rojo de
+    «Conceptos SIN responder». Ahora ese aviso no mira ese renglón;
+  - en el reanálisis, la observación de la EPS salía como nombre del
+    servicio, y una palabra («REPORTADO») se tomaba como código;
+  - los nombres cortos («OXIGENO», «SUTURA») salían «NO ESPECIFICADO».
+- **Y se arregló algo que venía de antes:** la frase suelta de urgencias se
+  corta hasta el punto, y cuando no había punto se llevaba la petición (109
+  de 600 con la versión anterior). Ahora lo de urgencias se va y la petición
+  se queda. De paso, «EN VIRTUD DEL ARTÍCULO 168» ya no sale «EN VIRTUD
+  DLAS REGLAS…», sino «EN VIRTUD DE LAS REGLAS…».
+- **Prueba masiva con 600 argumentos armados al azar** (comillas cerradas,
+  sin cerrar, mezcladas, rectas; la petición antes, después o en otro
+  párrafo): 0 documentos rotos, 0 peticiones perdidas y 0 textos de
+  urgencias sobrantes. Antes se perdían 109 peticiones, y el primer arreglo
+  rompía 323 documentos.
+- Cada hallazgo quedó como prueba, y fallan 13 con el primer arreglo.
 
 ---
 

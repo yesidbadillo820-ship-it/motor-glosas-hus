@@ -105,3 +105,91 @@ class TestElRenglon:
         texto = "TA0201 - TARIFA - CUPS 890201 - CONSULTA - VALOR OBJETADO: $ 50.000"
         linea = _linea_servicio_determinista("", "", texto, "TA0201")
         assert linea == "CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL (CUPS 890201)"
+
+
+class TestLoQueCazoLaRevision:
+    """Revisión adversarial corta del 24-09 (noche) sobre el primer arreglo."""
+
+    def test_la_observacion_de_la_eps_no_sale_como_servicio(self):
+        """En los conceptos vinculados del reanálisis, la observación va ANTES del
+        «Valor objetado»: la descripción es un solo tramo."""
+        texto = (
+            "AU0602 — LOS DISPOSITIVOS MÉDICOS … — VALOR OBJETADO: $85.000 — CUPS FMQ0429 — "
+            "POLICLIOXANONA 3.0 CON AGUJA CURVA CORTANTE PS-1 REF PDP683G — POLICLIOXANONA "
+            "INCLUIDA DENTRO DE LOS MATERIALES DEL PROCEDIMIENTO LA SUTURA — VALOR OBJETADO: $85.000"
+        )
+        linea = _linea_servicio_determinista("FMQ0429", "SUTURA POLIDIOXANONA 3-0", texto, "AU0602")
+        assert "INCLUIDA DENTRO DE LOS MATERIALES" not in linea, linea
+
+    def test_una_palabra_no_es_un_codigo(self):
+        texto = (
+            "CO0101 - EL CUPS REPORTADO - NO COINCIDE CON EL PROCEDIMIENTO REALIZADO 890701 - "
+            "VALOR OBJETADO $ 50.000"
+        )
+        linea = _linea_servicio_determinista("890701", "CONSULTA DE URGENCIAS", texto, "CO0101")
+        assert linea == "CONSULTA DE URGENCIAS POR MEDICINA GENERAL (CUPS 890701)", linea
+
+    def test_un_nombre_corto_no_se_vuelve_no_especificado(self):
+        texto = (
+            "SO0601 - SOPORTES - CUPS FMQ0001 - OXIGENO - VALOR OBJETADO: $ 12.000 - "
+            "NO SE EVIDENCIA SOPORTE"
+        )
+        linea = _linea_servicio_determinista(
+            "FMQ0001", "OXIGENO MEDICINAL POR HORA", texto, "SO0601"
+        )
+        assert linea == "OXIGENO MEDICINAL POR HORA", linea
+
+    def test_un_cups_del_catalogo_no_lo_reemplaza_otro_codigo(self):
+        texto = "TA0201 - TARIFA - CUPS FMQ0001 - OXIGENO POR HORA - VALOR OBJETADO: $ 12.000"
+        linea = _linea_servicio_determinista("890201", "", texto, "TA0201")
+        assert linea == "CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL (CUPS 890201)", linea
+
+
+class TestElAvisoDeConceptosSinResponder:
+    """El renglón «Servicio objetado» copia la descripción de la glosa. Si el
+    aviso de «conceptos SIN responder» lo mira, cree contestado lo que el
+    argumento no contestó (revisión corta del 24-09)."""
+
+    GLOSA = (
+        "SO0601 - AUSENCIA DE SOPORTES - CUPS FMQ0001 - OXIGENO POR HORA EN HOSPITALIZACION - "
+        "VALOR OBJETADO: $ 120.000 - NO SE EVIDENCIA ORDEN MEDICA. ADICIONALMENTE SE GLOSA EL "
+        "OXIGENO COBRADO POR HORA Y NO POR JORNADA"
+    )
+
+    def test_el_renglon_del_servicio_haria_creer_contestada_la_objecion(self):
+        """El mecanismo, para que se entienda por qué el aviso no lo mira."""
+        from app.services.glosa_service import GlosaService
+        from app.services.subconceptos_glosa import (
+            auditar_subconceptos_respondidos,
+            detectar_subconceptos,
+        )
+
+        subs = detectar_subconceptos(self.GLOSA)
+        html = GlosaService.__new__(GlosaService)._generar_dictamen_html(
+            codigo="SO0601",
+            valor="$120.000",
+            cod_res="RE9901",
+            desc_res="GLOSA NO ACEPTADA",
+            argumento=(
+                "ESE HUS NO ACEPTA LA GLOSA SO0601. LA ORDEN MÉDICA OBRA EN LA HISTORIA "
+                "CLÍNICA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+            ),
+            eps="DISPENSARIO MEDICO",
+            tipo="SOPORTES",
+            servicio="OXIGENO POR HORA EN HOSPITALIZACION",
+        )
+        assert auditar_subconceptos_respondidos(html, subs) == (True, [])
+        import re
+
+        sin_servicio = re.sub(r"<b>\s*Servicio objetado:\s*</b>[^<]*", "", html, flags=re.I)
+        ok, omitidos = auditar_subconceptos_respondidos(sin_servicio, subs)
+        assert not ok and any("OXIGENO COBRADO POR HORA" in o for o in omitidos)
+
+    def test_el_aviso_se_calcula_sin_el_renglon_del_servicio(self):
+        from pathlib import Path
+
+        fuente = (
+            Path(__file__).resolve().parents[2] / "app" / "services" / "glosa_service.py"
+        ).read_text(encoding="utf-8")
+        assert "auditar_subconceptos_respondidos(_sin_servicio, _subs)" in fuente
+        assert "auditar_subconceptos_respondidos(dictamen, _subs)" not in fuente

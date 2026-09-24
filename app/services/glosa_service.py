@@ -2235,16 +2235,29 @@ def _sin_el_art_168_en_el_fundamento(html: str, pat_art168: "re.Pattern[str]") -
     if not m:
         return html, 0
     renglones = [r for r in re.split(r"<br\s*/?>", m.group("lista")) if r.strip()]
-    quedan = [r for r in renglones if not pat_art168.search(r)]
-    if len(quedan) == len(renglones):
+    quedan = []
+    for renglon in renglones:
+        if not pat_art168.search(renglon):
+            quedan.append(renglon)
+            continue
+        # Se va la cita, no el renglón: «ARTÍCULO 168 DE LA LEY 100 DE 1993 Y
+        # DECRETO 780 DE 2016» conserva el decreto (segunda revisión, 24-09).
+        resto = pat_art168.sub(" ", renglon)
+        resto = re.sub(r"^[\s,;]*(?:(?:Y|E)\s+)?", "", resto)
+        resto = re.sub(r"(?:\s+(?:Y|E))?[\s,;]*$", "", resto)
+        resto = re.sub(r"\b(Y|E)\s+(?:Y|E)\b", r"\1", re.sub(r"\s{2,}", " ", resto))
+        if _ES_NORMA_CITABLE.search(resto):
+            quedan.append(resto)
+    if quedan == renglones:
         return html, 0
+    tocados = sum(1 for r in renglones if pat_art168.search(r))
     if not quedan:
         # El recuadro de afuera abre dos <div> antes del rótulo y cierra
         # justo después de la lista.
         ini = html.rfind("<div", 0, html.rfind("<div", 0, m.start()))
         fin = html.find("</div>", m.end())
         if ini >= 0 and fin >= 0:
-            return html[:ini] + html[fin + len("</div>") :], len(renglones)
+            return html[:ini] + html[fin + len("</div>") :], tocados
         return html, 0
     rotulo = (
         "1 norma relevante para este caso"
@@ -2252,7 +2265,7 @@ def _sin_el_art_168_en_el_fundamento(html: str, pat_art168: "re.Pattern[str]") -
         else f"{len(quedan)} normas más relevantes para este caso"
     )
     nuevo = m.group("cab") + rotulo + m.group("medio") + "<br>".join(quedan) + m.group("fin")
-    return html[: m.start()] + nuevo + html[m.end() :], len(renglones) - len(quedan)
+    return html[: m.start()] + nuevo + html[m.end() :], tocados
 
 
 def _neutralizar_art_168_fuera_de_contexto(
@@ -2285,9 +2298,14 @@ def _neutralizar_art_168_fuera_de_contexto(
     # la cita inaplicable pasara derecho hasta el papel que firma el
     # auditor. Ahora «DE» y «LA» son cada uno opcionales por su lado, así
     # que las cuatro formas caen: «DE LA LEY», «DE LEY», «LA LEY», «LEY».
+    #
+    # 24-09-2026 (segunda revisión): con «\b» delante. Sin él, «EN VIRTUD DEL
+    # ARTÍCULO 168…» casaba desde la «EL» de «DEL» y salía «EN VIRTUD DLAS
+    # REGLAS…». Y la preposición se conserva: «DEL» → «DE LAS REGLAS», «AL» →
+    # «A LAS REGLAS».
     pat_art168 = re.compile(
-        r"(?:EL\s+|AL\s+|SEGÚN\s+EL\s+|CONFORME\s+AL?\s+)?"
-        r"(?:ART[ÍI]?CULOS?|ARTS?\.?)\s*168"
+        r"(?:\b(?P<pre>EL|AL|DEL|SEGÚN\s+EL|CONFORME\s+AL?)\s+)?"
+        r"\b(?:ART[ÍI]?CULOS?|ARTS?\.?)\s*168"
         r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*|\s+DE\s+)?\s*(?:1993)?",
         re.IGNORECASE,
     )
@@ -2316,29 +2334,70 @@ def _neutralizar_art_168_fuera_de_contexto(
     # Y en el FUNDAMENTO NORMATIVO el renglón se QUITA, no se cambia: ese
     # filtro ya corrió cuando se armó el escrito, así que la frase general
     # quedaba en la lista como si fuera una norma, bajo un rótulo de «3 normas».
+    #
+    # Segunda revisión del mismo día: el texto citado no puede cruzar una
+    # etiqueta ni un renglón, ni tener otra comilla adentro. Sin ese límite,
+    # con una comilla sin cerrar, el patrón tomaba como cierre la comilla de un
+    # atributo `style="…"` y se llevaba la petición y dos `</div>`. Y solo se
+    # va si de verdad es el texto de urgencias: con «"EL ARTÍCULO 168…" Y "LA
+    # RESOLUCIÓN…"», la comilla que CIERRA la cita se leía como la que abre.
     frase_general = "LAS REGLAS GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD"
+
+    def _por_la_frase_general(m: "re.Match[str]") -> str:
+        pre = re.sub(r"\s+", " ", (m.group("pre") or "").upper())
+        prefijo = {
+            "DEL": "DE ",
+            "AL": "A ",
+            "SEGÚN EL": "SEGÚN ",
+            "CONFORME AL": "CONFORME A ",
+            "CONFORME A": "CONFORME A ",
+        }
+        return prefijo.get(pre, "") + frase_general
+
     pat_art168_con_su_texto = re.compile(
-        pat_art168.pattern
-        + r"(?:\s*,?\s*(?:QUE\s+)?(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|REZA|CONSAGRA)"
-        r"(?:\s+QUE)?)?\s*:?\s*(?:«[^«»]*»|“[^”]*”|\"[^\"]*\")",
+        r"(?P<cita>" + pat_art168.pattern + r")"
+        r"(?P<conector>(?:\s*,?\s*(?:QUE\s+)?(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|REZA|CONSAGRA)"
+        r"(?:\s+QUE)?)?\s*:?\s*)"
+        r"(?P<texto>[«“\"][^«»“”\"<>\n]{0,600}[»”\"])",
         re.IGNORECASE,
     )
+
+    def _cita_con_su_texto(m: "re.Match[str]") -> str:
+        general = _por_la_frase_general(m)
+        texto = m.group("texto")
+        if "URGENCIA" in texto.upper() and not _LA_PETICION.search(texto):
+            return general
+        return general + m.group("conector") + texto
+
     nuevo, n0 = _sin_el_art_168_en_el_fundamento(dictamen, pat_art168)
-    nuevo, n1 = pat_art168_con_su_texto.subn(frase_general, nuevo)
-    nuevo, n = pat_art168.subn(frase_general, nuevo)
+    nuevo, n1 = pat_art168_con_su_texto.subn(_cita_con_su_texto, nuevo)
+    nuevo, n = pat_art168.subn(_por_la_frase_general, nuevo)
     pat_cita_de_urgencias = re.compile(
-        r"\s*[,:]?\s*(?:«\s*|“\s*|\"\s*)LA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\b"
-        r"[^«»“”\"]*(?:»|”|\")",
+        r"\s*[,:]?\s*[«“\"]\s*LA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\b"
+        r"[^«»“”\"<>\n]{0,600}[»”\"]",
         re.IGNORECASE,
     )
-    nuevo, n3 = pat_cita_de_urgencias.subn("", nuevo)
-    # También frase suelta "atención inicial de urgencias" cuando no aplica
+    nuevo, n3 = pat_cita_de_urgencias.subn(
+        lambda m: m.group(0) if _LA_PETICION.search(m.group(0)) else "", nuevo
+    )
+    # También frase suelta "atención inicial de urgencias" cuando no aplica.
+    # (24-09-2026: sin cruzar etiquetas; si el punto queda del otro lado de
+    # una, la frase se queda a la vista antes que romper el documento.)
     pat_atencion_inicial = re.compile(
         r"\bLA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\s+"
-        r"DEBE\s+SER\s+PRESTADA[^.]{0,200}\.",
+        r"DEBE\s+SER\s+PRESTADA[^.<>]{0,200}\.",
         re.IGNORECASE,
     )
-    nuevo, n2 = pat_atencion_inicial.subn("", nuevo)
+
+    # Y se corta hasta el punto… salvo la petición: si la oración de urgencias
+    # quedó sin punto y siguió derecho hasta «SE SOLICITA EL LEVANTAMIENTO», lo
+    # de urgencias se va y la petición se queda (24-09-2026: en 600 argumentos
+    # armados al azar, esta frase se llevaba la petición en 109).
+    def _sin_la_frase_de_urgencias(m: "re.Match[str]") -> str:
+        peticion = _LA_PETICION.search(m.group(0))
+        return m.group(0)[peticion.start() :] if peticion else ""
+
+    nuevo, n2 = pat_atencion_inicial.subn(_sin_la_frase_de_urgencias, nuevo)
     n += n0 + n1 + n3
     if n + n2:
         logger.warning(
@@ -6608,9 +6667,13 @@ def _es_descripcion_rota(descripcion: str) -> bool:
 # objetado: $ … - observación», unido con « - ») y el reanálisis del servidor
 # (lo mismo, unido con « — »). Lo que va entre el código y «Valor objetado» es
 # la descripción del servicio que la entidad glosó.
+# Segunda revisión (24-09): el código tiene que llevar algún número («CUPS
+# REPORTADO - …» no es un código), y la descripción es UN solo tramo: en los
+# conceptos vinculados del reanálisis la observación de la EPS va antes del
+# «Valor objetado», y sin ese límite salía escrita como nombre del servicio.
 _RENGLON_DEL_CONCEPTO = re.compile(
-    r"\bCUPS\s*:?\s*(?P<codigo>[A-Z0-9][A-Z0-9.\-]{1,24})\s+[-–—]\s+"
-    r"(?P<descripcion>[^\n]{3,200}?)\s+[-–—]\s+VALOR\s+OBJETADO\b",
+    r"\bCUPS\s*:?\s*(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})\s+[-–—]\s+"
+    r"(?P<descripcion>(?:(?!\s[-–—]\s)[^\n]){3,200}?)\s+[-–—]\s+VALOR\s+OBJETADO\b",
     re.IGNORECASE,
 )
 
@@ -6671,6 +6734,13 @@ def _linea_servicio_determinista(
     _desc_oficial = ""
     cups = (cups or "").strip()
     renglon = _servicio_del_renglon_del_concepto(texto_glosa, cups)
+    if renglon and cups and _cups_esta_en_catalogo(cups) and renglon[0].upper() != cups.upper():
+        # Un CUPS ya reconocido en el catálogo no lo reemplaza otro código.
+        renglon = None
+    if renglon and _es_descripcion_rota(renglon[1]):
+        # «OXIGENO», «SUTURA»: nombres cortos pero ciertos. Antes que dejar
+        # «NO ESPECIFICADO EN LA GLOSA», se sigue como antes.
+        renglon = None
     if renglon:
         # El código del renglón manda sobre el extraído: en el AU0601 de la
         # misma factura el extractor tomó «2230», que es la referencia del
@@ -14562,7 +14632,15 @@ class GlosaService:
                     auditar_subconceptos_respondidos,
                 )
 
-                _ok_sc, _omitidos = auditar_subconceptos_respondidos(dictamen, _subs)
+                # Sin el renglón «Servicio objetado»: es el dato de qué se
+                # facturó, no una respuesta. Desde el 24-09 copia la
+                # descripción de la glosa, y con ella la palabra clave de un
+                # concepto (OXIGENO, HABITACION…) que el argumento no contestó:
+                # el aviso rojo desaparecía (segunda revisión, 24-09).
+                _sin_servicio = re.sub(
+                    r"<b>\s*Servicio objetado:\s*</b>[^<]*", "", dictamen, flags=re.IGNORECASE
+                )
+                _ok_sc, _omitidos = auditar_subconceptos_respondidos(_sin_servicio, _subs)
                 if _omitidos:
                     logger.warning(
                         f"[SUBCONCEPTOS-OMITIDOS] el dictamen no abordó "
