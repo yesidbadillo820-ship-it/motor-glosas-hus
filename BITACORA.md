@@ -299,6 +299,51 @@ lo prohíbe. Esta sesión lo cambió por el lector único `_dinero.a_entero`, y 
 sesión del ADRES hizo lo mismo en el #813. Se dejó su versión, que es igual.
 Da los mismos números en el formato de DGH («82.234,00» → 82234).
 
+**La prueba con el caso real (24-09, noche: GL-4636 a GL-4638).** Yesid fusionó
+el #814, actualizó el PC y volvió a correr el lote de la 538275.
+
+- **Lo que se buscaba se cumplió en esta corrida.** El AU0602 ya no cita la
+  causal entre comillas ni dice «EN LOS TÉRMINOS DE DISPOSITIVOS…». En el
+  AU0601, la IA hizo justo lo que se le pidió: nombró la causal con sus
+  palabras y se la atribuyó a la entidad («LA AFIRMACION DE LA AUDITORIA DE
+  QUE EL NÚMERO DE DISPOSITIVOS MÉDICOS FACTURADOS DIFERE DE LO
+  AUTORIZADO…»). Es una sola corrida y la IA varía: hay que seguir mirando en
+  los próximos lotes.
+- **Que el PC corre la versión nueva es muy probable** (no se vio
+  `/sistema/version`). Los tres textos son nuevos, porque el prompt cambió, y
+  sale «CÓDIGO FMQ0429» en mayúscula, que solo escribe la versión nueva.
+- **Un defecto nuevo del motor, reproducido.** En el AU0602 salió «LAS REGLAS
+  GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD «LA ATENCIÓN
+  INICIAL DE URGENCIAS DEBE SER PRESTADA EN FORMA OBLIGATORIA…»».
+  - Esa frase la escribe una red de agosto
+    (`_neutralizar_art_168_fuera_de_contexto`). Cuando la glosa no es de
+    urgencias, cambia la cita del art. 168 de la Ley 100 por esa frase
+    general.
+  - El texto citado de urgencias solo lo quita si encuentra el punto dentro
+    de 200 letras. En una oración larga no lo encuentra.
+  - Resultado: el escrito le atribuye a «las reglas generales» un texto de
+    urgencias, en una cirugía programada. La misma frase aparece además en
+    «FUNDAMENTO NORMATIVO», como si fuera una norma.
+  - Con el texto crudo reconstruido sale, letra por letra, lo de la pantalla.
+- **Para corregir a mano antes de radicar** (es contenido de la IA; decide el
+  auditor):
+  - **AU0602:** la oración de arriba, que además no tiene verbo. La tarifa
+    («SOAT PLENO, SEGÚN EL CONTRATO … VENCIDO», contra el factor 0.80 de la
+    ficha). Y que no contesta lo que dijo la entidad: la sutura «incluida
+    dentro de los materiales del procedimiento».
+  - **AU0601:** dice que el Decreto 1795 de 2000 «reafirma la cobertura de
+    los servicios prestados por el HUS sin requerir autorización previa». Un
+    decreto del 2000 no nombra al HUS: hay que verificarlo contra el texto,
+    y lo más probable es que no diga eso. También afirma lo que muestran la
+    factura y la historia («un solo drenaje», «confirma la utilización»)
+    sin dar folio.
+  - **CL0101:** «Servicio objetado: PROCEDIMIENTO QUIRÚRGICO», pero lo
+    objetado es la estancia (129A02H, INTERNACIÓN ADULTOS COMPLEJIDAD ALTA
+    HABITACIÓN MÚLTIPLE); en la corrida anterior (GL-4635) estaba bien.
+    Sigue sin contestar lo de «procedimiento ambulatorio», y sigue citando el
+    art. 17 de la Ley 23 de 1981.
+  - Los tres siguen con «Fechas no ingresadas».
+
 ---
 
 ### Se escribe la ley de la bitácora, y un repaso de lo suelto de la semana (24-09)
@@ -19141,21 +19186,24 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   reiniciado, sale SIN la comilla `«`.~~ **Confirmado** (GL-4634: el mismo
   texto de la IA, ya sin la comilla).
 - ~~«código» en minúscula~~: **arreglado** (24-09, tarde).
-- **LO PRIMERO — probar con el caso real el arreglo de la «definición
-  taxativa» (PR #814).** Yesid escogió la opción (a): el prompt le da a la IA
-  el resumen del catálogo sin comillas y le ordena no citarlo. Después de
-  fusionar y actualizar el PC, volver a analizar el AU0602 de la 538275.
-  Como el prompt cambió, **la IA vuelve a responder** (no usa la respuesta
-  guardada) y el texto será otro. Hay que revisar que no cite la causal entre
-  comillas ni diga «EN LOS TÉRMINOS DE DISPOSITIVOS…». Costo avisado: cada
-  glosa vuelve a consultar la IA una vez, y los textos cambian.
-  Si no alcanza, quedan las otras dos opciones:
-  (b) darle a la IA el texto de la causal tal como viene en la glosa;
-  (c) corregir el catálogo con el texto oficial del Manual; hace falta la
-  fuente, no se inventa.
-  Mientras tanto, el AU0602 se corrige a mano antes de radicar: quitar «EN
-  VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS MÉDICOS NO
-  CORRESPONDEN A LOS AUTORIZADOS, Y».
+- **LO PRIMERO — la red del art. 168 (`_neutralizar_art_168_fuera_de_contexto`).**
+  Cuando cambia la cita del art. 168 por «LAS REGLAS GENERALES DEL SISTEMA
+  GENERAL…», el texto de urgencias que la acompaña se queda si la oración es
+  larga, porque solo lo busca dentro de 200 letras hasta el punto. Además, la
+  frase general termina en «FUNDAMENTO NORMATIVO» como si fuera una norma.
+  Está reproducido con el AU0602 (GL-4637).
+- «Servicio objetado» que no corresponde al concepto: el CL0101 (GL-4638) salió
+  como «PROCEDIMIENTO QUIRÚRGICO». Hay que validarlo contra el dato del
+  concepto: la lista de conceptos de la factura trae su CUPS y su
+  descripción. Es un dato, no una red.
+- Atribuciones que el verificador no comprueba, como el Decreto 1795/2000 «sin
+  requerir autorización previa»: el verificador mira que la norma exista, no
+  lo que se le atribuye.
+- ~~Probar con el caso real el arreglo de la «definición taxativa» (PR
+  #814)~~: **probado en el lote GL-4636 a GL-4638**. En esa corrida no volvió
+  a salir. Hay que seguir mirando en los próximos lotes; si reaparece,
+  quedan las opciones (b), darle a la IA el texto de la causal tal como viene
+  en la glosa, y (c), corregir el catálogo con el texto oficial.
 - ~~`catalogo_glosas.py` dice «definición exacta»~~: corregido; el encabezado
   ahora dice que es un resumen.
 - La red de citas toma por «pedazo de la causal» una cita que aparece seguida
@@ -20769,11 +20817,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 tarde:** fusionar el PR #814, actualizar el PC y volver a
-analizar el AU0602 de la 538275. La IA va a responder de nuevo (el prompt
-cambió): revisar que no cite la causal entre comillas (ver PENDIENTE).
-Mientras tanto, ese escrito se corrige a mano. La comilla del AU0602 ya quedó
-confirmada. Desde ahora,
+**Lo primero, 24-09 noche:** la red del art. 168, que deja texto de urgencias
+colgado de «LAS REGLAS GENERALES…» (reproducido con el GL-4637), y el
+«Servicio objetado» que no corresponde al concepto (GL-4638). La «definición
+taxativa» ya se probó con el caso real. Los tres escritos de la 538275 se
+corrigen a mano antes de radicar (ver la entrada de arriba). Desde ahora,
 **actualizar siempre con `tools\autodeploy_motor_local.cmd YA`, nunca con
 `git pull`**. Mientras GitHub
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
