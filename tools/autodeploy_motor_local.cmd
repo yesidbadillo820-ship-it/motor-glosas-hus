@@ -184,6 +184,14 @@ rem                             queda anotado en el registro. No saber
 rem                             no es lo mismo que saber que esta mal,
 rem                             y dejar el hospital sin desplegar por
 rem                             una consulta que falla seria peor.
+rem    GITHUB NO LA CORRIO   -> se aplica, y queda anotado (24-09-2026).
+rem                             Desde el 15-09 la cuenta no tiene minutos
+rem                             de Actions: GitHub marca "fallo" en tres
+rem                             segundos sin prestar maquina. Un rojo de
+rem                             verdad -una revision que SI corrio y
+rem                             fallo- sigue frenando. Lo decidio Yesid.
+rem                             El dato que lo distingue esta explicado
+rem                             en tools\estado_revision.ps1.
 rem
 rem  LA ORDEN DEL AUDITOR SIGUE MANDANDO: llamando al bot con YA se
 rem  aplica aunque este en rojo. Se anota en mayusculas para que
@@ -217,6 +225,9 @@ if "%REVISION%"=="CORRIENDO" (
 )
 if "%REVISION%"=="NOSESABE" (
   echo [%date% %time%] no se pudo preguntar por la revision automatica ^(sin internet, sin llave, o GitHub no contesto^): se aplica igual, como hasta hoy. Si esto sale siempre, revise data\github_token.txt >> "%LOG%"
+)
+if "%REVISION%"=="NOCORRIO" (
+  echo [%date% %time%] GitHub no llego a correr la revision de %REMOTO:~0,7% ^(la cuenta no tiene minutos: ninguna maquina tomo el trabajo^). Se aplica igual: el control de verdad es el gate local, tools\VERIFICAR.cmd >> "%LOG%"
 )
 
 

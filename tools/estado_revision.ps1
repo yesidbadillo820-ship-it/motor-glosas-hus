@@ -10,6 +10,8 @@
     ROJO       la revision termino y fallo. -> NO aplicar
     CORRIENDO  todavia esta revisando.      -> esperar
     NOSESABE   no se pudo preguntar.        -> decide quien llama
+    NOCORRIO   GitHub dio "fallo" sin haber -> se aplica, y queda
+               corrido nada (sin minutos).     anotado por que
 
   POR QUE "NOSESABE" Y NO "ROJO" CUANDO FALLA LA CONSULTA:
   no saber no es lo mismo que saber que esta mal. Si esto devolviera
@@ -80,16 +82,62 @@ if ($revisiones.Count -eq 0) { Responder "CORRIENDO" }
 
 # Una sola en rojo basta para no bajar el codigo.
 $malas = @("failure", "timed_out", "startup_failure", "action_required")
-foreach ($c in $revisiones) {
-  if ($c.status -eq "completed" -and $malas -contains $c.conclusion) {
-    Responder "ROJO"
-  }
+$falladas = @($revisiones | Where-Object { $_.status -eq "completed" -and $malas -contains $_.conclusion })
+
+# ── Un "fallo" que nadie corrio no es un rojo (24-09-2026) ─────────
+#
+#  Desde el 15-09-2026 la cuenta de GitHub no tiene minutos de Actions.
+#  Desde entonces CADA commit sale con todas sus revisiones en "failure"
+#  sin que ninguna haya corrido: GitHub las da por falladas en tres
+#  segundos, sin prestarles una maquina. Contestar ROJO a eso dejaba al
+#  hospital sin recibir NINGUN arreglo, mientras el control de verdad ya
+#  se hace antes, en local (tools\VERIFICAR.cmd).
+#
+#  La diferencia se lee en un DATO de GitHub, no en una suposicion. Una
+#  revision que de verdad corrio tuvo una maquina (runner_id distinto de
+#  0) y pasos ejecutados. Comparado el 24-09 contra el API de GitHub:
+#    corrio y paso   (15-09, PR #741): runner_id 1000007746, con pasos
+#    nadie la corrio (24-09, PR #809): runner_id 0, sin maquina, sin pasos
+#
+#  Solo se perdona la que se PUEDE PROBAR que nadie corrio. Una que corrio
+#  y fallo sigue siendo ROJO. Y si no se logra averiguar -la consulta de
+#  los trabajos falla, o la revision no es de GitHub Actions- tambien es
+#  ROJO: aqui ya se sabe que dice "failure", y eso no se perdona a ciegas.
+#
+#  Lo decidio Yesid el 24-09-2026: mientras no haya minutos, que el
+#  autodespliegue no crea en ese rojo.
+$trabajos = @{}
+$corridas = @($falladas | ForEach-Object {
+  if ("$($_.details_url)" -match '/actions/runs/(\d+)') { $Matches[1] }
+} | Select-Object -Unique)
+foreach ($idCorrida in $corridas) {
+  try {
+    $t = Invoke-RestMethod -Uri "https://api.github.com/repos/$Proyecto/actions/runs/$idCorrida/jobs?filter=latest&per_page=100" -Headers $cabeceras -TimeoutSec $Segundos -Method Get
+    foreach ($j in @($t.jobs)) { $trabajos["$($j.id)"] = $j }
+  } catch { }
+}
+
+function NadieLaCorrio($revision) {
+  $j = $trabajos["$($revision.id)"]
+  if ($null -eq $j) { return $false }
+  $pasos = @($j.steps | Where-Object { $null -ne $_ })
+  return ([int64]$j.runner_id -eq 0) -and [string]::IsNullOrWhiteSpace("$($j.runner_name)") -and ($pasos.Count -eq 0)
+}
+
+$sinCorrer = 0
+foreach ($c in $falladas) {
+  if (NadieLaCorrio $c) { $sinCorrer++ } else { Responder "ROJO" }
 }
 
 # Si alguna sigue trabajando, todavia no se sabe como termina.
 foreach ($c in $revisiones) {
   if ($c.status -ne "completed") { Responder "CORRIENDO" }
 }
+
+# Todas terminaron, ninguna fallo de verdad, pero alguna "fallo" sin que
+# nadie la corriera: no hubo veredicto completo. Se dice con su propia
+# palabra para que el registro del autodespliegue diga POR QUE se aplico.
+if ($sinCorrer -gt 0) { Responder "NOCORRIO" }
 
 # Todas terminaron y ninguna fallo. "cancelled" y "skipped" no son
 # fallas: son revisiones que no llegaron a dar veredicto — y fue
