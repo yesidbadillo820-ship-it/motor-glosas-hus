@@ -70,6 +70,41 @@ dañándola a propósito):
   valor y el motivo que dio el servidor, y ya no dice «Todos quedaron
   guardados» cuando no es cierto.
 
+**Lo que cazó la revisión adversarial antes de que llegara al hospital.** Se
+pusieron agentes independientes a tratar de romper el cambio, y un segundo
+agente confirmó cada hallazgo. Dos eran defectos que había metido **el propio
+arreglo de hoy**:
+
+- **La regla del byte.** Windows no carga un `.cmd` en memoria: lo relee del
+  disco renglón por renglón, contando bytes. El autodespliegue hace
+  `git reset`, que **reemplaza su propio archivo mientras corre**. La primera
+  versión del arreglo tenía 841 bytes de más antes de ese punto, y el
+  autodespliegue del PC habría seguido leyendo a mitad de otro renglón y
+  saltado **justo el reinicio del motor**: el mismo motor viejo que se estaba
+  arreglando. Ahora lo de arriba del reset mide exactamente lo mismo que antes
+  (11675 bytes) y una prueba lo cuida y explica la regla.
+- **La petición de levantamiento.** El arreglo de la frase «definitiva» dejaba
+  sola la última oración del argumento; si esa oración traía la petición y la
+  frase juntas («SE SOLICITA EL LEVANTAMIENTO…, TODA VEZ QUE LA PRESENTE
+  RESPUESTA ES DEFINITIVA»), **se borraba la petición**. Ahora una oración con
+  petición nunca se borra: se deja entera y se anota para revisarla a mano.
+- De la tarjeta del lote: ya no ofrece «Marcar factura como RESPONDIDA» si
+  falta un concepto, la lista roja ya no tapa los dictámenes, dice el motivo
+  también cuando el análisis ni se pidió (sin EPS, sesión vencida, soporte
+  pesado), y **ya no promete que el PDF consolidado diga qué falta** (ver el
+  primer punto de PENDIENTE: la portada no lo dice bien).
+- La prueba de la llave de GitHub ponía en rojo el gate del PC justo cuando la
+  llave estaba bien puesta. Corregida.
+
+**⚠ La portada del PDF consolidado lista mal lo que falta (viene del 21-09,
+Fase 1).** Para decir qué conceptos «NO responde» el documento, toma todas las
+otras filas de la factura. Eso mete la glosa padre, con el valor de toda la
+factura, y —como cada análisis por concepto crea una fila nueva— también los
+dictámenes de las corridas anteriores. Si una factura se analizó más de una
+vez, **esa lista y el «Valor SIN responder» de la portada salen inflados**.
+Hasta que se arregle: no radique la portada del consolidado sin revisar a mano
+esa lista.
+
 **Para no volver a caer en lo mismo:**
 
 - **Para actualizar el motor, NO use `git pull`.** Use
@@ -18829,6 +18864,21 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ### Motor del hospital y AU0602 (24-09, tarde — ver la entrada de arriba)
 
+- **LO PRIMERO — la portada del PDF consolidado** (`/glosas/lote/consolidado.pdf`,
+  `app/api/routers/glosas.py`): los «conceptos que este documento no responde»
+  deben salir de los conceptos de la factura (`ConceptoGlosaRecord`), no de
+  todas las filas de la factura. Hoy mete la glosa padre y los dictámenes de
+  corridas anteriores, y el «Valor SIN responder» sale inflado. La fila del
+  dictamen no guarda de qué concepto es: el arreglo de fondo es guardar ese
+  dato (un campo, no una red).
+- **La regla del byte, arreglo permanente:** que el autodespliegue no pueda
+  reescribirse a sí mismo mientras corre (meter el bloque del reset entre
+  paréntesis, o correr una copia desde la carpeta temporal). Hay que
+  probarlo en Windows antes: aquí no hay cmd.exe. Lo mismo aplica a
+  `servidor_motor_local.cmd`, que corre sin parar como vigilante.
+- Cuando la frase «definitiva» va en la misma oración que la petición, la
+  oración se deja entera: en el registro sale `[FRASE-DEFINITIVA] … Revísela a
+  mano`. Falta que la pantalla también lo avise.
 - **Confirmar que AU0602 de la HUS0000538275, analizado con el motor ya
   reiniciado, sale SIN la comilla `«`.** Es la última prueba de que la causa
   era el motor viejo en memoria.
