@@ -36,6 +36,8 @@ from __future__ import annotations
 import pytest
 
 from app.services.glosa_service import (
+    _MARCA_DE_ORACION_MUERTA,
+    _borrar_las_oraciones_marcadas,
     _descomillar_citas_falsas,
     _es_una_proposicion_citable,
     _quitar_comillas_sin_cerrar,
@@ -231,6 +233,206 @@ class TestLaComillaDelAU0602:
         assert "«" not in r and "»" not in r, r
         assert "PACTA SUNT SERVANDA" in r
         assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in r
+        # 24-09-2026 (tarde): esta prueba solo miraba la comilla, y pasaba con
+        # el pedazo de la causal todavía pegado. Ver TestElGL4634.
+        assert "DEFINICIÓN TAXATIVA" not in r, r
+
+
+# ── El caso real, tal como salió en el lote del 24-09 (GL-4634) ────────────
+#
+# El texto que devolvió la IA (el mismo del GL-4632: la respuesta guardada) y la
+# glosa tal como la carga la pantalla del lote. Con esto, la red de antes
+# producía el GL-4634 LETRA POR LETRA —se comprobó el 24-09—:
+#
+#   «…EN VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS
+#    MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS, Y DE ACUERDO CON…»
+#
+# El crudo es una reconstrucción (el original vive en la memoria de la IA del
+# PC); que la red de antes lo convierta exactamente en lo que salió en pantalla
+# es lo que lo respalda.
+_CRUDO_GL4634 = (
+    "ESE HUS NO ACEPTA LA GLOSA AU0602 POR CONCEPTO DE DISPOSITIVOS MÉDICOS NO AUTORIZADOS, "
+    "APLICADA POR DISPENSARIO MEDICO A LA FACTURA HUS0000538275, POR VALOR OBJETADO DE "
+    "$85.000. EL SERVICIO PRESTADO ES UN PROCEDIMIENTO QUIRÚRGICO, código FMQ0429, FACTURADO "
+    "CONFORME A LA TARIFA SOAT PLENO EN EL CONTRATO 440-DIGSA/DMBUG-2025 VIGENTE HASTA 30 DE "
+    "JULIO DE 2026. LA ENTIDAD RECLAMA QUE LOS DISPOSITIVOS INCLUIDOS NO CORRESPONDEN A LOS "
+    "AUTORIZADOS, SIN EMBARGO DICHOS ELEMENTOS FORMAN PARTE INTEGRAL DE LOS MATERIALES DEL "
+    "PROCEDIMIENTO Y ESTÁN DOCUMENTADOS EN LOS SOPORTES ADJUNTOS. EN VIRTUD DE LA DEFINICIÓN "
+    "TAXATIVA, «DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS», Y DE ACUERDO CON LAS "
+    "REGLAS GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD, « EN APLICACIÓN DEL "
+    "PRINCIPIO PACTA SUNT SERVANDA Y DE LA RESOLUCIÓN 2284/2023, SE SOLICITA EL LEVANTAMIENTO "
+    "DE LA GLOSA."
+)
+_GLOSA_DEL_LOTE = (
+    "AU0602 - Los dispositivos médicos que vienen relacionados o justificados en los soportes "
+    "de la factura de venta en salud no corresponden a los autorizados, sin la debida "
+    "justificación - CUPS FMQ0429 - POLICLIOXANONA 3.0 CON AGUJA CURVA CORTANTE PS-1 REF "
+    "PDP683G - Valor objetado: $ 85.000 - POLICLIOXANONA INCLUIDA DENTRO DE LOS MATERIALES "
+    "DEL PROCEDIMIENTO LA SUTURA"
+)
+_CITA_GL4634 = "DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS"
+
+
+class TestElGL4634:
+    """24-09-2026, tarde. El lote de la 538275 volvió a sacar el AU0602 sin la
+    comilla, pero con el pedazo de la causal pegado a media oración. Así
+    escrito, el hospital decía que los dispositivos no correspondían a lo
+    autorizado: justo lo que alega la entidad.
+
+    Dos huecos, y había que tapar los dos juntos:
+
+    1. La red reconocía un pedazo de la causal solo si iba SEGUIDO, palabra por
+       palabra. La IA lo resumió (se saltó «que vienen relacionados o
+       justificados en los soportes…») y la red lo tomó por una cita buena.
+    2. Si lo hubiera reconocido, habría borrado la oración entera, que era la
+       misma que terminaba en «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA». Arreglar
+       solo el punto 1 dejaba el escrito sin petición.
+    """
+
+    def _salida(self) -> str:
+        return _descomillar_citas_falsas(
+            _CRUDO_GL4634, _issue(_CITA_GL4634), texto_glosa=_GLOSA_DEL_LOTE
+        )
+
+    def test_el_resumen_de_la_causal_no_es_una_cita(self):
+        assert not _es_una_proposicion_citable(_CITA_GL4634, _GLOSA_DEL_LOTE)
+
+    def test_el_pedazo_y_su_presentacion_se_van(self):
+        r = self._salida()
+        assert "DEFINICIÓN TAXATIVA" not in r
+        assert "EN LOS TÉRMINOS DE DISPOSITIVOS" not in r
+        assert "«" not in r and "»" not in r
+
+    def test_la_peticion_y_su_fundamento_se_quedan(self):
+        r = self._salida()
+        assert r.endswith(
+            "SOPORTES ADJUNTOS. DE ACUERDO CON LAS REGLAS GENERALES DEL SISTEMA GENERAL DE "
+            "SEGURIDAD SOCIAL EN SALUD, EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA Y DE "
+            "LA RESOLUCIÓN 2284/2023, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        ), r[-400:]
+
+    def test_lo_de_antes_no_se_toca(self):
+        r = self._salida()
+        assert r.startswith(
+            "ESE HUS NO ACEPTA LA GLOSA AU0602 POR CONCEPTO DE DISPOSITIVOS MÉDICOS NO "
+            "AUTORIZADOS, APLICADA POR DISPENSARIO MEDICO A LA FACTURA HUS0000538275"
+        )
+        assert "Y ESTÁN DOCUMENTADOS EN LOS SOPORTES ADJUNTOS." in r
+
+
+class TestElResumenDeLaCausal:
+    """Cuándo unas palabras «son la causal resumida» y cuándo no."""
+
+    def test_sin_tildes_tambien(self):
+        assert not _es_una_proposicion_citable(
+            "DISPOSITIVOS MEDICOS NO CORRESPONDEN A LOS AUTORIZADOS", _GLOSA_DEL_LOTE
+        )
+
+    def test_una_frase_con_palabras_que_la_causal_no_trae_sigue_siendo_cita(self):
+        assert _es_una_proposicion_citable(
+            "LOS DISPOSITIVOS MÉDICOS DEBEN CORRESPONDER A LO PRESCRITO", _GLOSA_DEL_LOTE
+        )
+
+    def test_palabras_regadas_por_toda_la_glosa_no_son_un_resumen(self):
+        """Las mismas palabras, en orden, pero a cien palabras de distancia: eso
+        es casualidad, no la causal resumida."""
+        relleno = " ".join(["relleno"] * 40)
+        glosa = (
+            f"los dispositivos {relleno} médicos {relleno} no {relleno} corresponden "
+            f"{relleno} a los {relleno} autorizados"
+        )
+        assert _es_una_proposicion_citable(_CITA_GL4634, glosa)
+
+    def test_sin_texto_de_glosa_no_se_juzga(self):
+        assert _es_una_proposicion_citable(_CITA_GL4634, "")
+
+
+def _borrar(oracion: str) -> str:
+    return _borrar_las_oraciones_marcadas(oracion.replace("@", _MARCA_DE_ORACION_MUERTA))
+
+
+class TestLaPeticionNoSeVaConElPedazo:
+    """La oración con el pedazo se va entera, salvo que traiga la petición:
+    entonces se va solo la cláusula del pedazo (y la que lo presentaba)."""
+
+    @pytest.mark.parametrize(
+        ("entra", "sale"),
+        [
+            (
+                "PRIMERO. CONFORME AL ARTÍCULO 57 DE LA LEY 1438, EN VIRTUD DE LA DEFINICIÓN "
+                "TAXATIVA, @, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602.",
+                "PRIMERO. CONFORME AL ARTÍCULO 57 DE LA LEY 1438, SE SOLICITA EL LEVANTAMIENTO "
+                "DE LA GLOSA AU0602.",
+            ),
+            (
+                "PRIMERO. EN LOS TÉRMINOS DE @ SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            ),
+            (
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA, EN LOS TÉRMINOS DE @.",
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            ),
+            (
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA, CONFORME A LA DEFINICIÓN, @.",
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            ),
+            (
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA POR @.",
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            ),
+            (
+                "PRIMERO. SE SOLICITA, @, EL LEVANTAMIENTO DE LA GLOSA.",
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            ),
+            (
+                "PRIMERO. @, Y @, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+                "PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+            ),
+            (
+                "Primero. Conforme a la norma, @, se solicita el levantamiento de la glosa.",
+                "Primero. Se solicita el levantamiento de la glosa.",
+            ),
+        ],
+        ids=[
+            "antes-con-otra-clausula",
+            "antes-misma-clausula",
+            "despues-con-palabras",
+            "despues-desnudo",
+            "despues-misma-clausula",
+            "dentro-de-la-peticion",
+            "dos-pedazos",
+            "minusculas",
+        ],
+    )
+    def test_la_peticion_se_queda(self, entra, sale):
+        assert _borrar(entra) == sale
+
+    def test_sin_peticion_se_va_la_oracion_entera(self):
+        assert _borrar("PRIMERO. EN VIRTUD DE ALGO, @, Y ALGO MÁS. ÚLTIMO.") == "PRIMERO. ÚLTIMO."
+
+    def test_no_rompe_el_html(self):
+        r = _borrar("<p>PRIMERO.</p><p>EN VIRTUD DE ALGO, @, SE SOLICITA EL LEVANTAMIENTO.</p>")
+        assert r == "<p>PRIMERO.</p><p>SE SOLICITA EL LEVANTAMIENTO.</p>"
+
+
+class TestLosParrafosSeQuedan:
+    """El argumento se imprime con sus saltos de párrafo (white-space: pre-wrap).
+    Cuando esta red borraba una oración, juntaba TODO el escrito en un solo
+    párrafo; con el pedazo bien detectado, eso habría pasado mucho más seguido."""
+
+    def test_borrar_una_oracion_no_junta_los_parrafos(self):
+        r = _borrar(
+            "PÁRRAFO UNO.\n\nEN VIRTUD DE ALGO, @, SIN MÁS. PÁRRAFO DOS.\n\n"
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert r == ("PÁRRAFO UNO.\n\nPÁRRAFO DOS.\n\nSE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.")
+
+    def test_borrar_un_parrafo_entero_no_deja_un_hueco_doble(self):
+        r = _borrar(
+            "PÁRRAFO UNO.\n\nEN VIRTUD DE ALGO, @, SIN MÁS.\n\n"
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert r == "PÁRRAFO UNO.\n\nSE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
 
 
 class TestLaComillaSinPareja:

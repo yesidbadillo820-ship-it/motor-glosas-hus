@@ -49,8 +49,23 @@ class TestElCasoRealDelAuditor:
     def test_el_codigo_del_expediente_deja_de_llamarse_cups(self):
         d = "SERVICIO OBJETADO: CONSULTA DE PRIMERA VEZ CUPS 380125"
         r = _neutralizar_cups_sin_respaldo(d, EN_EVIDENCIA)
-        assert "código 380125" in r, "el número se conserva: puede ser el que usa la entidad"
+        # En MAYÚSCULAS, como el párrafo (24-09-2026: antes salía «código» en
+        # minúscula en medio de un escrito todo en mayúsculas).
+        assert "CÓDIGO 380125" in r, "el número se conserva: puede ser el que usa la entidad"
         assert "CUPS 380125" not in r, "pero deja de presentarse como un CUPS"
+
+    def test_en_un_parrafo_en_minusculas_va_en_minuscula(self):
+        d = "El servicio objetado es la consulta de primera vez CUPS 380125 del paciente."
+        r = _neutralizar_cups_sin_respaldo(d, EN_EVIDENCIA)
+        assert "consulta de primera vez código 380125 del paciente" in r
+
+    def test_el_codigo_del_au0602_ya_no_sale_en_minuscula(self):
+        """24-09-2026, GL-4634: «PROCEDIMIENTO QUIRÚRGICO, código FMQ0429» era
+        la única palabra en minúscula de un escrito en mayúsculas."""
+        d = "EL SERVICIO PRESTADO ES UN PROCEDIMIENTO QUIRÚRGICO, CUPS FMQ0429, FACTURADO."
+        r = _neutralizar_cups_sin_respaldo(d, "DGH registra FMQ0429 para la factura")
+        assert "PROCEDIMIENTO QUIRÚRGICO, CÓDIGO FMQ0429, FACTURADO." in r
+        assert "código" not in r.split("⚠")[0]
 
     def test_y_se_le_avisa_al_gestor_con_que_resolverlo(self):
         d = "SERVICIO OBJETADO: CONSULTA CUPS 380125"

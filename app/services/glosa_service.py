@@ -6,6 +6,7 @@ import json
 import hashlib
 import asyncio
 import time
+import unicodedata
 from datetime import datetime, timedelta
 
 from app.services import reglas_casos_fno as _rcf
@@ -6867,6 +6868,17 @@ def _quitar_causal_propia_del_cuerpo(texto: str, codigo_glosa: str) -> str:
     return limpio if limpio.strip() else texto
 
 
+def _el_parrafo_va_en_mayusculas(texto: str, posicion: int) -> bool:
+    """¿El párrafo que rodea esta posición va en MAYÚSCULAS sostenidas?
+
+    La regla de la ronda 10: lo que el motor inserta en un escrito respeta las
+    mayúsculas del párrafo donde cae. Se mira lo que va antes (60 letras).
+    """
+    ventana = texto[max(0, posicion - 60) : posicion]
+    letras = [c for c in ventana if c.isalpha()]
+    return bool(letras) and sum(1 for c in letras if c.isupper()) / len(letras) >= 0.6
+
+
 def _neutralizar_cups_sin_respaldo(texto: str, evidencia: str, codigo_glosa: str = "") -> str:
     """Quita del dictamen los CUPS que no están ni en el expediente ni en el catálogo.
 
@@ -6929,9 +6941,14 @@ def _neutralizar_cups_sin_respaldo(texto: str, evidencia: str, codigo_glosa: str
         # de CUPS, que es lo que hace el daño.
         if _cups_en_evidencia(codigo, evidencia or ""):
             despojados.append(codigo)
+            # 24-09-2026 — con las mayúsculas del párrafo. En el AU0602 de la
+            # 538275 (GL-4634) salió «PROCEDIMIENTO QUIRÚRGICO, código FMQ0429»:
+            # la única palabra en minúscula de un escrito en mayúsculas, que
+            # delata que alguien lo tocó.
+            etiqueta = "CÓDIGO " if _el_parrafo_va_en_mayusculas(m.string, m.start()) else "código "
             return re.sub(
                 r"(?:C[ÓO]DIGO\s+)?CUPS\s*[:\-#]?\s*(?:N[°ºO\.]{0,2}\s*)?",
-                "código ",
+                etiqueta,
                 m.group(0),
                 flags=re.IGNORECASE,
             )
@@ -7480,10 +7497,127 @@ def _es_una_proposicion_citable(contenido: str, texto_glosa: str = "") -> bool:
         cita_n, glosa_n = _n(limpio), _n(texto_glosa)
         if len(cita_n) >= 25 and cita_n in glosa_n:
             return False
+        # 24-09-2026 — y aunque la IA la resuma. El caso real del concepto 2
+        # (GL-4634) no era un pedazo seguido: la causal dice «los dispositivos
+        # médicos que vienen relacionados o justificados en los soportes de la
+        # factura de venta en salud no corresponden a los autorizados», y la
+        # «cita», «DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS».
+        # Las mismas palabras, en el mismo orden, saltándose el medio. La
+        # prueba del 22-09 usó un pedazo seguido, y en la realidad no lo es.
+        if _es_un_resumen_de_la_causal(
+            _palabras_sin_tildes(limpio), _palabras_sin_tildes(texto_glosa)
+        ):
+            return False
     return True
 
 
+def _palabras_sin_tildes(texto: str) -> list[str]:
+    plano = unicodedata.normalize("NFD", (texto or "").lower())
+    plano = "".join(c for c in plano if not unicodedata.combining(c))
+    return re.findall(r"[a-z0-9]+", plano)
+
+
+def _es_un_resumen_de_la_causal(cita: list[str], glosa: list[str]) -> bool:
+    """¿Están todas las palabras de la cita en la glosa, en su orden y cerca?
+
+    «Cerca» es lo que separa un resumen de la causal de una casualidad: las
+    palabras tienen que caer dentro de un tramo de la glosa de, a lo sumo,
+    cuatro veces lo que mide la cita (o veinte palabras más que ella). En el
+    caso real, siete palabras cayeron en un tramo de veintidós.
+    """
+    n = len(cita)
+    if n < _MINIMO_DE_PALABRAS_DE_UNA_CITA:
+        return False
+    tramo = max(4 * n, n + 20)
+    for inicio, palabra in enumerate(glosa):
+        if palabra != cita[0]:
+            continue
+        k, j, tope = 1, inicio + 1, min(len(glosa), inicio + tramo)
+        while k < n and j < tope:
+            if glosa[j] == cita[k]:
+                k += 1
+            j += 1
+        if k == n:
+            return True
+    return False
+
+
 _MARCA_DE_ORACION_MUERTA = "\x00CITA-SIN-RESPALDO\x00"
+_SEPARADOR_DE_CLAUSULA = re.compile(r"([,;:]\s+)")
+_CONECTOR_AL_INICIO = re.compile(
+    r"^(?:Y|E|O|ASÍ\s+COMO|ASI\s+COMO|ADEMÁS|ADEMAS)\s+", re.IGNORECASE
+)
+
+
+def _con_mayuscula_inicial(texto: str) -> str:
+    """La oración que queda empieza con mayúscula aunque antes fuera su medio."""
+    m = re.search(r"[^\W\d_]", texto)
+    return texto[: m.start()] + texto[m.start()].upper() + texto[m.end() :] if m else texto
+
+
+def _lo_que_queda_de_la_oracion(oracion: str) -> str:
+    """Qué queda de una oración marcada para borrar.
+
+    Se va entera, como siempre, salvo que traiga la petición de levantamiento
+    (24-09-2026). En el AU0602 real, la oración con el pedazo de la causal era
+    la misma que terminaba en «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA»:
+    borrarla entera dejaba el escrito sin petición. Entonces se quita solo la
+    cláusula del pedazo —y la que lo presentaba, si el pedazo iba solo entre
+    comas («EN VIRTUD DE LA DEFINICIÓN TAXATIVA, «…»,»)— y lo demás se queda.
+    """
+    marca = _MARCA_DE_ORACION_MUERTA
+    peticion = _LA_PETICION.search(oracion) or _LLEVA_LA_PETICION.search(oracion)
+    if not peticion:
+        return ""
+    k = oracion.index(marca)
+    p_ini, p_fin = peticion.start(), peticion.end()
+    if p_ini <= k < p_fin:
+        # El pedazo quedó metido dentro de la petición: se va él solo, con las
+        # comas que lo encerraban.
+        return re.sub(r"\s*[,;:]?\s*" + re.escape(marca) + r"\s*[,;:]?\s*", " ", oracion, count=1)
+    lead = oracion[: len(oracion) - len(oracion.lstrip())]
+    cerraba = bool(re.search(r"[.!?][»\"”’']?\s*$", oracion))
+    trozos = _SEPARADOR_DE_CLAUSULA.split(oracion)  # cláusula, separador, cláusula, …
+    inicio = [0]
+    for t in trozos[:-1]:
+        inicio.append(inicio[-1] + len(t))
+
+    def _clausula_de(posicion: int) -> int:
+        return max(j for j in range(0, len(trozos), 2) if inicio[j] <= posicion)
+
+    jm, jp_ini, jp_fin = _clausula_de(k), _clausula_de(p_ini), _clausula_de(p_fin - 1)
+    if jp_ini <= jm <= jp_fin:
+        # El pedazo va en la misma cláusula que la petición: se quita solo lo
+        # que va entre él y la petición.
+        if k < p_ini and jm == 0:
+            nueva = lead + _con_mayuscula_inicial(oracion[p_ini:])
+        elif k < p_ini:
+            nueva = oracion[: inicio[jm]] + oracion[p_ini:]
+        else:
+            nueva = oracion[:p_fin] + oracion[inicio[jm] + len(trozos[jm]) :]
+    else:
+        quitar = {jm}
+        if not trozos[jm].replace(marca, "").strip(" .") and jm >= 2:
+            if not jp_ini <= jm - 2 <= jp_fin:
+                quitar.add(jm - 2)
+        for j in sorted(quitar, reverse=True):
+            trozos[j] = ""
+            if j + 1 < len(trozos):
+                trozos[j + 1] = ""
+            elif j >= 1:
+                trozos[j - 1] = ""
+        nueva = "".join(trozos)
+        if min(quitar) == 0:
+            nueva = lead + _con_mayuscula_inicial(
+                _CONECTOR_AL_INICIO.sub("", nueva.lstrip(), count=1)
+            )
+    # Cada rama se lleva la marca de este pedazo; si en la oración hay otra, la
+    # atiende la siguiente vuelta. Esto solo asegura que la vuelta avance.
+    if nueva.count(marca) >= oracion.count(marca):
+        nueva = nueva.replace(marca, "", 1)
+    if cerraba and not re.search(r"[.!?][»\"”’']?\s*$", nueva):
+        nueva = nueva.rstrip(" ,;:") + "."
+    return nueva
 
 
 def _borrar_las_oraciones_marcadas(texto: str) -> str:
@@ -7505,9 +7639,21 @@ def _borrar_las_oraciones_marcadas(texto: str) -> str:
         m = re.search(r"\.(?!\s*\d)(?![^\W\d_])|(?=<)", resto)
         if m:
             fin = i + len(_MARCA_DE_ORACION_MUERTA) + m.end()
-        texto = texto[:ini] + texto[fin:]
-    texto = re.sub(r"\s{2,}", " ", texto)
-    return re.sub(r"\s+([.,;:])", r"\1", texto).strip()
+        oracion, despues = texto[ini:fin], texto[fin:]
+        queda = _lo_que_queda_de_la_oracion(oracion)
+        if not queda.strip():
+            # Se fue entera. Si traía el salto de párrafo y lo que sigue no lo
+            # trae, el salto se queda; si no, no se deja un hueco doble.
+            antes = oracion[: len(oracion) - len(oracion.lstrip())]
+            if "\n" in antes and not re.match(r"[ \t]*\n", despues):
+                queda, despues = antes, despues.lstrip(" \t")
+            else:
+                queda = ""
+        texto = texto[:ini] + queda + despues
+    # Sin tocar los saltos de renglón: el argumento se imprime con sus saltos
+    # de párrafo (white-space: pre-wrap), y `\s` los juntaba todos en uno.
+    texto = re.sub(r"[ \t]{2,}", " ", texto)
+    return re.sub(r"[ \t]+([.,;:])", r"\1", texto).strip()
 
 
 def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
@@ -7564,9 +7710,7 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
     # Detectamos la mayúscula del párrafo huésped (60 chars antes del span)
     # en lugar de la del contenido citado.
     def _conector_por_contexto(texto_completo: str, span_inicio: int) -> str:
-        ventana = texto_completo[max(0, span_inicio - 60) : span_inicio]
-        letras = [c for c in ventana if c.isalpha()]
-        if letras and (sum(1 for c in letras if c.isupper()) / len(letras)) >= 0.6:
+        if _el_parrafo_va_en_mayusculas(texto_completo, span_inicio):
             return "EN LOS TÉRMINOS DE "
         return "en los términos de "
 
