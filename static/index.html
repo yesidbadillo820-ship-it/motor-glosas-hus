@@ -11864,6 +11864,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
     if(resultadosHtml.length > 0 && area){
       // Guardar el lote para PDF consolidado y refinar individual
       window._lote_resultados = resultadosHtml.slice();
+      window._lote_faltaron = faltaron.length;
       var esc = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
     // Wrapper con scroll propio + flex:1 para ocupar todo el alto del result-area.
     // Esto GARANTIZA que el scroll funcione aunque haya muchos dictamenes largos,
@@ -19525,9 +19526,16 @@ async function imprimirLoteConsolidado(){
     a.download = (m && m[1]) || 'respuesta-consolidada.pdf';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
-    toast('Consolidado listo',
-      'Revise la PORTADA: dice cuántos conceptos tiene la factura y cuáles '
-      + 'quedaron sin responder.', 'success');
+    // 24-09-2026: este aviso decía que la portada nombra lo que quedó sin
+    // responder. No es así: los conceptos que fallaron en el lote nunca se
+    // guardaron, así que la portada no los ve; y su lista de «no responde»
+    // mete la glosa padre y análisis viejos (PENDIENTE de la bitácora).
+    var faltan = window._lote_faltaron || 0;
+    toast(faltan ? 'Consolidado INCOMPLETO' : 'Consolidado listo',
+      (faltan ? 'El PDF NO trae los ' + faltan + ' concepto(s) de la lista roja. ' : '')
+      + 'Antes de radicar, revise a mano la lista «no responde» de la portada: '
+      + 'todavía puede incluir la glosa padre y análisis anteriores.',
+      faltan ? 'warning' : 'success');
   }catch(e){ toast('Error', 'Conexión: ' + e.message, 'error'); }
 }
 

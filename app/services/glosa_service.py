@@ -4377,7 +4377,25 @@ _LARGO_MAXIMO_FRASE_ABSURDA = 300
 # y al borrar la frase definitiva se llevaba también la petición de
 # levantamiento y una etiqueta del documento. Ahora también se corta tras un
 # punto seguido de comilla de cierre, y justo antes de una etiqueta.
-_FIN_DE_FRASE = re.compile(r"(?:(?<=[\.!?])|(?<=[\.!?][»\"”’']))(?:\s+|(?=<))")
+#
+# Y NO se corta donde el punto es de una abreviatura (segunda revisión
+# adversarial, 24-09): «CONFORME AL ART. 168», «LA FACTURA NO. 555368», «A LA
+# E.S.E. HOSPITAL». Cortar ahí dejaba sola la cola —«168 DE LA LEY 100 DE 1993,
+# TODA VEZ QUE LA PRESENTE RESPUESTA ES DEFINITIVA»—, la red la borraba y la
+# petición terminaba en «…CONFORME AL ART.». Son las mismas tres trampas que
+# ya conoce `_RE_FIN_ORACION` en `dictamen_postprocesor.py`.
+#
+# El separador va entre paréntesis para que `split` lo devuelva: al unir los
+# pedazos, cada frase queda con el espacio o el salto de párrafo que traía.
+_FIN_DE_FRASE = re.compile(
+    r"(?:(?<=[\.!?])|(?<=[\.!?][»\"”’']))"
+    r"(?<!\.\w\.)"  # el último punto de una sigla: «E.S.E. HOSPITAL»
+    r"(?<!\bART\.)(?<!\bARTS\.)(?<!\bNO\.)(?<!\bNUM\.)(?<!\bLIT\.)(?<!\bINC\.)"
+    r"(?<!\bPAR\.)(?<!\bDR\.)(?<!\bDRA\.)"
+    r"(?!\s*\d)"  # la abreviatura seguida de número: «ART. 168», «NO. 555368»
+    r"(\s+|(?=<))",
+    re.IGNORECASE,
+)
 
 # El freno que faltaba (24-09-2026, lo cazó la revisión adversarial): con el
 # corte antes de etiqueta, la ÚLTIMA oración del argumento quedó sola —antes iba
@@ -4385,42 +4403,109 @@ _FIN_DE_FRASE = re.compile(r"(?:(?<=[\.!?])|(?<=[\.!?][»\"”’']))(?:\s+|(?=<
 # esa oración suele ser la petición: «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA,
 # TODA VEZ QUE LA PRESENTE RESPUESTA ES DEFINITIVA». Borrarla entera deja el
 # escrito sin lo que se le pide a la entidad. Entre una frase arrogante y un
-# escrito sin petición, se queda la frase: la oración no se toca y se anota.
+# escrito sin petición, se queda la frase: la oración no se borra y se anota.
+#
+# Pero el freno sólo se pone si hace falta (segunda revisión): si la petición
+# ya va, a salvo, en OTRA oración, la frase definitiva se va aunque la suya diga
+# «LEVANTAMIENTO». Si no, se colaba casi al pie de la letra la de la 555368:
+# «…ES DEFINITIVA Y NO ADMITE NUEVA OBJECIÓN, LO QUE HACE PROCEDENTE EL
+# LEVANTAMIENTO DE LA GLOSA».
 _LLEVA_LA_PETICION = re.compile(r"\bSE\s+SOLICITA\b|\bSOLICITAMOS\b|\bLEVANTAMIENTO\b", re.I)
+
+# La petición misma: «SE SOLICITA [RESPETUOSAMENTE] EL LEVANTAMIENTO [TOTAL]
+# DE LA GLOSA [AU0602]». Es lo único del escrito que ninguna red de frases
+# recorta. Los patrones de fragmento de arriba se comen hasta 40 letras antes de
+# «NO ADMITE REBATIMIENTO», y en la oración de la petición dejaban «…SE SOLICIT»
+# o «…DE LA GLOSA AU060» (viene de junio; lo mostró la segunda revisión).
+_LA_PETICION = re.compile(
+    r"\b(?:SE\s+SOLICITA|SOLICITAMOS)\b[^.<\n]{0,150}?\bLEVANTAMIENTO\b"
+    r"(?:\s+(?:TOTAL|[ÍI]NTEGRO))?"
+    r"(?:\s+(?:DE\s+LAS?|DEL)\s+(?:GLOSAS?|OBJECI[ÓO]N(?:ES)?)(?:\s+[A-Z]{2}\d{2,4}\b)?)?",
+    re.IGNORECASE,
+)
+_CIERRA_ORACION = re.compile(r"[\.!?][»\"”’']?\s*$")
 
 
 def _quitar_la_frase_de_la_respuesta_definitiva(texto: str) -> str:
     """Borra entera la frase que declara la respuesta definitiva."""
     if not texto or not _PAT_RESPUESTA_DEFINITIVA.search(texto):
         return texto
-    frases = _FIN_DE_FRASE.split(texto)
-    quedan, fuera = [], 0
-    for f in frases:
-        if _PAT_RESPUESTA_DEFINITIVA.search(f) and len(f) <= _LARGO_MAXIMO_FRASE_ABSURDA:
-            if _LLEVA_LA_PETICION.search(f):
-                logger.warning(
-                    "[FRASE-DEFINITIVA] la declaración de respuesta definitiva va en la "
-                    "misma oración que la petición de levantamiento: se deja la oración "
-                    "entera para no perder la petición. Revísela a mano."
-                )
-                quedan.append(f)
-                continue
-            fuera += 1
-            # Se va el texto, no la estructura: las etiquetas que la frase
-            # arrastraba se quedan, o el documento queda con un párrafo abierto.
-            etiquetas = "".join(re.findall(r"<[^>]+>", f))
-            if etiquetas:
-                quedan.append(etiquetas)
-            continue
-        quedan.append(f)
-    if not fuera:
+    partes = _FIN_DE_FRASE.split(texto)  # frase, separador, frase, …, frase
+    frases = partes[0::2]
+    candidatas = [
+        k
+        for k, f in enumerate(frases)
+        if _PAT_RESPUESTA_DEFINITIVA.search(f) and len(f) <= _LARGO_MAXIMO_FRASE_ABSURDA
+    ]
+    if not candidatas:
         logger.info(
             "[FRASE-DEFINITIVA] la declaración de respuesta definitiva va dentro de una "
             "frase larga; no se puede quitar sola sin mutilar el escrito."
         )
         return texto
-    logger.warning(f"[FRASE-DEFINITIVA] {fuera} frase(s) sin valor legal retiradas del dictamen.")
-    return re.sub(r"\s{2,}", " ", " ".join(quedan)).strip()
+    peticion_a_salvo = any(
+        _LA_PETICION.search(f) for k, f in enumerate(frases) if k not in candidatas
+    )
+    fuera = 0
+    for k in candidatas:
+        if not peticion_a_salvo and _LLEVA_LA_PETICION.search(frases[k]):
+            logger.warning(
+                "[FRASE-DEFINITIVA] la declaración de respuesta definitiva va en la "
+                "misma oración que la petición de levantamiento: la oración no se "
+                "borra, para no perder la petición. Revísela a mano."
+            )
+            continue
+        fuera += 1
+        i = 2 * k
+        # Se va el texto, no la estructura: las etiquetas que la frase
+        # arrastraba se quedan, o el documento queda con un párrafo abierto.
+        partes[i] = "".join(re.findall(r"<[^>]+>", frases[k]))
+        # Y se va uno de los dos separadores que la rodeaban, no los dos; si uno
+        # es un salto de párrafo, ese se queda.
+        antes = partes[i - 1] if i > 0 else ""
+        despues = partes[i + 1] if i + 1 < len(partes) else ""
+        if antes and not ("\n" in antes and despues and "\n" not in despues):
+            partes[i - 1] = ""
+        elif despues:
+            partes[i + 1] = ""
+    if fuera:
+        logger.warning(
+            f"[FRASE-DEFINITIVA] {fuera} frase(s) sin valor legal retiradas del dictamen."
+        )
+    return "".join(partes)
+
+
+def _pasar_los_patrones_de_fragmento(texto: str) -> tuple[str, int]:
+    """Los patrones de fragmento, sin partir una palabra por la mitad.
+
+    Sus ventanas son de largo fijo («hasta 40 letras antes») y muchas veces
+    empezaban o terminaban a mitad de palabra: «…ESTABLECE QU ESTAS…», «…DE
+    LA RESOLUCIÓN 2284 DE 2 OR LA ENTIDAD…». Donde eso pasa, la palabra a
+    medias se queda entera: se quita de menos, nunca de más. Y si lo quitado
+    se llevaba un salto de párrafo, el salto se devuelve."""
+    n_total = 0
+    for pat in _PATRONES_FRASES_ABSURDAS:
+        trozos, desde = [], 0
+        for m in pat.finditer(texto):
+            ini, fin = max(m.start(), desde), m.end()
+            while ini < fin and ini > 0 and texto[ini - 1].isalnum() and texto[ini].isalnum():
+                ini += 1
+            while (
+                fin > ini and fin < len(texto) and texto[fin - 1].isalnum() and texto[fin].isalnum()
+            ):
+                fin -= 1
+            if fin <= ini:
+                continue
+            final = re.search(r"\s*$", texto[ini:fin]).group(0)
+            if "\n" in final:
+                trozos.append(texto[desde:ini].rstrip(" \t") + final.lstrip(" \t"))
+            else:
+                trozos.append(texto[desde:ini] + " ")
+            desde = fin
+            n_total += 1
+        if trozos:
+            texto = "".join(trozos) + texto[desde:]
+    return texto, n_total
 
 
 def _neutralizar_frases_absurdas(texto: str) -> str:
@@ -4428,16 +4513,36 @@ def _neutralizar_frases_absurdas(texto: str) -> str:
     if not texto:
         return texto
     resultado = _quitar_la_frase_de_la_respuesta_definitiva(texto)
+    # Los patrones corren en todo lo que NO es la petición. Lo que sigue a una
+    # petición, hasta el fin de su oración, va aparte: si el patrón se lleva el
+    # punto que la cerraba, se le devuelve.
     n_total = 0
-    for pat in _PATRONES_FRASES_ABSURDAS:
-        nuevo, n = pat.subn(" ", resultado)
-        if n:
-            n_total += n
-            resultado = nuevo
+    salida: list[str] = []
+    desde, tras_peticion = 0, False
+    for m in [*_LA_PETICION.finditer(resultado), None]:
+        tramo = resultado[desde : m.start() if m else len(resultado)]
+        if tras_peticion:
+            fin = _FIN_DE_FRASE.search(tramo)
+            cola, resto = (tramo[: fin.start()], tramo[fin.start() :]) if fin else (tramo, "")
+            cola_nueva, n = _pasar_los_patrones_de_fragmento(cola)
+            if n and _CIERRA_ORACION.search(cola) and not _CIERRA_ORACION.search(cola_nueva):
+                cola_nueva = cola_nueva.rstrip() + "."
+            resto, n_resto = _pasar_los_patrones_de_fragmento(resto)
+            tramo, n = cola_nueva + resto, n + n_resto
+        else:
+            tramo, n = _pasar_los_patrones_de_fragmento(tramo)
+        n_total += n
+        salida.append(tramo)
+        if m:
+            salida.append(m.group(0))
+            desde, tras_peticion = m.end(), True
     if n_total:
-        # Limpieza de dobles espacios y "  ." que queden de la eliminación.
-        resultado = re.sub(r"\s{2,}", " ", resultado)
-        resultado = re.sub(r"\s+([\.,;])", r"\1", resultado)
+        resultado = "".join(salida)
+        # Limpieza de dobles espacios y "  ." que queden de la eliminación. Sin
+        # tocar los saltos de renglón: el argumento se imprime con sus saltos de
+        # párrafo (white-space: pre-wrap), y `\s` los juntaba todos en uno.
+        resultado = re.sub(r"[ \t]{2,}", " ", resultado)
+        resultado = re.sub(r"[ \t]+([\.,;])", r"\1", resultado)
         logger.warning(
             f"[FRASE-ABSURDA] {n_total} frase(s) sin valor legal "
             "neutralizadas en el dictamen final ('no admite rebatimiento', "

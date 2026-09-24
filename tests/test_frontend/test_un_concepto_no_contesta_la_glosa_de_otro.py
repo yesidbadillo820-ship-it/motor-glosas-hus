@@ -250,7 +250,7 @@ SALIDA_TARJETA = """
                      cups: 'CUPS' + i, valor_objetado: 1000 * i });
   }
   await procesarConceptosSecuencial(conceptos, 0, 22);
-  process.stdout.write(_area.innerHTML);
+  process.stdout.write(_area.innerHTML + '\\n<!--FALTARON=' + window._lote_faltaron + '-->');
 })();
 """
 
@@ -273,8 +273,10 @@ def _tarjeta(tmp_path: Path, fallan: str, motivo_js: str = "'IA no disponible'")
     )
     guion = tmp_path / "tarjeta.mjs"
     guion.write_text(banco + bucle + SALIDA_TARJETA, encoding="utf-8")
+    # node escribe UTF-8; sin decirlo, Python en un Windows en español lo lee
+    # como cp1252 y «—» llega como «â€”»: el gate del PC saldría ROJO sin defecto.
     r = subprocess.run(
-        ["node", str(guion)], capture_output=True, text=True, timeout=180, check=False
+        ["node", str(guion)], capture_output=True, encoding="utf-8", timeout=180, check=False
     )
     assert r.returncode == 0, f"El lote reventó:\n{r.stderr[:2000]}"
     return r.stdout
@@ -337,6 +339,80 @@ class TestLaTarjetaDiceLoQueFalto:
         html = _tarjeta(tmp_path, "[5]", "'<img src=x onerror=alert(1)>'")
         assert "&lt;img src=x onerror=alert(1)&gt;" in html
         assert "<img src=x" not in html
+
+    def test_el_lote_deja_anotado_cuantos_faltaron(self, tmp_path):
+        """Para que el botón del PDF no diga lo contrario que la tarjeta."""
+        assert "<!--FALTARON=3-->" in _tarjeta(tmp_path, "[3, 12, 22]")
+        assert "<!--FALTARON=0-->" in _tarjeta(tmp_path, "[]")
+
+
+# ── El aviso del botón «Descargar PDF consolidado» (segunda revisión, 24-09) ──
+#
+# La tarjeta ya decía «NO trae los conceptos de la lista roja», pero un clic
+# después el aviso verde del botón decía «Revise la PORTADA: dice … cuáles
+# quedaron sin responder». La portada no los nombra: los que fallaron nunca se
+# guardaron. Y su lista de «no responde» todavía mete la glosa padre y análisis
+# viejos (PENDIENTE de la bitácora).
+
+AVISO_DEL_PDF = """
+var _avisos = [];
+function toast(t, m, tipo){ _avisos.push([t, m, tipo]); }
+function authH(){ return {}; }
+var window = { _lote_resultados: [{ glosa_id: 4630 }, { glosa_id: 4631 }],
+               _lote_faltaron: __FALTARON__ };
+var URL = { createObjectURL: function(){ return 'blob:x'; }, revokeObjectURL: function(){} };
+var document = { createElement: function(){ return { click: function(){}, remove: function(){} }; },
+                 body: { appendChild: function(){} } };
+function setTimeout(){}
+async function fetch(){
+  return { ok: true, blob: async function(){ return {}; },
+           headers: { get: function(){ return 'attachment; filename="c.pdf"'; } } };
+}
+__FUNCION__
+(async function(){
+  await imprimirLoteConsolidado();
+  process.stdout.write(JSON.stringify(_avisos));
+})();
+"""
+
+
+def _aviso_del_pdf(tmp_path: Path, faltaron: str) -> list[list[str]]:
+    import json
+
+    guion = tmp_path / "aviso.mjs"
+    guion.write_text(
+        AVISO_DEL_PDF.replace("__FALTARON__", faltaron).replace(
+            "__FUNCION__", _funcion("async function imprimirLoteConsolidado")
+        ),
+        encoding="utf-8",
+    )
+    r = subprocess.run(
+        ["node", str(guion)],
+        capture_output=True,
+        encoding="utf-8",
+        timeout=30,
+        check=False,
+    )
+    assert r.returncode == 0, r.stderr[:1000]
+    return json.loads(r.stdout)
+
+
+class TestElAvisoDelPdfNoContradiceLaTarjeta:
+    def test_con_faltantes_dice_que_el_pdf_esta_incompleto(self, tmp_path):
+        [(titulo, mensaje, tipo)] = _aviso_del_pdf(tmp_path, "2")
+        assert titulo == "Consolidado INCOMPLETO"
+        assert "NO trae los 2 concepto(s) de la lista roja" in mensaje
+        assert tipo == "warning"
+
+    def test_nunca_promete_que_la_portada_nombra_lo_que_falta(self, tmp_path):
+        for faltaron in ("0", "2", "undefined"):
+            for _, mensaje, _ in _aviso_del_pdf(tmp_path, faltaron):
+                assert "quedaron sin responder" not in mensaje
+                assert "revise a mano" in mensaje
+
+    def test_sin_faltantes_sale_listo(self, tmp_path):
+        [(titulo, _, tipo)] = _aviso_del_pdf(tmp_path, "0")
+        assert (titulo, tipo) == ("Consolidado listo", "success")
 
 
 class TestAnalizarGuardaElMotivo:

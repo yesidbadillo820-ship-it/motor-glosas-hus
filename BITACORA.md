@@ -96,6 +96,44 @@ arreglo de hoy**:
 - La prueba de la llave de GitHub ponía en rojo el gate del PC justo cuando la
   llave estaba bien puesta. Corregida.
 
+**Una segunda revisión, solo sobre los arreglos de la primera.** Como dos
+arreglos ya habían metido defectos, se volvió a poner a otros agentes a
+romperlos. Encontraron cuatro cosas reales, y se corrigieron (cada una con su
+prueba, que falla con la versión anterior y pasa con la nueva):
+
+- **Las abreviaturas partían la petición.** El arreglo de la frase
+  «definitiva» tomaba el punto de «ART. 168», «FACTURA NO. 555368» o «E.S.E.
+  HOSPITAL» como fin de oración. La cola quedaba sola con la frase definitiva,
+  se borraba, y el escrito terminaba en «…CONFORME AL ART.». Ya no se corta
+  ahí.
+- **El freno de la petición era demasiado ancho.** Bastaba la palabra
+  LEVANTAMIENTO para que se quedara casi al pie de la letra la frase de la
+  555368 («EL CONTRATO ESTABLECE QUE LA PRESENTE RESPUESTA ES DEFINITIVA…, LO
+  QUE HACE PROCEDENTE EL LEVANTAMIENTO DE LA GLOSA»), aunque la petición de
+  verdad fuera en otra oración. Ahora el freno solo se pone cuando borrar esa
+  oración dejaría el escrito sin petición.
+- **Otras redes seguían recortando la petición (esto viene de junio).** Unas
+  redes viejas se comen «hasta 40 letras antes de NO ADMITE REBATIMIENTO» y
+  dejaban «…SE SOLICIT», «…DE LA GLOSA AU060» o «…YA QU». Ahora la petición
+  (SE SOLICITA … LEVANTAMIENTO … DE LA GLOSA y su código) **no la toca ninguna
+  red**, y ninguna red deja una palabra partida por la mitad: prefiere quitar
+  de menos.
+- **El aviso verde del PDF consolidado** decía «Revise la PORTADA: dice …
+  cuáles quedaron sin responder», justo lo que la tarjeta ya no promete. Ahora,
+  si faltaron conceptos, dice «Consolidado INCOMPLETO» y cuántos, y siempre
+  pide revisar a mano la lista de la portada.
+- De paso: tres pruebas de la tarjeta del lote habrían puesto **en ROJO el
+  gate del PC** si ese equipo tiene node instalado, porque Windows lee la
+  salida de node con otra codificación («—» llega como «â€”»). Corregidas.
+- Y se arregló lo de los párrafos que estaba en «Señalado de paso»: cuando una
+  de estas redes actuaba, juntaba **todo el argumento en un solo párrafo**.
+  Ahora cada párrafo se queda en su sitio.
+
+Lo que queda, a la vista: cuando una red quita una cláusula arrogante pegada a
+la petición, puede quedar una palabra suelta («…DE LO FACTURADO, TODA.»). Se ve
+al leer y no se pierde texto sin que se note. El arreglo de fondo es la Fase 1
+(un solo generador de documento, sin redes que se pisan).
+
 **⚠ La portada del PDF consolidado lista mal lo que falta (viene del 21-09,
 Fase 1).** Para decir qué conceptos «NO responde» el documento, toma todas las
 otras filas de la factura. Eso mete la glosa padre, con el valor de toda la
@@ -130,9 +168,8 @@ esa lista.
   corre con otra cuenta de Windows: se confirma con `proceso_arrancado_en`.
 - En la alerta del concepto CL0101 aparece el código **425458**, que no sale en
   ninguna otra parte de ese concepto. Sin explicar todavía.
-- Cuando la red de la frase «definitiva» actúa, junta los párrafos del
-  argumento en uno solo (viene de antes; no se pierde texto, se pierde el
-  salto de párrafo).
+- ~~Cuando la red de la frase «definitiva» actúa, junta los párrafos del
+  argumento en uno solo.~~ Arreglado en la segunda revisión (ver arriba).
 - **Lo que se validó del «papel nuevo» de la Fase 1 (21-09) muy probablemente
   se vio con el motor viejo** (punto 1). Hay que volver a mirarlo con el motor
   ya al día.
@@ -2090,7 +2127,10 @@ corto: el motor del PC no se había reiniciado y seguía con código de antes de
 en rojo. Se reinició el motor, el autodespliegue ya no cree en un rojo que
 nadie corrió, se corrigió la red de comillas del #809 (cuya explicación era
 falsa), una red que se podía llevar la petición de levantamiento, y la tarjeta
-del lote ahora dice qué concepto faltó y por qué.
+del lote ahora dice qué concepto faltó y por qué. Dos revisiones adversariales
+cazaron más defectos —varios metidos por los propios arreglos del día—, todos
+corregidos antes de llegar al hospital: la petición de levantamiento ya no la
+recorta ninguna red y los párrafos del argumento ya no se juntan.
 
 ### 24-09-2026 — Frente 12: 14 documentos nuevos, y una alerta que solo aparece si se leen dos oraciones separadas por tres páginas
 
@@ -18898,7 +18938,20 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 - `ACTUALIZAR_PAGINA.cmd`: que confirme el reinicio con `proceso_arrancado_en`
   antes de decir «LISTO».
 - El código **425458** en la alerta del concepto CL0101 de la 538275.
-- La red de la frase «definitiva» junta los párrafos del argumento al actuar.
+- Palabras sueltas («…DE LO FACTURADO, TODA.») cuando una red quita una
+  cláusula pegada a la petición. Se ve al leer; el arreglo de fondo es la
+  Fase 1.
+- **La regla del byte, otra razón para el arreglo permanente** (lo vio la
+  segunda revisión): si dos PR agregan cada uno un renglón arriba del reset y
+  los dos compensan quitando el MISMO renglón de relleno, git los junta sin
+  conflicto y la regla queda rota sin que ninguna prueba lo vea (cada PR, solo,
+  pasó el gate). Hasta el arreglo permanente: correr el gate también sobre la
+  rama ya fusionada.
+- **Pruebas de pantalla en un Windows con node:** unos 30 archivos de prueba
+  leen la salida de node sin decir que es UTF-8. Las que comparan texto con
+  tildes o rayas saldrían en ROJO en el PC sin que haya defecto. Se arregló en
+  las del lote; las demás no se han revisado una por una. Arreglo de una vez:
+  que `tools\VERIFICAR.cmd` ponga `PYTHONUTF8=1` (hay que probarlo en Windows).
 
 ### De la semana del 23-24-09 (chat aparte, ver detalle arriba en la entrada 24-09)
 
