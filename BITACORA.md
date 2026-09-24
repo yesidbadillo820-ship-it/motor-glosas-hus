@@ -218,36 +218,65 @@ Otras cosas que se vieron en los mismos tres papeles:
   fecha del servicio, el motor no puede decir qué tarifa rige, y el contrato
   venció el 30-07-2026.
 
-**Arreglado el mismo día: la red de citas** (Yesid escogió «arreglar ya, con
-revisión»). Con el texto real del AU0602, la última oración del escrito queda
-así:
+**La red de citas: lo que se arregló y lo que no (24-09, tarde).** Yesid
+escogió «arreglar ya, con revisión». El primer arreglo tenía dos partes:
+reconocer la causal aunque viniera resumida, y quitar solo la cláusula del
+pedazo. **La revisión adversarial lo tumbó con seis defectos, todos metidos
+por el propio arreglo**, y se retiró antes de llegar al hospital:
 
-> …Y ESTÁN DOCUMENTADOS EN LOS SOPORTES ADJUNTOS. DE ACUERDO CON LAS REGLAS
-> GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD, EN APLICACIÓN
-> DEL PRINCIPIO PACTA SUNT SERVANDA Y DE LA RESOLUCIÓN 2284/2023, SE SOLICITA
-> EL LEVANTAMIENTO DE LA GLOSA.
+- **Borraba refutaciones buenas.** «…DEFINE LA CAUSAL SO0601 COMO «…»,
+  SUPUESTO QUE NO CONCURRE: LA PUNTA ESTÁ SOPORTADA CON LA FACTURA DE
+  COMPRA…» se iba entera. Lo mismo pasaba con una ratificación que citaba el
+  art. 57, que era la única defensa contra la extemporaneidad.
+- **Cortaba la petición** cuando el pedazo iba en su misma cláusula: quedaba
+  «SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO.» o «SOLICITAMOS.».
 
-Se fueron el pedazo de la causal y la frase que lo presentaba («EN VIRTUD DE
-LA DEFINICIÓN TAXATIVA»). Se quedaron la petición y su fundamento.
+**Lo que de verdad pasa en el AU0602 (comprobado).** Esa «cita» es, letra por
+letra, la «definición taxativa» que el propio motor le entrega a la IA.
 
-- La red reconoce la causal aunque venga resumida: las mismas palabras, en su
-  orden, dentro de un tramo corto de la glosa. Lo del tramo corto es para no
-  tomar por resumen unas palabras que coinciden de casualidad.
-- Cuando la oración trae la petición, se quita solo la parte del pedazo (y la
-  que lo presentaba). **La petición no se va nunca.**
+- El catálogo de causales (`catalogo_glosas.py`) dice que tiene «la
+  definición exacta» de cada código, pero guarda un **resumen**: «Dispositivos
+  médicos no corresponden a los autorizados.».
+- El texto oficial del Manual es el que la entidad pega en la glosa: «Los
+  dispositivos médicos que vienen relacionados o justificados en los
+  soportes… no corresponden a los autorizados, sin la debida justificación».
+- El prompt le da a la IA ese resumen **entre comillas**, como si fuera el
+  texto literal, y la IA lo cita.
+- El verificador, con razón, no lo reconoce como texto literal. La red le
+  quita las comillas y le pone «EN LOS TÉRMINOS DE», y así queda como una
+  afirmación del hospital.
+
+Por la forma, ninguna red puede distinguir ese uso torpe de una refutación
+legítima que cita la misma definición. **El arreglo va en el dato**, es decir,
+en qué se le entrega a la IA como definición. Eso cambia el prompt de todos
+los análisis, así que lo decide Yesid (ver PENDIENTE). **Mientras tanto, el
+AU0602 se corrige a mano antes de radicar.**
+
+**Lo que sí quedó:**
+
+- **La oración de la petición ya no se borra.** La red del 22-09 borraba
+  entera la oración que traía un relleno o un pedazo de la causal, aunque
+  fuera la de «SE SOLICITA EL LEVANTAMIENTO», y el escrito quedaba sin
+  petición. Su propia prueba lo hacía sin notarlo. Ahora esa oración se
+  queda, con la cita como paráfrasis, y se anota para revisarla a mano. Las
+  demás oraciones con relleno se siguen borrando.
 - Borrar una oración ya no junta los párrafos del argumento.
 - «CÓDIGO» sale en mayúsculas cuando el párrafo va en mayúsculas.
-- Cada cosa con su prueba, que falla con la versión anterior (19 pruebas) y
-  pasa con esta. Gate local VERDE. Además se hizo una revisión adversarial,
-  como en la mañana.
-- **Lo que NO se arregló** (es de la Fase 1): la contradicción de tarifa
-  entre el cuerpo y la ficha, y los avisos de código que ya no está en el
-  escrito.
-- **Cómo verlo en el hospital:** cuando se fusione y se actualice el PC, basta
-  con volver a analizar el AU0602. La IA reutiliza su respuesta guardada (la
-  guarda 30 días), así que el texto de entrada será el mismo y la red
-  corregida lo tiene que dejar como el de arriba. Esa es la prueba con el
-  caso real.
+- Cada cosa tiene su prueba. Fallan 13 con la versión de antes y 8 con el
+  arreglo tumbado (las refutaciones borradas y las peticiones cortadas); así,
+  ese error no puede volver sin que el gate lo cace.
+- De lo que quedó, «CÓDIGO» y lo de los párrafos estaban en el arreglo
+  revisado y no les encontraron nada. La protección de la petición es nueva y
+  más simple; se le hizo una revisión adversarial corta aparte.
+- **Lo que NO se arregló** (es de la Fase 1): la contradicción de tarifa entre
+  el cuerpo y la ficha, y los avisos de código que ya no está en el escrito.
+
+**Señalado de paso: el gate de `motor-glosas` estaba en ROJO** por el PR #811
+(ADRES, de otra sesión). Ese PR agregó `_pesos_de_dgh`, un segundo lector de
+pesos, y la regla del repositorio (`test_un_solo_lector_de_pesos`) lo
+prohíbe. Se cambió por el lector único `_dinero.a_entero`, que da los mismos
+números en todos los formatos probados («82.234,00» → 82234). Si la sesión
+del ADRES sigue trabajando ese archivo, conviene que lo sepa.
 
 ---
 
@@ -2257,10 +2286,12 @@ corto: el motor del PC no se había reiniciado y seguía con código de antes de
 en rojo. Se reinició el motor, el autodespliegue ya no cree en un rojo que
 nadie corrió, se corrigió la red de comillas del #809 (cuya explicación era
 falsa), una red que se podía llevar la petición de levantamiento, y la tarjeta
-del lote ahora dice qué concepto faltó y por qué. Dos revisiones adversariales
-cazaron más defectos —varios metidos por los propios arreglos del día—, todos
-corregidos antes de llegar al hospital: la petición de levantamiento ya no la
-recorta ninguna red y los párrafos del argumento ya no se juntan.
+del lote ahora dice qué concepto faltó y por qué. Las revisiones adversariales
+cazaron más defectos, varios metidos por los propios arreglos del día; todos se
+corrigieron o se retiraron antes de llegar al hospital. En la tarde se encontró
+por qué el AU0602 dice «EN LOS TÉRMINOS DE DISPOSITIVOS…»: la IA cita la
+«definición taxativa» que el mismo motor le da, que es un resumen y no el texto
+oficial. El arreglo de fondo queda por decidir.
 
 ### 24-09-2026 — Frente 12: 14 documentos nuevos, y una alerta que solo aparece si se leen dos oraciones separadas por tres páginas
 
@@ -19052,10 +19083,30 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 - ~~Confirmar que AU0602 de la HUS0000538275, analizado con el motor ya
   reiniciado, sale SIN la comilla `«`.~~ **Confirmado** (GL-4634: el mismo
   texto de la IA, ya sin la comilla).
-- ~~La red de citas del 22-09 (AU0602, GL-4634)~~ y ~~«código» en minúscula~~:
-  **arreglados el 24-09 (tarde).** Falta verlo en el PC: volver a analizar el
-  AU0602 después de actualizar. Debe salir sin «DEFINICIÓN TAXATIVA» y con la
-  petición.
+- ~~«código» en minúscula~~: **arreglado** (24-09, tarde).
+- **LO PRIMERO — decidir el arreglo de fondo del AU0602 (la «definición
+  taxativa»).** La IA cita el resumen del catálogo que el prompt le da entre
+  comillas, y la red lo vuelve una afirmación del hospital. Opciones:
+  (a) que el prompt le diga a la IA que es un resumen y que no lo cite entre
+  comillas;
+  (b) darle el texto de la causal tal como la entidad lo escribió en la glosa,
+  que ese sí es el oficial;
+  (c) corregir el catálogo con el texto oficial del Manual; hace falta la
+  fuente, no se inventa.
+  Cualquiera cambia el prompt de todos los análisis: la IA vuelve a responder
+  una vez cada glosa (se pierde la memoria de 30 días) y los textos cambian.
+  Mientras tanto, el AU0602 se corrige a mano antes de radicar: quitar «EN
+  VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS MÉDICOS NO
+  CORRESPONDEN A LOS AUTORIZADOS, Y».
+- `catalogo_glosas.py` dice «definición exacta» y guarda resúmenes. Cualquier
+  cosa que lo use como texto literal hereda el problema.
+- La red de citas toma por «pedazo de la causal» una cita que aparece seguida
+  en la glosa, aunque la entidad y el hospital citen la misma norma. Viene
+  del 22-09. El arreglo del 24-09 agrandaba ese hueco y se retiró. Con la
+  protección nueva, al menos ya no se lleva la petición.
+- La protección de la petición (red de citas) avisa solo en el registro del
+  servidor: falta que la pantalla también lo diga, igual que con la frase
+  «definitiva».
 - El aviso «⚠ REVISE EL CÓDIGO» que nombra códigos que ya no están en el
   escrito (2230 del AU0601 y 425458 del CL0101 de la 538275): encontrar qué
   red quita la mención después de que se escribió el aviso.
@@ -20658,10 +20709,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 tarde:** fusionar el arreglo de la red de citas, actualizar
-el PC y volver a analizar el AU0602 de la 538275: debe salir sin «DEFINICIÓN
-TAXATIVA» y con la petición. La comilla del AU0602 ya quedó confirmada. Desde
-ahora,
+**Lo primero, 24-09 tarde:** decidir el arreglo de fondo del AU0602 (qué se le
+entrega a la IA como «definición taxativa», ver PENDIENTE) y, mientras tanto,
+corregir ese escrito a mano antes de radicar. La comilla del AU0602 ya quedó
+confirmada. Desde ahora,
 **actualizar siempre con `tools\autodeploy_motor_local.cmd YA`, nunca con
 `git pull`**. Mientras GitHub
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
