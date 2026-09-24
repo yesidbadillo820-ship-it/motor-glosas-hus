@@ -218,6 +218,37 @@ Otras cosas que se vieron en los mismos tres papeles:
   fecha del servicio, el motor no puede decir qué tarifa rige, y el contrato
   venció el 30-07-2026.
 
+**Arreglado el mismo día: la red de citas** (Yesid escogió «arreglar ya, con
+revisión»). Con el texto real del AU0602, la última oración del escrito queda
+así:
+
+> …Y ESTÁN DOCUMENTADOS EN LOS SOPORTES ADJUNTOS. DE ACUERDO CON LAS REGLAS
+> GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD, EN APLICACIÓN
+> DEL PRINCIPIO PACTA SUNT SERVANDA Y DE LA RESOLUCIÓN 2284/2023, SE SOLICITA
+> EL LEVANTAMIENTO DE LA GLOSA.
+
+Se fueron el pedazo de la causal y la frase que lo presentaba («EN VIRTUD DE
+LA DEFINICIÓN TAXATIVA»). Se quedaron la petición y su fundamento.
+
+- La red reconoce la causal aunque venga resumida: las mismas palabras, en su
+  orden, dentro de un tramo corto de la glosa. Lo del tramo corto es para no
+  tomar por resumen unas palabras que coinciden de casualidad.
+- Cuando la oración trae la petición, se quita solo la parte del pedazo (y la
+  que lo presentaba). **La petición no se va nunca.**
+- Borrar una oración ya no junta los párrafos del argumento.
+- «CÓDIGO» sale en mayúsculas cuando el párrafo va en mayúsculas.
+- Cada cosa con su prueba, que falla con la versión anterior (19 pruebas) y
+  pasa con esta. Gate local VERDE. Además se hizo una revisión adversarial,
+  como en la mañana.
+- **Lo que NO se arregló** (es de la Fase 1): la contradicción de tarifa
+  entre el cuerpo y la ficha, y los avisos de código que ya no está en el
+  escrito.
+- **Cómo verlo en el hospital:** cuando se fusione y se actualice el PC, basta
+  con volver a analizar el AU0602. La IA reutiliza su respuesta guardada (la
+  guarda 30 días), así que el texto de entrada será el mismo y la red
+  corregida lo tiene que dejar como el de arriba. Esa es la prueba con el
+  caso real.
+
 ---
 
 ### Se escribe la ley de la bitácora, y un repaso de lo suelto de la semana (24-09)
@@ -19021,14 +19052,10 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 - ~~Confirmar que AU0602 de la HUS0000538275, analizado con el motor ya
   reiniciado, sale SIN la comilla `«`.~~ **Confirmado** (GL-4634: el mismo
   texto de la IA, ya sin la comilla).
-- **LO PRIMERO — la red de citas del 22-09 (AU0602, GL-4634):** que reconozca
-  el pedazo de la causal aunque la IA lo resuma (las palabras de la causal, en
-  su orden, aunque falten algunas) y que **nunca borre la oración que trae la
-  petición**: en ese caso se quita solo la cláusula del pedazo. Arreglarlo
-  mirando una sola de las dos cosas deja el escrito sin petición. Corregir
-  también `TestLaComillaDelAU0602`, que hoy pasa con el defecto adentro.
-- «código» en minúscula dentro de un escrito en mayúsculas (la red de los CUPS
-  que no están en el catálogo).
+- ~~La red de citas del 22-09 (AU0602, GL-4634)~~ y ~~«código» en minúscula~~:
+  **arreglados el 24-09 (tarde).** Falta verlo en el PC: volver a analizar el
+  AU0602 después de actualizar. Debe salir sin «DEFINICIÓN TAXATIVA» y con la
+  petición.
 - El aviso «⚠ REVISE EL CÓDIGO» que nombra códigos que ya no están en el
   escrito (2230 del AU0601 y 425458 del CL0101 de la 538275): encontrar qué
   red quita la mención después de que se escribió el aviso.
@@ -20631,9 +20658,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 tarde:** la red de citas del 22-09. En el caso real no
-reconoce el pedazo de la causal, y si lo reconociera borraría la petición (ver
-PENDIENTE). La comilla del AU0602 ya quedó confirmada. Desde ahora,
+**Lo primero, 24-09 tarde:** fusionar el arreglo de la red de citas, actualizar
+el PC y volver a analizar el AU0602 de la 538275: debe salir sin «DEFINICIÓN
+TAXATIVA» y con la petición. La comilla del AU0602 ya quedó confirmada. Desde
+ahora,
 **actualizar siempre con `tools\autodeploy_motor_local.cmd YA`, nunca con
 `git pull`**. Mientras GitHub
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
