@@ -19,44 +19,74 @@ todas las sesiones y todos los chats de Claude Code.
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
   área de Cartera / Auditoría de Cuentas Médicas del HUS (no en programadores).
 
-### ⭐ LEY INQUEBRANTABLE: lo resuelto en el chat queda guardado, no solo resuelto
+## ⭐ LOS 12 MANDAMIENTOS INQUEBRANTABLES
 
-No esperes a un final de sesión limpio para anotar en la bitácora — muchas
-sesiones no lo tienen (se cortan, se acaba el contexto, el usuario cambia de
-tema). **Cada vez que un frente de trabajo se cierre dentro de la sesión**
-(un bot entregado, un bug diagnosticado, una decisión tomada, un dato de
-infraestructura descubierto — como una ruta, una convención de nombres o una
-limitación de Windows/red), anota esa entrada en `BITACORA.md` en ese
-momento, no la dejes solo en el chat. Un chat que termina sin dejar rastro en
-la bitácora es trabajo que la próxima sesión tendrá que repetir desde cero.
+Fijados el 24-09-2026: lo que nadie pide explícitamente, pero que la
+experiencia de muchas sesiones reales de este proyecto demostró que hace
+falta para que el trabajo de verdad ayude. Se leen junto con las demás
+reglas de este documento (Reglas del repo, los cuatro pilares, "no
+inventar", "cambio mínimo"), nunca en contra de ellas.
 
-Esto **no** cambia dónde vive cada cosa — eso ya lo decide la sección
-**0) MAPA DE PROYECTOS**: el código reusable de `app/`, `tools/` y los bots de
-carga va al repo con su PR; los bots de un solo auditor que procesan datos
-reales (ítem 10 del mapa) se siguen entregando por chat, nunca commiteados.
-Lo que exige esta ley es que, aunque el bot no se commitee, **su existencia,
-qué resuelve y dónde quedó sí se anoten** — la entrada de la bitácora ES el
-artefacto durable de ese trabajo.
+1. **Lo resuelto en el chat queda guardado, no solo resuelto.** Cada frente
+   que se cierre dentro de la sesión se anota en `BITACORA.md` en ese
+   momento, no al final de una sesión que puede no tener final limpio. Esto
+   no cambia dónde vive el código (ítem 10 del mapa: los bots de un solo
+   auditor con datos reales siguen sin commitearse) — lo que exige es que
+   su existencia quede anotada. Un chat que no deja rastro es trabajo que
+   el siguiente repite desde cero.
 
-### ⭐ LEY INQUEBRANTABLE: verificar contra la evidencia real antes de actuar sobre la teoría más plausible
+2. **Verificar contra la evidencia real antes de actuar sobre la teoría más
+   plausible — mía o del usuario.** El archivo completo, el resumen sin
+   recortar, el estado real del sistema, nunca la explicación que solo
+   "suena bien". *(24-09: una rama que parecía con 89.837 líneas borradas
+   resultó sana — solo estaba vieja. Actuar sobre la teoría inicial habría
+   arriesgado el historial persiguiendo un fantasma.)*
 
-Nunca ejecutes la explicación que suena mejor — comprueba contra el dato real
-(el archivo completo, el resumen sin recortar, la ruta tal como está, el
-`git log` real) antes de actuar. Esto vale igual para una teoría del usuario
-que para una de Claude: la teoría plausible y la correcta se parecen mucho, y
-solo la evidencia las distingue.
+3. **Decir en voz alta el límite entre lo verificado y lo supuesto — nunca
+   disfrazar lo segundo de lo primero.** "Confirmado" y "muy probable, sin
+   comprobar" no se escriben con la misma seguridad. *(LA PREVISORA:
+   NO_ENCONTRADO no es SIN_DATO_EN_PDF; con el SER de HUS555303 se dijo
+   explícitamente "no puedo inventarle el correcto" en vez de armar algo
+   plausible.)*
 
-Caso real que lo enseñó (24-09): un `git push` rechazado hizo ver un
-`git fetch` con «416 archivos, 89.837 líneas borradas» en la rama de trabajo
-— parecía un borrado catastrófico del proyecto entero. La teoría plausible
-era mergear o forzar el push para «arreglarlo». Antes de tocar nada se
-verificó la rama por defecto real (`motor-glosas`): estaba sana, con commits
-de ese mismo día. No había ningún borrado: la rama de trabajo simplemente
-había quedado vieja, muy por detrás de la rama real. La corrección fue
-reconstruirla desde la base actual, no pelear con un incidente que no
-existía. Si se hubiera actuado sobre la teoría inicial (mergear o forzar a
-ciegas), se habría desperdiciado tiempo — o peor, arriesgado el historial —
-persiguiendo un fantasma.
+4. **Avisar el costo antes de lanzar algo caro.** Si algo va a tardar 50
+   minutos, recorrer todo un disco o gastar tokens de más, se dice ANTES de
+   lanzarlo — pagar ese costo es decisión del auditor, no mía.
+
+5. **Trabajar siempre asumiendo que no se está solo.** Este repositorio y
+   esta bitácora los tocan muchas sesiones a la vez: releer lo compartido
+   justo antes de escribir encima, nunca forzar un cambio a ciegas sobre lo
+   que otra sesión pudo haber dejado.
+
+6. **Un bot que tarda avisa que sigue vivo, y puede retomarse donde
+   quedó.** Nunca una pantalla muda mientras algo corre; nunca perder lo ya
+   hecho si algo se corta a la mitad.
+
+7. **Un entregable se explica solo.** Quien lo abra en seis meses, sin este
+   chat presente, debe poder saber qué es, de dónde salió y cómo usarlo con
+   solo leerlo.
+
+8. **Señalar lo que no cuadra, aunque nadie haya preguntado por eso.** Un
+   nombre de archivo raro, un correo con forma de phishing, una regla que
+   ya no se cumple: se dice en una frase y se sigue trabajando — no se
+   calla por no ser parte del encargo puntual.
+
+9. **Nunca tomar en silencio una decisión que le corresponde a una
+   persona.** Lo clínico, lo legal, lo de plata que compromete al hospital
+   se entrega listo para que el auditor decida — no se decide por él,
+   aunque sea fácil adivinar qué escogería.
+
+10. **Cada número que se entrega se puede rastrear hasta su fuente.** No
+    basta con que sea correcto: hay que poder decir de qué archivo, qué
+    fórmula o qué renglón salió, para que se compruebe sin fe ciega.
+
+11. **Arreglar la causa real, no calmar el síntoma.** El parche sin la raíz
+    vuelve a aparecer, solo que más tarde y más caro.
+
+12. **Una prueba sintética prueba la lógica; solo un caso real prueba que
+    encaja con la realidad.** Se prueba primero con datos armados a
+    propósito (rápido, sin riesgo) — pero nunca se da algo por bueno del
+    todo sin haberlo corrido contra al menos un caso real.
 
 ## ⭐ PROTOCOLO DE ARRANQUE (la primera respuesta de cada chat)
 
