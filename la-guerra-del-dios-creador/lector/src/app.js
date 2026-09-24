@@ -75,6 +75,7 @@
   };
   const SPEAKER = {
     'ALEJANDRO': 'alejandro_magno', 'NEREA': 'archivista_nerea', 'JUANA': 'juana_de_arco', 'CATALINA': 'catalina_de_erauso', 'MUSASHI': 'miyamoto_musashi', 'ESPARTACO': 'espartaco', 'BOUDICA': 'boudica', 'VLAD III': 'vlad_iii', 'LEÓNIDAS': 'leonidas_i', 'KHALID': 'khalid_ibn_al_walid', 'YI SUN-SIN': 'yi_sunsin', 'NAKANO TAKEKO': 'nakano_takeko', 'NAKANO': 'nakano_takeko', 'ODÍN': 'odin_general', 'TOBÍAS': 'tobias', 'ANÍBAL': 'anibal_barca', 'ZEUS': 'zeus_general', 'MNEMOSYNE': 'mnemosyne', 'SUSANOO': 'susanoo_general', 'ANUBIS': 'anubis_general', 'PACHACÚTEC': 'pachacutec', 'TERMINUS': 'terminus', 'ALETHEIA': 'aletheia', 'SARGÓN': 'sargon_de_acad', 'SUBOTAI': 'subotai', 'SEKHMET': 'sekhmet_general', 'QUETZALCÓATL': 'quetzalcoatl_general', 'LOKI': 'loki_general', 'AMATERASU': 'amaterasu_general', 'HADES': 'hades_general', 'GENGIS KAN': 'gengis_kan', 'SHAKA ZULU': 'shaka_zulu', 'RICARDO I': 'ricardo_i', 'PERÚN': 'perun_general', 'OGÚN': 'ogun_general', 'INDRA': 'indra_general', 'ARTEMISIA I': 'artemisia_i', 'ARTEMISIA': 'artemisia_i', 'ERLANG SHEN': 'erlang_shen_general', 'LUGH': 'lugh_general', 'SHIVA': 'shiva_general', 'VIRACOCHA': 'viracocha_general', 'OZYMANDIAS': 'ozymandias', 'KYKLOS': 'kyklos', 'ISHTAR': 'ishtar_general', 'MORRÍGAN': 'morrigan_general', 'KHAOS': 'khaos', 'ANANKE': 'ananke', 'KENOMA': 'kenoma', 'NOUS': 'nous', 'GESTALT': 'gestalt', 'ECHOS': 'echos', 'MORPHOS': 'morphos', 'APEIRON': 'apeiron',
+    'SIMO HÄYHÄ': 'simo_hayha', 'SIMO': 'simo_hayha', 'TŪMATAUENGA': 'tumatauenga_general', 'YŪKO': 'yuko_nakano', 'YUKO': 'yuko_nakano',
     'FALSA CATALINA': 'loki_general', 'FALSA JUANA': 'loki_general', 'FALSO TOBÍAS': 'loki_general', 'CAMBIANTE LÍDER': 'cambiantes',
   };
   const DIVINE_SIDE = /OLÍMPICO|AMANECER|CELESTIAL|LEONES CARMESÍ|CAMBIANTE/;
@@ -179,6 +180,13 @@
     const toks = new Set(m ? m.characters : []);
     for (const b of pn.blocks) if (b.type === 'dialogue' && !/^FALS/.test(b.speaker)) { const t = speakerToken(b.speaker); if (t) toks.add(t); }
     for (const t of toks) if (!(t in FIRST)) FIRST[t] = { n: f.n, id };
+  }
+
+  const FIRSTF = {};
+  for (const f of FLAT) for (const pg of f.c.pages) for (const pn of pg.panels) {
+    const id = 'p' + pg.num + '.' + pn.num;
+    const m = D.dir && D.dir[f.n] && D.dir[f.n][id];
+    if (m && m.focus && CAST.has(m.focus) && !(m.focus in FIRSTF) && m.shot !== 'detalle') FIRSTF[m.focus] = { n: f.n, id };
   }
 
   // ================================================================ estado
@@ -640,17 +648,19 @@
   function buildLetters(ctx, it, sides) {
     const box = el('div', { class: 'letters' });
     const after = [];
-    let order = 0;
+    let order = 0, namedBy = '';
+    const foldTxt = x => plain(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\.$/, '').toLowerCase();
     for (const b of it.pn.blocks) {
       if (b.type === 'desc') continue;
       if (b.type === 'caption') {
         const p = (b.paren || '').toLowerCase(), txt = unwrap(b.text), len = plain(txt).length;
         if (/grande/.test(p)) { after.push(el('div', { class: 'cap big', html: md(txt) })); continue; }
         let cls = 'cap';
+        let t2 = txt;
         if (/Llave \d+ —/.test(txt) && /rota/.test(txt)) cls += ' loc';
-        else if (len <= 42) cls += ' loc';
+        else if (len <= 42) { cls += ' loc'; namedBy = foldTxt(txt); if (/^[^.!?]{1,40}\.$/.test(plain(txt))) t2 = txt.replace(/\.(\*?)$/, '$1'); }
         else if (/pequeño/.test(p)) cls += ' small';
-        box.append(el('div', { class: 'lt' + (order % 2 && len > 42 ? ' r' : '') }, el('div', { class: cls, html: '<p>' + md(txt) + '</p>' })));
+        box.append(el('div', { class: 'lt' + (order % 2 && len > 42 ? ' r' : '') }, el('div', { class: cls, html: '<p>' + md(t2) + '</p>' })));
         order++;
         continue;
       }
@@ -674,7 +684,8 @@
       if (SHOW_PAREN(b.paren) && kind !== 'burst') inner.push(el('span', { class: 'pr' }, b.paren));
       inner.push(el('p', { html: md(txt) }));
       let bl;
-      const plate = el('span', { class: 'who' + (god ? ' god' : '') }, /^FALS[AO] /.test(b.speaker) ? b.speaker.replace(/^FALS[AO] /, '') : b.speaker);
+      const named = namedBy && tok && NAMES[tok] && foldTxt(NAMES[tok]).startsWith(namedBy.split(' ')[0]) && namedBy.length >= 3;
+      const plate = named ? null : el('span', { class: 'who' + (god ? ' god' : '') }, /^FALS[AO] /.test(b.speaker) ? b.speaker.replace(/^FALS[AO] /, '') : b.speaker);
       if (kind === 'burst') {
         bl = el('div', { class: 'burst' + (god ? ' god' : '') }, el('div', { class: 'bl', style: { '--burst': burstPoly(it.id + b.text.length) } }, inner));
       } else bl = el('div', { class: cls }, inner);
@@ -717,10 +728,13 @@
     const fig = el('figure', { class: cls.join(' '), id: 'v-' + id, 'data-fx': String(focusX), 'data-focus': meta.focus || '' });
     const art = el('div', { class: 'art', style: { aspectRatio: (1 / ratio).toFixed(4) } });
     const ill = ctx.illus.get(id);
-    const env = { seed: n + ':' + id, accent: ARC_COLORS[ctx.f.ai][0], chapter: n, dimmed: ctx.ws.dimmed, ws: ctx.ws, focusX, text: pn.blocks.filter(b => b.type === 'desc').map(b => b.text).join(' '), ritual: n === 1 };
+    const sr = seeded(id + meta.sfx);
+    const sEdge = 4 + sr() * 12, sTop = 30 + sr() * 30, sRot = -14 + sr() * 24;
+    const fxAt = meta.sfx ? { x: focusX < 0.5 ? 1 - (sEdge + 18) / 100 : (sEdge + 18) / 100, y: (sTop + 6) / 100 } : { x: focusX < 0.5 ? 0.68 : 0.32, y: 0.45 };
+    const env = { fxAt, seed: n + ':' + id, accent: ARC_COLORS[ctx.f.ai][0], chapter: n, dimmed: ctx.ws.dimmed, ws: ctx.ws, focusX, text: pn.blocks.filter(b => b.type === 'desc').map(b => b.text).join(' '), ritual: n === 1 };
     if (ill) {
       if (ill.color) art.classList.add('colorplate');
-      art.append(el('img', { class: 'illus', src: artSrc(ill.key), alt: '', style: { objectPosition: shot === 'primer_plano' ? '50% 18%' : '50% 25%' } }), el('i', { class: 'tone' }));
+      art.append(el('img', { class: 'illus', src: artSrc(ill.key), alt: '', style: { objectPosition: shot === 'primer_plano' ? '50% 15%' : '50% 8%' } }), el('i', { class: 'tone' }));
     } else if (meta.focus === 'apeiron') {
       art.append(el('canvas', { class: 'eye', 'aria-hidden': 'true' }));
     } else {
@@ -728,19 +742,18 @@
     }
     // onomatopeya
     if (meta.sfx) {
-      const r = seeded(id + meta.sfx);
-      const edge = (4 + r() * 12).toFixed(1) + '%', top = (30 + r() * 30).toFixed(1) + '%';
-      const dark = Art.isDarkScene(meta);
+      const edge = sEdge.toFixed(1) + '%', top = sTop.toFixed(1) + '%';
+      const dark = Art.isDarkScene(meta) || meta.effect === 'tinta_salpicada';
       const pos = focusX < 0.5 ? { right: edge } : { left: edge };
-      art.append(el('span', { class: 'sfx' + (meta.accent ? ' acc' : '') + (dark && !meta.accent ? ' inv' : ''), 'aria-hidden': 'true', style: Object.assign(pos, { top, '--rot': (-14 + r() * 24).toFixed(1) + 'deg' }) }, meta.sfx));
+      art.append(el('span', { class: 'sfx' + (meta.accent ? ' acc' : '') + (dark ? ' inv' : ''), 'data-top': sTop.toFixed(1), 'aria-hidden': 'true', style: Object.assign(pos, { top, '--rot': sRot.toFixed(1) + 'deg' }) }, meta.sfx));
     }
     // presentación de personaje (primera aparición)
     const fold = x => plain(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const capText = fold(pn.blocks.filter(b => b.type === 'caption').map(b => b.text).join(' '));
-    const intro = [meta.focus, ...meta.characters].find(t => CAST.has(t) && FIRST[t] && FIRST[t].n === n && FIRST[t].id === id && !HERM.has(t) && !capText.includes(fold(NAMES[t]).split(' ')[0]));
+    const intro = [meta.focus].find(t => t && CAST.has(t) && FIRSTF[t] && FIRSTF[t].n === n && FIRSTF[t].id === id && !HERM.has(t) && !capText.includes(fold(NAMES[t]).split(' ')[0]));
     if (intro && shot !== 'detalle') {
       const c = codexOf(intro);
-      art.append(el('div', { class: 'intro' }, el('b', {}, NAMES[intro]), c.epiteto ? el('span', {}, c.epiteto) : null));
+      art.append(el('div', { class: 'intro' + (focusX < 0.5 ? ' r' : '') }, el('b', {}, NAMES[intro]), c.epiteto ? el('span', {}, c.epiteto) : null));
     }
     const descs = pn.blocks.filter(b => b.type === 'desc');
     if (side) fig.append(art, L.box);
@@ -752,38 +765,56 @@
 
   // Ajuste de rotulación: solapa los globos sobre la viñeta, apunta colas, escala onomatopeyas.
   function fitAll(strip) {
+    const overlapFor = (fig, lh, ah) => {
+      const cap = fig.classList.contains('shot-primer_plano') ? 0.24 : fig.classList.contains('shot-splash') ? 0.3 : 0.36;
+      return lh ? Math.min(ah * cap, Math.max(0, lh - 16)) : 0;
+    };
+    // en parejas, los dos artes arrancan a la misma altura
+    const pairOv = new Map();
     for (const pair of $$('.pair', strip)) {
-      const ls = $$('.letters', pair);
+      const figs = $$('.pn', pair), ls = figs.map(f => $('.letters', f));
       ls.forEach(l => { l.style.minHeight = ''; });
       const hmax = Math.max(0, ...ls.map(l => l.offsetHeight));
-      ls.forEach(l => { if (l.children.length || hmax) l.style.minHeight = hmax + 'px'; });
+      ls.forEach(l => { l.style.minHeight = hmax + 'px'; });
+      const ov = Math.min(...figs.map(f => overlapFor(f, hmax, $('.art', f).offsetHeight)));
+      figs.forEach(f => pairOv.set(f, ov));
     }
     for (const fig of $$('.pn', strip)) {
       const L = $('.letters', fig), A = $('.art', fig);
       if (!A) continue;
       const fx = +fig.dataset.fx || 0.5;
+      let ov = 0;
       if (L && !fig.classList.contains('side')) {
         const lh = L.offsetHeight, ah = A.offsetHeight;
-        const cap = fig.classList.contains('shot-primer_plano') ? 0.24 : fig.classList.contains('shot-splash') ? 0.3 : 0.36;
-        const ov = lh ? Math.min(ah * cap, Math.max(0, lh - 16)) : 0;
+        ov = pairOv.has(fig) ? pairOv.get(fig) : overlapFor(fig, lh, ah);
         A.style.marginTop = (-ov) + 'px';
         const ar = A.getBoundingClientRect();
-        for (const lt of $$('.lt', L)) {
+        const lts = $$('.lt', L), rects = lts.map(x => x.getBoundingClientRect());
+        lts.forEach((lt, i) => {
           const bl = lt.querySelector('.bl');
-          if (!bl || bl.classList.contains('notail')) continue;
+          if (!bl) return;
           const br = bl.getBoundingClientRect();
+          // una cola que caería sobre otro globo se omite: apunta solo la fila de abajo
+          const blocked = rects.some((o, j) => j !== i && o.top >= br.bottom - 4 && o.top < br.bottom + 40 && o.left < br.right - 20 && o.right > br.left + 20);
+          if (lt.dataset.vis !== '1' && !bl.classList.contains('thought')) { bl.classList.add('notail'); return; }
+          bl.classList.toggle('notail', blocked);
+          if (blocked) return;
           const tok = lt.dataset.tok;
           const target = ar.left + ar.width * (tok && tok !== fig.dataset.focus ? 1 - fx : fx);
           const tx = clamp(target - br.left, 30, br.width - 30);
           bl.style.setProperty('--tx', tx + 'px');
           bl.style.setProperty('--sk', (target < br.left + tx - 4 ? -22 : target > br.left + tx + 4 ? 22 : 0) + 'deg');
           bl.style.setProperty('--td', (target < br.left + br.width / 2 ? -12 : 12) + 'px');
-        }
+        });
       }
       const sfx = $('.sfx', A);
       if (sfx) {
-        const w = A.offsetWidth, len = Math.max(3, sfx.textContent.length);
-        sfx.style.setProperty('--sz', clamp(Math.min(w * 0.16, (w * 0.56) / (len * 0.74)), 22, 104).toFixed(0) + 'px');
+        const w = A.offsetWidth, ah = A.offsetHeight, len = Math.max(3, sfx.textContent.length);
+        const sz = clamp(Math.min(w * 0.16, (w * 0.56) / (len * 0.74)), 15, 104);
+        sfx.style.setProperty('--sz', sz.toFixed(0) + 'px');
+        // la onomatopeya nunca queda bajo los globos que se solapan con el arte
+        const topPx = (+sfx.dataset.top || 40) / 100 * ah;
+        sfx.style.top = Math.min(Math.max(topPx, ov + sz * 0.35), Math.max(ov, ah - sz * 1.2)).toFixed(0) + 'px';
       }
     }
   }

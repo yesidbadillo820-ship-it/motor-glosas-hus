@@ -24,8 +24,8 @@ function classifyLine(raw) {
 
   // SPEAKER: ... or SPEAKER (parenthetical): ...
   // Speaker: uppercase letters/accents/numbers/spaces/apostrophes/periods/hyphens, 1-60 chars, followed by optional (paren) then colon+space
-  m = line.match(/^([A-ZÁÉÍÓÚÑÜ0-9][A-ZÁÉÍÓÚÑÜ0-9 '.\-]{0,60}?)(?:\s*\(([^)]*)\))?:\s+(.*)$/);
-  if (m && /[A-ZÁÉÍÓÚÑÜ]/.test(m[1])) {
+  m = line.match(/^([\p{Lu}0-9][\p{Lu}0-9 '.\-]{0,60}?)(?:\s*\(([^)]*)\))?:\s+(.*)$/u);
+  if (m && /\p{Lu}/u.test(m[1])) {
     return { type: 'dialogue', speaker: m[1].trim(), paren: m[2] || null, text: cleanEmphasis(m[3]) };
   }
 

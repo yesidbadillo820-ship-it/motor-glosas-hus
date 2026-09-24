@@ -95,7 +95,7 @@ visto todavía.*
 
 **PANEL 1**
 El grupo cabalga hacia el sur. El paisaje se tiñe, kilómetro a kilómetro,
-de un rojo cada vez más intenso, hasta que hasta la arena parece sangrar
+de un rojo cada vez más intenso, hasta que la arena parece sangrar
 bajo la luz del sol.
 
 CAPTION: *El Desierto Carmesí.*

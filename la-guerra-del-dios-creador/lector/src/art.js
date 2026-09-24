@@ -721,7 +721,11 @@
         if (kind === 'wild') for (let i = 0; i < 6; i++) { const a = -Math.PI * (0.1 + i * 0.16); brush(g, x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(a) * r * 1.9, y + Math.sin(a) * r * 1.9, r * 0.3, c); }
         break;
       }
-      case 'crest': g.beginPath(); g.moveTo(x - r * 1.2, y - r * 0.4); g.quadraticCurveTo(x, y - r * 2.8, x + r * 1.3, y - r * 0.2); g.lineTo(x + r * 1.1, y - r * 0.9); g.quadraticCurveTo(x, y - r * 2.1, x - r * 1.0, y - r * 0.9); g.fill(); g.fillRect(x - r * 1.05, y - r * 0.9, r * 2.1, r * 0.9); break;
+      case 'crest': {
+        g.beginPath(); g.arc(x, y - r * 0.15, r * 1.1, Math.PI * 1.02, Math.PI * 1.98); g.lineTo(x + r * 1.02, y + r * 0.55); g.lineTo(x + r * 0.62, y + r * 0.55); g.lineTo(x + r * 0.7, y - r * 0.1); g.lineTo(x - r * 0.7, y - r * 0.1); g.lineTo(x - r * 0.62, y + r * 0.55); g.lineTo(x - r * 1.02, y + r * 0.55); g.closePath(); g.fill();
+        g.beginPath(); g.moveTo(x + dir * r * 1.05, y - r * 0.55); g.quadraticCurveTo(x + dir * r * 0.2, y - r * 2.35, x - dir * r * 1.55, y - r * 0.85); g.quadraticCurveTo(x - dir * r * 0.1, y - r * 1.45, x + dir * r * 0.75, y - r * 0.85); g.closePath(); g.fill();
+        break;
+      }
       case 'furhat': g.beginPath(); g.ellipse(x, y - r * 0.7, r * 1.35, r * 0.8, 0, 0, TAU); g.fill(); break;
       case 'turban': g.beginPath(); g.ellipse(x, y - r * 0.6, r * 1.25, r * 0.95, 0, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - r * 0.2, y - r * 1.4); g.lineTo(x, y - r * 2.1); g.lineTo(x + r * 0.2, y - r * 1.4); g.fill(); break;
       case 'gat': g.beginPath(); g.ellipse(x, y - r * 0.6, r * 2.1, r * 0.28, 0, 0, TAU); g.fill(); g.fillRect(x - r * 0.7, y - r * 1.5, r * 1.4, r * 0.9); break;
@@ -731,7 +735,7 @@
       case 'ring': g.lineWidth = r * 0.35; g.beginPath(); g.ellipse(x, y - r * 0.85, r * 0.9, r * 0.35, 0, 0, TAU); g.stroke(); break;
       case 'hood': g.beginPath(); g.moveTo(x - r * 1.35, y + r * 1.2); g.quadraticCurveTo(x - r * 1.6, y - r * 1.9, x + r * 0.2, y - r * 1.6); g.quadraticCurveTo(x + r * 1.6, y - r * 1.2, x + r * 1.35, y + r * 1.2); g.fill(); break;
       case 'spools': g.beginPath(); g.arc(x - r * 1.05, y + r * 0.1, r * 0.4, 0, TAU); g.arc(x + r * 1.05, y + r * 0.1, r * 0.4, 0, TAU); g.fill(); g.fillRect(x - r * 1.05, y - r * 1.05, r * 2.1, r * 0.55); break;
-      case 'laurel': for (let i = 0; i < 7; i++) { const a = Math.PI * (1.05 + i * 0.15); g.beginPath(); g.ellipse(x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 1.1, r * 0.35, r * 0.16, a + Math.PI / 2, 0, TAU); g.fill(); } break;
+      case 'laurel': g.beginPath(); g.arc(x, y - r * 0.2, r * 1.06, Math.PI, TAU); g.fill(); for (let i = 0; i < 9; i++) { const a = Math.PI * (1.18 + i * 0.08); g.beginPath(); g.ellipse(x + Math.cos(a) * r * 1.12, y - r * 0.2 + Math.sin(a) * r * 1.12, r * 0.2, r * 0.08, a + Math.PI / 2 + 0.5, 0, TAU); g.fill(); } break;
       case 'crown': g.beginPath(); g.moveTo(x - r, y - r * 0.6); for (let i = 0; i <= 4; i++) { g.lineTo(x - r + (i * r) / 2, y - r * (i % 2 ? 1.1 : 1.9)); } g.lineTo(x + r, y - r * 0.6); g.fill(); break;
       case 'horns': brush(g, x - r * 0.6, y - r * 0.8, x - r * 1.6, y - r * 2.4, r * 0.4, c); brush(g, x + r * 0.6, y - r * 0.8, x + r * 1.6, y - r * 2.4, r * 0.4, c); break;
       case 'feathers': for (let i = 0; i < 7; i++) { const a = -Math.PI * (0.12 + i * 0.127); brush(g, x + Math.cos(a) * r * 0.8, y + Math.sin(a) * r * 0.8, x + Math.cos(a) * r * 3.1, y + Math.sin(a) * r * 3.1, r * 0.55, c); } break;
@@ -1743,6 +1747,11 @@
       if (env.ws.ghosts && outdoor && ['campo_batalla', 'paso_nevado', 'desfiladero', 'fortaleza_noche', 'fortaleza_dia'].includes(p.scene)) ghosts(g, W, H, H * 0.92, P, r, 5);
     }
 
+    // clima de fondo (niebla, humo, ceniza) detrás de las figuras
+    const selfWeather = ['campamento_noche', 'forja', 'llanura_quemada', 'bosque_nevado', 'paso_nevado', 'mar_tormenta', 'bosque_estacas', 'cupula_salon', 'campo_batalla', 'aldea'];
+    const backWeather = ['niebla', 'humo', 'ceniza'].includes(p.weather);
+    if (backWeather && !selfWeather.includes(p.scene) && !painted) weatherFx(g, W, H, p.weather, P, r, dark);
+
     // multitudes
     const chars = p.characters || [];
     if (!painted && p.shot !== 'primer_plano') {
@@ -1750,8 +1759,8 @@
         const baseY = H * 0.9, s = H * 0.26;
         for (let i = 0; i < 9; i++) { const x = W * (0.08 + i * 0.105); g.fillStyle = figColor; g.beginPath(); g.arc(x, baseY - s * 0.86, s * 0.1, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - s * 0.14, baseY - s * 0.74); g.lineTo(x + s * 0.14, baseY - s * 0.74); g.lineTo(x + s * 0.18, baseY); g.lineTo(x - s * 0.18, baseY); g.fill(); if (!dark) { g.strokeStyle = P.paper; g.lineWidth = 1.2; g.beginPath(); g.arc(x, baseY - s * 0.84, s * 0.05, 0.2, Math.PI - 0.2); g.stroke(); } }
       }
-      if (chars.includes('ejercito_divino') && !['desfiladero', 'campo_batalla'].includes(p.scene)) crowd(g, W, H, H * 0.97, P, r, { rows: 2, size: 0.07, spears: true, shields: true, color: figColor });
-      if (chars.includes('ejercito_humano') && !['desfiladero', 'campo_batalla'].includes(p.scene)) crowd(g, W, H, H * 0.99, P, r, { rows: 1, size: 0.08, spears: true, color: figColor });
+      if (chars.includes('ejercito_divino') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowd(g, W, H, H * 0.97, P, r, { rows: 2, size: 0.07, spears: true, shields: true, color: figColor });
+      if (chars.includes('ejercito_humano') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowd(g, W, H, H * 0.99, P, r, { rows: 1, size: 0.08, spears: true, color: figColor });
       if (chars.includes('muertos')) ghosts(g, W, H, H * 0.95, P, r, 6);
       if (chars.includes('civiles') || chars.includes('multitud')) crowd(g, W, H, H * 0.99, P, r, { rows: 1, size: 0.07, color: figColor, spacing: 0.9 });
     }
@@ -1764,6 +1773,9 @@
       const main = HERMANOS.has(focus) ? focus : null;
       hs.filter(t => t !== main).slice(0, 3).forEach((t, i) => hermano(g, t, W * (0.14 + i * 0.24 + (main ? 0 : 0.2)), H * 0.97, H * (main ? 0.42 : 0.6), W, H, P, r, dark));
       if (main) hermano(g, main, W * (env.focusX != null ? env.focusX : 0.62), H * 0.98, H * (p.shot === 'primer_plano' ? 0.95 : 0.7), W, H, P, r, dark);
+    }
+    if (!painted && focus && !LOOK[focus] && !HERMANOS.has(focus) && focus !== 'apeiron' && p.shot === 'primer_plano') {
+      bust(g, focus, W, H, P, r, { color: dark ? '#050505' : P.ink, rim: E.accentOn ? P.accent : (dark ? P.paper : null), side: env.focusX != null && env.focusX > 0.55 ? 'right' : 'left' });
     }
     if (!painted && focus && !env.hasArt && LOOK[focus]) {
       if (p.shot === 'primer_plano') {
@@ -1800,17 +1812,16 @@
     const fx = p.effect;
     if (fx === 'lineas_velocidad') speedLines(g, W, H, P, r, { color: dark ? P.paper : P.ink, alpha: 0.75 });
     else if (fx === 'lineas_foco') focusLines(g, W, H, P, r, { color: dark ? P.paper : P.ink, inner: 0.3, n: 140 });
-    else if (fx === 'destello') flash(g, W, H, P, r, { accent: E.accentOn });
+    else if (fx === 'destello') flash(g, W, H, P, r, { accent: E.accentOn, cx: env.fxAt && env.fxAt.x, cy: env.fxAt && env.fxAt.y });
     else if (fx === 'grietas') { for (let i = 0; i < 4; i++) crackLines(g, r.range(0, W), r.range(0, H), Math.max(W, H) * 0.35, r.range(0, TAU), r, Math.max(1.5, W / 260), dark ? P.paper : P.ink, 2); }
     else if (fx === 'relampago') lightning(g, r.range(W * 0.2, W * 0.8), 0, H * 0.8, P, r, { glow: E.accentOn ? P.accent : '#ffffff' });
     else if (fx === 'luz_divina') divineRays(g, W, H, P, r, {});
     else if (fx === 'aura_fria') { glow(g, W * 0.5, H * 0.55, Math.min(W, H) * 0.5, 'rgba(235,245,255,0.75)'); sparkles(g, W, H, P, r, 14, '#ffffff'); }
     else if (fx === 'distorsion') distort(g, canvas, W, H, r, 1);
-    else if (fx === 'tinta_salpicada') inkSplatter(g, W, H, P, r, { color: E.accentOn ? hexA(P.accent, 0.95) : (dark ? P.paper : P.ink) });
+    else if (fx === 'tinta_salpicada') inkSplatter(g, W, H, P, r, { cx: env.fxAt && env.fxAt.x, cy: env.fxAt && env.fxAt.y, color: E.accentOn ? hexA(P.accent, 0.95) : (dark ? P.paper : P.ink) });
 
     // clima (si la escena no lo dibujó ya)
-    const selfWeather = ['campamento_noche', 'forja', 'llanura_quemada', 'bosque_nevado', 'paso_nevado', 'mar_tormenta', 'bosque_estacas', 'cupula_salon', 'campo_batalla', 'aldea'];
-    if (p.weather && p.weather !== 'ninguno' && !selfWeather.includes(p.scene) && !painted) weatherFx(g, W, H, p.weather, P, r, dark);
+    if (p.weather && p.weather !== 'ninguno' && !backWeather && !selfWeather.includes(p.scene) && !painted) weatherFx(g, W, H, p.weather, P, r, dark);
 
     // mundo: ecos temporales (Llave 8)
     if (env.ws && env.ws.echo && !painted && p.shot !== 'detalle' && makeRng('eco' + env.seed).chance(0.3)) { g.save(); g.globalAlpha = 0.11; try { g.drawImage(canvas, W * 0.012, -H * 0.008); } catch (e) { /* nada */ } g.restore(); }
