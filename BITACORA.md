@@ -282,12 +282,12 @@ AU0602 se corrige a mano antes de radicar.**
 - **Lo que NO se arregló** (es de la Fase 1): la contradicción de tarifa entre
   el cuerpo y la ficha, y los avisos de código que ya no está en el escrito.
 
-**Señalado de paso: el gate de `motor-glosas` estaba en ROJO** por el PR #811
-(ADRES, de otra sesión). Ese PR agregó `_pesos_de_dgh`, un segundo lector de
-pesos, y la regla del repositorio (`test_un_solo_lector_de_pesos`) lo
-prohíbe. Se cambió por el lector único `_dinero.a_entero`, que da los mismos
-números en todos los formatos probados («82.234,00» → 82234). Si la sesión
-del ADRES sigue trabajando ese archivo, conviene que lo sepa.
+**Señalado de paso: el gate de `motor-glosas` estuvo en ROJO** entre el PR #811
+y el #813 (ADRES, de otra sesión). El #811 agregó `_pesos_de_dgh`, un segundo
+lector de pesos, y la regla del repositorio (`test_un_solo_lector_de_pesos`)
+lo prohíbe. Esta sesión lo cambió por el lector único `_dinero.a_entero`, y la
+sesión del ADRES hizo lo mismo en el #813. Se dejó su versión, que es igual.
+Da los mismos números en el formato de DGH («82.234,00» → 82234).
 
 ---
 
@@ -2234,7 +2234,43 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
-### 24-09-2026 (noche) — ADRES: por qué DGH dejó por fuera 9 facturas, y el archivo para volverlas a subir
+### 24-09-2026 (noche, 2) — ADRES: DGH contestó; entraron 6 y faltan 3
+
+Yesid subió el archivo de las 9 facturas. **DGH dejó entrar 6**
+(`462534, 462678, 465590, 466660, 466916, 468782`) y rechazó cuatro filas de
+las otras tres, todas por el código del servicio:
+
+| Factura | Servicio | Iba con | DGH no lo tiene; va con |
+|---|---|---|---|
+| `HUS0000462496` | catéter yugular | `37504` (el manual) | **`9185`** (lo nombra la glosa y DGH lo aceptó en la 468465) |
+| `HUS0000463165` | catéter yugular | `37504` | **`9185`** |
+| `HUS0000467077` | ecografía, 2 veces | `31122` (el manual) | **`31108`** (lo nombra la glosa y DGH se lo aceptó a esa misma cuenta el 21-09) |
+
+La sospecha de la 467077 era buena: el `31122` sí era el problema en esa
+cuenta, aunque en la 465872 haya entrado. **Cada cuenta es distinta**, y lo que
+manda es lo que DGH dice de ESA cuenta. El bot ya lo aplica solo: cuando DGH
+rechaza la traducción del manual en una cuenta, pone el código que nombra la
+glosa si DGH lo ha aceptado. Todas las demás filas de las 9 pasaron la
+revisión de códigos (incluido el `1503` del bloqueo simpático y el `19792G`).
+
+**Ojo con la fecha:** cinco de las seis que entraron (`462534, 462678,
+465590, 466916, 468782`) llevaban **exactamente las mismas filas** que el
+22-09; lo único distinto fue la fecha, que Yesid cambió a 18-09. Si DGH le
+había dicho algo de la fecha, ésa era la causa y hay que dejarla como regla.
+
+**Se entregó** `OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx` (607
+filas, las 9 facturas, CDCONSEC 1 a 9, $138.759.641, 9/9 cuadran) y su
+`CRUCE`, con las 4 filas rechazadas ya corregidas.
+
+**Se incumplió una regla fija, y queda anotado para que no se repita.** Antes
+de ese archivo se entregó uno con **sólo las 3 facturas que faltaban**
+(`…_FALTAN_3.xlsx`), contra la regla del auditor del 21 y el 23-09: *«si el
+cargue de OBJECIONES sale con error, se vuelve a subir el archivo COMPLETO,
+nunca sólo la parte corregida»* (está en CLAUDE.md, Reglas del repo). Yesid lo
+señaló y se corrigió con el archivo completo. La causa: Claude decidió por su
+cuenta que las 6 ya cargadas no debían volver a ir, en vez de cumplir la regla
+o preguntar (mandamiento 9). **Ese archivo de 3 no se usa.**
+
 
 Yesid subió el `OBJECIONES_ADRES_22092026.xlsx`: entraron 28 facturas y
 **quedaron por fuera 9** —`HUS0000462496, 462534, 462678, 463165, 465590,
@@ -19196,15 +19232,13 @@ ya resuelto el 23-09)
   Excel del 23-09 mostró «pendiente de leer», no «ruta del servidor sin
   configurar». Sigue el llenado normal de la memoria con cada export y con
   cada factura que se audita.
-### ADRES — las 9 facturas que quedaron por fuera (24-09, noche)
-- **Subir `OBJECIONES_ADRES_18092026.xlsx`** (las 9) y **guardar el archivo de
-  errores que devuelva DGH** —la hoja `VALIDACIONIMPORTACION` o el de
-  `MensajeValidacion`— para pasármelo junto con el archivo subido. DGH graba
-  las que estén bien y dice por qué no graba las otras.
-- Si la `HUS0000462534` vuelve a caer: mirar en la pantalla de glosas de DGH
-  qué código tiene esa cuenta para el **bloqueo simpático** (va con 1503).
-- Si caen la 462496 o la 463165 por el **potasio arterial `19792G`**: probar
-  el código con el espacio al final, como lo tiene DGH.
+### ADRES — las 3 facturas que faltan del lote (24-09, noche)
+- **Subir `OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx`** (las 9, con
+  las 4 filas corregidas). Como ya pasaron los códigos, DGH puede traer ahora
+  errores de VALOR: si salen, guardar el archivo o la pantalla y pasármelos.
+  El de sólo 3 facturas NO se usa.
+- **Contar si DGH había dicho algo de la fecha** el 22-09: cinco facturas
+  entraron con las mismas filas y sólo la fecha cambiada (18-09).
 ### ADRES — lo que falta del lote (22-09, noche)
 - **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
   RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.
@@ -20733,6 +20767,9 @@ confirmada. Desde ahora,
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
 (`OBJECIONES_ADRES_18092026.xlsx`) y traer el archivo de errores de DGH si
 alguna vuelve a caer. Con ese archivo el bot aprende solo (`--errores` o
+**ADRES, 24-09 noche:** subir el archivo completo de las 9
+(`OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx`). Si DGH trae errores de
+valor, pasarme el archivo o la pantalla: el bot aprende solo (`--errores` o
 `--errores-al-grabar`).
 
 **Lo primero, 24-09 tarde:** confirmar AU0602 sin la comilla con el motor ya

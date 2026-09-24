@@ -1,5 +1,23 @@
 # Registro de cambios
 
+## Sesión 24-sep-2026 (noche, 2) — ADRES: DGH contestó, y las 3 que faltaban
+
+Yesid subió el archivo de las 9 y DGH dejó entrar 6
+(`462534, 462678, 465590, 466660, 466916, 468782`). Rechazó cuatro filas de
+las otras tres, todas por código: el `37504` del catéter yugular (`389102`)
+en la `HUS0000462496` y la `HUS0000463165`, y el `31122` de las dos ecografías
+(`881701`) en la `HUS0000467077`.
+
+- `armar_desde_el_dgh()` vuelve a recibir el `veredicto`: **sólo cuando DGH
+  rechazó la traducción del manual en esa cuenta**, escribe el código que
+  nombra la glosa si DGH lo aceptó (en esa cuenta o en otra): `31108` y
+  `9185`. Sin rechazo no toca nada (la `HUS0000465872` entró con `31122`). No
+  lo hace si otro renglón de la cuenta se traduce a ese código. El renglón
+  queda con ese código para que el cupo y las comprobaciones lo cuenten.
+- Rearmadas las 37 facturas, las 28 que ya entraron salen idénticas; cambian
+  exactamente las cuatro filas rechazadas.
+- 6 pruebas nuevas (133 en el archivo); README 3.septies.
+
 ## Sesión 24-sep-2026 (noche) — ADRES: las 9 facturas que DGH dejó por fuera
 
 El cargue del `OBJECIONES_ADRES_22092026.xlsx` entró en 28 facturas y dejó
