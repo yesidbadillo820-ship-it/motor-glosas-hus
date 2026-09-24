@@ -1,8 +1,14 @@
 """Catálogo completo del Manual Único de Devoluciones, Glosas y Respuestas
-(Anexo Técnico No. 3) — fuente oficial para la IA.
+(Anexo Técnico No. 3) — fuente para la IA.
 
-Este archivo contiene TODOS los códigos oficiales con su definición exacta,
-de modo que la IA no tenga que adivinar qué significa cada código.
+Este archivo contiene TODOS los códigos oficiales con un RESUMEN de su
+definición, de modo que la IA no tenga que adivinar qué significa cada código.
+
+OJO (24-09-2026): es un resumen, NO el texto literal del Manual. Se comprobó en
+AU0601, AU0602, CL0101 y SO0601 contra el texto que la entidad pega en la glosa.
+Por eso no se le da a la IA entre comillas ni se cita como texto de la Res.
+2284: cuando se hizo, el escrito del AU0602 (GL-4634) terminó diciendo «EN LOS
+TÉRMINOS DE DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS».
 """
 
 from __future__ import annotations
@@ -378,7 +384,8 @@ CATALOGO_COMPLETO.update(CODIGOS_RESPUESTA)
 
 
 def obtener_concepto(codigo: str) -> str:
-    """Devuelve la definición oficial del Manual Único para un código dado.
+    """Devuelve el resumen de la definición del Manual Único para un código dado
+    (no el texto literal: ver el encabezado de este archivo).
     Si no se encuentra exacto, busca el grupo (ej. FA02 para FA0202)."""
     if not codigo:
         return ""

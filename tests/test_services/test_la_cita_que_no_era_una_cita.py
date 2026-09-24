@@ -330,6 +330,37 @@ class TestElGL4634:
         assert "Y ESTÁN DOCUMENTADOS EN LOS SOPORTES ADJUNTOS." in r
 
 
+class TestLaIANoRecibeElResumenComoCita:
+    """24-09-2026, la causa del GL-4634 (Yesid escogió «avisarle a la IA»). El
+    prompt le daba a la IA el resumen del catálogo ENTRE COMILLAS, como
+    «DEFINICIÓN TAXATIVA DEL CÓDIGO … (Manual Único Res. 2284/2023)». La IA lo
+    citaba y la red lo convertía en una afirmación del hospital. Ahora va sin
+    comillas, dicho como lo que es, con la orden de no citarlo."""
+
+    @staticmethod
+    def _prompt() -> str:
+        from app.services.glosa_ia_prompts import build_user_prompt
+
+        return build_user_prompt(
+            _GLOSA_DEL_LOTE, "", "AU0602", "DISPENSARIO MEDICO", valor_objetado="$85.000"
+        )
+
+    def test_el_resumen_no_va_entre_comillas(self):
+        from app.services.catalogo_glosas import obtener_concepto
+
+        resumen = obtener_concepto("AU0602")
+        prompt = self._prompt()
+        assert resumen in prompt, "la IA sigue necesitando saber de qué trata la causal"
+        assert f"«{resumen}»" not in prompt
+
+    def test_dice_que_es_un_resumen_y_que_no_se_cita(self):
+        prompt = self._prompt()
+        assert "DEFINICIÓN TAXATIVA DEL CÓDIGO" not in prompt
+        assert "CONCEPTO OFICIAL DEL CÓDIGO" not in prompt
+        assert "NO es el texto literal del Manual" in prompt
+        assert "NO cites este resumen entre comillas" in prompt
+
+
 class TestNoSeBorranLasRefutaciones:
     """La lección de la revisión adversarial del 24-09 (tarde): la entidad y el
     hospital citan las mismas fuentes —la definición de la causal, el art. 57—.

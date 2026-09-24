@@ -249,8 +249,18 @@ letra, la «definición taxativa» que el propio motor le entrega a la IA.
 Por la forma, ninguna red puede distinguir ese uso torpe de una refutación
 legítima que cita la misma definición. **El arreglo va en el dato**, es decir,
 en qué se le entrega a la IA como definición. Eso cambia el prompt de todos
-los análisis, así que lo decide Yesid (ver PENDIENTE). **Mientras tanto, el
-AU0602 se corrige a mano antes de radicar.**
+los análisis, así que lo decidió Yesid: **«avisarle a la IA»**. Ya está hecho
+en el mismo PR:
+
+- el prompt le da el resumen **sin comillas** y rotulado como «resumen del
+  motor, NO es el texto literal del Manual Único»;
+- le ordena no citarlo entre comillas y nombrar la causal por su código o con
+  sus palabras;
+- se corrigió también el encabezado del catálogo, que decía «definición
+  exacta».
+
+Esto está probado solo con pruebas armadas: **falta el caso real** (ver
+PENDIENTE). **Hasta verlo, el AU0602 se corrige a mano antes de radicar.**
 
 **Lo que sí quedó:**
 
@@ -19131,22 +19141,23 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   reiniciado, sale SIN la comilla `«`.~~ **Confirmado** (GL-4634: el mismo
   texto de la IA, ya sin la comilla).
 - ~~«código» en minúscula~~: **arreglado** (24-09, tarde).
-- **LO PRIMERO — decidir el arreglo de fondo del AU0602 (la «definición
-  taxativa»).** La IA cita el resumen del catálogo que el prompt le da entre
-  comillas, y la red lo vuelve una afirmación del hospital. Opciones:
-  (a) que el prompt le diga a la IA que es un resumen y que no lo cite entre
-  comillas;
-  (b) darle el texto de la causal tal como la entidad lo escribió en la glosa,
-  que ese sí es el oficial;
+- **LO PRIMERO — probar con el caso real el arreglo de la «definición
+  taxativa» (PR #814).** Yesid escogió la opción (a): el prompt le da a la IA
+  el resumen del catálogo sin comillas y le ordena no citarlo. Después de
+  fusionar y actualizar el PC, volver a analizar el AU0602 de la 538275.
+  Como el prompt cambió, **la IA vuelve a responder** (no usa la respuesta
+  guardada) y el texto será otro. Hay que revisar que no cite la causal entre
+  comillas ni diga «EN LOS TÉRMINOS DE DISPOSITIVOS…». Costo avisado: cada
+  glosa vuelve a consultar la IA una vez, y los textos cambian.
+  Si no alcanza, quedan las otras dos opciones:
+  (b) darle a la IA el texto de la causal tal como viene en la glosa;
   (c) corregir el catálogo con el texto oficial del Manual; hace falta la
   fuente, no se inventa.
-  Cualquiera cambia el prompt de todos los análisis: la IA vuelve a responder
-  una vez cada glosa (se pierde la memoria de 30 días) y los textos cambian.
   Mientras tanto, el AU0602 se corrige a mano antes de radicar: quitar «EN
   VIRTUD DE LA DEFINICIÓN TAXATIVA, EN LOS TÉRMINOS DE DISPOSITIVOS MÉDICOS NO
   CORRESPONDEN A LOS AUTORIZADOS, Y».
-- `catalogo_glosas.py` dice «definición exacta» y guarda resúmenes. Cualquier
-  cosa que lo use como texto literal hereda el problema.
+- ~~`catalogo_glosas.py` dice «definición exacta»~~: corregido; el encabezado
+  ahora dice que es un resumen.
 - La red de citas toma por «pedazo de la causal» una cita que aparece seguida
   en la glosa, aunque la entidad y el hospital citen la misma norma. Viene
   del 22-09. El arreglo del 24-09 agrandaba ese hueco y se retiró. Con la
@@ -20758,9 +20769,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 tarde:** decidir el arreglo de fondo del AU0602 (qué se le
-entrega a la IA como «definición taxativa», ver PENDIENTE) y, mientras tanto,
-corregir ese escrito a mano antes de radicar. La comilla del AU0602 ya quedó
+**Lo primero, 24-09 tarde:** fusionar el PR #814, actualizar el PC y volver a
+analizar el AU0602 de la 538275. La IA va a responder de nuevo (el prompt
+cambió): revisar que no cite la causal entre comillas (ver PENDIENTE).
+Mientras tanto, ese escrito se corrige a mano. La comilla del AU0602 ya quedó
 confirmada. Desde ahora,
 **actualizar siempre con `tools\autodeploy_motor_local.cmd YA`, nunca con
 `git pull`**. Mientras GitHub
