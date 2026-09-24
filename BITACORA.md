@@ -344,6 +344,31 @@ el #814, actualizó el PC y volvió a correr el lote de la 538275.
     art. 17 de la Ley 23 de 1981.
   - Los tres siguen con «Fechas no ingresadas».
 
+**Arreglados esa misma noche (Yesid escogió «los dos»):**
+
+- **La red del art. 168.** El texto entre comillas que va pegado a la cita
+  del artículo se va junto con ella. Una cita de urgencias suelta se va
+  sola, sin llevarse lo que sigue hasta el punto. En el «FUNDAMENTO
+  NORMATIVO», el renglón del art. 168 se quita y se vuelve a contar el
+  rótulo; si era la única norma, se va el recuadro entero. Con el texto del
+  GL-4637 queda: «…LAS REGLAS GENERALES DEL SISTEMA GENERAL DE SEGURIDAD
+  SOCIAL EN SALUD, Y LA RESOLUCIÓN 2284/2023…», y el recuadro dice «2 normas».
+  La oración sigue sin verbo: eso lo escribió así la IA, y se corrige a mano.
+- **El «Servicio objetado» sale del renglón del concepto.** Es el que arma la
+  pantalla del lote: «CUPS 129A02H - INTERNACION ADULTOS… - Valor
+  objetado…». La IA ya no lo decide. El CL0101 queda «INTERNACION ADULTOS
+  COMPLEJIDAD ALTA HABITACION MULTIPLE (CUPS 129A02H)», porque 129A02H sí
+  está en el catálogo del motor, pero el extractor ni lo reconocía. El AU0602
+  queda con el nombre exacto de la sutura.
+- **De paso se explicó el «2230».** El extractor de CUPS toma la
+  **referencia** del drenaje («…SIN CONECTOR-REF: 2230») como si fuera el
+  código. El renglón del servicio ya usa el código del concepto (FMQ943),
+  pero el CUPS que se le pasa a la IA sigue saliendo del extractor: por eso
+  el aviso «REVISE EL CÓDIGO 2230» puede seguir saliendo (ver PENDIENTE).
+- Pruebas con los tres casos reales y la plantilla real: fallan 7 con la
+  versión anterior, que además da «PROCEDIMIENTO QUIRÚRGICO» para el CL0101.
+  Gate local VERDE (14413). Revisión adversarial corta, aparte.
+
 ---
 
 ### Se escribe la ley de la bitácora, y un repaso de lo suelto de la semana (24-09)
@@ -19186,16 +19211,15 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   reiniciado, sale SIN la comilla `«`.~~ **Confirmado** (GL-4634: el mismo
   texto de la IA, ya sin la comilla).
 - ~~«código» en minúscula~~: **arreglado** (24-09, tarde).
-- **LO PRIMERO — la red del art. 168 (`_neutralizar_art_168_fuera_de_contexto`).**
-  Cuando cambia la cita del art. 168 por «LAS REGLAS GENERALES DEL SISTEMA
-  GENERAL…», el texto de urgencias que la acompaña se queda si la oración es
-  larga, porque solo lo busca dentro de 200 letras hasta el punto. Además, la
-  frase general termina en «FUNDAMENTO NORMATIVO» como si fuera una norma.
-  Está reproducido con el AU0602 (GL-4637).
-- «Servicio objetado» que no corresponde al concepto: el CL0101 (GL-4638) salió
-  como «PROCEDIMIENTO QUIRÚRGICO». Hay que validarlo contra el dato del
-  concepto: la lista de conceptos de la factura trae su CUPS y su
-  descripción. Es un dato, no una red.
+- ~~La red del art. 168~~ y ~~el «Servicio objetado» que no corresponde al
+  concepto~~: **arreglados el 24-09 (noche)**. Falta verlos en el PC: volver a
+  correr el lote de la 538275 después de actualizar.
+- **LO PRIMERO — el extractor de CUPS toma la referencia del producto como
+  código:** en el AU0601, «…SIN CONECTOR-REF: 2230» → «2230». Ese CUPS
+  equivocado se le pasa a la IA, y de ahí sale el aviso «REVISE EL CÓDIGO
+  2230». Lo correcto es usar el código del renglón del concepto (FMQ943), como
+  ya hace el renglón del servicio. Ojo: cambia lo que recibe la IA, y con eso
+  los textos.
 - Atribuciones que el verificador no comprueba, como el Decreto 1795/2000 «sin
   requerir autorización previa»: el verificador mira que la norma exista, no
   lo que se le atribuye.
@@ -20817,11 +20841,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 noche:** la red del art. 168, que deja texto de urgencias
-colgado de «LAS REGLAS GENERALES…» (reproducido con el GL-4637), y el
-«Servicio objetado» que no corresponde al concepto (GL-4638). La «definición
-taxativa» ya se probó con el caso real. Los tres escritos de la 538275 se
-corrigen a mano antes de radicar (ver la entrada de arriba). Desde ahora,
+**Lo primero, 24-09 noche:** fusionar el arreglo del art. 168 y del «Servicio
+objetado», actualizar el PC y volver a correr el lote de la 538275. Después,
+el extractor de CUPS que toma la referencia del producto («2230»). Los tres
+escritos de la 538275 se corrigen a mano antes de radicar (ver la entrada de
+arriba). Desde ahora,
 **actualizar siempre con `tools\autodeploy_motor_local.cmd YA`, nunca con
 `git pull`**. Mientras GitHub
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
