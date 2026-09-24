@@ -254,20 +254,31 @@ AU0602 se corrige a mano antes de radicar.**
 
 **Lo que sí quedó:**
 
-- **La oración de la petición ya no se borra.** La red del 22-09 borraba
-  entera la oración que traía un relleno o un pedazo de la causal, aunque
-  fuera la de «SE SOLICITA EL LEVANTAMIENTO», y el escrito quedaba sin
-  petición. Su propia prueba lo hacía sin notarlo. Ahora esa oración se
-  queda, con la cita como paráfrasis, y se anota para revisarla a mano. Las
-  demás oraciones con relleno se siguen borrando.
-- Borrar una oración ya no junta los párrafos del argumento.
+- **La oración de la petición ya no se borra si es la única.** La red del
+  22-09 borraba entera la oración que traía un relleno o un pedazo de la
+  causal, aunque fuera la de «SE SOLICITA EL LEVANTAMIENTO», y el escrito
+  quedaba sin petición. Su propia prueba lo hacía sin notarlo. Ahora esa
+  oración se queda, con la cita como paráfrasis, y se anota para revisarla a
+  mano, **salvo que la petición ya vaya entera en otra oración del mismo
+  bloque**: entonces se borra como antes. Es la misma regla de la frase
+  «definitiva».
+- Borrar una oración ya no junta los párrafos del argumento, ni deja
+  renglones en blanco arriba o abajo del recuadro.
+- Una comilla suelta ya no hace que la red quite **todas** las comillas del
+  escrito, incluidas las de una cita buena de otro párrafo, ni que junte los
+  párrafos. Venía del 22-09.
 - «CÓDIGO» sale en mayúsculas cuando el párrafo va en mayúsculas.
-- Cada cosa tiene su prueba. Fallan 13 con la versión de antes y 8 con el
-  arreglo tumbado (las refutaciones borradas y las peticiones cortadas); así,
-  ese error no puede volver sin que el gate lo cace.
-- De lo que quedó, «CÓDIGO» y lo de los párrafos estaban en el arreglo
-  revisado y no les encontraron nada. La protección de la petición es nueva y
-  más simple; se le hizo una revisión adversarial corta aparte.
+- **La protección pasó por dos revisiones.** La primera versión se salvaba
+  por la sola palabra LEVANTAMIENTO y volvía a meter el relleno del concepto 1
+  de la 538275; la revisión corta lo cazó y se corrigió. Con 600 argumentos
+  armados al azar:
+  - peticiones perdidas: antes 54, ahora **0**;
+  - argumentos con los párrafos juntados: antes 433, ahora 0;
+  - relleno visible: 86. Son a propósito los casos en que esa oración es la
+    única que trae la petición.
+- Cada cosa tiene su prueba. Fallan 13 con la versión de la mañana, 8 con
+  el arreglo tumbado y 7 con la primera versión de la protección. Así ninguno
+  de esos errores puede volver sin que el gate lo cace.
 - **Lo que NO se arregló** (es de la Fase 1): la contradicción de tarifa entre
   el cuerpo y la ficha, y los avisos de código que ya no está en el escrito.
 
@@ -19106,7 +19117,11 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   protección nueva, al menos ya no se lleva la petición.
 - La protección de la petición (red de citas) avisa solo en el registro del
   servidor: falta que la pantalla también lo diga, igual que con la frase
-  «definitiva».
+  «definitiva». Además, cuando una cita queda como paráfrasis, el sello de
+  citas se recalcula sobre el texto ya sin comillas y puede quedar en 0: un
+  relleno conservado no se marca. No se agregó un aviso pegado al escrito
+  porque podría salir impreso en el PDF que se radica. Hay que mirar primero
+  cómo el PDF separa la «voz del motor».
 - El aviso «⚠ REVISE EL CÓDIGO» que nombra códigos que ya no están en el
   escrito (2230 del AU0601 y 425458 del CL0101 de la 538275): encontrar qué
   red quita la mención después de que se escribió el aviso.

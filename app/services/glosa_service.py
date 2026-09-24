@@ -7519,48 +7519,116 @@ def _limites_de_la_oracion(texto: str, desde: int, hasta: int) -> tuple[int, int
     return ini, fin
 
 
-def _la_oracion_trae_la_peticion(texto: str, desde: int, hasta: int) -> bool:
-    """¿La oración de texto[desde:hasta] pide el levantamiento (fuera de ese tramo)?"""
-    ini, fin = _limites_de_la_oracion(texto, desde, hasta)
-    return bool(_LLEVA_LA_PETICION.search(texto[ini:desde] + " " + texto[hasta:fin]))
+def _tapar_los_puntos_de_las_citas(texto: str) -> str:
+    """El mismo texto con los puntos de adentro de cada «…» cambiados por «·».
+
+    Solo sirve para ubicar dónde termina una oración: el punto de una cita no
+    cierra la oración que la contiene. Mide lo mismo que el original, así que
+    las posiciones valen para los dos.
+    """
+    return re.sub(r"«[^«»]*»", lambda m: m.group(0).replace(".", "·"), texto)
 
 
-# 24-09-2026 — la oración con un relleno o un pedazo de la causal se borra
-# entera… salvo que sea la de la petición. Así lo hacía la red del 22-09, y un
-# escrito sin «SE SOLICITA EL LEVANTAMIENTO» no le pide nada a la entidad. Entre
-# un pedazo visible y un escrito sin petición, se queda el pedazo, como
-# paráfrasis, y se anota para revisarlo a mano.
-#
-# Se probó otra salida el mismo día —quitar solo la cláusula del pedazo— y la
-# revisión adversarial la tumbó: cuando el pedazo compartía cláusula con la
-# petición, cortaba la petición misma («SE SOLICITA RESPETUOSAMENTE EL
-# LEVANTAMIENTO.», «SOLICITAMOS.»). Cortar a media oración no es seguro.
-def _no_se_borra_la_peticion(contenido: str) -> None:
-    logger.warning(
-        "[DESCOMILLAR-CITAS] una cita sin respaldo va en la misma oración que la "
-        "petición de levantamiento: la oración no se borra y la cita queda como "
-        f"paráfrasis. Revísela a mano: «{contenido[:80]}»"
-    )
+def _limites_del_bloque(texto: str, ini: int, fin: int) -> tuple[int, int]:
+    """El bloque HTML (o el texto entero, si no hay etiquetas) donde cae texto[ini:fin]."""
+    b_ini = 0
+    for m in _FIN_DE_BLOQUE_HTML.finditer(texto, 0, ini):
+        b_ini = m.end()
+    m = _FIN_DE_BLOQUE_HTML.search(texto, fin)
+    return b_ini, (m.start() if m else len(texto))
+
+
+def _quitar_la_oracion(texto: str, ini: int, fin: int) -> str:
+    """Borra texto[ini:fin] sin juntar párrafos ni dejar renglones en blanco al
+    borde del bloque: el argumento se imprime con sus saltos (pre-wrap)."""
+    antes, oracion, despues = texto[:ini], texto[ini:fin], texto[fin:]
+    if not antes.strip() or antes.rstrip().endswith(">"):
+        return antes + despues.lstrip()
+    if not despues.strip() or despues.lstrip().startswith("<"):
+        return antes + despues
+    salto = oracion[: len(oracion) - len(oracion.lstrip())]
+    if "\n" in salto and not re.match(r"[ \t]*\n", despues):
+        return antes + salto + despues.lstrip(" \t")
+    return antes + despues
+
+
+def _limpiar_espacios(texto: str) -> str:
+    # Sin tocar los saltos de renglón: `\s` juntaba todos los párrafos en uno.
+    texto = re.sub(r"[ \t]{2,}", " ", texto)
+    return re.sub(r"[ \t]+([.,;:])", r"\1", texto).strip()
 
 
 def _borrar_las_oraciones_marcadas(texto: str) -> str:
     """Se lleva la oración entera donde quedó una marca, hasta su punto."""
     while _MARCA_DE_ORACION_MUERTA in texto:
         i = texto.index(_MARCA_DE_ORACION_MUERTA)
-        ini, fin = _limites_de_la_oracion(texto, i, i + len(_MARCA_DE_ORACION_MUERTA))
-        oracion, despues = texto[ini:fin], texto[fin:]
-        # 24-09-2026 — si la oración traía el salto de párrafo y lo que sigue no
-        # lo trae, el salto se queda; si no, no se deja un hueco doble.
-        queda = oracion[: len(oracion) - len(oracion.lstrip())]
-        if "\n" in queda and not re.match(r"[ \t]*\n", despues):
-            despues = despues.lstrip(" \t")
+        ini, fin = _limites_de_la_oracion(
+            _tapar_los_puntos_de_las_citas(texto), i, i + len(_MARCA_DE_ORACION_MUERTA)
+        )
+        texto = _quitar_la_oracion(texto, ini, fin)
+    return _limpiar_espacios(texto)
+
+
+# ── La oración de la petición no se borra, si es la única (24-09-2026) ────
+#
+# La red del 22-09 borraba entera la oración con un relleno o un pedazo de la
+# causal. A veces esa era la oración de la petición, y el escrito se quedaba
+# sin «SE SOLICITA EL LEVANTAMIENTO»: no le pedía nada a la entidad. Su propia
+# prueba del concepto 2 lo hacía sin notarlo.
+#
+# Ahora la oración se borra, salvo que traiga la petición y la petición no
+# quede a salvo en otra oración del mismo bloque. Es la regla de
+# `peticion_a_salvo` de la frase «definitiva», aplicada a todas las citas de
+# una vez: si dos oraciones con relleno traen cada una su petición, no se
+# protegen la una a la otra hasta borrarse las dos. Cuando la oración se
+# queda, la cita va como paráfrasis y se anota para revisarla a mano.
+#
+# Se descartaron dos salidas el mismo día, por la revisión adversarial:
+#  - quitar solo la cláusula del pedazo: cortaba la petición cuando
+#    compartían cláusula («SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO.»);
+#  - salvar la oración por la sola palabra LEVANTAMIENTO: volvía a meter el
+#    relleno del concepto 1 de la 538275 aunque la petición ya estuviera
+#    entera en otra oración.
+_FICHA_DE_CITA = "\x00CITA-SIN-RESPALDO-{}\x00"
+_RE_FICHA_DE_CITA = re.compile(r"\x00CITA-SIN-RESPALDO-\d+\x00")
+
+
+def _resolver_las_citas_sin_respaldo(texto: str, pendientes: dict[str, str]) -> str:
+    """Cada ficha es una cita que no es una frase; `pendientes` dice su paráfrasis."""
+    tapado = _tapar_los_puntos_de_las_citas(texto)
+    oraciones: dict[tuple[int, int], list[str]] = {}
+    for ficha in pendientes:
+        i = texto.find(ficha)
+        if i >= 0:
+            limites = _limites_de_la_oracion(tapado, i, i + len(ficha))
+            oraciones.setdefault(limites, []).append(ficha)
+    borrar = []
+    for ini, fin in oraciones:
+        b_ini, b_fin = _limites_del_bloque(texto, ini, fin)
+        fuera, pos = [], b_ini
+        for c_ini, c_fin in sorted(c for c in oraciones if b_ini <= c[0] < b_fin):
+            fuera.append(texto[pos:c_ini])
+            pos = max(pos, c_fin)
+        fuera.append(texto[pos:b_fin])
+        a_salvo = bool(_LA_PETICION.search("".join(fuera)))
+        propia = _RE_FICHA_DE_CITA.sub(" ", texto[ini:fin])
+        if a_salvo or not _LLEVA_LA_PETICION.search(propia):
+            borrar.append((ini, fin))
         else:
-            queda = ""
-        texto = texto[:ini] + queda + despues
-    # Sin tocar los saltos de renglón: el argumento se imprime con sus saltos
-    # de párrafo (white-space: pre-wrap), y `\s` los juntaba todos en uno.
-    texto = re.sub(r"[ \t]{2,}", " ", texto)
-    return re.sub(r"[ \t]+([.,;:])", r"\1", texto).strip()
+            _no_se_borra_la_peticion(pendientes[oraciones[(ini, fin)][0]])
+    for ini, fin in sorted(borrar, reverse=True):
+        texto = _quitar_la_oracion(texto, ini, fin)
+    for ficha, parafrasis in pendientes.items():
+        texto = texto.replace(ficha, parafrasis)
+    return _limpiar_espacios(texto)
+
+
+def _no_se_borra_la_peticion(contenido: str) -> None:
+    logger.warning(
+        "[DESCOMILLAR-CITAS] una cita sin respaldo va en la oración de la petición "
+        "de levantamiento, y no hay otra: la oración no se borra y la cita queda "
+        f"como paráfrasis. Revísela a mano: «{contenido[:80]}»"
+    )
 
 
 def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
@@ -7622,26 +7690,34 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
         return "en los términos de "
 
     n_reemplazos = 0
+    # 22-09-2026: si lo entrecomillado no es una frase con sentido —un relleno
+    # como «CLÁUSULA X», o un jirón de la propia causal— no se descomilla: su
+    # oración se va entera. 24-09-2026: salvo que sea la única oración de la
+    # petición; eso se decide al final, con todas las citas a la vista
+    # (_resolver_las_citas_sin_respaldo). Mientras, la cita queda como ficha.
+    pendientes: dict[str, str] = {}
+
+    def _pendiente(parafrasis: str) -> str:
+        ficha = _FICHA_DE_CITA.format(len(pendientes))
+        pendientes[ficha] = parafrasis
+        return ficha
 
     def _sub_chevron(m: "re.Match[str]") -> str:
         nonlocal n_reemplazos
         contenido = m.group(1)
         if _es_falsa(contenido):
             n_reemplazos += 1
-            # 22-09-2026: si lo entrecomillado no es una frase con sentido
-            # —un relleno como «CLÁUSULA X», o un jirón de la propia causal—
-            # no se descomilla: se marca la oración para que se vaya entera.
-            if not _es_una_proposicion_citable(contenido, texto_glosa):
-                if not _la_oracion_trae_la_peticion(m.string, m.start(), m.end()):
-                    return _MARCA_DE_ORACION_MUERTA
-                _no_se_borra_la_peticion(contenido)
             # Ronda 26: si la cita ya arranca con un conector propio
             # ("Conforme a...", "Según...", "De acuerdo..."), anteponer
             # "en los términos de" produce "en los términos de conforme
             # al..." (visto en producción 2-jul, dictamen COMPENSAR).
             if re.match(r"\s*(conforme|seg[úu]n|de acuerdo)\b", contenido, re.IGNORECASE):
-                return contenido
-            return _conector_por_contexto(texto, m.start()) + contenido
+                parafrasis = contenido
+            else:
+                parafrasis = _conector_por_contexto(texto, m.start()) + contenido
+            if not _es_una_proposicion_citable(contenido, texto_glosa):
+                return _pendiente(parafrasis)
+            return parafrasis
         return m.group(0)
 
     def _sub_atribuida(m: "re.Match[str]") -> str:
@@ -7649,17 +7725,18 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
         contenido = m.group(2)
         if _es_falsa(contenido):
             n_reemplazos += 1
-            if not _es_una_proposicion_citable(contenido, texto_glosa):
-                if not _la_oracion_trae_la_peticion(m.string, m.start(), m.end()):
-                    return _MARCA_DE_ORACION_MUERTA
-                _no_se_borra_la_peticion(contenido)
             # El verbo de atribución (group 1) ya está en el span; el
             # contexto previo se mide desde el inicio del match completo.
-            return m.group(1) + _conector_por_contexto(texto, m.start()) + contenido
+            parafrasis = m.group(1) + _conector_por_contexto(texto, m.start()) + contenido
+            if not _es_una_proposicion_citable(contenido, texto_glosa):
+                return _pendiente(parafrasis)
+            return parafrasis
         return m.group(0)
 
     resultado = _PAT_DESCOMILLAR_CHEVRON.sub(_sub_chevron, texto)
     resultado = _PAT_DESCOMILLAR_ATRIBUIDA.sub(_sub_atribuida, resultado)
+    if pendientes:
+        resultado = _resolver_las_citas_sin_respaldo(resultado, pendientes)
     if n_reemplazos:
         # 05-08-2026 (OT-007) — cuando la cita venía con verbo de atribución
         # ("EL CONTRATO ESTABLECE: «...»"), el conector neutro se sumaba al
@@ -7668,15 +7745,15 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
         # 05-08 en tres dictámenes seguidos (AURORA, COOSALUD y COMPENSAR).
         # El verbo ya dice que es una atribución: sobra el conector.
         resultado = _reparar_atribucion_colgada(resultado)
-    if _MARCA_DE_ORACION_MUERTA in resultado:
-        resultado = _borrar_las_oraciones_marcadas(resultado)
     # Una comilla que se abre y nunca se cierra delata el recorte igual que un
     # renglón partido — salió así en el concepto 2 de la 538275. Se limpia
     # SIEMPRE que la red haya tocado el texto, no sólo cuando borró una
     # oración: la primera versión de esto sólo miraba el segundo caso.
+    # 24-09-2026: se empareja bloque por bloque, como la red del final. Antes
+    # quitaba TODAS las comillas del escrito —también las de una cita buena de
+    # otro párrafo— y con `\s` juntaba todos los párrafos en uno.
     if n_reemplazos and resultado.count("«") != resultado.count("»"):
-        resultado = resultado.replace("«", "").replace("»", "")
-        resultado = re.sub(r"\s{2,}", " ", resultado).strip()
+        resultado = _quitar_comillas_sin_cerrar(resultado)
     if n_reemplazos:
         logger.warning(
             f"[DESCOMILLAR-CITAS] {n_reemplazos} cita(s) literal(es) FALSA(s): "

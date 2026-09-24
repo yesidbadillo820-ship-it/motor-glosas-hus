@@ -442,6 +442,133 @@ class TestLaOracionDeLaPeticionNoSeBorra:
         )
 
 
+class TestLaPeticionYaEstaASalvo:
+    """Revisión adversarial corta del 24-09 (tarde): el primer freno salvaba la
+    oración por la sola palabra LEVANTAMIENTO, aunque la petición ya estuviera
+    entera en otra oración, y volvía a meter el relleno del concepto 1 de la
+    538275. La regla ahora es la de la frase «definitiva»: la oración con relleno
+    solo se queda si es la única que trae la petición en su bloque."""
+
+    CITA = "CLÁUSULA X. LA ENTIDAD NO PODRÁ REABRIR LA PRESENTE GLOSA UNA VEZ EMITIDA LA RESPUESTA"
+
+    def test_el_relleno_se_va_si_la_peticion_va_en_otra_oracion(self):
+        texto = (
+            "ESE HUS NO ACEPTA LA GLOSA AU0601.\n\nEL SERVICIO ESTÁ DOCUMENTADO EN LOS "
+            f"SOPORTES ADJUNTOS. SE AÑADE LA CLÁUSULA PREVENTIVA: «{self.CITA}», LO QUE HACE "
+            "PROCEDENTE EL LEVANTAMIENTO.\n\nEN ESE ORDEN DE IDEAS, SE SOLICITA EL "
+            "LEVANTAMIENTO DE LA GLOSA AU0601."
+        )
+        r = _descomillar_citas_falsas(texto, _issue(self.CITA))
+        assert "CLÁUSULA X" not in r and "CLÁUSULA PREVENTIVA" not in r, r
+        assert r.endswith("SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0601.")
+
+    def test_tampoco_sirve_un_se_solicita_que_no_pide_el_levantamiento(self):
+        cita = "CLÁUSULA X DEL CONTRATO SUSCRITO ENTRE LAS PARTES"
+        texto = (
+            f"LA IPS PRESTÓ EL SERVICIO. SE SOLICITA A LA ENTIDAD TENER EN CUENTA «{cita}».\n\n"
+            "POR LO ANTERIOR, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        r = _descomillar_citas_falsas(texto, _issue(cita))
+        assert "CLÁUSULA X" not in r, r
+        assert "POR LO ANTERIOR, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in r
+
+    def test_dos_oraciones_con_su_peticion_no_se_borran_una_a_la_otra(self):
+        """La trampa de la versión ingenua: cada una «ve» la petición de la otra
+        y se borran las dos."""
+        texto = (
+            f"PRIMERO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0601 POR «{_CAUSAL_SEGUIDA}». "
+            f"SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602 POR «{_CAUSAL_SEGUIDA}»."
+        )
+        r = _descomillar_citas_falsas(texto, _issue(_CAUSAL_SEGUIDA), texto_glosa=_GLOSA_CONCEPTO_2)
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0601" in r, r
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602" in r, r
+
+    def test_el_punto_de_otra_cita_no_parte_la_oracion(self):
+        """Dos rellenos en la oración de la petición, uno con un punto adentro:
+        la oración se decide entera y la petición no se corta."""
+        otra = "CLÁUSULA N DEL CONTRATO SUSCRITO ENTRE LAS PARTES"
+        texto = (
+            f"PRIMERO. CONFORME A «{otra}» Y A «{self.CITA}», SE SOLICITA EL LEVANTAMIENTO "
+            "DE LA GLOSA."
+        )
+        r = _descomillar_citas_falsas(texto, _issue(otra) + _issue(self.CITA))
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in r, r
+        assert r.startswith("PRIMERO. CONFORME A"), r
+
+
+def _dictamen_real(argumento: str) -> str:
+    """La plantilla REAL del dictamen: así llega el argumento a esta red."""
+    from app.services.glosa_service import GlosaService
+
+    servicio = GlosaService.__new__(GlosaService)
+    return servicio._generar_dictamen_html(
+        codigo="AU0601",
+        valor="$804.000",
+        cod_res="RE9901",
+        desc_res="GLOSA NO ACEPTADA",
+        argumento=argumento,
+        eps="DISPENSARIO MEDICO",
+        tipo="AUTORIZACION",
+    )
+
+
+class TestElBordeDelRecuadro:
+    """El recuadro del argumento se imprime con pre-wrap: un salto de más al
+    principio o al final se ve como renglones en blanco (revisión corta del
+    24-09). Se prueba sobre la plantilla real, no sobre texto suelto."""
+
+    CITA = "CLÁUSULA X DEL CONTRATO SUSCRITO ENTRE LAS PARTES"
+
+    def _argumento(self, argumento: str) -> str:
+        html = _dictamen_real(argumento)
+        r = _descomillar_citas_falsas(html, _issue(self.CITA))
+        i = r.index("white-space:pre-wrap;")
+        return r[r.index(">", i) + 1 : r.index("</div>", i)]
+
+    def test_si_se_va_el_primer_parrafo(self):
+        arg = self._argumento(
+            f"EN VIRTUD DE «{self.CITA}» LA IPS FACTURÓ.\n\nEL SERVICIO ESTÁ DOCUMENTADO.\n\n"
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert (
+            arg == "EL SERVICIO ESTÁ DOCUMENTADO.\n\nSE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        ), repr(arg)
+
+    def test_si_se_va_el_ultimo_parrafo(self):
+        arg = self._argumento(
+            "ESE HUS NO ACEPTA LA GLOSA.\n\nSE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.\n\n"
+            f"NOTA: CONFORME A «{self.CITA}» EL PAGO ES PROCEDENTE."
+        )
+        assert arg == "ESE HUS NO ACEPTA LA GLOSA.\n\nSE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.", (
+            repr(arg)
+        )
+
+
+class TestLaComillaSueltaNoSeLlevaLasDemas:
+    """Cuando quedaba una « suelta, esta red quitaba TODAS las comillas del
+    escrito y juntaba los párrafos (venía del 22-09). Ahora empareja bloque por
+    bloque, como la red del final."""
+
+    def test_la_cita_buena_de_otro_parrafo_conserva_sus_comillas(self):
+        falsa = "CLÁUSULA N DEL CONTRATO QUE REGULA LA MATERIA ENTRE LAS PARTES"
+        texto = (
+            "<p>EL CÓDIGO CIVIL DISPONE: «LOS CONTRATOS DEBEN EJECUTARSE DE BUENA FE».</p>"
+            f"<p>LA NORMA DICE «{falsa}» Y ADEMÁS « SE SOLICITA EL LEVANTAMIENTO.</p>"
+        )
+        r = _descomillar_citas_falsas(texto, _issue(falsa))
+        assert "«LOS CONTRATOS DEBEN EJECUTARSE DE BUENA FE»" in r, r
+        assert r.count("«") == r.count("»")
+
+    def test_no_junta_los_parrafos(self):
+        falsa = "LAS PARTES ACUERDAN QUE EL PAGO SE HARÁ EN TREINTA DÍAS HÁBILES"
+        texto = (
+            f"PRIMER PÁRRAFO.\n\nLA NORMA DICE «{falsa}» Y ADEMÁS « OTRA COSA.\n\n"
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        r = _descomillar_citas_falsas(texto, _issue(falsa))
+        assert r.count("\n\n") == 2, repr(r)
+
+
 def _borrar(oracion: str) -> str:
     return _borrar_las_oraciones_marcadas(oracion.replace("@", _MARCA_DE_ORACION_MUERTA))
 
