@@ -22,6 +22,9 @@ Entidades que sabe leer hoy:
                  SAVIA…): 10 columnas, con el acta en la primera
     EMSSANAR     no manda Excel: son los PDF de objeción de ripslink, uno por
                  factura. Se pueden subir varios de una vez.
+    CAPITAL      6 columnas. No manda código de servicio (sólo el nombre, con
+                 guiones) ni columna de código de glosa: ese va dentro de
+                 «DescripcionGlosa».
     ADRES        Excel de glosas del ADRES. Tiene motor propio (homologación
                  SOAT↔CUPS, topes de valor); acepta el homologador Gold
                  Standard como segundo archivo.
@@ -138,9 +141,25 @@ ENTIDADES: tuple[Entidad, ...] = (
         nombre="SALUD TOTAL",
         corto="SALUDTOTAL",
         modulo="organizar_objeciones_saludtotal",
-        senas=("NUMEROFAC_", "NOMBRESERVICIO", "VALORGLOSATOTALXSERV", "CODMOTVGLOSAESPC"),
+        # SALUD TOTAL rebautizó tres columnas en septiembre (NumeroFac_ →
+        # FACTURA, ValorGlosaTotalxServ → VALOR GLOSA, CodMotvGlosaEspc →
+        # CODIGO). Se listan los dos juegos: las de ambos formatos reconocen
+        # cualquiera de los dos y las que cambiaron sólo suman.
+        senas=(
+            "NUMEROFAC_",
+            "VALORGLOSATOTALXSERV",
+            "CODMOTVGLOSAESPC",
+            "FACTURA",
+            "VALOR GLOSA",
+            "NOMBRESERVICIO",
+            "CANTIDADFAC",
+            "OBSERVACIONES",
+        ),
         columnas=6,
-        ayuda="Export NotificacionGLS. No manda código de servicio: se ubica por nombre y valor.",
+        ayuda=(
+            "Export NotificacionGLS (los encabezados cambian entre lotes). No manda "
+            "código de servicio: se ubica por nombre y valor."
+        ),
     ),
     Entidad(
         id="sanitas",
@@ -204,6 +223,44 @@ ENTIDADES: tuple[Entidad, ...] = (
             "Consolidado de MUTUAL SER (5 o 7 columnas, según el lote). La columna "
             "«SERVICIO» o «Tecnología» trae el código, no el nombre; el nombre se "
             "saca de la observación."
+        ),
+    ),
+    Entidad(
+        id="cajacopi",
+        nombre="CAJACOPI",
+        corto="CAJACOPI",
+        modulo="organizar_objeciones_cajacopi",
+        # «CANTIDAD DE SERVICIOS» y «CODIGO SERVICIO» no las usa ninguna otra
+        # entidad: son las que separan este archivo del de CAPITAL SALUD, que
+        # también empieza por FACTURA y termina en VALOR GLOSA.
+        senas=(
+            "FACTURA",
+            "CODIGO GLOSA",
+            "CODIGO SERVICIO",
+            "SERVICIO",
+            "CANTIDAD DE SERVICIOS",
+            "VALOR GLOSA",
+        ),
+        columnas=6,
+        ayuda=(
+            "Export de CAJACOPI (hoja «Servicios Glosados»). Manda el código Y el "
+            "nombre del servicio en columnas propias, que es el mejor caso del cruce. "
+            "No trae columna de observación."
+        ),
+    ),
+    Entidad(
+        id="capital",
+        nombre="CAPITAL SALUD",
+        corto="CAPITAL_SALUD",
+        modulo="organizar_objeciones_capital",
+        # «DESCRIPCIONGLOSA» (sin espacio) es la seña que no comparte con nadie:
+        # ahí adentro va el código de glosa, que no viene en columna propia.
+        senas=("FACTURA", "DESCRIPCIONGLOSA", "VALOR GLOSA", "OBSERVACION"),
+        columnas=6,
+        ayuda=(
+            "Export de CAPITAL SALUD. No manda código de servicio (sólo el nombre, "
+            "con guiones) ni columna de código de glosa: ese va dentro de "
+            "«DescripcionGlosa»."
         ),
     ),
 )
@@ -573,6 +630,18 @@ def _filas_adres(bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servic
     return conversion.registros
 
 
+def _filas_capital(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+) -> list[dict]:
+    return bot.construir_filas(bot.leer_capital(_uno(rutas)), fecha, servicios, trazas)
+
+
+def _filas_cajacopi(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+) -> list[dict]:
+    return bot.construir_filas(bot.leer_cajacopi(_uno(rutas)), fecha, servicios, trazas)
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -583,6 +652,8 @@ _ARMADORES = {
     "emssanar": _filas_emssanar,
     "adres": _filas_adres,
     "mutual": _filas_mutual,
+    "capital": _filas_capital,
+    "cajacopi": _filas_cajacopi,
 }
 
 
@@ -650,21 +721,23 @@ def procesar(
             raise ErrorObjeciones("El archivo de la entidad no trae ninguna objeción.")
 
         # Las reglas fijas se comprueban sobre lo que se va a entregar.
-        fallas = cruce.verificar_reglas(
-            [
-                {
-                    "factura": f["CRNCXC"],
-                    "slnserpro": f["SLNSERPRO"],
-                    "ctncencos": f["CTNCENCOS"],
-                    "crotipobj": f["CROTIPOBJ"],
-                    "codigo_glosa": f["CRNCONOBJ"],
-                    # El ADRES no dice el grupo en el código: lo trae aparte.
-                    "grupos": f.get("_grupos"),
-                }
-                for f in filas
-            ],
-            servicios,
-        )
+        revision = [
+            {
+                "factura": f["CRNCXC"],
+                "slnserpro": f["SLNSERPRO"],
+                "ctncencos": f["CTNCENCOS"],
+                "crotipobj": f["CROTIPOBJ"],
+                "codigo_glosa": f["CRNCONOBJ"],
+                "valor": f["CROVALOBJ"],
+                # El ADRES no dice el grupo en el código: lo trae aparte.
+                "grupos": f.get("_grupos"),
+            }
+            for f in filas
+        ]
+        fallas = cruce.verificar_reglas(revision, servicios)
+        # Un servicio glosado por más de lo facturado es doble glosa: no cambia
+        # el archivo, pero el auditor tiene que verlo antes de subirlo.
+        avisos.extend(cruce.avisos_de_valor(revision, servicios))
 
         _escribir_objeciones(bot, entidad.id, filas, salida_obj)
         cruce.escribir_reporte_cruce(trazas, salida_cruce, entidad=entidad.nombre)
@@ -703,7 +776,7 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         bot.escribir_consolidado(filas, salida)
     elif entidad_id == "dispensario":
         bot.escribir_excel([[f[c] for c in bot.ENCABEZADOS] for f in filas], salida)
-    elif entidad_id in ("sanitas", "mutual"):
+    elif entidad_id in ("sanitas", "mutual", "capital", "cajacopi"):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":
         bot.escribir_cargue([[f[c] for c in bot.COLUMNAS_CARGUE] for f in filas], salida)

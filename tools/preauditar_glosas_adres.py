@@ -1042,7 +1042,9 @@ def escribir_libro(resumen: Resumen, salida: Path) -> None:
 # ─── Word de respuesta por factura (réplica del VBA) ─────────────────────────
 
 
-def armar_texto_respuesta(filas: list[FilaMacro], prefijo: str = "") -> str:
+def armar_texto_respuesta(
+    filas: list[FilaMacro], prefijo: str = "", *, topar_por_servicio: bool = False
+) -> str:
     """Réplica de `GenerarWord_Factura_Ordenada`.
 
     Junta las respuestas repetidas, pone primero las **aceptadas** ordenadas por
@@ -1051,28 +1053,42 @@ def armar_texto_respuesta(filas: list[FilaMacro], prefijo: str = "") -> str:
     """
     # Import acá adentro: `glosas_adres_por_factura` importa `FilaMacro` de
     # este módulo, así que arriba haría un círculo.
-    from glosas_adres_por_factura import aceptado_sin_duplicar, marcar_conteo
+    from glosas_adres_por_factura import (
+        aceptado_sin_duplicar,
+        aceptado_topado_por_servicio,
+        marcar_conteo,
+    )
 
     aceptadas: dict[str, float] = {}
     otras: list[str] = []
+
     # El total que se le declara al ADRES no puede contar dos veces el mismo
     # ítem. El reporte abre un renglón por causal y el gestor decide renglón
     # por renglón: aceptando en las dos causales de un TAC glosado $700.000,
     # el encabezado decía $1.400.000. 19-08-2026.
-    marcas = marcar_conteo(filas)
-    total_aceptado = aceptado_sin_duplicar(
-        (
-            (
-                (f.factura or "").strip().upper(),
-                (f.codigo or "").strip().upper(),
-                round(f.valor_glosado or 0, 2),
-            ),
-            f.valor_glosado or 0,
-            f.valor_aceptado or 0,
-            marca,
+    #
+    # `topar_por_servicio` (15-09-2026) saca el tope de las CAUSALES en vez de
+    # la marca `cuenta_valor`, que no ve los renglones repetidos cuando el
+    # reporte los trae salteados. Va apagado por defecto: las facturas ya
+    # cerradas y radicadas conservan la cifra con la que se respondieron.
+    def clave(f):
+        return (
+            (f.factura or "").strip().upper(),
+            (f.codigo or "").strip().upper(),
+            round(f.valor_glosado or 0, 2),
         )
-        for f, marca in zip(filas, marcas, strict=True)
-    )
+
+    if topar_por_servicio:
+        total_aceptado = aceptado_topado_por_servicio(
+            (clave(f), f.codigo_numerico, f.valor_glosado or 0, f.valor_aceptado or 0)
+            for f in filas
+        )
+    else:
+        marcas = marcar_conteo(filas)
+        total_aceptado = aceptado_sin_duplicar(
+            (clave(f), f.valor_glosado or 0, f.valor_aceptado or 0, marca)
+            for f, marca in zip(filas, marcas, strict=True)
+        )
 
     for f in filas:
         texto = f.rta_glosa_completa

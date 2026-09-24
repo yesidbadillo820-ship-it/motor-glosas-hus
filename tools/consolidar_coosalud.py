@@ -266,19 +266,26 @@ OBS_POR_TIPO = {
         "DE PLENO DERECHO LA ACEPTACIÓN TÁCITA Y SE DARÁ POR LEVANTADA LA "
         "RESPECTIVA GLOSA, QUEDANDO LA FACTURA EN FIRME PARA SU INMEDIATO PAGO"
     ),
+    # Texto dictado por el área el 14-09-2026 para las 281 glosas CO4601 de la
+    # HUS545379. Reemplaza al provisional, que argumentaba sobre la Resolución
+    # 3047 de 2008 derogada. OJO al leerlo junto al de TARIFAS: aquel dice
+    # "SMLV menos el 15%" y este dice "SMLV - 20%". Así los entregó el área y
+    # así se transcriben — no se empareja uno con el otro por cuenta propia.
     "COBERTURA": (
-        "E.S.E. HUS NO ACEPTA LA GLOSA POR COBERTURA, TODA VEZ QUE LOS SERVICIOS "
-        "FUERON EFECTIVAMENTE PRESTADOS Y FACTURADOS CONFORME AL OBJETO Y "
-        "CONDICIONES DE LOS CONTRATOS N.° 68001S00060339-24 Y 68001C00060340-24, "
-        "VIGENTES PARA LA PRESTACIÓN, Y A LAS TARIFAS CONTRACTUALMENTE PACTADAS. "
-        "LA GLOSA SE SUSTENTA EN LA RESOLUCIÓN 3047 DE 2008, ACTUALMENTE "
-        "DEROGADA, SIN ACREDITAR SOPORTE NORMATIVO, CONTRACTUAL O TÉCNICO QUE "
-        "DEMUESTRE LA EXCLUSIÓN DEL SERVICIO. POR LO ANTERIOR, SE SOLICITA EL "
-        "LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LA FACTURA. ASIMISMO, DE "
-        "CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 Y EL DECRETO 441 "
-        "DE 2022, LA FALTA DE PRONUNCIAMIENTO O RATIFICACIÓN DENTRO DE LOS DIEZ "
-        "(10) DÍAS HÁBILES DARÁ LUGAR A LA ACEPTACIÓN TÁCITA Y AL LEVANTAMIENTO "
-        "DE LA GLOSA."
+        "E.S.E. HUS NO ACEPTA GLOSA POR COBERTURA, TODOS LOS SERVICIOS "
+        "ASISTENCIALES PRESENTADOS EN EL COBRO SE FACTURARON EN TOTAL "
+        "CONFORMIDAD CON EL OBJETO, ALCANCE Y CONDICIONES DEL CONTRATO N° "
+        "68001S00060339-24 Y 68001C00060340-24, PLENAMENTE VIGENTE PARA LA "
+        "PRESTACIÓN DEL SERVICIO. ASIMISMO, SE APLICÓ LA LIQUIDACIÓN "
+        "CORRESPONDIENTE A LA TARIFA SOAT VIGENTE (SMLV - 20%) Y/O LA TARIFA "
+        "INSTITUCIONAL DEBIDAMENTE ADOPTADA MEDIANTE RESOLUCIÓN INTERNA DE LA "
+        "E.S.E. HUS. NOTA: DE CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE "
+        "2011, EN CONCORDANCIA CON EL DECRETO 441 DE 2022, SI LA ENTIDAD "
+        "RESPONSABLE DEL PAGO (ERP) NO SE PRONUNCIA O NO RATIFICA SU OBJECIÓN "
+        "DENTRO DE LOS DIEZ (10) DÍAS HÁBILES POSTERIORES A LA RECEPCIÓN DE "
+        "ESTA RESPUESTA, OPERARÁ DE PLENO DERECHO LA ACEPTACIÓN TÁCITA Y SE "
+        "DARÁ POR LEVANTADA LA RESPECTIVA GLOSA, QUEDANDO LA FACTURA EN FIRME "
+        "PARA SU INMEDIATO PAGO"
     ),
     "AUTORIZACION": (
         # El área lo entregó nombrando a NUEVA EPS (venía de ese flujo). Aquí
@@ -1158,6 +1165,7 @@ def cargar_base_dgh(
     nom_med_idx: dict[str, set] = {}  # factura -> {(nombre_medicamento_norm, código DGH)}
     valor: dict[tuple[str, str], float] = {}
     saldo: dict[str, float] = {}
+    facturas_en_base: set[str] = set()
     total = 0
     for row in it:
         total += 1
@@ -1166,6 +1174,7 @@ def cargar_base_dgh(
         fact = norm_factura(celda(row, idx_fact))
         if fact not in facturas_trabajadas:
             continue
+        facturas_en_base.add(fact)
 
         servicio = norm_codigo(celda(row, idx_srv))
         cod_med = norm_codigo(celda(row, idx_cod_med))
@@ -1234,11 +1243,21 @@ def cargar_base_dgh(
     }
 
     logger.info(
-        "Base DGH: %d filas leídas · %d de las %d facturas trabajadas.",
+        "Base DGH: %d filas leídas · %d renglones de %d de las %d facturas trabajadas.",
         total,
         len(filas_filtradas),
+        len(facturas_en_base),
         len(facturas_trabajadas),
     )
+    faltan = sorted(facturas_trabajadas - facturas_en_base)
+    if faltan:
+        logger.warning(
+            "  OJO: %d factura(s) del cargue NO están en la base DGH: %s%s. "
+            "Sus servicios saldrán sin SLNSERPRO (hay que completarlos a mano en DGH).",
+            len(faltan),
+            " · ".join(faltan[:8]),
+            " …" if len(faltan) > 8 else "",
+        )
     if not filas_filtradas:
         raise ValueError(
             f"la base '{path.name}' no contiene NINGUNA de las "
@@ -1357,16 +1376,35 @@ def generar_objeciones(
                 # servicio". Se capa la línea a lo que DGH sí acepta.
                 vserv = a_numero(srv.get("valor_servicio"))
                 copago = a_numero(srv.get("copago")) or 0.0
+                cupo_por_copago = False
                 if vserv is not None and copago > 0.5:
                     tope_copago = vserv - copago
                     if tope_copago < cupo:
                         cupo = tope_copago
-                        capados_copago += 1
+                        cupo_por_copago = True
                 if cupo <= 0.5:
-                    motivo = "sin cupo en DGH (servicio o saldo ya cubierto por otras glosas)"
+                    if cupo_por_copago:
+                        # El copago se comió el servicio entero: esa plata la
+                        # paga el paciente, no la EPS. No hay nada que objetar
+                        # ni que cargar a mano — antes decía "ya cubierto por
+                        # otras glosas" y mandaba al auditor a buscar glosas
+                        # que no existían (caso de los electrodos del 15-09).
+                        motivo = (
+                            "sin cupo: el COPAGO (cuota moderadora) cubre todo el servicio "
+                            "— esa parte la paga el paciente, no la EPS"
+                        )
+                    else:
+                        motivo = "sin cupo en DGH (servicio o saldo ya cubierto por otras glosas)"
                 elif valobj > cupo + 0.5:
                     # Capar al máximo que DGH acepta y registrar el ajuste.
                     capado = int(round(cupo))
+                    # Solo cuenta como "capada por copago" si el copago fue el
+                    # tope que MANDÓ y además hubo que bajarle el valor: antes se
+                    # contaba cada vez que el copago era el menor tope, aunque la
+                    # glosa ya viniera por debajo, y el resumen decía "47 de esas
+                    # 38", que no se puede.
+                    if cupo_por_copago:
+                        capados_copago += 1
                     ajustados.append(
                         [
                             factura_dgh(fact),

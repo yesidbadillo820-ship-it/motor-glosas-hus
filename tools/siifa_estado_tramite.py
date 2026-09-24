@@ -57,12 +57,25 @@ PLAZO_DECISION_EPS = 10
 PLAZO_SUBSANACION_HUS = 7
 PLAZO_DECISION_FINAL_EPS = 5
 
+# Las DEVOLUCIONES tienen su propio trámite (art. 6, Res. 2284/2023),
+# confirmado en el Manual de Interoperabilidad del Módulo 3 v1.0.2: la EPS
+# formula UNA única vez (5 días hábiles desde la radicación), el prestador
+# responde (5 días; el silencio es aceptación tácita y nota crédito) y la
+# EPS acepta o reitera (5 días; si calla, la devolución se entiende
+# injustificada). NO EXISTE etapa de subsanación para devoluciones — ni en
+# la norma ni en la API (no hay SeguimientoFacturaDevolucion/
+# ReiteracionRespuesta): una devolución reiterada se resuelve por fuera de
+# SIIFA (refacturar, nota crédito o conciliación).
+PLAZO_RESPUESTA_DEVOLUCION = 5
+PLAZO_DECISION_DEVOLUCION = 5
+
 # Las etapas, en el orden del panel del portal. El orden importa: manda cómo
 # se ordena el informe y en qué grupo cae cada glosa.
 SIN_RESPONDER = "1. Sin responder"
 ESPERANDO_EPS = "2. Respondida, esperando decisión de la EPS"
 LEVANTADA = "3. Levantada — ganada"
 POR_SUBSANAR = "4. Reiterada — falta subsanar"
+DEV_REITERADA = "4. Devolución reiterada — sin más trámite en SIIFA"
 SUBSANADA = "5. Subsanada, esperando decisión final"
 CERRADA = "6. Con decisión final"
 
@@ -72,6 +85,7 @@ LE_TOCA = {
     ESPERANDO_EPS: "EPS",
     LEVANTADA: "—",
     POR_SUBSANAR: "HOSPITAL",
+    DEV_REITERADA: "HOSPITAL (fuera de SIIFA)",
     SUBSANADA: "EPS",
     CERRADA: "—",
 }
@@ -161,8 +175,18 @@ def clasificar(fila: dict) -> str:
 
     subsanada = bool(str(fila.get("codigo_reiteracion_respuesta") or "").strip())
     if not subsanada:
+        # Una DEVOLUCIÓN reiterada no tiene etapa de subsanación: el art. 6
+        # de la Res. 2284/2023 termina ahí el trámite, y la API no tiene
+        # puerta para responderla. Meterla en la etapa 4 inventaba un plazo
+        # de 7 días que no existe.
+        if _es_devolucion(fila):
+            return DEV_REITERADA
         return POR_SUBSANAR
     return SUBSANADA
+
+
+def _es_devolucion(fila: dict) -> bool:
+    return str(fila.get("tipo_seguimiento") or "").strip().upper().startswith("DEVOL")
 
 
 def fecha_base(fila: dict, etapa: str) -> date | None:
@@ -187,12 +211,23 @@ def evaluar(filas: list[dict], hoy: date) -> list[dict]:
     for f in filas:
         etapa = clasificar(f)
         plazo = PLAZO_DE.get(etapa)
+        if _es_devolucion(f):
+            # El reloj de las devoluciones es el del art. 6: 5/5/5 hábiles.
+            if etapa == SIN_RESPONDER:
+                plazo = PLAZO_RESPUESTA_DEVOLUCION
+            elif etapa == ESPERANDO_EPS:
+                plazo = PLAZO_DECISION_DEVOLUCION
         base = fecha_base(f, etapa)
         corridos = vence = None
         if plazo is not None and base is not None:
             corridos = habiles(base, hoy)
             vence = sumar_habiles(base, plazo)
-        if plazo is None:
+        if etapa == DEV_REITERADA:
+            situacion = (
+                "Sin más trámite en SIIFA (art. 6, Res. 2284/2023): "
+                "refacturar, nota crédito o conciliación"
+            )
+        elif plazo is None:
             situacion = "Cerrada"
         elif etapa == SUBSANADA:
             situacion = "Esperando a la EPS (5 días hábiles desde la subsanación)"
@@ -200,6 +235,11 @@ def evaluar(filas: list[dict], hoy: date) -> list[dict]:
             situacion = "Sin fecha para calcular"
         elif corridos > plazo:
             situacion = f"VENCIDA hace {corridos - plazo} día(s) hábil(es)"
+            if etapa == ESPERANDO_EPS and _es_devolucion(f):
+                # Art. 6.3: si la EPS no notifica la reiteración en término,
+                # la devolución se entiende injustificada. Eso es una victoria
+                # que el informe debe mostrar, no una simple mora.
+                situacion += " — la devolución se entiende INJUSTIFICADA (art. 6.3)"
         else:
             situacion = f"Quedan {plazo - corridos} día(s) hábil(es)"
         salida.append(
@@ -225,7 +265,15 @@ def resumen(evaluadas: list[dict]) -> list[tuple]:
     agg: dict[str, list] = defaultdict(list)
     for f in evaluadas:
         agg[f["etapa"]].append(f)
-    orden = [SIN_RESPONDER, ESPERANDO_EPS, LEVANTADA, POR_SUBSANAR, SUBSANADA, CERRADA]
+    orden = [
+        SIN_RESPONDER,
+        ESPERANDO_EPS,
+        LEVANTADA,
+        POR_SUBSANAR,
+        DEV_REITERADA,
+        SUBSANADA,
+        CERRADA,
+    ]
     return [
         (
             e,

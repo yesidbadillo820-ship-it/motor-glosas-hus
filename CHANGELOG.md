@@ -1,5 +1,754 @@
 # Registro de cambios
 
+## Sesión 15-sep-2026 — Glosas ADRES: tope del aceptado y servicio repetido
+
+Dos defectos reportados por el auditor, los dos reproducidos con facturas
+reales del paquete 31078.
+
+**Tope por renglón (HUS405942).** `revisar_topes_del_renglon()` y
+`cantidad_en_discusion()` en `app/services/preauditoria_adres.py`, conectadas en
+`guardar_decision()`: no se puede aceptar más plata ni más ítems de los que el
+ADRES glosó en ese renglón. El `ValueError` sale en español y el router ya lo
+traduce a 400. Deja pasar el caso de la glosa de **tarifa** (cantidad glosada 0
+con plata glosada: el ítem en discusión es el reclamado) y el **texto libre** de
+la macro en la casilla de cantidad. Solo mira lo que llega en el guardado, no lo
+que ya está en la base: una factura con un valor viejo inflado se sigue
+pudiendo trabajar y corregir.
+
+**Las facturas CERRADAS conservan sus cifras.** `esta_cerrada(ficha)` decide, y
+se consulta en `consultar_factura`, `texto_respuesta_factura`, el avance por
+gestor y el informe Excel. `aceptado_sin_duplicar` (la regla vieja, por
+`cuenta_valor`) se conserva íntegra con sus ocho pruebas y es la que se usa en
+las cerradas; `aceptado_topado_por_servicio` (la nueva, por causales) solo
+corre en las que siguen abiertas. `_fila_macro(con_codigo=...)` y
+`armar_texto_respuesta(topar_por_servicio=...)` van apagados por defecto, así
+que los bots de consola no cambian de comportamiento. Pedido del auditor: una
+factura ya radicada no puede cambiar de cifra en el sistema.
+
+**El tope de lo aceptado dejó de depender de `cuenta_valor` (HUS405985).**
+`aceptado_sin_duplicar()` en `tools/glosas_adres_por_factura.py` ahora recibe
+`(clave del ítem, causal, glosado, aceptado)` y saca el tope de las causales del
+propio grupo, con `items_reales()` y `tope_del_item()`. La marca `cuenta_valor`
+se calcula en el cargue con `bloques_de_item()`, que solo junta renglones
+**contiguos**: cuando el reporte los trae salteados —18 de 18 filas en
+HUS405985— quedaban todos marcados y el tope salía al doble. Los cuatro
+desenlaces documentados de la función se conservan, con sus pruebas reescritas
+sobre causales de verdad. **El valor glosado no se tocó.**
+
+**`_fila_macro()` copia el CUPS.** Sin él, la carta agrupaba por
+`(factura, "", valor glosado)` y dos servicios **distintos** del mismo valor
+glosado se confundían: dos estudios de $159.400 aceptados salían declarados
+como $159.400. Iba en el sentido contrario al defecto principal — declaraba de
+menos, no de más.
+
+**`_clave_item()` incluye el consecutivo y el nombre del servicio.** El ADRES
+numera cada ítem de la reclamación: dos aplicaciones del mismo medicamento
+llevan consecutivos distintos y son dos servicios. Y los renglones sin CUPS
+—materiales de osteosíntesis— necesitan el nombre para no confundirse entre
+ellos ($2,9 millones en una sola factura del paquete 31078).
+
+**`items_reales()` no junta ciclos incompletos.** Con causales 4302, 4302, 4302
+y 4308 la división `4 // 2` da 2, pero la 4302 sola ya aparece tres veces: son
+al menos tres servicios. Solo se juntan renglones cuando TODAS las causales
+aparecen el mismo número de veces; si no, se cuentan todos y el tope queda más
+alto, nunca más bajo.
+
+**`items_repetidos()`** (nuevo, expuesto en `consultar_factura`) — los servicios
+que el reporte trae en más de un renglón, agrupados con la misma clave con la
+que se consolida la plata. Deja por fuera los renglones **sin CUPS** (sin
+código la clave colapsa y el aviso sería falso) y las **glosas totales** (que la
+pantalla no muestra). Dice cuántas veces viene, en qué causales, cuántos
+servicios parecen ser y cuánto hay ya aceptado en cada causal.
+
+**`aplicar_sugerencias()` sigue llenando cada renglón con su valor.** Se probó
+dejar el renglón hermano en cero y salió peor: `rta_glosa_completa` imprime los
+renglones sin plata con la plantilla de los objetados, así que la carta quedaba
+con una línea «SE ACEPTA … POR VALOR DE $104.300» sin cantidad y mal formada.
+La plata no se duplica donde importa —el total declarado va topado— y el aviso
+de la pantalla le dice al gestor que el servicio viene repetido.
+
+**Pantalla (`static/index.html`).** `gaTopeCantidad`, `gaItemRepetidoDe`,
+`gaAvisoRepetidoEnFila`, `gaAvisoItemsRepetidos` y `gaIrAlRenglon` (nuevas);
+`gaCeldaAceptado(g, d)` recibe el dictamen; `max` en la casilla de plata, aviso
+antes de mandar el guardado, `detail` del servidor leído en vez de «HTTP 400»,
+marca roja sobre lo que quedó guardado de más, y `gaDecidir` ya no precarga la
+plata en un renglón cuyo hermano ya la tiene.
+
+**Pruebas:** `test_adres_topes_del_renglon.py` (19) y `test_adres_items_repetidos.py`
+(11) nuevos; `TestElTopeDeLoAceptado` en `test_glosas_adres.py`;
+`TestElCasoDeLaHUS405985` y dos pruebas de la carta en
+`test_adres_aceptado_no_se_cuenta_doble.py`; `TestNoLlenaDosVecesElMismoServicio`
+en `test_adres_aplicar_sugerencias_llena_el_valor.py`; y nueve de pantalla
+corridas con Node en `test_glosas_adres_cantidades.py`.
+
+## Sesión 14-sep-2026 (9) — CAJACOPI (entidad 11) y dos correcciones del cruce
+
+**`tools/organizar_objeciones_cajacopi.py`** (nuevo) — undécima entidad. Su
+export trae `FACTURA | CODIGO GLOSA | CODIGO SERVICIO | SERVICIO | CANTIDAD DE
+SERVICIOS | VALOR GLOSA`: es de las pocas que manda **código y nombre** del
+servicio en columnas propias, así que el cruce tiene las tres señales.
+`codigo_servicio()` separa el sufijo entre paréntesis (`441302 (I)` → `441302`,
+que en el DGH es `441302H`) y deja que el valor desempate. Registrada en
+`app/services/objeciones_dgh_service.py` (señas `CANTIDAD DE SERVICIOS` +
+`CODIGO SERVICIO`, que ninguna otra usa) y nombrada en la ayuda de la pantalla.
+Lote del 10-sep: 25/25 en ALTA, 0 en REVISAR, 0 vacías; pantalla y consola dan
+el mismo archivo byte a byte.
+
+**`avisos_de_valor()` en `tools/_cruce_dgh.py`** (nuevo, para todas las
+entidades) — suma `CROVALOBJ` por `(factura, SLNSERPRO)` sobre el archivo
+terminado y lo compara con lo facturado para ese servicio. No cambia el
+archivo; sale en `Resultado.avisos` y en el log. Detecta la doble glosa que en
+MUTUAL costó $2.173.710 el 7-sep.
+
+**Dos defectos del cruce por palabras propias (sesión 8), que ese aviso
+destapó:**
+
+1. La señal de nombre (hasta 5,0 puntos) podía superar una coincidencia exacta
+   de valor (3,5). En `HUS0000541476`, «PORTATIL REGION RADIOGRAFIA DE TORAX»
+   se cruzaba con `871121` (RADIOGRAFÍA DE TÓRAX, vu $140.000) en vez de
+   `ART27P12` (PORTÁTILES, vu $102.700 y total $205.400 exacto). Igual con la
+   extensión de anestesia.
+2. Entre dos servicios con el mismo valor unitario no se miraba cuántas
+   unidades facturó el hospital: `FMQ2053` (×5) y `FMQ3598` (×7) a $61.200, y
+   la objeción de $428.400 iba al de 5.
+
+**La regla que los resuelve**, verificada contra los 12 casos decisivos: el
+valor identifica sólo si el renglón que coincide **comparte al menos una
+palabra propia** con el nombre que mandó la entidad (`ctx["valor_senala_otro"]`
+y el tope `TOPE_NOMBRE_SIN_VALOR = 2.0`); si no comparte ninguna, la
+coincidencia es casualidad y manda el nombre — una jeringa no es un catéter
+porque valgan lo mismo. Se suma `cuadra con el total facturado del servicio`
+(+1,0), con la misma condición.
+
+Dos de los «5 códigos corregidos» que reportó la sesión 8 en SALUD TOTAL
+(RADIOGRAFÍA PORTÁTIL y EXTENSIÓN DE ANESTESIA) eran en realidad regresiones;
+quedan corregidos. Sobre el archivo entregado esa mañana: 10 renglones cambian
+a un código mejor y BAJA pasa de 26 a 10. DISPENSARIO, MUTUAL 7-sep, MUTUAL
+8-sep y CAPITAL salen **idénticos**.
+
+17 pruebas nuevas del bot de CAJACOPI y 9 más en `test_cruce_dgh.py` con los
+casos reales (jeringa/catéter, proteína C/Coombs, portátil/radiografía, las dos
+bombas de nutrición).
+## Sesión 14-sep-2026 (12) — Cuadrar la factura con lo que hay, y cuatro defectos del derrame
+
+El auditor: cargar en DGH la objeción que falta ya no es posible. «Cuadre el
+archivo con la información que tenemos y no me ponga problemas.»
+
+- **`_cuadrar_la_factura()`.** Lo aceptado que no cabe en el renglón de su
+  servicio se aplica en otros renglones de la MISMA factura con saldo. La cuenta
+  cierra con lo que se le respondió a la ADRES y se sigue respetando que ningún
+  renglón acepte más de lo que objetó. Cada renglón que recibe deja escrito de
+  qué respuesta salió y por qué cayó ahí. 80 de 81 facturas cuadran exacto
+  ($29.287.661 de $29.676.761); la que falta, la HUS413877, ya está aceptada al
+  100 % de lo que DGH tiene objetado.
+- **Cuatro defectos que halló la verificación adversarial**, todos cerrados:
+  la clave de grupo no llevaba el nombre del servicio (CATETER 18 y 20 comparten
+  código INVIMA y precio, y 115 respuestas vienen sin código); un renglón podía
+  recibir plata de otro servicio solo porque el cruce lo había amarrado por el
+  texto pegado en sus observaciones (`_es_del_servicio` le exige prueba propia);
+  $173.700 cayeron sobre renglones cuyo texto decía «SE OBJETA» (ahora la
+  observación encabeza con la respuesta que reconoce el valor); y el paso de
+  cirugías inscribía el renglón en grupos que no le habían dado un peso.
+- **45 pruebas.** Controles sobre el paquete completo: 0 renglones por encima de
+  lo objetado, 0 facturas por encima de lo declarado, 0 renglones con plata cuyo
+  texto no diga «SE ACEPTA».
+
+## Sesión 14-sep-2026 (11) — El soporte decía «SE SUBSANA» sobre $2.692.000 aceptados
+
+El auditor abrió la HUS407666 en los dos Excel: el motor $4.282.100, el trámite
+$3.530.200. *«Necesito que todo cuadre, no que me pase y diga que no se puede.»*
+La pantalla dejaba ver dos defectos, y detrás de ellos el motivo real.
+
+- **El derrame dejaba el texto viejo.** Un renglón podía recibir la plata de la
+  respuesta que acepta y quedarse con la observación de la que subsana: la fila
+  del «Abdomen total» tenía $2.692.000 aceptados bajo un texto que empezaba
+  «2108-SE SUBSANA». Ahora el derrame **añade la respuesta de la que salió la
+  plata**, con su causal, para que el soporte diga lo que el valor hace.
+- **Amarres de otra causal, callados.** Un renglón objetado por 3209 podía
+  quedarse con la respuesta de 3109 del mismo servicio sin avisar. Ahora lo dice
+  en la observación.
+- **`falta_por_objetar()`.** Cuando una factura no cuadra no es que el cruce
+  falle: es que el hospital aceptó de un servicio MÁS de lo que ese servicio
+  tiene objetado en DGH. El informe final ahora nombra el servicio, cuánto hay
+  objetado, cuánto se aceptó y **cuánta objeción falta cargar** — que es lo único
+  que lo arregla. En el 31078: 21715 de la HUS407666 ($751.900), 21709 de la
+  HUS413877 ($389.100) y 19399 de la HUS405985 ($69.900).
+- **4 pruebas nuevas** (44), entre ellas la que recorre el archivo entero y exige
+  que **ningún renglón con plata lleve un texto que no diga «SE ACEPTA»**.
+
+Comprobado sobre las 81 facturas del 31078: cero renglones con el soporte
+contradiciendo al valor, 78 de 81 cuadran exacto, y las 3 que no traen escrito
+qué hay que cargar en DGH para que cuadren.
+
+## Sesión 14-sep-2026 (10) — El sobrante del cruce volvía a nadie, y el bot no cuadraba solo
+
+El auditor filtró una factura en los dos Excel y comparó las sumas de la barra de
+estado: el motor decía $104.900 y el trámite $99.800. Y pidió resolverlo «no solo
+este caso sino cualquier otro caso igual».
+
+- **`_derramar()`.** El cruce casa UNA respuesta con UN renglón, pero la ADRES y
+  DGH no parten el cobro igual: la ADRES glosó el catéter cinco veces de $5.100
+  (aceptó las cinco, $25.500) y DGH lo cargó en cuatro líneas de $5.100, $5.100,
+  $10.200 y $5.100 (también $25.500). El cruce ponía $5.100 en cada línea y
+  dejaba la quinta respuesta colgando. Ahora todo sobrante se vierte en los
+  renglones del MISMO grupo de servicio (factura, código, valor glosado) que
+  tengan hueco, sin pasar de lo objetado de cada uno y sin cruzar de servicio.
+  Los renglones sin respuesta —los que dicen «NO SE ACEPTA»— no pertenecen a
+  ningún grupo y no reciben nada: su texto no puede contradecir al valor.
+- **La nota del reparto se escribe al final**, con el valor ya definitivo, para
+  que no diga «ya está agotado» sobre un renglón al que el derrame le devolvió
+  plata.
+- **`cuadre_por_factura()`.** Declarado por el motor contra colocado en el
+  trámite, factura por factura, impreso al terminar. Es el control que el auditor
+  hacía a mano. Avisa en vez de hacer fallar —hay descuadres legítimos, cuando la
+  plata no tiene dónde descontarse en DGH— pero lo contrario, escribir MÁS de lo
+  que el motor declara, sí es una queja de `--revisar`.
+- **Corrección de la sesión (8).** Allí se dijo que `VALOR ACEPTADO` (W) repetía
+  la plata y se cambió a `VALOR ACEPTADO QUE SE DECLARA` (AI). **Era falso**: las
+  dos columnas suman lo mismo ($29.676.761), solo que la W viene renglón por
+  renglón y la AI consolidada por servicio. Se vuelve a leer la W —la que el
+  auditor suma en pantalla— y la AI queda de respaldo, repartiéndola solo si de
+  verdad viene consolidada. La única diferencia real entre ambas son $389.100 en
+  un renglón de la HUS413877, donde el gestor homologó un servicio y declaró más
+  de lo glosado; no se topa ahí a propósito, porque el tope que manda es lo
+  objetado en DGH y topar dos veces escondería el descuadre.
+- **8 pruebas nuevas** (40): los cinco catéteres contra cuatro líneas, el tope por
+  renglón, que no se pase a otro servicio, que no caiga en un «NO SE ACEPTA», que
+  la nota concuerde con el valor final, y el cuadre que avisa sin hacer fallar.
+
+RADICADO 31078: **$28.465.861** colocados de $29.676.761 declarados, **78 de 81
+facturas cuadran exacto**. Los $1.210.900 restantes están en tres facturas donde
+los renglones de ese servicio ya están llenos hasta lo objetado (HUS407666,
+HUS413877, HUS405985): no es un error del cruce, es que en DGH no hay dónde
+descontarlos.
+
+## Sesión 14-sep-2026 (9) — El trámite del ADRES leía la columna de plata equivocada
+
+El auditor: *«No trae bien los valores aceptados»*, y mandó el Excel que saca el
+sistema con fecha de hoy. El error era doble.
+
+- **La columna.** El export del motor trae `VALOR ACEPTADO` (W) y `VALOR
+  ACEPTADO QUE SE DECLARA` (AI). Se leía la W, que **repite** la cifra en cada
+  renglón de un servicio cobrado varias veces —cuatro catéteres de $5.100 salen
+  con $5.100 cada uno— y **no está topada**: en la HUS413877 declaraba $551.400
+  aceptados sobre una glosa de $162.300. Ahora se lee la AI, que viene
+  consolidada y topada; si el Excel es viejo y no la trae, se cae a la W.
+- **`_repartir_lo_declarado()`.** La AI deja el total del grupo en un renglón y
+  ceros en los demás. Tomada tal cual, ese renglón solo puede descontar su propio
+  tope y el resto se pierde: de los $20.400 de los cuatro catéteres se colocaban
+  $5.100. Se reparte de vuelta entre los renglones de (factura, código, valor
+  glosado), topando cada uno en lo suyo.
+- **El PDF ya no pisa una decisión del motor.** El PDF radicado se imprime en un
+  momento dado; si el gestor decidió después, el motor va más adelante. Antes el
+  PDF sobrescribía y devolvía la cifra vieja. Ahora solo llena los renglones que
+  el motor dejó sin decidir.
+- **El export es una foto.** Queda escrito en el README: hay que sacarlo el mismo
+  día que se arma el trámite. Con el del 02-09 (412 glosas decididas de 1.087)
+  salían $22.051.435; con el del 14-09 (las 1.087), $26.053.361.
+- **4 pruebas nuevas** (32): que la columna declarada le gane a la otra, que tope
+  el valor inflado de la HUS413877, que lo consolidado se reparta sin perder
+  plata, que un export viejo sin esa columna siga sirviendo, y que el PDF viejo
+  no pise una decisión del motor.
+
+RADICADO 31078: 2.109 de 2.109 renglones, cero vacíos, **$26.053.361** aceptados
+($4.001.926 más que la entrega anterior) y ninguna factura aceptando por encima
+de lo objetado.
+
+## Sesión 14-sep-2026 (8) — El cruce contra el DGH ahora pesa las palabras propias
+
+El lote de SALUD TOTAL del 9-sep dejó **37 de 268 renglones sin `SLNSERPRO`**.
+La causa no era el archivo de la entidad: `parecido_desc()` compara los dos
+nombres completos con `SequenceMatcher` y el parecido se hunde cuando la
+entidad manda el nombre reglamentario largo («CEFTRIAXONA (SAL SODICA) POLVO
+PARA RECONSTITUIR A SOL. INY. 1 G») contra el nombre corto del hospital
+(«CEFTRIAXONA AMP X 1 GR»). Peor: las palabras de presentación pesaban igual
+que el principio activo, así que en la factura HUS0000549009 **MIDAZOLAM
+(0,712) le ganaba a CLINDAMICINA (0,582)** para la objeción de CLINDAMICINA —
+el motor escribía el código equivocado o ninguno.
+
+**`tools/_cruce_dgh.py`** — señal nueva, aditiva, sin tocar ninguna de las
+cuatro reglas fijas del archivo de OBJECIONES:
+
+- `PRESENTACION_DESC` — lista de palabras de forma/envase/unidad (SOLUCION,
+  INYECTABLE, AMP, TABLETA, ML, MG…) que pesan **cero**: dicen cómo viene el
+  producto, no cuál es.
+- `pesos_propios(lineas)` — peso IDF de cada palabra **dentro de esa factura**:
+  la que usan muchos servicios no distingue; la que usa uno solo, sí.
+- `parecido_propio(ta, linea, peso)` — media armónica de la cobertura en los
+  dos sentidos, para que un nombre corto del DGH no «cruce» con cualquier
+  nombre largo que lo contenga. Empareja variantes de escritura
+  (FOLLEY/FOLEY, HUMIDIFICADOR/HUMIFICADOR) con `SequenceMatcher ≥ 0,86`.
+- `_calificar_propias()` decide **por código, no por renglón**, y exige margen
+  sobre el segundo candidato: `PROPIO_FUERTE=0,55` con margen `0,12`, o
+  `PROPIO_MINIMO=0,30` con margen `0,15`. En empate no califica ninguno — la
+  celda queda vacía (regla 6).
+- En `_puntuar()` los dos caminos del nombre (texto completo / palabras
+  propias) se toman **por el máximo, nunca sumados**, para no inflar la
+  confianza.
+- `Cruce.candidato` — cuando no alcanza, el reporte dice contra qué comparar
+  («lo más parecido: FMQ0535 …» / «empatan FMO00223 y FMO01332»). No se
+  escribe en `SLNSERPRO`.
+
+**Rendimiento — de 42 s a 5 s** en ese mismo lote (8×). El cuello era
+`SequenceMatcher` (6,1 M llamadas, 61 s de CPU): se memoiza `parecido_desc()`,
+se precalculan los pesos por factura al leer el export, y un índice de palabras
+evita puntuar renglones que no comparten nada con la objeción.
+
+**Verificación sobre los cinco lotes ya entregados**, comparando `SLNSERPRO`
+renglón por renglón: **ninguna celda que tenía código quedó vacía**. SALUD
+TOTAL 37→5 vacías (y 5 códigos que estaban **equivocados** quedaron
+corregidos), DISPENSARIO 1→0, MUTUAL 8-sep 4→2; MUTUAL 7-sep y CAPITAL sin
+cambios. `verificar_reglas()` pasa en los cinco.
+
+Las 9 celdas que siguen vacías son sinónimos farmacéuticos (CLORURO DE
+SODIO/SOLUCIÓN SALINA, PARACETAMOL/ACETAMINOFÉN), un empate real entre dos
+tornillos y un renglón que no está en el export. Llenarlas exigiría una tabla
+de equivalencias que debe aportar el hospital, no el motor.
+
+10 pruebas nuevas en `tests/test_tools/test_cruce_dgh.py` con los casos reales
+del lote.
+## Sesión 14-sep-2026 (8) — El trámite de DGH del ADRES se diligencia completo, sin renglones vacíos
+
+El auditor devolvió la entrega anterior del RADICADO 31078: 113 renglones sin
+respuesta y 261 sin observación. *«No me sirven datos vacíos, todo debe ir
+diligenciado según lo que se trabajó sin saltarse nada.»* Un renglón sin las
+cuatro columnas hace que DGH rechace el cargue y esa glosa se queda sin responder.
+
+- **`tools/respuesta_tramites_dgh_adres.py` (nuevo).** Llena `FECHA DE CARGUE`,
+  `CODIGO RESPUESTA`, `VALOR ACEPTADO` y `OBSERVACION` del export de seguimiento
+  de DGH para el ciclo ADRES/FURIPS, en **todos** los renglones. Es el hermano de
+  `respuesta_tramites_dgh.py` (COOSALUD), que responde por extemporaneidad y no
+  se debe mezclar con este.
+- **La fuente que faltaba.** Antes solo se cruzaba contra los PDF radicados
+  (965 respuestas para 2.109 renglones). Ahora se cruza además contra el export
+  del propio motor (*Glosas ADRES → Exportar Excel*), que trae la respuesta
+  renglón por renglón con su servicio. Los PDF siguen mandando cuando existen:
+  son lo que se firmó y se radicó.
+- **El amarre va por el texto de la glosa, no por el código.** DGH usa su código
+  interno (`FMQ0114`) y el ADRES el del INVIMA o el CUPS (`2016DM-0000215-R2`)
+  para el mismo catéter. Lo que sí viaja igual es la causal + anotación que el
+  auditor pegó en «Observaciones» al objetar. Se puntea cada pareja (texto +100,
+  causal +40, valor +30, servicio +25, código +15) y se casan de mayor a menor,
+  exigiendo siempre una prueba fuerte: coincidir solo en plata no prueba nada,
+  hay cientos de renglones de $5.100.
+- **Una aceptación se aplica una sola vez.** Una glosa del ADRES puede venir
+  partida en varios renglones de la cuenta por cobrar (el ADRES glosa $209.100 de
+  radiografías y DGH los tiene en tres líneas de $69.700). El valor aceptado se
+  reparte con saldo: cuando se agota, los demás renglones van en cero con la nota
+  que lo explica. Sin eso se regalaría plata que nadie aceptó.
+- **Lo que no tiene respuesta de un solo renglón se dice, no se deja en blanco.**
+  En 10 facturas el ADRES glosó la reclamación completa por el formulario FURIPS
+  (causales 2102, 2103, 2010, 3122): 1.275 renglones de DGH sin respuesta
+  servicio por servicio. Revisados los 81 PDF y el detalle del motor no hay ni un
+  peso reconocido, así que van en `RE9901` con la observación que dice el porqué.
+- **`tools/leer_evidencias_adres.py` (nuevo).** El camino de vuelta de los PDF
+  que arma `app/services/evidencia_adres_pdf.py`. Pega las filas que `splitInRow`
+  parte entre páginas; sin eso media respuesta se perdería.
+- **No sale «[Reparado]».** El export de DGH trae `mc:Ignorable` y su tabla de
+  textos compartidos, y openpyxl pierde las dos cosas al guardar. La hoja se
+  reescribe como texto por dentro del zip: eso también garantiza que las columnas
+  `A..AH` no se muevan ni un byte, que es lo que verifica `--revisar`.
+- **28 pruebas nuevas** con los casos borde: trámite vacío, factura en cero, la
+  misma aceptación en dos renglones, aceptar más de lo objetado, fecha al revés,
+  volver a correr el bot sobre un archivo ya diligenciado y texto con caracteres
+  de control.
+
+Resultado en el RADICADO 31078: **2.109 de 2.109 renglones diligenciados**, cero
+celdas vacías, $22.051.435 aceptados de $297.117.244 objetados.
+
+## Sesión 14-sep-2026 (7) — El tercer sitio que escribía el veredicto a medias
+
+Al completar los 30 veredictos pendientes sobre la base real, **ninguno** tenía
+rastro en la bitácora de auditoría. La causa: no los marcó una persona.
+
+**`texto_fijo_detector.py:270`** — cuando llega el documento de la EPS, el
+detector lo clasifica, aplica el texto canónico y pone
+`glosa.estado = clase["estado_sugerido"]`. Unas líneas más abajo pone también
+`fecha_decision_eps`… **pero no `decision_eps`**. Es el mismo defecto que se
+arregló esta mañana en el PATCH de una glosa y en el cambio masivo, en un
+tercer sitio que no se había mirado: 30 glosas RATIFICADAS por **$88.177.921**
+que la plata recuperada, el tablero de gerencia, el ranking de gestores y
+`ml_ratificacion` no veían.
+
+Ahora llama a `sellar_veredicto_eps()`, que sella solo los cuatro veredictos
+finales — `EXTEMPORANEA` pasa de largo, que es lo correcto: es una etapa del
+trámite, no una decisión de la entidad.
+
+**Y una corrección en el reporte del saneador.** Contaba «con rastro en la
+bitácora» y «sin rastro», pero le decía al auditor que las segundas *«quedan
+sin fecha»* — cuando muchas ya la traían puesta por este mismo detector.
+Contar una cosa y reportar otra es exactamente lo que pasó con la columna de
+tarifas. Ahora son tres cuentas separadas: fecha de la bitácora, fecha que ya
+traían, y sin fecha de ninguna parte.
+
+**Pruebas:** 3 en `test_texto_fijo_detector.py` (sella RATIFICADA; no sella
+EXTEMPORANEA; no pisa una glosa ya decidida) — verificadas quitando el sello:
+**falla**. Y 2 en `test_sanear_veredictos.py` para las tres cuentas de la fecha.
+
+## Sesión 14-sep-2026 (6) — La unificación iba en la dirección equivocada
+
+**El error.** Se preguntó «¿cuál nombre deja?» como si fuera una elección
+libre. No lo era: el código ya tenía la respuesta en dos lugares, y ninguno se
+miró antes de mover 311 glosas.
+
+1. **`recepcion_service.py:462`** — `("FAMISANAR", "FAMISANAR EPS")`. El
+   importador renombra a **«FAMISANAR EPS»** todo lo que llega del portal. El
+   comentario de arriba lo dice: la clave canónica es la de `CONTRATOS_HUS`
+   «para que la IA use los mismos nombres que conocen sus bloques de contexto
+   contractual».
+2. **`main.py:115`** — el motor **siembra** en cada arranque un
+   `ContratoRecord` por cada llave de `CONTRATOS_DEFAULT` que no encuentre, y
+   `"FAMISANAR EPS"` es una de ellas. El motor arranca cada ~5 minutos con el
+   auto-despliegue.
+
+Juntas: unificar hacia «FAMISANAR» se deshacía solo con el próximo lote, y
+además dejaba un contrato cascarón bajo el nombre canónico — o sea, la división
+volvía **con un contrato de menos**.
+
+**La guardia.** `nombres_canonicos()` lee las dos fuentes y `unificar()` se
+niega cuando el ORIGEN es canónico y el DESTINO no, diciendo el comando al
+revés. Cuando ninguno lo es —el caso de ADRES— no estorba.
+
+**El cascarón del sembrador.** `_es_contrato_recien_sembrado()` reconoce el
+contrato que crea `main.py:115`: texto igual al de `CONTRATOS_DEFAULT`, sin
+`pdf_path` y sin cláusulas. Ese no bloquea la unificación (se reemplaza por el
+del origen, que es el real); uno con PDF sí la bloquea, porque lo cargó el
+coordinador.
+
+**Pruebas:** el bloque de unificación se rehízo entero en la dirección
+correcta (43 en el archivo). Nuevas: la guardia rechaza la dirección mala y
+propone la buena; dos nombres no canónicos se unifican en cualquier sentido
+(ADRES); el cascarón no bloquea; uno con PDF sí.
+
+## Sesión 14-sep-2026 (5) — La columna «tarifa pactada» estaba mintiendo
+
+**El error.** `mesa_de_pruebas._tiene_tarifa` reimplementaba la búsqueda de
+tarifa con **la mitad** de la lógica del motor: solo el
+`TarifaContratadaRecord.eps.ilike('%eps%')`. El buscador real
+(`tarifa_lookup_service._buscar`) hace **dos pasadas**: esa, y una segunda por
+palabras significativas (`dictamen_stale._matchea_eps`), que es la que hace que
+una glosa de «FAMISANAR EPS» alcance las tarifas cargadas como «FAMISANAR».
+
+Comprobado ejecutando el matcher del motor: `_matchea_eps("FAMISANAR EPS",
+"FAMISANAR")` → **True**.
+
+**Qué produjo.** La mesa reportó «TARIFA PACTADA: NO» en cinco glosas de
+FAMISANAR donde el motor sí encuentra tarifa, y el plan de `--unificar` mostró
+«0 tarifas» para «FAMISANAR EPS» frente a 6.655 de «FAMISANAR» — una cifra que
+habría llevado a decidir la unificación por una razón que no existe.
+
+**El arreglo.** Ninguna de las dos herramientas calcula ya nada: preguntan.
+`_tiene_tarifa` delega en `tarifa_lookup_service._buscar`, y la columna TARIFAS
+del saneador cuenta con `_matchea_eps` sobre los nombres distintos de la tabla.
+Es la misma regla del repo que ya vale para los pesos (`tools/_dinero.py`): una
+sola implementación, no una copia a medias en cada herramienta.
+
+**Lo que sí sigue en pie para unificar**, y que no depende de las tarifas: el
+precedente interno (`confidence_scorer.py:82` → `GlosaRecord.eps == eps`), el
+banco de argumentos ganadores (`few_shot_gold.py:167`, `ilike` sin comodines =
+exacto) y **el contrato y las cláusulas** (`glosa_service.py:906`,
+`glosa_ia_prompts.py:343` → `== eps.upper()`). Los tres comparan el nombre
+exacto.
+
+**Pruebas:** 4 nuevas. La de la mesa reinyecta la mitad de la lógica y **falla**.
+
+## Sesión 14-sep-2026 (4) — Unificar el nombre de una EPS sin dejarla sin contrato
+
+El auditor decidió los nombres: `FAMISANAR` y `ADRES`. `sanear_veredictos.py`
+gana `--unificar "ORIGEN=>DESTINO"` (repetible), que **solo muestra el plan**
+hasta que se le pasa `--aplicar`.
+
+**La trampa que esto evita.** El contrato y las cláusulas se buscan por el
+nombre EXACTO de la entidad — `glosa_service.py:916` hace
+`ClausulaContrato.eps == eps.upper()`, y lo mismo `glosa_ia_prompts.py:343`.
+Renombrarle la EPS a 303 glosas sin llevarles el contrato las deja sin cláusula
+y sin tarifa pactada: justo lo que el motor necesita para argumentar, y justo
+lo que se le viene reclamando a los dictámenes. Por eso el comando mueve las
+dos cosas o no mueve ninguna, y se niega cuando los dos nombres tienen contrato
+o cláusulas propias.
+
+**El orden importa, y está probado.** `contratos.eps` es **llave primaria** y
+`clausulas_contrato.eps` es una **llave foránea que la base sí hace cumplir**
+(`PRAGMA foreign_keys=ON` en `database.py:25`). Renombrar el contrato en sitio
+falla con *FOREIGN KEY constraint failed*. El comando crea la fila nueva
+copiando **todas** las columnas (PDF y metadatos incluidos), mueve las
+cláusulas a ella y recién entonces borra la vieja.
+
+Las tarifas NO se mueven: se buscan por coincidencia parcial
+(`tarifa.eps ILIKE '%<eps>%'`), así que un nombre más corto alcanza más
+tarifas, nunca menos.
+
+**Una prueba que no probaba nada, corregida.** El fixture de
+`test_sanear_veredictos.py` creaba el SQLite en memoria sin los PRAGMAs del
+motor. Con el renombrado en sitio reinyectado, las 35 pruebas pasaban —
+mientras la base del hospital lo rechazaba. Ahora el fixture llama a
+`registrar_pragmas_sqlite()`, la misma función que usa producción (extraída en
+su día precisamente para poder probarla), y con el defecto reinyectado **falla**.
+
+**Pruebas:** 10 nuevas (35 en el archivo), la mayoría sobre lo que el comando
+debe **negarse** a hacer: unir cuando los dos lados tienen contrato, cuando los
+dos tienen cláusulas, o copiar el contrato a medias perdiendo el PDF.
+
+## Sesión 14-sep-2026 (3) — Los 62 veredictos que media plataforma no veía
+
+**Segunda corrección de la mesa (misma tarde, corrida real).** Faltaba una
+tercera familia sin analizar: `detector_pre_ia` — la regla del coordinador
+aparta las glosas de más de $2M para verificación manual antes de pasarlas por
+IA, y su dictamen dice «pendiente de análisis con IA». Tres de las cinco
+primeras eran de esas. Ahora se filtra por `MODELOS_SIN_ANALIZAR` **y** por
+`AVISOS_SIN_ANALIZAR` sobre el texto, para que un cuarto marcador con otro
+nombre de modelo siga quedando fuera.
+
+**Corrección de criterio en `sanear_veredictos.py`.** `SUBSIDIADO` y
+`CONTRIBUTIVO` estaban en `_RUIDO`, o sea que la herramienta proponía unificar
+«ALIANZA … SUBSIDIADO» con «ALIANZA … CONTRIBUTIVO». Son contratos distintos,
+con tarifas que pueden diferir y plata que no se mezcla. Ahora el informe tiene
+dos secciones: los nombres a unificar (mismo contrato escrito distinto) y, por
+separado y sin proponer nada, el mismo pagador en dos regímenes.
+
+
+**Corrección de la propia mesa, encontrada en su primera corrida real.** El
+filtro era «que tenga dictamen», y el aviso de importación (*«Glosa importada
+desde recepción · Pendiente de análisis»*) también vive en ese campo. Resultado:
+de las 3.028 glosas, las cinco de mayor valor que trajo eran tres sin analizar
+(`modelo_ia='importacion_recepcion'`) y dos de plantilla (`texto_fijo`).
+Ahora se excluyen ambas por defecto, con `--incluir-sin-analizar` y
+`--incluir-texto-fijo` para pedirlas a propósito. Además el texto sale sin el
+HTML de presentación (`sin_html`) y los renglones que el portal repite por
+unidad del servicio se colapsan indicando cuántas veces venían
+(`sin_repeticiones`) — presentación, el dato guardado no se toca.
+
+
+El diagnóstico sobre la base real del hospital (3.028 glosas) dejó ver dos
+cosas que el arreglo del veredicto no cubría.
+
+**1. Los veredictos de antes.** Hay 62 glosas con veredicto final de la EPS
+(32 LEVANTADA, 30 RATIFICADA) marcadas cuando el motor lo anotaba en un solo
+campo. El arreglo de la sesión anterior vale de ahí en adelante; esas 62
+siguen invisibles para `plata_recuperada`, `dashboard_ejecutivo`, `usuarios`,
+`rag_service`, `ml_ratificacion` y `detector_anomalias`.
+
+`tools/sanear_veredictos.py` (nuevo) las completa. La fecha sale de la
+**bitácora de auditoría** (`AuditLogRecord` con `campo='estado'` y
+`valor_nuevo` igual al estado actual, la más reciente): no es cuándo decidió
+la EPS, es cuándo se registró, que es lo más cerca de la verdad sin
+inventarla. Donde no hay rastro, la fecha **queda en blanco a propósito** —
+ponerle la de hoy diría que la EPS decidió hoy, y la de creación que decidió
+antes de que le contestáramos. Por eso el saneo no usa la fecha que pone
+`sellar_veredicto_eps` (correcta al marcar hoy, mentira al completar lo de
+antes): llama al sello por la decisión de qué estados cuentan, y la fecha la
+pone él.
+
+**2. La misma entidad con dos nombres.** `FAMISANAR EPS` (303 glosas) y
+`FAMISANAR` (83); `ADRES-ACCIDENTES DE TRANSITO` (72) y `ADRES ACCIDENTES DE
+TRANSITO` (9), que difieren en un guion. No es cosmético:
+`confidence_scorer.py:82` compara `GlosaRecord.eps == eps` —exacto— y
+`few_shot_gold.py:167` usa `ilike` sin comodines, que es lo mismo. Una glosa
+escrita de una forma **no encuentra los casos ganados escritos de la otra**. Y
+la búsqueda de tarifa pactada hace `tarifa.eps ILIKE '%<eps de la glosa>%'`,
+así que una glosa de «FAMISANAR EPS» tampoco alcanza una tarifa cargada como
+«FAMISANAR».
+
+La herramienta lo **informa y no lo toca**: agrupa por nombre normalizado (sin
+tildes, sin signos, sin las palabras de razón social ni las letras sueltas de
+«E.P.S.»/«S.A.S.», sin el régimen) y dice cuántos casos ganados quedan fuera
+del alcance del nombre principal. Cuál nombre es el bueno lo decide el área.
+
+**Pruebas:** 24 en `tests/test_tools/test_sanear_veredictos.py`, la mayoría
+sobre lo que la herramienta NO debe hacer: inventarse una fecha, robarle la de
+otra glosa, sellar estados que no son veredicto (EXTEMPORANEA,
+REQUIERE_SOPORTES), suponer la plata recuperada, o juntar dos pagadores
+distintos (AXA SOAT UVB y AXA SOAT UVT siguen separados).
+
+## Sesión 14-sep-2026 (2) — Mesa de pruebas, y el veredicto que se guardaba a medias
+
+**El defecto, encontrado al ir a empezar.** Marcar el veredicto de la EPS
+escribía `GlosaRecord.estado` y nada más. Pero el motor está partido en dos
+mitades que preguntan lo mismo de distinta forma:
+
+| Leen `estado` | Leen `decision_eps` / `fecha_decision_eps` |
+|---|---|
+| `confidence_scorer` (precedente interno) | `plata_recuperada` |
+| `few_shot_gold` (argumentos ganadores) | `dashboard_ejecutivo` (ranking y % ratificación) |
+| `conciliador_ia`, `ia_tools`, `asistente_maestro` | `usuarios` (productividad de gestores) |
+| | `rag_service` (búsqueda de precedentes) |
+| | `ml_ratificacion`, `detector_anomalias` |
+
+O sea: marcar cien glosas como LEVANTADAS dejaba la plata recuperada en cero,
+el tablero de gerencia en 0 % de éxito y el ranking de gestores vacío, **sin
+que nada avisara**. Síntoma silencioso: todo «funciona», los números no se
+mueven.
+
+**El arreglo.** `sellar_veredicto_eps()` en `app/repositories/glosa_repository.py`
+escribe los dos campos cuando el estado es uno de los cuatro veredictos
+finales (`LEVANTADA`, `RATIFICADA`, `ACEPTADA`, `CONCILIADA` — la misma
+constante que ya usaban los dos diagnósticos de calidad). Lo llaman
+`GlosaRepository.actualizar_estado` (el PATCH de una glosa) y
+`/glosas/bulk-actualizar-estado` (el de a muchas), que son las dos puertas.
+`fecha_decision_eps` solo se pone si no había: si alguien anotó la fecha real
+de la EPS, no se le pisa. `valor_recuperado` **no** se toca — `plata_recuperada`
+ya avisa cuando falta, y suponer que es el objetado sería inventarse plata.
+
+**`tools/mesa_de_pruebas.py` (nuevo).** El ciclo de trabajo: `--siguientes N`
+trae las glosas sin veredicto que más valen, con lo que dijo la EPS, lo que
+contestó el motor, la confianza, el modelo que la redactó y si el servicio
+tiene tarifa pactada; `--levantar` / `--ratificar` marcan el veredicto con
+constancia en la bitácora de auditoría; `--tarifas [--excel]` dice qué tarifas
+faltan y saca los archivos para cargarlas.
+
+**Dos trampas del archivo de tarifas, encontradas probándolo contra el lector
+real del motor (`parsear_excel_tarifas`), no suponiéndolo:**
+
+1. El cargue le pone **una sola EPS a todo el archivo**. Con las entidades
+   mezcladas, la tarifa de MUTUAL quedaba guardada bajo COOSALUD. → Un archivo
+   por entidad.
+2. Una segunda hoja con el valor **glosado** también la lee el cargue, y la
+   toma por el valor **pactado**. → Una sola hoja; lo que pesa cada código se
+   muestra en pantalla, no dentro del archivo que se sube.
+
+**Pruebas:** 17 en `tests/test_api/test_el_veredicto_queda_en_los_dos_campos.py`
+(verificadas reinyectando el defecto: **10 fallan**) y 25 en
+`tests/test_tools/test_mesa_de_pruebas.py`, incluida una que llena el archivo
+generado y lo pasa por el lector de verdad del motor.
+
+## Sesión 14-sep-2026 — El texto de COBERTURA que dictó el área
+
+El área entregó el texto definitivo para las glosas **CO4601**. Reemplaza al
+provisional en `tools/consolidar_coosalud.py` (`OBS_POR_TIPO["COBERTURA"]`),
+que es la única copia: `tools/respuesta_tramites_dgh.py` importa ese mismo
+diccionario, así que el portal de COOSALUD y el archivo de TRÁMITES de DGH
+salen con el mismo escrito.
+
+**Qué cambió en el argumento:** el provisional atacaba la glosa alegando que
+se apoyaba en la Resolución 3047 de 2008, derogada. El del área no discute la
+norma: se para en el **contrato** (objeto, alcance y condiciones de los
+contratos 68001S00060339-24 y 68001C00060340-24) y en la **liquidación**
+(tarifa SOAT vigente SMLV − 20 % y/o tarifa institucional por resolución
+interna). Conserva el cierre de aceptación tácita del art. 57 de la Ley
+1438/2011 con el Decreto 441 de 2022.
+
+**Transcrito sin retoques y verificado carácter por carácter** (879) contra lo
+que dictó el área — el escrito lo firma el hospital y lo lee la EPS.
+
+**Anotado en el código, no corregido:** el texto de TARIFAS dice «SMLV menos
+el 15 %» y este dice «SMLV − 20 %». Así los entregó el área; emparejarlos por
+cuenta propia sería inventar. Hay una prueba que deja constancia de que la
+diferencia es deliberada, para que nadie la «arregle» a ojo.
+
+**Pruebas:** 4 nuevas en `tests/test_tools/test_coosalud_copago_sin_base_dgh.py`
+(el texto dice lo que dictó el área; ya no discute sobre la resolución
+derogada; COBERTURA no se queda sin texto en el bot de trámites —si se
+quedara, la factura entera saldría del cargue como si la respondieran las
+doctoras—; y la diferencia de descuento es a propósito). Verificadas
+reinyectando el texto viejo: **3 de las 4 fallan**.
+
+## Sesión 11-sep-2026 (7) — La contraseña inicial deja de servir para todo
+
+Auditoría externa recibida y **verificada contra el código antes de actuar**.
+Los hallazgos de seguridad se confirmaron uno por uno; el titular de «596
+rutas muertas» no (7 de 8 muestreadas sí se referencian; su método excluyó
+`tests/`), y la afirmación de que el login vive en `/auth/login` es falsa
+(está en `/token`, `auth_router.py:21`). El parche adjunto **no se aplicó**:
+en un sistema con datos clínicos cada cambio se escribe y se prueba acá.
+
+**La cadena de tres eslabones, verificada:**
+1. `scripts/generar_excel_usuarios.py:136` con la clave derivada del correo.
+2. `docs/usuarios_motor_glosas.xlsx` (29 usuarios + la regla en la hoja) en el
+   repositorio desde la PR #303.
+3. `app/api/deps.py` **no mencionaba** `must_change_password` (22 menciones en
+   `app/`, ninguna en el punto donde se autoriza).
+
+- **`app/api/deps.py`** — `get_usuario_actual()` recibe el `Request` y llama a
+  `_con_clave_temporal_solo_puede_cambiarla()`: con la marca puesta, todo
+  responde **428 Precondition Required** salvo `RUTAS_CON_CLAVE_TEMPORAL`
+  (cambiar-password, logout, `/usuarios/yo`, `/sistema/version`, `/health`).
+  `request=None` (llamadas internas y tests legacy) no corta nada.
+- **`scripts/generar_excel_usuarios.py`** — `_clave_inicial_al_azar()` con
+  `secrets`, 14 caracteres, garantía de letra+número+símbolo y sin
+  `l/I/1/O/0` (estas claves se dictan por teléfono). Corregido también el
+  texto de la hoja, que enseñaba la regla vieja.
+- **`.gitignore` + `git rm --cached`** — el Excel sale del control de
+  versiones; queda la regla y un comodín `*credenciales*.xlsx`.
+- **`tools/revisar_claves_iniciales.py`** (nuevo) — el arreglo no cubre a los
+  usuarios que YA existían y perdieron la marca. Compara con
+  `verify_password` la clave de la regla vieja contra el hash guardado y
+  reporta quién sigue en riesgo. Sin `--marcar` **no escribe nada**; con
+  `--marcar` solo pone `must_change_password=1` (nunca toca `password_hash`).
+- **Pruebas** — `tests/test_api/test_la_clave_inicial_no_sirve_para_todo.py`
+  (14, contra la app real con `TestClient`: 5 rutas bloqueadas, el que ya
+  cambió no se entera, y **nadie queda encerrado** —puede cambiar, salir y
+  verse—) y `tests/test_tools/test_revisar_claves_iniciales.py` (6, una lee
+  el AST y falla si la herramienta llegara a escribir `password_hash`).
+  Verificado reinyectando el defecto: 6 pruebas caen.
+  Suite completa: **12.845 en verde**.
+
+**Pendiente, NO hecho, requiere decisión:** reescribir el historial de git
+para borrar el Excel de los commits viejos (rompe los clones de todos), CSP
+con nonce (obliga a sacar 523 `onclick=` inline), cookie HttpOnly en vez de
+`localStorage`, bloqueo por intentos fallidos, y la actualización de las
+dependencias con CVE.
+
+
+## Sesión 11-sep-2026 (6) — Los pings de IA de Diagnóstico, de 25 s a 6 s
+
+Tercera medición con el cronómetro, una hora de uso real (3.348 peticiones):
+**39 sobre 2 s (1,2 %, venía de 2,9 %)** y `GET /health` en **31 ms**. Con la
+tabla ordenada, la fila peor ya no era del índice:
+`GET /admin/diagnostico` con **2.200 ms de promedio y 15,3 s de pico**.
+
+- **Causa** — `diagnostico_completo()` hace un ping real (no un HEAD: un
+  `POST` de 4 tokens) a Anthropic y a Gemini, en serie. Los timeouts eran
+  `httpx.Timeout(connect=8, read=15)` y `Client(timeout=10.0)`: **hasta 25 s**
+  de espera. Los dos proveedores estaban caídos (`WinError 10054` /
+  `HTTP 503`), así que era espera pura.
+- **`app/api/routers/diagnostico.py`** — `_PING_TIMEOUT_S = 3.0` aplicado a
+  los dos. Techo de 6 s en el peor caso, y el resultado —incluido el fallo—
+  se cachea `_PING_TTL_S` (15 min), así que no se repaga en cada apertura.
+- **Pruebas** — `tests/test_api/test_el_diagnostico_no_hace_esperar.py` (6):
+  el tope existe y es ≤5 s, se aplica a los dos pings, no queda ningún
+  `timeout=` largo escrito a mano (la forma en que estos números vuelven a
+  crecer sin que nadie mire), el techo del peor caso es ≤10 s, y el fallo
+  también se cachea. Verificado reinyectando el 15.0.
+  Suite completa: 12.825 en verde.
+- **Nota de método** — la medición se tomó con el motor aún en `6371f71`
+  (arranque 11:04), o sea **sin** el `gc.freeze()` de la #708 fusionada a las
+  11:40. Los picos de 14,9 s / 13,5 s de la tabla son de ese arranque y no
+  se repitieron en la hora. Hay que remedir cuando el motor levante con
+  ambos arreglos.
+
+
+## Sesión 11-sep-2026 (5) — `gc.freeze()` sobre el índice: 455 ms de pausa global a cero
+
+Segunda vuelta de la medición, ya con el arreglo del arranque en producción:
+**24 de 826 peticiones sobre 2 s (2,9 %, venía de 34,5 %)** y `GET /health`
+—`SELECT 1`— en **93 ms de promedio**.
+
+- **Diagnóstico** — 93 ms en `/health` no es lentitud de ese endpoint: es una
+  pausa global que le cae encima a ~1 de cada 5 peticiones. El índice son
+  **811.598 objetos** que el recolector de ciclos recorre en cada pasada de
+  generación 2. Medido con el `SoporteEntry` real: **455 ms por pasada**
+  contra 2,2 ms sin el índice; `0,2 × 455 ≈ 91 ms`, que es el promedio
+  observado. El cálculo se hizo antes de tocar el código.
+- **`app/services/soportes_autodiscovery_service.py`** —
+  `_sacar_el_indice_del_camino_del_recolector()`: `gc.collect()` seguido de
+  `gc.freeze()`, llamado en las dos puertas por donde el índice entra a
+  memoria (`_cargar_de_disco()` y el cambiazo final de `rebuild()`).
+  Comprobado sobre el indexador real: **99 ms → 0 ms** con 300.000 archivos,
+  y el `lookup()` sigue devolviendo lo mismo.
+- **Seguridad** — `freeze()` solo excluye del recolector de CICLOS; el
+  refcounting sigue liberando. `SoporteEntry` es un dataclass plano sin
+  ciclos, así que el índice viejo muere al ser reemplazado.
+  `test_el_indice_viejo_SI_se_libera_al_reconstruir` lo demuestra con
+  `weakref`, no lo afirma.
+- **Pruebas** — 4 nuevas (19 en el archivo). Suite completa: 12.819 en verde.
+- **Pendiente propuesto, NO hecho** — quedan los picos de 13-15 s del
+  arranque: los **14,6 s** de abrir 358 MB de JSON y rearmar 811.598 objetos.
+  Ya no bloquean el event loop (van en hilo) pero sí compiten por el GIL. El
+  arreglo de fondo es mover el índice a SQLite —`lookup()` pasa a ser una
+  consulta indexada, sin carga inicial ni 1,5 GB de RAM—. Es un cambio
+  grande: queda propuesto, no metido de sorpresa.
+
+
 ## Sesión 11-sep-2026 (4) — Abrir el índice de soportes congelaba el sitio entero
 
 Primer hallazgo del cronómetro instalado una hora antes. Medido en producción,

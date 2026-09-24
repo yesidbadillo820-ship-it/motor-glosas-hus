@@ -143,6 +143,39 @@ def test_cobertura_la_responde_cartera_y_tiene_texto(coo):
     assert "CALIDAD" not in coo.OBS_POR_TIPO, "CALIDAD sí la responden las doctoras"
 
 
+def test_cobertura_lleva_el_texto_que_dicto_el_area(coo):
+    """El texto oficial del 14-09-2026, palabra por palabra.
+
+    Va a una EPS y se firma a nombre del hospital: si alguien lo reescribe
+    "para que suene mejor", esta prueba lo caza. Antes hubo un borrador
+    provisional que citaba la Resolución 3047 como derogada; el área lo
+    reemplazó por este.
+    """
+    esperado = (
+        "E.S.E. HUS NO ACEPTA GLOSA POR COBERTURA, TODOS LOS SERVICIOS "
+        "ASISTENCIALES PRESENTADOS EN EL COBRO SE FACTURARON EN TOTAL "
+        "CONFORMIDAD CON EL OBJETO, ALCANCE Y CONDICIONES DEL CONTRATO N° "
+        "68001S00060339-24 Y 68001C00060340-24, PLENAMENTE VIGENTE PARA LA "
+        "PRESTACIÓN DEL SERVICIO. ASIMISMO, SE APLICÓ LA LIQUIDACIÓN "
+        "CORRESPONDIENTE A LA TARIFA SOAT VIGENTE (SMLV - 20%) Y/O LA TARIFA "
+        "INSTITUCIONAL DEBIDAMENTE ADOPTADA MEDIANTE RESOLUCIÓN INTERNA DE LA "
+        "E.S.E. HUS. NOTA: DE CONFORMIDAD CON EL ARTÍCULO 57 DE LA LEY 1438 DE "
+        "2011, EN CONCORDANCIA CON EL DECRETO 441 DE 2022, SI LA ENTIDAD "
+        "RESPONSABLE DEL PAGO (ERP) NO SE PRONUNCIA O NO RATIFICA SU OBJECIÓN "
+        "DENTRO DE LOS DIEZ (10) DÍAS HÁBILES POSTERIORES A LA RECEPCIÓN DE "
+        "ESTA RESPUESTA, OPERARÁ DE PLENO DERECHO LA ACEPTACIÓN TÁCITA Y SE "
+        "DARÁ POR LEVANTADA LA RESPECTIVA GLOSA, QUEDANDO LA FACTURA EN FIRME "
+        "PARA SU INMEDIATO PAGO"
+    )
+    assert coo.OBS_POR_TIPO["COBERTURA"] == esperado
+
+
+def test_cobertura_ya_no_cita_la_resolucion_3047(coo):
+    # El borrador anterior le decía a COOSALUD que su norma estaba derogada.
+    # El texto del área no entra en esa discusión: se para en el contrato.
+    assert "3047" not in coo.OBS_POR_TIPO["COBERTURA"]
+
+
 def test_autorizacion_no_nombra_a_otro_pagador(coo):
     # El área entregó el texto nombrando a NUEVA EPS (venía de ese flujo).
     # Mandarle a COOSALUD una respuesta que nombra a otro pagador es regalarle
@@ -207,3 +240,35 @@ def test_una_descripcion_muy_corta_no_cruza(coo):
 def test_sin_indice_no_estalla(coo):
     # Bases viejas (sin el índice nuevo) tienen que seguir corriendo.
     assert coo.cruzar_por_principio_desc({}, "538183", "OXIGENO") is None
+
+
+# ─── COBERTURA: lo que el texto del área arrastra consigo ────────────────────
+#
+# Que el texto sea el correcto ya lo fija `test_cobertura_lleva_el_texto_que_
+# dicto_el_area`, arriba. Lo de acá es lo que ese texto arrastra y nadie más
+# mira: por dónde más sale, y una diferencia entre dos textos del área que es
+# deliberada y no se debe "emparejar".
+
+
+def test_cobertura_no_se_queda_sin_el_texto_en_el_archivo_de_tramites(coo):
+    # El bot de trámites de DGH lee ESTE mismo diccionario. Si COBERTURA se
+    # quedara sin texto, la factura entera saldría del cargue como si la
+    # tuvieran que responder las doctoras — y a cartera no le avisa nadie.
+    import respuesta_tramites_dgh as rt
+
+    assert rt.OBS_POR_TIPO is coo.OBS_POR_TIPO
+    assert rt.OBS_POR_TIPO.get("COBERTURA")
+    assert coo.TIPO_POR_PREFIJO["CO"] == "COBERTURA"
+
+
+def test_cobertura_y_tarifas_no_dicen_el_mismo_descuento(coo):
+    # Deliberado, y anotado en el código: el texto de TARIFAS habla de SMLV
+    # menos 15 % y el de COBERTURA de SMLV - 20 %. Así los entregó el área.
+    # La prueba deja constancia de que es a propósito: si un día el área
+    # unifica la cifra, esta prueba falla y obliga a mirar los dos textos
+    # juntos en vez de emparejar uno a ojo.
+    cobertura = coo.OBS_POR_TIPO["COBERTURA"]
+    tarifas = coo.OBS_POR_TIPO["TARIFAS"]
+
+    assert "(SMLV - 20%)" in cobertura
+    assert "MENOS EL 15%" in tarifas.replace("  ", " ")
