@@ -121,3 +121,25 @@ class TestObservacionDeLaNotaCredito:
 
     def test_observacion_vacia(self):
         assert parsear_obs(None) == (None, None, "")
+
+
+class TestTipoDeTramite:
+    """La celda del tipo decide si la fila se rehace; TRAMITE nunca se toca."""
+
+    @staticmethod
+    def _es_acta(valor):
+        from tools.completar_tramite_glosas_aceptadas import normalizar
+
+        return normalizar(valor).startswith("ACTA")
+
+    def test_acta_simple(self):
+        assert self._es_acta("ACTA")
+        assert self._es_acta("Acta")
+
+    def test_acta_con_el_nombre_del_gestor_pegado(self):
+        # Agosto trajo una fila escrita así.
+        assert self._es_acta("ACTA- ALBA")
+
+    def test_tramite_nunca_entra(self):
+        assert not self._es_acta("TRAMITE")
+        assert not self._es_acta("Tramite")

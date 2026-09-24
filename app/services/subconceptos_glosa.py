@@ -132,9 +132,24 @@ _RE_PALABRAS_RESUMEN = re.compile(
     # Estancia y suministros — la glosa del 05-08-2026 objetaba habitación
     # cobrada como suite, insumos no pactados y oxígeno por hora vs. día.
     r"HABITACI[ÓO]N|SUITE|ESTANCIA|INSUMOS|OX[ÍI]GENO|UNIPERSONAL|"
-    r"UNIDAD\s+DE\s+MEDIDA|MATERIAL|DISPOSITIVO)\b",
+    r"UNIDAD\s+DE\s+MEDIDA|MATERIAL|DISPOSITIVO|"
+    # Soportes — el vocabulario de las glosas SO del HUS, que faltaba entero.
+    # 15-09-2026: por esto la glosa #2694 del Dispensario salió con el letrero
+    # rojo «concepto SIN responder» sobre el ÚNICO concepto que el dictamen
+    # respondía: la objeción hablaba de «lista de precios» y de «factura de
+    # compra», y ninguna de las dos estaba en esta lista.
+    r"LISTA\s+DE\s+PRECIOS|FACTURA\s+DE\s+COMPRA|EPICRISIS|"
+    r"HISTORIA\s+CL[ÍI]NICA|DESCRIPCI[ÓO]N\s+QUIR[ÚU]RGICA|"
+    r"REGISTRO\s+DE\s+ANESTESIA|ORDEN\s+M[ÉE]DICA|CANTIDAD(?:ES)?|RIPS|"
+    r"SOPORTES?)\b",
     re.IGNORECASE,
 )
+
+# Un código de servicio del propio renglón objetado: CUPS (740001), código
+# institucional (FMQ6276), código de estancia (105M01). Letras y dígitos
+# juntos, o seis dígitos seguidos. Es la huella más específica que tiene un
+# sub-concepto: si el dictamen la escribe, está hablando de ese renglón.
+_RE_CODIGO_DEL_RENGLON = re.compile(r"\b(?=[A-Z0-9]*\d)[A-Z0-9]{5,10}\b")
 
 _MAX_RESUMEN_CHARS = 90
 _MIN_CONCEPTO_CHARS = 25
@@ -298,6 +313,12 @@ def auditar_subconceptos_respondidos(
         # TODAS las palabras-clave del sub-concepto. Está "respondido" si
         # AL MENOS UNA aparece en el dictamen (no solo la primera).
         claves = {_norm(m.group(0)) for m in _RE_PALABRAS_RESUMEN.finditer(s["texto"])}
+        # El código del renglón vale tanto como una palabra clave: si el
+        # dictamen escribe el CUPS o el código institucional que la entidad
+        # objetó, está respondiendo ESE renglón, con las palabras que quiera.
+        # (El vocabulario es una lista cerrada y siempre le va a faltar algo;
+        # el código no depende de que alguien acuerde el sinónimo.)
+        claves |= {_norm(m.group(0)) for m in _RE_CODIGO_DEL_RENGLON.finditer(s["texto"].upper())}
         if not claves:
             continue
         if not any(c in dict_norm for c in claves):

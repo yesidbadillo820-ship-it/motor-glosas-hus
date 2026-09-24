@@ -641,3 +641,116 @@ class TestCliCruce:
             )
             == 1
         )
+
+
+# ─── «SE GLOSA»: el tercer verbo con el que FAMISANAR nombra el servicio ─────
+#
+# Texto real del lote del 04-09-2026 (FA0701 por $51.800): el lector conocía
+# «SE OBJETA» y «SE RECONOCE» pero no «SE GLOSA», así que se quedaba sin el
+# nombre del servicio y el renglón cruzaba SÓLO por valor — confianza BAJA y
+# a la hoja REVISAR, aunque el servicio estuviera bien identificado.
+OBS_SE_GLOSA = "SE GLOSA ACETAMINOFEN 1000MG/100ML"
+
+# Un texto que no nombra ningún servicio: con él el cruce no tiene con qué
+# desempatar y la celda debe quedar vacía (regla 6 del área: no se adivina).
+OBS_SIN_NOMBRE = "GLOSA POR SOPORTE INCOMPLETO SEGUN NORMATIVIDAD VIGENTE"
+
+_MED_ACETAMINOFEN = "ACETAMINOFEN 1000MG/100ML SOLUCION INYECTABLE"
+_MED_DIPIRONA = "DIPIRONA 1G/2ML SOLUCION INYECTABLE"
+
+
+def _fila_dgh(codigo: str, nombre: str, factura: str, cant: int, valor: int) -> list:
+    """Un renglón de medicamento del export del DGH (mismo orden que _HEADERS_DGH)."""
+    return [codigo, nombre, "", "", codigo, nombre, "FARMACIA", factura, cant, valor, 100000]
+
+
+class TestVerboSeGlosa:
+    """El lector de texto de FAMISANAR reconoce «SE GLOSA»."""
+
+    def test_saca_el_nombre_del_servicio(self):
+        assert org.descripcion_del_texto(OBS_SE_GLOSA) == "ACETAMINOFEN 1000MG/100ML"
+
+    def test_tambien_en_plural_y_cortando_donde_empieza_la_cantidad(self):
+        assert (
+            org.descripcion_del_texto("SE GLOSAN ELECTRODOS PARA MONITOREO ADULTO CANT. 3")
+            == "ELECTRODOS PARA MONITOREO ADULTO"
+        )
+
+    def test_no_le_quita_nada_a_los_verbos_que_ya_conocia(self):
+        assert org.descripcion_del_texto("SE OBJETA CATETER INTRAVENOSO 18") == (
+            "CATETER INTRAVENOSO 18"
+        )
+        assert org.descripcion_del_texto("SE RECONOCE LO AUTORIZADO") == "LO AUTORIZADO"
+        assert org.descripcion_del_texto(OBS_TARIFA).startswith("TRANSAMINASA GLUTAMICO")
+        assert org.descripcion_del_texto(OBS_COBERTURA) == "LOSARTAN (WIN) TABLETA POR 50 MG"
+        assert org.descripcion_del_texto(OBS_CON_PREFIJO) == "ELECTRODO PARA MONITOREO ADULTO"
+
+    def test_no_saca_codigo_de_donde_no_lo_hay(self):
+        """El verbo sólo aporta el NOMBRE: SLNSERPRO se sigue llenando con el
+        código que el DGH tiene en esa factura (regla 3: no se inventan códigos)."""
+        assert org.codigo_servicio_del_texto(OBS_SE_GLOSA) == ""
+
+    def test_con_el_nombre_el_renglon_deja_de_ser_un_cruce_debil(self, tmp_path):
+        """El caso del 04-09: un solo servicio con ese valor en la factura.
+        Antes cruzaba por valor y salía BAJA («cruce débil: verificar antes de
+        subir»); con el nombre leído el cruce queda en ALTA."""
+        entrada = _crear_famisanar(
+            tmp_path / "FAMISANAR.xlsx", [["HUS549272", "FA0701", 51800, OBS_SE_GLOSA]]
+        )
+        dgh = _crear_dgh(
+            tmp_path / "DGH.xlsx",
+            [
+                _fila_dgh("20099563-3", _MED_ACETAMINOFEN, "HUS0000549272", 1, 51800),
+                _fila_dgh("20011111-1", _MED_DIPIRONA, "HUS0000549272", 1, 9300),
+            ],
+        )
+        trazas: list[dict] = []
+        regs = org.construir_registros(
+            entrada,
+            fecha=_FECHA,
+            consecutivo=1,
+            codigo_sufijo="01",
+            mapa_codigos=None,
+            servicios_dgh=org.leer_servicios_dgh(dgh),
+            trazas=trazas,
+        )
+        assert regs[0]["SLNSERPRO"] == "20099563-3"
+        assert trazas[0]["confianza"] == "ALTA"
+        assert trazas[0]["aviso"] == ""
+        # Se mira el RESULTADO, no cómo se llame la señal por dentro: el motor
+        # de cruce rebautizó «nombre N%» como «palabras propias N%» el 12-09 y
+        # esta prueba se caía sin que nada estuviera mal.
+        motivos = trazas[0]["motivos"]
+        assert "nombre" in motivos or "palabras propias" in motivos, motivos
+
+    def test_cuando_dos_servicios_valen_lo_mismo_el_nombre_desempata(self, tmp_path):
+        """Regla 6 del área: si varios servicios de la factura empatan en valor,
+        el nombre manda; y si el texto no nombra ninguno, no se adivina — la
+        celda queda vacía para completarla a mano."""
+        entrada = _crear_famisanar(
+            tmp_path / "FAMISANAR.xlsx",
+            [
+                ["HUS549272", "FA0701", 51800, OBS_SE_GLOSA],
+                ["HUS549272", "FA0701", 51800, OBS_SIN_NOMBRE],
+            ],
+        )
+        dgh = _crear_dgh(
+            tmp_path / "DGH.xlsx",
+            [
+                _fila_dgh("20099563-3", _MED_ACETAMINOFEN, "HUS0000549272", 1, 51800),
+                _fila_dgh("20011111-1", _MED_DIPIRONA, "HUS0000549272", 1, 51800),
+            ],
+        )
+        trazas: list[dict] = []
+        regs = org.construir_registros(
+            entrada,
+            fecha=_FECHA,
+            consecutivo=1,
+            codigo_sufijo="01",
+            mapa_codigos=None,
+            servicios_dgh=org.leer_servicios_dgh(dgh),
+            trazas=trazas,
+        )
+        assert regs[0]["SLNSERPRO"] == "20099563-3"
+        assert regs[1]["SLNSERPRO"] is None
+        assert trazas[1]["confianza"] == "SIN CRUCE"

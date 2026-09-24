@@ -33,7 +33,7 @@ if "%CARPETA%"=="" (
     echo.
     echo   Arrastra la carpeta "CARGUE MASIVO COOSALUD" sobre este .bat,
     echo   o pega la ruta aqui abajo y presiona Enter.
-    echo   (Enter sin nada = D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD)
+    echo   ^(Enter sin nada = D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD^)
     echo.
     set /p "CARPETA=  Carpeta: "
 )

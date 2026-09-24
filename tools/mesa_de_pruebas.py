@@ -59,6 +59,14 @@ from _dinero import a_texto  # noqa: E402
 # Estados en los que la glosa ya no sirve de prueba: la EPS ya decidió.
 YA_DECIDIDAS = ("LEVANTADA", "RATIFICADA", "ACEPTADA", "CONCILIADA")
 
+# Con qué firma quedan los movimientos de la mesa en la bitácora de auditoría.
+# `--deshacer` los busca por acá: sin esta firma no se devuelve nada, porque
+# devolver a ciegas un estado que puso otra persona sería peor que no devolver.
+USUARIO_MESA = "mesa_de_pruebas"
+ACCION_MESA = "MESA_DE_PRUEBAS"
+ACCION_DESHACER = "MESA_DE_PRUEBAS_DESHACER"
+DETALLE_SIN_NOTA = "Veredicto de la mesa de pruebas"
+
 # El motor marca así las glosas que entraron por importación y NADIE ha
 # analizado todavía. Su "dictamen" es un aviso de que falta trabajarlas, no una
 # respuesta: mandarlas a juzgar es pedirle al auditor que evalúe una hoja en
@@ -269,14 +277,15 @@ def marcar(db, ids: list[int], estado: str, nota: str, recuperado: float | None)
         # Los dos campos, no uno: media plataforma lee `estado` y la otra
         # media `decision_eps`.
         sellar_veredicto_eps(g, estado)
+        recuperado_antes = getattr(g, "valor_recuperado", None)
         if estado == "LEVANTADA" and recuperado is not None:
             g.valor_recuperado = recuperado
         if nota:
             g.observacion_eps = nota[:1000]
         audit.registrar(
-            usuario_email="mesa_de_pruebas",
+            usuario_email=USUARIO_MESA,
             usuario_rol="AUDITOR",
-            accion="MESA_DE_PRUEBAS",
+            accion=ACCION_MESA,
             tabla="glosas",
             registro_id=gid,
             campo="estado",
@@ -284,10 +293,46 @@ def marcar(db, ids: list[int], estado: str, nota: str, recuperado: float | None)
             valor_nuevo=estado,
             detalle=(nota or "Veredicto de la mesa de pruebas")[:300],
         )
+        # La plata se anota aparte para que --deshacer pueda devolverla. Sin
+        # este renglon, deshacer un LEVANTADA con plata dejaba la cifra colgada
+        # en el tablero de plata recuperada y nadie se enteraba.
+        if estado == "LEVANTADA" and recuperado is not None:
+            audit.registrar(
+                usuario_email=USUARIO_MESA,
+                usuario_rol="AUDITOR",
+                accion=ACCION_MESA,
+                tabla="glosas",
+                registro_id=gid,
+                campo="valor_recuperado",
+                valor_anterior="" if recuperado_antes is None else str(recuperado_antes),
+                valor_nuevo=str(recuperado),
+                detalle="Plata anotada desde la mesa de pruebas",
+            )
+        # Avisarle al aprendizaje, que es de lo que vive esta mesa. Sin este
+        # renglón el veredicto se guardaba y nada más: se midió el 14-09 que en
+        # tarifas, soportes, cobertura, facturación y clínico el banco genérico
+        # del HUS se quedaba con los dos cupos de ejemplos del prompt y el
+        # dictamen aprobado por el auditor no llegaba nunca a la IA.
+        #
+        # Va en su propio try: si el aprendizaje falla, el veredicto NO se
+        # pierde. Marcar es lo que el auditor vino a hacer; aprender es lo que
+        # el motor hace después.
+        aprendido = ""
+        try:
+            from app.services.aprendizaje_feedback import aprender_de_decision_eps
+
+            r = aprender_de_decision_eps(db, g, estado, USUARIO_MESA) or {}
+            if r.get("accion") == "promovida":
+                aprendido = "  ← su argumento queda de ejemplo para la IA"
+            elif r.get("accion") == "desactivadas" and r.get("cantidad"):
+                aprendido = f"  ← se apagaron {r['cantidad']} plantilla(s) que fallaron"
+        except Exception as e:  # noqa: BLE001 — el veredicto manda
+            aprendido = f"  ← ojo: el aprendizaje no corrió ({type(e).__name__})"
+
         hechas += 1
         falta_plata = estado == "LEVANTADA" and not (g.valor_recuperado or 0)
         aviso = "  ← falta anotar la plata recuperada" if falta_plata else ""
-        print(f"  #{gid}  {antes or '—'} → {estado}  {a_texto(g.valor_objetado)}{aviso}")
+        print(f"  #{gid}  {antes or '—'} → {estado}  {a_texto(g.valor_objetado)}{aviso}{aprendido}")
     db.commit()
 
     print()
@@ -299,6 +344,134 @@ def marcar(db, ids: list[int], estado: str, nota: str, recuperado: float | None)
             "\nOJO: quedaron LEVANTADAS sin valor recuperado. La pantalla de plata\n"
             "     recuperada las va a listar como «levantadas sin valor». Si la EPS\n"
             "     pagó el objetado completo, vuelva a correr con --recuperado."
+        )
+    return 0
+
+
+# ─── 2.bis) Devolver un veredicto de la mesa ─────────────────────────────────
+
+
+def _ultimo_movimiento(db, gid: int, campo: str):
+    """El último movimiento de la mesa sobre ese campo de esa glosa, o None.
+
+    Se ordena por `id` y no por `timestamp` a propósito: cinco marcas seguidas
+    caben en el mismo segundo y el orden por fecha las devuelve barajadas.
+    """
+    from app.models.db import AuditLogRecord
+
+    return (
+        db.query(AuditLogRecord)
+        .filter(AuditLogRecord.tabla == "glosas")
+        .filter(AuditLogRecord.registro_id == gid)
+        .filter(AuditLogRecord.accion == ACCION_MESA)
+        .filter(AuditLogRecord.campo == campo)
+        .order_by(AuditLogRecord.id.desc())
+        .first()
+    )
+
+
+def _ya_se_deshizo(db, gid: int, id_marca: int) -> bool:
+    """¿Esa marca ya se devolvió antes? Deshacer dos veces sería inventar."""
+    from app.models.db import AuditLogRecord
+
+    return (
+        db.query(AuditLogRecord)
+        .filter(AuditLogRecord.tabla == "glosas")
+        .filter(AuditLogRecord.registro_id == gid)
+        .filter(AuditLogRecord.accion == ACCION_DESHACER)
+        .filter(AuditLogRecord.id > id_marca)
+        .first()
+    ) is not None
+
+
+def deshacer(db, ids: list[int]) -> int:
+    """Devuelve las glosas al estado que tenían antes de que la mesa las marcara.
+
+    El veredicto de la mesa se escribe en la base de producción: para el resto
+    del motor, una RATIFICADA marcada acá pesa lo mismo que una que mandó la
+    EPS de verdad —la pantalla «Mi día» la da por cerrada y el tablero de
+    gerencia la cuenta como decidida—. Cuando la marca fue una prueba y no una
+    decisión real, hay que poder devolverla.
+
+    No adivina nada. Solo devuelve lo que la propia mesa dejó anotado en la
+    bitácora de auditoría, y **se abstiene** en tres casos, diciéndolo:
+
+      · la glosa no la marcó la mesa (no hay movimiento con su firma);
+      · alguien la cambió DESPUÉS de la mesa (el estado de hoy no es el que
+        dejó la marca) — pisar ese cambio sería borrar trabajo de otro;
+      · esa marca ya se había devuelto antes.
+    """
+    from app.models.db import GlosaRecord
+    from app.repositories.glosa_repository import ESTADOS_CON_VEREDICTO_EPS
+
+    from app.repositories.audit_repository import AuditRepository
+
+    audit = AuditRepository(db)
+    _linea(f"DEVOLVIENDO {len(ids)} GLOSAS AL ESTADO ANTERIOR")
+    hechas, sin_tocar = 0, []
+    for gid in ids:
+        g = db.query(GlosaRecord).filter(GlosaRecord.id == gid).first()
+        if not g:
+            sin_tocar.append((gid, "no existe esa glosa"))
+            continue
+        marca = _ultimo_movimiento(db, gid, "estado")
+        if marca is None:
+            sin_tocar.append((gid, "no la marcó la mesa: no se toca"))
+            continue
+        if _ya_se_deshizo(db, gid, marca.id):
+            sin_tocar.append((gid, "esa marca ya se había devuelto"))
+            continue
+        if (g.estado or "") != (marca.valor_nuevo or ""):
+            sin_tocar.append(
+                (gid, f"alguien la cambió después (está en «{g.estado}») — se deja como está")
+            )
+            continue
+
+        ahora = g.estado
+        antes = marca.valor_anterior or None
+        g.estado = antes
+        # Los dos campos, como al marcar. Si el estado al que vuelve no es un
+        # veredicto, el sello de la EPS no puede quedarse puesto.
+        if (antes or "").strip().upper() not in ESTADOS_CON_VEREDICTO_EPS:
+            g.decision_eps = None
+            g.fecha_decision_eps = None
+        # La nota se borra SOLO si es la que escribió la mesa. Una nota del
+        # auditor escrita por otro lado no se toca.
+        detalle = (marca.detalle or "").strip()
+        nota_actual = (getattr(g, "observacion_eps", "") or "").strip()
+        if detalle and detalle != DETALLE_SIN_NOTA and nota_actual.startswith(detalle):
+            g.observacion_eps = None
+        # Y la plata, si la mesa la anotó.
+        plata = _ultimo_movimiento(db, gid, "valor_recuperado")
+        devuelta = ""
+        if plata is not None and not _ya_se_deshizo(db, gid, plata.id):
+            anterior = (plata.valor_anterior or "").strip()
+            g.valor_recuperado = float(anterior) if anterior else None
+            devuelta = f"  · plata devuelta a {anterior or '(sin valor)'}"
+
+        audit.registrar(
+            usuario_email=USUARIO_MESA,
+            usuario_rol="AUDITOR",
+            accion=ACCION_DESHACER,
+            tabla="glosas",
+            registro_id=gid,
+            campo="estado",
+            valor_anterior=ahora,
+            valor_nuevo=antes,
+            detalle="Se devolvió un veredicto de la mesa de pruebas",
+        )
+        hechas += 1
+        print(f"  #{gid}  {ahora} → {antes or '—'}{devuelta}")
+    db.commit()
+
+    print()
+    print(f"Devueltas: {hechas}")
+    for gid, razon in sin_tocar:
+        print(f"  #{gid}  SIN TOCAR — {razon}")
+    if sin_tocar:
+        print(
+            "\nLas que dicen SIN TOCAR no se devolvieron a propósito: la mesa solo\n"
+            "     deshace lo que ella misma marcó y nadie cambió después."
         )
     return 0
 
@@ -439,6 +612,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--siguientes", type=int, metavar="N", help="traer las próximas N glosas")
     p.add_argument("--levantar", metavar="IDS", help="marcar LEVANTADA (nos convenció)")
     p.add_argument("--ratificar", metavar="IDS", help="marcar RATIFICADA (no nos convenció)")
+    p.add_argument(
+        "--deshacer",
+        metavar="IDS",
+        help="devolver esas glosas al estado que tenían antes de marcarlas",
+    )
     p.add_argument("--nota", default="", help="por qué se decidió así")
     p.add_argument("--recuperado", type=float, help="plata que entró, al levantar")
     p.add_argument("--tarifas", action="store_true", help="qué tarifas pactadas faltan")
@@ -460,7 +638,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = p.parse_args(argv)
 
-    if not any([args.siguientes, args.levantar, args.ratificar, args.tarifas]):
+    if not any([args.siguientes, args.levantar, args.ratificar, args.tarifas, args.deshacer]):
         p.print_help()
         print("\nEmpiece por:  --siguientes 5")
         return 2
@@ -471,6 +649,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.tarifas:
             return revisar_tarifas(db, args)
+        if args.deshacer:
+            return deshacer(db, _ids(args.deshacer))
         if args.levantar:
             return marcar(db, _ids(args.levantar), "LEVANTADA", args.nota, args.recuperado)
         if args.ratificar:

@@ -644,9 +644,16 @@ class TestDesgloseEnUnaFacturaReal:
             [fila_macro(factura, "39005", "HONORARIOS CIRUJANO", cant=1, aceptado=100000)],
         )
 
-    def test_cuando_el_desglose_no_suma_el_subtotal_solo_baja_lo_del_padre(self, tmp_path):
-        """Subtotal $1.000.000: los honorarios ya están dentro del principal, así
-        que descontarles $100.000 NO puede tocar el subtotal."""
+    def test_lo_aceptado_en_el_desglose_tambien_le_baja_al_procedimiento(self, tmp_path):
+        """Subtotal $1.000.000: los honorarios están DENTRO del procedimiento,
+        así que aceptarles $100.000 tiene que bajarle esos mismos $100.000 al
+        procedimiento —y con él al subtotal—.
+
+        Antes solo bajaba el renglón de los honorarios y el total se quedaba
+        quieto: el detallado le seguía cobrando a la ADRES una plata que el
+        hospital ya había aceptado. Se vio en la HUS455655 del paquete 31078,
+        con $12.900 repartidos en el desglose de dos cirugías.
+        """
         carpeta = tmp_path / "in"
         escribir_detallado(
             carpeta / "HUS500001.xlsx",
@@ -658,12 +665,17 @@ class TestDesgloseEnUnaFacturaReal:
         salida = tmp_path / "out"
         res = _correr(carpeta, self._macro(tmp_path, "HUS500001"), salida)[0]
         assert res.subtotal_antes == 1_000_000
-        assert res.subtotal_despues == 1_000_000
-        # El renglón sí baja: el auditor tiene que ver el descuento.
+        assert res.subtotal_despues == 900_000
         ruta = salida / "HUS500001.xlsx"
         ws = openpyxl.load_workbook(ruta)["Sheet"]
+        # El renglón de los honorarios baja…
         fila = _fila_de(ruta, "HONORARIOS CIRUJANO")
         assert ws.cell(row=fila, column=DESGLOSE["vr_ent"][0]).value == 500000
+        # …y el procedimiento que los contiene baja lo mismo.
+        fila = _fila_de(ruta, "OSTEOSINTESIS EN TIBIA")
+        assert ws.cell(row=fila, column=ITEM["vr_ent"][0]).value == 900000
+        assert _valores(ruta)[aj.MARCA_TOTAL_ORDEN] == [900_000]
+        assert any("reflejo-en-el-procedimiento" == d.cruce for d in res.descuentos)
 
     # La forma de la HUS388262: dos cirugías. Bajo el segundo procedimiento van
     # PRIMERO los honorarios de esa cirugía —que completan su valor y por eso no
@@ -840,3 +852,250 @@ class TestMoneda:
     )
     def test_formato_de_moneda(self, valor, esperado):
         assert des.a_texto(valor) == esperado
+
+
+# ─── Lo que enseñó el paquete 31078 ──────────────────────────────────────────
+
+
+class TestLaHojaDeLaMacro:
+    """El Excel que exporta hoy el motor trae hojas de lectura adelante."""
+
+    def test_toma_la_hoja_que_trae_las_facturas(self, caso_hus352890, tmp_path):
+        _, macro = caso_hus352890
+        wb = openpyxl.load_workbook(macro)
+        hoja = wb.worksheets[0]
+        for i, titulo in enumerate(("CÓMO LEER", "RESUMEN", "POR GESTOR")):
+            portada = wb.create_sheet(titulo, i)
+            portada["A1"] = "Esta hoja es para el auditor, no trae renglones."
+        wb.move_sheet(hoja, offset=len(wb.worksheets))
+        wb.save(macro)
+
+        aceptados, _ = des.leer_aceptados(macro)
+        clave = des.normalizar_factura("HUS352890")
+        assert clave in aceptados
+        assert sum(f.valor_glosado for f in aceptados[clave]) == 2400
+
+    def test_si_ninguna_hoja_trae_facturas_no_revienta(self, tmp_path):
+        wb = openpyxl.Workbook()
+        wb.active["A1"] = "vacía"
+        ruta = tmp_path / "macro_sin_nada.xlsx"
+        wb.save(ruta)
+        aceptados, descartes = des.leer_aceptados(ruta)
+        assert aceptados == {} and descartes == {}
+
+
+class _Fila:
+    """Un renglón del detallado, lo mínimo para los modelos del subtotal."""
+
+    def __init__(self, vr_ent, desglose=False):
+        self.vr_ent = float(vr_ent)
+        self.desglose = desglose
+
+
+class TestElOtroModeloDelSubtotal:
+    """HUS411830: el procedimiento es informativo y lo que cobra es el desglose."""
+
+    def test_cuando_el_procedimiento_no_suma_y_el_desglose_si(self):
+        items = [
+            _Fila(1_375_600),  # procedimiento impreso como dato
+            _Fila(459_500, desglose=True),
+            _Fila(324_000, desglose=True),
+            _Fila(105_400, desglose=True),
+        ]
+        cuenta, cuadra = des.filas_que_cuentan(items, 888_900)
+        assert cuadra
+        assert cuenta == [False, True, True, True]
+
+    def test_el_modelo_de_siempre_sigue_mandando(self):
+        """Si el desglose completa el procedimiento, gana el primer modelo."""
+        items = [_Fila(1_000_000), _Fila(600_000, desglose=True), _Fila(400_000, desglose=True)]
+        cuenta, cuadra = des.filas_que_cuentan(items, 1_000_000)
+        assert cuadra
+        assert cuenta == [True, False, False]
+
+    def test_si_ninguno_de_los_dos_cuadra_avisa(self):
+        items = [_Fila(1_000_000), _Fila(600_000, desglose=True)]
+        cuenta, cuadra = des.filas_que_cuentan(items, 1_234_567)
+        assert not cuadra
+        assert cuenta == [True, False]
+
+
+class _Item:
+    def __init__(self, cantidad, vr_unit, vr_ent):
+        self.cantidad, self.vr_unit, self.vr_ent = cantidad, vr_unit, vr_ent
+
+
+class _Rep:
+    def __init__(self, cant_reclamada, valor_reclamado, aceptado):
+        self.cant_reclamada = cant_reclamada
+        self.valor_reclamado = valor_reclamado
+        self.valor_glosado = aceptado
+
+
+class TestElDetalladoQueYaVeniaTrabajado:
+    """No descontar dos veces lo que el gestor ya descontó a mano."""
+
+    def test_reconoce_el_renglon_ya_descontado(self):
+        # HUS407676: la consulta llegó en $79.500, ya sin los $1.900 aceptados.
+        assert des.ya_venia_descontado(_Item(1, 79_500, 79_500), _Rep(1, 81_400, 1_900))
+
+    def test_reconoce_el_renglon_que_quedó_en_cero(self):
+        assert des.ya_venia_descontado(_Item(1, 0, 0), _Rep(1, 18_200, 18_200))
+
+    def test_menos_unidades_que_las_reclamadas_no_es_estar_descontado(self):
+        # HUS413200: el detallado trae 1 ampolla de $103.000 de las 2 que la
+        # ADRES reclama, y se acepta una. Hay que descontar, no saltarse.
+        assert not des.ya_venia_descontado(_Item(1, 103_000, 103_000), _Rep(2, 206_000, 103_000))
+
+    def test_un_unitario_que_no_cuadra_con_el_valor_no_es_estar_descontado(self):
+        # HUS408311: el sistema imprime unitario $83.400 sobre un valor de
+        # $62.300. Nadie lo descontó a mano; hay que descontarlo.
+        assert not des.ya_venia_descontado(_Item(1, 83_400, 62_300), _Rep(1, 145_700, 62_300))
+
+    def test_el_renglon_intacto_se_descuenta(self):
+        assert not des.ya_venia_descontado(_Item(1, 85_800, 85_800), _Rep(1, 85_800, 2_400))
+
+    def test_no_se_vuelve_a_descontar_y_queda_el_aviso(self, tmp_path):
+        carpeta = tmp_path / "in"
+        escribir_detallado(
+            carpeta / "HUS407676.xlsx",
+            "HUS407676",
+            grupos=[("CONSULTAS MEDICAS", [("39145", "CONSULTA DE URGENCIAS", 1, 79_500)])],
+        )
+        macro = escribir_macro(
+            tmp_path / "macro.xlsx",
+            [
+                fila_macro(
+                    "HUS407676",
+                    "39145",
+                    "Consulta de urgencias",
+                    cant=1,
+                    reclamado=81_400,
+                    aceptado=1_900,
+                    observacion="SE ACEPTA",
+                )
+            ],
+        )
+        res = _correr(carpeta, macro, tmp_path / "out")[0]
+        assert res.subtotal_despues == 79_500
+        assert any("ya venía" in a for a in res.sin_cruzar)
+
+
+class TestLaDescripcionConErrorDeDedo:
+    """HUMIFICADOR contra HUMIDIFICADOR: una letra no puede perder la plata."""
+
+    def test_cruza_lo_que_solo_se_diferencia_en_una_letra(self, tmp_path):
+        carpeta = tmp_path / "in"
+        escribir_detallado(
+            carpeta / "HUS407819.xlsx",
+            "HUS407819",
+            grupos=[
+                (
+                    "MATERIALES E INSUMOS",
+                    [
+                        (
+                            "FMQ0977",
+                            "HUMIDIFICADOR DE BAJO FLUJO EMPAZADO INDIVIDUALMENTE",
+                            3,
+                            13_200,
+                        )
+                    ],
+                )
+            ],
+        )
+        macro = escribir_macro(
+            tmp_path / "macro.xlsx",
+            [
+                fila_macro(
+                    "HUS407819",
+                    "2016DM-0015093",
+                    "HUMIFICADOR DE BAJO FLUJO EMPAZADO INDIVIDUALMENTE",
+                    tipo="Dispositivos Médicos",
+                    cant=3,
+                    reclamado=39_600,
+                    aceptado=13_200,
+                    observacion="SE ACEPTA",
+                )
+            ],
+        )
+        res = _correr(carpeta, macro, tmp_path / "out")[0]
+        assert res.descontado == 13_200
+        assert not res.sin_cruzar
+
+    def test_dos_servicios_distintos_no_se_cruzan_por_descarte(self, tmp_path):
+        carpeta = tmp_path / "in"
+        escribir_detallado(
+            carpeta / "HUS900001.xlsx",
+            "HUS900001",
+            grupos=[("MATERIALES E INSUMOS", [("FMQ0001", "GASA ESTERIL 10 X 10", 1, 5_000)])],
+        )
+        macro = escribir_macro(
+            tmp_path / "macro.xlsx",
+            [
+                fila_macro(
+                    "HUS900001",
+                    "2016DM-0000001",
+                    "SONDA NASOGASTRICA CALIBRE 14",
+                    tipo="Dispositivos Médicos",
+                    cant=1,
+                    reclamado=8_300,
+                    aceptado=8_300,
+                    observacion="SE ACEPTA",
+                )
+            ],
+        )
+        res = _correr(carpeta, macro, tmp_path / "out")[0]
+        assert res.descontado == 0
+        assert any("sin ítem en el detallado" in a for a in res.sin_cruzar)
+
+
+class TestLaTarifaNoSeInventa:
+    """Aceptar unidades enteras baja la CANTIDAD, no el precio unitario."""
+
+    def _factura(self, tmp_path, factura, cant, unit, aceptado):
+        carpeta = tmp_path / "in"
+        escribir_detallado(
+            carpeta / f"{factura}.xlsx",
+            factura,
+            grupos=[("MATERIALES E INSUMOS", [("150131", "ENSURE ADVANCE 220 ML", cant, unit)])],
+        )
+        macro = escribir_macro(
+            tmp_path / "macro.xlsx",
+            [
+                fila_macro(
+                    factura,
+                    "150131",
+                    "ENSURE ADVANCE 220 ML",
+                    tipo="Medicamentos",
+                    cant=cant,
+                    reclamado=cant * unit,
+                    aceptado=aceptado,
+                    observacion="SE ACEPTA",
+                )
+            ],
+        )
+        salida = tmp_path / "out"
+        res = _correr(carpeta, macro, salida)[0]
+        ruta = salida / f"{factura}.xlsx"
+        ws = openpyxl.load_workbook(ruta)["Sheet"]
+        fila = _fila_de(ruta, "ENSURE ADVANCE 220 ML")
+        return res, (
+            ws.cell(row=fila, column=ITEM["cantidad"][0]).value,
+            ws.cell(row=fila, column=ITEM["vr_unit"][0]).value,
+            ws.cell(row=fila, column=ITEM["vr_ent"][0]).value,
+        )
+
+    def test_cinco_de_diecinueve_dejan_catorce_a_la_misma_tarifa(self, tmp_path):
+        res, (cant, unit, ent) = self._factura(tmp_path, "HUS407819", 19, 13_700, 68_500)
+        assert (cant, unit, ent) == (14, 13_700, 191_800)
+        assert res.descontado == 68_500
+
+    def test_lo_que_no_son_unidades_enteras_reparte_en_el_unitario(self, tmp_path):
+        res, (cant, unit, ent) = self._factura(tmp_path, "HUS900002", 2, 10_000, 5_000)
+        assert (cant, unit, ent) == (2, 7_500, 15_000)
+        assert res.descontado == 5_000
+
+    def test_el_renglon_aceptado_completo_queda_en_cero_con_su_cantidad(self, tmp_path):
+        res, (cant, unit, ent) = self._factura(tmp_path, "HUS900003", 5, 5_100, 25_500)
+        assert (cant, unit, ent) == (5, 0, 0)
+        assert res.descontado == 25_500

@@ -47,7 +47,7 @@ exit /b 3
 :dependencias
 %PYEXE% -c "import pypdf, openpyxl" >nul 2>&1
 if errorlevel 1 (
-  echo   Instalando pypdf y openpyxl (solo la primera vez)...
+  echo   Instalando pypdf y openpyxl ^(solo la primera vez^)...
   %PYEXE% -m pip install --quiet pypdf openpyxl
 )
 
@@ -76,6 +76,38 @@ set "FACTURAS=%FACTURAS:"=%"
 set "ARGFAC="
 if defined FACTURAS if exist "%FACTURAS%\" set "ARGFAC=--carpeta-facturas "%FACTURAS%""
 
+REM --- 4ante) Carpeta de las respuestas a glosa ------------------------
+echo.
+echo   Carpeta con la RESPUESTA A GLOSA de cada factura (RTA_ADRES_*.pdf),
+echo   la que deja respuestas_adres_por_factura.py. Es el renglon 1 del
+echo   folio clinico.
+echo   Enter para saltarla (si ya estan en la carpeta de cada factura).
+set /p "RESPUESTAS=  Respuestas: "
+set "RESPUESTAS=%RESPUESTAS:"=%"
+set "ARGRTA="
+if defined RESPUESTAS if exist "%RESPUESTAS%\" set "ARGRTA=--respuestas "%RESPUESTAS%""
+
+REM --- 4bis) Carpeta de los detallados ya descontados ------------------
+echo.
+echo   Carpeta con el detallado de cada factura, en PDF (renglon 2 del
+echo   folio de la FACTURA). Es la que deja DETALLADOS SIN ACEPTADO Y PDF.cmd,
+echo   ya sin la plata que el hospital acepto.
+echo   Enter para saltarla (si el detallado ya esta en la carpeta de cada
+echo   factura, o viene pegado dentro del PDF de la factura).
+set /p "DETALLADOS=  Detallados: "
+set "DETALLADOS=%DETALLADOS:"=%"
+set "ARGDET="
+if defined DETALLADOS if exist "%DETALLADOS%\" set "ARGDET=--detallados "%DETALLADOS%""
+
+REM --- 4ter) Carpeta de las notas credito -----------------------------
+echo.
+echo   Carpeta con la NOTA CREDITO de cada factura. Es el renglon 4 del
+echo   folio de la FACTURA. Enter para saltarla (si aun no las han sacado).
+set /p "NOTAS=  Notas credito: "
+set "NOTAS=%NOTAS:"=%"
+set "ARGNC="
+if defined NOTAS if exist "%NOTAS%\" set "ARGNC=--notas "%NOTAS%""
+
 echo.
 echo   (Opcional) Excel con las facturas a trabajar. Enter para todas.
 set /p "LISTA=  Lista: "
@@ -90,7 +122,7 @@ echo.
 echo ------------------------------------------------------------
 echo   PASO 1 de 2 - SIMULACION (no se arma nada todavia)
 echo ------------------------------------------------------------
-%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGLISTA% --convertir-detallado --reporte-csv "%REPORTE%"
+%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGRTA% %ARGDET% %ARGNC% %ARGLISTA% --convertir-detallado --reporte-csv "%REPORTE%"
 if errorlevel 1 (
   echo.
   pause
@@ -116,7 +148,7 @@ if /i not "%SEGURO%"=="SI" (
   exit /b 0
 )
 
-%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGLISTA% --convertir-detallado --aplicar --reporte-csv "%REPORTE%"
+%PYEXE% "%MOTOR%" --folio --carpeta "%CARPETA%" %ARGFAC% %ARGRTA% %ARGDET% %ARGNC% %ARGLISTA% --convertir-detallado --aplicar --reporte-csv "%REPORTE%"
 echo.
 echo   Cada factura quedo con sus dos folios:
 echo     ^<NIT^>_^<FACTURA^>_EPICRIS.pdf   y   ^<NIT^>_^<FACTURA^>_FACTURA.pdf

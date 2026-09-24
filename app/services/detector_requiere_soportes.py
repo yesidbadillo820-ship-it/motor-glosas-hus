@@ -28,14 +28,53 @@ from __future__ import annotations
 from typing import Optional
 
 
-# Marcadores típicos de glosa "vacía" importada masiva
-_FRASES_PLACEHOLDER = (
+# Marcadores típicos de glosa "vacía" importada masiva.
+#
+# 17-09-2026 — DEJARON DE SER PRIVADOS. Estas frases no sólo aparecen en el
+# TEXTO de una glosa importada: el importador las escribe también en el campo
+# `dictamen`, como relleno mientras llega la respuesta de verdad. Quien mire
+# ese campo tiene que poder distinguir «esto es un dictamen» de «esto es un
+# aviso de que todavía no hay dictamen», y hasta hoy cada módulo lo resolvía
+# por su cuenta —o no lo resolvía—. Ver `es_placeholder()`.
+FRASES_PLACEHOLDER = (
     "GLOSA IMPORTADA DESDE RECEPCIÓN",
     "GLOSA IMPORTADA DESDE RECEPCION",
     "PENDIENTE DE ANÁLISIS",
     "PENDIENTE DE ANALISIS",
     "PENDIENTE DEL GESTOR",
 )
+
+# La misma lista, escrita como la entiende una base de datos.
+#
+# No se puede filtrar en SQL con las frases de arriba tal cual: ni SQLite ni
+# `upper()` saben que «RECEPCIÓN» y «recepción» son la misma palabra, porque
+# la Ó no es ASCII. Por eso cada patrón corta antes de la tilde —
+# «RECEPCI» cubre «recepción» y «recepcion»— y usa `_`, el comodín de un solo
+# carácter de LIKE, donde la tilde va en medio: «AN_LISIS» cubre «análisis» y
+# «analisis». Una prueba corre estos patrones contra una base de verdad para
+# que ninguna frase se quede sin su patrón.
+PATRONES_PLACEHOLDER_SQL = (
+    "%GLOSA IMPORTADA DESDE RECEPCI%",
+    "%PENDIENTE DE AN_LISIS%",
+    "%PENDIENTE DEL GESTOR%",
+)
+
+# Se conserva el nombre viejo: lo usaba este mismo módulo.
+_FRASES_PLACEHOLDER = FRASES_PLACEHOLDER
+
+
+def es_placeholder(texto: Optional[str]) -> bool:
+    """¿Este texto es un aviso de «todavía no hay nada», no contenido real?
+
+    Sirve para las dos caras del mismo problema: un TEXTO de glosa que llegó
+    sin el detalle de la objeción, y un DICTAMEN que es el relleno que escribe
+    el importador. En los dos casos la respuesta correcta es «falta trabajo
+    acá», no «esto ya está».
+    """
+    t = (texto or "").strip().upper()
+    if not t:
+        return False
+    return any(f in t for f in FRASES_PLACEHOLDER)
 
 
 def evaluar(

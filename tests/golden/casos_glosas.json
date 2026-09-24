@@ -1,341 +1,699 @@
 {
-  "_meta": {
-    "descripcion": "Golden set de evaluación de CALIDAD del pipeline determinista del motor (detectores + sanitizers, SIN llamar al LLM). Mide que cada cambio no rompa la detección de EPS, sub-conceptos, complejidad, sanciones, contratos, ni reintroduzca bugs de placeholders ya corregidos. Cada caso viene de una glosa real auditada por Yesid.",
-    "version": "2026-06-30",
-    "como_correr": "pytest tests/test_golden_set.py -v  ·  o  python tools/correr_golden_set.py"
+ "_meta": {
+  "descripcion": "Golden set de evaluación de CALIDAD del pipeline determinista del motor (detectores + sanitizers, SIN llamar al LLM). Mide que cada cambio no rompa la detección de EPS, sub-conceptos, complejidad, sanciones, contratos, ni reintroduzca bugs de placeholders ya corregidos. Cada caso viene de una glosa real auditada por Yesid.",
+  "version": "2026-06-30",
+  "como_correr": "pytest tests/test_golden_set.py -v  ·  o  python tools/correr_golden_set.py"
+ },
+ "casos_glosa": [
+  {
+   "id": "salud_total_tms",
+   "descripcion": "SALUD TOTAL TMS $98M — multi-concepto, dropdown militar errado, sanción 10%, contrato citado",
+   "glosa": "SALUD TOTAL: Se objeta integralmente la atención por las siguientes razones: (1) la terapia de Estimulación Magnética Transcraneal (TMS) NO se encuentra dentro del PBS, conforme a la Resolución 2292 de 2021; (2) la hospitalización psiquiátrica de 22 días excede los lineamientos de pertinencia, máximo recomendado 14 días; (3) la atención inicial NO fue tramitada vía solicitud de autorización previa (AU0301). SE APLICA SANCIÓN DEL 10% AL VALOR FACTURADO, conforme a la Cláusula 18 del contrato CTR-2024-SALUDTOTAL-HUS. Adicionalmente, se objeta la cobertura del acompañamiento familiar protocolizado por no estar incluido en el PBS.",
+   "eps_dropdown": "DISPENSARIO MEDICO",
+   "criterios": {
+    "eps_efectiva_contiene": "SALUD TOTAL",
+    "eps_fue_corregida": true,
+    "min_subconceptos": 5,
+    "detecta_sancion_ilegal": true,
+    "contrato_citado": "CTR-2024-SALUDTOTAL-HUS",
+    "clausulas_citadas": [
+     18
+    ],
+    "es_complejo": true,
+    "complejidad_motivo_contiene": "TMS",
+    "defensa_clinica_titulo_contiene": "TMS"
+   }
   },
-  "casos_glosa": [
-    {
-      "id": "salud_total_tms",
-      "descripcion": "SALUD TOTAL TMS $98M — multi-concepto, dropdown militar errado, sanción 10%, contrato citado",
-      "glosa": "SALUD TOTAL: Se objeta integralmente la atención por las siguientes razones: (1) la terapia de Estimulación Magnética Transcraneal (TMS) NO se encuentra dentro del PBS, conforme a la Resolución 2292 de 2021; (2) la hospitalización psiquiátrica de 22 días excede los lineamientos de pertinencia, máximo recomendado 14 días; (3) la atención inicial NO fue tramitada vía solicitud de autorización previa (AU0301). SE APLICA SANCIÓN DEL 10% AL VALOR FACTURADO, conforme a la Cláusula 18 del contrato CTR-2024-SALUDTOTAL-HUS. Adicionalmente, se objeta la cobertura del acompañamiento familiar protocolizado por no estar incluido en el PBS.",
-      "eps_dropdown": "DISPENSARIO MEDICO",
-      "criterios": {
-        "eps_efectiva_contiene": "SALUD TOTAL",
-        "eps_fue_corregida": true,
-        "min_subconceptos": 5,
-        "detecta_sancion_ilegal": true,
-        "contrato_citado": "CTR-2024-SALUDTOTAL-HUS",
-        "clausulas_citadas": [
-          18
-        ],
-        "es_complejo": true,
-        "complejidad_motivo_contiene": "TMS",
-        "defensa_clinica_titulo_contiene": "TMS"
-      }
-    },
-    {
-      "id": "ecoopsos_implante_coclear",
-      "descripcion": "ECOOPSOS implante coclear bilateral pediátrico $389M — valor alto, cláusula 24, contrato",
-      "glosa": "OBSERVACIONES ECOOPSOS: La paciente cuenta con 14 meses de edad. (I) el implante coclear bilateral es PREMATURO; (II) se objeta la BILATERALIDAD por costo del segundo dispositivo Med-El; (III) el procesador SONNET 2 es de gama PREMIUM. Cláusula 24 del Contrato CTR-2025-ECOOPSOS-HUS exige cotización comparativa de al menos 3 proveedores, NO aportada.",
-      "eps_dropdown": "OTRA / SIN DEFINIR",
-      "valor_objetado": "389700000",
-      "criterios": {
-        "eps_efectiva_contiene": "ECOOPSOS",
-        "min_subconceptos": 3,
-        "contrato_citado": "CTR-2025-ECOOPSOS-HUS",
-        "clausulas_citadas": [
-          24
-        ],
-        "es_complejo": true,
-        "complejidad_motivo_contiene": "IMPLANTE COCLEAR",
-        "defensa_clinica_titulo_contiene": "coclear"
-      }
-    },
-    {
-      "id": "medimas_da_vinci",
-      "descripcion": "MEDIMÁS da Vinci $273M — EPS en liquidación, evento adverso prevenible, contrato, da Vinci",
-      "glosa": "OBSERVACIONES MEDIMÁS EPS-S (LIQUIDACIÓN): (I) PERTINENCIA: la prostatectomía radical ABIERTA es alternativa válida; el uso de plataforma robótica da Vinci Xi NO se justifica. (II) EVENTO ADVERSO PREVENIBLE: la fístula urinaria post-operatoria es complicación EVITABLE atribuible a falla en la técnica quirúrgica. (III) TARIFA: el contrato vigente CTR-2024-MEDIMAS-HUS define SOAT × 0.85; la facturación aplicó SOAT pleno + 35%. (IV) SOPORTES: no se aporta el consentimiento informado para plataforma robótica conforme a la cláusula 31 del contrato.",
-      "eps_dropdown": "OTRA / SIN DEFINIR",
-      "valor_objetado": "273180000",
-      "criterios": {
-        "eps_efectiva_contiene": "MEDIM",
-        "min_subconceptos": 4,
-        "contrato_citado": "CTR-2024-MEDIMAS-HUS",
-        "clausulas_citadas": [
-          31
-        ],
-        "es_complejo": true,
-        "complejidad_motivo_contiene": "EVENTO ADVERSO",
-        "defensa_clinica_titulo_contiene": "robótica"
-      }
-    },
-    {
-      "id": "quemado_epicel",
-      "descripcion": "Quemado grave Epicel $487M — palabra-clave Epicel + valor alto",
-      "glosa": "SURA: Se objeta el uso de Epicel (queratinocitos autólogos cultivados) en paciente con quemadura SCQ 45% por considerarse tecnología experimental no incluida en el PBS.",
-      "eps_dropdown": "OTRA / SIN DEFINIR",
-      "valor_objetado": "487000000",
-      "criterios": {
-        "eps_efectiva_contiene": "SURA",
-        "es_complejo": true,
-        "complejidad_motivo_contiene": "EPICEL",
-        "defensa_clinica_titulo_contiene": "Epicel"
-      }
-    },
-    {
-      "id": "norwood_neonatal",
-      "descripcion": "Norwood cardiopatía neonatal $678M — palabra-clave Norwood + valor alto",
-      "glosa": "NUEVA EPS: Se objeta la cirugía estadiada de Norwood para síndrome de hipoplasia ventricular izquierdo por considerar que la cirugía paliativa no es procedente en neonato.",
-      "eps_dropdown": "OTRA / SIN DEFINIR",
-      "valor_objetado": "678000000",
-      "criterios": {
-        "eps_efectiva_contiene": "NUEVA EPS",
-        "es_complejo": true,
-        "complejidad_motivo_contiene": "NORWOOD",
-        "defensa_clinica_titulo_contiene": "Norwood"
-      }
-    },
-    {
-      "id": "tarifa_simple",
-      "descripcion": "Caso SIMPLE de tarifa — NO debe escalar a Claude ni detectar sub-conceptos",
-      "glosa": "TA0201 TARIFA: el valor facturado de consulta de control excede la tarifa SOAT pactada en el contrato.",
-      "eps_dropdown": "FAMISANAR EPS",
-      "valor_objetado": "45000",
-      "criterios": {
-        "min_subconceptos": 0,
-        "max_subconceptos": 1,
-        "detecta_sancion_ilegal": false
-      }
-    },
-    {
-      "id": "sumimedical_so0202_glosa_mayor_que_factura",
-      "descripcion": "Tanda 05-08-2026. La entidad objeta $1.850.000 sobre una factura de $1.500.000: $350.000 mas de lo cobrado. El motor armo toda la defensa juridica y no dijo lo unico que cerraba el caso solo.",
-      "eps_dropdown": "SUMIMEDICAL",
-      "glosa": "SO0202 - Falta de soporte. VALOR FACTURADO $1.500.000. VALOR GLOSADO $1.850.000.",
-      "criterios": {
-        "glosa_mayor_que_facturado": true
-      }
-    },
-    {
-      "id": "salud_mia_glosa_contradictoria",
-      "descripcion": "Tanda 05-08-2026. FA0302 'servicio no prestado' y TA0801 'tarifa superior' sobre el MISMO item. Si no se presto no hay tarifa que discutir.",
-      "eps_dropdown": "SALUD MIA",
-      "glosa": "SALUD MIA - FA0302: COBRO DE SERVICIO NO PRESTADO. TA0801: TARIFA SUPERIOR A LA PACTADA EN EL CONTRATO. VALOR $4.200.000.",
-      "criterios": {
-        "glosa_contradictoria": true
-      }
-    },
-    {
-      "id": "ppl_ta0601_pertinencia_no_tarifa",
-      "descripcion": "Tanda 05-08-2026. Codigo de tarifas pero motivo clinico: el motor entrego el texto fijo de tarifas (SOAT, UVB) a una pregunta de pertinencia. Una glosa que no se contesta se ratifica.",
-      "eps_dropdown": "PPL",
-      "glosa": "TA0601 - TAC DE ABDOMEN NO PERTINENTE PARA EL DIAGNOSTICO REGISTRADO.",
-      "criterios": {
-        "es_de_pertinencia": true
-      }
-    },
-    {
-      "id": "nueva_eps_fa0201_glosa_antes_de_la_factura",
-      "descripcion": "Tanda 06-08-2026. Factura radicada el 15/09/2026 y glosa notificada el 03/08/2026: objetaron una factura que todavia no se habia radicado.",
-      "eps_dropdown": "NUEVA EPS",
-      "glosa": "FA0201 - Factura radicada el 15/09/2026. Glosa notificada el 03/08/2026 por diferencia en el valor total. Valor objetado $890.000.",
-      "criterios": {
-        "glosa_anterior_a_la_factura": true
-      }
-    },
-    {
-      "id": "doble_glosa_mismo_item",
-      "descripcion": "Tanda 06-08-2026. CO0201 y FA0301 objetan $600.000 cada una sobre el mismo renglon: la misma plata descontada dos veces, y cada respuesta imprimia $1.200.000.",
-      "eps_dropdown": "OTRA / SIN DEFINIR",
-      "glosa": "CO0201 - Servicio no incluido en el plan de beneficios, se objeta $600.000. FA0301 - Sobre el mismo item se objeta nuevamente $600.000 por mayor valor cobrado. Valor total objetado $1.200.000.",
-      "criterios": {
-        "doble_glosa_mismo_item": true
-      }
-    },
-    {
-      "id": "mutual_ser_so0201_cuatro_objeciones",
-      "descripcion": "Tanda 06-08-2026. Cuatro objeciones distintas en una frase; el detector las descartaba por etiqueta y sobrevivia una, asi que el dictamen salio con la plantilla generica. Lo que no se contesta, la entidad lo descuenta.",
-      "eps_dropdown": "MUTUAL SER",
-      "glosa": "SO0201 - Se glosa porque no se evidencia epicrisis, no se aporta hoja de administracion de medicamentos, la orden medica no tiene firma legible y el consentimiento informado esta incompleto. Valor objetado $3.150.000.",
-      "criterios": {
-        "min_subconceptos": 4
-      }
-    },
-    {
-      "id": "aurora_fa0101_cups_del_contrato",
-      "descripcion": "Tanda 06-08-2026. La glosa no traia ningun CUPS y el dictamen salio con 'CUPS 04958': la cola del numero de contrato que citaba la propia entidad.",
-      "eps_dropdown": "AURORA",
-      "glosa": "FA0101 - Se glosa el procedimiento por cuanto el valor facturado supera la tarifa pactada en el Contrato S-13-1-03-1-04958, clausula 7.4, que establece como tarifa maxima SOAT menos el 12%.",
-      "criterios": {
-        "cups_extraido": ""
-      }
-    },
-    {
-      "id": "sanitas_au0102_si_es_de_autorizacion",
-      "descripcion": "Control de que no se cerro de mas: esta SI pregunta por autorizacion previa y debe conservar su marco.",
-      "eps_dropdown": "SANITAS",
-      "glosa": "AU0102 - Procedimiento realizado SIN AUTORIZACION previa de la EPS. El paciente ingreso por urgencias con cuadro de abdomen agudo. Valor objetado $12.900.000.",
-      "criterios": {
-        "es_de_pertinencia": false
-      }
-    },
-    {
-      "id": "tarifa_pura_no_es_pertinencia",
-      "descripcion": "Control: una glosa de tarifa de verdad no debe leerse como pertinencia ni como contradictoria.",
-      "eps_dropdown": "FAMISANAR EPS",
-      "glosa": "TA0801 - Tarifa superior a la pactada. SOAT UVB vigente menos 5% segun el Anexo 3.",
-      "criterios": {
-        "es_de_pertinencia": false,
-        "glosa_contradictoria": false,
-        "doble_glosa_mismo_item": false
-      }
-    },
-    {
-      "id": "diferencia_de_redondeo_no_es_error",
-      "descripcion": "Borde del margen: $1.500.000 facturado contra $1.505.000 objetado es ruido de IVA partido, no un error aritmetico. Fija el umbral por debajo, que el caso de SUMIMEDICAL no cubre.",
-      "eps_dropdown": "SUMIMEDICAL",
-      "glosa": "SO0202 - VALOR FACTURADO $1.500.000. VALOR GLOSADO $1.505.000.",
-      "criterios": {
-        "glosa_mayor_que_facturado": false
-      }
-    }
-  ],
-  "dictamenes_con_bugs": [
-    {
-      "id": "contrato_duplicado_FF",
-      "descripcion": "Bug FF (ronda 20): contrato duplicado y truncado",
-      "glosa_contexto": "conforme a la Cláusula 18 del contrato CTR-2024-SALUDTOTAL-HUS",
-      "dictamen_sucio": "Contrato: SIN CONTRATO PACTADO. El servicio fue prestado.",
-      "aplicar": "reescribir_negacion_contrato",
-      "no_debe_contener": [
-        "SIN CONTRATO PACTADO",
-        "contrato contrato"
-      ],
-      "debe_contener": [
-        "CTR-2024-SALUDTOTAL-HUS"
-      ]
-    },
-    {
-      "id": "placeholder_servicio_GG",
-      "descripcion": "Bug GG (ronda 20): placeholder pegado al servicio",
-      "dictamen_sucio": "<div>HOSPITALIZACIÓN PSIQUIÁTRICA CON TMS, el procedimiento facturado según historia clínica</div>",
-      "aplicar": "neutralizar_alucinaciones_prompt",
-      "no_debe_contener": [
-        "procedimiento facturado según historia clínica"
-      ],
-      "debe_contener": [
-        "HOSPITALIZACIÓN PSIQUIÁTRICA CON TMS"
-      ]
-    },
-    {
-      "id": "carece_facultad",
-      "descripcion": "Bug CARECE (concepto-x-concepto): verbo elidido",
-      "dictamen_sucio": "la entidad pagadora de facultad sancionatoria sobre el prestador",
-      "aplicar": "neutralizar_alucinaciones_prompt",
-      "no_debe_contener": [
-        "pagadora de facultad"
-      ],
-      "debe_contener": [
-        "carece de facultad sancionatoria"
-      ]
-    },
-    {
-      "id": "eps_entidad_pagadora_HH",
-      "descripcion": "Bug HH (ronda 20): EPS + la entidad pagadora roto",
-      "dictamen_sucio": "la sanción aplicada por salud total la entidad pagadora el servicio prestado",
-      "aplicar": "neutralizar_alucinaciones_prompt",
-      "no_debe_contener": [
-        "salud total la entidad pagadora"
-      ],
-      "debe_contener": [
-        "respecto del servicio"
-      ]
-    },
-    {
-      "id": "sancion_aceptada_U",
-      "descripcion": "Bug U (ronda 16): rechazo de sanción ilegal",
-      "glosa_contexto": "SE APLICA SANCIÓN DEL 10% AL VALOR FACTURADO",
-      "dictamen_sucio": "EL HUS SE AJUSTA A LA SANCIÓN APLICADA POR LA EPS.",
-      "aplicar": "rechazar_sancion_eps_ilegal",
-      "no_debe_contener": [
-        "SE AJUSTA A LA SANCIÓN"
-      ],
-      "debe_contener_alguno": [
-        "rechaza",
-        "vicio de competencia",
-        "Ley 1438"
-      ]
-    },
-    {
-      "id": "clausula_inventada_AU0401",
-      "descripcion": "OT-001. El dictamen afirmo 'CLAUSULA 4.2 DEL CONTRATO S-13-1-03-1-04958' sin ninguna clausula cargada. El contrato es real y de esa entidad, asi que las dos guardas de contratos lo dejaron pasar. Se declara la base SIN clausulas: es el escenario del caso real.",
-      "aplicar": "neutralizar_clausulas_sin_respaldo",
-      "eps": "FAMISANAR EPS",
-      "glosa_contexto": "AU0401 - Se glosa por cuanto el procedimiento no corresponde con la descripcion clinica.",
-      "dictamen_sucio": "SE INCUMPLE LA CLAUSULA 4.2 DEL CONTRATO S-13-1-03-1-04958. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
-      "no_debe_contener": [
-        "CLAUSULA 4.2",
-        "CLÁUSULA 4.2"
-      ],
-      "debe_contener": [
-        "S-13-1-03-1-04958",
-        "SE SOLICITA EL LEVANTAMIENTO"
-      ],
-      "clausulas_cargadas": []
-    },
-    {
-      "id": "periodo_inventado_AU0401",
-      "descripcion": "OT-015. La glosa no traia ninguna fecha y el dictamen salio con 'EN EL PERIODO CORRESPONDIENTE AL AÑO 2023'.",
-      "aplicar": "neutralizar_periodo_inventado",
-      "glosa_contexto": "AU0401 - Se glosa por cuanto el procedimiento 895201 no corresponde con la descripcion clinica registrada.",
-      "dictamen_sucio": "ESE HUS NO ACEPTA LA GLOSA AU0401, EN EL PERIODO CORRESPONDIENTE AL AÑO 2023. SE SOLICITA EL LEVANTAMIENTO.",
-      "no_debe_contener": [
-        "2023",
-        "PERIODO"
-      ],
-      "debe_contener": [
-        "SE SOLICITA EL LEVANTAMIENTO"
-      ]
-    },
-    {
-      "id": "periodo_real_no_se_borra",
-      "descripcion": "OT-022. Si el año esta en la glosa es dato del expediente: borrarlo le quita al dictamen algo cierto.",
-      "aplicar": "neutralizar_periodo_inventado",
-      "glosa_contexto": "AU0401 - Atencion del 12/03/2023. El procedimiento no corresponde con la descripcion.",
-      "dictamen_sucio": "ESE HUS NO ACEPTA LA GLOSA, EN EL PERIODO CORRESPONDIENTE AL AÑO 2023.",
-      "debe_contener": [
-        "2023",
-        "PERIODO"
-      ]
-    },
-    {
-      "id": "comillas_vacias_FA0201",
-      "descripcion": "OT-017. El dictamen de NUEVA EPS salio con un par de comillas vacio en la mitad de la frase.",
-      "aplicar": "quitar_signos_vacios",
-      "dictamen_sucio": "SE RECHAZA LA GLOSA. \"\" SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
-      "no_debe_contener": [
-        "\"\""
-      ],
-      "debe_contener": [
-        "SE RECHAZA LA GLOSA.",
-        "SE SOLICITA EL LEVANTAMIENTO"
-      ]
-    },
-    {
-      "id": "cita_con_contenido_no_se_toca",
-      "descripcion": "Control de OT-017: una cita de verdad no puede perder sus comillas.",
-      "aplicar": "quitar_signos_vacios",
-      "dictamen_sucio": "EL ART. 57 DE LA LEY 1438 DE 2011 ESTABLECE: «LA CARGA DE LA PRUEBA CORRESPONDE AL PAGADOR».",
-      "debe_contener": [
-        "«LA CARGA DE LA PRUEBA CORRESPONDE AL PAGADOR»"
-      ]
-    },
-    {
-      "id": "clausula_respaldada_se_conserva",
-      "descripcion": "Rama que nunca se ejercitaba: con la clausula cargada en la base, el dictamen la conserva. Sin este caso, el sanitizer podria empezar a borrar clausulas REALES y el golden set seguiria verde.",
-      "aplicar": "neutralizar_clausulas_sin_respaldo",
-      "eps": "FAMISANAR EPS",
-      "clausulas_cargadas": [
-        "4.2",
-        "Octava, numeral 3"
-      ],
-      "glosa_contexto": "AU0401 - Se glosa por cuanto el procedimiento no corresponde con la descripcion clinica.",
-      "dictamen_sucio": "SE INCUMPLE LA CLAUSULA 4.2 DEL CONTRATO S-13-1-03-1-04958. SE SOLICITA EL LEVANTAMIENTO.",
-      "debe_contener": [
-        "CLAUSULA 4.2",
-        "S-13-1-03-1-04958"
-      ]
-    }
-  ]
+  {
+   "id": "ecoopsos_implante_coclear",
+   "descripcion": "ECOOPSOS implante coclear bilateral pediátrico $389M — valor alto, cláusula 24, contrato",
+   "glosa": "OBSERVACIONES ECOOPSOS: La paciente cuenta con 14 meses de edad. (I) el implante coclear bilateral es PREMATURO; (II) se objeta la BILATERALIDAD por costo del segundo dispositivo Med-El; (III) el procesador SONNET 2 es de gama PREMIUM. Cláusula 24 del Contrato CTR-2025-ECOOPSOS-HUS exige cotización comparativa de al menos 3 proveedores, NO aportada.",
+   "eps_dropdown": "OTRA / SIN DEFINIR",
+   "valor_objetado": "389700000",
+   "criterios": {
+    "eps_efectiva_contiene": "ECOOPSOS",
+    "min_subconceptos": 3,
+    "contrato_citado": "CTR-2025-ECOOPSOS-HUS",
+    "clausulas_citadas": [
+     24
+    ],
+    "es_complejo": true,
+    "complejidad_motivo_contiene": "IMPLANTE COCLEAR",
+    "defensa_clinica_titulo_contiene": "coclear"
+   }
+  },
+  {
+   "id": "medimas_da_vinci",
+   "descripcion": "MEDIMÁS da Vinci $273M — EPS en liquidación, evento adverso prevenible, contrato, da Vinci",
+   "glosa": "OBSERVACIONES MEDIMÁS EPS-S (LIQUIDACIÓN): (I) PERTINENCIA: la prostatectomía radical ABIERTA es alternativa válida; el uso de plataforma robótica da Vinci Xi NO se justifica. (II) EVENTO ADVERSO PREVENIBLE: la fístula urinaria post-operatoria es complicación EVITABLE atribuible a falla en la técnica quirúrgica. (III) TARIFA: el contrato vigente CTR-2024-MEDIMAS-HUS define SOAT × 0.85; la facturación aplicó SOAT pleno + 35%. (IV) SOPORTES: no se aporta el consentimiento informado para plataforma robótica conforme a la cláusula 31 del contrato.",
+   "eps_dropdown": "OTRA / SIN DEFINIR",
+   "valor_objetado": "273180000",
+   "criterios": {
+    "eps_efectiva_contiene": "MEDIM",
+    "min_subconceptos": 4,
+    "contrato_citado": "CTR-2024-MEDIMAS-HUS",
+    "clausulas_citadas": [
+     31
+    ],
+    "es_complejo": true,
+    "complejidad_motivo_contiene": "EVENTO ADVERSO",
+    "defensa_clinica_titulo_contiene": "robótica"
+   }
+  },
+  {
+   "id": "quemado_epicel",
+   "descripcion": "Quemado grave Epicel $487M — palabra-clave Epicel + valor alto",
+   "glosa": "SURA: Se objeta el uso de Epicel (queratinocitos autólogos cultivados) en paciente con quemadura SCQ 45% por considerarse tecnología experimental no incluida en el PBS.",
+   "eps_dropdown": "OTRA / SIN DEFINIR",
+   "valor_objetado": "487000000",
+   "criterios": {
+    "eps_efectiva_contiene": "SURA",
+    "es_complejo": true,
+    "complejidad_motivo_contiene": "EPICEL",
+    "defensa_clinica_titulo_contiene": "Epicel"
+   }
+  },
+  {
+   "id": "norwood_neonatal",
+   "descripcion": "Norwood cardiopatía neonatal $678M — palabra-clave Norwood + valor alto",
+   "glosa": "NUEVA EPS: Se objeta la cirugía estadiada de Norwood para síndrome de hipoplasia ventricular izquierdo por considerar que la cirugía paliativa no es procedente en neonato.",
+   "eps_dropdown": "OTRA / SIN DEFINIR",
+   "valor_objetado": "678000000",
+   "criterios": {
+    "eps_efectiva_contiene": "NUEVA EPS",
+    "es_complejo": true,
+    "complejidad_motivo_contiene": "NORWOOD",
+    "defensa_clinica_titulo_contiene": "Norwood"
+   }
+  },
+  {
+   "id": "tarifa_simple",
+   "descripcion": "Caso SIMPLE de tarifa — NO debe escalar a Claude ni detectar sub-conceptos",
+   "glosa": "TA0201 TARIFA: el valor facturado de consulta de control excede la tarifa SOAT pactada en el contrato.",
+   "eps_dropdown": "FAMISANAR EPS",
+   "valor_objetado": "45000",
+   "criterios": {
+    "min_subconceptos": 0,
+    "max_subconceptos": 1,
+    "detecta_sancion_ilegal": false
+   }
+  },
+  {
+   "id": "sumimedical_so0202_glosa_mayor_que_factura",
+   "descripcion": "Tanda 05-08-2026. La entidad objeta $1.850.000 sobre una factura de $1.500.000: $350.000 mas de lo cobrado. El motor armo toda la defensa juridica y no dijo lo unico que cerraba el caso solo.",
+   "eps_dropdown": "SUMIMEDICAL",
+   "glosa": "SO0202 - Falta de soporte. VALOR FACTURADO $1.500.000. VALOR GLOSADO $1.850.000.",
+   "criterios": {
+    "glosa_mayor_que_facturado": true
+   }
+  },
+  {
+   "id": "salud_mia_glosa_contradictoria",
+   "descripcion": "Tanda 05-08-2026. FA0302 'servicio no prestado' y TA0801 'tarifa superior' sobre el MISMO item. Si no se presto no hay tarifa que discutir.",
+   "eps_dropdown": "SALUD MIA",
+   "glosa": "SALUD MIA - FA0302: COBRO DE SERVICIO NO PRESTADO. TA0801: TARIFA SUPERIOR A LA PACTADA EN EL CONTRATO. VALOR $4.200.000.",
+   "criterios": {
+    "glosa_contradictoria": true
+   }
+  },
+  {
+   "id": "ppl_ta0601_pertinencia_no_tarifa",
+   "descripcion": "Tanda 05-08-2026. Codigo de tarifas pero motivo clinico: el motor entrego el texto fijo de tarifas (SOAT, UVB) a una pregunta de pertinencia. Una glosa que no se contesta se ratifica.",
+   "eps_dropdown": "PPL",
+   "glosa": "TA0601 - TAC DE ABDOMEN NO PERTINENTE PARA EL DIAGNOSTICO REGISTRADO.",
+   "criterios": {
+    "es_de_pertinencia": true
+   }
+  },
+  {
+   "id": "nueva_eps_fa0201_glosa_antes_de_la_factura",
+   "descripcion": "Tanda 06-08-2026. Factura radicada el 15/09/2026 y glosa notificada el 03/08/2026: objetaron una factura que todavia no se habia radicado.",
+   "eps_dropdown": "NUEVA EPS",
+   "glosa": "FA0201 - Factura radicada el 15/09/2026. Glosa notificada el 03/08/2026 por diferencia en el valor total. Valor objetado $890.000.",
+   "criterios": {
+    "glosa_anterior_a_la_factura": true
+   }
+  },
+  {
+   "id": "doble_glosa_mismo_item",
+   "descripcion": "Tanda 06-08-2026. CO0201 y FA0301 objetan $600.000 cada una sobre el mismo renglon: la misma plata descontada dos veces, y cada respuesta imprimia $1.200.000.",
+   "eps_dropdown": "OTRA / SIN DEFINIR",
+   "glosa": "CO0201 - Servicio no incluido en el plan de beneficios, se objeta $600.000. FA0301 - Sobre el mismo item se objeta nuevamente $600.000 por mayor valor cobrado. Valor total objetado $1.200.000.",
+   "criterios": {
+    "doble_glosa_mismo_item": true
+   }
+  },
+  {
+   "id": "mutual_ser_so0201_cuatro_objeciones",
+   "descripcion": "Tanda 06-08-2026. Cuatro objeciones distintas en una frase; el detector las descartaba por etiqueta y sobrevivia una, asi que el dictamen salio con la plantilla generica. Lo que no se contesta, la entidad lo descuenta.",
+   "eps_dropdown": "MUTUAL SER",
+   "glosa": "SO0201 - Se glosa porque no se evidencia epicrisis, no se aporta hoja de administracion de medicamentos, la orden medica no tiene firma legible y el consentimiento informado esta incompleto. Valor objetado $3.150.000.",
+   "criterios": {
+    "min_subconceptos": 4
+   }
+  },
+  {
+   "id": "aurora_fa0101_cups_del_contrato",
+   "descripcion": "Tanda 06-08-2026. La glosa no traia ningun CUPS y el dictamen salio con 'CUPS 04958': la cola del numero de contrato que citaba la propia entidad.",
+   "eps_dropdown": "AURORA",
+   "glosa": "FA0101 - Se glosa el procedimiento por cuanto el valor facturado supera la tarifa pactada en el Contrato S-13-1-03-1-04958, clausula 7.4, que establece como tarifa maxima SOAT menos el 12%.",
+   "criterios": {
+    "cups_extraido": ""
+   }
+  },
+  {
+   "id": "sanitas_au0102_si_es_de_autorizacion",
+   "descripcion": "Control de que no se cerro de mas: esta SI pregunta por autorizacion previa y debe conservar su marco.",
+   "eps_dropdown": "SANITAS",
+   "glosa": "AU0102 - Procedimiento realizado SIN AUTORIZACION previa de la EPS. El paciente ingreso por urgencias con cuadro de abdomen agudo. Valor objetado $12.900.000.",
+   "criterios": {
+    "es_de_pertinencia": false
+   }
+  },
+  {
+   "id": "tarifa_pura_no_es_pertinencia",
+   "descripcion": "Control: una glosa de tarifa de verdad no debe leerse como pertinencia ni como contradictoria.",
+   "eps_dropdown": "FAMISANAR EPS",
+   "glosa": "TA0801 - Tarifa superior a la pactada. SOAT UVB vigente menos 5% segun el Anexo 3.",
+   "criterios": {
+    "es_de_pertinencia": false,
+    "glosa_contradictoria": false,
+    "doble_glosa_mismo_item": false
+   }
+  },
+  {
+   "id": "diferencia_de_redondeo_no_es_error",
+   "descripcion": "Borde del margen: $1.500.000 facturado contra $1.505.000 objetado es ruido de IVA partido, no un error aritmetico. Fija el umbral por debajo, que el caso de SUMIMEDICAL no cubre.",
+   "eps_dropdown": "SUMIMEDICAL",
+   "glosa": "SO0202 - VALOR FACTURADO $1.500.000. VALOR GLOSADO $1.505.000.",
+   "criterios": {
+    "glosa_mayor_que_facturado": false
+   }
+  }
+ ],
+ "dictamenes_con_bugs": [
+  {
+   "id": "contrato_duplicado_FF",
+   "descripcion": "Bug FF (ronda 20): contrato duplicado y truncado",
+   "glosa_contexto": "conforme a la Cláusula 18 del contrato CTR-2024-SALUDTOTAL-HUS",
+   "dictamen_sucio": "Contrato: SIN CONTRATO PACTADO. El servicio fue prestado.",
+   "aplicar": "reescribir_negacion_contrato",
+   "no_debe_contener": [
+    "SIN CONTRATO PACTADO",
+    "contrato contrato"
+   ],
+   "debe_contener": [
+    "CTR-2024-SALUDTOTAL-HUS"
+   ]
+  },
+  {
+   "id": "placeholder_servicio_GG",
+   "descripcion": "Bug GG (ronda 20): placeholder pegado al servicio",
+   "dictamen_sucio": "<div>HOSPITALIZACIÓN PSIQUIÁTRICA CON TMS, el procedimiento facturado según historia clínica</div>",
+   "aplicar": "neutralizar_alucinaciones_prompt",
+   "no_debe_contener": [
+    "procedimiento facturado según historia clínica"
+   ],
+   "debe_contener": [
+    "HOSPITALIZACIÓN PSIQUIÁTRICA CON TMS"
+   ]
+  },
+  {
+   "id": "carece_facultad",
+   "descripcion": "Bug CARECE (concepto-x-concepto): verbo elidido",
+   "dictamen_sucio": "la entidad pagadora de facultad sancionatoria sobre el prestador",
+   "aplicar": "neutralizar_alucinaciones_prompt",
+   "no_debe_contener": [
+    "pagadora de facultad"
+   ],
+   "debe_contener": [
+    "carece de facultad sancionatoria"
+   ]
+  },
+  {
+   "id": "eps_entidad_pagadora_HH",
+   "descripcion": "Bug HH (ronda 20): EPS + la entidad pagadora roto",
+   "dictamen_sucio": "la sanción aplicada por salud total la entidad pagadora el servicio prestado",
+   "aplicar": "neutralizar_alucinaciones_prompt",
+   "no_debe_contener": [
+    "salud total la entidad pagadora"
+   ],
+   "debe_contener": [
+    "respecto del servicio"
+   ]
+  },
+  {
+   "id": "sancion_aceptada_U",
+   "descripcion": "Bug U (ronda 16): rechazo de sanción ilegal",
+   "glosa_contexto": "SE APLICA SANCIÓN DEL 10% AL VALOR FACTURADO",
+   "dictamen_sucio": "EL HUS SE AJUSTA A LA SANCIÓN APLICADA POR LA EPS.",
+   "aplicar": "rechazar_sancion_eps_ilegal",
+   "no_debe_contener": [
+    "SE AJUSTA A LA SANCIÓN"
+   ],
+   "debe_contener_alguno": [
+    "rechaza",
+    "vicio de competencia",
+    "Ley 1438"
+   ]
+  },
+  {
+   "id": "clausula_inventada_AU0401",
+   "descripcion": "OT-001. El dictamen afirmo 'CLAUSULA 4.2 DEL CONTRATO S-13-1-03-1-04958' sin ninguna clausula cargada. El contrato es real y de esa entidad, asi que las dos guardas de contratos lo dejaron pasar. Se declara la base SIN clausulas: es el escenario del caso real.",
+   "aplicar": "neutralizar_clausulas_sin_respaldo",
+   "eps": "FAMISANAR EPS",
+   "glosa_contexto": "AU0401 - Se glosa por cuanto el procedimiento no corresponde con la descripcion clinica.",
+   "dictamen_sucio": "SE INCUMPLE LA CLAUSULA 4.2 DEL CONTRATO S-13-1-03-1-04958. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+   "no_debe_contener": [
+    "CLAUSULA 4.2",
+    "CLÁUSULA 4.2"
+   ],
+   "debe_contener": [
+    "S-13-1-03-1-04958",
+    "SE SOLICITA EL LEVANTAMIENTO"
+   ],
+   "clausulas_cargadas": []
+  },
+  {
+   "id": "periodo_inventado_AU0401",
+   "descripcion": "OT-015. La glosa no traia ninguna fecha y el dictamen salio con 'EN EL PERIODO CORRESPONDIENTE AL AÑO 2023'.",
+   "aplicar": "neutralizar_periodo_inventado",
+   "glosa_contexto": "AU0401 - Se glosa por cuanto el procedimiento 895201 no corresponde con la descripcion clinica registrada.",
+   "dictamen_sucio": "ESE HUS NO ACEPTA LA GLOSA AU0401, EN EL PERIODO CORRESPONDIENTE AL AÑO 2023. SE SOLICITA EL LEVANTAMIENTO.",
+   "no_debe_contener": [
+    "2023",
+    "PERIODO"
+   ],
+   "debe_contener": [
+    "SE SOLICITA EL LEVANTAMIENTO"
+   ]
+  },
+  {
+   "id": "periodo_real_no_se_borra",
+   "descripcion": "OT-022. Si el año esta en la glosa es dato del expediente: borrarlo le quita al dictamen algo cierto.",
+   "aplicar": "neutralizar_periodo_inventado",
+   "glosa_contexto": "AU0401 - Atencion del 12/03/2023. El procedimiento no corresponde con la descripcion.",
+   "dictamen_sucio": "ESE HUS NO ACEPTA LA GLOSA, EN EL PERIODO CORRESPONDIENTE AL AÑO 2023.",
+   "debe_contener": [
+    "2023",
+    "PERIODO"
+   ]
+  },
+  {
+   "id": "comillas_vacias_FA0201",
+   "descripcion": "OT-017. El dictamen de NUEVA EPS salio con un par de comillas vacio en la mitad de la frase.",
+   "aplicar": "quitar_signos_vacios",
+   "dictamen_sucio": "SE RECHAZA LA GLOSA. \"\" SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+   "no_debe_contener": [
+    "\"\""
+   ],
+   "debe_contener": [
+    "SE RECHAZA LA GLOSA.",
+    "SE SOLICITA EL LEVANTAMIENTO"
+   ]
+  },
+  {
+   "id": "cita_con_contenido_no_se_toca",
+   "descripcion": "Control de OT-017: una cita de verdad no puede perder sus comillas.",
+   "aplicar": "quitar_signos_vacios",
+   "dictamen_sucio": "EL ART. 57 DE LA LEY 1438 DE 2011 ESTABLECE: «LA CARGA DE LA PRUEBA CORRESPONDE AL PAGADOR».",
+   "debe_contener": [
+    "«LA CARGA DE LA PRUEBA CORRESPONDE AL PAGADOR»"
+   ]
+  },
+  {
+   "id": "clausula_respaldada_se_conserva",
+   "descripcion": "Rama que nunca se ejercitaba: con la clausula cargada en la base, el dictamen la conserva. Sin este caso, el sanitizer podria empezar a borrar clausulas REALES y el golden set seguiria verde.",
+   "aplicar": "neutralizar_clausulas_sin_respaldo",
+   "eps": "FAMISANAR EPS",
+   "clausulas_cargadas": [
+    "4.2",
+    "Octava, numeral 3"
+   ],
+   "glosa_contexto": "AU0401 - Se glosa por cuanto el procedimiento no corresponde con la descripcion clinica.",
+   "dictamen_sucio": "SE INCUMPLE LA CLAUSULA 4.2 DEL CONTRATO S-13-1-03-1-04958. SE SOLICITA EL LEVANTAMIENTO.",
+   "debe_contener": [
+    "CLAUSULA 4.2",
+    "S-13-1-03-1-04958"
+   ]
+  }
+ ],
+ "papeles_reales": [
+  {
+   "id": "real_549506_c01_CO0601_FMQ01785",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 1 · CO0601 · FMQ0178-5 · $ 2.000",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 1,
+   "cups": "FMQ0178-5",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 2.000",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 2 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 117879 VALOR $ 2.000\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 1 / 21 · CUPS: FMQ0178-5\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 2.000 RE9901\nESE HUS NO ACEPTA GLOSA POR CONCEPTO DE COBERTURA APLICADA POR FAMISANAR, respecto del VALOR OBJETADO DE $\n2.000, RESPECTO DEL SERVICIO JERINGA DESECHABLE 10 ML PRESTADO A LA PACIENTE ORTEGA RODRIGUEZ HIJA MARIA\nISABEL, DE ACUERDO CON LA TARIFA PACTADA SOAT UVB VIGENTE -5 % EN EL CONTRATO S-13-1-03-1-04958. LA\nAFIRMACION DE LA AUDITORIA DE QUE LOS DISPOSITIVOS MÉDICOS NO ESTÁN INCLUIDOS EN LA RESPECTIVA COBERTURA\nNO SE AJUSTA A LA NORMATIVA VIGENTE, PORQUE (I) CORRESPONDE A UN INSUMO ESTÁNDAR CUBIERTO POR EL PLAN DE\nBENEFICIOS EN SALUD, (II) LA RESOLUCIÓN 2284/2023 DEFINE QUE SOLO SE EXCLUYEN LOS DISPOSITIVOS EXPRESAMENTE\nLISTADOS EN EL ANEXO TÉCNICO, Y (III) EL CONTRATO ESTABLECE QUE LA FACTURACIÓN SE RIGE POR LA TARIFA SOAT UVB\nVIGENTE, LA CUAL INCLUYE ESTE CÓDIGO. EN VIRTUD DE «LA PRESENTE LEY TIENE POR OBJETO GARANTIZAR EL DERECHO\nFUNDAMENTAL A LA SALUD, REGULARLO Y ESTABLECER SUS MECANISMOS DE PROTECCIÓN.» (ART. 1 LEY 1751 DE 2015) Y «EL\nDERECHO FUNDAMENTAL A LA SALUD ES AUTÓNOMO E IRRENUNCIABLE…» (ART. 2 LEY 1751 DE 2015) SE REAFIRMA QUE LA\nCOBERTURA ES INTEGRAL.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 3/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador",
+    "pide_el_levantamiento"
+   ]
+  },
+  {
+   "id": "real_549506_c02_CO0601_FMQ0115",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 2 · CO0601 · FMQ0115 · $ 5.800",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 2,
+   "cups": "FMQ0115",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 5.800",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 3 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 739891 VALOR $ 5.800\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 2 / 21 · CUPS: FMQ0115\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 5.800 RE9901\nESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE COBERTURA SOBRE EL CÓDIGO FMQ0115, INTERPUESTA POR\nFAMISANAR EPS, RESPECTO DEL DISPOSITIVO MÉDICO CATÉTER INTRAVENOSO 24 FACTURADO POR VALOR DE $5.800,\nINCLUIDO EN EL PLAN DE BENEFICIOS EN SALUD CON CARGO A LA UPC Y REGULADO POR LA RESOLUCIÓN 2641 DE 2024\nDEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL. LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EL DISPOSITIVO NO ESTÁ\nCUBIERTO NO SE AJUSTA A LA NORMATIVA VIGENTE, PUES: 1) EL CATÉTER FMQ0115 ESTÁ EXPRESAMENTE LISTADO EN EL\nANEXO DE DISPOSITIVOS CUBIERTOS DEL PLAN DE BENEFICIOS; 2) LA RESOLUCIÓN 2641 DE 2024 LO CLASIFICA COMO\nINSUMO ESENCIAL PARA TERAPIA INTRAVENOSA; 3) LA CLASIFICACIÓN DE LA ENTIDAD PAGADORA EXCLUSIÓN REQUIERE\nMAYOR SUSTENTO TÉCNICO, YA QUE LA INDICACIÓN CLÍNICA ESTÁ DOCUMENTADA EN LA HISTORIA DEL EL PACIENTE\nIDENTIFICADO EN EL EXPEDIENTE CUMPLE CON LOS CRITERIOS DE NECESIDAD Y COSTO‑EFECTIVIDAD. EL SUSTENTO\nJURÍDICO SE BASA EN EL ARTÍCULO 48 DE LA LEY 1751 DE 2015, QUE DISPONE QUE EL DERECHO A LA SALUD ES INTEGRAL Y\nDEBE GARANTIZARSE SIN DISCRIMINACIÓN. TAMBIÉN APLICA EL ARTÍCULO 2 DEL DECRETO 780 DE 2016: “LOS PLANES DE\nBENEFICIOS EN SALUD DEBEN INCLUIR TODOS LOS INSUMOS ESENCIALES”. ADEMÁS, EL CONTRATO DE AFILIACIÓN\nESTABLECE QUE QUEDA PROHIBIDA CUALQUIER GLOSA QUE CONTRAVENGA LA NORMATIVA VIGENTE Y LA CLÁUSULA\nANTI‑REBATIMIENTO. ESTAS NORMAS RESPALDAN LA IMPROCEDENCIA DE LA GLOSA. EN ESE ORDEN DE IDEAS, SE SOLICITA\nRESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA FMQ0115 Y EL RECONOCIMIENTO INTEGRO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 4/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c03_CO0601_FMQ0115",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 3 · CO0601 · FMQ0115 · $ 11.600",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 3,
+   "cups": "FMQ0115",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 11.600",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 4 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 155128 VALOR $ 11.600\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 3 / 21 · CUPS: FMQ0115\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 11.600 RE9901\nESE HUS NO ACEPTA GLOSA POR CONCEPTO DE SERVICIO PRESUNTAMENTE NO COBIJADO POR EL PLAN DE BENEFICIOS,\nDADO QUE EL ÍTEM FACTURADO, código FMQ0115 (CATETER INTRAVENOSO 24) POR VALOR OBJETADO $11.600,\nCORRESPONDE A UN SERVICIO INCLUIDO EN EL PLAN DE BENEFICIOS EN SALUD CON CARGO A LA UPC, EXPRESAMENTE\nREGULADO POR LA RESOLUCIÓN 2641 DE 2024 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL. SI LA OBJECIÓN DE\nFAMISANAR UNA EXCLUSIÓN ESPECÍFICA, CORRESPONDE AL PAGADOR APORTAR LOS FUNDAMENTOS NORMATIVOS Y\nFÁCTICOS QUE SUSTENTEN DICHA EXCLUSIÓN, EN APLICACIÓN DEL PRINCIPIO DE CARGA DINÁMICA DE LA PRUEBA. LA LEY\n1751 DE 2015 GARANTIZA LA INTEGRALIDAD DEL DERECHO FUNDAMENTAL A LA SALUD Y PROHÍBE FRAGMENTAR LA\nATENCIÓN POR RAZONES DE COBERTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO\nFACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 5/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c04_CO0601_FMQ0361",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 4 · CO0601 · FMQ0361 · $ 5.900",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 4,
+   "cups": "FMQ0361",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 5.900",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 5 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 967862 VALOR $ 5.900\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 4 / 21 · CUPS: FMQ0361\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 5.900 RE9901\nESE HUS NO ACEPTA GLOSA CO0601 POR CONCEPTO DE COBERTURA, INTERPUESTA POR FAMISANAR EPS, RESPECTO DEL\nSERVICIO FACTURADO POR $5.900 CON código FMQ0361, PRESTADO A LA PACIENTE ORTEGA RODRIGUEZ HIJA MARIA ISABEL,\nEN VIGENCIA DEL CONTRATO S-13-1-03-1-04958, CON TARIFA SOAT UVB VIGENTE -5 %. LA AFIRMACION DE LA AUDITORIA\nDE QUE LOS DISPOSITIVOS MÉDICOS RELACIONADOS NO ESTÁN INCLUIDOS EN LA RESPECTIVA COBERTURA NO SE AJUSTA A\nLA REALIDAD TÉCNICA NI NORMATIVA. PRIMERO, LA CANULA NASAL PARA OXIGENO PEDIÁTRICA ES UN INSUMO MÉDICO DE\nUSO CONSUMIBLE, CLASIFICADO EN EL PBS Y POR TANTO CUBIERTO POR LA TARIFA DE VALOR FIJO ESTABLECIDA EN EL\nCONTRATO. SEGUNDO, EL MANUAL ÚNICO DE GLOSAS (RESOLUCIÓN 2284/2023) DEFINE COMO “DISPOSITIVOS MÉDICOS NO\nINCLUIDOS EN LA COBERTURA” AQUELLOS DE CARÁCTER DURADERO Y NO CONSUMIBLE; LA CANULA NO RECUERDA ESA\nCARACTERÍSTICA. TERCERO, LA ENTIDAD PAGADORA NO HA PRESENTADO NINGÚN DOCUMENTO QUE DEMUESTRE\nEXPRESAMENTE LA EXCLUSIÓN DE ESTE INSUMO EN EL PLAN DE BENEFICIOS. EN APLICACIÓN DEL ARTÍCULO 2 DE LA LEY\n1751 DE 2015, QUE CONSAGRA EL DERECHO FUNDAMENTAL A LA SALUD, Y DE LA RESOLUCIÓN 5269 DE 2017, QUE\nESTABLECE LA INCLUSIÓN DE LOS INSUMOS MÉDICOS EN EL PLAN DE BENEFICIOS, SE REAFIRMA QUE EL SERVICIO\nFACTURADO ES CUBIERTO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 6/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c05_CO0601_FMQ08991",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 5 · CO0601 · FMQ0899-1 · $ 5.900",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 5,
+   "cups": "FMQ0899-1",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 5.900",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 6 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 101578 VALOR $ 5.900\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 5 / 21 · CUPS: FMQ0899-1\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 5.900 RE9901\nESE HUS NO ACEPTA GLOSA CO0601 POR CONCEPTO DE DISPOSITIVOS MÉDICOS NO INCLUIDOS EN LA RESPECTIVA\nCOBERTURA, DADO QUE EL ÍTEM FACTURADO CORRESPONDE A UN SERVICIO INCLUIDO EN EL PLAN DE BENEFICIOS EN\nSALUD CON CARGO A LA UPC, Y VALOR OBJETADO $5.900, EXPRESAMENTE REGULADO POR LA RESOLUCIÓN 2641 DE 2024\nDEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL. SI LA OBJECIÓN DE LA ENTIDAD PAGADORA FAMISANAR UNA EXCLUSIÓN\nESPECÍFICA, CORRESPONDE AL PAGADOR APORTAR LOS FUNDAMENTOS NORMATIVOS Y FÁCTICOS QUE SUSTENTEN DICHA\nEXCLUSIÓN, EN APLICACIÓN DEL PRINCIPIO DE CARGA DINÁMICA DE LA PRUEBA. LA LEY 1751 DE 2015 GARANTIZA LA\nINTEGRALIDAD DEL DERECHO FUNDAMENTAL A LA SALUD Y PROHÍBE FRAGMENTAR LA ATENCIÓN POR RAZONES DE\nCOBERTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 7/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c06_CO0601_FMQ09773",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 6 · CO0601 · FMQ0977-3 · $ 13.200",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 6,
+   "cups": "FMQ0977-3",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 13.200",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 7 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 837511 VALOR $ 13.200\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 6 / 21 · CUPS: FMQ0977-3\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 13.200 RE9901\nESE HUS NO ACEPTA GLOSA POR CONCEPTO DE HUMIFICADOR DE BAJO FLUJO EMPAZADO INDIVIDUALMENTE EN PVC CON\nSU RESPECTIVA VÁLVULA CON 400 CC, VALOR OBJETADO $ 13.200, DADO QUE EL ÍTEM FACTURADO CORRESPONDE A UN\nSERVICIO INCLUIDO EN EL PLAN DE BENEFICIOS EN SALUD CON CARGO A LA UPC, EXPRESAMENTE REGULADO POR LA\nRESOLUCIÓN 2641 DE 2024 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL. SI LA OBJECIÓN DE LA ENTIDAD PAGADORA\nINVOCA UNA EXCLUSIÓN ESPECÍFICA, CORRESPONDE AL PAGADOR APORTAR LOS FUNDAMENTOS NORMATIVOS Y FÁCTICOS\nQUE SUSTENTEN DICHA EXCLUSIÓN, EN APLICACIÓN DEL PRINCIPIO DE CARGA DINÁMICA DE LA PRUEBA. LA LEY 1751 DE\n2015 GARANTIZA LA INTEGRALIDAD DEL DERECHO FUNDAMENTAL A LA SALUD Y PROHÍBE FRAGMENTAR LA ATENCIÓN POR\nRAZONES DE COBERTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 8/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c07_CO0601_FMQ0158",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 7 · CO0601 · FMQ0158 · $ 42.800",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 7,
+   "cups": "FMQ0158",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 42.800",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 8 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 159936 VALOR $ 42.800\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 7 / 21 · CUPS: FMQ0158\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 42.800 RE9901\nESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE COBERTURA, INTERPUESTA POR FAMISANAR EPS, RESPECTO\nDEL EQUIPO DE BOMBA DE INFUSIÓN (ESTÁNDAR) FACTURADO POR $42.800, DE ACUERDO CON LA TARIFA SOAT UVB\nVIGENTE -5 % Y EL CONTRATO S‑13‑1‑03‑1‑04958. LA AFIRMACION DE LA AUDITORIA DE QUE LOS DISPOSITIVOS MÉDICOS\nRELACIONADOS NO ESTÁN INCLUIDOS EN LA COBERTURA NO SE AJUSTA A LA REALIDAD CONTRACTUAL. EN PRIMER LUGAR,\nEL EQUIPO DE BOMBA DE INFUSIÓN ESTÁ CLASIFICADO COMO INSUMO DE VALOR FIJO Y SU COBERTURA ESTÁ\nCONTEMPLADA EN LA TARIFA VIGENTE. EN SEGUNDO LUGAR, EL CÓDIGO FMQ0158 APARECE EXPRESAMENTE EN EL ANEXO\nTARIFARIO DEL CONTRATO S‑13‑1‑03‑1‑04958, GARANTIZANDO SU PAGO. EN TERCER LUGAR, LA DEFINICIÓN CORRESPONDE\nA DISPOSITIVOS EXCLUIDOS, PERO NO ABARCA EQUIPOS DE INFUSIÓN CON VALOR FIJO. EN VIRTUD DE LO ESTABLECIDO POR\nLA LEY 1751 DE 2015, ARTÍCULO 2, QUE REAFIRMA EL DERECHO FUNDAMENTAL A LA SALUD; POR LA LEY 100 DE 1993,\nARTÍCULO 48, QUE GARANTIZA LA COBERTURA DE SERVICIOS MÉDICOS; Y POR EL DECRETO 780 DE 2016, ARTÍCULO 5, QUE\nREGULA LA APLICACIÓN DE TARIFAS EN LOS CONTRATOS DE SALUD. EN ESE ORDEN DE IDEAS, SE SOLICITA\nRESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA CO0601 Y EL RECONOCIMIENTO INTEGRAL DEL PAGO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 9/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c08_CO0601_AG01004",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 8 · CO0601 · AG01004 · $ 54.900",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 8,
+   "cups": "AG01004",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0601",
+   "valor_objetado": "$ 54.900",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 9 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 431282 VALOR $ 54.900\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 8 / 21 · CUPS: AG01004\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0601 RESPUESTA A GLOSA CO0601 $ 54.900 RE9901\nESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE COBERTURA, INTERPUESTA POR FAMISANAR EPS, RESPECTO\nDEL SERVICIO MASCARILLA DE FOTOTERAPIA EYEMAX 2 DESECHABLE TAMAÑO PREMATURO CIRCUNFERENCIA DE LA CABEZA\n26‑32 CM (código AG01004) FACTURADO POR EL VALOR OBJETADO DE $ 54.900, PRESTADO AL PACIENTE ANTES\nMENCIONADO Y REGIDO POR LA TARIFA PACTADA SOAT UVB VIGENTE -5 % SEGÚN EL CONTRATO S‑13‑1‑03‑1‑04958. LA\nAFIRMACION DE LA AUDITORIA DE QUE LOS DISPOSITIVOS MÉDICOS RELACIONADOS EN LOS SOPORTES DE COBRO NO\nESTÁN INCLUIDOS EN LA RESPECTIVA COBERTURA NO SE AJUSTA A LA REALIDAD POR LOS SIGUIENTES MOTIVOS: 1) EL\nMANUAL ÚNICO DE GLOSAS (RESOLUCIÓN 2284/2023) DEFINE COMO NO CUBIERTOS ÚNICAMENTE LOS DISPOSITIVOS\nEXPRESAMENTE EXCLUIDOS EN EL PLAN DE BENEFICIOS; 2) LA MASCARILLA DE FOTOTERAPIA ESTÁ LISTADA EN EL ANEXO DE\nMATERIALES DEL PBS, EVIDENCIA QUE SU COBERTURA ESTÁ GARANTIZADA; 3) LA FACTURA ELECTRÓNICA, LA HISTORIA\nCLÍNICA Y LOS ARCHIVOS RIPS CONFIRMAN LA CORRECTA CODIFICACIÓN BAJO EL código AG01004, CUMPLIENDO CON LOS\nREQUISITOS DE FACTURACIÓN. EN BASE A LO ANTERIOR, SE FUNDAMENTA LA POSICIÓN EN LOS SIGUIENTES PRECEPTOS: “LA\nFACTURACIÓN SE REALIZARÁ DE ACUERDO CON LAS NORMAS VIGENTES Y CON EL ANEXO - MANUAL DE CUENTAS\nMÉDICAS” (CLÁUSULA SEXTA DEL CONTRATO S‑13‑1‑03‑1‑04958); RESOLUCIÓN 2284/2023, ARTÍCULO 1, QUE DELIMITA LOS\nCRITERIOS DE EXCLUSIÓN; RESOLUCIÓN 2641/2024, ARTÍCULO 5, QUE ESTABLECE EL DEBER DE RECONOCER LOS SERVICIOS\nINCLUIDOS EN EL PLAN; LEY 1751 DE 2015, ART. 2, QUE GARANTIZA EL DERECHO A LA SALUD Y PROHÍBE LA EXCLUSIÓN\nARBITRARIA DE PRESTACIONES CUBIERTAS. EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE\nLA GLOSA CO0601 Y EL RECONOCIMIENTO INTEGRAL DEL SERVICIO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 10/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c09_CO0701_V03AN01",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 9 · CO0701 · V03AN01 · $ 3.168",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 9,
+   "cups": "V03AN01",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0701",
+   "valor_objetado": "$ 3.168",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 10 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 155580 VALOR $ 3.168\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 9 / 21 · CUPS: V03AN01\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0701 RESPUESTA A GLOSA CO0701 $ 3.168 RE9901\nESE HUS NO ACEPTA LA GLOSA CO0701 APLICADA POR CONCEPTO DE MEDICAMENTOS O APME, INTERPUESTA POR LA\nENTIDAD DE SALUD, RESPECTO DEL SUMINISTRO DE OXÍGENO MEDICINAL FACTURADO POR VALOR OBJETADO $3.168,\nAMPARADO POR LA TARIFA PACTADA EN EL CONTRATO S-13-1-03-1-04958. LA AFIRMACION DE LA AUDITORIA DE QUE EL\nMEDICAMENTO OXÍGENO MEDICINAL NO ESTÁ INCLUIDO EN LA COBERTURA NO SE AJUSTA A LA REALIDAD CONTRACTUAL,\nPUESTO QUE LA TARIFA DEL CONTRATO S-13-1-03-1-04958 ESTABLECE UN VALOR FIJO PARA TODOS LOS INSUMOS DE\nOXÍGENO, LA CLASIFICACIÓN DEL PRODUCTO CORRESPONDE A SUMINISTRO DE SOPORTE VITAL SEGÚN LA NORMATIVA\nVIGENTE, Y LA FACTURACIÓN SE REALIZÓ BAJO EL CÓDIGO INTERNO DE LA ENTIDAD, SIN QUE EXISTA RESTRICCIÓN ALGUNA\nEN EL PLAN DE BENEFICIOS. FUNDAMENTADO EN EL ARTÍCULO 2 DE LA LEY 100 DE 1993, QUE RECONOCE LA COBERTURA DE\nINSUMOS ESENCIALES PARA LA ATENCIÓN INTEGRAL, EN EL ARTÍCULO 5 DE LA LEY 1438 DE 2011, QUE REGULA LA\nFACTURACIÓN Y LOS MECANISMOS DE CONTROL, Y EN EL DECRETO 780 DE 2016, QUE ESTABLECE LOS CRITERIOS DE\nCLASIFICACIÓN DE LOS PRODUCTOS FARMACÉUTICOS. LA CLAÚSULA 7.2 DEL CONTRATO S-13-1-03-1-04958 ESTABLECE QUE\nLAS DECISIONES DE LA ENTIDAD EN MATERIA DE GLOSAS SON DEFINITIVAS Y NO ADMITEN REBATIMIENTO. EN ESE ORDEN\nDE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA CO0701 Y EL RECONOCIMIENTO INTEGRAL DEL\nVALOR FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 11/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c10_CO0701_295233",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 10 · CO0701 · 29523-3 · $ 3.500",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 10,
+   "cups": "29523-3",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0701",
+   "valor_objetado": "$ 3.500",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 11 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 257276 VALOR $ 3.500\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 10 / 21 · CUPS: 29523-3\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0701 RESPUESTA A GLOSA CO0701 $ 3.500 RE9901\nESE HUS NO ACEPTA GLOSA POR CONCEPTO DE LOS MEDICAMENTOS O APME RELACIONADOS EN LOS SOPORTES DE COBRO\nNO ESTÁN INCLUIDOS EN LA RESPECTIVA COBERTURA, DADO QUE EL ÍTEM FACTURADO, CON VALOR OBJETADO DE $ 3.500,\nCORRESPONDE A UN MEDICAMENTO INCLUIDO EN EL PLAN DE BENEFICIOS EN SALUD CON CARGO A LA UPC,\nEXPRESAMENTE REGULADO POR LA RESOLUCIÓN 2641 DE 2024 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL. LA\nAFIRMACIÓN DE LA AUDITORÍA DE QUE EL MEDICAMENTO NO ESTÁ INCLUIDO EN LA COBERTURA NO SE AJUSTA A LA\nDEFINICIÓN TAXATIVA, YA QUE EL CUM 29523-3 CORRESPONDE A CLORURO DE SODIO, MEDICAMENTO DE USO RUTINARIO\nINCLUIDO EN EL PBS SEGÚN LA RESOLUCIÓN 5269 DE 2017, Y EL CONTRATO ESTABLECE TARIFA DE VALOR FIJO PARA\nMEDICAMENTOS, POR LO QUE SU COBERTURA ES AUTOMÁTICA. ADEMÁS, LA LEY 1751 DE 2015, ART. 2, DISPONE QUE EL\nDERECHO A LA SALUD ES IRRENUNCIABLE Y LA COBERTURA DEBE SER INTEGRAL. ASIMISMO, LA RESOLUCIÓN 2284/2023 DEL\nMINISTERIO DE SALUD Y PROTECCIÓN SOCIAL, ANEXO TÉCNICO 3, TIPIFICA CO0701 EXCLUSIVAMENTE PARA MEDICAMENTOS\nNO INCLUIDOS EN EL PBS, LO CUAL NO APLICA EN ESTE CASO. EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE\nLA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 12/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c11_CO0701_19822142",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 11 · CO0701 · 1982214-2 · $ 5.100",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 11,
+   "cups": "1982214-2",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0701",
+   "valor_objetado": "$ 5.100",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 12 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 783179 VALOR $ 5.100\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 11 / 21 · CUPS: 1982214-2\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0701 RESPUESTA A GLOSA CO0701 $ 5.100 RE9901\nESE HUS NO ACEPTA GLOSA POR CONCEPTO DE COBERTURA APLICADA POR FAMISANAR EPS, RESPECTO DEL MEDICAMENTO\nFACTURADO CON CUM 1982214-2 (DEXTROSA.D. AL 10% BOLSA X 500ML) POR VALOR OBJETADO $ 5.100, PRESTADO A LA\nPACIENTE ORTEGA RODRIGUEZ HIJA MARIA ISABEL, CONFORME A LA TARIFA PACTADA EN EL CONTRATO S-13-1-03-1-04958.\nLA AFIRMACION DE LA AUDITORIA DE QUE LOS MEDICAMENTOS NO ESTÁN INCLUIDOS EN LA RESPECTIVA COBERTURA NO\nSE AJUSTA A LA REALIDAD CONTRACTUAL NI LEGAL. PRIMERO, EL CONTRATO ESTABLECE UNA TARIFA DE VALOR FIJO PARA\nMEDICAMENTOS, INCLUYENDO EL CUM 1982214-2, POR LO QUE EL PRECIO FACTURADO CORRESPONDE A LO PACTADO.\nSEGUNDO, EL ARTÍCULO 2 DE LA LEY 1751 DE 2015 CONSAGRA QUE EL DERECHO A LA SALUD IMPONE LA COBERTURA\nINTEGRAL DE LOS SERVICIOS MÉDICOS REQUERIDOS. TERCERO, LA RESOLUCIÓN 5269 DE 2017 DEL PBS RECONOCE LA\nINCLUSIÓN DE DEXTROSA EN EL PLAN DE BENEFICIOS, RECHAZANDO CUALQUIER EXCLUSIÓN IMPROCEDENTE. EN VIRTUD DE\nLA NORMATIVA, SE CITA TEXTUALMENTE: «LA PRESENTE LEY TIENE POR OBJETO GARANTIZAR EL DERECHO FUNDAMENTAL A\nLA SALUD, REGULARLO Y ESTABLECER SUS MECANISMOS DE PROTECCIÓN.» (ART. 1 LEY 1751 DE 2015) Y «EL DERECHO\nFUNDAMENTAL A LA SALUD ES AUTÓNOMO E IRRENUNCIABLE… COMPRENDE LOS SERVICIOS DE SALUD DE MANERA\nOPORTUNA, EFICAZ Y CON CALIDAD…» (ART. 2 LEY 1751 DE 2015). SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO\nÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 13/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c12_CO0701_19822142",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 12 · CO0701 · 1982214-2 · $ 5.100",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 12,
+   "cups": "1982214-2",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0701",
+   "valor_objetado": "$ 5.100",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 13 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 621113 VALOR $ 5.100\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 12 / 21 · CUPS: 1982214-2\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0701 RESPUESTA A GLOSA CO0701 $ 5.100 RE9901\nESE HUS NO ACEPTA GLOSA CO0701 POR CONCEPTO DE LOS MEDICAMENTOS O APME RELACIONADOS EN LOS SOPORTES\nDE COBRO NO ESTÁN INCLUIDOS EN LA RESPECTIVA COBERTURA, CON VALOR OBJETADO $ 5.100, CORRESPONDIENTE AL\nMEDICAMENTO FACTURADO CON CUM 1982214-2, DEXTROSA.D. AL 10% BOLSA X 500ML, DE ACUERDO CON LA TARIFA\nPACTADA SOAT UVB VIGENTE -5 % EN EL CONTRATO S-13-1-03-1-04958. DADO QUE EL ÍTEM FACTURADO CORRESPONDE A\nUN SERVICIO INCLUIDO EN EL PLAN DE BENEFICIOS EN SALUD CON CARGO A LA UPC, EXPRESAMENTE REGULADO POR LA\nRESOLUCIÓN 2641 DE 2024 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL. SI LA OBJECIÓN DE LA ENTIDAD PAGADORA\nINVOCA UNA EXCLUSIÓN ESPECÍFICA, CORRESPONDE AL PAGADOR APORTAR LOS FUNDAMENTOS NORMATIVOS Y FÁCTICOS\nQUE SUSTENTEN DICHA EXCLUSIÓN, EN APLICACIÓN DEL PRINCIPIO DE CARGA DINÁMICA DE LA PRUEBA. LA LEY 1751 DE\n2015 GARANTIZA LA INTEGRALIDAD DEL DERECHO FUNDAMENTAL A LA SALUD Y PROHÍBE FRAGMENTAR LA ATENCIÓN POR\nRAZONES DE COBERTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 14/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c13_CO0701_19822142",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 13 · CO0701 · 1982214-2 · $ 5.100",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 13,
+   "cups": "1982214-2",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0701",
+   "valor_objetado": "$ 5.100",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 14 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 987989 VALOR $ 5.100\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 13 / 21 · CUPS: 1982214-2\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0701 RESPUESTA A GLOSA CO0701 $ 5.100 RE9901\nESE HUS NO ACEPTA GLOSA CO0701 POR CONCEPTO DE LA RESPECTIVA COBERTURA, DADO QUE EL ÍTEM FACTURADO\nCORRESPONDE A UN MEDICAMENTO INCLUIDO EN EL PLAN DE BENEFICIOS EN SALUD CON CARGO A LA UPC,\nEXPRESAMENTE REGULADO POR LA RESOLUCIÓN 2641 DE 2024 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL. EL\nMEDICAMENTO FACTURADO CON CUM 1982214-2, DEXTROSA.D. AL 10% BOLSA X 500ML, TIENE UN VALOR OBJETADO DE $\n5.100 Y SE ENCUADRA EN LA TARIFA PACTADA SOAT UVB VIGENTE -5 % SEGÚN EL CONTRATO S-13-1-03-1-04958. SI LA\nOBJECIÓN DE FAMISANAR UNA EXCLUSIÓN ESPECÍFICA, CORRESPONDE AL PAGADOR APORTAR LOS FUNDAMENTOS\nNORMATIVOS Y FÁCTICOS QUE SUSTENTEN DICHA EXCLUSIÓN, EN APLICACIÓN DEL PRINCIPIO DE CARGA DINÁMICA DE LA\nPRUEBA. LA LEY 1751 DE 2015 GARANTIZA LA INTEGRALIDAD DEL DERECHO FUNDAMENTAL A LA SALUD Y PROHÍBE\nFRAGMENTAR LA ATENCIÓN POR RAZONES DE COBERTURA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO\nÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 15/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c14_CO0701_19822142",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 14 · CO0701 · 1982214-2 · $ 5.100",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 14,
+   "cups": "1982214-2",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0701",
+   "valor_objetado": "$ 5.100",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 15 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 468363 VALOR $ 5.100\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 14 / 21 · CUPS: 1982214-2\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0701 RESPUESTA A GLOSA CO0701 $ 5.100 RE9901\nESE HUS NO ACEPTA GLOSA POR CONCEPTO DE COBERTURA APLICADA POR FAMISANAR, respecto del MEDICAMENTO\nFACTURADO CON CUM 1982214-2, DEXTROSA.D. AL 10% BOLSA X 500ML, POR VALOR OBJETADO $ 5.100, CONFORME A LA\nTARIFA SOAT UVB VIGENTE -5 % Y AL CONTRATO S-13-1-03-1-04958 VIGENTE DEL 2026-04-15 AL 2027-04-14. EN VIRTUD DE\nLO ANTERIOR, SE FUNDAMENTA EN “LA FACTURACIÓN, PAGO, GLOSAS Y DEVOLUCIONES SE REALIZARÁN DE CONFORMIDAD\nCON LO ESTABLECIDO EN LAS LEYES VIGENTES, EN ESPECIAL LA LEY 1438 DE 2011, EL DECRETO 441 DE 2022, LA RESOLUCIÓN\n3047 DE 2008 (VIGENTE PARA SERVICIOS ANTERIORES AL 1 DE ABRIL DE 2026, FECHA EN QUE LA DEROGÓ LA RESOLUCIÓN\n2335 DE 2023; DESDE ENTONCES RIGE LA RESOLUCIÓN 2284 DE 2023, CUYO ANEXO TÉCNICO 1 FUE SUSTITUIDO POR EL\nANEXO 1 DE LA RESOLUCIÓN 1885 DE 2024) ADICIONADA Y MODIFICADA POR LA RESOLUCIÓN 4331 DE 2012, LA\nRESOLUCIÓN 2275 DE 2023 Y LA RESOLUCIÓN 2284 DE 2023 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL” Y EN LOS\nARTÍCULOS “«LA PRESENTE LEY TIENE POR OBJETO GARANTIZAR EL DERECHO FUNDAMENTAL A LA SALUD, REGULARLO Y\nESTABLECER SUS MECANISMOS DE PROTECCIÓN.»” (ART. 1 LEY 1751 DE 2015) Y “«EL DERECHO FUNDAMENTAL A LA SALUD ES\nAUTÓNOMO E IRRENUNCIABLE EN LO INDIVIDUAL Y EN LO COLECTIVO. COMPRENDE LOS SERVICIOS DE SALUD DE MANERA\nOPORTUNA, EFICAZ Y CON CALIDAD PARA LA PRESERVACIÓN, EL MEJORAMIENTO Y LA PROMOCIÓN DE LA SALUD.»” (ART. 2\nLEY 1751 DE 2015) Y LA RESOLUCIÓN 2284/2023 QUE ESTABLECE LAS CAUSALES TAXATIVAS DE GLOSA. SE SOLICITA EL\nLEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 16/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c15_CO0701_19822142",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 15 · CO0701 · 1982214-2 · $ 5.100",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 15,
+   "cups": "1982214-2",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "CO0701",
+   "valor_objetado": "$ 5.100",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 16 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 865791 VALOR $ 5.100\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 15 / 21 · CUPS: 1982214-2\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nCO0701 RESPUESTA A GLOSA CO0701 $ 5.100 RE9901\nESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE MEDICAMENTO PRESUNTAMENTE NO COBIJADO POR EL PLAN\nDE BENEFICIOS, INTERPUESTA POR LA ENTIDAD AUDITORA, RESPECTO DEL SUMINISTRO DE DEXTROSA.D. AL 10 % BOLSA 500\nML FACTURADO POR VALOR DE $5.100, CONFORME AL CONTRATO S-13-1-03-1-04958 Y LA TARIFA UVB VIGENTE. LA\nAFIRMACION DE LA AUDITORIA DE QUE EL MEDICAMENTO NO ESTÁ INCLUIDO EN LA COBERTURA NO SE AJUSTA A LA\nREALIDAD CONTRACTUAL, PUES PRIMERO EL ANEXO TARIFARIO DEL CONTRATO ESTABLECE EXPRESAMENTE QUE “LOS\nMEDICAMENTOS CON CUM 1982214-2 SE FACTURAN CON DESCUENTO DEL 5 % SOBRE LA UVB”; SEGUNDO LA RESOLUCIÓN\n5269 DE 2017 INCLUYE LA DEXTROSA EN EL PBS; TERCERO LA HISTORIA CLÍNICA Y LA HOJA DE ADMINISTRACIÓN\nDEMUESTRAN LA NECESIDAD CLÍNICA DEL FÁRMACO EN EL RECIÉN NACIDO. EN APOYO A LO ANTERIOR, SE CITAN: “EL\nDERECHO FUNDAMENTAL A LA SALUD ES GARANTIZADO POR EL ARTÍCULO 2 DE LA LEY 1751/2015” (ART. 2 LEY 1751/2015);\nEL ARTÍCULO 56 DE LA LEY 1438/2011 QUE ASEGURA EL PAGO CONFORME A LO PACTADO; Y LA RESOLUCIÓN 2284/2023 QUE\nDEFINE COMO APLICABLE A MEDICAMENTOS SÍ CUBIERTOS. EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL\nLEVANTAMIENTO DE LA GLOSA CO0701 Y EL RECONOCIMIENTO INTEGRAL DEL VALOR FACTURADO POR $5.100.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 17/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c17_TA0201_890602",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 17 · TA0201 · 890602 · $ 261.000",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 17,
+   "cups": "890602",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "TA0201",
+   "valor_objetado": "$ 261.000",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 17 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 774569 VALOR $ 261.000\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 17 / 21 · CUPS: 890602\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nTA0201 RESPUESTA A GLOSA TA0201 $ 261.000 RE9901\nESE HUS NO ACEPTA LA GLOSA TA0201 POR CONCEPTO DE TARIFAS, APLICADA POR FAMISANAR EPS, RESPECTO DEL\nSERVICIO CUIDADO (MANEJO) INTRAHOSPITALARIO POR MEDICINA ESPECIALIZADA FACTURADO CON CUPS 890602, VALOR\nFACTURADO $348.000, VALOR OBJETADO $ 261.000, VALOR PACTADO $609.600, CONFORME AL CONTRATO S-13-1-03-1-\n04958 VIGENTE DEL 2026-04-15 AL 2027-04-14. LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EL VALOR RECONOCIDO DE $\n261.000 CORRESPONDE A LA TARIFA CONTRATADA NO SE AJUSTA A LA REALIDAD CONTRACTUAL. EN PRIMER LUGAR, LA\nENTIDAD APLICÓ UN DESCUENTO UNILATERAL DEL -5% SIN FUNDAMENTO LEGAL, CONFIGURANDO UN VICIO DE\nMODIFICACIÓN UNILATERAL DEL CONTRATO. EN SEGUNDO LUGAR, EL VALOR FACTURADO $348.000 ES INFERIOR AL VALOR\nPACTADO $609.600, POR LO QUE LA GLOSA RESULTA IMPROCEDENTE. EL DOCUMENTO FEV_900006037_HUS549506.PDF\nACOMPAÑA LA FACTURA Y DEMUESTRA EL CUMPLIMIENTO DE LOS TÉRMINOS CONTRACTUALES. EN VIRTUD DE LO\nDISPUESTO EN EL ARTÍCULO 56 Y 57 DE LA LEY 1438 DE 2011, ASÍ COMO EN LA RESOLUCIÓN 2284 DE 2023, LAS GLOSAS\nDEBEN FUNDARSE EN CAUSALES TAXATIVAS Y NO EN MODIFICACIONES UNILATERALES. ADEMÁS, EL ARTÍCULO 871 DEL\nCÓDIGO DE COMERCIO REAFIRMA QUE LOS CONTRATOS SE EJECUTAN DE BUENA FE, Y EL ARTÍCULO 1602 DEL CÓDIGO CIVIL\nESTABLECE QUE EL CONTRATO ES LEY ENTRE LAS PARTES. «LA FACTURACIÓN, PAGO, GLOSAS Y DEVOLUCIONES SE\nREALIZARÁN DE CONFORMIDAD CON LO ESTABLECIDO EN LAS LEYES VIGENTES, EN ESPECIAL LA LEY 1438 DE 2011..\nPARÁGRAFO: EL REPORTE DE LAS GLOSAS..». EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO\nDE LA GLOSA TA0201 Y EL RECONOCIMIENTO INTEGRO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 18/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c18_TA0801_903809",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 18 · TA0801 · 903809 · $ 13.500",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 18,
+   "cups": "903809",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "TA0801",
+   "valor_objetado": "$ 13.500",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 18 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 841468 VALOR $ 13.500\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 18 / 21 · CUPS: 903809\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nTA0801 RESPUESTA A GLOSA TA0801 $ 13.500 RE9901\nESE HUS NO ACEPTA LA GLOSA TA0801 INTERPUESTA POR FAMISANAR POR VALOR DE $ 13.500, TODA VEZ QUE EL VALOR\nFACTURADO ($ 19.600) COINCIDE EXACTAMENTE CON LA TARIFA PACTADA EN EL S-13-1-03-1-04958 PARA EL CUPS 903809 —\nBILIRRUBINAS TOTAL Y DIRECTA — BAJO LA MODALIDAD UVB POR GRUPOS. LA IDENTIDAD ENTRE VALOR FACTURADO Y\nVALOR PACTADO CONVIERTE ESTA GLOSA EN IMPROCEDENTE: LA ENTIDAD PAGADORA NO PUEDE DESCONOCER\nUNILATERALMENTE EL VALOR QUE ELLA MISMA PACTÓ, POR APLICACIÓN DEL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO\n(«LOS CONTRATOS DEBERÁN CELEBRARSE Y EJECUTARSE DE BUENA FE») Y DEL ARTÍCULO 1602 DEL CÓDIGO CIVIL («TODO\nCONTRATO LEGALMENTE CELEBRADO ES UNA LEY PARA LOS CONTRATANTES»). EN CONSECUENCIA, SE SOLICITA\nRESPETUOSAMENTE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA Y EL RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO\n($ 19.600).\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 19/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c19_TA0801_871121",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 19 · TA0801 · 871121 · $ 5.500",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 19,
+   "cups": "871121",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "TA0801",
+   "valor_objetado": "$ 5.500",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 19 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 274454 VALOR $ 5.500\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 19 / 21 · CUPS: 871121\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nTA0801 RESPUESTA A GLOSA TA0801 $ 5.500 RE9901\nESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE DIFERENCIA TARIFARIA SOBRE EL CÓDIGO DE FACTURACIÓN,\nINTERPUESTA POR FAMISANAR EPS, RESPECTO DEL PROCEDIMIENTO MÉDICO FACTURADO POR EL VALOR FACTURADO EN LA\nFACTURA, EL CUPS CORRESPONDIENTE AL PROCEDIMIENTO FACTURADO CONFORME AL CUPS DE LA FACTURA. LA\nAFIRMACION DE LA AUDITORIA DE QUE EL VALOR FACTURADO ES INFERIOR A LA TARIFA PACTADA NO SE AJUSTA A LA\nREALIDAD, PUES EL CÁLCULO SE BASÓ EN EL SALARIO MÍNIMO DIARIO LEGAL VIGENTE SEGÚN EL MANUAL TARIFARIO SOAT,\nLAS TABLAS DE EQUIVALENCIA OFICIALES DEL MINISTERIO DE SALUD FUERON APLICADAS SIN ERROR, Y LA EPS NO APORTÓ\nPRUEBA DOCUMENTAL QUE DEMUESTRE UNA TARIFA CONTRACTUAL DISTINTA. EL FUNDAMENTO LEGAL SE BASA EN EL\nARTÍCULO 2 DE LA LEY 100 DE 1993, EN EL ARTÍCULO 10 DEL DECRETO 780 DE 2016, Y EN EL ARTÍCULO 57 DE LA LEY 1438 DE\n2011, QUE REGULA LOS PLAZOS DE RECURSO CONTRA GLOSAS. “EL CONTRATO ESTABLECE QUE LA TARIFA APLICABLE SERÁ\nLA CONTENIDA EN EL MANUAL TARIFARIO SOAT VIGENTE”. EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL\nLEVANTAMIENTO DE LA GLOSA CÓDIGO DE LA GLOSA Y EL RECONOCIMIENTO INTEGRO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 20/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c20_TA0801_873501",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 20 · TA0801 · 873501 · $ 109.800",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 20,
+   "cups": "873501",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "TA0801",
+   "valor_objetado": "$ 109.800",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 20 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 955551 VALOR $ 109.800\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 20 / 21 · CUPS: 873501\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nTA0801 RESPUESTA A GLOSA TA0801 $ 109.800 RE9901\nESE HUS NO ACEPTA GLOSA TA0801 POR CONCEPTO DE DIFERENCIA TARIFARIA EN ÍTEM LIQUIDADO BAJO ESQUEMA SOAT\nVIGENTE, EN RELACIÓN CON EL SERVICIO FLUOROSCOPIA COMO GUÍA PARA PROCEDIMIENTOS (CUPS 873501) FACTURADO\nEN LA FACTURA HUS0000549506 POR VALOR DE $330.300, CON UN VALOR OBJETADO DE $109.800 Y VALOR PACTADO SEGÚN\nEL CONTRATO S-13-1-03-1-04958 DE $76.200. LA AFIRMACIÓN DE LA AUDITORÍA DE QUE EL VALOR OBJETADO DE $109.800\nCORRESPONDE A UN DESCUENTO UNILATERAL NO SE AJUSTA A LA NORMATIVA VIGENTE. EN PRIMER LUGAR, CONFIGURA\nUN VICIO DE MODIFICACIÓN UNILATERAL DEL CONTRATO, VULNERANDO EL PRINCIPIO PACTA SUNT SERVANDA (ARTÍCULO\n1602 C.C.). EN SEGUNDO LUGAR, LA REDUCCIÓN DEL 5 % APLICADA POR LA ENTIDAD PAGADORA EL DEBER DE BUENA FE\nCONTRACTUAL ESTABLECIDO EN EL ARTÍCULO 871 CÓDIGO DE COMERCIO. EN TERCER LUGAR, EL MANUAL TARIFARIO SOAT,\nREGLADO POR EL DECRETO 2423 DE 1996, ESTABLECE QUE EL VALOR DEBERÁ APLICARSE SIN DESCUENTOS ADICIONALES.\nADEMÁS, SE CITA LA RESOLUCIÓN 2284/2023 DEL MINISTERIO DE SALUD Y EL DECRETO 2423 DE 1996, LOS CUALES\nCONFIRMAN QUE EL VALOR PACTADO DE $76.200 ES EL CORRESPONDIENTE A LA UVB VIGENTE MENOS EL 5 % CONTRATADO.\nSE ANEXA EL ARCHIVO FEV_900006037_HUS549506. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO\nFACTURADO.\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 21/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c21_TA0801_881202",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 21 · TA0801 · 881202 · $ 307.000",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 21,
+   "cups": "881202",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "TA0801",
+   "valor_objetado": "$ 307.000",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 21 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 898999 VALOR $ 307.000\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 21 / 21 · CUPS: 881202\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nTA0801 RESPUESTA A GLOSA TA0801 $ 307.000 RE9901\nESE HUS NO ACEPTA LA GLOSA TA0801 INTERPUESTA POR FAMISANAR POR VALOR DE $ 307.000, TODA VEZ QUE EL VALOR\nFACTURADO ($ 626.400) COINCIDE EXACTAMENTE CON LA TARIFA PACTADA EN EL S-13-1-03-1-04958 PARA EL CUPS 881202\n— ECOCARDIOGRAMA TRANSTORACICO — BAJO LA MODALIDAD UVB POR GRUPOS. LA IDENTIDAD ENTRE VALOR\nFACTURADO Y VALOR PACTADO CONVIERTE ESTA GLOSA EN IMPROCEDENTE: LA ENTIDAD PAGADORA NO PUEDE\nDESCONOCER UNILATERALMENTE EL VALOR QUE ELLA MISMA PACTÓ, POR APLICACIÓN DEL ARTÍCULO 871 DEL CÓDIGO DE\nCOMERCIO («LOS CONTRATOS DEBERÁN CELEBRARSE Y EJECUTARSE DE BUENA FE») Y DEL ARTÍCULO 1602 DEL CÓDIGO CIVIL\n(«TODO CONTRATO LEGALMENTE CELEBRADO ES UNA LEY PARA LOS CONTRATANTES»). EN CONSECUENCIA, SE SOLICITA\nRESPETUOSAMENTE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA Y EL RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO\n($ 626.400).\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nabout:blank 22/23\n21/9/26, 11:01 Respuesta consolidada · Factura HUS0000549506",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_549506_c22_TA5801_120B01",
+   "descripcion": "Papel real de la factura HUS0000549506, concepto 22 · TA5801 · 120B01 · $ 660.300",
+   "fuente": "beb6f5c9-Respuesta_consolidada___Factura_HUS0000549506.pdf",
+   "concepto": 22,
+   "cups": "120B01",
+   "factura": "HUS0000549506",
+   "eps": "FAMISANAR EPS",
+   "codigo_glosa": "TA5801",
+   "valor_objetado": "$ 660.300",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 22 / 22\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 299181 VALOR $ 660.300\nOBJETADO:\nFACTURA: HUS0000549506 RADICADO: —\nEPS / PAGADOR: FAMISANAR EPS\nCONCEPTO: 22 / 21 · CUPS: 120B01\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nTA5801 RESPUESTA A GLOSA TA5801 $ 660.300 RE9901\nESE HUS NO ACEPTA GLOSA TA5801 POR CONCEPTO DE TARIFA CONTRATADA CON EPS FAMISANAR PARA EL SERVICIO\nINTERNACIÓN EN UNIDAD DE CUIDADO BÁSICO NEONATAL (CUNA O INCUBADORA) CÓDIGO 120B01, OBJETADA EN $\n660.300, SEGÚN FACTURA HUS0000549506. EL SERVICIO FACTURADO Y CON CÓDIGO 120B01 SE RESPALDA EN EL\nDOCUMENTO FEV_900006037_HUS549506.PDF, EL CUAL YA OBSTA EN LOS SOPORTES DEL EXPEDIENTE INSTITUCIONAL. EN\nPRIMER LUGAR, LA ENTIDAD RECONOCE UN VALOR DE $ 660.300, PERO EL VALOR FACTURADO CORRESPONDE A TRES\nUNIDADES DE SALA ESPECIAL (CÓDIGO 120B01) POR $ 500.000 CADA UNA, TOTALIZANDO el valor objetado consignado en el\nexpediente COMO SE REFLEJA EN LA FACTURA ELECTRÓNICA DE VENTA. EN SEGUNDO LUGAR, EL DESCUENTO UNILATERAL\nDEL -5 % APLICADO POR LA ENTIDAD PAGADORA EL PRINCIPIO DE BUENA FE CONTRACTUAL Y EL CARÁCTER VINCULANTE\nDEL CONTRATO, POR LO QUE NO PUEDE SER IMPUESTO EN VÍA DE GLOSA. HUS. ESTO SE REAFIRMA CON EL ARTÍCULO 87 DEL\nDECRETO 2423 DE 1996 QUE DISPONE QUE POR LAS CIRCUNSTANCIAS DE ORDEN TECNOLÓGICO… SE RECONOCERÁ POR LA\nTARIFA QUE TENGA DEFINIDA LA INSTITUCIÓN, ASÍ COMO CON EL ARTÍCULO 1602 DEL CÓDIGO CIVIL Y EL ARTÍCULO 871 DEL\nCÓDIGO DE COMERCIO, QUE ESTABLECEN LA FORMA VINCULANTE DEL CONTRATO Y LA OBLIGACIÓN DE ACTUAR DE BUENA\nFE. POR LO EXPUESTO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA TA5801 Y EL RECONOCIMIENTO ÍNTEGRO DEL VALOR\nFACTURADO de el valor objetado consignado en el expediente\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nObservación: Documento generado automáticamente por el sistema. Verificar y firmar antes de radicar ante la EPS. Cualquier información a los\ncorreos institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co.\nDocumento generado por IA GLOSAS SINAC SC · Powered by SINAC SC SAS\nabout:blank 23/23",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador"
+   ]
+  },
+  {
+   "id": "real_468334_NA_SINCUPS",
+   "descripcion": "El papel del 21-09 con el numero de objecion inventado, causal N/A, valor 0.00 y entidad sin identificar. Es el caso que prueba que el motor debe NEGARSE a imprimirlo.",
+   "fuente": "7263b1bd-Dictamen_Glosa_N_A.pdf",
+   "concepto": null,
+   "cups": "",
+   "factura": "HUS468334",
+   "eps": "ENTIDAD PAGADORA SIN IDENTIFICAR",
+   "codigo_glosa": "N/A",
+   "valor_objetado": "$ 0.00",
+   "codigo_respuesta": "RE9901",
+   "texto": "EMPRESA SOCIAL DEL ESTADO\nFecha: 21/09/2026\nHOSPITAL UNIVERSITARIO DE SANTANDER E.S.E.\nPág. 1\nNIT 900.006.037-4 · Carrera 33 No. 28-126, Bucaramanga (Santander)\nElaboró: YESID PEREZ Confirmó: YESID PEREZ INICIAL Área: Cartera / Glosas\nFECHA DOCUMENTO: 21/09/2026 ESTADO: RESPUESTA RE9901\nNº OBJECIÓN: 169353 VALOR $ 0.00\nOBJETADO:\nFACTURA: HUS468334 RADICADO: —\nEPS / PAGADOR: ENTIDAD PAGADORA SIN IDENTIFICAR\nCÓDIGO VALOR CÓDIGO\nCONCEPTO RESPUESTA\nGLOSA OBJETADO RESP.\nN/A DEFENSA TÉCNICA: <PACIENTE>$ 0.00 RE9901\nESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE FACTURACIÓN SOBRE EL CÓDIGO DE FACTURACIÓN,\nINTERPUESTA POR LA ENTIDAD AUDITORA, RESPECTO DEL SERVICIO QUIRÚRGICO FACTURADO CON EL VALOR REFLEJADO EN\nLA FACTURA Y EL PROCEDIMIENTO FACTURADO CONFORME AL CUPS DE LA FACTURA. LA AFIRMACION DE LA AUDITORIA DE\nQUE SE GLOSA POR SUPUESTO MAYOR FACTURADO NO SE AJUSTA A LA REALIDAD DE LOS HECHOS, EN PRIMER LUGAR, EL\nPROCEDIMIENTO QUIRÚRGICO CUENTA CON SOPORTE DOCUMENTAL QUE CORROBORA SU EJECUCIÓN EN FECHAS Y\nCÓDIGOS COHERENTES; EN SEGUNDO LUGAR, LOS VALORES FACTURADOS SE ENCUENTRAN DENTRO DE LOS LÍMITES\nESTABLECIDOS POR LA TARIFA SOAT VIGENTE; EN TERCER LUGAR, NO EXISTE NINGÚN TOPE TARIFARIO NI RESTRICCIÓN LEGAL\nQUE IMPIDA EL MONTO RECLAMADO. EN VIRTUD DE LO ESTABLECIDO POR LAS REGLAS GENERALES DEL SISTEMA GENERAL\nDE SEGURIDAD SOCIAL EN SALUD, POR EL ARTÍCULO 5 DE LA RESOLUCIÓN 2284 DE 2023 Y POR EL ARTÍCULO 57 DE LA LEY\n1438 DE 2011, SE REAFIRMA LA LEGITIMIDAD DEL RECLAMO. “EL CONTRATO: LA ENTIDAD NO PODRÁ REABRIR LA PRESENTE\nGLOSA UNA VEZ EMITIDA LA RESPUESTA DEFINITIVA”. ESTA DISPOSICIÓN ES PREVENTIVA Y ANTI‑REBATIMIENTO. EN ESE\nORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA glosa aplicada Y EL RECONOCIMIENTO\nINTEGRAL.\nMENSAJE DE TIEMPO: Fechas no ingresadas\nÁREA DE CARTERA · GLOSAS Y DEVOLUCIONES REVISÓ / FIRMÓ\nESE HUS\nObservación: Documento generado automáticamente por el sistema. Verificar y firmar antes de radicar ante la EPS. Cualquier información a los\ncorreos institucionales: cartera@hus.gov.co · glosasydevoluciones@hus.gov.co.\nDocumento generado por IA GLOSAS SINAC SC · Powered by SINAC SC SAS\nabout:blank 1/1",
+   "defectos_conocidos": [
+    "sin_encabezados_del_navegador",
+    "nombra_la_causal",
+    "reclama_una_plata",
+    "identifica_a_la_entidad"
+   ]
+  }
+ ]
 }

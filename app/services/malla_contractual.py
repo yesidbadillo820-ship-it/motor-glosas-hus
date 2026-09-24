@@ -595,6 +595,76 @@ def vigente(pagador: str, dia: date) -> Contrato | None:
     return del_mismo[0]
 
 
+def _como_se_llama_el_vinculo(c: "Contrato") -> str:
+    """«EL CONTRATO 440-DIGSA/…» o, sin número, «EL VÍNCULO CONTRACTUAL».
+
+    16-09-2026. No todos los vínculos de la malla tienen número: el de PREVISORA
+    FOMAG es una carta de intención y la columna viene vacía. Sin esta función
+    el escrito salía diciendo «EL CONTRATO , SUSCRITO CON…», con el hueco a la
+    vista, que es de las cosas que la entidad usa para no tomarse en serio el
+    resto del documento.
+    """
+    return f"EL CONTRATO {c.numero}" if (c.numero or "").strip() else "EL VÍNCULO CONTRACTUAL"
+
+
+def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
+    """Qué decirle a la entidad sobre el contrato, sin negar lo que existe.
+
+    16-09-2026. En el cargue del 16-09 al Dispensario le salieron 22 renglones
+    diciendo que el contrato 440-DIGSA/DMBUG-2025 está vigente y 11 diciendo que
+    NO EXISTE CONTRATO. Al mismo pagador, en el mismo archivo. El que sea falso
+    tumba al otro.
+
+    El auditor explicó cómo funciona de verdad, y ninguna de las dos versiones lo
+    describe: «tenemos un contrato que ya se venció, pero a ese contrato, para
+    que el hospital no le cierre sus servicios, lo que le hacen es un incremento
+    de dinero, y cada vez que llega a cero el presupuesto vuelven y le hacen un
+    incremento de presupuesto. Por el momento no se ha hecho ningún otro».
+
+    O sea: el contrato EXISTE y opera hasta agotar el recurso; lo que se venció
+    es el plazo, y la adición que lo revive todavía no se ha suscrito. Negar el
+    contrato es falso —y además regala el argumento, porque el contrato es el
+    que fija las tarifas del hospital—.
+
+    Devuelve la frase que corresponde al caso, o cadena vacía si el pagador no
+    tiene ningún contrato en la malla (ahí sí es cierto que no hay contrato y el
+    texto de siempre aplica).
+    """
+    contratos = contratos_de(pagador)
+    if not contratos:
+        return ""
+    if fecha_hecho is not None:
+        vig = vigente(pagador, fecha_hecho)
+        if vig is not None:
+            return (
+                f"ENTRE LAS PARTES SE ENCUENTRA VIGENTE "
+                f"{_como_se_llama_el_vinculo(vig)} A LA FECHA DE PRESTACIÓN DEL "
+                f"SERVICIO, QUE FIJA LA TARIFA APLICABLE ({vig.tarifa_texto}). "
+            )
+    # El contrato existe pero el servicio quedó fuera del plazo: se dice así,
+    # que es lo cierto, y la tarifa se resuelve por el manual supletorio.
+    c = max(contratos, key=lambda x: x.hasta or date.min)
+    if fecha_hecho is None:
+        # Sin fecha del servicio no se sabe si el plazo lo cubría. Se dice lo
+        # único cierto —que el contrato existe y con quién— y no se afirma
+        # vigencia ni vencimiento: las dos serían a ciegas.
+        return (
+            f"ENTRE LAS PARTES EXISTE {_como_se_llama_el_vinculo(c)}, SUSCRITO "
+            f"CON {c.nombre_malla}, QUE FIJA LA TARIFA APLICABLE "
+            f"({c.tarifa_texto}). "
+        )
+    hasta = c.hasta.strftime("%d/%m/%Y") if c.hasta else "SIN FECHA DE CIERRE REGISTRADA"
+    agotar = " Y QUE OPERA HASTA AGOTAR EL RECURSO ASIGNADO" if c.hasta_agotar_recurso else ""
+    return (
+        f"ENTRE LAS PARTES EXISTE {_como_se_llama_el_vinculo(c)}, SUSCRITO CON "
+        f"{c.nombre_malla}{agotar}, CUYO PLAZO CORRIÓ HASTA EL {hasta}. NO SE "
+        f"NIEGA EL VÍNCULO CONTRACTUAL: LO QUE SE ADVIERTE ES QUE, A LA FECHA DE "
+        f"PRESTACIÓN DEL SERVICIO FACTURADO, NO OBRABA ADICIÓN VIGENTE QUE "
+        f"EXTENDIERA EL PLAZO, POR LO QUE NO EXISTE TARIFA PACTADA APLICABLE AL "
+        f"PERÍODO Y RIGE SUPLETORIAMENTE EL MANUAL TARIFARIO. "
+    )
+
+
 def estado_vigencia(hoy: date, dias_aviso: int = DIAS_AVISO_VENCIMIENTO) -> dict[str, Any]:
     """Qué está vencido, qué se acaba pronto y qué sigue vigente.
 

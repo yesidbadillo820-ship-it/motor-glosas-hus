@@ -1,5 +1,801 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (noche) — El código del auditor se sella al momento, no se adivina después por el nombre
+
+Minutos después del cambio anterior, Yesid reportó un caso real: el PDF de
+un oficio de devolución mostró **"EDGAR SILVA"** (el nombre real) en vez de
+un código. La causa no fue un defecto de la lógica de reconstrucción por
+nombre —esa ya funcionaba— sino que **"EDGAR SILVA" es el nombre de DOS
+cuentas a la vez** (`carterahus02` y `devoluciones1`), el mismo tipo de
+ambigüedad ya conocido del "EQUIPO ASEGURADORAS". El sistema, por diseño,
+se niega a adivinar cuál de las dos decidió, así que cae al nombre — que es
+justo lo que el PDF no debe mostrar.
+
+**El arreglo de fondo:** en vez de reconstruir el código DESPUÉS del hecho
+buscando por nombre (que nunca puede deshacer una ambigüedad real), ahora
+se guarda el código de quien decide **en el momento mismo del evento**
+—cuando sí se sabe con certeza qué cuenta está actuando, sin nada que
+adivinar—. Mismo patrón ya usado para el código de quien genera el oficio
+completo (`generado_por_codigo`), aplicado ahora también a cada evento de
+factura (`FacturaEventoRecord.auditor_codigo`).
+
+- **`app/models/db.py` + `app/main.py`:** columna nueva `auditor_codigo` en
+  `preaud_factura_eventos`, con su `ALTER TABLE` manual de siempre.
+  **Necesita reiniciar el motor.**
+- **`app/services/preauditoria_service.py`:** `_nuevo_evento()` y
+  `auditar_factura()` reciben el código de quien está decidiendo y lo
+  sellan en el evento.
+- **`app/api/routers/preauditoria.py`:** al radicar/devolver, se pasa
+  `codigo_de_usuario(current_user)`; al armar el PDF, se prefiere el código
+  ya sellado en el evento y solo se reconstruye por nombre para los eventos
+  de ANTES de este cambio (con el mismo riesgo de ambigüedad de siempre para
+  esos, ya documentado).
+
+**Además, en el camino:** al escribir el comentario de este cambio se
+descubrió que una prueba ya existente —`test_edgar_silva_aparece_una_sola_vez`,
+de un incidente real de agosto (la cuenta `devoluciones1` rebotaba correos;
+el área ya había decidido dejar solo `carterahus02` como la cuenta de
+Edgar)— se rompía por casualidad: el comentario nuevo escribía
+`"EDGAR SILVA"` entre comillas dobles, coincidiendo con la expresión que esa
+prueba usa para vigilar que ese nombre no se vuelva a sembrar dos veces.
+Se reescribió el comentario sin comillas para no chocar con esa prueba.
+
+**5 pruebas nuevas** (4 de la migración de la columna, con el mismo caso
+real reproducido con SQL crudo; 1 de punta a punta con dos cuentas
+compartiendo el nombre "EDGAR SILVA", confirmando que cada una queda con SU
+propio código y ninguna con el nombre real). Suite completa: **14.518
+passed, 37 skipped** (la única caída sigue siendo el chequeo de LibreOffice
+de este contenedor de nube, ajeno al código).
+
+## Sesión 23-sep-2026 (noche) — El PDF de devolución dice, por CADA factura, quién la auditó
+
+Pedido de Yesid: en el PDF del oficio de devolución, además del código de
+quien GENERA el documento (ya resuelto en un cambio anterior de hoy), cada
+factura debe decir quién la gestionó/auditó A ELLA — porque un mismo oficio
+puede juntar facturas que decidieron auditores distintos, y hasta ahora el
+único código impreso era el de quien hace clic en "Generar oficio" (que no
+siempre es quien las auditó una por una).
+
+**La fuente correcta ya existía, sin usarse:** cada `FacturaEventoRecord`
+(el historial inmutable de una factura) guarda su propio `auditor`, y al
+generar el oficio ese evento de la devolución queda sellado a
+`oficio_devolucion_id` — así que aunque la factura se vuelva a auditar
+después, el PDF de ESTE oficio sigue mostrando quién la auditó EN ESTA
+ronda. El PDF ya leía esos eventos sellados; solo le faltaba imprimir ese
+dato.
+
+**El arreglo:**
+
+- **`app/api/routers/preauditoria.py`:** al armar la fila de cada factura
+  para el PDF, se agrega `auditor_codigo` resuelto igual que el código de
+  quien genera (nombre → código interno vía `codigo_desde_nombre`; si el
+  nombre es compartido o no se encuentra, se cae al nombre tal cual —nunca
+  una celda vacía—).
+- **`app/services/oficio_devolucion_pdf.py`:** nueva columna **AUDITOR** en
+  la tabla de facturas. Los anchos de las demás columnas se ajustaron para
+  hacerle campo, cuidando que la columna MOTIVO (la sensible: una
+  observación larga puede volver una fila más alta que la hoja, ver el
+  hotfix del 16-09) quede con el mismo ancho exacto de antes.
+
+**13 pruebas nuevas**: 4 de servicio (la columna aparece, cada código queda
+pegado a SU factura y no a la del vecino, el respaldo por nombre no deja
+nada vacío) y 1 de API de punta a punta (dos auditores distintos deciden
+dos facturas, un tercero —coordinador— genera el oficio, y el PDF trae el
+código de cada uno pegado a SU factura, ninguno de los tres nombres reales
+aparece, y el código de quien generó el oficio no se cuela en ninguna
+factura ajena).
+
+## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar congelaba el navegador ("La página no responde")
+
+Tercer incidente real de la misma tanda, reportado por Yesid después de que
+otro auditor no pudo generar un oficio de devolución: la pantalla se quedaba
+en blanco con el aviso de Chrome **«La página no responde»**. Esta vez NO
+era el servidor —el hotfix anterior ya lo había dejado respondiendo en
+0,2s—: era el **navegador**, congelado armando en un solo golpe una tabla
+con la lista completa de "facturas que Facturación aún no ha enviado".
+
+**La causa:** la fuente RADICACIÓN tiene del orden de **190.000 filas**
+(dato que ya dejaba escrito un comentario del propio código, en la búsqueda
+de oficios). Como el módulo de Pre-auditoría es nuevo, casi ninguna tiene
+factura cruzada todavía, así que el listado de "pendientes" —que corre
+SOLO, sin que el auditor pida nada, apenas se abre la página— venía
+devolviendo decenas de miles de filas de un tirón, y el navegador se
+trababa construyendo esa tabla entera de una vez. Ni la consulta al
+servidor ni la suite de pruebas lo alcanzaban a ver: las pruebas de este
+hotfix se hicieron con 120 facturas, un número que ya alcanza a mostrar el
+problema (aunque no a congelar nada), porque una prueba con 190.000 filas de
+verdad sería lenta de correr cada vez.
+
+**El arreglo:** el mismo patrón que ya usa la tabla de Oficios desde hace
+meses —paginar de a 50—, aplicado ahora también a esta lista nueva:
+
+- **`app/api/routers/preauditoria.py`:** `GET
+  /preauditoria/fuentes/pendientes-facturacion` ahora recibe `page` y
+  `per_page` y solo devuelve esa página en `items`; `total`, `vencidas` y
+  `valor_vencido` siguen contando TODAS las pendientes, no solo la página
+  visible, para que el aviso no mienta sobre cuántas faltan.
+- **`static/preauditoria.html`:** la tarjeta de la pestaña Fuentes ahora
+  trae su paginador (los mismos botones ← Pág X/Y →  de la tabla de
+  Oficios) y pide de a 50 en vez de todo junto.
+
+No hace falta reiniciar el motor para nada de la base de datos esta vez —es
+código de la página, no una columna ni un índice nuevos—, pero sí toca
+bajar el código nuevo con `ACTUALIZAR_PAGINA.cmd` (o esperar el
+autodespliegue) y refrescar el navegador con Ctrl+F5 en cada PC.
+
+**8 pruebas nuevas** (5 en la API, comprobando que con muchas pendientes
+`items` viene recortado pero `total`/`vencidas` cuentan todo y que las
+páginas no se repiten filas; 3 en el frontend, comprobando que la tarjeta
+trae su paginador y que la función de verdad lo llama). Suite completa del
+repositorio en verde (14.509 pruebas; la única caída es un chequeo de que
+este contenedor de nube tenga LibreOffice completo, un tema del entorno de
+este chat, no del código).
+
+## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar dejaba el motor sin atender a nadie
+
+Incidente real, minutos después del hotfix anterior: la página cargó, pero
+quedó muy lenta y dejó lentos **todos los PC** donde estaba abierta a la
+vez. El registro del servidor mostró la causa exacta: `GET
+/preauditoria/fuentes/pendientes-facturacion` tardando **139s, 144s y 67s**
+por llamada — mientras esa consulta corre (síncrona, en un hilo del motor),
+ninguna otra pantalla de ningún otro PC puede avanzar.
+
+**Dos causas, las dos del PR de ayer (#799):**
+
+1. `preaud_fuente_radicacion.factura` —la columna por la que ahora se cruza
+   contra `preaud_facturas`— nunca tuvo índice. Sin él, el cruce es un
+   recorrido completo de la tabla en cada llamada.
+2. `festivos_colombia.dias_habiles_entre()` contaba **un día a la vez**
+   entre la fecha de la factura y hoy. Para una factura de meses o años
+   atrás son cientos o miles de vueltas; multiplicado por miles de facturas
+   sin cruzar en el peor de los casos, la cuenta se volvió el cuello de
+   botella real.
+
+**El arreglo:**
+
+- **`app/models/db.py` + `app/main.py`:** `index=True` en
+  `RadicacionCuentaRecord.factura` y el `CREATE INDEX IF NOT EXISTS`
+  correspondiente para la tabla que ya existía en producción (misma lección
+  del hotfix anterior, para un índice en vez de una columna). **Requiere
+  reiniciar el motor.**
+- **`app/services/festivos_colombia.py`:** `dias_habiles_entre()` reescrito
+  para contar con aritmética (semanas completas × 5, más el resto) y restar
+  solo los festivos de los años que el rango toca, en vez de recorrer cada
+  día. El costo pasa de «un paso por día» a «un paso por año» — una factura
+  de hace 3 años cuesta casi lo mismo que una de ayer. Usado también por el
+  plazo de radicar (22 días) y el plazo de envío de Facturación (12 días):
+  ambos quedan más rápidos sin cambiar ni un resultado.
+
+**Verificación de la velocidad:** con 5.000 facturas de prueba sin cruzar
+(fechas de hasta ~3 años atrás, el peor caso real), la consulta pasó de
+139s a **0,2s**.
+
+**9 pruebas nuevas**: 4 comparan el conteo nuevo contra el método viejo
+(día por día) en más de 1.900 combinaciones de fechas a lo largo de 10
+años —incluida la fecha exacta del caso real— para probar que el resultado
+es idéntico, y una blinda contra que alguien vuelva a meter un bucle día a
+día; 5 prueban que el índice se crea solo, es idempotente y no cambia lo
+que se puede consultar. Suites locales en verde (269 pruebas de las áreas
+tocadas + suite completa del repositorio).
+
+## Sesión 23-sep-2026 (noche) — Hotfix: el PDF de oficio de devolución revienta sin la migración de la columna nueva
+
+Incidente real minutos después de mergear el PR de ayer (código del auditor):
+descargar CUALQUIER PDF de oficio de devolución contestaba error 500.
+Confirmado con el registro del servidor (`data\servidor.log`, sin Docker en
+este PC): `sqlalchemy.exc.OperationalError: no such column:
+preaud_oficios_devolucion.generado_por_codigo`.
+
+**Causa:** `Base.metadata.create_all()` (lo que corre siempre al arrancar)
+crea tablas que faltan, pero **nunca agrega columnas nuevas a una tabla que
+ya existía** — `preaud_oficios_devolucion` ya existía desde antes. Este
+repositorio resuelve ese caso con un `ALTER TABLE` manual guardado por
+`_tiene_columna()` en `app/main.py` (ya hay ~20 ejemplos); a la columna
+`generado_por_codigo` del PR de ayer le faltó ese paso.
+
+- **`app/main.py`:** agregada la migración
+  `ALTER TABLE preaud_oficios_devolucion ADD COLUMN generado_por_codigo VARCHAR(80)`,
+  guardada igual que las demás (no revienta si ya existe, no revienta si la
+  tabla no existe). **Requiere reiniciar el motor** para tomar efecto — un
+  simple `git pull` no alcanza, la migración corre al arrancar.
+- **4 pruebas nuevas** que reproducen el error 500 real con SQL crudo (fila
+  insertada como quedaría con el código de antes de este cambio, sin la
+  columna) y confirman que con la migración deja de reventar, que correrla
+  dos veces no falla, y que un despliegue de cero no la necesita.
+
+**Por qué la suite completa (14.416 pruebas) no lo agarró:** el fixture
+`client` de los tests de API reemplaza a propósito el arranque real de
+producción —donde viven estas migraciones— por uno mínimo que solo llama
+`create_all()` (para no cargar con los reintentos y schedulers del arranque
+real en cada prueba). Ninguna prueba existente ejercitaba el camino real de
+agregar una columna a una tabla vieja; la nueva sí, de forma aislada. Sigue
+siendo un hueco de cobertura para el próximo cambio de este tipo — no hay
+arreglo estructural en este PR, solo se dejó anotado en la bitácora.
+
+## Sesión 23-sep-2026 (tarde) — La alerta de los 12 días hábiles de Facturación
+
+Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días
+hábiles desde que se genera la factura** para entregarla a Cartera/
+Pre-auditoría. Precisado con Yesid (`AskUserQuestion`) para no inventar la
+regla: el plazo se detiene **cuando llega el oficio que trae la factura**
+(el mismo `f_recibido` canónico que ya guarda el sistema, no el de la
+fuente de Radicación); y la quería ver tanto en un listado nuevo como en
+el Excel del consolidado.
+
+- **`app/services/plazo_envio_facturacion.py` (nuevo):** `dictamen_envio()`.
+  Dos mediciones distintas, no una sola relabeleada: si la factura **ya
+  llegó** (se conoce `f_recibido`), el reloj ya paró — cuenta los días
+  hábiles ENTRE la factura y esa llegada, congelado para siempre («A TIEMPO
+  (tardó N háb.)» / «TARDÍA (tardó N háb., M de más)»); si **todavía no ha
+  llegado**, cuenta desde la factura hasta HOY, igual que el plazo de
+  radicar («VENCIDA» / «VIGENTE (quedan N háb.)»).
+- **`preauditoria_service.facturas_pendientes_de_facturacion()`:** las
+  facturas de la fuente Radicación que aún no tienen fila en la factura
+  canónica (no han entrado a ningún oficio) — un LEFT JOIN, nunca una
+  consulta por factura. Endpoint nuevo `GET
+  /preauditoria/fuentes/pendientes-facturacion`.
+- **Pantalla (pestaña Fuentes):** tarjeta nueva «⏰ Facturas que Facturación
+  aún no ha enviado (12 días hábiles)», con el total, cuántas vencidas y su
+  valor, y la tabla ordenada de la más atrasada a la más reciente. Se
+  refresca al entrar a la pestaña y al subir un Excel de Radicación.
+- **Excel del consolidado:** dos columnas más (Z, AA) — *Días hábiles que
+  tardó Facturación* y *¿A tiempo el envío de Facturación? (12 háb.)*, roja
+  cuando se pasó. El filtro del encabezado ahora cubre `A4:AA`.
+
+**20 pruebas nuevas**: el plazo en sí (9, incluida que el conteo no sigue
+creciendo tras la llegada), la consulta de pendientes por API (5), las dos
+columnas del Excel (2) y la tarjeta de la pantalla (4, una de ellas corre
+el JavaScript de verdad con Node para comprobar el resaltado en rojo).
+Suites locales en verde.
+
+## Sesión 23-sep-2026 — El PDF que se entrega a Facturación ya no lleva el nombre del auditor
+
+Pedido de Yesid: en el PDF del oficio de devolución (el que se entrega a
+Facturación), el pie decía «Elaborado por: ELIAS CARVAJAL» — debe salir el
+código interno del auditor (`glosashus09`, `glosashus11`, `glosashus02`…), no
+su nombre. En el resto del sistema (listado de oficios, consolidado, quién
+auditó cada factura) el nombre real sigue exactamente igual.
+
+- **`app/services/codigo_auditor.py` (nuevo):** `codigo_de_usuario()` toma el
+  prefijo del correo corporativo (`glosashus15@sinacsc.com` → `glosashus15`),
+  que ya es el identificador único de cada persona — no se inventó nada.
+  `codigo_desde_nombre()` lo reconstruye buscando por nombre para los oficios
+  de antes de este cambio; si el nombre le pertenece a varios usuarios a la
+  vez (el EQUIPO ASEGURADORAS comparte nombre entre 4 correos), devuelve
+  `None` en vez de adivinar — nunca el código de otra persona.
+- **`OficioDevolucionRecord.generado_por_codigo` (columna nueva):** se guarda
+  al crear el oficio, junto al nombre (que no se toca). El PDF usa el código
+  guardado; si es un oficio viejo sin código, lo reconstruye por nombre; si
+  ni eso resuelve, cae al nombre tal cual — nunca una celda vacía.
+- Cambio aislado al endpoint del PDF (`generar_pdf_oficio_devolucion` ya era
+  agnóstico al contenido del parámetro `generado_por`): no se tocó ninguna
+  otra pantalla.
+
+**12 pruebas nuevas**: el código en sí (prefijo del correo, respaldo al
+nombre, nombre compartido → `None`) y el PDF completo por API (código nuevo,
+respaldo por nombre de un oficio viejo, nombre compartido sin adivinar, y que
+el listado de oficios sigue mostrando el nombre real). Suites locales en
+verde.
+
+## Sesión 22-sep-2026 (noche) — El export del consolidado no se muere por la memoria de egresos
+
+Caso real minutos después del deploy: «Exportar Excel» → error 500. Causa:
+el arranque del motor tolera una base bloqueada (reintenta y **arranca
+igual**, main.py) — arrancó sin crear `preaud_egresos_rips` y el export nuevo
+murió con «no such table» por una columna agregada.
+
+- **`egreso_rips_service`:** `_memoria_de()` lee la memoria **por lotes de
+  500** (SQLite viejos limitan el `IN` a ~999 variables) y, si la tabla no
+  existe, **la crea ahí mismo** (`checkfirst=True`) y sigue con memoria
+  vacía; si ni eso se puede, devuelve `None` y todas las celdas salen con
+  `NOTA_SIN_MEMORIA` — sin lecturas ni escrituras que fallarían igual. La
+  lectura viva de cada factura y el `commit` final quedan guardados con
+  try/except: un tropiezo anota su nota y sigue.
+- **`preauditoria_excel._reunir` y `preview_envio`:** cinturón propio — si
+  `egresos_de` revienta por lo que sea, el Excel y la vista previa salen
+  igual, con la nota en la celda y el detalle en el log.
+- **Router del export:** mismo patrón del PDF del 16-09 — el 500 ahora dice
+  el motivo técnico («Motivo técnico: X. Mándele esta pantalla al chat»),
+  que el frontend ya muestra (`motivoDescarga` usa `detail`).
+
+**7 pruebas nuevas** (4 de servicio: tabla ausente ×2, lotes de 1.200
+facturas, el tropiezo por factura; 3 de API: export 200 con tabla ausente y
+autocurada, preview 200, error 500 que habla).
+
+## Sesión 22-sep-2026 (tarde) — El consolidado avisa el plazo de radicar, los meses del egreso y el envío repetido
+
+Pedido de Yesid sobre el Excel del consolidado de Pre-auditoría, con las dos
+reglas confirmadas por él: los **22 días hábiles se cuentan desde la fecha de
+la factura** (CxC.Fecha) y los **meses se cuentan desde el egreso real del
+RIPS** (solo el entero de meses).
+
+- **`app/services/plazo_radicacion.py` (nuevo):** `dictamen_plazo()` con el
+  calendario colombiano de festivos (`festivos_colombia`). Textos:
+  `VENCIDA` / `VIGENTE (quedan N háb.)` / `ya radicada` / `sin fecha de
+  factura`. Los 22 días son **regla operativa del área (22-09-2026)**, no una
+  cita normativa — queda documentado porque este repo ya tuvo una cita legal
+  inventada con ese mismo número.
+- **`app/services/egreso_rips_service.py` (nuevo) + tabla
+  `preaud_egresos_rips`:** memoria de egresos del RIPS. Memoria primero;
+  lo que falte se lee del servidor con presupuesto de 45 s por export (el
+  túnel corta las respuestas largas) y queda «pendiente de leer»; las fallas
+  se recuerdan y se reintentan a los 7 días; sin ruta configurada la celda
+  dice «ruta del servidor sin configurar». La revisión de atención
+  (`preauditoria_atencion_service.revisar`) **también escribe la memoria**:
+  auditar llena el Excel.
+- **`preauditoria_excel.py`:** 4 columnas nuevas **al final** de la hoja
+  FACTURAS (V–Y; las 21 de siempre no se mueven, las fórmulas de las otras
+  hojas siguen apuntando igual): días hábiles desde la factura, ¿vencida para
+  radicar? (rojo si VENCIDA), meses desde el egreso (o la nota de por qué no),
+  y el envío ya venía en otro oficio (ámbar, con el radicado). El mapa
+  envío→oficios se arma con una sola consulta, nunca una por factura.
+- **`preview_envio` + pantalla:** el botón «Ver antes» valida el envío ANTES
+  de ingresarlo — alerta con las facturas que ya pasaron los 22 días hábiles,
+  los meses de las que ya se conocen y (como ya hacía) el otro oficio donde
+  venía el envío.
+
+**29 pruebas nuevas:** `tests/test_services/test_plazo_radicacion.py` (10),
+`tests/test_services/test_egreso_rips_service.py` (9), 2 del guardado desde
+la revisión de atención y 9 de columnas del Excel + validación del preview en
+`tests/test_api/test_preauditoria.py`.
+## Sesión 22-sep-2026 (noche) — El archivo se arma desde los servicios del DGH
+
+**El cambio de fondo, y el que hizo que cuadraran los servicios y no sólo la
+plata.** Se venía partiendo de la glosa del ADRES y buscándole un servicio
+donde colgarla. Es al revés: DGH lleva la cuenta por cobrar servicio por
+servicio, y la objeción se le pone a cada servicio que él ya tiene glosado,
+por el valor que ese servicio vale.
+
+Lo enseñó la `HUS0000462678`: DGH tiene **88 renglones por $16.024.268** —lo
+que el ADRES reporta, con $97 de diferencia— mientras el detalle del ADRES
+traía **111 glosas por $18.933.217**. No sobra plata: sobran causales. El
+hemocultivo `19514` viene glosado seis veces en el ADRES y DGH lo tiene tres.
+
+`armar_desde_el_dgh()` recorre los renglones del export y a cada uno le busca
+su glosa —por código traducido al tarifario, por nombre y valor, o sólo por
+valor—, usando cada glosa una sola vez. El renglón que ninguna glosa nombra no
+se objeta. Y si con eso no se llega a lo que el ADRES reporta, un segundo paso
+sigue objetando servicios de mayor a menor con las glosas que sobraron, todo
+marcado en `REVISAR`.
+
+Sobre el lote completo:
+
+| | antes | después |
+|---|---|---|
+| Servicios que no están en el DGH de su factura | 0 | **0** |
+| Renglones que pasan el valor de su servicio | 0 | **0** |
+| Servicios cuya suma pasa su valor | 0 | **0** |
+| Con código que DGH ya rechazó | 0 | **0** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+| Renglones | 1.383 partidos | **1.243**, uno por servicio |
+
+La `HUS0000462678` queda con sus **88 renglones exactos por $16.024.171**, los
+mismos que muestra la pantalla de glosas de DGH.
+
+Queda pendiente llenar `IDRIPS`: es el `Id RIPS` de esa pantalla y el export de
+servicios facturados no lo trae. Con él, el emparejamiento deja de depender de
+nombres. `--desde-la-base` arma como antes, para comparar.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **117 pruebas**
+(10 nuevas).
+
+
+## Sesión 22-sep-2026 (tarde) — Ningún servicio carga más plata de la que vale
+
+**El tercer filtro de DGH**, y el que tumbó el cargue con 49 mensajes:
+
+    El VALOR OBJECION no puede ser mayor al valor del servicio (72.000,00).
+    El TOTAL de conceptos objetados al servicio 35102 es mayor que el valor
+    del servicio.
+
+Dos reglas: ningún renglón objeta más de lo que vale su servicio, y la suma de
+los que caen sobre el mismo servicio tampoco. El `Vr_SERVICIO` del export es el
+cupo bueno —los importes que DGH reclamó coinciden con él uno a uno—. El bot
+colgaba la glosa del servicio que mejor encajaba **por nombre**, sin mirar la
+plata: en la `HUS0000462372` había $409.500 sobre un servicio de $72.000.
+
+`repartir_por_capacidad()` reparte por cupo: primero las glosas que nombran su
+servicio, después las demás de mayor a menor al servicio que mejor encaje —y
+entre los que caben, al que menos cupo le sobre, que baja las partidas de 326 a
+86—, y lo que no cabe en ninguno suelto se reparte entre varios sin tocar la
+plata ni la causal. `valores_que_no_caben_en_el_servicio()` lo comprueba sobre
+el archivo terminado.
+
+**El homologador tapa los huecos del manual.** El `053114` del bloqueo
+simpático no está en el `MANUAL_SOAT_UVB` y el *Homologador Gold Standard 2026*
+lo da como `1503`; sin él la `HUS0000462534` se quedaba sin cupo para
+$3.488.200. Con `--homologador` se usa de respaldo —2.586 códigos que el manual
+no traía— y **el manual sigue mandando donde los dos hablan**.
+
+Sobre el lote:
+
+| | antes | después |
+|---|---|---|
+| Renglones que pasan el valor de su servicio | 34 | **0** |
+| Servicios cuya suma pasa su valor | 29 | **0** |
+| Renglones con código que DGH ya rechazó | 0 | **0** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+
+El archivo pasa de 1.107 a **1.383 renglones**: son los mismos pesos, partidos
+como DGH los pide, uno por servicio.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **107 pruebas**
+(10 nuevas).
+
+
+## Sesión 22-sep-2026 — En la celda va el SOAT, y DGH tiene la última palabra
+
+**Dos errores míos, los dos del mismo cargue.**
+
+**1. Se escribía el código del hospital.** El paso que cambia el servicio
+cuando la cuenta no lo tiene ponía **el código del export del DGH tal cual**,
+sin pasarlo por el `MANUAL_SOAT_UVB`. El manual estaba cargado y la traducción
+existía. La prueba, en el propio archivo de errores: `10A004` rechazado y
+`38134` —su traducción— aceptado en 9 facturas; `221401` rechazado cuando
+debía ir `18108`. Ahora `_mejor_renglon()` devuelve el código ya traducido y
+**en la celda va siempre el del tarifario**.
+
+**2. La regla de la sesión anterior estaba mal.** Del primer archivo de errores
+se concluyó que «un código del export del DGH de esa factura pasa». El segundo
+lo desmiente: rechazó **65 códigos que estaban en ese export**. El export no es
+la lista de lo que la cuenta por cobrar tiene.
+
+Lo único que lo sabe es lo que DGH ya dictaminó. `leer_veredicto_dgh()` lee los
+archivos de errores (`--errores`, varios a la vez) y saca, por factura, lo que
+aceptó y lo que rechazó: **287 códigos aceptados y 124 rechazados** en los
+1.607 renglones de los dos archivos, y el veredicto es del código, no del
+renglón — ni uno solo aceptado en una factura y rechazado en otra. Ese
+veredicto manda sobre el export en `_codigos_de_la_cuenta()`, y los cuatro
+escalones y el cambio **nunca vuelven a escribir un código tumbado**.
+
+Sobre el lote del 21-09, que ya se había entregado:
+
+| | antes | después |
+|---|---|---|
+| Renglones con código que DGH ya rechazó | 77 | **0** |
+| Códigos del hospital sin traducir | 102 | **0** |
+| Renglones con código que DGH ya aceptó | — | **1.035 de 1.107** |
+| Facturas que cuadran | 37/37 | **37/37** ($261.806.946) |
+
+**El manual manda sobre el homologador.** Donde discrepan —`814505` es `18235`
+para el `MANUAL_SOAT_UVB` y `13725` para el *Homologador Gold Standard 2026*—,
+vale el manual: de los 124 rechazados, su traducción acierta 30 veces y la del
+homologador ninguna. Lo confirmó el área.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **97 pruebas**
+(10 nuevas).
+
+
+## Sesión 21-sep-2026 (noche) — DGH sólo acepta servicios que la cuenta tenga
+
+**El archivo de errores del cargue del 18-09 lo dejó medido.** De 927
+renglones subidos, DGH rechazó **146**, todos con el mismo mensaje:
+
+    Consecutivo (7), fila (45), cuenta por cobrar (HUS0000462027),
+    servicio (39006): la cuenta por cobrar no tiene asociado el servicio.
+
+Cruzando los 927 contra el export del DGH, sin una sola excepción en contra:
+
+| Lo que llevaba el renglón | Aceptados | Rechazados |
+|---|---|---|
+| Un código del export del DGH de esa factura | **408** | 0 |
+| Su traducción con el `MANUAL_SOAT_UVB` | **368** | 0 |
+| Cualquier otra cosa | 5 | **146** |
+
+Veníamos dando por hecho que el código SOAT que la glosa nombra siempre
+servía. Sirve sólo cuando coincide con lo que la cuenta por cobrar tiene.
+Los 88 más repetidos de los rechazados son la familia quirúrgica —honorarios
+de cirujano (28), de anestesiólogo (21), de ayudantía (20) y derechos de sala
+(19)—: el hospital no los registra como servicio aparte en la cuenta del
+ADRES.
+
+`cambiar_los_que_la_cuenta_no_tiene()` corre después de los cuatro escalones y
+cambia el código que la cuenta no tiene por el renglón de esa misma factura
+que mejor encaja, marcándolo en `REVISAR` con el que la glosa nombraba. La
+plata y la causal no se tocan. `codigos_que_la_cuenta_no_tiene()` lo comprueba
+sobre el archivo terminado y devuelve error si queda alguno.
+
+De paso se sacó el escogedor de renglón a `_mejor_renglon()`, que ahora
+comparten el cuarto escalón y el cambio.
+
+**Sobre el lote del 21-09 ya entregado: llevaba 151 renglones que DGH habría
+rechazado igual.** Con el arreglo son **0**, y sigue cuadrando en
+$261.806.946 con 0 celdas vacías.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **87 pruebas**
+(10 nuevas).
+
+
+## Sesión 21-sep-2026 (tarde) — Las 547 sin código, y que todo cuadre
+
+Dos cosas pidió el área, y las dos quedaron: **ninguna celda de servicio vacía**
+y **cada factura sumando lo que el ADRES reporta glosado**.
+
+**Las 547.** El tarifario SOAT no codifica dispositivos, insumos ni material de
+osteosíntesis, así que el ADRES los manda sin código: 547 de las 1.650 glosas
+del lote. DGH no acepta `SLNSERPRO` en blanco. Ahora el bot baja cuatro
+escalones hasta llenarla, y ninguno inventa nada —el código siempre sale de esa
+misma factura—:
+
+1. el código SOAT que la propia glosa nombra;
+2. el renglón que el cruce encontró en el export del DGH de esa factura,
+   traducido al SOAT cuando `MANUAL_SOAT_UVB` lo traduce (`--manual-soat`);
+3. el único código SOAT que nombran las otras glosas de su factura;
+4. **nuevo** — `completar_de_la_factura()`: el renglón de esa factura que mejor
+   encaja, por palabras compartidas (2 puntos) y valor exacto (1 punto); si
+   nada puntea, el de más peso. Dos glosas no se amontonan en un renglón
+   mientras quede otro libre.
+
+El escalón 4 es el que cerró el archivo: 531 celdas las llenó el escalón 2 y
+las **16** que quedaban, el 4. Ahí caen el dispositivo que cada uno llama
+distinto —«CAUCHO SUCCION 3M X 6.4 MM. REF LM-86-300» del ADRES contra «TUBO
+SILICONADO PARA SUCCION SIN CANULA DE YANKAUER» del hospital, los dos de
+**$37.800**— y las causales que van por la reclamación entera. Todo lo que
+llena el escalón 4 sale marcado en `REVISAR`.
+
+**El cuadre.** El detalle del ADRES cuenta la misma plata más de una vez:
+sumaba **$445.185.555** contra los **$261.806.946** que el propio ADRES reporta.
+Con `--valor-glosado` el bot deja cada factura en su cifra exacta, quitando de
+menos invasivo a más —las causales de la reclamación entera, un grupo de causal
+completo (combinaciones de hasta cuatro códigos), el subconjunto más ajustado
+por encima de la meta y, de último recurso, ajustar el renglón mayor—. Lo
+quitado y lo ajustado va al archivo de cruce con su motivo. Como `CROTIPOBJ` es
+de la factura entera, se vuelve a decidir con los renglones que quedaron.
+
+Resultado del lote del 21-09: **1.107 objeciones · 37 facturas ·
+$261.806.946**, **37 de 37 facturas cuadran**, **0 celdas vacías** y ningún
+código que no salga de su propia factura.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **77 pruebas**
+(19 nuevas: el manual del SOAT, los escalones 2 y 4, y el cuadre).
+
+
+## Sesión 21-sep-2026 — El ADRES cambió la forma de la observación
+
+El bot no podía leer el paquete nuevo. El ADRES manda el servicio metido en el
+texto de la observación, y cambió el orden:
+
+    forma A (31073)   …-Procedimientos-39145-Consulta de urgencias. . POR VALOR $100
+    forma B (21-09)   SE GLOSA--Terapia física, sesión-Procedimientos-29112
+
+En la forma B el código va de último y no hay valor al final, así que la
+expresión de la forma A no calza con ninguna de las 1.650 glosas del lote.
+
+`servicio_de_la_observacion()` ahora prueba las dos. La forma B se ancla en el
+**tipo de elemento** —vocabulario cerrado: `Procedimientos`, `Medicamentos`,
+`Dispositivos Médicos`, `Material de Osteosíntesis`, `Insumo`, `No incluido
+manual tarifario`, `Reclamacion`— y no en contar guiones: los códigos de
+medicamento son registros INVIMA con guión adentro (`1982214-2`, `39007-02`) y
+contarlos de atrás para adelante los partiría en dos.
+
+Sobre el lote real: **1.103 de 1.650 glosas** salen con código (893 del
+tarifario SOAT y 202 registros INVIMA). Las otras 547 son dispositivos médicos,
+insumos y material de osteosíntesis, que el tarifario SOAT **no codifica**: el
+ADRES las manda sin código y el bot rescata el nombre.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **58 pruebas**.
+
+
+## Sesión 17-sep-2026 (noche) — En el ADRES, `SLNSERPRO` lleva el código SOAT
+
+**El bot ponía el código equivocado.** `organizar_objeciones_adres_base.py`
+llenaba `SLNSERPRO` con el CUPS del hospital que encontraba en el export del
+DGH —`890793` para la consulta de urgencias, `873313` para la radiografía de
+pierna—, y hasta lo tenía escrito como regla: «el código SOAT del texto NO se
+escribe en SLNSERPRO, sería inventar un código». Era al revés.
+
+Para las cuentas del ADRES, DGH tiene los servicios registrados por el
+**tarifario SOAT**. Con el CUPS rechaza todas las filas:
+
+    cuenta por cobrar (HUS0000405315), servicio (890793):
+    la cuenta por cobrar no tiene asociado el servicio.
+
+Así se cayó el cargue del **02-09-2026**, las 41 filas, una por una. Lo corrigió
+el área el 17-09 con el archivo de errores y el `MANUAL_SOAT_UVB` en la mano.
+
+Ahora `SLNSERPRO` lleva **el código SOAT que la glosa nombra**, que el bot ya
+sacaba del texto de la observación para cruzar. El cruce contra el export del
+DGH se mantiene, pero sólo para mostrarle al auditor a qué renglón facturado
+apunta cada glosa y para los avisos: ya no decide la celda.
+
+**`completar_codigos_soat()`** reemplaza a `completar_servicios()` y
+`repartir_repetidos()`, que se habían armado sobre la premisa equivocada. Sólo
+les falta código a las glosas que no nombran servicio (las causales de la
+reclamación entera): se completan con el código SOAT que nombran las otras
+glosas de esa misma factura, y sólo si es uno solo.
+
+**`codigos_que_no_nombra_la_glosa()`** reemplaza al contrato «el código existe
+en el export del DGH», que para el ADRES no aplica. La regla de no inventar se
+comprueba igual sobre el archivo terminado: todo `SLNSERPRO` escrito tiene que
+ser un código SOAT que salga de la propia BASE.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **49 pruebas**. Se
+reescribieron 15 que afirmaban el comportamiento equivocado.
+
+
+## Sesión 17-sep-2026 — Objeciones del ADRES desde la BASE ya codificada
+
+**`tools/organizar_objeciones_adres_base.py`** (nuevo). Hermano de
+`organizar_objeciones_adres.py` para la otra forma en que llega el trabajo del
+ADRES: la `BASE_PARA_GLOSAS_CODIFICADA` de cuatro columnas —FACTURA, CODIGO,
+VALOR GLOSA, OBSERVACION— con el código del Manual Único ya puesto, en vez del
+Excel «ADRES DANIEL» crudo. Entrega el par que pide el área,
+`OBJECIONES_ADRES_<DDMMAAAA>.xlsx` + `CRUCE_ADRES_<DDMMAAAA>.xlsx`, sobre el
+motor de puntaje común (`tools/_cruce_dgh.py`) y con `verificar_reglas()`
+corriendo sobre el archivo terminado.
+
+El servicio no viene en una columna: va metido en el texto de la observación
+(`-Procedimientos-39145-Consulta de urgencias. . POR VALOR $100`). El bot lo
+rescata de ahí para cruzar, y **nunca escribe ese código en `SLNSERPRO`**: es
+del tarifario del SOAT, no de DGH.
+
+**Una glosa que no nombra servicio no cruza, aunque el valor calce.** Las
+causales de la reclamación completa vienen sin código ni nombre
+(`-Reclamacion--`). Sin nombre, lo único que queda para cruzar es el valor — y
+en el lote del 17-09 la factura `HUS0000464331` tenía un solo servicio por el
+mismo monto de la glosa, así que el cruce por valor le puso ese código a una
+glosa que habla del formulario de reclamación: la factura quedaba objetada dos
+veces sobre el mismo renglón.
+
+**`avisos_de_repetido()`.** Avisa cuando dos objeciones de una factura quedan
+sobre el mismo `SLNSERPRO`. Puede ser legítimo, pero también es como se ve un
+cruce que erró, y `avisos_de_valor()` no lo alcanza a ver: las glosas de cien
+pesos nunca se pasan de lo facturado. Con esto salió `HUS0000413717`, donde dos
+glosas cayeron sobre la radiografía de hombro teniendo la factura dos
+radiografías.
+
+**`avisos_de_saldo()`.** Con `--saldos`, avisa las facturas donde el ADRES
+objeta más de lo que la factura tiene de saldo. Ninguno de los tres avisos toca
+el archivo: la regla del 100% de los renglones manda.
+
+**El último corte manda al leer la observación.** La expresión que rescata el
+servicio tomaba el PRIMER corte posible, así que en
+`4308- corto-Procedimientos-21102-…` el código salía como
+`Procedimientos-21102`. En este lote no se notó por casualidad —el texto de la
+causal era más largo que el tope del grupo— y en el siguiente habría salido
+mal. Lo encontró una prueba, no el archivo entregado.
+
+**Ninguna celda de servicio sale vacía.** DGH rechaza el archivo con
+`SLNSERPRO` en blanco, así que lo que el cruce no resuelve se completa con un
+servicio de ESA factura —nunca inventado— y queda marcado en `REVISAR`. Elige
+el que la glosa nombra: el ADRES no pone el nombre de un servicio sino la lista
+de partes del cuerpo del tarifario SOAT («Brazo, pierna, rodilla, fémur,
+hombro, omóplato»), y esa lista es justamente lo que desempata entre las
+radiografías de la factura. Con `--dejar-vacias` se entrega tal como salió del
+cruce.
+
+**`repartir_repetidos()`.** El cruce mira cada renglón por separado, así que dos
+glosas iguales de una factura caen las dos en el mismo servicio aunque la
+factura tenga con qué repartirlas. En `HUS0000413717` había dos glosas de cien
+pesos y dos radiografías —húmero y hombro—: el ADRES dice «brazo» y el DGH
+«húmero», así que el cruce no los relaciona. Se reparten a un renglón de la
+misma familia que esté libre. Es aritmética, no anatomía.
+
+`tests/test_tools/test_organizar_objeciones_adres_base.py`: **52 pruebas**.
+
+
+## Sesión 16-sep-2026 (noche) — El folio de la factura del ADRES 31078
+
+**El paquete 31078 quedó armado entero: 76 facturas, 152 folios**, todos en la
+carpeta de entrega (`5.FACTURAS - XML\XML`), con las 76 facturas originales
+guardadas aparte antes de que el folio las pisara. 1.169 páginas en los EPICRIS
+y 810 en los FACTURA.
+
+De esas 76, **28 no tenían carpeta de soportes** y estuvieron a punto de
+quedarse por fuera. Sí tenían todo lo demás en el paquete —factura, detallado
+ajustado, respuesta a glosa y 17 con nota crédito—, así que bastó crearles la
+carpeta vacía y correr el mismo bot.
+
+
+**Los 96 folios del paquete.** CAROLINA (25 facturas: 759 páginas de folio
+clínico + 320 del folio de la factura) y OSCAR (23: 316 + 233). El folio de la
+factura sale en el orden del área —factura · detallado sin lo aceptado ·
+representación gráfica · nota crédito—; como la representación gráfica ya viene
+dentro del PDF del XML, el bot parte ese PDF y mete el detallado en la mitad en
+vez de pegar una segunda.
+
+**`indice_facturas()` ya no entrega un folio como si fuera la factura.** El
+folio se llama igual que la factura del XML (`<NIT>_<FACTURA>_FACTURA.pdf`), y
+el área entrega el paquete dejando los folios en esa misma carpeta, encima de
+la original. En la corrida siguiente el bot se llevaría el folio: quedaría un
+folio DENTRO de otro, con la carátula vieja en la mitad. `copiar_facturas()`
+ahora mira la firma que el bot le deja adentro a lo que escribe
+(`es_folio_nuestro()`), y si el PDF es suyo no lo copia, no arma el folio de esa
+factura y avisa con el estado `ES UN FOLIO, NO LA FACTURA ORIGINAL` y la ruta
+que hay que corregir. La factura que ya esté en la carpeta del gestor sigue
+mandando sobre la del XML, así que volver a correr el bot sobre lo ya armado
+—cuando lleguen las notas crédito que faltan— no cambia nada.
+
+`tests/test_tools/test_unir_soportes_adres.py`: de 236 a **239 pruebas**.
+
+
+## Sesión 16-sep-2026 (tarde) — Los folios de soportes del ADRES 31078
+
+Tres defectos salieron armando los folios de CAROLINA, los tres con prueba.
+
+**El paréntesis que cerraba el bloque (7 bots).** `UNIR_SOPORTES_ADRES.cmd` moría
+al arrancar con «No se esperaba ... en este momento»: el `)` de
+`echo Instalando pypdf (solo la primera vez)...` **cierra el bloque del `if`** en
+CMD, y los tres puntos quedan de comando suelto. Como CMD lee el bloque entero de
+una vez, el bot moría aunque el `if` no se cumpliera. Mismo renglón en
+`OBJECIONES_ADRES`, `RESPUESTA TRAMITES DGH ADRES`, `DETALLADOS SIN ACEPTADO Y
+PDF`, `BUSCAR_FACTURA`, `VIGILANTE_NOCTURNO` y `CONSOLIDAR COOSALUD`. Se escribe
+`^(` y `^)`. Guarda: `echos_que_rompen_el_bloque()` en
+`tests/test_icfes/test_bots_windows.py`, sobre los 62 `.cmd` y `.bat` del repo.
+
+**`hoja_de_la_macro()` compartido.** `respuestas_adres_por_factura.py` tenía el
+mismo `wb.worksheets[0]` que ya se le había corregido al descontador: con el
+export nuevo contestaba «La macro no trae ninguna factura» y generaba cero
+documentos. El ayudante se movió a `ajustar_detallado_glosas.py` —de donde los
+dos bots ya importan `_abrir_libro` y `normalizar_factura`— con la columna de la
+factura como parámetro. Con el export del 16-09: 81 PDF y 81 Word, $27.353.361.
+
+**`copiar_respuestas()` y `--respuestas`.** La respuesta a glosa era el único de
+los tres documentos del folio que había que copiar a mano a las 76 carpetas; la
+factura ya la traía `--carpeta-facturas` y el detallado `--detallados`. Hermana
+de las otras dos, con los mismos candados. Hizo falta `_sumar_al_clinico()`,
+porque el `_sumar_al_folio()` que había solo servía para el folio de la factura.
+
+Pruebas: `test_unir_soportes_adres.py` de 207 a 225;
+`test_respuestas_adres_por_factura.py` de 26 a 27; `test_bots_windows.py` de 12 a
+15.
+
+**Resultado en el 31078:** 25 folios clínicos de CAROLINA, 759 páginas.
+
+## Sesión 16-sep-2026 — Detallados del ADRES 31078 sin lo aceptado, y en PDF
+
+Encargo del auditor sobre el paquete **31078**: quitarle al detallado de cada
+factura la plata que el hospital ya aceptó y dejar un PDF por factura. Se usó
+`tools/descontar_aceptado_detallado.py` (que ya existía, del 31068) y salieron
+seis defectos, todos reproducidos con facturas reales y con prueba.
+
+**`hoja_de_la_macro()`.** El bot leía `wb.worksheets[0]`. El Excel que hoy
+exporta el motor trae primero CÓMO LEER, RESUMEN, POR QUÉ NOS GLOSAN, POR ÁREA Y
+CENTRO, POR GESTOR y FACTURAS, y el detalle queda en `Hoja1`. Resultado: cero
+facturas leídas y el mensaje «la macro no trae ningún VALOR ACEPTADO». Ahora se
+busca la primera hoja cuya columna C traiga facturas `HUS…`.
+
+**`_procedimiento_informativo()` + `filas_que_cuentan()`.** Segundo modelo del
+subtotal: el procedimiento se imprime como dato y lo que cobra es el desglose.
+Se prueban los dos modelos y gana el que reproduce **exacto** el subtotal del
+archivo; si ninguno lo reproduce se conserva la salida conservadora de siempre
+(solo renglones numerados) con el aviso REVISAR A MANO. Caso: **HUS411830**,
+$105.400.
+
+**`padre_que_suma()`.** Lo aceptado en un renglón de desglose ahora también le
+baja al procedimiento que lo contiene, que es el que va al subtotal. Solo cuando
+el modelo reproduce el subtotal. Caso: **HUS455655**, $12.900. *Cambia una
+conducta documentada:* antes el subtotal no se movía —la prueba
+`test_cuando_el_desglose_no_suma_el_subtotal_solo_baja_lo_del_padre` lo
+afirmaba—, lo que dejaba el detallado cobrando plata ya aceptada. La prueba se
+reescribió como `test_lo_aceptado_en_el_desglose_tambien_le_baja_al_procedimiento`.
+
+**`ya_venia_descontado()`.** No volver a descontar lo que el gestor ya descontó a
+mano. Se reconoce por el unitario —(tarifa − unitario) × cantidad == aceptado— y
+se exige que cantidad × unitario dé el valor del renglón. Mirar solo el total
+daba falso positivo en la **HUS413200** (una ampolla de dos reclamadas) y en la
+**HUS408311** (unitario impreso que no corresponde). Casos reales: HUS407676,
+HUS409911, HUS410035.
+
+**`bajar_item()`.** Si lo aceptado son unidades enteras y queda al menos una,
+baja la **cantidad** y deja la tarifa quieta. Antes repartía el descuento en el
+unitario e imprimía tarifas inexistentes (**HUS407819**: `19 x $10.094,74` en vez
+de `14 x $13.700`), que invitan a una glosa nueva por tarifa.
+
+**`emparejar_por_parecido()`.** Última ronda de cruce por parecido ≥ 0,92, única
+de los dos lados. `HUMIFICADOR` (ADRES) contra `HUMIDIFICADOR` (hospital):
+$13.200 de la HUS407819 que no se descontaban de ninguna parte.
+
+**`tools/DETALLADOS SIN ACEPTADO Y PDF.cmd`** (nuevo, CRLF): encadena el
+descuento y `excel_a_pdf.py`. Sesión normal, sin elevación.
+
+**Resultado del 31078:** 76 facturas, de $343.646.447 a $316.867.471
+(−$26.778.976). Los $27.353.361 que acepta la macro quedan explicados: $26.778.976
+descontados, $499.595 de cinco facturas sin detallado en el paquete y $74.790 que
+ya venían descontados.
+
+Pruebas: `tests/test_tools/test_descontar_aceptado_detallado.py` pasa de 40 a 56.
+
 ## Sesión 15-sep-2026 — Glosas ADRES: tope del aceptado y servicio repetido
 
 Dos defectos reportados por el auditor, los dos reproducidos con facturas

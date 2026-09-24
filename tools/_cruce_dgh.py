@@ -583,6 +583,7 @@ def _puntuar(
     # otro de 7, y la objeción es de $428.400 = 7 × 61.200).
     if (
         valor
+        and ctx.get("total_senala_uno")
         and _mismo_valor(ctx.get("total_por_codigo", {}).get(linea.codigo, 0), valor)
         and (propio > 0 or not ctx.get("hay_nombre"))
     ):
@@ -729,6 +730,22 @@ def resolver_servicio(
     # El valor identifica de verdad cuando UN solo servicio de la factura vale
     # eso Y además tiene algo que ver con el nombre que mandó la entidad.
     unico_por_valor = len({x.codigo for x in con_ese_valor}) == 1
+    # 15-09-2026 — Y EL TOTAL TAMBIÉN TIENE QUE SEÑALAR A UNO SOLO.
+    #
+    # La señal «cuadra con el total facturado del servicio» nació para el caso
+    # de MUTUAL: dos servicios al mismo valor unitario, uno de 5 unidades y
+    # otro de 7, y la objeción de $428.400 = 7 × $61.200. Ahí los totales son
+    # DISTINTOS y el dato identifica.
+    #
+    # Cuando los totales son IGUALES no identifica a nadie, pero le sumaba a
+    # los dos y empujaba a ambos por encima del mínimo: el cruce terminaba
+    # escogiendo el primero de la lista. Eso choca de frente con la regla 6 del
+    # área —«si varios empatan y el nombre no desempata, no se adivina: celda
+    # vacía»—, y escribir un código adivinado es peor que dejar la celda en
+    # blanco, porque se sube al DGH.
+    codigos_con_ese_total = len(
+        {cod for cod, total in total_por_codigo.items() if valor and _mismo_valor(total, valor)}
+    )
     valor_plausible = unico_por_valor and (
         not formas or any(propio_por_linea.get(id(x), 0.0) > 0 for x in con_ese_valor)
     )
@@ -739,6 +756,7 @@ def resolver_servicio(
         "total_por_codigo": dict(total_por_codigo),
         "hay_nombre": bool(formas),
         "valor_senala_otro": valor_plausible,
+        "total_senala_uno": codigos_con_ese_total == 1,
     }
     # Si varias líneas comparten el valor, el nombre desempata.
     if ctx["codigos_con_ese_valor"] > 1 and formas:

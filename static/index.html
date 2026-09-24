@@ -2690,6 +2690,18 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <label class="pa-lbl-tiny">EPS / Entidad Pagadora <span style="color:#ef4444">*</span></label>
               <select id="eps-sel" required></select>
             </div>
+            <!-- 15-09-2026 · ESTE CAMPO ESTABA ESCONDIDO Y ES EL QUE MÁS PESA.
+                 Vivía en el acordeón «Facturación (opcional)», cerrado por
+                 defecto. Sin él, el motor NO mira el servidor de radicación
+                 —822.164 archivos indexados— y el dictamen sale afirmando que
+                 los soportes están sin haber abierto ninguno. De opcional no
+                 tiene nada: es lo que convierte una afirmación en una prueba. -->
+            <div class="field pa-field-tight">
+              <label class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
+              <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value)"/>
+              <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
+              <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
+            </div>
             <div class="pa-row-2">
               <div class="field pa-field-tight">
                 <label class="pa-lbl-tiny">Etapa</label>
@@ -2724,12 +2736,6 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <span class="pa-acc-hint">opcional</span>
             </summary>
             <div class="pa-acc-body">
-              <div class="field pa-field-tight">
-                <label class="pa-lbl-tiny">N° Factura</label>
-                <input type="text" id="f-factura" placeholder="FV-2024-00001" oninput="buscarConceptosFactura(this.value)"/>
-                <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
-                <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
-              </div>
               <div class="pa-row-2">
                 <div class="field pa-field-tight"><label class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
                 <div class="field pa-field-tight"><label class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0"/></div>
@@ -3976,9 +3982,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="maos-fila">
             <input id="maos-q" placeholder="Código FMO o descripción: tornillo cortical 3.5"
                    onkeydown="if(event.key==='Enter') maosBuscar()">
+            <input id="maos-fecha" type="date" title="Fecha del servicio o de la factura"
+                   style="flex:0 0 auto;min-width:150px" onchange="maosBuscar()">
             <button class="btn btn-primary btn-sm" onclick="maosBuscar()">Buscar</button>
           </div>
-          <small class="maos-nota">Anexo 09 de la Resolución 194 de 2025 · 1.216 códigos con su precio.</small>
+          <small class="maos-nota" id="maos-nota">Anexo 09 de la resolución vigente. La fecha decide cuál: la Resolución 100 de 2026 derogó a la 194 de 2025 el 6 de marzo.</small>
           <div id="maos-resultado"></div>
         </div>
         <div class="malla-cards" id="malla-cards"></div>
@@ -11618,6 +11626,11 @@ function cargarConceptoDeFactura(keyOrId){
     g = conceptos.find(function(x){ return x.id === keyOrId; });
   }
   if(!g) return;
+  // 17-09-2026 — QUIÉN ES ESTE RENGLÓN. Viaja al servidor para que el
+  // anti-duplicado no lo confunda con otro de la misma factura que comparta
+  // código de glosa y CUPS. Se fija acá —el único sitio que lo sabe— y se
+  // limpia en nuevaGlosa(), para que una glosa suelta no herede el último.
+  window._conceptoEnCurso = (g.concepto_id != null ? g.concepto_id : null);
   // Guardar el modo y el valor parcial del concepto actual para que
   // analizar() los envie al backend
   var modoKey = (typeof keyOrId === 'string') ? keyOrId : null;
@@ -11662,14 +11675,63 @@ function cargarConceptoDeFactura(keyOrId){
     editor.value = textoFinal;
   }
   // Auto-seleccionar la EPS si la conocemos
-  if(g.eps){
-    var sel = document.getElementById('eps-sel');
-    if(sel){
-      for(var i=0;i<sel.options.length;i++){
-        if(sel.options[i].value === g.eps){ sel.selectedIndex = i; break; }
+  seleccionarEntidadEnDesplegable(g.eps, g.tercero_nombre);
+}
+
+// ─── LA ENTIDAD DEL CONCEPTO, PUESTA EN EL DESPLEGABLE ──────────────
+// 17-09-2026. Cuatro facturas del Dispensario analizadas y los catorce
+// dictámenes salieron con «NO SE IDENTIFICÓ LA ENTIDAD PAGADORA» y «SIN
+// CONTRATO PACTADO»: el desplegable se quedó en «OTRA / SIN DEFINIR» aunque
+// la propia caja de conceptos, dos centímetros más arriba, decía «Entidad:
+// DISPENSARIO MEDICO BUCARAMANGA».
+//
+// Por qué: esto comparaba con `===` contra el valor de la opción. La glosa
+// trae el PLAN («DIRECCION DE SANIDAD EJERCITO - DISPENSARIO MEDICO
+// BUCARAMANGA») y el desplegable trae el nombre con el que está FIRMADO el
+// contrato («DISPENSARIO MEDICO») —así lo resuelve a propósito
+// `eps_seleccionables`, ver contratos.py—. Dos nombres de la misma entidad
+// que no son la misma cadena: el `===` nunca acertó.
+//
+// Regla 6 del repo, la de los cruces: si varias opciones empatan y el nombre
+// no desempata, NO SE ADIVINA. Acá se elige sólo cuando queda una sola
+// candidata, y jamás se pisa lo que el auditor ya escogió.
+function seleccionarEntidadEnDesplegable(planEps, nombreCorto){
+  var sel = document.getElementById('eps-sel');
+  if(!sel || !sel.options || !sel.options.length) return '';
+  var GENERICA = 'OTRA / SIN DEFINIR';
+  // Lo que el auditor ya eligió manda: no se toca.
+  if(sel.value && sel.value !== GENERICA) return sel.value;
+  var norm = function(s){ return String(s||'').toUpperCase().replace(/\s+/g,' ').trim(); };
+  var nombres = [norm(planEps), norm(nombreCorto)].filter(function(n){ return n && n !== GENERICA; });
+  if(!nombres.length) return '';
+  var poner = function(valor){
+    for(var i=0;i<sel.options.length;i++){
+      if(sel.options[i].value === valor){ sel.selectedIndex = i; return valor; }
+    }
+    return '';
+  };
+  // 1) El nombre tal cual, que es el caso normal.
+  for(var n=0;n<nombres.length;n++){
+    for(var i=0;i<sel.options.length;i++){
+      if(norm(sel.options[i].value) === nombres[n]){ return poner(sel.options[i].value); }
+    }
+  }
+  // 2) La misma entidad escrita de otra manera: una contiene a la otra.
+  //    Sólo si queda UNA candidata. El límite de 5 letras evita que una
+  //    sigla corta se enganche dentro de cualquier razón social.
+  var candidatas = [];
+  for(var i=0;i<sel.options.length;i++){
+    var op = norm(sel.options[i].value);
+    if(!op || op === GENERICA || op.length < 5) continue;
+    for(var n=0;n<nombres.length;n++){
+      if(op.indexOf(nombres[n]) >= 0 || nombres[n].indexOf(op) >= 0){
+        if(candidatas.indexOf(sel.options[i].value) < 0) candidatas.push(sel.options[i].value);
+        break;
       }
     }
   }
+  if(candidatas.length === 1) return poner(candidatas[0]);
+  return '';
 }
 
 function responderTodosLosConceptos(){
@@ -11691,6 +11753,12 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
   // así que capturamos el HTML resultante tras cada iteración y al final los
   // renderizamos todos juntos con separador y acordeón por concepto).
   var resultadosHtml = [];
+  // 15-09-2026 — prueba de identidad de cada tarjeta. Sin esto, el lote
+  // guardaba lo que hubiera en pantalla; si un concepto fallaba, guardaba el
+  // dictamen del anterior con el rótulo del actual. Así salieron tres
+  // conceptos ajenos en la factura HUS0000549506 ($708.600 en juego).
+  var _idPrevio = null;
+  var _htmlPrevio = '';
   var area = document.getElementById('result-area');
   // Limpiar cualquier "Dictamen ya generado" o tarjeta previa que
   // haya quedado de una llamada anterior a responderGlosa(). Si no
@@ -11712,12 +11780,24 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
     await new Promise(function(r){ setTimeout(r, 300); });
     toast('Analizando '+n+'/'+total, 'Código ' + (g.codigo_glosa||'?'), 'info');
     try{
-      await analizar();
+      var _pintoAlgo = await analizar();
       // Capturar el HTML que analizar() dejó en result-area + snapshot
       // completo de lastResult (necesario para el PDF consolidado que usa
       // la misma plantilla que imprimirDictamen: dictamen, codigo, paciente).
       var htmlGenerado = area ? area.innerHTML : '';
-      if(htmlGenerado && htmlGenerado.length > 100){
+      var _idAhora = (lastResult && lastResult.glosa_id) || null;
+      // Tres pruebas, y las tres tienen que pasar para guardar la tarjeta:
+      //   1. analizar() confirma que pintó un dictamen (antes no lo decía);
+      //   2. lo que hay en pantalla cambió respecto de la vuelta anterior;
+      //   3. el consecutivo no se repite (un GL-XXXX repetido es el mismo
+      //      dictamen pintado dos veces, no dos dictámenes).
+      // Si alguna falla, el concepto se cuenta como FALLIDO y no se guarda:
+      // preferimos que el auditor vea 19 de 22 a que radique un escrito que
+      // contesta la glosa de otro renglón.
+      var _esDeEsteConcepto = (_pintoAlgo === true)
+        && htmlGenerado !== _htmlPrevio
+        && (!_idAhora || _idAhora !== _idPrevio);
+      if(_esDeEsteConcepto && htmlGenerado && htmlGenerado.length > 100){
         resultadosHtml.push({
           n: n,
           codigo: (g.codigo_glosa || '—'),
@@ -11735,8 +11815,15 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
             glosa_id: lastResult.glosa_id || null,
           } : null,
         });
+        procesados++;
+        _idPrevio = _idAhora;
+        _htmlPrevio = htmlGenerado;
+      } else {
+        fallidos++;
+        console.error('Concepto ' + n + ': el motor no devolvió un dictamen '
+          + 'propio de este renglón; se descarta para no radicar el del '
+          + 'concepto anterior.');
       }
-      procesados++;
     }catch(e){
       fallidos++;
       console.error('Error procesando concepto ' + n + ':', e);
@@ -11827,7 +11914,10 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
 
   // Resumen final (toast)
   if(fallidos > 0){
-    toast('Lote completado con errores', procesados + ' procesados, ' + fallidos + ' fallidos', 'warning');
+    toast('Faltan ' + fallidos + ' de ' + total + ' conceptos',
+      'Se generaron ' + procesados + '. Los otros ' + fallidos + ' NO quedaron: '
+      + 'analícelos de nuevo uno por uno. No se guardaron a medias para que '
+      + 'ningún renglón salga contestando la glosa de otro.', 'warning');
   } else {
     toast('✓ Lote completado', total + ' conceptos procesados exitosamente', 'success');
   }
@@ -16802,7 +16892,7 @@ function paGuiaPasos(){
       opcional:true },
     { id:'factura',  tipo:'factura',
       pregunta:'¿Cuál es el número de factura?',
-      ayuda:'El radicado es opcional — si lo tiene, mejor.' },
+      ayuda:'Es el dato que enciende los soportes: con él el motor abre el servidor de radicación y el dictamen puede nombrar los documentos que de verdad están. El radicado es opcional — si lo tiene, mejor.' },
     { id:'valor',    campo:'f-valacp',  tipo:'valor',
       pregunta:'¿Se aceptó algún valor de esta glosa?',
       ayuda:'Si no se aceptó nada, déjelo en 0.',
@@ -16833,7 +16923,7 @@ function paGuiaAvisos(d){
     avisos.push({t:'revisar', txt:'El concepto quedó muy corto. ¿Eso fue todo lo que mandó la EPS?'});
   }
   if(!d.factura){
-    avisos.push({t:'falta', txt:'Sin número de factura no se pueden cruzar los soportes ni el contrato de esa atención.'});
+    avisos.push({t:'falta', txt:'Sin número de factura el motor no puede mirar el servidor de radicación: el dictamen no va a poder nombrar ni un soporte, y a la EPS le basta pedir el folio para ratificar.'});
   }
   return avisos;
 }
@@ -17516,6 +17606,13 @@ async function analizar(modoOverride){
   if(btnAud) btnAud.disabled=true;
   // Re-habilitador unificado — usar al volver de cada rama early-return
   function _rehab(){ btn.disabled=false; if(btnAud) btnAud.disabled=false; }
+  // 15-09-2026 — contaminación entre conceptos. Cuando el análisis fallaba,
+  // esta función avisaba por toast y hacía `return` a secas: quien la llamaba
+  // no tenía forma de saber que no hubo dictamen. El lote lo daba por bueno y
+  // fotografiaba lo que quedó en pantalla, que era el dictamen del concepto
+  // ANTERIOR. Ahora devuelve true SÓLO si llegó a pintar; todas las demás
+  // salidas devuelven undefined, que no es true.
+  var _pintoDictamen = false;
   showLoading();
 
   var fd=new FormData();
@@ -17523,6 +17620,12 @@ async function analizar(modoOverride){
   var _traceId = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
     : ('t-' + Date.now() + '-' + Math.floor(Math.random()*1e6));
   fd.append('trace_id', _traceId);
+  // 17-09-2026 — QUIÉN ES ESTE RENGLÓN. Sin esto, el anti-duplicado del
+  // servidor junta en una sola fila los renglones que comparten factura,
+  // código de glosa y CUPS — y en una factura eso pasa de verdad: la
+  // HUS0000549506 trae CUATRO bolsas de dextrosa 1982214-2 de $5.100, en
+  // servicios distintos. Se colapsaron en una y el lote entregó 17 de 22.
+  if(window._conceptoEnCurso != null) fd.append('concepto_id', String(window._conceptoEnCurso));
   var _narr = (typeof iniciarNarracion === 'function') ? iniciarNarracion(_traceId) : null;
   fd.append('eps',eps);
   fd.append('etapa',document.getElementById('etapa-v').value);
@@ -17604,6 +17707,7 @@ async function analizar(modoOverride){
     if(typeof _paCancelarSimulador === 'function') _paCancelarSimulador();
     if(typeof paHidePipeline === 'function') paHidePipeline();
     renderResult(d);
+    _pintoDictamen = true;
     toast('Análisis completado','Defensa jurídica generada','success');
     // Limpiar draft tras submit exitoso
     if(typeof _draftClear === 'function'){ _draftClear(); _draftClear('nueva'); }
@@ -17614,6 +17718,7 @@ async function analizar(modoOverride){
   if(_narr) try{ _narr.cerrar(); }catch(e){}  // Capa de Vida: cerrar narración
   hideLoading();
   _rehab();
+  return _pintoDictamen;
 }
 
 // Los caminos en los que el dictamen NO lo escribió la IA: texto fijo del
@@ -17674,11 +17779,41 @@ function renderAccionIA(d){
     if(aceptar > 0) detalle += '<div><b style="color:#d97706">A aceptar:</b> ' + fmt(aceptar) + '</div>';
     detalle += '</div>';
   }
+  // 17-09-2026 — UN BOTON QUE REGALA PLATA SOBRE UNA CUENTA QUE NO CUADRA.
+  //
+  // Factura HUS0000549506, concepto 20 (fluoroscopia 873501). El cruce contra
+  // el contrato salio asi: facturado $330.300, pactado $76.200, objetado por
+  // la entidad $109.800. La diferencia facturado-pactado ($254.100) EXCEDE lo
+  // que la entidad objeto, y por eso el propio cruce concluyo «Revisar
+  // manualmente: revisar si hay mas CUPS involucrados o si la tarifa cargada
+  // es la correcta», devolviendo aceptar = 0.
+  //
+  // Y al lado, la IA recomendaba ACEPTAR 100% con un boton de un solo clic
+  // por $109.800. Dos recomendadores que se contradicen, y el que tiene los
+  // numeros del contrato en la mano es el que dice «no se». El de la corazonada
+  // es el que trae el boton.
+  //
+  // Cuando el cruce contra el contrato dice REVISAR, la recomendacion de la IA
+  // se muestra —es informacion— pero SIN boton: esa plata se decide mirando el
+  // contrato, no de un clic.
+  var cruceDudoso = false;
+  try{
+    var recCruce = d.evidencia_tarifa && d.evidencia_tarifa.recomendacion;
+    cruceDudoso = !!(recCruce && String(recCruce.accion||'').toUpperCase() === 'REVISAR');
+  }catch(e){ cruceDudoso = false; }
   var btnAplicar = '';
-  if(aceptar > 0){
+  if(aceptar > 0 && !cruceDudoso){
     btnAplicar = '<button onclick="aplicarRecomendacionIA(' + aceptar + ',\'' + accion + '\')" ' +
       'class="btn btn-primary" style="margin-top:.8rem;background:' + meta.border + '">' +
       'Aplicar recomendación (' + fmt(aceptar) + ')</button>';
+  } else if(aceptar > 0 && cruceDudoso){
+    btnAplicar = '<div style="margin-top:.8rem;padding:.6rem .8rem;border-radius:8px;'
+      + 'background:#fff7ed;border:1px solid #fb923c;font-size:.85rem;color:#7c2d12">'
+      + '<b>Sin botón a propósito.</b> El cruce contra el contrato no cuadra '
+      + '—la diferencia con lo pactado no coincide con lo que la entidad objetó—, '
+      + 'así que esta cifra no se aplica de un clic. Mire el recuadro del contrato '
+      + 'de arriba y confirme la tarifa antes de aceptar ' + fmt(aceptar) + '.'
+      + '</div>';
   }
   return (
     '<div class="card-premium" style="margin-top:1rem;padding:1rem 1.3rem;background:' + meta.bg +
@@ -18798,6 +18933,22 @@ function renderEvidenciaTarifa(ev){
       + '</div>';
   }).join('');
 
+  // EL SUPUESTO, DICHO EN LA MISMA CAJA (17-09-2026, HUS0000548808).
+  // Cuando la glosa no trae el facturado, el motor lo supone igual a lo
+  // objetado. Salía pintado con la misma firmeza que un dato leído de la
+  // factura, y de ese número cuelga el «facturó menos de lo pactado, la glosa
+  // es injustificada» que el auditor lee abajo. Ahora se ve cuál de los dos es.
+  var asumidoHtml = '';
+  if(c.facturado_asumido && c.facturado){
+    asumidoHtml = '<div style="margin-top:.5rem;padding:.5rem .75rem;border-radius:8px;background:#fffbeb;'
+      + 'border-left:3px solid #d97706;font-size:.82rem;color:#92400e">'
+      + '<b>El facturado no se leyó de la factura.</b> La glosa no lo trae, y el motor lo supuso igual '
+      + 'a lo objetado (' + fmtCOP(c.facturado) + ') porque lo corriente es que la entidad objete el '
+      + 'renglón completo. Compruébelo en la factura antes de radicar: la conclusión de abajo se '
+      + 'apoya en esa cifra.'
+      + '</div>';
+  }
+
   // La diferencia: solo cuando se pudo calcular de verdad.
   var difHtml = '';
   if(c.diferencia !== null && c.diferencia !== undefined){
@@ -18844,6 +18995,7 @@ function renderEvidenciaTarifa(ev){
     + '<div style="font-size:.8rem;color:#065f46">El renglón del contrato que cargó el hospital, contra lo facturado.</div>'
     + '</div></div>'
     + '<div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.7rem">' + cifrasHtml + '</div>'
+    + asumidoHtml
     + difHtml
     + homolog
     + '<details style="margin-top:.7rem;border-top:1px dashed #a7f3d0;padding-top:.6rem">'
@@ -18918,7 +19070,10 @@ function renderMedallasDictamen(d, scoreColor){
 }
 
 function renderResult(d){
-  var isOk=!d.mensaje_tiempo.includes('EXTEMPOR');
+  // 15-09-2026: si el backend no manda `mensaje_tiempo`, esta línea reventaba
+  // y el dictamen NO se pintaba — pero el error se lo tragaba el catch de
+  // analizar(), así que en pantalla quedaba el dictamen del concepto anterior.
+  var isOk=!String((d && d.mensaje_tiempo) || '').includes('EXTEMPOR');
   var scoreColor=d.score>=85?'#15803d':d.score>=65?'#b45309':'#b91c1c';
   // Fijar la glosa actual para que los botones Refinar/Gold operen sobre ella
   CURRENT_GLOSA_ID = d.glosa_id || null;
@@ -19261,7 +19416,60 @@ async function aplicarRefinarLote(glosaId, indice){
 // consolidado conserva el encabezado institucional (Elaboró/Confirmó,
 // Nº OBJECIÓN, VALOR OBJETADO, FACTURA, RADICADO, EPS/PAGADOR) y no
 // incluye los botones de UI ni duplicados.
-function imprimirLoteConsolidado(){
+// ─── FASE 1 (21-09-2026): EL CONSOLIDADO LO ARMA EL SERVIDOR ───────────
+//
+// Lo armaba esta función, en el navegador, y por eso salía con tres defectos
+// que se vieron al regenerar la factura HUS0000549506:
+//
+//   1. PERDÍA CONCEPTOS EN SILENCIO. Salió con 21 de 22, y el que faltó era el
+//      más caro: SO0101, $4.638.000, el 75 % de la plata de la factura. La
+//      portada declaraba «Valor total objetado: $1.531.368» como si esa fuera
+//      la factura entera, y la pantalla decía «✓ Lote completado» con visto
+//      bueno. Lo que no se contesta se ratifica.
+//   2. Imprimía «about:blank» en las 23 páginas.
+//   3. Perdía la relación de soportes, el fundamento normativo y el CUPS —lo
+//      mismo que perdía el botón individual—.
+//
+// Ahora lo pide al servidor. Cada concepto sale del MISMO generador del botón
+// individual, así que hereda sus arreglos, y la portada dice cuántos conceptos
+// tiene la factura, cuántos trae el documento y —nombrados, con su valor— los
+// que NO. Los faltantes los busca el servidor en la base: no se adivinan acá.
+async function imprimirLoteConsolidado(){
+  var lote = window._lote_resultados || [];
+  if(!lote.length){ toast('Sin lote','No hay dictámenes consolidados','warning'); return; }
+
+  var ids = lote.map(function(r){ return (r.snap && r.snap.glosa_id) || r.glosa_id; })
+                .filter(function(x){ return !!x; });
+  if(!ids.length){
+    toast('No se puede armar el consolidado',
+      'Los conceptos todavía no tienen número interno, así que el servidor no '
+      + 'puede armar el documento. Analice la factura y vuelva a intentarlo.',
+      'error');
+    return;
+  }
+  try{
+    var r = await fetch('/glosas/lote/consolidado.pdf?ids=' + ids.join(','), {headers: authH()});
+    if(!r.ok){
+      var d = {}; try{ d = await r.json(); }catch(_){}
+      toast('Error', d.detail || 'No se pudo armar el consolidado ('+r.status+')', 'error');
+      return;
+    }
+    var blob = await r.blob();
+    var cd = r.headers.get('content-disposition') || '';
+    var m = cd.match(/filename="?([^";]+)"?/);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (m && m[1]) || 'respuesta-consolidada.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+    toast('Consolidado listo',
+      'Revise la PORTADA: dice cuántos conceptos tiene la factura y cuáles '
+      + 'quedaron sin responder.', 'success');
+  }catch(e){ toast('Error', 'Conexión: ' + e.message, 'error'); }
+}
+
+// ── Lo de abajo queda sin uso hasta terminar de limpiar la Fase 1 ──
+function _imprimirLoteConsolidadoNavegadorViejo(){
   var lote = window._lote_resultados || [];
   if(!lote.length){ toast('Sin lote','No hay dictámenes consolidados','warning'); return; }
 
@@ -19375,7 +19583,9 @@ function imprimirLoteConsolidado(){
       tmpDiv.querySelectorAll('button, [class*="refinar-"], .btn-row, [id^="lote-"]').forEach(function(el){ el.remove(); });
       argumento = tmpDiv.innerText.replace(/\s+/g, ' ').trim();
     }
-    var tramite = Math.floor(100000 + Math.random()*900000);
+    // 21-09-2026 — el mismo número inventado que en el dictamen individual.
+    // Va el consecutivo real de cada concepto; si no lo hay, una raya.
+    var consecutivoHus = (s.glosa_id || rr.glosa_id) ? ('GL-' + (s.glosa_id || rr.glosa_id)) : '—';
     conceptos += '<div class="concepto-page wrap">'
       + '<div class="hdr">'
       +   '<div class="hdr-logo"><img src="/static/logo.png" alt="HUS"/></div>'
@@ -19392,7 +19602,7 @@ function imprimirLoteConsolidado(){
       + '<table class="info-tbl"><tbody>'
       +   '<tr><td class="k">FECHA DOCUMENTO:</td><td>' + esc(fechaCorta) + '</td>'
       +   '<td class="k2">ESTADO:</td><td>' + esc(tipoRes || 'RESPUESTA') + '</td></tr>'
-      +   '<tr><td class="k">Nº OBJECIÓN:</td><td>' + tramite + '</td>'
+      +   '<tr><td class="k">CONSECUTIVO HUS:</td><td>' + esc(consecutivoHus) + '</td>'
       +   '<td class="k2">VALOR OBJETADO:</td><td><b>' + esc(valorObj) + '</b></td></tr>'
       +   '<tr><td class="k">FACTURA:</td><td>' + esc(factura) + '</td>'
       +   '<td class="k2">RADICADO:</td><td>' + esc(radicado) + '</td></tr>'
@@ -19542,6 +19752,8 @@ async function guardarComoPlantillaGoldInline(){
 }
 
 function nuevaGlosa(){
+  // Una glosa nueva no hereda el renglón de la anterior.
+  window._conceptoEnCurso = null;
   document.getElementById('f-glosa').value='';
   document.getElementById('f-valacp').value='0';
   document.getElementById('f-factura').value='';
@@ -20780,9 +20992,30 @@ function _extraerArgumentoLimpio(dictamenHtml){
   return txt.replace(/\s+/g, ' ').trim();
 }
 
+// ─── LO QUE UN PAPEL RADICABLE NO PUEDE NO TENER (21-09-2026) ──────────
+//
+// Yesid imprimió un dictamen y salió así: «CÓDIGO GLOSA: N/A», «VALOR
+// OBJETADO: $ 0.00» dos veces, «EPS / PAGADOR: ENTIDAD PAGADORA SIN
+// IDENTIFICAR», y hasta el nombre del archivo decía «Dictamen Glosa N/A».
+// Un documento que reclama cero pesos por una causal que no nombra, a una
+// entidad que no identifica, no es un escrito: es una plantilla impresa.
+// La entidad lo desestima sin entrar a leerlo.
+//
+// El motor sabía que le faltaban esos datos —los pintó como «N/A» y «$0.00»
+// en la pantalla— y aun así imprimió. Ahora no: se niega y dice qué falta.
+function loQueLeFaltaParaRadicar(res, eps, factura){
+  var falta = [];
+  var cod = String((res && res.codigo_glosa) || '').trim().toUpperCase();
+  if(!cod || cod === 'N/A' || cod === 'NA' || cod === '—') falta.push('el código de la glosa');
+  var val = String((res && res.valor_objetado) || '').replace(/[^0-9]/g, '');
+  if(!val || Number(val) === 0) falta.push('el valor objetado');
+  if(!eps || eps === '—' || /SIN\s+IDENTIFICAR/i.test(eps)) falta.push('la entidad pagadora');
+  if(!factura || factura === '—') falta.push('el número de factura');
+  return falta;
+}
+
 function imprimirDictamen(){
   if(!lastResult) return;
-  var w=window.open('','_blank');
   // Helper local: escape HTML para el print (no depender de escHtml global)
   var escHtmlPrint = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
   var text = _extraerArgumentoLimpio(lastResult.dictamen);
@@ -20796,7 +21029,65 @@ function imprimirDictamen(){
   var factura = (document.getElementById('f-factura') && document.getElementById('f-factura').value) || '—';
   var radicado = (document.getElementById('f-radicado') && document.getElementById('f-radicado').value) || '—';
   var etapa = (document.getElementById('etapa-v') && document.getElementById('etapa-v').value) || 'RESPUESTA A GLOSA';
-  var tramite = Math.floor(100000 + Math.random()*900000);  // consecutivo ficticio para el doc
+
+  // Se comprueba ANTES de abrir la ventana: si falta algo, no se imprime.
+  var _falta = loQueLeFaltaParaRadicar(lastResult, eps, factura);
+  if(_falta.length){
+    toast('No se imprime: el papel no es radicable',
+      'Le falta ' + _falta.join(', ') + '. Un escrito con «N/A» o «$0.00» encima lo '
+      + 'desestima la entidad sin leerlo. Complete esos datos y vuelva a imprimir.',
+      'error');
+    return;
+  }
+
+  // ─── FASE 1 (21-09-2026): UN SOLO GENERADOR DE DOCUMENTO ───────────────
+  //
+  // Este botón imprimía el papel DESDE EL NAVEGADOR, y por eso el documento
+  // que se radicaba salía incompleto y sucio. Se comprobó contra los 22
+  // escritos reales guardados en el juego dorado: de todo lo que el dictamen
+  // muestra en pantalla, al papel sólo llegaba el párrafo del argumento.
+  //
+  // NO llegaba NINGUNO de estos:
+  //     · la RELACIÓN DE SOPORTES APORTADOS, con el marco legal de cada
+  //       documento — que en una glosa de soportes ES el argumento
+  //     · el FUNDAMENTO NORMATIVO (las tres normas del caso)
+  //     · el servicio objetado con su CUPS
+  //     · el contrato aplicable (llegaba en 1 de los 22)
+  //     · el consecutivo del dictamen
+  //
+  // Y sí llegaba lo que no debía: «about:blank» impreso en las 23 páginas y
+  // la fecha del navegador en cada hoja.
+  //
+  // El generador del SERVIDOR ya traía los cinco bloques —se comprobó antes de
+  // escribir una línea— y además el espacio de firma y sello, la hora de
+  // Colombia y el aviso de verificar antes de radicar. Ya existía
+  // `descargarPdfRespuesta()`, completa y funcionando, y no la llamaba nadie.
+  //
+  // Desde acá el botón la usa. Un solo generador: lo que se arregle en él
+  // llega a todas partes, que es lo que no pasaba con tres.
+  if (lastResult.glosa_id) {
+    descargarPdfRespuesta(lastResult.glosa_id);
+    return;
+  }
+  // Sin glosa guardada no hay qué pedirle al servidor. Antes de la Fase 1 esto
+  // imprimía igual, desde el navegador; ahora se dice y no se saca el papel.
+  toast('No se imprime: la glosa no está guardada',
+    'El dictamen todavía no tiene número interno, así que el servidor no puede '
+    + 'armar el documento. Analice o guarde la glosa y vuelva a intentarlo.',
+    'error');
+  return;
+
+  // ── Lo de abajo queda como estaba, sin uso, hasta terminar la Fase 1 ──
+  /* eslint-disable no-unreachable */
+  var w=window.open('','_blank');
+  // 21-09-2026 — EL «Nº OBJECIÓN» ERA INVENTADO. Acá había un
+  // `Math.floor(100000 + Math.random()*900000)`, y el comentario al lado lo
+  // decía: «consecutivo ficticio para el doc». Un número sacado al azar por el
+  // navegador, impreso como número de objeción en un papel que firma el
+  // hospital y que no corresponde a NADA en el sistema de la entidad. Ahora va
+  // el consecutivo de verdad —el mismo GL-#### que el dictamen muestra en
+  // pantalla— y si no lo hay, va una raya. Nunca un número inventado.
+  var consecutivoHus = lastResult.glosa_id ? ('GL-' + lastResult.glosa_id) : '—';
   var elaborado = (USER_NAME || 'HUS').toUpperCase().substring(0,20);
   // Contar archivos PDF adjuntos
   var nAdjuntos = 0;
@@ -20890,7 +21181,7 @@ function imprimirDictamen(){
     +'<table class="info-tbl"><tbody>'
     +'<tr><td class="k">FECHA DOCUMENTO:</td><td>'+fechaCorta+'</td>'
     +'<td class="k2">ESTADO:</td><td>'+(lastResult.tipo||'RESPUESTA')+'</td></tr>'
-    +'<tr><td class="k">Nº OBJECIÓN:</td><td>'+tramite+'</td>'
+    +'<tr><td class="k">CONSECUTIVO HUS:</td><td>'+escHtmlPrint(consecutivoHus)+'</td>'
     +'<td class="k2">VALOR OBJETADO:</td><td><b>'+lastResult.valor_objetado+'</b></td></tr>'
     +'<tr><td class="k">FACTURA:</td><td>'+factura+'</td>'
     +'<td class="k2">RADICADO:</td><td>'+radicado+'</td></tr>'
@@ -24213,14 +24504,27 @@ function vencClase(u){
 // La EPS objeta el valor diciendo que "no está pactado". La respuesta está en
 // un PDF de 18 páginas y 1.216 códigos que había que revisar a ojo.
 
+// La fecha del servicio manda sobre la de hoy: la Resolución 100 de 2026
+// derogó el anexo de la 194 de 2025, y una factura de enero se defiende con
+// el precio que regía ese día. Sin fecha se responde con el acto en firme.
+function maosFecha(){
+  var el = document.getElementById('maos-fecha');
+  var v = (el && el.value || '').trim();
+  return v ? '&fecha=' + encodeURIComponent(v) : '';
+}
+
 async function maosBuscar(){
   var q = (document.getElementById('maos-q') || {}).value || '';
   var cont = document.getElementById('maos-resultado');
   if(!q.trim()){ cont.innerHTML=''; return; }
   cont.innerHTML = '<div class="maos-cargando">Buscando…</div>';
   try{
-    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q.trim()), {headers: authH()});
+    var r = await fetch('/maos/buscar?q=' + encodeURIComponent(q.trim()) + maosFecha(), {headers: authH()});
     var d = await r.json();
+    var nota = document.getElementById('maos-nota');
+    if(nota && d.resolucion){
+      nota.textContent = 'Anexo 09 de la ' + d.resolucion + ' — la que rige la fecha consultada.';
+    }
     if(!d.encontrado){
       cont.innerHTML = '<div class="maos-nada">' + escHtml(d.mensaje || 'Sin resultados.') + '</div>';
       return;
@@ -24235,6 +24539,8 @@ async function maosBuscar(){
         + '</tr>';
     });
     cont.innerHTML = h + '</tbody></table><div id="maos-defensa"></div>';
+    var av = (d.resultados[0] || {}).advertencia;
+    if(av) cont.innerHTML += '<div class="maos-nada">⚠ ' + escHtml(av) + '</div>';
     if(d.defensa) maosPintarDefensa(d.defensa);
   }catch(e){
     cont.innerHTML = '<div class="maos-nada">No se pudo consultar: ' + escHtml(e.message) + '</div>';
@@ -24243,7 +24549,7 @@ async function maosBuscar(){
 
 async function maosDefensa(codigo){
   try{
-    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo), {headers: authH()});
+    var r = await fetch('/maos/defensa/' + encodeURIComponent(codigo) + '?' + maosFecha().replace(/^&/,''), {headers: authH()});
     var d = await r.json();
     if(!r.ok){ toast('No disponible', d.detail || '', 'warning'); return; }
     maosPintarDefensa(d.defensa);

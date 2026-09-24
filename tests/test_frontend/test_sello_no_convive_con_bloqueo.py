@@ -68,12 +68,36 @@ class TestElEstilo:
 
 class TestElMarcadorNoSeImprime:
     def test_la_portada_del_consolidado_no_dice_otra_sin_definir(self):
-        cuerpo = _funcion("imprimirLoteConsolidado")
-        assert "ENTIDAD PAGADORA SIN IDENTIFICAR" in cuerpo
-        i = cuerpo.index("var eps = ")
-        assert "OTRA" in cuerpo[i : i + 400], (
-            "la sustitución tiene que ir pegada a la lectura del desplegable"
-        )
+        """La regla se mudó al servidor el 21-09 (Fase 1), y esta prueba la
+        siguió.
+
+        Vivía en el JavaScript que armaba el papel. Al pasar el documento al
+        generador del servidor se habría quedado atrás —el consolidado habría
+        vuelto a imprimir «OTRA / SIN DEFINIR» como si fuera una entidad— y esta
+        misma prueba lo cazó en el gate. Ahora vigila donde se arma el
+        documento, así que cubre el consolidado Y el dictamen individual.
+        """
+        from app.services.dictamen_pdf import SIN_IDENTIFICAR, entidad_para_el_papel
+
+        for marcador in (
+            "OTRA / SIN DEFINIR",
+            "OTRA",
+            "SIN DEFINIR",  # como lo devuelve resolver_entidad_mostrar
+            "sin definir",
+            "N/A",
+            "—",
+            "",
+            None,
+        ):
+            assert entidad_para_el_papel(marcador) == SIN_IDENTIFICAR, (
+                f"«{marcador}» saldría impreso como si fuera la entidad pagadora"
+            )
+
+    def test_una_entidad_de_verdad_no_se_toca(self):
+        from app.services.dictamen_pdf import entidad_para_el_papel
+
+        for real in ("FAMISANAR EPS", "DISPENSARIO MEDICO", "COOSALUD EPS", "NUEVA EPS"):
+            assert entidad_para_el_papel(real) == real
 
 
 class TestUnHallazgoGraveNoEsUnConsejo:

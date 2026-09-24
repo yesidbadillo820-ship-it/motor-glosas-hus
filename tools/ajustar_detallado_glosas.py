@@ -418,6 +418,29 @@ class ResultadoHoja:
 # ─── Lectura de tablas ───────────────────────────────────────────────────────
 
 
+def hoja_de_la_macro(wb, columna: int = 3):
+    """La hoja donde de verdad están las respuestas del paquete.
+
+    Las macros viejas traían una sola hoja. El Excel que hoy exporta el motor
+    trae primero las de lectura para el auditor —CÓMO LEER, RESUMEN, POR QUÉ NOS
+    GLOSAN, POR ÁREA Y CENTRO, POR GESTOR, FACTURAS— y el detalle renglón por
+    renglón queda de última, en `Hoja1`. Tomar la primera hoja a ciegas hacía
+    que los bots no encontraran ni una factura y contestaran, tan tranquilos,
+    que la macro no traía nada.
+
+    Se busca la primera hoja cuya columna del número de factura traiga facturas
+    del hospital. Si ninguna la trae, se devuelve la primera, para que el
+    mensaje de «esta macro no sirve» salga donde siempre.
+    """
+    for ws in wb.worksheets:
+        for fila in ws.iter_rows(min_row=2, max_row=40, values_only=True):
+            if len(fila) < columna:
+                continue
+            if str(fila[columna - 1] or "").strip().upper().startswith("HUS"):
+                return ws
+    return wb.worksheets[0]
+
+
 def _abrir_libro(ruta: Path, *, solo_datos: bool = True, solo_lectura: bool = False):
     try:
         import openpyxl

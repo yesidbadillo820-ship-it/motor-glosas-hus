@@ -533,8 +533,18 @@ def evaluar_glosa_tarifa(
     # reconoció de menos) y no el facturado, asumimos facturado = objetado
     # porque lo típico es que la EPS objete el monto completo. Esto corrige
     # el mensaje engañoso "El hospital facturó $0".
+    #
+    # 17-09-2026 — EL SUPUESTO TIENE QUE VIAJAR CON EL NÚMERO. Ese facturado
+    # NO se leyó de la factura: se supuso. Hasta hoy el supuesto se perdía ahí
+    # y aguas abajo el número salía en pantalla igual de firme que uno leído,
+    # sosteniendo un «facturó menos de lo pactado, la glosa es injustificada»
+    # que descansa sobre algo que nadie comprobó (HUS0000548808, concepto 5).
+    # No se quita el supuesto —lo típico es que la entidad objete el renglón
+    # completo—: se marca, para que la pantalla pueda decirlo.
+    facturado_asumido = False
     if valor_facturado <= 0 and valor_objetado > 0:
         valor_facturado = valor_objetado
+        facturado_asumido = True
 
     tipo = tarifa.tipo_tarifa or "VALOR_FIJO"
     factor_pct = float(tarifa.factor_ajuste or 0.0)
@@ -652,6 +662,8 @@ def evaluar_glosa_tarifa(
             "vigencia_hasta": tarifa.vigencia_hasta.isoformat() if tarifa.vigencia_hasta else None,
         },
         "valor_facturado": valor_facturado,
+        # True cuando el facturado no se leyó: se supuso igual a lo objetado.
+        "facturado_asumido": facturado_asumido,
         "valor_objetado": valor_objetado,
         "valor_reconocido": valor_reconocido,
         "valor_pactado_calc": valor_pactado_calc,

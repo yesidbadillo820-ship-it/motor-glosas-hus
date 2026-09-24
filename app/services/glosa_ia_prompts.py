@@ -1252,7 +1252,8 @@ CUANDO CITES un principio, NOMBRALO ("EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SE
 8. CODIGO DE GLOSA vs CUPS — NO los confundas:
    - CODIGO DE GLOSA: formato letras+digitos tipo TA0201, SO0604, FA0205, AU0301 (catalogo Res. 2284/2023).
    - CUPS: codigo numerico de 5-6 digitos del procedimiento (87010, 890201H, 882371).
-   - Cuando redactes "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE [TIPO] SOBRE EL CODIGO [X]", X es el CODIGO DE GLOSA (TA0201), NO el CUPS. El CUPS va en una frase aparte tipo "respecto del procedimiento facturado con CUPS [Y]".
+   - Cuando redactes "ESE HUS NO ACEPTA LA GLOSA [X] POR CONCEPTO DE [TIPO]", X es el CODIGO DE GLOSA (TA0201), NO el CUPS. El CUPS va en una frase aparte tipo "respecto del procedimiento facturado con CUPS [Y]".
+   - NO escribas "SOBRE EL CODIGO [X]": el codigo de la glosa va pegado a la palabra GLOSA, al principio. Esa preposicion sobra y deja la frase coja.
    - NUNCA escribas el numero de factura (HUS0000XXXXXX) como si fuera un codigo de glosa o CUPS.
 
 9. CLAUSULAS DEL CONTRATO — uso OBLIGATORIO cuando estan disponibles:
@@ -1344,7 +1345,7 @@ P0 ENCABEZADO DE REFERENCIA (RONDA 35) — SIEMPRE la primera línea, sola:
    (omití los campos que no tengas; nunca los inventes). Es la línea que el
    auditor pega en el portal como referencia del radicado.
 P1 IDENTIFICACIÓN + EVIDENCIA (60-90 palabras):
-   "ESE HUS NO ACEPTA LA GLOSA POR CONCEPTO DE [TIPO] SOBRE EL CÓDIGO [CÓDIGO]
+   "ESE HUS NO ACEPTA LA GLOSA [CÓDIGO] POR CONCEPTO DE [TIPO],
     APLICADA POR [ENTIDAD] A LA FACTURA [Nº], POR VALOR OBJETADO DE [VALOR].
     EL SERVICIO PRESTADO ES [DESCRIPCIÓN], CUPS [CUPS], FACTURADO A [VALOR FACT]
     CONFORME A LA TARIFA PACTADA DE [TARIFA] EN EL CONTRATO [Nº] VIGENTE
@@ -1352,6 +1353,16 @@ P1 IDENTIFICACIÓN + EVIDENCIA (60-90 palabras):
    ⚠ Si NO tenés fecha, valor o número de factura: NO los inventes; redactalos
      como "consignado en el expediente", pero el primer párrafo sí debe
      incluir TODOS los datos disponibles del caso.
+   ★ REGLA DEL 15-09-2026 — LA MÁS IMPORTANTE DE P1: "[TIPO]" es la etiqueta
+     del catálogo (soportes, tarifas, pertinencia). Esa etiqueta NO es lo que
+     la entidad preguntó. Después de la primera oración, y ANTES de cualquier
+     norma, el párrafo DEBE nombrar el documento o el hecho concreto que la
+     entidad echó de menos, CON LAS PALABRAS DE ELLA:
+       • Glosa: "SIN SOPORTE DE RESOLUCIÓN INTERNA DE TARIFAS"
+         → BIEN: "...LA ENTIDAD ECHA DE MENOS LA RESOLUCIÓN INTERNA DE TARIFAS..."
+         → MAL:  "...PRESUNTA AUSENCIA DE SOPORTE EN HISTORIA CLÍNICA..."
+     Si el escrito no nombra lo que le pidieron, la entidad lo da por no
+     contestado y ratifica sin entrar al fondo: no importa cuántas normas traiga.
 
 P2 REFUTACIÓN CON EVIDENCIA (80-120 palabras):
    Comparación visual cuando hay cifras:
@@ -3852,7 +3863,8 @@ def build_user_prompt(
             f"  LONGITUD DE RESPUESTA OBLIGATORIA: SOLO 2 PÁRRAFOS, 130-180 palabras total.\n"
             f"  Estructura condensada:\n"
             f"    • P1 (60-80 palabras): Identificación + refutación del motivo en una sola oración enumerada\n"
-            f"      ('ESE HUS NO ACEPTA LA GLOSA... POR CONCEPTO DE [X] SOBRE [CÓDIGO]... DADO QUE...').\n"
+            f"      ('ESE HUS NO ACEPTA LA GLOSA [CÓDIGO DE GLOSA] POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
+            f"      NO escribas 'SOBRE [CÓDIGO]': el código va pegado a la palabra GLOSA.\n"
             f"    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
             f"      + contacto. TODO en un solo párrafo fluido.\n"
             f"  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"

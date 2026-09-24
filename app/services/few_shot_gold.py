@@ -27,7 +27,19 @@ logger = logging.getLogger(__name__)
 # Límite de chars por ejemplo para no inflar el contexto
 _MAX_CHARS_EJEMPLO = 1500
 # Límite de ejemplos a inyectar
-_MAX_EJEMPLOS = 2
+# 14-09-2026 (mesa de pruebas). Eran 2, y con 2 el veredicto del auditor NO
+# llegaba nunca a la IA en las cinco familias que tienen banco fijo del HUS
+# (TA, SO, CO, FA, CL): el banco tiene prelación absoluta y se quedaba con los
+# dos cupos. Medido: con 2 cupos la respuesta era ['BANCO_HUS','BANCO_HUS'];
+# con 3 es ['BANCO_HUS','BANCO_HUS','HISTORICO'] y el dictamen que el auditor
+# aprobó por fin entra.
+#
+# Se sube el cupo en vez de reservarle un puesto al histórico a propósito: la
+# prelación absoluta del banco es una decisión del 21-may-2026, tomada porque
+# las plantillas curadas viejas traían citas inventadas. Esa decisión queda
+# intacta —el banco sigue primero y sigue completo—; lo único que cambia es
+# que detrás de él cabe un ejemplo más, que es el del caso concreto.
+_MAX_EJEMPLOS = 3
 
 
 def _contiene_contrato_ajeno(argumento: str, eps: str) -> bool:

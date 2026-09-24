@@ -33,11 +33,17 @@ from sqlalchemy.orm import Session
 from app.core.tz import TZ_BOGOTA
 from app.models.db import (
     DgReportRecord,
+    EnvioCargadoRecord,
     FacturaEventoRecord,
     FacturaPreauditoriaRecord,
     OficioDevolucionRecord,
+    OficioRecepcionRecord,
     RadicacionCuentaRecord,
 )
+from app.core.logging_utils import logger
+from app.services.egreso_rips_service import NOTA_SIN_MEMORIA, egresos_de
+from app.services.plazo_envio_facturacion import dictamen_envio
+from app.services.plazo_radicacion import dictamen_plazo
 
 FUENTE = "Arial"
 AZUL = "1F3864"
@@ -254,15 +260,38 @@ def _reunir(db: Session) -> list[dict]:
                 motivo[ev.factura] = _texto(ev.motivo) or _texto(ev.observaciones)
     consecutivos = {d.id: d.consecutivo for d in db.query(OficioDevolucionRecord).all()}
 
+    # En qué OTROS oficios ya venía cada envío (pedido del 22-09-2026: «que me
+    # diga si el número del envío ya venía asociado a otro oficio»). Un solo
+    # mapa para todas las filas — nunca una consulta por factura.
+    oficios_de_envio: dict[str, set[int]] = {}
+    for envio, oficio_id in db.query(EnvioCargadoRecord.envio, EnvioCargadoRecord.oficio_id):
+        if envio and oficio_id is not None:
+            oficios_de_envio.setdefault(envio, set()).add(oficio_id)
+    radicados = {o.id: _texto(o.numero_radicado) for o in db.query(OficioRecepcionRecord).all()}
+
     datos = []
     for f, rad, dg in filas:
         esc = escribio.get(f.factura, ("", None))
         aud = audito.get(f.factura, ("", None, ""))
         observado = _texto(f.motivo_ultima_devolucion) or motivo.get(f.factura, "")
         devuelta = f.resultado_actual == "DEVUELTA"
+        envio = f.envio_actual or (rad.envio if rad else "")
+        otros_oficios = sorted(
+            radicados.get(oid) or f"oficio #{oid}"
+            for oid in oficios_de_envio.get(envio, ())
+            if oid != f.oficio_actual_id
+        )
+        plazo = dictamen_plazo(
+            _fecha(rad.f_factura if rad else None), ya_radicada=(f.estado == "RADICADA")
+        )
+        # 23-09-2026, reunión con Facturación: 12 días hábiles desde que se
+        # genera la factura hasta que le llega a Pre-auditoría. Se cuenta con
+        # el f_recibido CANÓNICO (del oficio que la trajo), nunca el de la
+        # fuente de Radicación — son fechas de dos hitos distintos.
+        envio_fact = dictamen_envio(rad.f_factura if rad else None, f_recibido=f.f_recibido)
         datos.append(
             {
-                "envio": f.envio_actual or (rad.envio if rad else ""),
+                "envio": envio,
                 "oficio": _texto(f.oficio_fhus),
                 "factura": f.factura,
                 "f_recibido": _fecha(f.f_recibido) or _fecha(rad.f_recibido if rad else None),
@@ -284,8 +313,30 @@ def _reunir(db: Session) -> list[dict]:
                 "audito": _texto(f.auditor) or aud[0],
                 "f_audito": _fecha(f.fecha_auditoria) or aud[1],
                 "oficio_devolucion": consecutivos.get(f.oficio_devolucion_id, ""),
+                "plazo_dias": plazo["dias_habiles"],
+                "plazo_vencida": plazo["vencida"],
+                "plazo_texto": plazo["texto"],
+                "envio_en_otros_oficios": ", ".join(otros_oficios),
+                "envio_fact_dias": envio_fact["dias_habiles"],
+                "envio_fact_vencido": envio_fact["vencida"],
+                "envio_fact_texto": envio_fact["texto"],
             }
         )
+
+    # Los meses desde el egreso del RIPS (pedido del 22-09-2026: «solo meses,
+    # nada de 9 meses y 22 días»). Memoria primero; lo que no alcance a leerse
+    # queda anotado y sale en el próximo export. Y pase lo que pase con esa
+    # memoria, el Excel SALE: la columna es un agregado, no puede tumbar el
+    # informe entero (lección del 22-09: el export contestó error 500).
+    try:
+        egresos = egresos_de(db, [(d["factura"], d["f_factura"]) for d in datos])
+    except Exception:
+        logger.exception("El Excel del consolidado no pudo leer la memoria de egresos")
+        egresos = {}
+    for d in datos:
+        e = egresos.get(d["factura"])
+        d["meses_egreso"] = e.get("meses") if e else None
+        d["meses_egreso_nota"] = e.get("nota", "") if e else NOTA_SIN_MEMORIA
     return datos
 
 
@@ -306,7 +357,7 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         "Todo lo que se sabe de cada factura: quién la recibió, qué se le observó, si se radicó o se "
         "devolvió, por qué y quién decidió. Use los filtros del encabezado para buscar por entidad, "
         "gestor, causa o resultado.",
-        21,
+        27,
     )
     cols = [
         ("Envío", 10),
@@ -330,6 +381,12 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
         ("Fecha en que se escribió", 15),
         ("Auditó", 22),
         ("Oficio de devolución", 20),
+        ("Días hábiles desde la factura", 12),
+        ("¿Vencida para radicar? (22 háb.)", 17),
+        ("Meses desde el egreso (RIPS)", 15),
+        ("El envío ya venía en otro oficio", 24),
+        ("Días hábiles que tardó Facturación en enviarla", 14),
+        ("¿A tiempo el envío de Facturación? (12 háb.)", 20),
     ]
     _encabezado(fa, 4, [c[0] for c in cols], [c[1] for c in cols])
     color = {"DEVUELTA": ROJO, "RADICAR": VERDE, "PENDIENTE": AMBAR}
@@ -357,24 +414,38 @@ def construir_consolidado_excel(db: Session, generado_por: str = "") -> bytes:
             d["f_escribio"],
             d["audito"],
             d["oficio_devolucion"],
+            "" if d["plazo_dias"] is None else d["plazo_dias"],
+            d["plazo_texto"],
+            d["meses_egreso"] if d["meses_egreso"] is not None else d["meses_egreso_nota"],
+            d["envio_en_otros_oficios"],
+            "" if d["envio_fact_dias"] is None else d["envio_fact_dias"],
+            d["envio_fact_texto"],
         ]
         for j, v in enumerate(valores, 1):
             c = fa.cell(f, j, v)
             c.font = Font(name=FUENTE, size=9, bold=(j == 11))
-            c.alignment = Alignment(vertical="top", wrap_text=(j in (6, 12, 13, 14)))
+            c.alignment = Alignment(vertical="top", wrap_text=(j in (6, 12, 13, 14, 24, 25)))
             if j == 8:
                 c.number_format = '"$"#,##0'
             if j in (4, 5, 19):
                 c.number_format = "DD/MM/YYYY"
-            if j in (15, 16, 17):
+            if j in (15, 16, 17, 22, 26):
                 c.alignment = Alignment(horizontal="center", vertical="top")
             if j == 11:
                 c.fill = PatternFill("solid", fgColor=color.get(v, GRIS))
+            if j == 23 and d["plazo_vencida"]:
+                c.fill = PatternFill("solid", fgColor=ROJO)
+                c.font = Font(name=FUENTE, size=9, bold=True)
+            if j == 25 and v:
+                c.fill = PatternFill("solid", fgColor=AMBAR)
+            if j == 27 and d["envio_fact_vencido"]:
+                c.fill = PatternFill("solid", fgColor=ROJO)
+                c.font = Font(name=FUENTE, size=9, bold=True)
         fa.row_dimensions[f].height = 28
     ult = 4 + len(datos)
     fa.freeze_panes = "D5"
     if datos:
-        fa.auto_filter.ref = f"A4:U{ult}"
+        fa.auto_filter.ref = f"A4:AA{ult}"
     fin = max(ult, 5)
     RES = f"FACTURAS!$K$5:$K${fin}"
     CAU = f"FACTURAS!$L$5:$L${fin}"

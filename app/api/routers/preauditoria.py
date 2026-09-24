@@ -35,6 +35,7 @@ from app.api.deps import (
     get_usuario_actual,
 )
 from app.core.tz import TZ_BOGOTA, a_utc
+from app.core.logging_utils import logger
 from app.database import get_db
 from app.models.db import (
     ROL_COORDINADOR,
@@ -50,6 +51,7 @@ from app.models.db import (
 )
 from app.services import preauditoria_atencion_service as atencion_svc
 from app.services import preauditoria_service as svc
+from app.services.codigo_auditor import codigo_de_usuario, codigo_desde_nombre
 from app.services.oficio_devolucion_pdf import generar_pdf_oficio_devolucion
 
 router = APIRouter(prefix="/preauditoria", tags=["preauditoria"])
@@ -422,6 +424,40 @@ def listar_radicacion(
         "total": total,
         "page": page,
         "per_page": per_page,
+    }
+
+
+@router.get("/fuentes/pendientes-facturacion")
+def pendientes_facturacion(
+    page: int = Query(1, ge=1),
+    per_page: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Facturas que Facturación ya generó pero TODAVÍA no ha entregado a
+    Pre-auditoría — la alerta de los 12 días hábiles (23-09-2026, reunión
+    con Facturación). Ordenadas de la más atrasada a la más reciente.
+
+    23-09-2026, caso real: la fuente RADICACIÓN tiene del orden de 190.000
+    filas, casi todas sin factura cruzada en Pre-auditoría (el módulo es
+    nuevo). Esta lista salía COMPLETA, sin paginar, y el navegador se
+    congelaba armando una tabla de decenas de miles de filas de un solo
+    golpe ("La página no responde") — apenas se abría la pantalla, porque
+    esta consulta corre sola al entrar. `total`/`vencidas`/`valor_vencido`
+    siguen contando TODAS las pendientes (para que el aviso no mienta);
+    solo `items` se recorta a la página pedida, igual que ya hace
+    `listar_oficios`.
+    """
+    filas = svc.facturas_pendientes_de_facturacion(db)
+    vencidas = [f for f in filas if f["vencida"] is True]
+    inicio = (page - 1) * per_page
+    return {
+        "items": filas[inicio : inicio + per_page],
+        "total": len(filas),
+        "page": page,
+        "per_page": per_page,
+        "vencidas": len(vencidas),
+        "valor_vencido": sum(f["valor"] or 0 for f in vencidas),
     }
 
 
@@ -857,6 +893,7 @@ def auditar_factura(
         f,
         _MAP_RESULTADO[body.resultado],
         _nombre_auditor(current_user),
+        usuario_codigo=codigo_de_usuario(current_user),
         motivo=body.motivo_devolucion,
         observaciones=body.observaciones,
     )
@@ -1101,7 +1138,18 @@ def exportar_consolidado(
     """
     from app.services.preauditoria_excel import construir_consolidado_excel
 
-    contenido = construir_consolidado_excel(db, generado_por=_nombre_auditor(current_user))
+    # Si el armado revienta, el aviso en pantalla debe DECIR por qué (mismo
+    # criterio del PDF del oficio, 16-09): un «error 500» pelado no le sirve
+    # de nada al auditor ni al chat.
+    try:
+        contenido = construir_consolidado_excel(db, generado_por=_nombre_auditor(current_user))
+    except Exception as e:
+        logger.exception("Fallo armando el Excel del consolidado")
+        raise HTTPException(
+            500,
+            "No se pudo armar el Excel del consolidado. Motivo técnico: "
+            f"{type(e).__name__}: {e}. Mándele esta pantalla al chat y se revisa.",
+        )
     dia = datetime.now(TZ_BOGOTA).strftime("%d-%m-%Y")
     return StreamingResponse(
         BytesIO(contenido),
@@ -1186,6 +1234,7 @@ def generar_oficio_devolucion(
         numero=numero,
         oficio_recepcion_id=oficio_id,
         generado_por=_nombre_auditor(current_user),
+        generado_por_codigo=codigo_de_usuario(current_user),
         total_facturas=len(devueltas),
         total_valor=total_valor,
     )
@@ -1303,6 +1352,15 @@ def descargar_pdf_oficio_devolucion(
     )
     fecha_local = a_utc(dev.fecha_generado)
     recibido_local = a_utc(recepcion.fecha_recibido) if recepcion else None
+    # 23-09-2026: cada factura del oficio la pudo auditar alguien distinto —el
+    # código de quien GENERA el oficio (abajo, `codigo_pdf`) es solo uno para
+    # todo el documento. `e.auditor_codigo` es el código sellado en el EVENTO
+    # al momento de decidir esa devolución puntual: no hay que adivinar nada,
+    # es la cuenta que de verdad estaba actuando. Los eventos de antes de este
+    # cambio no lo tienen (`None`): para esos se reconstruye por el nombre
+    # (`e.auditor`), con el mismo riesgo de siempre si el nombre es compartido
+    # entre varias cuentas (caso real: "EDGAR SILVA" son dos cuentas a la
+    # vez) — ahí sí, sin forma de saber cuál fue, se cae al nombre tal cual.
     filas_pdf = [
         {
             "envio": e.envio,
@@ -1313,17 +1371,44 @@ def descargar_pdf_oficio_devolucion(
             "entidad": e.entidad_snapshot,
             "oficio": e.oficio_fhus or (recepcion.numero_radicado if recepcion else ""),
             "motivo_devolucion": e.motivo,
+            "auditor_codigo": (
+                e.auditor_codigo or codigo_desde_nombre(db, e.auditor or "") or e.auditor or ""
+            ),
         }
         for e in eventos
     ]
-    pdf = generar_pdf_oficio_devolucion(
-        consecutivo=dev.consecutivo,
-        fecha_generado=fecha_local.astimezone(TZ_BOGOTA) if fecha_local else None,
-        numero_radicado=recepcion.numero_radicado if recepcion else "",
-        facturas=filas_pdf,
-        generado_por=dev.generado_por or "",
-        fecha_recibido=recibido_local.astimezone(TZ_BOGOTA) if recibido_local else None,
+    # El PDF se entrega a Facturación: no lleva el nombre real del auditor,
+    # solo su código interno (23-09-2026). Los oficios nuevos ya guardan el
+    # código al crearse; los de antes de este cambio lo reconstruyen por
+    # nombre — y si el nombre es compartido (EQUIPO ASEGURADORAS) o no se
+    # encuentra, se cae al nombre tal cual, nunca una celda vacía.
+    codigo_pdf = (
+        dev.generado_por_codigo
+        or codigo_desde_nombre(db, dev.generado_por or "")
+        or dev.generado_por
+        or ""
     )
+    try:
+        pdf = generar_pdf_oficio_devolucion(
+            consecutivo=dev.consecutivo,
+            fecha_generado=fecha_local.astimezone(TZ_BOGOTA) if fecha_local else None,
+            numero_radicado=recepcion.numero_radicado if recepcion else "",
+            facturas=filas_pdf,
+            generado_por=codigo_pdf,
+            fecha_recibido=recibido_local.astimezone(TZ_BOGOTA) if recibido_local else None,
+        )
+    except Exception as e:  # noqa: BLE001 - el motivo va al log y a la pantalla
+        # 16-09-2026. Cuando algo salía mal armando el PDF, el servidor
+        # contestaba con un error pelado —sin texto— y la pantalla solo podía
+        # decir «No se pudo descargar». El auditor quedaba sin saber si era el
+        # oficio, su sesión o el servidor, y sin nada que mandarle al chat.
+        logger.exception("Fallo armando el PDF del oficio de devolución %s", dev.consecutivo)
+        raise HTTPException(
+            500,
+            f"No se pudo armar el PDF del oficio {dev.consecutivo} "
+            f"({len(filas_pdf)} factura(s)). Motivo técnico: {type(e).__name__}: {e}. "
+            "Mándele esta pantalla al chat y se revisa.",
+        ) from e
     return StreamingResponse(
         BytesIO(pdf),
         media_type="application/pdf",
