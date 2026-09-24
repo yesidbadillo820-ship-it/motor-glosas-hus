@@ -243,6 +243,7 @@ class TestRenderResultNoRevientaPorUnCampoQueFalta:
 
 SALIDA_TARJETA = """
 (async function(){
+  window._factura_conceptos = [{ id: 4400 }];   // la glosa padre de la factura
   var conceptos = [];
   for(var i = 1; i <= 22; i++){
     conceptos.push({ id: i, concepto_id: i, codigo_glosa: 'G' + i,
@@ -307,6 +308,31 @@ class TestLaTarjetaDiceLoQueFalto:
         assert "El lote no generó ningún dictamen" in html
         assert html.count("<li>") == 22
 
+    def test_con_faltantes_no_ofrece_marcar_la_factura_respondida(self, tmp_path):
+        """Revisión 24-09: un clic la sacaba de pendientes con un concepto sin contestar."""
+        html = _tarjeta(tmp_path, "[2]")
+        assert "marcarFacturaRespondida(" not in html
+        assert "No se puede marcar como RESPONDIDA: faltan 1 concepto(s)." in html
+
+    def test_sin_faltantes_si_la_ofrece(self, tmp_path):
+        html = _tarjeta(tmp_path, "[]")
+        assert "marcarFacturaRespondida(4400" in html
+
+    def test_la_lista_roja_no_va_dentro_del_encabezado_fijo(self, tmp_path):
+        """Revisión 24-09: dentro del encabezado fijo, con muchas fallas, tapaba
+        los dictámenes que sí salieron."""
+        html = _tarjeta(tmp_path, "[" + ", ".join(str(i) for i in range(1, 19)) + "]")
+        fin_encabezado = html.index("Descargar PDF consolidado")
+        caja = html.index("lote-faltaron")
+        primer_dictamen = html.index("<details")
+        assert fin_encabezado < caja < primer_dictamen
+
+    def test_no_promete_que_el_pdf_nombra_lo_que_falta(self, tmp_path):
+        """Revisión 24-09: la portada del consolidado todavía no sabe nombrarlos."""
+        html = _tarjeta(tmp_path, "[3]")
+        assert "su portada dice" not in html
+        assert "NO trae los conceptos de la lista roja" in html
+
     def test_el_motivo_del_servidor_no_se_pinta_como_html(self, tmp_path):
         html = _tarjeta(tmp_path, "[5]", "'<img src=x onerror=alert(1)>'")
         assert "&lt;img src=x onerror=alert(1)&gt;" in html
@@ -320,6 +346,19 @@ class TestAnalizarGuardaElMotivo:
         """Si no se limpia, un concepto que falla sin motivo heredaría el del anterior."""
         primeras = self.FUENTE.split("\n", 3)[:3]
         assert any("window._ultimoErrorAnalisis = null;" in x for x in primeras)
+
+    def test_tambien_en_las_salidas_antes_de_llamar_al_servidor(self):
+        """Revisión 24-09: sin esto la tarjeta culpaba al «motor» de un análisis
+        que ni se pidió (falta la EPS, soporte pesado, sesión vencida)."""
+        for motivo in (
+            "'no hay EPS seleccionada'",
+            "'el texto de la glosa tiene menos de 15 caracteres'",
+            "'más de 10 soportes adjuntos'",
+            "' supera 15 MB'",
+            "'los soportes suman más de 80 MB'",
+        ):
+            assert motivo in self.FUENTE, f"falta el motivo {motivo}"
+        assert self.FUENTE.count("'la sesión venció: vuelva a ingresar'") == 2
 
     def test_lo_anota_en_cada_salida_de_error_del_servidor(self):
         assert self.FUENTE.count("window._ultimoErrorAnalisis = _motivoDelError(") == 2
