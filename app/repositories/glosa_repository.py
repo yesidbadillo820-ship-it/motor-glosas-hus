@@ -1,8 +1,43 @@
+from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import func
 from app.models.db import GlosaRecord
 from app.models.schemas import AnalyticsResult
+
+# Los cuatro estados en que la EPS ya dijo su última palabra. Son los mismos
+# que ya usan `diagnostico_calidad.py` y `scripts/diagnostico_calidad_ia.py`.
+ESTADOS_CON_VEREDICTO_EPS = frozenset({"LEVANTADA", "RATIFICADA", "ACEPTADA", "CONCILIADA"})
+
+
+def sellar_veredicto_eps(glosa: GlosaRecord, estado: str) -> None:
+    """Deja constancia del veredicto en los DOS campos, no en uno solo.
+
+    El motor está partido en dos mitades que preguntan lo mismo de distinta
+    forma. Unas leen `estado` (el precedente interno del puntaje de confianza,
+    el banco de argumentos ganadores, el conciliador). Otras leen
+    `decision_eps` y `fecha_decision_eps` (la plata recuperada, el tablero de
+    gerencia, el ranking de gestores, el modelo que predice ratificaciones,
+    la búsqueda de precedentes del RAG).
+
+    Marcar el veredicto solo escribía `estado`. O sea: el auditor marcaba cien
+    glosas como LEVANTADAS y la pantalla de plata recuperada seguía en cero,
+    sin que nada avisara. Esto escribe los dos de una vez.
+
+    La fecha se pone solo si no había: si la EPS decidió hace tres semanas y
+    se está registrando hoy, esa fecha es la del registro, pero si alguien ya
+    anotó la de verdad no se le pisa.
+
+    `valor_recuperado` NO se toca acá a propósito: `plata_recuperada.py` avisa
+    cuando una LEVANTADA no tiene valor, y suponer que es el objetado sería
+    inventarse plata que nadie confirmó.
+    """
+    estado_norm = (estado or "").strip().upper()
+    if estado_norm not in ESTADOS_CON_VEREDICTO_EPS:
+        return
+    glosa.decision_eps = estado_norm
+    if not getattr(glosa, "fecha_decision_eps", None):
+        glosa.fecha_decision_eps = datetime.now(timezone.utc)
 
 
 def buscar_duplicados_factura(
@@ -53,6 +88,10 @@ class GlosaRepository:
         request_id: Optional[str] = None,
         workflow_state: Optional[str] = "RADICADA",
         score: Optional[float] = 0.0,
+        # La Confianza que ve el auditor (0-100) y su nivel. Distinta de
+        # `score`, que es la fórmula vieja de probabilidad de éxito.
+        confianza_score: Optional[float] = None,
+        confianza_nivel: Optional[str] = None,
         prioridad: Optional[str] = "BAJA",
         numero_radicado: Optional[str] = None,
         factura: Optional[str] = None,
@@ -85,6 +124,8 @@ class GlosaRepository:
             request_id=request_id,
             workflow_state=workflow_state,
             score=score,
+            confianza_score=confianza_score,
+            confianza_nivel=confianza_nivel,
             prioridad=prioridad,
             numero_radicado=numero_radicado,
             factura=factura,
@@ -438,12 +479,33 @@ class GlosaRepository:
         return self.db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
 
     def alertas_proximas(self, dias_limite: int = 5) -> list[GlosaRecord]:
+        """Lo que está contra el reloj: por vencer **y ya vencido**.
+
+        Tenía `dias_restantes > 0`, y eso escondía justo lo que más urge. En
+        la pantalla de inicio se veía así: el tablero nuevo de Vencimientos
+        contaba 1, y al mismo tiempo la tarjeta decía «Próximas a vencer: 0»
+        y el saludo remataba con «sin glosas próximas a vencer». Una glosa
+        con el plazo cumplido desaparecía de la única pantalla que el gestor
+        mira al entrar.
+
+        Es el modo de falla que costó $20.054.751: tres facturas de junio
+        descubiertas 45 días tarde. El mismo arreglo ya se hizo en el saludo
+        (`api/routers/vida.py`); este sitio quedó vivo.
+
+        Lo vencido va **primero**: `dias_restantes` ascendente pone los
+        números negativos arriba, que es donde tienen que estar.
+        """
+        from app.services.motor_vencimientos import ESTADOS_CERRADOS
+
         return (
             self.db.query(GlosaRecord)
             .filter(
+                GlosaRecord.dias_restantes.isnot(None),
                 GlosaRecord.dias_restantes <= dias_limite,
-                GlosaRecord.dias_restantes > 0,
-                GlosaRecord.estado != "LEVANTADA",
+                # Antes solo excluía LEVANTADA; una glosa ACEPTADA o
+                # CONCILIADA tampoco compite contra el reloj, y alertar
+                # sobre ella es el ruido que hace ignorar las que sí importan.
+                GlosaRecord.estado.notin_(ESTADOS_CERRADOS),
             )
             .order_by(GlosaRecord.dias_restantes.asc())
             .all()
@@ -597,6 +659,9 @@ class GlosaRepository:
         glosa = self.obtener_por_id(glosa_id)
         if glosa:
             glosa.estado = nuevo_estado
+            # Si es un veredicto final de la EPS, queda en los dos campos:
+            # media plataforma lee `estado` y la otra media `decision_eps`.
+            sellar_veredicto_eps(glosa, nuevo_estado)
             if responsable:
                 glosa.responsable = responsable
             self.db.commit()

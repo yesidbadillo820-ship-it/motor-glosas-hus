@@ -64,23 +64,86 @@ htmlcov/
 deploy/cloudflared/config.yml
 deploy/cloudflared/*.json
 
-# Carpeta de datos generada por install.sh (excepto los catálogos versionados)
-data/
+# Suite Cartera HUS — contraseñas reales de los portales EPS (LOCAL, NUNCA al repo).
+# El .example SÍ se commitea (plantilla); el real y su respaldo NO.
+config/soportes_root.txt
+config/facturacion_electronica_root.txt
+tools/suite_cartera_hus/config/entidades.credenciales.json
+tools/suite_cartera_hus/config/entidades.credenciales.json.bak
+# Salidas generadas por la Suite (evidencias, control, objeciones de pacientes)
+tools/suite_cartera_hus/SALIDAS/
+
+# Carpeta de datos generada por install.sh (excepto los catálogos versionados).
+# Va "data/*" y no "data/": con la barra sola, git no entra a la carpeta y las
+# tres excepciones de abajo nunca se aplicaban — al editar un catálogo había
+# que forzar el add, y era fácil dejarlo por fuera del commit sin notarlo.
+data/*
 !data/plantillas_hus_base.json
 !data/perfiles_radicacion.json
 !data/clausulas_contrato_base.json
+# 15-09-2026. El Anexo Técnico No. 1 de la Resolución 1885 de 2024 —qué soportes
+# son exigibles para cobrar cada servicio— es NORMA PÚBLICA, no un dato local:
+# tiene que viajar con el código para que le llegue al PC del motor con un
+# `git pull`. Es el documento que decide una glosa de soportes.
+!data/anexos_soportes.json
+# 21-09-2026. La misma razón, aprendida por las malas. El análisis de las 131
+# actas de conciliación —qué levanta la entidad de verdad y con qué frase— se
+# guardó acá el 16-09 sin excepción, así que nunca entró al repositorio y se
+# perdió al rehacerse la máquina. Es el resultado de 9.748 renglones reales, no
+# un dato local: tiene que viajar con el código.
+!data/lo_que_levanta_la_entidad.json
 
 # app/data/ contiene catálogos versionados que el motor lee en runtime
 # (se hornean en la imagen Docker vía COPY app/). NO confundir con la
 # carpeta data/ raíz (runtime).
 !app/data/
 !app/data/cups_soat_homologacion.json.gz
+!app/data/soat_uvb_2026.json.gz
+!app/data/tarifas_propias_hus.json.gz
 
 # Reporte por defecto del radicador de facturación (artefacto generado)
 radicacion_reporte.csv
+
+# Salidas de los bots de portal (COOSALUD/VCO, SIMED, FOMAG) cuando se corren
+# SIN --evidencias / --reporte: caen acá, en la carpeta del repo. Son
+# pantallazos del portal y CSV con número de factura y paciente — datos del
+# hospital, no código. Van en la carpeta del lote, nunca en el repositorio.
+# (15-09-2026: el cargue de COOSALUD dejó EVIDENCIA/, debug_screenshots/ y
+# reporte_coosalud.csv sueltos en C:\motor-glosas\repo.)
+EVIDENCIA/
+EVIDENCIAS*/
+debug_screenshots/
+reporte_coosalud.csv
+verificacion_coosalud.csv
 
 # Scratchpad temporal (datos sensibles del usuario, no commitear)
 scratchpad/
 tests/benchmark/salidas/
 tests/benchmark/historial_live.jsonl
 tests/benchmark/historial.jsonl
+
+# Aplicación web del sistema ICFES: se genera con `python -m icfes exportar-web`
+# a partir del banco de preguntas. Es un archivo derivado, no se versiona.
+ICFES.html
+icfes-app.html
+
+# Aplicación del curso de noruego: se genera con `python -m noruego exportar`
+# a partir del léxico. Es un archivo derivado de ~1 MB, no se versiona.
+static/noruego/
+
+# Aplicación de análisis de velas: se genera con `python -m mercados exportar`
+# a partir del CSV que exporta el usuario. Es un archivo derivado, no se versiona.
+static/mercados/
+
+# Credenciales de los gestores — NUNCA versionadas (11-09-2026).
+# `docs/usuarios_motor_glosas.xlsx` trae el nombre, el correo y la contraseña
+# inicial de cada uno de los 29 usuarios del HUS. Estuvo en el repositorio
+# desde la PR #303; se sacó del control de versiones y quedó acá para que no
+# vuelva a entrar por un `git add .` distraído.
+docs/usuarios_motor_glosas.xlsx
+*credenciales*.xlsx
+
+# Archivos que saca `tools/mesa_de_pruebas.py --tarifas --excel` para llenar y
+# cargar en la pantalla Tarifas. Se generan en el PC del motor con datos del
+# hospital y se suben ahí mismo: no tienen por qué viajar con el código.
+TARIFAS_POR_CARGAR_*.xlsx

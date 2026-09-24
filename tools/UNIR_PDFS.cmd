@@ -234,7 +234,9 @@ import argparse
 import contextlib
 import os
 import re
+import logging
 import shutil
+import time
 import sys
 from pathlib import Path
 
@@ -280,8 +282,24 @@ def listar_pdfs(carpeta: Path, prefijo: str) -> list[Path]:
     return sorted(pdfs, key=lambda p: clave_natural(p.name))
 
 
-def unir_pdfs(pdfs: list[Path], destino: Path, PdfReader, PdfWriter) -> tuple[int, list[str]]:
-    """Une `pdfs` en `destino`. Devuelve (n_paginas, [archivos_omitidos])."""
+def unir_pdfs(
+    pdfs: list[Path],
+    destino: Path,
+    PdfReader,
+    PdfWriter,
+    metadatos: dict[str, str] | None = None,
+    detalle: list[tuple[Path, int]] | None = None,
+) -> tuple[int, list[str]]:
+    """Une `pdfs` en `destino`. Devuelve (n_paginas, [archivos_omitidos]).
+
+    `metadatos` deja una firma dentro del PDF resultante. Sirve para que el bot
+    que lo escribió pueda reconocerlo después como suyo y no confundirlo con un
+    soporte de verdad.
+
+    `detalle`, si se pasa, recibe `(ruta, n_paginas)` de cada archivo que SÍ
+    entró. Sirve para saber en qué página empieza cada uno — que es lo que
+    necesita una carátula para no mentir.
+    """
     escritor = PdfWriter()
     paginas = 0
     omitidos: list[str] = []
@@ -300,15 +318,62 @@ def unir_pdfs(pdfs: list[Path], destino: Path, PdfReader, PdfWriter) -> tuple[in
                 omitidos.append(f"{pdf.name} (sin páginas legibles)")
             else:
                 paginas += n
+                if detalle is not None:
+                    detalle.append((pdf, n))
         except Exception as exc:  # PDF dañado/ilegible: se omite y se sigue
             omitidos.append(f"{pdf.name} ({type(exc).__name__})")
     if paginas == 0:
         return 0, omitidos
+    if metadatos:
+        escritor.add_metadata(metadatos)
     tmp = destino.with_suffix(destino.suffix + ".tmp")
-    with open(tmp, "wb") as fh:
-        escritor.write(fh)
-    os.replace(tmp, destino)  # escritura atómica: no deja PDFs a medias
+    try:
+        with open(tmp, "wb") as fh:
+            escritor.write(fh)
+        reemplazar_con_reintento(tmp, destino)  # atómica: no deja PDFs a medias
+    except Exception:
+        # No dejar el .tmp huérfano (mismo cuidado que `copiar_como`): en
+        # Windows el destino puede estar ABIERTO en un visor de PDF, o
+        # bloqueado por el antivirus, y entonces `os.replace` no pasa.
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise
     return paginas, omitidos
+
+
+# Sobre el share del hospital 3,7 s no alcanzaban: seguía cayendo una factura
+# por corrida. Con esto se aguanta medio minuto antes de darse por vencido.
+# El bot del folio configura el logging; suelto por el .cmd no estorba.
+logger = logging.getLogger(__name__)
+
+ESPERAS_REEMPLAZO = (0.2, 0.5, 1.0, 2.0, 4.0, 8.0, 15.0)
+
+
+def reemplazar_con_reintento(origen: Path, destino: Path) -> None:
+    """Mueve `origen` encima de `destino`, aguantando un bloqueo pasajero.
+
+    Sobre el share del hospital, el antivirus abre el archivo recién escrito
+    para mirarlo y, mientras tanto, Windows contesta «Acceso denegado». Dura un
+    instante: en el paquete 31068 cada corrida tumbaba UNA factura distinta —en
+    una falló la 376521 y pasó la 377385; en la siguiente, al revés—. Se espera
+    un momento y se vuelve a intentar; si de verdad está bloqueado (alguien con
+    el PDF abierto), después de los intentos el error sube igual.
+    """
+    esperado = 0.0
+    for espera in ESPERAS_REEMPLAZO:
+        try:
+            os.replace(origen, destino)
+            if esperado:
+                # Sin esto solo se ven las que fallan, nunca las que se
+                # salvaron, y no hay cómo saber si la espera alcanza.
+                logger.info(
+                    "  %s estaba ocupado; cedió tras esperar %.1f s.", destino.name, esperado
+                )
+            return
+        except PermissionError:
+            time.sleep(espera)
+            esperado += espera
+    os.replace(origen, destino)
 
 
 def copiar_como(origen: Path, destino: Path) -> None:
@@ -316,7 +381,7 @@ def copiar_como(origen: Path, destino: Path) -> None:
     tmp = destino.with_suffix(destino.suffix + ".tmp")
     try:
         shutil.copyfile(origen, tmp)
-        os.replace(tmp, destino)
+        reemplazar_con_reintento(tmp, destino)
     except Exception:
         # No dejar el .tmp huérfano (p. ej. destino solo-lectura o bloqueado
         # por antivirus/portal en Windows).
@@ -380,7 +445,7 @@ def comprimir_pdf(destino: Path, dpi: int = 150, calidad: int = 80) -> tuple[int
         if despues >= antes:
             tmp.unlink()
             return None
-        os.replace(tmp, destino)
+        reemplazar_con_reintento(tmp, destino)
         return antes, despues, avisos
     except Exception:
         with contextlib.suppress(OSError):

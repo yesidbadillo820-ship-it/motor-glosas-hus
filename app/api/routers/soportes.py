@@ -25,7 +25,16 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, File, Form
+from fastapi import (
+    BackgroundTasks,
+    APIRouter,
+    Depends,
+    HTTPException,
+    Request,
+    UploadFile,
+    File,
+    Form,
+)
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_usuario_actual, get_auditor_o_superior
@@ -122,12 +131,90 @@ def soportes_de_factura(
     except Exception:
         pass  # nunca tumbar la respuesta por fallo de audit
 
+    # Si el índice se está construyendo, la pantalla tiene que poder decirlo:
+    # «no encontré nada» y «todavía no he terminado de mirar» son cosas muy
+    # distintas para el auditor. 18-08-2026.
+    estado_idx = indexer.stats()
     return {
         "factura": numero,
         "soportes": soportes,
         "total": len(soportes),
         "tipos_detectados": sorted({s["tipo_codigo"] for s in soportes}),
+        "construyendo": bool(estado_idx.get("construyendo")),
+        "facturas_indexadas": estado_idx.get("facturas_indexadas", 0),
     }
+
+
+@router.get("/archivo")
+def descargar_soporte(
+    factura: str,
+    nombre: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Sirve UN soporte para el visor de la pantalla dividida (03-09-2026).
+
+    Seguridad: la ruta del disco NUNCA viene del cliente. Se recibe la
+    factura y el NOMBRE del archivo, y solo se sirve si ese nombre está en
+    lo que el indexador ya conoce para esa factura — cualquier otro nombre
+    (incluidos ../ o rutas) es 404/400. Auditoría PHI obligatoria: abrir una
+    historia clínica queda registrado igual que listarla.
+    """
+    from fastapi.responses import FileResponse
+
+    if not factura or len(factura) < 3:
+        raise HTTPException(400, "Número de factura inválido")
+    nombre = (nombre or "").strip()
+    if not nombre or "/" in nombre or "\\" in nombre or ".." in nombre:
+        raise HTTPException(400, "Nombre de archivo inválido")
+
+    indexer = get_indexer()
+    soportes = indexer.lookup(factura)
+    coincide = next((s for s in soportes if s.get("nombre_archivo") == nombre), None)
+    if coincide is None:
+        detalle = "Ese archivo no está en el índice de soportes de esa factura."
+        try:
+            if indexer.stats().get("construyendo"):
+                detalle += " El índice se está reconstruyendo: intente de nuevo en un momento."
+        except Exception:
+            pass
+        raise HTTPException(404, detalle)
+
+    ruta = Path(str(coincide.get("ruta") or ""))
+    if not ruta.is_file():
+        raise HTTPException(404, "El archivo ya no está en la ruta que conocía el índice.")
+
+    try:
+        ip = request.client.host if request.client else None
+        AuditRepository(db).registrar(
+            usuario_email=current_user.email,
+            usuario_rol=getattr(current_user, "rol", "") or "",
+            accion="VER_SOPORTE_FACTURA",
+            tabla="soportes_share",
+            detalle=f"factura={factura[:50]} archivo={nombre[:120]}",
+            ip=ip,
+        )
+    except Exception:
+        pass  # nunca tumbar la respuesta por fallo de audit
+
+    sufijo = ruta.suffix.lower()
+    media = {
+        ".pdf": "application/pdf",
+        ".json": "application/json",
+        ".xml": "application/xml",
+        ".txt": "text/plain; charset=utf-8",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+    }.get(sufijo, "application/octet-stream")
+    return FileResponse(
+        ruta,
+        media_type=media,
+        filename=nombre,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, max-age=300"},
+    )
 
 
 @router.get("/buscar")
@@ -184,20 +271,18 @@ def buscar_soportes(
     }
 
 
-@router.post("/reindex")
-def reindex(
-    request: Request,
-    db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
-):
-    """Fuerza una reconstrucción del índice. Auditor+ por costo de I/O."""
+def _reindexar_y_registrar(usuario_email: str, usuario_rol: str, ip: str | None) -> None:
+    """Reconstruye el índice y deja constancia. Corre en segundo plano."""
+    from app.database import SessionLocal
+
     inicio = time.time()
     stats_resultado = get_indexer().rebuild()
     duracion = round(time.time() - inicio, 2)
+    db = SessionLocal()
     try:
         AuditRepository(db).registrar(
-            usuario_email=current_user.email,
-            usuario_rol=getattr(current_user, "rol", "") or "",
+            usuario_email=usuario_email,
+            usuario_rol=usuario_rol,
             accion="REINDEX_SOPORTES",
             tabla="soportes_share",
             detalle=(
@@ -206,11 +291,42 @@ def reindex(
                 f"duracion_s={duracion} "
                 f"error={stats_resultado.get('ultimo_error') or 'ninguno'}"
             ),
-            ip=request.client.host if request.client else None,
+            ip=ip,
         )
     except Exception:
         pass
-    return {"duracion_segundos": duracion, **stats_resultado}
+    finally:
+        db.close()
+
+
+@router.post("/reindex")
+def reindex(
+    request: Request,
+    tareas: BackgroundTasks,
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Arranca la reconstrucción del índice. Auditor+ por costo de I/O.
+
+    18-08-2026 — Antes reconstruía DENTRO de la petición. Con el servidor
+    real (miles de archivos por red) eso dura minutos: el navegador se
+    quedaba colgado y el proxy cortaba con «Error 524», aunque el trabajo
+    siguiera corriendo por dentro. Ahora se arranca en segundo plano y la
+    pantalla consulta el avance con «Actualizar».
+    """
+    indexer = get_indexer()
+    if indexer.stats().get("construyendo"):
+        return {"arrancado": False, "mensaje": "Ya hay una indexación en curso.", **indexer.stats()}
+    tareas.add_task(
+        _reindexar_y_registrar,
+        current_user.email,
+        getattr(current_user, "rol", "") or "",
+        request.client.host if request.client else None,
+    )
+    return {
+        "arrancado": True,
+        "mensaje": "Indexación arrancada. Use «Actualizar» para ver el avance.",
+        **indexer.stats(),
+    }
 
 
 # ─── Jump-box agent (Plan B sin mount CIFS) ──────────────────────────
@@ -239,8 +355,21 @@ def _local_root() -> Path:
     el agente re-sincroniza en cada pasada cada 30 min, así que es
     aceptable).
     """
-    raiz = os.getenv("SOPORTES_LOCAL_ROOT") or os.getenv("SOPORTES_ROOT", "/tmp/motor-soportes")
-    p = Path(raiz)
+    # 20-08-2026. Acá se resolvía la carpeta por cuenta propia, en un ORDEN
+    # DISTINTO al del indexador. El indexador mira primero
+    # `config/soportes_root.txt` —la carpeta que escogió el hospital,
+    # «\\Prime\radicacion_2026»— y esto ni siquiera leía ese archivo.
+    #
+    # Resultado: el auditor subía un .zip de soportes, el motor decía «subido»,
+    # y los PDFs quedaban en una carpeta que el índice NUNCA recorre. Después
+    # buscaba la factura, no aparecía, y no había forma de saber por qué: el
+    # archivo estaba, pero en otro lado.
+    #
+    # Ahora la carpeta la resuelve UNA sola función, la misma que usa el
+    # indexador. Si mañana cambia el criterio, cambia para los dos a la vez.
+    from app.services.soportes_autodiscovery_service import raiz_de_soportes
+
+    p = Path(raiz_de_soportes())
     # Crear si no existe (idempotente). Sin esto el primer upload
     # falla con FileNotFoundError.
     try:

@@ -49,11 +49,12 @@ def client(db_session, usuario):
 
 
 def _lunes_reciente():
-    """Lunes de la semana pasada: día de semana determinista que nunca sale
-    de la ventana default de 90 días (las fechas fijas expiran)."""
+    """Lunes de la semana pasada (7-13 días atrás): siempre en el pasado y
+    dentro de la ventana default de 90 días, sin importar la fecha de hoy."""
     ahora = ahora_utc()
-    lunes = ahora - timedelta(days=ahora.weekday() + 7)
-    return lunes.replace(hour=10, minute=0, second=0, microsecond=0)
+    return (ahora - timedelta(days=ahora.weekday() + 7)).replace(
+        hour=10, minute=0, second=0, microsecond=0
+    )
 
 
 def _seed(db, fecha):
@@ -84,9 +85,9 @@ class TestPorDiaSemana:
     def test_clasifica_por_dia(self, client, db_session):
         lunes = _lunes_reciente()
         _seed(db_session, lunes)
-        _seed(db_session, lunes.replace(hour=11))
-        # Lunes + 2 días = Miércoles
-        _seed(db_session, lunes + timedelta(days=2))
+        _seed(db_session, lunes + timedelta(hours=1))
+        miercoles = lunes + timedelta(days=2)
+        _seed(db_session, miercoles)
 
         r = client.get("/glosas/stats/por-dia-semana")
         d = r.json()

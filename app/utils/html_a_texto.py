@@ -26,6 +26,7 @@ __all__ = [
     "dictamen_a_texto_plano",
     "tabla_a_filas",
     "extraer_tabla_cabecera",
+    "quitar_cuadros_de_trabajo",
 ]
 
 PAT_TABLE = re.compile(r"<table[^>]*>.*?</table>", re.IGNORECASE | re.DOTALL)
@@ -35,6 +36,120 @@ _PAT_CELDA = re.compile(r"<(td|th)[^>]*>(.*?)</\1>", re.IGNORECASE | re.DOTALL)
 # borraba "es < 5% del total y la estancia fue > 20 dias" (todo lo que
 # quedaba entre un '<' y un '>' de comparadores) del dictamen.
 _PAT_TAG = re.compile(r"</?[A-Za-z][^>]*>|<!--.*?-->", re.DOTALL)
+
+
+# ── Los cuadros que son para el auditor y NO para la entidad ────────────────
+#
+# 21-09-2026. El motor antepone al dictamen unos recuadros de colores con
+# avisos para quien lo revisa: el cruce de la tarifa contra el contrato, y las
+# alarmas de conceptos sin responder, clausulas sin responder, defensa clinica
+# debil y entidad corregida. En pantalla estan perfectos. El problema es que
+# viven DENTRO del campo `dictamen`, y el PDF radicable imprime ese campo tal
+# cual: se comprobo abriendo el PDF generado y leyendole el texto.
+#
+# Lo que la entidad leia, con la firma del hospital encima:
+#
+#   «Conceptos de la glosa SIN responder (la EPS los daria por aceptados)»
+#   «Clausulas del contrato SIN responder (el silencio equivale a concesion
+#    tacita)»
+#   «Defensa clinica debil»
+#   «Recomendacion: ... la glosa es INJUSTIFICADA» — una maquina aconsejando
+#   «Fuente: PROPUESTA ECONOMICA CONTRATO 440-DIGSA-DMBUG-2025.XLSX» — el
+#    nombre de nuestro Excel interno
+#
+# Son tres cosas distintas y las tres son malas: entregarle al pagador nuestra
+# deliberacion interna, confesarle por escrito que hay concesion tacita, y
+# firmar como hospital el consejo de un programa. El exportador a DGH ya los
+# quitaba (`_HEADERS_BASURA` en exportar_dgh.py); el PDF no.
+#
+# Se borra el recuadro COMPLETO contando la anidacion de <div>, no con un
+# recorte por caracteres: un corte a ciegas parte el escrito a la mitad, que
+# es el defecto que se arreglo el 17-09 en la red de las clausulas.
+_CUADROS_DE_TRABAJO = (
+    "tarifa pactada encontrada",
+    "conceptos de la glosa sin responder",
+    "cláusulas del contrato sin responder",
+    "clausulas del contrato sin responder",
+    "defensa clínica débil",
+    "defensa clinica debil",
+    "entidad pagadora corregida",
+)
+_PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
+_PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)
+
+
+def _fin_del_div(html: str, inicio: int) -> int | None:
+    """Posicion siguiente al </div> que cierra el <div> abierto en `inicio`."""
+    profundidad = 0
+    for m in _PAT_DIV.finditer(html, inicio):
+        if m.group(0).lstrip("<").startswith("/"):
+            profundidad -= 1
+            if profundidad == 0:
+                return m.end()
+        else:
+            profundidad += 1
+    return None
+
+
+# Señales de que un bloque ES el escrito, no un recuadro. Importan porque si
+# un aviso quedara ANIDADO dentro del dictamen, el bloque de afuera también
+# contendría la marca y borrarlo se llevaría la respuesta entera. Cuando el
+# bloque trae el escrito, no se borra: se mira adentro.
+_SENALES_DEL_ESCRITO = (
+    "código glosa",
+    "codigo glosa",
+    "argumentación",
+    "argumentacion",
+)
+
+
+def _texto_plano_de(bloque: str) -> str:
+    return _PAT_TAG.sub(" ", bloque).lower()
+
+
+def _tiene_marca_de_cuadro(bloque: str) -> bool:
+    texto = _texto_plano_de(bloque)
+    return any(marca in texto for marca in _CUADROS_DE_TRABAJO)
+
+
+def _contiene_el_escrito(bloque: str) -> bool:
+    texto = _texto_plano_de(bloque)
+    return any(senal in texto for senal in _SENALES_DEL_ESCRITO)
+
+
+def quitar_cuadros_de_trabajo(html: str) -> str:
+    """Quita del dictamen los recuadros internos, dejando intacto el escrito.
+
+    Se usa en los documentos que SALEN del hospital. En pantalla no: ahi los
+    avisos son justamente lo que el auditor necesita ver antes de radicar.
+    """
+    if not html or not any(m in html.lower() for m in _CUADROS_DE_TRABAJO):
+        return html
+    partes: list[str] = []
+    i, n = 0, len(html)
+    while i < n:
+        m = _PAT_DIV_ABRE.search(html, i)
+        if not m:
+            partes.append(html[i:])
+            break
+        fin = _fin_del_div(html, m.start())
+        if fin is None:  # <div> sin cerrar: no se adivina donde termina
+            partes.append(html[i:])
+            break
+        bloque = html[m.start() : fin]
+        if not _tiene_marca_de_cuadro(bloque):
+            partes.append(html[i:fin])  # nada que buscar acá adentro
+            i = fin
+        elif _contiene_el_escrito(bloque):
+            # Trae la marca PERO también el escrito: es el dictamen con un
+            # aviso adentro. Se conserva la apertura y se mira lo de adentro,
+            # en vez de borrar la respuesta entera.
+            partes.append(html[i : m.end()])
+            i = m.end()
+        else:
+            partes.append(html[i : m.start()])
+            i = fin
+    return "".join(partes).strip()
 
 
 def _texto_celda(html_celda: str) -> str:

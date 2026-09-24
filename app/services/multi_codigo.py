@@ -34,6 +34,7 @@ NUNCA rompe el dictamen principal: se anota el código como no procesado.
 
 import logging
 import os
+import re
 
 from app.services.quality_gate_adapter import (
     ejecutar_con_quality_gate,
@@ -283,6 +284,142 @@ def _sanitizar_argumento(
         return texto
 
 
+# ── A cada código, SU valor ────────────────────────────────────────────────
+#
+# POR QUÉ (24-08-2026). El dictamen GL-206 (PPL) respondió una glosa con dos
+# códigos. El texto decía:
+#
+#     «TA2902 $150.000 por tarifa Y ADEMÁS SO3401 $80.000 por falta de epicrisis»
+#
+# El motor extrae UN SOLO valor para toda la glosa —el primero que aparece— y
+# se lo entrega a todas las secciones con la orden «copia ese número exacto».
+# Así que la respuesta del SO3401 salió impresa diciendo «RESPECTO DEL VALOR
+# OBJETADO DE $ 150.000», que es la plata del OTRO código. Los $80.000 no
+# aparecieron en ninguna parte del documento, y el total «a defender» de la
+# pantalla tampoco los sumó.
+#
+# LA REGLA ES ESTRECHA A PROPÓSITO. Repartir plata adivinando es peor que no
+# repartirla: si al SO3401 se le cuelga el monto equivocado, el hospital radica
+# una cifra falsa. Por eso solo se reparte cuando el texto no deja lugar a duda,
+# y ante la menor sombra se devuelve vacío y todo sigue como antes.
+
+
+_RE_MONTO = re.compile(r"\$\s*[\d][\d\.,]*")
+_RE_TOTAL_DECLARADO = re.compile(
+    r"TOTAL\s+(?:OBJETADO|GLOSADO)\s*:?\s*(\$\s*[\d][\d\.,]*)", re.IGNORECASE
+)
+
+
+def _a_numero(monto: str) -> float:
+    """«$ 6.898.700,00» → 6898700.0. Devuelve 0.0 si no se puede leer."""
+    s = re.sub(r"[^\d,\.]", "", monto or "").strip(".,")
+    if not s:
+        return 0.0
+    if "," in s and "." in s:
+        s = (
+            s.replace(".", "").replace(",", ".")
+            if s.rfind(",") > s.rfind(".")
+            else s.replace(",", "")
+        )
+    elif re.fullmatch(r"\d+[.,]\d{1,2}", s):
+        s = s.replace(",", ".")
+    else:
+        s = s.replace(".", "").replace(",", "")
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def _formatear(valor: float) -> str:
+    return "$ " + f"{valor:,.0f}".replace(",", ".")
+
+
+def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
+    """Cuánto le corresponde a CADA causal. `{}` si no se puede saber con certeza.
+
+    10-09-2026 — POR QUÉ SE REESCRIBIÓ.
+    ------------------------------------
+    Caso real de Yesid, objeción N° 189801 de la factura HUS0000541440: OCHO
+    renglones, SIETE de SO4201 (soportes, $55.882.100) y UNO de FA0701
+    (cantidades de medicamento, $103.000). El dictamen salió con **los dos
+    bloques diciendo $55.985.100** — el total de la glosa entera. Un bloque de
+    ciento tres mil pesos afirmando que contesta cincuenta y cinco millones.
+    La entidad lo lee como que el hospital no entendió qué le glosaron.
+
+    La versión anterior se rendía (devolvía `{}`) apenas encontraba una cifra
+    ANTES del primer código, porque «huele a total global». En la objeción de
+    verdad esa cifra es el VALOR FACTURA del encabezado, y el reparto nunca
+    llegaba a intentarse.
+
+    CÓMO SE REPARTE AHORA, y por qué esto no es adivinar
+    -----------------------------------------------------
+    Cada código puede aparecer VARIAS veces (SO4201 sale siete). A cada
+    aparición se le atribuye el primer monto que venga después, antes de la
+    siguiente aparición de cualquier código. Los de un mismo código se suman.
+
+    Y entonces viene lo que convierte esto en un hecho comprobable: **si el
+    texto declara un TOTAL OBJETADO, la suma de todas las causales tiene que
+    dar exactamente eso**. Si cuadra, la atribución es correcta y no hay nada
+    que suponer. Si no cuadra, se devuelve `{}` — mejor que cada bloque
+    muestre el total conocido a que muestre una cifra inventada.
+
+    Sin total declarado se conserva la regla vieja, estrecha: un monto por
+    código, todos distintos, ninguno antes del primero.
+    """
+    if not texto_glosa or len(codigos) < 2:
+        return {}
+
+    # Todas las apariciones de todos los códigos, en orden de aparición.
+    apariciones: list[tuple[int, int, str]] = []
+    for codigo in codigos:
+        encontrado = False
+        for m in re.finditer(r"\b" + re.escape(codigo) + r"\b", texto_glosa, re.IGNORECASE):
+            apariciones.append((m.start(), m.end(), codigo))
+            encontrado = True
+        if not encontrado:
+            return {}  # falta un código en el texto: no se reparte nada
+    apariciones.sort()
+
+    # A cada aparición, el primer monto de su tramo.
+    suma: dict[str, float] = {c: 0.0 for c in codigos}
+    hubo_monto = False
+    for i, (_ini, fin, codigo) in enumerate(apariciones):
+        limite = apariciones[i + 1][0] if i + 1 < len(apariciones) else len(texto_glosa)
+        m = _RE_MONTO.search(texto_glosa[fin:limite])
+        if m:
+            suma[codigo] += _a_numero(m.group(0))
+            hubo_monto = True
+    if not hubo_monto:
+        return {}
+
+    declarado = _RE_TOTAL_DECLARADO.search(texto_glosa)
+    if declarado:
+        # El camino de la certeza: cuadrar contra lo que la entidad declaró.
+        total_declarado = _a_numero(declarado.group(1))
+        # Un peso de diferencia por redondeos no invalida el reparto; más, sí.
+        if total_declarado > 0 and abs(sum(suma.values()) - total_declarado) <= 1:
+            return {c: _formatear(v) for c, v in suma.items() if v > 0}
+        return {}
+
+    # Sin total declarado, la regla estrecha de siempre: exactamente un monto
+    # por código, ninguno antes del primero, y todos distintos entre sí.
+    if _RE_MONTO.search(texto_glosa[: apariciones[0][0]]):
+        return {}
+    if len(apariciones) != len(codigos):
+        return {}  # con repeticiones y sin total no hay cómo comprobarlo
+    reparto: dict[str, str] = {}
+    for i, (_ini, fin, codigo) in enumerate(apariciones):
+        limite = apariciones[i + 1][0] if i + 1 < len(apariciones) else len(texto_glosa)
+        montos = _RE_MONTO.findall(texto_glosa[fin:limite])
+        if len(montos) != 1:
+            return {}  # ninguno o varios: no se puede atribuir con certeza
+        reparto[codigo] = "$ " + montos[0].lstrip("$").strip().rstrip(".,")
+    if len(set(reparto.values())) != len(reparto):
+        return {}  # montos repetidos: probablemente un solo valor global
+    return reparto
+
+
 async def _generar_seccion_codigo(
     *,
     servicio,
@@ -320,6 +457,16 @@ async def _generar_seccion_codigo(
 
     from app.services.glosa_ia_prompts import build_user_prompt, get_system_prompt
 
+    # El valor de ESTE código, si el texto lo dice sin ambigüedad. Si no, se
+    # queda el de siempre (el de toda la glosa): no se inventa un reparto.
+    _reparto = valores_por_codigo(texto_glosa, todos_los_codigos)
+    _valor_sec = _reparto.get(codigo) or valor_objetado
+    if _reparto.get(codigo) and _reparto[codigo] != valor_objetado:
+        logger.info(
+            f"[MULTI-CODIGO] {codigo}: el texto le atribuye {_reparto[codigo]} "
+            f"(el valor global de la glosa es {valor_objetado})"
+        )
+
     prefijo = codigo[:2].upper()
     system_prompt = get_system_prompt(prefijo=prefijo, eps=eps)
 
@@ -347,14 +494,14 @@ async def _generar_seccion_codigo(
         numero_radicado=numero_radicado,
         dias_habiles=dias_habiles,
         es_extemporanea=es_extemporanea,
-        valor_objetado=valor_objetado,
+        valor_objetado=_valor_sec,
         tono=tono,
         clausulas_contrato=clausulas,
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
         todos_los_codigos=todos_los_codigos,
-        valor_objetado=valor_objetado,
+        valor_objetado=_valor_sec,
     )
 
     # SIEMPRE vía Quality Gate (no gateado por QUALITY_GATE_ENABLED): cada
@@ -383,7 +530,7 @@ async def _generar_seccion_codigo(
     )
     _modelo_forzado = None
     if _complejidad.es_complejo and getattr(servicio, "anthropic_key", None):
-        _modelo_forzado = getattr(servicio, "anthropic_model", None) or "claude-sonnet-4-5"
+        _modelo_forzado = getattr(servicio, "anthropic_model", None) or "claude-sonnet-5"
         logger.warning(
             f"[MULTI-CODIGO] {codigo}: FORZANDO ANTHROPIC en sección adicional "
             f"({', '.join(_complejidad.motivos)}) — modelo={_modelo_forzado}"
@@ -393,7 +540,7 @@ async def _generar_seccion_codigo(
         servicio=servicio,
         eps=eps,
         codigo_glosa=codigo,
-        valor_objetado=valor_objetado,
+        valor_objetado=_valor_sec,
         texto_glosa=texto_glosa,
         es_ratificacion=es_ratificacion,
         es_extemporanea=es_extemporanea,
@@ -423,7 +570,7 @@ async def _generar_seccion_codigo(
         es_ratificacion=es_ratificacion,
         es_extemporanea=es_extemporanea,
         codigo=codigo,
-        valor_objetado=valor_objetado,
+        valor_objetado=_valor_sec,
     )
     texto = texto.replace("\n", "<br/>").replace("*", "")
 

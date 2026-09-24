@@ -21,6 +21,11 @@ Donde:
 
 from __future__ import annotations
 
+import gzip
+import json
+import os
+import re
+
 
 # ─── TARIFAS PROPIAS HUS — Resolución 124 de marzo 25 de 2026 ───────────────
 # Datos textuales extraídos directamente del documento oficial.
@@ -326,13 +331,48 @@ TARIFAS_SOAT_2026: dict[str, tuple[float, int, str, str]] = {
     "19001": (5.93, 71_800, "Acetaminofén", "CIRCULAR_047_2025"),
     "19007": (
         63.74,
-        771_800,
+        # 63,74 UVB × $12.110 = $771.891,40 → centena más próxima = $771.900.
+        # Estaba escrito $771.800: se redondeó hacia abajo en vez de a la
+        # centena más próxima, como manda el numeral 87 del Anexo técnico 1
+        # del Decreto 780/2016. Cien pesos, pero era una cifra que el sistema
+        # le entregaba a la IA como «valor oficial».
+        771_900,
         "Ácidos grasos de cadena muy larga cuantificación",
         "CIRCULAR_047_2025",
     ),
     "19505": (0.567, 6_900, "Hematocrito", "CIRCULAR_047_2025"),
     "19575": (305.70, 3_702_000, "Histocompatibilidad, estudio completo HLA", "CIRCULAR_047_2025"),
 }
+
+
+def tarifas_propias_hus_completas() -> dict[str, dict]:
+    """Catálogo institucional completo del HUS (TARIFAS_HUS.xlsx): ~1.900
+    procedimientos, paquetes, exámenes ambulatorios y órtesis con su valor
+    propio en pesos 2026, indexados por CUPS.
+
+    Se lee una sola vez. Si el archivo no está, devuelve {} y el sistema sigue
+    con las 84 tarifas transcritas a mano — nunca inventa una tarifa.
+    """
+    global _CACHE_PROPIAS
+    if _CACHE_PROPIAS is not None:
+        return _CACHE_PROPIAS
+    catalogo: dict[str, dict] = {}
+    try:
+        with gzip.open(_RUTA_PROPIAS, "rt", encoding="utf-8") as f:
+            catalogo = json.load(f).get("tarifas", {}) or {}
+    except (OSError, EOFError, ValueError, KeyError, TypeError):
+        catalogo = {}
+    _CACHE_PROPIAS = catalogo
+    return catalogo
+
+
+def _cups_base(codigo: str) -> str:
+    """De un código IPS a su CUPS: '512101H' → '512101'. Los alfanuméricos
+    (órtesis 'AGMO102T') se dejan igual."""
+    k = str(codigo or "").strip().upper()
+    if k[:6].isdigit() and len(k) > 6:
+        return k[:6]
+    return k
 
 
 def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
@@ -364,7 +404,143 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
                 "descripcion": d,
                 "norma": n,
             }
+    # Catálogo institucional completo (TARIFAS_HUS.xlsx). Se busca por CUPS.
+    catalogo = tarifas_propias_hus_completas()
+    fila = catalogo.get(k) or catalogo.get(_cups_base(k))
+    if fila:
+        # 20-08-2026: el catálogo pasó a tener tarifas de varias resoluciones.
+        # La ficha dice de cuál sale cada una para que el dictamen cite la que
+        # corresponde y no una derogada — la EPS verifica la norma citada.
+        return {
+            "codigo_ips": fila.get("codigo_ips") or k,
+            "factor_smdlv": None,
+            "valor_pesos_2026": int(fila["valor"]),
+            "descripcion": fila.get("descripcion", ""),
+            "norma": f"Tarifa propia HUS 2026 ({fila.get('tipo', 'PROPIA')})",
+            "resolucion": _RESOLUCIONES.get(
+                fila.get("norma", ""), "Resolución 054 de 2026 + Resolución 124 de 2026 ESE HUS"
+            ),
+        }
     return None
+
+
+# Cómo se cita cada resolución en el dictamen. La clave es lo que el generador
+# graba en el catálogo; sin clave, la cita histórica (054 + 124 de 2026).
+_RESOLUCIONES: dict[str, str] = {
+    "RES_283_2026": "Resolución 283 de 2026 ESE HUS",
+}
+
+
+def tarifa_por_niveles(cups: str) -> list[int] | None:
+    """Los valores de un CUPS que la resolución publica por NIVELES.
+
+    20-08-2026. La Res. 283/2026 trae cuatro códigos repetidos con valores
+    distintos —399802 HEMOFILTRACIÓN VENOVENOSA a $5.450.000, $7.260.000 y
+    $9.075.000— sin decir cuál aplica a cada caso. Quedaron FUERA del catálogo
+    a propósito: elegir uno sería inventarle al dictamen una cifra que puede no
+    ser la del paciente.
+
+    Devolverlos acá permite que el motor AVISE («esta tarifa tiene tres
+    niveles, verifíquela») en vez de callar o de afirmar la que no es.
+    """
+    if not cups:
+        return None
+    meta = _meta_propias()
+    niveles = (meta.get("res_283_2026") or {}).get("por_niveles_excluidos") or {}
+    k = str(cups).strip().upper()
+    return niveles.get(k) or niveles.get(_cups_base(k))
+
+
+def _meta_propias() -> dict:
+    """El bloque `_meta` del catálogo comprimido (leído una sola vez)."""
+    global _CACHE_META_PROPIAS
+    if _CACHE_META_PROPIAS is not None:
+        return _CACHE_META_PROPIAS
+    meta: dict = {}
+    try:
+        with gzip.open(_RUTA_PROPIAS, "rt", encoding="utf-8") as f:
+            meta = json.load(f).get("_meta", {}) or {}
+    except (OSError, EOFError, ValueError, KeyError, TypeError):
+        meta = {}
+    _CACHE_META_PROPIAS = meta
+    return meta
+
+
+# ─── Manual SOAT 2026 completo — Circular Externa 047 de 2025 ───────────────
+#
+# Los cuatro códigos de TARIFAS_SOAT_2026 se transcribieron a mano del PDF
+# oficial. La tabla completa —1.507 códigos— se lee del catálogo comprimido
+# que genera tools/generar_soat_uvb_2026_json.py leyendo ese mismo PDF. Los
+# dos coinciden exactamente en los cuatro: esa es la prueba de que la lectura
+# automática del escaneo no inventó cifras.
+#
+# Sin esta tabla el sistema respondía «sin tarifa local — consulte el Manual
+# SOAT 2026 oficial» para 1.503 de los 1.507 códigos, justo cuando la EPS
+# objeta la tarifa. Importa especialmente en los contratos pactados contra
+# el SOAT (FAMISANAR: «SOAT UVB vigente −5%»; Policía Nacional: «UVB −8%»).
+
+_RUTA_SOAT_2026 = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "data", "soat_uvb_2026.json.gz"
+)
+_CACHE_SOAT_2026: dict[str, tuple[float, int, str, str]] | None = None
+_CACHE_INTEGRALES: set[str] | None = None
+
+_RUTA_PROPIAS = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "data", "tarifas_propias_hus.json.gz"
+)
+_CACHE_PROPIAS: dict[str, dict] | None = None
+_CACHE_META_PROPIAS: dict | None = None
+
+
+def tarifas_soat_2026_completas() -> dict[str, tuple[float, int, str, str]]:
+    """Catálogo completo de la Circular 047/2025, con la misma forma que
+    TARIFAS_SOAT_2026: {codigo: (factor_uvb, valor_pesos, descripcion, norma)}.
+
+    Se lee una sola vez y se deja en memoria. Si el archivo no está, devuelve
+    los cuatro códigos transcritos a mano y el sistema sigue funcionando.
+    """
+    global _CACHE_SOAT_2026, _CACHE_INTEGRALES
+    if _CACHE_SOAT_2026 is not None:
+        return _CACHE_SOAT_2026
+
+    from app.services.uvb import calcular_valor_pesos
+
+    catalogo: dict[str, tuple[float, int, str, str]] = {}
+    integrales: set[str] = set()
+    try:
+        with gzip.open(_RUTA_SOAT_2026, "rt", encoding="utf-8") as f:
+            datos = json.load(f)
+        for codigo, fila in (datos.get("tarifas") or {}).items():
+            cod = str(codigo).strip().upper()
+            uvb = float(fila["uvb"])
+            catalogo[cod] = (
+                uvb,
+                calcular_valor_pesos(uvb, 2026),
+                str(fila.get("descripcion") or "").strip(),
+                "CIRCULAR_047_2025",
+            )
+            if fila.get("integral"):
+                integrales.add(cod)
+    except (OSError, EOFError, ValueError, KeyError, TypeError):
+        # Catálogo ausente o dañado: se sigue con lo transcrito a mano. Nunca
+        # se inventa una tarifa para rellenar.
+        catalogo = {}
+
+    # Lo transcrito a mano manda sobre lo leído del escaneo.
+    catalogo.update(TARIFAS_SOAT_2026)
+    _CACHE_SOAT_2026 = catalogo
+    _CACHE_INTEGRALES = integrales
+    return catalogo
+
+
+def es_atencion_integral(codigo: str) -> bool:
+    """True si el código SOAT es un PAQUETE quirúrgico todo-incluido (sala,
+    honorarios, anestesia, materiales y estancia en un solo valor), bajo el
+    título 'Atención integral... de intervenciones quirúrgicas' de la Circular
+    047/2025. Es otra modalidad, distinta del pago por grupo quirúrgico."""
+    if _CACHE_INTEGRALES is None:
+        tarifas_soat_2026_completas()
+    return str(codigo).strip().upper() in (_CACHE_INTEGRALES or set())
 
 
 def buscar_tarifa_soat_2026(cups: str) -> dict | None:
@@ -372,8 +548,9 @@ def buscar_tarifa_soat_2026(cups: str) -> dict | None:
     if not cups:
         return None
     k = cups.strip().upper()
-    if k in TARIFAS_SOAT_2026:
-        f, v, d, n = TARIFAS_SOAT_2026[k]
+    fila = tarifas_soat_2026_completas().get(k)
+    if fila:
+        f, v, d, n = fila
         return {
             "codigo_cups": k,
             "factor_uvb": f,
@@ -384,6 +561,15 @@ def buscar_tarifa_soat_2026(cups: str) -> dict | None:
     return None
 
 
+def _pesos(valor: float) -> str:
+    """$14.819.100 — punto de miles, como se escribe en Colombia.
+
+    El bloque de abajo va al prompt de la IA: si le llega '$14,819,100'
+    la IA lo copia así al dictamen y el auditor recibe una cifra escrita
+    a la gringa en un documento que va radicado a la EPS."""
+    return "$" + f"{int(round(valor)):,}".replace(",", ".")
+
+
 def contexto_tarifa_oficial(cups: str) -> str:
     """Construye un bloque de texto para inyectar al prompt IA con los
     valores oficiales conocidos del CUPS. Devuelve cadena vacía si no hay match.
@@ -392,14 +578,29 @@ def contexto_tarifa_oficial(cups: str) -> str:
 
     hus = buscar_tarifa_propia_hus(cups)
     if hus:
+        _res = hus.get("resolucion") or "Res. 054/2026 + Res. 124/2026 ESE HUS"
         bloques.append(
-            f"[TARIFA PROPIA HUS - Res. 124/2026 · código IPS {hus['codigo_ips']}]\n"
+            f"[TARIFA PROPIA HUS - {_res} · código IPS {hus['codigo_ips']}]\n"
             f"Descripción: {hus['descripcion']}\n"
             f"Factor: {hus['factor_smdlv']} SMDLV → Valor oficial 2026: "
             f"${hus['valor_pesos_2026']:,.0f}\n"
             "Este es el valor exacto publicado en la resolución institucional. "
             "Si la EPS reconoce un valor menor sin soporte contractual, defender "
-            "la tarifa oficial citando la Res. 124 de marzo 25 de 2026 ESE HUS."
+            f"la tarifa oficial citando la {_res}."
+        )
+
+    # Tarifa publicada por niveles: se avisa, no se elige.
+    niveles = tarifa_por_niveles(cups)
+    if niveles:
+        _lista = ", ".join(_pesos(v) for v in niveles)
+        bloques.append(
+            f"[TARIFA PROPIA HUS POR NIVELES - CUPS {cups}]\n"
+            f"La Resolución 283 de 2026 publica este código con {len(niveles)} "
+            f"valores distintos: {_lista}.\n"
+            "NO afirmes ninguno de esos valores como la tarifa del caso: la "
+            "resolución no dice cuál aplica. Indica que la tarifa institucional "
+            "de este procedimiento está publicada por niveles y debe verificarse "
+            "contra el nivel efectivamente prestado."
         )
 
     soat = buscar_tarifa_soat_2026(cups)
@@ -407,10 +608,68 @@ def contexto_tarifa_oficial(cups: str) -> str:
         bloques.append(
             f"[TARIFA SOAT 2026 - Circular 047/2025 · CUPS {soat['codigo_cups']}]\n"
             f"Descripción: {soat['descripcion']}\n"
-            f"Factor: {soat['factor_uvb']} UVB × $12.110 = ${soat['valor_pesos_2026']:,.0f}\n"
+            f"Factor: {soat['factor_uvb']} UVB × $12.110 = {_pesos(soat['valor_pesos_2026'])}\n"
             "Este es el valor SOAT pleno vigente 2026. Si el contrato pactó "
-            f"'SOAT -X%', aplicar: ${soat['valor_pesos_2026']:,.0f} × (1 - X/100)."
+            f"'SOAT -X%', aplicar: {_pesos(soat['valor_pesos_2026'])} × (1 - X/100)."
         )
+
+    # ── Cirugías: el SOAT no las tarifa por CUPS, sino por GRUPO ────────
+    #
+    # 15-09-2026 (mesa de pruebas, tanda 2). Los cinco dictámenes de tarifa se
+    # ratificaron y el defecto era el mismo en los cinco: ni una sola cuenta.
+    # Se midió por qué: para un CUPS quirúrgico este contexto salía VACÍO —cero
+    # caracteres— porque el tarifario SOAT está indexado por código SOAT y una
+    # cirugía no tiene uno solo, tiene CINCO componentes de su grupo. La IA se
+    # sentaba a escribir sin un número y escribía «corresponde exactamente».
+    #
+    # El hospital ya tenía la calculadora: `liquidador_cirugias`. Su único
+    # usuario en todo el programa era la pantalla manual de liquidación. Acá se
+    # enchufa al análisis, que es donde hace falta.
+    #
+    # Se liquida a SOAT PLENO a propósito: es lo que rige sin acuerdo de
+    # voluntades, y el ajuste contractual —si lo hay— se aplica sobre esta base,
+    # que es lo que dice el propio bloque.
+    if not soat:
+        try:
+            from app.services.liquidador_cirugias import es_cirugia_por_grupo, liquidar_cirugia
+
+            if es_cirugia_por_grupo(cups):
+                liq = liquidar_cirugia(cups) or {}
+                if liq.get("total_pesos"):
+                    renglones = "\n".join(
+                        f"  · {ln['concepto']} (cód. SOAT {ln['codigo_soat']}): "
+                        f"{ln['uvb']} UVB = {_pesos(ln['valor_pesos'])}"
+                        for ln in liq.get("lineas") or []
+                        if ln.get("disponible")
+                    )
+                    faltan = liq.get("componentes_faltantes") or []
+                    aviso_faltan = (
+                        f"\nOJO: no se pudo liquidar {len(faltan)} componente(s) "
+                        f"({', '.join(map(str, faltan))}): el total de abajo es PARCIAL "
+                        "y no puede presentarse como la liquidación completa."
+                        if faltan
+                        else ""
+                    )
+                    bloques.append(
+                        f"[LIQUIDACIÓN SOAT DE LA CIRUGÍA - CUPS {cups} · grupo quirúrgico "
+                        f"{liq.get('grupo')}]\n"
+                        f"Descripción: {liq.get('descripcion_cups')}\n"
+                        f"{renglones}\n"
+                        f"  TOTAL: {liq.get('total_uvb')} UVB × "
+                        f"{_pesos(liq.get('uvb_vigente'))} = "
+                        f"{_pesos(liq.get('total_pesos'))} a SOAT PLENO."
+                        f"{aviso_faltan}\n"
+                        "USA ESTAS CIFRAS. En una glosa de tarifa gana quien hace la "
+                        "cuenta: escribe el grupo quirúrgico, las UVB y el total, y "
+                        "compáralos con el valor facturado. Si lo facturado es IGUAL o "
+                        "MENOR que este total, dilo con las dos cifras — no hay mayor "
+                        "valor que glosar. Si el contrato pactó 'SOAT -X%', aplica el "
+                        "descuento sobre este total y muestra la operación. NUNCA "
+                        "escribas que el valor 'corresponde exactamente' sin exhibir "
+                        "la liquidación."
+                    )
+        except Exception:  # noqa: BLE001 — sin liquidación el bloque simplemente no va
+            pass
 
     return "\n\n".join(bloques)
 
@@ -427,8 +686,10 @@ def tarifa_a_banner_dict(cups: str) -> dict | None:
             "valor_pactado": float(hus["valor_pesos_2026"]),
             "tipo_tarifa": "VALOR_FIJO",
             "factor_ajuste": 0.0,
-            "modalidad": "TARIFA PROPIA HUS (Res. 124/2026)",
-            "contrato_numero": "Resolución 054 de 2026 + Resolución 124 de 2026 ESE HUS",
+            "modalidad": f"TARIFA PROPIA HUS ({hus.get('resolucion') or 'Res. 124/2026'})",
+            "contrato_numero": (
+                hus.get("resolucion") or "Resolución 054 de 2026 + Resolución 124 de 2026 ESE HUS"
+            ),
             "fuente_archivo": "Catálogo oficial HUS",
             "eps": None,
             "vigencia_desde": None,
@@ -450,3 +711,112 @@ def tarifa_a_banner_dict(cups: str) -> dict | None:
             "vigencia_hasta": None,
         }
     return None
+
+
+# ── Cuál de los números del texto es el CUPS ─────────────────────────────
+# 15-09-2026 (mesa de pruebas, tanda 4). La cesárea #3049 volvió a salir sin
+# una sola cifra aunque el liquidador de cirugías ya estaba montado y funciona.
+# El motivo no era el liquidador: era a QUÉ número se lo preguntaba.
+#
+# El texto de FAMISANAR viene así:
+#   «TA5801 1440278 Los cargos por procedimientos ... 740001 CESAREA
+#    SEGMENTARIA TRANSPERITONEAL $ 1.980.300 733101 - SALA DE PARTOS»
+#
+# El motor tomaba el PRIMER número que se pareciera a un código —1440278, que
+# es el radicado de la entidad— y le preguntaba al tarifario por él. No existe,
+# así que la respuesta era vacía y la IA se quedaba sin números, justo en una
+# glosa de tarifa, que es donde gana quien hace la cuenta.
+#
+# Acá no se adivina cuál es el CUPS: se le pregunta al catálogo por TODOS los
+# candidatos y se queda el que existe. Si existe más de uno —el CUPS del
+# procedimiento y el de un servicio institucional, por ejemplo— van los dos con
+# su nombre, y que la IA use el del servicio objetado: dos datos verificados no
+# son una adivinanza, y elegir por nosotros sí lo sería (regla 6 del proyecto).
+_RE_CANDIDATOS_A_CUPS = re.compile(r"\b(?=[0-9A-Z]*[0-9])[0-9]{2,7}[A-Z]?[0-9]{0,3}[A-Z]?\b")
+_MAX_CUPS_EN_EL_PROMPT = 3
+
+
+def contexto_de_los_cups_del_texto(texto: str) -> str:
+    """La liquidación oficial de los códigos del texto que el catálogo reconoce.
+
+    Cadena vacía si ninguno existe — que es lo honesto: sin código en el
+    catálogo no hay cifra que exhibir, y escribir una sería inventarla.
+    """
+    if not texto:
+        return ""
+    vistos: list[str] = []
+    for cand in _RE_CANDIDATOS_A_CUPS.findall(str(texto).upper()):
+        if cand not in vistos:
+            vistos.append(cand)
+    contextos: list[str] = []
+    reconocidos: list[str] = []
+    for cand in vistos:
+        ctx = contexto_tarifa_oficial(cand)
+        if ctx:
+            contextos.append(ctx.strip())
+            reconocidos.append(cand)
+        if len(contextos) >= _MAX_CUPS_EN_EL_PROMPT:
+            break
+    if not contextos:
+        return ""
+    if len(contextos) == 1:
+        return contextos[0]
+    encabezado = (
+        f"EL TEXTO TRAE {len(contextos)} CÓDIGOS QUE EL CATÁLOGO RECONOCE "
+        f"({', '.join(reconocidos)}). Usa el del servicio que la entidad objetó "
+        "y no mezcles las liquidaciones.\n\n"
+    )
+    return encabezado + "\n\n".join(contextos)
+
+
+# ── La tarifa institucional del HUS, escrita para la EPS ──────────────────
+#
+# 16-09-2026. Del acta de conciliación del 2 y 3 de septiembre que entregó el
+# auditor: 146 renglones, $211.374.401 objetados, CERO levantados. El auditor de
+# la EPS escribió su motivo 146 veces, y el más repetido no pide una norma:
+#
+#     «SE MANTIENE GLOSA NO SE ANEXA TARIFA INSTITUCIONAL PARA MEDICAMENTO
+#      E INSUMOS»                                            (42 veces)
+#     «SE RATITIFA GLOSA POR MAYOR VALOR FACTURADO PARA LA FECHA DE LA
+#      ATENCION»                                             (40 veces)
+#     «SE RATIFICA GLOSA NO SE ANEXA SOPORTE DE PATOLOGIA… ANEXAN OTROS
+#      DOCUMENTOS QUE NO SE ESTAN SOLICITANDO EN LA GLOSA INICIAL» (31 veces)
+#
+# Pide el DOCUMENTO de la tarifa, no el fundamento jurídico de la tarifa. El
+# motor tiene 2.594 códigos tarifados del HUS con su número de resolución, y no
+# los estaba nombrando en ningún escrito. De los 4.305 renglones de tarifa del
+# cargue del 16-09, 1.991 ($103.096.186) tienen su código en ese catálogo.
+
+
+def frase_de_la_tarifa_institucional(texto: str) -> str:
+    """La tarifa propia del HUS del código que aparezca en el texto.
+
+    Cadena vacía si ningún código del texto está en el catálogo. Se nombra el
+    código, la descripción, el valor y la resolución que lo fija — que es lo que
+    la entidad pide cuando dice «no se anexa tarifa institucional».
+
+    No se afirma que ese valor sea el facturado: el catálogo no sabe qué se
+    facturó, y afirmarlo sería inventar. Se aporta la tarifa; la comparación la
+    hace quien tiene la factura.
+    """
+    if not texto:
+        return ""
+    for cand in _RE_CANDIDATOS_A_CUPS.findall(str(texto).upper()):
+        fila = buscar_tarifa_propia_hus(cand)
+        if not fila:
+            continue
+        valor = fila.get("valor_pesos_2026")
+        if not valor:
+            continue
+        desc = str(fila.get("descripcion") or "").strip()
+        desc = f" ({desc})" if desc else ""
+        return (
+            f"EN CUANTO A LA TARIFA INSTITUCIONAL REQUERIDA: EL CÓDIGO "
+            f"{fila.get('codigo_ips') or cand}{desc} SE ENCUENTRA TARIFADO EN "
+            f"{_pesos(float(valor))} EN EL MANUAL DE TARIFAS PROPIAS DE LA ESE "
+            f"HOSPITAL UNIVERSITARIO DE SANTANDER, ADOPTADO MEDIANTE LAS "
+            f"RESOLUCIONES 054, 124 Y 283 DE 2026, VIGENTES PARA LA FECHA DE "
+            f"PRESTACIÓN DEL SERVICIO Y AJUSTADAS CONFORME AL DECRETO 2423 DE "
+            f"1996, QUE SE APORTA COMO SOPORTE DE LA TARIFA APLICADA. "
+        )
+    return ""

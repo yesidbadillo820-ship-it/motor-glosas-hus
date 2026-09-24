@@ -1,13 +1,14 @@
 from sqlalchemy import (
+    Boolean,
     Column,
-    Integer,
-    String,
-    Float,
     DateTime,
-    Text,
+    Float,
     ForeignKey,
     Index,
+    Integer,
     LargeBinary,
+    String,
+    Text,
 )
 from sqlalchemy.sql import func
 from app.database import Base
@@ -43,6 +44,21 @@ class GlosaRecord(Base):
     modelo_ia = Column(String(100))
     workflow_state = Column(String(50), default="RADICADA")
     score = Column(Float, default=0.0)
+    # 09-09-2026. OJO: `score` de arriba NO es la «Confianza» que el auditor ve
+    # en pantalla. `score` es la fórmula vieja de probabilidad de éxito
+    # (`_calcular_score`: 99 si es extemporánea, 92 ratificación, 90 urgencia,
+    # 75 tarifa, 85 el resto, +5 con PDF). La Confianza es otra cosa: los siete
+    # factores de `confidence_scorer.calcular_confianza` —cláusula, precedente,
+    # soportes, citas, cálculo…— y hasta hoy se calculaba, se mostraba y se
+    # botaba.
+    #
+    # Por eso, con 397 glosas analizadas, la pregunta que el área necesitaba
+    # responder —«¿un modelo de IA da mejor Confianza que otro?»— no se podía
+    # contestar con datos: el número no estaba guardado en ninguna parte. Se
+    # guarda de 0 a 100 (no de 0 a 1) para que se lea igual que en pantalla.
+    confianza_score = Column(Float)
+    # «alto» | «medio» | «bajo» — el nivel que acompaña al número.
+    confianza_nivel = Column(String(10))
     prioridad = Column(String(50), default="NORMAL")
     responsable = Column(String(200))
     fecha_vencimiento = Column(DateTime(timezone=True))
@@ -272,6 +288,57 @@ class ComentarioGlosaRecord(Base):
     creado_en = Column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (Index("ix_comentarios_glosa", "glosa_id", "creado_en"),)
+
+
+class SoporteMesaRecord(Base):
+    """Un soporte que el auditor sube DESDE la mesa, en plena audiencia.
+
+    Va aparte del indexador del hospital a propósito. Aquel recorre el share
+    y solo LEE lo que ya estaba archivado; su índice se reconstruye entero
+    cada tantas horas, así que un archivo que se meta ahí a mano puede
+    desaparecer en la siguiente pasada. Lo que se sube en una mesa es
+    evidencia de esa mesa y no se puede perder: queda registrada con quién la
+    subió y cuándo, que es lo que después se cita en el acta.
+
+    EL ARCHIVO VA A DISCO, NO A LA BASE. Los escaneos que maneja cartera
+    pesan entre 25 y 40 MB. Guardarlos como base64 en SQLite los inflaba un
+    33% y, peor, obligaba a cargarlos enteros en memoria para cualquier cosa
+    —hasta para LISTARLOS—. El contenedor del hospital corre con 640 MB de
+    tope y el compose ya documenta que el OOM killer mató procesos antes:
+    listar diez soportes de 40 MB lo habría tumbado en plena audiencia.
+    Ahora solo se guardan los datos del archivo, y el archivo vive en
+    `/data/soportes_mesa/`, en el mismo volumen persistente que la base.
+
+    Se guarda por FACTURA, no por renglón: una factura con doce glosas
+    comparte sus soportes, y obligar a subir el mismo PDF doce veces en una
+    audiencia es tiempo que no hay.
+    """
+
+    __tablename__ = "soportes_mesa"
+
+    id = Column(Integer, primary_key=True, index=True)
+    mesa_id = Column(Integer, ForeignKey("mesas_conciliacion.id", ondelete="CASCADE"), index=True)
+    # Sin `index=True` acá: el índice compuesto de abajo ya cubre la búsqueda
+    # que de verdad se hace (los soportes de UNA factura de UNA mesa), y dos
+    # índices sobre lo mismo solo cuestan escrituras.
+    factura = Column(String(50))
+    nombre = Column(String(300))
+    mime_type = Column(String(100))
+    tamano_bytes = Column(Integer)
+    # Dónde quedó el archivo, relativo a la carpeta de soportes de mesa.
+    ruta_relativa = Column(String(400))
+    # Para saber si el archivo se dañó o alguien lo cambió por fuera. Un
+    # soporte alterado no sirve como evidencia, y peor: engaña.
+    sha256 = Column(String(64))
+    # Los soportes subidos ANTES de pasar a disco (08-09-2026) viven acá.
+    # Se siguen leyendo para no perder nada de lo ya cargado; los nuevos
+    # nunca lo usan.
+    contenido_b64 = Column(Text)
+    nota = Column(String(500))  # para qué sirve este soporte, en la mesa
+    subido_por = Column(String(200))
+    subido_en = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_soportes_mesa_por_factura", "mesa_id", "factura"),)
 
 
 class PlantillaGoldRecord(Base):
@@ -603,6 +670,34 @@ class SugerenciaRecord(Base):
     nota_admin = Column(Text, nullable=True)
 
 
+class EnvioCorreoRecord(Base):
+    """Cada intento de envío de correo del motor (20-08-2026).
+
+    POR QUÉ EXISTE. Yesid configuró el correo y preguntó: «¿cómo miro eso
+    acá?». Hasta ahora no se podía: cada correo salía y no quedaba ni rastro
+    en el portal. Para saber si algo se había enviado había que entrar a la
+    bandeja de Gmail de la cuenta que envía, que es justo lo que un auditor
+    no debería tener que hacer.
+
+    OJO CON LO QUE ESTO SIGNIFICA, que no es poco: acá queda si el servidor de
+    correo ACEPTÓ el mensaje. Que después LLEGUE al buzón del gestor es otra
+    cosa — si la dirección no existe, el rebote llega minutos más tarde a la
+    cuenta que envía y NO se ve desde acá. Esa distinción se dice en pantalla:
+    prometer entrega sería mentir.
+    """
+
+    __tablename__ = "envios_correo"
+
+    id = Column(Integer, primary_key=True, index=True)
+    destinatario = Column(String(200), index=True, nullable=False)
+    asunto = Column(String(300), nullable=True)
+    # De dónde salió: "recepcion", "prueba", "alertas", "excel-recepcion"…
+    contexto = Column(String(60), index=True, nullable=True)
+    aceptado = Column(Boolean, default=False, nullable=False)
+    error = Column(Text, nullable=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
 class LoteImportacionRecord(Base):
     """Histórico de lotes de Importación Masiva (IM Fase 1.3).
 
@@ -664,34 +759,6 @@ class ImportacionRecepcionRecord(Base):
     glosa_ids = Column(Text, nullable=True)
     estado = Column(String(20), default="LISTO", index=True)
     # LISTO | SIN_ARCHIVO | ERROR
-
-
-class NoticiaSaludRecord(Base):
-    """Noticias del sector salud Colombia traídas vía RSS de fuentes
-    oficiales y especializadas (ConsultorSalud, MinSalud, ACHC, etc.).
-
-    Se muestran en el dashboard del auditor al loguearse — directiva
-    Yesid mayo 2026: "que cuando el auditor entre salga como un script
-    con las noticias mas importantes".
-
-    Fuente -> URL del feed/sitio. Hash sirve para dedupe entre fetches
-    (mismo titulo+url pueden venir múltiples veces si el feed se
-    actualiza).
-    """
-
-    __tablename__ = "noticias_salud"
-
-    id = Column(Integer, primary_key=True, index=True)
-    titulo = Column(String(500), nullable=False)
-    resumen = Column(Text, nullable=True)
-    url = Column(String(800), nullable=True)
-    fuente = Column(String(80), index=True, nullable=False)
-    fecha_publicacion = Column(DateTime(timezone=True), index=True, nullable=True)
-    indexada_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
-    hash_unico = Column(String(64), index=True, nullable=False)
-    activa = Column(Integer, default=1, nullable=False, index=True)
-    # Categorías típicas: NORMATIVA | NOTICIA | OPINION | ALERTA
-    categoria = Column(String(40), default="NOTICIA", index=True)
 
 
 class NotaPrivadaRecord(Base):
@@ -967,6 +1034,479 @@ class CredencialAccesoLog(Base):
     motivo = Column(Text, nullable=True)
 
 
+# ─── Paquetes de glosas del ADRES ────────────────────────────────────────────
+#
+# El ADRES glosa por "paquete": un lote de reclamaciones con su reporte de
+# glosas ítem por ítem. Antes eso vivía en un Excel con macro que el equipo
+# llenaba a mano; estas tres tablas lo traen al sistema para que el gestor
+# escriba un número de factura y tenga todo al frente.
+
+
+class PaqueteAdresRecord(Base):
+    """Un cargue del reporte de glosas del ADRES."""
+
+    __tablename__ = "paquetes_adres"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    numero_paquete = Column(String(30), index=True)
+    archivo = Column(String(300))
+    importado_en = Column(DateTime(timezone=True), server_default=func.now())
+    importado_por = Column(String(200))
+    total_filas = Column(Integer, default=0)
+    total_facturas = Column(Integer, default=0)
+    valor_glosado = Column(Float, default=0.0)
+    nota = Column(Text)
+    # Catálogo de centros de costos del hospital (JSON). Sale de la hoja oculta
+    # de la macro; si no mandan macro, se guarda el catálogo que trae el bot.
+    catalogo_centros = Column(Text)
+
+
+class GlosaAdresRecord(Base):
+    """Una glosa del ADRES sobre un ítem de una factura.
+
+    Las 16 primeras columnas son el reporte tal cual; las que siguen son el
+    trabajo: lo que el bot dedujo (clasificación, centro de costos, sugerencia)
+    y lo que decide el gestor (aceptar/objetar/subsanar y su valor).
+    """
+
+    __tablename__ = "glosas_adres"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    paquete_id = Column(Integer, index=True, nullable=False)
+    # Clave normalizada (sin el HUS ni los ceros) para buscar por factura.
+    factura_clave = Column(String(30), index=True, nullable=False)
+    factura = Column(String(50), nullable=False)
+    radicacion = Column(String(50))
+    cod_habilitacion = Column(String(30))
+    doc_victima = Column(String(50))
+    consecutivo = Column(String(20))
+    tipo_elemento = Column(String(60))
+    codigo = Column(String(60), index=True)
+    descripcion = Column(Text)
+    causal_codigo = Column(String(10), index=True)
+    causal_texto = Column(Text)
+    anotacion = Column(Text)
+    cant_reclamada = Column(Float, default=0.0)
+    valor_reclamado = Column(Float, default=0.0)
+    cant_aprobada = Column(Float, default=0.0)
+    valor_aprobado = Column(Float, default=0.0)
+    valor_glosado = Column(Float, default=0.0)
+    # Lo que dedujo el bot
+    clasificacion = Column(String(60), index=True)
+    centro_costos = Column(String(80))
+    # Quién puso el centro de costos a mano (vacío = lo propuso el bot). Sirve
+    # para no volver a pisarlo cuando se recarga el paquete.
+    centro_costos_por = Column(String(200))
+    gestor = Column(String(120), index=True)
+    medico = Column(String(120))
+    sugerencia = Column(String(20))
+    confianza = Column(String(20))
+    motivo = Column(Text)
+    estado_detallado = Column(String(30))
+    # Renglón de una GLOSA TOTAL: el ADRES glosó la reclamación entera por el
+    # FURIPS y el reporte lista los ítems por debajo, pero sin causal propia.
+    # No se responden uno por uno, así que la pantalla no los muestra.
+    glosa_total = Column(Boolean, default=False, index=True)
+    # El reporte del ADRES abre UNA FILA POR CADA CAUSAL del mismo ítem. Las
+    # filas se conservan todas (el gestor decide causal por causal), pero solo
+    # una de cada ítem cuenta para la plata: si no, la glosa sale al doble o al
+    # triple. En el paquete 31078 la suma cruda daba $585M contra $297M reales.
+    cuenta_valor = Column(Boolean, default=True, index=True)
+    # Causales que trabajan dos áreas (hoy la 4506): los gestores por
+    # FACTURACION y las médicas por PERTINENCIA. Quién la toma depende de qué
+    # se glosó, así que la reparte un SUPER ADMIN — el bot solo sugiere.
+    requiere_asignacion = Column(Boolean, default=False, index=True)
+    area_sugerida = Column(String(60))
+    motivo_area = Column(Text)
+    area_asignada_por = Column(String(200))
+    area_asignada_en = Column(DateTime(timezone=True))
+    # Lo que decide el gestor
+    decision = Column(String(20), index=True)  # SE ACEPTA | SE OBJETA | SE SUBSANA
+    observacion_tecnico = Column(Text)
+    cantidad_aceptada = Column(String(20))
+    valor_aceptado = Column(Float, default=0.0)
+    decidido_por = Column(String(200))
+    decidido_en = Column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_glosas_adres_paq_factura", "paquete_id", "factura_clave"),)
+
+
+class FacturaAdresRecord(Base):
+    """Estado de auditoría de una factura del paquete.
+
+    Sirve para la lista que ve el gestor al abrir la pantalla («qué me falta»)
+    y para poder **cerrar** una factura cuando termina y **reabrirla** si
+    después hay que corregir algo.
+    """
+
+    __tablename__ = "facturas_adres"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    paquete_id = Column(Integer, index=True, nullable=False)
+    factura_clave = Column(String(30), index=True, nullable=False)
+    factura = Column(String(50), nullable=False)
+    radicacion = Column(String(50))
+    doc_victima = Column(String(50))
+    gestor = Column(String(120), index=True)
+    medico = Column(String(120))
+    # PENDIENTE | EN PROCESO | CERRADA
+    estado = Column(String(20), default="PENDIENTE", index=True)
+    # Lo que el ADRES dice que tiene glosado esta factura, del archivo de
+    # facturas del paquete. Es la única cifra oficial: el reporte por ítem
+    # repite renglones. Vacío = no se cargó ese archivo.
+    valor_glosado_oficial = Column(Float)
+    cerrada_por = Column(String(200))
+    cerrada_en = Column(DateTime(timezone=True))
+    reabierta_por = Column(String(200))
+    reabierta_en = Column(DateTime(timezone=True))
+    nota = Column(Text)
+
+    __table_args__ = (Index("ix_facturas_adres_paq_clave", "paquete_id", "factura_clave"),)
+
+
+class ItemDetalladoAdresRecord(Base):
+    """Un renglón del detallado de la factura, ya cruzado con el reporte.
+
+    Sale de la bitácora del ajustador: dice de cada servicio si el ADRES lo
+    pagó, si sigue glosado o si quedó a medias.
+    """
+
+    __tablename__ = "items_detallado_adres"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    paquete_id = Column(Integer, index=True, nullable=False)
+    factura_clave = Column(String(30), index=True, nullable=False)
+    factura = Column(String(50))
+    grupo = Column(String(120))
+    codigo = Column(String(60))
+    nombre = Column(Text)
+    cantidad = Column(Float, default=0.0)
+    valor_facturado = Column(Float, default=0.0)
+    valor_reclamado = Column(Float, default=0.0)
+    valor_aprobado = Column(Float, default=0.0)
+    valor_glosado = Column(Float, default=0.0)
+    accion = Column(String(30), index=True)  # QUITADO | AJUSTADO | CONSERVADO | SIN_CRUCE | …
+    cantidad_nueva = Column(Float, default=0.0)
+    valor_nuevo = Column(Float, default=0.0)
+    cruce_por = Column(String(30))
+    tipo_renglon = Column(String(20))  # ITEM | DESGLOSE
+    causales = Column(Text)
+    observacion = Column(Text)
+
+    __table_args__ = (Index("ix_items_det_adres_paq_factura", "paquete_id", "factura_clave"),)
+
+
+# ============================================================
+# PRE-AUDITORÍA SINAC — recepción de oficios de Facturación,
+# auditoría de soportes y oficios de devolución (DEV-PRE-AUD).
+# ============================================================
+
+
+class EgresoRipsRecord(Base):
+    """La fecha de egreso de una factura, leída del RIPS y guardada.
+
+    22-09-2026. El Excel del consolidado muestra los meses transcurridos desde
+    el egreso (lo pidió Yesid, y es el reloj de la prescripción). Esa fecha
+    vive en el RIPS del servidor de facturación electrónica: leerla en vivo
+    para miles de filas tardaría más de lo que aguanta la conexión del motor.
+    Acá se guarda la primera lectura y las siguientes salen al instante.
+
+    También se guardan las lecturas FALLIDAS (`problema` dice por qué), para
+    no gastar el tiempo de cada export volviendo a buscar un RIPS que no
+    está; a la semana se reintenta, por si ya lo subieron.
+    """
+
+    __tablename__ = "preaud_egresos_rips"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura = Column(String(30), nullable=False, unique=True, index=True)
+    fecha_egreso = Column(DateTime(timezone=True), nullable=True)
+    # El RIPS no traía fecha de salida y se dedujo de la última atención (se
+    # puede quedar corta: caso HUS559324). La pantalla y el Excel lo dicen.
+    egreso_deducido = Column(Boolean, default=False, nullable=False)
+    archivo = Column(String(400), nullable=True)
+    problema = Column(String(300), nullable=True)
+    leido_en = Column(DateTime(timezone=True), nullable=False)
+
+
+class OficioRecepcionRecord(Base):
+    """Oficio radicado por Facturación que entrega facturas a pre-auditoría.
+
+    El plazo para auditar es de 3 días hábiles, contados a partir del día
+    siguiente al recibo del oficio (semáforo verde/amarillo/rojo/vencido).
+    """
+
+    __tablename__ = "preaud_oficios_recepcion"
+
+    id = Column(Integer, primary_key=True, index=True)
+    numero_radicado = Column(String(60), nullable=False)  # ej. FHUS-AS-I00768-26
+    fecha_recibido = Column(DateTime(timezone=True), nullable=False, index=True)  # con hora
+    observaciones = Column(Text, nullable=True)
+    archivo_dgh = Column(String(300), nullable=True)  # Excel del consecutivo DGH importado
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+    creado_por = Column(String(200), nullable=True)
+
+    __table_args__ = (Index("ix_preaud_oficio_radicado", "numero_radicado", unique=True),)
+
+
+# ---------- FUENTES: las alimenta el auditor subiendo Excel (upsert) ----------
+
+
+class RadicacionCuentaRecord(Base):
+    """FUENTE 1 — RADICACIÓN DE CUENTAS (reporte de DGH).
+
+    Dice, por factura, en qué ENVÍO (consecutivo de radicación) va, cuándo se
+    recibió el documento, el valor, el NIT y la entidad. El auditor la alimenta
+    subiendo el Excel; al re-subir se ACTUALIZA fila por fila (upsert por
+    factura) y nunca se duplica: la última carga es la verdad vigente. El
+    consolidado toma de aquí F_RECIBIDO, F_FACTURA, VALOR, NIT y ENTIDAD.
+    """
+
+    __tablename__ = "preaud_fuente_radicacion"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura = Column(String(30), nullable=False, index=True)  # identidad de la fuente
+    envio = Column(String(30), nullable=False, index=True)
+    f_recibido = Column(DateTime(timezone=True), nullable=True)  # Radicacion.FechaDocumento
+    f_factura = Column(DateTime(timezone=True), nullable=True)  # CxC.Fecha
+    valor = Column(Float, default=0.0, nullable=False)  # CxC.Valor
+    nit = Column(String(30), nullable=True, index=True)  # Tercero.Documento
+    entidad = Column(String(300), nullable=True)  # Tercero.NombreCompletoNA
+    estado_radicacion = Column(String(40), nullable=True)  # Radicado_Entidad, etc.
+    fuente_archivo = Column(String(300), nullable=True)
+    importado_por = Column(String(200), nullable=True)
+    importado_en = Column(DateTime(timezone=True), server_default=func.now())
+    actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        # DEDUP / upsert: una sola fila vigente por factura.
+        Index("ix_preaud_rad_factura", "factura", unique=True),
+        # Cruce: traer todas las facturas de un envío.
+        Index("ix_preaud_rad_envio", "envio"),
+    )
+
+
+class DgReportRecord(Base):
+    """FUENTE 2 — DGREPORT (facturas con correo de factura electrónica).
+
+    Dice, por factura, si salió el correo de F.E. Se alimenta subiendo el
+    DGReport. Upsert por factura. El consolidado marca CORREO F.E. = SI si la
+    factura está aquí, NO si no está.
+    """
+
+    __tablename__ = "preaud_fuente_dgreport"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura = Column(String(30), nullable=False)
+    correo_fe = Column(String(2), default="SI", nullable=False)  # SI | NO
+    fecha_correo = Column(DateTime(timezone=True), nullable=True)
+    numero_fe = Column(String(80), nullable=True)  # CUFE / nº de F.E. si viene
+    fuente_archivo = Column(String(300), nullable=True)
+    importado_por = Column(String(200), nullable=True)
+    importado_en = Column(DateTime(timezone=True), server_default=func.now())
+    actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (Index("ix_preaud_dgreport_factura", "factura", unique=True),)
+
+
+class EnvioCargadoRecord(Base):
+    """Ledger de cada ENVÍO ya volcado al consolidado (dedup del punto 3).
+
+    Al escribir un envío se inserta aquí; si ya existe PARA ESE OFICIO
+    (único por envío + oficio), se responde "El envío ya fue cargado" y NO
+    se recrean facturas. El mismo envío SÍ puede cargarse en oficios
+    posteriores — hasta MAX_OFICIOS_POR_ENVIO en total — porque facturación
+    reenvía las subsanaciones con el mismo número de envío (caso real
+    30-07-2026); la recarga solo reingresa las facturas devueltas.
+    """
+
+    __tablename__ = "preaud_envios_cargados"
+
+    id = Column(Integer, primary_key=True, index=True)
+    envio = Column(String(30), nullable=False)
+    oficio_id = Column(
+        Integer, ForeignKey("preaud_oficios_recepcion.id"), index=True, nullable=True
+    )
+    total_facturas = Column(Integer, default=0, nullable=False)
+    nuevas = Column(Integer, default=0, nullable=False)
+    reingresos = Column(Integer, default=0, nullable=False)
+    cargado_por = Column(String(200), nullable=True)
+    cargado_en = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (Index("ix_preaud_envio_cargado", "envio", "oficio_id", unique=True),)
+
+
+# ---------- CONSOLIDADO: la factura canónica (una sola fila por factura) ------
+
+
+class FacturaPreauditoriaRecord(Base):
+    """La FACTURA como entidad CANÓNICA: UNA sola fila por número de factura,
+    aunque reingrese varias veces (subsanaciones).
+
+    Guarda solo el ESTADO del proceso de pre-auditoría. Los datos descriptivos
+    (F_FACTURA, VALOR, NIT, ENTIDAD, CORREO F.E.) NO se copian aquí: se resuelven
+    por JOIN a las fuentes al leer, de modo que corregir un Excel se refleja solo
+    (auto-sync, punto 5). F_RECIBIDO se toma del oficio actual.
+
+    num_devoluciones / num_subsanacion son un caché del historial de eventos,
+    mantenido en la misma transacción del evento.
+    """
+
+    __tablename__ = "preaud_facturas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura = Column(String(30), nullable=False)  # identidad canónica
+
+    # Posición actual dentro del proceso (cambian al reingresar)
+    envio_actual = Column(String(30), index=True, nullable=True)
+    oficio_actual_id = Column(
+        Integer, ForeignKey("preaud_oficios_recepcion.id"), index=True, nullable=True
+    )
+    oficio_fhus = Column(String(60), index=True, nullable=True)  # radicado FHUS actual
+    f_recibido = Column(DateTime(timezone=True), nullable=True)  # del oficio actual
+
+    # Estado del proceso
+    estado = Column(String(25), default="NUEVA", nullable=False, index=True)
+    # NUEVA | RADICADA | DEVUELTA_PEND_SUBSANACION | EN_SUBSANACION | SUBSANADA
+    # | NUEVAMENTE_DEVUELTA | BLOQUEADA_LIMITE
+    resultado_actual = Column(
+        String(15), default="PENDIENTE", index=True
+    )  # PENDIENTE | RADICAR | DEVUELTA
+    ronda_actual = Column(Integer, default=1, nullable=False)  # 1=primera; 2+=subsanación
+    num_subsanacion = Column(Integer, default=0, nullable=False)  # 0,1,2,3 = ronda_actual-1
+    num_devoluciones = Column(Integer, default=0, nullable=False)  # veces devuelta (tope 3)
+    # Devoluciones EXTRA autorizadas por coordinación por encima del tope de 3
+    # (excepción puntual y con testigo). El tope efectivo es 3 + este número.
+    # Caso 07-09-2026: HUS315614 necesitó una cuarta devolución autorizada.
+    # server_default="0": el DDL lleva DEFAULT 0, así los INSERT crudos que
+    # omiten la columna (importador de consolidado, comparar acta) no fallan.
+    devoluciones_extra = Column(Integer, default=0, server_default="0", nullable=False)
+    pendiente_subsanacion = Column(Integer, default=0, nullable=False)  # 0/1
+
+    # Última auditoría
+    auditor = Column(String(120), index=True, nullable=True)
+    fecha_auditoria = Column(DateTime(timezone=True), nullable=True)
+    motivo_ultima_devolucion = Column(Text, nullable=True)
+    observaciones = Column(Text, nullable=True)
+    oficio_devolucion_id = Column(
+        Integer, ForeignKey("preaud_oficios_devolucion.id"), index=True, nullable=True
+    )
+
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+    creado_por = Column(String(200), nullable=True)
+    actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        # DEDUP canónico (punto 4): una sola factura por número.
+        Index("ix_preaud_fact_canonica", "factura", unique=True),
+        Index("ix_preaud_fact_envio", "envio_actual"),
+        Index("ix_preaud_fact_estado_auditor", "estado", "auditor"),
+    )
+
+
+class FacturaEventoRecord(Base):
+    """Historial INMUTABLE de la vida de una factura en pre-auditoría (punto 5).
+
+    Una fila por transición; nunca se actualiza, solo se inserta. Conserva un
+    SNAPSHOT de los valores de la fuente EN EL MOMENTO del evento (fidelidad
+    legal: el oficio de devolución muestra el valor de ese día).
+    """
+
+    __tablename__ = "preaud_factura_eventos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura_id = Column(
+        Integer,
+        ForeignKey("preaud_facturas.id", ondelete="CASCADE"),
+        index=True,
+        nullable=False,
+    )
+    factura = Column(String(30), index=True, nullable=False)  # denormalizado
+
+    tipo_evento = Column(String(30), index=True, nullable=False)
+    # ESCRITA | RADICADA | DEVUELTA | REINGRESO | SUBSANADA
+    # | NUEVAMENTE_DEVUELTA | REVERTIDA
+    subsanacion_num = Column(Integer, default=0, nullable=False)  # ronda del evento
+    ronda = Column(Integer, default=1, nullable=False)
+    estado_resultante = Column(String(25), nullable=True)
+
+    envio = Column(String(30), nullable=True)
+    oficio_id = Column(
+        Integer, ForeignKey("preaud_oficios_recepcion.id"), index=True, nullable=True
+    )
+    oficio_fhus = Column(String(60), nullable=True)
+    f_recibido = Column(DateTime(timezone=True), nullable=True)
+    resultado = Column(String(15), nullable=True)
+    auditor = Column(String(120), index=True, nullable=True)
+    # 23-09-2026, caso real: un mismo nombre ("EDGAR SILVA") puede pertenecer
+    # a DOS cuentas a la vez (`carterahus02`, `devoluciones1`) — igual que ya
+    # pasaba con "A_A_A_A (EQUIPO ASEGURADORAS)". Reconstruir el código DESDE
+    # el nombre, después del hecho, no puede distinguir cuál de las dos fue:
+    # por diseño se niega a adivinar y el PDF cae al nombre tal cual. Este
+    # campo se llena al momento del evento, cuando sí se sabe con certeza qué
+    # cuenta decidió — sin reconstrucción, sin ambigüedad posible.
+    auditor_codigo = Column(String(80), nullable=True)
+    motivo = Column(Text, nullable=True)
+    # Lo que escribió el auditor al decidir. A diferencia del motivo (que solo
+    # aplica a las devoluciones), la observación se guarda también cuando la
+    # factura se radica, y queda visible en el historial.
+    observaciones = Column(Text, nullable=True)
+    oficio_devolucion_id = Column(
+        Integer, ForeignKey("preaud_oficios_devolucion.id"), index=True, nullable=True
+    )
+
+    # Snapshot de la fuente al momento del evento
+    valor_snapshot = Column(Float, default=0.0)
+    nit_snapshot = Column(String(30), nullable=True)
+    entidad_snapshot = Column(String(300), nullable=True)
+    correo_fe_snapshot = Column(String(2), nullable=True)
+    fecha_factura_snapshot = Column(DateTime(timezone=True), nullable=True)
+
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    creado_por = Column(String(200), nullable=True)
+
+    __table_args__ = (
+        Index("ix_preaud_evt_factura_ts", "factura_id", "creado_en"),
+        Index("ix_preaud_evt_tipo", "tipo_evento"),
+        Index("ix_preaud_evt_oficio_dev", "oficio_devolucion_id"),
+    )
+
+
+class OficioDevolucionRecord(Base):
+    """Oficio de devolución con consecutivo SINAC (DEV-PRE-AUD-####-AAAA).
+
+    Agrupa las facturas devueltas de un oficio de recepción; el PDF se
+    genera con logo y bloque de firmas para entregar a Facturación.
+    """
+
+    __tablename__ = "preaud_oficios_devolucion"
+
+    id = Column(Integer, primary_key=True, index=True)
+    consecutivo = Column(String(40), nullable=False)  # DEV-PRE-AUD-0007-2026
+    anio = Column(Integer, index=True, nullable=False)
+    numero = Column(Integer, nullable=False)  # parte numérica del consecutivo
+    oficio_recepcion_id = Column(
+        Integer, ForeignKey("preaud_oficios_recepcion.id"), index=True, nullable=True
+    )
+    fecha_generado = Column(DateTime(timezone=True), server_default=func.now())
+    generado_por = Column(String(200), nullable=True)
+    # El código interno (prefijo del correo, ej. "glosashus15") de quien lo
+    # generó — 23-09-2026, pedido de Yesid: el PDF que se entrega a
+    # Facturación no debe llevar el nombre real del auditor, solo su código.
+    # Se guarda aparte de `generado_por` (el nombre) porque ese campo sigue
+    # usándose tal cual en el resto de pantallas ("de resto como está queda
+    # bien"); solo el PDF lee esta columna. Nula en los oficios de antes de
+    # este cambio — el PDF la reconstruye por nombre como respaldo.
+    generado_por_codigo = Column(String(80), nullable=True)
+    total_facturas = Column(Integer, default=0, nullable=False)
+    total_valor = Column(Float, default=0.0, nullable=False)
+
+    __table_args__ = (
+        Index("ix_preaud_dev_consecutivo", "consecutivo", unique=True),
+        Index("ix_preaud_dev_anio_numero", "anio", "numero", unique=True),
+    )
+
+
 # ─── Lotes de portal (Fase 1 de la app unificada, jul-2026) ──────────────────
 # Un "lote" es un Excel consolidado de glosas de un pagador (COOSALUD por
 # ahora) que el auditor sube a la app. La app lo parsea, crea una fila por
@@ -1061,3 +1601,364 @@ class TareaLoteRecord(Base):
     terminada_en = Column(DateTime(timezone=True), nullable=True)
     error = Column(Text, nullable=True)
     resultado = Column(Text, nullable=True)  # JSON: resumen que reportó el agente
+
+
+class TrabajoBotRecord(Base):
+    """Cola universal de trabajos para los bots del PC del HUS.
+
+    La plataforma encola (quién pidió qué bot con qué parámetros); el
+    agente del PC reclama, corre y reporta. Es la generalización de
+    TareaLoteRecord para TODOS los bots, no solo los de lotes.
+    """
+
+    __tablename__ = "trabajos_bot"
+
+    id = Column(Integer, primary_key=True, index=True)
+    bot_id = Column(String(80), index=True, nullable=False)
+    estado = Column(
+        String(30), default="PENDIENTE", index=True
+    )  # PENDIENTE/RECLAMADO/TERMINADO/ERROR
+    parametros = Column(Text)  # JSON con lo que el auditor escribió
+    pedido_por = Column(String(200))
+    equipo = Column(String(200))  # hostname del PC que lo reclamó
+    creado_en = Column(DateTime(timezone=True), server_default=func.now())
+    reclamado_en = Column(DateTime(timezone=True))
+    terminado_en = Column(DateTime(timezone=True))
+    error = Column(Text)
+    registro = Column(Text)  # salida/resumen que reportó el agente
+    progreso = Column(Text)  # último avance reportado ("factura 12 de 40…")
+    cancelado_por = Column(String(200))
+
+
+class AutoPilotBitacoraRecord(Base):
+    """Bitácora INMUTABLE del Auto-Pilot (V2, Pilar 2, 03-09-2026).
+
+    Cada decisión de la máquina —y cada liberación humana— es una fila NUEVA.
+    Aquí no se edita ni se borra nada: el servicio solo inserta, y así queda
+    auditable quién decidió qué, con cuánta confianza y mirando qué soportes.
+    """
+
+    __tablename__ = "auto_pilot_bitacora"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    glosa_id = Column(Integer, index=True)
+    # CANDIDATA / RECHAZADA / LIBERADA_POR_HUMANO
+    decision = Column(String(40), index=True)
+    # La regla de negocio que produjo la decisión, en palabras.
+    regla_aplicada = Column(Text)
+    # Confianza matemática del evaluador (0-1). Nula si no se llegó a calcular.
+    confianza = Column(Float)
+    riesgo = Column(String(20))
+    # JSON con los identificadores de lo que la evaluación tuvo a la vista.
+    soportes_analizados = Column(Text)
+    # "auto-pilot" para la máquina; el correo del gestor cuando libera.
+    actor = Column(String(120), index=True)
+    # Trazabilidad del fallback (03-09-2026): el modelo que produjo el
+    # dictamen sobre el que se decidió — Claude (Anthropic) o el fallback
+    # de Groq, tal como quedó en historial.modelo_ia al generarlo.
+    modelo_utilizado = Column(String(100))
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  V3 · PILAR 1 — LIBRO DE RADICACIÓN EN LOS PORTALES DE LAS EPS
+#  (arquitectura aprobada: docs/ARQUITECTURA_V3_PILAR1_RPA.md)
+# ══════════════════════════════════════════════════════════════════════════
+
+# Los estados del libro. El orden cuenta la historia de una radicación.
+RAD_PENDIENTE = "PENDIENTE"
+RAD_RECLAMADA = "RECLAMADA"
+# Se pulsó «radicar» y NO se alcanzó a leer el comprobante: no se sabe si
+# quedó. Desde aquí está PROHIBIDO reintentar solo (ver radicacion_eps.py).
+RAD_EN_PORTAL_SIN_CONFIRMAR = "EN_PORTAL_SIN_CONFIRMAR"
+RAD_RADICADA = "RADICADA"
+RAD_VERIFICAR_MANUAL = "VERIFICAR_MANUAL"
+RAD_FALLIDA = "FALLIDA"
+RAD_HUMANO_REQUERIDO = "HUMANO_REQUERIDO"
+
+# Estados en los que la fila sigue "viva": mientras exista una así para una
+# glosa, no se puede encolar otra. Es lo que impide radicar dos veces.
+RAD_ESTADOS_VIVOS = (
+    RAD_PENDIENTE,
+    RAD_RECLAMADA,
+    RAD_EN_PORTAL_SIN_CONFIRMAR,
+    RAD_RADICADA,
+    RAD_VERIFICAR_MANUAL,
+    RAD_HUMANO_REQUERIDO,
+)
+
+
+class RadicacionEpsRecord(Base):
+    """Una fila por glosa que se va a radicar en el portal de su EPS.
+
+    Se INSERTA y se le cambia el estado; la evidencia (radicado, comprobante,
+    hash) NO se edita una vez escrita — misma doctrina que la bitácora del
+    Auto-Pilot: lo que pasó, pasó, y queda escrito.
+
+    `TrabajoBotRecord` es por CORRIDA del bot; esta tabla es por GLOSA. Sin
+    ella no se puede responder «¿esta factura quedó radicada?» sin ponerse a
+    interpretar texto libre.
+    """
+
+    __tablename__ = "radicaciones_eps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    glosa_id = Column(Integer, index=True, nullable=False)
+    # «eps|factura|codigo|etapa». ÚNICO: la base impide físicamente dos
+    # radicaciones vivas de la misma glosa aunque falle la lógica de arriba.
+    clave_idempotencia = Column(String(200), unique=True, nullable=False)
+    trabajo_bot_id = Column(Integer, index=True)
+
+    eps = Column(String(200), index=True)
+    portal = Column(String(60))  # COOSALUD, SIMED, MUTUAL_SER…
+
+    estado = Column(String(40), default=RAD_PENDIENTE, index=True)
+    intentos = Column(Integer, default=0)
+    ultimo_error = Column(Text)
+
+    # ── La evidencia. Se escribe una vez. ──
+    radicado_numero = Column(String(120))
+    comprobante_ruta = Column(String(500))
+    comprobante_sha256 = Column(String(64))
+
+    radicado_en = Column(DateTime(timezone=True))
+    verificado_en = Column(DateTime(timezone=True))
+    verificado_por = Column(String(200))
+    # "radicador-rpa" para el bot; el correo de la persona cuando confirma.
+    actor = Column(String(120), index=True)
+
+    __table_args__ = (Index("ix_radicaciones_eps_estado_eps", "estado", "eps"),)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  V3 · PILAR 2 — PRE-AUDITORÍA CONCURRENTE (antes de timbrar la factura)
+#  (arquitectura: docs/ARQUITECTURA_V3_PILAR2_PREAUDITORIA.md)
+# ══════════════════════════════════════════════════════════════════════════
+
+# El dictamen de la pre-auditoría. Tres estados y nada más: o la factura
+# sale, o sale con reparo, o no sale.
+PA_APROBADO = "APROBADO"
+PA_ADVERTENCIA = "ADVERTENCIA"
+PA_BLOQUEO = "BLOQUEO"
+
+# Qué debe hacer el facturador con el dictamen. Va en el contrato de salida
+# para que el HIS no tenga que interpretar el estado por su cuenta.
+PA_ACCION_TIMBRAR = "TIMBRAR"
+PA_ACCION_REVISAR = "REVISAR_ANTES_DE_TIMBRAR"
+PA_ACCION_CORREGIR = "CORREGIR_ANTES_DE_TIMBRAR"
+
+
+class PreAuditoriaEventoRecord(Base):
+    """Una fila por CADA evaluación que pide el HIS antes de timbrar.
+
+    Es un libro de eventos, no un estado: la fila se inserta y no se toca
+    más. Sirve para tres preguntas que hoy nadie puede responder:
+
+      · «¿esta factura pasó por la pre-auditoría, y qué le dijimos?»
+      · «¿cuánta plata evitamos que se glosara este mes?»
+      · «¿el facturador timbró a pesar del bloqueo?» (se cruza con la
+        factura real cuando llega la glosa).
+
+    Se guarda el payload que mandó el HIS TAL CUAL llegó. Si mañana una
+    regla resulta equivocada, se puede repetir la evaluación sobre los
+    mismos datos sin depender de que el HIS los conserve.
+    """
+
+    __tablename__ = "pre_auditoria_eventos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    # Identificación de lo evaluado. La factura puede venir provisional
+    # (aún no se timbra), por eso NO es única.
+    factura = Column(String(50), index=True)
+    eps = Column(String(200), index=True)
+    # Huella del payload: mismo contenido → misma huella. Permite ver que
+    # el HIS reintentó la misma factura sin cambiar nada.
+    huella_payload = Column(String(64), index=True)
+
+    # ── El dictamen ──
+    estado = Column(String(20), index=True)  # APROBADO / ADVERTENCIA / BLOQUEO
+    recomendacion_accion = Column(String(40))
+    valor_en_riesgo = Column(Float, default=0.0)
+    valor_factura = Column(Float, default=0.0)
+    total_alertas = Column(Integer, default=0)
+
+    # ── Lo que se tuvo a la vista y lo que se produjo (JSON en texto) ──
+    payload_base = Column(Text)
+    alertas = Column(Text)
+
+    # ── Trazabilidad de la cadena ──
+    # OK / OMITIDO_SIN_IA / OMITIDO_POR_TIEMPO / TIMEOUT / ERROR
+    cruce_clinico_estado = Column(String(30), index=True)
+    modelo_utilizado = Column(String(100))
+    duracion_ms = Column(Integer, default=0)
+    duracion_reglas_ms = Column(Integer, default=0)
+    duracion_ia_ms = Column(Integer, default=0)
+
+    # Quién pidió la evaluación: "his" cuando entra por token de máquina,
+    # el correo del usuario cuando la dispara una persona desde la pantalla.
+    actor = Column(String(120), index=True)
+
+    __table_args__ = (Index("ix_pre_auditoria_estado_creado", "estado", "creado_en"),)
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  MEMORIA DE TIPIFICACIÓN PARA LAS MESAS DE CONCILIACIÓN
+# ══════════════════════════════════════════════════════════════════════════
+
+
+class ConciliacionTipificacionRecord(Base):
+    """Qué era cada glosa, para no volver a preguntarlo.
+
+    «Estas facturas son las mismas que trabajamos acá siempre», dijo el
+    auditor, y tiene razón: las cuentas vuelven mesa tras mesa. La
+    tipificación (TARIFAS, SOPORTES, PERTINENCIA, FACTURACIÓN) sale sola del
+    código de glosa, pero el TIPO —administrativa, mixta o médica— no: en las
+    de pertinencia lo decide un médico auditor mirando el caso.
+
+    Acá queda escrito lo que decidió, por factura y código. La próxima vez que
+    esa glosa aparezca en un acta, el armador ya lo sabe y no la marca. Con el
+    tiempo, hasta las de pertinencia se llenan solas.
+
+    Se guarda también lo que el motor dedujo, para poder mirar después en qué
+    se equivocó la deducción y en qué no.
+    """
+
+    __tablename__ = "conciliacion_tipificacion"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # La llave: la factura en dígitos (sin prefijo ni ceros) y el código.
+    factura_clave = Column(String(30), index=True, nullable=False)
+    cod_glosa = Column(String(12), index=True, nullable=False)
+
+    # TARIFAS / SOPORTES / PERTINENCIA / FACTURACION — se deduce del código.
+    tipificacion = Column(String(30))
+    # ADMINISTRATIVA / MIXTA / MEDICO — lo que decidió una persona.
+    tipo_glosa = Column(String(30), index=True)
+
+    # Lo que el motor había deducido solo, para poder auditar la deducción.
+    tipo_deducido = Column(String(30))
+    # Quién lo decidió y en qué acta.
+    definido_por = Column(String(200))
+    numero_acta = Column(String(60), index=True)
+
+    __table_args__ = (
+        Index("ix_conciliacion_tipif_llave", "factura_clave", "cod_glosa", unique=True),
+    )
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  LA MESA DE CONCILIACIÓN: EL ACTA VIVE EN EL MOTOR MIENTRAS SE TRABAJA
+# ══════════════════════════════════════════════════════════════════════════
+
+MESA_ABIERTA = "ABIERTA"
+MESA_CERRADA = "CERRADA"
+
+
+class MesaConciliacionRecord(Base):
+    """Un acta de conciliación en curso.
+
+    POR QUÉ EXISTE. Una audiencia con la EPS dura horas y se trabaja renglón
+    por renglón. Antes el acta se bajaba en Excel y se llenaba por fuera: si
+    se cerraba el archivo sin guardar, o dos personas lo abrían a la vez, el
+    trabajo de la mesa se perdía o se pisaba.
+
+    Ahora el acta se arma y **se queda acá**. Se trabaja en pantalla, cada
+    cambio queda escrito, y el Excel se genera al final, con lo conciliado.
+    Si se cierra el navegador o se va la luz, la mesa está donde se dejó.
+    """
+
+    __tablename__ = "mesas_conciliacion"
+
+    id = Column(Integer, primary_key=True, index=True)
+    creado_en = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())
+
+    # ── El encabezado del acta, que escribe el auditor ──
+    nit = Column(String(30))
+    razon_social = Column(String(300))
+    numero_acta = Column(String(60), index=True)
+    periodo = Column(String(60))
+    fecha_conciliacion = Column(DateTime(timezone=True))
+
+    estado = Column(String(20), default=MESA_ABIERTA, index=True)
+    creado_por = Column(String(200), index=True)
+    cerrado_en = Column(DateTime(timezone=True))
+    cerrado_por = Column(String(200))
+
+    # Cuántas facturas traía la lista, para poder decir «de 63 facturas, 50
+    # tenían glosas» sin recalcularlo cada vez.
+    facturas_en_lista = Column(Integer, default=0)
+
+
+class MesaLineaRecord(Base):
+    """Un renglón del acta: una glosa de una factura.
+
+    Guarda las tres cosas que conviven en una línea y que tienen dueños
+    distintos: lo que trajo el archivo de la EPS (no se toca), lo que se
+    decide en la mesa (los valores y el texto) y lo contable (centro de
+    costo, cuenta y concepto de la nota crédito).
+    """
+
+    __tablename__ = "mesa_conciliacion_lineas"
+
+    id = Column(Integer, primary_key=True, index=True)
+    mesa_id = Column(Integer, index=True, nullable=False)
+    orden = Column(Integer, default=0)
+
+    # La glosa del motor a la que corresponde este renglón, si la tenemos.
+    # Los renglones vienen del archivo de la EPS, no del historial, así que
+    # puede estar vacía: hay facturas que la EPS glosa y que el motor nunca
+    # recibió. Cuando está, abre la puerta al historial, a los comentarios
+    # del equipo y a los soportes que ya se le cargaron.
+    glosa_id = Column(Integer, index=True)
+
+    # ── Lo que vino del archivo de la EPS ──
+    item = Column(String(10))
+    radicado = Column(String(60))
+    factura = Column(String(50), index=True)
+    factura_clave = Column(String(30), index=True)
+    fecha_factura = Column(String(20))
+    cod_glosa = Column(String(12), index=True)
+    descripcion = Column(Text)
+    valor_factura = Column(Float, default=0.0)
+    glosa_inicial = Column(Float, default=0.0)
+
+    # ── Lo que se deduce, y lo que decide una persona ──
+    tipificacion = Column(String(30))
+    tipo_glosa = Column(String(30))
+    # Por qué esta línea necesita a alguien. Vacío si salió completa.
+    aviso = Column(Text)
+
+    # ── Lo que se escribe EN la mesa ──
+    acepta_ips = Column(Float, default=0.0)
+    levanta_entidad = Column(Float, default=0.0)
+    ratificado = Column(Float, default=0.0)
+    texto_conciliacion = Column(Text)
+
+    # ── Lo contable, para la nota crédito ──
+    centro_costo = Column(String(200))
+    cuenta_contable = Column(String(30))
+    concepto_nota = Column(String(10))
+
+    actualizado_en = Column(DateTime(timezone=True), onupdate=func.now())
+    actualizado_por = Column(String(200))
+
+    __table_args__ = (Index("ix_mesa_lineas_mesa_orden", "mesa_id", "orden"),)
+
+    @property
+    def pendiente(self) -> float:
+        """Lo que queda por repartir en la mesa."""
+        return round(
+            (self.glosa_inicial or 0.0)
+            - (self.acepta_ips or 0.0)
+            - (self.levanta_entidad or 0.0)
+            - (self.ratificado or 0.0),
+            2,
+        )

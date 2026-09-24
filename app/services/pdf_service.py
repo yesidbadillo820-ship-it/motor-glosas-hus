@@ -2,6 +2,7 @@ import io
 import os
 import base64
 import asyncio
+from app.services.modelos_anthropic import temperatura_si_aplica
 import logging
 import httpx
 import pdfplumber
@@ -16,6 +17,43 @@ logger = logging.getLogger("motor_glosas")
 # Si falta detalle se detecta por feedback del auditor, pero la mayoría
 # de soportes (historias clínicas, RIPS, facturas) traen >>300 chars.
 UMBRAL_TEXTO_MINIMO = 300
+
+# Etiqueta con la que queda marcada una glosa cuyo OCR se cortó a mitad de
+# camino (timeout o desconexión). La ve el gestor en la nota del workflow.
+ETIQUETA_ERROR_OCR = "ERROR_OCR"
+
+
+class ErrorOCR(RuntimeError):
+    """Cortacircuito del OCR (03-09-2026).
+
+    Se lanza cuando el OCR de Gemini se corta por red (timeout, conexión
+    reiniciada, WinError). NO es un error cualquiera: el caller que está
+    analizando una glosa debe DETENERLA de inmediato — sin texto de los
+    soportes no hay dictamen honesto — y dejarla en manos humanas
+    (PENDIENTE_APROBACION_HUMANA) marcada con ETIQUETA_ERROR_OCR.
+    """
+
+    etiqueta = ETIQUETA_ERROR_OCR
+
+
+def _es_corte_de_red(exc: BaseException) -> bool:
+    """¿La excepción es un timeout o una desconexión (WinError incluido)?
+
+    Solo estos cortes disparan el cortacircuito. Un error de la API con
+    respuesta (cuota, clave mala, PDF rechazado) sigue el camino de siempre:
+    se loguea y se continúa con el texto nativo.
+    """
+    if isinstance(exc, (httpx.TimeoutException, httpx.TransportError)):
+        return True
+    # En Windows los cortes llegan como OSError "[WinError 10054] ..." o
+    # ConnectionResetError; TimeoutError cubre asyncio.timeout.
+    if isinstance(exc, (ConnectionError, TimeoutError, OSError)):
+        return True
+    msg = str(exc).lower()
+    return any(
+        marca in msg
+        for marca in ("winerror", "timed out", "timeout", "connection reset", "disconnect")
+    )
 
 
 class PdfService:
@@ -95,9 +133,9 @@ class PdfService:
         self,
         file_content: bytes,
         anthropic_api_key: str = "",
-        anthropic_model: str = "claude-sonnet-4-5",
+        anthropic_model: str = "claude-sonnet-5",
         gemini_api_key: str = "",
-        gemini_model: str = "gemini-2.0-flash",
+        gemini_model: str = None,
     ) -> tuple[str, str]:
         """Intenta extracción nativa; si el texto es pobre intenta OCR via
         Anthropic, y si Anthropic falla (sin créditos, 401, etc.) hace
@@ -130,10 +168,21 @@ class PdfService:
 
         if gemini_api_key:
             try:
-                texto_ocr = await self._ocr_gemini(file_content, gemini_api_key, gemini_model)
+                from app.core.config import modelo_gemini_vigente
+
+                texto_ocr = await self._ocr_gemini(
+                    file_content, gemini_api_key, modelo_gemini_vigente(gemini_model)
+                )
                 if texto_ocr and len(texto_ocr.strip()) > len(texto_real):
                     return texto_ocr, "gemini-pdf"
             except Exception as e:
+                # Cortacircuito (03-09-2026): un corte de red NO se traga.
+                # Antes esto seguía de largo y el dictamen salía argumentado
+                # sobre soportes que nadie leyó. Ahora la glosa se detiene.
+                if _es_corte_de_red(e):
+                    raise ErrorOCR(
+                        f"OCR de Gemini cortado por red ({type(e).__name__}: {str(e)[:200]})"
+                    ) from e
                 logger.error(f"OCR gemini falló: {e}")
 
         if not anthropic_api_key and not gemini_api_key:
@@ -188,7 +237,7 @@ class PdfService:
                 json={
                     "model": model,
                     "max_tokens": 8000,
-                    "temperature": 0.0,
+                    **temperatura_si_aplica(model, 0.0),
                     "messages": [
                         {
                             "role": "user",

@@ -21,6 +21,8 @@ por formato raro o fonts no estándar) y entiende layout/tablas. Más
 robusto que pdfplumber → texto plano → Claude.
 """
 
+from app.core.config import espera_maxima
+from app.services.modelos_anthropic import temperatura_si_aplica
 import os
 import json
 import base64
@@ -84,7 +86,7 @@ async def extraer_clausulas_desde_texto(
     (el endpoint marcará la subida como "PDF guardado, extracción pendiente").
     """
     api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
-    modelo = modelo or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+    modelo = modelo or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5")
 
     if not api_key:
         logger.warning("[CLAUSULAS] ANTHROPIC_API_KEY no configurada — saltando extracción")
@@ -109,7 +111,7 @@ async def extraer_clausulas_desde_texto(
         f"--- FIN TEXTO CONTRATO ---"
     )
 
-    timeout = httpx.Timeout(connect=15.0, read=180.0, write=30.0, pool=10.0)
+    timeout = httpx.Timeout(connect=15.0, read=espera_maxima(180.0), write=30.0, pool=10.0)
     headers = {
         "x-api-key": api_key,
         "anthropic-version": "2023-06-01",
@@ -124,7 +126,7 @@ async def extraer_clausulas_desde_texto(
                 json={
                     "model": modelo,
                     "max_tokens": 8000,
-                    "temperature": 0.0,
+                    **temperatura_si_aplica(modelo, 0.0),
                     "system": SYSTEM_EXTRACCION,
                     "messages": [{"role": "user", "content": user_prompt}],
                 },
@@ -200,7 +202,7 @@ async def extraer_clausulas_desde_pdf_bytes(
     que el gestor sepa si subir otro PDF, hacer OCR, etc.
     """
     api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
-    modelo = modelo or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-4-5")
+    modelo = modelo or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5")
 
     if not api_key:
         logger.warning("[CLAUSULAS] ANTHROPIC_API_KEY no configurada — saltando")
@@ -223,7 +225,7 @@ async def extraer_clausulas_desde_pdf_bytes(
         "para responder glosas, según las reglas del system prompt."
     )
 
-    timeout = httpx.Timeout(connect=15.0, read=240.0, write=60.0, pool=10.0)
+    timeout = httpx.Timeout(connect=15.0, read=espera_maxima(240.0), write=60.0, pool=10.0)
     headers = {
         "x-api-key": api_key,
         "anthropic-version": "2023-06-01",
@@ -238,7 +240,7 @@ async def extraer_clausulas_desde_pdf_bytes(
                 json={
                     "model": modelo,
                     "max_tokens": 16000,
-                    "temperature": 0.0,
+                    **temperatura_si_aplica(modelo, 0.0),
                     "system": SYSTEM_EXTRACCION,
                     "messages": [
                         {

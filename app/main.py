@@ -1,3 +1,4 @@
+import asyncio as _asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -29,6 +30,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
+from app.core.cabeceras_seguridad import CabecerasDeSeguridad
 from app.core.correlation import CorrelationIdMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
@@ -38,7 +40,7 @@ from app.database import engine, Base, SessionLocal
 from app.models.db import ContratoRecord, UsuarioRecord
 from app.core.config import get_settings, check_security_config
 from app.auth import get_password_hash
-from app.core.logging_utils import logger
+from app.core.logging_utils import clave_para_log, logger
 from app.core.sentry_init import init_sentry
 from app.services.posthog_service import init_posthog
 
@@ -140,6 +142,21 @@ _INDICES_HISTORIAL = [
     ("ix_historial_workflow_state", "workflow_state"),
 ]
 
+# El chequeo de motores duplicados corre UNA vez por proceso: en las pruebas
+# el lifespan arranca cientos de veces y recorrer la tabla de procesos en
+# cada una sería puro peaje.
+_MOTOR_YA_CHEQUEADO = False
+
+# Huella de la plantilla ya corregida: la que pone adelante la norma vigente
+# (Res. 2284/2023) y deja la 3047/2008 como antecedente. Sirve para saber si
+# una plantilla sembrada en la base todavía trae el texto viejo, sin
+# reescribir a ciegas las que el auditor ya aprobó.
+_MARCAS_NORMA_VIGENTE = (
+    "SUSTITUYÓ EL ANEXO",
+    "EN REEMPLAZO DEL ANEXO",
+    "(RESOLUCIÓN 2284 DE 2023).",
+)
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -150,7 +167,6 @@ async def lifespan(app: FastAPI):
     # SSL drops o pausas por inactividad. Antes el startup fallaba en
     # frío y el contenedor nunca respondía. Ahora reintentamos hasta 5
     # veces con backoff exponencial (2s, 4s, 8s, 16s, 32s = ~1 min total).
-    import time as _time
     from sqlalchemy.exc import OperationalError, DBAPIError
 
     _max_intentos_db = 5
@@ -172,7 +188,14 @@ async def lifespan(app: FastAPI):
                 f"DB no disponible (intento {_intento}/{_max_intentos_db}): "
                 f"{type(e).__name__}. Reintento en {espera}s."
             )
-            _time.sleep(espera)
+            # 09-09-2026 — ERA `_time.sleep()`, Y ESTO CORRE DENTRO DEL
+            # `lifespan`, que es async. Un sleep normal no cede el turno: se
+            # queda el hilo entero. Con la base caída, los cinco reintentos
+            # suman 2+4+8+16 = 30 segundos en los que el servidor no puede
+            # ni contestar el /health ni aceptar una conexión: parece muerto
+            # cuando en realidad está esperando. `asyncio.sleep` espera igual
+            # pero deja respirar al resto.
+            await _asyncio.sleep(espera)
 
     db = SessionLocal()
     cfg = get_settings()
@@ -320,6 +343,26 @@ async def lifespan(app: FastAPI):
             pass
         logger.warning(f"MIGRACIÓN numero_radicado: {e}")
 
+    # 09-09-2026 — LA CONFIANZA QUE SE VE EN PANTALLA, GUARDADA.
+    # Se calculaba, se mostraba y se botaba. Con 397 glosas analizadas, la
+    # pregunta del área —«¿qué modelo de IA da mejor Confianza?»— no se podía
+    # contestar con datos porque el número no quedaba en ninguna parte. (La
+    # columna `score`, que sí existía, es la fórmula vieja de probabilidad de
+    # éxito: otra cosa.) Las glosas viejas quedan en NULL, que es la verdad:
+    # de ellas no se guardó y no se puede inventar hacia atrás.
+    try:
+        if _tiene_tabla("historial") and not _tiene_columna("historial", "confianza_score"):
+            logger.warning("MIGRACIÓN: Agregando columnas de confianza a historial")
+            db.execute(text("ALTER TABLE historial ADD COLUMN confianza_score REAL"))
+            db.execute(text("ALTER TABLE historial ADD COLUMN confianza_nivel VARCHAR(10)"))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN confianza: {e}")
+
     try:
         if _tiene_tabla("historial") and not _tiene_columna("historial", "request_id"):
             logger.warning("MIGRACIÓN: Agregando columnas a historial")
@@ -406,6 +449,158 @@ async def lifespan(app: FastAPI):
                 pass
             logger.warning(f"MIGRACIÓN {col_name}: {e}")
 
+    # Glosas ADRES: columnas que se agregaron después del primer cargue. Sin
+    # esto, un servidor que ya tenía el paquete 31068 cargado revienta con
+    # "no such column" apenas alguien abre la pantalla, porque create_all()
+    # crea tablas nuevas pero NO agrega columnas a las que ya existen.
+    _ADRES_MISSING_COLUMNS = [
+        # (tabla, columna, tipo)
+        ("glosas_adres", "glosa_total", "BOOLEAN DEFAULT 0"),
+        ("glosas_adres", "centro_costos_por", "VARCHAR(200)"),
+        ("glosas_adres", "requiere_asignacion", "BOOLEAN DEFAULT 0"),
+        ("glosas_adres", "area_sugerida", "VARCHAR(60)"),
+        ("glosas_adres", "motivo_area", "TEXT"),
+        ("glosas_adres", "area_asignada_por", "VARCHAR(200)"),
+        ("glosas_adres", "area_asignada_en", "TIMESTAMP WITH TIME ZONE"),
+        ("paquetes_adres", "catalogo_centros", "TEXT"),
+        ("glosas_adres", "cuenta_valor", "BOOLEAN DEFAULT 1"),
+        ("facturas_adres", "valor_glosado_oficial", "DOUBLE PRECISION"),
+        # Pre-auditoría (07-09-2026): devoluciones extra autorizadas por
+        # coordinación por encima del tope de 3 (excepción con testigo).
+        ("preaud_facturas", "devoluciones_extra", "INTEGER DEFAULT 0"),
+    ]
+    for tabla, col_name, col_ddl in _ADRES_MISSING_COLUMNS:
+        try:
+            if _tiene_tabla(tabla) and not _tiene_columna(tabla, col_name):
+                logger.warning(f"MIGRACIÓN: Agregando columna '{col_name}' a {tabla}")
+                col_ddl_adapted = (
+                    col_ddl.replace("TIMESTAMP WITH TIME ZONE", "TIMESTAMP")
+                    if _is_sqlite
+                    else col_ddl
+                )
+                col_ddl_adapted = (
+                    col_ddl_adapted.replace("DOUBLE PRECISION", "REAL")
+                    if _is_sqlite
+                    else col_ddl_adapted
+                )
+                db.execute(text(f"ALTER TABLE {tabla} ADD COLUMN {col_name} {col_ddl_adapted}"))
+                db.commit()
+        except Exception as e:
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            logger.warning(f"MIGRACIÓN {tabla}.{col_name}: {e}")
+
+    # Bitácora del Auto-Pilot: trazabilidad del fallback de modelos. La tabla
+    # nació en el Pilar 2 sin esta columna; un servidor que ya la creó con
+    # create_all() necesita el ALTER para no reventar al registrar decisiones.
+    try:
+        if _tiene_tabla("auto_pilot_bitacora") and not _tiene_columna(
+            "auto_pilot_bitacora", "modelo_utilizado"
+        ):
+            logger.warning("MIGRACIÓN: Agregando columna 'modelo_utilizado' a auto_pilot_bitacora")
+            db.execute(
+                text("ALTER TABLE auto_pilot_bitacora ADD COLUMN modelo_utilizado VARCHAR(100)")
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN auto_pilot_bitacora.modelo_utilizado: {e}")
+
+    # Las glosas que ya estaban cargadas no traen marcada la glosa total (la
+    # columna nació después). Se deduce igual que al importar: sin causal
+    # propia, es el desglose de una reclamación glosada entera por el FURIPS.
+    # Se corrige por el contenido, no por si la columna está en NULL: el ALTER
+    # la creó con DEFAULT 0, así que las filas viejas quedaron en 0 aunque sean
+    # glosa total. Es idempotente: la segunda vez no encuentra nada que hacer.
+    # OJO: acá NO se usa `_tiene_columna`, porque el inspector tiene cacheada la
+    # lista de columnas de ANTES del ALTER de arriba y diría que no existe. Si
+    # de verdad falta, la consulta falla y queda el aviso en el log.
+    try:
+        if _tiene_tabla("glosas_adres"):
+            sin_marcar = db.execute(
+                text(
+                    "SELECT COUNT(*) FROM glosas_adres "
+                    "WHERE (causal_codigo IS NULL OR TRIM(causal_codigo) = '') "
+                    "  AND (glosa_total IS NULL OR glosa_total = 0)"
+                )
+            ).scalar()
+            if sin_marcar:
+                logger.warning(f"MIGRACIÓN: marcando glosa_total en {sin_marcar} glosa(s) ADRES")
+                db.execute(
+                    text(
+                        "UPDATE glosas_adres SET glosa_total = 1 "
+                        "WHERE (causal_codigo IS NULL OR TRIM(causal_codigo) = '') "
+                        "  AND (glosa_total IS NULL OR glosa_total = 0)"
+                    )
+                )
+                db.execute(
+                    text(
+                        "UPDATE glosas_adres SET glosa_total = 0 "
+                        "WHERE causal_codigo IS NOT NULL AND TRIM(causal_codigo) <> '' "
+                        "  AND glosa_total IS NULL"
+                    )
+                )
+                db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN glosa_total (relleno): {e}")
+
+    # `facturas_adres` es tabla nueva: create_all() la crea vacía. Los paquetes
+    # que ya estaban cargados no tendrían ni una factura y la lista de trabajo
+    # saldría en blanco. Se rellena desde las glosas que ya hay.
+    try:
+        if _tiene_tabla("facturas_adres") and _tiene_tabla("glosas_adres"):
+            faltan = db.execute(
+                text(
+                    "SELECT COUNT(*) FROM (SELECT DISTINCT paquete_id, factura_clave "
+                    "FROM glosas_adres g WHERE NOT EXISTS (SELECT 1 FROM facturas_adres f "
+                    "WHERE f.paquete_id = g.paquete_id AND f.factura_clave = g.factura_clave)) x"
+                )
+            ).scalar()
+            if faltan:
+                logger.warning(f"MIGRACIÓN: creando {faltan} factura(s) ADRES para la lista")
+                db.execute(
+                    text(
+                        "INSERT INTO facturas_adres "
+                        "(paquete_id, factura_clave, factura, radicacion, doc_victima, "
+                        " gestor, medico, estado) "
+                        "SELECT g.paquete_id, g.factura_clave, MIN(g.factura), "
+                        "       MIN(g.radicacion), MIN(g.doc_victima), MIN(g.gestor), "
+                        "       MIN(g.medico), 'PENDIENTE' "
+                        "FROM glosas_adres g "
+                        "WHERE NOT EXISTS (SELECT 1 FROM facturas_adres f "
+                        "  WHERE f.paquete_id = g.paquete_id "
+                        "    AND f.factura_clave = g.factura_clave) "
+                        "GROUP BY g.paquete_id, g.factura_clave"
+                    )
+                )
+                # Las que ya traían alguna decisión no están «pendientes».
+                db.execute(
+                    text(
+                        "UPDATE facturas_adres SET estado = 'EN PROCESO' "
+                        "WHERE estado = 'PENDIENTE' AND EXISTS ("
+                        "  SELECT 1 FROM glosas_adres g "
+                        "  WHERE g.paquete_id = facturas_adres.paquete_id "
+                        "    AND g.factura_clave = facturas_adres.factura_clave "
+                        "    AND g.decision IS NOT NULL AND TRIM(g.decision) <> '')"
+                    )
+                )
+                db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN facturas_adres (relleno): {e}")
+
     # Índice idempotente sobre numero_nota_credito (declarado index=True en
     # el modelo). create_all() no lo agrega para tablas pre-existentes.
     try:
@@ -442,6 +637,189 @@ async def lifespan(app: FastAPI):
             except Exception:
                 pass
             logger.warning(f"MIGRACIÓN índice {_ix_nombre}: {e}")
+
+    # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
+    # enviar cruza `preaud_fuente_radicacion` contra `preaud_facturas` por
+    # `factura`. `preaud_fuente_radicacion.factura` nunca tuvo índice —
+    # cruzarla sin uno es recorrer la tabla entera cada vez, y con miles de
+    # filas eso dejó el motor entero sin atender a nadie más por minutos
+    # (registro real: ese único cruce tardó hasta 144 segundos). El índice
+    # es nuevo en el modelo; `create_all()` no lo agrega a una tabla que ya
+    # existía, así que se crea acá, igual que los demás de este bloque.
+    try:
+        if _tiene_tabla("preaud_fuente_radicacion"):
+            db.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_preaud_fuente_radicacion_factura "
+                    "ON preaud_fuente_radicacion (factura)"
+                )
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice preaud_fuente_radicacion.factura: {e}")
+
+    # Pre-auditoría v2: la tabla `preaud_facturas` cambió de forma
+    # oficio-céntrica (Modelo A, con `oficio_id`) a factura canónica (Modelo B,
+    # con `num_subsanacion`). create_all() NO altera una tabla existente, así
+    # que si quedó el esquema viejo Y está vacía, la recreamos con la forma
+    # nueva. Si tuviera datos, se avisa para migración manual (no se destruye).
+    try:
+        if (
+            _tiene_tabla("preaud_facturas")
+            and _tiene_columna("preaud_facturas", "oficio_id")
+            and not _tiene_columna("preaud_facturas", "num_subsanacion")
+        ):
+            _n_preaud = db.execute(text("SELECT COUNT(*) FROM preaud_facturas")).scalar() or 0
+            if _n_preaud == 0:
+                logger.warning(
+                    "MIGRACIÓN pre-auditoría: recreando preaud_facturas con el esquema v2"
+                )
+                db.execute(text("DROP TABLE preaud_facturas"))
+                db.commit()
+                from app.models.db import FacturaPreauditoriaRecord
+
+                FacturaPreauditoriaRecord.__table__.create(bind=engine)
+            else:
+                logger.warning(
+                    "preaud_facturas tiene datos con esquema v1; requiere migración manual a v2"
+                )
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría v2: {e}")
+
+    # Pre-auditoría: la observación que escribe el auditor ahora también queda
+    # en el historial de la factura (antes solo se guardaba el motivo de las
+    # devoluciones y lo escrito al radicar se perdía).
+    try:
+        if _tiene_tabla("preaud_factura_eventos") and not _tiene_columna(
+            "preaud_factura_eventos", "observaciones"
+        ):
+            logger.warning("MIGRACIÓN pre-auditoría: agregando observaciones a los eventos")
+            db.execute(text("ALTER TABLE preaud_factura_eventos ADD COLUMN observaciones TEXT"))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría observaciones: {e}")
+
+    # Pre-auditoría (23-09-2026): el PDF del oficio de devolución que se
+    # entrega a Facturación ya no lleva el nombre real del auditor, solo su
+    # código interno — guardado en esta columna nueva. `Base.metadata.
+    # create_all()` NO agrega columnas a una tabla que ya existe (caso real:
+    # el primer PDF tras el deploy contestó error 500, "no such column:
+    # preaud_oficios_devolucion.generado_por_codigo" — sin este ALTER TABLE,
+    # ningún PDF de oficio de devolución se podía descargar).
+    try:
+        if _tiene_tabla("preaud_oficios_devolucion") and not _tiene_columna(
+            "preaud_oficios_devolucion", "generado_por_codigo"
+        ):
+            logger.warning(
+                "MIGRACIÓN pre-auditoría: agregando generado_por_codigo a oficios de devolución"
+            )
+            db.execute(
+                text(
+                    "ALTER TABLE preaud_oficios_devolucion ADD COLUMN generado_por_codigo VARCHAR(80)"
+                )
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría generado_por_codigo: {e}")
+
+    # Pre-auditoría (23-09-2026, caso real Edgar Silva): el código del auditor
+    # que decidió CADA factura se guarda ahora en el propio evento, al
+    # momento de crearlo — no reconstruido después por el nombre, que no
+    # puede distinguir cuando dos cuentas comparten el mismo nombre real
+    # (`carterahus02` y `devoluciones1` compartían ese nombre). Mismo
+    # ALTER TABLE manual de siempre: `create_all()` no le agrega columnas a
+    # una tabla que ya existía.
+    try:
+        if _tiene_tabla("preaud_factura_eventos") and not _tiene_columna(
+            "preaud_factura_eventos", "auditor_codigo"
+        ):
+            logger.warning(
+                "MIGRACIÓN pre-auditoría: agregando auditor_codigo a los eventos de factura"
+            )
+            db.execute(
+                text("ALTER TABLE preaud_factura_eventos ADD COLUMN auditor_codigo VARCHAR(80)")
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría auditor_codigo: {e}")
+
+    # Pre-auditoría: el mismo envío puede volver en un oficio posterior —
+    # facturación reenvía las subsanaciones con el MISMO número de envío
+    # (caso real 30-07-2026). El candado único pasa de (envio) a
+    # (envio, oficio_id): sigue bloqueando el doble clic en el mismo oficio.
+    try:
+        if _tiene_tabla("preaud_envios_cargados"):
+            from sqlalchemy import inspect as _sa_inspect
+
+            _idx_envio = next(
+                (
+                    i
+                    for i in _sa_inspect(engine).get_indexes("preaud_envios_cargados")
+                    if i.get("name") == "ix_preaud_envio_cargado"
+                ),
+                None,
+            )
+            _cols = list((_idx_envio or {}).get("column_names") or [])
+            _es_correcto = (
+                _idx_envio is not None
+                and _cols == ["envio", "oficio_id"]
+                and bool(_idx_envio.get("unique"))
+            )
+            # Se repara SIEMPRE que el candado no sea el correcto: ausente
+            # (p. ej. un arranque anterior murió entre el DROP y el CREATE —
+            # en SQLite el DDL no es transaccional), con la forma vieja
+            # (solo envio), o recreado a mano sin UNIQUE. Así la migración
+            # se auto-repara en el siguiente arranque en vez de dejar la
+            # tabla sin candado para siempre.
+            if not _es_correcto:
+                logger.warning(
+                    "MIGRACIÓN pre-auditoría: candado de envíos por oficio (envio, oficio_id)"
+                )
+                if _idx_envio is not None:
+                    db.execute(text("DROP INDEX ix_preaud_envio_cargado"))
+                # Si la tabla estuvo un tiempo sin candado pudieron colarse
+                # duplicados exactos (doble clic): se retiran conservando la
+                # fila más antigua, o el índice único no se podría crear.
+                db.execute(
+                    text(
+                        "DELETE FROM preaud_envios_cargados WHERE id NOT IN "
+                        "(SELECT MIN(id) FROM preaud_envios_cargados "
+                        "GROUP BY envio, oficio_id)"
+                    )
+                )
+                db.execute(
+                    text(
+                        "CREATE UNIQUE INDEX ix_preaud_envio_cargado "
+                        "ON preaud_envios_cargados (envio, oficio_id)"
+                    )
+                )
+                db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría envíos por oficio: {e}")
 
     # Resize de columnas TEXT/VARCHAR cuyo tamaño original quedó corto.
     # Caso 27-abr-2026: importación de Excel falla con
@@ -605,9 +983,50 @@ async def lifespan(app: FastAPI):
 
     # IM F1.3: tabla nueva `lotes_importacion` — la crea Base.metadata
     # .create_all automaticamente si no existe. No requiere ALTER TABLE.
-    # NoticiaSaludRecord (tabla `noticias_salud`) tampoco requiere
-    # migracion porque es nueva. Las dos tablas se crean en el primer
-    # arranque despues de este deploy.
+
+    # La mesa de conciliación enlaza cada renglón con su glosa del motor,
+    # para poder abrir el historial y los comentarios desde la audiencia.
+    # La tabla ya existía sin esta columna: create_all() no la agrega.
+    try:
+        if _tiene_tabla("mesa_conciliacion_lineas") and not _tiene_columna(
+            "mesa_conciliacion_lineas", "glosa_id"
+        ):
+            logger.warning("MIGRACIÓN: Agregando columna 'glosa_id' a mesa_conciliacion_lineas")
+            db.execute(text("ALTER TABLE mesa_conciliacion_lineas ADD COLUMN glosa_id INTEGER"))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN mesa_conciliacion_lineas glosa_id: {e}")
+
+    # Los soportes de la mesa pasaron de guardarse como base64 en la base a
+    # guardarse en disco (08-09-2026): los escaneos de cartera pesan 25-40 MB
+    # y cargarlos en memoria tumbaba el contenedor, que corre con 640 MB.
+    # `contenido_b64` se deja para poder seguir leyendo lo ya subido.
+    _SOPORTES_MESA_NUEVAS = [
+        ("ruta_relativa", "VARCHAR(400)"),
+        ("sha256", "VARCHAR(64)"),
+    ]
+    for col_name, col_ddl in _SOPORTES_MESA_NUEVAS:
+        try:
+            if _tiene_tabla("soportes_mesa") and not _tiene_columna("soportes_mesa", col_name):
+                logger.warning(f"MIGRACIÓN: Agregando columna '{col_name}' a soportes_mesa")
+                db.execute(text(f"ALTER TABLE soportes_mesa ADD COLUMN {col_name} {col_ddl}"))
+                db.commit()
+        except Exception as e:
+            try:
+                db.rollback()
+            except Exception:
+                pass
+            logger.warning(f"MIGRACIÓN soportes_mesa {col_name}: {e}")
+
+    # `contenido_b64` nació NOT NULL. Ahora los soportes nuevos no lo usan,
+    # así que la restricción impediría guardarlos. SQLite no sabe quitar un
+    # NOT NULL con ALTER, y rehacer la tabla por esto sería desproporcionado:
+    # el servicio escribe cadena vacía en su lugar. Se anota para que nadie
+    # se sorprenda al ver esa columna vacía en las filas nuevas.
 
     # RustDesk: 2 columnas opcionales en usuarios para acceso remoto
     _USUARIOS_RUSTDESK = [
@@ -765,8 +1184,10 @@ async def lifespan(app: FastAPI):
             ("auditorhus02@sinacsc.com", "AUDITOR", "LEIDY JHOANA SANGUINO"),
             ("auditorhus03@sinacsc.com", "AUDITOR", "LEYDI ZULAY GONZALEZ"),
             ("devoluciones03@sinacsc.com", "AUDITOR", "JOHANNA MORENO"),
-            ("devoluciones1@sinacsc.com", "AUDITOR", "EDGAR SILVA"),
+            ("carterahus02@sinacsc.com", "AUDITOR", "EDGAR SILVA"),
             ("glosashus03@sinacsc.com", "AUDITOR", "OSCAR VILLAMIZAR"),
+            # Pedido 03-08-2026: ELIAS con todos los permisos de admin.
+            ("glosashus15@sinacsc.com", "SUPER_ADMIN", "ELIAS CARVAJAL"),
         ]
         # POLÍTICA DE PASSWORD INICIAL: cada usuario corporativo recibe como
         # contraseña el prefijo de su correo (ej. glosashus04@sinacsc.com →
@@ -859,6 +1280,7 @@ async def lifespan(app: FastAPI):
                 },
             ]
             gold_creadas = 0
+            gold_actualizadas = 0
             for p in _GOLD_CANONICAS:
                 existe = (
                     db.query(_PGR)
@@ -870,6 +1292,15 @@ async def lifespan(app: FastAPI):
                     .first()
                 )
                 if existe:
+                    # Norma derogada en una plantilla ya sembrada: la
+                    # Resolución 3047 de 2008 la derogó la 2284 de 2023, y
+                    # el texto viejo sigue en la base alimentando los
+                    # ejemplos que ve la IA. Se corrige en su sitio (decisión
+                    # de Yesid, 05-08-2026); el resto de la plantilla queda
+                    # intacto porque lo aprobó él.
+                    if "3047" in (existe.argumento or "") and "3047" not in p["argumento"]:
+                        existe.argumento = p["argumento"]
+                        gold_actualizadas += 1
                     continue
                 db.add(
                     _PGR(
@@ -887,9 +1318,12 @@ async def lifespan(app: FastAPI):
                     )
                 )
                 gold_creadas += 1
-            if gold_creadas:
+            if gold_creadas or gold_actualizadas:
                 db.commit()
-                logger.info(f"Seed Plantillas Gold canónicas: {gold_creadas} creadas.")
+                logger.info(
+                    f"Seed Plantillas Gold canónicas: {gold_creadas} creadas · "
+                    f"{gold_actualizadas} corregidas (norma derogada)."
+                )
         except Exception as _e:
             logger.warning(f"Seed Gold canónicas falló (no crítico): {_e}")
             db.rollback()
@@ -914,6 +1348,7 @@ async def lifespan(app: FastAPI):
                 _filas_hus = _data_hus.get("plantillas", [])
                 hus_creadas = 0
                 hus_existentes = 0
+                hus_actualizadas = 0
                 for fila in _filas_hus:
                     eps = (fila.get("eps") or "").upper().strip()
                     cod = (fila.get("codigo_glosa") or "").upper().strip()
@@ -932,6 +1367,26 @@ async def lifespan(app: FastAPI):
                     )
                     if existe:
                         hus_existentes += 1
+                        # 06-08-2026 — la misma corrección en sitio que ya se
+                        # le hizo a las plantillas Gold. Seis plantillas del
+                        # banco fundaban la defensa en la Resolución 3047 de
+                        # 2008, que la 2284 de 2023 reemplazó; se vio en dos
+                        # dictámenes de prueba (SUMIMEDICAL SO0101 y MUTUAL
+                        # SER SO0201) citándola como norma propia y de
+                        # primera. Fundar en norma derogada le regala el
+                        # argumento a la entidad. Ahora va adelante la
+                        # vigente y la vieja queda como antecedente. Este
+                        # bloque solo toca las que traen el texto viejo: el
+                        # resto del banco queda intacto porque lo aprobó
+                        # Yesid.
+                        _arg_bd = existe.argumento or ""
+                        if (
+                            "3047" in _arg_bd
+                            and not any(m in _arg_bd for m in _MARCAS_NORMA_VIGENTE)
+                            and any(m in arg for m in _MARCAS_NORMA_VIGENTE)
+                        ):
+                            existe.argumento = arg
+                            hus_actualizadas += 1
                         continue
                     db.add(
                         _PGR(
@@ -948,14 +1403,117 @@ async def lifespan(app: FastAPI):
                         )
                     )
                     hus_creadas += 1
-                if hus_creadas:
+                if hus_creadas or hus_actualizadas:
                     db.commit()
                 logger.info(
                     f"[SEED-HUS] {hus_creadas} creadas · {hus_existentes} ya existían · "
+                    f"{hus_actualizadas} actualizadas (norma derogada) · "
                     f"total filas en archivo: {len(_filas_hus)}"
                 )
         except Exception as _e:
             logger.warning(f"Seed banco HUS falló (no crítico): {_e}")
+            db.rollback()
+
+        # ── Cláusulas reales de contrato (06-08-2026) ────────────────────
+        # data/clausulas_contrato_base.json trae 26 cláusulas LITERALES de
+        # contratos firmados, pero solo se cargaban corriendo a mano
+        # scripts/seed_clausulas_contrato.py. Nadie lo corrió: el
+        # Diagnóstico del hospital reporta "0 cláusulas extraídas de 0
+        # contratos" y por eso TODOS los dictámenes pierden puntos por
+        # «falta cláusula del contrato vigente con esta EPS», el motor no
+        # tiene una cláusula real que citar, y el verificador de citas no
+        # puede validar ninguna cita contractual.
+        #
+        # Se siembra al arrancar, igual que el banco de plantillas.
+        # Idempotente por (eps, numero_clausula): si el texto cambió se
+        # actualiza; si es igual no se toca.
+        try:
+            from app.models.db import ClausulaContrato as _CCR
+
+            archivo_cl = (
+                _Path(__file__).resolve().parent.parent / "data" / "clausulas_contrato_base.json"
+            )
+            if not archivo_cl.exists():
+                logger.warning(f"[SEED-CLAUSULAS] archivo no encontrado en {archivo_cl}")
+            else:
+                with archivo_cl.open(encoding="utf-8") as _fh:
+                    _filas_cl = _json.load(_fh).get("clausulas", [])
+                # La cláusula cuelga del contrato (llave foránea) y el motor
+                # la busca por la MISMA clave de EPS que usa el auditor en
+                # pantalla. El archivo trae razones sociales largas —
+                # "SEGUROS DE VIDA AURORA S.A." por "AURORA", "COMPENSAR
+                # EPS" por "COMPENSAR", "FAMISANAR" por "FAMISANAR EPS"— así
+                # que sin traducir la clave las 26 cláusulas o no entran o
+                # entran donde nadie las va a encontrar. Se resuelve por
+                # contención y solo cuando la coincidencia es ÚNICA; lo que
+                # no resuelva se salta con aviso, sin inventar un contrato.
+                _eps_contratos = [c.eps for c in db.query(ContratoRecord).all() if c.eps]
+
+                def _clave_de_contrato(nombre: str) -> str:
+                    n = (nombre or "").upper().strip()
+                    if not n:
+                        return ""
+                    if n in _eps_contratos:
+                        return n
+                    candidatos = [k for k in _eps_contratos if k in n or n in k]
+                    return candidatos[0] if len(candidatos) == 1 else ""
+
+                cl_creadas = cl_actualizadas = cl_saltadas = 0
+                for fila in _filas_cl:
+                    eps_cl = _clave_de_contrato(fila.get("eps") or "")
+                    if not eps_cl:
+                        logger.warning(
+                            f"[SEED-CLAUSULAS] sin contrato registrado para "
+                            f"«{fila.get('eps')}» — cláusula no cargada"
+                        )
+                        cl_saltadas += 1
+                        continue
+                    texto_cl = (fila.get("texto_literal") or "").strip()
+                    # Un placeholder sin llenar es peor que nada: la IA lo
+                    # citaría como si fuera texto del contrato.
+                    if not eps_cl or not texto_cl:
+                        cl_saltadas += 1
+                        continue
+                    if texto_cl.startswith("[") and texto_cl.endswith("]"):
+                        cl_saltadas += 1
+                        continue
+                    tema_cl = (fila.get("tema") or "NN").upper().strip()
+                    if tema_cl not in {"TA", "SO", "AU", "CO", "FA", "NN"}:
+                        tema_cl = "NN"
+                    num_cl = (fila.get("numero_clausula") or "").strip()
+                    existe_cl = (
+                        db.query(_CCR)
+                        .filter(_CCR.eps == eps_cl, _CCR.numero_clausula == num_cl)
+                        .first()
+                    )
+                    if existe_cl:
+                        if (existe_cl.texto_literal or "").strip() != texto_cl:
+                            existe_cl.tema = tema_cl
+                            existe_cl.titulo = (fila.get("titulo") or "").strip()
+                            existe_cl.texto_literal = texto_cl
+                            existe_cl.pagina = fila.get("pagina")
+                            cl_actualizadas += 1
+                        continue
+                    db.add(
+                        _CCR(
+                            eps=eps_cl,
+                            numero_clausula=num_cl,
+                            tema=tema_cl,
+                            titulo=(fila.get("titulo") or "").strip(),
+                            texto_literal=texto_cl,
+                            pagina=fila.get("pagina"),
+                        )
+                    )
+                    cl_creadas += 1
+                if cl_creadas or cl_actualizadas:
+                    db.commit()
+                logger.info(
+                    f"[SEED-CLAUSULAS] {cl_creadas} creadas · {cl_actualizadas} actualizadas · "
+                    f"{cl_saltadas} saltadas (sin texto real) · "
+                    f"total en archivo: {len(_filas_cl)}"
+                )
+        except Exception as _e_cl:
+            logger.warning(f"Seed de cláusulas falló (no crítico): {_e_cl}")
             db.rollback()
 
         db.commit()
@@ -971,14 +1529,46 @@ async def lifespan(app: FastAPI):
         _gem = os.getenv("GEMINI_API_KEY", "")
         _grq = os.getenv("GROQ_API_KEY", "")
         _prim = os.getenv("PRIMARY_AI", "groq")
+        # 09-09-2026: antes se logueaban los 10 primeros caracteres de cada
+        # clave. No alcanzan para usarla, pero sí dicen de qué proveedor y de
+        # qué tipo es, y le ahorran la mitad del trabajo a quien tenga una
+        # copia parcial. Lo único que hace falta saber acá es si está.
         logger.info(
             f"[IA-PROVIDERS] primary={_prim} (dictamen: groq+anthropic) | "
-            f"groq={'OK ' + _grq[:10] + '...' if _grq else 'AUSENTE'} | "
-            f"anthropic={'OK ' + _ant[:10] + '...' if _ant else 'AUSENTE'} | "
-            f"gemini(solo OCR)={'OK ' + _gem[:10] + '...' if _gem else 'AUSENTE'}"
+            f"groq={clave_para_log(_grq)} | "
+            f"anthropic={clave_para_log(_ant)} | "
+            f"gemini(solo OCR)={clave_para_log(_gem)}"
         )
     except Exception as _e_diag:
         logger.warning(f"[IA-PROVIDERS] no se pudo loguear estado: {_e_diag}")
+
+    # ¿Quedó otro motor vivo del arranque anterior? (04-08-2026)
+    # En Windows el uvicorn nuevo puede convivir con el viejo sobre el mismo
+    # puerto: las peticiones caen en cualquiera de los dos y el viejo
+    # responde con la clave y el código anteriores. Se avisa UNA vez por
+    # proceso, aquí, que es el momento en que todavía se puede cerrar el
+    # sobrante antes de trabajar.
+    global _MOTOR_YA_CHEQUEADO
+    if not _MOTOR_YA_CHEQUEADO:
+        _MOTOR_YA_CHEQUEADO = True
+        try:
+            from app.services.motor_proceso import estado_motor
+
+            _est = estado_motor()
+            if _est["estado"] == "ok":
+                logger.info(f"[MOTOR] {_est['mensaje']}")
+            elif _est["estado"] == "error":
+                # Dos en el MISMO puerto: eso sí es un problema.
+                logger.warning(f"[MOTOR-DUPLICADO] {_est['mensaje']}")
+            else:
+                # Puertos distintos: normal en el PC del hospital (el 8080
+                # sirve la página por internet). Etiqueta aparte para que el
+                # bot no mande a cerrar nada — la etiqueta anterior lo metía
+                # en un bucle de «cerrá y volvé a intentar» que nunca
+                # terminaba, porque el vigilante revive el otro motor.
+                logger.warning(f"[MOTORES] {_est['mensaje']}")
+        except Exception as _e_motor:
+            logger.warning(f"[MOTOR] no se pudo inspeccionar el proceso: {_e_motor}")
 
     # Guard global: DISABLE_SCHEDULERS=1 salta TODOS los schedulers en background.
     # Útil en CI/tests donde múltiples TestClient arrancan lifespan y crean
@@ -1034,16 +1624,10 @@ async def lifespan(app: FastAPI):
         except Exception as _e:
             logger.warning(f"No se pudo iniciar scheduler de soportes: {_e}")
 
-    # Scheduler noticias salud Colombia (cada 4h fetch RSS + scraping)
-    if not _SKIP_SCHEDULERS:
-        try:
-            from app.services.noticias_scheduler import (
-                iniciar_scheduler as iniciar_noticias_scheduler,
-            )
-
-            iniciar_noticias_scheduler()
-        except Exception as _e:
-            logger.warning(f"No se pudo iniciar scheduler de noticias: {_e}")
+    # 03-09-2026 (V2, Pilar 4) — los días restantes del plazo legal NO se
+    # refrescan con un job: se calculan en caliente al consultar
+    # (motor_vencimientos.evaluar → vencimiento_dinamico), cruzando la fecha
+    # de radicación contra hoy con días hábiles y festivos colombianos.
 
     yield
 
@@ -1070,12 +1654,6 @@ async def lifespan(app: FastAPI):
         from app.services.soportes_reindex_scheduler import detener_scheduler as detener_soportes
 
         detener_soportes()
-    except Exception:
-        pass
-    try:
-        from app.services.noticias_scheduler import detener_scheduler as detener_noticias
-
-        detener_noticias()
     except Exception:
         pass
     logger.info("=== APLICACIÓN CERRADA ===")
@@ -1116,8 +1694,10 @@ Obtener token en `/api/auth/login`.
     """,
     version="5.5.0",
     lifespan=lifespan,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # Ver `Settings.docs_publicos`: apagadas salvo que se pidan expresamente.
+    docs_url="/docs" if cfg.docs_publicos else None,
+    redoc_url="/redoc" if cfg.docs_publicos else None,
+    openapi_url="/openapi.json" if cfg.docs_publicos else None,
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -1127,8 +1707,17 @@ allowed_origins = cfg.get_allowed_origins()
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,
-    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    # 09-09-2026 — FALTABA «PUT», Y HAY CUATRO ENDPOINTS QUE LO USAN:
+    # metadatos de contrato, notas privadas de una glosa, presets de filtros y
+    # el estado de las sugerencias. Hoy la pantalla se sirve desde este mismo
+    # servidor —mismo origen— así que CORS no se aplica y no se nota; el día
+    # que la pantalla salga de otro dominio, esos cuatro empiezan a fallar sin
+    # explicación, porque el navegador ni siquiera manda la petición.
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
+    # El identificador de la petición, para que la pantalla pueda mostrarlo
+    # cuando algo falla y el auditor tenga qué pasarnos.
+    expose_headers=["X-Request-ID"],
 )
 
 # R61 P2: GZip para responses >1KB. Reduce ~70% el peso de payloads
@@ -1137,6 +1726,10 @@ app.add_middleware(
 # de CPU supera el ahorro de bytes.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(CorrelationIdMiddleware)
+# 09-09-2026: el motor no enviaba NINGUNA cabecera de seguridad. Ver
+# app/core/cabeceras_seguridad.py — cada una tapa una forma concreta de
+# atacar a quien tiene la sesión abierta.
+app.add_middleware(CabecerasDeSeguridad)
 
 
 # Ronda 50 Paso 10: middleware de tenant.
@@ -1144,6 +1737,24 @@ app.add_middleware(CorrelationIdMiddleware)
 # subdominio (hus.ia-glosas.com → 'HUS'). Por defecto 'HUS' para no
 # romper el flujo single-tenant actual. Cuando entre cliente #2 solo
 # hay que setear tenant_id en sus glosas y este middleware ya filtra.
+# Saber si hay alguien trabajando, para que un despliegue no le tumbe la
+# pagina a las gestoras en plena jornada (24-08-2026). Ver
+# app/services/actividad.py: distingue lo que pide una persona de lo que el
+# propio portal se pregunta solo cada tanto.
+#
+# Va antes de todo y no puede fallar: si algo se rompe aca, el portal entero
+# deja de responder. Por eso el try/except mudo.
+@app.middleware("http")
+async def _actividad_middleware(request, call_next):
+    try:
+        from app.services.actividad import marcar_actividad
+
+        marcar_actividad(request.method, request.url.path)
+    except Exception:
+        pass
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def _tenant_middleware(request, call_next):
     try:
@@ -1161,10 +1772,55 @@ async def _tenant_middleware(request, call_next):
     return response
 
 
+@app.middleware("http")
+async def _cronometro_middleware(request, call_next):
+    """Cuánto tardó el motor en contestar. 11-09-2026.
+
+    Cuando la plataforma se pone lenta no había con qué saber QUÉ estaba
+    lento: se podía mirar memoria, procesador y servidor de archivos, pero
+    no la única pregunta que importa. Ahora cada petición se cronometra —son
+    microsegundos—, las que pasan de 2 segundos quedan anotadas en el
+    registro, y el resumen por pantalla se ve en «Diagnóstico del sistema».
+
+    Va declarado DE ÚLTIMO a propósito. Starlette monta los middlewares al
+    revés de como se escriben: el último que se declara es el que envuelve a
+    todos los demás. Así este cronómetro mide lo que de verdad esperó el
+    auditor —compresión, cabeceras, tenant y todo— y no solo el último trozo.
+    """
+    import time as _t
+
+    _inicio = _t.perf_counter()
+    _estado = 500
+    try:
+        respuesta = await call_next(request)
+        _estado = getattr(respuesta, "status_code", 200)
+        return respuesta
+    finally:
+        try:
+            from app.services.tiempos_peticiones import anotar
+
+            anotar(
+                request.method,
+                request.url.path,
+                _estado,
+                _t.perf_counter() - _inicio,
+            )
+        except Exception:  # noqa: BLE001 — medir no puede tumbar una petición
+            pass
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 from app.api.routers.auth_router import router as auth_router
 from app.api.routers.glosas import router as glosas_router
+from app.api.routers.glosas_adres import router as glosas_adres_router
+from app.api.routers.automatizaciones import router as automatizaciones_router
+from app.api.routers.objeciones_dgh import router as objeciones_dgh_router
+from app.api.routers.inteligencia import router as inteligencia_router
+from app.api.routers.bots import router as bots_router
+from app.api.routers.gobierno_ia import router as gobierno_ia_router
+from app.api.routers.malla import router as malla_router
+from app.api.routers.maos import router as maos_router
 from app.api.routers.contratos import router as contratos_router
 from app.api.routers.analytics import router as analytics_router
 from app.api.routers.plantillas import router as plantillas_router
@@ -1174,7 +1830,7 @@ from app.api.routers.usuarios import router as usuarios_router
 from app.api.routers.conciliacion import router as conciliacion_router
 from app.api.routers.audit import router as audit_router
 
-# salud_total: stub removido — prefijo /_removed/ (mayo 2026)
+from app.api.routers.salud_total import router as salud_total_router
 from app.api.routers.tarifas_contratadas import router as tarifas_contratadas_router
 from app.api.routers.tarifa_liquidador import router as tarifa_liquidador_router
 from app.api.routers.credenciales import router as credenciales_router
@@ -1183,6 +1839,8 @@ from app.api.routers.plantillas_gold import router as plantillas_gold_router
 from app.api.routers.comentarios import router as comentarios_router
 from app.api.routers.informes import router as informes_router
 from app.api.routers.mi_desempeno import router as mi_desempeno_router
+from app.api.routers.mi_dia import router as mi_dia_router
+from app.api.routers.vida import router as vida_router
 from app.api.routers.busqueda_semantica import router as busqueda_semantica_router
 from app.api.routers.dos_fa import router as dos_fa_router
 from app.api.routers.asistente_predictivo import router as asistente_predictivo_router
@@ -1203,21 +1861,26 @@ from app.api.routers.auditoria_forense import router as auditoria_forense_router
 from app.api.routers.anomalias import router as anomalias_router
 from app.api.routers.sistema import router as sistema_router
 
-# autopilot: removido en la limpieza de ronda 29 (módulo sin uso real).
+from app.api.routers.autopilot import router as autopilot_router
+from app.api.routers.radicacion import router as radicacion_router
+from app.api.routers.pre_auditoria import router as pre_auditoria_router
+from app.api.routers.auditor_forense import router as auditor_forense_router
+from app.api.routers.push import router as push_router
 
 # control_center: stub removido — prefijo /_removed/ (mayo 2026)
 from app.api.routers.notificaciones import router as notificaciones_router
 from app.api.routers.eventos_live import router as eventos_live_router
 
-# preset_filtros: stub removido — prefijo /_removed/ (mayo 2026)
-# notas_privadas: stub removido — prefijo /_removed/ (mayo 2026)
+from app.api.routers.preset_filtros import router as preset_filtros_router
+from app.api.routers.notas_privadas import router as notas_privadas_router
 from app.api.routers.rutas_factura import router as rutas_factura_router
 from app.api.routers.snippets import router as snippets_router
 
-# chat_history: stub removido — prefijo /_removed/ (mayo 2026)
+from app.api.routers.chat_history import router as chat_history_router
 from app.api.routers.dictamen_pdf import router as dictamen_pdf_router
 
-# comentarios_thread: stub removido — prefijo /_removed/ (mayo 2026)
+from app.api.routers.comentarios_thread import router as comentarios_thread_router
+
 # webhooks: stub removido — prefijo /_removed/ (mayo 2026)
 from app.api.routers.ia_status import router as ia_status_router
 
@@ -1225,6 +1888,14 @@ app.include_router(auth_router)
 app.include_router(asistente_predictivo_router)  # Ola 4: inteligencia ambiental
 app.include_router(quality_gate_stats_router)  # Ola 1: estado del Quality Gate
 app.include_router(glosas_router)
+app.include_router(glosas_adres_router)  # Paquetes de glosas del ADRES
+app.include_router(automatizaciones_router)
+app.include_router(objeciones_dgh_router)
+app.include_router(inteligencia_router)
+app.include_router(bots_router)
+app.include_router(gobierno_ia_router)
+app.include_router(malla_router)
+app.include_router(maos_router)
 app.include_router(contratos_router)
 app.include_router(analytics_router)
 app.include_router(plantillas_router)
@@ -1233,7 +1904,7 @@ app.include_router(alertas_router)
 app.include_router(usuarios_router)
 app.include_router(conciliacion_router)
 app.include_router(audit_router)
-# salud_total_router: stub removido
+app.include_router(salud_total_router)
 app.include_router(tarifas_contratadas_router)
 app.include_router(tarifa_liquidador_router)
 app.include_router(credenciales_router)  # Vault cifrado de credenciales EPS
@@ -1242,6 +1913,8 @@ app.include_router(plantillas_gold_router)
 app.include_router(comentarios_router)
 app.include_router(informes_router)
 app.include_router(mi_desempeno_router)
+app.include_router(mi_dia_router)
+app.include_router(vida_router)  # Capa de Vida (ronda 32): saludo + celebraciones
 app.include_router(busqueda_semantica_router)
 app.include_router(dos_fa_router)
 app.include_router(versiones_router)
@@ -1259,17 +1932,19 @@ app.include_router(dashboard_ejecutivo_router)
 app.include_router(auditoria_forense_router)
 app.include_router(anomalias_router)
 app.include_router(sistema_router)
-# autopilot_router: stub removido
+app.include_router(autopilot_router)
+app.include_router(radicacion_router)
+app.include_router(pre_auditoria_router)
 # control_center_router: stub removido
 app.include_router(notificaciones_router)
 app.include_router(eventos_live_router)
-# preset_filtros_router: stub removido
-# notas_privadas_router: stub removido
+app.include_router(preset_filtros_router)
+app.include_router(notas_privadas_router)
 app.include_router(rutas_factura_router)
 app.include_router(snippets_router)
-# chat_history_router: stub removido
+app.include_router(chat_history_router)
 app.include_router(dictamen_pdf_router)
-# comentarios_thread_router: stub removido
+app.include_router(comentarios_thread_router)
 # webhooks_router: stub removido
 app.include_router(ia_status_router)
 from app.api.routers.cups import router as cups_router
@@ -1296,18 +1971,31 @@ app.include_router(sugerencias_router)
 from app.api.routers.tareas_diarias import router as tareas_diarias_router
 
 app.include_router(tareas_diarias_router)
-from app.api.routers.nota_credito import router as nota_credito_router
 
-app.include_router(nota_credito_router)
+from app.api.routers.preauditoria import router as preauditoria_router
+
+app.include_router(preauditoria_router)
 # auditor_preview: stub removido — POST /glosas/preview-auditoria está en glosas.py
 from app.api.routers.soportes import router as soportes_auto_router
 
+# 13-08-2026: el validador ADRES y el buscador de autorizaciones dejan de
+# ser programas aparte y entran al portal, con la sesión y los roles del
+# hospital. Por ahí suben soportes con historia clínica: auditor o superior.
+from app.api.routers.validador_adres import router as validador_adres_router
+
 app.include_router(soportes_auto_router)
+app.include_router(validador_adres_router)
 
 from app.api.routers.diagnostico import router as diagnostico_router
+from app.api.routers.diagnostico_calidad import router as diagnostico_calidad_router
 
 app.include_router(diagnostico_router)
-# auditor_forense: stub removido — real: auditoria_forense.py (ya incluido arriba)
+app.include_router(diagnostico_calidad_router)
+# OJO: auditor_forense (analiza soportes) y auditoria_forense (busca por IP)
+# son DOS cosas distintas. La limpieza de mayo los confundió y dejó la
+# pantalla del Auditor Forense llamando a una ruta que no existía.
+app.include_router(auditor_forense_router)
+app.include_router(push_router)
 from app.api.routers.asistente_maestro import router as asistente_maestro_router
 
 app.include_router(asistente_maestro_router)

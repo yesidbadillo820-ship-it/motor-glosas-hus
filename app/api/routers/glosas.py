@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 
 from app.core.tz import a_utc, ahora_utc
+from app.models.schemas import GlosaExpedienteOut, GlosaHistorialItem
 from app.database import get_db, SessionLocal
-from app.repositories.glosa_repository import GlosaRepository
+from app.repositories.glosa_repository import GlosaRepository, sellar_veredicto_eps
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.audit_repository import AuditRepository
 from app.services.glosa_service import GlosaService
@@ -16,7 +17,16 @@ from app.core.config import get_settings
 from app.core.logging_utils import set_request_id, logger
 from app.api.deps import get_usuario_actual, get_auditor_o_superior, get_coordinador_o_admin
 from app.services.rate_limit_ia import consumir_cupo_ia as _consumir_cupo_ia
-from app.models.db import UsuarioRecord, GlosaRecord, ConceptoGlosaRecord, ContratoRecord
+from app.models.db import (
+    UsuarioRecord,
+    GlosaRecord,
+    ConceptoGlosaRecord,
+    ContratoRecord,
+    ROL_SUPER_ADMIN,
+    ROL_COORDINADOR,
+    ROL_AUDITOR,
+    ROL_VIEWER,
+)
 from app.utils.moneda import parse_valor_cop
 from app.utils.html_a_texto import dictamen_a_texto_plano
 
@@ -184,7 +194,46 @@ def _limpiar_observacion(dictamen_html: str) -> str:
     return txt.strip()
 
 
-@router.get("/historial", response_model=list)
+def _puede_ver_paciente(usuario: UsuarioRecord, glosa) -> bool:
+    """¿Este usuario tiene relación legítima con los datos de este paciente?
+
+    E00 (Ley 1581/2012): el nombre del paciente es dato sensible y solo lo ve
+    quien lo necesita para trabajar el caso — el gestor asignado — o quien
+    tiene responsabilidad sobre todo el proceso (coordinación y administración).
+    Antes, `GET /glosas/historial` devolvía el nombre de TODOS los pacientes
+    del hospital a cualquier usuario autenticado.
+    """
+    if usuario.rol in (ROL_SUPER_ADMIN, ROL_COORDINADOR):
+        return True
+    if usuario.rol == ROL_VIEWER:
+        return False
+    duenio_correo = (glosa.auditor_email or "").strip().lower()
+    duenio_nombre = (glosa.gestor_nombre or "").strip().lower()
+    # Glosa sin asignar: es trabajo que cualquier auditor puede tomar, y
+    # ocultarle el paciente le impediría trabajarla. Se protege lo que YA
+    # tiene dueño, que es donde el dato de otro paciente no le corresponde.
+    if not duenio_correo and not duenio_nombre:
+        return True
+    correo = (usuario.email or "").strip().lower()
+    if correo and duenio_correo == correo:
+        return True
+    nombre = (usuario.nombre or "").strip().lower()
+    return bool(nombre) and duenio_nombre == nombre
+
+
+def _paciente_visible(usuario: UsuarioRecord, glosa) -> Optional[str]:
+    """Nombre del paciente, o sus iniciales si el usuario no tiene relación.
+
+    Se enmascara en vez de omitir para que las filas sigan siendo
+    distinguibles en pantalla sin revelar la identidad.
+    """
+    nombre = (glosa.paciente or "").strip()
+    if not nombre or _puede_ver_paciente(usuario, glosa):
+        return glosa.paciente
+    return " ".join(f"{p[0]}." for p in nombre.split() if p)[:60] or None
+
+
+@router.get("/historial", response_model=list[GlosaHistorialItem])
 def historial(
     # le=500: sin tope, un limit=10_000_000 serializa la tabla completa
     # (dictamenes HTML incluidos) en una sola respuesta — DoS trivial
@@ -216,7 +265,7 @@ def historial(
                 "fecha_entrega": g.fecha_entrega.isoformat() if g.fecha_entrega else None,
                 "entidad": entidad_real,
                 "eps": g.eps,  # alias para compatibilidad (valor raw, sin resolver)
-                "paciente": g.paciente,
+                "paciente": _paciente_visible(current_user, g),
                 "factura": g.factura,
                 "codigo_glosa": g.codigo_glosa,
                 "concepto_glosa": g.concepto_glosa,
@@ -288,7 +337,7 @@ def historial_paginado(
                 "id": g.id,
                 "eps": g.eps,
                 "entidad": entidad_real,
-                "paciente": g.paciente,
+                "paciente": _paciente_visible(current_user, g),
                 "factura": g.factura,
                 "codigo_glosa": g.codigo_glosa,
                 "concepto_glosa": g.concepto_glosa,
@@ -361,7 +410,7 @@ def exportar_json(
                 "id": g.id,
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
                 "eps": g.eps,
-                "paciente": g.paciente,
+                "paciente": _paciente_visible(current_user, g),
                 "factura": g.factura,
                 "codigo_glosa": g.codigo_glosa,
                 "valor_objetado": float(g.valor_objetado or 0),
@@ -1136,7 +1185,7 @@ def buscar_avanzado(
                 "id": g.id,
                 "creado_en": g.creado_en.isoformat() if g.creado_en else None,
                 "eps": g.eps,
-                "paciente": g.paciente,
+                "paciente": _paciente_visible(current_user, g),
                 "factura": g.factura,
                 "codigo_glosa": g.codigo_glosa,
                 "valor_objetado": float(g.valor_objetado or 0),
@@ -1201,7 +1250,7 @@ def buscar_por_id_o_factura(
             "consecutivo_dgh": g.consecutivo_dgh,
             "numero_radicado": g.numero_radicado,
             "codigo_glosa": g.codigo_glosa,
-            "paciente": g.paciente,
+            "paciente": _paciente_visible(current_user, g),
             "valor_objetado": float(g.valor_objetado or 0),
             "estado": g.estado,
             "creado_en": g.creado_en.isoformat() if g.creado_en else None,
@@ -1517,7 +1566,7 @@ class ValidarNormasInput(BaseModel):
 @router.post("/validar-normas")
 def validar_normas_texto(
     data: ValidarNormasInput,
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Valida citas normativas en un texto libre (sin persistir).
     Útil para que el auditor chequee rápido un borrador."""
@@ -1530,7 +1579,7 @@ def validar_normas_texto(
 async def validar_pre_radicacion(
     glosa_id: int,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Valida el dictamen antes de radicarlo ante la EPS.
 
@@ -2603,8 +2652,24 @@ def actualizar_estado(
             status_code=422,
             detail=f"Estado '{estado_norm}' inválido. Use uno de: {', '.join(sorted(estados_validos))}",
         )
+
+    # E00 · la cuarta puerta. Las tres de `workflow.py` ya están cerradas; esta
+    # es la más ancha de todas: pone la glosa en cualquiera de los once estados,
+    # incluidos LEVANTADA (el hospital ganó) y ACEPTADA (el hospital desistió).
+    # Cualquier usuario autenticado podía hacerlo.
+    if current_user.rol == ROL_VIEWER:
+        raise HTTPException(status_code=403, detail="VIEWER no puede cambiar estados")
+
     repo = GlosaRepository(db)
-    glosa = repo.actualizar_estado(glosa_id, estado_norm, responsable="sistema")
+    glosa_previa = repo.obtener_por_id(glosa_id)
+    if glosa_previa and current_user.rol == ROL_AUDITOR:
+        duenio = (glosa_previa.auditor_email or "").strip().lower()
+        if duenio and duenio != (current_user.email or "").strip().lower():
+            raise HTTPException(status_code=403, detail="Esta glosa está asignada a otro auditor")
+
+    # Y quedaba escrito `responsable="sistema"`: el registro no decía quién lo
+    # hizo. Ahora queda el correo de quien lo pidió.
+    glosa = repo.actualizar_estado(glosa_id, estado_norm, responsable=current_user.email)
     if not glosa:
         raise HTTPException(status_code=404, detail="Glosa no encontrada")
     logger.info(f"Estado actualizado | glosa_id={glosa_id} | nuevo_estado={nuevo_estado}")
@@ -2801,6 +2866,112 @@ def exportar_paquete_multi_zip(
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{fname}"'},
     )
+
+
+@router.get("/lote/consolidado.pdf")
+def descargar_consolidado_de_la_factura(
+    ids: str = Query(..., description="IDs CSV de los conceptos, en orden (máx 50)"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """UN PDF con todos los conceptos de la factura, y una portada honesta.
+
+    Fase 1 (21-09-2026). El consolidado lo armaba el NAVEGADOR y por eso salía
+    con tres defectos, vistos al regenerar la factura HUS0000549506:
+
+      1. PERDÍA CONCEPTOS EN SILENCIO — salió con 21 de 22, y el que faltó era
+         el más caro: $4.638.000, el 75 % de la plata. La portada declaraba el
+         total de lo que sí traía como si fuera la factura entera.
+      2. Imprimía «about:blank» en las 23 páginas.
+      3. Perdía la relación de soportes, el fundamento normativo y el CUPS.
+
+    Acá cada concepto se produce con el MISMO generador del botón individual
+    —así hereda todos sus arreglos— y la portada dice cuántos conceptos tiene
+    la factura, cuántos trae el documento y, nombrados, los que NO.
+
+    Los conceptos que faltan NO se adivinan: se buscan en la base por número de
+    factura. Si un concepto de esa factura no tiene dictamen, sale en la
+    portada con su valor. Declarado ANTES de /{glosa_id} por el resolver.
+    """
+    from fastapi.responses import StreamingResponse
+
+    from app.services.dictamen_pdf import (
+        generar_pdf_consolidado,
+        nombre_archivo_consolidado,
+    )
+
+    try:
+        ids_list = [int(x.strip()) for x in ids.split(",") if x.strip()]
+    except ValueError:
+        raise HTTPException(400, "ids debe ser CSV de enteros")
+    if not ids_list:
+        raise HTTPException(400, "ids no puede estar vacío")
+    if len(ids_list) > 50:
+        raise HTTPException(400, "máximo 50 conceptos por consolidado")
+
+    encontradas = {g.id: g for g in db.query(GlosaRecord).filter(GlosaRecord.id.in_(ids_list))}
+    # Se respeta el orden en que el auditor los pidió.
+    glosas = [encontradas[i] for i in ids_list if i in encontradas]
+    if not glosas:
+        raise HTTPException(404, "Ninguna glosa encontrada")
+
+    con_escrito = [g for g in glosas if (g.dictamen or "").strip()]
+    if not con_escrito:
+        raise HTTPException(404, "Ninguno de los conceptos tiene dictamen generado")
+
+    # ── Lo que NO va en el documento, buscado en la base, no adivinado ──
+    faltantes: list[dict] = []
+    vistos = {g.id for g in con_escrito}
+    factura = (con_escrito[0].factura or "").strip()
+    if factura:
+        hermanas = db.query(GlosaRecord).filter(GlosaRecord.factura == factura).all()
+        for h in hermanas:
+            if h.id in vistos:
+                continue
+            faltantes.append(
+                {
+                    "codigo_glosa": h.codigo_glosa or "",
+                    "cups": getattr(h, "cups", "") or "",
+                    "descripcion": (getattr(h, "descripcion_servicio", "") or "")
+                    or (h.codigo_glosa or ""),
+                    "valor_objetado": float(h.valor_objetado or 0),
+                }
+            )
+    # Los pedidos que ni siquiera están en la base: también se dicen.
+    for i in ids_list:
+        if i not in encontradas:
+            faltantes.append(
+                {
+                    "codigo_glosa": f"#{i}",
+                    "descripcion": "concepto no encontrado en la base",
+                    "valor_objetado": 0.0,
+                }
+            )
+
+    try:
+        pdf = generar_pdf_consolidado(
+            con_escrito,
+            faltantes,
+            elaborado=(current_user.nombre or current_user.email or ""),
+        )
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+
+    logger.info(
+        f"[consolidado] factura={factura} conceptos={len(con_escrito)} "
+        f"sin_responder={len(faltantes)} por={current_user.email}"
+    )
+    fname = nombre_archivo_consolidado(factura)
+    return StreamingResponse(
+        io_consolidado(pdf),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+    )
+
+
+def io_consolidado(datos: bytes):
+    """El PDF ya está en memoria; se entrega de una."""
+    yield datos
 
 
 @router.get("/lote/pdf-zip")
@@ -3302,7 +3473,7 @@ def detectar_glosas_similares_en_bloque(
     }
 
 
-@router.get("/{glosa_id}")
+@router.get("/{glosa_id}", response_model=GlosaExpedienteOut)
 def obtener_glosa(
     glosa_id: int,
     db: Session = Depends(get_db),
@@ -3388,7 +3559,7 @@ def preparar_conciliacion(
 def autopiloto_niveles_batch(
     payload: dict,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Batch: clasifica un conjunto de glosas en niveles de auto-piloto.
 
@@ -4517,6 +4688,52 @@ def listar_conceptos_glosa(
     }
 
 
+# 20-08-2026. Al pegar desde Excel lo normal es seleccionar el rango CON el
+# encabezado: es lo que hace cualquiera al arrastrar el mouse desde la primera
+# fila. Esa fila entraba como una glosa más —eps «ENTIDAD», factura «FACTURA»,
+# valor «VALOR», código «CODIGO»—, se le gastaba una llamada a la IA, quedaba
+# guardada y le aparecía al auditor en la lista y en los totales del lote.
+#
+# El filtro que había («el código mide 2 o más caracteres») la dejaba pasar,
+# porque «CODIGO» mide seis.
+_ETIQUETAS_ENCABEZADO = {
+    "entidad",
+    "eps",
+    "factura",
+    "no factura",
+    "numero factura",
+    "valor",
+    "valor glosado",
+    "valor objetado",
+    "codigo",
+    "cod",
+    "codigo glosa",
+    "concepto",
+    "concepto glosa",
+    "descripcion",
+    "cups",
+    "servicio",
+    "motivo",
+    "observacion",
+    "observaciones",
+}
+
+
+def _es_fila_de_encabezado(partes: list[str]) -> bool:
+    """¿Esta fila son los títulos de las columnas y no una glosa?
+
+    Se exige que MANDEN las etiquetas —la mitad o más de las celdas con
+    contenido—, no que aparezca una suelta: hay glosas cuyo motivo dice
+    «no coincide el valor» y no por eso son un encabezado.
+    """
+    celdas = [c.strip().lower() for c in partes if c and c.strip()]
+    if len(celdas) < 3:
+        return False
+    sin_tildes = str.maketrans("áéíóúü", "aeiouu")
+    coinciden = sum(1 for c in celdas if c.translate(sin_tildes) in _ETIQUETAS_ENCABEZADO)
+    return coinciden >= max(3, (len(celdas) + 1) // 2)
+
+
 def _parsear_filas_excel(texto: str) -> list[dict]:
     """
     Parsea el texto pegado de Excel y extrae cada fila como diccionario.
@@ -4550,6 +4767,10 @@ def _parsear_filas_excel(texto: str) -> list[dict]:
             continue
 
         if len(partes) < 4:
+            continue
+
+        # La fila de títulos del Excel no es una glosa.
+        if _es_fila_de_encabezado(partes):
             continue
 
         # Si hay más de 8 columnas, re-unir el excedente al motivo (último campo)
@@ -4620,7 +4841,23 @@ async def _procesar_fila_en_background(
         else:
             eps_final = eps_formulario
 
-        texto_glosa = f"{fila_data['codigo']} {fila_data['valor']} {fila_data['descripcion']} {fila_data['cups']} {fila_data['motivo']}"
+        # 20-08-2026. El valor iba suelto entre el código y la descripción:
+        #
+        #     "SO0201 125000 FALTA SOPORTE 890201 no anexan hoja"
+        #
+        # y el extractor de CUPS tomaba «125000» —los pesos glosados— como el
+        # código del procedimiento. Le ganaba incluso al CUPS de verdad (890201)
+        # que venía en su propia columna, porque el valor aparece primero. En
+        # una importación de 90 glosas eso son 90 dictámenes citando un CUPS
+        # que no existe, y la EPS cruza los CUPS contra su sistema.
+        #
+        # Basta con decir qué es ese número. El lector de CUPS ya descarta lo
+        # que el texto presenta como plata, así que etiquetarlo lo resuelve —y
+        # de paso la IA lee un texto más claro que el de antes.
+        texto_glosa = (
+            f"{fila_data['codigo']} VALOR GLOSADO {fila_data['valor']} "
+            f"{fila_data['descripcion']} {fila_data['cups']} {fila_data['motivo']}"
+        )
 
         data = GlosaInput(
             eps=eps_final,
@@ -4777,7 +5014,7 @@ async def _procesar_fila_en_background(
 async def preview_importar_masiva(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """IM Fase 1.2: previsualiza el lote SIN procesar.
 
@@ -4916,7 +5153,7 @@ async def importar_glosas_masiva(
     request: ImportacionMasivaRequest,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """
     Importa glosas masivamente desde texto pegado de Excel.
@@ -5359,7 +5596,7 @@ async def retry_fila_lote(
 def check_lote_duplicado(
     request: ImportacionMasivaRequest,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """IM F1.4: detecta si el texto pegado coincide con un lote
     procesado anteriormente (texto_hash matching). Permite advertir
@@ -5582,7 +5819,7 @@ async def importar_recepcion(
     background_tasks: BackgroundTasks,
     archivo: UploadFile = File(...),
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Sube el Excel de recepción y lo procesa EN SEGUNDO PLANO.
 
@@ -5860,19 +6097,60 @@ def descargar_excel_radicable_recepcion(
     del contrato. Se construye 100 % desde BD — no necesita el .xlsx
     original, por eso no aplica el 410 de archivo purgado.
     """
+    import io
+    import zipfile
+
     from fastapi.responses import StreamingResponse
 
-    from app.services.excel_radicable import generar_excel_radicable_con_nombre
+    from app.services.excel_radicable import (
+        entidades_del_lote,
+        generar_excel_radicable_con_nombre,
+    )
 
+    # 20-08-2026 (caso real de Yesid). El lote del 19 de agosto traía 29
+    # facturas de COOSALUD y 6 del DISPENSARIO MÉDICO / EJÉRCITO. Salía UN
+    # archivo rotulado «COOSALUD», con su contrato en el encabezado, pero con
+    # las 35 facturas adentro: se le radicaban a COOSALUD $10.290.042 de otro
+    # pagador. Un radicable se presenta ante UNA entidad.
+    #
+    # Ahora se arma uno por entidad. Si el lote trae una sola, se descarga el
+    # .xlsx igual que antes; si trae varias, van todas en un .zip para que no
+    # falte ninguna y ninguna termine donde no es.
     try:
-        xlsx, nombre = generar_excel_radicable_con_nombre(db, recepcion_import_id=rec_id)
+        entidades = entidades_del_lote(db, recepcion_import_id=rec_id)
     except LookupError:
         raise HTTPException(404, "Importación no encontrada")
 
+    if not entidades:
+        raise HTTPException(404, "Esa importación no tiene glosas para radicar")
+
+    if len(entidades) == 1:
+        xlsx, nombre = generar_excel_radicable_con_nombre(
+            db, recepcion_import_id=rec_id, eps_filtro=entidades[0]["eps"]
+        )
+        return StreamingResponse(
+            iter([xlsx]),
+            media_type=("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+            headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+        )
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+        for ent in entidades:
+            xlsx, nombre = generar_excel_radicable_con_nombre(
+                db, recepcion_import_id=rec_id, eps_filtro=ent["eps"]
+            )
+            z.writestr(nombre, xlsx)
+    buffer.seek(0)
+    zip_nombre = f"RADICABLES_{len(entidades)}_ENTIDADES_HUS.zip"
+    logger.info(
+        f"[excel-radicable] lote {rec_id} con {len(entidades)} entidades → "
+        + ", ".join(f"{e['sigla']}:{e['glosas']}" for e in entidades)
+    )
     return StreamingResponse(
-        iter([xlsx]),
-        media_type=("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
-        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+        iter([buffer.getvalue()]),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{zip_nombre}"'},
     )
 
 
@@ -6316,7 +6594,7 @@ def descargar_paquete_evidencia(
                 "tipo": f"AUDIT_{a.accion or 'ACCION'}",
                 "actor": a.usuario_email,
                 "timestamp": a.timestamp.isoformat() if a.timestamp else None,
-                "detalle": (a.detalle or "")[:200],
+                "detalle": _detalle_legible(a.detalle)[0][:200],
             }
         )
     for c in db.query(ComentarioGlosaRecord).filter_by(glosa_id=glosa_id).all():
@@ -6791,6 +7069,11 @@ def bulk_actualizar_estado(
             continue
         estado_anterior = g.estado
         g.estado = nuevo_estado_norm
+        # Igual que el PATCH de una sola glosa: un veredicto final de la EPS
+        # queda sellado también en `decision_eps` y `fecha_decision_eps`. Sin
+        # esto, marcar cien glosas LEVANTADAS dejaba la plata recuperada, el
+        # tablero de gerencia y el ranking de gestores en cero.
+        sellar_veredicto_eps(g, nuevo_estado_norm)
         actualizadas += 1
         audit_repo.registrar(
             usuario_email=current_user.email,
@@ -7805,7 +8088,7 @@ def historicos_ganadores(
                     g.fecha_decision_eps.isoformat() if g.fecha_decision_eps else None
                 ),
                 "auditor_email": g.auditor_email or "",
-                "paciente": g.paciente or "",
+                "paciente": _paciente_visible(current_user, g) or "",
             }
             for g in filas
         ],
@@ -9995,6 +10278,26 @@ def audit_resumen_glosa(
     }
 
 
+def _detalle_legible(crudo: Optional[str]) -> tuple[str, Optional[dict]]:
+    """Las constancias que guardan JSON con un campo `resumen` se muestran
+    en cristiano; el JSON completo pasa a metadata para quien lo necesite.
+
+    Sin esto, la línea de tiempo le mostraba al auditor un pedazo de JSON
+    cortado a los 300 caracteres — ilegible y con pinta de error.
+    """
+    texto = crudo or ""
+    if texto.lstrip().startswith("{"):
+        import json
+
+        try:
+            datos = json.loads(texto)
+            if isinstance(datos, dict) and datos.get("resumen"):
+                return str(datos["resumen"]), datos
+        except Exception:
+            pass
+    return texto, None
+
+
 @router.get("/{glosa_id}/timeline")
 def timeline_glosa(
     glosa_id: int,
@@ -10073,18 +10376,22 @@ def timeline_glosa(
         .all()
     )
     for a in auditorias:
+        detalle_txt, constancia = _detalle_legible(a.detalle)
+        meta = {
+            "campo": a.campo,
+            "valor_anterior": (a.valor_anterior or "")[:80],
+            "valor_nuevo": (a.valor_nuevo or "")[:80],
+            "ip": a.ip,
+        }
+        if constancia:
+            meta["constancia"] = constancia
         eventos.append(
             {
                 "timestamp": a.timestamp.isoformat() if a.timestamp else None,
                 "tipo": f"AUDIT_{a.accion or 'ACCION'}",
                 "actor": a.usuario_email or "—",
-                "detalle": (a.detalle or "")[:300],
-                "metadata": {
-                    "campo": a.campo,
-                    "valor_anterior": (a.valor_anterior or "")[:80],
-                    "valor_nuevo": (a.valor_nuevo or "")[:80],
-                    "ip": a.ip,
-                },
+                "detalle": detalle_txt[:300],
+                "metadata": meta,
             }
         )
 
@@ -10144,6 +10451,251 @@ def timeline_glosa(
     }
 
 
+def construir_expediente(glosa_id: int, db: Session) -> dict:
+    """El expediente completo de una glosa, consolidado en una sola llamada.
+
+    Es la fuente única que usan la pantalla Expediente, la API y el
+    asistente IA: la ficha, el contrato que regía el día del hecho, la
+    constancia contractual, la línea de tiempo completa, las conciliaciones
+    y los soportes documentales conocidos.
+    """
+    import json as _json
+
+    from app.models.db import AuditLogRecord, DictamenVersionRecord
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+
+    tl = timeline_glosa(glosa_id, db=db, current_user=None)
+
+    # El contrato que rige HOY el expediente (la constancia guarda el del
+    # día del análisis; esto muestra además si a la fecha sigue vigente).
+    contrato = None
+    try:
+        from app.services import malla_contractual as _mc
+
+        dia_hecho = (
+            glosa.fecha_radicacion_factura.date()
+            if glosa.fecha_radicacion_factura
+            else (glosa.fecha_recepcion.date() if glosa.fecha_recepcion else date.today())
+        )
+        _vig = _mc.vigente(glosa.eps or "", dia_hecho)
+        if _vig is not None:
+            contrato = {**_vig.como_dict(), "fecha_evaluada": dia_hecho.isoformat()}
+    except Exception:
+        contrato = None
+
+    # La última verificación contractual registrada en el expediente
+    constancia = None
+    fila_c = (
+        db.query(AuditLogRecord)
+        .filter(
+            AuditLogRecord.accion == "VERIFICACION_CONTRACTUAL",
+            AuditLogRecord.registro_id == glosa_id,
+            AuditLogRecord.tabla.in_(("glosas", "historial")),
+        )
+        .order_by(AuditLogRecord.id.desc())
+        .first()
+    )
+    if fila_c is not None:
+        try:
+            constancia = _json.loads(fila_c.detalle or "")
+        except Exception:
+            constancia = {"veredicto": fila_c.campo, "resumen": (fila_c.detalle or "")[:200]}
+
+    conciliaciones = []
+    try:
+        from app.repositories.conciliacion_repository import ConciliacionRepository
+
+        for c in ConciliacionRepository(db).listar_por_glosa(glosa_id):
+            conciliaciones.append(
+                {
+                    "id": c.id,
+                    "fecha_audiencia": (
+                        c.fecha_audiencia.isoformat() if c.fecha_audiencia else None
+                    ),
+                    "resultado": c.resultado,
+                    "valor_conciliado": float(c.valor_conciliado or 0),
+                    "acta_numero": c.acta_numero,
+                }
+            )
+    except Exception:
+        conciliaciones = []
+
+    soportes = []
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        if glosa.factura:
+            for s in (get_indexer().lookup(glosa.factura, auto_rebuild=False) or [])[:25]:
+                soportes.append(
+                    {
+                        "nombre": s.get("nombre_archivo"),
+                        "tipo": s.get("tipo_codigo"),
+                        "ruta": s.get("ruta"),
+                    }
+                )
+    except Exception:
+        soportes = []
+
+    versiones = (
+        db.query(DictamenVersionRecord).filter(DictamenVersionRecord.glosa_id == glosa_id).count()
+    )
+
+    # El Centro Documental del expediente: la carpeta se arma sola.
+    try:
+        from app.services import centro_documental
+
+        documentos = centro_documental.documentos_de(glosa, db)
+    except Exception:
+        documentos = {"glosa_id": glosa.id, "total_documentos": 0, "grupos": []}
+
+    return {
+        "glosa_id": glosa.id,
+        "documentos": documentos,
+        "ficha": {
+            "eps": glosa.eps,
+            "factura": glosa.factura,
+            "paciente": glosa.paciente,
+            "codigo_glosa": glosa.codigo_glosa,
+            "concepto": getattr(glosa, "concepto_glosa", None),
+            "etapa": glosa.etapa,
+            "estado": glosa.estado,
+            "valor_objetado": float(glosa.valor_objetado or 0),
+            "valor_aceptado": float(glosa.valor_aceptado or 0),
+            "dias_restantes": glosa.dias_restantes,
+            "auditor": glosa.auditor_email,
+            "creado_en": glosa.creado_en.isoformat() if glosa.creado_en else None,
+            "tiene_dictamen": bool(glosa.dictamen),
+        },
+        "contrato": contrato,
+        "constancia_contractual": constancia,
+        "timeline": tl["eventos"],
+        "total_eventos": tl["total_eventos"],
+        "conciliaciones": conciliaciones,
+        "soportes": soportes,
+        "versiones_dictamen": versiones,
+    }
+
+
+@router.get("/{glosa_id}/expediente")
+def expediente_glosa(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """La vista única del expediente: quién es, con qué contrato se
+    defiende, qué ha pasado (línea de tiempo completa), en qué mesas ha
+    estado y qué soportes existen. Lo que antes exigía abrir cuatro
+    pantallas y un popup."""
+    return construir_expediente(glosa_id, db)
+
+
+@router.get("/{glosa_id}/documentos")
+def documentos_glosa(
+    glosa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El Centro Documental del expediente, solo: todos los documentos de
+    la glosa organizados por grupo, cada uno con su enlace del sistema o
+    su ruta en el share del hospital. Sin búsquedas manuales."""
+    from app.services import centro_documental
+
+    glosa = GlosaRepository(db).obtener_por_id(glosa_id)
+    if not glosa:
+        raise HTTPException(404, "Glosa no encontrada")
+    return centro_documental.documentos_de(glosa, db)
+
+
+@router.get("/expediente/factura")
+def expediente_de_factura(
+    numero: str = Query(..., min_length=3, description="Número de factura (HUS000…)"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """El expediente consolidado de UNA factura: todas sus glosas con sus
+    estados y valores, y los totales. Una factura con cuatro glosas es UN
+    caso, no cuatro búsquedas."""
+    glosas = (
+        db.query(GlosaRecord)
+        .filter(GlosaRecord.factura.ilike(f"%{numero.strip()}%"))
+        .order_by(GlosaRecord.id)
+        .all()
+    )
+    if not glosas:
+        raise HTTPException(404, f"Ninguna glosa registrada para la factura '{numero}'")
+
+    from app.services.motor_vencimientos import ESTADOS_CERRADOS
+
+    fichas = [
+        {
+            "glosa_id": g.id,
+            "codigo_glosa": g.codigo_glosa,
+            "estado": g.estado,
+            "etapa": g.etapa,
+            "eps": g.eps,
+            "valor_objetado": float(g.valor_objetado or 0),
+            "valor_aceptado": float(g.valor_aceptado or 0),
+            "dias_restantes": g.dias_restantes,
+            "auditor": g.auditor_email,
+            "cerrada": g.estado in ESTADOS_CERRADOS,
+        }
+        for g in glosas
+    ]
+    return {
+        "factura": glosas[0].factura,
+        "eps": glosas[0].eps,
+        "glosas": fichas,
+        "totales": {
+            "glosas": len(fichas),
+            "abiertas": sum(1 for f in fichas if not f["cerrada"]),
+            "valor_objetado": sum(f["valor_objetado"] for f in fichas),
+            "valor_aceptado": sum(f["valor_aceptado"] for f in fichas),
+        },
+    }
+
+
+@router.get("/expediente/buscar")
+def expediente_buscar(
+    q: str = Query(..., min_length=1, description="ID de glosa o número de factura"),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_usuario_actual),
+):
+    """Encuentra el expediente por ID de glosa o por número de factura
+    (completo o con los ceros que sea): es la caja de búsqueda de la
+    pantalla Expediente."""
+    texto = q.strip()
+    encontradas = []
+    if texto.isdigit() and len(texto) <= 9:
+        g = GlosaRepository(db).obtener_por_id(int(texto))
+        if g:
+            encontradas = [g]
+    if not encontradas:
+        like = f"%{texto.upper().replace('HUS', '').lstrip('0') or texto}%"
+        encontradas = (
+            db.query(GlosaRecord)
+            .filter(GlosaRecord.factura.ilike(f"%{texto}%") | GlosaRecord.factura.ilike(like))
+            .order_by(GlosaRecord.id.desc())
+            .limit(10)
+            .all()
+        )
+    return {
+        "resultados": [
+            {
+                "glosa_id": g.id,
+                "factura": g.factura,
+                "eps": g.eps,
+                "codigo_glosa": g.codigo_glosa,
+                "estado": g.estado,
+                "valor_objetado": float(g.valor_objetado or 0),
+            }
+            for g in encontradas
+        ]
+    }
+
+
 class _PreviewAuditoriaIn(BaseModel):
     texto_glosa: str = Field(..., min_length=1, max_length=10_000)
     eps: str = Field(default="")
@@ -10153,7 +10705,7 @@ class _PreviewAuditoriaIn(BaseModel):
 def preview_auditoria(
     body: _PreviewAuditoriaIn,
     db: Session = Depends(get_db),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Analiza el texto de una glosa sin generar dictamen: detecta patrones
     problemáticos, calcula score de defensibilidad y sugiere acción."""
@@ -10204,7 +10756,7 @@ def preview_auditoria(
                 "id": "diferencia_sin_referente",
                 "severidad": "MEDIA",
                 "descripcion": "La EPS glosa una diferencia sin indicar el valor de referencia.",
-                "argumento": "Inmotivación: Decreto 4747/2007 Art. 21 exige sustentación precisa.",
+                "argumento": "Inmotivación: Decreto 4747/2007 Art. 22 exige que la causal esté en el Manual Único.",
             }
         )
         score += 15

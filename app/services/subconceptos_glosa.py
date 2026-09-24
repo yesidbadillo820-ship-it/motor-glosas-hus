@@ -58,6 +58,51 @@ _MARCADORES_CONCEPTO_SUELTO = (
         "objeción de cobertura",
     ),
     (
+        # 05-08-2026: el conector se reconocía SOLO si lo seguía «SE OBJETA»
+        # o «SE GLOSA». La glosa real decía «ADICIONALMENTE SE COBRAN
+        # INSUMOS NO PACTADOS» y el motor la leyó como una sola objeción:
+        # respondió la primera y dejó mudas las otras tres. En auditoría,
+        # callar sobre un concepto equivale a aceptarlo.
+        re.compile(
+            r"\b(?:ADICIONALMENTE|AS[ÍI]\s+MISMO|ASIMISMO|DE\s+IGUAL\s+(?:FORMA|MANERA)|"
+            r"POR\s+OTRA\s+PARTE|TAMBI[ÉE]N|IGUALMENTE|AUNADO\s+A\s+LO\s+ANTERIOR|"
+            r"SUMADO\s+A\s+LO\s+ANTERIOR),?\s+(?:SE|NO|EL|LA|LOS|LAS)\b",
+            re.IGNORECASE,
+        ),
+        "concepto adicional objetado",
+    ),
+    (
+        # «Y NO SE EVIDENCIA AUTORIZACIÓN PARA LOS DÍAS 4 AL 7»: falta de
+        # soporte enunciada como objeción aparte, sin conector.
+        re.compile(
+            r"\bNO\s+SE\s+(?:EVIDENCIA|APORTA|ADJUNTA|ACREDITA|SOPORTA|ALLEGA|"
+            r"ANEXA|REGISTRA)\b",
+            re.IGNORECASE,
+        ),
+        "falta de soporte o evidencia",
+    ),
+    (
+        # 06-08-2026: un soporte SÍ está, pero la entidad lo objeta por su
+        # estado. Prueba real de MUTUAL SER: "la orden médica no tiene firma
+        # legible". No es lo mismo que la falta del documento y necesita su
+        # propia respuesta.
+        re.compile(
+            r"\b(?:NO\s+TIENE\s+FIRMA|SIN\s+FIRMA|FIRMA\s+(?:ILEGIBLE|NO\s+LEGIBLE)|"
+            r"NO\s+(?:ES|SE\s+ENCUENTRA)\s+LEGIBLE|ILEGIBLE)\b",
+            re.IGNORECASE,
+        ),
+        "soporte ilegible o sin firma",
+    ),
+    (
+        # "el consentimiento informado está incompleto": el documento existe
+        # pero la entidad lo objeta por contenido.
+        re.compile(
+            r"\b(?:EST[ÁA]|SE\s+ENCUENTRA|QUEDA|VIENE)\s+INCOMPLET[OA]\b",
+            re.IGNORECASE,
+        ),
+        "soporte incompleto",
+    ),
+    (
         re.compile(r"\bDEBI[ÓO]\s+SER\s+REMITID[OA]\b", re.IGNORECASE),
         "objeción de remisión a otra red",
     ),
@@ -83,9 +128,28 @@ _RE_PALABRAS_RESUMEN = re.compile(
     r"EVENTO\s+ADVERSO|PREVENIBLE|F[ÍI]STULA|SEPSIS|UCI|"
     r"REINTERVENCI[ÓO]N|COMPLICACI[ÓO]N|FALLA|T[ÉE]CNICA\s+QUIR[ÚU]RGICA|"
     # Liquidación / cartera de entidad intervenida
-    r"LIQUIDACI[ÓO]N|AGENTE\s+LIQUIDADORA|SALDOS|SUPERSALUD|INTERVENIDA)\b",
+    r"LIQUIDACI[ÓO]N|AGENTE\s+LIQUIDADORA|SALDOS|SUPERSALUD|INTERVENIDA|"
+    # Estancia y suministros — la glosa del 05-08-2026 objetaba habitación
+    # cobrada como suite, insumos no pactados y oxígeno por hora vs. día.
+    r"HABITACI[ÓO]N|SUITE|ESTANCIA|INSUMOS|OX[ÍI]GENO|UNIPERSONAL|"
+    r"UNIDAD\s+DE\s+MEDIDA|MATERIAL|DISPOSITIVO|"
+    # Soportes — el vocabulario de las glosas SO del HUS, que faltaba entero.
+    # 15-09-2026: por esto la glosa #2694 del Dispensario salió con el letrero
+    # rojo «concepto SIN responder» sobre el ÚNICO concepto que el dictamen
+    # respondía: la objeción hablaba de «lista de precios» y de «factura de
+    # compra», y ninguna de las dos estaba en esta lista.
+    r"LISTA\s+DE\s+PRECIOS|FACTURA\s+DE\s+COMPRA|EPICRISIS|"
+    r"HISTORIA\s+CL[ÍI]NICA|DESCRIPCI[ÓO]N\s+QUIR[ÚU]RGICA|"
+    r"REGISTRO\s+DE\s+ANESTESIA|ORDEN\s+M[ÉE]DICA|CANTIDAD(?:ES)?|RIPS|"
+    r"SOPORTES?)\b",
     re.IGNORECASE,
 )
+
+# Un código de servicio del propio renglón objetado: CUPS (740001), código
+# institucional (FMQ6276), código de estancia (105M01). Letras y dígitos
+# juntos, o seis dígitos seguidos. Es la huella más específica que tiene un
+# sub-concepto: si el dictamen la escribe, está hablando de ese renglón.
+_RE_CODIGO_DEL_RENGLON = re.compile(r"\b(?=[A-Z0-9]*\d)[A-Z0-9]{5,10}\b")
 
 _MAX_RESUMEN_CHARS = 90
 _MIN_CONCEPTO_CHARS = 25
@@ -173,10 +237,25 @@ def detectar_subconceptos(texto_glosa: str | None) -> list[dict]:
         frag = txt[ini:fin].strip()
         if len(frag) < _MIN_CONCEPTO_CHARS:
             continue
-        if ident in ids_vistos:
+        # 06-08-2026 (OT-012) — antes se descartaba por ETIQUETA de concepto,
+        # y varias objeciones del mismo tipo comparten etiqueta. Prueba real
+        # de MUTUAL SER: "no se evidencia epicrisis, no se aporta hoja de
+        # administración de medicamentos, la orden médica no tiene firma
+        # legible y el consentimiento informado está incompleto" — las cuatro
+        # son "falta de soporte", así que se conservó UNA y se perdieron tres.
+        # El dictamen salió con la plantilla genérica sin contestar ninguna, y
+        # en auditoría callar sobre un concepto equivale a aceptarlo.
+        #
+        # Se descarta por CONTENIDO: dos marcas que apuntan al mismo texto son
+        # la misma objeción; dos documentos distintos son dos objeciones.
+        # Las marcas superpuestas ya las filtra el corte de proximidad de
+        # arriba (< 15 chars).
+        resumen = _resumen_concepto(frag)
+        huella = re.sub(r"\W+", "", resumen).upper()[:60]
+        if huella in ids_vistos:
             continue
-        ids_vistos.add(ident)
-        subconceptos.append({"id": ident, "resumen": _resumen_concepto(frag), "texto": frag})
+        ids_vistos.add(huella)
+        subconceptos.append({"id": ident, "resumen": resumen, "texto": frag})
 
     return subconceptos
 
@@ -234,6 +313,12 @@ def auditar_subconceptos_respondidos(
         # TODAS las palabras-clave del sub-concepto. Está "respondido" si
         # AL MENOS UNA aparece en el dictamen (no solo la primera).
         claves = {_norm(m.group(0)) for m in _RE_PALABRAS_RESUMEN.finditer(s["texto"])}
+        # El código del renglón vale tanto como una palabra clave: si el
+        # dictamen escribe el CUPS o el código institucional que la entidad
+        # objetó, está respondiendo ESE renglón, con las palabras que quiera.
+        # (El vocabulario es una lista cerrada y siempre le va a faltar algo;
+        # el código no depende de que alguien acuerde el sinónimo.)
+        claves |= {_norm(m.group(0)) for m in _RE_CODIGO_DEL_RENGLON.finditer(s["texto"].upper())}
         if not claves:
             continue
         if not any(c in dict_norm for c in claves):

@@ -31,6 +31,11 @@ from app.core.logging_utils import logger
 from app.models.db import GlosaRecord, PlantillaGoldRecord
 
 # Modelos "plantilla" que NO necesitan aprender (ya están curados)
+# Quien marca desde la mesa de pruebas (tools/mesa_de_pruebas.py). Ahí el
+# veredicto significa «este escrito convence», no «entró plata»: el auditor
+# está simulando a la EPS y no ha entrado un peso. Ver `_promover_a_gold`.
+ORIGEN_MESA_DE_PRUEBAS = "mesa_de_pruebas"
+
 _MODELOS_SKIP = (
     "texto_fijo",
     "plantilla",
@@ -103,11 +108,62 @@ def aprender_de_decision_eps(
     return {"accion": "skip", "razon": f"decisión {decision} no dispara aprendizaje"}
 
 
+def _sello_de_origen(glosa: GlosaRecord) -> str:
+    """Con qué se distingue la plantilla en la pantalla de Gold.
+
+    Cuando hubo plata recuperada, esa cifra es el mejor sello. Cuando no la
+    hubo —el veredicto vino de la mesa de pruebas—, escribir «$0» diría que
+    se recuperaron cero pesos, y lo cierto es que nadie ha pagado todavía.
+    """
+    plata = glosa.valor_recuperado or 0
+    return f"${int(plata):,}" if plata > 0 else "mesa de pruebas"
+
+
+def _notas_de_la_promocion(glosa: GlosaRecord) -> str:
+    """Lo que queda escrito junto a la plantilla que se acaba de promover.
+
+    26-08-2026 — cerrar el ciclo. El motor promovía el argumento del
+    dictamen, pero lo que el gestor sabe (por qué la EPS la levantó) se
+    quedaba en el aire. Cuando el gestor lo anota al registrar la decisión,
+    esa frase entra aquí: es la mejor prueba que existe de qué argumento
+    funciona con esa EPS y esa causal. Si no anotó nada, no se inventa —
+    queda solo lo que el sistema sí puede afirmar.
+    """
+    notas = (
+        f"Promovida automáticamente el {ahora_utc().isoformat()} "
+        f"tras decisión EPS=LEVANTADA. "
+        + (
+            f"Valor recuperado: ${int(glosa.valor_recuperado or 0):,}."
+            if (glosa.valor_recuperado or 0) > 0
+            else "Sin valor recuperado anotado."
+        )
+    )
+    # `getattr` y no `glosa.observacion_eps`: aquí llega lo que tenga el
+    # que llama, y una glosa vieja —o un objeto de prueba— puede no traer
+    # ese campo. Que falte no es un error: es que el gestor no anotó nada.
+    dijo_el_gestor = (getattr(glosa, "observacion_eps", None) or "").strip()
+    if dijo_el_gestor:
+        notas += f"\nSegún el gestor, lo que la levantó fue: {dijo_el_gestor[:600]}"
+    return notas
+
+
 def _promover_a_gold(
     db: Session, glosa: GlosaRecord, eps: str, codigo: str, creado_por: str
 ) -> dict:
     """Crea una nueva Plantilla Gold a partir del argumento ganador."""
-    if (glosa.valor_recuperado or 0.0) <= 0:
+    # 14-09-2026. La exigencia de plata sigue en pie para las decisiones REALES
+    # de la EPS —ahí la plata existe y es la prueba de que el argumento ganó—,
+    # y se levanta cuando el veredicto viene de la MESA DE PRUEBAS.
+    #
+    # Por qué. En la mesa el auditor lee el dictamen poniéndose en los zapatos
+    # de la entidad: lo que afirma es «este escrito convence», no «entró
+    # plata». Con la exigencia puesta, la mesa dejaba al auditor entre dos
+    # salidas malas: anotar plata que ninguna EPS pagó —inventarse plata, justo
+    # lo que este motor tiene prohibido— o quedarse sin plantilla. Se midió el
+    # 14-09: con el valor en 0 la respuesta era «skip: sin valor_recuperado >
+    # 0» y el prompt seguía recibiendo solo el banco genérico del HUS, así que
+    # todo el trabajo de calificar no movía una coma de la redacción.
+    if (glosa.valor_recuperado or 0.0) <= 0 and creado_por != ORIGEN_MESA_DE_PRUEBAS:
         return {"accion": "skip", "razon": "sin valor_recuperado > 0"}
 
     argumento = _extraer_argumento_del_dictamen(glosa.dictamen or "")
@@ -148,17 +204,13 @@ def _promover_a_gold(
         eps=eps,
         codigo_glosa=codigo,
         tipo=(codigo[:2] or "FA").upper(),
-        titulo=f"Gold auto · {eps[:40]} · {codigo} · ${int(glosa.valor_recuperado or 0):,}",
+        titulo=f"Gold auto · {eps[:40]} · {codigo} · {_sello_de_origen(glosa)}",
         argumento=argumento,
         glosa_origen_id=glosa.id,
         valor_recuperado=float(glosa.valor_recuperado or 0.0),
         usos=0,
         creado_por=f"auto-feedback ({creado_por})",
-        notas=(
-            f"Promovida automáticamente el {ahora_utc().isoformat()} "
-            f"tras decisión EPS=LEVANTADA. Valor recuperado: "
-            f"${int(glosa.valor_recuperado or 0):,}."
-        ),
+        notas=_notas_de_la_promocion(glosa),
         activa=1,
     )
     db.add(nueva)

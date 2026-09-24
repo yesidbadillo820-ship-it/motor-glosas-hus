@@ -11,13 +11,14 @@ Extraído de app/main.py (era ~365 LOC). Maneja:
 
 import os
 import re
+from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from sqlalchemy.orm import Session
 from starlette.requests import Request
 
-from app.api.deps import get_usuario_actual
+from app.api.deps import get_usuario_actual, get_auditor_o_superior
 from app.core.config import get_settings
 from app.core.logging_utils import logger, set_request_id
 from app.core.rate_limit import limiter
@@ -27,7 +28,13 @@ from app.models.schemas import GlosaInput, GlosaResult
 from app.repositories.contrato_repository import ContratoRepository
 from app.repositories.glosa_repository import GlosaRepository
 from app.services.glosa_ia_prompts import get_contrato
-from app.services.glosa_service import GlosaService
+from app.services.glosa_service import (
+    DictamenSinArgumentoError,
+    GlosaService,
+    IANoDisponibleError,
+    texto_con_error_de_proveedor,
+)
+from app.services.pdf_service import ETIQUETA_ERROR_OCR, ErrorOCR
 from app.utils.moneda import parse_valor_cop
 from app.utils.parsers_glosa import (
     _concepto_glosa,
@@ -50,6 +57,217 @@ MAX_CHARS_POR_SOPORTE = 5_000
 # Tipos prioritarios de soportes (orden de preferencia):
 # HEV (historia clínica) > RIPS > FEV (factura electrónica) > el resto.
 PRIORIDAD_TIPOS_SOPORTE = ["HEV", "RIPS", "FEV", "OPF", "PDE", "PDX", "CRC", "AD"]
+
+
+# ── El número de factura que nadie escribió ──────────────────────────────
+# 15-09-2026. El servidor de radicación tiene 822.164 archivos indexados y el
+# motor los ignoraba: TODO el circuito de soportes —el inventario verificado,
+# los folios del auditor forense, el texto de los PDF— arranca con el número de
+# factura, y ese campo vive en un acordeón «Facturación (opcional)» cerrado por
+# defecto. El gestor no lo ve, no lo llena, y el dictamen sale afirmando que los
+# soportes están sin haber mirado un solo archivo. Los seis dictámenes de las
+# tandas 3 y 4 salieron así.
+#
+# Acá se rescata el número del propio texto de la glosa, y no se adivina: se le
+# pregunta al servidor por cada candidato y sólo se acepta si UNO responde con
+# archivos. Si responden dos, no se elige ninguno (regla 6 del proyecto).
+_RE_FACTURA_CON_PREFIJO = re.compile(r"\bHUS\s*-?\s*0*(\d{3,12})\b", re.IGNORECASE)
+_RE_FACTURA_SUELTA = re.compile(r"\b(\d{5,9})\b")
+
+
+def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
+    """El número de factura escrito en la glosa que el servidor sí tiene.
+
+    Cadena vacía si no hay ninguno, si ninguno tiene archivos o si hay más de
+    uno: sin certeza es mejor no mirar nada que mirar el expediente de otro
+    paciente.
+    """
+    if not texto_glosa:
+        return ""
+    candidatos = [m.group(0).strip() for m in _RE_FACTURA_CON_PREFIJO.finditer(texto_glosa)]
+    if not candidatos:
+        candidatos = _RE_FACTURA_SUELTA.findall(texto_glosa)
+    if not candidatos:
+        return ""
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        indexador = get_indexer()
+    except Exception as e:  # noqa: BLE001 - sin índice no hay nada que rescatar
+        logger.warning(f"[{req_id}] Indexador no disponible para rescatar la factura: {e}")
+        return ""
+    con_archivos: list[str] = []
+    for cand in dict.fromkeys(candidatos):
+        try:
+            if indexador.lookup(cand):
+                con_archivos.append(cand)
+        except Exception:  # noqa: BLE001 - un candidato malo no tumba la búsqueda
+            continue
+        if len(con_archivos) > 1:
+            break
+    if len(con_archivos) != 1:
+        if con_archivos:
+            logger.info(
+                f"[{req_id}] El texto trae {len(con_archivos)} facturas que el "
+                "servidor reconoce: no se elige ninguna."
+            )
+        return ""
+    logger.info(
+        f"[{req_id}] Factura rescatada del texto de la glosa: {con_archivos[0]} "
+        "(el campo venía vacío)."
+    )
+    return con_archivos[0]
+
+
+def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
+    """La lista EXACTA de soportes del expediente, para el prompt del dictamen.
+
+    19-08-2026, segunda vuelta. La tabla «RELACIÓN DE SOPORTES APORTADOS» ya
+    sale del expediente real, pero la ARGUMENTACIÓN —que es el texto que se
+    radica— seguía inventando. En la factura HUS468334, respondiendo una glosa
+    por «ausencia de soportes de la CONSULTA DE URGENCIAS», la IA escribió:
+
+        «LA FACTURA HUS468334 INCLUYE LA FACTURA ELECTRÓNICA, AUTORIZACIÓN
+         PREVIA, EPICRISIS, ..., DESCRIPCIÓN QUIRÚRGICA, RIPS JSON Y CUV»
+
+    Ni la autorización previa ni la descripción quirúrgica están en ese
+    expediente — y era una consulta de urgencias, no hubo cirugía. El propio
+    dictamen se contradecía: el texto afirmaba documentos que su tabla no
+    listaba. Si la EPS lo revisa, la glosa se ratifica.
+
+    El prompt ya prohíbe inventar normas y estimar tarifas, pero no decía nada
+    de los soportes. En vez de tocar el prompt global, se le pasa el inventario
+    verificado como DATO DEL CASO, que es lo que es.
+
+    Devuelve "" si no hay factura o no hay expediente indexado — y ahí el
+    dictamen no puede afirmar nada, que es lo correcto.
+    """
+    if not numero_factura:
+        return ""
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        soportes = get_indexer().lookup(numero_factura) or []
+    except Exception as e:  # noqa: BLE001 - sin índice se sigue, solo sin lista
+        logger.warning(f"[{req_id}] No se pudo listar soportes para el prompt: {e}")
+        return ""
+    if not soportes:
+        return ""
+
+    from app.services.glosa_service import GlosaService
+
+    nombres: list[str] = []
+    for sop in soportes:
+        documento = GlosaService._MARCO_LEGAL_SOPORTE.get(sop.get("tipo") or "", (None,))[0]
+        etiqueta = (
+            f"{documento} ({sop.get('nombre_archivo')})"
+            if documento
+            else str(sop.get("nombre_archivo") or "")
+        )
+        if etiqueta and etiqueta not in nombres:
+            nombres.append(etiqueta)
+
+    listado = "\n".join(f"  {i}. {n}" for i, n in enumerate(nombres, 1))
+    return (
+        "═══ SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE ═══\n"
+        f"Verificado en el servidor de radicación para la factura {numero_factura}. "
+        f"Son estos {len(nombres)}, ni uno más:\n"
+        f"{listado}\n\n"
+        "REGLA DE ESTE CASO: cuando enumeres los soportes aportados, nombra "
+        "ÚNICAMENTE los de esta lista, con estas palabras. NO menciones ningún "
+        "otro documento —ni autorización previa, ni descripción quirúrgica, ni "
+        "registro anestésico, ni ningún otro— porque NO se aportó. Afirmar que "
+        "se remitió un documento que no está es lo que hace que la EPS ratifique "
+        "la glosa.\n"
+        "═══ FIN DEL INVENTARIO ═══\n"
+    )
+
+
+def fila_que_se_puede_reutilizar(db, numero_factura, codigo_glosa, etapa, cups):
+    """La glosa ya guardada que este análisis puede ACTUALIZAR, o None.
+
+    El anti-duplicado existe para un caso concreto: el auditor abre una glosa
+    ya respondida y le vuelve a dar Analizar. Entonces se actualiza la fila en
+    vez de crear otra.
+
+    15-09-2026 — tenía un hueco que costaba dictámenes. Cuando de un concepto
+    no se lograba leer el CUPS, la búsqueda se hacía sólo por factura + código
+    de glosa + etapa, y se llevaba por delante la fila de OTRO renglón de la
+    misma factura: le borraba al auditor el dictamen ya generado y encima se
+    quedaba con el CUPS ajeno. Pasó en la factura HUS0000549506, donde el
+    concepto del CUPS 120B01 pisó al del 881202 (los dos son TA5801).
+
+    Sin CUPS no hay forma de probar que sean el mismo servicio, y la regla del
+    proyecto es que no se adivina: si la fila guardada sí tiene CUPS, es de
+    otro renglón y se deja en paz.
+    """
+    if not numero_factura or not codigo_glosa:
+        return None
+
+    from sqlalchemy import or_ as _or
+
+    from app.models.db import GlosaRecord as _GR
+
+    q = (
+        db.query(_GR)
+        .filter(_GR.factura == numero_factura)
+        .filter(_GR.codigo_glosa == codigo_glosa)
+        .filter(_GR.etapa == etapa)
+    )
+    if cups:
+        q = q.filter(_GR.cups_servicio == cups)
+    else:
+        q = q.filter(_or(_GR.cups_servicio.is_(None), _GR.cups_servicio == ""))
+    return q.order_by(_GR.creado_en.desc()).first()
+
+
+async def _pdfs_del_servidor_para_forense(
+    numero_factura: Optional[str],
+    req_id: str,
+) -> list[tuple[str, bytes]]:
+    """Los PDF del expediente de la factura, en crudo, para el auditor forense.
+
+    19-08-2026. Yesid: «que el auditor forense esté anclado en analizar glosa,
+    porque es exactamente lo que se le pide que haga».
+
+    El pre-pass forense ya existía, pero solo miraba los PDF que el auditor
+    subía a mano. Los soportes que el indexador encuentra en el servidor de
+    radicación se leían como TEXTO plano y nunca llegaban al forense — que es
+    justo el que sabe citar folios. Con esto, responder una glosa de una
+    factura radicada ya no depende de que alguien busque los PDF y los adjunte.
+
+    Devuelve lista vacía —nunca revienta— si no hay factura, no hay índice o
+    no hay ningún PDF legible.
+    """
+    if not numero_factura:
+        return []
+    try:
+        from app.services.auditor_forense import escoger_soportes_para_forense
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        soportes = get_indexer().lookup(numero_factura) or []
+    except Exception as e:  # noqa: BLE001 - sin soportes se sigue, solo sin folios
+        logger.warning(f"[{req_id}] Indexador soportes no disponible para forense: {e}")
+        return []
+    if not soportes:
+        return []
+
+    elegidos, omitidos = escoger_soportes_para_forense(soportes)
+    crudos: list[tuple[str, bytes]] = []
+    for sop in elegidos:
+        try:
+            if os.path.getsize(sop["ruta"]) > MAX_BYTES_PDF:
+                continue
+            with open(sop["ruta"], "rb") as fh:
+                crudos.append((sop.get("nombre_archivo") or "soporte.pdf", fh.read()))
+        except OSError as e:
+            logger.warning(f"[{req_id}] No se pudo leer {sop.get('ruta')}: {e}")
+    if crudos:
+        logger.info(
+            f"[{req_id}] Forense: {len(crudos)} PDF del servidor "
+            f"({len(omitidos)} sin abrir de {len(soportes)} soportes)"
+        )
+    return crudos
 
 
 async def _extraer_soportes_del_servidor(
@@ -153,6 +371,10 @@ async def _extraer_soportes_del_servidor(
                 f"[{req_id}] Soporte auto inyectado: {nombre} "
                 f"({metodo}, {len(texto_recortado)} chars)"
             )
+        except ErrorOCR:
+            # Cortacircuito: un corte de red en el OCR detiene la glosa —
+            # no se sigue «como si nada» con un soporte a medio leer.
+            raise
         except Exception as e:
             logger.warning(f"[{req_id}] Error procesando soporte auto {nombre}: {e}")
 
@@ -222,6 +444,10 @@ async def _extraer_pdfs(
             contexto_pdf += sep + texto
             procesados += 1
             logger.info(f"[{req_id}] PDF {archivo.filename}: {metodo} ({len(texto)} chars)")
+        except ErrorOCR:
+            # Cortacircuito: el corte de red del OCR sube hasta _analizar_impl,
+            # que detiene la glosa y la deja en manos humanas.
+            raise
         except Exception as e:
             logger.warning(f"[{req_id}] Error extrayendo PDF {archivo.filename}: {e}")
 
@@ -250,6 +476,20 @@ def _obtener_few_shots(
         tabla_excel.upper(),
     )
     cod_pref = codigo_match.group(0) if codigo_match else ""
+
+    # A una ARL no se le sirven respuestas ganadoras del régimen de salud.
+    # 05-08-2026: la glosa de POSITIVA por accidente de trabajo salió
+    # argumentada con Ley 1438, Resolución 2284 y «plan de beneficios» —
+    # marco del SGSSS— pese a que el motor tiene un bloque ARL correcto.
+    # Una de las razones era esta: cuando no hay plantilla de esa
+    # aseguradora, el banco cae a las genéricas, y esas están escritas para
+    # EPS (PBS, UPC). El modelo copia el ejemplo que tiene delante. Mejor
+    # sin ejemplo que con ejemplo del régimen equivocado.
+    from app.services.glosa_ia_prompts import _es_pagador_arl
+
+    if _es_pagador_arl(eps, tabla_excel):
+        return [], [], cod_pref
+
     plantillas_gold = (
         obtener_few_shot(db, eps=eps, codigo_glosa=cod_pref, limite=2) if cod_pref else []
     )
@@ -340,7 +580,7 @@ def _agregar_banner_tarifa_post(
                         "titulo": "✅ Valor oficial HUS/SOAT conocido — defender",
                         "razon": (
                             f"El valor oficial publicado para este CUPS es "
-                            f"${oficial['valor_pactado']:,.0f} según {oficial['contrato_numero']}. "
+                            f"{_pesos_col(oficial['valor_pactado'])} según {oficial['contrato_numero']}. "
                             "Defender este valor citando la norma institucional."
                         ),
                         "valor_a_defender": val_obj,
@@ -349,6 +589,27 @@ def _agregar_banner_tarifa_post(
                     },
                 }
         if info_tarifa.get("encontrada"):
+            # ── EL PANEL Y EL CUADRO DECÍAN COSAS DISTINTAS (17-09-2026) ──
+            #
+            # HUS0000548808, concepto 5. El panel «Lo que usted va a auditar»
+            # decía «Facturado: no se pudo leer · Objetado: no se pudo leer» y
+            # dos renglones más abajo, en el mismo concepto, el cuadro de la
+            # tarifa imprimía $5.349.321 en las dos casillas. Un auditor que ve
+            # a la misma pantalla afirmar y negar el mismo dato deja de creerle
+            # a las dos mitades, y con razón.
+            #
+            # La causa es que hay dos consultas de tarifa: la PREVIA, que corre
+            # antes de la IA y nace ciega a la plata del caso —entra con
+            # `valor_objetado=0.0` fijo—, y esta, que ya tiene el objetado del
+            # formulario y el facturado leído de la factura. El panel se armaba
+            # con la ciega. Acá se rearma con esta, que sabe más: mismo dato en
+            # las dos mitades de la pantalla.
+            try:
+                _ev_post = _evidencia_de_la_tarifa(info_tarifa)
+                if _ev_post:
+                    resultado.evidencia_tarifa = _ev_post
+            except Exception as _e_ev_post:
+                logger.debug(f"[{req_id}] evidencia de tarifa no rearmada: {_e_ev_post}")
             banner = _generar_banner_tarifa_html(info_tarifa)
             if banner:
                 resultado.dictamen = banner + (resultado.dictamen or "")
@@ -377,6 +638,70 @@ def _decidir_estado_y_codigo(
     if val_ac > 0:
         return val_obj, "PARCIALMENTE_ACEPTADA", "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
     return val_obj, "RADICADA", None, None
+
+
+# ─── Por qué se acepta una glosa ─────────────────────────────────────────────
+#
+# 20-08-2026. Yesid respondió una glosa «FA0102 — se glosa insumo no facturable
+# dentro de estancias», la aceptó, y el documento que se radica salió diciendo:
+#
+#   «ESE HUS ACEPTA GLOSA TOTAL POR VALOR DE $10.000 … ESTO CORRESPONDE A UN
+#    MAYOR VALOR COBRADO SEGÚN CONTRATO S-13-1-03-1-04958 PACTADO ENTRE LAS
+#    PARTES. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESTAS TARIFAS.»
+#
+# «Mayor valor cobrado» es un motivo de TARIFA. La glosa no era de tarifa: era
+# de facturación —un insumo que no se cobra aparte porque ya va dentro de la
+# estancia—. El texto estaba escrito a mano, igual para TODAS las causales, así
+# que en cualquier glosa que no fuera TA el hospital estaba radicando un motivo
+# que no corresponde. Y citaba un número de contrato que ahí no venía al caso.
+#
+# Cada familia dice lo suyo, y ninguna afirma nada que no se pueda sostener.
+_MOTIVO_ACEPTACION: dict[str, str] = {
+    "TA": (
+        "ESTO CORRESPONDE A UN MAYOR VALOR COBRADO FRENTE A LA TARIFA PACTADA "
+        "EN {contrato}. SE AJUSTAN LOS VALORES DANDO CUMPLIMIENTO A ESAS TARIFAS."
+    ),
+    "FA": ("SE ACEPTA LA OBSERVACIÓN DE FACTURACIÓN Y SE PROCEDE AL AJUSTE DEL CARGO OBSERVADO."),
+    "SO": (
+        "SE ACEPTA POR NO APORTARSE EL SOPORTE REQUERIDO DENTRO DEL TÉRMINO, Y "
+        "SE PROCEDE AL AJUSTE CORRESPONDIENTE."
+    ),
+    "AU": (
+        "SE ACEPTA POR NO ACREDITARSE LA AUTORIZACIÓN EXIGIDA PARA EL SERVICIO, "
+        "Y SE PROCEDE AL AJUSTE CORRESPONDIENTE."
+    ),
+    "CO": (
+        "SE ACEPTA POR CORRESPONDER A UN SERVICIO NO CUBIERTO PARA EL USUARIO, "
+        "Y SE PROCEDE AL AJUSTE CORRESPONDIENTE."
+    ),
+    "CL": ("SE ACEPTA LA OBSERVACIÓN DE PERTINENCIA Y SE PROCEDE AL AJUSTE CORRESPONDIENTE."),
+    "PE": ("SE ACEPTA LA OBSERVACIÓN DE PERTINENCIA Y SE PROCEDE AL AJUSTE CORRESPONDIENTE."),
+}
+
+# Cuando la causal no se reconoce NO se inventa un motivo: se acepta y ya. Un
+# dictamen que no explica de más es mejor que uno que explica mal.
+_MOTIVO_ACEPTACION_GENERICO = "SE PROCEDE AL AJUSTE CORRESPONDIENTE."
+
+
+def _motivo_de_aceptacion(codigo_glosa: str, num_contrato: str) -> str:
+    """El porqué de la aceptación, acorde con la causal de la glosa."""
+    from app.services.plan_de_trabajo import familia_de
+
+    plantilla = _MOTIVO_ACEPTACION.get(familia_de(codigo_glosa))
+    if not plantilla:
+        return _MOTIVO_ACEPTACION_GENERICO
+    return plantilla.format(contrato=num_contrato)
+
+
+def _pesos_col(valor: float) -> str:
+    """`10000` → `$10.000`. Con punto de miles, como se escribe en Colombia.
+
+    20-08-2026. Salía «$ 10,000» —con coma— en el documento que se radica ante
+    la EPS. En Colombia esa coma es el separador decimal: «10,000» se lee como
+    diez. Un valor mal escrito en una respuesta de glosa es una discusión que
+    nadie quiere tener.
+    """
+    return "$" + f"{int(round(valor or 0)):,}".replace(",", ".")
 
 
 def _construir_dictamen_aceptacion(
@@ -409,10 +734,8 @@ def _construir_dictamen_aceptacion(
         <div style="background:#f0fdf4;border-left:4px solid #16a34a;padding:20px;margin:15px 0;border-radius:8px;">
             <h4 style="color:#15803d;margin:0 0 10px 0;">RESPUESTA A GLOSA</h4>
             <p style="font-size:13px;line-height:1.8;color:#166534;">
-                ESE HUS ACEPTA GLOSA TOTAL POR VALOR DE <strong>${val_ac:,.0f}</strong>,
-                CORRESPONDIENTE {servicio_descr}. ESTO CORRESPONDE A UN MAYOR VALOR COBRADO
-                SEGÚN <strong>{num_contrato}</strong> PACTADO ENTRE LAS PARTES. SE AJUSTAN LOS VALORES
-                DANDO CUMPLIMIENTO A ESTAS TARIFAS.
+                ESE HUS ACEPTA GLOSA TOTAL POR VALOR DE <strong>{_pesos_col(val_ac)}</strong>,
+                CORRESPONDIENTE {servicio_descr}. {_motivo_de_aceptacion(codigo_glosa, num_contrato)}
             </p>
         </div>"""
         val_en_disputa = 0.0
@@ -422,14 +745,12 @@ def _construir_dictamen_aceptacion(
         <div style="background:#fef3c7;border-left:4px solid #f59e0b;padding:20px;margin:15px 0;border-radius:8px;">
             <h4 style="color:#92400e;margin:0 0 10px 0;">RESPUESTA A GLOSA</h4>
             <p style="font-size:13px;line-height:1.8;color:#78350f;">
-                ESE HUS ACEPTA GLOSA PARCIAL POR VALOR DE <strong>${val_ac:,.0f}</strong>,
-                CORRESPONDIENTE {servicio_descr}. ESTO CORRESPONDE A UN MAYOR VALOR COBRADO
-                SEGÚN <strong>{num_contrato}</strong> PACTADO ENTRE LAS PARTES. SE AJUSTAN LOS VALORES
-                DANDO CUMPLIMIENTO A ESTAS TARIFAS.
+                ESE HUS ACEPTA GLOSA PARCIAL POR VALOR DE <strong>{_pesos_col(val_ac)}</strong>,
+                CORRESPONDIENTE {servicio_descr}. {_motivo_de_aceptacion(codigo_glosa, num_contrato)}
             </p>
             <p style="font-size:13px;line-height:1.8;color:#78350f;">
-                EL VALOR RESTANTE DE <strong>${val_en_disputa:,.0f}</strong> NO SE ACEPTA POR LA ESE HUS
-                YA QUE SE EVIDENCIA QUE ESTE VALOR CORRESPONDE AL VALOR PACTADO ENTRE LAS PARTES.
+                EL VALOR RESTANTE DE <strong>{_pesos_col(val_en_disputa)}</strong> NO SE ACEPTA POR LA
+                ESE HUS Y SE SUSTENTA EN LA ARGUMENTACIÓN TÉCNICA Y JURÍDICA QUE SE ANEXA.
             </p>
         </div>"""
 
@@ -445,7 +766,7 @@ def _construir_dictamen_aceptacion(
         <tbody>
             <tr>
                 <td style="padding:10px;text-align:center;font-weight:700;border-bottom:1px solid #e2e8f0;">{codigo_glosa}</td>
-                <td style="padding:10px;text-align:center;font-weight:700;color:#0f172a;border-bottom:1px solid #e2e8f0;">$ {val_obj:,.0f}</td>
+                <td style="padding:10px;text-align:center;font-weight:700;color:#0f172a;border-bottom:1px solid #e2e8f0;">{_pesos_col(val_obj)}</td>
                 <td style="padding:10px;text-align:center;border-bottom:1px solid #e2e8f0;">
                     <b>{cod_resp}</b><br>
                     <span style="font-size:10px;color:#64748b;">{desc_resp}</span>
@@ -460,17 +781,17 @@ def _construir_dictamen_aceptacion(
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
             <tr>
                 <td style="padding:6px 8px;color:#475569;">Valor objetado</td>
-                <td style="padding:6px 8px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;">$ {val_obj:,.0f}</td>
+                <td style="padding:6px 8px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;">{_pesos_col(val_obj)}</td>
             </tr>
             <tr>
                 <td style="padding:6px 8px;color:#047857;">Valor aceptado</td>
-                <td style="padding:6px 8px;text-align:right;font-weight:700;color:#047857;font-variant-numeric:tabular-nums;">$ {val_ac:,.0f}</td>
+                <td style="padding:6px 8px;text-align:right;font-weight:700;color:#047857;font-variant-numeric:tabular-nums;">{_pesos_col(val_ac)}</td>
             </tr>"""
     if estado == "PARCIALMENTE_ACEPTADA":
         tabla_valores += f"""
             <tr>
                 <td style="padding:6px 8px;color:#b91c1c;">Valor en disputa</td>
-                <td style="padding:6px 8px;text-align:right;font-weight:700;color:#b91c1c;font-variant-numeric:tabular-nums;">$ {val_en_disputa:,.0f}</td>
+                <td style="padding:6px 8px;text-align:right;font-weight:700;color:#b91c1c;font-variant-numeric:tabular-nums;">{_pesos_col(val_en_disputa)}</td>
             </tr>"""
     tabla_valores += """
         </table>
@@ -492,15 +813,110 @@ async def _persistir_y_responder(
     data,
     current_user,
     req_id: str,
+    concepto_id: Optional[str] = None,
 ):
     """Cierra el flujo: aplica banner de tarifa, decide estado, construye
-    dictamen final, persiste GlosaRecord, guarda snapshot de versión."""
+    dictamen final, persiste GlosaRecord, guarda snapshot de versión.
+
+    ``concepto_id`` nombra el renglón concreto de la factura que se está
+    respondiendo. Cuando viene, el anti-duplicado NO se aplica: quien nombra
+    un renglón está pidiendo la respuesta de ESE renglón, no reabriendo una
+    glosa ya contestada.
+    """
+    # Cinturón (incidente 04-08-2026): un texto con firma de error del
+    # proveedor de IA jamás se persiste como dictamen, venga de donde venga
+    # (caché envenenado, camino viejo, lo que sea).
+    # ── ÚLTIMA MILLA: la causal de la glosa no sale como código del servicio ──
+    # 01-09-2026, pedido del auditor tras cinco corridas: «el LLM es terco con
+    # el código; bórralo a la fuerza por backend».
+    #
+    # Ya hay dos redes que lo hacen dentro del motor —una sobre el campo
+    # <servicio> del modelo y otra sobre el cuerpo del dictamen— y ambas
+    # funcionan. Esta es la tercera y va acá a propósito: en el ÚLTIMO punto
+    # por el que pasa el texto antes de persistirse y de viajar al navegador.
+    # Así deja de depender de en qué orden corran las redes de adentro, de si
+    # mañana se agrega un camino nuevo, o de si el dictamen llega armado desde
+    # otra parte. Es idempotente: si las redes de adentro ya limpiaron, no
+    # encuentra nada que hacer.
+    try:
+        from app.services.glosa_service import _quitar_causal_propia_del_cuerpo
+
+        _cod_glosa = str(getattr(resultado, "codigo_glosa", "") or "")
+        _limpio = _quitar_causal_propia_del_cuerpo(
+            getattr(resultado, "dictamen", "") or "", _cod_glosa
+        )
+        if _limpio != (getattr(resultado, "dictamen", "") or ""):
+            resultado.dictamen = _limpio
+            logger.info(
+                f"[{req_id}] [ULTIMA-MILLA] se retiró la causal {_cod_glosa} "
+                "del dictamen: es el código de la objeción, no el del servicio"
+            )
+    except Exception as _e_um:  # una limpieza cosmética jamás tumba un dictamen
+        logger.debug(f"[ULTIMA-MILLA] no aplicada: {_e_um}")
+
+    _dictamen_txt = getattr(resultado, "dictamen", "") or ""
+    if "ARGUMENTACIÓN JURÍDICA" in _dictamen_txt:
+        _cuerpo = _dictamen_txt.split("ARGUMENTACIÓN JURÍDICA", 1)[1]
+        import re as _re
+
+        _visible = _re.sub(r"\s+", " ", _re.sub(r"<[^>]+>", " ", _cuerpo)).strip()
+        if len(_visible) < 60:
+            raise HTTPException(
+                503,
+                "El dictamen salió sin argumentación jurídica; NO se guardó. "
+                "Reintentá el análisis y si persiste avisá a administración.",
+            )
+
+    if texto_con_error_de_proveedor(getattr(resultado, "dictamen", "") or "") or (
+        texto_con_error_de_proveedor(getattr(resultado, "resumen", "") or "")
+    ):
+        raise HTTPException(
+            503,
+            "El resultado traía un error del proveedor de IA en el cuerpo; NO se "
+            "guardó. Reintentá el análisis y si persiste avisá a administración.",
+        )
+
     glosa_repo = GlosaRepository(db)
     # parse_valor_cop entiende formato colombiano ("7.700,00" → 7700.0).
     # El patrón anterior float(re.sub(r"[^\d]","",x)) inflaba 100× los
     # valores con decimales (auditoría jun-2026, P0 #1).
+    # La factura que digitó el auditor viaja de vuelta con el dictamen.
+    #
+    # 19-08-2026. El esquema traía `factura: Optional[str] = "N/A"` y NADIE lo
+    # llenaba nunca. En pantalla, el recuadro del Auditor Forense salía como
+    # «Auditor Forense IA · N/A» y su botón quedaba inservible: preguntaba por
+    # una factura llamada «N/A». El dato estaba ahí desde el principio — el
+    # auditor lo había escrito en el formulario.
+    if numero_factura and (not resultado.factura or resultado.factura == "N/A"):
+        resultado.factura = numero_factura
+
     val_obj = parse_valor_cop(resultado.valor_objetado)
     val_ac = parse_valor_cop(valor_aceptado)
+
+    # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
+    # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
+    # 100000" y el gestor aceptó $40.000 en el formulario. El dictamen salió:
+    #
+    #     GLOSA ACEPTADA AL 100%  ·  RE9702  ·  Valor objetado $40.000
+    #
+    # Era una aceptación PARCIAL: se objetaron cien mil y se aceptaron
+    # cuarenta. Al no traer la IA el valor objetado, quedaba en cero, y el
+    # respaldo de abajo lo daba por aceptación total igualando objetado a
+    # aceptado. Radicado así, el hospital renuncia a los $60.000 que sí estaba
+    # defendiendo, y encima lo certifica con un RE9702 «aceptada al 100%».
+    #
+    # El dato estaba escrito en la propia glosa. `_extraer_valores_glosa` ya
+    # sabía leerlo —"valor glosado 100000" → objetado 100000—; nadie le
+    # preguntaba. Solo se consulta cuando la IA no trajo el valor, así que
+    # cuando sí lo trae manda la IA y esto no cambia nada.
+    if val_obj <= 0:
+        objetado_en_texto = _extraer_valores_glosa(tabla_excel or "").get("objetado", 0.0)
+        if objetado_en_texto > 0:
+            val_obj = objetado_en_texto
+            logger.info(
+                f"[{req_id}] valor objetado tomado del texto de la glosa: "
+                f"{_pesos_col(objetado_en_texto)} (la IA no lo extrajo)"
+            )
 
     _agregar_banner_tarifa_post(
         db,
@@ -548,20 +964,33 @@ async def _persistir_y_responder(
     # sabe el ID, pero esto es la doble salvaguarda en el server.
     existente = None
     try:
-        if numero_factura and resultado.codigo_glosa:
-            from app.models.db import GlosaRecord as _GR
-
-            q = (
-                db.query(_GR)
-                .filter(_GR.factura == numero_factura)
-                .filter(_GR.codigo_glosa == resultado.codigo_glosa)
-                .filter(_GR.etapa == etapa)
+        # 17-09-2026 — EL ANTI-DUPLICADO SE COMÍA RENGLONES BUENOS.
+        #
+        # Factura HUS0000549506: el lote de 22 conceptos entregó 17. Los cinco
+        # que faltaron —el 3, y el 12 al 15— no fallaron: son renglones que
+        # comparten factura, código de glosa y CUPS con uno anterior. La
+        # HUS0000549506 trae CUATRO bolsas de dextrosa 1982214-2 de $5.100, en
+        # servicios distintos, y el anti-duplicado las juntó en una sola fila.
+        # Comprobado corriendo la búsqueda contra una base en memoria: el
+        # concepto 12 reutiliza la fila del concepto 11 y le pisa el dictamen.
+        #
+        # El anti-duplicado existe para otra cosa: que el auditor abra una
+        # glosa ya respondida y le dé Analizar otra vez. En ese flujo la
+        # pantalla no manda concepto_id —redirige a /reanalizar—, así que
+        # nombrar un renglón y reabrir una glosa no se confunden.
+        if str(concepto_id or "").strip():
+            logger.info(
+                f"[{req_id}] [ANTI-DUP] renglón {concepto_id} de la factura "
+                f"{numero_factura}: fila propia, no se reutiliza ninguna"
             )
-            if cup_ext:
-                q = q.filter(_GR.cups_servicio == cup_ext)
-            existente = q.order_by(_GR.creado_en.desc()).first()
+        else:
+            existente = fila_que_se_puede_reutilizar(
+                db, numero_factura, resultado.codigo_glosa, etapa, cup_ext
+            )
     except Exception as _e_dup:
         logger.debug(f"[ANTI-DUP] Lookup falló: {_e_dup}")
+
+    _conf_score, _conf_nivel = _confianza_para_guardar(resultado)
 
     if existente:
         # UPDATE de la fila existente — sobreescribe dictamen y campos.
@@ -575,6 +1004,11 @@ async def _persistir_y_responder(
         existente.dias_restantes = resultado.dias_restantes
         existente.modelo_ia = (resultado.modelo_ia or "")[:100]
         existente.score = resultado.score
+        # Solo se pisa si este análisis SÍ trajo Confianza: si no la trajo, se
+        # conserva la del análisis anterior en vez de borrarla.
+        if _conf_score is not None:
+            existente.confianza_score = _conf_score
+            existente.confianza_nivel = _conf_nivel
         existente.numero_radicado = numero_radicado or existente.numero_radicado
         existente.texto_glosa_original = tabla_excel or existente.texto_glosa_original
         existente.codigo_respuesta = cod_resp or existente.codigo_respuesta
@@ -604,6 +1038,8 @@ async def _persistir_y_responder(
             dias_restantes=resultado.dias_restantes,
             modelo_ia=(resultado.modelo_ia or "")[:100],
             score=resultado.score,
+            confianza_score=_conf_score,
+            confianza_nivel=_conf_nivel,
             numero_radicado=numero_radicado,
             factura=numero_factura,
             texto_glosa_original=tabla_excel,
@@ -622,6 +1058,66 @@ async def _persistir_y_responder(
         )
 
     logger.info(f"[{req_id}] Glosa guardada ID={glosa.id} | estado={estado}")
+
+    # ── Expediente: la verificación contractual queda REGISTRADA ─────────
+    # Regla del Contrato de Construcción: nada está terminado si no queda en
+    # el expediente. El dictamen ya se arma con el contrato del día del hecho;
+    # acá queda la constancia consultable —qué contrato se usó, si estaba
+    # vigente ese día y con qué factor— en la línea de tiempo de la glosa.
+    # Un fallo aquí no puede tumbar un análisis ya hecho.
+    try:
+        import json as _json
+
+        from app.repositories.audit_repository import AuditRepository
+        from app.services import malla_contractual as _mc
+
+        _fecha_hecho = getattr(data, "fecha_radicacion", None) or getattr(
+            data, "fecha_recepcion", None
+        )
+        _dia = _fecha_hecho or date.today()
+        _vig = _mc.vigente(eps, _dia)
+        _conocidos = _mc.contratos_de(eps)
+        if _vig is not None:
+            _veredicto = "VIGENTE"
+            _resumen_v = (
+                f"Contrato {_vig.numero or 'sin número'} vigente el {_dia.isoformat()} "
+                f"(factor {_vig.factor if _vig.factor is not None else 1.0})"
+            )
+        elif _conocidos:
+            _veredicto = "SIN_CONTRATO_VIGENTE"
+            _resumen_v = (
+                f"Ningún contrato de {eps} regía el {_dia.isoformat()}: se defendió a SOAT pleno"
+            )
+        else:
+            _veredicto = "PAGADOR_FUERA_DE_MALLA"
+            _resumen_v = f"{eps} no está en la malla contractual"
+        _constancia = {
+            "veredicto": _veredicto,
+            "resumen": _resumen_v,
+            "fecha_hecho": _dia.isoformat(),
+            "fecha_es_del_formulario": _fecha_hecho is not None,
+            "contrato": _vig.como_dict() if _vig else None,
+            "malla_al": _mc.FECHA_MALLA.isoformat(),
+        }
+        _detalle = _json.dumps(_constancia, ensure_ascii=False)
+        if len(_detalle) > 1900:
+            # Cortar a ciegas dejaría un JSON ilegible: mejor sin la ficha
+            # completa del contrato (el número ya va en valor_nuevo).
+            _constancia["contrato"] = None
+            _detalle = _json.dumps(_constancia, ensure_ascii=False)[:1900]
+        AuditRepository(db).registrar(
+            usuario_email=current_user.email,
+            usuario_rol=current_user.rol,
+            accion="VERIFICACION_CONTRACTUAL",
+            tabla="historial",
+            registro_id=glosa.id,
+            campo=_veredicto,
+            valor_nuevo=(_vig.numero if _vig else "")[:200] or _veredicto,
+            detalle=_detalle,
+        )
+        db.commit()
+    except Exception:
+        logger.warning(f"[{req_id}] verificación contractual no registrada", exc_info=True)
     # R56 P1: ahora que la glosa existe en BD, los siguientes calls IA
     # de este request quedan trazados a su id (caso de glosas que disparen
     # un análisis adicional, ej. evaluación de riesgo).
@@ -664,6 +1160,599 @@ def get_glosa_service() -> GlosaService:
 
 
 @router.post(
+    "/analizar/async",
+    status_code=202,
+    summary="Analizar Glosa (sin bloquear)",
+    description=(
+        "Arranca el análisis y responde de inmediato con el trace_id. El dictamen "
+        "se recoge con GET /analizar/resultado/{trace_id} y el progreso se sigue "
+        "por /eventos/analizar/{trace_id}. Ninguna petición dura más que el túnel."
+    ),
+)
+@limiter.limit("60/minute")
+async def analizar_async(
+    request: Request,
+    eps: str = Form(...),
+    etapa: str = Form(...),
+    fecha_radicacion: Optional[str] = Form(None),
+    fecha_recepcion: Optional[str] = Form(None),
+    valor_aceptado: str = Form("0"),
+    tabla_excel: str = Form(...),
+    numero_factura: Optional[str] = Form(None),
+    numero_radicado: Optional[str] = Form(None),
+    tono: Optional[str] = Form("conciliador"),
+    modo_respuesta: Optional[str] = Form("defender"),
+    valor_aceptado_parcial: Optional[float] = Form(0.0),
+    usar_pdf_nativo_soportes: Optional[bool] = Form(False),
+    trace_id: Optional[str] = Form(None),
+    # 17-09-2026 — cuál renglón de la factura es este. Sin el dato, el
+    # anti-duplicado junta en una sola fila los renglones que comparten
+    # factura, código de glosa y CUPS, y en una factura eso pasa de verdad.
+    concepto_id: Optional[str] = Form(None),
+    archivos: Optional[list[UploadFile]] = File(None),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """02-09-2026 — PRUEBA 2 (CL4506): el túnel corta a los 100 s y una glosa
+    pesada tarda más. El motor terminaba y guardaba, pero la respuesta nunca
+    llegaba: «Error de conexión». Para el auditor eso es una caída.
+
+    Acá el POST devuelve el trace_id enseguida y el análisis corre aparte, con
+    su propia sesión de base de datos —la de la petición se cierra al
+    responder—. Los PDF se leen AHORA, porque UploadFile también se cierra al
+    responder. La pantalla recoge el resultado con peticiones cortas.
+    """
+    import asyncio
+    import uuid
+
+    from app.services import resultados_analisis as _res
+
+    _tid = (trace_id or "").strip() or uuid.uuid4().hex
+    _archivos: list[tuple[str, bytes, str]] = []
+    for a in archivos or []:
+        if a is None or not a.filename:
+            continue
+        _archivos.append((a.filename, await a.read(), a.content_type or "application/pdf"))
+
+    _res.abrir(_tid)
+    _overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
+    asyncio.create_task(
+        _correr_analisis_en_fondo(
+            trace_id=_tid,
+            overrides=_overrides,
+            eps=eps,
+            etapa=etapa,
+            fecha_radicacion=fecha_radicacion,
+            fecha_recepcion=fecha_recepcion,
+            valor_aceptado=valor_aceptado,
+            tabla_excel=tabla_excel,
+            numero_factura=numero_factura,
+            numero_radicado=numero_radicado,
+            tono=tono,
+            modo_respuesta=modo_respuesta,
+            valor_aceptado_parcial=valor_aceptado_parcial,
+            usar_pdf_nativo_soportes=usar_pdf_nativo_soportes,
+            archivos=_archivos,
+            current_user=current_user,
+            concepto_id=concepto_id,
+        )
+    )
+    return {"trace_id": _tid, "estado": "en_curso"}
+
+
+async def _correr_analisis_en_fondo(
+    *,
+    trace_id: str,
+    eps: str,
+    etapa: str,
+    fecha_radicacion: Optional[str],
+    fecha_recepcion: Optional[str],
+    valor_aceptado: str,
+    tabla_excel: str,
+    numero_factura: Optional[str],
+    numero_radicado: Optional[str],
+    tono: Optional[str],
+    modo_respuesta: Optional[str],
+    valor_aceptado_parcial: Optional[float],
+    usar_pdf_nativo_soportes: Optional[bool],
+    archivos: list[tuple[str, bytes, str]],
+    current_user: UsuarioRecord,
+    overrides: Optional[dict] = None,
+    concepto_id: Optional[str] = None,
+) -> None:
+    """Corre la MISMA lógica del camino bloqueante y deja el resultado en
+    `resultados_analisis`. Nada de aquí puede escapar como excepción: un
+    análisis caído se registra como error con su causa, y ya.
+
+    La sesión de base de datos y el servicio se resuelven como lo haría
+    FastAPI —respetando `dependency_overrides`—: en producción son las
+    fábricas reales; en pruebas, las sustituidas por el test."""
+    from io import BytesIO
+
+    from fastapi.encoders import jsonable_encoder
+    from starlette.datastructures import Headers
+
+    from app.services import resultados_analisis as _res
+
+    _ov = overrides or {}
+    _fab_db = _ov.get(get_db, get_db)
+    _fab_svc = _ov.get(get_glosa_service, get_glosa_service)
+
+    _gen_db = _fab_db()
+    if hasattr(_gen_db, "__next__"):
+        db = next(_gen_db)
+        _cerrar_db = lambda: next(_gen_db, None)  # noqa: E731 — agota el generador (cierra)
+    else:
+        db = _gen_db
+        _cerrar_db = getattr(db, "close", lambda: None)
+    service = _fab_svc()
+
+    ups: list[UploadFile] = [
+        UploadFile(
+            file=BytesIO(data),
+            filename=nombre,
+            headers=Headers({"content-type": ct}),
+        )
+        for nombre, data, ct in archivos
+    ]
+    try:
+        respuesta = await _analizar_impl(
+            eps=eps,
+            etapa=etapa,
+            fecha_radicacion=fecha_radicacion,
+            fecha_recepcion=fecha_recepcion,
+            valor_aceptado=valor_aceptado,
+            tabla_excel=tabla_excel,
+            numero_factura=numero_factura,
+            numero_radicado=numero_radicado,
+            tono=tono,
+            modo_respuesta=modo_respuesta,
+            valor_aceptado_parcial=valor_aceptado_parcial,
+            usar_pdf_nativo_soportes=usar_pdf_nativo_soportes,
+            trace_id=trace_id,
+            archivos=ups or None,
+            db=db,
+            service=service,
+            current_user=current_user,
+            concepto_id=concepto_id,
+        )
+        _res.cerrar_ok(trace_id, jsonable_encoder(respuesta), getattr(respuesta, "id", None))
+    except HTTPException as e:
+        _res.cerrar_error(trace_id, str(e.detail), e.status_code)
+    except Exception as e:  # noqa: BLE001 — se registra, nunca se pierde en silencio
+        logger.error(f"[{trace_id}] análisis en fondo cayó: {e}", exc_info=True)
+        _res.cerrar_error(trace_id, f"Error procesando análisis: {str(e)[:200]}", 500)
+    finally:
+        try:
+            _cerrar_db()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+@router.get(
+    "/analizar/resultado/{trace_id}",
+    summary="Resultado de un análisis lanzado con /analizar/async",
+)
+async def resultado_analisis(
+    trace_id: str,
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Petición corta, a prueba de túnel. Estados: en_curso · listo · error."""
+    import asyncio
+
+    from app.services import resultados_analisis as _res
+
+    # Ceder el turno al bucle: si el análisis acaba de terminar, que alcance
+    # a registrarse antes de responder «en curso».
+    await asyncio.sleep(0)
+    e = _res.consultar(trace_id)
+    if e is None:
+        raise HTTPException(status_code=404, detail="No hay un análisis con ese identificador.")
+    if e["estado"] == "listo":
+        return {"estado": "listo", "glosa_id": e.get("glosa_id"), "resultado": e.get("resultado")}
+    if e["estado"] == "error":
+        return {"estado": "error", "status": e.get("status") or 500, "detail": e.get("detail")}
+    return {"estado": "en_curso"}
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  PROCESAMIENTO MASIVO (V2, Pilar 1) — CSV con muchas glosas + ZIP de PDFs
+#  ---------------------------------------------------------------------------
+#  El auditor sube un CSV (hasta 500 glosas) y un ZIP con sus soportes. Cada
+#  glosa se procesa por EXACTAMENTE la misma lógica del análisis single
+#  (`_analizar_impl`) —así no hay retroceso en lo estabilizado—, unas cuantas
+#  a la vez con `concurrent.futures`, en el fondo, sin bloquear el servidor.
+#  Al terminar queda un Excel consolidado con todos los dictámenes.
+# ══════════════════════════════════════════════════════════════════════════
+_MASIVO_MAX_FILAS = 500
+_MASIVO_MAX_CONCURRENCIA = 8
+
+
+def _norm_cabecera(s: str) -> str:
+    import unicodedata
+
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", s).strip().lower()
+
+
+# Sinónimos aceptados por columna del CSV (encabezado tolerante a tildes/espacios).
+_MASIVO_COLS = {
+    "eps": ["eps", "entidad", "pagador"],
+    "etapa": ["etapa"],
+    "numero_factura": ["numero factura", "numero_factura", "factura", "no factura", "nro factura"],
+    "valor_aceptado": ["valor aceptado", "valor_aceptado"],
+    "tabla_excel": ["texto", "tabla excel", "tabla_excel", "glosa", "observacion", "detalle"],
+    "pdfs": ["pdfs", "pdf", "soportes", "archivos", "anexos"],
+    "modo_respuesta": ["modo", "modo respuesta", "modo_respuesta"],
+    "fecha_radicacion": ["fecha radicacion", "fecha_radicacion"],
+    "fecha_recepcion": ["fecha recepcion", "fecha_recepcion"],
+}
+
+
+def _parsear_csv_glosas(csv_bytes: bytes) -> list[dict]:
+    """CSV → lista de dicts normalizados. Detecta el separador (coma o punto y
+    coma) y mapea los encabezados con tolerancia a tildes/mayúsculas."""
+    import csv as _csv
+    import io as _io
+
+    texto = csv_bytes.decode("utf-8-sig", errors="replace")
+    muestra = texto[:4096]
+    try:
+        dialecto = _csv.Sniffer().sniff(muestra, delimiters=",;\t")
+    except Exception:
+        dialecto = _csv.excel
+        dialecto.delimiter = ";" if muestra.count(";") > muestra.count(",") else ","
+    lector = _csv.DictReader(_io.StringIO(texto), dialect=dialecto)
+    # Mapa: encabezado real → campo canónico.
+    canon: dict[str, str] = {}
+    for real in lector.fieldnames or []:
+        n = _norm_cabecera(real)
+        for campo, sinonimos in _MASIVO_COLS.items():
+            if n in sinonimos:
+                canon[real] = campo
+                break
+    filas = []
+    for cruda in lector:
+        fila: dict[str, str] = {}
+        for real, val in cruda.items():
+            campo = canon.get(real)
+            if campo:
+                fila[campo] = (val or "").strip()
+        if any(fila.values()):
+            filas.append(fila)
+    return filas
+
+
+def _extraer_zip(zip_bytes: Optional[bytes]) -> dict[str, bytes]:
+    """ZIP → {nombre_de_archivo_en_minúsculas: bytes}. Nombre por su basename."""
+    import io as _io
+    import zipfile as _zip
+
+    mapa: dict[str, bytes] = {}
+    if not zip_bytes:
+        return mapa
+    try:
+        with _zip.ZipFile(_io.BytesIO(zip_bytes)) as z:
+            for info in z.infolist():
+                if info.is_dir():
+                    continue
+                base = os.path.basename(info.filename)
+                if base:
+                    mapa[base.lower()] = z.read(info)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[MASIVO] ZIP ilegible: {e}")
+    return mapa
+
+
+def _pdfs_de_fila(fila: dict, zip_map: dict[str, bytes]) -> list[tuple[str, bytes, str]]:
+    """Los PDF de una glosa: los que nombra su columna `pdfs` (separados por ;
+    o ,), o —si no la trae— los del ZIP cuyo nombre contiene la factura."""
+    archivos: list[tuple[str, bytes, str]] = []
+    nombres = [n.strip() for n in re.split(r"[;,]", fila.get("pdfs", "") or "") if n.strip()]
+    if nombres:
+        for n in nombres:
+            data = zip_map.get(os.path.basename(n).lower())
+            if data:
+                archivos.append((os.path.basename(n), data, "application/pdf"))
+    elif fila.get("numero_factura"):
+        fac = fila["numero_factura"].strip().lower()
+        for nombre, data in zip_map.items():
+            if fac and fac in nombre:
+                archivos.append((nombre, data, "application/pdf"))
+    return archivos
+
+
+def _texto_plano(html: str) -> str:
+    s = re.sub(r"<br\s*/?>", "\n", html or "", flags=re.IGNORECASE)
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = s.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+    return re.sub(r"[ \t]{2,}", " ", s).strip()[:32000]  # tope de celda de Excel
+
+
+def _construir_xlsx_masivo(filas: list[dict]) -> bytes:
+    import io as _io
+
+    from openpyxl import Workbook
+
+    cols = [
+        "NUMERO FACTURA",
+        "CODIGO GLOSA",
+        "VALOR OBJETADO",
+        "TIPO RESPUESTA",
+        "ETAPA PROCESAL",
+        "ACCION IA",
+        "ESTADO",
+        "DICTAMEN",
+        "ERROR",
+    ]
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "DICTAMENES"
+    ws.append(cols)
+    for f in filas:
+        ws.append(
+            [
+                f.get("numero_factura", ""),
+                f.get("codigo_glosa", ""),
+                f.get("valor_objetado", ""),
+                f.get("tipo", ""),
+                f.get("etapa_procesal", ""),
+                f.get("accion_ia", ""),
+                f.get("estado", ""),
+                f.get("dictamen", ""),
+                f.get("error", ""),
+            ]
+        )
+    buf = _io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def _procesar_una_masiva(
+    *,
+    job_id: str,
+    indice: int,
+    fila: dict,
+    zip_map: dict[str, bytes],
+    defaults: dict,
+    overrides: dict,
+    current_user: UsuarioRecord,
+) -> None:
+    """Procesa UNA glosa del lote en su propio hilo, con su propia sesión de
+    base de datos y su propio servicio, corriendo la misma `_analizar_impl` del
+    camino single. Nunca lanza: un fallo se registra como fila con error."""
+    import asyncio
+    from io import BytesIO
+
+    from starlette.datastructures import Headers
+
+    from app.services import resultados_masivo as _rm
+
+    factura = fila.get("numero_factura", "") or ""
+    base = {"numero_factura": factura}
+    texto = fila.get("tabla_excel", "") or ""
+    if not texto:
+        _rm.registrar_fila(
+            job_id, {**base, "estado": "error", "error": "fila sin texto de glosa"}, es_error=True
+        )
+        return
+
+    _fab_db = overrides.get(get_db, get_db)
+    _fab_svc = overrides.get(get_glosa_service, get_glosa_service)
+    _gen_db = _fab_db()
+    if hasattr(_gen_db, "__next__"):
+        db = next(_gen_db)
+        _cerrar_db = lambda: next(_gen_db, None)  # noqa: E731
+    else:
+        db = _gen_db
+        _cerrar_db = getattr(db, "close", lambda: None)
+    service = _fab_svc()
+
+    pdfs = _pdfs_de_fila(fila, zip_map)
+    ups = [
+        UploadFile(file=BytesIO(d), filename=n, headers=Headers({"content-type": ct}))
+        for n, d, ct in pdfs
+    ]
+    try:
+        res = asyncio.run(
+            _analizar_impl(
+                eps=fila.get("eps") or defaults.get("eps") or "",
+                etapa=fila.get("etapa") or defaults.get("etapa") or "RESPUESTA A GLOSA",
+                fecha_radicacion=fila.get("fecha_radicacion") or None,
+                fecha_recepcion=fila.get("fecha_recepcion") or None,
+                valor_aceptado=fila.get("valor_aceptado") or "0",
+                tabla_excel=texto,
+                numero_factura=factura or None,
+                numero_radicado=None,
+                tono=defaults.get("tono") or "conciliador",
+                modo_respuesta=fila.get("modo_respuesta")
+                or defaults.get("modo_respuesta")
+                or "defender",
+                valor_aceptado_parcial=0.0,
+                usar_pdf_nativo_soportes=False,
+                trace_id=f"{job_id}:{indice}",
+                archivos=ups or None,
+                db=db,
+                service=service,
+                current_user=current_user,
+            )
+        )
+        _rm.registrar_fila(
+            job_id,
+            {
+                "numero_factura": factura or getattr(res, "factura", "") or "",
+                "codigo_glosa": getattr(res, "codigo_glosa", "") or "",
+                "valor_objetado": getattr(res, "valor_objetado", "") or "",
+                "tipo": getattr(res, "tipo", "") or "",
+                "etapa_procesal": getattr(res, "etapa_procesal", "") or "",
+                "accion_ia": getattr(res, "accion_ia", "") or "",
+                "dictamen": _texto_plano(getattr(res, "dictamen", "") or ""),
+                "estado": "ok",
+                "error": "",
+            },
+        )
+    except Exception as e:  # noqa: BLE001 — se registra, el lote sigue
+        logger.error(f"[MASIVO {job_id}] glosa {indice} ({factura}) cayó: {e}", exc_info=True)
+        _rm.registrar_fila(
+            job_id, {**base, "estado": "error", "error": str(e)[:300]}, es_error=True
+        )
+    finally:
+        try:
+            _cerrar_db()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _orquestar_masivo(
+    *,
+    job_id: str,
+    filas: list[dict],
+    zip_map: dict[str, bytes],
+    defaults: dict,
+    overrides: dict,
+    current_user: UsuarioRecord,
+    concurrencia: int,
+) -> None:
+    """Reparte el lote entre varios hilos (concurrent.futures) y, al terminar,
+    arma el Excel consolidado. Corre en un hilo aparte para no bloquear."""
+    import concurrent.futures as _cf
+
+    from app.services import resultados_masivo as _rm
+
+    try:
+        with _cf.ThreadPoolExecutor(max_workers=concurrencia) as ex:
+            futuros = [
+                ex.submit(
+                    _procesar_una_masiva,
+                    job_id=job_id,
+                    indice=i,
+                    fila=fila,
+                    zip_map=zip_map,
+                    defaults=defaults,
+                    overrides=overrides,
+                    current_user=current_user,
+                )
+                for i, fila in enumerate(filas)
+            ]
+            for _ in _cf.as_completed(futuros):
+                pass
+        _rm.cerrar_ok(job_id, _construir_xlsx_masivo(_rm.filas(job_id)))
+        logger.info(f"[MASIVO {job_id}] lote terminado: {len(filas)} glosas")
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"[MASIVO {job_id}] orquestación cayó: {e}", exc_info=True)
+        _rm.cerrar_error(job_id, str(e))
+
+
+@router.post(
+    "/analizar/masivo",
+    status_code=202,
+    summary="Analizar un LOTE de glosas (CSV + ZIP de PDFs)",
+    description=(
+        "Recibe un CSV con hasta 500 glosas y un ZIP con sus PDF. Encola el "
+        "lote, lo procesa en el fondo (varias a la vez) con la misma lógica del "
+        "análisis single, y deja un Excel consolidado. Devuelve el job_id; el "
+        "avance se sigue con GET /analizar/masivo/{job_id} y el archivo con "
+        "GET /analizar/masivo/{job_id}/resultado."
+    ),
+)
+@limiter.limit("6/minute")
+async def analizar_masivo(
+    request: Request,
+    csv: UploadFile = File(..., description="CSV con las glosas (hasta 500 filas)"),
+    zip: Optional[UploadFile] = File(None, description="ZIP con los PDF de soporte"),
+    eps: Optional[str] = Form(None, description="EPS por defecto si el CSV no la trae"),
+    etapa: Optional[str] = Form("RESPUESTA A GLOSA"),
+    tono: Optional[str] = Form("conciliador"),
+    modo_respuesta: Optional[str] = Form("defender"),
+    concurrencia: int = Form(4, description="Glosas en paralelo (1-8)"),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    import threading
+    import uuid
+
+    from app.services import resultados_masivo as _rm
+
+    csv_bytes = await csv.read()
+    zip_bytes = await zip.read() if zip is not None else None
+
+    filas = _parsear_csv_glosas(csv_bytes)
+    if not filas:
+        raise HTTPException(status_code=400, detail="El CSV no trae glosas legibles.")
+    if len(filas) > _MASIVO_MAX_FILAS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"El lote trae {len(filas)} glosas; el máximo es {_MASIVO_MAX_FILAS}.",
+        )
+    zip_map = _extraer_zip(zip_bytes)
+    conc = max(1, min(_MASIVO_MAX_CONCURRENCIA, int(concurrencia or 4)))
+
+    job_id = uuid.uuid4().hex
+    _rm.abrir(job_id, len(filas))
+    defaults = {
+        "eps": eps,
+        "etapa": etapa,
+        "tono": tono,
+        "modo_respuesta": modo_respuesta,
+    }
+    overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
+    threading.Thread(
+        target=_orquestar_masivo,
+        kwargs=dict(
+            job_id=job_id,
+            filas=filas,
+            zip_map=zip_map,
+            defaults=defaults,
+            overrides=overrides,
+            current_user=current_user,
+            concurrencia=conc,
+        ),
+        daemon=True,
+    ).start()
+    return {"job_id": job_id, "estado": "en_curso", "total": len(filas), "concurrencia": conc}
+
+
+@router.get(
+    "/analizar/masivo/{job_id}",
+    summary="Avance de un lote de análisis masivo",
+)
+async def masivo_estado(
+    job_id: str,
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    from app.services import resultados_masivo as _rm
+
+    e = _rm.consultar(job_id)
+    if e is None:
+        raise HTTPException(status_code=404, detail="No hay un lote con ese identificador.")
+    return e
+
+
+@router.get(
+    "/analizar/masivo/{job_id}/resultado",
+    summary="Descargar el Excel consolidado de un lote",
+)
+async def masivo_resultado(
+    job_id: str,
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    from app.services import resultados_masivo as _rm
+
+    e = _rm.consultar(job_id)
+    if e is None:
+        raise HTTPException(status_code=404, detail="No hay un lote con ese identificador.")
+    archivo = _rm.obtener_archivo(job_id)
+    if archivo is None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"El lote todavía no termina ({e['hechas']}/{e['total']}).",
+        )
+    return Response(
+        content=archivo,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="dictamenes_lote_{job_id}.xlsx"'},
+    )
+
+
+@router.post(
     "/analizar",
     response_model=GlosaResult,
     summary="Analizar Glosa",
@@ -688,7 +1777,348 @@ async def analizar(
     archivos: Optional[list[UploadFile]] = File(None),
     db: Session = Depends(get_db),
     service: GlosaService = Depends(get_glosa_service),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Camino de siempre: responde cuando el dictamen está listo.
+
+    02-09-2026 — el cuerpo vive en `_analizar_impl` para que el camino
+    asíncrono (`/analizar/async`) corra EXACTAMENTE la misma lógica sin
+    duplicarla. Esta ruta se conserva intacta para los clientes que la usan
+    (el agente de lotes, las pruebas, las herramientas).
+    """
+    return await _analizar_impl(
+        eps=eps,
+        etapa=etapa,
+        fecha_radicacion=fecha_radicacion,
+        fecha_recepcion=fecha_recepcion,
+        valor_aceptado=valor_aceptado,
+        tabla_excel=tabla_excel,
+        numero_factura=numero_factura,
+        numero_radicado=numero_radicado,
+        tono=tono,
+        modo_respuesta=modo_respuesta,
+        valor_aceptado_parcial=valor_aceptado_parcial,
+        usar_pdf_nativo_soportes=usar_pdf_nativo_soportes,
+        trace_id=trace_id,
+        archivos=archivos,
+        db=db,
+        service=service,
+        current_user=current_user,
+    )
+
+
+def _marcar_glosa_error_ocr(
+    db: Session,
+    *,
+    numero_factura: Optional[str],
+    etapa: str,
+    eps: str,
+    tabla_excel: str,
+    detalle: str,
+    req_id: str,
+) -> Optional[int]:
+    """Deja la glosa DETENIDA en manos humanas tras un corte del OCR.
+
+    Cortacircuito OCR (03-09-2026): si ya existe la fila (re-análisis), se
+    muta; si no, se crea una fila mínima SIN dictamen — nada de dictámenes a
+    ciegas sobre soportes a medio leer. En ambos casos la glosa queda en
+    PENDIENTE_APROBACION_HUMANA con la etiqueta ERROR_OCR en la nota.
+    """
+    from app.models.db import GlosaRecord
+    from app.services.auto_pilot_worker import ESTADO_CUARENTENA
+
+    nota = f"{ETIQUETA_ERROR_OCR}: {detalle}"[:500]
+    try:
+        glosa = None
+        if numero_factura:
+            glosa = (
+                db.query(GlosaRecord)
+                .filter(GlosaRecord.factura == numero_factura)
+                .filter(GlosaRecord.etapa == etapa)
+                .order_by(GlosaRecord.creado_en.desc())
+                .first()
+            )
+        if glosa is None:
+            codigo_m = re.search(
+                r"\b(?:TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX)\d{2,4}\b", (tabla_excel or "").upper()
+            )
+            glosa = GlosaRecord(
+                eps=eps,
+                factura=numero_factura or "N/A",
+                etapa=etapa,
+                estado="PENDIENTE",
+                codigo_glosa=codigo_m.group(0) if codigo_m else None,
+                texto_glosa_original=tabla_excel or None,
+            )
+            db.add(glosa)
+        glosa.workflow_state = ESTADO_CUARENTENA
+        glosa.nota_workflow = nota
+        db.commit()
+        db.refresh(glosa)
+        logger.warning(
+            f"[{req_id}] [{ETIQUETA_ERROR_OCR}] Glosa ID={glosa.id} detenida y en "
+            f"cuarentena humana: {detalle[:160]}"
+        )
+        return glosa.id
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.error(f"[{req_id}] [{ETIQUETA_ERROR_OCR}] No pude marcar la glosa: {e}")
+        return None
+
+
+def _confianza_para_guardar(resultado) -> tuple:
+    """La Confianza del dictamen, lista para la base: `(0-100, nivel)`.
+
+    09-09-2026. `calcular_confianza` la devuelve de 0.0 a 1.0 dentro de un
+    diccionario; en pantalla se ve como porcentaje. Se guarda igual que se ve
+    —de 0 a 100— para que nadie tenga que acordarse de multiplicar al leer la
+    tabla.
+
+    Devuelve `(None, None)` cuando el análisis no la trajo: los caminos de
+    salida temprana no pasan por el cálculo, y un 0 ahí sería mentira —
+    «no se calculó» no es «confianza cero», y con un 0 el promedio por modelo
+    saldría hundido sin que nada lo explique.
+    """
+    conf = getattr(resultado, "confianza", None)
+    if not isinstance(conf, dict):
+        return None, None
+    bruto = conf.get("score")
+    if bruto is None:
+        return None, None
+    try:
+        valor = round(float(bruto) * 100, 1)
+    except (TypeError, ValueError):
+        return None, None
+    nivel = str(conf.get("nivel") or "")[:10] or None
+    return valor, nivel
+
+
+# Nombres en cristiano de cada tipo de soporte. Los mismos que ya usa el
+# aviso de «falta el soporte de la causal», para que el auditor no lea dos
+# vocabularios distintos para la misma cosa.
+_NOMBRE_DEL_SOPORTE = {
+    "historia_clinica": "la historia clínica",
+    "epicrisis": "la epicrisis",
+    "hoja_atencion_urgencias": "la hoja de atención de urgencias",
+    "hoja_administracion_medicamentos": "la hoja de administración de medicamentos",
+    "descripcion_quirurgica": "la descripción quirúrgica",
+    "registro_anestesia": "el registro de anestesia",
+    "factura_electronica": "la factura electrónica",
+    "rips": "los RIPS",
+    "cuv": "el CUV",
+    "autorizacion": "la autorización",
+}
+
+
+def _evidencia_de_los_soportes(
+    servicio, numero_factura: Optional[str], codigo_glosa: str, contexto_pdf: Optional[str]
+) -> Optional[dict]:
+    """Qué soportes pide esta causal, cuáles hay y cuáles faltan.
+
+    09-09-2026, la otra mitad del pedido de Yesid: «que cuando analicen una
+    glosa vean qué van a auditar». Para una glosa de TARIFAS eso es el renglón
+    del contrato; para una de SOPORTES —que es donde más plata se pierde— es
+    esta lista.
+
+    Las tres columnas salen de sitios distintos y ninguna se inventa:
+
+      · **pide la causal** — `catalogo_glosas.soportes_que_pide`, o sea lo que
+        la Resolución 2284 exige para responder ESE código.
+      · **hay en el expediente** — el índice del servidor de radicación.
+      · **se adjuntó ahora** — los PDF que el gestor subió en este análisis.
+
+    Y de ahí sale lo único que el auditor necesita decidir: **qué falta**.
+
+    Devuelve `None` sin número de factura. Y cuando el índice se está
+    reconstruyendo devuelve la lista de lo que se pide con
+    `no_se_pudo_consultar=True` en vez de una lista vacía: «todavía no sé» no
+    es «no hay», y con las dos cosas iguales un dictamen sacado en mitad de una
+    reindexación acusaba de faltar soportes que sí estaban.
+    """
+    if not numero_factura or not str(numero_factura).strip():
+        return None
+
+    pide: list[str] = []
+    # 10-09-2026 — lo que la causal exige y el motor NO puede buscar.
+    # SO4201 pide la lista de precios; el indexador solo conoce documentos
+    # clínicos y de facturación. Antes caía en la regla general de la familia
+    # SO, encontraba la historia clínica y declaraba «está el soporte que la
+    # causal exige» sobre $55.882.100 que en realidad no estaban probados.
+    # Decir «esto no lo puedo ver» manda al auditor a buscarlo; decir «está»
+    # lo manda a radicar confiado.
+    no_lo_veo: list[str] = []
+    try:
+        from app.services.catalogo_glosas import (
+            soporte_que_el_motor_no_ve,
+            soportes_que_pide,
+        )
+
+        pide = list(soportes_que_pide(codigo_glosa) or ())
+        no_lo_veo = list(soporte_que_el_motor_no_ve(codigo_glosa) or ())
+    except Exception as e:  # noqa: BLE001 — sin catálogo no se exige nada
+        logger.debug(f"[EVIDENCIA-SOPORTES] catálogo no disponible: {e}")
+
+    hay: list[dict] = []
+    construyendo = False
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        _idx = get_indexer()
+        encontrados = _idx.lookup(str(numero_factura).strip()) or []
+        if not encontrados:
+            try:
+                construyendo = bool(_idx.stats().get("construyendo"))
+            except Exception:  # noqa: BLE001 — sin estado se trata como «no hay»
+                construyendo = False
+        for s in encontrados:
+            if not isinstance(s, dict):
+                continue
+            hay.append(
+                {
+                    "tipo": s.get("tipo") or "otro",
+                    "nombre": _NOMBRE_DEL_SOPORTE.get(s.get("tipo") or "", s.get("tipo") or "otro"),
+                    "archivo": s.get("nombre_archivo") or "",
+                }
+            )
+    except Exception as e:  # noqa: BLE001 — sin índice se avisa, no se inventa
+        logger.debug(f"[EVIDENCIA-SOPORTES] índice no consultable: {e}")
+        construyendo = True
+
+    adjuntos: list[str] = []
+    try:
+        from app.services.glosa_service import GlosaService
+
+        adjuntos = GlosaService._documentos_adjuntos(contexto_pdf) or []
+    except Exception as e:  # noqa: BLE001
+        logger.debug(f"[EVIDENCIA-SOPORTES] adjuntos no leídos: {e}")
+
+    # Lo que falta solo se puede afirmar si el índice contestó. Basta UNO de
+    # los soportes que sirven para la causal: la epicrisis y la hoja de
+    # urgencias prueban lo mismo según el caso.
+    tipos_presentes = {s["tipo"] for s in hay}
+    if construyendo or not pide:
+        faltan: list[str] = []
+    elif tipos_presentes & set(pide):
+        faltan = []
+    else:
+        faltan = [_NOMBRE_DEL_SOPORTE.get(x, x) for x in pide]
+
+    return {
+        "factura": str(numero_factura).strip(),
+        "codigo_glosa": codigo_glosa or "",
+        "pide_la_causal": [{"tipo": x, "nombre": _NOMBRE_DEL_SOPORTE.get(x, x)} for x in pide],
+        "hay_en_el_expediente": hay,
+        "se_adjunto_en_este_analisis": adjuntos,
+        "faltan": faltan,
+        # Lo que la causal exige y el motor no sabe buscar. Va aparte de
+        # `faltan` a propósito: «no lo puedo ver» no es «no está».
+        "pide_y_no_lo_veo": no_lo_veo,
+        # El «no se sabe», dicho con todas las letras.
+        "no_se_pudo_consultar": bool(construyendo),
+    }
+
+
+def _evidencia_de_la_tarifa(info_tarifa: Optional[dict]) -> Optional[dict]:
+    """La fila del catálogo de tarifas pactadas, lista para pintar en pantalla.
+
+    09-09-2026, pedido de Yesid: que al analizar una glosa de TARIFAS el
+    auditor vea **el renglón del Excel pactado** —el que él mismo cargó— junto
+    a lo facturado y lo objetado, para poder revisarlo con sus propios ojos en
+    vez de creerle al dictamen.
+
+    Todo esto ya se calculaba para armar el prompt; lo único que faltaba era
+    entregarlo como dato en vez de como HTML pegado dentro del escrito.
+
+    Devuelve `None` cuando no hay nada que probar: la glosa no es de tarifas,
+    o el CUPS no está en el catálogo. Eso NO se disfraza — que el motor no
+    tenga con qué comparar es justamente lo que el auditor necesita saber
+    antes de radicar.
+    """
+    if not info_tarifa or not info_tarifa.get("encontrada"):
+        return None
+    t = info_tarifa.get("tarifa") or {}
+    pactado = float(info_tarifa.get("valor_pactado_calc") or 0.0)
+    facturado = float(info_tarifa.get("valor_facturado") or 0.0)
+    objetado = float(info_tarifa.get("valor_objetado") or 0.0)
+    reconocido = float(info_tarifa.get("valor_reconocido") or 0.0)
+
+    # La diferencia solo se calcula con las DOS cifras presentes. En este
+    # motor el 0 no es «cero pesos», es «no se pudo leer»: restar contra un
+    # cero daría una diferencia inventada del tamaño de la factura.
+    diferencia = round(facturado - pactado, 2) if (facturado > 0 and pactado > 0) else None
+
+    homolog = info_tarifa.get("homologacion_2641") or {}
+    return {
+        # La fila tal como está en el catálogo que cargó el hospital.
+        "fila_del_catalogo": {
+            "codigo_cups": t.get("codigo_cups"),
+            "codigo_ips": t.get("codigo_ips"),
+            "descripcion": t.get("descripcion"),
+            "valor_pactado": pactado,
+            "tipo_tarifa": t.get("tipo_tarifa"),
+            "factor_ajuste": t.get("factor_ajuste"),
+            "modalidad": t.get("modalidad"),
+            "contrato_numero": t.get("contrato_numero"),
+            "vigencia_desde": t.get("vigencia_desde"),
+            "vigencia_hasta": t.get("vigencia_hasta"),
+            # De qué archivo salió: es lo que le permite al auditor ir a
+            # buscarlo y comprobarlo por su cuenta.
+            "fuente_archivo": t.get("fuente_archivo"),
+        },
+        "las_cifras_del_caso": {
+            "facturado": facturado or None,
+            # El facturado no siempre se lee: cuando la glosa no lo trae, el
+            # motor lo supone igual a lo objetado. La pantalla tiene que poder
+            # distinguir un dato leído de uno supuesto —sobre todo porque de
+            # él cuelga el «facturó menos de lo pactado» (17-09-2026).
+            "facturado_asumido": bool(info_tarifa.get("facturado_asumido")),
+            "pactado": pactado or None,
+            "objetado": objetado or None,
+            "reconocido": reconocido or None,
+            "diferencia": diferencia,
+            # Qué falta, dicho con todas las letras. Un valor en cero es un
+            # dato que no se pudo leer, y el auditor tiene que saberlo antes
+            # de darle la razón al cálculo.
+            "no_se_pudo_leer": [
+                nombre
+                for nombre, valor in (
+                    ("el valor facturado", facturado),
+                    ("el valor objetado", objetado),
+                    ("la tarifa pactada", pactado),
+                )
+                if not valor
+            ],
+        },
+        "recomendacion": info_tarifa.get("recomendacion") or None,
+        # Si el código del contrato no es el mismo que el facturado, se dice:
+        # el auditor tiene que saber que el cruce pasó por una homologación.
+        "homologacion": homolog if homolog.get("aplicada") else None,
+    }
+
+
+async def _analizar_impl(
+    *,
+    eps: str,
+    etapa: str,
+    fecha_radicacion: Optional[str],
+    fecha_recepcion: Optional[str],
+    valor_aceptado: str,
+    tabla_excel: str,
+    numero_factura: Optional[str],
+    numero_radicado: Optional[str],
+    tono: Optional[str],
+    modo_respuesta: Optional[str],
+    valor_aceptado_parcial: Optional[float],
+    usar_pdf_nativo_soportes: Optional[bool],
+    trace_id: Optional[str],
+    archivos: Optional[list[UploadFile]],
+    db: Session,
+    service: GlosaService,
+    current_user: UsuarioRecord,
+    concepto_id: Optional[str] = None,
 ):
     from app.services.progreso_analisis import publicar as _publicar_progreso
 
@@ -706,6 +2136,46 @@ async def analizar(
         f"[{req_id}] Análisis solicitado por: {current_user.email} | "
         f"eps={eps} | tono={tono} | modo={modo_respuesta}"
     )
+
+    # ── POR QUÉ AQUÍ YA NO HAY UN CANDADO (04-09-2026) ───────────────────
+    #
+    # Del 03 al 04 de septiembre este punto devolvía HTTP 423 cuando el
+    # indexador de soportes estaba reconstruyéndose. La intención era buena
+    # —evitar dictámenes «a ciegas» como el del caso TA0301— pero la medida
+    # fue desproporcionada y paralizó la operación: el escaneo del servidor de
+    # radicación dura HORAS (473.581 archivos), y hasta que terminara no se
+    # podía analizar ni una sola glosa.
+    #
+    # La protección de verdad nunca estuvo aquí: vive en glosa_service, POR
+    # FACTURA, y es la correcta —«todavía no sé» no es «no está»—: mientras el
+    # índice se arma, el dictamen no acusa la falta de un soporte que quizá sí
+    # exista. Eso basta, y no detiene a nadie.
+    #
+    # Regla que queda: el análisis usa los PDFs que HAYA —los ya indexados de
+    # esa factura, o los que el auditor suba a mano— y si no hay ninguno,
+    # argumenta con el texto de la glosa, los CUPS y la base normativa. Sin
+    # PDFs no se bloquea: se defiende con lo que hay.
+
+    # ── El selector y el texto tienen que hablar de la misma EPS ──────────
+    #
+    # 24-08-2026. Una auditoría independiente encontró el defecto más caro de
+    # nueve dictámenes: el selector había quedado en POSITIVA de un caso
+    # anterior, el texto pegado decía «EPS: PPL», y el motor defendió a PPL
+    # CITANDO EL CONTRATO DE POSITIVA. Pasó dos veces en el mismo lote.
+    #
+    # Se corta antes de gastar un solo token: un dictamen con el contrato de
+    # otra entidad no es un dictamen flojo, es uno falso, y se radica ante la
+    # EPS como un error del hospital.
+    from app.services.eps_del_texto import choque_de_eps, mensaje_de_choque
+
+    _eps_texto = choque_de_eps(eps, tabla_excel)
+    if _eps_texto:
+        logger.warning(
+            f"[{req_id}] [EPS-CRUZADA] selector={eps!r} vs texto={_eps_texto!r} — "
+            f"análisis detenido antes de generar el dictamen"
+        )
+        _publicar_progreso(_tid, "error", {"detalle": "EPS del selector no coincide"})
+        raise HTTPException(status_code=400, detail=mensaje_de_choque(eps, _eps_texto))
 
     try:
         data = GlosaInput(
@@ -808,6 +2278,13 @@ async def analizar(
         # inyectamos como contexto IA. Esto permite que el dictamen mencione
         # paciente, servicios y fechas reales sin que el gestor tenga que
         # buscar y subir cada PDF a mano.
+        # Si el gestor no escribió la factura, se rescata del texto de la glosa:
+        # sin ella, nada de lo que sigue mira el servidor de radicación.
+        if not (numero_factura or "").strip():
+            _factura_del_texto = _factura_que_reconoce_el_servidor(tabla_excel, req_id)
+            if _factura_del_texto:
+                numero_factura = _factura_del_texto
+
         contexto_soportes_auto = await _extraer_soportes_del_servidor(
             numero_factura=numero_factura,
             contexto_pdf_existente=contexto_pdf,
@@ -823,26 +2300,45 @@ async def analizar(
             # que hay soportes disponibles y referencie en el dictamen.
             archivos_procesados += contexto_soportes_auto.count("═══ SOPORTE AUTO")
 
-        # Fase 2b Soportes (jul-2026): PRE-PASS del Auditor Forense (OPT-IN).
-        # Lee los PDFs nativos y antepone al contexto un MAPA DE FOLIOS
-        # (folios + fechas + hallazgos) para que el dictamen cite folios
-        # REALES en vez de argumentar a ciegas. Es una llamada Claude extra
-        # (cacheada 14 días) → default OFF; corre solo en casos que ya
-        # escalan a Claude (mismo criterio que capturar_raw), para no
-        # convertir cada glosa en doble costo.
-        if (
-            os.getenv("GLOSA_AUDITOR_FORENSE_PREPASS", "0").strip().lower()
-            not in ("0", "false", "no")
-            and pdfs_raw
-            and _capturar_raw
-        ):
+        # El inventario verificado de soportes, para que la argumentación no
+        # nombre documentos que no están (ver `_inventario_de_soportes`).
+        _inventario = _inventario_de_soportes(numero_factura, req_id)
+        if _inventario:
+            contexto_pdf = _inventario + "\n" + (contexto_pdf or "")
+
+        # PRE-PASS del Auditor Forense. Lee los PDF del expediente y antepone
+        # al contexto un MAPA DE FOLIOS (folios + fechas + hallazgos) para que
+        # el dictamen cite folios REALES en vez de argumentar a ciegas.
+        #
+        # 19-08-2026. Antes venía APAGADO y, aun prendido, solo miraba los PDF
+        # que el auditor subía a mano: los soportes que el indexador ya tiene
+        # del servidor de radicación nunca llegaban al forense. Yesid pidió que
+        # esto sea parte de responder la glosa, no un botón aparte —«es
+        # exactamente lo que se le pide que haga»—, así que ahora:
+        #   · viene PRENDIDO (se puede apagar con GLOSA_AUDITOR_FORENSE_PREPASS=0);
+        #   · si el auditor no adjuntó PDF, los saca del servidor de radicación.
+        # Es una llamada extra a la IA, cacheada 14 días: la misma factura con
+        # la misma glosa no se vuelve a cobrar.
+        _forense_on = os.getenv("GLOSA_AUDITOR_FORENSE_PREPASS", "1").strip().lower() not in (
+            "0",
+            "false",
+            "no",
+        )
+        _pdfs_forense = pdfs_raw or []
+        if _forense_on and not _pdfs_forense:
+            _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
+        if _forense_on and _pdfs_forense:
             try:
                 from app.services.auditor_forense import evidencia_para_dictamen
 
+                # Leer los folios tarda 1-2 minutos. Sin avisar ANTES, el
+                # auditor se queda mirando una pantalla quieta y cree que se
+                # colgó. El aviso de «listo» va después, con el resultado.
+                _publicar_progreso(_tid, "auditor_forense_inicio", {"pdfs": len(_pdfs_forense)})
                 _ev = await evidencia_para_dictamen(
                     factura=numero_factura or "s/n",
                     texto_glosa=tabla_excel or "",
-                    pdfs_raw=pdfs_raw,
+                    pdfs_raw=_pdfs_forense,
                     contexto_pdf_texto=contexto_pdf or "",
                 )
                 if _ev.get("evidencia"):
@@ -885,6 +2381,19 @@ async def analizar(
             info_tarifa=info_tarifa_pre,
             pdfs_raw_para_multimodal=pdfs_raw,
         )
+        # La evidencia de la tarifa, como dato para la pantalla. Va aquí y no
+        # dentro del dictamen: el escrito que se radica no lleva cuadros de
+        # trabajo interno, y la pantalla necesita el dato para pintar la tabla.
+        try:
+            resultado.evidencia_tarifa = _evidencia_de_la_tarifa(info_tarifa_pre)
+        except Exception as _e_ev:
+            logger.debug(f"[{req_id}] evidencia de tarifa no armada: {_e_ev}")
+        try:
+            resultado.evidencia_soportes = _evidencia_de_los_soportes(
+                service, numero_factura, resultado.codigo_glosa or "", contexto_pdf
+            )
+        except Exception as _e_es:
+            logger.debug(f"[{req_id}] evidencia de soportes no armada: {_e_es}")
         _publicar_progreso(
             _tid,
             "ia_completada",
@@ -916,6 +2425,7 @@ async def analizar(
             data,
             current_user,
             req_id,
+            concepto_id=concepto_id,
         )
         _publicar_progreso(
             _tid,
@@ -925,6 +2435,41 @@ async def analizar(
         return respuesta
     except HTTPException:
         raise
+    except DictamenSinArgumentoError as e:
+        # Carátula sin argumentación = no hay dictamen. 503 y nada guardado.
+        logger.error(f"[{req_id}] dictamen sin argumento: {e.mensaje}")
+        _publicar_progreso(_tid, "error", {"mensaje": e.mensaje[:200]})
+        raise HTTPException(status_code=503, detail=e.mensaje)
+    except IANoDisponibleError as e:
+        # Incidente 04-08-2026: la IA caída NO es un dictamen — es un 503
+        # con causa legible, y no queda nada guardado.
+        logger.error(f"[{req_id}] IA no disponible: {e.mensaje}")
+        _publicar_progreso(_tid, "error", {"mensaje": e.mensaje[:200]})
+        raise HTTPException(status_code=503, detail=e.mensaje)
+    except ErrorOCR as e:
+        # Cortacircuito OCR (03-09-2026): el OCR de Gemini se cortó por red
+        # (timeout o desconexión). Sin leer los soportes no hay dictamen
+        # honesto: la glosa se detiene AQUÍ y queda en manos humanas.
+        _gid = _marcar_glosa_error_ocr(
+            db,
+            numero_factura=numero_factura,
+            etapa=etapa,
+            eps=eps,
+            tabla_excel=tabla_excel,
+            detalle=str(e),
+            req_id=req_id,
+        )
+        _publicar_progreso(_tid, "error", {"mensaje": f"{ETIQUETA_ERROR_OCR}: {str(e)[:180]}"})
+        _donde = f" (ID {_gid})" if _gid else ""
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                f"{ETIQUETA_ERROR_OCR}: la lectura OCR de los soportes se cortó por red. "
+                f"La glosa quedó detenida en la bandeja de aprobación humana{_donde}, "
+                f"sin dictamen. Reintente el análisis cuando la conexión esté estable. "
+                f"Detalle: {str(e)[:200]}"
+            ),
+        )
     except Exception as e:
         logger.error(f"[{req_id}] Error en análisis: {e}", exc_info=True)
         _publicar_progreso(_tid, "error", {"mensaje": str(e)[:200]})
@@ -940,7 +2485,7 @@ async def analizar(
 async def preview_glosa(
     request: Request,
     payload: dict,
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
     db: Session = Depends(get_db),
 ):
     """Detecta automaticamente desde el texto crudo de la glosa:
@@ -1053,7 +2598,7 @@ async def preview_glosa(
 async def extraer_de_correo(
     request: Request,
     payload: dict,
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Recibe el texto crudo de un correo de EPS y extrae los campos
     estructurados (EPS, codigo, valor, factura, radicado, motivo).
@@ -1378,7 +2923,7 @@ def _fundir_extracciones(extraidos: list[dict]) -> dict:
 async def extraer_soportes(
     request: Request,
     archivos: list[UploadFile] = File(default=[]),
-    current_user: UsuarioRecord = Depends(get_usuario_actual),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Auto-extrae metadata de los PDFs ANTES de "Analizar con IA".
 

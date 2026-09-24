@@ -1,0 +1,94 @@
+"""La regla del byte: el autodespliegue se reescribe a sí mismo mientras corre.
+
+24-09-2026. Lo cazó la revisión adversarial antes de que llegara al PC de
+cartera. Windows no carga un .cmd en memoria: lo relee del disco renglón por
+renglón, y sigue por la POSICIÓN EN BYTES donde iba. `autodeploy_motor_local.cmd`
+hace `git reset --hard`, que reemplaza ese mismo archivo mientras corre. El que
+va corriendo es el viejo; al volver a leer, lee el nuevo desde el byte donde
+iba el viejo.
+
+El arreglo del 24-09 había agregado 841 bytes antes del `git reset`. El
+autodespliegue viejo habría retomado a mitad de otro renglón:
+
+    cho [%date% %time%] la revision automatica ... todavia esta corriendo ...
+        goto :asegurar
+
+y se habría saltado la instalación de dependencias y el REINICIO del motor. El
+disco nuevo, el motor viejo en memoria y el registro sin decir nada: exactamente
+el problema que ese mismo arreglo venía a resolver.
+
+LA REGLA: lo que va antes del renglón siguiente al `git reset` mide SIEMPRE
+11675 bytes (finales CRLF, como queda en el PC por `.gitattributes`). Lo nuevo se
+escribe después del reset. Si hay que cambiar algo de arriba, se compensa en el
+renglón de relleno que está justo antes de «codigo nuevo detectado».
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+CMD = RAIZ / "tools" / "autodeploy_motor_local.cmd"
+RESET = b'git reset --hard origin/motor-glosas >> "%LOG%" 2>&1\r\n'
+BYTE_DE_RETOMA = 11675
+
+
+def _crlf(b: bytes) -> bytes:
+    return b.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
+def _retoma(contenido: bytes) -> int:
+    assert contenido.count(RESET) == 1, "tiene que haber un solo git reset"
+    return contenido.index(RESET) + len(RESET)
+
+
+def _comandos_desde(contenido: bytes, byte: int) -> list[str]:
+    """Lo que ejecuta cmd.exe si retoma en ese byte: renglones, sin comentarios."""
+    resto = contenido[byte:].decode("utf-8").split("\r\n")
+    return [r.strip() for r in resto if r.strip() and not r.strip().lower().startswith("rem")]
+
+
+def test_lo_de_arriba_del_reset_mide_siempre_lo_mismo():
+    actual = _retoma(CMD.read_bytes())
+    assert actual == BYTE_DE_RETOMA, (
+        f"Lo que va antes del renglón siguiente al git reset mide {actual} bytes y "
+        f"tiene que medir {BYTE_DE_RETOMA}. Si agregó algo arriba del reset, muévalo "
+        "abajo o quite la misma cantidad del renglón de relleno (antes de «codigo "
+        "nuevo detectado»). Ver el docstring de esta prueba."
+    )
+
+
+def test_despues_del_reset_viene_la_instalacion_y_el_reinicio():
+    """Lo que ejecuta el autodespliegue al retomar: sin nada que lo desvíe."""
+    comandos = _comandos_desde(CMD.read_bytes(), BYTE_DE_RETOMA)
+    assert comandos[0].startswith('findstr /v /i "psycopg2"'), comandos[:3]
+    assert "pip install" in comandos[1], comandos[:3]
+    assert "Stop-Process" in comandos[2] and "--port" in comandos[2], comandos[:3]
+    assert "deploy aplicado" in comandos[3], comandos[:4]
+
+
+def test_el_renglon_de_retoma_empieza_limpio():
+    b = CMD.read_bytes()
+    assert b[BYTE_DE_RETOMA - 2 : BYTE_DE_RETOMA] == b"\r\n", "no cae al inicio de un renglón"
+
+
+def test_el_autodespliegue_del_pc_retoma_bien_en_el_archivo_nuevo():
+    """Simula el paso de verdad: el archivo que corre hoy en el PC (6afad37) hace
+    el reset y retoma en ESTE archivo."""
+    viejo = subprocess.run(
+        ["git", "show", "6afad37:tools/autodeploy_motor_local.cmd"],
+        cwd=RAIZ,
+        capture_output=True,
+        check=False,
+    )
+    if viejo.returncode != 0:
+        pytest.skip("no está el historial de git (6afad37) en este equipo")
+    byte_viejo = _retoma(_crlf(viejo.stdout))
+    assert byte_viejo == BYTE_DE_RETOMA
+    comandos = _comandos_desde(CMD.read_bytes(), byte_viejo)
+    assert comandos[0].startswith('findstr /v /i "psycopg2"'), (
+        f"el autodespliegue del PC retomaría en: {comandos[0][:80]!r}"
+    )
