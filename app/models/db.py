@@ -1202,6 +1202,33 @@ class ItemDetalladoAdresRecord(Base):
 # ============================================================
 
 
+class EgresoRipsRecord(Base):
+    """La fecha de egreso de una factura, leída del RIPS y guardada.
+
+    22-09-2026. El Excel del consolidado muestra los meses transcurridos desde
+    el egreso (lo pidió Yesid, y es el reloj de la prescripción). Esa fecha
+    vive en el RIPS del servidor de facturación electrónica: leerla en vivo
+    para miles de filas tardaría más de lo que aguanta la conexión del motor.
+    Acá se guarda la primera lectura y las siguientes salen al instante.
+
+    También se guardan las lecturas FALLIDAS (`problema` dice por qué), para
+    no gastar el tiempo de cada export volviendo a buscar un RIPS que no
+    está; a la semana se reintenta, por si ya lo subieron.
+    """
+
+    __tablename__ = "preaud_egresos_rips"
+
+    id = Column(Integer, primary_key=True, index=True)
+    factura = Column(String(30), nullable=False, unique=True, index=True)
+    fecha_egreso = Column(DateTime(timezone=True), nullable=True)
+    # El RIPS no traía fecha de salida y se dedujo de la última atención (se
+    # puede quedar corta: caso HUS559324). La pantalla y el Excel lo dicen.
+    egreso_deducido = Column(Boolean, default=False, nullable=False)
+    archivo = Column(String(400), nullable=True)
+    problema = Column(String(300), nullable=True)
+    leido_en = Column(DateTime(timezone=True), nullable=False)
+
+
 class OficioRecepcionRecord(Base):
     """Oficio radicado por Facturación que entrega facturas a pre-auditoría.
 
@@ -1238,7 +1265,7 @@ class RadicacionCuentaRecord(Base):
     __tablename__ = "preaud_fuente_radicacion"
 
     id = Column(Integer, primary_key=True, index=True)
-    factura = Column(String(30), nullable=False)  # identidad de la fuente
+    factura = Column(String(30), nullable=False, index=True)  # identidad de la fuente
     envio = Column(String(30), nullable=False, index=True)
     f_recibido = Column(DateTime(timezone=True), nullable=True)  # Radicacion.FechaDocumento
     f_factura = Column(DateTime(timezone=True), nullable=True)  # CxC.Fecha
@@ -1411,6 +1438,14 @@ class FacturaEventoRecord(Base):
     f_recibido = Column(DateTime(timezone=True), nullable=True)
     resultado = Column(String(15), nullable=True)
     auditor = Column(String(120), index=True, nullable=True)
+    # 23-09-2026, caso real: un mismo nombre ("EDGAR SILVA") puede pertenecer
+    # a DOS cuentas a la vez (`carterahus02`, `devoluciones1`) — igual que ya
+    # pasaba con "A_A_A_A (EQUIPO ASEGURADORAS)". Reconstruir el código DESDE
+    # el nombre, después del hecho, no puede distinguir cuál de las dos fue:
+    # por diseño se niega a adivinar y el PDF cae al nombre tal cual. Este
+    # campo se llena al momento del evento, cuando sí se sabe con certeza qué
+    # cuenta decidió — sin reconstrucción, sin ambigüedad posible.
+    auditor_codigo = Column(String(80), nullable=True)
     motivo = Column(Text, nullable=True)
     # Lo que escribió el auditor al decidir. A diferencia del motivo (que solo
     # aplica a las devoluciones), la observación se guarda también cuando la
@@ -1455,6 +1490,14 @@ class OficioDevolucionRecord(Base):
     )
     fecha_generado = Column(DateTime(timezone=True), server_default=func.now())
     generado_por = Column(String(200), nullable=True)
+    # El código interno (prefijo del correo, ej. "glosashus15") de quien lo
+    # generó — 23-09-2026, pedido de Yesid: el PDF que se entrega a
+    # Facturación no debe llevar el nombre real del auditor, solo su código.
+    # Se guarda aparte de `generado_por` (el nombre) porque ese campo sigue
+    # usándose tal cual en el resto de pantallas ("de resto como está queda
+    # bien"); solo el PDF lee esta columna. Nula en los oficios de antes de
+    # este cambio — el PDF la reconstruye por nombre como respaldo.
+    generado_por_codigo = Column(String(80), nullable=True)
     total_facturas = Column(Integer, default=0, nullable=False)
     total_valor = Column(Float, default=0.0, nullable=False)
 

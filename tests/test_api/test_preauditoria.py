@@ -1082,6 +1082,214 @@ class TestDevolucionYStats:
         assert pdf.status_code == 200 and pdf.content[:5] == b"%PDF-"
         assert len(pdf.content) > 2000
 
+    def test_el_pdf_lleva_el_codigo_del_auditor_no_su_nombre(self, client, db_session):
+        """23-09-2026: el PDF se entrega a Facturación y no debe llevar el
+        nombre real de quien lo generó, solo su código interno."""
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+
+        elias = UsuarioRecord(
+            id=3,
+            nombre="ELIAS CARVAJAL",
+            email="glosashus15@sinacsc.com",
+            rol="SUPER_ADMIN",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        db_session.add(elias)
+        db_session.commit()
+        app.dependency_overrides[get_usuario_actual] = lambda: elias
+        o = self._setup_devueltas(client)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+        assert "glosashus15" in texto
+        assert "ELIAS CARVAJAL" not in texto
+        # …y el nombre real sí sigue disponible tal cual en el listado normal
+        # (esto NO cambió: solo el PDF entregado a Facturación se codifica).
+        listado = client.get("/preauditoria/oficios-devolucion").json()
+        assert listado["items"][0]["generado_por"] == "ELIAS CARVAJAL"
+
+    def test_cada_factura_lleva_el_codigo_de_quien_la_audito_a_ella_no_de_quien_genero(
+        self, client, db_session
+    ):
+        """23-09-2026, pedido de Yesid: un oficio puede juntar facturas que
+        auditó gente distinta — el PDF debe decir, por CADA factura, quién
+        la gestionó a ELLA, no solo el código de quien generó el documento
+        completo (que puede ser un tercero, como un coordinador)."""
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+
+        maricela = UsuarioRecord(
+            id=5,
+            nombre="MARICELA ROJAS",
+            email="glosashus05@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        jhon = UsuarioRecord(
+            id=6,
+            nombre="JHON JAIMES",
+            email="glosashus04@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        db_session.add_all([maricela, jhon])
+        db_session.commit()
+
+        _subir_radicacion(
+            client,
+            [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 10615224)],
+        )
+        _subir_dgreport(client, [F1, F2])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+
+        app.dependency_overrides[get_usuario_actual] = lambda: maricela
+        _devolver(client, _factura_id(client, F1))
+        app.dependency_overrides[get_usuario_actual] = lambda: jhon
+        _devolver(client, _factura_id(client, F2))
+
+        # Un tercero (coordinador) genera el oficio: su código NO debe
+        # aparecer pegado a ninguna factura, solo en el pie de página.
+        admin = _actuar_como_admin(db_session)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+
+        # Ningún nombre real de auditor sale en el PDF.
+        assert "MARICELA ROJAS" not in texto
+        assert "JHON JAIMES" not in texto
+        assert admin.nombre not in texto
+
+        # F2 (HUS...521070) va antes que F1 (HUS...521680) — orden por
+        # factura— y cada código queda pegado a SU propia factura, no a la
+        # del vecino ni a la de quien generó el oficio.
+        i_f2 = texto.index(F2)
+        i_cod_jhon = texto.index("glosashus04")
+        i_f1 = texto.index(F1)
+        i_cod_maricela = texto.index("glosashus05")
+        assert i_f2 < i_cod_jhon < i_f1 < i_cod_maricela
+
+    def test_dos_cuentas_con_el_mismo_nombre_real_no_se_confunden(self, client, db_session):
+        """Caso real (23-09-2026): "EDGAR SILVA" resultó ser el nombre de
+        DOS cuentas a la vez (`carterahus02` y `devoluciones1`). El PDF
+        mostró el nombre real en vez de un código, porque reconstruir el
+        código DESPUÉS del hecho, por nombre, no puede saber cuál de las dos
+        decidió. El arreglo: el código se sella en el propio evento AL
+        MOMENTO de auditar (cuando sí se sabe con certeza qué cuenta actuó),
+        así que esta ambigüedad ya no debe afectar a los oficios nuevos."""
+        from app.api.deps import get_usuario_actual
+        from app.main import app
+
+        edgar_carterahus = UsuarioRecord(
+            id=7,
+            nombre="EDGAR SILVA",
+            email="carterahus02@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        edgar_devoluciones = UsuarioRecord(
+            id=8,
+            nombre="EDGAR SILVA",
+            email="devoluciones1@sinacsc.com",
+            rol="AUDITOR",
+            activo=1,
+            password_hash=get_password_hash("xxxx"),
+        )
+        db_session.add_all([edgar_carterahus, edgar_devoluciones])
+        db_session.commit()
+
+        _subir_radicacion(
+            client,
+            [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 10615224)],
+        )
+        _subir_dgreport(client, [F1, F2])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+
+        app.dependency_overrides[get_usuario_actual] = lambda: edgar_carterahus
+        _devolver(client, _factura_id(client, F1))
+        app.dependency_overrides[get_usuario_actual] = lambda: edgar_devoluciones
+        _devolver(client, _factura_id(client, F2))
+
+        _actuar_como_admin(db_session)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+
+        # Nunca el nombre real, ni siquiera para el caso ambiguo.
+        assert "EDGAR SILVA" not in texto
+        # Cada código pegado a SU factura — no el de la otra cuenta de Edgar.
+        i_f2 = texto.index(F2)
+        i_cod_devoluciones = texto.index("devoluciones1")
+        i_f1 = texto.index(F1)
+        i_cod_carterahus = texto.index("carterahus02")
+        assert i_f2 < i_cod_devoluciones < i_f1 < i_cod_carterahus
+
+    def test_un_oficio_de_antes_de_este_cambio_reconstruye_el_codigo_por_nombre(
+        self, client, db_session
+    ):
+        """Los oficios generados antes de este cambio no guardaron el código:
+        el PDF lo reconstruye buscando el nombre en Usuarios."""
+        from app.models.db import OficioDevolucionRecord
+
+        db_session.add(
+            UsuarioRecord(
+                id=4,
+                nombre="YENFERSON ORTEGA",
+                email="glosashus07@sinacsc.com",
+                rol="AUDITOR",
+                activo=1,
+                password_hash=get_password_hash("xxxx"),
+            )
+        )
+        o = self._setup_devueltas(client)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        # Simula un oficio viejo: sin generado_por_codigo, solo con el nombre.
+        dev = db_session.get(OficioDevolucionRecord, r.json()["id"])
+        dev.generado_por = "YENFERSON ORTEGA"
+        dev.generado_por_codigo = None
+        db_session.commit()
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+        assert "glosashus07" in texto
+        assert "YENFERSON ORTEGA" not in texto
+
+    def test_si_el_nombre_es_de_un_equipo_compartido_no_adivina_el_codigo(self, client, db_session):
+        """Caso real: el EQUIPO ASEGURADORAS comparte el mismo nombre entre
+        varios correos. Sin poder saber cuál lo generó, el PDF muestra el
+        nombre tal cual — nunca el código de OTRA persona."""
+        from app.models.db import OficioDevolucionRecord
+
+        for correo in ("glosashus12@sinacsc.com", "glosashus10@sinacsc.com"):
+            db_session.add(
+                UsuarioRecord(
+                    nombre="A_A_A_A (EQUIPO ASEGURADORAS)",
+                    email=correo,
+                    rol="AUDITOR",
+                    activo=1,
+                    password_hash=get_password_hash("xxxx"),
+                )
+            )
+        o = self._setup_devueltas(client)
+        r = client.post(f"/preauditoria/oficios/{o['id']}/oficio-devolucion")
+        assert r.status_code == 200, r.text
+        dev = db_session.get(OficioDevolucionRecord, r.json()["id"])
+        dev.generado_por = "A_A_A_A (EQUIPO ASEGURADORAS)"
+        dev.generado_por_codigo = None
+        db_session.commit()
+        pdf = client.get(r.json()["pdf_url"])
+        texto = _texto_pdf(pdf.content)
+        assert "A_A_A_A (EQUIPO ASEGURADORAS)" in texto
+
     def test_sin_devueltas_400(self, client):
         _subir_radicacion(client, [_rad_fila(ENV, F3, 73500)])
         o = _crear_oficio(client)
@@ -3092,3 +3300,347 @@ class TestElPdfDelOficioDiceQuePasoCuandoFalla:
         r = client.get("/preauditoria/oficios-devolucion/999999/pdf")
         assert r.status_code == 404
         assert "no encontrado" in r.json()["detail"].lower()
+
+
+# ------------------------------------------------------------------
+# Las columnas nuevas del Excel y la validación del envío ANTES de entrar
+# ------------------------------------------------------------------
+
+
+class TestPlazoYMesesEnElConsolidado:
+    """22-09-2026, pedido de Yesid: que el Excel diga si a la factura ya se le
+    vencieron los 22 días hábiles para radicar (desde la fecha de la factura),
+    cuántos meses lleva desde el egreso del RIPS (solo meses), y si el número
+    del envío ya venía asociado a otro oficio — y que todo eso también se
+    valide en la vista previa, ANTES de ingresar el envío."""
+
+    # Columnas nuevas de la hoja FACTURAS (V, W, X, Y → índices 21-24).
+    COL_DIAS, COL_VENCIDA, COL_MESES, COL_OTRO_OFICIO = 21, 22, 23, 24
+    # Z, AA (23-09-2026: plazo de 12 días hábiles de Facturación).
+    COL_FACT_DIAS, COL_FACT_TEXTO = 25, 26
+
+    def _filas_facturas(self, client):
+        from openpyxl import load_workbook
+
+        r = client.get("/preauditoria/consolidado/export.xlsx")
+        assert r.status_code == 200, r.text
+        fa = load_workbook(BytesIO(r.content))["FACTURAS"]
+        return fa, {f[2].value: f for f in fa.iter_rows(min_row=5) if f[2].value}
+
+    def test_la_devuelta_con_fecha_vieja_sale_vencida_y_en_rojo(self, client, db_session):
+        # CxC.Fecha de la fuente de prueba: 20-05-2026 → hoy ya pasó de sobra.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _devolver(client, _factura_id(client, F1))
+        fa, filas = self._filas_facturas(client)
+        fila = filas[F1]
+        assert fila[self.COL_VENCIDA].value == "VENCIDA"
+        assert "F8CECC" in str(fila[self.COL_VENCIDA].fill.fgColor.rgb)  # rojo
+        assert isinstance(fila[self.COL_DIAS].value, int)
+        assert fila[self.COL_DIAS].value > 22
+
+    def test_la_radicada_no_asusta_con_vencida(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _radicar(client, _factura_id(client, F1))
+        _, filas = self._filas_facturas(client)
+        assert filas[F1][self.COL_VENCIDA].value == "ya radicada"
+
+    def test_sin_ruta_del_servidor_los_meses_lo_dicen(self, client, db_session):
+        # En el entorno de prueba no hay config/facturacion_electronica_root.txt:
+        # la celda debe DECIRLO, no fingir que la factura no tiene RIPS.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        assert filas[F1][self.COL_MESES].value == "ruta del servidor sin configurar"
+
+    def test_dice_en_que_otro_oficio_venia_el_envio(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 100)])
+        _subir_dgreport(client, [F1, F2])
+        o1 = _crear_oficio(client, radicado="FHUS-AS-I01700-26")
+        _escribir(client, o1["id"], ENV)
+        _devolver(client, _factura_id(client, F2))
+        o2 = _crear_oficio(client, radicado="FHUS-AS-I01701-26", fecha="2026-07-25T08:30")
+        _escribir(client, o2["id"], ENV)  # la recarga reingresa la devuelta
+        _, filas = self._filas_facturas(client)
+        # F2 quedó en el oficio 2: su envío ya venía en el 1 (y al revés).
+        assert "FHUS-AS-I01700-26" in (filas[F2][self.COL_OTRO_OFICIO].value or "")
+        assert "FHUS-AS-I01701-26" in (filas[F1][self.COL_OTRO_OFICIO].value or "")
+
+    def test_un_envio_de_un_solo_oficio_no_marca_nada(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        assert not (filas[F1][self.COL_OTRO_OFICIO].value or "")
+
+    def test_facturacion_tardia_sale_en_rojo(self, client, db_session):
+        # CxC.Fecha 20-05-2026, oficio creado el 20-07-2026 (fecha por
+        # defecto de _crear_oficio): más de 12 días hábiles de sobra.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        fila = filas[F1]
+        assert "TARDÍA" in fila[self.COL_FACT_TEXTO].value
+        assert "F8CECC" in str(fila[self.COL_FACT_TEXTO].fill.fgColor.rgb)  # rojo
+        assert isinstance(fila[self.COL_FACT_DIAS].value, int)
+        assert fila[self.COL_FACT_DIAS].value > 12
+
+    def test_facturacion_a_tiempo_no_sale_en_rojo(self, client, db_session):
+        # Un oficio recibido pocos días después de la factura: a tiempo.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client, fecha="2026-05-25T08:00")
+        _escribir(client, o["id"], ENV)
+        _, filas = self._filas_facturas(client)
+        fila = filas[F1]
+        assert "A TIEMPO" in fila[self.COL_FACT_TEXTO].value
+        assert fila[self.COL_FACT_TEXTO].fill.fgColor.rgb in (None, "00000000")
+
+    def test_el_encabezado_trae_las_columnas_nuevas(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        fa, _ = self._filas_facturas(client)
+        encabezados = [fa.cell(4, c).value for c in range(22, 26)]
+        assert encabezados == [
+            "Días hábiles desde la factura",
+            "¿Vencida para radicar? (22 háb.)",
+            "Meses desde el egreso (RIPS)",
+            "El envío ya venía en otro oficio",
+        ]
+        # …y el filtro del encabezado las cubre (más las dos del plazo de
+        # Facturación, columnas Z y AA, del 23-09-2026).
+        assert fa.auto_filter.ref.startswith("A4:AA")
+
+
+class TestLaVistaPreviaValidaElEnvio:
+    """La respuesta a «¿cómo haríamos para validar estos envíos antes de
+    ingresarlos?»: el botón «Ver antes» ya trae el veredicto del plazo, los
+    meses del egreso y en qué otro oficio venía el envío."""
+
+    def test_avisa_las_facturas_con_el_plazo_vencido(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 100)])
+        o = _crear_oficio(client)
+        p = client.get(f"/preauditoria/oficios/{o['id']}/envios/{ENV}/preview").json()
+        assert p["vencidas_plazo"] == 2
+        assert "22 días hábiles" in p["alerta_plazo"]
+        assert F1 in p["alerta_plazo"]
+        por_factura = {f["factura"]: f for f in p["facturas"]}
+        assert por_factura[F1]["plazo"]["texto"] == "VENCIDA"
+        assert por_factura[F1]["plazo"]["vencida"] is True
+
+    def test_la_ya_radicada_no_infla_la_alerta(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        _radicar(client, _factura_id(client, F1))
+        o2 = _crear_oficio(client, radicado="FHUS-AS-I01702-26", fecha="2026-07-25T08:30")
+        p = client.get(f"/preauditoria/oficios/{o2['id']}/envios/{ENV}/preview").json()
+        assert p["vencidas_plazo"] == 0
+        assert p["alerta_plazo"] == ""
+        assert p["facturas"][0]["plazo"]["texto"] == "ya radicada"
+
+    def test_trae_los_meses_o_la_nota_de_por_que_no(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        p = client.get(f"/preauditoria/oficios/{o['id']}/envios/{ENV}/preview").json()
+        f = p["facturas"][0]
+        assert f["meses_egreso"] is None
+        assert f["meses_egreso_nota"] == "ruta del servidor sin configurar"
+
+
+class TestElExportNoSeMuerePorLaMemoria:
+    """22-09-2026, pantalla real de Yesid: el primer export tras el deploy
+    contestó «error 500». La causa: el arranque del motor tolera una base
+    bloqueada y arrancó sin crear la tabla nueva de egresos — y el export
+    se moría por una columna que es un agregado. Nunca más."""
+
+    def _con_una_factura(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+
+    def test_sin_la_tabla_de_egresos_el_excel_sale_igual(self, client, db_session):
+        from sqlalchemy import text
+
+        from openpyxl import load_workbook
+
+        self._con_una_factura(client)
+        db_session.execute(text("DROP TABLE preaud_egresos_rips"))
+        db_session.commit()
+        r = client.get("/preauditoria/consolidado/export.xlsx")
+        assert r.status_code == 200, r.text
+        fa = load_workbook(BytesIO(r.content))["FACTURAS"]
+        fila = {f[2].value: f for f in fa.iter_rows(min_row=5) if f[2].value}[F1]
+        # La tabla se creó sola y la celda explica lo que falta de verdad.
+        assert fila[23].value == "ruta del servidor sin configurar"
+        assert db_session.execute(
+            text("SELECT name FROM sqlite_master WHERE name='preaud_egresos_rips'")
+        ).fetchone()
+
+    def test_la_vista_previa_tampoco_se_muere(self, client, db_session):
+        from sqlalchemy import text
+
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        db_session.execute(text("DROP TABLE preaud_egresos_rips"))
+        db_session.commit()
+        p = client.get(f"/preauditoria/oficios/{o['id']}/envios/{ENV}/preview")
+        assert p.status_code == 200, p.text
+        assert p.json()["facturas"][0]["meses_egreso_nota"]
+
+    def test_si_el_armado_revienta_el_error_dice_por_que(self, client, monkeypatch):
+        # Mismo criterio del PDF del oficio (16-09): que el aviso nombre el
+        # motivo técnico, para que mandar la pantalla al chat sirva de algo.
+        self._con_una_factura(client)
+
+        def revienta(*a, **k):
+            raise RuntimeError("se acabó el espacio en disco")
+
+        monkeypatch.setattr("app.services.preauditoria_excel.construir_consolidado_excel", revienta)
+        r = client.get("/preauditoria/consolidado/export.xlsx")
+        assert r.status_code == 500
+        detalle = r.json()["detail"]
+        assert "Excel del consolidado" in detalle
+        assert "se acabó el espacio en disco" in detalle
+        assert "chat" in detalle.lower()
+
+
+class TestPendientesDeFacturacion:
+    """23-09-2026, reunión con Facturación: 12 días hábiles desde que se
+    genera la factura para entregarla a Pre-auditoría. Esta es la alerta
+    para vigilarlo ANTES de que lleguen — facturas que están en la fuente
+    de Radicación pero que todavía no entraron a ningún oficio."""
+
+    def test_una_factura_sin_oficio_sale_vencida(self, client):
+        # _rad_fila trae una fecha de factura vieja (20-05-2026): con la
+        # fecha real de hoy, ya pasaron de sobra los 12 días hábiles.
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["total"] == 1
+        assert d["items"][0]["factura"] == F1
+        assert d["items"][0]["vencida"] is True
+        assert d["items"][0]["texto"] == "VENCIDA"
+        assert d["vencidas"] == 1
+        assert d["valor_vencido"] == 250700
+
+    def test_una_vez_escrita_en_un_oficio_desaparece_del_listado(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        o = _crear_oficio(client)
+        _escribir(client, o["id"], ENV)
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        assert r.json() == {
+            "items": [],
+            "total": 0,
+            "page": 1,
+            "per_page": 50,
+            "vencidas": 0,
+            "valor_vencido": 0,
+        }
+
+    def test_una_factura_reciente_esta_vigente(self, client):
+        from datetime import timedelta
+
+        reciente = (datetime.now() - timedelta(days=3)).strftime("%Y-%m-%d 00:00:00")
+        fila = ["999999", "HUS0000900001", "2026-06-01 00:00:00", reciente, 400000, "900", "EPS X"]
+        _subir_radicacion(client, [fila + ["Radicado_Entidad"]])
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        d = r.json()
+        assert d["total"] == 1
+        assert d["items"][0]["vencida"] is False
+        assert "VIGENTE" in d["items"][0]["texto"]
+        assert d["vencidas"] == 0
+
+    def test_sin_facturas_pendientes_el_listado_sale_vacio(self, client):
+        r = client.get("/preauditoria/fuentes/pendientes-facturacion")
+        assert r.json() == {
+            "items": [],
+            "total": 0,
+            "page": 1,
+            "per_page": 50,
+            "vencidas": 0,
+            "valor_vencido": 0,
+        }
+
+    def test_ordena_la_mas_atrasada_primero(self, client):
+        from datetime import timedelta
+
+        poco = (datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d 00:00:00")
+        mucho = (datetime.now() - timedelta(days=60)).strftime("%Y-%m-%d 00:00:00")
+        _subir_radicacion(
+            client,
+            [
+                ["1", "HUS0000900010", "2026-06-01 00:00:00", poco, 1000, "900", "EPS A"]
+                + ["Radicado_Entidad"],
+                ["2", "HUS0000900011", "2026-06-01 00:00:00", mucho, 2000, "900", "EPS A"]
+                + ["Radicado_Entidad"],
+            ],
+        )
+        d = client.get("/preauditoria/fuentes/pendientes-facturacion").json()
+        assert [f["factura"] for f in d["items"]] == ["HUS0000900011", "HUS0000900010"]
+
+    def test_caso_real_muchas_pendientes_no_vienen_todas_en_items(self, client):
+        """23-09-2026, caso real: la fuente Radicación tiene ~190.000 filas
+        y este listado corría sin paginar — el navegador se congelaba
+        armando de un golpe una tabla de decenas de miles de filas ("La
+        página no responde"), aunque el motor ya contestara rápido. Con 120
+        facturas pendientes, `items` debe traer solo una página (50), aunque
+        `total`/`vencidas` sigan contando las 120."""
+        filas = [
+            [
+                str(i),
+                f"HUS000090{i:04d}",
+                "2026-06-01 00:00:00",
+                "2026-05-20 00:00:00",
+                1000,
+                "900",
+                "EPS A",
+            ]
+            + ["Radicado_Entidad"]
+            for i in range(120)
+        ]
+        _subir_radicacion(client, filas)
+        d = client.get("/preauditoria/fuentes/pendientes-facturacion").json()
+        assert d["total"] == 120
+        assert d["vencidas"] == 120
+        assert len(d["items"]) == 50
+        assert d["page"] == 1
+        assert d["per_page"] == 50
+
+    def test_la_pagina_2_trae_las_siguientes_50(self, client):
+        filas = [
+            [
+                str(i),
+                f"HUS000091{i:04d}",
+                "2026-06-01 00:00:00",
+                "2026-05-20 00:00:00",
+                1000,
+                "900",
+                "EPS A",
+            ]
+            + ["Radicado_Entidad"]
+            for i in range(120)
+        ]
+        _subir_radicacion(client, filas)
+        d1 = client.get("/preauditoria/fuentes/pendientes-facturacion?page=1").json()
+        d2 = client.get("/preauditoria/fuentes/pendientes-facturacion?page=2").json()
+        assert len(d2["items"]) == 50
+        assert d2["page"] == 2
+        facturas_1 = {f["factura"] for f in d1["items"]}
+        facturas_2 = {f["factura"] for f in d2["items"]}
+        assert facturas_1.isdisjoint(facturas_2)
+
+    def test_per_page_se_puede_pedir_mas_chico(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        d = client.get("/preauditoria/fuentes/pendientes-facturacion?per_page=5").json()
+        assert d["per_page"] == 5
+        assert len(d["items"]) == 1

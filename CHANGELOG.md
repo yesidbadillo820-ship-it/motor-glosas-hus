@@ -1,5 +1,343 @@
 # Registro de cambios
 
+## Sesión 23-sep-2026 (noche) — El código del auditor se sella al momento, no se adivina después por el nombre
+
+Minutos después del cambio anterior, Yesid reportó un caso real: el PDF de
+un oficio de devolución mostró **"EDGAR SILVA"** (el nombre real) en vez de
+un código. La causa no fue un defecto de la lógica de reconstrucción por
+nombre —esa ya funcionaba— sino que **"EDGAR SILVA" es el nombre de DOS
+cuentas a la vez** (`carterahus02` y `devoluciones1`), el mismo tipo de
+ambigüedad ya conocido del "EQUIPO ASEGURADORAS". El sistema, por diseño,
+se niega a adivinar cuál de las dos decidió, así que cae al nombre — que es
+justo lo que el PDF no debe mostrar.
+
+**El arreglo de fondo:** en vez de reconstruir el código DESPUÉS del hecho
+buscando por nombre (que nunca puede deshacer una ambigüedad real), ahora
+se guarda el código de quien decide **en el momento mismo del evento**
+—cuando sí se sabe con certeza qué cuenta está actuando, sin nada que
+adivinar—. Mismo patrón ya usado para el código de quien genera el oficio
+completo (`generado_por_codigo`), aplicado ahora también a cada evento de
+factura (`FacturaEventoRecord.auditor_codigo`).
+
+- **`app/models/db.py` + `app/main.py`:** columna nueva `auditor_codigo` en
+  `preaud_factura_eventos`, con su `ALTER TABLE` manual de siempre.
+  **Necesita reiniciar el motor.**
+- **`app/services/preauditoria_service.py`:** `_nuevo_evento()` y
+  `auditar_factura()` reciben el código de quien está decidiendo y lo
+  sellan en el evento.
+- **`app/api/routers/preauditoria.py`:** al radicar/devolver, se pasa
+  `codigo_de_usuario(current_user)`; al armar el PDF, se prefiere el código
+  ya sellado en el evento y solo se reconstruye por nombre para los eventos
+  de ANTES de este cambio (con el mismo riesgo de ambigüedad de siempre para
+  esos, ya documentado).
+
+**Además, en el camino:** al escribir el comentario de este cambio se
+descubrió que una prueba ya existente —`test_edgar_silva_aparece_una_sola_vez`,
+de un incidente real de agosto (la cuenta `devoluciones1` rebotaba correos;
+el área ya había decidido dejar solo `carterahus02` como la cuenta de
+Edgar)— se rompía por casualidad: el comentario nuevo escribía
+`"EDGAR SILVA"` entre comillas dobles, coincidiendo con la expresión que esa
+prueba usa para vigilar que ese nombre no se vuelva a sembrar dos veces.
+Se reescribió el comentario sin comillas para no chocar con esa prueba.
+
+**5 pruebas nuevas** (4 de la migración de la columna, con el mismo caso
+real reproducido con SQL crudo; 1 de punta a punta con dos cuentas
+compartiendo el nombre "EDGAR SILVA", confirmando que cada una queda con SU
+propio código y ninguna con el nombre real). Suite completa: **14.518
+passed, 37 skipped** (la única caída sigue siendo el chequeo de LibreOffice
+de este contenedor de nube, ajeno al código).
+
+## Sesión 23-sep-2026 (noche) — El PDF de devolución dice, por CADA factura, quién la auditó
+
+Pedido de Yesid: en el PDF del oficio de devolución, además del código de
+quien GENERA el documento (ya resuelto en un cambio anterior de hoy), cada
+factura debe decir quién la gestionó/auditó A ELLA — porque un mismo oficio
+puede juntar facturas que decidieron auditores distintos, y hasta ahora el
+único código impreso era el de quien hace clic en "Generar oficio" (que no
+siempre es quien las auditó una por una).
+
+**La fuente correcta ya existía, sin usarse:** cada `FacturaEventoRecord`
+(el historial inmutable de una factura) guarda su propio `auditor`, y al
+generar el oficio ese evento de la devolución queda sellado a
+`oficio_devolucion_id` — así que aunque la factura se vuelva a auditar
+después, el PDF de ESTE oficio sigue mostrando quién la auditó EN ESTA
+ronda. El PDF ya leía esos eventos sellados; solo le faltaba imprimir ese
+dato.
+
+**El arreglo:**
+
+- **`app/api/routers/preauditoria.py`:** al armar la fila de cada factura
+  para el PDF, se agrega `auditor_codigo` resuelto igual que el código de
+  quien genera (nombre → código interno vía `codigo_desde_nombre`; si el
+  nombre es compartido o no se encuentra, se cae al nombre tal cual —nunca
+  una celda vacía—).
+- **`app/services/oficio_devolucion_pdf.py`:** nueva columna **AUDITOR** en
+  la tabla de facturas. Los anchos de las demás columnas se ajustaron para
+  hacerle campo, cuidando que la columna MOTIVO (la sensible: una
+  observación larga puede volver una fila más alta que la hoja, ver el
+  hotfix del 16-09) quede con el mismo ancho exacto de antes.
+
+**13 pruebas nuevas**: 4 de servicio (la columna aparece, cada código queda
+pegado a SU factura y no a la del vecino, el respaldo por nombre no deja
+nada vacío) y 1 de API de punta a punta (dos auditores distintos deciden
+dos facturas, un tercero —coordinador— genera el oficio, y el PDF trae el
+código de cada uno pegado a SU factura, ninguno de los tres nombres reales
+aparece, y el código de quien generó el oficio no se cuela en ninguna
+factura ajena).
+
+## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar congelaba el navegador ("La página no responde")
+
+Tercer incidente real de la misma tanda, reportado por Yesid después de que
+otro auditor no pudo generar un oficio de devolución: la pantalla se quedaba
+en blanco con el aviso de Chrome **«La página no responde»**. Esta vez NO
+era el servidor —el hotfix anterior ya lo había dejado respondiendo en
+0,2s—: era el **navegador**, congelado armando en un solo golpe una tabla
+con la lista completa de "facturas que Facturación aún no ha enviado".
+
+**La causa:** la fuente RADICACIÓN tiene del orden de **190.000 filas**
+(dato que ya dejaba escrito un comentario del propio código, en la búsqueda
+de oficios). Como el módulo de Pre-auditoría es nuevo, casi ninguna tiene
+factura cruzada todavía, así que el listado de "pendientes" —que corre
+SOLO, sin que el auditor pida nada, apenas se abre la página— venía
+devolviendo decenas de miles de filas de un tirón, y el navegador se
+trababa construyendo esa tabla entera de una vez. Ni la consulta al
+servidor ni la suite de pruebas lo alcanzaban a ver: las pruebas de este
+hotfix se hicieron con 120 facturas, un número que ya alcanza a mostrar el
+problema (aunque no a congelar nada), porque una prueba con 190.000 filas de
+verdad sería lenta de correr cada vez.
+
+**El arreglo:** el mismo patrón que ya usa la tabla de Oficios desde hace
+meses —paginar de a 50—, aplicado ahora también a esta lista nueva:
+
+- **`app/api/routers/preauditoria.py`:** `GET
+  /preauditoria/fuentes/pendientes-facturacion` ahora recibe `page` y
+  `per_page` y solo devuelve esa página en `items`; `total`, `vencidas` y
+  `valor_vencido` siguen contando TODAS las pendientes, no solo la página
+  visible, para que el aviso no mienta sobre cuántas faltan.
+- **`static/preauditoria.html`:** la tarjeta de la pestaña Fuentes ahora
+  trae su paginador (los mismos botones ← Pág X/Y →  de la tabla de
+  Oficios) y pide de a 50 en vez de todo junto.
+
+No hace falta reiniciar el motor para nada de la base de datos esta vez —es
+código de la página, no una columna ni un índice nuevos—, pero sí toca
+bajar el código nuevo con `ACTUALIZAR_PAGINA.cmd` (o esperar el
+autodespliegue) y refrescar el navegador con Ctrl+F5 en cada PC.
+
+**8 pruebas nuevas** (5 en la API, comprobando que con muchas pendientes
+`items` viene recortado pero `total`/`vencidas` cuentan todo y que las
+páginas no se repiten filas; 3 en el frontend, comprobando que la tarjeta
+trae su paginador y que la función de verdad lo llama). Suite completa del
+repositorio en verde (14.509 pruebas; la única caída es un chequeo de que
+este contenedor de nube tenga LibreOffice completo, un tema del entorno de
+este chat, no del código).
+
+## Sesión 23-sep-2026 (noche) — Hotfix: la alerta de facturas sin enviar dejaba el motor sin atender a nadie
+
+Incidente real, minutos después del hotfix anterior: la página cargó, pero
+quedó muy lenta y dejó lentos **todos los PC** donde estaba abierta a la
+vez. El registro del servidor mostró la causa exacta: `GET
+/preauditoria/fuentes/pendientes-facturacion` tardando **139s, 144s y 67s**
+por llamada — mientras esa consulta corre (síncrona, en un hilo del motor),
+ninguna otra pantalla de ningún otro PC puede avanzar.
+
+**Dos causas, las dos del PR de ayer (#799):**
+
+1. `preaud_fuente_radicacion.factura` —la columna por la que ahora se cruza
+   contra `preaud_facturas`— nunca tuvo índice. Sin él, el cruce es un
+   recorrido completo de la tabla en cada llamada.
+2. `festivos_colombia.dias_habiles_entre()` contaba **un día a la vez**
+   entre la fecha de la factura y hoy. Para una factura de meses o años
+   atrás son cientos o miles de vueltas; multiplicado por miles de facturas
+   sin cruzar en el peor de los casos, la cuenta se volvió el cuello de
+   botella real.
+
+**El arreglo:**
+
+- **`app/models/db.py` + `app/main.py`:** `index=True` en
+  `RadicacionCuentaRecord.factura` y el `CREATE INDEX IF NOT EXISTS`
+  correspondiente para la tabla que ya existía en producción (misma lección
+  del hotfix anterior, para un índice en vez de una columna). **Requiere
+  reiniciar el motor.**
+- **`app/services/festivos_colombia.py`:** `dias_habiles_entre()` reescrito
+  para contar con aritmética (semanas completas × 5, más el resto) y restar
+  solo los festivos de los años que el rango toca, en vez de recorrer cada
+  día. El costo pasa de «un paso por día» a «un paso por año» — una factura
+  de hace 3 años cuesta casi lo mismo que una de ayer. Usado también por el
+  plazo de radicar (22 días) y el plazo de envío de Facturación (12 días):
+  ambos quedan más rápidos sin cambiar ni un resultado.
+
+**Verificación de la velocidad:** con 5.000 facturas de prueba sin cruzar
+(fechas de hasta ~3 años atrás, el peor caso real), la consulta pasó de
+139s a **0,2s**.
+
+**9 pruebas nuevas**: 4 comparan el conteo nuevo contra el método viejo
+(día por día) en más de 1.900 combinaciones de fechas a lo largo de 10
+años —incluida la fecha exacta del caso real— para probar que el resultado
+es idéntico, y una blinda contra que alguien vuelva a meter un bucle día a
+día; 5 prueban que el índice se crea solo, es idempotente y no cambia lo
+que se puede consultar. Suites locales en verde (269 pruebas de las áreas
+tocadas + suite completa del repositorio).
+
+## Sesión 23-sep-2026 (noche) — Hotfix: el PDF de oficio de devolución revienta sin la migración de la columna nueva
+
+Incidente real minutos después de mergear el PR de ayer (código del auditor):
+descargar CUALQUIER PDF de oficio de devolución contestaba error 500.
+Confirmado con el registro del servidor (`data\servidor.log`, sin Docker en
+este PC): `sqlalchemy.exc.OperationalError: no such column:
+preaud_oficios_devolucion.generado_por_codigo`.
+
+**Causa:** `Base.metadata.create_all()` (lo que corre siempre al arrancar)
+crea tablas que faltan, pero **nunca agrega columnas nuevas a una tabla que
+ya existía** — `preaud_oficios_devolucion` ya existía desde antes. Este
+repositorio resuelve ese caso con un `ALTER TABLE` manual guardado por
+`_tiene_columna()` en `app/main.py` (ya hay ~20 ejemplos); a la columna
+`generado_por_codigo` del PR de ayer le faltó ese paso.
+
+- **`app/main.py`:** agregada la migración
+  `ALTER TABLE preaud_oficios_devolucion ADD COLUMN generado_por_codigo VARCHAR(80)`,
+  guardada igual que las demás (no revienta si ya existe, no revienta si la
+  tabla no existe). **Requiere reiniciar el motor** para tomar efecto — un
+  simple `git pull` no alcanza, la migración corre al arrancar.
+- **4 pruebas nuevas** que reproducen el error 500 real con SQL crudo (fila
+  insertada como quedaría con el código de antes de este cambio, sin la
+  columna) y confirman que con la migración deja de reventar, que correrla
+  dos veces no falla, y que un despliegue de cero no la necesita.
+
+**Por qué la suite completa (14.416 pruebas) no lo agarró:** el fixture
+`client` de los tests de API reemplaza a propósito el arranque real de
+producción —donde viven estas migraciones— por uno mínimo que solo llama
+`create_all()` (para no cargar con los reintentos y schedulers del arranque
+real en cada prueba). Ninguna prueba existente ejercitaba el camino real de
+agregar una columna a una tabla vieja; la nueva sí, de forma aislada. Sigue
+siendo un hueco de cobertura para el próximo cambio de este tipo — no hay
+arreglo estructural en este PR, solo se dejó anotado en la bitácora.
+
+## Sesión 23-sep-2026 (tarde) — La alerta de los 12 días hábiles de Facturación
+
+Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días
+hábiles desde que se genera la factura** para entregarla a Cartera/
+Pre-auditoría. Precisado con Yesid (`AskUserQuestion`) para no inventar la
+regla: el plazo se detiene **cuando llega el oficio que trae la factura**
+(el mismo `f_recibido` canónico que ya guarda el sistema, no el de la
+fuente de Radicación); y la quería ver tanto en un listado nuevo como en
+el Excel del consolidado.
+
+- **`app/services/plazo_envio_facturacion.py` (nuevo):** `dictamen_envio()`.
+  Dos mediciones distintas, no una sola relabeleada: si la factura **ya
+  llegó** (se conoce `f_recibido`), el reloj ya paró — cuenta los días
+  hábiles ENTRE la factura y esa llegada, congelado para siempre («A TIEMPO
+  (tardó N háb.)» / «TARDÍA (tardó N háb., M de más)»); si **todavía no ha
+  llegado**, cuenta desde la factura hasta HOY, igual que el plazo de
+  radicar («VENCIDA» / «VIGENTE (quedan N háb.)»).
+- **`preauditoria_service.facturas_pendientes_de_facturacion()`:** las
+  facturas de la fuente Radicación que aún no tienen fila en la factura
+  canónica (no han entrado a ningún oficio) — un LEFT JOIN, nunca una
+  consulta por factura. Endpoint nuevo `GET
+  /preauditoria/fuentes/pendientes-facturacion`.
+- **Pantalla (pestaña Fuentes):** tarjeta nueva «⏰ Facturas que Facturación
+  aún no ha enviado (12 días hábiles)», con el total, cuántas vencidas y su
+  valor, y la tabla ordenada de la más atrasada a la más reciente. Se
+  refresca al entrar a la pestaña y al subir un Excel de Radicación.
+- **Excel del consolidado:** dos columnas más (Z, AA) — *Días hábiles que
+  tardó Facturación* y *¿A tiempo el envío de Facturación? (12 háb.)*, roja
+  cuando se pasó. El filtro del encabezado ahora cubre `A4:AA`.
+
+**20 pruebas nuevas**: el plazo en sí (9, incluida que el conteo no sigue
+creciendo tras la llegada), la consulta de pendientes por API (5), las dos
+columnas del Excel (2) y la tarjeta de la pantalla (4, una de ellas corre
+el JavaScript de verdad con Node para comprobar el resaltado en rojo).
+Suites locales en verde.
+
+## Sesión 23-sep-2026 — El PDF que se entrega a Facturación ya no lleva el nombre del auditor
+
+Pedido de Yesid: en el PDF del oficio de devolución (el que se entrega a
+Facturación), el pie decía «Elaborado por: ELIAS CARVAJAL» — debe salir el
+código interno del auditor (`glosashus09`, `glosashus11`, `glosashus02`…), no
+su nombre. En el resto del sistema (listado de oficios, consolidado, quién
+auditó cada factura) el nombre real sigue exactamente igual.
+
+- **`app/services/codigo_auditor.py` (nuevo):** `codigo_de_usuario()` toma el
+  prefijo del correo corporativo (`glosashus15@sinacsc.com` → `glosashus15`),
+  que ya es el identificador único de cada persona — no se inventó nada.
+  `codigo_desde_nombre()` lo reconstruye buscando por nombre para los oficios
+  de antes de este cambio; si el nombre le pertenece a varios usuarios a la
+  vez (el EQUIPO ASEGURADORAS comparte nombre entre 4 correos), devuelve
+  `None` en vez de adivinar — nunca el código de otra persona.
+- **`OficioDevolucionRecord.generado_por_codigo` (columna nueva):** se guarda
+  al crear el oficio, junto al nombre (que no se toca). El PDF usa el código
+  guardado; si es un oficio viejo sin código, lo reconstruye por nombre; si
+  ni eso resuelve, cae al nombre tal cual — nunca una celda vacía.
+- Cambio aislado al endpoint del PDF (`generar_pdf_oficio_devolucion` ya era
+  agnóstico al contenido del parámetro `generado_por`): no se tocó ninguna
+  otra pantalla.
+
+**12 pruebas nuevas**: el código en sí (prefijo del correo, respaldo al
+nombre, nombre compartido → `None`) y el PDF completo por API (código nuevo,
+respaldo por nombre de un oficio viejo, nombre compartido sin adivinar, y que
+el listado de oficios sigue mostrando el nombre real). Suites locales en
+verde.
+
+## Sesión 22-sep-2026 (noche) — El export del consolidado no se muere por la memoria de egresos
+
+Caso real minutos después del deploy: «Exportar Excel» → error 500. Causa:
+el arranque del motor tolera una base bloqueada (reintenta y **arranca
+igual**, main.py) — arrancó sin crear `preaud_egresos_rips` y el export nuevo
+murió con «no such table» por una columna agregada.
+
+- **`egreso_rips_service`:** `_memoria_de()` lee la memoria **por lotes de
+  500** (SQLite viejos limitan el `IN` a ~999 variables) y, si la tabla no
+  existe, **la crea ahí mismo** (`checkfirst=True`) y sigue con memoria
+  vacía; si ni eso se puede, devuelve `None` y todas las celdas salen con
+  `NOTA_SIN_MEMORIA` — sin lecturas ni escrituras que fallarían igual. La
+  lectura viva de cada factura y el `commit` final quedan guardados con
+  try/except: un tropiezo anota su nota y sigue.
+- **`preauditoria_excel._reunir` y `preview_envio`:** cinturón propio — si
+  `egresos_de` revienta por lo que sea, el Excel y la vista previa salen
+  igual, con la nota en la celda y el detalle en el log.
+- **Router del export:** mismo patrón del PDF del 16-09 — el 500 ahora dice
+  el motivo técnico («Motivo técnico: X. Mándele esta pantalla al chat»),
+  que el frontend ya muestra (`motivoDescarga` usa `detail`).
+
+**7 pruebas nuevas** (4 de servicio: tabla ausente ×2, lotes de 1.200
+facturas, el tropiezo por factura; 3 de API: export 200 con tabla ausente y
+autocurada, preview 200, error 500 que habla).
+
+## Sesión 22-sep-2026 (tarde) — El consolidado avisa el plazo de radicar, los meses del egreso y el envío repetido
+
+Pedido de Yesid sobre el Excel del consolidado de Pre-auditoría, con las dos
+reglas confirmadas por él: los **22 días hábiles se cuentan desde la fecha de
+la factura** (CxC.Fecha) y los **meses se cuentan desde el egreso real del
+RIPS** (solo el entero de meses).
+
+- **`app/services/plazo_radicacion.py` (nuevo):** `dictamen_plazo()` con el
+  calendario colombiano de festivos (`festivos_colombia`). Textos:
+  `VENCIDA` / `VIGENTE (quedan N háb.)` / `ya radicada` / `sin fecha de
+  factura`. Los 22 días son **regla operativa del área (22-09-2026)**, no una
+  cita normativa — queda documentado porque este repo ya tuvo una cita legal
+  inventada con ese mismo número.
+- **`app/services/egreso_rips_service.py` (nuevo) + tabla
+  `preaud_egresos_rips`:** memoria de egresos del RIPS. Memoria primero;
+  lo que falte se lee del servidor con presupuesto de 45 s por export (el
+  túnel corta las respuestas largas) y queda «pendiente de leer»; las fallas
+  se recuerdan y se reintentan a los 7 días; sin ruta configurada la celda
+  dice «ruta del servidor sin configurar». La revisión de atención
+  (`preauditoria_atencion_service.revisar`) **también escribe la memoria**:
+  auditar llena el Excel.
+- **`preauditoria_excel.py`:** 4 columnas nuevas **al final** de la hoja
+  FACTURAS (V–Y; las 21 de siempre no se mueven, las fórmulas de las otras
+  hojas siguen apuntando igual): días hábiles desde la factura, ¿vencida para
+  radicar? (rojo si VENCIDA), meses desde el egreso (o la nota de por qué no),
+  y el envío ya venía en otro oficio (ámbar, con el radicado). El mapa
+  envío→oficios se arma con una sola consulta, nunca una por factura.
+- **`preview_envio` + pantalla:** el botón «Ver antes» valida el envío ANTES
+  de ingresarlo — alerta con las facturas que ya pasaron los 22 días hábiles,
+  los meses de las que ya se conocen y (como ya hacía) el otro oficio donde
+  venía el envío.
+
+**29 pruebas nuevas:** `tests/test_services/test_plazo_radicacion.py` (10),
+`tests/test_services/test_egreso_rips_service.py` (9), 2 del guardado desde
+la revisión de atención y 9 de columnas del Excel + validación del preview en
+`tests/test_api/test_preauditoria.py`.
 ## Sesión 22-sep-2026 (noche) — El archivo se arma desde los servicios del DGH
 
 **El cambio de fondo, y el que hizo que cuadraran los servicios y no sólo la

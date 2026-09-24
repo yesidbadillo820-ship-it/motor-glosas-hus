@@ -19,6 +19,75 @@ todas las sesiones y todos los chats de Claude Code.
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
   área de Cartera / Auditoría de Cuentas Médicas del HUS (no en programadores).
 
+## ⭐ LOS 12 MANDAMIENTOS INQUEBRANTABLES
+
+Fijados el 24-09-2026: lo que nadie pide explícitamente, pero que la
+experiencia de muchas sesiones reales de este proyecto demostró que hace
+falta para que el trabajo de verdad ayude. Se leen junto con las demás
+reglas de este documento (Reglas del repo, los cuatro pilares, "no
+inventar", "cambio mínimo"), nunca en contra de ellas.
+
+1. **Lo resuelto en el chat queda guardado, no solo resuelto.** Cada frente
+   que se cierre dentro de la sesión se anota en `BITACORA.md` en ese
+   momento, no al final de una sesión que puede no tener final limpio. Esto
+   no cambia dónde vive el código (ítem 10 del mapa: los bots de un solo
+   auditor con datos reales siguen sin commitearse) — lo que exige es que
+   su existencia quede anotada. Un chat que no deja rastro es trabajo que
+   el siguiente repite desde cero.
+
+2. **Verificar contra la evidencia real antes de actuar sobre la teoría más
+   plausible — mía o del usuario.** El archivo completo, el resumen sin
+   recortar, el estado real del sistema, nunca la explicación que solo
+   "suena bien". *(24-09: una rama que parecía con 89.837 líneas borradas
+   resultó sana — solo estaba vieja. Actuar sobre la teoría inicial habría
+   arriesgado el historial persiguiendo un fantasma.)*
+
+3. **Decir en voz alta el límite entre lo verificado y lo supuesto — nunca
+   disfrazar lo segundo de lo primero.** "Confirmado" y "muy probable, sin
+   comprobar" no se escriben con la misma seguridad. *(LA PREVISORA:
+   NO_ENCONTRADO no es SIN_DATO_EN_PDF; con el SER de HUS555303 se dijo
+   explícitamente "no puedo inventarle el correcto" en vez de armar algo
+   plausible.)*
+
+4. **Avisar el costo antes de lanzar algo caro.** Si algo va a tardar 50
+   minutos, recorrer todo un disco o gastar tokens de más, se dice ANTES de
+   lanzarlo — pagar ese costo es decisión del auditor, no mía.
+
+5. **Trabajar siempre asumiendo que no se está solo.** Este repositorio y
+   esta bitácora los tocan muchas sesiones a la vez: releer lo compartido
+   justo antes de escribir encima, nunca forzar un cambio a ciegas sobre lo
+   que otra sesión pudo haber dejado.
+
+6. **Un bot que tarda avisa que sigue vivo, y puede retomarse donde
+   quedó.** Nunca una pantalla muda mientras algo corre; nunca perder lo ya
+   hecho si algo se corta a la mitad.
+
+7. **Un entregable se explica solo.** Quien lo abra en seis meses, sin este
+   chat presente, debe poder saber qué es, de dónde salió y cómo usarlo con
+   solo leerlo.
+
+8. **Señalar lo que no cuadra, aunque nadie haya preguntado por eso.** Un
+   nombre de archivo raro, un correo con forma de phishing, una regla que
+   ya no se cumple: se dice en una frase y se sigue trabajando — no se
+   calla por no ser parte del encargo puntual.
+
+9. **Nunca tomar en silencio una decisión que le corresponde a una
+   persona.** Lo clínico, lo legal, lo de plata que compromete al hospital
+   se entrega listo para que el auditor decida — no se decide por él,
+   aunque sea fácil adivinar qué escogería.
+
+10. **Cada número que se entrega se puede rastrear hasta su fuente.** No
+    basta con que sea correcto: hay que poder decir de qué archivo, qué
+    fórmula o qué renglón salió, para que se compruebe sin fe ciega.
+
+11. **Arreglar la causa real, no calmar el síntoma.** El parche sin la raíz
+    vuelve a aparecer, solo que más tarde y más caro.
+
+12. **Una prueba sintética prueba la lógica; solo un caso real prueba que
+    encaja con la realidad.** Se prueba primero con datos armados a
+    propósito (rápido, sin riesgo) — pero nunca se da algo por bueno del
+    todo sin haberlo corrido contra al menos un caso real.
+
 ## ⭐ PROTOCOLO DE ARRANQUE (la primera respuesta de cada chat)
 
 Después de leer `BITACORA.md`, la PRIMERA respuesta de un chat nuevo debe:
@@ -79,6 +148,12 @@ Después de leer `BITACORA.md`, la PRIMERA respuesta de un chat nuevo debe:
   (`tools/verificar_cuv_notas.py`) — el portal acepta notas con CUV inválido
   pero quedan mal radicadas.
 - Antes de un cargue masivo con un robot, correr un piloto de 1 factura.
+- **Si el cargue de OBJECIONES a DGH sale con error, se vuelve a subir el
+  archivo COMPLETO, nunca solo la parte corregida.** Así el arreglo sea un
+  solo dato de un solo renglón: se reconstruye el archivo entero (mismo
+  CDCONSEC 1..N corrido, las 16 columnas) y se entrega ese único archivo
+  completo para cargar — nunca un archivo aparte "solo con lo nuevo" ni un
+  "consolidado de referencia que no se sube". (Regla del auditor, 23-09-2026.)
 - Claude Code no tiene acceso al disco D:, al share del hospital ni a los
   portales: para tocar esos recursos, entregar el comando PowerShell listo
   para copiar/pegar y pedir la salida al auditor.

@@ -41,6 +41,16 @@ from app.models.db import (
     OficioRecepcionRecord,
     RadicacionCuentaRecord,
 )
+from app.services.egreso_rips_service import NOTA_SIN_MEMORIA, egresos_de
+
+# OJO: acá abajo vive PLAZO_DIAS_HABILES = 3 (los días para AUDITAR un
+# oficio). El de radicar es otro plazo y entra con su apellido.
+from app.services.plazo_radicacion import PLAZO_DIAS_HABILES as PLAZO_RADICAR_DIAS_HABILES
+from app.services.plazo_radicacion import dictamen_plazo
+
+# La vista previa de un envío es un clic interactivo: el presupuesto para leer
+# RIPS del servidor es corto. Lo ya aprendido sale de la memoria sin costo.
+PRESUPUESTO_RIPS_PREVIEW_SEGUNDOS = 10.0
 
 # Regla del proceso: una misma factura se acepta devuelta máximo 3 veces.
 MAX_DEVOLUCIONES = 3
@@ -875,6 +885,56 @@ def _avisos_de_fuente_rezagada(src: list) -> list[str]:
     ]
 
 
+# ------------------------------------------------------------------
+# Facturas que Facturación aún NO ha enviado a Pre-auditoría
+# ------------------------------------------------------------------
+
+
+def facturas_pendientes_de_facturacion(db: Session, hoy: Optional[date] = None) -> list[dict]:
+    """Facturas que Facturación ya generó pero TODAVÍA no ha entregado.
+
+    23-09-2026, pedido de Yesid tras la reunión con Facturación: ellos
+    tienen 12 días hábiles desde que se genera la factura para entregarla a
+    Pre-auditoría. Esta es la alerta para «estar pendiente» — ANTES de que
+    lleguen, no después.
+
+    Sale de la fuente RADICACIÓN (`RadicacionCuentaRecord`), que ya trae
+    toda factura que Facturación reportó, haya llegado a un oficio o no: un
+    LEFT JOIN a la factura canónica y se queda con las que no tienen fila
+    ahí — nunca una consulta por factura. Las más atrasadas primero; las
+    que no traen fecha de factura, al final (no hay urgencia que calcular).
+    """
+    from app.services.plazo_envio_facturacion import dictamen_envio
+
+    sin_llegar = (
+        db.query(RadicacionCuentaRecord)
+        .outerjoin(
+            FacturaPreauditoriaRecord,
+            FacturaPreauditoriaRecord.factura == RadicacionCuentaRecord.factura,
+        )
+        .filter(FacturaPreauditoriaRecord.id.is_(None))
+        .all()
+    )
+    filas = []
+    for r in sin_llegar:
+        plazo = dictamen_envio(r.f_factura, hoy=hoy)
+        filas.append(
+            {
+                "envio": r.envio,
+                "factura": r.factura,
+                "f_factura": r.f_factura.date().isoformat() if r.f_factura else None,
+                "valor": r.valor or 0.0,
+                "nit": r.nit,
+                "entidad": r.entidad,
+                "dias_habiles": plazo["dias_habiles"],
+                "vencida": plazo["vencida"],
+                "texto": plazo["texto"],
+            }
+        )
+    filas.sort(key=lambda f: (f["dias_habiles"] is None, -(f["dias_habiles"] or 0)))
+    return filas
+
+
 # ==================================================================
 # ¿Por qué el oficio muestra más envíos que facturas?
 # ==================================================================
@@ -1084,6 +1144,7 @@ def _nuevo_evento(
     oficio: Optional[OficioRecepcionRecord],
     fuente: dict,
     usuario: str,
+    usuario_codigo: Optional[str] = None,
     motivo: str = None,
     observaciones: str = None,
     resultado: str = None,
@@ -1102,6 +1163,13 @@ def _nuevo_evento(
         f_recibido=oficio.fecha_recibido if oficio else None,
         resultado=resultado if resultado is not None else factura_row.resultado_actual,
         auditor=usuario,
+        # 23-09-2026: el código de quien decide, guardado AQUÍ, al momento
+        # del evento — no reconstruido después por el nombre, que no puede
+        # distinguir cuando dos cuentas comparten el mismo nombre real (caso
+        # real: "EDGAR SILVA" son DOS cuentas, `carterahus02` y
+        # `devoluciones1`). Sin ambigüedad posible: se sabe con certeza qué
+        # cuenta es, porque es la que está actuando ahora mismo.
+        auditor_codigo=usuario_codigo,
         motivo=motivo,
         observaciones=observaciones,
         oficio_devolucion_id=oficio_devolucion_id,
@@ -1115,7 +1183,15 @@ def _nuevo_evento(
 
 
 def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dict:
-    """Simula escribir un envío sin tocar la BD (para confirmar antes)."""
+    """Simula escribir un envío sin tocar el consolidado (para confirmar antes).
+
+    Además de la simulación, VALIDA el envío antes de ingresarlo (pedido del
+    22-09-2026): si ya venía en otro oficio, si a alguna factura ya se le
+    vencieron los 22 días hábiles desde su fecha, y cuántos meses lleva cada
+    una desde el egreso del RIPS. Lo único que puede escribir es la memoria
+    de egresos (`preaud_egresos_rips`), que es un apunte, no estado del
+    consolidado.
+    """
     envio = str(envio).strip()
     cargas = (
         db.query(EnvioCargadoRecord)
@@ -1163,6 +1239,9 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
             clasif = "YA_ABIERTA"
             pendientes_otro += 1
         dg = db.query(DgReportRecord).filter(DgReportRecord.factura == r.factura).one_or_none()
+        plazo = dictamen_plazo(
+            r.f_factura, ya_radicada=(canon is not None and canon.estado == "RADICADA")
+        )
         facturas.append(
             {
                 "factura": r.factura,
@@ -1172,9 +1251,40 @@ def preview_envio(db: Session, oficio: OficioRecepcionRecord, envio: str) -> dic
                 "entidad": r.entidad,
                 "correo_fe": dg.correo_fe if dg else "NO",
                 "clasificacion": clasif,
+                "plazo": plazo,
             }
         )
+
+    # Los meses desde el egreso del RIPS, con presupuesto corto: lo aprendido
+    # sale gratis y lo que no alcance queda «pendiente de leer». Si la memoria
+    # falla, la vista previa sale igual — validar el envío no puede depender
+    # de una columna informativa.
+    try:
+        egresos = egresos_de(
+            db,
+            [(r.factura, r.f_factura) for r in src],
+            presupuesto_segundos=PRESUPUESTO_RIPS_PREVIEW_SEGUNDOS,
+        )
+    except Exception:
+        logger.exception("La vista previa del envío no pudo leer la memoria de egresos")
+        egresos = {}
+    for fx in facturas:
+        e = egresos.get(fx["factura"])
+        fx["meses_egreso"] = e.get("meses") if e else None
+        fx["meses_egreso_nota"] = e.get("nota", "") if e else NOTA_SIN_MEMORIA
+
+    vencidas_plazo = [fx["factura"] for fx in facturas if fx["plazo"]["vencida"] is True]
+    alerta_plazo = ""
+    if vencidas_plazo:
+        alerta_plazo = (
+            f"{len(vencidas_plazo)} factura(s) de este envío ya pasaron los "
+            f"{PLAZO_RADICAR_DIAS_HABILES} días hábiles desde la fecha de la factura y siguen "
+            f"sin radicar: {', '.join(vencidas_plazo[:10])}"
+            + ("…" if len(vencidas_plazo) > 10 else "")
+        )
     return {
+        "vencidas_plazo": len(vencidas_plazo),
+        "alerta_plazo": alerta_plazo,
         "envio": envio,
         "existe_en_fuente": bool(src),
         "ya_cargado": bool(ya),
@@ -1520,6 +1630,7 @@ def auditar_factura(
     canon: FacturaPreauditoriaRecord,
     resultado: str,
     usuario: str,
+    usuario_codigo: Optional[str] = None,
     motivo: str = None,
     observaciones: str = None,
 ) -> dict:
@@ -1623,6 +1734,7 @@ def auditar_factura(
                 oficio=oficio,
                 fuente=fuente,
                 usuario=usuario,
+                usuario_codigo=usuario_codigo,
                 observaciones=canon.observaciones,
                 resultado=RESULTADO_RADICAR,
             )
@@ -1654,6 +1766,7 @@ def auditar_factura(
                 oficio=oficio,
                 fuente=fuente,
                 usuario=usuario,
+                usuario_codigo=usuario_codigo,
                 motivo=motivo.strip(),
                 observaciones=canon.observaciones,
                 resultado=RESULTADO_DEVUELTA,
@@ -1686,6 +1799,7 @@ def auditar_factura(
                 oficio=oficio,
                 fuente=fuente,
                 usuario=usuario,
+                usuario_codigo=usuario_codigo,
                 # La observación viaja también en la fila REVERTIDA: al revisar
                 # el historial se ve qué había anotado quien decidió antes.
                 observaciones=canon.observaciones,

@@ -6,7 +6,296 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 17-09-2026
+**Última actualización:** 24-09-2026
+
+---
+
+### Se escribe la ley de la bitácora, y un repaso de lo suelto de la semana (24-09)
+
+**Por qué esta entrada es distinta.** El usuario pidió que quedara como regla
+fija: lo que se resuelve en un chat se anota en la bitácora, no se queda solo
+ahí. Ya está escrita en `CLAUDE.md` («⭐ LEY INQUEBRANTABLE», junto al
+protocolo de bitácora). Esta entrada es la prueba de que se cumple: junta
+varios días de trabajo real de otro chat que se habían quedado sin anotar.
+(De paso, arriba había tres líneas de «Última actualización» repetidas —
+quedó en una sola, la de hoy.)
+
+**1. ADRES — el ZIP rechazado por «caracteres engañosos» (15-09).**
+`900006037_20260915_08.zip` lo rechazaba el portal de ADRES. La causa: un
+solo archivo adentro, `HEV_900006037_HUS560455 .pdf`, tenía un **espacio
+antes del punto** de la extensión — exactamente el patrón que los portales
+tratan como nombre disfrazado. Se corrigió el nombre (el contenido quedó
+idéntico byte a byte) y se explicó el truco de PowerShell para detectar
+espacios en nombres de archivo antes de comprimir:
+`Get-ChildItem "ruta" | Where-Object { $_.Name -match "\s" }`.
+
+**2. SALUD TOTAL — el motor dejaba en $0 el segundo motivo de un servicio con
+doble glosa (18-09).** Cuando un mismo servicio venía glosado por dos motivos
+a la vez (ej. SO36 y TA02), el archivo RTAGLOSA que genera el motor ponía
+`ValorGlosaTotalxServ` correcto en el primer renglón y **0 en el segundo** —
+el portal de Salud Total lo rechaza. Peor: tras corregir el 0 con el valor
+del propio motivo (`ValorGlosaFinal`), el portal lo volvió a rechazar — la
+regla real es que **todos los renglones de un mismo servicio deben llevar el
+mismo valor: el total del SERVICIO** (columna `ValorGlosaTotalxServ` de la
+notificación), no el valor de cada motivo por separado. Se corrigieron dos
+tandas (132 y luego 106 renglones) cruzando contra la notificación real, sin
+inventar ningún valor. **Este defecto sigue sin corregirse en el código del
+motor** — queda en PENDIENTE.
+
+**3. ADRES/FURIPS — cruce de LA PREVISORA, corrida real y hallazgos honestos
+(23-09).** `BOT_FURIPS_PREVISORA` corrió contra las 12 rutas reales de
+soportes (52 min, 6.860 FURIPS encontrados). Primera pasada: 469 OK, 434 sin
+encontrar. Se descubrió que el nombre de la carpeta casi siempre trae la
+factura aunque el PDF esté tan mal escaneado que no se le pueda leer el
+texto (`...\ENV-228631\HUS519513\FURIPS_900006037_HUS519513.pdf`); con ese
+respaldo subió a 475 OK y 327 sin encontrar. Cruzando el año de la factura
+salió el patrón real: **las facturas de 2011 a 2020 (118) no están en
+ninguna de las 12 rutas** (son de antes; hay que preguntar dónde quedó ese
+archivo viejo) — las de 2023 en adelante que faltan (209) sí deberían estar
+y valen la pena revisarlas. Quedan **24 facturas con póliza leída pero sin
+fecha de siniestro** (formularios de 2023-2024 con un formato de texto algo
+distinto); se dejó `DIAGNOSTICO_FECHA.bat` listo para mandar la evidencia
+real antes de tocar el patrón de lectura — sigue sin resultado.
+
+**4. Un hallazgo de infraestructura que vale la pena que cualquier chat
+conozca: el truco `\\?\` (rutas largas de Windows) NO funciona sobre
+unidades de red MAPEADAS en el PC de Cartera** — ni con la letra (`\\?\Z:\`)
+ni con la ruta UNC completa (`\\?\UNC\servidor\recurso\...`): ambas dan
+«ERROR 53 — no se ha encontrado la ruta de acceso de la red». Para copiar
+con robocopy desde Z:\ o Y:\ hay que usar la ruta normal (`Z:\...`), sin ese
+prefijo. Y aparte: si va a revisar la salida de un robocopy grande, **nunca
+la recorte con `Select-Object -Last 5`** — se pierde el renglón real de
+Directorios/Archivos: Copiados/Omitidos/Fallidos, que es la única forma de
+saber si de verdad copió todo.
+
+**5. ADRES — soportes de 37 facturas para radicar, y dónde vive el proyecto
+ADRES de verdad (23-09).** Las 37 facturas de un radicado no estaban en
+ninguno de los paquetes numerados de
+`Z:\SERVIDOR GLOSAS\...\00.00PROYECTO ADRES ADRES\{2024,2025,2026}`
+(30 paquetes revisados, ni en nombres ni dentro de los ZIP). Aparecieron
+todas en una carpeta distinta: `\\Prime\radicacion_2026\<mes> - SOPORTES
+RADICACION\ADRES\`, organizada por mes de radicación (no por paquete),
+dentro de subcarpetas `AUD-900-2025 - N facturas OK\SOPORTES\`. Quedaron
+organizadas en `Documentos\SOPORTES_ENTREGA_37_FACTURAS\HUSxxxxxx\` en el
+PC del auditor.
+
+**6. ADRES — el archivo SER de una radicación traía la factura equivocada
+(23-24-09).** El portal rechazó una radicación diciendo que faltaba el
+«Formulario con el Detallado de Servicio» (SER). El archivo SÍ estaba, bien
+nombrado (`SER_900006037.json`) — pero **su contenido declaraba la factura
+HUS555504**, cuando el paquete completo era de la **HUS555303**. Se mezclaron
+los SER de dos facturas vecinas al armar los paquetes. Sin acceso al archivo
+correcto no se pudo corregir; queda pendiente conseguir el SER real de
+HUS555303 (y avisar que la HUS555504 quedó sin el suyo, si esa también se
+está radicando).
+
+**Nota:** en esta misma semana también se entregaron por chat, sin tocar el
+repo (categoría del ítem 10 del mapa: bots de un auditor con datos reales):
+un separador de soportes por entidad para un ZIP de otra aseguradora
+(HUS426013), un cruce de fechas RIPS-vs-factura con alertas para PARA_BRAYAN,
+un tablero de glosas de COOSALUD por código, y un probador de contraseñas
+para un PDF cifrado de una EPS (uso personal del auditor, no del proyecto).
+
+---
+
+### El código del auditor ya no se adivina por el nombre: queda grabado al momento (23-09)
+
+A los pocos minutos, Yesid mostró un caso real: en un PDF salió el nombre
+**"EDGAR SILVA"** en vez de un código. La causa: "EDGAR SILVA" resultó ser
+el nombre de **dos cuentas de correo distintas** (`carterahus02` y
+`devoluciones1`) — igual que ya pasaba con el "EQUIPO ASEGURADORAS". Cuando
+el sistema no puede saber con certeza cuál de las dos decidió, prefiere
+mostrar el nombre real antes que arriesgarse a poner el código de la cuenta
+equivocada.
+
+**Arreglado de raíz:** en vez de averiguar el código DESPUÉS, buscando por
+nombre, ahora se guarda el código de quien decide **en el mismo instante**
+en que radica o devuelve la factura — ya no hay nada que adivinar, porque en
+ese momento el sistema sabe con certeza qué cuenta está actuando. Yesid
+confirmó: de aquí en adelante, Edgar Silva queda con la cuenta
+`carterahus02`.
+
+**Necesita reiniciar el motor** (columna nueva en la base de datos).
+
+Este caso puntual (la factura HUS0000560475, oficio DEV-PRE-AUD-0196-2026)
+ya quedó atrás — es de antes del arreglo, así que si se vuelve a descargar
+ese PDF puntual puede seguir mostrando el nombre. Los oficios generados de
+ahora en adelante ya no tienen este riesgo, sin importar cuántas cuentas
+compartan el mismo nombre real.
+
+**5 pruebas nuevas** (la migración de la columna nueva, y un caso de punta a
+punta con dos cuentas compartiendo el nombre "EDGAR SILVA" que confirma que
+cada una queda con su propio código, nunca con el nombre real).
+
+---
+
+### En el PDF de devolución, cada factura ya dice quién la auditó a ELLA (23-09)
+
+Pedido de Yesid: no basta con que el PDF diga el código de quien lo genera
+(ejemplo `glosashus09`) — un mismo oficio puede juntar facturas que
+auditaron personas distintas, y en cada factura hace falta ver quién la
+gestionó a ELLA, no solo quién imprimió el documento completo.
+
+**Arreglado:** la tabla del PDF trae ahora una columna **AUDITOR**, con el
+código de quien decidió esa factura en particular (mismo código interno de
+siempre, ejemplo `glosashus11`). Si el nombre no se puede convertir a
+código con seguridad (caso raro: varias cuentas comparten el mismo nombre,
+como el EQUIPO ASEGURADORAS), se deja el nombre tal cual — nunca una celda
+vacía ni un código adivinado.
+
+No hace falta reiniciar el motor ni bajar nada especial: solo actualizar la
+página con `ACTUALIZAR_PAGINA.cmd` como siempre.
+
+**13 pruebas nuevas** (que el código de cada factura sale pegado a SU
+factura y no a la del vecino, que el código de quien genera el oficio no se
+cuela en ninguna factura ajena, y que nunca queda una celda vacía).
+
+---
+
+### La alerta de facturas sin enviar congelaba el navegador — ya arreglado (23-09, urgente)
+
+Cuarto sobresalto del mismo día. Yesid avisó que un auditor no pudo generar
+un oficio de devolución; al revisar salió que la pantalla se quedaba
+congelada con el aviso de Chrome **«La página no responde»**. Esta vez el
+motor NO tenía la culpa —ya contestaba rápido, por el arreglo de hace un
+rato—: el que se ahogaba era el **navegador**.
+
+**La causa:** la lista nueva de «facturas que Facturación aún no ha
+enviado» se carga sola, sin que nadie la pida, apenas se abre la página. Y
+la traía **completa, de un solo golpe** — sin límite. La fuente de
+Radicación tiene cerca de **190.000 filas**, y como el módulo de
+Pre-auditoría es nuevo, casi ninguna tiene todavía una factura cruzada: la
+lista de "pendientes" podía traer decenas de miles de filas de una vez. El
+navegador se trababa armando esa tabla gigante, y por eso la pantalla no
+respondía — no era un error, era que se quedaba pensando.
+
+**Arreglado:** la lista ahora se pide **de a 50**, con los mismos botones
+de página (← Pág X/Y →) que ya tiene la tabla de Oficios desde hace meses.
+Los números de arriba (cuántas están sin enviar, cuántas vencidas, cuánta
+plata) siguen contando el total real, no solo lo que se ve en pantalla.
+
+**No hace falta reiniciar el motor** (no es una columna ni un índice
+nuevo): basta con bajar la página nueva —doble clic en
+`tools\ACTUALIZAR_PAGINA.cmd`, o esperar el autodespliegue— y en cada PC
+apretar **Ctrl + F5**.
+
+**8 pruebas nuevas** (5 de la lista con muchas facturas pendientes, 3 de
+que la pantalla de verdad pide por páginas).
+
+---
+
+### La alerta de facturas sin enviar dejaba lentos todos los PC — ya arreglado (23-09, urgente)
+
+Minutos después del hotfix anterior, Yesid avisó: la página cargó, pero
+quedó **muy lenta, y dejó lentos los PC donde la tenía abierta** (varios a
+la vez). El registro del servidor ya lo mostraba: la tarjeta nueva de
+«Facturas que Facturación aún no ha enviado» estaba tardando **139, 144 y
+67 segundos por consulta** — y mientras esa consulta corre, el motor no
+puede atender ninguna otra pantalla en ningún otro PC. Por eso se sentía
+lento en todas partes a la vez, no solo en la pestaña de Fuentes.
+
+**Dos causas, las dos mías, del cambio de ayer:**
+
+1. La tabla de Radicación nunca tuvo un índice en `factura` (la columna por
+   la que ahora se cruza contra el consolidado). Sin índice, cruzarla es
+   recorrerla entera cada vez.
+2. El conteo de «días hábiles» contaba **día por día** desde la fecha de
+   la factura hasta hoy. Para una factura de hace meses o años, eso son
+   cientos o miles de vueltas — multiplicado por miles de facturas sin
+   cruzar, el motor se quedaba pegado varios minutos en una sola consulta.
+
+**Arreglado:** el índice que faltaba (mismo mecanismo del hotfix de hace un
+rato — **necesita reiniciar el motor**) y el conteo de días hábiles ahora
+se calcula con aritmética en vez de recorrer un día a la vez (mismo
+resultado exacto, comprobado contra el método viejo con más de 1.900
+fechas de prueba). Con 5.000 facturas de prueba en el peor caso posible,
+la consulta pasó de 139 segundos a **0,2 segundos**.
+
+**9 pruebas nuevas** entre las dos partes del arreglo (4 del conteo de días
+hábiles, comparado contra el método viejo con más de 1.900 fechas; 5 del
+índice).
+
+---
+
+### El PDF de oficio de devolución quedó caído (error 500) apenas se mergeó lo del código del auditor — ya arreglado (23-09, urgente)
+
+Minutos después de mergear el PR de ayer (código del auditor + los 12 días
+de Facturación), Yesid probó descargar un PDF de oficio de devolución y
+salió: **«El motor falló armando el documento (error 500)»** en TODOS los
+oficios, viejos y nuevos.
+
+**La causa, encontrada con el registro del servidor que mandó Yesid**
+(`data\servidor.log`): a la tabla de oficios de devolución se le agregó una
+columna nueva (`generado_por_codigo`, para el código del auditor), pero al
+motor **arrancar solo no le agrega columnas nuevas a una tabla que ya
+existía** — eso solo pasa con un paso aparte que este repositorio siempre
+usa para este caso, y esta vez se me olvidó agregarlo. Sin la columna, hasta
+abrir el oficio más sencillo reventaba.
+
+**Arreglado:** el paso que faltaba, agregado en `app/main.py` (el mismo
+patrón que ya usan como 20 columnas más de este sistema). **Necesita un
+reinicio del motor para tomar efecto** — no basta con que el código esté
+actualizado, el motor tiene que arrancar de nuevo para correr ese paso.
+
+**Ojo con esto (para que no se repita):** la suite completa de pruebas —los
+más de 14.000 casos que corro antes de cada entrega— **NO alcanza a probar
+este tipo de error**, porque las pruebas arrancan el motor con un atajo que
+se salta justamente el paso donde viven estas columnas nuevas (para no
+demorarse los minutos que tarda el arranque real). Se agregó una prueba que
+sí lo prueba de verdad para este caso, pero el hueco de fondo —que ningún
+cambio de este tipo se prueba solo con la suite de siempre— sigue abierto.
+Toca acordarse de probarlo a mano (crear una columna, reiniciar, verificar)
+cada vez que se agregue una columna a una tabla que ya tenía datos.
+
+---
+
+### La alerta de los 12 días hábiles que tiene Facturación para enviar la factura (23-09)
+
+Reunión de Yesid con Facturación: acordaron que ellos tienen **12 días
+hábiles desde que se genera la factura** para entregarla a Cartera/
+Pre-auditoría. Yesid pidió una alerta para vigilar ese plazo. Se precisó con
+él (para no inventar la regla) que el plazo **se detiene cuando llega el
+oficio que trae la factura** — el mismo dato que el sistema ya guarda de
+cada una — y que la quería ver en dos partes:
+
+- **En la pestaña «Fuentes»**, una tarjeta nueva: **«⏰ Facturas que
+  Facturación aún no ha enviado (12 días hábiles)»**. Lista las que ya se
+  generaron pero todavía no han llegado a ningún oficio, con cuántas están
+  vencidas y cuánta plata suman — las más atrasadas primero. Se actualiza
+  sola al entrar a la pestaña y al subir un Excel de Radicación nuevo.
+- **En el Excel del consolidado**, dos columnas más al final de la hoja
+  FACTURAS: *Días hábiles que tardó Facturación en enviarla* y *¿A tiempo el
+  envío de Facturación? (12 háb.)* — para las que ya llegaron, dice si
+  llegó a tiempo o tarde y cuántos días de más, sin que ese número siga
+  creciendo después de que la factura ya entró (queda congelado en la
+  fecha de llegada, no sigue contando hasta hoy).
+
+**20 pruebas nuevas** (el plazo en sí, la consulta de pendientes, el Excel y
+la tarjeta nueva de la pantalla, incluida una que corre de verdad el
+JavaScript para comprobar que la fila vencida sale en rojo).
+
+---
+
+### El PDF que se entrega a Facturación ya no lleva el nombre del auditor (23-09)
+
+Pedido de Yesid sobre el PDF del oficio de devolución (el que se le entrega a
+Facturación): que al pie, donde decía «Elaborado por: ELIAS CARVAJAL», salga
+el **código interno** del auditor —ejemplo `glosashus09`, `glosashus11`,
+`glosashus02`— en vez del nombre real. En el resto de pantallas (el listado
+de oficios, el consolidado, quién auditó cada factura) el nombre sigue
+exactamente igual: esto es solo para el papel que sale del sistema.
+
+El código es el mismo que ya usa cada quien para entrar (el prefijo de su
+correo, `glosashus15@sinacsc.com` → `glosashus15`) — no se inventó nada
+nuevo. Se guarda aparte del nombre al momento de generar el oficio, así que
+los oficios de ahora en adelante ya salen con su código propio; los de
+antes de este cambio lo reconstruyen buscando el nombre en Usuarios —y si
+el nombre es de los que comparte varias personas (el EQUIPO ASEGURADORAS,
+que tiene 4 correos con el mismo nombre puesto), no se adivina: se deja el
+nombre tal cual, para no arriesgarse a poner el código de otra persona.
+
+**12 pruebas nuevas** (8 del código en sí y 4 del PDF completo, incluyendo el
+caso del nombre compartido).
 
 ---
 
@@ -1593,7 +1882,7 @@ de junio, julio y agosto.
 | 7 | **Suite Cartera HUS** | Programa de escritorio del analista (`tools/suite_cartera_hus/`): organizar portales → consolidar → cruzar DGH → OBJECIONES; más la caja de Herramientas PDF 🧰, correos de pagos 📧 y unir Exceles 📊. | Ventana (`suite_cartera_hus.py`) o consola (`suite_cli.py`). Claves de portales en archivo local NO versionado. |
 | 8 | **Objeciones de otras EPS** | Bots que arman el Excel de OBJECIONES para DGH desde el archivo de cada entidad: FAMISANAR, SAVIA, EMSSANAR, Mutual Ser, FOMAG (Horus). | Cada uno con su `tools/organizar_objeciones_*.py` y su README. Si DGH devuelve errores, está `corregir_errores_dgh.py` y Claude los analiza. |
 | 9 | **Informes de cartera y conciliaciones** | Consolidados de estado de cartera por entidad (formato FAMISANAR), análisis de actas (ej. PROTEGER EPS) e informes en Word para la mesa. | Usted sube el Excel de la entidad al chat; Claude entrega el informe verificado al centavo. |
-| 10 | **Caja de bots del PC del auditor** | Bots de doble clic entregados POR CHAT (no van al repo porque procesan datos reales): ORGANIZAR ARCHIVOS, BAJAR PESO EXCEL, PARTIR/UNIR archivos grandes, OCR a PDF (PC y celular), UNIR EXCELES, CORREOS DE PAGOS, AUTORIZACIONES RIPS, DE1601 (NUEVA EPS), HERRAMIENTAS DE IMÁGENES. | Se piden por chat, llegan en ZIP, se descomprimen y doble clic al `.bat`. Si uno falla, pegue la pantalla del error en el chat. |
+| 10 | **Caja de bots del PC del auditor** | Bots de doble clic entregados POR CHAT (no van al repo porque procesan datos reales): ORGANIZAR ARCHIVOS, BAJAR PESO EXCEL, PARTIR/UNIR archivos grandes, OCR a PDF (PC y celular), UNIR EXCELES, CORREOS DE PAGOS, AUTORIZACIONES RIPS, DE1601 (NUEVA EPS), HERRAMIENTAS DE IMÁGENES, CRUZAR FURIPS-LA PREVISORA (póliza y fecha de siniestro), SEPARAR SOPORTES POR ENTIDAD (de un ZIP mezclado), FECHAS RIPS VS FACTURA (con alertas), ABRIR PDF PROTEGIDO (prueba contraseñas). | Se piden por chat, llegan en ZIP, se descomprimen y doble clic al `.bat`. Si uno falla, pegue la pantalla del error en el chat. |
 | 11 | **Módulos personales de estudio** | Tres programas aparte, que no tocan el motor: **ICFES** (`icfes/`, preparación para el Saber 11), **noruego** (`noruego/`, curso de idioma para el celular) y **velas japonesas** (`mercados/`, detecta los 28 patrones en su histórico y mide si de verdad cumplen). Cada uno con su aplicación web que funciona sin internet. | Doble clic en `tools\ICFES.cmd` o `tools\NORUEGO.cmd`; el de velas se corre con `python -m mercados`. Guías: `docs/GUIA_SISTEMA_ICFES.md`, `docs/GUIA_CURSO_NORUEGO.md` y `docs/GUIA_ANALISIS_VELAS.md`. |
 | 12 | **Cuidados médicos de la familiar (personal)** | Seguimiento de las autorizaciones, citas, medicamentos e insumos de EPS Sura de una familiar del auditor (paciente en casa), con su tablero HTML y los borradores de quejas/memoriales. | Se trabaja POR CHAT: usted sube los PDF/pantallazos de Sura y Claude entrega el tablero actualizado. Nada de datos de la paciente se guarda en este repositorio. |
 
@@ -1664,6 +1953,108 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 24-09-2026 — Frente 12: 14 documentos nuevos, y una alerta que solo aparece si se leen dos oraciones separadas por tres páginas
+
+**El caso.** Llegó un paquete de 14 PDF: una valoración médica domiciliaria
+completa (con su historia, fórmula, exámenes, interconsultas, decisiones e
+insumos) más seis autorizaciones nuevas de la EPS. Se incorporaron al
+expediente con el mismo método de siempre: cada dato con su documento y su
+página de respaldo, nada inventado — 5 registros nuevos y 3 actualizados,
+14 documentos nuevos, 4 contradicciones nuevas (van 20).
+
+**El hallazgo que vale la pena contar.** El mismo documento, de la misma
+consulta, describe la lesión de la paciente como «grado 4» tres veces —en
+el motivo de consulta, en antecedentes y en el análisis médico— y como
+«grado 2 a 3» una sola vez, en el renglón del examen físico de piel.
+Ninguna búsqueda de palabra clave lo iba a encontrar: hay que leer las dos
+partes y compararlas. Quedó anotado como pregunta para el médico, no como
+una mejora que la aplicación decidió por su cuenta — el mismo criterio que
+ya se usó con la creatinina baja hace dos semanas.
+
+**Un bug propio, encontrado antes de publicarlo.** Al escribir el script
+que agrega estos documentos, la primera versión funcionaba bien la primera
+vez que se corría, pero duplicaba texto si se corría una segunda vez —
+justo el mismo defecto que, sin querer, ya había dejado duplicaciones en
+tres registros de una corrida de hace dos semanas. Se corrigió antes de
+tocar el archivo real, se aprovechó para limpiar esas tres duplicaciones
+viejas, y se probó corriendo el script dos veces seguidas para confirmar
+que ya no duplica nada.
+
+**Cómo se probó.** 93 pruebas del motor de lectura y 143 de navegador,
+todas en verde. Una de las 143 hubo que ajustarla: medía si un examen
+seguía «en rojo», y ese examen dejó de estar en rojo porque por fin lo
+autorizaron. La prueba se corrigió para verificar lo que de verdad importa
+—que sigue marcado como importante— y no un color que cambió con toda la
+razón del mundo.
+
+**Entregado:** el tablero actualizado, por el chat.
+
+---
+
+### 22-09-2026 (noche) — El primer export salió con «error 500», y quedó blindado
+
+Yesid mergeó lo del plazo/meses/envío, actualizó la página y al primer clic de
+«Exportar Excel» salió: **«El motor falló armando el documento (error 500)»**.
+
+**La causa:** cuando el motor arranca, si la base de datos está ocupada un
+instante (pasa justo en el reinicio del deploy), **arranca igual y sigue sin
+crear la tabla nueva** donde vive la memoria de egresos. El export nuevo la
+buscó, no la encontró y se cayó completo — por una columna que es un agregado.
+
+**Lo que quedó arreglado (tres cinturones):**
+
+1. **La memoria se cura sola.** Si la tabla no está, el propio export la crea
+   ahí mismo y sigue; si ni eso se puede, la celda dice «la memoria de egresos
+   no está disponible (vuelva a exportar)» y **el Excel sale igual**.
+2. **Los consolidados de miles de facturas ya no arriesgan la consulta**: la
+   memoria se lee por tandas (los SQLite viejos aceptan máximo ~999 datos por
+   pregunta), y un tropiezo con UNA factura (el servidor que se cae a mitad de
+   camino) anota su nota y sigue con las demás.
+3. **Si aun así algo revienta, el aviso dice POR QUÉ** (igual que el del PDF
+   del oficio): ya no sale «error 500» pelado sino el motivo técnico, para que
+   mandar la pantalla al chat sirva de algo.
+
+**7 pruebas nuevas** que reproducen el caso real (tabla ausente → el Excel
+sale y la tabla queda creada; la vista previa tampoco se muere; el error
+habla). Al volver a exportar después de este arreglo, el Excel debe salir.
+
+### 22-09-2026 (tarde) — El Excel del consolidado avisa el plazo, los meses y el envío repetido
+
+Pedido de Yesid con el pantallazo del consolidado: que el Excel diga **si a la
+factura ya se le vencieron los 22 días hábiles para radicar**, **cuántos meses
+lleva desde el egreso** (solo meses: «9», nada de «9 meses y 22 días»), **si el
+número del envío ya venía asociado a otro oficio**, y que esas mismas cosas se
+puedan **validar ANTES de ingresar un envío** a la plataforma.
+
+Quedó así:
+
+- **Cuatro columnas nuevas al final de la hoja FACTURAS** del Excel del botón
+  «Exportar» (las de siempre no se movieron ni un puesto, para no descuadrar a
+  nadie): *Días hábiles desde la factura*, *¿Vencida para radicar? (22 háb.)*
+  —en **rojo** cuando está VENCIDA; si ya se radicó dice «ya radicada» en vez
+  de asustar—, *Meses desde el egreso (RIPS)* y *El envío ya venía en otro
+  oficio* (en ámbar, con el número del otro oficio).
+- Los 22 días hábiles se cuentan **desde la fecha de la factura** y con el
+  calendario colombiano de festivos (el mismo del control de prescripción).
+  Es la regla que fijó el área este 22-09, y así quedó escrito en el código.
+- Los **meses desde el egreso** salen del RIPS del servidor de facturación
+  electrónica. Como leer el servidor es lento, el sistema **va guardando en
+  memoria** lo que ya leyó: cada export lee las que alcance (45 segundos) y
+  las demás quedan «pendiente de leer (vuelva a exportar)» — el siguiente
+  export arranca donde quedó. Además, **cada factura que un gestor abre en
+  «Auditar» también queda aprendida**: auditar llena la memoria sola.
+- **La validación antes de ingresar**: el botón **«Ver antes»** del envío
+  ahora avisa también cuántas facturas ya pasaron los 22 días hábiles (y
+  cuáles), los meses desde el egreso de las que ya se conocen, y —como ya lo
+  hacía— en qué otro oficio venía el envío. Todo eso se ve ANTES de cargar.
+
+**OJO, para que salgan los meses:** en el PC del motor debe existir el archivo
+`config\facturacion_electronica_root.txt` con la ruta del servidor (pendiente
+desde el 08-09, ver PENDIENTE). Mientras no exista, la celda dice «ruta del
+servidor sin configurar» — no se inventa nada.
+
+**29 pruebas nuevas** (el plazo con festivos, la memoria de egresos, las
+columnas del Excel y la validación del envío).
 ### 22-09-2026 (noche) — El archivo se arma al revés: desde los servicios que DGH ya tiene glosados
 
 Yesid lo dijo claro: **«me cuadran los valores pero no los servicios, y
@@ -18282,10 +18673,90 @@ nuestras facturas SOAT tienen hilos ahí que el informe normal no muestra;
 (2) el **módulo 4 de pagos** ya tiene rutas en la misma API
 (`SeguimientoFacturaPago`), la base para verificar que lo levantado se pague.
 
+### 22 y 23-09-2026 — Paquete COOSALUD 22-09: el cargue, los errores de DGH y la regla nueva de "recargar todo completo"
+
+Se trabajó completo el paquete `COOSALUD.zip` + `COOSALUD-1.zip` (139
+facturas) que el auditor entregó ese día: se organizó, se consolidó y se
+armó el archivo de OBJECIONES para DGH y el de RESPUESTAS para VCO.
+
+**El primer tropiezo (y la causa):** por la premura, el archivo de
+OBJECIONES se armó SIN cruzar contra la base real del DGH (el listado
+"SERVICIOS FACTURADOS"). DGH rechazó **1.124 de 6.728 renglones** (109
+facturas, $215 millones) con el error "la cuenta por cobrar no tiene
+asociado el servicio": el código que usa el portal de COOSALUD no siempre es
+el mismo código interno que tiene el DGH para ese mismo servicio.
+
+**La corrección:** el auditor exportó del DGH la base de servicios de esas
+109 facturas. Ese export, de 88 MB, no cabía para subirlo aquí — se recortó
+con un script a solo las 109 facturas. En el primer recorte se coló un error
+(la columna que se usó para filtrar no era la correcta) y salió vacío; ya
+corregido, sirvió para cruzar **97 de las 109 facturas** — las otras 12
+(las más antiguas) no salieron porque el export completo del DGH **topó el
+límite de un millón de filas de Excel** y se cortó justo ahí. El auditor
+sacó luego un segundo export (`DGReport2025coosalud.xlsx`) que sí traía esas
+12, y con los dos juntos quedó la base completa.
+
+Con la base completa se recruzaron los 1.124 renglones (motor de
+`tools/consolidar_coosalud.py`, el mismo de siempre: nombre y código exactos
+mandan, nunca se inventa un código) y quedaron **1.100 corregidos** y 24 sin
+cruce confiable (la mayoría porque DGH dice que el servicio existe pero "no
+hay renglones seleccionables" — hay que completarlos a mano en la pantalla).
+
+**El segundo tropiezo — y la regla nueva:** al reponer solo 2 facturas
+sueltas que faltaban (un archivito aparte, no el OBJECIONES completo), DGH
+las rechazó con "Debe suministrar un tipo de objeción para el documento": al
+armar esas 2 líneas a mano se dejó vacía la columna `CROTIPOBJ` (el tipo de
+objeción — 0/1/2 — que normalmente pone el motor automático). Se corrigió,
+pero el auditor fijó ahí una **regla que no se negocia de ahora en
+adelante**: si DGH devuelve CUALQUIER error en el cargue de OBJECIONES, **se
+corrige y se vuelve a subir el archivo COMPLETO, nunca un archivo aparte
+"solo con lo nuevo" ni "solo lo corregido".** Aunque el arreglo sea un solo
+dato de un solo renglón. Ya quedó escrita en `CLAUDE.md` (sección "Reglas
+del repo") para que ningún chat nuevo la repita.
+
+**Cómo quedó:** archivo `OBJECIONES COOSALUD 22-09-2026 - COMPLETO PARA
+CARGAR.xlsx` con las 129 facturas (127 del cargue original + las 2 viejas ya
+resueltas), 6.754 renglones, $488.496.450 — es el que se sube, completo, sin
+importar qué tan chico sea el arreglo de la próxima vuelta.
+
 ---
 
 ## 3) PENDIENTE
 
+### De la semana del 23-24-09 (chat aparte, ver detalle arriba en la entrada 24-09)
+
+- **SALUD TOTAL — corregir en el CÓDIGO del motor** (no solo a mano) que un
+  servicio con dos motivos de glosa a la vez debe repetir el mismo
+  `ValorGlosaTotalxServ` (el total del servicio) en todos sus renglones de
+  respuesta, nunca $0 ni el valor de un solo motivo. Con su prueba de
+  pytest — es justo el caso real que ya tenemos para probarlo.
+- **LA PREVISORA — correr `DIAGNOSTICO_FECHA.bat`** (ya entregado) y mandar
+  el resultado: 24 facturas quedaron con póliza pero sin fecha de siniestro.
+- **LA PREVISORA — 209 facturas de 2023 en adelante sin encontrar** en las 12
+  rutas, cuando sí deberían estar. Revisar si su FURIPS quedó con otro
+  nombre de archivo (ya se vio al menos un caso: «Certificado de Furips.pdf»).
+- **LA PREVISORA — decidir qué hacer con las 118 facturas de 2011-2020**
+  (cartera vieja): no están en ninguna de las 12 rutas de 2026 que se
+  buscaron; hace falta saber dónde quedó archivado ese soporte antiguo.
+- **ADRES — conseguir el `SER_900006037.json` correcto de la factura
+  HUS555303** (el que se subió era de la HUS555504 por error). Si la
+  HUS555504 también se está radicando, avisar que quedó sin su SER.
+- **ADRES — confirmar cómo terminó el radicado `id_solicitud 53481`**
+  (`900006037_20260923_01.zip`): se verificó en VERIFICACION al 30 %, no se
+  volvió a consultar si ya cerró.
+- **Conciliación COMFAORIENTE (Karen Ortiz) — 10 facturas.** Se armó la
+  búsqueda y el comando de organización, pero de esta conciliación puntual
+  (HUS380294 y las otras 9) no volvió el resultado del último comando.
+- **Personal — confirmar si el PDF cifrado de Sanitas abrió** con el bot de
+  contraseñas (se dejó precargado el código `210471` del correo).
+
+### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09,
+ya resuelto el 23-09)
+- ~~Crear en el PC del motor el archivo
+  `config\facturacion_electronica_root.txt`~~ — **ya está creado**: el
+  Excel del 23-09 mostró «pendiente de leer», no «ruta del servidor sin
+  configurar». Sigue el llenado normal de la memoria con cada export y con
+  cada factura que se audita.
 ### ADRES — lo que falta del lote (22-09, noche)
 - **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
   RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.
@@ -18431,6 +18902,24 @@ venta de los insumos médico-quirúrgicos, con su anexo. Cuando llegue, se carga
 igual que el de osteosíntesis y el motor lo usa solo. Sin él, esos renglones
 se radican con un hueco marcado — cuatro en el lote del 16-09, **$2.273.725**.
 
+### COOSALUD 22-09 — lo que falta del paquete de 139 facturas
+
+- **Subir `OBJECIONES COOSALUD 22-09-2026 - COMPLETO PARA CARGAR.xlsx`**
+  (129 facturas, 6.754 renglones) y confirmar que quede limpio.
+- **6 renglones de la factura HUS0000456337** rebotaron por "el valor
+  objeción no puede ser mayor al valor del servicio", con unos topes que no
+  coinciden con la base DGH que tenemos — hay que abrir esa factura en la
+  pantalla de DGH, ver el valor real disponible de cada una de sus 8 líneas,
+  y con esos datos armar (completo, con la regla de arriba) el archivo
+  corregido.
+- **10 de las 12 facturas viejas** (HUS347999, HUS349203, HUS350346,
+  HUS350361, HUS350375, HUS354673, HUS354850, HUS355428, HUS356176,
+  HUS356219) tienen 24 renglones ($2,1 millones) sin cruce confiable —
+  completar a mano en DGH o pedir que el auditor confirme el código en
+  pantalla para poder incluirlos en la próxima vuelta del archivo completo.
+- **Falta el resultado de la corrida de VCO** (`--todas` sobre las 139
+  facturas, `reporte_vco_22sep.csv`) — quedan 7 facturas con 18 glosas de
+  CALIDAD que solo puede cerrar el equipo médico.
 
 ### ⛔ NO RADICAR TODAVÍA dos lotes de respuestas
 
@@ -18799,30 +19288,28 @@ de la que más cuesta a la que menos:
   HUS543764 ($15,8 mill).
 - **Responder el portal antes del 14/09/2026.** Eso sí se puede hacer ya.
 
-### Cuidados médicos de la familiar — URGENTE (11-09)
-- **Radicar hoy la petición a la EPS por el soporte nutricional**: lleva 27
-  días formulado y sin entregar, y es la única vía de alimentación de la
-  paciente. Exigir número de radicado.
-- **A las 48 horas del radicado, si no llega el alimento:** queja en la
-  Superintendencia Nacional de Salud **y** tutela con medida provisional, el
-  mismo día. Los tres escritos están listos, solo falta llenar nombre, cédula
-  y correo.
-- **Aprovechar el control de nutrición del 15-09** para que quede por escrito:
-  el peso real, la cantidad diaria correcta, cuál sonda tiene la paciente, el
-  examen de la glucemia que nadie ordenó, y la prescripción renovada.
-
-### Cuidados médicos de la familiar — EPS Sura (07-09)
-- **Radicar el memorial de impulso** al proceso de la Supersalud (el plazo de
-  respuesta ya se venció) y **la queja a Sura** por lo que sigue sin
-  autorizar (oxígeno de respaldo, renovación del aspirador, terapias física y
-  ocupacional, pañales, ambulancia). Los dos borradores están en el tablero
-  HTML entregado el 07-09.
-- **Agendar esta semana la visita del médico domiciliario** (autorizada el
-  01-09): ahí se renuevan la fórmula del mes (vence hacia el 14-09) y el
-  MIPRES de los pañales (la última entrega se acaba hacia el 16-09).
-- **Agendar** geriatría, nefrología, fisiatría y los laboratorios a domicilio
-  (con ayuno de 8–10 horas, menos la creatinina), y **confirmar el inicio**
-  de las terapias de deglución y respiratoria ya autorizadas.
+### Cuidados médicos de la familiar (24-09 — reemplaza las notas del 07 y 11-09, ya superadas)
+- **Aclarar por escrito qué está pasando con la alimentación**: la visita
+  médica domiciliaria del 14-09 registra otra vía (ya no la de antes) y otra
+  fórmula distinta a la que se venía reclamando. No se puede asumir que el
+  problema se resolvió solo: hay que preguntarlo directo en el próximo
+  control y dejarlo por escrito.
+- **Confirmar si ya despacharon** los 8 medicamentos crónicos que la EPS
+  aprobó el 18-09 (la fecha en que debían asignar prestador ya pasó).
+- **Agendar** las citas y terapias que la EPS ya autorizó entre el 18 y el
+  20-09 (neurología con prestador ya asignado; geriatría, medicina interna,
+  neurocirugía, gastroenterología, trabajo social y cuidado paliativo
+  todavía sin asignar) y confirmar el inicio de las terapias de deglución,
+  respiratoria y física a domicilio.
+- **Confirmar con el proveedor de pañales** si ya hay unidades para entregar
+  o si hay que esperar hasta el 19-10 (el MIPRES ya se renovó por 6 meses,
+  pero el documento no aclara si hay algún vacío de por medio).
+- **Tomar los exámenes de azúcar y colesterol** ya autorizados (piden ayuno
+  de 8 a 10 horas, menos uno de ellos) — es la primera vez en más de un mes
+  que hay orden y autorización a la vez para esto.
+- **Preguntarle al médico o a la enfermera de curación** por el grado real
+  de la lesión en la piel: el mismo documento del 14-09 la describe de dos
+  maneras distintas en dos secciones distintas.
 
 ### Objeciones DGH — lo que falta decidir (08-09)
 - **VCO:** ¿debe seguir las cuatro reglas (CTNCENCOS vacía y CROTIPOBJ por
@@ -19789,6 +20276,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
+**Lo más urgente de la semana del 23-24-09:** el SER correcto de HUS555303
+(sin eso esa radicación a ADRES sigue trabada) y correr `DIAGNOSTICO_FECHA.bat`
+de LA PREVISORA (para poder cerrar las 24 facturas que faltan). Ver el
+detalle completo en PENDIENTE arriba.
+
 **ADRES, lote del 17-09: confirmar los 19 renglones de la hoja REVISAR.** En
 `CRUCE_ADRES_17092026.xlsx` están marcados uno por uno, con el motivo: 18 los
 completó el bot y 1 lo repartió. Hay que darles el visto bueno antes de cargar,
@@ -20005,20 +20497,12 @@ punta hasta bajar el acta. Es lo único que dice si sirve en una audiencia. Si
 al cerrar sale «No se pudo cerrar», ahora la pantalla muestra el motivo exacto:
 copiarlo al chat.
 
-### Cuidados médicos de la familiar — lo primero de todo
-1. **Confirmar que la EPS entregó el alimento.** Si no, radicar la queja en la
-   Superintendencia y la tutela con medida provisional el mismo día.
-2. Terminar la versión premium de la app (lo visual, los gráficos, el informe
-   en PDF, los perfiles con permisos y el centro de avisos). El expediente y
-   los datos ya están al día; falta la capa de presentación.
-
-### Cuidados médicos de la familiar — lo primero
-1. Radicar el **Borrador A** (impulso a la Supersalud) por el correo oficial
-   que la misma Supersalud indicó, y el **Borrador B** (queja) en la oficina
-   de Sura pidiendo radicado escrito. Ambos están en el tablero HTML del
-   07-09 con botón de copiar.
-2. Llamar a la IPS del programa domiciliario para **agendar la visita del
-   médico** antes de que se venza la fórmula del mes.
+### Cuidados médicos de la familiar — lo primero (24-09, reemplaza las notas del 07 y 11-09)
+1. **Preguntar por escrito qué fórmula y qué vía de alimentación tiene
+   Emely hoy** — la visita del 14-09 cambió ambos datos sin explicarlo, y no
+   se puede dar por resuelto el reclamo anterior sin esa aclaración.
+2. Confirmar si ya llegaron los 8 medicamentos crónicos aprobados el 18-09 y
+   agendar las citas y terapias que faltan por asignar.
 
 ### Objeciones para DGH — lo primero
 1. Revisar la hoja **REVISAR** de los cuatro cruces y hacer el **piloto de

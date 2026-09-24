@@ -638,6 +638,30 @@ async def lifespan(app: FastAPI):
                 pass
             logger.warning(f"MIGRACIÓN índice {_ix_nombre}: {e}")
 
+    # Pre-auditoría (23-09-2026, caso real): la alerta de facturas sin
+    # enviar cruza `preaud_fuente_radicacion` contra `preaud_facturas` por
+    # `factura`. `preaud_fuente_radicacion.factura` nunca tuvo índice —
+    # cruzarla sin uno es recorrer la tabla entera cada vez, y con miles de
+    # filas eso dejó el motor entero sin atender a nadie más por minutos
+    # (registro real: ese único cruce tardó hasta 144 segundos). El índice
+    # es nuevo en el modelo; `create_all()` no lo agrega a una tabla que ya
+    # existía, así que se crea acá, igual que los demás de este bloque.
+    try:
+        if _tiene_tabla("preaud_fuente_radicacion"):
+            db.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS ix_preaud_fuente_radicacion_factura "
+                    "ON preaud_fuente_radicacion (factura)"
+                )
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN índice preaud_fuente_radicacion.factura: {e}")
+
     # Pre-auditoría v2: la tabla `preaud_facturas` cambió de forma
     # oficio-céntrica (Modelo A, con `oficio_id`) a factura canónica (Modelo B,
     # con `num_subsanacion`). create_all() NO altera una tabla existente, así
@@ -686,6 +710,58 @@ async def lifespan(app: FastAPI):
         except Exception:
             pass
         logger.warning(f"MIGRACIÓN pre-auditoría observaciones: {e}")
+
+    # Pre-auditoría (23-09-2026): el PDF del oficio de devolución que se
+    # entrega a Facturación ya no lleva el nombre real del auditor, solo su
+    # código interno — guardado en esta columna nueva. `Base.metadata.
+    # create_all()` NO agrega columnas a una tabla que ya existe (caso real:
+    # el primer PDF tras el deploy contestó error 500, "no such column:
+    # preaud_oficios_devolucion.generado_por_codigo" — sin este ALTER TABLE,
+    # ningún PDF de oficio de devolución se podía descargar).
+    try:
+        if _tiene_tabla("preaud_oficios_devolucion") and not _tiene_columna(
+            "preaud_oficios_devolucion", "generado_por_codigo"
+        ):
+            logger.warning(
+                "MIGRACIÓN pre-auditoría: agregando generado_por_codigo a oficios de devolución"
+            )
+            db.execute(
+                text(
+                    "ALTER TABLE preaud_oficios_devolucion ADD COLUMN generado_por_codigo VARCHAR(80)"
+                )
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría generado_por_codigo: {e}")
+
+    # Pre-auditoría (23-09-2026, caso real Edgar Silva): el código del auditor
+    # que decidió CADA factura se guarda ahora en el propio evento, al
+    # momento de crearlo — no reconstruido después por el nombre, que no
+    # puede distinguir cuando dos cuentas comparten el mismo nombre real
+    # (`carterahus02` y `devoluciones1` compartían ese nombre). Mismo
+    # ALTER TABLE manual de siempre: `create_all()` no le agrega columnas a
+    # una tabla que ya existía.
+    try:
+        if _tiene_tabla("preaud_factura_eventos") and not _tiene_columna(
+            "preaud_factura_eventos", "auditor_codigo"
+        ):
+            logger.warning(
+                "MIGRACIÓN pre-auditoría: agregando auditor_codigo a los eventos de factura"
+            )
+            db.execute(
+                text("ALTER TABLE preaud_factura_eventos ADD COLUMN auditor_codigo VARCHAR(80)")
+            )
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN pre-auditoría auditor_codigo: {e}")
 
     # Pre-auditoría: el mismo envío puede volver en un oficio posterior —
     # facturación reenvía las subsanaciones con el MISMO número de envío

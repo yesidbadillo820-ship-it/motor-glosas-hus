@@ -148,6 +148,20 @@
     <p class="leyenda" id="src-ultimo"></p>
   </div>
 
+  <div class="card">
+    <h2>⏰ Facturas que Facturación aún no ha enviado (12 días hábiles)</h2>
+    <p class="sub">Acuerdo con Facturación (23-09-2026): tienen <b>12 días hábiles desde que se genera
+      la factura</b> para entregarla a Pre-auditoría. Esta lista trae las que YA se generaron pero
+      todavía no llegaron a ningún oficio — para reclamarlas antes de que se demoren más. Las más
+      atrasadas van primero.</p>
+    <div class="kpis" id="pf-resumen"></div>
+    <div class="tbl-scroll"><table>
+      <thead><tr><th>Factura</th><th>Envío</th><th>Entidad</th><th class="num">Valor</th>
+        <th>Fecha factura</th><th class="num">Días hábiles</th><th>Estado</th></tr></thead>
+      <tbody id="tb-pendientes-fact"></tbody></table></div>
+    <div class="pager" id="pg-pendientes-fact"></div>
+  </div>
+
   <div class="card" id="zona-admin" style="display:none;border:1px solid var(--rojo)">
     <h2>🧹 Zona de administración</h2>
     <p class="sub">Borra <b>todos</b> los datos del módulo (oficios, facturas, historial, envíos y
@@ -456,7 +470,7 @@ function verTab(btn){
   btn.classList.add('on');
   document.getElementById('v-'+btn.dataset.v).classList.add('on');
   var v=btn.dataset.v;
-  if(v==='fuentes') cargarResumenFuentes();
+  if(v==='fuentes'){ cargarResumenFuentes(); cargarPendientesFacturacion(); }
   if(v==='oficios') cargarOficios();
   if(v==='consolidado') cargarConsolidado();
   if(v==='devoluciones') cargarDevoluciones();
@@ -474,6 +488,7 @@ async function subirFuente(tipo, inputId){
     var h='<div class="aviso aviso-ok">Leídas '+d.filas_leidas+' · <b>'+d.nuevas+'</b> nuevas · '+d.actualizadas+' actualizadas · '+d.sin_cambio+' sin cambio</div>';
     (d.advertencias||[]).slice(0,5).forEach(function(a){ h+='<div class="aviso aviso-warn">'+esc(a)+'</div>'; });
     msg.innerHTML=h; cargarResumenFuentes();
+    if(tipo==='radicacion') cargarPendientesFacturacion();
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
 async function cargarResumenFuentes(){
@@ -492,6 +507,40 @@ async function cargarResumenFuentes(){
       ult('Último archivo de Radicación', d.radicacion_ultimo_archivo, d.radicacion_ultimo_cargue)+
       ult('Último archivo de Facturación Electrónica', d.dgreport_ultimo_archivo, d.dgreport_ultimo_cargue);
   }catch(e){}
+}
+// 23-09-2026: alerta de los 12 días hábiles que tiene Facturación para
+// entregar la factura a Pre-auditoría. Sale de la fuente Radicación: son las
+// que ya se generaron pero todavía no llegaron a ningún oficio.
+async function cargarPendientesFacturacion(page){
+  page=page||1;
+  cargandoTabla('tb-pendientes-fact', 7);
+  try{
+    // 23-09-2026: la fuente Radicación tiene ~190.000 filas y esta lista
+    // corre sola al entrar a la página — sin paginar, el navegador se
+    // congelaba armando de un golpe una tabla de decenas de miles de filas
+    // ("La página no responde"). Se pide de a 50, igual que la tabla de
+    // Oficios; total/vencidas/valor_vencido siguen siendo del conteo
+    // completo, no solo de la página que se ve.
+    var d=await api('/preauditoria/fuentes/pendientes-facturacion?page='+page+'&per_page=50');
+    document.getElementById('pf-resumen').innerHTML=
+      '<div class="kpi"><div class="v">'+d.total+'</div><div class="l">Sin enviar</div></div>'+
+      '<div class="kpi k-rojo"><div class="v">'+d.vencidas+'</div><div class="l">Ya pasaron los 12 días hábiles</div></div>'+
+      '<div class="kpi k-rojo"><div class="v">'+cop(d.valor_vencido)+'</div><div class="l">Valor de las vencidas</div></div>';
+    var tb=document.getElementById('tb-pendientes-fact');
+    if(!d.items.length){
+      tb.innerHTML='<tr><td colspan="7" style="text-align:center;color:var(--gris)">'+
+        'No hay facturas pendientes de Facturación 🎉</td></tr>';
+    }else{
+      tb.innerHTML=d.items.map(function(f){
+        return '<tr'+(f.vencida?' style="background:#fde8e6"':'')+'>'+
+          '<td>'+esc(f.factura)+'</td><td>'+esc(f.envio)+'</td><td>'+esc(f.entidad||'—')+'</td>'+
+          '<td class="num">'+cop(f.valor)+'</td><td>'+fDia(f.f_factura)+'</td>'+
+          '<td class="num">'+(f.dias_habiles==null?'—':f.dias_habiles)+'</td>'+
+          '<td>'+esc(f.texto)+'</td></tr>';
+      }).join('');
+    }
+    pager(document.getElementById('pg-pendientes-fact'),d,'cargarPendientesFacturacion');
+  }catch(e){ errorTabla('tb-pendientes-fact', 7, e); }
 }
 
 // ---------- limpiar todo (solo administradores) ----------
@@ -706,6 +755,20 @@ async function previewEnvio(id){
     // facturación ya las haya sacado del envío (el DGH mostraría una menos).
     (p.avisos_fuente||[]).forEach(function(a){ h+='<div class="aviso aviso-warn">🕵️ '+esc(a)+'</div>'; });
     (p.alertas_limite_devoluciones||[]).forEach(function(a){ h+='<div class="aviso aviso-err">⚠️ '+esc(a)+'</div>'; });
+    // Validación ANTES de ingresar (22-09-2026): plazo de 22 días hábiles
+    // desde la fecha de la factura y meses desde el egreso del RIPS.
+    if(p.alerta_plazo){ h+='<div class="aviso aviso-err">⏰ '+esc(p.alerta_plazo)+'</div>'; }
+    var fsPrev=p.facturas||[];
+    var leidas=fsPrev.filter(function(f){ return f.meses_egreso!=null; });
+    if(leidas.length){
+      leidas.sort(function(a,b){ return b.meses_egreso-a.meses_egreso; });
+      var masViejas=leidas.slice(0,5).map(function(f){ return f.factura+': '+f.meses_egreso; }).join(', ');
+      h+='<div class="aviso aviso-info">🗓️ Meses desde el egreso (RIPS) — leídas '+leidas.length+' de '+fsPrev.length+' factura(s). Las de más meses: '+esc(masViejas)+'.</div>';
+    }
+    var sinLeer=fsPrev.filter(function(f){ return f.meses_egreso==null && f.meses_egreso_nota; });
+    if(sinLeer.length){
+      h+='<div class="aviso aviso-warn">🗓️ Sin egreso leído en '+sinLeer.length+' factura(s) ('+esc(sinLeer[0].meses_egreso_nota)+'): los meses van saliendo en el Excel del consolidado a medida que se leen.</div>';
+    }
     msg.innerHTML=h;
   }catch(e){ msg.innerHTML='<div class="aviso aviso-err">'+esc(e.message)+'</div>'; }
 }
@@ -1200,6 +1263,7 @@ async function cargarStats(){
   var f=document.getElementById('of-fecha'); var d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
   f.value=d.toISOString().slice(0,16);
   cargarResumenFuentes();
+  cargarPendientesFacturacion();
 })();
 </script>
 </body>
