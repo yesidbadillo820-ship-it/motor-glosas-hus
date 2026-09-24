@@ -23,6 +23,13 @@ toca. Opción nueva `--errores-al-grabar ERRORES SUBIDO` (repetible).
 regla «el código de la glosa aceptado por DGH gana sobre el manual» y se quitó
 antes del commit: rearmando las 37 facturas, cambiaba dos que ya habían entrado.
 
+- **El manual perdía los códigos con cero adelante.** Excel guardó 6.080
+  códigos del MANUAL_SOAT_UVB como número: el bloqueo simpático `053114` está
+  como `53114`, así que el bot no lo encontraba y lo tomaba del homologador.
+  `leer_manual_soat()` ahora registra también el código con el cero (el CUPS
+  tiene seis cifras) y quita el `.0` de las celdas numéricas. El manual pasa a
+  cubrir 435 códigos que antes tapaba el homologador; en este lote no cambia
+  nada (los dos dicen `1503`).
 - `leer_veredicto_dgh()` ahora dice con qué opción va el archivo de
   `VALIDACIONIMPORTACION` si se lo pasan por `--errores`.
 
@@ -30,7 +37,7 @@ antes del commit: rearmando las 37 facturas, cambiaba dos que ya habían entrado
 pantalla de la cuenta): ver `BITACORA.md`, 24-09 noche.
 
 - `tools/organizar_objeciones_adres_base.py`, `tools/README_organizar_objeciones_adres_base.md`
-  (sección 3.septies), 8 pruebas nuevas (125 en el archivo).
+  (sección 3.septies), 10 pruebas nuevas (127 en el archivo).
 
 ## Sesión 23-sep-2026 (noche) — El código del auditor se sella al momento, no se adivina después por el nombre
 

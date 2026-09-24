@@ -2154,7 +2154,9 @@ entrado en ninguna factura grabada: no hay prueba ni a favor ni en contra.
 **Lo que NO se puede saber sin el mensaje de DGH:**
 
 - `HUS0000462534`: los dos bloqueos simpáticos (`053114`, $1.744.100 c/u)
-  van con **1503**, que sale del homologador y DGH nunca lo ha visto. Si no es
+  van con **1503**. Lo dicen el manual y el homologador (el manual lo tenía
+  escondido: Excel lo guardó como el número `53114` y se comió el cero; ya se
+  corrigió), pero DGH nunca lo ha visto. Si no es
   ése, hay que mirar en la pantalla de glosas de DGH qué código tiene esa
   cuenta para el bloqueo simpático.
 - `HUS0000462496` y `HUS0000463165`: **nunca se habían subido servicio por

@@ -209,6 +209,12 @@ bot busca en la factura el renglón que vale **un poco más** (hasta $100) y le
 pone el valor de DGH. Si dos renglones podrían ser, no adivina: avisa y no toca
 ninguno. Nunca sube un valor —objetar de menos DGH no lo rechaza—.
 
+**Los códigos que Excel guardó como número.** El manual trae 6.080 códigos
+del hospital como número, y un número no tiene cero adelante: el bloqueo
+simpático `053114` está como `53114`. El bot ahora los registra también con el
+cero (el CUPS tiene seis cifras), así que el manual manda sobre 435 códigos que
+antes tapaba el homologador.
+
 **Una hipótesis que se descartó, para no volver a ella.** Se pensó que la
 `HUS0000467077` había caído por llevar la ecografía `881701` con `31122` (la
 traducción del manual) y no con `31108` (el que nombra la glosa y el que DGH

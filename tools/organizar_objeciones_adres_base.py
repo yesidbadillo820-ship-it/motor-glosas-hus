@@ -1148,12 +1148,25 @@ def leer_manual_soat(ruta: Path) -> dict[str, str]:
         for f in filas:
             if not f or len(f) <= max(i_ips, i_soat):
                 continue
-            ips, soat = str(f[i_ips] or "").strip(), str(f[i_soat] or "").strip()
+            ips, soat = _codigo_de_celda(f[i_ips]), _codigo_de_celda(f[i_soat])
             if ips and soat:
                 mapa.setdefault(ips, soat)
+                # Excel guardó el código como número y se comió el cero de
+                # adelante: el bloqueo simpático `053114` está en el manual
+                # como 53114, y el export lo trae con el cero. El CUPS tiene
+                # seis cifras, así que se registra también con el cero.
+                if isinstance(f[i_ips], (int, float)) and len(ips) < 6:
+                    mapa.setdefault(ips.zfill(6), soat)
         return mapa
     finally:
         wb.close()
+
+
+def _codigo_de_celda(valor: object) -> str:
+    """El código como texto, sin el `.0` que deja una celda numérica de Excel."""
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    return str(valor if valor is not None else "").strip()
 
 
 def completar_desde_el_cruce(

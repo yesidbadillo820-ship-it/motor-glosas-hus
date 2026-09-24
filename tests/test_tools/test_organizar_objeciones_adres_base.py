@@ -557,6 +557,21 @@ def test_el_manual_se_queda_con_la_primera_traduccion(tmp_path):
     assert ob.leer_manual_soat(ruta)["890793"] == "39145"
 
 
+def test_el_codigo_que_excel_guardo_como_numero_no_pierde_el_cero(tmp_path):
+    """El 053114 (bloqueo simpático) está en el manual como el número 53114."""
+    ruta = _manual(tmp_path, [(53114, 1503), (890793.0, 39145.0)])
+    manual = ob.leer_manual_soat(ruta)
+    assert manual["053114"] == "1503"
+    assert manual["53114"] == "1503"
+    assert manual["890793"] == "39145"
+
+
+def test_el_cero_no_se_le_pone_a_un_codigo_escrito_como_texto(tmp_path):
+    """Si el código viene como texto, se respeta tal cual."""
+    ruta = _manual(tmp_path, [("53114", "1503")])
+    assert "053114" not in ob.leer_manual_soat(ruta)
+
+
 # ─── Segundo escalón: el renglón que el cruce encontró en el DGH ─────────────
 
 # Así llega el dispositivo: con nombre y sin código, porque el tarifario SOAT
