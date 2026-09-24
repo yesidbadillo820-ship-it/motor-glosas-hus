@@ -6,7 +6,6 @@ import json
 import hashlib
 import asyncio
 import time
-import unicodedata
 from datetime import datetime, timedelta
 
 from app.services import reglas_casos_fno as _rcf
@@ -7497,158 +7496,66 @@ def _es_una_proposicion_citable(contenido: str, texto_glosa: str = "") -> bool:
         cita_n, glosa_n = _n(limpio), _n(texto_glosa)
         if len(cita_n) >= 25 and cita_n in glosa_n:
             return False
-        # 24-09-2026 — y aunque la IA la resuma. El caso real del concepto 2
-        # (GL-4634) no era un pedazo seguido: la causal dice «los dispositivos
-        # médicos que vienen relacionados o justificados en los soportes de la
-        # factura de venta en salud no corresponden a los autorizados», y la
-        # «cita», «DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS».
-        # Las mismas palabras, en el mismo orden, saltándose el medio. La
-        # prueba del 22-09 usó un pedazo seguido, y en la realidad no lo es.
-        if _es_un_resumen_de_la_causal(
-            _palabras_sin_tildes(limpio), _palabras_sin_tildes(texto_glosa)
-        ):
-            return False
     return True
 
 
-def _palabras_sin_tildes(texto: str) -> list[str]:
-    plano = unicodedata.normalize("NFD", (texto or "").lower())
-    plano = "".join(c for c in plano if not unicodedata.combining(c))
-    return re.findall(r"[a-z0-9]+", plano)
-
-
-def _es_un_resumen_de_la_causal(cita: list[str], glosa: list[str]) -> bool:
-    """¿Están todas las palabras de la cita en la glosa, en su orden y cerca?
-
-    «Cerca» es lo que separa un resumen de la causal de una casualidad: las
-    palabras tienen que caer dentro de un tramo de la glosa de, a lo sumo,
-    cuatro veces lo que mide la cita (o veinte palabras más que ella). En el
-    caso real, siete palabras cayeron en un tramo de veintidós.
-    """
-    n = len(cita)
-    if n < _MINIMO_DE_PALABRAS_DE_UNA_CITA:
-        return False
-    tramo = max(4 * n, n + 20)
-    for inicio, palabra in enumerate(glosa):
-        if palabra != cita[0]:
-            continue
-        k, j, tope = 1, inicio + 1, min(len(glosa), inicio + tramo)
-        while k < n and j < tope:
-            if glosa[j] == cita[k]:
-                k += 1
-            j += 1
-        if k == n:
-            return True
-    return False
-
-
 _MARCA_DE_ORACION_MUERTA = "\x00CITA-SIN-RESPALDO\x00"
-_SEPARADOR_DE_CLAUSULA = re.compile(r"([,;:]\s+)")
-_CONECTOR_AL_INICIO = re.compile(
-    r"^(?:Y|E|O|ASÍ\s+COMO|ASI\s+COMO|ADEMÁS|ADEMAS)\s+", re.IGNORECASE
-)
 
 
-def _con_mayuscula_inicial(texto: str) -> str:
-    """La oración que queda empieza con mayúscula aunque antes fuera su medio."""
-    m = re.search(r"[^\W\d_]", texto)
-    return texto[: m.start()] + texto[m.start()].upper() + texto[m.end() :] if m else texto
-
-
-def _lo_que_queda_de_la_oracion(oracion: str) -> str:
-    """Qué queda de una oración marcada para borrar.
-
-    Se va entera, como siempre, salvo que traiga la petición de levantamiento
-    (24-09-2026). En el AU0602 real, la oración con el pedazo de la causal era
-    la misma que terminaba en «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA»:
-    borrarla entera dejaba el escrito sin petición. Entonces se quita solo la
-    cláusula del pedazo —y la que lo presentaba, si el pedazo iba solo entre
-    comas («EN VIRTUD DE LA DEFINICIÓN TAXATIVA, «…»,»)— y lo demás se queda.
-    """
-    marca = _MARCA_DE_ORACION_MUERTA
-    peticion = _LA_PETICION.search(oracion) or _LLEVA_LA_PETICION.search(oracion)
-    if not peticion:
-        return ""
-    k = oracion.index(marca)
-    p_ini, p_fin = peticion.start(), peticion.end()
-    if p_ini <= k < p_fin:
-        # El pedazo quedó metido dentro de la petición: se va él solo, con las
-        # comas que lo encerraban.
-        return re.sub(r"\s*[,;:]?\s*" + re.escape(marca) + r"\s*[,;:]?\s*", " ", oracion, count=1)
-    lead = oracion[: len(oracion) - len(oracion.lstrip())]
-    cerraba = bool(re.search(r"[.!?][»\"”’']?\s*$", oracion))
-    trozos = _SEPARADOR_DE_CLAUSULA.split(oracion)  # cláusula, separador, cláusula, …
-    inicio = [0]
-    for t in trozos[:-1]:
-        inicio.append(inicio[-1] + len(t))
-
-    def _clausula_de(posicion: int) -> int:
-        return max(j for j in range(0, len(trozos), 2) if inicio[j] <= posicion)
-
-    jm, jp_ini, jp_fin = _clausula_de(k), _clausula_de(p_ini), _clausula_de(p_fin - 1)
-    if jp_ini <= jm <= jp_fin:
-        # El pedazo va en la misma cláusula que la petición: se quita solo lo
-        # que va entre él y la petición.
-        if k < p_ini and jm == 0:
-            nueva = lead + _con_mayuscula_inicial(oracion[p_ini:])
-        elif k < p_ini:
-            nueva = oracion[: inicio[jm]] + oracion[p_ini:]
-        else:
-            nueva = oracion[:p_fin] + oracion[inicio[jm] + len(trozos[jm]) :]
-    else:
-        quitar = {jm}
-        if not trozos[jm].replace(marca, "").strip(" .") and jm >= 2:
-            if not jp_ini <= jm - 2 <= jp_fin:
-                quitar.add(jm - 2)
-        for j in sorted(quitar, reverse=True):
-            trozos[j] = ""
-            if j + 1 < len(trozos):
-                trozos[j + 1] = ""
-            elif j >= 1:
-                trozos[j - 1] = ""
-        nueva = "".join(trozos)
-        if min(quitar) == 0:
-            nueva = lead + _con_mayuscula_inicial(
-                _CONECTOR_AL_INICIO.sub("", nueva.lstrip(), count=1)
-            )
-    # Cada rama se lleva la marca de este pedazo; si en la oración hay otra, la
-    # atiende la siguiente vuelta. Esto solo asegura que la vuelta avance.
-    if nueva.count(marca) >= oracion.count(marca):
-        nueva = nueva.replace(marca, "", 1)
-    if cerraba and not re.search(r"[.!?][»\"”’']?\s*$", nueva):
-        nueva = nueva.rstrip(" ,;:") + "."
-    return nueva
-
-
-def _borrar_las_oraciones_marcadas(texto: str) -> str:
-    """Se lleva la oración entera donde quedó una marca, hasta su punto.
+def _limites_de_la_oracion(texto: str, desde: int, hasta: int) -> tuple[int, int]:
+    """Dónde empieza y dónde termina la oración que contiene texto[desde:hasta].
 
     Mismo cuidado que la red de las cláusulas del 17-09: no cuentan como punto
     final el de los miles ($1.980.000), el de una abreviatura («ART. 87») ni el
     que va pegado a otra letra; y no se cruza una etiqueta HTML.
     """
+    ini = 0
+    for m in re.finditer(r"\.(?!\s*\d)(?![^\W\d_])|>", texto[:desde]):
+        ini = m.end()
+    fin = len(texto)
+    m = re.search(r"\.(?!\s*\d)(?![^\W\d_])|(?=<)", texto[hasta:])
+    if m:
+        fin = hasta + m.end()
+    return ini, fin
+
+
+def _la_oracion_trae_la_peticion(texto: str, desde: int, hasta: int) -> bool:
+    """¿La oración de texto[desde:hasta] pide el levantamiento (fuera de ese tramo)?"""
+    ini, fin = _limites_de_la_oracion(texto, desde, hasta)
+    return bool(_LLEVA_LA_PETICION.search(texto[ini:desde] + " " + texto[hasta:fin]))
+
+
+# 24-09-2026 — la oración con un relleno o un pedazo de la causal se borra
+# entera… salvo que sea la de la petición. Así lo hacía la red del 22-09, y un
+# escrito sin «SE SOLICITA EL LEVANTAMIENTO» no le pide nada a la entidad. Entre
+# un pedazo visible y un escrito sin petición, se queda el pedazo, como
+# paráfrasis, y se anota para revisarlo a mano.
+#
+# Se probó otra salida el mismo día —quitar solo la cláusula del pedazo— y la
+# revisión adversarial la tumbó: cuando el pedazo compartía cláusula con la
+# petición, cortaba la petición misma («SE SOLICITA RESPETUOSAMENTE EL
+# LEVANTAMIENTO.», «SOLICITAMOS.»). Cortar a media oración no es seguro.
+def _no_se_borra_la_peticion(contenido: str) -> None:
+    logger.warning(
+        "[DESCOMILLAR-CITAS] una cita sin respaldo va en la misma oración que la "
+        "petición de levantamiento: la oración no se borra y la cita queda como "
+        f"paráfrasis. Revísela a mano: «{contenido[:80]}»"
+    )
+
+
+def _borrar_las_oraciones_marcadas(texto: str) -> str:
+    """Se lleva la oración entera donde quedó una marca, hasta su punto."""
     while _MARCA_DE_ORACION_MUERTA in texto:
         i = texto.index(_MARCA_DE_ORACION_MUERTA)
-        # Hacia atrás: hasta el punto que cierra la oración anterior.
-        ini = 0
-        for m in re.finditer(r"\.(?!\s*\d)(?![^\W\d_])|>", texto[:i]):
-            ini = m.end()
-        # Hacia adelante: hasta el punto que cierra ésta.
-        fin = len(texto)
-        resto = texto[i + len(_MARCA_DE_ORACION_MUERTA) :]
-        m = re.search(r"\.(?!\s*\d)(?![^\W\d_])|(?=<)", resto)
-        if m:
-            fin = i + len(_MARCA_DE_ORACION_MUERTA) + m.end()
+        ini, fin = _limites_de_la_oracion(texto, i, i + len(_MARCA_DE_ORACION_MUERTA))
         oracion, despues = texto[ini:fin], texto[fin:]
-        queda = _lo_que_queda_de_la_oracion(oracion)
-        if not queda.strip():
-            # Se fue entera. Si traía el salto de párrafo y lo que sigue no lo
-            # trae, el salto se queda; si no, no se deja un hueco doble.
-            antes = oracion[: len(oracion) - len(oracion.lstrip())]
-            if "\n" in antes and not re.match(r"[ \t]*\n", despues):
-                queda, despues = antes, despues.lstrip(" \t")
-            else:
-                queda = ""
+        # 24-09-2026 — si la oración traía el salto de párrafo y lo que sigue no
+        # lo trae, el salto se queda; si no, no se deja un hueco doble.
+        queda = oracion[: len(oracion) - len(oracion.lstrip())]
+        if "\n" in queda and not re.match(r"[ \t]*\n", despues):
+            despues = despues.lstrip(" \t")
+        else:
+            queda = ""
         texto = texto[:ini] + queda + despues
     # Sin tocar los saltos de renglón: el argumento se imprime con sus saltos
     # de párrafo (white-space: pre-wrap), y `\s` los juntaba todos en uno.
@@ -7725,7 +7632,9 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
             # —un relleno como «CLÁUSULA X», o un jirón de la propia causal—
             # no se descomilla: se marca la oración para que se vaya entera.
             if not _es_una_proposicion_citable(contenido, texto_glosa):
-                return _MARCA_DE_ORACION_MUERTA
+                if not _la_oracion_trae_la_peticion(m.string, m.start(), m.end()):
+                    return _MARCA_DE_ORACION_MUERTA
+                _no_se_borra_la_peticion(contenido)
             # Ronda 26: si la cita ya arranca con un conector propio
             # ("Conforme a...", "Según...", "De acuerdo..."), anteponer
             # "en los términos de" produce "en los términos de conforme
@@ -7741,7 +7650,9 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
         if _es_falsa(contenido):
             n_reemplazos += 1
             if not _es_una_proposicion_citable(contenido, texto_glosa):
-                return _MARCA_DE_ORACION_MUERTA
+                if not _la_oracion_trae_la_peticion(m.string, m.start(), m.end()):
+                    return _MARCA_DE_ORACION_MUERTA
+                _no_se_borra_la_peticion(contenido)
             # El verbo de atribución (group 1) ya está en el span; el
             # contexto previo se mide desde el inicio del match completo.
             return m.group(1) + _conector_por_contexto(texto, m.start()) + contenido
