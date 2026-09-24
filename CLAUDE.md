@@ -19,6 +19,45 @@ todas las sesiones y todos los chats de Claude Code.
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
   área de Cartera / Auditoría de Cuentas Médicas del HUS (no en programadores).
 
+### ⭐ LEY INQUEBRANTABLE: lo resuelto en el chat queda guardado, no solo resuelto
+
+No esperes a un final de sesión limpio para anotar en la bitácora — muchas
+sesiones no lo tienen (se cortan, se acaba el contexto, el usuario cambia de
+tema). **Cada vez que un frente de trabajo se cierre dentro de la sesión**
+(un bot entregado, un bug diagnosticado, una decisión tomada, un dato de
+infraestructura descubierto — como una ruta, una convención de nombres o una
+limitación de Windows/red), anota esa entrada en `BITACORA.md` en ese
+momento, no la dejes solo en el chat. Un chat que termina sin dejar rastro en
+la bitácora es trabajo que la próxima sesión tendrá que repetir desde cero.
+
+Esto **no** cambia dónde vive cada cosa — eso ya lo decide la sección
+**0) MAPA DE PROYECTOS**: el código reusable de `app/`, `tools/` y los bots de
+carga va al repo con su PR; los bots de un solo auditor que procesan datos
+reales (ítem 10 del mapa) se siguen entregando por chat, nunca commiteados.
+Lo que exige esta ley es que, aunque el bot no se commitee, **su existencia,
+qué resuelve y dónde quedó sí se anoten** — la entrada de la bitácora ES el
+artefacto durable de ese trabajo.
+
+### ⭐ LEY INQUEBRANTABLE: verificar contra la evidencia real antes de actuar sobre la teoría más plausible
+
+Nunca ejecutes la explicación que suena mejor — comprueba contra el dato real
+(el archivo completo, el resumen sin recortar, la ruta tal como está, el
+`git log` real) antes de actuar. Esto vale igual para una teoría del usuario
+que para una de Claude: la teoría plausible y la correcta se parecen mucho, y
+solo la evidencia las distingue.
+
+Caso real que lo enseñó (24-09): un `git push` rechazado hizo ver un
+`git fetch` con «416 archivos, 89.837 líneas borradas» en la rama de trabajo
+— parecía un borrado catastrófico del proyecto entero. La teoría plausible
+era mergear o forzar el push para «arreglarlo». Antes de tocar nada se
+verificó la rama por defecto real (`motor-glosas`): estaba sana, con commits
+de ese mismo día. No había ningún borrado: la rama de trabajo simplemente
+había quedado vieja, muy por detrás de la rama real. La corrección fue
+reconstruirla desde la base actual, no pelear con un incidente que no
+existía. Si se hubiera actuado sobre la teoría inicial (mergear o forzar a
+ciegas), se habría desperdiciado tiempo — o peor, arriesgado el historial —
+persiguiendo un fantasma.
+
 ## ⭐ PROTOCOLO DE ARRANQUE (la primera respuesta de cada chat)
 
 Después de leer `BITACORA.md`, la PRIMERA respuesta de un chat nuevo debe:

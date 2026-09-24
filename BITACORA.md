@@ -7,8 +7,94 @@
 > para el auditor de cartera del HUS.
 
 **Última actualización:** 24-09-2026
-**Última actualización:** 15-09-2026
-**Última actualización:** 23-09-2026
+
+---
+
+### Se escribe la ley de la bitácora, y un repaso de lo suelto de la semana (24-09)
+
+**Por qué esta entrada es distinta.** El usuario pidió que quedara como regla
+fija: lo que se resuelve en un chat se anota en la bitácora, no se queda solo
+ahí. Ya está escrita en `CLAUDE.md` («⭐ LEY INQUEBRANTABLE», junto al
+protocolo de bitácora). Esta entrada es la prueba de que se cumple: junta
+varios días de trabajo real de otro chat que se habían quedado sin anotar.
+(De paso, arriba había tres líneas de «Última actualización» repetidas —
+quedó en una sola, la de hoy.)
+
+**1. ADRES — el ZIP rechazado por «caracteres engañosos» (15-09).**
+`900006037_20260915_08.zip` lo rechazaba el portal de ADRES. La causa: un
+solo archivo adentro, `HEV_900006037_HUS560455 .pdf`, tenía un **espacio
+antes del punto** de la extensión — exactamente el patrón que los portales
+tratan como nombre disfrazado. Se corrigió el nombre (el contenido quedó
+idéntico byte a byte) y se explicó el truco de PowerShell para detectar
+espacios en nombres de archivo antes de comprimir:
+`Get-ChildItem "ruta" | Where-Object { $_.Name -match "\s" }`.
+
+**2. SALUD TOTAL — el motor dejaba en $0 el segundo motivo de un servicio con
+doble glosa (18-09).** Cuando un mismo servicio venía glosado por dos motivos
+a la vez (ej. SO36 y TA02), el archivo RTAGLOSA que genera el motor ponía
+`ValorGlosaTotalxServ` correcto en el primer renglón y **0 en el segundo** —
+el portal de Salud Total lo rechaza. Peor: tras corregir el 0 con el valor
+del propio motivo (`ValorGlosaFinal`), el portal lo volvió a rechazar — la
+regla real es que **todos los renglones de un mismo servicio deben llevar el
+mismo valor: el total del SERVICIO** (columna `ValorGlosaTotalxServ` de la
+notificación), no el valor de cada motivo por separado. Se corrigieron dos
+tandas (132 y luego 106 renglones) cruzando contra la notificación real, sin
+inventar ningún valor. **Este defecto sigue sin corregirse en el código del
+motor** — queda en PENDIENTE.
+
+**3. ADRES/FURIPS — cruce de LA PREVISORA, corrida real y hallazgos honestos
+(23-09).** `BOT_FURIPS_PREVISORA` corrió contra las 12 rutas reales de
+soportes (52 min, 6.860 FURIPS encontrados). Primera pasada: 469 OK, 434 sin
+encontrar. Se descubrió que el nombre de la carpeta casi siempre trae la
+factura aunque el PDF esté tan mal escaneado que no se le pueda leer el
+texto (`...\ENV-228631\HUS519513\FURIPS_900006037_HUS519513.pdf`); con ese
+respaldo subió a 475 OK y 327 sin encontrar. Cruzando el año de la factura
+salió el patrón real: **las facturas de 2011 a 2020 (118) no están en
+ninguna de las 12 rutas** (son de antes; hay que preguntar dónde quedó ese
+archivo viejo) — las de 2023 en adelante que faltan (209) sí deberían estar
+y valen la pena revisarlas. Quedan **24 facturas con póliza leída pero sin
+fecha de siniestro** (formularios de 2023-2024 con un formato de texto algo
+distinto); se dejó `DIAGNOSTICO_FECHA.bat` listo para mandar la evidencia
+real antes de tocar el patrón de lectura — sigue sin resultado.
+
+**4. Un hallazgo de infraestructura que vale la pena que cualquier chat
+conozca: el truco `\\?\` (rutas largas de Windows) NO funciona sobre
+unidades de red MAPEADAS en el PC de Cartera** — ni con la letra (`\\?\Z:\`)
+ni con la ruta UNC completa (`\\?\UNC\servidor\recurso\...`): ambas dan
+«ERROR 53 — no se ha encontrado la ruta de acceso de la red». Para copiar
+con robocopy desde Z:\ o Y:\ hay que usar la ruta normal (`Z:\...`), sin ese
+prefijo. Y aparte: si va a revisar la salida de un robocopy grande, **nunca
+la recorte con `Select-Object -Last 5`** — se pierde el renglón real de
+Directorios/Archivos: Copiados/Omitidos/Fallidos, que es la única forma de
+saber si de verdad copió todo.
+
+**5. ADRES — soportes de 37 facturas para radicar, y dónde vive el proyecto
+ADRES de verdad (23-09).** Las 37 facturas de un radicado no estaban en
+ninguno de los paquetes numerados de
+`Z:\SERVIDOR GLOSAS\...\00.00PROYECTO ADRES ADRES\{2024,2025,2026}`
+(30 paquetes revisados, ni en nombres ni dentro de los ZIP). Aparecieron
+todas en una carpeta distinta: `\\Prime\radicacion_2026\<mes> - SOPORTES
+RADICACION\ADRES\`, organizada por mes de radicación (no por paquete),
+dentro de subcarpetas `AUD-900-2025 - N facturas OK\SOPORTES\`. Quedaron
+organizadas en `Documentos\SOPORTES_ENTREGA_37_FACTURAS\HUSxxxxxx\` en el
+PC del auditor.
+
+**6. ADRES — el archivo SER de una radicación traía la factura equivocada
+(23-24-09).** El portal rechazó una radicación diciendo que faltaba el
+«Formulario con el Detallado de Servicio» (SER). El archivo SÍ estaba, bien
+nombrado (`SER_900006037.json`) — pero **su contenido declaraba la factura
+HUS555504**, cuando el paquete completo era de la **HUS555303**. Se mezclaron
+los SER de dos facturas vecinas al armar los paquetes. Sin acceso al archivo
+correcto no se pudo corregir; queda pendiente conseguir el SER real de
+HUS555303 (y avisar que la HUS555504 quedó sin el suyo, si esa también se
+está radicando).
+
+**Nota:** en esta misma semana también se entregaron por chat, sin tocar el
+repo (categoría del ítem 10 del mapa: bots de un auditor con datos reales):
+un separador de soportes por entidad para un ZIP de otra aseguradora
+(HUS426013), un cruce de fechas RIPS-vs-factura con alertas para PARA_BRAYAN,
+un tablero de glosas de COOSALUD por código, y un probador de contraseñas
+para un PDF cifrado de una EPS (uso personal del auditor, no del proyecto).
 
 ---
 
@@ -1796,7 +1882,7 @@ de junio, julio y agosto.
 | 7 | **Suite Cartera HUS** | Programa de escritorio del analista (`tools/suite_cartera_hus/`): organizar portales → consolidar → cruzar DGH → OBJECIONES; más la caja de Herramientas PDF 🧰, correos de pagos 📧 y unir Exceles 📊. | Ventana (`suite_cartera_hus.py`) o consola (`suite_cli.py`). Claves de portales en archivo local NO versionado. |
 | 8 | **Objeciones de otras EPS** | Bots que arman el Excel de OBJECIONES para DGH desde el archivo de cada entidad: FAMISANAR, SAVIA, EMSSANAR, Mutual Ser, FOMAG (Horus). | Cada uno con su `tools/organizar_objeciones_*.py` y su README. Si DGH devuelve errores, está `corregir_errores_dgh.py` y Claude los analiza. |
 | 9 | **Informes de cartera y conciliaciones** | Consolidados de estado de cartera por entidad (formato FAMISANAR), análisis de actas (ej. PROTEGER EPS) e informes en Word para la mesa. | Usted sube el Excel de la entidad al chat; Claude entrega el informe verificado al centavo. |
-| 10 | **Caja de bots del PC del auditor** | Bots de doble clic entregados POR CHAT (no van al repo porque procesan datos reales): ORGANIZAR ARCHIVOS, BAJAR PESO EXCEL, PARTIR/UNIR archivos grandes, OCR a PDF (PC y celular), UNIR EXCELES, CORREOS DE PAGOS, AUTORIZACIONES RIPS, DE1601 (NUEVA EPS), HERRAMIENTAS DE IMÁGENES. | Se piden por chat, llegan en ZIP, se descomprimen y doble clic al `.bat`. Si uno falla, pegue la pantalla del error en el chat. |
+| 10 | **Caja de bots del PC del auditor** | Bots de doble clic entregados POR CHAT (no van al repo porque procesan datos reales): ORGANIZAR ARCHIVOS, BAJAR PESO EXCEL, PARTIR/UNIR archivos grandes, OCR a PDF (PC y celular), UNIR EXCELES, CORREOS DE PAGOS, AUTORIZACIONES RIPS, DE1601 (NUEVA EPS), HERRAMIENTAS DE IMÁGENES, CRUZAR FURIPS-LA PREVISORA (póliza y fecha de siniestro), SEPARAR SOPORTES POR ENTIDAD (de un ZIP mezclado), FECHAS RIPS VS FACTURA (con alertas), ABRIR PDF PROTEGIDO (prueba contraseñas). | Se piden por chat, llegan en ZIP, se descomprimen y doble clic al `.bat`. Si uno falla, pegue la pantalla del error en el chat. |
 | 11 | **Módulos personales de estudio** | Tres programas aparte, que no tocan el motor: **ICFES** (`icfes/`, preparación para el Saber 11), **noruego** (`noruego/`, curso de idioma para el celular) y **velas japonesas** (`mercados/`, detecta los 28 patrones en su histórico y mide si de verdad cumplen). Cada uno con su aplicación web que funciona sin internet. | Doble clic en `tools\ICFES.cmd` o `tools\NORUEGO.cmd`; el de velas se corre con `python -m mercados`. Guías: `docs/GUIA_SISTEMA_ICFES.md`, `docs/GUIA_CURSO_NORUEGO.md` y `docs/GUIA_ANALISIS_VELAS.md`. |
 | 12 | **Cuidados médicos de la familiar (personal)** | Seguimiento de las autorizaciones, citas, medicamentos e insumos de EPS Sura de una familiar del auditor (paciente en casa), con su tablero HTML y los borradores de quejas/memoriales. | Se trabaja POR CHAT: usted sube los PDF/pantallazos de Sura y Claude entrega el tablero actualizado. Nada de datos de la paciente se guarda en este repositorio. |
 
@@ -18637,6 +18723,33 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ## 3) PENDIENTE
 
+### De la semana del 23-24-09 (chat aparte, ver detalle arriba en la entrada 24-09)
+
+- **SALUD TOTAL — corregir en el CÓDIGO del motor** (no solo a mano) que un
+  servicio con dos motivos de glosa a la vez debe repetir el mismo
+  `ValorGlosaTotalxServ` (el total del servicio) en todos sus renglones de
+  respuesta, nunca $0 ni el valor de un solo motivo. Con su prueba de
+  pytest — es justo el caso real que ya tenemos para probarlo.
+- **LA PREVISORA — correr `DIAGNOSTICO_FECHA.bat`** (ya entregado) y mandar
+  el resultado: 24 facturas quedaron con póliza pero sin fecha de siniestro.
+- **LA PREVISORA — 209 facturas de 2023 en adelante sin encontrar** en las 12
+  rutas, cuando sí deberían estar. Revisar si su FURIPS quedó con otro
+  nombre de archivo (ya se vio al menos un caso: «Certificado de Furips.pdf»).
+- **LA PREVISORA — decidir qué hacer con las 118 facturas de 2011-2020**
+  (cartera vieja): no están en ninguna de las 12 rutas de 2026 que se
+  buscaron; hace falta saber dónde quedó archivado ese soporte antiguo.
+- **ADRES — conseguir el `SER_900006037.json` correcto de la factura
+  HUS555303** (el que se subió era de la HUS555504 por error). Si la
+  HUS555504 también se está radicando, avisar que quedó sin su SER.
+- **ADRES — confirmar cómo terminó el radicado `id_solicitud 53481`**
+  (`900006037_20260923_01.zip`): se verificó en VERIFICACION al 30 %, no se
+  volvió a consultar si ya cerró.
+- **Conciliación COMFAORIENTE (Karen Ortiz) — 10 facturas.** Se armó la
+  búsqueda y el comando de organización, pero de esta conciliación puntual
+  (HUS380294 y las otras 9) no volvió el resultado del último comando.
+- **Personal — confirmar si el PDF cifrado de Sanitas abrió** con el bot de
+  contraseñas (se dejó precargado el código `210471` del correo).
+
 ### Pre-auditoría — para que el Excel saque los meses desde el egreso (22-09,
 ya resuelto el 23-09)
 - ~~Crear en el PC del motor el archivo
@@ -20162,6 +20275,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Lo más urgente de la semana del 23-24-09:** el SER correcto de HUS555303
+(sin eso esa radicación a ADRES sigue trabada) y correr `DIAGNOSTICO_FECHA.bat`
+de LA PREVISORA (para poder cerrar las 24 facturas que faltan). Ver el
+detalle completo en PENDIENTE arriba.
 
 **ADRES, lote del 17-09: confirmar los 19 renglones de la hoja REVISAR.** En
 `CRUCE_ADRES_17092026.xlsx` están marcados uno por uno, con el motivo: 18 los
