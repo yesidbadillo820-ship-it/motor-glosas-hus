@@ -10,6 +10,100 @@
 
 ---
 
+### Los arreglos no le llegaban al motor del hospital, y la comilla no era lo que parecía (24-09, tarde)
+
+**Lo que se vio.** Yesid bajó el arreglo de la comilla rota (PR #809) con
+`git pull`, volvió a analizar la factura **HUS0000538275** y el concepto
+**AU0602** ($85.000) salió **idéntico letra por letra** al de antes, con la
+misma `«` sin cerrar. En el «Analizar todos» de esa misma factura, además,
+el AU0602 **desapareció**: la tarjeta decía «2 dictámenes generados … Todos
+quedaron guardados», sin decir que faltaba uno.
+
+**Lo que era de verdad (comprobado, no supuesto):**
+
+1. **El motor del PC de cartera estaba corriendo código de antes del 22-09.**
+   Un `git pull` cambia los archivos del disco, pero el motor que ya está
+   prendido no los relee: sigue con lo que cargó al arrancar. Y después de un
+   `git pull` a mano, **el autodespliegue tampoco lo reinicia** —ni siquiera
+   con `YA`—, porque para él «ya no hay nada nuevo». Se reinició a mano a las
+   11:45 a. m. y `/sistema/version` confirmó que quedó con el commit
+   `6afad37`. *(Falta la última confirmación: que AU0602, analizado de nuevo
+   con el motor ya al día, salga sin la comilla.)*
+2. **La explicación del PR #809 era falsa, y se corrigió.** Se había dicho
+   que la red de citas del 22-09 no alcanzaba a ver esa comilla. Sí la
+   quitaba: se probó con el texto crudo reconstruido. Lo que pasaba es que
+   esa red nunca había corrido en el PC (punto 1). La red del #809 quedó como
+   red de seguridad, corregida (ver abajo).
+3. **Por qué el autodespliegue no bajaba nada solo.** Antes de aplicar, le
+   pregunta a GitHub si la revisión automática pasó; si dice «rojo», no
+   aplica. Desde el **15-09** la cuenta de GitHub no tiene minutos, y GitHub
+   marca **todo** en rojo sin haber corrido nada. *(El repositorio es
+   privado: si el PC no tiene llave de GitHub, la pregunta falla y el
+   autodespliegue aplica igual. El registro `data\autodeploy.log` dice cuál
+   de los dos casos es el del PC — falta mirarlo.)*
+4. **El texto idéntico no era la IA repitiéndose.** El motor guarda 30 días la
+   respuesta cruda de la IA y la reutiliza con la misma glosa. Es normal y
+   ahorra plata; los arreglos se aplican después, sobre ese texto.
+5. **Los «dos motores» eran uno solo.** El `python.exe` de la carpeta `venv`
+   solo abre al Python del sistema, que es el que hace el trabajo: por eso en
+   el Administrador de tareas siempre se ven dos, uno hijo del otro.
+
+**Lo que se arregló hoy** (un PR, cada cosa con su prueba y comprobada
+dañándola a propósito):
+
+- **Autodespliegue — «que no crea en ese rojo»** (lo decidió Yesid). Si GitHub
+  marca «fallo» pero ninguna máquina corrió la revisión (el dato de GitHub es
+  `runner_id 0`, sin pasos), el autodespliegue lo anota como `NOCORRIO` y
+  aplica. Un rojo de verdad —una revisión que sí corrió y falló— o uno que no
+  se pueda comprobar, sigue frenando. Se probó ejecutando el script con
+  PowerShell de verdad en 20 situaciones.
+- **La comilla sin pareja.** La red del #809 contaba comillas en todo el
+  documento (una `»` suelta en otra parte la desactivaba) y corría antes de
+  otras cuarenta redes que todavía borran texto. Ahora empareja cada `«` con
+  su `»` dentro de su párrafo y corre de última.
+- **La frase «LA PRESENTE RESPUESTA ES DEFINITIVA» se podía llevar la petición
+  de levantamiento.** La red que la borra partía frases solo en «punto y
+  espacio»; con `«…DE LA GLOSA.» NO ADMITE REBATIMIENTO` borraba también la
+  petición, y con etiquetas pegadas dejaba un párrafo sin cerrar. Corregido.
+- **La tarjeta del lote dice qué faltó y por qué.** Ahora dice «Lote
+  incompleto — 2 de 3», trae en rojo cada concepto que falta con su código,
+  valor y el motivo que dio el servidor, y ya no dice «Todos quedaron
+  guardados» cuando no es cierto.
+
+**Para no volver a caer en lo mismo:**
+
+- **Para actualizar el motor, NO use `git pull`.** Use
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión normal):
+  baja el código y reinicia el motor. Si ya hizo un `git pull` a mano, el que
+  reinicia bien es `tools\ACTUALIZAR_PAGINA.cmd`.
+- **Para saber qué código está corriendo** abra `/sistema/version` y mire
+  `proceso_arrancado_en` (cuándo arrancó el motor). El campo `commit` dice lo
+  que hay en el DISCO, no lo que está corriendo.
+- `REINICIAR_MOTOR.cmd` (opción 17 del menú) **solo reinicia el motor de
+  pruebas** (puerto 8000), no el del hospital.
+
+**Señalado de paso** (nadie lo preguntó, pero no cuadra):
+
+- **La clave del túnel de Cloudflare quedó visible** en una salida de
+  PowerShell pegada al chat. Conviene renovarla (Cloudflare Zero Trust →
+  Networks → Tunnels → el túnel del motor) y revisar que haya **un solo
+  conector**. Al renovarla hay que poner la nueva en el PC.
+- `estado_motor.ps1` recomienda `autodeploy … YA` cuando ve código viejo, y
+  eso no hace nada después de un `git pull` a mano: debería recomendar
+  `ACTUALIZAR_PAGINA.cmd`.
+- `ACTUALIZAR_PAGINA.cmd` puede decir «LISTO» sin haber reiniciado si el motor
+  corre con otra cuenta de Windows: se confirma con `proceso_arrancado_en`.
+- En la alerta del concepto CL0101 aparece el código **425458**, que no sale en
+  ninguna otra parte de ese concepto. Sin explicar todavía.
+- Cuando la red de la frase «definitiva» actúa, junta los párrafos del
+  argumento en uno solo (viene de antes; no se pierde texto, se pierde el
+  salto de párrafo).
+- **Lo que se validó del «papel nuevo» de la Fase 1 (21-09) muy probablemente
+  se vio con el motor viejo** (punto 1). Hay que volver a mirarlo con el motor
+  ya al día.
+
+---
+
 ### Se escribe la ley de la bitácora, y un repaso de lo suelto de la semana (24-09)
 
 **Por qué esta entrada es distinta.** El usuario pidió que quedara como regla
@@ -1873,7 +1967,7 @@ de junio, julio y agosto.
 
 | # | Proyecto | Qué es y qué hace | Cómo trabajamos |
 |---|----------|-------------------|-----------------|
-| 1 | **Motor de Glosas (app web)** | La aplicación de `app/` que redacta con IA las respuestas técnico-jurídicas a las glosas (contrato, tarifas, norma). Corre en el PC del hospital (Docker, `/opt/motor-glosas`, se actualiza sola ~5 min tras cada cambio). | Todo cambio con su prueba de pytest, PR y CI en verde; la producción se actualiza sola. |
+| 1 | **Motor de Glosas (app web)** | La aplicación de `app/` que redacta con IA las respuestas técnico-jurídicas a las glosas (contrato, tarifas, norma). Corre en el PC de cartera con Python directo (`C:\motor-glosas\repo`, sin Docker desde agosto), publicado con el túnel de Cloudflare. Se actualiza con `tools\autodeploy_motor_local.cmd` (cada 5 min, o a mano con `YA`); un `git pull` a mano NO reinicia el motor (24-09). | Todo cambio con su prueba de pytest, PR y gate local en VERDE (`tools\VERIFICAR.cmd`); el CI de GitHub está sin minutos desde el 15-09. |
 | 2 | **Pre-auditoría SINAC** | Módulo del motor (página `/preauditoria`): radicación del paquete ADRES, devoluciones con oficio PDF y consecutivo, observaciones, informes de gestión. | Igual que el motor: es parte de la app. Los arreglos salen de lo que los 4 auditores ven en pantalla. |
 | 3 | **Proyecto ADRES / FURIPS** | Reclamaciones ADRES (victimas/eventos): validador FURIPS (Circular 022/2023), generador FUR, armado de carpetas de radicación (ej. paquete 31068), objeciones del ADRES en DGH, respuestas de glosa, registro de la respuesta del trámite en DGH y descuento de valores aceptados en FURIPS2. | Los archivos viven en `Z:\...\00.00PROYECTO ADRES`; Claude no ve ese disco: usted sube los archivos al chat o Claude entrega comandos/bots listos. |
 | 4 | **COOSALUD** | Organizar el ZIP del portal en lotes → consolidar → OBJECIONES para DGH → responder en el portal VCO (vco.ctamedicas.com). | SIEMPRE piloto de 1 factura antes del masivo. Guía: `docs/CONTEXTO_COOSALUD.md`. |
@@ -1952,6 +2046,16 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 24-09-2026 (tarde) — El motor del hospital corría código viejo; se destrabó el autodespliegue
+
+Detalle arriba, en «Los arreglos no le llegaban al motor del hospital». En
+corto: el motor del PC no se había reiniciado y seguía con código de antes del
+22-09; el autodespliegue no bajaba nada porque GitHub (sin minutos) marca todo
+en rojo. Se reinició el motor, el autodespliegue ya no cree en un rojo que
+nadie corrió, se corrigió la red de comillas del #809 (cuya explicación era
+falsa), una red que se podía llevar la petición de levantamiento, y la tarjeta
+del lote ahora dice qué concepto faltó y por qué.
 
 ### 24-09-2026 — Frente 12: 14 documentos nuevos, y una alerta que solo aparece si se leen dos oraciones separadas por tres páginas
 
@@ -18723,6 +18827,29 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ## 3) PENDIENTE
 
+### Motor del hospital y AU0602 (24-09, tarde — ver la entrada de arriba)
+
+- **Confirmar que AU0602 de la HUS0000538275, analizado con el motor ya
+  reiniciado, sale SIN la comilla `«`.** Es la última prueba de que la causa
+  era el motor viejo en memoria.
+- **Mirar `C:\motor-glosas\repo\data\autodeploy.log`** (las últimas líneas que
+  empiezan con `[`): si dice «EN ROJO: NO se aplica», el PC tiene llave de
+  GitHub y el arreglo de hoy (`NOCORRIO`) es lo que lo destraba; si dice «no
+  se pudo preguntar … se aplica igual», no tiene llave.
+- **Por qué AU0602 se cayó en el lote.** El motivo quedó en
+  `data\servidor.log`, entre «Glosa guardada ID=4630» y «ID=4631». Desde hoy
+  la tarjeta del lote lo muestra en pantalla.
+- **Volver a mirar el «papel nuevo» de la Fase 1** con el motor al día: lo que
+  se validó antes probablemente salió del motor viejo.
+- **Renovar la clave del túnel de Cloudflare** y revisar que haya un solo
+  conector (quedó visible en el chat el 24-09).
+- `estado_motor.ps1`: que recomiende `ACTUALIZAR_PAGINA.cmd` y no
+  `autodeploy … YA` cuando ve código viejo.
+- `ACTUALIZAR_PAGINA.cmd`: que confirme el reinicio con `proceso_arrancado_en`
+  antes de decir «LISTO».
+- El código **425458** en la alerta del concepto CL0101 de la 538275.
+- La red de la frase «definitiva» junta los párrafos del argumento al actuar.
+
 ### De la semana del 23-24-09 (chat aparte, ver detalle arriba en la entrada 24-09)
 
 - **SALUD TOTAL — corregir en el CÓDIGO del motor** (no solo a mano) que un
@@ -20275,6 +20402,12 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Lo primero, 24-09 tarde:** confirmar AU0602 sin la comilla con el motor ya
+reiniciado, y desde ahora **actualizar siempre con
+`tools\autodeploy_motor_local.cmd YA`, nunca con `git pull`**. Mientras GitHub
+no tenga minutos, el autodespliegue aplica solo lo que GitHub no alcanzó a
+correr (`NOCORRIO`), y el gate de verdad es el local.
 
 **Lo más urgente de la semana del 23-24-09:** el SER correcto de HUS555303
 (sin eso esa radicación a ADRES sigue trabada) y correr `DIAGNOSTICO_FECHA.bat`
