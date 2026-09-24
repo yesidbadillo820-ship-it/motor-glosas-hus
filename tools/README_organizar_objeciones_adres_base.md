@@ -215,14 +215,29 @@ simpático `053114` está como `53114`. El bot ahora los registra también con e
 cero (el CUPS tiene seis cifras), así que el manual manda sobre 435 códigos que
 antes tapaba el homologador.
 
-**Una hipótesis que se descartó, para no volver a ella.** Se pensó que la
-`HUS0000467077` había caído por llevar la ecografía `881701` con `31122` (la
-traducción del manual) y no con `31108` (el que nombra la glosa y el que DGH
-aceptó el 21-09). No es eso: en la `HUS0000465872` y la `HUS0000468465` la
-misma ecografía entró con `31108` el 21-09 **y** con `31122` el 22-09. DGH
-acepta los dos para ese servicio. La prueba contra las facturas que sí entraron
-es la que lo tumbó: **toda hipótesis se prueba contra las que entraron antes de
-tocar el bot**.
+**El código: cuando DGH rechaza la traducción del manual, va el de la glosa.**
+La respuesta de DGH al cargue del 24-09 (pantalla «Validación Proceso
+Importación») rechazó cuatro filas, todas con «la cuenta por cobrar no tiene
+asociado el servicio»:
+
+| Factura | Renglón | El manual dice | La glosa nombra | DGH ya había aceptado |
+|---|---|---|---|---|
+| `HUS0000467077` | ecografía `881701` (×2) | `31122` | `31108` | `31108`, en esa misma cuenta (21-09) |
+| `HUS0000462496` | catéter yugular `389102` | `37504` | `9185` | `9185`, en la `HUS0000468465` |
+| `HUS0000463165` | catéter yugular `389102` | `37504` | `9185` | `9185`, en la `HUS0000468465` |
+
+Así que ahora, **sólo cuando DGH ya rechazó la traducción en esa cuenta**
+(`--errores`), va el código que nombra la glosa si DGH lo aceptó —en esa cuenta,
+o si no en otra—. Sin ese rechazo la traducción no se toca: en la
+`HUS0000465872` la misma ecografía entró con `31122`. (Por eso la primera
+versión de la regla, que cambiaba el código con sólo ver el de la glosa
+aceptado, se había quitado: cambiaba dos facturas que ya habían entrado.)
+El renglón queda con ese código para que el cupo y las comprobaciones lo
+cuenten igual, y en `REVISAR` sale qué rechazó DGH.
+
+La pantalla de DGH se puede pasar al bot copiando el archivo que se subió y
+agregándole la columna `MensajeValidacion` con el mensaje de cada fila
+rechazada (DGH cuenta las filas como Excel: el encabezado es la fila 1).
 
 ---
 

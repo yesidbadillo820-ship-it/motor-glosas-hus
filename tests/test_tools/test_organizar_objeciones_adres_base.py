@@ -1455,3 +1455,118 @@ def test_el_archivo_de_grabar_por_errores_avisa_con_que_opcion_va(tmp_path, capl
     with pytest.raises(SystemExit):
         ob.leer_veredicto_dgh([err])
     assert "--errores-al-grabar" in caplog.text
+
+
+# ─── Cuando DGH rechaza la traducción del manual, va el código de la glosa ──
+#
+# Cargue del 24-09-2026 (pantalla de Validación Proceso Importación):
+# - HUS0000467077, ecografía 881701: DGH rechazó el 31122 del manual; la glosa
+#   nombra 31108, que DGH le había aceptado a esa misma cuenta el 21-09.
+# - HUS0000462496 y HUS0000463165, catéter yugular 389102: DGH rechazó el
+#   37504; la glosa nombra 9185, que DGH aceptó en la HUS0000468465.
+# Sin rechazo, la traducción se queda: en la HUS0000465872 la misma ecografía
+# entró con 31122.
+
+OBS_ECO_RINON = "4010- ítem ya cobrado -Riñones, bazo, aorta o adrenales-Procedimientos-31108"
+OBS_CATETER = (
+    "4010- ítem ya cobrado -Colocación catéter venoso central, subclavio, "
+    "femoral, yugular o peritoneal por punción-Procedimientos-9185"
+)
+
+
+def _eco(valor: int = 160500, veces: int = 1) -> dict[str, list[LineaDgh]]:
+    return {
+        "HUS0000467077": [
+            _linea("881701", "ECOGRAFIA COMO GUIA PARA PROCEDIMIENTOS", valor) for _ in range(veces)
+        ]
+    }
+
+
+def test_si_dgh_rechazo_la_traduccion_va_el_codigo_que_nombra_la_glosa():
+    filas = [("HUS0000467077", "FA2702", 160500, OBS_ECO_RINON)]
+    v = {"HUS0000467077": {"ok": {"31108"}, "mal": {"31122"}}}
+    trazas: list[dict] = []
+    regs, _ = ob.armar_desde_el_dgh(
+        filas,
+        IDX,
+        fecha=FECHA,
+        servicios_dgh=_eco(),
+        manual={"881701": "31122"},
+        trazas=trazas,
+        veredicto=v,
+    )
+    assert regs[0]["SLNSERPRO"] == "31108"
+    assert "31122" in trazas[0]["aviso"]
+
+
+def test_vale_el_codigo_que_dgh_acepto_en_otra_cuenta():
+    """El 9185 lo aceptó DGH en la 468465; en la 462496 rechazó el 37504."""
+    filas = [("HUS0000462496", "SO3601", 173200, OBS_CATETER)]
+    dgh = {"HUS0000462496": [_linea("389102", "INSERCION DE CATETER YUGULAR", 173200)]}
+    v = {
+        "HUS0000462496": {"ok": set(), "mal": {"37504"}},
+        "HUS0000468465": {"ok": {"9185"}, "mal": set()},
+    }
+    regs, _ = ob.armar_desde_el_dgh(
+        filas, IDX, fecha=FECHA, servicios_dgh=dgh, manual={"389102": "37504"}, veredicto=v
+    )
+    assert regs[0]["SLNSERPRO"] == "9185"
+
+
+def test_sin_rechazo_de_dgh_la_traduccion_se_queda():
+    """HUS0000465872: la ecografía entró con 31122 aunque DGH también aceptaba 31108."""
+    filas = [("HUS0000465872", "FA2702", 160500, OBS_ECO_RINON)]
+    dgh = {"HUS0000465872": [_linea("881701", "ECOGRAFIA COMO GUIA", 160500)]}
+    v = {"HUS0000465872": {"ok": {"31108"}, "mal": set()}}
+    regs, _ = ob.armar_desde_el_dgh(
+        filas, IDX, fecha=FECHA, servicios_dgh=dgh, manual={"881701": "31122"}, veredicto=v
+    )
+    assert regs[0]["SLNSERPRO"] == "31122"
+
+
+def test_si_dgh_nunca_acepto_el_de_la_glosa_no_se_cambia_a_ciegas():
+    filas = [("HUS0000467077", "FA2702", 160500, OBS_ECO_RINON)]
+    v = {"HUS0000467077": {"ok": set(), "mal": {"31122"}}}
+    regs, _ = ob.armar_desde_el_dgh(
+        filas, IDX, fecha=FECHA, servicios_dgh=_eco(), manual={"881701": "31122"}, veredicto=v
+    )
+    assert regs[0]["SLNSERPRO"] == "31122"
+
+
+def test_el_codigo_de_otro_renglon_no_se_le_pone_a_este():
+    """Si otro renglón de la cuenta se traduce al código de la glosa, es de él."""
+    filas = [("HUS0000467077", "FA2702", 160500, OBS_ECO_RINON)]
+    dgh = {
+        "HUS0000467077": [
+            _linea("881701", "ECOGRAFIA COMO GUIA PARA PROCEDIMIENTOS", 160500),
+            _linea("881302", "ECOGRAFIA DE ABDOMEN", 90000),
+        ]
+    }
+    v = {"HUS0000467077": {"ok": {"31108"}, "mal": {"31122"}}}
+    regs, _ = ob.armar_desde_el_dgh(
+        filas,
+        IDX,
+        fecha=FECHA,
+        servicios_dgh=dgh,
+        manual={"881701": "31122", "881302": "31108"},
+        veredicto=v,
+    )
+    assert regs[0]["SLNSERPRO"] == "31122"
+
+
+def test_el_codigo_de_la_glosa_no_lo_deshacen_los_pasos_de_despues():
+    """Ni el reparto por cupo ni el cambio de códigos lo devuelven al 31122."""
+    filas = [("HUS0000467077", "FA2702", 160500, OBS_ECO_RINON)] * 2
+    dgh = _eco(veces=2)
+    v = {"HUS0000467077": {"ok": {"31108"}, "mal": {"31122"}}}
+    manual = {"881701": "31122"}
+    trazas: list[dict] = []
+    regs, _ = ob.armar_desde_el_dgh(
+        filas, IDX, fecha=FECHA, servicios_dgh=dgh, manual=manual, trazas=trazas, veredicto=v
+    )
+    assert ob.cambiar_los_que_la_cuenta_no_tiene(regs, trazas, dgh, manual, v) == 0
+    regs, trazas, movidas, partidas = ob.repartir_por_capacidad(regs, trazas, dgh, manual, v)
+    assert [r["SLNSERPRO"] for r in regs] == ["31108", "31108"]
+    assert (movidas, partidas) == (0, 0)
+    assert ob.valores_que_no_caben_en_el_servicio(regs, dgh, manual) == []
+    assert ob.codigos_que_la_cuenta_no_tiene(regs, dgh, manual, v) == []
