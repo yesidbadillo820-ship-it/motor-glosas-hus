@@ -2143,8 +2143,18 @@ revisión de códigos (incluido el `1503` del bloqueo simpático y el `19792G`).
 22-09; lo único distinto fue la fecha, que Yesid cambió a 18-09. Si DGH le
 había dicho algo de la fecha, ésa era la causa y hay que dejarla como regla.
 
-**Se entregó** `OBJECIONES_ADRES_18092026_FALTAN_3.xlsx` (321 filas, 3
-facturas, $46.932.991, 3/3 cuadran) y su `CRUCE`.
+**Se entregó** `OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx` (607
+filas, las 9 facturas, CDCONSEC 1 a 9, $138.759.641, 9/9 cuadran) y su
+`CRUCE`, con las 4 filas rechazadas ya corregidas.
+
+**Se incumplió una regla fija, y queda anotado para que no se repita.** Antes
+de ese archivo se entregó uno con **sólo las 3 facturas que faltaban**
+(`…_FALTAN_3.xlsx`), contra la regla del auditor del 21 y el 23-09: *«si el
+cargue de OBJECIONES sale con error, se vuelve a subir el archivo COMPLETO,
+nunca sólo la parte corregida»* (está en CLAUDE.md, Reglas del repo). Yesid lo
+señaló y se corrigió con el archivo completo. La causa: Claude decidió por su
+cuenta que las 6 ya cargadas no debían volver a ir, en vez de cumplir la regla
+o preguntar (mandamiento 9). **Ese archivo de 3 no se usa.**
 
 
 Yesid subió el `OBJECIONES_ADRES_22092026.xlsx`: entraron 28 facturas y
@@ -19069,11 +19079,10 @@ ya resuelto el 23-09)
   configurar». Sigue el llenado normal de la memoria con cada export y con
   cada factura que se audita.
 ### ADRES — las 3 facturas que faltan del lote (24-09, noche)
-- **Grabar en DGH las 6 que ya pasaron** (quedaron en la grilla de
-  «Recepciones de Objeción»).
-- **Subir `OBJECIONES_ADRES_18092026_FALTAN_3.xlsx`** (462496, 463165, 467077).
-  Como ya pasaron los códigos, DGH puede traer ahora errores de VALOR: si
-  salen, guardar el archivo o la pantalla y pasármelos.
+- **Subir `OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx`** (las 9, con
+  las 4 filas corregidas). Como ya pasaron los códigos, DGH puede traer ahora
+  errores de VALOR: si salen, guardar el archivo o la pantalla y pasármelos.
+  El de sólo 3 facturas NO se usa.
 - **Contar si DGH había dicho algo de la fecha** el 22-09: cinco facturas
   entraron con las mismas filas y sólo la fecha cambiada (18-09).
 ### ADRES — lo que falta del lote (22-09, noche)
@@ -20595,8 +20604,8 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**ADRES, 24-09 noche:** grabar las 6 facturas que ya pasaron y subir las 3
-que faltan (`OBJECIONES_ADRES_18092026_FALTAN_3.xlsx`). Si DGH trae errores de
+**ADRES, 24-09 noche:** subir el archivo completo de las 9
+(`OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx`). Si DGH trae errores de
 valor, pasarme el archivo o la pantalla: el bot aprende solo (`--errores` o
 `--errores-al-grabar`).
 
