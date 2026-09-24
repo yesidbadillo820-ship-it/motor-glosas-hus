@@ -2217,6 +2217,44 @@ _RE_EVENTO_ADVERSO = re.compile(
 )
 
 
+_BLOQUE_DEL_FUNDAMENTO = re.compile(
+    r"(?P<cab>FUNDAMENTO NORMATIVO — )"
+    r"(?P<rotulo>\d+\s+normas?\s+(?:más\s+)?relevantes?\s+para\s+este\s+caso)"
+    r"(?P<medio>:</div>\s*<div[^>]*>)(?P<lista>.*?)(?P<fin></div>)",
+    re.DOTALL,
+)
+
+
+def _sin_el_art_168_en_el_fundamento(html: str, pat_art168: "re.Pattern[str]") -> tuple[str, int]:
+    """Quita el renglón del art. 168 del FUNDAMENTO NORMATIVO y corrige el rótulo.
+
+    Si no queda ninguna norma, se va el recuadro entero: es lo mismo que hace
+    `_generar_dictamen_html` cuando la lista llega vacía.
+    """
+    m = _BLOQUE_DEL_FUNDAMENTO.search(html or "")
+    if not m:
+        return html, 0
+    renglones = [r for r in re.split(r"<br\s*/?>", m.group("lista")) if r.strip()]
+    quedan = [r for r in renglones if not pat_art168.search(r)]
+    if len(quedan) == len(renglones):
+        return html, 0
+    if not quedan:
+        # El recuadro de afuera abre dos <div> antes del rótulo y cierra
+        # justo después de la lista.
+        ini = html.rfind("<div", 0, html.rfind("<div", 0, m.start()))
+        fin = html.find("</div>", m.end())
+        if ini >= 0 and fin >= 0:
+            return html[:ini] + html[fin + len("</div>") :], len(renglones)
+        return html, 0
+    rotulo = (
+        "1 norma relevante para este caso"
+        if len(quedan) == 1
+        else f"{len(quedan)} normas más relevantes para este caso"
+    )
+    nuevo = m.group("cab") + rotulo + m.group("medio") + "<br>".join(quedan) + m.group("fin")
+    return html[: m.start()] + nuevo + html[m.end() :], len(renglones) - len(quedan)
+
+
 def _neutralizar_art_168_fuera_de_contexto(
     dictamen: str,
     texto_glosa: str | None = None,
@@ -2263,10 +2301,37 @@ def _neutralizar_art_168_fuera_de_contexto(
     # cuando no hay un artículo concreto que invocar. Lo honesto es decirlo
     # con una frase que se lea como lo que es —una remisión general— y no
     # como el nombre de un documento.
-    nuevo, n = pat_art168.subn(
-        "LAS REGLAS GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD",
-        dictamen,
+    #
+    # 24-09-2026 (AU0602 de la HUS0000538275, GL-4637) — LA CITA Y SU TEXTO SE
+    # VAN JUNTOS. La IA escribió «EL ARTÍCULO 168 DE LA LEY 100 DE 1993 «LA
+    # ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA EN FORMA OBLIGATORIA…», Y
+    # LA RESOLUCIÓN 2284/2023…». Esta red cambiaba la cita por la frase general,
+    # pero el texto citado solo lo quitaba si encontraba el punto dentro de 200
+    # letras. En esa oración, larga, no lo encontró, y el escrito quedó
+    # atribuyéndole a «las reglas generales» un texto de urgencias en una
+    # cirugía programada. Ahora el texto entre comillas pegado a la cita se va
+    # con ella, y una cita de urgencias suelta se va sola, sin llevarse lo que
+    # sigue hasta el punto.
+    #
+    # Y en el FUNDAMENTO NORMATIVO el renglón se QUITA, no se cambia: ese
+    # filtro ya corrió cuando se armó el escrito, así que la frase general
+    # quedaba en la lista como si fuera una norma, bajo un rótulo de «3 normas».
+    frase_general = "LAS REGLAS GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD"
+    pat_art168_con_su_texto = re.compile(
+        pat_art168.pattern
+        + r"(?:\s*,?\s*(?:QUE\s+)?(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|REZA|CONSAGRA)"
+        r"(?:\s+QUE)?)?\s*:?\s*(?:«[^«»]*»|“[^”]*”|\"[^\"]*\")",
+        re.IGNORECASE,
     )
+    nuevo, n0 = _sin_el_art_168_en_el_fundamento(dictamen, pat_art168)
+    nuevo, n1 = pat_art168_con_su_texto.subn(frase_general, nuevo)
+    nuevo, n = pat_art168.subn(frase_general, nuevo)
+    pat_cita_de_urgencias = re.compile(
+        r"\s*[,:]?\s*(?:«\s*|“\s*|\"\s*)LA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\b"
+        r"[^«»“”\"]*(?:»|”|\")",
+        re.IGNORECASE,
+    )
+    nuevo, n3 = pat_cita_de_urgencias.subn("", nuevo)
     # También frase suelta "atención inicial de urgencias" cuando no aplica
     pat_atencion_inicial = re.compile(
         r"\bLA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\s+"
@@ -2274,6 +2339,7 @@ def _neutralizar_art_168_fuera_de_contexto(
         re.IGNORECASE,
     )
     nuevo, n2 = pat_atencion_inicial.subn("", nuevo)
+    n += n0 + n1 + n3
     if n + n2:
         logger.warning(
             f"[ART-168-FUERA-CONTEXTO] {n + n2} cita(s) de Art. 168 Ley 100 "
@@ -6537,6 +6603,37 @@ def _es_descripcion_rota(descripcion: str) -> bool:
     return not re.search(r"[A-ZÁÉÍÓÚÑ]{5,}", d)
 
 
+# El renglón de un concepto, como lo arma la pantalla del lote
+# (`cargarConceptoDeFactura`: «CÓDIGO - nombre - CUPS x - servicio - Valor
+# objetado: $ … - observación», unido con « - ») y el reanálisis del servidor
+# (lo mismo, unido con « — »). Lo que va entre el código y «Valor objetado» es
+# la descripción del servicio que la entidad glosó.
+_RENGLON_DEL_CONCEPTO = re.compile(
+    r"\bCUPS\s*:?\s*(?P<codigo>[A-Z0-9][A-Z0-9.\-]{1,24})\s+[-–—]\s+"
+    r"(?P<descripcion>[^\n]{3,200}?)\s+[-–—]\s+VALOR\s+OBJETADO\b",
+    re.IGNORECASE,
+)
+
+
+def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tuple[str, str] | None:
+    """(código, descripción) del servicio según el renglón del concepto, o None.
+
+    Si la glosa trae varios renglones, solo sirve el del código que ya se
+    conoce; sin ese dato no se adivina cuál es.
+    """
+    renglones = [
+        (m.group("codigo").strip(), m.group("descripcion").strip(" .,;:–—-"))
+        for m in _RENGLON_DEL_CONCEPTO.finditer(texto_glosa or "")
+    ]
+    if len(renglones) == 1:
+        return renglones[0]
+    conocido = (cups or "").strip().upper()
+    for codigo, descripcion in renglones:
+        if conocido and codigo.upper() == conocido:
+            return codigo, descripcion
+    return None
+
+
 def _linea_servicio_determinista(
     cups: str, servicio_del_modelo: str, texto_glosa: str, codigo_glosa: str = ""
 ) -> str:
@@ -6562,9 +6659,23 @@ def _linea_servicio_determinista(
 
     La descripción del modelo se usa como último recurso y SIEMPRE se le quita
     la causal: nunca aporta el código, porque el código no se lo pedimos a él.
+
+    24-09-2026 (CL0101 de la HUS0000538275, GL-4638): antes que la del modelo,
+    la descripción que la propia glosa le da al servicio. Salió «Servicio
+    objetado: PROCEDIMIENTO QUIRÚRGICO» —lo que escribió el modelo— cuando lo
+    objetado era la estancia: el renglón del concepto decía «CUPS 129A02H -
+    INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE - Valor
+    objetado…», pero 129A02H no es un CUPS del catálogo y el extractor ni lo
+    reconoció. Ese renglón es el dato de qué se facturó; se lee de ahí.
     """
     _desc_oficial = ""
     cups = (cups or "").strip()
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa, cups)
+    if renglon:
+        # El código del renglón manda sobre el extraído: en el AU0601 de la
+        # misma factura el extractor tomó «2230», que es la referencia del
+        # drenaje («…SIN CONECTOR-REF: 2230»), y no el código FMQ943.
+        cups = renglon[0]
     if cups:
         try:
             from app.services.cups_soat_service import descripcion_cups
@@ -6576,6 +6687,8 @@ def _linea_servicio_determinista(
     en_catalogo = bool(cups) and _cups_esta_en_catalogo(cups)
     if _desc_oficial:
         descripcion = _desc_oficial
+    elif renglon:
+        descripcion = renglon[1]
     else:
         # Las dos limpiezas, encadenadas: la primera se ocupa del código
         # rotulado («código CL4506»), la segunda del código a secas entre
