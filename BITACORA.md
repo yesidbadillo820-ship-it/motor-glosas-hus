@@ -2119,7 +2119,33 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
-### 24-09-2026 (noche) — ADRES: por qué DGH dejó por fuera 9 facturas, y el archivo para volverlas a subir
+### 24-09-2026 (noche, 2) — ADRES: DGH contestó; entraron 6 y faltan 3
+
+Yesid subió el archivo de las 9 facturas. **DGH dejó entrar 6**
+(`462534, 462678, 465590, 466660, 466916, 468782`) y rechazó cuatro filas de
+las otras tres, todas por el código del servicio:
+
+| Factura | Servicio | Iba con | DGH no lo tiene; va con |
+|---|---|---|---|
+| `HUS0000462496` | catéter yugular | `37504` (el manual) | **`9185`** (lo nombra la glosa y DGH lo aceptó en la 468465) |
+| `HUS0000463165` | catéter yugular | `37504` | **`9185`** |
+| `HUS0000467077` | ecografía, 2 veces | `31122` (el manual) | **`31108`** (lo nombra la glosa y DGH se lo aceptó a esa misma cuenta el 21-09) |
+
+La sospecha de la 467077 era buena: el `31122` sí era el problema en esa
+cuenta, aunque en la 465872 haya entrado. **Cada cuenta es distinta**, y lo que
+manda es lo que DGH dice de ESA cuenta. El bot ya lo aplica solo: cuando DGH
+rechaza la traducción del manual en una cuenta, pone el código que nombra la
+glosa si DGH lo ha aceptado. Todas las demás filas de las 9 pasaron la
+revisión de códigos (incluido el `1503` del bloqueo simpático y el `19792G`).
+
+**Ojo con la fecha:** cinco de las seis que entraron (`462534, 462678,
+465590, 466916, 468782`) llevaban **exactamente las mismas filas** que el
+22-09; lo único distinto fue la fecha, que Yesid cambió a 18-09. Si DGH le
+había dicho algo de la fecha, ésa era la causa y hay que dejarla como regla.
+
+**Se entregó** `OBJECIONES_ADRES_18092026_FALTAN_3.xlsx` (321 filas, 3
+facturas, $46.932.991, 3/3 cuadran) y su `CRUCE`.
+
 
 Yesid subió el `OBJECIONES_ADRES_22092026.xlsx`: entraron 28 facturas y
 **quedaron por fuera 9** —`HUS0000462496, 462534, 462678, 463165, 465590,
@@ -19042,15 +19068,14 @@ ya resuelto el 23-09)
   Excel del 23-09 mostró «pendiente de leer», no «ruta del servidor sin
   configurar». Sigue el llenado normal de la memoria con cada export y con
   cada factura que se audita.
-### ADRES — las 9 facturas que quedaron por fuera (24-09, noche)
-- **Subir `OBJECIONES_ADRES_18092026.xlsx`** (las 9) y **guardar el archivo de
-  errores que devuelva DGH** —la hoja `VALIDACIONIMPORTACION` o el de
-  `MensajeValidacion`— para pasármelo junto con el archivo subido. DGH graba
-  las que estén bien y dice por qué no graba las otras.
-- Si la `HUS0000462534` vuelve a caer: mirar en la pantalla de glosas de DGH
-  qué código tiene esa cuenta para el **bloqueo simpático** (va con 1503).
-- Si caen la 462496 o la 463165 por el **potasio arterial `19792G`**: probar
-  el código con el espacio al final, como lo tiene DGH.
+### ADRES — las 3 facturas que faltan del lote (24-09, noche)
+- **Grabar en DGH las 6 que ya pasaron** (quedaron en la grilla de
+  «Recepciones de Objeción»).
+- **Subir `OBJECIONES_ADRES_18092026_FALTAN_3.xlsx`** (462496, 463165, 467077).
+  Como ya pasaron los códigos, DGH puede traer ahora errores de VALOR: si
+  salen, guardar el archivo o la pantalla y pasármelos.
+- **Contar si DGH había dicho algo de la fecha** el 22-09: cinco facturas
+  entraron con las mismas filas y sólo la fecha cambiada (18-09).
 ### ADRES — lo que falta del lote (22-09, noche)
 - **Conseguir el export de la pantalla de glosas de DGH** —la de `Tipo · Id
   RIPS · Servicio · Codigo Cups · Valor Servicio`— para las facturas del lote.
@@ -20570,9 +20595,9 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
-(`OBJECIONES_ADRES_18092026.xlsx`) y traer el archivo de errores de DGH si
-alguna vuelve a caer. Con ese archivo el bot aprende solo (`--errores` o
+**ADRES, 24-09 noche:** grabar las 6 facturas que ya pasaron y subir las 3
+que faltan (`OBJECIONES_ADRES_18092026_FALTAN_3.xlsx`). Si DGH trae errores de
+valor, pasarme el archivo o la pantalla: el bot aprende solo (`--errores` o
 `--errores-al-grabar`).
 
 **Lo primero, 24-09 tarde:** confirmar AU0602 sin la comilla con el motor ya

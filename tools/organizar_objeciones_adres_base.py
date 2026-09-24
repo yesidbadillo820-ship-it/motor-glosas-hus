@@ -172,6 +172,11 @@ AVISO_SIN_SERVICIO = (
     "la glosa no nombra ningún servicio (es de la reclamación completa): no hay contra qué cruzar"
 )
 
+AVISO_LO_DICE_DGH = (
+    "DGH rechazó en esta cuenta la traducción del manual: va el código que nombra "
+    "la glosa, que DGH sí aceptó. Confirmar"
+)
+
 # Lo más que se aparta el valor de un renglón del export del que DGH dice
 # tener, para darlo por el mismo servicio redondeado distinto. Los casos
 # medidos son de 1 y 2 pesos (cantidad × unitario redondeado a otro lado).
@@ -527,11 +532,6 @@ def leer_veredicto_dgh(rutas: list[Path]) -> dict[str, dict[str, set[str]]]:
 RE_VALOR_DEL_SERVICIO = re.compile(r"valor del servicio\s*\(\s*([\d.,]+)\s*\)", re.IGNORECASE)
 
 
-def _pesos_de_dgh(texto: str) -> int:
-    """`82.234,00` → 82234: DGH escribe los miles con punto y los centavos con coma."""
-    return int(texto.split(",")[0].replace(".", "") or 0)
-
-
 def leer_valores_de_dgh(pares: list[tuple[Path, Path]]) -> dict[str, set[int]]:
     """{factura: lo que DGH dijo que valen sus servicios} en los errores al GRABAR.
 
@@ -591,7 +591,7 @@ def leer_valores_de_dgh(pares: list[tuple[Path, Path]]) -> dict[str, set[int]]:
                 factura = documentos.get(str(f[i_doc]).strip())
                 m = RE_VALOR_DEL_SERVICIO.search(str(f[i_msg] or ""))
                 if factura and m:
-                    valores[factura].add(_pesos_de_dgh(m.group(1)))
+                    valores[factura].add(a_entero(m.group(1)))  # «82.234,00» → 82234
         finally:
             wb.close()
     return dict(valores)
@@ -1390,6 +1390,7 @@ def armar_desde_el_dgh(
     consecutivo: int = CDCONSEC_DEFAULT,
     trazas: list[dict] | None = None,
     glosado: dict[str, int] | None = None,
+    veredicto: dict[str, dict[str, set[str]]] | None = None,
 ) -> tuple[list[dict], list[str]]:
     """Arma el archivo **desde los servicios que DGH tiene glosados**, no desde la BASE.
 
@@ -1425,6 +1426,19 @@ def armar_desde_el_dgh(
     ADRES no lo glosó—. En el lote del 22-09 se resolvieron 1.221 de los 1.317
     renglones; los 96 restantes son de dos facturas que el ADRES glosó sólo en
     parte (`HUS0000466438` y `HUS0000462372`).
+
+    **El código que se escribe** es la traducción del manual, salvo cuando DGH
+    ya dijo que esa cuenta **no la tiene** (`veredicto`) y la glosa nombra otro
+    código que DGH sí aceptó —en esa cuenta si lo hay, si no en otra—. Lo
+    enseñó el cargue del 24-09-2026: la ecografía `881701` de la
+    `HUS0000467077` el manual la traduce a `31122` y DGH lo rechazó; la glosa
+    nombra `31108`, que DGH le había aceptado a esa misma cuenta el 21-09. Y
+    el catéter yugular `389102` de la `HUS0000462496` y la `HUS0000463165`:
+    rechazó el `37504` del manual; la glosa nombra `9185`, que DGH aceptó en la
+    `HUS0000468465` para el mismo renglón.
+
+    Sin ese rechazo de DGH la traducción no se toca: en la `HUS0000465872` la
+    misma ecografía entró con `31122`.
 
     Devuelve (registros, avisos).
     """
@@ -1474,6 +1488,30 @@ def armar_desde_el_dgh(
             if not g["usada"] and g["valor"] == linea.valor:
                 return g, "coincide el valor y nada más"
         return None, ""
+
+    aceptados_en_otra: set[str] = {c for d in (veredicto or {}).values() for c in d.get("ok", ())}
+
+    def _codigo_para(linea: LineaDgh, g: dict, factura: str) -> tuple[str, str]:
+        """(código que va en SLNSERPRO, aviso si no es la traducción del manual)."""
+        soat = manual.get(str(linea.codigo), str(linea.codigo))
+        nombra = str(g["cod"] or "").strip()
+        dicho = (veredicto or {}).get(factura, {})
+        if not nombra or _igual(nombra, soat) or soat not in dicho.get("mal", set()):
+            return soat, ""
+        if nombra in dicho.get("mal", set()) or manual.get(nombra, nombra) != nombra:
+            return soat, ""
+        if nombra not in dicho.get("ok", set()) and nombra not in aceptados_en_otra:
+            return soat, ""
+        # Si otro renglón de la cuenta se traduce a ese código, el código es
+        # de ese renglón y no de este.
+        otros = {
+            manual.get(str(x.codigo), str(x.codigo))
+            for x in servicios_dgh.get(factura, [])
+            if x is not linea
+        }
+        if any(_igual(nombra, o) for o in otros):
+            return soat, ""
+        return nombra, f"{AVISO_LO_DICE_DGH} → DGH rechazó el {soat} ({linea.codigo})"
 
     registros: list[dict] = []
     avisos: list[str] = []
@@ -1529,8 +1567,13 @@ def armar_desde_el_dgh(
 
         codigos_factura = {str(g["causal"]) for _, g, _ in emparejados}
         tipo = crotipobj_factura(codigos_factura)
-        for linea, g, motivo in emparejados:
-            soat = manual.get(str(linea.codigo), str(linea.codigo))
+        codigos = [_codigo_para(linea, g, factura) for linea, g, _ in emparejados]
+        for (linea, _, _), (soat, aviso_codigo) in zip(emparejados, codigos):
+            if aviso_codigo:
+                # El renglón queda con el código que DGH acepta, para que el
+                # cupo y las comprobaciones de más abajo lo cuenten con él.
+                linea.codigo = soat
+        for (linea, g, motivo), (soat, aviso_codigo) in zip(emparejados, codigos):
             registros.append(
                 {
                     "CDCONSEC": str(consec[factura]),
@@ -1569,10 +1612,15 @@ def armar_desde_el_dgh(
                             linea=linea,
                             confianza="ALTA" if "nombra este" in motivo else "MEDIA",
                             motivos=motivo,
-                            aviso=(
-                                ""
-                                if "nombra este" in motivo
-                                else f"{AVISO_DE_LA_FACTURA} → {motivo}"
+                            aviso="; ".join(
+                                a
+                                for a in (
+                                    ""
+                                    if "nombra este" in motivo
+                                    else f"{AVISO_DE_LA_FACTURA} → {motivo}",
+                                    aviso_codigo,
+                                )
+                                if a
                             ),
                         ),
                     )
@@ -1955,6 +2003,7 @@ def main(argv: list[str] | None = None) -> int:
             consecutivo=args.consecutivo,
             trazas=trazas,
             glosado=glosado,
+            veredicto=veredicto,
         )
     else:
         registros = construir_registros(
