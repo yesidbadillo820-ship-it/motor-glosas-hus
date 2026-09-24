@@ -10,7 +10,7 @@
 
 ---
 
-### El motor le daba a la IA el código equivocado, y el art. 168 se lo entregaba él mismo (24-09, noche)
+### El motor le daba a la IA el código equivocado, y el art. 168 queda para decidir (24-09, noche)
 
 **Lo que se vio.** Con el #815 ya en el PC, Yesid volvió a correr el lote de
 la **HUS0000538275** (GL-4639 a GL-4641).
@@ -52,32 +52,46 @@ la **HUS0000538275** (GL-4639 a GL-4641).
    «VALIDADO». Falta el texto crudo para confirmarlo, y «DRENAJE DE SILICONA
    SEGUNDO» sigue sin explicar.
 
-**Arreglado esa misma noche** (los tres son arreglos de datos, ninguna red
-nueva):
+**Arreglado esa misma noche** (arreglos de datos, ninguna red nueva):
 
-1. El código que la glosa rotula «CUPS» manda («CUPS FMQ943», «CUPS 129A02H»),
-   con los mismos filtros de siempre (causal, fecha, factura, plata).
-2. La limpieza que corrige el código de la glosa ya no toca los códigos que la
-   limpieza de los CUPS acaba de dejar como «código».
-3. El art. 168 solo se le entrega a la IA si la glosa es de urgencias. La regla
-   es la misma con que el motor ya lo borraba del escrito, así que no se
-   pierde nada que hoy llegue al papel. Queda en «NO CITES».
+1. **El código que recibe la IA sale del renglón del concepto** («CUPS X -
+   servicio - Valor objetado»), si el texto trae uno solo, con los mismos
+   filtros de siempre. En cualquier otro formato el lector de códigos hace lo
+   mismo que antes.
+2. **La limpieza que corrige el código de la glosa ya no toca los códigos que
+   la limpieza de los CUPS acaba de dejar como «código»**, salvo que la IA los
+   haya puesto como código de la glosa («LA GLOSA CÓDIGO 2230»): esos se
+   corrigen como siempre.
 
-**Costo:** cambia lo que recibe la IA en esas glosas; la primera vez que se
-vuelva a analizar cada una, se consulta la IA de nuevo.
+**La revisión corta tumbó dos cosas antes de que llegaran al hospital:**
 
-**Pruebas:** 42 nuevas con los tres renglones reales y la cadena completa del
-motor; con la versión anterior fallan 30. Verificación local: la primera corrida dio ROJO por una sola prueba, de agosto,
-que pedía lo contrario (ver el párrafo siguiente); se actualizó y se está
-repitiendo. Revisión corta: en curso.
+- **La primera versión del arreglo 1** tomaba el primer «CUPS X» de cualquier
+  parte del texto. En la observación de la entidad («SE RECONOCE COMO
+  CONSULTA DE CONTROL CUPS 890301», «DEBE FACTURARSE CON CUPS 890302») o en
+  «RESOLUCIÓN CUPS 2641» le ganaba al código facturado: salía en el prompt,
+  en el «Servicio objetado» de las glosas de tarifa y en la base. Se rehízo
+  para que solo mande el renglón del concepto, y esos formatos quedaron
+  fijados en las pruebas con el resultado de siempre.
+- **Un tercer arreglo, el del art. 168, se retiró.** Era dejar de entregarle
+  el artículo a la IA cuando la glosa no es de urgencias, con la misma regla
+  con que la red lo borra. Pero esa regla (de junio) **no reconoce
+  «URGENCIAS» en plural**: «el paciente ingresó por urgencias» o «SALA DE
+  URGENCIAS» cuentan como NO urgencia, y «LA EPS PLANTEA…» también (busca
+  «TEA», de autismo, y lo encuentra dentro de «PLANTEA»). Con el arreglo, a
+  glosas de urgencias de verdad se les habría dicho a la IA «no cites el art.
+  168, no consta urgencia». Comprobado con un caso del juego dorado
+  (`sanitas_au0102_si_es_de_autorizacion`). Qué hacer con el art. 168 es
+  qué defensa se le empuja a la IA: **se le preguntó al auditor** (ver
+  PENDIENTE).
 
-**Cambia una decisión del 05-08 (OT-007):** una glosa «sin autorización
-previa» que no dice que fue urgencia ya no recibe el texto del art. 168. La
-red de junio ya lo borraba del escrito en ese caso, y el propio prompt
-prohíbe afirmar urgencias que no constan (módulo AU, supuesto B): entregarlo
-y borrarlo después es lo que dejó el texto de urgencias huérfano en el
-GL-4640. Si el auditor prefiere que lo reciba, hay que cambiar también la
-red, que hoy lo borra igual.
+**Costo:** cambia lo que recibe la IA en las glosas cuyo renglón trae el
+código («CUPS FMQ943», «CUPS 129A02H»); la primera vez que se vuelva a
+analizar cada una, se consulta la IA de nuevo.
+
+**Pruebas:** 32 nuevas con los tres renglones reales, los formatos de la
+revisión y la cadena completa del motor más la última milla; con el código
+anterior fallan 12. Verificación local: se corre sobre la versión final
+antes de abrir el PR.
 
 **Límite, dicho claro:** esto cambia lo que la IA recibe. Que escriba bien se
 ve en el próximo lote de la 538275, no antes.
@@ -19327,18 +19341,38 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   concepto~~: **arreglados el 24-09 (noche)**. Falta verlos en el PC: volver a
   correr el lote de la 538275 después de actualizar.
 - ~~El extractor de CUPS toma la referencia del producto como código~~
-  («2230» en el AU0601): **arreglado el 24-09 (noche)**; el código que la
-  glosa rotula «CUPS» manda. Falta verlo en el próximo lote de la 538275.
+  («2230» en el AU0601): **arreglado el 24-09 (noche)**; manda el código del
+  renglón del concepto. Falta verlo en el próximo lote de la 538275. Efecto
+  de transición: una glosa guardada antes con el código viejo que se vuelva a
+  analizar desde el formulario (sin concepto) no la encuentra el
+  anti-duplicado y queda repetida.
+- **DECISIÓN DEL AUDITOR — el art. 168 en el prompt.** El motor se lo entrega
+  a la IA como norma PRIMARIA de toda glosa AU y con su texto literal, aunque
+  sea una cirugía programada, y la red lo borra después a medias (GL-4637 y
+  GL-4640). El arreglo del 24-09 se retiró (ver la entrada de arriba). Además,
+  el mismo prompt se contradice: las cláusulas anti-rebatimiento (regla de
+  junio que sí reconoce «urgencias» en plural) mandan la defensa de
+  procedimiento electivo, mientras el agente jurídico y la instrucción de la
+  segunda objeción («resuélvala con … Art. 168 Ley 100/1993 — la urgencia
+  está exceptuada») empujan la de urgencias; y uno de los ejemplos del prompt
+  dice «URGENCIA VITAL INMINENTE». Opciones que se le plantearon: no
+  empujarlo cuando la glosa no nombra urgencias en ninguna forma ni reclama
+  FALTA de autorización (como el AU0601 y el AU0602, que discuten la
+  diferencia con lo autorizado); dejarlo y corregir a mano; o arreglar
+  primero la regla de urgencias de la red.
 - **El corte del AU0601 (GL-4639) en «…EL TÉRMINO DE DIEZ», sin petición:**
   se reproduce exacto si la IA entrega la respuesta sin cerrar el argumento, y
   el motor la pasa como «VALIDADO». Falta el texto crudo de la IA (comando en
   el chat del 24-09, lee la caché `ai_cache` del PC) para confirmarlo. Si se
   confirma, el arreglo es validar la estructura —un escrito sin cerrar no se
   entrega—, no una red. «DRENAJE DE SILICONA SEGUNDO» sigue sin explicar.
-- La regla de urgencias (junio) no cuenta «URGENCIAS» en plural: `\bURGENCIA\b`
-  no casa con «SALA DE URGENCIAS». No se tocó: la causal CL0101 dice
-  «observación de urgencias», y contarla le devolvería el art. 168 a glosas de
-  pertinencia. Decidirlo con un caso real de urgencias.
+- La regla de urgencias de la red del art. 168 (junio) no cuenta «URGENCIAS»
+  en plural (`\bURGENCIA\b` no casa con «INGRESÓ POR URGENCIAS» ni con «SALA
+  DE URGENCIAS») y toma «PLANTEA» por «TEA» (autismo). Hoy eso hace que la red
+  cambie por «las reglas generales» una cita del art. 168 que sí venía al
+  caso. No se tocó: cambia qué citas borra la red en muchas glosas (la causal
+  CL0101 dice «observación de urgencias»). Va con la decisión de arriba y con
+  un caso real de urgencias.
 - Atribuciones que el verificador no comprueba, como el Decreto 1795/2000 «sin
   requerir autorización previa»: el verificador mira que la norma exista, no
   lo que se le atribuye.
@@ -20960,8 +20994,8 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 noche (segunda vuelta):** cuando la verificación local
-dé VERDE, fusionar el PR del código que recibe la IA y del art. 168;
+**Lo primero, 24-09 noche (segunda vuelta):** fusionar el PR del código que
+recibe la IA (verificación local en VERDE), contestar la pregunta del art. 168;
 actualizar el PC en sesión normal con
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (nunca con
 `git pull`); volver a correr el lote de la 538275 y mandar la pantalla. Y
@@ -20969,6 +21003,7 @@ pasar la salida del comando del texto crudo de la IA (chat del 24-09): con
 eso se cierra el corte del AU0601 en «DIEZ». El GL-4639 no se radica; el
 GL-4640 y el GL-4641 se corrigen a mano antes de radicar (ver la entrada de
 arriba).
+
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
 (`OBJECIONES_ADRES_18092026.xlsx`) y traer el archivo de errores de DGH si
 alguna vuelve a caer. Con ese archivo el bot aprende solo (`--errores` o

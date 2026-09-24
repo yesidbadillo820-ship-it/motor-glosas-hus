@@ -28,8 +28,6 @@ import os
 import re
 from typing import Optional
 
-from app.utils.parsers_glosa import es_glosa_de_urgencias
-
 logger = logging.getLogger("motor_glosas")
 
 
@@ -3104,11 +3102,8 @@ def build_user_prompt(
             f"  • (i) En relacion con {etiquetas_full[0]}: [defensa especifica con norma propia]\n"
             f"  • (ii) En relacion con {etiquetas_full[1] if len(etiquetas_full) > 1 else '—'}: [defensa especifica con norma propia]\n"
             "Cada concepto tiene normas distintas: TARIFAS=PACTA SUNT SERVANDA + contrato; "
-            "SOPORTES=Res. 1995/1999 + Decreto 4747/2007 Art. 21; "
-            # 24-09-2026: el art. 168 es el de urgencias; fuera de ellas no
-            # se le ofrece a la IA (la misma regla del bloque de normas).
-            + ("AUTORIZACION=Art. 168 Ley 100; " if es_glosa_de_urgencias(texto_glosa) else "")
-            + "COBERTURA=Ley 1751/2015. NO mezcles las defensas en un solo parrafo generico.\n"
+            "SOPORTES=Res. 1995/1999 + Decreto 4747/2007 Art. 21; AUTORIZACION=Art. 168 Ley 100; "
+            "COBERTURA=Ley 1751/2015. NO mezcles las defensas en un solo parrafo generico.\n"
             "En la TABLA CODIGOS DE LA RESPUESTA debe aparecer una FILA por cada concepto, "
             "no una sola fila combinada.\n"
         )
@@ -3521,16 +3516,6 @@ def build_user_prompt(
                 (k, v) for k, v in n.get("articulos", {}).items() if str(k).strip() not in _fuera
             ]
             for art_num, art in _arts[:2]:
-                # 24-09-2026 (AU0602 de la HUS0000538275, GL-4637 y GL-4640).
-                # El art. 168 es el de la atención inicial de URGENCIAS, y este
-                # bloque se lo daba a la IA en una cirugía programada: la IA lo
-                # citaba, la red del art. 168 cambiaba la cita por «las reglas
-                # generales del sistema» y el texto de urgencias se quedaba en
-                # el escrito. Si la red lo va a quitar, no se entrega: la misma
-                # regla decide las dos cosas. No se pone otro artículo en su
-                # lugar.
-                if str(art_num).strip() == "168" and not es_glosa_de_urgencias(texto_glosa):
-                    continue
                 txt = art.get("texto", "")[:300]
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:

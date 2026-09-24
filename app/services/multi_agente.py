@@ -27,15 +27,11 @@ from __future__ import annotations
 
 import re
 
-from app.utils.parsers_glosa import es_glosa_de_urgencias
-
 
 # ─── Agente Jurídico ────────────────────────────────────────────────────────
 
 
-def agente_juridico(
-    codigo_glosa: str, eps: str, etapa: str, texto_glosa: str | None = None
-) -> dict:
+def agente_juridico(codigo_glosa: str, eps: str, etapa: str) -> dict:
     """Devuelve citas normativas especializadas según tipo de glosa + contexto.
 
     Output: dict con:
@@ -92,24 +88,12 @@ def agente_juridico(
             "Circular 030 de 2013 MinSalud (errores formales subsanables en la facturación)"
         )
     elif prefijo == "AU":  # Autorización
-        # 24-09-2026 (AU0601 y AU0602 de la HUS0000538275, Dispensario). Toda
-        # glosa AU recibía el art. 168 como norma PRIMARIA, «citar
-        # explícitamente», también en una cirugía programada: la IA lo citaba y
-        # la red del art. 168 lo borraba a medias del escrito. Se entrega solo
-        # si la glosa es de urgencias, con la misma regla de esa red. Sin el
-        # texto de la glosa (llamadas viejas), queda como antes.
-        if texto_glosa is None or es_glosa_de_urgencias(texto_glosa):
-            resultado["normas_primarias"].append(
-                "Art. 168 Ley 100 de 1993 (atención inicial de urgencias sin autorización previa)"
-            )
-            resultado["jurisprudencia"].append(
-                "Art. 168 Ley 100/1993 (la urgencia no requiere contrato ni orden previa)"
-            )
-        else:
-            resultado["evitar"].append(
-                "Art. 168 Ley 100/1993 — es el de la atención inicial de URGENCIAS, y "
-                "en esta glosa no consta que el servicio haya sido de urgencias"
-            )
+        resultado["normas_primarias"].append(
+            "Art. 168 Ley 100 de 1993 (atención inicial de urgencias sin autorización previa)"
+        )
+        resultado["jurisprudencia"].append(
+            "Art. 168 Ley 100/1993 (la urgencia no requiere contrato ni orden previa)"
+        )
     elif prefijo in ("CL", "PE"):  # Pertinencia clínica
         resultado["normas_primarias"].append("Art. 17 Ley 1751 de 2015 (autonomía médica)")
         resultado["jurisprudencia"].append(
@@ -451,7 +435,6 @@ def orquestar_dictamen(
     tipo_tarifa: str = "VALOR_FIJO",
     valor_facturado: float = 0.0,
     valor_reconocido: float = 0.0,
-    texto_glosa: str | None = None,
 ) -> str:
     """Combina la salida de los 4 agentes en un bloque de contexto que se
     inyecta al user_prompt del LLM. El LLM recibe toda esta info curada
@@ -459,7 +442,7 @@ def orquestar_dictamen(
 
     Retorna un string listo para concatenar al user_prompt.
     """
-    jur = agente_juridico(codigo_glosa, eps, etapa, texto_glosa)
+    jur = agente_juridico(codigo_glosa, eps, etapa)
     clin = agente_clinico(cups, servicio, tipo_servicio)
     tar = agente_tarifario(
         modalidad=modalidad,

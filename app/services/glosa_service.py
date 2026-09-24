@@ -18,11 +18,7 @@ from fastapi import HTTPException
 from groq import AsyncGroq
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
-from app.utils.parsers_glosa import (
-    _RE_NO_ES_URGENCIA,
-    _RE_URGENCIA_LEGITIMA,
-    es_glosa_de_urgencias,
-)
+from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
 
 
 class IANoDisponibleError(RuntimeError):
@@ -2152,10 +2148,45 @@ def _neutralizar_valores_inventados(
 # código). Si el texto no contiene marcadores de urgencia → quitar Art. 168.
 # Si el debate evidente no es obligación EPS → quitar Art. 177.
 
-# Los marcadores de urgencia (_RE_URGENCIA_LEGITIMA) y de servicio electivo
-# (_RE_NO_ES_URGENCIA) viven en app/utils/parsers_glosa.py desde el 24-09-2026:
-# con la misma regla decide el prompt si le entrega el art. 168 a la IA, y esta
-# red si lo quita del escrito. Se importan arriba, con el resto.
+# Marcadores de URGENCIA REAL (debe estar al menos uno para conservar Art. 168)
+_RE_URGENCIA_LEGITIMA = re.compile(
+    r"\bURGENCIA\b|\bURGENTE\b|\bEMERGENCIA\b|TRIAGE|TRIAJE|"
+    r"C[ÓO]DIGO\s+AZUL|REANIMACI[ÓO]N|\bRCP\b|"
+    r"PARO\s+CARDIO|HEMORRAGI[AC]|\bSHOCK\b|"
+    r"ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIA",
+    re.IGNORECASE,
+)
+
+# Marcadores de servicio CRÓNICO/ELECTIVO/AMBULATORIO (negación de urgencia)
+# Ronda 18 (Bug X, 26-jun-2026): agregados los marcadores que detectaron los
+# 3 casos super difíciles del 26-jun (auditoría Yesid): implante coclear,
+# da Vinci, prostatectomía radical, Norwood/Glenn/Fontan (electivas), TMS,
+# Cart-T (programada). En todos ellos la IA invocaba "atención inicial de
+# urgencias" como muletilla y el dictamen perdía credibilidad ante la EPS.
+_RE_NO_ES_URGENCIA = re.compile(
+    r"\bELECTIV|\bAMBULATORI|\bPROGRAMAD|"
+    r"\bABA\b|TEA\b|TRASTORNO\s+ESPECTRO\s+AUTISTA|"
+    r"TERAPIA\s+ENZIM[ÁA]TIC|TRASPLANT|HEMODI[ÁA]LISIS\s+CR[ÓO]NIC|"
+    r"\bDOPPLER\b|\bECOGRAF[ÍI]A\b|"
+    r"\bRADIOCIRUG[ÍI]A\b|CRANEOT?OM[ÍI]A\s+TUMORAL|"
+    r"REHABILITACI[ÓO]N|REINTERVENCI[ÓO]N|"
+    r"\d+\s*d[ií]as\s+UCI|HOSPITALIZACI[ÓO]N\s+DE\s+\d+|"
+    # Ronda 18 (Bug X): cirugías programadas de alto costo
+    r"IMPLANTE\s+COCLEAR|DA\s+VINCI|CIRUG[ÍI]A\s+ROB[ÓO]TIC|"
+    r"PROSTATECTOM[ÍI]A\s+RADICAL|PROSTATECTOM[ÍI]A|"
+    r"NORWOOD|FONTAN|GLENN|HLHS|"
+    # Terapias programadas en sala (no urgencia vital)
+    r"CART[\-\s]?T|TISAGENLECLEUCEL|AXICABTAGENE|"
+    r"\bTMS\b|ESTIMULACI[ÓO]N\s+MAGN[ÉE]TICA|"
+    r"\bEPICEL\b|QUERATINOCITOS\s+CULTIV|"
+    # Salud mental refractaria (no urgencia inicial)
+    r"PSIQUI[ÁA]TRIC\s+REFRACTAR|ESQUIZOFRENIA\s+REFRACTARIA|"
+    # Oncología programada
+    r"QUIMIOTERAPIA\s+PROGRAMAD|RADIOTERAPIA\s+PROGRAMAD|"
+    # Pediátrico programado
+    r"NEONATAL\s+PROGRAMAD|VENTANA\s+CR[ÍI]TICA",
+    re.IGNORECASE,
+)
 
 # Marcadores de "debate financiero EPS" (donde Art. 177 SÍ aplica)
 _RE_DEBATE_OBLIG_EPS = re.compile(
@@ -2253,9 +2284,7 @@ def _neutralizar_art_168_fuera_de_contexto(
     txt = texto_glosa or ""
     es_urgencia_real = bool(_RE_URGENCIA_LEGITIMA.search(txt))
     es_cronico_electivo = bool(_RE_NO_ES_URGENCIA.search(txt))
-    # La misma regla con la que el prompt decide si le entrega el artículo a
-    # la IA (24-09-2026): lo que aquí se quitaría, allá no se entrega.
-    if es_glosa_de_urgencias(txt):
+    if es_urgencia_real and not es_cronico_electivo:
         return dictamen  # cita es aplicable, no tocar
 
     # Patrón: cualquier mención de Art. 168 Ley 100 (variantes)
@@ -4698,10 +4727,24 @@ def _numero_es_codigo_verificable(codigo: str) -> bool:
         return True
 
 
+def _es_mencion_de_la_glosa(m: "re.Match[str]") -> bool:
+    """¿Esa mención de _PAT_CODIGO_EN_DICTAMEN nombra el código DE LA GLOSA?
+
+    «LA GLOSA CÓDIGO X», «DE LA GLOSA CÓDIGO X», «LA GLOSA CON CÓDIGO X» sí;
+    «CONFORME AL CÓDIGO X», «FACTURADO CON CÓDIGO X» no.
+    """
+    if re.match(r"(?:DE\s+LA\s+)?GLOSA\b", m.group(0), re.IGNORECASE):
+        return True
+    return bool(
+        re.search(r"\bGLOSA\s+$", m.string[max(0, m.start() - 10) : m.start()], re.IGNORECASE)
+    )
+
+
 def _normalizar_codigo_dictamen(
     texto: str,
     codigo_real: str,
     codigos_validos: "Optional[list[str]]" = None,
+    rotulados: "Optional[list[str]]" = None,
 ) -> str:
     """Si el dictamen menciona un código distinto del real, corrige.
 
@@ -4712,6 +4755,11 @@ def _normalizar_codigo_dictamen(
     sin corregir (multi-código: dictamen agrupa varios códigos con
     secciones por cada uno). Si está vacía o es None, sólo `codigo_real`
     se acepta. Conservador por defecto.
+
+    `rotulados`: códigos del expediente que `_neutralizar_cups_sin_respaldo`
+    dejó escritos como «código» porque nombran el servicio. Se respetan ahí;
+    si la IA los puso como código DE LA GLOSA («LA GLOSA CÓDIGO 2230»), se
+    corrigen como siempre.
     """
     if not texto or not codigo_real or codigo_real.strip().upper() in {"N/A", ""}:
         return texto
@@ -4720,6 +4768,7 @@ def _normalizar_codigo_dictamen(
     for c in codigos_validos or []:
         if c:
             aceptados.add(c.strip().upper())
+    del_servicio = {c.strip().upper() for c in rotulados or [] if c}
     n_sub = 0
 
     def _sub(m: "re.Match[str]") -> str:
@@ -4728,6 +4777,15 @@ def _normalizar_codigo_dictamen(
         # Si el visto está en la lista de aceptados (principal + secciones
         # multi-código), respetar.
         if cod_visto in aceptados:
+            return m.group(0)
+        # 24-09-2026 (AU0601 de la HUS0000538275, GL-4639). La red de los CUPS
+        # deja como «CÓDIGO 2230» un código del expediente que no está en el
+        # catálogo; esta red lo tomaba por la causal mal escrita y lo cambiaba
+        # por «CÓDIGO AU0601», y la última milla del router borraba eso por ser
+        # la causal: salía «CONFORME AL Y OBJETADO», con un aviso que decía que
+        # el código seguía en el escrito. Lo que la otra red rotuló a propósito
+        # no se corrige, salvo que esté puesto como código de la glosa.
+        if cod_visto in del_servicio and not _es_mencion_de_la_glosa(m):
             return m.group(0)
         # Si es 'N/A' o número puro, claramente no es código → corregir
         # al real (principal).
@@ -6634,39 +6692,10 @@ def _es_descripcion_rota(descripcion: str) -> bool:
     return not re.search(r"[A-ZÁÉÍÓÚÑ]{5,}", d)
 
 
-# El renglón de un concepto, como lo arma la pantalla del lote
-# (`cargarConceptoDeFactura`: «CÓDIGO - nombre - CUPS x - servicio - Valor
-# objetado: $ … - observación», unido con « - ») y el reanálisis del servidor
-# (lo mismo, unido con « — »). Lo que va entre el código y «Valor objetado» es
-# la descripción del servicio que la entidad glosó.
-# Segunda revisión (24-09): el código tiene que llevar algún número («CUPS
-# REPORTADO - …» no es un código), y la descripción es UN solo tramo: en los
-# conceptos vinculados del reanálisis la observación de la EPS va antes del
-# «Valor objetado», y sin ese límite salía escrita como nombre del servicio.
-_RENGLON_DEL_CONCEPTO = re.compile(
-    r"\bCUPS\s*:?\s*(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})\s+[-–—]\s+"
-    r"(?P<descripcion>(?:(?!\s[-–—]\s)[^\n]){3,200}?)\s+[-–—]\s+VALOR\s+OBJETADO\b",
-    re.IGNORECASE,
-)
-
-
-def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tuple[str, str] | None:
-    """(código, descripción) del servicio según el renglón del concepto, o None.
-
-    Si la glosa trae varios renglones, solo sirve el del código que ya se
-    conoce; sin ese dato no se adivina cuál es.
-    """
-    renglones = [
-        (m.group("codigo").strip(), m.group("descripcion").strip(" .,;:–—-"))
-        for m in _RENGLON_DEL_CONCEPTO.finditer(texto_glosa or "")
-    ]
-    if len(renglones) == 1:
-        return renglones[0]
-    conocido = (cups or "").strip().upper()
-    for codigo, descripcion in renglones:
-        if conocido and codigo.upper() == conocido:
-            return codigo, descripcion
-    return None
+# El renglón del concepto (`_RENGLON_DEL_CONCEPTO`) y su lector
+# (`_servicio_del_renglon_del_concepto`) viven en app/utils/parsers_glosa.py
+# desde el 24-09-2026: el extractor de CUPS también los usa. El lector se
+# importa arriba.
 
 
 def _linea_servicio_determinista(
@@ -7047,7 +7076,8 @@ def _neutralizar_cups_sin_respaldo(
 
     `rotulados`, si se pasa, recibe los códigos del expediente que quedaron
     escritos como «código» (24-09-2026): la red que corrige el código de la
-    glosa tiene que saber que esos no son una causal mal escrita.
+    glosa tiene que saber que esos nombran el servicio y no son una causal mal
+    escrita.
     """
     if not texto:
         return texto
@@ -11698,8 +11728,6 @@ class GlosaService:
                     tipo_tarifa=_tipo_t_agente,
                     valor_facturado=_fact_agente,
                     valor_reconocido=_rec_agente,
-                    # El texto de la glosa decide si el art. 168 viene al caso.
-                    texto_glosa=str(getattr(data, "tabla_excel", "") or ""),
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes
@@ -14454,18 +14482,10 @@ class GlosaService:
                 # En multi-código el dictamen agrupa varios códigos con
                 # secciones por cada uno — todos son válidos.
                 _codigos_validos = list(codigos_detectados) if codigos_detectados else None
-                # 24-09-2026 (AU0601 de la HUS0000538275, GL-4639). La red de
-                # los CUPS deja como «CÓDIGO 2230» un código del expediente que
-                # no está en el catálogo; esta red veía «CÓDIGO 2230», lo tomaba
-                # por la causal mal escrita y lo cambiaba por «CÓDIGO AU0601», y
-                # la última milla del router borraba eso por ser la causal.
-                # Salió «CONFORME AL Y OBJETADO», y un aviso que decía que el
-                # código había quedado en el escrito. Lo que la otra red rotuló
-                # a propósito no se corrige.
-                if _codigos_rotulados:
-                    _codigos_validos = (_codigos_validos or []) + _codigos_rotulados
+                # Los códigos que la red de los CUPS dejó como «código» nombran
+                # el servicio: no son la causal mal escrita (24-09-2026, GL-4639).
                 _dictamen_cod_ok = _normalizar_codigo_dictamen(
-                    dictamen, codigo_det or "", _codigos_validos
+                    dictamen, codigo_det or "", _codigos_validos, _codigos_rotulados
                 )
                 if _dictamen_cod_ok != dictamen:
                     dictamen = _dictamen_cod_ok

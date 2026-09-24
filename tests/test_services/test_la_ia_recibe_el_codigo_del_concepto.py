@@ -20,6 +20,13 @@
    que el código seguía escrito. Así mismo desapareció el 425458 del CL0101.
 
 Se reprodujo letra por letra con el motor completo antes de arreglarlo.
+
+La revisión corta tumbó la primera versión: tomaba el primer «CUPS X» de
+cualquier parte del texto, y en la observación de la entidad («SE RECONOCE
+COMO … CUPS 890301», «DEBE FACTURARSE CON CUPS 890302») o en «RESOLUCIÓN
+CUPS 2641» le ganaba al código facturado. Ahora solo manda el código del
+renglón del concepto («CUPS X - servicio - Valor objetado»). Esos formatos
+quedan fijados abajo, con el resultado de siempre.
 """
 
 from __future__ import annotations
@@ -73,9 +80,13 @@ class TestElCodigoDelRenglon:
         assert _extraer_cups_servicio(AU0601.upper(), "")[0] == "FMQ943"
         assert _extraer_cups_servicio(CL0101.upper(), "")[0] == "129A02H"
 
-    def test_el_rotulo_manda_sobre_un_numero_suelto_anterior(self):
+    def test_el_renglon_manda_sobre_un_numero_suelto_anterior(self):
         texto = "TA0801 - 12345 - CUPS 890602 - CONSULTA - Valor objetado: $ 36.402"
         assert _extraer_cups_servicio(texto, "")[0] == "890602"
+
+    def test_en_minusculas_sale_en_mayusculas(self):
+        texto = "au0601 - cups fmq943 - drenaje de silicona - valor objetado: $ 804.000 - x"
+        assert _extraer_cups_servicio(texto, "")[0] == "FMQ943"
 
     def test_sin_rotulo_sigue_leyendo_como_antes(self):
         texto = "TA0801 - 890602 - CONSULTA - VALOR OBJETADO $36.402"
@@ -101,6 +112,52 @@ class TestElRotuloNoVuelveCodigoLoQueNoLoEs:
         assert _extraer_cups_servicio(texto, "")[0] == ""
 
 
+class TestFueraDelRenglonNadaCambia:
+    """Los casos con que la revisión corta tumbó la primera versión. Fuera del
+    renglón del concepto, el extractor da lo mismo que antes."""
+
+    @pytest.mark.parametrize(
+        "texto,codigo",
+        [
+            (
+                "TA0101 - 890201 - CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL - VALOR "
+                "OBJETADO $ 15.000 - SE RECONOCE COMO CONSULTA DE CONTROL CUPS 890301 SEGUN "
+                "CONTRATO",
+                "890201",
+            ),
+            (
+                "FA0202 VALOR GLOSADO 15000 CONSULTA DE PRIMERA VEZ POR MEDICINA "
+                "ESPECIALIZADA 890202 EL CODIGO FACTURADO NO CORRESPONDE, DEBE FACTURARSE "
+                "CON CUPS 890302",
+                "890202",
+            ),
+            (
+                "SO0101 - 39147B-18 - CONSULTA - VALOR OBJETADO: $168.563 - NO SE ADJUNTA "
+                "SOPORTE. SE PAGA COMO CUPS 39143",
+                "39147B-18",
+            ),
+            (
+                "SO0101 - 890201 - CONSULTA DE PRIMERA VEZ - VALOR OBJETADO $ 20.000 - NO SE "
+                "ADJUNTA HISTORIA, SEGUN RESOLUCION CUPS 2641 DE 2024",
+                "890201",
+            ),
+            (
+                "AU0201 - 890202 CONSULTA ESPECIALIZADA - VALOR OBJETADO $ 40.000 - LA "
+                "AUTORIZACION APORTADA ES PARA CUPS 890201",
+                "890202",
+            ),
+            (
+                "SO0101 - CUPS 890201-CONSULTA DE PRIMERA VEZ - VALOR OBJETADO $ 20.000 - NO "
+                "SE ADJUNTA",
+                "890201",
+            ),
+            ("FECHA\tCUPS\n15-04-2026\t890201\tCONSULTA\tTA0801", "890201"),
+        ],
+    )
+    def test_gana_el_codigo_facturado(self, texto, codigo):
+        assert _extraer_cups_servicio(texto, "")[0] == codigo
+
+
 class TestLasDosRedesYaNoSePisan:
     ARG = (
         "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE AUTORIZACIÓN, RESPECTO DEL "
@@ -115,7 +172,24 @@ class TestLasDosRedesYaNoSePisan:
 
     def test_lo_rotulado_no_se_vuelve_la_causal(self):
         texto = "RESPECTO DEL PROCEDIMIENTO FACTURADO CONFORME AL CÓDIGO 2230 Y OBJETADO."
-        assert _normalizar_codigo_dictamen(texto, "AU0601", ["2230"]) == texto
+        assert _normalizar_codigo_dictamen(texto, "AU0601", None, ["2230"]) == texto
+
+    def test_facturado_con_codigo_tampoco(self):
+        texto = "DEL SERVICIO FACTURADO CON CÓDIGO 425458 POR UN VALOR DE $ 438.400."
+        assert _normalizar_codigo_dictamen(texto, "CL0101", None, ["425458"]) == texto
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "ESE HUS NO ACEPTA LA GLOSA CÓDIGO 2230 INTERPUESTA POR LA ENTIDAD.",
+            "ESE HUS NO ACEPTA LA GLOSA CON CÓDIGO 2230 INTERPUESTA POR LA ENTIDAD.",
+        ],
+    )
+    def test_puesto_como_codigo_de_la_glosa_se_corrige_igual(self, texto):
+        """Revisión corta: la excepción es para el código del servicio, no
+        para el de la glosa."""
+        salida = _normalizar_codigo_dictamen(texto, "AU0601", None, ["2230"])
+        assert "CÓDIGO AU0601" in salida and "2230" not in salida
 
     def test_lo_de_antes_sigue_igual(self):
         """Sin rótulo de por medio, la red corrige como siempre (caso 12 de junio:
