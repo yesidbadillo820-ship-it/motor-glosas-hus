@@ -4370,16 +4370,30 @@ _PAT_RESPUESTA_DEFINITIVA = re.compile(
 )
 _LARGO_MAXIMO_FRASE_ABSURDA = 300
 
+# 24-09-2026 — dónde termina una frase. Antes sólo se cortaba en «punto y
+# espacio», y eso juntaba en una sola «frase» lo que venía pegado:
+#   «…SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.» NO ADMITE REBATIMIENTO.
+#   …DE LA GLOSA AU0602.</p><p>LA PRESENTE RESPUESTA ES DEFINITIVA.</p>
+# y al borrar la frase definitiva se llevaba también la petición de
+# levantamiento y una etiqueta del documento. Ahora también se corta tras un
+# punto seguido de comilla de cierre, y justo antes de una etiqueta.
+_FIN_DE_FRASE = re.compile(r"(?:(?<=[\.!?])|(?<=[\.!?][»\"”’']))(?:\s+|(?=<))")
+
 
 def _quitar_la_frase_de_la_respuesta_definitiva(texto: str) -> str:
     """Borra entera la frase que declara la respuesta definitiva."""
     if not texto or not _PAT_RESPUESTA_DEFINITIVA.search(texto):
         return texto
-    frases = re.split(r"(?<=[\.!?])\s+", texto)
+    frases = _FIN_DE_FRASE.split(texto)
     quedan, fuera = [], 0
     for f in frases:
         if _PAT_RESPUESTA_DEFINITIVA.search(f) and len(f) <= _LARGO_MAXIMO_FRASE_ABSURDA:
             fuera += 1
+            # Se va el texto, no la estructura: las etiquetas que la frase
+            # arrastraba se quedan, o el documento queda con un párrafo abierto.
+            etiquetas = "".join(re.findall(r"<[^>]+>", f))
+            if etiquetas:
+                quedan.append(etiquetas)
             continue
         quedan.append(f)
     if not fuera:
@@ -5110,28 +5124,55 @@ def _quitar_signos_vacios(texto: str) -> str:
     return resultado
 
 
-# ── 24-09-2026 — comilla que abre y nunca cierra ────────────────────────
-# Caso real: HUS0000538275, concepto AU0602. El escrito traía dos citas
-# entrecomilladas; el verificador de citas marcó la primera como falsa y
-# `_descomillar_citas_falsas` la resolvió bien («EN LOS TÉRMINOS DE...»),
-# pero la segunda («EN APLICACIÓN DEL PRINCIPIO PACTA SUNT SERVANDA...»)
-# nunca quedó en los `issues` del verificador —ninguna red la tocó— y
-# salió con la comilla de apertura puesta y la de cierre perdida.
-# Perseguir CUÁL de las 207 redes se la comió es lo de siempre: no se
-# puede, y mañana es otra. Lo que sí se puede afirmar del RESULTADO: en
-# un escrito que se radica, una comilla sin pareja es la huella de un
-# corte, la haya hecho quien la haya hecho. Por eso esto no mira redes ni
-# contenido —es un dato de estructura, no una interpretación—: si al
-# final del escrito el número de « no cuadra con el de », se quitan las
-# dos. No se pierde el argumento (nunca fue una cita completa si le falta
-# la mitad del signo), solo el adorno tipográfico que quedó roto.
+# ── Comilla que abre y nunca cierra (24-09-2026, corregida el mismo día) ──
+# En un escrito que se radica, una « sin su » (o una » sin su «) es la
+# huella de un corte, la haya hecho la IA o cualquiera de las redes. Esto
+# no interpreta contenido: empareja signos, como se emparejan paréntesis.
+#
+# La PRIMERA versión contaba « y » en todo el documento y, si no cuadraban,
+# quitaba todas. Tenía dos huecos que se probaron el mismo 24-09:
+#   - una » suelta en OTRO bloque cuadraba la cuenta y la « rota se quedaba;
+#   - corría antes de unas cuarenta redes que todavía borran texto, y
+#     `_neutralizar_frases_absurdas` se puede llevar una » que ya contó.
+# Ahora cada « se empareja con la » que le sigue DENTRO DE SU BLOQUE (un
+# párrafo, una celda), se quita solo lo que queda sin pareja, y se llama al
+# final de todo, cuando ya nadie más toca el texto.
+#
+# Sobre el caso que la originó (HUS0000538275, concepto AU0602): la comilla
+# rota NO fue un hueco de la red de citas del 22-09. Esa red ya la quitaba;
+# el motor del PC de cartera seguía corriendo código de antes del 22-09
+# porque nadie lo había reiniciado. Esto queda como red de seguridad.
+_FIN_DE_BLOQUE_HTML = re.compile(
+    r"(</(?:p|div|td|th|tr|li|ul|ol|table|h[1-6]|section|blockquote)\s*>)", re.IGNORECASE
+)
+
+
+def _emparejar_comillas(bloque: str) -> str:
+    abiertas: list[int] = []
+    sueltas: list[int] = []
+    for i, signo in enumerate(bloque):
+        if signo == "«":
+            abiertas.append(i)
+        elif signo == "»":
+            if abiertas:
+                abiertas.pop()
+            else:
+                sueltas.append(i)
+    sueltas.extend(abiertas)
+    if not sueltas:
+        return bloque
+    quitar = set(sueltas)
+    limpio = "".join(c for i, c in enumerate(bloque) if i not in quitar)
+    limpio = re.sub(r"[ \t]{2,}", " ", limpio)
+    return re.sub(r"[ \t]+([.,;:])", r"\1", limpio)
+
+
 def _quitar_comillas_sin_cerrar(texto: str) -> str:
-    """Si «/» no cuadran en el escrito final, se quitan las dos."""
-    if not texto or texto.count("«") == texto.count("»"):
+    """Quita cada « que no cierra y cada » que no abrió, bloque por bloque."""
+    if not texto or ("«" not in texto and "»" not in texto):
         return texto
-    resultado = texto.replace("«", "").replace("»", "")
-    resultado = re.sub(r"[ \t]{2,}", " ", resultado)
-    return re.sub(r"\s+([.,;:])", r"\1", resultado).strip()
+    partes = _FIN_DE_BLOQUE_HTML.split(texto)
+    return "".join(p if i % 2 else _emparejar_comillas(p) for i, p in enumerate(partes))
 
 
 # ── 09-09-2026 (caso 5): una corrección automática que corta mal ─────────
@@ -13077,21 +13118,6 @@ class GlosaService:
                 logger.debug(f"[SIGNOS-VACIOS] limpieza no aplicada: {_e_sv}")
 
             # ═══════════════════════════════════════════════════════════
-            #  24-09-2026 — RED FINAL comilla sin cerrar. Va de últimas,
-            #  después de todas las anteriores: por más que una red
-            #  de arriba deje una comilla huérfana (o la deje la IA sin
-            #  que ninguna red la haya tocado), esto la cacha por el
-            #  conteo, no por el contenido.
-            # ═══════════════════════════════════════════════════════════
-            try:
-                _dictamen_comillas_ok = _quitar_comillas_sin_cerrar(dictamen)
-                if _dictamen_comillas_ok != dictamen:
-                    dictamen = _dictamen_comillas_ok
-                    logger.warning("[COMILLA-SIN-CERRAR] « sin pareja retirada del escrito final")
-            except Exception as _e_cs:
-                logger.debug(f"[COMILLA-SIN-CERRAR] limpieza no aplicada: {_e_cs}")
-
-            # ═══════════════════════════════════════════════════════════
             #  Ronda 3 (16-jun-2026) — RED FINAL CUPS falsos.
             #  Evidencia caso 4 (COOSALUD): "Verificar radicado 20260511"
             #  → la IA escribió "código CUPS 20260511" (es yyyymmdd, no
@@ -14564,6 +14590,16 @@ class GlosaService:
             dictamen = _neutralizar_eps_generica_en_dictamen(dictamen, getattr(data, "eps", ""))
         except Exception as _e_neg:
             logger.debug(f"[EPS-GENERICA-EN-TEXTO] no aplicada: {_e_neg}")
+        # (3) 24-09-2026 — una comilla sin pareja. Va aquí, al final de todo,
+        #     porque las redes de arriba todavía borran texto y se pueden
+        #     llevar una » que ya había sido contada.
+        try:
+            _dictamen_comillas_ok = _quitar_comillas_sin_cerrar(dictamen)
+            if _dictamen_comillas_ok != dictamen:
+                dictamen = _dictamen_comillas_ok
+                logger.warning("[COMILLA-SIN-CERRAR] comilla sin pareja retirada del escrito")
+        except Exception as _e_cs:
+            logger.debug(f"[COMILLA-SIN-CERRAR] limpieza no aplicada: {_e_cs}")
         # `verif_citas` va también: un hallazgo de severidad ALTA es un
         # bloqueo aunque no haya dejado marca en el texto (caso 2).
         _motivos_bloqueo = _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))

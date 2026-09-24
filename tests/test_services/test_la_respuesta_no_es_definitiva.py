@@ -114,6 +114,46 @@ def test_no_se_lleva_una_frase_larga_con_argumento_adentro():
     assert _quitar_la_frase_de_la_respuesta_definitiva(larga) == larga
 
 
+class TestNoSeLlevaLoQueVienePegado:
+    """24-09-2026. La red cortaba frases sólo en «punto y espacio». Lo que venía
+    pegado a un punto —una comilla de cierre, una etiqueta del documento— quedaba
+    en la misma «frase» que la declaración definitiva, y se iba con ella."""
+
+    def test_no_se_lleva_la_peticion_que_termina_en_comilla(self):
+        texto = (
+            "ESE HUS NO ACEPTA LA GLOSA. «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA "
+            "AU0602.» NO ADMITE REBATIMIENTO ALGUNO."
+        )
+        for funcion in (_quitar_la_frase_de_la_respuesta_definitiva, _neutralizar_frases_absurdas):
+            salida = funcion(texto)
+            assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602." in salida, (
+                f"{funcion.__name__} se llevó la petición: {salida!r}"
+            )
+            assert "REBATIMIENTO" not in salida
+
+    def test_no_se_lleva_la_peticion_del_parrafo_anterior(self):
+        texto = (
+            "<p>ESE HUS NO ACEPTA LA GLOSA AU0602 POR VALOR DE $85.000. LOS DISPOSITIVOS "
+            "ESTÁN DOCUMENTADOS EN LA HISTORIA CLÍNICA.</p>"
+            "<p>EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602.</p>"
+            "<p>LA PRESENTE RESPUESTA ES DEFINITIVA Y NO ADMITE NUEVA OBJECIÓN.</p>"
+        )
+        salida = _quitar_la_frase_de_la_respuesta_definitiva(texto)
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602." in salida
+        assert "LOS DISPOSITIVOS ESTÁN DOCUMENTADOS EN LA HISTORIA CLÍNICA." in salida
+        assert "DEFINITIVA" not in salida
+
+    def test_no_deja_un_parrafo_abierto(self):
+        for texto in (
+            "<p>ESE HUS NO ACEPTA LA GLOSA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA "
+            "AU0602. ESTA RESPUESTA ES DEFINITIVA.</p>",
+            "<p>SE SOLICITA EL LEVANTAMIENTO.</p><p>LA PRESENTE RESPUESTA ES DEFINITIVA.</p>",
+        ):
+            salida = _quitar_la_frase_de_la_respuesta_definitiva(texto)
+            assert "DEFINITIVA" not in salida
+            assert salida.count("<p>") == salida.count("</p>"), f"HTML roto: {salida!r}"
+
+
 def test_sin_la_frase_no_hace_nada():
     assert _quitar_la_frase_de_la_respuesta_definitiva("") == ""
     assert _quitar_la_frase_de_la_respuesta_definitiva("SE SOLICITA EL PAGO.") == (
