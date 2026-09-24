@@ -90,8 +90,8 @@ analizar cada una, se consulta la IA de nuevo.
 
 **Pruebas:** 32 nuevas con los tres renglones reales, los formatos de la
 revisión y la cadena completa del motor más la última milla; con el código
-anterior fallan 12. Verificación local: se corre sobre la versión final
-antes de abrir el PR.
+anterior fallan 12. Verificación local: **VERDE** (14.443 pruebas). Va en
+el **PR #817** (borrador).
 
 **Límite, dicho claro:** esto cambia lo que la IA recibe. Que escriba bien se
 ve en el próximo lote de la 538275, no antes.
@@ -20994,8 +20994,9 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 noche (segunda vuelta):** fusionar el PR del código que
-recibe la IA (verificación local en VERDE), contestar la pregunta del art. 168;
+**Lo primero, 24-09 noche (segunda vuelta):** fusionar el **PR #817** (el
+código que recibe la IA; verificación local en VERDE), contestar la pregunta
+del art. 168;
 actualizar el PC en sesión normal con
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (nunca con
 `git pull`); volver a correr el lote de la 538275 y mandar la pantalla. Y
