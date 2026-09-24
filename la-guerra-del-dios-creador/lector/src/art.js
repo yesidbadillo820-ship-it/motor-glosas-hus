@@ -51,9 +51,13 @@
   function fill(g, c, x, y, w, h) { g.fillStyle = c; g.fillRect(x, y, w, h); }
 
   // Trama de puntos (screentone). fn(x, y) en píxeles -> 0..1 (1 = lleno).
+  // píxeles de lienzo por píxel CSS del lienzo que se está pintando (trama fina en pantallas grandes)
+  let DPX = 1;
+  function setDensity(canvas) { const cw = canvas.clientWidth || 0; DPX = cw > 0 ? Math.max(1, canvas.width / cw) : 1; }
+
   function tone(g, x0, y0, W, H, fn, o) {
     o = o || {};
-    const s = o.s || Math.max(3, Math.min(W, H) / 64);
+    const s = o.s || Math.max(3, Math.min(4.6 * DPX, Math.min(W, H) / 64));
     const ang = ((o.angle == null ? 45 : o.angle) * Math.PI) / 180;
     const ca = Math.cos(ang), sa = Math.sin(ang);
     const cx = x0 + W / 2, cy = y0 + H / 2;
@@ -532,6 +536,12 @@
   // capa al viento, pose (stand | stride | kneel) y contraluz opcional.
   function figure(g, token, x, y, h, color, rng, o) {
     o = o || {};
+    if (o.outline) { // borde blanco de separación (白フチ) para que la silueta no se funda con el fondo
+      const k = Math.max(1.2, h * 0.007);
+      g.save(); g.globalAlpha = o.outlineAlpha == null ? 0.95 : o.outlineAlpha;
+      for (const [dx, dy] of [[k, 0], [-k, 0], [0, k], [0, -k], [k * 0.7, k * 0.7], [-k * 0.7, -k * 0.7], [k * 0.7, -k * 0.7], [-k * 0.7, k * 0.7]]) drawFigure(g, token, x + dx, y + dy, h, o.outline, o);
+      g.restore();
+    }
     if (o.rim) {
       const k = Math.max(1, h * 0.011), lx = o.lightX == null ? -1 : o.lightX;
       g.save(); g.globalAlpha = o.rimAlpha == null ? 0.9 : o.rimAlpha;
@@ -1069,25 +1079,27 @@
     g.fill();
   }
 
+  // Destello de impacto: estallido blanco con líneas de choque en negativo.
   function flash(g, W, H, P, rng, o) {
     o = o || {};
-    const cx = W * (o.cx || 0.5), cy = H * (o.cy || 0.5);
-    const R = Math.min(W, H) * 0.42;
+    const cx = W * (o.cx || 0.5), cy = H * (o.cy || 0.46);
+    const R = Math.hypot(W, H) * 0.62;
     g.save();
-    g.beginPath();
-    const spikes = 18;
-    for (let i = 0; i <= spikes * 2; i++) {
-      const a = (i / (spikes * 2)) * TAU;
-      const r = i % 2 ? R * rng.range(0.3, 0.45) : R * rng.range(0.8, 1.25);
-      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, R * 0.6);
+    gr.addColorStop(0, 'rgba(255,253,247,1)'); gr.addColorStop(0.28, 'rgba(255,253,247,0.92)'); gr.addColorStop(1, 'rgba(255,253,247,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    g.fillStyle = P.ink;
+    for (let i = 0; i < 150; i++) {
+      const a = rng.range(0, TAU), r0 = R * rng.range(0.16, 0.34), w = R * rng.range(0.002, 0.011);
+      const px = -Math.sin(a) * w, py = Math.cos(a) * w;
+      g.globalAlpha = rng.range(0.55, 0.95);
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * R + px, cy + Math.sin(a) * R + py); g.lineTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); g.lineTo(cx + Math.cos(a) * R - px, cy + Math.sin(a) * R - py); g.fill();
     }
-    g.closePath();
-    g.fillStyle = P.paper; g.fill();
-    g.lineWidth = Math.max(1.5, W / 300); g.strokeStyle = P.ink; g.stroke();
-    if (o.accent) { g.globalAlpha = 0.35; g.fillStyle = P.accent; g.fill(); }
+    g.globalAlpha = 1;
+    if (o.accent) { g.strokeStyle = hexA(P.accent, 0.55); g.lineWidth = Math.max(2, W / 160); g.beginPath(); g.arc(cx, cy, R * 0.12, 0, TAU); g.stroke(); g.lineWidth /= 2; g.beginPath(); g.arc(cx, cy, R * 0.2, 0, TAU); g.stroke(); }
     g.restore();
   }
+
 
   function lightning(g, x, y, len, P, rng, o) {
     o = o || {};
@@ -1698,6 +1710,7 @@
   const GODS = new Set(Object.keys(LOOK).filter(k => LOOK[k].god));
 
   function paintPanel(canvas, meta, env) {
+    setDensity(canvas);
     const g = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
     const p = Object.assign({ scene: 'abstracto', time: 'dia', weather: 'ninguno', shot: 'normal', effect: 'ninguno', intensity: 2, characters: [], focus: '', mood: 'calma', palette: 'claro', accent: false }, meta);
@@ -1726,7 +1739,7 @@
     // mundo roto
     if (env.ws) {
       const outdoor = !['cupula_salon', 'olimpo_salon', 'consejo_mapa', 'inframundo', 'caverna', 'vacio', 'abstracto', 'mapa_mundo'].includes(p.scene);
-      if (env.ws.gravity && outdoor && p.shot !== 'primer_plano' && p.shot !== 'detalle') floatingRocks(g, W, H, P, r, 4, dark ? '#2a2724' : '#3c3935');
+      if (env.ws.gravity && outdoor && p.shot !== 'primer_plano' && p.shot !== 'detalle' && makeRng('grav' + env.seed).chance(0.45)) floatingRocks(g, W, H, P, r, 3, dark ? '#2a2724' : '#5a5650');
       if (env.ws.ghosts && outdoor && ['campo_batalla', 'paso_nevado', 'desfiladero', 'fortaleza_noche', 'fortaleza_dia'].includes(p.scene)) ghosts(g, W, H, H * 0.92, P, r, 5);
     }
 
@@ -1765,12 +1778,12 @@
         if (god) glow(g, x, y - h * 0.6, h * 0.8, E.accentOn ? hexA(P.accent, 0.4) : 'rgba(245,243,236,0.25)');
         const pose = p.mood === 'accion' || p.mood === 'impacto' ? 'stride' : (p.mood === 'duelo' && p.intensity >= 3 && !god ? 'kneel' : 'stand');
         const rimC = E.accentOn ? P.accent : (dark ? P.paper : P.paper);
-        figure(g, focus, x, y, h, figColor, r, { flip: x > W * 0.55, detail: true, pose, rim: rimC, rimAlpha: dark || E.accentOn ? 0.9 : 0.7, lightX: x > W * 0.55 ? 1 : -1, eye: god ? (E.accentOn ? P.accent : '#f5f1e6') : null, wind: p.weather === 'tormenta' || p.weather === 'arena' ? 1 : 0.55 });
+        figure(g, focus, x, y, h, figColor, r, { flip: x > W * 0.55, detail: true, pose, outline: P.paper, outlineAlpha: dark ? 0.55 : 0.95, rim: rimC, rimAlpha: dark || E.accentOn ? 0.9 : 0.7, lightX: x > W * 0.55 ? 1 : -1, eye: god ? (E.accentOn ? P.accent : '#f5f1e6') : null, wind: p.weather === 'tormenta' || p.weather === 'arena' ? 1 : 0.55 });
         const others = chars.filter(t => t !== focus && LOOK[t]).slice(0, 3);
         const slots = x < W * 0.4 ? [0.64, 0.84, 0.5] : x > W * 0.6 ? [0.34, 0.14, 0.5] : [0.16, 0.84, 0.31];
         others.forEach((t, i) => {
           const ox = W * slots[i];
-          figure(g, t, ox, y + H * 0.01, h * 0.78 * (GODS.has(t) ? 1.3 : 1), figColor, r, { flip: ox > W / 2, rim: dark ? P.paper : null, rimAlpha: 0.5, lightX: ox > W / 2 ? 1 : -1 });
+          figure(g, t, ox, y + H * 0.01, h * 0.78 * (GODS.has(t) ? 1.3 : 1), figColor, r, { flip: ox > W / 2, outline: P.paper, outlineAlpha: dark ? 0.4 : 0.9, rim: dark ? P.paper : null, rimAlpha: 0.5, lightX: ox > W / 2 ? 1 : -1 });
         });
       }
     }
@@ -1800,7 +1813,7 @@
     if (p.weather && p.weather !== 'ninguno' && !selfWeather.includes(p.scene) && !painted) weatherFx(g, W, H, p.weather, P, r, dark);
 
     // mundo: ecos temporales (Llave 8)
-    if (env.ws && env.ws.echo && !painted && p.shot !== 'detalle') { g.save(); g.globalAlpha = 0.16; try { g.drawImage(canvas, W * 0.012, -H * 0.008); } catch (e) { /* nada */ } g.restore(); }
+    if (env.ws && env.ws.echo && !painted && p.shot !== 'detalle' && makeRng('eco' + env.seed).chance(0.3)) { g.save(); g.globalAlpha = 0.11; try { g.drawImage(canvas, W * 0.012, -H * 0.008); } catch (e) { /* nada */ } g.restore(); }
 
     // viñeteado
     const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.62);
@@ -1856,6 +1869,7 @@
 
   // Retrato para fichas y memoriales: busto grande en contraluz.
   function paintPortrait(canvas, token, env) {
+    setDensity(canvas);
     const g = canvas.getContext('2d'), W = canvas.width, H = canvas.height;
     const P = { ink: '#0d0c0b', paper: '#f3efe4', accent: env.accent || '#b3242a' };
     const r = makeRng('retrato' + token);

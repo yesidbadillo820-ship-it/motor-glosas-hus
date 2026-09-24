@@ -53,6 +53,7 @@
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5v14z"/><path d="M4 19.5A2.5 2.5 0 006.5 22H20v-5"/></svg>',
     map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></svg>',
     gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
+    people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
     next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
   };
@@ -301,7 +302,8 @@
     if (o.keys != null) h.append(keysEl(o.keys));
     h.append(el('a', { class: 'iconbtn', href: '#/indice', 'aria-label': 'Índice' }, icon('list')));
     h.append(el('a', { class: 'iconbtn', href: '#/codice', 'aria-label': 'Códice' }, icon('book')));
-    h.append(el('a', { class: 'iconbtn', href: '#/mapa', 'aria-label': 'Mapa de Pangea Nova' }, icon('map')));
+    if (o.cast) h.append(el('button', { class: 'iconbtn castbtn', 'aria-label': 'Personajes en escena', onclick: o.cast }, icon('people')));
+    h.append(el('a', { class: 'iconbtn' + (o.cast ? ' opt' : ''), href: '#/mapa', 'aria-label': 'Mapa de Pangea Nova' }, icon('map')));
     h.append(el('button', { class: 'iconbtn', 'aria-label': 'Ajustes', onclick: openSettings }, icon('gear')));
     if (o.progress) h.append(el('i', { class: 'prog' }));
     return h;
@@ -424,6 +426,33 @@
   // ================================================================ lector
   function readerLayout(width) { return { wide: width >= 600, side: width >= 620 }; }
 
+  // Personajes presentes en cada página (para los rieles y la hoja «En escena»).
+  function pageCast(f) {
+    const out = {};
+    for (const pg of f.c.pages) {
+      const seen = [];
+      const push = t => { if (t && (CAST.has(t) || t === 'apeiron') && !seen.includes(t)) seen.push(t); };
+      for (const pn of pg.panels) {
+        const m = metaFor(f.n, 'p' + pg.num + '.' + pn.num, pn);
+        push(m.focus); m.characters.forEach(push);
+        for (const b of pn.blocks) if (b.type === 'dialogue' && !/^FALS/.test(b.speaker)) push(speakerToken(b.speaker));
+      }
+      out[pg.num] = seen;
+    }
+    return out;
+  }
+  function castItem(t) {
+    const c = codexOf(t), il = ILLUS[t];
+    const pic = il && artSrc(il.portrait) ? el('img', { src: artSrc(il.portrait), alt: '' }) : lazyCanvas(el('canvas', { 'aria-hidden': 'true' }), cv => t === 'apeiron' ? Art.paintEye(cv, 0.9, { accent: ARC_COLORS[11][0] }) : Art.paintPortrait(cv, t, { accent: ARC_COLORS[curArc][1] }));
+    return el('button', { class: 'cast', onclick: () => openProfile(t) }, pic, el('span', {}, el('b', {}, NAMES[t]), el('span', {}, c.epiteto || (GODS.has(t) ? 'General Divino' : HERM.has(t) ? 'Hermano primordial' : ''))));
+  }
+  function castList(list) {
+    const box = el('div', { class: 'castlist' });
+    if (!list.length) box.append(el('p', { class: 'none' }, 'Nadie con nombre en esta página.'));
+    list.forEach(t => box.append(castItem(t)));
+    return box;
+  }
+
   function viewReader(n, startPage) {
     const f = BYNUM.get(n);
     const ws = wsFor(n);
@@ -432,13 +461,32 @@
     if (!startPage && last && last.c === n && last.p > 1) startPage = last.p;
     store.set('last', { c: n, p: startPage || 1 });
 
-    const hdr = header({ back: '#/indice', title: chTitle(n), sub: 'Cap. ' + n + ' · Arco ' + ROMAN[f.ai], keys: brokenBefore(n).length, progress: true });
-    const root = el('div', { class: 'view reader' }, hdr);
+    const cast = pageCast(f);
+    let curPage = startPage || 1;
+    const hdr = header({ back: '#/indice', title: chTitle(n), sub: 'Cap. ' + n + ' · Arco ' + ROMAN[f.ai], keys: brokenBefore(n).length, progress: true,
+      cast: () => openSheet(el('div', { class: 'set' }, el('h2', {}, 'En escena · pág. ' + curPage), castList(cast[curPage] || [])), 'Personajes en escena') });
+    const goPage = p => { const t = $('#pg-' + p); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 60, behavior: S.motion ? 'smooth' : 'auto' }); };
+    const ticks = f.c.pages.map(pg => el('button', { 'data-p': pg.num, 'aria-label': 'Ir a la página ' + pg.num, onclick: () => goPage(pg.num) }, pad2(pg.num)));
+    const railL = el('aside', { class: 'rail rail-l', 'aria-label': 'Páginas del capítulo' }, el('div', { class: 'rl-n' }, pad2(n)), el('div', { class: 'eyebrow' }, 'Arco ' + ROMAN[f.ai]), el('div', { class: 'ticks' }, ticks));
+    const pgBig = el('div', { class: 'pgbig' });
+    const castBox = el('div');
+    const railR = el('aside', { class: 'rail rail-r', 'aria-label': 'Personajes en escena' }, el('div', { class: 'eyebrow' }, 'Página'), pgBig, el('div', { class: 'eyebrow' }, 'En escena'), castBox);
+    let railPage = 0;
+    const updateRails = p => {
+      if (p === railPage) return;
+      railPage = p;
+      ticks.forEach(b => b.classList.toggle('on', +b.dataset.p === p));
+      pgBig.textContent = pad2(p);
+      castBox.innerHTML = ''; castBox.append(castList(cast[p] || []));
+      for (const c of $$('canvas', castBox)) schedule(c);
+    };
+    const root = el('div', { class: 'view reader' }, hdr, railL, railR);
     app().append(root);
     let strip = buildStrip(f, ws, readerLayout(Math.min(window.innerWidth, 780)));
     root.append(strip);
     autoHide(hdr);
     afterMount(strip);
+    requestAnimationFrame(() => { if (window.innerWidth >= 1180) updateRails(curPage); });
 
     // restaurar posición
     if (startPage > 1) {
@@ -457,6 +505,8 @@
       for (const m of marks()) { if (m.getBoundingClientRect().top < window.innerHeight * 0.45) cur = +m.dataset.p; else break; }
       const l = store.get('last', null);
       if (!l || l.c !== n || l.p !== cur) store.set('last', { c: n, p: cur });
+      curPage = cur;
+      if (window.innerWidth >= 1180) updateRails(cur);
       eyeScroll();
     };
     listen(window, 'scroll', throttle(onScroll, 120), { passive: true });
@@ -685,7 +735,9 @@
       art.append(el('span', { class: 'sfx' + (meta.accent ? ' acc' : '') + (dark && !meta.accent ? ' inv' : ''), 'aria-hidden': 'true', style: Object.assign(pos, { top, '--rot': (-14 + r() * 24).toFixed(1) + 'deg' }) }, meta.sfx));
     }
     // presentación de personaje (primera aparición)
-    const intro = [meta.focus, ...meta.characters].find(t => CAST.has(t) && FIRST[t] && FIRST[t].n === n && FIRST[t].id === id && !HERM.has(t));
+    const fold = x => plain(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const capText = fold(pn.blocks.filter(b => b.type === 'caption').map(b => b.text).join(' '));
+    const intro = [meta.focus, ...meta.characters].find(t => CAST.has(t) && FIRST[t] && FIRST[t].n === n && FIRST[t].id === id && !HERM.has(t) && !capText.includes(fold(NAMES[t]).split(' ')[0]));
     if (intro && shot !== 'detalle') {
       const c = codexOf(intro);
       art.append(el('div', { class: 'intro' }, el('b', {}, NAMES[intro]), c.epiteto ? el('span', {}, c.epiteto) : null));
@@ -921,7 +973,7 @@
       el('div', { class: 'row' }, el('span', {}, 'Nombres en los globos'), seg('names', [[true, 'Sí'], [false, 'No']])),
       el('div', { class: 'row' }, el('span', {}, 'Animaciones'), seg('motion', [[true, 'Sí'], [false, 'No']])),
       el('div', { class: 'row' }, el('span', {}, 'Tamaño del texto'), seg('fs', [[0.92, 'A−'], [1, 'A'], [1.12, 'A+'], [1.25, 'A++']])),
-      el('div', { class: 'row' }, el('span', {}, 'Progreso', el('small', {}, READ.size + ' de ' + FLAT.length + ' capítulos leídos')), el('button', { class: 'btn', onclick: () => { if (confirm('¿Borrar tu progreso de lectura?')) { READ.clear(); saveRead(); store.set('last', null); closeSheet(); route(); } } }, 'Reiniciar')));
+      el('div', { class: 'row' }, el('span', {}, 'Progreso', el('small', {}, READ.size + ' de ' + FLAT.length + ' capítulos leídos')), el('button', { class: 'btn', onclick: e => { const b = e.currentTarget; if (b.dataset.armed) { READ.clear(); saveRead(); store.set('last', null); closeSheet(); route(); toast('Progreso reiniciado'); } else { b.dataset.armed = '1'; b.textContent = '¿Seguro? Toca otra vez'; setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Reiniciar'; } }, 3500); } } }, 'Reiniciar')));
     openSheet(body, 'Ajustes');
   }
 
