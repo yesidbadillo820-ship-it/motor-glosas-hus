@@ -50,7 +50,12 @@ def _texto(ruta: Path) -> str:
 
 
 def _powershell() -> str | None:
-    return os.environ.get("PWSH") or shutil.which("pwsh") or shutil.which("powershell")
+    # En Windows, primero el PowerShell 5.1 de Windows: es el que llama el
+    # autodespliegue. Si se prefiriera pwsh 7, estas pruebas nunca verían la 5.1.
+    en_windows = shutil.which("powershell") if os.name == "nt" else None
+    return (
+        os.environ.get("PWSH") or en_windows or shutil.which("pwsh") or shutil.which("powershell")
+    )
 
 
 # ── Un GitHub de mentiras ───────────────────────────────────────────
