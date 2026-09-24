@@ -159,3 +159,78 @@ def test_sin_la_frase_no_hace_nada():
     assert _quitar_la_frase_de_la_respuesta_definitiva("SE SOLICITA EL PAGO.") == (
         "SE SOLICITA EL PAGO."
     )
+
+
+class TestLaPeticionNuncaSeVa:
+    """24-09-2026, lo cazó la revisión adversarial: con el corte antes de
+    etiqueta, la ÚLTIMA oración del argumento quedó sola (antes iba pegada al
+    resto del documento y el tope de 300 la protegía por accidente). Si esa
+    oración trae la petición Y la frase definitiva, se borraba la petición.
+
+    Se prueba con la plantilla REAL del dictamen, no con HTML armado a mano:
+    así es como el argumento llega a esta red en producción."""
+
+    BASE = (
+        "ESE HUS NO ACEPTA LA GLOSA AU0602 POR VALOR DE $85.000. LOS DISPOSITIVOS MÉDICOS "
+        "FACTURADOS ESTÁN DOCUMENTADOS EN LA HISTORIA CLÍNICA Y EN LA ORDEN MÉDICA, CONFORME "
+        "AL ARTÍCULO 57 DE LA LEY 1438 DE 2011 Y A LA RESOLUCIÓN 2284 DE 2023, QUE EXIGEN A "
+        "LA ENTIDAD MOTIVAR LA GLOSA CON SOPORTE.\n\n"
+    )
+
+    @staticmethod
+    def _dictamen(argumento: str) -> str:
+        from app.services.glosa_service import GlosaService
+
+        servicio = GlosaService.__new__(GlosaService)
+        return servicio._generar_dictamen_html(
+            codigo="AU0602",
+            valor="$85.000",
+            cod_res="RE9602",
+            desc_res="GLOSA NO ACEPTADA",
+            argumento=argumento,
+            eps="COOSALUD",
+            tipo="AUTORIZACION",
+        )
+
+    def test_en_la_misma_oracion_se_queda_la_peticion(self):
+        cola = (
+            "EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602, "
+            "PRECISANDO QUE LA PRESENTE RESPUESTA NO ADMITE NUEVA OBJECIÓN."
+        )
+        salida = _neutralizar_frases_absurdas(self._dictamen(self.BASE + cola))
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602" in salida
+
+    def test_la_del_caso_real_tambien(self):
+        """La redacción de la 555368, pegada al final de la petición."""
+        cola = (
+            "POR LO ANTERIOR, SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA AU0602, TODA "
+            "VEZ QUE LA PRESENTE RESPUESTA ES DEFINITIVA."
+        )
+        salida = _neutralizar_frases_absurdas(self._dictamen(self.BASE + cola))
+        assert "SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA AU0602" in salida
+
+    def test_sin_espacio_despues_del_punto(self):
+        cola = (
+            "EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602."
+            "LA PRESENTE RESPUESTA ES DEFINITIVA."
+        )
+        salida = _neutralizar_frases_absurdas(self._dictamen(self.BASE + cola))
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602" in salida
+
+    def test_con_salto_de_renglon_y_sin_punto(self):
+        cola = (
+            "EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602\n"
+            "LA PRESENTE RESPUESTA ES DEFINITIVA."
+        )
+        salida = _neutralizar_frases_absurdas(self._dictamen(self.BASE + cola))
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602" in salida
+
+    def test_si_van_en_oraciones_separadas_la_frase_si_se_va(self):
+        """El control: la red sigue haciendo su trabajo cuando se puede."""
+        cola = (
+            "EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602. "
+            "LA PRESENTE RESPUESTA ES DEFINITIVA."
+        )
+        salida = _neutralizar_frases_absurdas(self._dictamen(self.BASE + cola))
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602." in salida
+        assert "ES DEFINITIVA" not in salida

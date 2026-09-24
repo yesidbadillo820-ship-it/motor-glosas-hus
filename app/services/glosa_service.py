@@ -4379,6 +4379,15 @@ _LARGO_MAXIMO_FRASE_ABSURDA = 300
 # punto seguido de comilla de cierre, y justo antes de una etiqueta.
 _FIN_DE_FRASE = re.compile(r"(?:(?<=[\.!?])|(?<=[\.!?][»\"”’']))(?:\s+|(?=<))")
 
+# El freno que faltaba (24-09-2026, lo cazó la revisión adversarial): con el
+# corte antes de etiqueta, la ÚLTIMA oración del argumento quedó sola —antes iba
+# pegada al resto del documento y el tope de 300 la protegía por accidente—. Y
+# esa oración suele ser la petición: «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA,
+# TODA VEZ QUE LA PRESENTE RESPUESTA ES DEFINITIVA». Borrarla entera deja el
+# escrito sin lo que se le pide a la entidad. Entre una frase arrogante y un
+# escrito sin petición, se queda la frase: la oración no se toca y se anota.
+_LLEVA_LA_PETICION = re.compile(r"\bSE\s+SOLICITA\b|\bSOLICITAMOS\b|\bLEVANTAMIENTO\b", re.I)
+
 
 def _quitar_la_frase_de_la_respuesta_definitiva(texto: str) -> str:
     """Borra entera la frase que declara la respuesta definitiva."""
@@ -4388,6 +4397,14 @@ def _quitar_la_frase_de_la_respuesta_definitiva(texto: str) -> str:
     quedan, fuera = [], 0
     for f in frases:
         if _PAT_RESPUESTA_DEFINITIVA.search(f) and len(f) <= _LARGO_MAXIMO_FRASE_ABSURDA:
+            if _LLEVA_LA_PETICION.search(f):
+                logger.warning(
+                    "[FRASE-DEFINITIVA] la declaración de respuesta definitiva va en la "
+                    "misma oración que la petición de levantamiento: se deja la oración "
+                    "entera para no perder la petición. Revísela a mano."
+                )
+                quedan.append(f)
+                continue
             fuera += 1
             # Se va el texto, no la estructura: las etiquetas que la frase
             # arrastraba se quedan, o el documento queda con un párrafo abierto.
