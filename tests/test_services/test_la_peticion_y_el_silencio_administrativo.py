@@ -226,6 +226,43 @@ class TestLaSegundaRevision:
         )
 
 
+class TestLaTerceraRevision:
+    @pytest.mark.parametrize(
+        "otro_sentido",
+        [
+            "SOLICITAMOS LA AUTORIZACIÓN DEL DISPOSITIVO EL 02-04-2026 Y, ANTE LA FALTA DE "
+            "RESPUESTA DE LA ENTIDAD, OPERÓ LA AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO.",
+            "SE SOLICITA AL AUDITOR DE LA ENTIDAD VERIFICAR QUE OPERÓ LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO.",
+            "COMO SE SOLICITA EN LA GLOSA, LA IPS DEMUESTRA QUE OPERÓ LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO.",
+        ],
+    )
+    def test_solicitar_en_otro_sentido_no_es_la_peticion(self, otro_sentido):
+        texto = otro_sentido + " SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+
+    def test_el_numero_de_la_clausula_entre_comillas(self):
+        texto = (
+            'EL SERVICIO SE PRESTÓ. LA CLÁUSULA "DÉCIMA" DISPONE: «CUANDO LA IPS NO ESTÉ DE '
+            "ACUERDO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA DENTRO DE LOS QUINCE DÍAS "
+            "SIGUIENTES.» EL PAGO PROCEDE."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "EL SERVICIO SE PRESTÓ. EL PAGO PROCEDE."
+
+    def test_y_por_ultimo_es_otra_oracion(self):
+        texto = (
+            "A. LA CLÁUSULA QUINTA DISPONE «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE JULIO DE "
+            "2026.» Y, POR ÚLTIMO, LA HOJA DE GASTO REGISTRA UNA SOLA UNIDAD."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert "LA HOJA DE GASTO REGISTRA UNA SOLA UNIDAD" in limpio
+        assert "CLÁUSULA" not in limpio
+
+
 class TestElSilencioSaleEntero:
     def _argumento(self) -> str:
         return CRUDO_4802.split("<argumento>")[1].split("</argumento>")[0].upper()
@@ -353,6 +390,17 @@ class TestLaClausulaDelSilencioSoloConDatos:
     def test_lo_que_se_niega_es_la_solicitud_o_la_respuesta(self, texto, ofrece):
         cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper() + texto)
         assert any("SILENCIO" in c for c in cls) is ofrece
+
+    @pytest.mark.parametrize(
+        "negada",
+        [
+            " NO SE DIO RESPUESTA PORQUE NO EXISTE SOLICITUD DE AUTORIZACIÓN.",
+            " SIN RESPUESTA ALGUNA, YA QUE NUNCA SE RECIBIÓ SOLICITUD DE AUTORIZACIÓN.",
+        ],
+    )
+    def test_la_negacion_mas_cercana_manda(self, negada):
+        cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper() + negada)
+        assert not any("SILENCIO" in c for c in cls)
 
     def test_urgencias_sigue_igual(self):
         cls = clausulas_para_codigo(

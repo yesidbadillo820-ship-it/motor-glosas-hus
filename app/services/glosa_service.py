@@ -4650,7 +4650,15 @@ _SILENCIO_ADMINISTRATIVO = re.compile(
 _SEPARADOR_DE_TRAMO = re.compile(r";|\n|(?<=\s)[-•](?=\s)")
 # Una petición que no nombra el «levantamiento» («SE SOLICITA EL PAGO
 # ÍNTEGRO…») también se protege (2.ª revisión corta).
-_PIDE_ALGO = re.compile(r"\b(?:SE\s+SOLICITA|SOLICITAMOS|SE\s+PIDE|PEDIMOS)\b", re.IGNORECASE)
+# Solo si lo que pide es el pago, el reconocimiento o equivalente: «SOLICITAMOS
+# LA AUTORIZACIÓN EL 02-04» o «COMO SE SOLICITA EN LA GLOSA» no son la petición
+# (3.ª revisión).
+_PIDE_ALGO = re.compile(
+    r"\b(?:SE\s+SOLICITA|SOLICITAMOS|SE\s+PIDE|PEDIMOS)\s+(?:RESPETUOSAMENTE\s+)?"
+    r"(?:A\s+LA\s+ENTIDAD\s+)?(?:EL|LA|LOS)\s+(?:PAGO|RECONOCIMIENTO|ACEPTACI[ÓO]N|"
+    r"DEVOLUCI[ÓO]N|CANCELACI[ÓO]N|LEVANTAMIENTO)",
+    re.IGNORECASE,
+)
 # El conector con que suele abrir la petición; se queda con ella.
 _CONECTOR_DE_LA_PETICION = re.compile(
     r"(?:EN\s+ESE\s+ORDEN\s+DE\s+IDEAS|POR\s+LO\s+(?:EXPUESTO|ANTERIOR)|EN\s+CONSECUENCIA|"
@@ -6180,11 +6188,11 @@ _RESTO_DE_LA_ORACION = r"(?:[^.<>\n]|\.(?=[ \t]*\d)|\.(?=[^\W\d_])){0,400}"
 # coma. Tampoco se cruza una etiqueta HTML: al principio del argumento, la
 # oración se comía el estilo del recuadro («line-height:1.»).
 _RE_CLAUSULA_TRANSCRITA = re.compile(
-    r"[^.\n<>]*?\bCL[ÁA]USULA\b[^.<>]{0,200}?[«\"“][^«»\"“”]{20,}[»\"”]"
+    r"[^.\n<>]*?\bCL[ÁA]USULA\b[^.<>]{0,200}?[«\"“](?P<cita>[^«»\"“”]{20,})[»\"”]"
     # (2.ª revisión: sigue la oración si lo que viene la continúa —«, …»,
-    # «LO QUE…», «POR LO QUE…», «Y, …»—; y el paréntesis que cierra va con ella.)
+    # «LO QUE…», «POR LO QUE…»—; y el paréntesis que cierra va con ella.)
     r"(?:(?<=[.][»\"”])\)?\.?"
-    r"(?![ \t]*(?:[,;:]|LO\s+(?:QUE|CUAL)\b|(?:POR|CON)\s+LO\s+(?:QUE|CUAL)\b|QUE\b|Y\s*,))|"
+    r"(?![ \t]*(?:[,;:]|LO\s+(?:QUE|CUAL)\b|(?:POR|CON)\s+LO\s+(?:QUE|CUAL)\b|QUE\b))|"
     + _RESTO_DE_LA_ORACION
     + r"(?:\.|$|(?=\n)))",
     re.IGNORECASE,
@@ -6248,10 +6256,11 @@ def _clausulas_transcritas_sin_respaldo(
         # La petición nunca se va con la cláusula (25-09-2026, GL-4639). Se
         # busca fuera de las comillas: adentro es texto de la cláusula.
         texto_m = m.group(0)
-        abre = min((texto_m.find(c) for c in '«"“' if texto_m.find(c) >= 0), default=0)
-        # La comilla que CIERRA la cláusula es la primera después de la que
-        # abre; la petición puede traer las suyas («LA GLOSA «AU0601»»).
-        cierra = min((p for c in '»"”' if (p := texto_m.find(c, abre + 1)) >= 0), default=-1)
+        # Las comillas de la CITA de la cláusula, tomadas de la propia expresión:
+        # ni las de un «DÉCIMA» suelto antes, ni las que traiga la petición
+        # después («LA GLOSA «AU0601»»; 2.ª y 3.ª revisión).
+        abre = m.start("cita") - m.start() - 1
+        cierra = m.end("cita") - m.start()
         if _LA_PETICION.search(texto_m, 0, abre):
             # La petición va ANTES de la cláusula, en la misma oración: se deja
             # entera (sin nota de «quité la cláusula», que no sería cierta).

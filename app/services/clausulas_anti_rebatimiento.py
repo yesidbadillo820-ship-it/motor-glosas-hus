@@ -196,7 +196,15 @@ def _hay_datos_de_la_solicitud(texto_glosa: str) -> bool:
     """¿La glosa habla de una solicitud de autorización (y no para negarla)?"""
     for m in _PAT_HAY_DATOS_DE_LA_SOLICITUD.finditer(texto_glosa or ""):
         ventana = texto_glosa[max(0, m.start() - 60) : m.start()]
-        if not _NEGACION_JUSTO_ANTES.search(ventana) or _LA_RESPUESTA_NEGADA.search(ventana):
+        # Lo que manda es la negación más cercana a la solicitud: se mira
+        # después de la última «respuesta negada» («NO SE DIO RESPUESTA PORQUE
+        # NO EXISTE SOLICITUD» sigue negando la solicitud; 3.ª revisión).
+        ultima = None
+        for ultima in _LA_RESPUESTA_NEGADA.finditer(ventana):
+            pass
+        if ultima:
+            ventana = ventana[ultima.end() :]
+        if not _NEGACION_JUSTO_ANTES.search(ventana):
             return True
     return False
 
