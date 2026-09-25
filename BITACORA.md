@@ -25,6 +25,20 @@ GL-4646 como una duda del hospital frente a la entidad.
 - En «Revisado» avisa de qué archivo salió la fecha y cuál fue.
 - La fecha del formulario sigue mandando cuando viene. Sin ninguna de las
   dos, todo sigue como antes.
+- **La ficha del expediente también lo dice** («✏ Abrir en Analizar»): «fecha
+  de ingreso tomada del RIPS del expediente, no del formulario». Se vio al
+  revisar quién más lee esa fecha. La ficha habría dicho «fecha tomada del día
+  del análisis», que ya no era cierto. Las constancias guardadas antes siguen
+  diciendo lo mismo de siempre.
+- **El RIPS se lee con tope.** Vive en el share de soportes
+  (`\\Prime\radicacion_2026`), y era el primer archivo del share que el
+  análisis abría: sin límite de tiempo y hasta cinco veces por glosa. Si el
+  share se colgaba, el motor entero se habría quedado congelado, que es la
+  lección del índice del 11-09. Ahora:
+  - se espera a lo sumo 3 segundos; si no responde, queda sin fecha, como
+    antes;
+  - lo leído se recuerda 2 minutos por factura, así que un análisis va al
+    share una sola vez.
 
 Sin comprobar todavía: que el RIPS de la HUS0000538275 traiga esa fecha. Se
 verá en la próxima corrida, en «Revisado».
@@ -47,12 +61,21 @@ nuevas:
   - Costo: cambia el prompt de las glosas del Dispensario, así que cada una
     que se vuelva a analizar consulta la IA de nuevo la primera vez.
 
-Pruebas: `test_la_fecha_del_servicio_sale_del_rips.py` (11) y
-`test_articulos_sin_texto.py` (13). Con el código de antes no pasan 14 de las
-24: 9 de la fecha y 5 de los artículos. Las otras 10 cuidan que lo de siempre
-no cambie: sin RIPS todo sigue como antes, lo que el motor sí tiene no se
-marca y las demás entidades no cambian. Verificación local: **VERDE**, 14.605
-pruebas pasan y 36 omitidas.
+Pruebas: 31 nuevas.
+- `test_la_fecha_del_servicio_sale_del_rips.py` (13).
+- `test_articulos_sin_texto.py` (13).
+- `test_la_ficha_dice_de_donde_salio_la_fecha.py` (4): corre la pantalla de
+  verdad con Node.
+- Una más de la constancia, en `test_expediente_verificacion.py`.
+
+Con el código de antes fallan 20:
+- las 13 de la fecha ni siquiera corren, porque usan piezas que no existían;
+- 5 de los artículos, 1 de la pantalla y 1 de la constancia.
+
+Las 11 que pasan con el código de antes cuidan que lo de siempre no cambie.
+
+Verificación local: se corre de nuevo con la lectura con tope (la anterior,
+sin ella, dio VERDE con 14.610 pruebas).
 
 **Queda anotado:**
 - El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
