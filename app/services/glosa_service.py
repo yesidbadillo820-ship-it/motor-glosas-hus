@@ -4621,7 +4621,7 @@ def _pasar_los_patrones_de_fragmento(texto: str) -> tuple[str, int]:
     return texto, n_total
 
 
-# ── La autorización por silencio administrativo, por oraciones enteras ──
+# ── La autorización por silencio administrativo, sin partir oraciones ──
 # 25-08-2026 (GL-131): «LA RESOLUCIÓN 2284 DE 2023, ARTÍCULO 4, QUE OTORGA
 # AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO». Verificado contra el PDF oficial de
 # MinSalud: el artículo 4 es «Manual Único de Devoluciones, Glosas y Respuestas»
@@ -4632,31 +4632,139 @@ def _pasar_los_patrones_de_fragmento(texto: str) -> tuple[str, int]:
 # 25-09-2026 (AU0601 de la HUS0000538275, GL-4639; texto crudo id 4802). Esos
 # dos patrones recortaban una ventana fija —90 letras antes, 140 después— y
 # partían la oración: salió «MUESTRA QUE EL DRENAJE DE SILICONA SEGUNDO, …» y
-# «LA LEY 1438/2011, ARTÍCULO 57, ESTABLECE EL TÉRMINO DE DIEZ». Ahora se va la
-# oración entera que lo afirma, hasta su punto o su fin de párrafo; y si esa
-# oración es la de la petición, se queda (vale más la petición).
+# «LA LEY 1438/2011, ARTÍCULO 57, ESTABLECE EL TÉRMINO DE DIEZ». Ahora se quita
+# el TRAMO que lo afirma, nunca un pedazo:
+#   - si va en la oración de la petición, DESPUÉS de ella: desde la coma que la
+#     sigue hasta el punto («…LEVANTAMIENTO DE LA GLOSA AU0601, TODA VEZ QUE
+#     OPERÓ LA AUTORIZACIÓN POR SILENCIO…» → «…DE LA GLOSA AU0601.»);
+#   - si no: el tramo entre separadores —el punto, el «;», la viñeta, o el
+#     comienzo de la petición con su conector («EN ESE ORDEN DE IDEAS,»)—;
+#   - si ese tramo pasa de 300 letras, lleva argumento adentro: no se toca y
+#     queda en el registro para revisarlo a mano. (La revisión corta tumbó la
+#     versión de la oración entera: se llevaba argumentos completos y dejaba
+#     la afirmación cuando iba con la petición.)
 _SILENCIO_ADMINISTRATIVO = re.compile(
     r"(?:AUTORIZACI[ÓO]N|APROBACI[ÓO]N)\s+POR\s+SILENCIO", re.IGNORECASE
 )
+# Dónde se parte una oración en tramos: «;», un salto de renglón, una viñeta.
+_SEPARADOR_DE_TRAMO = re.compile(r";|\n|(?<=\s)[-•](?=\s)")
+# Una petición que no nombra el «levantamiento» («SE SOLICITA EL PAGO
+# ÍNTEGRO…») también se protege (2.ª revisión corta).
+# Solo si lo que pide es el pago, el reconocimiento o equivalente: «SOLICITAMOS
+# LA AUTORIZACIÓN EL 02-04» o «COMO SE SOLICITA EN LA GLOSA» no son la petición
+# (3.ª revisión).
+_PIDE_ALGO = re.compile(
+    r"\b(?:SE\s+SOLICITA|SOLICITAMOS|SE\s+PIDE|PEDIMOS)\s+(?:RESPETUOSAMENTE\s+)?"
+    r"(?:A\s+LA\s+ENTIDAD\s+)?(?:EL|LA|LOS)\s+(?:PAGO|RECONOCIMIENTO|ACEPTACI[ÓO]N|"
+    r"DEVOLUCI[ÓO]N|CANCELACI[ÓO]N|LEVANTAMIENTO)",
+    re.IGNORECASE,
+)
+# El conector con que suele abrir la petición; se queda con ella.
+_CONECTOR_DE_LA_PETICION = re.compile(
+    r"(?:EN\s+ESE\s+ORDEN\s+DE\s+IDEAS|POR\s+LO\s+(?:EXPUESTO|ANTERIOR)|EN\s+CONSECUENCIA|"
+    r"EN\s+VIRTUD\s+DE\s+LO\s+(?:EXPUESTO|ANTERIOR))\s*,?\s*$",
+    re.IGNORECASE,
+)
 
 
-def _sin_las_oraciones_del_silencio(texto: str) -> str:
-    """Quita entera cada oración que afirma una autorización por silencio."""
+def _el_tramo_del_silencio(
+    texto: str, tapado: str, m: "re.Match[str]"
+) -> "tuple[int, int, str] | None":
+    """(desde, hasta, reemplazo) del tramo que afirma el silencio, o None."""
+    o_ini, o_fin = _limites_de_la_oracion(tapado, m.start(), m.end(), respetar_parrafos=True)
+    p = _LA_PETICION.search(texto, o_ini, o_fin) or _PIDE_ALGO.search(texto, o_ini, o_fin)
+    if p and m.start() >= p.start():
+        if m.start() < p.end():
+            return None  # dentro de la petición misma: no se toca
+        coma = texto.find(",", p.end(), m.start())
+        desde = coma if coma >= 0 else p.end()
+        if o_fin - desde > _LARGO_MAXIMO_FRASE_ABSURDA:
+            return None
+        return desde, o_fin, "."
+
+    def _separa(sep: "re.Match[str]") -> bool:
+        # Un « - » solo es viñeta si antes, en la oración, hay dos puntos
+        # («RAZONES: - …»); si no, es parte de un código («440 - DIGSA»).
+        return sep.group(0) not in "-•" or ":" in tapado[o_ini : sep.start()]
+
+    desde = o_ini
+    for sep in _SEPARADOR_DE_TRAMO.finditer(tapado, o_ini, m.start()):
+        if _separa(sep):
+            desde = sep.start()
+    hasta, antes_de_la_peticion = o_fin, False
+    if p:
+        hasta, antes_de_la_peticion = p.start(), True
+        conector = _CONECTOR_DE_LA_PETICION.search(texto, desde, p.start())
+        if conector:
+            hasta = conector.start()
+    sep = next(
+        (x for x in _SEPARADOR_DE_TRAMO.finditer(tapado, m.end(), hasta) if _separa(x)), None
+    )
+    if sep:
+        hasta, antes_de_la_peticion = sep.start(), False
+        if desde == o_ini:  # primer tramo de la oración: se va con su separador
+            hasta = sep.end()
+    if hasta - desde > _LARGO_MAXIMO_FRASE_ABSURDA:
+        return None
+    if antes_de_la_peticion and desde > o_ini:
+        # Lo que queda antes de la petición necesita su punto.
+        cola = texto[:desde].rstrip()
+        return desde, hasta, (" " if cola.endswith((".", ":", ";")) else ". ")
+    if desde > o_ini and hasta >= o_fin:
+        # El último tramo de la oración se llevaba su punto y pegaba la
+        # siguiente (2.ª revisión): el punto se repone.
+        return desde, hasta, "."
+    return desde, hasta, ""
+
+
+def _sin_las_afirmaciones_del_silencio(texto: str) -> str:
+    """Quita cada tramo que afirma una autorización por silencio administrativo."""
     if not texto or not _SILENCIO_ADMINISTRATIVO.search(texto):
         return texto
-    tapado = _tapar_los_puntos_de_las_citas(texto)
-    oraciones: set[tuple[int, int]] = set()
+    quitados = 0
+    for _ in range(20):  # uno por vuelta: al quitar, las posiciones cambian
+        tapado = _tapar_los_puntos_de_las_citas(texto)
+        corte = next(
+            (
+                c
+                for c in (
+                    _el_tramo_del_silencio(texto, tapado, m)
+                    for m in _SILENCIO_ADMINISTRATIVO.finditer(texto)
+                )
+                if c
+            ),
+            None,
+        )
+        if not corte:
+            break
+        desde, hasta, poner = corte
+        o_ini, o_fin = _limites_de_la_oracion(tapado, desde, desde, respetar_parrafos=True)
+        if desde <= o_ini and hasta >= o_fin and not poner:
+            antes, despues = texto[:desde].rstrip(" \t"), texto[hasta:].lstrip(" \t")
+            if re.search(r"<br\s*/?>$", antes) and re.match(r"<br\s*/?>", despues):
+                # Una viñeta entera: sin dejar un renglón vacío.
+                texto = antes + re.sub(r"^<br\s*/?>", "", despues)
+            else:
+                texto = _quitar_la_oracion(texto, desde, hasta)  # la oración entera
+        else:
+            # Siempre un espacio entre los dos lados; `_limpiar_espacios` quita el
+            # que sobre antes de «;» o «.».
+            antes, despues = texto[:desde].rstrip(" \t"), texto[hasta:].lstrip(" \t")
+            if poner.strip():
+                # El punto repuesto, y un espacio si sigue texto.
+                junta = poner.strip() + (" " if despues and despues[0] not in "<\n" else "")
+            else:
+                junta = "" if antes.endswith(">") or despues.startswith("<") else " "
+            texto = antes + junta + despues
+        quitados += 1
+    if quitados:
+        logger.warning(f"[SILENCIO-ADMINISTRATIVO] {quitados} afirmación(es) quitada(s).")
     for m in _SILENCIO_ADMINISTRATIVO.finditer(texto):
-        ini, fin = _limites_de_la_oracion(tapado, m.start(), m.end(), respetar_parrafos=True)
-        if _LA_PETICION.search(texto[ini:fin]):
-            logger.warning(
-                "[SILENCIO-ADMINISTRATIVO] la afirmación va en la oración de la "
-                "petición: la oración se deja entera. Revísela a mano."
-            )
-            continue
-        oraciones.add((ini, fin))
-    for ini, fin in sorted(oraciones, reverse=True):
-        texto = _quitar_la_oracion(texto, ini, fin)
+        logger.warning(
+            "[SILENCIO-ADMINISTRATIVO] afirmación en un tramo largo o dentro de la "
+            "petición: se deja. Revísela a mano: "
+            f"«{texto[max(0, m.start() - 60) : m.end() + 40]}»"
+        )
     return _limpiar_espacios(texto)
 
 
@@ -4665,7 +4773,7 @@ def _neutralizar_frases_absurdas(texto: str) -> str:
     if not texto:
         return texto
     resultado = _quitar_la_frase_de_la_respuesta_definitiva(texto)
-    resultado = _sin_las_oraciones_del_silencio(resultado)
+    resultado = _sin_las_afirmaciones_del_silencio(resultado)
     # Los patrones corren en todo lo que NO es la petición. Lo que sigue a una
     # petición, hasta el fin de su oración, va aparte: si el patrón se lleva el
     # punto que la cerraba, se le devuelve.
@@ -6072,10 +6180,21 @@ def _contratos_citados_en_glosa(texto_glosa: str) -> list[str]:
 # pedirle nada a la entidad. Ahora un salto de renglón también cierra la
 # oración, en los dos sentidos.
 _RESTO_DE_LA_ORACION = r"(?:[^.<>\n]|\.(?=[ \t]*\d)|\.(?=[^\W\d_])){0,400}"
+#
+# Revisión corta del mismo día: los saltos de renglón casi nunca llegan hasta
+# aquí (una limpieza anterior junta el argumento en un solo párrafo), así que
+# el corte de verdad es otro: una cita que cierra con su punto ADENTRO
+# («…SANTANDER.») termina ahí la oración, salvo que siga una coma o un punto y
+# coma. Tampoco se cruza una etiqueta HTML: al principio del argumento, la
+# oración se comía el estilo del recuadro («line-height:1.»).
 _RE_CLAUSULA_TRANSCRITA = re.compile(
-    r"[^.\n]*?\bCL[ÁA]USULA\b[^.\n]{0,200}?[«\"“][^«»\"“”]{20,}[»\"”]"
+    r"[^.\n<>]*?\bCL[ÁA]USULA\b[^.<>]{0,200}?[«\"“](?P<cita>[^«»\"“”]{20,})[»\"”]"
+    # (2.ª revisión: sigue la oración si lo que viene la continúa —«, …»,
+    # «LO QUE…», «POR LO QUE…»—; y el paréntesis que cierra va con ella.)
+    r"(?:(?<=[.][»\"”])\)?\.?"
+    r"(?![ \t]*(?:[,;:]|LO\s+(?:QUE|CUAL)\b|(?:POR|CON)\s+LO\s+(?:QUE|CUAL)\b|QUE\b))|"
     + _RESTO_DE_LA_ORACION
-    + r"(?:\.|$|(?=\n))",
+    + r"(?:\.|$|(?=\n)))",
     re.IGNORECASE,
 )
 
@@ -6134,17 +6253,34 @@ def _clausulas_transcritas_sin_respaldo(
         )
         if _RE_ES_CITA_DE_NORMA.search(frag[:_hasta_las_comillas]):
             return m.group(0)
+        # La petición nunca se va con la cláusula (25-09-2026, GL-4639). Se
+        # busca fuera de las comillas: adentro es texto de la cláusula.
+        texto_m = m.group(0)
+        # Las comillas de la CITA de la cláusula, tomadas de la propia expresión:
+        # ni las de un «DÉCIMA» suelto antes, ni las que traiga la petición
+        # después («LA GLOSA «AU0601»»; 2.ª y 3.ª revisión).
+        abre = m.start("cita") - m.start() - 1
+        cierra = m.end("cita") - m.start()
+        if _LA_PETICION.search(texto_m, 0, abre):
+            # La petición va ANTES de la cláusula, en la misma oración: se deja
+            # entera (sin nota de «quité la cláusula», que no sería cierta).
+            logger.warning(
+                "[CLAUSULA-INVENTADA] la cláusula va en la oración de la petición: "
+                f"se deja. Revísela a mano: «{frag[:120]}»"
+            )
+            return texto_m
         borrados.append(frag[:160])
-        # La petición nunca se va con la cláusula (25-09-2026, GL-4639): si el
-        # pedazo la trae, se borra solo lo que va antes de ella.
-        peticion = _LA_PETICION.search(m.group(0))
+        peticion = _LA_PETICION.search(texto_m, cierra + 1) if cierra >= 0 else None
         if peticion:
-            return " " + m.group(0)[peticion.start() :]
+            return " " + texto_m[peticion.start() :]
         return ""
 
     limpio = _RE_CLAUSULA_TRANSCRITA.sub(_borrar, dictamen)
     if not borrados:
         return dictamen, []
+    # Si la cláusula abría el argumento, lo que sigue no empieza con espacio:
+    # el recuadro se imprime tal cual (pre-wrap) y se vería como sangría.
+    limpio = re.sub(r"(white-space:pre-wrap;[^>]*>)[ \t]+", r"\1", limpio)
     # Red de respaldo (17-09-2026). El recorte de arriba ya termina en punto,
     # pero si alguna vez vuelve a quedar un pedazo de palabra pegado al punto
     # anterior, esa oración mutilada se va entera. Vale más un párrafo de menos

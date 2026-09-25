@@ -13,7 +13,14 @@ su petición. Lo rompieron dos redes del motor, y se reprodujo letra por letra:
    así que el primer punto de afuera era el de la petición, en el párrafo
    siguiente.
 2. LA DEL SILENCIO ADMINISTRATIVO recortaba una ventana fija (90 letras antes,
-   140 después) y partía oraciones. Ahora quita la oración entera.
+   140 después) y partía oraciones. Ahora quita el TRAMO que lo afirma: la
+   oración, el tramo entre «;» o la viñeta; junto a la petición, del lado de
+   la afirmación; y si el tramo es largo, no lo toca.
+
+La revisión corta tumbó la primera versión del mismo día (oración entera,
+cortes por salto de renglón): se llevaba argumentos completos, dejaba la
+afirmación cuando iba con la petición, y los saltos de renglón casi nunca
+llegan a estas redes. Sus casos quedan abajo.
 
 Y la causa de fondo de la segunda: el motor le OFRECÍA a la IA la cláusula del
 silencio administrativo en toda glosa AU que no fuera de urgencias, y después
@@ -28,7 +35,7 @@ import pytest
 from app.services.clausulas_anti_rebatimiento import clausulas_para_codigo
 from app.services.glosa_service import (
     _clausulas_transcritas_sin_respaldo,
-    _sin_las_oraciones_del_silencio,
+    _sin_las_afirmaciones_del_silencio,
 )
 
 # Lo que escribió la IA en el GL-4639, tal como quedó en la caché del motor.
@@ -108,19 +115,167 @@ class TestLaPeticionNoSeVaConLaClausula:
         assert _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)[0] == texto
 
 
+class TestLoQueCazoLaRevisionEnLaRedDeClausulas:
+    def test_la_oracion_entre_la_clausula_y_la_peticion_se_queda(self):
+        texto = (
+            "EL SERVICIO SE PRESTÓ. ADEMÁS, SE CITA LA CLÁUSULA QUINTA DEL CONTRATO: «EL PLAZO "
+            "DE EJECUCIÓN DEL CONTRATO SERÁ HASTA EL 30 DE JULIO DE 2026.» LA HOJA DE GASTO "
+            "REGISTRA UNA SOLA UNIDAD DEL DRENAJE. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        limpio, borrados = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert borrados
+        assert limpio == (
+            "EL SERVICIO SE PRESTÓ. LA HOJA DE GASTO REGISTRA UNA SOLA UNIDAD DEL DRENAJE. SE "
+            "SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+
+    def test_la_clausula_al_comienzo_no_rompe_el_recuadro(self):
+        html = (
+            '<div style="font-size:12px;line-height:1.6;white-space:pre-wrap;">LA CLÁUSULA '
+            "QUINTA DEL CONTRATO DISPONE QUE «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE JULIO DE "
+            "2026.» EL DRENAJE FUE PRESCRITO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.</div>"
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(html, SIN_CONTRATO)
+        assert limpio == (
+            '<div style="font-size:12px;line-height:1.6;white-space:pre-wrap;">EL DRENAJE FUE '
+            "PRESCRITO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.</div>"
+        )
+
+    def test_la_peticion_antes_de_la_clausula_no_deja_nota_falsa(self):
+        texto = (
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0601, CONFORME A LA CLÁUSULA DÉCIMA, QUE "
+            "DISPONE «LOS DISPOSITIVOS SE RECONOCERÁN SIN AUTORIZACIÓN PREVIA ADICIONAL»."
+        )
+        assert _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO) == (texto, [])
+
+    def test_una_peticion_dentro_de_las_comillas_no_la_salva(self):
+        texto = (
+            "EL SERVICIO SE PRESTÓ. LA CLÁUSULA OCTAVA DISPONE: «CUANDO LA IPS RESPONDA, SE "
+            "SOLICITA EL LEVANTAMIENTO DE LA GLOSA DENTRO DE LOS QUINCE DÍAS SIGUIENTES.» EL PAGO "
+            "PROCEDE."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "EL SERVICIO SE PRESTÓ. EL PAGO PROCEDE."
+
+
+class TestLaSegundaRevision:
+    """Lo que encontró la segunda ronda de la revisión corta (25-09)."""
+
+    def test_la_peticion_con_su_codigo_entre_comillas_se_queda(self):
+        texto = (
+            "A. ADEMÁS, LA CLÁUSULA QUINTA DISPONE «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE "
+            "JULIO DE 2026», POR LO QUE SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA "
+            "«AU0601» Y EL RECONOCIMIENTO."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == (
+            "A. SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA «AU0601» Y EL "
+            "RECONOCIMIENTO."
+        )
+
+    def test_lo_que_continua_la_oracion_se_va_con_la_clausula(self):
+        texto = (
+            "A. ADEMÁS, LA CLÁUSULA QUINTA DISPONE «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE "
+            "JULIO DE 2026.» LO QUE CONFIRMA LA VIGENCIA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "A. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+
+    def test_el_parentesis_que_cierra_va_con_la_clausula(self):
+        texto = (
+            "A. (VER LA CLÁUSULA QUINTA DEL CONTRATO: «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE "
+            "JULIO DE 2026.»). SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "A. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+
+    def test_el_ultimo_tramo_no_se_lleva_el_punto(self):
+        texto = (
+            "EL DRENAJE FUE PRESCRITO POR EL CIRUJANO; ADEMÁS OPERÓ LA AUTORIZACIÓN POR SILENCIO "
+            "ADMINISTRATIVO. LA HOJA DE GASTO REGISTRA UNA UNIDAD."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "EL DRENAJE FUE PRESCRITO POR EL CIRUJANO. LA HOJA DE GASTO REGISTRA UNA UNIDAD."
+        )
+
+    def test_un_guion_de_codigo_no_es_una_vineta(self):
+        texto = (
+            "EL CONTRATO 440 - DIGSA ESTABLECE QUE OPERÓ LA AUTORIZACIÓN POR SILENCIO "
+            "ADMINISTRATIVO. EL DRENAJE FUE PRESCRITO."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == "EL DRENAJE FUE PRESCRITO."
+
+    def test_la_peticion_sin_levantamiento_tambien_se_protege(self):
+        texto = (
+            "EL DRENAJE FUE PRESCRITO. EN ESE ORDEN DE IDEAS, SE SOLICITA EL PAGO ÍNTEGRO DEL "
+            "VALOR OBJETADO, TODA VEZ QUE OPERÓ LA AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "EL DRENAJE FUE PRESCRITO. EN ESE ORDEN DE IDEAS, SE SOLICITA EL PAGO ÍNTEGRO DEL "
+            "VALOR OBJETADO."
+        )
+
+    def test_una_vineta_entera_no_deja_renglon_vacio(self):
+        texto = (
+            "RAZONES:<br/>- LA HOJA DE GASTO REGISTRA UNA UNIDAD<br/>- OPERÓ LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO<br/>- EL DISPOSITIVO ES PARTE DEL PROCEDIMIENTO"
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "RAZONES:<br/>- LA HOJA DE GASTO REGISTRA UNA UNIDAD<br/>- EL DISPOSITIVO ES PARTE "
+            "DEL PROCEDIMIENTO"
+        )
+
+
+class TestLaTerceraRevision:
+    @pytest.mark.parametrize(
+        "otro_sentido",
+        [
+            "SOLICITAMOS LA AUTORIZACIÓN DEL DISPOSITIVO EL 02-04-2026 Y, ANTE LA FALTA DE "
+            "RESPUESTA DE LA ENTIDAD, OPERÓ LA AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO.",
+            "SE SOLICITA AL AUDITOR DE LA ENTIDAD VERIFICAR QUE OPERÓ LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO.",
+            "COMO SE SOLICITA EN LA GLOSA, LA IPS DEMUESTRA QUE OPERÓ LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO.",
+        ],
+    )
+    def test_solicitar_en_otro_sentido_no_es_la_peticion(self, otro_sentido):
+        texto = otro_sentido + " SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+
+    def test_el_numero_de_la_clausula_entre_comillas(self):
+        texto = (
+            'EL SERVICIO SE PRESTÓ. LA CLÁUSULA "DÉCIMA" DISPONE: «CUANDO LA IPS NO ESTÉ DE '
+            "ACUERDO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA DENTRO DE LOS QUINCE DÍAS "
+            "SIGUIENTES.» EL PAGO PROCEDE."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "EL SERVICIO SE PRESTÓ. EL PAGO PROCEDE."
+
+    def test_y_por_ultimo_es_otra_oracion(self):
+        texto = (
+            "A. LA CLÁUSULA QUINTA DISPONE «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE JULIO DE "
+            "2026.» Y, POR ÚLTIMO, LA HOJA DE GASTO REGISTRA UNA SOLA UNIDAD."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert "LA HOJA DE GASTO REGISTRA UNA SOLA UNIDAD" in limpio
+        assert "CLÁUSULA" not in limpio
+
+
 class TestElSilencioSaleEntero:
     def _argumento(self) -> str:
         return CRUDO_4802.split("<argumento>")[1].split("</argumento>")[0].upper()
 
     def test_no_quedan_pedazos(self):
-        salida = _sin_las_oraciones_del_silencio(self._argumento())
+        salida = _sin_las_afirmaciones_del_silencio(self._argumento())
         assert "SILENCIO" not in salida
         assert "DRENAJE DE SILICONA SEGUNDO" not in salida
         assert "EL TÉRMINO DE DIEZ ADEMÁS" not in salida
         assert "SEGUNDO, EL DRENAJE, AUNQUE NO RUTINARIO" in salida
 
     def test_la_peticion_sigue(self):
-        assert PETICION in _sin_las_oraciones_del_silencio(self._argumento())
+        assert PETICION in _sin_las_afirmaciones_del_silencio(self._argumento())
 
     def test_una_abreviatura_no_corta_la_oracion(self):
         texto = (
@@ -128,7 +283,7 @@ class TestElSilencioSaleEntero:
             "AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO, PROCEDE EL PAGO. SE SOLICITA EL "
             "LEVANTAMIENTO DE LA GLOSA."
         )
-        assert _sin_las_oraciones_del_silencio(texto) == (
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
             "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
         )
 
@@ -137,14 +292,65 @@ class TestElSilencioSaleEntero:
             "SE CONFIGURÓ LA AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO\n\n"
             "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
         )
-        assert _sin_las_oraciones_del_silencio(texto) == "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
-
-    def test_si_va_en_la_oracion_de_la_peticion_se_queda(self):
-        texto = (
-            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA POR HABER OPERADO LA AUTORIZACIÓN POR "
-            "SILENCIO ADMINISTRATIVO."
+        assert (
+            _sin_las_afirmaciones_del_silencio(texto) == "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
         )
-        assert _sin_las_oraciones_del_silencio(texto) == texto
+
+    def test_pegada_a_la_peticion_se_va_sin_llevarse_la_peticion(self):
+        texto = (
+            "EL DRENAJE FUE PRESCRITO. EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL "
+            "LEVANTAMIENTO DE LA GLOSA AU0601, TODA VEZ QUE OPERÓ LA AUTORIZACIÓN POR SILENCIO "
+            "ADMINISTRATIVO POSITIVO."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "EL DRENAJE FUE PRESCRITO. EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL "
+            "LEVANTAMIENTO DE LA GLOSA AU0601."
+        )
+
+    def test_antes_de_la_peticion_en_la_misma_oracion(self):
+        texto = (
+            "EL SERVICIO SE PRESTÓ. POR HABER OPERADO LA AUTORIZACIÓN POR SILENCIO "
+            "ADMINISTRATIVO, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+
+    def test_en_una_enumeracion_solo_se_va_su_tramo(self):
+        texto = (
+            "LA AFIRMACIÓN NO SE AJUSTA A LA REALIDAD, PUES (I) EL DRENAJE FUE PRESCRITO SEGÚN LA "
+            "DESCRIPCIÓN QUIRÚRGICA, FOLIO 14; (II) LA CANTIDAD FACTURADA COINCIDE CON LA HOJA DE "
+            "GASTO, FOLIO 16; (III) LA SOLICITUD FUE RADICADA Y OPERÓ LA AUTORIZACIÓN POR SILENCIO "
+            "ADMINISTRATIVO; Y (IV) EL DISPOSITIVO FORMA PARTE DEL PROCEDIMIENTO. SE SOLICITA EL "
+            "LEVANTAMIENTO DE LA GLOSA."
+        )
+        salida = _sin_las_afirmaciones_del_silencio(texto)
+        assert "(III)" not in salida and "SILENCIO" not in salida
+        assert "FOLIO 14; (II)" in salida and "FOLIO 16; Y (IV)" in salida
+
+    def test_una_vineta_en_un_solo_renglon(self):
+        texto = (
+            "NO PROCEDE POR ESTAS RAZONES: - LA DESCRIPCIÓN REGISTRA LA INDICACIÓN - LA HOJA DE "
+            "GASTO REGISTRA UNA UNIDAD - ANTE LA FALTA DE RESPUESTA OPERÓ LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "NO PROCEDE POR ESTAS RAZONES: - LA DESCRIPCIÓN REGISTRA LA INDICACIÓN - LA HOJA DE "
+            "GASTO REGISTRA UNA UNIDAD. EN ESE ORDEN DE IDEAS, SE SOLICITA EL LEVANTAMIENTO DE LA "
+            "GLOSA."
+        )
+
+    def test_un_tramo_largo_no_se_toca(self):
+        largo = "LA ENTIDAD, QUE RECIBIÓ LA SOLICITUD CON TODOS LOS SOPORTES DEL CASO, " * 5
+        texto = (
+            f"{largo}NO RESPONDIÓ Y OPERÓ LA AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO. SE "
+            "SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == texto
+
+    def test_guardar_silencio_no_es_la_figura(self):
+        texto = "LA ENTIDAD GUARDÓ SILENCIO SOBRE LA SOLICITUD. SE SOLICITA EL LEVANTAMIENTO."
+        assert _sin_las_afirmaciones_del_silencio(texto) == texto
 
 
 class TestLaClausulaDelSilencioSoloConDatos:
@@ -159,6 +365,42 @@ class TestLaClausulaDelSilencioSoloConDatos:
             "SILENCIO ADMINISTRATIVO POSITIVO" in c
             for c in clausulas_para_codigo("AU0601", 2, texto_glosa=texto)
         )
+
+    @pytest.mark.parametrize(
+        "negada",
+        [
+            " SIN SOLICITUD DE AUTORIZACIÓN PREVIA.",
+            " NO SE EVIDENCIA SOLICITUD DE AUTORIZACIÓN.",
+            " NO APLICA SILENCIO ADMINISTRATIVO.",
+        ],
+    )
+    def test_la_negacion_no_cuenta_como_dato(self, negada):
+        cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper() + negada)
+        assert not any("SILENCIO" in c for c in cls)
+
+    @pytest.mark.parametrize(
+        "texto,ofrece",
+        [
+            (" NO SE EVIDENCIA EN LOS SOPORTES LA SOLICITUD DE AUTORIZACIÓN.", False),
+            (" LA IPS NO ADJUNTÓ EL SOPORTE DE LA SOLICITUD DE AUTORIZACIÓN.", False),
+            (" SIN RESPUESTA A LA SOLICITUD DE AUTORIZACIÓN RADICADA EL 02-04-2026.", True),
+            (" LA EPS NO SE PRONUNCIÓ SOBRE LA SOLICITUD DE AUTORIZACIÓN.", True),
+        ],
+    )
+    def test_lo_que_se_niega_es_la_solicitud_o_la_respuesta(self, texto, ofrece):
+        cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper() + texto)
+        assert any("SILENCIO" in c for c in cls) is ofrece
+
+    @pytest.mark.parametrize(
+        "negada",
+        [
+            " NO SE DIO RESPUESTA PORQUE NO EXISTE SOLICITUD DE AUTORIZACIÓN.",
+            " SIN RESPUESTA ALGUNA, YA QUE NUNCA SE RECIBIÓ SOLICITUD DE AUTORIZACIÓN.",
+        ],
+    )
+    def test_la_negacion_mas_cercana_manda(self, negada):
+        cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper() + negada)
+        assert not any("SILENCIO" in c for c in cls)
 
     def test_urgencias_sigue_igual(self):
         cls = clausulas_para_codigo(
@@ -204,5 +446,9 @@ async def test_el_gl_4639_sale_con_su_peticion(monkeypatch):
     argumento = final[final.index(">", i) + 1 : final.index("</div>", i)]
     assert PETICION in argumento
     assert "DRENAJE DE SILICONA SEGUNDO" not in argumento
-    assert "EL TÉRMINO DE DIEZ" not in argumento
+    # Lo del 24-09 era que el escrito TERMINABA ahí; la oración entera sí puede
+    # quedar, sin el tramo del silencio.
+    assert not argumento.rstrip().endswith("DE DIEZ")
+    assert "EL TÉRMINO DE DIEZ DÍAS HÁBILES PARA RESPONDER A UNA GLOSA; Y EL DECRETO" in argumento
+    assert "SILENCIO" not in argumento
     assert "CONFORME AL Y OBJETADO" not in argumento

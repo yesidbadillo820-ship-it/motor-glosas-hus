@@ -41,19 +41,61 @@ quedó en el chat del 24-09). Con eso se pudo comprobar en vez de adivinar.
 **Arreglado ese mismo día** (decisión de Yesid: «solo con datos + recorte
 limpio»):
 
-1. La limpieza de cláusulas: la oración termina donde termina el párrafo, y la
-   petición nunca se va con la cláusula. De paso, ya no pega todos los
-   párrafos del escrito cada vez que quita una cláusula.
-2. La limpieza del silencio administrativo quita la oración entera, nunca un
-   pedazo; si esa oración es la de la petición, la deja.
-3. La cláusula del silencio administrativo solo se le ofrece a la IA si la
-   glosa habla de la solicitud de autorización.
+1. **La limpieza de cláusulas ya no se lleva la petición.** La oración de la
+   cláusula termina donde termina el párrafo, o en el punto con que la IA
+   cierra la cita si lo que sigue no continúa la oración. Si la petición va
+   en esa misma oración, se queda: si va antes de la cláusula, la oración se
+   deja entera (y sin la nota de «quité la cláusula», que no sería cierta); si
+   va después, se quita solo hasta donde empieza la petición. De paso, ya no
+   pega todos los párrafos del escrito ni se come el estilo del recuadro.
+2. **La limpieza del silencio administrativo quita el tramo que lo afirma,
+   nunca un pedazo a ciegas.** Un tramo es la parte de la oración entre dos
+   separadores: el punto, el «;», una viñeta, o el comienzo de la petición
+   con su conector («EN ESE ORDEN DE IDEAS,»). Si la afirmación va después de
+   la petición, se quita desde la coma que la sigue hasta el punto, y la
+   petición queda. Si el tramo pasa de 300 letras, lleva argumento adentro:
+   no se toca y queda anotado en el registro del servidor para revisarlo a
+   mano.
+3. **La cláusula del silencio administrativo solo se le ofrece a la IA si la
+   glosa habla de la solicitud de autorización**, y no para negarla («NO
+   EXISTE SOLICITUD», «NUNCA SE RECIBIÓ SOLICITUD» no cuentan).
 
 Con el texto crudo del GL-4639, el escrito sale entero y con su petición. Queda
 un «SEGUNDO» sin su «PRIMERO» (el primero era la oración del silencio):
-renumerar a mano. Pruebas: 14 nuevas con el texto crudo real; cambian 3 pruebas
-de junio que pedían ofrecer siempre el silencio. Verificación local:
-RESULTADO_GATE. Revisión corta: RESULTADO_REVISION.
+renumerar a mano.
+
+**Revisado tres veces antes de darlo por bueno** (revisión corta, con 18
+escritos de prueba armados por el revisor; al final los 18 pasaron por el
+motor completo y todos conservan su petición):
+
+- La primera ronda tumbó la primera versión, la que quitaba la oración
+  entera: en una oración larga se llevaba argumentos completos, y si la
+  afirmación iba con la petición la dejaba. También encontró que la limpieza
+  de cláusulas se comía el estilo del recuadro y ponía una nota falsa.
+- La segunda encontró 7 detalles: un guion que no era viñeta, las comillas de
+  la petición confundidas con las de la cláusula, un paréntesis de cierre,
+  una petición que no dice «levantamiento», puntos y espacios que quedaban
+  pegados. Corregidos.
+- La tercera encontró 4: «SOLICITAMOS LA AUTORIZACIÓN EL 02-04» se tomaba por
+  la petición; un «DÉCIMA» entre comillas antes de la cita confundía dónde
+  empezaba la cláusula; «Y, POR ÚLTIMO…» se iba con la cláusula; y «NO SE DIO
+  RESPUESTA PORQUE NO EXISTE SOLICITUD» se leía como si hubiera solicitud.
+  Corregidos.
+
+Pruebas: 44 en `test_la_peticion_y_el_silencio_administrativo.py`, con el
+texto crudo real del GL-4639 y los casos del revisor; cambian 3 pruebas de
+junio que pedían ofrecer siempre el silencio. Verificación local: **VERDE**
+(14.528 pruebas pasan, 36 omitidas).
+
+**⚠ Ojo — el PR #818 se fusionó con la primera versión.** Se fusionó a las
+11:22, cuatro minutos antes de que llegara el aviso de «no lo fusione
+todavía». Entró la versión que tumbó la primera ronda de revisión: con ella,
+la afirmación del silencio que va pegada a la petición queda en el papel, y
+en una oración larga enumerada con «;» se va el argumento entero. El PC se
+actualiza solo cada 5 minutos, así que muy probablemente ya la tiene. Los
+arreglos de las tres rondas van en el **PR #819** (misma rama, rebasada sobre
+el #818; los archivos son los mismos que dieron VERDE). Hay que fusionarlo
+cuanto antes.
 
 **Para decidir (es jurídico):** el 25-08 el motor dejó escrito que la
 autorización por silencio administrativo no existe para autorizaciones en el
@@ -19495,6 +19537,27 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   4799). El PR #818 corta el camino principal; el orden sigue igual.
 - La tabla `ai_calls` del PC está vacía: no se registra lo que gasta cada
   llamada a la IA.
+- **PARA DECIDIR — la limpieza de cláusulas quita justo las que sí se
+  comprobaron** (lo encontró la revisión corta del 25-09; viene de antes, no
+  lo trajo el PR #818). Esa limpieza solo mira si entre los PDF del lote llegó
+  un contrato. No mira el contrato que el motor tiene en su base de datos, que
+  es contra el que el verificador de citas ya comprobó la cláusula. Resultado,
+  reproducido con la cláusula quinta: si la IA copia bien una cláusula que
+  está en la base, la limpieza la borra y le escribe al auditor «Inventar la
+  redacción de una cláusula…», que es una acusación falsa; si la copia no
+  está en la base, el verificador le quita las comillas antes y la limpieza
+  ya no la ve, así que queda en el escrito sin comprobar. Arreglarlo sería un
+  dato, no una red nueva: pasarle a la limpieza el contrato de la base. Pero
+  cambia qué cláusulas quedan en los papeles: lo decide el auditor.
+- La limpieza del silencio administrativo avisa solo en el registro del
+  servidor cuando deja una afirmación (tramo de más de 300 letras, o dentro de
+  la petición misma): falta que la pantalla también lo diga, igual que con la
+  frase «definitiva».
+- La cláusula del silencio se deja de ofrecer si hay un «NO» cerca antes de
+  «SOLICITUD DE AUTORIZACIÓN», aunque niegue otra cosa («NO ES URGENCIA Y LA
+  SOLICITUD DE AUTORIZACIÓN SE RADICÓ…»). Falla del lado prudente: no se le
+  ofrece a la IA una defensa que tal vez aplicaba, y que de todas formas está
+  en la pregunta jurídica de arriba.
 - La regla de urgencias de la red del art. 168 (junio) no cuenta «URGENCIAS»
   en plural (`\bURGENCIA\b` no casa con «INGRESÓ POR URGENCIAS» ni con «SALA
   DE URGENCIAS») y toma «PLANTEA» por «TEA» (autismo). Hoy eso hace que la red
@@ -21123,15 +21186,22 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09:** el PR #817 (el código que recibe la IA) ya está
-fusionado. Falta fusionar el **PR #818**: el art. 168 solo si viene al caso, la
-petición que ya no se va con una cláusula y el silencio administrativo
-(solo con datos, recorte por oraciones enteras). Después, actualizar el PC en
-sesión normal con `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
-(nunca con `git pull`), volver a correr el lote de la 538275 y mandar la
-pantalla. El GL-4639 no se radica; el GL-4640 y el GL-4641 se corrigen a mano
-antes de radicar (ver las entradas de arriba). Queda la pregunta jurídica del
-silencio administrativo (PENDIENTE).
+**Lo primero, 25-09:** los PR #817 (el código que recibe la IA) y #818 (el
+art. 168 solo si viene al caso) ya están fusionados, pero **el #818 entró con
+la primera versión del arreglo de la petición y el silencio**, la que tumbó la
+revisión (ver la entrada del 25-09 arriba). **Fusionar cuanto antes el
+PR #819**, que trae los arreglos de las tres revisiones: la petición que ya no
+se va con una cláusula y el silencio administrativo (solo con datos de la
+solicitud; se quita el tramo que lo afirma, nunca un pedazo a ciegas). Hasta
+entonces, revisar a mano el silencio administrativo en los papeles AU que
+salgan del PC. Después, actualizar el PC en sesión normal con
+`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (nunca con
+`git pull`), volver a correr el lote de la 538275 y mandar la pantalla. El
+GL-4639 no se radica; el GL-4640 y el GL-4641 se corrigen a mano antes de
+radicar (ver las entradas de arriba). Quedan dos decisiones del auditor
+(PENDIENTE): la pregunta jurídica del silencio administrativo, y si la
+limpieza de cláusulas debe respetar las que el verificador ya comprobó contra
+el contrato de la base.
 
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
 (`OBJECIONES_ADRES_18092026.xlsx`) y traer el archivo de errores de DGH si

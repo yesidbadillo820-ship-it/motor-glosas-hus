@@ -174,6 +174,41 @@ _PAT_HAY_DATOS_DE_LA_SOLICITUD = re.compile(
 )
 
 
+# «SIN SOLICITUD DE AUTORIZACIÓN», «NO SE EVIDENCIA SOLICITUD…», «NO APLICA
+# SILENCIO ADMINISTRATIVO» dicen lo contrario: no cuentan (revisión corta del
+# 25-09-2026).
+_NEGACION_JUSTO_ANTES = re.compile(
+    r"\b(?:SIN|NO|NI|NINGUNA|NUNCA|CARECE\s+DE|FALTA\s+DE|AUSENCIA\s+DE|"
+    r"INEXISTENCIA\s+DE)\b[^.;]{0,40}$",
+    re.IGNORECASE,
+)
+
+
+# Lo que se niega es la RESPUESTA, no la solicitud: eso es justo el dato.
+_LA_RESPUESTA_NEGADA = re.compile(
+    r"(?:SIN|NO\s+(?:HUBO|SE\s+DIO|DIO|EMITI[ÓO]))\s+(?:NINGUNA\s+)?RESPUESTA|"
+    r"NO\s+SE\s+PRONUNCI[ÓO]|NO\s+RESPONDI[ÓO]",
+    re.IGNORECASE,
+)
+
+
+def _hay_datos_de_la_solicitud(texto_glosa: str) -> bool:
+    """¿La glosa habla de una solicitud de autorización (y no para negarla)?"""
+    for m in _PAT_HAY_DATOS_DE_LA_SOLICITUD.finditer(texto_glosa or ""):
+        ventana = texto_glosa[max(0, m.start() - 60) : m.start()]
+        # Lo que manda es la negación más cercana a la solicitud: se mira
+        # después de la última «respuesta negada» («NO SE DIO RESPUESTA PORQUE
+        # NO EXISTE SOLICITUD» sigue negando la solicitud; 3.ª revisión).
+        ultima = None
+        for ultima in _LA_RESPUESTA_NEGADA.finditer(ventana):
+            pass
+        if ultima:
+            ventana = ventana[ultima.end() :]
+        if not _NEGACION_JUSTO_ANTES.search(ventana):
+            return True
+    return False
+
+
 def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
     """Bifurcación del SYSTEM_AU aplicada a las cláusulas anti-rebatimiento.
 
@@ -186,7 +221,7 @@ def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
     es_urgencias = bool(_PAT_AU_URGENCIAS.search(t)) and not _PAT_AU_ELECTIVO.search(t)
     if es_urgencias:
         return CLAUSULAS_POR_TIPO.get("AU", [])
-    if _PAT_HAY_DATOS_DE_LA_SOLICITUD.search(t):
+    if _hay_datos_de_la_solicitud(t):
         return _CLAUSULAS_AU_ELECTIVO
     return [c for c in _CLAUSULAS_AU_ELECTIVO if "SILENCIO" not in c["preanulacion"]]
 
