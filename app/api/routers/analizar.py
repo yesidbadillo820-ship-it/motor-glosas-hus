@@ -1071,9 +1071,14 @@ async def _persistir_y_responder(
         from app.repositories.audit_repository import AuditRepository
         from app.services import malla_contractual as _mc
 
-        _fecha_hecho = getattr(data, "fecha_radicacion", None) or getattr(
+        from app.services.glosa_service import _fecha_del_formulario
+
+        _del_formulario = getattr(data, "fecha_radicacion", None) or getattr(
             data, "fecha_recepcion", None
         )
+        # La misma fecha con que se armó el dictamen: la del formulario o, sin
+        # ella, la de ingreso del RIPS del expediente (25-09-2026).
+        _fecha_hecho = _fecha_del_formulario(data)
         _dia = _fecha_hecho or date.today()
         _vig = _mc.vigente(eps, _dia)
         _conocidos = _mc.contratos_de(eps)
@@ -1095,7 +1100,8 @@ async def _persistir_y_responder(
             "veredicto": _veredicto,
             "resumen": _resumen_v,
             "fecha_hecho": _dia.isoformat(),
-            "fecha_es_del_formulario": _fecha_hecho is not None,
+            "fecha_es_del_formulario": _del_formulario is not None,
+            "fecha_es_del_rips": _del_formulario is None and _fecha_hecho is not None,
             "contrato": _vig.como_dict() if _vig else None,
             "malla_al": _mc.FECHA_MALLA.isoformat(),
         }

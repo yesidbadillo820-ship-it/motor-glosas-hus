@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -157,3 +158,47 @@ def fechas_de_archivo(ruta: str | Path) -> FechasAtencion:
     if datos is None:
         return FechasAtencion(archivo=p.name, problema=problema)
     return fechas_de_datos(datos, archivo=p.name)
+
+
+# ── La fecha del servicio para el escrito de las glosas ────────────────────
+# 25-09-2026 (AU0602 de la HUS0000538275, GL-4646). El escrito tomaba la fecha
+# del servicio del formulario (radicación o recepción). Sin ella no sabía qué
+# contrato regía, y la ficha del contrato le decía a la IA «VERIFICAR LA FECHA
+# DEL SERVICIO ANTES DE RADICAR»: la IA lo pasó al escrito como una duda del
+# hospital frente a la entidad. El RIPS del expediente trae la fecha de la
+# atención.
+
+
+@lru_cache(maxsize=64)
+def _fechas_en_memoria(ruta: str, _mtime: float, _tamano: int) -> FechasAtencion:
+    # La llave lleva la fecha y el tamaño del archivo: si facturación lo
+    # cambia, se vuelve a leer.
+    return fechas_de_archivo(ruta)
+
+
+def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
+    """Las fechas del RIPS que obra en el expediente de la factura, o None.
+
+    Usa el índice de soportes que ya arma la lista del expediente, sin
+    reconstruirlo: si está frío, no hay fecha y todo sigue como antes. No
+    lanza excepciones.
+    """
+    if not factura:
+        return None
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        soportes = get_indexer().lookup(factura, auto_rebuild=False) or []
+    except Exception as e:  # noqa: BLE001 - sin índice no hay fecha, y se sigue
+        logger.debug("Sin índice de soportes para el RIPS de %s: %s", factura, e)
+        return None
+    for sop in soportes:
+        ruta = sop.get("ruta")
+        if sop.get("tipo") != "rips" or not ruta:
+            continue
+        try:
+            st = Path(ruta).stat()
+        except OSError as e:  # share caído, permisos
+            return FechasAtencion(archivo=Path(ruta).name, problema=f"no se pudo abrir: {e}")
+        return _fechas_en_memoria(str(ruta), st.st_mtime, st.st_size)
+    return None

@@ -10041,7 +10041,7 @@ def _nombre_entidad_para_texto(eps: str, texto_contextual: str = "") -> str:
 
 
 def _fecha_del_formulario(data):
-    """La fecha del servicio que trae el formulario, o None si no la trae.
+    """La fecha del servicio: la del formulario o, sin ella, la del RIPS.
 
     02-09-2026 (prueba 1). Con fecha, la plantilla fija nombra la UVB del año;
     sin fecha, dice que hay que confirmarla. Nunca un año a ciegas. Va en un
@@ -10049,7 +10049,22 @@ def _fecha_del_formulario(data):
     una ventana fija de texto antes de `tipo_glosa = "TA_TARIFA"` y vigila que
     la guarda del texto fijo siga exigiendo lo mismo de siempre.
     """
-    return getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
+    radicacion = getattr(data, "fecha_radicacion", None)
+    del_formulario = radicacion or getattr(data, "fecha_recepcion", None)
+    if del_formulario:
+        return del_formulario
+    # 25-09-2026 (GL-4646): sin fecha en el formulario, la de ingreso que dice
+    # el RIPS del expediente. Sin ninguna, la ficha del contrato le pedía a la
+    # IA «VERIFICAR LA FECHA DEL SERVICIO» y la IA lo copió al escrito.
+    rips = _fechas_del_rips(data)
+    return rips.fecha_ingreso.date() if rips and rips.fecha_ingreso else None
+
+
+def _fechas_del_rips(data):
+    """Las fechas del RIPS del expediente de la factura del formulario, o None."""
+    from app.services.rips_fechas_atencion import fechas_del_expediente
+
+    return fechas_del_expediente(str(getattr(data, "numero_factura", "") or ""))
 
 
 def _hay_tarifa_pactada_para(eps: str, texto: str) -> bool:
@@ -11260,9 +11275,19 @@ class GlosaService:
             # la factura es la mejor fecha disponible en el formulario (la
             # atención la precede por días); sin ella, la recepción; sin
             # ninguna, hoy — que era el comportamiento anterior.
-            _fecha_hecho = getattr(data, "fecha_radicacion", None) or getattr(
-                data, "fecha_recepcion", None
-            )
+            _fecha_hecho = _fecha_del_formulario(data)
+            if _fecha_hecho is not None and not (
+                getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
+            ):
+                # La fecha salió del RIPS: el gestor tiene que saberlo, y de
+                # dónde (25-09-2026, GL-4646).
+                _rips_fecha = _fechas_del_rips(data)
+                _correcciones_previas = [
+                    "La fecha del servicio no venía en el formulario: tomé la de ingreso "
+                    f"que dice el RIPS del expediente ({_rips_fecha.archivo if _rips_fecha else 'RIPS'}"
+                    f", {_fecha_hecho.strftime('%d-%m-%Y')}). Con ella se escogen el contrato y "
+                    "la tarifa. Si la atención tuvo varias fechas, confírmela antes de radicar."
+                ]
             if modo_resp == "auditoria_previa":
                 from app.services.glosa_ia_prompts import get_system_prompt_auditoria
 
