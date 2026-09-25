@@ -6,7 +6,7 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 24-09-2026
+**Última actualización:** 25-09-2026
 
 ---
 
@@ -2269,6 +2269,7 @@ de junio, julio y agosto.
 | 10 | **Caja de bots del PC del auditor** | Bots de doble clic entregados POR CHAT (no van al repo porque procesan datos reales): ORGANIZAR ARCHIVOS, BAJAR PESO EXCEL, PARTIR/UNIR archivos grandes, OCR a PDF (PC y celular), UNIR EXCELES, CORREOS DE PAGOS, AUTORIZACIONES RIPS, DE1601 (NUEVA EPS), HERRAMIENTAS DE IMÁGENES, CRUZAR FURIPS-LA PREVISORA (póliza y fecha de siniestro), SEPARAR SOPORTES POR ENTIDAD (de un ZIP mezclado), FECHAS RIPS VS FACTURA (con alertas), ABRIR PDF PROTEGIDO (prueba contraseñas). | Se piden por chat, llegan en ZIP, se descomprimen y doble clic al `.bat`. Si uno falla, pegue la pantalla del error en el chat. |
 | 11 | **Módulos personales de estudio** | Tres programas aparte, que no tocan el motor: **ICFES** (`icfes/`, preparación para el Saber 11), **noruego** (`noruego/`, curso de idioma para el celular) y **velas japonesas** (`mercados/`, detecta los 28 patrones en su histórico y mide si de verdad cumplen). Cada uno con su aplicación web que funciona sin internet. | Doble clic en `tools\ICFES.cmd` o `tools\NORUEGO.cmd`; el de velas se corre con `python -m mercados`. Guías: `docs/GUIA_SISTEMA_ICFES.md`, `docs/GUIA_CURSO_NORUEGO.md` y `docs/GUIA_ANALISIS_VELAS.md`. |
 | 12 | **Cuidados médicos de la familiar (personal)** | Seguimiento de las autorizaciones, citas, medicamentos e insumos de EPS Sura de una familiar del auditor (paciente en casa), con su tablero HTML y los borradores de quejas/memoriales. | Se trabaja POR CHAT: usted sube los PDF/pantallazos de Sura y Claude entrega el tablero actualizado. Nada de datos de la paciente se guarda en este repositorio. |
+| 13 | **La Guerra del Dios Creador (manga, personal)** | Obra de ficción del auditor: guion completo de manga (12 arcos, 19 capítulos) y su **lector de edición coleccionista**, un solo archivo HTML que se abre sin internet en PC o celular, con viñetas dibujadas por el programa, globos, códice de personajes y mapa. No toca el motor. | Todo vive en `la-guerra-del-dios-creador/`. Para regenerar el lector: `node la-guerra-del-dios-creador/lector/src/build.js` (guía en `la-guerra-del-dios-creador/lector/README.md`). Las ilustraciones nuevas se agregan en `lector/assets/art/`. |
 
 **Regla de oro:** no importa en qué chat esté — todo lo trabajado se anota en
 esta bitácora al terminar, y por eso cualquier chat nuevo "se acuerda" de todo.
@@ -2336,6 +2337,40 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 ---
 
 ## 2) Resumen de lo ya hecho (por fecha)
+
+### 25-09-2026 — Frente 13 (manga): la edición coleccionista de «La Guerra del Dios Creador», terminada
+
+**Qué se hizo.** El lector anterior era un texto con colores. Se rehízo
+como un manga de verdad, en un solo archivo que se abre sin internet
+(`la-guerra-del-dios-creador/lector/edicion/la-guerra-del-dios-creador.html`,
+2,4 MB):
+
+- las 796 viñetas se dibujan solas en tinta (escenarios, siluetas de cada
+  personaje, líneas de acción), cada una con su «dirección» guardada en
+  `lector/datos/direccion.json`;
+- globos de diálogo, onomatopeyas, portadas y cierres de capítulo;
+- códice de 56 personajes, mapa de Pangea Nova y las 4 ilustraciones a
+  color que el auditor hizo con Gemini.
+
+**Cómo se comprobó.** Una prueba automática confirma que el 100 % del texto
+de los 19 capítulos aparece en el lector, sin errores, en celular y en
+computador. Dos rondas de revisores independientes encontraron 71 defectos
+de presentación y todos quedaron corregidos. De paso salieron tres errores
+en los propios guiones, ya arreglados: 16 diálogos que el lector mostraba
+como descripción, una palabra repetida en el capítulo 5 y dos finales de
+capítulo que anunciaban mal el título siguiente.
+
+**Dónde está.** Rama `claude/hijos-firmamento-editing-7c8ny9`, PR borrador
+**#816**. El lector también quedó publicado como página privada en
+claude.ai (el mismo enlace de siempre).
+
+**Pendiente.** El PR no puede ponerse en verde en GitHub: el CI no le
+asigna máquina a ningún trabajo (también pasa en `motor-glosas`), así que
+depende de que se resuelva el tema de minutos de Actions. El PR solo toca
+la carpeta del manga, ningún archivo del motor.
+
+**Lo que sigue.** Cuando el auditor mande más ilustraciones, se agregan en
+`lector/assets/art/` y se vuelve a generar el archivo.
 
 ### 24-09-2026 (noche, 2) — ADRES: DGH contestó; entraron 6 y faltan 3
 
