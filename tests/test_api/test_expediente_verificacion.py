@@ -182,7 +182,72 @@ class TestConstanciaEnExpediente:
 
         detalle = json.loads(fila.detalle)
         assert detalle["fecha_es_del_formulario"] is False
+        assert detalle["fecha_es_del_rips"] is False
         assert detalle["malla_al"]  # de qué corte de malla salió el veredicto
+
+    def test_sin_fecha_en_el_formulario_se_toma_la_del_rips(
+        self, client, db_session, monkeypatch, tmp_path
+    ):
+        """25-09-2026 (HUS0000538275): sin fecha en el formulario, el contrato
+        se escoge con la fecha de ingreso del RIPS del expediente, y la
+        constancia dice que salió de ahí. Con la de hoy no regiría el
+        CSS009-2024, que venció el 3 de abril de 2026."""
+        import app.services.soportes_autodiscovery_service as sas
+        from app.services import rips_fechas_atencion as rfa
+
+        factura = "HUS0000446262"
+        rips = tmp_path / "RIPS_446262.json"
+        rips.write_text(
+            json.dumps(
+                {
+                    "numFactura": factura,
+                    "usuarios": [
+                        {
+                            "tipoDocumentoIdentificacion": "CC",
+                            "numDocumentoIdentificacion": "1",
+                            "codSexo": "F",
+                            "servicios": {
+                                "hospitalizacion": [
+                                    {
+                                        "fechaInicioAtencion": "2025-09-15 07:30",
+                                        "fechaEgreso": "2025-09-16 10:00",
+                                    }
+                                ]
+                            },
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        soporte = {"tipo": "rips", "ruta": str(rips), "nombre_archivo": rips.name}
+
+        class _Indice:
+            def lookup(self, numero, auto_rebuild=True):
+                return [soporte] if numero == factura else []
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+        rfa._fechas_en_memoria.cache_clear()
+        resp = client.post(
+            "/analizar",
+            data={
+                "eps": "COMPENSAR",
+                "etapa": "RESPUESTA",
+                "valor_aceptado": "0",
+                "tabla_excel": TABLA,
+                "numero_factura": factura,
+            },
+        )
+        rfa._fechas_en_memoria.cache_clear()
+        assert resp.status_code == 200, resp.text
+        fila = _constancia(db_session, resp.json()["glosa_id"])
+
+        assert fila.campo == "VIGENTE"
+        assert "CSS009-2024" in (fila.valor_nuevo or "")
+        detalle = json.loads(fila.detalle)
+        assert detalle["fecha_hecho"] == "2025-09-15"
+        assert detalle["fecha_es_del_formulario"] is False
+        assert detalle["fecha_es_del_rips"] is True
 
     def test_la_linea_de_tiempo_lo_muestra(self, client, db_session):
         """La constancia no es una fila perdida en una tabla: aparece en
