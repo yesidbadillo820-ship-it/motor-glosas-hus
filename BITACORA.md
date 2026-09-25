@@ -77,8 +77,54 @@ PC: se confirma en `/sistema/version`.
    polidioxanona «reconocida» por un decreto son invención de la IA, no de
    una limpieza.
 
-**Nada de esto se ha arreglado todavía.** Está en PENDIENTE, a la espera de
-que Yesid diga por dónde se empieza.
+**Arreglado el mismo día: el guion y la cláusula** (lo que escogió Yesid; no
+cambia lo que recibe la IA, así que no la vuelve a consultar):
+
+1. **El guion especial** se convierte en guion normal donde entra el texto
+   de la IA: el escrito principal, el texto que reescribe la auto-crítica y
+   las secciones de las glosas de varios códigos.
+2. **La limpieza de la cláusula anti-rebatimiento** va ahora en dos formas.
+   Las palabras que la IA le pega antes («ESTA RESPUESTA SE EMITE BAJO»,
+   «CONFORME A», «EN VIRTUD DE»…) se quitan con ella, pero escritas al pie
+   de la letra, nunca «lo que venga».
+   - Si la cláusula va al comienzo de la oración, se va la oración hasta su
+     punto. El punto de «ART. 12», «NO. 440» o «$85.000» no cuenta como
+     final.
+   - Si va a mitad de oración, se quita desde la coma, la «Y», el «;» o el
+     «:» que la une, y el punto se queda.
+   - Nunca se lleva la petición: el corte se detiene antes de «SOLICITA»,
+     «PEDIMOS» o «LEVANTAMIENTO», y antes de la coma que da paso a lo que se
+     pide.
+
+**La revisión corta tumbó tres intentos antes de este**, y cada uno quedó
+como prueba:
+- El primero quitaba la oración con un comienzo cualquiera: dejaba «EL VALOR
+  OBJETADO DE $85.» en el papel y se llevaba la petición.
+- El segundo sumaba la cláusula a la frase «respuesta definitiva»: se
+  llevaba la petición de las glosas de varios códigos y dejaba pasar la
+  frase definitiva.
+- El tercero se llevaba la petición cuando la cláusula abría la oración de
+  la petición.
+
+Los casos de las tres revisiones (44 por el motor completo y 23 por la
+limpieza sola) conservan su petición. Pruebas: 49 en
+`test_el_guion_especial_de_la_ia.py`.
+Verificación local: la versión anterior (f170112a) dio VERDE (14.561
+pruebas); la de esta versión (d295d02b) corría al escribir esto.
+
+**Lo que no se arregló (anotado en PENDIENTE):**
+- Si la cláusula es el complemento de un verbo («…QUEDA CUBIERTO POR LA
+  CLÁUSULA…»), queda «…QUEDA CUBIERTO POR.»: un corte que se ve.
+- Una sigla justo después de la cláusula («ENTRE LA E.S.E. Y LA ENTIDAD»)
+  deja un pedazo. Cruzar ese punto se llevaría la oración siguiente.
+- Quedan sueltos una comilla, un paréntesis o una viñeta cuando la cláusula
+  iba adentro, y un párrafo en blanco cuando la cláusula era un párrafo.
+- «CLÁUSULA DÉCIMA — ANTI-REBATIMIENTO» (con número en letras) y «ESTA
+  DISPOSICIÓN ES PREVENTIVA Y ANTI-REBATIMIENTO» (sin la palabra
+  «cláusula») no se tocan.
+- **La causa de fondo:** el propio motor le pide a la IA «cláusulas
+  anti-rebatimiento» en tres sitios. Arreglarlo es un dato, no una red: ver
+  PENDIENTE.
 
 ---
 
@@ -19612,17 +19658,40 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   4799). El PR #818 corta el camino principal; el orden sigue igual.
 - La tabla `ai_calls` del PC está vacía: no se registra lo que gasta cada
   llamada a la IA.
-- **Tercera corrida de la 538275 (25-09, tarde), sin arreglar todavía** (ver
-  la entrada de arriba):
-  - **El guion especial (Unicode 2011).** Convertirlo en guion normal
-    antes de las limpiezas: es un dato, no una red nueva. Además, la
-    limpieza de la cláusula anti-rebatimiento deja colgando «ESTA RESPUESTA
-    SE EMITE BAJO»: corregir su corte.
-  - El rótulo con que el prompt entrega las cláusulas anti-rebatimiento
-    («CLÁUSULAS ANTI-REBATIMIENTO — incorpora 1-2 en el párrafo 3») invita
-    a la IA a presentarlas como una cláusula del contrato. Cambiar el
-    rótulo cambia el prompt de casi todas las glosas: cada una vuelve a
-    consultar la IA la primera vez.
+- **Tercera corrida de la 538275 (25-09, tarde)** (ver la entrada de arriba):
+  - ~~El guion especial (Unicode 2011) y el corte de la cláusula
+    anti-rebatimiento~~: **arreglados el 25-09** (lo que escogió Yesid). Lo
+    que ese arreglo dejó sin resolver está en la entrada de arriba: la
+    cláusula como complemento de un verbo, la sigla justo después, signos
+    sueltos, la forma con número en letras y la forma sin «cláusula».
+  - **PARA DECIDIR (tiene costo) — la causa de fondo de la cláusula
+    inventada: el propio motor se la pide a la IA, en tres sitios:**
+    1. El prompt la entrega como «[CLÁUSULAS ANTI-REBATIMIENTO — incorpora
+       1-2 en el párrafo 3…]».
+    2. La calibración dice «Incluye OBLIGATORIAMENTE 2 cláusulas
+       anti-rebatimiento».
+    3. La auto-crítica le pide «Añade una cláusula anti-rebatimiento
+       preventiva» cuando no ve ciertas frases. Con el texto del GL-4643 su
+       puntaje da 62,6 (menos de 70), así que ese pedido sí sale. Que el
+       GL-4643 haya pasado por ahí es muy probable, sin comprobar.
+
+    Uno de los papeles reales de FAMISANAR del juego dorado dice «ESTA
+    DISPOSICIÓN ES PREVENTIVA Y ANTI-REBATIMIENTO», casi el nombre del
+    chequeo. La IA toma «cláusula» al pie de la letra y la inventa en el
+    contrato.
+
+    Cambiar esos rótulos por «argumentos que anticipan la réplica de la
+    entidad (no son cláusulas del contrato)» es un dato, no una red. El
+    costo:
+    - el de la auto-crítica no cuesta nada: esa llamada siempre se hace de
+      nuevo;
+    - el del prompt y la calibración cambia lo que recibe la IA en casi todas
+      las glosas: cada una que se vuelva a analizar consulta la IA de nuevo
+      la primera vez.
+  - Fuera del encargo, visto de paso: la plantilla que cambia «PACIENTE X»
+    toma la «Y» de «DEL PACIENTE Y NO PUEDE…» por un marcador y escribe
+    «DEL EL PACIENTE IDENTIFICADO EN EL EXPEDIENTE NO PUEDE…»
+    (glosa_service.py, `\bPACIENTE\s+([XYZN]|NN)\b`). Viene de antes.
   - «X 19 FR» leído como 19 unidades. El arreglo sería un dato: darle a la
     IA la cantidad facturada del dispositivo, que está en los RIPS.
   - «Urgencia vital» en una cirugía programada (AU0601): falta rastrear de
