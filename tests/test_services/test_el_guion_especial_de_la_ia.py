@@ -238,6 +238,123 @@ class TestLaPeticion:
         assert _limpio(texto) == f"EL SERVICIO SE PRESTÓ. {PETICION}."
 
 
+class TestLaTerceraRevision:
+    """Lo que encontró la tercera revisión corta (25-09-2026), con el guion
+    especial, que es como lo escribe la IA."""
+
+    @pytest.mark.parametrize(
+        "oracion,queda",
+        [
+            # La cláusula abre la oración de la petición: el papel se quedaba
+            # sin petición y nada avisaba.
+            (
+                f"CONFORME A LA CLÁUSULA ANTI{G}REBATIMIENTO, LA ESE HUS SOLICITA EL "
+                "LEVANTAMIENTO DE LA GLOSA TA0801.",
+                "LA ESE HUS SOLICITA EL LEVANTAMIENTO DE LA GLOSA TA0801.",
+            ),
+            (
+                f"EN VIRTUD DE LA CLÁUSULA ANTI{G}REBATIMIENTO, SE SOLICITA EL PAGO ÍNTEGRO DEL "
+                "VALOR OBJETADO.",
+                "SE SOLICITA EL PAGO ÍNTEGRO DEL VALOR OBJETADO.",
+            ),
+            (
+                f"ADEMÁS, CONFORME A LA CLÁUSULA ANTI{G}REBATIMIENTO DEL CONTRATO, SE SOLICITA A "
+                "LA ENTIDAD EL RECONOCIMIENTO Y PAGO DEL VALOR OBJETADO.",
+                "SE SOLICITA A LA ENTIDAD EL RECONOCIMIENTO Y PAGO DEL VALOR OBJETADO.",
+            ),
+        ],
+    )
+    def test_la_clausula_antes_de_la_peticion(self, oracion, queda):
+        assert _limpio(f"LA HISTORIA LO MUESTRA. {oracion}") == (f"LA HISTORIA LO MUESTRA. {queda}")
+
+    def test_lo_que_se_pide_despues_de_la_clausula_se_queda(self):
+        texto = (
+            f"LA HISTORIA LO MUESTRA. {PETICION}, CONFORME A LA CLÁUSULA ANTI{G}REBATIMIENTO, "
+            "Y EL PAGO DE $85.000."
+        )
+        assert _limpio(texto) == f"LA HISTORIA LO MUESTRA. {PETICION}, Y EL PAGO DE $85.000."
+
+    @pytest.mark.parametrize(
+        "cola",
+        [
+            "ESTABLECIDA EN EL ART. 12 DEL CONTRATO, PROHIBIENDO CUALQUIER INTENTO DE REABRIR "
+            "LA PRESENTE DECISIÓN.",
+            "DEL CONTRATO NO. 440, PROHIBIENDO CUALQUIER INTENTO DE REABRIR LA PRESENTE DECISIÓN.",
+            "DEL CONTRATO, POR LO QUE EL VALOR DE $85.000 NO PODRÁ SER OBJETADO NUEVAMENTE.",
+        ],
+    )
+    def test_el_punto_de_una_abreviatura_despues_de_la_clausula(self, cola):
+        """Quedaba «12 DEL CONTRATO, PROHIBIENDO…» suelto en el papel."""
+        texto = (
+            f"LA HISTORIA LO MUESTRA. ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA "
+            f"ANTI{G}REBATIMIENTO {cola} {CIERRE}"
+        )
+        assert _limpio(texto) == f"LA HISTORIA LO MUESTRA. {CIERRE}"
+
+    def test_la_solicitud_de_autorizacion_no_es_la_peticion(self):
+        """«SOLICITUD» es común en las glosas AU: no frena el corte."""
+        texto = (
+            f"LA HISTORIA LO MUESTRA. LA CLÁUSULA ANTI{G}REBATIMIENTO SOBRE LA SOLICITUD DE "
+            f"AUTORIZACIÓN IMPIDE REABRIR LA GLOSA. {CIERRE}"
+        )
+        assert _limpio(texto) == f"LA HISTORIA LO MUESTRA. {CIERRE}"
+
+    def test_a_mitad_de_oracion_y_en_la_peticion_con_art(self):
+        texto = (
+            "LA HISTORIA LO MUESTRA. EL MATERIAL LO PRESCRIBIÓ EL CIRUJANO, Y LA CLÁUSULA "
+            f"ANTI{G}REBATIMIENTO DEL ART. 12 DEL CONTRATO LO RESPALDA. {PETICION} CONFORME A "
+            f"LA CLÁUSULA ANTI{G}REBATIMIENTO DEL ART. 12 DEL CONTRATO."
+        )
+        assert _limpio(texto) == (
+            f"LA HISTORIA LO MUESTRA. EL MATERIAL LO PRESCRIBIÓ EL CIRUJANO. {PETICION}."
+        )
+
+    @pytest.mark.parametrize(
+        "antes,union",
+        [
+            ("EL DECRETO 1795 LO RECONOCE", "; "),
+            ("EL DECRETO 1795 LO RECONOCE", "; Y "),
+            ("EL CONTRATO DISPONE", ": "),
+            ("LO RESPALDA LA LEY 100", " O "),
+        ],
+    )
+    def test_otras_uniones_no_dejan_signos_sueltos(self, antes, union):
+        """Quedaba «;.» o «:.» en el papel."""
+        texto = (
+            f"LA HISTORIA LO MUESTRA. {antes}{union}LA CLÁUSULA ANTI{G}REBATIMIENTO DEL "
+            f"CONTRATO IMPIDE SU DESCONOCIMIENTO. {CIERRE}"
+        )
+        assert _limpio(texto) == f"LA HISTORIA LO MUESTRA. {antes}. {CIERRE}"
+
+    def test_despues_de_una_peticion_sin_la_forma_completa(self):
+        """«SOLICITAMOS…» sin «SE SOLICITA»: quedaba «..» en el papel."""
+        texto = (
+            "LA EPICRISIS OBRA EN LOS SOPORTES. POR LO ANTERIOR, SOLICITAMOS EL LEVANTAMIENTO "
+            f"DE LA GLOSA SO3401. LA CLÁUSULA ANTI{G}REBATIMIENTO DEL CONTRATO LO IMPIDE. EL "
+            "PRESTADOR APORTÓ TODOS LOS SOPORTES."
+        )
+        limpio = _limpio(texto)
+        assert ".." not in limpio
+        assert "REBATIMIENTO" not in limpio
+        assert limpio.endswith("DE LA GLOSA SO3401. EL PRESTADOR APORTÓ TODOS LOS SOPORTES.")
+
+    @pytest.mark.parametrize(
+        "antes",
+        [
+            "LA HISTORIA LO MUESTRA.\n\n",  # un párrafo aparte
+            "EL CONTRATO DICE “LO PACTADO.” ",  # tras una cita que cierra con su punto
+        ],
+    )
+    def test_otros_comienzos_de_oracion(self, antes):
+        """Sin esos comienzos, la forma de mitad de oración dejaba un «.» suelto."""
+        texto = (
+            f"{antes}ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI{G}REBATIMIENTO DEL "
+            f"CONTRATO. {CIERRE}"
+        )
+        # (Al comienzo del párrafo queda un espacio: no se ve en el papel.)
+        assert _limpio(texto).replace("\n ", "\n") == f"{antes}{CIERRE}"
+
+
 @pytest.mark.asyncio
 async def test_el_gl_4643_por_el_motor_completo(monkeypatch):
     """La respuesta de la IA con el guion especial, por el motor completo y la
