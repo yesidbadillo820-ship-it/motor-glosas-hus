@@ -1159,6 +1159,33 @@ def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
 # ADMITE REBATIMIENTO ALGUNO." Son frases arrogantes que la IA inventa
 # para "cerrar" el dictamen — pero NO tienen valor legal (la EPS siempre
 # puede ratificar). Las eliminamos antes de entregar.
+# Las palabras que la IA pega antes de «LA CLÁUSULA ANTI-REBATIMIENTO», al pie
+# de la letra (25-09-2026, GL-4643): se van con ella.
+_ANTES_DE_LA_CLAUSULA_ANTI = (
+    r"(?:(?:(?:ESTA|LA\s+PRESENTE)\s+RESPUESTA\s+SE\s+EMITE\s+)?BAJO\s+LA\s+|"
+    r"(?:SEG[ÚU]N|CONFORME\s+A|DE\s+ACUERDO\s+CON|EN\s+VIRTUD\s+DE|AL\s+AMPARO\s+DE|"
+    r"CON\s+FUNDAMENTO\s+EN)\s+LA\s+|LA\s+)?"
+)
+# Lo que va después de la cláusula, hasta el fin de su oración (3.ª revisión
+# corta, 25-09-2026):
+#   - el punto de «ART. 12», «NO. 440» o «$85.000» no cierra la oración (el
+#     mismo criterio de `_RESTO_DE_LA_ORACION`); antes quedaba «12 DEL
+#     CONTRATO, PROHIBIENDO…» suelto en el papel;
+#   - nunca se cruza la petición («SOLICITA», «PEDIMOS», «LEVANTAMIENTO»; no
+#     «SOLICITUD», que es común en las glosas AU), ni la coma detrás de la
+#     cual sigue la petición o lo que se pide («…, SE SOLICITA», «…, Y EL PAGO
+#     DE $85.000»): con la cláusula al comienzo de la oración de la petición,
+#     el papel se quedaba sin petición.
+_PIDE_ALGO_EN_LA_ORACION = (
+    r"(?:\bSE\s+SOLICITA|\bSOLICIT(?:A|AMOS|AN|O)\b|\bPEDIMOS\b|\bSE\s+PIDE\b|"
+    r"\bLEVANTAMIENTO\b)"
+)
+_COLA_DE_LA_CLAUSULA_ANTI = (
+    r"(?:(?!" + _PIDE_ALGO_EN_LA_ORACION + r")"
+    r"(?!,[^.\n]*(?:" + _PIDE_ALGO_EN_LA_ORACION + r"|\bPAGO\b|\bRECONOCIMIENTO\b))"
+    r"(?:[^.\n<>]|\.(?=[ \t]*\d)|\.(?=[^\W\d_]))){0,180}"
+)
+
 _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"[\"“‘'«»]?[^\"“”‘’'«»\n\.]{0,40}(?:NO\s+ADMITE\s+REBATIMIENTO|"
@@ -1203,14 +1230,45 @@ _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
     # IMPUGNACIÓN SIN FUNDAMENTO SERÁ IMPROCEDENTE» — sin número, sin guion y
     # todo junto. Y en el mismo dictamen la ficha decía «SIN CONTRATO
     # PACTADO»: se invocaba una cláusula de un contrato que no existe.
+    #
+    #
+    # 25-09-2026 (GL-4643): «ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA
+    # ANTI-REBATIMIENTO ESTABLECIDA EN EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO
+    # CUALQUIER INTENTO DE REABRIR LA PRESENTE DECISIÓN.» Empezar en «LA
+    # CLÁUSULA» dejaba colgando «ESTA RESPUESTA SE EMITE BAJO». Y a mitad de
+    # oración el patrón se comía el punto y pegaba dos oraciones («…LA
+    # NORMATIVA VIGENTE Y ESTAS NORMAS RESPALDAN…», papel real de FAMISANAR).
+    # Ahora va en dos formas, con las palabras pegadas antes de «LA CLÁUSULA»
+    # escritas al pie de la letra (la revisión corta tumbó dos intentos de
+    # quitar la oración entera: partían «$85.000» o se llevaban la petición):
+    #   - al comienzo de la oración, se va hasta su punto;
+    #   - a mitad de oración, se va desde la coma o la «Y» que la une, y el
+    #     punto se queda.
+    # También con la grafía de la RAE, «ANTIRREBATIMIENTO».
+    #   (3.ª revisión: el comienzo de un trozo que empieza con espacio —lo que
+    #   sigue a la petición— también es comienzo de oración, o quedaba «..»; y
+    #   «;», «:» y «O» también unen, o quedaba «;.».)
     re.compile(
-        r"(?:LA\s+|SEG[ÚU]N\s+LA\s+|CONFORME\s+A\s+LA\s+)?"
-        r"CL[ÁA]USULA\s+ANTI[-‐\s]?REBATIMIENTO[^\.\n]{0,180}[\.\s]*",
+        r"(?:(?<=[.!?]\s)|(?<=[.!?][»\"”]\s)|(?<=>)|(?<=\n)|^[ \t]+)"
+        r"(?:(?:ASIMISMO|ADEM[ÁA]S|IGUALMENTE|FINALMENTE|EN\s+TODO\s+CASO)\s*,\s*)?"
+        + _ANTES_DE_LA_CLAUSULA_ANTI
+        + r"CL[ÁA]USULA\s+ANTI[-‐\s]?R{1,2}EBATIMIENTO"
+        + _COLA_DE_LA_CLAUSULA_ANTI
+        + r"(?:,[ \t]*(?=[^.\n]*"
+        + _PIDE_ALGO_EN_LA_ORACION
+        + r")|[\.\s]*)",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:[,;:][ \t]*(?:Y[ \t]*,?[ \t]*)?|[ \t]+[YO][ \t]+)?"
+        + _ANTES_DE_LA_CLAUSULA_ANTI
+        + r"CL[ÁA]USULA\s+ANTI[-‐\s]?R{1,2}EBATIMIENTO"
+        + _COLA_DE_LA_CLAUSULA_ANTI,
         re.IGNORECASE,
     ),
     # (Los dos patrones del «silencio administrativo» del 25-08 salieron de aquí
-    # el 25-09-2026: ahora se quita la oración entera, en
-    # `_sin_las_oraciones_del_silencio`.)
+    # el 25-09-2026: ahora se quita el tramo que lo afirma, en
+    # `_sin_las_afirmaciones_del_silencio`.)
     # 25-08-2026 (GL-131): «LA TARIFA SOAT PLENO EXIME DE AUTORIZACIÓN PREVIA».
     # No existe tal regla: la tarifa dice cuánto se paga, no si hacía falta
     # autorizar. Lo que sí exime de autorización previa es la URGENCIA
@@ -3828,6 +3886,20 @@ def _limpiar_bloque_campos_estructurados(texto: str) -> str:
     if not texto or "CAMPOS_ESTRUCTURADOS" not in texto.upper():
         return texto
     return _RE_CAMPOS_ESTRUCTURADOS_BORRAR.sub("", texto).strip()
+
+
+# 25-09-2026 (AU0602 de la HUS0000538275, GL-4643). La IA escribe a veces el
+# guion Unicode 2011 («guion que no parte renglón») o el 2010: «CLÁUSULA
+# ANTI‑REBATIMIENTO», «440‑DIGSA/DMBUG‑2025». Las limpiezas buscan el guion
+# normal, y con el otro no ven nada: la cláusula anti-rebatimiento inventada
+# llegó entera al papel. Se convierte una sola vez, donde entra la respuesta de
+# la IA, y no en cada limpieza. Las rayas (— –) no se tocan: son otro signo.
+_GUIONES_RAROS = str.maketrans({"‐": "-", "‑": "-"})
+
+
+def _con_guiones_normales(texto: str) -> str:
+    """El guion Unicode 2010/2011 que escribe la IA, como guion normal."""
+    return texto.translate(_GUIONES_RAROS) if texto else texto
 
 
 def _cast_bool_tolerante(v) -> bool | None:
@@ -12518,6 +12590,9 @@ class GlosaService:
             #  dictamen radicable. Flag OFF (default) → _campos_llm=None y el
             #  pipeline queda idéntico al actual (degradación elegante).
             # ═══════════════════════════════════════════════════════════
+            # Antes de leer cualquier campo: el guion especial de la IA, como
+            # guion normal (25-09-2026, GL-4643; ver `_con_guiones_normales`).
+            res_ia = _con_guiones_normales(res_ia)
             _campos_llm = None
             _campos_saltar: set[str] = set()
             _campos_finales: dict | None = None
@@ -13149,7 +13224,9 @@ class GlosaService:
                                 # con reasoning_effort 'low'.
                                 llamada_corta=True,
                             )
-                            _arg_refinado = self._xml("argumento", _res_refinado, "")
+                            _arg_refinado = _con_guiones_normales(
+                                self._xml("argumento", _res_refinado, "")
+                            )
                             if _arg_refinado and len(_arg_refinado) > 100:
                                 arg_ia = _arg_refinado
                                 # CRÍTICO: re-aplicar TODOS los sanitizers post-refinamiento.

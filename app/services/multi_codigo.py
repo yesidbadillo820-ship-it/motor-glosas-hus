@@ -250,6 +250,7 @@ def _sanitizar_argumento(
             truncar_despues_de_levantamiento,
         )
         from app.services.glosa_service import (
+            _con_guiones_normales,
             _expandir_abreviaturas_tipo,
             _rellenar_placeholders,
             _suavizar_tono,
@@ -258,6 +259,10 @@ def _sanitizar_argumento(
             limpiar_palabra_injustificado,
         )
 
+        # Lo primero, el guion especial de la IA (25-09-2026, GL-4643): la
+        # sección entra por aquí, no por donde se convierte el del escrito
+        # principal, y las limpiezas de después solo conocen el guion normal.
+        texto = _con_guiones_normales(texto)
         t = _suavizar_tono(texto)
         t = limpiar_palabra_injustificado(t)
         t = limpiar_cierre_extemporanea_indebido(
