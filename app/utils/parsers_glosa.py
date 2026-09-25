@@ -732,12 +732,49 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
 """
 
 
+# El renglón de un concepto, como lo arma la pantalla del lote
+# (`cargarConceptoDeFactura`: «CÓDIGO - nombre - CUPS x - servicio - Valor
+# objetado: $ … - observación», unido con « - ») y el reanálisis del servidor
+# (lo mismo, unido con « — »). Lo que va entre el código y «Valor objetado» es
+# la descripción del servicio que la entidad glosó.
+# Segunda revisión (24-09): el código tiene que llevar algún número («CUPS
+# REPORTADO - …» no es un código), y la descripción es UN solo tramo: en los
+# conceptos vinculados del reanálisis la observación de la EPS va antes del
+# «Valor objetado», y sin ese límite salía escrita como nombre del servicio.
+_RENGLON_DEL_CONCEPTO = re.compile(
+    r"\bCUPS\s*:?\s*(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})\s+[-–—]\s+"
+    r"(?P<descripcion>(?:(?!\s[-–—]\s)[^\n]){3,200}?)\s+[-–—]\s+VALOR\s+OBJETADO\b",
+    re.IGNORECASE,
+)
+
+
+def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tuple[str, str] | None:
+    """(código, descripción) del servicio según el renglón del concepto, o None.
+
+    Si la glosa trae varios renglones, solo sirve el del código que ya se
+    conoce; sin ese dato no se adivina cuál es.
+    """
+    renglones = [
+        (m.group("codigo").strip(), m.group("descripcion").strip(" .,;:–—-"))
+        for m in _RENGLON_DEL_CONCEPTO.finditer(texto_glosa or "")
+    ]
+    if len(renglones) == 1:
+        return renglones[0]
+    conocido = (cups or "").strip().upper()
+    for codigo, descripcion in renglones:
+        if conocido and codigo.upper() == conocido:
+            return codigo, descripcion
+    return None
+
+
 def _extraer_cups_servicio(
     texto_glosa: str, contexto_pdf: str = "", montos_excluir=None
 ) -> tuple[str, str]:
     """Extrae tupla (CUPS, descripción_servicio) desde el texto de la glosa/PDF.
 
     PRIORIDAD para el CUPS:
+      0. El código del renglón del concepto («CUPS X - servicio - Valor
+         objetado…»), si el texto trae uno solo.
       1. En el TEXTO DE LA GLOSA, buscar un número de 4-8 dígitos delimitado
          por guiones/espacios después del código del tipo (FA0202 - ... - 890602 - ...).
       2. Si no, cualquier número 5-6 dígitos EN EL TEXTO DE LA GLOSA.
@@ -835,7 +872,7 @@ def _extraer_cups_servicio(
                     return True
         return False
 
-    def _es_cups_valido(token: str) -> bool:
+    def _es_cups_valido(token: str, minimo_de_digitos: int = 4) -> bool:
         if not token or GLOSA_CODES.match(token):
             return False
         tu = token.upper()
@@ -866,12 +903,34 @@ def _extraer_cups_servicio(
             return False
         # Debe tener al menos 4 dígitos (CUPS reales son 4-8 dígitos)
         digitos = sum(1 for c in token if c.isdigit())
-        return digitos >= 4
+        return digitos >= minimo_de_digitos
+
+    # 0) El código del RENGLÓN DEL CONCEPTO. 24-09-2026, factura HUS0000538275
+    # del Dispensario (GL-4639 y GL-4641). La pantalla del lote arma cada
+    # concepto como «CÓDIGO - causal - CUPS x - servicio - Valor objetado: $ …
+    # - observación». Los pasos de abajo exigen cuatro cifras seguidas y no
+    # leían «CUPS FMQ943» ni «CUPS 129A02H»: del AU0601 se quedaron con 2230, la
+    # REFERENCIA del drenaje («SIN CONECTOR-REF: 2230»), y del CL0101 con nada.
+    # La IA recibió «CUPS: 2230» y «el procedimiento facturado», y defendió lo
+    # que le dijeron.
+    #
+    # Solo manda en ESA posición —rotulado, seguido del servicio y del «Valor
+    # objetado»—, y solo si el texto trae un único renglón así. Un «CUPS X»
+    # suelto en cualquier otra parte no: la revisión corta encontró que en la
+    # observación de la entidad («SE RECONOCE COMO CONSULTA DE CONTROL CUPS
+    # 890301», «DEBE FACTURARSE CON CUPS 890302») o en «RESOLUCIÓN CUPS 2641»
+    # le ganaba al código facturado. Pasa por los mismos filtros de siempre;
+    # solo se aceptan tres cifras en vez de cuatro, porque el renglón ya dice
+    # qué es.
+    if texto_glosa:
+        _renglon = _servicio_del_renglon_del_concepto(texto_glosa)
+        if _renglon and _es_cups_valido(_renglon[0].upper(), minimo_de_digitos=3):
+            cups = _renglon[0].upper()
 
     # 1) Patrón específico del formato de glosa: "- 890602 -" o "- 890602 ESTUDIO…"
     # Acepta también sufijos alfanuméricos del HUS: "372301H", "039001H1",
     # "39147B-18", "FMQ6296", "19914262-04" (medicamentos CUM), etc.
-    if texto_glosa:
+    if texto_glosa and not cups:
         # Itera todos los matches; toma el primero que NO sea código de glosa
         for m in re.finditer(
             r"(?:^|\s|[-·,])\s*([A-Z]{0,3}\d{4,8}[A-Z]?\d{0,2}(?:-\d{1,3})?)\s*(?:[-·,]|\s+[A-ZÁÉÍÓÚÑ])",

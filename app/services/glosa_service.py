@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from groq import AsyncGroq
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
+from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
 
 
 class IANoDisponibleError(RuntimeError):
@@ -4726,10 +4727,24 @@ def _numero_es_codigo_verificable(codigo: str) -> bool:
         return True
 
 
+def _es_mencion_de_la_glosa(m: "re.Match[str]") -> bool:
+    """¿Esa mención de _PAT_CODIGO_EN_DICTAMEN nombra el código DE LA GLOSA?
+
+    «LA GLOSA CÓDIGO X», «DE LA GLOSA CÓDIGO X», «LA GLOSA CON CÓDIGO X» sí;
+    «CONFORME AL CÓDIGO X», «FACTURADO CON CÓDIGO X» no.
+    """
+    if re.match(r"(?:DE\s+LA\s+)?GLOSA\b", m.group(0), re.IGNORECASE):
+        return True
+    return bool(
+        re.search(r"\bGLOSA\s+$", m.string[max(0, m.start() - 10) : m.start()], re.IGNORECASE)
+    )
+
+
 def _normalizar_codigo_dictamen(
     texto: str,
     codigo_real: str,
     codigos_validos: "Optional[list[str]]" = None,
+    rotulados: "Optional[list[str]]" = None,
 ) -> str:
     """Si el dictamen menciona un código distinto del real, corrige.
 
@@ -4740,6 +4755,11 @@ def _normalizar_codigo_dictamen(
     sin corregir (multi-código: dictamen agrupa varios códigos con
     secciones por cada uno). Si está vacía o es None, sólo `codigo_real`
     se acepta. Conservador por defecto.
+
+    `rotulados`: códigos del expediente que `_neutralizar_cups_sin_respaldo`
+    dejó escritos como «código» porque nombran el servicio. Se respetan ahí;
+    si la IA los puso como código DE LA GLOSA («LA GLOSA CÓDIGO 2230»), se
+    corrigen como siempre.
     """
     if not texto or not codigo_real or codigo_real.strip().upper() in {"N/A", ""}:
         return texto
@@ -4748,6 +4768,7 @@ def _normalizar_codigo_dictamen(
     for c in codigos_validos or []:
         if c:
             aceptados.add(c.strip().upper())
+    del_servicio = {c.strip().upper() for c in rotulados or [] if c}
     n_sub = 0
 
     def _sub(m: "re.Match[str]") -> str:
@@ -4756,6 +4777,15 @@ def _normalizar_codigo_dictamen(
         # Si el visto está en la lista de aceptados (principal + secciones
         # multi-código), respetar.
         if cod_visto in aceptados:
+            return m.group(0)
+        # 24-09-2026 (AU0601 de la HUS0000538275, GL-4639). La red de los CUPS
+        # deja como «CÓDIGO 2230» un código del expediente que no está en el
+        # catálogo; esta red lo tomaba por la causal mal escrita y lo cambiaba
+        # por «CÓDIGO AU0601», y la última milla del router borraba eso por ser
+        # la causal: salía «CONFORME AL Y OBJETADO», con un aviso que decía que
+        # el código seguía en el escrito. Lo que la otra red rotuló a propósito
+        # no se corrige, salvo que esté puesto como código de la glosa.
+        if cod_visto in del_servicio and not _es_mencion_de_la_glosa(m):
             return m.group(0)
         # Si es 'N/A' o número puro, claramente no es código → corregir
         # al real (principal).
@@ -6662,39 +6692,10 @@ def _es_descripcion_rota(descripcion: str) -> bool:
     return not re.search(r"[A-ZÁÉÍÓÚÑ]{5,}", d)
 
 
-# El renglón de un concepto, como lo arma la pantalla del lote
-# (`cargarConceptoDeFactura`: «CÓDIGO - nombre - CUPS x - servicio - Valor
-# objetado: $ … - observación», unido con « - ») y el reanálisis del servidor
-# (lo mismo, unido con « — »). Lo que va entre el código y «Valor objetado» es
-# la descripción del servicio que la entidad glosó.
-# Segunda revisión (24-09): el código tiene que llevar algún número («CUPS
-# REPORTADO - …» no es un código), y la descripción es UN solo tramo: en los
-# conceptos vinculados del reanálisis la observación de la EPS va antes del
-# «Valor objetado», y sin ese límite salía escrita como nombre del servicio.
-_RENGLON_DEL_CONCEPTO = re.compile(
-    r"\bCUPS\s*:?\s*(?P<codigo>(?=[A-Z0-9.\-]*\d)[A-Z0-9][A-Z0-9.\-]{1,24})\s+[-–—]\s+"
-    r"(?P<descripcion>(?:(?!\s[-–—]\s)[^\n]){3,200}?)\s+[-–—]\s+VALOR\s+OBJETADO\b",
-    re.IGNORECASE,
-)
-
-
-def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tuple[str, str] | None:
-    """(código, descripción) del servicio según el renglón del concepto, o None.
-
-    Si la glosa trae varios renglones, solo sirve el del código que ya se
-    conoce; sin ese dato no se adivina cuál es.
-    """
-    renglones = [
-        (m.group("codigo").strip(), m.group("descripcion").strip(" .,;:–—-"))
-        for m in _RENGLON_DEL_CONCEPTO.finditer(texto_glosa or "")
-    ]
-    if len(renglones) == 1:
-        return renglones[0]
-    conocido = (cups or "").strip().upper()
-    for codigo, descripcion in renglones:
-        if conocido and codigo.upper() == conocido:
-            return codigo, descripcion
-    return None
+# El renglón del concepto (`_RENGLON_DEL_CONCEPTO`) y su lector
+# (`_servicio_del_renglon_del_concepto`) viven en app/utils/parsers_glosa.py
+# desde el 24-09-2026: el extractor de CUPS también los usa. El lector se
+# importa arriba.
 
 
 def _linea_servicio_determinista(
@@ -7061,12 +7062,22 @@ def _el_parrafo_va_en_mayusculas(texto: str, posicion: int) -> bool:
     return bool(letras) and sum(1 for c in letras if c.isupper()) / len(letras) >= 0.6
 
 
-def _neutralizar_cups_sin_respaldo(texto: str, evidencia: str, codigo_glosa: str = "") -> str:
+def _neutralizar_cups_sin_respaldo(
+    texto: str,
+    evidencia: str,
+    codigo_glosa: str = "",
+    rotulados: "Optional[list[str]]" = None,
+) -> str:
     """Quita del dictamen los CUPS que no están ni en el expediente ni en el catálogo.
 
     Conservadora por diseño: solo borra el código cuando NO aparece en lo que
     la IA leyó Y ADEMÁS no se puede verificar en el catálogo. Se conserva la
     descripción del servicio — lo que sale es el número, que es lo inventado.
+
+    `rotulados`, si se pasa, recibe los códigos del expediente que quedaron
+    escritos como «código» (24-09-2026): la red que corrige el código de la
+    glosa tiene que saber que esos nombran el servicio y no son una causal mal
+    escrita.
     """
     if not texto:
         return texto
@@ -7141,6 +7152,8 @@ def _neutralizar_cups_sin_respaldo(texto: str, evidencia: str, codigo_glosa: str
     # Sin repetir: el aviso del GL-135 salió «348240, 348240».
     despojados = list(dict.fromkeys(despojados))
     borrados = list(dict.fromkeys(borrados))
+    if rotulados is not None:
+        rotulados.extend(despojados)
     if despojados:
         logger.warning(
             f"[CUPS-SIN-RESPALDO] {len(despojados)} código(s) del expediente que NO están "
@@ -13901,11 +13914,13 @@ class GlosaService:
             except Exception as _e_cl:
                 logger.debug(f"[CLINICO-SIN-RESPALDO] red no aplicada: {_e_cl}")
 
+            _codigos_rotulados: list[str] = []
             try:
                 _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
                     dictamen,
                     _evidencia_leida,
                     str(locals().get("codigo_det") or ""),
+                    _codigos_rotulados,
                 )
                 if _dictamen_cups_respaldado != dictamen:
                     dictamen = _dictamen_cups_respaldado
@@ -14467,8 +14482,10 @@ class GlosaService:
                 # En multi-código el dictamen agrupa varios códigos con
                 # secciones por cada uno — todos son válidos.
                 _codigos_validos = list(codigos_detectados) if codigos_detectados else None
+                # Los códigos que la red de los CUPS dejó como «código» nombran
+                # el servicio: no son la causal mal escrita (24-09-2026, GL-4639).
                 _dictamen_cod_ok = _normalizar_codigo_dictamen(
-                    dictamen, codigo_det or "", _codigos_validos
+                    dictamen, codigo_det or "", _codigos_validos, _codigos_rotulados
                 )
                 if _dictamen_cod_ok != dictamen:
                     dictamen = _dictamen_cod_ok
