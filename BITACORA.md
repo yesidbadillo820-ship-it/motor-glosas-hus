@@ -44,7 +44,8 @@ nuevo la primera vez. Las glosas nuevas no cambian de costo.
 Pruebas: `test_argumentos_no_clausulas.py` (el prompt, el chequeo y la
 auto-crítica de verdad por el motor completo); cambia una prueba de la
 calibración que fijaba el nombre viejo. Con los nombres viejos fallan las 4
-pruebas que tocan el cambio. Verificación local: corría al escribir esto.
+pruebas que tocan el cambio. Verificación local: **VERDE** (14.581 pruebas
+pasan, 36 omitidas).
 
 ---
 
