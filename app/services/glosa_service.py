@@ -11274,7 +11274,8 @@ class GlosaService:
             # La fecha del hecho decide QUÉ contrato aplica. La radicación de
             # la factura es la mejor fecha disponible en el formulario (la
             # atención la precede por días); sin ella, la recepción; sin
-            # ninguna, hoy — que era el comportamiento anterior.
+            # ninguna, la de ingreso del RIPS del expediente (25-09-2026); sin
+            # RIPS, hoy — que era el comportamiento anterior.
             _fecha_hecho = _fecha_del_formulario(data)
             if _fecha_hecho is not None and not (
                 getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)

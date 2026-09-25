@@ -18,6 +18,8 @@ todo sigue como antes.
 from __future__ import annotations
 
 import json
+import threading
+import time
 from datetime import date, datetime
 from types import SimpleNamespace
 
@@ -64,18 +66,24 @@ class _Indice:
         return self.soportes if factura == FACTURA else []
 
 
+@pytest.fixture(autouse=True)
+def _sin_memoria():
+    """Cada prueba empieza sin nada leído: lo leído se recuerda por factura."""
+    rfa._olvidar_lo_leido()
+    yield
+    rfa._olvidar_lo_leido()
+
+
 @pytest.fixture
 def expediente(monkeypatch, tmp_path):
     """Un expediente con su RIPS, como lo deja el índice de soportes."""
-    rfa._fechas_en_memoria.cache_clear()
     ruta = _rips(tmp_path)
     soportes = [
         {"tipo": "factura_electronica", "ruta": str(tmp_path / "FEV.pdf"), "nombre_archivo": "FEV"},
         {"tipo": "rips", "ruta": str(ruta), "nombre_archivo": ruta.name},
     ]
     monkeypatch.setattr(sas, "get_indexer", lambda: _Indice(soportes))
-    yield ruta
-    rfa._fechas_en_memoria.cache_clear()
+    return ruta
 
 
 class TestElRipsDelExpediente:
@@ -98,10 +106,56 @@ class TestElRipsDelExpediente:
     def test_sin_factura(self):
         assert rfa.fechas_del_expediente("") is None
 
-    def test_si_facturacion_cambia_el_archivo_se_vuelve_a_leer(self, expediente, tmp_path):
+    def test_si_facturacion_cambia_el_archivo_se_vuelve_a_leer(
+        self, expediente, tmp_path, monkeypatch
+    ):
         assert rfa.fechas_del_expediente(FACTURA).fecha_ingreso.day == 2
         _rips(tmp_path, ingreso="2026-04-05 09:00", nombre=expediente.name)
+        monkeypatch.setattr(rfa, "VIGENCIA_S", 0.0)  # pasaron los minutos que se recuerda
         assert rfa.fechas_del_expediente(FACTURA).fecha_ingreso.day == 5
+
+
+class TestElShareDeSoportes:
+    """El RIPS vive en \\\\Prime\\radicacion_2026 y se lee en medio del análisis."""
+
+    def test_un_mismo_analisis_va_al_share_una_sola_vez(self, expediente, monkeypatch):
+        leidas: list[str] = []
+        leer = rfa._leer
+
+        def _contando(ruta):
+            leidas.append(ruta)
+            return leer(ruta)
+
+        monkeypatch.setattr(rfa, "_leer", _contando)
+        for _ in range(5):  # el análisis pregunta la fecha hasta cinco veces
+            assert rfa.fechas_del_expediente(FACTURA).fecha_ingreso.day == 2
+        assert leidas == [str(expediente)]
+
+    def test_un_share_colgado_no_congela_el_motor(self, expediente, monkeypatch):
+        """Sin tope, el análisis entero esperaría lo que tarde Windows en rendirse."""
+        suelta = threading.Event()
+
+        def _colgado(ruta):
+            suelta.wait(30)
+            return rfa.FechasAtencion(archivo="tarde.json")
+
+        monkeypatch.setattr(rfa, "_leer", _colgado)
+        monkeypatch.setattr(rfa, "ESPERA_MAXIMA_S", 0.2)
+        try:
+            inicio = time.monotonic()
+            fechas = rfa.fechas_del_expediente(FACTURA)
+            assert time.monotonic() - inicio < 2
+            assert fechas.fecha_ingreso is None
+            assert "no respondió" in fechas.problema
+            # Las demás preguntas del mismo análisis no vuelven a esperar.
+            inicio = time.monotonic()
+            data = SimpleNamespace(
+                fecha_radicacion=None, fecha_recepcion=None, numero_factura=FACTURA
+            )
+            assert _fecha_del_formulario(data) is None  # como antes: sin fecha
+            assert time.monotonic() - inicio < 0.1
+        finally:
+            suelta.set()
 
 
 class TestQueFechaManda:
@@ -119,7 +173,6 @@ class TestQueFechaManda:
         assert _fecha_del_formulario(data) is None
 
     def test_un_rips_sin_fechas_no_inventa_una(self, monkeypatch, tmp_path):
-        rfa._fechas_en_memoria.cache_clear()
         vacio = tmp_path / "RIPS_vacio.json"
         vacio.write_text(json.dumps({"numFactura": FACTURA, "usuarios": []}), encoding="utf-8")
         monkeypatch.setattr(
@@ -127,7 +180,6 @@ class TestQueFechaManda:
         )
         data = SimpleNamespace(fecha_radicacion=None, fecha_recepcion=None, numero_factura=FACTURA)
         assert _fecha_del_formulario(data) is None
-        rfa._fechas_en_memoria.cache_clear()
 
 
 AU0602 = (

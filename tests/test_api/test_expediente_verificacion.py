@@ -227,7 +227,7 @@ class TestConstanciaEnExpediente:
                 return [soporte] if numero == factura else []
 
         monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
-        rfa._fechas_en_memoria.cache_clear()
+        rfa._olvidar_lo_leido()
         resp = client.post(
             "/analizar",
             data={
@@ -238,7 +238,7 @@ class TestConstanciaEnExpediente:
                 "numero_factura": factura,
             },
         )
-        rfa._fechas_en_memoria.cache_clear()
+        rfa._olvidar_lo_leido()
         assert resp.status_code == 200, resp.text
         fila = _constancia(db_session, resp.json()["glosa_id"])
 

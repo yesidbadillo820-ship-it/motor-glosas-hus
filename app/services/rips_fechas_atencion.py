@@ -29,6 +29,8 @@ prescribir una que se podía cobrar.
 from __future__ import annotations
 
 import json
+import threading
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from datetime import datetime
@@ -167,6 +169,16 @@ def fechas_de_archivo(ruta: str | Path) -> FechasAtencion:
 # DEL SERVICIO ANTES DE RADICAR»: la IA lo pasó al escrito como una duda del
 # hospital frente a la entidad. El RIPS del expediente trae la fecha de la
 # atención.
+#
+# El RIPS vive en el share de soportes (\\Prime\radicacion_2026) y se lee en
+# medio del análisis. Sin tope, un share colgado congelaría el motor entero
+# mientras Windows se rinde, que es la lección del índice del 11-09-2026. Por
+# eso se lee en un hilo aparte con tope. Lo leído se recuerda unos minutos por
+# factura, porque un mismo análisis pregunta la fecha hasta cinco veces.
+
+ESPERA_MAXIMA_S = 3.0
+VIGENCIA_S = 120.0
+_recientes: dict[str, tuple[float, Optional[FechasAtencion]]] = {}
 
 
 @lru_cache(maxsize=64)
@@ -176,15 +188,50 @@ def _fechas_en_memoria(ruta: str, _mtime: float, _tamano: int) -> FechasAtencion
     return fechas_de_archivo(ruta)
 
 
+def _leer(ruta: str) -> FechasAtencion:
+    try:
+        st = Path(ruta).stat()
+    except OSError as e:  # share caído, permisos
+        return FechasAtencion(archivo=Path(ruta).name, problema=f"no se pudo abrir: {e}")
+    return _fechas_en_memoria(ruta, st.st_mtime, st.st_size)
+
+
+def _leer_con_tope(ruta: str) -> FechasAtencion:
+    leido: list[FechasAtencion] = []
+
+    def _en_el_hilo() -> None:
+        try:
+            leido.append(_leer(ruta))
+        except Exception as e:  # noqa: BLE001 - lo que falle queda sin fecha, sin caída
+            leido.append(FechasAtencion(archivo=Path(ruta).name, problema=f"no se pudo leer: {e}"))
+
+    # Hilo «daemon»: si el share no contesta nunca, no impide cerrar el motor.
+    hilo = threading.Thread(target=_en_el_hilo, name="rips-fecha", daemon=True)
+    hilo.start()
+    hilo.join(ESPERA_MAXIMA_S)
+    if leido:
+        return leido[0]
+    logger.warning("El RIPS no respondió en %s s: %s", ESPERA_MAXIMA_S, ruta)
+    return FechasAtencion(
+        archivo=Path(ruta).name,
+        problema=f"el servidor de soportes no respondió en {ESPERA_MAXIMA_S:g} s",
+    )
+
+
 def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
     """Las fechas del RIPS que obra en el expediente de la factura, o None.
 
     Usa el índice de soportes que ya arma la lista del expediente, sin
-    reconstruirlo: si está frío, no hay fecha y todo sigue como antes. No
-    lanza excepciones.
+    reconstruirlo: si está frío, no hay fecha y todo sigue como antes. Espera
+    el archivo a lo sumo ESPERA_MAXIMA_S y recuerda lo leído VIGENCIA_S por
+    factura. No lanza excepciones.
     """
     if not factura:
         return None
+    ahora = time.monotonic()
+    guardado = _recientes.get(factura)
+    if guardado is not None and ahora - guardado[0] < VIGENCIA_S:
+        return guardado[1]
     try:
         from app.services.soportes_autodiscovery_service import get_indexer
 
@@ -192,13 +239,18 @@ def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
     except Exception as e:  # noqa: BLE001 - sin índice no hay fecha, y se sigue
         logger.debug("Sin índice de soportes para el RIPS de %s: %s", factura, e)
         return None
-    for sop in soportes:
-        ruta = sop.get("ruta")
-        if sop.get("tipo") != "rips" or not ruta:
-            continue
-        try:
-            st = Path(ruta).stat()
-        except OSError as e:  # share caído, permisos
-            return FechasAtencion(archivo=Path(ruta).name, problema=f"no se pudo abrir: {e}")
-        return _fechas_en_memoria(str(ruta), st.st_mtime, st.st_size)
-    return None
+    ruta = next(
+        (str(s["ruta"]) for s in soportes if s.get("tipo") == "rips" and s.get("ruta")),
+        None,
+    )
+    fechas = _leer_con_tope(ruta) if ruta else None
+    if len(_recientes) > 500:
+        _recientes.clear()
+    _recientes[factura] = (ahora, fechas)
+    return fechas
+
+
+def _olvidar_lo_leido() -> None:
+    """Para las pruebas: que la próxima consulta vuelva al índice y al archivo."""
+    _recientes.clear()
+    _fechas_en_memoria.cache_clear()
