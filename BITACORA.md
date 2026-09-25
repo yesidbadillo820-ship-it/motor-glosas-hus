@@ -21375,11 +21375,12 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09 (noche):** el PR #820 (el guion especial y la limpieza
-de la cláusula inventada) ya está fusionado. Falta fusionar el PR con el
-cambio de nombres («argumentos que anticipan la réplica», no «cláusulas
-anti-rebatimiento»; ver la entrada de arriba), que tiene costo: cada glosa que
-se vuelva a analizar consulta la IA de nuevo la primera vez. Después:
+**Lo primero, 25-09 (noche):** ya están fusionados el PR #820 (el guion
+especial y la limpieza de la cláusula inventada) y el **PR #821**, a las
+15:35 (el cambio de nombres: «argumentos que anticipan la réplica», no
+«cláusulas anti-rebatimiento»; ver la entrada de arriba). El #821 tiene costo:
+cada glosa que se vuelva a analizar consulta la IA de nuevo la primera vez.
+Falta:
 1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
    solo en 5 minutos, o de una vez con
    `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
