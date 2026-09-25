@@ -10091,8 +10091,8 @@ def _nota_de_la_fecha_del_rips(fecha, rips) -> str:
     return (
         f"La fecha del servicio no venía en el formulario: tomé {cual} que dice el "
         f"RIPS del expediente ({rips.archivo or 'RIPS'}, {fecha.strftime('%d-%m-%Y')}). "
-        "Con ella se escogen el contrato y la tarifa. Si la atención tuvo varias "
-        "fechas, confírmela antes de radicar."
+        "Si la respuesta depende del contrato o de la tarifa, se escogieron con esa "
+        "fecha. Si la atención tuvo varias fechas, confírmela antes de radicar."
     )
 
 
@@ -10633,6 +10633,30 @@ class GlosaService:
         # solo el texto de la glosa, que es justo lo que se pudo leer.
         _evidencia_leida = (contexto_pdf or "") + "\n" + texto_base
 
+        # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
+        # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
+        # ella se escogen el contrato y la tarifa en TODOS los caminos (texto
+        # fijo, dictamen directo, IA, red de vigencia y MAOS). La revisión
+        # encontró tres que seguían con la del formulario —y sin ella, con la
+        # de hoy— y el recuadro del GL-4646 seguía diciendo «VERIFICAR LA FECHA
+        # DEL SERVICIO». Se lee en un hilo aparte: el RIPS vive en el share.
+        #
+        # VA AQUÍ, ANTES DE ESCRIBIR NADA EN `self`. El `await` le cede el turno
+        # a otras tareas, y los lotes (/glosas/generar-lote, el de Salud Total)
+        # analizan varias glosas a la vez con el MISMO servicio. Puesto más
+        # abajo, entre `self._subconceptos_actuales = …` y sus lecturas, la
+        # otra glosa le cambiaba los subconceptos a esta: el prompt de una
+        # SO0101 salió con las objeciones de una AU0201 (revisión, 25-09).
+        try:
+            _fecha_servicio, _rips_servicio = await asyncio.to_thread(_fecha_del_servicio, data)
+        except Exception as _e_fs:  # noqa: BLE001 - sin el RIPS se sigue como antes
+            logger.debug(f"[FECHA-SERVICIO] no se pudo leer el RIPS: {_e_fs}")
+            _fecha_servicio = getattr(data, "fecha_radicacion", None) or getattr(
+                data, "fecha_recepcion", None
+            )
+            _rips_servicio = None
+        _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
         # glosa (caso real: dropdown="DISPENSARIO MEDICO" militar pero la
@@ -10859,22 +10883,8 @@ class GlosaService:
         # depende de que alguien haya cargado un Excel en ese PC. Basta con que
         # UNA de las dos conozca el contrato para no negarlo.
         #
-        # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
-        # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
-        # ella se escogen el contrato y la tarifa en TODOS los caminos (texto
-        # fijo, dictamen directo, IA, red de vigencia y MAOS). La revisión
-        # encontró tres que seguían con la del formulario —y sin ella, con la
-        # de hoy— y el recuadro del GL-4646 seguía diciendo «VERIFICAR LA FECHA
-        # DEL SERVICIO». Se lee en un hilo aparte: el RIPS vive en el share.
-        try:
-            _fecha_servicio, _rips_servicio = await asyncio.to_thread(_fecha_del_servicio, data)
-        except Exception as _e_fs:  # noqa: BLE001 - sin el RIPS se sigue como antes
-            logger.debug(f"[FECHA-SERVICIO] no se pudo leer el RIPS: {_e_fs}")
-            _fecha_servicio = getattr(data, "fecha_radicacion", None) or getattr(
-                data, "fecha_recepcion", None
-            )
-            _rips_servicio = None
-        _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+        # La fecha del servicio se calculó al empezar el análisis
+        # (`_fecha_servicio`, 25-09-2026).
         tiene_contrato = eps_key in (contratos_db or {}) or _la_malla_conoce_contrato(
             eps_key, _fecha_servicio
         )
