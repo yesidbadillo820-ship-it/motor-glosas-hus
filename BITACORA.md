@@ -13,6 +13,7 @@
 ### La fecha del servicio sale del RIPS, y los artículos sin texto quedan a la vista (25-09, noche)
 
 Son los dos arreglos que escogió Yesid tras la cuarta corrida de la 538275.
+Van en el **PR #822**, en borrador.
 
 **1. La fecha del servicio.** El formulario no traía fechas, así que el motor
 no sabía qué contrato regía. La ficha del contrato decía entonces «VERIFICAR
@@ -19936,13 +19937,21 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     "ruta\del\PDF consolidado.pdf"`.
 - **Cuarta corrida de la 538275 (25-09, noche)** (ver las entradas de arriba):
   - ~~La fecha del servicio~~ y ~~los artículos que la IA cita sin que el
-    motor tenga su texto~~: **arreglados el 25-09 (noche)**. Falta verlos
-    con un caso real.
+    motor tenga su texto~~: **arreglados el 25-09 (noche), PR #822 en
+    borrador**, con los arreglos de las dos pasadas de la revisión. Falta
+    fusionarlo y verlo con un caso real.
   - Queda:
     - la Policía Nacional y el FOMAG tienen en el prompt el mismo empuje a
       citar normas sin el texto de sus artículos;
-    - decidir si la fecha del RIPS debe mandar sobre la del formulario.
-      La decide el auditor, porque cambia qué contrato rige.
+    - **PARA DECIDIR (auditor), cambian qué contrato rige:**
+      - cuando vienen las dos fechas, ¿manda la del formulario (aunque sea
+        solo la de recepción de la glosa) o la del RIPS, que es la exacta?
+      - si el paciente entró por urgencias y después se hospitalizó, hoy se
+        toma la de la hospitalización. ¿Debe ser la de urgencias?
+    - la alerta de EPS de un lote se puede cruzar entre glosas: se guarda en
+      el servicio y se lee después de llamar a la IA. Viene de antes; se
+      arregla aparte, con su prueba;
+    - el texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
 - **PARA DECIDIR — la limpieza de cláusulas quita justo las que sí se
   comprobaron** (lo encontró la revisión corta del 25-09; viene de antes, no
   lo trajo el PR #818). Esa limpieza solo mira si entre los PDF del lote llegó
@@ -21593,25 +21602,35 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
 **Lo primero, 25-09 (noche):** ya están fusionados el PR #820 (el guion
-especial y la limpieza de la cláusula inventada) y el **PR #821**, a las
-15:35 (el cambio de nombres: «argumentos que anticipan la réplica», no
-«cláusulas anti-rebatimiento»; ver la entrada de arriba). El #821 tiene costo:
-cada glosa que se vuelva a analizar consulta la IA de nuevo la primera vez.
-Después de la cuarta corrida, falta fusionar el **PR nuevo**, que trae dos
-cosas: la fecha del servicio leída del RIPS y el verificador que marca los
-artículos sin texto (ver la entrada de arriba). Luego:
+especial y la limpieza de la cláusula inventada) y el **PR #821** (el cambio
+de nombres: «argumentos que anticipan la réplica», no «cláusulas
+anti-rebatimiento»). Falta fusionar el **PR #822** (en borrador). Trae la
+fecha del servicio leída del RIPS en todos los caminos del motor, el
+verificador que marca los artículos sin texto y los arreglos de las dos
+pasadas de la revisión (ver la entrada de arriba). Tiene costo: las glosas
+del Dispensario, y las que no traen fecha en el formulario pero sí RIPS en el
+expediente, consultan la IA de nuevo la primera vez que se vuelvan a
+analizar. Luego:
 1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
    solo en 5 minutos, o de una vez con
-   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
-2. Volver a correr el lote de la 538275 y mandar la pantalla.
-3. Grabar los papeles en el juego dorado con `tools/grabar_caso_real.py`.
+   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. En
+   `/sistema/version`, `proceso_arrancado_en` debe ser posterior a la fusión.
+2. Volver a correr el lote de la 538275 y mandar la pantalla. En «Revisado»
+   debe salir de qué RIPS salió la fecha. Si no sale, es que el RIPS no está
+   en el índice o no trae la fecha.
+3. Grabar los papeles en el juego dorado con
+   `python tools/grabar_caso_real.py "ruta\del\PDF consolidado.pdf"`.
 
 Quedan para decidir, del auditor:
-- **Los rótulos «cláusula anti-rebatimiento».** Es la causa de fondo, y
-  tiene costo. Ver PENDIENTE.
+- **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
+  hospitalización**. Las dos cambian qué contrato rige. Ver PENDIENTE.
 - **El «concepto técnico especializado».** Es una decisión jurídica.
-- **El resto de lo que salió mal en esa corrida:** los «19 drenes», la
-  «urgencia vital» y los artículos citados que el motor no tiene.
+- **El silencio administrativo**, y **si la limpieza de cláusulas debe
+  respetar las que ya se comprobaron** contra el contrato de la base. Ver
+  PENDIENTE.
+
+Aparte, con su prueba: la alerta de EPS que se cruza entre glosas en los
+lotes. Viene de antes de esta rama.
 
 La respuesta del CL0101 (GL-4644) no se radica como salió: no contesta la
 glosa. Le falta la razón clínica de la estancia, sacada de la epicrisis con
