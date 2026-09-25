@@ -68,8 +68,9 @@ PERFILES_EPS: dict[str, dict] = {
         "estilo": "institucional-militar",
         "caracteristicas": (
             "Entidad del Subsistema de Salud FF.MM. Auditoría rigurosa con "
-            "base contractual. El Dec. 1795/2000 y Acuerdo 002/2001 son "
-            "pilares argumentales. No aplica T-760/2008."
+            "base contractual. El Dec. 1795/2000 y Acuerdo 002/2001 son el "
+            "marco del régimen: se citan por su nombre, sin número de artículo "
+            "(no tienes su texto). No aplica T-760/2008."
         ),
         "tactica_recomendada": (
             "Referencia explícita al contrato interadministrativo 440-DIGSA/"

@@ -99,6 +99,37 @@ PAT_ARTICULO = re.compile(
     r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4}))?",
     re.IGNORECASE,
 )
+# LA NORMA ANTES QUE EL ARTÍCULO TAMPOCO SE RECONOCÍA (25-09-2026, GL-4645 de
+# la HUS0000538275). El patrón de arriba lee «el artículo 2 DEL Decreto 1795 de
+# 2000», pero no «el Decreto 1795 de 2000, artículo 12», que es como también
+# escribe la IA. Con esa forma la norma quedaba en blanco, la cita no se
+# revisaba contra nada y la pantalla decía «0 hallazgos» sobre un artículo que
+# el motor no tiene. Se admite, entre la norma y el artículo, quién la expidió
+# («… DEL MINISTERIO DE SALUD, ART. 1»).
+PAT_ARTICULO_DESPUES = re.compile(
+    r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
+    r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4})"
+    r"(?:\s+del?\s+[^\d,.;:«»\n]{3,50}?)?"
+    r"\s*,?\s*(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b",
+    re.IGNORECASE,
+)
+
+
+def _citas_de_articulo(texto: str):
+    """(artículo, tipo, número, año) de cada cita, en los dos órdenes, sin repetir."""
+    vistas: set[tuple] = set()
+    for m in PAT_ARTICULO.finditer(texto):
+        cita = (m.group(1), m.group(2), m.group(3), m.group(4))
+        if cita not in vistas:
+            vistas.add(cita)
+            yield cita
+    for m in PAT_ARTICULO_DESPUES.finditer(texto):
+        cita = (m.group(4), m.group(1), m.group(2), m.group(3))
+        if cita not in vistas:
+            vistas.add(cita)
+            yield cita
+
+
 # Texto entrecomillado — chevrones franceses « » preferidos en el motor
 PAT_CITA_LITERAL = re.compile(r"«([^«»]{15,800})»")
 # 18-08-2026 — LA COMILLA VACÍA NO LA VEÍA NADIE.
@@ -1119,11 +1150,7 @@ def verificar_citas(
             )
 
     # 3. Verificar artículos cuando se citan junto a su norma
-    for m in PAT_ARTICULO.finditer(texto):
-        art_num = m.group(1)
-        norma_tipo = m.group(2)
-        norma_num = m.group(3)
-        norma_anio = m.group(4)
+    for art_num, norma_tipo, norma_num, norma_anio in _citas_de_articulo(texto):
         if not (norma_tipo and norma_num and norma_anio):
             continue
         total_citas += 1
