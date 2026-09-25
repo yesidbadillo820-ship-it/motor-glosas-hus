@@ -87,6 +87,16 @@ texto crudo real del GL-4639 y los casos del revisor; cambian 3 pruebas de
 junio que pedían ofrecer siempre el silencio. Verificación local: **VERDE**
 (14.528 pruebas pasan, 36 omitidas).
 
+**⚠ Ojo — el PR #818 se fusionó con la primera versión.** Se fusionó a las
+11:22, cuatro minutos antes de que llegara el aviso de «no lo fusione
+todavía». Entró la versión que tumbó la primera ronda de revisión: con ella,
+la afirmación del silencio que va pegada a la petición queda en el papel, y
+en una oración larga enumerada con «;» se va el argumento entero. El PC se
+actualiza solo cada 5 minutos, así que muy probablemente ya la tiene. Los
+arreglos de las tres rondas van en el **PR #819** (misma rama, rebasada sobre
+el #818; los archivos son los mismos que dieron VERDE). Hay que fusionarlo
+cuanto antes.
+
 **Para decidir (es jurídico):** el 25-08 el motor dejó escrito que la
 autorización por silencio administrativo no existe para autorizaciones en el
 SGSSS (se revisó la Res. 2284/2023 y no la menciona), y por eso la borra
@@ -21176,11 +21186,15 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09:** el PR #817 (el código que recibe la IA) ya está
-fusionado. Falta fusionar el **PR #818**: el art. 168 solo si viene al caso, la
-petición que ya no se va con una cláusula y el silencio administrativo
-(solo con datos de la solicitud; se quita el tramo que lo afirma, nunca un
-pedazo a ciegas). Después, actualizar el PC en sesión normal con
+**Lo primero, 25-09:** los PR #817 (el código que recibe la IA) y #818 (el
+art. 168 solo si viene al caso) ya están fusionados, pero **el #818 entró con
+la primera versión del arreglo de la petición y el silencio**, la que tumbó la
+revisión (ver la entrada del 25-09 arriba). **Fusionar cuanto antes el
+PR #819**, que trae los arreglos de las tres revisiones: la petición que ya no
+se va con una cláusula y el silencio administrativo (solo con datos de la
+solicitud; se quita el tramo que lo afirma, nunca un pedazo a ciegas). Hasta
+entonces, revisar a mano el silencio administrativo en los papeles AU que
+salgan del PC. Después, actualizar el PC en sesión normal con
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (nunca con
 `git pull`), volver a correr el lote de la 538275 y mandar la pantalla. El
 GL-4639 no se radica; el GL-4640 y el GL-4641 se corrigen a mano antes de
