@@ -10,6 +10,57 @@
 
 ---
 
+### La fecha del servicio sale del RIPS, y los artículos sin texto quedan a la vista (25-09, noche)
+
+Son los dos arreglos que escogió Yesid tras la cuarta corrida de la 538275.
+
+**1. La fecha del servicio.** El formulario no traía fechas, así que el motor
+no sabía qué contrato regía. La ficha del contrato decía entonces «VERIFICAR
+LA FECHA DEL SERVICIO ANTES DE RADICAR», y la IA lo pasó al escrito del
+GL-4646 como una duda del hospital frente a la entidad.
+- Ahora, si el formulario no trae fecha, el motor toma la fecha de ingreso
+  del RIPS que obra en el expediente de la factura. Lo lee con el mismo lector
+  que usan la pre-auditoría y los egresos del ADRES.
+- Con esa fecha escoge el contrato y la tarifa.
+- En «Revisado» avisa de qué archivo salió la fecha y cuál fue.
+- La fecha del formulario sigue mandando cuando viene. Sin ninguna de las
+  dos, todo sigue como antes.
+
+Sin comprobar todavía: que el RIPS de la HUS0000538275 traiga esa fecha. Se
+verá en la próxima corrida, en «Revisado».
+
+**2. Los artículos que la IA cita sin que el motor tenga su texto.** Al ir a
+decirle a la IA «cita número de artículo solo si el motor te da el texto»,
+apareció que **esa regla ya existía**: la 1.bis del prompt, del 03-09. La IA
+(Groq, gpt-oss-120b) no la cumple. Se hicieron dos cosas, sin limpiezas
+nuevas:
+- **El verificador de citas no veía la mitad de los casos.** Solo reconocía
+  «el artículo 2 DEL Decreto 1795 de 2000». En el otro orden, «el Decreto 1795
+  de 2000, artículo 12», no revisaba la cita y la pantalla decía «0
+  hallazgos». Ahora lee los dos órdenes: todo artículo que el motor no tiene
+  sale marcado para el auditor («no verificable»), sin borrar nada. Con los
+  textos de las cuatro corridas marca todos los que eran.
+- **El prompt del Dispensario empujaba al revés.** Presentaba el Decreto
+  1795/2000 y el Acuerdo 002/2001 como «pilares argumentales», sin el texto
+  de ningún artículo. Ahora dice, al lado de la norma, que se citan por su
+  nombre y sin número de artículo.
+  - Costo: cambia el prompt de las glosas del Dispensario, así que cada una
+    que se vuelva a analizar consulta la IA de nuevo la primera vez.
+
+Pruebas: `test_la_fecha_del_servicio_sale_del_rips.py` (11) y
+`test_articulos_sin_texto.py` (13). Verificación local: corría al escribir esto.
+
+**Queda anotado:**
+- El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
+  Acuerdo 002/2001», y el del FOMAG «OBLIGACIÓN: Citar Decreto 3752/2003 + Ley
+  91/1989». Es el mismo empuje, sin texto de ningún artículo. Se ajustan
+  cuando haya un caso real de esas entidades.
+- La fecha de radicación del formulario no es la del servicio. Cuando vienen
+  las dos, hoy manda la del formulario. Si debe mandar la del RIPS, que es la
+  exacta, lo decide el auditor, porque cambia qué contrato rige.
+
+---
+
 ### Cuarta corrida de la HUS0000538275 (GL-4645 a GL-4647), con los arreglos del #820 y el #821 (25-09, noche)
 
 **Lo que mejoró (visto en la pantalla):**
@@ -19768,19 +19819,6 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     toma la «Y» de «DEL PACIENTE Y NO PUEDE…» por un marcador y escribe
     «DEL EL PACIENTE IDENTIFICADO EN EL EXPEDIENTE NO PUEDE…»
     (glosa_service.py, `\bPACIENTE\s+([XYZN]|NN)\b`). Viene de antes.
-- **Cuarta corrida de la 538275 (25-09, noche)** (ver la entrada de arriba).
-  Arreglos posibles con datos, sin redes nuevas, sin decidir todavía:
-  - **La fecha del servicio.** Sin ella, el motor le pone a la ficha del
-    contrato «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR», y la IA lo
-    copió al escrito como una duda del hospital (GL-4646). La fecha
-    probablemente está en los RIPS del expediente; sin comprobar en este
-    caso. Leerla de ahí resolvería también el contrato y la tarifa.
-  - **Los artículos que la IA cita sin que el motor los tenga.** Ley 100
-    art. 48, Decreto 1795 arts. 2, 5 y 12, Res. 2284 arts. 1 y 12: le
-    atribuye a cada uno lo que le conviene, y en el GL-4647 afirmó algo
-    falso. Una salida sería decirle a la IA que solo cite número de
-    artículo cuando el motor le entrega su texto. Cambia el prompt de casi
-    todas las glosas, así que tiene costo.
   - «X 19 FR» leído como 19 unidades. El arreglo sería un dato: darle a la
     IA la cantidad facturada del dispositivo, que está en los RIPS.
   - «Urgencia vital» en una cirugía programada (AU0601): falta rastrear de
@@ -19792,6 +19830,15 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   - Grabar en el juego dorado los tres papeles (GL-4642 a GL-4644), en el
     PC y con la sesión normal: `python tools/grabar_caso_real.py
     "ruta\del\PDF consolidado.pdf"`.
+- **Cuarta corrida de la 538275 (25-09, noche)** (ver las entradas de arriba):
+  - ~~La fecha del servicio~~ y ~~los artículos que la IA cita sin que el
+    motor tenga su texto~~: **arreglados el 25-09 (noche)**. Falta verlos
+    con un caso real.
+  - Queda:
+    - la Policía Nacional y el FOMAG tienen en el prompt el mismo empuje a
+      citar normas sin el texto de sus artículos;
+    - decidir si la fecha del RIPS debe mandar sobre la del formulario.
+      La decide el auditor, porque cambia qué contrato rige.
 - **PARA DECIDIR — la limpieza de cláusulas quita justo las que sí se
   comprobaron** (lo encontró la revisión corta del 25-09; viene de antes, no
   lo trajo el PR #818). Esa limpieza solo mira si entre los PDF del lote llegó
@@ -21446,7 +21493,9 @@ especial y la limpieza de la cláusula inventada) y el **PR #821**, a las
 15:35 (el cambio de nombres: «argumentos que anticipan la réplica», no
 «cláusulas anti-rebatimiento»; ver la entrada de arriba). El #821 tiene costo:
 cada glosa que se vuelva a analizar consulta la IA de nuevo la primera vez.
-Falta:
+Después de la cuarta corrida, falta fusionar el **PR nuevo**, que trae dos
+cosas: la fecha del servicio leída del RIPS y el verificador que marca los
+artículos sin texto (ver la entrada de arriba). Luego:
 1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
    solo en 5 minutos, o de una vez con
    `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
