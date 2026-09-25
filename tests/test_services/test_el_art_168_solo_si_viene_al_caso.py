@@ -188,7 +188,9 @@ async def test_el_motor_completo(monkeypatch, fila, recibe):
     capturado: dict = {}
 
     async def fake(self, system, user, eps="", codigo="", **k):
-        capturado["user"] = user
+        # Solo el prompt principal (la auto-crítica, si corre, no trae la ficha).
+        if "BLOQUE 1: DATOS DEL CASO" in user:
+            capturado["user"] = user
         cuerpo = "ESE HUS NO ACEPTA LA GLOSA POR LAS RAZONES QUE SE EXPONEN. " * 5
         return (
             f"<paciente>N/A</paciente><argumento>{cuerpo}SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.</argumento>",

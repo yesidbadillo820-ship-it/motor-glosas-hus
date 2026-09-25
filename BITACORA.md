@@ -19411,6 +19411,13 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   a propósito: es lo decidido el 05-08); (2) uno de los ejemplos del prompt
   dice «URGENCIA VITAL INMINENTE» y sale también en glosas programadas. Verlos
   con un caso real.
+- **Prueba frágil del #817, arreglada el 25-09:** la prueba del motor completo
+  de `test_la_ia_recibe_el_codigo_del_concepto.py` se quedaba con el ÚLTIMO
+  prompt que recibía la IA simulada. Si en el entorno de la batería hay una
+  clave de Anthropic, el motor hace después la llamada de auto-crítica, y la
+  prueba leía esa: fallaba o pasaba según el orden en que corrieran las
+  pruebas (así salió un ROJO el 25-09). Ahora se queda con el prompt principal.
+  Qué prueba deja esa clave puesta: sin averiguar.
 - La parte de «falta de autorización» del art. 168 usa la regla que el prompt
   ya tenía para esa objeción, y no reconoce «NO SE AUTORIZÓ», «AUTORIZACIÓN
   NEGADA», «SIN AUTORIZAR», «NO CUENTA CON AUTORIZACIÓN», «FALTA AUTORIZACIÓN»
