@@ -15401,6 +15401,13 @@ class GlosaService:
         except Exception as _e_rb:
             logger.debug(f"[RIESGO-BLOQUEO] no elevado: {_e_rb}")
 
+        # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
+        # también los de salida temprana: el texto fijo y el dictamen directo
+        # escogen el contrato con esa fecha. No es una corrección inventada:
+        # es de dónde salió un dato.
+        if _nota_fecha_rips:
+            _correcciones = [_nota_fecha_rips] + list(locals().get("_correcciones") or [])
+
         resultado = GlosaResult(
             tipo=f"RESPUESTA {cod_res}",
             resumen=f"DEFENSA TÉCNICA: {pac_ia}",
@@ -15422,13 +15429,7 @@ class GlosaService:
             # Lo que las redes arreglaron solas. locals().get porque hay
             # caminos de salida temprana que no pasan por el bloque de redes:
             # en esos el campo va vacío, que es la verdad, no una lista falsa.
-            # La nota de la fecha del RIPS va en todos (25-09-2026): el texto
-            # fijo y el dictamen directo también escogen el contrato con ella.
-            correcciones=(
-                ([_nota_fecha_rips] if _nota_fecha_rips else [])
-                + list(locals().get("_correcciones") or [])
-            )
-            or None,
+            correcciones=(locals().get("_correcciones") or None),
             # La misma fecha, para la constancia contractual del expediente:
             # así no vuelve al share ni puede salir con otra.
             fecha_servicio_rips=(_fecha_servicio if _rips_servicio is not None else None),
