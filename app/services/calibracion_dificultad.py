@@ -109,9 +109,10 @@ def bloque_calibracion_para_prompt(dif: Optional[dict]) -> str:
             "  Caso HISTÓRICAMENTE DIFÍCIL — la EPS suele RATIFICAR este código.\n"
             "  • Defensa AMPLIADA con argumentación normativa extensa.\n"
             "  • Cita 3-4 normas con texto literal entre comillas (no 2).\n"
-            "  • Incluye OBLIGATORIAMENTE 2 cláusulas anti-rebatimiento\n"
-            "    en el párrafo 3 (NO PUEDE TRASLADARSE / NO SIENDO\n"
-            "    PROCEDENTE / SIN QUE SEA ADMISIBLE).\n"
+            "  • Incluye OBLIGATORIAMENTE 2 argumentos que anticipen la réplica\n"
+            "    de la entidad en el párrafo 3 (NO PUEDE TRASLADARSE / NO SIENDO\n"
+            "    PROCEDENTE / SIN QUE SEA ADMISIBLE). Son argumentos del hospital,\n"
+            "    no cláusulas del contrato.\n"
             "  • Anclaje probatorio explícito si hay PDF (folios, fechas,\n"
             "    médicos, diagnóstico).\n"
             "  • En el cierre, además de la mesa de conciliación, RESERVA\n"
@@ -124,7 +125,8 @@ def bloque_calibracion_para_prompt(dif: Optional[dict]) -> str:
             "  Caso de dificultad MEDIA — sin patrón claro.\n"
             "  • Defensa técnico-jurídica estándar.\n"
             "  • Cita 2-3 normas core, una con texto literal.\n"
-            "  • Incluye 1 cláusula anti-rebatimiento.\n"
+            "  • Incluye 1 argumento que anticipe la réplica de la entidad\n"
+            "    (es un argumento del hospital, no una cláusula del contrato).\n"
         )
 
 

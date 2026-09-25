@@ -337,8 +337,16 @@ def check_cita_literal_normativa(texto: str) -> dict:
 
 
 def check_anti_rebatimiento(texto: str) -> dict:
-    """NUEVO: verifica presencia de cláusula anti-rebatimiento."""
-    nombre = "Cláusula anti-rebatimiento preventiva"
+    """Verifica que el dictamen anticipe la réplica de la entidad.
+
+    25-09-2026 (GL-4643): se llamaba «Cláusula anti-rebatimiento preventiva»,
+    y cuando fallaba la auto-crítica le pedía a la IA «Añade una cláusula
+    anti-rebatimiento preventiva». La IA la inventaba en el contrato («ESTA
+    RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI-REBATIMIENTO…»; en un papel de
+    FAMISANAR, «ESTA DISPOSICIÓN ES PREVENTIVA Y ANTI-REBATIMIENTO»). Lo que se
+    mide es un argumento del hospital, y así se nombra.
+    """
+    nombre = "Argumento que anticipa la réplica de la entidad"
     peso = 7
     t = texto.upper()
     patrones = [
@@ -350,14 +358,23 @@ def check_anti_rebatimiento(texto: str) -> dict:
         "SIN PERJUICIO DE LO ANTERIOR",
     ]
     aprobado = any(p in t for p in patrones)
-    msg = "Cláusula anti-rebatimiento presente ✓" if aprobado else "Sin cláusula preventiva"
+    msg = (
+        "Anticipa la réplica de la entidad ✓"
+        if aprobado
+        else "No anticipa la réplica de la entidad"
+    )
     return {
         "id": "anti_rebatimiento",
         "nombre": nombre,
         "peso": peso,
         "aprobado": aprobado,
         "mensaje": msg,
-        "sugerencia": "" if aprobado else "Añade una cláusula anti-rebatimiento preventiva",
+        "sugerencia": ""
+        if aprobado
+        else (
+            "Añade un argumento del hospital que anticipe la réplica de la entidad "
+            "(p. ej. «SIN QUE SEA ADMISIBLE…»); no es una cláusula del contrato"
+        ),
     }
 
 

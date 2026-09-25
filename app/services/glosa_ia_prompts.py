@@ -3621,10 +3621,15 @@ def build_user_prompt(
         )
         if cls:
             lineas_cl = [f"  • {c}" for c in cls]
+            # 25-09-2026 (GL-4643): el rótulo decía «CLÁUSULAS ANTI-REBATIMIENTO»,
+            # y la IA lo tomaba al pie de la letra: escribía «ESTA RESPUESTA SE
+            # EMITE BAJO LA CLÁUSULA ANTI-REBATIMIENTO ESTABLECIDA EN EL ARTÍCULO
+            # 12 DEL CONTRATO». Son argumentos del hospital, no cláusulas del
+            # contrato, y así se le dice (decisión de Yesid).
             bloque_antirebatimiento_str = (
-                "\n[CLÁUSULAS ANTI-REBATIMIENTO — incorpora 1-2 en el párrafo 3 para blindar contra ratificación]\n"
-                + "\n".join(lineas_cl)
-                + "\n"
+                "\n[ARGUMENTOS QUE ANTICIPAN LA RÉPLICA DE LA ENTIDAD — incorpora 1-2 en el "
+                "párrafo 3. Son argumentos del hospital, NO cláusulas del contrato: no los "
+                "atribuyas al contrato ni los llames «cláusula»]\n" + "\n".join(lineas_cl) + "\n"
             )
     except Exception:
         pass

@@ -111,7 +111,11 @@ class TestBloque:
             }
         )
         assert "BLINDAJE" in b
-        assert "anti-rebatimiento" in b
+        # 25-09-2026 (GL-4643): argumentos que anticipan la réplica, no
+        # «cláusulas anti-rebatimiento» (la IA se las inventaba al contrato).
+        assert "anticipen la réplica" in b
+        assert "no cláusulas del contrato" in b
+        assert "cláusula" not in b.replace("no cláusulas del contrato", "")
 
 
 class TestIntegrado:
