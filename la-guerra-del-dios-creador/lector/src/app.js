@@ -684,7 +684,7 @@
         if (/Llave \d+ —/.test(txt) && /rota/.test(txt)) cls += ' loc';
         else if (len <= 42) { cls += ' loc'; namedBy = foldTxt(txt); if (/^[^.!?]{1,40}\.$/.test(plain(txt))) t2 = txt.replace(/\.(\*?)$/, '$1'); }
         else if (/pequeño/.test(p)) cls += ' small';
-        box.append(el('div', { class: 'lt' + (order % 2 && len > 42 ? ' r' : '') }, el('div', { class: cls, html: '<p>' + md(t2) + '</p>' })));
+        box.append(el('div', { class: 'lt capblk' + (order % 2 && len > 42 ? ' r' : '') }, el('div', { class: cls, html: '<p>' + md(t2) + '</p>' })));
         order++;
         continue;
       }
@@ -714,12 +714,25 @@
         bl = el('div', { class: 'burst' + (god ? ' god' : '') }, el('div', { class: 'bl', style: { '--burst': burstPoly(it.id + b.text.length) } }, inner));
       } else bl = el('div', { class: cls }, inner);
       const visible = tok && (it.meta.characters.includes(tok) || it.meta.focus === tok);
-      const lt = el('div', { class: 'lt' + (side === 'r' ? ' r' : ''), 'data-tok': tok || '', 'data-vis': visible ? '1' : '' }, plate, bl);
+      const lt = el('div', { class: 'lt' + (side === 'r' ? ' r' : '') + (named ? ' named' : ''), 'data-tok': tok || '', 'data-vis': visible ? '1' : '' }, plate, bl);
       if (!visible && kind !== 'thought') (bl.classList.contains('bl') ? bl : bl.firstChild).classList.add('notail');
       box.append(lt);
       order++;
     }
     return { box, after };
+  }
+
+  // Línea (fracción del alto) de la cabeza más alta de la figura de foco y de las secundarias.
+  function headLines(meta) {
+    const L = Art.LOOK, f = meta.focus;
+    if (meta.shot === 'primer_plano') return { focus: 0.4, others: 1, bottom: 0.72 };
+    const sc = { splash: 0.5, ancho: 0.42, vertical: 0.62, normal: 0.52 }[meta.shot];
+    if (!sc || !f || !L[f]) return { focus: 1, others: 1, bottom: 0.86 };
+    const god = GODS.has(f), base = god ? 0.99 : 0.96;
+    const h = sc * (god ? 1.35 : 1) * (L[f].small ? 0.85 : 1);
+    let oTop = 1;
+    for (const t of meta.characters.filter(x => x !== f && L[x]).slice(0, 3)) oTop = Math.min(oTop, base + 0.01 - h * 0.78 * (GODS.has(t) ? 1.3 : 1));
+    return { focus: Math.max(0, base - h - 0.06), others: oTop < 1 ? Math.max(0, oTop - 0.06) : 1, bottom: 0.86 };
   }
 
   function buildPanel(ctx, it, mode) {
@@ -730,7 +743,11 @@
     for (const b of pn.blocks) if (b.type === 'dialogue' && !sides.has(b.speaker)) sides.set(b.speaker, sides.size % 2 ? 'r' : 'l');
     const focusSpeaker = [...sides.keys()].find(s => speakerToken(s) === meta.focus);
     let focusX = focusSpeaker ? (sides.get(focusSpeaker) === 'l' ? 0.3 : 0.7) : (k % 2 ? 0.66 : 0.34);
-    if (meta.shot === 'primer_plano') focusX = focusX < 0.5 ? 0.4 : 0.6;
+    if (meta.shot === 'primer_plano') {
+      focusX = focusX < 0.5 ? 0.4 : 0.6;
+      if (ctx.lastPP && ctx.lastPP.focus === meta.focus && ctx.lastPP.fx === focusX) focusX = 1 - focusX;
+      ctx.lastPP = { focus: meta.focus, fx: focusX };
+    } else ctx.lastPP = null;
     if (meta.shot === 'detalle') focusX = 0.5;
 
     const L = buildLetters(ctx, it, sides);
@@ -749,11 +766,12 @@
     else ratio = 0.62;
     if (mode === 'solo' && meta.intensity >= 4 && ['accion', 'impacto'].includes(meta.mood) && shot !== 'splash' && !side) { cls.push('slant'); if (k % 2) cls.push('sl2'); }
 
-    const fig = el('figure', { class: cls.join(' '), id: 'v-' + id, 'data-fx': String(focusX), 'data-focus': meta.focus || '' });
+    const hl = headLines(meta);
+    const fig = el('figure', { class: cls.join(' '), id: 'v-' + id, 'data-fx': String(focusX), 'data-focus': meta.focus || '', 'data-hf': hl.focus.toFixed(3), 'data-ho': hl.others.toFixed(3), 'data-hb': hl.bottom.toFixed(3) });
     const art = el('div', { class: 'art', style: { aspectRatio: (1 / ratio).toFixed(4) } });
     const ill = ctx.illus.get(id);
     const sr = seeded(id + meta.sfx);
-    const sEdge = 4 + sr() * 12, sTop = 30 + sr() * 30, sRot = -14 + sr() * 24;
+    const sEdge = 4 + sr() * 10, sTop = 30 + sr() * 30, sRot = -9 + sr() * 16;
     const fxAt = meta.sfx ? { x: focusX < 0.5 ? 1 - (sEdge + 18) / 100 : (sEdge + 18) / 100, y: (sTop + 6) / 100 } : { x: focusX < 0.5 ? 0.68 : 0.32, y: 0.45 };
     const env = { fxAt, seed: n + ':' + id, accent: ARC_COLORS[ctx.f.ai][0], chapter: n, dimmed: ctx.ws.dimmed, ws: ctx.ws, focusX, text: pn.blocks.filter(b => b.type === 'desc').map(b => b.text).join(' '), ritual: n === 1 };
     if (ill) {
@@ -769,7 +787,7 @@
       const edge = sEdge.toFixed(1) + '%', top = sTop.toFixed(1) + '%';
       const dark = Art.isDarkScene(meta) || meta.effect === 'tinta_salpicada';
       const pos = focusX < 0.5 ? { right: edge } : { left: edge };
-      art.append(el('span', { class: 'sfx' + (meta.accent ? ' acc' : '') + (dark ? ' inv' : ''), 'data-top': sTop.toFixed(1), 'aria-hidden': 'true', style: Object.assign(pos, { top, '--rot': sRot.toFixed(1) + 'deg' }) }, meta.sfx));
+      art.append(el('span', { class: 'sfx' + (meta.accent ? ' acc' : '') + (dark ? ' inv' : ''), 'data-top': sTop.toFixed(1), 'data-rot': sRot.toFixed(1), 'aria-hidden': 'true', style: Object.assign(pos, { top, '--rot': sRot.toFixed(1) + 'deg' }) }, meta.sfx));
     }
     // presentación de personaje (primera aparición)
     const fold = x => plain(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -777,7 +795,8 @@
     const intro = [meta.focus].find(t => t && CAST.has(t) && FIRSTF[t] && FIRSTF[t].n === n && FIRSTF[t].id === id && !HERM.has(t) && !capText.includes(fold(NAMES[t]).split(' ')[0]));
     if (intro && shot !== 'detalle') {
       const c = codexOf(intro);
-      art.append(el('div', { class: 'intro' + (focusX < 0.5 ? ' r' : '') }, el('b', {}, NAMES[intro]), c.epiteto ? el('span', {}, c.epiteto) : null));
+      const crowded = meta.characters.some(t => t !== intro && Art.LOOK[t]);
+      art.append(el('div', { class: 'intro' + ((crowded ? focusX > 0.5 : focusX < 0.5) ? ' r' : '') }, el('b', {}, NAMES[intro]), c.epiteto ? el('span', {}, c.epiteto) : null));
     }
     const descs = pn.blocks.filter(b => b.type === 'desc');
     if (side) fig.append(art, L.box);
@@ -813,12 +832,16 @@
       if (L && !fig.classList.contains('side')) {
         const lh = L.offsetHeight, ah = A.offsetHeight;
         ov = pairOv.has(fig) ? pairOv.get(fig) : overlapFor(fig, lh, ah);
+        const headTop = Math.min(+fig.dataset.hf || 1, +fig.dataset.ho || 1) * ah;
+        ov = Math.max(0, Math.min(ov, headTop - 12));
         A.style.marginTop = (-ov) + 'px';
         const ar = A.getBoundingClientRect();
         const lts = $$('.lt', L), rects = lts.map(x => x.getBoundingClientRect());
         lts.forEach((lt, i) => {
           const bl = lt.querySelector('.bl');
           if (!bl) return;
+          const who = lt.querySelector('.who');
+          if (who) { bl.style.minWidth = ''; if (who.offsetWidth + 30 > bl.offsetWidth) bl.style.minWidth = Math.min(L.clientWidth, who.offsetWidth + 34) + 'px'; }
           const br = bl.getBoundingClientRect();
           // una cola que caería sobre otro globo se omite: apunta solo la fila de abajo
           const blocked = rects.some((o, j) => j !== i && o.top >= br.bottom - 4 && o.top < br.bottom + 40 && o.left < br.right - 20 && o.right > br.left + 20);
@@ -837,12 +860,28 @@
       const sfx = $('.sfx', A);
       if (sfx) {
         const w = A.offsetWidth, ah = A.offsetHeight, len = Math.max(3, sfx.textContent.length);
-        // cabe en el lado libre de la figura y va en la franja alta, bajo los globos y sobre las cabezas
-        const free = Math.max(0.3, (fx >= 0.5 ? fx : 1 - fx) - 0.08);
-        const sz = clamp(Math.min(w * 0.14, (w * 0.5) / (len * 0.74), (w * free) / (len * 0.74)), 15, 96);
+        // en el lado libre de la figura y en la franja entre los globos y las cabezas de las secundarias
+        const hasFocus = (fig.dataset.hf || '1') !== '1.000';
+        const free = hasFocus ? Math.max(0.3, (fx >= 0.5 ? fx : 1 - fx) - 0.08) : 0.8;
+        const sin = Math.abs(Math.sin((+sfx.dataset.rot || 0) * Math.PI / 180));
+        const k = 1.05 + len * 0.74 * sin; // alto de la caja girada por unidad de tamaño
+        // franja alta: entre los globos y la cabeza más alta; si no cabe, franja baja (torso y suelo)
+        const heads = Math.min(+fig.dataset.hf || 1, +fig.dataset.ho || 1, +fig.dataset.hb || 0.86) * ah;
+        const base = clamp(Math.min(w * 0.14, (w * 0.5) / (len * 0.74), (w * free) / (len * 0.74)), 15, 96);
+        const topBand = heads - ov - 8;
+        let sz = base, top;
+        if (base * k <= topBand || (topBand / k >= Math.max(20, base * 0.7))) {
+          sz = Math.min(base, topBand / k);
+          const boxH = sz * k, lift = (boxH - sz * 1.05) / 2;
+          const jitter = clamp(((+sfx.dataset.top || 40) - 30) / 30, 0, 1) * Math.min(Math.max(0, topBand - boxH), ah * 0.12);
+          top = ov + 6 + lift + jitter;
+        } else {
+          sz = Math.min(base, ah * 0.3 / k);
+          const boxH = sz * k, lift = (boxH - sz * 1.05) / 2;
+          top = Math.max(ov + 6 + lift, ah * 0.84 - boxH + lift);
+        }
         sfx.style.setProperty('--sz', sz.toFixed(0) + 'px');
-        const jitter = ((+sfx.dataset.top || 40) - 30) / 30 * ah * 0.08;
-        sfx.style.top = Math.min(ov + sz * 0.3 + jitter, Math.max(ov, ah - sz * 1.2)).toFixed(0) + 'px';
+        sfx.style.top = Math.max(4, Math.min(top, ah - sz * 1.1)).toFixed(0) + 'px';
       }
     }
   }
@@ -853,7 +892,7 @@
     const tc = el('section', { class: 'tc' });
     const tk = TITLE_ART[n];
     if (tk && artSrc(tk)) tc.append(el('img', { class: 'bg', src: artSrc(tk), alt: '' }));
-    else if (n === LAST_CH) { const cv = el('canvas', { 'aria-hidden': 'true' }); tc.append(lazyCanvas(cv, c => Art.paintEye(c, 0.35, { accent: ARC_COLORS[11][0] }))); }
+    else if (n === LAST_CH) { const cv = el('canvas', { 'aria-hidden': 'true' }); tc.append(lazyCanvas(cv, c => Art.paintEye(c, 0.35, { accent: ARC_COLORS[11][0], cy: 0.3, figY: 0.5 }))); }
     else {
       const m = Object.assign({}, metaFor(n, 'p1.1', f.c.pages[0].panels[0]));
       m.shot = 'splash';
@@ -1144,7 +1183,7 @@
     }
     // regiones
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const rg of REGIONS) {
+    for (const rg of (W / DPR() >= 520 ? REGIONS : [])) {
       const a = rg.a * Math.PI / 180, rr = S0 * (rg.inner ? 0.14 : 0.245);
       g.font = `italic 800 ${Math.max(10, W / 58)}px 'Shippori Mincho B1', serif`;
       g.fillStyle = dark ? '#d8d1c3' : '#1f1d19';

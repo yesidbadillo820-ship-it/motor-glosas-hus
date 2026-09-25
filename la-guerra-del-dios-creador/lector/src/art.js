@@ -929,7 +929,7 @@
           if (r.chance(0.6)) { g.globalAlpha = 0.6; hatch(g, -fw / 2 + 2, -fh / 2 + 2, fw - 4, fh * r.range(0.3, 0.9), r.range(0, 3), 3, 0.7, ink); }
           g.restore();
         }
-        drawFigure(g, '_axiom', x, y, h, dark ? '#050505' : P.ink, { wind: 0.1 });
+        figure(g, '_axiom', x, y, h, dark ? '#050505' : P.ink, r, { wind: 0.1, outline: dark ? P.paper : null, outlineAlpha: 0.45 });
         break;
       }
       case 'aletheia': {
@@ -980,7 +980,7 @@
         break;
       }
       case 'nous': {
-        drawFigure(g, '_axiom', x, y, h, dark ? '#050505' : P.ink, { wind: 0.1 });
+        figure(g, '_axiom', x, y, h, dark ? '#050505' : P.ink, r, { wind: 0.1, outline: dark ? P.paper : null, outlineAlpha: 0.45 });
         const hx = x, hy = y - h * 0.92;
         g.fillStyle = dark ? '#050505' : P.ink; g.beginPath(); g.arc(hx, hy, h * 0.09, 0, TAU); g.fill();
         g.strokeStyle = ink; g.lineWidth = Math.max(1, h / 260);
@@ -992,7 +992,7 @@
         g.strokeStyle = inkA(0.55); g.lineWidth = Math.max(0.8, h / 400);
         const hy = y - h * 0.5;
         for (let i = 0; i < 36; i++) { const ex = r.chance(0.5) ? r.pick([0, W]) : r.range(0, W), ey = ex === 0 || ex === W ? r.range(0, H) : r.pick([0, H]); g.beginPath(); g.moveTo(ex, ey); g.quadraticCurveTo((ex + x) / 2, (ey + hy) / 2 + r.range(-30, 30), x + r.range(-0.1, 0.1) * h, hy + r.range(-0.3, 0.2) * h); g.stroke(); }
-        drawFigure(g, '_axiom', x, y, h, dark ? '#050505' : P.ink, { wind: 0 });
+        figure(g, '_axiom', x, y, h, dark ? '#050505' : P.ink, r, { wind: 0, outline: dark ? P.paper : null, outlineAlpha: 0.45 });
       }
     }
     g.restore();
@@ -1168,10 +1168,10 @@
   }
 
   function distort(g, canvas, W, H, rng, strength) {
-    const slices = 14;
+    const slices = 10;
     for (let i = 0; i < slices; i++) {
       if (!rng.chance(0.5)) continue;
-      const y = rng.range(0, H), h = rng.range(H * 0.01, H * 0.06), dx = rng.range(-1, 1) * W * 0.04 * strength;
+      const y = rng.range(0, H), h = rng.range(H * 0.004, H * 0.02), dx = rng.range(-1, 1) * W * 0.018 * strength;
       try { g.drawImage(canvas, 0, y, W, h, dx, y, W, h); } catch (e) { /* lienzo sin datos */ }
     }
   }
@@ -1756,6 +1756,17 @@
     const backWeather = ['niebla', 'humo', 'ceniza'].includes(p.weather);
     if (backWeather && !selfWeather.includes(p.scene) && !painted) weatherFx(g, W, H, p.weather, P, r, dark);
 
+    // efectos de fondo (detrás de multitudes y figuras): líneas de acción, destello, rayos, luz
+    {
+      const fx = p.effect;
+      if (fx === 'lineas_velocidad') speedLines(g, W, H, P, r, { color: dark ? P.paper : P.ink, alpha: 0.75 });
+      else if (fx === 'lineas_foco') focusLines(g, W, H, P, r, { color: dark ? P.paper : P.ink, inner: 0.3, n: 140 });
+      else if (fx === 'destello') flash(g, W, H, P, r, { accent: E.accentOn, cx: env.fxAt && env.fxAt.x, cy: env.fxAt && env.fxAt.y });
+      else if (fx === 'relampago') lightning(g, r.range(W * 0.2, W * 0.8), 0, H * 0.8, P, r, { glow: E.accentOn ? P.accent : '#ffffff' });
+      else if (fx === 'luz_divina') divineRays(g, W, H, P, r, {});
+      else if (fx === 'aura_fria') glow(g, W * 0.5, H * 0.55, Math.min(W, H) * 0.5, 'rgba(235,245,255,0.75)');
+    }
+
     // multitudes: en escenas oscuras llevan contraluz para no perderse en el fondo
     const crowdLit = (baseY, o) => {
       const key = 'crowd' + (env.seed || '') + baseY.toFixed(0);
@@ -1765,8 +1776,13 @@
     const chars = p.characters || [];
     if (!painted && p.shot !== 'primer_plano') {
       if (chars.includes('cambiantes')) {
-        const baseY = H * 0.9, s = H * 0.26;
-        for (let i = 0; i < 9; i++) { const x = W * (0.08 + i * 0.105); g.fillStyle = figColor; g.beginPath(); g.arc(x, baseY - s * 0.86, s * 0.1, 0, TAU); g.fill(); g.beginPath(); g.moveTo(x - s * 0.14, baseY - s * 0.74); g.lineTo(x + s * 0.14, baseY - s * 0.74); g.lineTo(x + s * 0.18, baseY); g.lineTo(x - s * 0.18, baseY); g.fill(); if (!dark) { g.strokeStyle = P.paper; g.lineWidth = 1.2; g.beginPath(); g.arc(x, baseY - s * 0.84, s * 0.05, 0.2, Math.PI - 0.2); g.stroke(); } }
+        // la misma figura repetida: nueve rostros idénticos que avanzan
+        for (let i = 0; i < 9; i++) {
+          const depth = i % 3, x = W * (0.07 + i * 0.107), fh = H * (0.3 + depth * 0.05), fy = H * (0.9 + depth * 0.03);
+          figure(g, null, x, fy, fh, figColor, r, { flip: i % 2 === 1, wind: 0.15, outline: P.paper, outlineAlpha: dark ? 0.5 : 0.9, seed: 'cambiante' });
+          g.strokeStyle = P.paper; g.lineWidth = Math.max(1, fh / 90); g.lineCap = 'round';
+          g.beginPath(); g.arc(x, fy - fh * 0.9, fh * 0.022, 0.25, Math.PI - 0.25); g.stroke();
+        }
       }
       if (chars.includes('ejercito_divino') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowdLit(H * 0.97, { rows: 2, size: 0.07, spears: true, shields: true, color: figColor });
       if (chars.includes('ejercito_humano') && !['desfiladero', 'campo_batalla', 'mar_estrecho', 'mar_tormenta'].includes(p.scene)) crowdLit(H * 0.99, { rows: 1, size: 0.08, spears: true, color: figColor });
@@ -1823,15 +1839,10 @@
       figure(g, null, gx, H * 0.97, H * 0.46, figColor, r, { flip: gx > W * 0.55, outline: P.paper, outlineAlpha: dark ? 0.5 : 0.9, rim: dark ? P.paper : null, rimAlpha: 0.6 });
     }
 
-    // efectos
+    // efectos de primer plano (encima de las figuras): impacto, grietas, sangre, distorsión
     const fx = p.effect;
-    if (fx === 'lineas_velocidad') speedLines(g, W, H, P, r, { color: dark ? P.paper : P.ink, alpha: 0.75 });
-    else if (fx === 'lineas_foco') focusLines(g, W, H, P, r, { color: dark ? P.paper : P.ink, inner: 0.3, n: 140 });
-    else if (fx === 'destello') flash(g, W, H, P, r, { accent: E.accentOn, cx: env.fxAt && env.fxAt.x, cy: env.fxAt && env.fxAt.y });
-    else if (fx === 'grietas') { for (let i = 0; i < 4; i++) crackLines(g, r.range(0, W), r.range(0, H), Math.max(W, H) * 0.35, r.range(0, TAU), r, Math.max(1.5, W / 260), dark ? P.paper : P.ink, 2); }
-    else if (fx === 'relampago') lightning(g, r.range(W * 0.2, W * 0.8), 0, H * 0.8, P, r, { glow: E.accentOn ? P.accent : '#ffffff' });
-    else if (fx === 'luz_divina') divineRays(g, W, H, P, r, {});
-    else if (fx === 'aura_fria') { glow(g, W * 0.5, H * 0.55, Math.min(W, H) * 0.5, 'rgba(235,245,255,0.75)'); sparkles(g, W, H, P, r, 14, '#ffffff'); }
+    if (fx === 'grietas') { for (let i = 0; i < 4; i++) crackLines(g, r.range(0, W), r.range(0, H), Math.max(W, H) * 0.35, r.range(0, TAU), r, Math.max(1.5, W / 260), dark ? P.paper : P.ink, 2); }
+    else if (fx === 'aura_fria') sparkles(g, W, H, P, r, 14, '#ffffff');
     else if (fx === 'distorsion') distort(g, canvas, W, H, r, 1);
     else if (fx === 'tinta_salpicada') inkSplatter(g, W, H, P, r, { cx: env.fxAt && env.fxAt.x, cy: env.fxAt && env.fxAt.y, color: E.accentOn ? hexA(P.accent, 0.95) : (dark ? P.paper : P.ink) });
 
@@ -1863,7 +1874,7 @@
     const P = { ink: '#000', paper: '#f3f1ea', accent: env.accent || '#ff4d4d' };
     const r = makeRng('apeiron');
     fill(g, '#000', 0, 0, W, H);
-    const cx = W / 2, cy = H * 0.5, ew = W * 0.46, eh = H * 0.32;
+    const cx = W / 2, cy = H * (env.cy || 0.5), ew = W * 0.46, eh = H * (env.cy ? 0.24 : 0.32);
     const open = smooth(clamp(t, 0, 1));
     g.strokeStyle = 'rgba(245,243,236,0.05)'; g.lineWidth = Math.max(1, W / 600);
     for (let k = 1; k < 16; k++) { g.beginPath(); g.ellipse(cx, cy, ew * 0.2 * k, eh * 0.2 * k, 0, 0, TAU); g.stroke(); }
@@ -1891,7 +1902,7 @@
     g.strokeStyle = 'rgba(245,243,236,0.7)'; g.lineWidth = Math.max(1.2, W / 350);
     g.beginPath(); g.moveTo(cx - ew, cy); g.bezierCurveTo(cx - ew * 0.45, cy - eh * open * 1.25, cx + ew * 0.45, cy - eh * open * 1.25, cx + ew, cy); g.stroke();
     // figura humana diminuta para la escala
-    figure(g, 'alejandro_magno', W * 0.5, H * 0.97, Math.max(H * 0.06, 30 * DPX), 'rgba(245,243,236,0.85)', r);
+    figure(g, 'alejandro_magno', W * 0.5, H * (env.figY || 0.97), Math.max(H * 0.06, 30 * DPX), 'rgba(245,243,236,0.9)', r);
   }
 
   // Retrato para fichas y memoriales: busto grande en contraluz.
