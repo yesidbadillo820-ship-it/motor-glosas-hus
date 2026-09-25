@@ -74,8 +74,8 @@ Con el código de antes fallan 20:
 
 Las 11 que pasan con el código de antes cuidan que lo de siempre no cambie.
 
-Verificación local: se corre de nuevo con la lectura con tope (la anterior,
-sin ella, dio VERDE con 14.610 pruebas).
+Verificación local, con todo junto: **VERDE**, 14.612 pruebas pasan y 36
+omitidas.
 
 **Queda anotado:**
 - El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
