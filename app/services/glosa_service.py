@@ -1204,17 +1204,11 @@ _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
     # todo junto. Y en el mismo dictamen la ficha decía «SIN CONTRATO
     # PACTADO»: se invocaba una cláusula de un contrato que no existe.
     #
-    # 25-09-2026 (GL-4643): «ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA
-    # ANTI-REBATIMIENTO ESTABLECIDA EN EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO
-    # CUALQUIER INTENTO DE REABRIR LA PRESENTE DECISIÓN.» Empezar en «LA
-    # CLÁUSULA» dejaba colgando «ESTA RESPUESTA SE EMITE BAJO». Si lo que va
-    # antes, en la misma oración, es corto (hasta 80 letras, sin «;» ni «:»),
-    # se va con ella: la oración entera se apoya en una cláusula que no existe.
-    # Si es más largo, se quita como antes, desde «LA CLÁUSULA». El comienzo de
-    # la oración es un punto, un salto o una etiqueta: nunca el final de la
-    # petición, que no se toca.
+    #
+    # 25-09-2026 (GL-4643): la oración entera la quita antes
+    # `_quitar_la_frase_de_la_respuesta_definitiva`. Este patrón queda para lo
+    # que esa no toca: la oración de la petición y la de más de 300 letras.
     re.compile(
-        r"(?:(?<=[.\n>])[ \t]*[^.\n<>;:]{0,80}?)?"
         r"(?:LA\s+|SEG[ÚU]N\s+LA\s+|CONFORME\s+A\s+LA\s+)?"
         r"CL[ÁA]USULA\s+ANTI[-‐\s]?REBATIMIENTO[^\.\n]{0,180}[\.\s]*",
         re.IGNORECASE,
@@ -4497,13 +4491,24 @@ def _resaltar_avisos(html: str) -> str:
 #
 # Por eso esta red va aparte y borra la FRASE COMPLETA, con el mismo freno de
 # siempre: sólo si es corta. Una frase larga lleva argumento adentro.
+#
+# 25-09-2026 (GL-4643): la «cláusula anti-rebatimiento» es la misma frase con
+# ropa de contrato: «ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI-REBATIMIENTO
+# ESTABLECIDA EN EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO CUALQUIER INTENTO DE
+# REABRIR LA PRESENTE DECISIÓN». «Anti-rebatimiento» es jerga del propio motor
+# (así llama las instrucciones que le da a la IA); ningún contrato la usa y
+# ningún texto del motor para el papel la lleva. En los cinco casos reales
+# (GL-4643, GL-131, FOMAG y dos papeles de FAMISANAR del juego dorado) toda la
+# oración se apoyaba en ella, así que se va la oración entera, con los mismos
+# frenos: corta, y nunca la de la petición si no hay otra.
 _PAT_RESPUESTA_DEFINITIVA = re.compile(
     r"(?:ESTA|LA\s+PRESENTE|EL\s+PRESENTE)\s+"
     r"(?:RESPUESTA|COMUNICACI[ÓO]N|DICTAMEN|ESCRITO)"
     r"[^\.\n]{0,60}?"
     r"(?:ES|SER[ÁA]|RESULTA)\s+(?:DE\s+CAR[ÁA]CTER\s+)?(?:DEFINITIV[OA]|INAPELABLE|FINAL)"
     r"|NO\s+ADMITE\s+(?:NUEVA\s+|MAYOR\s+|ULTERIOR\s+|NINGUNA\s+)?"
-    r"(?:OBJECI[ÓO]N|REBATIMIENTO|CONTROVERSIA|IMPUGNACI[ÓO]N)",
+    r"(?:OBJECI[ÓO]N|REBATIMIENTO|CONTROVERSIA|IMPUGNACI[ÓO]N)"
+    r"|\bANTI[-‐\s]?R{1,2}EBATIMIENTO\b",
     re.IGNORECASE,
 )
 _LARGO_MAXIMO_FRASE_ABSURDA = 300
