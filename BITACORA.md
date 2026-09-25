@@ -21352,7 +21352,27 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09:** los PR #817 (el código que recibe la IA), #818 (el
+**Lo primero, 25-09 (tarde):** fusionar el **PR #820** (el guion especial de
+la IA y la cláusula anti-rebatimiento inventada del GL-4643; verificación
+local VERDE). Después:
+1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
+   solo en 5 minutos, o de una vez con
+   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
+2. Volver a correr el lote de la 538275 y mandar la pantalla.
+3. Grabar los papeles en el juego dorado con `tools/grabar_caso_real.py`.
+
+Quedan para decidir, del auditor:
+- **Los rótulos «cláusula anti-rebatimiento».** Es la causa de fondo, y
+  tiene costo. Ver PENDIENTE.
+- **El «concepto técnico especializado».** Es una decisión jurídica.
+- **El resto de lo que salió mal en esa corrida:** los «19 drenes», la
+  «urgencia vital» y los artículos citados que el motor no tiene.
+
+La respuesta del CL0101 (GL-4644) no se radica como salió: no contesta la
+glosa. Le falta la razón clínica de la estancia, sacada de la epicrisis con
+folio y fecha.
+
+**Antes, 25-09:** los PR #817 (el código que recibe la IA), #818 (el
 art. 168 solo si viene al caso) y **#819** (los arreglos de las tres
 revisiones de la petición y el silencio administrativo) ya están fusionados;
 el #819, a las 13:31. El #818 había entrado con la primera versión, la que
