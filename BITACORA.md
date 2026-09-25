@@ -10,7 +10,7 @@
 
 ---
 
-### El motor le daba a la IA el código equivocado, y el art. 168 queda para decidir (24-09, noche)
+### El motor le daba a la IA el código equivocado, y el art. 168 solo si viene al caso (24-09, noche)
 
 **Lo que se vio.** Con el #815 ya en el PC, Yesid volvió a correr el lote de
 la **HUS0000538275** (GL-4639 a GL-4641).
@@ -84,14 +84,32 @@ la **HUS0000538275** (GL-4639 a GL-4641).
   qué defensa se le empuja a la IA: **se le preguntó al auditor** (ver
   PENDIENTE).
 
+**Decisión de Yesid sobre el art. 168 (esa misma noche): «no empujarlo si no
+aplica».** El motor deja de entregarle el art. 168 a la IA —como norma
+primaria, con su texto literal y en el aviso de glosa multi-concepto— solo
+cuando la glosa no nombra urgencias en ninguna forma (con plural: «ingresó por
+urgencias», «sala de urgencias») ni reclama la FALTA de autorización. Es el
+caso del AU0601 y el AU0602, que discuten la diferencia entre lo facturado y lo
+autorizado. En «ingresó por urgencias» y en «sin autorización previa» todo
+sigue igual. No se le prohíbe nada a la IA (el módulo AU sigue diciendo cuándo
+aplica), la red del art. 168 no cambia y la decisión del 05-08 (OT-007) queda
+intacta. Las dos reglas que lo deciden ya existían: la de urgencias de las
+cláusulas anti-rebatimiento y la de «falta de autorización» del prompt. De paso
+las glosas de tarifa tampoco reciben ya el texto del artículo: su agente
+jurídico ya decía «evitar jurisprudencia de urgencias». Pruebas:
+`test_el_art_168_solo_si_viene_al_caso.py`, con los renglones reales y el caso
+del juego dorado que tumbó el primer arreglo. Llegó a la rama un momento
+después de que se fusionó el #817, así que va en un PR aparte.
+
 **Costo:** cambia lo que recibe la IA en las glosas cuyo renglón trae el
-código («CUPS FMQ943», «CUPS 129A02H»); la primera vez que se vuelva a
-analizar cada una, se consulta la IA de nuevo.
+código («CUPS FMQ943», «CUPS 129A02H») y en las que dejan de recibir el art.
+168; la primera vez que se vuelva a analizar cada una, se consulta la IA de
+nuevo.
 
 **Pruebas:** 32 nuevas con los tres renglones reales, los formatos de la
 revisión y la cadena completa del motor más la última milla; con el código
-anterior fallan 12. Verificación local: **VERDE** (14.443 pruebas). Va en
-el **PR #817** (borrador).
+anterior fallan 12. Verificación local: **VERDE** (14.443 pruebas).
+**Fusionado el 25-09 en el PR #817.**
 
 **Límite, dicho claro:** esto cambia lo que la IA recibe. Que escriba bien se
 ve en el próximo lote de la 538275, no antes.
@@ -19381,20 +19399,15 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   de transición: una glosa guardada antes con el código viejo que se vuelva a
   analizar desde el formulario (sin concepto) no la encuentra el
   anti-duplicado y queda repetida.
-- **DECISIÓN DEL AUDITOR — el art. 168 en el prompt.** El motor se lo entrega
-  a la IA como norma PRIMARIA de toda glosa AU y con su texto literal, aunque
-  sea una cirugía programada, y la red lo borra después a medias (GL-4637 y
-  GL-4640). El arreglo del 24-09 se retiró (ver la entrada de arriba). Además,
-  el mismo prompt se contradice: las cláusulas anti-rebatimiento (regla de
-  junio que sí reconoce «urgencias» en plural) mandan la defensa de
-  procedimiento electivo, mientras el agente jurídico y la instrucción de la
-  segunda objeción («resuélvala con … Art. 168 Ley 100/1993 — la urgencia
-  está exceptuada») empujan la de urgencias; y uno de los ejemplos del prompt
-  dice «URGENCIA VITAL INMINENTE». Opciones que se le plantearon: no
-  empujarlo cuando la glosa no nombra urgencias en ninguna forma ni reclama
-  FALTA de autorización (como el AU0601 y el AU0602, que discuten la
-  diferencia con lo autorizado); dejarlo y corregir a mano; o arreglar
-  primero la regla de urgencias de la red.
+- ~~Decisión del auditor sobre el art. 168 en el prompt~~: **decidido y
+  aplicado el 24-09 (noche), en un PR aparte del #817**: no se empuja si la
+  glosa no nombra urgencias ni reclama falta de autorización. Queda:
+  (1) en una glosa «sin autorización previa» que no nombra urgencias, las
+  cláusulas anti-rebatimiento mandan la defensa de procedimiento electivo y el
+  agente jurídico sigue poniendo el art. 168 como norma primaria (se dejó así
+  a propósito: es lo decidido el 05-08); (2) uno de los ejemplos del prompt
+  dice «URGENCIA VITAL INMINENTE» y sale también en glosas programadas. Verlos
+  con un caso real.
 - **El corte del AU0601 (GL-4639) en «…EL TÉRMINO DE DIEZ», sin petición:**
   se reproduce exacto si la IA entrega la respuesta sin cerrar el argumento, y
   el motor la pasa como «VALIDADO». Falta el texto crudo de la IA (comando en
@@ -21029,9 +21042,8 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 noche (segunda vuelta):** fusionar el **PR #817** (el
-código que recibe la IA; verificación local en VERDE), contestar la pregunta
-del art. 168;
+**Lo primero, 25-09:** el PR #817 (el código que recibe la IA) ya está
+fusionado; falta fusionar el PR del art. 168 (solo si viene al caso);
 actualizar el PC en sesión normal con
 `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (nunca con
 `git pull`); volver a correr el lote de la 538275 y mandar la pantalla. Y

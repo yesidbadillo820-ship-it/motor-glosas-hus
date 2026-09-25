@@ -11728,6 +11728,9 @@ class GlosaService:
                     tipo_tarifa=_tipo_t_agente,
                     valor_facturado=_fact_agente,
                     valor_reconocido=_rec_agente,
+                    # El mismo texto que recibe el prompt: decide si el art.
+                    # 168 viene al caso (24-09-2026).
+                    texto_glosa=texto_base,
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes
