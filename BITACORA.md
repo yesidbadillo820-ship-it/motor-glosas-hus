@@ -10,6 +10,78 @@
 
 ---
 
+### Tercera corrida de la HUS0000538275 (GL-4642 a GL-4644): mejoró lo arreglado, pero ninguno se radica así (25-09, tarde)
+
+**Lo que se vio.** Yesid volvió a correr el lote después de fusionar el #819 y
+mandó la pantalla. Desde la pantalla no se puede saber qué versión corría el
+PC: se confirma en `/sistema/version`.
+
+**Lo que mejoró (visto en la pantalla):**
+- El AU0601 sale completo y con su petición.
+- El art. 168 ya no aparece en el AU0602.
+- El CL0101 nombra el servicio correcto (internación, CUPS 129A02H).
+
+**Lo que sigue mal (ninguno de los tres se radica así):**
+
+- **GL-4642 (AU0601):**
+  - Dice que «se entregaron diecinueve (19) drenes». El «X 19 FR» del
+    renglón es el calibre del drenaje (19 French), no la cantidad.
+  - Dice que la cirugía se hizo «en marco de urgencia vital». Era
+    programada, y la propia entidad la llama ambulatoria.
+- **GL-4643 (AU0602):**
+  - Atribuye a normas cosas que nadie comprobó: el Decreto 1795/2000
+    art. 5 «reconoce la polidioxanona 3.0»; la Res. 2284 art. 1 «solo se
+    glosan dispositivos no autorizados»; el Acuerdo 002/2001 art. 3.
+  - Dice que «los resultados de laboratorio confirman su compatibilidad con
+    el paciente».
+  - Cierra con una cláusula inventada: «la cláusula anti-rebatimiento
+    establecida en el artículo 12 del contrato, prohibiendo cualquier intento
+    de reabrir la presente decisión».
+- **GL-4644 (CL0101):**
+  - No contesta la glosa: la entidad dice que el procedimiento era
+    ambulatorio y el escrito nunca explica por qué el paciente tuvo que
+    quedarse hospitalizado. No trae ni un folio, ni una fecha, ni un dato
+    clínico.
+  - Su argumento se queda en la autonomía médica (cortando la frase del
+    art. 17 que la limita: «en el marco de … la evidencia científica») y en
+    un «vicio» que nadie comprobó (ver abajo).
+  - Yesid preguntó si esa respuesta era pertinente: no lo es.
+
+**Lo que se encontró en el motor (comprobado):**
+
+1. **El guion especial.** La IA escribió «ANTI‑REBATIMIENTO» con el guion
+   Unicode 2011 (guion que no parte renglón). La limpieza de esa cláusula
+   inventada, que existe desde junio (FOMAG) y agosto (GL-131), solo reconoce
+   el guion normal. Reproducido letra por letra:
+   - con el guion especial, la limpieza no ve la cláusula;
+   - con el guion normal sí la quita, pero deja colgando «ESTA RESPUESTA SE
+     EMITE BAJO».
+
+   El motor no convierte ese guion en ninguna parte del camino del dictamen
+   (solo lo hacen el verificador de citas y Salud Total). Puede haber otras
+   limpiezas a las que se les escape por lo mismo.
+2. **El «vicio de ausencia de concepto técnico especializado» lo dicta el
+   propio motor.** Desde el 11-09 (PR #711), a toda glosa de pertinencia
+   (CL/PE) que no nombre un «par académico», el prompt le dice a la IA que la
+   glosa es inválida sin concepto de un auditor de la misma especialidad, y
+   lo atribuye a la Res. 2284/2023, Anexo Técnico 3. El motor no tiene ese
+   texto: sin comprobar.
+3. **Artículos citados que el motor no tiene.** Ninguno de los artículos que
+   citan los tres escritos está en el corpus del motor: Ley 100 art. 48,
+   Decreto 1795 art. 5, Res. 2284 arts. 1 y 12, Ley 23 art. 17 y Acuerdo
+   002/2001. Del Decreto 1795 solo está el art. 6, de la Res. 2284 el art. 5
+   y de la Ley 100 los arts. 168, 177 y 178. La pantalla dice «0 hallazgos»
+   porque el verificador mira que la norma exista, no lo que se le atribuye
+   (ya estaba en PENDIENTE).
+4. El PC corre con **Groq (gpt-oss-120b)**. Los «19 drenes» y la
+   polidioxanona «reconocida» por un decreto son invención de la IA, no de
+   una limpieza.
+
+**Nada de esto se ha arreglado todavía.** Está en PENDIENTE, a la espera de
+que Yesid diga por dónde se empieza.
+
+---
+
 ### El corte del GL-4639 no lo hizo la IA: fueron dos limpiezas del motor (25-09)
 
 **Lo que se vio.** Yesid sacó del PC lo que la IA escribió de verdad en el lote
@@ -19540,6 +19612,28 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   4799). El PR #818 corta el camino principal; el orden sigue igual.
 - La tabla `ai_calls` del PC está vacía: no se registra lo que gasta cada
   llamada a la IA.
+- **Tercera corrida de la 538275 (25-09, tarde), sin arreglar todavía** (ver
+  la entrada de arriba):
+  - **El guion especial (Unicode 2011).** Convertirlo en guion normal
+    antes de las limpiezas: es un dato, no una red nueva. Además, la
+    limpieza de la cláusula anti-rebatimiento deja colgando «ESTA RESPUESTA
+    SE EMITE BAJO»: corregir su corte.
+  - El rótulo con que el prompt entrega las cláusulas anti-rebatimiento
+    («CLÁUSULAS ANTI-REBATIMIENTO — incorpora 1-2 en el párrafo 3») invita
+    a la IA a presentarlas como una cláusula del contrato. Cambiar el
+    rótulo cambia el prompt de casi todas las glosas: cada una vuelve a
+    consultar la IA la primera vez.
+  - «X 19 FR» leído como 19 unidades. El arreglo sería un dato: darle a la
+    IA la cantidad facturada del dispositivo, que está en los RIPS.
+  - «Urgencia vital» en una cirugía programada (AU0601): falta rastrear de
+    dónde lo saca la IA (hay ejemplos de urgencia vital en el prompt).
+  - **PARA DECIDIR (jurídico):** ¿se sigue diciéndole a la IA, en toda
+    glosa de pertinencia, que sin concepto de un auditor de la misma
+    especialidad la glosa es inválida (Res. 2284/2023, Anexo Técnico 3)?
+    Nadie ha comprobado que la norma lo diga.
+  - Grabar en el juego dorado los tres papeles (GL-4642 a GL-4644), en el
+    PC y con la sesión normal: `python tools/grabar_caso_real.py
+    "ruta\del\PDF consolidado.pdf"`.
 - **PARA DECIDIR — la limpieza de cláusulas quita justo las que sí se
   comprobaron** (lo encontró la revisión corta del 25-09; viene de antes, no
   lo trajo el PR #818). Esa limpieza solo mira si entre los PDF del lote llegó
