@@ -179,7 +179,15 @@ _PAT_HAY_DATOS_DE_LA_SOLICITUD = re.compile(
 # 25-09-2026).
 _NEGACION_JUSTO_ANTES = re.compile(
     r"\b(?:SIN|NO|NI|NINGUNA|NUNCA|CARECE\s+DE|FALTA\s+DE|AUSENCIA\s+DE|"
-    r"INEXISTENCIA\s+DE)\b[^.;]{0,25}$",
+    r"INEXISTENCIA\s+DE)\b[^.;]{0,40}$",
+    re.IGNORECASE,
+)
+
+
+# Lo que se niega es la RESPUESTA, no la solicitud: eso es justo el dato.
+_LA_RESPUESTA_NEGADA = re.compile(
+    r"(?:SIN|NO\s+(?:HUBO|SE\s+DIO|DIO|EMITI[ÓO]))\s+(?:NINGUNA\s+)?RESPUESTA|"
+    r"NO\s+SE\s+PRONUNCI[ÓO]|NO\s+RESPONDI[ÓO]",
     re.IGNORECASE,
 )
 
@@ -187,7 +195,8 @@ _NEGACION_JUSTO_ANTES = re.compile(
 def _hay_datos_de_la_solicitud(texto_glosa: str) -> bool:
     """¿La glosa habla de una solicitud de autorización (y no para negarla)?"""
     for m in _PAT_HAY_DATOS_DE_LA_SOLICITUD.finditer(texto_glosa or ""):
-        if not _NEGACION_JUSTO_ANTES.search(texto_glosa[max(0, m.start() - 40) : m.start()]):
+        ventana = texto_glosa[max(0, m.start() - 60) : m.start()]
+        if not _NEGACION_JUSTO_ANTES.search(ventana) or _LA_RESPUESTA_NEGADA.search(ventana):
             return True
     return False
 

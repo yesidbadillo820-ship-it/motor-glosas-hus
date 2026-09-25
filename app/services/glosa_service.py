@@ -4648,6 +4648,9 @@ _SILENCIO_ADMINISTRATIVO = re.compile(
 )
 # Dónde se parte una oración en tramos: «;», un salto de renglón, una viñeta.
 _SEPARADOR_DE_TRAMO = re.compile(r";|\n|(?<=\s)[-•](?=\s)")
+# Una petición que no nombra el «levantamiento» («SE SOLICITA EL PAGO
+# ÍNTEGRO…») también se protege (2.ª revisión corta).
+_PIDE_ALGO = re.compile(r"\b(?:SE\s+SOLICITA|SOLICITAMOS|SE\s+PIDE|PEDIMOS)\b", re.IGNORECASE)
 # El conector con que suele abrir la petición; se queda con ella.
 _CONECTOR_DE_LA_PETICION = re.compile(
     r"(?:EN\s+ESE\s+ORDEN\s+DE\s+IDEAS|POR\s+LO\s+(?:EXPUESTO|ANTERIOR)|EN\s+CONSECUENCIA|"
@@ -4661,7 +4664,7 @@ def _el_tramo_del_silencio(
 ) -> "tuple[int, int, str] | None":
     """(desde, hasta, reemplazo) del tramo que afirma el silencio, o None."""
     o_ini, o_fin = _limites_de_la_oracion(tapado, m.start(), m.end(), respetar_parrafos=True)
-    p = _LA_PETICION.search(texto, o_ini, o_fin)
+    p = _LA_PETICION.search(texto, o_ini, o_fin) or _PIDE_ALGO.search(texto, o_ini, o_fin)
     if p and m.start() >= p.start():
         if m.start() < p.end():
             return None  # dentro de la petición misma: no se toca
@@ -4670,16 +4673,25 @@ def _el_tramo_del_silencio(
         if o_fin - desde > _LARGO_MAXIMO_FRASE_ABSURDA:
             return None
         return desde, o_fin, "."
+
+    def _separa(sep: "re.Match[str]") -> bool:
+        # Un « - » solo es viñeta si antes, en la oración, hay dos puntos
+        # («RAZONES: - …»); si no, es parte de un código («440 - DIGSA»).
+        return sep.group(0) not in "-•" or ":" in tapado[o_ini : sep.start()]
+
     desde = o_ini
     for sep in _SEPARADOR_DE_TRAMO.finditer(tapado, o_ini, m.start()):
-        desde = sep.start()
+        if _separa(sep):
+            desde = sep.start()
     hasta, antes_de_la_peticion = o_fin, False
     if p:
         hasta, antes_de_la_peticion = p.start(), True
         conector = _CONECTOR_DE_LA_PETICION.search(texto, desde, p.start())
         if conector:
             hasta = conector.start()
-    sep = _SEPARADOR_DE_TRAMO.search(tapado, m.end(), hasta)
+    sep = next(
+        (x for x in _SEPARADOR_DE_TRAMO.finditer(tapado, m.end(), hasta) if _separa(x)), None
+    )
     if sep:
         hasta, antes_de_la_peticion = sep.start(), False
         if desde == o_ini:  # primer tramo de la oración: se va con su separador
@@ -4690,6 +4702,10 @@ def _el_tramo_del_silencio(
         # Lo que queda antes de la petición necesita su punto.
         cola = texto[:desde].rstrip()
         return desde, hasta, (" " if cola.endswith((".", ":", ";")) else ". ")
+    if desde > o_ini and hasta >= o_fin:
+        # El último tramo de la oración se llevaba su punto y pegaba la
+        # siguiente (2.ª revisión): el punto se repone.
+        return desde, hasta, "."
     return desde, hasta, ""
 
 
@@ -4716,11 +4732,22 @@ def _sin_las_afirmaciones_del_silencio(texto: str) -> str:
         desde, hasta, poner = corte
         o_ini, o_fin = _limites_de_la_oracion(tapado, desde, desde, respetar_parrafos=True)
         if desde <= o_ini and hasta >= o_fin and not poner:
-            texto = _quitar_la_oracion(texto, desde, hasta)  # la oración entera
+            antes, despues = texto[:desde].rstrip(" \t"), texto[hasta:].lstrip(" \t")
+            if re.search(r"<br\s*/?>$", antes) and re.match(r"<br\s*/?>", despues):
+                # Una viñeta entera: sin dejar un renglón vacío.
+                texto = antes + re.sub(r"^<br\s*/?>", "", despues)
+            else:
+                texto = _quitar_la_oracion(texto, desde, hasta)  # la oración entera
         else:
             # Siempre un espacio entre los dos lados; `_limpiar_espacios` quita el
             # que sobre antes de «;» o «.».
-            texto = texto[:desde].rstrip(" \t") + (poner or " ") + texto[hasta:].lstrip(" \t")
+            antes, despues = texto[:desde].rstrip(" \t"), texto[hasta:].lstrip(" \t")
+            if poner.strip():
+                # El punto repuesto, y un espacio si sigue texto.
+                junta = poner.strip() + (" " if despues and despues[0] not in "<\n" else "")
+            else:
+                junta = "" if antes.endswith(">") or despues.startswith("<") else " "
+            texto = antes + junta + despues
         quitados += 1
     if quitados:
         logger.warning(f"[SILENCIO-ADMINISTRATIVO] {quitados} afirmación(es) quitada(s).")
@@ -6154,7 +6181,12 @@ _RESTO_DE_LA_ORACION = r"(?:[^.<>\n]|\.(?=[ \t]*\d)|\.(?=[^\W\d_])){0,400}"
 # oración se comía el estilo del recuadro («line-height:1.»).
 _RE_CLAUSULA_TRANSCRITA = re.compile(
     r"[^.\n<>]*?\bCL[ÁA]USULA\b[^.<>]{0,200}?[«\"“][^«»\"“”]{20,}[»\"”]"
-    r"(?:(?<=[.][»\"”])(?![ \t]*[,;:])|" + _RESTO_DE_LA_ORACION + r"(?:\.|$|(?=\n)))",
+    # (2.ª revisión: sigue la oración si lo que viene la continúa —«, …»,
+    # «LO QUE…», «POR LO QUE…», «Y, …»—; y el paréntesis que cierra va con ella.)
+    r"(?:(?<=[.][»\"”])\)?\.?"
+    r"(?![ \t]*(?:[,;:]|LO\s+(?:QUE|CUAL)\b|(?:POR|CON)\s+LO\s+(?:QUE|CUAL)\b|QUE\b|Y\s*,))|"
+    + _RESTO_DE_LA_ORACION
+    + r"(?:\.|$|(?=\n)))",
     re.IGNORECASE,
 )
 
@@ -6217,7 +6249,9 @@ def _clausulas_transcritas_sin_respaldo(
         # busca fuera de las comillas: adentro es texto de la cláusula.
         texto_m = m.group(0)
         abre = min((texto_m.find(c) for c in '«"“' if texto_m.find(c) >= 0), default=0)
-        cierra = max(texto_m.rfind(c) for c in '»"”')
+        # La comilla que CIERRA la cláusula es la primera después de la que
+        # abre; la petición puede traer las suyas («LA GLOSA «AU0601»»).
+        cierra = min((p for c in '»"”' if (p := texto_m.find(c, abre + 1)) >= 0), default=-1)
         if _LA_PETICION.search(texto_m, 0, abre):
             # La petición va ANTES de la cláusula, en la misma oración: se deja
             # entera (sin nota de «quité la cláusula», que no sería cierta).

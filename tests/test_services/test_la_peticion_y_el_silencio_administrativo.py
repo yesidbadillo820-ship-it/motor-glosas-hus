@@ -158,6 +158,74 @@ class TestLoQueCazoLaRevisionEnLaRedDeClausulas:
         assert limpio == "EL SERVICIO SE PRESTÓ. EL PAGO PROCEDE."
 
 
+class TestLaSegundaRevision:
+    """Lo que encontró la segunda ronda de la revisión corta (25-09)."""
+
+    def test_la_peticion_con_su_codigo_entre_comillas_se_queda(self):
+        texto = (
+            "A. ADEMÁS, LA CLÁUSULA QUINTA DISPONE «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE "
+            "JULIO DE 2026», POR LO QUE SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA "
+            "«AU0601» Y EL RECONOCIMIENTO."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == (
+            "A. SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA «AU0601» Y EL "
+            "RECONOCIMIENTO."
+        )
+
+    def test_lo_que_continua_la_oracion_se_va_con_la_clausula(self):
+        texto = (
+            "A. ADEMÁS, LA CLÁUSULA QUINTA DISPONE «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE "
+            "JULIO DE 2026.» LO QUE CONFIRMA LA VIGENCIA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "A. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+
+    def test_el_parentesis_que_cierra_va_con_la_clausula(self):
+        texto = (
+            "A. (VER LA CLÁUSULA QUINTA DEL CONTRATO: «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL 30 DE "
+            "JULIO DE 2026.»). SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "A. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+
+    def test_el_ultimo_tramo_no_se_lleva_el_punto(self):
+        texto = (
+            "EL DRENAJE FUE PRESCRITO POR EL CIRUJANO; ADEMÁS OPERÓ LA AUTORIZACIÓN POR SILENCIO "
+            "ADMINISTRATIVO. LA HOJA DE GASTO REGISTRA UNA UNIDAD."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "EL DRENAJE FUE PRESCRITO POR EL CIRUJANO. LA HOJA DE GASTO REGISTRA UNA UNIDAD."
+        )
+
+    def test_un_guion_de_codigo_no_es_una_vineta(self):
+        texto = (
+            "EL CONTRATO 440 - DIGSA ESTABLECE QUE OPERÓ LA AUTORIZACIÓN POR SILENCIO "
+            "ADMINISTRATIVO. EL DRENAJE FUE PRESCRITO."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == "EL DRENAJE FUE PRESCRITO."
+
+    def test_la_peticion_sin_levantamiento_tambien_se_protege(self):
+        texto = (
+            "EL DRENAJE FUE PRESCRITO. EN ESE ORDEN DE IDEAS, SE SOLICITA EL PAGO ÍNTEGRO DEL "
+            "VALOR OBJETADO, TODA VEZ QUE OPERÓ LA AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO."
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "EL DRENAJE FUE PRESCRITO. EN ESE ORDEN DE IDEAS, SE SOLICITA EL PAGO ÍNTEGRO DEL "
+            "VALOR OBJETADO."
+        )
+
+    def test_una_vineta_entera_no_deja_renglon_vacio(self):
+        texto = (
+            "RAZONES:<br/>- LA HOJA DE GASTO REGISTRA UNA UNIDAD<br/>- OPERÓ LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO<br/>- EL DISPOSITIVO ES PARTE DEL PROCEDIMIENTO"
+        )
+        assert _sin_las_afirmaciones_del_silencio(texto) == (
+            "RAZONES:<br/>- LA HOJA DE GASTO REGISTRA UNA UNIDAD<br/>- EL DISPOSITIVO ES PARTE "
+            "DEL PROCEDIMIENTO"
+        )
+
+
 class TestElSilencioSaleEntero:
     def _argumento(self) -> str:
         return CRUDO_4802.split("<argumento>")[1].split("</argumento>")[0].upper()
@@ -272,6 +340,19 @@ class TestLaClausulaDelSilencioSoloConDatos:
     def test_la_negacion_no_cuenta_como_dato(self, negada):
         cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper() + negada)
         assert not any("SILENCIO" in c for c in cls)
+
+    @pytest.mark.parametrize(
+        "texto,ofrece",
+        [
+            (" NO SE EVIDENCIA EN LOS SOPORTES LA SOLICITUD DE AUTORIZACIÓN.", False),
+            (" LA IPS NO ADJUNTÓ EL SOPORTE DE LA SOLICITUD DE AUTORIZACIÓN.", False),
+            (" SIN RESPUESTA A LA SOLICITUD DE AUTORIZACIÓN RADICADA EL 02-04-2026.", True),
+            (" LA EPS NO SE PRONUNCIÓ SOBRE LA SOLICITUD DE AUTORIZACIÓN.", True),
+        ],
+    )
+    def test_lo_que_se_niega_es_la_solicitud_o_la_respuesta(self, texto, ofrece):
+        cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper() + texto)
+        assert any("SILENCIO" in c for c in cls) is ofrece
 
     def test_urgencias_sigue_igual(self):
         cls = clausulas_para_codigo(
