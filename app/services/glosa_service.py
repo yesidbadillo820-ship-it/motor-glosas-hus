@@ -1203,14 +1203,25 @@ _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
     # IMPUGNACIÓN SIN FUNDAMENTO SERÁ IMPROCEDENTE» — sin número, sin guion y
     # todo junto. Y en el mismo dictamen la ficha decía «SIN CONTRATO
     # PACTADO»: se invocaba una cláusula de un contrato que no existe.
+    #
+    # 25-09-2026 (GL-4643): «ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA
+    # ANTI-REBATIMIENTO ESTABLECIDA EN EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO
+    # CUALQUIER INTENTO DE REABRIR LA PRESENTE DECISIÓN.» Empezar en «LA
+    # CLÁUSULA» dejaba colgando «ESTA RESPUESTA SE EMITE BAJO». Si lo que va
+    # antes, en la misma oración, es corto (hasta 80 letras, sin «;» ni «:»),
+    # se va con ella: la oración entera se apoya en una cláusula que no existe.
+    # Si es más largo, se quita como antes, desde «LA CLÁUSULA». El comienzo de
+    # la oración es un punto, un salto o una etiqueta: nunca el final de la
+    # petición, que no se toca.
     re.compile(
+        r"(?:(?<=[.\n>])[ \t]*[^.\n<>;:]{0,80}?)?"
         r"(?:LA\s+|SEG[ÚU]N\s+LA\s+|CONFORME\s+A\s+LA\s+)?"
         r"CL[ÁA]USULA\s+ANTI[-‐\s]?REBATIMIENTO[^\.\n]{0,180}[\.\s]*",
         re.IGNORECASE,
     ),
     # (Los dos patrones del «silencio administrativo» del 25-08 salieron de aquí
-    # el 25-09-2026: ahora se quita la oración entera, en
-    # `_sin_las_oraciones_del_silencio`.)
+    # el 25-09-2026: ahora se quita el tramo que lo afirma, en
+    # `_sin_las_afirmaciones_del_silencio`.)
     # 25-08-2026 (GL-131): «LA TARIFA SOAT PLENO EXIME DE AUTORIZACIÓN PREVIA».
     # No existe tal regla: la tarifa dice cuánto se paga, no si hacía falta
     # autorizar. Lo que sí exime de autorización previa es la URGENCIA
@@ -3828,6 +3839,20 @@ def _limpiar_bloque_campos_estructurados(texto: str) -> str:
     if not texto or "CAMPOS_ESTRUCTURADOS" not in texto.upper():
         return texto
     return _RE_CAMPOS_ESTRUCTURADOS_BORRAR.sub("", texto).strip()
+
+
+# 25-09-2026 (AU0602 de la HUS0000538275, GL-4643). La IA escribe a veces el
+# guion Unicode 2011 («guion que no parte renglón») o el 2010: «CLÁUSULA
+# ANTI‑REBATIMIENTO», «440‑DIGSA/DMBUG‑2025». Las limpiezas buscan el guion
+# normal, y con el otro no ven nada: la cláusula anti-rebatimiento inventada
+# llegó entera al papel. Se convierte una sola vez, donde entra la respuesta de
+# la IA, y no en cada limpieza. Las rayas (— –) no se tocan: son otro signo.
+_GUIONES_RAROS = str.maketrans({"‐": "-", "‑": "-"})
+
+
+def _con_guiones_normales(texto: str) -> str:
+    """El guion Unicode 2010/2011 que escribe la IA, como guion normal."""
+    return texto.translate(_GUIONES_RAROS) if texto else texto
 
 
 def _cast_bool_tolerante(v) -> bool | None:
@@ -12518,6 +12543,9 @@ class GlosaService:
             #  dictamen radicable. Flag OFF (default) → _campos_llm=None y el
             #  pipeline queda idéntico al actual (degradación elegante).
             # ═══════════════════════════════════════════════════════════
+            # Antes de leer cualquier campo: el guion especial de la IA, como
+            # guion normal (25-09-2026, GL-4643; ver `_con_guiones_normales`).
+            res_ia = _con_guiones_normales(res_ia)
             _campos_llm = None
             _campos_saltar: set[str] = set()
             _campos_finales: dict | None = None
@@ -13149,7 +13177,9 @@ class GlosaService:
                                 # con reasoning_effort 'low'.
                                 llamada_corta=True,
                             )
-                            _arg_refinado = self._xml("argumento", _res_refinado, "")
+                            _arg_refinado = _con_guiones_normales(
+                                self._xml("argumento", _res_refinado, "")
+                            )
                             if _arg_refinado and len(_arg_refinado) > 100:
                                 arg_ia = _arg_refinado
                                 # CRÍTICO: re-aplicar TODOS los sanitizers post-refinamiento.

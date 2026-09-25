@@ -1,0 +1,189 @@
+"""El guion especial de la IA, y la cláusula anti-rebatimiento inventada entera.
+
+25-09-2026, AU0602 de la factura HUS0000538275 (GL-4643, tercera corrida del
+lote). El escrito cerró con una cláusula que no existe en ningún contrato:
+
+    «ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI‑REBATIMIENTO ESTABLECIDA EN
+    EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO CUALQUIER INTENTO DE REABRIR LA
+    PRESENTE DECISIÓN.»
+
+La limpieza de esa cláusula inventada existe desde junio (FOMAG) y agosto
+(GL-131). No la vio porque la IA escribió el guion Unicode 2011 («guion que no
+parte renglón»), y la limpieza solo conoce el guion normal. Reproducido letra
+por letra con el texto de la pantalla:
+
+1. Con el guion especial, la limpieza no hacía nada.
+2. Con el guion normal, quitaba desde «LA CLÁUSULA» y dejaba colgando
+   «ESTA RESPUESTA SE EMITE BAJO».
+
+Arreglo: el guion especial se convierte en guion normal una sola vez, donde
+entra la respuesta de la IA (`_con_guiones_normales`), y la limpieza quita la
+oración entera cuando lo que va antes de la cláusula es corto.
+
+El texto de abajo es el del papel que salió en la pantalla, no el crudo de la
+caché: se usa como si fuera lo que escribió la IA. El nombre del paciente no
+aparece en el argumento.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.services.glosa_service import _con_guiones_normales, _neutralizar_frases_absurdas
+
+G = "‑"  # el guion que escribió la IA
+
+ARGUMENTO_4643 = (
+    "ESE HUS NO ACEPTA LA GLOSA AU0602 POR CONCEPTO DE DISPOSITIVOS MÉDICOS NO AUTORIZADOS "
+    "SOBRE EL CÓDIGO FMQ0429, INTERPUESTA POR DISPENSARIO MEDICO, RESPECTO DEL PROCEDIMIENTO "
+    "DE IMPLANTE DE DISPOSITIVO FACTURADO POR $85.000, DADO QUE LA DOCUMENTACIÓN PRESENTADA "
+    "CORROBORA LA LEGITIMIDAD DEL MATERIAL Y NO EXISTE VÍNCULO CON LOS ELEMENTOS RESTRINGIDOS "
+    "POR EL CONTRATO. LA AFIRMACION DE LA AUDITORIA DE QUE EL DISPOSITIVO UTILIZADO NO ESTÁ "
+    "AUTORIZADO NO SE AJUSTA A LA REALIDAD CLÍNICA, PUES EL MATERIAL CUMPLE CON LOS "
+    "REQUISITOS DE CALIDAD ESTABLECIDOS EN EL CATÁLOGO NACIONAL, LA HISTORIA CLÍNICA MUESTRA "
+    "LA PRESCRIPCIÓN POR EL MÉDICO TRATANTE Y LOS RESULTADOS DE LABORATORIO CONFIRMAN SU "
+    "COMPATIBILIDAD CON EL PACIENTE. “CLÁUSULA QUINTA Y SEXTA: EL ÁMBITO DE EJECUCIÓN Y LA "
+    f"VIGENCIA HASTA EL 30 DE JULIO DE 2026” DEL CONTRATO 440{G}DIGSA/DMBUG{G}2025 RESPALDA "
+    "LA PRESTACIÓN DEL SERVICIO DENTRO DEL PERIODO CONTRACTUAL. ADEMÁS, LA RESOLUCIÓN "
+    "2284/2023 DEL MINISTERIO DE SALUD, ART. 1, DISPONE QUE SÓLO SE GLOSAN DISPOSITIVOS NO "
+    "AUTORIZADOS; EL DECRETO 1795 DE 2000, ART. 5, RECONOCE LA POLICLIOXANONA 3.0 COMO "
+    "MATERIAL AUTORIZADO; Y EL ACUERDO 002 DE 2001, ART. 3, ESTABLECE SU INCLUSIÓN EN EL "
+    f"PLAN DE SERVICIOS MILITAR. ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI{G}REBATIMIENTO "
+    "ESTABLECIDA EN EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO CUALQUIER INTENTO DE REABRIR LA "
+    "PRESENTE DECISIÓN. EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO "
+    "DE LA GLOSA AU0602 Y EL RECONOCIMIENTO INTEGRAL."
+)
+PETICION = "SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA AU0602"
+AU0602 = (
+    "AU0602 - Los dispositivos médicos que vienen relacionados o justificados en los soportes "
+    "de la factura de venta en salud no corresponden a los autorizados, sin la debida "
+    "justificación - CUPS FMQ0429 - POLICLIOXANONA 3.0 CON AGUJA CURVA CORTANTE PS-1 REF "
+    "PDP683G - Valor objetado: $ 85.000 - POLICLIOXANONA INCLUIDA DENTRO DE LOS MATERIALES "
+    "DEL PROCEDIMIENTO LA SUTURA"
+)
+
+
+class TestElGuionEspecial:
+    def test_el_2010_y_el_2011_quedan_como_guion_normal(self):
+        assert _con_guiones_normales(f"ANTI{G}REBATIMIENTO 440‐DIGSA") == (
+            "ANTI-REBATIMIENTO 440-DIGSA"
+        )
+
+    def test_las_rayas_no_se_tocan(self):
+        texto = "CLÁUSULA 7 — ANTI-REBATIMIENTO – FOLIO 3"
+        assert _con_guiones_normales(texto) == texto
+
+    @pytest.mark.parametrize("vacio", ["", None])
+    def test_sin_texto(self, vacio):
+        assert _con_guiones_normales(vacio) == vacio
+
+    def test_asi_la_limpieza_no_veia_la_clausula(self):
+        """El defecto, tal como salió: con el guion especial no se quitaba nada."""
+        oracion = (
+            f"ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI{G}REBATIMIENTO ESTABLECIDA EN EL "
+            "ARTÍCULO 12 DEL CONTRATO."
+        )
+        assert "REBATIMIENTO" in _neutralizar_frases_absurdas("EL SERVICIO SE PRESTÓ. " + oracion)
+
+
+class TestLaClausulaInventadaSaleEntera:
+    def test_el_gl_4643(self):
+        limpio = _neutralizar_frases_absurdas(_con_guiones_normales(ARGUMENTO_4643))
+        assert "REBATIMIENTO" not in limpio
+        assert "ESTA RESPUESTA SE EMITE BAJO" not in limpio
+        assert "REABRIR LA PRESENTE DECISIÓN" not in limpio
+        assert limpio.endswith(
+            "PLAN DE SERVICIOS MILITAR. EN ESE ORDEN DE IDEAS, "
+            + PETICION
+            + " Y EL RECONOCIMIENTO INTEGRAL."
+        )
+
+    @pytest.mark.parametrize(
+        "oracion",
+        [
+            # GL-131 (25-08): sin número, sin guion, al comienzo de la oración.
+            "LA CLÁUSULA ANTIREBATIMIENTO DEL CONTRATO ESTABLECE QUE CUALQUIER IMPUGNACIÓN "
+            "SIN FUNDAMENTO SERÁ IMPROCEDENTE.",
+            # FOMAG (junio): numerada, con raya.
+            "CLÁUSULA 7 — ANTI-REBATIMIENTO: LA ENTIDAD NO PODRÁ REABRIR LA DISCUSIÓN.",
+            # Con un conector y su coma antes: tampoco queda colgando.
+            "ASIMISMO, ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI-REBATIMIENTO DEL CONTRATO.",
+        ],
+    )
+    def test_la_oracion_se_va_entera(self, oracion):
+        texto = f"EL SERVICIO SE PRESTÓ. {oracion} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        assert _neutralizar_frases_absurdas(texto) == (
+            "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+
+    def test_la_peticion_no_se_toca(self):
+        """Si la cláusula va en la cola de la petición, la petición se queda con su
+        objeto: el comienzo de la oración nunca es el final de la petición."""
+        texto = (
+            "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602 CONFORME "
+            "A LA CLÁUSULA ANTI-REBATIMIENTO DEL CONTRATO."
+        )
+        assert _neutralizar_frases_absurdas(texto) == (
+            "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602."
+        )
+
+    def test_lo_largo_antes_de_la_clausula_se_queda(self):
+        """Más de 80 letras antes de la cláusula: se quita desde «LA CLÁUSULA», como
+        antes. El argumento de fondo no se va con ella."""
+        largo = (
+            "LA IPS DEJA CONSTANCIA DE QUE EL MATERIAL FUE PRESCRITO POR EL CIRUJANO TRATANTE "
+            "EN LA NOTA OPERATORIA DEL DÍA"
+        )
+        texto = (
+            f"EL SERVICIO SE PRESTÓ. {largo}, Y LA CLÁUSULA ANTI-REBATIMIENTO LO RESPALDA. "
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        limpio = _neutralizar_frases_absurdas(texto)
+        assert largo in limpio
+        assert "REBATIMIENTO" not in limpio
+        assert "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA." in limpio
+
+
+@pytest.mark.asyncio
+async def test_el_gl_4643_por_el_motor_completo(monkeypatch):
+    """La respuesta de la IA con el guion especial, por el motor completo y la
+    última milla: la cláusula inventada no llega al papel y la petición sí."""
+    import app.services.dictamen_directo as dd
+    import app.services.validador_dictamen as vd
+    from app.models.schemas import GlosaInput
+    from app.services.glosa_service import GlosaService, _quitar_causal_propia_del_cuerpo
+
+    for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(vd, "detectar_defectos_criticos", lambda *a, **k: [])
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+
+    crudo = (
+        "<paciente>N/A</paciente>\n"
+        "<servicio>POLICLIOXANONA 3.0 CON AGUJA CURVA CORTANTE PS-1 REF PDP683G</servicio>\n"
+        f"<contrato>440{G}DIGSA/DMBUG{G}2025</contrato>\n"
+        "<tarifa>SOAT PLENO</tarifa>\n"
+        "<normas_clave>Resolución 2284/2023; Decreto 1795/2000</normas_clave>\n"
+        f"<argumento>\n{ARGUMENTO_4643}\n</argumento>"
+    )
+
+    async def fake(self, system, user, eps="", codigo="", **k):
+        return (crudo, "groq/openai/gpt-oss-120b")
+
+    monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
+    data = GlosaInput(
+        eps="DISPENSARIO MEDICO",
+        etapa="RESPUESTA A GLOSA",
+        tabla_excel=AU0602,
+        valor_aceptado="0",
+        numero_factura="HUS0000538275",
+    )
+    r = await GlosaService(groq_api_key=None).analizar(data, contexto_pdf="", contratos_db={})
+    final = _quitar_causal_propia_del_cuerpo(r.dictamen, "AU0602")
+    assert G not in final
+    i = final.index("white-space:pre-wrap;")
+    argumento = final[final.index(">", i) + 1 : final.index("</div>", i)]
+    assert PETICION in argumento
+    assert "REBATIMIENTO" not in argumento
+    assert "ESTA RESPUESTA SE EMITE BAJO" not in argumento
+    assert "REABRIR LA PRESENTE DECISIÓN" not in argumento
