@@ -2793,6 +2793,41 @@ FAMILIAS_DE_OBJECION: tuple[tuple[str, str, "re.Pattern[str]", tuple[str, ...]],
     ),
 )
 
+
+def el_art_168_viene_al_caso(texto_glosa: Optional[str]) -> bool:
+    """¿Se le entrega a la IA el art. 168 de la Ley 100 (atención de urgencias)?
+
+    24-09-2026, decisión de Yesid tras el AU0602 de la HUS0000538275 (GL-4637 y
+    GL-4640). Toda glosa AU recibía el artículo como norma PRIMARIA y con su
+    texto literal, aunque fuera una cirugía programada que discutía la
+    diferencia entre lo facturado y lo autorizado; la IA lo citaba y la red del
+    art. 168 lo borraba a medias, dejando el texto de urgencias atribuido a
+    «las reglas generales del sistema».
+
+    Se entrega si la glosa nombra urgencias en cualquier forma, plural incluido
+    (la misma regla de las cláusulas anti-rebatimiento), si trae una de las
+    señales con que la red del art. 168 reconoce una urgencia (triaje, shock,
+    hemorragia, paro cardiorrespiratorio…: lo que la red deja pasar al papel se
+    sigue ofreciendo; lo cazó la revisión corta), o si reclama la FALTA de
+    autorización (la misma familia de objeción de este prompt). Si no, no se
+    empuja: no se prohíbe —el módulo AU sigue diciendo cuándo aplica—, solo se
+    deja de ofrecer. La red del art. 168 no cambia.
+    """
+    from app.services.clausulas_anti_rebatimiento import _PAT_AU_URGENCIAS
+    from app.services.glosa_service import _RE_URGENCIA_LEGITIMA
+
+    t = (texto_glosa or "").upper()
+    return bool(
+        _PAT_AU_URGENCIAS.search(t)
+        or _RE_URGENCIA_LEGITIMA.search(t)
+        or _FAMILIA_FALTA_DE_AUTORIZACION.search(t)
+    )
+
+
+_FAMILIA_FALTA_DE_AUTORIZACION = next(
+    patron for nombre, _, patron, _ in FAMILIAS_DE_OBJECION if nombre == "autorización"
+)
+
 # Con qué palabras encadena una entidad la segunda objeción. Sin alguna de
 # ellas no se afirma que haya dos: una glosa puede nombrar la tarifa de paso.
 RE_HAY_SEGUNDA_OBJECION = re.compile(
@@ -3102,8 +3137,11 @@ def build_user_prompt(
             f"  • (i) En relacion con {etiquetas_full[0]}: [defensa especifica con norma propia]\n"
             f"  • (ii) En relacion con {etiquetas_full[1] if len(etiquetas_full) > 1 else '—'}: [defensa especifica con norma propia]\n"
             "Cada concepto tiene normas distintas: TARIFAS=PACTA SUNT SERVANDA + contrato; "
-            "SOPORTES=Res. 1995/1999 + Decreto 4747/2007 Art. 21; AUTORIZACION=Art. 168 Ley 100; "
-            "COBERTURA=Ley 1751/2015. NO mezcles las defensas en un solo parrafo generico.\n"
+            "SOPORTES=Res. 1995/1999 + Decreto 4747/2007 Art. 21; "
+            # 24-09-2026: el art. 168 solo si viene al caso (urgencias o falta
+            # de autorización); ver el_art_168_viene_al_caso.
+            + ("AUTORIZACION=Art. 168 Ley 100; " if el_art_168_viene_al_caso(texto_glosa) else "")
+            + "COBERTURA=Ley 1751/2015. NO mezcles las defensas en un solo parrafo generico.\n"
             "En la TABLA CODIGOS DE LA RESPUESTA debe aparecer una FILA por cada concepto, "
             "no una sola fila combinada.\n"
         )
@@ -3516,6 +3554,10 @@ def build_user_prompt(
                 (k, v) for k, v in n.get("articulos", {}).items() if str(k).strip() not in _fuera
             ]
             for art_num, art in _arts[:2]:
+                # 24-09-2026: el art. 168 (urgencias) solo si viene al caso; no
+                # se pone otro artículo en su lugar (ver el_art_168_viene_al_caso).
+                if str(art_num).strip() == "168" and not el_art_168_viene_al_caso(texto_glosa):
+                    continue
                 txt = art.get("texto", "")[:300]
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:

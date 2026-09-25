@@ -10,7 +10,64 @@
 
 ---
 
-### El motor le daba a la IA el código equivocado, y el art. 168 queda para decidir (24-09, noche)
+### El corte del GL-4639 no lo hizo la IA: fueron dos limpiezas del motor (25-09)
+
+**Lo que se vio.** Yesid sacó del PC lo que la IA escribió de verdad en el lote
+de la HUS0000538275 (el motor guarda cada respuesta en su caché; el comando
+quedó en el chat del 24-09). Con eso se pudo comprobar en vez de adivinar.
+
+**Lo que era (comprobado con el texto crudo, letra por letra):**
+
+- **La IA entregó el AU0601 completo, con su petición.** La sospecha de la
+  noche anterior —que la IA lo había mandado cortado— era falsa; por eso se
+  había escrito «muy probable, sin confirmar».
+- **La petición se la llevó la limpieza de cláusulas transcritas.** Borra la
+  oración que copia una cláusula del contrato, y medía esa oración hasta el
+  primer punto después de las comillas. La IA cerró la cláusula con el punto
+  adentro («…SANTANDER.»), así que el primer punto de afuera era el de la
+  petición, en el párrafo siguiente.
+- **«DRENAJE DE SILICONA SEGUNDO» y «EL TÉRMINO DE DIEZ» los dejó la limpieza
+  del silencio administrativo**: quitaba una ventana fija de letras (90 antes,
+  140 después) sin mirar dónde empezaba ni dónde terminaba la oración.
+- **De fondo:** el motor le ofrecía a la IA una cláusula que dice «…CONFIGURA
+  AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO POSITIVO…» en toda glosa AU que no
+  fuera de urgencias, y después la borraba.
+- **AU0602:** la IA sí escribió la cita del art. 168 entre comillas; la
+  limpieza de citas falsas se las quitó (la cita recortaba el artículo con
+  «…») y por eso la red del art. 168 ya no la vio como cita. El PR #818 corta
+  ese camino de raíz: la IA deja de recibir el artículo en esos casos.
+- **CL0101:** la IA escribió «CUPS 425458», como se había deducido.
+
+**Arreglado ese mismo día** (decisión de Yesid: «solo con datos + recorte
+limpio»):
+
+1. La limpieza de cláusulas: la oración termina donde termina el párrafo, y la
+   petición nunca se va con la cláusula. De paso, ya no pega todos los
+   párrafos del escrito cada vez que quita una cláusula.
+2. La limpieza del silencio administrativo quita la oración entera, nunca un
+   pedazo; si esa oración es la de la petición, la deja.
+3. La cláusula del silencio administrativo solo se le ofrece a la IA si la
+   glosa habla de la solicitud de autorización.
+
+Con el texto crudo del GL-4639, el escrito sale entero y con su petición. Queda
+un «SEGUNDO» sin su «PRIMERO» (el primero era la oración del silencio):
+renumerar a mano. Pruebas: 14 nuevas con el texto crudo real; cambian 3 pruebas
+de junio que pedían ofrecer siempre el silencio. Verificación local:
+RESULTADO_GATE. Revisión corta: RESULTADO_REVISION.
+
+**Para decidir (es jurídico):** el 25-08 el motor dejó escrito que la
+autorización por silencio administrativo no existe para autorizaciones en el
+SGSSS (se revisó la Res. 2284/2023 y no la menciona), y por eso la borra
+siempre; pero la cláusula de junio la atribuye justo a esa resolución. Cuando
+la glosa sí trae datos de la solicitud, hoy se ofrece y la limpieza la borra
+igual. Hay que decidir si esa defensa existe y con qué norma.
+
+**Señalado de paso:** la tabla de llamadas a la IA del PC (`ai_calls`) salió
+vacía: el motor no está registrando lo que gasta cada llamada.
+
+---
+
+### El motor le daba a la IA el código equivocado, y el art. 168 solo si viene al caso (24-09, noche)
 
 **Lo que se vio.** Con el #815 ya en el PC, Yesid volvió a correr el lote de
 la **HUS0000538275** (GL-4639 a GL-4641).
@@ -46,7 +103,8 @@ la **HUS0000538275** (GL-4639 a GL-4641).
    en el aviso de glosa multi-concepto («AUTORIZACION=Art. 168»). Después la
    red cambiaba la cita por «las reglas generales» y el texto se quedaba
    (reproducido letra por letra).
-4. **El corte en «DIEZ»: muy probable, sin confirmar.** Si la IA entrega la
+4. **El corte en «DIEZ»: muy probable, sin confirmar** *(25-09: era falso; ver
+   la entrada de arriba)*. Si la IA entrega la
    respuesta a medias (sin cerrar el argumento), el motor saca exactamente lo
    de la pantalla —hasta las mismas tres normas en el FUNDAMENTO— y lo marca
    «VALIDADO». Falta el texto crudo para confirmarlo, y «DRENAJE DE SILICONA
@@ -84,14 +142,35 @@ la **HUS0000538275** (GL-4639 a GL-4641).
   qué defensa se le empuja a la IA: **se le preguntó al auditor** (ver
   PENDIENTE).
 
+**Decisión de Yesid sobre el art. 168 (esa misma noche): «no empujarlo si no
+aplica».** El motor deja de entregarle el art. 168 a la IA —como norma
+primaria, con su texto literal y en el aviso de glosa multi-concepto— solo
+cuando la glosa no nombra urgencias en ninguna forma (con plural: «ingresó por
+urgencias», «sala de urgencias»; y también las señales con que la red ya
+reconocía una urgencia: triaje, shock, hemorragia, paro cardiorrespiratorio)
+ni reclama la FALTA de autorización. Lo de las señales lo cazó la segunda
+revisión corta: sin eso, «paciente en shock séptico» dejaba de recibirlo. Es el
+caso del AU0601 y el AU0602, que discuten la diferencia entre lo facturado y lo
+autorizado. En «ingresó por urgencias» y en «sin autorización previa» todo
+sigue igual. No se le prohíbe nada a la IA (el módulo AU sigue diciendo cuándo
+aplica), la red del art. 168 no cambia y la decisión del 05-08 (OT-007) queda
+intacta. Las dos reglas que lo deciden ya existían: la de urgencias de las
+cláusulas anti-rebatimiento y la de «falta de autorización» del prompt. De paso
+las glosas de tarifa tampoco reciben ya el texto del artículo: su agente
+jurídico ya decía «evitar jurisprudencia de urgencias». Pruebas:
+`test_el_art_168_solo_si_viene_al_caso.py`, con los renglones reales y el caso
+del juego dorado que tumbó el primer arreglo. Llegó a la rama un momento
+después de que se fusionó el #817, así que va en un PR aparte.
+
 **Costo:** cambia lo que recibe la IA en las glosas cuyo renglón trae el
-código («CUPS FMQ943», «CUPS 129A02H»); la primera vez que se vuelva a
-analizar cada una, se consulta la IA de nuevo.
+código («CUPS FMQ943», «CUPS 129A02H») y en las que dejan de recibir el art.
+168; la primera vez que se vuelva a analizar cada una, se consulta la IA de
+nuevo.
 
 **Pruebas:** 32 nuevas con los tres renglones reales, los formatos de la
 revisión y la cadena completa del motor más la última milla; con el código
-anterior fallan 12. Verificación local: **VERDE** (14.443 pruebas). Va en
-el **PR #817** (borrador).
+anterior fallan 12. Verificación local: **VERDE** (14.443 pruebas).
+**Fusionado el 25-09 en el PR #817.**
 
 **Límite, dicho claro:** esto cambia lo que la IA recibe. Que escriba bien se
 ve en el próximo lote de la 538275, no antes.
@@ -19381,26 +19460,41 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   de transición: una glosa guardada antes con el código viejo que se vuelva a
   analizar desde el formulario (sin concepto) no la encuentra el
   anti-duplicado y queda repetida.
-- **DECISIÓN DEL AUDITOR — el art. 168 en el prompt.** El motor se lo entrega
-  a la IA como norma PRIMARIA de toda glosa AU y con su texto literal, aunque
-  sea una cirugía programada, y la red lo borra después a medias (GL-4637 y
-  GL-4640). El arreglo del 24-09 se retiró (ver la entrada de arriba). Además,
-  el mismo prompt se contradice: las cláusulas anti-rebatimiento (regla de
-  junio que sí reconoce «urgencias» en plural) mandan la defensa de
-  procedimiento electivo, mientras el agente jurídico y la instrucción de la
-  segunda objeción («resuélvala con … Art. 168 Ley 100/1993 — la urgencia
-  está exceptuada») empujan la de urgencias; y uno de los ejemplos del prompt
-  dice «URGENCIA VITAL INMINENTE». Opciones que se le plantearon: no
-  empujarlo cuando la glosa no nombra urgencias en ninguna forma ni reclama
-  FALTA de autorización (como el AU0601 y el AU0602, que discuten la
-  diferencia con lo autorizado); dejarlo y corregir a mano; o arreglar
-  primero la regla de urgencias de la red.
-- **El corte del AU0601 (GL-4639) en «…EL TÉRMINO DE DIEZ», sin petición:**
-  se reproduce exacto si la IA entrega la respuesta sin cerrar el argumento, y
-  el motor la pasa como «VALIDADO». Falta el texto crudo de la IA (comando en
-  el chat del 24-09, lee la caché `ai_cache` del PC) para confirmarlo. Si se
-  confirma, el arreglo es validar la estructura —un escrito sin cerrar no se
-  entrega—, no una red. «DRENAJE DE SILICONA SEGUNDO» sigue sin explicar.
+- ~~Decisión del auditor sobre el art. 168 en el prompt~~: **decidido y
+  aplicado el 24-09 (noche), en un PR aparte del #817**: no se empuja si la
+  glosa no nombra urgencias ni reclama falta de autorización. Queda:
+  (1) en una glosa «sin autorización previa» que no nombra urgencias, las
+  cláusulas anti-rebatimiento mandan la defensa de procedimiento electivo y el
+  agente jurídico sigue poniendo el art. 168 como norma primaria (se dejó así
+  a propósito: es lo decidido el 05-08); (2) uno de los ejemplos del prompt
+  dice «URGENCIA VITAL INMINENTE» y sale también en glosas programadas. Verlos
+  con un caso real.
+- **Prueba frágil del #817, arreglada el 25-09:** la prueba del motor completo
+  de `test_la_ia_recibe_el_codigo_del_concepto.py` se quedaba con el ÚLTIMO
+  prompt que recibía la IA simulada. Si en el entorno de la batería hay una
+  clave de Anthropic, el motor hace después la llamada de auto-crítica, y la
+  prueba leía esa: fallaba o pasaba según el orden en que corrieran las
+  pruebas (así salió un ROJO el 25-09). Ahora se queda con el prompt principal.
+  Qué prueba deja esa clave puesta: sin averiguar.
+- La parte de «falta de autorización» del art. 168 usa la regla que el prompt
+  ya tenía para esa objeción, y no reconoce «NO SE AUTORIZÓ», «AUTORIZACIÓN
+  NEGADA», «SIN AUTORIZAR», «NO CUENTA CON AUTORIZACIÓN», «FALTA AUTORIZACIÓN»
+  (sin «de») ni «SIN ORDEN». En esas la IA deja de recibir el art. 168, pero el
+  papel no cambia: la red ya quitaba la cita. Si se quiere que cuenten, se
+  amplía esa regla (la usa también el aviso de segunda objeción).
+- ~~El corte del AU0601 (GL-4639) en «…EL TÉRMINO DE DIEZ», sin petición~~:
+  **aclarado y arreglado el 25-09** con el texto crudo: no fue la IA, fueron
+  la limpieza de cláusulas y la del silencio administrativo.
+- **JURÍDICO — ¿existe la autorización por silencio administrativo?** El 25-08
+  el motor anotó que no (la Res. 2284/2023 no la menciona) y la borra siempre;
+  la cláusula anti-rebatimiento de junio la atribuye a esa resolución y el
+  módulo AU del prompt la sugiere «solo con datos de la solicitud». Con datos,
+  hoy se ofrece y se borra igual.
+- Dos redes en el orden equivocado: la de citas falsas le quita las comillas a
+  una cita del art. 168 antes de que la red del art. 168 la vea (AU0602, id
+  4799). El PR #818 corta el camino principal; el orden sigue igual.
+- La tabla `ai_calls` del PC está vacía: no se registra lo que gasta cada
+  llamada a la IA.
 - La regla de urgencias de la red del art. 168 (junio) no cuenta «URGENCIAS»
   en plural (`\bURGENCIA\b` no casa con «INGRESÓ POR URGENCIAS» ni con «SALA
   DE URGENCIAS») y toma «PLANTEA» por «TEA» (autismo). Hoy eso hace que la red
@@ -21029,16 +21123,15 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 24-09 noche (segunda vuelta):** fusionar el **PR #817** (el
-código que recibe la IA; verificación local en VERDE), contestar la pregunta
-del art. 168;
-actualizar el PC en sesión normal con
-`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (nunca con
-`git pull`); volver a correr el lote de la 538275 y mandar la pantalla. Y
-pasar la salida del comando del texto crudo de la IA (chat del 24-09): con
-eso se cierra el corte del AU0601 en «DIEZ». El GL-4639 no se radica; el
-GL-4640 y el GL-4641 se corrigen a mano antes de radicar (ver la entrada de
-arriba).
+**Lo primero, 25-09:** el PR #817 (el código que recibe la IA) ya está
+fusionado. Falta fusionar el **PR #818**: el art. 168 solo si viene al caso, la
+petición que ya no se va con una cláusula y el silencio administrativo
+(solo con datos, recorte por oraciones enteras). Después, actualizar el PC en
+sesión normal con `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
+(nunca con `git pull`), volver a correr el lote de la 538275 y mandar la
+pantalla. El GL-4639 no se radica; el GL-4640 y el GL-4641 se corrigen a mano
+antes de radicar (ver las entradas de arriba). Queda la pregunta jurídica del
+silencio administrativo (PENDIENTE).
 
 **ADRES, 24-09 noche:** subir las 9 facturas que quedaron por fuera
 (`OBJECIONES_ADRES_18092026.xlsx`) y traer el archivo de errores de DGH si

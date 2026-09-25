@@ -54,7 +54,21 @@ class TestFix1SeccionAUMultiCodigo:
         assert cls, "AU debe seguir recibiendo cláusulas anti-rebatimiento"
         for c in cls:
             assert "URGENCIA" not in c.upper(), f"cláusula de urgencias en electivo: {c}"
+        # 25-09-2026, decisión de Yesid (AU0601 de la HUS0000538275): el silencio
+        # administrativo solo se ofrece si la glosa trae datos de la solicitud
+        # de autorización; esta no los trae.
+        assert not any("SILENCIO ADMINISTRATIVO" in c for c in cls)
+
+    def test_clausula_au_con_datos_de_la_solicitud_ofrece_el_silencio(self):
+        from app.services.clausulas_anti_rebatimiento import clausulas_para_codigo
+
+        texto = (
+            EVIDENCIA_AU_PROGRAMADO
+            + " LA SOLICITUD DE AUTORIZACIÓN SE RADICÓ EL 02-04-2026 Y NO HUBO RESPUESTA."
+        )
+        cls = clausulas_para_codigo("AU0301", 2, texto_glosa=texto)
         assert any("SILENCIO ADMINISTRATIVO POSITIVO" in c for c in cls)
+        assert not any("URGENCIA" in c.upper() for c in cls)
 
     def test_clausula_au_urgencias_reales_si_inyecta(self):
         """Caso A del SYSTEM_AU: urgencias consta → la cláusula clásica vive."""
@@ -98,7 +112,9 @@ class TestFix1SeccionAUMultiCodigo:
         assert "PROCEDIMIENTO PROGRAMADO" in user_prompt
         # La cláusula contaminante de urgencias NO viaja en el prompt
         assert _CLAUSULA_URGENCIAS_AU not in user_prompt
-        assert "SILENCIO ADMINISTRATIVO POSITIVO" in user_prompt
+        # Ni la del silencio administrativo: la glosa no trae datos de la
+        # solicitud (25-09-2026, decisión de Yesid).
+        assert "CONFIGURA AUTORIZACIÓN POR SILENCIO" not in user_prompt
 
     def test_system_au_secundario_conserva_bifurcacion(self):
         """get_system_prompt (lo que usa multi_codigo) trae la bifurcación
@@ -159,7 +175,7 @@ class TestFix1SeccionAUMultiCodigo:
         assert "PROCEDIMIENTO PROGRAMADO" in capturado["user"]
         # La cláusula contaminante de urgencias ya no viaja
         assert _CLAUSULA_URGENCIAS_AU not in capturado["user"]
-        assert "SILENCIO ADMINISTRATIVO POSITIVO" in capturado["user"]
+        assert "CONFIGURA AUTORIZACIÓN POR SILENCIO" not in capturado["user"]
 
 
 # ════════════════════════════════════════════════════════════════════

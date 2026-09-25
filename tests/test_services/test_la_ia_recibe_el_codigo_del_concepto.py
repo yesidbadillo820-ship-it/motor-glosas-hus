@@ -216,7 +216,10 @@ def _preparar(monkeypatch, argumento: str, capturado: dict):
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
 
     async def fake(self, system, user, eps="", codigo="", **k):
-        capturado["user"] = user
+        # Solo el prompt principal: si hay clave de Anthropic en el entorno, el
+        # motor hace después la llamada de auto-crítica, que no trae la ficha.
+        if "BLOQUE 1: DATOS DEL CASO" in user:
+            capturado["user"] = user
         return (f"<paciente>N/A</paciente><argumento>{argumento}</argumento>", "stub")
 
     monkeypatch.setattr(GlosaService, "_llamar_ia", fake)

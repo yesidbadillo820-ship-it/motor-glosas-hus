@@ -1,0 +1,208 @@
+"""La petición no se va con una cláusula, y el silencio administrativo sale entero.
+
+25-09-2026, AU0601 de la factura HUS0000538275 (GL-4639). El escrito salió
+terminando en «…LA LEY 1438/2011, ARTÍCULO 57, ESTABLECE EL TÉRMINO DE DIEZ», sin
+petición, y con «MUESTRA QUE EL DRENAJE DE SILICONA SEGUNDO, …». Se sospechó que
+la IA había entregado la respuesta cortada. El texto crudo que guardó el motor
+(caché del PC, id 4802, abajo) dijo otra cosa: la IA la entregó completa, con
+su petición. Lo rompieron dos redes del motor, y se reprodujo letra por letra:
+
+1. LA DE LAS CLÁUSULAS TRANSCRITAS se llevó la petición. Borra la oración que
+   transcribe una cláusula, y medía esa oración hasta el primer punto DESPUÉS
+   de las comillas. La IA cerró la cláusula con el punto ADENTRO («…SANTANDER.»),
+   así que el primer punto de afuera era el de la petición, en el párrafo
+   siguiente.
+2. LA DEL SILENCIO ADMINISTRATIVO recortaba una ventana fija (90 letras antes,
+   140 después) y partía oraciones. Ahora quita la oración entera.
+
+Y la causa de fondo de la segunda: el motor le OFRECÍA a la IA la cláusula del
+silencio administrativo en toda glosa AU que no fuera de urgencias, y después
+la borraba. Decisión de Yesid: se ofrece solo si la glosa habla de la solicitud
+de autorización.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.services.clausulas_anti_rebatimiento import clausulas_para_codigo
+from app.services.glosa_service import (
+    _clausulas_transcritas_sin_respaldo,
+    _sin_las_oraciones_del_silencio,
+)
+
+# Lo que escribió la IA en el GL-4639, tal como quedó en la caché del motor.
+CRUDO_4802 = """<paciente>N/A</paciente>
+<servicio>Mamoplastia de reducción bilateral</servicio>
+<contrato>Contrato Interadministrativo – cláusula quinta citada</contrato>
+<tarifa>SOAT Pleno</tarifa>
+<normas_clave>Ley 1438/2011 art. 57; Resolución 2284/2023 art. 12; Decreto 1795/2000 art. 4</normas_clave>
+<argumento>
+ESE HUS no acepta la glosa aplicada por concepto de autorización (AU0601) sobre el código AU0601, interpuesta por Dispensario Medico, respecto del procedimiento facturado conforme al CUPS 2230 y objetado por un valor de $804.000, con factura HUS0000538275 y tarifa SOAT Pleno.
+
+LA AFIRMACION DE LA AUDITORIA DE QUE EL NÚMERO DE DISPOSITIVOS MÉDICOS FACTURADOS DIFERE DE LO AUTORIZADO NO SE AJUSTA A LA REALIDAD. PRIMERO, la documentación adjunta (archivo FEV_900006037_HUS538275.PDF) muestra que el drenaje de silicona X 19 FR forma parte de la autorización previa y, en ausencia de respuesta, se activó la autorización por silencio administrativo positivo. SEGUNDO, el drenaje, aunque no rutinario, fue prescrito por el equipo quirúrgico para prevenir complicaciones postoperatorias, cumpliendo con los criterios clínicos establecidos. TERCERO, la normativa vigente reconoce la validez de la autorización por silencio administrativo cuando la entidad pagadora no responde dentro de los plazos legales.
+
+En apoyo a lo anterior, la Ley 1438/2011, artículo 57, establece el término de diez días hábiles para responder a una glosa; la Resolución 2284/2023, artículo 12, regula la autorización por silencio administrativo positivo; y el Decreto 1795/2000, artículo 4, dispone la cobertura de procedimientos quirúrgicos bajo el contrato interadministrativo. Además, se cita textualmente la cláusula quinta del contrato: «CLÁUSULA QUINTA. - PLAZO Y LUGAR DE EJECUCIÓN: EL PLAZO DE EJECUCIÓN DEL CONTRATO SERÁ CONTADO A PARTIR DE LA FIRMA DEL ACTA DE INICIO HASTA 30 DE JULIO DE 2026 Y/O HASTA AGOTAR PRESUPUESTO, LO PRIMERO QUE OCURRA. LA EJECUCIÓN DEL CONTRATO SE LLEVARÁ A CABO EN EL DOMICILIO LEGAL DEL CONTRATISTA, ES DECIR EN LAS INSTALACIONES DE LA EMPRESA SOCIAL DEL ESTADO HOSPITAL UNIVERSITARIO DE SANTANDER.»
+
+EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA AU0601 Y EL RECONOCIMIENTO INTEGRAL DEL VALOR OBJETADO. SE INVITA A LA ENTIDAD A PARTICIPAR EN UNA MESA DE CONCILIACIÓN, DE ACUERDO CON EL ARTÍCULO 57 DE LA LEY 1438/2011, DISPONIBLE EN UN PLAZO DE DIEZ DÍAS HÁBILES. CUALQUIER INTENTO DE REBATIR ESTA DECISIÓN SERÁ CONSIDERADO IMPROCEDENTE Y NO SERÁ ADMITIDO. COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.
+</argumento>"""
+
+AU0601 = (
+    "AU0601 - El número de dispositivos médicos que vienen relacionados en la factura de "
+    "venta en salud presenta diferencia con lo autorizado, sin la debida justificación - "
+    "CUPS FMQ943 - DRENAJE DE SILICONA X 19 FR SIN CONECTOR-REF: 2230 - Valor objetado: $ "
+    "804.000 - DRENAJE DE SILICONA NO SIEMPRE ES OBLIGATORIO NI RUTINARIO EN CIRUGÍAS "
+    "PRIMARIAS SIMPLES"
+)
+# Así llega la cola del escrito a la red de las cláusulas en el PC, donde la
+# cláusula se verifica contra el contrato real y conserva sus comillas.
+COLA = (
+    "…BAJO EL CONTRATO INTERADMINISTRATIVO. ADEMÁS, SE CITA TEXTUALMENTE LA CLÁUSULA QUINTA "
+    "DEL CONTRATO: «CLÁUSULA QUINTA. - PLAZO Y LUGAR DE EJECUCIÓN: EL PLAZO DE EJECUCIÓN DEL "
+    "CONTRATO SERÁ CONTADO A PARTIR DE LA FIRMA DEL ACTA DE INICIO HASTA 30 DE JULIO DE 2026. "
+    "LA EJECUCIÓN SE LLEVARÁ A CABO EN EL HOSPITAL.»\n\nEN ESE ORDEN DE IDEAS, SE SOLICITA "
+    "RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA AU0601 Y EL RECONOCIMIENTO INTEGRAL DEL "
+    "VALOR OBJETADO."
+)
+SIN_CONTRATO = "═══ DOCUMENTO: FEV_900006037_HUS538275.pdf ═══\nFACTURA"
+PETICION = "SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA AU0601"
+
+
+class TestLaPeticionNoSeVaConLaClausula:
+    def test_el_caso_real(self):
+        limpio, borrados = _clausulas_transcritas_sin_respaldo(COLA, SIN_CONTRATO)
+        assert borrados, "la cláusula transcrita sin contrato se sigue quitando"
+        assert "CLÁUSULA QUINTA" not in limpio
+        assert "EN ESE ORDEN DE IDEAS, " + PETICION in limpio
+
+    def test_el_parrafo_se_conserva(self):
+        limpio, _ = _clausulas_transcritas_sin_respaldo(COLA, SIN_CONTRATO)
+        assert limpio.endswith(
+            "INTERADMINISTRATIVO.\n\nEN ESE ORDEN DE IDEAS, "
+            + PETICION
+            + " Y EL RECONOCIMIENTO INTEGRAL DEL VALOR OBJETADO."
+        ), repr(limpio)
+
+    def test_la_peticion_en_la_misma_oracion_se_queda(self):
+        texto = (
+            "EL SERVICIO SE PRESTÓ. CONFORME A LA CLÁUSULA QUINTA «EL PLAZO DE EJECUCIÓN DEL "
+            "CONTRATO SERÁ HASTA EL 30 DE JULIO», SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        limpio, borrados = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert borrados
+        assert limpio == "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+
+    def test_sin_peticion_se_va_la_oracion_como_siempre(self):
+        texto = (
+            "EL SERVICIO SE PRESTÓ. LA CLÁUSULA SEXTA DISPONE QUE «LA FACTURACIÓN SE HARÁ "
+            "CONFORME A LAS LEYES VIGENTES». EL PAGO PROCEDE."
+        )
+        limpio, _ = _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)
+        assert limpio == "EL SERVICIO SE PRESTÓ. EL PAGO PROCEDE."
+
+    def test_la_cita_de_una_norma_no_se_toca(self):
+        texto = (
+            "SEGÚN LA LEY 1438 DE 2011 Y LA CLÁUSULA QUINTA, «EL PLAZO DE EJECUCIÓN SERÁ HASTA EL "
+            "30 DE JULIO DE 2026». SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert _clausulas_transcritas_sin_respaldo(texto, SIN_CONTRATO)[0] == texto
+
+
+class TestElSilencioSaleEntero:
+    def _argumento(self) -> str:
+        return CRUDO_4802.split("<argumento>")[1].split("</argumento>")[0].upper()
+
+    def test_no_quedan_pedazos(self):
+        salida = _sin_las_oraciones_del_silencio(self._argumento())
+        assert "SILENCIO" not in salida
+        assert "DRENAJE DE SILICONA SEGUNDO" not in salida
+        assert "EL TÉRMINO DE DIEZ ADEMÁS" not in salida
+        assert "SEGUNDO, EL DRENAJE, AUNQUE NO RUTINARIO" in salida
+
+    def test_la_peticion_sigue(self):
+        assert PETICION in _sin_las_oraciones_del_silencio(self._argumento())
+
+    def test_una_abreviatura_no_corta_la_oracion(self):
+        texto = (
+            "EL SERVICIO SE PRESTÓ. EN VIRTUD DEL ART. 12 DE LA RES. 2284, QUE REGULA LA "
+            "AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO, PROCEDE EL PAGO. SE SOLICITA EL "
+            "LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert _sin_las_oraciones_del_silencio(texto) == (
+            "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+
+    def test_el_parrafo_cierra_la_oracion(self):
+        texto = (
+            "SE CONFIGURÓ LA AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO\n\n"
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        assert _sin_las_oraciones_del_silencio(texto) == "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+
+    def test_si_va_en_la_oracion_de_la_peticion_se_queda(self):
+        texto = (
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA POR HABER OPERADO LA AUTORIZACIÓN POR "
+            "SILENCIO ADMINISTRATIVO."
+        )
+        assert _sin_las_oraciones_del_silencio(texto) == texto
+
+
+class TestLaClausulaDelSilencioSoloConDatos:
+    def test_el_au0601_ya_no_la_recibe(self):
+        cls = clausulas_para_codigo("AU0601", 2, texto_glosa=AU0601.upper())
+        assert cls, "el supuesto B sigue recibiendo su otra cláusula"
+        assert not any("SILENCIO" in c for c in cls)
+
+    def test_con_la_solicitud_radicada_si(self):
+        texto = AU0601.upper() + " LA SOLICITUD DE AUTORIZACIÓN SE RADICÓ Y NO HUBO RESPUESTA."
+        assert any(
+            "SILENCIO ADMINISTRATIVO POSITIVO" in c
+            for c in clausulas_para_codigo("AU0601", 2, texto_glosa=texto)
+        )
+
+    def test_urgencias_sigue_igual(self):
+        cls = clausulas_para_codigo(
+            "AU0301", 2, texto_glosa="AU0301 ATENCION DE URGENCIAS TRIAGE I SIN AUTORIZACION"
+        )
+        assert any("URGENCIAS" in c for c in cls)
+
+
+# ── El motor completo con el texto crudo real ────────────────────────────────
+
+
+@pytest.mark.asyncio
+async def test_el_gl_4639_sale_con_su_peticion(monkeypatch):
+    """El texto crudo del GL-4639 por el motor completo y la última milla. En el
+    PC la cláusula se verifica contra el contrato real y conserva sus comillas:
+    se simula dejando pasar las citas tal cual."""
+    import app.services.dictamen_directo as dd
+    import app.services.glosa_service as gs
+    import app.services.validador_dictamen as vd
+    from app.models.schemas import GlosaInput
+    from app.services.glosa_service import GlosaService, _quitar_causal_propia_del_cuerpo
+
+    for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(vd, "detectar_defectos_criticos", lambda *a, **k: [])
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    monkeypatch.setattr(gs, "_descomillar_citas_falsas", lambda texto, *a, **k: texto)
+
+    async def fake(self, system, user, eps="", codigo="", **k):
+        return (CRUDO_4802, "groq/openai/gpt-oss-120b")
+
+    monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
+    data = GlosaInput(
+        eps="DISPENSARIO MEDICO",
+        etapa="RESPUESTA A GLOSA",
+        tabla_excel=AU0601,
+        valor_aceptado="0",
+        numero_factura="HUS0000538275",
+    )
+    r = await GlosaService(groq_api_key=None).analizar(data, contexto_pdf="", contratos_db={})
+    final = _quitar_causal_propia_del_cuerpo(r.dictamen, "AU0601")
+    i = final.index("white-space:pre-wrap;")
+    argumento = final[final.index(">", i) + 1 : final.index("</div>", i)]
+    assert PETICION in argumento
+    assert "DRENAJE DE SILICONA SEGUNDO" not in argumento
+    assert "EL TÉRMINO DE DIEZ" not in argumento
+    assert "CONFORME AL Y OBJETADO" not in argumento

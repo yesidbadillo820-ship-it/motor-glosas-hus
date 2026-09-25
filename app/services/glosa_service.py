@@ -1208,22 +1208,9 @@ _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
         r"CL[ÁA]USULA\s+ANTI[-‐\s]?REBATIMIENTO[^\.\n]{0,180}[\.\s]*",
         re.IGNORECASE,
     ),
-    # 25-08-2026 (GL-131): «LA RESOLUCIÓN 2284 DE 2023, ARTÍCULO 4, QUE OTORGA
-    # AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO». Verificado contra el PDF
-    # oficial de MinSalud: el artículo 4 es «Manual Único de Devoluciones,
-    # Glosas y Respuestas» y la resolución NO menciona el silencio
-    # administrativo ni una sola vez. La figura no existe para autorizaciones
-    # en el SGSSS — la regla 8.undecies del prompt ya lo prohibía, pero era
-    # solo una instrucción.
-    re.compile(
-        r"[^\.\n]{0,90}(?:AUTORIZACI[ÓO]N|APROBACI[ÓO]N)\s+POR\s+SILENCIO"
-        r"(?:\s+ADMINISTRATIVO|\s+POSITIVO)?[^\.\n]{0,140}[\.\s]*",
-        re.IGNORECASE,
-    ),
-    re.compile(
-        r"[^\.\n]{0,90}OTORGA\s+(?:LA\s+)?AUTORIZACI[ÓO]N\s+POR\s+SILENCIO[^\.\n]{0,140}[\.\s]*",
-        re.IGNORECASE,
-    ),
+    # (Los dos patrones del «silencio administrativo» del 25-08 salieron de aquí
+    # el 25-09-2026: ahora se quita la oración entera, en
+    # `_sin_las_oraciones_del_silencio`.)
     # 25-08-2026 (GL-131): «LA TARIFA SOAT PLENO EXIME DE AUTORIZACIÓN PREVIA».
     # No existe tal regla: la tarifa dice cuánto se paga, no si hacía falta
     # autorizar. Lo que sí exime de autorización previa es la URGENCIA
@@ -4634,11 +4621,51 @@ def _pasar_los_patrones_de_fragmento(texto: str) -> tuple[str, int]:
     return texto, n_total
 
 
+# ── La autorización por silencio administrativo, por oraciones enteras ──
+# 25-08-2026 (GL-131): «LA RESOLUCIÓN 2284 DE 2023, ARTÍCULO 4, QUE OTORGA
+# AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO». Verificado contra el PDF oficial de
+# MinSalud: el artículo 4 es «Manual Único de Devoluciones, Glosas y Respuestas»
+# y la resolución NO menciona el silencio administrativo ni una sola vez. La
+# figura no existe para autorizaciones en el SGSSS — la regla 8.undecies del
+# prompt ya lo prohibía, pero era solo una instrucción.
+#
+# 25-09-2026 (AU0601 de la HUS0000538275, GL-4639; texto crudo id 4802). Esos
+# dos patrones recortaban una ventana fija —90 letras antes, 140 después— y
+# partían la oración: salió «MUESTRA QUE EL DRENAJE DE SILICONA SEGUNDO, …» y
+# «LA LEY 1438/2011, ARTÍCULO 57, ESTABLECE EL TÉRMINO DE DIEZ». Ahora se va la
+# oración entera que lo afirma, hasta su punto o su fin de párrafo; y si esa
+# oración es la de la petición, se queda (vale más la petición).
+_SILENCIO_ADMINISTRATIVO = re.compile(
+    r"(?:AUTORIZACI[ÓO]N|APROBACI[ÓO]N)\s+POR\s+SILENCIO", re.IGNORECASE
+)
+
+
+def _sin_las_oraciones_del_silencio(texto: str) -> str:
+    """Quita entera cada oración que afirma una autorización por silencio."""
+    if not texto or not _SILENCIO_ADMINISTRATIVO.search(texto):
+        return texto
+    tapado = _tapar_los_puntos_de_las_citas(texto)
+    oraciones: set[tuple[int, int]] = set()
+    for m in _SILENCIO_ADMINISTRATIVO.finditer(texto):
+        ini, fin = _limites_de_la_oracion(tapado, m.start(), m.end(), respetar_parrafos=True)
+        if _LA_PETICION.search(texto[ini:fin]):
+            logger.warning(
+                "[SILENCIO-ADMINISTRATIVO] la afirmación va en la oración de la "
+                "petición: la oración se deja entera. Revísela a mano."
+            )
+            continue
+        oraciones.add((ini, fin))
+    for ini, fin in sorted(oraciones, reverse=True):
+        texto = _quitar_la_oracion(texto, ini, fin)
+    return _limpiar_espacios(texto)
+
+
 def _neutralizar_frases_absurdas(texto: str) -> str:
     """Elimina muletillas arrogantes sin valor legal del dictamen."""
     if not texto:
         return texto
     resultado = _quitar_la_frase_de_la_respuesta_definitiva(texto)
+    resultado = _sin_las_oraciones_del_silencio(resultado)
     # Los patrones corren en todo lo que NO es la petición. Lo que sigue a una
     # petición, hasta el fin de su oración, va aparte: si el patrón se lleva el
     # punto que la cerraba, se le devuelve.
@@ -6036,11 +6063,19 @@ def _contratos_citados_en_glosa(texto_glosa: str) -> list[str]:
 # abreviatura («ART. 87», «RES. 2284») ni el que va pegado a otra letra
 # («S.A.S.»). Si no aparece ese punto —o si antes se cruza una etiqueta HTML—
 # no se borra nada: dejar el párrafo intacto es preferible a partirlo.
-_RESTO_DE_LA_ORACION = r"(?:[^.<>]|\.(?=\s*\d)|\.(?=[^\W\d_])){0,400}"
+#
+# 25-09-2026 (AU0601 de la HUS0000538275, GL-4639; texto crudo de la IA, id
+# 4802). La oración se medía hasta el primer punto DESPUÉS de las comillas, y la
+# IA cerró la cláusula con el punto ADENTRO («…SANTANDER.»): el primer punto de
+# afuera era el de la petición, en el párrafo siguiente, y la petición se fue
+# con la cláusula. El escrito quedó terminando en «…EL TÉRMINO DE DIEZ», sin
+# pedirle nada a la entidad. Ahora un salto de renglón también cierra la
+# oración, en los dos sentidos.
+_RESTO_DE_LA_ORACION = r"(?:[^.<>\n]|\.(?=[ \t]*\d)|\.(?=[^\W\d_])){0,400}"
 _RE_CLAUSULA_TRANSCRITA = re.compile(
-    r"[^.]*?\bCL[ÁA]USULA\b[^.]{0,200}?[«\"“][^«»\"“”]{20,}[»\"”]"
+    r"[^.\n]*?\bCL[ÁA]USULA\b[^.\n]{0,200}?[«\"“][^«»\"“”]{20,}[»\"”]"
     + _RESTO_DE_LA_ORACION
-    + r"(?:\.|$)",
+    + r"(?:\.|$|(?=\n))",
     re.IGNORECASE,
 )
 
@@ -6100,6 +6135,11 @@ def _clausulas_transcritas_sin_respaldo(
         if _RE_ES_CITA_DE_NORMA.search(frag[:_hasta_las_comillas]):
             return m.group(0)
         borrados.append(frag[:160])
+        # La petición nunca se va con la cláusula (25-09-2026, GL-4639): si el
+        # pedazo la trae, se borra solo lo que va antes de ella.
+        peticion = _LA_PETICION.search(m.group(0))
+        if peticion:
+            return " " + m.group(0)[peticion.start() :]
         return ""
 
     limpio = _RE_CLAUSULA_TRANSCRITA.sub(_borrar, dictamen)
@@ -6110,8 +6150,10 @@ def _clausulas_transcritas_sin_respaldo(
     # anterior, esa oración mutilada se va entera. Vale más un párrafo de menos
     # que un renglón sin sentido en el papel que radica el hospital.
     limpio = _quitar_frase_mutilada(limpio)
-    limpio = re.sub(r"\s{2,}", " ", limpio)
-    limpio = re.sub(r"\s+([.,;:])", r"\1", limpio)
+    # Sin tocar los saltos de renglón: `\s` pegaba todos los párrafos del
+    # escrito cada vez que se quitaba una cláusula (25-09-2026).
+    limpio = re.sub(r"[ \t]{2,}", " ", limpio)
+    limpio = re.sub(r"[ \t]+([.,;:])", r"\1", limpio)
     return limpio, borrados
 
 
@@ -7698,18 +7740,24 @@ def _es_una_proposicion_citable(contenido: str, texto_glosa: str = "") -> bool:
 _MARCA_DE_ORACION_MUERTA = "\x00CITA-SIN-RESPALDO\x00"
 
 
-def _limites_de_la_oracion(texto: str, desde: int, hasta: int) -> tuple[int, int]:
+def _limites_de_la_oracion(
+    texto: str, desde: int, hasta: int, respetar_parrafos: bool = False
+) -> tuple[int, int]:
     """Dónde empieza y dónde termina la oración que contiene texto[desde:hasta].
 
     Mismo cuidado que la red de las cláusulas del 17-09: no cuentan como punto
     final el de los miles ($1.980.000), el de una abreviatura («ART. 87») ni el
     que va pegado a otra letra; y no se cruza una etiqueta HTML.
     """
+    # Con `respetar_parrafos`, un salto de renglón también cierra la oración
+    # (25-09-2026): el argumento se imprime con sus párrafos.
+    corte_atras = r"\.(?!\s*\d)(?![^\W\d_])|>" + (r"|\n" if respetar_parrafos else "")
+    corte_adelante = r"\.(?!\s*\d)(?![^\W\d_])|(?=<)" + (r"|(?=\n)" if respetar_parrafos else "")
     ini = 0
-    for m in re.finditer(r"\.(?!\s*\d)(?![^\W\d_])|>", texto[:desde]):
+    for m in re.finditer(corte_atras, texto[:desde]):
         ini = m.end()
     fin = len(texto)
-    m = re.search(r"\.(?!\s*\d)(?![^\W\d_])|(?=<)", texto[hasta:])
+    m = re.search(corte_adelante, texto[hasta:])
     if m:
         fin = hasta + m.end()
     return ini, fin
@@ -11728,6 +11776,9 @@ class GlosaService:
                     tipo_tarifa=_tipo_t_agente,
                     valor_facturado=_fact_agente,
                     valor_reconocido=_rec_agente,
+                    # El mismo texto que recibe el prompt: decide si el art.
+                    # 168 viene al caso (24-09-2026).
+                    texto_glosa=texto_base,
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes

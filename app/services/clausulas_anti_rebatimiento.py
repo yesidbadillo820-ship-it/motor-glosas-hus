@@ -158,6 +158,22 @@ _CLAUSULAS_AU_ELECTIVO: list[dict] = [
 ]
 
 
+# 25-09-2026, decisión de Yesid tras el AU0601 de la HUS0000538275 (GL-4639).
+# La cláusula del silencio administrativo positivo se le ofrecía a la IA en
+# toda glosa AU que no fuera de urgencias. La IA la escribía («…SE ACTIVÓ LA
+# AUTORIZACIÓN POR SILENCIO ADMINISTRATIVO POSITIVO») sin un solo dato de la
+# solicitud, y la red del motor que borra esa afirmación la partía a pedazos.
+# El módulo AU del prompt ya lo decía: el silencio administrativo va «SOLO si
+# el caso trae datos de la solicitud». Ahora la cláusula solo se ofrece si la
+# glosa habla de la solicitud de autorización; la otra cláusula del supuesto B
+# (el trámite es del pagador) se sigue ofreciendo siempre.
+_PAT_HAY_DATOS_DE_LA_SOLICITUD = re.compile(
+    r"SOLICITUD(?:ES)?\s+DE\s+(?:LA\s+)?AUTORIZACI|AUTORIZACI[ÓO]N\s+SOLICITADA|"
+    r"SE\s+SOLICIT[ÓO]\s+(?:LA\s+)?AUTORIZACI|SILENCIO\s+ADMINISTRATIVO",
+    re.IGNORECASE,
+)
+
+
 def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
     """Bifurcación del SYSTEM_AU aplicada a las cláusulas anti-rebatimiento.
 
@@ -170,7 +186,9 @@ def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
     es_urgencias = bool(_PAT_AU_URGENCIAS.search(t)) and not _PAT_AU_ELECTIVO.search(t)
     if es_urgencias:
         return CLAUSULAS_POR_TIPO.get("AU", [])
-    return _CLAUSULAS_AU_ELECTIVO
+    if _PAT_HAY_DATOS_DE_LA_SOLICITUD.search(t):
+        return _CLAUSULAS_AU_ELECTIVO
+    return [c for c in _CLAUSULAS_AU_ELECTIVO if "SILENCIO" not in c["preanulacion"]]
 
 
 def clausulas_para_codigo(codigo: str, max_clausulas: int = 2, texto_glosa: str = "") -> list[str]:
