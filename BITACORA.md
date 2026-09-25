@@ -21,24 +21,30 @@ GL-4646 como una duda del hospital frente a la entidad.
 - Ahora, si el formulario no trae fecha, el motor toma la fecha de ingreso
   del RIPS que obra en el expediente de la factura. Lo lee con el mismo lector
   que usan la pre-auditoría y los egresos del ADRES.
-- Con esa fecha escoge el contrato y la tarifa.
-- En «Revisado» avisa de qué archivo salió la fecha y cuál fue.
+- Con esa fecha escoge el contrato y la tarifa **en todos los caminos**: texto
+  fijo, dictamen directo, IA, red de vigencia, texto del Dispensario y
+  párrafo MAOS. Se calcula una sola vez por análisis.
+- En «Revisado» avisa de qué archivo salió la fecha, cuál fue y de qué
+  atención es: ingreso a hospitalización, ingreso por urgencias o primera
+  atención.
 - La fecha del formulario sigue mandando cuando viene. Sin ninguna de las
   dos, todo sigue como antes.
 - **La ficha del expediente también lo dice** («✏ Abrir en Analizar»): «fecha
-  de ingreso tomada del RIPS del expediente, no del formulario». Se vio al
-  revisar quién más lee esa fecha. La ficha habría dicho «fecha tomada del día
-  del análisis», que ya no era cierto. Las constancias guardadas antes siguen
-  diciendo lo mismo de siempre.
+  de ingreso tomada del RIPS del expediente, no del formulario». Antes habría
+  dicho «fecha tomada del día del análisis», que ya no era cierto. Las
+  constancias guardadas antes siguen diciendo lo mismo de siempre. La
+  constancia usa la misma fecha del dictamen, que el motor le pasa: no vuelve
+  a leer el share.
 - **El RIPS se lee con tope.** Vive en el share de soportes
-  (`\\Prime\radicacion_2026`), y era el primer archivo del share que el
-  análisis abría: sin límite de tiempo y hasta cinco veces por glosa. Si el
-  share se colgaba, el motor entero se habría quedado congelado, que es la
-  lección del índice del 11-09. Ahora:
-  - se espera a lo sumo 3 segundos; si no responde, queda sin fecha, como
-    antes;
-  - lo leído se recuerda 2 minutos por factura, así que un análisis va al
-    share una sola vez.
+  (`\\Prime\radicacion_2026`), y es el primer archivo del share que abre el
+  análisis. Si el share se colgaba, el motor entero se habría quedado
+  congelado, que es la lección del índice del 11-09. Ahora:
+  - se lee en un hilo aparte y se espera a lo sumo 3 segundos; si no
+    responde, queda sin fecha, como antes;
+  - si el share no respondió, no se le pregunta por ninguna factura durante 2
+    minutos;
+  - lo leído se recuerda 2 minutos por factura;
+  - un RIPS que dice ser de otra factura no da fecha.
 
 Sin comprobar todavía: que el RIPS de la HUS0000538275 traiga esa fecha. Se
 verá en la próxima corrida, en «Revisado».
@@ -51,9 +57,14 @@ nuevas:
 - **El verificador de citas no veía la mitad de los casos.** Solo reconocía
   «el artículo 2 DEL Decreto 1795 de 2000». En el otro orden, «el Decreto 1795
   de 2000, artículo 12», no revisaba la cita y la pantalla decía «0
-  hallazgos». Ahora lee los dos órdenes: todo artículo que el motor no tiene
-  sale marcado para el auditor («no verificable»), sin borrar nada. Con los
+  hallazgos». Ahora lee los dos órdenes, y todo artículo que el motor no
+  tiene sale marcado para el auditor («no verificable»), sin borrar nada.
+  Eso incluye las normas de las que no hay ningún artículo cargado, como el
+  Acuerdo 002/2001 del Dispensario, que antes no se marcaban nunca. Con los
   textos de las cuatro corridas marca todos los que eran.
+  - Consecuencia: con más avisos verdaderos, el recordatorio «LÉALO COMO EL
+    AUDITOR DE LA ENTIDAD» saldrá menos. Así se diseñó el 26-08: solo sale
+    cuando la revisión de citas no encontró nada.
 - **El prompt del Dispensario empujaba al revés.** Presentaba el Decreto
   1795/2000 y el Acuerdo 002/2001 como «pilares argumentales», sin el texto
   de ningún artículo. Ahora dice, al lado de la norma, que se citan por su
@@ -61,30 +72,67 @@ nuevas:
   - Costo: cambia el prompt de las glosas del Dispensario, así que cada una
     que se vuelva a analizar consulta la IA de nuevo la primera vez.
 
-Pruebas: 31 nuevas.
-- `test_la_fecha_del_servicio_sale_del_rips.py` (13).
-- `test_articulos_sin_texto.py` (13).
+**La revisión antes del PR encontró que el arreglo de la fecha estaba a
+medias.** Fueron 8 defectos, todos comprobados corriendo el motor y todos
+arreglados:
+- **El recuadro del GL-4646 seguía igual.** El recuadro del dictamen, que es
+  lo que llega a DGH, seguía diciendo «CONTRATO CON VIGENCIA TERMINADA …
+  VERIFICAR LA FECHA DEL SERVICIO» y «TARIFA NO DETERMINADA». Al mismo tiempo,
+  «Revisado» decía que la fecha había salido del RIPS.
+- **El dictamen directo de COMPENSAR** escribía esa misma advertencia dentro
+  del argumento.
+- **La causa de los dos:** tres puntos del motor seguían con la fecha del
+  formulario y, sin ella, con la de hoy.
+- **El texto del Dispensario** afirmaba el contrato «vigente a la fecha de
+  prestación» para una atención de agosto, fuera del plazo.
+- **La nota de «Revisado»** solo salía cuando escribía la IA.
+- **El tope de 3 segundos** seguía congelando el motor una vez por cada
+  factura (la revisión midió 9 segundos con tres).
+- **El verificador de citas** tenía tres fallas:
+  - le colgaba artículos a la norma equivocada: «Decreto 780 de 2016,
+    artículo 2.5.3.4.1.1» salía como «artículo 2»;
+  - no marcaba las normas sin ningún artículo cargado;
+  - contaba dos veces la misma cita escrita en mayúsculas y en minúsculas.
+- **Por qué pesaba el aviso falso:** además de salir en pantalla, apaga el
+  recordatorio «LÉALO COMO EL AUDITOR DE LA ENTIDAD», que solo sale cuando
+  no hay hallazgos.
+- **El aviso de cifras que el motor no calculó** decía «el motor no tiene la
+  fecha del servicio» aunque ya la tuviera.
+
+Visto de paso, sin tocar: el texto fijo de tarifas de NUEVA EPS dice «EXISTE
+EL EL CONTRATO».
+
+Pruebas: 45 nuevas, y 2 que ya existían se ajustaron.
+- `test_la_fecha_del_servicio_sale_del_rips.py` (19): con las situaciones que
+  encontró la revisión, el share colgado y el RIPS de otra factura.
+- `test_articulos_sin_texto.py` (20).
 - `test_la_ficha_dice_de_donde_salio_la_fecha.py` (4): corre la pantalla de
   verdad con Node.
-- Una más de la constancia, en `test_expediente_verificacion.py`.
+- Dos de la constancia, en `test_expediente_verificacion.py`.
 
-Con el código de antes fallan 20:
-- las 13 de la fecha ni siquiera corren, porque usan piezas que no existían;
-- 5 de los artículos, 1 de la pantalla y 1 de la constancia.
+Con el código de antes de todo esto fallan 32:
+- las 19 de la fecha ni siquiera corren, porque usan piezas que no existían;
+- 8 de los artículos, 1 de la pantalla, 3 de la constancia y la que mira la
+  ventana del motor.
 
-Las 11 que pasan con el código de antes cuidan que lo de siempre no cambie.
+Con el código de antes de la revisión fallan 9 de las 19 de la fecha, entre
+ellas las de los cuatro defectos de la fecha. Las 15 nuevas que pasan con el
+código de antes cuidan que lo de siempre no cambie.
 
-Verificación local, con todo junto: **VERDE**, 14.612 pruebas pasan y 36
-omitidas.
+Verificación local: corría al escribir esto.
 
 **Queda anotado:**
 - El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
   Acuerdo 002/2001», y el del FOMAG «OBLIGACIÓN: Citar Decreto 3752/2003 + Ley
   91/1989». Es el mismo empuje, sin texto de ningún artículo. Se ajustan
   cuando haya un caso real de esas entidades.
-- La fecha de radicación del formulario no es la del servicio. Cuando vienen
-  las dos, hoy manda la del formulario. Si debe mandar la del RIPS, que es la
-  exacta, lo decide el auditor, porque cambia qué contrato rige.
+- **Para decidir (Yesid).** Las dos preguntas cambian qué contrato rige:
+  - La fecha del formulario no es la del servicio. Cuando vienen las dos, hoy
+    manda la del formulario, aunque sea solo la fecha en que llegó la glosa,
+    meses después de la atención. ¿Debe mandar la del RIPS, que es la exacta?
+  - Si el paciente entró por urgencias y después se hospitalizó, se toma la
+    fecha de la hospitalización, porque así lee el RIPS el lector de siempre.
+    ¿Debe ser la de urgencias? «Revisado» dice cuál se tomó.
 
 ---
 
