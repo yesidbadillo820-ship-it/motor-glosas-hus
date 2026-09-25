@@ -1,4 +1,4 @@
-"""El guion especial de la IA, y la cláusula anti-rebatimiento inventada entera.
+"""El guion especial de la IA, y la cláusula anti-rebatimiento inventada.
 
 25-09-2026, AU0602 de la factura HUS0000538275 (GL-4643, tercera corrida del
 lote). El escrito cerró con una cláusula que no existe en ningún contrato:
@@ -14,23 +14,28 @@ por letra con el texto de la pantalla:
 
 1. Con el guion especial, la limpieza no hacía nada.
 2. Con el guion normal, quitaba desde «LA CLÁUSULA» y dejaba colgando
-   «ESTA RESPUESTA SE EMITE BAJO».
+   «ESTA RESPUESTA SE EMITE BAJO»; a mitad de oración, además, se comía el
+   punto y pegaba dos oraciones.
 
 Arreglo:
 
 - El guion especial se convierte en guion normal donde entra el texto de la
   IA (`_con_guiones_normales`): el escrito principal, el texto refinado de la
   auto-crítica y las secciones de las glosas de varios códigos.
-- «Anti-rebatimiento» es jerga del propio motor (así llama las instrucciones
-  que le da a la IA). La oración que la usa se va ENTERA con la limpieza de la
-  frase «respuesta definitiva», que es la misma familia de frase y ya sabe
-  dónde termina una oración (miles, «ART. 12», siglas) y no se lleva la
-  petición.
+- La limpieza de la cláusula va en dos formas, con las palabras que se le
+  pegan antes («ESTA RESPUESTA SE EMITE BAJO», «CONFORME A», «EN VIRTUD
+  DE»…) escritas al pie de la letra: al comienzo de la oración se va hasta
+  su punto; a mitad de oración se va desde la coma o la «Y» que la une, y el
+  punto se queda.
 
-La primera versión de este arreglo (un prefijo en la expresión) la tumbó la
-revisión corta del mismo día: tomaba el punto de «$85.000» como fin de
-oración («EL VALOR OBJETADO DE $85.») y se llevaba la petición cuando no
-empezaba con «SE SOLICITA». Esos casos quedan abajo.
+La revisión corta tumbó dos intentos del mismo día de quitar la oración
+entera: un comienzo de oración cualquiera tomaba el punto de «$85.000» como
+fin de oración («EL VALOR OBJETADO DE $85.»), y sumar la cláusula a la frase
+«respuesta definitiva» se llevaba la petición y volvía a dejar pasar la frase
+definitiva. Esos casos quedan abajo.
+
+La causa de fondo no se arregla aquí: el propio motor le pide a la IA
+«cláusulas anti-rebatimiento» (el prompt, la calibración y la auto-crítica).
 
 El texto del GL-4643 es el del papel que salió en la pantalla, no el crudo de
 la caché: se usa como si fuera lo que escribió la IA. El nombre del paciente
@@ -109,7 +114,7 @@ class TestElGuionEspecial:
         assert "440-DIGSA/DMBUG-2025" in seccion
 
 
-class TestLaClausulaInventadaSaleEntera:
+class TestAlComienzoDeLaOracion:
     def test_el_gl_4643(self):
         limpio = _limpio(ARGUMENTO_4643)
         assert "REBATIMIENTO" not in limpio
@@ -120,17 +125,14 @@ class TestLaClausulaInventadaSaleEntera:
     @pytest.mark.parametrize(
         "oracion",
         [
-            # GL-131 (25-08): sin número, sin guion, al comienzo de la oración.
+            # GL-131 (25-08): sin número y sin guion.
             "LA CLÁUSULA ANTIREBATIMIENTO DEL CONTRATO ESTABLECE QUE CUALQUIER IMPUGNACIÓN "
             "SIN FUNDAMENTO SERÁ IMPROCEDENTE.",
             # FOMAG (junio): numerada, con raya.
             "CLÁUSULA 7 — ANTI-REBATIMIENTO: LA ENTIDAD NO PODRÁ REABRIR LA DISCUSIÓN.",
-            # Dos papeles reales de FAMISANAR del juego dorado.
-            "ADEMÁS, EL CONTRATO DE AFILIACIÓN ESTABLECE QUE QUEDA PROHIBIDA CUALQUIER GLOSA "
-            f"QUE CONTRAVENGA LA NORMATIVA VIGENTE Y LA CLÁUSULA ANTI{G}REBATIMIENTO.",
-            f"ESTA DISPOSICIÓN ES PREVENTIVA Y ANTI{G}REBATIMIENTO.",
-            # Con un conector y su coma antes; y la grafía de la RAE.
+            # Con un conector y su coma antes.
             "ASIMISMO, ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI-REBATIMIENTO DEL CONTRATO.",
+            # La grafía de la RAE.
             "LA CLÁUSULA ANTIRREBATIMIENTO DEL CONTRATO LO IMPIDE.",
         ],
     )
@@ -141,65 +143,99 @@ class TestLaClausulaInventadaSaleEntera:
     def test_dos_oraciones_seguidas(self):
         texto = (
             f"EL MATERIAL SE USÓ. ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI{G}REBATIMIENTO. "
-            f"ADEMÁS, SE AMPARA EN LA CLÁUSULA ANTI{G}REBATIMIENTO DEL CONTRATO. {CIERRE}"
+            f"LA CLÁUSULA ANTI{G}REBATIMIENTO DEL CONTRATO LO IMPIDE. {CIERRE}"
         )
         assert _limpio(texto) == f"EL MATERIAL SE USÓ. {CIERRE}"
 
+
+class TestAMitadDeOracion:
     @pytest.mark.parametrize(
-        "oracion,resto_falso",
+        "antes,oracion",
         [
-            # Lo que la primera versión dejaba en el papel (revisión corta):
+            # Papel real de FAMISANAR del juego dorado: se pegaban dos oraciones.
             (
-                "EL VALOR OBJETADO DE $85.000 QUEDA CUBIERTO POR LA CLÁUSULA ANTI-REBATIMIENTO.",
-                "$85.",
+                "ADEMÁS, EL CONTRATO DE AFILIACIÓN ESTABLECE QUE QUEDA PROHIBIDA CUALQUIER "
+                "GLOSA QUE CONTRAVENGA LA NORMATIVA VIGENTE",
+                f"ADEMÁS, EL CONTRATO DE AFILIACIÓN ESTABLECE QUE QUEDA PROHIBIDA CUALQUIER "
+                f"GLOSA QUE CONTRAVENGA LA NORMATIVA VIGENTE Y LA CLÁUSULA ANTI{G}REBATIMIENTO.",
             ),
-            ("LA POLICLIOXANONA 3.0 ESTÁ AMPARADA POR LA CLÁUSULA ANTI-REBATIMIENTO.", "3."),
-            ("EL CONTRATO NO. 440 INCLUYE LA CLÁUSULA ANTI-REBATIMIENTO.", "CONTRATO NO."),
+            # Lo de fondo se queda (revisión corta).
+            (
+                "EL PACIENTE INGRESÓ POR URGENCIAS CON TRAUMA ABIERTO",
+                "EL PACIENTE INGRESÓ POR URGENCIAS CON TRAUMA ABIERTO, Y LA CLÁUSULA "
+                "ANTI-REBATIMIENTO LO AMPARA.",
+            ),
+            (
+                "EL MATERIAL LO PRESCRIBIÓ EL CIRUJANO, CONFORME AL ART. 5 DEL DECRETO 1795 DE 2000",
+                "EL MATERIAL LO PRESCRIBIÓ EL CIRUJANO, CONFORME AL ART. 5 DEL DECRETO 1795 DE "
+                "2000, Y LA CLÁUSULA ANTI-REBATIMIENTO LO RESPALDA.",
+            ),
         ],
     )
-    def test_el_punto_de_una_cifra_no_es_fin_de_oracion(self, oracion, resto_falso):
-        limpio = _limpio(f"LA HISTORIA LO MUESTRA. {oracion} {CIERRE}")
-        assert limpio == f"LA HISTORIA LO MUESTRA. {CIERRE}"
-        assert resto_falso not in limpio
-
-    def test_la_peticion_no_se_toca(self):
-        """Si la cláusula va en la cola de la petición, la petición se queda con su
-        objeto y se va solo la cláusula."""
-        texto = (
-            "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602 CONFORME "
-            "A LA CLÁUSULA ANTI-REBATIMIENTO DEL CONTRATO."
-        )
+    def test_se_va_desde_la_union_y_el_punto_se_queda(self, antes, oracion):
+        texto = f"LA HISTORIA LO MUESTRA. {oracion} ESTAS NORMAS LO RESPALDAN. {CIERRE}"
         assert _limpio(texto) == (
-            "EL SERVICIO SE PRESTÓ. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602."
+            f"LA HISTORIA LO MUESTRA. {antes}. ESTAS NORMAS LO RESPALDAN. {CIERRE}"
         )
 
-    def test_la_peticion_que_no_empieza_con_se_solicita(self):
-        """La primera versión dejaba el escrito sin petición (revisión corta)."""
-        texto = (
-            "LA HISTORIA LO MUESTRA. POR LO EXPUESTO, LA ESE HUS SOLICITA EL LEVANTAMIENTO DE "
-            f"LA GLOSA AU0602 CONFORME A LA CLÁUSULA ANTI{G}REBATIMIENTO DEL CONTRATO."
-        )
-        limpio = _limpio(texto)
-        assert "LA ESE HUS SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602" in limpio
+    @pytest.mark.parametrize(
+        "oracion,cifra",
+        [
+            (
+                "EL VALOR OBJETADO DE $85.000 QUEDA CUBIERTO POR LA CLÁUSULA ANTI-REBATIMIENTO.",
+                "$85.000",
+            ),
+            ("LA POLICLIOXANONA 3.0 ESTÁ AMPARADA POR LA CLÁUSULA ANTI-REBATIMIENTO.", "3.0"),
+            ("EL CONTRATO NO. 440 INCLUYE LA CLÁUSULA ANTI-REBATIMIENTO.", "NO. 440"),
+        ],
+    )
+    def test_el_punto_de_una_cifra_no_corta(self, oracion, cifra):
+        """La primera versión dejaba «EL VALOR OBJETADO DE $85.» (revisión corta).
+        La cifra queda entera y la oración siguiente no se pega."""
+        limpio = _limpio(f"LA HISTORIA LO MUESTRA. {oracion} {CIERRE}")
+        assert cifra in limpio
         assert "REBATIMIENTO" not in limpio
+        assert limpio.endswith(f". {CIERRE}")
 
-    def test_la_oracion_larga_no_se_va_entera(self):
-        """Más de 300 letras llevan argumento adentro: se quita desde «LA
-        CLÁUSULA», como antes, y el argumento de fondo se queda."""
-        fondo = (
-            "LA IPS DEJA CONSTANCIA DE QUE EL MATERIAL FUE PRESCRITO POR EL CIRUJANO TRATANTE "
-            "EN LA NOTA OPERATORIA DEL DÍA, QUE LA HOJA DE GASTO QUIRÚRGICO REGISTRA UNA SOLA "
-            "UNIDAD, QUE EL REGISTRO DE ENFERMERÍA DESCRIBE SU USO EN EL CIERRE DE LA HERIDA Y "
-            "QUE LA EPICRISIS LO RELACIONA CON EL PROCEDIMIENTO PRACTICADO, TODO LO CUAL CONSTA "
-            "EN LOS SOPORTES APORTADOS CON LA FACTURA"
+    def test_el_rotulo_en_plural_del_banco_no_se_toca(self):
+        """Las cláusulas del banco del motor son argumento de fondo: si la IA las
+        presenta con su rótulo en plural, no se borran (revisión corta)."""
+        oracion = (
+            "EN APLICACIÓN DE LAS CLÁUSULAS ANTI-REBATIMIENTO, LA HISTORIA CLÍNICA, CON EL VALOR "
+            "PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, DOCUMENTA LA INDICACIÓN "
+            "CLÍNICA."
         )
+        texto = f"EL SERVICIO SE PRESTÓ. {oracion} {CIERRE}"
+        assert _limpio(texto) == texto
+
+
+class TestLaPeticion:
+    @pytest.mark.parametrize(
+        "peticion",
+        [
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602",
+            # Las que la primera versión borraba enteras (revisión corta):
+            "POR LO EXPUESTO, LA ESE HUS SOLICITA EL LEVANTAMIENTO DE LA GLOSA AU0602",
+            "POR LO EXPUESTO, LA ESE HUS SOLICITA EL PAGO ÍNTEGRO DEL VALOR OBJETADO",
+            "SE SOLICITA A SEGUROS DE VIDA AURORA S.A. EL LEVANTAMIENTO DE LA GLOSA AU0602",
+        ],
+    )
+    @pytest.mark.parametrize("union", ["CONFORME A", "EN VIRTUD DE", "AL AMPARO DE"])
+    def test_se_queda_entera_y_con_su_punto(self, peticion, union):
         texto = (
-            f"EL SERVICIO SE PRESTÓ. {fondo}, Y LA CLÁUSULA ANTI-REBATIMIENTO LO RESPALDA. {CIERRE}"
+            f"EL SERVICIO SE PRESTÓ. {peticion} {union} LA CLÁUSULA ANTI{G}REBATIMIENTO DEL "
+            "CONTRATO."
         )
-        limpio = _limpio(texto)
-        assert fondo in limpio
-        assert "REBATIMIENTO" not in limpio
-        assert CIERRE in limpio
+        assert _limpio(texto) == f"EL SERVICIO SE PRESTÓ. {peticion}."
+
+    def test_la_frase_definitiva_sigue_saliendo(self):
+        """La segunda versión la dejaba pasar cuando la petición traía la cláusula."""
+        texto = (
+            "EL SERVICIO SE PRESTÓ. ADEMÁS, EL CONTRATO ESTABLECE QUE LA PRESENTE RESPUESTA ES "
+            "DEFINITIVA Y NO ADMITE NUEVA OBJECIÓN, LO QUE HACE PROCEDENTE EL LEVANTAMIENTO DE LA "
+            f"GLOSA. {PETICION} CONFORME A LA CLÁUSULA ANTI-REBATIMIENTO DEL CONTRATO."
+        )
+        assert _limpio(texto) == f"EL SERVICIO SE PRESTÓ. {PETICION}."
 
 
 @pytest.mark.asyncio
@@ -302,4 +338,5 @@ async def test_el_texto_refinado_por_la_auto_critica_tambien(monkeypatch):
     argumento = final[final.index(">", i) + 1 : final.index("</div>", i)]
     assert "SEGÚN LA NOTA OPERATORIA" in argumento  # sí es el texto refinado
     assert "REBATIMIENTO" not in argumento
+    assert "ESTA RESPUESTA SE EMITE BAJO" not in argumento
     assert PETICION in argumento

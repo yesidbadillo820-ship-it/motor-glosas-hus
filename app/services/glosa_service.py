@@ -1159,6 +1159,14 @@ def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
 # ADMITE REBATIMIENTO ALGUNO." Son frases arrogantes que la IA inventa
 # para "cerrar" el dictamen — pero NO tienen valor legal (la EPS siempre
 # puede ratificar). Las eliminamos antes de entregar.
+# Las palabras que la IA pega antes de «LA CLÁUSULA ANTI-REBATIMIENTO», al pie
+# de la letra (25-09-2026, GL-4643): se van con ella.
+_ANTES_DE_LA_CLAUSULA_ANTI = (
+    r"(?:(?:(?:ESTA|LA\s+PRESENTE)\s+RESPUESTA\s+SE\s+EMITE\s+)?BAJO\s+LA\s+|"
+    r"(?:SEG[ÚU]N|CONFORME\s+A|DE\s+ACUERDO\s+CON|EN\s+VIRTUD\s+DE|AL\s+AMPARO\s+DE|"
+    r"CON\s+FUNDAMENTO\s+EN)\s+LA\s+|LA\s+)?"
+)
+
 _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
     re.compile(
         r"[\"“‘'«»]?[^\"“”‘’'«»\n\.]{0,40}(?:NO\s+ADMITE\s+REBATIMIENTO|"
@@ -1205,12 +1213,30 @@ _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
     # PACTADO»: se invocaba una cláusula de un contrato que no existe.
     #
     #
-    # 25-09-2026 (GL-4643): la oración entera la quita antes
-    # `_quitar_la_frase_de_la_respuesta_definitiva`. Este patrón queda para lo
-    # que esa no toca: la oración de la petición y la de más de 300 letras.
+    # 25-09-2026 (GL-4643): «ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA
+    # ANTI-REBATIMIENTO ESTABLECIDA EN EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO
+    # CUALQUIER INTENTO DE REABRIR LA PRESENTE DECISIÓN.» Empezar en «LA
+    # CLÁUSULA» dejaba colgando «ESTA RESPUESTA SE EMITE BAJO». Y a mitad de
+    # oración el patrón se comía el punto y pegaba dos oraciones («…LA
+    # NORMATIVA VIGENTE Y ESTAS NORMAS RESPALDAN…», papel real de FAMISANAR).
+    # Ahora va en dos formas, con las palabras pegadas antes de «LA CLÁUSULA»
+    # escritas al pie de la letra (la revisión corta tumbó dos intentos de
+    # quitar la oración entera: partían «$85.000» o se llevaban la petición):
+    #   - al comienzo de la oración, se va hasta su punto;
+    #   - a mitad de oración, se va desde la coma o la «Y» que la une, y el
+    #     punto se queda.
+    # También con la grafía de la RAE, «ANTIRREBATIMIENTO».
     re.compile(
-        r"(?:LA\s+|SEG[ÚU]N\s+LA\s+|CONFORME\s+A\s+LA\s+)?"
-        r"CL[ÁA]USULA\s+ANTI[-‐\s]?REBATIMIENTO[^\.\n]{0,180}[\.\s]*",
+        r"(?:(?<=[.!?]\s)|(?<=[.!?][»\"”]\s)|(?<=>)|(?<=\n))"
+        r"(?:(?:ASIMISMO|ADEM[ÁA]S|IGUALMENTE|FINALMENTE|EN\s+TODO\s+CASO)\s*,\s*)?"
+        + _ANTES_DE_LA_CLAUSULA_ANTI
+        + r"CL[ÁA]USULA\s+ANTI[-‐\s]?R{1,2}EBATIMIENTO[^\.\n]{0,180}[\.\s]*",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:,[ \t]*(?:Y[ \t]+)?|[ \t]+Y[ \t]+)?"
+        + _ANTES_DE_LA_CLAUSULA_ANTI
+        + r"CL[ÁA]USULA\s+ANTI[-‐\s]?R{1,2}EBATIMIENTO[^\.\n]{0,180}",
         re.IGNORECASE,
     ),
     # (Los dos patrones del «silencio administrativo» del 25-08 salieron de aquí
@@ -4491,24 +4517,13 @@ def _resaltar_avisos(html: str) -> str:
 #
 # Por eso esta red va aparte y borra la FRASE COMPLETA, con el mismo freno de
 # siempre: sólo si es corta. Una frase larga lleva argumento adentro.
-#
-# 25-09-2026 (GL-4643): la «cláusula anti-rebatimiento» es la misma frase con
-# ropa de contrato: «ESTA RESPUESTA SE EMITE BAJO LA CLÁUSULA ANTI-REBATIMIENTO
-# ESTABLECIDA EN EL ARTÍCULO 12 DEL CONTRATO, PROHIBIENDO CUALQUIER INTENTO DE
-# REABRIR LA PRESENTE DECISIÓN». «Anti-rebatimiento» es jerga del propio motor
-# (así llama las instrucciones que le da a la IA); ningún contrato la usa y
-# ningún texto del motor para el papel la lleva. En los cinco casos reales
-# (GL-4643, GL-131, FOMAG y dos papeles de FAMISANAR del juego dorado) toda la
-# oración se apoyaba en ella, así que se va la oración entera, con los mismos
-# frenos: corta, y nunca la de la petición si no hay otra.
 _PAT_RESPUESTA_DEFINITIVA = re.compile(
     r"(?:ESTA|LA\s+PRESENTE|EL\s+PRESENTE)\s+"
     r"(?:RESPUESTA|COMUNICACI[ÓO]N|DICTAMEN|ESCRITO)"
     r"[^\.\n]{0,60}?"
     r"(?:ES|SER[ÁA]|RESULTA)\s+(?:DE\s+CAR[ÁA]CTER\s+)?(?:DEFINITIV[OA]|INAPELABLE|FINAL)"
     r"|NO\s+ADMITE\s+(?:NUEVA\s+|MAYOR\s+|ULTERIOR\s+|NINGUNA\s+)?"
-    r"(?:OBJECI[ÓO]N|REBATIMIENTO|CONTROVERSIA|IMPUGNACI[ÓO]N)"
-    r"|\bANTI[-‐\s]?R{1,2}EBATIMIENTO\b",
+    r"(?:OBJECI[ÓO]N|REBATIMIENTO|CONTROVERSIA|IMPUGNACI[ÓO]N)",
     re.IGNORECASE,
 )
 _LARGO_MAXIMO_FRASE_ABSURDA = 300
