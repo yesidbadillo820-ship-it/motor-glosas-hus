@@ -10,6 +10,59 @@
 
 ---
 
+### Cuarta corrida de la HUS0000538275 (GL-4645 a GL-4647), con los arreglos del #820 y el #821 (25-09, noche)
+
+**Lo que mejoró (visto en la pantalla):**
+- Ya no sale la cláusula anti-rebatimiento inventada en ninguno de los tres.
+- En el AU0601 ya no salen los «19 drenes» ni la «urgencia vital».
+- En el AU0602 ya no dice que el laboratorio «confirma la compatibilidad» ni
+  que un decreto «reconoce la polidioxanona».
+- Las tres peticiones salen completas.
+
+Desde la pantalla no se puede saber qué versión corría el PC.
+
+**Lo que sigue mal:**
+
+- **GL-4645 (AU0601): el más cerca de radicarse.** Por fin contesta la
+  glosa: un drenaje por cada lado en una mamoplastia de reducción bilateral.
+  Antes de radicar hay que comprobar en la historia clínica:
+  - que la cirugía fue bilateral y que se usaron y cobraron dos drenajes;
+  - la «hoja 3» de cirugía segura que cita el escrito.
+
+  Y hay que quitar dos cosas:
+  - «LA RESOLUCIÓN 2284/2023 REQUIERE SOLO LA PRESENTACIÓN DE AUTORIZACIÓN Y
+    JUSTIFICACIÓN TÉCNICA, AMBAS INCLUIDAS EN LA DOCUMENTACIÓN ENTREGADA»: en
+    el expediente no aparece ninguna autorización;
+  - el «DECRETO 1795 DE 2000, ARTÍCULO 12», que el motor no tiene para
+    comprobarlo.
+- **GL-4646 (AU0602): no se radica.**
+  - No contesta la glosa: la entidad dice que la sutura va incluida en los
+    materiales del procedimiento, y el escrito nunca dice si se cobra
+    aparte.
+  - Le dice a la entidad que el contrato «RIGE ÚNICAMENTE SI LA FECHA DE
+    PRESTACIÓN [ES] ANTERIOR A ESA VIGENCIA, LO CUAL REQUIERE CONFIRMACIÓN».
+    Comprobado: la IA copió al escrito la advertencia que el motor le pone
+    en la ficha del contrato («VERIFICAR LA FECHA DEL SERVICIO ANTES DE
+    RADICAR»). Es una duda interna que el hospital le confiesa a la entidad.
+  - Atribuye al Decreto 1795/2000 que la autorización «es responsabilidad
+    de la entidad pagadora, no de la IPS». Sin comprobar.
+- **GL-4647 (CL0101): no se radica.**
+  - Dice que la Res. 2284/2023 define las causales de glosa «sin incluir la
+    pertinencia clínica». Es falso, comprobado con el catálogo del propio
+    motor: el Manual Único trae la pertinencia (el grupo CL), y la glosa
+    misma es un CL0101.
+  - Invoca «criterios de urgencia» en una cirugía programada.
+  - Dice que los informes de laboratorio y de imagenología «confirman» el
+    código de una estancia.
+  - Sigue sin contestar lo que glosaron: el procedimiento era ambulatorio.
+
+**Visto de fondo:** la IA (Groq, gpt-oss-120b) inventa cosas distintas en
+cada corrida. Las limpiezas atajan frases que se pueden reconocer, no hechos
+inventados ni artículos mal atribuidos. Lo que se podría arreglar con datos
+quedó en PENDIENTE.
+
+---
+
 ### El motor ya no le pide «cláusulas anti-rebatimiento» a la IA (25-09, noche)
 
 **Lo que era.** La cláusula inventada del GL-4643 («ESTA RESPUESTA SE EMITE
@@ -19715,6 +19768,19 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     toma la «Y» de «DEL PACIENTE Y NO PUEDE…» por un marcador y escribe
     «DEL EL PACIENTE IDENTIFICADO EN EL EXPEDIENTE NO PUEDE…»
     (glosa_service.py, `\bPACIENTE\s+([XYZN]|NN)\b`). Viene de antes.
+- **Cuarta corrida de la 538275 (25-09, noche)** (ver la entrada de arriba).
+  Arreglos posibles con datos, sin redes nuevas, sin decidir todavía:
+  - **La fecha del servicio.** Sin ella, el motor le pone a la ficha del
+    contrato «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR», y la IA lo
+    copió al escrito como una duda del hospital (GL-4646). La fecha
+    probablemente está en los RIPS del expediente; sin comprobar en este
+    caso. Leerla de ahí resolvería también el contrato y la tarifa.
+  - **Los artículos que la IA cita sin que el motor los tenga.** Ley 100
+    art. 48, Decreto 1795 arts. 2, 5 y 12, Res. 2284 arts. 1 y 12: le
+    atribuye a cada uno lo que le conviene, y en el GL-4647 afirmó algo
+    falso. Una salida sería decirle a la IA que solo cite número de
+    artículo cuando el motor le entrega su texto. Cambia el prompt de casi
+    todas las glosas, así que tiene costo.
   - «X 19 FR» leído como 19 unidades. El arreglo sería un dato: darle a la
     IA la cantidad facturada del dispositivo, que está en los RIPS.
   - «Urgencia vital» en una cirugía programada (AU0601): falta rastrear de
