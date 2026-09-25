@@ -99,15 +99,38 @@ arreglados:
 - **El aviso de cifras que el motor no calculó** decía «el motor no tiene la
   fecha del servicio» aunque ya la tuviera.
 
-Visto de paso, sin tocar: el texto fijo de tarifas de NUEVA EPS dice «EXISTE
-EL EL CONTRATO».
+**La segunda pasada de la revisión** confirmó los 8 arreglos, pero encontró
+una falla grave que metí yo al arreglar el tope:
+- **Qué pasaba.** El `await` que lee el RIPS en un hilo aparte quedó a mitad
+  del análisis. Los lotes (/glosas/generar-lote y el de Salud Total) analizan
+  varias glosas a la vez con el mismo servicio, y mientras una esperaba el
+  RIPS, la otra le cambiaba los subconceptos:
+  - el prompt de una SO0101 salió con las objeciones de una AU0201
+    («HABITACIÓN COBRADA COMO SUITE», «OXÍGENO»);
+  - una glosa del Dispensario con tres objeciones salió con el texto canónico,
+    que refuta una y calla dos.
+- **Cómo quedó.** Ahora la fecha se lee al empezar, antes de escribir nada en
+  el servicio. Dos pruebas nuevas lo cuidan: fallan con el `await` a mitad del
+  análisis y pasan con el código de antes de la rama.
+- **Además:** la nota de «Revisado» ya no dice que la fecha escogió el
+  contrato en los caminos donde no se escoge ninguno (ratificada, aceptar
+  todo).
 
-Pruebas: 45 nuevas, y 2 que ya existían se ajustaron.
+Visto de paso, sin tocar:
+- El texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
+- **La alerta de EPS de un lote se puede cruzar entre glosas.** Es la alerta
+  que sale cuando la EPS escogida no coincide con la del texto de la glosa.
+  Se guarda en el servicio y se lee después de llamar a la IA, así que en un
+  lote que comparte el servicio puede aparecer en otra glosa. Pasaba antes de
+  esta rama. Se arregla aparte, con su prueba.
+
+Pruebas: 47 nuevas, y 2 que ya existían se ajustaron.
 - `test_la_fecha_del_servicio_sale_del_rips.py` (19): con las situaciones que
   encontró la revisión, el share colgado y el RIPS de otra factura.
 - `test_articulos_sin_texto.py` (20).
 - `test_la_ficha_dice_de_donde_salio_la_fecha.py` (4): corre la pantalla de
   verdad con Node.
+- `test_el_lote_no_cruza_las_glosas.py` (2).
 - Dos de la constancia, en `test_expediente_verificacion.py`.
 
 Con el código de antes de todo esto fallan 32:
@@ -116,15 +139,16 @@ Con el código de antes de todo esto fallan 32:
   ventana del motor.
 
 Con el código de antes de la revisión fallan 9 de las 19 de la fecha, entre
-ellas las de los cuatro defectos de la fecha. Las 15 nuevas que pasan con el
-código de antes cuidan que lo de siempre no cambie.
+ellas las de los cuatro defectos de la fecha. Las 17 nuevas que pasan con el
+código de antes cuidan que lo de siempre no cambie, y entre ellas están las
+dos del lote.
 
-Verificación local, con todo junto: **VERDE**, 14.626 pruebas pasan y 36
-omitidas. La primera corrida con los arreglos de la revisión dio ROJO. Dos
-pruebas cuidan que, en las salidas tempranas, la lista de «Revisado» no lleve
-correcciones inventadas, y yo había tocado la línea que las arma. Ahora la
-nota del RIPS se suma justo antes de armar el resultado, y esa línea quedó
-como estaba.
+Verificación local: se corre de nuevo con el arreglo del lote. La anterior
+dio VERDE con 14.626 pruebas. Antes de esa, la primera corrida con los
+arreglos de la revisión dio ROJO: dos pruebas cuidan que la lista de
+«Revisado» no lleve correcciones inventadas en las salidas tempranas, y yo
+había tocado la línea que la arma. La nota del RIPS ahora se suma justo antes
+de armar el resultado, y esa línea quedó como estaba.
 
 **Queda anotado:**
 - El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
