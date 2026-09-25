@@ -10,6 +10,44 @@
 
 ---
 
+### El motor ya no le pide «cláusulas anti-rebatimiento» a la IA (25-09, noche)
+
+**Lo que era.** La cláusula inventada del GL-4643 («ESTA RESPUESTA SE EMITE
+BAJO LA CLÁUSULA ANTI-REBATIMIENTO ESTABLECIDA EN EL ARTÍCULO 12 DEL
+CONTRATO…») se la pedía el propio motor a la IA, con ese nombre y en tres
+sitios:
+
+1. el rótulo con que el prompt le entrega los argumentos («[CLÁUSULAS
+   ANTI-REBATIMIENTO — incorpora 1-2 en el párrafo 3…]»);
+2. la calibración por historial («Incluye OBLIGATORIAMENTE 2 cláusulas
+   anti-rebatimiento»);
+3. el chequeo que usa la auto-crítica, que cuando falla le pide «Añade una
+   cláusula anti-rebatimiento preventiva».
+
+La IA tomaba «cláusula» al pie de la letra y se la inventaba al contrato. En
+un papel real de FAMISANAR del juego dorado escribió «ESTA DISPOSICIÓN ES
+PREVENTIVA Y ANTI-REBATIMIENTO», casi el nombre del chequeo. Cuál de los tres
+pedidos produjo la del GL-4643 no está comprobado: con los datos del motor, el
+borrador sin la cláusula saca 78,3 y ahí la auto-crítica no corre.
+
+**Arreglado (decisión de Yesid: «cambiar los tres»).** Los tres ahora piden
+«argumentos que anticipan la réplica de la entidad», y dicen que son
+argumentos del hospital, no cláusulas del contrato. Lo que el chequeo aprueba
+no cambia (las mismas frases: «SIN QUE SEA ADMISIBLE», «NO RESULTA
+PROCEDENTE»…). Es un dato, no una red. La limpieza del PR #820 queda de red de
+seguridad.
+
+**Costo:** cambia el prompt de las glosas que reciben esos argumentos (AU,
+tarifas y casi todas). Cada una que se vuelva a analizar consulta la IA de
+nuevo la primera vez. Las glosas nuevas no cambian de costo.
+
+Pruebas: `test_argumentos_no_clausulas.py` (el prompt, el chequeo y la
+auto-crítica de verdad por el motor completo); cambia una prueba de la
+calibración que fijaba el nombre viejo. Con los nombres viejos fallan las 4
+pruebas que tocan el cambio. Verificación local: corría al escribir esto.
+
+---
+
 ### Tercera corrida de la HUS0000538275 (GL-4642 a GL-4644): mejoró lo arreglado, pero ninguno se radica así (25-09, tarde)
 
 **Lo que se vio.** Yesid volvió a correr el lote después de fusionar el #819 y
@@ -19664,30 +19702,14 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     que ese arreglo dejó sin resolver está en la entrada de arriba: la
     cláusula como complemento de un verbo, la sigla justo después, signos
     sueltos, la forma con número en letras y la forma sin «cláusula».
-  - **PARA DECIDIR (tiene costo) — la causa de fondo de la cláusula
-    inventada: el propio motor se la pide a la IA, en tres sitios:**
-    1. El prompt la entrega como «[CLÁUSULAS ANTI-REBATIMIENTO — incorpora
-       1-2 en el párrafo 3…]».
-    2. La calibración dice «Incluye OBLIGATORIAMENTE 2 cláusulas
-       anti-rebatimiento».
-    3. La auto-crítica le pide «Añade una cláusula anti-rebatimiento
-       preventiva» cuando no ve ciertas frases. Con el texto del GL-4643 su
-       puntaje da 62,6 (menos de 70), así que ese pedido sí sale. Que el
-       GL-4643 haya pasado por ahí es muy probable, sin comprobar.
-
-    Uno de los papeles reales de FAMISANAR del juego dorado dice «ESTA
-    DISPOSICIÓN ES PREVENTIVA Y ANTI-REBATIMIENTO», casi el nombre del
-    chequeo. La IA toma «cláusula» al pie de la letra y la inventa en el
-    contrato.
-
-    Cambiar esos rótulos por «argumentos que anticipan la réplica de la
-    entidad (no son cláusulas del contrato)» es un dato, no una red. El
-    costo:
-    - el de la auto-crítica no cuesta nada: esa llamada siempre se hace de
-      nuevo;
-    - el del prompt y la calibración cambia lo que recibe la IA en casi todas
-      las glosas: cada una que se vuelva a analizar consulta la IA de nuevo
-      la primera vez.
+  - ~~La causa de fondo de la cláusula inventada: el propio motor se la
+    pedía a la IA en tres sitios~~ (el prompt, la calibración y la
+    auto-crítica): **decidido por Yesid y cambiado el 25-09 (noche)**, ver
+    la entrada de arriba. Qué pedido produjo la del GL-4643 no está
+    comprobado. El 25-09 se dijo aquí que «muy probablemente» fue la
+    auto-crítica, y era de más: con los datos del motor, el borrador sin la
+    cláusula saca 78,3 y ahí la auto-crítica no corre. El rótulo del prompt,
+    en cambio, la IA lo recibe desde la primera llamada.
   - Fuera del encargo, visto de paso: la plantilla que cambia «PACIENTE X»
     toma la «Y» de «DEL PACIENTE Y NO PUEDE…» por un marcador y escribe
     «DEL EL PACIENTE IDENTIFICADO EN EL EXPEDIENTE NO PUEDE…»
@@ -21352,9 +21374,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09 (tarde):** fusionar el **PR #820** (el guion especial de
-la IA y la cláusula anti-rebatimiento inventada del GL-4643; verificación
-local VERDE). Después:
+**Lo primero, 25-09 (noche):** el PR #820 (el guion especial y la limpieza
+de la cláusula inventada) ya está fusionado. Falta fusionar el PR con el
+cambio de nombres («argumentos que anticipan la réplica», no «cláusulas
+anti-rebatimiento»; ver la entrada de arriba), que tiene costo: cada glosa que
+se vuelva a analizar consulta la IA de nuevo la primera vez. Después:
 1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
    solo en 5 minutos, o de una vez con
    `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
