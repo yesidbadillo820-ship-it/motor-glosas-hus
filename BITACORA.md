@@ -119,7 +119,12 @@ Con el código de antes de la revisión fallan 9 de las 19 de la fecha, entre
 ellas las de los cuatro defectos de la fecha. Las 15 nuevas que pasan con el
 código de antes cuidan que lo de siempre no cambie.
 
-Verificación local: corría al escribir esto.
+Verificación local, con todo junto: **VERDE**, 14.626 pruebas pasan y 36
+omitidas. La primera corrida con los arreglos de la revisión dio ROJO. Dos
+pruebas cuidan que, en las salidas tempranas, la lista de «Revisado» no lleve
+correcciones inventadas, y yo había tocado la línea que las arma. Ahora la
+nota del RIPS se suma justo antes de armar el resultado, y esa línea quedó
+como estaba.
 
 **Queda anotado:**
 - El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
