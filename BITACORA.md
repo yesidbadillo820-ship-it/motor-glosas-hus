@@ -94,8 +94,11 @@ la afirmación del silencio que va pegada a la petición queda en el papel, y
 en una oración larga enumerada con «;» se va el argumento entero. El PC se
 actualiza solo cada 5 minutos, así que muy probablemente ya la tiene. Los
 arreglos de las tres rondas van en el **PR #819** (misma rama, rebasada sobre
-el #818; los archivos son los mismos que dieron VERDE). Hay que fusionarlo
-cuanto antes.
+el #818; los archivos son los mismos que dieron VERDE). **Fusionado el 25-09
+a las 13:31**: comprobado que `motor-glosas` quedó con exactamente los
+archivos que dieron VERDE. Los papeles AU que salieron del PC entre las 11:22
+y la actualización hay que volverlos a analizar si hablan de silencio
+administrativo o copian una cláusula.
 
 **Para decidir (es jurídico):** el 25-08 el motor dejó escrito que la
 autorización por silencio administrativo no existe para autorizaciones en el
@@ -21186,17 +21189,17 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09:** los PR #817 (el código que recibe la IA) y #818 (el
-art. 168 solo si viene al caso) ya están fusionados, pero **el #818 entró con
-la primera versión del arreglo de la petición y el silencio**, la que tumbó la
-revisión (ver la entrada del 25-09 arriba). **Fusionar cuanto antes el
-PR #819**, que trae los arreglos de las tres revisiones: la petición que ya no
-se va con una cláusula y el silencio administrativo (solo con datos de la
-solicitud; se quita el tramo que lo afirma, nunca un pedazo a ciegas). Hasta
-entonces, revisar a mano el silencio administrativo en los papeles AU que
-salgan del PC. Después, actualizar el PC en sesión normal con
-`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (nunca con
-`git pull`), volver a correr el lote de la 538275 y mandar la pantalla. El
+**Lo primero, 25-09:** los PR #817 (el código que recibe la IA), #818 (el
+art. 168 solo si viene al caso) y **#819** (los arreglos de las tres
+revisiones de la petición y el silencio administrativo) ya están fusionados;
+el #819, a las 13:31. El #818 había entrado con la primera versión, la que
+tumbó la revisión (ver la entrada del 25-09 arriba). Falta: confirmar que el
+PC ya se actualizó (sesión normal; se actualiza solo cada 5 minutos, o de una
+vez con `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`, nunca con
+`git pull`; en `/sistema/version`, `proceso_arrancado_en` debe ser posterior a
+las 13:31 del 25-09); volver a analizar los papeles AU que salieron entre las
+11:22 y la actualización si hablan de silencio administrativo o copian una
+cláusula; y volver a correr el lote de la 538275 y mandar la pantalla. El
 GL-4639 no se radica; el GL-4640 y el GL-4641 se corrigen a mano antes de
 radicar (ver las entradas de arriba). Quedan dos decisiones del auditor
 (PENDIENTE): la pregunta jurídica del silencio administrativo, y si la
