@@ -143,9 +143,9 @@ ellas las de los cuatro defectos de la fecha. Las 17 nuevas que pasan con el
 código de antes cuidan que lo de siempre no cambie, y entre ellas están las
 dos del lote.
 
-Verificación local: se corre de nuevo con el arreglo del lote. La anterior
-dio VERDE con 14.626 pruebas. Antes de esa, la primera corrida con los
-arreglos de la revisión dio ROJO: dos pruebas cuidan que la lista de
+Verificación local, con todo junto: **VERDE**, 14.628 pruebas pasan y 36
+omitidas. En el camino, la primera corrida con los arreglos de la revisión dio
+ROJO: dos pruebas cuidan que la lista de
 «Revisado» no lleve correcciones inventadas en las salidas tempranas, y yo
 había tocado la línea que la arma. La nota del RIPS ahora se suma justo antes
 de armar el resultado, y esa línea quedó como estaba.
