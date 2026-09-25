@@ -48,7 +48,11 @@ nuevas:
     que se vuelva a analizar consulta la IA de nuevo la primera vez.
 
 Pruebas: `test_la_fecha_del_servicio_sale_del_rips.py` (11) y
-`test_articulos_sin_texto.py` (13). Verificación local: corría al escribir esto.
+`test_articulos_sin_texto.py` (13). Con el código de antes no pasan 14 de las
+24: 9 de la fecha y 5 de los artículos. Las otras 10 cuidan que lo de siempre
+no cambie: sin RIPS todo sigue como antes, lo que el motor sí tiene no se
+marca y las demás entidades no cambian. Verificación local: **VERDE**, 14.605
+pruebas pasan y 36 omitidas.
 
 **Queda anotado:**
 - El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
