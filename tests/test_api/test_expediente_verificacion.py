@@ -186,48 +186,22 @@ class TestConstanciaEnExpediente:
         assert detalle["malla_al"]  # de qué corte de malla salió el veredicto
 
     def test_sin_fecha_en_el_formulario_se_toma_la_del_rips(
-        self, client, db_session, monkeypatch, tmp_path
+        self, client, db_session, service_mock, monkeypatch
     ):
-        """25-09-2026 (HUS0000538275): sin fecha en el formulario, el contrato
-        se escoge con la fecha de ingreso del RIPS del expediente, y la
-        constancia dice que salió de ahí. Con la de hoy no regiría el
+        """25-09-2026 (HUS0000538275): sin fecha en el formulario, el motor
+        escoge el contrato con la fecha de ingreso del RIPS del expediente y la
+        devuelve en el resultado. La constancia usa esa misma, sin volver al
+        share, y dice que salió de ahí. Con la de hoy no regiría el
         CSS009-2024, que venció el 3 de abril de 2026."""
-        import app.services.soportes_autodiscovery_service as sas
+        from datetime import date
+
         from app.services import rips_fechas_atencion as rfa
 
-        factura = "HUS0000446262"
-        rips = tmp_path / "RIPS_446262.json"
-        rips.write_text(
-            json.dumps(
-                {
-                    "numFactura": factura,
-                    "usuarios": [
-                        {
-                            "tipoDocumentoIdentificacion": "CC",
-                            "numDocumentoIdentificacion": "1",
-                            "codSexo": "F",
-                            "servicios": {
-                                "hospitalizacion": [
-                                    {
-                                        "fechaInicioAtencion": "2025-09-15 07:30",
-                                        "fechaEgreso": "2025-09-16 10:00",
-                                    }
-                                ]
-                            },
-                        }
-                    ],
-                }
-            ),
-            encoding="utf-8",
-        )
-        soporte = {"tipo": "rips", "ruta": str(rips), "nombre_archivo": rips.name}
+        def _no_vuelve_al_share(*a, **k):
+            raise AssertionError("la constancia no debe volver a leer el RIPS")
 
-        class _Indice:
-            def lookup(self, numero, auto_rebuild=True):
-                return [soporte] if numero == factura else []
-
-        monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
-        rfa._olvidar_lo_leido()
+        monkeypatch.setattr(rfa, "fechas_del_expediente", _no_vuelve_al_share)
+        service_mock.analizar.return_value.fecha_servicio_rips = date(2025, 9, 15)
         resp = client.post(
             "/analizar",
             data={
@@ -235,10 +209,9 @@ class TestConstanciaEnExpediente:
                 "etapa": "RESPUESTA",
                 "valor_aceptado": "0",
                 "tabla_excel": TABLA,
-                "numero_factura": factura,
+                "numero_factura": "HUS0000446262",
             },
         )
-        rfa._olvidar_lo_leido()
         assert resp.status_code == 200, resp.text
         fila = _constancia(db_session, resp.json()["glosa_id"])
 
@@ -248,6 +221,16 @@ class TestConstanciaEnExpediente:
         assert detalle["fecha_hecho"] == "2025-09-15"
         assert detalle["fecha_es_del_formulario"] is False
         assert detalle["fecha_es_del_rips"] is True
+
+    def test_la_del_formulario_le_gana_a_la_del_rips(self, client, db_session, service_mock):
+        from datetime import date
+
+        service_mock.analizar.return_value.fecha_servicio_rips = date(2025, 9, 15)
+        glosa_id = _analizar(client, "COMPENSAR", fecha="2026-07-20")
+        detalle = json.loads(_constancia(db_session, glosa_id).detalle)
+        assert detalle["fecha_hecho"] == "2026-07-20"
+        assert detalle["fecha_es_del_formulario"] is True
+        assert detalle["fecha_es_del_rips"] is False
 
     def test_la_linea_de_tiempo_lo_muestra(self, client, db_session):
         """La constancia no es una fila perdida en una tabla: aparece en

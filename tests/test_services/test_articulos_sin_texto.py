@@ -99,6 +99,64 @@ class TestElVerificadorLeeLosDosOrdenes:
     def test_no_empareja_lo_que_no_va_junto(self, texto):
         assert _no_verificables(texto) == []
 
+    @pytest.mark.parametrize(
+        "texto,falso",
+        [
+            # Un número con puntos (Decreto 780, único reglamentario) no es el «artículo 2».
+            (
+                "EL DECRETO 780 DE 2016, ARTÍCULO 2.5.3.4.1.1, REGULA LA FACTURACIÓN.",
+                "Art. 2 DECRETO 780/2016",
+            ),
+            # Juego dorado: el artículo 10 es del Decreto 780, que va detrás, no de la Ley 100.
+            (
+                "CONFORME AL ARTÍCULO 2 DE LA LEY 100 DE 1993, EN EL ARTÍCULO 10 DEL DECRETO "
+                "780 DE 2016 SE DISPONE.",
+                "Art. 10 LEY 100/1993",
+            ),
+            (
+                "EL DECRETO 4747 DE 2007 DEL MINISTERIO DE SALUD Y EL ARTÍCULO 168 DE LA LEY 100 "
+                "DE 1993 LO DICEN.",
+                "Art. 168 DECRETO 4747/2007",
+            ),
+        ],
+    )
+    def test_no_le_cuelga_el_articulo_a_la_norma_equivocada(self, texto, falso):
+        """Revisión del 25-09 (F). Además de salir en pantalla, un aviso falso
+        apaga el recordatorio «LÉALO COMO EL AUDITOR DE LA ENTIDAD», que solo
+        sale cuando el revisor de citas no encontró nada."""
+        assert falso not in _no_verificables(texto)
+
+    def test_sin_aviso_falso_el_recordatorio_sigue_saliendo(self):
+        texto = "EL DECRETO 780 DE 2016, ARTÍCULO 2.5.3.4.1.1, REGULA LA FACTURACIÓN."
+        assert verificar_citas(texto)["issues"] == []
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "EL ACUERDO 002 DE 2001 DEL CSSMP, ARTÍCULO 7, DISPONE LA COBERTURA.",
+            "EL ARTÍCULO 7 DEL ACUERDO 002 DE 2001 DISPONE LA COBERTURA.",
+        ],
+    )
+    def test_tambien_la_norma_de_la_que_no_hay_ningun_articulo(self, texto):
+        """Revisión del 25-09 (G): el Acuerdo 002/2001 del Dispensario no tiene
+        ningún artículo cargado, y por eso sus artículos no se marcaban nunca."""
+        issues = verificar_citas(texto)["issues"]
+        assert [i["cita"] for i in issues] == ["Art. 7 ACUERDO 002/2001"]
+        assert "ningún artículo" in issues[0]["detalle"]
+        assert issues[0]["detalle"].startswith("Del ACUERDO")
+
+    def test_la_misma_cita_escrita_distinto_cuenta_una_vez(self):
+        """Revisión del 25-09 (H): mayúsculas, tildes y ceros a la izquierda."""
+        texto = (
+            "EL DECRETO 1795 DE 2000, ARTÍCULO 12, LO DICE. EL Decreto 1795 de 2000, "
+            "artículo 12, lo repite. EL ACUERDO 002 DE 2001, ART. 7, Y EL ACUERDO 2 DE 2001, "
+            "ART. 7, TAMBIÉN."
+        )
+        assert sorted(_no_verificables(texto)) == [
+            "Art. 12 DECRETO 1795/2000",
+            "Art. 7 ACUERDO 002/2001",
+        ]
+
     def test_no_borra_nada(self):
         """Es un aviso para el auditor: de ninguna norma está la lista completa
         de artículos, así que nunca se afirma que el artículo no existe."""

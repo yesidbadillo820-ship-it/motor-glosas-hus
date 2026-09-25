@@ -18,6 +18,7 @@ todo sigue como antes.
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 from datetime import date, datetime
@@ -143,19 +144,66 @@ class TestElShareDeSoportes:
         monkeypatch.setattr(rfa, "ESPERA_MAXIMA_S", 0.2)
         try:
             inicio = time.monotonic()
-            fechas = rfa.fechas_del_expediente(FACTURA)
+            assert rfa.fechas_del_expediente(FACTURA) is None  # como antes: sin fecha
             assert time.monotonic() - inicio < 2
-            assert fechas.fecha_ingreso is None
-            assert "no respondió" in fechas.problema
             # Las demás preguntas del mismo análisis no vuelven a esperar.
             inicio = time.monotonic()
             data = SimpleNamespace(
                 fecha_radicacion=None, fecha_recepcion=None, numero_factura=FACTURA
             )
-            assert _fecha_del_formulario(data) is None  # como antes: sin fecha
+            assert _fecha_del_formulario(data) is None
             assert time.monotonic() - inicio < 0.1
         finally:
             suelta.set()
+
+    def test_tras_un_share_colgado_no_se_espera_por_otra_factura(self, monkeypatch, tmp_path):
+        """La revisión midió 9 s con tres facturas: cada una esperaba el tope."""
+        otra = "HUS0000538276"
+        soportes = {
+            FACTURA: [{"tipo": "rips", "ruta": str(tmp_path / "a.json")}],
+            otra: [{"tipo": "rips", "ruta": str(tmp_path / "b.json")}],
+        }
+
+        class _Dos:
+            def lookup(self, factura, auto_rebuild=True):
+                return soportes.get(factura, [])
+
+        suelta = threading.Event()
+        leidas: list[str] = []
+
+        def _colgado(ruta):
+            leidas.append(ruta)
+            suelta.wait(30)
+            return rfa.FechasAtencion(archivo="tarde.json")
+
+        monkeypatch.setattr(sas, "get_indexer", lambda: _Dos())
+        monkeypatch.setattr(rfa, "_leer", _colgado)
+        monkeypatch.setattr(rfa, "ESPERA_MAXIMA_S", 0.2)
+        try:
+            assert rfa.fechas_del_expediente(FACTURA) is None
+            inicio = time.monotonic()
+            assert rfa.fechas_del_expediente(otra) is None
+            assert time.monotonic() - inicio < 0.1
+            assert leidas == [str(tmp_path / "a.json")]  # a la otra ni se le preguntó
+        finally:
+            suelta.set()
+
+    def test_un_rips_de_otra_factura_no_da_fecha(self, monkeypatch, tmp_path):
+        """Guarda barata: el índice empareja por el nombre del archivo, y el
+        RIPS dice de qué factura es."""
+        ajeno = _rips(tmp_path, nombre="RIPS_ajeno.json")
+        ajeno.write_text(
+            ajeno.read_text(encoding="utf-8").replace(FACTURA, "HUS0000999999"),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(
+            sas, "get_indexer", lambda: _Indice([{"tipo": "rips", "ruta": str(ajeno)}])
+        )
+        fechas = rfa.fechas_del_expediente(FACTURA)
+        assert fechas.fecha_ingreso is None
+        assert "HUS0000999999" in fechas.problema
+        data = SimpleNamespace(fecha_radicacion=None, fecha_recepcion=None, numero_factura=FACTURA)
+        assert _fecha_del_formulario(data) is None
 
 
 class TestQueFechaManda:
@@ -193,10 +241,19 @@ ARGUMENTO = (
     "ESE HUS NO ACEPTA LA GLOSA AU0602. EL MATERIAL SE USÓ EN LA CIRUGÍA. EN ESE ORDEN DE "
     "IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA AU0602."
 )
+# Lo que la IA escribe además del argumento en el caso real (GL-4646).
+XML_DMBUG = "<contrato>440-DIGSA/DMBUG-2025</contrato><tarifa>SOAT -20%</tarifa>"
+# Lo que el motor le pone al recuadro y a la ficha cuando no sabe la fecha.
+SIN_FECHA = (
+    "VERIFICAR LA FECHA DEL SERVICIO",
+    "TARIFA NO DETERMINADA",
+    "CONFIRME LA FECHA DE PRESTACI",
+    "VIGENCIA TERMINADA",
+)
 
 
-async def _analizar(monkeypatch):
-    """El motor completo sin fechas en el formulario; devuelve (prompt, correcciones).
+async def _analizar(monkeypatch, tabla=AU0602, eps="DISPENSARIO MEDICO", xml="", directo=False):
+    """El motor completo sin fechas en el formulario; devuelve (prompt del caso, resultado).
 
     La ficha del contrato va en el prompt del caso (BLOQUE 1), no en el de sistema."""
     import app.services.dictamen_directo as dd
@@ -207,40 +264,122 @@ async def _analizar(monkeypatch):
     for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setattr(vd, "detectar_defectos_criticos", lambda *a, **k: [])
-    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
-    capturado: dict = {}
+    if not directo:
+        monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    capturado: dict = {"user": ""}
 
     async def fake(self, system, user, eps="", codigo="", **k):
         if "BLOQUE 1: DATOS DEL CASO" in user:
             capturado["user"] = user
-        return (f"<argumento>{ARGUMENTO}</argumento>", "groq/openai/gpt-oss-120b")
+        return (f"<argumento>{ARGUMENTO}</argumento>{xml}", "groq/openai/gpt-oss-120b")
 
     monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
     data = GlosaInput(
-        eps="DISPENSARIO MEDICO",
+        eps=eps,
         etapa="RESPUESTA A GLOSA",
-        tabla_excel=AU0602,
+        tabla_excel=tabla,
         valor_aceptado="0",
         numero_factura=FACTURA,
     )
     r = await GlosaService(groq_api_key=None).analizar(data, contexto_pdf="", contratos_db={})
-    return capturado["user"], " ".join(r.correcciones or [])
+    return capturado["user"], r
+
+
+def _texto(r) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", r.dictamen or "")).upper()
+
+
+def _revisado(r) -> str:
+    return " ".join(r.correcciones or [])
 
 
 @pytest.mark.asyncio
 async def test_con_el_rips_la_ficha_del_contrato_ya_no_pide_verificar(monkeypatch, expediente):
-    prompt, correcciones = await _analizar(monkeypatch)
+    prompt, r = await _analizar(monkeypatch, xml=XML_DMBUG)
     assert "VERIFICAR LA FECHA DEL SERVICIO" not in prompt
     assert "440-DIGSA/DMBUG-2025" in prompt
     # El gestor ve, en lo que corrigió el motor, de dónde salió la fecha.
-    assert "RIPS del expediente" in correcciones
-    assert expediente.name in correcciones
-    assert "02-04-2026" in correcciones
+    assert "RIPS del expediente" in _revisado(r)
+    assert expediente.name in _revisado(r)
+    assert "02-04-2026" in _revisado(r)
+    assert "ingreso a hospitalización" in _revisado(r)
+    # Y la constancia del expediente recibe esa misma fecha.
+    assert r.fecha_servicio_rips == date(2026, 4, 2)
+
+
+@pytest.mark.asyncio
+async def test_con_el_rips_el_recuadro_tampoco(monkeypatch, expediente):
+    """Revisión del 25-09 (B): la red de vigencia seguía con la fecha del
+    formulario —sin ella, la de hoy— y el recuadro del dictamen, que llega a
+    DGH, decía «CONTRATO CON VIGENCIA TERMINADA … VERIFICAR LA FECHA DEL
+    SERVICIO» mientras «Revisado» decía que la fecha salió del RIPS."""
+    from app.services.exportar_dgh import limpiar_dictamen_para_dgh
+
+    _, r = await _analizar(monkeypatch, xml=XML_DMBUG)
+    for frase in SIN_FECHA:
+        assert frase not in _texto(r), frase
+    dgh = limpiar_dictamen_para_dgh(r.dictamen, SimpleNamespace(modelo_ia=r.modelo_ia))
+    assert "VERIFICAR LA FECHA DEL SERVICIO" not in dgh.upper()
+    assert "vigencia ya terminó" not in _revisado(r)
 
 
 @pytest.mark.asyncio
 async def test_sin_rips_todo_sigue_como_antes(monkeypatch):
     monkeypatch.setattr(sas, "get_indexer", lambda: _Indice([]))
-    prompt, correcciones = await _analizar(monkeypatch)
+    prompt, r = await _analizar(monkeypatch, xml=XML_DMBUG)
     assert "VERIFICAR LA FECHA DEL SERVICIO" in prompt
-    assert "RIPS del expediente" not in correcciones
+    assert "VERIFICAR LA FECHA DEL SERVICIO" in _texto(r)
+    assert "RIPS del expediente" not in _revisado(r)
+    assert r.fecha_servicio_rips is None
+
+
+@pytest.mark.asyncio
+async def test_el_dictamen_directo_escoge_el_contrato_con_la_fecha_del_rips(monkeypatch, tmp_path):
+    """Revisión del 25-09 (A). COMPENSAR, atención del 15-09-2025 (rige el
+    CSS009-2024, vencido el 03-04-2026). Con el RIPS el motor ya sabe que hay
+    contrato y se va por el dictamen directo, que buscaba el contrato con la
+    fecha de hoy y escribía «CONTRATO CON VIGENCIA TERMINADA… VERIFICAR LA
+    FECHA DEL SERVICIO» dentro del argumento."""
+    ruta = _rips(tmp_path, ingreso="2025-09-15 07:30", egreso="2025-09-16 10:00")
+    monkeypatch.setattr(sas, "get_indexer", lambda: _Indice([{"tipo": "rips", "ruta": str(ruta)}]))
+    tabla = (
+        "TA0201 - SE LIQUIDA POR TARIFA SOAT VIGENTE, NO EXISTE CONTRATO CON LA IPS - "
+        "CUPS 890701 CONSULTA DE URGENCIAS - DIFERENCIA - Valor objetado: $ 168.563"
+    )
+    _, r = await _analizar(monkeypatch, tabla=tabla, eps="COMPENSAR", directo=True)
+    assert r.modelo_ia == "directo_auditor"  # el camino que tenía el defecto
+    assert "CSS009-2024" in _texto(r)
+    for frase in SIN_FECHA:
+        assert frase not in _texto(r), frase
+    assert "RIPS del expediente" in _revisado(r)
+
+
+@pytest.mark.asyncio
+async def test_el_texto_canonico_del_dispensario_mira_la_fecha_del_rips(monkeypatch, tmp_path):
+    """Revisión del 25-09 (C). Atención del 15-08-2026, fuera del plazo del
+    contrato del Dispensario (hasta el 30-07-2026): el texto canónico afirmaba
+    el contrato «VIGENTE A LA FECHA DE PRESTACIÓN». Con la misma fecha puesta
+    en el formulario, el motor ya se iba a la IA; con la del RIPS, también."""
+    ruta = _rips(tmp_path, ingreso="2026-08-15 07:30", egreso="2026-08-16 10:00")
+    monkeypatch.setattr(sas, "get_indexer", lambda: _Indice([{"tipo": "rips", "ruta": str(ruta)}]))
+    tabla = (
+        "TA0201 - SE LIQUIDA POR TARIFA SOAT POR AGOTAMIENTO PRESUPUESTAL DEL CONTRATO - "
+        "CUPS 890701 CONSULTA DE URGENCIAS - Valor objetado: $ 50.000"
+    )
+    prompt, r = await _analizar(monkeypatch, tabla=tabla)
+    assert prompt, "fuera del plazo va por la IA, no por el texto canónico"
+    assert "VIGENTE A LA FECHA DE PRESTACIÓN DE LOS SERVICIOS" not in _texto(r)
+
+
+@pytest.mark.asyncio
+async def test_el_texto_fijo_tambien_avisa_de_donde_salio_la_fecha(monkeypatch, expediente):
+    """Revisión del 25-09 (D): la nota de «Revisado» solo salía cuando
+    escribía la IA; el texto fijo de tarifas escoge el contrato igual."""
+    tabla = (
+        "TA0201 - DIFERENCIA EN EL VALOR DE LA CONSULTA DE URGENCIAS CUPS 890701 - "
+        "Valor objetado: $ 50.000"
+    )
+    prompt, r = await _analizar(monkeypatch, tabla=tabla, eps="NUEVA EPS")
+    assert r.modelo_ia == "texto_fijo" and not prompt
+    assert "RIPS del expediente" in _revisado(r)
+    assert "02-04-2026" in _revisado(r)

@@ -174,11 +174,14 @@ def fechas_de_archivo(ruta: str | Path) -> FechasAtencion:
 # medio del análisis. Sin tope, un share colgado congelaría el motor entero
 # mientras Windows se rinde, que es la lección del índice del 11-09-2026. Por
 # eso se lee en un hilo aparte con tope. Lo leído se recuerda unos minutos por
-# factura, porque un mismo análisis pregunta la fecha hasta cinco veces.
+# factura. Y si el share no respondió, no se le vuelve a preguntar durante ese
+# mismo rato por ninguna factura: sin ese corte, cada factura nueva volvía a
+# esperar el tope entero (la revisión midió 9 s con tres facturas).
 
 ESPERA_MAXIMA_S = 3.0
 VIGENCIA_S = 120.0
 _recientes: dict[str, tuple[float, Optional[FechasAtencion]]] = {}
+_sin_respuesta_desde: list[float] = []  # cuándo dejó de responder el share
 
 
 @lru_cache(maxsize=64)
@@ -196,7 +199,8 @@ def _leer(ruta: str) -> FechasAtencion:
     return _fechas_en_memoria(ruta, st.st_mtime, st.st_size)
 
 
-def _leer_con_tope(ruta: str) -> FechasAtencion:
+def _leer_con_tope(ruta: str) -> Optional[FechasAtencion]:
+    """Lo leído, o None si el share no respondió a tiempo."""
     leido: list[FechasAtencion] = []
 
     def _en_el_hilo() -> None:
@@ -209,13 +213,7 @@ def _leer_con_tope(ruta: str) -> FechasAtencion:
     hilo = threading.Thread(target=_en_el_hilo, name="rips-fecha", daemon=True)
     hilo.start()
     hilo.join(ESPERA_MAXIMA_S)
-    if leido:
-        return leido[0]
-    logger.warning("El RIPS no respondió en %s s: %s", ESPERA_MAXIMA_S, ruta)
-    return FechasAtencion(
-        archivo=Path(ruta).name,
-        problema=f"el servidor de soportes no respondió en {ESPERA_MAXIMA_S:g} s",
-    )
+    return leido[0] if leido else None
 
 
 def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
@@ -243,14 +241,39 @@ def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
         (str(s["ruta"]) for s in soportes if s.get("tipo") == "rips" and s.get("ruta")),
         None,
     )
-    fechas = _leer_con_tope(ruta) if ruta else None
+    fechas = None
+    if ruta:
+        if _sin_respuesta_desde and ahora - _sin_respuesta_desde[-1] < VIGENCIA_S:
+            return None  # el share acaba de no responder: no se espera otra vez
+        fechas = _leer_con_tope(ruta)
+        if fechas is None:
+            logger.warning("El RIPS no respondió en %s s: %s", ESPERA_MAXIMA_S, ruta)
+            _sin_respuesta_desde[:] = [ahora]
+            return None
+        fechas = _de_esta_factura(fechas, factura)
     if len(_recientes) > 500:
         _recientes.clear()
     _recientes[factura] = (ahora, fechas)
     return fechas
 
 
+def _de_esta_factura(fechas: FechasAtencion, factura: str) -> FechasAtencion:
+    """Un RIPS que dice ser de otra factura no da fecha. Guarda barata: el
+    índice empareja por el nombre del archivo, y el RIPS trae su número."""
+    from app.services.soportes_autodiscovery_service import normalizar_factura
+
+    suya, pedida = normalizar_factura(fechas.factura), normalizar_factura(factura)
+    if suya and pedida and suya != pedida:
+        return FechasAtencion(
+            factura=fechas.factura,
+            archivo=fechas.archivo,
+            problema=f"el RIPS es de la factura {fechas.factura}, no de la {factura}",
+        )
+    return fechas
+
+
 def _olvidar_lo_leido() -> None:
     """Para las pruebas: que la próxima consulta vuelva al índice y al archivo."""
     _recientes.clear()
+    _sin_respuesta_desde.clear()
     _fechas_en_memoria.cache_clear()
