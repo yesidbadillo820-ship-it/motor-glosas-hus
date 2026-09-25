@@ -174,6 +174,24 @@ _PAT_HAY_DATOS_DE_LA_SOLICITUD = re.compile(
 )
 
 
+# «SIN SOLICITUD DE AUTORIZACIÓN», «NO SE EVIDENCIA SOLICITUD…», «NO APLICA
+# SILENCIO ADMINISTRATIVO» dicen lo contrario: no cuentan (revisión corta del
+# 25-09-2026).
+_NEGACION_JUSTO_ANTES = re.compile(
+    r"\b(?:SIN|NO|NI|NINGUNA|NUNCA|CARECE\s+DE|FALTA\s+DE|AUSENCIA\s+DE|"
+    r"INEXISTENCIA\s+DE)\b[^.;]{0,25}$",
+    re.IGNORECASE,
+)
+
+
+def _hay_datos_de_la_solicitud(texto_glosa: str) -> bool:
+    """¿La glosa habla de una solicitud de autorización (y no para negarla)?"""
+    for m in _PAT_HAY_DATOS_DE_LA_SOLICITUD.finditer(texto_glosa or ""):
+        if not _NEGACION_JUSTO_ANTES.search(texto_glosa[max(0, m.start() - 40) : m.start()]):
+            return True
+    return False
+
+
 def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
     """Bifurcación del SYSTEM_AU aplicada a las cláusulas anti-rebatimiento.
 
@@ -186,7 +204,7 @@ def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
     es_urgencias = bool(_PAT_AU_URGENCIAS.search(t)) and not _PAT_AU_ELECTIVO.search(t)
     if es_urgencias:
         return CLAUSULAS_POR_TIPO.get("AU", [])
-    if _PAT_HAY_DATOS_DE_LA_SOLICITUD.search(t):
+    if _hay_datos_de_la_solicitud(t):
         return _CLAUSULAS_AU_ELECTIVO
     return [c for c in _CLAUSULAS_AU_ELECTIVO if "SILENCIO" not in c["preanulacion"]]
 
