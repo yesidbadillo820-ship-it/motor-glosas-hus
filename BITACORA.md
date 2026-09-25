@@ -109,8 +109,8 @@ como prueba:
 Los casos de las tres revisiones (44 por el motor completo y 23 por la
 limpieza sola) conservan su petición. Pruebas: 49 en
 `test_el_guion_especial_de_la_ia.py`.
-Verificación local: la versión anterior (f170112a) dio VERDE (14.561
-pruebas); la de esta versión (d295d02b) corría al escribir esto.
+Verificación local de esta versión (d295d02b): **VERDE** (14.577 pruebas
+pasan, 36 omitidas).
 
 **Lo que no se arregló (anotado en PENDIENTE):**
 - Si la cláusula es el complemento de un verbo («…QUEDA CUBIERTO POR LA
