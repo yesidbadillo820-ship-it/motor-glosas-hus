@@ -72,6 +72,41 @@ class TestLaRegla:
         assert not el_art_168_viene_al_caso("")
 
 
+# Glosas de la revisión corta: la urgencia se nombra con una señal clínica y no
+# con la palabra. La red del art. 168 las reconoce (deja pasar la cita), así
+# que el prompt tiene que seguir ofreciéndola.
+SENALES_CLINICAS = [
+    "AU0201 - CONSULTA NO CORRESPONDE A LA AUTORIZADA. PACIENTE CLASIFICADO TRIAJE I",
+    "AU0102 - SERVICIO DE INTERNACION NO CORRESPONDE AL AUTORIZADO. INGRESO 04/04/2026, "
+    "PACIENTE EN SHOCK SEPTICO, SE TRASLADA A UCI",
+    "AU0101 - NUMERO DE DIAS EN HABITACION DIFIERE DE LOS DIAS AUTORIZADOS. INGRESO "
+    "04/04/2026, PACIENTE CON HEMORRAGIA DE VIAS DIGESTIVAS ALTAS",
+    "AU0801 - APOYOS DIAGNOSTICOS DIFIEREN DE LO AUTORIZADO. 04/04/2026 PACIENTE CON PARO "
+    "CARDIORRESPIRATORIO",
+]
+
+
+class TestLoQueLaRedDejaPasarSeSigueOfreciendo:
+    @pytest.mark.parametrize("fila", SENALES_CLINICAS)
+    def test_las_senales_clinicas_de_urgencia(self, fila):
+        assert el_art_168_viene_al_caso(fila)
+
+    @pytest.mark.parametrize(
+        "fila",
+        SENALES_CLINICAS
+        + [AU0601, AU0602, URGENCIAS_EN_PLURAL, SOLO_URGENCIAS, SIN_AUTORIZACION, TARIFA],
+    )
+    def test_si_la_red_deja_la_cita_el_prompt_la_ofrece(self, fila):
+        """Una dirección basta: todo lo que la red dejaría pasar al papel se
+        le ofrece a la IA. (Al revés no: «sin autorización previa» se ofrece por
+        decisión del auditor aunque la red lo quite.)"""
+        from app.services.glosa_service import _neutralizar_art_168_fuera_de_contexto
+
+        cita = "SEGÚN EL ARTÍCULO 168 DE LA LEY 100 DE 1993 EL PAGO PROCEDE."
+        if _neutralizar_art_168_fuera_de_contexto(cita, fila) == cita:
+            assert el_art_168_viene_al_caso(fila)
+
+
 class TestElAgenteJuridico:
     @pytest.mark.parametrize("fila,codigo", [(AU0601, "AU0601"), (AU0602, "AU0602")])
     def test_la_538275_ya_no_lo_recibe_como_norma_primaria(self, fila, codigo):

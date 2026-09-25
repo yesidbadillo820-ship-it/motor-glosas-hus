@@ -2805,15 +2805,23 @@ def el_art_168_viene_al_caso(texto_glosa: Optional[str]) -> bool:
     «las reglas generales del sistema».
 
     Se entrega si la glosa nombra urgencias en cualquier forma, plural incluido
-    (la misma regla de las cláusulas anti-rebatimiento), o si reclama la FALTA
-    de autorización (la misma familia de objeción de este prompt). Si no, no se
+    (la misma regla de las cláusulas anti-rebatimiento), si trae una de las
+    señales con que la red del art. 168 reconoce una urgencia (triaje, shock,
+    hemorragia, paro cardiorrespiratorio…: lo que la red deja pasar al papel se
+    sigue ofreciendo; lo cazó la revisión corta), o si reclama la FALTA de
+    autorización (la misma familia de objeción de este prompt). Si no, no se
     empuja: no se prohíbe —el módulo AU sigue diciendo cuándo aplica—, solo se
     deja de ofrecer. La red del art. 168 no cambia.
     """
     from app.services.clausulas_anti_rebatimiento import _PAT_AU_URGENCIAS
+    from app.services.glosa_service import _RE_URGENCIA_LEGITIMA
 
     t = (texto_glosa or "").upper()
-    return bool(_PAT_AU_URGENCIAS.search(t) or _FAMILIA_FALTA_DE_AUTORIZACION.search(t))
+    return bool(
+        _PAT_AU_URGENCIAS.search(t)
+        or _RE_URGENCIA_LEGITIMA.search(t)
+        or _FAMILIA_FALTA_DE_AUTORIZACION.search(t)
+    )
 
 
 _FAMILIA_FALTA_DE_AUTORIZACION = next(

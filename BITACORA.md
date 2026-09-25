@@ -88,7 +88,10 @@ la **HUS0000538275** (GL-4639 a GL-4641).
 aplica».** El motor deja de entregarle el art. 168 a la IA —como norma
 primaria, con su texto literal y en el aviso de glosa multi-concepto— solo
 cuando la glosa no nombra urgencias en ninguna forma (con plural: «ingresó por
-urgencias», «sala de urgencias») ni reclama la FALTA de autorización. Es el
+urgencias», «sala de urgencias»; y también las señales con que la red ya
+reconocía una urgencia: triaje, shock, hemorragia, paro cardiorrespiratorio)
+ni reclama la FALTA de autorización. Lo de las señales lo cazó la segunda
+revisión corta: sin eso, «paciente en shock séptico» dejaba de recibirlo. Es el
 caso del AU0601 y el AU0602, que discuten la diferencia entre lo facturado y lo
 autorizado. En «ingresó por urgencias» y en «sin autorización previa» todo
 sigue igual. No se le prohíbe nada a la IA (el módulo AU sigue diciendo cuándo
@@ -19408,6 +19411,12 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   a propósito: es lo decidido el 05-08); (2) uno de los ejemplos del prompt
   dice «URGENCIA VITAL INMINENTE» y sale también en glosas programadas. Verlos
   con un caso real.
+- La parte de «falta de autorización» del art. 168 usa la regla que el prompt
+  ya tenía para esa objeción, y no reconoce «NO SE AUTORIZÓ», «AUTORIZACIÓN
+  NEGADA», «SIN AUTORIZAR», «NO CUENTA CON AUTORIZACIÓN», «FALTA AUTORIZACIÓN»
+  (sin «de») ni «SIN ORDEN». En esas la IA deja de recibir el art. 168, pero el
+  papel no cambia: la red ya quitaba la cita. Si se quiere que cuenten, se
+  amplía esa regla (la usa también el aviso de segunda objeción).
 - **El corte del AU0601 (GL-4639) en «…EL TÉRMINO DE DIEZ», sin petición:**
   se reproduce exacto si la IA entrega la respuesta sin cerrar el argumento, y
   el motor la pasa como «VALIDADO». Falta el texto crudo de la IA (comando en
