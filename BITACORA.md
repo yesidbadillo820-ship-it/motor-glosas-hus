@@ -58,9 +58,15 @@
 **La causa del CL0101, encontrada en el código.** El motor lee a lo sumo 3
 documentos del expediente, 5.000 caracteres de cada uno, en un orden fijo:
 historia clínica, RIPS y factura electrónica.
-- La epicrisis no está en esa lista. En esta factura la IA recibió el
-  comienzo de la historia clínica, el RIPS en formato JSON y la factura.
-  Nunca vio la epicrisis, la hoja de estancia ni la descripción quirúrgica.
+- La epicrisis no está en esa lista. En esta factura, el lector le dio a la
+  IA el comienzo de la historia clínica, el RIPS en formato JSON y la
+  factura: 3 de 13 documentos. No le dio la epicrisis, la hoja de estancia
+  ni la descripción quirúrgica.
+- **Corrección, 28-09:** hay otro camino, el pre-pass del auditor forense.
+  Si el PC tiene clave de Anthropic, Claude lee la epicrisis con otros cuatro
+  PDF y le pasa a la IA un mapa de folios. Si corrió en esa corrida, la IA
+  recibió algo de la epicrisis por ahí. Desde aquí no se sabe: el registro del
+  PC dice «Auditor forense pre-pass OK» o «falló».
 - La propia pantalla dice «La causal CL0101 exige la historia clínica y la
   epicrisis», y la epicrisis no se le entregó a la IA.
 - Hay dos reglas distintas para escoger documentos. La del auditor forense lee
@@ -73,20 +79,53 @@ historia clínica, RIPS y factura electrónica.
 - El RIPS, el XML y el CUV no se leen de relleno. Solo entran cuando la causal
   los pide, como FA o DE.
 - Se leen hasta 5 documentos, 5.000 caracteres de cada uno, como antes.
-- Con el expediente real de esta factura, el CL0101 recibe ahora la historia
+- Con el expediente real de esta factura, para el CL0101 se leen la historia
   clínica, la epicrisis, la factura, la hoja de medicamentos y la descripción
-  quirúrgica (DQX). Con el código de antes recibía 3 de 13: historia clínica,
-  RIPS y factura.
+  quirúrgica (DQX). Con el código de antes se leían 3 de 13: historia
+  clínica, RIPS y factura.
+- **Lo que de verdad le llega a la IA depende del tamaño de la glosa** (lo
+  encontró la revisión corta):
+  - en una glosa «simple», el prompt corta los soportes a 12.000 caracteres.
+    Le caben la historia y la epicrisis; los otros tres quedan por fuera;
+  - en una «compleja» el tope es 40.000, y le llegan los 5.
+  - La epicrisis sí llega en los dos casos, que era lo que faltaba.
 - La hoja de estancia (PDE) sigue por fuera en esta factura, porque va detrás
   en el orden del forense.
-- Costo:
-  - hasta 25.000 caracteres de soportes por consulta, en vez de 15.000;
-  - si alguno de los documentos nuevos es escaneado, se le pasa OCR;
+- **Arreglos de la revisión corta:**
+  - el OCR, que se cobra, se le pasa solo a lo que exige la causal (y a la
+    historia clínica si la causal no exige nada, como antes); lo demás se lee
+    solo si ya trae texto. Con todo escaneado, el CL0101 pasa de 5 OCR a 2;
+  - un archivo que no es PDF ni texto (una imagen) ya no entra al prompt;
+  - el código de la glosa se saca con la misma limpieza que usa el servicio;
+    «&&&GLOSA///CL0101_» da CL0101, y antes daba vacío;
+  - la prueba de la ruta ya no toca el share real ni el auditor forense.
+- **Costo:**
+  - en las glosas simples, el prompt no crece, porque el tope sigue en 12.000;
+  - en las complejas, hasta 25.000 caracteres de soportes en vez de 15.000;
+  - hay OCR solo si la epicrisis o la historia son escaneadas;
   - cada glosa que se vuelva a analizar consulta la IA de nuevo la primera
     vez.
-- Pruebas: `tests/test_api/test_la_ia_lee_lo_que_exige_la_causal.py` (13), con
-  los 13 archivos reales del expediente.
-- Verificación local y revisión corta: corrían al escribir esto.
+- Pruebas: `tests/test_api/test_la_ia_lee_lo_que_exige_la_causal.py` (17), con
+  los 13 archivos reales del expediente. Una de ellas mira lo que de verdad
+  llega al prompt.
+- **Para decidir (Yesid):**
+  - En las glosas simples le caben 2 de los 5. Si quiere que le lleguen los
+    5, se sube el tope en el PC, sin cambiar código: variable
+    `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`, hoy en 12.000. Costo: más texto en cada
+    glosa simple.
+  - La descripción quirúrgica (DQX) no tiene tipo propio en el índice: entra
+    solo porque va primero entre los anexos sueltos. ¿Debe pedirse en las
+    glosas AU y CL?
+  - Una glosa TA sin el PDF de la factura se queda sin ningún documento de
+    facturación. ¿Debe usarse el XML o el RIPS de respaldo?
+- **Visto de paso, sin tocar (viene de antes):**
+  - «Re-analizar con IA» (`/glosas/{id}/reanalizar`) y `/glosas/generar-lote`
+    no leen el expediente, aunque el botón dice «usando los datos del
+    expediente».
+  - El inventario de soportes que va en el contexto tapa la red que avisa
+    cuando el escrito dice lo que registra el RIPS sin haberlo leído.
+  - El pre-pass forense y este lector le pasan OCR, cada uno por su lado, al
+    mismo documento escaneado.
 
 Falta grabar los tres papeles en el juego dorado, en el PC.
 
