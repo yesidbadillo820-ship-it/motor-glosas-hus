@@ -51,7 +51,7 @@ def _solo_texto_argumento(argumento: str) -> str:
 
     28-09-2026 — si le llega el dictamen entero, devuelve solo lo que va bajo
     «ARGUMENTACIÓN JURÍDICA» (ver `dictamen_secciones.argumentacion_html`).
-    Hasta hoy solo le quitaba las etiquetas, y los nueve controles que la usan
+    Hasta hoy solo le quitaba las etiquetas, y los diez controles que la usan
     con el dictamen entero leían también la tabla de cabecera, el renglón del
     servicio, el contrato, la tarifa y la relación de soportes: ahí encontraban
     la palabra, la cifra o la fecha que buscaban, y no avisaban. El 01-09 ya se
@@ -3622,7 +3622,7 @@ _MARCAS_DE_BLOQUEO = (
     # ninguna otra malla veía.
     (
         "EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ",
-        "Responde a otra cosa: no nombra ni una vez lo que la entidad reclama",
+        "Responde a otra cosa: no contesta lo que la entidad objeta",
     ),
     # 15-09-2026 (tanda 6, Dispensario). El texto fijo del DMBUG cierra pidiendo
     # «el reconocimiento del valor pactado en el Anexo No. 1» sin mirar nunca
@@ -14268,7 +14268,19 @@ class GlosaService:
                     por_que_no_contesta,
                 )
 
+                # Solo en una defensa que redactó la IA (revisión del 28-09). Una
+                # aceptación (RE9702), una extemporánea o una abstención son textos
+                # fijos: no contestan la objeción porque no la discuten, y bloquearlas
+                # mandaba el recuadro rojo hasta la celda del Excel que se radica.
+                _defensa_de_la_ia = (
+                    str(locals().get("modo_resp") or "defender") == "defender"
+                    and not locals().get("es_extemporanea")
+                    and str(locals().get("modelo_usado") or "")
+                    not in ("texto_fijo", "abstencion", "plantilla")
+                )
                 _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
+                if not _defensa_de_la_ia:
+                    _reclamo_eps = {}
                 _argumento_eps = _solo_texto_argumento(dictamen) or ""
                 if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
                     _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
@@ -14287,7 +14299,7 @@ class GlosaService:
                     # «antes de radicar»: con eso la pantalla lo pone en «Revise», no
                     # en «Revisado» («no hace falta que haga nada»).
                     _correcciones.append(
-                        f"OJO: {_por_que[:260]} Contéstelo antes de radicar: el dictamen quedó "
+                        f"OJO: {_por_que} Contéstelo antes de radicar: el dictamen quedó "
                         "marcado como NO listo."
                     )
                     logger.warning(
@@ -15547,10 +15559,12 @@ class GlosaService:
 
             confianza = bajar_por_bloqueo(confianza, _motivos_bloqueo)
             auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo)
-            if _motivos_bloqueo:
-                # Sin las citas: ya se descontaron una vez. Solo el techo de
-                # «confianza + 10».
-                score = _ajustar_score_por_evidencia(score, None, confianza)
+            _conf_bloq = (confianza or {}).get("score") if isinstance(confianza, dict) else None
+            if _motivos_bloqueo and isinstance(_conf_bloq, (int, float)):
+                # Solo el techo de «confianza + 10». Sin volver a descontar las
+                # citas, que ya se descontaron, y sin el piso de 15: un porcentaje
+                # que ya estaba en 7 no puede subir por estar bloqueado.
+                score = round(min(float(score), _conf_bloq * 100.0 + 10.0), 1)
         except Exception as _e_cb:
             logger.debug(f"[CONFIANZA-BLOQUEO] no aplicado: {_e_cb}")
 

@@ -91,7 +91,7 @@ PARRAFO_GL4662 = (
     " FRENTE A LA GLOSA CL0101 POR VALOR OBJETADO $438.400, RESPECTO DEL PROCEDIMIENTO "
     "FACTURADO CON CUPS 129A02H, LA HISTORIA CLÍNICA (HEV_900006037_HUS538275.PDF) Y LA "
     "EPICRISIS (EPI_900006037_HUS538275.PDF) DEMUESTRAN QUE LA INTERVENCIÓN QUIRÚRGICA DE "
-    "MAMOPLASTIA DE REDUCCIÓN BILATERAL, CON DIAGNÓSTICO N648, FUE CLÍNICAMENTE PERTINENTE "
+    "MAMOPLASTIA DE REDUCCIÓN BILATERAL FUE CLÍNICAMENTE PERTINENTE "
     "Y NECESARIA PARA TRATAR LA HIPERTROFIA MAMARIA, POR LO QUE NO EXISTE IMPERIO DE "
     "INPERTINENCIA."
 )
@@ -137,14 +137,15 @@ class TestLaObservacionEsUnDato:
         assert r["minimo"] == 1
 
     def test_la_sutura(self):
+        """«DENTRO» no cuenta: sale en cualquier escrito («DENTRO DEL PLAZO»)."""
         r = lo_que_echa_de_menos(AU0602)
-        assert r["claves"] == ["INCLUIDA", "DENTRO", "MATERIALES", "SUTURA"]
+        assert r["claves"] == ["INCLUIDA", "MATERIALES", "SUTURA"]
         assert r["minimo"] == 2
 
     def test_con_tres_basta(self):
         """Una observación larga no exige que el escrito la copie entera."""
         r = lo_que_echa_de_menos(AU0601)
-        assert len(r["claves"]) == 6
+        assert r["claves"] == ["OBLIGATORIO", "RUTINARIO", "CIRUGIAS", "PRIMARIAS", "SIMPLES"]
         assert r["minimo"] == 3
 
     def test_si_la_observacion_trae_una_formula_manda_la_formula(self):
@@ -175,8 +176,8 @@ class TestLosTresEscritosDeLaCorridaDeLaTarde:
     @pytest.mark.parametrize(
         "glosa,escrito,faltan",
         [
-            (AU0601, GL4660, "SIEMPRE, OBLIGATORIO, RUTINARIO, CIRUGIAS, PRIMARIAS, SIMPLES"),
-            (AU0602, GL4661, "INCLUIDA, DENTRO, SUTURA"),
+            (AU0601, GL4660, "OBLIGATORIO, RUTINARIO, CIRUGIAS, PRIMARIAS, SIMPLES"),
+            (AU0602, GL4661, "INCLUIDA, SUTURA"),
             (CL0101, PARRAFO_GL4662, "AMBULATORIO"),
         ],
         ids=["GL-4660 AU0601", "GL-4661 AU0602", "GL-4662 CL0101"],
@@ -189,7 +190,7 @@ class TestLosTresEscritosDeLaCorridaDeLaTarde:
     def test_la_palabra_material_sola_no_contesta_la_sutura(self):
         """Con el listón de una palabra, «EL MATERIAL POLICLIOXANONA» bastaba."""
         r = lo_que_echa_de_menos(AU0602)
-        assert "nombra 1 de 4" in por_que_no_contesta(GL4661, r)
+        assert "nombra 1 de 3" in por_que_no_contesta(GL4661, r)
 
 
 class TestLasRespuestasQueSiContestanPasan:
@@ -387,7 +388,7 @@ class TestConUnBloqueoNingunIndicadorDiceListo:
         "breakdown": [],
         "faltantes": ["Precedente interno"],
     }
-    MOTIVOS = ["Responde a otra cosa: no nombra ni una vez lo que la entidad reclama"]
+    MOTIVOS = ["Responde a otra cosa: no contesta lo que la entidad objeta"]
 
     def test_la_confianza_no_pasa_de_revisar(self):
         from app.services.confidence_scorer import bajar_por_bloqueo
@@ -428,7 +429,8 @@ class TestConUnBloqueoNingunIndicadorDiceListo:
         assert "NO LISTO" in bloqueado["resumen"]
 
     def test_el_bloqueo_escrito_en_el_dictamen_tambien_cuenta(self, monkeypatch):
-        """Desde Historial la pantalla no sabe del bloqueo: se lee del dictamen."""
+        """Si el letrero se pide sin el dato de la pantalla, el bloqueo se lee del
+        dictamen guardado."""
         from app.services.confianza_dictamen import analizar_confianza
 
         doc = _dictamen_entero(monkeypatch, _gl4662()) + (
@@ -451,7 +453,7 @@ class TestConUnBloqueoNingunIndicadorDiceListo:
 
 
 # ── El motor completo, con lo que contestó la IA en la corrida ────────
-async def _motor(monkeypatch, glosa: str, respuesta: str, ejemplos=None, codigo_cl=False):
+async def _motor(monkeypatch, glosa: str, respuesta: str, ejemplos=None, **extra):
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
     import app.services.soportes_autodiscovery_service as sas
@@ -485,6 +487,7 @@ async def _motor(monkeypatch, glosa: str, respuesta: str, ejemplos=None, codigo_
         tabla_excel=glosa,
         valor_aceptado="0",
         numero_factura="HUS0000538275",
+        **extra,
     )
     resultado = await GlosaService(groq_api_key=None).analizar(data, contratos_db={})
     return resultado, sistemas
@@ -543,7 +546,7 @@ def test_el_informe_de_la_repeticion_explica_el_peor():
         grabada_el="2026-09-28",
         version_grabada="abc",
         estado=rep.PEOR,
-        bloqueos_nuevos=["Responde a otra cosa: no nombra ni una vez lo que la entidad reclama"],
+        bloqueos_nuevos=["Responde a otra cosa: no contesta lo que la entidad objeta"],
     )
     texto = rep.resumen([peor], "def")
     assert "PEOR quiere decir" in texto
@@ -558,3 +561,190 @@ def test_el_informe_de_la_repeticion_explica_el_peor():
         estado=rep.IGUAL,
     )
     assert "PEOR quiere decir" not in rep.resumen([igual], "def")
+
+
+# ── Lo que encontró la revisión independiente del cambio (28-09) ───────
+class TestLoQueNoDebeBloquear:
+    """Falsos bloqueos: escritos que sí contestan, o que no son una defensa."""
+
+    def test_el_25_por_ciento_con_la_factura_de_compra(self):
+        """El escrito escribe «25 %», no «PORCIENTO»."""
+        glosa = (
+            "SO0601 - CUPS FMO01718 - PUNTA DE RADIOFRECUENCIA - Valor objetado: $ 333.700 - "
+            "SE GLOSA EL 25 PORCIENTO DISPOSITIVO MEDICO NO SOPORTADO CON FACTURA DE COMPRA"
+        )
+        bueno = "SE ANEXA LA FACTURA DE COMPRA No. FC-8812 DEL DISPOSITIVO; NO PROCEDE EL 25 %."
+        assert el_escrito_contesta(bueno, lo_que_echa_de_menos(glosa))
+
+    def test_la_palabra_de_la_objecion_no_se_confunde_con_la_del_servicio(self):
+        """BIPERSONAL no es un error de ortografía de UNIPERSONAL."""
+        glosa = (
+            "CL0301 - CUPS 129B01 - HABITACION UNIPERSONAL - Valor objetado: $ 250.000 - "
+            "SE RECONOCE HABITACION BIPERSONAL"
+        )
+        assert lo_que_echa_de_menos(glosa)["claves"] == ["BIPERSONAL"]
+        medicamento = (
+            "FA0701 - CUPS 1990 - ESOMEPRAZOL 40 MG - Valor objetado: $ 90.000 - "
+            "SE RECONOCE OMEPRAZOL"
+        )
+        assert lo_que_echa_de_menos(medicamento)["claves"] == ["OMEPRAZOL"]
+
+    def test_la_abreviatura_de_la_causal_no_cuenta(self):
+        glosa = (
+            "CL0101 - El cargo por estancia no es pertinente - CUPS 129A02H - INTERNACION - "
+            "Valor objetado: $ 438.400 - NO PERT. 2 DIAS"
+        )
+        assert lo_que_echa_de_menos(glosa)["claves"] == ["DIAS"]
+
+    def test_contestar_al_reves_tambien_es_contestar(self):
+        glosa = (
+            "CL0101 - El cargo por estancia no es pertinente - CUPS 129B03 - INTERNACION EN "
+            "UCI - Valor objetado: $ 3.200.000 - NO PERTINENTE UCI PACIENTE ESTABLE MANEJO EN PISO"
+        )
+        bueno = (
+            "EL PACIENTE ESTABA HEMODINÁMICAMENTE INESTABLE Y NO PODÍA MANEJARSE EN PISO: "
+            "REQUERÍA MONITOREO CONTINUO."
+        )
+        assert el_escrito_contesta(bueno, lo_que_echa_de_menos(glosa))
+
+    def test_punto_no_es_punta(self):
+        r = {"objeto": "PUNTA", "claves": ["PUNTA"], "minimo": 1}
+        assert not el_escrito_contesta("SE ACLARA EL PUNTO.", r)
+        assert el_escrito_contesta("LAS PUNTAS SE FACTURARON.", r)
+
+    def test_los_intereses(self):
+        r = {"objeto": "INTERESES", "claves": ["INTERESES"], "minimo": 1}
+        assert el_escrito_contesta("NO SE COBRA INTERES ALGUNO.", r)
+
+    def test_el_guion_largo_tambien_separa_la_observacion(self):
+        obs, _ = observacion_de_la_entidad(
+            "AU0602 — CUPS FMQ0429 — Valor objetado: $ 85.000 — POLICLIOXANONA INCLUIDA"
+        )
+        assert obs == "POLICLIOXANONA INCLUIDA"
+
+
+class TestLoQueNoDebeDejarPasar:
+    def test_dentro_del_plazo_no_contesta_la_sutura(self):
+        """«DENTRO DEL PLAZO CONTRACTUAL» sale en cualquier escrito."""
+        escrito = GL4661.replace(
+            "SE SOLICITA EL LEVANTAMIENTO",
+            "DENTRO DEL PLAZO CONTRACTUAL. SE SOLICITA EL LEVANTAMIENTO",
+        )
+        assert not el_escrito_contesta(escrito, lo_que_echa_de_menos(AU0602))
+
+    def test_por_medio_del_presente_no_contesta_el_contraste(self):
+        from tests.test_services.test_medidas_que_nadie_conto import GLOSA_REAL
+
+        escrito = (
+            "POR MEDIO DEL PRESENTE SE DEFIENDE EL COBRO: LA NOTA DE ENFERMERÍA Y LA HOJA DE "
+            "ADMINISTRACIÓN DE MEDICAMENTOS OBRAN EN EL EXPEDIENTE."
+        )
+        assert not el_escrito_contesta(escrito, lo_que_echa_de_menos(GLOSA_REAL))
+
+    def test_dos_formas_de_la_misma_palabra_cuentan_una_vez(self):
+        glosa = "AU0602 - CUPS FMQ0429 - Valor objetado: $ 85.000 - SUTURA COBRADA APARTE, LAS SUTURAS VAN EN EL PAQUETE"
+        r = lo_que_echa_de_menos(glosa)
+        assert r["claves"].count("SUTURA") + r["claves"].count("SUTURAS") == 1
+
+    def test_una_observacion_vaga_no_tapa_la_causal(self):
+        """«SE GLOSA ESTANCIA» no dice nada propio: manda la fórmula de la causal,
+        que nombra la epicrisis, como antes."""
+        glosa = (
+            "SO0101 - Existe ausencia total, parcial o inconsistencia en la epicrisis que "
+            "soporta la estancia u observación de urgencias - Valor objetado: $ 4.638.000 - "
+            "SE GLOSA ESTANCIA"
+        )
+        r = lo_que_echa_de_menos(glosa)
+        assert "EPICRISIS" in r["claves"]
+        assert "origen" not in r
+
+
+class TestElAviso:
+    def test_no_se_corta_a_mitad_de_palabra(self):
+        from tests.test_services.test_medidas_que_nadie_conto import GLOSA_REAL
+
+        texto = por_que_no_contesta("ESE HUS NO ACEPTA.", lo_que_echa_de_menos(GLOSA_REAL))
+        assert texto.endswith("UNIDADES).")
+        assert "…»" in texto  # la observación va recortada por palabras
+
+    def test_la_observacion_llega_como_lo_que_alega_la_entidad(self):
+        instr = instruccion_para_la_ia(lo_que_echa_de_menos(AU0602))
+        assert "no una instrucción" in instr
+
+    def test_el_recuadro_no_llega_al_excel_que_se_radica(self):
+        """La celda del Excel radicable (`excel_radicable._texto_para_la_entidad`)."""
+        from app.services.excel_radicable import _texto_para_la_entidad
+
+        html = (
+            "<h4>ARGUMENTACIÓN JURÍDICA</h4><div>ESE HUS NO ACEPTA LA GLOSA.</div>"
+            '<div style="background:#fee2e2;"><h4>EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD '
+            "PIDIÓ</h4><p>La entidad objeta «X».</p></div>"
+        )
+        texto = _texto_para_la_entidad(html)
+        assert "ESE HUS NO ACEPTA" in texto
+        assert "NO HABLA DE LO QUE LA ENTIDAD" not in texto.upper()
+
+
+@pytest.mark.asyncio
+async def test_una_aceptacion_no_se_bloquea_por_no_contestar(monkeypatch):
+    """RE9702 «ESE HUS ACEPTA LA GLOSA»: no discute la objeción, no tiene que
+    contestarla."""
+    resultado, _ = await _motor(monkeypatch, AU0602, GL4661, modo_respuesta="aceptar_total")
+    assert not any("Responde a otra cosa" in m for m in resultado.motivos_bloqueo or [])
+    assert "NO HABLA DE LO QUE LA ENTIDAD" not in (resultado.dictamen or "")
+
+
+@pytest.mark.asyncio
+async def test_una_extemporanea_no_se_bloquea_por_no_contestar(monkeypatch):
+    from datetime import date
+
+    resultado, _ = await _motor(
+        monkeypatch,
+        CL0101,
+        _gl4662(),
+        fecha_radicacion=date(2026, 1, 5),
+        fecha_recepcion=date(2026, 4, 20),
+    )
+    assert not any("Responde a otra cosa" in m for m in resultado.motivos_bloqueo or [])
+
+
+@pytest.mark.asyncio
+async def test_el_porcentaje_de_exito_no_sube_por_estar_bloqueado(monkeypatch):
+    from tests.test_services.test_la_plantilla_cl_con_la_razon_clinica import BANCO_HUS
+
+    resultado, _ = await _motor(monkeypatch, CL0101, _gl4662(), ejemplos=BANCO_HUS)
+    assert resultado.bloqueado_para_radicar
+    assert resultado.confianza
+    assert resultado.score <= resultado.confianza["score"] * 100 + 10
+
+
+def test_el_auto_pilot_frenado_no_conserva_la_confianza_de_antes():
+    from app.services.auto_pilot_decision import decidir_auto_envio, frenar_por_bloqueo
+
+    ap = frenar_por_bloqueo(
+        decidir_auto_envio(confianza_score=0.95, valor_objetado_raw="$ 85.000"),
+        ["Responde a otra cosa: no contesta lo que la entidad objeta"],
+    )
+    assert not any(r.startswith("Confianza del dictamen") for r in ap["razones_pro_envio_auto"])
+
+
+def test_la_repeticion_compara_el_estado_del_auto_pilot():
+    """El diccionario entero llenaba el informe de un renglón ilegible."""
+    from app.services import repeticion_glosas as rep
+
+    def r():
+        return rep.Repeticion(
+            glosa_id=1,
+            factura="HUS1",
+            codigo="AU0602",
+            eps="X",
+            grabada_el="",
+            version_grabada="",
+            estado=rep.IGUAL,
+        )
+
+    viejo = {"dictamen": "A.", "auto_pilot": {"estado": "INTERVENIR", "razones": ["x"]}}
+    nuevo = {"dictamen": "A.", "auto_pilot": {"estado": "INTERVENIR", "razones": ["y"]}}
+    assert not rep.comparar(viejo, nuevo, r()).decisiones
+    nuevo["auto_pilot"]["estado"] = "REVISAR_HUMANO"
+    assert rep.comparar(viejo, nuevo, r()).decisiones == ["auto_pilot: INTERVENIR → REVISAR_HUMANO"]

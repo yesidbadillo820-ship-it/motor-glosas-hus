@@ -226,6 +226,13 @@ def comparar(viejo: dict, nuevo: dict, r: Repeticion) -> Repeticion:
     r.hallazgos_que_se_fueron = [limpiar(h) for h in (h_antes - h_ahora).elements()]
     for campo in _CAMPOS_DE_DECISION:
         antes, ahora = _valor(viejo.get(campo)), _valor(nuevo.get(campo))
+        if campo == "auto_pilot":
+            # Lo que decide es el estado. El diccionario entero, con sus
+            # razones y su diagnóstico, llenaba el informe de un renglón ilegible.
+            antes, ahora = (
+                _valor(v.get("estado") if isinstance(v, dict) else v)
+                for v in (viejo.get(campo), nuevo.get(campo))
+            )
         if antes != ahora:
             r.decisiones.append(limpiar(f"{campo}: {antes or '—'} → {ahora or '—'}"))
     corr_antes = [str(c) for c in (viejo.get("correcciones") or [])]

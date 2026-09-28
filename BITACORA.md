@@ -184,9 +184,9 @@ verificador acertó.
   «Revise» y no en «Revisado» («no hace falta que haga nada»).
 
 **Con los textos reales:** de los 5 verdes, **3 quedan «NO LISTO»** con el
-motivo a la vista: el AU0602 («faltan INCLUIDA, DENTRO, SUTURA»), el CL0101
+motivo a la vista: el AU0602 («faltan INCLUIDA, SUTURA»), el CL0101
 («falta AMBULATORIO», y además el aviso de la razón clínica) y el FA0701
-(nombra 0 de 12 palabras de la objeción). Las respuestas buenas que ya había
+(nombra 0 de 10 palabras de la objeción). Las respuestas buenas que ya había
 en las pruebas pasan, entre ellas el párrafo real que se radicó del contraste.
 
 **Lo que este cambio NO arregla (ver PENDIENTE):**
@@ -210,16 +210,59 @@ en las pruebas pasan, entre ellas el párrafo real que se radicó del contraste.
   Se mide en la muestra de 30 glosas del Dispensario, no volviendo a correr
   estos lotes.
 
+**La revisión independiente encontró fallas; se arreglaron las del cambio:**
+- **La más grave: el freno también bloqueaba textos fijos.** Una aceptación
+  (RE9702 «ESE HUS ACEPTA LA GLOSA») o una extemporánea salían «NO LISTO» por
+  «no contestar» una objeción que no discuten. Además, el recuadro rojo se
+  colaba en la celda del Excel que se radica ante la entidad. Ahora:
+  - el freno corre solo en una defensa que redactó la IA;
+  - el recuadro está en la lista de cuadros internos que no salen del
+    hospital, como los de «tarifa pactada encontrada».
+- **Bloqueaba escritos que sí contestan:**
+  - «25 PORCIENTO» cuando el escrito dice «25 %»;
+  - «INESTABLE» para contestar «ESTABLE»;
+  - «BIPERSONAL» y «OMEPRAZOL», que se descartaban por parecerse a
+    «UNIPERSONAL» y «ESOMEPRAZOL» del servicio;
+  - la abreviatura «PERT.» de la causal, que contaba como palabra propia.
+- **Dejaba pasar escritos que no contestan:**
+  - con palabras de relleno, como «DENTRO DEL PLAZO» o «POR MEDIO DEL
+    PRESENTE»;
+  - con dos formas de la misma palabra, «SUTURA» y «SUTURAS», que contaban
+    doble.
+  - Ahora se compara por forma: plural y género en las palabras largas, sin
+    confundir «PUNTO» con «PUNTA».
+- **Una observación vaga («SE GLOSA ESTANCIA») tapaba la fórmula de la
+  causal** de la SO0101, que nombra la epicrisis. Ahora, si la observación no
+  dice nada propio, manda la causal, como antes.
+- **Arreglos menores:**
+  - el motivo ya no dice «ni una vez» cuando el aviso dice «nombra 1 de 3»;
+  - el aviso no se corta a mitad de palabra;
+  - el auto-pilot ya no conserva «confianza 95 %» al lado de 69 %;
+  - el porcentaje de éxito ya no sube a 15 por estar bloqueado;
+  - la observación entra a la IA como lo que alega la entidad, con tope de
+    largo, y no como una orden;
+  - la repetición compara solo el estado del auto-pilot.
+- **Visto y dejado así (ver PENDIENTE):**
+  - La relación de soportes ya no cuenta como respuesta en una glosa por
+    falta de un documento. El escrito tiene que nombrarlo, que es lo que
+    dice el panel del motor desde el 16-09.
+  - «TARIFARIO» ya no cuenta como «TARIFA».
+  - El reanálisis en lote pone la observación antes del valor y no se
+    reconoce; ahí el freno sigue como antes.
+  - La confianza guardada de un escrito bloqueado queda en 69 %.
+
 **Pruebas:**
-- 38 nuevas en `tests/test_services/test_la_observacion_de_la_entidad.py`, con
+- 58 nuevas en `tests/test_services/test_la_observacion_de_la_entidad.py`, con
   los textos de la entidad y de los escritos de esta tarde, sin datos del
-  paciente. Pasan por el documento con sus 13 soportes y por el motor
-  completo.
+  paciente. Pasan por el documento con sus 13 soportes, por el motor
+  completo y por cada falla de la revisión. Las de la aceptación, la
+  extemporánea y el Excel fallan con el código anterior.
 - El CL0101 real pasado por el motor completo: con el código de antes no
   salían ni el aviso de la razón clínica ni el freno; con el nuevo salen los
   dos.
-- Verificación local (`bash scripts/verificar.sh`): **VERDE**, 14.864 pruebas
-  pasan y 36 se saltan.
+- Verificación local (`bash scripts/verificar.sh`), con los arreglos de la
+  revisión: **VERDE**, 14.884 pruebas pasan y 36 se saltan; los 297 papeles
+  del juego dorado pasan.
 
 ### Paso 1: el motor graba cada glosa y las repite sin la IA (28-09)
 
@@ -20763,6 +20806,34 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   valor, servicio) los escribe el motor.
 - **Frases dañadas de la IA:** «NO EXISTE IMPERIO DE INPERTINENCIA» (CL0101,
   GL-4662). No hay control que las vea.
+- **De la revisión independiente del 28-09, sin tocar:**
+  - **Los otros recuadros rojos** («AFIRMA CUMPLIR UN ANEXO…», «EL MOTOR HIZO
+    LA CUENTA Y EL ESCRITO NO LA MUESTRA», etc.) tampoco están en la lista de
+    cuadros internos: si un escrito bloqueado se exporta, salen en la celda
+    del Excel. Se arregló solo el del freno, que con este cambio sale mucho
+    más.
+  - **Después de «Refinar con IA»** se cambia solo el argumento: el recuadro
+    rojo viejo se queda en el dictamen, y el letrero sigue diciendo «NO LISTO»
+    aunque el refinado lo haya corregido.
+  - **La relación de soportes ya no cuenta como respuesta** en una glosa por
+    falta de un documento: el argumento tiene que nombrarlo. Es lo que pide
+    el panel del motor desde el 16-09 («nómbrelo en el escrito con su folio y
+    su fecha»), pero es un cambio: hay escritos que antes pasaban.
+  - **«TARIFARIO» ya no cuenta como «TARIFA»**: se compara la palabra entera.
+  - **El reanálisis en lote** (`app/api/routers/glosas.py`) arma el texto con
+    la observación antes del valor: ahí no se reconoce y el freno sigue como
+    antes.
+  - **La confianza guardada** de un escrito bloqueado queda en 69 % «medio».
+    Las comparaciones de modelos de `diagnostico_calidad.py` la usan: desde
+    el 28-09 un modelo que produce más escritos bloqueados sale más bajo, y
+    las cifras de antes y después no son del todo comparables.
+  - **Nombres en la observación:** si la entidad firma la observación («DR…
+    AUDITOR MÉDICO»), los nombres cuentan como palabras propias. No se vio en
+    las observaciones reales que hay en las pruebas.
+  - **Un `</div>` suelto dentro del argumento** lo cortaría para los
+    controles. La IA no escribe HTML; no se ha visto.
+  - Fuera del cambio: `excel_radicable.py` compara el puntaje contra 0,50 en
+    una escala de 0 a 100, así que esa rama nunca aplica.
 
 ### La grabadora de glosas (28-09 — ver «Paso 1» arriba)
 

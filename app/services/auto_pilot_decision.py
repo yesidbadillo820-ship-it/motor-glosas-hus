@@ -222,6 +222,12 @@ def frenar_por_bloqueo(auto_pilot: dict | None, motivos_bloqueo) -> dict | None:
     contra = list(frenado.get("razones_contra_envio_auto") or [])
     contra += [f"El motor no deja radicar el escrito: {m}" for m in motivos_bloqueo]
     frenado["razones_contra_envio_auto"] = contra
+    # La confianza de antes del bloqueo ya no vale: al lado dice 69 % REVISAR.
+    frenado["razones_pro_envio_auto"] = [
+        r
+        for r in (frenado.get("razones_pro_envio_auto") or [])
+        if not str(r).startswith("Confianza del dictamen")
+    ]
     frenado["auto_enviable"] = False
     frenado["estado"] = "INTERVENIR"
     frenado["color"] = "#dc2626"
