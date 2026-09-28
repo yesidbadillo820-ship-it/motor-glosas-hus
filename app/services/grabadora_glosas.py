@@ -47,13 +47,14 @@ CÓMO SE APAGA
 NUNCA TUMBA UN ANÁLISIS
 -----------------------
 Si la grabación falla (disco lleno, archivo bloqueado), queda en el log y el
-escrito sale igual.
+escrito sale igual. Y el análisis no la espera: se escribe en un hilo aparte,
+en fila, para que un corte de tiempo no se lleve un escrito ya terminado.
 """
 
 from __future__ import annotations
 
-import asyncio
 import base64
+import concurrent.futures
 import contextlib
 import contextvars
 import functools
@@ -81,9 +82,19 @@ DIAS_POR_DEFECTO = 120
 TOPE_MB_POR_DEFECTO = 2048
 TOPE_PDF_MB = 20
 
-# Interruptores que cambian el camino del análisis. Se guardan con cada glosa
-# para repetirla por el mismo camino.
-BANDERAS = ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO")
+# Interruptores que cambian el camino del análisis y se leen del entorno en el
+# momento. Se guardan con cada glosa para repetirla por el mismo camino.
+BANDERAS = (
+    "QUALITY_GATE_ENABLED",
+    "QUALITY_GATE_ROLLOUT_PCT",
+    "TOOL_USE_HABILITADO",
+    "MULTI_AGENT_HABILITADO",
+    "MULTI_CODIGO_DICTAMENES",
+    "MAX_CODIGOS_DICTAMEN_OVERRIDE",
+    "GLOSA_MULTIMODAL_AUTO",
+    "ROUTING_VALOR_SOLO_MIN",
+    "ANTHROPIC_MODEL_OPUS",
+)
 
 # Papeles de las llamadas a la IA dentro de un análisis. El de la llamada
 # principal es el que rige por defecto; el reintento y el refinamiento se
@@ -149,27 +160,23 @@ class Sesion:
 
         Se busca por papel, no por turno: si el código de hoy ya no hace el
         reintento, la respuesta del reintento no puede terminar contestando el
-        refinamiento. Dentro del papel manda la misma función; si no la hay,
-        la primera respuesta buena de ese papel (la principal que se grabó con
-        los PDF sirve para la principal de texto).
+        refinamiento. Dentro del papel manda, en este orden:
+          1. la llamada con el MISMO prompt: en una factura con varios códigos,
+             cada sección se pide con el papel principal, y la respuesta de la
+             sección 2 no puede terminar contestando la principal (revisión
+             del 28-09);
+          2. la misma función, en el orden en que se hicieron;
+          3. la primera respuesta buena de ese papel (la principal que se grabó
+             con los PDF sirve para la principal de texto).
         """
-        elegida = next(
-            (
-                i
-                for i, ll in enumerate(self.llamadas)
-                if i not in self.usadas and ll.rol == rol and ll.tipo == tipo
-            ),
-            None,
-        )
+        pendientes = [
+            (i, ll) for i, ll in enumerate(self.llamadas) if i not in self.usadas and ll.rol == rol
+        ]
+        elegida = next((i for i, ll in pendientes if ll.system == system and ll.user == user), None)
         if elegida is None:
-            elegida = next(
-                (
-                    i
-                    for i, ll in enumerate(self.llamadas)
-                    if i not in self.usadas and ll.rol == rol and not ll.error
-                ),
-                None,
-            )
+            elegida = next((i for i, ll in pendientes if ll.tipo == tipo), None)
+        if elegida is None:
+            elegida = next((i for i, ll in pendientes if not ll.error), None)
         if elegida is None:
             self.faltaron.append((rol, tipo))
             raise SinRespuestaGrabada(
@@ -282,14 +289,43 @@ def grabar_analisis(fn: Callable) -> Callable:
             resultado = await fn(servicio, *args, **kwargs)
         finally:
             _SESION.reset(token)
-        segundos = time.monotonic() - inicio
-        try:
-            await asyncio.to_thread(guardar, entradas, sesion.llamadas, resultado, segundos)
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"[GRABADORA] la glosa no quedó grabada: {type(e).__name__}: {e}")
+        _encolar(entradas, sesion.llamadas, resultado, time.monotonic() - inicio)
         return resultado
 
     return envoltura
+
+
+# La grabación se escribe en un hilo aparte y el análisis no la espera. Si la
+# esperara, un corte de tiempo que llegue justo mientras se escribe (el lote de
+# Salud Total le da 120 s a cada glosa) se llevaría un escrito ya terminado
+# (revisión del 28-09). Un solo hilo: las escrituras van en fila y SQLite no se
+# pelea consigo mismo. Al cerrar el motor, Python espera a que termine la fila.
+_ESCRITOR = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="grabadora")
+_PENDIENTES: set[concurrent.futures.Future] = set()
+_CANDADO_PENDIENTES = threading.Lock()
+
+
+def _encolar(entradas: dict, llamadas: list[Llamada], resultado: Any, segundos: float) -> None:
+    try:
+        futuro = _ESCRITOR.submit(guardar, entradas, list(llamadas), resultado, segundos)
+    except Exception as e:  # noqa: BLE001 - la grabación nunca tumba el análisis
+        logger.warning(f"[GRABADORA] la glosa no quedó grabada: {type(e).__name__}: {e}")
+        return
+    with _CANDADO_PENDIENTES:
+        _PENDIENTES.add(futuro)
+
+    def _listo(f: concurrent.futures.Future) -> None:
+        with _CANDADO_PENDIENTES:
+            _PENDIENTES.discard(f)
+
+    futuro.add_done_callback(_listo)
+
+
+def esperar_grabaciones(limite_segundos: float = 30.0) -> None:
+    """Espera a que se escriban las grabaciones en fila (pruebas y herramientas)."""
+    with _CANDADO_PENDIENTES:
+        pendientes = list(_PENDIENTES)
+    concurrent.futures.wait(pendientes, timeout=limite_segundos)
 
 
 def _entradas_de(firma: inspect.Signature, servicio, args: tuple, kwargs: dict) -> dict:
@@ -389,6 +425,7 @@ CREATE TABLE IF NOT EXISTS glosa_grabada (
     creado_en TEXT NOT NULL,
     version_motor TEXT,
     factura TEXT,
+    factura_digitos TEXT,
     codigo_glosa TEXT,
     eps TEXT,
     modelo_ia TEXT,
@@ -398,7 +435,7 @@ CREATE TABLE IF NOT EXISTS glosa_grabada (
     resultado BLOB NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ix_glosa_grabada_creado ON glosa_grabada (creado_en);
-CREATE INDEX IF NOT EXISTS ix_glosa_grabada_factura ON glosa_grabada (factura);
+CREATE INDEX IF NOT EXISTS ix_glosa_grabada_factura ON glosa_grabada (factura_digitos);
 CREATE TABLE IF NOT EXISTS pdf_grabado (
     sha256 TEXT PRIMARY KEY,
     nombre TEXT,
@@ -409,6 +446,7 @@ CREATE TABLE IF NOT EXISTS glosa_pdf (
     glosa_id INTEGER NOT NULL,
     orden INTEGER NOT NULL,
     sha256 TEXT NOT NULL,
+    nombre TEXT,
     PRIMARY KEY (glosa_id, orden)
 );
 """
@@ -468,13 +506,14 @@ def guardar(
         data = ent.get("data") or {}
         with _conexion(ruta) as con:
             cur = con.execute(
-                "INSERT INTO glosa_grabada (creado_en, version_motor, factura, codigo_glosa, "
-                "eps, modelo_ia, segundos, entradas, llamadas, resultado) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO glosa_grabada (creado_en, version_motor, factura, factura_digitos, "
+                "codigo_glosa, eps, modelo_ia, segundos, entradas, llamadas, resultado) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     _version_del_motor(),
                     str(data.get("numero_factura") or ""),
+                    digitos_de_factura(str(data.get("numero_factura") or "")),
                     str(res.get("codigo_glosa") or "") if isinstance(res, dict) else "",
                     str(data.get("eps") or ""),
                     str(res.get("modelo_ia") or "") if isinstance(res, dict) else "",
@@ -494,8 +533,8 @@ def guardar(
                     (meta["sha256"], nombre, len(datos), zlib.compress(datos, 6)),
                 )
                 con.execute(
-                    "INSERT INTO glosa_pdf (glosa_id, orden, sha256) VALUES (?, ?, ?)",
-                    (glosa_id, orden, meta["sha256"]),
+                    "INSERT INTO glosa_pdf (glosa_id, orden, sha256, nombre) VALUES (?, ?, ?, ?)",
+                    (glosa_id, orden, meta["sha256"], nombre),
                 )
             _purgar_si_toca(con)
         return glosa_id
@@ -564,6 +603,11 @@ class GlosaGrabada:
     resultado: dict
 
 
+def digitos_de_factura(factura: str) -> str:
+    """HUS0000538275, HUS538275 y 538275 son la misma factura."""
+    return re.sub(r"\D", "", factura or "").lstrip("0") or (factura or "").strip().upper()
+
+
 def buscar(
     ruta: Optional[Path] = None,
     *,
@@ -583,9 +627,9 @@ def buscar(
         return []
     condiciones, valores = [], []
     if factura:
-        digitos = re.sub(r"\D", "", factura).lstrip("0")
-        condiciones.append("factura LIKE ?")
-        valores.append(f"%{digitos or factura.strip().upper()}%")
+        # Igual, no «contiene»: la 538275 no puede traer también la 1538275.
+        condiciones.append("factura_digitos = ?")
+        valores.append(digitos_de_factura(factura))
     if codigo:
         condiciones.append("UPPER(codigo_glosa) = ?")
         valores.append(codigo.strip().upper())
@@ -626,11 +670,16 @@ def cargar(glosa_id: int, ruta: Optional[Path] = None) -> Optional[GlosaGrabada]
 
 
 def pdfs_de(glosa_id: int, ruta: Optional[Path] = None) -> list[tuple[str, bytes]]:
-    """Los PDF subidos con esa glosa, en el orden en que llegaron."""
+    """Los PDF subidos con esa glosa, en el orden y con el nombre con que llegaron.
+
+    El contenido se guarda una sola vez aunque llegue con varias glosas, pero
+    el nombre es el de cada glosa: el escrito puede citar el archivo por su
+    nombre, y con el de otra glosa la repetición diría que cambió.
+    """
     ruta = ruta or ruta_grabaciones()
     with _conexion(ruta) as con:
         filas = con.execute(
-            "SELECT p.nombre, p.datos FROM glosa_pdf g JOIN pdf_grabado p ON p.sha256 = g.sha256 "
+            "SELECT g.nombre, p.datos FROM glosa_pdf g JOIN pdf_grabado p ON p.sha256 = g.sha256 "
             "WHERE g.glosa_id = ? ORDER BY g.orden",
             (glosa_id,),
         ).fetchall()

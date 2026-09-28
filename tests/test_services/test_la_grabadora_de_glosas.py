@@ -86,7 +86,10 @@ def motor(monkeypatch):
                 fecha_radicacion=date(2026, 7, 20),
             )
             svc = svc or self.servicio()
-            return await svc.analizar(data, contexto_pdf=EPICRISIS, contratos_db={}, **extra)
+            resultado = await svc.analizar(data, contexto_pdf=EPICRISIS, contratos_db={}, **extra)
+            # La grabación se escribe en un hilo aparte, sin frenar el análisis.
+            grab.esperar_grabaciones()
+            return resultado
 
     return Motor()
 
@@ -179,8 +182,50 @@ class TestLoQueEntroSeCopiaAntes:
 
         data = GlosaInput(eps="DISPENSARIO MEDICO", etapa="RESPUESTA", tabla_excel="SO0101 x")
         await Servicio().analizar(data)
+        grab.esperar_grabaciones()
         g = grab.cargar(grab.buscar(archivo)[0], archivo)
         assert g.entradas["data"]["eps"] == "DISPENSARIO MEDICO"
+
+    @pytest.mark.asyncio
+    async def test_el_analisis_no_espera_a_que_se_escriba(self, archivo, monkeypatch):
+        """Revisión del 28-09: un corte de tiempo justo mientras se escribía la
+        grabación se llevaba el escrito ya terminado. Ahora el análisis
+        devuelve su escrito aunque la escritura siga en fila."""
+        import threading
+
+        from app.models.schemas import GlosaInput, GlosaResult
+
+        suelta = threading.Event()
+        guardar_de_verdad = grab.guardar
+
+        def guardar_lento(*a, **k):
+            suelta.wait(10)
+            return guardar_de_verdad(*a, **k)
+
+        monkeypatch.setattr(grab, "guardar", guardar_lento)
+
+        class Servicio:
+            @grab.grabar_analisis
+            async def analizar(self, data, **k):
+                return GlosaResult(
+                    tipo="t",
+                    resumen="r",
+                    dictamen="<p>listo</p>",
+                    codigo_glosa="SO0101",
+                    valor_objetado="$ 1",
+                    paciente="N/A",
+                    mensaje_tiempo="",
+                    color_tiempo="green",
+                )
+
+        data = GlosaInput(eps="DISPENSARIO MEDICO", etapa="RESPUESTA", tabla_excel="SO0101 x")
+        import asyncio
+
+        resultado = await asyncio.wait_for(Servicio().analizar(data), 2)
+        assert resultado.dictamen == "<p>listo</p>"
+        suelta.set()
+        grab.esperar_grabaciones()
+        assert len(grab.buscar(archivo)) == 1
 
     def test_no_pierde_fechas_ni_decimales(self):
         original = {
@@ -240,6 +285,62 @@ class TestLlamadasAnidadas:
         assert [(ll.tipo, ll.respuesta) for ll in sesion.llamadas] == [("pdf", "respuesta")]
 
 
+class TestLaCadenaDeLosPdf:
+    @pytest.mark.asyncio
+    async def test_es_una_sola_llamada_y_la_repeticion_no_llama_a_gemini(self, monkeypatch):
+        """Revisión del 28-09. El parche de los PDF (Anthropic → Gemini PDF →
+        Gemini imágenes) reemplazaba la función envuelta por una sin envolver:
+        la glosa grabada guardaba solo el fallo de Anthropic y, al repetirla,
+        se llamaba a Gemini DE VERDAD con los PDF del paciente."""
+        from app.services import glosa_service as gs
+        from app.services import pdf_fallback_patch
+
+        pdf_fallback_patch.apply()
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        svc = gs.GlosaService(groq_api_key=None, anthropic_api_key=None)
+        a_gemini: list[dict] = []
+
+        class GeminiFalso:
+            async def completar_con_retry(self, **k):
+                a_gemini.append(k)
+                return "ESCRITO DE GEMINI", "gemini/prueba"
+
+        svc.gemini = GeminiFalso()
+        pdfs = [("EPI.pdf", b"%PDF-1.4 epicrisis")]
+        sesion = grab.Sesion(modo="grabar")
+        token = grab._SESION.set(sesion)
+        try:
+            texto, _ = await svc._llamar_anthropic_multimodal("sys", "usr", pdfs)
+        finally:
+            grab._SESION.reset(token)
+        assert texto == "ESCRITO DE GEMINI"
+        assert [(ll.rol, ll.tipo, ll.respuesta, ll.error) for ll in sesion.llamadas] == [
+            ("principal", "pdf", "ESCRITO DE GEMINI", "")
+        ]
+
+        bloqueadas: list[str] = []
+        rep.bloquear_la_ia(svc, bloqueadas)
+        with grab.repitiendo(sesion.llamadas):
+            texto, _ = await svc._llamar_anthropic_multimodal("sys", "usr", pdfs)
+        assert texto == "ESCRITO DE GEMINI"
+        assert len(a_gemini) == 1, "la repetición llamó a Gemini de verdad"
+        assert bloqueadas == []
+
+    def test_el_cliente_de_gemini_bloqueado_sigue_existiendo(self):
+        """Bloqueado pero presente: el motor sigue por el mismo camino que en el PC."""
+        import asyncio
+
+        from types import SimpleNamespace
+
+        svc = SimpleNamespace(gemini=object(), gemini_dictamen=None)
+        bloqueadas: list[str] = []
+        rep.bloquear_la_ia(svc, bloqueadas)
+        assert svc.gemini and svc.gemini_dictamen is None
+        with pytest.raises(rep.LlamadaBloqueada):
+            asyncio.run(svc.gemini.completar_con_retry(system="s", user="u"))
+        assert bloqueadas == ["gemini.completar_con_retry"]
+
+
 class TestPdfYLimpieza:
     def _una(self, ruta: Path, pdfs=()) -> int:
         entradas = {"data": {"numero_factura": "HUS1"}, "pdfs": list(pdfs)}
@@ -252,6 +353,15 @@ class TestPdfYLimpieza:
         assert grab.pdfs_de(a, ruta) == [pdf] == grab.pdfs_de(b, ruta)
         with sqlite3.connect(ruta) as con:
             assert con.execute("SELECT COUNT(*) FROM pdf_grabado").fetchone()[0] == 1
+
+    def test_cada_glosa_conserva_el_nombre_con_que_subio_el_pdf(self, tmp_path):
+        """El escrito puede citar el archivo por su nombre: con el nombre de otra
+        glosa, la repetición diría que cambió (revisión del 28-09)."""
+        ruta = tmp_path / "g.db"
+        a = self._una(ruta, [("EPICRISIS.pdf", b"%PDF misma")])
+        b = self._una(ruta, [("HUS0000538275_EPI.pdf", b"%PDF misma")])
+        assert grab.pdfs_de(a, ruta) == [("EPICRISIS.pdf", b"%PDF misma")]
+        assert grab.pdfs_de(b, ruta) == [("HUS0000538275_EPI.pdf", b"%PDF misma")]
 
     def test_el_pdf_muy_grande_queda_anotado_pero_no_guardado(self, tmp_path, monkeypatch):
         monkeypatch.setattr(grab, "TOPE_PDF_MB", 0)
@@ -299,8 +409,12 @@ class TestPdfYLimpieza:
             {"data": {"numero_factura": "HUS0000538275"}, "pdfs": []}, [], {}, ruta=ruta
         )
         grab.guardar({"data": {"numero_factura": "HUS0000549506"}, "pdfs": []}, [], {}, ruta=ruta)
+        otra = grab.guardar(
+            {"data": {"numero_factura": "HUS0001538275"}, "pdfs": []}, [], {}, ruta=ruta
+        )
         assert grab.buscar(ruta, factura="538275") == [gid]
         assert grab.buscar(ruta, factura="HUS0000538275") == [gid]
+        assert grab.buscar(ruta, factura="1538275") == [otra]
 
     def test_no_sale_del_pc(self):
         """Lleva texto clínico: ni el archivo ni los resúmenes se versionan."""
@@ -342,6 +456,18 @@ class TestElPapelDeCadaLlamada:
         with pytest.raises(grab.RespuestaGrabadaConError):
             s.responder("principal", "pdf", "s", "u")
         assert s.responder("principal", "texto", "s", "u")[0] == "texto"
+
+    def test_en_varios_codigos_cada_seccion_recibe_la_suya(self):
+        """Revisión del 28-09: la principal se grabó con los PDF y la sección
+        del segundo código con texto. Si hoy la principal va por texto, no
+        puede llevarse la respuesta de la sección."""
+        s = self._sesion(
+            grab.Llamada("principal", "pdf", "s", "PRINCIPAL", respuesta="la principal"),
+            grab.Llamada("principal", "texto", "s", "SECCION 2", respuesta="la sección 2"),
+        )
+        assert s.responder("principal", "texto", "s", "PRINCIPAL")[0] == "la principal"
+        assert s.responder("principal", "texto", "s", "SECCION 2")[0] == "la sección 2"
+        assert s.prompts_distintos == 0
 
     def test_cuenta_cuando_el_prompt_de_hoy_no_es_el_grabado(self):
         s = self._sesion(grab.Llamada("principal", "texto", "s", "u", respuesta="r"))
@@ -440,20 +566,71 @@ class TestComparar:
         viejo = {"dictamen": "<p>ESCRITO.</p>"}
         nuevo = {"dictamen": "<p>ESCRITO. LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA.</p>"}
         assert rep.comparar(viejo, nuevo, self._r()).estado == rep.PEOR
-        assert rep.comparar(nuevo, viejo, self._r()).estado == rep.MEJOR
+
+    def test_que_se_vaya_un_bloqueo_no_es_mejor_sino_cambio(self):
+        """Puede ser el arreglo o un control que se rompió: lo decide una persona."""
+        viejo = {"dictamen": "<p>ESCRITO. LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA.</p>"}
+        nuevo = {"dictamen": "<p>ESCRITO.</p>"}
+        r = rep.comparar(viejo, nuevo, self._r())
+        assert r.estado == rep.CAMBIO
+        assert r.bloqueos_que_se_fueron and "se fue el bloqueo" in rep.resumen([r], "abc")
+
+    @staticmethod
+    def _graves(n: int) -> dict:
+        return {"issues": [{"severidad": "ALTA", "tipo": "T", "cita": f"c{i}"} for i in range(n)]}
+
+    def test_bajar_de_dos_graves_a_uno_no_es_peor(self):
+        """El bloqueo de las citas lleva la cuenta en el texto: comparado como
+        texto, bajar de 2 a 1 parecía un bloqueo nuevo (revisión del 28-09)."""
+        viejo = {"dictamen": "<p>A.</p>", "verificacion_citas": self._graves(2)}
+        nuevo = {"dictamen": "<p>A.</p>", "verificacion_citas": self._graves(1)}
+        r = rep.comparar(viejo, nuevo, self._r())
+        assert r.estado == rep.CAMBIO and (r.graves_antes, r.graves_ahora) == (2, 1)
+        assert rep.comparar(nuevo, viejo, self._r()).estado == rep.PEOR
 
     def test_un_aviso_nuevo_de_citas_es_peor(self):
         aviso = {"issues": [{"severidad": "MEDIA", "tipo": "CITA"}]}
         viejo = {"dictamen": "<p>A.</p>", "verificacion_citas": {"issues": []}}
         nuevo = {"dictamen": "<p>A.</p>", "verificacion_citas": aviso}
         r = rep.comparar(viejo, nuevo, self._r())
-        assert r.estado == rep.PEOR and (r.avisos_antes, r.avisos_ahora) == (0, 1)
+        assert r.estado == rep.PEOR and len(r.hallazgos_nuevos) == 1
+
+    def test_cambiar_un_hallazgo_por_otro_es_peor_aunque_la_cuenta_sea_igual(self):
+        antes = {"issues": [{"severidad": "MEDIA", "tipo": "CITA", "cita": "LEY 100"}]}
+        ahora = {"issues": [{"severidad": "MEDIA", "tipo": "CITA", "cita": "DECRETO 441"}]}
+        viejo = {"dictamen": "<p>A.</p>", "verificacion_citas": antes}
+        nuevo = {"dictamen": "<p>A.</p>", "verificacion_citas": ahora}
+        assert rep.comparar(viejo, nuevo, self._r()).estado == rep.PEOR
+
+    def test_la_plata_que_decide_el_motor_tambien_se_compara(self):
+        viejo = {"dictamen": "<p>A.</p>", "accion_ia": "DEFENDER", "valor_aceptar_ia": 0}
+        nuevo = {"dictamen": "<p>A.</p>", "accion_ia": "ACEPTAR", "valor_aceptar_ia": 438400}
+        r = rep.comparar(viejo, nuevo, self._r())
+        assert r.estado == rep.CAMBIO
+        assert "accion_ia: DEFENDER → ACEPTAR" in r.decisiones
 
     def test_un_aviso_bajo_no_cuenta(self):
         bajo = {"issues": [{"severidad": "BAJA"}]}
         viejo = {"dictamen": "<p>A.</p>"}
         nuevo = {"dictamen": "<p>A.</p>", "verificacion_citas": bajo}
         assert rep.comparar(viejo, nuevo, self._r()).estado == rep.IGUAL
+
+    def test_el_nombre_en_otro_orden_y_con_tildes_tambien_se_quita(self):
+        """Revisión del 28-09: el campo dice «PEREZ GOMEZ ANA MARIA» y el
+        escrito «ANA MARÍA PÉREZ GÓMEZ, CC 63.456.789»."""
+        texto = rep.sin_paciente(
+            "+ LA PACIENTE ANA MARÍA PÉREZ GÓMEZ, CC 63.456.789, HC 998877, INGRESÓ EL "
+            "12-07-2026 POR $ 438.400.",
+            ["PEREZ GOMEZ ANA MARIA"],
+        )
+        for pedazo in ("ANA", "MARÍA", "PÉREZ", "GÓMEZ", "63.456.789", "998877"):
+            assert pedazo not in texto
+        assert "12-07-2026" in texto and "$ 438.400" in texto
+
+    def test_sin_nombre_reconocido_igual_se_quitan_los_documentos(self):
+        texto = rep.sin_paciente("CC 1098765432 DEL USUARIO", ["NO IDENTIFICADO"])
+        assert "1098765432" not in texto
+        assert "IDENTIFICADO" not in texto.replace("NO IDENTIFICADO", "")
 
     def test_el_informe_no_lleva_el_nombre_del_paciente(self):
         viejo = {
@@ -517,6 +694,27 @@ class TestLaHerramienta:
         assert herramienta.main(["--archivo", str(tmp_path / "no.db")]) == 0
         assert "No hay glosas grabadas" in capsys.readouterr().out
 
+    @pytest.mark.asyncio
+    async def test_una_grabacion_danada_no_tumba_la_corrida(self, archivo, motor, tmp_path, capsys):
+        import asyncio
+
+        from tools import repetir_glosas_grabadas as herramienta
+
+        motor.respuestas = [CON_PARRAFO]
+        await motor.analizar()
+        danada = grab.guardar({"data": {}, "pdfs": []}, [], {}, ruta=archivo)
+        with sqlite3.connect(archivo) as con:
+            con.execute("UPDATE glosa_grabada SET entradas = X'00' WHERE id = ?", (danada,))
+        codigo = await asyncio.to_thread(
+            herramienta.main,
+            ["--archivo", str(archivo), "--salida", str(tmp_path)],
+            motor.servicio(),
+        )
+        texto = capsys.readouterr().out
+        assert codigo == 1
+        assert "Iguales: 1" in texto and "No se pudieron repetir: 1" in texto
+        assert "No se pudo leer la grabación" in texto
+
     def test_el_bot_de_doble_clic(self):
         bot = (RAIZ / "tools" / "REPETIR_GLOSAS_GRABADAS.cmd").read_bytes()
         assert b"\r\n" in bot and b"\n" not in bot.replace(b"\r\n", b"")
@@ -524,3 +722,6 @@ class TestLaHerramienta:
         assert "sesion normal" in texto
         assert "venv\\Scripts\\python.exe" in texto
         assert "tools\\repetir_glosas_grabadas.py %*" in texto
+        # La misma configuración del motor, y el código de salida hacia afuera.
+        assert 'in (".env") do set "%%a=%%b"' in texto
+        assert "exit /b %CODIGO%" in texto

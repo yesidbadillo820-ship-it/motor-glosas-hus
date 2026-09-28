@@ -138,17 +138,22 @@ del Dispensario.
 **La repetición sin la IA:** `tools\REPETIR_GLOSAS_GRABADAS.cmd` (doble clic,
 sesión normal) vuelve a pasar las glosas grabadas por el código de hoy. A cada
 llamada le devuelve lo que la IA contestó la primera vez, así que no gasta IA.
-De cada glosa dice una de cinco cosas:
-- **IGUAL:** el escrito salió idéntico.
-- **CAMBIÓ:** el escrito cambió, sin bloqueos ni avisos nuevos.
-- **MEJOR:** se fue un bloqueo para radicar o un aviso del verificador de
-  citas, y no llegó ninguno nuevo.
-- **PEOR:** apareció un bloqueo o un aviso que antes no tenía.
+De cada glosa dice una de cuatro cosas:
+- **IGUAL:** el escrito, sus avisos y sus decisiones salieron idénticos.
+- **CAMBIÓ:** algo cambió, sin bloqueos ni avisos nuevos. El detalle dice
+  qué: las frases, los avisos que se fueron, la acción o la plata que decidió.
+- **PEOR:** apareció un bloqueo para radicar, un hallazgo del verificador de
+  citas o un hallazgo grave de más.
 - **NO SE PUDO:** el código de hoy le pide a la IA algo que no quedó grabado.
   Esa glosa hay que correrla de verdad.
 
-El resumen queda en `data\repeticiones\`, sin el nombre del paciente, y se
-puede pegar en el chat.
+No hay «MEJOR». Que se vaya un bloqueo puede ser el arreglo o un control que
+se rompió y dejó de avisar; la repetición no los distingue, así que lo pone
+en el detalle y lo decide una persona.
+
+El resumen queda en `data\repeticiones\`. Se le quita el nombre del paciente
+que reconoció el motor y los números de documento; aun así, hay que leerlo
+antes de pegarlo en el chat.
 
 **Lo que no prueba:**
 - Qué contestaría la IA hoy. Si un arreglo cambia lo que se le pregunta, la
@@ -161,6 +166,40 @@ puede pegar en el chat.
 **Cómo quedó hecho:** la grabadora envuelve la función del análisis y las tres
 que llaman a la IA, sin cambiar lo que hacen. Es un dato nuevo, no una red: no
 toca el texto del escrito. En las pruebas va apagada (`tests/conftest.py`).
+
+**La revisión independiente encontró nueve fallas, y se corrigieron todas:**
+- **La más grave:** el parche de los PDF (Anthropic, luego Gemini con el PDF,
+  luego Gemini con imágenes) quedaba por fuera de la grabadora. La glosa
+  grabada guardaba solo el fallo de Anthropic y no lo que escribió Gemini. Al
+  repetirla, se llamaba a Gemini de verdad, con los PDF del paciente. Ahora
+  la cadena entera cuenta como una sola llamada, y en la repetición Gemini
+  queda bloqueado. Hay una prueba que falla si se quita el arreglo.
+- **Varios códigos en una factura:** cada sección se pide con el papel de la
+  principal. La repetición podía darle a la principal la respuesta de otra
+  sección. Ahora manda la llamada con el mismo prompt.
+- **La comparación:**
+  - Bajar de dos hallazgos graves a uno salía como PEOR, y cambiar un aviso
+    por otro distinto salía como IGUAL.
+  - La plata y la acción que decide el motor no se comparaban.
+  - «MEJOR» podía esconder un control roto, y por eso se quitó.
+- **Datos del paciente:**
+  - El nombre escrito en otro orden o con tildes se colaba en el informe, y
+    también las cédulas.
+  - Ahora se quita palabra por palabra, y todo número de 6 cifras o más,
+    menos la plata y las fechas.
+- **El nombre de los PDF:** un PDF que llegó con dos glosas y dos nombres
+  devolvía el nombre de la primera.
+- **La configuración:** la repetición no leía el `.env` del motor y guardaba
+  solo tres interruptores. Ahora el bot lo carga igual que el servidor, y se
+  guardan los nueve interruptores que cambian el camino.
+- **El corte de tiempo:** la grabación se escribía dentro del análisis, y un
+  corte de tiempo en ese momento se llevaba un escrito ya terminado. Ahora se
+  escribe en un hilo aparte.
+- **La factura:** buscar la 538275 traía también la 1538275.
+- **El bot de doble clic:**
+  - Una grabación dañada tumbaba toda la corrida; ahora sale como NO SE PUDO y
+    las demás siguen.
+  - El bot no devolvía el código de salida; ahora sí.
 
 ### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
 
@@ -20443,6 +20482,11 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   tope de 2 GB no urge.
 - **Las glosas analizadas antes del 28-09 no están grabadas.** La repetición
   sirve desde que el PC se actualice y se analicen glosas nuevas.
+- **De paso, visto el 28-09:** un comentario de
+  `tools/servidor_motor_local.cmd` trae los primeros caracteres de una clave
+  vieja de Groq. Conviene quitarlo, con cuidado: ese bot corre sin parar como
+  vigilante y le aplica la regla del byte (ver arriba). No se tocó en este
+  cambio.
 
 ### Motor del hospital y AU0602 (24-09, tarde — ver la entrada de arriba)
 

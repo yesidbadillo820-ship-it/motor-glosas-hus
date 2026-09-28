@@ -10,9 +10,9 @@ respuesta que la IA dio la primera vez. No gasta un peso de IA y no hay que
 correr lotes.
 
 Sirve para saber, antes de dar un arreglo por bueno, qué escritos cambia y si
-alguno sale PEOR: un bloqueo para radicar o un aviso del verificador de citas
-que antes no tenía. Lo que no dice es qué contestaría la IA hoy si el arreglo
-le cambió lo que se le pregunta: eso solo lo dice una corrida real.
+alguno sale PEOR: un bloqueo para radicar o un hallazgo del verificador de
+citas que antes no tenía. Lo que no dice es qué contestaría la IA hoy si el
+arreglo le cambió lo que se le pregunta: eso solo lo dice una corrida real.
 
 USO (en el PC del motor, sesión normal, sin «Ejecutar como administrador»):
     tools\\REPETIR_GLOSAS_GRABADAS.cmd                     (doble clic: todas)
@@ -27,7 +27,8 @@ QUÉ ENTREGA
 En pantalla, una línea por glosa mientras avanza y al final el resumen:
 cuántas salieron iguales, cuántas cambiaron, cuáles salieron peores y por qué.
 El resumen queda también en `data\\repeticiones\\repeticion_AAAAMMDD_HHMMSS.txt`.
-No lleva el nombre del paciente: se puede pegar en el chat.
+Se le quita el nombre del paciente que reconoció el motor y los números de
+documento; aun así, conviene leerlo antes de pegarlo en el chat.
 
 Si se corta a la mitad, se vuelve a correr: no gasta nada y no cambia nada.
 Termina con código 1 si alguna salió PEOR o no se pudo repetir; 0 si no.
@@ -63,10 +64,26 @@ async def _repetir_todas(
 
     resultados = []
     for n, glosa_id in enumerate(ids, 1):
-        grabada = grab.cargar(glosa_id, ruta)
-        if grabada is None:
-            continue
-        r = await rep.repetir_una(servicio, grabada, ruta=ruta)
+        # Una glosa que no se deja leer (archivo ocupado, renglón dañado) queda
+        # en el informe como NO SE PUDO; las demás siguen.
+        try:
+            grabada = grab.cargar(glosa_id, ruta)
+        except Exception as e:  # noqa: BLE001
+            grabada = None
+            r = rep.Repeticion(
+                glosa_id=glosa_id,
+                factura="",
+                codigo="",
+                eps="",
+                grabada_el="",
+                version_grabada="",
+                estado=rep.NO_SE_PUDO,
+                detalle=f"No se pudo leer la grabación: {type(e).__name__}: {e}"[:300],
+            )
+        else:
+            if grabada is None:
+                continue
+            r = await rep.repetir_una(servicio, grabada, ruta=ruta)
         resultados.append(r)
         avisar(
             f"[{n}/{len(ids)}] #{r.glosa_id} · {r.factura or 's/n'} · {r.codigo or 's/código'} "
