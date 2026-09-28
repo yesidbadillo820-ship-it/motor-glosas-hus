@@ -40,8 +40,12 @@
     igual, aunque la epicrisis ya le llegaba.
   - Además, el detector de copia castigaba esa misma copia y pedía un
     reintento con «reformula con vocabulario propio»: una llamada más a la IA
-    en cada glosa con plantilla del banco. Comprobado con el código anterior:
-    «Copia textual detectada: 91 %» y «Retry mejoró: 1 → 0 defectos».
+    en cada glosa con plantilla del banco.
+    - En el registro del PC, el CL0101 marcó «Copia textual detectada: 100 %
+      con BANCO_HUS #43» y «Retry mejoró: 3 → 2».
+    - Los otros dos defectos eran `codigo_glosa_no_mencionado` y
+      `valor_no_textual`: la plantilla no trae ni el código de la glosa ni el
+      valor, y el motor los exige.
 - **GL-4652 (AU0602): el motor lo bloqueó bien («NO LISTO»), pero:**
   - el verificador dejó pasar una de las tres citas inventadas, «ARTÍCULO 56
     DE LA LEY 1438 DE 2011 ESTABLECE QUE LA IPS TIENE DERECHO A RESPONDER A
@@ -61,9 +65,13 @@
   responde 402 (sin saldo) y Anthropic no respondió el ping («conexión
   interrumpida por el host remoto»).
   - En esta corrida no hizo falta OCR, porque todo traía texto.
-  - El auditor forense no dejó ninguna línea «pre-pass» en el registro. Sus
-    fallas se anotan con la etiqueta «[AUDITOR-FORENSE]»; falta ver esas
-    líneas en el PC.
+  - **El auditor forense falló en las tres glosas** (registro del PC,
+    etiqueta «[AUDITOR-FORENSE]»). Leyó 5 PDF del servidor y luego:
+    - Anthropic: «Error red», sin mensaje;
+    - Gemini con PDF: 402, sin saldo;
+    - Gemini con imágenes: 402, sin saldo.
+  - Ninguna glosa recibió el mapa de folios. En la quinta corrida (8:22)
+    pasó lo mismo.
 
 **Decidido por Yesid (28-09) y hecho el mismo día (commit b7547b8e):**
 - **En CL, la plantilla y además la razón clínica.** El cuerpo legal de la
@@ -74,6 +82,13 @@
 - **El detector de copia ya no castiga la copia de la plantilla del banco**,
   cuando todos los ejemplos son del banco. Es el mismo criterio con que el
   prompt pide la copia. Con ejemplos mezclados sigue igual.
+- **El párrafo clínico empieza nombrando el código de la glosa y el valor
+  objetado** (commit 10f75b39). Así pasa las dos reglas del motor sin tocar
+  el cuerpo de la plantilla, y no hace falta el reintento. En las otras
+  familias con plantilla (TA, SO, CO y FA) ese reintento sigue: ver
+  PENDIENTE.
+- **El registro del auditor forense ya dice qué error dio Anthropic.** Antes
+  quedaba «Error red Anthropic: », sin nada más.
 - **Aviso nuevo: «el escrito afirma lo que dice un documento que la IA no
   recibió».**
   - Solo avisa: severidad MEDIA, que no bloquea ni borra.
@@ -20294,6 +20309,13 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   días hábiles para responder; los 10 son de la entidad para decidir. La
   entidad puede leer que el hospital tenía 10. Se puede arreglar con un dato:
   darle a la IA los tres plazos del art. 57 tal como están en el corpus.
+- **El reintento de las plantillas del banco en TA, SO, CO y FA (28-09).**
+  La plantilla no trae el código de la glosa ni el valor objetado, y el
+  validador del motor los exige: cada glosa con plantilla pide un segundo
+  intento a la IA, que tampoco los agrega. En CL ya se resolvió con el
+  párrafo clínico. En las otras familias, PARA DECIDIR (Yesid): pedirle a la
+  IA que los nombre (cambia el encabezado que hoy se copia palabra por
+  palabra), o no exigirlos en modo plantilla.
 - **Las comillas de las citas que llevan la norma adentro (28-09).** La red
   final no se las quita («“LA RESOLUCIÓN… INDICA QUE…”»). Así el escrito queda
   bloqueado, que es lo seguro; quitárselas lo dejaría pasar con una
