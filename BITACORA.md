@@ -22503,7 +22503,10 @@ vez que se vuelvan a analizar. Falta:
      decide. No se recomienda una clave gratuita: en ese nivel Google puede
      usar lo que se le envía, y aquí van historias clínicas (Ley 1581 de
      2012).
-7. **Paso 1, la grabadora (28-09):**
+7. **Paso 1, la grabadora (28-09):** el **PR #829** quedó fusionado a las
+   15:00. Antes de fusionarlo se le trajo el #827, que había entrado por otra
+   sesión, y la verificación local dio VERDE (14.823 pruebas). En GitHub el
+   CI no corrió por falta de minutos.
    - **En el PC:** actualizar con la sesión normal
      (`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`). Desde ahí
      cada glosa que se analice queda grabada.
