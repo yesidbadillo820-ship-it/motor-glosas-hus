@@ -49,6 +49,7 @@ class TestElBloqueDelBanco:
         assert "ANTES del cierre" in bloque
         assert "NO la inventes" in bloque
         assert "NO cita normas" in bloque
+        assert "el código de la glosa y el valor objetado" in bloque
         # El cuerpo legal sigue siendo el de la plantilla, palabra por palabra.
         assert "COPIA TODO EL CUERPO LEGAL VERBATIM" in bloque
         assert CL_G01 in bloque
@@ -86,6 +87,39 @@ class TestElDetectorDeCopia:
         assert not es_modo_plantilla(mezcla)
         copia = detectar_copia_gold(CL0101_GL4653, mezcla, umbral=0.55)
         assert copia is not None and copia["fuente"] == "BANCO_HUS"
+
+
+class TestElValidadorDelMotor:
+    """El registro del PC (28-09) mostró por qué la plantilla sola pedía otro
+    intento a la IA aunque no se castigara la copia: «codigo_glosa_no_mencionado»
+    y «valor_no_textual». La plantilla no trae ni el código ni el valor; por eso
+    la regla ④ pide empezar el párrafo clínico con los dos."""
+
+    def _reglas(self, argumento: str) -> set[str]:
+        from app.services.validador_dictamen import detectar_defectos_criticos
+
+        return {
+            d["regla"]
+            for d in detectar_defectos_criticos(
+                f"<argumento>{argumento}</argumento>",
+                codigo_glosa="CL0101",
+                valor_objetado="$ 438.400",
+            )
+        }
+
+    def test_la_plantilla_sola_no_nombra_codigo_ni_valor(self):
+        assert {"codigo_glosa_no_mencionado", "valor_no_textual"} <= self._reglas(CL0101_GL4653)
+
+    def test_con_el_parrafo_clinico_ya_no(self):
+        parrafo = (
+            " FRENTE A LA GLOSA CL0101 POR $ 438.400, SEGÚN LA EPICRISIS, PÁG. 1, LA "
+            "PACIENTE FUE LLEVADA A MAMOPLASTIA DE REDUCCIÓN BILATERAL CON DRENES Y "
+            "REQUIRIÓ HOSPITALIZACIÓN PARA CONTROL DEL DOLOR Y DEL GASTO DE LOS DRENES."
+        )
+        con = CL0101_GL4653.replace(
+            " SE SOLICITA EL LEVANTAMIENTO", parrafo + " SE SOLICITA EL LEVANTAMIENTO"
+        )
+        assert not {"codigo_glosa_no_mencionado", "valor_no_textual"} & self._reglas(con)
 
 
 # Una epicrisis sintética, como la que el lector le pasa a la IA.

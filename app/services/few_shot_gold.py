@@ -348,6 +348,11 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
                     "(por ejemplo, por qué hacía falta la estancia);"
                 ),
                 (
+                    "     • empiézalo nombrando el código de la glosa y el valor objetado, "
+                    "tal como vienen en el BLOQUE 1: la plantilla no los trae y el motor "
+                    "los exige en el escrito;"
+                ),
+                (
                     "     • nombra el documento, la página y la fecha de donde sale cada "
                     "dato, tal como aparecen en los soportes (ejemplo: 'SEGÚN LA EPICRISIS, "
                     "PÁG. 1, …');"

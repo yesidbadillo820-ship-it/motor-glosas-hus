@@ -464,7 +464,10 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
                 anthropic_error = f"HTTP {resp.status_code}: {resp.text[:200]}"
                 logger.warning(f"[AUDITOR-FORENSE] Anthropic fallo: {anthropic_error}")
         except Exception as e:
-            anthropic_error = f"Error red Anthropic: {e}"
+            # 28-09-2026: en la sexta corrida de la 538275 el registro decía
+            # «Error red Anthropic: » y nada más, porque el error de un corte
+            # de conexión no trae mensaje. El tipo sí dice qué pasó.
+            anthropic_error = f"Error red Anthropic: {type(e).__name__}: {e}"
             logger.warning(f"[AUDITOR-FORENSE] {anthropic_error}")
 
     # Intento 2a: Gemini con PDF nativo via inlineData
