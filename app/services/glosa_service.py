@@ -16,6 +16,8 @@ import httpx
 from cachetools import TTLCache
 from fastapi import HTTPException
 from groq import AsyncGroq
+
+from app.services.auditor_forense import sin_mapa_con_texto
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
@@ -10645,7 +10647,9 @@ class GlosaService:
         # leen EXACTAMENTE el mismo texto, así que un folio que no esté
         # aquí, la IA no lo leyó — se lo inventó. Si no hay soportes queda
         # solo el texto de la glosa, que es justo lo que se pudo leer.
-        _evidencia_leida = (contexto_pdf or "") + "\n" + texto_base
+        # 28-09-2026 — el mapa que armó Groq con el texto no es evidencia de
+        # folios: un folio que Groq se inventara no puede servir de respaldo.
+        _evidencia_leida = sin_mapa_con_texto((contexto_pdf or "") + "\n" + texto_base)
 
         # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
         # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
@@ -12623,12 +12627,13 @@ class GlosaService:
                                         "clínica del servicio (regla ④)."
                                     ),
                                     "sugerencia": (
-                                        "Agrega ANTES del cierre un párrafo que empiece con el "
-                                        "código de la glosa y el valor objetado y diga, según los "
-                                        "soportes a la vista (documento, página y fecha), por qué "
-                                        "hacía falta el servicio objetado. Si los soportes no "
-                                        "traen esa razón, escribe que la pertinencia se sustenta "
-                                        "en los soportes clínicos que obran en el expediente."
+                                        "Agrega ANTES del cierre un párrafo que empiece "
+                                        "«FRENTE A LA GLOSA <código> POR <valor>, …» y diga, "
+                                        "según los soportes a la vista (documento, página y "
+                                        "fecha), por qué hacía falta el servicio objetado. Si "
+                                        "los soportes no traen esa razón, escribe que la "
+                                        "pertinencia se sustenta en los soportes clínicos que "
+                                        "obran en el expediente."
                                     ),
                                 }
                             )

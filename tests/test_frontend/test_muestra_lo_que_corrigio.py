@@ -102,8 +102,12 @@ class TestSeVeEnPantalla:
         assert "no hace falta" in HTML
 
     def test_el_texto_va_escapado(self):
-        i = HTML.index("window._paCorrecciones.map(")
-        assert "escHtml(c)" in HTML[i : i + 160]
+        # 28-09-2026: el panel lo pinta `pintarCorrecciones`, que separa lo que
+        # pide actuar (ver test_revisado_separa_lo_que_pide_actuar.py).
+        assert "pintarCorrecciones(window._paCorrecciones)" in HTML
+        i = HTML.index("function pintarCorrecciones(")
+        cuerpo = HTML[i : HTML.index("\n}\n", i)]
+        assert "escHtml(c)" in cuerpo
 
 
 class TestNoSaleEnElPapelQueVaALaEps:
@@ -127,5 +131,9 @@ class TestUsaElVocabularioDeColor:
         assert "#" not in bloque.split("@media print")[0], "no debe haber hex sueltos"
 
     def test_usa_el_componente_de_estado(self):
-        i = HTML.index("res-correcciones-hdr")
-        assert "sds-estado es-probado" in HTML[i : i + 300]
+        i = HTML.index("function pintarCorrecciones(")
+        cuerpo = HTML[i : HTML.index("\n}\n", i)]
+        assert "res-correcciones-hdr" in cuerpo
+        assert "sds-estado es-probado" in cuerpo
+        # Y lo que pide actuar, con el de revisar.
+        assert "sds-estado es-revisar" in cuerpo

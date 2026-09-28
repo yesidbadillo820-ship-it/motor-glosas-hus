@@ -53,7 +53,10 @@ class TestElBloqueDelBanco:
         assert "ANTES del cierre" in bloque
         assert "NO la inventes" in bloque
         assert "NO cita normas" in bloque
-        assert "el código de la glosa y el valor objetado" in bloque
+        # La apertura literal que sobrevive a la limpieza de códigos
+        # (revisión del 28-09), y sin «CÓDIGO» delante.
+        assert "«FRENTE A LA GLOSA <código de la glosa> POR <valor objetado>, …»" in bloque
+        assert "No escribas «CÓDIGO» delante del código de la glosa" in bloque
         # La salida de respaldo no nombra documentos que pueden no estar
         # (regla 2.ter del prompt; revisión del 28-09).
         assert "la historia clínica y la epicrisis se aportan" not in bloque
@@ -141,6 +144,27 @@ PARRAFO_CLINICO = (
 CON_PARRAFO = CL0101_GL4653.replace(
     " SE SOLICITA EL LEVANTAMIENTO", PARRAFO_CLINICO + " SE SOLICITA EL LEVANTAMIENTO"
 )
+
+
+class TestLaAperturaSobreviveALaLimpieza:
+    """Revisión del 28-09: la limpieza que borra la causal del cuerpo del
+    escrito se llevaba el código en «FRENTE A CL0101», «LA GLOSA (CÓDIGO
+    CL0101)»… y dejaba «FRENTE AL, POR $ 438.400». La apertura que pide la
+    regla ④ pasa intacta, y el validador sigue conforme después."""
+
+    def test_frente_a_la_glosa_pasa_intacta(self):
+        from app.services.glosa_service import _quitar_causal_propia_del_cuerpo
+        from app.services.validador_dictamen import detectar_defectos_criticos
+
+        final = _quitar_causal_propia_del_cuerpo(CON_PARRAFO, "CL0101")
+        assert "FRENTE A LA GLOSA CL0101 POR $ 438.400" in final
+        reglas = {
+            d["regla"]
+            for d in detectar_defectos_criticos(
+                f"<argumento>{final}</argumento>", codigo_glosa="CL0101", valor_objetado="$ 438.400"
+            )
+        }
+        assert not {"codigo_glosa_no_mencionado", "valor_no_textual"} & reglas
 
 
 class TestSeCompruebaLaRazonClinica:

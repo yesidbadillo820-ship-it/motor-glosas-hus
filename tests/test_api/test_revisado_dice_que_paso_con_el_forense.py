@@ -28,6 +28,9 @@ CL0101 = (
 )
 
 
+_SERVICIO: dict = {}
+
+
 def _analizar(client, monkeypatch, evidencia: dict) -> dict:
     from app.api.deps import get_usuario_actual
     from app.api.routers import analizar as ruta
@@ -50,6 +53,7 @@ def _analizar(client, monkeypatch, evidencia: dict) -> dict:
     monkeypatch.setattr(ruta, "_pdfs_del_servidor_para_forense", _cinco_pdf)
     monkeypatch.setattr("app.services.auditor_forense.evidencia_para_dictamen", _pre_pass)
     servicio = MagicMock()
+    _SERVICIO["ultimo"] = servicio
     servicio.analizar = AsyncMock(
         return_value=GlosaResult(
             tipo="RESPUESTA RE9901",
@@ -109,8 +113,15 @@ def test_con_el_mapa_de_groq_se_dice_que_no_incluye_escaneados(client, monkeypat
     assert datos["correcciones"][0] == (
         "El mapa de folios lo armó Groq con el texto de los PDF, porque no respondieron los "
         "que leen el PDF (Anthropic: sin conexión; Gemini: sin saldo). No incluye los "
-        "documentos escaneados."
+        "documentos escaneados, y sus páginas son las del PDF, no folios: compruebe en los "
+        "soportes las que cite antes de radicar."
     )
+    # Al dictamen le llega con su propio encabezado, que el verificador de
+    # folios aparta.
+    from app.services.auditor_forense import ENCABEZADO_MAPA_CON_TEXTO
+
+    contexto = _SERVICIO["ultimo"].analizar.call_args.args[1]
+    assert contexto.startswith(ENCABEZADO_MAPA_CON_TEXTO)
 
 
 @pytest.mark.parametrize("evidencia", [{"evidencia": "• EPI, PÁG 1: …", "error": None}])

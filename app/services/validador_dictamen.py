@@ -794,9 +794,10 @@ def detectar_defectos_criticos(
                 {
                     "regla": "codigo_glosa_no_mencionado",
                     "mensaje": (f'El dictamen no menciona el código solicitado "{codigo_glosa}".'),
-                    "sugerencia": (
-                        f'Cita explícitamente "GLOSA {codigo_glosa}" en el primer y último párrafo.'
-                    ),
+                    # 28-09-2026: sin fijar el párrafo. En una glosa con
+                    # plantilla del banco HUS el encabezado y el cierre se
+                    # copian tal cual, y el código va en el párrafo ④.
+                    "sugerencia": (f'Cita explícitamente "GLOSA {codigo_glosa}" en el escrito.'),
                 }
             )
 
@@ -813,9 +814,7 @@ def detectar_defectos_criticos(
                             f'El valor objetado exacto "{valor_objetado}" '
                             "no aparece en el dictamen."
                         ),
-                        "sugerencia": (
-                            f"Incluye textualmente {valor_objetado} en el primer párrafo."
-                        ),
+                        "sugerencia": (f"Incluye textualmente {valor_objetado} en el escrito."),
                     }
                 )
 

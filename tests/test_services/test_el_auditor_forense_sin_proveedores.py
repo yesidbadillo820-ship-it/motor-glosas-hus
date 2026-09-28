@@ -107,6 +107,39 @@ def _proveedores_caidos(monkeypatch) -> dict:
     return llamadas
 
 
+class TestLoQueDiceCadaError:
+    """Revisión del 28-09: RESOURCE_EXHAUSTED solo es un 429 (también la cuota
+    por minuto), no falta de saldo; la clave vencida es clave rechazada; y lo
+    de Groq se dice aparte."""
+
+    def test_un_429_es_limite_de_uso_y_no_marca(self):
+        error = (
+            "Gemini HTTP 429: Resource has been exhausted (e.g. check quota). RESOURCE_EXHAUSTED"
+        )
+        assert af._motivo_de(error) == "límite de uso"
+        af._anotar_si_dura("gemini", error)
+        assert af._sigue_caido("gemini") == ""
+
+    def test_el_402_de_la_sexta_corrida_sigue_siendo_sin_saldo(self):
+        assert af._motivo_de(ERROR_SEXTA_CORRIDA.split("Gemini-PDF:", 1)[1]) == "sin saldo"
+
+    def test_la_clave_vencida(self):
+        assert (
+            af._motivo_de("Gemini HTTP 400: API key expired. API_KEY_INVALID") == "clave rechazada"
+        )
+
+    def test_un_corte_de_red_de_gemini(self):
+        assert af._motivo_de("Gemini-PDF: ConnectError: ") == "sin conexión"
+
+    def test_lo_de_groq_aparte(self):
+        assert af.motivo_legible(ERROR_SEXTA_CORRIDA + " Groq: HTTP 413: too large") == (
+            "Anthropic: sin conexión; Gemini: sin saldo; Groq: no respondió"
+        )
+        assert af.motivo_legible(ERROR_SEXTA_CORRIDA + " Groq: sin clave de Groq").endswith(
+            "; Groq: sin clave"
+        )
+
+
 class TestNoInsistir:
     @pytest.mark.asyncio
     async def test_sin_saldo_no_se_prueba_con_imagenes(self, monkeypatch):
@@ -144,6 +177,52 @@ class TestNoInsistir:
         monkeypatch.setattr(af.time, "time", lambda: ahora + af.ESPERA_TRAS_FALLA_S + 1)
         await af.auditar_forense("HUS0000538275", PREGUNTA, pdfs_raw=PDFS, saltar_caidos=True)
         assert llamadas["anthropic"] == 2
+
+    @pytest.mark.asyncio
+    async def test_cuando_vuelve_se_le_quita_la_marca(self, monkeypatch):
+        """Después de recargar el saldo, el pre-pass lo vuelve a usar sin
+        esperar los 10 minutos."""
+        monkeypatch.setenv("GEMINI_API_KEY", "gemini-prueba")
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+        af._caido_hasta["gemini"] = (af.time.time() + 600, "sin saldo")
+
+        async def _responde(self, **k):
+            return "<h3>2. EVIDENCIA CLÍNICA Y DOCUMENTAL</h3><ul><li>EPI</li></ul>", "gemini"
+
+        monkeypatch.setattr("app.services.gemini_service.GeminiService.completar", _responde)
+        # El panel siempre intenta; al responder, la marca se va.
+        res = await af.auditar_forense("HUS0000538275", PREGUNTA, pdfs_raw=PDFS)
+        assert res["html"]
+        assert af._sigue_caido("gemini") == ""
+
+    @pytest.mark.asyncio
+    async def test_con_los_dos_saltados_no_se_tocan_los_pdf(self, monkeypatch):
+        llamadas = _proveedores_caidos(monkeypatch)
+        af._caido_hasta["anthropic"] = (af.time.time() + 600, "sin conexión")
+        af._caido_hasta["gemini"] = (af.time.time() + 600, "sin saldo")
+        monkeypatch.setattr(
+            af.base64, "standard_b64encode", lambda *a: pytest.fail("se codificó un PDF")
+        )
+        res = await af.auditar_forense("HUS0000538275", PREGUNTA, pdfs_raw=PDFS, saltar_caidos=True)
+        assert llamadas == {"anthropic": 0, "gemini": 0, "imagenes": 0}
+        assert af.motivo_legible(res["error"]) == (
+            "Anthropic: sin conexión, no se volvió a intentar; "
+            "Gemini: sin saldo, no se volvió a intentar"
+        )
+
+    @pytest.mark.asyncio
+    async def test_un_corte_de_red_de_gemini_tampoco_insiste(self, monkeypatch):
+        llamadas = _proveedores_caidos(monkeypatch)
+
+        async def _sin_red(self, **k):
+            llamadas["gemini"] += 1
+            raise httpx.ConnectError("")
+
+        monkeypatch.setattr("app.services.gemini_service.GeminiService.completar", _sin_red)
+        res = await af.auditar_forense("HUS0000538275", PREGUNTA, pdfs_raw=PDFS, saltar_caidos=True)
+        assert llamadas == {"anthropic": 1, "gemini": 1, "imagenes": 0}
+        assert "Gemini-PDF: Gemini-PDF: ConnectError" in res["error"]
+        assert af._sigue_caido("gemini") == "sin conexión"
 
     @pytest.mark.asyncio
     async def test_una_demora_no_marca_al_proveedor_como_caido(self, monkeypatch):
@@ -208,9 +287,10 @@ class TestElMapaConGroq:
         # Por qué salió del texto: se conserva para la pantalla.
         assert af.motivo_legible(ev["error"]) == "Anthropic: sin conexión; Gemini: sin saldo"
         # A Groq le va el texto ya extraído, con la aclaración de las páginas.
-        mensaje = llamadas[0]["messages"][1]["content"]
-        assert "EPICRISIS. MAMOPLASTIA" in mensaje
-        assert "no un folio impreso" in mensaje
+        assert "EPICRISIS. MAMOPLASTIA" in llamadas[0]["messages"][1]["content"]
+        assert "no un folio impreso" in llamadas[0]["messages"][0]["content"]
+        # El razonador no se gasta la respuesta pensando.
+        assert llamadas[0].get("reasoning_effort") == "low"
 
     @pytest.mark.asyncio
     async def test_el_mapa_de_groq_no_se_come_el_espacio_de_los_soportes(self, monkeypatch):
@@ -223,6 +303,51 @@ class TestElMapaConGroq:
         )
         assert len(ev["evidencia"]) <= af._TOPE_MAPA_CON_GROQ + 100
         assert ev["evidencia"].endswith("para no quitarle espacio a los soportes)")
+
+    @pytest.mark.asyncio
+    async def test_lo_que_no_es_vineta_no_entra(self, monkeypatch):
+        """Revisión del 28-09: si Groq contestaba en otro formato entraba el
+        informe entero, con normas y conclusiones."""
+        _groq(
+            monkeypatch,
+            "## Conclusión\nConforme al Art. 10 de la Ley 1438 de 2011 se exige pagar.\n"
+            "• EPI_900006037_HUS538275.pdf — PÁG 1 — 12-07-2026: mamoplastia con drenes.",
+        )
+        ev = await af.evidencia_para_dictamen(
+            "HUS0000538275", "CL0101", pdfs_raw=PDFS, contexto_pdf_texto=TEXTO_EXTRAIDO
+        )
+        assert ev["evidencia"] == (
+            "• EPI_900006037_HUS538275.pdf — PÁG 1 — 12-07-2026: mamoplastia con drenes."
+        )
+
+    @pytest.mark.asyncio
+    async def test_sin_vinetas_no_hay_mapa(self, monkeypatch):
+        _groq(monkeypatch, "SIN HALLAZGOS")
+        ev = await af.evidencia_para_dictamen(
+            "HUS0000538275", "CL0101", pdfs_raw=PDFS, contexto_pdf_texto=TEXTO_EXTRAIDO
+        )
+        assert ev["evidencia"] == ""
+        assert af.motivo_legible(ev["error"]).endswith("; Groq: no encontró hallazgos en el texto")
+
+    def test_el_recorte_no_parte_una_palabra(self):
+        largo = "• " + "mamoplastia bilateral con drenes " * 200
+        corte = af._recortar_por_renglones(largo, 300)
+        assert corte.split("\n")[0].endswith("…")
+        assert not corte.split("\n")[0][:-1].endswith(("mamoplasti", "bilatera", "dren"))
+
+    def test_el_mapa_de_groq_no_respalda_un_folio(self):
+        """Si Groq se inventara el FOLIO 45, el verificador no lo puede tomar
+        como leído."""
+        from app.services.extractor_folios import folios_inventados
+
+        contexto = (
+            af.ENCABEZADO_MAPA_CON_TEXTO
+            + "\n• EPI — FOLIO 45: hospitalización.\n═══ FIN EVIDENCIA FORENSE ═══\n\n"
+            + TEXTO_EXTRAIDO
+        )
+        dictamen = "SEGÚN EL FOLIO 45 DE LA EPICRISIS, LA PACIENTE REQUIRIÓ HOSPITALIZACIÓN."
+        assert folios_inventados(dictamen, contexto) == []  # sin apartar, lo taparía
+        assert folios_inventados(dictamen, af.sin_mapa_con_texto(contexto)) == [45]
 
     @pytest.mark.asyncio
     async def test_si_groq_tambien_falla_se_dice(self, monkeypatch):

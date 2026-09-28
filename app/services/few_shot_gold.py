@@ -380,9 +380,11 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
                     "(por ejemplo, por qué hacía falta la estancia);"
                 ),
                 (
-                    "     • empiézalo nombrando el código de la glosa y el valor objetado, "
-                    "tal como vienen en el BLOQUE 1: la plantilla no los trae y el motor "
-                    "los exige en el escrito;"
+                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                    "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
+                    "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
+                    "motor lo toma por el código del servicio y lo borra;"
                 ),
                 (
                     "     • nombra el documento, la página y la fecha de donde sale cada "

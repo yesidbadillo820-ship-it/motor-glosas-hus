@@ -2403,7 +2403,11 @@ async def _analizar_impl(
             _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
         if _forense_on and _pdfs_forense:
             try:
-                from app.services.auditor_forense import evidencia_para_dictamen, motivo_legible
+                from app.services.auditor_forense import (
+                    ENCABEZADO_MAPA_CON_TEXTO,
+                    evidencia_para_dictamen,
+                    motivo_legible,
+                )
 
                 # Leer los folios tarda 1-2 minutos. Sin avisar ANTES, el
                 # auditor se queda mirando una pantalla quieta y cree que se
@@ -2416,8 +2420,16 @@ async def _analizar_impl(
                     contexto_pdf_texto=contexto_pdf or "",
                 )
                 if _ev.get("evidencia"):
+                    # El mapa de Groq sale del mismo texto de los soportes: su
+                    # encabezado lo dice, y el verificador de folios no lo
+                    # cuenta como leído (revisión del 28-09).
+                    _titulo_af = (
+                        ENCABEZADO_MAPA_CON_TEXTO
+                        if _ev.get("respaldo_texto")
+                        else "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══"
+                    )
                     contexto_pdf = (
-                        "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══\n"
+                        f"{_titulo_af}\n"
                         f"{_ev['evidencia']}\n"
                         "═══ FIN EVIDENCIA FORENSE ═══\n\n" + (contexto_pdf or "")
                     )
@@ -2433,11 +2445,15 @@ async def _analizar_impl(
                         _avisos_forense.append(
                             "El mapa de folios lo armó Groq con el texto de los PDF, porque "
                             f"no respondieron los que leen el PDF ({motivo_legible(_ev.get('error') or '')}). "
-                            "No incluye los documentos escaneados."
+                            "No incluye los documentos escaneados, y sus páginas son las del PDF, "
+                            "no folios: compruebe en los soportes las que cite antes de radicar."
                         )
                 elif _ev.get("error"):
                     _motivo_af = motivo_legible(_ev["error"])
-                    logger.warning(f"[{req_id}] Auditor forense pre-pass sin mapa: {_motivo_af}")
+                    logger.warning(
+                        f"[{req_id}] Auditor forense pre-pass sin mapa: {_motivo_af} "
+                        f"| {str(_ev['error'])[:400]}"
+                    )
                     _avisos_forense.append(
                         f"El auditor forense no pudo leer los folios de los soportes ({_motivo_af}). "
                         "Este escrito salió sin el mapa de folios: compruebe en los soportes los "
