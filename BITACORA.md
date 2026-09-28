@@ -115,7 +115,8 @@ historia clínica, RIPS y factura electrónica.
     sube en el PC sin cambiar código (variable
     `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`).
   - **La descripción quirúrgica se lee en AU y CL**, justo después de lo que
-    exige la causal. Hecho en el **PR #825** (en borrador). Detalles:
+    exige la causal. Hecho en el **PR #825**, que Yesid fusionó a las
+    10:36. Detalles:
     - se reconoce por el nombre (DQX_…), así que funciona ya, sin rearmar el
       índice;
     - no se agregó a lo que la causal «exige» en la pantalla, porque en una
@@ -21871,10 +21872,9 @@ vez que se vuelvan a analizar. Falta:
    consolidado.pdf"`.
 3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
    («por causal, hasta 5»; ver la entrada de arriba). El **PR #823** quedó
-   fusionado a las 9:55. Falta fusionar el **PR #825**, el de la descripción
-   quirúrgica en AU y CL y el XML en tarifas, con los arreglos de su
-   revisión corta. Luego, actualizar el PC y volver a correr el lote de la
-   538275, para ver:
+   fusionado a las 9:55, y el **PR #825** (la descripción quirúrgica en AU y
+   CL, el XML en tarifas y los arreglos de su revisión corta), a las 10:36.
+   Falta actualizar el PC y volver a correr el lote de la 538275, para ver:
    - si el CL0101 ya da la razón clínica de la estancia;
    - si el AU0601 y el AU0602 se apoyan en la descripción quirúrgica.
 
