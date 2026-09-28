@@ -6,14 +6,14 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 25-09-2026
+**Última actualización:** 28-09-2026
 
 ---
 
 ### La fecha del servicio sale del RIPS, y los artículos sin texto quedan a la vista (25-09, noche)
 
 Son los dos arreglos que escogió Yesid tras la cuarta corrida de la 538275.
-Van en el **PR #822**, en borrador.
+Van en el **PR #822**, que Yesid fusionó el 28-09 a las 8:18.
 
 **1. La fecha del servicio.** El formulario no traía fechas, así que el motor
 no sabía qué contrato regía. La ficha del contrato decía entonces «VERIFICAR
@@ -19937,9 +19937,9 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     "ruta\del\PDF consolidado.pdf"`.
 - **Cuarta corrida de la 538275 (25-09, noche)** (ver las entradas de arriba):
   - ~~La fecha del servicio~~ y ~~los artículos que la IA cita sin que el
-    motor tenga su texto~~: **arreglados el 25-09 (noche), PR #822 en
-    borrador**, con los arreglos de las dos pasadas de la revisión. Falta
-    fusionarlo y verlo con un caso real.
+    motor tenga su texto~~: **arreglados el 25-09 (noche)**, con los arreglos
+    de las dos pasadas de la revisión. Van en el **PR #822, fusionado el 28-09
+    a las 8:18**. Falta verlos con un caso real.
   - Queda:
     - la Policía Nacional y el FOMAG tienen en el prompt el mismo empuje a
       citar normas sin el texto de sus artículos;
@@ -21601,20 +21601,22 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09 (noche):** ya están fusionados el PR #820 (el guion
-especial y la limpieza de la cláusula inventada) y el **PR #821** (el cambio
-de nombres: «argumentos que anticipan la réplica», no «cláusulas
-anti-rebatimiento»). Falta fusionar el **PR #822** (en borrador). Trae la
-fecha del servicio leída del RIPS en todos los caminos del motor, el
-verificador que marca los artículos sin texto y los arreglos de las dos
-pasadas de la revisión (ver la entrada de arriba). Tiene costo: las glosas
-del Dispensario, y las que no traen fecha en el formulario pero sí RIPS en el
-expediente, consultan la IA de nuevo la primera vez que se vuelvan a
-analizar. Luego:
+**Lo primero, 28-09:** ya están fusionados el PR #820 (el guion especial y
+la limpieza de la cláusula inventada), el **PR #821** (el cambio de nombres:
+«argumentos que anticipan la réplica», no «cláusulas anti-rebatimiento») y el
+**PR #822**, fusionado el 28-09 a las 8:18. El #822 trae:
+- la fecha del servicio leída del RIPS en todos los caminos del motor;
+- el verificador que marca los artículos sin texto;
+- los arreglos de las dos pasadas de la revisión (ver la entrada de arriba).
+
+Tiene costo: las glosas del Dispensario, y las que no traen fecha en el
+formulario pero sí RIPS en el expediente, consultan la IA de nuevo la primera
+vez que se vuelvan a analizar. Falta:
 1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
    solo en 5 minutos, o de una vez con
    `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. En
-   `/sistema/version`, `proceso_arrancado_en` debe ser posterior a la fusión.
+   `/sistema/version`, `proceso_arrancado_en` debe ser posterior a las 8:18
+   del 28-09.
 2. Volver a correr el lote de la 538275 y mandar la pantalla. En «Revisado»
    debe salir de qué RIPS salió la fecha. Si no sale, es que el RIPS no está
    en el índice o no trae la fecha.
