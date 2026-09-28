@@ -32,9 +32,11 @@ from app.services.glosa_service import (
     DictamenSinArgumentoError,
     GlosaService,
     IANoDisponibleError,
+    codigos_de_glosa,
     texto_con_error_de_proveedor,
 )
-from app.services.pdf_service import ETIQUETA_ERROR_OCR, ErrorOCR
+from app.services.pdf_service import ETIQUETA_ERROR_OCR, UMBRAL_TEXTO_MINIMO, ErrorOCR
+from app.services.reglas_casos_fno import limpiar_ruido_glosa
 from app.utils.moneda import parse_valor_cop
 from app.utils.parsers_glosa import (
     _concepto_glosa,
@@ -52,11 +54,12 @@ MAX_ARCHIVOS = 10  # Límite de soportes PDF por glosa
 MAX_BYTES_PDF = 15_000_000  # 15 MB por archivo
 # Cuántos soportes auto-detectados del servidor inyectar al prompt.
 # Limitamos a 3 PDFs y 5000 chars c/u para no romper memoria de Render Free.
-MAX_SOPORTES_AUTO = 3
+# 28-09-2026: eran 3, en un orden fijo (historia clínica, RIPS, factura) que
+# dejaba por fuera la epicrisis. Ahora el orden lo pone la causal (ver
+# `escoger_soportes_para_el_dictamen`), y caben 5, como en el auditor forense.
+MAX_SOPORTES_AUTO = 5
 MAX_CHARS_POR_SOPORTE = 5_000
-# Tipos prioritarios de soportes (orden de preferencia):
-# HEV (historia clínica) > RIPS > FEV (factura electrónica) > el resto.
-PRIORIDAD_TIPOS_SOPORTE = ["HEV", "RIPS", "FEV", "OPF", "PDE", "PDX", "CRC", "AD"]
+_EXTENSIONES_DE_TEXTO = (".json", ".xml", ".txt", ".csv")
 
 
 # ── El número de factura que nadie escribió ──────────────────────────────
@@ -274,10 +277,13 @@ async def _extraer_soportes_del_servidor(
     numero_factura: Optional[str],
     contexto_pdf_existente: str,
     req_id: str,
+    codigo_glosa: str = "",
 ) -> str:
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
     inyecta al contexto IA. Solo se usan si el gestor NO subió archivos
     manualmente — para no duplicar contenido.
+
+    Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
 
     Idempotente: si no hay factura o el indexador no encuentra nada,
     devuelve string vacío sin tirar error.
@@ -302,14 +308,14 @@ async def _extraer_soportes_del_servidor(
     if not soportes:
         return ""
 
-    # Ordenar por prioridad de tipo
-    def _prioridad(s: dict) -> int:
-        try:
-            return PRIORIDAD_TIPOS_SOPORTE.index(s.get("tipo_codigo") or "")
-        except ValueError:
-            return len(PRIORIDAD_TIPOS_SOPORTE)
+    from app.services.auditor_forense import escoger_soportes_para_el_dictamen
+    from app.services.catalogo_glosas import soportes_que_pide
 
-    soportes_ordenados = sorted(soportes, key=_prioridad)
+    soportes_ordenados = escoger_soportes_para_el_dictamen(soportes, codigo_glosa)
+    # El OCR se cobra. Solo se le pasa a lo que exige la causal (y, si la
+    # causal no exige nada, a la historia clínica, como antes); el resto se lee
+    # solo si ya trae texto (revisión del 28-09).
+    _pedidos = set(soportes_que_pide(codigo_glosa) or ())
 
     contexto = ""
     leidos = 0
@@ -325,7 +331,11 @@ async def _extraer_soportes_del_servidor(
         if not ruta:
             continue
         if not nombre.lower().endswith(".pdf"):
-            # Para JSON/XML/TXT (RIPS, etc.), inyectamos directo como texto plano
+            # Para JSON/XML/TXT (RIPS, etc.), inyectamos directo como texto
+            # plano. Una imagen u otro binario no es texto: al prompt entraría
+            # basura y gastaría un cupo (revisión del 28-09).
+            if not nombre.lower().endswith(_EXTENSIONES_DE_TEXTO):
+                continue
             try:
                 from pathlib import Path as _P
 
@@ -357,11 +367,21 @@ async def _extraer_soportes_del_servidor(
                 # Archivo vacío o corrupto (los hay con 0 KB)
                 continue
             contenido_bytes = p.read_bytes()
-            texto, metodo = await pdf_svc.extraer_con_ocr(
-                contenido_bytes,
-                anthropic_api_key=cfg.anthropic_api_key,
-                anthropic_model=cfg.anthropic_model,
-            )
+            _tipo_largo = s.get("tipo") or "otro"
+            if _tipo_largo in _pedidos or (not _pedidos and _tipo_largo == "historia_clinica"):
+                texto, metodo = await pdf_svc.extraer_con_ocr(
+                    contenido_bytes,
+                    anthropic_api_key=cfg.anthropic_api_key,
+                    anthropic_model=cfg.anthropic_model,
+                )
+            else:
+                texto, metodo = await pdf_svc.extraer(contenido_bytes), "nativo"
+                if len((texto or "").strip()) < UMBRAL_TEXTO_MINIMO:
+                    logger.info(
+                        f"[{req_id}] Soporte auto sin OCR (escaneado y la causal no lo "
+                        f"exige): {nombre}"
+                    )
+                    continue
             texto_recortado = (texto or "")[:MAX_CHARS_POR_SOPORTE]
             if not texto_recortado.strip():
                 continue
@@ -2295,6 +2315,11 @@ async def _analizar_impl(
             numero_factura=numero_factura,
             contexto_pdf_existente=contexto_pdf,
             req_id=req_id,
+            # Con la misma limpieza que el servicio: «CL0101_» o «&&&FA0301»
+            # también dan su código (revisión del 28-09).
+            codigo_glosa=(
+                codigos_de_glosa(limpiar_ruido_glosa(str(tabla_excel or "").upper())) or [""]
+            )[0],
         )
         if contexto_soportes_auto:
             contexto_pdf = (

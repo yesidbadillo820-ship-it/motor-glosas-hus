@@ -10040,6 +10040,20 @@ def _nombre_entidad_para_texto(eps: str, texto_contextual: str = "") -> str:
     return f"LA ENTIDAD {e}"
 
 
+def codigos_de_glosa(texto: str) -> list[str]:
+    """Todos los códigos de glosa del texto, sin repetir y en orden.
+
+    Aparte del servicio desde el 28-09-2026: la ruta de análisis también lo
+    necesita, para escoger qué soportes del expediente lee la IA.
+    """
+    encontrados = re.findall(r"\b(?:TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX|DE)\d{2,4}\b", texto or "")
+    vistos: list[str] = []
+    for c in encontrados:
+        if c not in vistos:
+            vistos.append(c)
+    return vistos
+
+
 def _fecha_del_servicio(data):
     """(fecha, RIPS): la fecha del servicio y, si salió del RIPS, de dónde.
 
@@ -15780,12 +15794,7 @@ class GlosaService:
 
     def _extraer_codigos_glosa(self, texto: str) -> list[str]:
         """Devuelve TODOS los códigos de glosa detectados (sin duplicados, en orden)."""
-        encontrados = re.findall(r"\b(?:TA|SO|AU|CO|CL|PE|FA|SE|IN|ME|EX|DE)\d{2,4}\b", texto)
-        vistos: list[str] = []
-        for c in encontrados:
-            if c not in vistos:
-                vistos.append(c)
-        return vistos
+        return codigos_de_glosa(texto)
 
     def _extraer_valor(self, texto: str) -> str:
         """Extrae el valor monetario de la glosa. Tolera errores comunes:
