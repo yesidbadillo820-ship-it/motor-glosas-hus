@@ -186,6 +186,39 @@ def escoger_soportes_para_forense(
     return candidatos[:maximo], omitidos
 
 
+# 28-09-2026 — LO QUE LA IA LEE DEL EXPEDIENTE AL ESCRIBIR, CON ESTA MISMA REGLA.
+# El contexto del dictamen se armaba con otra: a lo sumo 3 documentos, en un
+# orden fijo (historia clínica, RIPS, factura). La epicrisis no estaba en esa
+# lista. En el CL0101 de la HUS0000538275 (GL-4650), una glosa de estancia, la
+# IA contestó sin haberla visto, aunque la pantalla decía que la causal la
+# exige. Decisión de Yesid: primero lo que exige la causal y después el orden
+# de este auditor, hasta 5. El RIPS, el XML y el CUV no se leen de relleno:
+# solo cuando la causal los pide (FA, DE).
+def escoger_soportes_para_el_dictamen(soportes: list[dict], codigo_glosa: str = "") -> list[dict]:
+    """Los soportes en el orden en que se le leen a la IA; el tope lo pone quien lee."""
+    from app.services.catalogo_glosas import soportes_que_pide
+
+    pedidos = tuple(soportes_que_pide(codigo_glosa) or ())
+
+    def _tipo(s: dict) -> str:
+        return s.get("tipo") or "otro"
+
+    def _orden(s: dict) -> tuple:
+        nombre = s.get("nombre_archivo") or ""
+        if _tipo(s) in pedidos:
+            return (0, pedidos.index(_tipo(s)), nombre)
+        return (1, _ORDEN_FORENSE.get(_tipo(s), _ORDEN_FORENSE_ANEXOS), nombre)
+
+    return sorted(
+        (
+            s
+            for s in soportes
+            if s.get("ruta") and (_tipo(s) in pedidos or _tipo(s) not in _TIPOS_NO_PDF)
+        ),
+        key=_orden,
+    )
+
+
 _CACHE_TTL_DIAS_FORENSE = 14
 
 

@@ -32,6 +32,7 @@ from app.services.glosa_service import (
     DictamenSinArgumentoError,
     GlosaService,
     IANoDisponibleError,
+    codigos_de_glosa,
     texto_con_error_de_proveedor,
 )
 from app.services.pdf_service import ETIQUETA_ERROR_OCR, ErrorOCR
@@ -52,11 +53,11 @@ MAX_ARCHIVOS = 10  # Límite de soportes PDF por glosa
 MAX_BYTES_PDF = 15_000_000  # 15 MB por archivo
 # Cuántos soportes auto-detectados del servidor inyectar al prompt.
 # Limitamos a 3 PDFs y 5000 chars c/u para no romper memoria de Render Free.
-MAX_SOPORTES_AUTO = 3
+# 28-09-2026: eran 3, en un orden fijo (historia clínica, RIPS, factura) que
+# dejaba por fuera la epicrisis. Ahora el orden lo pone la causal (ver
+# `escoger_soportes_para_el_dictamen`), y caben 5, como en el auditor forense.
+MAX_SOPORTES_AUTO = 5
 MAX_CHARS_POR_SOPORTE = 5_000
-# Tipos prioritarios de soportes (orden de preferencia):
-# HEV (historia clínica) > RIPS > FEV (factura electrónica) > el resto.
-PRIORIDAD_TIPOS_SOPORTE = ["HEV", "RIPS", "FEV", "OPF", "PDE", "PDX", "CRC", "AD"]
 
 
 # ── El número de factura que nadie escribió ──────────────────────────────
@@ -274,10 +275,13 @@ async def _extraer_soportes_del_servidor(
     numero_factura: Optional[str],
     contexto_pdf_existente: str,
     req_id: str,
+    codigo_glosa: str = "",
 ) -> str:
     """Lee PDFs del servidor de archivos (soportes auto-detectados) y los
     inyecta al contexto IA. Solo se usan si el gestor NO subió archivos
     manualmente — para no duplicar contenido.
+
+    Primero van los que exige la causal de `codigo_glosa` (28-09-2026).
 
     Idempotente: si no hay factura o el indexador no encuentra nada,
     devuelve string vacío sin tirar error.
@@ -302,14 +306,9 @@ async def _extraer_soportes_del_servidor(
     if not soportes:
         return ""
 
-    # Ordenar por prioridad de tipo
-    def _prioridad(s: dict) -> int:
-        try:
-            return PRIORIDAD_TIPOS_SOPORTE.index(s.get("tipo_codigo") or "")
-        except ValueError:
-            return len(PRIORIDAD_TIPOS_SOPORTE)
+    from app.services.auditor_forense import escoger_soportes_para_el_dictamen
 
-    soportes_ordenados = sorted(soportes, key=_prioridad)
+    soportes_ordenados = escoger_soportes_para_el_dictamen(soportes, codigo_glosa)
 
     contexto = ""
     leidos = 0
@@ -2295,6 +2294,7 @@ async def _analizar_impl(
             numero_factura=numero_factura,
             contexto_pdf_existente=contexto_pdf,
             req_id=req_id,
+            codigo_glosa=(codigos_de_glosa(str(tabla_excel or "").upper()) or [""])[0],
         )
         if contexto_soportes_auto:
             contexto_pdf = (
