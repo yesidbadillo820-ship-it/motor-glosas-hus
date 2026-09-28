@@ -305,3 +305,170 @@ def afirmaciones_documentales_sin_respaldo(dictamen: str, evidencia: str) -> lis
             if limpia and limpia not in hallazgos:
                 hallazgos.append(limpia[:300])
     return hallazgos
+
+
+# ─────────────────────────────────────────────────────────────────────────
+#  LO QUE EL ESCRITO DICE QUE CONSTA EN UN DOCUMENTO QUE LA IA NO RECIBIÓ
+#  28-09-2026 — decisión de Yesid, después de la sexta corrida de la
+#  HUS0000538275. Solo avisa: no borra nada.
+#
+#  La regla de arriba se abstiene cuando se leyó expediente. Pero «se leyó
+#  expediente» no quiere decir «se leyó ESE documento»: el lector le pasa a
+#  la IA a lo sumo 5 soportes, y en una glosa simple el prompt corta en
+#  12.000 caracteres. El AU0601 (GL-4651) decía «LA AUTORIZACIÓN EMITIDA POR
+#  EL SISTEMA DEL CONTRATANTE INCLUYE EXPRESAMENTE EL DRENAJE», y en el
+#  expediente no hay ninguna autorización.
+#
+#  Qué recibió la IA se sabe exacto: el encabezado de cada soporte va dentro
+#  del prompt («═══ SOPORTE AUTO (EPI): EPI_….pdf ═══», «═══ DOCUMENTO: … ═══»),
+#  y lo que el tope cortó no aparece.
+# ─────────────────────────────────────────────────────────────────────────
+
+# (cómo se le nombra al auditor, cómo se nombra en el escrito, qué soportes
+# lo contienen). Las notas y los registros van dentro de la historia clínica.
+_DOCUMENTOS_NOMBRABLES: tuple[tuple[str, str, frozenset[str]], ...] = (
+    ("la historia clínica", r"historias?\s+cl[íi]nicas?", frozenset({"historia_clinica"})),
+    ("la epicrisis", r"epicrisis", frozenset({"epicrisis"})),
+    (
+        "la hoja de atención de urgencias",
+        r"hojas?\s+de\s+atenci[óo]n",
+        frozenset({"hoja_atencion_urgencias"}),
+    ),
+    (
+        "la descripción quirúrgica",
+        r"descripci[óo]n(?:es)?\s+quir[úu]rgicas?",
+        frozenset({"descripcion_quirurgica"}),
+    ),
+    (
+        "la hoja de administración de medicamentos",
+        r"hojas?\s+de\s+administraci[óo]n",
+        frozenset({"hoja_administracion_medicamentos"}),
+    ),
+    ("la autorización", r"autorizaci[óo]n(?:es)?", frozenset({"autorizacion"})),
+    (
+        "las notas de la historia clínica",
+        r"registros?\s+de\s+enfermer[íi]a|notas?\s+m[ée]dicas?|notas?\s+de\s+evoluci[óo]n"
+        r"|evoluci[óo]n\s+m[ée]dica|f[óo]rmulas?\s+m[ée]dicas?",
+        frozenset({"historia_clinica"}),
+    ),
+    (
+        "el récord anestésico",
+        r"r[ée]cord\s+anest[ée]sico|registro\s+de\s+anestesia",
+        frozenset({"registro_anestesia", "historia_clinica", "descripcion_quirurgica"}),
+    ),
+)
+
+# Los prefijos con que el servidor de radicación nombra los soportes.
+_CLASE_POR_PREFIJO = {
+    "HEV": "historia_clinica",
+    "EPI": "epicrisis",
+    "HAU": "hoja_atencion_urgencias",
+    "HAM": "hoja_administracion_medicamentos",
+    "DQX": "descripcion_quirurgica",
+    "RAN": "registro_anestesia",
+    "AUT": "autorizacion",
+    "FEV": "factura",
+    "FVS": "factura",
+    "CRC": "comprobante",
+    "OPF": "otros_procedimientos",
+    "PDE": "pde",
+    "PDX": "pdx",
+    "RIPS": "rips",
+    "CUV": "cuv",
+}
+# Un PDF que el auditor sube a mano puede llamarse de cualquier forma.
+_CLASE_POR_PALABRA = (
+    (r"EPICRISIS", "epicrisis"),
+    (r"HISTORIA|\bHC\b", "historia_clinica"),
+    (r"QUIR[UÚ]RGIC", "descripcion_quirurgica"),
+    (r"MEDICAMENT", "hoja_administracion_medicamentos"),
+    (r"URGENCIA", "hoja_atencion_urgencias"),
+    (r"AUTORIZ", "autorizacion"),
+    (r"ANESTES", "registro_anestesia"),
+    (r"FACTURA", "factura"),
+)
+_ENCABEZADO_DE_SOPORTE = re.compile(
+    r"═+\s*(SOPORTE AUTO\s*\([^)]*\)|DOCUMENTO)\s*:\s*([^═\n]+?)\s*═+", re.IGNORECASE
+)
+_BLOQUE_FORENSE = re.compile(
+    r"═+\s*EVIDENCIA FORENSE.*?(?:═+\s*FIN EVIDENCIA FORENSE\s*═+|$)", re.IGNORECASE | re.DOTALL
+)
+
+
+def _clase_del_soporte(nombre: str) -> str | None:
+    n = (nombre or "").upper()
+    prefijo = re.split(r"[_\s.\-]", n, maxsplit=1)[0]
+    if prefijo in _CLASE_POR_PREFIJO:
+        return _CLASE_POR_PREFIJO[prefijo]
+    for patron, clase in _CLASE_POR_PALABRA:
+        if re.search(patron, n):
+            return clase
+    return None
+
+
+def documentos_a_la_vista(prompt: str) -> set[str] | None:
+    """Las clases de soporte que de verdad le llegaron a la IA en `prompt`.
+
+    None cuando no se puede saber: un PDF subido a mano con un nombre que no
+    dice qué es podría ser cualquier documento, y afirmar que la IA no lo vio
+    sería inventar. Un soporte del servidor con prefijo desconocido no cuenta
+    como ninguno de los documentos que se vigilan.
+    """
+    if not prompt:
+        return set()
+    clases: set[str] = set()
+    for tipo, nombre in _ENCABEZADO_DE_SOPORTE.findall(prompt):
+        clase = _clase_del_soporte(nombre)
+        if clase:
+            clases.add(clase)
+        elif tipo.upper().startswith("DOCUMENTO"):
+            return None
+    # El mapa de folios del auditor forense también es lectura de soportes. Se
+    # cuentan solo los archivos que nombra: el mapa también lista los
+    # documentos que NO encontró («falta la autorización»), y buscar palabras
+    # contaría como leído justo lo que falta.
+    for bloque in _BLOQUE_FORENSE.findall(prompt):
+        for nombre in re.findall(r"\b([A-Z]{2,4}_[\w.\-]+\.PDF)\b", bloque.upper()):
+            clase = _clase_del_soporte(nombre)
+            if clase:
+                clases.add(clase)
+    return clases
+
+
+def _afirma_sobre(documento: str) -> re.Pattern:
+    return re.compile(
+        rf"(?:(?:{documento})[^.;]{{0,60}}?\s{_NO_TRAS_ARTICULO}{_VERBO_AFIRMA}"
+        rf"|{_NO_TRAS_ARTICULO}{_VERBO_AFIRMA}\s[^.;]{{0,60}}?"
+        rf"\b(?:en|de)\s+(?:la|el|las|los)\s+(?:{documento})"
+        rf"|\b(?:seg[úu]n|de\s+acuerdo\s+con|conforme\s+a)\s+(?:la|el|las|los)\s+(?:{documento}))",
+        re.IGNORECASE,
+    )
+
+
+_AFIRMA_SOBRE = tuple(
+    (quien, _afirma_sobre(documento), contenido)
+    for quien, documento, contenido in _DOCUMENTOS_NOMBRABLES
+)
+
+
+def afirmaciones_de_documentos_no_recibidos(
+    dictamen: str, recibidos: set[str] | None
+) -> list[tuple[str, str]]:
+    """(documento, frase) de lo que el escrito afirma de un documento que no
+    le llegó a la IA.
+
+    Con `recibidos` vacío o None no opina: sin soportes a la vista ya responde
+    `afirmaciones_documentales_sin_respaldo`, y sin saber qué se leyó no se
+    puede decir que algo no se leyó.
+    """
+    if not dictamen or not recibidos:
+        return []
+    hallazgos: list[tuple[str, str]] = []
+    for frase in re.split(r"(?<=[.;])\s+", dictamen):
+        for quien, patron, contenido in _AFIRMA_SOBRE:
+            if contenido & recibidos or not patron.search(frase):
+                continue
+            limpia = re.sub(r"\s+", " ", frase).strip()[:300]
+            if limpia and (quien, limpia) not in hallazgos:
+                hallazgos.append((quien, limpia))
+    return hallazgos

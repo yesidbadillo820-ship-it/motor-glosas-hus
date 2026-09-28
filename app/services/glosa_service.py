@@ -12100,7 +12100,7 @@ class GlosaService:
                     )
                 finally:
                     _db_fs.close()
-                bloque_fs = bloque_few_shot_para_prompt(_ejemplos_gold)
+                bloque_fs = bloque_few_shot_para_prompt(_ejemplos_gold, codigo=codigo_det)
                 if bloque_fs:
                     user_prompt = user_prompt + bloque_fs
             except Exception as _e:
@@ -13781,6 +13781,26 @@ class GlosaService:
         # inexistentes, artículos fuera de norma y citas literales falsas.
         # No bloquea el envío; sirve para que el gestor revise antes.
         verif_citas = None
+        # 28-09-2026 — los soportes que de verdad le llegaron a la IA, sacados
+        # del prompt que se envió: lo que el tope cortó no aparece ahí (ver
+        # `documentos_a_la_vista`). Solo si el escrito lo redactó la IA; una
+        # plantilla fija o el dictamen directo no leyeron nada. Va a las cuatro
+        # revisiones de abajo: la última es la que queda en pantalla.
+        _recibidos = None
+        try:
+            if str(locals().get("modelo_usado") or "") not in (
+                "",
+                "desconocido",
+                "texto_fijo",
+                "abstencion",
+                "plantilla",
+                "directo_auditor",
+            ):
+                from app.services.extractor_folios import documentos_a_la_vista
+
+                _recibidos = documentos_a_la_vista(str(locals().get("user_prompt") or ""))
+        except Exception as _e_rec:
+            logger.debug(f"[DOCS-RECIBIDOS] no se pudo saber qué recibió la IA: {_e_rec}")
         try:
             from app.services.citation_verifier import verificar_citas as _vc
 
@@ -13789,6 +13809,7 @@ class GlosaService:
                 _sin_la_voz_del_motor(dictamen),
                 eps=str(data.eps or ""),
                 evidencia=_evidencia_leida,
+                documentos_recibidos=_recibidos,
             )
 
             # ═══════════════════════════════════════════════════════════
@@ -13816,6 +13837,7 @@ class GlosaService:
                             _sin_la_voz_del_motor(dictamen),
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
+                            documentos_recibidos=_recibidos,
                         )
             except Exception as _e_desc:
                 # Un fallo del descomillado jamás invalida la verificación
@@ -14290,6 +14312,7 @@ class GlosaService:
                             _sin_la_voz_del_motor(dictamen),
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
+                            documentos_recibidos=_recibidos,
                         )
                     except Exception as _e_rev:
                         logger.debug(f"[CUPS-SIN-RESPALDO] no se pudo re-revisar: {_e_rev}")
@@ -14466,6 +14489,7 @@ class GlosaService:
                         _sin_la_voz_del_motor(dictamen),
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        documentos_recibidos=_recibidos,
                     )
             except Exception as _e_rn:
                 logger.debug(f"[REDES-DE-NORMAS] no se pudo re-revisar: {_e_rn}")

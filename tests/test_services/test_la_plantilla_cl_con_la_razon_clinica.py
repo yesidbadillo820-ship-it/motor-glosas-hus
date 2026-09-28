@@ -1,0 +1,137 @@
+"""En pertinencia (CL), la plantilla del banco HUS y además la razón clínica.
+
+28-09-2026, sexta corrida de la HUS0000538275. El CL0101 (GL-4653) salió por
+tercera vez con la plantilla CL-G01 («AUTONOMÍA MÉDICA») palabra por palabra,
+con «LA ENTIDAD PAGADORA» cambiado por «DISPENSARIO MEDICO». La IA ya recibía
+la epicrisis desde el #823, pero el bloque del banco HUS le ordena copiar el
+cuerpo legal VERBATIM y solo le deja cambiar el pagador, los valores, el
+servicio, el paciente y las fechas. La plantilla no dice por qué hacía falta
+la estancia, que es lo que la entidad objeta.
+
+Decisión de Yesid: el cuerpo legal verificado de la plantilla se queda, y en
+CL la IA agrega un párrafo con la razón clínica sacada de los soportes, con
+el documento, la página y la fecha; si los soportes no la traen, lo dice sin
+inventar.
+
+Y un choque que salió al revisarlo: el detector de copia castigaba justo la
+copia que el bloque ordena, y pedía un reintento con «reformula con
+vocabulario propio». El CL0101 de la sexta corrida se parece 0,91 a su
+plantilla; el umbral es 0,55.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from app.services.detector_copia import detectar_copia_gold, similitud_jaccard
+from app.services.few_shot_gold import bloque_few_shot_para_prompt, es_modo_plantilla
+
+_BANCO = json.loads(
+    (Path(__file__).resolve().parents[2] / "data" / "plantillas_hus_base.json").read_text(
+        encoding="utf-8"
+    )
+)["plantillas"]
+CL_G01 = next(p for p in _BANCO if p["codigo_glosa"] == "CL-G01")["argumento"]
+# Lo que salió en la sexta corrida (GL-4653): la plantilla con el pagador.
+CL0101_GL4653 = CL_G01.replace("LA ENTIDAD PAGADORA", "DISPENSARIO MEDICO")
+
+BANCO_HUS = [{"argumento": CL_G01, "fuente": "BANCO_HUS", "id": 1}]
+
+
+class TestElBloqueDelBanco:
+    def test_en_cl_pide_la_razon_clinica(self):
+        bloque = bloque_few_shot_para_prompt(BANCO_HUS, codigo="CL0101")
+        assert "④" in bloque
+        assert "LA RAZÓN CLÍNICA" in bloque
+        assert "ANTES del cierre" in bloque
+        assert "NO la inventes" in bloque
+        assert "NO cita normas" in bloque
+        # El cuerpo legal sigue siendo el de la plantilla, palabra por palabra.
+        assert "COPIA TODO EL CUERPO LEGAL VERBATIM" in bloque
+        assert CL_G01 in bloque
+
+    @pytest.mark.parametrize("codigo", ["TA0201", "SO0101", "FA0101", "", "cl"])
+    def test_las_otras_familias_quedan_igual(self, codigo):
+        """Solo cambia CL; «cl» en minúscula también es CL."""
+        bloque = bloque_few_shot_para_prompt(BANCO_HUS, codigo=codigo)
+        sin_codigo = bloque_few_shot_para_prompt(BANCO_HUS)
+        if codigo == "cl":
+            assert "④" in bloque
+        else:
+            assert bloque == sin_codigo
+            assert "④" not in bloque and "RAZÓN CLÍNICA" not in bloque
+
+    def test_con_ejemplos_mezclados_no_hay_plantilla(self):
+        """Mezclado con un histórico, el bloque es de inspiración y no pide
+        copiar nada: ahí la regla ④ no aplica."""
+        mezcla = BANCO_HUS + [{"argumento": "DICTAMEN GANADOR", "fuente": "GOLD", "id": 2}]
+        bloque = bloque_few_shot_para_prompt(mezcla, codigo="CL0101")
+        assert "NO copies textualmente" in bloque
+        assert "④" not in bloque
+
+
+class TestElDetectorDeCopia:
+    def test_la_sexta_corrida_era_copia_de_la_plantilla(self):
+        assert similitud_jaccard(CL0101_GL4653, CL_G01, n=5) > 0.9
+
+    def test_copiar_la_plantilla_del_banco_no_es_defecto(self):
+        assert es_modo_plantilla(BANCO_HUS)
+        assert detectar_copia_gold(CL0101_GL4653, BANCO_HUS, umbral=0.55) is None
+
+    def test_con_ejemplos_mezclados_la_copia_se_sigue_marcando(self):
+        mezcla = BANCO_HUS + [{"argumento": "OTRO TEXTO", "fuente": "GOLD", "id": 2}]
+        assert not es_modo_plantilla(mezcla)
+        copia = detectar_copia_gold(CL0101_GL4653, mezcla, umbral=0.55)
+        assert copia is not None and copia["fuente"] == "BANCO_HUS"
+
+
+# Una epicrisis sintética, como la que el lector le pasa a la IA.
+EPICRISIS = (
+    "═══ SOPORTE AUTO (EPI): EPI_900006037_HUS538275.pdf ═══\n\n--- PÁG 1 ---\n"
+    "EPICRISIS. PROCEDIMIENTO: MAMOPLASTIA DE REDUCCIÓN BILATERAL. SE DEJAN DRENES "
+    "BILATERALES. POSOPERATORIO EN HOSPITALIZACIÓN PARA CONTROL DEL DOLOR Y DEL GASTO "
+    "DE LOS DRENES. " * 3
+)
+CL0101 = (
+    "CL0101 - El cargo por estancia sea en observación de urgencias o habitación, que "
+    "viene relacionado en los soportes de la factura de venta en salud no es pertinente - "
+    "CUPS 129A02H - INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE - Valor "
+    "objetado: $ 438.400 - INTERNACIÓN ADULTOS COMPLEJIDAD ALTA HABITACION MÚLTIPLE NO "
+    "PERTIENENTE LA INTERNACION PROCEDIMIENTO AMBULATORIO"
+)
+
+
+@pytest.mark.asyncio
+async def test_el_motor_completo_con_el_cl0101(monkeypatch):
+    """Lo que de verdad recibe la IA, y cuántas veces se la llama, cuando
+    contesta copiando la plantilla como en la sexta corrida."""
+    import app.services.dictamen_directo as dd
+    import app.services.few_shot_gold as fsg
+    import app.services.validador_dictamen as vd
+    from app.models.schemas import GlosaInput
+    from app.services.glosa_service import GlosaService
+
+    for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(vd, "detectar_defectos_criticos", lambda *a, **k: [])
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: list(BANCO_HUS))
+    con_plantilla: list[str] = []
+
+    async def fake(self, system, user, eps="", codigo="", **k):
+        if "PLANTILLA(S) JURÍDICA(S) BASE" in user:
+            con_plantilla.append(user)
+        return f"<paciente>N/A</paciente><argumento>{CL0101_GL4653}</argumento>", "stub"
+
+    monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
+    data = GlosaInput(
+        eps="DISPENSARIO MEDICO", etapa="RESPUESTA A GLOSA", tabla_excel=CL0101, valor_aceptado="0"
+    )
+    await GlosaService(groq_api_key=None).analizar(data, contexto_pdf=EPICRISIS, contratos_db={})
+    assert con_plantilla, "el prompt no llevó la plantilla del banco HUS"
+    assert "④" in con_plantilla[0] and "LA RAZÓN CLÍNICA" in con_plantilla[0]
+    # Sin el reintento de «reformula con vocabulario propio».
+    assert len(con_plantilla) == 1
