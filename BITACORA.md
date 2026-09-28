@@ -73,7 +73,7 @@ historia clínica, RIPS y factura electrónica.
   hasta 5 PDF, con la epicrisis adelante; la que arma el contexto de la IA es
   esta otra.
 
-**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día:**
+**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día, en el PR #823 (borrador):**
 - Primero van los documentos que exige la causal, y después el orden del
   auditor forense. Ahora hay una sola regla para escoger.
 - El RIPS, el XML y el CUV no se leen de relleno. Solo entran cuando la causal
@@ -21741,9 +21741,9 @@ vez que se vuelvan a analizar. Falta:
    y con la sesión normal: `python tools/grabar_caso_real.py "ruta\del\PDF
    consolidado.pdf"`.
 3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
-   («por causal, hasta 5»; ver la entrada de arriba). Falta fusionar el PR y
-   volver a correr el CL0101 de la 538275, para ver si ya da la razón clínica
-   de la estancia.
+   («por causal, hasta 5»; ver la entrada de arriba). Falta fusionar el
+   **PR #823** y volver a correr el CL0101 de la 538275, para ver si ya da la
+   razón clínica de la estancia.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
