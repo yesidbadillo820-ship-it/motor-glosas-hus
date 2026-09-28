@@ -110,23 +110,30 @@ class TestQueRecibioLaIA:
         vistos = documentos_a_la_vista(inventario + _contexto(LEIDOS[:1]))
         assert vistos == {"historia_clinica"}
 
-    def test_el_mapa_forense_cuenta_lo_que_leyo_y_no_lo_que_falta(self):
+    def test_con_mapa_forense_no_se_opina(self):
+        """El mapa nombra los documentos por su tipo y la IA pudo saber de ellos
+        por ahí aunque el tope cortara su texto (revisión del 28-09)."""
         mapa = (
             "═══ EVIDENCIA FORENSE (folios auditados de los soportes) ═══\n"
             "EPI_900006037_HUS538275.pdf — folio 1: epicrisis del 12-07-2026.\n"
             "Documentos esperables que NO se encuentran: la autorización.\n"
             "═══ FIN EVIDENCIA FORENSE ═══\n"
         )
-        vistos = documentos_a_la_vista(mapa)
-        assert "epicrisis" in vistos
-        assert "autorizacion" not in vistos
+        assert documentos_a_la_vista(mapa + _contexto(LEIDOS[:1])) is None
 
-    def test_un_pdf_subido_con_nombre_que_no_dice_nada(self):
-        """Podría ser cualquier documento: no se sabe, y no se opina."""
-        assert documentos_a_la_vista("═══ DOCUMENTO: scan0001.pdf ═══\n\ntexto") is None
-        assert documentos_a_la_vista("═══ DOCUMENTO: Epicrisis paciente.pdf ═══\n\ntexto") == {
-            "epicrisis"
-        }
+    def test_con_pdf_subidos_a_mano_no_se_opina(self):
+        """Pueden ir enteros a la IA (vía multimodal) y su nombre no dice qué
+        traen: «FACTURA … CON SOPORTES.pdf» (revisión del 28-09)."""
+        for nombre in ("scan0001.pdf", "Epicrisis paciente.pdf", "FACTURA 538275 CON SOPORTES.pdf"):
+            assert documentos_a_la_vista(f"═══ DOCUMENTO: {nombre} ═══\n\n" + "texto " * 80) is None
+
+    def test_un_soporte_cortado_por_el_tope_no_cuenta(self):
+        """Del documento solo llegó el encabezado y unas letras."""
+        prompt = (
+            _contexto(LEIDOS[:1])
+            + "\n\n═══ SOPORTE AUTO (HAM): HAM_900006037_HUS538275.pdf ═══\n\nENOXAPA"
+        )
+        assert documentos_a_la_vista(prompt) == {"historia_clinica"}
 
     def test_sin_soportes(self):
         assert documentos_a_la_vista("") == set()
@@ -138,8 +145,10 @@ class TestLoQueAfirmaElEscrito:
         assert [d for d, _ in hallazgos] == ["la autorización"]
         assert "INCLUYE EXPRESAMENTE EL DRENAJE" in hallazgos[0][1]
 
-    def test_si_la_hoja_no_hubiera_llegado_tambien_se_avisa(self):
-        recibidos = {"historia_clinica", "descripcion_quirurgica", "epicrisis"}
+    def test_si_no_hubiera_llegado_ni_la_hoja_ni_la_historia(self):
+        """La hoja de medicamentos es parte de la historia clínica: solo se
+        avisa si no llegó ninguna de las dos."""
+        recibidos = {"descripcion_quirurgica", "factura"}
         documentos = {
             d for d, _ in afirmaciones_de_documentos_no_recibidos(AU0601_GL4651, recibidos)
         }
@@ -148,7 +157,9 @@ class TestLoQueAfirmaElEscrito:
     def test_segun_la_epicrisis(self):
         frase = "SEGÚN LA EPICRISIS, PÁG. 1, LA PACIENTE REQUIRIÓ VIGILANCIA DE LOS DRENES."
         assert not afirmaciones_de_documentos_no_recibidos(frase, {"epicrisis"})
-        assert afirmaciones_de_documentos_no_recibidos(frase, {"historia_clinica"})
+        # El servidor rotula el HEV como «historia clínica / epicrisis».
+        assert not afirmaciones_de_documentos_no_recibidos(frase, {"historia_clinica"})
+        assert afirmaciones_de_documentos_no_recibidos(frase, {"factura"})
 
     def test_ofrecer_un_documento_no_es_afirmar_lo_que_dice(self):
         frase = "SE APORTA LA HISTORIA CLÍNICA Y LA EPICRISIS COMO SOPORTE DE LA PERTINENCIA."
@@ -157,6 +168,68 @@ class TestLoQueAfirmaElEscrito:
     def test_sin_saber_que_se_leyo_no_opina(self):
         assert not afirmaciones_de_documentos_no_recibidos(AU0601_GL4651, set())
         assert not afirmaciones_de_documentos_no_recibidos(AU0601_GL4651, None)
+
+
+class TestLoQueNoDebeAvisar:
+    """Frases típicas que la primera versión marcaba (revisión del 28-09: 12
+    de 15). Ninguna afirma lo que dice un documento que la IA no recibió."""
+
+    @pytest.mark.parametrize(
+        "frase, recibidos",
+        [
+            (
+                "NO REQUIERE AUTORIZACIÓN PREVIA, TAL COMO CONSTA EN LA HOJA DE ATENCIÓN DE "
+                "URGENCIAS DEL 11-07-2026.",
+                {"hoja_atencion_urgencias"},
+            ),
+            ("EL NÚMERO DE AUTORIZACIÓN 5251-316003877 CONSTA EN LA FACTURA.", {"factura"}),
+            (
+                "SE SOLICITA EL PAGO DE ACUERDO CON LA AUTORIZACIÓN POR SILENCIO "
+                "ADMINISTRATIVO POSITIVO QUE OPERÓ ANTE LA FALTA DE RESPUESTA.",
+                {"historia_clinica"},
+            ),
+            (
+                "NO SE ENCONTRÓ EVIDENCIA DE LA AUTORIZACIÓN EN LOS SOPORTES DE LA ENTIDAD.",
+                {"factura"},
+            ),
+            (
+                "LA ENTIDAD NO DEMUESTRA QUE EL SERVICIO NO ESTUVIERA INCLUIDO EN LA "
+                "AUTORIZACIÓN INTEGRAL DEL EVENTO.",
+                {"historia_clinica"},
+            ),
+            (
+                "LA HISTORIA CLÍNICA, EN LA CUAL SE REGISTRAN CRONOLÓGICAMENTE LAS CONDICIONES "
+                "DE SALUD DEL PACIENTE, ES UN DOCUMENTO PRIVADO Y SOMETIDO A RESERVA.",
+                {"factura"},
+            ),
+            (
+                "SE ANEXAN LA EPICRISIS, EL REGISTRO DE LA DESCRIPCIÓN QUIRÚRGICA Y LA FACTURA.",
+                {"epicrisis", "factura"},
+            ),
+            (
+                "LA EVOLUCIÓN MÉDICA REGISTRA LA INDICACIÓN DE LA ESTANCIA.",
+                {"epicrisis"},
+            ),
+        ],
+    )
+    def test_no_avisa(self, frase, recibidos):
+        assert not afirmaciones_de_documentos_no_recibidos(frase, recibidos)
+
+    def test_en_el_hus_la_autorizacion_viene_en_el_pde_o_el_opf(self):
+        frase = "LA AUTORIZACIÓN N° 5251-316003877 INCLUYE EL DRENAJE."
+        assert not afirmaciones_de_documentos_no_recibidos(frase, {"pde"})
+        assert not afirmaciones_de_documentos_no_recibidos(frase, {"otros_procedimientos"})
+        assert afirmaciones_de_documentos_no_recibidos(frase, {"historia_clinica"})
+
+    @pytest.mark.parametrize(
+        "frase",
+        [
+            "LA DESCRIPCIÓN QUIRÚRGICA, PÁG. 2, REGISTRA EL USO DE DOS DRENES.",
+            "LA AUTORIZACIÓN N°. 5251-316003877 INCLUYE EL DRENAJE.",
+        ],
+    )
+    def test_el_punto_de_una_abreviatura_no_corta_la_frase(self, frase):
+        assert afirmaciones_de_documentos_no_recibidos(frase, {"factura"})
 
 
 class TestElVerificador:
@@ -218,7 +291,6 @@ async def test_el_motor_completo_con_el_au0601(monkeypatch):
         for i in (resultado.verificacion_citas or {}).get("issues", [])
         if i["tipo"] == "AFIRMACION_DE_DOCUMENTO_NO_RECIBIDO"
     ]
-    assert {a["detalle"].split(" lo que dice ")[1].split(",")[0] for a in avisos} == {
-        "la autorización",
-        "la hoja de administración de medicamentos",
-    }
+    assert [a["detalle"].split(" lo que dice ")[1].split(",")[0] for a in avisos] == [
+        "la autorización"
+    ]

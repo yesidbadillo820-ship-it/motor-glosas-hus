@@ -21,6 +21,8 @@ Dos huecos en el verificador:
 
 from __future__ import annotations
 
+import pytest
+
 from app.services.citation_verifier import verificar_citas
 
 CITA_COOSALUD = (
@@ -156,3 +158,30 @@ class TestLaCitaQueEmpiezaPorElArticulo:
             "SIGUIENTES A LA PRESENTACIÓN DE LA FACTURA CON TODOS SUS SOPORTES”."
         )
         assert not _falsas(d, eps="DISPENSARIO MEDICO")
+
+
+class TestLaTranscripcionConSuReferencia:
+    """Revisión del 28-09: con la rama nueva, una transcripción fiel que trae
+    su referencia adelante salía como cita falsa ALTA y bloqueaba el escrito.
+    El corpus guarda el texto sin la referencia; se busca sin ella."""
+
+    @pytest.mark.parametrize(
+        "cita",
+        [
+            "“ARTÍCULO 168 DE LA LEY 100 DE 1993: LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER "
+            "PRESTADA EN FORMA OBLIGATORIA POR TODAS LAS ENTIDADES PÚBLICAS Y PRIVADAS QUE "
+            "PRESTEN SERVICIOS DE SALUD”.",
+            "“EL ARTÍCULO 168 DE LA LEY 100 DE 1993: LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER "
+            "PRESTADA EN FORMA OBLIGATORIA POR TODAS LAS ENTIDADES PÚBLICAS Y PRIVADAS QUE "
+            "PRESTEN SERVICIOS DE SALUD”.",
+            "“ARTÍCULO 57 DE LA LEY 1438 DE 2011. LAS ENTIDADES RESPONSABLES DEL PAGO DE "
+            "SERVICIOS DE SALUD DENTRO DE LOS VEINTE (20) DÍAS HÁBILES SIGUIENTES A LA "
+            "PRESENTACIÓN DE LA FACTURA”.",
+        ],
+    )
+    def test_no_se_marca(self, cita):
+        assert not _falsas(cita, eps="DISPENSARIO MEDICO")
+
+    def test_la_inventada_sigue_marcada(self):
+        falsas = _falsas(AU0602_GL4652, eps="DISPENSARIO MEDICO")
+        assert any("ARTÍCULO 56 DE LA LEY 1438" in f["cita"] for f in falsas)

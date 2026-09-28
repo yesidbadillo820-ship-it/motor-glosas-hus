@@ -27,7 +27,11 @@ from pathlib import Path
 import pytest
 
 from app.services.detector_copia import detectar_copia_gold, similitud_jaccard
-from app.services.few_shot_gold import bloque_few_shot_para_prompt, es_modo_plantilla
+from app.services.few_shot_gold import (
+    bloque_few_shot_para_prompt,
+    es_modo_plantilla,
+    tiene_razon_clinica,
+)
 
 _BANCO = json.loads(
     (Path(__file__).resolve().parents[2] / "data" / "plantillas_hus_base.json").read_text(
@@ -50,6 +54,13 @@ class TestElBloqueDelBanco:
         assert "NO la inventes" in bloque
         assert "NO cita normas" in bloque
         assert "el código de la glosa y el valor objetado" in bloque
+        # La salida de respaldo no nombra documentos que pueden no estar
+        # (regla 2.ter del prompt; revisión del 28-09).
+        assert "la historia clínica y la epicrisis se aportan" not in bloque
+        assert "nombrando solo los documentos del bloque" in bloque
+        # No choca con «un párrafo por objeción».
+        assert "si la glosa trae varias objeciones" in bloque
+        assert "el único párrafo que agregas" not in bloque
         # El cuerpo legal sigue siendo el de la plantilla, palabra por palabra.
         assert "COPIA TODO EL CUERPO LEGAL VERBATIM" in bloque
         assert CL_G01 in bloque
@@ -122,6 +133,85 @@ class TestElValidadorDelMotor:
         assert not {"codigo_glosa_no_mencionado", "valor_no_textual"} & self._reglas(con)
 
 
+PARRAFO_CLINICO = (
+    " FRENTE A LA GLOSA CL0101 POR $ 438.400, SEGÚN LA EPICRISIS, PÁG. 1, DEL 12-07-2026, LA "
+    "PACIENTE FUE LLEVADA A MAMOPLASTIA DE REDUCCIÓN BILATERAL CON DRENES Y REQUIRIÓ "
+    "HOSPITALIZACIÓN PARA CONTROL DEL DOLOR Y DEL GASTO DE LOS DRENES."
+)
+CON_PARRAFO = CL0101_GL4653.replace(
+    " SE SOLICITA EL LEVANTAMIENTO", PARRAFO_CLINICO + " SE SOLICITA EL LEVANTAMIENTO"
+)
+
+
+class TestSeCompruebaLaRazonClinica:
+    """Revisión del 28-09: la regla ④ no se comprobaba. Si la IA la ignoraba,
+    salía la plantilla pura, como el GL-4653, sin aviso."""
+
+    @pytest.mark.parametrize(
+        "codigo", [p["codigo_glosa"] for p in _BANCO if p["codigo_glosa"].startswith("CL-G")]
+    )
+    def test_ninguna_plantilla_cl_pasa_por_razon_clinica(self, codigo):
+        plantilla = next(p for p in _BANCO if p["codigo_glosa"] == codigo)["argumento"]
+        assert not tiene_razon_clinica(plantilla)
+
+    def test_el_parrafo_de_la_regla_4_si(self):
+        assert tiene_razon_clinica(CON_PARRAFO)
+
+    def test_la_salida_de_respaldo_tambien(self):
+        respaldo = CL0101_GL4653.replace(
+            " SE SOLICITA EL LEVANTAMIENTO",
+            " LA PERTINENCIA DEL SERVICIO SE SUSTENTA EN LOS SOPORTES CLÍNICOS QUE OBRAN EN EL "
+            "EXPEDIENTE. SE SOLICITA EL LEVANTAMIENTO",
+        )
+        assert tiene_razon_clinica(respaldo)
+
+
+async def _motor_con_la_ia(monkeypatch, respuestas: list[str]):
+    """El motor completo con el validador de verdad; la IA contesta en orden."""
+    import app.services.dictamen_directo as dd
+    import app.services.few_shot_gold as fsg
+    from app.models.schemas import GlosaInput
+    from app.services.glosa_service import GlosaService
+
+    for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: list(BANCO_HUS))
+    llamadas: list[str] = []
+
+    async def fake(self, system, user, eps="", codigo="", **k):
+        if "PLANTILLA(S) JURÍDICA(S) BASE" not in user:
+            return "<argumento></argumento>", "stub"
+        llamadas.append(user)
+        texto = respuestas[min(len(llamadas), len(respuestas)) - 1]
+        return f"<paciente>N/A</paciente><argumento>{texto}</argumento>", "stub"
+
+    monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
+    data = GlosaInput(
+        eps="DISPENSARIO MEDICO", etapa="RESPUESTA A GLOSA", tabla_excel=CL0101, valor_aceptado="0"
+    )
+    resultado = await GlosaService(groq_api_key=None).analizar(
+        data, contexto_pdf=EPICRISIS, contratos_db={}
+    )
+    return resultado, llamadas
+
+
+@pytest.mark.asyncio
+async def test_si_la_ia_copia_pura_se_pide_y_se_dice(monkeypatch):
+    resultado, llamadas = await _motor_con_la_ia(monkeypatch, [CL0101_GL4653])
+    assert len(llamadas) == 2, "el reintento no pidió la razón clínica"
+    assert "Agrega ANTES del cierre un párrafo" in llamadas[1]
+    assert any("no trae la razón clínica" in c for c in (resultado.correcciones or []))
+
+
+@pytest.mark.asyncio
+async def test_si_en_el_reintento_la_pone_se_queda(monkeypatch):
+    resultado, llamadas = await _motor_con_la_ia(monkeypatch, [CL0101_GL4653, CON_PARRAFO])
+    assert len(llamadas) == 2
+    assert "SEGÚN LA EPICRISIS" in resultado.dictamen
+    assert not any("no trae la razón clínica" in c for c in (resultado.correcciones or []))
+
+
 # Una epicrisis sintética, como la que el lector le pasa a la IA.
 EPICRISIS = (
     "═══ SOPORTE AUTO (EPI): EPI_900006037_HUS538275.pdf ═══\n\n--- PÁG 1 ---\n"
@@ -158,7 +248,7 @@ async def test_el_motor_completo_con_el_cl0101(monkeypatch):
     async def fake(self, system, user, eps="", codigo="", **k):
         if "PLANTILLA(S) JURÍDICA(S) BASE" in user:
             con_plantilla.append(user)
-        return f"<paciente>N/A</paciente><argumento>{CL0101_GL4653}</argumento>", "stub"
+        return f"<paciente>N/A</paciente><argumento>{CON_PARRAFO}</argumento>", "stub"
 
     monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
     data = GlosaInput(
@@ -167,5 +257,6 @@ async def test_el_motor_completo_con_el_cl0101(monkeypatch):
     await GlosaService(groq_api_key=None).analizar(data, contexto_pdf=EPICRISIS, contratos_db={})
     assert con_plantilla, "el prompt no llevó la plantilla del banco HUS"
     assert "④" in con_plantilla[0] and "LA RAZÓN CLÍNICA" in con_plantilla[0]
-    # Sin el reintento de «reformula con vocabulario propio».
+    # Sin el reintento de «reformula con vocabulario propio»: la plantilla con
+    # su párrafo clínico se parece 0,6 a la plantilla y antes se castigaba.
     assert len(con_plantilla) == 1

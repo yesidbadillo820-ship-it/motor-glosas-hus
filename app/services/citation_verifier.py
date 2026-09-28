@@ -223,6 +223,16 @@ PAT_CITA_AUTOATRIBUIDA = re.compile(
     r"[\"”»’']",
     re.IGNORECASE,
 )
+# La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
+# 168 DE LA LEY 100 DE 1993:», «ARTÍCULO 57 DE LA LEY 1438 DE 2011.»,
+# «ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE». Se quita antes de buscar
+# la cita en el corpus (revisión del 28-09).
+_PREFIJO_DE_REFERENCIA = re.compile(
+    r"^\s*(?:EL\s+)?(?:ART[ÍI]CULO|ART\.)\s*\d+[A-Z]?\s+DEL?\s[^:.]{0,80}?"
+    r"(?:[:.]\s*|\s(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|PRECEPT[ÚU]A|CONSAGRA|ORDENA)"
+    r"\s+(?:QUE\s+)?)",
+    re.IGNORECASE,
+)
 # Limpia HTML para comparar texto plano
 PAT_HTML = re.compile(r"<[^>]+>")
 
@@ -1386,6 +1396,13 @@ def verificar_citas(
                     }
                 )
                 continue
+            # 28-09-2026 (revisión de la sexta corrida): la cita que trae su
+            # propia referencia adelante («ARTÍCULO 168 DE LA LEY 100 DE 1993:
+            # LA ATENCIÓN INICIAL…») es una transcripción fiel; el corpus guarda
+            # el texto sin esa referencia. Se busca sin ella. La paráfrasis
+            # («ARTÍCULO 56 DE LA LEY 1438 ESTABLECE QUE LA IPS TIENE…») queda
+            # igual de falsa sin la referencia.
+            cita_norm = _normalizar(_PREFIJO_DE_REFERENCIA.sub("", cita, count=1)) or cita_norm
             # Tomamos un fragmento mid de 30 chars como "huella" para buscar
             if len(cita_norm) < 30:
                 continue

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -276,6 +277,37 @@ def es_modo_plantilla(ejemplos: list[dict]) -> bool:
     return bool(ejemplos) and all(e.get("fuente") == "BANCO_HUS" for e in ejemplos)
 
 
+# 28-09-2026 (revisión de la sexta corrida): la regla ④ no se comprobaba. Si
+# la IA la ignoraba y copiaba la plantilla pura, salía lo mismo que el
+# GL-4653, sin aviso. Las 10 plantillas CL del banco nunca juntan un
+# documento clínico con una página o una fecha en la misma frase; el párrafo
+# de la regla ④ sí. La salida de respaldo de la regla también cuenta.
+_DOCUMENTO_CLINICO = re.compile(
+    r"historias?\s+cl[íi]nicas?|epicrisis|descripci[óo]n(?:es)?\s+quir[úu]rgicas?"
+    r"|hojas?\s+de\s+(?:atenci|administraci)|notas?\s+(?:m[ée]dicas?|de\s+evoluci)"
+    r"|registros?\s+de\s+enfermer|r[ée]cord\s+anest",
+    re.IGNORECASE,
+)
+_PAGINA_O_FECHA = re.compile(
+    r"\b(?:P[ÁA]G(?:INA)?S?|FOLIOS?|FLS?)\.?\s*\d|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b"
+    r"|\b\d{1,2}\s+DE\s+(?:ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE"
+    r"|OCTUBRE|NOVIEMBRE|DICIEMBRE)\b",
+    re.IGNORECASE,
+)
+_RESPALDO_REGLA_4 = re.compile(r"soportes\s+cl[íi]nicos\s+que\s+obran\s+en\s+el\s+expediente", re.I)
+
+
+def tiene_razon_clinica(argumento: str) -> bool:
+    """¿El escrito trae el párrafo de la regla ④ (o su salida de respaldo)?"""
+    texto = re.sub(r"<[^>]+>", " ", argumento or "")
+    if _RESPALDO_REGLA_4.search(texto):
+        return True
+    return any(
+        _DOCUMENTO_CLINICO.search(frase) and _PAGINA_O_FECHA.search(frase)
+        for frase in re.split(r"(?<=[;])\s+|(?<=[.])\s+(?=[A-ZÁÉÍÓÚÑ(])", texto)
+    )
+
+
 def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
     """Construye el bloque de texto a anexar al user_prompt.
 
@@ -359,9 +391,11 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
                 ),
                 "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
                 (
-                    "     • si los soportes no traen esa razón, NO la inventes: escribe que la "
-                    "historia clínica y la epicrisis se aportan como soporte de la pertinencia "
-                    "del servicio."
+                    "     • si los soportes a la vista no traen esa razón, NO la inventes: "
+                    "escribe que la pertinencia del servicio se sustenta en los soportes "
+                    "clínicos que obran en el expediente, nombrando solo los documentos del "
+                    "bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE»; si ese bloque no "
+                    "está, sin nombrar ninguno."
                 ),
             ]
         partes += [
@@ -409,8 +443,9 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
             "cierre. NO agregues 'EN ESTE SENTIDO, SE DEBE TENER EN CUENTA QUE...' "
             "con citas adicionales. La plantilla está completa por diseño."
             + (
-                " En esta glosa CL el único párrafo que agregas es el de la razón "
-                "clínica (regla ④), y va ANTES del cierre."
+                " En esta glosa CL, lo que agregas va ANTES del cierre: el párrafo de la "
+                "razón clínica (regla ④) y, si la glosa trae varias objeciones, lo que "
+                "pidan las demás reglas del caso."
                 if es_pertinencia
                 else ""
             )

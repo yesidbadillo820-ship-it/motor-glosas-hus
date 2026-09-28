@@ -12601,6 +12601,39 @@ class GlosaService:
                                 )
                         except Exception as _e_c:
                             logger.debug(f"Detector copia falló: {_e_c}")
+                    # 28-09-2026 — la regla ④: en CL con plantilla del banco
+                    # HUS, si el escrito no trae la razón clínica, el
+                    # reintento la pide (revisión de la sexta corrida).
+                    try:
+                        from app.services.few_shot_gold import (
+                            es_modo_plantilla as _modo_plantilla,
+                            tiene_razon_clinica as _razon_clinica,
+                        )
+
+                        if (
+                            str(codigo_det or "").upper().startswith("CL")
+                            and _modo_plantilla(_ejemplos_gold)
+                            and not _razon_clinica(res_ia or "")
+                        ):
+                            _defectos.append(
+                                {
+                                    "regla": "falta_razon_clinica",
+                                    "mensaje": (
+                                        "El escrito copia la plantilla y no trae la razón "
+                                        "clínica del servicio (regla ④)."
+                                    ),
+                                    "sugerencia": (
+                                        "Agrega ANTES del cierre un párrafo que empiece con el "
+                                        "código de la glosa y el valor objetado y diga, según los "
+                                        "soportes a la vista (documento, página y fecha), por qué "
+                                        "hacía falta el servicio objetado. Si los soportes no "
+                                        "traen esa razón, escribe que la pertinencia se sustenta "
+                                        "en los soportes clínicos que obran en el expediente."
+                                    ),
+                                }
+                            )
+                    except Exception as _e_r4:
+                        logger.debug(f"[REGLA-4] no revisada: {_e_r4}")
                     # Heurística de costo: si el ÚNICO defecto es
                     # "demasiado_largo", el retry rara vez mejora (el LLM
                     # vuelve a producir longitud similar) y gastamos
@@ -13788,7 +13821,10 @@ class GlosaService:
         # revisiones de abajo: la última es la que queda en pantalla.
         _recibidos = None
         try:
-            if str(locals().get("modelo_usado") or "") not in (
+            # Con secciones de códigos adicionales (multi-código), esas las
+            # escribe otra llamada a la IA que vio otros soportes: no se opina
+            # (revisión del 28-09).
+            if not locals().get("_aplica_mc") and str(locals().get("modelo_usado") or "") not in (
                 "",
                 "desconocido",
                 "texto_fijo",
@@ -14019,6 +14055,29 @@ class GlosaService:
                     logger.info("[LINEA-SERVICIO] causal retirada del renglón del servicio")
             except Exception as _e_ls:
                 logger.debug(f"[LINEA-SERVICIO] red no aplicada: {_e_ls}")
+
+            # 28-09-2026 — si al final el escrito de una CL con plantilla del
+            # banco sigue sin la razón clínica (la IA ignoró la regla ④, o la
+            # puso después del cierre y se recortó), se dice en «Revisado».
+            try:
+                from app.services.few_shot_gold import (
+                    es_modo_plantilla as _modo_plantilla_f,
+                    tiene_razon_clinica as _razon_clinica_f,
+                )
+
+                if (
+                    str(locals().get("codigo_det") or "").upper().startswith("CL")
+                    and _modo_plantilla_f(locals().get("_ejemplos_gold") or [])
+                    and not _razon_clinica_f(_solo_texto_argumento(dictamen) or dictamen)
+                ):
+                    _correcciones.append(
+                        "OJO: el escrito copia la plantilla de pertinencia del banco HUS y no "
+                        "trae la razón clínica del servicio objetado. Antes de radicar, agregue "
+                        "por qué hacía falta, con el documento, la página y la fecha de los "
+                        "soportes: es lo que la entidad objeta."
+                    )
+            except Exception as _e_r4f:
+                logger.debug(f"[REGLA-4] aviso final no aplicado: {_e_r4f}")
 
             # 01-09-2026 (GL-149) — CIFRAS QUE NADIE CALCULÓ.
             try:
