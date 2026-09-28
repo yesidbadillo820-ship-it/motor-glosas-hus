@@ -324,6 +324,29 @@ terminación 02 = glosa** (RE9601↔RE9602 injustificada, RE9701↔RE9702
 aceptada). Ojo: una glosa respondida con RE9702 queda **aceptada** — esa
 plata no se pelea más; SIIFA no deja modificar una respuesta enviada.
 
+**Sin probar todavía en SIIFA (28-09-2026):** Dinámica usa también
+**RE9502** (glosa extemporánea: la EPS glosó fuera de los 20 días hábiles
+del art. 57 de la Ley 1438/2011 — por la regla nemotécnica sería el espejo
+del RE9501 de las devoluciones) y **RE9801** (aceptación parcial). El 10-09
+se afirmó que RE9502 «no existe»: fue una deducción del catálogo vacío, no
+una prueba. Mientras no se pruebe con una respuesta real, cada línea con
+esos códigos va en un archivo aparte y la decide el auditor — nunca se
+cambia en silencio por RE9901, porque eso cambia el argumento del hospital.
+
+### SIIFA junta por factura y causal lo que Dinámica lleva por servicio
+
+Comprobado el 28-09-2026 con el pendiente del HUS contra los exports de
+Dinámica («CRRPSEGUIMIENTOTRAMITEOBJECION»): SIIFA muestra **una línea por
+factura y causal**, con el valor total, mientras Dinámica tiene una línea por
+cada servicio glosado. Por eso el cruce por valor exacto falla casi siempre,
+aunque sea la misma glosa. **La suma de los servicios de la causal cuadró
+peso a peso en los 24 casos.** Orden del cruce: servicio exacto → suma de la
+causal → si ni así cuadra, la línea no se sube. En ese export la respuesta
+está en `ListadoConceptos.ConceptoObjecion.Codigo` (código) y
+`ListadoConceptos.Observaciones` (texto), y la fecha en que el hospital
+respondió en `FechaDocumento`; `tools/siifa_cruzar_tramites_dgh.py` todavía
+no reconoce ese formato.
+
 ### Lo que dice el manual oficial del Módulo 3 (leído el 14-09-2026)
 
 Del **Manual de Interoperabilidad de Seguimiento a Facturas v1.0.2**

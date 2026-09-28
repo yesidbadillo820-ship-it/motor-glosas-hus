@@ -132,6 +132,79 @@ Falta grabar los tres papeles en el juego dorado, en el PC.
 
 ---
 
+### SIIFA — dos semanas de cargues en las cuatro IPS, y el HUS cruzado con Dinámica (15 al 28-09)
+
+Todo lo que se subió a SIIFA desde la última anotación (14-09), con el
+reporte del bot de cada corrida. Los archivos se entregaron por chat; como
+siempre, los datos reales no van al repo.
+
+| Fecha | IPS | Qué se subió | Resultado |
+|---|---|---|---|
+| 15-09 | Socorro | 792 respuestas de glosa (320 facturas) | 792 de 792 — $59.856.845 |
+| 18-09 | Girón | 25 glosas nuevas de FAMISANAR, SURA y la Asociación Indígena del Cauca (RE9602) | 25 de 25 — $403.696 |
+| 18-09 | Socorro | 2.073 glosas, casi todas de SANITAS (RE9901) | 1.325 radicadas ($35.388.414); 748 rechazadas por un error de la EPS (abajo) |
+| 24-09 | Guane | 39 glosas nuevas de SURA y FAMISANAR (RE9602) | 39 de 39 — $54.804 |
+| 24-09 | Socorro | **1.868 subsanaciones** de glosas que SANITAS reiteró, todas vencidas: se repitió la misma respuesta que se había dado (`--repetir-respuesta`) | 1.868 de 1.868 — $101.910.538 |
+
+**Las 748 de Socorro que SIIFA no dejó radicar (18-09).** SANITAS las
+registró con fecha de formulación **9 de octubre (526) y 9 de noviembre de
+2026 (222)**: el día y el mes invertidos, son del 10 y 11 de septiembre.
+SIIFA no deja responder «antes» de la formulación. No hay riesgo de plazo,
+porque el término corre desde la fecha que tiene SIIFA. Las respuestas
+quedaron listas en el mismo archivo y se reintentó el mismo día, con igual
+resultado. Quedó redactado el correo para la mesa de ayuda del SIIFA, con el
+listado de las 245 facturas ($36.084.155). En el reintento, la glosa del
+piloto (DHMB1187595) salió «ya tiene un registro previo»: no es un error, ya
+estaba radicada.
+
+**Socorro cambió de usuario en SIIFA (18-09).** Se cambia con `setx` en
+`SIIFA_USER_SOCORRO` y `SIIFA_PASSWORD_SOCORRO` (nunca en el chat), y **hay
+que abrir una ventana nueva de PowerShell**: la corrida de ese día todavía
+entró con el usuario anterior porque era la misma ventana.
+
+**El 24-09 la descarga del informe falló en Guane y en el HUS** («HTTP 0 …
+timed out»: el servidor de SIIFA no respondió). Los reportes de ese día
+salieron del informe anterior, el del 15-09.
+
+**HUS, 28-09 — el pendiente de SIIFA cruzado con Dinámica.** El auditor trajo
+lo que SIIFA tiene sin responder del HUS (134 líneas, $41.777.824) y los
+exports de trámites de objeción de Dinámica de SANITAS (167 líneas) y
+FAMISANAR (9.182):
+- **Confirmado: las 27 respuestas armadas el 10-09 quedaron en SIIFA**
+  (ninguna sigue pendiente).
+- **95 quedaron listas para subir ($33.212.134):** 23 de SANITAS y 34 de
+  FAMISANAR con la respuesta real que el hospital dio en Dinámica —y la
+  fecha en que la dio—, las 37 de EMSSANAR que diligenció el auditor y la
+  devolución de Comfenalco Valle ($4.890.890). Esa venía con `DE4401`, que
+  es la causal de la EPS: el texto dice que el HUS no la acepta, así que se
+  le puso RE9601 (devolución injustificada).
+- Dos de las 95 son **aceptaciones que el HUS ya hizo en Dinámica** (RE9702,
+  $111.200: una PCR que no se realizó y un caucho de succión).
+- **Hallazgo del cruce:** SIIFA junta en UNA línea por factura y causal lo
+  que Dinámica lleva servicio por servicio. Por eso el valor casi nunca
+  calza línea a línea — pero **la suma cuadró peso a peso en los 24 casos**.
+  Regla aplicada: primero el servicio exacto; si no, la suma de la causal; si
+  ni así cuadra, no se sube. Cuando los servicios juntados tienen respuestas
+  distintas, van enteras las que caben en 1.500 caracteres, empezando por la
+  de más plata (13 líneas; en 11 no cupieron todas) — queda dicho en la
+  columna REVISAR del archivo.
+- **2 van aparte, para probar el código** (`PROBAR_CODIGOS_HUS.xlsx`): la
+  RE9502 (glosa extemporánea, HUS519095, $9.600) y la RE9801 (aceptación
+  parcial, HUS540604, $46.800). **Corrección:** el 10-09 se dijo que RE9502
+  «no existe» en SIIFA; eso nunca se comprobó —el catálogo de respuestas de
+  glosa viene vacío—. Lo confirmado sigue siendo RE9901, RE9602 y RE9702.
+- **37 de FAMISANAR no tienen respuesta en Dinámica ($8.509.290):** 19 de
+  esas 20 facturas ni siquiera aparecen allá. Hay que escribirlas; la más
+  grande es la HUS541886 (6 líneas, $5.509.240).
+
+**Corrección de lo que se venía diciendo sobre Socorro:** las «848
+devoluciones sin código» ya NO están pendientes. El informe de Socorro
+muestra devoluciones respondidas el 16-09 (340), el 21-09 (6) y el 22-09
+(330), con RE9601 y RE9701. Ese cargue no quedó anotado en esta bitácora —
+**confirmar con Yesid quién lo hizo**. Hoy quedan **178 devoluciones sin
+responder en 9 facturas ($1.035.734)**, 170 de ellas DE5601 formuladas en
+enero.
+
 ### La fecha del servicio sale del RIPS, y los artículos sin texto quedan a la vista (25-09, noche)
 
 Son los dos arreglos que escogió Yesid tras la cuarta corrida de la 538275.
@@ -22326,17 +22399,24 @@ solo renglón, dígalo y se hace.
   sale al final del dictamen, con la factura ya puesta. Si lo echa de menos,
   dígalo y se devuelve.
 
-**SIIFA (actualizado 14-09):** (a) las **4 devoluciones ratificadas de
-SANITAS del HUS ($14.049.088)**: confirmado con el manual oficial que NO
-existe subsanación de devoluciones — el trámite en SIIFA terminó; lo que
-procede es refacturar/re-radicar con soportes (DE5601) o conciliar, por
-fuera de la plataforma; (b) definir el código de las **847
-devoluciones de SANITAS en Socorro ($7,9 millones)** (RE9601 injustificada /
-RE9501 fuera de términos / RE9701 aceptar) y cargarlas; (c) responder lo
-del HUS al corte 24-08 (la glosa SOAT HUS538952 vencida y las ~9 nuevas) y
-las 12 de Girón + 20 de Guane; (d) verificación final del cargue 2 de
-Socorro (`--sin-respuesta`: deben quedar solo las devoluciones); (e) revisión
-de novedades semanal en las cuatro — SANITAS carga a diario.
+**SIIFA (actualizado 28-09):** (a) **HUS:** subir `CARGAR_HUS_28SEP.xlsx`
+(95 respuestas, piloto de 1 primero) y correr la prueba de
+`PROBAR_CODIGOS_HUS.xlsx` (RE9502 y RE9801 — anotar el resultado en
+`docs/CONTEXTO_SIIFA.md`); escribir las **37 de FAMISANAR sin respuesta en
+Dinámica ($8.509.290)**; volver a bajar el informe del HUS (el del 24-09 no
+bajó) para ver lo que llegó después del 15-09; las **4 devoluciones
+ratificadas de SANITAS ($14.049.088)** siguen por fuera de SIIFA:
+refacturar/re-radicar con soportes (DE5601) o conciliar. (b) **Socorro:** las
+**748 de SANITAS con fecha futura ($36.084.155)** — mandar el correo a la
+mesa de ayuda, o reintentar con el mismo archivo desde el 10-10 (526) y el
+10-11 (222); **785 glosas nuevas ($37.316.514) y 178 devoluciones
+($1.035.734)** sin respuesta, esperando el texto de la clínica; las **4
+devoluciones reiteradas ($5.386.612)** van por fuera de SIIFA; confirmar con
+`--diagnostico` que ya entra con el usuario nuevo; confirmar quién cargó las
+devoluciones del 16 al 22-09. (c) **Girón:** **32 glosas nuevas
+($1.482.522, 30 ya vencidas)** de FUNDACIÓN SALUD MÍA (30) y SURA-SOAT (2),
+esperando las observaciones de la clínica. (d) **Guane:** al día al 24-09.
+(e) Revisión de novedades cada semana en las cuatro — SANITAS carga a diario.
 
 **Glosas ADRES (mismo día, otro frente):**
 
@@ -22512,36 +22592,16 @@ del otro (normal) o si son dos motores independientes (el problema del
    de pre-auditoría.
 7. **ADRES:** (PR #176 ya fusionado el 29-07) copiar al servidor el PAQUETE
    COMPLETO (ZIP del 27-07) y correr la v2.1 del bot DE4401 (pendiente #21).
-8. **SIIFA — revisar los dos archivos de respuestas y hacer el piloto.**
-   Ya están generados `respuestas_GLOSAS.xlsx` (1.238) y
-   `respuestas_DEVOLUCIONES.xlsx` (1.341), con respuesta en TODAS las filas:
-   1.082 son la respuesta real que el hospital ya había dado en DGH y 1.497
-   las redactó el motor nuevo (`tools/siifa_redactar_respuestas.py`). Cada
-   fila dice en la columna REVISAR qué hay que verificar antes de subirla.
-   Lo urgente de revisar: las de soportes (SO*), que no se sostienen sin
-   anexar el papel, y las 674 devoluciones DE5601, donde hay que confirmar
-   el acuse de radicación. Después, piloto de 1 glosa y cargue.
+8. **SIIFA — lo que sigue (28-09).** Subir el HUS: piloto de 1 con
+   `CARGAR_HUS_28SEP.xlsx` y después el resto; correr la prueba de códigos
+   (`PROBAR_CODIGOS_HUS.xlsx`) y anotar en `docs/CONTEXTO_SIIFA.md` si SIIFA
+   acepta RE9502 y RE9801. Pedir los textos de lo que falta: Girón 32,
+   Socorro 785 glosas + 178 devoluciones, y las 37 de FAMISANAR del HUS. El
+   detalle de cada IPS está en PENDIENTE («SIIFA, actualizado 28-09»).
 
-   **Decisión del 03-08:** primero se cargan SOLO las 1.082 respuestas reales
-   del hospital. Volver a generar los archivos agregando al final del comando
-   `--solo-lo-ya-respondido`: los de cargue quedan con las verdes y las
-   redactadas se van a los archivos `_REDACTADAS`. Esas 1.497 quedan
-   pendientes de revisar por tandas (empezando por las de mayor valor) —
-   no se pueden dejar vencer: sin respuesta a tiempo, la glosa se entiende
-   aceptada.
-
-9. **SIIFA — lo que quedó del trabajo anterior.** El informe
-   maestro ya está rebajado (2.597) y la hoja de trabajo ya salió cruzada
-   con DGH: de las 272 respuestas, **162 vienen puestas** y **110 hay que
-   escribirlas**. El orden del trabajo es:
-   (a) mirar las **93 filas marcadas en REVISAR** (las de origen POR_CODIGO
-   y las que en DGH tenían más de una respuesta);
-   (b) escribir las 110 que dicen ESCRIBIR — ahí están las 482 glosas de
-   HUS454747 y las devoluciones, que no tienen trámite en DGH;
-   (c) **decidir qué se hace con las 1.169 devoluciones DE5601**, que es un
-   trámite distinto al de una glosa;
-   (d) expandir con `siifa_preparar_respuestas.py --expandir` y hacer el
-   **piloto de 1 glosa** antes del cargue masivo (pendiente #13).
+9. ~~**SIIFA — el trabajo de agosto** (respuestas_GLOSAS / DEVOLUCIONES y la
+   hoja cruzada con DGH).~~ **Superado:** se cargó en agosto; lo vigente es
+   el punto 8.
 
 10. **Cerrar la MED737 (cuentas médicas):** corregir el JSON con el comando de
     PowerShell de `docs/CONTEXTO_FEV_RIPS_CUV.md`, resolver con facturación el
