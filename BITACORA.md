@@ -62,6 +62,52 @@
 >   5. Una entrega por semana, comprobada contra los casos grabados, en vez
 >      de una corrida por cada arreglo.
 
+> **El volumen real, con los consolidados de mayo a septiembre (28-09).**
+> Yesid mandó los cinco Excel mensuales (`05_MAYO.xlsx` a `09_SEPTIEMBRE.xlsx`,
+> hojas INICIAL, RATIFICADA y DEVOLUCIONES). Su encargo, en sus palabras: su
+> función en Innovación y Desarrollo es que el motor sea 100 % fiable y que
+> todo se conteste ahí; hoy las glosas se contestan a mano porque el motor no
+> es viable. Se contó con un programa, renglón por renglón con número de
+> factura (hoja INICIAL, un renglón por factura):
+>
+> | Mes | Facturas con glosa inicial |
+> |---|---|
+> | Mayo | 3.567 |
+> | Junio | 1.162 |
+> | Julio | 4.915 |
+> | Agosto | 3.175 |
+> | Septiembre (al 28) | 2.038 |
+>
+> - Son **facturas, no objeciones**. Las 20.000 al mes que dice Yesid son
+>   objeciones: una factura trae muchas (el lote de COOSALUD de la guía traía
+>   69 facturas con 31.515 glosas). Estos archivos no traen ese detalle.
+> - **Por entidad, en los cinco meses (14.857 facturas):** COOSALUD 68,0 %,
+>   Dispensario 12,8 %, FAMISANAR 4,2 %, aseguradoras SOAT 4,1 %, Fiduprevisora
+>   3,9 %, ADRES 3,2 %, Policía 1,7 %; las demás, menos de 1,5 % cada una.
+> - **Por tipo:** administrativas 91,5 %, mixtas 6,4 %, médicas 2,1 %.
+> - **COOSALUD ya sale en masa sin la IA:** `tools/consolidar_coosalud.py` le
+>   pone a cada glosa el texto fijo del área según el tipo, y
+>   `tools/responder_glosas_coosalud.py` lo sube al portal. Sin COOSALUD
+>   quedan unas 1.000 facturas al mes (promedio de mayo a agosto).
+> - **Ratificadas:** la hoja RATIFICADA solo trae SOAT, Fiduprevisora, Policía
+>   y otras menores. De las facturas con glosa inicial de mayo a julio,
+>   volvió ratificado el 45 % en SOAT y cerca del 23 % en Fiduprevisora y en
+>   Policía.
+> - **La caché de la IA no sirve para repetir casos:** la tabla `ai_cache`
+>   guarda la respuesta de la IA, pero no lo que entró ni a qué glosa
+>   pertenece, y la borra a los 30 días (`app/models/db.py`, `AICacheRecord`).
+> - **Plan ajustado con estos datos (pendiente de la decisión de Yesid):**
+>   1. Grabar en el PC, por cada glosa, lo que recibió la IA y lo que
+>      contestó, para repetir cada arreglo contra todas las glosas reales sin
+>      pagar la IA. No se sube al repositorio, porque lleva datos clínicos.
+>   2. El semáforo en cada escrito: el motor nunca marca como listo lo que no
+>      comprobó.
+>   3. Entidad por entidad, según lo que hoy se contesta a mano: Dispensario;
+>      después SOAT, Fiduprevisora y Policía; después FAMISANAR y ADRES. En
+>      cada una, una muestra de 30 glosas reales.
+>   4. COOSALUD dentro del motor, con las mismas reglas del consolidador, para
+>      que todo se conteste en un solo sitio.
+
 ### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
 
 **Lo que confirmó la corrida** (registro del PC, `data\servidor.log`):
