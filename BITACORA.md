@@ -3634,7 +3634,24 @@ archivo más reciente de Descargas, que era otro:
 `09_SEPTIEMBRE_COMPLETO.xlsx`. Allí las 780 filas de YESID ya tienen GI, así
 que no cambió ni creó nada, pero tampoco hizo el trabajo. Se corrigió: si
 encuentra más de un `09_SEPTIEMBRE`, los muestra y pide que se diga cuál con
-`--excel`. El archivo del pedido es `09_SEPTIEMBRE.xlsx`.
+`--excel`.
+
+**Resultado real (28-09, 3:04 p. m.).** El archivo del pedido se llama
+`09 SEPTIEMBRE.xlsx`, **con espacio**. Por eso la primera vez el bot ni lo
+vio: buscaba `09_SEPTIEMBRE`, con guion bajo. Ahora reconoce los dos. Con
+`--excel`, y en dos corridas que dieron lo mismo, quedó así:
+
+| GI | Filas con GI | Con fecha y PLATAFORMA | Sin evidencia |
+|---|---|---|---|
+| GI-33-5531-2026 (Dispensario) | 28 | 26 | 2 |
+| GI-33-5532-2026 (COOSALUD) | 1.225 | 1.218 | 7 |
+
+- SOPORTES y PDF: 26 pantallazos en el 5531 y 1.218 en el 5532. El PDF viejo
+  de 160 páginas del 5532 quedó reemplazado.
+- Ninguna factura quedó marcada para revisar.
+- El resultado está en `09 SEPTIEMBRE_GI.xlsx` y el control en
+  `09 SEPTIEMBRE_GI_CONTROL.xlsx`, ambos en Descargas. El original no se tocó.
+- La verificación local (`scripts/verificar.sh`) dio **VERDE**: 15.037 pruebas.
 
 ### 25-09-2026 — HUS0000538275: no hay pantallazo de la respuesta en el SIMED
 
@@ -20575,14 +20592,17 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   cambio.
 ### Cartera — 09_SEPTIEMBRE, GI-33-5531-2026 y GI-33-5532-2026 (28-09)
 
-- **Correr el bot en el PC**, con la sesión normal, sin administrador, y
-  pasar lo que imprime:
-  `cd C:\motor-glosas\repo; py tools\armar_gi_notificacion.py --excel "D:\USUARIO CARTERA\Downloads\09_SEPTIEMBRE.xlsx" --gi-dispensario GI-33-5531-2026 --gi-coosalud GI-33-5532-2026`.
-  Siempre con `--excel`: en Descargas también está `09_SEPTIEMBRE_COMPLETO.xlsx`,
-  que es otro archivo. Si el bueno está en otra carpeta, se cambia la ruta.
-- Revisar en `09_SEPTIEMBRE_GI_CONTROL.xlsx` las SIN EVIDENCIA y las marcadas
-  para revisar. Si sus pantallazos están en otra carpeta, se vuelve a correr
-  con `--buscar-tambien "esa carpeta"`.
+- ~~Correr el bot en el PC~~: **hecho el 28-09** (ver la entrada del 28-09).
+- **Confirmar las fechas antes de entregar.** Las de COOSALUD salen de la
+  fecha del archivo de cada pantallazo; si los archivos se copiaron, podrían
+  llevar el día de la copia. Hay que ver en `09 SEPTIEMBRE_GI_CONTROL.xlsx`
+  cuántas facturas quedaron con cada fecha: deben caer en los días de cargue
+  (07, 11, 15, 16 y 17 de septiembre).
+- **Las 9 sin evidencia** (2 del Dispensario y 7 de COOSALUD) quedaron con GI
+  pero sin fecha ni medio. Las 2 del Dispensario deben ser la 548749 (no se
+  cargó; está con ZULAY) y la 548558 (el portal no confirmó); falta
+  comprobarlo en el control. Si sus pantallazos están en otra carpeta, se
+  vuelve a correr con `--buscar-tambien "esa carpeta"`.
 - Las diez filas con **#N/A** en el GI (ver la entrada del 28-09): decidir qué
   GI llevan.
 - **HUS0000538275**: capturar en el SIMED el pantallazo de la respuesta.
@@ -22396,10 +22416,9 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Cartera, 28-09 — ya mismo:** correr `tools\armar_gi_notificacion.py` en el
-PC con el 09_SEPTIEMBRE (GI-33-5531-2026 para el Dispensario y
-GI-33-5532-2026 para COOSALUD), pasar la salida y revisar el control. Ver
-PENDIENTE.
+**Cartera, 28-09 — ya mismo:** el bot de los GI ya corrió en el PC
+(GI-33-5531-2026 y GI-33-5532-2026). Falta confirmar el reparto de fechas en
+el control y revisar las 9 facturas sin evidencia. Ver PENDIENTE.
 
 **Lo primero, 28-09:** ya están fusionados el PR #820 (el guion especial y
 la limpieza de la cláusula inventada), el **PR #821** (el cambio de nombres:
