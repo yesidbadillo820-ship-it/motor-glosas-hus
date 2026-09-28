@@ -73,7 +73,7 @@ historia clínica, RIPS y factura electrónica.
   hasta 5 PDF, con la epicrisis adelante; la que arma el contexto de la IA es
   esta otra.
 
-**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día, en el PR #823 (borrador):**
+**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día, en el PR #823, que Yesid fusionó a las 9:55:**
 - Primero van los documentos que exige la causal, y después el orden del
   auditor forense. Ahora hay una sola regla para escoger.
 - El RIPS, el XML y el CUV no se leen de relleno. Solo entran cuando la causal
@@ -109,16 +109,66 @@ historia clínica, RIPS y factura electrónica.
   los 13 archivos reales del expediente. Una de ellas mira lo que de verdad
   llega al prompt.
 - Verificación local: **VERDE**, 14.645 pruebas pasan y 36 omitidas.
-- **Para decidir (Yesid):**
-  - En las glosas simples le caben 2 de los 5. Si quiere que le lleguen los
-    5, se sube el tope en el PC, sin cambiar código: variable
-    `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`, hoy en 12.000. Costo: más texto en cada
-    glosa simple.
-  - La descripción quirúrgica (DQX) no tiene tipo propio en el índice: entra
-    solo porque va primero entre los anexos sueltos. ¿Debe pedirse en las
-    glosas AU y CL?
-  - Una glosa TA sin el PDF de la factura se queda sin ningún documento de
-    facturación. ¿Debe usarse el XML o el RIPS de respaldo?
+- **Decidido por Yesid (28-09), después de la revisión:**
+  - **El tope de las glosas simples se queda en 12.000** por ahora. Le caben
+    2 de los 5 documentos. Se decide con el CL0101 real; si hace falta, se
+    sube en el PC sin cambiar código (variable
+    `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`).
+  - **La descripción quirúrgica se lee en AU y CL**, justo después de lo que
+    exige la causal. Hecho en el **PR #825** (en borrador). Detalles:
+    - se reconoce por el nombre (DQX_…), así que funciona ya, sin rearmar el
+      índice;
+    - no se agregó a lo que la causal «exige» en la pantalla, porque en una
+      glosa sin cirugía diría que falta un documento que no aplica;
+    - tampoco al tipo del índice, porque un DQX sin número de factura en el
+      nombre se pegaría a todas las facturas de su carpeta;
+    - si es escaneada, en AU y CL recibe OCR.
+    - Con la 538275, al AU0601 le llegan la historia y la descripción
+      quirúrgica. Al CL0101, la historia, la epicrisis y el comienzo de la
+      descripción quirúrgica.
+  - **En tarifas, sin el PDF de la factura, se lee el XML.** Del XML se
+    sacan los renglones (código, descripción, cantidad y valor) y el total, no
+    los primeros 5.000 caracteres, que son la firma digital. Si el PDF sí se
+    leyó, el XML se salta.
+  - **La revisión corta de estos dos cambios encontró siete fallas.** Se
+    comprobaron todas de nuevo antes de tocar nada, y se arreglaron todas,
+    cada una con su prueba. Son 15 pruebas nuevas, que fallan con el código
+    anterior:
+    - **El XML de otra factura podía llegarle a la IA.** El índice le pega a
+      una factura los XML sueltos de su carpeta (los `ad….xml`, que no llevan
+      el número en el nombre). En una carpeta con dos facturas entraba
+      primero el de la otra, y se leían todos, no uno.
+      - Ahora el número se comprueba por dentro del XML, como ya lo hace el
+        bot ADRES, y se lee uno solo.
+      - El resumen empieza diciendo de qué factura es.
+      - No se sabe si en el share hay carpetas con varias facturas. En esta
+        bitácora aparece una subcarpeta por factura. El arreglo sirve en los
+        dos casos.
+    - **Una factura escaneada que el OCR no pudo leer contaba como leída.**
+      Pasa sin clave de IA, o sin saldo y sin Gemini. Como contaba, el XML ya
+      no entraba.
+      - Ahora lo que no trae texto no cuenta ni gasta cupo.
+      - De paso salió otra falla, que venía del PR #823: un escaneado de 20
+        páginas pasaba el umbral solo con sus marcas de página («--- PÁG n
+        ---»). Ya no pasa.
+    - **El resumen del XML se cortaba sin avisar.** Se perdía el total y un
+      valor podía quedar partido.
+      - Ahora van primero el número y el total, se corta entre renglones y
+        dice cuántos faltaron.
+      - **Lo que no se resolvió:** en una factura de 120 renglones caben unos
+        47. Si el glosado va después, la IA no lo ve. El aviso le dice que no
+        por eso concluya que no está facturado.
+    - **La historia escaneada pagaba OCR también en SO, FA, TA y DE.** Fue un
+      cambio sin querer del primer commit de este cambio. Vuelve a ser como
+      antes: solo si la causal no pide nada.
+    - **Una prueba no probaba lo que decía.** Ya prueba: si se quita el salto
+      del XML, falla.
+    - **Dos fallas que venían de antes:**
+      - la factura en XML (`FEV_…xml`, como la nombra el bot de radicación
+        en ADRES y DISPENSARIO_HUS_CORTO) se tomaba por el PDF, y la IA
+        recibía la firma digital;
+      - el XML con la factura escapada, o con otro prefijo, no se leía.
+    - Verificación local: **VERDE**, 14.666 pruebas pasan y 36 omitidas.
 - **Visto de paso, sin tocar (viene de antes):**
   - «Re-analizar con IA» (`/glosas/{id}/reanalizar`) y `/glosas/generar-lote`
     no leen el expediente, aunque el botón dice «usando los datos del
@@ -20147,6 +20197,12 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
       el servicio y se lee después de llamar a la IA. Viene de antes; se
       arregla aparte, con su prueba;
     - el texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
+- **El renglón glosado en una factura larga (28-09).** Cuando la IA lee la
+  factura del XML, porque falta el PDF, le caben unos 47 renglones. Si el
+  glosado va después, no lo ve; el aviso le dice que eso no quiere decir que
+  no esté facturado. Se puede poner primero el renglón cuyo código nombra la
+  glosa. El PDF de la factura tiene un límite parecido: de una factura larga
+  se leen las dos primeras páginas y las dos últimas.
 - **PARA DECIDIR — la limpieza de cláusulas quita justo las que sí se
   comprobaron** (lo encontró la revisión corta del 25-09; viene de antes, no
   lo trajo el PR #818). Esa limpieza solo mira si entre los PDF del lote llegó
@@ -21814,9 +21870,13 @@ vez que se vuelvan a analizar. Falta:
    y con la sesión normal: `python tools/grabar_caso_real.py "ruta\del\PDF
    consolidado.pdf"`.
 3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
-   («por causal, hasta 5»; ver la entrada de arriba). Falta fusionar el
-   **PR #823** y volver a correr el CL0101 de la 538275, para ver si ya da la
-   razón clínica de la estancia.
+   («por causal, hasta 5»; ver la entrada de arriba). El **PR #823** quedó
+   fusionado a las 9:55. Falta fusionar el **PR #825**, el de la descripción
+   quirúrgica en AU y CL y el XML en tarifas, con los arreglos de su
+   revisión corta. Luego, actualizar el PC y volver a correr el lote de la
+   538275, para ver:
+   - si el CL0101 ya da la razón clínica de la estancia;
+   - si el AU0601 y el AU0602 se apoyan en la descripción quirúrgica.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de

@@ -18,6 +18,12 @@ logger = logging.getLogger("motor_glosas")
 # de soportes (historias clínicas, RIPS, facturas) traen >>300 chars.
 UMBRAL_TEXTO_MINIMO = 300
 
+
+def texto_sin_marcas_de_pagina(texto: str) -> str:
+    """Lo que de verdad trae el PDF, sin las marcas «--- PÁG n ---» de `extraer`."""
+    return "".join(linea for linea in (texto or "").split("\n") if "--- PÁG" not in linea).strip()
+
+
 # Etiqueta con la que queda marcada una glosa cuyo OCR se cortó a mitad de
 # camino (timeout o desconexión). La ve el gestor en la nota del workflow.
 ETIQUETA_ERROR_OCR = "ERROR_OCR"
@@ -145,7 +151,7 @@ class PdfService:
         {"nativo", "anthropic-vision", "gemini-pdf", "vacio"}.
         """
         texto = await self.extraer(file_content)
-        texto_real = "".join([l for l in texto.split("\n") if "--- PÁG" not in l]).strip()
+        texto_real = texto_sin_marcas_de_pagina(texto)
 
         if len(texto_real) >= UMBRAL_TEXTO_MINIMO:
             return texto, "nativo"

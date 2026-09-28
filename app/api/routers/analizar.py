@@ -35,7 +35,12 @@ from app.services.glosa_service import (
     codigos_de_glosa,
     texto_con_error_de_proveedor,
 )
-from app.services.pdf_service import ETIQUETA_ERROR_OCR, UMBRAL_TEXTO_MINIMO, ErrorOCR
+from app.services.pdf_service import (
+    ETIQUETA_ERROR_OCR,
+    UMBRAL_TEXTO_MINIMO,
+    ErrorOCR,
+    texto_sin_marcas_de_pagina,
+)
 from app.services.reglas_casos_fno import limpiar_ruido_glosa
 from app.utils.moneda import parse_valor_cop
 from app.utils.parsers_glosa import (
@@ -309,16 +314,17 @@ async def _extraer_soportes_del_servidor(
         return ""
 
     from app.services.auditor_forense import escoger_soportes_para_el_dictamen
-    from app.services.catalogo_glosas import soportes_que_pide
+    from app.services.factura_xml import resumen_de_la_factura_xml
 
+    # Cada soporte sale con `tipo_para_la_ia` y `se_le_paga_ocr`. El OCR se
+    # cobra: solo se le pasa a lo que pide la causal y, si la causal no pide
+    # nada, a la historia clínica, como antes; el resto se lee solo si ya trae
+    # texto (revisión del 28-09).
     soportes_ordenados = escoger_soportes_para_el_dictamen(soportes, codigo_glosa)
-    # El OCR se cobra. Solo se le pasa a lo que exige la causal (y, si la
-    # causal no exige nada, a la historia clínica, como antes); el resto se lee
-    # solo si ya trae texto (revisión del 28-09).
-    _pedidos = set(soportes_que_pide(codigo_glosa) or ())
 
     contexto = ""
     leidos = 0
+    tipos_leidos: set[str] = set()
     from app.services.pdf_service import PdfService
 
     pdf_svc = PdfService()
@@ -328,7 +334,28 @@ async def _extraer_soportes_del_servidor(
         ruta = s.get("ruta")
         nombre = s.get("nombre_archivo") or "soporte.pdf"
         tipo = s.get("tipo_codigo") or "OTRO"
+        tipo_ia = s.get("tipo_para_la_ia") or "otro"
         if not ruta:
+            continue
+        if tipo_ia == "xml_cufe":
+            # El XML es el respaldo de la factura (decisión de Yesid, 28-09):
+            # solo si su PDF no se pudo leer, y con sus renglones, no con la
+            # firma digital que ocupa los primeros miles de caracteres. Uno
+            # solo, y de esta factura: el índice le pega los XML sueltos de su
+            # carpeta, que pueden ser de otra (revisión del 28-09).
+            if tipos_leidos & {"factura_electronica", "xml_cufe"}:
+                continue
+            resumen = resumen_de_la_factura_xml(ruta, MAX_CHARS_POR_SOPORTE, factura=numero_factura)
+            if resumen:
+                contexto += f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══\n\n" + resumen
+                leidos += 1
+                tipos_leidos.add(tipo_ia)
+                logger.info(f"[{req_id}] Soporte auto (XML de la factura): {nombre}")
+            else:
+                logger.info(
+                    f"[{req_id}] XML sin usar: {nombre} no trae renglones o no es de "
+                    f"la factura {numero_factura}"
+                )
             continue
         if not nombre.lower().endswith(".pdf"):
             # Para JSON/XML/TXT (RIPS, etc.), inyectamos directo como texto
@@ -346,6 +373,7 @@ async def _extraer_soportes_del_servidor(
                     ]
                     contexto += f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══\n\n" + contenido_txt
                     leidos += 1
+                    tipos_leidos.add(tipo_ia)
                     logger.info(
                         f"[{req_id}] Soporte texto auto: {nombre} ({len(contenido_txt)} chars)"
                     )
@@ -367,16 +395,25 @@ async def _extraer_soportes_del_servidor(
                 # Archivo vacío o corrupto (los hay con 0 KB)
                 continue
             contenido_bytes = p.read_bytes()
-            _tipo_largo = s.get("tipo") or "otro"
-            if _tipo_largo in _pedidos or (not _pedidos and _tipo_largo == "historia_clinica"):
+            # Lo que no trae texto no cuenta como leído: no gasta un cupo y no
+            # le cierra el paso al XML de respaldo. Las marcas de página no son
+            # texto; un escaneado de 20 páginas pasaba el umbral solo con ellas
+            # (revisión del 28-09).
+            if s.get("se_le_paga_ocr"):
                 texto, metodo = await pdf_svc.extraer_con_ocr(
                     contenido_bytes,
                     anthropic_api_key=cfg.anthropic_api_key,
                     anthropic_model=cfg.anthropic_model,
                 )
+                if metodo == "vacio":
+                    logger.info(
+                        f"[{req_id}] Soporte auto sin texto (escaneado y el OCR no "
+                        f"respondió): {nombre}"
+                    )
+                    continue
             else:
                 texto, metodo = await pdf_svc.extraer(contenido_bytes), "nativo"
-                if len((texto or "").strip()) < UMBRAL_TEXTO_MINIMO:
+                if len(texto_sin_marcas_de_pagina(texto)) < UMBRAL_TEXTO_MINIMO:
                     logger.info(
                         f"[{req_id}] Soporte auto sin OCR (escaneado y la causal no lo "
                         f"exige): {nombre}"
@@ -387,6 +424,7 @@ async def _extraer_soportes_del_servidor(
                 continue
             contexto += f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══\n\n" + texto_recortado
             leidos += 1
+            tipos_leidos.add(tipo_ia)
             logger.info(
                 f"[{req_id}] Soporte auto inyectado: {nombre} "
                 f"({metodo}, {len(texto_recortado)} chars)"
