@@ -35,6 +35,12 @@ import app.services.soportes_autodiscovery_service as sas
 from app.services.auditor_forense import escoger_soportes_para_el_dictamen
 
 FACTURA = "HUS0000538275"
+AU0601 = (
+    "AU0601 - El número de dispositivos médicos que vienen relacionados en la factura de venta "
+    "en salud presenta diferencia con lo autorizado, sin la debida justificación - CUPS FMQ943 - "
+    "DRENAJE DE SILICONA X 19 FR SIN CONECTOR-REF: 2230 - Valor objetado: $ 804.000 - DRENAJE DE "
+    "SILICONA NO SIEMPRE ES OBLIGATORIO NI RUTINARIO EN CIRUGÍAS PRIMARIAS SIMPLES"
+)
 CL0101 = (
     "CL0101 - El cargo por estancia sea en observación de urgencias o habitación, que viene "
     "relacionado en los soportes de la factura de venta en salud no es pertinente - CUPS "
@@ -72,7 +78,7 @@ def _soportes(carpeta=None, expediente=EXPEDIENTE) -> list[dict]:
         salida.append(
             {
                 "tipo": tipo,
-                "tipo_codigo": nombre.split("_")[0],
+                "tipo_codigo": "OTRO" if tipo == "otro" else nombre.split("_")[0],
                 "nombre_archivo": nombre,
                 "ruta": ruta,
             }
@@ -90,34 +96,51 @@ def _nombre(contenido: bytes) -> str:
 
 class TestQueSeLeeSegunLaCausal:
     def test_el_cl0101_lee_la_epicrisis(self):
-        """La glosa de estancia: la historia y la epicrisis van primero."""
+        """La glosa de estancia: la historia y la epicrisis van primero, y
+        después la descripción quirúrgica (decisión de Yesid, 28-09)."""
         assert _prefijos(escoger_soportes_para_el_dictamen(_soportes(), "CL0101")) == [
             "HEV",
             "EPI",
+            "DQX",
             "FEV",
             "HAM",
-            "DQX",
         ]
 
     @pytest.mark.parametrize("codigo", ["AU0601", "AU0602"])
-    def test_las_de_autorizacion_leen_la_historia_y_la_epicrisis(self, codigo):
-        """La historia va primero y la epicrisis entra. La descripción
-        quirúrgica (DQX) no tiene tipo propio en el índice («otro»): en este
-        expediente entra, pero por el orden alfabético de los anexos, no
-        porque la regla la pida."""
+    def test_las_de_autorizacion_leen_la_descripcion_quirurgica(self, codigo):
+        """El drenaje y la sutura están en la descripción quirúrgica: va
+        justo después de la historia (decisión de Yesid, 28-09)."""
         elegidos = _prefijos(escoger_soportes_para_el_dictamen(_soportes(), codigo))
-        assert elegidos[0] == "HEV"
-        assert "EPI" in elegidos
+        assert elegidos[:2] == ["HEV", "DQX"]
 
-    @pytest.mark.parametrize("codigo", ["CL0101", "AU0601", "TA0201", ""])
+    def test_la_dqx_no_depende_del_orden_alfabetico(self):
+        """La revisión del 28-09: con otro anexo «otro» cuyo nombre fuera
+        antes (CIN_…), la DQX salía del top 5. Ahora la reconoce su nombre."""
+        expediente = EXPEDIENTE + [("otro", "CIN_900006037_HUS538275.pdf")]
+        for codigo in ("AU0601", "AU0602", "CL0101"):
+            elegidos = _prefijos(
+                escoger_soportes_para_el_dictamen(_soportes(None, expediente), codigo)
+            )
+            assert "DQX" in elegidos, codigo
+
+    @pytest.mark.parametrize("codigo", ["CL0101", "AU0601", ""])
     def test_el_rips_el_xml_y_el_cuv_no_son_relleno(self, codigo):
         tipos = {s["tipo"] for s in escoger_soportes_para_el_dictamen(_soportes(), codigo)}
         assert not tipos & {"rips", "xml_cufe", "cuv"}
 
+    def test_en_tarifas_el_xml_es_el_respaldo_de_la_factura(self):
+        """Decisión de Yesid (28-09): el XML va justo detrás del PDF de la
+        factura; quien lee lo salta si la factura sí se leyó."""
+        elegidos = escoger_soportes_para_el_dictamen(_soportes(), "TA0201")
+        assert _prefijos(elegidos, 2) == ["FEV", "XML"]
+        assert "rips" not in {s["tipo"] for s in elegidos}
+
     def test_si_la_causal_pide_el_rips_entra(self):
-        """FA pide la factura y el RIPS: los dos van primero."""
-        assert _prefijos(escoger_soportes_para_el_dictamen(_soportes(), "FA0101"), 2) == [
+        """FA pide la factura y el RIPS: van primero, con el XML de respaldo
+        de la factura entre los dos."""
+        assert _prefijos(escoger_soportes_para_el_dictamen(_soportes(), "FA0101"), 3) == [
             "FEV",
+            "XML",
             "RIPS",
         ]
 
@@ -188,13 +211,31 @@ class TestLoQueRecibeLaIA:
             texto_glosa=CL0101, contexto_pdf=contexto, codigo="CL0101", eps="DISPENSARIO MEDICO"
         )
         assert "SOPORTE AUTO (EPI): EPI_900006037_HUS538275.pdf" in prompt
+        # La tercera, la descripción quirúrgica, alcanza a entrar a medias.
+        assert "DQX_900006037_HUS538275.pdf" in prompt
+        assert "SOPORTE AUTO (FEV)" not in prompt
         assert "SOPORTE AUTO (HAM)" not in prompt
-        assert "SOPORTE AUTO (DQX)" not in prompt
+
+    @pytest.mark.asyncio
+    async def test_en_una_de_autorizacion_la_descripcion_quirurgica_llega_al_prompt(
+        self, expediente_en_el_share
+    ):
+        """AU0601 (el drenaje): la historia y la descripción quirúrgica."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+        from app.services.glosa_ia_prompts import build_user_prompt
+
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="AU0601")
+        prompt = build_user_prompt(
+            texto_glosa=AU0601, contexto_pdf=contexto, codigo="AU0601", eps="DISPENSARIO MEDICO"
+        )
+        assert "SOPORTE AUTO (HEV)" in prompt
+        assert "SOPORTE AUTO (OTRO): DQX_900006037_HUS538275.pdf" in prompt
 
     @pytest.mark.asyncio
     async def test_el_ocr_solo_para_lo_que_exige_la_causal(self, monkeypatch, tmp_path):
-        """Todo escaneado. El OCR se cobra: se le pasa a la historia y a la
-        epicrisis, que exige el CL0101; lo demás no se lee."""
+        """Todo escaneado. El OCR se cobra: se le pasa a la historia, a la
+        epicrisis y a la descripción quirúrgica, que se piden en el CL0101; lo
+        demás no se lee."""
         from app.api.routers.analizar import _extraer_soportes_del_servidor
 
         _indice(monkeypatch, _soportes(tmp_path))
@@ -210,8 +251,8 @@ class TestLoQueRecibeLaIA:
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _sin_texto_propio)
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _ocr)
         contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="CL0101")
-        assert con_ocr == ["HEV", "EPI"]
-        assert contexto.count("═══ SOPORTE AUTO") == 2
+        assert con_ocr == ["HEV", "EPI", "DQX"]
+        assert contexto.count("═══ SOPORTE AUTO") == 3
 
     @pytest.mark.asyncio
     async def test_un_archivo_que_no_es_texto_no_entra(self, monkeypatch, tmp_path):
@@ -236,6 +277,106 @@ class TestLoQueRecibeLaIA:
         contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="CL0101")
         assert ".jpg" not in contexto
         assert contexto.count("═══ SOPORTE AUTO") == 1
+
+
+# Una factura electrónica como la envía la DIAN: el documento adjunto con la
+# firma digital adelante y la factura embebida en un CDATA. Sintética.
+XML_FACTURA = (
+    """<?xml version="1.0" encoding="utf-8"?>
+<AttachedDocument xmlns:cac="urn:cac" xmlns:cbc="urn:cbc">
+  <ext:UBLExtensions><ds:Signature>"""
+    + ("MIIF" * 1500)
+    + """</ds:Signature></ext:UBLExtensions>
+  <cac:Attachment><cac:ExternalReference><cbc:Description><![CDATA[<?xml version="1.0"?>
+<Invoice>
+  <cac:InvoiceLine>
+    <cbc:InvoicedQuantity unitCode="94">2</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="COP">804000.00</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Description>DRENAJE DE SILICONA X 19 FR SIN CONECTOR</cbc:Description>
+      <cac:StandardItemIdentification><cbc:ID schemeID="999">FMQ943</cbc:ID></cac:StandardItemIdentification>
+    </cac:Item>
+  </cac:InvoiceLine>
+  <cac:InvoiceLine>
+    <cbc:InvoicedQuantity unitCode="94">1</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="COP">85000.00</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Description>POLICLIOXANONA 3.0 CON AGUJA CURVA CORTANTE</cbc:Description>
+      <cac:StandardItemIdentification><cbc:ID schemeID="999">FMQ0429</cbc:ID></cac:StandardItemIdentification>
+    </cac:Item>
+  </cac:InvoiceLine>
+  <cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="COP">1327400.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
+</Invoice>]]></cbc:Description></cac:ExternalReference></cac:Attachment>
+</AttachedDocument>"""
+)
+
+
+class TestElXmlDeRespaldo:
+    """Decisión de Yesid (28-09): en tarifas, sin el PDF de la factura, el XML.
+    Sus primeros miles de caracteres son la firma digital; se leen los
+    renglones y el total."""
+
+    def test_saca_los_renglones_y_el_total(self, tmp_path):
+        from app.services.factura_xml import resumen_de_la_factura_xml
+
+        ruta = tmp_path / "XML_900006037_HUS538275.xml"
+        ruta.write_text(XML_FACTURA, encoding="utf-8")
+        resumen = resumen_de_la_factura_xml(ruta)
+        assert "FMQ943 · DRENAJE DE SILICONA X 19 FR SIN CONECTOR · cantidad 2" in resumen
+        assert "valor 804000.00" in resumen
+        assert "POLICLIOXANONA" in resumen
+        assert "Total a pagar: 1327400.00" in resumen
+        assert "MIIF" not in resumen  # nada de la firma
+
+    def test_sin_renglones_no_inventa_nada(self, tmp_path):
+        from app.services.factura_xml import resumen_de_la_factura_xml
+
+        ruta = tmp_path / "vacio.xml"
+        ruta.write_text("<Invoice><cbc:ID>1</cbc:ID></Invoice>", encoding="utf-8")
+        assert resumen_de_la_factura_xml(ruta) == ""
+        assert resumen_de_la_factura_xml(tmp_path / "no_existe.xml") == ""
+
+    @pytest.mark.asyncio
+    async def test_con_la_factura_no_se_lee_el_xml(self, expediente_en_el_share):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
+        assert "FEV_900006037_HUS538275.pdf" in contexto
+        assert "XML_900006037" not in contexto
+
+    @pytest.mark.asyncio
+    async def test_sin_la_factura_se_leen_los_renglones_del_xml(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        (tmp_path / "FEV_900006037_HUS538275.pdf").write_bytes(b"")  # 0 KB, como los hay
+        (tmp_path / "XML_900006037_HUS538275.xml").write_text(XML_FACTURA, encoding="utf-8")
+        hev = tmp_path / "HEV_900006037_HUS538275.pdf"
+        hev.write_bytes(b"%PDF-1.4\nHEV_900006037_HUS538275.pdf\n" + b"x" * 200)
+        _indice(
+            monkeypatch,
+            [
+                {"tipo": t, "tipo_codigo": c, "nombre_archivo": n, "ruta": str(tmp_path / n)}
+                for t, c, n in (
+                    ("factura_electronica", "FEV", "FEV_900006037_HUS538275.pdf"),
+                    ("xml_cufe", "AD", "XML_900006037_HUS538275.xml"),
+                    ("historia_clinica", "HEV", "HEV_900006037_HUS538275.pdf"),
+                )
+            ],
+        )
+
+        async def _nativo(self, contenido):
+            return _nombre(contenido) + " " + "texto clínico " * 40
+
+        async def _con_ocr(self, contenido, **k):
+            return await _nativo(self, contenido), "nativo"
+
+        monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _nativo)
+        monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _con_ocr)
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
+        assert "Renglones de la factura electrónica (del XML)" in contexto
+        assert "FMQ943 · DRENAJE DE SILICONA" in contexto
+        assert "MIIF" not in contexto
+        assert "SOPORTE AUTO (HEV)" in contexto
 
 
 @pytest.mark.parametrize(

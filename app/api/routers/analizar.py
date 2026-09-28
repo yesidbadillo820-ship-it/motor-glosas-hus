@@ -309,16 +309,16 @@ async def _extraer_soportes_del_servidor(
         return ""
 
     from app.services.auditor_forense import escoger_soportes_para_el_dictamen
-    from app.services.catalogo_glosas import soportes_que_pide
+    from app.services.factura_xml import resumen_de_la_factura_xml
 
+    # Cada soporte sale con `tipo_para_la_ia` y `lo_pide_la_causal`. El OCR se
+    # cobra: solo se le pasa a lo que pide la causal y a la historia clínica,
+    # como antes; el resto se lee solo si ya trae texto (revisión del 28-09).
     soportes_ordenados = escoger_soportes_para_el_dictamen(soportes, codigo_glosa)
-    # El OCR se cobra. Solo se le pasa a lo que exige la causal (y, si la
-    # causal no exige nada, a la historia clínica, como antes); el resto se lee
-    # solo si ya trae texto (revisión del 28-09).
-    _pedidos = set(soportes_que_pide(codigo_glosa) or ())
 
     contexto = ""
     leidos = 0
+    tipos_leidos: set[str] = set()
     from app.services.pdf_service import PdfService
 
     pdf_svc = PdfService()
@@ -328,7 +328,21 @@ async def _extraer_soportes_del_servidor(
         ruta = s.get("ruta")
         nombre = s.get("nombre_archivo") or "soporte.pdf"
         tipo = s.get("tipo_codigo") or "OTRO"
+        tipo_ia = s.get("tipo_para_la_ia") or "otro"
         if not ruta:
+            continue
+        if tipo_ia == "xml_cufe":
+            # El XML es el respaldo de la factura (decisión de Yesid, 28-09):
+            # solo si su PDF no se pudo leer, y con sus renglones, no con la
+            # firma digital que ocupa los primeros miles de caracteres.
+            if "factura_electronica" in tipos_leidos:
+                continue
+            resumen = resumen_de_la_factura_xml(ruta, MAX_CHARS_POR_SOPORTE)
+            if resumen:
+                contexto += f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══\n\n" + resumen
+                leidos += 1
+                tipos_leidos.add(tipo_ia)
+                logger.info(f"[{req_id}] Soporte auto (XML de la factura): {nombre}")
             continue
         if not nombre.lower().endswith(".pdf"):
             # Para JSON/XML/TXT (RIPS, etc.), inyectamos directo como texto
@@ -346,6 +360,7 @@ async def _extraer_soportes_del_servidor(
                     ]
                     contexto += f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══\n\n" + contenido_txt
                     leidos += 1
+                    tipos_leidos.add(tipo_ia)
                     logger.info(
                         f"[{req_id}] Soporte texto auto: {nombre} ({len(contenido_txt)} chars)"
                     )
@@ -367,8 +382,7 @@ async def _extraer_soportes_del_servidor(
                 # Archivo vacío o corrupto (los hay con 0 KB)
                 continue
             contenido_bytes = p.read_bytes()
-            _tipo_largo = s.get("tipo") or "otro"
-            if _tipo_largo in _pedidos or (not _pedidos and _tipo_largo == "historia_clinica"):
+            if s.get("lo_pide_la_causal") or tipo_ia == "historia_clinica":
                 texto, metodo = await pdf_svc.extraer_con_ocr(
                     contenido_bytes,
                     anthropic_api_key=cfg.anthropic_api_key,
@@ -387,6 +401,7 @@ async def _extraer_soportes_del_servidor(
                 continue
             contexto += f"\n\n═══ SOPORTE AUTO ({tipo}): {nombre} ═══\n\n" + texto_recortado
             leidos += 1
+            tipos_leidos.add(tipo_ia)
             logger.info(
                 f"[{req_id}] Soporte auto inyectado: {nombre} "
                 f"({metodo}, {len(texto_recortado)} chars)"
