@@ -2394,11 +2394,16 @@ async def _analizar_impl(
             "no",
         )
         _pdfs_forense = pdfs_raw or []
+        # 28-09-2026 — decisión de Yesid: lo que pasó con el auditor forense
+        # se dice en «Revisado». En la sexta corrida de la 538275 falló en las
+        # tres glosas (Anthropic sin conexión, Gemini sin saldo) y el escrito
+        # salió sin el mapa de folios sin que la pantalla lo dijera.
+        _avisos_forense: list[str] = []
         if _forense_on and not _pdfs_forense:
             _pdfs_forense = await _pdfs_del_servidor_para_forense(numero_factura, req_id)
         if _forense_on and _pdfs_forense:
             try:
-                from app.services.auditor_forense import evidencia_para_dictamen
+                from app.services.auditor_forense import evidencia_para_dictamen, motivo_legible
 
                 # Leer los folios tarda 1-2 minutos. Sin avisar ANTES, el
                 # auditor se queda mirando una pantalla quieta y cree que se
@@ -2421,7 +2426,22 @@ async def _analizar_impl(
                     )
                     logger.info(
                         f"[{req_id}] Auditor forense pre-pass OK "
-                        f"(cache_hit={_ev.get('cache_hit')}, {len(_ev['evidencia'])} chars)"
+                        f"(cache_hit={_ev.get('cache_hit')}, {len(_ev['evidencia'])} chars, "
+                        f"{_ev.get('modelo')})"
+                    )
+                    if _ev.get("respaldo_texto"):
+                        _avisos_forense.append(
+                            "El mapa de folios lo armó Groq con el texto de los PDF, porque "
+                            f"no respondieron los que leen el PDF ({motivo_legible(_ev.get('error') or '')}). "
+                            "No incluye los documentos escaneados."
+                        )
+                elif _ev.get("error"):
+                    _motivo_af = motivo_legible(_ev["error"])
+                    logger.warning(f"[{req_id}] Auditor forense pre-pass sin mapa: {_motivo_af}")
+                    _avisos_forense.append(
+                        f"El auditor forense no pudo leer los folios de los soportes ({_motivo_af}). "
+                        "Este escrito salió sin el mapa de folios: compruebe en los soportes los "
+                        "folios y las fechas que cite antes de radicar."
                     )
             except Exception as _e_af:
                 logger.warning(f"[{req_id}] Auditor forense pre-pass falló: {_e_af}")
@@ -2450,6 +2470,8 @@ async def _analizar_impl(
             info_tarifa=info_tarifa_pre,
             pdfs_raw_para_multimodal=pdfs_raw,
         )
+        if _avisos_forense:
+            resultado.correcciones = _avisos_forense + list(resultado.correcciones or [])
         # La evidencia de la tarifa, como dato para la pantalla. Va aquí y no
         # dentro del dictamen: el escrito que se radica no lleva cuadros de
         # trabajo interno, y la pantalla necesita el dato para pintar la tabla.

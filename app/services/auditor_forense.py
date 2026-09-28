@@ -44,6 +44,7 @@ import os
 import re
 import base64
 import logging
+import time
 from typing import Optional
 import httpx
 
@@ -341,6 +342,80 @@ def _guardar_cache_forense(clave: str, html: str, modelo: str) -> None:
         logger.debug(f"_guardar_cache_forense fallo: {e}")
 
 
+# 28-09-2026 — NO INSISTIR CON UN PROVEEDOR CAÍDO (decisión de Yesid).
+# Sexta corrida de la HUS0000538275: en cada glosa se probó Anthropic (la red
+# del hospital corta la conexión: «curl: (35) Recv failure: Connection was
+# reset»), Gemini con PDF (sin saldo) y Gemini con imágenes (la misma cuenta,
+# sin saldo). Entre 5 y 13 segundos perdidos por glosa, y los PDF subidos
+# para nada. El pre-pass del dictamen no vuelve a probar, durante 10 minutos,
+# el proveedor que falló por red, saldo o clave. El panel de preguntas del
+# auditor, que es una pregunta hecha a propósito, siempre intenta.
+ESPERA_TRAS_FALLA_S = 600
+_caido_hasta: dict[str, tuple[float, str]] = {}
+
+_RE_SIN_CONEXION = re.compile(
+    r"Error red .*?(?:ConnectError|ConnectTimeout|ProxyError|ReadError|RemoteProtocolError)",
+    re.IGNORECASE,
+)
+_RE_SIN_SALDO = re.compile(
+    r"HTTP 402|prepayment|RESOURCE_EXHAUSTED|credit balance|insufficient.?quota", re.IGNORECASE
+)
+_RE_CLAVE_RECHAZADA = re.compile(
+    r"HTTP 40[13]\b|invalid x-api-key|API key not valid|PERMISSION_DENIED", re.IGNORECASE
+)
+
+
+def _motivo_de(error: str) -> str:
+    """El motivo de una falla que no se arregla en el siguiente intento, o ""."""
+    e = error or ""
+    if _RE_SIN_SALDO.search(e):
+        return "sin saldo"
+    if _RE_CLAVE_RECHAZADA.search(e):
+        return "clave rechazada"
+    if _RE_SIN_CONEXION.search(e):
+        return "sin conexión"
+    return ""
+
+
+def _sigue_caido(proveedor: str) -> str:
+    """El motivo, si el proveedor falló hace menos de 10 minutos; "" si no."""
+    hasta, motivo = _caido_hasta.get(proveedor, (0.0, ""))
+    return motivo if time.time() < hasta else ""
+
+
+def _anotar_si_dura(proveedor: str, error: str) -> None:
+    motivo = _motivo_de(error)
+    if motivo:
+        _caido_hasta[proveedor] = (time.time() + ESPERA_TRAS_FALLA_S, motivo)
+
+
+def _olvidar_proveedores_caidos() -> None:
+    """Para las pruebas: empezar sin ningún proveedor marcado."""
+    _caido_hasta.clear()
+
+
+def motivo_legible(error: str) -> str:
+    """El error del auditor forense dicho para el auditor: «Anthropic: sin
+    conexión; Gemini: sin saldo». Si no es la cadena de proveedores, el error
+    tal cual."""
+    e = error or ""
+    if "Anthropic:" not in e:
+        return e.strip()[:160]
+
+    def _de(tramo: str) -> str:
+        tramo = tramo.strip()
+        if not tramo or tramo.startswith(("no configurado", "no intentado")):
+            return "sin clave"
+        salto = re.match(r"sin intentar: (.+?) hace menos", tramo)
+        if salto:
+            return f"{salto.group(1)}, no se volvió a intentar"
+        return _motivo_de(tramo) or "no respondió"
+
+    anthropic = e.split("Anthropic:", 1)[1].split("Gemini-PDF:", 1)[0]
+    gemini = e.split("Gemini-PDF:", 1)[1] if "Gemini-PDF:" in e else ""
+    return f"Anthropic: {_de(anthropic)}; Gemini: {_de(gemini)}"
+
+
 async def auditar_forense(
     factura: str,
     pregunta_gestor: str,
@@ -349,8 +424,13 @@ async def auditar_forense(
     api_key: str = None,
     modelo: str = None,
     bypass_cache: bool = False,
+    saltar_caidos: bool = False,
 ) -> dict:
-    """Triple fallback: Anthropic PDF -> Gemini PDF -> Gemini Vision con imagenes."""
+    """Triple fallback: Anthropic PDF -> Gemini PDF -> Gemini Vision con imagenes.
+
+    Con `saltar_caidos` no se prueba el proveedor que falló por red, saldo o
+    clave hace menos de 10 minutos (lo usa el pre-pass del dictamen).
+    """
     api_key = api_key or os.getenv("ANTHROPIC_API_KEY", "")
     modelo = modelo or os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5")
     gemini_key = os.getenv("GEMINI_API_KEY", "")
@@ -423,7 +503,10 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
 
     # Intento 1: Anthropic Claude (PDF nativo)
     anthropic_error = None
-    if api_key:
+    _caido = _sigue_caido("anthropic") if saltar_caidos else ""
+    if api_key and _caido:
+        anthropic_error = f"sin intentar: {_caido} hace menos de 10 minutos"
+    elif api_key:
         try:
             async with httpx.AsyncClient(timeout=timeout) as client:
                 resp = await client.post(
@@ -469,10 +552,14 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
             # de conexión no trae mensaje. El tipo sí dice qué pasó.
             anthropic_error = f"Error red Anthropic: {type(e).__name__}: {e}"
             logger.warning(f"[AUDITOR-FORENSE] {anthropic_error}")
+        _anotar_si_dura("anthropic", anthropic_error or "")
 
     # Intento 2a: Gemini con PDF nativo via inlineData
     gemini_pdf_error = None
-    if gemini_key:
+    _caido = _sigue_caido("gemini") if saltar_caidos else ""
+    if gemini_key and _caido:
+        gemini_pdf_error = f"sin intentar: {_caido} hace menos de 10 minutos"
+    elif gemini_key:
         logger.info(f"[AUDITOR-FORENSE] Fallback a Gemini PDF nativo factura={factura}")
         try:
             from app.services.gemini_service import GeminiService
@@ -511,9 +598,15 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
         except Exception as e:
             gemini_pdf_error = f"Gemini-PDF: {e}"
             logger.warning(f"[AUDITOR-FORENSE] {gemini_pdf_error}")
+        _anotar_si_dura("gemini", gemini_pdf_error or "")
 
-    # Intento 2b: Gemini con PDFs convertidos a imagenes (vision)
-    if gemini_key and pdfs_raw:
+    # Intento 2b: Gemini con PDFs convertidos a imagenes (vision). Si la misma
+    # cuenta ya respondió sin saldo o con la clave rechazada, las imágenes
+    # tendrían la misma respuesta: no se convierten ni se suben (28-09-2026).
+    _gemini_no_sirve = _motivo_de(gemini_pdf_error or "") or (
+        "sin intentar" if (gemini_pdf_error or "").startswith("sin intentar") else ""
+    )
+    if gemini_key and pdfs_raw and not _gemini_no_sirve:
         logger.info(f"[AUDITOR-FORENSE] Fallback a Gemini con imagenes factura={factura}")
         try:
             from app.services.pdf_to_images import pdfs_a_imagenes_combinadas
@@ -574,6 +667,7 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
                     }
         except Exception as e:
             logger.error(f"[AUDITOR-FORENSE] Gemini-IMG fallo: {e}")
+            _anotar_si_dura("gemini", str(e))
             error_combinado = (
                 f"Anthropic: {anthropic_error or 'no intentado'}. "
                 f"Gemini-PDF: {gemini_pdf_error or 'no intentado'}. "
@@ -587,7 +681,11 @@ Analiza los soportes adjuntos y responde según el formato HTML especificado en 
             f"Todos los proveedores con vision/PDF fallaron. "
             f"Anthropic: {anthropic_error or 'no configurado'}. "
             f"Gemini-PDF: {gemini_pdf_error or 'no intentado'}. "
-            f"Sin GEMINI_API_KEY o sin PDFs para convertir a imagenes."
+            + (
+                f"Gemini-IMG: no intentado, la misma cuenta ya falló ({_gemini_no_sirve})."
+                if _gemini_no_sirve
+                else "Sin GEMINI_API_KEY o sin PDFs para convertir a imagenes."
+            )
         ),
     }
 
@@ -650,15 +748,35 @@ async def evidencia_para_dictamen(
             contexto_pdf_texto=contexto_pdf_texto,
             api_key=api_key,
             modelo=modelo,
+            saltar_caidos=True,
         )
     except Exception as e:  # pragma: no cover - defensivo
         logger.warning(f"[AUDITOR-FORENSE] pre-pass excepción: {e}")
         return {"evidencia": "", "error": str(e), "cache_hit": False}
 
     if res.get("error") or not res.get("html"):
+        # 28-09-2026 — decisión de Yesid: si fallan Anthropic y Gemini, el
+        # mapa se arma con Groq a partir del texto ya extraído de los PDF, el
+        # mismo que Groq recibe para escribir el dictamen. No lee escaneados.
+        respaldo = await _mapa_con_groq(factura or "s/n", pregunta, contexto_pdf_texto)
+        if respaldo.get("html"):
+            return {
+                "evidencia": _recortar_por_renglones(
+                    _evidencia_texto_desde_html(respaldo["html"]), _TOPE_MAPA_CON_GROQ
+                ),
+                # El error de los proveedores con PDF se conserva: la pantalla
+                # dice por qué el mapa salió del texto.
+                "error": res.get("error"),
+                "cache_hit": respaldo.get("cache_hit", False),
+                "modelo": respaldo.get("modelo"),
+                "respaldo_texto": True,
+            }
+        error = res.get("error") or "sin mapa"
+        if respaldo.get("error"):
+            error += f" Groq: {respaldo['error']}"
         return {
             "evidencia": "",
-            "error": res.get("error"),
+            "error": error,
             "cache_hit": res.get("cache_hit", False),
         }
     return {
@@ -667,3 +785,73 @@ async def evidencia_para_dictamen(
         "cache_hit": res.get("cache_hit", False),
         "modelo": res.get("modelo"),
     }
+
+
+# El mapa de Groq se arma con el mismo texto que ya va en el prompt, y va
+# antes de los soportes: en una glosa simple (tope de 12.000 caracteres) cada
+# carácter del mapa le quita uno al texto de los soportes. Se deja corto.
+_TOPE_MAPA_CON_GROQ = 3000
+
+
+def _recortar_por_renglones(texto: str, tope: int) -> str:
+    if len(texto) <= tope:
+        return texto
+    corte = texto[:tope].rsplit("\n", 1)[0]
+    return corte + "\n(… el mapa sigue; se recortó para no quitarle espacio a los soportes)"
+
+
+async def _mapa_con_groq(factura: str, pregunta: str, texto: str) -> dict:
+    """El mapa de folios armado por Groq con el texto extraído de los PDF.
+
+    Tiene su propia llave en la caché: cuando Anthropic o Gemini vuelvan, su
+    mapa (que sí lee los PDF enteros y los escaneados) no queda tapado por
+    este.
+    """
+    if not (texto or "").strip():
+        return {"html": "", "error": "sin texto extraído de los soportes"}
+    from app.core.config import get_settings
+
+    ajustes = get_settings()
+    clave = os.getenv("GROQ_API_KEY", "") or (ajustes.groq_api_key or "")
+    if not clave:
+        return {"html": "", "error": "sin clave de Groq"}
+    modelo = ajustes.groq_model
+    cache_key = _clave_cache_forense(factura, pregunta, None, texto, f"groq/{modelo}/texto")
+    cached = _buscar_cache_forense(cache_key)
+    if cached:
+        return {"html": cached["html"], "modelo": cached["modelo"], "cache_hit": True}
+    user = (
+        "SOPORTES DOCUMENTALES (TEXTO EXTRAÍDO DE LOS PDF; no incluye los escaneados). "
+        "Las marcas «--- PÁG n ---» las puso el motor al extraer el texto: son la página "
+        "del PDF, no un folio impreso.\n\n"
+        f"{texto[:60000]}\n\n---\n\nFACTURA: {factura}\n\nCONSULTA DEL GESTOR:\n"
+        f"{pregunta.strip()}\n\nResponde según el formato HTML del system prompt."
+    )
+    try:
+        timeout = httpx.Timeout(connect=10.0, read=espera_maxima(120.0), write=30.0, pool=10.0)
+        async with httpx.AsyncClient(timeout=timeout) as cliente:
+            resp = await cliente.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={"Authorization": f"Bearer {clave}", "Content-Type": "application/json"},
+                json={
+                    "model": modelo,
+                    "temperature": 0.0,
+                    "max_tokens": 8000,
+                    "messages": [
+                        {"role": "system", "content": SYSTEM_AUDITOR_FORENSE},
+                        {"role": "user", "content": user},
+                    ],
+                },
+            )
+        if resp.status_code != 200:
+            return {"html": "", "error": f"HTTP {resp.status_code}: {resp.text[:200]}"}
+        html = resp.json()["choices"][0]["message"].get("content") or ""
+    except Exception as e:
+        logger.warning(f"[AUDITOR-FORENSE] Groq-texto fallo: {type(e).__name__}: {e}")
+        return {"html": "", "error": f"{type(e).__name__}: {e}"[:200]}
+    if not html.strip():
+        return {"html": "", "error": "Groq devolvió respuesta vacía"}
+    modelo_usado = f"groq/{modelo}/forense-texto"
+    logger.info(f"[AUDITOR-FORENSE] OK Groq-texto factura={factura}")
+    _guardar_cache_forense(cache_key, html, modelo_usado)
+    return {"html": html, "modelo": modelo_usado, "cache_hit": False}
