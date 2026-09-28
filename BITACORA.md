@@ -197,7 +197,8 @@ en las pruebas pasan, entre ellas el párrafo real que se radicó del contraste.
   4747/2007), y la IA cita otros artículos o afirma que los documentos están
   sin que el motor los tenga.
   Además el panel de soportes del motor dice lo contrario: «búsquelos y
-  anéxelos». Es decisión de Yesid.
+  anéxelos». Yesid decidió el 28-09 que se contestan con el argumento del
+  17-09; falta que apruebe el texto (ver PENDIENTE).
 - Atribuciones a normas que el verificador no reconoce por la forma de la
   frase: «(RESOLUCIÓN 2284 DE 2023, ARTÍCULO 5) LIMITA…», «…CONFIRMA QUE…».
   La misma atribución sí la marcó en los coils.
@@ -20714,9 +20715,33 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     marca), el art. 5 de la Res. 2284/2023 o la Res. 1995/1999, o afirma que
     los documentos están sin que el motor los tenga (GL-4669, que salió en
     verde).
-  Si Yesid confirma lo del 17-09, el paso es que ese párrafo lo escriba el
-  motor tal cual, como los textos fijos de COOSALUD, y que el panel diga lo
-  mismo.
+  **Decidido por Yesid el 28-09: «argumento del 17-09».** El motor escribe
+  ese párrafo tal cual, la IA solo lo adapta al servicio, y el panel dice lo
+  mismo: si hay factura de compra se anexa; si no, se contesta con eso. Antes
+  de meterlo al motor, Yesid aprueba el texto. Lo que se comprobó al
+  redactarlo:
+  - **El contrato lo sostiene.** La cláusula tercera del 440-DIGSA/DMBUG-2025
+    fija los soportes de la factura (facturas con los soportes requeridos,
+    autorización del DMBUG y copia de la identificación del usuario), y ahí
+    no están la factura de compra ni la cotización. Su parágrafo 8 remite al
+    Decreto 4747 de 2007 para las objeciones, así que el art. 21 aplica por
+    contrato aunque el Dispensario sea régimen de excepción.
+  - **Ojo: el mismo anexo sí pide una lista de precios.** El listado de
+    soportes de internación y procedimientos quirúrgicos del Anexo Técnico 1
+    de la Res. 1885/2024, tal como está cargado en el motor, trae «copia de la
+    lista de precios de las tecnologías en salud no incluidos en el listado
+    anexo al acuerdo de voluntades». La factura de compra y la cotización no
+    están. El precio de esos insumos sale del contrato: la cláusula segunda
+    hace del «Tarifario Final de Medicamentos e Insumos» y de las resoluciones
+    de la ESE el referente económico obligatorio.
+  - **El motor no tiene ese tarifario.** Ninguno de los códigos (FMQ6276,
+    FMQ6456, FMQ6476) aparece en los tarifarios cargados. Mientras no esté, el
+    párrafo nombra la cláusula segunda y la caja «Revise» pide confirmar el
+    precio. Es lo mismo que quedó pendiente el 17-09: «falta que Costos
+    entregue el acto que fija ese precio».
+  - **«Numeral 2.8»:** así quedó anotado el 17-09, pero el texto cargado del
+    anexo no trae la numeración. Se confirma con el PDF de la resolución antes
+    de que el motor lo escriba.
 - **Hasta que eso se decida, dos SO4201 pueden salir en verde** con un
   argumento que no sirve (GL-4668 y GL-4669). El freno nuevo no los toca
   porque sí nombran lo que la entidad pidió.
@@ -22680,8 +22705,9 @@ vez que se vuelvan a analizar. Falta:
      quiere decir que el motor ahora los bloquea. Si dice «No hay glosas
      grabadas», no hay que volver a correr nada: las siguientes glosas reales
      quedan grabadas y sirven igual.
-   - **La decisión de las SO4201** (ver PENDIENTE, «El semáforo del
-     escrito»).
+   - **El texto de las SO4201:** Yesid ya decidió el argumento del 17-09; falta
+     que apruebe la redacción, y después el motor lo escribe tal cual (ver
+     PENDIENTE, «El semáforo del escrito»).
    - **La muestra de 30 glosas del Dispensario** dice si la IA contesta mejor
      con la observación en el prompt. No se vuelven a correr estos lotes para
      eso.
