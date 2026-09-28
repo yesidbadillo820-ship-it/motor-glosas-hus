@@ -420,6 +420,14 @@ def resumen(repeticiones: list[Repeticion], version_hoy: str) -> str:
         f"  · PEORES (bloqueo o aviso nuevo): {cuenta[PEOR]}",
         f"  · No se pudieron repetir: {cuenta[NO_SE_PUDO]}",
     ]
+    if cuenta[PEOR]:
+        # 28-09-2026 — el primer arreglo repetido con la grabadora fue justamente
+        # uno que bloquea lo que antes salía en verde: ahí «PEOR» es lo buscado.
+        renglones.append(
+            "  PEOR quiere decir que el motor de hoy le pone a ese escrito un bloqueo o un aviso "
+            "que antes no tenía. Si el arreglo era para bloquear eso, es lo esperado: lea el "
+            "motivo de cada una abajo."
+        )
     if prompts:
         renglones.append(
             f"  En {prompts} el prompt de hoy ya no es el grabado: esas usan la respuesta vieja "

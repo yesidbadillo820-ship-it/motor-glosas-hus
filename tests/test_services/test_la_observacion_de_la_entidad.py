@@ -527,3 +527,34 @@ async def test_si_contesta_la_observacion_no_la_bloquea_por_eso(monkeypatch):
     )
     resultado, _ = await _motor(monkeypatch, AU0602, bueno)
     assert not any("Responde a otra cosa" in m for m in resultado.motivos_bloqueo or [])
+
+
+def test_el_informe_de_la_repeticion_explica_el_peor():
+    """Con este arreglo, las glosas grabadas de la tarde salen PEOR en la
+    repetición: el motor ahora las bloquea. El informe tiene que decir que eso
+    puede ser lo buscado, no un daño."""
+    from app.services import repeticion_glosas as rep
+
+    peor = rep.Repeticion(
+        glosa_id=1,
+        factura="HUS0000538275",
+        codigo="CL0101",
+        eps="DISPENSARIO MEDICO",
+        grabada_el="2026-09-28",
+        version_grabada="abc",
+        estado=rep.PEOR,
+        bloqueos_nuevos=["Responde a otra cosa: no nombra ni una vez lo que la entidad reclama"],
+    )
+    texto = rep.resumen([peor], "def")
+    assert "PEOR quiere decir" in texto
+    assert "Responde a otra cosa" in texto
+    igual = rep.Repeticion(
+        glosa_id=2,
+        factura="HUS1",
+        codigo="TA0201",
+        eps="X",
+        grabada_el="2026-09-28",
+        version_grabada="abc",
+        estado=rep.IGUAL,
+    )
+    assert "PEOR quiere decir" not in rep.resumen([igual], "def")
