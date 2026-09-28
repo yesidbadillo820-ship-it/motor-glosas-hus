@@ -6,14 +6,136 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 25-09-2026
+**Última actualización:** 28-09-2026
+
+---
+
+### Quinta corrida de la HUS0000538275 (GL-4648 a GL-4650), con el #822 en el PC (28-09, mañana)
+
+**Confirmado con el caso real:**
+- **La fecha del RIPS funciona.** En «Revisado» de las tres glosas dice que la
+  fecha salió del RIPS del expediente (`RIPS_900006037_HUS538275.json`):
+  ingreso a hospitalización el 11-07-2026.
+  - Con esa fecha rige el contrato 440-DIGSA/DMBUG-2025, que iba hasta el
+    30-07-2026. El recuadro dice «CONTRATO NO. 440-DIGSA/DMBUG-2025 ·
+    SOAT/SMLV -20 %».
+  - Ya no aparece «VERIFICAR LA FECHA DEL SERVICIO» ni la duda sobre la
+    vigencia.
+- **El verificador ya marca los artículos sin texto.** En el CL0101 marcó el
+  «Art. 17 LEY 23/1981».
+- **El Decreto 1795/2000 ya se cita por su nombre**, sin número de artículo.
+- **No sale la cláusula anti-rebatimiento**, y las tres peticiones salen
+  completas.
+
+**Lo que sigue mal (ninguno se radica como salió):**
+- **GL-4648 (AU0601):**
+  - Les atribuye a normas lo que no dicen: que la Res. 2284/2023 «excluye la
+    aplicación de AU0601 cuando no existe incongruencia real», que el Decreto
+    1795/2000 «exime de autorización previa los procedimientos de alta
+    complejidad», y que por eso la autorización previa «no es exigida».
+  - Dice «Ley 1438/2011, artículos 56 y 57, que garantizan respuesta en diez
+    días hábiles». El art. 57, en el texto que tiene el propio motor, le da al
+    hospital 15 días hábiles para responder; los 10 días son los de la entidad
+    para decidir. Es el flanco que marcó el auditor de la entidad («el plazo,
+    contado al revés»).
+  - Lo que sí sirve es el argumento de un drenaje por cada lado en la
+    mamoplastia bilateral. Hay que comprobarlo en la historia clínica.
+- **GL-4649 (AU0602):**
+  - Dice «EL CONTRATO ESTABLECE QUE LOS MATERIALES INCLUIDOS EN EL ANEXO
+    TARIFARIO NO REQUIEREN AUTORIZACIÓN PREVIA ADICIONAL». No está comprobado.
+    El motor tiene en su base cláusulas del contrato del Dispensario (lo dice
+    la pantalla del CL0101), pero desde aquí no se ven: hay que confirmarlo
+    contra el contrato.
+  - Sigue sin contestar la objeción: que la sutura va incluida en los
+    materiales del procedimiento.
+  - Cita textual del Decreto 4747, art. 11, sobre la verificación de derechos:
+    el texto es real, pero no tiene que ver con la glosa.
+  - Dice «INTERVENTO» donde va «intervención».
+- **GL-4650 (CL0101):** solo defiende la autonomía médica. No contesta lo que
+  objetó la entidad: que el procedimiento era ambulatorio y la internación no
+  hacía falta. Le falta la razón clínica de la estancia, con folio y fecha.
+
+**La causa del CL0101, encontrada en el código.** El motor lee a lo sumo 3
+documentos del expediente, 5.000 caracteres de cada uno, en un orden fijo:
+historia clínica, RIPS y factura electrónica.
+- La epicrisis no está en esa lista. En esta factura, el lector le dio a la
+  IA el comienzo de la historia clínica, el RIPS en formato JSON y la
+  factura: 3 de 13 documentos. No le dio la epicrisis, la hoja de estancia
+  ni la descripción quirúrgica.
+- **Corrección, 28-09:** hay otro camino, el pre-pass del auditor forense.
+  Si el PC tiene clave de Anthropic, Claude lee la epicrisis con otros cuatro
+  PDF y le pasa a la IA un mapa de folios. Si corrió en esa corrida, la IA
+  recibió algo de la epicrisis por ahí. Desde aquí no se sabe: el registro del
+  PC dice «Auditor forense pre-pass OK» o «falló».
+- La propia pantalla dice «La causal CL0101 exige la historia clínica y la
+  epicrisis», y la epicrisis no se le entregó a la IA.
+- Hay dos reglas distintas para escoger documentos. La del auditor forense lee
+  hasta 5 PDF, con la epicrisis adelante; la que arma el contexto de la IA es
+  esta otra.
+
+**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día, en el PR #823 (borrador):**
+- Primero van los documentos que exige la causal, y después el orden del
+  auditor forense. Ahora hay una sola regla para escoger.
+- El RIPS, el XML y el CUV no se leen de relleno. Solo entran cuando la causal
+  los pide, como FA o DE.
+- Se leen hasta 5 documentos, 5.000 caracteres de cada uno, como antes.
+- Con el expediente real de esta factura, para el CL0101 se leen la historia
+  clínica, la epicrisis, la factura, la hoja de medicamentos y la descripción
+  quirúrgica (DQX). Con el código de antes se leían 3 de 13: historia
+  clínica, RIPS y factura.
+- **Lo que de verdad le llega a la IA depende del tamaño de la glosa** (lo
+  encontró la revisión corta):
+  - en una glosa «simple», el prompt corta los soportes a 12.000 caracteres.
+    Le caben la historia y la epicrisis; los otros tres quedan por fuera;
+  - en una «compleja» el tope es 40.000, y le llegan los 5.
+  - La epicrisis sí llega en los dos casos, que era lo que faltaba.
+- La hoja de estancia (PDE) sigue por fuera en esta factura, porque va detrás
+  en el orden del forense.
+- **Arreglos de la revisión corta:**
+  - el OCR, que se cobra, se le pasa solo a lo que exige la causal (y a la
+    historia clínica si la causal no exige nada, como antes); lo demás se lee
+    solo si ya trae texto. Con todo escaneado, el CL0101 pasa de 5 OCR a 2;
+  - un archivo que no es PDF ni texto (una imagen) ya no entra al prompt;
+  - el código de la glosa se saca con la misma limpieza que usa el servicio;
+    «&&&GLOSA///CL0101_» da CL0101, y antes daba vacío;
+  - la prueba de la ruta ya no toca el share real ni el auditor forense.
+- **Costo:**
+  - en las glosas simples, el prompt no crece, porque el tope sigue en 12.000;
+  - en las complejas, hasta 25.000 caracteres de soportes en vez de 15.000;
+  - hay OCR solo si la epicrisis o la historia son escaneadas;
+  - cada glosa que se vuelva a analizar consulta la IA de nuevo la primera
+    vez.
+- Pruebas: `tests/test_api/test_la_ia_lee_lo_que_exige_la_causal.py` (17), con
+  los 13 archivos reales del expediente. Una de ellas mira lo que de verdad
+  llega al prompt.
+- Verificación local: **VERDE**, 14.645 pruebas pasan y 36 omitidas.
+- **Para decidir (Yesid):**
+  - En las glosas simples le caben 2 de los 5. Si quiere que le lleguen los
+    5, se sube el tope en el PC, sin cambiar código: variable
+    `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`, hoy en 12.000. Costo: más texto en cada
+    glosa simple.
+  - La descripción quirúrgica (DQX) no tiene tipo propio en el índice: entra
+    solo porque va primero entre los anexos sueltos. ¿Debe pedirse en las
+    glosas AU y CL?
+  - Una glosa TA sin el PDF de la factura se queda sin ningún documento de
+    facturación. ¿Debe usarse el XML o el RIPS de respaldo?
+- **Visto de paso, sin tocar (viene de antes):**
+  - «Re-analizar con IA» (`/glosas/{id}/reanalizar`) y `/glosas/generar-lote`
+    no leen el expediente, aunque el botón dice «usando los datos del
+    expediente».
+  - El inventario de soportes que va en el contexto tapa la red que avisa
+    cuando el escrito dice lo que registra el RIPS sin haberlo leído.
+  - El pre-pass forense y este lector le pasan OCR, cada uno por su lado, al
+    mismo documento escaneado.
+
+Falta grabar los tres papeles en el juego dorado, en el PC.
 
 ---
 
 ### La fecha del servicio sale del RIPS, y los artículos sin texto quedan a la vista (25-09, noche)
 
 Son los dos arreglos que escogió Yesid tras la cuarta corrida de la 538275.
-Van en el **PR #822**, en borrador.
+Van en el **PR #822**, que Yesid fusionó el 28-09 a las 8:18.
 
 **1. La fecha del servicio.** El formulario no traía fechas, así que el motor
 no sabía qué contrato regía. La ficha del contrato decía entonces «VERIFICAR
@@ -19937,9 +20059,9 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     "ruta\del\PDF consolidado.pdf"`.
 - **Cuarta corrida de la 538275 (25-09, noche)** (ver las entradas de arriba):
   - ~~La fecha del servicio~~ y ~~los artículos que la IA cita sin que el
-    motor tenga su texto~~: **arreglados el 25-09 (noche), PR #822 en
-    borrador**, con los arreglos de las dos pasadas de la revisión. Falta
-    fusionarlo y verlo con un caso real.
+    motor tenga su texto~~: **arreglados el 25-09 (noche)**, con los arreglos
+    de las dos pasadas de la revisión. Van en el **PR #822, fusionado el 28-09
+    a las 8:18**. Falta verlos con un caso real.
   - Queda:
     - la Policía Nacional y el FOMAG tienen en el prompt el mismo empuje a
       citar normas sin el texto de sus artículos;
@@ -21601,25 +21723,27 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09 (noche):** ya están fusionados el PR #820 (el guion
-especial y la limpieza de la cláusula inventada) y el **PR #821** (el cambio
-de nombres: «argumentos que anticipan la réplica», no «cláusulas
-anti-rebatimiento»). Falta fusionar el **PR #822** (en borrador). Trae la
-fecha del servicio leída del RIPS en todos los caminos del motor, el
-verificador que marca los artículos sin texto y los arreglos de las dos
-pasadas de la revisión (ver la entrada de arriba). Tiene costo: las glosas
-del Dispensario, y las que no traen fecha en el formulario pero sí RIPS en el
-expediente, consultan la IA de nuevo la primera vez que se vuelvan a
-analizar. Luego:
-1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
-   solo en 5 minutos, o de una vez con
-   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. En
-   `/sistema/version`, `proceso_arrancado_en` debe ser posterior a la fusión.
-2. Volver a correr el lote de la 538275 y mandar la pantalla. En «Revisado»
-   debe salir de qué RIPS salió la fecha. Si no sale, es que el RIPS no está
-   en el índice o no trae la fecha.
-3. Grabar los papeles en el juego dorado con
-   `python tools/grabar_caso_real.py "ruta\del\PDF consolidado.pdf"`.
+**Lo primero, 28-09:** ya están fusionados el PR #820 (el guion especial y
+la limpieza de la cláusula inventada), el **PR #821** (el cambio de nombres:
+«argumentos que anticipan la réplica», no «cláusulas anti-rebatimiento») y el
+**PR #822**, fusionado el 28-09 a las 8:18. El #822 trae:
+- la fecha del servicio leída del RIPS en todos los caminos del motor;
+- el verificador que marca los artículos sin texto;
+- los arreglos de las dos pasadas de la revisión (ver la entrada de arriba).
+
+Tiene costo: las glosas del Dispensario, y las que no traen fecha en el
+formulario pero sí RIPS en el expediente, consultan la IA de nuevo la primera
+vez que se vuelvan a analizar. Falta:
+1. ~~Actualizar el PC~~ y ~~volver a correr el lote de la 538275~~: **hecho
+   el 28-09**. La quinta corrida ya salió con la fecha del RIPS; ver la
+   entrada de arriba.
+2. Grabar los tres papeles (GL-4648 a GL-4650) en el juego dorado, en el PC
+   y con la sesión normal: `python tools/grabar_caso_real.py "ruta\del\PDF
+   consolidado.pdf"`.
+3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
+   («por causal, hasta 5»; ver la entrada de arriba). Falta fusionar el
+   **PR #823** y volver a correr el CL0101 de la 538275, para ver si ya da la
+   razón clínica de la estancia.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
