@@ -7437,6 +7437,41 @@ function H(obj){return Object.assign({'Authorization':'Bearer '+TOKEN},obj||{})}
 // como una EPS o una observación con '<img onerror=...>' ejecutaba script en
 // la sesión del auditor (XSS almacenado). NO usar sobre HTML legítimo que el
 // propio front arma (badges, el dictamen que viene como HTML del backend).
+// 28-09-2026 (revisión de la sexta corrida). «Revisado» dice «esto lo
+// arregló el motor solo… no hace falta que haga nada», pero ahí llegaban
+// también avisos que piden actuar: la fecha tomada del RIPS, la plata que el
+// motor no calculó, el auditor forense que no leyó los folios. Todo aviso
+// que pide actuar dice «antes de radicar»: esos van en su propia caja.
+function pintarCorrecciones(lista){
+  if (!lista || !lista.length) return '';
+  var pideActuar = function(c){ return /antes de radicar/i.test(String(c)); };
+  var revisar = lista.filter(pideActuar);
+  var hechas = lista.filter(function(c){ return !pideActuar(c); });
+  var caja = function(clase, etiqueta, titulo, items, pie){
+    return '<div class="res-correcciones no-print' + clase + '">'
+      + '<div class="res-correcciones-hdr">' + etiqueta + '<b>' + titulo + '</b></div>'
+      + '<ul class="res-correcciones-lista">'
+      + items.map(function(c){ return '<li>' + escHtml(c) + '</li>'; }).join('')
+      + '</ul><div class="res-correcciones-pie">' + pie + '</div></div>';
+  };
+  var html = '';
+  if (revisar.length) {
+    html += caja(' es-para-revisar',
+      '<span class="sds-estado es-revisar">Revise</span>',
+      revisar.length + (revisar.length === 1 ? ' punto' : ' puntos') + ' para revisar antes de radicar',
+      revisar,
+      'Esto el motor no lo puede resolver solo: compruébelo en los soportes antes de radicar.');
+  }
+  if (hechas.length) {
+    html += caja('',
+      '<span class="sds-estado es-probado">Revisado</span>',
+      hechas.length + (hechas.length === 1 ? ' corrección' : ' correcciones') + ' antes de entregarle el dictamen',
+      hechas,
+      'Esto lo arregló el motor solo. Se lo mostramos para que sepa qué revisar cuando lea a mano — no hace falta que haga nada.');
+  }
+  return html;
+}
+
 function escHtml(v){
   if(v===null||v===undefined) return '';
   return String(v)
@@ -19221,21 +19256,7 @@ function renderResult(d){
     // Lo que las redes arreglaron solas, ANTES del dictamen: el gestor tiene
     // que verlo antes de leer el texto, no después de haberlo radicado.
     // No sale impreso — es una nota interna, no parte del escrito a la EPS.
-    +(window._paCorrecciones
-       ? '<div class="res-correcciones no-print">'
-         + '<div class="res-correcciones-hdr">'
-         + '<span class="sds-estado es-probado">Revisado</span>'
-         + '<b>' + window._paCorrecciones.length + ' '
-         + (window._paCorrecciones.length === 1 ? 'corrección' : 'correcciones')
-         + ' antes de entregarle el dictamen</b></div>'
-         + '<ul class="res-correcciones-lista">'
-         + window._paCorrecciones.map(function(c){ return '<li>'+escHtml(c)+'</li>'; }).join('')
-         + '</ul>'
-         + '<div class="res-correcciones-pie">Esto lo arregló el motor solo. Se lo '
-         + 'mostramos para que sepa qué revisar cuando lea a mano — no hace falta '
-         + 'que haga nada.</div>'
-         + '</div>'
-       : '')
+    +pintarCorrecciones(window._paCorrecciones)
     +'<div class="res-dictamen card-doc'+(qgOk?' qg-ok':'')+(qgBloqueado?' qg-bloqueado':'')+'">'
     +(qgBloqueado
         ? '<span class="qg-seal" title="'+escHtml(qgMotivos || 'El motor marcó este dictamen como no listo para radicar')+'">⛔ NO LISTO PARA RADICAR</span>'

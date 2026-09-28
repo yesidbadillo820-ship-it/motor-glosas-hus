@@ -305,3 +305,260 @@ def afirmaciones_documentales_sin_respaldo(dictamen: str, evidencia: str) -> lis
             if limpia and limpia not in hallazgos:
                 hallazgos.append(limpia[:300])
     return hallazgos
+
+
+# ─────────────────────────────────────────────────────────────────────────
+#  LO QUE EL ESCRITO DICE QUE CONSTA EN UN DOCUMENTO QUE LA IA NO RECIBIÓ
+#  28-09-2026 — decisión de Yesid, después de la sexta corrida de la
+#  HUS0000538275. Solo avisa: no borra nada.
+#
+#  La regla de arriba se abstiene cuando se leyó expediente. Pero «se leyó
+#  expediente» no quiere decir «se leyó ESE documento»: el lector le pasa a
+#  la IA a lo sumo 5 soportes, y en una glosa simple el prompt corta en
+#  12.000 caracteres. El AU0601 (GL-4651) decía «LA AUTORIZACIÓN EMITIDA POR
+#  EL SISTEMA DEL CONTRATANTE INCLUYE EXPRESAMENTE EL DRENAJE», y en el
+#  expediente no hay ninguna autorización.
+#
+#  Qué recibió la IA se sabe exacto: el encabezado de cada soporte va dentro
+#  del prompt («═══ SOPORTE AUTO (EPI): EPI_….pdf ═══», «═══ DOCUMENTO: … ═══»),
+#  y lo que el tope cortó no aparece.
+# ─────────────────────────────────────────────────────────────────────────
+
+# Las partes de la historia clínica: si la IA leyó cualquiera, leyó historia
+# clínica (el propio banco HUS lo dice en la plantilla SO-G05, y el servidor
+# rotula el HEV como «historia clínica / epicrisis»).
+_PARTES_DE_LA_HC = frozenset(
+    {
+        "historia_clinica",
+        "epicrisis",
+        "hoja_atencion_urgencias",
+        "hoja_administracion_medicamentos",
+        "descripcion_quirurgica",
+        "registro_anestesia",
+        "otros_procedimientos",
+    }
+)
+
+# (cómo se le nombra al auditor, cómo se nombra en el escrito, cómo se nombra
+# cuando es el SUJETO de la frase, qué soportes lo contienen).
+#
+# Revisión del 28-09: la primera versión avisaba en 12 de 15 frases típicas.
+# La «autorización» como sujeto solo cuenta en su forma de documento
+# («LA AUTORIZACIÓN N°…», «…EMITIDA…», «…INCLUYE…»), no como figura legal
+# («autorización por silencio administrativo») ni como trámite. En el HUS la
+# autorización viaja dentro de los PDF OPF y PDE (ver
+# tools/auditar_devoluciones_eps.py), así que esos también cuentan.
+_AUTORIZACION = r"autorizaci[óo]n(?:es)?"
+_AUTORIZACION_COMO_DOCUMENTO = (
+    _AUTORIZACION + r"(?=\s+(?:n[°º.]|no\.|n[úu]mero|emitida|expedida|otorgada|aprobada"
+    r"|de\s+servicios|inclu(?:ye|yen)|registra|consigna|contiene|describe))"
+)
+_NOTAS = (
+    r"registros?\s+de\s+enfermer[íi]a|notas?\s+m[ée]dicas?|notas?\s+de\s+evoluci[óo]n"
+    r"|evoluci[óo]n\s+m[ée]dica|f[óo]rmulas?\s+m[ée]dicas?"
+)
+_DOCUMENTOS_NOMBRABLES: tuple[tuple[str, str, str, frozenset[str]], ...] = (
+    (
+        "la historia clínica",
+        r"historias?\s+cl[íi]nicas?",
+        r"historias?\s+cl[íi]nicas?",
+        _PARTES_DE_LA_HC,
+    ),
+    ("la epicrisis", r"epicrisis", r"epicrisis", frozenset({"epicrisis", "historia_clinica"})),
+    (
+        "la hoja de atención de urgencias",
+        r"hojas?\s+de\s+atenci[óo]n",
+        r"hojas?\s+de\s+atenci[óo]n",
+        frozenset({"hoja_atencion_urgencias", "historia_clinica"}),
+    ),
+    (
+        "la descripción quirúrgica",
+        r"descripci[óo]n(?:es)?\s+quir[úu]rgicas?",
+        r"descripci[óo]n(?:es)?\s+quir[úu]rgicas?",
+        frozenset({"descripcion_quirurgica", "historia_clinica"}),
+    ),
+    (
+        "la hoja de administración de medicamentos",
+        r"hojas?\s+de\s+administraci[óo]n",
+        r"hojas?\s+de\s+administraci[óo]n",
+        frozenset({"hoja_administracion_medicamentos", "historia_clinica"}),
+    ),
+    (
+        "la autorización",
+        _AUTORIZACION,
+        _AUTORIZACION_COMO_DOCUMENTO,
+        frozenset({"autorizacion", "otros_procedimientos", "pde"}),
+    ),
+    ("las notas de la historia clínica", _NOTAS, _NOTAS, _PARTES_DE_LA_HC),
+    (
+        "el récord anestésico",
+        r"r[ée]cord\s+anest[ée]sico|registro\s+de\s+anestesia",
+        r"r[ée]cord\s+anest[ée]sico|registro\s+de\s+anestesia",
+        frozenset({"registro_anestesia", "historia_clinica", "descripcion_quirurgica"}),
+    ),
+)
+
+_CLASE_POR_PREFIJO = {
+    "HEV": "historia_clinica",
+    "EPI": "epicrisis",
+    "HAU": "hoja_atencion_urgencias",
+    "HAM": "hoja_administracion_medicamentos",
+    "DQX": "descripcion_quirurgica",
+    "RAN": "registro_anestesia",
+    "AUT": "autorizacion",
+    "FEV": "factura",
+    "FVS": "factura",
+    "CRC": "comprobante",
+    "OPF": "otros_procedimientos",
+    "PDE": "pde",
+    "PDX": "pdx",
+    "RIPS": "rips",
+    "CUV": "cuv",
+}
+# Un PDF que el auditor sube a mano puede llamarse de cualquier forma.
+_CLASE_POR_PALABRA = (
+    (r"EPICRISIS", "epicrisis"),
+    (r"HISTORIA|\bHC\b", "historia_clinica"),
+    (r"QUIR[UÚ]RGIC", "descripcion_quirurgica"),
+    (r"MEDICAMENT", "hoja_administracion_medicamentos"),
+    (r"URGENCIA", "hoja_atencion_urgencias"),
+    (r"AUTORIZ", "autorizacion"),
+    (r"ANESTES", "registro_anestesia"),
+    (r"FACTURA", "factura"),
+)
+_ENCABEZADO_DE_SOPORTE = re.compile(
+    r"═+\s*(SOPORTE AUTO\s*\([^)]*\)|DOCUMENTO)\s*:\s*([^═\n]+?)\s*═+", re.IGNORECASE
+)
+_BLOQUE_FORENSE = re.compile(
+    r"═+\s*EVIDENCIA FORENSE.*?(?:═+\s*FIN EVIDENCIA FORENSE\s*═+|$)", re.IGNORECASE | re.DOTALL
+)
+
+
+def _clase_del_soporte(nombre: str) -> str | None:
+    n = (nombre or "").upper()
+    prefijo = re.split(r"[_\s.\-]", n, maxsplit=1)[0]
+    if prefijo in _CLASE_POR_PREFIJO:
+        return _CLASE_POR_PREFIJO[prefijo]
+    for patron, clase in _CLASE_POR_PALABRA:
+        if re.search(patron, n):
+            return clase
+    return None
+
+
+def documentos_a_la_vista(prompt: str) -> set[str] | None:
+    """Las clases de soporte que de verdad le llegaron a la IA en `prompt`.
+
+    None cuando no se puede saber, y entonces no se opina (revisión del
+    28-09):
+    - hay mapa del auditor forense: nombra los documentos por su tipo y la IA
+      pudo saber de ellos por ahí, aunque el tope cortara su texto;
+    - hay PDF subidos a mano: pueden ir enteros a la IA (vía multimodal) y su
+      nombre no dice qué traen («FACTURA … CON SOPORTES.pdf»).
+    Un soporte cuyo texto el tope dejó en casi nada no cuenta como leído.
+    """
+    if not prompt:
+        return set()
+    if _BLOQUE_FORENSE.search(prompt):
+        return None
+    clases: set[str] = set()
+    for m in _ENCABEZADO_DE_SOPORTE.finditer(prompt):
+        tipo, nombre = m.group(1), m.group(2)
+        if tipo.upper().startswith("DOCUMENTO"):
+            return None
+        cuerpo = prompt[m.end() :].split("═══", 1)[0]
+        if len(re.sub(r"\s+", "", cuerpo)) < _CUERPO_MINIMO:
+            continue
+        clase = _clase_del_soporte(nombre)
+        if clase:
+            clases.add(clase)
+    return clases
+
+
+# Menos que esto, del documento solo llegó el encabezado.
+_CUERPO_MINIMO = 200
+
+# Verbos con que el escrito AFIRMA lo que dice un documento. Más estrictos
+# que `_VERBO_AFIRMA`: «REGISTRO», «DOCUMENTO» y «EVIDENCIA» son sustantivos
+# (revisión del 28-09), así que el pasado va con tilde y «evidencia» solo en
+# «SE EVIDENCIA».
+_VERBO_ESTRICTO = (
+    r"(?:acredit(?:a|an|ó|aron)|document(?:a|an|ó|aron)|registr(?:a|an|ó|aron)"
+    r"|consign(?:a|an|ó|aron)|certific(?:a|an|ó|aron)|evidenci(?:an|ó|aron)"
+    r"|describ(?:e|en|ió)|demuestra[n]?|reflej(?:a|an)|const(?:a|an|ó)"
+    r"|da\s+cuenta|dan\s+cuenta|deja\s+constancia|contien(?:e|en)|inclu(?:ye|yen)"
+    r"|(?:consignad|registrad|documentad|descrit|acreditad|anotad)(?:o|a|os|as)"
+    r"|se\s+(?:evidencia|observa|consigna|describe|registra|acredita))\b"
+)
+# No afirman lo que dice un documento: la frase que dice que algo NO está o
+# no se probó («LA ENTIDAD NO DEMUESTRA…»), y la definición legal del
+# documento («LA HISTORIA CLÍNICA, EN LA CUAL SE REGISTRAN…, ES UN DOCUMENTO
+# PRIVADO»), que no habla de este paciente.
+_NO_AFIRMA = re.compile(
+    r"\bno\s+(?:se\s+)?(?:encontr|exist|evidenci|aport|obr|const|alleg|anex|adjunt|demostr"
+    r"|demuestr|acredit|hay|trae|tiene|estuv)|\bsin\s+(?:la|el|que)\b|\bausencia\b"
+    r"|\bfalta\s+de\b|\b(?:es|son)\s+(?:un|una|el|la)\s+documento\b"
+    r"|\ben\s+(?:la|el)\s+cual(?:es)?\s+se\b",
+    re.IGNORECASE,
+)
+
+# El punto de una abreviatura no cierra la frase: «PÁG. 2», «N°. 123»,
+# «ART. 57», «DR. PÉREZ». Se le quita antes de cortar y de buscar; si no, la
+# forma que pide la regla ④ («SEGÚN LA EPICRISIS, PÁG. 1, …») quedaba partida
+# (revisión del 28-09).
+_PUNTO_DE_ABREVIATURA = re.compile(
+    r"\b(P[ÁA]GS?|N[°º]|NO|ART|FLS?|FOL)\.(?=\s*\d)|\b(DRA?)\.(?=\s*[A-ZÁÉÍÓÚÑ])",
+    re.IGNORECASE,
+)
+
+
+def _frases(texto: str) -> list[str]:
+    sin_abreviaturas = _PUNTO_DE_ABREVIATURA.sub(lambda m: m.group(1) or m.group(2), texto)
+    return re.split(r"(?<=[.;])\s+", sin_abreviaturas)
+
+
+def _afirma_sobre(documento: str, como_sujeto: str) -> re.Pattern:
+    otro = "|".join(f"(?:{d[1]})" for d in _DOCUMENTOS_NOMBRABLES)
+    # El verbo no es del documento si lleva su propio lugar: «LA AUTORIZACIÓN…
+    # TAL COMO CONSTA EN LA HOJA DE URGENCIAS» habla de la hoja.
+    verbo_propio = (
+        rf"{_NO_TRAS_ARTICULO}{_VERBO_ESTRICTO}"
+        rf"(?!\s+(?:en|de)\s+(?:la|el|las|los)\s+(?:{otro}|factura|orden|formato|plataforma))"
+    )
+    return re.compile(
+        rf"(?:(?:{como_sujeto})[^.;]{{0,60}}?\s{verbo_propio}"
+        rf"|{_NO_TRAS_ARTICULO}{_VERBO_ESTRICTO}\s[^.;]{{0,60}}?"
+        rf"\b(?:en|de)\s+(?:la|el|las|los)\s+(?:{documento})"
+        rf"|\b(?:seg[úu]n|de\s+acuerdo\s+con)\s+(?:la|el|las|los)\s+(?:{documento}))",
+        re.IGNORECASE,
+    )
+
+
+_AFIRMA_SOBRE = tuple(
+    (quien, _afirma_sobre(documento, como_sujeto), contenido)
+    for quien, documento, como_sujeto, contenido in _DOCUMENTOS_NOMBRABLES
+)
+
+
+def afirmaciones_de_documentos_no_recibidos(
+    dictamen: str, recibidos: set[str] | None
+) -> list[tuple[str, str]]:
+    """(documento, frase) de lo que el escrito afirma de un documento que no
+    le llegó a la IA.
+
+    Con `recibidos` vacío o None no opina: sin soportes a la vista ya responde
+    `afirmaciones_documentales_sin_respaldo`, y sin saber qué se leyó no se
+    puede decir que algo no se leyó.
+    """
+    if not dictamen or not recibidos:
+        return []
+    hallazgos: list[tuple[str, str]] = []
+    for frase in _frases(dictamen):
+        if _NO_AFIRMA.search(frase):
+            continue
+        for quien, patron, contenido in _AFIRMA_SOBRE:
+            if contenido & recibidos or not patron.search(frase):
+                continue
+            limpia = re.sub(r"\s+", " ", frase).strip()[:300]
+            if limpia and (quien, limpia) not in hallazgos:
+                hallazgos.append((quien, limpia))
+    return hallazgos

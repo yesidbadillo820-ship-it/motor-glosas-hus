@@ -10,6 +10,198 @@
 
 ---
 
+### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
+
+**Lo que confirmó la corrida** (registro del PC, `data\servidor.log`):
+- **Las tres glosas leyeron 5 de los 13 documentos**, todos con texto propio,
+  sin OCR:
+  - el AU0601 y el AU0602: la historia, la descripción quirúrgica, la
+    epicrisis, la factura y la hoja de medicamentos;
+  - el CL0101: la historia, la epicrisis, la descripción quirúrgica, la
+    factura y la hoja de medicamentos.
+  - Las corridas anteriores leían 3.
+- **No a todas les llegan los 5.** El AU0601 contó como glosa compleja (vale
+  más de $500.000), con tope de 40.000 caracteres: le llegaron los 5. El
+  AU0602 y el CL0101 contaron como simples (tope de 12.000): les llegan la
+  historia, el segundo documento y el comienzo del tercero.
+- La fecha del RIPS (11-07-2026) y el contrato 440-DIGSA/DMBUG-2025 siguen
+  bien.
+
+**Lo que salió mal, y su causa:**
+- **GL-4653 (CL0101): el texto no lo escribió la IA con los soportes. Es una
+  plantilla fija.**
+  - Es la plantilla CL-G01, «AUTONOMÍA MÉDICA», del banco HUS
+    (`data/plantillas_hus_base.json`), con «LA ENTIDAD PAGADORA» cambiado por
+    «DISPENSARIO MEDICO».
+  - En las glosas CL (y en TA, SO, CO y FA), cuando hay plantillas del banco,
+    el prompt le ordena a la IA copiar el cuerpo legal palabra por palabra.
+    Es la decisión del 21-05-2026, tomada porque las plantillas viejas traían
+    citas inventadas. Por eso la cuarta, la quinta y la sexta corrida salieron
+    igual, aunque la epicrisis ya le llegaba.
+  - Además, el detector de copia castigaba esa misma copia y pedía un
+    reintento con «reformula con vocabulario propio»: una llamada más a la IA
+    en cada glosa con plantilla del banco.
+    - En el registro del PC, el CL0101 marcó «Copia textual detectada: 100 %
+      con BANCO_HUS #43» y «Retry mejoró: 3 → 2».
+    - Los otros dos defectos eran `codigo_glosa_no_mencionado` y
+      `valor_no_textual`: la plantilla no trae ni el código de la glosa ni el
+      valor, y el motor los exige.
+- **GL-4652 (AU0602): el motor lo bloqueó bien («NO LISTO»), pero:**
+  - el verificador dejó pasar una de las tres citas inventadas, «ARTÍCULO 56
+    DE LA LEY 1438 DE 2011 ESTABLECE QUE LA IPS TIENE DERECHO A RESPONDER A
+    LAS GLOSAS SIN RESTRICCIONES INDEBIDAS». No la veía porque empieza sin
+    «EL»;
+  - dice que los $85.000 son de la mamoplastia; son de la sutura. Se corrige
+    a mano.
+- **GL-4651 (AU0601): salió con «A · 81 % · ENVIAR», y no se radica así:**
+  - afirma que «LA AUTORIZACIÓN EMITIDA POR EL SISTEMA DEL CONTRATANTE
+    INCLUYE EXPRESAMENTE EL DRENAJE», y en el expediente no hay ninguna
+    autorización. El verificador no revisaba esas frases cuando la IA sí había
+    recibido soportes;
+  - otra vez «GARANTIZANDO EL DERECHO A RESPUESTA DENTRO DE DIEZ DÍAS
+    HÁBILES», como en la quinta corrida. El art. 57 le da al hospital 15 días
+    hábiles; los 10 son de la entidad para decidir.
+- **El OCR y el auditor forense están sin proveedor.** En Diagnóstico, Gemini
+  responde 402 (sin saldo) y Anthropic no respondió el ping («conexión
+  interrumpida por el host remoto»).
+  - En esta corrida no hizo falta OCR, porque todo traía texto.
+  - **El auditor forense falló en las tres glosas** (registro del PC,
+    etiqueta «[AUDITOR-FORENSE]»). Leyó 5 PDF del servidor y luego:
+    - Anthropic: «Error red», sin mensaje;
+    - Gemini con PDF: 402, sin saldo;
+    - Gemini con imágenes: 402, sin saldo.
+  - Ninguna glosa recibió el mapa de folios. En la quinta corrida (8:22)
+    pasó lo mismo.
+  - **Anthropic: comprobado que es la red del hospital** (pruebas de Yesid en
+    el PC, 28-09). `Test-NetConnection api.anthropic.com -Port 443` abre el
+    puerto (TcpTestSucceeded True), pero `curl.exe
+    https://api.anthropic.com/v1/messages` se corta en el saludo cifrado:
+    «curl: (35) Recv failure: Connection was reset». Groq sí responde desde
+    el mismo PC. Es un bloqueo del firewall por nombre de dominio. Hay que
+    pedirle a Sistemas que permita `api.anthropic.com` por el 443 y lo excluya
+    de la inspección TLS.
+
+**Decidido por Yesid (28-09) y hecho el mismo día (commit b7547b8e; todo va
+en el PR #826, en borrador):**
+- **En CL, la plantilla y además la razón clínica.** El cuerpo legal de la
+  plantilla se queda palabra por palabra. Antes del cierre, la IA agrega un
+  párrafo con la razón clínica sacada de los soportes: documento, página y
+  fecha, sin normas nuevas. Si los soportes no la traen, lo dice sin
+  inventar.
+- **El detector de copia ya no castiga la copia de la plantilla del banco**,
+  cuando todos los ejemplos son del banco. Es el mismo criterio con que el
+  prompt pide la copia. Con ejemplos mezclados sigue igual.
+- **El párrafo clínico empieza nombrando el código de la glosa y el valor
+  objetado** (commit 10f75b39). Así pasa las dos reglas del motor sin tocar
+  el cuerpo de la plantilla, y no hace falta el reintento. En las otras
+  familias con plantilla (TA, SO, CO y FA) ese reintento sigue: ver
+  PENDIENTE.
+- **El registro del auditor forense ya dice qué error dio Anthropic.** Antes
+  quedaba «Error red Anthropic: », sin nada más.
+- **El auditor forense sin Anthropic ni Gemini** (decisiones de Yesid, commit
+  1ba28c4b):
+  - **Se dice en «Revisado»:** «El auditor forense no pudo leer los folios de
+    los soportes (Anthropic: sin conexión; Gemini: sin saldo). Este escrito
+    salió sin el mapa de folios…». Antes fallaba en silencio.
+  - **No se insiste:**
+    - si Gemini dice «sin saldo» con el PDF, no se prueba con imágenes,
+      porque es la misma cuenta;
+    - durante 10 minutos, el pre-pass no vuelve a probar el proveedor que
+      falló por red, saldo o clave. Un tiempo de espera agotado no cuenta;
+    - el panel de preguntas del auditor siempre intenta.
+  - **El mapa lo arma Groq** con el texto ya extraído de los PDF, el mismo
+    que Groq recibe para el dictamen. No lee escaneados, y la pantalla lo
+    dice. Se recorta a 3.000 caracteres, porque va antes de los soportes y en
+    una glosa simple les quitaría espacio.
+  - **La revisión corta de estos cambios encontró 10 fallas; se arreglaron
+    (commit 6e29f005):**
+    - **«Revisado» decía «no hace falta que haga nada», y ahí llegaban
+      avisos que piden actuar.** Pasaba con la fecha del RIPS, la plata, el
+      forense sin folios y la razón clínica. Ahora lo que dice «antes de
+      radicar» va en su propia caja, «Revise», con el color de revisar.
+    - **La limpieza de la causal borraba el código de la glosa del párrafo
+      clínico** («FRENTE A CL0101», «(CÓDIGO CL0101)»), después de que el
+      validador ya había aprobado. La regla ④ ahora pide la apertura literal
+      «FRENTE A LA GLOSA <código> POR <valor>», que pasa intacta.
+    - **Un 429 de Gemini salía como «sin saldo».** Es la cuota por minuto, y
+      la etiqueta era falsa sobre plata. Ahora dice «límite de uso» y no
+      marca al proveedor como caído.
+    - **Lo de Groq se dice aparte** («; Groq: …») y queda en el registro.
+    - **Un proveedor que vuelve deja de estar marcado.** Antes, después de
+      recargar el saldo, el pre-pass lo seguía saltando 10 minutos.
+    - **El mapa de Groq trae solo viñetas** («SOPORTE — PÁG n — FECHA: lo
+      que acredita»), sin normas ni conclusiones. Entra con su propio
+      encabezado, y el verificador de folios no lo toma como respaldo, así
+      que un folio inventado no queda tapado.
+    - **Precisión sobre lo anotado arriba:** el registro anota el número de
+      la solicitud (`req_id`), no el número de la glosa.
+- **Aviso nuevo: «el escrito afirma lo que dice un documento que la IA no
+  recibió».**
+  - Solo avisa: severidad MEDIA, que no bloquea ni borra.
+  - Lo recibido se saca del prompt que de verdad se envió, así que lo que el
+    tope cortó no cuenta como leído.
+  - Con el AU0601 avisaría por la autorización. Por la hoja de medicamentos
+    no, porque esa sí le llegó.
+- **Arreglado sin decisión, porque es un defecto:** el verificador ya marca la
+  cita inventada que empieza con «ARTÍCULO 56 DE LA LEY…». La transcripción
+  fiel con su encabezado («ARTÍCULO 57. TRÁMITE DE GLOSAS…») no se toca.
+- **Pruebas:** 94 nuevas en todo el cambio, con los textos reales de la
+  corrida y los errores del registro del PC. Las del primer commit fallan con
+  el código anterior; la del motor completo con el CL0101 falla por la regla
+  nueva y por el reintento.
+- **Verificación local de todo el cambio, con los arreglos de las dos
+  revisiones:** **VERDE**, 14.760 pruebas pasan y 36 omitidas; los 297 papeles
+  del juego dorado pasan.
+
+**La revisión corta de estos cambios encontró 12 fallas; se arreglaron las
+que eran de este cambio (commit 7633bbbd):**
+- **La salida de respaldo de la regla ④ mandaba nombrar documentos que
+  pueden no estar** («la historia clínica y la epicrisis se aportan»), en
+  contra de la regla del prompt que prohíbe enumerar soportes que no constan.
+  Ahora nombra solo los del inventario del expediente, y sin inventario,
+  ninguno.
+- **La regla ④ no se comprobaba.** Si la IA la ignoraba, salía la plantilla
+  pura, como el GL-4653, sin aviso. Ahora:
+  - si el escrito de una CL con plantilla no trae la razón clínica, el
+    reintento la pide;
+  - si al final sigue sin ella, «Revisado» lo dice.
+  - La señal es un documento clínico con página o fecha en la misma frase.
+    Ninguna de las 10 plantillas CL del banco la tiene.
+- **Una cita fiel con su referencia adelante se marcaba como falsa y
+  bloqueaba el escrito**, por ejemplo «ARTÍCULO 168 DE LA LEY 100 DE 1993: LA
+  ATENCIÓN INICIAL…». La falla venía del cambio de la mañana. Ahora se busca
+  en el corpus sin la referencia; la cita inventada del AU0602 sigue marcada.
+- **El aviso de documentos no recibidos avisaba de más:** 12 de 15 frases
+  típicas. Ahora:
+  - lee verbos de verdad, no sustantivos («REGISTRO», «DOCUMENTO»);
+  - lee «autorización» solo como documento, no como figura legal («por
+    silencio administrativo»). En el HUS la autorización viene en el OPF o
+    el PDE, y esos cuentan;
+  - no cuentan las frases que niegan algo ni las que definen el documento;
+  - la historia clínica cuenta como recibida con cualquiera de sus partes;
+  - el punto de «PÁG.» o «N°.» no corta la frase;
+  - no opina con mapa forense, con PDF subidos a mano ni con secciones de
+    códigos adicionales, porque ahí no se sabe con certeza qué vio la IA;
+  - un soporte que el tope dejó en el puro encabezado no cuenta.
+  - **Resultado:** con las frases de la revisión, 0 falsos avisos, y el del
+    AU0601 sigue.
+- **Queda sin arreglar, anotado en PENDIENTE:** el motor tiene tres maneras
+  distintas de decidir qué documentos se leyeron, y a veces se contradicen.
+  Una plantilla del banco (CO-G05) trae una cita que el verificador marca
+  como falsa.
+
+**Visto, sin tocar:**
+- **La red final que les quita las comillas a las citas falsas no toca las
+  que llevan la norma adentro** («“LA RESOLUCIÓN… INDICA QUE…”»). Quitárselas
+  dejaría una atribución falsa sin comillas, en voz del hospital, y el escrito
+  podría pasar como listo; con las comillas queda bloqueado. Queda para
+  decidir.
+- El aviso de plata dice «(SOAT -2)»: el patrón corta «SOAT -20 %».
+- En la relación de soportes, el renglón 10 trae la nota de la Res. 3047/2008
+  metida en la mitad del texto.
+
+---
+
 ### Quinta corrida de la HUS0000538275 (GL-4648 a GL-4650), con el #822 en el PC (28-09, mañana)
 
 **Confirmado con el caso real:**
@@ -115,7 +307,8 @@ historia clínica, RIPS y factura electrónica.
     sube en el PC sin cambiar código (variable
     `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`).
   - **La descripción quirúrgica se lee en AU y CL**, justo después de lo que
-    exige la causal. Hecho en el **PR #825** (en borrador). Detalles:
+    exige la causal. Hecho en el **PR #825**, que Yesid fusionó a las
+    10:36. Detalles:
     - se reconoce por el nombre (DQX_…), así que funciona ya, sin rearmar el
       índice;
     - no se agregó a lo que la causal «exige» en la pantalla, porque en una
@@ -20197,6 +20390,49 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
       el servicio y se lee después de llamar a la IA. Viene de antes; se
       arregla aparte, con su prueba;
     - el texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
+- **El plazo de «diez días hábiles» en los AU (quinta y sexta corrida).** Dos
+  corridas seguidas, el AU0601 dice «derecho a respuesta dentro de diez días
+  hábiles» sin decir de quién. El art. 57 de la Ley 1438 le da al hospital 15
+  días hábiles para responder; los 10 son de la entidad para decidir. La
+  entidad puede leer que el hospital tenía 10. Se puede arreglar con un dato:
+  darle a la IA los tres plazos del art. 57 tal como están en el corpus.
+- **El reintento de las plantillas del banco en TA, SO, CO y FA (28-09).**
+  La plantilla no trae el código de la glosa ni el valor objetado, y el
+  validador del motor los exige: cada glosa con plantilla pide un segundo
+  intento a la IA, que tampoco los agrega. En CL ya se resolvió con el
+  párrafo clínico. En las otras familias, PARA DECIDIR (Yesid): pedirle a la
+  IA que los nombre (cambia el encabezado que hoy se copia palabra por
+  palabra), o no exigirlos en modo plantilla.
+- **Las comillas de las citas que llevan la norma adentro (28-09).** La red
+  final no se las quita («“LA RESOLUCIÓN… INDICA QUE…”»). Así el escrito queda
+  bloqueado, que es lo seguro; quitárselas lo dejaría pasar con una
+  atribución falsa. PARA DECIDIR (Yesid).
+- **El panel de preguntas del auditor forense no tiene respaldo con Groq
+  (28-09).** Con Anthropic bloqueado y Gemini sin saldo, hoy siempre falla,
+  y un aviso del motor le sigue diciendo al auditor «use el Auditor Forense
+  de esta misma pantalla». Queda para decidir si también usa el texto con
+  Groq.
+- **«Revisado» no se guarda (28-09).** Los avisos solo van en la respuesta
+  de la pantalla: no se ven en Historial, al reabrir la glosa ni en el
+  Excel del lote por CSV.
+- **El mapa con Groq y el cupo por minuto (28-09, sin comprobar).** La
+  llamada del mapa va justo antes del dictamen, y las dos gastan el cupo de
+  tokens por minuto de Groq. Se dejó pequeña (24.000 caracteres de entrada,
+  respuesta corta). Si el plan tiene un cupo bajo, el dictamen podría caer a
+  los modelos de respaldo. Se sabrá en la próxima corrida por el registro.
+- **Tres maneras de decidir qué documentos se leyeron (28-09).** El aviso de
+  documentos no recibidos, el recuadro rojo de «falta tal documento» y la
+  red que borra de las listas los documentos no aportados deciden cada uno
+  por su lado, y a veces se contradicen. Por ejemplo, con solo el HEV
+  recibido, el recuadro dice que falta la historia clínica. Hay que dejar
+  una sola.
+- **La plantilla CO-G05 del banco HUS trae una cita que el verificador
+  marca como falsa (28-09).** En modo plantilla se copia tal cual, así que
+  ese dictamen sale bloqueado para radicar. PARA DECIDIR (jurídico): el
+  texto correcto de la cita.
+- **El aviso nuevo sale en pantalla con su código crudo**
+  («AFIRMACION_DE_DOCUMENTO_NO_RECIBIDO»), bajo «Verificación de citas
+  legales», como los demás. Es cosmético.
 - **El renglón glosado en una factura larga (28-09).** Cuando la IA lee la
   factura del XML, porque falta el PDF, le caben unos 47 renglones. Si el
   glosado va después, no lo ve; el aviso le dice que eso no quiere decir que
@@ -21871,12 +22107,34 @@ vez que se vuelvan a analizar. Falta:
    consolidado.pdf"`.
 3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
    («por causal, hasta 5»; ver la entrada de arriba). El **PR #823** quedó
-   fusionado a las 9:55. Falta fusionar el **PR #825**, el de la descripción
-   quirúrgica en AU y CL y el XML en tarifas, con los arreglos de su
-   revisión corta. Luego, actualizar el PC y volver a correr el lote de la
-   538275, para ver:
-   - si el CL0101 ya da la razón clínica de la estancia;
-   - si el AU0601 y el AU0602 se apoyan en la descripción quirúrgica.
+   fusionado a las 9:55, y el **PR #825** (la descripción quirúrgica en AU y
+   CL, el XML en tarifas y los arreglos de su revisión corta), a las 10:36.
+   ~~Actualizar el PC y volver a correr el lote~~: **hecho el 28-09 a las
+   10:53** (sexta corrida; ver la entrada de arriba). El CL0101 siguió sin la
+   razón clínica: la causa era la plantilla del banco HUS, no los documentos.
+4. **Sexta corrida, lo que sigue:** fusionar el **PR #826** (en borrador: la
+   razón clínica en CL, el aviso de documentos no recibidos, la cita del
+   art. 56, el auditor forense sin Anthropic ni Gemini y los arreglos de las
+   dos revisiones), actualizar el PC y volver a correr el lote de la 538275,
+   para ver:
+   - si el CL0101 trae el párrafo de la razón clínica, con documento, página
+     y fecha;
+   - si el AU0601 muestra el aviso de la autorización;
+   - si el AU0602 marca las tres citas inventadas, no dos.
+5. Grabar los papeles de la sexta corrida (GL-4651 a GL-4653) en el juego
+   dorado, en el PC y con la sesión normal.
+6. **Gemini sin saldo y Anthropic bloqueado por la red del hospital**
+   (28-09). Sin ellos no corren el OCR de los escaneados ni el auditor
+   forense con los PDF. Mientras tanto, el mapa lo arma Groq con el texto.
+   - **Anthropic:** pedirle a Sistemas que permita `api.anthropic.com` por
+     el 443 y lo excluya de la inspección TLS. El texto para Sistemas está en
+     el chat del 28-09. Para comprobar después:
+     `curl.exe -sS https://api.anthropic.com/v1/messages` debe responder un
+     error en JSON, no «Connection was reset».
+   - **Gemini:** recargar el saldo prepagado en AI Studio, si Yesid lo
+     decide. No se recomienda una clave gratuita: en ese nivel Google puede
+     usar lo que se le envía, y aquí van historias clínicas (Ley 1581 de
+     2012).
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de

@@ -16,6 +16,8 @@ import httpx
 from cachetools import TTLCache
 from fastapi import HTTPException
 from groq import AsyncGroq
+
+from app.services.auditor_forense import sin_mapa_con_texto
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
@@ -10645,7 +10647,9 @@ class GlosaService:
         # leen EXACTAMENTE el mismo texto, así que un folio que no esté
         # aquí, la IA no lo leyó — se lo inventó. Si no hay soportes queda
         # solo el texto de la glosa, que es justo lo que se pudo leer.
-        _evidencia_leida = (contexto_pdf or "") + "\n" + texto_base
+        # 28-09-2026 — el mapa que armó Groq con el texto no es evidencia de
+        # folios: un folio que Groq se inventara no puede servir de respaldo.
+        _evidencia_leida = sin_mapa_con_texto((contexto_pdf or "") + "\n" + texto_base)
 
         # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
         # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
@@ -12100,7 +12104,7 @@ class GlosaService:
                     )
                 finally:
                     _db_fs.close()
-                bloque_fs = bloque_few_shot_para_prompt(_ejemplos_gold)
+                bloque_fs = bloque_few_shot_para_prompt(_ejemplos_gold, codigo=codigo_det)
                 if bloque_fs:
                     user_prompt = user_prompt + bloque_fs
             except Exception as _e:
@@ -12601,6 +12605,40 @@ class GlosaService:
                                 )
                         except Exception as _e_c:
                             logger.debug(f"Detector copia falló: {_e_c}")
+                    # 28-09-2026 — la regla ④: en CL con plantilla del banco
+                    # HUS, si el escrito no trae la razón clínica, el
+                    # reintento la pide (revisión de la sexta corrida).
+                    try:
+                        from app.services.few_shot_gold import (
+                            es_modo_plantilla as _modo_plantilla,
+                            tiene_razon_clinica as _razon_clinica,
+                        )
+
+                        if (
+                            str(codigo_det or "").upper().startswith("CL")
+                            and _modo_plantilla(_ejemplos_gold)
+                            and not _razon_clinica(res_ia or "")
+                        ):
+                            _defectos.append(
+                                {
+                                    "regla": "falta_razon_clinica",
+                                    "mensaje": (
+                                        "El escrito copia la plantilla y no trae la razón "
+                                        "clínica del servicio (regla ④)."
+                                    ),
+                                    "sugerencia": (
+                                        "Agrega ANTES del cierre un párrafo que empiece "
+                                        "«FRENTE A LA GLOSA <código> POR <valor>, …» y diga, "
+                                        "según los soportes a la vista (documento, página y "
+                                        "fecha), por qué hacía falta el servicio objetado. Si "
+                                        "los soportes no traen esa razón, escribe que la "
+                                        "pertinencia se sustenta en los soportes clínicos que "
+                                        "obran en el expediente."
+                                    ),
+                                }
+                            )
+                    except Exception as _e_r4:
+                        logger.debug(f"[REGLA-4] no revisada: {_e_r4}")
                     # Heurística de costo: si el ÚNICO defecto es
                     # "demasiado_largo", el retry rara vez mejora (el LLM
                     # vuelve a producir longitud similar) y gastamos
@@ -13781,6 +13819,29 @@ class GlosaService:
         # inexistentes, artículos fuera de norma y citas literales falsas.
         # No bloquea el envío; sirve para que el gestor revise antes.
         verif_citas = None
+        # 28-09-2026 — los soportes que de verdad le llegaron a la IA, sacados
+        # del prompt que se envió: lo que el tope cortó no aparece ahí (ver
+        # `documentos_a_la_vista`). Solo si el escrito lo redactó la IA; una
+        # plantilla fija o el dictamen directo no leyeron nada. Va a las cuatro
+        # revisiones de abajo: la última es la que queda en pantalla.
+        _recibidos = None
+        try:
+            # Con secciones de códigos adicionales (multi-código), esas las
+            # escribe otra llamada a la IA que vio otros soportes: no se opina
+            # (revisión del 28-09).
+            if not locals().get("_aplica_mc") and str(locals().get("modelo_usado") or "") not in (
+                "",
+                "desconocido",
+                "texto_fijo",
+                "abstencion",
+                "plantilla",
+                "directo_auditor",
+            ):
+                from app.services.extractor_folios import documentos_a_la_vista
+
+                _recibidos = documentos_a_la_vista(str(locals().get("user_prompt") or ""))
+        except Exception as _e_rec:
+            logger.debug(f"[DOCS-RECIBIDOS] no se pudo saber qué recibió la IA: {_e_rec}")
         try:
             from app.services.citation_verifier import verificar_citas as _vc
 
@@ -13789,6 +13850,7 @@ class GlosaService:
                 _sin_la_voz_del_motor(dictamen),
                 eps=str(data.eps or ""),
                 evidencia=_evidencia_leida,
+                documentos_recibidos=_recibidos,
             )
 
             # ═══════════════════════════════════════════════════════════
@@ -13816,6 +13878,7 @@ class GlosaService:
                             _sin_la_voz_del_motor(dictamen),
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
+                            documentos_recibidos=_recibidos,
                         )
             except Exception as _e_desc:
                 # Un fallo del descomillado jamás invalida la verificación
@@ -13997,6 +14060,29 @@ class GlosaService:
                     logger.info("[LINEA-SERVICIO] causal retirada del renglón del servicio")
             except Exception as _e_ls:
                 logger.debug(f"[LINEA-SERVICIO] red no aplicada: {_e_ls}")
+
+            # 28-09-2026 — si al final el escrito de una CL con plantilla del
+            # banco sigue sin la razón clínica (la IA ignoró la regla ④, o la
+            # puso después del cierre y se recortó), se dice en «Revisado».
+            try:
+                from app.services.few_shot_gold import (
+                    es_modo_plantilla as _modo_plantilla_f,
+                    tiene_razon_clinica as _razon_clinica_f,
+                )
+
+                if (
+                    str(locals().get("codigo_det") or "").upper().startswith("CL")
+                    and _modo_plantilla_f(locals().get("_ejemplos_gold") or [])
+                    and not _razon_clinica_f(_solo_texto_argumento(dictamen) or dictamen)
+                ):
+                    _correcciones.append(
+                        "OJO: el escrito copia la plantilla de pertinencia del banco HUS y no "
+                        "trae la razón clínica del servicio objetado. Antes de radicar, agregue "
+                        "por qué hacía falta, con el documento, la página y la fecha de los "
+                        "soportes: es lo que la entidad objeta."
+                    )
+            except Exception as _e_r4f:
+                logger.debug(f"[REGLA-4] aviso final no aplicado: {_e_r4f}")
 
             # 01-09-2026 (GL-149) — CIFRAS QUE NADIE CALCULÓ.
             try:
@@ -14290,6 +14376,7 @@ class GlosaService:
                             _sin_la_voz_del_motor(dictamen),
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
+                            documentos_recibidos=_recibidos,
                         )
                     except Exception as _e_rev:
                         logger.debug(f"[CUPS-SIN-RESPALDO] no se pudo re-revisar: {_e_rev}")
@@ -14466,6 +14553,7 @@ class GlosaService:
                         _sin_la_voz_del_motor(dictamen),
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
+                        documentos_recibidos=_recibidos,
                     )
             except Exception as _e_rn:
                 logger.debug(f"[REDES-DE-NORMAS] no se pudo re-revisar: {_e_rn}")

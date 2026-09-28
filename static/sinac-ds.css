@@ -453,6 +453,16 @@ body.sds-focus-mode .sds-focus-indicator {
   font-size: 0.76rem;
   color: var(--sds-gray-600);
 }
+/* 28-09-2026 — lo que pide actuar al auditor («… antes de radicar») va en
+   su propia caja, con el color de revisar: la de «Revisado» dice «no hace
+   falta que haga nada». */
+.res-correcciones.es-para-revisar {
+  background: var(--sds-revisar-bg);
+  border-color: var(--sds-revisar);
+}
+.res-correcciones.es-para-revisar .res-correcciones-pie {
+  border-top-color: var(--sds-revisar);
+}
 
 @media print {
   .no-print { display: none !important; }

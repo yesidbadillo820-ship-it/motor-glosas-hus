@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -266,13 +267,56 @@ def obtener_ejemplos_gold(
     return ejemplos
 
 
-def bloque_few_shot_para_prompt(ejemplos: list[dict]) -> str:
+def es_modo_plantilla(ejemplos: list[dict]) -> bool:
+    """¿El prompt le pide a la IA copiar las plantillas palabra por palabra?
+
+    Pasa cuando todos los ejemplos son del banco HUS (decisión de Yesid del
+    21-05-2026). En ese modo copiar la plantilla es la instrucción, no un
+    defecto: por eso lo consulta también el detector de copia (28-09-2026).
+    """
+    return bool(ejemplos) and all(e.get("fuente") == "BANCO_HUS" for e in ejemplos)
+
+
+# 28-09-2026 (revisión de la sexta corrida): la regla ④ no se comprobaba. Si
+# la IA la ignoraba y copiaba la plantilla pura, salía lo mismo que el
+# GL-4653, sin aviso. Las 10 plantillas CL del banco nunca juntan un
+# documento clínico con una página o una fecha en la misma frase; el párrafo
+# de la regla ④ sí. La salida de respaldo de la regla también cuenta.
+_DOCUMENTO_CLINICO = re.compile(
+    r"historias?\s+cl[íi]nicas?|epicrisis|descripci[óo]n(?:es)?\s+quir[úu]rgicas?"
+    r"|hojas?\s+de\s+(?:atenci|administraci)|notas?\s+(?:m[ée]dicas?|de\s+evoluci)"
+    r"|registros?\s+de\s+enfermer|r[ée]cord\s+anest",
+    re.IGNORECASE,
+)
+_PAGINA_O_FECHA = re.compile(
+    r"\b(?:P[ÁA]G(?:INA)?S?|FOLIOS?|FLS?)\.?\s*\d|\b\d{1,2}[-/]\d{1,2}[-/]\d{2,4}\b"
+    r"|\b\d{1,2}\s+DE\s+(?:ENERO|FEBRERO|MARZO|ABRIL|MAYO|JUNIO|JULIO|AGOSTO|SEPTIEMBRE"
+    r"|OCTUBRE|NOVIEMBRE|DICIEMBRE)\b",
+    re.IGNORECASE,
+)
+_RESPALDO_REGLA_4 = re.compile(r"soportes\s+cl[íi]nicos\s+que\s+obran\s+en\s+el\s+expediente", re.I)
+
+
+def tiene_razon_clinica(argumento: str) -> bool:
+    """¿El escrito trae el párrafo de la regla ④ (o su salida de respaldo)?"""
+    texto = re.sub(r"<[^>]+>", " ", argumento or "")
+    if _RESPALDO_REGLA_4.search(texto):
+        return True
+    return any(
+        _DOCUMENTO_CLINICO.search(frase) and _PAGINA_O_FECHA.search(frase)
+        for frase in re.split(r"(?<=[;])\s+|(?<=[.])\s+(?=[A-ZÁÉÍÓÚÑ(])", texto)
+    )
+
+
+def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
     """Construye el bloque de texto a anexar al user_prompt.
 
     Si TODOS los ejemplos vienen del banco HUS (fuente=BANCO_HUS), usa
     instrucciones de "PLANTILLA BASE" — el LLM debe usar el texto verbatim
     como esqueleto y SÓLO personalizar: nombre del servicio, valores, nombre
     del paciente, fechas (estos últimos sólo si vienen en los soportes PDF).
+    En las glosas de pertinencia (`codigo` CL…) pide además un párrafo con la
+    razón clínica sacada de los soportes (decisión de Yesid, 28-09-2026).
 
     Si hay ejemplos de GOLD/HISTORICO, usa instrucciones tradicionales de
     "inspírate, no copies".
@@ -280,7 +324,14 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict]) -> str:
     if not ejemplos:
         return ""
 
-    solo_hus = all(e.get("fuente") == "BANCO_HUS" for e in ejemplos)
+    solo_hus = es_modo_plantilla(ejemplos)
+    # 28-09-2026, sexta corrida de la HUS0000538275. El CL0101 (GL-4653) salió
+    # por tercera vez con la plantilla de autonomía médica palabra por palabra,
+    # aunque la IA ya recibía la epicrisis: la plantilla no dice por qué hacía
+    # falta la estancia, que es lo que la entidad objeta, y la regla de copiar
+    # le prohibía decirlo. Decisión de Yesid: el cuerpo legal de la plantilla
+    # se queda tal cual y se le agrega la razón clínica del caso.
+    es_pertinencia = str(codigo or "").strip().upper().startswith("CL")
 
     if solo_hus:
         partes = [
@@ -313,6 +364,43 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict]) -> str:
                 "NO agregues 'mesa de conciliación', '10 días hábiles', "
                 "emails @hus.gov.co ni nada después del cierre."
             ),
+        ]
+        if es_pertinencia:
+            partes += [
+                (
+                    "  ④ EN ESTA GLOSA DE PERTINENCIA (CL), ADEMÁS, LA RAZÓN CLÍNICA DEL "
+                    "CASO (decisión del auditor del HUS, 28-09-2026). La plantilla defiende "
+                    "la autonomía del médico tratante, pero no contesta por qué hacía falta "
+                    "ESTE servicio, que es lo que la entidad objeta:"
+                ),
+                (
+                    "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), escribe "
+                    "UN párrafo con lo que dicen los soportes a la vista: el diagnóstico, lo "
+                    "que se le hizo al paciente y por qué hacía falta el servicio objetado "
+                    "(por ejemplo, por qué hacía falta la estancia);"
+                ),
+                (
+                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                    "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
+                    "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
+                    "motor lo toma por el código del servicio y lo borra;"
+                ),
+                (
+                    "     • nombra el documento, la página y la fecha de donde sale cada "
+                    "dato, tal como aparecen en los soportes (ejemplo: 'SEGÚN LA EPICRISIS, "
+                    "PÁG. 1, …');"
+                ),
+                "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
+                (
+                    "     • si los soportes a la vista no traen esa razón, NO la inventes: "
+                    "escribe que la pertinencia del servicio se sustenta en los soportes "
+                    "clínicos que obran en el expediente, nombrando solo los documentos del "
+                    "bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE»; si ese bloque no "
+                    "está, sin nombrar ninguno."
+                ),
+            ]
+        partes += [
             "",
             "ÚNICA PERSONALIZACIÓN PERMITIDA (los placeholders):",
             "  • Reemplazar 'LA ENTIDAD PAGADORA' o '{PAGADOR}' por el nombre real del pagador (del BLOQUE 1)",
@@ -320,8 +408,10 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict]) -> str:
             "  • Inyectar NOMBRE DEL SERVICIO / CUPS del caso si la plantilla deja huecos",
             "  • NOMBRE DEL PACIENTE Y DOCUMENTO: solo si vienen en soportes PDF — si no hay PDF, OMITIR",
             "  • FECHAS DE ATENCIÓN: solo si vienen en soportes PDF — si no hay PDF, OMITIR",
-            "",
         ]
+        if es_pertinencia:
+            partes.append("  • Y el párrafo de la razón clínica del caso (regla ④)")
+        partes.append("")
         for i, ej in enumerate(ejemplos, 1):
             partes.append(f"--- PLANTILLA BASE #{i} (fuente: BANCO_HUS) ---")
             partes.append(ej["argumento"])
@@ -354,6 +444,13 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict]) -> str:
             "párrafos 'DE ACUERDO CON EL ARTÍCULO X DE LA LEY Y' después del "
             "cierre. NO agregues 'EN ESTE SENTIDO, SE DEBE TENER EN CUENTA QUE...' "
             "con citas adicionales. La plantilla está completa por diseño."
+            + (
+                " En esta glosa CL, lo que agregas va ANTES del cierre: el párrafo de la "
+                "razón clínica (regla ④) y, si la glosa trae varias objeciones, lo que "
+                "pidan las demás reglas del caso."
+                if es_pertinencia
+                else ""
+            )
         )
         partes.append("═══════════════════════════════════════════════════════════════════")
         partes.append("")

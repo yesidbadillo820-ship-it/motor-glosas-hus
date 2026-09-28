@@ -65,6 +65,17 @@ def detectar_copia_gold(
     """
     if not dictamen or not ejemplos:
         return None
+    # 28-09-2026 — con solo plantillas del banco HUS, el prompt manda copiarlas
+    # palabra por palabra (decisión de Yesid del 21-05-2026): ahí copiar es la
+    # instrucción, no un defecto. Marcarlo pedía un reintento con «reformula
+    # con vocabulario propio», o sea, reescribir las citas verificadas, y
+    # costaba una llamada más a la IA. El CL0101 de la HUS0000538275 (GL-4653)
+    # se parecía 0,91 a su plantilla; con el párrafo de la razón clínica que
+    # ahora se pide en CL, seguiría por encima del umbral.
+    from app.services.few_shot_gold import es_modo_plantilla
+
+    if es_modo_plantilla(ejemplos):
+        return None
     peor: Optional[dict] = None
     for ej in ejemplos:
         arg_ej = ej.get("argumento") or ""

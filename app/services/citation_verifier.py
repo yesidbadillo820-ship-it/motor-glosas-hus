@@ -201,13 +201,36 @@ PAT_CITA_ATRIBUIDA = re.compile(
 # Se exige que la cita ARRANQUE con el sujeto normativo y tenga cuerpo
 # (≥40 chars). Una cita del texto de la glosa ("no se evidencia epicrisis")
 # no empieza así y no se toca.
+#
+# 28-09-2026, sexta corrida de la HUS0000538275 (AU0602, GL-4652). El
+# verificador marcó dos citas inventadas y dejó pasar una tercera, que
+# empezaba sin artículo:
+#
+#   “ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE LA IPS TIENE DERECHO A
+#   RESPONDER A LAS GLOSAS SIN RESTRICCIONES INDEBIDAS”
+#
+# Se acepta también «ARTÍCULO 56 DE…» / «ART. 2 DEL…» al comienzo: es la
+# norma nombrándose a sí misma, nunca una transcripción. La transcripción
+# fiel arranca con el encabezado («ARTÍCULO 57. TRÁMITE DE GLOSAS…»), que el
+# corpus no guarda, y por eso esa forma no se toca.
 PAT_CITA_AUTOATRIBUIDA = re.compile(
     r"[\"“«‘']\s*("
-    r"(?:EL|LA|LOS|LAS)\s+"
+    r"(?:(?:EL|LA|LOS|LAS)\s+"
     r"(?:CONTRATO|CL[ÁA]USULA|LEY|RESOLUCI[ÓO]N|DECRETO|ART[ÍI]CULO|"
     r"CIRCULAR|ACUERDO|MANUAL|ANEXO|SENTENCIA)\b"
+    r"|(?:ART[ÍI]CULO|ART\.)\s*\d+[A-Z]?\s+DEL?\s)"
     r"[^\"“”«»‘’']{40,800})"
     r"[\"”»’']",
+    re.IGNORECASE,
+)
+# La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
+# 168 DE LA LEY 100 DE 1993:», «ARTÍCULO 57 DE LA LEY 1438 DE 2011.»,
+# «ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE». Se quita antes de buscar
+# la cita en el corpus (revisión del 28-09).
+_PREFIJO_DE_REFERENCIA = re.compile(
+    r"^\s*(?:EL\s+)?(?:ART[ÍI]CULO|ART\.)\s*\d+[A-Z]?\s+DEL?\s[^:.]{0,80}?"
+    r"(?:[:.]\s*|\s(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|PRECEPT[ÚU]A|CONSAGRA|ORDENA)"
+    r"\s+(?:QUE\s+)?)",
     re.IGNORECASE,
 )
 # Limpia HTML para comparar texto plano
@@ -720,6 +743,42 @@ def _verificar_afirmaciones_documentales(
     )
 
 
+def _verificar_documentos_no_recibidos(
+    texto: str, issues: list[dict], recibidos: Optional[set[str]]
+) -> None:
+    """Avisa lo que el escrito afirma de un documento que no le llegó a la IA.
+
+    Decisión de Yesid, 28-09-2026, sexta corrida de la HUS0000538275: el
+    AU0601 (GL-4651) decía que «LA AUTORIZACIÓN EMITIDA POR EL SISTEMA DEL
+    CONTRATANTE INCLUYE EXPRESAMENTE EL DRENAJE», y en el expediente no hay
+    ninguna autorización. Solo avisa: severidad MEDIA, que no bloquea ni borra.
+    Puede que el documento diga eso; lo que se sabe es que la IA no lo leyó.
+    """
+    if not recibidos:
+        return
+    try:
+        from app.services.extractor_folios import afirmaciones_de_documentos_no_recibidos
+    except Exception:  # pragma: no cover - sin el extractor no se inventa un aviso
+        return
+    for documento, frase in afirmaciones_de_documentos_no_recibidos(texto or "", recibidos):
+        issues.append(
+            {
+                "tipo": "AFIRMACION_DE_DOCUMENTO_NO_RECIBIDO",
+                "severidad": "MEDIA",
+                "cita": frase[:160],
+                "detalle": (
+                    f"El escrito afirma lo que dice {documento}, y ese documento no le "
+                    "llegó a la IA en este análisis: o no está en el expediente, o no "
+                    "cupo entre los soportes que se le leyeron. Si la entidad lo pide y "
+                    "no dice eso, ratifica."
+                ),
+                "sugerencia": (
+                    f"Abra {documento} y confirme la frase antes de radicar, o quítela."
+                ),
+            }
+        )
+
+
 # ── Atribuirle a un artículo real un contenido que no es suyo ────────────
 #
 # POR QUÉ (24-08-2026). Una auditoría independiente de nueve dictámenes
@@ -998,6 +1057,7 @@ def verificar_citas(
     dictamen_html: str,
     eps: Optional[str] = None,
     evidencia: Optional[str] = None,
+    documentos_recibidos: Optional[set[str]] = None,
 ) -> dict:
     """Escanea el dictamen y devuelve un reporte de validación.
 
@@ -1022,6 +1082,11 @@ def verificar_citas(
     `evidencia` es el texto que la IA tuvo a la vista para redactar (contexto
     de los PDF + texto de la glosa). Si no se pasa, los folios NO se revisan:
     sin saber qué leyó la IA no se puede decir que inventó nada.
+
+    `documentos_recibidos` son las clases de soporte que de verdad le llegaron
+    a la IA (`extractor_folios.documentos_a_la_vista` sobre el prompt enviado).
+    Con ellas se avisa cuando el escrito afirma lo que dice un documento que
+    no le llegó. Sin ellas (None) ese aviso no se da.
 
     Si el corpus no se puede importar, devuelve reporte vacío (no rompe nada).
     """
@@ -1331,6 +1396,13 @@ def verificar_citas(
                     }
                 )
                 continue
+            # 28-09-2026 (revisión de la sexta corrida): la cita que trae su
+            # propia referencia adelante («ARTÍCULO 168 DE LA LEY 100 DE 1993:
+            # LA ATENCIÓN INICIAL…») es una transcripción fiel; el corpus guarda
+            # el texto sin esa referencia. Se busca sin ella. La paráfrasis
+            # («ARTÍCULO 56 DE LA LEY 1438 ESTABLECE QUE LA IPS TIENE…») queda
+            # igual de falsa sin la referencia.
+            cita_norm = _normalizar(_PREFIJO_DE_REFERENCIA.sub("", cita, count=1)) or cita_norm
             # Tomamos un fragmento mid de 30 chars como "huella" para buscar
             if len(cita_norm) < 30:
                 continue
@@ -1363,6 +1435,7 @@ def verificar_citas(
     # 7. Folios que el dictamen afirma y que no están en el expediente leído.
     _verificar_folios(texto, issues, evidencia)
     _verificar_afirmaciones_documentales(texto, issues, evidencia)
+    _verificar_documentos_no_recibidos(texto, issues, documentos_recibidos)
     if evidencia is not None:
         from app.services.extractor_folios import folios_citados as _fc
 

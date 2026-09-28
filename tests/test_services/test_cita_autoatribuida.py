@@ -21,6 +21,8 @@ Dos huecos en el verificador:
 
 from __future__ import annotations
 
+import pytest
+
 from app.services.citation_verifier import verificar_citas
 
 CITA_COOSALUD = (
@@ -109,3 +111,77 @@ class TestLosVerbosQueFaltaban:
                 "VEINTIDÓS DÍAS HÁBILES SIGUIENTES A SU RADICACIÓN EN DEBIDA FORMA”."
             )
             assert _falsas(d), verbo
+
+
+# 28-09-2026, sexta corrida de la HUS0000538275: el AU0602 (GL-4652) tal como
+# salió. El verificador marcó las dos últimas citas y dejó pasar la primera.
+AU0602_GL4652 = (
+    "EL FUNDAMENTO LEGAL SE SUSTENTA EN TRES DISPOSICIONES CLARAS: “ARTÍCULO 56 DE LA "
+    "LEY 1438 DE 2011 ESTABLECE QUE LA IPS TIENE DERECHO A RESPONDER A LAS GLOSAS SIN "
+    "RESTRICCIONES INDEBIDAS”; “LA RESOLUCIÓN 2284 DE 2023 INDICA QUE LA CAUSAL AU0602 "
+    "PROCEDE ÚNICAMENTE CUANDO LOS DISPOSITIVOS NO ESTÉN INCLUIDOS EN LOS SOPORTES "
+    "AUTORIZADOS”; Y “EL DECRETO 1795 DE 2000 DISPONE QUE LA AUTORIZACIÓN DE "
+    "DISPOSITIVOS MÉDICOS CORRESPONDE A LA ENTIDAD PAGADORA”. ESTAS NORMAS RESPALDAN "
+    "LA LEGITIMIDAD DEL MATERIAL UTILIZADO."
+)
+
+
+class TestLaCitaQueEmpiezaPorElArticulo:
+    """Sin «EL» delante, «ARTÍCULO 56 DE LA LEY…» no la veía ninguna red."""
+
+    def test_las_tres_citas_del_au0602_se_marcan(self):
+        falsas = _falsas(AU0602_GL4652, eps="DISPENSARIO MEDICO")
+        assert len(falsas) == 3
+        assert any("ARTÍCULO 56 DE LA LEY 1438" in f["cita"] for f in falsas)
+
+    def test_con_la_abreviatura(self):
+        d = (
+            "“ART. 10 DE LA LEY 1438 DE 2011 DISPONE QUE LAS GLOSAS SOLO PROCEDEN "
+            "CUANDO LA ENTIDAD DEMUESTRA EL DAÑO CAUSADO AL SISTEMA”."
+        )
+        assert _falsas(d, eps="DISPENSARIO MEDICO")
+
+    def test_la_transcripcion_con_su_encabezado_no_se_toca(self):
+        """Así se transcribe un artículo de verdad; el corpus guarda el texto
+        sin el encabezado, y marcarla bloquearía un escrito correcto."""
+        d = (
+            "“ARTÍCULO 57. TRÁMITE DE GLOSAS. LAS ENTIDADES RESPONSABLES DEL PAGO DE "
+            "SERVICIOS DE SALUD DENTRO DE LOS VEINTE (20) DÍAS HÁBILES SIGUIENTES A LA "
+            "PRESENTACIÓN DE LA FACTURA CON TODOS SUS SOPORTES”."
+        )
+        assert not _falsas(d, eps="DISPENSARIO MEDICO")
+
+    def test_la_cita_real_del_articulo_57_no_se_marca(self):
+        d = (
+            "EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 DISPONE: “LAS ENTIDADES RESPONSABLES "
+            "DEL PAGO DE SERVICIOS DE SALUD DENTRO DE LOS VEINTE (20) DÍAS HÁBILES "
+            "SIGUIENTES A LA PRESENTACIÓN DE LA FACTURA CON TODOS SUS SOPORTES”."
+        )
+        assert not _falsas(d, eps="DISPENSARIO MEDICO")
+
+
+class TestLaTranscripcionConSuReferencia:
+    """Revisión del 28-09: con la rama nueva, una transcripción fiel que trae
+    su referencia adelante salía como cita falsa ALTA y bloqueaba el escrito.
+    El corpus guarda el texto sin la referencia; se busca sin ella."""
+
+    @pytest.mark.parametrize(
+        "cita",
+        [
+            "“ARTÍCULO 168 DE LA LEY 100 DE 1993: LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER "
+            "PRESTADA EN FORMA OBLIGATORIA POR TODAS LAS ENTIDADES PÚBLICAS Y PRIVADAS QUE "
+            "PRESTEN SERVICIOS DE SALUD”.",
+            "“EL ARTÍCULO 168 DE LA LEY 100 DE 1993: LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER "
+            "PRESTADA EN FORMA OBLIGATORIA POR TODAS LAS ENTIDADES PÚBLICAS Y PRIVADAS QUE "
+            "PRESTEN SERVICIOS DE SALUD”.",
+            "“ARTÍCULO 57 DE LA LEY 1438 DE 2011. LAS ENTIDADES RESPONSABLES DEL PAGO DE "
+            "SERVICIOS DE SALUD DENTRO DE LOS VEINTE (20) DÍAS HÁBILES SIGUIENTES A LA "
+            "PRESENTACIÓN DE LA FACTURA”.",
+        ],
+    )
+    def test_no_se_marca(self, cita):
+        assert not _falsas(cita, eps="DISPENSARIO MEDICO")
+
+    def test_la_inventada_sigue_marcada(self):
+        falsas = _falsas(AU0602_GL4652, eps="DISPENSARIO MEDICO")
+        assert any("ARTÍCULO 56 DE LA LEY 1438" in f["cita"] for f in falsas)
