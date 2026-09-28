@@ -124,7 +124,18 @@ def apply() -> bool:
             "Cadena multimodal agotada: Anthropic + Gemini PDF + Gemini Vision fallaron"
         )
 
-    GlosaService._llamar_anthropic_multimodal = _llamar_anthropic_multimodal_con_fallback
+    # 28-09-2026 — la grabadora de glosas tiene que ver la cadena ENTERA como
+    # una sola llamada. Sin esto, la glosa grabada guardaba solo el fallo de
+    # Anthropic y no lo que escribió Gemini; y al repetirla, el fallo grabado
+    # volvía a caer aquí y se llamaba a Gemini DE VERDAD, con los PDF del
+    # paciente (revisión del 28-09). Envuelta, la repetición devuelve lo que
+    # contestó el nivel que haya respondido, y la llamada de adentro
+    # (`original`, también envuelta) pasa derecho.
+    from app.services import grabadora_glosas as _grab
+
+    GlosaService._llamar_anthropic_multimodal = _grab.llamada_grabable("pdf")(
+        _llamar_anthropic_multimodal_con_fallback
+    )
     setattr(GlosaService, _FLAG, True)
     logger.info("[pdf_fallback_patch] aplicado: A=Anthropic B=Gemini-PDF C=Gemini-Vision")
     return True

@@ -10,6 +10,197 @@
 
 ---
 
+> **Cuenta corregida (28-09, a pregunta de Yesid).** Las corridas de la
+> 538275 están numeradas en esta bitácora desde la GL-4639. Contando por los
+> consecutivos, el lote se ha corrido **7 veces**: GL-4633 a GL-4653, tres por
+> corrida (24-09 tarde, 24-09 noche dos veces, 25-09 tarde y noche, 28-09 dos
+> veces). A eso se suma el AU0602 suelto de la mañana del 24-09 (GL-4632). La
+> que aquí se llama «sexta» es la séptima.
+> - **PR fusionados para esta factura:** 13, del #809 al #826, en 5 días; 4 de
+>   ellos el 28-09.
+> - **Veces que Claude pidió volver a correr el lote:** 17, en 15 momentos
+>   distintos (registro de la conversación).
+> - **Lección:** el CL0101 no contestó la estancia en ninguna corrida desde la
+>   GL-4641. La causa, la plantilla del banco copiada palabra por palabra, se
+>   buscó apenas en la séptima: antes se arreglaron cosas reales pero que no
+>   eran esa causa.
+> - **Regla desde hoy:** no se pide otra corrida sin decir qué se quiere
+>   comprobar y por qué no se puede comprobar sin la IA real.
+
+> **¿Cómo se llega a 20.000 glosas al mes? (28-09, pregunta de Yesid).**
+> «Si recibo al mes 20.000 glosas… ¿cómo vamos a hacer para que las 19.999
+> salgan bien y no tengamos que fusionar 500.000 PR?». Antes de contestar se
+> comprobó en el repositorio:
+> - **Casos reales grabados en el juego dorado: 22, y 21 son de una sola
+>   factura** (FAMISANAR, HUS0000549506). Ninguno del Dispensario y ninguno
+>   AU ni CL. De las 7 corridas de la 538275 no quedó ninguno grabado.
+> - **Grabar en el PC hoy no dura.** Cada vez que llega código nuevo, el
+>   autodespliegue hace `git reset --hard` (`tools/autodeploy_motor_local.cmd`,
+>   renglón 223). Eso devuelve `tests/golden/casos_glosas.json` a lo que hay
+>   en el repositorio, así que lo que se grabe en el PC se pierde en la
+>   siguiente actualización. Está comprobado en el código; no se ha visto
+>   pasar en el PC. Mientras se arregla, el PDF consolidado se manda al chat
+>   y se graba desde acá, que es como entraron los 22.
+> - **Los controles del juego dorado solo revisan los papeles guardados.**
+>   Revisan ese texto tal cual está, no cada escrito nuevo que sale del motor.
+> - **No se mide cuántos escritos se radican sin tocarlos.** El anexo de
+>   auditoría tiene ese indicador («Reproceso»), con línea base «No medido».
+> - **El volumen no cuadra con el plan.** Al 09-09, la base del motor tenía
+>   397 glosas en total. El costo de IA del anexo (§10.11) se calculó para
+>   600 a 1.000 objeciones al mes, así que 20.000 es de 20 a 33 veces más. Al
+>   único precio medido (US$0,058 por llamada), 20.000 glosas a una llamada
+>   cada una son unos US$1.160 al mes, sin contar reintentos ni el auditor
+>   forense.
+> - **Propuesta, pendiente de la decisión de Yesid:**
+>   1. Que lo grabado no se borre y se grabe solo.
+>   2. Medir con una muestra de 100 glosas de todas las causales, no con una
+>      factura.
+>   3. Un semáforo por escrito («listo», «revise», «no radicar») con los
+>      controles que ya existen, para revisar solo lo que no está en verde.
+>   4. Que lo que sale de datos (código, valor, fechas, documentos) lo escriba
+>      el motor, y la IA escriba solo el argumento.
+>   5. Una entrega por semana, comprobada contra los casos grabados, en vez
+>      de una corrida por cada arreglo.
+
+> **El volumen real, con los consolidados de mayo a septiembre (28-09).**
+> Yesid mandó los cinco Excel mensuales (`05_MAYO.xlsx` a `09_SEPTIEMBRE.xlsx`,
+> hojas INICIAL, RATIFICADA y DEVOLUCIONES). Su encargo, en sus palabras: su
+> función en Innovación y Desarrollo es que el motor sea 100 % fiable y que
+> todo se conteste ahí; hoy las glosas se contestan a mano porque el motor no
+> es viable. Se contó con un programa, renglón por renglón con número de
+> factura (hoja INICIAL, un renglón por factura):
+>
+> | Mes | Facturas con glosa inicial |
+> |---|---|
+> | Mayo | 3.567 |
+> | Junio | 1.162 |
+> | Julio | 4.915 |
+> | Agosto | 3.175 |
+> | Septiembre (al 28) | 2.038 |
+>
+> - Son **facturas, no objeciones**. Las 20.000 al mes que dice Yesid son
+>   objeciones: una factura trae muchas (el lote de COOSALUD de la guía traía
+>   69 facturas con 31.515 glosas). Estos archivos no traen ese detalle.
+> - **Por entidad, en los cinco meses (14.857 facturas):** COOSALUD 68,0 %,
+>   Dispensario 12,8 %, FAMISANAR 4,2 %, aseguradoras SOAT 4,1 %, Fiduprevisora
+>   3,9 %, ADRES 3,2 %, Policía 1,7 %; las demás, menos de 1,5 % cada una.
+> - **Por tipo:** administrativas 91,5 %, mixtas 6,4 %, médicas 2,1 %.
+> - **COOSALUD ya sale en masa sin la IA:** `tools/consolidar_coosalud.py` le
+>   pone a cada glosa el texto fijo del área según el tipo, y
+>   `tools/responder_glosas_coosalud.py` lo sube al portal. Sin COOSALUD
+>   quedan unas 1.000 facturas al mes (promedio de mayo a agosto).
+> - **Ratificadas:** la hoja RATIFICADA solo trae SOAT, Fiduprevisora, Policía
+>   y otras menores. De las facturas con glosa inicial de mayo a julio,
+>   volvió ratificado el 45 % en SOAT y cerca del 23 % en Fiduprevisora y en
+>   Policía.
+> - **La caché de la IA no sirve para repetir casos:** la tabla `ai_cache`
+>   guarda la respuesta de la IA, pero no lo que entró ni a qué glosa
+>   pertenece, y la borra a los 30 días (`app/models/db.py`, `AICacheRecord`).
+> - **Plan ajustado con estos datos.** Yesid decidió el 28-09 arrancar ya con
+>   el 1 y seguir con la muestra del Dispensario (ver la entrada de abajo,
+>   «Paso 1»):
+>   1. Grabar en el PC, por cada glosa, lo que recibió la IA y lo que
+>      contestó, para repetir cada arreglo contra todas las glosas reales sin
+>      pagar la IA. No se sube al repositorio, porque lleva datos clínicos.
+>   2. El semáforo en cada escrito: el motor nunca marca como listo lo que no
+>      comprobó.
+>   3. Entidad por entidad, según lo que hoy se contesta a mano: Dispensario;
+>      después SOAT, Fiduprevisora y Policía; después FAMISANAR y ADRES. En
+>      cada una, una muestra de 30 glosas reales.
+>   4. COOSALUD dentro del motor, con las mismas reglas del consolidador, para
+>      que todo se conteste en un solo sitio.
+
+### Paso 1: el motor graba cada glosa y las repite sin la IA (28-09)
+
+**Qué decidió Yesid:** «Sí, arranque ya», guardando en el PC también el texto
+clínico, sin subirlo a GitHub. Después sigue la muestra de 30 glosas reales
+del Dispensario.
+
+**Qué hace ahora el motor:**
+- Cada glosa que analiza queda guardada en `data\grabaciones_glosas.db`, un
+  archivo aparte de la base del motor. Se guarda:
+  - lo que recibió: los datos de la glosa, el texto de los soportes, los
+    contratos, los ejemplos, la tarifa y los PDF subidos;
+  - cada llamada a la IA, con su papel (la principal, el reintento o el
+    refinamiento), lo que se le mandó y lo que contestó;
+  - el escrito y lo demás que devolvió el análisis.
+- Una glosa con dos llamadas a la IA ocupa unos 72 KB comprimida. Se midió en
+  las pruebas con el CL0101 de la 538275, con los prompts de verdad (62.000 y
+  25.000 caracteres por llamada). Se borra solo lo de más de 120 días; si el
+  archivo pasa de 2 GB, se va lo más viejo primero.
+- No sale del PC, porque lleva datos clínicos: está en `.gitignore` y el
+  autodespliegue no lo toca. Queda fuera de los respaldos de la base: es
+  material de prueba, no información del hospital.
+- Si la grabación falla (disco lleno, archivo bloqueado), el escrito sale
+  igual. Una glosa cuyo análisis falla, por ejemplo con la IA caída, no se
+  graba: no dejó escrito.
+
+**La repetición sin la IA:** `tools\REPETIR_GLOSAS_GRABADAS.cmd` (doble clic,
+sesión normal) vuelve a pasar las glosas grabadas por el código de hoy. A cada
+llamada le devuelve lo que la IA contestó la primera vez, así que no gasta IA.
+De cada glosa dice una de cuatro cosas:
+- **IGUAL:** el escrito, sus avisos y sus decisiones salieron idénticos.
+- **CAMBIÓ:** algo cambió, sin bloqueos ni avisos nuevos. El detalle dice
+  qué: las frases, los avisos que se fueron, la acción o la plata que decidió.
+- **PEOR:** apareció un bloqueo para radicar, un hallazgo del verificador de
+  citas o un hallazgo grave de más.
+- **NO SE PUDO:** el código de hoy le pide a la IA algo que no quedó grabado.
+  Esa glosa hay que correrla de verdad.
+
+No hay «MEJOR». Que se vaya un bloqueo puede ser el arreglo o un control que
+se rompió y dejó de avisar; la repetición no los distingue, así que lo pone
+en el detalle y lo decide una persona.
+
+El resumen queda en `data\repeticiones\`. Se le quita el nombre del paciente
+que reconoció el motor y los números de documento; aun así, hay que leerlo
+antes de pegarlo en el chat.
+
+**Lo que no prueba:**
+- Qué contestaría la IA hoy. Si un arreglo cambia lo que se le pregunta, la
+  repetición usa la respuesta vieja y dice en cuántas pasó.
+- Los contratos, las tarifas y los soportes del share se leen como están hoy,
+  no como estaban el día de la grabación.
+- El «auditor pre-IA» (`MULTI_AGENT_HABILITADO`, apagado por defecto) llama a
+  la IA por su cuenta, así que en la repetición va apagado.
+
+**Cómo quedó hecho:** la grabadora envuelve la función del análisis y las tres
+que llaman a la IA, sin cambiar lo que hacen. Es un dato nuevo, no una red: no
+toca el texto del escrito. En las pruebas va apagada (`tests/conftest.py`).
+
+**La revisión independiente encontró nueve fallas, y se corrigieron todas:**
+- **La más grave:** el parche de los PDF (Anthropic, luego Gemini con el PDF,
+  luego Gemini con imágenes) quedaba por fuera de la grabadora. La glosa
+  grabada guardaba solo el fallo de Anthropic y no lo que escribió Gemini. Al
+  repetirla, se llamaba a Gemini de verdad, con los PDF del paciente. Ahora
+  la cadena entera cuenta como una sola llamada, y en la repetición Gemini
+  queda bloqueado. Hay una prueba que falla si se quita el arreglo.
+- **Varios códigos en una factura:** cada sección se pide con el papel de la
+  principal. La repetición podía darle a la principal la respuesta de otra
+  sección. Ahora manda la llamada con el mismo prompt.
+- **La comparación:**
+  - Bajar de dos hallazgos graves a uno salía como PEOR, y cambiar un aviso
+    por otro distinto salía como IGUAL.
+  - La plata y la acción que decide el motor no se comparaban.
+  - «MEJOR» podía esconder un control roto, y por eso se quitó.
+- **Datos del paciente:**
+  - El nombre escrito en otro orden o con tildes se colaba en el informe, y
+    también las cédulas.
+  - Ahora se quita palabra por palabra, y todo número de 6 cifras o más,
+    menos la plata y las fechas.
+- **El nombre de los PDF:** un PDF que llegó con dos glosas y dos nombres
+  devolvía el nombre de la primera.
+- **La configuración:** la repetición no leía el `.env` del motor y guardaba
+  solo tres interruptores. Ahora el bot lo carga igual que el servidor, y se
+  guardan los nueve interruptores que cambian el camino.
+- **El corte de tiempo:** la grabación se escribía dentro del análisis, y un
+  corte de tiempo en ese momento se llevaba un escrito ya terminado. Ahora se
+  escribe en un hilo aparte.
+- **La factura:** buscar la 538275 traía también la 1538275.
+- **El bot de doble clic:**
+  - Una grabación dañada tumbaba toda la corrida; ahora sale como NO SE PUDO y
+    las demás siguen.
+  - El bot no devolvía el código de salida; ahora sí.
+
 ### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
 
 **Lo que confirmó la corrida** (registro del PC, `data\servidor.log`):
@@ -82,7 +273,7 @@
     de la inspección TLS.
 
 **Decidido por Yesid (28-09) y hecho el mismo día (commit b7547b8e; todo va
-en el PR #826, en borrador):**
+en el PR #826, que Yesid fusionó a las 13:06):**
 - **En CL, la plantilla y además la razón clínica.** El cuerpo legal de la
   plantilla se queda palabra por palabra. Antes del cierre, la IA agrega un
   párrafo con la razón clínica sacada de los soportes: documento, página y
@@ -20365,6 +20556,23 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ## 3) PENDIENTE
 
+### La grabadora de glosas (28-09 — ver «Paso 1» arriba)
+
+- **La repetición corre solo en el PC**, porque las glosas grabadas llevan
+  datos clínicos y no salen de ahí. Desde el chat no se puede correr: hoy
+  alguien tiene que dar doble clic y pegar el resumen. El arreglo es que el
+  autodespliegue la corra solo después de cada actualización y que el resumen
+  salga en Diagnóstico (ver LO QUE SIGUE, punto 7).
+- **El prompt del sistema** (unos 62.000 caracteres) se guarda con cada
+  llamada. Guardarlo una sola vez por versión bajaría mucho el peso. Con el
+  tope de 2 GB no urge.
+- **Las glosas analizadas antes del 28-09 no están grabadas.** La repetición
+  sirve desde que el PC se actualice y se analicen glosas nuevas.
+- **De paso, visto el 28-09:** un comentario de
+  `tools/servidor_motor_local.cmd` trae los primeros caracteres de una clave
+  vieja de Groq. Conviene quitarlo, con cuidado: ese bot corre sin parar como
+  vigilante y le aplica la regla del byte (ver arriba). No se tocó en este
+  cambio.
 ### Cartera — 09_SEPTIEMBRE, GI-33-5531-2026 y GI-33-5532-2026 (28-09)
 
 - **Correr el bot en el PC**, con la sesión normal, sin administrador, y
@@ -22217,17 +22425,23 @@ vez que se vuelvan a analizar. Falta:
    ~~Actualizar el PC y volver a correr el lote~~: **hecho el 28-09 a las
    10:53** (sexta corrida; ver la entrada de arriba). El CL0101 siguió sin la
    razón clínica: la causa era la plantilla del banco HUS, no los documentos.
-4. **Sexta corrida, lo que sigue:** fusionar el **PR #826** (en borrador: la
-   razón clínica en CL, el aviso de documentos no recibidos, la cita del
-   art. 56, el auditor forense sin Anthropic ni Gemini y los arreglos de las
-   dos revisiones), actualizar el PC y volver a correr el lote de la 538275,
-   para ver:
+4. **Sexta corrida, lo que sigue:** el **PR #826** (la razón clínica en CL,
+   el aviso de documentos no recibidos, la cita del art. 56, el auditor
+   forense sin Anthropic ni Gemini y los arreglos de las dos revisiones)
+   quedó fusionado a las 13:06. En GitHub, el CI no corrió por falta de
+   minutos; la verificación local dio VERDE. Falta actualizar el PC y volver
+   a correr el lote de la 538275, para ver:
    - si el CL0101 trae el párrafo de la razón clínica, con documento, página
      y fecha;
    - si el AU0601 muestra el aviso de la autorización;
    - si el AU0602 marca las tres citas inventadas, no dos.
 5. Grabar los papeles de la sexta corrida (GL-4651 a GL-4653) en el juego
    dorado, en el PC y con la sesión normal.
+   **Ojo con los puntos 2 y 5 (visto el 28-09):** lo que se grabe en el PC se
+   pierde en la siguiente actualización, porque el autodespliegue devuelve
+   el juego dorado a lo del repositorio (ver la nota de arriba, «¿Cómo se
+   llega a 20.000 glosas al mes?»). Mientras se arregla, el PDF consolidado
+   se manda al chat y se graba desde acá.
 6. **Gemini sin saldo y Anthropic bloqueado por la red del hospital**
    (28-09). Sin ellos no corren el OCR de los escaneados ni el auditor
    forense con los PDF. Mientras tanto, el mapa lo arma Groq con el texto.
@@ -22240,6 +22454,18 @@ vez que se vuelvan a analizar. Falta:
      decide. No se recomienda una clave gratuita: en ese nivel Google puede
      usar lo que se le envía, y aquí van historias clínicas (Ley 1581 de
      2012).
+7. **Paso 1, la grabadora (28-09):**
+   - **En el PC:** actualizar con la sesión normal
+     (`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`). Desde ahí
+     cada glosa que se analice queda grabada.
+   - **Para comprobarlo:** después de analizar alguna glosa, doble clic en
+     `tools\REPETIR_GLOSAS_GRABADAS.cmd` (sesión normal). Debe decir cuántas
+     repitió y cómo salieron.
+   - **Lo siguiente:** que el autodespliegue corra la repetición solo, después
+     de cada actualización, y que el resumen salga en Diagnóstico. Así nadie
+     tiene que correr nada.
+   - **Después:** la muestra de 30 glosas reales del Dispensario (decisión de
+     Yesid del 28-09).
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de

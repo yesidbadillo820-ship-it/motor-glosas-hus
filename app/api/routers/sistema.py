@@ -891,30 +891,10 @@ def ia_presence_publica():
 
 
 def _commit_del_repo() -> str:
-    """El commit que hay en disco, leído del `.git` del repositorio.
+    """El commit que hay en disco (ver `app/core/version.py`). Nunca revienta."""
+    from app.core.version import commit_del_repo
 
-    Se leen los archivos directamente en vez de llamar a `git`: no depende de
-    que git esté en el PATH del servicio y no lanza un proceso por consulta.
-    Devuelve "" si no se puede determinar — nunca revienta.
-    """
-    from pathlib import Path as _Path
-
-    try:
-        raiz = _Path(__file__).resolve().parents[3] / ".git"
-        cabeza = (raiz / "HEAD").read_text(encoding="utf-8").strip()
-        if cabeza.startswith("ref:"):
-            ref = cabeza.split(" ", 1)[1].strip()
-            destino = raiz / ref
-            if destino.exists():
-                return destino.read_text(encoding="utf-8").strip()
-            # Referencia empaquetada (packed-refs)
-            for linea in (raiz / "packed-refs").read_text(encoding="utf-8").splitlines():
-                if linea.endswith(" " + ref):
-                    return linea.split(" ", 1)[0].strip()
-            return ""
-        return cabeza  # HEAD suelto (detached)
-    except OSError:
-        return ""
+    return commit_del_repo()
 
 
 # Cuándo arrancó este proceso. Se sella al importar el módulo, que es lo más
