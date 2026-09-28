@@ -72,6 +72,14 @@
     - Gemini con imágenes: 402, sin saldo.
   - Ninguna glosa recibió el mapa de folios. En la quinta corrida (8:22)
     pasó lo mismo.
+  - **Anthropic: comprobado que es la red del hospital** (pruebas de Yesid en
+    el PC, 28-09). `Test-NetConnection api.anthropic.com -Port 443` abre el
+    puerto (TcpTestSucceeded True), pero `curl.exe
+    https://api.anthropic.com/v1/messages` se corta en el saludo cifrado:
+    «curl: (35) Recv failure: Connection was reset». Groq sí responde desde
+    el mismo PC. Es un bloqueo del firewall por nombre de dominio. Hay que
+    pedirle a Sistemas que permita `api.anthropic.com` por el 443 y lo excluya
+    de la inspección TLS.
 
 **Decidido por Yesid (28-09) y hecho el mismo día (commit b7547b8e):**
 - **En CL, la plantilla y además la razón clínica.** El cuerpo legal de la
@@ -89,6 +97,21 @@
   PENDIENTE.
 - **El registro del auditor forense ya dice qué error dio Anthropic.** Antes
   quedaba «Error red Anthropic: », sin nada más.
+- **El auditor forense sin Anthropic ni Gemini** (decisiones de Yesid, commit
+  1ba28c4b):
+  - **Se dice en «Revisado»:** «El auditor forense no pudo leer los folios de
+    los soportes (Anthropic: sin conexión; Gemini: sin saldo). Este escrito
+    salió sin el mapa de folios…». Antes fallaba en silencio.
+  - **No se insiste:**
+    - si Gemini dice «sin saldo» con el PDF, no se prueba con imágenes,
+      porque es la misma cuenta;
+    - durante 10 minutos, el pre-pass no vuelve a probar el proveedor que
+      falló por red, saldo o clave. Un tiempo de espera agotado no cuenta;
+    - el panel de preguntas del auditor siempre intenta.
+  - **El mapa lo arma Groq** con el texto ya extraído de los PDF, el mismo
+    que Groq recibe para el dictamen. No lee escaneados, y la pantalla lo
+    dice. Se recorta a 3.000 caracteres, porque va antes de los soportes y en
+    una glosa simple les quitaría espacio.
 - **Aviso nuevo: «el escrito afirma lo que dice un documento que la IA no
   recibió».**
   - Solo avisa: severidad MEDIA, que no bloquea ni borra.
@@ -22008,10 +22031,18 @@ vez que se vuelvan a analizar. Falta:
    - si el AU0602 marca las tres citas inventadas, no dos.
 5. Grabar los papeles de la sexta corrida (GL-4651 a GL-4653) en el juego
    dorado, en el PC y con la sesión normal.
-6. **Gemini sin saldo y Anthropic sin conexión** (Diagnóstico, 28-09): sin
-   ellos no corren el OCR de los escaneados ni el auditor forense. Recargar
-   Gemini es decisión de Yesid. Para ver si es la red del hospital, en el PC
-   y con la sesión normal: `Test-NetConnection api.anthropic.com -Port 443`.
+6. **Gemini sin saldo y Anthropic bloqueado por la red del hospital**
+   (28-09). Sin ellos no corren el OCR de los escaneados ni el auditor
+   forense con los PDF. Mientras tanto, el mapa lo arma Groq con el texto.
+   - **Anthropic:** pedirle a Sistemas que permita `api.anthropic.com` por
+     el 443 y lo excluya de la inspección TLS. El texto para Sistemas está en
+     el chat del 28-09. Para comprobar después:
+     `curl.exe -sS https://api.anthropic.com/v1/messages` debe responder un
+     error en JSON, no «Connection was reset».
+   - **Gemini:** recargar el saldo prepagado en AI Studio, si Yesid lo
+     decide. No se recomienda una clave gratuita: en ese nivel Google puede
+     usar lo que se le envía, y aquí van historias clínicas (Ley 1581 de
+     2012).
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
