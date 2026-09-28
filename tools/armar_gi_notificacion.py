@@ -217,7 +217,8 @@ def buscar_excel() -> list[Path]:
     hallados: dict[Path, Path] = {}
     for s in sitios_excel():
         if s.is_dir():
-            for p in s.glob("09_SEPTIEMBRE*.xlsx"):
+            # Con espacio o con guion bajo: el del 28-09 era «09 SEPTIEMBRE.xlsx».
+            for p in s.glob("09*SEPTIEMBRE*.xlsx"):
                 if not p.stem.upper().endswith(("_GI", "_CONTROL")):
                     hallados.setdefault(p.resolve(), p)
     return sorted(hallados.values(), key=lambda p: p.stat().st_mtime, reverse=True)

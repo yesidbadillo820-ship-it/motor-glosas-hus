@@ -340,3 +340,14 @@ class TestQueExcelToma:
         assert excel.with_name("09_SEPTIEMBRE_GI.xlsx").exists()
         # Segunda corrida: _GI y _GI_CONTROL no cuentan como candidatos.
         assert bot.main(args) == 0
+
+    def test_reconoce_el_nombre_con_espacio(self, caso, monkeypatch, capsys):
+        """El archivo real se llamaba «09 SEPTIEMBRE.xlsx», con espacio: el bot
+        solo buscaba «09_SEPTIEMBRE» y ni lo veia."""
+        excel, docs, args = self._sin_excel(caso)
+        real = excel.rename(excel.with_name("09 SEPTIEMBRE.xlsx"))
+        real.with_name("09_SEPTIEMBRE_COMPLETO.xlsx").write_bytes(real.read_bytes())
+        monkeypatch.setattr(bot, "sitios_excel", lambda: [real.parent])
+        assert bot.main(args) == 2
+        salida = capsys.readouterr().out
+        assert "09 SEPTIEMBRE.xlsx" in salida and "09_SEPTIEMBRE_COMPLETO.xlsx" in salida
