@@ -110,6 +110,116 @@
 >   4. COOSALUD dentro del motor, con las mismas reglas del consolidador, para
 >      que todo se conteste en un solo sitio.
 
+### Dos lotes del Dispensario de la tarde: el motor dejaba en verde lo que no contestaba (28-09, tarde)
+
+**Lo que llegó:** dos pantallazos de Yesid, los dos del Dispensario y escritos
+por Groq (Anthropic sigue bloqueado por la red del hospital y Gemini sin
+saldo):
+- la **HUS0000538275** otra vez (GL-4660 a GL-4662). Entre la GL-4653 y la
+  GL-4660 hay seis consecutivos que no se sabe de qué son, así que no se
+  numera la corrida;
+- la **HUS0000541440** (GL-4667 a GL-4674): 8 conceptos, $55.985.100.
+
+**Veredicto, escrito por escrito: ninguno de los 11 se radica así.** El motor
+marcó 5 con «✓ VALIDADO» y «ENVIAR», y los 5 tienen defectos que la entidad
+usa para ratificar:
+
+| Glosa | Qué objetó la entidad | Qué contestó el escrito | Sello del motor |
+|---|---|---|---|
+| AU0602 (GL-4661) | la sutura está incluida en los materiales del procedimiento | que la autorización es un trámite; y le pone a la mamoplastia el código de la sutura | ✓ 85 % ENVIAR |
+| CL0101 (GL-4662) | la internación no era pertinente: procedimiento ambulatorio | que la cirugía fue pertinente; nada de la estancia | ✓ 77 % ENVIAR |
+| FA0701 (GL-4667) | 40 cc de contraste usados, 4 frascos cobrados | los requisitos formales de la factura electrónica | ✓ 77 % ENVIAR |
+| SO4201 (GL-4668) | no se evidencia factura de compra ni cotización avalada | que no son exigibles, con el art. 5 de la Res. 2284/2023, que el verificador marcó falso en los otros escritos | ✓ 81 % ENVIAR |
+| SO4201 (GL-4669) | lo mismo | que el catálogo de precios está en el soporte de procedimientos y que la cotización «se remite». El motor no los tiene, y el 14-09 esos documentos seguían sin conseguirse | ✓ 81 % ENVIAR |
+
+Los otros seis salieron «NO LISTO», con razón: un folio inventado (AU0601 y
+SO4201 de $13.797.400) y atribuciones falsas al art. 5 de la Res. 2284/2023 y
+al art. 22 del Decreto 4747/2007 (los cuatro coils de $6.898.700). Ahí el
+verificador acertó.
+
+**Las causas, comprobadas en el código:**
+1. **El freno del 15-09 («EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ»)
+   solo reconocía reclamos por un documento que falta** («sin soporte de…»,
+   «no se evidencia…»). El Dispensario escribe afirmaciones («incluida
+   dentro de los materiales», «procedimiento ambulatorio», «no se reconoce
+   cobro de 4 unidades»). Con esas el motor no le decía a la IA qué contestar
+   y tampoco comprobaba que lo contestara.
+2. **Los controles del escrito leían el documento entero.** La función
+   `_solo_texto_argumento` solo quitaba las etiquetas: nueve controles leían
+   también la tabla de cabecera, el renglón del servicio, el contrato, la
+   tarifa, las normas y la relación de soportes, y ahí encontraban la palabra,
+   la cifra o la fecha que buscaban. Por eso:
+   - el aviso de la **razón clínica** del CL0101 no salió: la relación de
+     soportes dice «Historia clínica … 14-05-2026». Se reprodujo con el
+     documento real y los 13 soportes;
+   - el arreglo del 01-09 («se pregunta solo por el argumento», en las
+     objeciones sin contestar) **nunca funcionó**: pasaba por esta misma
+     función.
+3. **Los indicadores no sabían del bloqueo.** El letrero «🟢 Confianza alta»
+   salió en los 11, también en los «NO LISTO». Sale verde casi siempre,
+   porque el renglón de la tarifa y la relación de soportes los pone el motor
+   en todo dictamen con contrato y expediente. La confianza «ENVIAR» y el
+   auto-pilot se calculaban antes de saber del bloqueo.
+
+**Lo que se cambió (PR de esta tarde):**
+- **La observación de la entidad es la pregunta.** Cuando el texto viene de
+  la caja de conceptos, la frase del final («⚠» en la caja) se usa tal cual:
+  - le llega a la IA como «LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO —
+    CONTESTÁ ESTO». Con plantilla del banco va en el párrafo de la razón
+    clínica (CL) o en un párrafo corto antes del cierre (las demás);
+  - el freno exige que el argumento nombre al menos la mitad de las palabras
+    propias de la observación (con tres basta), sin contar las de la causal
+    ni las del servicio. Se compara palabra por palabra: «INTERNA» ya no
+    cuenta como «INTERNACIÓN».
+  - Si la observación trae una de las fórmulas de antes, manda la fórmula.
+- **Los controles leen solo la argumentación.** `_solo_texto_argumento`
+  aísla el bloque «ARGUMENTACIÓN JURÍDICA» (y en las glosas de varios códigos,
+  el de cada sección). Arregla los nueve controles a la vez, entre ellos el
+  de la razón clínica y el del 01-09.
+- **Con un bloqueo, ningún indicador dice listo:** la confianza no pasa de
+  REVISAR (69 %), el auto-pilot pide intervenir, el porcentaje de éxito baja
+  con ella y el letrero dice «Confianza baja: el motor marcó este escrito NO
+  LISTO». Es lo mismo que el 09-09 se hizo con el riesgo.
+- El aviso del freno ya dice «antes de radicar», así que sale en la caja
+  «Revise» y no en «Revisado» («no hace falta que haga nada»).
+
+**Con los textos reales:** de los 5 verdes, **3 quedan «NO LISTO»** con el
+motivo a la vista: el AU0602 («faltan INCLUIDA, DENTRO, SUTURA»), el CL0101
+(«falta AMBULATORIO», y además el aviso de la razón clínica) y el FA0701
+(nombra 0 de 12 palabras de la objeción). Las respuestas buenas que ya había
+en las pruebas pasan, entre ellas el párrafo real que se radicó del contraste.
+
+**Lo que este cambio NO arregla (ver PENDIENTE):**
+- **Los dos SO4201 en verde (GL-4668 y GL-4669).** Contestan la objeción con
+  sus palabras, así que el freno no los toca. El problema es el argumento: el
+  17-09 se decidió que la factura de compra no es soporte exigible (numeral
+  2.8 del Anexo Técnico 1 de la Res. 1885/2024 y art. 21 del Decreto
+  4747/2007), y la IA cita otros artículos o afirma que los documentos están
+  sin que el motor los tenga.
+  Además el panel de soportes del motor dice lo contrario: «búsquelos y
+  anéxelos». Es decisión de Yesid.
+- Atribuciones a normas que el verificador no reconoce por la forma de la
+  frase: «(RESOLUCIÓN 2284 DE 2023, ARTÍCULO 5) LIMITA…», «…CONFIRMA QUE…».
+  La misma atribución sí la marcó en los coils.
+- Un nombre de soporte inventado («EPICRISIS_900006037_HUS538275.PDF»; el
+  real es EPI_…), la Ley 1438 art. 56 descrita como «plazos de respuesta» (eso
+  es el art. 57) y «NO EXISTE IMPERIO DE INPERTINENCIA».
+- **Que la IA conteste bien no lo prueba este cambio:** con la observación en
+  el prompt debería contestar mejor, pero eso solo lo dice una corrida real.
+  Se mide en la muestra de 30 glosas del Dispensario, no volviendo a correr
+  estos lotes.
+
+**Pruebas:**
+- 38 nuevas en `tests/test_services/test_la_observacion_de_la_entidad.py`, con
+  los textos de la entidad y de los escritos de esta tarde, sin datos del
+  paciente. Pasan por el documento con sus 13 soportes y por el motor
+  completo.
+- El CL0101 real pasado por el motor completo: con el código de antes no
+  salían ni el aviso de la razón clínica ni el freno; con el nuevo salen los
+  dos.
+- Verificación local (`bash scripts/verificar.sh`): **VERDE**, 14.864 pruebas
+  pasan y 36 se saltan.
+
 ### Paso 1: el motor graba cada glosa y las repite sin la IA (28-09)
 
 **Qué decidió Yesid:** «Sí, arranque ya», guardando en el PC también el texto
@@ -20589,6 +20699,46 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ## 3) PENDIENTE
 
+### El semáforo del escrito (28-09, tarde — ver «Dos lotes del Dispensario de la tarde» arriba)
+
+- **SO4201 del Dispensario («no se evidencia factura de compra y cotización
+  avalada por Sanidad Militar») — DECISIÓN DE YESID.** En la HUS0000541440 son
+  siete renglones y $55.882.100. Hoy el motor se contradice:
+  - la decisión del área del 17-09 es que la factura de compra **no es
+    soporte exigible**: no está en el numeral 2.8 del Anexo Técnico 1 de la
+    Res. 1885/2024, y el art. 21 del Decreto 4747/2007 prohíbe pedir soportes
+    adicionales. El texto del art. 21 ya está cargado en el motor;
+  - el panel «Los soportes de esta glosa» dice «búsquelos y anéxelos antes de
+    radicar… ningún argumento jurídico los reemplaza»;
+  - la IA no escribe ninguna de las dos: cita el art. 22 (el verificador lo
+    marca), el art. 5 de la Res. 2284/2023 o la Res. 1995/1999, o afirma que
+    los documentos están sin que el motor los tenga (GL-4669, que salió en
+    verde).
+  Si Yesid confirma lo del 17-09, el paso es que ese párrafo lo escriba el
+  motor tal cual, como los textos fijos de COOSALUD, y que el panel diga lo
+  mismo.
+- **Hasta que eso se decida, dos SO4201 pueden salir en verde** con un
+  argumento que no sirve (GL-4668 y GL-4669). El freno nuevo no los toca
+  porque sí nombran lo que la entidad pidió.
+- **El sello tiene dos estados** («VALIDADO» o «NO LISTO»). Falta el del
+  medio, «Revise»: lo que el motor no pudo comprobar, como un documento que
+  no puede ver, no es «validado». Es el paso 2 del plan del 28-09.
+- **El verificador de citas no reconoce todas las formas de atribuir algo a
+  una norma.** En los coils marcó «EN VIRTUD DE LA RESOLUCIÓN 2284/2023,
+  ARTÍCULO 5, SE ESTABLECE QUE…», pero no «EL MANUAL ÚNICO DE GLOSAS
+  (RESOLUCIÓN 2284 DE 2023, ARTÍCULO 5) LIMITA…» (GL-4668) ni «LA RESOLUCIÓN
+  2284/2023, ARTÍCULO 5, CONFIRMA QUE…» (GL-4669). Tampoco la Ley 1438 art. 56
+  descrita como «plazos de respuesta y conciliación» (eso es el art. 57).
+- **Nombres de soportes inventados:** el AU0601 (GL-4660) cita
+  «EPICRISIS_900006037_HUS538275.PDF»; el archivo real es EPI_…. Se puede
+  comprobar contra el inventario del expediente, que el motor ya tiene.
+- **El código de un renglón atribuido a otro servicio:** el AU0602 dice
+  «MAMOPLASTIA…, CÓDIGO FMQ0429» (FMQ0429 es la sutura). Se vio desde la
+  séptima corrida. El arreglo de fondo es el paso 4 del plan: los datos (código,
+  valor, servicio) los escribe el motor.
+- **Frases dañadas de la IA:** «NO EXISTE IMPERIO DE INPERTINENCIA» (CL0101,
+  GL-4662). No hay control que las vea.
+
 ### La grabadora de glosas (28-09 — ver «Paso 1» arriba)
 
 - **La repetición corre solo en el PC**, porque las glosas grabadas llevan
@@ -22518,6 +22668,23 @@ vez que se vuelvan a analizar. Falta:
      tiene que correr nada.
    - **Después:** la muestra de 30 glosas reales del Dispensario (decisión de
      Yesid del 28-09).
+8. **El semáforo, primer tramo (28-09, tarde):** el PR de esta tarde (la
+   observación de la entidad como la pregunta, los controles que leen solo
+   el argumento y los indicadores que no dicen «listo» con un bloqueo).
+   Falta:
+   - **Que Yesid lo fusione.** El PC se actualiza solo en 5 minutos.
+   - **Comprobarlo sin la IA:** doble clic en
+     `tools\REPETIR_GLOSAS_GRABADAS.cmd` (sesión normal). Si el PC ya tenía
+     la grabadora cuando se corrieron la 538275 y la 541440 de la tarde, el
+     AU0601, el AU0602, el CL0101 y el FA0701 deben salir **PEOR**, que aquí
+     quiere decir que el motor ahora los bloquea. Si dice «No hay glosas
+     grabadas», no hay que volver a correr nada: las siguientes glosas reales
+     quedan grabadas y sirven igual.
+   - **La decisión de las SO4201** (ver PENDIENTE, «El semáforo del
+     escrito»).
+   - **La muestra de 30 glosas del Dispensario** dice si la IA contesta mejor
+     con la observación en el prompt. No se vuelven a correr estos lotes para
+     eso.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
