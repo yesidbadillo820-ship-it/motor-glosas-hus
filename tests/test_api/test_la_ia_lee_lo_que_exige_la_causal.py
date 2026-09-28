@@ -23,10 +23,21 @@ Lo que ajustó la revisión del 28-09:
 
 En una glosa «simple» el prompt corta los soportes a 12.000 caracteres, así
 que a la IA le caben dos: la historia y la epicrisis.
+
+Lo que ajustó la revisión de la descripción quirúrgica y el XML (28-09):
+- del XML se lee uno solo, y solo si es de esta factura;
+- una factura escaneada que el OCR no pudo leer no cuenta como leída;
+- el resumen del XML dice de qué factura es, pone el total primero y avisa
+  cuántos renglones no cupieron;
+- la historia clínica paga OCR solo si la causal no pide nada, como antes;
+- la factura en XML (FEV_…xml) se lee como el XML de la DIAN, no como el PDF.
 """
 
 from __future__ import annotations
 
+import html
+import io
+import re
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -201,8 +212,8 @@ class TestLoQueRecibeLaIA:
     async def test_en_una_glosa_simple_la_epicrisis_llega_al_prompt(self, expediente_en_el_share):
         """Lo que de verdad lee la IA: el prompt corta los soportes a 12.000
         caracteres en una glosa «simple» (GLOSA_SOPORTES_MAX_CHARS_SIMPLE). Le
-        caben la historia y la epicrisis; la hoja de medicamentos y la
-        descripción quirúrgica quedan por fuera."""
+        caben la historia y la epicrisis, la descripción quirúrgica entra a
+        medias, y la factura y la hoja de medicamentos quedan por fuera."""
         from app.api.routers.analizar import _extraer_soportes_del_servidor
         from app.services.glosa_ia_prompts import build_user_prompt
 
@@ -280,35 +291,78 @@ class TestLoQueRecibeLaIA:
 
 
 # Una factura electrónica como la envía la DIAN: el documento adjunto con la
-# firma digital adelante y la factura embebida en un CDATA. Sintética.
-XML_FACTURA = (
-    """<?xml version="1.0" encoding="utf-8"?>
+# firma digital adelante, el número de la factura (ParentDocumentID) y la
+# factura embebida en un CDATA. Sintética.
+RENGLONES_538275 = (
+    ("FMQ943", "DRENAJE DE SILICONA X 19 FR SIN CONECTOR", "2", "804000.00"),
+    ("FMQ0429", "POLICLIOXANONA 3.0 CON AGUJA CURVA CORTANTE", "1", "85000.00"),
+)
+
+
+def _renglones_xml(renglones) -> str:
+    return "".join(
+        f"""
+  <cac:InvoiceLine>
+    <cbc:InvoicedQuantity unitCode="94">{cantidad}</cbc:InvoicedQuantity>
+    <cbc:LineExtensionAmount currencyID="COP">{valor}</cbc:LineExtensionAmount>
+    <cac:Item>
+      <cbc:Description>{descripcion}</cbc:Description>
+      <cac:StandardItemIdentification><cbc:ID schemeID="999">{codigo}</cbc:ID></cac:StandardItemIdentification>
+    </cac:Item>
+  </cac:InvoiceLine>"""
+        for codigo, descripcion, cantidad, valor in renglones
+    )
+
+
+def _factura_embebida(numero: str, renglones, total: str) -> str:
+    return (
+        f"<Invoice>\n  <cbc:ID>{numero}</cbc:ID>{_renglones_xml(renglones)}\n"
+        "  <cac:LegalMonetaryTotal>"
+        f'<cbc:PayableAmount currencyID="COP">{total}</cbc:PayableAmount>'
+        "</cac:LegalMonetaryTotal>\n</Invoice>"
+    )
+
+
+def _xml_factura(
+    numero: str = "HUS538275", renglones=RENGLONES_538275, total: str = "1327400.00"
+) -> str:
+    return (
+        """<?xml version="1.0" encoding="utf-8"?>
 <AttachedDocument xmlns:cac="urn:cac" xmlns:cbc="urn:cbc">
   <ext:UBLExtensions><ds:Signature>"""
-    + ("MIIF" * 1500)
-    + """</ds:Signature></ext:UBLExtensions>
+        + ("MIIF" * 1500)
+        + f"""</ds:Signature></ext:UBLExtensions>
+  <cbc:ParentDocumentID>{numero}</cbc:ParentDocumentID>
   <cac:Attachment><cac:ExternalReference><cbc:Description><![CDATA[<?xml version="1.0"?>
-<Invoice>
-  <cac:InvoiceLine>
-    <cbc:InvoicedQuantity unitCode="94">2</cbc:InvoicedQuantity>
-    <cbc:LineExtensionAmount currencyID="COP">804000.00</cbc:LineExtensionAmount>
-    <cac:Item>
-      <cbc:Description>DRENAJE DE SILICONA X 19 FR SIN CONECTOR</cbc:Description>
-      <cac:StandardItemIdentification><cbc:ID schemeID="999">FMQ943</cbc:ID></cac:StandardItemIdentification>
-    </cac:Item>
-  </cac:InvoiceLine>
-  <cac:InvoiceLine>
-    <cbc:InvoicedQuantity unitCode="94">1</cbc:InvoicedQuantity>
-    <cbc:LineExtensionAmount currencyID="COP">85000.00</cbc:LineExtensionAmount>
-    <cac:Item>
-      <cbc:Description>POLICLIOXANONA 3.0 CON AGUJA CURVA CORTANTE</cbc:Description>
-      <cac:StandardItemIdentification><cbc:ID schemeID="999">FMQ0429</cbc:ID></cac:StandardItemIdentification>
-    </cac:Item>
-  </cac:InvoiceLine>
-  <cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="COP">1327400.00</cbc:PayableAmount></cac:LegalMonetaryTotal>
-</Invoice>]]></cbc:Description></cac:ExternalReference></cac:Attachment>
+{_factura_embebida(numero, renglones, total)}]]></cbc:Description></cac:ExternalReference></cac:Attachment>
 </AttachedDocument>"""
-)
+    )
+
+
+XML_FACTURA = _xml_factura()
+
+
+def _pdf(paginas: int = 1, texto: str = "") -> bytes:
+    """Un PDF de verdad. Sin texto es como un escaneado: no trae letras que
+    leer, solo la imagen."""
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    hoja = canvas.Canvas(buf)
+    for _ in range(paginas):
+        for i in range(0, len(texto), 90):
+            hoja.drawString(40, 800 - (i // 90) * 14, texto[i : i + 90])
+        hoja.showPage()
+    hoja.save()
+    return buf.getvalue()
+
+
+def _sin_claves_de_ocr(monkeypatch):
+    """El OCR no puede correr: sin clave de Anthropic ni de Gemini (o sin saldo)."""
+    from app.api.routers import analizar as ruta
+
+    monkeypatch.setattr(ruta.cfg, "anthropic_api_key", "", raising=False)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
 
 
 class TestElXmlDeRespaldo:
@@ -328,6 +382,82 @@ class TestElXmlDeRespaldo:
         assert "Total a pagar: 1327400.00" in resumen
         assert "MIIF" not in resumen  # nada de la firma
 
+    def test_dice_de_que_factura_es_y_el_total_va_primero(self, tmp_path):
+        from app.services.factura_xml import resumen_de_la_factura_xml
+
+        ruta = tmp_path / "ad09000060370002600000002.xml"
+        ruta.write_text(XML_FACTURA, encoding="utf-8")
+        primera, segunda = resumen_de_la_factura_xml(ruta, factura=FACTURA).split("\n")[:2]
+        assert primera == "Factura electrónica HUS538275, leída de su XML."
+        assert segunda == "Total a pagar: 1327400.00"
+
+    def test_el_xml_de_otra_factura_no_se_usa(self, tmp_path):
+        """El índice le pega a una factura los XML sueltos de su carpeta, que
+        pueden ser de otra (revisión del 28-09)."""
+        from app.services.factura_xml import resumen_de_la_factura_xml
+
+        ruta = tmp_path / "ad09000060370002600000001.xml"
+        ruta.write_text(_xml_factura("HUS538999"), encoding="utf-8")
+        assert resumen_de_la_factura_xml(ruta, factura=FACTURA) == ""
+        assert resumen_de_la_factura_xml(ruta, factura="HUS0000538999")
+
+    def test_sin_numero_no_se_puede_comprobar_que_sea_de_esta_factura(self, tmp_path):
+        from app.services.factura_xml import resumen_de_la_factura_xml
+
+        ruta = tmp_path / "sin_numero.xml"
+        ruta.write_text(f"<Invoice>{_renglones_xml(RENGLONES_538275)}</Invoice>", encoding="utf-8")
+        assert resumen_de_la_factura_xml(ruta, factura=FACTURA) == ""
+        assert "FMQ943" in resumen_de_la_factura_xml(ruta)
+
+    def test_una_factura_larga_se_corta_por_renglones_y_lo_dice(self, tmp_path):
+        """120 renglones, el glosado en el puesto 100. Antes el corte a 5.000
+        caracteres se llevaba el total y podía partir un valor, sin avisar."""
+        from app.services.factura_xml import resumen_de_la_factura_xml
+
+        renglones = [
+            (
+                f"INS{i:03d}",
+                f"INSUMO NUMERO {i} DE LA CIRUGIA DE LA PACIENTE",
+                "1",
+                f"{1000 + i}.00",
+            )
+            for i in range(1, 121)
+        ]
+        renglones[99] = ("FMQ943", "DRENAJE DE SILICONA X 19 FR SIN CONECTOR", "2", "804000.00")
+        ruta = tmp_path / "larga.xml"
+        ruta.write_text(_xml_factura(renglones=renglones), encoding="utf-8")
+        resumen = resumen_de_la_factura_xml(ruta, 5000, factura=FACTURA)
+        assert len(resumen) <= 5000
+        assert resumen.split("\n")[1] == "Total a pagar: 1327400.00"
+        leidos = [r for r in resumen.split("\n") if r.startswith("- ")]
+        assert 0 < len(leidos) < 120
+        assert all(re.search(r"· valor \d+\.\d{2}$", r) for r in leidos)  # ninguno partido
+        assert f"(Faltan {120 - len(leidos)} de los 120 renglones: no cupieron." in resumen
+        assert "no quiere decir que no esté facturado" in resumen
+
+    @pytest.mark.parametrize("forma", ["escapada", "sin prefijo", "con otro prefijo"])
+    def test_la_factura_escapada_o_con_otros_prefijos(self, tmp_path, forma):
+        """Como las lee tools/adres/factura_lectura.py (revisión del 28-09)."""
+        from app.services.factura_xml import resumen_de_la_factura_xml
+
+        embebida = _factura_embebida("HUS538275", RENGLONES_538275, "1327400.00")
+        if forma == "escapada":
+            texto = (
+                "<AttachedDocument><cbc:ParentDocumentID>HUS538275</cbc:ParentDocumentID>"
+                "<cac:Attachment><cac:ExternalReference><cbc:Description>"
+                + html.escape(embebida)
+                + "</cbc:Description></cac:ExternalReference></cac:Attachment></AttachedDocument>"
+            )
+        elif forma == "sin prefijo":
+            texto = re.sub(r"<(/?)(?:cac|cbc):", r"<\1", embebida)
+        else:
+            texto = re.sub(r"<(/?)(?:cac|cbc):", r"<\1ns2:", embebida)
+        ruta = tmp_path / "factura.xml"
+        ruta.write_text(texto, encoding="utf-8")
+        resumen = resumen_de_la_factura_xml(ruta, factura=FACTURA)
+        assert "FMQ943 · DRENAJE DE SILICONA X 19 FR SIN CONECTOR · cantidad 2" in resumen
+        assert "Total a pagar: 1327400.00" in resumen
+
     def test_sin_renglones_no_inventa_nada(self, tmp_path):
         from app.services.factura_xml import resumen_de_la_factura_xml
 
@@ -337,12 +467,15 @@ class TestElXmlDeRespaldo:
         assert resumen_de_la_factura_xml(tmp_path / "no_existe.xml") == ""
 
     @pytest.mark.asyncio
-    async def test_con_la_factura_no_se_lee_el_xml(self, expediente_en_el_share):
+    async def test_con_la_factura_no_se_lee_el_xml(self, expediente_en_el_share, tmp_path):
+        """El XML es de verdad: sin el salto, sus renglones entrarían."""
         from app.api.routers.analizar import _extraer_soportes_del_servidor
 
+        (tmp_path / "XML_900006037_HUS538275.xml").write_text(XML_FACTURA, encoding="utf-8")
         contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
         assert "FEV_900006037_HUS538275.pdf" in contexto
         assert "XML_900006037" not in contexto
+        assert "Renglones de la factura electrónica" not in contexto
 
     @pytest.mark.asyncio
     async def test_sin_la_factura_se_leen_los_renglones_del_xml(self, monkeypatch, tmp_path):
@@ -373,10 +506,199 @@ class TestElXmlDeRespaldo:
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _nativo)
         monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _con_ocr)
         contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
+        assert "Factura electrónica HUS538275, leída de su XML." in contexto
         assert "Renglones de la factura electrónica (del XML)" in contexto
         assert "FMQ943 · DRENAJE DE SILICONA" in contexto
         assert "MIIF" not in contexto
         assert "SOPORTE AUTO (HEV)" in contexto
+
+
+def _texto_de_prueba(monkeypatch):
+    async def _nativo(self, contenido):
+        return _nombre(contenido) + " " + "texto clínico " * 40
+
+    async def _con_ocr(self, contenido, **k):
+        return await _nativo(self, contenido), "nativo"
+
+    monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _nativo)
+    monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _con_ocr)
+
+
+class TestLoQueAjustoLaRevisionDelXml:
+    """Revisión del 28-09 de la descripción quirúrgica y el XML."""
+
+    @pytest.mark.asyncio
+    async def test_el_xml_de_otra_factura_de_la_carpeta_no_entra(self, monkeypatch, tmp_path):
+        """Con el índice de verdad: los ad….xml sin número en el nombre se le
+        pegan a todas las facturas de su carpeta. En una carpeta con dos, el
+        de la otra no puede llegar a la IA."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        raiz = tmp_path / "share"
+        env = raiz / "8. AGOSTO 2026 - SOPORTES RADICACION" / "1. DD FACTURACION"
+        env = env / "ESCANEO" / "DISPENSARIO MEDICO" / "ENV-225060-OK"
+        env.mkdir(parents=True)
+        (env / "FEV_900006037_HUS538275.pdf").write_bytes(b"")  # 0 KB
+        (env / "HEV_900006037_HUS538275.pdf").write_bytes(
+            b"%PDF-1.4\nHEV_900006037_HUS538275.pdf\n" + b"x" * 200
+        )
+        (env / "FEV_900006037_HUS538999.pdf").write_bytes(
+            b"%PDF-1.4\nFEV_900006037_HUS538999.pdf\n" + b"x" * 200
+        )
+        otra = (("OTRA001", "RESONANCIA DE OTRO PACIENTE", "1", "7777777.00"),)
+        (env / "ad09000060370002600000001.xml").write_text(
+            _xml_factura("HUS538999", otra, "7777777.00"), encoding="utf-8"
+        )
+        (env / "ad09000060370002600000002.xml").write_text(XML_FACTURA, encoding="utf-8")
+        monkeypatch.setattr(sas.SoportesIndexer, "_ruta_cache", lambda self: tmp_path / "i.json")
+        indice = sas.SoportesIndexer(raiz=str(raiz))
+        indice.rebuild()
+        monkeypatch.setattr(sas, "get_indexer", lambda: indice)
+        assert sum(s["tipo"] == "xml_cufe" for s in indice.lookup(FACTURA)) == 2
+        _texto_de_prueba(monkeypatch)
+
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
+        assert "RESONANCIA DE OTRO PACIENTE" not in contexto
+        assert contexto.count("Renglones de la factura electrónica") == 1
+        assert "Factura electrónica HUS538275, leída de su XML." in contexto
+
+    @pytest.mark.asyncio
+    async def test_se_lee_un_solo_xml(self, monkeypatch, tmp_path):
+        """Dos XML de la misma factura: los renglones no van dos veces ni
+        gastan dos de los cinco cupos."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        for nombre in ("ad09000060370002600000002.xml", "HUS538275.xml"):
+            (tmp_path / nombre).write_text(XML_FACTURA, encoding="utf-8")
+        _indice(
+            monkeypatch,
+            [
+                {
+                    "tipo": "xml_cufe",
+                    "tipo_codigo": "AD",
+                    "nombre_archivo": n,
+                    "ruta": str(tmp_path / n),
+                }
+                for n in ("ad09000060370002600000002.xml", "HUS538275.xml")
+            ],
+        )
+        _texto_de_prueba(monkeypatch)
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
+        assert contexto.count("Renglones de la factura electrónica") == 1
+
+    @pytest.mark.asyncio
+    async def test_una_factura_escaneada_sin_ocr_no_le_cierra_el_paso_al_xml(
+        self, monkeypatch, tmp_path
+    ):
+        """La factura en PDF es solo imagen y el OCR no puede correr. El lector
+        de PDF de verdad devuelve las marcas de página, nada más: eso no es
+        haberla leído, y entra el XML."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _sin_claves_de_ocr(monkeypatch)
+        (tmp_path / "FEV_900006037_HUS538275.pdf").write_bytes(_pdf())
+        (tmp_path / "HUS538275.xml").write_text(XML_FACTURA, encoding="utf-8")
+        _indice(
+            monkeypatch,
+            [
+                {"tipo": t, "tipo_codigo": c, "nombre_archivo": n, "ruta": str(tmp_path / n)}
+                for t, c, n in (
+                    ("factura_electronica", "FEV", "FEV_900006037_HUS538275.pdf"),
+                    ("xml_cufe", "AD", "HUS538275.xml"),
+                )
+            ],
+        )
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
+        assert "SOPORTE AUTO (FEV)" not in contexto
+        assert "FMQ943 · DRENAJE DE SILICONA" in contexto
+
+    @pytest.mark.asyncio
+    async def test_un_escaneado_largo_no_entra_por_sus_marcas_de_pagina(
+        self, monkeypatch, tmp_path
+    ):
+        """20 páginas sin texto: las marcas «--- PÁG n ---» sumaban más de 300
+        caracteres y el documento entraba sin decir nada."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _sin_claves_de_ocr(monkeypatch)
+        (tmp_path / "HEV_900006037_HUS538275.pdf").write_bytes(
+            _pdf(1, "EVOLUCION MEDICA PACIENTE EN POSOPERATORIO " * 12)
+        )
+        (tmp_path / "HAM_900006037_HUS538275.pdf").write_bytes(_pdf(20))
+        _indice(
+            monkeypatch,
+            [
+                {"tipo": t, "tipo_codigo": c, "nombre_archivo": n, "ruta": str(tmp_path / n)}
+                for t, c, n in (
+                    ("historia_clinica", "HEV", "HEV_900006037_HUS538275.pdf"),
+                    ("hoja_administracion_medicamentos", "HAM", "HAM_900006037_HUS538275.pdf"),
+                )
+            ],
+        )
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="CL0101")
+        assert "SOPORTE AUTO (HEV)" in contexto
+        assert "SOPORTE AUTO (HAM)" not in contexto
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("codigo, con_ocr", [("TA0201", ["FEV"]), ("", ["HEV"])])
+    async def test_la_historia_paga_ocr_solo_si_la_causal_no_pide_nada(
+        self, monkeypatch, tmp_path, codigo, con_ocr
+    ):
+        """Todo escaneado. En tarifas se paga el OCR de la factura, no el de la
+        historia; sin causal, el de la historia, como antes del 28-09."""
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        _indice(monkeypatch, _soportes(tmp_path))
+        pagados: list[str] = []
+
+        async def _sin_texto_propio(self, contenido):
+            return ""
+
+        async def _ocr(self, contenido, **k):
+            pagados.append(_nombre(contenido).split("_")[0])
+            return _nombre(contenido) + " " + "x" * 400, "anthropic-vision"
+
+        monkeypatch.setattr("app.services.pdf_service.PdfService.extraer", _sin_texto_propio)
+        monkeypatch.setattr("app.services.pdf_service.PdfService.extraer_con_ocr", _ocr)
+        await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa=codigo)
+        assert pagados == con_ocr
+
+    def test_un_fev_en_xml_es_el_respaldo_no_la_factura(self):
+        """tools/radicar_facturacion.py nombra el XML FEV_…xml en ADRES y en
+        DISPENSARIO_HUS_CORTO, y el índice lo toma por la factura."""
+        expediente = EXPEDIENTE + [("factura_electronica", "FEV_900006037_HUS538275.xml")]
+        tarifas = escoger_soportes_para_el_dictamen(_soportes(None, expediente), "TA0201")
+        assert [(s["nombre_archivo"], s["tipo_para_la_ia"]) for s in tarifas[:2]] == [
+            ("FEV_900006037_HUS538275.pdf", "factura_electronica"),
+            ("FEV_900006037_HUS538275.xml", "xml_cufe"),
+        ]
+        estancia = escoger_soportes_para_el_dictamen(_soportes(None, expediente), "CL0101")
+        assert "FEV_900006037_HUS538275.xml" not in [s["nombre_archivo"] for s in estancia]
+
+    @pytest.mark.asyncio
+    async def test_la_firma_del_fev_en_xml_no_llega_a_la_ia(self, monkeypatch, tmp_path):
+        from app.api.routers.analizar import _extraer_soportes_del_servidor
+
+        (tmp_path / "FEV_900006037_HUS538275.pdf").write_bytes(
+            b"%PDF-1.4\nFEV_900006037_HUS538275.pdf\n" + b"x" * 200
+        )
+        (tmp_path / "FEV_900006037_HUS538275.xml").write_text(XML_FACTURA, encoding="utf-8")
+        _indice(
+            monkeypatch,
+            [
+                {
+                    "tipo": "factura_electronica",
+                    "tipo_codigo": "FEV",
+                    "nombre_archivo": n,
+                    "ruta": str(tmp_path / n),
+                }
+                for n in ("FEV_900006037_HUS538275.pdf", "FEV_900006037_HUS538275.xml")
+            ],
+        )
+        _texto_de_prueba(monkeypatch)
+        contexto = await _extraer_soportes_del_servidor(FACTURA, "", "t", codigo_glosa="TA0201")
+        assert contexto.count("═══ SOPORTE AUTO") == 1
+        assert "MIIF" not in contexto
 
 
 @pytest.mark.parametrize(

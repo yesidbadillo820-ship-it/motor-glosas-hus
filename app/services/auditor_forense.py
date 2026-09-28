@@ -204,13 +204,23 @@ def escoger_soportes_para_forense(
 #   sin cirugía diría que falta un documento que no aplica.
 # - En las de facturación, si no hay PDF de la factura, se lee su XML de
 #   respaldo, justo después (quien lee lo salta si la factura sí se leyó).
+#
+# Lo que ajustó la revisión del 28-09:
+# - La factura en XML (FEV_…xml, como la nombra tools/radicar_facturacion.py
+#   en ADRES y DISPENSARIO_HUS_CORTO) es el XML de la DIAN. El índice la
+#   tomaba por el PDF de la factura y la IA recibía la firma digital.
+# - El OCR, que se cobra, va a lo que pide la causal y a la historia clínica
+#   solo cuando la causal no pide nada, como antes del 28-09.
 _TAMBIEN_SE_LEE = {"AU": ("descripcion_quirurgica",), "CL": ("descripcion_quirurgica",)}
 _RESPALDO = {"factura_electronica": "xml_cufe"}
 
 
 def _tipo_para_la_ia(s: dict) -> str:
     tipo = s.get("tipo") or "otro"
-    if tipo == "otro" and str(s.get("nombre_archivo") or "").upper().startswith("DQX_"):
+    nombre = str(s.get("nombre_archivo") or s.get("ruta") or "").upper()
+    if tipo == "factura_electronica" and nombre.endswith(".XML"):
+        return "xml_cufe"
+    if tipo == "otro" and nombre.startswith("DQX_"):
         return "descripcion_quirurgica"
     return tipo
 
@@ -219,33 +229,31 @@ def escoger_soportes_para_el_dictamen(soportes: list[dict], codigo_glosa: str = 
     """Los soportes en el orden en que se le leen a la IA; el tope lo pone quien lee.
 
     Cada uno sale con dos datos más: `tipo_para_la_ia` (la DQX reconocida por
-    su nombre) y `lo_pide_la_causal` (a esos, y solo a esos, se les paga OCR).
+    su nombre, y la factura en XML como el de la DIAN) y `se_le_paga_ocr`.
     """
     from app.services.catalogo_glosas import soportes_que_pide
 
+    exigidos = tuple(soportes_que_pide(codigo_glosa) or ())
     pedidos: list[str] = []
-    for tipo in soportes_que_pide(codigo_glosa) or ():
+    for tipo in exigidos:
         pedidos.append(tipo)
         if tipo in _RESPALDO:
             pedidos.append(_RESPALDO[tipo])
     pedidos += list(_TAMBIEN_SE_LEE.get(str(codigo_glosa or "")[:2].upper(), ()))
 
     def _orden(s: dict) -> tuple:
-        tipo, nombre = _tipo_para_la_ia(s), s.get("nombre_archivo") or ""
+        tipo, nombre = s["tipo_para_la_ia"], s.get("nombre_archivo") or ""
         if tipo in pedidos:
             return (0, pedidos.index(tipo), nombre)
         return (1, _ORDEN_FORENSE.get(tipo, _ORDEN_FORENSE_ANEXOS), nombre)
 
-    elegibles = [
-        {
-            **s,
-            "tipo_para_la_ia": _tipo_para_la_ia(s),
-            "lo_pide_la_causal": _tipo_para_la_ia(s) in pedidos,
-        }
-        for s in soportes
-        if s.get("ruta")
-        and (_tipo_para_la_ia(s) in pedidos or _tipo_para_la_ia(s) not in _TIPOS_NO_PDF)
-    ]
+    elegibles = []
+    for s in soportes:
+        tipo = _tipo_para_la_ia(s)
+        if not s.get("ruta") or (tipo in _TIPOS_NO_PDF and tipo not in pedidos):
+            continue
+        ocr = tipo in pedidos or (tipo == "historia_clinica" and not exigidos)
+        elegibles.append({**s, "tipo_para_la_ia": tipo, "se_le_paga_ocr": ocr})
     return sorted(elegibles, key=_orden)
 
 
