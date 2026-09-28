@@ -73,7 +73,7 @@ historia clínica, RIPS y factura electrónica.
   hasta 5 PDF, con la epicrisis adelante; la que arma el contexto de la IA es
   esta otra.
 
-**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día, en el PR #823 (borrador):**
+**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día, en el PR #823, que Yesid fusionó a las 9:55:**
 - Primero van los documentos que exige la causal, y después el orden del
   auditor forense. Ahora hay una sola regla para escoger.
 - El RIPS, el XML y el CUV no se leen de relleno. Solo entran cuando la causal
@@ -109,16 +109,27 @@ historia clínica, RIPS y factura electrónica.
   los 13 archivos reales del expediente. Una de ellas mira lo que de verdad
   llega al prompt.
 - Verificación local: **VERDE**, 14.645 pruebas pasan y 36 omitidas.
-- **Para decidir (Yesid):**
-  - En las glosas simples le caben 2 de los 5. Si quiere que le lleguen los
-    5, se sube el tope en el PC, sin cambiar código: variable
-    `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`, hoy en 12.000. Costo: más texto en cada
-    glosa simple.
-  - La descripción quirúrgica (DQX) no tiene tipo propio en el índice: entra
-    solo porque va primero entre los anexos sueltos. ¿Debe pedirse en las
-    glosas AU y CL?
-  - Una glosa TA sin el PDF de la factura se queda sin ningún documento de
-    facturación. ¿Debe usarse el XML o el RIPS de respaldo?
+- **Decidido por Yesid (28-09), después de la revisión:**
+  - **El tope de las glosas simples se queda en 12.000** por ahora. Le caben
+    2 de los 5 documentos. Se decide con el CL0101 real; si hace falta, se
+    sube en el PC sin cambiar código (variable
+    `GLOSA_SOPORTES_MAX_CHARS_SIMPLE`).
+  - **La descripción quirúrgica se lee en AU y CL**, justo después de lo que
+    exige la causal. Hecho en un PR nuevo. Detalles:
+    - se reconoce por el nombre (DQX_…), así que funciona ya, sin rearmar el
+      índice;
+    - no se agregó a lo que la causal «exige» en la pantalla, porque en una
+      glosa sin cirugía diría que falta un documento que no aplica;
+    - tampoco al tipo del índice, porque un DQX sin número de factura en el
+      nombre se pegaría a todas las facturas de su carpeta;
+    - si es escaneada, en AU y CL recibe OCR.
+    - Con la 538275, al AU0601 le llegan la historia y la descripción
+      quirúrgica. Al CL0101, la historia, la epicrisis y el comienzo de la
+      descripción quirúrgica.
+  - **En tarifas, sin el PDF de la factura, se lee el XML.** Del XML se
+    sacan los renglones (código, descripción, cantidad y valor) y el total, no
+    los primeros 5.000 caracteres, que son la firma digital. Si el PDF sí se
+    leyó, el XML se salta.
 - **Visto de paso, sin tocar (viene de antes):**
   - «Re-analizar con IA» (`/glosas/{id}/reanalizar`) y `/glosas/generar-lote`
     no leen el expediente, aunque el botón dice «usando los datos del
@@ -21741,9 +21752,12 @@ vez que se vuelvan a analizar. Falta:
    y con la sesión normal: `python tools/grabar_caso_real.py "ruta\del\PDF
    consolidado.pdf"`.
 3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
-   («por causal, hasta 5»; ver la entrada de arriba). Falta fusionar el
-   **PR #823** y volver a correr el CL0101 de la 538275, para ver si ya da la
-   razón clínica de la estancia.
+   («por causal, hasta 5»; ver la entrada de arriba). El **PR #823** quedó
+   fusionado a las 9:55. Falta fusionar el PR nuevo, el de la descripción
+   quirúrgica en AU y CL y el XML en tarifas. Luego, actualizar el PC y
+   volver a correr el lote de la 538275, para ver:
+   - si el CL0101 ya da la razón clínica de la estancia;
+   - si el AU0601 y el AU0602 se apoyan en la descripción quirúrgica.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
