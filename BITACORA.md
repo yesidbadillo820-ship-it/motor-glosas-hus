@@ -10,6 +10,215 @@
 
 ---
 
+### La fecha del servicio sale del RIPS, y los artículos sin texto quedan a la vista (25-09, noche)
+
+Son los dos arreglos que escogió Yesid tras la cuarta corrida de la 538275.
+Van en el **PR #822**, en borrador.
+
+**1. La fecha del servicio.** El formulario no traía fechas, así que el motor
+no sabía qué contrato regía. La ficha del contrato decía entonces «VERIFICAR
+LA FECHA DEL SERVICIO ANTES DE RADICAR», y la IA lo pasó al escrito del
+GL-4646 como una duda del hospital frente a la entidad.
+- Ahora, si el formulario no trae fecha, el motor toma la fecha de ingreso
+  del RIPS que obra en el expediente de la factura. Lo lee con el mismo lector
+  que usan la pre-auditoría y los egresos del ADRES.
+- Con esa fecha escoge el contrato y la tarifa **en todos los caminos**: texto
+  fijo, dictamen directo, IA, red de vigencia, texto del Dispensario y
+  párrafo MAOS. Se calcula una sola vez por análisis.
+- En «Revisado» avisa de qué archivo salió la fecha, cuál fue y de qué
+  atención es: ingreso a hospitalización, ingreso por urgencias o primera
+  atención.
+- La fecha del formulario sigue mandando cuando viene. Sin ninguna de las
+  dos, todo sigue como antes.
+- **La ficha del expediente también lo dice** («✏ Abrir en Analizar»): «fecha
+  de ingreso tomada del RIPS del expediente, no del formulario». Antes habría
+  dicho «fecha tomada del día del análisis», que ya no era cierto. Las
+  constancias guardadas antes siguen diciendo lo mismo de siempre. La
+  constancia usa la misma fecha del dictamen, que el motor le pasa: no vuelve
+  a leer el share.
+- **El RIPS se lee con tope.** Vive en el share de soportes
+  (`\\Prime\radicacion_2026`), y es el primer archivo del share que abre el
+  análisis. Si el share se colgaba, el motor entero se habría quedado
+  congelado, que es la lección del índice del 11-09. Ahora:
+  - se lee en un hilo aparte y se espera a lo sumo 3 segundos; si no
+    responde, queda sin fecha, como antes;
+  - si el share no respondió, no se le pregunta por ninguna factura durante 2
+    minutos;
+  - lo leído se recuerda 2 minutos por factura;
+  - un RIPS que dice ser de otra factura no da fecha.
+
+Sin comprobar todavía: que el RIPS de la HUS0000538275 traiga esa fecha. Se
+verá en la próxima corrida, en «Revisado».
+
+**2. Los artículos que la IA cita sin que el motor tenga su texto.** Al ir a
+decirle a la IA «cita número de artículo solo si el motor te da el texto»,
+apareció que **esa regla ya existía**: la 1.bis del prompt, del 03-09. La IA
+(Groq, gpt-oss-120b) no la cumple. Se hicieron dos cosas, sin limpiezas
+nuevas:
+- **El verificador de citas no veía la mitad de los casos.** Solo reconocía
+  «el artículo 2 DEL Decreto 1795 de 2000». En el otro orden, «el Decreto 1795
+  de 2000, artículo 12», no revisaba la cita y la pantalla decía «0
+  hallazgos». Ahora lee los dos órdenes, y todo artículo que el motor no
+  tiene sale marcado para el auditor («no verificable»), sin borrar nada.
+  Eso incluye las normas de las que no hay ningún artículo cargado, como el
+  Acuerdo 002/2001 del Dispensario, que antes no se marcaban nunca. Con los
+  textos de las cuatro corridas marca todos los que eran.
+  - Consecuencia: con más avisos verdaderos, el recordatorio «LÉALO COMO EL
+    AUDITOR DE LA ENTIDAD» saldrá menos. Así se diseñó el 26-08: solo sale
+    cuando la revisión de citas no encontró nada.
+- **El prompt del Dispensario empujaba al revés.** Presentaba el Decreto
+  1795/2000 y el Acuerdo 002/2001 como «pilares argumentales», sin el texto
+  de ningún artículo. Ahora dice, al lado de la norma, que se citan por su
+  nombre y sin número de artículo.
+  - Costo: cambia el prompt de las glosas del Dispensario, así que cada una
+    que se vuelva a analizar consulta la IA de nuevo la primera vez.
+
+**La revisión antes del PR encontró que el arreglo de la fecha estaba a
+medias.** Fueron 8 defectos, todos comprobados corriendo el motor y todos
+arreglados:
+- **El recuadro del GL-4646 seguía igual.** El recuadro del dictamen, que es
+  lo que llega a DGH, seguía diciendo «CONTRATO CON VIGENCIA TERMINADA …
+  VERIFICAR LA FECHA DEL SERVICIO» y «TARIFA NO DETERMINADA». Al mismo tiempo,
+  «Revisado» decía que la fecha había salido del RIPS.
+- **El dictamen directo de COMPENSAR** escribía esa misma advertencia dentro
+  del argumento.
+- **La causa de los dos:** tres puntos del motor seguían con la fecha del
+  formulario y, sin ella, con la de hoy.
+- **El texto del Dispensario** afirmaba el contrato «vigente a la fecha de
+  prestación» para una atención de agosto, fuera del plazo.
+- **La nota de «Revisado»** solo salía cuando escribía la IA.
+- **El tope de 3 segundos** seguía congelando el motor una vez por cada
+  factura (la revisión midió 9 segundos con tres).
+- **El verificador de citas** tenía tres fallas:
+  - le colgaba artículos a la norma equivocada: «Decreto 780 de 2016,
+    artículo 2.5.3.4.1.1» salía como «artículo 2»;
+  - no marcaba las normas sin ningún artículo cargado;
+  - contaba dos veces la misma cita escrita en mayúsculas y en minúsculas.
+- **Por qué pesaba el aviso falso:** además de salir en pantalla, apaga el
+  recordatorio «LÉALO COMO EL AUDITOR DE LA ENTIDAD», que solo sale cuando
+  no hay hallazgos.
+- **El aviso de cifras que el motor no calculó** decía «el motor no tiene la
+  fecha del servicio» aunque ya la tuviera.
+
+**La segunda pasada de la revisión** confirmó los 8 arreglos, pero encontró
+una falla grave que metí yo al arreglar el tope:
+- **Qué pasaba.** El `await` que lee el RIPS en un hilo aparte quedó a mitad
+  del análisis. Los lotes (/glosas/generar-lote y el de Salud Total) analizan
+  varias glosas a la vez con el mismo servicio, y mientras una esperaba el
+  RIPS, la otra le cambiaba los subconceptos:
+  - el prompt de una SO0101 salió con las objeciones de una AU0201
+    («HABITACIÓN COBRADA COMO SUITE», «OXÍGENO»);
+  - una glosa del Dispensario con tres objeciones salió con el texto canónico,
+    que refuta una y calla dos.
+- **Cómo quedó.** Ahora la fecha se lee al empezar, antes de escribir nada en
+  el servicio. Dos pruebas nuevas lo cuidan: fallan con el `await` a mitad del
+  análisis y pasan con el código de antes de la rama.
+- **Además:** la nota de «Revisado» ya no dice que la fecha escogió el
+  contrato en los caminos donde no se escoge ninguno (ratificada, aceptar
+  todo).
+
+Visto de paso, sin tocar:
+- El texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
+- **La alerta de EPS de un lote se puede cruzar entre glosas.** Es la alerta
+  que sale cuando la EPS escogida no coincide con la del texto de la glosa.
+  Se guarda en el servicio y se lee después de llamar a la IA, así que en un
+  lote que comparte el servicio puede aparecer en otra glosa. Pasaba antes de
+  esta rama. Se arregla aparte, con su prueba.
+
+Pruebas: 47 nuevas, y 2 que ya existían se ajustaron.
+- `test_la_fecha_del_servicio_sale_del_rips.py` (19): con las situaciones que
+  encontró la revisión, el share colgado y el RIPS de otra factura.
+- `test_articulos_sin_texto.py` (20).
+- `test_la_ficha_dice_de_donde_salio_la_fecha.py` (4): corre la pantalla de
+  verdad con Node.
+- `test_el_lote_no_cruza_las_glosas.py` (2).
+- Dos de la constancia, en `test_expediente_verificacion.py`.
+
+Con el código de antes de todo esto fallan 32:
+- las 19 de la fecha ni siquiera corren, porque usan piezas que no existían;
+- 8 de los artículos, 1 de la pantalla, 3 de la constancia y la que mira la
+  ventana del motor.
+
+Con el código de antes de la revisión fallan 9 de las 19 de la fecha, entre
+ellas las de los cuatro defectos de la fecha. Las 17 nuevas que pasan con el
+código de antes cuidan que lo de siempre no cambie, y entre ellas están las
+dos del lote.
+
+Verificación local, con todo junto: **VERDE**, 14.628 pruebas pasan y 36
+omitidas. En el camino, la primera corrida con los arreglos de la revisión dio
+ROJO: dos pruebas cuidan que la lista de
+«Revisado» no lleve correcciones inventadas en las salidas tempranas, y yo
+había tocado la línea que la arma. La nota del RIPS ahora se suma justo antes
+de armar el resultado, y esa línea quedó como estaba.
+
+**Queda anotado:**
+- El bloque de la Policía Nacional dice «OBLIGACIÓN: Citar Decreto 1795/2000 +
+  Acuerdo 002/2001», y el del FOMAG «OBLIGACIÓN: Citar Decreto 3752/2003 + Ley
+  91/1989». Es el mismo empuje, sin texto de ningún artículo. Se ajustan
+  cuando haya un caso real de esas entidades.
+- **Para decidir (Yesid).** Las dos preguntas cambian qué contrato rige:
+  - La fecha del formulario no es la del servicio. Cuando vienen las dos, hoy
+    manda la del formulario, aunque sea solo la fecha en que llegó la glosa,
+    meses después de la atención. ¿Debe mandar la del RIPS, que es la exacta?
+  - Si el paciente entró por urgencias y después se hospitalizó, se toma la
+    fecha de la hospitalización, porque así lee el RIPS el lector de siempre.
+    ¿Debe ser la de urgencias? «Revisado» dice cuál se tomó.
+
+---
+
+### Cuarta corrida de la HUS0000538275 (GL-4645 a GL-4647), con los arreglos del #820 y el #821 (25-09, noche)
+
+**Lo que mejoró (visto en la pantalla):**
+- Ya no sale la cláusula anti-rebatimiento inventada en ninguno de los tres.
+- En el AU0601 ya no salen los «19 drenes» ni la «urgencia vital».
+- En el AU0602 ya no dice que el laboratorio «confirma la compatibilidad» ni
+  que un decreto «reconoce la polidioxanona».
+- Las tres peticiones salen completas.
+
+Desde la pantalla no se puede saber qué versión corría el PC.
+
+**Lo que sigue mal:**
+
+- **GL-4645 (AU0601): el más cerca de radicarse.** Por fin contesta la
+  glosa: un drenaje por cada lado en una mamoplastia de reducción bilateral.
+  Antes de radicar hay que comprobar en la historia clínica:
+  - que la cirugía fue bilateral y que se usaron y cobraron dos drenajes;
+  - la «hoja 3» de cirugía segura que cita el escrito.
+
+  Y hay que quitar dos cosas:
+  - «LA RESOLUCIÓN 2284/2023 REQUIERE SOLO LA PRESENTACIÓN DE AUTORIZACIÓN Y
+    JUSTIFICACIÓN TÉCNICA, AMBAS INCLUIDAS EN LA DOCUMENTACIÓN ENTREGADA»: en
+    el expediente no aparece ninguna autorización;
+  - el «DECRETO 1795 DE 2000, ARTÍCULO 12», que el motor no tiene para
+    comprobarlo.
+- **GL-4646 (AU0602): no se radica.**
+  - No contesta la glosa: la entidad dice que la sutura va incluida en los
+    materiales del procedimiento, y el escrito nunca dice si se cobra
+    aparte.
+  - Le dice a la entidad que el contrato «RIGE ÚNICAMENTE SI LA FECHA DE
+    PRESTACIÓN [ES] ANTERIOR A ESA VIGENCIA, LO CUAL REQUIERE CONFIRMACIÓN».
+    Comprobado: la IA copió al escrito la advertencia que el motor le pone
+    en la ficha del contrato («VERIFICAR LA FECHA DEL SERVICIO ANTES DE
+    RADICAR»). Es una duda interna que el hospital le confiesa a la entidad.
+  - Atribuye al Decreto 1795/2000 que la autorización «es responsabilidad
+    de la entidad pagadora, no de la IPS». Sin comprobar.
+- **GL-4647 (CL0101): no se radica.**
+  - Dice que la Res. 2284/2023 define las causales de glosa «sin incluir la
+    pertinencia clínica». Es falso, comprobado con el catálogo del propio
+    motor: el Manual Único trae la pertinencia (el grupo CL), y la glosa
+    misma es un CL0101.
+  - Invoca «criterios de urgencia» en una cirugía programada.
+  - Dice que los informes de laboratorio y de imagenología «confirman» el
+    código de una estancia.
+  - Sigue sin contestar lo que glosaron: el procedimiento era ambulatorio.
+
+**Visto de fondo:** la IA (Groq, gpt-oss-120b) inventa cosas distintas en
+cada corrida. Las limpiezas atajan frases que se pueden reconocer, no hechos
+inventados ni artículos mal atribuidos. Lo que se podría arreglar con datos
+quedó en PENDIENTE.
+
+---
+
 ### El motor ya no le pide «cláusulas anti-rebatimiento» a la IA (25-09, noche)
 
 **Lo que era.** La cláusula inventada del GL-4643 («ESTA RESPUESTA SE EMITE
@@ -19726,6 +19935,23 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   - Grabar en el juego dorado los tres papeles (GL-4642 a GL-4644), en el
     PC y con la sesión normal: `python tools/grabar_caso_real.py
     "ruta\del\PDF consolidado.pdf"`.
+- **Cuarta corrida de la 538275 (25-09, noche)** (ver las entradas de arriba):
+  - ~~La fecha del servicio~~ y ~~los artículos que la IA cita sin que el
+    motor tenga su texto~~: **arreglados el 25-09 (noche), PR #822 en
+    borrador**, con los arreglos de las dos pasadas de la revisión. Falta
+    fusionarlo y verlo con un caso real.
+  - Queda:
+    - la Policía Nacional y el FOMAG tienen en el prompt el mismo empuje a
+      citar normas sin el texto de sus artículos;
+    - **PARA DECIDIR (auditor), cambian qué contrato rige:**
+      - cuando vienen las dos fechas, ¿manda la del formulario (aunque sea
+        solo la de recepción de la glosa) o la del RIPS, que es la exacta?
+      - si el paciente entró por urgencias y después se hospitalizó, hoy se
+        toma la de la hospitalización. ¿Debe ser la de urgencias?
+    - la alerta de EPS de un lote se puede cruzar entre glosas: se guarda en
+      el servicio y se lee después de llamar a la IA. Viene de antes; se
+      arregla aparte, con su prueba;
+    - el texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
 - **PARA DECIDIR — la limpieza de cláusulas quita justo las que sí se
   comprobaron** (lo encontró la revisión corta del 25-09; viene de antes, no
   lo trajo el PR #818). Esa limpieza solo mira si entre los PDF del lote llegó
@@ -21375,23 +21601,36 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Lo primero, 25-09 (noche):** el PR #820 (el guion especial y la limpieza
-de la cláusula inventada) ya está fusionado. Falta fusionar el PR con el
-cambio de nombres («argumentos que anticipan la réplica», no «cláusulas
-anti-rebatimiento»; ver la entrada de arriba), que tiene costo: cada glosa que
-se vuelva a analizar consulta la IA de nuevo la primera vez. Después:
+**Lo primero, 25-09 (noche):** ya están fusionados el PR #820 (el guion
+especial y la limpieza de la cláusula inventada) y el **PR #821** (el cambio
+de nombres: «argumentos que anticipan la réplica», no «cláusulas
+anti-rebatimiento»). Falta fusionar el **PR #822** (en borrador). Trae la
+fecha del servicio leída del RIPS en todos los caminos del motor, el
+verificador que marca los artículos sin texto y los arreglos de las dos
+pasadas de la revisión (ver la entrada de arriba). Tiene costo: las glosas
+del Dispensario, y las que no traen fecha en el formulario pero sí RIPS en el
+expediente, consultan la IA de nuevo la primera vez que se vuelvan a
+analizar. Luego:
 1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
    solo en 5 minutos, o de una vez con
-   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
-2. Volver a correr el lote de la 538275 y mandar la pantalla.
-3. Grabar los papeles en el juego dorado con `tools/grabar_caso_real.py`.
+   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. En
+   `/sistema/version`, `proceso_arrancado_en` debe ser posterior a la fusión.
+2. Volver a correr el lote de la 538275 y mandar la pantalla. En «Revisado»
+   debe salir de qué RIPS salió la fecha. Si no sale, es que el RIPS no está
+   en el índice o no trae la fecha.
+3. Grabar los papeles en el juego dorado con
+   `python tools/grabar_caso_real.py "ruta\del\PDF consolidado.pdf"`.
 
 Quedan para decidir, del auditor:
-- **Los rótulos «cláusula anti-rebatimiento».** Es la causa de fondo, y
-  tiene costo. Ver PENDIENTE.
+- **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
+  hospitalización**. Las dos cambian qué contrato rige. Ver PENDIENTE.
 - **El «concepto técnico especializado».** Es una decisión jurídica.
-- **El resto de lo que salió mal en esa corrida:** los «19 drenes», la
-  «urgencia vital» y los artículos citados que el motor no tiene.
+- **El silencio administrativo**, y **si la limpieza de cláusulas debe
+  respetar las que ya se comprobaron** contra el contrato de la base. Ver
+  PENDIENTE.
+
+Aparte, con su prueba: la alerta de EPS que se cruza entre glosas en los
+lotes. Viene de antes de esta rama.
 
 La respuesta del CL0101 (GL-4644) no se radica como salió: no contesta la
 glosa. Le falta la razón clínica de la estancia, sacada de la epicrisis con

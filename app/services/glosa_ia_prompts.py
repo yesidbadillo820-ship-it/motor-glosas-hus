@@ -1847,11 +1847,17 @@ REGIMEN_ESPECIAL = {
         "- Cobertura especial para uniformados y beneficiarios.\n"
         "OBLIGACIÓN: Citar Decreto 1795/2000 + Acuerdo 002/2001 CSSFFMM."
     ),
+    # 25-09-2026 (HUS0000538275, GL-4642 a GL-4647): la IA citaba «Decreto 1795
+    # de 2000, artículo 5 / 12 / 2» y les atribuía lo que le convenía; el motor
+    # no tiene el texto de esos artículos (solo el 6). La regla 1.bis ya lo
+    # prohíbe; se repite aquí, al lado de la norma (decisión de Yesid).
     "DISPENSARIO": (
         "RÉGIMEN ESPECIAL — DISPENSARIO MILITAR / EJÉRCITO\n"
         "- Decreto 1795/2000: Sistema de salud de las Fuerzas Militares.\n"
         "- Acuerdo 002/2001 Consejo Superior de Salud FF.MM.\n"
-        "- Cobertura por convenio con el Comando General FF.MM."
+        "- Cobertura por convenio con el Comando General FF.MM.\n"
+        "- De estas normas no tienes el texto de ningún artículo: cítalas por su nombre, "
+        "SIN número de artículo, y no les atribuyas un contenido concreto (regla 1.bis)."
     ),
     "POSITIVA": (
         "RÉGIMEN ESPECIAL — RIESGOS LABORALES (ARL)\n"

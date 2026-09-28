@@ -10420,7 +10420,9 @@ function expPintar(){
   if(c && c.veredicto){
     vcolor = c.veredicto === 'VIGENTE' ? '#16a34a' : (c.veredicto === 'SIN_CONTRATO_VIGENTE' ? '#b45309' : '#dc2626');
     vtxt = escHtml(c.resumen || c.veredicto);
-    if(c.fecha_es_del_formulario === false) vtxt += ' <em>(fecha tomada del día del análisis, no del formulario)</em>';
+    // Sin fecha en el formulario, el motor toma la de ingreso del RIPS (25-09-2026).
+    if(c.fecha_es_del_rips === true) vtxt += ' <em>(fecha de ingreso tomada del RIPS del expediente, no del formulario)</em>';
+    else if(c.fecha_es_del_formulario === false) vtxt += ' <em>(fecha tomada del día del análisis, no del formulario)</em>';
   } else if(ct){
     vcolor = '#16a34a';
     vtxt = 'Contrato ' + escHtml(ct.numero || 'sin número') + ' vigente al ' + escHtml(ct.fecha_evaluada||'') + ' (factor ' + (ct.factor!=null?ct.factor:1) + ').';

@@ -29,7 +29,10 @@ prescribir una que se podía cobrar.
 from __future__ import annotations
 
 import json
+import threading
+import time
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -157,3 +160,120 @@ def fechas_de_archivo(ruta: str | Path) -> FechasAtencion:
     if datos is None:
         return FechasAtencion(archivo=p.name, problema=problema)
     return fechas_de_datos(datos, archivo=p.name)
+
+
+# ── La fecha del servicio para el escrito de las glosas ────────────────────
+# 25-09-2026 (AU0602 de la HUS0000538275, GL-4646). El escrito tomaba la fecha
+# del servicio del formulario (radicación o recepción). Sin ella no sabía qué
+# contrato regía, y la ficha del contrato le decía a la IA «VERIFICAR LA FECHA
+# DEL SERVICIO ANTES DE RADICAR»: la IA lo pasó al escrito como una duda del
+# hospital frente a la entidad. El RIPS del expediente trae la fecha de la
+# atención.
+#
+# El RIPS vive en el share de soportes (\\Prime\radicacion_2026) y se lee en
+# medio del análisis. Sin tope, un share colgado congelaría el motor entero
+# mientras Windows se rinde, que es la lección del índice del 11-09-2026. Por
+# eso se lee en un hilo aparte con tope. Lo leído se recuerda unos minutos por
+# factura. Y si el share no respondió, no se le vuelve a preguntar durante ese
+# mismo rato por ninguna factura: sin ese corte, cada factura nueva volvía a
+# esperar el tope entero (la revisión midió 9 s con tres facturas).
+
+ESPERA_MAXIMA_S = 3.0
+VIGENCIA_S = 120.0
+_recientes: dict[str, tuple[float, Optional[FechasAtencion]]] = {}
+_sin_respuesta_desde: list[float] = []  # cuándo dejó de responder el share
+
+
+@lru_cache(maxsize=64)
+def _fechas_en_memoria(ruta: str, _mtime: float, _tamano: int) -> FechasAtencion:
+    # La llave lleva la fecha y el tamaño del archivo: si facturación lo
+    # cambia, se vuelve a leer.
+    return fechas_de_archivo(ruta)
+
+
+def _leer(ruta: str) -> FechasAtencion:
+    try:
+        st = Path(ruta).stat()
+    except OSError as e:  # share caído, permisos
+        return FechasAtencion(archivo=Path(ruta).name, problema=f"no se pudo abrir: {e}")
+    return _fechas_en_memoria(ruta, st.st_mtime, st.st_size)
+
+
+def _leer_con_tope(ruta: str) -> Optional[FechasAtencion]:
+    """Lo leído, o None si el share no respondió a tiempo."""
+    leido: list[FechasAtencion] = []
+
+    def _en_el_hilo() -> None:
+        try:
+            leido.append(_leer(ruta))
+        except Exception as e:  # noqa: BLE001 - lo que falle queda sin fecha, sin caída
+            leido.append(FechasAtencion(archivo=Path(ruta).name, problema=f"no se pudo leer: {e}"))
+
+    # Hilo «daemon»: si el share no contesta nunca, no impide cerrar el motor.
+    hilo = threading.Thread(target=_en_el_hilo, name="rips-fecha", daemon=True)
+    hilo.start()
+    hilo.join(ESPERA_MAXIMA_S)
+    return leido[0] if leido else None
+
+
+def fechas_del_expediente(factura: str) -> Optional[FechasAtencion]:
+    """Las fechas del RIPS que obra en el expediente de la factura, o None.
+
+    Usa el índice de soportes que ya arma la lista del expediente, sin
+    reconstruirlo: si está frío, no hay fecha y todo sigue como antes. Espera
+    el archivo a lo sumo ESPERA_MAXIMA_S y recuerda lo leído VIGENCIA_S por
+    factura. No lanza excepciones.
+    """
+    if not factura:
+        return None
+    ahora = time.monotonic()
+    guardado = _recientes.get(factura)
+    if guardado is not None and ahora - guardado[0] < VIGENCIA_S:
+        return guardado[1]
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        soportes = get_indexer().lookup(factura, auto_rebuild=False) or []
+    except Exception as e:  # noqa: BLE001 - sin índice no hay fecha, y se sigue
+        logger.debug("Sin índice de soportes para el RIPS de %s: %s", factura, e)
+        return None
+    ruta = next(
+        (str(s["ruta"]) for s in soportes if s.get("tipo") == "rips" and s.get("ruta")),
+        None,
+    )
+    fechas = None
+    if ruta:
+        if _sin_respuesta_desde and ahora - _sin_respuesta_desde[-1] < VIGENCIA_S:
+            return None  # el share acaba de no responder: no se espera otra vez
+        fechas = _leer_con_tope(ruta)
+        if fechas is None:
+            logger.warning("El RIPS no respondió en %s s: %s", ESPERA_MAXIMA_S, ruta)
+            _sin_respuesta_desde[:] = [ahora]
+            return None
+        fechas = _de_esta_factura(fechas, factura)
+    if len(_recientes) > 500:
+        _recientes.clear()
+    _recientes[factura] = (ahora, fechas)
+    return fechas
+
+
+def _de_esta_factura(fechas: FechasAtencion, factura: str) -> FechasAtencion:
+    """Un RIPS que dice ser de otra factura no da fecha. Guarda barata: el
+    índice empareja por el nombre del archivo, y el RIPS trae su número."""
+    from app.services.soportes_autodiscovery_service import normalizar_factura
+
+    suya, pedida = normalizar_factura(fechas.factura), normalizar_factura(factura)
+    if suya and pedida and suya != pedida:
+        return FechasAtencion(
+            factura=fechas.factura,
+            archivo=fechas.archivo,
+            problema=f"el RIPS es de la factura {fechas.factura}, no de la {factura}",
+        )
+    return fechas
+
+
+def _olvidar_lo_leido() -> None:
+    """Para las pruebas: que la próxima consulta vuelva al índice y al archivo."""
+    _recientes.clear()
+    _sin_respuesta_desde.clear()
+    _fechas_en_memoria.cache_clear()

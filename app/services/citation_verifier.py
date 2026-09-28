@@ -20,6 +20,7 @@ no manda el dictamen a ciegas con citas inventadas.
 """
 
 import re
+import unicodedata
 import logging
 from typing import Optional
 
@@ -99,6 +100,52 @@ PAT_ARTICULO = re.compile(
     r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4}))?",
     re.IGNORECASE,
 )
+# LA NORMA ANTES QUE EL ARTÍCULO TAMPOCO SE RECONOCÍA (25-09-2026, GL-4645 de
+# la HUS0000538275). El patrón de arriba lee «el artículo 2 DEL Decreto 1795 de
+# 2000», pero no «el Decreto 1795 de 2000, artículo 12», que es como también
+# escribe la IA. Con esa forma la norma quedaba en blanco, la cita no se
+# revisaba contra nada y la pantalla decía «0 hallazgos» sobre un artículo que
+# el motor no tiene. Se admite, entre la norma y el artículo, quién la expidió
+# («… DEL MINISTERIO DE SALUD, ART. 1»).
+#
+# El artículo no se le atribuye a esa norma cuando trae detrás la suya propia
+# («LEY 100 DE 1993, EN EL ARTÍCULO 10 DEL DECRETO 780»): ese lo lee el patrón
+# de arriba. Tampoco un número con puntos («ARTÍCULO 2.5.3.4.1.1» del Decreto
+# 780) se lee como «artículo 2». Un aviso falso apaga además el recordatorio
+# «LÉALO COMO EL AUDITOR DE LA ENTIDAD», que sale solo sin hallazgos.
+PAT_ARTICULO_DESPUES = re.compile(
+    r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
+    r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4})"
+    r"(?:\s+del?\s+[^\d,.;:«»\n]{3,50}?)?"
+    r"\s*,?\s*(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
+    r"(?!\.\d)"
+    r"(?!\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\b)",
+    re.IGNORECASE,
+)
+
+
+def _llave_de_la_cita(art, tipo, num, anio) -> tuple:
+    # «DECRETO» y «Decreto», «RESOLUCIÓN» y «RESOLUCION», «002» y «2» son la
+    # misma norma: un solo aviso.
+    tipo_llano = unicodedata.normalize("NFKD", str(tipo or "")).encode("ascii", "ignore")
+    return (str(art), tipo_llano.decode().upper(), str(num or "").lstrip("0"), str(anio))
+
+
+def _citas_de_articulo(texto: str):
+    """(artículo, tipo, número, año) de cada cita, en los dos órdenes, sin repetir."""
+    vistas: set[tuple] = set()
+    for m in PAT_ARTICULO.finditer(texto):
+        cita = (m.group(1), m.group(2), m.group(3), m.group(4))
+        if _llave_de_la_cita(*cita) not in vistas:
+            vistas.add(_llave_de_la_cita(*cita))
+            yield cita
+    for m in PAT_ARTICULO_DESPUES.finditer(texto):
+        cita = (m.group(4), m.group(1), m.group(2), m.group(3))
+        if _llave_de_la_cita(*cita) not in vistas:
+            vistas.add(_llave_de_la_cita(*cita))
+            yield cita
+
+
 # Texto entrecomillado — chevrones franceses « » preferidos en el motor
 PAT_CITA_LITERAL = re.compile(r"«([^«»]{15,800})»")
 # 18-08-2026 — LA COMILLA VACÍA NO LA VEÍA NADIE.
@@ -1119,11 +1166,7 @@ def verificar_citas(
             )
 
     # 3. Verificar artículos cuando se citan junto a su norma
-    for m in PAT_ARTICULO.finditer(texto):
-        art_num = m.group(1)
-        norma_tipo = m.group(2)
-        norma_num = m.group(3)
-        norma_anio = m.group(4)
+    for art_num, norma_tipo, norma_num, norma_anio in _citas_de_articulo(texto):
         if not (norma_tipo and norma_num and norma_anio):
             continue
         total_citas += 1
@@ -1167,16 +1210,25 @@ def verificar_citas(
                             "sugerencia": "Verifica el número de artículo o consulta los artículos disponibles de esta norma.",
                         }
                     )
-                elif arts:
+                else:
+                    # 25-09-2026: también cuando de la norma no hay cargado
+                    # ningún artículo (el Acuerdo 002/2001 del Dispensario, y
+                    # la mayoría del corpus). Antes esos no se marcaban nunca.
+                    _cuantos = (
+                        f"solo tiene cargados {len(arts)} artículo(s), y el {art_num} no "
+                        "está entre ellos"
+                        if arts
+                        else "no tiene cargado el texto de ningún artículo"
+                    )
+                    _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
                     issues.append(
                         {
                             "tipo": "ARTICULO_NO_VERIFICABLE",
                             "severidad": "BAJA",
                             "cita": f"Art. {art_num} {norma_tipo} {norma_num}/{norma_anio}",
                             "detalle": (
-                                f"De la {norma_tipo} {norma_num}/{norma_anio} el sistema solo "
-                                f"tiene cargados {len(arts)} artículo(s), y el {art_num} no "
-                                "está entre ellos. Puede ser correcto: no hay con qué "
+                                f"{_de} {norma_tipo} {norma_num}/{norma_anio} el sistema "
+                                f"{_cuantos}. Puede ser correcto: no hay con qué "
                                 "comprobarlo. Verifíquelo a mano antes de radicar."
                             ),
                             "sugerencia": (

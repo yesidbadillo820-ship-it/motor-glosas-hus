@@ -92,13 +92,16 @@ class TestLaUvbNoSeAfirmaAOjo:
         assert "CIRCULAR" in _frase_uvb_segun_fecha("no es fecha")
         assert "CIRCULAR" in _frase_uvb_segun_fecha(None)
 
-    def test_el_motor_le_pasa_la_fecha_del_formulario(self):
-        """La llamada va por un helper de una línea: hay otra prueba que mira
-        una ventana fija de texto antes de `tipo_glosa = "TA_TARIFA"`."""
+    def test_el_motor_le_pasa_la_fecha_del_servicio(self):
+        """La llamada va con la fecha ya calculada, una sola vez por análisis
+        (25-09-2026): hay otra prueba que mira una ventana fija de texto antes
+        de `tipo_glosa = "TA_TARIFA"`. La fecha es la del formulario y, sin
+        ella, la del RIPS del expediente."""
         motor = io.open("app/services/glosa_service.py", encoding="utf-8").read()
         i = motor.index("argumento_fijo = generar_texto_injustificada(")
-        assert "fecha_hecho=_fecha_del_formulario(data)," in motor[i : i + 300]
-        j = motor.index("def _fecha_del_formulario(data):")
+        assert "fecha_hecho=_fecha_servicio," in motor[i : i + 300]
+        assert "await asyncio.to_thread(_fecha_del_servicio, data)" in motor
+        j = motor.index("def _fecha_del_servicio(data):")
         helper = motor[j : j + 900]
         assert 'getattr(data, "fecha_radicacion", None)' in helper
         assert 'getattr(data, "fecha_recepcion", None)' in helper

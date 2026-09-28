@@ -10040,16 +10040,60 @@ def _nombre_entidad_para_texto(eps: str, texto_contextual: str = "") -> str:
     return f"LA ENTIDAD {e}"
 
 
+def _fecha_del_servicio(data):
+    """(fecha, RIPS): la fecha del servicio y, si salió del RIPS, de dónde.
+
+    Manda la del formulario (radicación o, sin ella, recepción), y entonces el
+    RIPS va en None. 25-09-2026 (GL-4646): sin fecha en el formulario, la de
+    ingreso que dice el RIPS del expediente. Sin ninguna, la ficha del contrato
+    le pedía a la IA «VERIFICAR LA FECHA DEL SERVICIO» y la IA lo copió al
+    escrito. Sin ninguna de las dos, (None, None), como antes.
+    """
+    radicacion = getattr(data, "fecha_radicacion", None)
+    del_formulario = radicacion or getattr(data, "fecha_recepcion", None)
+    if del_formulario:
+        return del_formulario, None
+    rips = _fechas_del_rips(data)
+    if rips and rips.fecha_ingreso:
+        return rips.fecha_ingreso.date(), rips
+    return None, None
+
+
 def _fecha_del_formulario(data):
-    """La fecha del servicio que trae el formulario, o None si no la trae.
+    """La fecha del servicio: la del formulario o, sin ella, la del RIPS.
 
     02-09-2026 (prueba 1). Con fecha, la plantilla fija nombra la UVB del año;
-    sin fecha, dice que hay que confirmarla. Nunca un año a ciegas. Va en un
-    helper de una línea para no engordar la llamada: hay una prueba que mira
-    una ventana fija de texto antes de `tipo_glosa = "TA_TARIFA"` y vigila que
-    la guarda del texto fijo siga exigiendo lo mismo de siempre.
+    sin fecha, dice que hay que confirmarla. Nunca un año a ciegas. El análisis
+    la calcula una sola vez con `_fecha_del_servicio` (25-09-2026).
     """
-    return getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
+    return _fecha_del_servicio(data)[0]
+
+
+def _fechas_del_rips(data):
+    """Las fechas del RIPS del expediente de la factura del formulario, o None."""
+    from app.services.rips_fechas_atencion import fechas_del_expediente
+
+    return fechas_del_expediente(str(getattr(data, "numero_factura", "") or ""))
+
+
+_LA_FECHA_DEL_RIPS_ES = {
+    "HOSPITALIZACION": "la de ingreso a hospitalización",
+    "URGENCIAS": "la de ingreso por urgencias",
+    "AMBULATORIO": "la de la primera atención",
+}
+
+
+def _nota_de_la_fecha_del_rips(fecha, rips) -> str:
+    """Lo que lee el gestor en «Revisado» cuando la fecha salió del RIPS; "" si no."""
+    if fecha is None or rips is None:
+        return ""
+    cual = _LA_FECHA_DEL_RIPS_ES.get(str(rips.tipo_atencion or "").upper(), "la de ingreso")
+    return (
+        f"La fecha del servicio no venía en el formulario: tomé {cual} que dice el "
+        f"RIPS del expediente ({rips.archivo or 'RIPS'}, {fecha.strftime('%d-%m-%Y')}). "
+        "Si la respuesta depende del contrato o de la tarifa, se escogieron con esa "
+        "fecha. Si la atención tuvo varias fechas, confírmela antes de radicar."
+    )
 
 
 def _hay_tarifa_pactada_para(eps: str, texto: str) -> bool:
@@ -10589,6 +10633,30 @@ class GlosaService:
         # solo el texto de la glosa, que es justo lo que se pudo leer.
         _evidencia_leida = (contexto_pdf or "") + "\n" + texto_base
 
+        # 25-09-2026 — LA FECHA DEL SERVICIO, UNA SOLA VEZ POR ANÁLISIS: la del
+        # formulario o, sin ella, la de ingreso del RIPS del expediente. Con
+        # ella se escogen el contrato y la tarifa en TODOS los caminos (texto
+        # fijo, dictamen directo, IA, red de vigencia y MAOS). La revisión
+        # encontró tres que seguían con la del formulario —y sin ella, con la
+        # de hoy— y el recuadro del GL-4646 seguía diciendo «VERIFICAR LA FECHA
+        # DEL SERVICIO». Se lee en un hilo aparte: el RIPS vive en el share.
+        #
+        # VA AQUÍ, ANTES DE ESCRIBIR NADA EN `self`. El `await` le cede el turno
+        # a otras tareas, y los lotes (/glosas/generar-lote, el de Salud Total)
+        # analizan varias glosas a la vez con el MISMO servicio. Puesto más
+        # abajo, entre `self._subconceptos_actuales = …` y sus lecturas, la
+        # otra glosa le cambiaba los subconceptos a esta: el prompt de una
+        # SO0101 salió con las objeciones de una AU0201 (revisión, 25-09).
+        try:
+            _fecha_servicio, _rips_servicio = await asyncio.to_thread(_fecha_del_servicio, data)
+        except Exception as _e_fs:  # noqa: BLE001 - sin el RIPS se sigue como antes
+            logger.debug(f"[FECHA-SERVICIO] no se pudo leer el RIPS: {_e_fs}")
+            _fecha_servicio = getattr(data, "fecha_radicacion", None) or getattr(
+                data, "fecha_recepcion", None
+            )
+            _rips_servicio = None
+        _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
         # glosa (caso real: dropdown="DISPENSARIO MEDICO" militar pero la
@@ -10814,8 +10882,11 @@ class GlosaService:
         # La malla es fuente de verdad del proyecto igual que la tabla, y no
         # depende de que alguien haya cargado un Excel en ese PC. Basta con que
         # UNA de las dos conozca el contrato para no negarlo.
+        #
+        # La fecha del servicio se calculó al empezar el análisis
+        # (`_fecha_servicio`, 25-09-2026).
         tiene_contrato = eps_key in (contratos_db or {}) or _la_malla_conoce_contrato(
-            eps_key, _fecha_del_formulario(data)
+            eps_key, _fecha_servicio
         )
 
         argumento_fijo = None
@@ -10865,9 +10936,7 @@ class GlosaService:
             and len(self._subconceptos_actuales) < 2
             # 25-08-2026: y que el servicio esté DENTRO del plazo del
             # contrato. Fuera del plazo el texto canónico afirma algo falso.
-            and _dmbug_cubierto_por_el_contrato(
-                getattr(data, "fecha_radicacion", None) or getattr(data, "fecha_recepcion", None)
-            )
+            and _dmbug_cubierto_por_el_contrato(_fecha_servicio)
         ):
             # Override institucional (Yesid abr 2026): las glosas TA* del
             # Dispensario Médico Bucaramanga (DMBUG) responden con el texto
@@ -10942,7 +11011,7 @@ class GlosaService:
                 codigo_det,
                 valor_raw,
                 texto_contextual=texto_base,
-                fecha_hecho=_fecha_del_formulario(data),
+                fecha_hecho=_fecha_servicio,
             )
             tipo_glosa = "TA_TARIFA"
 
@@ -11259,10 +11328,11 @@ class GlosaService:
             # La fecha del hecho decide QUÉ contrato aplica. La radicación de
             # la factura es la mejor fecha disponible en el formulario (la
             # atención la precede por días); sin ella, la recepción; sin
-            # ninguna, hoy — que era el comportamiento anterior.
-            _fecha_hecho = getattr(data, "fecha_radicacion", None) or getattr(
-                data, "fecha_recepcion", None
-            )
+            # ninguna, la de ingreso del RIPS del expediente (25-09-2026); sin
+            # RIPS, hoy — que era el comportamiento anterior.
+            # La nota de «Revisado» cuando salió del RIPS se agrega al armar el
+            # resultado, para que salga por todos los caminos.
+            _fecha_hecho = _fecha_servicio
             if modo_resp == "auditoria_previa":
                 from app.services.glosa_ia_prompts import get_system_prompt_auditoria
 
@@ -12211,11 +12281,7 @@ class GlosaService:
                 try:
                     from app.services.glosa_ia_prompts import get_contrato
 
-                    _ctr = get_contrato(
-                        str(data.eps),
-                        getattr(data, "fecha_radicacion", None)
-                        or getattr(data, "fecha_recepcion", None),
-                    )
+                    _ctr = get_contrato(str(data.eps), _fecha_servicio)
                     _num_contrato_real = _ctr.get("numero", "") if _ctr else ""
                 except Exception:
                     pass
@@ -12720,8 +12786,7 @@ class GlosaService:
 
                 _ficha_vig = _get_ctr_v(
                     str(getattr(data, "eps", "") or ""),
-                    getattr(data, "fecha_radicacion", None)
-                    or getattr(data, "fecha_recepcion", None),
+                    _fecha_servicio,
                 )
                 if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
                     _num_ficha = str(_ficha_vig.get("numero") or "").strip()
@@ -13325,10 +13390,7 @@ class GlosaService:
                     except Exception:
                         _val_maos = None
                     _parr_maos = _maos.parrafo_para_el_dictamen(
-                        texto_base,
-                        _val_maos,
-                        getattr(data, "fecha_radicacion", None)
-                        or getattr(data, "fecha_recepcion", None),
+                        texto_base, _val_maos, _fecha_servicio
                     )
                     # En MAYÚSCULA a los dos lados: el párrafo escribe
                     # «Anexo No. 9» y `arg_ia.upper()` lo vuelve «NO.».
@@ -13946,12 +14008,18 @@ class GlosaService:
                     else []
                 )
                 if _plata:
+                    # Con la fecha del RIPS (25-09-2026) el motor sí sabe la
+                    # fecha: no se le dice al gestor que no la tiene.
+                    _por_que = (
+                        "El motor no tiene el tarifario ni la fecha del servicio"
+                        if _fecha_servicio is None
+                        else "El motor no hizo esa cuenta"
+                    )
                     _correcciones.append(
                         "OJO: la argumentación afirma cosas de dinero que el motor "
-                        "no calculó (" + ", ".join(_plata) + "). El motor no tiene "
-                        "el tarifario ni la fecha del servicio: a la entidad le "
-                        "basta pedir la liquidación para tumbar la respuesta. "
-                        "Bórrelas o respáldelas antes de radicar."
+                        "no calculó (" + ", ".join(_plata) + "). " + _por_que + ": a la "
+                        "entidad le basta pedir la liquidación para tumbar la "
+                        "respuesta. Bórrelas o respáldelas antes de radicar."
                     )
                     logger.warning(f"[PLATA-INVENTADA] el modelo escribió: {_plata}")
             except Exception as _e_pi2:
@@ -15343,6 +15411,13 @@ class GlosaService:
         except Exception as _e_rb:
             logger.debug(f"[RIESGO-BLOQUEO] no elevado: {_e_rb}")
 
+        # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
+        # también los de salida temprana: el texto fijo y el dictamen directo
+        # escogen el contrato con esa fecha. No es una corrección inventada:
+        # es de dónde salió un dato.
+        if _nota_fecha_rips:
+            _correcciones = [_nota_fecha_rips] + list(locals().get("_correcciones") or [])
+
         resultado = GlosaResult(
             tipo=f"RESPUESTA {cod_res}",
             resumen=f"DEFENSA TÉCNICA: {pac_ia}",
@@ -15365,6 +15440,9 @@ class GlosaService:
             # caminos de salida temprana que no pasan por el bloque de redes:
             # en esos el campo va vacío, que es la verdad, no una lista falsa.
             correcciones=(locals().get("_correcciones") or None),
+            # La misma fecha, para la constancia contractual del expediente:
+            # así no vuelve al share ni puede salir con otra.
+            fecha_servicio_rips=(_fecha_servicio if _rips_servicio is not None else None),
             confianza=confianza,
             auto_pilot=auto_pilot,
             # Mejora #3: campos estructurados confirmados (None si flag OFF o

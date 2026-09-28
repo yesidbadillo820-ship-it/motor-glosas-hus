@@ -238,6 +238,11 @@ class GlosaResult(BaseModel):
     # el texto— pero no se lo decía a la pantalla. Ahora lo dice, y por qué.
     bloqueado_para_radicar: Optional[bool] = None
     motivos_bloqueo: Optional[list[str]] = None
+    # 25-09-2026 — La fecha del servicio que el motor tomó del RIPS del
+    # expediente porque el formulario no traía ninguna. None si vino del
+    # formulario o si no hubo. La constancia contractual del expediente usa
+    # esta misma: no vuelve a leer el share ni puede salir con otra fecha.
+    fecha_servicio_rips: Optional[date] = None
 
 
 class GlosaHistorialItem(BaseModel):
