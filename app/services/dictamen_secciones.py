@@ -24,6 +24,7 @@ lógica de strings.
 import re
 
 __all__ = [
+    "argumentacion_html",
     "extraer_codigo_principal_del_dictamen",
     "extraer_seccion_por_codigo",
     "indice_codigos_del_dictamen",
@@ -169,3 +170,50 @@ def indice_codigos_del_dictamen(dictamen: str) -> list[str]:
         if c and c not in codigos:
             codigos.append(c)
     return codigos
+
+
+# 28-09-2026 — LO QUE ESCRIBIÓ LA IA, SIN LO QUE PUSO EL MOTOR ALREDEDOR.
+# Los controles del escrito («¿contesta lo que la entidad objetó?», «¿trae la
+# razón clínica?», «¿muestra la cuenta?») leían el dictamen entero: la tabla de
+# cabecera, el renglón del servicio, el contrato, la tarifa, el fundamento
+# normativo y la relación de soportes. Con eso se daban por satisfechos solos.
+# En la corrida de la tarde de la HUS0000538275 (GL-4662, CL0101) el párrafo
+# clínico no traía página ni fecha, y el aviso no salió porque la relación de
+# soportes dice «Historia clínica … 14-05-2026».
+#
+# El título es el que pone `GlosaService._generar_dictamen_html` («ARGUMENTACIÓN
+# JURÍDICA») y el de cada sección de otro código en `multi_codigo`
+# («ARGUMENTACIÓN JURÍDICA — CÓDIGO X»): lo contestado en la sección de otro
+# código también es argumento.
+_PAT_TITULO_ARGUMENTO = re.compile(
+    r"ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA[^<]{0,40}</h4>\s*(?=<div\b)", re.IGNORECASE
+)
+_PAT_DIV = re.compile(r"<(/?)div\b[^>]*>", re.IGNORECASE)
+
+
+def argumentacion_html(dictamen_html: str | None) -> str:
+    """El HTML de lo que va bajo «ARGUMENTACIÓN JURÍDICA», sin nada más.
+
+    Junta el bloque principal y los de las secciones de otros códigos, en su
+    orden. Cadena vacía si el texto no tiene ese bloque: un argumento suelto,
+    un texto fijo o un dictamen al que le falta el cierre del bloque. Quien la
+    use decide qué hacer entonces; lo normal es seguir con el texto entero,
+    como antes.
+    """
+    d = dictamen_html or ""
+    bloques: list[str] = []
+    for titulo in _PAT_TITULO_ARGUMENTO.finditer(d):
+        abre = _PAT_DIV.match(d, titulo.end())
+        if not abre:
+            continue
+        profundidad = 1
+        for etiqueta in _PAT_DIV.finditer(d, abre.end()):
+            profundidad += -1 if etiqueta.group(1) else 1
+            if profundidad == 0:
+                bloques.append(d[abre.end() : etiqueta.start()])
+                break
+        else:
+            # Sin cierre no se sabe dónde termina el argumento: mejor nada
+            # que un pedazo que se lleve la relación de soportes.
+            return ""
+    return " ".join(bloques)

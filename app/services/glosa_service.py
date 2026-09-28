@@ -47,8 +47,20 @@ class DictamenSinArgumentoError(RuntimeError):
 
 
 def _solo_texto_argumento(argumento: str) -> str:
-    """El texto real del argumento, sin etiquetas ni espacios de relleno."""
-    limpio = re.sub(r"<[^>]+>", " ", argumento or "")
+    """El texto real del argumento, sin etiquetas ni espacios de relleno.
+
+    28-09-2026 — si le llega el dictamen entero, devuelve solo lo que va bajo
+    «ARGUMENTACIÓN JURÍDICA» (ver `dictamen_secciones.argumentacion_html`).
+    Hasta hoy solo le quitaba las etiquetas, y los nueve controles que la usan
+    con el dictamen entero leían también la tabla de cabecera, el renglón del
+    servicio, el contrato, la tarifa y la relación de soportes: ahí encontraban
+    la palabra, la cifra o la fecha que buscaban, y no avisaban. El 01-09 ya se
+    había visto con las objeciones sin contestar («se pregunta solo por el
+    argumento»), pero el arreglo pasaba por esta misma función.
+    """
+    from app.services.dictamen_secciones import argumentacion_html
+
+    limpio = re.sub(r"<[^>]+>", " ", argumentacion_html(argumento) or argumento or "")
     limpio = limpio.replace("&nbsp;", " ")
     return re.sub(r"\s+", " ", limpio).strip()
 
@@ -14241,40 +14253,49 @@ class GlosaService:
             # El listón es bajo a propósito: basta con que el escrito nombre UNA de
             # las palabras que distinguen el reclamo. No se califica la redacción —
             # se caza al escrito que se fue por otro lado por completo.
+            #
+            # 28-09-2026 — y ahora también con la observación de la entidad, la
+            # frase que la caja de conceptos pone al final del texto (corrida de la
+            # tarde de la HUS0000538275: el AU0602 y el CL0101 contestaron otra
+            # cosa y salieron en verde). Ver `lo_que_pide_la_entidad`. El escrito
+            # se lee sin la tabla ni la relación de soportes (`_solo_texto_argumento`).
             try:
+                from html import escape as _esc_html
+
                 from app.services.lo_que_pide_la_entidad import (
                     el_escrito_contesta,
                     lo_que_echa_de_menos,
+                    por_que_no_contesta,
                 )
 
                 _reclamo_eps = lo_que_echa_de_menos(str(getattr(data, "tabla_excel", "") or ""))
-                if _reclamo_eps and not el_escrito_contesta(
-                    _solo_texto_argumento(dictamen) or "", _reclamo_eps
-                ):
+                _argumento_eps = _solo_texto_argumento(dictamen) or ""
+                if _reclamo_eps and not el_escrito_contesta(_argumento_eps, _reclamo_eps):
+                    _por_que = por_que_no_contesta(_argumento_eps, _reclamo_eps)
                     dictamen = dictamen.rstrip() + (
                         '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
                         'padding:16px;margin:15px 0;border-radius:8px;">'
                         '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO NO HABLA '
                         "DE LO QUE LA ENTIDAD PIDIÓ</h4>"
                         '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"La entidad reclama <b>«{_reclamo_eps['objeto']}»</b> y el escrito no "
-                        "lo nombra ni una vez. Responde a otra cosa —normalmente al tipo de "
+                        f"{_esc_html(_por_que)} Responde a otra cosa —normalmente al tipo de "
                         "glosa, no a esta glosa— y cita normas correctas sobre un asunto que "
                         "nadie discutió. La entidad lo lee, ve que no le contestaron, y "
                         "ratifica sin entrar al fondo. <b>Use «Refinar con IA» y pídale que "
                         "conteste eso, con esas palabras.</b></p></div>"
                     )
+                    # «antes de radicar»: con eso la pantalla lo pone en «Revise», no
+                    # en «Revisado» («no hace falta que haga nada»).
                     _correcciones.append(
-                        "OJO: el escrito no nombra lo que la entidad reclama "
-                        f"(«{_reclamo_eps['objeto'][:70]}»). El dictamen quedó marcado como "
-                        "NO listo para radicar."
+                        f"OJO: {_por_que[:260]} Contéstelo antes de radicar: el dictamen quedó "
+                        "marcado como NO listo."
                     )
                     logger.warning(
-                        f"[NO-CONTESTA] la entidad pide «{_reclamo_eps['objeto'][:60]}» "
-                        "y el escrito no lo nombra"
+                        f"[NO-CONTESTA] la entidad {'objeta' if _reclamo_eps.get('origen') else 'pide'} "
+                        f"«{_reclamo_eps['objeto'][:60]}» y el escrito no lo contesta"
                     )
             except Exception as _e_tsc:
-                logger.debug(f"[TARIFA-SIN-CUENTA] red no aplicada: {_e_tsc}")
+                logger.debug(f"[NO-CONTESTA] red no aplicada: {_e_tsc}")
 
             # 15-09-2026 — JURAR QUE SE CUMPLE UN ANEXO QUE NO SE PUEDE LEER.
             # Tres de los cinco dictámenes de la tanda 1 (soportes) se
@@ -15516,6 +15537,22 @@ class GlosaService:
             riesgo = elevar_por_bloqueo(riesgo, _motivos_bloqueo)
         except Exception as _e_rb:
             logger.debug(f"[RIESGO-BLOQUEO] no elevado: {_e_rb}")
+
+        # 28-09-2026 — lo mismo con la confianza, el auto-pilot y el porcentaje
+        # de éxito: con «NO LISTO» ninguno dice ENVIAR, enviable ni 95 %. Se
+        # calculaban antes de saber del bloqueo (corrida de la tarde de la 538275).
+        try:
+            from app.services.auto_pilot_decision import frenar_por_bloqueo
+            from app.services.confidence_scorer import bajar_por_bloqueo
+
+            confianza = bajar_por_bloqueo(confianza, _motivos_bloqueo)
+            auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo)
+            if _motivos_bloqueo:
+                # Sin las citas: ya se descontaron una vez. Solo el techo de
+                # «confianza + 10».
+                score = _ajustar_score_por_evidencia(score, None, confianza)
+        except Exception as _e_cb:
+            logger.debug(f"[CONFIANZA-BLOQUEO] no aplicado: {_e_cb}")
 
         # 25-09-2026 — La nota de la fecha del RIPS va por todos los caminos,
         # también los de salida temprana: el texto fijo y el dictamen directo

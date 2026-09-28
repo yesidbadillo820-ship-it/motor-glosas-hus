@@ -449,7 +449,13 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
                 "razón clínica (regla ④) y, si la glosa trae varias objeciones, lo que "
                 "pidan las demás reglas del caso."
                 if es_pertinencia
-                else ""
+                # 28-09-2026 — la única excepción fuera de CL: si el prompt trae la
+                # observación de la entidad, contestarla. Sin esto las dos órdenes
+                # se contradecían y la plantilla sola sale bloqueada por no
+                # contestar (ver `lo_que_pide_la_entidad`).
+                else " Única excepción: si más arriba viene «LO QUE LA ENTIDAD OBJETA EN "
+                "ESTE SERVICIO», el párrafo corto que la contesta va justo ANTES del cierre, "
+                "sin normas nuevas."
             )
         )
         partes.append("═══════════════════════════════════════════════════════════════════")

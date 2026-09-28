@@ -145,6 +145,7 @@ def celebraciones(
 @router.get("/confianza/{glosa_id}")
 def confianza(
     glosa_id: int,
+    bloqueado: bool = False,
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_usuario_actual),
 ):
@@ -152,6 +153,10 @@ def confianza(
 
     Solo-lectura: no cambia el dictamen. Explica por qué confiar (contrato
     real, soportes, norma) para que el gestor no vea una caja negra.
+
+    `bloqueado` lo manda la pantalla cuando el análisis marcó el dictamen «NO
+    LISTO PARA RADICAR» (28-09-2026): lo que bloquea por las citas no queda
+    escrito en el dictamen guardado.
     """
     g = db.query(GlosaRecord).filter(GlosaRecord.id == glosa_id).first()
     if not g:
@@ -174,7 +179,7 @@ def confianza(
         numero_contrato = ""
 
     return confianza_dictamen.analizar_confianza(
-        g.dictamen, numero_contrato=numero_contrato, score=g.score
+        g.dictamen, numero_contrato=numero_contrato, score=g.score, bloqueado=bloqueado
     )
 
 

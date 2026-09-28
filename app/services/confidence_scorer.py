@@ -393,3 +393,50 @@ def calcular_confianza(
         "breakdown": breakdown,
         "faltantes": faltantes,
     }
+
+
+# 28-09-2026 — EL BLOQUEO MANDA TAMBIÉN AQUÍ. Es el defecto que el 09-09 se
+# arregló con el riesgo (`riesgo_ratificacion.elevar_por_bloqueo`) y quedó
+# vivo en la confianza: en la corrida de la tarde de la HUS0000538275, el AU0601
+# (GL-4660) salió con «⛔ NO LISTO PARA RADICAR» y «🟢 Confianza alta» en la
+# misma tarjeta. Con el freno de la observación, el AU0602 habría salido
+# «NO LISTO» con «85 % ENVIAR». El auditor, entre los dos, le cree al verde.
+#
+# Si el motor no deja radicar, la confianza no pasa de REVISAR y cada motivo
+# queda a la vista en el desglose y en «te falta».
+_TECHO_CON_BLOQUEO = 0.69  # justo debajo del 0.70 de ENVIAR
+
+
+def bajar_por_bloqueo(confianza: Optional[dict], motivos_bloqueo) -> Optional[dict]:
+    """La confianza de un dictamen que el propio motor no deja radicar.
+
+    Sin bloqueo no toca nada: `calcular_confianza` sigue mandando.
+    """
+    if not confianza or not motivos_bloqueo:
+        return confianza
+    bajada = dict(confianza)
+    try:
+        if float(bajada.get("score") or 0) > _TECHO_CON_BLOQUEO:
+            bajada["score"] = _TECHO_CON_BLOQUEO
+    except (TypeError, ValueError):
+        bajada["score"] = _TECHO_CON_BLOQUEO
+    if bajada.get("recomendacion") == "ENVIAR":
+        bajada["nivel"] = "medio"
+        bajada["color"] = "#d97706"
+        bajada["recomendacion"] = "REVISAR"
+    breakdown = list(bajada.get("breakdown") or [])
+    faltantes = list(bajada.get("faltantes") or [])
+    for motivo in motivos_bloqueo:
+        breakdown.append(
+            {
+                "factor": f"El motor no deja radicar el escrito: {motivo}",
+                "puntos_max": 0.0,
+                "puntos_obtenidos": 0.0,
+                "ok": False,
+                "explicacion": "Mientras esto siga, la confianza no pasa de REVISAR.",
+            }
+        )
+        faltantes.append(f"Corregir lo que impide radicar: {motivo}")
+    bajada["breakdown"] = breakdown
+    bajada["faltantes"] = faltantes
+    return bajada
