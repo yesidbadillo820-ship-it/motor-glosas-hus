@@ -10,6 +10,23 @@
 
 ---
 
+> **Cuenta corregida (28-09, a pregunta de Yesid).** Las corridas de la
+> 538275 están numeradas en esta bitácora desde la GL-4639. Contando por los
+> consecutivos, el lote se ha corrido **7 veces**: GL-4633 a GL-4653, tres por
+> corrida (24-09 tarde, 24-09 noche dos veces, 25-09 tarde y noche, 28-09 dos
+> veces). A eso se suma el AU0602 suelto de la mañana del 24-09 (GL-4632). La
+> que aquí se llama «sexta» es la séptima.
+> - **PR fusionados para esta factura:** 13, del #809 al #826, en 5 días; 4 de
+>   ellos el 28-09.
+> - **Veces que Claude pidió volver a correr el lote:** 17, en 15 momentos
+>   distintos (registro de la conversación).
+> - **Lección:** el CL0101 no contestó la estancia en ninguna corrida desde la
+>   GL-4641. La causa, la plantilla del banco copiada palabra por palabra, se
+>   buscó apenas en la séptima: antes se arreglaron cosas reales pero que no
+>   eran esa causa.
+> - **Regla desde hoy:** no se pide otra corrida sin decir qué se quiere
+>   comprobar y por qué no se puede comprobar sin la IA real.
+
 ### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
 
 **Lo que confirmó la corrida** (registro del PC, `data\servidor.log`):
