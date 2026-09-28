@@ -168,6 +168,7 @@ historia clínica, RIPS y factura electrónica.
         en ADRES y DISPENSARIO_HUS_CORTO) se tomaba por el PDF, y la IA
         recibía la firma digital;
       - el XML con la factura escapada, o con otro prefijo, no se leía.
+    - Verificación local: **VERDE**, 14.666 pruebas pasan y 36 omitidas.
 - **Visto de paso, sin tocar (viene de antes):**
   - «Re-analizar con IA» (`/glosas/{id}/reanalizar`) y `/glosas/generar-lote`
     no leen el expediente, aunque el botón dice «usando los datos del
