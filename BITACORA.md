@@ -67,14 +67,26 @@ historia clínica, RIPS y factura electrónica.
   hasta 5 PDF, con la epicrisis adelante; la que arma el contexto de la IA es
   esta otra.
 
-**Propuesta, para decidir (tiene costo):**
-- Escoger los documentos que se leen según lo que exige la causal, con el
-  orden del auditor forense, para que quede una sola regla.
-- No gastar cupos en el RIPS ni en el XML.
-- Leer hasta 5 documentos.
-- Costo: más texto en cada consulta (hasta 25.000 caracteres de soportes en
-  vez de 15.000). Además, como cambia lo que recibe la IA, cada glosa que se
-  vuelva a analizar consulta la IA de nuevo la primera vez.
+**Decidido por Yesid (28-09): «por causal, hasta 5». Hecho el mismo día:**
+- Primero van los documentos que exige la causal, y después el orden del
+  auditor forense. Ahora hay una sola regla para escoger.
+- El RIPS, el XML y el CUV no se leen de relleno. Solo entran cuando la causal
+  los pide, como FA o DE.
+- Se leen hasta 5 documentos, 5.000 caracteres de cada uno, como antes.
+- Con el expediente real de esta factura, el CL0101 recibe ahora la historia
+  clínica, la epicrisis, la factura, la hoja de medicamentos y la descripción
+  quirúrgica (DQX). Con el código de antes recibía 3 de 13: historia clínica,
+  RIPS y factura.
+- La hoja de estancia (PDE) sigue por fuera en esta factura, porque va detrás
+  en el orden del forense.
+- Costo:
+  - hasta 25.000 caracteres de soportes por consulta, en vez de 15.000;
+  - si alguno de los documentos nuevos es escaneado, se le pasa OCR;
+  - cada glosa que se vuelva a analizar consulta la IA de nuevo la primera
+    vez.
+- Pruebas: `tests/test_api/test_la_ia_lee_lo_que_exige_la_causal.py` (13), con
+  los 13 archivos reales del expediente.
+- Verificación local y revisión corta: corrían al escribir esto.
 
 Falta grabar los tres papeles en el juego dorado, en el PC.
 
@@ -21688,9 +21700,10 @@ vez que se vuelvan a analizar. Falta:
 2. Grabar los tres papeles (GL-4648 a GL-4650) en el juego dorado, en el PC
    y con la sesión normal: `python tools/grabar_caso_real.py "ruta\del\PDF
    consolidado.pdf"`.
-3. **Decidir la propuesta de los documentos que lee el motor** (ver la
-   entrada de arriba). Es la causa de que el CL0101 no dé la razón clínica de
-   la estancia.
+3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
+   («por causal, hasta 5»; ver la entrada de arriba). Falta fusionar el PR y
+   volver a correr el CL0101 de la 538275, para ver si ya da la razón clínica
+   de la estancia.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
