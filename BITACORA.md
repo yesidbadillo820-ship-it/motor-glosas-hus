@@ -27,6 +27,41 @@
 > - **Regla desde hoy:** no se pide otra corrida sin decir qué se quiere
 >   comprobar y por qué no se puede comprobar sin la IA real.
 
+> **¿Cómo se llega a 20.000 glosas al mes? (28-09, pregunta de Yesid).**
+> «Si recibo al mes 20.000 glosas… ¿cómo vamos a hacer para que las 19.999
+> salgan bien y no tengamos que fusionar 500.000 PR?». Antes de contestar se
+> comprobó en el repositorio:
+> - **Casos reales grabados en el juego dorado: 22, y 21 son de una sola
+>   factura** (FAMISANAR, HUS0000549506). Ninguno del Dispensario y ninguno
+>   AU ni CL. De las 7 corridas de la 538275 no quedó ninguno grabado.
+> - **Grabar en el PC hoy no dura.** Cada vez que llega código nuevo, el
+>   autodespliegue hace `git reset --hard` (`tools/autodeploy_motor_local.cmd`,
+>   renglón 223). Eso devuelve `tests/golden/casos_glosas.json` a lo que hay
+>   en el repositorio, así que lo que se grabe en el PC se pierde en la
+>   siguiente actualización. Está comprobado en el código; no se ha visto
+>   pasar en el PC. Mientras se arregla, el PDF consolidado se manda al chat
+>   y se graba desde acá, que es como entraron los 22.
+> - **Los controles del juego dorado solo revisan los papeles guardados.**
+>   Revisan ese texto tal cual está, no cada escrito nuevo que sale del motor.
+> - **No se mide cuántos escritos se radican sin tocarlos.** El anexo de
+>   auditoría tiene ese indicador («Reproceso»), con línea base «No medido».
+> - **El volumen no cuadra con el plan.** Al 09-09, la base del motor tenía
+>   397 glosas en total. El costo de IA del anexo (§10.11) se calculó para
+>   600 a 1.000 objeciones al mes, así que 20.000 es de 20 a 33 veces más. Al
+>   único precio medido (US$0,058 por llamada), 20.000 glosas a una llamada
+>   cada una son unos US$1.160 al mes, sin contar reintentos ni el auditor
+>   forense.
+> - **Propuesta, pendiente de la decisión de Yesid:**
+>   1. Que lo grabado no se borre y se grabe solo.
+>   2. Medir con una muestra de 100 glosas de todas las causales, no con una
+>      factura.
+>   3. Un semáforo por escrito («listo», «revise», «no radicar») con los
+>      controles que ya existen, para revisar solo lo que no está en verde.
+>   4. Que lo que sale de datos (código, valor, fechas, documentos) lo escriba
+>      el motor, y la IA escriba solo el argumento.
+>   5. Una entrega por semana, comprobada contra los casos grabados, en vez
+>      de una corrida por cada arreglo.
+
 ### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
 
 **Lo que confirmó la corrida** (registro del PC, `data\servidor.log`):
@@ -22141,6 +22176,11 @@ vez que se vuelvan a analizar. Falta:
    - si el AU0602 marca las tres citas inventadas, no dos.
 5. Grabar los papeles de la sexta corrida (GL-4651 a GL-4653) en el juego
    dorado, en el PC y con la sesión normal.
+   **Ojo con los puntos 2 y 5 (visto el 28-09):** lo que se grabe en el PC se
+   pierde en la siguiente actualización, porque el autodespliegue devuelve
+   el juego dorado a lo del repositorio (ver la nota de arriba, «¿Cómo se
+   llega a 20.000 glosas al mes?»). Mientras se arregla, el PDF consolidado
+   se manda al chat y se graba desde acá.
 6. **Gemini sin saldo y Anthropic bloqueado por la red del hospital**
    (28-09). Sin ellos no corren el OCR de los escaneados ni el auditor
    forense con los PDF. Mientras tanto, el mapa lo arma Groq con el texto.
