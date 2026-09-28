@@ -144,6 +144,12 @@ Después de leer `BITACORA.md`, la PRIMERA respuesta de un chat nuevo debe:
   inicialmente; si no es obvio qué hoja o grupo usar, preguntar antes de
   procesar todo el archivo. (Lección del 24-08: el cruce se hizo con la Hoja1
   de 10.017 facturas cuando el trabajo del auditor era la hoja de 5.122.)
+- **Un valor que el auditor da de forma explícita (un GI, un código, un
+  nombre, una fecha) se usa tal cual.** Si los datos sugieren otro, se avisa
+  en una línea y se aplica el del auditor; nunca se cambia por uno
+  «recuperado» de carpetas o archivos viejos. (Lección del 28-09: pidió
+  GI-33-5531-2026 para el Dispensario y GI-33-5532-2026 para COOSALUD, y la
+  entrega puso 5486 y 5434, sacados de los paquetes anteriores.)
 - Antes de cargar notas crédito al SIMED, validar el CUV
   (`tools/verificar_cuv_notas.py`) — el portal acepta notas con CUV inválido
   pero quedan mal radicadas.

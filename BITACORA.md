@@ -3560,6 +3560,85 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 28-09-2026 — 09_SEPTIEMBRE: el GI que pidió el auditor, y un bot que arma el paquete
+
+**El pedido.** En la hoja INICIAL del `09_SEPTIEMBRE.xlsx`, sólo las filas de
+YESID con el CONSECUTIVO GI vacío: ponerles **GI-33-5531-2026** a las del
+Dispensario y **GI-33-5532-2026** a las de COOSALUD, llenar FECHA NOTIFICACION
+ENTIDAD y MEDIO DE NOTIFICACION con lo que ya se subió a los portales, y armar
+la carpeta de cada GI con su subcarpeta **SOPORTES** y un **PDF con el nombre
+del GI** (el modelo es el `GI-33-5487-2026.pdf`).
+
+**Lo que salió mal primero.** La primera entrega no usó los números del
+auditor:
+- a las 28 del Dispensario les puso el GI-33-5486-2026;
+- a 560 de COOSALUD, el GI-33-5434-2026. Los dos números salieron de las
+  carpetas de los paquetes anteriores;
+- el 5532 quedó sólo en 665 filas y el 5531 no se usó;
+- el PDF del 5532 se armó con una sola carpeta (160 páginas) y SOPORTES
+  quedó vacía.
+
+Ese Excel (`09_SEPTIEMBRE_GI_COMPLETADO.xlsx`) **se descarta**. Por esto quedó
+una regla nueva en `CLAUDE.md`: **el valor que el auditor da de forma
+explícita se usa tal cual**. Si los datos sugieren otro, se avisa en una
+línea y se aplica el del auditor.
+
+**Lo que se entregó: `tools/armar_gi_notificacion.py`.**
+- Toma sólo las filas de YESID con el GI vacío: **28 del Dispensario y 1.225
+  de COOSALUD**. Las que ya tienen algo escrito en el GI no se tocan.
+- Les pone el GI que da el auditor, tal cual.
+- Busca los pantallazos en `D:\USUARIO CARTERA\Documents` y en las carpetas
+  donde los robots los dejan por defecto:
+  - los de COOSALUD se llaman `HUS…_cierre.png` y su fecha es la del archivo;
+  - los del SIMED traen la fecha en el nombre.
+- Con el pantallazo pone la fecha de notificación y el medio PLATAFORMA. Si
+  una factura no tiene pantallazo, **no se inventa la fecha**: las dos celdas
+  quedan vacías y la factura sale como SIN EVIDENCIA en el control. Si la
+  fecha o el medio ya estaban escritos, se dejan como estaban.
+- Si una factura tiene pantallazos de varias fechas, toma el primero desde la
+  fecha de la glosa. Si sólo hay uno de antes de la glosa, lo toma y lo deja
+  marcado para revisar.
+- Arma `GI-33-5531-2026\` y `GI-33-5532-2026\`, cada una con SOPORTES y el
+  PDF. El PDF lleva carátula y el GI al pie de cada hoja, y sale de la
+  herramienta de siempre.
+- Guarda `09_SEPTIEMBRE_GI.xlsx` al lado del original, que no se toca, y
+  `09_SEPTIEMBRE_GI_CONTROL.xlsx` con el detalle factura por factura.
+
+**Cómo se probó.** Con el Excel real y carpetas simuladas:
+- las 1.253 filas quedaron con su GI;
+- la fecha y el medio, sólo donde había pantallazo;
+- las hojas RATIFICADA y DEVOLUCIONES, idénticas;
+- **ni un dígito cambiado** en los valores. La librería de Excel redondeaba
+  38 valores en la cifra 17, y se corrigió.
+
+Quedaron 19 pruebas automáticas.
+
+**Lo que ya se sabe que va a salir sin evidencia** (según la bitácora del
+17-09):
+- **HUS0000548749**: no se cargó; salió del cargue por ser de calidad y está
+  con ZULAY GONZALEZ.
+- **HUS0000548558**: el portal no mostró el mensaje de éxito y no hubo
+  pantallazo.
+- **HUS0000547990** (COOSALUD): era la única de las 665 sin pantallazo de
+  cierre al 17-09.
+
+**Otro hallazgo.** Diez filas de YESID del Dispensario tienen escrito
+**#N/A** en el GI: 541223, 546722, 547328, 548588, 549063, 549713, 549861,
+551425, 551822 y 551985. No están vacías, así que no se tocaron.
+
+A pedido de Yesid se le reenviaron las reglas fijas en limpio y se le armó un
+informe sobre el incumplimiento.
+
+### 25-09-2026 — HUS0000538275: no hay pantallazo de la respuesta en el SIMED
+
+Se buscó la prueba de que la factura se contestó en el portal. En el disco
+sólo está el renglón del reporte del robot del 31-08
+(`reporte_glosa_31ago.csv`): **«NO_PENDIENTE — la factura no está en
+pendientes (¿ya finalizada?)»**. Con ese estado el robot no toma pantallazo
+—sólo lo toma cuando él mismo cierra la respuesta—, así que **la imagen no
+existe**. Para tenerla hay que entrar al SIMED, abrir la factura y capturar la
+pantalla a mano.
+
 ### 25-09-2026 — Frente 13 (manga): la edición coleccionista de «La Guerra del Dios Creador», terminada
 
 **Qué se hizo.** El lector anterior era un texto con colores. Se rehízo
@@ -20487,6 +20566,19 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   vieja de Groq. Conviene quitarlo, con cuidado: ese bot corre sin parar como
   vigilante y le aplica la regla del byte (ver arriba). No se tocó en este
   cambio.
+### Cartera — 09_SEPTIEMBRE, GI-33-5531-2026 y GI-33-5532-2026 (28-09)
+
+- **Correr el bot en el PC**, con la sesión normal, sin administrador, y
+  pasar lo que imprime:
+  `cd C:\motor-glosas\repo; py tools\armar_gi_notificacion.py --gi-dispensario GI-33-5531-2026 --gi-coosalud GI-33-5532-2026`.
+  Si el Excel no está en Descargas ni en el Escritorio, se agrega
+  `--excel "ruta\09_SEPTIEMBRE.xlsx"`.
+- Revisar en `09_SEPTIEMBRE_GI_CONTROL.xlsx` las SIN EVIDENCIA y las marcadas
+  para revisar. Si sus pantallazos están en otra carpeta, se vuelve a correr
+  con `--buscar-tambien "esa carpeta"`.
+- Las diez filas con **#N/A** en el GI (ver la entrada del 28-09): decidir qué
+  GI llevan.
+- **HUS0000538275**: capturar en el SIMED el pantallazo de la respuesta.
 
 ### Motor del hospital y AU0602 (24-09, tarde — ver la entrada de arriba)
 
@@ -22296,6 +22388,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Cartera, 28-09 — ya mismo:** correr `tools\armar_gi_notificacion.py` en el
+PC con el 09_SEPTIEMBRE (GI-33-5531-2026 para el Dispensario y
+GI-33-5532-2026 para COOSALUD), pasar la salida y revisar el control. Ver
+PENDIENTE.
 
 **Lo primero, 28-09:** ya están fusionados el PR #820 (el guion especial y
 la limpieza de la cláusula inventada), el **PR #821** (el cambio de nombres:
