@@ -10,6 +10,76 @@
 
 ---
 
+### Quinta corrida de la HUS0000538275 (GL-4648 a GL-4650), con el #822 en el PC (28-09, mañana)
+
+**Confirmado con el caso real:**
+- **La fecha del RIPS funciona.** En «Revisado» de las tres glosas dice que la
+  fecha salió del RIPS del expediente (`RIPS_900006037_HUS538275.json`):
+  ingreso a hospitalización el 11-07-2026.
+  - Con esa fecha rige el contrato 440-DIGSA/DMBUG-2025, que iba hasta el
+    30-07-2026. El recuadro dice «CONTRATO NO. 440-DIGSA/DMBUG-2025 ·
+    SOAT/SMLV -20 %».
+  - Ya no aparece «VERIFICAR LA FECHA DEL SERVICIO» ni la duda sobre la
+    vigencia.
+- **El verificador ya marca los artículos sin texto.** En el CL0101 marcó el
+  «Art. 17 LEY 23/1981».
+- **El Decreto 1795/2000 ya se cita por su nombre**, sin número de artículo.
+- **No sale la cláusula anti-rebatimiento**, y las tres peticiones salen
+  completas.
+
+**Lo que sigue mal (ninguno se radica como salió):**
+- **GL-4648 (AU0601):**
+  - Les atribuye a normas lo que no dicen: que la Res. 2284/2023 «excluye la
+    aplicación de AU0601 cuando no existe incongruencia real», que el Decreto
+    1795/2000 «exime de autorización previa los procedimientos de alta
+    complejidad», y que por eso la autorización previa «no es exigida».
+  - Dice «Ley 1438/2011, artículos 56 y 57, que garantizan respuesta en diez
+    días hábiles». El art. 57, en el texto que tiene el propio motor, le da al
+    hospital 15 días hábiles para responder; los 10 días son los de la entidad
+    para decidir. Es el flanco que marcó el auditor de la entidad («el plazo,
+    contado al revés»).
+  - Lo que sí sirve es el argumento de un drenaje por cada lado en la
+    mamoplastia bilateral. Hay que comprobarlo en la historia clínica.
+- **GL-4649 (AU0602):**
+  - Dice «EL CONTRATO ESTABLECE QUE LOS MATERIALES INCLUIDOS EN EL ANEXO
+    TARIFARIO NO REQUIEREN AUTORIZACIÓN PREVIA ADICIONAL». No está comprobado.
+    El motor tiene en su base cláusulas del contrato del Dispensario (lo dice
+    la pantalla del CL0101), pero desde aquí no se ven: hay que confirmarlo
+    contra el contrato.
+  - Sigue sin contestar la objeción: que la sutura va incluida en los
+    materiales del procedimiento.
+  - Cita textual del Decreto 4747, art. 11, sobre la verificación de derechos:
+    el texto es real, pero no tiene que ver con la glosa.
+  - Dice «INTERVENTO» donde va «intervención».
+- **GL-4650 (CL0101):** solo defiende la autonomía médica. No contesta lo que
+  objetó la entidad: que el procedimiento era ambulatorio y la internación no
+  hacía falta. Le falta la razón clínica de la estancia, con folio y fecha.
+
+**La causa del CL0101, encontrada en el código.** El motor lee a lo sumo 3
+documentos del expediente, 5.000 caracteres de cada uno, en un orden fijo:
+historia clínica, RIPS y factura electrónica.
+- La epicrisis no está en esa lista. En esta factura la IA recibió el
+  comienzo de la historia clínica, el RIPS en formato JSON y la factura.
+  Nunca vio la epicrisis, la hoja de estancia ni la descripción quirúrgica.
+- La propia pantalla dice «La causal CL0101 exige la historia clínica y la
+  epicrisis», y la epicrisis no se le entregó a la IA.
+- Hay dos reglas distintas para escoger documentos. La del auditor forense lee
+  hasta 5 PDF, con la epicrisis adelante; la que arma el contexto de la IA es
+  esta otra.
+
+**Propuesta, para decidir (tiene costo):**
+- Escoger los documentos que se leen según lo que exige la causal, con el
+  orden del auditor forense, para que quede una sola regla.
+- No gastar cupos en el RIPS ni en el XML.
+- Leer hasta 5 documentos.
+- Costo: más texto en cada consulta (hasta 25.000 caracteres de soportes en
+  vez de 15.000). Además, como cambia lo que recibe la IA, cada glosa que se
+  vuelva a analizar consulta la IA de nuevo la primera vez.
+
+Falta grabar los tres papeles en el juego dorado, en el PC.
+
+---
+
 ### La fecha del servicio sale del RIPS, y los artículos sin texto quedan a la vista (25-09, noche)
 
 Son los dos arreglos que escogió Yesid tras la cuarta corrida de la 538275.
@@ -21612,16 +21682,15 @@ la limpieza de la cláusula inventada), el **PR #821** (el cambio de nombres:
 Tiene costo: las glosas del Dispensario, y las que no traen fecha en el
 formulario pero sí RIPS en el expediente, consultan la IA de nuevo la primera
 vez que se vuelvan a analizar. Falta:
-1. Actualizar el PC con la sesión normal, sin administrador: se actualiza
-   solo en 5 minutos, o de una vez con
-   `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`. En
-   `/sistema/version`, `proceso_arrancado_en` debe ser posterior a las 8:18
-   del 28-09.
-2. Volver a correr el lote de la 538275 y mandar la pantalla. En «Revisado»
-   debe salir de qué RIPS salió la fecha. Si no sale, es que el RIPS no está
-   en el índice o no trae la fecha.
-3. Grabar los papeles en el juego dorado con
-   `python tools/grabar_caso_real.py "ruta\del\PDF consolidado.pdf"`.
+1. ~~Actualizar el PC~~ y ~~volver a correr el lote de la 538275~~: **hecho
+   el 28-09**. La quinta corrida ya salió con la fecha del RIPS; ver la
+   entrada de arriba.
+2. Grabar los tres papeles (GL-4648 a GL-4650) en el juego dorado, en el PC
+   y con la sesión normal: `python tools/grabar_caso_real.py "ruta\del\PDF
+   consolidado.pdf"`.
+3. **Decidir la propuesta de los documentos que lee el motor** (ver la
+   entrada de arriba). Es la causa de que el CL0101 no dé la razón clínica de
+   la estancia.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
