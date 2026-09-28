@@ -205,3 +205,31 @@ def decidir_auto_envio(
         "color": color,
         "label": label,
     }
+
+
+def frenar_por_bloqueo(auto_pilot: dict | None, motivos_bloqueo) -> dict | None:
+    """El auto-pilot de un dictamen que el propio motor no deja radicar.
+
+    28-09-2026. `decidir_auto_envio` solo mira la confianza y el caso difícil,
+    y se calcula antes que los bloqueos: un escrito marcado «NO LISTO PARA
+    RADICAR» con confianza de 90 % salía «AUTO-PILOT: enviable sin revisión».
+    Si el motor lo bloquea, hay que intervenir, y cada motivo queda entre las
+    razones en contra. Sin bloqueo no toca nada.
+    """
+    if not auto_pilot or not motivos_bloqueo:
+        return auto_pilot
+    frenado = dict(auto_pilot)
+    contra = list(frenado.get("razones_contra_envio_auto") or [])
+    contra += [f"El motor no deja radicar el escrito: {m}" for m in motivos_bloqueo]
+    frenado["razones_contra_envio_auto"] = contra
+    # La confianza de antes del bloqueo ya no vale: al lado dice 69 % REVISAR.
+    frenado["razones_pro_envio_auto"] = [
+        r
+        for r in (frenado.get("razones_pro_envio_auto") or [])
+        if not str(r).startswith("Confianza del dictamen")
+    ]
+    frenado["auto_enviable"] = False
+    frenado["estado"] = "INTERVENIR"
+    frenado["color"] = "#dc2626"
+    frenado["label"] = "AUTO-PILOT: intervenir antes de enviar"
+    return frenado

@@ -46,14 +46,40 @@ def _cita_contrato(dictamen_up: str, numero_contrato: str) -> bool:
     return False
 
 
-def analizar_confianza(dictamen, *, numero_contrato: str = "", score=None) -> dict:
+def _motivos_de_bloqueo(dictamen_html: str) -> list[str]:
+    """Los bloqueos que el motor dejó escritos en el dictamen guardado."""
+    try:
+        from app.services.glosa_service import _bloqueos_para_radicar
+
+        return _bloqueos_para_radicar(dictamen_html)
+    except Exception:  # noqa: BLE001 — sin eso vale lo que mande la pantalla
+        return []
+
+
+def analizar_confianza(
+    dictamen, *, numero_contrato: str = "", score=None, bloqueado: bool = False
+) -> dict:
     """Devuelve {nivel, resumen, fuentes, senales} para un dictamen.
 
     - nivel: "alta" | "media" | "baja"
     - fuentes: lista legible de en qué se apoyó
     - senales: banderas booleanas (para depurar / la UI)
+
+    28-09-2026 (corrida de la tarde de la HUS0000538275). Las tres tarjetas decían
+    «🟢 Confianza alta», también la del AU0601, que el motor marcó «NO LISTO
+    PARA RADICAR». Pasaba por dos razones:
+    - Se leía el dictamen entero. El renglón «Tarifa pactada», la relación de
+      soportes («Historia clínica HEV_…») y el fundamento normativo los pone
+      el motor en todo dictamen con contrato y expediente, así que las tres
+      fuentes salían siempre. Ahora se lee solo la argumentación, que es donde
+      el escrito se apoya o no.
+    - No sabía del bloqueo. Con un bloqueo el nivel es «baja», y lo dice.
     """
-    texto = str(dictamen or "")
+    from app.services.dictamen_secciones import argumentacion_html
+
+    texto_entero = str(dictamen or "")
+    bloqueado = bool(bloqueado) or bool(_motivos_de_bloqueo(texto_entero))
+    texto = argumentacion_html(texto_entero) or texto_entero
     texto_up = texto.upper()
 
     cita_contrato = _cita_contrato(texto_up, numero_contrato or "")
@@ -75,7 +101,9 @@ def analizar_confianza(dictamen, *, numero_contrato: str = "", score=None) -> di
     except (TypeError, ValueError):
         score_val = None
 
-    if fuertes >= 1 and cita_norma and (score_val is None or score_val >= 7):
+    if bloqueado:
+        nivel = "baja"
+    elif fuertes >= 1 and cita_norma and (score_val is None or score_val >= 7):
         nivel = "alta"
     elif fuertes >= 1 or (cita_norma and (score_val is None or score_val >= 6)):
         nivel = "media"
@@ -87,6 +115,11 @@ def analizar_confianza(dictamen, *, numero_contrato: str = "", score=None) -> di
         "media": "Confianza media: hay fundamento, pero conviene revisar antes de radicar.",
         "baja": "Confianza baja: defensa genérica — revisá que cite contrato o soportes.",
     }[nivel]
+    if bloqueado:
+        resumen = (
+            "Confianza baja: el motor marcó este escrito NO LISTO para radicar. "
+            "Corrija eso primero; en qué se apoya no lo cambia."
+        )
 
     return {
         "nivel": nivel,
@@ -96,5 +129,6 @@ def analizar_confianza(dictamen, *, numero_contrato: str = "", score=None) -> di
             "cita_contrato": cita_contrato,
             "cita_soportes": cita_soportes,
             "cita_norma": cita_norma,
+            "bloqueado": bloqueado,
         },
     }

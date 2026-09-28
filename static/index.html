@@ -8028,7 +8028,10 @@ async function cargarBadgesConfianza(raiz){
     for(var i=0; i<nodos.length; i++){
       (function(el){
         var gid = el.getAttribute('data-conf-glosa');
-        fetch('/vida/confianza/'+gid, {headers: authH()}).then(function(r){
+        // Lo que bloquea por las citas (un folio inventado, p. ej.) no queda
+        // escrito en el dictamen: solo lo sabe el resultado del análisis.
+        var bq = el.getAttribute('data-conf-bloqueado') === '1';
+        fetch('/vida/confianza/'+gid+(bq ? '?bloqueado=1' : ''), {headers: authH()}).then(function(r){
           return r.ok ? r.json() : null;
         }).then(function(c){
           if(!c || !c.nivel){ el.style.display='none'; return; }
@@ -11865,6 +11868,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
           cups: (g.cups || ''),
           valor: (g.valor_objetado || 0),
           glosa_id: (lastResult && lastResult.glosa_id) || null,
+          // 28-09-2026: el letrero de confianza no puede salir en verde en un
+          // dictamen que el propio motor marcó «NO LISTO PARA RADICAR».
+          bloqueado: !!(lastResult && lastResult.bloqueado_para_radicar),
           html: htmlGenerado,
           // Snapshot del lastResult: dictamen HTML + texto limpio + metadata
           snap: lastResult ? {
@@ -11955,7 +11961,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
       out += '<div style="padding:14px;background:#fff" id="lote-body-'+j+'">' + r.html + '</div>';
       // Capa de Vida (ronda 32): badge de confianza — se llena tras el render.
       if(r.glosa_id){
-        out += '<div data-conf-glosa="'+r.glosa_id+'" style="padding:.5rem 1rem;font-size:.78rem;color:#94a3b8;background:#fff;border-top:1px dashed #e2e8f0;">🔎 Analizando en qué se apoya el dictamen…</div>';
+        out += '<div data-conf-glosa="'+r.glosa_id+'"' + (r.bloqueado ? ' data-conf-bloqueado="1"' : '') + ' style="padding:.5rem 1rem;font-size:.78rem;color:#94a3b8;background:#fff;border-top:1px dashed #e2e8f0;">🔎 Analizando en qué se apoya el dictamen…</div>';
       }
       // Panel refinar por concepto (usa glosa_id específico)
       if(r.glosa_id){

@@ -73,6 +73,10 @@ _CUADROS_DE_TRABAJO = (
     "defensa clínica débil",
     "defensa clinica debil",
     "entidad pagadora corregida",
+    # 28-09-2026 — el aviso del freno de la observación es para el auditor. La
+    # revisión del cambio lo encontró dentro de la celda del Excel radicable.
+    "el escrito no habla de lo que la entidad pidió",
+    "el escrito no habla de lo que la entidad pidio",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)
