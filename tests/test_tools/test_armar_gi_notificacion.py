@@ -309,3 +309,34 @@ class TestCasosBorde:
         excel, _, args = caso
         assert bot.main(args) == 1
         assert "abierto en Excel" in capsys.readouterr().out
+
+
+class TestQueExcelToma:
+    """28-09, primera corrida en el PC: sin --excel el bot tomo el
+    09_SEPTIEMBRE mas reciente de Descargas, que era otro archivo
+    (09_SEPTIEMBRE_COMPLETO.xlsx). No cambio nada, pero tampoco hizo el
+    trabajo. Con varios candidatos, ahora pregunta."""
+
+    def _sin_excel(self, caso):
+        excel, docs, args = caso
+        i = args.index("--excel")
+        return excel, docs, args[:i] + args[i + 2 :]
+
+    def test_con_varios_candidatos_no_escoge(self, caso, monkeypatch, capsys):
+        excel, docs, args = self._sin_excel(caso)
+        otro = excel.with_name("09_SEPTIEMBRE_COMPLETO.xlsx")
+        otro.write_bytes(excel.read_bytes())
+        monkeypatch.setattr(bot, "sitios_excel", lambda: [excel.parent])
+        assert bot.main(args) == 2
+        salida = capsys.readouterr().out
+        assert "09_SEPTIEMBRE.xlsx" in salida and "09_SEPTIEMBRE_COMPLETO.xlsx" in salida
+        assert not (docs / GI_DISP).exists()
+        assert not excel.with_name("09_SEPTIEMBRE_GI.xlsx").exists()
+
+    def test_con_uno_solo_lo_usa_y_no_cuenta_las_salidas(self, caso, monkeypatch):
+        excel, docs, args = self._sin_excel(caso)
+        monkeypatch.setattr(bot, "sitios_excel", lambda: [excel.parent])
+        assert bot.main(args) == 0
+        assert excel.with_name("09_SEPTIEMBRE_GI.xlsx").exists()
+        # Segunda corrida: _GI y _GI_CONTROL no cuentan como candidatos.
+        assert bot.main(args) == 0

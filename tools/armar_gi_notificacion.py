@@ -201,24 +201,26 @@ def elegir(
     return None, ""
 
 
-def buscar_excel() -> Path | None:
-    """Si no se pasa --excel, el 09_SEPTIEMBRE mas reciente de Descargas/Escritorio."""
-    sitios = [
+def sitios_excel() -> list[Path]:
+    return [
         Path(r"D:\USUARIO CARTERA\Downloads"),
         Path(r"D:\USUARIO CARTERA\Desktop"),
         Path.home() / "Downloads",
         Path.home() / "Desktop",
     ]
-    hallados = []
-    for s in sitios:
+
+
+def buscar_excel() -> list[Path]:
+    """Si no se pasa --excel: los 09_SEPTIEMBRE*.xlsx de Descargas y Escritorio,
+    sin las salidas de este bot. Si hay mas de uno, el bot NO escoge: el
+    28-09 tomo solo el mas reciente, que era otro archivo."""
+    hallados: dict[Path, Path] = {}
+    for s in sitios_excel():
         if s.is_dir():
-            hallados += [
-                p
-                for p in s.glob("09_SEPTIEMBRE*.xlsx")
-                if not p.stem.upper().endswith(("_GI", "_CONTROL"))
-                and "COMPLETADO" not in p.stem.upper()
-            ]
-    return max(hallados, key=lambda p: p.stat().st_mtime) if hallados else None
+            for p in s.glob("09_SEPTIEMBRE*.xlsx"):
+                if not p.stem.upper().endswith(("_GI", "_CONTROL")):
+                    hallados.setdefault(p.resolve(), p)
+    return sorted(hallados.values(), key=lambda p: p.stat().st_mtime, reverse=True)
 
 
 def copiar(origen: Path, destino: Path) -> None:
@@ -290,7 +292,17 @@ def main(argv: list[str] | None = None) -> int:
     gis = {"DISPENSARIO": a.gi_dispensario, "COOSALUD": a.gi_coosalud}
     if not any(gis.values()):
         ap.error("falta --gi-dispensario y/o --gi-coosalud")
-    excel = a.excel or buscar_excel()
+    if a.excel:
+        excel = a.excel
+    else:
+        hallados = buscar_excel()
+        if len(hallados) > 1:
+            print('Hay varios archivos 09_SEPTIEMBRE. Diga cual con --excel "ruta":')
+            for p in hallados:
+                print(f"  {p}   ({datetime.fromtimestamp(p.stat().st_mtime):%d/%m/%Y %H:%M})")
+            print("No se creo ni se cambio nada.")
+            return 2
+        excel = hallados[0] if hallados else None
     if excel is None or not excel.is_file():
         ap.error("no encontre el Excel: paselo con --excel")
     print(f"Excel : {excel}")

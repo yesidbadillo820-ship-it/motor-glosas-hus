@@ -3438,6 +3438,13 @@ Quedaron 19 pruebas automáticas.
 A pedido de Yesid se le reenviaron las reglas fijas en limpio y se le armó un
 informe sobre el incumplimiento.
 
+**Primera corrida en el PC (28-09, tarde).** Sin `--excel`, el bot tomó el
+archivo más reciente de Descargas, que era otro:
+`09_SEPTIEMBRE_COMPLETO.xlsx`. Allí las 780 filas de YESID ya tienen GI, así
+que no cambió ni creó nada, pero tampoco hizo el trabajo. Se corrigió: si
+encuentra más de un `09_SEPTIEMBRE`, los muestra y pide que se diga cuál con
+`--excel`. El archivo del pedido es `09_SEPTIEMBRE.xlsx`.
+
 ### 25-09-2026 — HUS0000538275: no hay pantallazo de la respuesta en el SIMED
 
 Se buscó la prueba de que la factura se contestó en el portal. En el disco
@@ -20362,9 +20369,9 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 - **Correr el bot en el PC**, con la sesión normal, sin administrador, y
   pasar lo que imprime:
-  `cd C:\motor-glosas\repo; py tools\armar_gi_notificacion.py --gi-dispensario GI-33-5531-2026 --gi-coosalud GI-33-5532-2026`.
-  Si el Excel no está en Descargas ni en el Escritorio, se agrega
-  `--excel "ruta\09_SEPTIEMBRE.xlsx"`.
+  `cd C:\motor-glosas\repo; py tools\armar_gi_notificacion.py --excel "D:\USUARIO CARTERA\Downloads\09_SEPTIEMBRE.xlsx" --gi-dispensario GI-33-5531-2026 --gi-coosalud GI-33-5532-2026`.
+  Siempre con `--excel`: en Descargas también está `09_SEPTIEMBRE_COMPLETO.xlsx`,
+  que es otro archivo. Si el bueno está en otra carpeta, se cambia la ruta.
 - Revisar en `09_SEPTIEMBRE_GI_CONTROL.xlsx` las SIN EVIDENCIA y las marcadas
   para revisar. Si sus pantallazos están en otra carpeta, se vuelve a correr
   con `--buscar-tambien "esa carpeta"`.
