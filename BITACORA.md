@@ -10,6 +10,96 @@
 
 ---
 
+### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
+
+**Lo que confirmó la corrida** (registro del PC, `data\servidor.log`):
+- **Las tres glosas leyeron 5 de los 13 documentos**, todos con texto propio,
+  sin OCR:
+  - el AU0601 y el AU0602: la historia, la descripción quirúrgica, la
+    epicrisis, la factura y la hoja de medicamentos;
+  - el CL0101: la historia, la epicrisis, la descripción quirúrgica, la
+    factura y la hoja de medicamentos.
+  - Las corridas anteriores leían 3.
+- **No a todas les llegan los 5.** El AU0601 contó como glosa compleja (vale
+  más de $500.000), con tope de 40.000 caracteres: le llegaron los 5. El
+  AU0602 y el CL0101 contaron como simples (tope de 12.000): les llegan la
+  historia, el segundo documento y el comienzo del tercero.
+- La fecha del RIPS (11-07-2026) y el contrato 440-DIGSA/DMBUG-2025 siguen
+  bien.
+
+**Lo que salió mal, y su causa:**
+- **GL-4653 (CL0101): el texto no lo escribió la IA con los soportes. Es una
+  plantilla fija.**
+  - Es la plantilla CL-G01, «AUTONOMÍA MÉDICA», del banco HUS
+    (`data/plantillas_hus_base.json`), con «LA ENTIDAD PAGADORA» cambiado por
+    «DISPENSARIO MEDICO».
+  - En las glosas CL (y en TA, SO, CO y FA), cuando hay plantillas del banco,
+    el prompt le ordena a la IA copiar el cuerpo legal palabra por palabra.
+    Es la decisión del 21-05-2026, tomada porque las plantillas viejas traían
+    citas inventadas. Por eso la cuarta, la quinta y la sexta corrida salieron
+    igual, aunque la epicrisis ya le llegaba.
+  - Además, el detector de copia castigaba esa misma copia y pedía un
+    reintento con «reformula con vocabulario propio»: una llamada más a la IA
+    en cada glosa con plantilla del banco. Comprobado con el código anterior:
+    «Copia textual detectada: 91 %» y «Retry mejoró: 1 → 0 defectos».
+- **GL-4652 (AU0602): el motor lo bloqueó bien («NO LISTO»), pero:**
+  - el verificador dejó pasar una de las tres citas inventadas, «ARTÍCULO 56
+    DE LA LEY 1438 DE 2011 ESTABLECE QUE LA IPS TIENE DERECHO A RESPONDER A
+    LAS GLOSAS SIN RESTRICCIONES INDEBIDAS». No la veía porque empieza sin
+    «EL»;
+  - dice que los $85.000 son de la mamoplastia; son de la sutura. Se corrige
+    a mano.
+- **GL-4651 (AU0601): salió con «A · 81 % · ENVIAR», y no se radica así:**
+  - afirma que «LA AUTORIZACIÓN EMITIDA POR EL SISTEMA DEL CONTRATANTE
+    INCLUYE EXPRESAMENTE EL DRENAJE», y en el expediente no hay ninguna
+    autorización. El verificador no revisaba esas frases cuando la IA sí había
+    recibido soportes;
+  - otra vez «GARANTIZANDO EL DERECHO A RESPUESTA DENTRO DE DIEZ DÍAS
+    HÁBILES», como en la quinta corrida. El art. 57 le da al hospital 15 días
+    hábiles; los 10 son de la entidad para decidir.
+- **El OCR y el auditor forense están sin proveedor.** En Diagnóstico, Gemini
+  responde 402 (sin saldo) y Anthropic no respondió el ping («conexión
+  interrumpida por el host remoto»).
+  - En esta corrida no hizo falta OCR, porque todo traía texto.
+  - El auditor forense no dejó ninguna línea «pre-pass» en el registro. Sus
+    fallas se anotan con la etiqueta «[AUDITOR-FORENSE]»; falta ver esas
+    líneas en el PC.
+
+**Decidido por Yesid (28-09) y hecho el mismo día (commit b7547b8e):**
+- **En CL, la plantilla y además la razón clínica.** El cuerpo legal de la
+  plantilla se queda palabra por palabra. Antes del cierre, la IA agrega un
+  párrafo con la razón clínica sacada de los soportes: documento, página y
+  fecha, sin normas nuevas. Si los soportes no la traen, lo dice sin
+  inventar.
+- **El detector de copia ya no castiga la copia de la plantilla del banco**,
+  cuando todos los ejemplos son del banco. Es el mismo criterio con que el
+  prompt pide la copia. Con ejemplos mezclados sigue igual.
+- **Aviso nuevo: «el escrito afirma lo que dice un documento que la IA no
+  recibió».**
+  - Solo avisa: severidad MEDIA, que no bloquea ni borra.
+  - Lo recibido se saca del prompt que de verdad se envió, así que lo que el
+    tope cortó no cuenta como leído.
+  - Con el AU0601 avisaría por la autorización. Por la hoja de medicamentos
+    no, porque esa sí le llegó.
+- **Arreglado sin decisión, porque es un defecto:** el verificador ya marca la
+  cita inventada que empieza con «ARTÍCULO 56 DE LA LEY…». La transcripción
+  fiel con su encabezado («ARTÍCULO 57. TRÁMITE DE GLOSAS…») no se toca.
+- **Pruebas:** 30 nuevas, con los textos reales de la corrida. Todas fallan
+  con el código anterior. La del motor completo con el CL0101 falla por la
+  regla nueva y por el reintento.
+
+**Visto, sin tocar:**
+- **La red final que les quita las comillas a las citas falsas no toca las
+  que llevan la norma adentro** («“LA RESOLUCIÓN… INDICA QUE…”»). Quitárselas
+  dejaría una atribución falsa sin comillas, en voz del hospital, y el escrito
+  podría pasar como listo; con las comillas queda bloqueado. Queda para
+  decidir.
+- El aviso de plata dice «(SOAT -2)»: el patrón corta «SOAT -20 %».
+- En la relación de soportes, el renglón 10 trae la nota de la Res. 3047/2008
+  metida en la mitad del texto.
+
+---
+
 ### Quinta corrida de la HUS0000538275 (GL-4648 a GL-4650), con el #822 en el PC (28-09, mañana)
 
 **Confirmado con el caso real:**
@@ -20198,6 +20288,16 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
       el servicio y se lee después de llamar a la IA. Viene de antes; se
       arregla aparte, con su prueba;
     - el texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
+- **El plazo de «diez días hábiles» en los AU (quinta y sexta corrida).** Dos
+  corridas seguidas, el AU0601 dice «derecho a respuesta dentro de diez días
+  hábiles» sin decir de quién. El art. 57 de la Ley 1438 le da al hospital 15
+  días hábiles para responder; los 10 son de la entidad para decidir. La
+  entidad puede leer que el hospital tenía 10. Se puede arreglar con un dato:
+  darle a la IA los tres plazos del art. 57 tal como están en el corpus.
+- **Las comillas de las citas que llevan la norma adentro (28-09).** La red
+  final no se las quita («“LA RESOLUCIÓN… INDICA QUE…”»). Así el escrito queda
+  bloqueado, que es lo seguro; quitárselas lo dejaría pasar con una
+  atribución falsa. PARA DECIDIR (Yesid).
 - **El renglón glosado en una factura larga (28-09).** Cuando la IA lee la
   factura del XML, porque falta el PDF, le caben unos 47 renglones. Si el
   glosado va después, no lo ve; el aviso le dice que eso no quiere decir que
@@ -21874,9 +21974,22 @@ vez que se vuelvan a analizar. Falta:
    («por causal, hasta 5»; ver la entrada de arriba). El **PR #823** quedó
    fusionado a las 9:55, y el **PR #825** (la descripción quirúrgica en AU y
    CL, el XML en tarifas y los arreglos de su revisión corta), a las 10:36.
-   Falta actualizar el PC y volver a correr el lote de la 538275, para ver:
-   - si el CL0101 ya da la razón clínica de la estancia;
-   - si el AU0601 y el AU0602 se apoyan en la descripción quirúrgica.
+   ~~Actualizar el PC y volver a correr el lote~~: **hecho el 28-09 a las
+   10:53** (sexta corrida; ver la entrada de arriba). El CL0101 siguió sin la
+   razón clínica: la causa era la plantilla del banco HUS, no los documentos.
+4. **Sexta corrida, lo que sigue:** fusionar el PR nuevo (la razón clínica en
+   CL, el aviso de documentos no recibidos y la cita del art. 56), actualizar
+   el PC y volver a correr el lote de la 538275, para ver:
+   - si el CL0101 trae el párrafo de la razón clínica, con documento, página
+     y fecha;
+   - si el AU0601 muestra el aviso de la autorización;
+   - si el AU0602 marca las tres citas inventadas, no dos.
+5. Grabar los papeles de la sexta corrida (GL-4651 a GL-4653) en el juego
+   dorado, en el PC y con la sesión normal.
+6. **Gemini sin saldo y Anthropic sin conexión** (Diagnóstico, 28-09): sin
+   ellos no corren el OCR de los escaneados ni el auditor forense. Recargar
+   Gemini es decisión de Yesid. Para ver si es la red del hospital, en el PC
+   y con la sesión normal: `Test-NetConnection api.anthropic.com -Port 443`.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
