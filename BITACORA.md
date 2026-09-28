@@ -126,6 +126,43 @@
   con el código anterior. La del motor completo con el CL0101 falla por la
   regla nueva y por el reintento.
 
+**La revisión corta de estos cambios encontró 12 fallas; se arreglaron las
+que eran de este cambio (commit 7633bbbd):**
+- **La salida de respaldo de la regla ④ mandaba nombrar documentos que
+  pueden no estar** («la historia clínica y la epicrisis se aportan»), en
+  contra de la regla del prompt que prohíbe enumerar soportes que no constan.
+  Ahora nombra solo los del inventario del expediente, y sin inventario,
+  ninguno.
+- **La regla ④ no se comprobaba.** Si la IA la ignoraba, salía la plantilla
+  pura, como el GL-4653, sin aviso. Ahora:
+  - si el escrito de una CL con plantilla no trae la razón clínica, el
+    reintento la pide;
+  - si al final sigue sin ella, «Revisado» lo dice.
+  - La señal es un documento clínico con página o fecha en la misma frase.
+    Ninguna de las 10 plantillas CL del banco la tiene.
+- **Una cita fiel con su referencia adelante se marcaba como falsa y
+  bloqueaba el escrito**, por ejemplo «ARTÍCULO 168 DE LA LEY 100 DE 1993: LA
+  ATENCIÓN INICIAL…». La falla venía del cambio de la mañana. Ahora se busca
+  en el corpus sin la referencia; la cita inventada del AU0602 sigue marcada.
+- **El aviso de documentos no recibidos avisaba de más:** 12 de 15 frases
+  típicas. Ahora:
+  - lee verbos de verdad, no sustantivos («REGISTRO», «DOCUMENTO»);
+  - lee «autorización» solo como documento, no como figura legal («por
+    silencio administrativo»). En el HUS la autorización viene en el OPF o
+    el PDE, y esos cuentan;
+  - no cuentan las frases que niegan algo ni las que definen el documento;
+  - la historia clínica cuenta como recibida con cualquiera de sus partes;
+  - el punto de «PÁG.» o «N°.» no corta la frase;
+  - no opina con mapa forense, con PDF subidos a mano ni con secciones de
+    códigos adicionales, porque ahí no se sabe con certeza qué vio la IA;
+  - un soporte que el tope dejó en el puro encabezado no cuenta.
+  - **Resultado:** con las frases de la revisión, 0 falsos avisos, y el del
+    AU0601 sigue.
+- **Queda sin arreglar, anotado en PENDIENTE:** el motor tiene tres maneras
+  distintas de decidir qué documentos se leyeron, y a veces se contradicen.
+  Una plantilla del banco (CO-G05) trae una cita que el verificador marca
+  como falsa.
+
 **Visto, sin tocar:**
 - **La red final que les quita las comillas a las citas falsas no toca las
   que llevan la norma adentro** («“LA RESOLUCIÓN… INDICA QUE…”»). Quitárselas
@@ -20343,6 +20380,19 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   final no se las quita («“LA RESOLUCIÓN… INDICA QUE…”»). Así el escrito queda
   bloqueado, que es lo seguro; quitárselas lo dejaría pasar con una
   atribución falsa. PARA DECIDIR (Yesid).
+- **Tres maneras de decidir qué documentos se leyeron (28-09).** El aviso de
+  documentos no recibidos, el recuadro rojo de «falta tal documento» y la
+  red que borra de las listas los documentos no aportados deciden cada uno
+  por su lado, y a veces se contradicen. Por ejemplo, con solo el HEV
+  recibido, el recuadro dice que falta la historia clínica. Hay que dejar
+  una sola.
+- **La plantilla CO-G05 del banco HUS trae una cita que el verificador
+  marca como falsa (28-09).** En modo plantilla se copia tal cual, así que
+  ese dictamen sale bloqueado para radicar. PARA DECIDIR (jurídico): el
+  texto correcto de la cita.
+- **El aviso nuevo sale en pantalla con su código crudo**
+  («AFIRMACION_DE_DOCUMENTO_NO_RECIBIDO»), bajo «Verificación de citas
+  legales», como los demás. Es cosmético.
 - **El renglón glosado en una factura larga (28-09).** Cuando la IA lee la
   factura del XML, porque falta el PDF, le caben unos 47 renglones. Si el
   glosado va después, no lo ve; el aviso le dice que eso no quiere decir que
