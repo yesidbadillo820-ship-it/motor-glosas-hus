@@ -112,6 +112,28 @@
     que Groq recibe para el dictamen. No lee escaneados, y la pantalla lo
     dice. Se recorta a 3.000 caracteres, porque va antes de los soportes y en
     una glosa simple les quitaría espacio.
+  - **La revisión corta de estos cambios encontró 10 fallas; se arreglaron
+    (commit 6e29f005):**
+    - **«Revisado» decía «no hace falta que haga nada», y ahí llegaban
+      avisos que piden actuar.** Pasaba con la fecha del RIPS, la plata, el
+      forense sin folios y la razón clínica. Ahora lo que dice «antes de
+      radicar» va en su propia caja, «Revise», con el color de revisar.
+    - **La limpieza de la causal borraba el código de la glosa del párrafo
+      clínico** («FRENTE A CL0101», «(CÓDIGO CL0101)»), después de que el
+      validador ya había aprobado. La regla ④ ahora pide la apertura literal
+      «FRENTE A LA GLOSA <código> POR <valor>», que pasa intacta.
+    - **Un 429 de Gemini salía como «sin saldo».** Es la cuota por minuto, y
+      la etiqueta era falsa sobre plata. Ahora dice «límite de uso» y no
+      marca al proveedor como caído.
+    - **Lo de Groq se dice aparte** («; Groq: …») y queda en el registro.
+    - **Un proveedor que vuelve deja de estar marcado.** Antes, después de
+      recargar el saldo, el pre-pass lo seguía saltando 10 minutos.
+    - **El mapa de Groq trae solo viñetas** («SOPORTE — PÁG n — FECHA: lo
+      que acredita»), sin normas ni conclusiones. Entra con su propio
+      encabezado, y el verificador de folios no lo toma como respaldo, así
+      que un folio inventado no queda tapado.
+    - **Precisión sobre lo anotado arriba:** el registro anota el número de
+      la solicitud (`req_id`), no el número de la glosa.
 - **Aviso nuevo: «el escrito afirma lo que dice un documento que la IA no
   recibió».**
   - Solo avisa: severidad MEDIA, que no bloquea ni borra.
@@ -20380,6 +20402,19 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   final no se las quita («“LA RESOLUCIÓN… INDICA QUE…”»). Así el escrito queda
   bloqueado, que es lo seguro; quitárselas lo dejaría pasar con una
   atribución falsa. PARA DECIDIR (Yesid).
+- **El panel de preguntas del auditor forense no tiene respaldo con Groq
+  (28-09).** Con Anthropic bloqueado y Gemini sin saldo, hoy siempre falla,
+  y un aviso del motor le sigue diciendo al auditor «use el Auditor Forense
+  de esta misma pantalla». Queda para decidir si también usa el texto con
+  Groq.
+- **«Revisado» no se guarda (28-09).** Los avisos solo van en la respuesta
+  de la pantalla: no se ven en Historial, al reabrir la glosa ni en el
+  Excel del lote por CSV.
+- **El mapa con Groq y el cupo por minuto (28-09, sin comprobar).** La
+  llamada del mapa va justo antes del dictamen, y las dos gastan el cupo de
+  tokens por minuto de Groq. Se dejó pequeña (24.000 caracteres de entrada,
+  respuesta corta). Si el plan tiene un cupo bajo, el dictamen podría caer a
+  los modelos de respaldo. Se sabrá en la próxima corrida por el registro.
 - **Tres maneras de decidir qué documentos se leyeron (28-09).** El aviso de
   documentos no recibidos, el recuadro rojo de «falta tal documento» y la
   red que borra de las listas los documentos no aportados deciden cada uno
