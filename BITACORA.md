@@ -108,6 +108,7 @@ historia clínica, RIPS y factura electrónica.
 - Pruebas: `tests/test_api/test_la_ia_lee_lo_que_exige_la_causal.py` (17), con
   los 13 archivos reales del expediente. Una de ellas mira lo que de verdad
   llega al prompt.
+- Verificación local: **VERDE**, 14.645 pruebas pasan y 36 omitidas.
 - **Para decidir (Yesid):**
   - En las glosas simples le caben 2 de los 5. Si quiere que le lleguen los
     5, se sube el tope en el PC, sin cambiar código: variable
