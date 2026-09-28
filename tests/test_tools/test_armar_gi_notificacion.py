@@ -1,0 +1,311 @@
+"""Pruebas del bot que pone el GI a las glosas ya subidas y arma su paquete.
+
+28-09-2026. El auditor pidió, con los números escritos: «GI-33-5531-2026 PARA
+DISPENSARIO Y GI-33-5532-2026 PARA COOSALUD», sólo en sus filas con el GI
+vacío, con la fecha y el medio de notificación sacados de lo ya subido, y la
+carpeta de cada GI con SOPORTES y el PDF. La primera entrega le cambió los
+números por otros «recuperados» de las carpetas viejas (5486, 5434) y dejó el
+5531 sin usar. Lo que se cuida acá, antes que nada: el GI que da el auditor
+se pone tal cual, aunque el pantallazo viva en la carpeta de otro GI.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import sys
+import zipfile
+from datetime import datetime
+from pathlib import Path
+
+import openpyxl
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+import armar_gi_notificacion as bot  # noqa: E402
+
+pytest.importorskip("PIL", reason="hace falta Pillow para fabricar los PNG de prueba")
+
+GI_DISP = "GI-33-5531-2026"
+GI_COO = "GI-33-5532-2026"
+COO = "C240031 - COOSALUD ENTIDAD PROMOTORA DE SALUD S.A. SUBSIDIADO"
+DISP = "U220311 - DIRECCION DE SANIDAD EJERCITO NACIONAL"
+VALOR_17_CIFRAS = 13166821.620000001
+
+# Los encabezados como vienen en el consolidado real: con espacios de sobra y
+# con tilde en OBJECIÓN.
+ENCABEZADOS = [
+    "RESPONSABLE",
+    "FECHA DE RADICACION",
+    "FECHA NOTIFICACION OBJECIÓN",
+    "EMPRESA",
+    "NUMERO DE FACTURA",
+    "CONSECUTIVO DGH",
+    "VALOR ",
+    "CONSECUTIVO GI",
+    "FECHA NOTIFICACION ENTIDAD ",
+    "MEDIO DE NOTIFICACION ",
+    "ESTADO",
+]
+C_GI, C_FNO, C_MED = 8, 9, 10
+
+
+def d(dia: int, mes: int = 9) -> datetime:
+    return datetime(2026, mes, dia)
+
+
+# (clave, responsable, empresa, factura, radicacion, glosa, gi, fecha, medio)
+FILAS = [
+    ("simple", "YESID PEREZ", COO, "HUS0000531113", d(4, 8), d(7), None, None, None),
+    ("dos_fechas", "YESID PEREZ", COO, "HUS0000534420", d(4, 8), d(7), None, None, None),
+    ("antes_glosa", "YESID PEREZ", COO, "HUS0000547282", d(1), d(16), None, None, None),
+    ("solo_debug", "YESID PEREZ", COO, "HUS0000534805", d(4, 8), d(7), None, None, None),
+    ("disp_otro_gi", "YESID PEREZ", DISP, "HUS0000549217", d(10, 8), d(8), None, None, None),
+    ("disp_viejo", "YESID PEREZ", DISP, "HUS0000549078", d(10, 8), d(8), None, None, None),
+    ("disp_extra", "YESID PEREZ", DISP, "HUS0000548922", d(10, 8), d(8), None, None, None),
+    ("na", "YESID PEREZ", DISP, "HUS0000541223", d(1, 8), d(8), "#N/A", None, None),
+    ("con_gi", "YESID PEREZ", COO, "HUS0000500001", d(4, 8), d(7), "GI-33-5434-2026", None, None),
+    ("otra_persona", "ZULAY GONZALEZ", COO, "HUS0000500002", d(4, 8), d(7), None, None, None),
+    ("otra_eps", "YESID PEREZ", "FAMISANAR", "HUS0000500003", d(4, 8), d(7), None, None, None),
+    (
+        "ya_notificada",
+        "YESID PEREZ",
+        COO,
+        "HUS0000500004",
+        d(4, 8),
+        d(7),
+        None,
+        d(30),
+        "CORREO",
+    ),
+    ("manual", "YESID PEREZ", COO, "HUS0000500005", d(4, 8), d(7), None, None, None),
+]
+FILA = {f[0]: i + 2 for i, f in enumerate(FILAS)}
+
+
+def _png(ruta: Path, fecha: datetime | None = None) -> Path:
+    from PIL import Image
+
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (300, 200), (240, 240, 250)).save(ruta)
+    if fecha is not None:
+        ts = fecha.replace(hour=10).timestamp()
+        os.utime(ruta, (ts, ts))
+    return ruta
+
+
+def _md5(p: Path) -> str:
+    return hashlib.md5(p.read_bytes()).hexdigest()
+
+
+def _paginas(pdf: Path) -> int:
+    return len(re.findall(rb"/Type\s*/Page[^s]", pdf.read_bytes()))
+
+
+@pytest.fixture
+def caso(tmp_path, monkeypatch):
+    """Un consolidado chico y el disco del auditor con sus pantallazos."""
+    monkeypatch.setattr(bot, "EVIDENCIAS_ROBOT", [])
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "INICIAL"
+    ws.append(ENCABEZADOS)
+    for clave, resp, emp, fac, rad, glo, gi, fno, med in FILAS:
+        valor = VALOR_17_CIFRAS if clave == "simple" else 35136
+        ws.append([resp, rad, glo, emp, fac, 190000 + len(ws["A"]), valor, gi, fno, med, "OK DGH"])
+    ws.cell(FILA["ya_notificada"], C_FNO).number_format = "mm-dd-yy"
+    rat = wb.create_sheet("RATIFICADA")
+    rat.append(["NUMERO DE FACTURA", "VALOR"])
+    rat.append(["HUS0000531113", 1234.5])
+    excel = tmp_path / "Descargas" / "09_SEPTIEMBRE.xlsx"
+    excel.parent.mkdir()
+    with bot.numeros_exactos():  # que el original traiga las 17 cifras, como lo guarda Excel
+        wb.save(excel)
+
+    docs = tmp_path / "Documents"
+    ev07 = docs / "COOSALUD 07-09-2026" / "PORTAL COOSALUD 0709 doble clic"
+    _png(ev07 / "EVIDENCIA" / "HUS531113_cierre.png", d(7))
+    _png(docs / "COOSALUD AGOSTO" / "EVIDENCIA" / "HUS534420_cierre.png", d(20, 8))
+    _png(docs / "COOSALUD 07-09-2026" / "SOPORTES" / "EVIDENCIA" / "HUS534420_cierre.png", d(11))
+    _png(docs / "COOSALUD 15-09-2026" / "EVIDENCIAS VCO" / "HUS547282_cierre.png", d(15))
+    _png(ev07 / "debug_screenshots" / "HUS534805_cierre.png", d(7))
+    _png(ev07 / "EVIDENCIA" / "HUS0000500002_cierre.png", d(7))
+    _png(ev07 / "EVIDENCIA" / "HUS500004_cierre.png", d(7))
+    _png(docs / GI_COO / "SOPORTES" / "HUS500005_cierre.png", d(8))
+    # El pantallazo del Dispensario vive en la carpeta de OTRO GI: el bot no
+    # puede sacar de ahí el número; el GI es el que da el auditor.
+    _png(docs / "GI-33-5486-2026" / "HUS549217_20260917_110000.png")
+    _png(docs / "GI-33-5486-2026" / "HUS549078_20260101_000000.png")
+    extra = tmp_path / "evidencias_glosa"
+    _png(extra / "HUS548922_20260917_111000_sin_dialogo.png")
+    (docs / GI_COO / f"{GI_COO}.pdf").write_bytes(b"%PDF-1.4 el viejo, incompleto")
+
+    args = [
+        "--excel",
+        str(excel),
+        "--gi-dispensario",
+        GI_DISP,
+        "--gi-coosalud",
+        GI_COO,
+        "--raiz",
+        str(docs),
+        "--buscar-tambien",
+        str(extra),
+    ]
+    return excel, docs, args
+
+
+def _correr(caso):
+    excel, docs, args = caso
+    antes = _md5(excel)
+    assert bot.main(args) == 0
+    assert _md5(excel) == antes, "el Excel original no se toca"
+    salida = excel.with_name("09_SEPTIEMBRE_GI.xlsx")
+    return openpyxl.load_workbook(salida)["INICIAL"], salida, docs
+
+
+class TestElGiEsElDelAuditor:
+    def test_cada_fila_vacia_lleva_el_gi_de_su_entidad(self, caso):
+        ws, _, _ = _correr(caso)
+        for clave in ("simple", "dos_fechas", "antes_glosa", "solo_debug", "manual"):
+            assert ws.cell(FILA[clave], C_GI).value == GI_COO, clave
+        for clave in ("disp_otro_gi", "disp_viejo", "disp_extra"):
+            assert ws.cell(FILA[clave], C_GI).value == GI_DISP, clave
+
+    def test_el_gi_no_sale_de_la_carpeta_donde_esta_el_pantallazo(self, caso):
+        ws, _, _ = _correr(caso)
+        assert ws.cell(FILA["disp_otro_gi"], C_GI).value == GI_DISP
+        assert ws.cell(FILA["disp_otro_gi"], C_FNO).value == d(17)
+
+    def test_no_toca_lo_que_no_es_suyo(self, caso):
+        ws, _, _ = _correr(caso)
+        assert ws.cell(FILA["na"], C_GI).value == "#N/A"
+        assert ws.cell(FILA["con_gi"], C_GI).value == "GI-33-5434-2026"
+        for clave in ("otra_persona", "otra_eps"):
+            fila = FILA[clave]
+            assert ws.cell(fila, C_GI).value is None, clave
+            assert ws.cell(fila, C_FNO).value is None, clave
+            assert ws.cell(fila, C_MED).value is None, clave
+
+
+class TestLaFechaSaleDeLaEvidencia:
+    def test_con_pantallazo_pone_su_fecha_y_plataforma(self, caso):
+        ws, _, _ = _correr(caso)
+        assert ws.cell(FILA["simple"], C_FNO).value == d(7)
+        assert ws.cell(FILA["simple"], C_MED).value == "PLATAFORMA"
+        assert ws.cell(FILA["disp_extra"], C_FNO).value == d(17)
+
+    def test_sin_pantallazo_no_se_inventa_fecha(self, caso):
+        ws, _, _ = _correr(caso)
+        for clave in ("solo_debug", "disp_viejo"):
+            assert ws.cell(FILA[clave], C_FNO).value is None, clave
+            assert ws.cell(FILA[clave], C_MED).value is None, clave
+
+    def test_un_pantallazo_de_otra_ronda_no_gana(self, caso):
+        ws, _, _ = _correr(caso)
+        assert ws.cell(FILA["dos_fechas"], C_FNO).value == d(11), (
+            "el del 20-08 es anterior a la glosa del 07-09: no es la respuesta a esta glosa"
+        )
+
+    def test_el_de_antes_de_la_glosa_se_toma_pero_queda_para_revisar(self, caso):
+        ws, salida, _ = _correr(caso)
+        assert ws.cell(FILA["antes_glosa"], C_FNO).value == d(15)
+        control = openpyxl.load_workbook(salida.with_name("09_SEPTIEMBRE_GI_CONTROL.xlsx"))
+        hoja = control[GI_COO]
+        fila = next(r for r in hoja.iter_rows(values_only=True) if r[1] == "HUS0000547282")
+        assert "REVISAR" in fila[8]
+
+    def test_no_sobrescribe_lo_que_el_auditor_ya_lleno(self, caso):
+        ws, salida, _ = _correr(caso)
+        assert ws.cell(FILA["ya_notificada"], C_GI).value == GI_COO
+        assert ws.cell(FILA["ya_notificada"], C_FNO).value == d(30)
+        assert ws.cell(FILA["ya_notificada"], C_MED).value == "CORREO"
+        control = openpyxl.load_workbook(salida.with_name("09_SEPTIEMBRE_GI_CONTROL.xlsx"))
+        fila = next(
+            r for r in control[GI_COO].iter_rows(values_only=True) if r[1] == "HUS0000500004"
+        )
+        assert "YA TENIA" in fila[8]
+
+    def test_lo_puesto_a_mano_en_soportes_cuenta(self, caso):
+        ws, _, _ = _correr(caso)
+        assert ws.cell(FILA["manual"], C_FNO).value == d(8)
+
+
+class TestElPaquete:
+    def test_la_carpeta_lleva_soportes_y_el_pdf_con_el_nombre_del_gi(self, caso):
+        _, _, docs = _correr(caso)
+        for gi, n in ((GI_DISP, 2), (GI_COO, 5)):
+            carpeta = docs / gi
+            assert {p.name for p in carpeta.iterdir()} == {"SOPORTES", f"{gi}.pdf"}
+            assert len(list((carpeta / "SOPORTES").iterdir())) == n, gi
+            assert _paginas(carpeta / f"{gi}.pdf") == n + 1, "los pantallazos + la caratula"
+
+    def test_el_pdf_viejo_se_reemplaza(self, caso):
+        _, _, docs = _correr(caso)
+        assert b"el viejo" not in (docs / GI_COO / f"{GI_COO}.pdf").read_bytes()
+
+    def test_el_control_pone_primero_lo_que_falta(self, caso):
+        _, salida, _ = _correr(caso)
+        control = openpyxl.load_workbook(salida.with_name("09_SEPTIEMBRE_GI_CONTROL.xlsx"))
+        assert control.sheetnames == [GI_DISP, GI_COO]
+        estados = [r[5] for r in control[GI_DISP].iter_rows(min_row=2, values_only=True)]
+        assert estados == ["SIN EVIDENCIA", "CON EVIDENCIA", "CON EVIDENCIA"]
+
+    def test_correr_dos_veces_da_lo_mismo(self, caso):
+        excel, docs, args = caso
+        assert bot.main(args) == 0
+        assert bot.main(args) == 0
+        assert len(list((docs / GI_COO / "SOPORTES").iterdir())) == 5
+
+
+class TestNoSeCambiaNiUnDigito:
+    def test_los_valores_quedan_con_todas_sus_cifras(self, caso):
+        _, salida, _ = _correr(caso)
+        with zipfile.ZipFile(salida) as z:
+            xml = z.read("xl/worksheets/sheet1.xml").decode()
+        assert f"<v>{VALOR_17_CIFRAS!r}</v>" in xml
+
+    def test_las_otras_hojas_quedan_igual(self, caso):
+        _, salida, _ = _correr(caso)
+        rat = openpyxl.load_workbook(salida)["RATIFICADA"]
+        assert [list(r) for r in rat.iter_rows(values_only=True)] == [
+            ["NUMERO DE FACTURA", "VALOR"],
+            ["HUS0000531113", 1234.5],
+        ]
+
+
+class TestCasosBorde:
+    def test_sin_filas_vacias_no_crea_nada(self, caso):
+        excel, docs, args = caso
+        wb = openpyxl.load_workbook(excel)
+        for fila in wb["INICIAL"].iter_rows(min_row=2):
+            fila[C_GI - 1].value = fila[C_GI - 1].value or "GI-33-0000-2026"
+        wb.save(excel)
+        assert bot.main(args) == 0
+        assert not (docs / GI_DISP).exists()
+        assert not excel.with_name("09_SEPTIEMBRE_GI.xlsx").exists()
+
+    def test_hoja_sin_la_columna_del_gi_se_niega(self, caso):
+        excel, _, args = caso
+        wb = openpyxl.load_workbook(excel)
+        wb["INICIAL"].cell(1, C_GI).value = "OTRA COSA"
+        wb.save(excel)
+        with pytest.raises(SystemExit):
+            bot.main(args)
+
+    def test_sin_gi_se_niega(self, caso):
+        excel, docs, _ = caso
+        with pytest.raises(SystemExit):
+            bot.main(["--excel", str(excel), "--raiz", str(docs)])
+
+    def test_excel_abierto_avisa_en_vez_de_reventar(self, caso, monkeypatch, capsys):
+        def abierto(self, ruta):
+            raise PermissionError(ruta)
+
+        monkeypatch.setattr(openpyxl.Workbook, "save", abierto)
+        excel, _, args = caso
+        assert bot.main(args) == 1
+        assert "abierto en Excel" in capsys.readouterr().out
