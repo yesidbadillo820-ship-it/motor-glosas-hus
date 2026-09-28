@@ -130,6 +130,44 @@ historia clínica, RIPS y factura electrónica.
     sacan los renglones (código, descripción, cantidad y valor) y el total, no
     los primeros 5.000 caracteres, que son la firma digital. Si el PDF sí se
     leyó, el XML se salta.
+  - **La revisión corta de estos dos cambios encontró siete fallas.** Se
+    comprobaron todas de nuevo antes de tocar nada, y se arreglaron todas,
+    cada una con su prueba. Son 15 pruebas nuevas, que fallan con el código
+    anterior:
+    - **El XML de otra factura podía llegarle a la IA.** El índice le pega a
+      una factura los XML sueltos de su carpeta (los `ad….xml`, que no llevan
+      el número en el nombre). En una carpeta con dos facturas entraba
+      primero el de la otra, y se leían todos, no uno.
+      - Ahora el número se comprueba por dentro del XML, como ya lo hace el
+        bot ADRES, y se lee uno solo.
+      - El resumen empieza diciendo de qué factura es.
+      - No se sabe si en el share hay carpetas con varias facturas. En esta
+        bitácora aparece una subcarpeta por factura. El arreglo sirve en los
+        dos casos.
+    - **Una factura escaneada que el OCR no pudo leer contaba como leída.**
+      Pasa sin clave de IA, o sin saldo y sin Gemini. Como contaba, el XML ya
+      no entraba.
+      - Ahora lo que no trae texto no cuenta ni gasta cupo.
+      - De paso salió otra falla, que venía del PR #823: un escaneado de 20
+        páginas pasaba el umbral solo con sus marcas de página («--- PÁG n
+        ---»). Ya no pasa.
+    - **El resumen del XML se cortaba sin avisar.** Se perdía el total y un
+      valor podía quedar partido.
+      - Ahora van primero el número y el total, se corta entre renglones y
+        dice cuántos faltaron.
+      - **Lo que no se resolvió:** en una factura de 120 renglones caben unos
+        47. Si el glosado va después, la IA no lo ve. El aviso le dice que no
+        por eso concluya que no está facturado.
+    - **La historia escaneada pagaba OCR también en SO, FA, TA y DE.** Fue un
+      cambio sin querer del primer commit de este cambio. Vuelve a ser como
+      antes: solo si la causal no pide nada.
+    - **Una prueba no probaba lo que decía.** Ya prueba: si se quita el salto
+      del XML, falla.
+    - **Dos fallas que venían de antes:**
+      - la factura en XML (`FEV_…xml`, como la nombra el bot de radicación
+        en ADRES y DISPENSARIO_HUS_CORTO) se tomaba por el PDF, y la IA
+        recibía la firma digital;
+      - el XML con la factura escapada, o con otro prefijo, no se leía.
 - **Visto de paso, sin tocar (viene de antes):**
   - «Re-analizar con IA» (`/glosas/{id}/reanalizar`) y `/glosas/generar-lote`
     no leen el expediente, aunque el botón dice «usando los datos del
@@ -20158,6 +20196,12 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
       el servicio y se lee después de llamar a la IA. Viene de antes; se
       arregla aparte, con su prueba;
     - el texto fijo de tarifas de NUEVA EPS dice «EXISTE EL EL CONTRATO».
+- **El renglón glosado en una factura larga (28-09).** Cuando la IA lee la
+  factura del XML, porque falta el PDF, le caben unos 47 renglones. Si el
+  glosado va después, no lo ve; el aviso le dice que eso no quiere decir que
+  no esté facturado. Se puede poner primero el renglón cuyo código nombra la
+  glosa. El PDF de la factura tiene un límite parecido: de una factura larga
+  se leen las dos primeras páginas y las dos últimas.
 - **PARA DECIDIR — la limpieza de cláusulas quita justo las que sí se
   comprobaron** (lo encontró la revisión corta del 25-09; viene de antes, no
   lo trajo el PR #818). Esa limpieza solo mira si entre los PDF del lote llegó
@@ -21827,8 +21871,9 @@ vez que se vuelvan a analizar. Falta:
 3. ~~Decidir qué documentos lee el motor~~: **decidido y cambiado el 28-09**
    («por causal, hasta 5»; ver la entrada de arriba). El **PR #823** quedó
    fusionado a las 9:55. Falta fusionar el PR nuevo, el de la descripción
-   quirúrgica en AU y CL y el XML en tarifas. Luego, actualizar el PC y
-   volver a correr el lote de la 538275, para ver:
+   quirúrgica en AU y CL y el XML en tarifas, con los arreglos de su
+   revisión corta. Luego, actualizar el PC y volver a correr el lote de la
+   538275, para ver:
    - si el CL0101 ya da la razón clínica de la estancia;
    - si el AU0601 y el AU0602 se apoyan en la descripción quirúrgica.
 
