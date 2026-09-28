@@ -82,7 +82,7 @@
     de la inspección TLS.
 
 **Decidido por Yesid (28-09) y hecho el mismo día (commit b7547b8e; todo va
-en el PR #826, en borrador):**
+en el PR #826, que Yesid fusionó a las 13:06):**
 - **En CL, la plantilla y además la razón clínica.** El cuerpo legal de la
   plantilla se queda palabra por palabra. Antes del cierre, la IA agrega un
   párrafo con la razón clínica sacada de los soportes: documento, página y
@@ -22112,11 +22112,12 @@ vez que se vuelvan a analizar. Falta:
    ~~Actualizar el PC y volver a correr el lote~~: **hecho el 28-09 a las
    10:53** (sexta corrida; ver la entrada de arriba). El CL0101 siguió sin la
    razón clínica: la causa era la plantilla del banco HUS, no los documentos.
-4. **Sexta corrida, lo que sigue:** fusionar el **PR #826** (en borrador: la
-   razón clínica en CL, el aviso de documentos no recibidos, la cita del
-   art. 56, el auditor forense sin Anthropic ni Gemini y los arreglos de las
-   dos revisiones), actualizar el PC y volver a correr el lote de la 538275,
-   para ver:
+4. **Sexta corrida, lo que sigue:** el **PR #826** (la razón clínica en CL,
+   el aviso de documentos no recibidos, la cita del art. 56, el auditor
+   forense sin Anthropic ni Gemini y los arreglos de las dos revisiones)
+   quedó fusionado a las 13:06. En GitHub, el CI no corrió por falta de
+   minutos; la verificación local dio VERDE. Falta actualizar el PC y volver
+   a correr el lote de la 538275, para ver:
    - si el CL0101 trae el párrafo de la razón clínica, con documento, página
      y fecha;
    - si el AU0601 muestra el aviso de la autorización;
