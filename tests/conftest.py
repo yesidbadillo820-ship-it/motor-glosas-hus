@@ -2,11 +2,18 @@
 Pytest configuration and shared fixtures for Motor Glosas HUS tests.
 """
 
+import os
 import pytest
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+# 28-09-2026: la grabadora de glosas (app/services/grabadora_glosas.py) guarda
+# cada análisis en data/grabaciones_glosas.db. En las pruebas va apagada: la
+# batería corre miles de análisis simulados y no pueden ir a parar al archivo
+# del PC. Las pruebas de la grabadora la encienden con una ruta temporal.
+os.environ["GLOSA_GRABAR_GLOSAS"] = "0"
 
 
 @pytest.fixture

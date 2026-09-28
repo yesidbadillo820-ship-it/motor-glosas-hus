@@ -96,7 +96,9 @@
 > - **La caché de la IA no sirve para repetir casos:** la tabla `ai_cache`
 >   guarda la respuesta de la IA, pero no lo que entró ni a qué glosa
 >   pertenece, y la borra a los 30 días (`app/models/db.py`, `AICacheRecord`).
-> - **Plan ajustado con estos datos (pendiente de la decisión de Yesid):**
+> - **Plan ajustado con estos datos.** Yesid decidió el 28-09 arrancar ya con
+>   el 1 y seguir con la muestra del Dispensario (ver la entrada de abajo,
+>   «Paso 1»):
 >   1. Grabar en el PC, por cada glosa, lo que recibió la IA y lo que
 >      contestó, para repetir cada arreglo contra todas las glosas reales sin
 >      pagar la IA. No se sube al repositorio, porque lleva datos clínicos.
@@ -107,6 +109,58 @@
 >      cada una, una muestra de 30 glosas reales.
 >   4. COOSALUD dentro del motor, con las mismas reglas del consolidador, para
 >      que todo se conteste en un solo sitio.
+
+### Paso 1: el motor graba cada glosa y las repite sin la IA (28-09)
+
+**Qué decidió Yesid:** «Sí, arranque ya», guardando en el PC también el texto
+clínico, sin subirlo a GitHub. Después sigue la muestra de 30 glosas reales
+del Dispensario.
+
+**Qué hace ahora el motor:**
+- Cada glosa que analiza queda guardada en `data\grabaciones_glosas.db`, un
+  archivo aparte de la base del motor. Se guarda:
+  - lo que recibió: los datos de la glosa, el texto de los soportes, los
+    contratos, los ejemplos, la tarifa y los PDF subidos;
+  - cada llamada a la IA, con su papel (la principal, el reintento o el
+    refinamiento), lo que se le mandó y lo que contestó;
+  - el escrito y lo demás que devolvió el análisis.
+- Una glosa con dos llamadas a la IA ocupa unos 72 KB comprimida. Se midió en
+  las pruebas con el CL0101 de la 538275, con los prompts de verdad (62.000 y
+  25.000 caracteres por llamada). Se borra solo lo de más de 120 días; si el
+  archivo pasa de 2 GB, se va lo más viejo primero.
+- No sale del PC, porque lleva datos clínicos: está en `.gitignore` y el
+  autodespliegue no lo toca. Queda fuera de los respaldos de la base: es
+  material de prueba, no información del hospital.
+- Si la grabación falla (disco lleno, archivo bloqueado), el escrito sale
+  igual. Una glosa cuyo análisis falla, por ejemplo con la IA caída, no se
+  graba: no dejó escrito.
+
+**La repetición sin la IA:** `tools\REPETIR_GLOSAS_GRABADAS.cmd` (doble clic,
+sesión normal) vuelve a pasar las glosas grabadas por el código de hoy. A cada
+llamada le devuelve lo que la IA contestó la primera vez, así que no gasta IA.
+De cada glosa dice una de cinco cosas:
+- **IGUAL:** el escrito salió idéntico.
+- **CAMBIÓ:** el escrito cambió, sin bloqueos ni avisos nuevos.
+- **MEJOR:** se fue un bloqueo para radicar o un aviso del verificador de
+  citas, y no llegó ninguno nuevo.
+- **PEOR:** apareció un bloqueo o un aviso que antes no tenía.
+- **NO SE PUDO:** el código de hoy le pide a la IA algo que no quedó grabado.
+  Esa glosa hay que correrla de verdad.
+
+El resumen queda en `data\repeticiones\`, sin el nombre del paciente, y se
+puede pegar en el chat.
+
+**Lo que no prueba:**
+- Qué contestaría la IA hoy. Si un arreglo cambia lo que se le pregunta, la
+  repetición usa la respuesta vieja y dice en cuántas pasó.
+- Los contratos, las tarifas y los soportes del share se leen como están hoy,
+  no como estaban el día de la grabación.
+- El «auditor pre-IA» (`MULTI_AGENT_HABILITADO`, apagado por defecto) llama a
+  la IA por su cuenta, así que en la repetición va apagado.
+
+**Cómo quedó hecho:** la grabadora envuelve la función del análisis y las tres
+que llaman a la IA, sin cambiar lo que hacen. Es un dato nuevo, no una red: no
+toca el texto del escrito. En las pruebas va apagada (`tests/conftest.py`).
 
 ### Sexta corrida de la HUS0000538275 (GL-4651 a GL-4653), con el #825 en el PC (28-09, 10:53)
 
@@ -20377,6 +20431,19 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ## 3) PENDIENTE
 
+### La grabadora de glosas (28-09 — ver «Paso 1» arriba)
+
+- **La repetición corre solo en el PC**, porque las glosas grabadas llevan
+  datos clínicos y no salen de ahí. Desde el chat no se puede correr: hoy
+  alguien tiene que dar doble clic y pegar el resumen. El arreglo es que el
+  autodespliegue la corra solo después de cada actualización y que el resumen
+  salga en Diagnóstico (ver LO QUE SIGUE, punto 7).
+- **El prompt del sistema** (unos 62.000 caracteres) se guarda con cada
+  llamada. Guardarlo una sola vez por versión bajaría mucho el peso. Con el
+  tope de 2 GB no urge.
+- **Las glosas analizadas antes del 28-09 no están grabadas.** La repetición
+  sirve desde que el PC se actualice y se analicen glosas nuevas.
+
 ### Motor del hospital y AU0602 (24-09, tarde — ver la entrada de arriba)
 
 - **LO PRIMERO — la portada del PDF consolidado** (`/glosas/lote/consolidado.pdf`,
@@ -22239,6 +22306,18 @@ vez que se vuelvan a analizar. Falta:
      decide. No se recomienda una clave gratuita: en ese nivel Google puede
      usar lo que se le envía, y aquí van historias clínicas (Ley 1581 de
      2012).
+7. **Paso 1, la grabadora (28-09):**
+   - **En el PC:** actualizar con la sesión normal
+     (`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`). Desde ahí
+     cada glosa que se analice queda grabada.
+   - **Para comprobarlo:** después de analizar alguna glosa, doble clic en
+     `tools\REPETIR_GLOSAS_GRABADAS.cmd` (sesión normal). Debe decir cuántas
+     repitió y cómo salieron.
+   - **Lo siguiente:** que el autodespliegue corra la repetición solo, después
+     de cada actualización, y que el resumen salga en Diagnóstico. Así nadie
+     tiene que correr nada.
+   - **Después:** la muestra de 30 glosas reales del Dispensario (decisión de
+     Yesid del 28-09).
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de

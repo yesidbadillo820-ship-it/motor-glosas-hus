@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from groq import AsyncGroq
 
 from app.services.auditor_forense import sin_mapa_con_texto
+from app.services import grabadora_glosas as _grab
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
 from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
@@ -10617,6 +10618,7 @@ class GlosaService:
         else:
             self.gemini_dictamen = self.gemini
 
+    @_grab.grabar_analisis
     async def analizar(
         self,
         data: GlosaInput,
@@ -12661,14 +12663,15 @@ class GlosaService:
                         instr_retry = construir_instruccion_retry(_defectos)
                         user_retry = user_prompt + instr_retry
                         try:
-                            res_retry, _modelo_retry = await self._llamar_ia(
-                                system_prompt,
-                                user_retry,
-                                eps=str(data.eps),
-                                codigo=codigo_det,
-                                modelo_override=_modelo_override,
-                                bypass_cache=True,
-                            )
+                            with _grab.rol_de_llamada(_grab.ROL_REINTENTO):
+                                res_retry, _modelo_retry = await self._llamar_ia(
+                                    system_prompt,
+                                    user_retry,
+                                    eps=str(data.eps),
+                                    codigo=codigo_det,
+                                    modelo_override=_modelo_override,
+                                    bypass_cache=True,
+                                )
                             # Aceptamos la nueva respuesta solo si tiene
                             # MENOS defectos críticos que la primera
                             _defectos_retry = detectar_defectos_criticos(
@@ -13329,18 +13332,19 @@ class GlosaService:
                             # complejo para escalar la generación original a Claude,
                             # también lo es para escalar la auto-crítica — si Llama
                             # produjo dictamen malo, refinarlo con Llama no lo arregla.
-                            _res_refinado, _modelo_refinado = await self._llamar_ia(
-                                system=_sys_refine,
-                                user=_refine_prompt,
-                                eps=str(data.eps or ""),
-                                codigo=codigo_det,
-                                modelo_override=_modelo_override,
-                                temperature_override=0.05,
-                                bypass_cache=True,
-                                # Fix #9: refinamiento = tarea corta → gpt-oss
-                                # con reasoning_effort 'low'.
-                                llamada_corta=True,
-                            )
+                            with _grab.rol_de_llamada(_grab.ROL_REFINAMIENTO):
+                                _res_refinado, _modelo_refinado = await self._llamar_ia(
+                                    system=_sys_refine,
+                                    user=_refine_prompt,
+                                    eps=str(data.eps or ""),
+                                    codigo=codigo_det,
+                                    modelo_override=_modelo_override,
+                                    temperature_override=0.05,
+                                    bypass_cache=True,
+                                    # Fix #9: refinamiento = tarea corta → gpt-oss
+                                    # con reasoning_effort 'low'.
+                                    llamada_corta=True,
+                                )
                             _arg_refinado = _con_guiones_normales(
                                 self._xml("argumento", _res_refinado, "")
                             )
@@ -17606,6 +17610,7 @@ class GlosaService:
             f"{type(ultimo_error).__name__}: {str(ultimo_error)[:200]}"
         )
 
+    @_grab.llamada_grabable("herramientas")
     async def _llamar_anthropic_con_tools(
         self,
         system: str,
@@ -17711,6 +17716,7 @@ class GlosaService:
         # Llegamos a max_turns sin texto final
         raise RuntimeError(f"Tool use no convergió en {max_turns} turnos")
 
+    @_grab.llamada_grabable("pdf")
     async def _llamar_anthropic_multimodal(
         self,
         system: str,
@@ -17828,6 +17834,7 @@ class GlosaService:
         )
         return texto_final, f"anthropic/{modelo_override or self.anthropic_model}/multimodal"
 
+    @_grab.llamada_grabable("texto")
     async def _llamar_ia(
         self,
         system: str,
