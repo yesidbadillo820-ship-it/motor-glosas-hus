@@ -161,7 +161,7 @@ verificador acertó.
    en todo dictamen con contrato y expediente. La confianza «ENVIAR» y el
    auto-pilot se calculaban antes de saber del bloqueo.
 
-**Lo que se cambió (PR de esta tarde):**
+**Lo que se cambió (PR #832, fusionado a las 17:32):**
 - **La observación de la entidad es la pregunta.** Cuando el texto viene de
   la caja de conceptos, la frase del final («⚠» en la caja) se usa tal cual:
   - le llega a la IA como «LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO —
@@ -22764,11 +22764,14 @@ vez que se vuelvan a analizar. Falta:
      tiene que correr nada.
    - **Después:** la muestra de 30 glosas reales del Dispensario (decisión de
      Yesid del 28-09).
-8. **El semáforo, primer tramo (28-09, tarde):** el PR de esta tarde (la
+8. **El semáforo, primer tramo (28-09, tarde):** el **PR #832** (la
    observación de la entidad como la pregunta, los controles que leen solo
-   el argumento y los indicadores que no dicen «listo» con un bloqueo).
+   el argumento y los indicadores que no dicen «listo» con un bloqueo)
+   quedó fusionado a las 17:32, con los arreglos de la revisión
+   independiente. La verificación local dio VERDE (14.884 pruebas); en
+   GitHub los trabajos no corrieron por falta de minutos (se relanzaron una
+   vez y fallaron igual, sin máquina). El PC se actualiza solo en 5 minutos.
    Falta:
-   - **Que Yesid lo fusione.** El PC se actualiza solo en 5 minutos.
    - **Comprobarlo sin la IA:** doble clic en
      `tools\REPETIR_GLOSAS_GRABADAS.cmd` (sesión normal). Si el PC ya tenía
      la grabadora cuando se corrieron la 538275 y la 541440 de la tarde, el
