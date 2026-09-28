@@ -144,9 +144,13 @@
 - **Arreglado sin decisión, porque es un defecto:** el verificador ya marca la
   cita inventada que empieza con «ARTÍCULO 56 DE LA LEY…». La transcripción
   fiel con su encabezado («ARTÍCULO 57. TRÁMITE DE GLOSAS…») no se toca.
-- **Pruebas:** 30 nuevas, con los textos reales de la corrida. Todas fallan
-  con el código anterior. La del motor completo con el CL0101 falla por la
-  regla nueva y por el reintento.
+- **Pruebas:** 94 nuevas en todo el cambio, con los textos reales de la
+  corrida y los errores del registro del PC. Las del primer commit fallan con
+  el código anterior; la del motor completo con el CL0101 falla por la regla
+  nueva y por el reintento.
+- **Verificación local de todo el cambio, con los arreglos de las dos
+  revisiones:** **VERDE**, 14.760 pruebas pasan y 36 omitidas; los 297 papeles
+  del juego dorado pasan.
 
 **La revisión corta de estos cambios encontró 12 fallas; se arreglaron las
 que eran de este cambio (commit 7633bbbd):**
