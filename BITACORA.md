@@ -3653,6 +3653,22 @@ vio: buscaba `09_SEPTIEMBRE`, con guion bajo. Ahora reconoce los dos. Con
   `09 SEPTIEMBRE_GI_CONTROL.xlsx`, ambos en Descargas. El original no se tocó.
 - La verificación local (`scripts/verificar.sh`) dio **VERDE**: 15.037 pruebas.
 
+**Control de fechas (28-09, noche).** Todas caen en días reales de cargue, y
+ninguna en un día de copia de archivos:
+
+| GI | Reparto de fechas | Sin evidencia |
+|---|---|---|
+| 5531 (Dispensario) | 17/09: 26 | 2 |
+| 5532 (COOSALUD) | 07/09: 515 · 11/09: 9 · 15/09: 502 · 16/09: 192 | 7 |
+
+- Ninguna factura tiene pantallazos de dos días distintos.
+- Los 9 del 11/09 son justo los de `COOSALUD 07-09-2026\SOPORTES\EVIDENCIA`.
+- **Las 9 sin evidencia no tienen pantallazo de cierre.** Eso puede querer
+  decir que no están contestadas en el portal; la lista está en PENDIENTE.
+- Un dato que no cuadra: de las 30 facturas de LEIDY SANGUINO y LAURA DIAZ
+  con estado #N/A, las 25 mixtas tienen su cierre. Las 4 médicas puras de
+  LEIDY (diligenciadas el 21/09) son las únicas sin cierre.
+
 ### 25-09-2026 — HUS0000538275: no hay pantallazo de la respuesta en el SIMED
 
 Se buscó la prueba de que la factura se contestó en el portal. En el disco
@@ -20593,16 +20609,29 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 ### Cartera — 09_SEPTIEMBRE, GI-33-5531-2026 y GI-33-5532-2026 (28-09)
 
 - ~~Correr el bot en el PC~~: **hecho el 28-09** (ver la entrada del 28-09).
-- **Confirmar las fechas antes de entregar.** Las de COOSALUD salen de la
-  fecha del archivo de cada pantallazo; si los archivos se copiaron, podrían
-  llevar el día de la copia. Hay que ver en `09 SEPTIEMBRE_GI_CONTROL.xlsx`
-  cuántas facturas quedaron con cada fecha: deben caer en los días de cargue
-  (07, 11, 15, 16 y 17 de septiembre).
-- **Las 9 sin evidencia** (2 del Dispensario y 7 de COOSALUD) quedaron con GI
-  pero sin fecha ni medio. Las 2 del Dispensario deben ser la 548749 (no se
-  cargó; está con ZULAY) y la 548558 (el portal no confirmó); falta
-  comprobarlo en el control. Si sus pantallazos están en otra carpeta, se
-  vuelve a correr con `--buscar-tambien "esa carpeta"`.
+- ~~Confirmar las fechas~~: **confirmadas el 28-09** (ver la entrada del
+  28-09): todas en días de cargue.
+- **Las 9 sin evidencia: revisar en el portal si están contestadas.**
+  Quedaron con GI, pero sin fecha ni medio, y ninguna tiene pantallazo de
+  cierre:
+
+  | Factura | Entidad | Valor | Qué es |
+  |---|---|---|---|
+  | HUS0000548749 | Dispensario | $1.049.448 | Médica, de ZULAY. No se cargó el 17-09. **Vence el 02/10** |
+  | HUS0000548558 | Dispensario | $35.136 | El portal no confirmó el 17-09. Se comprueba corriendo el robot solo para ella |
+  | HUS0000545287 | COOSALUD | $54.283.172 | Médica, LEIDY SANGUINO (21/09). Ya el 17-09 figuraba sin cerrar |
+  | HUS0000543996 | COOSALUD | $3.208.720 | Médica, LEIDY SANGUINO (21/09) |
+  | HUS0000545250 | COOSALUD | $438.400 | Médica, LEIDY SANGUINO (21/09) |
+  | HUS0000544998 | COOSALUD | $438.400 | Médica, LEIDY SANGUINO (21/09) |
+  | HUS0000535113 | COOSALUD | $2.466.020 | Médica, ZULAY GONZALEZ |
+  | HUS0000537965 | COOSALUD | $1.326.510 | Médica, LAURA DIAZ |
+  | HUS0000547990 | COOSALUD | $182.930 | La única del lote de 665 sin cierre. **Vence el 06/10** |
+
+  Cuando estén contestadas y con su pantallazo, se vuelve a correr el mismo
+  comando sobre el original `09 SEPTIEMBRE.xlsx`: el bot rehace el `_GI`
+  completo, con estas 9 ya fechadas, y el PDF con sus páginas. Si en el
+  medio se editó a mano el `09 SEPTIEMBRE_GI.xlsx`, esa corrida borra lo
+  editado.
 - Las diez filas con **#N/A** en el GI (ver la entrada del 28-09): decidir qué
   GI llevan.
 - **HUS0000538275**: capturar en el SIMED el pantallazo de la respuesta.
@@ -22416,9 +22445,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Cartera, 28-09 — ya mismo:** el bot de los GI ya corrió en el PC
-(GI-33-5531-2026 y GI-33-5532-2026). Falta confirmar el reparto de fechas en
-el control y revisar las 9 facturas sin evidencia. Ver PENDIENTE.
+**Cartera, 28-09 — ya mismo:** los GI-33-5531-2026 y GI-33-5532-2026
+quedaron puestos, y sus fechas se confirmaron. Falta revisar en el portal las
+9 facturas sin pantallazo de cierre; la más urgente es la 548749, que vence
+el 02/10. Ver PENDIENTE.
 
 **Lo primero, 28-09:** ya están fusionados el PR #820 (el guion especial y
 la limpieza de la cláusula inventada), el **PR #821** (el cambio de nombres:
