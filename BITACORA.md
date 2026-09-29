@@ -23310,10 +23310,16 @@ vez que se vuelvan a analizar. Falta:
 9. **La factura de compra del Dispensario (29-09):** el motor escribe el
    texto del 17-09, sin la IA, y el panel dice lo mismo. Ver la entrada de
    arriba. Falta:
-   - **Fusionar el PR #834.** Lleva esto, la GL-4677 y la GL-4679. Quedó
-     abierto en borrador el 29-09, con la verificación local en VERDE
-     (15.016 pruebas). Cuando Yesid lo fusione, el PC se actualiza solo en 5
-     minutos.
+   - ~~**Fusionar el PR #834.**~~ **Hecho:** Yesid lo fusionó el 29-09 a las
+     15:34. Lleva esto, la GL-4677 y la GL-4679, y la verificación local dio
+     VERDE (15.016 pruebas). En GitHub los trabajos no corrieron: no hubo
+     máquina, igual que en los PR anteriores. Se relanzaron una vez y
+     fallaron igual.
+   - **Confirmar que el PC ya lo tiene.** Se actualiza solo cada 5 minutos,
+     con la sesión normal, o de una vez con
+     `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión
+     normal, nunca `git pull`). En `/sistema/version`,
+     `proceso_arrancado_en` debe ser posterior a las 15:34 del 29-09.
    - **Costos:** el acto administrativo que fija el precio de los FMQ
      (microguía FMQ6276, catéter FMQ6456, coils FMQ6476…). Sin él, esas
      glosas salen NO LISTO, con el corchete a la vista. Es lo único que les
