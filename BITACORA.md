@@ -23641,7 +23641,10 @@ vez que se vuelvan a analizar. Falta:
     - **El contrato del Dispensario después del 30-07-2026.**
 13. **El ADRES de la HUS0000411355 (GL-4681, 29-09):** el motor ya lee la
     observación que el DGH trae copiada varias veces, y no manda a buscar un
-    CUPS para los materiales. Ver la entrada de arriba. Falta:
+    CUPS para los materiales. Ver la entrada de arriba. Va en el **PR #836**
+    (en borrador, verificación local VERDE). Falta:
+    - **Fusionar el PR #836.** El PC se actualiza solo en 5 minutos, con la
+      sesión normal.
     - **Volver a analizar el CL0601 del FMQ0158** cuando el PC tenga el
       cambio. Esta vez la IA recibe la objeción de la cantidad y el recambio.
       Sin la historia clínica en el expediente, el escrito sigue bloqueado.
