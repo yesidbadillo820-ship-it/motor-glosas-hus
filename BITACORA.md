@@ -325,8 +325,63 @@ Con los renglones del lote del 17-09 pasados por la caja de conceptos:
   - la cotización se nombra solo si la entidad dice que falta.
   Las tres fallan con el código de antes de esos ajustes.
 - Verificación local (`bash scripts/verificar.sh`) sobre el primer armado:
-  **VERDE**, 14.924 pruebas pasan y 36 se saltan. La verificación sobre el
-  commit final y la revisión independiente se anotan abajo al cerrar.
+  **VERDE**, 14.924 pruebas pasan y 36 se saltan.
+
+**La revisión independiente encontró siete fallas, y se arreglaron las siete**
+(commit ea126c8c). Cada una tiene su prueba, y 19 pruebas nuevas fallan con
+el código anterior:
+1. **La grave: el texto salía en verde con la factura de compra a la vista.**
+   - Con «SE GLOSA EL 25 PORCIENTO, NO SE EVIDENCIA AUTORIZACION, SE ADJUNTA
+     FACTURA DE COMPRA», un FMO salía con el texto fijo, sin bloqueo y con
+     ENVIAR.
+   - El escrito decía «por no encontrarlo soportado con la factura de
+     compra», que es lo contrario de lo que escribió la entidad.
+   - Ahora la negación tiene que caer **sobre** la factura de compra: solo
+     puede haber un artículo o «soporte de» en medio. Con la cotización,
+     igual.
+2. **Lo demás que objeta la entidad.** «…ADEMAS NO SE EVIDENCIA AUTORIZACION
+   DEL PROCEDIMIENTO NI ORDEN MEDICA» salía en verde, y el texto no contesta
+   eso.
+   - Ahora el escrito queda NO LISTO con «EL ESCRITO NO HABLA DE LO QUE LA
+     ENTIDAD PIDIÓ», y el recuadro nombra lo que falta.
+   - El «sin contrato» sí se da por contestado.
+   - **Ojo:** la observación de los FMQ del 17-09 dice además «SIN
+     AUTORIZACION PARA EL VALOR FACTURADO», y eso ahora también sale como no
+     contestado. Si el argumento del precio basta para contestarlo, lo decide
+     Yesid. Esos FMQ ya estaban NO LISTO por el acto de Costos.
+3. **La fecha.** Con fechas en el formulario, el motor tomaba la radicación
+   como si fuera la del servicio.
+   - Ahora manda la de ingreso del RIPS; la del formulario solo sirve para
+     descartar.
+   - Si no hay ninguna fecha, el texto sale con «CONFIRME ESTE DATO»: no se
+     sabe si regía el anexo de la 1885.
+4. **El revisor de citas.** Con el anexo pegado en un solo texto, pasaba por
+   literal una cita armada con dos renglones del anexo. Ahora va renglón por
+   renglón.
+5. **El porcentaje.** «EL 12,5 %» se leía como 5 %, y en «SE RECONOCE EL 75 %
+   Y SE GLOSA EL 25 %» se tomaba el 75. Ahora no se escoge ninguno: el escrito
+   dice «UNA PARTE DEL VALOR» y pide confirmar.
+6. **La nota de un servicio anterior a abril** decía «lo redactó la IA» aunque
+   hubiera ganado un texto fijo. Ahora sale solo cuando de verdad escribe la
+   IA.
+7. **Si el módulo falla**, la glosa vuelve a la IA: ahora queda un aviso en el
+   registro del motor. Antes no se veía en el registro normal.
+
+Lo que la revisión confirmó sano:
+- el bot sale igual, al carácter;
+- no toman el texto las otras entidades, ni los textos pegados a mano, ni
+  las TA, las ratificaciones, las aceptaciones, las auditorías previas o los
+  caminos forzados;
+- el renglón de la caja se lee bien con el espacio duro, «1.234,50» y
+  «224249-2»;
+- la marca nueva solo la escribe el motor.
+
+**Un punto jurídico que la revisión levantó y no le toca a ella:** el texto
+le opone el Decreto 4747 y la Res. 1885 a un pagador que el motor rotula
+«RÉGIMEN ESPECIAL — DISPENSARIO MILITAR». El 28-09 se comprobó que la
+cláusula tercera del contrato 440, en su parágrafo 8, remite al Decreto 4747,
+a la Res. 3047 y a la Ley 1438 para las objeciones. Si Yesid quiere blindar el
+texto, se le agrega esa remisión. Es decisión suya.
 
 ### Dos lotes del Dispensario de la tarde: el motor dejaba en verde lo que no contestaba (28-09, tarde)
 
@@ -21106,6 +21161,12 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   **Resolución HUS 194 de 2025**, que la 100 de 2026 derogó en marzo
   (renglón 405). Si ese bot se sigue usando para lotes nuevos, un servicio
   posterior a marzo sale con el acto equivocado. No se tocó en este cambio.
+- **El NO LISTO no se guarda.** `bloqueado_para_radicar` se muestra en la
+  pantalla y no queda en la base. Un lote (`generar-lote`) toma el texto fijo
+  igual que la pantalla, pero después nada sabe que ese escrito estaba
+  bloqueado. Lo vio la revisión del 29-09.
+- **Régimen especial:** ver la nota jurídica de la entrada de arriba (el
+  parágrafo 8 de la cláusula tercera del contrato 440).
 - **Visto en la GL-4675, sin tocar:**
   - en la relación de soportes, solo el renglón 11 lleva el paréntesis largo
     de la derogatoria de la Res. 3047/2008; los renglones 12 y 13 no;
