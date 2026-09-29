@@ -546,6 +546,10 @@ cosas más, y se arreglaron en el commit cec7b5d3:
 
 15 pruebas más, que fallan con el código anterior.
 
+**Verificación final** (`bash scripts/verificar.sh`, sobre el código de la
+cuarta revisión): **VERDE**. Pasan 15.016 pruebas, 36 se saltan, y el juego
+dorado pasa entero (297 papeles).
+
 **Un punto jurídico que la revisión levantó y no le toca a ella:** el texto
 le opone el Decreto 4747 y la Res. 1885 a un pagador que el motor rotula
 «RÉGIMEN ESPECIAL — DISPENSARIO MILITAR». El 28-09 se comprobó que la
