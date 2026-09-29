@@ -142,7 +142,10 @@ dos de tres fallan con el código anterior):
    la puso y escribió la ficha **adentro**. Ahora la limpieza corre siempre,
    con los mismos frenos: solo corta renglones cortos encima de «ESE HUS…».
 2. **El párrafo del precio solo va donde la entidad discute el precio o sus
-   soportes** (familias SO y TA). En una CL, una AU o una FA ya no.
+   soportes.** Al principio se decidía por la familia (SO y TA); la cuarta
+   revisión mostró que hay que mirar lo que dice la glosa. Un IN0201
+   «diferencia en valor» lo lleva, y un SO4101 por la descripción quirúrgica
+   no.
 
 **Queda para decidir (ver PENDIENTE):** en las glosas SO y TA de material del
 anexo que siguen escribiendo con la IA, el párrafo de la Resolución 100 cita
@@ -479,6 +482,29 @@ en verde diciendo que no. Ejemplos: «FALTA FIRMA DE LA FACTURA DE COMPRA»,
   concepto: sin ellos es la entidad escribiendo su propio valor.
 
 15 pruebas nuevas, que fallan con el código anterior.
+
+**La cuarta revisión** (de lo anterior y de lo de la GL-4679) encontró dos
+cosas más, y se arreglaron en el commit cec7b5d3:
+- **El seguro no alcanzaba.** Pedía que la frase conocida apareciera en la
+  observación, no que fuera toda la observación. Salían listas, por ejemplo:
+  - «AUTORIZACION VENCIDA, NO HAY FACTURA DE COMPRA»;
+  - «… ADEMAS EL MATERIAL ESTA INCLUIDO EN LOS DERECHOS DE SALA».
+  **Ahora se le quita a la observación todo lo que el texto contesta** (la
+  frase de la factura, la cotización, el porcentaje, el nombre del servicio,
+  las fórmulas de siempre del Dispensario). Si sobra una sola palabra con
+  contenido, sale «CONFIRME ESTE DATO» con lo que sobró a la vista. En las
+  observaciones reales no sobra nada.
+- **El bot** también avisa en su columna si la observación no dice que falte
+  la factura de compra.
+- **Dos reglas de la GL-4679, mejor planteadas:**
+  - la ficha dentro de la etiqueta solo se corta si cada renglón tiene forma
+    de campo (código, contrato, tarifa, normas, cifra). Una prueba numerada
+    («1. LA DESCRIPCIÓN QUIRÚRGICA DOCUMENTA DOS FIJACIONES») se queda;
+  - el párrafo del precio va cuando la glosa **discute el precio**, no por las
+    dos letras del código. Un IN0201 «diferencia en valor de insumos» lo
+    lleva; un SO4101 por la descripción quirúrgica, no.
+
+15 pruebas más, que fallan con el código anterior.
 
 **Un punto jurídico que la revisión levantó y no le toca a ella:** el texto
 le opone el Decreto 4747 y la Res. 1885 a un pagador que el motor rotula
