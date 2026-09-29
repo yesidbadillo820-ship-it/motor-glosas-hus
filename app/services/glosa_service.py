@@ -669,12 +669,48 @@ _PAT_TAGS_PREFIJO = re.compile(r"(?im)^\s*tags?\.\s+")
 # así que el corte es por ahí y sólo si lo de arriba son renglones cortos: un
 # renglón largo es prosa, y prosa arriba significa que el argumento de verdad
 # empieza antes. En ese caso no se toca nada.
-_RE_ARRANQUE_DEL_ARGUMENTO = re.compile(r"(?m)^\s*(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\b")
+# Solo espacio horizontal al comienzo del renglón: con `\s*` la búsqueda
+# recorría los renglones vacíos una y otra vez (cuarta revisión del 29-09).
+_RE_ARRANQUE_DEL_ARGUMENTO = re.compile(r"(?m)^[ \t]*(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\b")
 _LARGO_DE_UN_CAMPO_SUELTO = 120
 
+# 29-09-2026 (GL-4679). Lo que es un campo de la ficha y no una frase del
+# escrito: el código del servicio, el número del contrato, la tarifa, la lista
+# de normas, la recomendación, una cifra sola. Con la etiqueta del argumento
+# presente, solo se corta si TODOS los renglones de arriba son de estos: un
+# «1. LA DESCRIPCIÓN QUIRÚRGICA DOCUMENTA DOS FIJACIONES» es prueba, y se queda
+# (cuarta revisión).
+_RE_ES_UN_CAMPO = re.compile(
+    r"\b(?:FMO|FMQ|AGMO)\d{3,6}\b|\bCUPS\b|\bCONTRATO\s+N"
+    r"|\b\d{2,4}-[A-Z]{3,}(?:/[A-Z]+)?-\d{4}\b|\bSOAT\b|\bUVB\b|\bSMLV\b|\bSMMLV\b"
+    r"|\bPLENO\b|\|\s*(?:LEY|RESOLUCI[ÓO]N|DECRETO|CIRCULAR)\b"
+    r"|^(?:DEFENDER|ACEPTAR)_[A-Z]+$|^\$\s*[\d.,]+$|^N/A$",
+    re.IGNORECASE,
+)
 
-def _quitar_los_campos_sueltos(texto: str) -> str:
-    """Corta la ficha de campos que quedó encima del argumento."""
+
+# Lo que dice una glosa que discute el precio. «VALOR OBJETADO» no cuenta: la
+# caja de conceptos lo escribe en todas.
+_RE_DISCUTE_EL_PRECIO = re.compile(
+    r"\bPRECIOS?\b|\bVALOR(?:ES)?\b(?!\s+OBJETADO)|\bTARIFA|\bSOBRE\s*-?\s*COSTO|\bCOSTOS?\b"
+    r"|\b(?:FACTURA|FRA)\s+DE\s+COMPRA|\bCOTIZACI|\bPORCIENTO\b|\bPOR\s+CIENTO\b|\d\s*%"
+    r"|\bLIQUIDA",
+    re.IGNORECASE,
+)
+
+
+def _discute_el_precio(texto_glosa: str) -> bool:
+    """¿La glosa discute el precio, el valor o sus soportes (factura de compra, lista)?"""
+    return bool(_RE_DISCUTE_EL_PRECIO.search(texto_glosa or ""))
+
+
+def _quitar_los_campos_sueltos(texto: str, solo_si_son_campos: bool = False) -> str:
+    """Corta la ficha de campos que quedó encima del argumento.
+
+    Con `solo_si_son_campos` (la IA sí puso la etiqueta del argumento) cada
+    renglón de arriba tiene que tener forma de campo de la ficha; si uno no la
+    tiene, no se toca nada.
+    """
     if not texto:
         return texto
     m = _RE_ARRANQUE_DEL_ARGUMENTO.search(texto)
@@ -687,10 +723,16 @@ def _quitar_los_campos_sueltos(texto: str) -> str:
         # Hay prosa antes del arranque: el argumento empieza más arriba y
         # cortar acá se llevaría parte de la defensa.
         return texto
+    if solo_si_son_campos and not all(_RE_ES_UN_CAMPO.search(ln) for ln in arriba):
+        return texto
     logger.warning(
         f"[CAMPOS-SUELTOS] {len(arriba)} renglón(es) de la ficha técnica retirados "
-        "de la argumentación: la IA no cerró la etiqueta y el respaldo tomó la "
-        "respuesta entera."
+        "de la argumentación"
+        + (
+            ": la IA los escribió dentro de la etiqueta del argumento."
+            if solo_si_son_campos
+            else ": la IA no cerró la etiqueta y el respaldo tomó la respuesta entera."
+        )
     )
     return texto[m.start() :].strip()
 
@@ -13121,12 +13163,15 @@ class GlosaService:
                     arg_ia = res_ia[start:end].strip() if end > start else res_ia
                 else:
                     arg_ia = res_ia
-            # El respaldo se trae la respuesta entera, y con ella la ficha de
-            # campos que el modelo escribió sin etiqueta. 29-09-2026 (GL-4679):
-            # también pasa CON la etiqueta —el modelo escribió el servicio, el
-            # contrato, la tarifa y las normas dentro de <argumento>, antes de
-            # «ESE HUS…»—, y la entidad los iba a leer encima del escrito.
-            arg_ia = _quitar_los_campos_sueltos(arg_ia)
+                # El respaldo se trae la respuesta entera, y con ella la ficha
+                # de campos que el modelo escribió sin etiqueta.
+                arg_ia = _quitar_los_campos_sueltos(arg_ia)
+            else:
+                # 29-09-2026 (GL-4679): también pasa CON la etiqueta —el modelo
+                # escribió el servicio, el contrato, la tarifa y las normas
+                # dentro de <argumento>, antes de «ESE HUS…»—. Ahí solo se corta
+                # lo que tiene forma de campo de la ficha.
+                arg_ia = _quitar_los_campos_sueltos(arg_ia, solo_si_son_campos=True)
 
             # Ronda 3 (16-jun-2026): sanitizador de chain-of-thought ANTES
             # de cualquier otro procesamiento. Razonadores como qwen3 (y
@@ -13577,12 +13622,14 @@ class GlosaService:
             # facturas 548808 y 555368: la nota estaba, el texto no.
             _parr_maos = ""
             try:
-                # 29-09-2026 (GL-4679) — solo cuando la entidad discute el precio
-                # o sus soportes (familias SO y TA). En el CL0601 del botón de
-                # suspensión la entidad objetaba la pertinencia (un dispositivo
-                # de más) y el motor le pegó este párrafo del precio con la nota
-                # «la entidad objeta el precio», que era falsa.
-                if arg_ia and str(codigo_det or "")[:2].upper() in ("SO", "TA"):
+                # 29-09-2026 (GL-4679) — solo cuando la entidad discute el precio.
+                # En el CL0601 del botón de suspensión objetaba la pertinencia (un
+                # dispositivo de más) y el motor le pegó este párrafo del precio
+                # con la nota «la entidad objeta el precio», que era falsa. Se
+                # mira lo que dice la glosa, no las dos letras del código: un
+                # IN0201 «diferencia en valor de insumos» sí discute el precio, y
+                # un SO4101 por la descripción quirúrgica no (cuarta revisión).
+                if arg_ia and _discute_el_precio(texto_base):
                     from app.services import maos as _maos
                     from app.utils.moneda import parse_valor_cop as _pvc_maos
 

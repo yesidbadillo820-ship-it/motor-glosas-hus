@@ -951,3 +951,83 @@ async def test_una_forma_no_vista_queda_no_lista_en_el_motor(monkeypatch):
     assert not llamadas and resultado.modelo_ia == "texto_fijo"
     assert resultado.bloqueado_para_radicar
     assert "forma que el motor no ha visto" in (resultado.dictamen or "")
+
+
+# ── Lo que encontró la cuarta revisión del 29-09 ──────────────────────
+class TestSiSobraAlgoNoSaleListo:
+    @pytest.mark.parametrize(
+        "obs,sobra",
+        [
+            (
+                "SE GLOSA EL 25 PORCIENTO NO SE EVIDENCIA FACTURA DE COMPRA DEL LOTE "
+                "IMPLANTADO. SE ANEXA FACTURA DE COMPRA DE OTRO LOTE",
+                "LOTE IMPLANTADO",
+            ),
+            (
+                "SE GLOSA EL 25 PORCIENTO AUTORIZACION VENCIDA, NO HAY FACTURA DE COMPRA",
+                "AUTORIZACION VENCIDA",
+            ),
+            (
+                "SE GLOSA EL 25 PORCIENTO ORDEN MEDICA ILEGIBLE Y NO SOPORTADO CON FACTURA DE COMPRA",
+                "ORDEN MEDICA ILEGIBLE",
+            ),
+            (
+                "SE GLOSA EL 25 PORCIENTO NO SOPORTADO CON FACTURA DE COMPRA. ADEMAS EL MATERIAL "
+                "ESTA INCLUIDO EN LOS DERECHOS DE SALA",
+                "DERECHOS",
+            ),
+            (
+                "SE GLOSA EL 25 PORCIENTO NO SOPORTADO CON FACTURA DE COMPRA. REGISTRO INVIMA VENCIDO",
+                "REGISTRO INVIMA VENCIDO",
+            ),
+        ],
+    )
+    def test_lo_que_sobra_pide_confirmar(self, obs, sobra, indice):
+        r = fdc.respuesta_para_el_motor(FMO01718.replace(_OBS_FMO, obs), date(2026, 8, 11))
+        assert any(sobra in c for c in r["confirmar"]), (obs, r["confirmar"])
+
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            OBS_SANIDAD,
+            "SE GLOSA EL 25 PORCIENTO DISPOSITIVO MEDICO  NO SOPORTADO CON FACTURA DE COMPRA",
+            "SE GLOSA EL 25 PORCIENTO INSUMOS Y O MATERIAL DE OSTEOSINTESIS  NO SOPORTADO CON "
+            "FACTURA DE COMPRA.",
+        ],
+    )
+    def test_en_las_observaciones_reales_no_sobra_nada(self, obs):
+        assert fdc.lo_que_sobra(obs) == "", obs
+
+    def test_con_el_nombre_del_servicio_tampoco(self):
+        assert (
+            fdc.lo_que_sobra(
+                "SE GLOSA KIT DE VENTRICULOSTOMIA NO HAY FACTURA DE COMPRA",
+                "KIT DE VENTRICULOSTOMIA",
+                "FMQ2123",
+            )
+            == ""
+        )
+
+
+def test_el_bot_avisa_si_la_factura_de_compra_esta():
+    """Cuarta revisión: el bot miraba solo «es del lote» y la columna salía vacía."""
+    caso = fdc.clasificar_renglon(
+        codigo="FMO01718",
+        descripcion="PUNTA DE RADIOFRECUENCIA",
+        observacion="SE ADJUNTA FACTURA DE COMPRA, SE GLOSA EL 25 PORCIENTO POR SOBRECOSTO",
+        causal="SO0601",
+        fecha="2026-08-11",
+        objetado=1_334_800,
+    )
+    assert "no dice que falte la factura de compra" in caso["verificar"]
+
+
+@pytest.mark.asyncio
+async def test_lo_que_sobra_deja_el_escrito_no_listo_en_el_motor(monkeypatch):
+    glosa = FMO01718.replace(
+        _OBS_FMO, "SE GLOSA EL 25 PORCIENTO AUTORIZACION VENCIDA, NO HAY FACTURA DE COMPRA"
+    )
+    resultado, _ = await _motor(monkeypatch, glosa, fecha=datetime(2026, 8, 11))
+    assert resultado.modelo_ia == "texto_fijo"
+    assert resultado.bloqueado_para_radicar
+    assert "AUTORIZACION VENCIDA" in (resultado.dictamen or "")

@@ -87,10 +87,58 @@ async def test_una_glosa_de_pertinencia_no_lleva_el_parrafo_del_precio(monkeypat
 
 
 @pytest.mark.asyncio
-async def test_una_glosa_de_tarifa_sobre_el_mismo_material_si_lo_lleva(monkeypatch):
-    """El párrafo del 17-09 sigue donde la entidad discute el precio (TA)."""
+@pytest.mark.parametrize(
+    "glosa",
+    [
+        # Tarifa: la entidad discute el valor frente a lo pactado.
+        "TA0601 - El cargo por dispositivos médicos presenta diferencias con los valores "
+        "pactados - CUPS FMO01712 - BOTON PARA SISTEMAS DE SUSPENSION - Valor objetado: "
+        "$\u00a03.104.700 - SE OBJETA MAYOR VALOR COBRADO FRENTE A LA TARIFA",
+        # Otra familia que también discute el precio (cuarta revisión).
+        "IN0201 - Diferencia en valor de insumos - CUPS FMO01712 - BOTON PARA SISTEMAS DE "
+        "SUSPENSION - Valor objetado: $\u00a03.104.700 - SE OBJETA LA DIFERENCIA EN EL VALOR",
+    ],
+)
+async def test_donde_se_discute_el_precio_si_lo_lleva(monkeypatch, glosa):
+    """El párrafo del 17-09 sigue donde la entidad discute el precio."""
     from tests.test_services.test_la_factura_de_compra_del_17_09 import _motor
 
-    ta = CL0601.replace("CL0601 - Los cargos por dispositivos médicos", "TA0601 - El cargo")
-    resultado, _ = await _motor(monkeypatch, ta, fecha=datetime(2026, 7, 18), respuesta=ESCRITO)
+    resultado, _ = await _motor(monkeypatch, glosa, fecha=datetime(2026, 7, 18), respuesta=ESCRITO)
     assert "ANEXO NO. 9" in (resultado.dictamen or "").upper()
+
+
+@pytest.mark.asyncio
+async def test_una_glosa_de_soportes_que_no_habla_del_precio_no_lo_lleva(monkeypatch):
+    """SO4101: falta la descripción quirúrgica. No es de precio (cuarta revisión)."""
+    from tests.test_services.test_la_factura_de_compra_del_17_09 import _motor
+
+    so = (
+        "SO4101 - Existe ausencia total o parcial de la descripción quirúrgica - CUPS "
+        "FMO01712 - BOTON PARA SISTEMAS DE SUSPENSION - Valor objetado: $\u00a03.104.700 - "
+        "NO SE EVIDENCIA LA DESCRIPCION QUIRURGICA DEL PROCEDIMIENTO"
+    )
+    resultado, _ = await _motor(monkeypatch, so, fecha=datetime(2026, 7, 18), respuesta=ESCRITO)
+    assert "ANEXO NO. 9" not in (resultado.dictamen or "").upper()
+
+
+def test_la_limpieza_no_se_lleva_la_prueba_numerada():
+    """Cuarta revisión: con la etiqueta puesta, solo se corta lo que es ficha."""
+    from app.services.glosa_service import _quitar_los_campos_sueltos
+
+    texto = (
+        "1. LA DESCRIPCIÓN QUIRÚRGICA DOCUMENTA DOS FIJACIONES FEMORALES.\n"
+        "2. CADA FIJACIÓN REQUIERE SU PROPIO BOTÓN DE SUSPENSIÓN.\n" + ESCRITO
+    )
+    assert _quitar_los_campos_sueltos(texto, solo_si_son_campos=True) == texto
+    # Y la ficha sí se va.
+    assert _quitar_los_campos_sueltos(FICHA + ESCRITO, solo_si_son_campos=True) == ESCRITO
+
+
+def test_la_limpieza_no_se_atasca_con_renglones_vacios():
+    import time
+
+    from app.services.glosa_service import _quitar_los_campos_sueltos
+
+    inicio = time.perf_counter()
+    _quitar_los_campos_sueltos("X" + "\n" * 16000 + "Y", solo_si_son_campos=True)
+    assert time.perf_counter() - inicio < 0.5

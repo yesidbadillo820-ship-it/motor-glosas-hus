@@ -173,6 +173,53 @@ _FORMAS_VISTAS = (
     re.compile(r"\bNO\s+HAY\s+FACTURA\s+DE\s+COMPRA\b", re.I),
 )
 
+# ─── Lo que sobra de la observación ───────────────────────────────────────
+# 29-09-2026 (cuarta revisión). El seguro de las formas vistas pedía que la
+# frase conocida APARECIERA, no que fuera toda la observación: «…AUTORIZACION
+# VENCIDA, NO HAY FACTURA DE COMPRA» o «… ADEMAS EL MATERIAL ESTA INCLUIDO EN
+# LOS DERECHOS DE SALA» salían listos sin contestar lo otro. Ahora se le quita
+# a la observación todo lo que el texto del 17-09 contesta —la frase de la
+# factura, la cotización, el porcentaje, el nombre del servicio, las fórmulas
+# de siempre del Dispensario— y si sobra una palabra con contenido, el escrito
+# no puede salir listo: se pide confirmar, con lo que sobró a la vista.
+_LO_QUE_EL_TEXTO_EXPLICA = tuple(
+    re.compile(p, re.I)
+    for p in (
+        r"\bSE\s+(?:OBJETA|GLOSA)N?\b",
+        r"\b(?:EL\s+)?\d{1,3}(?:[.,]\d+)?\s*(?:%|PORCIENTO|POR\s*CIENTO)"
+        r"(?:\s+DE\s+SU\s+PRECIO\s+FACTURADO)?",
+        r"\b(?:EL\s+)?(?:MATERIAL\s+DE\s+PROCEDIMIENTO|DISPOSITIVOS?\s+M[ÉE]DICOS?"
+        r"|INSUMOS?\s+(?:Y\s+O\s+|Y/O\s+)?MATERIAL\s+DE\s+OSTEOS[ÍI]NTESIS"
+        r"|INSUMOS?\s+M[ÉE]DICO\s*-?\s*QUIR[ÚU]RGICOS?|MATERIAL\s+DE\s+OSTEOS[ÍI]NTESIS)\b",
+        r"\b(?:Y|NI|Y/O)\s+(?:LA\s+|UNA\s+)?COTIZACI[ÓO]N(?:ES)?(?:\s+AVALADAS?)?"
+        r"(?:\s+POR\s+SANIDAD\s+MILITAR)?",
+        r"\bPARA\s+SU\s+RESPECTIVO\s+COBRO\b",
+        r"\bDEL\s+PROVEEDOR\b",
+    )
+)
+_PALABRAS_VACIAS = frozenset(
+    "DE LA EL LOS LAS DEL AL Y O E A EN CON POR PARA SU SUS UN UNA".split()
+)
+
+
+def lo_que_sobra(observacion: str, descripcion: str = "", codigo: str = "") -> str:
+    """Lo que dice la observación además de lo que contesta el texto del 17-09.
+
+    Cadena vacía si no sobra nada con contenido.
+    """
+    t = re.sub(r"\s+", " ", observacion or "").upper()
+    for patron in _FORMAS_VISTAS + _LO_QUE_EL_TEXTO_EXPLICA:
+        t = patron.sub(" ", t)
+    del_servicio = set(re.findall(r"[A-ZÁÉÍÓÚÑ0-9]+", f"{descripcion} {codigo}".upper()))
+    palabras = [
+        p
+        for p in re.findall(r"[A-ZÁÉÍÓÚÑ0-9]+", t)
+        if p not in _PALABRAS_VACIAS and p not in del_servicio and len(p) > 1
+    ]
+    resto = " ".join(palabras)
+    return resto if len(resto) <= 100 else resto[:100].rsplit(" ", 1)[0] + "…"
+
+
 # Lo que el texto del 17-09 no contesta aunque la frase no empiece con una
 # negación: objeciones de otra familia que el Dispensario mete en la misma
 # observación. Si aparecen, el escrito queda NO LISTO y lo dice.
@@ -310,7 +357,36 @@ def _pesos(valor: Any) -> str:
 # ─── La clasificación ─────────────────────────────────────────────────────
 
 
-def clasificar_renglon(
+def clasificar_renglon(**kw: Any) -> dict[str, Any]:
+    """Decide con qué se contesta este renglón, y qué hay que verificar antes.
+
+    A «Verificar» se le suma, fuera de lo del precio, lo que el texto no puede
+    dar por cierto (29-09): que la observación de verdad eche de menos la
+    factura de compra —el escrito empieza diciéndolo— y lo que la observación
+    dice además. El bot lo muestra en su columna; el motor, en «confirme».
+    """
+    caso = _clasificar_renglon(**kw)
+    if caso["tipo"] == "OTRA CAUSAL":
+        return caso
+    avisos: list[str] = []
+    obs = str(caso["observacion"])
+    if not pide_factura_de_compra(obs):
+        avisos.append(
+            "La observación no dice que falte la factura de compra, y el escrito empieza "
+            "diciendo que el insumo no está soportado con ella: confirme antes de radicar."
+        )
+    resto = lo_que_sobra(obs, str(caso["descripcion"]), str(caso["codigo"]))
+    if resto:
+        avisos.append(
+            f"La observación dice además «{resto}», y el texto del 17-09 no lo contesta: "
+            "contéstelo, o confirme que no hace falta, antes de radicar."
+        )
+    if avisos:
+        caso["verificar"] = (str(caso["verificar"]) + " " + " ".join(avisos)).strip()
+    return caso
+
+
+def _clasificar_renglon(
     *,
     codigo: str,
     descripcion: str,
