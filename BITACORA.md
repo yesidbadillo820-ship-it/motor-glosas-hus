@@ -10,6 +10,80 @@
 
 ---
 
+### El ADRES de la 411355 (GL-4681): la observación copiada seis veces y el «CUPS» de un material (29-09)
+
+**Lo que llegó:** el pantallazo de la **GL-4681**, la **HUS0000411355** del
+ADRES (accidentes de tránsito), con **259 conceptos** y $34.942.962. Se
+analizó el primero:
+- causal CL0601, FMQ0158 «EQUIPO DE BOMBA DE INFUSION (ESTANDAR) REF 14001»,
+  $72.000;
+- lo que objeta el ADRES: el material no está justificado, «SE GLOSA CANTIDAD
+  (10), DE ACUERDO A DIAS DE ESTANCIA Y PROTOCOLO DE RECAMBIO».
+
+**Lo que salió:**
+- **El texto de la glosa traía la observación del ADRES copiada seis veces**,
+  una tras otra, con un solo valor de $72.000.
+- **El escrito no contesta lo que objeta el ADRES.** Habla de la autonomía
+  médica y de «la necesidad de administrar fluidos… durante la estancia», y no
+  dice nada de la **cantidad** ni del **protocolo de recambio**.
+- Dice que «la historia clínica, las órdenes médicas y la epicrisis que obran
+  en el expediente confirman la pertinencia», y el servidor no encontró
+  **ningún** documento de esa factura.
+- Al final del dictamen: «⚠ REVISE EL CÓDIGO: FMQ0158… busque el CUPS real
+  del servicio y cámbielo».
+- Sello: ⛔ NO LISTO (falta la historia clínica o la epicrisis), 51 %
+  REVISAR, riesgo ALTO (63). El bloqueo estuvo bien puesto.
+
+**Por qué, comprobado en el código:**
+- **La repetición viene del export del DGH.** El importador copia la
+  observación tal como viene, sin juntar renglones. El DGH le puso a cada uno
+  de los seis renglones del FMQ0158 la observación de los seis. El archivo no
+  lo tengo a la vista: lo deduzco porque el importador no concatena.
+- **Con 1.715 letras, el motor no la reconocía.** El tope de una observación
+  es 600. Por eso la IA **no recibió** «lo que la entidad objeta», y el freno
+  de «el escrito no habla de lo que la entidad pidió» no la miró. Con una sola
+  copia (285 letras) sí la reconoce.
+- **El FMQ0158 es un material, y un material no tiene CUPS.** En esta misma
+  factura, todos los FMQ, FMO y QX son materiales: sonda Foley, catéter,
+  venda, clavo de Schanz. Con esos códigos los glosa el ADRES. El aviso
+  mandaba a buscar un CUPS que no existe, en cada renglón de material.
+- La frase de los documentos que «obran en el expediente» no la vio el aviso
+  del 28-09: ese aviso no opina cuando el expediente está vacío. La tapa el
+  bloqueo por falta de la historia clínica.
+
+**Lo que se arregló, con sus pruebas**
+(`tests/test_services/test_la_gl4681_adres.py`, 21 pruebas):
+1. **La observación copiada varias veces queda en una sola copia** antes de
+   medirla. Solo cuando es la misma, letra por letra; si cambia una cifra, no
+   es copia y se deja como vino. No cambia nada de lo que se guarda: solo lo
+   que el motor lee.
+   Con eso, la IA recibe la objeción del ADRES y el freno la mira. El escrito
+   de la pantalla ahora sale bloqueado con «EL ESCRITO NO HABLA DE LO QUE LA
+   ENTIDAD PIDIÓ… faltan MATERIAL, CANTIDAD, DIAS, RECAMBIO».
+2. **A un código de material (FMQ, FMO, QX) se le sigue quitando el rótulo de
+   CUPS, pero ya no se manda a buscar «el CUPS real».** Un código de
+   procedimiento que no esté en el catálogo sigue con el aviso, como el 380125
+   del GL-134.
+
+Con el código de antes fallan 15 de las 21 pruebas: 7 de la función nueva y 8
+del comportamiento.
+
+**Ojo para el resto de esta factura:**
+- Tres renglones SO0601 (clavo de Schanz, interconector, barra de carbono)
+  dicen «4405 — la IPS no anexa factura de compra de material de
+  osteosíntesis». El texto del 17-09 («la factura de compra no es exigible»)
+  **solo aplica al Dispensario**, y así debe seguir mientras Yesid no decida
+  otra cosa.
+  En el módulo ADRES, la práctica del equipo es **anexarla**: la causal 3106
+  dice «anexar el soporte del material o insumo: factura de compra, hoja de
+  gasto o registro de entrega» (`glosas_adres_excel.py`).
+- La mayoría de los 259 son SO6101 «formulario incompleto… ESTADO DE
+  ASEGURAMIENTO: VEHICULO FANTASMA». Es la misma causa en muchos renglones
+  (un campo del formulario de reclamación), así que conviene resolverla una
+  vez y no concepto por concepto. Cómo, lo decide Yesid.
+
+---
+
 ### La estancia de la 548749 (GL-4680): dos encabezados, la tabla de soportes y un escrito que le da la razón a la entidad (29-09)
 
 **Lo que llegó:** el pantallazo de la **GL-4680**. Es la **HUS0000548749** del
@@ -21434,6 +21508,20 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   confirma «egreso el mismo día», que es lo que alega la entidad, y concluye
   que la estancia era pertinente. Salió con 77 % ENVIAR.
 
+### La GL-4681 (29-09 — ver «El ADRES de la 411355» arriba)
+
+- **Confirmar en el export del DGH** que la observación de la 411355 viene
+  copiada en cada renglón (sesión normal: abrir el export y mirar la columna
+  de observaciones de los renglones del FMQ0158). El motor ya la lee bien de
+  cualquier forma; esto es para saber si otras facturas del ADRES vienen igual.
+- **El escrito afirma documentos que «obran en el expediente» cuando el
+  expediente está vacío.** El aviso del 28-09 no opina sin soportes a la
+  vista, y lo tapa el bloqueo por falta de la historia clínica. Si alguna vez
+  sale un escrito así sin ese bloqueo, hay que avisarlo.
+- **La factura de compra del ADRES (SO0601, causal 4405):** el texto del
+  17-09 no aplica; la práctica del módulo ADRES es anexarla. Decisión de
+  Yesid si se quiere otra cosa.
+
 ### La GL-4680 (29-09 — ver «La estancia de la 548749» arriba)
 
 - **La HUS0000548749 vence el 02-10.** Ninguno de los dos conceptos está listo
@@ -23523,6 +23611,14 @@ vez que se vuelvan a analizar. Falta:
     - **La cita del art. 17 de la Ley 23 de 1981** en la plantilla de
       pertinencia: decisión de Yesid o del área jurídica.
     - **El contrato del Dispensario después del 30-07-2026.**
+13. **El ADRES de la HUS0000411355 (GL-4681, 29-09):** el motor ya lee la
+    observación que el DGH trae copiada varias veces, y no manda a buscar un
+    CUPS para los materiales. Ver la entrada de arriba. Falta:
+    - **Volver a analizar el CL0601 del FMQ0158** cuando el PC tenga el
+      cambio. Esta vez la IA recibe la objeción de la cantidad y el recambio.
+      Sin la historia clínica en el expediente, el escrito sigue bloqueado.
+    - **Cómo contestar los 259 conceptos:** la mayoría repite la misma causa
+      del formulario de reclamación. Decisión de Yesid.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de

@@ -241,6 +241,31 @@ _OBSERVACION = re.compile(
 _TOPE_OBSERVACION = 600
 
 
+def _una_sola_copia(obs: str) -> str:
+    """La observación que llega copiada varias veces, una sola vez.
+
+    29-09-2026 (GL-4681, ADRES, HUS0000411355). En el export del DGH, cada uno
+    de los seis renglones del FMQ0158 traía la observación del ADRES copiada
+    seis veces, una tras otra: 1.715 letras. Pasaba el tope, el motor la daba
+    por «no es UNA observación», la IA no recibió que la entidad glosa la
+    CANTIDAD según los días de estancia y el protocolo de recambio, y el freno
+    no la miró. Solo se junta una copia EXACTA repetida de punta a punta; si
+    cambia una letra, no es la misma y se deja como vino.
+    """
+    # Seis copias también son dos de tres: se junta hasta que no quede nada.
+    while True:
+        n = len(obs)
+        for veces in range(2, 61):
+            largo, sobra = divmod(n - (veces - 1), veces)
+            if largo < 20:
+                return obs
+            if not sobra and " ".join([obs[:largo]] * veces) == obs:
+                obs = obs[:largo]
+                break
+        else:
+            return obs
+
+
 def observacion_de_la_entidad(texto_glosa: str) -> tuple[str, str]:
     """(la observación, lo que va antes del valor), o dos vacíos si no la trae.
 
@@ -251,7 +276,7 @@ def observacion_de_la_entidad(texto_glosa: str) -> tuple[str, str]:
     m = _OBSERVACION.search(texto)
     if not m:
         return "", ""
-    obs = re.sub(r"\s+", " ", m.group("obs")).strip(" -–—.,;:")
+    obs = _una_sola_copia(re.sub(r"\s+", " ", m.group("obs")).strip()).strip(" -–—.,;:")
     # Otro «Valor objetado» detrás es otro concepto pegado: ya no es UNA
     # observación, y partirla sería inventar dónde termina.
     #
