@@ -110,6 +110,76 @@
 >   4. COOSALUD dentro del motor, con las mismas reglas del consolidador, para
 >      que todo se conteste en un solo sitio.
 
+### El CL0301 de la condroplastia (GL-4677): el escrito le dio la razón a la entidad (29-09)
+
+**Lo que llegó:** un pantallazo de la **HUS0000542954** (Dispensario, dos
+conceptos, $3.864.126), con el escrito de la **GL-4677**:
+- causal CL0301, CUPS 814725 «CONDROPLASTIA DE ABRASIÓN PARA ZONA PATELAR POR
+  ARTROSCOPIA», $759.426;
+- lo que objeta la entidad: según la descripción quirúrgica, la lesión y la
+  condroplastia fueron en el **cóndilo femoral medial, no en la zona
+  patelar**. El código no corresponde al sitio donde se operó.
+
+**El escrito no se radica así:**
+- **Le da la razón a la entidad y concluye lo contrario.** Dice que el
+  registro quirúrgico «detalla una lesión osteocondral en el cóndilo femoral
+  medial», que es lo mismo que dice la entidad, y remata «procedimiento que
+  corresponde al CUPS facturado». El código facturado dice «zona patelar». La
+  entidad ratifica con las palabras del propio escrito.
+- **El tercer argumento es el «vicio de ausencia de concepto técnico
+  especializado».** Lo pone el prompt del motor desde el 11-09 y sigue sin
+  decidirse (ver LO QUE SIGUE).
+- **Una cita partida:** «HEV_900006037_HUS542954. 2) DETALLA».
+- **El sello:** ✓ VALIDADO, 77 % ENVIAR, riesgo BAJO (23).
+- **En «Revisado»,** otra vez el aviso falso «El escrito presentaba el código
+  de la glosa… Lo retiré». Ya está arreglado en el cambio de la GL-4675, que
+  el PC todavía no tiene.
+
+**El dato para decidirlo**, comprobado en
+`app/data/cups_soat_homologacion.json.gz` (versión 2026-GOLD-STANDARD):
+- el 814725 («… para zona patelar por artroscopia») se homologa al SOAT
+  **18215** «CONDROPLASTIA DE HOMBRO O RODILLA», **11 UVB**;
+- el 814731 («condroplastia de rodilla por artroscopia») se homologa al
+  **mismo** SOAT 18215, con las mismas 11 UVB;
+- el contrato 440 paga SOAT −20 %. Si el código que corresponde es el de
+  rodilla, la tarifa es la misma: el sitio dentro de la rodilla no cambia el
+  valor.
+- **Lo decide Yesid:** defender con eso (no hay diferencia que descontar; a
+  lo sumo se corrige el código), o aceptar y reliquidar. Dónde se operó lo
+  dice la descripción quirúrgica (DQX_…542954), que hay que leer antes.
+
+**Lo que se arregló en el motor. Son tres fallas y salieron en esta pantalla:**
+1. **La observación no se reconocía.**
+   - El Dispensario la cierra con «VALOR OBJETADO 759426 PESOS», y el motor
+     tomaba eso por otro concepto pegado.
+   - Por eso la IA no recibió «lo que la entidad objeta» y el freno del 28-09
+     no la miró.
+   - Ahora lo que delata otro concepto es solo el formato de la pantalla
+     («Valor objetado: $»).
+   - Además la observación entra entera al prompt, hasta 600 letras. Con el
+     tope de 300 se cortaba justo antes de «CÓNDILO FEMORAL MEDIAL Y NO A LA
+     ZONA PATELAR».
+2. **Una limpieza del motor partía la cita del documento.**
+   - Tomaba el «.PDF (PÁG.» de «HEV_…542954.PDF (PÁG. 2)» por el rabo de una
+     palabra mutilada y se lo llevaba.
+   - Con coma detrás («.PDF, PÁG. 1») no pasaba.
+   - Ya no toca las extensiones de archivo.
+3. **El panel de soportes listaba cada archivo dos veces**, porque el índice
+   los devolvió repetidos. Ahora el mismo archivo sale una vez; dos archivos
+   distintos del mismo tipo siguen saliendo los dos.
+
+**Lo que no arregla, y hay que decirlo:** que la IA le dé la razón a la
+entidad en el hecho y concluya lo contrario. Ningún control lo ve: el freno
+del 28-09 cuenta si el escrito nombra lo que objetaron, no si lo rebate o lo
+concede. Eso le toca al «Revise» del semáforo (paso 2 del plan del 28-09). Un
+escrito de pertinencia sobre un hecho de la historia clínica no puede salir
+«ENVIAR» sin que alguien haya mirado el folio.
+
+**Pruebas:** 8 nuevas en `tests/test_services/test_la_gl4677_condroplastia.py`,
+con el texto de la pantalla (sin datos del paciente). 5 fallan con el código
+anterior. Una comprueba el dato de la homologación: si la tabla cambia,
+avisa.
+
 ### La factura de compra del Dispensario: el motor ya escribe el texto del 17-09 (29-09)
 
 **Lo que llegó:** un pantallazo de Yesid de la **GL-4675** (HUS0000541440,
@@ -20989,6 +21059,21 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   - Fuera del cambio: `excel_radicable.py` compara el puntaje contra 0,50 en
     una escala de 0 a 100, así que esa rama nunca aplica.
 
+### El escrito que le da la razón a la entidad (29-09 — ver «El CL0301 de la condroplastia» arriba)
+
+- **Ningún control ve que el escrito conceda el hecho.** En la GL-4677 dijo
+  lo mismo que la entidad (la lesión en el cóndilo femoral) y concluyó que eso
+  corresponde al código facturado (zona patelar). El freno cuenta palabras,
+  así que pasó. Va con el «Revise» del semáforo: en pertinencia sobre un hecho
+  de la historia clínica, el motor no puede decir «ENVIAR» sin el folio.
+- **Dato que el motor tiene y no usa:** la homologación CUPS→SOAT dice qué
+  códigos comparten tarifa. En una glosa por «el código no corresponde», eso
+  decide si hay plata en juego. Dárselo a la IA o escribirlo el motor (paso 4
+  del plan) es decisión de Yesid.
+- **El riesgo dice «Soportes PDF adjuntos (−12)»** con «Ningún PDF adjunto» en
+  el panel: cuenta los soportes que el motor leyó del servidor. El dato es
+  cierto; el rótulo confunde.
+
 ### La factura de compra (29-09 — ver «La factura de compra del Dispensario» arriba)
 
 - **«Numeral 2.8» sin confirmar en el PDF.**
@@ -22990,6 +23075,15 @@ vez que se vuelvan a analizar. Falta:
      la GL-4675. Las siete SO4201 de la 541440 se vuelven a analizar cuando
      llegue el acto de Costos, para radicarlas. Ese análisis no llama a la IA
      para el escrito.
+10. **El CL0301 de la condroplastia (GL-4677, 29-09):** el escrito no se
+    radica así; ver la entrada de arriba. Falta:
+    - **Decisión de Yesid:** con el dato de la homologación (814725 y 814731
+      van al mismo SOAT 18215, 11 UVB), defender que el sitio dentro de la
+      rodilla no cambia el valor, o aceptar y reliquidar. Antes, leer en la
+      descripción quirúrgica dónde fue la condroplastia.
+    - **El «concepto técnico especializado»** volvió a salir como argumento.
+      Mientras no se decida, sigue saliendo en toda glosa CL o PE (ver
+      «Quedan para decidir» abajo).
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
