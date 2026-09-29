@@ -7146,6 +7146,13 @@ _PEDAZOS_QUE_SI_SON_PALABRA = frozenset(
 _RE_FRASE_MUTILADA = re.compile(
     r"\.(?P<pedazo>[A-ZÁÉÍÓÚÑ]{1,3})(?=\s)[^.<>]{0,400}\.",
 )
+# 29-09-2026 (GL-4677) — la extensión de un archivo tampoco es el rabo de una
+# palabra. «EN EL DOCUMENTO HEV_900006037_HUS542954.PDF (PÁG. 2) DETALLA…»
+# salió «…HUS542954. 2) DETALLA…»: esta red tomó «.PDF (PÁG.» por una frase
+# mutilada y se la llevó. Con coma detrás («.PDF, PÁG. 1») no pasaba.
+_EXTENSIONES_DE_ARCHIVO = frozenset(
+    "PDF XML TXT JPG PNG TIF GIF BMP DOC XLS CSV ZIP RAR HTM".split()
+)
 
 
 def _quitar_frase_mutilada(texto: str) -> str:
@@ -7159,7 +7166,8 @@ def _quitar_frase_mutilada(texto: str) -> str:
         return texto
 
     def _sub(m: "re.Match[str]") -> str:
-        if m.group("pedazo").upper() in _PEDAZOS_QUE_SI_SON_PALABRA:
+        pedazo = m.group("pedazo").upper()
+        if pedazo in _PEDAZOS_QUE_SI_SON_PALABRA or pedazo in _EXTENSIONES_DE_ARCHIVO:
             return m.group(0)
         logger.warning(
             f"[FRASE-MUTILADA] se borró una oración que empezaba con el rabo de "

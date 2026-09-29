@@ -2047,9 +2047,21 @@ def _evidencia_de_los_soportes(
                 construyendo = bool(_idx.stats().get("construyendo"))
             except Exception:  # noqa: BLE001 — sin estado se trata como «no hay»
                 construyendo = False
+        # 29-09-2026 (GL-4677) — el índice devolvió cada archivo de la
+        # HUS0000542954 dos veces, y el panel los listó dos veces. El mismo
+        # archivo se muestra una vez; dos archivos distintos del mismo tipo, sí
+        # los dos.
+        _ya_listados: set[tuple[str, str]] = set()
         for s in encontrados:
             if not isinstance(s, dict):
                 continue
+            _clave = (
+                str(s.get("tipo") or "otro"),
+                str(s.get("nombre_archivo") or "").strip().upper(),
+            )
+            if _clave[1] and _clave in _ya_listados:
+                continue
+            _ya_listados.add(_clave)
             hay.append(
                 {
                     "tipo": s.get("tipo") or "otro",

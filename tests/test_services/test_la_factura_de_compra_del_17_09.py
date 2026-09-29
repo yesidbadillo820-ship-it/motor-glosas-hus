@@ -371,7 +371,9 @@ def test_sin_la_causal_en_el_cuerpo_la_red_no_toca_el_escrito():
 
 
 # ── El motor completo ─────────────────────────────────────────────────
-async def _motor(monkeypatch, glosa: str, eps: str = "DISPENSARIO MEDICO", fecha=None, **extra):
+async def _motor(
+    monkeypatch, glosa: str, eps: str = "DISPENSARIO MEDICO", fecha=None, respuesta=None, **extra
+):
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
     import app.services.glosa_service as gs
@@ -394,14 +396,16 @@ async def _motor(monkeypatch, glosa: str, eps: str = "DISPENSARIO MEDICO", fecha
     monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips)
     llamadas: list[str] = []
 
+    # Lo que contestó la IA en la GL-4675, salvo que la prueba traiga otra cosa.
+    texto_ia = respuesta or (
+        "ESE HUS NO ACEPTA LA GLOSA. LA FRA DE COMPRA Y LA COTIZACIÓN HAN SIDO "
+        "ENTREGADOS EN LOS CATORCE SOPORTES LISTADOS. SE SOLICITA EL LEVANTAMIENTO DE "
+        "LA GLOSA."
+    )
+
     async def fake(self, system, user, eps="", codigo="", **k):
         llamadas.append(system)
-        return (
-            "<paciente>N/A</paciente><argumento>ESE HUS NO ACEPTA LA GLOSA. LA FRA DE COMPRA "
-            "Y LA COTIZACIÓN HAN SIDO ENTREGADOS EN LOS CATORCE SOPORTES LISTADOS. SE "
-            "SOLICITA EL LEVANTAMIENTO DE LA GLOSA.</argumento>",
-            "stub",
-        )
+        return f"<paciente>N/A</paciente><argumento>{texto_ia}</argumento>", "stub"
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake)
     data = GlosaInput(
