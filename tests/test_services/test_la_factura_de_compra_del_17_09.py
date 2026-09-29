@@ -865,11 +865,19 @@ def test_el_rabo_de_demostrar_sigue_siendo_un_rabo():
     assert ".RAR LA PERTINENCIA" not in _quitar_frase_mutilada(texto)
 
 
-def test_otro_concepto_pegado_sin_los_dos_puntos_tampoco_es_la_observacion():
+def test_el_valor_que_escribe_la_entidad_sin_los_dos_puntos_es_de_ella():
+    """Tercera revisión: con «$» pero sin «:», es la entidad escribiendo su valor.
+
+    La pantalla siempre pone «Valor objetado: $ N» con los dos puntos. Sin ellos,
+    descartar la observación entera era perder lo que la entidad objeta.
+    """
     from app.services.lo_que_pide_la_entidad import observacion_de_la_entidad
 
-    dos = GL4675 + " - SO4201 - CUPS FMQ6456 - CATETER - VALOR OBJETADO $ 45.000 - OTRA"
-    assert observacion_de_la_entidad(dos) == ("", "")
+    propia = GL4675.replace(
+        "PARA SU RESPECTIVO COBRO.", "PARA SU RESPECTIVO COBRO. VALOR OBJETADO $ 6.390.700"
+    )
+    obs, _ = observacion_de_la_entidad(propia)
+    assert obs.endswith("VALOR OBJETADO $ 6.390.700")
 
 
 @pytest.mark.asyncio
@@ -878,3 +886,68 @@ async def test_lo_que_no_contesta_va_escapado(monkeypatch):
     resultado, _ = await _motor(monkeypatch, glosa, fecha=datetime(2026, 8, 11))
     assert "<B>AUTORIZACION" not in (resultado.dictamen or "")
     assert resultado.bloqueado_para_radicar
+
+
+# ── Lo que encontró la tercera revisión del 29-09 ─────────────────────
+_OBS_FMO = FMO01718[FMO01718.index("SE GLOSA") :]
+
+
+class TestLaFacturaEstaYNoToca:
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            "FALTA FIRMA DE LA FACTURA DE COMPRA",
+            "NO SE EVIDENCIA EL NUMERO DE LOTE EN LA FACTURA DE COMPRA ADJUNTA",
+            "EL LOTE NO SE EVIDENCIA EN LA FACTURA DE COMPRA",
+            "NO SE EVIDENCIA AUTORIZACION SE RECIBE LA FACTURA DE COMPRA",
+            "LA FACTURA DE COMPRA NO PRESENTA REGISTRO SANITARIO",
+        ],
+    )
+    def test_no_toca(self, obs):
+        assert fdc.respuesta_para_el_motor(FMO01718.replace(_OBS_FMO, obs), None) is None, obs
+
+
+class TestUnaFormaNoVistaNuncaSaleLista:
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            "SE GLOSA EL 25 PORCIENTO NO SOPORTADO CON FACTURA DE COMPRA",
+            "SIN SOPORTE DE FACTURA DE COMPRA",
+            "NO SE EVIDENCIA FRA DE COMPRA Y COTIZACION AVALADA POR SANIDAD MILITAR",
+            "SE GLOSA KIT DE VENTRICULOSTOMIA NO HAY FACTURA DE COMPRA",
+        ],
+    )
+    def test_las_formas_de_los_lotes_reales(self, obs):
+        assert fdc.forma_vista(obs), obs
+
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            "SE GLOSA EL 25 PORCIENTO POR FALTA DE FACTURA DE COMPRA",
+            "SE GLOSA EL 25 PORCIENTO. NO SE EVIDENCIA CONTRATO Y LA FACTURA DE COMPRA ANEXA SUPERA EL PRECIO",
+        ],
+    )
+    def test_otra_forma_sale_con_confirmar(self, obs, indice):
+        r = fdc.respuesta_para_el_motor(FMO01718.replace(_OBS_FMO, obs), date(2026, 8, 11))
+        assert any("forma que el motor no ha visto" in c for c in r["confirmar"]), obs
+
+
+class TestLoQueVaJuntoALaFacturaNoAportada:
+    def test_no_aportada_ni_autorizacion(self):
+        assert fdc.lo_que_el_texto_no_contesta("FACTURA DE COMPRA NO APORTADA NI AUTORIZACION") == [
+            "AUTORIZACION"
+        ]
+
+    def test_pegada_sin_conector(self):
+        assert fdc.lo_que_el_texto_no_contesta(
+            "NO SOPORTADO CON FACTURA DE COMPRA AUTORIZACION"
+        ) == ["AUTORIZACION"]
+
+
+@pytest.mark.asyncio
+async def test_una_forma_no_vista_queda_no_lista_en_el_motor(monkeypatch):
+    glosa = FMO01718.replace(_OBS_FMO, "SE GLOSA EL 25 PORCIENTO POR FALTA DE FACTURA DE COMPRA")
+    resultado, llamadas = await _motor(monkeypatch, glosa, fecha=datetime(2026, 8, 11))
+    assert not llamadas and resultado.modelo_ia == "texto_fijo"
+    assert resultado.bloqueado_para_radicar
+    assert "forma que el motor no ha visto" in (resultado.dictamen or "")

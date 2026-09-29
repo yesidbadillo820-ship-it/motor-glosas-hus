@@ -112,9 +112,13 @@ _NEGACION = (
 )
 # Una palabra por vuelta y nunca dos maneras de leer la misma: sin eso, «CON LA»
 # repetido hacía que la búsqueda tardara segundos (revisión del 29-09).
+# «EN» sí, pero no «EN LA FACTURA DE COMPRA»: «NO SE EVIDENCIA EL LOTE EN LA
+# FACTURA DE COMPRA» dice dónde se buscó, o sea que la factura está (tercera
+# revisión del 29-09).
 _DE_PASO = (
-    r"(?:(?:EL|LA|LOS|LAS|UN|UNA|DE|DEL|CON|EN|SU|SUS|COPIA|SOPORTE|SOPORTES|RESPECTIVA"
-    r"|RESPECTIVO|RESPECTIVAS|RESPECTIVOS|CORRESPONDIENTE|CORRESPONDIENTES|DEBIDA|DEBIDO)"
+    r"(?:(?:EL|LA|LOS|LAS|UN|UNA|DE|DEL|CON|SU|SUS|COPIA|SOPORTE|SOPORTES|RESPECTIVA"
+    r"|RESPECTIVO|RESPECTIVAS|RESPECTIVOS|CORRESPONDIENTE|CORRESPONDIENTES|DEBIDA|DEBIDO"
+    r"|EN(?!\s+(?:(?:LA|LAS|SU|SUS)\s+)?(?:FACTURAS?|FRA|FACT)\b))"
     r"\s+){0,6}"
 )
 _LA_FACTURA_DE_COMPRA = r"(?:FACTURAS?|FRA\.?|FACT\.?)\s+DE\s+COMPRA"
@@ -123,17 +127,22 @@ _LA_COTIZACION = r"COTIZACI[ÓO]N(?:ES)?"
 # Otro documento que también echa de menos, pegado con «Y», «NI», «Y/O»…:
 # «NO SE EVIDENCIA COTIZACION AVALADA POR SANIDAD MILITAR NI FRA DE COMPRA»,
 # «NO SE EVIDENCIA CONTRATO NI FACTURA DE COMPRA». Hasta seis palabras.
+# El conector va aparte, con espacio o coma: pegado a la palabra anterior, la
+# «E» final de «DE» contaba como «E» de conector (tercera revisión del 29-09).
 _OTRO_DOCUMENTO = (
-    r"(?:(?:[A-ZÁÉÍÓÚÑ]+\s+){0,5}[A-ZÁÉÍÓÚÑ]+\s*,?\s*" + _Y_O + r"\s+" + _DE_PASO + r")?"
+    r"(?:(?:[A-ZÁÉÍÓÚÑ]+\s+){0,5}[A-ZÁÉÍÓÚÑ]+(?:\s*,\s*|\s+)" + _Y_O + r"\s+" + _DE_PASO + r")?"
 )
 _FALTA_LA_COMPRA = re.compile(
     _NEGACION + r"\s+" + _DE_PASO + _OTRO_DOCUMENTO + _LA_FACTURA_DE_COMPRA,
     re.I,
 )
+# Detrás de la factura: el participio («NO APORTADA»), o el verbo con «SE»
+# («NO SE APORTA»). Sin el «SE», «LA FACTURA DE COMPRA NO PRESENTA REGISTRO
+# SANITARIO» habla de lo que dice la factura, que sí está.
 _COMPRA_NO_APORTADA = re.compile(
     _LA_FACTURA_DE_COMPRA
-    + r"(?:\s+DEL\s+PROVEEDOR)?\s+NO\s+(?:SE\s+)?(?:APORTAD[OA]S?|ANEXAD[OA]S?|ADJUNTAD[OA]S?"
-    r"|ALLEGAD[OA]S?|EVIDENCIAD[OA]S?|APORTA|ANEXA|ADJUNTA|EVIDENCIA|PRESENTA|ENCUENTRA)\b",
+    + r"(?:\s+DEL\s+PROVEEDOR)?\s+NO\s+(?:(?:APORTAD|ANEXAD|ADJUNTAD|ALLEGAD|EVIDENCIAD)[OA]S?"
+    r"|SE\s+(?:APORTAN?|ANEXAN?|ADJUNTAN?|EVIDENCIAN?|PRESENTAN?|ENCUENTRAN?|ALLEGAN?))\b",
     re.I,
 )
 # La cotización cuenta si la niega su propia frase («NO SE EVIDENCIA COTIZACION
@@ -151,6 +160,19 @@ _COMPRA_Y_COTIZACION = re.compile(
     re.I,
 )
 
+# Las formas con que el Dispensario la pide, vistas en lotes reales. Solo con
+# una de ellas el texto puede salir LISTO. Con cualquier otra que el motor
+# reconozca, sale igual pero NO LISTO, pidiendo confirmar que la entidad echa
+# de menos la factura: el escrito empieza diciendo eso, y tres revisiones
+# encontraron frases donde la factura sí estaba (29-09). Un error de lectura
+# nunca sale en verde.
+_FORMAS_VISTAS = (
+    re.compile(r"\bNO\s+SOPORTAD[OA]\s+CON\s+(?:LA\s+)?FACTURA\s+DE\s+COMPRA\b", re.I),
+    re.compile(r"\bSIN\s+SOPORTE\s+DE\s+(?:LA\s+)?FACTURA\s+DE\s+COMPRA\b", re.I),
+    re.compile(r"\bNO\s+SE\s+EVIDENCIA\s+(?:LA\s+)?(?:FRA|FACTURA)\s+DE\s+COMPRA\b", re.I),
+    re.compile(r"\bNO\s+HAY\s+FACTURA\s+DE\s+COMPRA\b", re.I),
+)
+
 # Lo que el texto del 17-09 no contesta aunque la frase no empiece con una
 # negación: objeciones de otra familia que el Dispensario mete en la misma
 # observación. Si aparecen, el escrito queda NO LISTO y lo dice.
@@ -162,7 +184,7 @@ _OTRA_OBJECION = re.compile(
 # Lo que la entidad dice que SÍ está: no es una objeción.
 _LO_TIENE = re.compile(
     r"(?<!NO\s)\bSE\s+(?:ADJUNTAN?|ANEXAN?|APORTAN?|ALLEGAN?|EVIDENCIAN?|ENCUENTRAN?|PRESENTAN?)\b"
-    r"|\b(?:ADJUNTAD|ANEXAD|APORTAD|ALLEGAD)[OA]S?\b",
+    r"|(?<!NO\s)\b(?:ADJUNTAD|ANEXAD|APORTAD|ALLEGAD)[OA]S?\b",
     re.I,
 )
 _NEGACION_AL_INICIO = re.compile(_NEGACION + r"\b", re.I)
@@ -197,6 +219,12 @@ def pide_factura_de_compra(observacion: str) -> bool:
     """¿La entidad echa de menos la factura de compra? Es lo que dispara el texto."""
     t = re.sub(r"\s+", " ", observacion or "")
     return bool(_FALTA_LA_COMPRA.search(t) or _COMPRA_NO_APORTADA.search(t))
+
+
+def forma_vista(observacion: str) -> bool:
+    """¿La pide con una de las formas vistas en lotes reales del Dispensario?"""
+    t = re.sub(r"\s+", " ", observacion or "")
+    return any(p.search(t) for p in _FORMAS_VISTAS)
 
 
 def pide_cotizacion(observacion: str) -> bool:
@@ -261,12 +289,13 @@ def lo_que_el_texto_no_contesta(
                 if len(pedazo.split()) <= 6:
                     _anotar(pedazo)
         # Las objeciones de otra familia, aunque no empiecen con una negación.
+        # Se anota desde la palabra misma: con lo de antes, «…FACTURA DE COMPRA
+        # AUTORIZACION» se daba por contestado por traer la factura.
         for m in _OTRA_OBJECION.finditer(frase):
             if any(m.group(0).upper() in f.upper() for f in faltan):
                 continue
-            ini = frase.rfind(" ", 0, max(0, m.start() - 25)) + 1
             fin = frase.find(" ", min(len(frase), m.end() + 40))
-            _anotar(frase[ini : fin if fin != -1 else len(frase)])
+            _anotar(frase[m.start() : fin if fin != -1 else len(frase)])
     return faltan
 
 
@@ -688,6 +717,12 @@ def respuesta_para_el_motor(
             contesta_el_contrato = True
     tipos = tipos_del_expediente(numero_factura) if caso["tipo"] == "FUERA DEL ANEXO" else None
     faltan, confirmar = _lo_que_falta(caso, tipos)
+    if not forma_vista(renglon["observacion"]):
+        confirmar.append(
+            "La entidad pide la factura de compra con una forma que el motor no ha visto "
+            "en los lotes reales: confirme en su observación que de verdad la echa de "
+            "menos. El escrito empieza diciendo eso, y si la factura está, es falso."
+        )
     if dia is None:
         confirmar.append(
             "No se sabe la fecha del servicio (el RIPS del expediente no la dio). El "

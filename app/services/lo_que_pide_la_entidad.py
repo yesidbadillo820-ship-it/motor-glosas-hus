@@ -255,15 +255,17 @@ def observacion_de_la_entidad(texto_glosa: str) -> tuple[str, str]:
     # Otro «Valor objetado» detrás es otro concepto pegado: ya no es UNA
     # observación, y partirla sería inventar dónde termina.
     #
-    # 29-09-2026 (GL-4677) — con el signo de pesos («Valor objetado: $ N»,
-    # con o sin los dos puntos), no con las palabras. El Dispensario cierra sus observaciones con
+    # 29-09-2026 (GL-4677) — con el formato de la pantalla («Valor objetado:
+    # $ N», con los dos puntos: `partes.push('Valor objetado: ' + …)`), no con
+    # las palabras. Sin los dos puntos puede ser la entidad escribiendo su
+    # propio valor, y la observación se perdería entera (tercera revisión). El Dispensario cierra sus observaciones con
     # «VALOR OBJETADO 759426 PESOS.», y por eso la del CL0301 de la
     # HUS0000542954 no se reconocía: la IA no recibió «lo que la entidad
     # objeta» y el freno no la miró.
     if (
         not obs
         or len(obs) > _TOPE_OBSERVACION
-        or re.search(r"\bVALOR\s+OBJETADO\s*:?\s*\$", obs, re.IGNORECASE)
+        or re.search(r"\bVALOR\s+OBJETADO\s*:\s*\$", obs, re.IGNORECASE)
     ):
         return "", ""
     return obs, texto[: m.start()]
