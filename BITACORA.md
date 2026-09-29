@@ -310,10 +310,12 @@ Con los renglones del lote del 17-09 pasados por la caja de conceptos:
   Excel no sabe del NO LISTO. Anotado en PENDIENTE.
 
 **Pruebas:**
-- 43 nuevas en `tests/test_services/test_la_factura_de_compra_del_17_09.py`,
-  con los textos de la pantalla (sin datos del paciente) y los 14 soportes del
-  expediente de la 541440;
-- el motor completo, el panel, el revisor de citas y el bot;
+- 43 nuevas en el primer armado en
+  `tests/test_services/test_la_factura_de_compra_del_17_09.py`. Con los
+  arreglos de las dos revisiones son 91, más una de lotes en
+  `test_el_lote_no_cruza_las_glosas.py`. Usan los textos de la pantalla (sin
+  datos del paciente) y los 14 soportes del expediente de la 541440;
+- cubren el motor completo, el panel, el revisor de citas y el bot;
 - la comparación del bot viejo y el nuevo sobre el lote del 17-09: las once
   respuestas son iguales.
 - Tres de ellas se agregaron después del primer armado:
@@ -375,6 +377,44 @@ Lo que la revisión confirmó sano:
 - el renglón de la caja se lee bien con el espacio duro, «1.234,50» y
   «224249-2»;
 - la marca nueva solo la escribe el motor.
+
+**La segunda revisión** (de los arreglos de la primera y de lo de la GL-4677)
+encontró más, y se arregló todo en el commit 2fc31d73. Cada punto tiene su
+prueba:
+1. **Una carrera en los lotes.**
+   - La fecha del RIPS para el anexo se leía con una espera a mitad del
+     análisis. En `generar-lote` varias glosas comparten el mismo servicio, y
+     otra glosa le cambiaba a esta sus objeciones: el escrito del Dispensario
+     salía con «Conceptos SIN responder» de la otra glosa.
+   - Es la misma trampa que se arregló el 25-09. Ahora la fecha se lee al
+     empezar, en el mismo paso donde ya se leía el RIPS.
+   - La prueba falla con el código de antes.
+2. **La cotización se callaba.** Con «Y/O COTIZACION», «NI COTIZACION» o «ASI
+   COMO COTIZACION» el escrito no la nombraba, y el recuadro la daba por
+   contestada. Ahora se nombra, y solo cuenta como contestada si el escrito
+   la nombra.
+3. **Formas reales que ya no disparaban el texto:**
+   - «NO HAY FACTURA DE COMPRA»: es real, del Dispensario (FMQ2123);
+   - «POR FALTA DE…», «NO SE ANEXA LA RESPECTIVA…», «NO SE EVIDENCIA EN LOS
+     SOPORTES…»;
+   - «COTIZACION AVALADA NI FRA DE COMPRA»;
+   - «FACTURA DE COMPRA NO APORTADA».
+   Ya disparan. Además, la búsqueda ya no se atasca con un texto armado a
+   propósito.
+4. **Lo que el texto no contesta:**
+   - ahora ve lo que va pegado a la factura («…NI AUTORIZACION», «,
+     AUTORIZACION NI ORDEN MEDICA»);
+   - ve también las objeciones de otra familia que no empiezan con una
+     negación: cantidad, pertinencia, reúso;
+   - ya no cuenta «SIN EMBARGO», «SIN IVA» ni lo que la entidad dice que sí
+     está;
+   - el «sin contrato» solo cuenta como contestado si el escrito lleva su
+     respuesta.
+5. **Menores:**
+   - «RAR» salió de la lista de extensiones, porque es el final de DEMOSTRAR;
+   - otro concepto pegado con «VALOR OBJETADO $», aunque no lleve los dos
+     puntos, tampoco se toma por observación;
+   - el texto de la entidad va escapado en el recuadro.
 
 **Un punto jurídico que la revisión levantó y no le toca a ella:** el texto
 le opone el Decreto 4747 y la Res. 1885 a un pagador que el motor rotula
