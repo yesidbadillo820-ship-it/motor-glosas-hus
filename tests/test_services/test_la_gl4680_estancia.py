@@ -323,8 +323,9 @@ class TestLaTablaDeSoportes:
 
         Si el escrito cita la 3047 pelada y la tabla trae alguna de estas filas,
         la aclaración ya no va pegada al párrafo: la da la tabla, que nombra la
-        fecha y a la 2335. Es como venía funcionando la 2275 con la 948 desde
-        el 27-08. Sin la tabla, la red sigue completando el escrito.
+        fecha y a la 2335. Así ya funcionaba la 2275: las filas del RIPS, el
+        CUV y el XML nombran a la 948. Sin la tabla, la red sigue completando
+        el escrito.
         """
         from app.services.glosa_service import _completar_norma_derogada
 

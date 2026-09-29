@@ -86,8 +86,8 @@ el código anterior):
      paréntesis **dentro** de una cláusula del contrato citada entre comillas.
      Cuando la tabla trae estas filas, eso ya no pasa.
    - **Lo que se cede:** si el escrito cita la 3047 sin fecha y la tabla trae
-     estas filas, la aclaración la da la tabla y no el párrafo. Así venía
-     funcionando la 2275 con la 948 desde el 27-08.
+     estas filas, la aclaración la da la tabla y no el párrafo. Así ya
+     funcionaba la 2275: las filas del RIPS, el CUV y el XML nombran a la 948.
 
 **Lo que decide Yesid (ver PENDIENTE, «La GL-4680»):**
 - **El primer concepto.** El escrito concede el hecho: ingreso y egreso el
