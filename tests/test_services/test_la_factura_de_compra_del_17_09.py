@@ -343,6 +343,18 @@ class TestElRevisorDeCitas:
         issues = verificar_citas(texto, eps="DISPENSARIO MEDICO").get("issues") or []
         assert not [i for i in issues if i.get("tipo") == "CITA_LITERAL_FALSA"], issues
 
+    def test_una_cita_armada_con_dos_renglones_del_anexo_cae(self):
+        """Revisión del 29-09: pegados, dos renglones del anexo pasaban por una cita."""
+        from app.services.citation_verifier import verificar_citas
+
+        texto = (
+            "LA RESOLUCIÓN 1885 DE 2024 DISPONE QUE «NO EXIGE: FACTURA DE VENTA EN SALUD, "
+            "COPIA DE LA HOJA DE ATENCIÓN DE URGENCIAS O EPICRISIS, SEGÚN APLIQUE, NI "
+            "SOPORTE ALGUNO PARA MATERIAL QUIRÚRGICO»."
+        )
+        issues = verificar_citas(texto, eps="DISPENSARIO MEDICO").get("issues") or []
+        assert [i for i in issues if i.get("tipo") == "CITA_LITERAL_FALSA"]
+
     def test_una_cita_inventada_a_la_misma_resolucion_sigue_cayendo(self):
         from app.services.citation_verifier import verificar_citas
 
@@ -372,7 +384,13 @@ def test_sin_la_causal_en_el_cuerpo_la_red_no_toca_el_escrito():
 
 # ── El motor completo ─────────────────────────────────────────────────
 async def _motor(
-    monkeypatch, glosa: str, eps: str = "DISPENSARIO MEDICO", fecha=None, respuesta=None, **extra
+    monkeypatch,
+    glosa: str,
+    eps: str = "DISPENSARIO MEDICO",
+    fecha=None,
+    respuesta=None,
+    sin_rips=False,
+    **extra,
 ):
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
@@ -393,7 +411,7 @@ async def _motor(
         tipo_atencion="HOSPITALIZACION",
         archivo="RIPS_900006037_HUS541440.json",
     )
-    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips)
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None if sin_rips else rips)
     llamadas: list[str] = []
 
     # Lo que contestó la IA en la GL-4675, salvo que la prueba traiga otra cosa.
@@ -587,3 +605,177 @@ async def test_con_un_camino_forzado_gana_el_forzado_y_no_se_anota_el_17_09(monk
     assert "EL NUMERAL 2.8" not in (resultado.dictamen or "")
     assert not any("texto del 17-09" in c for c in resultado.correcciones or [])
     assert resultado.no_exigibles_contestados is None
+
+
+# ── Lo que encontró la revisión independiente del 29-09 ───────────────
+class TestLaNegacionTieneQueCaerSobreLaFactura:
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            "SE GLOSA EL 25 PORCIENTO, NO SE EVIDENCIA AUTORIZACION, SE ADJUNTA FACTURA DE COMPRA",
+            "SIN AUTORIZACION, VALOR SUPERIOR A LA FACTURA DE COMPRA",
+            "SIN IVA SUPERA LA FACTURA DE COMPRA ADJUNTA",
+            "FALTA FIRMA EN LA FACTURA DE COMPRA APORTADA",
+        ],
+    )
+    def test_si_niega_otra_cosa_no_toca(self, obs):
+        assert not fdc.pide_factura_de_compra(obs)
+        assert (
+            fdc.respuesta_para_el_motor(
+                FMO01718.replace(FMO01718[FMO01718.index("SE GLOSA") :], obs), None
+            )
+            is None
+        )
+
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            "SE OBJETA MATERIAL DE PROCEDIMIENTO NO SE EVIDENCIA FRA DE COMPRA Y COTIZACION",
+            "SE GLOSA EL 25 PORCIENTO DISPOSITIVO MEDICO  NO SOPORTADO CON FACTURA DE COMPRA",
+            "SE OBJETA INSUMO MEDICOQUIRURGICO SIN SOPORTE DE FACTURA DE COMPRA NO RECONOCIBLE",
+            "NO SE EVIDENCIA SOPORTE DE LA FACTURA DE COMPRA",
+            "FALTA LA FACTURA DE COMPRA DEL MATERIAL",
+        ],
+    )
+    def test_las_formas_reales_siguen_tocando(self, obs):
+        assert fdc.pide_factura_de_compra(obs)
+
+    def test_la_cotizacion_adjunta_no_se_nombra(self):
+        assert not fdc.pide_cotizacion("SIN FACTURA DE COMPRA, SE ADJUNTA COTIZACION")
+        assert fdc.pide_cotizacion("NO SE EVIDENCIA LA FACTURA DE COMPRA NI LA COTIZACION")
+
+
+class TestLoQueElTextoNoContesta:
+    def test_la_autorizacion_y_la_orden_medica(self):
+        obs = (
+            "SE GLOSA EL 25 PORCIENTO NO SOPORTADO CON FACTURA DE COMPRA. ADEMAS NO SE "
+            "EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA"
+        )
+        assert fdc.lo_que_el_texto_no_contesta(obs) == [
+            "NO SE EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA"
+        ]
+
+    def test_sin_contrato_lo_contesta_el_texto(self):
+        assert (
+            fdc.lo_que_el_texto_no_contesta("SIN SOPORTE DE FACTURA DE COMPRA SIN CONTRATO") == []
+        )
+
+    def test_lo_de_la_gl4675_esta_contestado(self):
+        assert fdc.lo_que_el_texto_no_contesta(OBS_SANIDAD) == []
+
+
+class TestElPorcentaje:
+    def test_con_decimales_no_se_lee_como_entero(self):
+        assert (
+            fdc.porcentaje_objetado("SE GLOSA EL 12,5% NO SOPORTADO CON FACTURA DE COMPRA") is None
+        )
+
+    def test_con_dos_porcentajes_no_se_escoge_uno(self):
+        obs = "SE RECONOCE EL 75% Y SE GLOSA EL 25% POR NO SOPORTADO CON FACTURA DE COMPRA"
+        assert fdc.porcentaje_objetado(obs) is None
+
+    def test_el_escrito_no_dice_el_valor_entero(self, indice):
+        glosa = FMO01718.replace("SE GLOSA EL 25 PORCIENTO", "SE GLOSA EL 12,5%")
+        r = fdc.respuesta_para_el_motor(glosa, date(2026, 8, 11))
+        assert "OBJETA UNA PARTE DEL VALOR DE" in r["argumento"]
+        assert r["confirmar"] and "porcentaje que el motor no pudo leer" in r["confirmar"][0]
+
+
+class TestLaFechaDelServicio:
+    def test_la_radicacion_anterior_a_abril_descarta(self, indice):
+        r = fdc.respuesta_para_el_motor(GL4675, None, fecha_limite=date(2026, 3, 30))
+        assert r["argumento"] == "" and "la factura se radicó el 30-03-2026" in r["nota"]
+
+    def test_la_radicacion_posterior_no_afirma_nada(self, indice):
+        """Radicada en mayo, el servicio pudo ser de marzo: no se sabe, se pide confirmar."""
+        r = fdc.respuesta_para_el_motor(GL4675, None, fecha_limite=date(2026, 5, 4))
+        assert r["argumento"]
+        assert any("No se sabe la fecha del servicio" in x for x in r["confirmar"])
+
+
+@pytest.mark.asyncio
+async def test_si_niega_la_autorizacion_y_anexa_la_factura_escribe_la_ia(monkeypatch):
+    glosa = FMO01718.replace(
+        "SE GLOSA EL 25 PORCIENTO DISPOSITIVO MEDICO  NO SOPORTADO CON FACTURA DE COMPRA",
+        "SE GLOSA EL 25 PORCIENTO, NO SE EVIDENCIA AUTORIZACION, SE ADJUNTA FACTURA DE COMPRA",
+    )
+    resultado, llamadas = await _motor(monkeypatch, glosa, fecha=datetime(2026, 8, 11))
+    assert llamadas
+    assert resultado.modelo_ia != "texto_fijo"
+
+
+@pytest.mark.asyncio
+async def test_si_objeta_ademas_otra_cosa_queda_no_listo(monkeypatch):
+    glosa = FMO01718 + ". ADEMAS NO SE EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA"
+    resultado, llamadas = await _motor(monkeypatch, glosa, fecha=datetime(2026, 8, 11))
+    assert not llamadas and resultado.modelo_ia == "texto_fijo"
+    assert resultado.bloqueado_para_radicar
+    assert "Responde a otra cosa: no contesta lo que la entidad objeta" in (
+        resultado.motivos_bloqueo or []
+    )
+    assert (
+        "NO SE EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA"
+        in (resultado.dictamen or "").upper()
+    )
+
+
+@pytest.mark.asyncio
+async def test_con_fechas_en_el_formulario_manda_la_del_rips(monkeypatch):
+    """Radicada el 06-04 y recibida el 20-04, pero atendida el 16-03."""
+    resultado, llamadas = await _motor(
+        monkeypatch,
+        FMO01718,
+        fecha=datetime(2026, 3, 16),
+        fecha_radicacion=date(2026, 4, 6),
+        fecha_recepcion=date(2026, 4, 20),
+    )
+    assert llamadas, "el anexo de la 1885 no regía el 16-03: escribe la IA"
+    assert any("el servicio es del 16-03-2026" in c for c in resultado.correcciones or [])
+
+
+@pytest.mark.asyncio
+async def test_sin_ninguna_fecha_sale_pero_no_listo(monkeypatch):
+    """Ni el formulario ni el RIPS: el texto sale, y la fecha se confirma antes."""
+    resultado, llamadas = await _motor(monkeypatch, FMO01718, sin_rips=True)
+    assert not llamadas and resultado.modelo_ia == "texto_fijo"
+    assert resultado.bloqueado_para_radicar
+    assert "El escrito da por cierto un dato que el motor no pudo confirmar" in (
+        resultado.motivos_bloqueo or []
+    )
+    assert "No se sabe la fecha del servicio" in (resultado.dictamen or "")
+
+
+@pytest.mark.asyncio
+async def test_antes_de_abril_con_camino_forzado_no_dice_que_escribio_la_ia(monkeypatch):
+    import app.services.glosa_service as gs
+
+    forzado = {
+        "arg": (
+            "ESE HUS ACEPTA LA GLOSA POR ERROR EN LA FACTURA. REVISADO EL RENGLÓN OBJETADO, "
+            "EL VALOR FACTURADO NO CORRESPONDE A LO PRESTADO Y SE RECONOCE EL AJUSTE EN LOS "
+            "TÉRMINOS DEL MANUAL ÚNICO DE GLOSAS, DEVOLUCIONES Y RESPUESTAS."
+        ),
+        "tipo": "ACEPTADA_ERROR_FACTURA",
+        "cod": "RE9702",
+        "desc": "GLOSA ACEPTADA AL 100% POR EL PRESTADOR",
+        "nota": "prueba",
+    }
+    monkeypatch.setattr(gs._rcf, "dictamen_forzado_por_contradiccion", lambda *a, **k: forzado)
+    resultado, _ = await _motor(monkeypatch, GL4675, fecha=datetime(2026, 3, 16))
+    assert not any("El escrito lo redactó la IA" in c for c in resultado.correcciones or [])
+
+
+@pytest.mark.asyncio
+async def test_si_el_modulo_falla_escribe_la_ia_y_queda_en_el_registro(monkeypatch, caplog):
+    import logging
+
+    import app.services.factura_de_compra as mod
+
+    def _revienta(*a, **k):
+        raise RuntimeError("prueba")
+
+    monkeypatch.setattr(mod, "respuesta_para_el_motor", _revienta)
+    with caplog.at_level(logging.WARNING, logger="motor_glosas"):
+        resultado, llamadas = await _motor(monkeypatch, GL4675)
+    assert llamadas
+    assert any("[FACTURA-DE-COMPRA] no evaluada" in r.getMessage() for r in caplog.records)

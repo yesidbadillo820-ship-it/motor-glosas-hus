@@ -85,34 +85,68 @@ OTRO_SOPORTE: dict[str, str] = {
 
 # ─── Lo que dice la observación ───────────────────────────────────────────
 
-_RE_PCT = re.compile(r"\b(\d{1,3})\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.I)
+_RE_PCT = re.compile(r"(?<![\d.,])(\d{1,3})\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.I)
+# Un porcentaje escrito, se entienda o no («12,5 %» no se entiende como entero).
+_RE_ALGUN_PCT = re.compile(r"\d\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.I)
 _RE_COMPRA = re.compile(r"FACTURA\s+DE\s+COMPRA|FRA\s+DE\s+COMPRA", re.I)
 _RE_PRECIOS = re.compile(r"LISTA\s+DE\s+PRECIOS|SOBRECOSTO|PRECIO\s+EFECTIVO", re.I)
 
 # 29-09-2026 — PARA EL MOTOR NO BASTA CON QUE LA NOMBRE: TIENE QUE ECHARLA DE
 # MENOS. El escrito arranca «SU ENTIDAD OBJETA… POR NO ENCONTRARLO SOPORTADO
 # CON LA FACTURA DE COMPRA». Si la entidad escribió «SE ANEXA FACTURA DE COMPRA
-# PERO EL VALOR LA SUPERA», eso es falso, y es lo primero que ella lee. Se pide
-# la negación en la misma frase: «NO SE EVIDENCIA FRA DE COMPRA», «SIN SOPORTE
-# DE FACTURA DE COMPRA», «NO SOPORTADO CON FACTURA DE COMPRA», «FALTA…».
-# Con la cotización, lo mismo.
-_LO_ECHA_DE_MENOS = (
-    r"(?:\bSIN\b|\bNO\s+(?:SE\s+)?(?:EVIDENCIAN?|APORTAN?|ADJUNTAN?|ALLEGAN?|ANEXAN?"
-    r"|ACREDITAN?|PRESENTAN?|SOPORTAD[OA]S?|SOPORTAN?)\b|\bFALTA\b|\bAUSENCIA\b|\bCARECE\b)"
+# PERO EL VALOR LA SUPERA», eso es falso, y es lo primero que ella lee.
+#
+# La negación tiene que caer SOBRE la factura de compra, con a lo sumo un
+# artículo o «soporte de» en el medio: «NO SE EVIDENCIA FRA DE COMPRA», «SIN
+# SOPORTE DE FACTURA DE COMPRA», «NO SOPORTADO CON FACTURA DE COMPRA», «FALTA
+# LA FACTURA DE COMPRA». La revisión del 29-09 mostró por qué no basta con que
+# esté en la misma frase: «NO SE EVIDENCIA AUTORIZACION, SE ADJUNTA FACTURA DE
+# COMPRA» niega la autorización, y «FALTA FIRMA EN LA FACTURA DE COMPRA
+# APORTADA» dice que la factura sí está.
+_NEGACION = (
+    r"(?:\bSIN|\bNO\s+(?:SE\s+)?(?:EVIDENCIAN?|APORTAN?|ADJUNTAN?|ALLEGAN?|ANEXAN?"
+    r"|ACREDITAN?|PRESENTAN?|SOPORTAD[OA]S?|SOPORTAN?|REGISTRAN?)|\bFALTAN?|\bAUSENCIA\s+DE"
+    r"|\bCARECE\s+DE)"
 )
-_FALTA_LA_COMPRA = re.compile(
-    _LO_ECHA_DE_MENOS + r"[^.;]{0,60}?(?:FACTURAS?|FRA\.?|FACT\.?)\s+DE\s+COMPRA", re.I
+_ENTRE_MEDIO = (
+    r"(?:(?:EL|LA|LOS|LAS|UNA?|COPIA\s+DE(?:\s+LA)?|SOPORTES?(?:\s+DE(?:\s+LA)?)?"
+    r"|CON(?:\s+LA)?)\s+)*"
 )
-_FALTA_LA_COTIZACION = re.compile(_LO_ECHA_DE_MENOS + r"[^.;]{0,80}?\bCOTIZACI[ÓO]N", re.I)
+_LA_FACTURA_DE_COMPRA = r"(?:FACTURAS?|FRA\.?|FACT\.?)\s+DE\s+COMPRA"
+_FALTA_LA_COMPRA = re.compile(_NEGACION + r"\s+" + _ENTRE_MEDIO + _LA_FACTURA_DE_COMPRA, re.I)
+# La cotización cuenta si la niega la misma frase, sola o junto a la factura:
+# «NO SE EVIDENCIA FRA DE COMPRA Y COTIZACION AVALADA». En «SIN FACTURA DE
+# COMPRA, SE ADJUNTA COTIZACION» la cotización está.
+_FALTA_LA_COTIZACION = re.compile(
+    _NEGACION
+    + r"\s+"
+    + _ENTRE_MEDIO
+    + r"(?:"
+    + _LA_FACTURA_DE_COMPRA
+    + r"\s+(?:Y|NI|O|E)\s+(?:LA\s+|UNA\s+)?)?COTIZACI[ÓO]N",
+    re.I,
+)
+# Lo demás que la entidad echa de menos, para saber si el texto lo contesta.
+_OTRA_NEGACION = re.compile(_NEGACION + r"\b", re.I)
+_LO_CONTESTA_EL_TEXTO = re.compile(
+    _LA_FACTURA_DE_COMPRA + r"|COTIZACI[ÓO]N|\bCONTRATO\b|ACUERDO\s+DE\s+VOLUNTADES|\bCONVENIO\b",
+    re.I,
+)
 
 
 def porcentaje_objetado(observacion: str) -> int | None:
-    """El porcentaje que la entidad dice estar objetando, si lo dice."""
-    m = _RE_PCT.search(observacion or "")
-    if not m:
+    """El porcentaje que la entidad dice estar objetando, si lo dice sin dudas.
+
+    Con decimales («12,5 %») o con dos porcentajes distintos («SE RECONOCE EL
+    75 % Y SE GLOSA EL 25 %») no se escoge uno: se devuelve None.
+    """
+    vistos = {int(m.group(1)) for m in _RE_PCT.finditer(observacion or "")}
+    vistos = {p for p in vistos if 1 <= p <= 100}
+    if len(vistos) != 1:
         return None
-    pct = int(m.group(1))
-    return pct if 1 <= pct <= 100 else None
+    if len(_RE_ALGUN_PCT.findall(observacion or "")) != len(_RE_PCT.findall(observacion or "")):
+        return None  # hay uno que no se entendió, como «12,5 %»
+    return vistos.pop()
 
 
 def es_de_este_lote(observacion: str) -> bool:
@@ -129,6 +163,28 @@ def pide_factura_de_compra(observacion: str) -> bool:
 def pide_cotizacion(observacion: str) -> bool:
     """¿Echa de menos también una cotización? Entonces el escrito la nombra."""
     return bool(_FALTA_LA_COTIZACION.search(observacion or ""))
+
+
+def lo_que_el_texto_no_contesta(observacion: str) -> list[str]:
+    """Lo demás que la entidad echa de menos y el texto del 17-09 no contesta.
+
+    29-09-2026 (revisión). «…NO SOPORTADO CON FACTURA DE COMPRA. ADEMAS NO SE
+    EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA»: el texto contesta
+    la factura de compra y nada de lo otro. En auditoría callar sobre un
+    concepto es aceptarlo. Lo contesta el texto: la factura de compra, la
+    cotización y el «sin contrato» (el párrafo de Cartera, o el precio de la
+    Resolución 100 en el material del anexo, que es la excepción del área).
+    """
+    t = re.sub(r"\s+", " ", observacion or "")
+    marcas = list(_OTRA_NEGACION.finditer(t))
+    faltan: list[str] = []
+    for i, m in enumerate(marcas):
+        fin = marcas[i + 1].start() if i + 1 < len(marcas) else len(t)
+        trozo = re.split(r"[.;,:]", t[m.start() : fin], maxsplit=1)[0].strip()
+        if len(trozo) < 6 or _LO_CONTESTA_EL_TEXTO.search(trozo):
+            continue
+        faltan.append(trozo if len(trozo) <= 80 else trozo[:80].rsplit(" ", 1)[0] + "…")
+    return faltan
 
 
 def _pesos(valor: Any) -> str:
@@ -167,6 +223,8 @@ def clasificar_renglon(
         "valor_objetado": objetado,
         "porcentaje": pct,
         "cotizacion": pide_cotizacion(observacion),
+        # Dice un porcentaje que no se pudo leer («12,5 %», o dos distintos).
+        "porcentaje_ilegible": pct is None and bool(_RE_ALGUN_PCT.search(observacion)),
         "facturado": None,
         "ficha": None,
         "verificar": "",
@@ -203,6 +261,12 @@ def clasificar_renglon(
                 f"({_pesos(ficha['precio'])}). Puede ser más de una unidad o un "
                 "porcentaje que la observación no dice: confirme la cantidad "
                 "facturada antes de radicar."
+            )
+        if base["porcentaje_ilegible"]:
+            base["verificar"] = (
+                "La observación dice un porcentaje que el motor no pudo leer (con "
+                "decimales, o dos porcentajes distintos): confirme cuánto objeta y la "
+                "cantidad facturada antes de radicar."
             )
         if ficha.get("advertencia"):
             base["verificar"] = (base["verificar"] + " " + str(ficha["advertencia"])).strip()
@@ -265,7 +329,12 @@ def clasificar_renglon(
 
 def _encabezado(caso: dict[str, Any]) -> str:
     pct = caso["porcentaje"]
-    cuanto = f"EL {pct} % DEL VALOR" if pct else "EL VALOR"
+    if pct:
+        cuanto = f"EL {pct} % DEL VALOR"
+    elif caso.get("porcentaje_ilegible"):
+        cuanto = "UNA PARTE DEL VALOR"
+    else:
+        cuanto = "EL VALOR"
     que = f"{caso['descripcion']} ({caso['codigo']})" if caso["codigo"] else caso["descripcion"]
     ni_cotizacion = " NI CON UNA COTIZACIÓN AVALADA" if caso.get("cotizacion") else ""
     return (
@@ -446,8 +515,21 @@ def _lo_que_falta(caso: dict[str, Any], tipos: set[str] | None) -> tuple[list[st
     return faltan, confirmar
 
 
+def le_toca(texto_glosa: str) -> bool:
+    """¿Es un renglón de la caja, de causal SO, que echa de menos la factura de compra?"""
+    renglon = renglon_de_la_caja(texto_glosa)
+    return bool(
+        renglon
+        and renglon["causal"].startswith("SO")
+        and pide_factura_de_compra(renglon["observacion"])
+    )
+
+
 def respuesta_para_el_motor(
-    texto_glosa: str, fecha: Any = None, numero_factura: str | None = None
+    texto_glosa: str,
+    fecha: Any = None,
+    numero_factura: str | None = None,
+    fecha_limite: Any = None,
 ) -> dict[str, Any] | None:
     """El texto del 17-09 para una glosa de la pantalla, o None si no le toca.
 
@@ -456,31 +538,44 @@ def respuesta_para_el_motor(
     entidad es el Dispensario y si la glosa trae un solo código lo decide
     quien llama, que es quien lo sabe.
 
+    `fecha` es la del SERVICIO (la de ingreso del RIPS), o None si no se sabe.
+    `fecha_limite` es una fecha que el servicio no pudo pasar —la radicación
+    de la factura o la recepción de la glosa del formulario—: sirve para
+    descartar, nunca para afirmar (revisión del 29-09: con la radicación del
+    06-04 el motor daba por hecho que el servicio del 16-03 era de abril).
+
     Devuelve:
       · `argumento` — el texto que se radica (vacío si no se puede usar);
       · `tipo` — la clasificación del 17-09;
       · `faltan` / `confirmar` — lo que el gestor tiene que hacer antes de
         radicar; con cualquiera de los dos, el dictamen sale NO LISTO;
+      · `no_contesta` — lo demás que la entidad echa de menos y el texto no
+        contesta; también deja el dictamen NO LISTO;
       · `no_exigibles` — lo que la entidad pidió y el escrito contesta que no
         es exigible, con las palabras del panel de soportes;
       · `nota` — por qué no se usó el texto, cuando no se usó.
     """
     renglon = renglon_de_la_caja(texto_glosa)
-    if not renglon or not renglon["causal"].startswith("SO"):
-        return None
-    if not pide_factura_de_compra(renglon["observacion"]):
+    if not renglon or not le_toca(texto_glosa):
         return None
     # La misma lectura de fechas del anexo tarifario: date, ISO o dd/mm/aaaa.
     dia = maos._a_fecha(fecha)
-    if dia is not None and dia < RIGE_EL_ANEXO_DE_LA_1885:
+    tope = maos._a_fecha(fecha_limite)
+    anterior = (
+        dia
+        if dia is not None
+        else (tope if tope is not None and tope < RIGE_EL_ANEXO_DE_LA_1885 else None)
+    )
+    if anterior is not None and anterior < RIGE_EL_ANEXO_DE_LA_1885:
+        cual = "el servicio es del" if dia is not None else "la factura se radicó el"
         return {
             "argumento": "",
             "nota": (
-                "No usé el texto del 17-09 para la factura de compra: el servicio es del "
-                f"{dia.strftime('%d-%m-%Y')}, anterior al 1 de abril de 2026, y para esa fecha "
-                "los soportes exigibles eran los del Anexo Técnico 5 de la Resolución 3047 de "
-                "2008, que el motor no tiene cargado. El escrito lo redactó la IA: revíselo "
-                "antes de radicar."
+                f"No usé el texto del 17-09 para la factura de compra: {cual} "
+                f"{anterior.strftime('%d-%m-%Y')}, antes del 1 de abril de 2026, y para esa "
+                "fecha los soportes exigibles eran los del Anexo Técnico 5 de la Resolución "
+                "3047 de 2008, que el motor no tiene cargado. El escrito lo redactó la IA: "
+                "revíselo antes de radicar."
             ),
         }
     caso = clasificar_renglon(
@@ -488,7 +583,7 @@ def respuesta_para_el_motor(
         descripcion=renglon["descripcion"],
         observacion=renglon["observacion"],
         causal=renglon["causal"],
-        fecha=fecha,
+        fecha=dia,
         objetado=renglon["objetado"],
     )
     if caso["tipo"] == "OTRA CAUSAL":  # pragma: no cover - la observación pide la factura
@@ -506,6 +601,18 @@ def respuesta_para_el_motor(
             argumento = argumento + " " + acuerdo_de_voluntades.parrafo().upper()
     tipos = tipos_del_expediente(numero_factura) if caso["tipo"] == "FUERA DEL ANEXO" else None
     faltan, confirmar = _lo_que_falta(caso, tipos)
+    if dia is None:
+        confirmar.append(
+            "No se sabe la fecha del servicio (el RIPS del expediente no la dio). El "
+            "escrito cita el Anexo Técnico 1 de la Resolución 1885 de 2024, que rige para "
+            "los servicios desde el 1 de abril de 2026"
+            + (
+                ", y la Resolución 100 de 2026, que rige desde el 7 de marzo"
+                if caso["tipo"] in ("TARIFA LISTADA", "TARIFA POR VALOR")
+                else ""
+            )
+            + ": confírmela antes de radicar."
+        )
     no_exigibles = [NO_EXIGIBLE_FACTURA]
     if caso["cotizacion"]:
         no_exigibles.append(NO_EXIGIBLE_COTIZACION)
@@ -514,6 +621,7 @@ def respuesta_para_el_motor(
         "tipo": caso["tipo"],
         "faltan": faltan,
         "confirmar": confirmar,
+        "no_contesta": lo_que_el_texto_no_contesta(renglon["observacion"]),
         "no_exigibles": no_exigibles,
         "nota": "",
     }

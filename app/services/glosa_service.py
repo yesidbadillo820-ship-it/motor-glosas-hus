@@ -10983,15 +10983,33 @@ class GlosaService:
             and len(codigos_detectados) <= 1
         ):
             try:
-                from app.services.factura_de_compra import respuesta_para_el_motor
+                from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
 
-                _fijo_compra = respuesta_para_el_motor(
-                    texto_base, _fecha_servicio, getattr(data, "numero_factura", None)
-                )
+                if le_toca(texto_base):
+                    # La fecha que decide qué anexo rige es la del SERVICIO. Si
+                    # el formulario trae fechas, `_fecha_servicio` es la de la
+                    # radicación o la recepción, no la de la atención: acá se
+                    # busca la del RIPS, y la del formulario solo descarta
+                    # (revisión del 29-09).
+                    _fecha_del_anexo = _fecha_servicio if _rips_servicio is not None else None
+                    _fecha_limite = _fecha_servicio if _rips_servicio is None else None
+                    if _fecha_del_anexo is None and _fecha_limite is not None:
+                        try:
+                            _rips_fc = await asyncio.to_thread(_fechas_del_rips, data)
+                            if _rips_fc and _rips_fc.fecha_ingreso:
+                                _fecha_del_anexo = _rips_fc.fecha_ingreso.date()
+                        except Exception as _e_rfc:  # noqa: BLE001 - sin RIPS no se sabe
+                            logger.debug(f"[FACTURA-DE-COMPRA] RIPS no leído: {_e_rfc}")
+                    _fijo_compra = respuesta_para_el_motor(
+                        texto_base,
+                        _fecha_del_anexo,
+                        getattr(data, "numero_factura", None),
+                        fecha_limite=_fecha_limite,
+                    )
             except Exception as _e_fdc:
-                logger.debug(f"[FACTURA-DE-COMPRA] no evaluada: {_e_fdc}")
-            if _fijo_compra and _fijo_compra.get("nota"):
-                _correcciones_previas.append(_fijo_compra["nota"])
+                # Si esto falla, la glosa vuelve a la IA como antes del 29-09:
+                # que quede en el registro, no en silencio.
+                logger.warning(f"[FACTURA-DE-COMPRA] no evaluada, escribe la IA: {_e_fdc}")
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
@@ -11423,6 +11441,10 @@ class GlosaService:
             normas_clave = ""
         else:
             prefijo = tipo_glosa[:2].upper() if tipo_glosa else "FA"
+            # 29-09-2026 — si el texto del 17-09 no se pudo usar (servicio de
+            # antes de abril), se dice acá: solo cuando de verdad escribe la IA.
+            if _fijo_compra and _fijo_compra.get("nota"):
+                _correcciones_previas.append(_fijo_compra["nota"])
             # R59 P3: si el gestor pidió 'auditoria_previa', usamos el
             # prompt neutral que NO redacta dictamen sino diagnóstico.
             # No depende del prefijo — el flujo de auditoría es uniforme
@@ -14734,6 +14756,15 @@ class GlosaService:
                 if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra:
                     _faltan_fc = list(_fijo_compra.get("faltan") or [])
                     _confirmar_fc = list(_fijo_compra.get("confirmar") or [])
+                    _no_contesta_fc = list(_fijo_compra.get("no_contesta") or [])
+                    if _no_contesta_fc:
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⛔ EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ: la entidad "
+                            "objeta además "
+                            + "; ".join(f"«{x}»" for x in _no_contesta_fc)
+                            + ", y el texto del 17-09 no lo contesta. Contéstelo antes de "
+                            "radicar: en auditoría, callar sobre un concepto es aceptarlo."
+                        )
                     if _faltan_fc:
                         dictamen = dictamen.rstrip() + (
                             "\n\n⛔ NO RADICAR TODAVÍA: " + " ".join(_faltan_fc)
@@ -14742,7 +14773,7 @@ class GlosaService:
                         dictamen = dictamen.rstrip() + (
                             "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: " + " ".join(_confirmar_fc)
                         )
-                    if _faltan_fc or _confirmar_fc:
+                    if _faltan_fc or _confirmar_fc or _no_contesta_fc:
                         _correcciones.append(
                             "OJO: el texto del 17-09 necesita algo que el motor no tiene "
                             "(lo dice el recuadro rojo). Complételo antes de radicar: el "
