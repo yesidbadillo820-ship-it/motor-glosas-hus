@@ -492,29 +492,45 @@ _EMAILS_CONTACTO = ("CARTERA@HUS.GOV.CO", "GLOSASYDEVOLUCIONES@HUS.GOV.CO")
 # ARRIBA con su propio «ESE HUS NO ACEPTA LA GLOSA CL0801 POR CONCEPTO DE…» y
 # debajo copió la plantilla, que trae el suyo. Salió un escrito que se lee como
 # dos pegados, con ✓ VALIDADO: la regla ④ pide la razón clínica y la razón
-# estaba, así que nadie miró dónde. Cuenta como encabezado la fórmula completa
-# —«ESE HUS NO ACEPTA [LA] GLOSA … POR CONCEPTO DE»— al comienzo del texto o de
-# una oración; un «POR LO ANTERIOR, LA ESE HUS NO ACEPTA LA GLOSA» del cierre
-# no lo es.
+# estaba, así que nadie miró dónde.
+#
+# Cuenta como encabezado «ESE HUS NO ACEPTA [LA] GLOSA» al comienzo del texto,
+# de un párrafo o de una oración (después de un punto que no sea de una sigla
+# como «E.P.S.»). No cuenta el que va dentro de una oración —«POR LO ANTERIOR,
+# LA ESE HUS NO ACEPTA LA GLOSA…»— ni el de una enumeración —«PRIMERO: ESE HUS
+# NO ACEPTA…; SEGUNDO: …»—. Las etiquetas de formato (<b>, <span>) no parten
+# el texto; las de párrafo o renglón (<br>, <p>, <div>) sí.
+#
+# Es un AVISO, no un defecto que pida reintento: la cuenta del reintento no
+# vuelve a mirar la regla ④, y un reintento con un solo encabezado pero sin la
+# razón clínica ganaba (lo mostró la revisión del 29-09). Perder la razón es
+# peor que un encabezado de más, que el auditor arregla en un minuto.
 _RE_ENCABEZADO_DE_LA_CASA = re.compile(
-    r"(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\s+NO\s+ACEPTA\s+(?:LA\s+)?GLOSA\b"
-    r"(?:[^.;:]|\.(?=\d)){0,80}?\bPOR\s+CONCEPTO\s+DE\b",
+    r"(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\s+NO\s+ACEPTA\s+(?:LA\s+)?GLOSA\b",
     re.IGNORECASE,
 )
+_RE_ETIQUETA_DE_BLOQUE = re.compile(
+    r"</?(?:br|p|div|li|tr|td|th|h[1-6]|ul|ol|table|blockquote)\b[^<>]{0,500}>", re.IGNORECASE
+)
+_RE_SIGLA_CON_PUNTOS = re.compile(r"(?:\b[A-ZÁÉÍÓÚÑ]\.){2,}$")
 
 
 def contar_encabezados_de_la_casa(argumento: str) -> int:
     """Cuántas veces arranca el escrito con el encabezado «ESE HUS NO ACEPTA…».
 
-    Solo cuentan los que abren el texto o una oración (después de punto, dos
-    puntos, punto y coma o salto de renglón).
+    Solo cuentan los que abren el texto, un párrafo o una oración.
     """
-    texto = re.sub(r"<[^>]+>", "\n", argumento or "")
+    texto = _RE_ETIQUETA_DE_BLOQUE.sub("\n", argumento or "")
+    texto = re.sub(r"<[^<>]{0,500}>", " ", texto)
     n = 0
     for m in _RE_ENCABEZADO_DE_LA_CASA.finditer(texto):
         antes = texto[: m.start()]
         pegado = antes.rstrip()
-        if not pegado or pegado[-1] in ".:;" or "\n" in antes[len(pegado) :]:
+        if (
+            not pegado
+            or "\n" in antes[len(pegado) :]
+            or (pegado.endswith(".") and not _RE_SIGLA_CON_PUNTOS.search(pegado))
+        ):
             n += 1
     return n
 
@@ -615,26 +631,6 @@ def detectar_defectos_criticos(
                 "sugerencia": (
                     "Comienza el primer párrafo: "
                     '"ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE..."'
-                ),
-            }
-        )
-
-    # 2-bis. Un solo encabezado (29-09-2026, GL-4680).
-    _encabezados = contar_encabezados_de_la_casa(arg)
-    if _encabezados >= 2:
-        defectos.append(
-            {
-                "regla": "dos_encabezados",
-                "mensaje": (
-                    f"El escrito tiene {_encabezados} encabezados «ESE HUS NO ACEPTA … POR "
-                    "CONCEPTO DE …»: se lee como varios escritos pegados."
-                ),
-                "sugerencia": (
-                    "Deja un solo encabezado, el del comienzo. Si usas una plantilla del "
-                    "banco HUS, el encabezado es el de la plantilla y lo que agregues va en "
-                    "su propio párrafo, sin otro «ESE HUS NO ACEPTA». En una glosa de "
-                    "pertinencia (CL), el párrafo de la razón clínica empieza «FRENTE A LA "
-                    "GLOSA <código> POR <valor>, …» y va justo antes del cierre."
                 ),
             }
         )

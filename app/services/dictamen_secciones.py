@@ -200,6 +200,18 @@ def argumentacion_html(dictamen_html: str | None) -> str:
     use decide qué hacer entonces; lo normal es seguir con el texto entero,
     como antes.
     """
+    return " ".join(bloques_de_argumentacion(dictamen_html))
+
+
+def bloques_de_argumentacion(dictamen_html: str | None) -> list[str]:
+    """Lo mismo que `argumentacion_html`, pero un bloque por código.
+
+    29-09-2026 (GL-4680): lo que se cuenta por escrito —cuántas veces arranca
+    con «ESE HUS NO ACEPTA…»— se cuenta en cada bloque. Cada sección de otro
+    código es un escrito con su propio encabezado; juntas no son un escrito
+    con dos. Lista vacía en los mismos casos en que `argumentacion_html` da
+    cadena vacía.
+    """
     d = dictamen_html or ""
     bloques: list[str] = []
     for titulo in _PAT_TITULO_ARGUMENTO.finditer(d):
@@ -215,5 +227,5 @@ def argumentacion_html(dictamen_html: str | None) -> str:
         else:
             # Sin cierre no se sabe dónde termina el argumento: mejor nada
             # que un pedazo que se lleve la relación de soportes.
-            return ""
-    return " ".join(bloques)
+            return []
+    return bloques

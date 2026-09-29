@@ -65,6 +65,20 @@ def _solo_texto_argumento(argumento: str) -> str:
     return re.sub(r"\s+", " ", limpio).strip()
 
 
+def _escrito_con_dos_encabezados(dictamen: str) -> bool:
+    """¿Algún escrito del dictamen arranca dos veces con «ESE HUS NO ACEPTA…»?
+
+    29-09-2026 (GL-4680). Se cuenta en cada bloque de la argumentación: en un
+    dictamen de varios códigos cada sección es un escrito con su propio
+    encabezado, y juntas no son un escrito con dos (lo mostró la revisión).
+    """
+    from app.services.dictamen_secciones import bloques_de_argumentacion
+    from app.services.validador_dictamen import contar_encabezados_de_la_casa
+
+    bloques = bloques_de_argumentacion(dictamen) or [dictamen or ""]
+    return any(contar_encabezados_de_la_casa(b) >= 2 for b in bloques)
+
+
 # Etiquetas HTML (<b>, <div style="...">) y entidades (&nbsp;): lo único
 # del texto que NO se puede tocar al pasar a mayúsculas.
 _ETIQUETA_O_ENTIDAD = re.compile(r"(<[^>]*>|&[a-zA-Z#0-9]+;)")
@@ -7807,21 +7821,61 @@ _NORMAS_DEROGADAS_SIN_REGLA: tuple[tuple[re.Pattern[str], re.Pattern[str], str],
 )
 
 
+# 29-09-2026 (GL-4680) — LA RED REVISA EL ESCRITO, Y NUNCA ENTRE COMILLAS.
+#
+# La tabla de soportes la arma el propio motor y ya dice, fila por fila, desde
+# cuándo rige cada norma y quién derogó la vieja. La red no la toca, y lo que
+# la tabla diga no cuenta como «ya está dicho» para el escrito: a DGH se
+# radica el escrito SIN la tabla (`exportar_dgh` corta en «RELACIÓN DE
+# SOPORTES»), así que la cita del escrito lleva su aclaración en su párrafo.
+#
+# Y una cita entre comillas es texto ajeno. En la 549506 (CO0701, FAMISANAR)
+# la red metió su paréntesis dentro de una cláusula del contrato citada
+# textualmente: el escrito le atribuía al contrato una frase que no dice. Se
+# aclara la primera mención que esté FUERA de comillas; si no hay ninguna, no
+# se escribe nada y el revisor de citas avisa, como con cualquier otra.
+_MARCA_DE_LA_TABLA_DE_SOPORTES = "📎 RELACIÓN DE SOPORTES"
+_RE_ENTRE_COMILLAS = re.compile(r"“[^“”]*”|«[^«»]*»|\"[^\"]*\"")
+_COMILLAS_EN_ENTIDAD = (
+    ("&quot;", '"'),
+    ("&laquo;", "«"),
+    ("&raquo;", "»"),
+    ("&ldquo;", "“"),
+    ("&rdquo;", "”"),
+)
+
+
+def _tramos_entre_comillas(texto: str) -> list[tuple[int, int]]:
+    """Dónde hay texto entre comillas, sin contar las de los atributos HTML."""
+    visible = re.sub(r"<[^<>]{0,2000}>", lambda m: " " * len(m.group(0)), texto)
+    for entidad, comilla in _COMILLAS_EN_ENTIDAD:
+        visible = visible.replace(entidad, comilla + " " * (len(entidad) - 1))
+    return [m.span() for m in _RE_ENTRE_COMILLAS.finditer(visible)]
+
+
 def _completar_norma_derogada(dictamen: str) -> str:
-    """Añade la regla de fecha a una norma derogada que el dictamen cita.
+    """Añade la regla de fecha a una norma derogada que el escrito cita.
 
     No la reemplaza: para un servicio anterior a la derogatoria la norma
     citada es la correcta y cambiarla sería el error contrario.
     """
     if not dictamen:
         return dictamen
-    nuevo = dictamen
+    corte_tabla = dictamen.find(_MARCA_DE_LA_TABLA_DE_SOPORTES)
+    if corte_tabla == -1:
+        corte_tabla = len(dictamen)
+    nuevo, tabla = dictamen[:corte_tabla], dictamen[corte_tabla:]
     for re_norma, re_ya_dicho, coletilla in _NORMAS_DEROGADAS_SIN_REGLA:
         if re_ya_dicho.search(nuevo):
             continue
         # Solo la PRIMERA mención lleva la aclaración; repetirla en cada
-        # aparición vuelve el dictamen ilegible.
-        m = re_norma.search(nuevo)
+        # aparición vuelve el dictamen ilegible. Una cita entre comillas no
+        # cuenta (ver arriba).
+        tramos = _tramos_entre_comillas(nuevo)
+        m = next(
+            (x for x in re_norma.finditer(nuevo) if not any(a <= x.start() < b for a, b in tramos)),
+            None,
+        )
         if not m:
             continue
         texto = coletilla if m.group(0).isupper() else coletilla.lower()
@@ -7837,7 +7891,7 @@ def _completar_norma_derogada(dictamen: str) -> str:
             "[NORMA-DEROGADA] se añadió la regla de fecha a la cita "
             f"«{m.group(0)}» (derogada, pero válida para servicios anteriores)."
         )
-    return nuevo
+    return nuevo + tabla
 
 
 # ── 25-08-2026: la preposición que la IA se come ─────────────────────────
@@ -14281,18 +14335,16 @@ class GlosaService:
                 logger.debug(f"[REGLA-4] aviso final no aplicado: {_e_r4f}")
 
             # 29-09-2026 (GL-4680) — si el escrito sale con dos encabezados
-            # «ESE HUS NO ACEPTA…» (el reintento no lo arregló, o no hubo
-            # reintento), se dice en «Revisado». No se reescribe: cuál párrafo
-            # queda es del auditor.
+            # «ESE HUS NO ACEPTA…», se dice. No se reescribe ni se reintenta
+            # (ver `validador_dictamen._RE_ENCABEZADO_DE_LA_CASA`): cuál bloque
+            # queda y cómo se une el otro lo decide el auditor.
             try:
-                from app.services.dictamen_secciones import argumentacion_html as _arg_html_enc
-                from app.services.validador_dictamen import contar_encabezados_de_la_casa
-
-                if contar_encabezados_de_la_casa(_arg_html_enc(dictamen) or dictamen) >= 2:
+                if _escrito_con_dos_encabezados(dictamen):
                     _correcciones.append(
                         "OJO: el escrito tiene dos encabezados «ESE HUS NO ACEPTA…» y se lee "
-                        "como dos escritos pegados. Antes de radicar, deje uno solo, el del "
-                        "comienzo, y lo demás como párrafos de ese mismo escrito."
+                        "como dos escritos pegados. Antes de radicar, deje uno solo y pase el "
+                        "otro bloque a un párrafo del mismo escrito, sin borrar lo que dice: "
+                        "ahí suele estar la razón clínica."
                     )
             except Exception as _e_enc:
                 logger.debug(f"[DOS-ENCABEZADOS] aviso final no aplicado: {_e_enc}")
@@ -16457,14 +16509,10 @@ class GlosaService:
         # la red de la norma derogada (`_completar_norma_derogada`) tomaba la
         # primera fila por una cita sin fecha: le pegaba su aclaración en la
         # fila 10 —y no en la 11 ni en la 12— y avisaba en «Revisado» de un
-        # arreglo que el escrito no necesitaba. La red y el revisor de citas
-        # dan la 3047 por explicada cuando el dictamen nombra a la 2335; ahora
-        # la tabla lo hace sola, igual que ya hacían las filas de la 2275 con
-        # la 948. Se arregla con el dato y no tocando la red. Cuando la tabla
-        # trae alguna de estas filas, la red tampoco mete su aclaración dentro
-        # de una cita textual (pasó en la 549506, dentro de una cláusula del
-        # contrato de FAMISANAR). Lo que se cede: si el escrito cita la 3047
-        # pelada, la aclaración la da la tabla y no el párrafo.
+        # arreglo que el escrito no necesitaba. Hoy la red ya no entra a la
+        # tabla; y el revisor de citas, que da la 3047 por explicada cuando el
+        # dictamen nombra a la 2335, tampoco la marca, porque la tabla lo dice
+        # sola (igual que las filas de la 2275 nombran a la 948).
         "resultados_msps": (
             "Resultados de apoyo diagnóstico",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "

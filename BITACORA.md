@@ -69,25 +69,55 @@ dolor abdominal.
   otro contrato, no está cargado.
 
 **Lo que se arregló, con sus pruebas**
-(`tests/test_services/test_la_gl4680_estancia.py`, 15 pruebas; 14 fallan con
-el código anterior):
-1. **Un solo encabezado.** Si la respuesta de la IA trae dos encabezados de la
-   casa, el motor le pide que la rehaga (una vez) y le dice dónde va la razón
-   clínica. Si el reintento tampoco lo arregla, sale en «Revisado» un «OJO: el
-   escrito tiene dos encabezados…». El motor no reescribe: cuál párrafo queda
-   lo decide el auditor. Ninguno de los 22 papeles reales grabados tiene dos
-   encabezados, así que el control no frena escritos buenos.
-2. **La tabla dice quién derogó la 3047.** Las cuatro filas ahora terminan en
-   «…anterior al 01-04-2026, cuando la derogó la Res. 2335/2023». Se arregló
-   con el dato, sin tocar la red: la red ya no toca la tabla, las tres filas
-   salen iguales, «Revisado» no anuncia un arreglo que no hizo y el revisor de
-   citas no marca la tabla.
-   - **De paso:** en la 549506 (CO0701, FAMISANAR) la red había metido su
-     paréntesis **dentro** de una cláusula del contrato citada entre comillas.
-     Cuando la tabla trae estas filas, eso ya no pasa.
-   - **Lo que se cede:** si el escrito cita la 3047 sin fecha y la tabla trae
-     estas filas, la aclaración la da la tabla y no el párrafo. Así ya
-     funcionaba la 2275: las filas del RIPS, el CUV y el XML nombran a la 948.
+(`tests/test_services/test_la_gl4680_estancia.py`, 28 pruebas):
+1. **Los dos encabezados se avisan.** Si el escrito sale con dos encabezados
+   de la casa, «Revise» dice: «OJO: el escrito tiene dos encabezados… deje
+   uno solo y pase el otro bloque a un párrafo del mismo escrito, sin borrar
+   lo que dice: ahí suele estar la razón clínica». El motor no reescribe ni
+   le pide a la IA que lo rehaga (ver la revisión, abajo). Cuenta cada código
+   por aparte: en un dictamen de dos códigos, cada sección trae su propio
+   encabezado, y está bien. En los 44 textos que hay a mano (los del juego
+   dorado, con sus 22 papeles reales, y escritos guardados de corridas
+   anteriores) ninguno tiene dos, así que el aviso no sale de más.
+2. **La tabla de soportes queda limpia y el escrito conserva su aclaración.**
+   - La red de la norma derogada ya no entra a la tabla, que es texto del
+     propio motor. Lo que la tabla diga tampoco cuenta como «ya está dicho»
+     para el escrito: a DGH se radica el escrito **sin** la tabla.
+   - La red ya no escribe **entre comillas**. En la 549506 (CO0701,
+     FAMISANAR) había metido su paréntesis dentro de una cláusula del
+     contrato citada textualmente, y el escrito le atribuía al contrato una
+     frase que no dice. Ahora aclara la primera cita que esté fuera de
+     comillas; si no hay ninguna, no escribe y el revisor de citas avisa.
+   - Las cuatro filas de la 3047 en la tabla terminan en «…anterior al
+     01-04-2026, cuando la derogó la Res. 2335/2023», para que el revisor de
+     citas no las marque. Las tres filas salen iguales y «Revisado» ya no
+     anuncia un arreglo que no hizo.
+   - **Cambia una cosa más:** un escrito que cite la Res. 2275/2023 sola, sin
+     la 948, ahora sí lleva su aclaración. Antes la callaba la 948 de las
+     filas del RIPS y la factura, que no llegan a DGH. El prompt le da a la IA
+     una fórmula con las dos normas, así que debería ser raro (no está
+     medido).
+
+**La revisión independiente** encontró tres fallas en el primer armado
+(commit 6887b62b), y se arreglaron las tres:
+- **El aviso salía en todo dictamen de dos o más códigos**, porque cada
+  sección trae su propio «ESE HUS NO ACEPTA…». Ahora se cuenta por sección.
+- **Pedir el reintento podía botar la razón clínica.** La cuenta del
+  reintento no vuelve a mirar la regla ④. Un segundo escrito con un solo
+  encabezado pero sin la razón clínica ganaba, y uno que traía la razón pero
+  con dos encabezados perdía. Por eso ahora es solo un aviso.
+- **Arreglarlo solo con el dato dejaba sin aclaración una 3047 citada sin
+  fecha en el escrito**, y lo que se radica en DGH va sin la tabla. Por eso
+  la red revisa el escrito, sin la tabla y sin entrar a las comillas.
+- También: la negrilla, los dos puntos de una enumeración y una sigla como
+  «E.P.S.» daban avisos falsos; dos papeles reales abren sin «POR CONCEPTO
+  DE» y no se contaban; y una cadena de «<» sin cerrar hacía lento el
+  conteo.
+
+**Las pruebas:** con el código de antes de la GL-4680 fallan 22 de las 28:
+10 por lo que hace el motor y 12 porque la función que cuenta los
+encabezados no existía. Las otras 6 cuidan que no vuelva lo que encontró la
+revisión: con el primer armado fallan.
 
 **Lo que decide Yesid (ver PENDIENTE, «La GL-4680»):**
 - **El primer concepto.** El escrito concede el hecho: ingreso y egreso el
@@ -21424,11 +21454,9 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   440 terminó ese día, y un servicio de agosto sale «SIN CONTRATO PACTADO,
   SOAT PLENO». Si hubo prórroga u otro contrato, hay que pasarlo para
   cargarlo.
-- **La red de la norma derogada todavía puede meterse en una cita textual**
-  cuando la tabla no trae las filas de la 3047. Pasó en la 549506, dentro de
-  una cláusula del contrato de FAMISANAR. El arreglo es enseñarle a la red a
-  no escribir entre comillas; queda anotado, con el caso real, para hacerlo
-  con su prueba.
+- ~~**La red de la norma derogada se metía en una cita textual.**~~ **Hecho el
+  29-09:** ya no escribe entre comillas (el caso real de la 549506, dentro de
+  una cláusula del contrato de FAMISANAR, quedó como prueba).
 
 ### La factura de compra (29-09 — ver «La factura de compra del Dispensario» arriba)
 

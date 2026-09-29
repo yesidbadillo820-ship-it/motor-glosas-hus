@@ -11,13 +11,15 @@ Dos fallas del motor salieron en esa pantalla:
    HUS pide la razón clínica en un párrafo «FRENTE A LA GLOSA …» justo antes
    del cierre. La IA la puso arriba, con su propio «ESE HUS NO ACEPTA LA GLOSA
    CL0801 POR CONCEPTO DE…», y debajo copió la plantilla con el suyo. Salió con
-   ✓ VALIDADO: la regla ④ mira que la razón esté, no dónde.
+   ✓ VALIDADO: la regla ④ mira que la razón esté, no dónde. Ahora el motor lo
+   AVISA. No lo reescribe ni pide reintento: la revisión del 29-09 mostró que
+   un reintento con un solo encabezado pero sin la razón clínica ganaba.
 2. **La fila 10 de la tabla de soportes salió distinta de la 11 y la 12.** La
    red de la norma derogada tomó la «Res. 3047/2008» de la tabla por una cita
    sin fecha, le pegó su aclaración y avisó en «Revisado» de un arreglo que el
-   escrito no necesitaba. La tabla ya decía «si el servicio es anterior al
-   01-04-2026»; no decía quién la derogó, que es lo que la red y el revisor de
-   citas buscan.
+   escrito no necesitaba. Ahora la red revisa solo el escrito —lo que se radica
+   en DGH va sin la tabla— y nunca escribe entre comillas; y la tabla nombra a
+   la Res. 2335/2023, para que el revisor de citas no la marque.
 
 Lo que no arregla un control, y queda para el auditor: el escrito dice que la
 epicrisis «confirma estado vivo y egreso el mismo día» —el mismo hecho que
@@ -30,15 +32,11 @@ from __future__ import annotations
 
 import json
 import re
+import types
 from datetime import datetime
 from pathlib import Path
 
 import pytest
-
-from app.services.validador_dictamen import (
-    contar_encabezados_de_la_casa,
-    detectar_defectos_criticos,
-)
 
 RAIZ = Path(__file__).resolve().parents[2]
 
@@ -121,15 +119,16 @@ class _Indice:
         return {}
 
 
-async def _motor(monkeypatch, respuestas: list[str]):
+async def _motor(monkeypatch, respuesta: str, glosa: str = GLOSA, seccion: str | None = None):
     """El motor completo con la plantilla del banco HUS y sin la IA.
 
-    La IA contesta `respuestas` en orden (la última se repite): la primera es
-    la respuesta y la segunda, el reintento.
+    `seccion` es lo que contesta el Quality Gate en la sección de otro código,
+    cuando la glosa trae dos.
     """
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
     import app.services.glosa_service as gs
+    import app.services.multi_codigo as mc
     import app.services.soportes_autodiscovery_service as sas
     from app.models.schemas import GlosaInput
     from app.services.rips_fechas_atencion import FechasAtencion
@@ -154,15 +153,22 @@ async def _motor(monkeypatch, respuestas: list[str]):
     llamadas: list[str] = []
 
     async def fake(self, system, user, eps="", codigo="", **k):
-        texto = respuestas[min(len(llamadas), len(respuestas) - 1)]
         llamadas.append(user)
-        return f"<paciente>N/A</paciente><argumento>{texto}</argumento>", "stub"
+        return f"<paciente>N/A</paciente><argumento>{respuesta}</argumento>", "stub"
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake)
+    if seccion is not None:
+
+        async def fake_qg(**k):
+            return types.SimpleNamespace(
+                estado="APROBADO", dictamen_final=seccion, score_final=95, modelo_final="stub"
+            )
+
+        monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
     data = GlosaInput(
         eps="DISPENSARIO MEDICO",
         etapa="RESPUESTA A GLOSA",
-        tabla_excel=GLOSA,
+        tabla_excel=glosa,
         valor_aceptado="0",
         numero_factura="HUS0000548749",
     )
@@ -174,56 +180,70 @@ def _texto(html: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", html or "")).strip()
 
 
+def _avisa_dos_encabezados(resultado) -> bool:
+    return any(
+        c.startswith("OJO: el escrito tiene dos encabezados") for c in resultado.correcciones or []
+    )
+
+
 # ── 1. Los dos encabezados ────────────────────────────────────────────
-class TestLosDosEncabezados:
-    def test_el_validador_los_ve(self):
-        defectos = detectar_defectos_criticos(
-            f"<argumento>{ESCRITO}</argumento>", codigo_glosa="CL0801"
-        )
-        assert "dos_encabezados" in [d["regla"] for d in defectos]
+class TestElContadorDeEncabezados:
+    def test_el_escrito_de_la_gl4680_tiene_dos(self):
+        from app.services.validador_dictamen import contar_encabezados_de_la_casa
 
-    def test_la_sugerencia_dice_donde_va_la_razon_clinica(self):
-        (d,) = [
-            d
-            for d in detectar_defectos_criticos(
-                f"<argumento>{ESCRITO}</argumento>", codigo_glosa="CL0801"
-            )
-            if d["regla"] == "dos_encabezados"
-        ]
-        assert "FRENTE A LA GLOSA" in d["sugerencia"]
-        assert "antes del cierre" in d["sugerencia"]
+        assert contar_encabezados_de_la_casa(ESCRITO) == 2
 
-    def test_el_escrito_bien_armado_no_es_defecto(self):
-        defectos = detectar_defectos_criticos(
-            f"<argumento>{ESCRITO_BIEN_ARMADO}</argumento>", codigo_glosa="CL0801"
-        )
-        assert "dos_encabezados" not in [d["regla"] for d in defectos]
+    def test_el_escrito_bien_armado_tiene_uno(self):
+        from app.services.validador_dictamen import contar_encabezados_de_la_casa
 
-    def test_el_cierre_que_repite_la_formula_no_cuenta(self):
-        texto = (
-            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE PERTINENCIA CLÍNICA. LA ESTANCIA ERA "
-            "NECESARIA. POR LO ANTERIOR, LA ESE HUS NO ACEPTA LA GLOSA POR CONCEPTO DE "
-            "PERTINENCIA Y SOLICITA SU LEVANTAMIENTO."
-        )
+        assert contar_encabezados_de_la_casa(ESCRITO_BIEN_ARMADO) == 1
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            # El cierre que repite la fórmula dentro de una oración.
+            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X. LA ESTANCIA ERA NECESARIA. POR LO "
+            "ANTERIOR, LA ESE HUS NO ACEPTA LA GLOSA POR CONCEPTO DE X Y PIDE SU LEVANTAMIENTO.",
+            # Lo mismo con negrilla: el formato no parte la oración.
+            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X. POR LO ANTERIOR, <b>LA ESE HUS NO "
+            "ACEPTA LA GLOSA POR CONCEPTO DE X</b> Y PIDE SU LEVANTAMIENTO.",
+            # Una conclusión con dos puntos.
+            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X. EN CONSECUENCIA: LA ESE HUS NO ACEPTA "
+            "LA GLOSA POR CONCEPTO DE X.",
+            # Una enumeración de objeciones dentro del mismo escrito.
+            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X, ASÍ: PRIMERO: ESE HUS NO ACEPTA LA "
+            "GLOSA POR CONCEPTO DE A; SEGUNDO: ESE HUS NO ACEPTA LA GLOSA POR CONCEPTO DE B.",
+            # Una sigla con puntos no cierra la oración.
+            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X, APLICADA POR LA E.P.S. ESE HUS NO "
+            "ACEPTA LA GLOSA POR SER EXTEMPORÁNEA.",
+        ],
+    )
+    def test_lo_que_no_es_un_segundo_encabezado(self, texto):
+        from app.services.validador_dictamen import contar_encabezados_de_la_casa
+
         assert contar_encabezados_de_la_casa(texto) == 1
 
-    def test_cuenta_el_que_arranca_despues_de_un_salto_de_renglon(self):
-        texto = (
-            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE PERTINENCIA CLÍNICA, DADO QUE X\n"
-            "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE PERTINENCIA, PORQUE Y"
-        )
-        assert contar_encabezados_de_la_casa(texto) == 2
-        assert contar_encabezados_de_la_casa(texto.replace("\n", "<br/>")) == 2
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X, DADO QUE A\n"
+            "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE X, PORQUE B",
+            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X, DADO QUE A<br/>"
+            "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE X, PORQUE B",
+            # La forma de los papeles c18 y c21: sin «POR CONCEPTO DE».
+            "ESE HUS NO ACEPTA LA GLOSA TA0801 INTERPUESTA POR FAMISANAR POR VALOR DE $ 13.500, "
+            "TODA VEZ QUE A. ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE TARIFAS, DADO QUE B.",
+        ],
+    )
+    def test_lo_que_si_es_un_segundo_encabezado(self, texto):
+        from app.services.validador_dictamen import contar_encabezados_de_la_casa
 
-    def test_el_numero_de_la_glosa_con_punto_no_lo_esconde(self):
-        texto = (
-            "ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE X. ESE HUS NO ACEPTA LA GLOSA N° 12.345 "
-            "POR CONCEPTO DE Y."
-        )
         assert contar_encabezados_de_la_casa(texto) == 2
 
-    def test_los_papeles_reales_grabados_tienen_uno_solo(self):
-        """Ningún papel real del juego dorado tiene dos: el control no frena lo bueno."""
+    def test_los_textos_reales_grabados_tienen_uno_o_ninguno(self):
+        """Ningún papel real del juego dorado tiene dos: el aviso no sale de más."""
+        from app.services.validador_dictamen import contar_encabezados_de_la_casa
+
         casos = json.loads(
             (RAIZ / "tests" / "golden" / "casos_glosas.json").read_text(encoding="utf-8")
         )
@@ -232,24 +252,60 @@ class TestLosDosEncabezados:
         for p in papeles:
             assert contar_encabezados_de_la_casa(p["texto"]) <= 1, p["id"]
 
-    @pytest.mark.asyncio
-    async def test_el_motor_pide_el_reintento_y_se_queda_con_el_bueno(self, monkeypatch):
-        resultado, llamadas = await _motor(monkeypatch, [ESCRITO, ESCRITO_BIEN_ARMADO])
-        assert len(llamadas) == 2, "el escrito de la GL-4680 tenía que pedir el reintento"
-        assert "encabezados «ESE HUS NO ACEPTA" in llamadas[1]
-        texto = _texto(resultado.dictamen)
-        assert len(re.findall(r"ESE HUS NO ACEPTA", texto)) == 1
-        assert "FRENTE A LA GLOSA CL0801" in texto
-        assert not any("dos encabezados" in c for c in resultado.correcciones or [])
+    def test_no_se_atasca_con_etiquetas_sin_cerrar(self):
+        import time
+
+        from app.services.validador_dictamen import contar_encabezados_de_la_casa
+
+        inicio = time.perf_counter()
+        contar_encabezados_de_la_casa("<" * 50_000)
+        assert time.perf_counter() - inicio < 0.5
+
+
+class TestElAvisoDeLosDosEncabezados:
+    def test_no_pide_reintento(self):
+        """La revisión del 29-09: un reintento podía botar la razón clínica.
+
+        La cuenta del reintento no vuelve a mirar la regla ④. Con este defecto
+        pidiendo reintento, un segundo escrito con un solo encabezado pero sin la
+        razón clínica ganaba. Se deja como aviso.
+        """
+        from app.services.validador_dictamen import detectar_defectos_criticos
+
+        defectos = detectar_defectos_criticos(
+            f"<argumento>{ESCRITO}</argumento>", codigo_glosa="CL0801"
+        )
+        assert not [d for d in defectos if "encabezado" in d["regla"]]
 
     @pytest.mark.asyncio
-    async def test_si_el_reintento_no_lo_arregla_lo_dice(self, monkeypatch):
-        resultado, llamadas = await _motor(monkeypatch, [ESCRITO])
-        assert len(llamadas) == 2
-        assert any(
-            c.startswith("OJO: el escrito tiene dos encabezados")
-            for c in resultado.correcciones or []
-        ), resultado.correcciones
+    async def test_el_motor_lo_dice_y_no_toca_el_escrito(self, monkeypatch):
+        resultado, llamadas = await _motor(monkeypatch, ESCRITO)
+        assert len(llamadas) == 1, "no hay reintento por esto"
+        assert _avisa_dos_encabezados(resultado), resultado.correcciones
+        # La razón clínica sigue en el escrito: el auditor decide cómo unirlo.
+        assert "EGRESO EL MISMO DÍA" in _texto(resultado.dictamen)
+
+    @pytest.mark.asyncio
+    async def test_con_el_escrito_bien_armado_no_avisa(self, monkeypatch):
+        resultado, _ = await _motor(monkeypatch, ESCRITO_BIEN_ARMADO)
+        assert not _avisa_dos_encabezados(resultado), resultado.correcciones
+
+    @pytest.mark.asyncio
+    async def test_un_dictamen_de_dos_codigos_no_es_un_escrito_con_dos(self, monkeypatch):
+        """Cada sección de otro código trae su propio encabezado, y está bien."""
+        glosa = (
+            GLOSA + " TA0201 - Diferencia en valores pactados - CUPS 890602 - Valor objetado: "
+            "$ 12.000 - NO CORRESPONDE A LA TARIFA PACTADA."
+        )
+        seccion = (
+            "ESE HUS NO ACEPTA LA GLOSA TA0201 POR CONCEPTO DE TARIFAS, DADO QUE EL VALOR "
+            "FACTURADO CORRESPONDE A LA TARIFA PACTADA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        resultado, _ = await _motor(monkeypatch, ESCRITO_BIEN_ARMADO, glosa=glosa, seccion=seccion)
+        texto = _texto(resultado.dictamen)
+        assert "LA GLOSA TA0201 POR CONCEPTO DE TARIFAS" in texto, "no salió la segunda sección"
+        assert len(re.findall(r"ESE HUS NO ACEPTA", texto)) == 2
+        assert not _avisa_dos_encabezados(resultado), resultado.correcciones
 
 
 # ── 2. La tabla de soportes y la norma derogada ───────────────────────
@@ -262,6 +318,25 @@ def _marco(clave: str) -> str:
     return GlosaService._MARCO_LEGAL_SOPORTE[clave][1]  # noqa: SLF001
 
 
+def _con_tabla(escrito: str, *claves: str) -> str:
+    filas = "".join(f"<tr><td>{i}</td><td>{_marco(c)}</td></tr>" for i, c in enumerate(claves, 1))
+    return (
+        f"<div>{escrito}</div>"
+        '<div><div style="font-weight:bold;">📎 RELACIÓN DE SOPORTES APORTADOS</div>'
+        f"<table><tbody>{filas}</tbody></table></div>"
+    )
+
+
+_CLAUSULA_FAMISANAR = (
+    "“LA FACTURACIÓN, PAGO, GLOSAS Y DEVOLUCIONES SE REALIZARÁN DE CONFORMIDAD CON LO "
+    "ESTABLECIDO EN LAS LEYES VIGENTES, EN ESPECIAL LA LEY 1438 DE 2011, EL DECRETO 441 DE "
+    "2022, LA RESOLUCIÓN 3047 DE 2008 ADICIONADA Y MODIFICADA POR LA RESOLUCIÓN 4331 DE 2012, "
+    "LA RESOLUCIÓN 2275 DE 2023 Y LA RESOLUCIÓN 2284 DE 2023 DEL MINISTERIO DE SALUD Y "
+    "PROTECCIÓN SOCIAL”"
+)
+_CITA_PELADA = "CONFORME AL ANEXO TÉCNICO 5 DE LA RESOLUCIÓN 3047 DE 2008, LOS SOPORTES BASTAN."
+
+
 class TestLaTablaDeSoportes:
     def test_las_cuatro_filas_dicen_quien_derogo_la_3047(self):
         for clave in _FILAS_DE_LA_3047:
@@ -271,18 +346,20 @@ class TestLaTablaDeSoportes:
             assert "2335/2023" in marco, f"{clave}: no dice quién la derogó"
             assert "2284/2023" in marco, clave
 
-    def test_la_red_de_la_norma_derogada_no_toca_la_tabla(self):
-        """Con el texto viejo de la tabla, la red le pegaba su aclaración a la fila 10."""
+    def test_la_red_no_toca_la_tabla(self):
         from app.services.glosa_service import _completar_norma_derogada
 
-        filas = "".join(
-            f"<tr><td>{i}</td><td>Soporte</td><td>{_marco(c)}</td></tr>"
-            for i, c in enumerate(("otros_procedimientos", "pde", "pdx"), 10)
-        )
+        dictamen = _con_tabla(ESCRITO_BIEN_ARMADO, "otros_procedimientos", "pde", "pdx")
+        assert _completar_norma_derogada(dictamen) == dictamen
+
+    def test_ni_con_el_texto_viejo_de_la_tabla(self):
+        """Con la fila sin la 2335, la red le pegaba su aclaración a la fila 10."""
+        from app.services.glosa_service import _completar_norma_derogada
+
+        vieja = "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 si el servicio es anterior al 01-04-2026"
         dictamen = (
-            f"<div>{ESCRITO_BIEN_ARMADO}</div>"
-            "<div><div>📎 RELACIÓN DE SOPORTES APORTADOS</div><table><tbody>"
-            f"{filas}</tbody></table></div>"
+            f"<div>{ESCRITO_BIEN_ARMADO}</div><div>📎 RELACIÓN DE SOPORTES APORTADOS</div>"
+            f"<table><tr><td>{vieja}</td></tr></table>"
         )
         assert _completar_norma_derogada(dictamen) == dictamen
 
@@ -293,50 +370,69 @@ class TestLaTablaDeSoportes:
             tipos = [i["tipo"] for i in verificar_citas(_marco(clave)).get("issues") or []]
             assert "NORMA_DEROGADA" not in tipos, clave
 
-    def test_la_red_ya_no_entra_a_la_cita_textual_del_contrato(self):
+    def test_el_escrito_que_la_cita_sin_fecha_sigue_llevando_su_aclaracion(self):
+        """Lo que dijo la tabla no cuenta para el escrito (hallazgo de la revisión)."""
+        from app.services.glosa_service import _completar_norma_derogada
+
+        salida = _completar_norma_derogada(_con_tabla(_CITA_PELADA, "pde", "pdx"))
+        escrito, tabla = salida.split("📎", 1)
+        assert "RESOLUCIÓN 2335 DE 2023" in escrito
+        assert "VIGENTE PARA SERVICIOS ANTERIORES" not in tabla.upper()
+
+    def test_lo_que_se_radica_en_dgh_lleva_la_aclaracion(self):
+        """El texto de DGH va sin la tabla: la aclaración tiene que estar en el escrito."""
+        from app.services.exportar_dgh import limpiar_dictamen_para_dgh
+        from app.services.glosa_service import _completar_norma_derogada
+
+        dictamen = _completar_norma_derogada(
+            "<h4>ARGUMENTACIÓN JURÍDICA</h4><div>" + _CITA_PELADA + "</div>"
+            '<div style="x"><div>📎 RELACIÓN DE SOPORTES APORTADOS</div>'
+            f"<table><tr><td>{_marco('pde')}</td></tr></table></div>"
+        )
+        radicado = limpiar_dictamen_para_dgh(dictamen, types.SimpleNamespace(modelo_ia="stub"))
+        assert "RESOLUCIÓN 3047 DE 2008" in radicado
+        assert "1 DE ABRIL DE 2026" in radicado.upper()
+
+    @pytest.mark.parametrize("con_tabla", [True, False])
+    def test_la_red_no_escribe_dentro_de_una_cita_textual(self, con_tabla):
         """El caso real de la 549506 (CO0701, FAMISANAR).
 
         El escrito cita entre comillas la cláusula del contrato, que nombra la
-        Res. 3047 de 2008. La red le metió su aclaración DENTRO de las comillas:
-        el hospital le atribuía al contrato una frase que el contrato no dice.
-        Con la tabla nombrando a la 2335, la red la deja como está.
+        Res. 3047 de 2008 y la 2275 de 2023. La red le metió su aclaración de la
+        3047 DENTRO de las comillas: el escrito le atribuía al contrato una frase
+        que el contrato no dice.
         """
         from app.services.glosa_service import _completar_norma_derogada
 
-        clausula = (
-            "“LA FACTURACIÓN, PAGO, GLOSAS Y DEVOLUCIONES SE REALIZARÁN DE CONFORMIDAD CON "
-            "LO ESTABLECIDO EN LAS LEYES VIGENTES, EN ESPECIAL LA LEY 1438 DE 2011, EL "
-            "DECRETO 441 DE 2022, LA RESOLUCIÓN 3047 DE 2008 ADICIONADA Y MODIFICADA POR LA "
-            "RESOLUCIÓN 4331 DE 2012, LA RESOLUCIÓN 2275 DE 2023 Y LA RESOLUCIÓN 2284 DE "
-            "2023 DEL MINISTERIO DE SALUD Y PROTECCIÓN SOCIAL”"
-        )
-        dictamen = (
-            f"<div>ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE COBERTURA. {clausula}</div>"
-            "<div>📎 RELACIÓN DE SOPORTES APORTADOS</div>"
-            f"<table><tr><td>{_marco('pde')}</td></tr>"
-            f"<tr><td>{_marco('rips')}</td></tr></table>"
-        )
-        assert clausula in _completar_norma_derogada(dictamen)
+        escrito = f"ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE COBERTURA. {_CLAUSULA_FAMISANAR}"
+        dictamen = _con_tabla(escrito, "pde", "rips") if con_tabla else escrito
+        assert _CLAUSULA_FAMISANAR in _completar_norma_derogada(dictamen)
 
-    def test_lo_que_se_cede_la_aclaracion_la_da_la_tabla(self):
-        """La decisión, escrita para que nadie la tome por un descuido.
-
-        Si el escrito cita la 3047 pelada y la tabla trae alguna de estas filas,
-        la aclaración ya no va pegada al párrafo: la da la tabla, que nombra la
-        fecha y a la 2335. Así ya funcionaba la 2275: las filas del RIPS, el
-        CUV y el XML nombran a la 948. Sin la tabla, la red sigue completando
-        el escrito.
-        """
+    def test_aclara_la_cita_de_afuera_aunque_la_de_adentro_vaya_primero(self):
         from app.services.glosa_service import _completar_norma_derogada
 
-        escrito = "CONFORME AL ANEXO TÉCNICO 5 DE LA RESOLUCIÓN 3047 DE 2008, LOS SOPORTES BASTAN."
-        con_tabla = f"<div>{escrito}</div><div>📎 RELACIÓN DE SOPORTES</div>{_marco('pdx')}"
-        assert _completar_norma_derogada(con_tabla) == con_tabla
-        assert "RESOLUCIÓN 2335 DE 2023" in _completar_norma_derogada(escrito)
+        escrito = f"SEGÚN EL CONTRATO, {_CLAUSULA_FAMISANAR}. ADEMÁS, {_CITA_PELADA}"
+        salida = _completar_norma_derogada(escrito)
+        assert _CLAUSULA_FAMISANAR in salida
+        assert "RESOLUCIÓN 3047 DE 2008 (VIGENTE PARA SERVICIOS ANTERIORES" in salida
+
+    def test_las_comillas_de_los_atributos_html_no_cuentan(self):
+        from app.services.glosa_service import _completar_norma_derogada
+
+        salida = _completar_norma_derogada(f'<div style="color:#000">{_CITA_PELADA}</div>')
+        assert "RESOLUCIÓN 2335 DE 2023" in salida
+
+    def test_la_2275_del_escrito_lleva_su_fecha_aunque_la_tabla_nombre_la_948(self):
+        """Antes la 948 de la tabla la callaba, y la tabla no llega a DGH."""
+        from app.services.glosa_service import _completar_norma_derogada
+
+        escrito = "LOS RIPS SE RADICARON CONFORME A LA RESOLUCIÓN 2275 DE 2023."
+        salida = _completar_norma_derogada(_con_tabla(escrito, "rips", "factura_electronica"))
+        assert "DESDE ESA FECHA RIGE LA RESOLUCIÓN 948 DE 2026" in salida.split("📎", 1)[0]
 
     @pytest.mark.asyncio
     async def test_el_motor_no_avisa_de_un_arreglo_que_no_hizo(self, monkeypatch):
-        resultado, _ = await _motor(monkeypatch, [ESCRITO_BIEN_ARMADO])
+        resultado, _ = await _motor(monkeypatch, ESCRITO_BIEN_ARMADO)
         assert not any("Le puse a una norma derogada" in c for c in resultado.correcciones or []), (
             resultado.correcciones
         )
@@ -344,3 +440,5 @@ class TestLaTablaDeSoportes:
         assert "vigente para servicios anteriores" not in texto.lower()
         # Las tres filas de la 3047 salen iguales.
         assert texto.count(_marco("otros_procedimientos")) == 3
+        tipos = [i["tipo"] for i in (resultado.verificacion_citas or {}).get("issues") or []]
+        assert "NORMA_DEROGADA" not in tipos
