@@ -14280,6 +14280,23 @@ class GlosaService:
             except Exception as _e_r4f:
                 logger.debug(f"[REGLA-4] aviso final no aplicado: {_e_r4f}")
 
+            # 29-09-2026 (GL-4680) — si el escrito sale con dos encabezados
+            # «ESE HUS NO ACEPTA…» (el reintento no lo arregló, o no hubo
+            # reintento), se dice en «Revisado». No se reescribe: cuál párrafo
+            # queda es del auditor.
+            try:
+                from app.services.dictamen_secciones import argumentacion_html as _arg_html_enc
+                from app.services.validador_dictamen import contar_encabezados_de_la_casa
+
+                if contar_encabezados_de_la_casa(_arg_html_enc(dictamen) or dictamen) >= 2:
+                    _correcciones.append(
+                        "OJO: el escrito tiene dos encabezados «ESE HUS NO ACEPTA…» y se lee "
+                        "como dos escritos pegados. Antes de radicar, deje uno solo, el del "
+                        "comienzo, y lo demás como párrafos de ese mismo escrito."
+                    )
+            except Exception as _e_enc:
+                logger.debug(f"[DOS-ENCABEZADOS] aviso final no aplicado: {_e_enc}")
+
             # 01-09-2026 (GL-149) — CIFRAS QUE NADIE CALCULÓ.
             try:
                 # Si el argumento no lo escribió la IA (plantilla fija,
@@ -16436,25 +16453,37 @@ class GlosaService:
         # 2024. Se nombran los dos con la regla de la fecha, igual que se
         # hizo con los RIPS, para que el dictamen sea correcto cualquiera
         # que sea la fecha de la atención.
+        # 29-09-2026 (GL-4680) — Y SE DICE QUIÉN LA DEROGÓ. Sin la Res. 2335,
+        # la red de la norma derogada (`_completar_norma_derogada`) tomaba la
+        # primera fila por una cita sin fecha: le pegaba su aclaración en la
+        # fila 10 —y no en la 11 ni en la 12— y avisaba en «Revisado» de un
+        # arreglo que el escrito no necesitaba. La red y el revisor de citas
+        # dan la 3047 por explicada cuando el dictamen nombra a la 2335; ahora
+        # la tabla lo hace sola, igual que ya hacían las filas de la 2275 con
+        # la 948. Se arregla con el dato y no tocando la red. Cuando la tabla
+        # trae alguna de estas filas, la red tampoco mete su aclaración dentro
+        # de una cita textual (pasó en la 549506, dentro de una cláusula del
+        # contrato de FAMISANAR). Lo que se cede: si el escrito cita la 3047
+        # pelada, la aclaración la da la tabla y no el párrafo.
         "resultados_msps": (
             "Resultados de apoyo diagnóstico",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
-            "si el servicio es anterior al 01-04-2026",
+            "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
         "otros_procedimientos": (
             "Soporte de procedimientos",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
-            "si el servicio es anterior al 01-04-2026",
+            "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
         "pde": (
             "Soporte de estancia",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
-            "si el servicio es anterior al 01-04-2026",
+            "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
         "pdx": (
             "Soporte de diagnóstico",
             "Res. 2284/2023 Anexo 1 (sust. Res. 1885/2024); Res. 3047/2008 Anexo 5 "
-            "si el servicio es anterior al 01-04-2026",
+            "si el servicio es anterior al 01-04-2026, cuando la derogó la Res. 2335/2023",
         ),
         "xml_cufe": (
             "XML CUFE de la factura",

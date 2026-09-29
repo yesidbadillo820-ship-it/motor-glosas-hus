@@ -487,6 +487,37 @@ _CITAS_INCORRECTAS = [
 
 _EMAILS_CONTACTO = ("CARTERA@HUS.GOV.CO", "GLOSASYDEVOLUCIONES@HUS.GOV.CO")
 
+# 29-09-2026 (GL-4680, HUS0000548749) — el encabezado de la casa, dos veces.
+# En una CL con la plantilla del banco HUS, la IA puso la razón clínica
+# ARRIBA con su propio «ESE HUS NO ACEPTA LA GLOSA CL0801 POR CONCEPTO DE…» y
+# debajo copió la plantilla, que trae el suyo. Salió un escrito que se lee como
+# dos pegados, con ✓ VALIDADO: la regla ④ pide la razón clínica y la razón
+# estaba, así que nadie miró dónde. Cuenta como encabezado la fórmula completa
+# —«ESE HUS NO ACEPTA [LA] GLOSA … POR CONCEPTO DE»— al comienzo del texto o de
+# una oración; un «POR LO ANTERIOR, LA ESE HUS NO ACEPTA LA GLOSA» del cierre
+# no lo es.
+_RE_ENCABEZADO_DE_LA_CASA = re.compile(
+    r"(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\s+NO\s+ACEPTA\s+(?:LA\s+)?GLOSA\b"
+    r"(?:[^.;:]|\.(?=\d)){0,80}?\bPOR\s+CONCEPTO\s+DE\b",
+    re.IGNORECASE,
+)
+
+
+def contar_encabezados_de_la_casa(argumento: str) -> int:
+    """Cuántas veces arranca el escrito con el encabezado «ESE HUS NO ACEPTA…».
+
+    Solo cuentan los que abren el texto o una oración (después de punto, dos
+    puntos, punto y coma o salto de renglón).
+    """
+    texto = re.sub(r"<[^>]+>", "\n", argumento or "")
+    n = 0
+    for m in _RE_ENCABEZADO_DE_LA_CASA.finditer(texto):
+        antes = texto[: m.start()]
+        pegado = antes.rstrip()
+        if not pegado or pegado[-1] in ".:;" or "\n" in antes[len(pegado) :]:
+            n += 1
+    return n
+
 
 def _extraer_argumento_xml(xml: str) -> Optional[str]:
     """Extrae el contenido de <argumento>...</argumento>."""
@@ -584,6 +615,26 @@ def detectar_defectos_criticos(
                 "sugerencia": (
                     "Comienza el primer párrafo: "
                     '"ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE..."'
+                ),
+            }
+        )
+
+    # 2-bis. Un solo encabezado (29-09-2026, GL-4680).
+    _encabezados = contar_encabezados_de_la_casa(arg)
+    if _encabezados >= 2:
+        defectos.append(
+            {
+                "regla": "dos_encabezados",
+                "mensaje": (
+                    f"El escrito tiene {_encabezados} encabezados «ESE HUS NO ACEPTA … POR "
+                    "CONCEPTO DE …»: se lee como varios escritos pegados."
+                ),
+                "sugerencia": (
+                    "Deja un solo encabezado, el del comienzo. Si usas una plantilla del "
+                    "banco HUS, el encabezado es el de la plantilla y lo que agregues va en "
+                    "su propio párrafo, sin otro «ESE HUS NO ACEPTA». En una glosa de "
+                    "pertinencia (CL), el párrafo de la razón clínica empieza «FRENTE A LA "
+                    "GLOSA <código> POR <valor>, …» y va justo antes del cierre."
                 ),
             }
         )
