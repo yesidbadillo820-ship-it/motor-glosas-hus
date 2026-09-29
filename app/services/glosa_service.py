@@ -7150,8 +7150,10 @@ _RE_FRASE_MUTILADA = re.compile(
 # palabra. «EN EL DOCUMENTO HEV_900006037_HUS542954.PDF (PÁG. 2) DETALLA…»
 # salió «…HUS542954. 2) DETALLA…»: esta red tomó «.PDF (PÁG.» por una frase
 # mutilada y se la llevó. Con coma detrás («.PDF, PÁG. 1») no pasaba.
+# Sin «RAR»: es el final de DEMOSTRAR o REGISTRAR, y ahí sí puede haber un
+# rabo mutilado (revisión del 29-09).
 _EXTENSIONES_DE_ARCHIVO = frozenset(
-    "PDF XML TXT JPG PNG TIF GIF BMP DOC XLS CSV ZIP RAR HTM".split()
+    "PDF XML TXT JPG PNG TIF GIF BMP DOC XLS CSV ZIP HTM MSG RTF".split()
 )
 
 
@@ -10111,6 +10113,38 @@ def _fecha_del_servicio(data):
     return None, None
 
 
+def _fechas_del_analisis(data, texto_base: str = ""):
+    """(fecha, RIPS, fecha del servicio para el anexo de soportes, fecha límite).
+
+    Las dos primeras son las de `_fecha_del_servicio`. Las otras dos, para el
+    texto del 17-09 de la factura de compra (`factura_de_compra`): qué anexo de
+    soportes rige lo decide la fecha del SERVICIO, y cuando el formulario trae
+    fechas, la primera es la de la radicación o la recepción. Entonces se lee
+    la de ingreso del RIPS, y la del formulario queda solo como límite.
+
+    29-09-2026 (revisión). Se lee acá, en el hilo del comienzo del análisis,
+    antes de que `analizar` escriba nada en `self`: un `await` más abajo le
+    dejaba a otra glosa del mismo lote cambiarle los subconceptos a esta.
+    El RIPS solo se busca de nuevo si el texto es de los que toman ese texto.
+    """
+    fecha, rips = _fecha_del_servicio(data)
+    if rips is not None:
+        return fecha, rips, fecha, None
+    if fecha is None:
+        return fecha, rips, None, None
+    del_anexo = None
+    try:
+        from app.services.factura_de_compra import le_toca
+
+        if le_toca(texto_base):
+            otro = _fechas_del_rips(data)
+            if otro and otro.fecha_ingreso:
+                del_anexo = otro.fecha_ingreso.date()
+    except Exception as _e:  # noqa: BLE001 - sin RIPS la fecha no se sabe
+        logger.debug(f"[FACTURA-DE-COMPRA] RIPS no leído: {_e}")
+    return fecha, rips, del_anexo, fecha
+
+
 def _fecha_del_formulario(data):
     """La fecha del servicio: la del formulario o, sin ella, la del RIPS.
 
@@ -10703,13 +10737,19 @@ class GlosaService:
         # otra glosa le cambiaba los subconceptos a esta: el prompt de una
         # SO0101 salió con las objeciones de una AU0201 (revisión, 25-09).
         try:
-            _fecha_servicio, _rips_servicio = await asyncio.to_thread(_fecha_del_servicio, data)
+            (
+                _fecha_servicio,
+                _rips_servicio,
+                _fecha_del_anexo,
+                _fecha_limite,
+            ) = await asyncio.to_thread(_fechas_del_analisis, data, texto_base)
         except Exception as _e_fs:  # noqa: BLE001 - sin el RIPS se sigue como antes
             logger.debug(f"[FECHA-SERVICIO] no se pudo leer el RIPS: {_e_fs}")
             _fecha_servicio = getattr(data, "fecha_radicacion", None) or getattr(
                 data, "fecha_recepcion", None
             )
             _rips_servicio = None
+            _fecha_del_anexo, _fecha_limite = None, _fecha_servicio
         _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
 
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
@@ -10986,20 +11026,8 @@ class GlosaService:
                 from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
 
                 if le_toca(texto_base):
-                    # La fecha que decide qué anexo rige es la del SERVICIO. Si
-                    # el formulario trae fechas, `_fecha_servicio` es la de la
-                    # radicación o la recepción, no la de la atención: acá se
-                    # busca la del RIPS, y la del formulario solo descarta
-                    # (revisión del 29-09).
-                    _fecha_del_anexo = _fecha_servicio if _rips_servicio is not None else None
-                    _fecha_limite = _fecha_servicio if _rips_servicio is None else None
-                    if _fecha_del_anexo is None and _fecha_limite is not None:
-                        try:
-                            _rips_fc = await asyncio.to_thread(_fechas_del_rips, data)
-                            if _rips_fc and _rips_fc.fecha_ingreso:
-                                _fecha_del_anexo = _rips_fc.fecha_ingreso.date()
-                        except Exception as _e_rfc:  # noqa: BLE001 - sin RIPS no se sabe
-                            logger.debug(f"[FACTURA-DE-COMPRA] RIPS no leído: {_e_rfc}")
+                    # Las fechas se leyeron al empezar (`_fechas_del_analisis`),
+                    # en el mismo hilo del RIPS: acá no hay `await`.
                     _fijo_compra = respuesta_para_el_motor(
                         texto_base,
                         _fecha_del_anexo,
@@ -14758,10 +14786,13 @@ class GlosaService:
                     _confirmar_fc = list(_fijo_compra.get("confirmar") or [])
                     _no_contesta_fc = list(_fijo_compra.get("no_contesta") or [])
                     if _no_contesta_fc:
+                        # Es texto de la entidad: va escapado, como en el freno.
+                        from html import escape as _esc_html
+
                         dictamen = dictamen.rstrip() + (
                             "\n\n⛔ EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ: la entidad "
                             "objeta además "
-                            + "; ".join(f"«{x}»" for x in _no_contesta_fc)
+                            + "; ".join(f"«{_esc_html(x)}»" for x in _no_contesta_fc)
                             + ", y el texto del 17-09 no lo contesta. Contéstelo antes de "
                             "radicar: en auditoría, callar sobre un concepto es aceptarlo."
                         )

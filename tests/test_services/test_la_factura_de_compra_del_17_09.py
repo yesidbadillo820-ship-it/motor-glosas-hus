@@ -652,13 +652,14 @@ class TestLoQueElTextoNoContesta:
             "EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA"
         )
         assert fdc.lo_que_el_texto_no_contesta(obs) == [
-            "NO SE EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA"
+            "NO SE EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO",
+            "ORDEN MEDICA",
         ]
 
-    def test_sin_contrato_lo_contesta_el_texto(self):
-        assert (
-            fdc.lo_que_el_texto_no_contesta("SIN SOPORTE DE FACTURA DE COMPRA SIN CONTRATO") == []
-        )
+    def test_sin_contrato_lo_contesta_el_texto_si_lleva_su_respuesta(self):
+        obs = "SIN SOPORTE DE FACTURA DE COMPRA SIN CONTRATO"
+        assert fdc.lo_que_el_texto_no_contesta(obs, contesta_el_contrato=True) == []
+        assert fdc.lo_que_el_texto_no_contesta(obs) == ["SIN CONTRATO"]
 
     def test_lo_de_la_gl4675_esta_contestado(self):
         assert fdc.lo_que_el_texto_no_contesta(OBS_SANIDAD) == []
@@ -713,10 +714,9 @@ async def test_si_objeta_ademas_otra_cosa_queda_no_listo(monkeypatch):
     assert "Responde a otra cosa: no contesta lo que la entidad objeta" in (
         resultado.motivos_bloqueo or []
     )
-    assert (
-        "NO SE EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO NI ORDEN MEDICA"
-        in (resultado.dictamen or "").upper()
-    )
+    dictamen = (resultado.dictamen or "").upper()
+    assert "«NO SE EVIDENCIA AUTORIZACION DEL PROCEDIMIENTO»" in dictamen
+    assert "«ORDEN MEDICA»" in dictamen
 
 
 @pytest.mark.asyncio
@@ -779,3 +779,102 @@ async def test_si_el_modulo_falla_escribe_la_ia_y_queda_en_el_registro(monkeypat
         resultado, llamadas = await _motor(monkeypatch, GL4675)
     assert llamadas
     assert any("[FACTURA-DE-COMPRA] no evaluada" in r.getMessage() for r in caplog.records)
+
+
+# ── Lo que encontró la segunda revisión del 29-09 ─────────────────────
+class TestLasFormasRealesDeEcharlaDeMenos:
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            # Real, del Dispensario (tests/test_services/test_recepcion_service.py, FMQ2123).
+            "SE GLOSA KIT DE VENTRICULOSTOMIA NO HAY FACTURA DE COMPRA",
+            "SE OBJETA POR FALTA DE FACTURA DE COMPRA",
+            "NO SE ANEXA LA RESPECTIVA FACTURA DE COMPRA",
+            "NO SE EVIDENCIA EN LOS SOPORTES FACTURA DE COMPRA",
+            "NO SE EVIDENCIA COTIZACION AVALADA POR SANIDAD MILITAR NI FRA DE COMPRA",
+            "FACTURA DE COMPRA NO APORTADA",
+            "NO SE EVIDENCIA CONTRATO NI FACTURA DE COMPRA",
+        ],
+    )
+    def test_disparan(self, obs):
+        assert fdc.pide_factura_de_compra(obs), obs
+
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            "NO SOPORTADO CON FACTURA DE COMPRA Y/O COTIZACION AVALADA",
+            "NO SE EVIDENCIA FACTURA DE COMPRA, NI COTIZACION",
+            "NO SE EVIDENCIA FACTURA DE COMPRA DEL PROVEEDOR NI COTIZACION",
+            "NO SE EVIDENCIA FACTURA DE COMPRA, ASI COMO COTIZACION AVALADA",
+            "NO SE EVIDENCIA COTIZACION AVALADA POR SANIDAD MILITAR NI FRA DE COMPRA",
+        ],
+    )
+    def test_la_cotizacion_pegada_a_la_factura_se_nombra(self, obs):
+        """Antes se callaba: el escrito no la nombraba y el recuadro la daba por contestada."""
+        assert fdc.pide_cotizacion(obs), obs
+
+    def test_la_busqueda_no_se_atasca(self):
+        import time
+
+        inicio = time.perf_counter()
+        fdc.pide_factura_de_compra("NO SE EVIDENCIA " + "CON LA " * 80 + "X")
+        fdc.pide_cotizacion("SIN " + "CON LA " * 80 + "X")
+        assert time.perf_counter() - inicio < 0.5
+
+
+class TestLoQueVaPegadoALaFactura:
+    def test_ni_autorizacion(self):
+        assert fdc.lo_que_el_texto_no_contesta(
+            "NO SOPORTADO CON FACTURA DE COMPRA NI AUTORIZACION"
+        ) == ["AUTORIZACION"]
+
+    def test_con_comas(self):
+        assert fdc.lo_que_el_texto_no_contesta(
+            "NO SE EVIDENCIA FACTURA DE COMPRA, AUTORIZACION NI ORDEN MEDICA"
+        ) == ["AUTORIZACION", "ORDEN MEDICA"]
+
+    def test_lo_que_no_empieza_con_negacion(self):
+        faltan = fdc.lo_que_el_texto_no_contesta(
+            "NO SOPORTADO CON FACTURA DE COMPRA. CANTIDAD FACTURADA NO PERTINENTE"
+        )
+        assert faltan and "CANTIDAD" in faltan[0]
+
+    @pytest.mark.parametrize(
+        "obs",
+        [
+            "SIN EMBARGO NO SE EVIDENCIA FACTURA DE COMPRA",
+            "SIN PERJUICIO DE LO ANTERIOR, NO SE EVIDENCIA FACTURA DE COMPRA",
+            "SIN FACTURA DE COMPRA, SE ADJUNTA COTIZACION",
+        ],
+    )
+    def test_lo_que_no_es_objecion_no_bloquea(self, obs):
+        assert fdc.lo_que_el_texto_no_contesta(obs) == [], obs
+
+    def test_el_contrato_sin_el_parrafo_de_cartera_no_se_da_por_contestado(self, indice):
+        """«NO SE EVIDENCIA CONTRATO» no lo reconoce el párrafo de Cartera."""
+        glosa = GL4675.replace(OBS_SANIDAD, "NO SE EVIDENCIA CONTRATO NI FACTURA DE COMPRA.")
+        r = fdc.respuesta_para_el_motor(glosa, date(2026, 7, 10))
+        assert r["no_contesta"] == ["NO SE EVIDENCIA CONTRATO"]
+
+
+def test_el_rabo_de_demostrar_sigue_siendo_un_rabo():
+    """«RAR» no es una extensión que haya que cuidar: es el final de DEMOSTRAR."""
+    from app.services.glosa_service import _quitar_frase_mutilada
+
+    texto = "SE APORTA EL SERVICIO.RAR LA PERTINENCIA DEL PROCEDIMIENTO. SE SOLICITA EL PAGO."
+    assert ".RAR LA PERTINENCIA" not in _quitar_frase_mutilada(texto)
+
+
+def test_otro_concepto_pegado_sin_los_dos_puntos_tampoco_es_la_observacion():
+    from app.services.lo_que_pide_la_entidad import observacion_de_la_entidad
+
+    dos = GL4675 + " - SO4201 - CUPS FMQ6456 - CATETER - VALOR OBJETADO $ 45.000 - OTRA"
+    assert observacion_de_la_entidad(dos) == ("", "")
+
+
+@pytest.mark.asyncio
+async def test_lo_que_no_contesta_va_escapado(monkeypatch):
+    glosa = FMO01718 + ". ADEMAS NO SE EVIDENCIA <B>AUTORIZACION</B>"
+    resultado, _ = await _motor(monkeypatch, glosa, fecha=datetime(2026, 8, 11))
+    assert "<B>AUTORIZACION" not in (resultado.dictamen or "")
+    assert resultado.bloqueado_para_radicar

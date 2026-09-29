@@ -110,3 +110,43 @@ async def test_la_del_dispensario_con_tres_objeciones_sigue_yendo_a_la_ia(lote):
     )
     assert tres.modelo_ia == MODELO  # sola también va por la IA
     assert "7.141 ÍTEMS TARIFADOS" not in (tres.dictamen or "")
+
+
+@pytest.mark.asyncio
+async def test_la_factura_de_compra_no_abre_otra_espera_a_mitad_del_analisis(lote, monkeypatch):
+    """29-09-2026, revisión del texto del 17-09 (factura de compra).
+
+    Para saber qué anexo de soportes rige, el motor lee la fecha de ingreso del
+    RIPS aunque el formulario traiga fechas. La primera versión la leía con un
+    `await` a mitad del análisis, y la otra glosa del lote le cambiaba a esta
+    los subconceptos: el escrito del Dispensario salía con «Conceptos SIN
+    responder» de otra glosa. Ahora se lee al empezar, con la otra fecha.
+    """
+    from datetime import datetime
+
+    import app.services.glosa_service as gs
+    from app.services.rips_fechas_atencion import FechasAtencion
+    from tests.test_services.test_la_factura_de_compra_del_17_09 import FMO01718
+
+    rips = FechasAtencion(
+        factura="HUS0000548636",
+        fecha_ingreso=datetime(2026, 8, 11),
+        tipo_atencion="HOSPITALIZACION",
+        archivo="RIPS_900006037_HUS548636.json",
+    )
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips)
+    servicio, prompts = lote
+    fechas = (date(2026, 8, 20), date(2026, 9, 9))
+    fmo, _ = await asyncio.gather(
+        servicio.analizar(
+            _glosa(FMO01718, "DISPENSARIO MEDICO", *fechas), contexto_pdf="", contratos_db={}
+        ),
+        servicio.analizar(
+            _glosa(TRES_OBJECIONES, "NUEVA EPS", *fechas), contexto_pdf="", contratos_db={}
+        ),
+    )
+    assert fmo.modelo_ia == "texto_fijo"
+    assert "HABITACION COBRADA COMO SUITE" not in (fmo.dictamen or "").upper()
+    assert "SIN responder" not in (fmo.dictamen or "")
+    # Y la otra conserva las suyas.
+    assert "HABITACION COBRADA COMO SUITE" in prompts["OTRA"].upper()
