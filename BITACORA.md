@@ -10,6 +10,46 @@
 
 ---
 
+### Notas crédito del paquete 30121: un bot que las arma en la carpeta de cada factura nueva (29-09)
+
+**Lo que llegó:** Yesid pasó 38 facturas NUEVAS (HUS461861 … HUS468889) con
+sus carpetas de soportes en `\\Prime\SERVIDOR_CARTERA_GLOSAS\soportes\`, la
+tabla que empareja cada una con su factura ANTIGUA, y el PDF de muestra de una
+nota crédito (`265386.pdf`). A esas facturas se les hizo nota crédito
+(refacturación del paquete ADRES 30121, anulación de reclamaciones, radicado
+20254300221611); las notas viven en `\\172.16.32.83\factura_electronica_net22`.
+Encargo: sacar el PDF de cada nota y dejarlo dentro de la carpeta de la factura
+NUEVA, renombrado con el número de Nota Electrónica.
+
+**El puente es la factura ANTIGUA.** La nota crédito NO menciona la factura
+nueva. Adentro del PDF, en la tabla «FACTURAS», solo aparece la factura
+ANTIGUA (la que se acredita). Comprobado leyendo el PDF real: Nota Electrónica
+**265386** → acredita **HUS0000312780** (consecutivo interno NOTA Crédito N°
+218875, tercero ADRES, $1.269.707, 13/12/2025) → que es la factura nueva
+**HUS0000461861** → carpeta **HUS461861**.
+
+**Lo que se hizo:** un bot de doble clic (Python + `.bat`, se instala solo) que
+lee cada nota del share una sola vez, arma un índice con caché (la 2ª corrida
+es casi instantánea), cruza por la factura antigua, y copia el PDF a
+`…\HUS<nueva>\<NotaElectronica>.pdf`, junto al FACTURA/EPICRIS que ya están.
+Deja `RESULTADO_NOTAS.csv` con la RUTA EXACTA de dónde salió cada número
+(trazable, mandamiento 10) y estados claros: COPIADO / YA_EXISTIA /
+NO_ENCONTRADO / CARPETA_DESTINO_FALTA / «varias notas para esa factura:
+revisar». Solo LEE del share y COPIA a soportes: no borra ni cambia nada. La
+tabla nueva↔antigua va en un `facturas.csv` editable.
+
+**Ojo (mandamiento 12):** probado contra el ÚNICO PDF real disponible (265386)
+— la lógica de lectura y cruce encaja. Pero NO se corrió contra el share real:
+solo la corrida en el PC dirá si las 38 notas son de texto (no imagen
+escaneada) y si están todas en esa carpeta. Lo que salga NO_ENCONTRADO hay que
+ubicarlo a mano o apuntando el bot a otra subcarpeta del share.
+
+**Dónde vive:** entregado al chat como `BOT_NOTAS_CREDITO.zip`. No se sube al
+repositorio (bot de un auditor, con rutas y datos reales — ítem 10 del mapa);
+aquí queda su rastro.
+
+---
+
 > **Cuenta corregida (28-09, a pregunta de Yesid).** Las corridas de la
 > 538275 están numeradas en esta bitácora desde la GL-4639. Contando por los
 > consecutivos, el lote se ha corrido **7 veces**: GL-4633 a GL-4653, tres por
