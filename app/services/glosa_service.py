@@ -669,12 +669,48 @@ _PAT_TAGS_PREFIJO = re.compile(r"(?im)^\s*tags?\.\s+")
 # así que el corte es por ahí y sólo si lo de arriba son renglones cortos: un
 # renglón largo es prosa, y prosa arriba significa que el argumento de verdad
 # empieza antes. En ese caso no se toca nada.
-_RE_ARRANQUE_DEL_ARGUMENTO = re.compile(r"(?m)^\s*(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\b")
+# Solo espacio horizontal al comienzo del renglón: con `\s*` la búsqueda
+# recorría los renglones vacíos una y otra vez (cuarta revisión del 29-09).
+_RE_ARRANQUE_DEL_ARGUMENTO = re.compile(r"(?m)^[ \t]*(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\b")
 _LARGO_DE_UN_CAMPO_SUELTO = 120
 
+# 29-09-2026 (GL-4679). Lo que es un campo de la ficha y no una frase del
+# escrito: el código del servicio, el número del contrato, la tarifa, la lista
+# de normas, la recomendación, una cifra sola. Con la etiqueta del argumento
+# presente, solo se corta si TODOS los renglones de arriba son de estos: un
+# «1. LA DESCRIPCIÓN QUIRÚRGICA DOCUMENTA DOS FIJACIONES» es prueba, y se queda
+# (cuarta revisión).
+_RE_ES_UN_CAMPO = re.compile(
+    r"\b(?:FMO|FMQ|AGMO)\d{3,6}\b|\bCUPS\b|\bCONTRATO\s+N"
+    r"|\b\d{2,4}-[A-Z]{3,}(?:/[A-Z]+)?-\d{4}\b|\bSOAT\b|\bUVB\b|\bSMLV\b|\bSMMLV\b"
+    r"|\bPLENO\b|\|\s*(?:LEY|RESOLUCI[ÓO]N|DECRETO|CIRCULAR)\b"
+    r"|^(?:DEFENDER|ACEPTAR)_[A-Z]+$|^\$\s*[\d.,]+$|^N/A$",
+    re.IGNORECASE,
+)
 
-def _quitar_los_campos_sueltos(texto: str) -> str:
-    """Corta la ficha de campos que quedó encima del argumento."""
+
+# Lo que dice una glosa que discute el precio. «VALOR OBJETADO» no cuenta: la
+# caja de conceptos lo escribe en todas.
+_RE_DISCUTE_EL_PRECIO = re.compile(
+    r"\bPRECIOS?\b|\bVALOR(?:ES)?\b(?!\s+OBJETADO)|\bTARIFA|\bSOBRE\s*-?\s*COSTO|\bCOSTOS?\b"
+    r"|\b(?:FACTURA|FRA)\s+DE\s+COMPRA|\bCOTIZACI|\bPORCIENTO\b|\bPOR\s+CIENTO\b|\d\s*%"
+    r"|\bLIQUIDA",
+    re.IGNORECASE,
+)
+
+
+def _discute_el_precio(texto_glosa: str) -> bool:
+    """¿La glosa discute el precio, el valor o sus soportes (factura de compra, lista)?"""
+    return bool(_RE_DISCUTE_EL_PRECIO.search(texto_glosa or ""))
+
+
+def _quitar_los_campos_sueltos(texto: str, solo_si_son_campos: bool = False) -> str:
+    """Corta la ficha de campos que quedó encima del argumento.
+
+    Con `solo_si_son_campos` (la IA sí puso la etiqueta del argumento) cada
+    renglón de arriba tiene que tener forma de campo de la ficha; si uno no la
+    tiene, no se toca nada.
+    """
     if not texto:
         return texto
     m = _RE_ARRANQUE_DEL_ARGUMENTO.search(texto)
@@ -687,10 +723,16 @@ def _quitar_los_campos_sueltos(texto: str) -> str:
         # Hay prosa antes del arranque: el argumento empieza más arriba y
         # cortar acá se llevaría parte de la defensa.
         return texto
+    if solo_si_son_campos and not all(_RE_ES_UN_CAMPO.search(ln) for ln in arriba):
+        return texto
     logger.warning(
         f"[CAMPOS-SUELTOS] {len(arriba)} renglón(es) de la ficha técnica retirados "
-        "de la argumentación: la IA no cerró la etiqueta y el respaldo tomó la "
-        "respuesta entera."
+        "de la argumentación"
+        + (
+            ": la IA los escribió dentro de la etiqueta del argumento."
+            if solo_si_son_campos
+            else ": la IA no cerró la etiqueta y el respaldo tomó la respuesta entera."
+        )
     )
     return texto[m.start() :].strip()
 
@@ -3647,6 +3689,13 @@ _MARCAS_DE_BLOQUEO = (
     (
         "NO HAY RESPUESTA INICIAL REGISTRADA",
         "Dice que mantiene una respuesta anterior que no aparece",
+    ),
+    # 29-09-2026 (GL-4675). El texto del 17-09 dice que lo facturado es
+    # «EXACTAMENTE» el precio del Anexo No. 9. Si lo objetado no cuadra con ese
+    # precio (más de una unidad, otro porcentaje), eso no está probado.
+    (
+        "CONFIRME ESTE DATO ANTES DE RADICAR",
+        "El escrito da por cierto un dato que el motor no pudo confirmar",
     ),
 )
 
@@ -7139,6 +7188,15 @@ _PEDAZOS_QUE_SI_SON_PALABRA = frozenset(
 _RE_FRASE_MUTILADA = re.compile(
     r"\.(?P<pedazo>[A-ZÁÉÍÓÚÑ]{1,3})(?=\s)[^.<>]{0,400}\.",
 )
+# 29-09-2026 (GL-4677) — la extensión de un archivo tampoco es el rabo de una
+# palabra. «EN EL DOCUMENTO HEV_900006037_HUS542954.PDF (PÁG. 2) DETALLA…»
+# salió «…HUS542954. 2) DETALLA…»: esta red tomó «.PDF (PÁG.» por una frase
+# mutilada y se la llevó. Con coma detrás («.PDF, PÁG. 1») no pasaba.
+# Sin «RAR»: es el final de DEMOSTRAR o REGISTRAR, y ahí sí puede haber un
+# rabo mutilado (revisión del 29-09).
+_EXTENSIONES_DE_ARCHIVO = frozenset(
+    "PDF XML TXT JPG PNG TIF GIF BMP DOC XLS CSV ZIP HTM MSG RTF".split()
+)
 
 
 def _quitar_frase_mutilada(texto: str) -> str:
@@ -7152,7 +7210,8 @@ def _quitar_frase_mutilada(texto: str) -> str:
         return texto
 
     def _sub(m: "re.Match[str]") -> str:
-        if m.group("pedazo").upper() in _PEDAZOS_QUE_SI_SON_PALABRA:
+        pedazo = m.group("pedazo").upper()
+        if pedazo in _PEDAZOS_QUE_SI_SON_PALABRA or pedazo in _EXTENSIONES_DE_ARCHIVO:
             return m.group(0)
         logger.warning(
             f"[FRASE-MUTILADA] se borró una oración que empezaba con el rabo de "
@@ -7292,6 +7351,14 @@ def _quitar_causal_propia_del_cuerpo(texto: str, codigo_glosa: str) -> str:
         limpio,
         flags=re.IGNORECASE,
     )
+    # 29-09-2026 (GL-4675) — SI NO SE BORRÓ NADA, EL ESCRITO SALE COMO ENTRÓ.
+    # Los barridos de abajo corrían siempre, y el de los espacios dobles
+    # encuentra la sangría del HTML del dictamen: el texto cambiaba aunque no
+    # hubiera ninguna causal, y el panel le decía al gestor «El escrito
+    # presentaba el código de la glosa como si fuera el del procedimiento. Lo
+    # retiré». Salió así en la GL-4675, que no traía la causal en el cuerpo.
+    if limpio == texto:
+        return texto
     # Barrer lo que quede: paréntesis vacíos y espacios dobles.
     limpio = re.sub(r"\(\s*\)", "", limpio)
     limpio = re.sub(r"\s+([,.;:])", r"\1", limpio)
@@ -10088,6 +10155,37 @@ def _fecha_del_servicio(data):
     return None, None
 
 
+def _fechas_del_anexo_sin_leer(fecha, rips):
+    """(fecha del servicio para el anexo de soportes, fecha límite), sin leer nada.
+
+    Para el texto del 17-09 de la factura de compra (`factura_de_compra`): qué
+    anexo de soportes rige lo decide la fecha del SERVICIO. Si salió del RIPS,
+    es esa. Si salió del formulario, es la radicación o la recepción: queda
+    solo como límite, y la del servicio hay que ir a buscarla al RIPS.
+    """
+    if rips is not None:
+        return fecha, None
+    return None, fecha
+
+
+def _hay_que_leer_el_rips_para_el_anexo(texto_base: str, del_anexo, limite) -> bool:
+    """¿Hace falta ir al RIPS? Solo si el texto es de los que toman ese texto."""
+    if del_anexo is not None or limite is None:
+        return False
+    try:
+        from app.services.factura_de_compra import le_toca
+
+        return le_toca(texto_base)
+    except Exception:  # noqa: BLE001 - sin el módulo no se lee nada de más
+        return False
+
+
+def _ingreso_del_rips(data):
+    """La fecha de ingreso que dice el RIPS del expediente, o None."""
+    rips = _fechas_del_rips(data)
+    return rips.fecha_ingreso.date() if rips and rips.fecha_ingreso else None
+
+
 def _fecha_del_formulario(data):
     """La fecha del servicio: la del formulario o, sin ella, la del RIPS.
 
@@ -10688,6 +10786,18 @@ class GlosaService:
             )
             _rips_servicio = None
         _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+        # 29-09-2026 — y la fecha del servicio para el anexo de soportes del
+        # texto de la factura de compra, también acá: antes de escribir en
+        # `self`. Una espera más abajo dejaba que otra glosa del lote le
+        # cambiara las objeciones a esta (revisión del 29-09).
+        _fecha_del_anexo, _fecha_limite = _fechas_del_anexo_sin_leer(
+            _fecha_servicio, _rips_servicio
+        )
+        if _hay_que_leer_el_rips_para_el_anexo(texto_base, _fecha_del_anexo, _fecha_limite):
+            try:
+                _fecha_del_anexo = await asyncio.to_thread(_ingreso_del_rips, data)
+            except Exception as _e_fa:  # noqa: BLE001 - sin RIPS la fecha no se sabe
+                logger.debug(f"[FACTURA-DE-COMPRA] RIPS no leído: {_e_fa}")
 
         # ── Ronda 19 (Bug BB, 30-jun-2026): resolver EPS efectiva ──
         # Si el dropdown de EPS contradice la EPS nombrada en el texto de la
@@ -10939,6 +11049,42 @@ class GlosaService:
                 )
             except Exception as _e_fz:
                 logger.debug(f"[FORZADO] no evaluado: {_e_fz}")
+        # 29-09-2026 (GL-4675) — LA FACTURA DE COMPRA DEL DISPENSARIO SE
+        # CONTESTA CON EL TEXTO DEL 17-09, Y LO ESCRIBE EL MOTOR.
+        # La microguía FMQ6276 de la HUS0000541440 («NO SE EVIDENCIA FRA DE
+        # COMPRA Y COTIZACION AVALADA POR SANIDAD MILITAR») la contestó la IA:
+        # dijo que los dos documentos «HAN SIDO ENTREGADOS EN LOS CATORCE
+        # SOPORTES LISTADOS» y salió con 81 % ENVIAR. El texto que gana esa
+        # glosa existía desde el 17-09 en el bot RESPONDER_OSTEOSINTESIS, y
+        # Yesid decidió el 28-09 que se contesta con él. Con una sola
+        # objeción, como el texto fijo de tarifas del Dispensario. Lo que el
+        # texto no puede probar solo (el acto de Costos de un FMQ, la cantidad)
+        # deja el dictamen NO LISTO, más abajo.
+        _fijo_compra = None
+        _correcciones_previas: list[str] = []
+        if (
+            _modo_pre == "defender"
+            and not es_ratificacion
+            and not es_extemporanea
+            and _es_dispensario_medico(eps_key)
+            and len(codigos_detectados) <= 1
+        ):
+            try:
+                from app.services.factura_de_compra import le_toca, respuesta_para_el_motor
+
+                if le_toca(texto_base):
+                    # Las fechas se leyeron al empezar, junto a `_fecha_del_servicio`
+                    # y antes de escribir en `self`: acá no hay `await`.
+                    _fijo_compra = respuesta_para_el_motor(
+                        texto_base,
+                        _fecha_del_anexo,
+                        getattr(data, "numero_factura", None),
+                        fecha_limite=_fecha_limite,
+                    )
+            except Exception as _e_fdc:
+                # Si esto falla, la glosa vuelve a la IA como antes del 29-09:
+                # que quede en el registro, no en silencio.
+                logger.warning(f"[FACTURA-DE-COMPRA] no evaluada, escribe la IA: {_e_fdc}")
         # 25-08-2026: con una ASEGURADORA, la ratificación va al motor para que
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
@@ -10958,6 +11104,18 @@ class GlosaService:
                 str(getattr(data, "fecha_recepcion", "") or ""),
             )
             tipo_glosa = "EXTEMPORANEA"
+        # Si hay camino forzado (casos F, I, L, M, O), gana él más abajo: acá no
+        # se entra, para no anotar en «Revisado» un texto que no va a salir.
+        elif _fijo_compra and _fijo_compra.get("argumento") and not _forzado:
+            argumento_fijo = _fijo_compra["argumento"]
+            tipo_glosa = "SO_FACTURA_DE_COMPRA"
+            _correcciones_previas.append(
+                "El escrito es el texto del 17-09 para la factura de compra: lo armé con "
+                "el código, el valor y la norma de este renglón, sin la IA."
+            )
+            logger.info(
+                f"[FACTURA-DE-COMPRA] {codigo_det}: texto del 17-09 ({_fijo_compra['tipo']})"
+            )
         elif (
             es_tarifa
             and _es_dispensario_medico(eps_key)
@@ -11267,6 +11425,8 @@ class GlosaService:
                 "ACEPTADA_SOAT_REMANENTE": "ACEPTAR_TOTAL",
                 "FA_SOPORTES_FORZADO": "DEFENDER_TOTAL",
                 "INFORMATIVA_CERO": "",
+                # 29-09-2026: el texto del 17-09 pide el levantamiento total.
+                "SO_FACTURA_DE_COMPRA": "DEFENDER_TOTAL",
             }
             accion_ia = _mapa_accion.get(tipo_glosa, "")
             try:
@@ -11297,6 +11457,9 @@ class GlosaService:
                 "ACEPTADA_SOAT_REMANENTE",
                 "FA_SOPORTES_FORZADO",
                 "INFORMATIVA_CERO",
+                # El texto del 17-09 (factura de compra) cita entre comillas el
+                # art. 21 del Decreto 4747: no se retoca ni una palabra.
+                "SO_FACTURA_DE_COMPRA",
             )
             arg_ia = argumento_fijo if _saltar_suavizar else _suavizar_tono(argumento_fijo)
             # Sanitizer: aplicar al camino de texto_fijo para garantizar que
@@ -11353,6 +11516,10 @@ class GlosaService:
             normas_clave = ""
         else:
             prefijo = tipo_glosa[:2].upper() if tipo_glosa else "FA"
+            # 29-09-2026 — si el texto del 17-09 no se pudo usar (servicio de
+            # antes de abril), se dice acá: solo cuando de verdad escribe la IA.
+            if _fijo_compra and _fijo_compra.get("nota"):
+                _correcciones_previas.append(_fijo_compra["nota"])
             # R59 P3: si el gestor pidió 'auditoria_previa', usamos el
             # prompt neutral que NO redacta dictamen sino diagnóstico.
             # No depende del prefijo — el flujo de auditoría es uniforme
@@ -12999,6 +13166,12 @@ class GlosaService:
                 # El respaldo se trae la respuesta entera, y con ella la ficha
                 # de campos que el modelo escribió sin etiqueta.
                 arg_ia = _quitar_los_campos_sueltos(arg_ia)
+            else:
+                # 29-09-2026 (GL-4679): también pasa CON la etiqueta —el modelo
+                # escribió el servicio, el contrato, la tarifa y las normas
+                # dentro de <argumento>, antes de «ESE HUS…»—. Ahí solo se corta
+                # lo que tiene forma de campo de la ficha.
+                arg_ia = _quitar_los_campos_sueltos(arg_ia, solo_si_son_campos=True)
 
             # Ronda 3 (16-jun-2026): sanitizador de chain-of-thought ANTES
             # de cualquier otro procesamiento. Razonadores como qwen3 (y
@@ -13449,7 +13622,14 @@ class GlosaService:
             # facturas 548808 y 555368: la nota estaba, el texto no.
             _parr_maos = ""
             try:
-                if arg_ia:
+                # 29-09-2026 (GL-4679) — solo cuando la entidad discute el precio.
+                # En el CL0601 del botón de suspensión objetaba la pertinencia (un
+                # dispositivo de más) y el motor le pegó este párrafo del precio
+                # con la nota «la entidad objeta el precio», que era falsa. Se
+                # mira lo que dice la glosa, no las dos letras del código: un
+                # IN0201 «diferencia en valor de insumos» sí discute el precio, y
+                # un SO4101 por la descripción quirúrgica no (cuarta revisión).
+                if arg_ia and _discute_el_precio(texto_base):
                     from app.services import maos as _maos
                     from app.utils.moneda import parse_valor_cop as _pvc_maos
 
@@ -14653,6 +14833,46 @@ class GlosaService:
             except Exception as _e_fs:
                 logger.debug(f"[FALTA-SOPORTE] aviso no aplicado: {_e_fs}")
 
+            # 29-09-2026 (GL-4675) — EL TEXTO DEL 17-09 SE RADICA COMPLETO O NO SE RADICA.
+            # Lo que el texto no puede probar solo, el gestor lo completa antes:
+            # en un FMQ, el acto de Costos que fija el precio (el corchete del
+            # escrito) y que el expediente tenga la descripción quirúrgica y la
+            # epicrisis que el escrito nombra; en un FMO, que lo objetado cuadre
+            # con el precio del anexo. Es lo mismo que el bot pone en «Verificar
+            # antes de radicar».
+            try:
+                if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra:
+                    _faltan_fc = list(_fijo_compra.get("faltan") or [])
+                    _confirmar_fc = list(_fijo_compra.get("confirmar") or [])
+                    _no_contesta_fc = list(_fijo_compra.get("no_contesta") or [])
+                    if _no_contesta_fc:
+                        # Es texto de la entidad: va escapado, como en el freno.
+                        from html import escape as _esc_html
+
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⛔ EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ: la entidad "
+                            "objeta además "
+                            + "; ".join(f"«{_esc_html(x)}»" for x in _no_contesta_fc)
+                            + ", y el texto del 17-09 no lo contesta. Contéstelo antes de "
+                            "radicar: en auditoría, callar sobre un concepto es aceptarlo."
+                        )
+                    if _faltan_fc:
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⛔ NO RADICAR TODAVÍA: " + " ".join(_faltan_fc)
+                        )
+                    if _confirmar_fc:
+                        dictamen = dictamen.rstrip() + (
+                            "\n\n⛔ CONFIRME ESTE DATO ANTES DE RADICAR: " + " ".join(_confirmar_fc)
+                        )
+                    if _faltan_fc or _confirmar_fc or _no_contesta_fc:
+                        _correcciones.append(
+                            "OJO: el texto del 17-09 necesita algo que el motor no tiene "
+                            "(lo dice el recuadro rojo). Complételo antes de radicar: el "
+                            "dictamen quedó marcado como NO listo."
+                        )
+            except Exception as _e_fc2:
+                logger.debug(f"[FACTURA-DE-COMPRA] aviso no aplicado: {_e_fc2}")
+
             # 09-09-2026 (caso 4) — NO SE MANTIENE UNA RESPUESTA QUE NO EXISTE.
             # El texto fijo de ratificación abre afirmando que «se mantiene la
             # respuesta dada en trámite de la glosa inicial». Cuando en el
@@ -15608,6 +15828,11 @@ class GlosaService:
             campos_estructurados=locals().get("_campos_finales"),
             bloqueado_para_radicar=bool(_motivos_bloqueo),
             motivos_bloqueo=(_motivos_bloqueo or None),
+            no_exigibles_contestados=(
+                list(_fijo_compra.get("no_exigibles") or []) or None
+                if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra
+                else None
+            ),
         )
         # Memoria (Render Free 512 MB): el análisis dejó en memoria PDFs
         # decodificados, prompts grandes, y caché de respuestas IA. Si no

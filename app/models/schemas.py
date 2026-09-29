@@ -243,6 +243,12 @@ class GlosaResult(BaseModel):
     # formulario o si no hubo. La constancia contractual del expediente usa
     # esta misma: no vuelve a leer el share ni puede salir con otra fecha.
     fecha_servicio_rips: Optional[date] = None
+    # 29-09-2026 (GL-4675) — Lo que la entidad pidió y el escrito contesta que
+    # NO es un soporte exigible (la factura de compra, la cotización), con las
+    # mismas palabras del panel de soportes. El panel deja de decir
+    # «búsquelos y anéxelos» de eso, que es lo contrario de lo que se radica.
+    # None cuando el escrito no lo contesta así.
+    no_exigibles_contestados: Optional[list[str]] = None
 
 
 class GlosaHistorialItem(BaseModel):

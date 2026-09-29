@@ -150,6 +150,413 @@ aquí queda su rastro.
 >   4. COOSALUD dentro del motor, con las mismas reglas del consolidador, para
 >      que todo se conteste en un solo sitio.
 
+### El CL0601 del botón de suspensión (GL-4679): la ficha encima del escrito y un párrafo de precio que no venía al caso (29-09)
+
+**Lo que llegó:** el pantallazo de la **GL-4679**, el otro concepto de la
+HUS0000542954:
+- causal CL0601, FMO01712 «BOTON PARA SISTEMAS DE SUSPENSION», $3.104.700;
+- lo que objeta la entidad: la descripción quirúrgica documenta **una sola**
+  fijación femoral con ENDOBUTTON, y la trazabilidad muestra un ENDOBUTTON CL
+  ULTRA. Dice que el botón es un dispositivo de más, así que es una glosa de
+  **pertinencia**, no de precio.
+
+**Lo que salió:**
+- **La argumentación arrancaba con la ficha de campos:** «BOTON PARA SISTEMAS
+  DE SUSPENSION - FMO01712 / CONTRATO NO. 440-DIGSA/DMBUG-2025 / SOAT/SMLV
+  -20 % / LEY 1751… | RESOLUCIÓN 1995… | DECRETO 1795…». La entidad los iba a
+  leer encima del escrito.
+- **El motor le pegó el párrafo del precio de la Resolución 100** («el valor
+  facturado sí se encuentra debidamente soportado»), con la nota en
+  «Revisado» de que «la entidad objeta el precio de un material de
+  osteosíntesis». Era falso. Y como ese párrafo cita el art. 87 del Decreto
+  2423, además disparó «el escrito contradice la tarifa pactada», y el
+  escrito quedó NO LISTO por eso.
+- **El escrito afirma** que la historia y la epicrisis describen «el sistema
+  de suspensión independiente requerido». Si había un segundo dispositivo o
+  no, lo dice la descripción quirúrgica: **lo decide Yesid mirándola.**
+
+**Lo que se arregló, con sus pruebas** (`tests/test_services/test_la_gl4679_boton.py`,
+dos de tres fallan con el código anterior):
+1. **La ficha encima del escrito.** La limpieza del 17-09 existía, pero solo
+   corría cuando la IA no ponía la etiqueta del argumento. Esta vez la IA sí
+   la puso y escribió la ficha **adentro**. Ahora la limpieza corre siempre,
+   con los mismos frenos: solo corta renglones cortos encima de «ESE HUS…».
+2. **El párrafo del precio solo va donde la entidad discute el precio o sus
+   soportes.** Al principio se decidía por la familia (SO y TA); la cuarta
+   revisión mostró que hay que mirar lo que dice la glosa. Un IN0201
+   «diferencia en valor» lo lleva, y un SO4101 por la descripción quirúrgica
+   no.
+
+**Queda para decidir (ver PENDIENTE):** en las glosas SO y TA de material del
+anexo que siguen escribiendo con la IA, el párrafo de la Resolución 100 cita
+el art. 87 del Decreto 2423, y el control del 08-09 lo toma como «norma de
+los servicios SIN tarifa asignada», o sea contra el contrato. Por eso esos
+escritos salen NO LISTO. Para el material de osteosíntesis el contrato 440
+remite a las resoluciones de la ESE, así que no parece contradicción. Pero
+eso es jurídico.
+
+### El CL0301 de la condroplastia (GL-4677): el escrito le dio la razón a la entidad (29-09)
+
+**Lo que llegó:** un pantallazo de la **HUS0000542954** (Dispensario, dos
+conceptos, $3.864.126), con el escrito de la **GL-4677**:
+- causal CL0301, CUPS 814725 «CONDROPLASTIA DE ABRASIÓN PARA ZONA PATELAR POR
+  ARTROSCOPIA», $759.426;
+- lo que objeta la entidad: según la descripción quirúrgica, la lesión y la
+  condroplastia fueron en el **cóndilo femoral medial, no en la zona
+  patelar**. El código no corresponde al sitio donde se operó.
+
+**El escrito no se radica así:**
+- **Le da la razón a la entidad y concluye lo contrario.** Dice que el
+  registro quirúrgico «detalla una lesión osteocondral en el cóndilo femoral
+  medial», que es lo mismo que dice la entidad, y remata «procedimiento que
+  corresponde al CUPS facturado». El código facturado dice «zona patelar». La
+  entidad ratifica con las palabras del propio escrito.
+- **El tercer argumento es el «vicio de ausencia de concepto técnico
+  especializado».** Lo pone el prompt del motor desde el 11-09 y sigue sin
+  decidirse (ver LO QUE SIGUE).
+- **Una cita partida:** «HEV_900006037_HUS542954. 2) DETALLA».
+- **El sello:** ✓ VALIDADO, 77 % ENVIAR, riesgo BAJO (23).
+- **En «Revisado»,** otra vez el aviso falso «El escrito presentaba el código
+  de la glosa… Lo retiré». Ya está arreglado en el cambio de la GL-4675, que
+  el PC todavía no tiene.
+
+**El dato para decidirlo**, comprobado en
+`app/data/cups_soat_homologacion.json.gz` (versión 2026-GOLD-STANDARD):
+- el 814725 («… para zona patelar por artroscopia») se homologa al SOAT
+  **18215** «CONDROPLASTIA DE HOMBRO O RODILLA», **11 UVB**;
+- el 814731 («condroplastia de rodilla por artroscopia») se homologa al
+  **mismo** SOAT 18215, con las mismas 11 UVB;
+- el contrato 440 paga SOAT −20 %. Si el código que corresponde es el de
+  rodilla, la tarifa es la misma: el sitio dentro de la rodilla no cambia el
+  valor.
+- **Lo decide Yesid:** defender con eso (no hay diferencia que descontar; a
+  lo sumo se corrige el código), o aceptar y reliquidar. Dónde se operó lo
+  dice la descripción quirúrgica (DQX_…542954), que hay que leer antes.
+
+**Lo que se arregló en el motor. Son tres fallas y salieron en esta pantalla:**
+1. **La observación no se reconocía.**
+   - El Dispensario la cierra con «VALOR OBJETADO 759426 PESOS», y el motor
+     tomaba eso por otro concepto pegado.
+   - Por eso la IA no recibió «lo que la entidad objeta» y el freno del 28-09
+     no la miró.
+   - Ahora lo que delata otro concepto es solo el formato de la pantalla
+     («Valor objetado: $»).
+   - Además la observación entra entera al prompt, hasta 600 letras. Con el
+     tope de 300 se cortaba justo antes de «CÓNDILO FEMORAL MEDIAL Y NO A LA
+     ZONA PATELAR».
+2. **Una limpieza del motor partía la cita del documento.**
+   - Tomaba el «.PDF (PÁG.» de «HEV_…542954.PDF (PÁG. 2)» por el rabo de una
+     palabra mutilada y se lo llevaba.
+   - Con coma detrás («.PDF, PÁG. 1») no pasaba.
+   - Ya no toca las extensiones de archivo.
+3. **El panel de soportes listaba cada archivo dos veces**, porque el índice
+   los devolvió repetidos. Ahora el mismo archivo sale una vez; dos archivos
+   distintos del mismo tipo siguen saliendo los dos.
+
+**Lo que no arregla, y hay que decirlo:** que la IA le dé la razón a la
+entidad en el hecho y concluya lo contrario. Ningún control lo ve: el freno
+del 28-09 cuenta si el escrito nombra lo que objetaron, no si lo rebate o lo
+concede. Eso le toca al «Revise» del semáforo (paso 2 del plan del 28-09). Un
+escrito de pertinencia sobre un hecho de la historia clínica no puede salir
+«ENVIAR» sin que alguien haya mirado el folio.
+
+**Pruebas:** 8 nuevas en `tests/test_services/test_la_gl4677_condroplastia.py`,
+con el texto de la pantalla (sin datos del paciente). 5 fallan con el código
+anterior. Una comprueba el dato de la homologación: si la tabla cambia,
+avisa.
+
+### La factura de compra del Dispensario: el motor ya escribe el texto del 17-09 (29-09)
+
+**Lo que llegó:** un pantallazo de Yesid de la **GL-4675** (HUS0000541440,
+SO4201, microguía FMQ6276, $6.390.700), analizada el 29-09 con Groq. La
+entidad escribió: «SE OBJETA MATERIAL DE PROCEDIMIENTO NO SE EVIDENCIA FRA DE
+COMPRA Y COTIZACION AVALADA POR SANIDAD MILITAR PARA SU RESPECTIVO COBRO». El
+mensaje de Yesid: *«salió la respuesta y no salió lo que ya le había pasado que
+el motor debía decir cuando era por soportes de osteosíntesis, con su
+resolución y todo»*.
+
+**Lo que salió, visto en la pantalla:**
+- el escrito lo redactó la IA;
+- decía que la factura de compra y la cotización «HAN SIDO ENTREGADOS EN LOS
+  CATORCE SOPORTES LISTADOS». El motor no tiene ninguna de las dos;
+- citaba entre comillas el art. 5 de la Res. 2284/2023, la Res. 1995/1999
+  (historia clínica) y el art. 22 del Decreto 4747;
+- traía una frase partida: «– HAN SIDO ENTREGADOS…; TERCERO,»;
+- sello: ✓ VALIDADO, 81 % ENVIAR, riesgo BAJO 0 de 100;
+- el panel de soportes decía «búsquelos y anéxelos… ningún argumento jurídico
+  los reemplaza», o sea lo contrario de lo decidido.
+
+**Por qué, comprobado en el código:**
+- El texto del 17-09 vivía solo en el bot `RESPONDER_OSTEOSINTESIS`, el de los
+  export del DGH.
+- El motor de la pantalla tenía únicamente el párrafo de la Resolución 100 de
+  2026, y solo para códigos FMO que están en el Anexo No. 9.
+- La microguía es FMQ y no está en ese anexo (1.175 códigos, todos FMO). El
+  motor no escribió nada propio y todo quedó en manos de la IA.
+- El 28-09 Yesid decidió que esta glosa se contesta con el argumento del
+  17-09. Quedó en PENDIENTE esperando la aprobación de un texto nuevo que
+  Claude redactó con las cláusulas del contrato. Yesid pidió el que ya había
+  pasado, así que ese borrador quedó sin usar.
+
+**Lo que se cambió:**
+1. **El texto del 17-09 pasó del bot al motor** (`app/services/factura_de_compra.py`).
+   - Ahora el bot y el motor escriben con el mismo texto.
+   - El bot contesta el lote del 17-09 igual que antes, al carácter.
+   - Solo cambió el «confirmá/pedile» por «confirme/pídale» en la columna
+     «Verificar antes de radicar».
+2. **El motor escribe ese texto, sin la IA**, en las glosas del Dispensario
+   que cumplen todo esto:
+   - la causal es SO y la observación pide la factura de compra;
+   - hay una sola objeción;
+   - es defensa, no ratificación ni extemporánea;
+   - el servicio es del 1-04-2026 en adelante.
+   El código, la descripción y el valor salen del renglón. Queda así:
+   - **FMO del Anexo No. 9** («con su resolución y todo»):
+     - el precio del anexo, la Resolución 100 de 2026 y el correo del
+       10-03-2026;
+     - el argumento de la factura de compra: numeral 2.8 del Anexo Técnico 1
+       de la Res. 1885/2024 y art. 21 del Decreto 4747/2007, textual;
+     - el sustento de la tarifa: Decreto 2423/1996 art. 87 y Decreto 887/2001
+       art. 1.
+   - **Lo demás (los FMQ):**
+     - solo lo que es cierto: la factura de compra no es exigible;
+     - el corchete «[ANEXAR EL ACTO ADMINISTRATIVO DEL ÁREA DE COSTOS…]», igual
+       que en el bot.
+   - **Si la entidad pide también la cotización**, el escrito la nombra junto
+     a la factura de compra: «…NI CON UNA COTIZACIÓN AVALADA» y «NI LA FACTURA
+     DE COMPRA DEL PROVEEDOR NI LA COTIZACIÓN FIGURAN ENTRE ELLOS».
+     - **Es lo único que se le agregó al texto del 17-09.** La cotización
+       tampoco está en ninguna lista del anexo cargado; lo comprueba una
+       prueba.
+   - **Si la observación dice además «sin contrato»**, va el párrafo de
+     Cartera del acuerdo de voluntades. Solo en los FMQ, como ya lo hacía la
+     IA.
+3. **Lo que el texto no puede probar solo deja el escrito NO LISTO**, con el
+   motivo en un recuadro rojo:
+   - **FMQ:**
+     - falta el acto de Costos que fija el precio. La causal es por la lista
+       de precios, y esa sí es exigible (el renglón 8 de la lista del anexo);
+     - el expediente debe tener la descripción quirúrgica y la epicrisis que
+       nombra el escrito;
+     - hay que confirmar que la descripción quirúrgica registra el
+       dispositivo.
+   - **FMO:** si lo objetado no cuadra con el precio del anexo (más de una
+     unidad, otro porcentaje), el escrito queda NO LISTO con «CONFIRME ESTE
+     DATO ANTES DE RADICAR». El escrito dice «EXACTAMENTE EL PRECIO», y eso
+     tiene que ser cierto.
+4. **El panel «Los soportes de esta glosa» dice lo mismo que el escrito.**
+   - Deja de pedir la factura de compra y la cotización.
+   - Dice que no son exigibles: «si los tiene, anéxelos; si no, el escrito ya
+     lo contesta».
+   - La lista de precios la sigue pidiendo.
+5. **Dos defectos del motor que salieron al probarlo:**
+   - **El revisor de citas no conocía el texto del anexo.**
+     - Marcaba como inventada la cita «SERVICIOS DE INTERNACIÓN O
+       PROCEDIMIENTOS QUIRÚRGICOS», que es el nombre de la lista.
+     - Otra red la reescribía como «EN LOS TÉRMINOS DE…».
+     - Ahora el anexo cargado es parte de lo que compara. Una cita inventada
+       a la misma resolución sigue cayendo.
+   - **Un aviso falso en «Revisado».** Decía «El escrito presentaba el código
+     de la glosa como si fuera el del procedimiento. Lo retiré» sin haber
+     quitado nada.
+     - La limpieza de espacios cambiaba la sangría del HTML.
+     - Salió en la GL-4675 y en cualquier escrito sin la causal en el cuerpo.
+     - Ya no.
+
+**Con el texto real de la GL-4675, pasado por el motor completo:**
+- no llama a la IA;
+- el escrito es el del 17-09, con la cotización;
+- el art. 21 va textual y la cita del nombre de la lista sale intacta;
+- sale NO LISTO por el acto de Costos, con el motivo a la vista.
+
+Con los renglones del lote del 17-09 pasados por la caja de conceptos:
+- **FMO01718 (25 %):** sale listo, con la Resolución 100;
+- **un tornillo con dos unidades:** «confirme este dato»;
+- **FMQ5120 («sin contrato»):** lleva además el párrafo de Cartera;
+- **el 814712** (el valor es el de las suturas meniscales del anexo):
+  «confirme este dato».
+
+**Lo que falta, y hay que decirlo:**
+- **«Numeral 2.8».**
+  - Cuadra con el orden del anexo cargado: la lista de internación y cirugía
+    es la octava después de la de pago prospectivo, y la lista de precios es
+    su renglón 8. Eso da el «2.8.8» que anotó el bot el 17-09.
+  - Pero el texto transcrito no trae los números.
+  - Falta confirmarlo en el PDF de la Res. 1885/2024 (Anexo Técnico 1,
+    págs. 10 a 12). Si no es 2.8, se cambia en un solo sitio.
+- **El acto de Costos con el precio de los FMQ no existe en el motor.**
+  - Mientras no llegue, las siete SO4201 de la 541440 quedan NO LISTO.
+  - Antes, tres de ellas salieron en verde con un argumento que no servía:
+    la GL-4668, la GL-4669 y la GL-4675.
+- **Si otra entidad pide la factura de compra, sigue escribiendo la IA.** La
+  decisión del 28-09 fue para el Dispensario. Extenderla es decisión de Yesid.
+- **El Excel radicable lleva los recuadros «⛔» como texto** cuando el escrito
+  está NO LISTO. Pasa con todos los recuadros, no solo con este, porque el
+  Excel no sabe del NO LISTO. Anotado en PENDIENTE.
+
+**Pruebas:**
+- 43 nuevas en el primer armado en
+  `tests/test_services/test_la_factura_de_compra_del_17_09.py`. Con los
+  arreglos de las dos revisiones son 91, más una de lotes en
+  `test_el_lote_no_cruza_las_glosas.py`. Usan los textos de la pantalla (sin
+  datos del paciente) y los 14 soportes del expediente de la 541440;
+- cubren el motor completo, el panel, el revisor de citas y el bot;
+- la comparación del bot viejo y el nuevo sobre el lote del 17-09: las once
+  respuestas son iguales.
+- Tres de ellas se agregaron después del primer armado:
+  - si hay un camino forzado, gana el forzado y «Revisado» no anota el texto
+    del 17-09;
+  - el texto solo sale si la entidad dice que **falta** la factura de compra.
+    «SE ANEXA FACTURA DE COMPRA PERO…» no lo dispara, porque el escrito
+    diría lo contrario de lo que ella escribió;
+  - la cotización se nombra solo si la entidad dice que falta.
+  Las tres fallan con el código de antes de esos ajustes.
+- Verificación local (`bash scripts/verificar.sh`) sobre el primer armado:
+  **VERDE**, 14.924 pruebas pasan y 36 se saltan.
+
+**La revisión independiente encontró siete fallas, y se arreglaron las siete**
+(commit ea126c8c). Cada una tiene su prueba, y 19 pruebas nuevas fallan con
+el código anterior:
+1. **La grave: el texto salía en verde con la factura de compra a la vista.**
+   - Con «SE GLOSA EL 25 PORCIENTO, NO SE EVIDENCIA AUTORIZACION, SE ADJUNTA
+     FACTURA DE COMPRA», un FMO salía con el texto fijo, sin bloqueo y con
+     ENVIAR.
+   - El escrito decía «por no encontrarlo soportado con la factura de
+     compra», que es lo contrario de lo que escribió la entidad.
+   - Ahora la negación tiene que caer **sobre** la factura de compra: solo
+     puede haber un artículo o «soporte de» en medio. Con la cotización,
+     igual.
+2. **Lo demás que objeta la entidad.** «…ADEMAS NO SE EVIDENCIA AUTORIZACION
+   DEL PROCEDIMIENTO NI ORDEN MEDICA» salía en verde, y el texto no contesta
+   eso.
+   - Ahora el escrito queda NO LISTO con «EL ESCRITO NO HABLA DE LO QUE LA
+     ENTIDAD PIDIÓ», y el recuadro nombra lo que falta.
+   - El «sin contrato» sí se da por contestado.
+   - **Ojo:** la observación de los FMQ del 17-09 dice además «SIN
+     AUTORIZACION PARA EL VALOR FACTURADO», y eso ahora también sale como no
+     contestado. Si el argumento del precio basta para contestarlo, lo decide
+     Yesid. Esos FMQ ya estaban NO LISTO por el acto de Costos.
+3. **La fecha.** Con fechas en el formulario, el motor tomaba la radicación
+   como si fuera la del servicio.
+   - Ahora manda la de ingreso del RIPS; la del formulario solo sirve para
+     descartar.
+   - Si no hay ninguna fecha, el texto sale con «CONFIRME ESTE DATO»: no se
+     sabe si regía el anexo de la 1885.
+4. **El revisor de citas.** Con el anexo pegado en un solo texto, pasaba por
+   literal una cita armada con dos renglones del anexo. Ahora va renglón por
+   renglón.
+5. **El porcentaje.** «EL 12,5 %» se leía como 5 %, y en «SE RECONOCE EL 75 %
+   Y SE GLOSA EL 25 %» se tomaba el 75. Ahora no se escoge ninguno: el escrito
+   dice «UNA PARTE DEL VALOR» y pide confirmar.
+6. **La nota de un servicio anterior a abril** decía «lo redactó la IA» aunque
+   hubiera ganado un texto fijo. Ahora sale solo cuando de verdad escribe la
+   IA.
+7. **Si el módulo falla**, la glosa vuelve a la IA: ahora queda un aviso en el
+   registro del motor. Antes no se veía en el registro normal.
+
+Lo que la revisión confirmó sano:
+- el bot sale igual, al carácter;
+- no toman el texto las otras entidades, ni los textos pegados a mano, ni
+  las TA, las ratificaciones, las aceptaciones, las auditorías previas o los
+  caminos forzados;
+- el renglón de la caja se lee bien con el espacio duro, «1.234,50» y
+  «224249-2»;
+- la marca nueva solo la escribe el motor.
+
+**La segunda revisión** (de los arreglos de la primera y de lo de la GL-4677)
+encontró más, y se arregló todo en el commit 2fc31d73. Cada punto tiene su
+prueba:
+1. **Una carrera en los lotes.**
+   - La fecha del RIPS para el anexo se leía con una espera a mitad del
+     análisis. En `generar-lote` varias glosas comparten el mismo servicio, y
+     otra glosa le cambiaba a esta sus objeciones: el escrito del Dispensario
+     salía con «Conceptos SIN responder» de la otra glosa.
+   - Es la misma trampa que se arregló el 25-09. Ahora la fecha se lee al
+     empezar, en el mismo paso donde ya se leía el RIPS.
+   - La prueba falla con el código de antes.
+2. **La cotización se callaba.** Con «Y/O COTIZACION», «NI COTIZACION» o «ASI
+   COMO COTIZACION» el escrito no la nombraba, y el recuadro la daba por
+   contestada. Ahora se nombra, y solo cuenta como contestada si el escrito
+   la nombra.
+3. **Formas reales que ya no disparaban el texto:**
+   - «NO HAY FACTURA DE COMPRA»: es real, del Dispensario (FMQ2123);
+   - «POR FALTA DE…», «NO SE ANEXA LA RESPECTIVA…», «NO SE EVIDENCIA EN LOS
+     SOPORTES…»;
+   - «COTIZACION AVALADA NI FRA DE COMPRA»;
+   - «FACTURA DE COMPRA NO APORTADA».
+   Ya disparan. Además, la búsqueda ya no se atasca con un texto armado a
+   propósito.
+4. **Lo que el texto no contesta:**
+   - ahora ve lo que va pegado a la factura («…NI AUTORIZACION», «,
+     AUTORIZACION NI ORDEN MEDICA»);
+   - ve también las objeciones de otra familia que no empiezan con una
+     negación: cantidad, pertinencia, reúso;
+   - ya no cuenta «SIN EMBARGO», «SIN IVA» ni lo que la entidad dice que sí
+     está;
+   - el «sin contrato» solo cuenta como contestado si el escrito lleva su
+     respuesta.
+5. **Menores:**
+   - «RAR» salió de la lista de extensiones, porque es el final de DEMOSTRAR;
+   - otro concepto pegado con «VALOR OBJETADO $», aunque no lleve los dos
+     puntos, tampoco se toma por observación;
+   - el texto de la entidad va escapado en el recuadro.
+
+**La tercera revisión** (de los arreglos de la segunda) encontró el caso que
+más importa: frases donde la entidad **sí tiene** la factura y el texto salía
+en verde diciendo que no. Ejemplos: «FALTA FIRMA DE LA FACTURA DE COMPRA»,
+«NO SE EVIDENCIA EL LOTE EN LA FACTURA DE COMPRA». Se arregló en el commit
+1525e5a0:
+- «EN LA FACTURA» ya no cuenta como palabra de paso, y el conector tiene que
+  ir aparte (la «E» de «DE» se leía como «E» de conector);
+- detrás de la factura, el verbo necesita «SE» («NO PRESENTA REGISTRO
+  SANITARIO» habla de lo que dice la factura);
+- **el seguro de fondo:** el texto solo puede salir LISTO si la entidad pide
+  la factura con una de las formas vistas en lotes reales del Dispensario:
+  - «NO SOPORTADO CON FACTURA DE COMPRA»;
+  - «SIN SOPORTE DE FACTURA DE COMPRA»;
+  - «NO SE EVIDENCIA FRA/FACTURA DE COMPRA»;
+  - «NO HAY FACTURA DE COMPRA».
+  Con cualquier otra forma sale igual, pero con «CONFIRME ESTE DATO»: un
+  error de lectura nunca sale en verde.
+- vuelven a pedirse los dos puntos para tomar «Valor objetado: $» como otro
+  concepto: sin ellos es la entidad escribiendo su propio valor.
+
+15 pruebas nuevas, que fallan con el código anterior.
+
+**La cuarta revisión** (de lo anterior y de lo de la GL-4679) encontró dos
+cosas más, y se arreglaron en el commit cec7b5d3:
+- **El seguro no alcanzaba.** Pedía que la frase conocida apareciera en la
+  observación, no que fuera toda la observación. Salían listas, por ejemplo:
+  - «AUTORIZACION VENCIDA, NO HAY FACTURA DE COMPRA»;
+  - «… ADEMAS EL MATERIAL ESTA INCLUIDO EN LOS DERECHOS DE SALA».
+  **Ahora se le quita a la observación todo lo que el texto contesta** (la
+  frase de la factura, la cotización, el porcentaje, el nombre del servicio,
+  las fórmulas de siempre del Dispensario). Si sobra una sola palabra con
+  contenido, sale «CONFIRME ESTE DATO» con lo que sobró a la vista. En las
+  observaciones reales no sobra nada.
+- **El bot** también avisa en su columna si la observación no dice que falte
+  la factura de compra.
+- **Dos reglas de la GL-4679, mejor planteadas:**
+  - la ficha dentro de la etiqueta solo se corta si cada renglón tiene forma
+    de campo (código, contrato, tarifa, normas, cifra). Una prueba numerada
+    («1. LA DESCRIPCIÓN QUIRÚRGICA DOCUMENTA DOS FIJACIONES») se queda;
+  - el párrafo del precio va cuando la glosa **discute el precio**, no por las
+    dos letras del código. Un IN0201 «diferencia en valor de insumos» lo
+    lleva; un SO4101 por la descripción quirúrgica, no.
+
+15 pruebas más, que fallan con el código anterior.
+
+**Verificación final** (`bash scripts/verificar.sh`, sobre el código de la
+cuarta revisión): **VERDE**. Pasan 15.016 pruebas, 36 se saltan, y el juego
+dorado pasa entero (297 papeles).
+
+**Un punto jurídico que la revisión levantó y no le toca a ella:** el texto
+le opone el Decreto 4747 y la Res. 1885 a un pagador que el motor rotula
+«RÉGIMEN ESPECIAL — DISPENSARIO MILITAR». El 28-09 se comprobó que la
+cláusula tercera del contrato 440, en su parágrafo 8, remite al Decreto 4747,
+a la Res. 3047 y a la Ley 1438 para las objeciones. Si Yesid quiere blindar el
+texto, se le agrega esa remisión. Es decisión suya.
+
 ### Dos lotes del Dispensario de la tarde: el motor dejaba en verde lo que no contestaba (28-09, tarde)
 
 **Lo que llegó:** dos pantallazos de Yesid, los dos del Dispensario y escritos
@@ -201,7 +608,7 @@ verificador acertó.
    en todo dictamen con contrato y expediente. La confianza «ENVIAR» y el
    auto-pilot se calculaban antes de saber del bloqueo.
 
-**Lo que se cambió (PR de esta tarde):**
+**Lo que se cambió (PR #832, fusionado a las 17:32):**
 - **La observación de la entidad es la pregunta.** Cuando el texto viene de
   la caja de conceptos, la frase del final («⚠» en la caja) se usa tal cual:
   - le llega a la IA como «LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO —
@@ -20785,9 +21192,15 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 
 ### El semáforo del escrito (28-09, tarde — ver «Dos lotes del Dispensario de la tarde» arriba)
 
-- **SO4201 del Dispensario («no se evidencia factura de compra y cotización
-  avalada por Sanidad Militar») — DECISIÓN DE YESID.** En la HUS0000541440 son
-  siete renglones y $55.882.100. Hoy el motor se contradice:
+- ~~**SO4201 del Dispensario («no se evidencia factura de compra y cotización
+  avalada por Sanidad Militar») — DECISIÓN DE YESID.**~~ **HECHO EL 29-09**:
+  el motor escribe el texto del 17-09 que Yesid ya había pasado (no el
+  borrador nuevo de abajo), sin la IA, y el panel dice lo mismo. Ver arriba
+  «La factura de compra del Dispensario: el motor ya escribe el texto del
+  17-09». Lo que queda de esto está en el bloque siguiente, «La factura de
+  compra (29-09)». Lo de abajo se deja como registro de lo que se comprobó el
+  28-09. En la HUS0000541440 son siete renglones y $55.882.100. El 28-09 el
+  motor se contradecía:
   - la decisión del área del 17-09 es que la factura de compra **no es
     soporte exigible**: no está en el numeral 2.8 del Anexo Técnico 1 de la
     Res. 1885/2024, y el art. 21 del Decreto 4747/2007 prohíbe pedir soportes
@@ -20825,9 +21238,9 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   - **«Numeral 2.8»:** así quedó anotado el 17-09, pero el texto cargado del
     anexo no trae la numeración. Se confirma con el PDF de la resolución antes
     de que el motor lo escriba.
-- **Hasta que eso se decida, dos SO4201 pueden salir en verde** con un
-  argumento que no sirve (GL-4668 y GL-4669). El freno nuevo no los toca
-  porque sí nombran lo que la entidad pidió.
+- ~~**Hasta que eso se decida, dos SO4201 pueden salir en verde**~~ con un
+  argumento que no sirve (GL-4668 y GL-4669; el 29-09 salió igual la
+  GL-4675). **Resuelto el 29-09:** ya no las escribe la IA.
 - **El sello tiene dos estados** («VALIDADO» o «NO LISTO»). Falta el del
   medio, «Revise»: lo que el motor no pudo comprobar, como un documento que
   no puede ver, no es «validado». Es el paso 2 del plan del 28-09.
@@ -20874,6 +21287,76 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
     controles. La IA no escribe HTML; no se ha visto.
   - Fuera del cambio: `excel_radicable.py` compara el puntaje contra 0,50 en
     una escala de 0 a 100, así que esa rama nunca aplica.
+
+### El escrito que le da la razón a la entidad (29-09 — ver «El CL0301 de la condroplastia» arriba)
+
+- **Ningún control ve que el escrito conceda el hecho.** En la GL-4677 dijo
+  lo mismo que la entidad (la lesión en el cóndilo femoral) y concluyó que eso
+  corresponde al código facturado (zona patelar). El freno cuenta palabras,
+  así que pasó. Va con el «Revise» del semáforo: en pertinencia sobre un hecho
+  de la historia clínica, el motor no puede decir «ENVIAR» sin el folio.
+- **Dato que el motor tiene y no usa:** la homologación CUPS→SOAT dice qué
+  códigos comparten tarifa. En una glosa por «el código no corresponde», eso
+  decide si hay plata en juego. Dárselo a la IA o escribirlo el motor (paso 4
+  del plan) es decisión de Yesid.
+- **El riesgo dice «Soportes PDF adjuntos (−12)»** con «Ningún PDF adjunto» en
+  el panel: cuenta los soportes que el motor leyó del servidor. El dato es
+  cierto; el rótulo confunde.
+
+### La factura de compra (29-09 — ver «La factura de compra del Dispensario» arriba)
+
+- **«Numeral 2.8» sin confirmar en el PDF.**
+  - El texto del 17-09 lo cita, y cuadra con el orden del anexo cargado: la
+    lista de internación y cirugía es la octava después de la de pago
+    prospectivo, y la lista de precios es su renglón 8. Eso da el «2.8.8» del
+    bot.
+  - Pero la transcripción (`data/anexos_soportes.json`) no trae números.
+  - Confirmarlo en el PDF de la Res. 1885/2024 (Anexo Técnico 1, págs. 10 a
+    12). Si no es 2.8, se cambia en un solo sitio
+    (`app/services/factura_de_compra.py`, `SOPORTES_QUIRURGICOS`).
+- **El acto de Costos con el precio de los FMQ.** Sin él, toda SO del
+  Dispensario sobre un FMQ sale NO LISTO. Es el mismo pendiente del 17-09.
+  - Cuando llegue, se carga como tarifario y el motor lo cita en vez del
+    corchete, igual que la Resolución 100 con los FMO.
+  - Sirve la tabla del acto (código, descripción, precio) o el PDF.
+- **Otras entidades que pidan la factura de compra siguen con la IA.** La
+  decisión del 28-09 fue para el Dispensario. El art. 21 y el anexo valen para
+  todas; extenderlo es decisión de Yesid.
+- **El Excel radicable lleva los recuadros «⛔» como texto** cuando el escrito
+  está NO LISTO: el de este cambio, el de «falta el soporte de la causal» y
+  los demás. El Excel no sabe del NO LISTO. Es pariente del punto de los
+  recuadros rojos del 28-09.
+- **El auditor forense arma el mapa de folios aunque el escrito sea texto
+  fijo.** La IA de la redacción no se llama, pero el mapa se arma antes, en
+  la pantalla. Queda en la caché 14 días por glosa.
+- **Hay un tercer texto sobre lo mismo, en el bot de julio del SIMED**
+  (`tools/glosas_dispensario/glosa_motor.py`, tipos `INSUMO_FACTURA` y
+  `TARIFA_DISPOSITIVO`). Para el material de osteosíntesis cita todavía la
+  **Resolución HUS 194 de 2025**, que la 100 de 2026 derogó en marzo
+  (renglón 405). Si ese bot se sigue usando para lotes nuevos, un servicio
+  posterior a marzo sale con el acto equivocado. No se tocó en este cambio.
+- **El NO LISTO no se guarda.** `bloqueado_para_radicar` se muestra en la
+  pantalla y no queda en la base. Un lote (`generar-lote`) toma el texto fijo
+  igual que la pantalla, pero después nada sabe que ese escrito estaba
+  bloqueado. Lo vio la revisión del 29-09.
+- **Régimen especial:** ver la nota jurídica de la entrada de arriba (el
+  parágrafo 8 de la cláusula tercera del contrato 440).
+- **El art. 87 del Decreto 2423 contra el control del contrato (GL-4679):** el
+  párrafo de la Resolución 100 lo cita como sustento de la tarifa
+  institucional, y el control del 08-09 lo marca como «norma de los servicios
+  SIN tarifa asignada». Por eso una glosa SO o TA de material del anexo que
+  escribe la IA sale NO LISTO. El texto fijo del 17-09 también lo cita, pero
+  a ese no lo alcanza el control. Decisión de Yesid: si para el material de
+  osteosíntesis (que el contrato 440 remite a las resoluciones de la ESE) el
+  control debe dejarlo pasar.
+- **Las formas vistas** (`_FORMAS_VISTAS` en `factura_de_compra.py`) son
+  cuatro. Cuando aparezca otra real, se agrega a la lista con su prueba, y
+  deja de pedir confirmación.
+- **Visto en la GL-4675, sin tocar:**
+  - en la relación de soportes, solo el renglón 11 lleva el paréntesis largo
+    de la derogatoria de la Res. 3047/2008; los renglones 12 y 13 no;
+  - la «Nota: Generado con asistencia de IA» sale también en un escrito de
+    texto fijo.
 
 ### La grabadora de glosas (28-09 — ver «Paso 1» arriba)
 
@@ -22804,11 +23287,14 @@ vez que se vuelvan a analizar. Falta:
      tiene que correr nada.
    - **Después:** la muestra de 30 glosas reales del Dispensario (decisión de
      Yesid del 28-09).
-8. **El semáforo, primer tramo (28-09, tarde):** el PR de esta tarde (la
+8. **El semáforo, primer tramo (28-09, tarde):** el **PR #832** (la
    observación de la entidad como la pregunta, los controles que leen solo
-   el argumento y los indicadores que no dicen «listo» con un bloqueo).
+   el argumento y los indicadores que no dicen «listo» con un bloqueo)
+   quedó fusionado a las 17:32, con los arreglos de la revisión
+   independiente. La verificación local dio VERDE (14.884 pruebas); en
+   GitHub los trabajos no corrieron por falta de minutos (se relanzaron una
+   vez y fallaron igual, sin máquina). El PC se actualiza solo en 5 minutos.
    Falta:
-   - **Que Yesid lo fusione.** El PC se actualiza solo en 5 minutos.
    - **Comprobarlo sin la IA:** doble clic en
      `tools\REPETIR_GLOSAS_GRABADAS.cmd` (sesión normal). Si el PC ya tenía
      la grabadora cuando se corrieron la 538275 y la 541440 de la tarde, el
@@ -22816,12 +23302,46 @@ vez que se vuelvan a analizar. Falta:
      quiere decir que el motor ahora los bloquea. Si dice «No hay glosas
      grabadas», no hay que volver a correr nada: las siguientes glosas reales
      quedan grabadas y sirven igual.
-   - **El texto de las SO4201:** Yesid ya decidió el argumento del 17-09; falta
-     que apruebe la redacción, y después el motor lo escribe tal cual (ver
-     PENDIENTE, «El semáforo del escrito»).
+   - ~~**El texto de las SO4201:**~~ **hecho el 29-09** con el texto del
+     17-09 que Yesid ya había pasado (ver el punto 9).
    - **La muestra de 30 glosas del Dispensario** dice si la IA contesta mejor
      con la observación en el prompt. No se vuelven a correr estos lotes para
      eso.
+9. **La factura de compra del Dispensario (29-09):** el motor escribe el
+   texto del 17-09, sin la IA, y el panel dice lo mismo. Ver la entrada de
+   arriba. Falta:
+   - **Fusionar el PR #834.** Lleva esto, la GL-4677 y la GL-4679. Quedó
+     abierto en borrador el 29-09, con la verificación local en VERDE
+     (15.016 pruebas). Cuando Yesid lo fusione, el PC se actualiza solo en 5
+     minutos.
+   - **Costos:** el acto administrativo que fija el precio de los FMQ
+     (microguía FMQ6276, catéter FMQ6456, coils FMQ6476…). Sin él, esas
+     glosas salen NO LISTO, con el corchete a la vista. Es lo único que les
+     falta para radicarse.
+   - **Confirmar el «numeral 2.8»** en el PDF de la Res. 1885/2024 (Anexo
+     Técnico 1, págs. 10 a 12). Ver PENDIENTE, «La factura de compra».
+   - **No hace falta volver a correr nada para comprobarlo.** El texto no
+     depende de la IA y ya se pasó por el motor completo con el texto real de
+     la GL-4675. Las siete SO4201 de la 541440 se vuelven a analizar cuando
+     llegue el acto de Costos, para radicarlas. Ese análisis no llama a la IA
+     para el escrito.
+10. **El CL0301 de la condroplastia (GL-4677, 29-09):** el escrito no se
+    radica así; ver la entrada de arriba. Falta:
+    - **Decisión de Yesid:** con el dato de la homologación (814725 y 814731
+      van al mismo SOAT 18215, 11 UVB), defender que el sitio dentro de la
+      rodilla no cambia el valor, o aceptar y reliquidar. Antes, leer en la
+      descripción quirúrgica dónde fue la condroplastia.
+    - **El «concepto técnico especializado»** volvió a salir como argumento.
+      Mientras no se decida, sigue saliendo en toda glosa CL o PE (ver
+      «Quedan para decidir» abajo).
+11. **El CL0601 del botón de suspensión (GL-4679, 29-09):** el motor ya no
+    pone la ficha encima del escrito ni el párrafo del precio. Ver la entrada
+    de arriba. Falta:
+    - **Leer la descripción quirúrgica** (DQX_…542954) y ver si registra un
+      segundo dispositivo. El escrito dice que la historia y la epicrisis
+      describen «el sistema de suspensión independiente». Si el folio no lo
+      muestra, esa frase no se sostiene. Defender o aceptar lo decide Yesid.
+    - **El art. 87 contra el control del contrato:** ver PENDIENTE.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de

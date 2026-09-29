@@ -1363,6 +1363,19 @@ def verificar_citas(
         # tan valido como una norma.
         corpus_clausulas = _corpus_clausulas_contrato(eps=eps)
         corpus_normalizado = corpus_normas + " " + corpus_clausulas
+        # 29-09-2026 (GL-4675) — y el Anexo Técnico 1 de la Resolución 1885 de
+        # 2024, transcrito del PDF oficial: su texto también es literal, y el
+        # texto del 17-09 cita entre comillas el nombre de una de sus listas.
+        # Cada renglón por separado, con un «|» en medio que ninguna cita
+        # normalizada puede traer: así no se arma una cita con dos pedazos.
+        try:
+            from app.services.anexos_soportes import textos_literales_del_anexo
+
+            corpus_normalizado += " | " + " | ".join(
+                _normalizar(x) for x in textos_literales_del_anexo()
+            )
+        except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
+            pass
         for cita in citas_literales:
             total_citas += 1
             cita_norm = _normalizar(cita)
