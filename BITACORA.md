@@ -23310,6 +23310,10 @@ vez que se vuelvan a analizar. Falta:
 9. **La factura de compra del Dispensario (29-09):** el motor escribe el
    texto del 17-09, sin la IA, y el panel dice lo mismo. Ver la entrada de
    arriba. Falta:
+   - **Fusionar el PR #834.** Lleva esto, la GL-4677 y la GL-4679. Quedó
+     abierto en borrador el 29-09, con la verificación local en VERDE
+     (15.016 pruebas). Cuando Yesid lo fusione, el PC se actualiza solo en 5
+     minutos.
    - **Costos:** el acto administrativo que fija el precio de los FMQ
      (microguía FMQ6276, catéter FMQ6456, coils FMQ6476…). Sin él, esas
      glosas salen NO LISTO, con el corchete a la vista. Es lo único que les
@@ -23330,6 +23334,14 @@ vez que se vuelvan a analizar. Falta:
     - **El «concepto técnico especializado»** volvió a salir como argumento.
       Mientras no se decida, sigue saliendo en toda glosa CL o PE (ver
       «Quedan para decidir» abajo).
+11. **El CL0601 del botón de suspensión (GL-4679, 29-09):** el motor ya no
+    pone la ficha encima del escrito ni el párrafo del precio. Ver la entrada
+    de arriba. Falta:
+    - **Leer la descripción quirúrgica** (DQX_…542954) y ver si registra un
+      segundo dispositivo. El escrito dice que la historia y la epicrisis
+      describen «el sistema de suspensión independiente». Si el folio no lo
+      muestra, esa frase no se sostiene. Defender o aceptar lo decide Yesid.
+    - **El art. 87 contra el control del contrato:** ver PENDIENTE.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
