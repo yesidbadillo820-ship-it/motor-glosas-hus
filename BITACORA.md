@@ -10,6 +10,134 @@
 
 ---
 
+### La estancia de la 548749 (GL-4680): dos encabezados, la tabla de soportes y un escrito que le da la razón a la entidad (29-09)
+
+**Lo que llegó:** el pantallazo de la **GL-4680**. Es la **HUS0000548749** del
+Dispensario, la que **vence el 02-10**: dos conceptos, $1.049.448. Se analizó
+el primero:
+- causal CL0801, 130A02H «INTERNACIÓN PEDIÁTRICA COMPLEJIDAD ALTA HABITACIÓN
+  MÚLTIPLE», $426.481;
+- lo que objeta la entidad: la menor ingresó por urgencias a esperar el
+  reporte de unos paraclínicos, y eso no ameritaba observación ni
+  hospitalización.
+
+El segundo concepto no salió en esa pantalla: CL0801, 21519H «LOCALIZACIÓN DE
+LESIÓN PALPABLE DE MAMA POR ESTEREOTAXIA», $622.967. La entidad dice que no se
+realizó, que no hay evidencia de la toma y que no se requería en una menor con
+dolor abdominal.
+
+**Lo que salió en la pantalla:**
+- **Dos encabezados.** El escrito arranca «ESE HUS NO ACEPTA LA GLOSA CL0801
+  POR CONCEPTO DE…» con la razón clínica, y enseguida vuelve a arrancar «ESE
+  HUS NO ACEPTA GLOSA POR CONCEPTO DE…» con la plantilla de pertinencia del
+  banco HUS. Se lee como dos escritos pegados.
+- **Le da la razón a la entidad.** Dice que la epicrisis «confirma estado vivo
+  y egreso el mismo día», que es justo lo que alega la entidad, y concluye que
+  la estancia era pertinente. Es el mismo caso de la GL-4677.
+- **La fila 10 de la tabla de soportes** salió con un paréntesis largo que no
+  tenían la 11 ni la 12. En «Revisado» decía «Le puse a una norma derogada su
+  fecha de derogatoria…», y el escrito no citaba ninguna norma derogada.
+- **La plantilla cita el art. 17 de la Ley 23 de 1981** como amparo de la
+  autonomía médica. El revisor de citas dijo que no la puede comprobar.
+- «Contrato: SIN CONTRATO PACTADO · Tarifa aplicada: SOAT PLENO».
+- Sello: ✓ VALIDADO, 77 % ENVIAR, riesgo BAJO (23).
+
+**Por qué, comprobado:**
+- **Los dos encabezados.** La plantilla de pertinencia le pide a la IA la
+  razón clínica en un párrafo que empiece «FRENTE A LA GLOSA…», justo antes
+  del cierre (la regla ④ del 28-09). La IA la puso arriba, con su propio
+  encabezado. El control de la regla ④ mira que la razón esté, no dónde, y
+  nada contaba los encabezados.
+- **La fila 10.** Son dos arreglos que chocan:
+  - el del 27-08 dejó en la tabla «Res. 3047/2008 Anexo 5 si el servicio es
+    anterior al 01-04-2026»;
+  - la red del 25-08 da la 3047 por explicada solo si el dictamen nombra a la
+    Res. 2335/2023, la que la derogó. La tabla no la nombraba, así que la red
+    le pegaba su aclaración a la primera fila que la citaba.
+  El revisor de citas usa la misma regla: por eso la aclaración no se podía
+  quitar sin más.
+- **El art. 17 de la Ley 23 de 1981**, comprobado en el texto oficial
+  (Régimen Legal de Bogotá): «La cronicidad o incurabilidad de la enfermedad
+  no constituye motivo para que el médico prive de asistencia a un paciente».
+  **No habla de autonomía.** La plantilla de pertinencia del banco HUS lo cita
+  como amparo de la autonomía médica, y esa plantilla sale en toda glosa CL.
+  El motor solo tiene cargado el art. 34 de esa ley; por eso el revisor no lo
+  pudo comprobar.
+- **El contrato.** En la tabla de contratos del motor, el 440-DIGSA/DMBUG-2025
+  va del 30-12-2025 al 30-07-2026, o hasta agotar el recurso. El servicio es
+  del 07-08-2026, así que para el motor no hay contrato. Si hubo prórroga u
+  otro contrato, no está cargado.
+
+**Lo que se arregló, con sus pruebas**
+(`tests/test_services/test_la_gl4680_estancia.py`, 28 pruebas):
+1. **Los dos encabezados se avisan.** Si el escrito sale con dos encabezados
+   de la casa, «Revise» dice: «OJO: el escrito tiene dos encabezados… deje
+   uno solo y pase el otro bloque a un párrafo del mismo escrito, sin borrar
+   lo que dice: ahí suele estar la razón clínica». El motor no reescribe ni
+   le pide a la IA que lo rehaga (ver la revisión, abajo). Cuenta cada código
+   por aparte: en un dictamen de dos códigos, cada sección trae su propio
+   encabezado, y está bien. En los 44 textos que hay a mano (los del juego
+   dorado, con sus 22 papeles reales, y escritos guardados de corridas
+   anteriores) ninguno tiene dos, así que el aviso no sale de más.
+2. **La tabla de soportes queda limpia y el escrito conserva su aclaración.**
+   - La red de la norma derogada ya no entra a la tabla, que es texto del
+     propio motor. Lo que la tabla diga tampoco cuenta como «ya está dicho»
+     para el escrito: a DGH se radica el escrito **sin** la tabla.
+   - La red ya no escribe **entre comillas**. En la 549506 (CO0701,
+     FAMISANAR) había metido su paréntesis dentro de una cláusula del
+     contrato citada textualmente, y el escrito le atribuía al contrato una
+     frase que no dice. Ahora aclara la primera cita que esté fuera de
+     comillas; si no hay ninguna, no escribe y el revisor de citas avisa.
+   - Las cuatro filas de la 3047 en la tabla terminan en «…anterior al
+     01-04-2026, cuando la derogó la Res. 2335/2023», para que el revisor de
+     citas no las marque. Las tres filas salen iguales y «Revisado» ya no
+     anuncia un arreglo que no hizo.
+   - **Cambia una cosa más:** un escrito que cite la Res. 2275/2023 sola, sin
+     la 948, ahora sí lleva su aclaración. Antes la callaba la 948 de las
+     filas del RIPS y la factura, que no llegan a DGH. El prompt le da a la IA
+     una fórmula con las dos normas, así que debería ser raro (no está
+     medido).
+
+**La revisión independiente** encontró tres fallas en el primer armado
+(commit 6887b62b), y se arreglaron las tres:
+- **El aviso salía en todo dictamen de dos o más códigos**, porque cada
+  sección trae su propio «ESE HUS NO ACEPTA…». Ahora se cuenta por sección.
+- **Pedir el reintento podía botar la razón clínica.** La cuenta del
+  reintento no vuelve a mirar la regla ④. Un segundo escrito con un solo
+  encabezado pero sin la razón clínica ganaba, y uno que traía la razón pero
+  con dos encabezados perdía. Por eso ahora es solo un aviso.
+- **Arreglarlo solo con el dato dejaba sin aclaración una 3047 citada sin
+  fecha en el escrito**, y lo que se radica en DGH va sin la tabla. Por eso
+  la red revisa el escrito, sin la tabla y sin entrar a las comillas.
+- También: la negrilla, los dos puntos de una enumeración y una sigla como
+  «E.P.S.» daban avisos falsos; dos papeles reales abren sin «POR CONCEPTO
+  DE» y no se contaban; y una cadena de «<» sin cerrar hacía lento el
+  conteo.
+
+**Las pruebas:** con el código de antes de la GL-4680 fallan 22 de las 28:
+10 por lo que hace el motor y 12 porque la función que cuenta los
+encabezados no existía. Las otras 6 cuidan que no vuelva lo que encontró la
+revisión: con el primer armado fallan. Verificación local (`bash
+scripts/verificar.sh`): **VERDE**, 15.044 pruebas pasan y 36 se saltan; el
+juego dorado pasa entero (297).
+
+**Lo que decide Yesid (ver PENDIENTE, «La GL-4680»):**
+- **El primer concepto.** El escrito concede el hecho: ingreso y egreso el
+  mismo día, esperando paraclínicos. Hay que leer la historia y la epicrisis
+  (HEV y EPI de la 548749) antes de defender. Un punto jurídico que el escrito
+  no usa: la entidad objetó una estancia con la CL0801, que es la causal de
+  **apoyo diagnóstico**. Si eso sirve de defensa lo decide él.
+- **El segundo concepto** (la localización de lesión de mama por estereotaxia
+  en una menor con dolor abdominal): el expediente trae un soporte de
+  procedimientos (OPF_…548749). Si ahí consta el procedimiento, se defiende
+  con ese folio; si no consta, no hay con qué.
+- **El art. 17 de la Ley 23 en la plantilla del banco HUS:** quitarlo,
+  cambiarlo o dejarlo. Es texto aprobado por el área; el motor no lo cambia
+  solo.
+- **El contrato del Dispensario después del 30-07-2026.**
+
+---
+
 ### Notas crédito del paquete 30121: un bot que las arma en la carpeta de cada factura nueva (29-09)
 
 **Lo que llegó:** Yesid pasó 38 facturas NUEVAS (HUS461861 … HUS468889) con
@@ -21302,6 +21430,35 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 - **El riesgo dice «Soportes PDF adjuntos (−12)»** con «Ningún PDF adjunto» en
   el panel: cuenta los soportes que el motor leyó del servidor. El dato es
   cierto; el rótulo confunde.
+- **Segundo caso, el mismo día: la GL-4680.** El escrito dice que la epicrisis
+  confirma «egreso el mismo día», que es lo que alega la entidad, y concluye
+  que la estancia era pertinente. Salió con 77 % ENVIAR.
+
+### La GL-4680 (29-09 — ver «La estancia de la 548749» arriba)
+
+- **La HUS0000548749 vence el 02-10.** Ninguno de los dos conceptos está listo
+  para radicar:
+  - el primero concede el hecho que objeta la entidad (ver arriba);
+  - el segundo no se ha analizado.
+- **Decisión de Yesid, el primer concepto:** defender o aceptar, leyendo la
+  historia y la epicrisis. Punto jurídico sin usar: la entidad objetó una
+  estancia con la CL0801, que es la causal de apoyo diagnóstico.
+- **Decisión de Yesid, el segundo concepto:** mirar el soporte de
+  procedimientos (OPF_…548749). Si la localización por estereotaxia consta, se
+  defiende con ese folio; si no, no hay con qué.
+- **El art. 17 de la Ley 23 de 1981 en la plantilla de pertinencia del banco
+  HUS** (`data/plantillas_hus_base.json`, la de «PRESUNTA NO PERTINENCIA
+  CLÍNICA»). El texto oficial habla de la enfermedad crónica o incurable, no
+  de la autonomía, y esa plantilla sale en toda glosa CL. Quitar la cita,
+  cambiarla por otra o dejarla es decisión de Yesid o del área jurídica. El
+  motor no cambia solo un texto aprobado.
+- **El contrato del Dispensario después del 30-07-2026.** Para el motor, el
+  440 terminó ese día, y un servicio de agosto sale «SIN CONTRATO PACTADO,
+  SOAT PLENO». Si hubo prórroga u otro contrato, hay que pasarlo para
+  cargarlo.
+- ~~**La red de la norma derogada se metía en una cita textual.**~~ **Hecho el
+  29-09:** ya no escribe entre comillas (el caso real de la 549506, dentro de
+  una cláusula del contrato de FAMISANAR, quedó como prueba).
 
 ### La factura de compra (29-09 — ver «La factura de compra del Dispensario» arriba)
 
@@ -23310,10 +23467,16 @@ vez que se vuelvan a analizar. Falta:
 9. **La factura de compra del Dispensario (29-09):** el motor escribe el
    texto del 17-09, sin la IA, y el panel dice lo mismo. Ver la entrada de
    arriba. Falta:
-   - **Fusionar el PR #834.** Lleva esto, la GL-4677 y la GL-4679. Quedó
-     abierto en borrador el 29-09, con la verificación local en VERDE
-     (15.016 pruebas). Cuando Yesid lo fusione, el PC se actualiza solo en 5
-     minutos.
+   - ~~**Fusionar el PR #834.**~~ **Hecho:** Yesid lo fusionó el 29-09 a las
+     15:34. Lleva esto, la GL-4677 y la GL-4679, y la verificación local dio
+     VERDE (15.016 pruebas). En GitHub los trabajos no corrieron: no hubo
+     máquina, igual que en los PR anteriores. Se relanzaron una vez y
+     fallaron igual.
+   - **Confirmar que el PC ya lo tiene.** Se actualiza solo cada 5 minutos,
+     con la sesión normal, o de una vez con
+     `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión
+     normal, nunca `git pull`). En `/sistema/version`,
+     `proceso_arrancado_en` debe ser posterior a las 15:34 del 29-09.
    - **Costos:** el acto administrativo que fija el precio de los FMQ
      (microguía FMQ6276, catéter FMQ6456, coils FMQ6476…). Sin él, esas
      glosas salen NO LISTO, con el corchete a la vista. Es lo único que les
@@ -23342,6 +23505,18 @@ vez que se vuelvan a analizar. Falta:
       describen «el sistema de suspensión independiente». Si el folio no lo
       muestra, esa frase no se sostiene. Defender o aceptar lo decide Yesid.
     - **El art. 87 contra el control del contrato:** ver PENDIENTE.
+12. **La HUS0000548749 (GL-4680, 29-09), la que vence el 02-10:** el motor ya
+    no deja dos encabezados sin avisar, y la tabla de soportes sale limpia. Ver
+    la entrada de arriba. Va en el **PR #835** (en borrador, verificación
+    local VERDE). Falta, **antes del 02-10**:
+    - **Fusionar el PR #835.** El PC se actualiza solo en 5 minutos, con la
+      sesión normal.
+    - **Decisión de Yesid, los dos conceptos:** el primero concede el hecho;
+      el segundo depende de si el soporte de procedimientos registra la
+      localización por estereotaxia. Ver PENDIENTE, «La GL-4680».
+    - **La cita del art. 17 de la Ley 23 de 1981** en la plantilla de
+      pertinencia: decisión de Yesid o del área jurídica.
+    - **El contrato del Dispensario después del 30-07-2026.**
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de

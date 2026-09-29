@@ -487,6 +487,53 @@ _CITAS_INCORRECTAS = [
 
 _EMAILS_CONTACTO = ("CARTERA@HUS.GOV.CO", "GLOSASYDEVOLUCIONES@HUS.GOV.CO")
 
+# 29-09-2026 (GL-4680, HUS0000548749) — el encabezado de la casa, dos veces.
+# En una CL con la plantilla del banco HUS, la IA puso la razón clínica
+# ARRIBA con su propio «ESE HUS NO ACEPTA LA GLOSA CL0801 POR CONCEPTO DE…» y
+# debajo copió la plantilla, que trae el suyo. Salió un escrito que se lee como
+# dos pegados, con ✓ VALIDADO: la regla ④ pide la razón clínica y la razón
+# estaba, así que nadie miró dónde.
+#
+# Cuenta como encabezado «ESE HUS NO ACEPTA [LA] GLOSA» al comienzo del texto,
+# de un párrafo o de una oración (después de un punto que no sea de una sigla
+# como «E.P.S.»). No cuenta el que va dentro de una oración —«POR LO ANTERIOR,
+# LA ESE HUS NO ACEPTA LA GLOSA…»— ni el de una enumeración —«PRIMERO: ESE HUS
+# NO ACEPTA…; SEGUNDO: …»—. Las etiquetas de formato (<b>, <span>) no parten
+# el texto; las de párrafo o renglón (<br>, <p>, <div>) sí.
+#
+# Es un AVISO, no un defecto que pida reintento: la cuenta del reintento no
+# vuelve a mirar la regla ④, y un reintento con un solo encabezado pero sin la
+# razón clínica ganaba (lo mostró la revisión del 29-09). Perder la razón es
+# peor que un encabezado de más, que el auditor arregla en un minuto.
+_RE_ENCABEZADO_DE_LA_CASA = re.compile(
+    r"(?:LA\s+)?(?:ESE|E\.\s?S\.\s?E\.?)\s+HUS\s+NO\s+ACEPTA\s+(?:LA\s+)?GLOSA\b",
+    re.IGNORECASE,
+)
+_RE_ETIQUETA_DE_BLOQUE = re.compile(
+    r"</?(?:br|p|div|li|tr|td|th|h[1-6]|ul|ol|table|blockquote)\b[^<>]{0,500}>", re.IGNORECASE
+)
+_RE_SIGLA_CON_PUNTOS = re.compile(r"(?:\b[A-ZÁÉÍÓÚÑ]\.){2,}$")
+
+
+def contar_encabezados_de_la_casa(argumento: str) -> int:
+    """Cuántas veces arranca el escrito con el encabezado «ESE HUS NO ACEPTA…».
+
+    Solo cuentan los que abren el texto, un párrafo o una oración.
+    """
+    texto = _RE_ETIQUETA_DE_BLOQUE.sub("\n", argumento or "")
+    texto = re.sub(r"<[^<>]{0,500}>", " ", texto)
+    n = 0
+    for m in _RE_ENCABEZADO_DE_LA_CASA.finditer(texto):
+        antes = texto[: m.start()]
+        pegado = antes.rstrip()
+        if (
+            not pegado
+            or "\n" in antes[len(pegado) :]
+            or (pegado.endswith(".") and not _RE_SIGLA_CON_PUNTOS.search(pegado))
+        ):
+            n += 1
+    return n
+
 
 def _extraer_argumento_xml(xml: str) -> Optional[str]:
     """Extrae el contenido de <argumento>...</argumento>."""
