@@ -1978,7 +1978,11 @@ _NOMBRE_DEL_SOPORTE = {
 
 
 def _evidencia_de_los_soportes(
-    servicio, numero_factura: Optional[str], codigo_glosa: str, contexto_pdf: Optional[str]
+    servicio,
+    numero_factura: Optional[str],
+    codigo_glosa: str,
+    contexto_pdf: Optional[str],
+    no_exigibles: Optional[list[str]] = None,
 ) -> Optional[dict]:
     """Qué soportes pide esta causal, cuáles hay y cuáles faltan.
 
@@ -2024,6 +2028,12 @@ def _evidencia_de_los_soportes(
         no_lo_veo = list(soporte_que_el_motor_no_ve(codigo_glosa) or ())
     except Exception as e:  # noqa: BLE001 — sin catálogo no se exige nada
         logger.debug(f"[EVIDENCIA-SOPORTES] catálogo no disponible: {e}")
+    # 29-09-2026 (GL-4675) — lo que el escrito contesta que NO es exigible (la
+    # factura de compra, la cotización) deja de pedirse aquí. El panel decía
+    # «búsquelos y anéxelos, ningún argumento jurídico los reemplaza» justo de
+    # lo que el texto del 17-09 contesta con el art. 21 del Decreto 4747.
+    no_exigibles = [x for x in (no_exigibles or []) if x]
+    no_lo_veo = [x for x in no_lo_veo if x not in no_exigibles]
 
     hay: list[dict] = []
     construyendo = False
@@ -2080,6 +2090,9 @@ def _evidencia_de_los_soportes(
         # Lo que la causal exige y el motor no sabe buscar. Va aparte de
         # `faltan` a propósito: «no lo puedo ver» no es «no está».
         "pide_y_no_lo_veo": no_lo_veo,
+        # Lo que la entidad pidió y el escrito contesta que no es exigible:
+        # si lo tiene, se anexa; si no, el escrito ya lo contesta.
+        "no_exigibles_contestados": no_exigibles,
         # El «no se sabe», dicho con todas las letras.
         "no_se_pudo_consultar": bool(construyendo),
     }
@@ -2497,7 +2510,11 @@ async def _analizar_impl(
             logger.debug(f"[{req_id}] evidencia de tarifa no armada: {_e_ev}")
         try:
             resultado.evidencia_soportes = _evidencia_de_los_soportes(
-                service, numero_factura, resultado.codigo_glosa or "", contexto_pdf
+                service,
+                numero_factura,
+                resultado.codigo_glosa or "",
+                contexto_pdf,
+                no_exigibles=resultado.no_exigibles_contestados,
             )
         except Exception as _e_es:
             logger.debug(f"[{req_id}] evidencia de soportes no armada: {_e_es}")

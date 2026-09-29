@@ -105,7 +105,7 @@ def test_el_renglon_con_el_cups_del_procedimiento_se_responde_pero_marcado():
     assert caso["facturado"] == 5_369_500
     assert caso["ficha"]["codigo"] == "FMO01684"
     assert "descripción quirúrgica" in str(caso["verificar"])
-    assert "CONFIRMÁ" in str(caso["verificar"])
+    assert "CONFIRME" in str(caso["verificar"])
     texto = bot.redactar(caso)
     assert "FMO01684 — SUTURAS MENISCALES" in texto
     assert "PESO POR PESO" in texto

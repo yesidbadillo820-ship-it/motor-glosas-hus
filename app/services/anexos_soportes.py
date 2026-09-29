@@ -274,6 +274,24 @@ def todos_los_soportes_del_anexo(clave: str = "1885-2024-A1") -> list[str]:
     return list(vistos)
 
 
+def texto_literal_del_anexo(clave: str = "1885-2024-A1") -> str:
+    """Los nombres de los servicios y de los soportes del anexo, tal como están.
+
+    29-09-2026 (GL-4675). Es texto transcrito del PDF oficial, y el revisor de
+    citas lo necesita en su corpus: el texto del 17-09 cita entre comillas el
+    nombre de la lista —«SERVICIOS DE INTERNACIÓN O PROCEDIMIENTOS
+    QUIRÚRGICOS»—, el revisor no la encontraba en ninguna norma, la marcaba
+    como cita inventada y otra red la reescribía «EN LOS TÉRMINOS DE…».
+    Cadena vacía si el anexo no está cargado.
+    """
+    servicios = ((_cargar().get("anexos") or {}).get(clave) or {}).get("servicios") or {}
+    partes: list[str] = []
+    for nombre, lista in servicios.items():
+        partes.append(str(nombre))
+        partes.extend(str(x) for x in (lista or []))
+    return " . ".join(partes)
+
+
 _REGLA_DEL_SOPORTE_ADICIONAL = (
     "1. Si el documento que la entidad echa de menos NO figura arriba, ESE es "
     "el argumento principal y va primero: es un SOPORTE ADICIONAL, no es "

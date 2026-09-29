@@ -52,7 +52,6 @@ from __future__ import annotations
 
 import csv
 import os
-import re
 import sys
 
 _RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -61,7 +60,18 @@ sys.path.insert(0, os.path.join(_RAIZ, "tools"))
 
 from _dinero import a_entero, a_texto  # noqa: E402
 
-from app.services import maos  # noqa: E402
+# El texto y la clasificación viven en el motor desde el 29-09-2026: la
+# pantalla contesta la misma glosa con el mismo texto que este bot, sin dos
+# copias que se puedan separar.
+from app.services.factura_de_compra import (  # noqa: E402,F401
+    OTRO_SOPORTE,
+    SOPORTES_QUIRURGICOS,
+    SUSTENTO_TARIFARIO,
+    clasificar_renglon,
+    es_de_este_lote,
+    porcentaje_objetado,
+    redactar,
+)
 
 # ─── Las columnas del export del DGH ──────────────────────────────────────
 # Se buscan por nombre porque el DGH cambia el orden entre exportaciones.
@@ -75,26 +85,6 @@ COLUMNAS = {
     "valor": "ListadoConceptos.ValorObjecion",
     "observacion": "ListadoConceptos.Observaciones",
 }
-
-# ─── El sustento que se cita, verificado contra la fuente ─────────────────
-# No se parafrasea: si el hospital lo pone entre comillas, la entidad lo
-# compara contra el original.
-SOPORTES_QUIRURGICOS = (
-    "EL NUMERAL 2.8 DEL LISTADO DE SOPORTES DE COBRO DEL ANEXO TÉCNICO No. 1 "
-    "DE LA RESOLUCIÓN 1885 DE 2024 —«SERVICIOS DE INTERNACIÓN O PROCEDIMIENTOS "
-    "QUIRÚRGICOS»— ENUMERA DE MANERA TAXATIVA LOS SOPORTES DE COBRO EXIGIBLES, "
-    "Y LA FACTURA DE COMPRA DEL PROVEEDOR NO FIGURA ENTRE ELLOS. EL ARTÍCULO 21 "
-    "DEL DECRETO 4747 DE 2007 DISPONE QUE «LA ENTIDAD RESPONSABLE DEL PAGO NO "
-    "PODRÁ EXIGIR SOPORTES ADICIONALES A LOS DEFINIDOS PARA EL EFECTO POR EL "
-    "MINISTERIO DE LA PROTECCIÓN SOCIAL»"
-)
-
-SUSTENTO_TARIFARIO = (
-    "LA TARIFA INSTITUCIONAL SE SUSTENTA EN EL ARTÍCULO 87 DEL DECRETO 2423 DE "
-    "1996, QUE FACULTA A LA INSTITUCIÓN PRESTADORA PARA FIJAR EL VALOR DE LO NO "
-    "PREVISTO EN EL MANUAL TARIFARIO, EN CONCORDANCIA CON EL ARTÍCULO 1 DEL "
-    "DECRETO 887 DE 2001"
-)
 
 # ─── Lectura del export ───────────────────────────────────────────────────
 
@@ -127,42 +117,6 @@ def leer_export(ruta: str) -> list[dict[str, str]]:
     return _filas_de_texto(ruta)
 
 
-# ─── Lo que pide la causal cuando no es de tarifa ─────────────────────────
-# Sólo las que están verificadas contra el Anexo Técnico No. 1 de la
-# Resolución 1885 de 2024. Las demás no llevan pista: el auditor la busca.
-OTRO_SOPORTE: dict[str, str] = {
-    "SO08": (
-        " Esta causal es de apoyo diagnóstico: el Anexo Técnico No. 1 exige que "
-        "tanto el RESULTADO como la INTERPRETACIÓN queden consignados en la "
-        "historia clínica (numeral 2.8.5 para internación y cirugía). Se contesta "
-        "anexando el informe del estudio y señalando la evolución donde se "
-        "interpretó. Si no existen, la glosa está bien puesta."
-    ),
-}
-
-
-# ─── Lo que dice la observación ───────────────────────────────────────────
-
-_RE_PCT = re.compile(r"\b(\d{1,3})\s*(?:%|PORCIENTO|POR\s*CIENTO)", re.I)
-_RE_COMPRA = re.compile(r"FACTURA\s+DE\s+COMPRA|FRA\s+DE\s+COMPRA", re.I)
-_RE_PRECIOS = re.compile(r"LISTA\s+DE\s+PRECIOS|SOBRECOSTO|PRECIO\s+EFECTIVO", re.I)
-
-
-def porcentaje_objetado(observacion: str) -> int | None:
-    """El porcentaje que la entidad dice estar objetando, si lo dice."""
-    m = _RE_PCT.search(observacion or "")
-    if not m:
-        return None
-    pct = int(m.group(1))
-    return pct if 1 <= pct <= 100 else None
-
-
-def es_de_este_lote(observacion: str) -> bool:
-    """¿La observación habla de factura de compra o de lista de precios?"""
-    t = observacion or ""
-    return bool(_RE_COMPRA.search(t) or _RE_PRECIOS.search(t))
-
-
 def _pesos(valor: float | int | None) -> str:
     """Se muestra con el único formateador del repo, no con uno propio."""
     return "" if valor is None else a_texto(valor)
@@ -183,169 +137,19 @@ def _numero(texto: object) -> int | None:
 
 def clasificar(fila: dict[str, str]) -> dict[str, object]:
     """Decide con qué se contesta este renglón, o si no se contesta acá."""
-    codigo = (fila.get(COLUMNAS["codigo"]) or "").strip()
-    descripcion = re.sub(r"\s+", " ", (fila.get(COLUMNAS["descripcion"]) or "")).strip()
-    observacion = re.sub(r"\s+", " ", (fila.get(COLUMNAS["observacion"]) or "")).strip()
-    causal = (fila.get(COLUMNAS["causal"]) or "").strip().upper()
-    fecha = (fila.get(COLUMNAS["fecha"]) or "").strip()
-    objetado = _numero(fila.get(COLUMNAS["valor"]))
-    pct = porcentaje_objetado(observacion)
-
-    base: dict[str, object] = {
+    caso = clasificar_renglon(
+        codigo=fila.get(COLUMNAS["codigo"]) or "",
+        descripcion=fila.get(COLUMNAS["descripcion"]) or "",
+        observacion=fila.get(COLUMNAS["observacion"]) or "",
+        causal=fila.get(COLUMNAS["causal"]) or "",
+        fecha=(fila.get(COLUMNAS["fecha"]) or "").strip(),
+        objetado=_numero(fila.get(COLUMNAS["valor"])),
+    )
+    return {
         "factura": (fila.get(COLUMNAS["factura"]) or "").strip(),
         "tercero": (fila.get(COLUMNAS["tercero"]) or "").strip(),
-        "fecha": fecha,
-        "causal": causal,
-        "codigo": codigo,
-        "descripcion": descripcion,
-        "observacion": observacion,
-        "valor_objetado": objetado,
-        "porcentaje": pct,
-        "facturado": None,
-        "ficha": None,
-        "verificar": "",
+        **caso,
     }
-
-    if not es_de_este_lote(observacion):
-        base["tipo"] = "OTRA CAUSAL"
-        base["verificar"] = (
-            "La observación no habla de factura de compra ni de lista de precios, "
-            "así que esta glosa NO se contesta con el tarifario institucional ni se "
-            "radica con la plantilla de este lote."
-            + OTRO_SOPORTE.get(causal[:4], OTRO_SOPORTE.get(causal[:2], ""))
-        )
-        return base
-
-    # 1) El código FMO, tal cual, en el anexo que regía ese día.
-    ficha = maos.buscar(codigo, fecha) if codigo.upper().startswith("FMO") else None
-    if ficha:
-        base["tipo"] = "TARIFA LISTADA"
-        base["ficha"] = ficha
-        base["facturado"] = ficha["precio"]
-        if pct and objetado and round(ficha["precio"] * pct / 100) != objetado:
-            base["verificar"] = (
-                f"El {pct} % de la tarifa del anexo ({_pesos(ficha['precio'])}) no da "
-                f"{_pesos(objetado)}. Puede ser más de una unidad: confirmá la cantidad "
-                "facturada antes de radicar."
-            )
-        if ficha.get("advertencia"):
-            base["verificar"] = (base["verificar"] + " " + str(ficha["advertencia"])).strip()
-        return base
-
-    # 2) El renglón vino con el CUPS del procedimiento: se busca por valor.
-    #
-    # Ojo con la aritmética: el 30 % de un valor entero tiene que dar un valor
-    # entero. Si no cuadra, el porcentaje que escribió la entidad no es el que
-    # aplicó, o la factura trae más de una unidad — y en ese caso NO se deduce
-    # el valor facturado, se avisa. Caso real: FMQ5118, $494.155 objetados
-    # bajo un texto que dice 30 %.
-    if pct and objetado and objetado * 100 % pct != 0:
-        base["verificar"] = (
-            f"La entidad escribió que objeta el {pct} %, pero {_pesos(objetado)} no es "
-            f"el {pct} % de ningún valor entero. Revisá en la factura el valor y la "
-            "cantidad de este renglón: el porcentaje que aplicaron no es el que dicen."
-        )
-    if pct and objetado and objetado * 100 % pct == 0:
-        facturado = objetado * 100 // pct
-        candidatos = maos.precio_por_valor(facturado, fecha)
-        if len(candidatos) == 1:
-            base["tipo"] = "TARIFA POR VALOR"
-            base["ficha"] = maos.buscar(candidatos[0]["codigo"], fecha)
-            base["facturado"] = facturado
-            base["verificar"] = (
-                f"El renglón llegó rotulado «{descripcion}» pero su valor es, una sola "
-                f"vez en todo el anexo, el de {candidatos[0]['codigo']} — "
-                f"{candidatos[0]['descripcion']}. CONFIRMÁ contra la descripción "
-                "quirúrgica si lo facturado fue el insumo antes de radicar."
-            )
-            return base
-        base["facturado"] = facturado
-        if len(candidatos) > 1:
-            base["verificar"] = (
-                f"{len(candidatos)} materiales del anexo valen {_pesos(facturado)}: "
-                "el motor no elige. Desempatá con la descripción quirúrgica."
-            )
-
-    # 3) No es osteosíntesis del anexo. Se responde sólo lo que es cierto.
-    base["tipo"] = "FUERA DEL ANEXO"
-    cuanto = (
-        f" Según el {pct} % objetado, el renglón se facturó en {_pesos(base['facturado'])}."
-        if base["facturado"]
-        else ""
-    )
-    base["verificar"] = (
-        str(base["verificar"])
-        + (" " if base["verificar"] else "")
-        + "No es material del Anexo 09 (la Resolución 100 cubre osteosíntesis). "
-        "El numeral 2.8.8 de la Resolución 1885 de 2024 SÍ hace exigible la lista "
-        "de precios: pedile a Costos el acto administrativo que fija el precio de "
-        "este insumo y anexalo. Sin él, la respuesta va incompleta." + cuanto
-    ).strip()
-    return base
-
-
-# ─── La redacción ─────────────────────────────────────────────────────────
-
-
-def _encabezado(caso: dict[str, object]) -> str:
-    pct = caso["porcentaje"]
-    cuanto = f"EL {pct} % DEL VALOR" if pct else "EL VALOR"
-    que = f"{caso['descripcion']} ({caso['codigo']})" if caso["codigo"] else caso["descripcion"]
-    return (
-        f"SE SOLICITA EL LEVANTAMIENTO TOTAL DE LA GLOSA. SU ENTIDAD OBJETA {cuanto} "
-        f"DE {que} POR NO ENCONTRARLO SOPORTADO CON LA FACTURA DE COMPRA DEL PROVEEDOR."
-    )
-
-
-def redactar(caso: dict[str, object]) -> str:
-    """El párrafo que se radica, según lo que de verdad se puede probar."""
-    tipo = caso["tipo"]
-    objetado = _pesos(caso["valor_objetado"]) if caso["valor_objetado"] else "EL VALOR RETENIDO"
-    cierre = f" SE SOLICITA LA CONCILIACIÓN Y EL PAGO DE {objetado} RETENIDOS."
-
-    if tipo == "OTRA CAUSAL":
-        return "SIN RESPUESTA AUTOMÁTICA — " + str(caso["verificar"])
-
-    if tipo in ("TARIFA LISTADA", "TARIFA POR VALOR"):
-        ficha = caso["ficha"]
-        res = ficha["resolucion"]
-        precio = _pesos(ficha["precio"])
-        origen = (
-            "ES EXACTAMENTE EL PRECIO DE VENTA UNITARIO QUE PARA ESE MISMO CÓDIGO FIJA"
-            if tipo == "TARIFA LISTADA"
-            else (
-                f"CORRESPONDE, PESO POR PESO, AL PRECIO DE VENTA UNITARIO DEL CÓDIGO "
-                f"INSTITUCIONAL {ficha['codigo']} — {ficha['descripcion']}, FIJADO EN"
-            )
-        )
-        return (
-            _encabezado(caso)
-            + f" EL VALOR FACTURADO, {precio}, {origen} EL ANEXO No. 9 DE LA "
-            + f"{maos.cita(res)} "
-            + f"(GRUPO {ficha['grupo'].upper()}), ACTO ADMINISTRATIVO EN FIRME EXPEDIDO "
-            + "POR LA GERENCIA DE LA E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER. "
-            + "NO SE TRATA DE UNA COTIZACIÓN UNILATERAL NI DE UN SOBRECOSTO: ES LA "
-            + "TARIFA INSTITUCIONAL, Y ESE ACTO CON SU ANEXO TARIFARIO LE FUE "
-            + "COMUNICADO A SU ENTIDAD POR CORREO ELECTRÓNICO EL "
-            + f"{maos.NOTIFICACION['fecha_texto'].upper()}, CON LO CUAL SE CUMPLIÓ EL "
-            + "PRINCIPIO DE PUBLICIDAD. EN CONSECUENCIA NO ES PROCEDENTE NI OBLIGATORIA "
-            + "LA EXIGENCIA DE FACTURAS DE COMPRA POR PACIENTE O POR EVENTO PARA EL "
-            + f"RECONOCIMIENTO DEL PAGO: {SOPORTES_QUIRURGICOS}. {SUSTENTO_TARIFARIO}."
-            + cierre
-        )
-
-    # FUERA DEL ANEXO: nada de Anexo 09. Sólo lo que se sostiene.
-    return (
-        _encabezado(caso)
-        + f" {SOPORTES_QUIRURGICOS}. EL DISPOSITIVO SE ENCUENTRA SOPORTADO EN LA "
-        + "DESCRIPCIÓN QUIRÚRGICA Y EN LA EPICRISIS APORTADAS CON LA FACTURA, QUE SON "
-        + "LOS SOPORTES QUE ACREDITAN SU EMPLEO EN EL PROCEDIMIENTO. EL PRECIO "
-        + "FACTURADO CORRESPONDE A LA TARIFA INSTITUCIONAL VIGENTE DE LA E.S.E. "
-        + "HOSPITAL UNIVERSITARIO DE SANTANDER, QUE SE APORTA CON ESTA RESPUESTA "
-        + "[ANEXAR EL ACTO ADMINISTRATIVO DEL ÁREA DE COSTOS QUE FIJA EL PRECIO DE "
-        + "ESTE INSUMO]."
-        + cierre
-    )
 
 
 # ─── Los entregables ──────────────────────────────────────────────────────

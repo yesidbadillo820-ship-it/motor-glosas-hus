@@ -18881,9 +18881,13 @@ function renderEvidenciaSoportes(ev){
   // 10-09-2026 — lo que la causal exige y el motor NO sabe buscar. Va aparte
   // de `faltan` a propósito: «no lo puedo ver» no es «no está».
   var noLoVeo = ev.pide_y_no_lo_veo || [];
+  // 29-09-2026 (GL-4675) — lo que la entidad pidió y el escrito contesta que
+  // NO es exigible (la factura de compra, la cotización). Ya no va en «exige»
+  // ni en «búsquelos»: eso era decir lo contrario de lo que se radica.
+  var noExig = ev.no_exigibles_contestados || [];
   // Sin nada que decir, no se estorba: una glosa de tarifas sin requisitos
   // de soporte y sin expediente indexado no necesita este recuadro.
-  if(!pide.length && !noLoVeo.length && !hay.length && !adj.length && !ev.no_se_pudo_consultar) return '';
+  if(!pide.length && !noLoVeo.length && !noExig.length && !hay.length && !adj.length && !ev.no_se_pudo_consultar) return '';
 
   var falta = faltan.length > 0;
   // Con documentos que el motor no puede verificar, el recuadro NO sale
@@ -18939,19 +18943,39 @@ function renderEvidenciaSoportes(ev){
       + 'documento para ratificar la glosa. Anéxelo antes de radicar.'
       + '</div>';
   } else if(noLoVeo.length){
+    var uno = noLoVeo.length === 1;
     remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#dbeafe;'
       + 'border:1px solid #3b82f6;font-size:.85rem;color:#1e3a8a">'
       + '<b>Esto el motor no lo puede revisar por usted:</b> '
       + escHtml(noLoVeo.join(' · ')) + '. '
-      + 'No son documentos clínicos, así que no están en el expediente que el motor indexa. '
-      + '<b>Búsquelos y anéxelos antes de radicar</b> — es literalmente lo que la entidad está pidiendo, '
-      + 'y ningún argumento jurídico los reemplaza.'
+      + (uno ? 'No es un documento clínico, así que no está en el expediente que el motor indexa. '
+             : 'No son documentos clínicos, así que no están en el expediente que el motor indexa. ')
+      + (uno ? '<b>Búsquelo y anéxelo antes de radicar</b>' : '<b>Búsquelos y anéxelos antes de radicar</b>')
+      + ' — es literalmente lo que la entidad está pidiendo, '
+      + (uno ? 'y ningún argumento jurídico lo reemplaza.' : 'y ningún argumento jurídico los reemplaza.')
       + '</div>';
   } else if(pide.length){
     remate = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#ecfdf5;'
       + 'border:1px solid #10b981;font-size:.85rem;color:#065f46">'
       + '<b>Está el soporte que la causal exige.</b> Nómbrelo en el escrito con su '
       + 'folio y su fecha: la entidad no discute lo que está señalado.'
+      + '</div>';
+  }
+
+  // Lo mismo que dice el escrito: el Anexo Técnico 1 no los trae y el art. 21
+  // del Decreto 4747 prohíbe pedirlos. Si el hospital los tiene, igual se
+  // anexan; si no, el argumento ya está en el escrito.
+  var noExigibles = '';
+  if(noExig.length){
+    noExigibles = '<div style="margin-top:.6rem;padding:.55rem .8rem;border-radius:8px;background:#fffbeb;'
+      + 'border:1px solid #f59e0b;font-size:.85rem;color:#78350f">'
+      + '<b>La entidad pide además ' + escHtml(noExig.join(' y ')) + '.</b> '
+      + (noExig.length === 1 ? 'No es un soporte exigible' : 'No son soportes exigibles')
+      + ': el Anexo Técnico 1 de la Resolución 1885 de 2024 no '
+      + (noExig.length === 1 ? 'lo incluye' : 'los incluye')
+      + ' y el artículo 21 del Decreto 4747 de 2007 prohíbe exigir soportes adicionales. '
+      + (noExig.length === 1 ? 'Si lo tiene, anéxelo; si no, el escrito ya lo contesta con ese argumento.'
+                             : 'Si los tiene, anéxelos; si no, el escrito ya lo contesta con ese argumento.')
       + '</div>';
   }
 
@@ -18967,6 +18991,7 @@ function renderEvidenciaSoportes(ev){
     + '</div></div>'
     + '<div style="display:flex;gap:.6rem;flex-wrap:wrap">' + columnas + '</div>'
     + remate
+    + noExigibles
     + '</div>'
   );
 }
