@@ -13121,9 +13121,12 @@ class GlosaService:
                     arg_ia = res_ia[start:end].strip() if end > start else res_ia
                 else:
                     arg_ia = res_ia
-                # El respaldo se trae la respuesta entera, y con ella la ficha
-                # de campos que el modelo escribió sin etiqueta.
-                arg_ia = _quitar_los_campos_sueltos(arg_ia)
+            # El respaldo se trae la respuesta entera, y con ella la ficha de
+            # campos que el modelo escribió sin etiqueta. 29-09-2026 (GL-4679):
+            # también pasa CON la etiqueta —el modelo escribió el servicio, el
+            # contrato, la tarifa y las normas dentro de <argumento>, antes de
+            # «ESE HUS…»—, y la entidad los iba a leer encima del escrito.
+            arg_ia = _quitar_los_campos_sueltos(arg_ia)
 
             # Ronda 3 (16-jun-2026): sanitizador de chain-of-thought ANTES
             # de cualquier otro procesamiento. Razonadores como qwen3 (y
@@ -13574,7 +13577,12 @@ class GlosaService:
             # facturas 548808 y 555368: la nota estaba, el texto no.
             _parr_maos = ""
             try:
-                if arg_ia:
+                # 29-09-2026 (GL-4679) — solo cuando la entidad discute el precio
+                # o sus soportes (familias SO y TA). En el CL0601 del botón de
+                # suspensión la entidad objetaba la pertinencia (un dispositivo
+                # de más) y el motor le pegó este párrafo del precio con la nota
+                # «la entidad objeta el precio», que era falsa.
+                if arg_ia and str(codigo_det or "")[:2].upper() in ("SO", "TA"):
                     from app.services import maos as _maos
                     from app.utils.moneda import parse_valor_cop as _pvc_maos
 
