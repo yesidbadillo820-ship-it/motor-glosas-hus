@@ -23507,7 +23507,10 @@ vez que se vuelvan a analizar. Falta:
     - **El art. 87 contra el control del contrato:** ver PENDIENTE.
 12. **La HUS0000548749 (GL-4680, 29-09), la que vence el 02-10:** el motor ya
     no deja dos encabezados sin avisar, y la tabla de soportes sale limpia. Ver
-    la entrada de arriba. Falta, **antes del 02-10**:
+    la entrada de arriba. Va en el **PR #835** (en borrador, verificación
+    local VERDE). Falta, **antes del 02-10**:
+    - **Fusionar el PR #835.** El PC se actualiza solo en 5 minutos, con la
+      sesión normal.
     - **Decisión de Yesid, los dos conceptos:** el primero concede el hecho;
       el segundo depende de si el soporte de procedimientos registra la
       localización por estereotaxia. Ver PENDIENTE, «La GL-4680».
