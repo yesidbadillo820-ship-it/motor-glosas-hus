@@ -110,6 +110,48 @@
 >   4. COOSALUD dentro del motor, con las mismas reglas del consolidador, para
 >      que todo se conteste en un solo sitio.
 
+### El CL0601 del botón de suspensión (GL-4679): la ficha encima del escrito y un párrafo de precio que no venía al caso (29-09)
+
+**Lo que llegó:** el pantallazo de la **GL-4679**, el otro concepto de la
+HUS0000542954:
+- causal CL0601, FMO01712 «BOTON PARA SISTEMAS DE SUSPENSION», $3.104.700;
+- lo que objeta la entidad: la descripción quirúrgica documenta **una sola**
+  fijación femoral con ENDOBUTTON, y la trazabilidad muestra un ENDOBUTTON CL
+  ULTRA. Dice que el botón es un dispositivo de más, así que es una glosa de
+  **pertinencia**, no de precio.
+
+**Lo que salió:**
+- **La argumentación arrancaba con la ficha de campos:** «BOTON PARA SISTEMAS
+  DE SUSPENSION - FMO01712 / CONTRATO NO. 440-DIGSA/DMBUG-2025 / SOAT/SMLV
+  -20 % / LEY 1751… | RESOLUCIÓN 1995… | DECRETO 1795…». La entidad los iba a
+  leer encima del escrito.
+- **El motor le pegó el párrafo del precio de la Resolución 100** («el valor
+  facturado sí se encuentra debidamente soportado»), con la nota en
+  «Revisado» de que «la entidad objeta el precio de un material de
+  osteosíntesis». Era falso. Y como ese párrafo cita el art. 87 del Decreto
+  2423, además disparó «el escrito contradice la tarifa pactada», y el
+  escrito quedó NO LISTO por eso.
+- **El escrito afirma** que la historia y la epicrisis describen «el sistema
+  de suspensión independiente requerido». Si había un segundo dispositivo o
+  no, lo dice la descripción quirúrgica: **lo decide Yesid mirándola.**
+
+**Lo que se arregló, con sus pruebas** (`tests/test_services/test_la_gl4679_boton.py`,
+dos de tres fallan con el código anterior):
+1. **La ficha encima del escrito.** La limpieza del 17-09 existía, pero solo
+   corría cuando la IA no ponía la etiqueta del argumento. Esta vez la IA sí
+   la puso y escribió la ficha **adentro**. Ahora la limpieza corre siempre,
+   con los mismos frenos: solo corta renglones cortos encima de «ESE HUS…».
+2. **El párrafo del precio solo va donde la entidad discute el precio o sus
+   soportes** (familias SO y TA). En una CL, una AU o una FA ya no.
+
+**Queda para decidir (ver PENDIENTE):** en las glosas SO y TA de material del
+anexo que siguen escribiendo con la IA, el párrafo de la Resolución 100 cita
+el art. 87 del Decreto 2423, y el control del 08-09 lo toma como «norma de
+los servicios SIN tarifa asignada», o sea contra el contrato. Por eso esos
+escritos salen NO LISTO. Para el material de osteosíntesis el contrato 440
+remite a las resoluciones de la ESE, así que no parece contradicción. Pero
+eso es jurídico.
+
 ### El CL0301 de la condroplastia (GL-4677): el escrito le dio la razón a la entidad (29-09)
 
 **Lo que llegó:** un pantallazo de la **HUS0000542954** (Dispensario, dos
@@ -415,6 +457,28 @@ prueba:
    - otro concepto pegado con «VALOR OBJETADO $», aunque no lleve los dos
      puntos, tampoco se toma por observación;
    - el texto de la entidad va escapado en el recuadro.
+
+**La tercera revisión** (de los arreglos de la segunda) encontró el caso que
+más importa: frases donde la entidad **sí tiene** la factura y el texto salía
+en verde diciendo que no. Ejemplos: «FALTA FIRMA DE LA FACTURA DE COMPRA»,
+«NO SE EVIDENCIA EL LOTE EN LA FACTURA DE COMPRA». Se arregló en el commit
+1525e5a0:
+- «EN LA FACTURA» ya no cuenta como palabra de paso, y el conector tiene que
+  ir aparte (la «E» de «DE» se leía como «E» de conector);
+- detrás de la factura, el verbo necesita «SE» («NO PRESENTA REGISTRO
+  SANITARIO» habla de lo que dice la factura);
+- **el seguro de fondo:** el texto solo puede salir LISTO si la entidad pide
+  la factura con una de las formas vistas en lotes reales del Dispensario:
+  - «NO SOPORTADO CON FACTURA DE COMPRA»;
+  - «SIN SOPORTE DE FACTURA DE COMPRA»;
+  - «NO SE EVIDENCIA FRA/FACTURA DE COMPRA»;
+  - «NO HAY FACTURA DE COMPRA».
+  Con cualquier otra forma sale igual, pero con «CONFIRME ESTE DATO»: un
+  error de lectura nunca sale en verde.
+- vuelven a pedirse los dos puntos para tomar «Valor objetado: $» como otro
+  concepto: sin ellos es la entidad escribiendo su propio valor.
+
+15 pruebas nuevas, que fallan con el código anterior.
 
 **Un punto jurídico que la revisión levantó y no le toca a ella:** el texto
 le opone el Decreto 4747 y la Res. 1885 a un pagador que el motor rotula
@@ -21207,6 +21271,17 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
   bloqueado. Lo vio la revisión del 29-09.
 - **Régimen especial:** ver la nota jurídica de la entrada de arriba (el
   parágrafo 8 de la cláusula tercera del contrato 440).
+- **El art. 87 del Decreto 2423 contra el control del contrato (GL-4679):** el
+  párrafo de la Resolución 100 lo cita como sustento de la tarifa
+  institucional, y el control del 08-09 lo marca como «norma de los servicios
+  SIN tarifa asignada». Por eso una glosa SO o TA de material del anexo que
+  escribe la IA sale NO LISTO. El texto fijo del 17-09 también lo cita, pero
+  a ese no lo alcanza el control. Decisión de Yesid: si para el material de
+  osteosíntesis (que el contrato 440 remite a las resoluciones de la ESE) el
+  control debe dejarlo pasar.
+- **Las formas vistas** (`_FORMAS_VISTAS` en `factura_de_compra.py`) son
+  cuatro. Cuando aparezca otra real, se agrega a la lista con su prueba, y
+  deja de pedir confirmación.
 - **Visto en la GL-4675, sin tocar:**
   - en la relación de soportes, solo el renglón 11 lleva el paréntesis largo
     de la derogatoria de la Res. 3047/2008; los renglones 12 y 13 no;
