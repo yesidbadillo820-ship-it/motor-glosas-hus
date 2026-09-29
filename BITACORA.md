@@ -80,6 +80,8 @@ revisor de citas, que no es la misma.
 
 **Pruebas:** 24. Con el código de antes fallan 15: 7 de la función nueva y 8
 del comportamiento. Con el primer armado fallan las 2 de la revisión.
+Verificación local (`bash scripts/verificar.sh`): **VERDE**, 15.068 pruebas
+pasan y 36 se saltan; el juego dorado pasa entero (297).
 
 **Ojo para el resto de esta factura:**
 - Tres renglones SO0601 (clavo de Schanz, interconector, barra de carbono)
