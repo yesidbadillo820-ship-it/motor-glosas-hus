@@ -91,8 +91,8 @@ class TestLaObservacionDelAdres:
         assert obs == UNA
         assert cabeza.startswith("CL0601 - Los cargos por dispositivos médicos")
 
-    def test_antes_no_se_reconocia_por_el_largo(self):
-        """El dato que la tumbaba: 1.715 letras contra un tope de 600."""
+    def test_el_dato_que_la_tumbaba(self):
+        """1.715 letras contra un tope de 600; una sola copia cabe."""
         from app.services.lo_que_pide_la_entidad import _TOPE_OBSERVACION
 
         assert len(" ".join([UNA] * 6)) > _TOPE_OBSERVACION >= len(UNA)
@@ -123,6 +123,37 @@ class TestUnMaterialNoTieneCups:
         texto = f"EL MATERIAL FACTURADO CON CUPS {codigo} FUE UTILIZADO EN LA CIRUGÍA."
         salida = _neutralizar_cups_sin_respaldo(texto, f"CUPS {codigo} - MATERIAL", "SO6101")
         assert f"CÓDIGO {codigo}" in salida
+        assert "REVISE EL CÓDIGO" not in salida
+
+    def test_otro_material_que_no_es_el_del_renglon_si_avisa(self):
+        """La revisión del 29-09: el material equivocado es justo lo que hay que ver."""
+        from app.services.glosa_service import _neutralizar_cups_sin_respaldo
+
+        evidencia = GLOSA + " FMQ0159 BOLSA RECOLECTORA DE ORINA ADULTO"
+        texto = ESCRITO.replace("CUPS FMQ0158", "CUPS FMQ0159")
+        salida = _neutralizar_cups_sin_respaldo(texto, evidencia, "CL0601")
+        assert "CÓDIGO FMQ0159" in salida
+        assert "REVISE EL CÓDIGO ANTES DE RADICAR: FMQ0159 es un código de material" in salida
+        assert "(FMQ0158)" in salida
+        assert "Busque el CUPS real" not in salida
+
+    def test_material_y_procedimiento_juntos(self):
+        from app.services.glosa_service import _neutralizar_cups_sin_respaldo
+
+        evidencia = GLOSA + " CUPS 380125 - PROCEDIMIENTO"
+        texto = ESCRITO.replace(", FUE INDICADO", ", COLOCADO EN EL CUPS 380125, FUE INDICADO")
+        salida = _neutralizar_cups_sin_respaldo(texto, evidencia, "CL0601")
+        assert "REVISE EL CÓDIGO ANTES DE RADICAR: 380125 " in salida
+        assert "FMQ0158" not in salida.split("REVISE EL CÓDIGO", 1)[1]
+
+    def test_una_protesis_tampoco_tiene_cups(self):
+        from app.services.glosa_service import _neutralizar_cups_sin_respaldo
+
+        texto = "SE FACTURÓ EL SOCKET, CUPS AGMO102T, CONFORME A LA ORDEN."
+        salida = _neutralizar_cups_sin_respaldo(
+            texto, "CUPS AGMO102T - SOCKET - Valor objetado: $ 1 - X", "CL0601"
+        )
+        assert "CÓDIGO AGMO102T" in salida
         assert "REVISE EL CÓDIGO" not in salida
 
     def test_un_codigo_de_procedimiento_que_no_esta_en_el_catalogo_sigue_avisando(self):

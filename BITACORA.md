@@ -60,13 +60,26 @@ analizó el primero:
    Con eso, la IA recibe la objeción del ADRES y el freno la mira. El escrito
    de la pantalla ahora sale bloqueado con «EL ESCRITO NO HABLA DE LO QUE LA
    ENTIDAD PIDIÓ… faltan MATERIAL, CANTIDAD, DIAS, RECAMBIO».
-2. **A un código de material (FMQ, FMO, QX) se le sigue quitando el rótulo de
-   CUPS, pero ya no se manda a buscar «el CUPS real».** Un código de
-   procedimiento que no esté en el catálogo sigue con el aviso, como el 380125
-   del GL-134.
+2. **A un código de material (FMQ, FMO, QX, y AGMO de las prótesis) se le
+   sigue quitando el rótulo de CUPS, pero ya no se manda a buscar «el CUPS
+   real».** Eso vale solo para el material del **propio renglón glosado**. Si
+   el escrito nombra **otro** material, el aviso dice que no es el del
+   renglón y pide confirmarlo. Un código de procedimiento que no esté en el
+   catálogo sigue con el aviso de siempre, como el 380125 del GL-134.
 
-Con el código de antes fallan 15 de las 21 pruebas: 7 de la función nueva y 8
-del comportamiento.
+**La revisión independiente** no encontró fallas graves. Encontró una media,
+y se arregló:
+- **El primer armado callaba el aviso para cualquier material**, también
+  cuando la IA nombra uno equivocado (el FMQ0159 en un escrito del FMQ0158).
+  Ese aviso era la única señal. Ahora se calla solo con el material del
+  renglón.
+
+Detalles menores que quedan anotados en PENDIENTE: copias casi iguales que
+no se juntan (siguen como antes, no peor) y la lista de formas de código del
+revisor de citas, que no es la misma.
+
+**Pruebas:** 24. Con el código de antes fallan 15: 7 de la función nueva y 8
+del comportamiento. Con el primer armado fallan las 2 de la revisión.
 
 **Ojo para el resto de esta factura:**
 - Tres renglones SO0601 (clavo de Schanz, interconector, barra de carbono)
@@ -21521,6 +21534,19 @@ importar qué tan chico sea el arreglo de la próxima vuelta.
 - **La factura de compra del ADRES (SO0601, causal 4405):** el texto del
   17-09 no aplica; la práctica del módulo ADRES es anexarla. Decisión de
   Yesid si se quiere otra cosa.
+- **La observación copiada sigue copiada en otros sitios:** el Excel
+  radicable, el PDF del dictamen y el listado de glosas leen el campo tal
+  como lo guardó el importador. Juntarla al importar lo arreglaría en todos,
+  pero cambia el dato guardado de la entidad. Queda para decidir con un
+  export real a la vista.
+- **Copias casi iguales no se juntan:** si la última copia pierde el punto
+  final, si van separadas por « - » o si son más de 60. Siguen como antes (la
+  observación no se reconoce); si aparece un caso real, se amplía con su
+  prueba.
+- **Las formas de código de hospital no son una sola lista:** el revisor de
+  citas usa FMQ, FMO, AGMO, S y M, y el aviso de materiales usa FMQ, FMO, QX y
+  AGMO. No es lo mismo (S y M no son materiales), pero conviene revisarlo
+  junto.
 
 ### La GL-4680 (29-09 — ver «La estancia de la 548749» arriba)
 
@@ -23619,6 +23645,10 @@ vez que se vuelvan a analizar. Falta:
       Sin la historia clínica en el expediente, el escrito sigue bloqueado.
     - **Cómo contestar los 259 conceptos:** la mayoría repite la misma causa
       del formulario de reclamación. Decisión de Yesid.
+    - **Grabar los papeles reales de la GL-4680 y la GL-4681** en el juego
+      dorado, como pide CLAUDE.md. En el PC, con la sesión normal:
+      `python tools\grabar_caso_real.py "ruta\del\papel.pdf"`, uno por cada
+      PDF radicable. Desde aquí no se puede: el papel está en el PC.
 
 Quedan para decidir, del auditor:
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
