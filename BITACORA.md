@@ -117,7 +117,9 @@ dolor abdominal.
 **Las pruebas:** con el código de antes de la GL-4680 fallan 22 de las 28:
 10 por lo que hace el motor y 12 porque la función que cuenta los
 encabezados no existía. Las otras 6 cuidan que no vuelva lo que encontró la
-revisión: con el primer armado fallan.
+revisión: con el primer armado fallan. Verificación local (`bash
+scripts/verificar.sh`): **VERDE**, 15.044 pruebas pasan y 36 se saltan; el
+juego dorado pasa entero (297).
 
 **Lo que decide Yesid (ver PENDIENTE, «La GL-4680»):**
 - **El primer concepto.** El escrito concede el hecho: ingreso y egreso el
