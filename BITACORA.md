@@ -23509,8 +23509,14 @@ vez que se vuelvan a analizar. Falta:
     no deja dos encabezados sin avisar, y la tabla de soportes sale limpia. Ver
     la entrada de arriba. Va en el **PR #835** (en borrador, verificación
     local VERDE). Falta, **antes del 02-10**:
-    - **Fusionar el PR #835.** El PC se actualiza solo en 5 minutos, con la
-      sesión normal.
+    - ~~**Fusionar el PR #835.**~~ **Hecho:** Yesid lo fusionó el 29-09 a las
+      16:52. En GitHub los trabajos no corrieron (sin máquina, como en los
+      PR anteriores; se relanzaron una vez y fallaron igual).
+    - **Confirmar que el PC ya lo tiene.** Se actualiza solo cada 5 minutos,
+      con la sesión normal, o de una vez con
+      `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión
+      normal, nunca `git pull`). En `/sistema/version`,
+      `proceso_arrancado_en` debe ser posterior a las 16:52 del 29-09.
     - **Decisión de Yesid, los dos conceptos:** el primero concede el hecho;
       el segundo depende de si el soporte de procedimientos registra la
       localización por estereotaxia. Ver PENDIENTE, «La GL-4680».
