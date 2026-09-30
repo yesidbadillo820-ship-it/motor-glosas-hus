@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
-"""buscar_gi_facturas.py - En que paquete GI quedo la respuesta de una factura.
+"""buscar_gi_facturas.py - Si la respuesta de una factura se subio completa, y en que GI.
 
-Para las filas del consolidado que tienen el GI en #N/D (o vacio) y hay que
-MIRAR antes de ponerle un numero. El bot no escribe nada: solo busca y
-muestra, factura por factura, la evidencia que hay en el disco.
+Para las filas del consolidado que tienen el GI en #N/D y hay que MIRAR antes
+de ponerles un numero: la pregunta es si la factura ya esta contestada y
+subida al portal. El bot no escribe nada: solo busca y muestra, factura por
+factura, la evidencia que hay en el disco.
 
 Donde busca (un solo recorrido, igual que armar_gi_notificacion.py):
   D:\\USUARIO CARTERA\\Documents  y las carpetas de pantallazos de los robots
@@ -13,12 +14,21 @@ Que muestra de cada factura:
   - PANTALLAZOS de respuesta (SIMED: HUS<n>_<AAAAMMDD>_<HHMMSS>.png, con su
     fecha; COOSALUD: HUS<n>_cierre.png, con la fecha del archivo) y en que
     carpeta GI esta cada uno, si esta en una.
-  - REPORTES del robot (reporte*.csv: factura, objeciones, estado, detalle):
-    que estado le dio el robot a la factura en cada corrida.
-  - ARCHIVOS de las carpetas GI (Excel, CSV, JSON, TXT) que la nombran.
-  - Y al final una lectura: en que carpetas GI aparece. Si aparece en una
-    sola, ese es el GI que la evidencia sostiene; si en varias o en ninguna,
-    lo decide el auditor con lo que se muestra.
+  - REPORTES del robot de glosas (reporte*.csv / rep*.csv con columnas
+    factura, objeciones, estado, detalle): que estado le dio el robot a la
+    factura en cada corrida. OK = el portal confirmo; PENDIENTES = le quedaron
+    glosas por contestar; MENSAJE / OK_SIN_DIALOGO = el portal no confirmo;
+    NO_PENDIENTE = no estaba en la grilla (ya finalizada, o nunca entro).
+    Otros CSV con nombre parecido (el de notas credito) no se leen como
+    reporte de glosas.
+  - ARCHIVOS de las carpetas GI (Excel, CSV, JSON, TXT) que la nombran. Que
+    una factura figure en el Excel de un lote dice que se PREPARO en ese lote,
+    no que se haya subido; y si figura en la hoja PARA GESTION MEDICA, el
+    robot justamente NO la respondio (se saco para los medicos).
+  - Y al final el veredicto, que solo da por SUBIDA una factura con
+    pantallazo de cierre: el robot del SIMED toma el pantallazo solo cuando
+    el portal confirma "cargada/completa" (si quedan glosas pendientes, no
+    lo toma), y el de COOSALUD solo al "cerrar la cuenta".
 
 USO (PowerShell, sesion normal, sin administrador):
     cd C:\\motor-glosas\\repo
@@ -63,6 +73,9 @@ TOPE_BYTES = 25 * 1024 * 1024  # un archivo mas grande no es un reporte
 # aunque Excel en espanol lo muestre como #N/D.
 GI_EN_ERROR = {"#N/A", "#N/D"}
 RE_NUM = re.compile(r"(?:HUS0*|FACTURA\s+0*)(\d+)(?!\d)", re.IGNORECASE)
+# gen_lote.py: las objeciones CL de glosas medicas o mixtas van a esta hoja y
+# el robot NO las responde.
+HOJA_MEDICA = "PARA GESTION MEDICA"
 
 
 @dataclass
@@ -71,7 +84,42 @@ class Rastro:
 
     pantallazos: list[tuple[date, Path]] = field(default_factory=list)
     reportes: list[tuple[Path, str]] = field(default_factory=list)
-    archivos: list[tuple[Path, str]] = field(default_factory=list)
+    archivos: list[tuple[Path, str, int]] = field(default_factory=list)  # ruta, hoja, renglones
+
+
+def es_reporte_robot(p: Path) -> bool:
+    """CSV con el encabezado del reporte del robot de glosas del SIMED."""
+    if p.suffix.lower() != ".csv":
+        return False
+    primera = leer_texto(p).splitlines()[:1]
+    columnas = {c.strip().lower() for c in primera[0].split(",")} if primera else set()
+    return {"factura", "estado"} <= columnas
+
+
+def es_cierre(ruta: Path) -> bool:
+    """Pantallazo tomado con el mensaje de exito del portal a la vista. El
+    sufijo _sin_dialogo es el que el robot toma cuando NO aparecio ese mensaje."""
+    return "SIN_DIALOGO" not in ruta.name.upper()
+
+
+def veredicto(r: Rastro) -> str:
+    """Si la factura se subio completa, segun la evidencia."""
+    cierres = sorted((f, p) for f, p in r.pantallazos if es_cierre(p))
+    if cierres:
+        # La misma captura puede estar en la carpeta del dia del cargue y en
+        # la SOPORTES del GI asignado despues: se nombran todas.
+        f = cierres[0][0]
+        donde = sorted({gi_de(p) or "carpeta sin GI" for d, p in cierres if d == f})
+        return f"SUBIDA: pantallazo de cierre del {f:%d/%m/%Y} ({', '.join(donde)})"
+    pendientes = any(
+        "PENDIENTE" in e.upper() and not e.upper().startswith("NO_PENDIENTE") for _, e in r.reportes
+    )
+    medica = any(h.upper() == HOJA_MEDICA for _, h, _ in r.archivos)
+    if pendientes or medica:
+        return "NO ESTA COMPLETA: le quedaron objeciones sin subir (ver arriba)"
+    if r.pantallazos or r.reportes or r.archivos:
+        return "SIN CONFIRMAR: hay rastro, pero ningun pantallazo de cierre"
+    return "SIN RASTRO: no hay evidencia de que se haya subido"
 
 
 def gi_de(ruta: Path) -> str | None:
@@ -122,8 +170,8 @@ def archivos_a_leer(raices: list[Path]) -> list[Path]:
                     continue
             except OSError:
                 continue
-            es_reporte = ext == ".csv" and e.name.lower().startswith("reporte")
-            if es_reporte or gi_de(p):
+            posible_reporte = ext == ".csv" and e.name.lower().startswith("rep")
+            if gi_de(p) or (posible_reporte and es_reporte_robot(p)):
                 salida.append(p)
     return salida
 
@@ -139,8 +187,9 @@ def leer_texto(p: Path) -> str:
     return ""
 
 
-def filas_de(p: Path) -> list[str]:
-    """El archivo como renglones de texto (un Excel, celda por celda)."""
+def filas_de(p: Path) -> list[tuple[str, str]]:
+    """El archivo como (hoja, renglon de texto); un Excel, celda por celda.
+    Un archivo que no es Excel tiene hoja vacia."""
     if p.suffix.lower() == ".xlsx":
         try:
             wb = openpyxl.load_workbook(p, read_only=True, data_only=True)
@@ -150,9 +199,7 @@ def filas_de(p: Path) -> list[str]:
         try:
             for ws in wb.worksheets:
                 for fila in ws.iter_rows(values_only=True):
-                    filas.append(
-                        f"[{ws.title}] " + " | ".join(str(v) for v in fila if v is not None)
-                    )
+                    filas.append((ws.title, " | ".join(str(v) for v in fila if v is not None)))
         finally:
             wb.close()
         return filas
@@ -162,7 +209,7 @@ def filas_de(p: Path) -> list[str]:
             texto = json.dumps(json.loads(texto), ensure_ascii=False)
         except ValueError:
             pass
-    return texto.splitlines()
+    return [("", renglon) for renglon in texto.splitlines()]
 
 
 def estados_del_reporte(p: Path) -> dict[str, list[str]]:
@@ -257,20 +304,20 @@ def main(argv: list[str] | None = None) -> int:
     for i, p in enumerate(leer, 1):
         if i % 50 == 0:
             print(f"      {i} de {len(leer)}", flush=True)
-        cuantas: dict[str, int] = {}
-        for fila in filas_de(p):
+        cuantas: dict[tuple[str, str], int] = {}
+        for hoja, fila in filas_de(p):
             for n in numeros_en(fila) & nums.keys():
-                cuantas[n] = cuantas.get(n, 0) + 1
+                cuantas[(n, hoja)] = cuantas.get((n, hoja), 0) + 1
         if not cuantas:
             continue
-        es_reporte = p.suffix.lower() == ".csv" and p.name.lower().startswith("reporte")
+        es_reporte = es_reporte_robot(p)
         estados = estados_del_reporte(p) if es_reporte else {}
-        for n, k in cuantas.items():
+        for (n, hoja), k in cuantas.items():
             if es_reporte:
                 for estado in estados.get(n) or [f"{k} renglones"]:
                     rastro[n].reportes.append((p, estado))
             else:
-                rastro[n].archivos.append((p, f"{k} renglones"))
+                rastro[n].archivos.append((p, hoja, k))
 
     print()
     resumen = []
@@ -279,30 +326,31 @@ def main(argv: list[str] | None = None) -> int:
         print("=" * 78)
         print(f"HUS{int(n):010d}" + (f"   (glosa notificada el {glosa:%d/%m/%Y})" if glosa else ""))
         gis: set[str] = set()
-        if not (r.pantallazos or r.reportes or r.archivos):
-            print("  SIN RASTRO: ni pantallazo, ni reporte, ni archivo de una carpeta GI.")
         for f, p in sorted(r.pantallazos):
             g = gi_de(p)
             if g:
                 gis.add(g)
+            tipo = "pantallazo" if es_cierre(p) else "pantallazo SIN mensaje del portal:"
             aviso = "  <- ANTES de la glosa" if glosa and f < glosa else ""
-            print(f"  pantallazo  {f:%d/%m/%Y}  {g or '(fuera de carpeta GI)'}  {p}{aviso}")
+            print(f"  {tipo}  {f:%d/%m/%Y}  {g or '(fuera de carpeta GI)'}  {p}{aviso}")
         for p, estado in r.reportes:
             g = gi_de(p)
             if g:
                 gis.add(g)
             print(f"  reporte     {g or '(fuera de carpeta GI)'}  {p.name}: {estado}")
-        for p, detalle in r.archivos:
+        for p, hoja, k in r.archivos:
             g = gi_de(p)
             if g:
                 gis.add(g)
-            print(f"  archivo     {g}  {p.name}: {detalle}")
-        if len(gis) == 1:
-            lectura = f"aparece en {next(iter(gis))}"
-        elif gis:
-            lectura = "aparece en VARIOS: " + ", ".join(sorted(gis)) + " -> decide el auditor"
-        else:
-            lectura = "no aparece en ninguna carpeta GI"
+            donde = f"{p.name} [{hoja}]" if hoja else p.name
+            if hoja.upper() == HOJA_MEDICA:
+                nota = "sacada para los medicos: el robot NO la respondio"
+            else:
+                nota = "preparada en ese lote (no prueba que se haya subido)"
+            print(f"  archivo     {g}  {donde}: {k} renglones, {nota}")
+        if gis:
+            print("  figura en: " + ", ".join(sorted(gis)))
+        lectura = veredicto(r)
         print(f"  => {lectura}")
         resumen.append((f"HUS{int(n):010d}", lectura))
 
