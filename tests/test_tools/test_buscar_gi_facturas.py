@@ -1,11 +1,11 @@
-"""Pruebas del buscador de en que paquete GI quedo cada factura.
+"""Pruebas del buscador de si una factura se subio completa, y en que GI.
 
-30-09-2026. Doce facturas del Dispensario quedaron con el GI en #N/D en el
-consolidado y el auditor pidio MIRAR antes de ponerles numero. Lo que se
-cuida aca: el bot solo muestra evidencia que existe (pantallazos, reportes
-del robot, archivos de las carpetas GI), nunca confunde un numero suelto con
-una factura, y no decide por el auditor cuando la factura aparece en varios
-paquetes o en ninguno.
+30-09-2026. Doce facturas del Dispensario quedaron con el GI en #N/D y el
+auditor pregunto si ya estaban contestadas y subidas, para ponerles GI. Lo
+que se cuida aca: solo cuenta como SUBIDA la factura con pantallazo de
+cierre; figurar en el Excel de un lote no prueba nada, y figurar en la hoja
+PARA GESTION MEDICA prueba lo contrario (el robot no la respondio). Y nunca
+se confunde un numero suelto con una factura.
 """
 
 from __future__ import annotations
@@ -41,12 +41,16 @@ def _reporte(ruta: Path, filas: list[tuple[str, int, str, str]]) -> None:
         w.writerows(filas)
 
 
-def _xlsx(ruta: Path, filas: list[list], hoja: str = "Hoja1") -> None:
+def _xlsx(ruta: Path, filas: list[list], hoja: str = "Hoja1", **otras: list[list]) -> None:
     ruta.parent.mkdir(parents=True, exist_ok=True)
     wb = openpyxl.Workbook()
     wb.active.title = hoja
     for f in filas:
         wb.active.append(f)
+    for nombre, filas_hoja in otras.items():
+        ws = wb.create_sheet(nombre.replace("_", " "))
+        for f in filas_hoja:
+            ws.append(f)
     wb.save(ruta)
 
 
@@ -73,8 +77,19 @@ def disco(tmp_path, monkeypatch):
             ["HUS0000551425", "TA0201", 546722],  # un valor igual a otra factura
             ["HUS0000551425", "TA0801", 1000],
             ["HUS0000549713", "SO0101", 2000],
+            ["HUS0000549861", "TA0201", 3000],
+        ],
+        PARA_GESTION_MEDICA=[
+            ["Factura", "# Objecion", "Cod."],
+            ["HUS0000549861", 4, "CL0601"],
+            ["HUS0000549861", 5, "CL0601"],
         ],
     )
+    _reporte(
+        g62 / "reporte_parcial.csv",
+        [("HUS0000549861", 3, "PENDIENTES: quedan 2 glosas por contestar", "")],
+    )
+    _png(g62 / "HUS551985_20260910_130000_sin_dialogo.png")
     g86 = docs / "GI-33-5486-2026"
     _reporte(g86 / "reporte_GI-33-5486-2026.csv", [("HUS0000548558", 1, "SIN_DIALOGO", "")])
     _reporte(
@@ -87,6 +102,15 @@ def disco(tmp_path, monkeypatch):
     )
     robot = tmp_path / "evidencias_glosa"
     _png(robot / "HUS549713_20260915_101010.png")
+    # Corrida manual con la receta: el reporte queda como rep_glosa.csv.
+    _reporte(docs / "GLOSAS_2026" / "rep_glosa.csv", [("HUS0000547328", 2, "OK", "")])
+    # El reporte de notas credito se parece de nombre pero no es de glosas.
+    notas = docs / "NOTAS" / "reporte_carga_simed.csv"
+    notas.parent.mkdir(parents=True)
+    notas.write_text("nota,factura,cuv,resultado\nNC1,HUS0000548588,x,CARGADA\n", "utf-8")
+    # La misma captura en la carpeta del cargue y en la SOPORTES del GI asignado.
+    _png(docs / "GI-33-5486-2026" / "HUS548636_20260917_110000.png")
+    _png(docs / "GI-33-5531-2026" / "SOPORTES" / "HUS548636_20260917_110000.png")
     return docs, robot
 
 
@@ -110,29 +134,68 @@ class TestLoQueMuestra:
         assert "10/09/2026  GI-33-5462-2026" in b
         assert "15/09/2026  (fuera de carpeta GI)" in b
         assert "reporte_GI-33-5462-2026.csv: OK (3 objeciones)" in b
-        assert "respuestas_glosa_GI-33-5462-2026.xlsx: 1 renglones" in b
-        assert "=> aparece en GI-33-5462-2026" in b
+        assert "respuestas_glosa_GI-33-5462-2026.xlsx [Hoja1]: 1 renglones" in b
+        assert "=> SUBIDA: pantallazo de cierre del 10/09/2026 (GI-33-5462-2026)" in b
 
     def test_el_detalle_del_robot_sale_tal_cual(self, capsys, disco):
         b = _bloque(_correr(capsys, disco, "551425"), "HUS0000551425")
         assert "OK (3 objeciones) quedo 1 de 3" in b
-        assert "respuestas_glosa_GI-33-5462-2026.xlsx: 2 renglones" in b
+        assert "[Hoja1]: 2 renglones, preparada en ese lote" in b
+        assert "=> SIN CONFIRMAR" in b, "sin pantallazo de cierre no se da por subida"
 
-    def test_en_varios_paquetes_decide_el_auditor(self, capsys, disco):
+    def test_en_varios_paquetes_los_muestra_todos(self, capsys, disco):
         b = _bloque(_correr(capsys, disco, "HUS551822"), "HUS0000551822")
-        assert "VARIOS: GI-33-5462-2026, GI-33-5500-2026 -> decide el auditor" in b
+        assert "figura en: GI-33-5462-2026, GI-33-5500-2026" in b
+        assert "=> SIN CONFIRMAR" in b
 
     def test_un_reporte_fuera_de_carpeta_gi_no_inventa_paquete(self, capsys, disco):
         b = _bloque(_correr(capsys, disco, "HUS0000541223"), "HUS0000541223")
         assert "NO_PENDIENTE" in b
-        assert "no aparece en ninguna carpeta GI" in b
+        assert "figura en" not in b
+        assert "=> SIN CONFIRMAR" in b
+
+
+class TestSubidaOSoloPreparada:
+    def test_la_hoja_de_gestion_medica_no_es_una_respuesta(self, capsys, disco):
+        """La mixta figura en el Excel del 5462, pero sus CL estan en la hoja
+        PARA GESTION MEDICA: el robot no las respondio."""
+        b = _bloque(_correr(capsys, disco, "549861"), "HUS0000549861")
+        assert "[PARA GESTION MEDICA]: 2 renglones, sacada para los medicos" in b
+        assert "=> NO ESTA COMPLETA" in b
+
+    def test_el_robot_reporta_pendientes(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "549861"), "HUS0000549861")
+        assert "PENDIENTES: quedan 2 glosas por contestar" in b
+
+    def test_un_pantallazo_sin_mensaje_del_portal_no_confirma(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "551985"), "HUS0000551985")
+        assert "pantallazo SIN mensaje del portal:" in b
+        assert "=> SIN CONFIRMAR" in b
+
+
+class TestLosArchivosDeVerdad:
+    """Lo que encontro la revision del 30-09 al leer los bots."""
+
+    def test_lee_el_rep_glosa_de_las_corridas_manuales(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "547328"), "HUS0000547328")
+        assert "rep_glosa.csv: OK (2 objeciones)" in b
+
+    def test_el_reporte_de_notas_credito_no_es_de_glosas(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "548588"), "HUS0000548588")
+        assert "reporte_carga_simed" not in b
+        assert "=> SIN RASTRO" in b
+
+    def test_la_misma_captura_en_dos_carpetas_nombra_las_dos(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "548636"), "HUS0000548636")
+        assert (
+            "=> SUBIDA: pantallazo de cierre del 17/09/2026 (GI-33-5486-2026, GI-33-5531-2026)" in b
+        )
 
 
 class TestNoInventa:
     def test_sin_nada_dice_sin_rastro(self, capsys, disco):
         b = _bloque(_correr(capsys, disco, "HUS0000548749"), "HUS0000548749")
-        assert "SIN RASTRO" in b
-        assert "no aparece en ninguna carpeta GI" in b
+        assert "=> SIN RASTRO" in b
 
     def test_un_numero_suelto_no_es_una_factura(self, capsys, disco):
         """En el Excel de respuestas, 546722 es un VALOR, no la factura."""

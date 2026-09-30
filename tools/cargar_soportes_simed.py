@@ -19,7 +19,7 @@ Para cada carpeta `<destino>/<GESTOR>/<NOTA>/` con los 3 archivos finales
 CREDENCIALES (en variables de entorno, NO en el código):
 
     setx SIMED_USER 900006037
-    setx SIMED_PASSWORD Glosashus2025
+    setx SIMED_PASSWORD "<la clave del SIMED>"
     # cerrá y reabrí PowerShell para que tome las variables
 
 USO:
