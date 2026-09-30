@@ -116,9 +116,17 @@ class GlosaInput(BaseModel):
 
     @model_validator(mode="after")
     def fechas_coherentes(self) -> GlosaInput:
+        # 30-09-2026 (caso 3 de la prueba del auditor): el mensaje sale tal cual
+        # en la pantalla, así que va en sus palabras y con las dos fechas.
         if self.fecha_radicacion and self.fecha_recepcion:
             if self.fecha_recepcion < self.fecha_radicacion:
-                raise ValueError("fecha_recepcion no puede ser anterior a fecha_radicacion")
+                raise ValueError(
+                    "La fecha de recepción de la glosa "
+                    f"({self.fecha_recepcion:%d/%m/%Y}) es anterior a la de radicación "
+                    f"de la factura ({self.fecha_radicacion:%d/%m/%Y}): la entidad no "
+                    "pudo glosar una factura antes de recibirla. Revise F. Radicación y "
+                    "F. Recepción."
+                )
         return self
 
 

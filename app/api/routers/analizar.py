@@ -127,6 +127,46 @@ def _factura_que_reconoce_el_servidor(texto_glosa: str, req_id: str) -> str:
     return con_archivos[0]
 
 
+# Cómo se llama cada campo del formulario en la pantalla.
+_NOMBRE_DEL_CAMPO = {
+    "eps": "EPS / Entidad pagadora",
+    "etapa": "Etapa",
+    "tabla_excel": "Texto de la glosa",
+    "fecha_radicacion": "F. Radicación",
+    "fecha_recepcion": "F. Recepción",
+    "numero_factura": "N° Factura",
+    "numero_radicado": "N° de radicado",
+    "valor_aceptado": "Valor aceptado",
+    "tono": "Tono",
+}
+
+
+def _mensaje_de_validacion(e: Exception) -> str:
+    """El error del formulario en palabras del auditor, para la pantalla.
+
+    30-09-2026, caso 3 de la prueba del auditor (fechas al revés): la pantalla
+    mostró «1 validation error for GlosaInput Value error, … input_value={…}
+    … https://errors.pydantic.dev/…» — en inglés, con los nombres internos de
+    los campos y con parte de lo escrito en el formulario. El detalle técnico
+    se queda en el registro del servidor.
+    """
+    from pydantic import ValidationError
+
+    if not isinstance(e, ValidationError):
+        return "No se pudo leer el formulario. Revise los campos y vuelva a analizar."
+    partes: list[str] = []
+    for err in e.errors():
+        if err.get("type") == "value_error":
+            # Los que escribimos nosotros (el de las fechas): ya van en español.
+            partes.append(re.sub(r"^Value error,\s*", "", str(err.get("msg") or "")).strip())
+        else:
+            campo = str((err.get("loc") or ("",))[-1])
+            partes.append(f"Revise el campo «{_NOMBRE_DEL_CAMPO.get(campo, campo)}».")
+    return " ".join(dict.fromkeys(p for p in partes if p)) or (
+        "No se pudo leer el formulario. Revise los campos y vuelva a analizar."
+    )
+
+
 def _inventario_de_soportes(numero_factura: Optional[str], req_id: str) -> str:
     """La lista EXACTA de soportes del expediente, para el prompt del dictamen.
 
@@ -2283,7 +2323,7 @@ async def _analizar_impl(
         )
     except Exception as e:
         logger.error(f"[{req_id}] Validación fallida: {e}")
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=_mensaje_de_validacion(e))
 
     # Pre-validación INCONDICIONAL del texto de glosa (corre aunque
     # QUALITY_GATE_ENABLED esté OFF). Bloquea entradas basura tipo "Se glosa
