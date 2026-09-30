@@ -136,11 +136,29 @@ bitácora y un caso real corrido en el PC.
 
 | # | Qué | Estado |
 |---|---|---|
-| 0.1 | PR del 30-09: el aviso «sin soportes a la vista», un solo encabezado con plantilla, fechas en español | Hecho en la rama, falta fusionar |
-| 0.2 | **Cada causal con su propio valor** en una glosa de varios códigos (caso 2) | Por hacer: es un dato, no la IA |
+| 0.1 | PR del 30-09: el aviso «sin soportes a la vista», un solo encabezado con plantilla, fechas en español | **Hecho:** PR #844, fusionado el 30-09 |
+| 0.2 | **Cada causal con su propio valor** en una glosa de varios códigos (caso 2) | Hecho en la rama, va en el PR siguiente |
 | 0.3 | **A una ARL no le llegan normas del plan de beneficios.** El bloque «AGENTE JURÍDICO» manda citar la Res. 5269/2017, la Ley 1751 y la Ley 1438, y se le sirven plantillas CO escritas para EPS (caso 5, verificado en el prompt) | Por hacer |
 | 0.4 | El revisor de citas repite el mismo aviso (5 veces en el caso 5) | Por hacer |
-| 0.5 | **Medir dónde está la plata:** `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` (sesión normal) cuenta glosas y valor por familia, entidad y quién escribió el escrito. No saca datos del paciente | Hecho con este plan |
+| 0.5 | **Medir dónde está la plata:** `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` (sesión normal) cuenta glosas y valor por familia, entidad y quién escribió el escrito. No saca datos del paciente | **Hecho el 30-09** (resultado abajo) |
+| 0.6 | **Que el motor sepa qué se contestó por los bots.** La cola de recepción muestra 862 glosas «pendientes» ($2.763M), 470 con la fecha VENCE ya pasada. Pero COOSALUD (528 de ellas) se contesta en su portal con el bot, y el bot no le avisa al motor; lo mismo puede pasar con el SIMED del Dispensario. Leer los reportes de los bots y marcar lo contestado | Por hacer: primero, que Yesid diga si esas 528 ya se contestaron |
+
+**Resultado de la medición del 30-09** (últimos 90 días, `data\motorglosas.db`
+del PC; detalle en `BITACORA.md`):
+
+- **La cola de recepción** (renglones del Excel de recepción, sin código de
+  glosa) tiene 1.429 conceptos y $6.858M:
+  - **EXTEMPORÁNEAS:** 512 ($3.772M), que ya llevan su texto fijo, sin IA;
+  - **RADICADAS pendientes:** 862 ($2.763M), 470 con VENCE pasado ($2.698M);
+  - **RATIFICADAS:** 30 ($88M), también con texto fijo.
+  - Solo 10 renglones ($120M) son de facturas que ya tienen conceptos
+    analizados. No hay doble cuenta que importe.
+- **Lo analizado por conceptos** suma $822M:
+  - el 85 % de TA ya sale sin IA;
+  - lo que Groq escribe con más plata es SO ($251M) y luego AU ($173M);
+  - CL es el 0,7 % ($22M).
+- **Orden del generador (fase 3):** SO → AU → CO → la parte de TA que escribe
+  Groq → FA → CL.
 
 Decisiones de Yesid que siguen abiertas (ver `BITACORA.md`, PENDIENTE):
 
@@ -390,7 +408,10 @@ si la hay, y si no se apagan sin romper la glosa.
 
 1. **Fusionar el PR del 30-09** y confirmar que el PC lo tiene.
 2. **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** (sesión normal) y pegar el
-   resumen: dice por qué familia empezar.
+   resumen: dice por qué familia empezar. Se corre **desde la carpeta donde
+   corre el motor** (`C:\motor-glosas\repo`), con doble clic, o en PowerShell
+   con `.\` delante: `.\tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`. Desde otra
+   copia del repositorio cuenta otra base, y la herramienta lo avisa.
 3. Cuando esté el bot de la fase 1, **correr la medición de lectura local**
    (sesión normal) y pegar los números.
 4. **Las decisiones abiertas** (sección 5, fase 0).

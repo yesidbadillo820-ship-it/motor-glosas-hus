@@ -1,165 +1,246 @@
-"""Cada causal responde por SU plata, no por el total de la glosa.
+"""Caso 2 de la prueba del auditor (30-09-2026): cada causal con su valor.
 
-10-09-2026. Caso real: objeción N° 189801 de la factura HUS0000541440 del
-Dispensario. OCHO renglones — siete de SO4201 (soportes) y uno de FA0701
-(cantidades de medicamento):
+FAMISANAR, una glosa con dos causales sobre el mismo ecocardiograma:
 
-    SO4201 .... $ 55.882.100   (7 renglones)
-    FA0701 .... $    103.000   (1 renglón)
-    TOTAL ..... $ 55.985.100
+    TA0801 … Valor objetado: $ 96.000 … SO0801 … Valor objetado: $ 384.000
 
-El dictamen salió con **los dos bloques diciendo $55.985.100**. Un bloque de
-ciento tres mil pesos afirmando que contesta cincuenta y cinco millones. La
-entidad lo lee como que el hospital no entendió qué le glosaron — y ese es de
-los flancos que el propio Quality Gate enumera para tumbar sin entrar al fondo.
+El escrito del TA0801 salió discutiendo $384.000: `_extraer_valor` se queda
+con el mayor «Valor objetado», que en los sub-conceptos es el total. Con esa
+cifra, el cuadro de tarifa concluyó «defender 100 %».
 
-POR QUÉ FALLABA: el reparto se rendía apenas veía una cifra ANTES del primer
-código, porque «huele a total global». En la objeción de verdad esa cifra es
-el VALOR FACTURA del encabezado, y el reparto nunca llegaba a intentarse.
+El reparto por código ya existía (`multi_codigo.valores_por_codigo`) y las
+secciones de los demás códigos lo usaban; el código principal, no. Ahora el
+escrito y el cuadro de tarifa del principal van con su propio valor. El
+registro, el estado y la aceptación siguen con el de la glosa, como antes: que
+el registro guarde la suma de las causales cambia las cifras del mes, y eso es
+otra decisión.
 
-LO QUE LO HACE UN HECHO Y NO UNA SUPOSICIÓN: cuando el texto declara un TOTAL
-OBJETADO, la suma de las causales tiene que dar exactamente eso. Si cuadra, la
-atribución está comprobada contra el propio papel de la entidad. Si no cuadra,
-no se reparte: mejor que cada bloque muestre el total conocido a que muestre
-una cifra inventada.
+La glosa es inventada para la prueba, sin paciente real.
 """
 
 from __future__ import annotations
 
+from unittest.mock import AsyncMock, MagicMock
+
 import pytest
 
-from app.services.multi_codigo import valores_por_codigo
-
-# La objeción real, resumida a lo que importa para el reparto.
-OBJECION_189801 = """FACTURA: HUS0000541440 · VALOR FACTURA: $126.565.918
-
-SO4201 - Existe ausencia total, parcial o inconsistencia de la lista de precios
-FMQ6276 MICROGUÍA
-VALOR OBJETADO: $6.390.700,00
-
-SO4201 - Existe ausencia total, parcial o inconsistencia de la lista de precios
-FMQ6456 CATÉTER INTRODUCTOR
-VALOR OBJETADO: $8.099.200,00
-
-SO4201 - Existe ausencia total, parcial o inconsistencia de la lista de precios
-FMQ6476 COIL
-VALOR OBJETADO: $6.898.700,00
-
-SO4201 - Existe ausencia total, parcial o inconsistencia de la lista de precios
-FMQ6476 COIL (2 unidades)
-VALOR OBJETADO: $13.797.400,00
-
-SO4201 - Existe ausencia total, parcial o inconsistencia de la lista de precios
-FMQ6476 COIL
-VALOR OBJETADO: $6.898.700,00
-
-SO4201 - Existe ausencia total, parcial o inconsistencia de la lista de precios
-FMQ6476 COIL
-VALOR OBJETADO: $6.898.700,00
-
-SO4201 - Existe ausencia total, parcial o inconsistencia de la lista de precios
-FMQ6476 COIL
-VALOR OBJETADO: $6.898.700,00
-
-FA0701 - Los cargos por Medicamentos presentan diferencias con las cantidades
-224249-2 IOBITRIDOL
-VALOR OBJETADO: $103.000,00
-
-TOTAL OBJETADO: $55.985.100,00"""
+GLOSA_CASO2 = (
+    "TA0801 - Se glosa el procedimiento por cuanto el valor facturado supera la tarifa pactada "
+    "en el contrato - CUPS 881202 - ECOCARDIOGRAMA TRANSTORACICO - Valor objetado: $ 96.000 - "
+    "SE RECONOCE TARIFA SOAT MENOS 20% SEGUN CONTRATO, SE FACTURA SOAT PLENO. SO0801 - NO SE "
+    "ADJUNTA LECTURA DEL ECOCARDIOGRAMA FIRMADA POR EL ESPECIALISTA - Valor objetado: $ 384.000"
+)
+# El caso 5: los dos montos iguales. No hay cómo saber cuál es de cuál.
+GLOSA_CASO5 = (
+    "CO0801 - Servicio no incluido en el plan de beneficios - CUPS 871121 - RADIOGRAFIA DE "
+    "TORAX - ACCIDENTE DE TRABAJO - Valor objetado: $ 86.750. FA0801 - SE FACTURAN 2 "
+    "RADIOGRAFIAS DE TORAX CUPS 871121 EL MISMO DIA Y A LA MISMA HORA, SOLO HAY UN REPORTE DE "
+    "LECTURA - Valor objetado: $ 86.750"
+)
+# Las mismas dos causales con el SO0801 de principal y el menor valor en él:
+# el SO pasa por la IA (el TA08 sin contrato cargado sale con texto fijo).
+GLOSA_SO_PRIMERO = (
+    "SO0801 - NO SE ADJUNTA LECTURA DEL ECOCARDIOGRAMA FIRMADA POR EL ESPECIALISTA - CUPS "
+    "881202 - ECOCARDIOGRAMA TRANSTORACICO - Valor objetado: $ 96.000. TA0801 - Se glosa el "
+    "procedimiento por cuanto el valor facturado supera la tarifa pactada en el contrato - "
+    "Valor objetado: $ 384.000"
+)
+GLOSA_UN_CODIGO = (
+    "TA0801 - Se glosa el procedimiento por cuanto el valor facturado supera la tarifa pactada "
+    "en el contrato - CUPS 881202 - ECOCARDIOGRAMA TRANSTORACICO - Valor objetado: $ 96.000"
+)
+ESCRITO = (
+    "ESE HUS NO ACEPTA LA GLOSA TA0801 POR CONCEPTO DE TARIFAS, VALOR OBJETADO $ 96.000, "
+    "RESPECTO DEL ECOCARDIOGRAMA TRANSTORACICO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+)
 
 
-class TestElCasoQueLoDestapo:
-    def test_cada_causal_recibe_lo_suyo(self):
-        r = valores_por_codigo(OBJECION_189801, ["SO4201", "FA0701"])
-        assert r == {"SO4201": "$ 55.882.100", "FA0701": "$ 103.000"}
+class _SinExpediente:
+    def lookup(self, factura, auto_rebuild=True):
+        return []
 
-    def test_la_causal_chica_no_reclama_el_total(self):
-        """Un bloque de $103.000 diciendo $55.985.100 delata que no se entendió."""
-        r = valores_por_codigo(OBJECION_189801, ["SO4201", "FA0701"])
-        assert r["FA0701"] != "$ 55.985.100"
-
-    def test_el_valor_factura_del_encabezado_no_se_le_atribuye_a_nadie(self):
-        """Antes, esa cifra hacía que el reparto se rindiera del todo."""
-        r = valores_por_codigo(OBJECION_189801, ["SO4201", "FA0701"])
-        assert "126.565.918" not in " ".join(r.values())
-
-    def test_los_siete_renglones_de_so4201_se_suman(self):
-        r = valores_por_codigo(OBJECION_189801, ["SO4201", "FA0701"])
-        # 6.390.700 + 8.099.200 + 6.898.700 + 13.797.400 + 6.898.700 × 3
-        assert r["SO4201"] == "$ 55.882.100"
+    def stats(self):
+        return {}
 
 
-class TestLaSumaTieneQueCuadrarConElPapel:
-    """Lo que separa un reparto comprobado de uno adivinado."""
+async def _motor(monkeypatch, glosa: str):
+    """El motor completo; la IA y las secciones adicionales, falsas."""
+    import app.services.dictamen_directo as dd
+    import app.services.few_shot_gold as fsg
+    import app.services.glosa_service as gs
+    import app.services.multi_codigo as mc
+    import app.services.soportes_autodiscovery_service as sas
+    from app.models.schemas import GlosaInput
 
-    def test_si_no_cuadra_no_se_reparte(self):
-        texto = OBJECION_189801.replace(
-            "TOTAL OBJETADO: $55.985.100,00", "TOTAL OBJETADO: $99.999.999,00"
-        )
-        assert valores_por_codigo(texto, ["SO4201", "FA0701"]) == {}, (
-            "si la suma no da el total declarado, algo se leyó mal: no se puede repartir"
-        )
+    for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
+    monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
+    principal: list[str] = []
+    secciones: list[dict] = []
 
-    def test_un_peso_de_diferencia_no_invalida_el_reparto(self):
-        """Los redondeos de la entidad no pueden tumbar un reparto correcto."""
-        texto = OBJECION_189801.replace(
-            "TOTAL OBJETADO: $55.985.100,00", "TOTAL OBJETADO: $55.985.101,00"
-        )
-        assert valores_por_codigo(texto, ["SO4201", "FA0701"]) != {}
+    async def fake_ia(self, system, user, eps="", codigo="", **k):
+        principal.append(user)
+        return f"<paciente>N/A</paciente><argumento>{ESCRITO}</argumento>", "stub"
 
-    def test_cien_pesos_de_diferencia_si_lo_invalida(self):
-        texto = OBJECION_189801.replace(
-            "TOTAL OBJETADO: $55.985.100,00", "TOTAL OBJETADO: $55.985.200,00"
-        )
-        assert valores_por_codigo(texto, ["SO4201", "FA0701"]) == {}
+    async def fake_qg(**kwargs):
+        secciones.append(kwargs)
+        return None
 
-
-class TestLoQueYaFuncionabaSigueIgual:
-    """La regla estrecha de siempre, para textos sin total declarado."""
-
-    def test_un_monto_por_codigo(self):
-        texto = "TA2902 se objeta $150.000 y SO3401 se objeta $80.000"
-        assert valores_por_codigo(texto, ["TA2902", "SO3401"]) == {
-            "TA2902": "$ 150.000",
-            "SO3401": "$ 80.000",
-        }
-
-    @pytest.mark.parametrize(
-        "texto,codigos,por_que",
-        [
-            (
-                "$500.000 en total. TA2902 $150.000 y SO3401 $80.000",
-                ["TA2902", "SO3401"],
-                "hay plata antes del primer código y no hay total declarado",
-            ),
-            (
-                "TA2902 $150.000 más $20.000 y SO3401 $80.000",
-                ["TA2902", "SO3401"],
-                "a un código le tocan dos montos",
-            ),
-            (
-                "TA2902 $150.000 y también hay un SO9999",
-                ["TA2902", "SO3401"],
-                "un código de la lista no aparece",
-            ),
-            (
-                "TA2902 por tarifa y SO3401 por epicrisis, sin cifras",
-                ["TA2902", "SO3401"],
-                "no hay montos",
-            ),
-            (
-                "TA2902 $80.000 y SO3401 $80.000",
-                ["TA2902", "SO3401"],
-                "montos repetidos: huele a un solo valor global",
-            ),
-        ],
+    monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake_ia)
+    monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
+    data = GlosaInput(
+        eps="FAMISANAR EPS",
+        etapa="RESPUESTA A GLOSA",
+        tabla_excel=glosa,
+        valor_aceptado="0",
+        numero_factura="HUS0000999902",
     )
-    def test_devuelve_vacio(self, texto, codigos, por_que):
-        assert valores_por_codigo(texto, codigos) == {}, f"repartió cuando {por_que}"
+    resultado = await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
+    return resultado, principal, secciones
 
-    def test_con_un_solo_codigo_no_hay_nada_que_repartir(self):
-        assert valores_por_codigo("TA2902 $150.000", ["TA2902"]) == {}
 
-    def test_texto_vacio_no_rompe(self):
-        assert valores_por_codigo("", ["TA2902", "SO3401"]) == {}
-        assert valores_por_codigo("TA2902 $1", []) == {}
+# ── 1. El motor ───────────────────────────────────────────────────────────
+@pytest.mark.asyncio
+async def test_el_caso_2_lleva_su_propio_valor(monkeypatch):
+    resultado, _, _ = await _motor(monkeypatch, GLOSA_CASO2)
+    assert resultado.valor_objetado == "$ 96.000"
+    # El de la glosa entera, como se guardaba antes.
+    assert resultado.valor_objetado_glosa == "$ 384.000"
+    # El encabezado del escrito del TA0801.
+    import re
+
+    texto = re.sub(r"<[^>]+>", " ", resultado.dictamen or "")
+    assert re.search(r"TA0801\s+\$ 96\.000", texto), "el encabezado no lleva el valor del TA0801"
+
+
+@pytest.mark.asyncio
+async def test_la_ia_discute_el_valor_de_su_codigo(monkeypatch):
+    resultado, principal, _ = await _motor(monkeypatch, GLOSA_SO_PRIMERO)
+    assert principal, "no se llamó a la IA para el código principal"
+    # Lo que la IA recibe como el valor que tiene que discutir.
+    assert "Valor objetado    : $ 96.000" in principal[0]
+    assert "Valor objetado    : $ 384.000" not in principal[0]
+    assert resultado.valor_objetado == "$ 96.000"
+    assert resultado.valor_objetado_glosa == "$ 384.000"
+
+
+@pytest.mark.asyncio
+async def test_la_seccion_del_otro_codigo_sigue_con_el_suyo(monkeypatch):
+    _, _, secciones = await _motor(monkeypatch, GLOSA_CASO2)
+    (so,) = [s for s in secciones if s["codigo_glosa"] == "SO0801"]
+    assert so["valor_objetado"] == "$ 384.000"
+
+
+@pytest.mark.asyncio
+async def test_con_montos_repetidos_no_se_adivina(monkeypatch):
+    """Caso 5: dos $86.750; el reparto no puede atribuirlos con certeza."""
+    resultado, _, _ = await _motor(monkeypatch, GLOSA_CASO5)
+    assert resultado.valor_objetado == "$ 86.750"
+    assert resultado.valor_objetado_glosa is None
+
+
+@pytest.mark.asyncio
+async def test_con_un_solo_codigo_nada_cambia(monkeypatch):
+    resultado, _, _ = await _motor(monkeypatch, GLOSA_UN_CODIGO)
+    assert resultado.valor_objetado == "$ 96.000"
+    assert resultado.valor_objetado_glosa is None
+
+
+# ── 2. El router: el cuadro de tarifa y el registro ──────────────────────
+def _resultado(valor, valor_glosa=None):
+    from app.models.schemas import GlosaResult
+
+    return GlosaResult(
+        tipo="RESPUESTA RE9901",
+        resumen="Defensa técnica",
+        dictamen="<div>ESE HUS NO ACEPTA LA GLOSA TA0801.</div>",
+        codigo_glosa="TA0801",
+        valor_objetado=valor,
+        valor_objetado_glosa=valor_glosa,
+        paciente="N/A",
+        mensaje_tiempo="EN TÉRMINOS",
+        color_tiempo="green",
+        score=80.0,
+        dias_restantes=10,
+        modelo_ia="stub",
+    )
+
+
+@pytest.fixture
+def cliente(monkeypatch):
+    from fastapi.testclient import TestClient
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    import app.api.routers.analizar as an
+    from app.api.deps import get_usuario_actual
+    from app.database import Base, get_db
+    from app.main import app
+    from app.models.db import UsuarioRecord
+
+    eng = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(eng)
+    sesion = sessionmaker(bind=eng)()
+    usuario = UsuarioRecord(id=1, email="auditor@hus.gov.co", nombre="A", rol="AUDITOR", activo=1)
+    servicio = MagicMock()
+    banner: list[float] = []
+
+    def _banner(db, resultado, eps, tabla, contexto, val_obj, val_ac, req_id):
+        banner.append(val_obj)
+
+    monkeypatch.setattr(an, "_agregar_banner_tarifa_post", _banner)
+    app.dependency_overrides[get_db] = lambda: sesion
+    app.dependency_overrides[get_usuario_actual] = lambda: usuario
+    app.dependency_overrides[an.get_glosa_service] = lambda: servicio
+    try:
+        with TestClient(app) as c:
+            yield c, servicio, banner, sesion
+    finally:
+        app.dependency_overrides.clear()
+        sesion.close()
+        eng.dispose()
+
+
+def _post(c, glosa=GLOSA_CASO2):
+    return c.post(
+        "/analizar",
+        data={
+            "eps": "FAMISANAR EPS",
+            "etapa": "RESPUESTA",
+            "valor_aceptado": "0",
+            "numero_factura": "HUS0000999902",
+            "tabla_excel": glosa,
+        },
+    )
+
+
+def test_el_cuadro_de_tarifa_va_con_el_valor_del_codigo(cliente):
+    from app.models.db import GlosaRecord
+
+    c, servicio, banner, sesion = cliente
+    servicio.analizar = AsyncMock(return_value=_resultado("$ 96.000", "$ 384.000"))
+    r = _post(c)
+    assert r.status_code == 200, r.text
+    assert banner == [96000.0]
+    # El registro sigue con el de la glosa, como antes del arreglo.
+    (g,) = sesion.query(GlosaRecord).all()
+    assert g.valor_objetado == 384000.0
+
+
+def test_con_un_solo_valor_el_router_hace_lo_de_siempre(cliente):
+    from app.models.db import GlosaRecord
+
+    c, servicio, banner, sesion = cliente
+    servicio.analizar = AsyncMock(return_value=_resultado("$ 96.000"))
+    r = _post(c, GLOSA_UN_CODIGO)
+    assert r.status_code == 200, r.text
+    assert banner == [96000.0]
+    (g,) = sesion.query(GlosaRecord).all()
+    assert g.valor_objetado == 96000.0

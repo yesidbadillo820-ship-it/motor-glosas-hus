@@ -1016,13 +1016,22 @@ async def _persistir_y_responder(
                 f"{_pesos_col(objetado_en_texto)} (la IA no lo extrajo)"
             )
 
+    # 30-09-2026 (caso 2 de la prueba) — en una glosa de varios códigos, el
+    # escrito y el cuadro de tarifa van con el valor del código principal; el
+    # estado, la aceptación y el registro siguen con el de la glosa entera,
+    # como antes (`GlosaResult.valor_objetado_glosa`).
+    val_obj_codigo = val_obj
+    _val_glosa = parse_valor_cop(getattr(resultado, "valor_objetado_glosa", None) or "")
+    if _val_glosa > 0:
+        val_obj = _val_glosa
+
     _agregar_banner_tarifa_post(
         db,
         resultado,
         eps,
         tabla_excel,
         contexto_pdf,
-        val_obj,
+        val_obj_codigo,
         val_ac,
         req_id,
     )
@@ -1048,7 +1057,7 @@ async def _persistir_y_responder(
 
     tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else resultado.tipo
     cup_ext, servicio_ext = _extraer_cups_servicio(
-        tabla_excel or "", contexto_pdf, montos_excluir=[val_obj, val_ac]
+        tabla_excel or "", contexto_pdf, montos_excluir=[val_obj, val_obj_codigo, val_ac]
     )
     cod_resp_m = re.search(r"\bRE\d{4}\b", tipo_final or "")
     cod_resp = cod_resp_m.group(0) if cod_resp_m else (cod_resp_acept or "")

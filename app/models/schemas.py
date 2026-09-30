@@ -157,6 +157,10 @@ class GlosaResult(BaseModel):
     dictamen: str
     codigo_glosa: str
     valor_objetado: str
+    # 30-09-2026 — en una glosa de varios códigos, `valor_objetado` es el del
+    # código principal (el que discute su escrito) y este, el de la glosa
+    # entera, como se guardaba antes. None cuando son el mismo.
+    valor_objetado_glosa: Optional[str] = None
     paciente: str
     mensaje_tiempo: str
     color_tiempo: str

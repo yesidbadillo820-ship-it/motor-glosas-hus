@@ -116,10 +116,13 @@ def test_corre_contra_la_base_y_no_saca_datos_del_paciente(tmp_path, monkeypatch
     s.commit()
     s.close()
     monkeypatch.setattr(database, "SessionLocal", Sesion)
+    monkeypatch.setattr(database, "engine", eng)
     monkeypatch.setattr(cgf, "RAIZ", tmp_path)
 
     assert cgf.main(["--dias", "90"]) == 0
     salida = capsys.readouterr().out
+    # Dice qué base leyó, para que se sepa de dónde salen las cifras.
+    assert f"Base que se lee: {tmp_path / 'motor.db'}" in salida
     assert "2 conceptos" in salida  # la de hace 200 días no cuenta
     assert "CL" in salida and "TA" in salida and "VIEJA EPS" not in salida
     (archivo,) = (tmp_path / "data" / "conteos").glob("conteo_glosas_*.csv")
@@ -137,3 +140,42 @@ def test_el_bot_de_doble_clic_dice_con_que_permisos_y_va_con_crlf():
     texto = crudo.decode("ascii")
     assert "PERMISOS: sesion normal" in texto
     assert "tools\\contar_glosas_por_familia.py" in texto
+
+
+def test_en_una_carpeta_sin_la_base_avisa_y_no_crea_nada(tmp_path, monkeypatch, capsys):
+    """30-09-2026: Yesid la corrió desde otra copia del repositorio. Sin la
+    base, SQLite habría creado un archivo vacío y contado cero."""
+    from sqlalchemy import create_engine
+
+    import app.database as database
+
+    no_existe = tmp_path / "glosas.db"
+    monkeypatch.setattr(database, "engine", create_engine(f"sqlite:///{no_existe}"))
+    monkeypatch.setattr(cgf, "RAIZ", tmp_path)
+
+    assert cgf.main([]) == 2
+    salida = capsys.readouterr().out
+    assert "En esta carpeta no está la base del motor" in salida
+    assert "C:\\motor-glosas\\repo" in salida
+    assert not no_existe.exists()
+
+
+def test_el_bot_dice_desde_donde_y_como_en_powershell():
+    texto = (RAIZ / "tools" / "CONTAR_GLOSAS_POR_FAMILIA.cmd").read_bytes().decode("ascii")
+    assert "C:\\motor-glosas\\repo" in texto
+    assert ".\\tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd" in texto
+
+
+def test_una_base_de_0_bytes_tampoco_sirve(tmp_path, monkeypatch, capsys):
+    """En el PC hay un glosas.db de 0 bytes al lado de la base buena."""
+    from sqlalchemy import create_engine
+
+    import app.database as database
+
+    vacia = tmp_path / "glosas.db"
+    vacia.write_bytes(b"")
+    monkeypatch.setattr(database, "engine", create_engine(f"sqlite:///{vacia}"))
+    monkeypatch.setattr(cgf, "RAIZ", tmp_path)
+
+    assert cgf.main([]) == 2
+    assert "En esta carpeta no está la base del motor" in capsys.readouterr().out

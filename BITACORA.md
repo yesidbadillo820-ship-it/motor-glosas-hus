@@ -10,6 +10,115 @@
 
 ---
 
+### La medición de la fase 0: dónde está la plata de las glosas (30-09)
+
+**Lo que se hizo:** Yesid corrió `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` en
+`C:\motor-glosas\repo` (sesión normal). Cuenta las glosas guardadas en el motor en
+los últimos 90 días: **4.691 conceptos, $7.679.439.012 objetados**. Solo son cifras,
+sin datos de pacientes, y el CSV quedó en
+`data\conteos\conteo_glosas_20260930_1314.csv`.
+
+**Lo que dicen las cifras (comprobado, salen del CSV):**
+
+| Familia | Conceptos | % | Valor |
+|---|---|---|---|
+| SIN CÓDIGO | 1.429 | 30,5 % | $6.858.076.047 |
+| TA | 2.078 | 44,3 % | $314.467.912 |
+| SO | 121 | 2,6 % | $250.865.304 |
+| AU | 428 | 9,1 % | $173.253.459 |
+| CO | 520 | 11,1 % | $40.903.920 |
+| CL | 31 | 0,7 % | $22.264.675 |
+| FA | 84 | 1,8 % | $19.607.695 |
+
+- **Quién escribió el escrito:**
+  - Groq: 1.497 conceptos ($578M);
+  - sin IA (texto fijo o plantilla): 1.769 ($243M);
+  - sin dato: 1.425 ($6.858M).
+- **COOSALUD es el 59,7 % de los conceptos y el 81 % de la plata** ($6.228M).
+
+**Lo que eso cambia del plan:**
+- **El 89 % de la plata está en conceptos sin código de glosa y sin quién los
+  escribió.** Son casi los mismos 1.425 a 1.429. Todavía no se sabe qué son:
+  - puede ser lo importado de recepción que el motor nunca analizó;
+  - puede que el valor guardado sea el de la factura entera y no el objetado
+    (un promedio de $4,8M por concepto, contra $151.000 en TA).
+  - Para saberlo hay una consulta de solo cifras (en el chat del 30-09).
+  - **Hasta saberlo no se escoge por dónde empezar el generador.**
+- **Entre los que tienen código, el orden es TA, SO y AU:**
+  - **TA** tiene el 44 % de los conceptos;
+  - **SO** tiene pocos (121) pero valen mucho ($251M, unos $2M cada uno);
+  - **AU** le sigue en plata.
+  - **CL, donde se ha ido buena parte del trabajo de septiembre** (GL-4653,
+    GL-4677, GL-4680, GL-4684), es el 0,7 % de los conceptos y $22M.
+
+**Qué son los 1.429 «sin código»** (comprobado con una consulta de solo cifras
+sobre `data\motorglosas.db` y en el código de `recepcion_service.py`):
+- **Los crea el importador de recepción, no el análisis.** Es un renglón por
+  factura u objeción, con el valor total de la objeción y sin código de
+  glosa (`modelo_ia = importacion_recepcion`). 1.425 nunca pasaron por el
+  motor.
+- **Por estado:**
+  - RADICADA: 862, que entran «pendientes de análisis»;
+  - EXTEMPORÁNEA: 512, que entran **ya con su texto fijo, sin IA**;
+  - RATIFICADA: 30, también con texto fijo;
+  - LEVANTADA: 13; otros, 12.
+- **Por tipo de glosa del Excel:** administrativa 1.172, mixta 192 y médica 34.
+- **Entidades:** COOSALUD 962, Dirección de Sanidad Ejército-Dispensario 299 y
+  ADRES 81.
+- **El valor:** el más alto es $151M; 163 conceptos valen $10M o más, y 103
+  tienen el valor objetado igual al de la factura entera.
+- **Quién escribe lo que sí tiene código:**
+
+  | Familia | Quién | Conceptos | Valor |
+  |---|---|---|---|
+  | SO | Groq | 121 | $251M |
+  | TA | sin IA | 1.769 | $243M |
+  | AU | Groq | 428 | $173M |
+  | TA | Groq | 309 | $71M |
+  | CO | Groq | 520 | $41M |
+  | CL | Groq | 31 | $22M |
+  | FA | Groq | 84 | $20M |
+
+  **El 85 % de TA ya sale sin IA.** Lo que Groq escribe con más plata es SO,
+  luego AU. Por ahí empieza el generador: SO, AU, CO, la parte de TA que
+  escribe Groq, y CL de último.
+- **La segunda consulta (30-09), la cola por estado:**
+
+  | Estado | Conceptos | Valor |
+  |---|---|---|
+  | EXTEMPORÁNEA | 512 | $3.771.765.841 |
+  | RADICADA | 862 | $2.763.364.870 |
+  | LEVANTADA | 13 | $132.023.043 |
+  | REQUIERE_SOPORTES | 8 | $102.733.972 |
+  | RATIFICADA | 30 | $88.177.921 |
+
+  - **Doble cuenta:** solo 10 renglones de la cola ($120M) son de facturas que
+    ya tienen conceptos analizados con código, así que casi no la hay.
+  - **Pendientes:** de las 862 radicadas, **470 ($2.698M) tienen la fecha VENCE
+    ya pasada**. Esa fecha es la columna VENCE del Excel de recepción; no la
+    calcula el motor.
+  - **Radicadas pendientes por entidad:** COOSALUD 528 ($2.448M), Sanidad
+    Ejército-Dispensario 291 ($74M) y FAMISANAR 36 ($111M).
+  - **Lo que el motor NO sabe:** si esas pendientes se contestaron por fuera.
+    COOSALUD se contesta en su portal con `tools/responder_glosas_coosalud.py`,
+    y ese bot no le avisa al motor (ver `docs/CONTEXTO_COOSALUD.md`). Lo mismo
+    puede pasar con el SIMED del Dispensario. **Pregunta para Yesid:** ¿las 528
+    de COOSALUD ya se contestaron en el portal? Si sí, el paso nuevo del plan
+    (0.6) es que el motor lea los reportes de los bots y las marque; si no, son
+    $2.448M por contestar.
+  - **Las 512 extemporáneas ($3.772M)** ya tienen su texto fijo. El motor no sabe
+    si se radicaron.
+
+**Visto de paso:**
+- **197 conceptos ($52M) están con la entidad «OTRA / SIN DEFINIR».**
+- **El Dispensario aparece con dos nombres:** «DISPENSARIO MEDICO» (296) y
+  «DIRECCION DE SANIDAD EJERCITO - DISPENSA…» (360). Lo mismo pasa con AXA
+  COLPATRIA. Así, las cifras de una misma entidad salen partidas.
+- **Las glosas de prueba** GL-4685 a GL-4688 están dentro de la cuenta; son 5 y
+  no mueven las cifras.
+
+---
+
 ### El plan para que el motor funcione sin pagar IA (30-09)
 
 **Lo que pidió Yesid**, después de la prueba de cinco casos: «haz un plan
@@ -22139,7 +22248,11 @@ varios revisores independientes:
   - **El revisor de citas repite el mismo aviso** (5 veces la Res. 2641/2024
     en el caso 5).
   - **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** en el PC (sesión normal)
-    y pegar el resumen: dice por qué familia empezar el generador.
+    y pegar el resumen: dice por qué familia empezar el generador. Desde
+    `C:\motor-glosas\repo`, con doble clic o en PowerShell con `.\` delante.
+    El 30-09 Yesid la lanzó como `tools\...` desde
+    `D:\USUARIO CARTERA\Documents\motor-glosas-hus`. PowerShell no la
+    encontró (le falta el `.\`), y esa carpeta tampoco es la del motor.
 - **Decisiones de Yesid:**
   - **Las 14 plantillas del banco que afirman soportes:** SO-G01, SO-G02,
     SO-G04 a SO-G08, CO-G03, CO-G09, FA-G03, CL-G03, CL-G05, CL-G08 y TA-G11.
@@ -24333,13 +24446,19 @@ vez que se vuelvan a analizar. Falta:
     entero (297).
 
     Falta:
-    - **Fusionar el PR #844** y confirmar que el PC lo tiene (autodespliegue,
-      sesión normal).
+    - ~~**Fusionar el PR #844.**~~ **Hecho:** Yesid lo fusionó el 30-09 a las
+      11:42 (hora de Colombia). En GitHub los trabajos no corrieron (sin
+      minutos; se relanzaron una vez). Falta confirmar que el PC lo tiene
+      (autodespliegue, sesión normal).
+    - **Lo que vino después de la fusión va en el PR #846** (en borrador,
+      verificación local VERDE, 15.178 pruebas): cada causal con su valor
+      (caso 2), la herramienta de conteo que dice qué base lee y la medición
+      de la fase 0. La ARL del caso 5 quedó a medias, sin terminar.
     - **Volver a correr los casos 1, 2 y 4 de la prueba**, para comprobar con
       la IA de verdad que no afirma soportes y que sale un solo encabezado.
       Borrar después esas glosas de prueba.
     - **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** (sesión normal) y pegar
-      el resumen.
+      el resumen, desde `C:\motor-glosas\repo` (ver PENDIENTE).
     - **La fase 0 que falta:** el valor por código, la ARL y el aviso
       repetido.
     - **Después, la fase 1:** el OCR local (Tesseract) y el mapa de folios sin
