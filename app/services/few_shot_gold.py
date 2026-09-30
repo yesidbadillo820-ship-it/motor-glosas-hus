@@ -203,7 +203,41 @@ def obtener_ejemplos_gold(
 
     con_regimen_propio = bool(regimen_propio(eps_norm, texto_glosa, fecha_hecho=fecha_hecho))
 
-    def _es_del_regimen_de_salud(arg: str) -> bool:
+    # 30-09-2026 (aprobado por Yesid, «Tarifas»; batería B16, B25, B29 y B31).
+    # En una glosa de tarifa, con un contrato con descuento cierto y vigente en
+    # la malla contractual, no se sirve la plantilla que el propio freno
+    # bloquearía por contradecirlo (`glosa_service._contradice_la_ficha_contractual`):
+    # la TA-G01 («EN AUSENCIA DE CONTRATO BILATERAL FORMAL… ART. 87 DEL DECRETO
+    # 2423») y la TA-G02 («SOAT PLENO… LA ENTIDAD NO HA APORTADO… TARIFA
+    # PACTADA»). En modo plantilla la IA las copiaba palabra por palabra, y el
+    # escrito salía negando el contrato que el motor tiene cargado: la regla
+    # «nunca se niega un contrato que existe» (16-09-2026) no llegaba al banco.
+    ficha_del_contrato = None
+    if cod_norm.startswith("TA"):
+        try:
+            from app.services.glosa_ia_prompts import get_contrato
+
+            ficha_del_contrato = get_contrato(eps_norm, fecha_hecho)
+        except Exception:  # noqa: BLE001 — sin la malla, como antes
+            ficha_del_contrato = None
+
+    def _contradice_el_contrato(arg: str) -> bool:
+        if not ficha_del_contrato:
+            return False
+        try:
+            from app.services.glosa_service import _contradice_la_ficha_contractual
+
+            return bool(_contradice_la_ficha_contractual(arg, ficha_del_contrato))
+        except Exception:  # noqa: BLE001 — sin el freno, como antes
+            return False
+
+    def _no_sirve_para_este_caso(arg: str) -> bool:
+        if _contradice_el_contrato(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — contradice el "
+                "contrato que el motor tiene cargado"
+            )
+            return True
         if con_regimen_propio and habla_del_regimen_de_salud(arg):
             logger.info(
                 f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — razona con el "
@@ -242,7 +276,7 @@ def obtener_ejemplos_gold(
         )
         for h in hus:
             arg = (h.argumento or "").strip()
-            if len(arg) < 200 or _es_del_regimen_de_salud(arg):
+            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
             # Ronda 2 12-jun-2026: plantilla genérica con contrato de OTRA
             # EPS (la IA lo copia verbatim) — no inyectar.
@@ -281,7 +315,7 @@ def obtener_ejemplos_gold(
         )
         for g in gold:
             arg = (g.argumento or "").strip()
-            if len(arg) < 200 or _es_del_regimen_de_salud(arg):
+            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
             # Evitar duplicados con banco HUS
             if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
@@ -321,7 +355,7 @@ def obtener_ejemplos_gold(
         )
         for r in rows:
             arg = (r.dictamen or "").strip()
-            if len(arg) < 200 or _es_del_regimen_de_salud(arg):
+            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
             # Evitar duplicados: ya tenemos uno con este texto
             if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
@@ -374,7 +408,7 @@ def obtener_ejemplos_gold(
             )
             for p in precedentes:
                 arg = (p.get("extracto_dictamen") or "").strip()
-                if len(arg) < 200 or arg[:200] in _ya or _es_del_regimen_de_salud(arg):
+                if len(arg) < 200 or arg[:200] in _ya or _no_sirve_para_este_caso(arg):
                     continue
                 # Los precedentes BM25 vienen de OTRAS EPS/códigos: si citan un
                 # contrato ajeno, la IA lo arrastraría — no inyectar.

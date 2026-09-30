@@ -6958,7 +6958,14 @@ def _parrafo_cobertura_soat(eps: str, con_certificado: bool) -> str:
 
 
 def _parrafo_tarifario_determinista(
-    texto_glosa: str, ficha_contrato: Optional[dict], valor_objetado: str = ""
+    texto_glosa: str,
+    ficha_contrato: Optional[dict],
+    valor_objetado: str = "",
+    *,
+    eps: Optional[str] = None,
+    fecha_hecho=None,
+    codigo: str = "",
+    cuenta=None,
 ) -> str:
     """El párrafo que contesta el tope contractual, armado en Python.
 
@@ -6982,7 +6989,23 @@ def _parrafo_tarifario_determinista(
     from app.services.glosa_ia_prompts import FAMILIAS_DE_OBJECION
 
     fam = next((f for f in FAMILIAS_DE_OBJECION if f[0] == "tarifa"), None)
-    if fam is None or not texto_glosa or not fam[2].search(texto_glosa.upper()):
+    if not texto_glosa:
+        return ""
+    habla_de_tope = bool(fam is not None and fam[2].search(texto_glosa.upper()))
+    # 30-09-2026 (aprobado por Yesid, «Tarifas: el motor pone la cuenta»). Con
+    # la entidad y la fecha, el contrato se dice con la premisa aprobada el
+    # 16-09 (`_premisa_del_contrato`, de la malla contractual), que nunca niega
+    # un contrato que existe. La de abajo decía «NO EXISTE ACUERDO DE
+    # VOLUNTADES SUSCRITO CON LA ENTIDAD» al Dispensario y a NUEVA EPS con el
+    # plazo del contrato vencido; no se había notado porque este párrafo nunca
+    # llegaba al escrito (ver `_antes_de_la_peticion`). Y en una glosa de
+    # tarifa (TA) va aunque la entidad no hable de tope, si la malla conoce el
+    # contrato: es donde el escrito tiene que decir qué contrato rige y cuánto.
+    premisa = ""
+    if eps and _hay_contrato_en_la_malla(eps):
+        premisa = _premisa_del_contrato(eps, fecha_hecho).strip()
+    es_de_tarifa = str(codigo or "").strip().upper().startswith("TA")
+    if not habla_de_tope and not (es_de_tarifa and premisa):
         return ""
 
     ficha = ficha_contrato or {}
@@ -6992,7 +7015,9 @@ def _parrafo_tarifario_determinista(
     sin_contrato = not numero or "SIN CONTRATO" in numero.upper()
 
     partes: list[str] = ["EN CUANTO A LA OBJECIÓN TARIFARIA:"]
-    if sin_contrato:
+    if premisa:
+        partes.append(premisa)
+    elif sin_contrato:
         partes.append(
             "NO EXISTE ACUERDO DE VOLUNTADES SUSCRITO CON LA ENTIDAD, DE MODO QUE "
             "NO HAY TOPE CONTRACTUAL QUE PUEDA INVOCARSE. A FALTA DE PACTO, LAS "
@@ -7021,22 +7046,58 @@ def _parrafo_tarifario_determinista(
             + "."
         )
 
-    partes.append(
-        "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
-        "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
-        "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. LA SUSTITUCIÓN "
-        "UNILATERAL DE LA TARIFA EN VÍA DE GLOSA VULNERA EL PRINCIPIO PACTA "
-        "SUNT SERVANDA (ART. 1602 DEL CÓDIGO CIVIL) Y LA BUENA FE CONTRACTUAL "
-        "(ART. 871 DEL CÓDIGO DE COMERCIO), Y REQUIERE ACUERDO MODIFICATORIO "
-        "ENTRE LAS PARTES."
+    # La cuenta del motor (`generador.tarifas.cuenta_de_tarifa`), con cifras
+    # comprobadas del anexo del contrato. Sin repetir el número del contrato si
+    # la premisa ya lo nombró.
+    _texto_cuenta = (
+        cuenta.texto(" ".join(partes)) if hasattr(cuenta, "texto") else str(cuenta or "")
     )
+    if _texto_cuenta.strip():
+        partes.append(_texto_cuenta.strip())
+    if habla_de_tope:
+        partes.append(
+            "LA ENTIDAD NO IDENTIFICA LA CLÁUSULA NI EL ANEXO DONDE CONSTARÍA EL "
+            "TOPE QUE ALEGA. SE SOLICITA QUE LO PRECISE: UN TOPE QUE NO CONSTA POR "
+            "ESCRITO EN EL ACUERDO NO ES OPONIBLE AL PRESTADOR. LA SUSTITUCIÓN "
+            "UNILATERAL DE LA TARIFA EN VÍA DE GLOSA VULNERA EL PRINCIPIO PACTA "
+            "SUNT SERVANDA (ART. 1602 DEL CÓDIGO CIVIL) Y LA BUENA FE CONTRACTUAL "
+            "(ART. 871 DEL CÓDIGO DE COMERCIO), Y REQUIERE ACUERDO MODIFICATORIO "
+            "ENTRE LAS PARTES."
+        )
     if valor_objetado:
         partes.append(
             f"SE SOLICITA EL DESGLOSE ARITMÉTICO DE LOS {valor_objetado} OBJETADOS: "
-            "VALOR UNITARIO RECONOCIDO, TOPE QUE SE APLICA Y NORMA O CLÁUSULA "
-            "QUE LO SUSTENTA."
+            + (
+                "VALOR UNITARIO RECONOCIDO, TOPE QUE SE APLICA Y NORMA O CLÁUSULA QUE LO SUSTENTA."
+                if habla_de_tope
+                else "EL VALOR QUE RECONOCE Y LA CLÁUSULA O LA NORMA EN QUE SE APOYA."
+            )
         )
     return " ".join(partes)
+
+
+def _antes_de_la_peticion(argumento: str, parrafo: str) -> str:
+    """El párrafo del motor, justo antes de la oración de la petición.
+
+    30-09-2026 (batería de prueba). El párrafo de tarifa del motor (01-09-2026)
+    se pegaba DESPUÉS de la petición, y `truncar_despues_de_levantamiento` —que
+    corta todo lo que va después de «SE SOLICITA… LEVANTAMIENTO… DE LA GLOSA»—
+    lo borraba: no salió en ningún escrito de tarifa de la batería. Antes de la
+    petición sobrevive, y la petición sigue de última. Sin petición, al final,
+    como antes.
+    """
+    from app.services.dictamen_postprocesor import _CIERRE_ANCLA, _RE_FIN_ORACION
+
+    texto = argumento or ""
+    if not parrafo:
+        return texto
+    m = _CIERRE_ANCLA.search(texto)
+    if not m:
+        return (texto.rstrip() + " " + parrafo.strip()).strip()
+    inicio = 0
+    for fin in _RE_FIN_ORACION.finditer(texto, 0, m.start()):
+        inicio = fin.end()
+    return (texto[:inicio].rstrip() + " " + parrafo.strip() + " " + texto[inicio:].lstrip()).strip()
 
 
 # Con qué NO puede empezar el nombre de un servicio. Si el renglón arranca por
@@ -11986,6 +12047,30 @@ class GlosaService:
                         "el motor SÍ encontró tarifa pactada para esta glosa",
                         antes - len(few_shots),
                     )
+            # 30-09-2026 (aprobado por Yesid, «Tarifas»): y, en una glosa de
+            # tarifa, las que el freno de abajo bloquearía por contradecir el
+            # contrato de la malla (SOAT pleno, sin contrato, «no ha aportado la
+            # tarifa pactada», el art. 87). Lo mismo que el banco
+            # (`few_shot_gold.obtener_ejemplos_gold`). La pista del gestor se queda.
+            if few_shots and str(codigo_det or "").upper().startswith("TA"):
+                try:
+                    from app.services.glosa_ia_prompts import get_contrato as _get_ctr_fs
+
+                    _ficha_fs = _get_ctr_fs(str(data.eps or ""), _fecha_servicio)
+                    antes = len(few_shots)
+                    few_shots = [
+                        e
+                        for e in few_shots
+                        if (hint_gestor and e == hint_gestor)
+                        or not _contradice_la_ficha_contractual(e or "", _ficha_fs)
+                    ]
+                    if len(few_shots) < antes:
+                        logger.info(
+                            f"[CONTRATO] {antes - len(few_shots)} ejemplo(s) contradicen el "
+                            "contrato de la malla y no se usan"
+                        )
+                except Exception as _e_fs_ctr:
+                    logger.debug(f"[CONTRATO] ejemplos no filtrados: {_e_fs_ctr}")
 
             # 30-09-2026 (aprobado por Yesid, «Plantillas SO sin soportes»): sin
             # ningún soporte a la vista, los ejemplos que afirman que un documento
@@ -13419,14 +13504,26 @@ class GlosaService:
                 # Con la prohibición de dinero en el system prompt, la IA no debe
                 # tocar el tema: la defensa económica la arma esta capa, con los
                 # datos de la malla. Se inyecta siempre que la glosa objete plata.
-                if arg_ia and _la_glosa_objeta_plata(texto_base):
+                # 30-09-2026 (aprobado por Yesid, «Tarifas: el motor pone la
+                # cuenta»): también en toda glosa TA, con la cuenta del motor
+                # cuando tiene cifras comprobadas, y ANTES de la petición: pegado
+                # después, `truncar_despues_de_levantamiento` lo borraba siempre.
+                _es_ta_pt = str(codigo_det or "").strip().upper().startswith("TA")
+                if arg_ia and (_la_glosa_objeta_plata(texto_base) or _es_ta_pt):
+                    from app.services.generador.tarifas import cuenta_de_tarifa
+
+                    _cuenta_tarifa = cuenta_de_tarifa(info_tarifa, codigo_det)
                     _parr_tar = _parrafo_tarifario_determinista(
                         texto_base,
                         locals().get("_ficha_vig"),
                         str(locals().get("valor_raw") or ""),
+                        eps=str(data.eps or ""),
+                        fecha_hecho=_fecha_servicio,
+                        codigo=str(codigo_det or ""),
+                        cuenta=_cuenta_tarifa,
                     )
                     if _parr_tar:
-                        arg_ia = arg_ia.rstrip() + " " + _parr_tar
+                        arg_ia = _antes_de_la_peticion(arg_ia, _parr_tar)
                         _correcciones_previas.append(
                             "La glosa objetaba el tope tarifario y la argumentación no "
                             "lo resolvía. Agregué el párrafo con el contrato, la tarifa "
@@ -16125,6 +16222,35 @@ class GlosaService:
                 logger.info("[COBRO-DOBLE] la entidad precisa un cobro doble — decide el auditor")
         except Exception as _e_cd:
             logger.debug(f"[COBRO-DOBLE] aviso no agregado: {_e_cd}")
+
+        # ── La cuenta de la tarifa favorece a la entidad: lo decide el auditor ──
+        # 30-09-2026 (aprobado por Yesid, «Tarifas: el motor pone la cuenta»).
+        # Si con el anexo del contrato se facturó más de lo pactado, o la entidad
+        # ya reconoció lo pactado, el motor no pone esas cifras en un escrito que
+        # pide el levantamiento (`generador.tarifas`): recomienda REVISAR y le
+        # dice al auditor la diferencia, para que él decida.
+        try:
+            _ct = locals().get("_cuenta_tarifa")
+            if _ct is not None and _ct.decide_el_auditor:
+                from html import escape as html_escape
+
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LA CUENTA DE LA TARIFA '
+                    "FAVORECE A LA ENTIDAD: LO DECIDE EL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    f"{html_escape(_ct.aviso)} El motor no recomienda defender el 100 %."
+                    "</p></div>"
+                )
+                logger.info(
+                    f"[CUENTA-TARIFA] favorece a la entidad — decide el auditor: {_ct.aviso}"
+                )
+        except Exception as _e_ct:
+            logger.debug(f"[CUENTA-TARIFA] aviso no agregado: {_e_ct}")
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
