@@ -32,7 +32,7 @@ import re
 
 
 def agente_juridico(
-    codigo_glosa: str, eps: str, etapa: str, texto_glosa: str | None = None
+    codigo_glosa: str, eps: str, etapa: str, texto_glosa: str | None = None, fecha_hecho=None
 ) -> dict:
     """Devuelve citas normativas especializadas según tipo de glosa + contexto.
 
@@ -54,7 +54,7 @@ def agente_juridico(
     # aunque el texto hable de accidente de trabajo.
     from app.services.glosa_ia_prompts import regimen_es_arl
 
-    es_arl = regimen_es_arl(eps, texto_glosa)
+    es_arl = regimen_es_arl(eps, texto_glosa, fecha_hecho=fecha_hecho)
 
     resultado = {
         "normas_primarias": [],
@@ -474,6 +474,7 @@ def orquestar_dictamen(
     valor_facturado: float = 0.0,
     valor_reconocido: float = 0.0,
     texto_glosa: str | None = None,
+    fecha_hecho=None,
 ) -> str:
     """Combina la salida de los 4 agentes en un bloque de contexto que se
     inyecta al user_prompt del LLM. El LLM recibe toda esta info curada
@@ -481,7 +482,7 @@ def orquestar_dictamen(
 
     Retorna un string listo para concatenar al user_prompt.
     """
-    jur = agente_juridico(codigo_glosa, eps, etapa, texto_glosa)
+    jur = agente_juridico(codigo_glosa, eps, etapa, texto_glosa, fecha_hecho=fecha_hecho)
     clin = agente_clinico(cups, servicio, tipo_servicio)
     tar = agente_tarifario(
         modalidad=modalidad,

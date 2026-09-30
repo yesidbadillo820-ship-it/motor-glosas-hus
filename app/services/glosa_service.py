@@ -8262,7 +8262,15 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
     """
     if not texto or not issues:
         return texto
-    falsas = [i for i in issues if (i or {}).get("tipo") == "CITA_LITERAL_FALSA"]
+    # 30-09-2026 (revisión del caso 5): sin las de la forma «"…" (ART. N …)».
+    # Esta red no reescribe esa forma, y su huella (los primeros caracteres)
+    # hacía reescribir o borrar OTRA cita que empezara igual.
+    falsas = [
+        i
+        for i in issues
+        if (i or {}).get("tipo") == "CITA_LITERAL_FALSA"
+        and (i or {}).get("forma") != "referencia_detras"
+    ]
     if not falsas:
         return texto
 
@@ -10836,18 +10844,6 @@ class GlosaService:
         hint_gestor: str = "",
         pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
     ) -> GlosaResult:
-        # 30-09-2026 (revisión del caso 5, POSITIVA): a una ARL no se le sirven
-        # ejemplos del régimen de salud. La pantalla de análisis no los manda
-        # desde el 05-08 (`analizar._obtener_few_shots`); el lote
-        # (/glosas/generar-lote) sí los mandaba, sacados del mismo banco (la
-        # CO-G01 del plan de beneficios). Se quitan aquí, para todos los que
-        # llamen. La pista del gestor, que se suma abajo, se queda.
-        if few_shots:
-            from app.services.glosa_ia_prompts import regimen_es_arl
-
-            if regimen_es_arl(str(data.eps or ""), str(data.tabla_excel or "")):
-                logger.info("[FEW-SHOT] ARL: los ejemplos del régimen de salud no se usan")
-                few_shots = []
         # `hint_gestor` se inyecta como contexto adicional al few_shots
         # cuando viene del módulo memoria_gestor — lleva el estilo
         # personal de refinamiento del auditor logueado.
@@ -10932,6 +10928,19 @@ class GlosaService:
                 self._eps_alerta_actual = _eps_alerta
         except Exception as _e_eps:
             logger.debug(f"[EPS-CORREGIDA] no aplicada: {_e_eps}")
+
+        # 30-09-2026 (revisión del caso 5, POSITIVA): a una ARL no se le sirven
+        # ejemplos del régimen de salud. La pantalla de análisis no los manda
+        # desde el 05-08 (`analizar._obtener_few_shots`); el lote
+        # (/glosas/generar-lote) sí los mandaba, sacados del mismo banco (la
+        # CO-G01 del plan de beneficios). Se quitan aquí, para todos los que
+        # llamen, ya con la entidad corregida. La pista del gestor se queda.
+        if few_shots:
+            from app.services.glosa_ia_prompts import regimen_es_arl
+
+            if regimen_es_arl(str(data.eps or ""), texto_base, fecha_hecho=_fecha_servicio):
+                logger.info("[FEW-SHOT] ARL: los ejemplos del régimen de salud no se usan")
+                few_shots = [hint_gestor] if hint_gestor else []
 
         # Mejora #3: flag de salida estructurada, leído una vez. Gobierna
         # tanto la inyección al prompt (abajo) como el parseo/validación
@@ -11788,9 +11797,11 @@ class GlosaService:
                 # 100 — justo la norma que el bloque ARL prohíbe. El prompt
                 # se contradecía a sí mismo y ganaba la orden más concreta
                 # (05-08-2026, glosa de POSITIVA por accidente de trabajo).
-                from app.services.glosa_ia_prompts import _es_pagador_arl as _es_arl_pag
+                from app.services.glosa_ia_prompts import regimen_es_arl as _es_arl_reg
 
-                _es_arl_caso = _es_arl_pag(str(data.eps or ""), texto_base)
+                _es_arl_caso = _es_arl_reg(
+                    str(data.eps or ""), texto_base, fecha_hecho=_fecha_servicio
+                )
                 _punto_3 = (
                     "3. Marco sustantivo: Decreto-Ley 1295/1994, Ley 1562/2012 y\n"
                     "   Ley 776/2002 (riesgos laborales). NO cites Ley 100 ni PBS.\n"
@@ -12417,6 +12428,7 @@ class GlosaService:
                     # El mismo texto que recibe el prompt: decide si el art.
                     # 168 viene al caso (24-09-2026).
                     texto_glosa=texto_base,
+                    fecha_hecho=_fecha_servicio,
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes
@@ -12443,6 +12455,7 @@ class GlosaService:
                         str(data.eps),
                         codigo_det,
                         texto_glosa=texto_base,
+                        fecha_hecho=_fecha_servicio,
                     )
                 finally:
                     _db_fs.close()

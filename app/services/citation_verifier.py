@@ -131,6 +131,28 @@ def _llave_de_la_cita(art, tipo, num, anio) -> tuple:
     return (str(art), tipo_llano.decode().upper(), str(num or "").lstrip("0"), str(anio))
 
 
+# Lo que se quita de una transcripción antes de buscarla en la glosa: la
+# aclaración «(SIC)» y los cortes «[...]», «(...)», «…».
+_CORTES_DE_TRANSCRIPCION = re.compile(
+    r"\(\s*SIC\s*\)|\[\s*(?:\.{3}|…)\s*\]|\(\s*(?:\.{3}|…)\s*\)|\.{3}|…", re.IGNORECASE
+)
+
+
+def _esta_en_lo_leido(cita: str, leido_normalizado: str) -> bool:
+    """¿La cita es una transcripción de la glosa o de los soportes?
+
+    Entera, o por pedazos cuando la transcripción lleva «(SIC)» o cortes
+    «[...]»: cada pedazo de tres palabras o más tiene que estar en lo leído.
+    """
+    if not leido_normalizado:
+        return False
+    if _normalizar(cita) in leido_normalizado:
+        return True
+    pedazos = [_normalizar(p) for p in _CORTES_DE_TRANSCRIPCION.split(cita)]
+    largos = [p for p in pedazos if len(p.split()) >= 3]
+    return len(pedazos) > 1 and bool(largos) and all(p in leido_normalizado for p in largos)
+
+
 def _un_aviso_por_hallazgo(issues: list[dict]) -> list[dict]:
     """El mismo hallazgo repetido sale una sola vez, con `veces` = cuántas.
 
@@ -1395,15 +1417,22 @@ def verificar_citas(
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
     ]
+    # Las de la forma nueva se anotan aparte (revisión del 30-09): su aviso
+    # lleva `forma`, y la red que quita comillas no lo usa para reescribir
+    # otras citas que empiecen igual.
+    referidas_detras: set[int] = set()
     if evidencia is not None:
-        _ya = {_normalizar(c) for c in citas_literales}
+        _de_otras = {_normalizar(c) for c in citas_literales}
         _leido = _normalizar(evidencia)
         for c in PAT_CITA_REFERIDA_DETRAS.findall(texto):
             c = c.strip()
             cn = _normalizar(c)
-            if cn and cn not in _ya and cn not in _leido:
-                _ya.add(cn)
-                citas_literales.append(c)
+            # Ya la contó otra red, o es transcripción de la glosa o los soportes.
+            if not cn or cn in _de_otras or _esta_en_lo_leido(c, _leido):
+                continue
+            # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
+            referidas_detras.add(len(citas_literales))
+            citas_literales.append(c)
     if citas_literales:
         # Construir corpus completo de TODOS los textos normativos para búsqueda
         corpus_normas = " ".join(
@@ -1435,7 +1464,7 @@ def verificar_citas(
             )
         except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
             pass
-        for cita in citas_literales:
+        for _n_cita, cita in enumerate(citas_literales):
             total_citas += 1
             cita_norm = _normalizar(cita)
             # ── Cita VACÍA ────────────────────────────────────────────────
@@ -1496,6 +1525,11 @@ def verificar_citas(
                             "sugerencia": (
                                 "Reemplaza el texto entre comillas por una cita literal de una "
                                 "norma o cláusula real, o quita las comillas si solo querías parafrasear."
+                            ),
+                            **(
+                                {"forma": "referencia_detras"}
+                                if _n_cita in referidas_detras
+                                else {}
                             ),
                         }
                     )

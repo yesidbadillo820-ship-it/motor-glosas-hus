@@ -138,6 +138,7 @@ def test_con_un_espacio_despues_de_la_comilla_se_cuenta_una_vez():
         "“ EL ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE LA IPS TIENE DERECHO A RESPONDER "
         "A LAS GLOSAS SIN RESTRICCIONES INDEBIDAS” (ART. 56 LEY 1438 DE 2011)."
     )
+    assert PAT_CITA_REFERIDA_DETRAS.findall(texto), "la forma nueva sí la reconoce"
     reporte = verificar_citas(texto, eps="FAMISANAR EPS", evidencia="")
     assert len(_falsas(reporte)) == 1, _falsas(reporte)
 
@@ -178,3 +179,51 @@ def test_la_red_que_quita_comillas_no_la_reescribe():
 
     reporte = verificar_citas(INVENTADAS_CASO5, eps="POSITIVA", evidencia=GLOSA_CASO5)
     assert _descomillar_citas_falsas(INVENTADAS_CASO5, reporte["issues"]) == INVENTADAS_CASO5
+
+
+# ── 4. Lo que encontró la segunda revisión (30-09) ───────────────────────
+def test_otra_cita_que_empieza_igual_no_se_reescribe():
+    """La red que quita comillas compara por los primeros caracteres: una cita
+    de la forma nueva marcada le hacía borrar o reescribir OTRA cita que
+    empezara igual. Ahora esa red no usa los avisos de la forma nueva."""
+    from app.services.glosa_service import _descomillar_citas_falsas
+
+    for texto in (
+        # Una cita corta que empieza igual: se borraba la oración entera.
+        "LA DEFENSA SE FUNDA EN «EL DERECHO A LA SALUD», QUE LA ENTIDAD DESCONOCE. ADEMÁS, "
+        "“EL DERECHO A LA SALUD ES UN DERECHO FUNDAMENTAL QUE DEBE SER GARANTIZADO POR EL "
+        "ESTADO” (ART. 2 LEY 1751 DE 2015). SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+        # Una cita verdadera que empieza igual: quedaba «EN LOS TÉRMINOS DE…».
+        "LA LEY ESTATUTARIA AMPARA AL PACIENTE AL SEÑALAR QUE «EL DERECHO FUNDAMENTAL A LA "
+        "SALUD ES AUTÓNOMO», Y ADEMÁS QUE “EL DERECHO FUNDAMENTAL A LA SALUD ES AUTÓNOMO Y "
+        "OBLIGA A LA ENTIDAD A PAGAR SIN DILACIONES” (ART. 2 LEY 1751 DE 2015).",
+    ):
+        reporte = verificar_citas(texto, eps="FAMISANAR EPS", evidencia=GLOSA_CASO5)
+        marcadas = [i for i in reporte["issues"] if i.get("forma") == "referencia_detras"]
+        assert marcadas, "la forma nueva sí se marca"
+        assert _descomillar_citas_falsas(texto, reporte["issues"]) == texto
+
+
+def test_la_transcripcion_con_cortes_o_sic_no_se_marca():
+    glosa = (
+        "SO3401 - NO SE EVIDENCIA SOPORTE DE LA ATENCION PRESTADA EN LA FECHA FACTURADA - "
+        "VALOR OBJETADO: $ 120.000"
+    )
+    for cita in (
+        "“NO SE EVIDENCIA SOPORTE […] EN LA FECHA FACTURADA”",
+        "“NO SE EVIDENCIA SOPORTE DE LA ATENCION PRESTADA (SIC) EN LA FECHA FACTURADA”",
+    ):
+        texto = f"LA AUDITORÍA DICE {cita} (ART. 22 DECRETO 4747 DE 2007), SIN PRECISAR QUÉ FALTA."
+        assert PAT_CITA_REFERIDA_DETRAS.findall(texto), cita
+        assert _falsas(verificar_citas(texto, eps="NUEVA EPS", evidencia=glosa)) == [], cita
+
+
+def test_la_misma_cita_inventada_dos_veces_cuenta_dos():
+    cita = (
+        "“LOS PLANES DE BENEFICIOS DEBEN INCLUIR LA TOTALIDAD DE LOS SERVICIOS DE SALUD "
+        "OBLIGATORIOS” (ART. 48 LEY 100 DE 1993)"
+    )
+    texto = f"PRIMERO, {cita}. SEGUNDO, SE REITERA QUE {cita}."
+    reporte = verificar_citas(texto, eps="POSITIVA", evidencia=GLOSA_CASO5)
+    (aviso,) = [i for i in reporte["issues"] if i["tipo"] == "CITA_LITERAL_FALSA"]
+    assert aviso["veces"] == 2

@@ -2210,9 +2210,13 @@ def _es_pagador_arl(eps: str | None, texto_glosa: str | None) -> bool:
     """
     eps_up = (eps or "").upper()
     txt = texto_glosa or ""
-    # Por nombre EPS
+    # Por nombre EPS. 30-09-2026: el de una sola palabra («POSITIVA»,
+    # «AURORA») tiene que arrancar una palabra; «CLINICA LAURORA» no es ARL.
     for token in _TOKENS_ARL_CANONICAS:
-        if token in eps_up:
+        if " " in token:
+            if token in eps_up:
+                return True
+        elif re.search(rf"(?<![A-ZÁÉÍÓÚÑ]){re.escape(token)}", eps_up):
             return True
     # Por texto (al menos 1 marcador fuerte)
     if _RE_ARL_O_LABORAL.search(txt):
@@ -2275,7 +2279,12 @@ def _detectar_regimen_especial(
     return bloque_elegido
 
 
-def regimen_es_arl(eps: str | None, texto_glosa: str | None, contrato_tipo: str = "") -> bool:
+def regimen_es_arl(
+    eps: str | None,
+    texto_glosa: str | None,
+    contrato_tipo: str | None = None,
+    fecha_hecho=None,
+) -> bool:
     """¿La glosa va con el régimen de riesgos laborales?
 
     Lo mismo que decide el bloque de régimen del prompt
@@ -2288,10 +2297,18 @@ def regimen_es_arl(eps: str | None, texto_glosa: str | None, contrato_tipo: str 
     30-09-2026, revisión del caso 5: con solo `_es_pagador_arl` (el texto
     primero), a un Dispensario con «ACCIDENTE DE TRABAJO» en la glosa se le
     pedían las normas de riesgos laborales al lado de las del régimen
-    militar.
+    militar. Sin `contrato_tipo`, se toma el del contrato vigente a la fecha
+    del servicio, igual que el prompt: HDI o Colmena son ARL por su contrato,
+    y «DSE EJERCITO» es el Dispensario por el suyo, aunque el nombre no lo
+    diga.
     """
+    if contrato_tipo is None:
+        try:
+            contrato_tipo = str(get_contrato(eps or "", fecha_hecho).get("tipo", "") or "")
+        except Exception:  # noqa: BLE001 — sin contrato, lo que digan el nombre y el texto
+            contrato_tipo = ""
     return "RIESGOS LABORALES" in _detectar_regimen_especial(
-        eps or "", contrato_tipo or "", texto_glosa or ""
+        eps or "", contrato_tipo, texto_glosa or ""
     )
 
 
@@ -3735,6 +3752,7 @@ def build_user_prompt(
             codigo_glosa=str(codigo or ""),
             texto_glosa=str(texto_glosa or ""),
             familia=prefijo,
+            fecha_hecho=fecha_hecho,
         )
         if not _ctx.es_vacio():
             bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt()
@@ -3781,7 +3799,9 @@ def build_user_prompt(
         try:
             from app.services.banco_respuestas_hus import bloque_banco_respuestas
 
-            if not regimen_es_arl(str(eps or ""), texto_glosa):
+            if not regimen_es_arl(
+                str(eps or ""), texto_glosa, str((contrato or {}).get("tipo", "") or "")
+            ):
                 banco_str = bloque_banco_respuestas(codigo or "", max_ejemplos=2)
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str

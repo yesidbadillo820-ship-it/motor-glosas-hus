@@ -776,6 +776,7 @@ def construir_contexto(
     codigo_glosa: str,
     texto_glosa: str,
     familia: str = "",
+    fecha_hecho=None,
 ) -> ContextoContractual:
     """Punto de entrada — junta CUPS, tarifas, cláusulas y régimen especial.
 
@@ -808,7 +809,9 @@ def construir_contexto(
     from app.services.glosa_ia_prompts import regimen_es_arl
 
     ctx.soportes_recomendados = _soportes_por_familia(
-        fam, ctx.cups_detectados, es_arl=regimen_es_arl(eps_norm, texto_glosa)
+        fam,
+        ctx.cups_detectados,
+        es_arl=regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho),
     )
 
     # 5-7) Metadatos del contrato + cláusulas + tarifas pactadas (BD)

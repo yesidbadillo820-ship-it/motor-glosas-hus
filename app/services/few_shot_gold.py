@@ -66,6 +66,7 @@ def obtener_ejemplos_gold(
     codigo: str,
     max_ejemplos: int = _MAX_EJEMPLOS,
     texto_glosa: str = "",
+    fecha_hecho=None,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -103,7 +104,7 @@ def obtener_ejemplos_gold(
     # régimen del prompt (`regimen_es_arl`).
     from app.services.glosa_ia_prompts import regimen_es_arl
 
-    if regimen_es_arl(eps_norm, texto_glosa):
+    if regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho):
         logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
         return []
 

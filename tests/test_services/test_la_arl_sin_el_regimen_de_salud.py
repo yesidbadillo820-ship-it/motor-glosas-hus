@@ -372,3 +372,57 @@ async def test_el_lote_tampoco_le_pasa_los_ejemplos_a_una_arl(monkeypatch, banco
         monkeypatch, banco, "FAMISANAR EPS", GLOSA_EPS, few_shots=[co_g01]
     )
     assert "CON CARGO A LA UPC" in system_eps
+
+
+# ── 7. Lo que encontró la segunda revisión (30-09) ───────────────────────
+def test_una_arl_por_su_contrato_aunque_el_texto_no_lo_diga():
+    """HDI o Colmena son ARL por su contrato (malla contractual), igual que en
+    el bloque de régimen del prompt."""
+    from app.services.glosa_ia_prompts import regimen_es_arl
+    from app.services.multi_agente import agente_juridico
+
+    assert regimen_es_arl("HDI SEGUROS", GLOSA_EPS)
+    assert regimen_es_arl("COLMENA SEGUROS", GLOSA_EPS)
+    primarias = " | ".join(
+        agente_juridico("CO0801", "HDI SEGUROS", "RESPUESTA A GLOSA", GLOSA_EPS)["normas_primarias"]
+    )
+    assert "5269" not in primarias and "1295" in primarias
+    assert "BANCO DE RESPUESTAS DEL HUS" not in _prompt("HDI SEGUROS", GLOSA_EPS)
+
+
+def test_un_alias_del_dispensario_se_decide_con_la_fecha_del_servicio():
+    """«DSE EJERCITO» es el Dispensario por su contrato mientras estuvo vigente:
+    con «accidente de trabajo» en el texto, sigue sin ser ARL."""
+    from datetime import date
+
+    from app.services.glosa_ia_prompts import regimen_es_arl
+
+    assert not regimen_es_arl("DSE EJERCITO", GLOSA_CASO5, fecha_hecho=date(2026, 3, 15))
+
+
+def test_una_clinica_con_aurora_en_el_nombre_no_es_arl():
+    from app.services.glosa_ia_prompts import _es_pagador_arl, regimen_es_arl
+
+    assert not _es_pagador_arl("CLINICA LAURORA", GLOSA_EPS)
+    assert not regimen_es_arl("CLINICA LAURORA", GLOSA_EPS)
+
+
+@pytest.mark.asyncio
+async def test_los_ejemplos_se_quitan_con_la_entidad_ya_corregida(monkeypatch, banco):
+    """Selector en el Dispensario y el texto dice POSITIVA: el motor corrige la
+    entidad a POSITIVA, y los ejemplos se quitan después de corregirla."""
+    import json as _json
+
+    plantillas = _json.loads(
+        (RAIZ / "data" / "plantillas_hus_base.json").read_text(encoding="utf-8")
+    )["plantillas"]
+    co_g01 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G01")
+    system, _ = await _prompts_del_motor(
+        monkeypatch,
+        banco,
+        "DISPENSARIO MEDICO",
+        "ARL POSITIVA - " + GLOSA_CASO5,
+        few_shots=[co_g01],
+    )
+    assert "RIESGOS LABORALES" in system
+    assert "CON CARGO A LA UPC" not in system
