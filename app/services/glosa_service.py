@@ -3523,6 +3523,24 @@ def _contradice_la_ficha_contractual(argumento: str, ficha) -> list[str]:
     return hallazgos
 
 
+def _ejemplos_que_no_contradicen_el_contrato(
+    ejemplos: list[str], ficha, pista_del_gestor: str = ""
+) -> list[str]:
+    """Los ejemplos de una glosa de tarifa que este freno no bloquearía.
+
+    30-09-2026 (aprobado por Yesid, «Tarifas»): la TA-G01 («EN AUSENCIA DE
+    CONTRATO BILATERAL FORMAL…») y la TA-G02 («SOAT PLENO…») se servían como
+    ejemplo aunque el motor tiene el contrato, y el escrito salía negándolo. La
+    pista del gestor se queda siempre.
+    """
+    return [
+        e
+        for e in ejemplos or []
+        if (pista_del_gestor and e == pista_del_gestor)
+        or not _contradice_la_ficha_contractual(e or "", ficha)
+    ]
+
+
 # ── Una glosa de tarifa que no trae una sola cifra ───────────────────────
 #
 # 15-09-2026 (mesa de pruebas, tanda 2). Los CINCO dictámenes de tarifa se
@@ -12058,12 +12076,9 @@ class GlosaService:
 
                     _ficha_fs = _get_ctr_fs(str(data.eps or ""), _fecha_servicio)
                     antes = len(few_shots)
-                    few_shots = [
-                        e
-                        for e in few_shots
-                        if (hint_gestor and e == hint_gestor)
-                        or not _contradice_la_ficha_contractual(e or "", _ficha_fs)
-                    ]
+                    few_shots = _ejemplos_que_no_contradicen_el_contrato(
+                        few_shots, _ficha_fs, hint_gestor
+                    )
                     if len(few_shots) < antes:
                         logger.info(
                             f"[CONTRATO] {antes - len(few_shots)} ejemplo(s) contradicen el "
@@ -13522,8 +13537,10 @@ class GlosaService:
                         codigo=str(codigo_det or ""),
                         cuenta=_cuenta_tarifa,
                     )
+                    # Se agrega de último, justo antes de armar el dictamen (ver
+                    # «EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO» más abajo): la
+                    # autocrítica puede reescribir el argumento, y la IA soltarlo.
                     if _parr_tar:
-                        arg_ia = _antes_de_la_peticion(arg_ia, _parr_tar)
                         _correcciones_previas.append(
                             "La glosa objetaba el tope tarifario y la argumentación no "
                             "lo resolvía. Agregué el párrafo con el contrato, la tarifa "
@@ -13977,7 +13994,12 @@ class GlosaService:
                                 self._xml("argumento", _res_refinado, "")
                             )
                             if _arg_refinado and len(_arg_refinado) > 100:
-                                arg_ia = _arg_refinado
+                                # 30-09-2026: la limpieza de la ficha de campos
+                                # (GL-4679, 29-09) cubría solo la primera
+                                # respuesta; el texto reescrito la traía de vuelta.
+                                arg_ia = _quitar_los_campos_sueltos(
+                                    _arg_refinado, solo_si_son_campos=True
+                                )
                                 # CRÍTICO: re-aplicar TODOS los sanitizers post-refinamiento.
                                 # La IA refinada puede meter de nuevo coda procesal,
                                 # palabra "injustificado", etc. Si no re-corremos los
@@ -14307,6 +14329,26 @@ class GlosaService:
                 score = max(0, score - 10)
         except Exception:
             pass
+
+        # 30-09-2026 — EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO. Se arma
+        # arriba, donde se lee la respuesta de la IA, pero se pone aquí: después
+        # de la autocrítica, que le pide a la IA reescribir el argumento cuando
+        # el puntaje sale bajo y puede soltarlo, y después de las limpiezas del
+        # texto de la IA. Va antes de la petición (`_antes_de_la_peticion`).
+        # Solo en el camino de la IA: el texto fijo no lo arma.
+        _parr_tar_final = locals().get("_parr_tar")
+        if (
+            _parr_tar_final
+            and modo_resp != "auditoria_previa"
+            and str(locals().get("modelo_usado") or "")
+            not in ("texto_fijo", "abstencion", "plantilla")
+            and arg_ia
+            and _parr_tar_final not in arg_ia
+        ):
+            try:
+                arg_ia = _antes_de_la_peticion(arg_ia, _parr_tar_final)
+            except Exception as _e_ptf:  # nunca puede tumbar un dictamen
+                logger.debug(f"[PARRAFO-TARIFARIO] no se pudo poner: {_e_ptf}")
 
         # R59 P3: en modo auditoría usamos wrapper minimal — el LLM ya
         # produjo el HTML estructurado con 6 secciones del informe; añadir

@@ -327,7 +327,14 @@ ESCRITO_TA = (
 
 class TestElMotorCompleto:
     @pytest.mark.asyncio
-    async def test_el_escrito_trae_el_contrato_y_la_cuenta(self, monkeypatch):
+    @pytest.mark.parametrize("con_autocritica", [False, True])
+    async def test_el_escrito_trae_el_contrato_y_la_cuenta(self, monkeypatch, con_autocritica):
+        """También cuando la autocrítica le pide a la IA reescribir el argumento
+        (con una clave de proveedor en el entorno): el párrafo entra después."""
+        if con_autocritica:
+            monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-prueba-falsa")
+        else:
+            monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
         r, _ = await _motor(monkeypatch, B31, "COOSALUD", ESCRITO_TA, info_tarifa=_info())
         from app.services.glosa_service import _solo_texto_argumento
 

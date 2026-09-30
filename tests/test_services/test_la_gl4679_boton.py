@@ -56,9 +56,18 @@ def _argumentacion(dictamen: str) -> str:
 
 
 @pytest.mark.asyncio
-async def test_la_ficha_de_campos_no_queda_encima_del_escrito(monkeypatch):
+@pytest.mark.parametrize("con_autocritica", [False, True])
+async def test_la_ficha_de_campos_no_queda_encima_del_escrito(monkeypatch, con_autocritica):
+    """30-09-2026: también cuando la autocrítica reescribe el argumento (se
+    enciende con una clave de proveedor). La limpieza solo cubría la primera
+    respuesta, y el texto reescrito traía la ficha de vuelta. Salió en la
+    verificación completa, porque otra prueba dejaba la clave en el entorno."""
     from tests.test_services.test_la_factura_de_compra_del_17_09 import _motor
 
+    if con_autocritica:
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-prueba-falsa")
+    else:
+        monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     resultado, llamadas = await _motor(
         monkeypatch, CL0601, fecha=datetime(2026, 7, 18), respuesta=FICHA + ESCRITO
     )
