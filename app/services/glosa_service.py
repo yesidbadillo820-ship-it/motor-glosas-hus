@@ -3661,6 +3661,11 @@ _MARCAS_DE_BLOQUEO = (
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
     ("AFIRMA SIN PROBAR", "Dice que aportó soportes pero no señala ninguno"),
+    # 30-09-2026 (caso 5 de la prueba, FA0801; aprobado por Yesid).
+    (
+        "NIEGA UN COBRO DOBLE SIN PRUEBA",
+        "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe",
+    ),
     (
         "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
         "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
@@ -9828,6 +9833,41 @@ _SENALES_MISMO_ITEM = (
 )
 
 
+# 30-09-2026 (caso 5 de la prueba, FA0801; aprobado por Yesid). La entidad
+# señala un cobro doble CONCRETO —el mismo servicio facturado dos veces el
+# mismo día o a la misma hora, o con un solo informe— y el escrito salió «sin
+# duplicidad» y «defender 100 %» sin nada con qué probarlo. Si el cobro doble
+# es cierto, defenderlo es pedir plata que no se debe; si no lo es, lo prueban
+# los registros de cada estudio. Eso lo decide el auditor con el DGH o la
+# historia clínica a la vista, no el motor.
+_RE_COBRO_DOBLE_CONCRETO = re.compile(
+    r"\bSE\s+(?:FACTURA|COBRA)(?:N|RON)?\s+(?:DOS|2)\b[^.]{0,160}?"
+    r"(?:MISM[OA]\s+(?:D[IÍ]A|HORA|FECHA)|UN\s+SOLO|S[OÓ]LO\s+(?:HAY\s+|EXISTE\s+)?UN)"
+    r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b",
+    re.IGNORECASE,
+)
+_RE_NIEGA_DUPLICIDAD = re.compile(
+    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|SE\s+CONFIGURA))\s+"
+    r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b",
+    re.IGNORECASE,
+)
+
+
+def _cobro_doble_concreto(texto_glosa: str) -> bool:
+    """¿La entidad precisa un cobro doble (el mismo servicio dos veces, el
+    mismo día o la misma hora, o con un solo informe)?"""
+    return bool(_RE_COBRO_DOBLE_CONCRETO.search(texto_glosa or ""))
+
+
+def _niega_la_duplicidad(dictamen_html: str) -> bool:
+    """¿El escrito del hospital (la argumentación, no los avisos) niega la
+    duplicidad?"""
+    from app.services.dictamen_secciones import argumentacion_html
+
+    argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
+    return bool(_RE_NIEGA_DUPLICIDAD.search(re.sub(r"<[^>]+>", " ", argumento)))
+
+
 def _doble_glosa_sobre_el_mismo_item(texto_glosa: str) -> bool:
     """¿La entidad objeta dos veces el mismo renglón?"""
     if not texto_glosa:
@@ -15909,6 +15949,45 @@ class GlosaService:
                 )
         except Exception as _e_dg:
             logger.debug(f"[DOBLE-GLOSA-MISMO-ITEM] aviso no agregado: {_e_dg}")
+
+        # ── Cobro doble concreto: lo decide el auditor (30-09-2026) ──────
+        # Aprobado por Yesid: el motor no niega un cobro doble que la entidad
+        # precisa sin tener con qué probarlo, y le deja la decisión al auditor.
+        # No se reescribe el escrito: se recomienda REVISAR, se dice qué mirar
+        # y, si el escrito lo niega sin un soporte leído, queda NO LISTO.
+        try:
+            if _cobro_doble_concreto(texto_base or ""):
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ COBRO DOBLE SEÑALADO: '
+                    "LO DECIDE EL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    "La entidad precisa un cobro doble: el mismo servicio dos veces, el "
+                    "mismo día o a la misma hora, o con un solo informe. Antes de radicar, "
+                    "mire en el DGH y en la historia clínica si fueron dos estudios. Si fue "
+                    "uno solo, corresponde aceptar ese valor; si fueron dos, anexe el "
+                    "registro de cada uno. El motor no recomienda defender el 100 %."
+                    "</p></div>"
+                )
+                if not tiene_pdf and _niega_la_duplicidad(dictamen):
+                    dictamen = dictamen + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UN '
+                        "COBRO DOBLE SIN PRUEBA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito dice que no hay duplicidad, y no se leyó ningún registro "
+                        "que lo pruebe. Quite esa frase o anexe el registro de cada estudio "
+                        "antes de radicar."
+                        "</p></div>"
+                    )
+                logger.info("[COBRO-DOBLE] la entidad precisa un cobro doble — decide el auditor")
+        except Exception as _e_cd:
+            logger.debug(f"[COBRO-DOBLE] aviso no agregado: {_e_cd}")
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se

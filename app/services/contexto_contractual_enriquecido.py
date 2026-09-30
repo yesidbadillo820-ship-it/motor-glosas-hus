@@ -116,11 +116,18 @@ class ContextoContractual:
             or self.regimen_especial
         )
 
-    def a_bloque_prompt(self) -> str:
+    def a_bloque_prompt(self, sin_soportes: bool = False) -> str:
         """Renderiza el contexto como bloque listo para concatenar al user prompt.
 
         Formato: secciones marcadas con encabezados ASCII para que el modelo
         las separe del resto del prompt y las consulte como datos verificables.
+
+        `sin_soportes` (30-09-2026, aprobado por Yesid): la factura no tiene
+        ningún soporte a la vista. Entonces no va la lista de soportes a anexar
+        ni la orden de cerrar con «SE ANEXAN»: el aviso «ESTA FACTURA NO TIENE
+        SOPORTES A LA VISTA» dice lo contrario, y el prompt se contradecía
+        (comprobado en el prompt real del caso 5, que pedía anexar la historia
+        clínica).
         """
         if self.es_vacio():
             return ""
@@ -244,7 +251,7 @@ class ContextoContractual:
             partes.append("\n".join(lineas))
 
         # 6) Soportes a anexar — específicos por familia
-        if self.soportes_recomendados:
+        if self.soportes_recomendados and not sin_soportes:
             lineas = ["\n[SOPORTES QUE DEBES ANEXAR EXPLÍCITAMENTE EN EL DICTAMEN]"]
             for s in self.soportes_recomendados:
                 lineas.append(f"  • {s}")

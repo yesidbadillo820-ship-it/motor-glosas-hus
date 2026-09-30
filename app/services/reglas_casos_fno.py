@@ -54,6 +54,14 @@ def _fmt_cop(n: float) -> str:
 
 # ─────────────────────────── Caso K: texto basura ───────────────────────────
 _RE_RUIDO_JUNK = re.compile(r"[#&*=~^]+")
+# 30-09-2026 (batería de prueba de la IA, caso B26; aprobado por Yesid): el
+# código escrito con espacios, «TA 08 01» o «TA 0801», no se reconocía y el
+# escrito salía sin código. Se junta solo cuando va como código de la glosa:
+# seguido del guion o los dos puntos con que la entidad lo separa de la
+# descripción. «SE», «DE» o «IN» sueltos son palabras, y así no se tocan.
+_RE_CODIGO_CON_ESPACIOS = re.compile(
+    r"\b(TA|SO|AU|CO|CL|PE|FA|IN|ME|SE|EX|DE)\s+(\d{2})\s*(\d{2})(?=\s*[-–:])"
+)
 
 
 def limpiar_ruido_glosa(texto: str) -> str:
@@ -75,6 +83,7 @@ def limpiar_ruido_glosa(texto: str) -> str:
     t = re.sub(r"_+", " ", t)
     t = re.sub(r"\${2,}", "$", t)
     t = re.sub(r"[ \t]{2,}", " ", t)
+    t = _RE_CODIGO_CON_ESPACIOS.sub(r"\1\2\3", t)
     return t
 
 

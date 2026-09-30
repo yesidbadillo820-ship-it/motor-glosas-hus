@@ -1298,7 +1298,13 @@ def verificar_citas(
                     "severidad": "MEDIA",
                     "cita": f"Sentencia {sala.upper()}-{num}/{anio}",
                     "detalle": "Sentencia no incluida en el corpus jurisprudencial.",
-                    "sugerencia": "Verifica que la sentencia exista o reemplaza por una verificada (ej: T-760/2008).",
+                    # 30-09-2026 (aprobado por Yesid): decía «(ej: T-760/2008)»,
+                    # también en Dispensario, FOMAG, PPL y ARL, donde el motor
+                    # prohíbe esa sentencia.
+                    "sugerencia": (
+                        "Verifica que la sentencia exista, o reemplázala por una que esté en "
+                        "el corpus del motor y aplique al régimen de la entidad."
+                    ),
                 }
             )
 

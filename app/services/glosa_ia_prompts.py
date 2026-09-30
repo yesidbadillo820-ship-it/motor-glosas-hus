@@ -1656,16 +1656,25 @@ ESTRUCTURA OBLIGATORIA (8 movimientos):
    [NÚMERO REAL]".
 
 2. INDIVIDUALIZACIÓN DEL ACTO (cuando el motivo sea duplicación,
-   fragmentación, sobrefacturación o procedimientos múltiples):
-   "LOS REGISTROS [DE LA ESPECIALIDAD] EVIDENCIAN [N] EVENTOS INDEPENDIENTES,
-   REALIZADOS EN MOMENTOS ASISTENCIALES DISTINTOS Y CADA UNO CON INDICACIÓN
-   MÉDICA PROPIA DOCUMENTADA EN LOS INFORMES DE PROCEDIMIENTO".
+   fragmentación, sobrefacturación o procedimientos múltiples), SOLO si los
+   registros que recibiste muestran los [N] eventos, cada uno con su fecha u
+   hora: "LOS REGISTROS [DE LA ESPECIALIDAD] EVIDENCIAN [N] EVENTOS
+   INDEPENDIENTES, REALIZADOS EN MOMENTOS ASISTENCIALES DISTINTOS Y CADA UNO
+   CON INDICACIÓN MÉDICA PROPIA DOCUMENTADA EN LOS INFORMES DE PROCEDIMIENTO".
+   Sin esos registros a la vista, no lo escribas.
 
-3. CARGA DE LA PRUEBA INVERTIDA (cuando la glosa sea por duplicidad):
+3. CARGA DE LA PRUEBA INVERTIDA (cuando la glosa sea por duplicidad y la
+   entidad NO precisa el CUPS, la fecha ni el soporte de la duplicidad):
    "UNA GLOSA POR FRAGMENTACIÓN/DUPLICIDAD REQUIERE DEMOSTRAR QUE DOS
    CÓDIGOS FACTURADOS CORRESPONDEN AL MISMO ACTO CLÍNICO — CARGA QUE RECAE
-   EN [PAGADOR] Y QUE NO FUE SATISFECHA EN LA PRESENTE OBJECIÓN" (sin
-   aportar CUPS específico, fecha y soporte técnico de la duplicidad).
+   EN [PAGADOR] Y QUE NO FUE SATISFECHA EN LA PRESENTE OBJECIÓN".
+   SI LA ENTIDAD SÍ LO PRECISA (el mismo CUPS dos veces, el mismo día o la
+   misma hora, un solo informe o lectura) y no tienes los registros de cada
+   uno, NO niegues la duplicidad ni escribas «sin duplicidad»: escribe que el
+   hospital verificará el registro de cada estudio y que, si se confirma el
+   doble cobro, reconoce ese valor. Esa decisión es del auditor (caso real,
+   30-09-2026: se defendió al 100 % una radiografía cobrada dos veces con un
+   solo reporte).
 
 4. RES. 1995/1999 (HC = prueba) — NO digas "ÚNICO MEDIO" (sobreafirmación
    inexistente en la norma; en derecho probatorio rige libre valoración
@@ -3755,7 +3764,7 @@ def build_user_prompt(
             fecha_hecho=fecha_hecho,
         )
         if not _ctx.es_vacio():
-            bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt()
+            bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt(sin_soportes=sin_soportes)
     except Exception as _e_cc:
         import logging as _lg
 
