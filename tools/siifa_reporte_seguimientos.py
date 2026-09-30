@@ -253,6 +253,36 @@ def _fecha(texto: str | None) -> date | None:
         raise SystemExit(f"Fecha inválida: '{texto}'. Se escribe así: 2026-07-01") from None
 
 
+def _fin_por_defecto(hoy: date | None = None) -> date:
+    """Hasta dónde se baja por meses si no se pide otra cosa: el 31-12 del año.
+
+    Antes era hoy+1, y lo que una EPS registró con fecha futura quedaba por
+    fuera sin aviso. Pasó en Socorro: SANITAS invirtió día y mes en 748 glosas
+    (09-10 y 09-11-2026). Una inversión así nunca pasa del 12 de diciembre, y
+    los meses que vienen vacíos cuestan una consulta cada uno.
+    """
+    return date((hoy or date.today()).year, 12, 31)
+
+
+def _faltantes(cliente: SiifaClient, filtros: dict, bajadas: int) -> int | None:
+    """Cuántos seguimientos dice SIIFA que hay y no llegaron al informe.
+
+    Al bajar por partes, cada parte puede salir completa y aun así faltar lo
+    que no cae en ningún mes. La única forma de saberlo es preguntarle a SIIFA
+    el total. None si no se pudo preguntar (el servidor también puede estar
+    saturado para esto).
+    """
+    try:
+        total = cliente.contar_seguimientos(**filtros)
+    except SiifaApiError as exc:
+        logger.warning("No pude pedirle a SIIFA el total para comprobar el informe: %s", exc)
+        return None
+    if total is None:
+        return None
+    logger.info("SIIFA dice que hay %d seguimientos; el informe trae %d.", total, bajadas)
+    return max(0, total - bajadas)
+
+
 def _meses(ini: date, fin: date) -> list[tuple[date, date]]:
     """Parte el rango en tramos de un mes calendario."""
     tramos = []
@@ -508,14 +538,12 @@ def main() -> None:
             "registros_por_pagina": args.pagina_tam,
         }
         periodos_fallidos: list[str] = []
+        por_partes = bool(args.por_meses)
 
         try:
             if args.por_meses:
                 ini = _fecha(args.desde) or date(2025, 1, 1)
-                fin = _fecha(args.hasta) or (date.today() + timedelta(days=1))
-                # +1 día de margen: si el servidor del Ministerio va con otro
-                # horario, un registro de hoy podría quedar fechado 'mañana'
-                # y se perdería del informe.
+                fin = _fecha(args.hasta) or _fin_por_defecto()
                 logger.info(
                     "Bajando por meses, de %s a %s (cada mes es una consulta liviana).", ini, fin
                 )
@@ -541,6 +569,7 @@ def main() -> None:
             # contemplara el 500, una corrida donde los tres intentos se agotan
             # por tiempo terminaría sin informe en vez de pasar a meses.
             if (exc.status_code >= 500 or exc.status_code == 0) and not args.por_meses:
+                por_partes = True
                 if filas:
                     # Haber alcanzado a bajar un pedazo NO es razón para
                     # rendirse: un informe con un pedazo no le sirve a nadie.
@@ -557,7 +586,7 @@ def main() -> None:
                         "que es mucho más liviano para su servidor..."
                     )
                 ini = _fecha(args.desde) or date(2025, 1, 1)
-                fin = _fecha(args.hasta) or (date.today() + timedelta(days=1))
+                fin = _fecha(args.hasta) or _fin_por_defecto()
                 # Se pasa a meses PORQUE la consulta pesaba demasiado. Seguir
                 # pidiéndole tandas del mismo tamaño es repetir el error a
                 # pedazos: se achica también la tanda. Visto el 13-08-2026 con
@@ -584,7 +613,20 @@ def main() -> None:
             else:
                 raise SystemExit(f"\nNo se pudo consultar SIIFA: {exc}\n")
 
-    filas = _sin_repetidos(filas)
+        filas = _sin_repetidos(filas)
+        # Bajado por partes, cada mes puede salir completo y aun así faltar lo
+        # que no cae en ninguno. Con un rango pedido a mano no se compara: el
+        # total de SIIFA es de todo, no de ese rango.
+        faltan = None
+        if por_partes and not (args.desde or args.hasta) and not interrumpido and filas:
+            faltan = _faltantes(cliente, filtros, len(filas))
+            if faltan:
+                logger.warning(
+                    "OJO: faltan %d seguimiento(s) que SIIFA sí tiene y no cayeron en "
+                    "ningún mes recorrido. El informe queda INCOMPLETO.",
+                    faltan,
+                )
+
     if periodos_fallidos:
         logger.warning(
             "OJO: no se pudo traer %d período(s): %s. "
@@ -601,7 +643,7 @@ def main() -> None:
         return
 
     pedido = Path(args.salida)
-    incompleto = interrumpido or corte_parcial or bool(periodos_fallidos)
+    incompleto = interrumpido or corte_parcial or bool(periodos_fallidos) or bool(faltan)
     destino = ruta_para_informe_incompleto(pedido) if incompleto else pedido
     if incompleto and destino != pedido:
         logger.warning(

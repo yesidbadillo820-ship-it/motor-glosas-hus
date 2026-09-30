@@ -302,8 +302,14 @@ class SiifaClient:
         entregados = 0
         consultas = 0
         huellas_vistas: set = set()
+        # Lo que SIIFA dice que hay. Si el recorrido termina antes de llegar ahí
+        # —tope de consultas, una página vacía, una repetida—, el informe está
+        # incompleto y hay que decirlo: devolverlo en silencio hacía que se
+        # guardara como si fuera el censo completo.
+        total_anunciado: int | None = None
+        tope = MAX_PAGINAS
 
-        while consultas <= MAX_PAGINAS:
+        while consultas <= tope:
             consultas += 1
             # La página se calcula desde lo ya entregado, no con un contador
             # suelto: así, si hay que achicar la tanda a mitad de camino, se
@@ -353,6 +359,15 @@ class SiifaClient:
             total_registros = buscar_clave(data, "totalRegistros", "TotalRegistros", default=None)
             total_paginas = buscar_clave(data, "totalPaginas", "TotalPaginas", default=1) or 1
             recibidos = len(resultado)
+            try:
+                total_anunciado = int(total_registros) if total_registros else total_anunciado
+            except (TypeError, ValueError):
+                pass
+            if total_anunciado:
+                # El tope es un seguro contra un bucle, no un límite de tamaño:
+                # con 68.839 registros y la tanda achicada a 25 hacen falta
+                # 2.754 consultas, y un tope fijo de 2.000 cortaba el informe.
+                tope = max(MAX_PAGINAS, 2 * (total_anunciado // REGISTROS_POR_PAGINA_MINIMO + 1))
 
             if not resultado:
                 logger.info("La página %d vino vacía — fin del recorrido.", pagina)
@@ -397,7 +412,36 @@ class SiifaClient:
             if recibidos < tam:
                 break
         else:
-            logger.warning("Se alcanzó el tope de %d consultas — corto por seguridad.", MAX_PAGINAS)
+            logger.warning("Se alcanzó el tope de %d consultas — corto por seguridad.", tope)
+
+        if total_anunciado and entregados < total_anunciado:
+            # status 0 = «no alcanzó», igual que un timeout: quien llama ya sabe
+            # qué hacer con eso (seguir mes por mes, o guardar como _PARCIAL).
+            raise SiifaApiError(
+                0,
+                f"El recorrido se cortó en {entregados} de {total_anunciado} registros: "
+                "el informe no está completo.",
+            )
+
+    def contar_seguimientos(self, **filtros) -> int | None:
+        """Cuántos seguimientos dice SIIFA que hay, con una consulta de un solo
+        registro. Sirve para comprobar que lo bajado por partes está completo."""
+        params: dict = {"NumeroPagina": 1, "RegistrosPorPagina": 1}
+        nombres = {
+            "tipo_seguimiento": "TipoSeguimiento",
+            "numero_factura": "NumeroFactura",
+        }
+        for clave, nombre in nombres.items():
+            if filtros.get(clave):
+                params[nombre] = filtros[clave]
+        if filtros.get("tiene_respuesta") is not None:
+            params["TieneRespuesta"] = str(filtros["tiene_respuesta"]).lower()
+        data = self._request("GET", "/api/SeguimientoFactura/List", params=params)
+        total = buscar_clave(data, "totalRegistros", "TotalRegistros", default=None)
+        try:
+            return int(total) if total not in (None, "") else None
+        except (TypeError, ValueError):
+            return None
 
     def catalogo_tipo_codigo(self, grupo: str) -> list[dict]:
         """GET /api/SeguimientoTipoCodigo/ByGrupo — catálogo oficial de códigos

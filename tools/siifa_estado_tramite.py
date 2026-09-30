@@ -88,6 +88,19 @@ CERRADA = "6. Con decisión final"
 # el propio hospital aceptó—.
 CODIGOS_ACEPTA = {"RE9701", "RE9702"}
 
+# Decisiones de la EPS que se reconocen por el código cuando SIIFA no manda el
+# texto (docs/CONTEXTO_SIIFA.md): GTL002 es «glosa totalmente levantada». Sin
+# esto, un GTL002 sin descripción caía en «reiterada — falta subsanar» y el
+# informe mandaba a pelear una glosa ya ganada.
+CODIGOS_LEVANTADA = {"GTL002"}
+
+# Los códigos con que se responde una DEVOLUCIÓN (grupo RESPUESTA_DEV_PTS_PSS).
+# RE9501 alega que la EPS devolvió fuera de término; RE9601, que la devolución
+# es injustificada. Sólo con esos dos —y respondidos a tiempo— se puede cantar
+# el art. 6.3 si la EPS calla.
+CODIGO_DEV_EXTEMPORANEA = "RE9501"
+CODIGOS_DEV_NO_ACEPTA = {"RE9501", "RE9601"}
+
 # A quién le toca mover en cada etapa.
 LE_TOCA = {
     SIN_RESPONDER: "HOSPITAL",
@@ -184,8 +197,14 @@ def clasificar(fila: dict) -> str:
     # todavía puede subsanar: no se puede dar por ganada.
     if "levantada" in decision and "parcial" not in decision:
         return LEVANTADA
+    if not decision and codigo_decision.upper() in CODIGOS_LEVANTADA:
+        return LEVANTADA
 
-    subsanada = bool(str(fila.get("codigo_reiteracion_respuesta") or "").strip())
+    codigo_subsanacion = str(fila.get("codigo_reiteracion_respuesta") or "").strip().upper()
+    if codigo_subsanacion in CODIGOS_ACEPTA:
+        # El hospital aceptó en la subsanación: tampoco hay nada que decidir.
+        return ACEPTADA_HOSPITAL
+    subsanada = bool(codigo_subsanacion)
     if not subsanada:
         # Una DEVOLUCIÓN reiterada no tiene etapa de subsanación: el art. 6
         # de la Res. 2284/2023 termina ahí el trámite, y la API no tiene
@@ -211,6 +230,13 @@ def fecha_base(fila: dict, etapa: str) -> date | None:
         # «VENCIDA» sobre una subsanación cargada esa misma mañana —y una mora
         # inventada de la EPS es un reclamo que no se puede sostener—.
         return None
+    if etapa == POR_SUBSANAR:
+        # Los 7 días del hospital corren desde la REITERACIÓN, y esa fecha
+        # tampoco viene en el informe. Contarlos desde la respuesta del
+        # hospital daba «VENCIDA» a casi toda reiterada —la EPS tiene 10 días
+        # para decidir y el hospital sólo 7—, y una glosa que todavía se puede
+        # subsanar se daba por perdida. Mismo error que el de la etapa 5.
+        return None
     # De la decisión inicial de la EPS tampoco viene fecha propia, pero ahí sí
     # se puede contar desde la respuesta del hospital: es lo más tarde que
     # pudo haber ocurrido, y por tanto la cuenta más conservadora.
@@ -231,10 +257,19 @@ def evaluar(filas: list[dict], hoy: date) -> list[dict]:
                 plazo = PLAZO_DECISION_DEVOLUCION
         base = fecha_base(f, etapa)
         corridos = vence = None
-        if plazo is not None and base is not None:
+        futura = etapa == SIN_RESPONDER and base is not None and base > hoy
+        if plazo is not None and base is not None and not futura:
             corridos = habiles(base, hoy)
             vence = sumar_habiles(base, plazo)
-        if etapa == DEV_REITERADA:
+        if futura:
+            # SANITAS registró glosas de Socorro con día y mes invertidos
+            # (09-10 y 09-11-2026). SIIFA no deja responder con fecha anterior
+            # a la formulación: no es un plazo corriendo, es un error de la EPS.
+            situacion = (
+                f"Formulada con fecha futura ({base.strftime('%d/%m/%Y')}, error de la EPS): "
+                "SIIFA no deja responder antes de esa fecha"
+            )
+        elif etapa == DEV_REITERADA:
             situacion = (
                 "Sin más trámite en SIIFA (art. 6, Res. 2284/2023): "
                 "refacturar, nota crédito o conciliación"
@@ -244,16 +279,21 @@ def evaluar(filas: list[dict], hoy: date) -> list[dict]:
         elif plazo is None:
             situacion = "Cerrada"
         elif etapa == SUBSANADA:
-            situacion = "Esperando a la EPS (5 días hábiles desde la subsanación)"
+            situacion = (
+                "Esperando a la EPS (5 días hábiles desde la subsanación; el informe no "
+                "trae esa fecha ni la decisión final)"
+            )
+        elif etapa == POR_SUBSANAR:
+            situacion = (
+                "Subsanar YA: 7 días hábiles desde la reiteración (el informe no trae la "
+                "fecha de la reiteración)"
+            )
         elif corridos is None:
             situacion = "Sin fecha para calcular"
+        elif corridos > plazo and etapa == ESPERANDO_EPS and _es_devolucion(f):
+            situacion = _devolucion_sin_reiterar(f, corridos - plazo)
         elif corridos > plazo:
             situacion = f"VENCIDA hace {corridos - plazo} día(s) hábil(es)"
-            if etapa == ESPERANDO_EPS and _es_devolucion(f):
-                # Art. 6.3: si la EPS no notifica la reiteración en término,
-                # la devolución se entiende injustificada. Eso es una victoria
-                # que el informe debe mostrar, no una simple mora.
-                situacion += " — la devolución se entiende INJUSTIFICADA (art. 6.3)"
         else:
             situacion = f"Quedan {plazo - corridos} día(s) hábil(es)"
         salida.append(
@@ -267,6 +307,47 @@ def evaluar(filas: list[dict], hoy: date) -> list[dict]:
             }
         )
     return salida
+
+
+def _devolucion_sin_reiterar(fila: dict, dias: int) -> str:
+    """La EPS dejó pasar sus 5 días sin reiterar una devolución respondida.
+
+    Art. 6.3: la devolución se entiende injustificada —una victoria—, pero
+    sólo si el hospital respondió a tiempo (6.2: 5 días hábiles; si no, calló
+    y aceptó) y con un código de devolución que no la acepta. Cantar la
+    victoria sin mirar eso era afirmar algo que la norma no respalda.
+    """
+    codigo = str(fila.get("codigo_respuesta") or "").strip().upper()
+    if codigo not in CODIGOS_DEV_NO_ACEPTA:
+        return (
+            f"Respondida con un código que no es de devolución ({codigo or 'sin código'}): "
+            "revisar en el portal; no se alega el art. 6.3"
+        )
+    if codigo != CODIGO_DEV_EXTEMPORANEA:
+        # Con RE9501 lo que cuenta es que la EPS devolvió tarde, no cuándo
+        # respondió el hospital.
+        formulada = _fecha(fila.get("fecha_formulacion"))
+        respondida = _fecha(fila.get("fecha_respuesta"))
+        if formulada is None or respondida is None:
+            return "Sin fechas para saber si el hospital respondió a tiempo: no se alega el 6.3"
+        if habiles(formulada, respondida) > PLAZO_RESPUESTA_DEVOLUCION:
+            return (
+                "Respuesta del hospital registrada fuera de los 5 días del art. 6.2 "
+                "(revisar la fecha real en Dinámica): no se alega el 6.3"
+            )
+    return (
+        f"VENCIDA hace {dias} día(s) hábil(es) — la devolución se entiende INJUSTIFICADA (art. 6.3)"
+    )
+
+
+def le_toca_al_hospital(fila: dict) -> bool:
+    """Lo que tiene que mover el hospital, en SIIFA o por fuera.
+
+    Las devoluciones reiteradas son «HOSPITAL (fuera de SIIFA)»: comparar con
+    «HOSPITAL» a secas las sacaba de la lista de acción y de --solo-accion-hus,
+    y el 13-08 eran justo lo único pendiente del hospital ($14.049.088).
+    """
+    return str(fila.get("le_toca_a") or "").startswith("HOSPITAL")
 
 
 def resumen(evaluadas: list[dict]) -> list[tuple]:
@@ -319,9 +400,15 @@ def mostrar(evaluadas: list[dict], hoy: date) -> None:
         marca = str(venc) if venc else "-"
         print(f"{etapa:<45}{toca:<11}{n:>7}{_pesos(v):>17}{marca:>9}")
     print("-" * 88)
+    # El total se saca de todas juntas y no sumando la columna: si una misma
+    # devolución tiene líneas en dos etapas, cada renglón la cuenta entera.
+    print(
+        f"{'TOTAL (cada devolución una vez)':<56}{len(evaluadas):>7}"
+        f"{_pesos(valor_total(evaluadas)):>17}"
+    )
 
     # Lo que le toca al hospital va aparte y de primero: es lo accionable.
-    mias = [f for f in evaluadas if f["le_toca_a"] == "HOSPITAL"]
+    mias = [f for f in evaluadas if le_toca_al_hospital(f)]
     if mias:
         print()
         print("LO QUE LE TOCA AL HOSPITAL")
@@ -329,9 +416,19 @@ def mostrar(evaluadas: list[dict], hoy: date) -> None:
         vencidas = [f for f in mias if str(f["situacion"]).startswith("VENCIDA")]
         if vencidas:
             print(f"  {len(vencidas)} con el plazo VENCIDO — {_pesos(valor_total(vencidas))}")
-        proximas = [f for f in mias if not str(f["situacion"]).startswith("VENCIDA")]
+        por_fuera = [f for f in mias if f["etapa"] == DEV_REITERADA]
+        if por_fuera:
+            print(
+                f"  {len(por_fuera)} devoluciones reiteradas — {_pesos(valor_total(por_fuera))} "
+                "— por fuera de SIIFA (refacturar, nota crédito o conciliación)"
+            )
+        proximas = [
+            f
+            for f in mias
+            if not str(f["situacion"]).startswith("VENCIDA") and f["etapa"] != DEV_REITERADA
+        ]
         if proximas:
-            print(f"  {len(proximas)} dentro del plazo — {_pesos(valor_total(proximas))}")
+            print(f"  {len(proximas)} sin plazo vencido — {_pesos(valor_total(proximas))}")
         print()
         print(f"  {'Factura':<13}{'Etapa':<32}{'Valor':>14}  Situación")
         for f in sorted(mias, key=lambda x: -a_entero(x.get("valor_glosa")))[:25]:
@@ -407,7 +504,7 @@ def escribir_xlsx(evaluadas: list[dict], ruta: Path) -> None:
                 ws.cell(row=r, column=COLUMNAS_SALIDA.index("situacion") + 1).fill = rojo
             elif f["etapa"] == LEVANTADA:
                 ws.cell(row=r, column=COLUMNAS_SALIDA.index("etapa") + 1).fill = verde
-            elif f["le_toca_a"] == "HOSPITAL":
+            elif le_toca_al_hospital(f):
                 ws.cell(row=r, column=COLUMNAS_SALIDA.index("etapa") + 1).fill = ambar
         anchos = {"etapa": 42, "situacion": 30, "razon_social_eps": 32, "numero_factura": 14}
         for c, h in enumerate(COLUMNAS_SALIDA, 1):
@@ -427,10 +524,19 @@ def escribir_xlsx(evaluadas: list[dict], ruta: Path) -> None:
         ws0.cell(row=ws0.max_row, column=5).number_format = '"$"#,##0'
         if venc:
             ws0.cell(row=ws0.max_row, column=6).fill = rojo
+    # Sumar la columna de arriba cuenta dos veces una devolución con líneas en
+    # dos etapas: el total va calculado aparte, con la misma regla de siempre.
+    facturas = len({str(f.get("numero_factura") or "") for f in evaluadas})
+    ws0.append(
+        ["TOTAL (cada devolución una vez)", "", len(evaluadas), facturas, valor_total(evaluadas)]
+    )
+    for c in range(1, 6):
+        ws0.cell(row=ws0.max_row, column=c).font = Font(bold=True)
+    ws0.cell(row=ws0.max_row, column=5).number_format = '"$"#,##0'
     for col, ancho in (("A", 44), ("B", 12), ("C", 9), ("D", 10), ("E", 18), ("F", 18)):
         ws0.column_dimensions[col].width = ancho
 
-    mias = [f for f in evaluadas if f["le_toca_a"] == "HOSPITAL"]
+    mias = [f for f in evaluadas if le_toca_al_hospital(f)]
     if mias:
         hoja("ACCION_HOSPITAL", sorted(mias, key=lambda x: -a_entero(x.get("valor_glosa"))))
     ganadas = [f for f in evaluadas if f["etapa"] == LEVANTADA]
@@ -476,7 +582,7 @@ def main() -> None:
     hoy = date.fromisoformat(args.hoy) if args.hoy else date.today()
     evaluadas = evaluar(filas, hoy)
     if args.solo_accion_hus:
-        evaluadas = [f for f in evaluadas if f["le_toca_a"] == "HOSPITAL"]
+        evaluadas = [f for f in evaluadas if le_toca_al_hospital(f)]
 
     mostrar(evaluadas, hoy)
     if args.salida:
