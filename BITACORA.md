@@ -24450,9 +24450,10 @@ vez que se vuelvan a analizar. Falta:
       11:42 (hora de Colombia). En GitHub los trabajos no corrieron (sin
       minutos; se relanzaron una vez). Falta confirmar que el PC lo tiene
       (autodespliegue, sesión normal).
-    - **Lo que vino después de la fusión va en un PR nuevo:** cada causal con
-      su valor (caso 2; commit `e96a8c60`, 7 pruebas). La ARL del caso 5 quedó
-      a medias, sin terminar.
+    - **Lo que vino después de la fusión va en el PR #846** (en borrador,
+      verificación local VERDE, 15.178 pruebas): cada causal con su valor
+      (caso 2), la herramienta de conteo que dice qué base lee y la medición
+      de la fase 0. La ARL del caso 5 quedó a medias, sin terminar.
     - **Volver a correr los casos 1, 2 y 4 de la prueba**, para comprobar con
       la IA de verdad que no afirma soportes y que sale un solo encabezado.
       Borrar después esas glosas de prueba.
