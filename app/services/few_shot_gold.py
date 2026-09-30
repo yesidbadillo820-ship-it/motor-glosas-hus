@@ -297,10 +297,16 @@ _PAGINA_O_FECHA = re.compile(
 _RESPALDO_REGLA_4 = re.compile(r"soportes\s+cl[íi]nicos\s+que\s+obran\s+en\s+el\s+expediente", re.I)
 
 
-def tiene_razon_clinica(argumento: str) -> bool:
-    """¿El escrito trae el párrafo de la regla ④ (o su salida de respaldo)?"""
+def tiene_razon_clinica(argumento: str, sin_soportes: bool = False) -> bool:
+    """¿El escrito trae el párrafo de la regla ④ (o su salida de respaldo)?
+
+    `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
+    la vista. Ahí la salida de respaldo —«se sustenta en los soportes clínicos
+    que obran en el expediente»— no cuenta: no hay tales soportes, y decirlo
+    no es la razón clínica sino una afirmación falsa.
+    """
     texto = re.sub(r"<[^>]+>", " ", argumento or "")
-    if _RESPALDO_REGLA_4.search(texto):
+    if not sin_soportes and _RESPALDO_REGLA_4.search(texto):
         return True
     return any(
         _DOCUMENTO_CLINICO.search(frase) and _PAGINA_O_FECHA.search(frase)
@@ -308,7 +314,9 @@ def tiene_razon_clinica(argumento: str) -> bool:
     )
 
 
-def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
+def bloque_few_shot_para_prompt(
+    ejemplos: list[dict], codigo: str = "", sin_soportes: bool = False
+) -> str:
     """Construye el bloque de texto a anexar al user_prompt.
 
     Si TODOS los ejemplos vienen del banco HUS (fuente=BANCO_HUS), usa
@@ -317,6 +325,9 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
     del paciente, fechas (estos últimos sólo si vienen en los soportes PDF).
     En las glosas de pertinencia (`codigo` CL…) pide además un párrafo con la
     razón clínica sacada de los soportes (decisión de Yesid, 28-09-2026).
+    Con `sin_soportes` (la factura no tiene ningún soporte a la vista, ver
+    `anexos_soportes.aviso_de_expediente_vacio`) ese párrafo no se pide: no
+    hay de dónde sacarlo, y su salida de respaldo afirmaría soportes que no hay.
 
     Si hay ejemplos de GOLD/HISTORICO, usa instrucciones tradicionales de
     "inspírate, no copies".
@@ -365,7 +376,7 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
                 "emails @hus.gov.co ni nada después del cierre."
             ),
         ]
-        if es_pertinencia:
+        if es_pertinencia and not sin_soportes:
             partes += [
                 (
                     "  ④ EN ESTA GLOSA DE PERTINENCIA (CL), ADEMÁS, LA RAZÓN CLÍNICA DEL "
@@ -400,6 +411,41 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
                     "está, sin nombrar ninguno."
                 ),
             ]
+        elif es_pertinencia:
+            # 30-09-2026 (GL-4683) — sin ningún soporte a la vista no hay razón
+            # clínica de dónde sacar, y la salida de respaldo de arriba («se
+            # sustenta en los soportes clínicos que obran en el expediente»)
+            # sería falsa. El párrafo va igual: lleva el código y el valor, y
+            # es donde se contesta la observación de la entidad
+            # (`lo_que_pide_la_entidad.instruccion_para_la_ia`).
+            from app.services.anexos_soportes import TITULO_SIN_SOPORTES
+
+            partes += [
+                (
+                    "  ④ EN ESTA GLOSA DE PERTINENCIA (CL) HARÍA FALTA LA RAZÓN CLÍNICA DEL "
+                    "CASO, PERO LA FACTURA NO TIENE NINGÚN SOPORTE A LA VISTA (ver el aviso "
+                    f"«{TITULO_SIN_SOPORTES}»). Igual va un párrafo propio del caso:"
+                ),
+                (
+                    "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), UN "
+                    "párrafo corto sobre el servicio objetado;"
+                ),
+                (
+                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                    "BLOQUE 1 no trae la cifra, sin el valor). No escribas «CÓDIGO» delante "
+                    "del código de la glosa: el motor lo toma por el código del servicio y "
+                    "lo borra;"
+                ),
+                "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
+                (
+                    "     • en ese párrafo NO inventes la razón clínica, no nombres ningún "
+                    "documento ni lo que dice, y no escribas que la pertinencia se sustenta "
+                    "en soportes que obran en el expediente: no hay ninguno a la vista. El "
+                    "motor le pide al auditor que agregue la razón clínica con la historia "
+                    "clínica antes de radicar."
+                ),
+            ]
         partes += [
             "",
             "ÚNICA PERSONALIZACIÓN PERMITIDA (los placeholders):",
@@ -410,7 +456,11 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
             "  • FECHAS DE ATENCIÓN: solo si vienen en soportes PDF — si no hay PDF, OMITIR",
         ]
         if es_pertinencia:
-            partes.append("  • Y el párrafo de la razón clínica del caso (regla ④)")
+            partes.append(
+                "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ④, sin razón clínica inventada"
+                if sin_soportes
+                else "  • Y el párrafo de la razón clínica del caso (regla ④)"
+            )
         partes.append("")
         for i, ej in enumerate(ejemplos, 1):
             partes.append(f"--- PLANTILLA BASE #{i} (fuente: BANCO_HUS) ---")
@@ -445,8 +495,9 @@ def bloque_few_shot_para_prompt(ejemplos: list[dict], codigo: str = "") -> str:
             "cierre. NO agregues 'EN ESTE SENTIDO, SE DEBE TENER EN CUENTA QUE...' "
             "con citas adicionales. La plantilla está completa por diseño."
             + (
-                " En esta glosa CL, lo que agregas va ANTES del cierre: el párrafo de la "
-                "razón clínica (regla ④) y, si la glosa trae varias objeciones, lo que "
+                " En esta glosa CL, lo que agregas va ANTES del cierre: el párrafo "
+                + ("«FRENTE A LA GLOSA…»" if sin_soportes else "de la razón clínica")
+                + " (regla ④) y, si la glosa trae varias objeciones, lo que "
                 "pidan las demás reglas del caso."
                 if es_pertinencia
                 # 28-09-2026 — la única excepción fuera de CL: si el prompt trae la

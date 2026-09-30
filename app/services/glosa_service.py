@@ -11496,6 +11496,10 @@ class GlosaService:
         accion_ia = ""
         valor_aceptar_ia = 0.0
         valor_defender_ia = 0.0
+        # 30-09-2026 (GL-4683) — el aviso de que la IA no tiene ningún soporte
+        # del caso. Se arma en la rama de la IA; aquí se deja vacío para que
+        # la regla ④ lo pueda consultar siempre.
+        _aviso_expediente_vacio = ""
 
         if argumento_fijo:
             pac_ia = "N/A"
@@ -11903,6 +11907,30 @@ class GlosaService:
             # Concatenación condicional — el SYSTEM_BASE no cambia en OFF.
             if _flag_campos:
                 system_prompt = system_prompt + _instruccion_campos_estructurados()
+
+            # 30-09-2026 (GL-4683) — CUANDO NO HAY NINGÚN SOPORTE, SE LE DICE.
+            # Sin este dato la regla 2.ter le mandaba escribir que los soportes
+            # obran en el expediente institucional, y el escrito salió diciendo
+            # que un protocolo que nadie vio «está incluido en los soportes
+            # clínicos», encima de la relación que dice que no se encontró el
+            # expediente (ver `anexos_soportes.aviso_de_expediente_vacio`). Va
+            # antes de la pregunta de la entidad, que tiene que quedar de última.
+            try:
+                from app.services.anexos_soportes import aviso_de_expediente_vacio
+
+                _aviso_expediente_vacio = aviso_de_expediente_vacio(
+                    str(getattr(data, "numero_factura", "") or ""),
+                    hay_documentos=bool((contexto_pdf or "").strip())
+                    or bool(pdfs_raw_para_multimodal),
+                )
+                if _aviso_expediente_vacio:
+                    system_prompt = system_prompt + "\n\n" + _aviso_expediente_vacio
+                    logger.info(
+                        f"[SIN-SOPORTES] factura {data.numero_factura}: el servidor no tiene "
+                        "ningún soporte y no se adjuntó nada; la IA lo sabe"
+                    )
+            except Exception as _e_vac:
+                logger.debug(f"[SIN-SOPORTES] aviso no inyectado: {_e_vac}")
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
@@ -12372,7 +12400,11 @@ class GlosaService:
                     )
                 finally:
                     _db_fs.close()
-                bloque_fs = bloque_few_shot_para_prompt(_ejemplos_gold, codigo=codigo_det)
+                bloque_fs = bloque_few_shot_para_prompt(
+                    _ejemplos_gold,
+                    codigo=codigo_det,
+                    sin_soportes=bool(_aviso_expediente_vacio),
+                )
                 if bloque_fs:
                     user_prompt = user_prompt + bloque_fs
             except Exception as _e:
@@ -12876,6 +12908,10 @@ class GlosaService:
                     # 28-09-2026 — la regla ④: en CL con plantilla del banco
                     # HUS, si el escrito no trae la razón clínica, el
                     # reintento la pide (revisión de la sexta corrida).
+                    # 30-09-2026 (GL-4683) — salvo sin ningún soporte a la
+                    # vista: sin documentos el reintento no puede sacarla, y
+                    # su salida de respaldo afirmaría soportes que no hay. El
+                    # aviso final de «Revisado» sí sale.
                     try:
                         from app.services.few_shot_gold import (
                             es_modo_plantilla as _modo_plantilla,
@@ -12884,6 +12920,7 @@ class GlosaService:
 
                         if (
                             str(codigo_det or "").upper().startswith("CL")
+                            and not _aviso_expediente_vacio
                             and _modo_plantilla(_ejemplos_gold)
                             and not _razon_clinica(res_ia or "")
                         ):
@@ -14356,7 +14393,10 @@ class GlosaService:
                 if (
                     str(locals().get("codigo_det") or "").upper().startswith("CL")
                     and _modo_plantilla_f(locals().get("_ejemplos_gold") or [])
-                    and not _razon_clinica_f(_solo_texto_argumento(dictamen) or dictamen)
+                    and not _razon_clinica_f(
+                        _solo_texto_argumento(dictamen) or dictamen,
+                        sin_soportes=bool(locals().get("_aviso_expediente_vacio")),
+                    )
                 ):
                     _correcciones.append(
                         "OJO: el escrito copia la plantilla de pertinencia del banco HUS y no "

@@ -472,3 +472,70 @@ def el_soporte_que_piden_y_donde_esta(codigo_glosa: str, numero_factura: str) ->
         "contestado.\n"
         "═══════════════════════════════════════════════════════\n"
     )
+
+
+# 30-09-2026 (GL-4683) — LA FACTURA SIN NINGÚN SOPORTE A LA VISTA.
+# El CL0601 de la HUS0000411355 (ADRES, equipo de bomba de infusión) se analizó
+# con el expediente vacío: el servidor de radicación no tenía ningún soporte de
+# la factura y no se adjuntó nada. La relación de soportes del mismo escrito lo
+# dijo bien —«no se encontró el expediente… no se afirma haber remitido
+# documentos que no se verificaron»—, pero la argumentación escribió que «el
+# protocolo clínico de reemplazo de fluidos… está incluido en los soportes
+# clínicos que obran en el expediente institucional». Nadie vio ese protocolo.
+#
+# La IA no sabía que no había nada. La función de arriba calla cuando el
+# soporte no está, y la regla 2.ter del prompt, sin inventario, le ORDENABA
+# escribir «que los soportes obran en el expediente institucional». Ahora se le
+# da el dato. Va en las instrucciones del caso y no en el texto de los soportes:
+# con ese texto lleno, varios controles del motor creerían que sí hubo
+# documentos (el «Sin PDFs adjuntos» del prompt, el puntaje de confianza con
+# `tiene_pdf`, y la regla del anexo para cuando no hay adjuntos).
+
+TITULO_SIN_SOPORTES = "ESTA FACTURA NO TIENE SOPORTES A LA VISTA"
+
+
+def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
+    """El aviso de que la IA no tiene ningún documento del caso, o "".
+
+    Solo cuando se sabe: el índice del servidor contestó que la factura no
+    tiene ningún soporte, no se está reconstruyendo, y no llegó ningún
+    documento por otro lado (`hay_documentos`: texto de soportes, o PDF para
+    la lectura directa). «Todavía no sé» no es «no hay» (ver
+    `GlosaService._soportes_reales`): sin factura, sin índice o con el índice
+    a medio armar, no se dice nada.
+    """
+    factura = str(numero_factura or "").strip()
+    if hay_documentos or not factura:
+        return ""
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        indice = get_indexer()
+        if indice.lookup(factura) or []:
+            return ""
+        try:
+            if indice.stats().get("construyendo"):
+                return ""
+        except Exception:  # noqa: BLE001 — sin estado, lo mismo que la relación de soportes
+            pass
+    except Exception:  # noqa: BLE001 — sin índice no se sabe, y no se afirma nada
+        return ""
+    return (
+        f"═══ {TITULO_SIN_SOPORTES} ═══\n"
+        f"El motor buscó la factura {factura} en el servidor de radicación y no "
+        "encontró ningún soporte, y en este análisis no se adjuntó ningún documento. "
+        "No tienes a la vista la historia clínica, ni la epicrisis, ni ningún otro "
+        "documento del caso.\n"
+        "REGLA DE ESTE CASO, POR ENCIMA DE CUALQUIER OTRA INSTRUCCIÓN SOBRE SOPORTES:\n"
+        "1. No escribas que un documento —historia clínica, epicrisis, protocolo, plan "
+        "de manejo, orden, nota, registro— obra en el expediente, está en los soportes "
+        "o se aportó, ni lo que dice. Nadie lo ha leído, y la relación de soportes de "
+        "este mismo escrito va a decir que no se encontró el expediente: el escrito se "
+        "contradiría en la misma hoja, y con eso la entidad ratifica la glosa. De la "
+        "historia clínica solo puedes decir que reposa en el archivo institucional del "
+        "hospital, a disposición de la entidad (Res. 1995/1999), sin decir qué contiene.\n"
+        "2. Argumenta con lo que sí tienes: el texto de la glosa, los datos del caso y "
+        "la norma. El motor le avisa al auditor qué soporte debe anexar antes de "
+        "radicar.\n"
+        "═══ FIN DEL AVISO ═══\n"
+    )
