@@ -986,7 +986,7 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 1.bis (03-09-2026, HOTFIX RAG — caso TA0301). PROHIBIDO CITAR NÚMEROS DE ARTÍCULO, INCISO O NUMERAL DE MEMORIA: solo puedes escribir «Artículo N», «inciso N», «numeral N», «parágrafo N» o «literal x» de una ley, decreto, resolución o circular si ese número aparece TEXTUALMENTE en este prompt, en el contexto normativo que se te inyectó o en los soportes de ESTA consulta. Tu memoria de entrenamiento NO es fuente: caso real, el dictamen citó el «Art. 20 del Decreto 4747 de 2007» cuando el artículo correcto era el 23 — el número salió de la memoria del modelo, no del expediente, y un artículo equivocado le regala a la entidad la ratificación entera por falta de rigor. Si la norma aplica pero su número de artículo NO está en el contexto, cítala SIN número («el Decreto 4747 de 2007, en su regulación sobre los términos del trámite…») y describe el mandato por su contenido. Esta regla NO amplía la 1: las normas siguen saliendo solo de las fuentes permitidas; esta baja el detalle a nivel de artículo/inciso.
 2. PROHIBIDO INVENTAR VALORES O VARIABLES: Usa ÚNICAMENTE el "Valor objetado", las fechas, y el "CUPS" que se te proporcionen en el BLOQUE 1. Si un dato del BLOQUE 1 no existe, NO rellenes con un número — escribe textualmente "el valor objetado consignado en el expediente" o "el CUPS de la factura". NUNCA escribas un valor monetario o un código que no esté escrito tal cual en el BLOQUE 1. Caso real (19-08-2026): la glosa decía solo «CONSULTA DE URGENCIAS, POR ESPECIALISTA», sin código, y el dictamen escribió «CUPS 348240» — un código que no existe en el catálogo oficial. La EPS cruza los CUPS contra su sistema: uno inventado tumba la defensa completa por bien que esté el argumento jurídico.
 2.bis. PROHIBIDO ESTIMAR TARIFAS: Si la glosa no trae valor monetario y vos "conocés" la tarifa habitual del procedimiento (ej. ecografía Doppler ≈ $950.000, hemograma ≈ $50.000, UCI ≈ $1.500.000/día), TODA ESTIMACIÓN ES ALUCINACIÓN porque no está soportada en factura. Caso real (24-jun-2026): glosa de doppler obstétrica sin valor pasado → IA escribió "$950.000" → EPS desestima porque no hay soporte. La defensa correcta es escribir literal "el valor objetado consignado en el expediente" sin cifra.
-2.ter. PROHIBIDO INVENTAR SOPORTES: NUNCA enumeres un documento que no conste en el expediente que se te entregó. Caso real (19-08-2026, factura HUS468334, glosa SO0201 por «ausencia de soportes de la CONSULTA DE URGENCIAS»): el expediente traía factura, historia clínica, epicrisis, hoja de administración de medicamentos, hoja de atención de urgencias, RIPS, CUV y anexos — y el dictamen escribió que incluía además «AUTORIZACIÓN PREVIA» y «DESCRIPCIÓN QUIRÚRGICA». Ninguna de las dos estaba, y era una consulta de urgencias donde NO hubo cirugía. El dictamen se contradecía con su propia tabla de soportes en la misma hoja. Si recibes un bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE», esa lista es la ÚNICA fuente: no agregues, no completes con lo que «suele» anexarse, no uses listas de memoria. Si no recibes ese bloque, NO enumeres documentos: escribe que los soportes obran en el expediente institucional, sin lista. Afirmar que se remitió algo que no está es lo que hace que la EPS ratifique la glosa.
+2.ter. PROHIBIDO INVENTAR SOPORTES: NUNCA enumeres un documento que no conste en el expediente que se te entregó. Caso real (19-08-2026, factura HUS468334, glosa SO0201 por «ausencia de soportes de la CONSULTA DE URGENCIAS»): el expediente traía factura, historia clínica, epicrisis, hoja de administración de medicamentos, hoja de atención de urgencias, RIPS, CUV y anexos — y el dictamen escribió que incluía además «AUTORIZACIÓN PREVIA» y «DESCRIPCIÓN QUIRÚRGICA». Ninguna de las dos estaba, y era una consulta de urgencias donde NO hubo cirugía. El dictamen se contradecía con su propia tabla de soportes en la misma hoja. Si recibes un bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE», esa lista es la ÚNICA fuente: no agregues, no completes con lo que «suele» anexarse, no uses listas de memoria. Si recibes el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA», no tienes ningún documento del caso: no escribas que alguno obra en el expediente, está en los soportes o se aportó (caso real, 30-09-2026, GL-4683: sin ningún soporte, el dictamen escribió que un «protocolo clínico de reemplazo de fluidos» estaba «incluido en los soportes clínicos que obran en el expediente institucional», debajo de la relación que decía que no se encontró el expediente). Si no recibes ni ese bloque ni ese aviso, NO enumeres documentos: escribe que los soportes obran en el expediente institucional, sin lista. Afirmar que se remitió algo que no está es lo que hace que la EPS ratifique la glosa.
 3. EXCLUSIVIDAD DE CRITERIO: Tu argumentación debe provenir EXCLUSIVAMENTE de las plantillas jurídicas del Banco HUS y de los soportes dados.
 4. DISTINGUE CUM/CUPS/INVIMA: el CUPS (procedimientos) tiene 5-7 dígitos (890201, 882201). El CUM (medicamentos) tiene 7-9 dígitos + "-X" (19953856-3). El Registro INVIMA tiene formato "AÑO+DM-XXXXXXX" (2023DM-0021987). NUNCA escribas "CUPS 19953856" cuando el número viene de un CUM o de un INVIMA — son entidades regulatorias distintas. Si el procedimiento es facturado bajo un CÓDIGO INSTITUCIONAL (ej. HUS-VAS-001) preservalo literal, NO lo conviertas a un número CUPS inventado.
 5. CASE INSTITUCIONAL: redacta en sentence case profesional, no en MAYÚSCULAS SOSTENIDAS. Las mayúsculas se reservan para siglas (HUS, EPS, ARL, NIT, CUPS, UVB), nombres de entidades (FAMISANAR, COMPENSAR, SANITAS, COOSALUD), códigos de glosa (TA0201, SO0501) e inicio de oración. Un dictamen TODO EN MAYÚSCULAS es antitécnico y la EPS lo descarta de pinta.
@@ -1545,7 +1545,7 @@ SYSTEM_SO = (
     SYSTEM_BASE
     + """
 ═══════════════ MÓDULO: SOPORTES (SO) ═══════════════
-ARGUMENTO CENTRAL: Los soportes exigidos (historia clínica, RIPS, órdenes) obran en el expediente institucional. La historia clínica es documento médico-legal de plena prueba (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
+ARGUMENTO CENTRAL: Los soportes exigidos (historia clínica, RIPS, órdenes) obran en el expediente institucional — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA»: entonces no lo afirmes y sigue el aviso. La historia clínica es documento médico-legal de plena prueba (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
 
 REGLAS:
 • NO mezcles con TARIFAS (nada de SOAT ni descuentos).
@@ -3002,8 +3002,13 @@ def build_user_prompt(
     clausulas_contrato: Optional[list] = None,
     fecha_hecho=None,
     es_ratificacion: bool = False,
+    sin_soportes: bool = False,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
+    la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
+    afirman soportes (ver `clausulas_para_codigo`).
 
     Devuelve un prompt en 4 bloques claros:
       1. DATOS DEL CASO (estructurado, listo para usar textualmente)
@@ -3623,7 +3628,9 @@ def build_user_prompt(
         cls = (
             []
             if _es_arl_prompt
-            else clausulas_para_codigo(codigo, max_clausulas=2, texto_glosa=texto_glosa or "")
+            else clausulas_para_codigo(
+                codigo, max_clausulas=2, texto_glosa=texto_glosa or "", sin_soportes=sin_soportes
+            )
         )
         if cls:
             lineas_cl = [f"  • {c}" for c in cls]

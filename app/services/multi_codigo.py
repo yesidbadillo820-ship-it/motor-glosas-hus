@@ -474,6 +474,20 @@ async def _generar_seccion_codigo(
 
     prefijo = codigo[:2].upper()
     system_prompt = get_system_prompt(prefijo=prefijo, eps=eps)
+    # 30-09-2026 (GL-4683) — si la factura no tiene ningún soporte a la vista,
+    # este código también lo sabe (ver `anexos_soportes.aviso_de_expediente_vacio`).
+    # Esta sección no lleva PDF para lectura directa: solo cuenta el texto.
+    _aviso_vacio = ""
+    try:
+        from app.services.anexos_soportes import aviso_de_expediente_vacio
+
+        _aviso_vacio = aviso_de_expediente_vacio(
+            str(numero_factura or ""), hay_documentos=bool((contexto_pdf or "").strip())
+        )
+        if _aviso_vacio:
+            system_prompt = system_prompt + "\n\n" + _aviso_vacio
+    except Exception as e:  # noqa: BLE001 — sin el aviso la sección sale como antes
+        logger.debug(f"[MULTI-CODIGO] {codigo}: aviso de expediente vacío no inyectado: {e}")
 
     # Cláusulas literales del contrato filtradas por la familia del código
     # ADICIONAL (no la del principal) — el QG también las necesita para no
@@ -502,6 +516,7 @@ async def _generar_seccion_codigo(
         valor_objetado=_valor_sec,
         tono=tono,
         clausulas_contrato=clausulas,
+        sin_soportes=bool(_aviso_vacio),
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
