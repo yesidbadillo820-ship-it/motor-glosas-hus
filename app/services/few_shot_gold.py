@@ -356,6 +356,17 @@ def bloque_few_shot_para_prompt(
                 "estándar de P1/P2/P3. El equipo jurídico del HUS aprobó cada "
                 "palabra: citas, normas, sentencias, decretos, encabezado y cierre."
             ),
+            # 30-09-2026 (GL-4684) — el bloque de complejidad va en el mensaje
+            # del caso, no en el system prompt, así que la frase de arriba no lo
+            # anulaba: pedía «SOLO 2 PÁRRAFOS» y un P1 «ESE HUS NO ACEPTA LA
+            # GLOSA…». Con la plantilla y la observación de la entidad, la IA
+            # cumplió todo a la vez: un párrafo propio con su encabezado y la
+            # plantilla con el suyo. Dos escritos pegados (GL-4680 y GL-4684).
+            (
+                "ANULAN TAMBIÉN el bloque «COMPLEJIDAD DETECTADA» de más arriba: "
+                "su número de párrafos, su longitud y su P1 «ESE HUS NO ACEPTA LA "
+                "GLOSA…» no valen cuando hay plantilla."
+            ),
             "",
             "CÓMO USAR LA PLANTILLA (regla EXACTA):",
             (
@@ -363,6 +374,14 @@ def bloque_few_shot_para_prompt(
                 "'ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE [X]...'. NO lo cambies "
                 "por el formato 'ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO "
                 "DE [Y] SOBRE EL CÓDIGO...' del template estándar."
+            ),
+            (
+                "     El escrito lleva UN SOLO encabezado «ESE HUS NO ACEPTA…»: el de "
+                "la plantilla. NO escribas antes de ella un párrafo propio con otro "
+                "encabezado. Caso real (GL-4680 y GL-4684): la razón clínica salió "
+                "arriba con su propio «ESE HUS NO ACEPTA LA GLOSA CL0801…», seguida "
+                "de la plantilla con el suyo, y el escrito se leyó como dos escritos "
+                "pegados."
             ),
             (
                 "  ② COPIA TODO EL CUERPO LEGAL VERBATIM — las citas a artículos, "
