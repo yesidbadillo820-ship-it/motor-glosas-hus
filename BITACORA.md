@@ -6,7 +6,7 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 29-09-2026
+**Última actualización:** 30-09-2026
 
 ---
 
@@ -23643,8 +23643,14 @@ vez que se vuelvan a analizar. Falta:
     observación que el DGH trae copiada varias veces, y no manda a buscar un
     CUPS para los materiales. Ver la entrada de arriba. Va en el **PR #836**
     (en borrador, verificación local VERDE). Falta:
-    - **Fusionar el PR #836.** El PC se actualiza solo en 5 minutos, con la
-      sesión normal.
+    - ~~**Fusionar el PR #836.**~~ **Hecho:** Yesid lo fusionó el 30-09 a las
+      08:22. En GitHub los trabajos no corrieron (sin máquina, como en los
+      PR anteriores; se relanzaron una vez y fallaron igual).
+    - **Confirmar que el PC ya lo tiene.** Se actualiza solo cada 5 minutos,
+      con la sesión normal, o de una vez con
+      `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión
+      normal, nunca `git pull`). En `/sistema/version`,
+      `proceso_arrancado_en` debe ser posterior a las 08:22 del 30-09.
     - **Volver a analizar el CL0601 del FMQ0158** cuando el PC tenga el
       cambio. Esta vez la IA recibe la objeción de la cantidad y el recambio.
       Sin la historia clínica en el expediente, el escrito sigue bloqueado.
