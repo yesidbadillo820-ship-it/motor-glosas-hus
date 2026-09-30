@@ -60,6 +60,36 @@ def _contiene_contrato_ajeno(argumento: str, eps: str) -> bool:
         return False
 
 
+# 30-09-2026 (aprobado por Yesid, «Plantillas SO sin soportes»). Catorce
+# plantillas del banco afirman que un documento del caso está: «LA HISTORIA
+# CLÍNICA… FUE EFECTIVAMENTE REMITIDA», «LA FACTURA FUE RADICADA ACOMPAÑADA DE
+# LA TOTALIDAD DE LOS SOPORTES», «CONSTA EN EL INFORME ANEXO». Con la factura
+# sin ningún soporte a la vista eso es justo lo que prohíbe el aviso de
+# expediente vacío (`anexos_soportes.aviso_de_expediente_vacio`, regla 1), y en
+# modo plantilla la IA lo copia palabra por palabra. Esta expresión encuentra
+# esas catorce del banco y ninguna otra (lo comprueba una prueba), y además la
+# SO-G09 («EL HUS APORTÓ LA TOTALIDAD DE LOS SOPORTES») y la SO-G03 («EL HUS
+# CUENTA CON LA AUTORIZACIÓN PREVIA»), que afirman lo mismo con otras palabras.
+_RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
+    r"\b(?:REMITID[OA]S?"
+    r"|INCORPORAD[OA]S?\s+EN"
+    r"|DOCUMENTAD[OA]S?\s+EN"
+    r"|REGISTRAD[OA]S?\s+EN"
+    r"|CONSTAN?\s+EN\s+EL\s+INFORME"
+    r"|RADICAD[OA]\s+ACOMPAÑAD[OA]"
+    r"|(?:HISTORIA\s+CL[ÍI]NICA|ARCHIVOS)\s+APORTAD[OA]S?"
+    r"|HACE\s+PARTE\s+INTEGRAL\s+DE\s+LA\s+HISTORIA"
+    r"|APORT[ÓO]\s+LA\s+TOTALIDAD\s+DE\s+LOS\s+SOPORTES"
+    r"|CUENTA\s+CON\s+LA\s+AUTORIZACI[ÓO]N)",
+    re.IGNORECASE,
+)
+
+
+def afirma_soportes(argumento: str | None) -> bool:
+    """¿El texto afirma que un documento del caso está, se remitió o consta?"""
+    return bool(_RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.search(argumento or ""))
+
+
 def obtener_ejemplos_gold(
     db,
     eps: str,
@@ -67,6 +97,7 @@ def obtener_ejemplos_gold(
     max_ejemplos: int = _MAX_EJEMPLOS,
     texto_glosa: str = "",
     fecha_hecho=None,
+    sin_soportes: bool = False,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -127,6 +158,13 @@ def obtener_ejemplos_gold(
                 "plan de beneficios de las EPS y el pagador tiene régimen propio"
             )
             return True
+        # Sin ningún soporte a la vista, tampoco los que afirman soportes.
+        if sin_soportes and afirma_soportes(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — afirma soportes "
+                "y la factura no tiene ninguno a la vista"
+            )
+            return True
         return False
 
     ejemplos: list[dict] = []
@@ -144,7 +182,9 @@ def obtener_ejemplos_gold(
             .filter(PlantillaGoldRecord.codigo_glosa.like(f"{prefijo}-G%"))
             .filter(PlantillaGoldRecord.activa == 1)
             .order_by(PlantillaGoldRecord.usos.desc())
-            .limit(int(max_ejemplos))
+            # Sin tope aquí: el ciclo se detiene al completar `max_ejemplos`,
+            # y así la que se aparta (contrato ajeno, régimen, soportes) deja
+            # su lugar a la siguiente de la familia en vez de un hueco.
             .all()
         )
         for h in hus:

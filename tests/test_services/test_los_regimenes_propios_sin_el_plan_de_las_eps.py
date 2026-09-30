@@ -283,11 +283,14 @@ async def test_los_ejemplos_del_lote_tambien_se_filtran(monkeypatch, banco_hus):
         (RAIZ / "data" / "plantillas_hus_base.json").read_text(encoding="utf-8")
     )["plantillas"]
     co_g01 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G01")
-    co_g03 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G03")
+    # La CO-G05 (integralidad) no habla del PBS ni afirma soportes: el motor
+    # corre aquí sin soportes, y la CO-G03 se aparta por eso (ver
+    # `test_las_plantillas_que_afirman_soportes`).
+    co_g05 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G05")
     pista = "PISTA DEL GESTOR: FRASES CORTAS."
     system, _ = await _prompts_del_motor(
-        monkeypatch, banco_hus, "FOMAG", GLOSA_B08, few_shots=[co_g01, co_g03], hint_gestor=pista
+        monkeypatch, banco_hus, "FOMAG", GLOSA_B08, few_shots=[co_g01, co_g05], hint_gestor=pista
     )
     assert "CON CARGO A LA UPC" not in system
-    assert co_g03[:80] in system
+    assert co_g05[:80] in system
     assert pista in system

@@ -11987,6 +11987,35 @@ class GlosaService:
                         antes - len(few_shots),
                     )
 
+            # 30-09-2026 (aprobado por Yesid, «Plantillas SO sin soportes»): sin
+            # ningún soporte a la vista, los ejemplos que afirman que un documento
+            # del caso está, se remitió o consta no van (la regla 1 del aviso de
+            # expediente vacío, que se arma más abajo con la misma prueba). La
+            # pista del gestor se queda.
+            if few_shots:
+                try:
+                    from app.services.anexos_soportes import aviso_de_expediente_vacio
+                    from app.services.few_shot_gold import afirma_soportes
+
+                    if aviso_de_expediente_vacio(
+                        str(getattr(data, "numero_factura", "") or ""),
+                        hay_documentos=bool((contexto_pdf or "").strip())
+                        or bool(pdfs_raw_para_multimodal),
+                    ):
+                        _antes_sop = len(few_shots)
+                        few_shots = [
+                            e
+                            for e in few_shots
+                            if (hint_gestor and e == hint_gestor) or not afirma_soportes(e)
+                        ]
+                        if len(few_shots) < _antes_sop:
+                            logger.info(
+                                f"[SIN-SOPORTES] {_antes_sop - len(few_shots)} ejemplo(s) que "
+                                "afirman soportes no se usan: la factura no tiene ninguno"
+                            )
+                except Exception as _e_fs_sop:
+                    logger.debug(f"[SIN-SOPORTES] ejemplos no filtrados: {_e_fs_sop}")
+
             # Inyectar few-shots de plantillas gold (si hay) al final del system
             if few_shots:
                 bloque_ejemplos = "\n\nEJEMPLOS DE RESPUESTAS GANADORAS PREVIAS (usa el MISMO estilo, tono y nivel de detalle):\n"
@@ -12589,6 +12618,7 @@ class GlosaService:
                         codigo_det,
                         texto_glosa=texto_base,
                         fecha_hecho=_fecha_servicio,
+                        sin_soportes=bool(_aviso_expediente_vacio),
                     )
                 finally:
                     _db_fs.close()
