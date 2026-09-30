@@ -73,16 +73,26 @@ PLAZO_DECISION_DEVOLUCION = 5
 # se ordena el informe y en qué grupo cae cada glosa.
 SIN_RESPONDER = "1. Sin responder"
 ESPERANDO_EPS = "2. Respondida, esperando decisión de la EPS"
+ACEPTADA_HOSPITAL = "2. Aceptada por el hospital — cerrada"
 LEVANTADA = "3. Levantada — ganada"
 POR_SUBSANAR = "4. Reiterada — falta subsanar"
 DEV_REITERADA = "4. Devolución reiterada — sin más trámite en SIIFA"
 SUBSANADA = "5. Subsanada, esperando decisión final"
 CERRADA = "6. Con decisión final"
 
+# Las respuestas con las que el HOSPITAL ACEPTA: RE9702 la glosa y RE9701 la
+# devolución (docs/CONTEXTO_SIIFA.md). Aceptada, esa plata no se pelea más y la
+# EPS no tiene nada que decidir. Sin esta distinción caían en «esperando a la
+# EPS»: a los 10 días el informe acusaba a la EPS de mora, y en una devolución
+# decía que «se entiende INJUSTIFICADA» —una victoria inventada sobre algo que
+# el propio hospital aceptó—.
+CODIGOS_ACEPTA = {"RE9701", "RE9702"}
+
 # A quién le toca mover en cada etapa.
 LE_TOCA = {
     SIN_RESPONDER: "HOSPITAL",
     ESPERANDO_EPS: "EPS",
+    ACEPTADA_HOSPITAL: "—",
     LEVANTADA: "—",
     POR_SUBSANAR: "HOSPITAL",
     DEV_REITERADA: "HOSPITAL (fuera de SIIFA)",
@@ -166,6 +176,8 @@ def clasificar(fila: dict) -> str:
     decision = str(fila.get("descripcion_reiteracion") or "").strip().lower()
     codigo_decision = str(fila.get("codigo_reiteracion") or "").strip()
     if not decision and not codigo_decision:
+        if str(fila.get("codigo_respuesta") or "").strip().upper() in CODIGOS_ACEPTA:
+            return ACEPTADA_HOSPITAL
         return ESPERANDO_EPS
 
     # Una glosa levantada PARCIALMENTE deja un resto vivo que el hospital
@@ -227,6 +239,8 @@ def evaluar(filas: list[dict], hoy: date) -> list[dict]:
                 "Sin más trámite en SIIFA (art. 6, Res. 2284/2023): "
                 "refacturar, nota crédito o conciliación"
             )
+        elif etapa == ACEPTADA_HOSPITAL:
+            situacion = "Cerrada: el hospital la aceptó, no se pelea más"
         elif plazo is None:
             situacion = "Cerrada"
         elif etapa == SUBSANADA:
@@ -268,6 +282,7 @@ def resumen(evaluadas: list[dict]) -> list[tuple]:
     orden = [
         SIN_RESPONDER,
         ESPERANDO_EPS,
+        ACEPTADA_HOSPITAL,
         LEVANTADA,
         POR_SUBSANAR,
         DEV_REITERADA,

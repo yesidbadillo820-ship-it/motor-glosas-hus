@@ -294,3 +294,58 @@ def test_el_valor_se_lee_con_el_lector_unico():
     (*_, valor, _) = et.resumen(et.evaluar(filas, date(2026, 8, 13)))[0]
 
     assert valor == 1_396_804
+
+
+def test_la_glosa_que_el_hospital_acepto_no_espera_a_la_eps():
+    """RE9702 es el hospital ACEPTANDO la glosa: no hay nada que la EPS deba
+    decidir. En «esperando a la EPS», a los 10 días el informe la acusaba de
+    mora por una glosa que el hospital mismo dio por perdida."""
+    f = _fila(codigo_respuesta="RE9702", fecha_respuesta="2026-06-01T10:00:00")
+
+    ev = et.evaluar([f], date(2026, 9, 30))[0]
+
+    assert ev["etapa"] == et.ACEPTADA_HOSPITAL
+    assert ev["le_toca_a"] == "—"
+    assert not ev["situacion"].startswith("VENCIDA")
+    assert ev["vence"] == ""
+
+
+def test_la_devolucion_que_el_hospital_acepto_no_se_vuelve_injustificada():
+    """RE9701: el hospital aceptó la devolución. Decir que «se entiende
+    INJUSTIFICADA» porque la EPS no reiteró era cantar una victoria sobre algo
+    que el propio hospital reconoció."""
+    f = _fila(
+        tipo_seguimiento="DEVOLUCION",
+        codigo_respuesta="RE9701",
+        fecha_respuesta="2026-08-18T10:00:00",
+    )
+
+    ev = et.evaluar([f], date(2026, 9, 14))[0]
+
+    assert ev["etapa"] == et.ACEPTADA_HOSPITAL
+    assert "INJUSTIFICADA" not in ev["situacion"]
+
+
+def test_las_respuestas_que_no_aceptan_siguen_esperando_a_la_eps():
+    for codigo in ("RE9901", "RE9602", "RE9601", "RE9501", ""):
+        assert et.clasificar(_fila(codigo_respuesta=codigo)) == et.ESPERANDO_EPS, codigo
+
+
+def test_si_la_eps_ya_decidio_manda_su_decision():
+    """El código del hospital sólo decide cuando la EPS no ha dicho nada: si
+    SIIFA ya trae una decisión, esa es la evidencia."""
+    f = _fila(
+        codigo_respuesta="RE9702",
+        codigo_reiteracion="GTL002",
+        descripcion_reiteracion="Glosa totalmente levantada",
+    )
+
+    assert et.clasificar(f) == et.LEVANTADA
+
+
+def test_las_aceptadas_van_despues_de_las_que_esperan_a_la_eps():
+    filas = [_fila(codigo_respuesta="RE9702"), _fila(), _fila(tiene_respuesta="NO")]
+
+    orden = [e for e, *_ in et.resumen(et.evaluar(filas, date(2026, 9, 30)))]
+
+    assert orden == [et.SIN_RESPONDER, et.ESPERANDO_EPS, et.ACEPTADA_HOSPITAL]

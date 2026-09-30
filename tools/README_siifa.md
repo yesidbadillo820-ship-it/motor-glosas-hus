@@ -128,6 +128,19 @@ py tools\siifa_reporte_seguimientos.py `
   --salida "D:\USUARIO CARTERA\Documents\SIIFA\HUS532426.xlsx"
 ```
 
+### Ver todo lo que SIIFA manda de una factura (no guarda nada)
+
+```powershell
+py tools\siifa_reporte_seguimientos.py --ips SOCORRO `
+  --factura DHMB1195168 --ver-campos
+```
+
+Muestra en pantalla cada seguimiento de esa factura **tal cual lo manda
+SIIFA**, campo por campo. Sirve para saber si la plataforma trae algo que el
+informe todavía no recoge —por ejemplo, la decisión final de la EPS sobre una
+subsanación— antes de agregarlo al informe. No escribe nada, ni en SIIFA ni en
+el disco.
+
 El Excel trae la hoja **SEGUIMIENTOS** (una fila por glosa, con
 `id_seguimiento_factura_glosa` — ese id es el que necesita el bot de
 respuestas más abajo) y una hoja **RESUMEN** con totales por EPS y valor
@@ -184,6 +197,12 @@ En el bot de doble clic es la **opción [E]**. Muestra en pantalla:
 - **lo que le toca al hospital**, de mayor a menor valor, con su vencimiento,
 - **las glosas levantadas** (lo que la EPS le dio al hospital: plata recuperada),
 - **la EPS en mora**, cuando respondimos y no ha decidido dentro de su plazo.
+
+> **Las que el hospital aceptó van aparte.** Una glosa respondida con
+> `RE9702` (o una devolución con `RE9701`) quedó aceptada: la EPS no tiene
+> nada que decidir y esa plata no se pelea más. Salen en su propio renglón,
+> «Aceptada por el hospital — cerrada», y nunca en «esperando a la EPS» ni en
+> «la EPS en mora».
 
 > **Lo más importante: la etapa 4.** Cuando la EPS reitera una glosa, al
 > hospital le quedan **7 días hábiles** para subsanar y nadie avisa. Una
