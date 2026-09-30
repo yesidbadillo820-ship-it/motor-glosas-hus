@@ -244,6 +244,27 @@ PAT_CITA_AUTOATRIBUIDA = re.compile(
     r"[\"”»’']",
     re.IGNORECASE,
 )
+# La tercera forma, que ninguna de las dos anteriores veía: la referencia va
+# DETRÁS de la cita, entre paréntesis. Caso 5 de la prueba del auditor
+# (30-09-2026, POSITIVA):
+#
+#   SE CITAN TEXTUALMENTE LAS NORMAS APLICABLES: “EL DERECHO A LA SALUD ES UN
+#   DERECHO FUNDAMENTAL QUE DEBE SER GARANTIZADO POR EL ESTADO” (ART. 2 LEY
+#   1751 DE 2015). “LOS PLANES DE BENEFICIOS DEBEN INCLUIR…” (ART. 48 LEY 100
+#   DE 1993). “LOS PROCEDIMIENTOS INCLUIDOS EN EL CUPS…” (ART. 12 RESOLUCIÓN
+#   2641 DE 2024).
+#
+# Las tres inventadas, y el recuadro no dijo nada de ninguna. Se exige que el
+# paréntesis ARRANQUE con la norma o la cláusula: una frase de la glosa
+# seguida de «(GLOSA CO0801)» no es una cita normativa y no se toca. Las
+# chevrones ya se revisan todas (PAT_CITA_LITERAL): una “«…»” anidada se
+# deja a esa red, para no contarla dos veces.
+PAT_CITA_REFERIDA_DETRAS = re.compile(
+    r"[\"“‘'](?!\s*«)([^\"“”‘’']{15,800})[\"”’']\s*\(\s*"
+    r"(?:ART(?:[ÍI]CULO|\.)?\s*\d|LEY\s+\d|RESOLUCI[ÓO]N\s+\d|RES\.\s*\d|"
+    r"DECRETO(?:[\s-]+LEY)?\s+\d|CIRCULAR\s|ACUERDO\s+\d|SENTENCIA\s|CL[ÁA]USULA\s)",
+    re.IGNORECASE,
+)
 # La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
 # 168 DE LA LEY 100 DE 1993:», «ARTÍCULO 57 DE LA LEY 1438 DE 2011.»,
 # «ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE». Se quita antes de buscar
@@ -1365,6 +1386,9 @@ def verificar_citas(
     citas_literales += PAT_CITA_ATRIBUIDA.findall(texto)
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
+    ]
+    citas_literales += [
+        c for c in PAT_CITA_REFERIDA_DETRAS.findall(texto) if c not in citas_literales
     ]
     if citas_literales:
         # Construir corpus completo de TODOS los textos normativos para búsqueda

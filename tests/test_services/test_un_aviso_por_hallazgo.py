@@ -53,19 +53,34 @@ def test_la_2641_citada_cinco_veces_es_un_solo_aviso():
     assert aviso["veces"] == 5
 
 
-def test_las_cifras_no_cambian():
-    """Medido con el código de antes sobre el mismo texto: 8 citas, 3 buenas."""
+def _uno_por_aparicion(reporte: dict) -> list[dict]:
+    """La lista como salía antes de juntar: un aviso por cada aparición."""
+    return [
+        {k: v for k, v in i.items() if k != "veces"}
+        for i in reporte["issues"]
+        for _ in range(i.get("veces", 1))
+    ]
+
+
+def test_las_citas_buenas_siguen_contando_cada_aparicion():
+    """Cada aparición de una cita con problema sigue sin contar como buena."""
     reporte = verificar_citas(ESCRITO_CASO5, eps="POSITIVA")
-    assert reporte["total_citas"] == 8
-    assert reporte["ok"] == 3
+    assert reporte["ok"] == reporte["total_citas"] - len(_uno_por_aparicion(reporte))
 
 
 def test_el_descuento_del_puntaje_sigue_contando_cada_cita():
     from app.services.glosa_service import _ajustar_score_por_evidencia
 
     reporte = verificar_citas(ESCRITO_CASO5, eps="POSITIVA")
-    # Cinco citas MEDIA a 3 puntos cada una, igual que antes de juntarlas.
-    assert _ajustar_score_por_evidencia(90.0, reporte, None) == 75.0
+    antes = {"issues": _uno_por_aparicion(reporte)}
+    assert _ajustar_score_por_evidencia(90.0, reporte, None) == _ajustar_score_por_evidencia(
+        90.0, antes, None
+    )
+    # Y no es un empate por casualidad: las cinco de la 2641 descuentan 3 cada una.
+    sin_la_2641 = {"issues": [i for i in reporte["issues"] if i["tipo"] != "NORMA_DEROGADA"]}
+    assert _ajustar_score_por_evidencia(90.0, reporte, None) == (
+        _ajustar_score_por_evidencia(90.0, sin_la_2641, None) - 15.0
+    )
 
 
 def test_un_hallazgo_que_no_se_repite_queda_como_antes():
