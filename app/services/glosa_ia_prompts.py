@@ -3741,12 +3741,18 @@ def build_user_prompt(
         # genéricas, ahora tiene 1-2 ejemplos del ESTILO institucional
         # como punto de partida. Aclaración explícita en el bloque: son
         # plantillas, NO copia literal — adapta con los datos reales.
+        #
+        # 30-09-2026 (caso 5, POSITIVA): a una ARL no. Las respuestas tipo de
+        # cobertura razonan con la BDUA, el ADRES y el pago global de la EPS,
+        # que son del régimen de salud: la misma política del router desde el
+        # 05-08 (`analizar._obtener_few_shots`).
         try:
             from app.services.banco_respuestas_hus import bloque_banco_respuestas
 
-            banco_str = bloque_banco_respuestas(codigo or "", max_ejemplos=2)
-            if banco_str:
-                bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str
+            if not _es_pagador_arl(str(eps or ""), texto_glosa):
+                banco_str = bloque_banco_respuestas(codigo or "", max_ejemplos=2)
+                if banco_str:
+                    bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str
         except Exception:
             pass
         # Ronda 6 (16-jun-2026 — fix K): si hay 2+ facturas en la glosa,

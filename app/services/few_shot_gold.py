@@ -91,6 +91,21 @@ def obtener_ejemplos_gold(
     if not eps_norm or not cod_norm:
         return []
 
+    # 30-09-2026 (caso 5 de la prueba del auditor, POSITIVA). A una ARL no se
+    # le sirven ejemplos: la misma política del router desde el 05-08
+    # (`analizar._obtener_few_shots`), que este camino no tenía. El prompt
+    # real del caso llevaba dos plantillas del banco, las dos escritas para el
+    # régimen de salud: la CO-G01 («plan de beneficios… con cargo a la UPC…
+    # Res. 2641 de 2024») y la CO-G02 (art. 168 de la Ley 100). En modo
+    # plantilla se copian palabra por palabra, por encima de la regla ARL del
+    # prompt, y el escrito salió con el plan de beneficios. Mejor sin ejemplo
+    # que con ejemplo del régimen equivocado.
+    from app.services.glosa_ia_prompts import _es_pagador_arl
+
+    if _es_pagador_arl(eps_norm, texto_glosa):
+        logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
+        return []
+
     ejemplos: list[dict] = []
 
     # 1) BANCO HUS — citas jurídicas verificadas, prelación absoluta
