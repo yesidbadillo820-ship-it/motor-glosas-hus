@@ -759,3 +759,125 @@ class TestElTotalTieneQueSenalarAUnoSolo:
         }
         _, motivos = _puntuar(linea, variantes_codigo(""), [], 0, 51800, 0, ctx)
         assert "cuadra con el total facturado del servicio" not in motivos
+
+
+# ─── El DGH le cambia el nombre a la columna del código ──────────────────────
+
+
+class TestLaColumnaDelCodigoCambiaDeNombre:
+    def test_servicios_facturados_es_la_columna_del_codigo(self, tmp_path):
+        # Export del 25-09-2026: la columna se llama «SERVICIOS FACTURADOS» y no
+        # «SERVICIOS DGH». Sin el alias, el lector se iba por la del CUPS, que
+        # trae el código PELADO, y escribía 903883 donde el DGH tiene 903883H.
+        headers = [
+            "SERVICIOS FACTURADOS",
+            "DESCRIPCION INSTITUCIONAL",
+            "SLNSERPRO_CUPS",
+            "DESCRIPCION CUPS",
+            "CODIGO_MEDICAMENTO",
+            "FACTURA",
+            "CAT_SERVICIOS",
+            "Vr_SERVICIO",
+            "SALDO_FACT",
+        ]
+        ruta = _crear_dgh(
+            tmp_path / "dgh.xlsx",
+            [
+                [
+                    "903883H",
+                    "GLUCOMETRIA",
+                    "903883",
+                    "GLUCOMETRIA",
+                    "",
+                    "HUS0000558142",
+                    1,
+                    329,
+                    329,
+                ],
+                [
+                    "881302AMB",
+                    "ECOCARDIOGRAMA",
+                    "881302",
+                    "ECO",
+                    "",
+                    "HUS0000558142",
+                    1,
+                    5000,
+                    5000,
+                ],
+            ],
+            headers=headers,
+        )
+        servicios = cd.leer_servicios_dgh(ruta)
+        assert [linea.codigo for linea in servicios["HUS0000558142"]] == ["903883H", "881302AMB"]
+
+    def test_sin_esa_columna_se_cae_al_cups_y_avisa(self, tmp_path):
+        headers = [
+            "DESCRIPCION INSTITUCIONAL",
+            "SLNSERPRO_CUPS",
+            "DESCRIPCION CUPS",
+            "CODIGO_MEDICAMENTO",
+            "FACTURA",
+            "CAT_SERVICIOS",
+            "Vr_SERVICIO",
+            "SALDO_FACT",
+        ]
+        ruta = _crear_dgh(
+            tmp_path / "dgh.xlsx",
+            [["GLUCOMETRIA", "903883", "GLUCOMETRIA", "", "HUS0000558142", 1, 329, 329]],
+            headers=headers,
+        )
+        avisos: list[str] = []
+        servicios = cd.leer_servicios_dgh(ruta, avisar=avisos.append)
+        assert servicios["HUS0000558142"][0].codigo == "903883"
+        assert avisos and "SERVICIOS DGH" in avisos[0]
+
+
+# ─── Cruces que se ganan sólo con la plata ───────────────────────────────────
+
+
+class TestCruzoPorElValorNoPorElNombre:
+    def test_se_marca_para_que_el_auditor_lo_confirme(self):
+        # Caso real del Dispensario 25-sep: «TORNILLO DE ANCLAJE CORKSCREW FT 3.5
+        # MM DOBLE SUTURA» contra «SUTURAS MENISCALES» por $5.369.500 exactos.
+        # Comparten «SUTURA», así que el valor sí identifica — pero el nombre no
+        # lo confirma y son $5 millones: tiene que verlo una persona.
+        lineas = _factura(
+            [
+                ("FMO01684", "SUTURAS MENISCALES", 1, 5369500),
+                ("FMO01689", "TORNILLOS BIODEGRADABLES PARA LCA", 1, 3097000),
+            ]
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="TORNILLO DE ANCLAJE CORKSCREW FT 3.5 MM DOBLE SUTURA - FIBER",
+            valor=5369500,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "FMO01684"
+        assert cruce.confianza == "MEDIA"  # nunca ALTA: el nombre no respalda
+        assert cruce.aviso == cd.AVISO_SOLO_VALOR
+
+    def test_si_el_nombre_tambien_cuadra_no_se_marca(self):
+        lineas = _factura(
+            [
+                ("FMO01689", "TORNILLOS BIODEGRADABLES PARA LCA", 1, 3097000),
+                ("FMO01684", "SUTURAS MENISCALES", 1, 5369500),
+            ]
+        )
+        cruce = cd.resolver_servicio(
+            lineas,
+            descripcion="TORNILLOS BIODEGRADABLES PARA LCA DIFERENTES CALIBRES",
+            valor=3097000,
+        )
+        assert cruce.linea is not None
+        assert cruce.linea.codigo == "FMO01689"
+        assert cruce.aviso == ""  # nombre y valor de acuerdo: no hay nada que revisar
+
+    def test_sin_nombre_que_comparar_no_se_marca(self):
+        # Entidades que no mandan nombre (sólo código y valor): el valor es todo
+        # lo que hay, así que marcarlo no aportaría nada.
+        lineas = _factura([("FMO01684", "SUTURAS MENISCALES", 1, 5369500)])
+        cruce = cd.resolver_servicio(lineas, codigo="FMO01684", valor=5369500)
+        assert cruce.linea is not None
+        assert cruce.aviso == ""
