@@ -3331,38 +3331,84 @@ _RE_CIFRA_PRESENTADA_COMO_OBJETADO = re.compile(
 )
 
 
-def _cifra_del_escrito_no_es_la_de_la_glosa(argumento: str, valor_objetado) -> list[str]:
+def _cifra_del_escrito_no_es_la_de_la_glosa(
+    argumento: str, valor_objetado, valor_de_cada_codigo: dict[str, str] | None = None
+) -> list[str]:
     """Cifras que el escrito llama «valor objetado» y no coinciden con él.
 
     Devuelve los fragmentos que no cuadran. Lista vacía = todas cuadran, o no
     hay con qué comparar (sin valor objetado no se inventa una comparación).
+
+    30-09-2026 (batería de prueba, casos B10 y B11) — CADA BLOQUE CON SU
+    VALOR. En una glosa de varias causales cada sección contesta su código y
+    lleva su valor: la de SO0801 decía, bien, «VALOR OBJETADO DE $ 480.000»,
+    y este control la comparaba contra los $120.000 del TA0801 y dejaba el
+    dictamen en NO LISTO sin razón (seis de seis corridas). Ahora el bloque
+    principal se compara con `valor_objetado`, y cada sección con el que el
+    motor le dio a su código en `valor_de_cada_codigo` (el mismo que recibió
+    la IA al escribirla); la sección cuyo valor no se sabe no se compara. Y la
+    cifra que sigue a la mención de otro código de la glosa y es la de ese
+    código tampoco es una contradicción: dice de quién es.
     """
+    from app.services.dictamen_secciones import bloques_de_argumentacion_por_codigo
     from app.utils.moneda import parse_valor_cop
 
     if not argumento:
         return []
-    try:
-        esperado = parse_valor_cop(valor_objetado)
-    except Exception:  # noqa: BLE001
-        return []
-    if not esperado or esperado <= 0:
-        return []
 
-    malas: list[str] = []
-    for m in _RE_CIFRA_PRESENTADA_COMO_OBJETADO.finditer(_solo_texto_argumento(argumento)):
-        crudo = (m.group(1) or m.group(2) or "").strip().rstrip(".,")
-        if not crudo:
-            continue
+    def _a_pesos(valor) -> float:
         try:
-            dice = parse_valor_cop(crudo)
+            return float(parse_valor_cop(valor) or 0)
         except Exception:  # noqa: BLE001
-            continue
+            return 0.0
+
+    def _cuadra(dice: float, esperado: float) -> bool:
         # Un peso de diferencia por redondeo no es una contradicción; el
         # orden de magnitud sí lo es, y es lo que se ve a simple vista.
-        if dice > 0 and abs(dice - esperado) > max(1.0, esperado * 0.01):
+        return abs(dice - esperado) <= max(1.0, esperado * 0.01)
+
+    por_codigo = {
+        str(c or "").upper(): _a_pesos(v) for c, v in (valor_de_cada_codigo or {}).items()
+    }
+    por_codigo = {c: v for c, v in por_codigo.items() if c and v > 0}
+    menciones = (
+        re.compile(r"\b(" + "|".join(map(re.escape, sorted(por_codigo))) + r")\b", re.I)
+        if por_codigo
+        else None
+    )
+
+    principal = _a_pesos(valor_objetado)
+    bloques = bloques_de_argumentacion_por_codigo(argumento)
+    if bloques:
+        tramos = [
+            (por_codigo.get(codigo, 0.0) if codigo else principal, _solo_texto_argumento(b))
+            for codigo, b in bloques
+        ]
+    else:
+        tramos = [(principal, _solo_texto_argumento(argumento))]
+
+    malas: list[str] = []
+    for esperado, texto_tramo in tramos:
+        if esperado <= 0:
+            continue
+        for m in _RE_CIFRA_PRESENTADA_COMO_OBJETADO.finditer(texto_tramo):
+            crudo = (m.group(1) or m.group(2) or "").strip().rstrip(".,")
+            if not crudo:
+                continue
+            try:
+                dice = parse_valor_cop(crudo)
+            except Exception:  # noqa: BLE001
+                continue
+            if not dice or dice <= 0 or _cuadra(dice, esperado):
+                continue
+            if menciones:
+                antes = list(menciones.finditer(texto_tramo, max(0, m.start() - 250), m.start()))
+                if antes and _cuadra(dice, por_codigo[antes[-1].group(1).upper()]):
+                    continue
             texto = f"el escrito dice ${dice:,.0f} y lo objetado es ${esperado:,.0f}"
+            texto = texto.replace(",", ".")
             if texto not in malas:
-                malas.append(texto.replace(",", "."))
+                malas.append(texto)
     return malas
 
 
@@ -3771,9 +3817,18 @@ def _avisos_de_soportes_no_leidos(
     soportes, el aviso es el de cero soportes; la revisión por tipo de
     documento solo tiene sentido cuando hubo algo que leer.
     """
+    # 30-09-2026 (batería de prueba): se lee SOLO lo que se radica. Leyendo el
+    # dictamen entero, en 12 de los 17 escritos que quedaron NO LISTO por este
+    # aviso la frase venía del propio motor —el recuadro «LÉALO COMO EL AUDITOR
+    # DE LA ENTIDAD» dice «si el dictamen dice que la historia clínica registra
+    # algo…»—, no del escrito. Sin el bloque de argumentación a la vista, el
+    # dictamen sin los avisos del motor, como en los demás frenos.
+    from app.services.dictamen_secciones import argumentacion_html
+
+    escrito = argumentacion_html(dictamen) or _sin_la_voz_del_motor(dictamen or "")
     if not tiene_soportes:
-        return _afirma_hechos_clinicos_sin_soporte(dictamen, False), []
-    return False, _familias_afirmadas_sin_respaldo(dictamen, texto_soportes or "")
+        return _afirma_hechos_clinicos_sin_soporte(escrito, False), []
+    return False, _familias_afirmadas_sin_respaldo(escrito, texto_soportes or "")
 
 
 # ── Ronda 14 (Bug L): normalizar dictamen "TODO EN MAYÚSCULAS" ──
@@ -9655,6 +9710,23 @@ _INTRODUCE_LECTURA = (
 )
 
 
+# 30-09-2026 (batería de prueba, B10 y B11) — LA DEFINICIÓN NO ES UNA LECTURA.
+# «LA HISTORIA CLÍNICA ES UN DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A
+# RESERVA, EN EL CUAL SE REGISTRAN…» es el art. 1 de la Res. 1995 de 1999:
+# dice qué es ese documento, no qué dice el de este paciente. Su «SE
+# REGISTRAN» dejaba el escrito en NO LISTO. Se corta hasta donde termina la
+# definición —el punto, o la comilla o los puntos suspensivos que la
+# cierran— y en su lugar queda un punto, para que las ventanas de búsqueda
+# no pasen por encima y peguen el documento con el verbo de otra frase.
+_RE_DEFINICION_LEGAL_DEL_DOCUMENTO = re.compile(
+    r"\bES\s+UN\s+DOCUMENTO\s+PRIVADO\b[^.<»\"”…]*", re.IGNORECASE
+)
+
+
+def _sin_la_definicion_legal_del_documento(texto: str) -> str:
+    return _RE_DEFINICION_LEGAL_DEL_DOCUMENTO.sub(". ", texto or "")
+
+
 def _familias_afirmadas_sin_respaldo(dictamen: str, texto_soportes: str) -> list[str]:
     """Documentos cuyo CONTENIDO afirma el dictamen sin que estén adjuntos.
 
@@ -9668,6 +9740,7 @@ def _familias_afirmadas_sin_respaldo(dictamen: str, texto_soportes: str) -> list
     """
     if not dictamen:
         return []
+    dictamen = _sin_la_definicion_legal_del_documento(dictamen)
     soportes_up = (texto_soportes or "").upper()
     faltan: list[str] = []
     for nombre, patron_doc, huellas in _FAMILIAS_DOCUMENTALES:
@@ -9694,7 +9767,7 @@ def _afirma_hechos_clinicos_sin_soporte(dictamen: str, tiene_soportes: bool) -> 
     """
     if tiene_soportes or not dictamen:
         return False
-    return bool(_PAT_AFIRMACION_CLINICA.search(dictamen))
+    return bool(_PAT_AFIRMACION_CLINICA.search(_sin_la_definicion_legal_del_documento(dictamen)))
 
 
 # ── La segunda objeción que nadie contestó (PRUEBA 2 DE ESTRÉS, 31-08-2026) ──
@@ -14766,8 +14839,22 @@ class GlosaService:
             # OBJETADO DE $ 19.». La entidad tiene la factura: ve que el
             # número no cuadra y desestima sin entrar al fondo.
             try:
+                # 30-09-2026 (batería, B10 y B11): cada sección de otro código
+                # se compara con el valor que el motor le dio a SU código —el
+                # propio si el reparto es seguro; si no, el de la glosa entera,
+                # como en `multi_codigo._generar_seccion_codigo`—.
+                _valor_de_cada_codigo: dict[str, str] = {}
+                if len(codigos_detectados) > 1:
+                    from app.services.multi_codigo import valores_por_codigo as _vpc_cq
+
+                    _reparto_cq = _vpc_cq(texto_base, codigos_detectados)
+                    _glosa_entera_cq = str(locals().get("valor_de_la_glosa") or "")
+                    _valor_de_cada_codigo = {
+                        c: _reparto_cq.get(c) or _glosa_entera_cq for c in codigos_detectados
+                    }
+                    _valor_de_cada_codigo[codigo_det] = str(locals().get("valor_raw") or "")
                 _cifras_malas = _cifra_del_escrito_no_es_la_de_la_glosa(
-                    dictamen, locals().get("valor_raw")
+                    dictamen, locals().get("valor_raw"), _valor_de_cada_codigo
                 )
                 if _cifras_malas:
                     _det_c = "; ".join(_cifras_malas)
