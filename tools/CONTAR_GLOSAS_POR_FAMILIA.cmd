@@ -11,8 +11,10 @@ REM  Solo cuenta y suma: no muestra ni guarda ningun dato del paciente.
 REM  Deja un CSV con las mismas cifras en data\conteos\.
 REM
 REM  PERMISOS: sesion normal. NO hace falta "ejecutar como administrador".
-REM  USO: doble clic (ultimos 90 dias). Para otro periodo, desde la consola:
-REM       tools\CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 30
+REM  DONDE: en la carpeta donde corre el motor (C:\motor-glosas\repo): la
+REM  base que cuenta es la de esa carpeta. Desde otra copia no sirve.
+REM  USO: doble clic (ultimos 90 dias). Para otro periodo, en PowerShell
+REM       (con .\ delante):  .\tools\CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 30
 REM ====================================================================
 chcp 65001 >nul 2>&1
 setlocal EnableExtensions DisableDelayedExpansion

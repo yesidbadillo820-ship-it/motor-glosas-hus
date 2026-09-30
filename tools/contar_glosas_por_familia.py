@@ -7,8 +7,11 @@ paciente: solo cuenta conceptos y suma valores objetados.
 
 Uso, en el PC del motor y con la sesión normal:
 
-    tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd              (últimos 90 días)
-    tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 30
+    doble clic en tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd        (últimos 90 días)
+    .\\tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd --dias 30       (en PowerShell, con «.\\»)
+
+Se corre desde la carpeta donde corre el motor: la base que cuenta es la de
+esa carpeta.
 
 Además de la pantalla, deja un CSV en `data\\conteos\\` con las mismas cifras.
 """
@@ -86,6 +89,24 @@ def _tabla(titulo: str, datos: dict[str, list[float]], tope: int | None = None) 
     return lineas
 
 
+def _que_base() -> tuple[str, bool]:
+    """(cuál base se va a leer, si existe), sin mostrar contraseñas.
+
+    30-09-2026 — Yesid la corrió desde `D:\\USUARIO CARTERA\\Documents\\
+    motor-glosas-hus`, que no es la carpeta donde corre el motor. La base
+    (`glosas.db`) se busca en la carpeta del repositorio: desde otra copia se
+    cuenta otra base, o ninguna, y SQLite crearía un archivo vacío.
+    """
+    sys.path.insert(0, str(RAIZ))
+    from app.database import engine
+
+    url = engine.url
+    if url.drivername.startswith("sqlite"):
+        ruta = url.database or ""
+        return ruta, bool(ruta) and Path(ruta).is_file()
+    return f"{url.drivername} en {url.host}/{url.database}", True
+
+
 def _leer_de_la_base(dias: int) -> list[tuple]:
     sys.path.insert(0, str(RAIZ))
     from app.database import SessionLocal
@@ -113,6 +134,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dias", type=int, default=90, help="cuántos días hacia atrás")
     args = parser.parse_args(argv)
 
+    base, existe = _que_base()
+    print(f"Base que se lee: {base}")
+    if not existe:
+        print(
+            "\nEn esta carpeta no está la base del motor. Córralo desde la carpeta "
+            "donde corre el motor (según la bitácora, C:\\motor-glosas\\repo)."
+        )
+        return 2
     filas = _leer_de_la_base(args.dias)
     if not filas:
         print(f"No hay glosas en los últimos {args.dias} días.")

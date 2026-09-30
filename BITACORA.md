@@ -22139,7 +22139,11 @@ varios revisores independientes:
   - **El revisor de citas repite el mismo aviso** (5 veces la Res. 2641/2024
     en el caso 5).
   - **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** en el PC (sesión normal)
-    y pegar el resumen: dice por qué familia empezar el generador.
+    y pegar el resumen: dice por qué familia empezar el generador. Desde
+    `C:\motor-glosas\repo`, con doble clic o en PowerShell con `.\` delante.
+    El 30-09 Yesid la lanzó como `tools\...` desde
+    `D:\USUARIO CARTERA\Documents\motor-glosas-hus`. PowerShell no la
+    encontró (le falta el `.\`), y esa carpeta tampoco es la del motor.
 - **Decisiones de Yesid:**
   - **Las 14 plantillas del banco que afirman soportes:** SO-G01, SO-G02,
     SO-G04 a SO-G08, CO-G03, CO-G09, FA-G03, CL-G03, CL-G05, CL-G08 y TA-G11.
@@ -24344,7 +24348,7 @@ vez que se vuelvan a analizar. Falta:
       la IA de verdad que no afirma soportes y que sale un solo encabezado.
       Borrar después esas glosas de prueba.
     - **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** (sesión normal) y pegar
-      el resumen.
+      el resumen, desde `C:\motor-glosas\repo` (ver PENDIENTE).
     - **La fase 0 que falta:** el valor por código, la ARL y el aviso
       repetido.
     - **Después, la fase 1:** el OCR local (Tesseract) y el mapa de folios sin

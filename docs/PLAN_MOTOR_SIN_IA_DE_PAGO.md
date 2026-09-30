@@ -390,7 +390,10 @@ si la hay, y si no se apagan sin romper la glosa.
 
 1. **Fusionar el PR del 30-09** y confirmar que el PC lo tiene.
 2. **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** (sesión normal) y pegar el
-   resumen: dice por qué familia empezar.
+   resumen: dice por qué familia empezar. Se corre **desde la carpeta donde
+   corre el motor** (`C:\motor-glosas\repo`), con doble clic, o en PowerShell
+   con `.\` delante: `.\tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`. Desde otra
+   copia del repositorio cuenta otra base, y la herramienta lo avisa.
 3. Cuando esté el bot de la fase 1, **correr la medición de lectura local**
    (sesión normal) y pegar los números.
 4. **Las decisiones abiertas** (sección 5, fase 0).
