@@ -137,11 +137,12 @@ bitácora y un caso real corrido en el PC.
 | # | Qué | Estado |
 |---|---|---|
 | 0.1 | PR del 30-09: el aviso «sin soportes a la vista», un solo encabezado con plantilla, fechas en español | **Hecho:** PR #844, fusionado el 30-09 |
-| 0.2 | **Cada causal con su propio valor** en una glosa de varios códigos (caso 2) | Hecho en la rama, va en el PR siguiente |
-| 0.3 | **A una ARL no le llegan normas del plan de beneficios.** El bloque «AGENTE JURÍDICO» manda citar la Res. 5269/2017, la Ley 1751 y la Ley 1438, y se le sirven plantillas CO escritas para EPS (caso 5, verificado en el prompt) | Por hacer |
-| 0.4 | El revisor de citas repite el mismo aviso (5 veces en el caso 5) | Por hacer |
+| 0.2 | **Cada causal con su propio valor** en una glosa de varios códigos (caso 2) | **Hecho:** PR #846, fusionado el 30-09 |
+| 0.3 | **A una ARL no le llegan normas del plan de beneficios.** Eran cuatro caminos, comprobados en el prompt real del caso 5: el bloque «AGENTE JURÍDICO» (Res. 5269/2017 y art. 168), tres plantillas del banco en modo copia (CO-G01, CO-G02, CO-G03), dos respuestas tipo (BDUA/ADRES y pago global) y la lista de soportes («norma de inclusión PBS») | **Hecho en la rama** (PR del 30-09, tarde) |
+| 0.4 | El revisor de citas repite el mismo aviso (5 veces en el caso 5) | **Hecho en la rama:** un aviso por hallazgo, con «aparece N veces»; las cifras no cambian |
 | 0.5 | **Medir dónde está la plata:** `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` (sesión normal) cuenta glosas y valor por familia, entidad y quién escribió el escrito. No saca datos del paciente | **Hecho el 30-09** (resultado abajo) |
-| 0.6 | **Que el motor sepa qué se contestó por los bots.** La cola de recepción muestra 862 glosas «pendientes» ($2.763M), 470 con la fecha VENCE ya pasada. Pero COOSALUD (528 de ellas) se contesta en su portal con el bot, y el bot no le avisa al motor; lo mismo puede pasar con el SIMED del Dispensario. Leer los reportes de los bots y marcar lo contestado | Por hacer: primero, que Yesid diga si esas 528 ya se contestaron |
+| 0.6 | **Que el motor sepa qué se contestó por los bots.** La cola de recepción muestra 862 glosas «pendientes» ($2.763M), 470 con la fecha VENCE ya pasada. Pero COOSALUD (528 de ellas) se contesta en su portal con el bot, y el bot no le avisa al motor | **Descartado por Yesid el 30-09:** «necesito que este motor esté 100 % funcional». Lo que se le pregunta es «encontré esto que ayuda al motor, ¿lo implemento?» |
+| 0.7 | **Las citas «textuales» inventadas con la referencia detrás** («“…” (ART. 2 LEY 1751 DE 2015)»): el revisor no las veía; las tres del caso 5 pasaron sin aviso | **Hecho en la rama:** hallazgo grave y «NO LISTO»; no se reescribe nada. En los 22 papeles reales marca dos más, las dos inventadas |
 
 **Resultado de la medición del 30-09** (últimos 90 días, `data\motorglosas.db`
 del PC; detalle en `BITACORA.md`):
@@ -406,12 +407,14 @@ si la hay, y si no se apagan sin romper la glosa.
 
 ## 10. Qué se necesita de Yesid
 
-1. **Fusionar el PR del 30-09** y confirmar que el PC lo tiene.
-2. **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** (sesión normal) y pegar el
-   resumen: dice por qué familia empezar. Se corre **desde la carpeta donde
-   corre el motor** (`C:\motor-glosas\repo`), con doble clic, o en PowerShell
-   con `.\` delante: `.\tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`. Desde otra
-   copia del repositorio cuenta otra base, y la herramienta lo avisa.
+1. ~~**Fusionar el PR del 30-09** y confirmar que el PC lo tiene.~~ **Hecho:**
+   #844 y #846 fusionados el 30-09. Falta el PR de la tarde (caso 5).
+2. ~~**Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** y pegar el resumen.~~
+   **Hecho el 30-09** (resultado en la fase 0). Para volver a correrla: desde la
+   carpeta donde corre el motor (`C:\motor-glosas\repo`), con doble clic
+   (sesión normal), o en PowerShell con `.\` delante:
+   `.\tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`. Desde otra copia del repositorio
+   cuenta otra base, y la herramienta lo avisa.
 3. Cuando esté el bot de la fase 1, **correr la medición de lectura local**
    (sesión normal) y pegar los números.
 4. **Las decisiones abiertas** (sección 5, fase 0).
