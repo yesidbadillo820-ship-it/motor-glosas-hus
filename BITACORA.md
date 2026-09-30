@@ -67,8 +67,8 @@ límite por minuto). La batería completa son unos 96 análisis, de 30 a 90
 minutos.
 
 **Yesid la intentó correr a las 20:00 y no estaba en el PC:** el bot no había
-llegado a ningún PR. Llega con el PR del 30-09 (noche); hay que fusionarlo y
-correr el autodeploy.
+llegado a ningún PR. Llega con el **PR #847**; hay que fusionarlo y correr el
+autodeploy.
 
 ---
 
@@ -24613,9 +24613,10 @@ vez que se vuelvan a analizar. Falta:
       PDF radicable. Desde aquí no se puede: el papel está en el PC.
 
 14. **El PR del 30-09 (noche): el caso 5, el revisor de citas, el plan en Word y la
-    batería de prueba de la IA.** Lo de antes ya está fusionado: el #844 (11:42) y
-    el #846 (13:28, hora de Colombia). Falta:
-    - **Fusionar el PR de la noche** y correr el autodeploy (sesión normal).
+    batería de prueba de la IA** (**PR #847**, en borrador; verificación local
+    VERDE: 15.279 pruebas y el juego dorado entero). Lo de antes ya está
+    fusionado: el #844 (11:42) y el #846 (13:28, hora de Colombia). Falta:
+    - **Fusionar el PR #847** y correr el autodeploy (sesión normal).
     - **Correr la batería en el PC:** `.\tools\PROBAR_IA.cmd --ensayo` y después
       `.\tools\PROBAR_IA.cmd`, y mandar el Excel. Con eso se sabe en qué falla la
       IA siempre y se escoge qué arreglar primero.
