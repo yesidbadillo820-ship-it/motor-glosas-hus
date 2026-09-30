@@ -52,9 +52,24 @@ def agente_juridico(
     # se le sirve el régimen de salud. Se decide igual que el bloque de
     # régimen del prompt: un Dispensario o el FOMAG siguen con su régimen
     # aunque el texto hable de accidente de trabajo.
-    from app.services.glosa_ia_prompts import regimen_es_arl
+    from app.services.glosa_ia_prompts import regimen_es_arl, regimen_propio
 
     es_arl = regimen_es_arl(eps, texto_glosa, fecha_hecho=fecha_hecho)
+    # 30-09-2026 (batería de prueba, B07, B08 y B32): el régimen propio del
+    # pagador, decidido igual que el bloque de régimen del prompt.
+    regimen = "" if es_arl else regimen_propio(eps, texto_glosa, fecha_hecho=fecha_hecho)
+    es_magisterio = not es_arl and ("MAGISTERIO" in regimen or "FOMAG" in eps_up)
+    es_ppl = not es_arl and ("PRIVADA DE LA LIBERTAD" in regimen or "PPL" in eps_up)
+    es_ffmm_o_policia = (
+        not es_arl
+        and not es_magisterio
+        and not es_ppl
+        and (
+            bool(regimen)
+            or any(k in eps_up for k in ("FUERZAS", "POLICIA", "SANIDAD", "DISPENSARIO"))
+        )
+    )
+    con_regimen_propio = es_magisterio or es_ppl or es_ffmm_o_policia
 
     resultado = {
         "normas_primarias": [],
@@ -120,9 +135,13 @@ def agente_juridico(
             "Art. 17 Ley 1751/2015 (autonomía profesional en decisiones clínicas)"
         )
     elif prefijo == "CO" and not es_arl:  # Cobertura (régimen de salud)
-        resultado["normas_primarias"].append(
-            "Resolución 5269 de 2017 (PBS — Plan de Beneficios en Salud)"
-        )
+        # 30-09-2026 (batería de prueba): a un régimen propio no se le ordena
+        # el plan de beneficios de las EPS; su bloque dice «NO por el PBS
+        # regular». Van las normas de su régimen, abajo.
+        if not con_regimen_propio:
+            resultado["normas_primarias"].append(
+                "Resolución 5269 de 2017 (PBS — Plan de Beneficios en Salud)"
+            )
         resultado["normas_primarias"].append(
             "Art. 2 Ley 1751/2015 (derecho fundamental a la salud)"
         )
@@ -152,17 +171,44 @@ def agente_juridico(
             "laborales la cobertura es integral y ajena al plan de beneficios"
         )
 
-    # Régimenes especiales
-    if any(k in eps_up for k in ("FOMAG", "FUERZAS", "PPL", "POLICIA", "SANIDAD", "DISPENSARIO")):
+    # Régimenes especiales. 30-09-2026 (batería de prueba, B08 y B32): al
+    # FOMAG y al PPL también se les ordenaba el Decreto 1795 de 2000 y el
+    # Acuerdo 002 de 2001, que son del sistema de salud de las Fuerzas
+    # Militares y la Policía. Cada uno lleva ahora las normas de SU régimen,
+    # las mismas que ordenan su bloque (`glosa_ia_prompts.REGIMEN_ESPECIAL`) y
+    # el módulo de cobertura del system prompt.
+    if es_magisterio:
+        resultado["normas_primarias"].append(
+            "Ley 91 de 1989 (Fondo Nacional de Prestaciones Sociales del Magisterio)"
+        )
+        resultado["normas_primarias"].append("Decreto 3752 de 2003 (Plan de Salud del Magisterio)")
+    elif es_ppl:
+        resultado["normas_primarias"].append(
+            "Ley 1709 de 2014 (respaldo legal de la atención en salud de la población "
+            "privada de la libertad)"
+        )
+        resultado["normas_primarias"].append(
+            "La resolución del modelo de atención en salud PPL vigente a la fecha del "
+            "servicio: Res. 1099 de 2026 desde junio de 2026; Res. 5159 de 2015 antes"
+        )
+    elif es_ffmm_o_policia:
         resultado["normas_primarias"].append(
             "Decreto 1795 de 2000 (Subsistema de Salud de las Fuerzas Militares)"
         )
         resultado["normas_primarias"].append(
             "Acuerdo 002 de 2001 Consejo Superior de Salud de las Fuerzas Militares"
         )
+    if con_regimen_propio:
         resultado["evitar"].append(
-            "T-760/2008 — Esa sentencia regula el sistema general SGSSS, no aplica a FF.MM."
+            "T-760/2008 — Esa sentencia regula el sistema general SGSSS, no aplica a este "
+            "régimen especial"
         )
+        # Al PPL no: su bloque dice que NO se rige SOLO por el PBS regular.
+        if prefijo == "CO" and not es_ppl:
+            resultado["evitar"].append(
+                "el plan de beneficios de las EPS (PBS, UPC) — este régimen tiene su propio "
+                "plan de salud"
+            )
 
     # Ratificación: agregar cita de conciliación obligatoria
     if es_ratif:

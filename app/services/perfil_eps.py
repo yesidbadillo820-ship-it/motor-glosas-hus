@@ -97,12 +97,18 @@ PERFILES_EPS: dict[str, dict] = {
         "estilo": "régimen-especial",
         "caracteristicas": (
             "Población Privada de Libertad. Fondo administrado por "
-            "Fiduprevisora. Cobertura integral por Ley 1709/2014 + "
-            "Res. 5159/2015."
+            "Fiduprevisora. Cobertura integral por Ley 1709/2014 + la "
+            "resolución del modelo de atención vigente a la fecha del servicio "
+            "(Res. 1099/2026 desde junio de 2026; Res. 5159/2015 antes)."
         ),
+        # 30-09-2026 (batería de prueba, B32): decía «Citar Ley 1709/2014 y Res.
+        # 5159/2015» sin la fecha, al lado del bloque de régimen que dice que la
+        # 5159 quedó derogada por la 1099 de 2026 desde junio de 2026.
         "tactica_recomendada": (
             "Usar 'ENTIDAD PAGADORA' o 'FONDO' en vez de 'EPS'. Citar "
-            "Ley 1709/2014 y Res. 5159/2015."
+            "Ley 1709/2014 y la resolución del modelo de atención vigente a la "
+            "fecha del servicio (Res. 1099/2026 desde junio de 2026; Res. "
+            "5159/2015 antes)."
         ),
         "evitar": "Decir 'EPS' o citar T-760/2008.",
         "cierre_preferido": "invitación a conciliación con el Fondo",

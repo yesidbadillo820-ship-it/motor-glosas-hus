@@ -108,6 +108,27 @@ def obtener_ejemplos_gold(
         logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
         return []
 
+    # 30-09-2026 (batería de prueba, B07, B08 y B32). El Dispensario, el FOMAG,
+    # el PPL y la Policía tienen su propio régimen: la CO-G01 («plan de
+    # beneficios… con cargo a la UPC… Res. 2641 de 2024») les llegaba en modo
+    # plantilla y los tres escritos salieron con el plan de beneficios. Las
+    # plantillas de cobertura del banco están escritas todas para las EPS, así
+    # que a un régimen propio no se le sirven; de las demás familias, y de los
+    # ejemplos de cualquier fuente, solo las que no razonan con el plan de
+    # beneficios, la UPC, la BDUA o el ADRES.
+    from app.services.glosa_ia_prompts import habla_del_regimen_de_salud, regimen_propio
+
+    con_regimen_propio = bool(regimen_propio(eps_norm, texto_glosa, fecha_hecho=fecha_hecho))
+
+    def _es_del_regimen_de_salud(arg: str) -> bool:
+        if con_regimen_propio and habla_del_regimen_de_salud(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — razona con el "
+                "plan de beneficios de las EPS y el pagador tiene régimen propio"
+            )
+            return True
+        return False
+
     ejemplos: list[dict] = []
 
     # 1) BANCO HUS — citas jurídicas verificadas, prelación absoluta
@@ -116,7 +137,9 @@ def obtener_ejemplos_gold(
 
         prefijo = cod_norm[:2]  # "TA" de "TA0201", "SO" de "SO0501", etc.
         hus = (
-            db.query(PlantillaGoldRecord)
+            []
+            if con_regimen_propio and prefijo == "CO"
+            else db.query(PlantillaGoldRecord)
             .filter(PlantillaGoldRecord.eps == "GENERICO")
             .filter(PlantillaGoldRecord.codigo_glosa.like(f"{prefijo}-G%"))
             .filter(PlantillaGoldRecord.activa == 1)
@@ -126,7 +149,7 @@ def obtener_ejemplos_gold(
         )
         for h in hus:
             arg = (h.argumento or "").strip()
-            if len(arg) < 200:
+            if len(arg) < 200 or _es_del_regimen_de_salud(arg):
                 continue
             # Ronda 2 12-jun-2026: plantilla genérica con contrato de OTRA
             # EPS (la IA lo copia verbatim) — no inyectar.
@@ -165,7 +188,7 @@ def obtener_ejemplos_gold(
         )
         for g in gold:
             arg = (g.argumento or "").strip()
-            if len(arg) < 200:
+            if len(arg) < 200 or _es_del_regimen_de_salud(arg):
                 continue
             # Evitar duplicados con banco HUS
             if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
@@ -205,7 +228,7 @@ def obtener_ejemplos_gold(
         )
         for r in rows:
             arg = (r.dictamen or "").strip()
-            if len(arg) < 200:
+            if len(arg) < 200 or _es_del_regimen_de_salud(arg):
                 continue
             # Evitar duplicados: ya tenemos uno con este texto
             if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
@@ -258,7 +281,7 @@ def obtener_ejemplos_gold(
             )
             for p in precedentes:
                 arg = (p.get("extracto_dictamen") or "").strip()
-                if len(arg) < 200 or arg[:200] in _ya:
+                if len(arg) < 200 or arg[:200] in _ya or _es_del_regimen_de_salud(arg):
                     continue
                 # Los precedentes BM25 vienen de OTRAS EPS/códigos: si citan un
                 # contrato ajeno, la IA lo arrastraría — no inyectar.

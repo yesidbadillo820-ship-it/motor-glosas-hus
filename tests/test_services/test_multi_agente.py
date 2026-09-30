@@ -62,8 +62,12 @@ class TestAgenteJuridico:
         r = agente_juridico("TA0201", "FOMAG", "Inicial")
         joined = " ".join(r["evitar"])
         assert "T-760" in joined or "760" in joined
+        # 30-09-2026 (batería de prueba, B08): pedía «1795» —el Decreto 1795 de
+        # 2000, del sistema de salud de las Fuerzas Militares— al FOMAG. Su
+        # régimen es el del Magisterio, el que ordena su bloque del prompt.
         joined_pri = " ".join(r["normas_primarias"])
-        assert "1795" in joined_pri
+        assert "Ley 91 de 1989" in joined_pri and "Decreto 3752 de 2003" in joined_pri
+        assert "1795" not in joined_pri
 
     def test_ratificacion_agrega_dec_4747(self):
         r = agente_juridico("TA0201", "NUEVA EPS", "RATIFICADA")
@@ -159,5 +163,7 @@ class TestOrquestador:
         # pero la línea debe ser de evitar, identificable por ✗
         lineas_t760 = [l for l in bloque.split("\n") if "T-760" in l]
         assert all("✗" in l for l in lineas_t760), f"T-760 debe estar en evitar: {lineas_t760}"
-        # Y las primarias deben tener 1795 (Dec. FF.MM.)
-        assert "1795" in bloque
+        # Y las primarias, las del Magisterio y no el 1795 de las FF.MM.
+        # (30-09-2026, batería de prueba, B08).
+        assert "Decreto 3752 de 2003" in bloque
+        assert "1795" not in bloque

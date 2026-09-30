@@ -431,7 +431,9 @@ def familia_de_codigo(codigo: str) -> str:
     return _ALIAS_FAMILIA.get(prefijo, prefijo)
 
 
-def bloque_banco_respuestas(codigo: str, max_ejemplos: int = 2) -> str:
+def bloque_banco_respuestas(
+    codigo: str, max_ejemplos: int = 2, sin_regimen_de_salud: bool = False
+) -> str:
     """Bloque de few-shots para el user prompt según la familia del código.
 
     Inyecta `max_ejemplos` respuestas modelo del HUS para que la IA imite
@@ -441,9 +443,23 @@ def bloque_banco_respuestas(codigo: str, max_ejemplos: int = 2) -> str:
 
     Devuelve cadena vacía si la familia no está en el banco — el flujo
     sigue normal sin el bloque.
+
+    `sin_regimen_de_salud` (30-09-2026, batería de prueba): para un pagador
+    con régimen propio (Dispensario, FOMAG, PPL, Policía). Las respuestas de
+    cobertura están escritas todas para las EPS (BDUA, pago global,
+    portabilidad): no va ninguna. De las demás familias, solo las que no
+    razonan con el plan de beneficios, la UPC, la BDUA o el ADRES.
     """
     familia = familia_de_codigo(codigo)
     ejemplos = BANCO_HUS.get(familia)
+    if ejemplos and sin_regimen_de_salud:
+        from app.services.glosa_ia_prompts import habla_del_regimen_de_salud
+
+        ejemplos = (
+            ()
+            if familia == "CO"
+            else tuple(e for e in ejemplos if not habla_del_regimen_de_salud(e))
+        )
     if not ejemplos:
         return ""
     n = min(max(1, max_ejemplos), len(ejemplos))

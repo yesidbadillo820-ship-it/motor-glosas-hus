@@ -11049,11 +11049,31 @@ class GlosaService:
         # CO-G01 del plan de beneficios). Se quitan aquí, para todos los que
         # llamen, ya con la entidad corregida. La pista del gestor se queda.
         if few_shots:
-            from app.services.glosa_ia_prompts import regimen_es_arl
+            from app.services.glosa_ia_prompts import (
+                habla_del_regimen_de_salud,
+                regimen_es_arl,
+                regimen_propio,
+            )
 
             if regimen_es_arl(str(data.eps or ""), texto_base, fecha_hecho=_fecha_servicio):
                 logger.info("[FEW-SHOT] ARL: los ejemplos del régimen de salud no se usan")
                 few_shots = [hint_gestor] if hint_gestor else []
+            # 30-09-2026 (batería de prueba, B07, B08 y B32): a un régimen
+            # propio (Dispensario, FOMAG, PPL, Policía) no le sirven los que
+            # razonan con el plan de beneficios de las EPS. Los demás se quedan,
+            # y la pista del gestor también.
+            elif regimen_propio(str(data.eps or ""), texto_base, fecha_hecho=_fecha_servicio):
+                _antes_fs = len(few_shots)
+                few_shots = [
+                    f
+                    for f in few_shots
+                    if (hint_gestor and f == hint_gestor) or not habla_del_regimen_de_salud(f)
+                ]
+                if len(few_shots) != _antes_fs:
+                    logger.info(
+                        f"[FEW-SHOT] régimen propio: {_antes_fs - len(few_shots)} ejemplo(s) "
+                        "del plan de beneficios de las EPS no se usan"
+                    )
 
         # Mejora #3: flag de salida estructurada, leído una vez. Gobierna
         # tanto la inyección al prompt (abajo) como el parseo/validación
