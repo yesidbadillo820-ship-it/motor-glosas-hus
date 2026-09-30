@@ -69,8 +69,19 @@ con el texto de la clínica, todas «NO SE ACEPTA». Se armó
 
 El bot lo lee completo. Falta el piloto y el cargue del auditor.
 
+**El cargue, ese mismo día:** entraron las **860 glosas**, por $55.467.081.
+El piloto salió OK. En la corrida completa hubo 859 OK y 1 error: era la glosa
+del piloto, 31871632, que SIIFA ya tenía («ya tiene un registro previo»). No
+hay nada que reintentar. Después se entregaron tres Word más, uno por clínica,
+con lo respondido y lo que falta: `SIIFA_<CLINICA>_RESPONDIDO_Y_PENDIENTE_30SEP.docx`.
+Con el cargue ya contado, queda así:
+- **Socorro:** le faltan por responder **solo las 178 devoluciones**, por
+  $1.046.334 en 9 facturas. De ellas 177 tienen el plazo vencido; la
+  DE5001 de EPS SURA vence el 02-10. Las 748 de fecha futura ya tienen texto.
+- **Girón:** no le falta nada.
+- **Guane:** le faltan 97 renglones, por $1.447.311.
+
 **Queda pendiente:**
-- el cargue de `CARGAR_SOCORRO_30SEP.xlsx`;
 - las 179 devoluciones de Socorro;
 - las 97 de Guane;
 - las 157 del HUS;
