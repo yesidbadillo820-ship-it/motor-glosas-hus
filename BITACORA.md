@@ -10,6 +10,55 @@
 
 ---
 
+### El mapa del código con graphify (30-09)
+
+**Lo que se hizo:** Yesid corrió `graphify` en el PC para tener el mapa de
+dependencias del proyecto. El `GRAPH_REPORT.md` quedó en
+`C:\motor-glosas\repo\graphify-out\`, que no se sube al repositorio. El
+autodespliegue no lo toca: `git reset --hard` no borra archivos que git no
+controla. Como desde aquí no se ve el PC, se generó otra vez en la sesión de
+Claude, sobre el mismo código y con el mismo modo (`--code-only`). Leyó
+1.785 archivos, contra 1.801 del PC; la diferencia son archivos locales del
+PC.
+
+**⚠ Regla para usarlo en el PC (Ley 1581/2012):**
+- Correrlo **siempre con `--code-only` y dentro de `C:\motor-glosas\repo`**.
+- El primer intento, `graphify ..`, recorrió todo `C:\motor-glosas` (349
+  documentos, 18 PDF, 13 imágenes) y pidió una clave de IA para mandarlos a
+  leer afuera. Si esa ventana hubiera tenido cargada una clave de Gemini,
+  Anthropic u OpenAI, como las que usa el motor, esos archivos habrían salido
+  del PC.
+- Además, sin clave, graphify usa el programa de Claude Code si lo encuentra
+  instalado, para ponerle nombre a los grupos. En la sesión de Claude lo
+  encontró y gastó **942.139 tokens de entrada y 25.570 de salida** del plan
+  (solo nombres de funciones y archivos, nada clínico). No se avisó ese costo
+  antes de correrlo: fue un descuido de Claude.
+
+**Lo que muestra el mapa** (39.701 nodos, 86.204 conexiones, sin ciclos de
+importación):
+- **El 68 % son pruebas** (1.197 archivos). Por eso los «nodos más
+  conectados» del informe sacan la mitad o más de sus conexiones de las
+  pruebas. Los 1.630 grupos que arma son muy sueltos, y sus nombres los puso
+  una IA a partir de nombres de funciones: sirven de guía, no de verdad.
+- **De qué depende todo el motor:** `app/models/db.py` (lo importan 151
+  archivos), `app/api/deps.py` (79, el usuario de la sesión),
+  `app/database.py` (73), `app/core/logging_utils.py` (52),
+  `app/core/tz.py` (47, la hora) y `app/core/config.py` (38).
+- **El corazón:** `app/services/glosa_service.py` (18.507 renglones; su
+  `analizar()` es el nodo de producción más conectado después de las
+  tablas). Importa 53 módulos del motor. Le siguen los routers
+  `glosas_stats.py` (11.341) y `glosas.py` (10.793). Cualquier cambio en esos
+  tres toca mucho.
+- **Las capas:** `app/main.py` arma 80 routers (`app/api/routers`), que
+  llaman a 174 servicios (`app/services`), que leen las tablas de
+  `app/models/db.py`. La pantalla es `static/` (5 JS, 6 HTML).
+- **Los bots de `tools/`** (185 .py y 72 .cmd/.ps1) van casi todos por su
+  lado: solo 16 importan código del motor.
+- En el mismo repositorio viven aparte los módulos personales (ICFES,
+  noruego, velas: ítem 11 del mapa).
+
+---
+
 ### SIIFA — la revisión antes del barrido: una descarga cortada ya no pasa por completa, y el semáforo deja de inventar vencimientos (30-09)
 
 Antes de pedirle al auditor que bajara el informe completo de las cuatro IPS,
