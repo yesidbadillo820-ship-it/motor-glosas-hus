@@ -10,6 +10,56 @@
 
 ---
 
+### Las cuatro mejoras que aprobó Yesid (30-09, noche)
+
+**Lo que pasó:** Yesid pidió que las preguntas fueran «encontré esto que ayuda al
+motor, ¿lo implemento?». Se le preguntaron cuatro hallazgos del caso 5 y del
+ensayo de la batería, y dijo que sí a las cuatro.
+
+**Lo que se hizo:**
+1. **«SE ANEXAN» con el expediente vacío.**
+   - El problema: el aviso «sin soportes a la vista» dice «no cierres con SE
+     ANEXAN», y el bloque de soportes del mismo prompt ordenaba cerrar con
+     «SE ANEXAN: … historia clínica …».
+   - Ahora: sin soportes, ese bloque no va.
+   - Con soportes, sigue como antes.
+2. **El cobro doble.**
+   - El problema: la entidad precisa el mismo servicio dos veces, el mismo día
+     o con un solo informe, y el escrito salía «sin duplicidad» y
+     «defender 100 %» (el FA0801 del caso 5).
+   - Ahora:
+     - la regla del módulo de facturación ya no manda negarlo sin los
+       registros a la vista;
+     - el motor recomienda «REVISAR» y avisa: «COBRO DOBLE SEÑALADO: LO DECIDE
+       EL AUDITOR», con lo que hay que mirar en el DGH y la historia;
+     - si el escrito lo niega sin un soporte leído, queda «NO LISTO».
+   - No cambia: una «duplicidad» sin datos (ahí la carga es de la entidad) ni
+     una diferencia de cantidades.
+3. **El código con espacios.**
+   - El problema: «TA 08 01 -» o «TA 0801:» no se reconocía y el escrito salía
+     sin código (el caso B26 de la batería).
+   - Ahora se junta, pero solo cuando va como código, con el guion o los dos
+     puntos detrás. «SE 20 30 DIAS» no se toca.
+4. **La sugerencia de la T-760.**
+   - El problema: cuando no encontraba una sentencia, el revisor de citas le
+     sugería al auditor «(ej: T-760/2008)», también en Dispensario, FOMAG, PPL
+     y ARL, donde el motor la prohíbe.
+   - Ahora sugiere una que esté en el corpus y aplique al régimen.
+
+**Comprobado:**
+- 17 pruebas nuevas: 13 fallan con el código de antes, y las 4 que no fallan son
+  los controles (que no cambie lo que no debía).
+- La del cobro doble corre el motor completo con el texto real del caso 5.
+- La del código con espacios, con el del caso B26.
+
+**Lo que no se comprobó:** la IA de verdad. La batería (`.\tools\PROBAR_IA.cmd`)
+lo mide: los casos B18 (cobro doble) y B26 (código con espacios) están ahí.
+
+**Dónde quedó:** PR #848 (en borrador), verificación local VERDE (15.296
+pruebas y el juego dorado entero).
+
+---
+
 ### La batería de prueba de la IA y el plan en Word (30-09, noche)
 
 **Lo que pidió Yesid:**
@@ -22417,8 +22467,9 @@ varios revisores independientes:
     primero `.\tools\PROBAR_IA.cmd --ensayo` (sin IA, segundos) y después
     `.\tools\PROBAR_IA.cmd`. Mandar el Excel de `data\pruebas_ia\<fecha>\`:
     solo tiene casos inventados.
-- **Encontrado de paso el 30-09, para preguntarle a Yesid «¿lo implemento?»**
-  (él pidió que las preguntas sean así):
+- ~~**Encontrado de paso el 30-09, para preguntarle a Yesid «¿lo implemento?»**~~
+  **Yesid dijo que sí a las cuatro; hechas el 30-09 (noche)**, ver arriba «Las
+  cuatro mejoras que aprobó Yesid»:
   - **«SE ANEXAN» con el expediente vacío.** El aviso «sin soportes a la vista»
     dice «no cierres con SE ANEXAN», y el bloque de soportes del mismo prompt
     ordena «cierra con SE ANEXAN» con una lista que incluye la historia
@@ -24615,8 +24666,10 @@ vez que se vuelvan a analizar. Falta:
 14. **El PR del 30-09 (noche): el caso 5, el revisor de citas, el plan en Word y la
     batería de prueba de la IA** (**PR #847**, en borrador; verificación local
     VERDE: 15.279 pruebas y el juego dorado entero). Lo de antes ya está
-    fusionado: el #844 (11:42) y el #846 (13:28, hora de Colombia). Falta:
-    - **Fusionar el PR #847** y correr el autodeploy (sesión normal).
+    fusionado: el #844 (11:42) y el #846 (13:28, hora de Colombia). El #847 lo
+    fusionó Yesid a las 15:09. Falta:
+    - **Fusionar el PR #848** (las cuatro mejoras que aprobó Yesid; verificación
+      local VERDE: 15.296 pruebas) y correr el autodeploy (sesión normal).
     - **Correr la batería en el PC:** `.\tools\PROBAR_IA.cmd --ensayo` y después
       `.\tools\PROBAR_IA.cmd`, y mandar el Excel. Con eso se sabe en qué falla la
       IA siempre y se escoge qué arreglar primero.
