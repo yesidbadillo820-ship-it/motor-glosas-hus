@@ -7408,6 +7408,17 @@ def _el_parrafo_va_en_mayusculas(texto: str, posicion: int) -> bool:
     return bool(letras) and sum(1 for c in letras if c.isupper()) / len(letras) >= 0.6
 
 
+# 29-09-2026 (GL-4681, ADRES, HUS0000411355) — UN MATERIAL NO TIENE CUPS.
+# FMQ, FMO y QX son los códigos internos con que el hospital factura el
+# material (sonda Foley, catéter, venda, clavo de Schanz, equipo de bomba de
+# infusión), y con esos mismos códigos lo glosa la entidad: el ADRES glosó el
+# FMQ0158. Quitarle el rótulo de CUPS sigue siendo lo correcto; pedirle al
+# auditor que «busque el CUPS real del servicio y lo cambie» lo manda a buscar
+# algo que no existe, en cada renglón de material de la factura. AGMO es el
+# de las prótesis (el AGMO102T de las tarifas), que tampoco tienen CUPS.
+_RE_CODIGO_DE_MATERIAL = re.compile(r"^(?:FMQ|FMO|QX|AGMO)\d", re.IGNORECASE)
+
+
 def _neutralizar_cups_sin_respaldo(
     texto: str,
     evidencia: str,
@@ -7500,19 +7511,41 @@ def _neutralizar_cups_sin_respaldo(
     borrados = list(dict.fromkeys(borrados))
     if rotulados is not None:
         rotulados.extend(despojados)
+    # El material que se calla es solo el del propio renglón glosado: otro
+    # material que la IA nombre puede ser el equivocado (revisión del 29-09),
+    # y eso sí hay que confirmarlo.
+    _del_renglon = ""
+    try:
+        from app.utils.parsers_glosa import _extraer_cups_servicio
+
+        _del_renglon = (_extraer_cups_servicio(evidencia or "", "")[0] or "").upper()
+    except Exception:  # pragma: no cover - sin el renglón, se avisa como siempre
+        _del_renglon = ""
+    _materiales = [c for c in despojados if _RE_CODIGO_DE_MATERIAL.match(c)]
+    _otro_material = [c for c in _materiales if c.upper() != _del_renglon]
+    _por_revisar = [c for c in despojados if c not in _materiales]
     if despojados:
         logger.warning(
             f"[CUPS-SIN-RESPALDO] {len(despojados)} código(s) del expediente que NO están "
             f"en el catálogo CUPS: {', '.join(despojados)} — se dejan como «código», sin "
             "llamarlos CUPS (27-08-2026, caso GL-134)."
         )
+    if _por_revisar:
         resultado = resultado.rstrip() + (
             "\n\n⚠ REVISE EL CÓDIGO ANTES DE RADICAR: "
-            + ", ".join(despojados)
+            + ", ".join(_por_revisar)
             + " está en el expediente pero NO figura en el catálogo CUPS oficial. En el "
             "escrito quedó como «código», no como CUPS, a propósito: la entidad cruza los "
             "CUPS contra su sistema y uno que no encuentre le sirve para ratificar la "
             "glosa. Busque el CUPS real del servicio en «Consulta Normativa» y cámbielo."
+        )
+    if _otro_material:
+        resultado = resultado.rstrip() + (
+            "\n\n⚠ REVISE EL CÓDIGO ANTES DE RADICAR: "
+            + ", ".join(_otro_material)
+            + " es un código de material y no es el del renglón glosado"
+            + (f" ({_del_renglon})" if _del_renglon else "")
+            + ". Confirme que el escrito habla del material que glosó la entidad."
         )
     if not borrados:
         return resultado if despojados else texto
