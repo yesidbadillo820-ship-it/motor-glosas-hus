@@ -11991,6 +11991,7 @@ class GlosaService:
                 clausulas_contrato=_clausulas_contrato,
                 fecha_hecho=_fecha_hecho,
                 es_ratificacion=es_ratificacion,
+                sin_soportes=bool(_aviso_expediente_vacio),
             )
 
             # ── Concepto×concepto (jun-2026) ──

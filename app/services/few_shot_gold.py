@@ -301,12 +301,16 @@ def tiene_razon_clinica(argumento: str, sin_soportes: bool = False) -> bool:
     """¿El escrito trae el párrafo de la regla ④ (o su salida de respaldo)?
 
     `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
-    la vista. Ahí la salida de respaldo —«se sustenta en los soportes clínicos
-    que obran en el expediente»— no cuenta: no hay tales soportes, y decirlo
-    no es la razón clínica sino una afirmación falsa.
+    la vista, así que ninguna razón clínica del escrito puede salir de uno.
+    Ni la salida de respaldo («se sustenta en los soportes clínicos que obran
+    en el expediente») ni una frase con documento y fecha cuentan: son una
+    afirmación falsa. El caso real es la GL-4685: «SEGÚN LA NOTA DE
+    EVOLUCIÓN… DESDE EL 10/08/2026», que era lo que alegaba la entidad.
     """
+    if sin_soportes:
+        return False
     texto = re.sub(r"<[^>]+>", " ", argumento or "")
-    if not sin_soportes and _RESPALDO_REGLA_4.search(texto):
+    if _RESPALDO_REGLA_4.search(texto):
         return True
     return any(
         _DOCUMENTO_CLINICO.search(frase) and _PAGINA_O_FECHA.search(frase)

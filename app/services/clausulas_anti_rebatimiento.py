@@ -31,6 +31,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
         {
             "contra": "La EPS alega que los soportes 'no son legibles' o 'no son suficientes'.",
             "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA CONSTITUYE DOCUMENTO MÉDICO-LEGAL DE PLENA PRUEBA (RES. 1995/1999) Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
+            "afirma_soportes": True,
         },
         {
             "contra": "La EPS exige soportes adicionales no contemplados en la Res. 2284/2023.",
@@ -65,6 +66,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
         {
             "contra": "La EPS alega 'falta de indicación clínica' pese a la historia clínica.",
             "preanulacion": "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, DOCUMENTA LA INDICACIÓN CLÍNICA CON VALOR DE PLENA PRUEBA, NO SIENDO ADMISIBLE DESCONOCERLA POR REVISIÓN DOCUMENTAL ADMINISTRATIVA.",
+            "afirma_soportes": True,
         },
     ],
     "PE": [
@@ -77,6 +79,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
         {
             "contra": "La EPS alega que el servicio 'está incluido en paquete' o 'duplicado'.",
             "preanulacion": "SIN QUE SEA ADMISIBLE SUBSUMIR EL SERVICIO FACTURADO EN UN PAQUETE CONTRACTUAL QUE NO LO CONTEMPLA, PUES LA NATURALEZA DEL CUPS FACTURADO Y LA HISTORIA CLÍNICA (RES. 1995/1999) ACREDITAN SU INDEPENDENCIA.",
+            "afirma_soportes": True,
         },
         {
             "contra": "La EPS pretende aplicar la Circular 030/2013 a disputas de naturaleza del servicio.",
@@ -97,6 +100,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
         {
             "contra": "La EPS dice que 'no se aportó evidencia de necesidad clínica'.",
             "preanulacion": "LA FÓRMULA MÉDICA EXPEDIDA POR EL MÉDICO TRATANTE EN EJERCICIO DE SU AUTONOMÍA PROFESIONAL (ART. 17 LEY 1751/2015) ES EVIDENCIA SUFICIENTE DE LA NECESIDAD CLÍNICA, NO SIENDO EXIGIBLE DOCUMENTACIÓN ADICIONAL A LA EXPRESAMENTE ESTABLECIDA EN LA RES. 2284/2023.",
+            "afirma_soportes": True,
         },
     ],
 }
@@ -226,7 +230,9 @@ def _clausulas_au_segun_supuesto(texto_glosa: str) -> list[dict]:
     return [c for c in _CLAUSULAS_AU_ELECTIVO if "SILENCIO" not in c["preanulacion"]]
 
 
-def clausulas_para_codigo(codigo: str, max_clausulas: int = 2, texto_glosa: str = "") -> list[str]:
+def clausulas_para_codigo(
+    codigo: str, max_clausulas: int = 2, texto_glosa: str = "", sin_soportes: bool = False
+) -> list[str]:
     """Retorna las cláusulas anti-rebatimiento aplicables a un código de glosa.
 
     Args:
@@ -236,6 +242,11 @@ def clausulas_para_codigo(codigo: str, max_clausulas: int = 2, texto_glosa: str 
             AU evalúe el supuesto fáctico (urgencias vs electivo). Si no se
             pasa, AU asume supuesto DESCONOCIDO y usa la defensa electiva
             (la opción conservadora: jamás inventa que fue urgencias).
+        sin_soportes: la factura no tiene ningún soporte a la vista
+            (`anexos_soportes.aviso_de_expediente_vacio`). Ahí no se ofrecen
+            las que afirman que los soportes obran o lo que dice la historia
+            clínica (`afirma_soportes`): serían justo lo que el aviso prohíbe
+            (30-09-2026, revisión de la GL-4683).
 
     Ejemplo:
         clausulas_para_codigo("TA0801", 2)  # → 2 cláusulas TA más relevantes
@@ -245,6 +256,8 @@ def clausulas_para_codigo(codigo: str, max_clausulas: int = 2, texto_glosa: str 
         cls = _clausulas_au_segun_supuesto(texto_glosa)
     else:
         cls = CLAUSULAS_POR_TIPO.get(prefijo, [])
+    if sin_soportes:
+        cls = [c for c in cls if not c.get("afirma_soportes")]
     return [c["preanulacion"] for c in cls[:max_clausulas]]
 
 

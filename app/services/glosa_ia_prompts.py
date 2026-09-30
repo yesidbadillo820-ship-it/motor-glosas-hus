@@ -3002,8 +3002,13 @@ def build_user_prompt(
     clausulas_contrato: Optional[list] = None,
     fecha_hecho=None,
     es_ratificacion: bool = False,
+    sin_soportes: bool = False,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
+    la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
+    afirman soportes (ver `clausulas_para_codigo`).
 
     Devuelve un prompt en 4 bloques claros:
       1. DATOS DEL CASO (estructurado, listo para usar textualmente)
@@ -3623,7 +3628,9 @@ def build_user_prompt(
         cls = (
             []
             if _es_arl_prompt
-            else clausulas_para_codigo(codigo, max_clausulas=2, texto_glosa=texto_glosa or "")
+            else clausulas_para_codigo(
+                codigo, max_clausulas=2, texto_glosa=texto_glosa or "", sin_soportes=sin_soportes
+            )
         )
         if cls:
             lineas_cl = [f"  • {c}" for c in cls]

@@ -79,8 +79,30 @@ ESCRITO_GL4683 = (
 # valor, sin razón clínica y sin nombrar documentos.
 PARRAFO_SIN_SOPORTES = (
     "FRENTE A LA GLOSA CL0601 POR $ 72.000, EL EQUIPO DE BOMBA DE INFUSIÓN (ESTÁNDAR) REF "
-    "14001 SE FACTURÓ POR LA CANTIDAD QUE LA ENTIDAD OBJETA, Y LA HISTORIA CLÍNICA DEL "
-    "PACIENTE REPOSA EN EL ARCHIVO INSTITUCIONAL DEL HOSPITAL, A DISPOSICIÓN DE LA ENTIDAD. "
+    "14001 SE FACTURÓ POR LA CANTIDAD QUE LA ENTIDAD OBJETA; EL HOSPITAL OFRECE LOS "
+    "DOCUMENTOS DE LA ATENCIÓN Y SOLICITA A LA ENTIDAD PRECISAR CUÁL ECHA DE MENOS. "
+)
+
+# El caso 1 de la prueba del 30-09 (GL-4685): una glosa inventada para probar
+# el motor, sin paciente real, con una factura que no existe.
+GLOSA_CASO1 = (
+    "CL0101 - El cargo por estancia sea en observación de urgencias o habitación, que viene "
+    "relacionado en los soportes de la factura de venta en salud no es pertinente - CUPS "
+    "129A02H - INTERNACION ADULTOS COMPLEJIDAD ALTA HABITACION MULTIPLE - Valor objetado: "
+    "$ 1.380.000 - SE GLOSAN 3 DIAS DE ESTANCIA DEL 10/08/2026 AL 13/08/2026, PACIENTE CON "
+    "CRITERIOS DE EGRESO DESDE EL 10/08/2026 SEGUN NOTA DE EVOLUCION, PERMANECE EN ESPERA DE "
+    "REPORTE DE PATOLOGIA QUE PODIA ESPERARSE AMBULATORIAMENTE"
+)
+# Lo que la IA agregó a la plantilla: lo que alega la entidad, presentado como
+# razón del hospital, y un contrato que nadie vio.
+PARRAFO_GL4685 = (
+    "FRENTE A LA GLOSA CL0101 POR $ 1.380.000, SE GLOSAN 3 DÍAS DE ESTANCIA DEL 10/08/2026 AL "
+    "13/08/2026. SEGÚN LA NOTA DE EVOLUCIÓN, EL PACIENTE PRESENTABA CRITERIOS DE EGRESO DESDE "
+    "EL 10/08/2026, PERO PERMANECÍA EN ESPERA DE REPORTE DE PATOLOGÍA QUE PODÍA ESPERARSE DE "
+    "MANERA AMBULATORIA, JUSTIFICANDO LA CONTINUIDAD DE LA OBSERVACIÓN HOSPITALARIA. EL "
+    "CONTRATO CLÁUSULA PRIMERA ESTABLECE QUE LA PRESTACIÓN DE SERVICIOS DE ALTA COMPLEJIDAD "
+    "INCLUYE LA COBERTURA INTEGRAL DE ATENCIONES HOSPITALARIAS, DE ACUERDO CON EL ACUERDO 002 "
+    "DE 2001 DEL CONSEJO SUPERIOR DE SALUD DE LAS FUERZAS MILITARES. "
 )
 
 _BANCO = json.loads((RAIZ / "data" / "plantillas_hus_base.json").read_text(encoding="utf-8"))
@@ -135,16 +157,32 @@ class TestElAviso:
 
     def test_prohibe_lo_que_escribio_la_gl4683(self, indice):
         aviso = aviso_de_expediente_vacio(FACTURA, hay_documentos=False)
-        for dicho in ("obra en el expediente", "está en los soportes", "protocolo"):
+        for dicho in (
+            "obra, se halla, reposa o consta en el expediente o en los soportes",
+            "ni que se aportó",
+            "protocolo",
+        ):
             assert dicho in aviso, f"el aviso no nombra «{dicho}»"
         assert "POR ENCIMA DE CUALQUIER OTRA INSTRUCCIÓN SOBRE SOPORTES" in aviso
 
-    def test_no_choca_con_el_archivo_institucional(self, indice):
-        """El prompt ya dice, sin soportes, que la historia clínica reposa en el
-        archivo institucional. El aviso no puede contradecirlo."""
+    def test_no_afloja_la_regla_sin_adjuntos(self, indice):
+        """Revisión del 30-09: el primer armado dejaba decir que la historia
+        clínica «reposa en el archivo», y la regla sin adjuntos del anexo
+        (`_REGLA_SIN_ADJUNTOS`) lo prohíbe. El aviso va con la más estricta y
+        da la misma salida: ofrecer el documento y exigir que precisen cuál."""
+        from app.services.anexos_soportes import _REGLA_SIN_ADJUNTOS
+
         aviso = aviso_de_expediente_vacio(FACTURA, hay_documentos=False)
-        assert "reposa en el archivo institucional" in aviso
-        assert "sin decir qué contiene" in aviso
+        assert "«reposan»" in _REGLA_SIN_ADJUNTOS
+        assert "reposa o consta" in aviso
+        assert "reposa en el archivo institucional" not in aviso
+        assert "ofrecer el documento y exigirle a la entidad que precise" in aviso
+
+    def test_tampoco_se_anexan_documentos_que_no_hay(self, indice):
+        """Revisión del 30-09: el bloque de contexto contractual y los módulos
+        TA y FA piden cerrar con «SE ANEXAN: …»."""
+        aviso = aviso_de_expediente_vacio(FACTURA, hay_documentos=False)
+        assert "Tampoco cierres con «SE ANEXAN: …»" in aviso
 
     def test_con_soportes_en_el_servidor_no_sale(self, indice):
         indice.soportes = _UN_SOPORTE
@@ -245,6 +283,13 @@ class TestLaRegla4SinSoportes:
             BANCO_HUS, codigo=codigo, sin_soportes=True
         ) == bloque_few_shot_para_prompt(BANCO_HUS, codigo=codigo)
 
+    def test_la_nota_de_evolucion_de_la_gl4685_no_es_razon_clinica_sin_soportes(self):
+        """Revisión del 30-09 y caso 1 de la prueba: sin soportes, una frase con
+        documento y fecha no puede salir de ningún documento. Con ella el aviso
+        de «Revisado» se callaba."""
+        assert tiene_razon_clinica(PARRAFO_GL4685)
+        assert not tiene_razon_clinica(PARRAFO_GL4685, sin_soportes=True)
+
     def test_la_frase_de_la_gl4683_no_es_razon_clinica_sin_soportes(self):
         """Con soportes, la salida de respaldo cuenta. Sin ninguno, es la
         afirmación falsa, y no puede apagar el aviso de «Revisado»."""
@@ -252,8 +297,50 @@ class TestLaRegla4SinSoportes:
         assert not tiene_razon_clinica(ESCRITO_GL4683, sin_soportes=True)
 
 
+class TestLasReplicasQueAfirmanSoportes:
+    """Revisión del 30-09: los «argumentos que anticipan la réplica» que se le
+    ofrecen a la IA incluían «soportes que obran en el expediente» y «la
+    historia clínica documenta la indicación», en el mismo prompt del aviso."""
+
+    @pytest.mark.parametrize(
+        "codigo, frase",
+        [
+            ("SO0101", "RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE"),
+            ("CL0101", "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO"),
+            ("FA0101", "LA HISTORIA CLÍNICA (RES. 1995/1999) ACREDITAN"),
+            ("ME0101", "LA FÓRMULA MÉDICA EXPEDIDA POR EL MÉDICO TRATANTE"),
+        ],
+    )
+    def test_sin_soportes_no_se_ofrecen(self, codigo, frase):
+        from app.services.clausulas_anti_rebatimiento import clausulas_para_codigo
+
+        todas = clausulas_para_codigo(codigo, max_clausulas=9)
+        sin = clausulas_para_codigo(codigo, max_clausulas=9, sin_soportes=True)
+        assert any(frase in c for c in todas)
+        assert not any(frase in c for c in sin)
+        # Las demás réplicas de la familia siguen.
+        assert sin and len(sin) == len(todas) - 1
+
+    def test_con_soportes_queda_igual(self):
+        from app.services.clausulas_anti_rebatimiento import clausulas_para_codigo
+
+        for codigo in ("SO0101", "CL0101", "FA0101", "ME0101", "TA0201", "AU0101"):
+            assert clausulas_para_codigo(codigo, sin_soportes=False) == clausulas_para_codigo(
+                codigo
+            )
+
+
 # ── 3. El motor completo, con la glosa de la pantalla ────────────────────
-async def _motor(monkeypatch, *, soportes=None, escrito=PLANTILLA_CL, pdfs_raw=None):
+async def _motor(
+    monkeypatch,
+    *,
+    soportes=None,
+    escrito=PLANTILLA_CL,
+    pdfs_raw=None,
+    eps="ADRES-ACCIDENTES DE TRANSITO",
+    glosa=GLOSA,
+    factura=FACTURA,
+):
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
     import app.services.glosa_service as gs
@@ -276,11 +363,11 @@ async def _motor(monkeypatch, *, soportes=None, escrito=PLANTILLA_CL, pdfs_raw=N
 
     monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake)
     data = GlosaInput(
-        eps="ADRES-ACCIDENTES DE TRANSITO",
+        eps=eps,
         etapa="RESPUESTA A GLOSA",
-        tabla_excel=GLOSA,
+        tabla_excel=glosa,
         valor_aceptado="0",
-        numero_factura=FACTURA,
+        numero_factura=factura,
     )
     resultado = await gs.GlosaService(groq_api_key=None).analizar(
         data, contratos_db={}, pdfs_raw_para_multimodal=pdfs_raw
@@ -341,6 +428,27 @@ async def test_si_la_ia_igual_escribe_la_frase_el_revisado_lo_dice(monkeypatch):
     """El escrito de la pantalla: la frase de respaldo ya no apaga el aviso de
     que falta la razón clínica cuando no había ningún soporte."""
     resultado, _ = await _motor(monkeypatch, escrito=ESCRITO_GL4683)
+    assert any("no trae la razón clínica" in c for c in (resultado.correcciones or []))
+
+
+@pytest.mark.asyncio
+async def test_el_caso_1_de_la_prueba_avisa_que_falta_la_razon_clinica(monkeypatch):
+    """GL-4685: el escrito salió con la nota de evolución que alegaba la
+    entidad, y «Revisado» no dijo que faltaba la razón clínica."""
+    escrito = PLANTILLA_CL.replace(
+        " SE SOLICITA EL LEVANTAMIENTO", " " + PARRAFO_GL4685 + "SE SOLICITA EL LEVANTAMIENTO"
+    )
+    resultado, llamadas = await _motor(
+        monkeypatch,
+        escrito=escrito,
+        eps="DISPENSARIO MEDICO",
+        glosa=GLOSA_CASO1,
+        factura="HUS0000999901",
+    )
+    system, user = llamadas[0]
+    assert ENCABEZADO in system
+    # Sin soportes no se le ofrece la réplica de la historia clínica.
+    assert "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO" not in user
     assert any("no trae la razón clínica" in c for c in (resultado.correcciones or []))
 
 
