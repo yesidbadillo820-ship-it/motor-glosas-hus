@@ -24317,6 +24317,10 @@ vez que se vuelvan a analizar. Falta:
     - el plan (`docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`) y la herramienta de
       conteo.
 
+    Verificación local (`bash scripts/verificar.sh`) sobre todo el PR:
+    **VERDE**. Pasan 15.183 pruebas y 36 se saltan, y el juego dorado pasa
+    entero (297).
+
     Falta:
     - **Fusionar el PR** y confirmar que el PC lo tiene (autodespliegue,
       sesión normal).
