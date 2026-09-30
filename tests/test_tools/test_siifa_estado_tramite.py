@@ -475,3 +475,82 @@ def test_el_total_del_resumen_cuenta_cada_devolucion_una_vez(tmp_path):
     ultima = [c.value for c in ws[ws.max_row]]
     assert ultima[0].startswith("TOTAL")
     assert ultima[4] == 10_000_000
+
+
+def _devolucion_reiterada_grande(renglones=300):
+    return [
+        _fila(
+            numero_factura="FE1",
+            tipo_seguimiento="DEVOLUCION",
+            valor_glosa=50_000_000,
+            codigo_respuesta="RE9601",
+            codigo_reiteracion="DRE003",
+            descripcion_reiteracion="Devolución reiterada",
+        )
+        for _ in range(renglones)
+    ]
+
+
+def test_una_devolucion_de_muchos_renglones_no_tapa_la_glosa_que_vence(capsys):
+    """SIIFA repite el valor de la factura en cada renglón de una devolución.
+    Ordenada sólo por valor, la misma devolución llenaba las 25 filas de la
+    pantalla y la glosa que vencía mañana quedaba en «... y 316 más»."""
+    urgente = _fila(
+        numero_factura="FS1",
+        valor_glosa=9_000_000,
+        tiene_respuesta="NO",
+        fecha_formulacion="2026-09-10T08:00:00",
+    )
+    filas = _devolucion_reiterada_grande() + [urgente]
+
+    et.mostrar(et.evaluar(filas, date(2026, 9, 30)), date(2026, 9, 30))
+
+    pantalla = capsys.readouterr().out
+    assert "1 devolución(es) reiterada(s) (300 renglones)" in pantalla
+    lista = pantalla.split("Situación", 1)[1]
+    assert "FS1" in lista
+    assert lista.index("FS1") < lista.index("FE1")
+
+
+def test_la_hoja_de_accion_va_por_urgencia(tmp_path):
+    from openpyxl import load_workbook
+
+    urgente = _fila(
+        numero_factura="FS1",
+        valor_glosa=9_000_000,
+        tiene_respuesta="NO",
+        fecha_formulacion="2026-09-10T08:00:00",
+    )
+    ruta = tmp_path / "estado.xlsx"
+    et.escribir_xlsx(
+        et.evaluar(_devolucion_reiterada_grande(5) + [urgente], date(2026, 9, 30)), ruta
+    )
+
+    ws = load_workbook(ruta)["ACCION_HOSPITAL"]
+    col = [c.value for c in ws[1]].index("numero_factura")
+    assert ws.cell(row=2, column=col + 1).value == "FS1"
+
+
+def test_una_reiterada_vieja_no_se_cuenta_como_dentro_del_plazo(capsys):
+    """El informe no trae la fecha de la reiteración: no se sabe si está
+    vencida. Un 0 en «vencidas» o contarla «dentro del plazo» afirmaba lo que
+    no se sabe sobre una reiterada de febrero."""
+    filas = [
+        _fila(
+            codigo_reiteracion="GRE003",
+            descripcion_reiteracion="Glosa Reiterada",
+            fecha_respuesta="2026-02-10T10:00:00",
+        )
+        for _ in range(40)
+    ]
+    ev = et.evaluar(filas, date(2026, 9, 30))
+
+    (etapa, *_resto, vencidas) = et.resumen(ev)[0]
+    assert etapa == et.POR_SUBSANAR
+    assert vencidas == et.SIN_FECHA
+
+    et.mostrar(ev, date(2026, 9, 30))
+    pantalla = capsys.readouterr().out
+    assert "40 reiteradas por subsanar" in pantalla
+    assert "plazo desconocido" in pantalla
+    assert "dentro del plazo" not in pantalla

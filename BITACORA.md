@@ -60,6 +60,23 @@ del semáforo. Todas fallan con el código de antes y pasan con el nuevo. Dos
 pruebas viejas se reescribieron porque exigían justo el vencimiento mal
 contado de la etapa 4.
 
+**Segunda revisión, sobre lo ya fusionado (PR #838):** tres revisores más
+intentaron tumbar los arreglos y confirmaron tres casos, que se corrigieron
+en seguida:
+- **Las filas repetidas contaban como traídas.** Si la EPS carga glosas
+  mientras se baja y la lista se corre, llegan filas repetidas. El recorrido
+  daba el informe por completo con las glosas nuevas por fuera. Ahora se
+  cuentan los seguimientos **distintos**.
+- **Una devolución de muchos renglones tapaba todo en pantalla.** Cada
+  renglón trae el valor de la factura entera, así que la misma devolución
+  llenaba las 25 filas visibles, y la pantalla decía «300 devoluciones» donde
+  había una. Ahora la lista va **por urgencia**: primero lo vencido, después
+  lo que vence antes. Los renglones de una devolución se muestran una vez,
+  con cuántos son, y el conteo es por factura.
+- **Las reiteradas sin fecha salían «dentro del plazo» y con 0 vencidas.**
+  Ahora van en su propio renglón, «plazo desconocido». En el RESUMEN, la
+  columna de vencidas dice «sin fecha» en las etapas 4 y 5.
+
 **Quedó para después (no toca el corte de hoy):**
 - Los plazos de la **EPS** no descuentan festivos. Del 16 al 30-09 no hay
   ninguno, pero el 12-10 sí: en octubre el informe acusaría mora un día antes.

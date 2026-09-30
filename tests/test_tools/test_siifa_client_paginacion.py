@@ -89,3 +89,27 @@ def test_contar_seguimientos_pide_un_solo_registro(cliente, monkeypatch):
 
     assert cliente.contar_seguimientos(tipo_seguimiento="GLOSA") == 68_839
     assert pedidos == [{"NumeroPagina": 1, "RegistrosPorPagina": 1, "TipoSeguimiento": "GLOSA"}]
+
+
+def test_las_filas_repetidas_no_cuentan_como_traidas(cliente, monkeypatch):
+    """Si la EPS carga glosas mientras se baja y la lista (de la más nueva a
+    la más vieja) se corre, llegan filas repetidas. Contarlas como traídas
+    terminaba el recorrido «completo» con las glosas nuevas por fuera."""
+    estado = {"nuevas": 0}
+
+    def _request(metodo, ruta, params=None, **_kw):
+        pagina, tam = params["NumeroPagina"], params["RegistrosPorPagina"]
+        if pagina == 2:
+            estado["nuevas"] = 30  # llegan 30 glosas nuevas al frente
+        total = 1_000 + estado["nuevas"]
+        ids = list(range(total, 0, -1))  # de la más nueva a la más vieja
+        inicio = (pagina - 1) * tam
+        filas = [{"idSeguimientoFactura": i} for i in ids[inicio : inicio + tam]]
+        return {"resultado": filas, "totalRegistros": total}
+
+    monkeypatch.setattr(cliente, "_request", _request)
+
+    with pytest.raises(SiifaApiError) as err:
+        list(cliente.listar_seguimientos(registros_por_pagina=50))
+
+    assert err.value.status_code == 0
