@@ -244,6 +244,8 @@ Los códigos de decisión vistos en la API (05 y 13-08-2026):
 | `GTL002` | Glosa totalmente levantada | nadie — **ganada** |
 | `GRE003` | Glosa reiterada | **el hospital**, 7 días hábiles |
 | `DRE003` | Devolución reiterada | **el hospital, por fuera de SIIFA** (refacturar, nota crédito o conciliación): no hay subsanación de devoluciones — ver 5.quater |
+| `DTL002` | Devolución levantada | nadie — **ganada** (visto en Socorro el 30-09-2026; una vino sin respuesta del hospital) |
+| `RE2201` | «La respuesta a la devolución se presenta por fuera de los términos legales, configurándose la aceptación tácita de la devolución» | nadie en SIIFA — la EPS da la devolución por aceptada (visto en Socorro el 30-09-2026, DHMB1083969) |
 
 Lo que el **hospital aceptó** no espera ninguna decisión: una glosa
 respondida con `RE9702` o una devolución con `RE9701` queda en su propia
@@ -338,6 +340,11 @@ La regla nemotécnica del catálogo: **terminación 01 = devolución,
 terminación 02 = glosa** (RE9601↔RE9602 injustificada, RE9701↔RE9702
 aceptada). Ojo: una glosa respondida con RE9702 queda **aceptada** — esa
 plata no se pelea más; SIIFA no deja modificar una respuesta enviada.
+
+**Comprobados el 30-09-2026:** RE9502 y RE9801 SÍ existen en SIIFA. El
+informe completo del HUS del 30-09 trae 3 respuestas registradas con RE9502 y
+1 con RE9801, y el de Socorro 65 con RE9801: la API las aceptó. Lo que sigue
+abajo queda como historia de por qué se trataban aparte.
 
 **Sin probar todavía en SIIFA (28-09-2026):** Dinámica usa también
 **RE9502** (glosa extemporánea: la EPS glosó fuera de los 20 días hábiles
