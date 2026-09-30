@@ -55,6 +55,9 @@ ensayo de la batería, y dijo que sí a las cuatro.
 **Lo que no se comprobó:** la IA de verdad. La batería (`.\tools\PROBAR_IA.cmd`)
 lo mide: los casos B18 (cobro doble) y B26 (código con espacios) están ahí.
 
+**Dónde quedó:** PR #848 (en borrador), verificación local VERDE (15.296
+pruebas y el juego dorado entero).
+
 ---
 
 ### La batería de prueba de la IA y el plan en Word (30-09, noche)
@@ -24663,8 +24666,10 @@ vez que se vuelvan a analizar. Falta:
 14. **El PR del 30-09 (noche): el caso 5, el revisor de citas, el plan en Word y la
     batería de prueba de la IA** (**PR #847**, en borrador; verificación local
     VERDE: 15.279 pruebas y el juego dorado entero). Lo de antes ya está
-    fusionado: el #844 (11:42) y el #846 (13:28, hora de Colombia). Falta:
-    - **Fusionar el PR #847** y correr el autodeploy (sesión normal).
+    fusionado: el #844 (11:42) y el #846 (13:28, hora de Colombia). El #847 lo
+    fusionó Yesid a las 15:09. Falta:
+    - **Fusionar el PR #848** (las cuatro mejoras que aprobó Yesid; verificación
+      local VERDE: 15.296 pruebas) y correr el autodeploy (sesión normal).
     - **Correr la batería en el PC:** `.\tools\PROBAR_IA.cmd --ensayo` y después
       `.\tools\PROBAR_IA.cmd`, y mandar el Excel. Con eso se sabe en qué falla la
       IA siempre y se escoge qué arreglar primero.
