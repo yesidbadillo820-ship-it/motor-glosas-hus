@@ -58,6 +58,71 @@ importación):
   noruego, velas: ítem 11 del mapa).
 
 ---
+### SIIFA — el barrido de las cuatro IPS a corte del 30-09: lo pendiente, lo respondido y lo que la EPS ya contestó (30-09)
+
+**Lo que se hizo.** El auditor bajó el informe completo de las cuatro IPS con
+las herramientas ya corregidas. **HUS y Socorro salieron `_PARCIAL`**: la
+herramienta avisó que SIIFA tiene más de lo que alcanzó a bajar, y no se sabe
+cuántos faltan porque no llegó la pantalla. Girón y Guane salieron completos.
+Se clasificaron con el semáforo, con corte al 30-09, y se entregaron dos Word:
+- `BARRIDO_SIIFA_HUS_30SEP.docx`;
+- `BARRIDO_SIIFA_SOCORRO_GIRON_GUANE_30SEP.docx`.
+
+**Las cifras** (renglones y valor; cada devolución cuenta una vez por factura):
+- **HUS**, 2.941 renglones, $557.136.205:
+  - **sin responder:** 157 por $42.127.750, de ellos 108 vencidos por
+    $26.102.535;
+  - **esperando a la EPS:** 2.275 por $470.667.662. En 1.380 renglones
+    ($381.754.669) la EPS ya pasó su plazo;
+  - **levantadas:** 3 por $1.418.479;
+  - **aceptadas por el hospital:** $41.525.510;
+  - **devoluciones reiteradas de SANITAS:** 4 por $14.049.088.
+- **Socorro**, 69.115 renglones, $3.229.167.259:
+  - **sin responder:** 1.786 por $92.597.570. De ellos:
+    - 443 vencidos, entre ellos las 266 glosas del 08-09;
+    - 748 con fecha futura;
+  - **levantadas por SANITAS:** 816 por **$48.691.692 ganados**;
+  - **subsanadas el 24-09:** las 1.868, por $101.910.538, esperan la decisión
+    final.
+- **Girón**, 1.300 renglones: **nada sin responder**. Levantadas 89 por
+  $4.978.757.
+- **Guane**, 1.666 renglones:
+  - **sin responder, todo vencido:** 97 por $1.447.311. Casi todas son de
+    Salud Mía, reportadas a SIIFA el 23-09 aunque las formuló entre abril y
+    julio;
+  - **levantadas:** 22 por $475.656.
+
+**Lo que se aprendió de los datos reales:**
+- **RE9502 y RE9801 sí existen en SIIFA:** hay respuestas registradas con los
+  dos códigos. Se quitó de `docs/CONTEXTO_SIIFA.md` el «sin probar».
+- **Dos códigos de decisión nuevos:**
+  - DTL002, «Devolución levantada»;
+  - RE2201, aceptación tácita de la devolución porque la respuesta llegó tarde.
+- **Una devolución levantada sin respuesta del hospital:** la DHMB1073870 de
+  Socorro. El Word la cuenta como ganada. El semáforo todavía la pone en
+  «sin responder» y hay que corregirlo; también hay que darle a RE2201 su
+  propio rótulo.
+- **EPS que reportan a SIIFA meses después de formular:** Salud Mía y SURA
+  en HUS y Guane. Contado desde la formulación, el plazo del hospital está
+  vencido; contado desde que aparecieron en SIIFA, no. Responder alegando
+  extemporaneidad (RE9502) lo decide el auditor.
+
+**Lo que llegó al final: `NUEVO_SOCORRO_29SEP_SIFA.xlsx`.** Trae 899 glosas
+con el texto de la clínica, todas «NO SE ACEPTA». Se armó
+`CARGAR_SOCORRO_30SEP.xlsx`:
+- **RESPUESTAS:** 860 glosas por $55.467.081 con código RE9901, con la fecha
+  vacía para que el bot ponga la del cargue;
+- **FECHA_FUTURA_NO_CARGAR:** 39 glosas por $1.682.600, que son parte de las
+  748.
+
+El bot lo lee completo. Falta el piloto y el cargue del auditor.
+
+**Queda pendiente:**
+- el cargue de `CARGAR_SOCORRO_30SEP.xlsx`;
+- las 179 devoluciones de Socorro;
+- las 97 de Guane;
+- las 157 del HUS;
+- repetir la descarga del HUS y de Socorro para completar lo `_PARCIAL`.
 
 ### SIIFA — la revisión antes del barrido: una descarga cortada ya no pasa por completa, y el semáforo deja de inventar vencimientos (30-09)
 
