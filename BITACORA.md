@@ -24309,7 +24309,7 @@ vez que se vuelvan a analizar. Falta:
       `python tools\grabar_caso_real.py "ruta\del\papel.pdf"`, uno por cada
       PDF radicable. Desde aquí no se puede: el papel está en el PC.
 
-14. **El PR del 30-09 y el plan sin IA de pago.** La rama trae:
+14. **El PR del 30-09 y el plan sin IA de pago** (**PR #844**, en borrador). La rama trae:
     - el aviso «sin soportes a la vista» (GL-4683);
     - un solo encabezado con plantilla (GL-4684);
     - nada del prompt afirma soportes sin soportes;
@@ -24322,7 +24322,7 @@ vez que se vuelvan a analizar. Falta:
     entero (297).
 
     Falta:
-    - **Fusionar el PR** y confirmar que el PC lo tiene (autodespliegue,
+    - **Fusionar el PR #844** y confirmar que el PC lo tiene (autodespliegue,
       sesión normal).
     - **Volver a correr los casos 1, 2 y 4 de la prueba**, para comprobar con
       la IA de verdad que no afirma soportes y que sale un solo encabezado.
