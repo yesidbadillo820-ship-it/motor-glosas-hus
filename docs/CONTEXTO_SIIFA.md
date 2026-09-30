@@ -229,6 +229,14 @@ respuesta— y **nadie avisa**: hay que ir a mirar el portal. Una glosa
 reiterada que no se subsana queda en firme. Por eso `siifa_estado_tramite.py`
 saca de primero lo que le toca al hospital, con su fecha de vencimiento.
 
+**Ojo: el informe de SIIFA no trae la fecha de la reiteración** (ni la de la
+subsanación, ni la decisión final). Hasta el 30-09-2026 el semáforo contaba
+los 7 días desde la respuesta del hospital, y como la EPS tiene 10 días para
+decidir, casi toda reiterada salía «VENCIDA» el mismo día en que aparecía.
+Ahora sale «Subsanar YA», sin fecha inventada. Para saber si SIIFA entrega
+esas fechas por otro campo: `siifa_reporte_seguimientos.py --factura X
+--ver-campos`.
+
 Los códigos de decisión vistos en la API (05 y 13-08-2026):
 
 | Código | Significa | Quién sigue |
