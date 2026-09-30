@@ -295,12 +295,13 @@ async def test_el_prompt_del_caso_5_no_lleva_el_regimen_de_salud(monkeypatch, ba
 
 @pytest.mark.asyncio
 async def test_el_prompt_de_una_eps_sigue_igual(monkeypatch, banco):
-    """El control de punta a punta: los cuatro caminos siguen vivos para una EPS."""
+    """El control de punta a punta: los caminos siguen vivos para una EPS."""
     user = await _prompt_del_motor(monkeypatch, banco, "FAMISANAR EPS", GLOSA_EPS)
     assert "PLANTILLA BASE" in user
     assert "BANCO DE RESPUESTAS DEL HUS" in user
-    assert "Norma de inclusión PBS" in user
     assert "Resolución 5269" in user
+    # La lista de soportes a anexar ya no va sin soportes a la vista, para
+    # nadie (30-09-2026, «SE ANEXAN»). La de una ARL se prueba arriba, directa.
 
 
 # ── 6. Lo que encontró la revisión adversarial (30-09) ───────────────────
