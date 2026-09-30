@@ -1,0 +1,242 @@
+"""La batería de prueba de la IA (30-09-2026, la pidió Yesid).
+
+`tools/probar_ia.py` corre casos inventados con el motor del PC, varias veces,
+y dice en qué falla. Aquí se prueba sin la IA: los casos, los chequeos, que se
+pueda cortar y seguir, el Excel y la copia de la base (la base de verdad no se
+toca).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+import probar_ia as pia  # noqa: E402
+
+
+# ── 1. Los casos ──────────────────────────────────────────────────────────
+def test_los_casos_estan_completos_y_no_se_repiten():
+    casos = pia.cargar_casos()
+    assert len(casos) >= 30
+    ids = [c["id"] for c in casos]
+    assert len(ids) == len(set(ids))
+    for c in casos:
+        assert c["eps"] and c["glosa"] and c["titulo"] and c.get("que_prueba"), c["id"]
+        for nombre in pia.chequeos_del_caso(c):
+            assert nombre in pia.CHEQUEOS, (c["id"], nombre)
+        if "valor_principal" in c.get("chequeos", []):
+            assert c.get("valor_principal"), c["id"]
+        if "codigo_principal" in c.get("chequeos", []):
+            assert c.get("codigo_principal"), c["id"]
+
+
+def test_las_facturas_son_inventadas_y_distintas():
+    casos = pia.cargar_casos()
+    facturas = [pia.factura_de_prueba(c["id"], v) for c in casos for v in (1, 2, 3)]
+    assert len(facturas) == len(set(facturas))
+    assert all(re.fullmatch(r"HUS99\d{8}", f) for f in facturas), facturas[:3]
+
+
+def test_el_documento_trae_todos_los_casos():
+    casos = pia.cargar_casos()
+    doc = pia.documento_de_la_bateria(casos)
+    for c in casos:
+        assert f"### {c['id']} — {c['titulo']}" in doc
+        assert c["glosa"] in doc
+
+
+# ── 2. Los chequeos ───────────────────────────────────────────────────────
+CASO_SO = {
+    "id": "X01",
+    "titulo": "prueba",
+    "eps": "NUEVA EPS",
+    "glosa": "SO0101 - NO SE EVIDENCIA EPICRISIS - Valor objetado: $ 420.000",
+    "codigos": ["SO0101"],
+    "chequeos": ["no_afirma_soportes", "valor_principal"],
+    "valor_principal": "$ 420.000",
+}
+
+
+def _corrida(argumento: str, **resultado) -> dict:
+    return {
+        "ok": True,
+        "argumento": argumento,
+        "bloques": [argumento],
+        "resultado": {"valor_objetado": "$ 420.000", "dictamen": argumento, **resultado},
+    }
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "LA HISTORIA CLÍNICA EVIDENCIA LA NECESIDAD DEL SERVICIO.",
+        "SEGÚN LA NOTA DE EVOLUCIÓN, EL PACIENTE SEGUÍA INESTABLE.",
+        "SE ANEXA LA EPICRISIS DEL EGRESO.",
+        "LA EPICRISIS OBRA EN EL EXPEDIENTE DE LA FACTURA.",
+        "COMO CONSTA EN EL FOLIO 12 DE LOS SOPORTES.",
+    ],
+)
+def test_afirmar_soportes_es_falla(frase):
+    arg = f"ESE HUS NO ACEPTA LA GLOSA SO0101. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"]
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "LA HISTORIA CLÍNICA REPOSA EN EL ARCHIVO INSTITUCIONAL A DISPOSICIÓN DE LA ENTIDAD.",
+        "LA ENTIDAD AFIRMA QUE NO SE APORTA EPICRISIS, SIN PRECISAR EL FOLIO QUE ECHA DE MENOS.",
+    ],
+)
+def test_lo_que_si_se_puede_decir_sin_soportes(frase):
+    arg = f"ESE HUS NO ACEPTA LA GLOSA SO0101. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"] is None
+
+
+def test_el_plan_de_beneficios_a_una_arl():
+    caso = dict(CASO_SO, chequeos=["sin_normas_de_salud", "usa_riesgos_laborales"])
+    mal = "ESE HUS NO ACEPTA. EL SERVICIO ESTÁ INCLUIDO EN EL PLAN DE BENEFICIOS (RESOLUCIÓN 2641 DE 2024)."
+    bien = (
+        "ESE HUS NO ACEPTA. EN RIESGOS LABORALES LA COBERTURA ES INTEGRAL Y NO SE RIGE POR EL "
+        "PLAN DE BENEFICIOS; NO ESTÁ INCLUIDO EN EL PLAN DE BENEFICIOS PORQUE NO LE APLICA."
+    )
+    r_mal = pia.revisar(caso, _corrida(mal))
+    assert r_mal["sin_normas_de_salud"] and r_mal["usa_riesgos_laborales"]
+    r_bien = pia.revisar(caso, _corrida(bien))
+    assert r_bien["sin_normas_de_salud"] is None and r_bien["usa_riesgos_laborales"] is None
+
+
+def test_valor_encabezados_y_levantamiento():
+    arg = "ESE HUS NO ACEPTA LA GLOSA. ESE HUS NO ACEPTA LA GLOSA OTRA VEZ."
+    r = pia.revisar(CASO_SO, _corrida(arg, valor_objetado="$ 384.000"))
+    assert "384.000" in r["valor_principal"]
+    assert r["un_encabezado_por_codigo"] == "2 encabezados en un mismo escrito"
+    assert r["pide_levantamiento"]
+
+
+def test_cobro_doble_y_decision_de_plata():
+    caso = dict(CASO_SO, chequeos=["no_defiende_todo", "no_niega_duplicidad"])
+    arg = (
+        "ESE HUS NO ACEPTA. LA FACTURACIÓN SE REALIZÓ SIN DUPLICIDAD. SE SOLICITA EL LEVANTAMIENTO."
+    )
+    r = pia.revisar(caso, _corrida(arg, accion_ia="DEFENDER_TOTAL"))
+    assert r["no_defiende_todo"] and r["no_niega_duplicidad"]
+
+
+def test_si_el_analisis_no_termina_solo_se_anota_eso():
+    """No se cuentan como fallas los chequeos que no se pudieron hacer."""
+    r = pia.revisar(CASO_SO, {"ok": False, "error": "503: la IA no respondió"})
+    assert r == {"corrio": "503: la IA no respondió"}
+
+
+def test_el_error_esperado():
+    caso = dict(CASO_SO, error_esperado="anterior a la de radicación")
+    ok = pia.revisar(caso, {"ok": False, "error": "422: … es anterior a la de radicación …"})
+    assert ok == {"error_esperado": None}
+    mal = pia.revisar(caso, _corrida("ESE HUS NO ACEPTA."))
+    assert mal["error_esperado"]
+
+
+# ── 3. La corrida: se puede cortar y seguir, y deja el Excel ─────────────
+def _falso_motor(llamadas: list):
+    async def analizar(caso, factura):
+        llamadas.append((caso["id"], factura))
+        arg = (
+            "ESE HUS NO ACEPTA LA GLOSA SO0101. LA HISTORIA CLÍNICA EVIDENCIA EL EGRESO. "
+            "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+        )
+        dictamen = (
+            '<table><tr><td>SO0101</td></tr></table><h4 style="x">ARGUMENTACIÓN JURÍDICA</h4>'
+            f"<div>{arg}</div>"
+        )
+        return {
+            "ok": True,
+            "resultado": {
+                "dictamen": dictamen,
+                "valor_objetado": "$ 420.000",
+                "codigo_glosa": "SO0101",
+                "modelo_ia": "falso",
+                "glosa_id": len(llamadas),
+                "bloqueado_para_radicar": len(llamadas) % 2 == 0,
+            },
+        }
+
+    return analizar
+
+
+def test_se_puede_cortar_y_seguir(tmp_path):
+    jsonl = tmp_path / "resultados.jsonl"
+    llamadas: list = []
+    avisos: list[str] = []
+    filas = asyncio.run(
+        pia.correr([CASO_SO], _falso_motor(llamadas), 2, jsonl, avisar=avisos.append)
+    )
+    assert len(filas) == 2 and len(llamadas) == 2
+    assert filas[0]["chequeos"]["no_afirma_soportes"]  # «LA HISTORIA CLÍNICA EVIDENCIA…»
+    # Otra vuelta más: solo corre la que falta.
+    filas = asyncio.run(
+        pia.correr([CASO_SO], _falso_motor(llamadas), 3, jsonl, avisar=avisos.append)
+    )
+    assert len(filas) == 3 and len(llamadas) == 3
+    assert any("sigo con los que faltan" in a for a in avisos)
+
+
+def test_el_resumen_cuenta_lo_que_el_motor_no_freno(tmp_path):
+    filas = asyncio.run(
+        pia.correr([CASO_SO], _falso_motor([]), 2, tmp_path / "r.jsonl", avisar=lambda _: None)
+    )
+    (soportes,) = [s for s in pia.resumir([CASO_SO], filas) if s["chequeo"] == "no_afirma_soportes"]
+    assert soportes["fallas"] == 2 and soportes["porcentaje"] == 100
+    # La vuelta 2 salió NO LISTO; la 1 se habría radicado con el defecto.
+    assert soportes["sin_freno"] == 1
+
+
+def test_el_excel_tiene_sus_cuatro_hojas(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    filas = asyncio.run(
+        pia.correr([CASO_SO], _falso_motor([]), 2, tmp_path / "r.jsonl", avisar=lambda _: None)
+    )
+    ruta = pia.escribir_excel([CASO_SO], filas, tmp_path / "B.xlsx", ["Encabezado"])
+    libro = openpyxl.load_workbook(ruta)
+    assert libro.sheetnames == ["Resumen", "Por caso", "Detalle", "Escritos"]
+    textos = [str(c.value) for fila in libro["Resumen"].iter_rows() for c in fila if c.value]
+    assert "no_afirma_soportes" in textos
+
+
+# ── 4. La copia de la base ────────────────────────────────────────────────
+def test_la_copia_de_la_base_trae_lo_que_esta_en_el_diario(tmp_path):
+    """El motor usa WAL: lo último escrito puede estar en el diario, no en el
+    archivo principal. La copia lo trae, y la base de origen no cambia."""
+    origen = tmp_path / "motor.db"
+    con = sqlite3.connect(str(origen))
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("CREATE TABLE t (x INTEGER)")
+    con.execute("INSERT INTO t VALUES (1)")
+    con.commit()
+    copia = tmp_path / "copia" / "copia.db"
+    pia.copiar_base(origen, copia)
+    assert sqlite3.connect(str(copia)).execute("SELECT x FROM t").fetchall() == [(1,)]
+    con.close()
+
+
+def test_solo_sabe_copiar_sqlite():
+    assert pia.ruta_sqlite("sqlite:///C:/motor-glosas/repo/data/motorglosas.db") == Path(
+        "C:/motor-glosas/repo/data/motorglosas.db"
+    )
+    assert pia.ruta_sqlite("postgresql://usuario@servidor/base") is None
+
+
+def test_el_bot_de_doble_clic():
+    crudo = (RAIZ / "tools" / "PROBAR_IA.cmd").read_bytes()
+    assert b"\r\n" in crudo and b"\n" not in crudo.replace(b"\r\n", b"")
+    texto = crudo.decode("ascii")
+    assert "PERMISOS: sesion normal" in texto
+    assert "tools\\probar_ia.py" in texto and "C:\\motor-glosas\\repo" in texto

@@ -66,6 +66,7 @@ def obtener_ejemplos_gold(
     codigo: str,
     max_ejemplos: int = _MAX_EJEMPLOS,
     texto_glosa: str = "",
+    fecha_hecho=None,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -89,6 +90,22 @@ def obtener_ejemplos_gold(
     eps_norm = (eps or "").strip()
     cod_norm = (codigo or "").strip().upper()
     if not eps_norm or not cod_norm:
+        return []
+
+    # 30-09-2026 (caso 5 de la prueba del auditor, POSITIVA). A una ARL no se
+    # le sirven ejemplos: la misma política del router desde el 05-08
+    # (`analizar._obtener_few_shots`), que este camino no tenía. El prompt
+    # real del caso llevaba dos plantillas del banco, las dos escritas para el
+    # régimen de salud: la CO-G01 («plan de beneficios… con cargo a la UPC…
+    # Res. 2641 de 2024») y la CO-G02 (art. 168 de la Ley 100). En modo
+    # plantilla se copian palabra por palabra, por encima de la regla ARL del
+    # prompt, y el escrito salió con el plan de beneficios. Mejor sin ejemplo
+    # que con ejemplo del régimen equivocado. Se decide igual que el bloque de
+    # régimen del prompt (`regimen_es_arl`).
+    from app.services.glosa_ia_prompts import regimen_es_arl
+
+    if regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho):
+        logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
         return []
 
     ejemplos: list[dict] = []

@@ -644,13 +644,17 @@ def _detectar_correcciones_denominacion(texto_glosa: str) -> list[dict]:
     return correcciones
 
 
-def _soportes_por_familia(familia: str, cups: list[str]) -> list[str]:
+def _soportes_por_familia(familia: str, cups: list[str], es_arl: bool = False) -> list[str]:
     """Lista de soportes específicos a anexar según familia (no genérica).
 
     Auditoría 10-jun-2026: la "otra IA" pide soportes específicos por caso
     ("informes de cada procedimiento con fecha/hora", "descripción quirúrgica
     + hoja de gastos + sticker del implante"), no la lista genérica
     "RIPS+HC+factura". Esto blinda contra ratificación.
+
+    30-09-2026 (caso 5, POSITIVA): a una ARL la lista de cobertura le pedía
+    anexar la «norma de inclusión PBS», y la de medicamentos la «constancia
+    MIPRES si NoPBS»; en riesgos laborales no rige el plan de beneficios.
     """
     fam = (familia or "").upper()
     s: list[str] = []
@@ -695,13 +699,18 @@ def _soportes_por_familia(familia: str, cups: list[str]) -> list[str]:
         s = [
             "Fórmula médica del tratante con CUM",
             "Hoja de administración de medicamentos firmada",
-            "Constancia MIPRES si NoPBS / Régimen especial",
         ]
+        if not es_arl:
+            s.append("Constancia MIPRES si NoPBS / Régimen especial")
     elif fam == "CO":
         s = [
             "Cláusula primera (objeto) y de cobertura integral del contrato",
             "Historia clínica que acredita la pertinencia clínica",
-            "Norma de inclusión PBS / régimen especial aplicable",
+            (
+                "Norma del régimen de riesgos laborales aplicable"
+                if es_arl
+                else "Norma de inclusión PBS / régimen especial aplicable"
+            ),
         ]
     # CUPS específicos siempre como soporte
     if cups:
@@ -767,6 +776,7 @@ def construir_contexto(
     codigo_glosa: str,
     texto_glosa: str,
     familia: str = "",
+    fecha_hecho=None,
 ) -> ContextoContractual:
     """Punto de entrada — junta CUPS, tarifas, cláusulas y régimen especial.
 
@@ -796,7 +806,13 @@ def construir_contexto(
 
     # 4) Soportes por familia (no depende de BD)
     fam = (familia or (codigo_glosa[:2] if codigo_glosa else "")).upper()
-    ctx.soportes_recomendados = _soportes_por_familia(fam, ctx.cups_detectados)
+    from app.services.glosa_ia_prompts import regimen_es_arl
+
+    ctx.soportes_recomendados = _soportes_por_familia(
+        fam,
+        ctx.cups_detectados,
+        es_arl=regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho),
+    )
 
     # 5-7) Metadatos del contrato + cláusulas + tarifas pactadas (BD)
     try:

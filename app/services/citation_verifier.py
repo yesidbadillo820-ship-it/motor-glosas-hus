@@ -131,6 +131,49 @@ def _llave_de_la_cita(art, tipo, num, anio) -> tuple:
     return (str(art), tipo_llano.decode().upper(), str(num or "").lstrip("0"), str(anio))
 
 
+# Lo que se quita de una transcripción antes de buscarla en la glosa: la
+# aclaración «(SIC)» y los cortes «[...]», «(...)», «…».
+_CORTES_DE_TRANSCRIPCION = re.compile(
+    r"\(\s*SIC\s*\)|\[\s*(?:\.{3}|…)\s*\]|\(\s*(?:\.{3}|…)\s*\)|\.{3}|…", re.IGNORECASE
+)
+
+
+def _esta_en_lo_leido(cita: str, leido_normalizado: str) -> bool:
+    """¿La cita es una transcripción de la glosa o de los soportes?
+
+    Entera, o por pedazos cuando la transcripción lleva «(SIC)» o cortes
+    «[...]»: cada pedazo de tres palabras o más tiene que estar en lo leído.
+    """
+    if not leido_normalizado:
+        return False
+    if _normalizar(cita) in leido_normalizado:
+        return True
+    pedazos = [_normalizar(p) for p in _CORTES_DE_TRANSCRIPCION.split(cita)]
+    largos = [p for p in pedazos if len(p.split()) >= 3]
+    return len(pedazos) > 1 and bool(largos) and all(p in leido_normalizado for p in largos)
+
+
+def _un_aviso_por_hallazgo(issues: list[dict]) -> list[dict]:
+    """El mismo hallazgo repetido sale una sola vez, con `veces` = cuántas.
+
+    30-09-2026 (caso 5 de la prueba del auditor, POSITIVA): el escrito citó
+    cinco veces la Resolución 2641 de 2024, derogada, y el recuadro mostró
+    cinco veces el mismo aviso, palabra por palabra. Es un solo problema y se
+    corrige una vez: la misma regla que ya seguían las citas de artículo
+    (`_llave_de_la_cita`) y las citas vacías. Solo se juntan los avisos
+    idénticos —mismo tipo, severidad, cita y explicación—; `veces` va solo
+    cuando se repite.
+    """
+    unicos: dict[tuple, dict] = {}
+    for i in issues:
+        llave = (i.get("tipo"), i.get("severidad"), i.get("cita"), i.get("detalle"))
+        if llave in unicos:
+            unicos[llave]["veces"] = unicos[llave].get("veces", 1) + 1
+        else:
+            unicos[llave] = dict(i)
+    return list(unicos.values())
+
+
 def _citas_de_articulo(texto: str):
     """(artículo, tipo, número, año) de cada cita, en los dos órdenes, sin repetir."""
     vistas: set[tuple] = set()
@@ -221,6 +264,35 @@ PAT_CITA_AUTOATRIBUIDA = re.compile(
     r"|(?:ART[ÍI]CULO|ART\.)\s*\d+[A-Z]?\s+DEL?\s)"
     r"[^\"“”«»‘’']{40,800})"
     r"[\"”»’']",
+    re.IGNORECASE,
+)
+# La tercera forma, que ninguna de las dos anteriores veía: la referencia va
+# DETRÁS de la cita, entre paréntesis. Caso 5 de la prueba del auditor
+# (30-09-2026, POSITIVA):
+#
+#   SE CITAN TEXTUALMENTE LAS NORMAS APLICABLES: “EL DERECHO A LA SALUD ES UN
+#   DERECHO FUNDAMENTAL QUE DEBE SER GARANTIZADO POR EL ESTADO” (ART. 2 LEY
+#   1751 DE 2015). “LOS PLANES DE BENEFICIOS DEBEN INCLUIR…” (ART. 48 LEY 100
+#   DE 1993). “LOS PROCEDIMIENTOS INCLUIDOS EN EL CUPS…” (ART. 12 RESOLUCIÓN
+#   2641 DE 2024).
+#
+# Las tres inventadas, y el recuadro no dijo nada de ninguna.
+#
+# Lo que se exige, para no marcar lo que no es (revisión del 30-09):
+# - el paréntesis ARRANCA con un artículo («(ART. 2 …»). El prompt manda citar
+#   entre comillas la descripción del CUPS con su resolución, o el nombre de un
+#   sistema con su decreto: «“…” (RESOLUCIÓN 2706 DE 2025)» no es la
+#   transcripción de un artículo, y no se toca;
+# - lo entrecomillado NO está en la glosa ni en los soportes: el prompt también
+#   manda transcribir entre comillas la confesión del auditor;
+# - la “«…»” anidada la revisa la red de chevrones (PAT_CITA_LITERAL).
+# Por lo segundo, esta forma solo se revisa cuando llega la evidencia: en la
+# revisión final, la que ve el auditor y la que bloquea. En las demás llamadas
+# (el Quality Gate, la limpieza de citas) no se mira, y así ninguna red borra ni
+# reescribe por ella: la limpieza de citas borra las oraciones que nombran la
+# norma de una cita marcada, también las correctas.
+PAT_CITA_REFERIDA_DETRAS = re.compile(
+    r"[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']\s*\(\s*ART(?:[ÍI]CULO|\.)?\s*\d",
     re.IGNORECASE,
 )
 # La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
@@ -1345,6 +1417,22 @@ def verificar_citas(
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
     ]
+    # Las de la forma nueva se anotan aparte (revisión del 30-09): su aviso
+    # lleva `forma`, y la red que quita comillas no lo usa para reescribir
+    # otras citas que empiecen igual.
+    referidas_detras: set[int] = set()
+    if evidencia is not None:
+        _de_otras = {_normalizar(c) for c in citas_literales}
+        _leido = _normalizar(evidencia)
+        for c in PAT_CITA_REFERIDA_DETRAS.findall(texto):
+            c = c.strip()
+            cn = _normalizar(c)
+            # Ya la contó otra red, o es transcripción de la glosa o los soportes.
+            if not cn or cn in _de_otras or _esta_en_lo_leido(c, _leido):
+                continue
+            # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
+            referidas_detras.add(len(citas_literales))
+            citas_literales.append(c)
     if citas_literales:
         # Construir corpus completo de TODOS los textos normativos para búsqueda
         corpus_normas = " ".join(
@@ -1376,7 +1464,7 @@ def verificar_citas(
             )
         except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
             pass
-        for cita in citas_literales:
+        for _n_cita, cita in enumerate(citas_literales):
             total_citas += 1
             cita_norm = _normalizar(cita)
             # ── Cita VACÍA ────────────────────────────────────────────────
@@ -1438,6 +1526,11 @@ def verificar_citas(
                                 "Reemplaza el texto entre comillas por una cita literal de una "
                                 "norma o cláusula real, o quita las comillas si solo querías parafrasear."
                             ),
+                            **(
+                                {"forma": "referencia_detras"}
+                                if _n_cita in referidas_detras
+                                else {}
+                            ),
                         }
                     )
 
@@ -1454,7 +1547,10 @@ def verificar_citas(
 
         total_citas += len(_fc(texto))
 
+    # Las citas buenas se cuentan antes de juntar los avisos repetidos: cada
+    # aparición de una cita con problema sigue sin contar como buena.
     ok = max(0, total_citas - len(issues))
+    issues = _un_aviso_por_hallazgo(issues)
     tiene_graves = any(i["severidad"] == "ALTA" for i in issues)
 
     if issues:

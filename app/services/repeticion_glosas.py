@@ -289,9 +289,21 @@ def _bloqueos(resultado: dict) -> list[str]:
 
 
 def _issues(verificacion: Any) -> list[dict]:
+    """Un hallazgo por cada aparición en el escrito.
+
+    Desde el 30-09-2026 el revisor de citas junta los avisos repetidos en uno
+    con `veces`. Aquí se vuelven a contar uno por uno, como en las glosas
+    grabadas antes de esa fecha: si no, el mismo escrito repetido saldría
+    «cambió», y una cita inventada que ahora aparece dos veces no saldría peor.
+    """
     if not isinstance(verificacion, dict):
         return []
-    return [i for i in verificacion.get("issues") or [] if isinstance(i, dict)]
+    return [
+        i
+        for i in verificacion.get("issues") or []
+        if isinstance(i, dict)
+        for _ in range(max(1, int(i.get("veces") or 1)))
+    ]
 
 
 def _graves(verificacion: Any) -> int:

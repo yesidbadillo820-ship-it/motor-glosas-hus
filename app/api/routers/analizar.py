@@ -583,9 +583,12 @@ def _obtener_few_shots(
     # aseguradora, el banco cae a las genéricas, y esas están escritas para
     # EPS (PBS, UPC). El modelo copia el ejemplo que tiene delante. Mejor
     # sin ejemplo que con ejemplo del régimen equivocado.
-    from app.services.glosa_ia_prompts import _es_pagador_arl
+    # 30-09-2026: se decide igual que el bloque de régimen del prompt
+    # (`regimen_es_arl`): un Dispensario o el FOMAG con «accidente de trabajo»
+    # en el texto siguen con su régimen, y sus ejemplos.
+    from app.services.glosa_ia_prompts import regimen_es_arl
 
-    if _es_pagador_arl(eps, tabla_excel):
+    if regimen_es_arl(eps, tabla_excel):
         return [], [], cod_pref
 
     plantillas_gold = (

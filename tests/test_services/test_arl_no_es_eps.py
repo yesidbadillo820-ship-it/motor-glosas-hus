@@ -49,8 +49,13 @@ class TestNoSeLeSirvenEjemplosDelRegimenEquivocado:
         from app.api.routers import analizar
 
         src = inspect.getsource(analizar._obtener_few_shots)
-        assert "_es_pagador_arl" in src
+        # 30-09-2026: se decide igual que el bloque de régimen del prompt
+        # (`regimen_es_arl`, que por dentro sigue usando `_es_pagador_arl`).
+        assert "regimen_es_arl" in src
         assert "return [], [], cod_pref" in src
+        # Y lo que hace: a POSITIVA con accidente de trabajo, ningún ejemplo,
+        # sin siquiera ir a la base.
+        assert analizar._obtener_few_shots(None, "POSITIVA", GLOSA_ARL)[:2] == ([], [])
 
 
 class TestElPromptYaNoSeContradice:

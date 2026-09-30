@@ -32,7 +32,7 @@ import re
 
 
 def agente_juridico(
-    codigo_glosa: str, eps: str, etapa: str, texto_glosa: str | None = None
+    codigo_glosa: str, eps: str, etapa: str, texto_glosa: str | None = None, fecha_hecho=None
 ) -> dict:
     """Devuelve citas normativas especializadas según tipo de glosa + contexto.
 
@@ -45,6 +45,16 @@ def agente_juridico(
     prefijo = (codigo_glosa or "")[:2].upper()
     eps_up = (eps or "").upper()
     es_ratif = "RATIF" in (etapa or "").upper()
+    # 30-09-2026 (caso 5 de la prueba del auditor, POSITIVA): a una ARL este
+    # bloque le ordenaba «citar explícitamente» el plan de beneficios, lo
+    # contrario de la regla ARL del prompt, y la IA contestó con el plan de
+    # beneficios. Misma política que el router desde el 05-08: a una ARL no
+    # se le sirve el régimen de salud. Se decide igual que el bloque de
+    # régimen del prompt: un Dispensario o el FOMAG siguen con su régimen
+    # aunque el texto hable de accidente de trabajo.
+    from app.services.glosa_ia_prompts import regimen_es_arl
+
+    es_arl = regimen_es_arl(eps, texto_glosa, fecha_hecho=fecha_hecho)
 
     resultado = {
         "normas_primarias": [],
@@ -93,10 +103,11 @@ def agente_juridico(
         # 24-09-2026 (AU0601 y AU0602 de la HUS0000538275). El art. 168 iba como
         # norma primaria de TODA glosa AU, también en una cirugía programada que
         # discutía la diferencia con lo autorizado. Solo si viene al caso, con la
-        # regla del prompt; sin el texto de la glosa, queda como antes.
+        # regla del prompt; sin el texto de la glosa, queda como antes. A una
+        # ARL, nunca: la regla ARL prohíbe el art. 168 como fundamento.
         from app.services.glosa_ia_prompts import el_art_168_viene_al_caso
 
-        if texto_glosa is None or el_art_168_viene_al_caso(texto_glosa):
+        if not es_arl and (texto_glosa is None or el_art_168_viene_al_caso(texto_glosa)):
             resultado["normas_primarias"].append(
                 "Art. 168 Ley 100 de 1993 (atención inicial de urgencias sin autorización previa)"
             )
@@ -108,7 +119,7 @@ def agente_juridico(
         resultado["jurisprudencia"].append(
             "Art. 17 Ley 1751/2015 (autonomía profesional en decisiones clínicas)"
         )
-    elif prefijo == "CO":  # Cobertura
+    elif prefijo == "CO" and not es_arl:  # Cobertura (régimen de salud)
         resultado["normas_primarias"].append(
             "Resolución 5269 de 2017 (PBS — Plan de Beneficios en Salud)"
         )
@@ -121,6 +132,24 @@ def agente_juridico(
         )
         resultado["normas_secundarias"].append(
             "Circular 030 de 2013 (errores formales subsanables)"
+        )
+
+    # Riesgos laborales: las mismas normas del bloque ARL del prompt
+    # (`glosa_ia_prompts.REGIMEN_ESPECIAL`), donde se quitaron las del régimen
+    # de salud (cobertura y autorización). La prohibición NO nombra
+    # resoluciones del plan de beneficios: el 05-08 una que las nombraba para
+    # prohibirlas terminó citada en el dictamen.
+    if es_arl:
+        if prefijo in ("CO", "AU"):
+            resultado["normas_primarias"].append(
+                "Decreto-Ley 1295 de 1994 (Sistema General de Riesgos Profesionales)"
+            )
+            resultado["normas_primarias"].append(
+                "Ley 1562 de 2012 (modifica el Sistema de Riesgos Laborales)"
+            )
+        resultado["evitar"].append(
+            "el plan de beneficios en salud (PBS, UPC) y sus resoluciones — en riesgos "
+            "laborales la cobertura es integral y ajena al plan de beneficios"
         )
 
     # Régimenes especiales
@@ -445,6 +474,7 @@ def orquestar_dictamen(
     valor_facturado: float = 0.0,
     valor_reconocido: float = 0.0,
     texto_glosa: str | None = None,
+    fecha_hecho=None,
 ) -> str:
     """Combina la salida de los 4 agentes en un bloque de contexto que se
     inyecta al user_prompt del LLM. El LLM recibe toda esta info curada
@@ -452,7 +482,7 @@ def orquestar_dictamen(
 
     Retorna un string listo para concatenar al user_prompt.
     """
-    jur = agente_juridico(codigo_glosa, eps, etapa, texto_glosa)
+    jur = agente_juridico(codigo_glosa, eps, etapa, texto_glosa, fecha_hecho=fecha_hecho)
     clin = agente_clinico(cups, servicio, tipo_servicio)
     tar = agente_tarifario(
         modalidad=modalidad,

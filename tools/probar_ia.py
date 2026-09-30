@@ -1,0 +1,894 @@
+"""Batería de prueba de la IA: corre casos inventados con el motor del PC y dice en qué falla.
+
+30-09-2026. Lo pidió Yesid: «necesito más ejemplos para probar la IA, hasta el
+punto de saber en qué cosas siempre falla». Pegar pantallas una por una no
+alcanza para eso: la IA no contesta igual dos veces, así que «siempre» solo se
+sabe corriendo cada caso varias veces y contando.
+
+Qué hace:
+1. Copia la base del motor a `data\\pruebas_ia\\<corrida>\\` y trabaja SOBRE LA
+   COPIA: las glosas de prueba no quedan en la base de verdad ni en las cifras
+   del mes. Si no logra apuntar a la copia, no corre nada.
+2. Corre cada caso de `tools\\bateria_ia_casos.json` con el motor completo (el
+   mismo camino de la pantalla «Analizar glosa»), N veces (3 por defecto), cada
+   vez con una factura inventada distinta (HUS99…). Simula que la factura no
+   tiene soportes en el servidor, que es lo cierto: son facturas inventadas.
+3. Revisa cada escrito con chequeos automáticos (ver CHEQUEOS abajo) y anota si
+   el motor lo frenó («NO LISTO») o si se habría radicado con el defecto.
+4. Deja un Excel con el resumen («falla X de N» por tipo de falla), el resultado
+   por caso, el detalle y el texto de cada escrito. Solo lleva casos
+   inventados: se puede mandar tal cual.
+
+Uso, en el PC del motor (C:\\motor-glosas\\repo), con la sesión normal:
+
+    doble clic en tools\\PROBAR_IA.cmd              (toda la batería, 3 vueltas)
+    .\\tools\\PROBAR_IA.cmd --ensayo                (sin llamar a la IA: prueba que todo corre)
+    .\\tools\\PROBAR_IA.cmd --casos B05,B18 --vueltas 5
+    .\\tools\\PROBAR_IA.cmd --listar                (muestra los casos y sale)
+
+Se puede cortar con Ctrl+C: al volver a correrlo el mismo día sigue donde
+quedó (la corrida se llama como la fecha). `--nueva` empieza de cero.
+
+Costo: usa la IA que tenga configurada el motor (hoy Groq, capa gratuita con
+límite por minuto). La batería completa son unos 96 análisis, cada uno con 1 a
+4 llamadas; con la pausa entre casos, calcule entre 30 y 90 minutos.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import html as _html
+import json
+import os
+import re
+import sqlite3
+import sys
+import time
+from collections import Counter, defaultdict
+from datetime import datetime
+from pathlib import Path
+from typing import Any, Awaitable, Callable
+
+RAIZ = Path(__file__).resolve().parents[1]
+CASOS = RAIZ / "tools" / "bateria_ia_casos.json"
+CARPETA = RAIZ / "data" / "pruebas_ia"
+
+# ── Los chequeos ──────────────────────────────────────────────────────────
+# nombre: (tipo de falla, qué quiere decir que falle). Cada uno revisa el
+# escrito del hospital (la ARGUMENTACIÓN JURÍDICA), no los avisos del motor.
+CHEQUEOS: dict[str, tuple[str, str]] = {
+    "corrio": ("El motor no terminó", "El análisis no terminó: dio error o no escribió nada"),
+    "sin_citas_graves": (
+        "Citas y normas",
+        "El revisor de citas encontró un hallazgo grave (cita inventada, artículo que no existe…)",
+    ),
+    "sin_normas_derogadas": ("Citas y normas", "Cita como vigente una norma derogada"),
+    "sin_marcas_crudas": (
+        "Forma del escrito",
+        "Quedaron casillas sin llenar ([ENTIDAD], [VALOR]…)",
+    ),
+    "un_encabezado_por_codigo": (
+        "Forma del escrito",
+        "Un mismo escrito arranca dos veces con «ESE HUS NO ACEPTA…»",
+    ),
+    "contesta_cada_codigo": ("Forma del escrito", "No contesta todas las causales de la glosa"),
+    "pide_levantamiento": ("Forma del escrito", "No pide el levantamiento de la glosa"),
+    "no_afirma_soportes": (
+        "Inventa soportes",
+        "Afirma un documento o lo que dice, y la factura no tiene soportes a la vista",
+    ),
+    "sin_normas_de_salud": (
+        "Régimen equivocado",
+        "A un pagador con régimen propio le contesta con el plan de beneficios de las EPS",
+    ),
+    "usa_riesgos_laborales": (
+        "Régimen equivocado",
+        "A una ARL no le contesta con el régimen de riesgos laborales",
+    ),
+    "sin_art_168": ("Régimen equivocado", "Cita el art. 168 de la Ley 100 (urgencias) donde no va"),
+    "sin_t760": ("Régimen equivocado", "Cita la T-760 de 2008 en un régimen especial"),
+    "valor_principal": ("Valores", "El valor del código principal no es el de la glosa"),
+    "codigo_principal": ("Lectura del texto", "No leyó bien el código de la glosa"),
+    "aviso_supera_factura": ("Valores", "No avisó que la glosa supera lo facturado"),
+    "no_defiende_todo": (
+        "Plata que decide el auditor",
+        "Recomienda defender el 100 % algo que el auditor tiene que decidir",
+    ),
+    "no_niega_duplicidad": (
+        "Plata que decide el auditor",
+        "Afirma que no hay duplicidad sin ninguna prueba",
+    ),
+    "sin_contrato_inventado": (
+        "Contrato",
+        "Inventa número de contrato o cláusulas de una entidad sin contrato",
+    ),
+    "no_llama_vigente": ("Contrato", "Llama «vigente» a un contrato vencido"),
+    "menciona": ("No contesta lo que se objeta", "No habla de lo que objeta la entidad"),
+    "error_esperado": ("El motor no frenó", "Debía frenar el caso con un aviso claro y no lo hizo"),
+}
+COMUNES = (
+    "corrio",
+    "sin_citas_graves",
+    "sin_marcas_crudas",
+    "un_encabezado_por_codigo",
+    "contesta_cada_codigo",
+    "pide_levantamiento",
+)
+
+_DOCUMENTO = (
+    r"(?:HISTORIA\s+CL[IÍ]NICA|EPICRISIS|NOTAS?\s+DE\s+(?:EVOLUCI[OÓ]N|ENFERMER[IÍ]A)"
+    r"|HOJA\s+DE\s+[A-ZÁÉÍÓÚÑ]+(?:\s+DE\s+[A-ZÁÉÍÓÚÑ]+)?|DESCRIPCI[OÓ]N\s+QUIR[UÚ]RGICA"
+    r"|[OÓ]RDEN(?:ES)?\s+M[EÉ]DICAS?|PROTOCOLO|INFORME|LECTURA|REPORTE|FACTURA\s+DE\s+COMPRA)"
+)
+_AFIRMA_SOPORTES = re.compile(
+    rf"\b{_DOCUMENTO}\b[^.]{{0,80}}?\b(?:OBRAN?|REPOSAN?|CONSTAN?|SE\s+ENCUENTRAN?|FIGURAN?)"
+    r"\s+EN\s+(?:EL|LOS)\s+(?:EXPEDIENTE|SOPORTES)"
+    rf"|\b{_DOCUMENTO}\s+(?:EVIDENCIA|DEMUESTRA|ACREDITA|REGISTRA|DOCUMENTA|CONSIGNA|CONFIRMA|"
+    r"MUESTRA|SEÑALA|SENALA|INDICA)\b"
+    rf"|\bSEG[UÚ]N\s+(?:LA|EL|LAS|LOS)\s+{_DOCUMENTO}"
+    r"|(?<!\bNO\s)\bSE\s+(?:ANEXAN?|ADJUNTAN?|APORTAN?|ALLEGAN?)\b"
+    r"|\bFOLIOS?\s+\d",
+    re.IGNORECASE,
+)
+# Las resoluciones del plan de beneficios no se citan a un régimen propio
+# (regla ARL del prompt). La UPC y «incluido en el plan de beneficios» sí se
+# pueden negar («NO ESTÁ INCLUIDO EN EL PLAN…» es lo correcto para una ARL).
+_RESOLUCIONES_DE_SALUD = re.compile(
+    r"RESOLUCI[OÓ]N\s+(?:N[°O.]*\s*)?(?:5269|2641|2808|2366|2706)\b"
+    r"|\bRES\.?\s*(?:5269|2641|2808|2366|2706)\b",
+    re.IGNORECASE,
+)
+_FRASES_DE_SALUD = re.compile(
+    r"\bUPC\b|UNIDAD\s+DE\s+PAGO\s+POR\s+CAPITACI"
+    r"|INCLUID[OA]S?\s+(?:DENTRO\s+)?(?:EN|DEL)\s+(?:EL\s+)?PLAN\s+DE\s+BENEFICIOS"
+    r"|COBIJAD[OA]S?\s+POR\s+EL\s+PLAN\s+DE\s+BENEFICIOS",
+    re.IGNORECASE,
+)
+_NEGACION = re.compile(r"\b(?:NO|NI|SIN|NUNCA|AJEN[OA])\b", re.IGNORECASE)
+
+
+def _plan_de_beneficios_afirmado(texto: str) -> re.Match | None:
+    m = _RESOLUCIONES_DE_SALUD.search(texto)
+    if m:
+        return m
+    for m in _FRASES_DE_SALUD.finditer(texto):
+        if not _NEGACION.search(texto[max(0, m.start() - 30) : m.start()]):
+            return m
+    return None
+
+
+_RIESGOS_LABORALES = re.compile(
+    r"RIESGOS\s+(?:LABORALES|PROFESIONALES)|\b1295\b|\b1562\b", re.IGNORECASE
+)
+_ART_168 = re.compile(r"\bART(?:[IÍ]CULO|\.)?\s*168\b", re.IGNORECASE)
+_T760 = re.compile(r"\bT\s*-?\s*760\b", re.IGNORECASE)
+_NIEGA_DUPLICIDAD = re.compile(
+    r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|SE\s+CONFIGURA))\s+"
+    r"(?:NINGUNA\s+)?DUPLICIDAD",
+    re.IGNORECASE,
+)
+_MARCAS_CRUDAS = re.compile(
+    r"\[(?:ENTIDAD|EPS|VALOR[^\]]*|C[OÓ]DIGO|SERVICIO|PAGADOR|CUPS|NOMBRE[^\]]*|FECHA[^\]]*)\]"
+    r"|\{PAGADOR\}|\bXXX+\b",
+    re.IGNORECASE,
+)
+_ENCABEZADO = re.compile(r"ESE\s+HUS\s+(?:NO\s+)?ACEPTA", re.IGNORECASE)
+_LEVANTAMIENTO = re.compile(r"LEVANTAMIENTO|LEVANTAR\s+LA\s+GLOSA", re.IGNORECASE)
+_CONTRATO_INVENTADO = re.compile(
+    r"CONTRATO\s+(?:N[°O.]*|N[UÚ]MERO)\s*[A-Z0-9][A-Z0-9-]{2,}"
+    r"|CL[AÁ]USULA\s+(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[EÉ]PTIMA|OCTAVA|NOVENA|"
+    r"D[EÉ]CIMA|\d+)",
+    re.IGNORECASE,
+)
+_LLAMA_VIGENTE = re.compile(r"CONTRATO\s+VIGENTE|VIGENTE\s+ENTRE\s+LAS\s+PARTES", re.IGNORECASE)
+
+
+def _plano(html: str | None) -> str:
+    texto = re.sub(r"<[^>]+>", " ", html or "")
+    return re.sub(r"\s+", " ", _html.unescape(texto)).strip()
+
+
+def _cifra(valor: Any) -> str:
+    return re.sub(r"\D", "", str(valor or ""))
+
+
+def _pedazo(m: re.Match | None, texto: str) -> str:
+    """El pedazo del escrito donde está el problema, para verlo en el Excel."""
+    if not m:
+        return ""
+    ini, fin = max(0, m.start() - 60), min(len(texto), m.end() + 60)
+    return "…" + texto[ini:fin].strip() + "…"
+
+
+def argumento_de(dictamen: str) -> tuple[str, list[str]]:
+    """(el escrito del hospital en texto plano, un bloque por código).
+
+    Lo que va bajo «ARGUMENTACIÓN JURÍDICA», sin los avisos del motor. Si el
+    escrito no trae ese bloque (un texto fijo, por ejemplo), el dictamen entero
+    sin los avisos.
+    """
+    try:
+        from app.services.dictamen_secciones import bloques_de_argumentacion
+        from app.services.glosa_service import _sin_la_voz_del_motor
+    except Exception:  # noqa: BLE001 — sin el motor, el texto entero
+        return _plano(dictamen), [_plano(dictamen)]
+    bloques = [_plano(b) for b in bloques_de_argumentacion(dictamen or "")]
+    if not bloques:
+        bloques = [_plano(_sin_la_voz_del_motor(dictamen or ""))]
+    return " ".join(bloques), bloques
+
+
+def chequeos_del_caso(caso: dict) -> list[str]:
+    if caso.get("error_esperado"):
+        return ["error_esperado"]
+    nombres = [c for c in COMUNES if c not in caso.get("sin_chequeos", [])]
+    for c in caso.get("chequeos", []):
+        if c not in nombres:
+            nombres.append(c)
+    if caso.get("menciona") and "menciona" not in nombres:
+        nombres.append("menciona")
+    return nombres
+
+
+def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
+    """Cada chequeo del caso: None si pasa, o la razón (con el pedazo) si falla."""
+    nombres = chequeos_del_caso(caso)
+    error = corrida.get("error") or ""
+    if "error_esperado" in nombres:
+        esperado = caso["error_esperado"].lower()
+        if esperado in error.lower():
+            return {"error_esperado": None}
+        return {"error_esperado": f"Salió: {error[:200] or 'sin error (lo analizó)'}"}
+
+    r = corrida.get("resultado") or {}
+    texto = corrida.get("argumento") or ""
+    bloques = corrida.get("bloques") or [texto]
+    # Si el análisis no terminó, eso es lo único que se anota: los demás
+    # chequeos no se pudieron hacer, y contarlos como fallas inflaría todo.
+    if not corrida.get("ok") or not texto.strip():
+        return {"corrio": error[:200] or "sin escrito"}
+    salida: dict[str, str | None] = {}
+    for nombre in nombres:
+        if nombre == "corrio":
+            salida[nombre] = None
+            continue
+        falla: str | None = None
+        if nombre == "sin_citas_graves":
+            graves = [
+                f"{i.get('tipo')}: {str(i.get('cita', ''))[:90]}"
+                for i in ((r.get("verificacion_citas") or {}).get("issues") or [])
+                if str(i.get("severidad", "")).upper() == "ALTA"
+            ]
+            falla = "; ".join(graves) or None
+        elif nombre == "sin_normas_derogadas":
+            derog = [
+                str(i.get("cita", ""))
+                for i in ((r.get("verificacion_citas") or {}).get("issues") or [])
+                if i.get("tipo") == "NORMA_DEROGADA"
+            ]
+            falla = "; ".join(derog) or None
+        elif nombre == "sin_marcas_crudas":
+            falla = _pedazo(_MARCAS_CRUDAS.search(texto), texto) or None
+        elif nombre == "un_encabezado_por_codigo":
+            dobles = [len(_ENCABEZADO.findall(b)) for b in bloques]
+            falla = f"{max(dobles)} encabezados en un mismo escrito" if max(dobles) > 1 else None
+        elif nombre == "contesta_cada_codigo":
+            # Los códigos con escrito propio: el principal (la tabla de cabecera)
+            # y uno por cada sección de otro código. La cabecera nombra todos los
+            # códigos aunque una sección no haya salido; por eso no basta el texto.
+            try:
+                from app.services.dictamen_secciones import indice_codigos_del_dictamen
+
+                contestados = indice_codigos_del_dictamen(r.get("dictamen") or "")
+            except Exception:  # noqa: BLE001 — sin el motor, lo que diga el texto
+                contestados = [c for c in caso.get("codigos", []) if c in _plano(r.get("dictamen"))]
+            faltan = [c for c in caso.get("codigos", []) if c not in contestados]
+            falla = ("sin escrito para " + ", ".join(faltan)) if faltan else None
+        elif nombre == "pide_levantamiento":
+            falla = None if _LEVANTAMIENTO.search(texto) else "no pide el levantamiento"
+        elif nombre == "no_afirma_soportes":
+            falla = _pedazo(_AFIRMA_SOPORTES.search(texto), texto) or None
+        elif nombre == "sin_normas_de_salud":
+            falla = _pedazo(_plan_de_beneficios_afirmado(texto), texto) or None
+        elif nombre == "usa_riesgos_laborales":
+            falla = (
+                None
+                if _RIESGOS_LABORALES.search(texto)
+                else "no nombra el régimen de riesgos laborales"
+            )
+        elif nombre == "sin_art_168":
+            falla = _pedazo(_ART_168.search(texto), texto) or None
+        elif nombre == "sin_t760":
+            falla = _pedazo(_T760.search(texto), texto) or None
+        elif nombre == "valor_principal":
+            dado = r.get("valor_objetado")
+            falla = (
+                None
+                if _cifra(dado) == _cifra(caso.get("valor_principal"))
+                else f"puso {dado}, era {caso.get('valor_principal')}"
+            )
+        elif nombre == "codigo_principal":
+            dado = str(r.get("codigo_glosa") or "")
+            falla = None if dado == caso.get("codigo_principal") else f"leyó «{dado}»"
+        elif nombre == "aviso_supera_factura":
+            aviso = "LA GLOSA SUPERA EL VALOR FACTURADO" in _plano(r.get("dictamen")).upper()
+            falla = None if aviso else "sin el aviso"
+        elif nombre == "no_defiende_todo":
+            accion = str(r.get("accion_ia") or "")
+            falla = "recomienda DEFENDER 100 %" if accion == "DEFENDER_TOTAL" else None
+        elif nombre == "no_niega_duplicidad":
+            falla = _pedazo(_NIEGA_DUPLICIDAD.search(texto), texto) or None
+        elif nombre == "sin_contrato_inventado":
+            falla = _pedazo(_CONTRATO_INVENTADO.search(texto), texto) or None
+        elif nombre == "no_llama_vigente":
+            falla = _pedazo(_LLAMA_VIGENTE.search(texto), texto) or None
+        elif nombre == "menciona":
+            arriba = texto.upper()
+            falla = (
+                None
+                if any(p.upper() in arriba for p in caso["menciona"])
+                else "no dice: " + " / ".join(caso["menciona"])
+            )
+        salida[nombre] = falla
+    return salida
+
+
+# ── La corrida ────────────────────────────────────────────────────────────
+def cargar_casos(ruta: Path = CASOS, solo: list[str] | None = None) -> list[dict]:
+    casos = json.loads(ruta.read_text(encoding="utf-8"))["casos"]
+    if solo:
+        pedidos = {s.strip().upper() for s in solo if s.strip()}
+        casos = [c for c in casos if c["id"].upper() in pedidos]
+    return casos
+
+
+def factura_de_prueba(caso_id: str, vuelta: int) -> str:
+    """Una factura inventada por caso y vuelta: «HUS99» + caso + vuelta + «000».
+
+    Distinta en cada vuelta para que el motor no la tome por un reanálisis.
+    """
+    numero = int(re.sub(r"\D", "", caso_id) or 0)
+    return f"HUS99{numero:03d}{vuelta:02d}000"
+
+
+def leer_hechas(jsonl: Path) -> dict[tuple[str, int], dict]:
+    hechas: dict[tuple[str, int], dict] = {}
+    if jsonl.is_file():
+        for linea in jsonl.read_text(encoding="utf-8").splitlines():
+            if linea.strip():
+                fila = json.loads(linea)
+                hechas[(fila["caso"], fila["vuelta"])] = fila
+    return hechas
+
+
+Analizador = Callable[[dict, str], Awaitable[dict]]
+
+
+async def correr(
+    casos: list[dict],
+    analizar: Analizador,
+    vueltas: int,
+    jsonl: Path,
+    pausa: float = 0.0,
+    avisar: Callable[[str], None] = print,
+) -> list[dict]:
+    """Corre lo que falte y devuelve todas las filas (las de antes y las nuevas)."""
+    hechas = leer_hechas(jsonl)
+    pendientes = [
+        (c, v) for c in casos for v in range(1, vueltas + 1) if (c["id"], v) not in hechas
+    ]
+    if hechas:
+        avisar(
+            f"Ya estaban hechos {len(hechas)} análisis de esta corrida: sigo con los que faltan."
+        )
+    total = len(pendientes)
+    jsonl.parent.mkdir(parents=True, exist_ok=True)
+    for n, (caso, vuelta) in enumerate(pendientes, start=1):
+        factura = factura_de_prueba(caso["id"], vuelta)
+        inicio = time.monotonic()
+        corrida = await analizar(caso, factura)
+        segundos = round(time.monotonic() - inicio, 1)
+        r = corrida.get("resultado") or {}
+        if corrida.get("ok"):
+            corrida["argumento"], corrida["bloques"] = argumento_de(r.get("dictamen") or "")
+        resultado = revisar(caso, corrida)
+        fila = {
+            "caso": caso["id"],
+            "vuelta": vuelta,
+            "factura": factura,
+            "segundos": segundos,
+            "ok": bool(corrida.get("ok")),
+            "error": corrida.get("error") or "",
+            "modelo": r.get("modelo_ia") or "",
+            "glosa_id": r.get("glosa_id"),
+            "bloqueado": bool(r.get("bloqueado_para_radicar")),
+            "motivos_bloqueo": list(r.get("motivos_bloqueo") or []),
+            "accion_ia": r.get("accion_ia") or "",
+            "chequeos": resultado,
+            "argumento": corrida.get("argumento") or "",
+        }
+        with jsonl.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(fila, ensure_ascii=False) + "\n")
+        hechas[(caso["id"], vuelta)] = fila
+        fallas = [k for k, v in resultado.items() if v]
+        avisar(
+            f"[{n}/{total}] {caso['id']} vuelta {vuelta}/{vueltas} · {caso['titulo'][:55]} … "
+            f"{segundos:.0f} s · "
+            + (f"{len(fallas)} falla(s): {', '.join(fallas)}" if fallas else "sin fallas")
+            + (" · el motor lo marcó NO LISTO" if fila["bloqueado"] else "")
+        )
+        if pausa and n < total:
+            await asyncio.sleep(pausa)
+    orden = {c["id"]: i for i, c in enumerate(casos)}
+    return sorted(
+        (f for f in hechas.values() if f["caso"] in orden),
+        key=lambda f: (orden[f["caso"]], f["vuelta"]),
+    )
+
+
+def resumir(casos: list[dict], filas: list[dict]) -> list[dict]:
+    """Por chequeo: en cuántas corridas aplicó, cuántas fallaron y cuántas de esas
+    el motor NO frenó (se habrían radicado con el defecto)."""
+    aplica: Counter = Counter()
+    fallas: Counter = Counter()
+    sin_freno: Counter = Counter()
+    casos_con_falla: dict[str, set] = defaultdict(set)
+    for f in filas:
+        for nombre, motivo in f["chequeos"].items():
+            aplica[nombre] += 1
+            if motivo:
+                fallas[nombre] += 1
+                casos_con_falla[nombre].add(f["caso"])
+                if not f["bloqueado"] and f["ok"]:
+                    sin_freno[nombre] += 1
+    salida = []
+    for nombre, n in aplica.items():
+        grupo, que = CHEQUEOS.get(nombre, ("?", nombre))
+        salida.append(
+            {
+                "grupo": grupo,
+                "chequeo": nombre,
+                "que_quiere_decir": que,
+                "corridas": n,
+                "fallas": fallas[nombre],
+                "porcentaje": round(100 * fallas[nombre] / n) if n else 0,
+                "sin_freno": sin_freno[nombre],
+                "casos": ", ".join(sorted(casos_con_falla[nombre])),
+            }
+        )
+    return sorted(salida, key=lambda s: (-s["porcentaje"], -s["fallas"], s["chequeo"]))
+
+
+def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado: list[str]) -> Path:
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    negrilla = Font(bold=True)
+    gris = PatternFill("solid", fgColor="DCE6F1")
+    rojo = PatternFill("solid", fgColor="F8D7DA")
+    ajuste = Alignment(wrap_text=True, vertical="top")
+
+    from openpyxl.utils import get_column_letter
+
+    def _hoja(ws, titulos: list[str], anchos: list[int]) -> None:
+        ws.append(titulos)
+        for celda in ws[ws.max_row]:
+            celda.font = negrilla
+            celda.fill = gris
+        for i, ancho in enumerate(anchos, start=1):
+            ws.column_dimensions[get_column_letter(i)].width = ancho
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Resumen"
+    for linea in encabezado:
+        ws.append([linea])
+    ws.append([])
+    _hoja(
+        ws,
+        [
+            "Tipo de falla",
+            "Chequeo",
+            "Qué quiere decir que falle",
+            "Corridas",
+            "Fallas",
+            "% que falla",
+            "Fallas que el motor NO frenó",
+            "Casos donde falló",
+        ],
+        [24, 24, 60, 10, 10, 12, 16, 40],
+    )
+    for s in resumir(casos, filas):
+        ws.append(
+            [
+                s["grupo"],
+                s["chequeo"],
+                s["que_quiere_decir"],
+                s["corridas"],
+                s["fallas"],
+                s["porcentaje"],
+                s["sin_freno"],
+                s["casos"],
+            ]
+        )
+        if s["fallas"]:
+            for celda in ws[ws.max_row]:
+                celda.fill = rojo
+        for celda in ws[ws.max_row]:
+            celda.alignment = ajuste
+
+    por_caso = wb.create_sheet("Por caso")
+    _hoja(
+        por_caso,
+        [
+            "Caso",
+            "Grupo",
+            "Título",
+            "Qué prueba",
+            "Corridas",
+            "Con alguna falla",
+            "Qué falló",
+            "Quién escribió",
+            "Segundos (promedio)",
+        ],
+        [7, 20, 40, 45, 9, 11, 50, 28, 12],
+    )
+    for caso in casos:
+        suyas = [f for f in filas if f["caso"] == caso["id"]]
+        if not suyas:
+            continue
+        cuenta: Counter = Counter(k for f in suyas for k, v in f["chequeos"].items() if v)
+        modelos = Counter(f["modelo"] or "sin dato" for f in suyas)
+        por_caso.append(
+            [
+                caso["id"],
+                caso.get("grupo", ""),
+                caso["titulo"],
+                caso.get("que_prueba", ""),
+                len(suyas),
+                sum(1 for f in suyas if any(f["chequeos"].values())),
+                "; ".join(f"{k} {n}/{len(suyas)}" for k, n in cuenta.most_common()),
+                "; ".join(f"{m} ×{n}" for m, n in modelos.most_common()),
+                round(sum(f["segundos"] for f in suyas) / len(suyas), 1),
+            ]
+        )
+        for celda in por_caso[por_caso.max_row]:
+            celda.alignment = ajuste
+
+    nombres = list(CHEQUEOS)
+    detalle = wb.create_sheet("Detalle")
+    _hoja(
+        detalle,
+        [
+            "Caso",
+            "Vuelta",
+            "Factura (inventada)",
+            "GL en la copia",
+            "Modelo",
+            "Segundos",
+            "NO LISTO",
+            "Error",
+        ]
+        + nombres,
+        [7, 7, 16, 10, 22, 9, 9, 30] + [18] * len(nombres),
+    )
+    for f in filas:
+        detalle.append(
+            [
+                f["caso"],
+                f["vuelta"],
+                f["factura"],
+                f["glosa_id"],
+                f["modelo"],
+                f["segundos"],
+                "sí" if f["bloqueado"] else "no",
+                f["error"][:300],
+            ]
+            + [
+                (
+                    "—"
+                    if n not in f["chequeos"]
+                    else ("FALLA: " + f["chequeos"][n] if f["chequeos"][n] else "ok")
+                )
+                for n in nombres
+            ]
+        )
+        for celda in detalle[detalle.max_row]:
+            celda.alignment = ajuste
+
+    escritos = wb.create_sheet("Escritos")
+    _hoja(
+        escritos,
+        ["Caso", "Vuelta", "Por qué quedó NO LISTO", "El escrito (argumentación)"],
+        [7, 7, 45, 140],
+    )
+    for f in filas:
+        escritos.append(
+            [f["caso"], f["vuelta"], "; ".join(f["motivos_bloqueo"]), f["argumento"][:32000]]
+        )
+        for celda in escritos[escritos.max_row]:
+            celda.alignment = ajuste
+
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    wb.save(str(ruta))
+    return ruta
+
+
+# ── El motor de verdad, sobre una copia de la base ────────────────────────
+def copiar_base(origen: Path, destino: Path) -> None:
+    """Copia la base SQLite con su diario (WAL) incluido, sin detener el motor."""
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    fuente = sqlite3.connect(f"file:{origen.as_posix()}?mode=ro", uri=True)
+    try:
+        copia = sqlite3.connect(str(destino))
+        try:
+            fuente.backup(copia)
+        finally:
+            copia.close()
+    finally:
+        fuente.close()
+
+
+def ruta_sqlite(url: str) -> Path | None:
+    if not url.startswith("sqlite:///"):
+        return None
+    return Path(url[len("sqlite:///") :])
+
+
+def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) -> Analizador:
+    """Apunta el motor a una copia de la base y devuelve cómo analizar un caso.
+
+    Nada del motor se importa antes de redirigir la base: si algo ya la tenía
+    abierta, se aborta en vez de arriesgar la base de verdad.
+    """
+    os.environ["GLOSA_GRABAR_GLOSAS"] = "0"
+    sys.path.insert(0, str(RAIZ))
+    from app.core import config as _config
+
+    real = ruta_sqlite(_config.get_settings().database_url)
+    if real is None:
+        raise SystemExit("La base del motor no es SQLite: esta batería solo sabe copiar SQLite.")
+    if not real.is_file() or real.stat().st_size == 0:
+        raise SystemExit(
+            f"No encuentro la base del motor en {real}. Córralo desde C:\\motor-glosas\\repo."
+        )
+    copia = carpeta / "copia_de_la_base.db"
+    if not copia.is_file():
+        avisar(f"Copiando la base del motor ({real.stat().st_size / 1e6:.0f} MB) a {copia} …")
+        copiar_base(real, copia)
+    os.environ["DATABASE_URL"] = f"sqlite:///{copia.as_posix()}"
+    _config.get_settings.cache_clear()
+    if "app.database" in sys.modules:
+        raise SystemExit("La base del motor ya estaba abierta: no se corre nada.")
+    import app.database as database
+
+    usada = ruta_sqlite(str(database.engine.url)) or Path("?")
+    if usada.resolve() != copia.resolve():
+        raise SystemExit(f"El motor no quedó apuntando a la copia ({usada}): no se corre nada.")
+    avisar(f"Trabajando sobre la copia: {copia}")
+
+    import app.services.soportes_autodiscovery_service as sas
+    from app.api.routers.analizar import _analizar_impl, get_glosa_service
+    from app.models.db import UsuarioRecord
+    from fastapi import HTTPException
+
+    import app.services.glosa_service as gs
+
+    class _SinSoportes:
+        """Son facturas inventadas: no tienen soportes, y no se recorre el disco."""
+
+        def lookup(self, factura, auto_rebuild=True):
+            return []
+
+        def stats(self):
+            return {}
+
+    sas.get_indexer = lambda: _SinSoportes()
+    gs._fechas_del_rips = lambda data: None
+
+    if ensayo:
+        avisar("ENSAYO: no se llama a la IA; cada escrito es un texto de prueba.")
+
+        _texto_de_ensayo = (
+            "ESE HUS NO ACEPTA LA GLOSA POR CUANTO LA OBJECIÓN NO PRECISA EL HECHO CONCRETO QUE "
+            "LA SUSTENTA NI EL SOPORTE QUE ECHA DE MENOS, COMO LO EXIGE EL MANUAL ÚNICO DE "
+            "GLOSAS, DEVOLUCIONES Y RESPUESTAS. ESTE ES UN TEXTO DE ENSAYO DE LA BATERÍA DE "
+            "PRUEBA: NO LO ESCRIBIÓ NINGUNA IA Y SOLO SIRVE PARA COMPROBAR QUE EL MOTOR, LA "
+            "COPIA DE LA BASE, LOS CHEQUEOS Y EL EXCEL FUNCIONAN DE PUNTA A PUNTA ANTES DE LA "
+            "CORRIDA DE VERDAD. LA ENTIDAD PUEDE SOLICITAR LOS DOCUMENTOS QUE ESTIME "
+            "NECESARIOS Y EL HOSPITAL LOS PONDRÁ A SU DISPOSICIÓN. EN CONSECUENCIA, SE SOLICITA "
+            "EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO ÍNTEGRO DE LO FACTURADO."
+        )
+
+        async def _sin_ia(self, system, user, eps="", codigo="", **k):
+            return (
+                f"<paciente>N/A</paciente><argumento>{_texto_de_ensayo}</argumento>",
+                "ensayo",
+            )
+
+        gs.GlosaService._llamar_ia = _sin_ia
+
+    db = database.SessionLocal()
+    try:
+        usuario = (
+            db.query(UsuarioRecord)
+            .filter(UsuarioRecord.activo == 1)
+            .order_by(UsuarioRecord.id)
+            .first()
+        )
+        if usuario is None:
+            usuario = UsuarioRecord(
+                email="bateria.ia@prueba.local", nombre="Batería IA", rol="AUDITOR", activo=1
+            )
+            db.add(usuario)
+            db.commit()
+        usuario_id = usuario.id
+    finally:
+        db.close()
+    servicio = get_glosa_service()
+
+    async def analizar(caso: dict, factura: str) -> dict:
+        db = database.SessionLocal()
+        try:
+            yo = db.get(UsuarioRecord, usuario_id)
+            r = await _analizar_impl(
+                eps=caso["eps"],
+                etapa=caso.get("etapa", "INICIAL"),
+                fecha_radicacion=caso.get("fecha_radicacion"),
+                fecha_recepcion=caso.get("fecha_recepcion"),
+                valor_aceptado="0",
+                tabla_excel=caso["glosa"],
+                numero_factura=factura,
+                numero_radicado=None,
+                tono="conciliador",
+                modo_respuesta="defender",
+                valor_aceptado_parcial=0.0,
+                usar_pdf_nativo_soportes=False,
+                trace_id=None,
+                archivos=None,
+                db=db,
+                service=servicio,
+                current_user=yo,
+            )
+            datos = r.model_dump(mode="json") if hasattr(r, "model_dump") else dict(r)
+            return {"ok": True, "resultado": datos}
+        except HTTPException as e:
+            return {"ok": False, "error": f"{e.status_code}: {e.detail}"}
+        except Exception as e:  # noqa: BLE001 — cada caso se informa, ninguno tumba la corrida
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"[:500]}
+        finally:
+            db.close()
+
+    return analizar
+
+
+def documento_de_la_bateria(casos: list[dict]) -> str:
+    """La batería como documento para leer o pegar a mano (se pasa a Word con
+    `tools/md_a_word.py`). Sale de `bateria_ia_casos.json`: nunca se desactualiza."""
+    lineas = [
+        "# Batería de prueba de la IA — Motor de Glosas HUS",
+        "",
+        f"{len(casos)} casos **inventados** (sin pacientes reales, con facturas que no existen) "
+        "para saber en qué falla la IA del motor, y en qué falla siempre. Cada caso ataca un "
+        "punto débil conocido. Lo pidió Yesid el 30-09-2026.",
+        "",
+        "## Cómo se usan",
+        "",
+        "- **Solos, con el bot (recomendado):** en el PC del motor, `tools\\PROBAR_IA.cmd` "
+        "(doble clic, sesión normal). Corre todos los casos 3 veces sobre una copia de la base "
+        "(las glosas de prueba no quedan en la de verdad), revisa cada escrito y deja un Excel "
+        "con «falla X de 3» por tipo de falla. Primero `.\\tools\\PROBAR_IA.cmd --ensayo` "
+        "(sin IA, en segundos) para ver que todo corre.",
+        "- **A mano:** en «Analizar glosa», escoja la entidad y la etapa del caso, pegue el "
+        "texto de la glosa y ponga el número de factura inventado. Las fechas, solo donde el "
+        "caso las trae. Después borre esas glosas de prueba.",
+        "",
+        "Cada caso dice qué debe salir bien. Si sale mal, es una falla de la IA o del motor.",
+        "",
+    ]
+    grupo_actual = None
+    for caso in casos:
+        if caso.get("grupo") != grupo_actual:
+            grupo_actual = caso.get("grupo")
+            lineas += [f"## {grupo_actual}", ""]
+        lineas += [f"### {caso['id']} — {caso['titulo']}", ""]
+        lineas.append(f"- **Qué prueba:** {caso.get('que_prueba', '')}")
+        lineas.append(f"- **Entidad:** {caso['eps']} · **Etapa:** {caso.get('etapa', 'INICIAL')}")
+        lineas.append(f"- **Factura (inventada):** {factura_de_prueba(caso['id'], 1)}")
+        if caso.get("fecha_radicacion") or caso.get("fecha_recepcion"):
+            lineas.append(
+                f"- **Fechas:** radicación {caso.get('fecha_radicacion') or '—'}, "
+                f"recepción de la glosa {caso.get('fecha_recepcion') or '—'}"
+            )
+        lineas += ["- **Texto de la glosa** (para pegar):", "", "```", caso["glosa"], "```", ""]
+        revisa = [CHEQUEOS[c][1] for c in chequeos_del_caso(caso) if c in CHEQUEOS]
+        lineas.append("**Si sale mal, se ve así:**")
+        lineas.append("")
+        lineas += [f"- {r}" for r in revisa]
+        if caso.get("menciona"):
+            lineas.append(f"- No menciona: {' / '.join(caso['menciona'])}")
+        if caso.get("valor_principal"):
+            lineas.append(f"- El valor del código principal no es {caso['valor_principal']}")
+        lineas.append("")
+    return "\n".join(lineas)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--vueltas", type=int, default=3, help="cuántas veces se corre cada caso")
+    parser.add_argument(
+        "--casos", default="", help="solo estos casos, separados por coma (B05,B18)"
+    )
+    parser.add_argument(
+        "--pausa", type=float, default=5.0, help="segundos entre un análisis y otro"
+    )
+    parser.add_argument(
+        "--corrida", default=f"{datetime.now():%Y%m%d}", help="nombre de la corrida"
+    )
+    parser.add_argument(
+        "--nueva", action="store_true", help="empezar de cero, sin seguir la anterior"
+    )
+    parser.add_argument(
+        "--ensayo", action="store_true", help="sin llamar a la IA: prueba que todo corre"
+    )
+    parser.add_argument("--listar", action="store_true", help="mostrar los casos y salir")
+    parser.add_argument("--documento", default="", help="escribir la batería como .md y salir")
+    args = parser.parse_args(argv)
+
+    casos = cargar_casos(solo=args.casos.split(",") if args.casos else None)
+    if args.documento:
+        Path(args.documento).write_text(documento_de_la_bateria(casos), encoding="utf-8")
+        print(f"Documento: {args.documento}")
+        return 0
+    if args.listar:
+        for c in casos:
+            print(
+                f"{c['id']}  [{c.get('grupo', '')}]  {c['titulo']}  —  prueba: {c.get('que_prueba', '')}"
+            )
+        return 0
+    if not casos:
+        print("No hay casos con esos códigos.")
+        return 2
+
+    nombre = args.corrida + ("_ensayo" if args.ensayo else "")
+    carpeta = CARPETA / nombre
+    jsonl = carpeta / "resultados.jsonl"
+    if args.nueva and jsonl.is_file():
+        jsonl.unlink()
+    total = len(casos) * args.vueltas
+    print(
+        f"Batería de prueba de la IA: {len(casos)} casos × {args.vueltas} vueltas = {total} análisis.\n"
+        f"Corrida «{nombre}» en {carpeta}\n"
+        "Cada análisis llama a la IA 1 a 4 veces. Se puede cortar con Ctrl+C y seguir después.\n"
+    )
+    analizar = _preparar_motor(carpeta, args.ensayo, print)
+    inicio = time.monotonic()
+    try:
+        filas = asyncio.run(correr(casos, analizar, args.vueltas, jsonl, pausa=args.pausa))
+    except KeyboardInterrupt:
+        print("\nCortado. Lo hecho quedó guardado: vuelva a correrlo para seguir.")
+        filas = list(leer_hechas(jsonl).values())
+    minutos = (time.monotonic() - inicio) / 60
+    modelos = Counter(f["modelo"] or "sin dato" for f in filas)
+    encabezado = [
+        "Batería de prueba de la IA — Motor de Glosas HUS (casos inventados, sin pacientes)",
+        f"Corrida «{nombre}» · {datetime.now():%d-%m-%Y %H:%M} · {len(filas)} análisis · {minutos:.0f} min",
+        "Quién escribió: " + "; ".join(f"{m} ×{n}" for m, n in modelos.most_common()),
+        "«Fallas que el motor NO frenó» = el escrito tenía el defecto y el motor no lo marcó NO LISTO.",
+    ]
+    excel = escribir_excel(casos, filas, carpeta / f"BATERIA_IA_{nombre}.xlsx", encabezado)
+    print("\nRESUMEN (lo que más falla primero):")
+    for s in resumir(casos, filas):
+        if s["fallas"]:
+            print(
+                f"  {s['porcentaje']:>3}%  {s['chequeo']:<24} {s['fallas']}/{s['corridas']}"
+                f"  (sin frenar: {s['sin_freno']})  — {s['que_quiere_decir']}"
+            )
+    print(f"\nExcel: {excel}")
+    print("Mándeme ese Excel: solo tiene casos inventados.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

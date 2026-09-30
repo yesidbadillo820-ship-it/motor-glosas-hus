@@ -10,6 +10,174 @@
 
 ---
 
+### La batería de prueba de la IA y el plan en Word (30-09, noche)
+
+**Lo que pidió Yesid:**
+- «necesito más ejemplos para probar la IA, hasta el punto de saber en qué
+  cosas siempre falla»;
+- el plan detallado del motor, «ojalá en un Word».
+
+**Lo que se hizo:**
+- **El plan en Word:** `docs\PLAN_MOTOR_SIN_IA_DE_PAGO.docx` (12 páginas), el
+  mismo plan del 30-09 al día con lo de hoy. Se lo mandé por el chat. Queda la
+  herramienta `tools\md_a_word.py`, que pasa cualquier documento `.md` del
+  repositorio a Word; el pie de cada página dice de dónde salió y cuándo.
+- **La batería:** 32 casos **inventados** (sin pacientes, con facturas HUS99…
+  que no existen), uno por cada punto débil conocido:
+  - soportes que no existen;
+  - el régimen del pagador (ARL, Dispensario, FOMAG, PPL, SOAT);
+  - varias causales en una glosa;
+  - citas y normas derogadas;
+  - valores y cobro doble;
+  - autorización y urgencias;
+  - términos y etapas;
+  - texto sucio;
+  - contrato;
+  - pertinencia.
+
+  Están en `docs\BATERIA_PRUEBA_IA.docx`, para leer o pegar a mano, y se la
+  mandé por el chat.
+- **El bot que la corre solo:** `tools\PROBAR_IA.cmd` (sesión normal, desde
+  `C:\motor-glosas\repo`).
+  - Copia la base del motor y trabaja **sobre la copia**: las glosas de prueba
+    no quedan en la base de verdad ni en las cifras del mes. Si no logra
+    apuntar a la copia, no corre nada.
+  - Corre cada caso 3 veces con el motor completo, por el mismo camino de
+    «Analizar glosa».
+  - Revisa cada escrito solo: afirma soportes, régimen equivocado, citas
+    graves, valor, dos encabezados, pide o no el levantamiento, etc.
+  - Anota si el motor lo marcó «NO LISTO» o si se habría radicado con el
+    defecto.
+  - Deja un Excel con «falla X de 3» por tipo de falla, el resultado por
+    caso, el detalle y el texto de cada escrito.
+  - Se corta con Ctrl+C y sigue donde quedó.
+  - `--ensayo` lo corre todo sin llamar a la IA, en segundos.
+
+**Comprobado en el contenedor (ensayo, sin IA):**
+- Los 32 casos corren de punta a punta y sale el Excel con sus cuatro hojas.
+- La base de verdad quedó con 0 glosas de prueba, y la copia con 31.
+- **El ensayo ya encontró una falla del motor, no de la IA: no reconoce el
+  código escrito con espacios («TA 08 01»),** y el escrito sale sin código.
+
+**Lo que NO se ha comprobado:** la corrida con la IA de verdad. Es la que dice
+en qué falla siempre, y se hace en el PC.
+
+**Costo, dicho antes:** usa la IA que tenga el motor (hoy Groq, gratis con
+límite por minuto). La batería completa son unos 96 análisis, de 30 a 90
+minutos.
+
+**Yesid la intentó correr a las 20:00 y no estaba en el PC:** el bot no había
+llegado a ningún PR. Llega con el **PR #847**; hay que fusionarlo y correr el
+autodeploy.
+
+---
+
+### El caso 5 (POSITIVA, ARL): el prompt le daba el régimen de salud, y el revisor no veía las citas inventadas (30-09, tarde)
+
+**Lo que pasó:** en la prueba de cinco casos, el escrito del CO0801 de POSITIVA
+(accidente de trabajo) salió defendiendo con el plan de beneficios, la
+Resolución 2641 de 2024 y la Ley 100, que son el marco de las EPS y no el de
+riesgos laborales. Traía tres citas «textuales» inventadas. El recuadro de citas
+mostró cinco veces el mismo aviso y no dijo nada de las citas inventadas.
+
+**Por qué (comprobado armando otra vez el prompt real del caso con el código):**
+- La regla ARL sí le llegaba a la IA. Pero en el mismo prompt, cuatro partes
+  del motor le ordenaban lo contrario:
+  1. el bloque «AGENTE JURÍDICO» le mandaba «citar explícitamente» la Res.
+     5269/2017 (plan de beneficios) y, en las glosas AU, el art. 168 de la Ley
+     100;
+  2. tres plantillas del banco que se copian palabra por palabra: la CO-G01
+     («plan de beneficios con cargo a la UPC… Resolución 2641 de 2024»), la
+     CO-G02 (art. 168) y la CO-G03;
+  3. dos respuestas tipo que hablan de la BDUA, el ADRES y el pago global de la
+     EPS;
+  4. la lista de soportes pedía anexar la «norma de inclusión PBS».
+- Desde el 05-08 el motor ya tenía la regla «a una ARL no se le sirven ejemplos
+  del régimen de salud», pero solo en un camino (el de la pantalla de
+  análisis). Los otros no la tenían, y el lote (`/glosas/generar-lote`)
+  tampoco.
+
+**Lo que se arregló:**
+- **A una ARL ya no le llega nada del régimen de salud** por ninguno de esos
+  caminos, tampoco por el lote.
+  - El bloque jurídico le pide, en cobertura y autorización, las normas del
+    bloque ARL que ya existía (Decreto-Ley 1295 de 1994 y Ley 1562 de 2012).
+  - La prohibición no nombra ninguna resolución: el 05-08 una prohibición que
+    nombraba la norma terminó citada en el escrito.
+  - A las EPS les sigue llegando todo igual.
+  - Qué es una ARL se decide igual que el bloque de régimen del prompt: un
+    Dispensario o el FOMAG con «accidente de trabajo» en el texto siguen con
+    su régimen propio.
+- **Un aviso por hallazgo.** Si el escrito repite la misma norma derogada, el
+  recuadro la muestra una vez y dice «aparece 5 veces en el escrito». Las
+  cifras no cambian: las citas buenas, el descuento del puntaje y la
+  herramienta que repite las glosas grabadas siguen contando cada aparición.
+- **Las citas inventadas con la referencia detrás ya se ven.** El revisor solo
+  veía las comillas con el verbo delante («ESTABLECE: "…"») o con la norma
+  adentro. Ahora ve también «"…" (ART. 2 LEY 1751 DE 2015)».
+  - Sale como hallazgo grave y el escrito queda «NO LISTO».
+  - No se reescribe nada: la corrección la hace el auditor.
+
+**Dos revisiones adversariales encontraron problemas, y quedaron arreglados el mismo día.**
+La primera encontró cinco:
+- **La primera versión de la cita con la referencia detrás le daba trabajo a
+  otra red.** La limpieza de citas borra las oraciones que nombran la norma de
+  una cita marcada, también las correctas (por ejemplo, «…QUE PROTEGE EL
+  ARTÍCULO 17 DE LA LEY 1751/2015.»), y después el aviso desaparecía.
+  - Esa forma ahora se revisa solo en la revisión final, la que ve el auditor
+    y la que bloquea; ni la limpieza ni el Quality Gate la ven.
+  - Solo cuenta si el paréntesis empieza con un artículo.
+  - No marca lo que se transcribe de la glosa o de los soportes, porque el
+    propio prompt manda transcribir entre comillas la confesión del auditor.
+- **El Dispensario y el FOMAG** recibían las normas de riesgos laborales si el
+  texto decía «accidente de trabajo».
+- **De paso: «CHARLESTON SALUD» o «PARLAMENTO» recibían el régimen de riesgos
+  laborales**, porque «ARL» se buscaba dentro de cualquier palabra. Es el
+  mismo error que la ronda 29 arregló en otra parte. «ARL SURA» y «ARLSURA»
+  siguen siendo ARL.
+- **El lote** le pasaba a una ARL la plantilla del plan de beneficios, y **la
+  lista de medicamentos** le pedía la constancia MIPRES.
+- **La herramienta que repite las glosas grabadas** habría dicho «cambió» sobre
+  un escrito igual.
+
+La segunda encontró que:
+- **La red que quita comillas compara por los primeros caracteres.** Con una
+  cita marcada de la forma nueva, borraba o reescribía otra cita que empezara
+  igual. Ya no usa esos avisos.
+- **«Es una ARL» tiene que decidirse con el contrato y la fecha del servicio,**
+  igual que el prompt: HDI y Colmena son ARL por su contrato, y «DSE EJERCITO»
+  es el Dispensario mientras su contrato estuvo vigente.
+- **Los ejemplos se quitaban antes de que el motor corrigiera la entidad.**
+- **Una transcripción de la glosa con «(SIC)» o «[…]»** se marcaba como
+  inventada.
+
+**Comprobado:**
+- **El prompt real del caso 5**, armado otra vez con el código nuevo: ya no
+  lleva plantillas ni respuestas tipo, no dice «PBS» y no nombra la 5269. Lleva
+  el Decreto-Ley 1295.
+- **La detección nueva, pasada por los 22 papeles reales del juego dorado**,
+  marca una cita más, y es inventada: la de la c15, «EL DERECHO FUNDAMENTAL A
+  LA SALUD ES GARANTIZADO POR EL ARTÍCULO 2…», atribuida al mismo art. 2.
+- **Pruebas nuevas.**
+  - Las de cada arreglo fallan con el código de antes.
+  - Las que no fallan son los controles: a las EPS no les cambia nada y las
+    cifras siguen iguales.
+  - La de la limpieza de citas reproduce el borrado que encontró la revisión.
+- **Verificación local** (`bash scripts/verificar.sh`): VERDE en cada paso (15.202 y
+  15.212 pruebas, y el juego dorado entero, 297). La del PR completo, en LO QUE SIGUE.
+
+**Lo que no se comprobó:** la IA de verdad con el código nuevo. El caso 5 se
+vuelve a correr en el PC cuando se fusione el PR.
+
+**Lo que decidió Yesid el 30-09:** las dos preguntas sobre la cola de
+recepción (si las 528 de COOSALUD ya se contestaron en el portal y si las 512
+extemporáneas ya se radicaron) quedan fuera: «necesito que este motor esté
+100 % funcional». El paso 0.6 del plan (leer los reportes de los bots) no se
+hace. De aquí en adelante, las preguntas son del tipo «encontré esto que ayuda
+al motor, ¿lo implemento?».
+
+---
+
 ### La medición de la fase 0: dónde está la plata de las glosas (30-09)
 
 **Lo que se hizo:** Yesid corrió `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` en
@@ -102,10 +270,10 @@ sobre `data\motorglosas.db` y en el código de `recepcion_service.py`):
   - **Lo que el motor NO sabe:** si esas pendientes se contestaron por fuera.
     COOSALUD se contesta en su portal con `tools/responder_glosas_coosalud.py`,
     y ese bot no le avisa al motor (ver `docs/CONTEXTO_COOSALUD.md`). Lo mismo
-    puede pasar con el SIMED del Dispensario. **Pregunta para Yesid:** ¿las 528
-    de COOSALUD ya se contestaron en el portal? Si sí, el paso nuevo del plan
-    (0.6) es que el motor lea los reportes de los bots y las marque; si no, son
-    $2.448M por contestar.
+    puede pasar con el SIMED del Dispensario. ~~Pregunta para Yesid: ¿las 528
+    de COOSALUD ya se contestaron en el portal?~~ **Yesid (30-09): no es lo que
+    importa ahora; lo que pide es el motor 100 % funcional.** El paso 0.6 del
+    plan no se hace.
   - **Las 512 extemporáneas ($3.772M)** ya tienen su texto fijo. El motor no sabe
     si se radicaron.
 
@@ -22237,22 +22405,33 @@ varios revisores independientes:
 
 ### El plan sin IA de pago y la prueba de cinco casos (30-09 — ver arriba)
 
-- **Fase 0 del plan (`docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`), por hacer:**
-  - **Cada causal con su propio valor** en una glosa de varios códigos. En el
-    caso 2, el TA0801 salió con los $384.000 del SO0801 y el cuadro de tarifa
-    concluyó «defender 100 %» sobre esa cifra.
-  - **A una ARL no le llegan normas del plan de beneficios.** El bloque
-    «AGENTE JURÍDICO» manda citar la Res. 5269/2017, la Ley 1751 y la Ley
-    1438, y se le sirven plantillas CO escritas para EPS (caso 5, verificado
-    armando el prompt).
-  - **El revisor de citas repite el mismo aviso** (5 veces la Res. 2641/2024
-    en el caso 5).
-  - **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** en el PC (sesión normal)
-    y pegar el resumen: dice por qué familia empezar el generador. Desde
-    `C:\motor-glosas\repo`, con doble clic o en PowerShell con `.\` delante.
-    El 30-09 Yesid la lanzó como `tools\...` desde
-    `D:\USUARIO CARTERA\Documents\motor-glosas-hus`. PowerShell no la
-    encontró (le falta el `.\`), y esa carpeta tampoco es la del motor.
+- **Fase 0 del plan (`docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`):**
+  - ~~Cada causal con su propio valor~~ **hecho** (PR #846, fusionado).
+  - ~~A una ARL no le llegan normas del plan de beneficios~~ **hecho** (PR del
+    30-09, noche; ver arriba «El caso 5»).
+  - ~~El revisor de citas repite el mismo aviso~~ **hecho** (mismo PR).
+  - ~~Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`~~ **hecho el 30-09** (ver
+    arriba «La medición de la fase 0»).
+  - **Correr la batería de prueba de la IA en el PC** (paso 0.8), cuando se
+    fusione el PR del 30-09 (noche) y corra el autodeploy (sesión normal):
+    primero `.\tools\PROBAR_IA.cmd --ensayo` (sin IA, segundos) y después
+    `.\tools\PROBAR_IA.cmd`. Mandar el Excel de `data\pruebas_ia\<fecha>\`:
+    solo tiene casos inventados.
+- **Encontrado de paso el 30-09, para preguntarle a Yesid «¿lo implemento?»**
+  (él pidió que las preguntas sean así):
+  - **«SE ANEXAN» con el expediente vacío.** El aviso «sin soportes a la vista»
+    dice «no cierres con SE ANEXAN», y el bloque de soportes del mismo prompt
+    ordena «cierra con SE ANEXAN» con una lista que incluye la historia
+    clínica. Comprobado en el prompt real del caso 5.
+  - **El cobro doble.** El módulo de facturación del prompt manda afirmar
+    «eventos independientes» aunque la entidad precise mismo CUPS, misma hora
+    y un solo informe. Así salió el «sin duplicidad» y «defender 100 %» del
+    FA0801 del caso 5.
+  - **El código escrito con espacios** («TA 08 01») no se reconoce (lo
+    encontró el ensayo de la batería).
+  - **El revisor de citas** le sugiere al auditor «reemplace por la T-760/2008»
+    cuando no encuentra una sentencia, también en regímenes donde el motor la
+    prohíbe (Dispensario, FOMAG, PPL, ARL).
 - **Decisiones de Yesid:**
   - **Las 14 plantillas del banco que afirman soportes:** SO-G01, SO-G02,
     SO-G04 a SO-G08, CO-G03, CO-G09, FA-G03, CL-G03, CL-G05, CL-G08 y TA-G11.
@@ -24433,7 +24612,22 @@ vez que se vuelvan a analizar. Falta:
       `python tools\grabar_caso_real.py "ruta\del\papel.pdf"`, uno por cada
       PDF radicable. Desde aquí no se puede: el papel está en el PC.
 
-14. **El PR del 30-09 y el plan sin IA de pago** (**PR #844**, en borrador). La rama trae:
+14. **El PR del 30-09 (noche): el caso 5, el revisor de citas, el plan en Word y la
+    batería de prueba de la IA** (**PR #847**, en borrador; verificación local
+    VERDE: 15.279 pruebas y el juego dorado entero). Lo de antes ya está
+    fusionado: el #844 (11:42) y el #846 (13:28, hora de Colombia). Falta:
+    - **Fusionar el PR #847** y correr el autodeploy (sesión normal).
+    - **Correr la batería en el PC:** `.\tools\PROBAR_IA.cmd --ensayo` y después
+      `.\tools\PROBAR_IA.cmd`, y mandar el Excel. Con eso se sabe en qué falla la
+      IA siempre y se escoge qué arreglar primero.
+    - **Volver a correr el caso 5 a mano** (POSITIVA, CO0801) para ver con la IA
+      de verdad que ya no sale el plan de beneficios.
+    - **Las cuatro preguntas «¿lo implemento?»** de PENDIENTE («El plan sin IA de
+      pago»).
+
+    Lo que sigue es el registro del 30-09 (mañana), ya cerrado:
+
+    **El PR del 30-09 y el plan sin IA de pago** (**PR #844**, en borrador). La rama trae:
     - el aviso «sin soportes a la vista» (GL-4683);
     - un solo encabezado con plantilla (GL-4684);
     - nada del prompt afirma soportes sin soportes;
