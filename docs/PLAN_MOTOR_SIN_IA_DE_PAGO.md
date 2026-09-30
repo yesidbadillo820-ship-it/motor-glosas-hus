@@ -142,7 +142,8 @@ bitácora y un caso real corrido en el PC.
 | 0.4 | El revisor de citas repite el mismo aviso (5 veces en el caso 5) | **Hecho en la rama:** un aviso por hallazgo, con «aparece N veces»; las cifras no cambian |
 | 0.5 | **Medir dónde está la plata:** `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` (sesión normal) cuenta glosas y valor por familia, entidad y quién escribió el escrito. No saca datos del paciente | **Hecho el 30-09** (resultado abajo) |
 | 0.6 | **Que el motor sepa qué se contestó por los bots.** La cola de recepción muestra 862 glosas «pendientes» ($2.763M), 470 con la fecha VENCE ya pasada. Pero COOSALUD (528 de ellas) se contesta en su portal con el bot, y el bot no le avisa al motor | **Descartado por Yesid el 30-09:** «necesito que este motor esté 100 % funcional». Lo que se le pregunta es «encontré esto que ayuda al motor, ¿lo implemento?» |
-| 0.7 | **Las citas «textuales» inventadas con la referencia detrás** («“…” (ART. 2 LEY 1751 DE 2015)»): el revisor no las veía; las tres del caso 5 pasaron sin aviso | **Hecho en la rama:** hallazgo grave y «NO LISTO»; no se reescribe nada. En los 22 papeles reales marca dos más, las dos inventadas |
+| 0.7 | **Las citas «textuales» inventadas con la referencia detrás** («“…” (ART. 2 LEY 1751 DE 2015)»): el revisor no las veía; las tres del caso 5 pasaron sin aviso | **Hecho en la rama:** hallazgo grave y «NO LISTO», solo en la revisión final (ninguna red borra ni reescribe por ella) y sin marcar lo que se transcribe de la glosa. En los 22 papeles reales marca una más (la c15), inventada |
+| 0.8 | **Batería de prueba de la IA** (la pidió Yesid el 30-09: «hasta saber en qué cosas siempre falla»). Unos 30 casos inventados, uno por cada punto débil conocido; un bot de doble clic los corre con el motor del PC varias veces cada uno, revisa cada escrito solo y entrega un Excel con «falla X de N» por tipo de falla | **En curso** |
 
 **Resultado de la medición del 30-09** (últimos 90 días, `data\motorglosas.db`
 del PC; detalle en `BITACORA.md`):
@@ -417,8 +418,10 @@ si la hay, y si no se apagan sin romper la glosa.
    cuenta otra base, y la herramienta lo avisa.
 3. Cuando esté el bot de la fase 1, **correr la medición de lectura local**
    (sesión normal) y pegar los números.
-4. **Las decisiones abiertas** (sección 5, fase 0).
-5. Para la fase 4 opcional: las características del PC (anexo).
+4. Cuando esté la batería (paso 0.8), **correrla en el PC** (sesión normal) y
+   mandar el Excel. Solo tiene casos inventados: no lleva datos de pacientes.
+5. **Las decisiones abiertas** (sección 5, fase 0).
+6. Para la fase 4 opcional: las características del PC (anexo).
 
 ---
 
