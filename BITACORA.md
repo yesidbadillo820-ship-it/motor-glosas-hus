@@ -10,6 +10,62 @@
 
 ---
 
+### Lo que mostró la batería de la IA, y lo que se arregló (30-09, noche)
+
+**Lo que pasó:** Yesid corrió en el PC la batería de 32 casos inventados
+(`.\tools\PROBAR_IA.cmd`) y mandó el Excel. Se leyó escrito por escrito. Se
+le propusieron seis arreglos y aprobó los seis.
+
+**Hecho y probado hasta ahora:**
+1. **El freno de la cifra en glosas de varias causales** (B10 y B11, las seis
+   corridas quedaron «NO LISTO» sin razón).
+   - El problema: cada sección contesta su código con su valor —la del SO0801
+     decía, bien, «$ 480.000»—, y el freno la comparaba contra los $120.000 del
+     código principal.
+   - Ahora cada parte del escrito se compara con el valor de su propio código.
+     Una cifra de otra causal que va junto a su código tampoco se marca.
+   - De paso salió otra falla: la instrucción de cada sección le decía a la IA
+     que su valor era «el total de la glosa», también cuando el motor sí sabía
+     el de ese código. Así salió «VALOR TOTAL OBJETADO DE $ 480.000» con un total
+     de $600.000. Ya le dice la verdad.
+2. **El freno «afirma lo que dice un documento que no se adjuntó»** (12 de los
+   17 escritos que frenó).
+   - El problema: la frase no estaba en el escrito. Venía del recuadro del
+     propio motor «LÉALO COMO EL AUDITOR DE LA ENTIDAD» («si el dictamen dice
+     que la historia clínica registra algo…»).
+   - Ahora el aviso lee solo lo que se radica.
+   - Tampoco cuenta ya la definición legal de la historia clínica (Res. 1995
+     de 1999, art. 1: «…en el cual se registran…»), que frenaba otros dos.
+   - Los 3 que siguen frenados sí afirman algo de la historia clínica.
+3. **Los regímenes propios** (B07 Dispensario, B08 FOMAG, B32 PPL).
+   - El problema: a esos pagadores les llegaba el plan de beneficios de las
+     EPS por los mismos caminos que a la ARL del caso 5. Los escritos salieron
+     con la Res. 2641 de 2024 y «con cargo a la UPC», y el del PPL sin la
+     Ley 1709.
+   - Además, el motor le mandaba al FOMAG y al PPL el Decreto 1795 de 2000,
+     que es el de las Fuerzas Militares.
+   - Ahora, al Dispensario, al FOMAG, al PPL y a la Policía:
+     - no les llegan las plantillas ni las respuestas tipo de cobertura (todas
+       escritas para las EPS);
+     - de las demás, solo las que no hablan del plan de beneficios, la UPC,
+       la BDUA o el ADRES;
+     - cada uno recibe las normas de su régimen: Ley 91/1989 y Dec. 3752/2003
+       el FOMAG; la Ley 1709/2014 y la resolución PPL según la fecha del
+       servicio el PPL; el Dec. 1795/2000 las Fuerzas Militares y la Policía.
+   - A las EPS les sigue llegando todo igual.
+
+**Comprobado:** 52 pruebas nuevas; 42 fallan con el código de antes. Las
+demás son controles: prueban que lo que sí es un error se sigue marcando y que
+a las EPS no les cambia nada. Dos pruebas viejas exigían que al FOMAG se le
+mandara el decreto de las Fuerzas Militares: se corrigieron.
+
+**Lo que no se comprobó todavía:** la IA de verdad. Se mide volviendo a
+correr la batería en el PC cuando esto esté fusionado.
+
+**Sigue en este mismo frente:** las plantillas de soportes sin soportes a la
+vista, la plantilla FA según lo que objeta la entidad, y que la cuenta de
+tarifas la ponga el motor.
+
 ### Las cuatro mejoras que aprobó Yesid (30-09, noche)
 
 **Lo que pasó:** Yesid pidió que las preguntas fueran «encontré esto que ayuda al
