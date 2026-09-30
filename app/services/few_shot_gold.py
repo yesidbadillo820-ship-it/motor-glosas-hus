@@ -90,6 +90,58 @@ def afirma_soportes(argumento: str | None) -> bool:
     return bool(_RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.search(argumento or ""))
 
 
+# 30-09-2026 (aprobado por Yesid, «Plantilla FA según la objeción»). Las diez
+# plantillas FA del banco hablan de la forma de la factura (la FA-G01, «PRESUNTOS
+# DEFECTOS FORMALES EN LA FACTURACIÓN… ARTÍCULO 617 DEL ESTATUTO TRIBUTARIO»), la
+# radicación, los RIPS, los términos o el debido proceso. Ninguna contesta lo que
+# casi siempre objeta una glosa FA según el Manual Único: una diferencia de
+# cantidades, un servicio incluido en otro, un cobro doble. En la batería, nueve
+# escritos de B11, B14, B18 y B19 salieron con la FA-G01 palabra por palabra
+# contestando «SE FACTURAN 10 AMPOLLAS, LA HOJA REGISTRA 6». En esas objeciones
+# no se sirve el banco FA: la IA contesta con la estructura del módulo FA.
+_RE_OBJETA_CANTIDADES_O_COBRO = re.compile(
+    r"\bCANTIDAD(?:ES)?\b"
+    r"|\bSE\s+FACTURA(?:N|RON)?\s+\d+"
+    r"|\bMISM[OA]\s+(?:D[IÍ]A|HORA)\b"
+    r"|\bDOS\s+VECES\b|\bDOBLE\b|\bDUPLICAD|\bDUPLICIDAD\b"
+    r"|\bINCLUID[OA]S?\s+(?:EN|DENTRO)\b",
+    re.IGNORECASE,
+)
+_RE_OBJETA_LA_FORMA = re.compile(
+    r"\bCUFE\b|\bCUV\b|\bDIAN\b|FACTURA\s+ELECTR[ÓO]NICA|REQUISITOS\s+DE\s+LA\s+FACTURA"
+    r"|\bRIPS\b|RADICACI[ÓO]N",
+    re.IGNORECASE,
+)
+
+
+def objecion_fa_que_no_es_de_forma(codigo: str | None, texto_glosa: str | None) -> bool:
+    """¿Es una glosa FA de cantidades, de un servicio incluido en otro o de cobro doble?
+
+    Primero lo que dice la entidad: si habla de cantidades, del mismo día o de
+    un cobro doble, es eso aunque nombre el RIPS de paso. Si habla de la forma
+    de la factura (CUFE, DIAN, RIPS, radicación), la plantilla sí es la suya.
+    Si el texto no dice ninguna de las dos, manda el Manual Único: las
+    subcausales FA son, casi todas, «el cargo presenta diferencias con las
+    cantidades facturadas» o «INCLUIDAS en…».
+    """
+    cod = str(codigo or "").strip().upper()
+    texto = str(texto_glosa or "")
+    # Sin el texto de la glosa no se sabe qué objeta la entidad: como antes.
+    if not cod.startswith("FA") or not texto.strip():
+        return False
+    if _RE_OBJETA_CANTIDADES_O_COBRO.search(texto):
+        return True
+    if _RE_OBJETA_LA_FORMA.search(texto):
+        return False
+    try:
+        from app.services.catalogo_glosas import obtener_concepto
+
+        concepto = obtener_concepto(cod) or ""
+    except Exception:  # noqa: BLE001 — sin catálogo, como antes
+        return False
+    return bool(re.search(r"CANTIDADES\s+FACTURADAS|INCLUID", concepto, re.IGNORECASE))
+
+
 def obtener_ejemplos_gold(
     db,
     eps: str,
@@ -176,7 +228,8 @@ def obtener_ejemplos_gold(
         prefijo = cod_norm[:2]  # "TA" de "TA0201", "SO" de "SO0501", etc.
         hus = (
             []
-            if con_regimen_propio and prefijo == "CO"
+            if (con_regimen_propio and prefijo == "CO")
+            or objecion_fa_que_no_es_de_forma(cod_norm, texto_glosa)
             else db.query(PlantillaGoldRecord)
             .filter(PlantillaGoldRecord.eps == "GENERICO")
             .filter(PlantillaGoldRecord.codigo_glosa.like(f"{prefijo}-G%"))
