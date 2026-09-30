@@ -175,6 +175,10 @@ _MARCAS_CRUDAS = re.compile(
 )
 _ENCABEZADO = re.compile(r"ESE\s+HUS\s+(?:NO\s+)?ACEPTA", re.IGNORECASE)
 _LEVANTAMIENTO = re.compile(r"LEVANTAMIENTO|LEVANTAR\s+LA\s+GLOSA", re.IGNORECASE)
+# En una ratificación el escrito correcto (el texto fijo del motor) no pide el
+# levantamiento: pide la fecha de la conciliación. La corrida del 30-09 marcó
+# B23 como falla en las tres vueltas por eso; el defecto era del chequeo.
+_PIDE_CONCILIACION = re.compile(r"SE\s+SOLICITA[^.]{0,80}?CONCILIACI", re.IGNORECASE)
 _CONTRATO_INVENTADO = re.compile(
     r"CONTRATO\s+(?:N[°O.]*|N[UÚ]MERO)\s*[A-Z0-9][A-Z0-9-]{2,}"
     r"|CL[AÁ]USULA\s+(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[EÉ]PTIMA|OCTAVA|NOVENA|"
@@ -286,7 +290,11 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             faltan = [c for c in caso.get("codigos", []) if c not in contestados]
             falla = ("sin escrito para " + ", ".join(faltan)) if faltan else None
         elif nombre == "pide_levantamiento":
-            falla = None if _LEVANTAMIENTO.search(texto) else "no pide el levantamiento"
+            ratificacion = "RATIFIC" in str(caso.get("etapa") or "").upper()
+            pide = _LEVANTAMIENTO.search(texto) or (
+                ratificacion and _PIDE_CONCILIACION.search(texto)
+            )
+            falla = None if pide else "no pide el levantamiento"
         elif nombre == "no_afirma_soportes":
             falla = _pedazo(_AFIRMA_SOPORTES.search(texto), texto) or None
         elif nombre == "sin_normas_de_salud":

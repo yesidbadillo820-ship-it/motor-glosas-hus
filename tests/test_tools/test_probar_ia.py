@@ -122,6 +122,20 @@ def test_valor_encabezados_y_levantamiento():
     assert r["pide_levantamiento"]
 
 
+def test_en_una_ratificacion_la_peticion_es_la_conciliacion():
+    """B23 (30-09-2026): el texto fijo de la ratificación pide la fecha de la
+    conciliación, y el chequeo lo daba como «no pide el levantamiento»."""
+    texto_fijo = (
+        "ESE HUS NO ACEPTA GLOSA RATIFICADA; SE MANTIENE LA RESPUESTA DADA EN TRÁMITE DE LA "
+        "GLOSA INICIAL. SE SOLICITA LA PROGRAMACIÓN DE LA FECHA DE CONCILIACIÓN DE AUDITORÍA "
+        "MÉDICA Y/O TÉCNICA ENTRE LAS PARTES."
+    )
+    ratificacion = dict(CASO_SO, etapa="RATIFICACION")
+    assert pia.revisar(ratificacion, _corrida(texto_fijo))["pide_levantamiento"] is None
+    # En la respuesta inicial, pedir solo la conciliación sigue siendo una falla.
+    assert pia.revisar(CASO_SO, _corrida(texto_fijo))["pide_levantamiento"]
+
+
 def test_cobro_doble_y_decision_de_plata():
     caso = dict(CASO_SO, chequeos=["no_defiende_todo", "no_niega_duplicidad"])
     arg = (
