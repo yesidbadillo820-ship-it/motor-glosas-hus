@@ -10,6 +10,274 @@
 
 ---
 
+### El plan para que el motor funcione sin pagar IA (30-09)
+
+**Lo que pidió Yesid**, después de la prueba de cinco casos: «haz un plan
+detallado, muy pero realmente muy completo… ¿para qué me dices que aparte de
+los $200 dólares que te pago a ti tengo que pagar dinero por tokens u otras
+IA?». Recordó que decidió hace tiempo no meterle un peso más a Gemini ni a
+Anthropic hasta que el motor funcione al 100 %.
+
+**El plan está en `docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`.** Lo esencial:
+- **Leer un PDF no necesita IA de pago.** El motor ya saca el texto con
+  programas gratuitos (pdfplumber y PyPDF2); está comprobado en el código.
+  Solo los PDF escaneados iban a Anthropic o Gemini. Eso se reemplaza con un
+  lector gratuito que corre en el PC (Tesseract, en español).
+- **El problema de fondo es quién escribe el escrito.** Hoy lo escribe una IA
+  gratuita con un prompt de 60.000 letras, y el motor lo corrige después con
+  207 reglas que se pisan. **El cambio:** el escrito lo arma el motor con datos
+  comprobados, cada uno con su documento y su página, y con los textos
+  aprobados del banco. La IA, si la hay, solo pule, y un candado le impide
+  meter un dato.
+- **Lo que el motor no pueda saber, no lo inventa:** le entrega al auditor las
+  dos salidas (defender con esto, o aceptar con esto) para que decida.
+- **Se hace por familia de glosa**, empezando por donde está la plata.
+- **Costo en IA: cero.** Lo que se instala en el PC es gratuito.
+
+**Primer paso, ya hecho:** `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` (doble clic,
+sesión normal). Cuenta las glosas de los últimos 90 días por familia, por
+entidad y por quién escribió el escrito, con el valor objetado. Solo da
+cifras, ningún dato del paciente, y deja un CSV en `data\conteos\`.
+17 pruebas.
+
+**Sin comprobar todavía:**
+- cuántos soportes reales son escaneados (se mide en la fase 1);
+- qué tan bien lee Tesseract los PDF del HUS en español.
+
+---
+
+### La prueba de cinco casos difíciles (30-09): los frenos funcionaron, los escritos no
+
+**Lo que se hizo:** Yesid pidió cinco casos «súper complicados» para poner a
+prueba la IA. Se armaron con los tropiezos reales del motor: son inventados,
+sin pacientes reales, con facturas que no existen (HUS0000999901 a 999905),
+para que el expediente saliera vacío a propósito. Los corrió el mismo día
+(GL-4685 a GL-4688). El caso 3 no llegó a correr.
+
+**Lo que salió:**
+
+| Caso | Bien | Mal |
+|---|---|---|
+| 1. Dispensario, estancia sin soportes (GL-4685) | un solo encabezado; ⛔ NO LISTO; sin T-760 | presentó lo que alegaba la entidad («según la nota de evolución…») como razón del hospital; se inventó una «cláusula primera» del contrato; «Revisado» no avisó que faltaba la razón clínica |
+| 2. FAMISANAR, TA0801 + SO0801 (GL-4686) | dos bloques; ⛔ NO LISTO | **al TA0801 le puso $384.000, que es el valor del SO0801; el suyo era $96.000.** Con ese valor, el cuadro de tarifa concluyó «defender 100 %». El bloque SO dice que los documentos «se encuentran en el expediente»; nadie señaló que la entidad dice −20 % y el contrato cargado −5 % |
+| 3. Ratificación con fechas al revés | el motor la rechazó, bien | el aviso salió en inglés técnico |
+| 4. ADRES, factura de compra (GL-4687) | no usó el texto del Dispensario; ⛔ NO LISTO | la plantilla SO del banco afirmó nueve soportes que nadie vio; tomó el «4405» (motivo del ADRES) como código del servicio. Esto último puede deberse a que el caso se armó sin el código del material |
+| 5. POSITIVA / ARL (GL-4688) | ⛔ NO LISTO | contestó con «plan de beneficios», Ley 1751 y Res. 2641/2024, con citas «textuales» inventadas; defendió un cobro repetido; el revisor de citas repitió 5 veces el mismo aviso |
+
+**Por qué, comprobado:**
+- **El caso 5.** La regla de la ARL sí llegó a la IA, pero en el mismo prompt
+  iban dos órdenes contrarias:
+  - un bloque «AGENTE JURÍDICO» que manda «citar explícitamente» la Res.
+    5269/2017 (plan de beneficios), la Ley 1751 y la Ley 1438;
+  - la plantilla CO del banco, que se copia palabra por palabra: «servicio
+    incluido en el plan de beneficios con cargo a la UPC… Resolución 2641 de
+    2024».
+- **El caso 4.** La lista de nueve documentos es de la plantilla SO-G02 del
+  banco. El propio prompt prohíbe esa fórmula sin soportes a la vista, pero la
+  plantilla anula las reglas del prompt.
+- **Los arreglos del 30-09 no estaban en el PC** cuando se corrieron los casos.
+
+**Lo que se arregló ese mismo día:**
+- el aviso de fechas en español, con las dos fechas (commit `e736a4f4`, 6
+  pruebas);
+- sin soportes a la vista, nada del prompt afirma soportes, y «Revisado» avisa
+  la razón clínica que falta (commit `d62301c3`; ver la entrada de la
+  GL-4683).
+
+**Lo que queda por hacer** (fase 0 del plan):
+- cada causal con su propio valor (caso 2);
+- que a una ARL no le lleguen las normas del plan de beneficios ni las
+  plantillas escritas para EPS (caso 5);
+- el aviso repetido del revisor de citas.
+
+**Lo que dijo Yesid:** que con todo lo tocado no se ha resuelto nada. Tiene
+razón en lo de fondo: los frenos ya no dejan pasar un escrito malo como
+«listo», pero el escrito sigue malo, y eso no se arregla con más reglas
+encima. Por eso el plan de arriba.
+
+---
+
+### La estancia de la 548749 otra vez (GL-4684): los dos encabezados los pedía el propio prompt (30-09)
+
+**Lo que llegó:** el pantallazo de la **GL-4684**: el primer concepto de la
+**HUS0000548749** del Dispensario, la que **vence el 02-10** (CL0801, 130A02H
+internación pediátrica, $426.481), analizado otra vez con el #835 ya en el PC.
+
+**Lo del #835 funcionó:**
+- La tabla de soportes salió limpia: las filas 10, 11 y 12 iguales, y
+  «Revisado» ya no anuncia un arreglo de norma derogada que no hizo.
+- «Revise» avisó: «OJO: el escrito tiene dos encabezados…».
+
+**Lo que siguió igual:**
+- **La IA volvió a escribir dos encabezados.** Primero un párrafo propio
+  («ESE HUS NO ACEPTA LA GLOSA CL0801 POR CONCEPTO DE…», con la historia y la
+  epicrisis), y después la plantilla del banco con el suyo.
+- **El escrito sigue dándole la razón a la entidad:** dice que la epicrisis
+  «confirma estado vivo y egreso el mismo día… necesidad de observación y
+  gestión de paraclínicos», que es lo que objeta la entidad, y concluye que la
+  estancia era pertinente. Es decisión de Yesid (ver PENDIENTE, «La GL-4680»).
+- Sello ✓ VALIDADO, 77 % ENVIAR, riesgo BAJO (23), aunque «Revise» dice que
+  hay que arreglarlo antes de radicar.
+- La IA fue Groq (gpt-oss-120b): «Anthropic: sin conexión; Gemini: sin
+  saldo».
+
+**Por qué los dos encabezados, comprobado** (se armó el prompt exacto del
+caso sin llamar a la IA). Tres instrucciones se contradecían:
+- **El bloque «COMPLEJIDAD DETECTADA: BAJA»**, que va en el mensaje del caso,
+  pide «SOLO 2 PÁRRAFOS» y un primer párrafo «ESE HUS NO ACEPTA LA GLOSA
+  [CÓDIGO] POR CONCEPTO DE…».
+- **El bloque de la plantilla del banco** decía que anula las reglas de formato
+  «del system prompt». El de complejidad no está ahí, así que nada lo anulaba.
+- **La instrucción de la observación de la entidad** (del 28-09) decía: «el
+  escrito la contesta antes de citar una sola norma».
+
+La IA cumplió las tres a la vez, y eso da justo los dos escritos pegados: el
+párrafo 1 con su encabezado y la respuesta, y el párrafo 2 con la plantilla.
+Que esta sea la causa es muy probable, pero sin comprobar con la IA de verdad:
+el primer párrafo de la pantalla calca la forma del bloque de complejidad.
+
+**Lo que se arregló (texto del prompt, no una red):**
+1. **Con plantilla del banco, se anula también el bloque de complejidad:** su
+   número de párrafos, su largo y su primer párrafo con encabezado. Y se dice
+   que el escrito lleva **un solo** encabezado, el de la plantilla, con el
+   caso real.
+2. **La instrucción de la observación:** «antes de citar una sola norma» vale
+   solo sin plantilla. Con plantilla, la respuesta va en un solo lugar y sin
+   segundo encabezado: en una CL, en el párrafo «FRENTE A LA GLOSA…» antes del
+   cierre.
+3. El aviso de dos encabezados del #835 queda como resguardo, por si la IA
+   igual lo hace.
+
+**Pruebas:** 10 (`tests/test_services/test_la_gl4684_un_solo_encabezado.py`),
+con el texto de la pantalla sin el nombre de la paciente. Con el texto de
+antes fallan 7. Las 3 que pasan son de resguardo: sin plantilla no cambia
+nada, el escrito de la pantalla tiene dos encabezados, y «Revise» lo sigue
+avisando.
+
+**El segundo concepto de la 548749, visto de paso (sin comprobar):**
+- **Lo facturado:** 21519H, «localización de lesión palpable de mama por
+  estereotaxia», $622.967, en quirófanos.
+- **El caso:** una menor que llegó a urgencias pediátricas con dolor
+  abdominal.
+- **Lo que dice la entidad:** que no se realizó, que no hay evidencia y que no
+  se requería.
+
+No cuadra con el cuadro: tiene forma de cargo equivocado. Hay que mirarlo en
+el soporte de procedimientos (OPF_…548749) y en el DGH antes de defenderlo.
+Aceptar o defender es decisión de Yesid.
+
+---
+
+### El ADRES de la 411355 otra vez (GL-4683): el escrito decía que había soportes, y el servidor no tenía ninguno (30-09)
+
+**Lo que llegó:** el pantallazo de la **GL-4683**: el mismo concepto de la
+GL-4681 (CL0601, FMQ0158 equipo de bomba de infusión, $72.000, ADRES),
+analizado otra vez con el #836 ya en el PC.
+
+**Lo del #836 funcionó:**
+- La IA recibió la objeción del ADRES (la cantidad y el recambio).
+- El freno la miró: «EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ… faltan
+  CANTIDAD, DIAS, ESTANCIA, RECAMBIO».
+- Ya no sale «busque el CUPS real» para el material.
+- Sello ⛔ NO LISTO, bien puesto.
+
+**Lo que salió mal:**
+- **El papel se contradice en la misma hoja.**
+  - La relación de soportes dice: «No se encontró el expediente de la
+    factura… No se afirma haber remitido documentos que no se verificaron».
+  - El escrito dice: «EL PROTOCOLO CLÍNICO DE REEMPLAZO DE FLUIDOS… ESTÁ
+    INCLUIDO EN LOS SOPORTES CLÍNICOS QUE OBRAN EN EL EXPEDIENTE
+    INSTITUCIONAL».
+  - Nadie vio ese protocolo: el servidor no tiene ningún soporte de la
+    factura y no se adjuntó ningún PDF.
+- **Otra vez el «vicio de ausencia de concepto técnico especializado»:** el
+  escrito dice que la CL0601 exige un concepto de la misma especialidad. Lo
+  pone el propio motor en toda glosa CL o PE desde el 11-09, y sigue sin
+  decidirse (ver LO QUE SIGUE, «Quedan para decidir»).
+
+**Por qué, comprobado en el código:**
+- **La IA no sabía que no había nada.** Si el servidor tiene soportes, el
+  motor le pasa la lista exacta; si no tiene ninguno, no le decía nada.
+- **Dos instrucciones del motor le mandaban decir que sí había:**
+  - la regla general contra inventar soportes: sin la lista, «escribe que los
+    soportes obran en el expediente institucional»;
+  - la regla de la razón clínica en las CL (la ④, del 28-09): si los soportes
+    no traen la razón, «escribe que la pertinencia se sustenta en los soportes
+    clínicos que obran en el expediente». Esa frase, además, le bastaba al
+    motor para dar la regla por cumplida. Por eso «Revisado» no avisó que
+    faltaba la razón clínica.
+
+**Lo que se arregló (con un dato, no con otra red):**
+1. **Cuando el servidor contesta que no hay ningún soporte y no se adjuntó
+   nada, la IA lo sabe.** Recibe el aviso «ESTA FACTURA NO TIENE SOPORTES A
+   LA VISTA».
+   - **Lo que prohíbe:** escribir que un documento (historia clínica,
+     epicrisis, protocolo, orden, nota) obra en el expediente, está en los
+     soportes o se aportó, ni lo que dice.
+   - **Lo único que deja decir** de la historia clínica: que reposa en el
+     archivo del hospital, a disposición de la entidad. Eso ya lo decía el
+     motor cuando no hay soportes.
+   - **Cuándo no sale:** con el buscador a medio armar, sin número de factura,
+     si el buscador no responde, o si hay cualquier documento (también un PDF
+     que va directo a la IA).
+   - **Dónde va:** en las instrucciones del caso, no en el texto de los
+     soportes, porque con ese texto lleno el motor creería que sí hubo
+     documentos. También les llega a los códigos adicionales de un dictamen de
+     varios códigos.
+2. **Las dos instrucciones ya no mandan decir que hay soportes** cuando llega
+   ese aviso. Con soportes, todo queda igual.
+3. **En una CL sin soportes cambia la regla ④:**
+   - el párrafo «FRENTE A LA GLOSA CL0601 POR $ 72.000, …» sigue, porque lleva
+     el código y el valor y ahí se contesta la objeción de la entidad;
+   - no lleva razón clínica inventada ni nombra documentos;
+   - el motor no gasta un reintento pidiendo una razón clínica que sin
+     documentos no puede salir;
+   - la frase «se sustenta en los soportes clínicos que obran en el
+     expediente» ya no cuenta como razón clínica, así que «Revisado» avisa que
+     falta.
+
+**Lo que NO se hizo:**
+- **No se agregó ninguna red que borre frases.** Si la IA desobedece el aviso,
+  la frase puede volver a salir. Lo que cambia es que el motor ya no le ordena
+  lo contrario.
+- **No se comprobó con la IA de verdad.** Las pruebas miran qué recibe la IA y
+  qué hace el motor con la respuesta. Que la IA obedezca se ve volviendo a
+  analizar el concepto en el PC (ver LO QUE SIGUE).
+
+**La revisión independiente** no encontró nada grave: con soportes nada
+cambia, y el aviso no sale donde no debe (diez cambios a propósito del arreglo
+hacen fallar alguna prueba). Encontró cuatro puntos medios de la misma
+familia, y se arreglaron ese mismo día (commit `d62301c3`):
+- **El aviso ahora va con la regla más estricta que ya existía sin
+  adjuntos.** No se puede decir que un documento obra, se halla, reposa o
+  consta, ni cerrar con «SE ANEXAN: …». Lo que sí: ofrecer el documento y
+  exigir que la entidad precise cuál echa de menos. El primer armado dejaba
+  decir que la historia clínica «reposa en el archivo», y eso aflojaba la
+  regla.
+- **Los argumentos de réplica que afirman soportes o lo que dice la historia
+  clínica** (en SO, CL, FA y ME) ya no se le ofrecen a la IA cuando no hay
+  soportes.
+- **Sin soportes, ninguna frase cuenta como razón clínica.** En el caso 1 de
+  la prueba de Yesid, «según la nota de evolución… 10/08/2026» apagaba el
+  aviso de «Revisado», y esa nota nadie la leyó.
+- **Queda para decidir:** 14 plantillas del banco afirman soportes (casi
+  todas las SO: «fue efectivamente remitida», «radicada acompañada de la
+  totalidad de los soportes»). Son texto aprobado; hoy las frena el revisor
+  de citas. Ver PENDIENTE.
+
+**Pruebas:** 39 (`tests/test_services/test_la_gl4683_sin_soportes.py`), con
+los textos de la pantalla. Con el código de antes del 30-09 fallaban 19 de
+las primeras 31, y con el primer armado fallan 10 de las 39. Las que pasan
+igual son las de «no debe salir el aviso» (con soportes, buscador a medio
+armar, algo adjunto, sin factura).
+
+**Visto de paso (anotado en PENDIENTE):** si el disco del servidor no
+responde, el buscador contesta «no hay» y no «no se sabe». Pasa igual en la
+relación de soportes, en el panel y ahora en el aviso. Como dicen lo mismo,
+el papel no se contradice. Pero si todas las facturas salen «sin soportes» a
+la vez, lo primero es revisar el disco.
+
+---
 ### El mapa del código con graphify (30-09)
 
 **Lo que se hizo:** Yesid corrió `graphify` en el PC para tener el mapa de
@@ -21847,16 +22115,53 @@ varios revisores independientes:
   confirma «egreso el mismo día», que es lo que alega la entidad, y concluye
   que la estancia era pertinente. Salió con 77 % ENVIAR.
 
+### El plan sin IA de pago y la prueba de cinco casos (30-09 — ver arriba)
+
+- **Fase 0 del plan (`docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`), por hacer:**
+  - **Cada causal con su propio valor** en una glosa de varios códigos. En el
+    caso 2, el TA0801 salió con los $384.000 del SO0801 y el cuadro de tarifa
+    concluyó «defender 100 %» sobre esa cifra.
+  - **A una ARL no le llegan normas del plan de beneficios.** El bloque
+    «AGENTE JURÍDICO» manda citar la Res. 5269/2017, la Ley 1751 y la Ley
+    1438, y se le sirven plantillas CO escritas para EPS (caso 5, verificado
+    armando el prompt).
+  - **El revisor de citas repite el mismo aviso** (5 veces la Res. 2641/2024
+    en el caso 5).
+  - **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** en el PC (sesión normal)
+    y pegar el resumen: dice por qué familia empezar el generador.
+- **Decisiones de Yesid:**
+  - **Las 14 plantillas del banco que afirman soportes:** SO-G01, SO-G02,
+    SO-G04 a SO-G08, CO-G03, CO-G09, FA-G03, CL-G03, CL-G05, CL-G08 y TA-G11.
+    Dicen, por ejemplo, «fue efectivamente remitida» o «radicada acompañada de
+    la totalidad de los soportes». Son ciertas solo si los soportes están. Sin
+    soportes a la vista, ¿no se usan, o se ajusta su texto? Hoy las frena el
+    revisor de citas (NO LISTO).
+  - **La plantilla CO de cobertura cita la Res. 2641/2024.** Según el corpus
+    del motor, la derogó la Res. 2706/2025 desde el 01-01-2026, y esa
+    plantilla sale en toda glosa CO.
+  - **Si la entidad dice un descuento y el contrato cargado otro** (caso 2:
+    −20 % contra −5 %), ¿el motor lo señala en el escrito o solo al auditor?
+- **Borrar las glosas de prueba** GL-4685 a GL-4688 (facturas HUS0000999901 a
+  999905), para que no cuenten en las cifras del mes.
+- **El «4405» del ADRES tomado como código del servicio** (caso 4). Puede ser
+  porque el caso se armó sin el código del material. Hay que comprobarlo con
+  un renglón real del export del ADRES antes de tocar nada.
+- **Si el disco del servidor no responde**, el buscador de soportes contesta
+  «no hay» y no «no se sabe». Pasa igual en la relación de soportes, en el
+  panel y en el aviso nuevo. El papel no se contradice, pero si todas las
+  facturas salen «sin soportes» a la vez, hay que revisar el disco.
+
 ### La GL-4681 (29-09 — ver «El ADRES de la 411355» arriba)
 
 - **Confirmar en el export del DGH** que la observación de la 411355 viene
   copiada en cada renglón (sesión normal: abrir el export y mirar la columna
   de observaciones de los renglones del FMQ0158). El motor ya la lee bien de
   cualquier forma; esto es para saber si otras facturas del ADRES vienen igual.
-- **El escrito afirma documentos que «obran en el expediente» cuando el
-  expediente está vacío.** El aviso del 28-09 no opina sin soportes a la
-  vista, y lo tapa el bloqueo por falta de la historia clínica. Si alguna vez
-  sale un escrito así sin ese bloqueo, hay que avisarlo.
+- ~~**El escrito afirma documentos que «obran en el expediente» cuando el
+  expediente está vacío.**~~ **Hecho el 30-09** (GL-4683): cuando el servidor
+  no tiene ningún soporte y no se adjuntó nada, la IA recibe el aviso «ESTA
+  FACTURA NO TIENE SOPORTES A LA VISTA», y nada del prompt le manda afirmar
+  soportes. Falta comprobarlo con la IA de verdad (ver LO QUE SIGUE).
 - **La factura de compra del ADRES (SO0601, causal 4405):** el texto del
   17-09 no aplica; la práctica del módulo ADRES es anexarla. Decisión de
   Yesid si se quiere otra cosa.
@@ -23973,6 +24278,14 @@ vez que se vuelvan a analizar. Falta:
     - **La cita del art. 17 de la Ley 23 de 1981** en la plantilla de
       pertinencia: decisión de Yesid o del área jurídica.
     - **El contrato del Dispensario después del 30-07-2026.**
+    - **Lo que mostró la GL-4684 (30-09):** con el #835 en el PC, la tabla
+      sale limpia y «Revise» avisa los dos encabezados. La causa de fondo
+      estaba en el prompt (el bloque de complejidad pedía «SOLO 2 PÁRRAFOS» y
+      un P1 con encabezado) y va en el PR del 30-09. **Para radicar antes del
+      02-10 no hace falta esperarlo:** unir a mano los dos bloques, como dice
+      «Revise». El segundo concepto (estereotaxia de mama en una menor con
+      dolor abdominal) tiene forma de cargo equivocado: mirarlo en el OPF y en
+      el DGH antes de defenderlo.
 13. **El ADRES de la HUS0000411355 (GL-4681, 29-09):** el motor ya lee la
     observación que el DGH trae copiada varias veces, y no manda a buscar un
     CUPS para los materiales. Ver la entrada de arriba. Va en el **PR #836**
@@ -23985,9 +24298,10 @@ vez que se vuelvan a analizar. Falta:
       `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA` (sesión
       normal, nunca `git pull`). En `/sistema/version`,
       `proceso_arrancado_en` debe ser posterior a las 08:22 del 30-09.
-    - **Volver a analizar el CL0601 del FMQ0158** cuando el PC tenga el
-      cambio. Esta vez la IA recibe la objeción de la cantidad y el recambio.
-      Sin la historia clínica en el expediente, el escrito sigue bloqueado.
+    - ~~**Volver a analizar el CL0601 del FMQ0158**~~ **Hecho el 30-09**
+      (GL-4683): la IA recibió la objeción y el freno la miró. Salió el
+      defecto de los soportes que «obran» sin haber ninguno; ver la entrada
+      de la GL-4683.
     - **Cómo contestar los 259 conceptos:** la mayoría repite la misma causa
       del formulario de reclamación. Decisión de Yesid.
     - **Grabar los papeles reales de la GL-4680 y la GL-4681** en el juego
@@ -23995,10 +24309,35 @@ vez que se vuelvan a analizar. Falta:
       `python tools\grabar_caso_real.py "ruta\del\papel.pdf"`, uno por cada
       PDF radicable. Desde aquí no se puede: el papel está en el PC.
 
+14. **El PR del 30-09 y el plan sin IA de pago.** La rama trae:
+    - el aviso «sin soportes a la vista» (GL-4683);
+    - un solo encabezado con plantilla (GL-4684);
+    - nada del prompt afirma soportes sin soportes;
+    - las fechas en español;
+    - el plan (`docs/PLAN_MOTOR_SIN_IA_DE_PAGO.md`) y la herramienta de
+      conteo.
+
+    Falta:
+    - **Fusionar el PR** y confirmar que el PC lo tiene (autodespliegue,
+      sesión normal).
+    - **Volver a correr los casos 1, 2 y 4 de la prueba**, para comprobar con
+      la IA de verdad que no afirma soportes y que sale un solo encabezado.
+      Borrar después esas glosas de prueba.
+    - **Correr `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd`** (sesión normal) y pegar
+      el resumen.
+    - **La fase 0 que falta:** el valor por código, la ARL y el aviso
+      repetido.
+    - **Después, la fase 1:** el OCR local (Tesseract) y el mapa de folios sin
+      IA.
+
 Quedan para decidir, del auditor:
+- **Las 14 plantillas del banco que afirman soportes** y **la plantilla CO con
+  la Res. 2641/2024**. Ver PENDIENTE, «El plan sin IA de pago».
 - **Qué fecha manda** cuando vienen las dos, y **urgencias antes de
   hospitalización**. Las dos cambian qué contrato rige. Ver PENDIENTE.
-- **El «concepto técnico especializado».** Es una decisión jurídica.
+- **El «concepto técnico especializado».** Es una decisión jurídica. Volvió
+  a salir en la GL-4683 («la causal CL0601 exige un concepto técnico de la
+  misma especialidad»). Lo pone el propio motor en toda glosa CL o PE.
 - **El silencio administrativo**, y **si la limpieza de cláusulas debe
   respetar las que ya se comprobaron** contra el contrato de la base. Ver
   PENDIENTE.
