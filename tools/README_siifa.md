@@ -128,6 +128,28 @@ py tools\siifa_reporte_seguimientos.py `
   --salida "D:\USUARIO CARTERA\Documents\SIIFA\HUS532426.xlsx"
 ```
 
+### Si la descarga se corta, el informe NO sale como completo
+
+Desde el 30-09-2026 el informe se compara contra el total que anuncia SIIFA.
+Si el recorrido termina antes de llegar —una página vacía, el tope de
+consultas, un mes que no cayó en el rango—, el Excel se guarda como
+`…_PARCIAL.xlsx` y no pisa el bueno. Bajando por meses, el recorrido llega
+hasta el **31 de diciembre** del año, para no dejar por fuera lo que una EPS
+registró con fecha futura.
+
+### Ver todo lo que SIIFA manda de una factura (no guarda nada)
+
+```powershell
+py tools\siifa_reporte_seguimientos.py --ips SOCORRO `
+  --factura DHMB1195168 --ver-campos
+```
+
+Muestra en pantalla cada seguimiento de esa factura **tal cual lo manda
+SIIFA**, campo por campo. Sirve para saber si la plataforma trae algo que el
+informe todavía no recoge —por ejemplo, la decisión final de la EPS sobre una
+subsanación— antes de agregarlo al informe. No escribe nada, ni en SIIFA ni en
+el disco.
+
 El Excel trae la hoja **SEGUIMIENTOS** (una fila por glosa, con
 `id_seguimiento_factura_glosa` — ese id es el que necesita el bot de
 respuestas más abajo) y una hoja **RESUMEN** con totales por EPS y valor
@@ -185,9 +207,34 @@ En el bot de doble clic es la **opción [E]**. Muestra en pantalla:
 - **las glosas levantadas** (lo que la EPS le dio al hospital: plata recuperada),
 - **la EPS en mora**, cuando respondimos y no ha decidido dentro de su plazo.
 
+> **Las que el hospital aceptó van aparte.** Una glosa respondida con
+> `RE9702` (o una devolución con `RE9701`) quedó aceptada: la EPS no tiene
+> nada que decidir y esa plata no se pelea más. Salen en su propio renglón,
+> «Aceptada por el hospital — cerrada», y nunca en «esperando a la EPS» ni en
+> «la EPS en mora».
+
 > **Lo más importante: la etapa 4.** Cuando la EPS reitera una glosa, al
 > hospital le quedan **7 días hábiles** para subsanar y nadie avisa. Una
-> glosa reiterada que no se subsana queda en firme.
+> glosa reiterada que no se subsana queda en firme. El informe de SIIFA **no
+> trae la fecha de la reiteración**, así que el semáforo no puede decir cuándo
+> vence: la marca «Subsanar YA». Antes contaba los 7 días desde la respuesta
+> del hospital y casi todas salían «VENCIDA» aunque la EPS hubiera reiterado
+> la víspera (30-09-2026).
+
+> **Devoluciones que la EPS no reiteró.** El informe sólo dice «se entiende
+> INJUSTIFICADA (art. 6.3)» si el hospital respondió **a tiempo** (5 días
+> hábiles, art. 6.2) y con un código de devolución que no la acepta (RE9601,
+> o RE9501 sin importar la fecha). Si la respuesta figura tarde o con un
+> código de glosa, lo dice y pide revisarla, en vez de cantar una victoria.
+
+> **Glosas con fecha futura.** Si la EPS registró la glosa con una fecha que
+> todavía no llega (SANITAS en Socorro, día y mes invertidos), el semáforo lo
+> dice así —«formulada con fecha futura, error de la EPS»— en vez de mostrar
+> un plazo corriendo que el hospital no puede cumplir.
+
+La hoja RESUMEN termina con un **TOTAL** que cuenta cada devolución una sola
+vez: no sume la columna de arriba, porque una devolución con líneas en dos
+etapas sale entera en cada renglón.
 
 Los días hábiles se cuentan de lunes a viernes sin descontar festivos, así que
 el aviso llega un poco antes de lo estricto — nunca después.

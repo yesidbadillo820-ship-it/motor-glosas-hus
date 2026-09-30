@@ -29,6 +29,10 @@ USO:
     REM Solo una factura puntual
     py siifa_reporte_seguimientos.py --factura HUS532426 --salida "D:\\...\\HUS532426.xlsx"
 
+    REM Ver TODO lo que SIIFA manda de una factura, campo por campo (no guarda
+    REM nada): sirve para saber si trae algo que el informe todavía no recoge
+    py siifa_reporte_seguimientos.py --factura HUS532426 --ver-campos
+
 INSTALACIÓN (una vez):
     py -m pip install httpx openpyxl
 """
@@ -36,6 +40,7 @@ INSTALACIÓN (una vez):
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import sys
@@ -248,6 +253,36 @@ def _fecha(texto: str | None) -> date | None:
         raise SystemExit(f"Fecha inválida: '{texto}'. Se escribe así: 2026-07-01") from None
 
 
+def _fin_por_defecto(hoy: date | None = None) -> date:
+    """Hasta dónde se baja por meses si no se pide otra cosa: el 31-12 del año.
+
+    Antes era hoy+1, y lo que una EPS registró con fecha futura quedaba por
+    fuera sin aviso. Pasó en Socorro: SANITAS invirtió día y mes en 748 glosas
+    (09-10 y 09-11-2026). Una inversión así nunca pasa del 12 de diciembre, y
+    los meses que vienen vacíos cuestan una consulta cada uno.
+    """
+    return date((hoy or date.today()).year, 12, 31)
+
+
+def _faltantes(cliente: SiifaClient, filtros: dict, bajadas: int) -> int | None:
+    """Cuántos seguimientos dice SIIFA que hay y no llegaron al informe.
+
+    Al bajar por partes, cada parte puede salir completa y aun así faltar lo
+    que no cae en ningún mes. La única forma de saberlo es preguntarle a SIIFA
+    el total. None si no se pudo preguntar (el servidor también puede estar
+    saturado para esto).
+    """
+    try:
+        total = cliente.contar_seguimientos(**filtros)
+    except SiifaApiError as exc:
+        logger.warning("No pude pedirle a SIIFA el total para comprobar el informe: %s", exc)
+        return None
+    if total is None:
+        return None
+    logger.info("SIIFA dice que hay %d seguimientos; el informe trae %d.", total, bajadas)
+    return max(0, total - bajadas)
+
+
 def _meses(ini: date, fin: date) -> list[tuple[date, date]]:
     """Parte el rango en tramos de un mes calendario."""
     tramos = []
@@ -362,6 +397,27 @@ def correr_diagnostico(cliente: SiifaClient) -> int:
     return 0
 
 
+def mostrar_campos_crudos(cliente: SiifaClient, factura: str) -> int:
+    """Muestra TAL CUAL lo que SIIFA devuelve de una factura, campo por campo.
+
+    El informe se queda sólo con las columnas que ya conocemos. Si SIIFA trae
+    algo más —por ejemplo, la decisión final de la EPS sobre una subsanación,
+    que hoy no sale en ninguna columna—, acá se ve con su nombre exacto, y
+    recién entonces se puede agregar al informe sin adivinar. No escribe nada,
+    ni en SIIFA ni en disco.
+    """
+    n = 0
+    for cruda in cliente.listar_seguimientos(numero_factura=factura):
+        n += 1
+        print(f"\n--- Seguimiento {n} ---")
+        print(json.dumps(cruda, ensure_ascii=False, indent=2, default=str))
+    if not n:
+        print(f"\nSIIFA no devolvió seguimientos de la factura {factura}.\n")
+        return 1
+    print(f"\n{n} seguimiento(s) de la factura {factura}.\n")
+    return 0
+
+
 def verificar_se_puede_guardar(ruta: Path) -> None:
     """Comprueba que el informe se va a poder guardar ANTES de bajarlo.
 
@@ -420,6 +476,12 @@ def main() -> None:
         help="Baja mes por mes. Cada consulta es mucho más liviana para el servidor "
         "del Ministerio. Se activa solo si la consulta completa no responde.",
     )
+    ap.add_argument(
+        "--ver-campos",
+        action="store_true",
+        help="Con --factura: muestra en pantalla todo lo que SIIFA manda de esa "
+        "factura, campo por campo. No guarda nada.",
+    )
     ap.add_argument("--verbose", action="store_true")
     perfiles.agregar_argumento(ap)
     args = ap.parse_args()
@@ -435,7 +497,10 @@ def main() -> None:
         logging.getLogger("httpx").setLevel(logging.WARNING)
         logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    if not args.diagnostico and not args.salida:
+    if args.ver_campos and not args.factura:
+        # Sin factura serían decenas de miles de registros en pantalla.
+        raise SystemExit("ERROR: --ver-campos va con --factura (ej. --factura HUS532426).")
+    if not args.diagnostico and not args.ver_campos and not args.salida:
         raise SystemExit("ERROR: falta --salida (o usar --diagnostico para revisar el sistema).")
 
     if args.salida:
@@ -463,6 +528,9 @@ def main() -> None:
         # de este archivo.
         perfiles.verificar_identidad(ips, cliente.nit_entidad())
 
+        if args.ver_campos:
+            raise SystemExit(mostrar_campos_crudos(cliente, args.factura))
+
         filtros = {
             "tipo_seguimiento": args.tipo,
             "tiene_respuesta": False if args.sin_respuesta else None,
@@ -470,14 +538,12 @@ def main() -> None:
             "registros_por_pagina": args.pagina_tam,
         }
         periodos_fallidos: list[str] = []
+        por_partes = bool(args.por_meses)
 
         try:
             if args.por_meses:
                 ini = _fecha(args.desde) or date(2025, 1, 1)
-                fin = _fecha(args.hasta) or (date.today() + timedelta(days=1))
-                # +1 día de margen: si el servidor del Ministerio va con otro
-                # horario, un registro de hoy podría quedar fechado 'mañana'
-                # y se perdería del informe.
+                fin = _fecha(args.hasta) or _fin_por_defecto()
                 logger.info(
                     "Bajando por meses, de %s a %s (cada mes es una consulta liviana).", ini, fin
                 )
@@ -503,6 +569,7 @@ def main() -> None:
             # contemplara el 500, una corrida donde los tres intentos se agotan
             # por tiempo terminaría sin informe en vez de pasar a meses.
             if (exc.status_code >= 500 or exc.status_code == 0) and not args.por_meses:
+                por_partes = True
                 if filas:
                     # Haber alcanzado a bajar un pedazo NO es razón para
                     # rendirse: un informe con un pedazo no le sirve a nadie.
@@ -519,7 +586,7 @@ def main() -> None:
                         "que es mucho más liviano para su servidor..."
                     )
                 ini = _fecha(args.desde) or date(2025, 1, 1)
-                fin = _fecha(args.hasta) or (date.today() + timedelta(days=1))
+                fin = _fecha(args.hasta) or _fin_por_defecto()
                 # Se pasa a meses PORQUE la consulta pesaba demasiado. Seguir
                 # pidiéndole tandas del mismo tamaño es repetir el error a
                 # pedazos: se achica también la tanda. Visto el 13-08-2026 con
@@ -546,7 +613,20 @@ def main() -> None:
             else:
                 raise SystemExit(f"\nNo se pudo consultar SIIFA: {exc}\n")
 
-    filas = _sin_repetidos(filas)
+        filas = _sin_repetidos(filas)
+        # Bajado por partes, cada mes puede salir completo y aun así faltar lo
+        # que no cae en ninguno. Con un rango pedido a mano no se compara: el
+        # total de SIIFA es de todo, no de ese rango.
+        faltan = None
+        if por_partes and not (args.desde or args.hasta) and not interrumpido and filas:
+            faltan = _faltantes(cliente, filtros, len(filas))
+            if faltan:
+                logger.warning(
+                    "OJO: faltan %d seguimiento(s) que SIIFA sí tiene y no cayeron en "
+                    "ningún mes recorrido. El informe queda INCOMPLETO.",
+                    faltan,
+                )
+
     if periodos_fallidos:
         logger.warning(
             "OJO: no se pudo traer %d período(s): %s. "
@@ -563,7 +643,7 @@ def main() -> None:
         return
 
     pedido = Path(args.salida)
-    incompleto = interrumpido or corte_parcial or bool(periodos_fallidos)
+    incompleto = interrumpido or corte_parcial or bool(periodos_fallidos) or bool(faltan)
     destino = ruta_para_informe_incompleto(pedido) if incompleto else pedido
     if incompleto and destino != pedido:
         logger.warning(

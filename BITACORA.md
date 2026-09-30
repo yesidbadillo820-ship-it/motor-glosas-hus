@@ -10,6 +10,118 @@
 
 ---
 
+### SIIFA — la revisión antes del barrido: una descarga cortada ya no pasa por completa, y el semáforo deja de inventar vencimientos (30-09)
+
+Antes de pedirle al auditor que bajara el informe completo de las cuatro IPS,
+se revisó a fondo el camino entero: la descarga, el semáforo y los datos
+reales. Tres revisores buscaron y cada hallazgo lo intentó refutar un cuarto.
+Salieron cinco defectos confirmados y varios más que se comprobaron con
+pruebas. Todos daban un dato falso en el barrido de hoy.
+
+**En la descarga (`siifa_client.py`, `siifa_reporte_seguimientos.py`):**
+- **Una descarga cortada se guardaba como completa.** Si el recorrido
+  terminaba antes de tiempo, el informe salía con el nombre bueno y el aviso
+  «Listo», sin marcarse como incompleto. Pasaba con una página que llegaba
+  vacía o con el tope fijo de 2.000 consultas. Con Socorro bastaba **un**
+  timeout: la tanda bajaba a 25 y quedaban por fuera 1.364 de los 68.839
+  registros, sin ningún aviso. Ahora el recorrido se compara contra el total
+  que anuncia SIIFA. Si no llega, sigue mes por mes o se guarda como
+  `_PARCIAL`. El tope crece con el tamaño del informe.
+- **Por meses se paraba en «hoy + 1 día».** Lo que una EPS registró con fecha
+  futura quedaba por fuera: las 748 de SANITAS en Socorro, con día y mes
+  invertidos. Ahora se llega hasta el 31-12. Además, al final se le pregunta a
+  SIIFA el total, y si falta algo el informe sale `_PARCIAL` con el número de
+  faltantes.
+
+**En el semáforo (`siifa_estado_tramite.py`):**
+- **Toda glosa reiterada salía «VENCIDA».** Los 7 días del hospital se
+  contaban desde la respuesta del hospital, no desde la reiteración, que el
+  informe no trae. Como la EPS tiene 10 días para decidir, casi todas nacían
+  vencidas y se podían dar por perdidas. Ahora dicen **«Subsanar YA»**, sin
+  fecha inventada.
+- **Devolución «INJUSTIFICADA (art. 6.3)» sin mirar el 6.2.** El informe
+  cantaba esa victoria aunque el hospital hubiera respondido tarde o con un
+  código de glosa. Ahora sólo la canta si la respuesta fue a tiempo con RE9601,
+  o con RE9501; en los demás casos pide revisar.
+- **Las devoluciones reiteradas no salían en «lo que le toca al hospital»**
+  ni en `--solo-accion-hus`.
+- **Otros tres casos:**
+  - un GTL002 sin texto se tomaba como reiterado, y ahora se toma como
+    levantado;
+  - una subsanación con RE9702 quedaba «esperando a la EPS», y ahora queda
+    cerrada;
+  - una glosa con fecha futura mostraba «Quedan 15 días», y ahora dice que es
+    un error de la EPS.
+- **Renglón TOTAL en el RESUMEN.** Cuenta cada devolución una sola vez:
+  sumar la columna contaba doble una devolución con líneas en dos etapas.
+
+Pruebas nuevas: 4 del recorrido de páginas, 3 de la descarga por meses y 8
+del semáforo. Todas fallan con el código de antes y pasan con el nuevo. Dos
+pruebas viejas se reescribieron porque exigían justo el vencimiento mal
+contado de la etapa 4.
+
+**Segunda revisión, sobre lo ya fusionado (PR #838):** tres revisores más
+intentaron tumbar los arreglos y confirmaron tres casos, que se corrigieron
+en seguida:
+- **Las filas repetidas contaban como traídas.** Si la EPS carga glosas
+  mientras se baja y la lista se corre, llegan filas repetidas. El recorrido
+  daba el informe por completo con las glosas nuevas por fuera. Ahora se
+  cuentan los seguimientos **distintos**.
+- **Una devolución de muchos renglones tapaba todo en pantalla.** Cada
+  renglón trae el valor de la factura entera, así que la misma devolución
+  llenaba las 25 filas visibles, y la pantalla decía «300 devoluciones» donde
+  había una. Ahora la lista va **por urgencia**: primero lo vencido, después
+  lo que vence antes. Los renglones de una devolución se muestran una vez,
+  con cuántos son, y el conteo es por factura.
+- **Las reiteradas sin fecha salían «dentro del plazo» y con 0 vencidas.**
+  Ahora van en su propio renglón, «plazo desconocido». En el RESUMEN, la
+  columna de vencidas dice «sin fecha» en las etapas 4 y 5.
+
+**Quedó para después (no toca el corte de hoy):**
+- Los plazos de la **EPS** no descuentan festivos. Del 16 al 30-09 no hay
+  ninguno, pero el 12-10 sí: en octubre el informe acusaría mora un día antes.
+  El repo ya tiene el calendario en `app/services/festivos_colombia.py`.
+- Las **objeciones SOAT** que viajan por otra puerta de SIIFA
+  (`SeguimientoFacturaObjecion`) no están en el informe. Falta sondearlas con
+  una factura SOAT conocida.
+- La mora de la EPS se cuenta desde la fecha de respuesta de Dinámica. En lo
+  que se cargó en SIIFA hace poco con una fecha vieja, la EPS lo recibió por su
+  portal en esa fecha, pero en SIIFA lo vio apenas ahora.
+
+### SIIFA — antes del barrido: las glosas que el hospital aceptó ya no acusan a la EPS (30-09)
+
+**Lo que pidió el auditor:** un barrido de las cuatro IPS a corte de hoy, con
+lo pendiente, lo ya respondido y su estado, y si la EPS ya contestó esas
+respuestas.
+
+**Lo que se encontró antes de bajar nada:** el semáforo
+(`siifa_estado_tramite.py`) no miraba con qué código respondió el hospital.
+Las glosas que el hospital **aceptó** (RE9702) y las devoluciones aceptadas
+(RE9701) quedaban en «respondida, esperando decisión de la EPS». A los 10 días
+el informe acusaba a la EPS de mora, y en una devolución decía que «se entiende
+injustificada»: una victoria inventada sobre algo que el propio hospital
+reconoció. Ahora van en su propio renglón, **«Aceptada por el hospital —
+cerrada»**, sin plazo y fuera de «la EPS en mora». Si la EPS igual registró una
+decisión, manda la decisión de la EPS.
+
+**Lo que se agregó:** `siifa_reporte_seguimientos.py --factura X --ver-campos`
+muestra en pantalla todo lo que SIIFA manda de una factura, tal cual, sin
+guardar nada. El informe no tiene hoy ninguna columna con la **decisión final
+de la EPS sobre una subsanación**, así que no se sabe si SIIFA la entrega. Con
+esto se averigua antes de agregarla. Toca, por ejemplo, con las 1.868
+subsanaciones de Socorro del 24-09.
+
+**De paso:** en `docs/CONTEXTO_SIIFA.md` la tabla de códigos decía que una
+devolución reiterada (DRE003) le da al hospital 7 días hábiles. Contradecía
+la sección 5.quater del mismo documento y al código. Se corrigió: una
+devolución reiterada se arregla por fuera de SIIFA (refacturar, nota crédito
+o conciliación).
+
+Pruebas nuevas: 5 del semáforo y 2 de `--ver-campos`. Todas las de SIIFA
+pasan: 261.
+
+**Queda pendiente:** que el auditor baje el informe completo de las cuatro IPS
+para hacer el barrido.
 ### El ADRES de la 411355 (GL-4681): la observación copiada seis veces y el «CUPS» de un material (29-09)
 
 **Lo que llegó:** el pantallazo de la **GL-4681**, la **HUS0000411355** del
