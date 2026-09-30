@@ -10,6 +10,57 @@
 
 ---
 
+### La medición de la fase 0: dónde está la plata de las glosas (30-09)
+
+**Lo que se hizo:** Yesid corrió `tools\CONTAR_GLOSAS_POR_FAMILIA.cmd` en
+`C:\motor-glosas\repo` (sesión normal). Cuenta las glosas guardadas en el motor en
+los últimos 90 días: **4.691 conceptos, $7.679.439.012 objetados**. Solo son cifras,
+sin datos de pacientes, y el CSV quedó en
+`data\conteos\conteo_glosas_20260930_1314.csv`.
+
+**Lo que dicen las cifras (comprobado, salen del CSV):**
+
+| Familia | Conceptos | % | Valor |
+|---|---|---|---|
+| SIN CÓDIGO | 1.429 | 30,5 % | $6.858.076.047 |
+| TA | 2.078 | 44,3 % | $314.467.912 |
+| SO | 121 | 2,6 % | $250.865.304 |
+| AU | 428 | 9,1 % | $173.253.459 |
+| CO | 520 | 11,1 % | $40.903.920 |
+| CL | 31 | 0,7 % | $22.264.675 |
+| FA | 84 | 1,8 % | $19.607.695 |
+
+- **Quién escribió el escrito:**
+  - Groq: 1.497 conceptos ($578M);
+  - sin IA (texto fijo o plantilla): 1.769 ($243M);
+  - sin dato: 1.425 ($6.858M).
+- **COOSALUD es el 59,7 % de los conceptos y el 81 % de la plata** ($6.228M).
+
+**Lo que eso cambia del plan:**
+- **El 89 % de la plata está en conceptos sin código de glosa y sin quién los
+  escribió.** Son casi los mismos 1.425 a 1.429. Todavía no se sabe qué son:
+  - puede ser lo importado de recepción que el motor nunca analizó;
+  - puede que el valor guardado sea el de la factura entera y no el objetado
+    (un promedio de $4,8M por concepto, contra $151.000 en TA).
+  - Para saberlo hay una consulta de solo cifras (en el chat del 30-09).
+  - **Hasta saberlo no se escoge por dónde empezar el generador.**
+- **Entre los que tienen código, el orden es TA, SO y AU:**
+  - **TA** tiene el 44 % de los conceptos;
+  - **SO** tiene pocos (121) pero valen mucho ($251M, unos $2M cada uno);
+  - **AU** le sigue en plata.
+  - **CL, donde se ha ido casi todo el trabajo de septiembre** (GL-4653,
+    GL-4677, GL-4680, GL-4684), es el 0,7 % de los conceptos y $22M.
+
+**Visto de paso:**
+- **197 conceptos ($52M) están con la entidad «OTRA / SIN DEFINIR».**
+- **El Dispensario aparece con dos nombres:** «DISPENSARIO MEDICO» (296) y
+  «DIRECCION DE SANIDAD EJERCITO - DISPENSA…» (360). Lo mismo pasa con AXA
+  COLPATRIA. Así, las cifras de una misma entidad salen partidas.
+- **Las glosas de prueba** GL-4685 a GL-4688 están dentro de la cuenta; son 5 y
+  no mueven las cifras.
+
+---
+
 ### El plan para que el motor funcione sin pagar IA (30-09)
 
 **Lo que pidió Yesid**, después de la prueba de cinco casos: «haz un plan
