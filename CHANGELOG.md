@@ -1,5 +1,51 @@
 # Registro de cambios
 
+## Sesión 30-sep-2026 — `SERVICIOS FACTURADOS`: 34 códigos sin su sufijo
+
+El export del DGH del 25-09 nombra la columna del código de servicio
+**`SERVICIOS FACTURADOS`**, que no estaba en `COLUMNAS_DGH_SERVICIOS["codigo"]`.
+`leer_servicios_dgh()` cayó al respaldo (`cups or cod_med`) y tomó
+`SLNSERPRO_CUPS`, que trae el código **sin el sufijo** que el DGH sí le pone:
+171 de los 1.416 renglones del export difieren (`903883H`/`903883`,
+`881302AMB`/`881302`, `129A02H`/`129A02`). En el lote del Dispensario 25-sep
+eso son **34 de 104 `SLNSERPRO` no cargables**.
+
+`verificar_reglas()` no lo vio porque compara con `variantes_codigo()`, que
+—correctamente, para *emparejar*— trata `903883` y `903883H` como el mismo
+código. Emparejar y escribir no son lo mismo.
+
+**`tools/_cruce_dgh.py`** — se agregan `SERVICIOS FACTURADOS` y
+`SERVICIOS_FACTURADOS` a los alias de `codigo`. La lista se amplía, no se
+corrige: el DGH ya ha usado cuatro nombres para esa columna y los exports
+viejos deben seguir funcionando. Verificado sobre los 11 exports del histórico:
+ninguno trae dos de esos nombres a la vez, así que ninguno cambia de columna.
+Tras el cambio, los 104 códigos del lote coinciden **verbatim** con el export
+(antes 34 no).
+
+**`AVISO_SOLO_VALOR`** (nuevo) — un cruce que gana por los motivos de valor sin
+ningún motivo de nombre baja a MEDIA y se marca «cruzó por el valor, no por el
+nombre: confirmar el renglón», así que entra a la hoja REVISAR por la regla que
+ya existía (`aviso` o BAJA/SIN CRUCE). Es el simétrico de `AVISO_NOMBRE`
+(código igual, nombre distinto), que sí existía. Los dos renglones más caros
+del lote (implantes de $5.369.500 y $3.072.100, cruzados contra «SUTURAS
+MENISCALES» y «PLACA PARA RADIO DISTAL») quedaban en MEDIA sin alerta y no
+llegaban a REVISAR. **No cambia ningún `SLNSERPRO`**: verificado byte a byte
+sobre el lote.
+
+Efecto en REVISAR de los lotes del histórico (los códigos no se mueven):
+Dispensario 25-sep 0→2, SALUD TOTAL 9-sep 22→26, CAPITAL 2→2, MUTUAL 8-sep
+3→3, MUTUAL 7-sep 1→1, CAJACOPI 0→0.
+
+9 pruebas nuevas en `test_cruce_dgh.py`: el alias nuevo, el respaldo al CUPS con
+su aviso, y los tres desenlaces del cruce por valor (se marca, no se marca
+cuando el nombre también cuadra, no se marca cuando la entidad no manda nombre).
+
+`tests/test_tools` + `tests/test_services`: 9.818 pasan. Dos fallas ajenas al
+cambio, ambas reproducibles sin él: `test_entorno_de_pruebas` (LibreOffice
+ausente en el contenedor) y `test_la_gl4679_boton::test_la_ficha_de_campos_no_
+queda_encima_del_escrito`, que sólo falla cuando corre la suite completa —
+dependencia de orden que ya venía en `motor-glosas`.
+
 ## Sesión 24-sep-2026 (noche, 2) — ADRES: DGH contestó, y las 3 que faltaban
 
 Yesid subió el archivo de las 9 y DGH dejó entrar 6

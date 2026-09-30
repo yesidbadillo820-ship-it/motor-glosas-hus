@@ -5210,6 +5210,71 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 30-09-2026 — El DGH le cambió el nombre a una columna, y 34 códigos iban mal
+
+**El botón no pasó el archivo del Dispensario del 25 de septiembre.** No era el
+archivo de la entidad: sus columnas son las de siempre. **El que cambió fue el
+export del DGH.**
+
+Esa columna —la del código del servicio, la que llena `SLNSERPRO`— antes se
+llamaba `SERVICIOS DGH`. En este export llegó como **`SERVICIOS FACTURADOS`**.
+El motor no la reconoció y se fue por la columna del CUPS.
+
+**Y ahí estaba lo grave.** La columna del CUPS trae el código **pelado**:
+
+| Lo que el DGH tiene de verdad | Lo que decía la columna del CUPS |
+|---|---|
+| `903883H` | `903883` |
+| `881302AMB` | `881302` |
+| `129A02H` | `129A02` |
+
+Sin la `H` (hospitalización) ni el `AMB` (ambulatorio), **esos renglones no se
+pueden cargar**. Eran **34 de los 104** del lote. El archivo se veía bien y el
+DGH lo habría rechazado en un tercio de los renglones.
+
+Ya quedó: se agregó el nombre nuevo a la lista de nombres que el motor
+reconoce, y los 104 códigos coinciden ahora **letra por letra** con el export.
+Se verificó factura por factura. Ningún lote anterior cambió (los exports
+viejos siguen usando su propio nombre de columna).
+
+**Por qué la lista se amplía y no se corrige:** el DGH ya le ha puesto cuatro
+nombres a esa misma columna (`SERVICIOS DGH`, `SERVICOS DGH` sin la I,
+`SLNSERPRO_SERVICIO` y ahora `SERVICIOS FACTURADOS`). Se agregan, no se
+reemplazan, para que los exports viejos sigan sirviendo.
+
+**El lote del Dispensario 25-sep quedó así:**
+
+| | |
+|---|---|
+| Facturas | 49 |
+| Renglones | 104 de 104 cruzados |
+| Confianza | ALTA 95 · MEDIA 9 · BAJA 0 |
+| Servicios vacíos | 0 |
+| Total glosado | $64.261.866 |
+
+En las 49 facturas lo glosado no pasa de lo facturado ni del saldo, y ninguna
+está glosada al 100 %. No hay glosas dobles.
+
+**Segundo arreglo: los renglones caros ya no pasan callados.** Dos renglones
+cruzaron **por el valor, no por el nombre** — y son los dos más caros del lote:
+
+| Factura | Valor | El Dispensario dice | El DGH lo tiene como |
+|---|---|---|---|
+| HUS0000557404 | $5.369.500 | TORNILLO DE ANCLAJE CORKSCREW FT 3.5 MM DOBLE SUTURA | `FMO01684` SUTURAS MENISCALES |
+| HUS0000559500 | $3.072.100 | PL. RAD. DIST. VOLAR II COLUMNA IZQ | `FMO00651` PLACA PARA RADIO DISTAL DE ÁNGULO VARIABLE |
+
+Antes esos dos **no salían en la hoja REVISAR**: quedaban en confianza MEDIA y
+nadie los volvía a mirar. Ahora, cuando un cruce se gana sólo con la plata y el
+nombre no lo respalda, se marca con el aviso «cruzó por el valor, no por el
+nombre» y va a REVISAR. El código escrito no cambia — lo único que cambia es
+que el auditor lo ve.
+
+El del tornillo conviene confirmarlo con el cirujano: el hospital facturó
+«SUTURAS MENISCALES» por exactamente esos $5.369.500 y no hay otro renglón de
+la factura con ese valor, así que la plata apunta ahí; y un anclaje Corkscrew
+con doble sutura sí es el implante de una reparación meniscal. Pero el nombre
+no lo confirma y son cinco millones.
+
 ### 30-09-2026 — Las 12 del Dispensario con el GI en #N/D: ninguna consta subida completa
 
 **La pregunta de Yesid.** Doce filas del Dispensario tienen el GI en #N/D.

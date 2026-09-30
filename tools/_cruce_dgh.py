@@ -37,11 +37,19 @@ COLUMNAS_DGH_SERVICIOS = {
     # "SERVICOS DGH" (sin la I) es como sale el encabezado en algunos exports:
     # sin ese alias la columna del código se perdía y el archivo salía con
     # SLNSERPRO vacío aunque el cruce sí hubiera encontrado el renglón.
+    # El DGH le cambia el nombre a esta columna entre exports: «SERVICIOS DGH»,
+    # «SERVICOS DGH» (sin la I), «SLNSERPRO_SERVICIO» y —desde el export del
+    # 25-09-2026— «SERVICIOS FACTURADOS». Si el alias falta, el lector se va por
+    # la del CUPS, que trae el código PELADO: escribe 903883 donde el DGH tiene
+    # 903883H y 881302 donde tiene 881302AMB, y esos renglones no se pueden
+    # cargar. Por eso la lista se amplía en vez de corregirse.
     "codigo": {
         "SERVICIOS DGH",
         "SERVICIOS_DGH",
         "SERVICOS DGH",
         "SERVICOS_DGH",
+        "SERVICIOS FACTURADOS",
+        "SERVICIOS_FACTURADOS",
         "SLNSERPRO SERVICIO",
         "SLNSERPRO_SERVICIO",
     },
@@ -472,6 +480,10 @@ AVISO_SIN_FACTURA = "la factura no está en el export del DGH"
 AVISO_SIN_CRUCE = "no se identificó el servicio: completar a mano"
 AVISO_DEBIL = "cruce débil: verificar antes de subir"
 AVISO_NOMBRE = "el nombre del servicio no coincide con el del DGH: confirmar el renglón"
+# Cruzó porque la plata cuadra al peso, pero el nombre no lo confirma. Suele
+# acertar (el hospital factura el implante con otro nombre), y suele ser de los
+# renglones más caros: el auditor tiene que verlo antes de subirlo.
+AVISO_SOLO_VALOR = "cruzó por el valor, no por el nombre: confirmar el renglón"
 
 
 class Cruce:
@@ -803,10 +815,23 @@ def resolver_servicio(
     confianza = (
         "ALTA" if mejor_pts >= UMBRAL_ALTA else "MEDIA" if mejor_pts >= UMBRAL_MEDIA else "BAJA"
     )
+    # ¿Se ganó por el nombre o sólo por la plata? Los motivos lo dicen.
+    por_nombre = any(
+        m.startswith(("nombre", "palabras propias", "único con esas palabras propias"))
+        for m in mejor_motivos
+    )
+    por_valor = any(m.startswith(("valor", "cuadra con el total")) for m in mejor_motivos)
+
     aviso = ""
     if "¡el nombre no concuerda!" in mejor_motivos:
         confianza = "MEDIA" if confianza == "ALTA" else confianza
         aviso = AVISO_NOMBRE
+    elif por_valor and not por_nombre and formas:
+        # La entidad mandó un nombre y no fue lo que identificó el renglón: lo
+        # identificó el valor. Baja a MEDIA y va a REVISAR, aunque el puntaje
+        # alcance para ALTA.
+        confianza = "MEDIA" if confianza == "ALTA" else confianza
+        aviso = AVISO_SOLO_VALOR
     elif confianza == "BAJA":
         aviso = AVISO_DEBIL
     return Cruce(mejor, confianza, ", ".join(mejor_motivos), round(mejor_pts, 2), aviso)
