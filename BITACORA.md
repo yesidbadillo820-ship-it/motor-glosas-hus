@@ -51,6 +51,42 @@ sin datos de pacientes, y el CSV quedó en
   - **CL, donde se ha ido buena parte del trabajo de septiembre** (GL-4653,
     GL-4677, GL-4680, GL-4684), es el 0,7 % de los conceptos y $22M.
 
+**Qué son los 1.429 «sin código»** (comprobado con una consulta de solo cifras
+sobre `data\motorglosas.db` y en el código de `recepcion_service.py`):
+- **Los crea el importador de recepción, no el análisis.** Es un renglón por
+  factura u objeción, con el valor total de la objeción y sin código de
+  glosa (`modelo_ia = importacion_recepcion`). 1.425 nunca pasaron por el
+  motor.
+- **Por estado:**
+  - RADICADA: 862, que entran «pendientes de análisis»;
+  - EXTEMPORÁNEA: 512, que entran **ya con su texto fijo, sin IA**;
+  - RATIFICADA: 30, también con texto fijo;
+  - LEVANTADA: 13; otros, 12.
+- **Por tipo de glosa del Excel:** administrativa 1.172, mixta 192 y médica 34.
+- **Entidades:** COOSALUD 962, Dirección de Sanidad Ejército-Dispensario 299 y
+  ADRES 81.
+- **El valor:** el más alto es $151M; 163 conceptos valen $10M o más, y 103
+  tienen el valor objetado igual al de la factura entera.
+- **Quién escribe lo que sí tiene código:**
+
+  | Familia | Quién | Conceptos | Valor |
+  |---|---|---|---|
+  | SO | Groq | 121 | $251M |
+  | TA | sin IA | 1.769 | $243M |
+  | AU | Groq | 428 | $173M |
+  | TA | Groq | 309 | $71M |
+  | CO | Groq | 520 | $41M |
+  | CL | Groq | 31 | $22M |
+  | FA | Groq | 84 | $20M |
+
+  **El 85 % de TA ya sale sin IA.** Lo que Groq escribe con más plata es SO,
+  luego AU. Por ahí empieza el generador: SO, AU, CO, la parte de TA que
+  escribe Groq, y CL de último.
+- **Falta saber** cuánta plata hay en cada estado de la cola, cuántas facturas
+  de la cola ya tienen conceptos analizados (podría estar contada dos veces) y
+  cuántas pendientes ya vencieron. Hay una segunda consulta para eso (en el
+  chat del 30-09).
+
 **Visto de paso:**
 - **197 conceptos ($52M) están con la entidad «OTRA / SIN DEFINIR».**
 - **El Dispensario aparece con dos nombres:** «DISPENSARIO MEDICO» (296) y

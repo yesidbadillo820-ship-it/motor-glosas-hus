@@ -164,3 +164,18 @@ def test_el_bot_dice_desde_donde_y_como_en_powershell():
     texto = (RAIZ / "tools" / "CONTAR_GLOSAS_POR_FAMILIA.cmd").read_bytes().decode("ascii")
     assert "C:\\motor-glosas\\repo" in texto
     assert ".\\tools\\CONTAR_GLOSAS_POR_FAMILIA.cmd" in texto
+
+
+def test_una_base_de_0_bytes_tampoco_sirve(tmp_path, monkeypatch, capsys):
+    """En el PC hay un glosas.db de 0 bytes al lado de la base buena."""
+    from sqlalchemy import create_engine
+
+    import app.database as database
+
+    vacia = tmp_path / "glosas.db"
+    vacia.write_bytes(b"")
+    monkeypatch.setattr(database, "engine", create_engine(f"sqlite:///{vacia}"))
+    monkeypatch.setattr(cgf, "RAIZ", tmp_path)
+
+    assert cgf.main([]) == 2
+    assert "En esta carpeta no está la base del motor" in capsys.readouterr().out

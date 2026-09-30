@@ -93,9 +93,11 @@ def _que_base() -> tuple[str, bool]:
     """(cuál base se va a leer, si existe), sin mostrar contraseñas.
 
     30-09-2026 — Yesid la corrió desde `D:\\USUARIO CARTERA\\Documents\\
-    motor-glosas-hus`, que no es la carpeta donde corre el motor. La base
-    (`glosas.db`) se busca en la carpeta del repositorio: desde otra copia se
-    cuenta otra base, o ninguna, y SQLite crearía un archivo vacío.
+    motor-glosas-hus`, que no es la carpeta donde corre el motor. La base es
+    la que dice el `.env` de la carpeta (en el PC del motor,
+    `data\\motorglosas.db`); sin `.env`, `glosas.db` en la raíz. Desde otra
+    copia se cuenta otra base, o ninguna: SQLite crearía un archivo vacío, y
+    en el PC ya hay un `glosas.db` de 0 bytes (bitácora). Vacía no cuenta.
     """
     sys.path.insert(0, str(RAIZ))
     from app.database import engine
@@ -103,7 +105,7 @@ def _que_base() -> tuple[str, bool]:
     url = engine.url
     if url.drivername.startswith("sqlite"):
         ruta = url.database or ""
-        return ruta, bool(ruta) and Path(ruta).is_file()
+        return ruta, bool(ruta) and Path(ruta).is_file() and Path(ruta).stat().st_size > 0
     return f"{url.drivername} en {url.host}/{url.database}", True
 
 
