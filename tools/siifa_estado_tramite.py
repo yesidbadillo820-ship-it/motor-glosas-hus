@@ -377,11 +377,71 @@ def resumen(evaluadas: list[dict]) -> list[tuple]:
             len(agg[e]),
             len({str(f.get("numero_factura") or "") for f in agg[e]}),
             valor_total(agg[e]),
-            sum(1 for f in agg[e] if str(f["situacion"]).startswith("VENCIDA")),
+            # En las etapas sin fecha en el informe no se sabe si está vencida:
+            # un 0 ahí afirmaba «nada vencido» sobre reiteradas de febrero.
+            SIN_FECHA
+            if e in ETAPAS_SIN_FECHA
+            else sum(1 for f in agg[e] if str(f["situacion"]).startswith("VENCIDA")),
         )
         for e in orden
         if e in agg
     ]
+
+
+SIN_FECHA = "sin fecha"
+ETAPAS_SIN_FECHA = {POR_SUBSANAR, SUBSANADA}
+
+
+def _vencida(f: dict) -> bool:
+    return str(f.get("situacion") or "").startswith("VENCIDA")
+
+
+def _futura(f: dict) -> bool:
+    return str(f.get("situacion") or "").startswith("Formulada con fecha futura")
+
+
+def urgencia(f: dict) -> tuple:
+    """Orden de la lista de acción: primero lo que ya se venció, después lo
+    que vence antes, y al final lo que no depende de un plazo en SIIFA.
+
+    Ordenar sólo por valor dejaba arriba los renglones de una devolución —cada
+    uno trae el valor de la factura entera— y la glosa que vencía mañana
+    quedaba fuera de las 25 que se ven en pantalla.
+    """
+    valor = -a_entero(f.get("valor_glosa"))
+    if _vencida(f):
+        return (0, "", valor)
+    if f["etapa"] == SIN_RESPONDER and not _futura(f):
+        return (1, str(f.get("vence") or "9999"), valor)
+    if f["etapa"] == POR_SUBSANAR:
+        return (2, "", valor)
+    if f["etapa"] == DEV_REITERADA:
+        return (4, "", valor)
+    return (3, "", valor)
+
+
+def _una_por_devolucion(filas: list[dict]) -> list[tuple[dict, int]]:
+    """Para la pantalla: los renglones de una misma devolución en la misma
+    situación se muestran una vez, con cuántos son. SIIFA repite la factura en
+    cada renglón, y 170 renglones de una devolución tapaban todo lo demás."""
+    salida: list[tuple[dict, int]] = []
+    vistas: dict[tuple, int] = {}
+    for f in filas:
+        if not _es_devolucion(f):
+            salida.append((f, 1))
+            continue
+        clave = (str(f.get("numero_factura") or ""), f["etapa"], f["situacion"])
+        if clave in vistas:
+            fila, n = salida[vistas[clave]]
+            salida[vistas[clave]] = (fila, n + 1)
+        else:
+            vistas[clave] = len(salida)
+            salida.append((f, 1))
+    return salida
+
+
+def _facturas(filas: list[dict]) -> int:
+    return len({str(f.get("numero_factura") or "") for f in filas})
 
 
 def _pesos(valor: object) -> str:
@@ -413,32 +473,45 @@ def mostrar(evaluadas: list[dict], hoy: date) -> None:
         print()
         print("LO QUE LE TOCA AL HOSPITAL")
         print("-" * 88)
-        vencidas = [f for f in mias if str(f["situacion"]).startswith("VENCIDA")]
+        vencidas = [f for f in mias if _vencida(f)]
         if vencidas:
             print(f"  {len(vencidas)} con el plazo VENCIDO — {_pesos(valor_total(vencidas))}")
+        por_subsanar = [f for f in mias if f["etapa"] == POR_SUBSANAR]
+        if por_subsanar:
+            print(
+                f"  {len(por_subsanar)} reiteradas por subsanar — "
+                f"{_pesos(valor_total(por_subsanar))} — plazo desconocido: el informe "
+                "no trae la fecha de la reiteración"
+            )
+        futuras = [f for f in mias if _futura(f)]
+        if futuras:
+            print(
+                f"  {len(futuras)} con fecha de formulación futura (error de la EPS) — "
+                f"{_pesos(valor_total(futuras))}"
+            )
         por_fuera = [f for f in mias if f["etapa"] == DEV_REITERADA]
         if por_fuera:
             print(
-                f"  {len(por_fuera)} devoluciones reiteradas — {_pesos(valor_total(por_fuera))} "
-                "— por fuera de SIIFA (refacturar, nota crédito o conciliación)"
+                f"  {_facturas(por_fuera)} devolución(es) reiterada(s) ({len(por_fuera)} "
+                f"renglones) — {_pesos(valor_total(por_fuera))} — por fuera de SIIFA "
+                "(refacturar, nota crédito o conciliación)"
             )
-        proximas = [
-            f
-            for f in mias
-            if not str(f["situacion"]).startswith("VENCIDA") and f["etapa"] != DEV_REITERADA
-        ]
+        apartadas = {id(f) for f in vencidas + por_subsanar + futuras + por_fuera}
+        proximas = [f for f in mias if id(f) not in apartadas]
         if proximas:
-            print(f"  {len(proximas)} sin plazo vencido — {_pesos(valor_total(proximas))}")
+            print(f"  {len(proximas)} dentro del plazo — {_pesos(valor_total(proximas))}")
         print()
         print(f"  {'Factura':<13}{'Etapa':<32}{'Valor':>14}  Situación")
-        for f in sorted(mias, key=lambda x: -a_entero(x.get("valor_glosa")))[:25]:
+        lista = _una_por_devolucion(sorted(mias, key=urgencia))
+        for f, n in lista[:25]:
+            renglones = f" ({n} renglones)" if n > 1 else ""
             print(
                 f"  {str(f.get('numero_factura') or ''):<13}"
                 f"{f['etapa'][:31]:<32}"
-                f"{_pesos(f.get('valor_glosa')):>14}  {f['situacion']}"
+                f"{_pesos(f.get('valor_glosa')):>14}  {f['situacion']}{renglones}"
             )
-        if len(mias) > 25:
-            print(f"  ... y {len(mias) - 25} más (están en el Excel).")
+        if len(lista) > 25:
+            print(f"  ... y {len(lista) - 25} más (están en el Excel).")
 
     ganadas = [f for f in evaluadas if f["etapa"] == LEVANTADA]
     if ganadas:
@@ -522,7 +595,7 @@ def escribir_xlsx(evaluadas: list[dict], ruta: Path) -> None:
     for etapa, toca, n, nf, v, venc in resumen(evaluadas):
         ws0.append([etapa, toca, n, nf, v, venc])
         ws0.cell(row=ws0.max_row, column=5).number_format = '"$"#,##0'
-        if venc:
+        if isinstance(venc, int) and venc:
             ws0.cell(row=ws0.max_row, column=6).fill = rojo
     # Sumar la columna de arriba cuenta dos veces una devolución con líneas en
     # dos etapas: el total va calculado aparte, con la misma regla de siempre.
@@ -538,7 +611,7 @@ def escribir_xlsx(evaluadas: list[dict], ruta: Path) -> None:
 
     mias = [f for f in evaluadas if le_toca_al_hospital(f)]
     if mias:
-        hoja("ACCION_HOSPITAL", sorted(mias, key=lambda x: -a_entero(x.get("valor_glosa"))))
+        hoja("ACCION_HOSPITAL", sorted(mias, key=urgencia))
     ganadas = [f for f in evaluadas if f["etapa"] == LEVANTADA]
     if ganadas:
         hoja("LEVANTADAS", sorted(ganadas, key=lambda x: -a_entero(x.get("valor_glosa"))))

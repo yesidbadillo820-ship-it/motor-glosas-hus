@@ -308,6 +308,12 @@ class SiifaClient:
         # guardara como si fuera el censo completo.
         total_anunciado: int | None = None
         tope = MAX_PAGINAS
+        # `entregados` sirve para calcular la página; para saber si se trajo
+        # todo se cuentan los seguimientos DISTINTOS. Si la EPS carga glosas
+        # mientras se baja y la lista se corre, llegan filas repetidas: contarlas
+        # como traídas daba el informe por completo con glosas de menos.
+        distintos: set = set()
+        sin_id = 0
 
         while consultas <= tope:
             consultas += 1
@@ -394,6 +400,11 @@ class SiifaClient:
                 resultado = resultado[ya_vistos:]
 
             for fila in resultado:
+                ident = _id_seguimiento(fila)
+                if ident:
+                    distintos.add(ident)
+                else:
+                    sin_id += 1
                 yield fila
             entregados += len(resultado)
 
@@ -407,19 +418,20 @@ class SiifaClient:
 
             # Fin del recorrido: ya se trajo todo, o la última página vino
             # incompleta (menos registros de los pedidos).
-            if total_registros and entregados >= int(total_registros):
+            if total_registros and len(distintos) + sin_id >= int(total_registros):
                 break
             if recibidos < tam:
                 break
         else:
             logger.warning("Se alcanzó el tope de %d consultas — corto por seguridad.", tope)
 
-        if total_anunciado and entregados < total_anunciado:
+        traidos = len(distintos) + sin_id
+        if total_anunciado and traidos < total_anunciado:
             # status 0 = «no alcanzó», igual que un timeout: quien llama ya sabe
             # qué hacer con eso (seguir mes por mes, o guardar como _PARCIAL).
             raise SiifaApiError(
                 0,
-                f"El recorrido se cortó en {entregados} de {total_anunciado} registros: "
+                f"El recorrido se cortó en {traidos} de {total_anunciado} registros: "
                 "el informe no está completo.",
             )
 
@@ -602,6 +614,19 @@ def _es_timeout_del_servidor(resp: "httpx.Response") -> bool:
     """
     texto = (resp.text or "").lower()
     return "timeout expired" in texto or "timeout period elapsed" in texto
+
+
+def _id_seguimiento(fila: dict) -> str:
+    """El id del seguimiento, como lo usa el informe para quitar repetidos."""
+    return str(
+        buscar_clave(
+            fila,
+            "idSeguimientoFactura",
+            "IdSeguimientoFactura",
+            "idSeguimientoFacturaGlosa",
+            default="",
+        )
+    )
 
 
 def _huella_pagina(resultado: list) -> str:
