@@ -24333,8 +24333,13 @@ vez que se vuelvan a analizar. Falta:
     entero (297).
 
     Falta:
-    - **Fusionar el PR #844** y confirmar que el PC lo tiene (autodespliegue,
-      sesión normal).
+    - ~~**Fusionar el PR #844.**~~ **Hecho:** Yesid lo fusionó el 30-09 a las
+      11:42 (hora de Colombia). En GitHub los trabajos no corrieron (sin
+      minutos; se relanzaron una vez). Falta confirmar que el PC lo tiene
+      (autodespliegue, sesión normal).
+    - **Lo que vino después de la fusión va en un PR nuevo:** cada causal con
+      su valor (caso 2; commit `e96a8c60`, 7 pruebas). La ARL del caso 5 quedó
+      a medias, sin terminar.
     - **Volver a correr los casos 1, 2 y 4 de la prueba**, para comprobar con
       la IA de verdad que no afirma soportes y que sale un solo encabezado.
       Borrar después esas glosas de prueba.
