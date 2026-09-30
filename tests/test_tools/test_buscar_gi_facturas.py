@@ -1,0 +1,190 @@
+"""Pruebas del buscador de en que paquete GI quedo cada factura.
+
+30-09-2026. Doce facturas del Dispensario quedaron con el GI en #N/D en el
+consolidado y el auditor pidio MIRAR antes de ponerles numero. Lo que se
+cuida aca: el bot solo muestra evidencia que existe (pantallazos, reportes
+del robot, archivos de las carpetas GI), nunca confunde un numero suelto con
+una factura, y no decide por el auditor cuando la factura aparece en varios
+paquetes o en ninguno.
+"""
+
+from __future__ import annotations
+
+import csv
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import openpyxl
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(RAIZ / "tools"))
+
+import buscar_gi_facturas as bot  # noqa: E402
+
+pytest.importorskip("PIL", reason="hace falta Pillow para fabricar los PNG de prueba")
+
+
+def _png(ruta: Path) -> None:
+    from PIL import Image
+
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGB", (40, 30), (240, 240, 250)).save(ruta)
+
+
+def _reporte(ruta: Path, filas: list[tuple[str, int, str, str]]) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    with ruta.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["factura", "objeciones", "estado", "detalle"])
+        w.writerows(filas)
+
+
+def _xlsx(ruta: Path, filas: list[list], hoja: str = "Hoja1") -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    wb = openpyxl.Workbook()
+    wb.active.title = hoja
+    for f in filas:
+        wb.active.append(f)
+    wb.save(ruta)
+
+
+@pytest.fixture
+def disco(tmp_path, monkeypatch):
+    """El disco del auditor: dos paquetes GI, la carpeta del robot y un
+    reporte suelto."""
+    monkeypatch.setattr(bot, "EVIDENCIAS_ROBOT", [])
+    docs = tmp_path / "Documents"
+    g62 = docs / "GI-33-5462-2026"
+    _png(g62 / "HUS549713_20260910_120000.png")
+    _reporte(
+        g62 / "reporte_GI-33-5462-2026.csv",
+        [
+            ("HUS0000549713", 3, "OK", ""),
+            ("HUS0000551425", 3, "OK", "quedo 1 de 3"),
+            ("HUS0000551822", 2, "OK", ""),
+        ],
+    )
+    _xlsx(
+        g62 / "respuestas_glosa_GI-33-5462-2026.xlsx",
+        [
+            ["FACTURA", "CODIGO", "VALOR"],
+            ["HUS0000551425", "TA0201", 546722],  # un valor igual a otra factura
+            ["HUS0000551425", "TA0801", 1000],
+            ["HUS0000549713", "SO0101", 2000],
+        ],
+    )
+    g86 = docs / "GI-33-5486-2026"
+    _reporte(g86 / "reporte_GI-33-5486-2026.csv", [("HUS0000548558", 1, "SIN_DIALOGO", "")])
+    _reporte(
+        docs / "GI-33-5500-2026" / "reporte_GI-33-5500-2026.csv",
+        [("HUS0000551822", 1, "OK", "")],
+    )
+    _reporte(
+        docs / "SIMED 31AGO" / "reporte_glosa_31ago.csv",
+        [("HUS0000541223", 1, "NO_PENDIENTE", "Factura 541223 no esta en pendientes")],
+    )
+    robot = tmp_path / "evidencias_glosa"
+    _png(robot / "HUS549713_20260915_101010.png")
+    return docs, robot
+
+
+def _correr(capsys, disco, *facturas, extra=()):
+    docs, robot = disco
+    args = [*facturas, "--raiz", str(docs), "--buscar-tambien", str(robot), *extra]
+    assert bot.main(args) == 0
+    return capsys.readouterr().out
+
+
+def _bloque(salida: str, factura: str) -> str:
+    """El pedazo de la salida que habla de una factura."""
+    trozo = salida.split(factura, 1)[1]
+    return trozo.split("=" * 78, 1)[0]
+
+
+class TestLoQueMuestra:
+    def test_pantallazos_reporte_y_respuestas_de_un_paquete(self, capsys, disco):
+        salida = _correr(capsys, disco, "HUS0000549713")
+        b = _bloque(salida, "HUS0000549713")
+        assert "10/09/2026  GI-33-5462-2026" in b
+        assert "15/09/2026  (fuera de carpeta GI)" in b
+        assert "reporte_GI-33-5462-2026.csv: OK (3 objeciones)" in b
+        assert "respuestas_glosa_GI-33-5462-2026.xlsx: 1 renglones" in b
+        assert "=> aparece en GI-33-5462-2026" in b
+
+    def test_el_detalle_del_robot_sale_tal_cual(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "551425"), "HUS0000551425")
+        assert "OK (3 objeciones) quedo 1 de 3" in b
+        assert "respuestas_glosa_GI-33-5462-2026.xlsx: 2 renglones" in b
+
+    def test_en_varios_paquetes_decide_el_auditor(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "HUS551822"), "HUS0000551822")
+        assert "VARIOS: GI-33-5462-2026, GI-33-5500-2026 -> decide el auditor" in b
+
+    def test_un_reporte_fuera_de_carpeta_gi_no_inventa_paquete(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "HUS0000541223"), "HUS0000541223")
+        assert "NO_PENDIENTE" in b
+        assert "no aparece en ninguna carpeta GI" in b
+
+
+class TestNoInventa:
+    def test_sin_nada_dice_sin_rastro(self, capsys, disco):
+        b = _bloque(_correr(capsys, disco, "HUS0000548749"), "HUS0000548749")
+        assert "SIN RASTRO" in b
+        assert "no aparece en ninguna carpeta GI" in b
+
+    def test_un_numero_suelto_no_es_una_factura(self, capsys, disco):
+        """En el Excel de respuestas, 546722 es un VALOR, no la factura."""
+        b = _bloque(_correr(capsys, disco, "HUS0000546722"), "HUS0000546722")
+        assert "SIN RASTRO" in b
+
+    def test_un_numero_no_se_confunde_con_otro_mas_largo(self):
+        assert bot.numeros_en("HUS0000549713 y HUS5497130") == {"549713", "5497130"}
+        assert bot.numeros_en("Factura 541223 no esta") == {"541223"}
+        assert bot.numeros_en("valor 549713") == set()
+
+
+class TestDesdeElExcel:
+    def _consolidado(self, tmp_path) -> Path:
+        ruta = tmp_path / "09 SEPTIEMBRE.xlsx"
+        _xlsx(
+            ruta,
+            [
+                [
+                    "RESPONSABLE",
+                    "FECHA NOTIFICACION OBJECIÓN",
+                    "NUMERO DE FACTURA",
+                    "CONSECUTIVO GI",
+                ],
+                ["YESID PEREZ", datetime(2026, 9, 11), "HUS0000549713", "#N/A"],
+                ["YESID PEREZ", datetime(2026, 9, 7), "HUS0000551425", "#N/D"],
+                ["YESID PEREZ", datetime(2026, 9, 7), "HUS0000500001", None],
+                ["YESID PEREZ", datetime(2026, 9, 7), "HUS0000500002", "GI-33-5462-2026"],
+                ["ZULAY GONZALEZ", datetime(2026, 9, 7), "HUS0000500003", "#N/A"],
+            ],
+            hoja="INICIAL",
+        )
+        return ruta
+
+    def test_toma_solo_las_del_responsable_con_el_gi_en_error(self, tmp_path):
+        pedidas = bot.filas_con_gi_pendiente(self._consolidado(tmp_path), "YESID")
+        assert [f for f, _ in pedidas] == ["HUS0000549713", "HUS0000551425"]
+
+    def test_avisa_el_pantallazo_anterior_a_la_glosa(self, capsys, disco, tmp_path):
+        salida = _correr(capsys, disco, extra=["--excel", str(self._consolidado(tmp_path))])
+        b = _bloque(salida, "HUS0000549713")
+        assert "(glosa notificada el 11/09/2026)" in b
+        assert "10/09/2026  GI-33-5462-2026" in b and "<- ANTES de la glosa" in b
+        assert "Facturas a buscar: 2" in salida
+
+    def test_sin_hoja_inicial_se_niega(self, tmp_path):
+        ruta = tmp_path / "otro.xlsx"
+        _xlsx(ruta, [["NUMERO DE FACTURA"]])
+        with pytest.raises(SystemExit):
+            bot.filas_con_gi_pendiente(ruta, "YESID")
+
+    def test_sin_facturas_se_niega(self, disco):
+        docs, _ = disco
+        with pytest.raises(SystemExit):
+            bot.main(["--raiz", str(docs)])
