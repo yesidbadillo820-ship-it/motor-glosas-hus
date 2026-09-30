@@ -48,7 +48,7 @@ sin datos de pacientes, y el CSV quedó en
   - **TA** tiene el 44 % de los conceptos;
   - **SO** tiene pocos (121) pero valen mucho ($251M, unos $2M cada uno);
   - **AU** le sigue en plata.
-  - **CL, donde se ha ido casi todo el trabajo de septiembre** (GL-4653,
+  - **CL, donde se ha ido buena parte del trabajo de septiembre** (GL-4653,
     GL-4677, GL-4680, GL-4684), es el 0,7 % de los conceptos y $22M.
 
 **Visto de paso:**
