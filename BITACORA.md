@@ -4539,6 +4539,50 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 30-09-2026 — Las 12 del Dispensario con el GI en #N/D: ninguna consta subida completa
+
+**La pregunta de Yesid.** Doce filas del Dispensario tienen el GI en #N/D.
+Preguntó si ya estaban contestadas y subidas, para ponerles el
+GI-33-5532-2026. Ojo: el 28-09 el 5532 fue el de COOSALUD y el 5531 el del
+Dispensario.
+
+**La respuesta**, sacada de la historia del proyecto y revisada por un
+segundo agente que intentó refutarla: **ninguna consta subida completa en el
+SIMED.**
+
+| Factura(s) | Qué pasó | ¿Subida? |
+|---|---|---|
+| 546722, 547328, 548588 (LAURA DIAZ) | Médicas de calidad: salieron del cargue del 10-09. Ella diligenció el 11/09, pero no hay registro de que se haya subido | No consta |
+| 549063 (ZULAY) | Médica de calidad, fuera del cargue del 10-09. Sin diligenciar | No |
+| 549713, 551822 (ZULAY) | Mixtas: el 10-09 (carpeta GI-33-5462-2026) entró solo lo administrativo. La calidad sigue con ZULAY, y además quedó abierta 1 objeción no clínica | En parte |
+| 549861 (ZULAY) | Mixta, la más incompleta: además de la calidad quedaron 8 objeciones no clínicas abiertas | En parte |
+| 551985 (ZULAY) | Mixta: lo administrativo parece completo; la calidad no consta | En parte |
+| 551425 | Solo quedó la objeción #2 de 3; la #1 y la #3 ($118.050) el robot no las guardó | En parte |
+| 541223 | Devolución: no hay rastro de que se haya contestado; en agosto no entró por la grilla | No consta |
+| 548749 | Sus 2 objeciones de calidad no se subieron. **Vence el 02/10** | No |
+| 548558 | Se subió el 17-09, pero el portal no confirmó | Sin confirmar |
+
+- Las 10 del lote del 09-sep vencían entre el 21 y el 24/09, según el
+  consolidado.
+- La fecha 10/09 de la 548749 y la 548558 es imposible: su glosa se notificó
+  el 11/09.
+
+**Se hizo `tools/buscar_gi_facturas.py`** (PR #840 y su ajuste). Busca en el
+disco del PC la evidencia de cada factura y dice si se subió completa. Solo da
+por SUBIDA la que tiene pantallazo de cierre: el robot lo toma únicamente
+cuando el portal confirma. Figurar en el Excel de un lote no prueba nada, y
+figurar en la hoja «PARA GESTION MEDICA» prueba lo contrario: el robot no la
+respondió.
+
+**Lo que salió de paso:**
+- **Había una contraseña del portal SIMED escrita en claro** en la ayuda de
+  `tools/cargar_soportes_simed.py`, guardada en el repositorio. Se quitó,
+  pero sigue en la historia: **hay que cambiar esa clave en el SIMED**.
+- `tools/agente_lotes.py` no puede correr sus tareas del SIMED: el robot
+  contesta que no reconoce `--hoja`.
+- La tabla de estados del robot en `docs/CONTEXTO_DISPENSARIO_GLOSAS.md` está
+  vieja: nombra 4 estados y hay 9.
+
 ### 28-09-2026 — 09_SEPTIEMBRE: el GI que pidió el auditor, y un bot que arma el paquete
 
 **El pedido.** En la hoja INICIAL del `09_SEPTIEMBRE.xlsx`, sólo las filas de
@@ -21560,13 +21604,67 @@ dato de un solo renglón. Ya quedó escrita en `CLAUDE.md` (sección "Reglas
 del repo") para que ningún chat nuevo la repita.
 
 **Cómo quedó:** archivo `OBJECIONES COOSALUD 22-09-2026 - COMPLETO PARA
-CARGAR.xlsx` con las 129 facturas (127 del cargue original + las 2 viejas ya
-resueltas), 6.754 renglones, $488.496.450 — es el que se sube, completo, sin
-importar qué tan chico sea el arreglo de la próxima vuelta.
+CARGAR.xlsx` con **127 facturas, 6.752 renglones, $488.207.567** (corregido el
+30-09: aquí decía 129 facturas; las 2 viejas nunca entraron en ese archivo, se
+cargaron aparte el 24-09 como 193206 y 193207). HUS0000456337 quedó ajustada
+al valor real de cada servicio en DGH ($364.495 → $339.895). Con eso DGH
+confirmó las 127 y se armó el `MASIVO COOSALUD 22092026.xlsx` para el Ing.
+(38 columnas, 5.920 ítem, sacado del export de seguimiento de DGH).
+
+### 30-09-2026 — Cruce de los pendientes del GI contra los MASIVO
+
+El auditor trajo la tabla de control del GI (136 facturas de COOSALUD, todas
+con "CONSECUTIVO GI" en #N/D) y preguntó si estaban en los cargues hechos. Se
+cruzaron contra todos los MASIVO de la sesión y lo revisaron por aparte
+varios revisores independientes:
+
+- **133 de 136 ya van en un MASIVO entregado al Ing.**, con el mismo
+  consecutivo y el mismo valor: 126 en el del 22-09, 4 en el lote 05 del
+  18-09, 1 en el lote 01, 1 en el lote 04 y 1 en el del 15-09. Si el GI no
+  les muestra consecutivo es porque falta que el Ing. los cargue, no porque
+  falten en los archivos.
+- **Faltan 3 en el MASIVO:** HUS0000347898 (193206) y HUS0000355572 (193207),
+  que se cargaron en DGH el 24-09, y HUS0000385734, que en el MASIVO 22-09 va
+  con la objeción anulada (193050, Oid 627302) y la vigente es la 193208. Para
+  armarlas hace falta el export de SEGUIMIENTO de DGH (34 columnas) de esos 3
+  consecutivos: el de 26 columnas no trae el Oid de cada ítem.
+- **Corrección de lo dicho el 24-09:** el archivo `OBJECIONES PENDIENTES - 2
+  LINEAS QUE FALTABAN.xlsx` **NO se sube**. HUS0000347898 ya está en DGH
+  (193206) y se duplicaría. El renglón TA2901 de $22.006 de HUS0000355572 no
+  cabe: el único servicio vale $255.076 y la glosa AU0202 ya lo objeta al
+  100% (el propio portal marca ese ítem como Glosa_Total por $255.076). El
+  resguardo de valor del motor hizo bien en dejarlo por fuera; el 24-09 se
+  dijo lo contrario y estaba equivocado.
+- **Hallazgos que la tabla del GI no muestra:** (1) el MASIVO 22-09 lleva 18
+  renglones de CALIDAD de 7 facturas Mixtas sin código ni texto de respuesta
+  ($40.464.167 en DGH; en 16 de ellos DGH juntó también la glosa de tarifa del
+  mismo ítem, así que la respuesta debe cubrir pertinencia y tarifas). (2) 10
+  facturas viejas del paquete 22-09 no tienen recepción en DGH ni están en el
+  GI (37 glosas, $3.545.430 glosado): se contestaron en VCO pero en DGH
+  quedaron por fuera.
 
 ---
 
 ## 3) PENDIENTE
+
+### Dispensario — las 12 con el GI en #N/D (30-09)
+
+- **Confirmar en el SIMED** (lista de «pendientes por cargar»). La que ya no
+  aparezca ahí quedó contestada completa y puede llevar GI. O correr, en
+  sesión normal:
+  `py tools\buscar_gi_facturas.py --excel "D:\USUARIO CARTERA\Downloads\09 SEPTIEMBRE.xlsx" 548749 548558`
+- **HUS0000548749 vence el 02/10**: sus 2 objeciones de calidad siguen sin
+  subir.
+- Completar lo que falta: la calidad de las 8 de LAURA y ZULAY, la #1 y la #3
+  de la 551425, y las 8 objeciones no clínicas abiertas de la 549861.
+  Las 10 del lote del 09-sep ya vencieron: qué se hace con ellas lo decide
+  el auditor.
+- El número: el auditor pidió el GI-33-5532-2026 para estas, que son del
+  Dispensario (el 5532 fue el de COOSALUD). Se pone el que él diga, cuando
+  estén subidas.
+- **Cambiar la clave del portal SIMED**: estuvo escrita en el repositorio.
+- Arreglar `tools/agente_lotes.py` (argumento `--hoja`) y poner al día la
+  tabla de estados de `docs/CONTEXTO_DISPENSARIO_GLOSAS.md`.
 
 ### El semáforo del escrito (28-09, tarde — ver «Dos lotes del Dispensario de la tarde» arriba)
 
@@ -22274,24 +22372,29 @@ venta de los insumos médico-quirúrgicos, con su anexo. Cuando llegue, se carga
 igual que el de osteosíntesis y el motor lo usa solo. Sin él, esos renglones
 se radican con un hueco marcado — cuatro en el lote del 16-09, **$2.273.725**.
 
-### COOSALUD 22-09 — lo que falta del paquete de 139 facturas
+### COOSALUD 22-09 — lo que falta del paquete de 139 facturas (al 30-09)
 
-- **Subir `OBJECIONES COOSALUD 22-09-2026 - COMPLETO PARA CARGAR.xlsx`**
-  (129 facturas, 6.754 renglones) y confirmar que quede limpio.
-- **6 renglones de la factura HUS0000456337** rebotaron por "el valor
-  objeción no puede ser mayor al valor del servicio", con unos topes que no
-  coinciden con la base DGH que tenemos — hay que abrir esa factura en la
-  pantalla de DGH, ver el valor real disponible de cada una de sus 8 líneas,
-  y con esos datos armar (completo, con la regla de arriba) el archivo
-  corregido.
-- **10 de las 12 facturas viejas** (HUS347999, HUS349203, HUS350346,
-  HUS350361, HUS350375, HUS354673, HUS354850, HUS355428, HUS356176,
-  HUS356219) tienen 24 renglones ($2,1 millones) sin cruce confiable —
-  completar a mano en DGH o pedir que el auditor confirme el código en
-  pantalla para poder incluirlos en la próxima vuelta del archivo completo.
-- **Falta el resultado de la corrida de VCO** (`--todas` sobre las 139
-  facturas, `reporte_vco_22sep.csv`) — quedan 7 facturas con 18 glosas de
-  CALIDAD que solo puede cerrar el equipo médico.
+- **Export de SEGUIMIENTO de DGH (34 columnas) de los consecutivos 193206,
+  193207 y 193208**, para meter HUS0000347898 y HUS0000355572 en el MASIVO y
+  cambiar la fila de HUS0000385734 (hoy con la objeción anulada 193050 / Oid
+  627302) por la vigente. Ojo: el 193050 también es de HUS0000388436 (Oid
+  627304), que sigue vigente — cambiar solo la fila del Oid 627302 y
+  confirmar en DGH que el 627304 sigue Confirmado.
+- **18 renglones de CALIDAD sin respuesta en el MASIVO 22-09** (7 facturas
+  Mixtas: HUS0000547360, 548817, 550988, 552146, 555837, 556521, 556938).
+  Decidir si se llenan con la respuesta de pertinencia nuestra (como se hizo
+  el 18-09) o se espera la de las médicas. La respuesta debe tocar también
+  tarifas, porque DGH juntó ahí la glosa de tarifa del mismo ítem.
+- **10 facturas viejas sin recepción en DGH** (HUS347999, HUS349203,
+  HUS350346, HUS350361, HUS350375, HUS354673, HUS354850, HUS355428, HUS356176,
+  HUS356219; 37 glosas, $3.545.430 glosado). DGH las rechazó por "no se
+  encontraron servicios seleccionables"; hay que hacerlas a mano en la
+  pantalla, como se hizo con HUS0000347898 y HUS0000355572. No están en el GI.
+- **No subir** `OBJECIONES PENDIENTES - 2 LINEAS QUE FALTABAN.xlsx` (ver la
+  entrada del 30-09).
+- En VCO quedan 6 facturas con 14 glosas de CALIDAD sin responder, 3 sin PDX
+  (HUS0000547360, 552185, 551596) y HUS0000536361 por confirmar si ya quedó
+  cerrada.
 
 ### ⛔ NO RADICAR TODAVÍA dos lotes de respuestas
 
@@ -23647,6 +23750,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Dispensario, 30-09 — ya mismo:** la **HUS0000548749 vence el 02/10** y sus
+2 objeciones de calidad no están subidas. Después, confirmar en el SIMED
+cuáles de las 12 con el GI en #N/D siguen pendientes (ver PENDIENTE), y
+cambiar la clave del portal SIMED.
 
 **Cartera, 28-09 — ya mismo:** los GI-33-5531-2026 y GI-33-5532-2026
 quedaron puestos, y sus fechas se confirmaron. Falta revisar en el portal las
