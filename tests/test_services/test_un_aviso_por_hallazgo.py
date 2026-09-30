@@ -111,3 +111,17 @@ def test_la_pantalla_dice_cuantas_veces():
     inicio = html.index("function renderVerificacionCitas")
     funcion = html[inicio : html.index("\n}\n", inicio)]
     assert "i.veces > 1" in funcion and "veces en el escrito" in funcion
+
+
+def test_la_herramienta_que_repite_glosas_cuenta_cada_aparicion():
+    """Lo que encontró la revisión: `repeticion_glosas` comparaba los avisos sin
+    mirar `veces`. El mismo escrito, grabado antes del 30-09, salía «cambió»; y
+    una cita inventada que ahora aparece dos veces no salía «peor»."""
+    from app.services.repeticion_glosas import _graves, _hallazgos
+
+    aviso = {"severidad": "ALTA", "tipo": "CITA_LITERAL_FALSA", "cita": "«X»"}
+    grabado = {"issues": [dict(aviso), dict(aviso)]}
+    hoy = {"issues": [dict(aviso, veces=2)]}
+    assert _graves(hoy) == _graves(grabado) == 2
+    assert _hallazgos(hoy) == _hallazgos(grabado)
+    assert _graves({"issues": [dict(aviso, veces=3)]}) > _graves(grabado)

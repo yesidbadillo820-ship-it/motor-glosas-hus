@@ -2239,9 +2239,20 @@ def _detectar_regimen_especial(
     """
     eps_up = (eps or "").upper()
     tipo_up = (contrato_tipo or "").upper()
+
+    # 30-09-2026: una clave de una sola palabra («ARL», «PPL», «FOMAG»…) tiene
+    # que ARRANCAR una palabra. Antes «ARL» se encontraba dentro de «CHARLESTON
+    # SALUD», «CHARLES» o «PARLAMENTO», y a esas entidades se les daba el
+    # régimen de riesgos laborales: el mismo error que la ronda 29 arregló en
+    # `get_contrato`. «ARLSURA», pegado, sigue siendo ARL.
+    def _esta(clave: str, texto: str) -> bool:
+        if " " in clave:
+            return clave in texto
+        return bool(re.search(rf"(?<![A-ZÁÉÍÓÚÑ]){re.escape(clave)}", texto))
+
     bloque_elegido, es_arl = "", False
     for key, bloque in REGIMEN_ESPECIAL.items():
-        if key in eps_up or key in tipo_up:
+        if _esta(key, eps_up) or _esta(key, tipo_up):
             bloque_elegido = bloque
             es_arl = key in _KEYS_REGIMEN_ARL
             break
@@ -2262,6 +2273,26 @@ def _detectar_regimen_especial(
             "REFUERZA la respuesta, no la reemplaza."
         )
     return bloque_elegido
+
+
+def regimen_es_arl(eps: str | None, texto_glosa: str | None, contrato_tipo: str = "") -> bool:
+    """¿La glosa va con el régimen de riesgos laborales?
+
+    Lo mismo que decide el bloque de régimen del prompt
+    (`_detectar_regimen_especial`), con la misma prueba que ya usan los
+    filtros ARL de `build_user_prompt` («RIESGOS LABORALES» en el bloque).
+    Manda el nombre del pagador: un Dispensario, el FOMAG o la Policía tienen
+    su régimen propio aunque el texto diga «accidente de trabajo»; el texto de
+    la glosa solo decide cuando el pagador no tiene régimen propio.
+
+    30-09-2026, revisión del caso 5: con solo `_es_pagador_arl` (el texto
+    primero), a un Dispensario con «ACCIDENTE DE TRABAJO» en la glosa se le
+    pedían las normas de riesgos laborales al lado de las del régimen
+    militar.
+    """
+    return "RIESGOS LABORALES" in _detectar_regimen_especial(
+        eps or "", contrato_tipo or "", texto_glosa or ""
+    )
 
 
 def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
@@ -3745,11 +3776,12 @@ def build_user_prompt(
         # 30-09-2026 (caso 5, POSITIVA): a una ARL no. Las respuestas tipo de
         # cobertura razonan con la BDUA, el ADRES y el pago global de la EPS,
         # que son del régimen de salud: la misma política del router desde el
-        # 05-08 (`analizar._obtener_few_shots`).
+        # 05-08 (`analizar._obtener_few_shots`), decidida como el bloque de
+        # régimen, igual que los otros filtros ARL de esta función.
         try:
             from app.services.banco_respuestas_hus import bloque_banco_respuestas
 
-            if not _es_pagador_arl(str(eps or ""), texto_glosa):
+            if not regimen_es_arl(str(eps or ""), texto_glosa):
                 banco_str = bloque_banco_respuestas(codigo or "", max_ejemplos=2)
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str

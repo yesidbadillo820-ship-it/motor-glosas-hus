@@ -49,10 +49,12 @@ def agente_juridico(
     # bloque le ordenaba «citar explícitamente» el plan de beneficios, lo
     # contrario de la regla ARL del prompt, y la IA contestó con el plan de
     # beneficios. Misma política que el router desde el 05-08: a una ARL no
-    # se le sirve el régimen de salud.
-    from app.services.glosa_ia_prompts import _es_pagador_arl
+    # se le sirve el régimen de salud. Se decide igual que el bloque de
+    # régimen del prompt: un Dispensario o el FOMAG siguen con su régimen
+    # aunque el texto hable de accidente de trabajo.
+    from app.services.glosa_ia_prompts import regimen_es_arl
 
-    es_arl = _es_pagador_arl(eps, texto_glosa)
+    es_arl = regimen_es_arl(eps, texto_glosa)
 
     resultado = {
         "normas_primarias": [],
@@ -133,16 +135,18 @@ def agente_juridico(
         )
 
     # Riesgos laborales: las mismas normas del bloque ARL del prompt
-    # (`glosa_ia_prompts.REGIMEN_ESPECIAL`). La prohibición NO nombra
+    # (`glosa_ia_prompts.REGIMEN_ESPECIAL`), donde se quitaron las del régimen
+    # de salud (cobertura y autorización). La prohibición NO nombra
     # resoluciones del plan de beneficios: el 05-08 una que las nombraba para
     # prohibirlas terminó citada en el dictamen.
     if es_arl:
-        resultado["normas_primarias"].append(
-            "Decreto-Ley 1295 de 1994 (Sistema General de Riesgos Profesionales)"
-        )
-        resultado["normas_primarias"].append(
-            "Ley 1562 de 2012 (modifica el Sistema de Riesgos Laborales)"
-        )
+        if prefijo in ("CO", "AU"):
+            resultado["normas_primarias"].append(
+                "Decreto-Ley 1295 de 1994 (Sistema General de Riesgos Profesionales)"
+            )
+            resultado["normas_primarias"].append(
+                "Ley 1562 de 2012 (modifica el Sistema de Riesgos Laborales)"
+            )
         resultado["evitar"].append(
             "el plan de beneficios en salud (PBS, UPC) y sus resoluciones — en riesgos "
             "laborales la cobertura es integral y ajena al plan de beneficios"

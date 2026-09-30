@@ -10836,6 +10836,18 @@ class GlosaService:
         hint_gestor: str = "",
         pdfs_raw_para_multimodal: list[tuple[str, bytes]] = None,
     ) -> GlosaResult:
+        # 30-09-2026 (revisión del caso 5, POSITIVA): a una ARL no se le sirven
+        # ejemplos del régimen de salud. La pantalla de análisis no los manda
+        # desde el 05-08 (`analizar._obtener_few_shots`); el lote
+        # (/glosas/generar-lote) sí los mandaba, sacados del mismo banco (la
+        # CO-G01 del plan de beneficios). Se quitan aquí, para todos los que
+        # llamen. La pista del gestor, que se suma abajo, se queda.
+        if few_shots:
+            from app.services.glosa_ia_prompts import regimen_es_arl
+
+            if regimen_es_arl(str(data.eps or ""), str(data.tabla_excel or "")):
+                logger.info("[FEW-SHOT] ARL: los ejemplos del régimen de salud no se usan")
+                few_shots = []
         # `hint_gestor` se inyecta como contexto adicional al few_shots
         # cuando viene del módulo memoria_gestor — lleva el estilo
         # personal de refinamiento del auditor logueado.

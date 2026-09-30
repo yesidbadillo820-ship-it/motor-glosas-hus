@@ -653,8 +653,8 @@ def _soportes_por_familia(familia: str, cups: list[str], es_arl: bool = False) -
     "RIPS+HC+factura". Esto blinda contra ratificación.
 
     30-09-2026 (caso 5, POSITIVA): a una ARL la lista de cobertura le pedía
-    anexar la «norma de inclusión PBS»; en riesgos laborales no rige el plan
-    de beneficios.
+    anexar la «norma de inclusión PBS», y la de medicamentos la «constancia
+    MIPRES si NoPBS»; en riesgos laborales no rige el plan de beneficios.
     """
     fam = (familia or "").upper()
     s: list[str] = []
@@ -699,8 +699,9 @@ def _soportes_por_familia(familia: str, cups: list[str], es_arl: bool = False) -
         s = [
             "Fórmula médica del tratante con CUM",
             "Hoja de administración de medicamentos firmada",
-            "Constancia MIPRES si NoPBS / Régimen especial",
         ]
+        if not es_arl:
+            s.append("Constancia MIPRES si NoPBS / Régimen especial")
     elif fam == "CO":
         s = [
             "Cláusula primera (objeto) y de cobertura integral del contrato",
@@ -804,10 +805,10 @@ def construir_contexto(
 
     # 4) Soportes por familia (no depende de BD)
     fam = (familia or (codigo_glosa[:2] if codigo_glosa else "")).upper()
-    from app.services.glosa_ia_prompts import _es_pagador_arl
+    from app.services.glosa_ia_prompts import regimen_es_arl
 
     ctx.soportes_recomendados = _soportes_por_familia(
-        fam, ctx.cups_detectados, es_arl=_es_pagador_arl(eps_norm, texto_glosa)
+        fam, ctx.cups_detectados, es_arl=regimen_es_arl(eps_norm, texto_glosa)
     )
 
     # 5-7) Metadatos del contrato + cláusulas + tarifas pactadas (BD)

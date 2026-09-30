@@ -254,15 +254,23 @@ PAT_CITA_AUTOATRIBUIDA = re.compile(
 #   DE 1993). “LOS PROCEDIMIENTOS INCLUIDOS EN EL CUPS…” (ART. 12 RESOLUCIÓN
 #   2641 DE 2024).
 #
-# Las tres inventadas, y el recuadro no dijo nada de ninguna. Se exige que el
-# paréntesis ARRANQUE con la norma o la cláusula: una frase de la glosa
-# seguida de «(GLOSA CO0801)» no es una cita normativa y no se toca. Las
-# chevrones ya se revisan todas (PAT_CITA_LITERAL): una “«…»” anidada se
-# deja a esa red, para no contarla dos veces.
+# Las tres inventadas, y el recuadro no dijo nada de ninguna.
+#
+# Lo que se exige, para no marcar lo que no es (revisión del 30-09):
+# - el paréntesis ARRANCA con un artículo («(ART. 2 …»). El prompt manda citar
+#   entre comillas la descripción del CUPS con su resolución, o el nombre de un
+#   sistema con su decreto: «“…” (RESOLUCIÓN 2706 DE 2025)» no es la
+#   transcripción de un artículo, y no se toca;
+# - lo entrecomillado NO está en la glosa ni en los soportes: el prompt también
+#   manda transcribir entre comillas la confesión del auditor;
+# - la “«…»” anidada la revisa la red de chevrones (PAT_CITA_LITERAL).
+# Por lo segundo, esta forma solo se revisa cuando llega la evidencia: en la
+# revisión final, la que ve el auditor y la que bloquea. En las demás llamadas
+# (el Quality Gate, la limpieza de citas) no se mira, y así ninguna red borra ni
+# reescribe por ella: la limpieza de citas borra las oraciones que nombran la
+# norma de una cita marcada, también las correctas.
 PAT_CITA_REFERIDA_DETRAS = re.compile(
-    r"[\"“‘'](?!\s*«)([^\"“”‘’']{15,800})[\"”’']\s*\(\s*"
-    r"(?:ART(?:[ÍI]CULO|\.)?\s*\d|LEY\s+\d|RESOLUCI[ÓO]N\s+\d|RES\.\s*\d|"
-    r"DECRETO(?:[\s-]+LEY)?\s+\d|CIRCULAR\s|ACUERDO\s+\d|SENTENCIA\s|CL[ÁA]USULA\s)",
+    r"[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']\s*\(\s*ART(?:[ÍI]CULO|\.)?\s*\d",
     re.IGNORECASE,
 )
 # La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
@@ -1387,9 +1395,15 @@ def verificar_citas(
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
     ]
-    citas_literales += [
-        c for c in PAT_CITA_REFERIDA_DETRAS.findall(texto) if c not in citas_literales
-    ]
+    if evidencia is not None:
+        _ya = {_normalizar(c) for c in citas_literales}
+        _leido = _normalizar(evidencia)
+        for c in PAT_CITA_REFERIDA_DETRAS.findall(texto):
+            c = c.strip()
+            cn = _normalizar(c)
+            if cn and cn not in _ya and cn not in _leido:
+                _ya.add(cn)
+                citas_literales.append(c)
     if citas_literales:
         # Construir corpus completo de TODOS los textos normativos para búsqueda
         corpus_normas = " ".join(

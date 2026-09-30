@@ -99,10 +99,11 @@ def obtener_ejemplos_gold(
     # Res. 2641 de 2024») y la CO-G02 (art. 168 de la Ley 100). En modo
     # plantilla se copian palabra por palabra, por encima de la regla ARL del
     # prompt, y el escrito salió con el plan de beneficios. Mejor sin ejemplo
-    # que con ejemplo del régimen equivocado.
-    from app.services.glosa_ia_prompts import _es_pagador_arl
+    # que con ejemplo del régimen equivocado. Se decide igual que el bloque de
+    # régimen del prompt (`regimen_es_arl`).
+    from app.services.glosa_ia_prompts import regimen_es_arl
 
-    if _es_pagador_arl(eps_norm, texto_glosa):
+    if regimen_es_arl(eps_norm, texto_glosa):
         logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
         return []
 

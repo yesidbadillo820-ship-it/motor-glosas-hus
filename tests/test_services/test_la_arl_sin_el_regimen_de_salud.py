@@ -228,6 +228,13 @@ class _SinExpediente:
 
 
 async def _prompt_del_motor(monkeypatch, Sesion, eps: str, glosa: str) -> str:
+    """El user prompt que recibe la IA para el código principal."""
+    return (await _prompts_del_motor(monkeypatch, Sesion, eps, glosa))[1]
+
+
+async def _prompts_del_motor(
+    monkeypatch, Sesion, eps: str, glosa: str, few_shots=None, hint_gestor: str = ""
+) -> tuple[str, str]:
     """El motor completo con el banco real; la IA y las secciones, falsas."""
     import app.database as database
     import app.services.dictamen_directo as dd
@@ -243,10 +250,10 @@ async def _prompt_del_motor(monkeypatch, Sesion, eps: str, glosa: str) -> str:
     monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
     monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
-    recibido: list[str] = []
+    recibido: list[tuple[str, str]] = []
 
     async def fake_ia(self, system, user, eps="", codigo="", **k):
-        recibido.append(user)
+        recibido.append((system, user))
         return (
             "<paciente>N/A</paciente><argumento>ESE HUS NO ACEPTA LA GLOSA CO0801. "
             "SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.</argumento>",
@@ -266,7 +273,9 @@ async def _prompt_del_motor(monkeypatch, Sesion, eps: str, glosa: str) -> str:
         numero_factura="HUS0000999905",
     )
     try:
-        await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
+        await gs.GlosaService(groq_api_key=None).analizar(
+            data, contratos_db={}, few_shots=few_shots, hint_gestor=hint_gestor
+        )
     except Exception:  # noqa: BLE001 — lo que se prueba es el prompt, no el escrito
         pass
     assert recibido, "no se llamó a la IA para el CO0801"
@@ -292,3 +301,74 @@ async def test_el_prompt_de_una_eps_sigue_igual(monkeypatch, banco):
     assert "BANCO DE RESPUESTAS DEL HUS" in user
     assert "Norma de inclusión PBS" in user
     assert "Resolución 5269" in user
+
+
+# ── 6. Lo que encontró la revisión adversarial (30-09) ───────────────────
+def test_un_pagador_con_regimen_propio_sigue_con_el_suyo():
+    """Un Dispensario o el FOMAG con «accidente de trabajo» en el texto no se
+    vuelven ARL: el bloque de régimen del prompt les da el suyo, y el agente
+    jurídico no les pide las normas de riesgos laborales al lado."""
+    from app.services.multi_agente import agente_juridico
+
+    for eps, glosa, propia in (
+        ("DISPENSARIO MEDICO", GLOSA_EPS + " - ACCIDENTE DE TRABAJO", "Decreto 1795 de 2000"),
+        ("FOMAG", GLOSA_EPS + " - ENFERMEDAD LABORAL", None),
+    ):
+        primarias = " | ".join(
+            agente_juridico("CO0801", eps, "RESPUESTA A GLOSA", glosa)["normas_primarias"]
+        )
+        assert "1295" not in primarias and "1562" not in primarias, (eps, primarias)
+        if propia:
+            assert propia in primarias
+
+
+def test_arl_dentro_de_otra_palabra_no_es_arl():
+    """«CHARLESTON SALUD» o «PARLAMENTO» recibían el régimen de riesgos
+    laborales: «ARL» se buscaba en cualquier parte del nombre (el mismo error
+    que la ronda 29 arregló en `get_contrato`)."""
+    from app.services.glosa_ia_prompts import _detectar_regimen_especial, regimen_es_arl
+
+    for eps in ("CHARLESTON SALUD", "PARLAMENTO"):
+        assert _detectar_regimen_especial(eps, "", "") == ""
+        assert not regimen_es_arl(eps, "")
+    for eps in ("ARL SURA", "ARLSURA", "MAPFRE ARL", "POSITIVA", "SEGUROS DE VIDA AURORA"):
+        assert regimen_es_arl(eps, ""), eps
+
+
+def test_las_normas_arl_van_donde_se_quitaron_las_del_regimen_de_salud():
+    """Cobertura y autorización; en una glosa de tarifa no se agregan."""
+    from app.services.multi_agente import agente_juridico
+
+    tarifa = agente_juridico("TA0801", "POSITIVA", "RESPUESTA A GLOSA", GLOSA_CASO5)
+    assert "1295" not in " | ".join(tarifa["normas_primarias"])
+    assert any("plan de beneficios" in e for e in tarifa["evitar"])
+
+
+def test_la_lista_de_medicamentos_de_una_arl_no_pide_mipres():
+    from app.services.contexto_contractual_enriquecido import _soportes_por_familia
+
+    assert not any("MIPRES" in x for x in _soportes_por_familia("ME", [], es_arl=True))
+    assert any("MIPRES" in x for x in _soportes_por_familia("ME", []))
+
+
+@pytest.mark.asyncio
+async def test_el_lote_tampoco_le_pasa_los_ejemplos_a_una_arl(monkeypatch, banco):
+    """/glosas/generar-lote le pasa al motor los ejemplos del banco sin mirar si
+    es una ARL. El motor los quita; la pista del gestor se queda."""
+    import json as _json
+
+    plantillas = _json.loads(
+        (RAIZ / "data" / "plantillas_hus_base.json").read_text(encoding="utf-8")
+    )["plantillas"]
+    co_g01 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G01")
+    pista = "PISTA DEL GESTOR: FRASES CORTAS."
+    system, _ = await _prompts_del_motor(
+        monkeypatch, banco, "POSITIVA", GLOSA_CASO5, few_shots=[co_g01], hint_gestor=pista
+    )
+    assert "CON CARGO A LA UPC" not in system
+    assert pista in system
+    # El control: a una EPS le llegan.
+    system_eps, _ = await _prompts_del_motor(
+        monkeypatch, banco, "FAMISANAR EPS", GLOSA_EPS, few_shots=[co_g01]
+    )
+    assert "CON CARGO A LA UPC" in system_eps
