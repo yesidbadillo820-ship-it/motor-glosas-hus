@@ -82,10 +82,32 @@ sobre `data\motorglosas.db` y en el código de `recepcion_service.py`):
   **El 85 % de TA ya sale sin IA.** Lo que Groq escribe con más plata es SO,
   luego AU. Por ahí empieza el generador: SO, AU, CO, la parte de TA que
   escribe Groq, y CL de último.
-- **Falta saber** cuánta plata hay en cada estado de la cola, cuántas facturas
-  de la cola ya tienen conceptos analizados (podría estar contada dos veces) y
-  cuántas pendientes ya vencieron. Hay una segunda consulta para eso (en el
-  chat del 30-09).
+- **La segunda consulta (30-09), la cola por estado:**
+
+  | Estado | Conceptos | Valor |
+  |---|---|---|
+  | EXTEMPORÁNEA | 512 | $3.771.765.841 |
+  | RADICADA | 862 | $2.763.364.870 |
+  | LEVANTADA | 13 | $132.023.043 |
+  | REQUIERE_SOPORTES | 8 | $102.733.972 |
+  | RATIFICADA | 30 | $88.177.921 |
+
+  - **Doble cuenta:** solo 10 renglones de la cola ($120M) son de facturas que
+    ya tienen conceptos analizados con código, así que casi no la hay.
+  - **Pendientes:** de las 862 radicadas, **470 ($2.698M) tienen la fecha VENCE
+    ya pasada**. Esa fecha es la columna VENCE del Excel de recepción; no la
+    calcula el motor.
+  - **Radicadas pendientes por entidad:** COOSALUD 528 ($2.448M), Sanidad
+    Ejército-Dispensario 291 ($74M) y FAMISANAR 36 ($111M).
+  - **Lo que el motor NO sabe:** si esas pendientes se contestaron por fuera.
+    COOSALUD se contesta en su portal con `tools/responder_glosas_coosalud.py`,
+    y ese bot no le avisa al motor (ver `docs/CONTEXTO_COOSALUD.md`). Lo mismo
+    puede pasar con el SIMED del Dispensario. **Pregunta para Yesid:** ¿las 528
+    de COOSALUD ya se contestaron en el portal? Si sí, el paso nuevo del plan
+    (0.6) es que el motor lea los reportes de los bots y las marque; si no, son
+    $2.448M por contestar.
+  - **Las 512 extemporáneas ($3.772M)** ya tienen su texto fijo. El motor no sabe
+    si se radicaron.
 
 **Visto de paso:**
 - **197 conceptos ($52M) están con la entidad «OTRA / SIN DEFINIR».**
