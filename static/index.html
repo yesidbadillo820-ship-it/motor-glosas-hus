@@ -18041,7 +18041,10 @@ function renderVerificacionCitas(v){
     + v.issues.map(function(i){
         var sevColor = i.severidad === 'ALTA' ? '#dc2626' : '#d97706';
         return '<div style="background:#fff;border-left:3px solid '+sevColor+';padding:.5rem .7rem;margin-bottom:.4rem;border-radius:4px;">'
-          + '<div style="font-size:.77rem;font-weight:600;color:'+sevColor+';">['+i.severidad+'] '+escHtml(i.tipo)+' — '+escHtml(i.cita||'')+'</div>'
+          + '<div style="font-size:.77rem;font-weight:600;color:'+sevColor+';">['+i.severidad+'] '+escHtml(i.tipo)+' — '+escHtml(i.cita||'')
+          // 30-09-2026 (caso 5): el mismo aviso salía cinco veces; ahora sale uno con cuántas.
+          + (i.veces > 1 ? ' <span style="font-weight:400;color:var(--text2);">· aparece '+i.veces+' veces en el escrito</span>' : '')
+          + '</div>'
           + '<div style="font-size:.74rem;color:var(--text2);margin-top:.2rem;">'+escHtml(i.detalle||'')+'</div>'
           + (i.sugerencia ? '<div style="font-size:.73rem;color:#365314;margin-top:.2rem;"><b>Sugerencia:</b> '+escHtml(i.sugerencia)+'</div>' : '')
           + '</div>';

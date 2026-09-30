@@ -131,6 +131,27 @@ def _llave_de_la_cita(art, tipo, num, anio) -> tuple:
     return (str(art), tipo_llano.decode().upper(), str(num or "").lstrip("0"), str(anio))
 
 
+def _un_aviso_por_hallazgo(issues: list[dict]) -> list[dict]:
+    """El mismo hallazgo repetido sale una sola vez, con `veces` = cuántas.
+
+    30-09-2026 (caso 5 de la prueba del auditor, POSITIVA): el escrito citó
+    cinco veces la Resolución 2641 de 2024, derogada, y el recuadro mostró
+    cinco veces el mismo aviso, palabra por palabra. Es un solo problema y se
+    corrige una vez: la misma regla que ya seguían las citas de artículo
+    (`_llave_de_la_cita`) y las citas vacías. Solo se juntan los avisos
+    idénticos —mismo tipo, severidad, cita y explicación—; `veces` va solo
+    cuando se repite.
+    """
+    unicos: dict[tuple, dict] = {}
+    for i in issues:
+        llave = (i.get("tipo"), i.get("severidad"), i.get("cita"), i.get("detalle"))
+        if llave in unicos:
+            unicos[llave]["veces"] = unicos[llave].get("veces", 1) + 1
+        else:
+            unicos[llave] = dict(i)
+    return list(unicos.values())
+
+
 def _citas_de_articulo(texto: str):
     """(artículo, tipo, número, año) de cada cita, en los dos órdenes, sin repetir."""
     vistas: set[tuple] = set()
@@ -1454,7 +1475,10 @@ def verificar_citas(
 
         total_citas += len(_fc(texto))
 
+    # Las citas buenas se cuentan antes de juntar los avisos repetidos: cada
+    # aparición de una cita con problema sigue sin contar como buena.
     ok = max(0, total_citas - len(issues))
+    issues = _un_aviso_por_hallazgo(issues)
     tiene_graves = any(i["severidad"] == "ALTA" for i in issues)
 
     if issues:

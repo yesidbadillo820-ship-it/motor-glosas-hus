@@ -8658,8 +8658,18 @@ def _ajustar_score_por_evidencia(score: float, verif_citas, confianza) -> float:
         s = float(score)
         if verif_citas and isinstance(verif_citas, dict):
             issues = verif_citas.get("issues") or []
-            altas = sum(1 for i in issues if (i or {}).get("severidad") == "ALTA")
-            medias = sum(1 for i in issues if (i or {}).get("severidad") == "MEDIA")
+            # 30-09-2026: el revisor junta los avisos repetidos en uno con
+            # `veces`; el descuento sigue siendo por cada cita inválida.
+            altas = sum(
+                int((i or {}).get("veces") or 1)
+                for i in issues
+                if (i or {}).get("severidad") == "ALTA"
+            )
+            medias = sum(
+                int((i or {}).get("veces") or 1)
+                for i in issues
+                if (i or {}).get("severidad") == "MEDIA"
+            )
             s -= 8.0 * altas + 3.0 * medias
         if confianza and isinstance(confianza, dict):
             conf = confianza.get("score")
