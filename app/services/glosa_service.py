@@ -10970,6 +10970,29 @@ class GlosaService:
                 )
         prefijo = codigo_det[:2] if codigo_det and codigo_det != "N/A" else "XX"
         valor_raw = self._extraer_valor(texto_base)
+        # 30-09-2026 (caso 2 de la prueba del auditor) — CADA CAUSAL CON SU
+        # VALOR. Con varios «Valor objetado», `_extraer_valor` se queda con el
+        # mayor, que en los sub-conceptos es el total. En una glosa TA0801 por
+        # $96.000 y SO0801 por $384.000, el escrito del TA0801 salió discutiendo
+        # $384.000 y el cuadro de tarifa concluyó sobre esa cifra. Cuando el
+        # reparto por código es seguro (`multi_codigo.valores_por_codigo`: cada
+        # monto en el tramo de su código y, si hay total declarado, cuadrando),
+        # el escrito del código principal lleva el suyo. El valor de la glosa
+        # entera sigue como antes para el registro (`valor_objetado_glosa`).
+        valor_de_la_glosa = valor_raw
+        if len(codigos_detectados) > 1:
+            try:
+                from app.services.multi_codigo import valores_por_codigo
+
+                _propio = valores_por_codigo(texto_base, codigos_detectados).get(codigo_det)
+                if _propio and _propio != valor_raw:
+                    logger.info(
+                        f"[VALOR-POR-CODIGO] {codigo_det}: {_propio} (la glosa entera: "
+                        f"{valor_de_la_glosa})"
+                    )
+                    valor_raw = _propio
+            except Exception as _e_rep:
+                logger.debug(f"[VALOR-POR-CODIGO] no aplicado: {_e_rep}")
 
         msg_tiempo, color_tiempo, dias = "Fechas no ingresadas", "bg-slate-500", 0
         _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto
@@ -14077,7 +14100,9 @@ class GlosaService:
                     todos_los_codigos=codigos_detectados,
                     texto_glosa=texto_base,
                     eps=str(data.eps),
-                    valor_objetado=valor_raw,
+                    # El de la glosa entera: es el respaldo de una sección
+                    # cuyo valor propio no se pudo repartir.
+                    valor_objetado=valor_de_la_glosa,
                     contexto_pdf=contexto_pdf or "",
                     numero_factura=data.numero_factura,
                     numero_radicado=data.numero_radicado,
@@ -15944,6 +15969,7 @@ class GlosaService:
             dictamen=dictamen,
             codigo_glosa=codigo_det,
             valor_objetado=valor_raw,
+            valor_objetado_glosa=(valor_de_la_glosa if valor_de_la_glosa != valor_raw else None),
             paciente=pac_ia,
             mensaje_tiempo=msg_tiempo,
             color_tiempo=color_tiempo,
