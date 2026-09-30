@@ -6,9 +6,44 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 29-09-2026
+**Última actualización:** 30-09-2026
 
 ---
+
+### SIIFA — antes del barrido: las glosas que el hospital aceptó ya no acusan a la EPS (30-09)
+
+**Lo que pidió el auditor:** un barrido de las cuatro IPS a corte de hoy, con
+lo pendiente, lo ya respondido y su estado, y si la EPS ya contestó esas
+respuestas.
+
+**Lo que se encontró antes de bajar nada:** el semáforo
+(`siifa_estado_tramite.py`) no miraba con qué código respondió el hospital.
+Las glosas que el hospital **aceptó** (RE9702) y las devoluciones aceptadas
+(RE9701) quedaban en «respondida, esperando decisión de la EPS». A los 10 días
+el informe acusaba a la EPS de mora, y en una devolución decía que «se entiende
+injustificada»: una victoria inventada sobre algo que el propio hospital
+reconoció. Ahora van en su propio renglón, **«Aceptada por el hospital —
+cerrada»**, sin plazo y fuera de «la EPS en mora». Si la EPS igual registró una
+decisión, manda la decisión de la EPS.
+
+**Lo que se agregó:** `siifa_reporte_seguimientos.py --factura X --ver-campos`
+muestra en pantalla todo lo que SIIFA manda de una factura, tal cual, sin
+guardar nada. El informe no tiene hoy ninguna columna con la **decisión final
+de la EPS sobre una subsanación**, así que no se sabe si SIIFA la entrega. Con
+esto se averigua antes de agregarla. Toca, por ejemplo, con las 1.868
+subsanaciones de Socorro del 24-09.
+
+**De paso:** en `docs/CONTEXTO_SIIFA.md` la tabla de códigos decía que una
+devolución reiterada (DRE003) le da al hospital 7 días hábiles. Contradecía
+la sección 5.quater del mismo documento y al código. Se corrigió: una
+devolución reiterada se arregla por fuera de SIIFA (refacturar, nota crédito
+o conciliación).
+
+Pruebas nuevas: 5 del semáforo y 2 de `--ver-campos`. Todas las de SIIFA
+pasan: 261.
+
+**Queda pendiente:** que el auditor baje el informe completo de las cuatro IPS
+para hacer el barrido.
 
 ### La estancia de la 548749 (GL-4680): dos encabezados, la tabla de soportes y un escrito que le da la razón a la entidad (29-09)
 

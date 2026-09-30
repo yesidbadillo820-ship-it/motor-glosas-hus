@@ -29,6 +29,10 @@ USO:
     REM Solo una factura puntual
     py siifa_reporte_seguimientos.py --factura HUS532426 --salida "D:\\...\\HUS532426.xlsx"
 
+    REM Ver TODO lo que SIIFA manda de una factura, campo por campo (no guarda
+    REM nada): sirve para saber si trae algo que el informe todavía no recoge
+    py siifa_reporte_seguimientos.py --factura HUS532426 --ver-campos
+
 INSTALACIÓN (una vez):
     py -m pip install httpx openpyxl
 """
@@ -36,6 +40,7 @@ INSTALACIÓN (una vez):
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
 import sys
@@ -362,6 +367,27 @@ def correr_diagnostico(cliente: SiifaClient) -> int:
     return 0
 
 
+def mostrar_campos_crudos(cliente: SiifaClient, factura: str) -> int:
+    """Muestra TAL CUAL lo que SIIFA devuelve de una factura, campo por campo.
+
+    El informe se queda sólo con las columnas que ya conocemos. Si SIIFA trae
+    algo más —por ejemplo, la decisión final de la EPS sobre una subsanación,
+    que hoy no sale en ninguna columna—, acá se ve con su nombre exacto, y
+    recién entonces se puede agregar al informe sin adivinar. No escribe nada,
+    ni en SIIFA ni en disco.
+    """
+    n = 0
+    for cruda in cliente.listar_seguimientos(numero_factura=factura):
+        n += 1
+        print(f"\n--- Seguimiento {n} ---")
+        print(json.dumps(cruda, ensure_ascii=False, indent=2, default=str))
+    if not n:
+        print(f"\nSIIFA no devolvió seguimientos de la factura {factura}.\n")
+        return 1
+    print(f"\n{n} seguimiento(s) de la factura {factura}.\n")
+    return 0
+
+
 def verificar_se_puede_guardar(ruta: Path) -> None:
     """Comprueba que el informe se va a poder guardar ANTES de bajarlo.
 
@@ -420,6 +446,12 @@ def main() -> None:
         help="Baja mes por mes. Cada consulta es mucho más liviana para el servidor "
         "del Ministerio. Se activa solo si la consulta completa no responde.",
     )
+    ap.add_argument(
+        "--ver-campos",
+        action="store_true",
+        help="Con --factura: muestra en pantalla todo lo que SIIFA manda de esa "
+        "factura, campo por campo. No guarda nada.",
+    )
     ap.add_argument("--verbose", action="store_true")
     perfiles.agregar_argumento(ap)
     args = ap.parse_args()
@@ -435,7 +467,10 @@ def main() -> None:
         logging.getLogger("httpx").setLevel(logging.WARNING)
         logging.getLogger("httpcore").setLevel(logging.WARNING)
 
-    if not args.diagnostico and not args.salida:
+    if args.ver_campos and not args.factura:
+        # Sin factura serían decenas de miles de registros en pantalla.
+        raise SystemExit("ERROR: --ver-campos va con --factura (ej. --factura HUS532426).")
+    if not args.diagnostico and not args.ver_campos and not args.salida:
         raise SystemExit("ERROR: falta --salida (o usar --diagnostico para revisar el sistema).")
 
     if args.salida:
@@ -462,6 +497,9 @@ def main() -> None:
         # contamina todo lo que venga después: las respuestas se arman a partir
         # de este archivo.
         perfiles.verificar_identidad(ips, cliente.nit_entidad())
+
+        if args.ver_campos:
+            raise SystemExit(mostrar_campos_crudos(cliente, args.factura))
 
         filtros = {
             "tipo_seguimiento": args.tipo,

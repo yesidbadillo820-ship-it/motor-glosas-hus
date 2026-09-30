@@ -299,3 +299,33 @@ def test_al_pasar_a_meses_tambien_se_achica_la_tanda(monkeypatch, entorno):
     assert all(t <= 200 for t in tamanos[1:]), (
         f"al pasar a meses siguió pidiendo tandas de {tamanos[1:]}"
     )
+
+
+def test_ver_campos_muestra_lo_que_el_informe_no_recoge(monkeypatch, entorno, capsys):
+    """El informe sólo guarda las columnas conocidas. Para saber si SIIFA ya
+    trae, por ejemplo, la decisión final de la EPS sobre una subsanación, hay
+    que ver el registro tal cual —y eso no debe dejar ningún archivo—."""
+    registro = _registro(1, 9)
+    registro["campoQueElInformeNoConoce"] = "DECISION FINAL"
+    cliente = ClienteFalso(lambda ini, fin: iter([registro]))
+    monkeypatch.setattr(rep, "SiifaClient", lambda *a, **k: cliente)
+    argv = ["siifa_reporte_seguimientos.py", "--factura", "HUS500001", "--ver-campos"]
+    monkeypatch.setattr(sys, "argv", argv)
+
+    with pytest.raises(SystemExit) as fin:
+        rep.main()
+
+    assert fin.value.code == 0
+    salida = capsys.readouterr().out
+    assert "campoQueElInformeNoConoce" in salida
+    assert "DECISION FINAL" in salida
+    assert list(entorno.iterdir()) == []
+
+
+def test_ver_campos_sin_factura_no_se_trae_todo(monkeypatch, entorno):
+    monkeypatch.setattr(sys, "argv", ["siifa_reporte_seguimientos.py", "--ver-campos"])
+
+    with pytest.raises(SystemExit) as fin:
+        rep.main()
+
+    assert "--factura" in str(fin.value.code)
