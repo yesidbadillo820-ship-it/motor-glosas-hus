@@ -283,14 +283,55 @@ async def test_los_ejemplos_del_lote_tambien_se_filtran(monkeypatch, banco_hus):
         (RAIZ / "data" / "plantillas_hus_base.json").read_text(encoding="utf-8")
     )["plantillas"]
     co_g01 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G01")
-    # La CO-G05 (integralidad) no habla del PBS ni afirma soportes: el motor
-    # corre aquí sin soportes, y la CO-G03 se aparta por eso (ver
+    # La CO-G10 (poblaciones especiales) razona con la Constitución: sirve a
+    # cualquier régimen. La CO-G05 cita la T-760/2008 y la CO-G07 «los
+    # afiliados al régimen contributivo o subsidiado» (ver
+    # `test_las_plantillas_del_regimen_general_no_van_a_un_regimen_propio`), y
+    # la CO-G03 afirma soportes, que aquí no hay (ver
     # `test_las_plantillas_que_afirman_soportes`).
-    co_g05 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G05")
+    co_g10 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G10")
     pista = "PISTA DEL GESTOR: FRASES CORTAS."
     system, _ = await _prompts_del_motor(
-        monkeypatch, banco_hus, "FOMAG", GLOSA_B08, few_shots=[co_g01, co_g05], hint_gestor=pista
+        monkeypatch, banco_hus, "FOMAG", GLOSA_B08, few_shots=[co_g01, co_g10], hint_gestor=pista
     )
     assert "CON CARGO A LA UPC" not in system
-    assert co_g05[:80] in system
+    assert co_g10[:80] in system
     assert pista in system
+
+
+@pytest.mark.parametrize("codigo", ["CO-G05", "CO-G07"])
+def test_las_plantillas_del_regimen_general_no_van_a_un_regimen_propio(codigo):
+    """La T-760/2008 (el propio código la marca «régimen general — NO usar en
+    FF.MM./PPL/FOMAG») y el régimen contributivo o subsidiado son del sistema de
+    las EPS: un escrito para el FOMAG no se construye sobre ellos."""
+    from app.services.glosa_ia_prompts import habla_del_regimen_de_salud
+
+    plantillas = json.loads(
+        (RAIZ / "data" / "plantillas_hus_base.json").read_text(encoding="utf-8")
+    )["plantillas"]
+    texto = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == codigo)
+    assert habla_del_regimen_de_salud(texto)
+    co_g10 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G10")
+    assert not habla_del_regimen_de_salud(co_g10)
+
+
+@pytest.mark.parametrize(
+    "texto, habla",
+    [
+        # Razona dentro del régimen de las EPS, aunque la oración tenga un «NO».
+        ("LA GESTIÓN DE SERVICIOS NO INCLUIDOS EN EL PBS ANTE LA ADRES ES DE LA EPS.", True),
+        ("CONFORME A LA RESOLUCIÓN 2641 DE 2024, EL SERVICIO ESTÁ EN EL PLAN.", True),
+        ("LA SENTENCIA T-760/2008 PROHÍBE FRAGMENTAR LA ATENCIÓN.", True),
+        ("NO EXISTEN CARENCIAS PARA LOS AFILIADOS AL RÉGIMEN SUBSIDIADO.", True),
+        # Lo que sí hay que decirle a un régimen propio.
+        ("EL FOMAG NO SE RIGE POR EL PLAN DE BENEFICIOS (PBS).", False),
+        ("EL SERVICIO ES AJENO AL PBS DE LAS EPS.", False),
+        # Un número de radicado no es la Resolución 2641.
+        ("LA GLOSA LLEGÓ CON EL RADICADO No. 2641 DEL 12-09-2026.", False),
+        ("", False),
+    ],
+)
+def test_que_razona_con_el_regimen_de_las_eps(texto, habla):
+    from app.services.glosa_ia_prompts import habla_del_regimen_de_salud
+
+    assert habla_del_regimen_de_salud(texto) is habla

@@ -173,10 +173,13 @@ class TestEnTodaGlosaDeTarifa:
 # ═══════════════════════════════════════════════════════════════════════
 
 
-def _cuenta(info, codigo="TA0201"):
+SERVICIO = date(2026, 9, 15)
+
+
+def _cuenta(info, codigo="TA0201", eps="COOSALUD", fecha=SERVICIO, objetado=None):
     from app.services.generador.tarifas import cuenta_de_tarifa
 
-    return cuenta_de_tarifa(info, codigo)
+    return cuenta_de_tarifa(info, codigo, eps=eps, fecha_servicio=fecha, valor_objetado=objetado)
 
 
 class TestLaCuenta:
@@ -189,7 +192,7 @@ class TestLaCuenta:
         )
 
     def test_con_lo_facturado_y_lo_reconocido_leidos(self):
-        c = _cuenta(_info(valor_facturado=17000.0, valor_reconocido=10700.0))
+        c = _cuenta(_info(valor_facturado=17000.0, valor_reconocido=10700.0), objetado="$ 6.300")
         assert "EL VALOR FACTURADO, $ 17.000, ES EL PACTADO." in c.parrafo
         assert "LA ENTIDAD RECONOCIÓ $ 10.700, $ 6.300 POR DEBAJO DE LO PACTADO." in c.parrafo
 
@@ -232,10 +235,70 @@ class TestLaCuenta:
         assert diferencia in c.aviso
 
     def test_no_repite_el_contrato_que_la_premisa_ya_nombro(self):
-        c = _cuenta(_info(tarifa={"contrato_numero": "S-13-1-03-1-04958"}))
+        c = _cuenta(
+            _info(
+                tarifa={
+                    "contrato_numero": "S-13-1-03-1-04958",
+                    "vigencia_desde": "2026-04-15",
+                    "vigencia_hasta": "2027-04-14",
+                }
+            ),
+            eps="FAMISANAR EPS",
+        )
         texto = c.texto("ENTRE LAS PARTES EXISTE EL CONTRATO S13103104958, SUSCRITO CON…")
         assert "EN EL ANEXO TARIFARIO DE ESE CONTRATO: $ 17.000." in texto
         assert "S-13-1-03-1-04958" not in texto
+
+
+class TestLaCuentaNecesitaLaFechaYElContrato:
+    """Revisión del 30-09: la fila del anexo sola no basta."""
+
+    def test_sin_la_fecha_del_servicio_no_hay_cuenta(self):
+        assert _cuenta(_info(), fecha=None) is None
+
+    def test_el_anexo_de_otro_contrato_del_mismo_pagador(self):
+        """COOSALUD subsidiado (68001S…) cuando regía el contributivo (68001C…)."""
+        otro = _info(tarifa={"contrato_numero": "68001S00060339-24"})
+        assert _cuenta(otro) is None
+
+    def test_el_anexo_vencido_antes_del_servicio(self):
+        vencido = _info(tarifa={"vigencia_hasta": "2026-04-30"})
+        assert _cuenta(vencido) is None
+
+    def test_sin_contrato_vigente_ese_dia(self):
+        """El Dispensario el 15-09-2026: el 440-DIGSA venció el 30-07-2026."""
+        dispensario = _info(tarifa={"contrato_numero": "440-DIGSA/DMBUG-2025"})
+        assert _cuenta(dispensario, eps="DISPENSARIO MEDICO") is None
+
+    def test_una_instruccion_interna_no_es_un_numero_de_contrato(self):
+        instruccion = _info(
+            tarifa={"contrato_numero": "SIN NÚMERO EN LA MALLA — NO CITAR NÚMERO DE CONTRATO"}
+        )
+        assert _cuenta(instruccion, eps="HDI SEGUROS") is None
+
+
+class TestLaCuentaNoConcluyeDeMas:
+    """Revisión del 30-09."""
+
+    def test_un_peso_de_mas_ya_no_es_el_pactado(self):
+        c = _cuenta(_info(valor_facturado=17080.0))
+        assert c.decide_el_auditor and "$ 80" in c.aviso
+
+    def test_reconocido_un_poco_menor_no_favorece_a_la_entidad(self):
+        c = _cuenta(_info(valor_reconocido=16950.0))
+        assert not c.decide_el_auditor
+        assert "LA ENTIDAD RECONOCIÓ $ 16.950, $ 50 POR DEBAJO DE LO PACTADO." in c.parrafo
+
+    def test_lo_reconocido_mas_lo_objetado_pasa_lo_pactado(self):
+        """Reconoció $10.700 y objetó $9.300: se cobraron $20.000 y lo pactado es $17.000."""
+        c = _cuenta(_info(valor_reconocido=10700.0), objetado="$ 9.300")
+        assert c.decide_el_auditor and "$ 3.000" in c.aviso
+
+    def test_el_total_del_renglon_no_se_compara_con_el_unitario(self):
+        """3 × $17.000 = $51.000 facturados: no es una diferencia de tarifa."""
+        c = _cuenta(_info(valor_facturado=51000.0), objetado="$ 6.300")
+        assert not c.decide_el_auditor
+        assert "FACTURADO" not in c.parrafo
 
 
 # ═══════════════════════════════════════════════════════════════════════

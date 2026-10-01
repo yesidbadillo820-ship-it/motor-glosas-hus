@@ -303,6 +303,15 @@ def obtener_few_shot(
     # no lo manda y sigue mostrando las de siempre.
     if texto_glosa and objecion_fa_que_no_es_de_forma(codigo, texto_glosa):
         return resultado
+    # A un régimen propio (Dispensario, FOMAG, PPL, Policía) no se le sirven las
+    # plantillas de cobertura del banco, escritas para las EPS: lo mismo que
+    # `few_shot_gold.obtener_ejemplos_gold` (revisión del 30-09).
+    if texto_glosa and codigo[:2] == "CO":
+        from app.services.glosa_ia_prompts import regimen_propio
+
+        _regimen = regimen_propio(eps, texto_glosa)
+        if _regimen and "RIESGOS LABORALES" not in _regimen:
+            return resultado
     faltan = limite - len(resultado)
     ids_ya = [p.id for p in resultado]
     prefijo = codigo[:2]  # "TA" de "TA0201", "SO" de "SO0501", etc.

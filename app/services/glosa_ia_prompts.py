@@ -1902,6 +1902,33 @@ REGIMEN_ESPECIAL = {
 # corrección de encuadre de la ronda 32 (ver _detectar_regimen_especial).
 _KEYS_REGIMEN_ARL = {"POSITIVA", "AURORA", "ARL"}
 
+# 30-09-2026 (revisión de la batería): otros nombres de los mismos regímenes.
+# Se buscan como las llaves (una palabra, al comienzo de la palabra) y sin
+# tildes. El Dispensario, además, por su sigla y la de su contrato, que la
+# malla solo reconocía dentro del plazo del 440-DIGSA.
+_ALIAS_DE_REGIMEN: tuple[tuple[str, str], ...] = (
+    ("DMBUG", "DISPENSARIO"),
+    ("DIGSA", "DISPENSARIO"),
+    ("FUERZAS MILITARES", "DISPENSARIO"),
+    ("SANIDAD MILITAR", "DISPENSARIO"),
+    ("SANIDAD NAVAL", "DISPENSARIO"),
+    ("SANIDAD EJERCITO", "DISPENSARIO"),
+    ("DSE EJERCITO", "DISPENSARIO"),
+    ("EJERCITO NACIONAL", "DISPENSARIO"),
+    ("ARMADA NACIONAL", "DISPENSARIO"),
+    ("FUERZA AEREA", "DISPENSARIO"),
+    ("POLICIA", "POLICIA NACIONAL"),
+)
+
+
+def _sin_tildes(texto: str) -> str:
+    import unicodedata
+
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn"
+    )
+
+
 # Marcadores para detectar entidades ARL/Riesgos Laborales (caso real
 # 23-jun-2026: "La ARL Bolívar glosa el 100% de la factura..."). Cubre las
 # ARL más comunes en Colombia + frases que indican régimen laboral.
@@ -2263,12 +2290,24 @@ def _detectar_regimen_especial(
             return clave in texto
         return bool(re.search(rf"(?<![A-ZÁÉÍÓÚÑ]){re.escape(clave)}", texto))
 
+    # 30-09-2026 (revisión de la batería): «POLICÍA NACIONAL» con tilde —como
+    # la manda la pantalla— no era la llave «POLICIA NACIONAL», y quedaba sin
+    # régimen. Se compara sin tildes.
+    eps_up, tipo_up = _sin_tildes(eps_up), _sin_tildes(tipo_up)
     bloque_elegido, es_arl = "", False
     for key, bloque in REGIMEN_ESPECIAL.items():
         if _esta(key, eps_up) or _esta(key, tipo_up):
             bloque_elegido = bloque
             es_arl = key in _KEYS_REGIMEN_ARL
             break
+    # Los otros nombres del mismo régimen, que la llave sola no reconoce: el
+    # agente jurídico ya los trataba como Fuerzas Militares o Policía, y el
+    # bloque de régimen no, así que el mismo prompt se contradecía.
+    if not bloque_elegido:
+        for alias, key in _ALIAS_DE_REGIMEN:
+            if _esta(alias, eps_up) or _esta(alias, tipo_up):
+                bloque_elegido = REGIMEN_ESPECIAL[key]
+                break
     # Fallback: detección por texto para ARL no listadas
     if not bloque_elegido and texto_glosa and _es_pagador_arl(eps, texto_glosa):
         bloque_elegido, es_arl = REGIMEN_ESPECIAL["ARL"], True
@@ -2351,7 +2390,20 @@ def regimen_propio(
     if not bloque:
         return ""
     primera = bloque.strip().splitlines()[0]
-    return primera.split("—", 1)[-1].strip()
+    regimen = primera.split("—", 1)[-1].strip()
+    # «LA PREVISORA S.A.» con una glosa de accidente de tránsito es la
+    # aseguradora del SOAT, no el Magisterio: la malla la lleva al contrato del
+    # FOMAG por el alias PREVISORA (revisión del 30-09). Sin esto, el agente
+    # jurídico le pedía la Ley 91/1989 a un SOAT.
+    nombre = _sin_tildes(str(eps or "").upper())
+    if (
+        "MAGISTERIO" in regimen
+        and "PREVISORA" in nombre
+        and not re.search(r"FIDUPREVISORA|FOMAG|MAGISTERIO", nombre)
+        and re.search(r"\bSOAT\b|ACCIDENTE\s+DE\s+TR[ÁA]NSITO", str(texto_glosa or ""), re.I)
+    ):
+        return ""
+    return regimen
 
 
 # Lo que es del régimen de salud de las EPS y no de un régimen propio: el plan
@@ -2360,14 +2412,30 @@ def regimen_propio(
 # régimen propio. No se incluye la Ley 100: su art. 168 es el anclaje de
 # urgencias que el módulo AU manda usar también en FF.MM.
 _RE_PROPIO_DEL_REGIMEN_DE_SALUD = re.compile(
-    r"PLAN\s+DE\s+BENEFICIOS|\bPBS\b|\bUPC\b|\b2641\b|\b5269\b|\bBDUA\b|\bADRES\b",
+    r"PLAN\s+DE\s+BENEFICIOS|\bPBS\b|\bUPC\b|\bBDUA\b|\bADRES\b|\bT\s*-?\s*760\b"
+    r"|\bRES(?:OLUCI[ÓO]N|\.)?\s*(?:N[°O.]*\s*)?(?:2641|5269)\b"
+    # La CO-G07 (carencia) razona con «LOS AFILIADOS AL RÉGIMEN CONTRIBUTIVO O
+    # SUBSIDIADO»: el docente del FOMAG o el militar no están en ninguno de los dos.
+    r"|\bR[ÉE]GIMEN(?:ES)?\s+(?:CONTRIBUTIVO|SUBSIDIADO)\b",
+    re.IGNORECASE,
+)
+# «NO SE RIGE POR EL PLAN DE BENEFICIOS (PBS)» es justo lo que hay que decir a
+# un régimen propio (revisión del 30-09): la oración que rechaza el régimen de
+# salud no cuenta. Un «NO» cualquiera no basta: «LA GESTIÓN DE SERVICIOS NO
+# INCLUIDOS EN EL PBS ANTE LA ADRES…» razona dentro del régimen de las EPS.
+_RE_RECHAZA_EL_REGIMEN = re.compile(
+    r"NO\s+SE\s+RIGE|AJEN[OA]S?\s+AL?\b|NO\s+(?:LE\s+|LES\s+)?APLICAN?\b|NO\s+HACE\s+PARTE",
     re.IGNORECASE,
 )
 
 
 def habla_del_regimen_de_salud(texto: str | None) -> bool:
-    """¿El texto razona con el plan de beneficios de las EPS (PBS, UPC, BDUA, ADRES)?"""
-    return bool(_RE_PROPIO_DEL_REGIMEN_DE_SALUD.search(texto or ""))
+    """¿El texto razona con el plan de beneficios de las EPS (PBS, UPC, BDUA, ADRES, T-760)?"""
+    for oracion in re.split(r"(?<=\.)\s+", texto or ""):
+        m = _RE_PROPIO_DEL_REGIMEN_DE_SALUD.search(oracion)
+        if m and not _RE_RECHAZA_EL_REGIMEN.search(oracion[: m.start()]):
+            return True
+    return False
 
 
 def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:

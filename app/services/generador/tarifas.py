@@ -25,11 +25,19 @@ LO QUE DECIDE EL AUDITOR (mandamiento 9). Si la cuenta le da la razón a la
 entidad —se facturó más de lo pactado, o la entidad ya reconoció lo pactado—, el
 motor no escribe esas cifras en un escrito que pide el levantamiento: le avisa
 al auditor con la diferencia y deja la decisión en él.
+
+LA FECHA Y EL CONTRATO (revisión del 30-09). La fila del anexo sola no basta:
+la base no filtra por vigencia, y un anexo vencido o el de otro contrato del
+mismo pagador contradecían la premisa del mismo párrafo («NO EXISTE TARIFA
+PACTADA APLICABLE AL PERÍODO… CONSTA EN EL ANEXO DE ESE CONTRATO: $ 45.000»).
+Se exige la fecha del servicio, un contrato de la malla vigente a esa fecha con
+el mismo número que la fila, y que la fecha caiga en la vigencia de la fila.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date, datetime
 
 
 def _normalizado(numero: str) -> str:
@@ -93,7 +101,52 @@ def _es_del_catalogo_oficial(tarifa: dict) -> bool:
     return fuente.startswith("CATÁLOGO OFICIAL") or fuente.startswith("CATALOGO OFICIAL")
 
 
-def cuenta_de_tarifa(info_tarifa: dict | None, codigo_glosa: str) -> CuentaDeTarifa | None:
+def _una_fecha(valor) -> date | None:
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    texto = str(valor or "")[:10]
+    try:
+        return date.fromisoformat(texto)
+    except ValueError:
+        return None
+
+
+def _es_del_contrato_vigente(tarifa: dict, eps: str, fecha_servicio) -> bool:
+    """¿La fila del anexo es del contrato de la malla que regía el día del servicio?"""
+    dia = _una_fecha(fecha_servicio)
+    if dia is None or not eps:
+        return False
+    try:
+        from app.services.malla_contractual import _clave_numero, vigente
+
+        contrato = vigente(eps, dia)
+    except Exception:  # noqa: BLE001 — sin la malla no se afirma nada
+        return False
+    if contrato is None:
+        return False
+    de_la_fila = _clave_numero(str(tarifa.get("contrato_numero") or ""))
+    de_la_malla = _clave_numero(contrato.numero or "")
+    if len(de_la_fila) < 6 or not de_la_malla:
+        return False
+    if de_la_fila not in de_la_malla and de_la_malla not in de_la_fila:
+        return False
+    desde, hasta = (
+        _una_fecha(tarifa.get("vigencia_desde")),
+        _una_fecha(tarifa.get("vigencia_hasta")),
+    )
+    return not ((desde and dia < desde) or (hasta and dia > hasta))
+
+
+def cuenta_de_tarifa(
+    info_tarifa: dict | None,
+    codigo_glosa: str,
+    *,
+    eps: str = "",
+    fecha_servicio=None,
+    valor_objetado=None,
+) -> CuentaDeTarifa | None:
     """La cuenta de la glosa, o None si el motor no tiene cifras comprobadas."""
     if not str(codigo_glosa or "").strip().upper().startswith("TA"):
         return None
@@ -108,7 +161,15 @@ def cuenta_de_tarifa(info_tarifa: dict | None, codigo_glosa: str) -> CuentaDeTar
         return None
     contrato = str(tarifa.get("contrato_numero") or "").strip()
     contrato_up = contrato.upper()
-    if not contrato or "SIN CONTRATO" in contrato_up or "VIGENCIA TERMINADA" in contrato_up:
+    if (
+        not contrato
+        or "SIN CONTRATO" in contrato_up
+        or "VIGENCIA TERMINADA" in contrato_up
+        or "SIN NÚMERO" in contrato_up
+        or "NO CITAR" in contrato_up
+    ):
+        return None
+    if not _es_del_contrato_vigente(tarifa, eps, fecha_servicio):
         return None
     try:
         pactado = float(info_tarifa.get("valor_pactado_calc") or tarifa.get("valor_pactado") or 0)
@@ -125,7 +186,23 @@ def cuenta_de_tarifa(info_tarifa: dict | None, codigo_glosa: str) -> CuentaDeTar
 
     facturado = 0.0 if info_tarifa.get("facturado_asumido") else _leido("valor_facturado")
     reconocido = _leido("valor_reconocido")
-    tolerancia = max(1.0, pactado * 0.005)
+    try:
+        from app.utils.moneda import parse_valor_cop
+
+        objetado = float(parse_valor_cop(valor_objetado) or 0) if valor_objetado else 0.0
+    except Exception:  # noqa: BLE001
+        objetado = 0.0
+    # Un peso, como `tarifa_lookup_service._recomendacion`: con el 0,5 % una
+    # factura de $17.080 contra $17.000 salía «ES EL PACTADO» (revisión 30-09).
+    tolerancia = 1.0
+    # Lo facturado que el texto trae puede ser el total del renglón (3 × $17.000
+    # = $51.000) y no el valor unitario pactado: esa diferencia no es de tarifa.
+    if facturado > pactado + tolerancia:
+        veces = facturado / pactado
+        if (objetado > 0 and facturado - pactado > objetado + tolerancia) or (
+            veces >= 2 and abs(veces - round(veces)) < 0.005
+        ):
+            facturado = 0.0
 
     codigo = str(tarifa.get("codigo_cups") or "").strip()
     descripcion = str(tarifa.get("descripcion") or "").strip().upper()
@@ -161,6 +238,19 @@ def cuenta_de_tarifa(info_tarifa: dict | None, codigo_glosa: str) -> CuentaDeTar
         else:
             a_favor_de_la_entidad.append(
                 f"la entidad ya reconoció {_pesos(reconocido)} y lo pactado es {_pesos(pactado)}"
+            )
+        # Sin lo facturado a la vista, lo reconocido más lo objetado dice cuánto
+        # se cobró. Solo para avisar: esa suma no se escribe en el escrito.
+        if (
+            facturado <= 0
+            and objetado > 0
+            and reconocido < pactado - tolerancia
+            and reconocido + objetado > pactado + tolerancia
+        ):
+            a_favor_de_la_entidad.append(
+                f"la entidad reconoció {_pesos(reconocido)} y objetó {_pesos(objetado)}: lo "
+                f"cobrado pasa lo pactado ({_pesos(pactado)}) en "
+                f"{_pesos(reconocido + objetado - pactado)}"
             )
 
     if a_favor_de_la_entidad:

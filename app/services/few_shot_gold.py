@@ -70,6 +70,10 @@ def _contiene_contrato_ajeno(argumento: str, eps: str) -> bool:
 # esas catorce del banco y ninguna otra (lo comprueba una prueba), y además la
 # SO-G09 («EL HUS APORTÓ LA TOTALIDAD DE LOS SOPORTES») y la SO-G03 («EL HUS
 # CUENTA CON LA AUTORIZACIÓN PREVIA»), que afirman lo mismo con otras palabras.
+_DOC_DEL_CASO = (
+    r"(?:HISTORIA|EPICRISIS|EXPEDIENTE|SOPORTES?|FOLIO|NOTAS?|HOJA|DESCRIPCI[ÓO]N|INFORME|"
+    r"REGISTRO|ORDEN|RESULTADOS?|RIPS|DOCUMENTOS?)"
+)
 _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"\b(?:REMITID[OA]S?"
     r"|INCORPORAD[OA]S?\s+EN"
@@ -80,14 +84,33 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"|(?:HISTORIA\s+CL[ÍI]NICA|ARCHIVOS)\s+APORTAD[OA]S?"
     r"|HACE\s+PARTE\s+INTEGRAL\s+DE\s+LA\s+HISTORIA"
     r"|APORT[ÓO]\s+LA\s+TOTALIDAD\s+DE\s+LOS\s+SOPORTES"
-    r"|CUENTA\s+CON\s+LA\s+AUTORIZACI[ÓO]N)",
+    r"|CUENTA\s+CON\s+LA\s+AUTORIZACI[ÓO]N"
+    # Las formas que prohíbe el aviso de expediente vacío (revisión del 30-09):
+    rf"|CONSTAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+{_DOC_DEL_CASO}"
+    rf"|OBRAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+{_DOC_DEL_CASO}"
+    rf"|REPOSAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+(?:{_DOC_DEL_CASO}|ARCHIVO)"
+    r"|SE\s+(?:ANEXA|ADJUNTA)N?\b)",
+    re.IGNORECASE,
+)
+# Lo que usa esas palabras sin hablar de un documento del caso: el paciente
+# remitido desde otra institución, o algo incorporado en un anexo tarifario,
+# una resolución o el contrato.
+_RE_NO_ES_UN_DOCUMENTO = re.compile(
+    r"^(?:REMITID[OA]S?\s+(?:DESDE|DE|POR|A)\b"
+    r"|(?:INCORPORAD|REGISTRAD|DOCUMENTAD)[OA]S?\s+EN\s+(?:EL|LA)\s+"
+    r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO))",
     re.IGNORECASE,
 )
 
 
 def afirma_soportes(argumento: str | None) -> bool:
     """¿El texto afirma que un documento del caso está, se remitió o consta?"""
-    return bool(_RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.search(argumento or ""))
+    texto = argumento or ""
+    for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto):
+        if _RE_NO_ES_UN_DOCUMENTO.match(texto[m.start() : m.start() + 60]):
+            continue
+        return True
+    return False
 
 
 # 30-09-2026 (aprobado por Yesid, «Plantilla FA según la objeción»). Las diez
@@ -100,16 +123,19 @@ def afirma_soportes(argumento: str | None) -> bool:
 # contestando «SE FACTURAN 10 AMPOLLAS, LA HOJA REGISTRA 6». En esas objeciones
 # no se sirve el banco FA: la IA contesta con la estructura del módulo FA.
 _RE_OBJETA_CANTIDADES_O_COBRO = re.compile(
-    r"\bCANTIDAD(?:ES)?\b"
+    # «CANTIDAD: 1», un campo de la tabla, no es una objeción de cantidades.
+    r"\bCANTIDAD(?:ES)?\b(?!\s*:\s*\d)"
     r"|\bSE\s+FACTURA(?:N|RON)?\s+\d+"
     r"|\bMISM[OA]\s+(?:D[IÍ]A|HORA)\b"
-    r"|\bDOS\s+VECES\b|\bDOBLE\b|\bDUPLICAD|\bDUPLICIDAD\b"
-    r"|\bINCLUID[OA]S?\s+(?:EN|DENTRO)\b",
+    r"|\bDOS\s+VECES\b|\bCOBRO\s+DOBLE\b|\bDOBLE\s+(?:COBRO|FACTURACI)"
+    r"|\bDUPLICAD|\bDUPLICIDAD\b|\bYA\s+(?:COBRAD|FACTURAD|PAGAD)"
+    r"|\bINCLUID[OA]S?\s+(?:EN|DENTRO\s+DE)\s+(?:EL|LA|LOS|LAS)\s+(?:ESTANCIA|PAQUETE|"
+    r"HONORARIOS|VALOR|TARIFA|PROCEDIMIENTO|CONSULTA|SERVICIO|DERECHOS|OBSERVACI)",
     re.IGNORECASE,
 )
 _RE_OBJETA_LA_FORMA = re.compile(
     r"\bCUFE\b|\bCUV\b|\bDIAN\b|FACTURA\s+ELECTR[ÓO]NICA|REQUISITOS\s+DE\s+LA\s+FACTURA"
-    r"|\bRIPS\b|RADICACI[ÓO]N",
+    r"|\bRIPS\b|RADICACI[ÓO]N|\bRADICAD[OA]|\bNOTIFICAD[OA]|\bT[ÉE]RMINOS?\b|EXTEMPOR",
     re.IGNORECASE,
 )
 
@@ -139,7 +165,13 @@ def objecion_fa_que_no_es_de_forma(codigo: str | None, texto_glosa: str | None) 
         concepto = obtener_concepto(cod) or ""
     except Exception:  # noqa: BLE001 — sin catálogo, como antes
         return False
-    return bool(re.search(r"CANTIDADES\s+FACTURADAS|INCLUID", concepto, re.IGNORECASE))
+    return bool(
+        re.search(
+            r"CANTIDADES\s+FACTURADAS|INCLUID|DOBLE\s+FACTURACI|YA\s+(?:COBRAD|FACTURAD|PAGAD)",
+            concepto,
+            re.IGNORECASE,
+        )
+    )
 
 
 def obtener_ejemplos_gold(
@@ -225,9 +257,14 @@ def obtener_ejemplos_gold(
         if not ficha_del_contrato:
             return False
         try:
-            from app.services.glosa_service import _contradice_la_ficha_contractual
+            from app.services.glosa_service import (
+                _contradice_la_ficha_contractual,
+                niega_un_contrato_de_la_malla,
+            )
 
-            return bool(_contradice_la_ficha_contractual(arg, ficha_del_contrato))
+            return bool(_contradice_la_ficha_contractual(arg, ficha_del_contrato)) or (
+                niega_un_contrato_de_la_malla(arg, eps_norm)
+            )
         except Exception:  # noqa: BLE001 — sin el freno, como antes
             return False
 
