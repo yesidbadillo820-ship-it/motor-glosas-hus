@@ -129,10 +129,43 @@ encontraron quedó corregido.
 - Dos pruebas viejas exigían que al FOMAG se le mandara el decreto de las
   Fuerzas Militares: se corrigieron.
 
+**La repetición sin IA (01-10).** Yesid volvió a mandar el Excel de la
+batería. Es la misma corrida (30-09, 16:45, 96 análisis). Se aprovechó para
+medir los arreglos con los escritos reales de la IA, sin llamarla y sin costo:
+cada escrito se pasó por el motor dos veces, con el código de antes y con el
+del PR #850.
+- **Primero se comprobó el método:** con el código de antes, la repetición dio
+  el mismo «NO LISTO» que el PC en 95 de los 96 análisis.
+- **Con el código nuevo:**
+  - «Afirma lo que dice un documento que no se adjuntó» bajó de 18 a 3. Los 15
+    que se fueron se revisaron uno por uno y los 15 eran falsos:
+    - en doce el escrito no afirma nada de ningún documento (el aviso salía
+      del recuadro del motor o de la definición legal);
+    - en uno la frase era la queja de la entidad;
+    - en otro, la definición legal de la historia clínica;
+    - en el último, el escrito decía que los documentos «reposan en el
+      expediente», que es otro defecto, y lo sigue frenando «falta el
+      soporte».
+  - «El valor que dice el escrito no es el valor objetado» bajó de 5 a 0 (B10
+    y B11).
+  - B23 ya no falla en «pide el levantamiento».
+  - En los tres escritos de B17, el contrato real de NUEVA EPS ya no se borra:
+    antes salía «EXISTE EL EL CONTRATO QUE RIGIÓ…», ahora «EXISTE EL CONTRATO
+    02-01-06-00077-2017».
+  - No apareció ningún motivo nuevo de «NO LISTO».
+- **El total de «NO LISTO» no cambió (78 de 96), y está bien:** son facturas
+  inventadas sin soportes, y en 75 el motor dice, con razón, «falta el soporte
+  de la causal en el expediente». Lo que cambió es que en 12 análisis el único
+  motivo que queda es ese, que aquí es cierto. Antes tenían además un motivo
+  falso.
+- **Lo que la repetición no puede medir:** los arreglos del prompt (las
+  plantillas, los regímenes), porque los escritos son los que la IA ya
+  escribió. Eso se mide repitiendo la batería con la IA en el PC.
+
 **Lo que no se comprobó:** la IA de verdad. Se mide volviendo a correr la
 batería en el PC cuando esto esté fusionado (ver LO QUE SIGUE).
 
-**Visto y sin tocar:** siete puntos que son de plata o de criterio. Están en
+**Visto y sin tocar:** nueve puntos que son de plata o de criterio. Están en
 PENDIENTE, «La batería de la IA — lo que decide Yesid».
 
 **Dónde quedó:** PR #850, en borrador, con lo que la otra sesión fusionó el
@@ -22515,10 +22548,11 @@ varios revisores independientes:
 
 ### La batería de la IA — lo que decide Yesid (01-10)
 
-Salió al trabajar la batería y sus dos revisiones. No se tocó porque es de
-plata o de criterio. Cada punto dice lo que se propone; se hace cuando Yesid
-diga que sí.
+Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
+01-10. No se tocó porque es de plata o de criterio. Cada punto dice lo que se
+propone; se hace cuando Yesid diga que sí.
 
+**De plata:**
 1. **«COINCIDE EXACTAMENTE CON LA TARIFA PACTADA» con contratos «SOAT menos
    X %».**
    - El texto fijo de tarifas lo escribe (COOSALUD) cuando la glosa trae lo
@@ -22527,31 +22561,62 @@ diga que sí.
      pactado» de lo mismo que se facturó, así que siempre «coincide».
    - Propuesta: ese texto solo con una tarifa de valor fijo leída del anexo.
      Si no, contesta la IA y la cuenta la mira el auditor. **¿Lo implemento?**
-2. **La base SOAT de cada servicio.** Sin ella no hay cuenta para los contratos
-   «SOAT menos X %», que son 20 de los 25 de la malla. Hace falta la tabla del manual SOAT
-   2026 por código, o la homologación CUPS–SOAT que use Facturación. **¿Existe
-   en Excel?**
-3. **La SO-G10 sin soportes.** Dice que el documento «puede encontrarse en otra
-   sección del expediente»: con el expediente vacío no se sostiene. Propuesta:
-   apartarla también cuando no hay soportes. **¿La aparto?**
-4. **El revisor de documentos y la palabra «DOCUMENTO».** Marca «LA HISTORIA
-   CLÍNICA, DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA…» como si el
-   escrito dijera que la historia «documentó» algo (en mayúsculas sin tilde,
-   «DOCUMENTO» y «DOCUMENTÓ» se escriben igual). Propuesta: no contar
-   «DOCUMENTO» cuando lo sigue «PRIVADO», «CLÍNICO» o una coma. **¿Lo
-   implemento?**
-5. **LA PREVISORA con un accidente de tránsito.** En el bloque del contrato
+2. **LA PREVISORA con un accidente de tránsito.** En el bloque del contrato
    recibe la tarifa del FOMAG (SOAT menos 15 %). Un SOAT se liquida a tarifa
    plena. La malla ya lo evita cuando el nombre del pagador dice «SOAT»; falta
    cuando solo lo dice la glosa. **¿Lo implemento?**
-6. **«FIDUPREVISORA» sola no encuentra el contrato del FOMAG.** El motor le
+3. **Una diferencia de cantidades con cifras (B19: «se facturaron 10 ampollas,
+   la hoja registra 6»).** En una de las tres vueltas el motor recomendó
+   defender el 100 % sin tener la hoja de administración. Propuesta: tratarla
+   como el cobro doble —recomendar REVISAR y avisar «DIFERENCIA DE CANTIDADES:
+   LO DECIDE EL AUDITOR», con lo que hay que mirar—. **¿Lo implemento?**
+
+**De los frenos y las plantillas:**
+4. **El revisor de documentos confunde el sustantivo con el verbo.** En
+   mayúsculas sin tilde, «DOCUMENTO» y «DOCUMENTÓ», o «REGISTRO» y
+   «REGISTRÓ», se escriben igual.
+   - En la batería dejó tres escritos frenados sin razón: dos por «LA HISTORIA
+     CLÍNICA ES DOCUMENTO DE PLENA PRUEBA» (B01, B11) y uno por describir lo
+     que exige la Res. 2284 (B03).
+   - Otros cinco los frenó con razón, pero de casualidad: copiaban la lista
+     «LA FACTURACIÓN INCORPORA: (I) FACTURA…, (VII) DESCRIPCIÓN QUIRÚRGICA Y
+     REGISTRO ANESTÉSICO…» sin ningún soporte, y lo que el revisor vio fue la
+     palabra «REGISTRO».
+   - Propuesta: que el sustantivo no cuente, y que esa lista de documentos
+     tenga su propio freno cuando no hay soportes. **¿Lo implemento?**
+5. **La SO-G10 sin soportes.** Dice que el documento «puede encontrarse en otra
+   sección del expediente»: con el expediente vacío no se sostiene. Propuesta:
+   apartarla también cuando no hay soportes. **¿La aparto?**
+
+**De los datos:**
+6. **El artículo que no existe (B14).** La entidad citó el «artículo 450 de la
+   Ley 1438 de 2011» y ninguno de los tres escritos dijo que no existe.
+   - El motor no lo puede afirmar: de esa ley tiene cargados 6 artículos, no
+     la lista completa, y solo avisa «no se pudo verificar».
+   - Propuesta: cargar cuántos artículos tiene cada una de las leyes que más
+     citan las entidades (Ley 1438, Ley 100, Decreto 4747…), sacado del texto
+     oficial. Con eso el motor le dice a la IA, como un dato, que ese artículo
+     no existe. **¿Lo implemento?**
+7. **«FIDUPREVISORA» sola no encuentra el contrato del FOMAG.** El motor le
    dice «SIN CONTRATO PACTADO — SOAT PLENO», aunque el contrato del FOMAG
    (12076-359-2025) está firmado con Fiduprevisora. **¿Se agrega como otro
    nombre del FOMAG en la malla?**
-7. **«EL CONTRATO VIGENTE ENTRE LAS PARTES».** Es lo que pone la red cuando la
-   IA inventa un número de contrato. Con NUEVA EPS o el Dispensario, cuyo plazo
-   ya corrió, contradice la premisa del mismo escrito. Propuesta: «EL CONTRATO
-   SUSCRITO ENTRE LAS PARTES». **¿Lo cambio?**
+8. **La base SOAT de cada servicio.** Sin ella no hay cuenta para los contratos
+   «SOAT menos X %», que son 20 de los 25 de la malla. Hace falta la tabla del
+   manual SOAT 2026 por código, o la homologación CUPS–SOAT que use
+   Facturación. **¿Existe en Excel?**
+
+**De las herramientas:**
+9. **Repetir la batería sin la IA.** El 01-10 se pasaron los 96 escritos del
+   Excel por el código nuevo, sin llamar a la IA, en menos de un minuto (ver
+   arriba, «La repetición sin IA»). Propuesta: dejarlo como opción de la
+   batería (`.\tools\PROBAR_IA.cmd --repetir "<Excel>"`), para medir gratis
+   cada arreglo de los frenos contra escritos reales. **¿Lo implemento?**
+
+**Revisado y descartado el 01-10:** se había anotado que la red de contratos
+escribe «EL CONTRATO VIGENTE ENTRE LAS PARTES» a NUEVA EPS y al Dispensario,
+cuyo plazo ya corrió. No pasa: otra red, que corre después, lo cambia a «EL
+CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES». Se comprobó de punta a punta.
 
 También, para cuando haya tiempo: las plantillas que llenan el lugar de las
 apartadas se toman en orden y no por tema. A una glosa de creatinina le pueden
@@ -24726,7 +24791,7 @@ arreglos y lo que encontró la revisión).
 - Mandar el Excel al chat. Se mira: B10 y B11 (la cifra), B07, B08 y B32 (los
   regímenes), los SO sin soportes, B11, B14, B18 y B19 (la plantilla FA), B16,
   B25, B29 y B31 (la cuenta de tarifas) y B23.
-- Contestar las siete preguntas de PENDIENTE, «La batería de la IA — lo que
+- Contestar las nueve preguntas de PENDIENTE, «La batería de la IA — lo que
   decide Yesid».
 
 **Dispensario, 30-09 — ya mismo:** la **HUS0000548749 vence el 02/10** y sus
