@@ -333,6 +333,26 @@ PAT_CITA_REFERIDA_DETRAS = re.compile(
     r"[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']\s*\(\s*ART(?:[ÍI]CULO|\.)?\s*\d",
     re.IGNORECASE,
 )
+# La cuarta forma (05-10-2026, batería del 05-10, aprobada por Yesid): la
+# referencia va DELANTE, sin verbo. B32-3 (PPL) salió «LISTO» con:
+#
+#   SEGÚN LO DISPUESTO EN LA LEY 100 DE 1993, ART. 48, “LOS PLANES DE SALUD
+#   DEBEN GARANTIZAR LA COBERTURA…”; LA LEY 1438 DE 2011, ART. 57, “LOS
+#   BENEFICIARIOS TIENEN DERECHO A LA REVISIÓN…”; Y EL DECRETO 780 DE 2016,
+#   ART. 5, “LOS CONTRATOS DE PRESTACIÓN DE SERVICIOS DEBEN ESPECIFICAR…”.
+#
+# Las tres inventadas. También en el otro orden: «ARTÍCULO 57 DE LA LEY 1438 DE
+# 2011: “…”». Se trata como la de la referencia detrás: solo en la revisión
+# final, con la evidencia, y sin que ninguna red la reescriba.
+_NORMA_CON_NUMERO = (
+    r"(?:LEY|DECRETO|RESOLUCI[ÓO]N|ACUERDO|CIRCULAR)\s+(?:N[°O.]*\s*)?\d{1,5}\s*(?:DE|/)\s*\d{4}"
+)
+PAT_CITA_REFERIDA_DELANTE = re.compile(
+    r"(?:\b" + _NORMA_CON_NUMERO + r"\s*,\s*ART(?:[ÍI]CULO|\.)?\s*\d+[A-Z]?"
+    r"|\bART(?:[ÍI]CULO|\.)\s*\d+[A-Z]?\s+(?:DE\s+LA|DEL)\s+" + _NORMA_CON_NUMERO + r")"
+    r"\s*[,:]\s*[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']",
+    re.IGNORECASE,
+)
 # La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
 # 168 DE LA LEY 100 DE 1993:», «ARTÍCULO 57 DE LA LEY 1438 DE 2011.»,
 # «ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE». Se quita antes de buscar
@@ -1518,9 +1538,11 @@ def verificar_citas(
     # lleva `forma`, y la red que quita comillas no lo usa para reescribir
     # otras citas que empiecen igual.
     referidas_detras: set[int] = set()
+    referidas_delante: set[int] = set()
     if evidencia is not None:
         _de_otras = {_normalizar(c) for c in citas_literales}
         _leido = _normalizar(evidencia)
+        _de_detras: set[str] = set()
         for c in PAT_CITA_REFERIDA_DETRAS.findall(texto):
             c = c.strip()
             cn = _normalizar(c)
@@ -1529,6 +1551,16 @@ def verificar_citas(
                 continue
             # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
             referidas_detras.add(len(citas_literales))
+            citas_literales.append(c)
+            _de_detras.add(cn)
+        # La de la referencia delante (05-10-2026), igual; sin volver a contar
+        # la que ya contó la forma de la referencia detrás.
+        for c in PAT_CITA_REFERIDA_DELANTE.findall(texto):
+            c = c.strip()
+            cn = _normalizar(c)
+            if not cn or cn in _de_otras or cn in _de_detras or _esta_en_lo_leido(c, _leido):
+                continue
+            referidas_delante.add(len(citas_literales))
             citas_literales.append(c)
     if citas_literales:
         # Construir corpus completo de TODOS los textos normativos para búsqueda
@@ -1626,6 +1658,8 @@ def verificar_citas(
                             **(
                                 {"forma": "referencia_detras"}
                                 if _n_cita in referidas_detras
+                                else {"forma": "referencia_delante"}
+                                if _n_cita in referidas_delante
                                 else {}
                             ),
                         }

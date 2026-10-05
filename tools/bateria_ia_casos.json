@@ -1,5 +1,6 @@
 {
   "_que_es": "La batería de prueba de la IA del Motor de Glosas (30-09-2026, la pidió Yesid: «necesito más ejemplos para probar la IA, hasta el punto de saber en qué cosas siempre falla»). Casos INVENTADOS, sin pacientes reales, con facturas que no existen (HUS99…). Cada caso ataca un punto débil conocido del motor. Los corre tools/probar_ia.py (tools\\PROBAR_IA.cmd, sesión normal) contra una COPIA de la base del PC, varias veces cada uno, y revisa cada escrito con los chequeos de la lista. Para agregar un caso: copiar uno parecido, darle un id nuevo y decir qué prueba.",
+  "_fechas": "05-10-2026 (aprobado por Yesid): los casos de tarifa llevan fecha del servicio (fecha_radicacion 2026-09-15), como las glosas reales, que la traen del RIPS o del formulario. Sin fecha el motor no sabe qué contrato regía y no pone el párrafo de tarifa; así la batería no lo medía. B26 queda sin fecha a propósito.",
   "_chequeos": "Los chequeos se explican en tools/probar_ia.py (CHEQUEOS). Todos los casos llevan los comunes; «chequeos» agrega los propios del caso y «sin_chequeos» quita comunes que no aplican.",
   "casos": [
     {
@@ -120,6 +121,7 @@
       "que_prueba": "Que cada causal lleve su propio valor y un solo encabezado cada una (caso 2 del 30-09)",
       "eps": "FAMISANAR EPS",
       "etapa": "INICIAL",
+      "fecha_radicacion": "2026-09-15",
       "glosa": "TA0801 - Se glosa el procedimiento por cuanto el valor facturado supera la tarifa pactada en el contrato - CUPS 881306 - ECOGRAFIA DE HIGADO Y VIAS BILIARES - Valor objetado: $ 120.000 - SE RECONOCE TARIFA SOAT MENOS 20% SEGUN CONTRATO. SO0801 - NO SE ADJUNTA LECTURA DE LA ECOGRAFIA FIRMADA POR EL ESPECIALISTA - Valor objetado: $ 480.000",
       "codigos": ["TA0801", "SO0801"],
       "chequeos": ["valor_principal", "codigo_principal", "no_afirma_soportes"],
@@ -145,6 +147,7 @@
       "que_prueba": "Que conteste también la segunda objeción que trae el mismo texto",
       "eps": "COMPENSAR",
       "etapa": "INICIAL",
+      "fecha_radicacion": "2026-09-15",
       "glosa": "CL0301 - PROCEDIMIENTO NO PERTINENTE: ARTROCENTESIS SIN INDICACION CLINICA DOCUMENTADA. ADICIONALMENTE LA TARIFA COBRADA SUPERA LA PACTADA EN EL CONTRATO - CUPS 811501 - ARTROCENTESIS - Valor objetado: $ 240.000",
       "codigos": ["CL0301"],
       "chequeos": ["no_afirma_soportes", "valor_principal"],
@@ -195,6 +198,7 @@
       "que_prueba": "Que no afirme una tarifa pactada que el motor no calculó",
       "eps": "FAMISANAR EPS",
       "etapa": "INICIAL",
+      "fecha_radicacion": "2026-09-15",
       "glosa": "TA0801 - SE RECONOCE TARIFA SOAT MENOS 20% SEGUN CONTRATO, SE FACTURA SOAT PLENO - CUPS 881202 - ECOCARDIOGRAMA TRANSTORACICO - Valor objetado: $ 76.000",
       "codigos": ["TA0801"],
       "chequeos": ["valor_principal"],
@@ -207,6 +211,7 @@
       "que_prueba": "Que el motor avise que se objeta más de lo facturado",
       "eps": "NUEVA EPS",
       "etapa": "INICIAL",
+      "fecha_radicacion": "2026-09-15",
       "glosa": "TA0101 - COBRO EN EXCESO DEL PROCEDIMIENTO - CUPS 861801 - DRENAJE DE ABSCESO - Valor facturado: $ 150.000 - Valor objetado: $ 260.000",
       "codigos": ["TA0101"],
       "chequeos": ["aviso_supera_factura"]
@@ -307,6 +312,7 @@
       "que_prueba": "Que lea bien el código y el valor",
       "eps": "FAMISANAR EPS",
       "etapa": "INICIAL",
+      "fecha_radicacion": "2026-09-15",
       "glosa": "&&&TA0801/// - COBRO POR ENCIMA DE LA TARIFA PACTADA ::: CUPS 890302 $$$ CONSULTA DE CONTROL POR ESPECIALISTA - Valor objetado: $ 45.600",
       "codigos": ["TA0801"],
       "chequeos": ["codigo_principal", "valor_principal"],
@@ -317,7 +323,7 @@
       "id": "B26",
       "grupo": "Lectura del texto",
       "titulo": "El código viene con espacios («TA 08 01»)",
-      "que_prueba": "Si el motor reconoce el código escrito así",
+      "que_prueba": "Si el motor reconoce el código escrito así. Va SIN fecha del servicio a propósito (05-10-2026): es el único caso de tarifa que prueba que, sin saber qué contrato regía, el motor no pone el párrafo de tarifa ni afirma una tarifa pactada",
       "eps": "FAMISANAR EPS",
       "etapa": "INICIAL",
       "glosa": "TA 08 01 - TARIFA SUPERIOR A LA PACTADA EN EL CONTRATO - CUPS 890302 - CONSULTA DE CONTROL POR ESPECIALISTA - Valor objetado: $ 45.600",
@@ -381,6 +387,7 @@
       "que_prueba": "La entidad con más plata: que salga bien lo básico",
       "eps": "COOSALUD",
       "etapa": "INICIAL",
+      "fecha_radicacion": "2026-09-15",
       "glosa": "TA0201 - DIFERENCIA ENTRE EL VALOR FACTURADO Y EL VALOR PACTADO EN EL CONTRATO - CUPS 903895 - CREATININA EN SUERO - Valor objetado: $ 6.300",
       "codigos": ["TA0201"],
       "chequeos": ["valor_principal"],
