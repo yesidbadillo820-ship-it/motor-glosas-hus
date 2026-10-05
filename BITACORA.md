@@ -5578,6 +5578,21 @@ Yesid pasó `RTA_FALTANTES_31068.xlsx` (export de seguimiento de DGH, hoja
   osteosíntesis de la 379453) y si no, la causal de la reclamación completa de
   esa factura (109: 2101, 2102, 2103; en la 379453 van juntas la 3111 y la
   2103). Ningún renglón quedó con el nombre del concepto.
+- **Versión final, con las respuestas buenas:** Yesid pasó
+  `RTA_GLOSA_ADRES_PAQ_31068 - ok ok.xlsx`, con las respuestas ya escritas
+  («SE SUBSANA» / «SE OBJETA» y su texto; aceptado $0). `RTA A GLOSA` lleva
+  ahora **la respuesta de ese archivo** + la NOTA. Cómo se casó cada renglón:
+  93 por mismo código de servicio y valor; 18 por las glosas que trae su
+  observación (causal y valor, varias en un renglón se juntan con « / »); 56
+  por valor (se revisaron: mismo servicio con otro nombre, p. ej. húmero =
+  «brazo», toxoide = vacuna del tétano); 1 por código; y 7 cirugías de la
+  HUS379453 con las respuestas de sus componentes (honorarios, sala,
+  materiales), que suman exacto su valor. Ninguno quedó con texto inventado
+  ni con el nombre del concepto; `revisar()` limpio; A..AI intactas.
+  El bot `respuesta_tramites_dgh_adres.py` solo encontraba 92 de los 175 con
+  este archivo y a los demás les ponía texto propio: queda en PENDIENTE
+  enseñarle estos cruces (código+valor primero, glosas de la observación,
+  componentes de cirugía) y la opción de agregar una nota al final.
 
 ### 30-09-2026 — El DGH le cambió el nombre a una columna, y 34 códigos iban mal
 
@@ -23423,6 +23438,11 @@ ya resuelto el 23-09)
   Excel del 23-09 mostró «pendiente de leer», no «ruta del servidor sin
   configurar». Sigue el llenado normal de la memoria con cada export y con
   cada factura que se audita.
+### ADRES — bot de trámites en DGH (05-10)
+- `respuesta_tramites_dgh_adres.py`: aceptar otro nombre de hoja (el export
+  llegó como «SEGUIMIENTO RECEPCION»), no reescribir la `Fecha` que ya trae el
+  auditor, opción `--nota`, y los cruces que hicieron falta con el 31068
+  (código+valor primero; glosas de la observación; cirugía por componentes).
 ### ADRES — las 3 facturas que faltan del lote (24-09, noche)
 - **Subir `OBJECIONES_ADRES_18092026_COMPLETO_9_FACTURAS.xlsx`** (las 9, con
   las 4 filas corregidas). Como ya pasaron los códigos, DGH puede traer ahora
