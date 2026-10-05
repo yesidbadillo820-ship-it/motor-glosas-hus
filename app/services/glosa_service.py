@@ -10748,21 +10748,21 @@ def _hay_que_leer_el_rips_para_el_anexo(texto_base: str, del_anexo, limite) -> b
         return False
 
 
-def _anio_del_servicio(fecha, rips, ingreso) -> tuple[int | None, str]:
+def _anio_del_servicio(fecha, primera_del_rips) -> tuple[int | None, str]:
     """(año del servicio, de dónde sale) o (None, por qué no se sabe).
 
     05-10-2026, para la cuenta SOAT. La fecha del formulario es la de
     radicación o la de recepción: posterior al servicio, así que no dice el
-    año. Lo dice la fecha de ingreso del RIPS (todo el episodio va después).
+    año. Lo dice la PRIMERA fecha de toda la atención en el RIPS (urgencias,
+    hospitalización, consultas, procedimientos…): si esa es de 2026, todo el
+    servicio es de 2026. No la de ingreso a hospitalización: con urgencias el
+    30-12-2025 y hospitalización el 02-01-2026, esa decía 2026 (revisión).
     """
     from app.services.generador.tarifas import _fecha, _una_fecha
 
-    if rips is not None and _una_fecha(fecha):
-        dia = _una_fecha(fecha)
-        return dia.year, f"la fecha de ingreso del RIPS ({_fecha(dia.isoformat())})"
-    if _una_fecha(ingreso):
-        dia = _una_fecha(ingreso)
-        return dia.year, f"la fecha de ingreso del RIPS ({_fecha(dia.isoformat())})"
+    if _una_fecha(primera_del_rips):
+        dia = _una_fecha(primera_del_rips)
+        return dia.year, f"la primera fecha de atención del RIPS ({_fecha(dia.isoformat())})"
     dia = _una_fecha(fecha)
     if dia is None:
         return None, "no hay fecha del servicio"
@@ -10775,17 +10775,49 @@ def _anio_del_servicio(fecha, rips, ingreso) -> tuple[int | None, str]:
     )
 
 
+def _pacto_soat_en_palabras(info_tarifa) -> str:
+    """«SOAT menos 15 %» cuando la fila es «SOAT ± X %» y no hay cifra; si no, vacío.
+
+    05-10-2026 (revisión de la cuenta SOAT): con lo pactado en cero mientras no
+    se compruebe el año, el auditor dejaba de ver como falso el «no hay tarifa
+    pactada» de la entidad. El pacto existe aunque no haya cifra.
+    """
+    if not _es_fila_soat(info_tarifa):
+        return ""
+    try:
+        if float(info_tarifa.get("valor_pactado_calc") or 0) > 0:
+            return ""
+        factor = float((info_tarifa.get("tarifa") or {}).get("factor_ajuste") or 0.0)
+    except (TypeError, ValueError):
+        return ""
+    if factor == 0:
+        return ""
+    from app.services.generador.tarifas import _porcentaje
+
+    return f"SOAT {'menos' if factor < 0 else 'más'} {_porcentaje(abs(factor))} %"
+
+
 def _es_fila_soat(info_tarifa) -> bool:
     t = (info_tarifa or {}).get("tarifa") if isinstance(info_tarifa, dict) else None
     return isinstance(t, dict) and str(t.get("tipo_tarifa") or "").upper() == "SOAT_PORCENTAJE"
 
 
-def _con_la_base_soat(info_tarifa: dict, anio: int | None, origen: str) -> dict:
+def _con_la_base_soat(
+    info_tarifa: dict,
+    anio: int | None,
+    origen: str,
+    *,
+    eps: str = "",
+    fecha_del_servicio=None,
+) -> dict:
     """La fila «SOAT ± X %» con lo pactado de verdad, o con el porqué no lo hay.
 
     05-10-2026 (aprobado por Yesid). La tarifa SOAT 2026 del CUPS (`soat_2026`,
     Circular 047) a la centena, con el porcentaje del contrato, solo si el
-    servicio es de 2026: la tabla cargada es la de 2026.
+    servicio es de 2026 —la tabla cargada es la de 2026— y la fila pasa la
+    revisión del contrato (`generador.tarifas.revision_del_contrato_soat`).
+    La cifra se publica solo después de todo eso: el dictamen directo, el
+    prompt y el auditor la leen de aquí (revisión de la cuenta SOAT).
     """
     if not _es_fila_soat(info_tarifa):
         return info_tarifa
@@ -10803,6 +10835,11 @@ def _con_la_base_soat(info_tarifa: dict, anio: int | None, origen: str) -> dict:
             else f"el servicio no es de 2026 —{origen}—, y la tabla cargada es la de 2026"
         )
         return {**info_tarifa, "base_soat_motivo": motivo}
+    from app.services.generador.tarifas import revision_del_contrato_soat
+
+    motivo = revision_del_contrato_soat(info_tarifa, eps=eps, fecha_servicio=fecha_del_servicio)
+    if motivo:
+        return {**info_tarifa, "base_soat_motivo": motivo}
     from app.services.tarifas_oficiales import pactado_soat
 
     factor = float((info_tarifa.get("tarifa") or {}).get("factor_ajuste") or 0.0)
@@ -10815,8 +10852,16 @@ def _con_la_base_soat(info_tarifa: dict, anio: int | None, origen: str) -> dict:
             "factor_pct": factor,
             "pactado": pactado,
             "origen_del_anio": origen,
+            "fecha_del_servicio": str(fecha_del_servicio or "")[:10],
         },
     }
+
+
+def _primera_fecha_del_rips(data):
+    """La primera fecha de toda la atención que dice el RIPS, o None (05-10-2026)."""
+    rips = _fechas_del_rips(data)
+    primera = getattr(rips, "primera_fecha", None) if rips else None
+    return primera.date() if primera else None
 
 
 def _ingreso_del_rips(data):
@@ -11178,9 +11223,10 @@ def _hay_contrato_verificado(info_tarifa: dict | None) -> bool:
     # 05-10-2026: una fila «SOAT ± X %» con contrato es tarifa pactada aunque
     # lo pactado en pesos quede en cero mientras no se compruebe el año del
     # servicio (ya no se saca de lo facturado: ver `evaluar_glosa_tarifa`).
+    # Con el porcentaje que sea: un «−5 %» mal leído queda en cero, y el
+    # contrato existe igual (revisión de la cuenta SOAT).
     if (
         str(tarifa.get("tipo_tarifa") or "").upper() == "SOAT_PORCENTAJE"
-        and float(tarifa.get("factor_ajuste") or 0.0) != 0.0
         and str(tarifa.get("contrato_numero") or "").strip()
     ):
         return True
@@ -11441,13 +11487,20 @@ class GlosaService:
         # fecha de ingreso del RIPS: se lee solo en ese caso.
         try:
             if _es_fila_soat(info_tarifa):
-                _ingreso_soat = None
-                if _rips_servicio is None and _fecha_servicio:
-                    _ingreso_soat = await asyncio.to_thread(_ingreso_del_rips, data)
-                _anio_soat, _origen_soat = _anio_del_servicio(
-                    _fecha_servicio, _rips_servicio, _ingreso_soat
+                if _rips_servicio is not None:
+                    _primera_soat = getattr(_rips_servicio, "primera_fecha", None)
+                elif _fecha_servicio:
+                    _primera_soat = await asyncio.to_thread(_primera_fecha_del_rips, data)
+                else:
+                    _primera_soat = None
+                _anio_soat, _origen_soat = _anio_del_servicio(_fecha_servicio, _primera_soat)
+                info_tarifa = _con_la_base_soat(
+                    info_tarifa,
+                    _anio_soat,
+                    _origen_soat,
+                    eps=str(data.eps or ""),
+                    fecha_del_servicio=_primera_soat,
                 )
-                info_tarifa = _con_la_base_soat(info_tarifa, _anio_soat, _origen_soat)
         except Exception as _e_soat:  # noqa: BLE001 — sin la base, no hay cuenta SOAT
             logger.debug(f"[SOAT-2026] base no comprobada: {_e_soat}")
         # 29-09-2026 — y la fecha del servicio para el anexo de soportes del
@@ -13300,6 +13353,7 @@ class GlosaService:
                     valor_pactado=_pact_num,
                     valor_objetado=_obj_num,
                     contexto_pdf=contexto_pdf or "",
+                    pacto_sin_cifra=_pacto_soat_en_palabras(info_tarifa),
                 )
                 _num_contrato_real = ""
                 try:
