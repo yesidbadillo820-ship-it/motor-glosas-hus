@@ -170,13 +170,15 @@ class TestManualSoatCompleto:
         assert fila["norma"] == "CIRCULAR_047_2025"
 
     def test_el_menos_cinco_de_famisanar_sobre_una_cirugia(self, client):
-        """SOAT −5%: 1.223,71 × $12.110 × 0,95 = $14.078.171,7 → $14.078.200.
+        """SOAT −5%: $14.819.100 × 0,95 = $14.078.145 → $14.078.100.
 
-        El porcentaje se aplica sobre el producto exacto, no sobre el valor
-        ya redondeado: por eso no da $14.078.100."""
+        05-10-2026, regla de Yesid con la base del PC a la vista: la tarifa
+        SOAT a la centena, el porcentaje, y otra vez a la centena. Es la que da
+        exactos los valores reales de la base (cesárea y apendicectomía). Antes
+        el porcentaje iba sobre el producto exacto y daba $14.078.200."""
         r = client.get("/tarifa-liquidador/buscar?q=513014&modalidad=SOAT&pct=-5")
         fila = r.json()["resultados"][0]
-        assert fila["valor_pesos"] == 14_078_200
+        assert fila["valor_pesos"] == 14_078_100
         assert fila["porcentaje_aplicado"] == -5
 
     def test_busca_por_descripcion_aunque_se_escriba_sin_tildes(self, client):

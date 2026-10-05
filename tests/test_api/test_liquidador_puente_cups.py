@@ -129,7 +129,7 @@ class TestCirugiasEnElLiquidador:
         assert cir["codigo_cups"] == "471102"
         assert cir["grupo"] == "7"
         assert len(cir["desglose"]) == 5
-        assert cir["valor_pesos"] == 1_885_200  # método directo; BD = 1.885.300
+        assert cir["valor_pesos"] == 1_885_300  # igual a la BD desde el 05-10-2026 (regla de Yesid)
 
     def test_el_paquete_integral_se_distingue_del_grupo(self, client):
         """La cesárea aparece de dos formas y NO se confunden:

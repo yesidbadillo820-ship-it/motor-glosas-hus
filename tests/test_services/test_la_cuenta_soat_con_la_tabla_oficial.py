@@ -22,7 +22,10 @@ Aprobado por Yesid el 05-10 («en el escrito y en el panel»):
 
 Las cifras salen de la tabla, no de la cabeza: CUPS 903895 (creatinina en
 suero) → código SOAT 19290, 1,81 UVB → 1,81 × 12.110 = 21.919,1 → $21.900 a la
-centena; con el −15 % de COOSALUD, 21.900 × 0,85 = $18.615.
+centena; con el −15 % de COOSALUD, 21.900 × 0,85 = 18.615 → $18.600, otra vez a
+la centena. Esa regla —centena, porcentaje y otra centena— la decidió Yesid el
+05-10 con la base del PC de cartera a la vista: es la única que da exactos sus
+valores reales (ver `test_liquidador_cirugias.test_reproduce_el_valor_real_pactado`).
 
 LO QUE ENCONTRÓ LA REVISIÓN ADVERSARIAL (05-10-2026), y está probado abajo:
 - el año salía de la primera hospitalización: con urgencias el 30-12-2025 y
@@ -34,7 +37,8 @@ LO QUE ENCONTRÓ LA REVISIÓN ADVERSARIAL (05-10-2026), y está probado abajo:
   en el mismo párrafo: se volvió a un solo contrato;
 - la cifra se publicaba antes de revisar el contrato, y el dictamen directo
   la escribía;
-- el liquidador y el escrito redondean distinto: menos de $ 100 no se reclama;
+- el liquidador y el escrito redondeaban distinto (ya es una sola cuenta), y
+  menos de $ 100 no se reclama;
 - la recomendación decía «defender íntegramente» lo que la cuenta daba a la
   entidad; la UVB y el porcentaje perdían decimales; el auditor dejaba de ver
   falso el «no hay tarifa pactada»; un código «(honorarios)» pasaba.
@@ -109,14 +113,15 @@ class TestLaCuentaExacta:
     @pytest.mark.parametrize(
         "pleno,factor,esperado",
         [
-            (21_900, -15.0, 18_615),
-            (21_900, -12.5, 19_163),  # 19.162,5: el medio sube, como en el resto del motor
-            (14_819_100, -5.0, 14_078_145),
+            (21_900, -15.0, 18_600),  # 18.615 → a la centena
+            (21_900, -12.5, 19_200),  # 19.162,5 → a la centena
+            (14_819_100, -5.0, 14_078_100),  # 14.078.145 → a la centena
             (21_900, 0.0, 21_900),
-            (21_900, 10.0, 24_090),
+            (21_900, 10.0, 24_100),  # 24.090 → a la centena
+            (1_000_000, -0.05, 999_500),  # el medio sube: 999.500 exacto
         ],
     )
-    def test_al_peso(self, pleno, factor, esperado):
+    def test_a_la_centena(self, pleno, factor, esperado):
         from app.services.tarifas_oficiales import pactado_soat
 
         assert pactado_soat(pleno, factor) == esperado
@@ -160,7 +165,7 @@ class TestYaNoSaleDeLoFacturado:
 
     def test_la_recomendacion_dice_la_tabla_y_su_condicion(self):
         razon = _evaluar(valor_facturado=21_900, valor_objetado=3_285)["recomendacion"]["razon"]
-        assert "19290" in razon and "$21.900" in razon and "$18.615" in razon
+        assert "19290" in razon and "$21.900" in razon and "$18.600" in razon
         assert "si el servicio es de 2026" in razon
         assert "no está cargado" not in razon
 
@@ -265,8 +270,8 @@ class TestLaBaseComprobada:
             eps="COOSALUD",
             fecha_del_servicio=date(2026, 6, 10),
         )
-        assert r["valor_pactado_calc"] == 18_615.0
-        assert r["base_soat_comprobada"]["pactado"] == 18_615
+        assert r["valor_pactado_calc"] == 18_600.0
+        assert r["base_soat_comprobada"]["pactado"] == 18_600
 
     def test_2025_no(self):
         from app.services.glosa_service import _con_la_base_soat
@@ -317,11 +322,12 @@ class TestLaCuenta:
         assert "COMO SOAT MENOS 15 %" in texto
         assert "CORRESPONDE AL CÓDIGO SOAT 19290, DE 1,81 UVB" in texto
         assert "AJUSTADO A LA CENTENA MÁS PRÓXIMA" in texto
-        assert "$ 21.900" in texto and "$ 18.615" in texto
-        assert "LA ENTIDAD RECONOCIÓ $ 15.330, $ 3.285 POR DEBAJO DE LO PACTADO." in texto
+        assert "$ 21.900" in texto and "$ 18.600" in texto
+        assert "TAMBIÉN A LA CENTENA" in texto
+        assert "LA ENTIDAD RECONOCIÓ $ 15.330, $ 3.270 POR DEBAJO DE LO PACTADO." in texto
 
     def test_si_favorece_a_la_entidad_decide_el_auditor(self):
-        """Se facturó SOAT pleno ($21.900) y el contrato pacta −15 % ($18.615)."""
+        """Se facturó SOAT pleno ($21.900) y el contrato pacta −15 % ($18.600)."""
         from app.services.generador.tarifas import cuenta_de_tarifa
 
         cuenta = cuenta_de_tarifa(
@@ -381,7 +387,7 @@ class TestElRecuadro:
         assert "Código SOAT 19290" in aviso
         assert "NO va en el escrito" not in aviso
         assert "1,81 UVB × $ 12.110 = $ 21.900" in aviso
-        assert "$ 18.615" in aviso and "RIPS (10-06-2026)" in aviso
+        assert "$ 18.600" in aviso and "RIPS (10-06-2026)" in aviso
 
     def test_si_la_fila_no_es_del_contrato_que_regia_lo_dice(self):
         from app.services.generador.tarifas import aviso_de_la_cuenta_soat
@@ -461,7 +467,7 @@ async def _motor_soat(monkeypatch, ingreso_rips):
 async def test_con_el_rips_de_2026_la_cuenta_va_en_el_escrito(monkeypatch):
     dictamen = await _motor_soat(monkeypatch, datetime(2026, 6, 10))
     assert "COMO SOAT MENOS 15 %" in dictamen
-    assert "$ 18.615" in dictamen
+    assert "$ 18.600" in dictamen
     assert "ⓘ LA CUENTA SOAT DEL MOTOR" in dictamen
 
 
@@ -503,7 +509,7 @@ class TestDosContratosALaVez:
         assert "no es del contrato de la malla" in info["base_soat_motivo"]
 
     def test_cuando_rige_uno_solo_si(self):
-        assert _comprobada(valor_objetado=3_285)["valor_pactado_calc"] == 18_615.0
+        assert _comprobada(valor_objetado=3_285)["valor_pactado_calc"] == 18_600.0
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -566,11 +572,12 @@ class TestElContratoAntesDeLaCifra:
 
 class TestLoDemas:
     def test_una_diferencia_de_redondeo_no_se_reclama(self):
-        """El liquidador da $18.600 y el escrito $18.615: no se reclaman $15."""
+        """La entidad redondea de otra manera ($18.550) y lo pactado es $18.600:
+        no se reclaman $50."""
         from app.services.generador.tarifas import cuenta_de_tarifa
 
         cuenta = cuenta_de_tarifa(
-            _comprobada(valor_objetado=3_300, valor_reconocido=18_600),
+            _comprobada(valor_objetado=3_350, valor_reconocido=18_550),
             "TA0201",
             eps="COOSALUD",
             fecha_servicio=date(2026, 6, 10),
@@ -583,13 +590,13 @@ class TestLoDemas:
             "recomendacion"
         ]
         assert rec["accion"] == "REVISAR"
-        assert "$3.285" in rec["razon"] and "favorece a la entidad" in rec["razon"]
+        assert "$3.300" in rec["razon"] and "favorece a la entidad" in rec["razon"]
 
     def test_el_porcentaje_con_sus_decimales(self):
         razon = _evaluar(
             fila=_fila(factor_ajuste=-12.5, modalidad="SOAT -12,5%"), valor_objetado=3_285
         )["recomendacion"]["razon"]
-        assert "−12,5 %" in razon and "$19.163" in razon
+        assert "−12,5 %" in razon and "$19.200" in razon
 
     @pytest.mark.parametrize(
         "uvb,texto",

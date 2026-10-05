@@ -50,15 +50,23 @@ class TestCalcularValorPesos:
 
 class TestCalcularSOATConFactor:
     def test_descuento_5pct(self):
-        # 5.93 UVB × 12_110 × 0.95 = 68_221.685 → 68_200
+        # 05-10-2026, regla de Yesid: centena, porcentaje y otra centena.
+        # 5.93 UVB × 12_110 = 71_812.3 → 71_800; con −5 %: 68_210 → 68_200
         assert calcular_soat_con_factor(5.93, factor_pct=-5.0) == 68_200
 
     def test_factor_cero_igual_a_soat_pleno(self):
         assert calcular_soat_con_factor(5.93, factor_pct=0) == calcular_valor_pesos(5.93)
 
     def test_recargo_10pct(self):
-        # 5.93 × 12_110 × 1.10 = 78_993.53 → 79_000
+        # 71_800 × 1.10 = 78_980 → 79_000
         assert calcular_soat_con_factor(5.93, factor_pct=10.0) == 79_000
+
+    def test_es_la_misma_cuenta_del_escrito(self):
+        """El liquidador y la cuenta SOAT del escrito dan lo mismo (antes no)."""
+        from app.services.tarifas_oficiales import pactado_soat
+
+        assert calcular_soat_con_factor(1.81, factor_pct=-15.0) == pactado_soat(21_900, -15.0)
+        assert calcular_soat_con_factor(1.81, factor_pct=-15.0) == 18_600
 
     def test_cero_retorna_cero(self):
         assert calcular_soat_con_factor(0, -5.0) == 0

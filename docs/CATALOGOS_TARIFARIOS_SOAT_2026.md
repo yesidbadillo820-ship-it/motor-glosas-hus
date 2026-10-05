@@ -66,7 +66,12 @@ Policía Nacional («UVB −8%»).
 **centena más próxima** (numeral 87 del Anexo técnico 1 del Decreto 780/2016).
 Ejemplo: reemplazo protésico total primario de cadera (513014) = 1.223,71 UVB
 × $12.110 = $14.819.128 → **$14.819.100**. Con el −5% de FAMISANAR:
-**$14.078.200**.
+$14.819.100 × 0,95 = $14.078.145 → **$14.078.100**. Desde el 05-10-2026 la
+regla es la tarifa SOAT a la centena, el porcentaje del contrato, y otra vez a
+la centena. La decidió Yesid con la base del PC de cartera a la vista: es la
+única que da exactos sus valores reales (FAMISANAR −5 %: cesárea 740001
+$2.072.200, apendicectomía 471102 $1.885.300). Antes el porcentaje iba sobre el
+producto exacto y daba $14.078.200.
 
 ### Por qué se puede confiar en lo que se leyó del PDF
 

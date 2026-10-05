@@ -37,10 +37,11 @@ panel»):
      (urgencias, hospitalización, consultas, procedimientos…). El motor la lee
      solo en estos casos.
 4. **La cuenta:** la UVB del código × $ 12.110, ajustada a la centena más
-   próxima, y sobre eso el porcentaje del contrato, al peso, con el medio
-   hacia arriba.
+   próxima; sobre eso el porcentaje del contrato, y otra vez a la centena. Es
+   la regla que decidió Yesid el 05-10 con la base del PC a la vista (ver el
+   punto 6 de la revisión).
    - Ejemplo: creatinina 903895 → código SOAT 19290, 1,81 UVB → $ 21.919,1 →
-     $ 21.900; con el −15 % de COOSALUD, $ 18.615.
+     $ 21.900; con el −15 % de COOSALUD, $ 18.615 → $ 18.600.
 5. **Dónde se ve:**
    - El escrito trae el párrafo de tarifa con cada paso.
    - El recuadro «ⓘ LA CUENTA SOAT DEL MOTOR» muestra la cuenta. Si no se
@@ -74,11 +75,21 @@ Todos se reprodujeron, y todos se corrigieron con su prueba:
 5. **La cifra se publicaba antes de revisar el contrato,** y el dictamen
    directo la escribía aunque el recuadro dijera que no iba. Ahora se publica
    solo con todo revisado.
-6. **El motor tiene dos fórmulas.** El escrito redondea el SOAT a la centena
-   y después aplica el porcentaje, como aprobó Yesid: $ 18.615. El
-   liquidador aplica el porcentaje y después redondea: $ 18.600. Difieren en
-   1.912 de los 1.954 CUPS. El escrito ya no reclama diferencias de menos de
-   $ 100. Cuál fórmula vale se le preguntó a Yesid.
+6. **El motor tenía dos fórmulas,** que daban distinto en 1.912 de los 1.954
+   CUPS. El escrito redondeaba el SOAT a la centena y aplicaba el porcentaje
+   al peso ($ 18.615). El liquidador aplicaba el porcentaje sobre el producto
+   exacto y redondeaba al final ($ 18.600).
+   - Yesid escogió primero la del escrito.
+   - Al alinear el liquidador apareció evidencia real: la base del PC de
+     cartera (FAMISANAR −5 %) dice cesárea 740001 = $ 2.072.200 y
+     apendicectomía 471102 = $ 1.885.300. La única regla que da exactos los
+     dos valores es **centena, porcentaje y otra centena**. Con la tabla a la
+     vista, Yesid decidió esa.
+   - Ahora el escrito, el liquidador y el de cirugías hacen la misma cuenta
+     (`uvb.aplicar_porcentaje`): la creatinina da $ 18.600 y la apendicectomía
+     cuadra exacta con la base (antes daba $ 1.885.200).
+   - El escrito no reclama diferencias de menos de $ 100, por si la entidad
+     redondea de otra manera.
 7. **La recomendación decía «defender íntegramente»** lo que la cuenta le
    daba a la entidad. Ahora dice REVISAR con la cuenta.
 8. **Menores:**
@@ -23249,6 +23260,9 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   ya existe y acepta el porcentaje: falta que Yesid diga si se conecta.
 - **El panel de arriba en las filas SOAT** dice «no se pudo leer: la tarifa
   pactada» aunque el dictamen traiga la cuenta. Ver la misma entrada.
+- ~~Alinear el liquidador de tarifas a la regla de Yesid~~: **hecho el 05-10**
+  con la regla final («centena, porcentaje y otra centena», que da exactos los
+  valores reales de la base del PC).
 - ~~Freno para «SE ADJUNTA…» sin soportes~~ y ~~el chequeo «menciona» de la
   batería~~: **hechos el 05-10** (ver la entrada de las pruebas a mano).
 - ~~Instrucciones para el auditor dentro de un documento «VALIDADO»~~ y ~~el

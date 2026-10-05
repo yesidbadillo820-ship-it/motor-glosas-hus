@@ -103,7 +103,7 @@ class CuentaDeTarifa:
             f"ESE SERVICIO CORRESPONDE AL CÓDIGO SOAT {s.get('codigo_soat')}, DE "
             f"{_uvb(s.get('uvb'))} UVB: CON LA UVB DE $ 12.110 SON "
             f"{_pesos(float(s.get('valor_pleno') or 0))}, AJUSTADO A LA CENTENA MÁS PRÓXIMA, "
-            f"Y CON {ajuste} PACTADO, {_pesos(self.pactado)}."
+            f"Y CON {ajuste} PACTADO, TAMBIÉN A LA CENTENA, {_pesos(self.pactado)}."
         )
 
 
@@ -346,7 +346,7 @@ def aviso_de_la_cuenta_soat(info_tarifa: dict | None, *, eps: str = "", fecha_se
             f"{pacto}. Código SOAT {base.get('codigo_soat')} (Circular 047 de 2025): "
             f"{_uvb(base.get('uvb'))} UVB × $ 12.110 = {_pesos(float(base.get('valor_pleno') or 0))}, "
             f"a la centena. Con el {_porcentaje(abs(factor))} % "
-            f"{'de descuento' if factor < 0 else 'de ajuste'}: "
+            f"{'de descuento' if factor < 0 else 'de ajuste'}, otra vez a la centena: "
             f"{_pesos(float(base.get('pactado') or 0))}. Que el servicio es de 2026 lo dice "
             f"{base.get('origen_del_anio') or 'la fecha del servicio'}."
             + (
@@ -404,11 +404,9 @@ def cuenta_de_tarifa(
     # Un peso, como `tarifa_lookup_service._recomendacion`: con el 0,5 % una
     # factura de $17.080 contra $17.000 salía «ES EL PACTADO» (revisión 30-09).
     tolerancia = 1.0
-    # 05-10-2026: en la cuenta SOAT, menos de $ 100 es el redondeo. El motor
-    # tiene dos fórmulas —la del escrito redondea antes del porcentaje, la del
-    # liquidador después— y difieren en hasta $ 100 (revisión de la cuenta
-    # SOAT). Cuál vale lo decide el auditor; mientras, el escrito no reclama
-    # una diferencia de redondeo.
+    # 05-10-2026: en la cuenta SOAT, menos de $ 100 es el redondeo. La cuenta
+    # del motor va a la centena (regla de Yesid), y la entidad puede redondear
+    # de otra manera: el escrito no reclama una diferencia de redondeo.
     if soat is not None:
         tolerancia = 100.0
     # Lo facturado que el texto trae puede ser el total del renglón (3 × $17.000
