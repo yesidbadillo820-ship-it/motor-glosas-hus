@@ -25776,9 +25776,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
 **Motor, 05-10 (noche) — ya mismo:**
-- Fusionar el PR de la entrada «La prueba real de la HUS0000549506»: el lote
-  aguanta un reinicio, el plan de beneficios del año, la norma derogada con
-  fecha, las bilirrubinas, Chrome sin traducir y el revisor de citas.
+- ~~Fusionar el PR de la entrada «La prueba real de la HUS0000549506»~~:
+  **fusionado el 05-10 a las 17:15** (PR #865).
+- Fusionar el **PR #866**: las pruebas ya no tocan la base del motor y la
+  página pública ya no muestra pedazos de las claves (ver la entrada «El gate
+  del PC trabajaba sobre la base real»).
 - Cuando el PC lo tenga, volver a correr «Analizar todos» de la
   HUS0000549506. El ecocardiograma (concepto 21) tiene que dar **$ 626.400**.
 - Mandar el registro del servidor de la tarde del 05-10 (el comando está en
