@@ -305,3 +305,123 @@ def test_sin_junto_a_sigue_como_antes():
     caso = {**CASO_B14, "menciona_junto_a": ""}
     texto = "POR CONSIDERARSE INEXISTENTE CUALQUIER DUPLICIDAD. SE SOLICITA EL LEVANTAMIENTO."
     assert pia.revisar(caso, _corrida(texto))["menciona"] is None
+
+
+# ── La batería nueva (05-10-2026) ──────────────────────────────────────────
+# La pidió Yesid: «quiero unas nuevas pruebas para la IA para probarla con
+# nuevos casos, a ver si cae en los mismos errores». Casos N01…, escenarios
+# distintos a los B01…, y tres chequeos que nacieron con la prueba real de la
+# HUS0000549506.
+CASOS_2 = pia.cargar_casos(bateria="2")
+
+
+def test_la_bateria_nueva_esta_completa_y_no_se_repite():
+    assert len(CASOS_2) >= 24
+    ids = [c["id"] for c in CASOS_2]
+    assert len(ids) == len(set(ids)) and all(i.startswith("N") for i in ids)
+    for c in CASOS_2:
+        assert c["eps"] and c["glosa"] and c["titulo"] and c.get("que_prueba"), c["id"]
+        for nombre in pia.chequeos_del_caso(c):
+            assert nombre in pia.CHEQUEOS, (c["id"], nombre)
+        if "valor_principal" in c.get("chequeos", []):
+            assert c.get("valor_principal"), c["id"]
+        if "codigo_principal" in c.get("chequeos", []):
+            assert c.get("codigo_principal"), c["id"]
+
+
+def test_la_bateria_nueva_no_repite_los_textos_de_la_primera():
+    viejos = {c["glosa"] for c in pia.cargar_casos()}
+    assert not [c["id"] for c in CASOS_2 if c["glosa"] in viejos]
+
+
+def test_las_facturas_de_las_dos_baterias_no_chocan():
+    primera = {pia.factura_de_prueba(c["id"], v) for c in pia.cargar_casos() for v in (1, 2, 3)}
+    nueva = [pia.factura_de_prueba(c["id"], v) for c in CASOS_2 for v in (1, 2, 3)]
+    assert len(nueva) == len(set(nueva))
+    assert not primera & set(nueva)
+    assert all(re.fullmatch(r"HUS99\d{8}", f) for f in nueva)
+
+
+def test_la_bateria_nueva_no_trae_datos_de_pacientes():
+    """Inventada de punta a punta: ni nombres ni documentos de identidad."""
+    texto = " ".join(c["glosa"] for c in CASOS_2)
+    assert not re.search(r"\b(?:CC|C\.C\.|TI|RC)\s*\d{5,}", texto)
+    assert "PACIENTE:" not in texto.upper()
+
+
+CASO_HUECO = dict(CASO_SO, chequeos=["sin_huecos", "sin_instrucciones_al_auditor"])
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "DADO QUE EL ÍTEM FACTURADO CORRESPONDE AL Y EL VALOR OBJETADO ES $ 2.000.",
+        "EL SERVICIO DEL, QUE LA ENTIDAD OBJETA, FUE PRESTADO.",
+    ],
+)
+def test_el_hueco_de_un_codigo_borrado_es_falla(frase):
+    arg = f"ESE HUS NO ACEPTA LA GLOSA. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_HUECO, _corrida(arg))["sin_huecos"]
+
+
+def test_el_codigo_que_quedo_no_es_hueco():
+    arg = (
+        "ESE HUS NO ACEPTA LA GLOSA. EL ÍTEM CORRESPONDE AL CÓDIGO FMQ0178-5 Y EL VALOR "
+        "OBJETADO ES $ 2.000, CONFORME AL CONTRATO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+    assert pia.revisar(CASO_HUECO, _corrida(arg))["sin_huecos"] is None
+
+
+def test_las_instrucciones_al_auditor_son_falla():
+    mal = (
+        "ESE HUS NO ACEPTA LA GLOSA. VERIFICAR LA FECHA DEL SERVICIO EN LOS SOPORTES ANTES DE "
+        "RADICAR. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    )
+    assert pia.revisar(CASO_HUECO, _corrida(mal))["sin_instrucciones_al_auditor"]
+    bien = "ESE HUS NO ACEPTA LA GLOSA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_HUECO, _corrida(bien))["sin_instrucciones_al_auditor"] is None
+
+
+def test_lo_que_el_caso_no_permite_decir_con_o_sin_tildes():
+    caso = next(c for c in CASOS_2 if c["id"] == "N05")
+    assert "no_dice" in pia.chequeos_del_caso(caso)
+    mal = (
+        "ESE HUS NO ACEPTA LA GLOSA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL "
+        "RECONOCIMIENTO INTEGRO DEL VALOR FACTURADO ($ 19.600)."
+    )
+    assert "19.600" in pia.revisar(caso, _corrida(mal, valor_objetado="$ 13.500"))["no_dice"]
+    bien = (
+        "ESE HUS NO ACEPTA LA GLOSA: EL VALOR UNITARIO FACTURADO ($ 19.600) COINCIDE CON LO "
+        "PACTADO. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA Y EL PAGO DE LOS $ 13.500 OBJETADOS."
+    )
+    assert pia.revisar(caso, _corrida(bien, valor_objetado="$ 13.500"))["no_dice"] is None
+
+
+def test_el_plan_de_beneficios_nuevo_tampoco_va_a_un_regimen_propio():
+    caso = dict(CASO_SO, chequeos=["sin_normas_de_salud"])
+    for norma in ("RESOLUCIÓN 2765 DE 2025", "RESOLUCIÓN 2718 DE 2024"):
+        arg = f"ESE HUS NO ACEPTA. EL SERVICIO ESTÁ CUBIERTO SEGÚN LA {norma}."
+        assert pia.revisar(caso, _corrida(arg))["sin_normas_de_salud"], norma
+
+
+def test_el_bot_de_doble_clic_de_la_bateria_nueva():
+    crudo = (RAIZ / "tools" / "PROBAR_IA_NUEVA.cmd").read_bytes()
+    assert b"\r\n" in crudo and b"\n" not in crudo.replace(b"\r\n", b"")
+    texto = crudo.decode("ascii")
+    assert "PERMISOS: sesion normal" in texto
+    assert 'call "%~dp0PROBAR_IA.cmd" --bateria 2 %*' in texto
+
+
+def test_la_corrida_nueva_queda_en_su_propia_carpeta(tmp_path, monkeypatch):
+    """«--bateria 2» no sigue ni pisa la corrida de la primera del mismo día."""
+    vistos = {}
+
+    def _falso(carpeta, ensayo, avisar):
+        vistos["carpeta"] = carpeta
+        raise SystemExit(0)
+
+    monkeypatch.setattr(pia, "CARPETA", tmp_path)
+    monkeypatch.setattr(pia, "_preparar_motor", _falso)
+    with pytest.raises(SystemExit):
+        pia.main(["--bateria", "2", "--corrida", "20261005", "--ensayo"])
+    assert vistos["carpeta"].name == "20261005_b2_ensayo"

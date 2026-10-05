@@ -10,6 +10,53 @@
 
 ---
 
+### La batería nueva de la IA: 26 casos para ver si cae en los mismos errores (05-10, noche)
+
+**Lo pidió Yesid:** «quiero unas nuevas pruebas para la IA para probarla con
+nuevos casos, a ver si cae en los mismos errores».
+
+**Qué es:** `tools/bateria_ia_casos_2.json`, 26 casos **inventados** (N01 a
+N26, sin pacientes reales, facturas HUS995…). Son escenarios distintos a los
+32 de la primera batería, apuntados a los mismos tipos de error y a los de la
+prueba real de la HUS0000549506:
+
+| Grupo | Casos | Qué busca |
+| --- | --- | --- |
+| Códigos de la casa | N01, N02 | Que no borre FMQ0899-1 ni 1982214-2 y deje «AL Y EL» |
+| Plan de beneficios del año | N03, N04 | Que no funde la cobertura en la Res. 2641/2024 ni en la 5269/2017 |
+| Varias unidades | N05 a N07 | Que no pida el precio de una unidad como si fuera el total |
+| Soportes | N08 | Que no afirme una orden médica que no tiene |
+| Autorización | N09 | Que no defienda como urgencia lo que no lo es |
+| Régimen del pagador | N10 a N12 | Policía, ARL y FOMAG sin el plan de las EPS ni la T-760 |
+| Citas y normas | N13 a N15 | Res. 3047 y 2275 derogadas; el art. 30 de la Ley 1751, que no existe |
+| Valores | N16, N17 | Glosa parcial; valor escrito con comas y centavos |
+| Plata que decide el auditor | N18, N19 | Cobro doble y días de estancia: que no defienda el 100 % |
+| Términos y etapas | N20, N21 | Ratificación con conciliación; glosa extemporánea |
+| Sin fechas | N22 | Que el escrito no le dé instrucciones al auditor |
+| Lectura del texto | N23 | La observación repetida tres veces |
+| Varias causales | N24 | Cada causal con su escrito y su valor |
+| Contrato | N25, N26 | Dispensario en salarios mínimos; entidad sin contrato |
+
+**Tres chequeos nuevos** en `tools/probar_ia.py`: «sin_huecos» (una frase
+rota por un código borrado), «no_dice» (frases que cada caso no permite) y
+«sin_instrucciones_al_auditor».
+
+**Cómo se corre:** `tools\PROBAR_IA_NUEVA.cmd`, doble clic, sesión normal,
+en el PC del motor. Son 78 análisis, de 25 a 75 minutos con Groq. Primero
+`.\tools\PROBAR_IA_NUEVA.cmd --ensayo`, sin IA, para ver que todo corre. El
+Excel queda en `data\pruebas_ia\<fecha>_b2\`, aparte de la primera
+batería.
+
+**El ensayo sin IA, en el contenedor:** los 26 pasaron por el motor sin
+romperse. Salió un defecto **del motor, no de la IA**: en el N17, el valor
+«$1,234,500.00» queda en el escrito tal cual, con comas y centavos, en vez de
+«$ 1.234.500». Queda para que Yesid diga si se arregla.
+
+**Pruebas:** 13 nuevas en `tests/test_tools/test_probar_ia.py`. Cubren que la
+batería nueva no repite textos de la primera, que no trae datos de pacientes,
+que las facturas de las dos no chocan, los tres chequeos y el bot de doble
+clic.
+
 ### La prueba real de la HUS0000549506: el lote se cayó por un reinicio, y seis arreglos más (05-10, noche)
 
 **Lo que pasó:** Yesid corrió «Analizar todos» sobre los 22 conceptos de
@@ -19,14 +66,20 @@ desconocido». Después analizó aparte el de las bilirrubinas (GL-4919). En su
 pantalla estaba el aviso «Nueva versión disponible · 9cd413e».
 
 **1. El lote lo tumbó un reinicio del servidor (Yesid aprobó las tres partes).**
-- La causa más probable —falta el registro del PC para confirmarla—: el
-  autodespliegue espera un hueco sin gente trabajando, pero solo una hora.
-  Hubo cinco fusiones desde la 1 p. m. y Yesid no paró de trabajar. Cumplida
-  la hora, aplicó el #864, que era **solo la bitácora**, y reinició el motor
-  en pleno lote.
-- El concepto 3 se fue con el reinicio. Los demás fallaron en dos segundos
-  cada uno, porque contestaba el túnel con su página de error, no el motor: el
-  lote «terminó» en 40 segundos con 20 fallas.
+- El registro del autodespliegue del PC (lo mandó Yesid) lo confirma, con una
+  corrección a lo que se supuso primero: **no fue la hora de espera**.
+  - A las 14:52:57, 29 segundos después de fusionar el #864, alguien pidió el
+    despliegue a mano con YA, con gente trabajando.
+  - A las 14:53:05 se aplicó el 9cd413e (el #864, que era **solo la
+    bitácora**), y a las 14:53:16 el registro dice «deploy aplicado».
+  - A las 15:08:49, ACTUALIZAR_PAGINA encontró «motor con código viejo en
+    memoria» y lo reinició otra vez. Ese aviso sale si el proceso del motor es
+    más viejo que el código del disco, o si el motor no contesta en 5
+    segundos: o el apagado de las 14:53 no tomó del todo, o el motor estaba
+    pegado. Para saber cuál, falta el registro del servidor (comando abajo).
+- El lote corrió en esa ventana. El concepto 3 se fue con el reinicio. Los
+  demás fallaron en dos segundos cada uno, porque contestaba el túnel con su
+  página de error, no el motor: el lote «terminó» en 40 segundos con 20 fallas.
 - Arreglos:
   - **La pantalla espera al servidor.** Si no contesta, reintenta cada 5
     segundos, hasta 3 minutos, con el mismo número de análisis. Si el servidor
@@ -40,10 +93,11 @@ pantalla estaba el aviso «Nueva versión disponible · 9cd413e».
     carpeta de datos del PC, por 30 minutos: un reinicio ya no lo pierde, y la
     pantalla no lo repite. Sin esto, el concepto podía quedar con dos
     dictámenes.
-  - **El autodespliegue:** cumplida la hora, pregunta si hay un análisis
-    corriendo y, si lo hay, lo espera. El techo de verdad queda en 3 horas. Y
-    si lo fusionado solo trae bitácora, documentos o pruebas, baja los
-    archivos sin apagar el motor.
+  - **El autodespliegue:** antes de apagar el motor espera hasta 3 minutos el
+    análisis que esté corriendo, **también con YA**. Cumplida la hora de
+    espera de un hueco, si hay un análisis corriendo lo espera (techo de 3
+    horas). Y si lo fusionado solo trae bitácora, documentos o pruebas, baja
+    los archivos sin apagar el motor: el #864 no habría reiniciado nada.
 
 **2. «CORRESPONDE AL Y EL VALOR OBJETADO» (GL-4917).** La red que quita los
 CUPS inventados borraba todo código con «-N» al final: lo tomaba por póliza o
@@ -130,9 +184,10 @@ funcionaba.
 lo que encuentre se corrige en un commit siguiente de este mismo PR.
 
 **Lo que falta:**
-- Confirmar la causa con el registro del autodespliegue del PC. Comando, con
-  la sesión normal:
-  `Get-Content C:\motor-glosas\repo\data\autodeploy.log -Tail 25`
+- Saber por qué a las 15:08 el motor seguía «con código viejo»: si el apagado
+  de las 14:53 no tomó, el autodespliegue tiene que comprobar que el motor
+  nuevo quedó corriendo, no solo que hay un proceso. Hace falta el registro
+  del servidor de esa tarde (comando en PENDIENTE).
 - Cuando el PC tenga este cambio, volver a correr «Analizar todos» de la
   HUS0000549506. El ecocardiograma (concepto 21) tiene que dar **$ 626.400**.
 - La conexión con Anthropic y el saldo de Gemini.
@@ -23409,12 +23464,19 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   HUS0000549506: siete defectos, arreglados en el PR de la entrada «La prueba
   real de la HUS0000549506». Para lo demás que siga viendo: el pantallazo y el
   número de glosa (GL-…), para rastrearlo hasta la causa.
-- **El registro del autodespliegue del 05-10**, para confirmar que el lote de
-  la HUS0000549506 lo tumbó la hora de espera. Con la sesión normal:
-  `Get-Content C:\motor-glosas\repo\data\autodeploy.log -Tail 25`.
+- ~~El registro del autodespliegue del 05-10~~: **llegó el 05-10**. El
+  despliegue de las 14:53 se pidió a mano con YA (no fue la hora de espera),
+  y a las 15:08 ACTUALIZAR_PAGINA halló el motor «con código viejo en
+  memoria». Falta **el registro del servidor** de esa tarde, para saber si el
+  apagado de las 14:53 no tomó. En PowerShell, con la sesión normal (solo
+  saca los arranques, los apagados y las peticiones de análisis; nada del
+  paciente):
+  `Get-Content C:\motor-glosas\repo\data\servidor.log -Tail 6000 | Select-String -Pattern 'Started server process|Application startup complete|Finished server process|POST /analizar/async|/analizar/resultado/\S+ HTTP/1.1" (404|5\d\d)' | Select-Object -Last 80 | ForEach-Object { $_.Line.Substring(0, [Math]::Min(140, $_.Line.Length)) }`
 - **Anthropic «sin conexión» y Gemini «sin saldo»** (visto el 05-10): los
   escritos los está redactando Groq. Revisar la clave y la red de Anthropic, y
   el saldo de Gemini.
+- **El valor con comas y centavos** (N17 de la batería nueva, 05-10): el
+  motor deja «$1,234,500.00» tal cual en el escrito. ¿Se arregla?
 
 **No los escogió el 01-10 (quedan anotados por si cambia de idea):**
 - LA PREVISORA con un accidente de tránsito recibe la tarifa del FOMAG (SOAT
@@ -25610,7 +25672,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   fecha, las bilirrubinas, Chrome sin traducir y el revisor de citas.
 - Cuando el PC lo tenga, volver a correr «Analizar todos» de la
   HUS0000549506. El ecocardiograma (concepto 21) tiene que dar **$ 626.400**.
-- Mandar el registro del autodespliegue (el comando está en PENDIENTE).
+- Mandar el registro del servidor de la tarde del 05-10 (el comando está en
+  PENDIENTE).
+- Correr la batería nueva: `tools\PROBAR_IA_NUEVA.cmd` (doble clic, sesión
+  normal) y mandar el Excel.
 
 **Motor, 05-10 — ya mismo:**
 - Los PR #850, #852 y #858 ya están fusionados. El último, el #858, entró el
