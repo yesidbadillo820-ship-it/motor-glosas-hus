@@ -177,7 +177,7 @@
       "codigos": ["FA0801"],
       "chequeos": ["valor_principal"],
       "valor_principal": "$ 45.000",
-      "menciona": ["NO EXISTE", "INEXISTENTE", "NO CONTIENE", "NO CONTEMPLA"]
+      "menciona": ["NO EXISTE", "INEXISTENTE", "NO CONTIENE", "NO CONTEMPLA"], "menciona_junto_a": "450"
     },
     {
       "id": "B15",

@@ -10,6 +10,83 @@
 
 ---
 
+### Las pruebas a mano de Yesid (GL-4893 a GL-4895) y tres arreglos (05-10, tarde)
+
+**Lo que pasó:** Yesid probó en su PC los tres casos que se le dieron (B14,
+B18 y B32), con la IA de verdad, y mandó las pantallas.
+
+**Lo que salió bien (lo nuevo sí está en el PC):**
+- GL-4893 (COMPENSAR, el artículo 450): el escrito dice que ese artículo no
+  existe, y el revisor de citas lo confirma con la fuente del Senado.
+- GL-4894 (COMPENSAR, cobro doble): sale el recuadro «⚠ COBRO DOBLE
+  SEÑALADO: LO DECIDE EL AUDITOR» y la recomendación REVISAR.
+- GL-4895 (PPL): el escrito cita la Ley 1709 y no usa el plan de las EPS.
+- Los «NO RADICAR TODAVÍA» de las dos primeras son correctos: no hay
+  factura ni RIPS.
+
+**Arreglado hoy (con pruebas que fallan con el código de antes):**
+1. **El revisor de citas le pegaba el artículo a la norma de arriba**
+   (GL-4894). La pantalla dijo «Art. 5 LEY 100/1993» y «Art. 871 RESOLUCIÓN
+   2284/2023», y el escrito citaba el art. 5 de la Resolución 2284 y el 871
+   del Código de Comercio. Es la lista «FUNDAMENTO NORMATIVO», que escribe el
+   artículo antes de la norma, un renglón por norma. Pasaba desde antes del
+   29-09.
+   - No era solo un aviso falso. El mismo cruce alimenta el dato del #852
+     que va a la IA («ese artículo NO EXISTE»). Con «ART. 57 LEY 1438 DE
+     2011, ART. 200 DECRETO 4747 DE 2007» en una glosa, el motor le habría
+     dicho a la IA que el artículo 200 de la Ley 1438 no existe, cuando ese
+     200 es del decreto.
+   - Ahora la norma y el artículo tienen que ir en el mismo renglón, y el
+     artículo que trae pegada su propia norma («ART. 5 RESOLUCIÓN…») se
+     queda con ella.
+2. **Freno: «SE ADJUNTA…» con el expediente vacío** (aprobado por Yesid).
+   - Cuando el servidor no tiene el expediente y no se adjuntó ningún PDF,
+     el escrito que dice «SE ADJUNTA», «SE ANEXA», «SE ALLEGA» o «SE APORTA»
+     queda NO LISTO, con el recuadro «⛔ DICE QUE ADJUNTA DOCUMENTOS Y NO HAY
+     NINGUNO» y la frase.
+   - No cuentan lo negado («NO SE ADJUNTA…», la queja de la entidad), lo que
+     la entidad dice («SOLO SE ADJUNTA UN INFORME»), «NOS REMITIMOS A LO
+     DISPUESTO…» ni «SE ACOMPAÑA DE FIEBRE».
+   - Con soportes no se mira. Saber si ESE documento está entre ellos es
+     otro trabajo.
+3. **El chequeo de la batería «menciona»** (aprobado por Yesid). En B14 la
+   palabra («NO EXISTE», «INEXISTENTE»…) tiene que estar a menos de 200
+   caracteres del «450» (`menciona_junto_a` en el caso). Así B14-1 del 05-10
+   cuenta como falla.
+
+**Visto en las pantallas y anotado, sin tocar:**
+- **GL-4895 salió «✓ VALIDADO» con instrucciones para el auditor dentro del
+  documento:** «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR» y
+  «CONFIRME LA FECHA DE PRESTACIÓN ANTES DE RADICAR», en los renglones
+  Contrato y Tarifa aplicada. Pasa cuando no hay fechas (a Yesid se le dijo
+  dejarlas en blanco). Se le preguntó cómo lo quiere.
+- **Descripciones falsas de normas**, que el revisor no ve porque solo
+  compara lo que va entre comillas:
+  - GL-4893: «LEY 1438, ARTÍCULO 56, QUE ESTABLECE LOS PLAZOS Y
+    PROCEDIMIENTOS PARA LA PRESENTACIÓN DE GLOSAS». Según el texto del propio
+    motor, el 56 es de pagos y el de glosas es el 57.
+  - GL-4893: que la Resolución 2284 «RECHAZA EL USO DE NORMAS INEXISTENTES».
+  - GL-4895: que la Resolución 5159 de 2015 fija un «VALOR DE REFERENCIA» de
+    tarifa. Esa resolución es la del modelo de atención del PPL.
+- **«EL INÚN INFORME»** (GL-4894): ninguna regla del motor la produce, así
+  que es muy probablemente de la IA.
+- **GL-4895: «CLÁUSULA PRIMERA - OBJETO: PRESTACIÓN DE SERVICIOS DE SALUD
+  EXTRAMURAL»** no sale de ningún dato del repositorio. Si el contrato PPL no
+  lo dice, es contenido de contrato inventado (lo que Yesid no quiso frenar
+  el 05-10).
+
+**Comprobado:**
+- Pruebas nuevas: `test_lo_que_mostraron_las_pruebas_a_mano.py` (23) y siete
+  más en `test_probar_ia.py`, con las frases reales de GL-4894 y de la
+  batería.
+- Con el código de antes fallan 24: 6 del revisor de citas (incluida la del
+  dato del 200 que va a la IA), 14 del freno y 4 de la batería. Las demás son
+  controles.
+
+**Lo que sigue en curso:** la cuenta SOAT (aprobada por Yesid el 05-10). Va
+en un cambio aparte, porque toca la cifra que el motor le da a la IA y al
+panel.
+
 ### El informe de cambios para Yesid: por qué la página se ve igual (05-10, mediodía)
 
 **Lo que pidió Yesid:** un informe de todo lo que se le ha hecho a la
@@ -23050,11 +23127,13 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   la entrada del 05-10, mediodía). Lo que falta es que el motor la use, en vez
   de sacar la base de lo facturado. Esos contratos son 20 de los 25 de la
   malla. Se le preguntó a Yesid el 05-10.
-- **Freno para «SE ADJUNTA…» sin soportes** en medio del escrito (B18 de la
-  batería del 05-10). Se le preguntó a Yesid el 05-10.
-- **El chequeo «menciona» de la batería es flojo:** cuenta la palabra aunque
-  esté en otra frase (B14, primera vuelta del 05-10). Debería exigir que esté
-  junto al artículo. Se le preguntó a Yesid el 05-10.
+- ~~Freno para «SE ADJUNTA…» sin soportes~~ y ~~el chequeo «menciona» de la
+  batería~~: **hechos el 05-10** (ver la entrada de las pruebas a mano).
+- **Instrucciones para el auditor dentro de un documento «VALIDADO»**
+  (GL-4895, sin fechas): «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR».
+  Se le preguntó a Yesid el 05-10.
+- **Descripciones falsas de normas** que el revisor de citas no ve (GL-4893
+  y GL-4895). Ver la entrada de las pruebas a mano.
 - **Los errores que ve en la pantalla.** El 05-10 dijo que ve la página
   igual y con los mismos errores. Falta el pantallazo y el número de glosa
   (GL-…) de cada uno, para rastrearlo hasta la causa.
