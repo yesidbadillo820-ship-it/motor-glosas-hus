@@ -10,6 +10,61 @@
 
 ---
 
+### Las facturas que llegaron y no se subieron a DGH: bot para septiembre (05-10)
+
+**Lo que llegó:** el reporte de DGH de septiembre (`GLOSAS_SEPT_30_2026.xlsx`,
+hoja BD). Tiene 77.775 renglones y 2.836 facturas distintas, todas
+registradas entre el 01 y el 30 de septiembre:
+- Glosa inicial: 2.111.
+- Devuelta: 395.
+- Glosa total: 274.
+- Ratificada: 95.
+
+También llegaron las 22 carpetas de RECEPCIÓN DE GLOSAS de septiembre, una
+por día hábil, con las notificaciones en PDF y en Excel.
+Encargo de Yesid: encontrar las facturas que llegaron pero que, por error
+humano, no se subieron a DGH.
+
+**Lo que se hizo:** un bot de doble clic (`BOT_PENDIENTES_DGH.zip`). Lee cada
+notificación de las carpetas, saca los números de factura y los cruza contra
+el reporte de DGH. Lo que llegó y no está en DGH sale como PENDIENTE.
+
+Cada número que encuentra queda marcado con una confianza, según de dónde
+lo sacó:
+- **Alta:** viene con prefijo HUS, o está en una columna de Excel titulada
+  «Factura».
+- **Media:** está en el texto de un PDF, justo después de la palabra
+  «factura».
+- **Baja:** es un número de 6 dígitos que solo aparece en el nombre del
+  archivo. Va aparte, como «por confirmar».
+
+No toma números sueltos del texto, porque pueden ser un CUPS, un valor o el
+NIT. En cada corrida mide, para cada forma de encontrar la factura, qué
+porcentaje de lo que encontró ya estaba en DGH. Así se sabe si está leyendo
+bien.
+
+Se probó con el reporte REAL de DGH y con carpetas armadas a propósito.
+Encontró exactamente las 4 pendientes sembradas y reconoció las 8 facturas
+reales como ya subidas. No tomó ninguno de los números trampa: valores,
+CUPS, NIT, «valor facturado». Marcó aparte los PDF escaneados, el correo
+.msg y una carpeta que no existe.
+
+No se sube al repositorio: es un bot de auditor (ítem 10 del mapa).
+
+**Pendiente:**
+- La primera corrida contra las carpetas reales. El porcentaje de
+  coincidencia por forma dirá si cada EPS escribe la factura de manera que
+  el bot la reconozca.
+- Los PDF escaneados (imagen sin texto) no se pueden leer. Si son muchos,
+  hay que agregarle OCR al bot.
+- Sacar el reporte de DGH hasta la fecha de la corrida. Si no, salen como
+  pendientes las facturas que se subieron a inicios de octubre.
+- 15 de las 22 carpetas están marcadas «OK SOLO NUEVA» y no se sabe qué
+  significa esa marca. La hoja POR_DIA mostrará si en esos días quedó algo
+  sin subir de otras EPS.
+
+---
+
 ### Lo suelto del 29-09 al 05-10: notas crédito, actas SINAC de FAMISANAR, notas rechazadas y el bot del estado ADRES
 
 **1. Notas crédito del paquete 30121 (cierre del bot del 29-09).** El share
