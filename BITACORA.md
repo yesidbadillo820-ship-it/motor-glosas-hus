@@ -149,9 +149,21 @@ de 2025 y cada una vivía en una carpeta con su número.
        CPACA, y «el artículo 14 de la Ley 1755» es del CPACA;
      - las que la página del Senado no tiene: Ley 91/1989, Ley 23/1981 y
        Decretos 4747/2007, 2423/1996 y 3752/2003. De esas no se afirma nada.
+5. **El silencio de la entidad no es aceptación** (Yesid lo aprobó el mismo
+   05-10, al preguntarle).
+   - El problema: el texto fijo de tarifas y el del dictamen directo cerraban
+     con «DE NO HACERLO, OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR». El
+     propio prompt del motor lo prohíbe (regla 8.undecies): si la entidad no
+     responde, el trámite sigue a conciliación o a la Superintendencia.
+   - Ahora dicen, con el texto que aprobó Yesid: «DE NO HACERLO, SE ACUDIRÁ A
+     LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE
+     SALUD».
+   - Detalle menor: en el dictamen directo la frase sigue con «EN SUBSIDIO, SE
+     INVITA A MESA DE CONCILIACIÓN…», así que la conciliación se nombra dos
+     veces. No se contradice; si Yesid quiere, se quita una.
 
 **Comprobado:**
-- 47 pruebas nuevas: 29 fallan con el código de antes y las otras 18 son
+- 49 pruebas nuevas: 31 fallan con el código de antes y las otras 18 son
   controles (que lo que estaba bien siga igual).
 - Tres pruebas de las plantillas se ajustaron a la SO-G10.
 - Una prueba vieja daba por hecho el texto fijo de tarifas sin la fecha del
@@ -160,16 +172,17 @@ de 2025 y cada una vivía en una carpeta con su número.
 **Lo que no se comprobó:** la IA de verdad. Se mide repitiendo la batería en
 el PC (ver LO QUE SIGUE).
 
-**Visto de paso, sin tocar (ver PENDIENTE):**
-- El texto fijo de tarifas y el del dictamen directo dicen «DE NO HACERLO,
-  OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR». El propio prompt del motor
-  prohíbe esa frase (regla 8.undecies: en el sistema de salud no hay silencio
-  positivo).
-- El revisor de citas no lee las citas abreviadas con barra («ART. 300 LEY
-  100/1993»), ni para esto ni para nada. Las entidades suelen escribir «ARTÍCULO
-  450 DE LA LEY 1438 DE 2011», y esa forma sí la lee.
+**Visto de paso, sin tocar (ver PENDIENTE):** el revisor de citas no lee las
+citas abreviadas con barra («ART. 300 LEY 100/1993»), ni para esto ni para
+nada. Las entidades suelen escribir «ARTÍCULO 450 DE LA LEY 1438 DE 2011», y
+esa forma sí la lee.
 
-**Dónde quedó:** PR #852, en borrador. Verificación local VERDE: 15.535
+**El conflicto del PR:** mientras tanto entró a `motor-glosas` el #851 de otra
+sesión (notas crédito, actas SINAC, bot del estado ADRES), que también
+escribió en la bitácora. Se trajo a la rama con un merge, sin conflictos: su
+entrada quedó arriba de esta, las dos completas.
+
+**Dónde quedó:** PR #852, en borrador. Verificación local VERDE: 15.537
 pruebas y el juego dorado entero (297).
 
 ### La batería de la IA: los seis arreglos y lo que encontró la revisión (30-09, noche, y 01-10)
@@ -22719,18 +22732,17 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   documentos tiene su propio aviso.
 - La SO-G10 no va sin soportes.
 - El último artículo de 15 normas, con su fuente oficial (B14).
+- La frase del silencio: «SE ACUDIRÁ A LA CONCILIACIÓN Y, DE SER NECESARIO, A
+  LA SUPERINTENDENCIA NACIONAL DE SALUD» (aprobada el 05-10).
 
 **Espera a Yesid:**
 - **La base SOAT de cada servicio.** Dijo el 01-10 que manda la tabla. Sin
   ella no hay cuenta para los contratos «SOAT menos X %», que son 20 de los 25
   de la malla. Cuando llegue, se carga con la misma regla: solo cifras
   comprobadas.
-- **«OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR»** (visto el 05-10). Lo dicen el
-  texto fijo de tarifas («coincide exactamente») y el del dictamen directo. El
-  prompt del motor lo prohíbe: en el sistema de salud el silencio de la entidad
-  no es aceptación, el trámite sigue a conciliación o a la Superintendencia.
-  Propuesta: cambiarlo por «DE NO HACERLO, SE ACUDIRÁ A LA CONCILIACIÓN Y, DE
-  SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD». **¿Lo cambio?**
+- En el dictamen directo la conciliación se nombra dos veces seguidas (la
+  frase nueva y «EN SUBSIDIO, SE INVITA A MESA DE CONCILIACIÓN…»). **¿Se quita
+  una?**
 
 **No los escogió el 01-10 (quedan anotados por si cambia de idea):**
 - LA PREVISORA con un accidente de tránsito recibe la tarifa del FOMAG (SOAT
@@ -24922,8 +24934,6 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 - Mandar el Excel nuevo al chat. Es la primera corrida con los arreglos del
   #850 y de este PR: ahí se ve si la IA de verdad cambió.
 - Mandar la tabla SOAT por código (Yesid la ofreció el 01-10).
-- Contestar si se cambia «OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR» (ver
-  PENDIENTE).
 
 **Dispensario, 30-09 — ya mismo:** la **HUS0000548749 vence el 02/10** y sus
 2 objeciones de calidad no están subidas. Después, confirmar en el SIMED

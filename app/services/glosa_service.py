@@ -9160,7 +9160,11 @@ def generar_texto_tarifa_match(
         f"RESPETUOSAMENTE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA Y EL RECONOCIMIENTO "
         f"ÍNTEGRO DEL VALOR FACTURADO ({fact_fmt}). LA ENTIDAD PAGADORA CUENTA CON "
         f"10 DÍAS HÁBILES PARA PRONUNCIARSE CONFORME AL ARTÍCULO 57 DE LA LEY 1438 "
-        f"DE 2011; DE NO HACERLO, OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR. "
+        # 05-10-2026 (aprobado por Yesid): decía que, sin respuesta, «operará el
+        # silencio» a favor del hospital, y el propio prompt lo prohíbe (regla
+        # 8.undecies): el silencio de la entidad no es aceptación.
+        f"DE 2011; DE NO HACERLO, SE ACUDIRÁ A LA CONCILIACIÓN Y, DE SER NECESARIO, A "
+        f"LA SUPERINTENDENCIA NACIONAL DE SALUD. "
         f"FUENTE DEL VALOR PACTADO: {fuente}. COMUNICACIONES: CARTERA@HUS.GOV.CO, "
         f"GLOSASYDEVOLUCIONES@HUS.GOV.CO."
     )

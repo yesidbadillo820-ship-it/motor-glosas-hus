@@ -269,8 +269,12 @@ def generar_dictamen_directo(
         f"{codigo.upper()} Y EL RECONOCIMIENTO DEL VALOR OBJETADO. "
         f"LA ENTIDAD PAGADORA CUENTA CON 10 DÍAS HÁBILES PARA "
         f"PRONUNCIARSE CONFORME AL ARTÍCULO 57 DE LA LEY 1438 DE "
-        f"2011; DE NO HACERLO, OPERARÁ EL SILENCIO A FAVOR DEL "
-        f"PRESTADOR. EN SUBSIDIO, SE INVITA A MESA DE CONCILIACIÓN "
+        # 05-10-2026 (aprobado por Yesid): decía que, sin respuesta,
+        # «operará el silencio» a favor del hospital, y el prompt lo prohíbe
+        # (regla 8.undecies): el silencio de la entidad no es aceptación.
+        f"2011; DE NO HACERLO, SE ACUDIRÁ A LA CONCILIACIÓN Y, DE SER "
+        f"NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD. EN "
+        f"SUBSIDIO, SE INVITA A MESA DE CONCILIACIÓN "
         f"DE AUDITORÍA CONFORME AL ARTÍCULO 20 DEL DECRETO 4747 DE "
         f"2007. COMUNICACIONES: CARTERA@HUS.GOV.CO, "
         f"GLOSASYDEVOLUCIONES@HUS.GOV.CO."
