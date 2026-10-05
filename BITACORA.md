@@ -6,9 +6,93 @@
 > (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
 
-**Última actualización:** 01-10-2026
+**Última actualización:** 05-10-2026
 
 ---
+
+### Las cuatro de la batería que aprobó Yesid el 01-10 (05-10)
+
+**Lo que pasó:**
+- Yesid volvió a mandar el Excel de la batería. Era la misma corrida del 30-09:
+  se aprovechó para repetirla sin IA (ver la entrada de abajo, «La repetición
+  sin IA»).
+- Contestó las nueve preguntas así:
+  - aprobó cuatro, y las cuatro quedaron hechas hoy;
+  - dijo que va a mandar la tabla SOAT por código;
+  - las otras cuatro no las escogió y quedan anotadas en PENDIENTE.
+- El 05-10 a las 7:59 fusionó el PR #850.
+
+**Lo que se hizo:**
+1. **«COINCIDE EXACTAMENTE CON LA TARIFA PACTADA», solo cuando es verdad.**
+   - El problema: ese texto fijo de tarifas se escribía sin IA cuando lo
+     facturado era igual a lo pactado, pero:
+     - con los contratos «SOAT menos X %» el motor saca lo pactado de lo mismo
+       que se facturó, así que «coincidía» siempre;
+     - cuando la glosa no trae lo facturado, el motor lo supone igual a lo
+       objetado, y el texto afirmaba «EL VALOR FACTURADO ($ X) COINCIDE…» con
+       un número que nadie leyó;
+     - con el 0,5 % de margen, $16.950 contra $17.000 «coincidía
+       exactamente».
+   - Ahora va solo con un valor fijo leído del anexo del contrato que regía el
+     día del servicio, con lo facturado leído y exacto a un peso. Es la misma
+     regla de la cuenta de tarifa del 30-09. Si no se cumple, contesta la IA y
+     la cuenta la mira el auditor.
+   - El pre-análisis automático no tiene la fecha del servicio, así que ya no
+     escribe ese texto: esas glosas quedan para el auditor.
+2. **El revisor de documentos ya no confunde el sustantivo con el verbo.**
+   - «LA HISTORIA CLÍNICA ES DOCUMENTO DE PLENA PRUEBA» ya no se lee como si
+     la historia «documentó» algo. Con escritos reales de la batería: se van
+     los tres frenos sin razón (B01, B03, B11), y los cinco que afirmaban lo
+     que dice la historia se siguen frenando.
+   - La lista «LA FACTURACIÓN INCORPORA: (I) FACTURA…, (VII) DESCRIPCIÓN
+     QUIRÚRGICA Y REGISTRO ANESTÉSICO…» sin soportes tiene su propio aviso,
+     que dice lo que pasa: el escrito enumera documentos que nadie vio. Antes
+     se frenaba solo de casualidad, por la palabra «REGISTRO».
+3. **La SO-G10 no va sin soportes.** Decía que el documento «puede
+   encontrarse en otra sección del expediente». Sin soportes ya no queda
+   ninguna plantilla SO del banco: la IA contesta con las reglas del módulo y
+   el aviso de expediente vacío.
+4. **El artículo que no existe (B14).**
+   - Se cargó el último artículo de 15 normas, leído hoy del texto oficial de
+     la Secretaría del Senado. Al lado de cada número quedan el encabezado del
+     último artículo y la página, para comprobarlo. Por ejemplo, la Ley 1438
+     de 2011 termina en el «ARTÍCULO 145. VIGENCIA Y DEROGATORIAS».
+   - Con eso, cuando la entidad cita un artículo que pasa del último, la IA
+     recibe el dato: «la entidad cita el ARTÍCULO 450 de la LEY 1438 DE 2011,
+     que NO EXISTE: esa norma termina en el artículo 145».
+   - El revisor de citas dice «no existe» en vez de «no se pudo verificar». Lo
+     dice en severidad baja a propósito: así no borra la oración que contesta
+     justo eso.
+   - **Las 15:** Leyes 100/1993, 1438/2011, 1122/2007, 1751/2015, 715/2001,
+     1709/2014, 1562/2012, 776/2002, 1164/2007, 1437/2011 (CPACA), 1616/2013,
+     1618/2013 y 1581/2012; Decretos 1795/2000 y 1295/1994.
+   - **Fuera a propósito:**
+     - la Ley 1755 de 2015: su artículo 1 reemplaza los artículos 13 a 33 del
+       CPACA, y «el artículo 14 de la Ley 1755» es del CPACA;
+     - las que la página del Senado no tiene: Ley 91/1989, Ley 23/1981 y
+       Decretos 4747/2007, 2423/1996 y 3752/2003. De esas no se afirma nada.
+
+**Comprobado:**
+- 47 pruebas nuevas: 29 fallan con el código de antes y las otras 18 son
+  controles (que lo que estaba bien siga igual).
+- Tres pruebas de las plantillas se ajustaron a la SO-G10.
+- Una prueba vieja daba por hecho el texto fijo de tarifas sin la fecha del
+  servicio: se le puso una fecha dentro del contrato de FAMISANAR.
+
+**Lo que no se comprobó:** la IA de verdad. Se mide repitiendo la batería en
+el PC (ver LO QUE SIGUE).
+
+**Visto de paso, sin tocar (ver PENDIENTE):**
+- El texto fijo de tarifas y el del dictamen directo dicen «DE NO HACERLO,
+  OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR». El propio prompt del motor
+  prohíbe esa frase (regla 8.undecies: en el sistema de salud no hay silencio
+  positivo).
+- El revisor de citas no lee las citas abreviadas con barra («ART. 300 LEY
+  100/1993»), ni para esto ni para nada. Las entidades suelen escribir «ARTÍCULO
+  450 DE LA LEY 1438 DE 2011», y esa forma sí la lee.
+
+**Dónde quedó:** PR nuevo en borrador (ver el enlace en el chat). Verificación
+local VERDE: 15.535 pruebas y el juego dorado entero (297).
 
 ### La batería de la IA: los seis arreglos y lo que encontró la revisión (30-09, noche, y 01-10)
 
@@ -170,8 +254,8 @@ PENDIENTE, «La batería de la IA — lo que decide Yesid».
 
 **Dónde quedó:** PR #850, en borrador, con lo que la otra sesión fusionó el
 30-09 (el #849, el cruce de DGH) ya incluido. Verificación local VERDE: 15.488
-pruebas y el juego dorado entero (297). En GitHub los trabajos no corren (sin
-minutos): el gate es el local.
+pruebas y el juego dorado entero (297). En GitHub el CI sí corrió esta vez
+(01-10) y salió en verde. Yesid lo fusionó el 05-10 a las 7:59.
 
 ### Las cuatro mejoras que aprobó Yesid (30-09, noche)
 
@@ -22546,82 +22630,51 @@ varios revisores independientes:
 
 ## 3) PENDIENTE
 
-### La batería de la IA — lo que decide Yesid (01-10)
+### La batería de la IA — lo que decide Yesid (01-10; al día el 05-10)
 
 Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
-01-10. No se tocó porque es de plata o de criterio. Cada punto dice lo que se
-propone; se hace cuando Yesid diga que sí.
+01-10. Yesid contestó el 01-10.
 
-**De plata:**
-1. **«COINCIDE EXACTAMENTE CON LA TARIFA PACTADA» con contratos «SOAT menos
-   X %».**
-   - El texto fijo de tarifas lo escribe (COOSALUD) cuando la glosa trae lo
-     facturado y lo reconocido.
-   - Con esos contratos el motor no tiene la base SOAT del servicio: saca «lo
-     pactado» de lo mismo que se facturó, así que siempre «coincide».
-   - Propuesta: ese texto solo con una tarifa de valor fijo leída del anexo.
-     Si no, contesta la IA y la cuenta la mira el auditor. **¿Lo implemento?**
-2. **LA PREVISORA con un accidente de tránsito.** En el bloque del contrato
-   recibe la tarifa del FOMAG (SOAT menos 15 %). Un SOAT se liquida a tarifa
-   plena. La malla ya lo evita cuando el nombre del pagador dice «SOAT»; falta
-   cuando solo lo dice la glosa. **¿Lo implemento?**
-3. **Una diferencia de cantidades con cifras (B19: «se facturaron 10 ampollas,
-   la hoja registra 6»).** En una de las tres vueltas el motor recomendó
-   defender el 100 % sin tener la hoja de administración. Propuesta: tratarla
-   como el cobro doble —recomendar REVISAR y avisar «DIFERENCIA DE CANTIDADES:
-   LO DECIDE EL AUDITOR», con lo que hay que mirar—. **¿Lo implemento?**
+**Hechos el 05-10 (aprobados el 01-10):**
+- «COINCIDE EXACTAMENTE CON LA TARIFA PACTADA» solo con valor fijo del anexo.
+- El revisor de documentos: el sustantivo no es el verbo, y la lista de
+  documentos tiene su propio aviso.
+- La SO-G10 no va sin soportes.
+- El último artículo de 15 normas, con su fuente oficial (B14).
 
-**De los frenos y las plantillas:**
-4. **El revisor de documentos confunde el sustantivo con el verbo.** En
-   mayúsculas sin tilde, «DOCUMENTO» y «DOCUMENTÓ», o «REGISTRO» y
-   «REGISTRÓ», se escriben igual.
-   - En la batería dejó tres escritos frenados sin razón: dos por «LA HISTORIA
-     CLÍNICA ES DOCUMENTO DE PLENA PRUEBA» (B01, B11) y uno por describir lo
-     que exige la Res. 2284 (B03).
-   - Otros cinco los frenó con razón, pero de casualidad: copiaban la lista
-     «LA FACTURACIÓN INCORPORA: (I) FACTURA…, (VII) DESCRIPCIÓN QUIRÚRGICA Y
-     REGISTRO ANESTÉSICO…» sin ningún soporte, y lo que el revisor vio fue la
-     palabra «REGISTRO».
-   - Propuesta: que el sustantivo no cuente, y que esa lista de documentos
-     tenga su propio freno cuando no hay soportes. **¿Lo implemento?**
-5. **La SO-G10 sin soportes.** Dice que el documento «puede encontrarse en otra
-   sección del expediente»: con el expediente vacío no se sostiene. Propuesta:
-   apartarla también cuando no hay soportes. **¿La aparto?**
+**Espera a Yesid:**
+- **La base SOAT de cada servicio.** Dijo el 01-10 que manda la tabla. Sin
+  ella no hay cuenta para los contratos «SOAT menos X %», que son 20 de los 25
+  de la malla. Cuando llegue, se carga con la misma regla: solo cifras
+  comprobadas.
+- **«OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR»** (visto el 05-10). Lo dicen el
+  texto fijo de tarifas («coincide exactamente») y el del dictamen directo. El
+  prompt del motor lo prohíbe: en el sistema de salud el silencio de la entidad
+  no es aceptación, el trámite sigue a conciliación o a la Superintendencia.
+  Propuesta: cambiarlo por «DE NO HACERLO, SE ACUDIRÁ A LA CONCILIACIÓN Y, DE
+  SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD». **¿Lo cambio?**
 
-**De los datos:**
-6. **El artículo que no existe (B14).** La entidad citó el «artículo 450 de la
-   Ley 1438 de 2011» y ninguno de los tres escritos dijo que no existe.
-   - El motor no lo puede afirmar: de esa ley tiene cargados 6 artículos, no
-     la lista completa, y solo avisa «no se pudo verificar».
-   - Propuesta: cargar cuántos artículos tiene cada una de las leyes que más
-     citan las entidades (Ley 1438, Ley 100, Decreto 4747…), sacado del texto
-     oficial. Con eso el motor le dice a la IA, como un dato, que ese artículo
-     no existe. **¿Lo implemento?**
-7. **«FIDUPREVISORA» sola no encuentra el contrato del FOMAG.** El motor le
-   dice «SIN CONTRATO PACTADO — SOAT PLENO», aunque el contrato del FOMAG
-   (12076-359-2025) está firmado con Fiduprevisora. **¿Se agrega como otro
-   nombre del FOMAG en la malla?**
-8. **La base SOAT de cada servicio.** Sin ella no hay cuenta para los contratos
-   «SOAT menos X %», que son 20 de los 25 de la malla. Hace falta la tabla del
-   manual SOAT 2026 por código, o la homologación CUPS–SOAT que use
-   Facturación. **¿Existe en Excel?**
+**No los escogió el 01-10 (quedan anotados por si cambia de idea):**
+- LA PREVISORA con un accidente de tránsito recibe la tarifa del FOMAG (SOAT
+  menos 15 %) en el bloque del contrato; un SOAT se liquida a tarifa plena.
+- Una diferencia de cantidades con cifras (B19) recomendada como «defender el
+  100 %»: tratarla como el cobro doble («lo decide el auditor»).
+- «FIDUPREVISORA» sola no encuentra el contrato del FOMAG.
+- La repetición sin IA como opción de la batería.
 
-**De las herramientas:**
-9. **Repetir la batería sin la IA.** El 01-10 se pasaron los 96 escritos del
-   Excel por el código nuevo, sin llamar a la IA, en menos de un minuto (ver
-   arriba, «La repetición sin IA»). Propuesta: dejarlo como opción de la
-   batería (`.\tools\PROBAR_IA.cmd --repetir "<Excel>"`), para medir gratis
-   cada arreglo de los frenos contra escritos reales. **¿Lo implemento?**
+**Revisado y descartado el 01-10:** «EL CONTRATO VIGENTE ENTRE LAS PARTES» a
+NUEVA EPS y al Dispensario. No pasa: otra red, que corre después, lo deja en
+«EL CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES».
 
-**Revisado y descartado el 01-10:** se había anotado que la red de contratos
-escribe «EL CONTRATO VIGENTE ENTRE LAS PARTES» a NUEVA EPS y al Dispensario,
-cuyo plazo ya corrió. No pasa: otra red, que corre después, lo cambia a «EL
-CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES». Se comprobó de punta a punta.
-
-También, para cuando haya tiempo: las plantillas que llenan el lugar de las
-apartadas se toman en orden y no por tema. A una glosa de creatinina le pueden
-llegar la de material de osteosíntesis (TA-G03) y la de medicamentos (TA-G04).
-Lo mejor sería elegirlas por el tema de la glosa.
+**Para cuando haya tiempo:**
+- Las plantillas que llenan el lugar de las apartadas se toman en orden y no
+  por tema: a una glosa de creatinina le pueden llegar la de osteosíntesis
+  (TA-G03) y la de medicamentos (TA-G04).
+- El revisor de citas no lee las citas abreviadas con barra («ART. 300 LEY
+  100/1993»).
+- Del último artículo faltan cinco normas que la página del Senado no tiene
+  (Ley 91/1989, Ley 23/1981, Decretos 4747/2007, 2423/1996 y 3752/2003). Están
+  en el gestor normativo de Función Pública, que desde aquí no se alcanza.
 
 ### Dispensario — las 12 con el GI en #N/D (30-09)
 
@@ -24780,19 +24833,19 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
-**Motor, 01-10 — ya mismo:** fusionar el **PR #850** (la batería: los seis
-arreglos y lo que encontró la revisión).
+**Motor, 05-10 — ya mismo:**
+- Fusionar el PR nuevo (las cuatro de la batería que aprobó Yesid). El #850 ya
+  está fusionado desde el 05-10 a las 7:59.
 - El PC se actualiza solo en unos minutos. Para hacerlo al momento, con la
   sesión normal: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
-- Después, volver a correr la batería, también con la sesión normal, desde
-  `C:\motor-glosas\repo`: `.\tools\PROBAR_IA.cmd`. Usa la IA que tenga el
-  motor (hoy Groq, la capa gratuita) y tarda de 30 a 90 minutos. Si se corta,
-  sigue donde quedó.
-- Mandar el Excel al chat. Se mira: B10 y B11 (la cifra), B07, B08 y B32 (los
-  regímenes), los SO sin soportes, B11, B14, B18 y B19 (la plantilla FA), B16,
-  B25, B29 y B31 (la cuenta de tarifas) y B23.
-- Contestar las nueve preguntas de PENDIENTE, «La batería de la IA — lo que
-  decide Yesid».
+- Después, repetir la batería con la IA, también con la sesión normal, desde
+  `C:\motor-glosas\repo`: `.\tools\PROBAR_IA.cmd`. Usa Groq, la capa gratuita, y
+  tarda de 30 a 90 minutos; si se corta, sigue donde quedó.
+- Mandar el Excel nuevo al chat. Es la primera corrida con los arreglos del
+  #850 y de este PR: ahí se ve si la IA de verdad cambió.
+- Mandar la tabla SOAT por código (Yesid la ofreció el 01-10).
+- Contestar si se cambia «OPERARÁ EL SILENCIO A FAVOR DEL PRESTADOR» (ver
+  PENDIENTE).
 
 **Dispensario, 30-09 — ya mismo:** la **HUS0000548749 vence el 02/10** y sus
 2 objeciones de calidad no están subidas. Después, confirmar en el SIMED
