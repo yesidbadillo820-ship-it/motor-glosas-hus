@@ -5570,6 +5570,14 @@ Yesid pasó `RTA_FALTANTES_31068.xlsx` (export de seguimiento de DGH, hoja
   Se armó con las funciones de `tools/respuesta_tramites_dgh_adres.py` (el
   emparejamiento y el `revisar()`, que dio limpio), escribiendo solo AJ, AK y
   AL para no reescribir la fecha. Sin cambios de código.
+- **Corrección del mismo día:** 126 renglones (facturas HUS379453, 393884,
+  399029, 377267, 403044 y 399022, conceptos SO6101 y SO0601) traían en su
+  observación solo el **nombre del concepto**, no la glosa. Yesid lo vio y se
+  cambió por la observación real del Excel del motor (causal + anotación): la
+  del mismo servicio si la tiene (5 por código, 12 por valor — los 4405 de
+  osteosíntesis de la 379453) y si no, la causal de la reclamación completa de
+  esa factura (109: 2101, 2102, 2103; en la 379453 van juntas la 3111 y la
+  2103). Ningún renglón quedó con el nombre del concepto.
 
 ### 30-09-2026 — El DGH le cambió el nombre a una columna, y 34 códigos iban mal
 
