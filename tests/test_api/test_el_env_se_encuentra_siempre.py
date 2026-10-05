@@ -36,7 +36,29 @@ class TestLaRutaEsAbsoluta:
         assert Path(cfg._RUTA_ENV) == raiz / ".env"
 
     def test_la_clase_la_usa(self):
-        assert cfg.Settings.model_config["env_file"] == cfg._RUTA_ENV
+        """Se mira importando la configuración en un proceso aparte, como la
+        importa el motor: desde el 05-10-2026, tests/conftest.py apaga el .env
+        dentro de la batería para que las pruebas nunca lean el del PC."""
+        import subprocess
+        import sys
+
+        raiz = Path(__file__).resolve().parents[2]
+        p = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "from app.core import config as c; "
+                "print(c.Settings.model_config['env_file'] == c._RUTA_ENV)",
+            ],
+            cwd=raiz,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        assert p.stdout.strip() == "True", p.stderr[-1500:]
+
+    def test_en_la_bateria_el_env_del_motor_no_se_lee(self):
+        assert cfg.Settings.model_config["env_file"] is None
 
     def test_manda_el_env_de_la_carpeta_actual_si_existe(self, tmp_path, monkeypatch):
         """Arrancar desde una carpeta con su propio .env es legítimo: así

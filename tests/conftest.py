@@ -2,12 +2,48 @@
 Pytest configuration and shared fixtures for Motor Glosas HUS tests.
 """
 
+import atexit
 import os
 import pytest
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
+
+# 05-10-2026: LAS PRUEBAS NUNCA USAN LA BASE NI EL .env DEL MOTOR.
+# En el PC de cartera, VERIFICAR.cmd corre desde C:\motor-glosas\repo, donde
+# está el .env del motor: la base real (data/motorglosas.db), las claves de la
+# IA, las del correo y la que firma las sesiones. La configuración lo leía, y
+# la batería entera trabajaba sobre la base real: creaba tablas, sembraba
+# usuarios, y una prueba le cambiaba por unos segundos la clave al primer
+# usuario, con el motor publicado en internet. Si la corrida se cortaba en ese
+# momento, la clave se quedaba cambiada.
+# Ahora cada corrida usa una base temporal propia y no lee el .env: el PC
+# prueba lo mismo que el contenedor. Para probar contra otra base a propósito
+# (Postgres, por ejemplo), se pide con MOTOR_PRUEBAS_DATABASE_URL.
+_CARPETA_DE_PRUEBA = tempfile.mkdtemp(prefix="motor_pruebas_")
+atexit.register(shutil.rmtree, _CARPETA_DE_PRUEBA, True)
+os.environ["DATABASE_URL"] = os.environ.get("MOTOR_PRUEBAS_DATABASE_URL") or (
+    "sqlite:///" + Path(_CARPETA_DE_PRUEBA, "pruebas.db").as_posix()
+)
+for _clave in (
+    "GROQ_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "GEMINI_API_KEY_DICTAMEN",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+    "AGENTE_LOTES_TOKEN",
+):
+    os.environ.pop(_clave, None)
+os.environ.setdefault("DISABLE_SCHEDULERS", "1")
+
+from app.core import config as _config  # noqa: E402
+
+_config.Settings.model_config["env_file"] = None
+_config.get_settings.cache_clear()
 
 # 28-09-2026: la grabadora de glosas (app/services/grabadora_glosas.py) guarda
 # cada análisis en data/grabaciones_glosas.db. En las pruebas va apagada: la

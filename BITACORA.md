@@ -10,6 +10,39 @@
 
 ---
 
+### El gate del PC trabajaba sobre la base real del motor, y una página pública mostraba pedazos de las claves de la IA (05-10, noche)
+
+**Qué pasó:** la revisión de seguridad lo encontró, y se comprobó en el código.
+`tools\VERIFICAR.cmd` corre desde `C:\motor-glosas\repo`, donde está el `.env`
+del motor. Ese archivo apunta a la base real (`data\motorglosas.db`) y trae las
+claves de la IA y del correo. Las pruebas lo leían, así que trabajaban sobre la
+base de producción: creaban tablas y sembraban usuarios. Una de ellas, además,
+le cambiaba por unos segundos la clave al primer usuario («claveinicial»), con
+el motor publicado en internet. Si la corrida se cortaba en ese momento, la
+clave se quedaba cambiada.
+
+**Lo que se hizo:**
+- Las pruebas usan siempre una base temporal propia y no leen el `.env`: el PC
+  prueba lo mismo que el contenedor. Para probar contra otra base a propósito,
+  se pide con `MOTOR_PRUEBAS_DATABASE_URL`.
+- Una prueba nueva arma el escenario del PC: una carpeta con un `.env` que
+  apunta a una «base de producción» y trae una clave de mentira. Ahí corre
+  pruebas de verdad, y la base no cambia ni un byte ni la clave llega. Con la
+  configuración de antes, falla.
+- La página pública `/sistema/ia-presence`, que contesta sin sesión por el
+  túnel, mostraba los 10 primeros caracteres de cada clave de IA. La pantalla
+  nunca los usó, así que se quitaron. La prueba nueva falla con el código de
+  antes.
+- El gate tarda lo mismo: 15.778 pruebas en 4 minutos y 50 segundos.
+
+**Lo que conviene revisar en el PC.** El comando solo lee la base y no
+muestra correos ni claves, solo cuántos hay. Se corre en PowerShell, con la
+sesión normal:
+
+`& C:\motor-glosas\repo\venv\Scripts\python.exe -c "import sqlite3,bcrypt; c=sqlite3.connect('file:C:/motor-glosas/repo/data/motorglosas.db?mode=ro', uri=True); u=c.execute('select email, password_hash from usuarios').fetchall(); print('Cuentas con la clave de prueba:', sum(1 for e,h in u if h and bcrypt.checkpw(b'claveinicial', h.encode()))); print('Cuentas con correo de prueba:', sum(1 for e,h in u if (e or '').lower().endswith(('@hus.com','@x','@x.com','@b.c')))); print('Glosas hechas por una prueba:', c.execute('select count(*) from historial where modelo_ia like ?', ('mock%',)).fetchone()[0])"`
+
+Si alguno de los tres no da 0, hay que avisar antes de tocar nada.
+
 ### El juego dorado tenía el nombre de una paciente: se quitó, y el grabador ya no lo deja entrar (05-10, noche)
 
 **Qué pasó:** en la revisión de seguridad del repositorio apareció el nombre
@@ -25743,9 +25776,11 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
 **Motor, 05-10 (noche) — ya mismo:**
-- Fusionar el PR de la entrada «La prueba real de la HUS0000549506»: el lote
-  aguanta un reinicio, el plan de beneficios del año, la norma derogada con
-  fecha, las bilirrubinas, Chrome sin traducir y el revisor de citas.
+- ~~Fusionar el PR de la entrada «La prueba real de la HUS0000549506»~~:
+  **fusionado el 05-10 a las 17:15** (PR #865).
+- Fusionar el **PR #866**: las pruebas ya no tocan la base del motor y la
+  página pública ya no muestra pedazos de las claves (ver la entrada «El gate
+  del PC trabajaba sobre la base real»).
 - Cuando el PC lo tenga, volver a correr «Analizar todos» de la
   HUS0000549506. El ecocardiograma (concepto 21) tiene que dar **$ 626.400**.
 - Mandar el registro del servidor de la tarde del 05-10 (el comando está en
@@ -25754,6 +25789,8 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   normal) y mandar el Excel.
 - Decidir qué se hace con el nombre de la paciente que quedó en el historial
   de GitHub (ver PENDIENTE).
+- Correr en el PC el comando de la entrada «El gate del PC trabajaba sobre la
+  base real» y mandar los tres números.
 
 **Motor, 05-10 — ya mismo:**
 - Los PR #850, #852 y #858 ya están fusionados. El último, el #858, entró el

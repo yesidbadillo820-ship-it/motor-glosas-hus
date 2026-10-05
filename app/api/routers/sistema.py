@@ -861,9 +861,10 @@ def resumen_mensual_ejecutivo(
 def ia_presence_publica():
     """Diagnostico PUBLICO de carga de API keys de los 3 proveedores IA.
 
-    NO expone las keys — solo si estan presentes (true/false) y el prefijo
-    de 10 chars (suficiente para verificar que la key correcta esta cargada
-    pero no para abusar).
+    NO expone las keys: solo si estan presentes y cuantos caracteres tienen.
+    Hasta el 05-10-2026 mostraba ademas sus 10 primeros caracteres, a
+    cualquiera y sin sesion, por el tunel publico. La pantalla nunca los usaba
+    (solo mira `cargada` y `estado`), asi que se quitaron.
 
     Util cuando el usuario reporta "Anthropic se agoto sin gastar credito":
     abre esta URL en navegador y ve si la env var realmente llego al proceso.
@@ -874,12 +875,7 @@ def ia_presence_publica():
         v = os.getenv(env_key, "")
         if not v:
             return {"cargada": False, "estado": "AUSENTE"}
-        return {
-            "cargada": True,
-            "estado": "OK",
-            "prefijo": v[:10] + "...",
-            "longitud": len(v),
-        }
+        return {"cargada": True, "estado": "OK", "longitud": len(v)}
 
     return {
         "primary_ai": os.getenv("PRIMARY_AI", "groq"),
