@@ -88,6 +88,12 @@ Todos se reprodujeron, y todos se corrigieron con su prueba:
    - Ahora el escrito, el liquidador y el de cirugías hacen la misma cuenta
      (`uvb.aplicar_porcentaje`): la creatinina da $ 18.600 y la apendicectomía
      cuadra exacta con la base (antes daba $ 1.885.200).
+   - **Un tercer valor real lo confirma** (visto el 05-10, al buscar un caso
+     de prueba para Yesid). En el papel real del 21-09 de la HUS0000549506
+     (FAMISANAR, concepto 21, TA0801), el ecocardiograma 881202 se facturó en
+     $ 626.400. La cuenta da: código SOAT 25107, 54,45 UVB × $ 12.110 =
+     $ 659.400; con −5 %, $ 626.430, y a la centena $ 626.400. Al peso
+     habrían salido $ 626.430.
    - El escrito no reclama diferencias de menos de $ 100, por si la entidad
      redondea de otra manera.
 7. **La recomendación decía «defender íntegramente»** lo que la cuenta le
