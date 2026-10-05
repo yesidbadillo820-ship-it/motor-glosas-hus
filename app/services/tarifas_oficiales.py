@@ -561,6 +561,74 @@ def buscar_tarifa_soat_2026(cups: str) -> dict | None:
     return None
 
 
+# ─── La tarifa SOAT 2026 de un CUPS, solo cuando se puede afirmar ───────────
+#
+# 05-10-2026, aprobado por Yesid («la tabla SOAT ya se la he enviado mil
+# veces»). Esta tabla y la equivalencia CUPS→SOAT están cargadas desde el
+# 11-09, pero la cuenta de los contratos «SOAT menos X %» no las usaba: sacaba
+# la base de lo mismo que se facturó, y así lo pactado cuadraba siempre.
+#
+# Solo cuando no hay nada que escoger ni que armar:
+#   · el CUPS tiene UN solo código SOAT en la equivalencia (el 890302 tiene
+#     cuatro: escoger uno sería adivinar);
+#   · ese código se tarifa directo en UVB («PUNTOS»). Una cirugía va «POR
+#     GRUPO», con cinco componentes (`liquidador_cirugias`), y no entra;
+#   · el código tiene tarifa en la Circular 047 y no es un paquete integral
+#     ni un componente de cirugía (honorarios, derechos de sala, materiales).
+# Con esas reglas son 1.954 CUPS (medido el 05-10-2026 sobre los 10.024).
+_COMPONENTE_DE_CIRUGIA = re.compile(
+    r"\bGRUPO\s+\d|\bPROFESIONALES\b|DERECHOS\s+DE\s+SALA|\bMATERIAL(?:ES)?\b",
+    re.IGNORECASE,
+)
+
+
+def pactado_soat(valor_pleno, factor_pct) -> int:
+    """La tarifa SOAT plena con el porcentaje del contrato, al peso.
+
+    21.900 con −15 % → 18.615. Aritmética exacta y el medio hacia arriba —la
+    regla del redondeo del motor (`uvb._redondear_a_centena`)—: con float y
+    `round()`, 19.162,5 bajaba a 19.162.
+    """
+    from decimal import ROUND_HALF_UP, Decimal
+
+    valor = Decimal(str(valor_pleno)) * (Decimal(100) + Decimal(str(factor_pct))) / Decimal(100)
+    return int(valor.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def base_soat_2026_de_un_cups(cups: str | None) -> dict | None:
+    """La tarifa SOAT plena 2026 de un CUPS, o None si no se puede afirmar."""
+    if not cups:
+        return None
+    try:
+        from app.services.cups_soat_service import homologar_cups_a_soat
+
+        filas = homologar_cups_a_soat(cups)
+    except Exception:  # noqa: BLE001 — sin la equivalencia no se afirma nada
+        return None
+    reales = [f for f in filas if str(f.get("soat") or "").strip()]
+    codigos = {str(f["soat"]).strip().upper() for f in reales}
+    clases = {str(f.get("clase") or "").strip().upper() for f in reales}
+    if len(codigos) != 1 or clases != {"PUNTOS"}:
+        return None
+    codigo = codigos.pop()
+    fila = tarifas_soat_2026_completas().get(codigo)
+    if not fila or es_atencion_integral(codigo):
+        return None
+    uvb, pesos, descripcion, _norma = fila
+    if not uvb or uvb <= 0 or not pesos or pesos <= 0:
+        return None
+    if _COMPONENTE_DE_CIRUGIA.search(descripcion or ""):
+        return None
+    return {
+        "codigo_soat": codigo,
+        "descripcion": str(descripcion or "").strip(),
+        "uvb": float(uvb),
+        "valor_pleno": int(pesos),
+        "anio": 2026,
+        "fuente": "Circular Externa 047 de 2025 del Ministerio de Salud",
+    }
+
+
 def _pesos(valor: float) -> str:
     """$14.819.100 — punto de miles, como se escribe en Colombia.
 

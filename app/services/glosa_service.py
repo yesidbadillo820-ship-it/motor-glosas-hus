@@ -10748,6 +10748,77 @@ def _hay_que_leer_el_rips_para_el_anexo(texto_base: str, del_anexo, limite) -> b
         return False
 
 
+def _anio_del_servicio(fecha, rips, ingreso) -> tuple[int | None, str]:
+    """(año del servicio, de dónde sale) o (None, por qué no se sabe).
+
+    05-10-2026, para la cuenta SOAT. La fecha del formulario es la de
+    radicación o la de recepción: posterior al servicio, así que no dice el
+    año. Lo dice la fecha de ingreso del RIPS (todo el episodio va después).
+    """
+    from app.services.generador.tarifas import _fecha, _una_fecha
+
+    if rips is not None and _una_fecha(fecha):
+        dia = _una_fecha(fecha)
+        return dia.year, f"la fecha de ingreso del RIPS ({_fecha(dia.isoformat())})"
+    if _una_fecha(ingreso):
+        dia = _una_fecha(ingreso)
+        return dia.year, f"la fecha de ingreso del RIPS ({_fecha(dia.isoformat())})"
+    dia = _una_fecha(fecha)
+    if dia is None:
+        return None, "no hay fecha del servicio"
+    if dia.year < 2026:
+        return dia.year, f"la fecha del formulario es de {dia.year}"
+    return None, (
+        "la fecha del formulario es la de radicación o la de recepción, que van "
+        "después del servicio, y el RIPS del expediente no se pudo leer: no consta "
+        "que el servicio sea de 2026"
+    )
+
+
+def _es_fila_soat(info_tarifa) -> bool:
+    t = (info_tarifa or {}).get("tarifa") if isinstance(info_tarifa, dict) else None
+    return isinstance(t, dict) and str(t.get("tipo_tarifa") or "").upper() == "SOAT_PORCENTAJE"
+
+
+def _con_la_base_soat(info_tarifa: dict, anio: int | None, origen: str) -> dict:
+    """La fila «SOAT ± X %» con lo pactado de verdad, o con el porqué no lo hay.
+
+    05-10-2026 (aprobado por Yesid). La tarifa SOAT 2026 del CUPS (`soat_2026`,
+    Circular 047) a la centena, con el porcentaje del contrato, solo si el
+    servicio es de 2026: la tabla cargada es la de 2026.
+    """
+    if not _es_fila_soat(info_tarifa):
+        return info_tarifa
+    soat = info_tarifa.get("soat_2026")
+    if not soat:
+        return {
+            **info_tarifa,
+            "base_soat_motivo": "el CUPS no tiene un solo código SOAT con tarifa directa en "
+            "la Circular 047",
+        }
+    if anio != 2026:
+        motivo = (
+            origen
+            if anio is None
+            else f"el servicio no es de 2026 —{origen}—, y la tabla cargada es la de 2026"
+        )
+        return {**info_tarifa, "base_soat_motivo": motivo}
+    from app.services.tarifas_oficiales import pactado_soat
+
+    factor = float((info_tarifa.get("tarifa") or {}).get("factor_ajuste") or 0.0)
+    pactado = pactado_soat(soat["valor_pleno"], factor)
+    return {
+        **info_tarifa,
+        "valor_pactado_calc": float(pactado),
+        "base_soat_comprobada": {
+            **soat,
+            "factor_pct": factor,
+            "pactado": pactado,
+            "origen_del_anio": origen,
+        },
+    }
+
+
 def _ingreso_del_rips(data):
     """La fecha de ingreso que dice el RIPS del expediente, o None."""
     rips = _fechas_del_rips(data)
@@ -11104,6 +11175,15 @@ def _hay_contrato_verificado(info_tarifa: dict | None) -> bool:
     tarifa = info_tarifa.get("tarifa") or {}
     if not tarifa:
         return False
+    # 05-10-2026: una fila «SOAT ± X %» con contrato es tarifa pactada aunque
+    # lo pactado en pesos quede en cero mientras no se compruebe el año del
+    # servicio (ya no se saca de lo facturado: ver `evaluar_glosa_tarifa`).
+    if (
+        str(tarifa.get("tipo_tarifa") or "").upper() == "SOAT_PORCENTAJE"
+        and float(tarifa.get("factor_ajuste") or 0.0) != 0.0
+        and str(tarifa.get("contrato_numero") or "").strip()
+    ):
+        return True
     try:
         valor = float(info_tarifa.get("valor_pactado_calc") or tarifa.get("valor_pactado") or 0)
     except (TypeError, ValueError):
@@ -11354,6 +11434,22 @@ class GlosaService:
             )
             _rips_servicio = None
         _nota_fecha_rips = _nota_de_la_fecha_del_rips(_fecha_servicio, _rips_servicio)
+        # ── La base SOAT de los contratos «SOAT menos X %» (05-10-2026) ──
+        # Aprobado por Yesid. La tarifa SOAT 2026 del CUPS se vuelve lo pactado
+        # solo si el servicio es de 2026. Si la fecha vino del formulario (la
+        # de radicación o recepción, posterior al servicio), el año lo dice la
+        # fecha de ingreso del RIPS: se lee solo en ese caso.
+        try:
+            if _es_fila_soat(info_tarifa):
+                _ingreso_soat = None
+                if _rips_servicio is None and _fecha_servicio:
+                    _ingreso_soat = await asyncio.to_thread(_ingreso_del_rips, data)
+                _anio_soat, _origen_soat = _anio_del_servicio(
+                    _fecha_servicio, _rips_servicio, _ingreso_soat
+                )
+                info_tarifa = _con_la_base_soat(info_tarifa, _anio_soat, _origen_soat)
+        except Exception as _e_soat:  # noqa: BLE001 — sin la base, no hay cuenta SOAT
+            logger.debug(f"[SOAT-2026] base no comprobada: {_e_soat}")
         # 29-09-2026 — y la fecha del servicio para el anexo de soportes del
         # texto de la factura de compra, también acá: antes de escribir en
         # `self`. Una espera más abajo dejaba que otra glosa del lote le
@@ -16705,6 +16801,28 @@ class GlosaService:
                 logger.warning(f"[INSTRUCCIONES-AL-AUDITOR] en el documento: {_instrucciones[:3]}")
         except Exception as _e_ia:
             logger.debug(f"[INSTRUCCIONES-AL-AUDITOR] freno no aplicado: {_e_ia}")
+
+        # ── La cuenta SOAT del motor, para el auditor (05-10-2026) ──
+        # Aprobado por Yesid: con la cuenta hecha, se le muestra paso a paso;
+        # si no se pudo hacer, se le dice por qué. No frena nada.
+        try:
+            from app.services.generador.tarifas import aviso_de_la_cuenta_soat
+
+            _aviso_soat = aviso_de_la_cuenta_soat(
+                info_tarifa, eps=str(data.eps or ""), fecha_servicio=_fecha_servicio
+            )
+            if _aviso_soat:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#eff6ff;border-left:4px solid #2563eb;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#1e3a8a;margin:0 0 8px 0;">ⓘ LA CUENTA SOAT DEL MOTOR</h4>'
+                    '<p style="font-size:13px;line-height:1.7;color:#1e3a8a;margin:0;">'
+                    f"{html_escape(_aviso_soat)}</p></div>"
+                )
+        except Exception as _e_cs:
+            logger.debug(f"[SOAT-2026] aviso no agregado: {_e_cs}")
 
         # ── La cuenta de la tarifa favorece a la entidad: lo decide el auditor ──
         # 30-09-2026 (aprobado por Yesid, «Tarifas: el motor pone la cuenta»).

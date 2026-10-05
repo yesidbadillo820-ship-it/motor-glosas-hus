@@ -10,6 +10,73 @@
 
 ---
 
+### La cuenta SOAT con la tabla que ya estaba (05-10, noche)
+
+**Lo que pasó:**
+- Yesid reclamó con razón: «la tabla SOAT ya se la he enviado mil veces».
+  Estaba en el repositorio desde el 11-09.
+- El defecto era del motor. En los contratos «SOAT menos X %» sacaba la base
+  SOAT de lo mismo que se facturó. «Lo pactado» salía igual a lo facturado, y
+  todo «cuadraba» en el panel, en lo que se le decía a la IA y en el texto
+  fijo.
+
+**Lo que se hizo** (aprobado por Yesid el 05-10: «en el escrito y en el
+panel»):
+1. **La base ya no sale de lo facturado.** En una fila del anexo «SOAT ± X %»
+   lo pactado queda sin dato hasta que el motor lo compruebe.
+2. **La tabla, solo cuando no hay que escoger.**
+   - El CUPS tiene que tener UN solo código SOAT en la equivalencia, y ese
+     código tiene que tener tarifa directa en la Circular 047.
+   - Son 1.954 de los 10.024 CUPS.
+   - Las cirugías se pagan por grupo, con cinco componentes (3.921 CUPS), y
+     quedan fuera por ahora.
+3. **Solo servicios de 2026,** porque la tabla cargada es la de 2026.
+   - La fecha del formulario es la de radicación o la de recepción, que van
+     después del servicio, así que no dice el año.
+   - El año lo dice la fecha de ingreso del RIPS del expediente, y el motor
+     la lee solo en estos casos.
+4. **La cuenta:** la UVB del código × $ 12.110, ajustada a la centena más
+   próxima, y sobre eso el porcentaje del contrato, al peso, con el medio
+   hacia arriba.
+   - Ejemplo: creatinina 903895 → código SOAT 19290, 1,81 UVB → $ 21.919,1 →
+     $ 21.900; con el −15 % de COOSALUD, $ 18.615.
+5. **Dónde se ve:**
+   - El escrito trae el párrafo de tarifa con cada paso.
+   - El recuadro «ⓘ LA CUENTA SOAT DEL MOTOR» muestra la cuenta. Si no se
+     pudo hacer, dice por qué.
+   - El recuadro de tarifa y la recomendación ya no dicen «SOAT base no
+     cargado».
+6. **Si la cuenta favorece a la entidad:** el motor recomienda REVISAR y
+   decide el auditor, igual que con el valor fijo.
+7. **«COINCIDE EXACTAMENTE» sigue solo con valor fijo** (decisión del 01-10).
+
+**Visto de paso y arreglado: dos contratos a la vez.**
+- COOSALUD tiene el subsidiado y el contributivo vigentes al mismo tiempo, y
+  la malla escoge uno: el subsidiado, hasta el 30-04-2026.
+- Por eso una fila del anexo del contributivo nunca tenía cuenta, ni la de
+  valor fijo del #850. Lo mismo le pasaba a SALUD MIA, AURORA y PPL.
+- Ahora vale cualquier contrato del mismo pagador que regía ese día. Los de
+  otro pagador no se mezclan: la Policía y su contrato de oncología siguen
+  aparte.
+
+**Lo que no se hizo (queda anotado):**
+- El panel de arriba («Lo que usted va a auditar») sigue diciendo «no se pudo
+  leer: la tarifa pactada» en las filas SOAT, porque se arma antes de que el
+  motor sepa el año. La cuenta va en el recuadro del dictamen.
+- Las cirugías por grupo. El liquidador ya existe y acepta el porcentaje del
+  contrato: se puede conectar si Yesid quiere.
+
+**Comprobado:**
+- 38 pruebas nuevas (`test_la_cuenta_soat_con_la_tabla_oficial.py`), con las
+  cifras de la tabla, y la prueba vieja que daba por bueno sacar la base de lo
+  facturado, reescrita.
+- Con el código de antes fallan 35.
+- Las 5.814 pruebas de tarifas pasan.
+
+**Lo que no se comprobó:** la IA de verdad, ni un caso real con un anexo
+«SOAT −X %» del PC y el RIPS en el servidor. Es lo primero que hay que
+probar.
+
 ### Las pruebas a mano de Yesid (GL-4893 a GL-4895) y tres arreglos (05-10, tarde)
 
 **Lo que pasó:** Yesid probó en su PC los tres casos que se le dieron (B14,
@@ -23137,11 +23204,14 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   quítela»).
 
 **Espera a Yesid:**
-- **Usar la tabla SOAT 2026 en los contratos «SOAT menos X %».** La tabla
-  ya está en el repositorio desde el 11-09 y **no se le vuelve a pedir** (ver
-  la entrada del 05-10, mediodía). Lo que falta es que el motor la use, en vez
-  de sacar la base de lo facturado. Esos contratos son 20 de los 25 de la
-  malla. Se le preguntó a Yesid el 05-10.
+- ~~Usar la tabla SOAT 2026 en los contratos «SOAT menos X %»~~: **hecho el
+  05-10** (ver «La cuenta SOAT con la tabla que ya estaba»). La tabla **no se
+  le vuelve a pedir** a Yesid.
+- **Las cirugías en los contratos «SOAT menos X %»:** se pagan por grupo, con
+  cinco componentes, y la cuenta SOAT no las toma. El liquidador de cirugías
+  ya existe y acepta el porcentaje: falta que Yesid diga si se conecta.
+- **El panel de arriba en las filas SOAT** dice «no se pudo leer: la tarifa
+  pactada» aunque el dictamen traiga la cuenta. Ver la misma entrada.
 - ~~Freno para «SE ADJUNTA…» sin soportes~~ y ~~el chequeo «menciona» de la
   batería~~: **hechos el 05-10** (ver la entrada de las pruebas a mano).
 - ~~Instrucciones para el auditor dentro de un documento «VALIDADO»~~ y ~~el
@@ -25356,8 +25426,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   #858 y con fecha en los casos de tarifa: ahí se ve el párrafo de tarifa.
 - Mandar el pantallazo y el número de glosa (GL-…) de cada error que se siga
   viendo en la pantalla.
-- La tabla SOAT **no se pide**: ya está en el repositorio. Falta que el
-  motor la use en los contratos «SOAT menos X %» (ver PENDIENTE).
+- La tabla SOAT **no se pide**: ya está, y desde el 05-10 el motor la usa.
+  Lo primero es probar una glosa de tarifa real de un contrato «SOAT menos
+  X %» (COOSALUD, FAMISANAR, NUEVA EPS…) con el expediente en el servidor,
+  para que el RIPS diga el año del servicio.
 - Probar a mano los tres casos B14, B18 y B32 (ver la entrada del 05-10,
   mediodía).
 

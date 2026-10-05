@@ -40,6 +40,22 @@ def _pesos(valor) -> str:
     return "$" + f"{int(round(float(valor or 0))):,}".replace(",", ".")
 
 
+def _la_tabla_soat(soat_2026: dict | None, factor_pct: float) -> str:
+    """La tarifa SOAT 2026 del CUPS, dicha para el auditor, o vacío."""
+    if not soat_2026:
+        return ""
+    from app.services.tarifas_oficiales import pactado_soat
+
+    pleno = float(soat_2026["valor_pleno"])
+    uvb = f"{float(soat_2026['uvb']):.2f}".replace(".", ",")
+    return (
+        f" La tarifa SOAT 2026 de este CUPS (Circular 047/2025) es el código "
+        f"{soat_2026['codigo_soat']}: {uvb} UVB × $12.110 = {_pesos(pleno)}, a la centena; "
+        f"con el {factor_pct:+.0f} % pactado, {_pesos(pactado_soat(pleno, factor_pct))}. "
+        "Vale si el servicio es de 2026."
+    )
+
+
 def _eps_matchea(eps_glosa: str, eps_tarifa: str) -> bool:
     """Match permisivo de EPS por tokens significativos.
 
@@ -292,6 +308,7 @@ def _recomendacion(
     factor_pct: float = 0.0,
     valor_reconocido: float = 0.0,
     motivo_glosa: str = "",
+    soat_2026: dict | None = None,
 ) -> dict:
     """Compara facturado vs pactado y sugiere acción.
 
@@ -343,6 +360,7 @@ def _recomendacion(
                     "Externa 047/2025 MinSalud (Manual SOAT 2026 indexado a UVB — "
                     "UVB 2026 = $12.110) y el Decreto 780/2016; si HUS aplicó el "
                     f"SOAT correcto, defender íntegramente los {_pesos(valor_facturado)}."
+                    + _la_tabla_soat(soat_2026, factor_pct)
                 ),
                 "valor_a_defender": valor_objetado,
                 "valor_a_aceptar": 0.0,
@@ -353,12 +371,20 @@ def _recomendacion(
         return {
             "accion": "REVISAR",
             "titulo": "❔ SOAT base no identificado",
+            # 05-10-2026: el valor SOAT base SÍ está cargado (Circular 047,
+            # desde el 11-09). Lo que puede faltar es que el CUPS tenga un solo
+            # código SOAT con tarifa directa.
             "razon": (
                 f"Contrato pactado: SOAT {signo}{factor_pct:.0f}%. No se extrajo "
-                "facturado/reconocido del texto y el valor SOAT base del CUPS no "
-                "está cargado. Revisar manualmente la Circular 047/2025 MinSalud "
-                "(Manual SOAT 2026 indexado a UVB — UVB 2026 = $12.110) y "
-                f"calcular tarifa pactada = Tarifa_UVB × $12.110 × {multiplicador:.3f}."
+                "facturado/reconocido del texto."
+                + (
+                    _la_tabla_soat(soat_2026, factor_pct)
+                    if soat_2026
+                    else " El CUPS no tiene un solo código SOAT con tarifa directa en la "
+                    "Circular 047/2025 MinSalud, así que el SOAT base hay que buscarlo a "
+                    "mano en el Manual SOAT 2026 (UVB 2026 = $12.110) y calcular tarifa "
+                    f"pactada = Tarifa_UVB × $12.110 × {multiplicador:.3f}."
+                )
             ),
             "valor_a_defender": valor_objetado,
             "valor_a_aceptar": 0.0,
@@ -506,9 +532,9 @@ def evaluar_glosa_tarifa(
 ) -> dict:
     """Evalúa una glosa TA contra la tarifa pactada.
 
-    Cuando el tipo es SOAT_PORCENTAJE y no conocemos el SOAT base, pero sí
-    tenemos valor_facturado (lo que HUS cobró), asumimos que HUS aplicó
-    correctamente el manual SOAT y calculamos pactado implícito.
+    Cuando el tipo es SOAT_PORCENTAJE y no conocemos el SOAT base, lo pactado
+    queda en cero —no se sabe— y la tarifa SOAT 2026 del CUPS viaja como dato
+    en `soat_2026`. Ver «LA BASE SOAT YA NO SALE DE LO FACTURADO» abajo.
     """
     tarifa = _buscar(db, eps, cups)
     if tarifa is None:
@@ -550,11 +576,21 @@ def evaluar_glosa_tarifa(
     factor_pct = float(tarifa.factor_ajuste or 0.0)
     es_soat_pct = tipo == "SOAT_PORCENTAJE"
 
-    # Para SOAT%, si no pasaron SOAT base pero sí tenemos facturado,
-    # asumir facturado = SOAT_base × (1+factor/100) → pactado = facturado
-    # (porque HUS ya aplicó el descuento al facturar).
-    if es_soat_pct and valor_soat_base <= 0 and valor_facturado > 0:
-        valor_soat_base = valor_facturado / (1 + factor_pct / 100.0)
+    # LA BASE SOAT YA NO SALE DE LO FACTURADO (05-10-2026, aprobado por Yesid).
+    #
+    # Antes, sin base, se suponía que el hospital había facturado bien y la
+    # base salía de lo facturado: «lo pactado» daba lo mismo que lo facturado
+    # por construcción, y el panel, el prompt y el texto fijo decían que todo
+    # cuadraba. La base de verdad es la tarifa SOAT 2026 del CUPS (Circular
+    # 047, cargada desde el 11-09). Aquí no se sabe el año del servicio, así
+    # que esa tabla viaja como dato (`soat_2026`) y lo pactado queda en cero
+    # —no se sabe— hasta que el análisis compruebe que el servicio es de 2026
+    # (`glosa_service._con_la_base_soat`).
+    soat_2026 = None
+    if es_soat_pct and valor_soat_base <= 0:
+        from app.services.tarifas_oficiales import base_soat_2026_de_un_cups
+
+        soat_2026 = base_soat_2026_de_un_cups((tarifa.codigo_cups or cups or "").strip())
 
     valor_pactado_calc = calcular_valor_pactado(tarifa, valor_soat_base=valor_soat_base)
 
@@ -566,6 +602,7 @@ def evaluar_glosa_tarifa(
         factor_pct=factor_pct,
         valor_reconocido=valor_reconocido,
         motivo_glosa=motivo_glosa,
+        soat_2026=soat_2026,
     )
 
     # Ronda 45: detectar si el match fue por homologación (el cups del auditor
@@ -667,6 +704,10 @@ def evaluar_glosa_tarifa(
         "valor_objetado": valor_objetado,
         "valor_reconocido": valor_reconocido,
         "valor_pactado_calc": valor_pactado_calc,
+        # La tarifa SOAT 2026 del CUPS (Circular 047), o None. Solo en las filas
+        # «SOAT ± X %» sin base: el análisis la vuelve lo pactado si comprueba
+        # que el servicio es de 2026.
+        "soat_2026": soat_2026,
         "recomendacion": recomendacion,
         "homologacion_2641": {
             "aplicada": homologado,
