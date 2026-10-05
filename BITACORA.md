@@ -5451,6 +5451,29 @@ Guías por plataforma en `docs/`: `CONTEXTO_COOSALUD.md`,
 
 ## 2) Resumen de lo ya hecho (por fecha)
 
+### 05-10-2026 — ADRES 31068: trámite de las 175 glosas faltantes, con la nota del 31/08
+
+Yesid pasó `RTA_FALTANTES_31068.xlsx` (export de seguimiento de DGH, hoja
+`SEGUIMIENTO RECEPCION`, 175 renglones de 29 facturas) y el Excel del motor
+`RTA_GLOSA_ADRES_PAQ_31068_05-10-2026.xlsx`, para llenar `Codigo de glosa`,
+`Valor aceptado` y `RTA A GLOSA`.
+
+- **Lo que dijo el Excel del motor:** esas 29 facturas no tienen respuesta en
+  el motor (208 de sus 209 renglones sin decidir) y el valor aceptado es **$0**
+  en todos. Las había tramitado directamente en la plataforma del ADRES el
+  31/08/2026.
+- **Lo que decidió Yesid** (se le preguntó): `Codigo de glosa` = código de
+  respuesta de DGH → **RE9901** (no se acepta nada); `RTA A GLOSA` = **la
+  observación de la glosa** que ya trae su archivo, más al final la nota que él
+  dictó, tal cual: «NOTA: estas facturas ya les habia dado tramite en en la
+  plataforma de ADRES el dia 31/08/2026».
+- **Entregado:** `RTA_FALTANTES_31068.xlsx` con los 175 renglones llenos
+  (RE9901, $0, observación + NOTA). La columna `Fecha` (AI), que ya venía
+  llena con el 05/10/2026, no se tocó; las columnas A a AI quedaron idénticas.
+  Se armó con las funciones de `tools/respuesta_tramites_dgh_adres.py` (el
+  emparejamiento y el `revisar()`, que dio limpio), escribiendo solo AJ, AK y
+  AL para no reescribir la fecha. Sin cambios de código.
+
 ### 30-09-2026 — El DGH le cambió el nombre a una columna, y 34 códigos iban mal
 
 **El botón no pasó el archivo del Dispensario del 25 de septiembre.** No era el
