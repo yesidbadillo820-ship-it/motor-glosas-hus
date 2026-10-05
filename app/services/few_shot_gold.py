@@ -69,7 +69,8 @@ def _contiene_contrato_ajeno(argumento: str, eps: str) -> bool:
 # modo plantilla la IA lo copia palabra por palabra. Esta expresión encuentra
 # esas catorce del banco y ninguna otra (lo comprueba una prueba), y además la
 # SO-G09 («EL HUS APORTÓ LA TOTALIDAD DE LOS SOPORTES») y la SO-G03 («EL HUS
-# CUENTA CON LA AUTORIZACIÓN PREVIA»), que afirman lo mismo con otras palabras.
+# CUENTA CON LA AUTORIZACIÓN PREVIA»), que afirman lo mismo con otras palabras,
+# y desde el 01-10 la SO-G10, que lo insinúa (ver abajo).
 _DOC_DEL_CASO = (
     r"(?:HISTORIA|EPICRISIS|EXPEDIENTE|SOPORTES?|FOLIO|NOTAS?|HOJA|DESCRIPCI[ÓO]N|INFORME|"
     r"REGISTRO|ORDEN|RESULTADOS?|RIPS|DOCUMENTOS?)"
@@ -89,7 +90,11 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     rf"|CONSTAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+{_DOC_DEL_CASO}"
     rf"|OBRAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+{_DOC_DEL_CASO}"
     rf"|REPOSAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+(?:{_DOC_DEL_CASO}|ARCHIVO)"
-    r"|SE\s+(?:ANEXA|ADJUNTA)N?\b)",
+    r"|SE\s+(?:ANEXA|ADJUNTA)N?\b"
+    # La SO-G10 (01-10-2026, aprobado por Yesid): «EL PRESUNTO SOPORTE FALTANTE
+    # PUEDE ENCONTRARSE EN FOLIO DISTINTO… O EN OTRA SECCIÓN DEL EXPEDIENTE».
+    # Con el expediente vacío insinúa un documento que nadie ha visto.
+    r"|PUEDEN?\s+ENCONTRARSE\s+EN\s+[^.;]{0,40}?\b(?:FOLIOS?|SECCI[ÓO]N|EXPEDIENTE)\b)",
     re.IGNORECASE,
 )
 # Lo que usa esas palabras sin hablar de un documento del caso: el paciente

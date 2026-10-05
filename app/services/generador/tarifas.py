@@ -139,6 +139,50 @@ def _es_del_contrato_vigente(tarifa: dict, eps: str, fecha_servicio) -> bool:
     return not ((desde and dia < desde) or (hasta and dia > hasta))
 
 
+def _pactado(info_tarifa: dict) -> float:
+    tarifa = info_tarifa.get("tarifa") or {}
+    try:
+        return float(info_tarifa.get("valor_pactado_calc") or tarifa.get("valor_pactado") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def tarifa_pactada_comprobada(
+    info_tarifa: dict | None, *, eps: str = "", fecha_servicio=None
+) -> bool:
+    """¿El valor pactado se leyó del anexo del contrato que regía ese día?
+
+    Lo que hace falta para escribir en un escrito «la tarifa pactada es $ X»:
+    tarifa de VALOR FIJO (con «SOAT −X %» sin la base del servicio, lo pactado
+    sale de lo facturado), renglón que no se contradice, que no sea el
+    catálogo oficial, con número de contrato, y que ese contrato sea el de la
+    malla vigente el día del servicio, con la fecha dentro de la vigencia del
+    renglón. Lo usan la cuenta de abajo y el texto fijo «COINCIDE EXACTAMENTE
+    CON LA TARIFA PACTADA» (aprobado por Yesid el 01-10-2026).
+    """
+    if not isinstance(info_tarifa, dict) or not info_tarifa.get("encontrada"):
+        return False
+    tarifa = info_tarifa.get("tarifa") or {}
+    if not isinstance(tarifa, dict):
+        return False
+    if str(tarifa.get("tipo_tarifa") or "VALOR_FIJO").upper() != "VALOR_FIJO":
+        return False
+    if info_tarifa.get("tarifa_verificada") is False or _es_del_catalogo_oficial(tarifa):
+        return False
+    contrato_up = str(tarifa.get("contrato_numero") or "").strip().upper()
+    if (
+        not contrato_up
+        or "SIN CONTRATO" in contrato_up
+        or "VIGENCIA TERMINADA" in contrato_up
+        or "SIN NÚMERO" in contrato_up
+        or "NO CITAR" in contrato_up
+    ):
+        return False
+    if not _es_del_contrato_vigente(tarifa, eps, fecha_servicio):
+        return False
+    return _pactado(info_tarifa) > 0
+
+
 def cuenta_de_tarifa(
     info_tarifa: dict | None,
     codigo_glosa: str,
@@ -150,33 +194,12 @@ def cuenta_de_tarifa(
     """La cuenta de la glosa, o None si el motor no tiene cifras comprobadas."""
     if not str(codigo_glosa or "").strip().upper().startswith("TA"):
         return None
-    if not isinstance(info_tarifa, dict) or not info_tarifa.get("encontrada"):
+    if not tarifa_pactada_comprobada(info_tarifa, eps=eps, fecha_servicio=fecha_servicio):
         return None
     tarifa = info_tarifa.get("tarifa") or {}
-    if not isinstance(tarifa, dict):
-        return None
-    if str(tarifa.get("tipo_tarifa") or "VALOR_FIJO").upper() != "VALOR_FIJO":
-        return None
-    if info_tarifa.get("tarifa_verificada") is False or _es_del_catalogo_oficial(tarifa):
-        return None
     contrato = str(tarifa.get("contrato_numero") or "").strip()
     contrato_up = contrato.upper()
-    if (
-        not contrato
-        or "SIN CONTRATO" in contrato_up
-        or "VIGENCIA TERMINADA" in contrato_up
-        or "SIN NÚMERO" in contrato_up
-        or "NO CITAR" in contrato_up
-    ):
-        return None
-    if not _es_del_contrato_vigente(tarifa, eps, fecha_servicio):
-        return None
-    try:
-        pactado = float(info_tarifa.get("valor_pactado_calc") or tarifa.get("valor_pactado") or 0)
-    except (TypeError, ValueError):
-        return None
-    if pactado <= 0:
-        return None
+    pactado = _pactado(info_tarifa)
 
     def _leido(clave: str) -> float:
         try:

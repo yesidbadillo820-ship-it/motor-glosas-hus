@@ -11740,10 +11740,27 @@ class GlosaService:
             pact = float(info_tarifa.get("valor_pactado_calc") or 0.0)
             fact = float(info_tarifa.get("valor_facturado") or 0.0)
             # Match perfecto: DEFENDER_TOTAL + valor_pactado real + fact ≈ pact
+            #
+            # 01-10-2026 (aprobado por Yesid): el texto dice «COINCIDE
+            # EXACTAMENTE CON LA TARIFA PACTADA», así que va solo con un valor
+            # pactado leído del anexo del contrato que regía ese día
+            # (`tarifa_pactada_comprobada`), con lo facturado leído —no
+            # supuesto igual a lo objetado— y exacto a un peso. Con «SOAT −X %»
+            # sin la base del servicio, lo pactado sale de lo mismo que se
+            # facturó y «coincidía» siempre; y con el 0,5 % de antes, una
+            # factura de $17.080 contra $17.000 «coincidía exactamente». Si no
+            # se cumple, contesta la IA y la cuenta la mira el auditor.
+            from app.services.generador.tarifas import tarifa_pactada_comprobada
+
             if (
                 rec.get("accion") == "DEFENDER_TOTAL"
                 and pact > 0
-                and abs(fact - pact) < max(1.0, pact * 0.005)
+                and fact > 0
+                and not info_tarifa.get("facturado_asumido")
+                and abs(fact - pact) <= 1.0
+                and tarifa_pactada_comprobada(
+                    info_tarifa, eps=str(data.eps or ""), fecha_servicio=_fecha_servicio
+                )
             ):
                 val_obj_mt = 0.0
                 try:

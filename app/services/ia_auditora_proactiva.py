@@ -241,10 +241,22 @@ async def _procesar_glosas_pendientes(limite: int = 20) -> dict:
                         pact = info.get("valor_pactado_calc") or 0.0
                         fact = vals.get("facturado", 0.0)
                         # Match perfecto → plantilla determinística (0 tokens IA)
+                        #
+                        # 01-10-2026: «COINCIDE EXACTAMENTE CON LA TARIFA PACTADA»
+                        # exige el contrato que regía el día del servicio
+                        # (`tarifa_pactada_comprobada`), y la glosa guardada no
+                        # trae esa fecha: aquí no se escribe. La glosa queda
+                        # para el análisis del auditor, que sí la tiene.
+                        from app.services.generador.tarifas import tarifa_pactada_comprobada
+
                         if (
                             rec.get("accion") == "DEFENDER_TOTAL"
                             and pact > 0
-                            and abs(fact - pact) < max(1.0, pact * 0.005)
+                            and fact > 0
+                            and abs(fact - pact) <= 1.0
+                            and tarifa_pactada_comprobada(
+                                info, eps=g.eps or "", fecha_servicio=None
+                            )
                         ):
                             from app.services.glosa_service import generar_texto_tarifa_match
 

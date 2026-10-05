@@ -242,8 +242,15 @@ _DOC_CLINICO = (
 # "DOCUMENTACIÓN" (adjetivo y sustantivo, no afirman nada).
 _VERBO_AFIRMA = (
     r"(?:acredit(?:a|an|[óo]|aron)"
-    r"|document(?:a|an|[óo]|aron)"
-    r"|registr(?:a|an|[óo]|aron)"
+    # 01-10-2026 (aprobado por Yesid): sin tilde, «DOCUMENTO» y «REGISTRO»
+    # son también el sustantivo. «LA HISTORIA CLÍNICA ES DOCUMENTO DE PLENA
+    # PRUEBA» y «(VII) DESCRIPCIÓN QUIRÚRGICA Y REGISTRO ANESTÉSICO» salían
+    # como si la historia «documentó» o «registró» algo. Con tilde es el
+    # verbo siempre; sin tilde, solo con su complemento detrás («EL MÉDICO
+    # DOCUMENTO LA INDICACIÓN»). «QUE» no cuenta: «LA EPICRISIS, DOCUMENTO
+    # QUE RESUME LA ATENCIÓN» es el sustantivo.
+    r"|document(?:a|an|ó|aron)|documento(?=\s+(?:el|la|los|las|un|una)\s)"
+    r"|registr(?:a|an|ó|aron)|registro(?=\s+(?:el|la|los|las|un|una)\s)"
     r"|consign(?:a|an|[óo]|aron)"
     r"|certific(?:a|an|[óo]|aron)"
     r"|evidenci(?:a|an|[óo]|aron)"
@@ -287,6 +294,40 @@ def se_leyo_expediente(evidencia: str) -> bool:
     if not evidencia or not evidencia.strip():
         return False
     return bool(_SENAL_DE_EXPEDIENTE.search(evidencia))
+
+
+# La lista de documentos que la factura «incorpora», sin ningún soporte a la
+# vista (01-10-2026, aprobado por Yesid). Es la plantilla SO-G02: «LA FACTURA
+# FUE RADICADA ACOMPAÑADA DE LA TOTALIDAD DE LOS SOPORTES… LA FACTURACIÓN
+# INCORPORA: (I) FACTURA ELECTRÓNICA DE VENTA; (II) AUTORIZACIÓN PREVIA…». El
+# prompt la prohíbe sin evidencia (regla 8.septdecies), y en la batería del
+# 30-09 la IA la copió en cinco escritos sin un solo soporte. El revisor la
+# marcaba solo de casualidad, por la palabra «REGISTRO» del renglón (VII).
+_LISTA_DE_SOPORTES = re.compile(
+    # La factura, la cuenta o el expediente «incorpora: (I)…». No lo que una
+    # norma «incluye: (I)…», que describe la norma, ni «incluye: 1.500».
+    r"\b(?:FACTURA|FACTURACI[ÓO]N|CUENTA|EXPEDIENTE)\b[^.;:]{0,30}?"
+    r"\b(?:INCORPORA|CONTIENE|INCLUYE|COMPRENDE)\b[^.;:]{0,40}:\s*\(?\s*(?:I|1|A)\s*[).](?!\d)"
+    r"|ACOMPAÑAD[OA]\s+DE\s+LA\s+TOTALIDAD\s+DE\s+(?:LOS\s+)?SOPORTES",
+    re.IGNORECASE,
+)
+
+
+def listas_de_soportes_sin_respaldo(dictamen: str, evidencia: str) -> list[str]:
+    """Frases que dicen que la factura trae documentos que nadie vio.
+
+    Como la de abajo, se abstiene cuando se leyó expediente: con soportes a la
+    vista, la lista puede ser cierta.
+    """
+    if not dictamen or se_leyo_expediente(evidencia):
+        return []
+    hallazgos: list[str] = []
+    for frase in re.split(r"(?<=[.;])\s+", dictamen):
+        if _LISTA_DE_SOPORTES.search(frase):
+            limpia = re.sub(r"\s+", " ", frase).strip()
+            if limpia and limpia not in hallazgos:
+                hallazgos.append(limpia[:300])
+    return hallazgos
 
 
 def afirmaciones_documentales_sin_respaldo(dictamen: str, evidencia: str) -> list[str]:

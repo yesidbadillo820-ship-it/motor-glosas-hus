@@ -12,6 +12,12 @@ Yesid aprobó no usarlas sin soportes («Plantillas SO sin soportes»). Con el
 mismo criterio salen también la SO-G09 («EL HUS APORTÓ LA TOTALIDAD DE LOS
 SOPORTES») y la SO-G03 («EL HUS CUENTA CON LA AUTORIZACIÓN PREVIA»). Con
 soportes, todo sigue como antes.
+
+El 01-10 Yesid aprobó apartar también la SO-G10 («EL PRESUNTO SOPORTE FALTANTE
+PUEDE ENCONTRARSE EN FOLIO DISTINTO… O EN OTRA SECCIÓN DEL EXPEDIENTE»): con el
+expediente vacío insinúa un documento que nadie ha visto. Sin soportes ya no
+queda ninguna plantilla SO del banco: la IA contesta con las reglas del módulo
+y el aviso de expediente vacío.
 """
 
 from __future__ import annotations
@@ -53,11 +59,13 @@ GLOSA_SO = (
 )
 
 
-def test_se_reconocen_las_catorce_y_las_dos_que_dicen_lo_mismo():
+def test_se_reconocen_las_catorce_y_las_que_dicen_lo_mismo():
     from app.services.few_shot_gold import afirma_soportes
 
     afirman = {c for c, texto in _BANCO.items() if afirma_soportes(texto)}
-    assert afirman == CATORCE | {"SO-G09", "SO-G03"}
+    # La SO-G10, desde el 01-10: lo insinúa («PUEDE ENCONTRARSE EN… OTRA SECCIÓN
+    # DEL EXPEDIENTE»).
+    assert afirman == CATORCE | {"SO-G09", "SO-G03", "SO-G10"}
 
 
 def test_las_demas_no_se_tocan():
@@ -65,7 +73,7 @@ def test_las_demas_no_se_tocan():
     efectivamente prestados» no afirman que un documento del caso esté."""
     from app.services.few_shot_gold import afirma_soportes
 
-    for codigo in ("TA-G02", "TA-G07", "TA-G08", "TA-G10", "FA-G04", "SO-G10", "CO-G01"):
+    for codigo in ("TA-G02", "TA-G07", "TA-G08", "TA-G10", "FA-G04", "CO-G01"):
         assert not afirma_soportes(_BANCO[codigo]), codigo
 
 
@@ -86,9 +94,9 @@ def test_sin_soportes_no_se_sirven(banco_hus):
     from app.services.few_shot_gold import afirma_soportes
 
     ejemplos = _ejemplos(banco_hus, "SO0101", sin_soportes=True)
-    assert ejemplos, "queda la que no afirma soportes (SO-G10)"
     assert not any(afirma_soportes(e) for e in ejemplos)
-    assert any(e.startswith(_BANCO["SO-G10"][:80]) for e in ejemplos)
+    # Ni la SO-G10, la única SO que quedaba (01-10).
+    assert not any(e.startswith(_BANCO["SO-G10"][:80]) for e in ejemplos)
 
 
 def test_con_soportes_siguen_como_antes(banco_hus):
@@ -112,6 +120,15 @@ async def test_el_prompt_sin_soportes(monkeypatch, banco_hus):
     assert "RADICADA ACOMPAÑADA DE LA TOTALIDAD" not in user
 
 
+# Un ejemplo de la pantalla que no afirma ni insinúa soportes: exige que la
+# entidad precise qué echa de menos.
+NEUTRO = (
+    "ESE HUS NO ACEPTA LA GLOSA, POR CUANTO LA ENTIDAD NO PRECISA QUÉ DOCUMENTO NI QUÉ FOLIO "
+    "ECHA DE MENOS, COMO LO EXIGE EL MANUAL ÚNICO DE GLOSAS. SE SOLICITA EL LEVANTAMIENTO DE "
+    "LA GLOSA."
+)
+
+
 @pytest.mark.asyncio
 async def test_los_ejemplos_de_la_pantalla_tambien(monkeypatch, banco_hus):
     pista = "PISTA DEL GESTOR: FRASES CORTAS."
@@ -120,9 +137,10 @@ async def test_los_ejemplos_de_la_pantalla_tambien(monkeypatch, banco_hus):
         banco_hus,
         "NUEVA EPS",
         GLOSA_SO,
-        few_shots=[_BANCO["SO-G01"], _BANCO["SO-G10"]],
+        few_shots=[_BANCO["SO-G01"], _BANCO["SO-G10"], NEUTRO],
         hint_gestor=pista,
     )
     assert "FUE EFECTIVAMENTE REMITIDA" not in system
-    assert _BANCO["SO-G10"][:80] in system
+    assert "PUEDE ENCONTRARSE EN FOLIO DISTINTO" not in system
+    assert NEUTRO[:80] in system
     assert pista in system
