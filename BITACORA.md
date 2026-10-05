@@ -16,6 +16,45 @@
 
 ---
 
+### No más PR solo de bitácora: cada uno gasta minutos de GitHub (05-10, noche)
+
+**Qué pasó:** se abrió el PR #868 solo para anotar en la bitácora el resultado
+del PC (0, 0 y 0). Yesid preguntó, con razón, si era justo gastar minutos de
+GitHub en eso. No lo era: GitHub corrió la batería completa (unos 24 minutos
+cobrados, contados en sus revisiones) y, al fusionarse, la volvió a correr sobre
+`motor-glosas`.
+
+**La regla desde hoy** (quedó en `CLAUDE.md`, «Reglas del repo»): una nota de
+bitácora no justifica un PR propio. Se deja commiteada en la rama y viaja con el
+siguiente cambio de código.
+
+**El choque del #867.** Pasó al mismo tiempo. GitHub marcó en conflicto el PR
+del acta de conciliación (otra sesión) por la bitácora: el repositorio tiene
+`merge=union` en `.gitattributes` para la bitácora, pero GitHub no aplica esa
+regla en sus PR, solo git en el PC. Era un solo choque, dos entradas puestas en
+el mismo sitio. La otra sesión lo resolvió primero, quedándose con las dos, y
+Yesid fusionó el #867 a las 17:45.
+
+**El arreglo de raíz (lo aprobó Yesid: «sí, hágalo»):**
+- GitHub ya no corre la batería si todo lo que cambia es `.md` o `docs/`,
+  ni en el PR ni al fusionar (`paths-ignore` en `.github/workflows/ci.yml`).
+  Basta un archivo de otro tipo para que corra completa, como siempre.
+- La puerta del autodespliegue (`tools/estado_revision.ps1`) ya no se queda
+  esperando una revisión que no va a llegar. Un commit de solo documentos toma
+  el veredicto del último commit de código que tiene debajo. Si ese está en
+  rojo, no se aplica. Un commit de código sin revisiones sigue esperando, igual
+  que antes. Las dos piezas usan los mismos patrones, y una prueba lo exige.
+- Probado con PowerShell de verdad, un repositorio de mentiras y un GitHub
+  simulado: 13 pruebas nuevas, y las 6 que miran lo nuevo fallan con lo de
+  antes. También con un caso real contra GitHub: el último commit de la rama
+  (solo bitácora y `CLAUDE.md`, sin ninguna revisión) daba «CORRIENDO» con el
+  script viejo, y el PC lo habría esperado para siempre. Con el nuevo da
+  «VERDE», el de la fusión del #868 que tiene debajo.
+- **Ojo en la transición:** mientras el PC no tenga este cambio, un commit de
+  solo documentos fusionado lo deja esperando. Si pasa, se destraba en el PC,
+  con la sesión normal: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
+  Cuando el PC ya lo tenga, no vuelve a pasar.
+
 ### La mesa de conciliación arma el acta con UN solo archivo, y la plantilla del acta traía datos de otras entidades (05-10, noche)
 
 **Qué pidió Yesid:** para conciliar con la EPS **S.O.S.**, subir solo su hoja
@@ -103,6 +142,7 @@ o «Descargar Excel optimizado».
 `test_la_plantilla_del_acta_esta_en_blanco.py` (10 fallan con la plantilla de
 antes) y 24 más en las de la ruta, la mesa y la pantalla. Una de ellas
 reemplaza a la vieja «sin los dos archivos no arranca», que ya no aplica.
+
 ### El gate del PC trabajaba sobre la base real del motor, y una página pública mostraba pedazos de las claves de la IA (05-10, noche)
 
 **Qué pasó:** la revisión de seguridad lo encontró, y se comprobó en el código.
@@ -23705,6 +23745,9 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   el saldo de Gemini.
 - **El valor con comas y centavos** (N17 de la batería nueva, 05-10): el
   motor deja «$1,234,500.00» tal cual en el escrito. ¿Se arregla?
+- ~~¿Que GitHub no corra las pruebas en los cambios de solo bitácora o
+  documentos?~~ **Aprobado y hecho el 05-10** (ver la entrada «No más PR solo
+  de bitácora»). Ahorra unos 48 minutos por cada cambio de ese tipo.
 - **El nombre de una paciente en el historial de GitHub** (visto el 05-10).
   Ya no está en los archivos (ver la entrada «El juego dorado tenía el nombre
   de una paciente»), pero sigue en los commits desde el 21-09. El repositorio

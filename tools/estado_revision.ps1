@@ -64,17 +64,75 @@ if (-not [string]::IsNullOrWhiteSpace($llave)) {
 # TLS 1.2: los Windows viejos no lo traen puesto y GitHub ya no acepta menos.
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 
-# ── La consulta ────────────────────────────────────────────────────
-$url = "https://api.github.com/repos/$Proyecto/commits/$Sha/check-runs?per_page=50"
-try {
-  $r = Invoke-RestMethod -Uri $url -Headers $cabeceras -TimeoutSec $Segundos -Method Get
-} catch {
-  Responder "NOSESABE"
+# ── Un commit de solo documentos hereda la revision de su base (05-10-2026) ──
+#
+#  Desde el 05-10 GitHub NO corre las pruebas cuando un cambio solo toca
+#  documentos (`paths-ignore` en .github/workflows/ci.yml): cada corrida
+#  cuesta unos 24 minutos, y se pagaba dos veces por una nota de bitacora.
+#  Ese commit no tiene NINGUNA revision, y sin esto se contestaria CORRIENDO
+#  para siempre: el PC lo esperaria eternamente, y con el todo el codigo que
+#  hubiera entrado justo antes.
+#
+#  Un commit de solo documentos no cambia el codigo: su veredicto es el del
+#  ultimo commit de codigo que tiene debajo. Se baja por el primer padre (en
+#  motor-glosas, la rama tal como estaba antes de la fusion) hasta dar con un
+#  commit que si tenga revisiones. Si ese esta en ROJO, no se aplica, igual
+#  que antes. Un commit de codigo sin revisiones sigue siendo CORRIENDO.
+#
+#  $SoloDocs son los MISMOS patrones de `paths-ignore` (`**.md` y `docs/**`;
+#  `*` de -clike cruza carpetas como `**`). Si no coincidieran, GitHub se
+#  saltaria algo que aqui no se reconoce, y el PC se quedaria esperando: una
+#  prueba lo exige (tests/test_tools/test_github_no_corre_por_documentos.py).
+#  Lo pidio Yesid el 05-10-2026.
+$SoloDocs = @('*.md', 'docs/*')
+
+function ConsultarGit([string[]]$argumentos) {
+  # Con "Stop", PowerShell 5.1 convierte en error lo que git escribe por
+  # stderr: aqui un git que falla es un "no se sabe", no una caida.
+  $antes = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
+  try {
+    $salida = @(& git -C $Repo -c core.quotepath=false @argumentos 2>$null)
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ,$salida
+  } catch {
+    return $null
+  } finally {
+    $ErrorActionPreference = $antes
+  }
 }
 
-if ($null -eq $r -or $null -eq $r.check_runs) { Responder "NOSESABE" }
+function SoloDocumentos([string]$commit) {
+  if (-not $Repo) { return $false }
+  $archivos = ConsultarGit @("diff", "--name-only", "$commit^1", $commit)
+  if ($null -eq $archivos -or $archivos.Count -eq 0) { return $false }
+  foreach ($a in $archivos) {
+    $esDocumento = $false
+    foreach ($p in $SoloDocs) { if ("$a" -clike $p) { $esDocumento = $true } }
+    if (-not $esDocumento) { return $false }
+  }
+  return $true
+}
 
-$revisiones = @($r.check_runs)
+# ── La consulta ────────────────────────────────────────────────────
+$revisar = $Sha
+for ($paso = 0; $paso -lt 30; $paso++) {
+  $url = "https://api.github.com/repos/$Proyecto/commits/$revisar/check-runs?per_page=50"
+  try {
+    $r = Invoke-RestMethod -Uri $url -Headers $cabeceras -TimeoutSec $Segundos -Method Get
+  } catch {
+    Responder "NOSESABE"
+  }
+
+  if ($null -eq $r -or $null -eq $r.check_runs) { Responder "NOSESABE" }
+
+  $revisiones = @($r.check_runs)
+  if ($revisiones.Count -gt 0) { break }
+  if (-not (SoloDocumentos $revisar)) { break }
+  $padre = ConsultarGit @("rev-parse", "$revisar^1")
+  if ($null -eq $padre -or $padre.Count -eq 0) { break }
+  $revisar = "$($padre[0])".Trim()
+}
 
 # Ninguna revision registrada todavia: para GitHub el commit acaba de
 # llegar. No es verde ni rojo — es que aun no empieza.
