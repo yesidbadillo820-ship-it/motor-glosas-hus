@@ -1346,6 +1346,27 @@ async def lifespan(app: FastAPI):
                 with archivo_hus.open(encoding="utf-8") as _fh:
                     _data_hus = _json.load(_fh)
                 _filas_hus = _data_hus.get("plantillas", [])
+                # 05-10-2026 — dos títulos nombraban la Res. 2641 de 2024 (la
+                # CUPS de 2025) como plan de beneficios. El banco se empareja
+                # por título: se renombran en la base antes, para que las
+                # plantillas guardadas se reconozcan y no se dupliquen.
+                for _cod_t, _viejo_t, _nuevo_t in (
+                    (
+                        "CO-G01",
+                        "SERVICIO COBIJADO POR PBS — RES. 2641/2024",
+                        "SERVICIO COBIJADO POR EL PLAN DE BENEFICIOS DEL AÑO DEL SERVICIO",
+                    ),
+                    (
+                        "CL-G05",
+                        "MEDICAMENTOS PERTINENTES — PBS RES. 2641/2024 + CNPMD",
+                        "MEDICAMENTOS PERTINENTES — PLAN DE BENEFICIOS + CNPMD",
+                    ),
+                ):
+                    db.query(_PGR).filter(
+                        _PGR.eps == "GENERICO",
+                        _PGR.codigo_glosa == _cod_t,
+                        _PGR.titulo == _viejo_t,
+                    ).update({"titulo": _nuevo_t}, synchronize_session=False)
                 hus_creadas = 0
                 hus_existentes = 0
                 hus_actualizadas = 0

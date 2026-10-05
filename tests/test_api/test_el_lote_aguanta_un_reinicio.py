@@ -195,3 +195,39 @@ class TestElAutodespliegueSabeQueHayUnAnalisisCorriendo:
         assert d["analisis_en_curso"] == 1
         assert d["hay_gente_trabajando"] is True
         res._vaciar_para_pruebas()
+
+
+class TestLoQueEncontroLaRevision:
+    def test_dos_envios_a_la_vez_registran_un_solo_analisis(self):
+        """Antes se consultaba, se leían los PDF (cediendo el turno) y solo
+        después se registraba: dos envíos seguidos arrancaban dos análisis."""
+        res._vaciar_para_pruebas()
+        assert res.abrir_si_no_existe("doble") is True
+        assert res.abrir_si_no_existe("doble") is False
+        res._vaciar_para_pruebas()
+
+    def test_lo_que_ya_termino_en_disco_tampoco_se_vuelve_a_abrir(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("RESULTADOS_ANALISIS_EN_DISCO", "1")
+        monkeypatch.setenv("RESULTADOS_ANALISIS_DIR", str(tmp_path))
+        res._vaciar_para_pruebas()
+        res.cerrar_ok("hecho", {"dictamen": "x"})
+        res._vaciar_para_pruebas()  # el reinicio
+        assert res.abrir_si_no_existe("hecho") is False
+        res._vaciar_para_pruebas()
+
+    def test_el_disco_se_limpia_aunque_el_motor_este_quieto(self, monkeypatch, tmp_path):
+        """El autodespliegue pregunta cada 5 minutos cuántos análisis corren:
+        con eso basta para que lo vencido se borre, también los .tmp."""
+        import os
+
+        monkeypatch.setenv("RESULTADOS_ANALISIS_EN_DISCO", "1")
+        monkeypatch.setenv("RESULTADOS_ANALISIS_DIR", str(tmp_path))
+        res._vaciar_para_pruebas()
+        viejo_json, viejo_tmp = tmp_path / "viejo.json", tmp_path / "roto.tmp"
+        viejo_json.write_text("{}", encoding="utf-8")
+        viejo_tmp.write_text("{", encoding="utf-8")
+        hace_una_hora = time.time() - 3600
+        for f in (viejo_json, viejo_tmp):
+            os.utime(f, (hace_una_hora, hace_una_hora))
+        res.en_curso()
+        assert not viejo_json.exists() and not viejo_tmp.exists()

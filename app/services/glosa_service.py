@@ -5147,7 +5147,12 @@ _PAT_CODIGO_EN_DICTAMEN = re.compile(
     # que la entidad está pidiendo. Un código partido por la mitad no se
     # juzga: no se toca.
     r"(?:SOBRE\s+EL\s+|CON\s+|DE\s+LA\s+GLOSA\s+|GLOSA\s+)?C[ÓO]DIGO\s+"
-    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)(?![A-Z0-9])",
+    # 05-10-2026 (revisión del arreglo de la HUS0000549506) — Y TAMPOCO EL
+    # GUION. «CON CÓDIGO 1982214-2» (la dextrosa del renglón) se leía
+    # «1982214», se tomaba por un número inventado y se cambiaba por la
+    # causal, que la última milla borraba: quedaba «DEXTROSA AL 10%-2». Un
+    # código con sufijo es un código partido si se corta en el guion.
+    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)(?![A-Z0-9-])",
     re.IGNORECASE,
 )
 
@@ -7723,6 +7728,7 @@ def _neutralizar_cups_sin_respaldo(
     evidencia: str,
     codigo_glosa: str = "",
     rotulados: "Optional[list[str]]" = None,
+    codigo_del_renglon: "Optional[str]" = None,
 ) -> str:
     """Quita del dictamen los CUPS que no están ni en el expediente ni en el catálogo.
 
@@ -7751,15 +7757,17 @@ def _neutralizar_cups_sin_respaldo(
     def _es_la_causal_de_esta_glosa(codigo: str) -> bool:
         return bool(_propio) and codigo.upper().replace("-", "").replace(" ", "") == _propio
 
-    # El código del renglón glosado, tal como lo trae la glosa. Se usa dos
-    # veces: para no borrarlo (abajo) y para no avisar de su material.
-    _del_renglon = ""
-    try:
-        from app.utils.parsers_glosa import _extraer_cups_servicio
-
-        _del_renglon = (_extraer_cups_servicio(evidencia or "", "")[0] or "").upper()
-    except Exception:  # pragma: no cover - sin el renglón, se avisa como siempre
-        _del_renglon = ""
+    # El código del renglón glosado, tal como lo trae el renglón del concepto
+    # («CUPS X - servicio - Valor objetado…»). Solo ese se rescata de la regla
+    # del «-N». No sirve el extractor general sobre toda la evidencia: con el
+    # PDF al lado devuelve el primer número que pase sus filtros, y en el caso
+    # 6 devolvía la póliza «7745120-3», que es justo lo que esa regla borra
+    # (revisión del 05-10). Quien llama pasa el del texto de la glosa; sin él,
+    # se busca el renglón en la evidencia, y si no hay uno solo, no se rescata.
+    if codigo_del_renglon is None:
+        _renglon = _servicio_del_renglon_del_concepto(evidencia or "")
+        codigo_del_renglon = _renglon[0] if _renglon else ""
+    _codigo_renglon = (codigo_del_renglon or "").upper()
 
     def _llano(codigo: str) -> str:
         return re.sub(r"[\s\-]", "", (codigo or "").upper())
@@ -7799,7 +7807,7 @@ def _neutralizar_cups_sin_respaldo(
             # VALOR OBJETADO ES $ 2.000». Ese código es el que la entidad
             # glosó: así factura el hospital el material (FMQ0178-5, FMQ0899-1)
             # y los medicamentos (1982214-2, 29523-3). Se queda, como «código».
-            if _del_renglon and _llano(codigo) == _llano(_del_renglon):
+            if _codigo_renglon and _llano(codigo) == _llano(_codigo_renglon):
                 del_renglon.append(codigo)
                 return _sin_rotulo_de_cups(m)
             borrados.append(codigo)
@@ -7844,6 +7852,12 @@ def _neutralizar_cups_sin_respaldo(
     # regla del «-N» (`del_renglon`) tampoco lleva aviso: es el que la entidad
     # glosó, y pedir «el CUPS real» de un medicamento manda a buscar algo que
     # no existe.
+    try:
+        from app.utils.parsers_glosa import _extraer_cups_servicio
+
+        _del_renglon = (_extraer_cups_servicio(evidencia or "", "")[0] or "").upper()
+    except Exception:  # pragma: no cover - sin el renglón, se avisa como siempre
+        _del_renglon = ""
     _materiales = [c for c in despojados if _RE_CODIGO_DE_MATERIAL.match(c)]
     _otro_material = [c for c in _materiales if c.upper() != _del_renglon]
     _por_revisar = [c for c in despojados if c not in _materiales]
@@ -13192,6 +13206,19 @@ class GlosaService:
                     if _rips_servicio is not None
                     else locals().get("_primera_soat")
                 )
+                # Con fecha en el formulario (la radicación, que no dice el año
+                # del servicio) el RIPS no se había leído. Solo hace falta en
+                # cobertura y pertinencia, que son las familias cuyas
+                # plantillas nombran el plan de beneficios (revisión del 05-10).
+                if (
+                    _primera_del_rips is None
+                    and _rips_servicio is None
+                    and str(codigo_det or "")[:2].upper() in ("CO", "CL")
+                ):
+                    try:
+                        _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
+                    except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
+                        logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
                 _db_fs = SessionLocal()
                 try:
                     _ejemplos_gold = obtener_ejemplos_gold(
@@ -15046,7 +15073,7 @@ class GlosaService:
             _primer_dia = (
                 getattr(_rips_servicio, "primera_fecha", None)
                 if _rips_servicio is not None
-                else locals().get("_primera_soat")
+                else (locals().get("_primera_soat") or locals().get("_primera_del_rips"))
             )
             # El revisor lee el escrito del hospital, no los avisos del motor.
             verif_citas = _vc(
@@ -15626,11 +15653,15 @@ class GlosaService:
 
             _codigos_rotulados: list[str] = []
             try:
+                _codigo_del_renglon = (
+                    _servicio_del_renglon_del_concepto(texto_base or "") or ("", "")
+                )[0]
                 _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
                     dictamen,
                     _evidencia_leida,
                     str(locals().get("codigo_det") or ""),
                     _codigos_rotulados,
+                    codigo_del_renglon=_codigo_del_renglon,
                 )
                 if _dictamen_cups_respaldado != dictamen:
                     dictamen = _dictamen_cups_respaldado

@@ -10,6 +10,42 @@
 
 ---
 
+### El juego dorado tenía el nombre de una paciente: se quitó, y el grabador ya no lo deja entrar (05-10, noche)
+
+**Qué pasó:** en la revisión de seguridad del repositorio apareció el nombre
+completo de la paciente de la HUS0000549506 en tres papeles del juego dorado
+(`tests/golden/casos_glosas.json`), dentro de la frase «…PRESTADO A LA
+PACIENTE <nombre>, …». El juego dorado se guarda en GitHub. Aquí no se
+escribe el nombre.
+
+**Por qué entró:** el grabador (`tools/grabar_caso_real.py`) solo buscaba el
+nombre en el rótulo «DEFENSA TÉCNICA: <nombre>», y en los PDF de ahora ese
+rótulo no sale: el nombre lo escribió la IA dentro del escrito. De los 22
+papeles grabados, solo uno traía el rótulo.
+
+**Lo que se hizo:**
+- El grabador toma el nombre del rótulo y también de la frase del escrito
+  («PACIENTE», «USUARIO», «AFILIADO», «SEÑORA», «NOMBRE DEL PACIENTE:»), en
+  el PDF entero, y lo borra de todo el texto: en otro orden, partido en dos
+  renglones o sin tildes. También quita el número de la cédula o de la
+  tarjeta de identidad.
+- Lo que no es un nombre no se toca: «PACIENTE CON DIAGNÓSTICO…», «PACIENTE
+  EN UCI», «CARGA DE LA PRUEBA», el NIT del hospital, el nombre de quien
+  elaboró el escrito.
+- Los tres papeles quedaron con la marca `<PACIENTE>`. Se comprobó, sin
+  mostrar el nombre, que ninguna de sus palabras queda en el archivo ni en
+  ningún otro archivo del repositorio.
+- Corrido sobre la versión anterior del juego dorado, el grabador nuevo
+  encuentra exactamente las cinco palabras del nombre y no cambia nada más.
+
+**Pruebas:** `tests/test_tools/test_el_grabador_no_guarda_al_paciente.py`,
+24 casos con nombres inventados. Las 9 que miran lo nuevo fallan con el
+grabador de antes. Una de ellas revisa el juego dorado entero en cada
+corrida del gate.
+
+**Lo que decide Yesid (ver PENDIENTE):** el nombre sigue en el historial de
+GitHub desde el 21-09 (el commit de la Fase 0). El repositorio es privado.
+
 ### La batería nueva de la IA: 26 casos para ver si cae en los mismos errores (05-10, noche)
 
 **Lo pidió Yesid:** «quiero unas nuevas pruebas para la IA para probarla con
@@ -180,8 +216,39 @@ También se pusieron al día las del plan de beneficios y la de la regla del
 byte. Fallan con el código de antes, salvo las que protegen lo que ya
 funcionaba.
 
-**Revisión adversarial:** estaba corriendo cuando se hizo el primer commit;
-lo que encuentre se corrige en un commit siguiente de este mismo PR.
+**Revisión adversarial (corrió el motor completo con la IA simulada).**
+Encontró siete cosas. Todas se corrigieron en este mismo PR, con su prueba:
+- **El medicamento con guion quedaba roto.** «CON CÓDIGO 1982214-2» salía
+  «DEXTROSA AL 10%-2»: otra red cortaba el código en el guion, lo tomaba por
+  un número inventado y lo cambiaba por la causal, que después se borraba.
+  Ahora esa red no toca un código con guion.
+- **El «código del renglón» podía ser una póliza** (7745120-3) cuando el
+  texto no venía del formato del lote. Ahora sale solo del renglón del
+  concepto («CUPS X - servicio - Valor objetado»).
+- **La norma derogada en grave frenaba un escrito que la rebate**, por
+  ejemplo «LA 2641 NO ES EL PLAN DE BENEFICIOS SINO LA CUPS DE 2025». Si la
+  oración dice que no rige o que no aplica, se queda en aviso. Y la «Circular
+  Externa 047» ya cuenta como la que reemplazó a la Circular 025.
+- **El año del servicio no llegaba a la plantilla** cuando el formulario
+  traía fechas, que es el caso común. En cobertura y pertinencia ahora se lee
+  el RIPS.
+- **Dos envíos con el mismo número podían arrancar dos análisis.** Ahora el
+  análisis se registra antes de leer los PDF.
+- **Los resultados en disco se quedaban si el motor estaba quieto.** Ahora se
+  limpian cada vez que el autodespliegue pregunta, cada 5 minutos, y también
+  los archivos temporales.
+- **La espera del análisis en curso estaba después del git reset.** En ese
+  rato, el motor viejo habría cargado módulos nuevos del disco. Ahora va
+  antes, y la regla del byte sigue en 11.675.
+
+Además: el artículo que va después de una coma cruza el renglón («LEY 1438
+DE 2011,» y abajo «ARTÍCULO 57»). Los títulos de dos plantillas ya no nombran
+la 2641, y la base del PC los renombra sola para no duplicarlas.
+
+**De la auditoría visual, arreglado también:** en el lote, los botones de
+cada concepto (imprimir, copiar…) usaban el último concepto analizado. En
+cualquier otro concepto se imprimía el escrito del último: se podía radicar
+el de otro renglón. Ahora cada concepto usa el suyo.
 
 **Lo que falta:**
 - Saber por qué a las 15:08 el motor seguía «con código viejo»: si el apagado
@@ -23477,6 +23544,15 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   el saldo de Gemini.
 - **El valor con comas y centavos** (N17 de la batería nueva, 05-10): el
   motor deja «$1,234,500.00» tal cual en el escrito. ¿Se arregla?
+- **El nombre de una paciente en el historial de GitHub** (visto el 05-10).
+  Ya no está en los archivos (ver la entrada «El juego dorado tenía el nombre
+  de una paciente»), pero sigue en los commits desde el 21-09. El repositorio
+  es privado. Borrarlo del todo exige reescribir la rama `motor-glosas` y
+  pedirle a GitHub que borre las copias que guardan los PR. Eso afecta a
+  todas las sesiones y a los PC. Son datos de salud, que la Ley 1581 de 2012
+  trata como sensibles. La recomendación es consultarlo con quien lleve la
+  protección de datos en el hospital antes de decidir. No se hace sin la
+  orden de Yesid.
 
 **No los escogió el 01-10 (quedan anotados por si cambia de idea):**
 - LA PREVISORA con un accidente de tránsito recibe la tarifa del FOMAG (SOAT
@@ -25676,6 +25752,8 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   PENDIENTE).
 - Correr la batería nueva: `tools\PROBAR_IA_NUEVA.cmd` (doble clic, sesión
   normal) y mandar el Excel.
+- Decidir qué se hace con el nombre de la paciente que quedó en el historial
+  de GitHub (ver PENDIENTE).
 
 **Motor, 05-10 — ya mismo:**
 - Los PR #850, #852 y #858 ya están fusionados. El último, el #858, entró el

@@ -79,18 +79,32 @@ def _guardar_en_disco(trace_id: str, entrada: dict[str, Any]) -> None:
         temporal = archivo.with_suffix(".tmp")
         temporal.write_text(json.dumps(entrada, ensure_ascii=False, default=str), encoding="utf-8")
         temporal.replace(archivo)
-        ahora = time.time()
-        for viejo in archivo.parent.glob("*.json"):
-            try:
-                if ahora - viejo.stat().st_mtime > _TTL_SEGUNDOS:
-                    viejo.unlink()
-            except OSError:
-                pass
     except Exception:  # noqa: BLE001 — sin disco, queda en memoria como antes
         pass
+    _purgar_disco()
+
+
+def _purgar_disco() -> None:
+    """Borra lo vencido del disco, también los .tmp de una escritura fallida.
+
+    Se llama al guardar, al consultar y cuando el autodespliegue pregunta si
+    hay análisis corriendo (cada 5 minutos): así lo de más de 30 minutos se va
+    aunque el motor esté quieto. Ahí hay dictámenes con datos del paciente.
+    """
+    carpeta = _carpeta()
+    if carpeta is None or not carpeta.is_dir():
+        return
+    ahora = time.time()
+    for viejo in list(carpeta.glob("*.json")) + list(carpeta.glob("*.tmp")):
+        try:
+            if ahora - viejo.stat().st_mtime > _TTL_SEGUNDOS:
+                viejo.unlink()
+        except OSError:
+            pass
 
 
 def _leer_de_disco(trace_id: str) -> Optional[dict[str, Any]]:
+    _purgar_disco()
     archivo = _archivo(trace_id)
     if archivo is None or not archivo.exists():
         return None
@@ -171,9 +185,37 @@ def en_curso() -> int:
     análisis a medias se pierde con el reinicio, y con él lo que ya se gastó
     en la IA.
     """
+    _purgar_disco()
     with _CANDADO:
         _purgar()
         return sum(1 for e in _RESULTADOS.values() if e.get("estado") == "en_curso")
+
+
+def abrir_si_no_existe(trace_id: str) -> bool:
+    """Registra el análisis si nadie lo registró antes; False si ya existía.
+
+    Bajo el candado, de una vez: dos envíos con el mismo número no pueden
+    arrancar dos análisis (ni en memoria, ni uno que ya terminó y está en
+    disco tras un reinicio).
+    """
+    with _CANDADO:
+        _purgar()
+        if trace_id in _RESULTADOS:
+            return False
+    if _leer_de_disco(trace_id) is not None:
+        return False
+    with _CANDADO:
+        if trace_id in _RESULTADOS:
+            return False
+        _RESULTADOS[trace_id] = {
+            "estado": "en_curso",
+            "creado": time.time(),
+            "resultado": None,
+            "glosa_id": None,
+            "detail": None,
+            "status": None,
+        }
+        return True
 
 
 def _vaciar_para_pruebas() -> None:

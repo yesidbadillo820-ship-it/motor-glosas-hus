@@ -82,7 +82,11 @@ class TestElSelloSeRecalculaTrasLimpiarElTexto:
         fuente = pathlib.Path("app/services/glosa_service.py").read_text(encoding="utf-8")
         i = fuente.find("_dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo")
         assert i > 0
-        bloque = fuente[i : i + 1600]
+        # Hasta donde termina el bloque de la red (no un número fijo de letras:
+        # el 05-10 un argumento nuevo empujó la re-revisión fuera de la ventana).
+        fin = fuente.find("except Exception as _e_csr", i)
+        assert fin > i
+        bloque = fuente[i:fin]
         assert "verif_citas = _vc(" in bloque, (
             "sin re-revisar, el sello sigue mostrando un hallazgo sobre un texto "
             "que la red ya limpió"

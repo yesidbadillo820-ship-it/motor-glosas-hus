@@ -133,7 +133,10 @@ PAT_ARTICULO_DESPUES = re.compile(
     r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
     r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4})"
     r"(?:\s+del?\s+[^\d,.;:«»\n]{3,50}?)?"
-    r"[ \t]*,?[ \t]*(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
+    # Entre la norma y el artículo: espacios del mismo renglón, o una coma y
+    # entonces sí el salto («LEY 1438 DE 2011,<br>ARTÍCULO 57»: la coma dice
+    # que sigue la misma cita; revisión del 05-10).
+    r"(?:[ \t]*,\s*|[ \t]*)(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
     r"(?!\.\d)"
     r"(?![ \t]*(?:(?:de\s+la|de\s+los|de\s+las|del|de)\s+)?"
     r"(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo|C[óo]digo|Constituci[óo]n)\b)",
@@ -386,6 +389,37 @@ PAT_HTML = re.compile(r"<[^>]+>")
 _PAT_FIN_DE_RENGLON = re.compile(
     r"<\s*(?:br\s*/?|/\s*(?:div|p|li|tr|h[1-6]|table|ul|ol))\s*>", re.IGNORECASE
 )
+
+
+# 05-10-2026 (revisión): el escrito que REBATE una norma derogada también la
+# nombra. «LA RESOLUCIÓN 2641 DE 2024 NO ES EL PLAN DE BENEFICIOS SINO LA CUPS
+# DE 2025» es justo lo que el motor le enseña a la IA, y con la fecha del
+# servicio salía como hallazgo grave y dejaba el escrito NO LISTO. Si la
+# oración que la nombra dice que no rige o no aplica, se queda en aviso.
+_LA_DA_POR_NO_VIGENTE = re.compile(
+    r"DEROGAD|NO\s+(?:EST[ÁA]\s+)?VIGENTE|YA\s+NO\s+RIGE|NO\s+RIGE|DEJ[ÓO]\s+DE\s+REGIR"
+    r"|PERDI[ÓO]\s+(?:SU\s+)?VIGENCIA|RIGI[ÓO]\s+HASTA|VIGENTE\s+HASTA"
+    r"|NO\s+ES\s+(?:EL|LA)\b|NO\s+(?:LE\s+)?(?:APLICA|ES\s+APLICABLE|RESULTA\s+APLICABLE)"
+    r"|SUSTITUID|REEMPLAZAD|EN\s+LUGAR\s+DE",
+    re.IGNORECASE,
+)
+# Dónde termina una oración: un punto seguido de mayúscula (no el de «RES.»,
+# «ART.», «NO.» ni el de una cifra) o un salto de renglón.
+_FIN_DE_ORACION = re.compile(
+    r"(?<!\bRES)(?<!\bART)(?<!\bNO)(?<!\bDEC)(?<!\bNUM)(?<!\bLIT)(?<!\bINC)"
+    r"\.(?=\s+[A-ZÁÉÍÓÚÑ«“\"(])|\n",
+    re.IGNORECASE,
+)
+
+
+def _oracion_de(texto: str, ini: int, fin: int) -> str:
+    """La oración del texto que contiene el pedazo [ini, fin)."""
+    desde = 0
+    for m in _FIN_DE_ORACION.finditer(texto, 0, ini):
+        desde = m.end()
+    m = _FIN_DE_ORACION.search(texto, fin)
+    hasta = m.start() if m else len(texto)
+    return texto[desde:hasta]
 
 
 def _como_fecha(valor):
@@ -762,8 +796,12 @@ def _norma_sucesora_ya_nombrada(derogada_por: str, texto: str) -> bool:
     # 558 y 1884 de 2024)». Hay que engancharse al número que sigue al tipo
     # de norma —948— y no al primer par número+año que aparezca, que sería
     # el 1884 de 2024 y no es la sucesora.
+    # 05-10-2026 (revisión): «la Circular EXTERNA 047» no se reconocía, porque
+    # el número tenía que venir pegado al tipo de norma. Un escrito que ya
+    # nombraba la 047 seguía con el aviso de la Circular 025 derogada.
     m = re.search(
-        r"(?:resoluci[oó]n|ley|decreto|circular|acuerdo)\s+(\d{2,5})\b"
+        r"(?:resoluci[oó]n|ley|decreto|circular|acuerdo)(?:\s+(?:externa|conjunta))?"
+        r"\s+(\d{2,5})\b"
         r"[^.;]{0,60}?\b((?:19|20)\d{2})\b",
         derogada_por,
         re.IGNORECASE,
@@ -1436,7 +1474,10 @@ def verificar_citas(
                     # hay duda que dejarle al gestor.
                     _desde = _como_fecha(normas[clave].get("derogada_desde"))
                     _primer_dia = _como_fecha(primer_dia_del_servicio)
-                    if _desde and _primer_dia and _primer_dia >= _desde:
+                    _la_rebate = bool(
+                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(texto, m.start(), m.end()))
+                    )
+                    if _desde and _primer_dia and _primer_dia >= _desde and not _la_rebate:
                         issues.append(
                             {
                                 "tipo": "NORMA_DEROGADA",

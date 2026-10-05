@@ -88,29 +88,18 @@ def test_despues_del_reset_viene_la_instalacion_y_el_reinicio():
     comandos = _sin_la_pregunta_de_documentacion(_comandos_desde(CMD.read_bytes(), BYTE_DE_RETOMA))
     assert comandos[0].startswith('findstr /v /i "psycopg2"'), comandos[:3]
     assert "pip install" in comandos[1], comandos[:3]
-    # 05-10-2026 — antes de apagar, la espera del análisis que está corriendo
-    # (hasta 3 minutos, también con YA). Termina siempre en `:apagar_motor`.
-    resto = _sin_la_espera_del_analisis(comandos[2:])
-    assert "Stop-Process" in resto[0] and "--port" in resto[0], resto[:2]
-    assert "deploy aplicado" in resto[1], resto[:2]
+    assert "Stop-Process" in comandos[2] and "--port" in comandos[2], comandos[:3]
+    assert "deploy aplicado" in comandos[3], comandos[:4]
 
 
-ESPERA_DEL_ANALISIS = [
-    "set /a ESPERAS=0",
-    ":esperar_analisis_en_curso",
-    "call :hay_un_analisis_corriendo",
-    "if errorlevel 1 goto :apagar_motor",
-]
-
-
-def _sin_la_espera_del_analisis(comandos: list[str]) -> list[str]:
-    for i, esperado in enumerate(ESPERA_DEL_ANALISIS):
-        assert comandos[i] == esperado, (i, comandos[: len(ESPERA_DEL_ANALISIS)])
-    fin = comandos.index(":apagar_motor")
-    espera = comandos[:fin]
-    assert "goto :esperar_analisis_en_curso" in espera, "la espera vuelve a preguntar"
-    assert any("GEQ 36" in c for c in espera), "y tiene techo: 36 vueltas de 5 segundos"
-    return comandos[fin + 1 :]
+def test_la_espera_del_analisis_va_antes_del_reset():
+    """05-10-2026 (revisión): después del reset, el motor viejo que sigue con
+    un análisis cargaría del disco módulos nuevos. La espera va antes."""
+    arriba = CMD.read_bytes()[:BYTE_DE_RETOMA].decode("utf-8").split("\r\n")
+    comandos = [r.strip() for r in arriba if r.strip() and not r.strip().lower().startswith("rem")]
+    i = comandos.index("call :esperar_el_analisis_en_curso")
+    assert "codigo nuevo detectado" in comandos[i + 1]
+    assert comandos[i + 2].startswith("git reset --hard")
 
 
 def test_la_documentacion_que_se_salta_es_solo_la_que_el_motor_no_lee():

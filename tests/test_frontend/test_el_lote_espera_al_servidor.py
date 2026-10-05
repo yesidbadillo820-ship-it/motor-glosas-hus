@@ -200,3 +200,51 @@ class TestElLote:
         assert "_anotarFalta(conceptos[k]" in resto
         assert "no se intentó: el servidor no volvió" in resto
         assert "break;" in resto
+
+
+class TestCadaConceptoDelLoteImprimeElSuyo:
+    """Auditoría visual del 05-10: los botones de cada concepto del lote usaban
+    `lastResult` —el último concepto analizado—, así que imprimir o copiar en
+    cualquier otro concepto entregaba el escrito del último."""
+
+    def test_el_lote_guarda_el_resultado_entero_de_cada_concepto(self):
+        lote = _funcion("procesarConceptosSecuencial")
+        assert "completo: lastResult" in lote
+
+    def test_cada_concepto_lleva_su_numero(self):
+        assert "'<details data-lote-idx=\"' + j + '\" '" in _funcion("procesarConceptosSecuencial")
+
+    def test_el_clic_pone_el_resultado_de_ese_concepto_antes_que_el_boton(self):
+        lote = _funcion("procesarConceptosSecuencial")
+        i = lote.index("_envolturaLote.addEventListener('click'")
+        bloque = lote[i : i + 400]
+        assert "closest('details[data-lote-idx]')" in bloque
+        assert "lastResult = item.completo" in bloque
+        assert "}, true);" in bloque, "en la fase de captura, antes del botón"
+
+    def test_y_el_javascript_corre(self):
+        """El clic en el segundo concepto deja como resultado el del segundo."""
+        if not shutil.which("node"):  # pragma: no cover
+            pytest.skip("node no está instalado en este entorno")
+        js = r"""
+        var lastResult = {dictamen: 'ULTIMO'};
+        var window = {_lote_resultados: [{completo: {dictamen: 'PRIMERO'}}, {completo: {dictamen: 'SEGUNDO'}}]};
+        var oyente = null;
+        var area = {querySelector: function(){ return {addEventListener: function(t, f, c){ oyente = f; }}; }};
+        var details = {getAttribute: function(){ return '1'; }};
+        var boton = {closest: function(sel){ return sel === 'details[data-lote-idx]' ? details : null; }};
+        __BLOQUE__
+        oyente({target: boton});
+        console.log(lastResult.dictamen);
+        """
+        lote = _funcion("procesarConceptosSecuencial")
+        i = lote.index("var _envolturaLote")
+        f = lote.index("}, true);", i) + len("}, true);\n    }")
+        p = subprocess.run(
+            ["node", "-e", js.replace("__BLOQUE__", lote[i:f])],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert p.returncode == 0, p.stderr
+        assert p.stdout.strip() == "SEGUNDO"

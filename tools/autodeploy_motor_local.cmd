@@ -215,10 +215,10 @@ if "%REVISION%"=="NOCORRIO" (
 )
 
 
+call :esperar_el_analisis_en_curso
 rem  RELLENO DE LA REGLA DEL BYTE (ver la explicacion despues del git
-rem  reset). Existe para que lo de arriba mida siempre lo mismo: si se
-rem  agrega texto arriba, se quita de aqui; si se quita, se agrega.
-rem --------------------------------
+rem  reset): si se agrega texto arriba, se quita de aqui, y al reves.
+rem ------------------------------------------------------------------
 echo [%date% %time%] codigo nuevo detectado: %REMOTO:~0,7% — aplicando... >> "%LOG%"
 git reset --hard origin/motor-glosas >> "%LOG%" 2>&1
 rem ---------------------------------------------------------------
@@ -281,31 +281,6 @@ rem SOLO el de produccion (--port 8080). Antes cerraba cualquier uvicorn
 rem de la aplicacion y, como esta tarea corre cada 5 minutos, le mataba
 rem el motor de pruebas al auditor sin que entendiera por que se le
 rem apagaba solo (revision del 04-08-2026).
-rem ---------------------------------------------------------------
-rem  ANTES DE APAGAR, QUE TERMINE LO QUE ESTA CORRIENDO (05-10-2026).
-rem
-rem  El registro del PC de cartera: a las 14:52:57 se pidio el
-rem  despliegue con YA, 29 segundos despues de fusionar el #864, y a
-rem  las 14:53 se apago el motor. En esos minutos corria un «Analizar
-rem  todos» de 22 conceptos de la HUS0000549506: salieron 2. Con YA no
-rem  se espera hueco -lo pide una persona-, pero un analisis a medias
-rem  se pierde igual, con lo que ya se gasto en la IA. Aqui se espera a
-rem  que termine, hasta 3 minutos, con YA o sin el. Si el motor no
-rem  contesta o es uno viejo sin el dato, no hay nada que esperar.
-rem ---------------------------------------------------------------
-set /a ESPERAS=0
-:esperar_analisis_en_curso
-call :hay_un_analisis_corriendo
-if errorlevel 1 goto :apagar_motor
-if %ESPERAS% EQU 0 echo [%date% %time%] hay un analisis corriendo: se espera hasta 3 minutos a que termine antes de reiniciar >> "%LOG%"
-set /a ESPERAS+=1
-if %ESPERAS% GEQ 36 (
-  echo [%date% %time%] el analisis sigue corriendo a los 3 minutos: se reinicia igual >> "%LOG%"
-  goto :apagar_motor
-)
-ping -n 6 127.0.0.1 >nul
-goto :esperar_analisis_en_curso
-:apagar_motor
 rem  Se le pide al motor que se cierre, y solo si no hace caso en 8
 rem  segundos se le fuerza. Asi lo que estuviera contestando en ese
 rem  momento alcanza a terminar en vez de cortarse a la mitad.
@@ -477,3 +452,35 @@ if not defined CORRIENDO set "CORRIENDO=0"
 if "%CORRIENDO%"=="" set "CORRIENDO=0"
 if %CORRIENDO% GTR 0 exit /b 0
 exit /b 1
+
+rem ---------------------------------------------------------------
+rem  ANTES DE APLICAR, QUE TERMINE LO QUE ESTA CORRIENDO (05-10-2026).
+rem  Se llama justo antes del git reset (ver el renglon de relleno).
+rem
+rem  El registro del PC de cartera: a las 14:52:57 se pidio el
+rem  despliegue con YA, 29 segundos despues de fusionar el #864, y a
+rem  las 14:53 se apago el motor. En esos minutos corria un «Analizar
+rem  todos» de 22 conceptos de la HUS0000549506: salieron 2. Con YA no
+rem  se espera hueco -lo pide una persona-, pero un analisis a medias
+rem  se pierde igual, con lo que ya se gasto en la IA.
+rem
+rem  Se espera ANTES del git reset, no despues: con el codigo nuevo ya
+rem  en el disco, el analisis que sigue corriendo en el motor viejo
+rem  cargaria del disco los modulos nuevos que aun no tenia, y una
+rem  version mezclada falla en silencio (lo encontro la revision del
+rem  05-10). Hasta 3 minutos, con YA o sin el. Si el motor no contesta
+rem  o es uno viejo sin el dato, no hay nada que esperar.
+rem ---------------------------------------------------------------
+:esperar_el_analisis_en_curso
+set /a ESPERAS=0
+:esperar_el_analisis_otra_vez
+call :hay_un_analisis_corriendo
+if errorlevel 1 exit /b 0
+if %ESPERAS% EQU 0 echo [%date% %time%] hay un analisis corriendo: se espera hasta 3 minutos a que termine antes de aplicar el codigo nuevo >> "%LOG%"
+set /a ESPERAS+=1
+if %ESPERAS% GEQ 36 (
+  echo [%date% %time%] el analisis sigue corriendo a los 3 minutos: se aplica igual >> "%LOG%"
+  exit /b 0
+)
+ping -n 6 127.0.0.1 >nul
+goto :esperar_el_analisis_otra_vez

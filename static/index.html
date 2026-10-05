@@ -11872,6 +11872,10 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
           cups: (g.cups || ''),
           valor: (g.valor_objetado || 0),
           glosa_id: (lastResult && lastResult.glosa_id) || null,
+          // 05-10-2026 (auditoría visual): el resultado entero de ESTE
+          // concepto, para que sus botones (imprimir, copiar…) no usen el del
+          // último concepto analizado.
+          completo: lastResult,
           // 28-09-2026: el letrero de confianza no puede salir en verde en un
           // dictamen que el propio motor marcó «NO LISTO PARA RADICAR».
           bloqueado: !!(lastResult && lastResult.bloqueado_para_radicar),
@@ -11968,7 +11972,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
       var r = resultadosHtml[j];
       var valorFmt = fmtCOP(r.valor || 0);
       var colOpen = (j === resultadosHtml.length - 1) ? 'open' : '';  // último abierto por defecto
-      out += '<details ' + colOpen + ' style="margin-bottom:14px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">';
+      out += '<details data-lote-idx="' + j + '" ' + colOpen + ' style="margin-bottom:14px;border:1px solid #cbd5e1;border-radius:10px;overflow:hidden;">';
       out += '<summary style="padding:12px 16px;background:linear-gradient(90deg,#1e3a8a,#0369a1);color:#fff;cursor:pointer;font-weight:600;font-size:.95rem;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px;">';
       out += '<span>📋 Concepto ' + r.n + '/' + total + ' · <b>' + esc(r.codigo) + '</b>' + (r.cups ? ' · CUPS ' + esc(r.cups) : '') + '</span>';
       out += '<span style="background:rgba(255,255,255,.2);padding:4px 10px;border-radius:20px;font-size:.8rem;">' + valorFmt + '</span>';
@@ -12005,6 +12009,22 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
     out += '<div style="height:40px;"></div>';  // espacio extra abajo para scroll cómodo
     out += '</div>';
     area.innerHTML = out;
+    // 05-10-2026 (auditoría visual) — CADA CONCEPTO IMPRIME Y COPIA EL SUYO.
+    // Los botones de cada concepto (Imprimir, Copiar, Validar…) vienen copiados
+    // del resultado y trabajan con `lastResult`, que es el ÚLTIMO concepto
+    // analizado: en cualquier otro concepto se imprimía o copiaba el escrito
+    // del último, y así se podía radicar el de otro renglón. Antes de que
+    // corra el botón (fase de captura), el resultado actual pasa a ser el del
+    // concepto donde se hizo clic.
+    var _envolturaLote = area.querySelector('.batch-results-wrap');
+    if(_envolturaLote){
+      _envolturaLote.addEventListener('click', function(ev){
+        var d = ev.target && ev.target.closest ? ev.target.closest('details[data-lote-idx]') : null;
+        if(!d) return;
+        var item = (window._lote_resultados || [])[+d.getAttribute('data-lote-idx')];
+        if(item && item.completo) lastResult = item.completo;
+      }, true);
+    }
     // Capa de Vida (ronda 32): llenar los badges de confianza.
     if(typeof cargarBadgesConfianza === 'function') cargarBadgesConfianza(area);
     // Forzar que el wrapper se posicione al tope para ver el resumen primero

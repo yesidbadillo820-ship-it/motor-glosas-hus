@@ -280,3 +280,90 @@ class TestLaNormaDerogadaConLaFechaDelServicio:
         _, r = self._derogadas(date(2026, 7, 31))
         motivos = _bloqueos_para_radicar(self.ESCRITO, r)
         assert any("GRAVE" in m.upper() for m in motivos), motivos
+
+
+class TestLoQueEncontroLaRevision:
+    """La revisión adversarial del 05-10 corrió el motor completo con la IA
+    simulada y encontró estos casos. Cada prueba es uno."""
+
+    def test_el_codigo_con_guion_sobrevive_a_la_red_de_la_causal(self):
+        """«CON CÓDIGO 1982214-2» se leía «1982214», se cambiaba por la causal y
+        la última milla la borraba: «DEXTROSA AL 10%-2»."""
+        from app.services.glosa_service import _normalizar_codigo_dictamen
+
+        rotulados: list[str] = []
+        escrito = "EL ÍTEM ES LA DEXTROSA AL 10% CON CUPS 1982214-2, ADMINISTRADA AL PACIENTE."
+        r = _neutralizar_cups_sin_respaldo(
+            escrito, GLOSA_DEXTROSA, "CO0701", rotulados, codigo_del_renglon="1982214-2"
+        )
+        r = _normalizar_codigo_dictamen(r, "CO0701", rotulados=rotulados)
+        assert "DEXTROSA AL 10% CON CÓDIGO 1982214-2, ADMINISTRADA" in r
+
+    def test_un_codigo_de_material_con_guion_no_se_vuelve_la_causal(self):
+        from app.services.glosa_service import _normalizar_codigo_dictamen
+
+        r = _normalizar_codigo_dictamen("EL MATERIAL CON CÓDIGO QX1234-1 SE USÓ.", "CO0601")
+        assert "QX1234-1" in r and "CO0601-1" not in r
+
+    def test_la_poliza_de_un_texto_que_no_es_del_lote_se_sigue_borrando(self):
+        """Caso 6: el extractor general devolvía la póliza como «renglón» y la
+        rescataba; ahora el renglón sale solo del renglón del concepto."""
+        evidencia = "CO4601 ACCIDENTE DE TRANSITO POLIZA SOAT 7745120-3 HISTORIA CLINICA"
+        r = _neutralizar_cups_sin_respaldo(
+            "EL SERVICIO CON CUPS 7745120-3 SE PRESTÓ.", evidencia, "CO4601", []
+        )
+        assert "7745120-3" not in r
+
+    def test_el_escrito_que_rebate_la_norma_derogada_no_queda_bloqueado(self):
+        from datetime import date
+
+        from app.services.citation_verifier import verificar_citas
+
+        rebate = (
+            "<div>EL SERVICIO ESTÁ CUBIERTO POR LA RESOLUCIÓN 2765 DE 2025. LA RESOLUCIÓN "
+            "2641 DE 2024 QUE INVOCA LA ENTIDAD NO ES EL PLAN DE BENEFICIOS SINO LA CUPS DE "
+            "2025.</div>"
+        )
+        r = verificar_citas(rebate, primer_dia_del_servicio=date(2026, 7, 31))
+        assert [i["severidad"] for i in r["issues"] if i["tipo"] == "NORMA_DEROGADA"] == ["MEDIA"]
+        assert r["tiene_problemas_graves"] is False
+
+    def test_la_marca_de_otra_oracion_no_salva_la_cita(self):
+        from datetime import date
+
+        from app.services.citation_verifier import verificar_citas
+
+        t = (
+            "<div>LA ENTIDAD CITA UNA NORMA DEROGADA. EL SERVICIO ESTÁ REGULADO POR LA "
+            "RESOLUCIÓN 2641 DE 2024.</div>"
+        )
+        r = verificar_citas(t, primer_dia_del_servicio=date(2026, 7, 31))
+        assert [i["severidad"] for i in r["issues"] if i["tipo"] == "NORMA_DEROGADA"] == ["ALTA"]
+
+    def test_la_circular_externa_047_cuenta_como_la_que_reemplazo_a_la_025(self):
+        from datetime import date
+
+        from app.services.citation_verifier import verificar_citas
+
+        t = (
+            "<div>LA TARIFA SE LIQUIDA CON LA CIRCULAR 025 DE 2024 Y LA CIRCULAR EXTERNA 047 "
+            "DE 2025 DEL MINISTERIO.</div>"
+        )
+        r = verificar_citas(t, primer_dia_del_servicio=date(2026, 7, 31))
+        assert not [i for i in r["issues"] if i["tipo"] == "NORMA_DEROGADA"]
+
+    def test_el_articulo_tras_una_coma_cruza_el_renglon(self):
+        from app.services.citation_verifier import _citas_de_articulo, _quitar_html
+
+        t = _quitar_html("<div>LEY 1438 DE 2011,<br/>ARTÍCULO 57</div>")
+        assert ("57", "LEY", "1438") in [
+            (c[0], (c[1] or "").upper(), c[2]) for c in _citas_de_articulo(t)
+        ]
+
+    def test_los_titulos_del_banco_ya_no_nombran_la_2641(self):
+        import json
+
+        from tests.test_services.conftest import RAIZ
+
+        banco = json.loads((RAIZ / "data" / "plantillas_hus_base.json").read_text(encoding="utf-8"))
+        assert not [p["titulo"] for p in banco["plantillas"] if "2641" in p["titulo"]]

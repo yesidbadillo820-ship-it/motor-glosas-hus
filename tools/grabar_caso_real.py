@@ -25,8 +25,10 @@ Después se corre VERIFICAR.cmd y los casos nuevos ya entran en la batería.
 
 QUÉ SE GUARDA Y QUÉ NO. Se guarda el texto del escrito tal como salió impreso
 —que es lo que la entidad lee— y los datos de identificación que el mismo papel
-trae. NO se guarda nada del paciente: el nombre se reemplaza por una marca antes
-de escribir el archivo, porque el juego dorado se versiona en el repositorio.
+trae. NO se guarda nada del paciente: el nombre (venga en el rótulo o dentro de
+una frase del escrito) y el número de su documento se reemplazan por una marca
+antes de escribir el archivo, porque el juego dorado se versiona en el
+repositorio.
 """
 
 from __future__ import annotations
@@ -49,8 +51,56 @@ _EPS = re.compile(r"EPS\s*/\s*PAGADOR:\s*(.+?)\s*$", re.MULTILINE)
 _FILA_TABLA = re.compile(
     r"^\s*([A-Z]{2}\d{4}|N/A)\s+(.*?)\s+(\$\s*[\d.,]+)\s+(RE\d{4})\s*$", re.MULTILINE
 )
-# Lo que nunca se versiona: el nombre del paciente.
+# Lo que nunca se versiona: el nombre del paciente. Llega por dos lados:
+#  · el rótulo de la pantalla, «DEFENSA TÉCNICA: <nombre>», que en los PDF de
+#    septiembre caía dentro de la tabla;
+#  · la frase del propio escrito: «…PRESTADO A LA PACIENTE <nombre>, …».
+# El 05-10-2026 tres papeles de la HUS0000549506 entraron al repositorio con el
+# nombre completo en esa frase, porque solo se miraba el rótulo. Ahora, con lo
+# que se saca de los dos lados, el nombre se borra de TODO el texto, en el orden
+# y con los saltos de renglón que traiga.
 _PACIENTE = re.compile(r"DEFENSA\s+T[ÉE]CNICA:\s*(.+?)\s*(?=\$|\n|$)", re.IGNORECASE)
+_MARCA = "<PACIENTE>"
+# Las de los apellidos compuestos («DE LA HOZ»): van dentro del nombre, pero
+# solas no lo delatan.
+_ENLACES = ("DE", "DEL", "LA", "LAS", "LOS", "Y")
+# Las que no caben en un nombre: después de «PACIENTE» anuncian una frase
+# («PACIENTE CON…», «PACIENTE EN…»), no un nombre.
+_NO_SON_NOMBRE = (
+    "A", "AL", "CON", "EL", "EN", "ES", "FUE", "HA", "LE", "LO", "NO", "O",
+    "POR", "PARA", "QUE", "QUIEN", "SE", "SIN", "SU", "SUS", "U",
+)  # fmt: skip
+_UNA_PALABRA = (
+    r"(?!(?:" + "|".join(_NO_SON_NOMBRE + _ENLACES) + r")\b)"
+    r"(?![A-ZÁÉÍÓÚÜÑ]+MENTE\b)"  # «CRÍTICAMENTE»: ningún apellido termina así
+    r"[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑa-záéíóúüñ]+"
+)
+_NOMBRE_EN_LA_FRASE = re.compile(
+    r"(?i:\b(?:PACIENTE|USUARI[OA]|AFILIAD[OA]|BENEFICIARI[OA]|SE[ÑN]OR(?:A|ITA)?|SRA?\.)"
+    r"|NOMBRE(?:\s+DEL?\s+(?:PACIENTE|USUARI[OA]))?\s*:)\s+"
+    r"("
+    + _UNA_PALABRA
+    + r"(?:\s+(?:(?:"
+    + "|".join(_ENLACES)
+    + r")\s+)*"
+    + _UNA_PALABRA
+    + r"){1,6})"
+    # Donde termina: la coma, el punto, el paréntesis, el documento de identidad.
+    r"(?=\s*(?:[,.;:()]|$|(?i:IDENTIFICAD|QUIEN\b|CON\s+(?:C\.?\s?C\b|C[ÉE]DULA|DOCUMENTO"
+    r"|T\.?\s?I\b|R\.?\s?C\b|N[ÚU]MERO|IDENTIFICACI|NUIP))))"
+)
+# Y el número del documento de identidad, si el escrito lo trae («IDENTIFICADA
+# CON C.C. 1.098…»). El NIT del hospital y los nombres de archivo («FEV_…») no
+# llevan este rótulo delante, así que no se tocan.
+_DOCUMENTO = re.compile(
+    r"(?i:\b(?:C\.?\s?C\.?|C[ÉE]DULA(?:\s+DE\s+CIUDADAN[ÍI]A)?|T\.?\s?I\.?"
+    r"|TARJETA\s+DE\s+IDENTIDAD|R\.?\s?C\.?|REGISTRO\s+CIVIL|NUIP"
+    r"|DOCUMENTO\s+DE\s+IDENTIDAD|IDENTIFICACI[ÓO]N))"
+    r"(?:\s*(?i:N[°ºO]\.?|NO\.|N[ÚU]MERO))?\s*[:.]?\s*"
+    r"(\d[\d.\s]{4,14}\d)"
+)
+_SIN_TILDE = str.maketrans("ÁÉÍÓÚÜÑ", "AEIOUUN")
+_CON_TILDE = {"A": "AÁ", "E": "EÉ", "I": "IÍ", "O": "OÓ", "U": "UÚÜ", "N": "NÑ"}
 
 
 def _texto_del_pdf(ruta: Path) -> str:
@@ -62,14 +112,47 @@ def _texto_del_pdf(ruta: Path) -> str:
         return "\n".join(p.extract_text() or "" for p in doc.pages)
 
 
-def _sin_paciente(texto: str) -> str:
-    """El juego dorado se versiona: el nombre del paciente no entra."""
-    return _PACIENTE.sub("DEFENSA TÉCNICA: <PACIENTE>", texto)
+def _palabras_del_nombre(texto: str) -> set[str]:
+    """Las palabras del nombre del paciente que el texto deja ver (sin tildes)."""
+    nombres = [m.group(1) for m in _PACIENTE.finditer(texto)]
+    nombres += [m.group(1) for m in _NOMBRE_EN_LA_FRASE.finditer(texto)]
+    palabras: set[str] = set()
+    for nombre in nombres:
+        for p in re.findall(r"[^\W\d_]+", nombre.upper().translate(_SIN_TILDE)):
+            if p != "PACIENTE" and p not in _ENLACES:
+                palabras.add(p)
+    return palabras
+
+
+def _sin_paciente(texto: str, palabras: set[str] | None = None) -> str:
+    """El juego dorado se versiona: el nombre del paciente no entra.
+
+    `palabras` permite borrar en una página el nombre que se vio en otra (el
+    rótulo y la frase no siempre caen en la misma). Se borra toda seguidilla de
+    dos o más palabras del nombre, en cualquier orden y con tildes o sin ellas;
+    una sola palabra suelta no se toca, porque un apellido también es una
+    palabra común («ROSA», «CRUZ», «LEÓN»)."""
+    palabras = set(palabras or ()) | _palabras_del_nombre(texto)
+    texto = _DOCUMENTO.sub(lambda m: m.group(0)[: m.start(1) - m.start()] + "<DOCUMENTO>", texto)
+    texto = _PACIENTE.sub(f"DEFENSA TÉCNICA: {_MARCA}", texto)
+    texto = _NOMBRE_EN_LA_FRASE.sub(lambda m: m.group(0).replace(m.group(1), _MARCA), texto)
+    if not palabras:
+        return texto
+    una = "|".join(
+        "".join(f"[{_CON_TILDE[c]}]" if c in _CON_TILDE else re.escape(c) for c in p)
+        for p in sorted(palabras, key=len, reverse=True)
+    )
+    enlace = r"(?:\s+(?:" + "|".join(_ENLACES) + r"))*\s+"
+    seguidilla = re.compile(rf"\b(?:{una})(?:{enlace}(?:{una}))+\b", re.IGNORECASE)
+    return seguidilla.sub(_MARCA, texto)
 
 
 def partir_en_escritos(texto_pdf: str) -> list[dict]:
     """Un PDF (consolidado o individual) → la lista de escritos que trae."""
     escritos: list[dict] = []
+    # El nombre se busca en el PDF entero: el rótulo puede estar en la portada
+    # y la frase en otra página.
+    del_paciente = _palabras_del_nombre(texto_pdf)
     for bloque in _CABECERA_PAGINA.split(texto_pdf):
         if not _ARRANQUE.search(bloque):
             continue  # portada, o una página sin escrito
@@ -87,7 +170,7 @@ def partir_en_escritos(texto_pdf: str) -> list[dict]:
                 "codigo_glosa": m_fil.group(1) if m_fil else "",
                 "valor_objetado": m_fil.group(3).strip() if m_fil else "",
                 "codigo_respuesta": m_fil.group(4) if m_fil else "",
-                "texto": _sin_paciente(bloque.strip()),
+                "texto": _sin_paciente(bloque.strip(), del_paciente),
             }
         )
     return escritos
