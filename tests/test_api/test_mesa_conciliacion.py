@@ -308,6 +308,77 @@ class TestLaContabilidadSaleDelDGH:
         assert (linea["centro_costo"], linea["cuenta_contable"]) == ("", "")
 
 
+class TestLaPlataSeEscribeComoEnColombia:
+    """CASO REAL (05-10-2026, mesa con S.O.S., ACTA_SINAC_5.xlsm). Yesid
+    escribió «25.100» en LEVANTA y el motor guardó 25,1: el punto de miles
+    leído como decimal. Los 9 renglones quedaron así; la mesa decía «Levanta
+    EPS $551» de $551.000, y el acta descargada traía 25,1 en la casilla O12.
+
+    Se rompía en DOS sitios: la casilla de la pantalla era de tipo número
+    (`parseFloat("25.100")` = 25,1) y la ruta declaraba el valor como
+    decimal, que convierte el texto «25.100» en 25,1 antes de leerlo.
+    """
+
+    def _una(self, cliente, valor=93400):
+        m = _abrir(cliente, _lista("515888"), _eps(("515888", "CO0801", valor))).json()
+        return m["id"], m["lineas"][0]["id"]
+
+    @pytest.mark.parametrize(
+        "escrito, guardado",
+        [
+            ("25.100", 25100),  # el caso real
+            ("25,100", 25100),
+            ("25100", 25100),
+            ("$ 25.100", 25100),  # lo que muestra la casilla después de guardar
+            ("1.234.567", 1234567),
+            ("25.100,50", 25100.5),
+            (25100, 25100),  # «todo L» manda el número
+        ],
+    )
+    def test_el_valor_escrito_se_lee_en_pesos_colombianos(self, cliente, escrito, guardado):
+        mid, lid = self._una(cliente, valor=2_000_000)
+        r = cliente.patch(
+            f"/conciliaciones/mesa/{mid}/linea/{lid}", json={"levanta_entidad": escrito}
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["valores"]["levanta_entidad"] == guardado
+        linea = cliente.get(f"/conciliaciones/mesa/{mid}").json()["lineas"][0]
+        assert linea["levanta_entidad"] == guardado
+
+    def test_el_renglon_real_de_sos_queda_en_cero_pendiente(self, cliente):
+        mid, lid = self._una(cliente, valor=25100)
+        d = cliente.patch(
+            f"/conciliaciones/mesa/{mid}/linea/{lid}", json={"levanta_entidad": "25.100"}
+        ).json()
+        assert d["pendiente"] == 0
+        assert d["resumen"]["levanta_entidad"] == 25100
+
+    @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+    def test_y_el_acta_descargada_trae_los_pesos_bien(self, cliente):
+        from app.services.acta_conciliacion_excel import leer_acta
+
+        mid, lid = self._una(cliente, valor=25100)
+        cliente.patch(f"/conciliaciones/mesa/{mid}/linea/{lid}", json={"levanta_entidad": "25.100"})
+        acta = leer_acta(cliente.get(f"/conciliaciones/mesa/{mid}/acta.xlsm").content)
+        assert acta.lineas[0].levanta_entidad == 25100
+
+    def test_un_valor_que_no_es_plata_no_rompe_la_mesa(self, cliente):
+        mid, lid = self._una(cliente)
+        r = cliente.patch(f"/conciliaciones/mesa/{mid}/linea/{lid}", json={"acepta_ips": "abc"})
+        assert r.status_code == 200 and r.json()["valores"]["acepta_ips"] == 0
+
+    def test_la_casilla_de_la_pantalla_manda_lo_escrito_sin_convertirlo(self):
+        html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        bloque = html[html.index("['acepta_ips','levanta_entidad','ratificado'].map") :][:900]
+        assert 'type="number"' not in bloque
+        assert "parseFloat(this.value)" not in bloque
+        assert "inputmode=" in bloque and "fmtNum(" in bloque
+        guardar = html[html.index("async function mesaGuardar") :][:1500]
+        assert "d.valores" in guardar
+
+
 class TestTrabajarLaMesa:
     def _una(self, cliente):
         m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()

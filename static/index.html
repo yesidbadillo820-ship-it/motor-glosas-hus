@@ -26770,8 +26770,11 @@ function mesaPintar(){
         + '</select></td>'
       + ['acepta_ips','levanta_entidad','ratificado'].map(function(campo, i){
           var letra = ['A','L','R'][i];
-          return '<td class="num"><input type="number" min="0" step="1" class="num" value="' + (l[campo]||0) + '"'
-            + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': parseFloat(this.value)||0})"' + ro + '>'
+          // Texto, no «number»: «25.100» es veinticinco mil cien, y el
+          // navegador lo leía 25,1 (caso real del 05-10-2026, mesa S.O.S.).
+          // Lo escrito viaja tal cual y lo lee el servidor, en pesos.
+          return '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l[campo]||0) + '"'
+            + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': this.value}, this)"' + ro + '>'
             + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="Poner toda la glosa acá"'
                 + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">todo ' + letra + '</button></div>')
             + '</td>';
@@ -27090,7 +27093,7 @@ async function mesaComentar(lineaId){
   }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
 }
 
-async function mesaGuardar(lineaId, cambios){
+async function mesaGuardar(lineaId, cambios, casilla){
   if(!MESA) return;
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/linea/' + lineaId, {
@@ -27104,7 +27107,13 @@ async function mesaGuardar(lineaId, cambios){
     }
     var d = await r.json();
     var linea = MESA.lineas.filter(function(l){ return l.id === lineaId; })[0];
-    if(linea){ Object.assign(linea, cambios); linea.pendiente = d.pendiente; }
+    // La plata se toma como la guardó el servidor (d.valores), no como se
+    // escribió: así la casilla muestra al instante cómo se entendió.
+    if(linea){ Object.assign(linea, cambios, d.valores || {}); linea.pendiente = d.pendiente; }
+    if(casilla && d.valores){
+      var campo = Object.keys(cambios)[0];
+      if(campo in d.valores) casilla.value = fmtNum(d.valores[campo]);
+    }
     MESA.resumen = d.resumen;
     var celda = document.querySelector('[data-pend="' + lineaId + '"]');
     if(celda){
