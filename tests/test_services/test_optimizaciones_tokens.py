@@ -265,12 +265,16 @@ async def test_analizar_con_match_perfecto_salta_llm():
     from app.models.schemas import GlosaInput
 
     svc = GlosaService(groq_api_key=None, anthropic_api_key=None, primary_ai="groq")
+    # 01-10-2026: «COINCIDE EXACTAMENTE CON LA TARIFA PACTADA» exige saber qué
+    # contrato regía el día del servicio (`tarifa_pactada_comprobada`). Sin
+    # fecha, la glosa va a la IA. El 15-09-2026 cae dentro del S13103104958.
     data = GlosaInput(
         eps="FAMISANAR EPS",
         etapa="INICIAL",
         tabla_excel="TA0301 CUPS 890202 VALOR 83800",
         valor_aceptado="0",
         tono="conciliador",
+        fecha_radicacion="2026-09-15",
     )
     info = {
         "encontrada": True,

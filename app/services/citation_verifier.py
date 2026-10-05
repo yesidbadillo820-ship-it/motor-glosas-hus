@@ -174,6 +174,44 @@ def _un_aviso_por_hallazgo(issues: list[dict]) -> list[dict]:
     return list(unicos.values())
 
 
+def _pasa_del_ultimo(art_num, norma: dict) -> bool:
+    """¿El número de artículo pasa del último de la norma (dato oficial)?"""
+    ultimo = norma.get("ultimo_articulo")
+    numero = str(art_num or "").strip()
+    return bool(ultimo) and numero.isdigit() and int(numero) > int(ultimo)
+
+
+def articulos_que_no_existen(texto: str) -> list[dict]:
+    """Los artículos citados en `texto` que pasan del último de su norma.
+
+    05-10-2026 (aprobado por Yesid, caso B14 de la batería): «el artículo 450
+    de la Ley 1438 de 2011» no existe —esa ley termina en el 145—. Solo para
+    las normas cuyo último artículo salió del texto oficial
+    (`normativa_completa.ULTIMO_ARTICULO`); de las demás no se afirma nada.
+    Lo usa el prompt para darle ese dato a la IA.
+    """
+    try:
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS as normas
+    except Exception:  # noqa: BLE001 — sin corpus no se afirma nada
+        return []
+    hallados: list[dict] = []
+    for art_num, norma_tipo, norma_num, norma_anio in _citas_de_articulo(texto or ""):
+        if not (norma_tipo and norma_num and norma_anio):
+            continue
+        clave = _buscar_clave_norma(norma_tipo[:3].lower(), norma_num, norma_anio, normas)
+        if not clave or not _pasa_del_ultimo(art_num, normas[clave]):
+            continue
+        hallado = {
+            "articulo": str(art_num).strip(),
+            "norma": clave,
+            "ultimo": int(normas[clave]["ultimo_articulo"]),
+            "fuente": normas[clave].get("ultimo_articulo_fuente", ""),
+        }
+        if hallado not in hallados:
+            hallados.append(hallado)
+    return hallados
+
+
 def _citas_de_articulo(texto: str):
     """(artículo, tipo, número, año) de cada cita, en los dos órdenes, sin repetir."""
     vistas: set[tuple] = set()
@@ -786,9 +824,36 @@ def _verificar_afirmaciones_documentales(
     if evidencia is None:
         return
     try:
-        from app.services.extractor_folios import afirmaciones_documentales_sin_respaldo
+        from app.services.extractor_folios import (
+            afirmaciones_documentales_sin_respaldo,
+            listas_de_soportes_sin_respaldo,
+        )
     except Exception:  # pragma: no cover - sin el extractor no se inventa un fallo
         return
+
+    # 01-10-2026 (aprobado por Yesid): la lista de documentos que la factura
+    # «incorpora» (la plantilla SO-G02), sin un solo soporte leído. Antes solo
+    # salía de casualidad, por la palabra «REGISTRO» del renglón (VII).
+    listas = listas_de_soportes_sin_respaldo(texto or "", evidencia)
+    if listas:
+        issues.append(
+            {
+                "tipo": "LISTA_DE_SOPORTES_SIN_RESPALDO",
+                "severidad": "ALTA",
+                "cita": listas[0][:160],
+                "detalle": (
+                    "El escrito dice que la factura trae una lista de documentos (o «la "
+                    "totalidad de los soportes»), pero en este análisis NO se leyó ningún "
+                    "soporte. La entidad pide el folio de cualquiera de ellos y la defensa "
+                    "se cae."
+                ),
+                "sugerencia": (
+                    "Diga lo que el hospital sí puede probar —la validación del Ministerio "
+                    "(CUV) acredita la recepción del expediente— y exija a la entidad que "
+                    "precise qué documento y qué folio echa de menos."
+                ),
+            }
+        )
 
     afirmaciones = afirmaciones_documentales_sin_respaldo(texto or "", evidencia)
     if not afirmaciones:
@@ -1351,6 +1416,32 @@ def verificar_citas(
                                 "todos sus artículos, así que el número está mal."
                             ),
                             "sugerencia": "Verifica el número de artículo o consulta los artículos disponibles de esta norma.",
+                        }
+                    )
+                elif _pasa_del_ultimo(art_num, n):
+                    # 05-10-2026 (aprobado por Yesid): el número pasa del último
+                    # artículo de la norma, que salió del texto oficial
+                    # (`normativa_completa.ULTIMO_ARTICULO`). Se dice que no
+                    # existe. Severidad BAJA a propósito: el escrito puede
+                    # estar contestando justo eso —«la entidad invoca el
+                    # artículo 450, que no existe»—, y una severidad mayor
+                    # haría que `quitar_citas_invalidas_dinamico` borrara esa
+                    # oración, que es la respuesta correcta.
+                    _de = "Del" if str(norma_tipo).upper().startswith(("DEC", "ACU")) else "De la"
+                    issues.append(
+                        {
+                            "tipo": "ARTICULO_INEXISTENTE",
+                            "severidad": "BAJA",
+                            "cita": f"Art. {art_num} {norma_tipo} {norma_num}/{norma_anio}",
+                            "detalle": (
+                                f"{_de} {norma_tipo} {norma_num}/{norma_anio} el último "
+                                f"artículo es el {n['ultimo_articulo']}: el {art_num} no "
+                                f"existe. Fuente: {n.get('ultimo_articulo_fuente', '')}."
+                            ),
+                            "sugerencia": (
+                                "Si el escrito lo usa como sustento, quítelo. Si contesta "
+                                "que la entidad lo invocó y no existe, está bien así."
+                            ),
                         }
                     )
                 else:

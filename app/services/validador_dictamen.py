@@ -1046,11 +1046,35 @@ def detectar_defectos_criticos(
     #     haría falta leerlos para saber si la frase es fiel.
     if evidencia is not None:
         try:
-            from app.services.extractor_folios import afirmaciones_documentales_sin_respaldo
+            from app.services.extractor_folios import (
+                afirmaciones_documentales_sin_respaldo,
+                listas_de_soportes_sin_respaldo,
+            )
 
             _sin_respaldo = afirmaciones_documentales_sin_respaldo(arg, evidencia)
+            _listas = listas_de_soportes_sin_respaldo(arg, evidencia)
         except Exception:  # pragma: no cover - sin extractor no se inventa un fallo
-            _sin_respaldo = []
+            _sin_respaldo, _listas = [], []
+        # 01-10-2026: la lista de documentos que la factura «incorpora», sin
+        # ningún soporte leído (la plantilla SO-G02). Antes la marcaba la regla
+        # de abajo solo de casualidad, por la palabra «REGISTRO».
+        if _listas:
+            defectos.append(
+                {
+                    "regla": "lista_de_soportes_sin_respaldo",
+                    "mensaje": (
+                        "El dictamen dice que la factura trae una lista de documentos, "
+                        "pero en este caso NO se leyó ningún soporte. Frase: "
+                        f"«{_listas[0][:160]}»"
+                    ),
+                    "sugerencia": (
+                        "NO enumeres los documentos que trae la factura ni digas que se "
+                        "radicó con la totalidad de los soportes: no se leyó ninguno. Di "
+                        "lo que el hospital sí puede probar (la validación del CUV) y "
+                        "exige a la EPS que precise qué documento y qué folio echa de menos."
+                    ),
+                }
+            )
         if _sin_respaldo:
             defectos.append(
                 {

@@ -3917,6 +3917,30 @@ def build_user_prompt(
     # evidencia de estrés mostró dictámenes que ignoraban "NYHA III, FE 25%"
     # y "47 días UCI por TCE severo" (plantilla pura, fácil de ratificar).
     bloque_datos_clinicos_str = ""
+    # 05-10-2026 (aprobado por Yesid, caso B14 de la batería): la entidad cita
+    # un artículo que no existe —«el artículo 450 de la Ley 1438 de 2011»— y
+    # la IA no lo decía. El motor lo sabe por el último artículo de cada norma,
+    # leído del texto oficial (`normativa_completa.ULTIMO_ARTICULO`), y se lo da
+    # como un dato. Sin un artículo así, la línea no va y el prompt no cambia.
+    bloque_articulo_inexistente_str = ""
+    try:
+        from app.services.citation_verifier import articulos_que_no_existen
+
+        _lineas_inexistentes = [
+            f"\n⚠ DATO VERIFICADO POR EL MOTOR (texto oficial de la Secretaría del Senado): "
+            f"la entidad cita el ARTÍCULO {a['articulo']} "
+            f"{'del' if a['norma'].startswith(('DECRETO', 'ACUERDO')) else 'de la'} "
+            f"{a['norma']}, que NO EXISTE: "
+            f"esa norma termina en el artículo {a['ultimo']}. Dilo así, en una línea, sin "
+            "inventarle texto ni discutir su aplicación, y funda la defensa en las normas "
+            "vigentes que sí aplican al caso."
+            for a in articulos_que_no_existen(texto_glosa or "")
+        ]
+        if _lineas_inexistentes:
+            bloque_articulo_inexistente_str = "\n" + "".join(_lineas_inexistentes)
+    except Exception:  # noqa: BLE001 — sin el dato, el prompt de siempre
+        bloque_articulo_inexistente_str = ""
+
     try:
         from app.services.contexto_contractual_enriquecido import (
             bloque_datos_clinicos,
@@ -4372,7 +4396,7 @@ DATOS CLÍNICOS DEL EXPEDIENTE (úsalos SOLO si aportan al argumento; omítelos 
 ⚠ USA esta definición como fuente de verdad sobre QUÉ objeta la causal, pero NO la cites entre comillas: es un resumen, no el texto de la norma. Si el Manual dice "INCLUIDAS EN PAQUETE", tu argumento DEBE demostrar que NO están incluidas o que son servicios DISTINTOS.
 
 ═══ BLOQUE 3: TEXTO EXACTO DE LA GLOSA (de la entidad pagadora) ═══
-{texto_glosa}
+{texto_glosa}{bloque_articulo_inexistente_str}
 
 SOPORTES ADJUNTOS (extracto de PDF, si los hay):
 {pdf_texto}

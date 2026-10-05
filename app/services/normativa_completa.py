@@ -3667,6 +3667,58 @@ ACUERDOS = {
 
 
 # ═══════════════════════════════════════════════════════════════════
+#  EL ÚLTIMO ARTÍCULO DE CADA NORMA (05-10-2026)
+# ═══════════════════════════════════════════════════════════════════
+#
+# Aprobado por Yesid el 01-10-2026, después de la batería de la IA. En el caso
+# B14 la entidad citó «el artículo 450 de la Ley 1438 de 2011», y ninguno de
+# los tres escritos dijo que no existe: el motor no lo podía afirmar, porque de
+# esa ley solo tiene cargado el texto de 6 artículos. Para saber que un número
+# NO existe no hace falta el texto de cada artículo: basta saber cuál es el
+# último.
+#
+# DE DÓNDE SALE CADA NÚMERO. Del texto oficial de la Secretaría del Senado
+# (basedoc), consultado el 05-10-2026, recorriendo todas las páginas de cada
+# norma y leyendo los encabezados propios de sus artículos —no los números que
+# el texto cita de otras normas—. Al lado va el encabezado del último, tal como
+# lo trae esa página, para que cualquiera lo compruebe.
+#
+# FUERA A PROPÓSITO:
+# - la Ley 1755 de 2015: tiene dos artículos, pero el 1.º sustituye los
+#   artículos 13 a 33 del CPACA, y quien cita «el artículo 14 de la Ley 1755»
+#   habla del CPACA;
+# - las que esa página no tiene: Ley 91 de 1989, Ley 23 de 1981 y Decretos
+#   4747 de 2007, 2423 de 1996 y 3752 de 2003. De esas no se afirma nada.
+_SENADO_BASEDOC = "http://www.secretariasenado.gov.co/senado/basedoc/"
+ULTIMO_ARTICULO: dict[str, tuple[int, str, str]] = {
+    # clave del corpus: (último artículo, su encabezado, página del Senado)
+    "LEY 100 DE 1993": (289, "ARTÍCULO 289. VIGENCIA Y DEROGATORIAS.", "ley_0100_1993.html"),
+    "LEY 1438 DE 2011": (145, "ARTÍCULO 145. VIGENCIA Y DEROGATORIAS.", "ley_1438_2011.html"),
+    "LEY 1122 DE 2007": (46, "ARTÍCULO 46. VIGENCIA Y DEROGATORIAS.", "ley_1122_2007.html"),
+    "LEY 1751 DE 2015": (26, "ARTÍCULO 26. VIGENCIA Y DEROGATORIAS.", "ley_1751_2015.html"),
+    "LEY 715 DE 2001": (113, "ARTÍCULO 113. VIGENCIA Y DEROGATORIAS.", "ley_0715_2001.html"),
+    "LEY 1709 DE 2014": (107, "ARTÍCULO 107. VIGENCIAS Y DEROGATORIAS.", "ley_1709_2014.html"),
+    "LEY 1562 DE 2012": (33, "ARTÍCULO 33. VIGENCIA Y DEROGATORIAS.", "ley_1562_2012.html"),
+    "LEY 776 DE 2002": (23, "ARTÍCULO 23. VIGENCIA.", "ley_0776_2002.html"),
+    "LEY 1164 DE 2007": (39, "ARTÍCULO 39. LA VIGENCIA.", "ley_1164_2007.html"),
+    "LEY 1437 DE 2011 (CPACA)": (309, "ARTÍCULO 309. DEROGACIONES.", "ley_1437_2011.html"),
+    "LEY 1616 DE 2013": (44, "ARTÍCULO 44. VIGENCIA Y DEROGATORIAS.", "ley_1616_2013.html"),
+    "LEY 1618 DE 2013": (32, "ARTÍCULO 32. VIGENCIA.", "ley_1618_2013.html"),
+    "LEY 1581 DE 2012": (30, "ARTÍCULO 30. VIGENCIA.", "ley_1581_2012.html"),
+    "DECRETO 1795 DE 2000": (59, "ARTICULO 59. VIGENCIA.", "decreto_1795_2000.html"),
+    "DECRETO 1295 DE 1994": (98, "ARTICULO 98. DEROGATORIAS.", "decreto_1295_1994.html"),
+}
+for _clave, (_ultimo, _encabezado, _pagina) in ULTIMO_ARTICULO.items():
+    _norma = LEYES.get(_clave) or DECRETOS.get(_clave)
+    if _norma is not None:
+        _norma["ultimo_articulo"] = _ultimo
+        _norma["ultimo_articulo_fuente"] = (
+            f"Secretaría del Senado, {_SENADO_BASEDOC}{_pagina}: «{_encabezado}» "
+            "(consultada el 05-10-2026)"
+        )
+
+
+# ═══════════════════════════════════════════════════════════════════
 #  ÍNDICE UNIFICADO (para búsquedas)
 # ═══════════════════════════════════════════════════════════════════
 
