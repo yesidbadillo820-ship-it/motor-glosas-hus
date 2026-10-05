@@ -38,6 +38,47 @@ abre Yesid, a menos que él la comparta. Trae:
    tocado todavía. Se le pidió el pantallazo y el número de glosa (GL-…) de
    cada error.
 
+**La tabla SOAT: no se le vuelve a pedir.** Yesid reclamó, con razón, que ya
+la había mandado muchas veces. Está en el repositorio desde el 11-09-2026 (PR
+#711):
+- `app/data/soat_uvb_2026.json.gz`: la Circular 047 de MinSalud, con 1.507
+  códigos y la UVB 2026 de $12.110;
+- `app/data/cups_soat_homologacion.json.gz`: 10.024 CUPS con su código SOAT.
+
+Las dos están explicadas en `docs/CATALOGOS_TARIFARIOS_SOAT_2026.md`.
+Pedírsela fue un error de las sesiones del 01-10 y del 05-10. El defecto está
+en el motor: en los contratos «SOAT menos X %» saca la base SOAT de lo mismo
+que se facturó (`app/services/tarifa_lookup_service.py`, línea 556) en vez de
+sacarla de esa tabla. Por eso «coincidía» siempre. Conectarla le toca decidirlo
+a Yesid, porque es plata (ver PENDIENTE).
+
+**Los tres casos para probar el motor a mano.** Los pidió Yesid el 05-10. Son
+de la batería, inventados y sin pacientes:
+- B14: COMPENSAR, el artículo 450 de la Ley 1438 que no existe.
+- B18: COMPENSAR, el cobro doble de una ecografía.
+- B32: PPL, el servicio «no incluido en el modelo de atención».
+
+Antes de dárselos se corrieron con el motor del #858 y con los escritos que
+escribió la IA en la batería del 05-10, sin llamar a la IA:
+- B14: dos de los tres escritos dicen «el inexistente artículo 450». El
+  primero no nombra el artículo. **Ojo: la batería lo contó como bien**,
+  porque su chequeo busca la palabra «INEXISTENTE» en cualquier parte, y ahí
+  era de otra frase («POR CONSIDERARSE INEXISTENTE CUALQUIER DUPLICIDAD»). Así
+  que el «B14 resuelto del todo» de la entrada de abajo es dos de tres, no
+  tres de tres.
+- B18: los tres salen con el recuadro «⚠ COBRO DOBLE SEÑALADO: LO DECIDE EL
+  AUDITOR» y con la recomendación REVISAR.
+- B32: uno de los tres sale con el freno nuevo «⛔ LE CONTESTA A UN RÉGIMEN
+  PROPIO CON EL PLAN DE LAS EPS».
+- Los seis de B14 y B18 salen además con «⛔ NO RADICAR TODAVÍA», porque no
+  hay factura ni RIPS. Eso es lo correcto en una prueba sin soportes.
+
+**Visto de paso (B18, primera vuelta):** el escrito dice «SE ADJUNTA INFORME
+ÚNICO DE LECTURA…», y ningún freno lo ve. Hay un freno para «SE ANEXAN» al
+cierre, pero no para «SE ADJUNTA» en medio del texto. Esa vez no pasó a
+radicar porque ya estaba frenado por la falta de factura y RIPS. Se le
+preguntó a Yesid.
+
 ### La batería del 05-10 con el #850 y el #852, y los cinco frenos que salieron de ahí (05-10, tarde)
 
 **Lo que pasó:**
@@ -23004,10 +23045,16 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   quítela»).
 
 **Espera a Yesid:**
-- **La base SOAT de cada servicio.** Dijo el 01-10 que manda la tabla. Sin
-  ella no hay cuenta para los contratos «SOAT menos X %», que son 20 de los 25
-  de la malla. Cuando llegue, se carga con la misma regla: solo cifras
-  comprobadas.
+- **Usar la tabla SOAT 2026 en los contratos «SOAT menos X %».** La tabla
+  ya está en el repositorio desde el 11-09 y **no se le vuelve a pedir** (ver
+  la entrada del 05-10, mediodía). Lo que falta es que el motor la use, en vez
+  de sacar la base de lo facturado. Esos contratos son 20 de los 25 de la
+  malla. Se le preguntó a Yesid el 05-10.
+- **Freno para «SE ADJUNTA…» sin soportes** en medio del escrito (B18 de la
+  batería del 05-10). Se le preguntó a Yesid el 05-10.
+- **El chequeo «menciona» de la batería es flojo:** cuenta la palabra aunque
+  esté en otra frase (B14, primera vuelta del 05-10). Debería exigir que esté
+  junto al artículo. Se le preguntó a Yesid el 05-10.
 - **Los errores que ve en la pantalla.** El 05-10 dijo que ve la página
   igual y con los mismos errores. Falta el pantallazo y el número de glosa
   (GL-…) de cada uno, para rastrearlo hasta la causa.
@@ -25215,7 +25262,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   #858 y con fecha en los casos de tarifa: ahí se ve el párrafo de tarifa.
 - Mandar el pantallazo y el número de glosa (GL-…) de cada error que se siga
   viendo en la pantalla.
-- Mandar la tabla SOAT por código (Yesid la ofreció el 01-10).
+- La tabla SOAT **no se pide**: ya está en el repositorio. Falta que el
+  motor la use en los contratos «SOAT menos X %» (ver PENDIENTE).
+- Probar a mano los tres casos B14, B18 y B32 (ver la entrada del 05-10,
+  mediodía).
 
 **Dispensario, 30-09 — ya mismo:** la **HUS0000548749 vence el 02/10** y sus
 2 objeciones de calidad no están subidas. Después, confirmar en el SIMED
