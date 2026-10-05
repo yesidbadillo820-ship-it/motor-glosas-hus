@@ -184,6 +184,7 @@ def construir_bloque_instruccion_adicional(
     codigo_principal: str,
     todos_los_codigos: list[str],
     valor_objetado: str,
+    valor_es_del_codigo: bool = False,
 ) -> str:
     """Instrucción que se anexa al user prompt estándar (build_user_prompt
     del código adicional) para acotar la respuesta a UNA familia.
@@ -191,11 +192,24 @@ def construir_bloque_instruccion_adicional(
     Crítico: el valor objetado de la glosa es GLOBAL — si la IA lo
     atribuye a un solo código o inventa desgloses, la EPS lo usa para
     ratificar por inconsistencia aritmética.
+
+    30-09-2026 (batería de prueba, B10 y B11): cuando el reparto por código
+    SÍ es seguro (`valores_por_codigo`), el valor que llega es el de este
+    código, y la instrucción decía lo contrario —«corresponde a la GLOSA
+    COMPLETA… referéncialo como valor total objetado»—. La sección del SO0801
+    salió «VALOR TOTAL OBJETADO DE $ 480.000» con un total de $600.000. Con
+    `valor_es_del_codigo` la instrucción dice la verdad.
     """
     familia = (codigo or "")[:2].upper()
     otros = [c for c in todos_los_codigos if c != codigo]
     hay_valor = bool(valor_objetado) and valor_objetado.strip() not in ("$ 0.00", "$0.00", "$ 0")
-    if hay_valor:
+    if hay_valor and valor_es_del_codigo:
+        regla_valor = (
+            f"El valor objetado de ESTE código es {valor_objetado}: así lo discrimina la "
+            "glosa. Cítalo como el valor objetado del código "
+            f"{codigo}; NO lo llames «valor total» ni menciones el total de la glosa.\n"
+        )
+    elif hay_valor:
         regla_valor = (
             f"El valor objetado ({valor_objetado}) corresponde a la GLOSA COMPLETA, "
             "no a este código individual — referéncialo como 'valor total objetado' "
@@ -522,6 +536,7 @@ async def _generar_seccion_codigo(
         codigo_principal=codigo_principal,
         todos_los_codigos=todos_los_codigos,
         valor_objetado=_valor_sec,
+        valor_es_del_codigo=bool(_reparto.get(codigo)),
     )
 
     # SIEMPRE vía Quality Gate (no gateado por QUALITY_GATE_ENABLED): cada

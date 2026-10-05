@@ -1391,7 +1391,13 @@ async def generar_lote(
                 # Few-shots según (EPS, código)
                 from app.api.routers.plantillas_gold import obtener_few_shot, marcar_usos
 
-                pg = obtener_few_shot(db, eps=gi.eps, codigo_glosa=g.codigo_glosa or "", limite=2)
+                pg = obtener_few_shot(
+                    db,
+                    eps=gi.eps,
+                    codigo_glosa=g.codigo_glosa or "",
+                    limite=2,
+                    texto_glosa=texto,
+                )
                 # Pre-lookup de tarifa pactada — sin esto el LLM defaultea
                 # al argumento "no existe contrato" aunque exista en BD.
                 from app.services.tarifa_lookup_service import pre_lookup_tarifa

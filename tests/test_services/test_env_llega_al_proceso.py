@@ -18,8 +18,15 @@ from app.core.config import _CLAVES_AL_ENTORNO, Settings, _exportar_claves_al_en
 
 class TestPuenteAlEntorno:
     def test_exporta_lo_que_vino_del_archivo(self, monkeypatch):
+        # 30-09-2026: con `delenv` a secas, una variable que no existía no queda
+        # registrada, y la que escribe `_exportar_claves_al_entorno` se quedaba
+        # en el proceso para las pruebas siguientes: con una clave de Anthropic
+        # en el entorno se encendía la autocrítica en pruebas que no la
+        # esperaban (GL-4679 y la cuenta de tarifa fallaban según el orden).
+        # `setenv` primero registra el estado original, y al final se restaura.
         for nombre, _ in _CLAVES_AL_ENTORNO:
-            monkeypatch.delenv(nombre, raising=False)
+            monkeypatch.setenv(nombre, "x")
+            monkeypatch.delenv(nombre)
 
         s = Settings(groq_api_key="clave_del_archivo", anthropic_api_key="ant_del_archivo")
         _exportar_claves_al_entorno(s)

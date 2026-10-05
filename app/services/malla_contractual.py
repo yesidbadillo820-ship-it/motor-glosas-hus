@@ -644,6 +644,26 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
     # El contrato existe pero el servicio quedó fuera del plazo: se dice así,
     # que es lo cierto, y la tarifa se resuelve por el manual supletorio.
     c = max(contratos, key=lambda x: x.hasta or date.min)
+    if fecha_hecho is not None:
+        # 30-09-2026 (revisión de la batería): si el servicio es ANTERIOR al
+        # plazo —FAMISANAR el 01-03-2026, con un contrato que empieza el
+        # 15-04-2026—, decir «cuyo plazo corrió hasta el 14/04/2027… no obraba
+        # adición vigente» es falso: el plazo todavía no empezaba. Con un
+        # contrato ya terminado antes del servicio, la frase de siempre es la
+        # cierta y se dice de ese contrato.
+        terminados = [x for x in contratos if x.hasta and x.hasta < fecha_hecho]
+        por_empezar = [x for x in contratos if x.desde and x.desde > fecha_hecho]
+        if terminados:
+            c = max(terminados, key=lambda x: x.hasta)
+        elif por_empezar:
+            p = min(por_empezar, key=lambda x: x.desde)
+            return (
+                f"ENTRE LAS PARTES EXISTE {_como_se_llama_el_vinculo(p)}, SUSCRITO CON "
+                f"{p.nombre_malla}, CUYO PLAZO INICIÓ EL {p.desde.strftime('%d/%m/%Y')}, "
+                "DESPUÉS DE LA FECHA DE PRESTACIÓN DEL SERVICIO FACTURADO. NO SE NIEGA EL "
+                "VÍNCULO CONTRACTUAL: LO QUE SE ADVIERTE ES QUE, A ESA FECHA, NO EXISTÍA "
+                "TARIFA PACTADA APLICABLE Y RIGE SUPLETORIAMENTE EL MANUAL TARIFARIO. "
+            )
     if fecha_hecho is None:
         # Sin fecha del servicio no se sabe si el plazo lo cubría. Se dice lo
         # único cierto —que el contrato existe y con quién— y no se afirma

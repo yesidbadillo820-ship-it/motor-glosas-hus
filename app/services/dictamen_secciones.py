@@ -25,6 +25,8 @@ import re
 
 __all__ = [
     "argumentacion_html",
+    "bloques_de_argumentacion",
+    "bloques_de_argumentacion_por_codigo",
     "extraer_codigo_principal_del_dictamen",
     "extraer_seccion_por_codigo",
     "indice_codigos_del_dictamen",
@@ -212,17 +214,34 @@ def bloques_de_argumentacion(dictamen_html: str | None) -> list[str]:
     con dos. Lista vacía en los mismos casos en que `argumentacion_html` da
     cadena vacía.
     """
+    return [bloque for _codigo, bloque in bloques_de_argumentacion_por_codigo(dictamen_html)]
+
+
+# El título de la sección de otro código: «ARGUMENTACIÓN JURÍDICA — CÓDIGO SO0801».
+_PAT_CODIGO_DEL_TITULO = re.compile(r"C[OÓ]DIGO\s+([A-Za-z]{2})[-\s]?(\d{4})\b", re.IGNORECASE)
+
+
+def bloques_de_argumentacion_por_codigo(dictamen_html: str | None) -> list[tuple[str, str]]:
+    """Cada bloque de `bloques_de_argumentacion` con el código que contesta.
+
+    30-09-2026 (batería de prueba, casos B10 y B11): lo que se compara contra
+    un código —su valor objetado— se compara bloque por bloque. El bloque
+    principal va con el código vacío, porque su código es el de la cabecera;
+    cada sección de otro código va con el suyo, leído de su título.
+    """
     d = dictamen_html or ""
-    bloques: list[str] = []
+    bloques: list[tuple[str, str]] = []
     for titulo in _PAT_TITULO_ARGUMENTO.finditer(d):
         abre = _PAT_DIV.match(d, titulo.end())
         if not abre:
             continue
+        cod = _PAT_CODIGO_DEL_TITULO.search(titulo.group(0))
+        codigo = _normalizar_codigo(cod.group(1) + cod.group(2)) if cod else ""
         profundidad = 1
         for etiqueta in _PAT_DIV.finditer(d, abre.end()):
             profundidad += -1 if etiqueta.group(1) else 1
             if profundidad == 0:
-                bloques.append(d[abre.end() : etiqueta.start()])
+                bloques.append((codigo, d[abre.end() : etiqueta.start()]))
                 break
         else:
             # Sin cierre no se sabe dónde termina el argumento: mejor nada

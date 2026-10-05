@@ -1534,7 +1534,7 @@ REFERENCIAS NORMATIVAS APLICABLES SEGÚN MODALIDAD:
 
 PROHIBICIONES DURAS:
 • NO traigas jurisprudencia de urgencias ni de pertinencia clínica — esto es TARIFAS, no esos temas.
-• Si el pagador es SANIDAD MILITAR/PPL/FOMAG: cita Dec. 1795/2000 + Acuerdo 002/2001, NO cites T-760/2008.
+• Si el pagador tiene régimen especial, cita el de SU régimen: Dec. 1795/2000 + Acuerdo 002/2001 (SANIDAD MILITAR y POLICÍA), Ley 1709/2014 (PPL), Dec. 3752/2003 + Ley 91/1989 (FOMAG). NO cites T-760/2008.
 • NO inventes "CLÁUSULA 12" ni números de parágrafo que no estén en el bloque enriquecido — el
   Quality Gate los detecta como CITA_LITERAL_FALSA y regenera la respuesta.
 • NO uses "SEGUNDAMENTE" ni arcaísmos — usa "EN SEGUNDO LUGAR".
@@ -1902,6 +1902,33 @@ REGIMEN_ESPECIAL = {
 # corrección de encuadre de la ronda 32 (ver _detectar_regimen_especial).
 _KEYS_REGIMEN_ARL = {"POSITIVA", "AURORA", "ARL"}
 
+# 30-09-2026 (revisión de la batería): otros nombres de los mismos regímenes.
+# Se buscan como las llaves (una palabra, al comienzo de la palabra) y sin
+# tildes. El Dispensario, además, por su sigla y la de su contrato, que la
+# malla solo reconocía dentro del plazo del 440-DIGSA.
+_ALIAS_DE_REGIMEN: tuple[tuple[str, str], ...] = (
+    ("DMBUG", "DISPENSARIO"),
+    ("DIGSA", "DISPENSARIO"),
+    ("FUERZAS MILITARES", "DISPENSARIO"),
+    ("SANIDAD MILITAR", "DISPENSARIO"),
+    ("SANIDAD NAVAL", "DISPENSARIO"),
+    ("SANIDAD EJERCITO", "DISPENSARIO"),
+    ("DSE EJERCITO", "DISPENSARIO"),
+    ("EJERCITO NACIONAL", "DISPENSARIO"),
+    ("ARMADA NACIONAL", "DISPENSARIO"),
+    ("FUERZA AEREA", "DISPENSARIO"),
+    ("POLICIA", "POLICIA NACIONAL"),
+)
+
+
+def _sin_tildes(texto: str) -> str:
+    import unicodedata
+
+    return "".join(
+        c for c in unicodedata.normalize("NFD", texto or "") if unicodedata.category(c) != "Mn"
+    )
+
+
 # Marcadores para detectar entidades ARL/Riesgos Laborales (caso real
 # 23-jun-2026: "La ARL Bolívar glosa el 100% de la factura..."). Cubre las
 # ARL más comunes en Colombia + frases que indican régimen laboral.
@@ -2263,12 +2290,24 @@ def _detectar_regimen_especial(
             return clave in texto
         return bool(re.search(rf"(?<![A-ZÁÉÍÓÚÑ]){re.escape(clave)}", texto))
 
+    # 30-09-2026 (revisión de la batería): «POLICÍA NACIONAL» con tilde —como
+    # la manda la pantalla— no era la llave «POLICIA NACIONAL», y quedaba sin
+    # régimen. Se compara sin tildes.
+    eps_up, tipo_up = _sin_tildes(eps_up), _sin_tildes(tipo_up)
     bloque_elegido, es_arl = "", False
     for key, bloque in REGIMEN_ESPECIAL.items():
         if _esta(key, eps_up) or _esta(key, tipo_up):
             bloque_elegido = bloque
             es_arl = key in _KEYS_REGIMEN_ARL
             break
+    # Los otros nombres del mismo régimen, que la llave sola no reconoce: el
+    # agente jurídico ya los trataba como Fuerzas Militares o Policía, y el
+    # bloque de régimen no, así que el mismo prompt se contradecía.
+    if not bloque_elegido:
+        for alias, key in _ALIAS_DE_REGIMEN:
+            if _esta(alias, eps_up) or _esta(alias, tipo_up):
+                bloque_elegido = REGIMEN_ESPECIAL[key]
+                break
     # Fallback: detección por texto para ARL no listadas
     if not bloque_elegido and texto_glosa and _es_pagador_arl(eps, texto_glosa):
         bloque_elegido, es_arl = REGIMEN_ESPECIAL["ARL"], True
@@ -2319,6 +2358,84 @@ def regimen_es_arl(
     return "RIESGOS LABORALES" in _detectar_regimen_especial(
         eps or "", contrato_tipo, texto_glosa or ""
     )
+
+
+def regimen_propio(
+    eps: str | None,
+    texto_glosa: str | None,
+    contrato_tipo: str | None = None,
+    fecha_hecho=None,
+) -> str:
+    """El régimen propio del pagador, o cadena vacía si es del régimen de salud.
+
+    El nombre sale del mismo bloque de régimen del prompt
+    (`_detectar_regimen_especial`), decidido igual que `regimen_es_arl`: el
+    nombre del pagador, luego el tipo del contrato vigente a la fecha del
+    servicio, y el texto de la glosa solo como último recurso. Devuelve, por
+    ejemplo, «MAGISTERIO (DOCENTES OFICIALES)», «POBLACIÓN PRIVADA DE LA
+    LIBERTAD», «DISPENSARIO MILITAR / EJÉRCITO», «SUBSISTEMA DE SALUD POLICÍA
+    NACIONAL» o «RIESGOS LABORALES (ARL)».
+
+    30-09-2026 (batería de prueba, B07, B08 y B32): al Dispensario, al FOMAG y
+    al PPL les llegaba el plan de beneficios de las EPS por los mismos caminos
+    que a la ARL del caso 5, y los escritos salieron con la Res. 2641 de 2024
+    y «con cargo a la UPC».
+    """
+    if contrato_tipo is None:
+        try:
+            contrato_tipo = str(get_contrato(eps or "", fecha_hecho).get("tipo", "") or "")
+        except Exception:  # noqa: BLE001 — sin contrato, lo que digan el nombre y el texto
+            contrato_tipo = ""
+    bloque = _detectar_regimen_especial(eps or "", contrato_tipo, texto_glosa or "")
+    if not bloque:
+        return ""
+    primera = bloque.strip().splitlines()[0]
+    regimen = primera.split("—", 1)[-1].strip()
+    # «LA PREVISORA S.A.» con una glosa de accidente de tránsito es la
+    # aseguradora del SOAT, no el Magisterio: la malla la lleva al contrato del
+    # FOMAG por el alias PREVISORA (revisión del 30-09). Sin esto, el agente
+    # jurídico le pedía la Ley 91/1989 a un SOAT.
+    nombre = _sin_tildes(str(eps or "").upper())
+    if (
+        "MAGISTERIO" in regimen
+        and "PREVISORA" in nombre
+        and not re.search(r"FIDUPREVISORA|FOMAG|MAGISTERIO", nombre)
+        and re.search(r"\bSOAT\b|ACCIDENTE\s+DE\s+TR[ÁA]NSITO", str(texto_glosa or ""), re.I)
+    ):
+        return ""
+    return regimen
+
+
+# Lo que es del régimen de salud de las EPS y no de un régimen propio: el plan
+# de beneficios y sus resoluciones, la UPC, y la BDUA y el ADRES. Con esto se
+# decide si un ejemplo o un argumento preparado le sirve a un pagador con
+# régimen propio. No se incluye la Ley 100: su art. 168 es el anclaje de
+# urgencias que el módulo AU manda usar también en FF.MM.
+_RE_PROPIO_DEL_REGIMEN_DE_SALUD = re.compile(
+    r"PLAN\s+DE\s+BENEFICIOS|\bPBS\b|\bUPC\b|\bBDUA\b|\bADRES\b|\bT\s*-?\s*760\b"
+    r"|\bRES(?:OLUCI[ÓO]N|\.)?\s*(?:N[°O.]*\s*)?(?:2641|5269)\b"
+    # La CO-G07 (carencia) razona con «LOS AFILIADOS AL RÉGIMEN CONTRIBUTIVO O
+    # SUBSIDIADO»: el docente del FOMAG o el militar no están en ninguno de los dos.
+    r"|\bR[ÉE]GIMEN(?:ES)?\s+(?:CONTRIBUTIVO|SUBSIDIADO)\b",
+    re.IGNORECASE,
+)
+# «NO SE RIGE POR EL PLAN DE BENEFICIOS (PBS)» es justo lo que hay que decir a
+# un régimen propio (revisión del 30-09): la oración que rechaza el régimen de
+# salud no cuenta. Un «NO» cualquiera no basta: «LA GESTIÓN DE SERVICIOS NO
+# INCLUIDOS EN EL PBS ANTE LA ADRES…» razona dentro del régimen de las EPS.
+_RE_RECHAZA_EL_REGIMEN = re.compile(
+    r"NO\s+SE\s+RIGE|AJEN[OA]S?\s+AL?\b|NO\s+(?:LE\s+|LES\s+)?APLICAN?\b|NO\s+HACE\s+PARTE",
+    re.IGNORECASE,
+)
+
+
+def habla_del_regimen_de_salud(texto: str | None) -> bool:
+    """¿El texto razona con el plan de beneficios de las EPS (PBS, UPC, BDUA, ADRES, T-760)?"""
+    for oracion in re.split(r"(?<=\.)\s+", texto or ""):
+        m = _RE_PROPIO_DEL_REGIMEN_DE_SALUD.search(oracion)
+        if m and not _RE_RECHAZA_EL_REGIMEN.search(oracion[: m.start()]):
+            return True
+    return False
 
 
 def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
@@ -3571,6 +3688,12 @@ def build_user_prompt(
     bloque_regimen_str = (
         f"\n[RÉGIMEN ESPECIAL APLICABLE]\n{bloque_regimen}\n" if bloque_regimen else ""
     )
+    # 30-09-2026 (batería de prueba, B07, B08 y B32): un pagador con régimen
+    # propio que no es una ARL —el Dispensario, el FOMAG, el PPL, la Policía—.
+    # Su bloque dice «NO por el PBS regular», y el resto del prompt le servía
+    # el plan de beneficios de las EPS. A la ARL ya se le quitaba todo eso.
+    _es_arl_del_bloque = "RIESGOS LABORALES" in (bloque_regimen or "").upper()
+    _regimen_propio_no_arl = bool(bloque_regimen) and not _es_arl_del_bloque
 
     # Normativa relevante con TEXTO EXACTO de artículos (para citación literal)
     bloque_normativa_str = ""
@@ -3600,6 +3723,20 @@ def build_user_prompt(
                 "RESOLUCIÓN 2641 DE 2024",
             }
             claves_relevantes = [c for c in claves_relevantes if c.upper() not in _FUERA_EN_ARL]
+        elif _regimen_propio_no_arl:
+            # Las resoluciones del plan de beneficios y la T-760 (que el
+            # system prompt ya prohíbe en FF.MM., PPL y FOMAG: su ratio
+            # «Las EPS no pueden negar…» llegaba sin el nombre de la sentencia).
+            _FUERA_EN_REGIMEN_PROPIO = {
+                "RESOLUCION 5269 DE 2017",
+                "RESOLUCIÓN 5269 DE 2017",
+                "RESOLUCION 2641 DE 2024",
+                "RESOLUCIÓN 2641 DE 2024",
+                "SENTENCIA T-760 DE 2008",
+            }
+            claves_relevantes = [
+                c for c in claves_relevantes if c.upper() not in _FUERA_EN_REGIMEN_PROPIO
+            ]
         claves_relevantes = _sin_normas_de_otro_tema(claves_relevantes, codigo, texto_glosa)
         lineas = []
         for clave in claves_relevantes[:5]:
@@ -3689,6 +3826,10 @@ def build_user_prompt(
                 codigo, max_clausulas=2, texto_glosa=texto_glosa or "", sin_soportes=sin_soportes
             )
         )
+        # A un régimen propio, tampoco las que razonan con el PBS y el ADRES
+        # (30-09-2026, batería de prueba).
+        if _regimen_propio_no_arl:
+            cls = [c for c in cls if not habla_del_regimen_de_salud(c)]
         if cls:
             lineas_cl = [f"  • {c}" for c in cls]
             # 25-09-2026 (GL-4643): el rótulo decía «CLÁUSULAS ANTI-REBATIMIENTO»,
@@ -3811,7 +3952,19 @@ def build_user_prompt(
             if not regimen_es_arl(
                 str(eps or ""), texto_glosa, str((contrato or {}).get("tipo", "") or "")
             ):
-                banco_str = bloque_banco_respuestas(codigo or "", max_ejemplos=2)
+                # 30-09-2026 (batería de prueba): a un régimen propio, sin las
+                # del plan de beneficios de las EPS (BDUA, ADRES, PBS).
+                banco_str = bloque_banco_respuestas(
+                    codigo or "",
+                    max_ejemplos=2,
+                    sin_regimen_de_salud=bool(
+                        regimen_propio(
+                            str(eps or ""),
+                            texto_glosa,
+                            str((contrato or {}).get("tipo", "") or ""),
+                        )
+                    ),
+                )
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str
         except Exception:

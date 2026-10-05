@@ -651,7 +651,9 @@ def _detectar_correcciones_denominacion(texto_glosa: str) -> list[dict]:
     return correcciones
 
 
-def _soportes_por_familia(familia: str, cups: list[str], es_arl: bool = False) -> list[str]:
+def _soportes_por_familia(
+    familia: str, cups: list[str], es_arl: bool = False, con_regimen_propio: bool = False
+) -> list[str]:
     """Lista de soportes específicos a anexar según familia (no genérica).
 
     Auditoría 10-jun-2026: la "otra IA" pide soportes específicos por caso
@@ -662,6 +664,10 @@ def _soportes_por_familia(familia: str, cups: list[str], es_arl: bool = False) -
     30-09-2026 (caso 5, POSITIVA): a una ARL la lista de cobertura le pedía
     anexar la «norma de inclusión PBS», y la de medicamentos la «constancia
     MIPRES si NoPBS»; en riesgos laborales no rige el plan de beneficios.
+
+    30-09-2026 (batería de prueba): a un régimen propio que no es ARL
+    (Dispensario, FOMAG, PPL, Policía), la de cobertura pide la norma de SU
+    régimen, no la «norma de inclusión PBS».
     """
     fam = (familia or "").upper()
     s: list[str] = []
@@ -716,6 +722,8 @@ def _soportes_por_familia(familia: str, cups: list[str], es_arl: bool = False) -
             (
                 "Norma del régimen de riesgos laborales aplicable"
                 if es_arl
+                else "Norma del régimen especial aplicable"
+                if con_regimen_propio
                 else "Norma de inclusión PBS / régimen especial aplicable"
             ),
         ]
@@ -765,7 +773,9 @@ def _regimen_especial_texto(eps: str, contrato_md: dict) -> str:
     if "PPL" in eu or "RECLU" in eu:
         return (
             "Régimen especial Población Privada de la Libertad (PPL):\n"
-            "  • Resolución 5159 de 2015 y Ley 1709 de 2014 (atención en salud para PPL)."
+            "  • Ley 1709 de 2014 y la resolución del modelo de atención en salud PPL "
+            "vigente a la fecha del servicio: Res. 1099 de 2026 desde junio de 2026; "
+            "Res. 5159 de 2015 antes."
         )
     if any(k in eu for k in ("POSITIVA", "ARL", "AURORA", "BOLIVAR", "BOLÍVAR", "SURA ARL")):
         return (
@@ -813,12 +823,15 @@ def construir_contexto(
 
     # 4) Soportes por familia (no depende de BD)
     fam = (familia or (codigo_glosa[:2] if codigo_glosa else "")).upper()
-    from app.services.glosa_ia_prompts import regimen_es_arl
+    from app.services.glosa_ia_prompts import regimen_es_arl, regimen_propio
 
+    _es_arl_ctx = regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho)
     ctx.soportes_recomendados = _soportes_por_familia(
         fam,
         ctx.cups_detectados,
-        es_arl=regimen_es_arl(eps_norm, texto_glosa, fecha_hecho=fecha_hecho),
+        es_arl=_es_arl_ctx,
+        con_regimen_propio=not _es_arl_ctx
+        and bool(regimen_propio(eps_norm, texto_glosa, fecha_hecho=fecha_hecho)),
     )
 
     # 5-7) Metadatos del contrato + cláusulas + tarifas pactadas (BD)

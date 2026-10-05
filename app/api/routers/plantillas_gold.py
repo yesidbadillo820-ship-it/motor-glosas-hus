@@ -226,7 +226,7 @@ def eliminar(
 
 
 def obtener_few_shot(
-    db: Session, eps: str, codigo_glosa: str, limite: int = 2
+    db: Session, eps: str, codigo_glosa: str, limite: int = 2, texto_glosa: str = ""
 ) -> list[PlantillaGoldRecord]:
     """Obtiene las mejores plantillas gold para inyectar como ejemplo en el
     prompt.
@@ -293,6 +293,25 @@ def obtener_few_shot(
         return resultado
 
     # 3. Fallback por familia: prefijo 2 letras → GENERICO + "XX-G*"
+    # 30-09-2026 (aprobado por Yesid): a una glosa FA de cantidades, de un
+    # servicio incluido en otro o de cobro doble no le sirve ninguna del banco
+    # FA, que hablan de la forma de la factura (ver
+    # `few_shot_gold.objecion_fa_que_no_es_de_forma`).
+    from app.services.few_shot_gold import objecion_fa_que_no_es_de_forma
+
+    # Solo con el texto de la glosa: `/sugerencias` (la lista para el gestor)
+    # no lo manda y sigue mostrando las de siempre.
+    if texto_glosa and objecion_fa_que_no_es_de_forma(codigo, texto_glosa):
+        return resultado
+    # A un régimen propio (Dispensario, FOMAG, PPL, Policía) no se le sirven las
+    # plantillas de cobertura del banco, escritas para las EPS: lo mismo que
+    # `few_shot_gold.obtener_ejemplos_gold` (revisión del 30-09).
+    if texto_glosa and codigo[:2] == "CO":
+        from app.services.glosa_ia_prompts import regimen_propio
+
+        _regimen = regimen_propio(eps, texto_glosa)
+        if _regimen and "RIESGOS LABORALES" not in _regimen:
+            return resultado
     faltan = limite - len(resultado)
     ids_ya = [p.id for p in resultado]
     prefijo = codigo[:2]  # "TA" de "TA0201", "SO" de "SO0501", etc.

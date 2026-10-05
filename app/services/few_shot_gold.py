@@ -60,6 +60,120 @@ def _contiene_contrato_ajeno(argumento: str, eps: str) -> bool:
         return False
 
 
+# 30-09-2026 (aprobado por Yesid, «Plantillas SO sin soportes»). Catorce
+# plantillas del banco afirman que un documento del caso está: «LA HISTORIA
+# CLÍNICA… FUE EFECTIVAMENTE REMITIDA», «LA FACTURA FUE RADICADA ACOMPAÑADA DE
+# LA TOTALIDAD DE LOS SOPORTES», «CONSTA EN EL INFORME ANEXO». Con la factura
+# sin ningún soporte a la vista eso es justo lo que prohíbe el aviso de
+# expediente vacío (`anexos_soportes.aviso_de_expediente_vacio`, regla 1), y en
+# modo plantilla la IA lo copia palabra por palabra. Esta expresión encuentra
+# esas catorce del banco y ninguna otra (lo comprueba una prueba), y además la
+# SO-G09 («EL HUS APORTÓ LA TOTALIDAD DE LOS SOPORTES») y la SO-G03 («EL HUS
+# CUENTA CON LA AUTORIZACIÓN PREVIA»), que afirman lo mismo con otras palabras.
+_DOC_DEL_CASO = (
+    r"(?:HISTORIA|EPICRISIS|EXPEDIENTE|SOPORTES?|FOLIO|NOTAS?|HOJA|DESCRIPCI[ÓO]N|INFORME|"
+    r"REGISTRO|ORDEN|RESULTADOS?|RIPS|DOCUMENTOS?)"
+)
+_RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
+    r"\b(?:REMITID[OA]S?"
+    r"|INCORPORAD[OA]S?\s+EN"
+    r"|DOCUMENTAD[OA]S?\s+EN"
+    r"|REGISTRAD[OA]S?\s+EN"
+    r"|CONSTAN?\s+EN\s+EL\s+INFORME"
+    r"|RADICAD[OA]\s+ACOMPAÑAD[OA]"
+    r"|(?:HISTORIA\s+CL[ÍI]NICA|ARCHIVOS)\s+APORTAD[OA]S?"
+    r"|HACE\s+PARTE\s+INTEGRAL\s+DE\s+LA\s+HISTORIA"
+    r"|APORT[ÓO]\s+LA\s+TOTALIDAD\s+DE\s+LOS\s+SOPORTES"
+    r"|CUENTA\s+CON\s+LA\s+AUTORIZACI[ÓO]N"
+    # Las formas que prohíbe el aviso de expediente vacío (revisión del 30-09):
+    rf"|CONSTAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+{_DOC_DEL_CASO}"
+    rf"|OBRAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+{_DOC_DEL_CASO}"
+    rf"|REPOSAN?\s+EN\s+(?:EL|LA|LOS|LAS)\s+(?:{_DOC_DEL_CASO}|ARCHIVO)"
+    r"|SE\s+(?:ANEXA|ADJUNTA)N?\b)",
+    re.IGNORECASE,
+)
+# Lo que usa esas palabras sin hablar de un documento del caso: el paciente
+# remitido desde otra institución, o algo incorporado en un anexo tarifario,
+# una resolución o el contrato.
+_RE_NO_ES_UN_DOCUMENTO = re.compile(
+    r"^(?:REMITID[OA]S?\s+(?:DESDE|DE|POR|A)\b"
+    r"|(?:INCORPORAD|REGISTRAD|DOCUMENTAD)[OA]S?\s+EN\s+(?:EL|LA)\s+"
+    r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO))",
+    re.IGNORECASE,
+)
+
+
+def afirma_soportes(argumento: str | None) -> bool:
+    """¿El texto afirma que un documento del caso está, se remitió o consta?"""
+    texto = argumento or ""
+    for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto):
+        if _RE_NO_ES_UN_DOCUMENTO.match(texto[m.start() : m.start() + 60]):
+            continue
+        return True
+    return False
+
+
+# 30-09-2026 (aprobado por Yesid, «Plantilla FA según la objeción»). Las diez
+# plantillas FA del banco hablan de la forma de la factura (la FA-G01, «PRESUNTOS
+# DEFECTOS FORMALES EN LA FACTURACIÓN… ARTÍCULO 617 DEL ESTATUTO TRIBUTARIO»), la
+# radicación, los RIPS, los términos o el debido proceso. Ninguna contesta lo que
+# casi siempre objeta una glosa FA según el Manual Único: una diferencia de
+# cantidades, un servicio incluido en otro, un cobro doble. En la batería, nueve
+# escritos de B11, B14, B18 y B19 salieron con la FA-G01 palabra por palabra
+# contestando «SE FACTURAN 10 AMPOLLAS, LA HOJA REGISTRA 6». En esas objeciones
+# no se sirve el banco FA: la IA contesta con la estructura del módulo FA.
+_RE_OBJETA_CANTIDADES_O_COBRO = re.compile(
+    # «CANTIDAD: 1», un campo de la tabla, no es una objeción de cantidades.
+    r"\bCANTIDAD(?:ES)?\b(?!\s*:\s*\d)"
+    r"|\bSE\s+FACTURA(?:N|RON)?\s+\d+"
+    r"|\bMISM[OA]\s+(?:D[IÍ]A|HORA)\b"
+    r"|\bDOS\s+VECES\b|\bCOBRO\s+DOBLE\b|\bDOBLE\s+(?:COBRO|FACTURACI)"
+    r"|\bDUPLICAD|\bDUPLICIDAD\b|\bYA\s+(?:COBRAD|FACTURAD|PAGAD)"
+    r"|\bINCLUID[OA]S?\s+(?:EN|DENTRO\s+DE)\s+(?:EL|LA|LOS|LAS)\s+(?:ESTANCIA|PAQUETE|"
+    r"HONORARIOS|VALOR|TARIFA|PROCEDIMIENTO|CONSULTA|SERVICIO|DERECHOS|OBSERVACI)",
+    re.IGNORECASE,
+)
+_RE_OBJETA_LA_FORMA = re.compile(
+    r"\bCUFE\b|\bCUV\b|\bDIAN\b|FACTURA\s+ELECTR[ÓO]NICA|REQUISITOS\s+DE\s+LA\s+FACTURA"
+    r"|\bRIPS\b|RADICACI[ÓO]N|\bRADICAD[OA]|\bNOTIFICAD[OA]|\bT[ÉE]RMINOS?\b|EXTEMPOR",
+    re.IGNORECASE,
+)
+
+
+def objecion_fa_que_no_es_de_forma(codigo: str | None, texto_glosa: str | None) -> bool:
+    """¿Es una glosa FA de cantidades, de un servicio incluido en otro o de cobro doble?
+
+    Primero lo que dice la entidad: si habla de cantidades, del mismo día o de
+    un cobro doble, es eso aunque nombre el RIPS de paso. Si habla de la forma
+    de la factura (CUFE, DIAN, RIPS, radicación), la plantilla sí es la suya.
+    Si el texto no dice ninguna de las dos, manda el Manual Único: las
+    subcausales FA son, casi todas, «el cargo presenta diferencias con las
+    cantidades facturadas» o «INCLUIDAS en…».
+    """
+    cod = str(codigo or "").strip().upper()
+    texto = str(texto_glosa or "")
+    # Sin el texto de la glosa no se sabe qué objeta la entidad: como antes.
+    if not cod.startswith("FA") or not texto.strip():
+        return False
+    if _RE_OBJETA_CANTIDADES_O_COBRO.search(texto):
+        return True
+    if _RE_OBJETA_LA_FORMA.search(texto):
+        return False
+    try:
+        from app.services.catalogo_glosas import obtener_concepto
+
+        concepto = obtener_concepto(cod) or ""
+    except Exception:  # noqa: BLE001 — sin catálogo, como antes
+        return False
+    return bool(
+        re.search(
+            r"CANTIDADES\s+FACTURADAS|INCLUID|DOBLE\s+FACTURACI|YA\s+(?:COBRAD|FACTURAD|PAGAD)",
+            concepto,
+            re.IGNORECASE,
+        )
+    )
+
+
 def obtener_ejemplos_gold(
     db,
     eps: str,
@@ -67,6 +181,7 @@ def obtener_ejemplos_gold(
     max_ejemplos: int = _MAX_EJEMPLOS,
     texto_glosa: str = "",
     fecha_hecho=None,
+    sin_soportes: bool = False,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -108,6 +223,73 @@ def obtener_ejemplos_gold(
         logger.info(f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ARL — sin ejemplos (régimen de salud)")
         return []
 
+    # 30-09-2026 (batería de prueba, B07, B08 y B32). El Dispensario, el FOMAG,
+    # el PPL y la Policía tienen su propio régimen: la CO-G01 («plan de
+    # beneficios… con cargo a la UPC… Res. 2641 de 2024») les llegaba en modo
+    # plantilla y los tres escritos salieron con el plan de beneficios. Las
+    # plantillas de cobertura del banco están escritas todas para las EPS, así
+    # que a un régimen propio no se le sirven; de las demás familias, y de los
+    # ejemplos de cualquier fuente, solo las que no razonan con el plan de
+    # beneficios, la UPC, la BDUA o el ADRES.
+    from app.services.glosa_ia_prompts import habla_del_regimen_de_salud, regimen_propio
+
+    con_regimen_propio = bool(regimen_propio(eps_norm, texto_glosa, fecha_hecho=fecha_hecho))
+
+    # 30-09-2026 (aprobado por Yesid, «Tarifas»; batería B16, B25, B29 y B31).
+    # En una glosa de tarifa, con un contrato con descuento cierto y vigente en
+    # la malla contractual, no se sirve la plantilla que el propio freno
+    # bloquearía por contradecirlo (`glosa_service._contradice_la_ficha_contractual`):
+    # la TA-G01 («EN AUSENCIA DE CONTRATO BILATERAL FORMAL… ART. 87 DEL DECRETO
+    # 2423») y la TA-G02 («SOAT PLENO… LA ENTIDAD NO HA APORTADO… TARIFA
+    # PACTADA»). En modo plantilla la IA las copiaba palabra por palabra, y el
+    # escrito salía negando el contrato que el motor tiene cargado: la regla
+    # «nunca se niega un contrato que existe» (16-09-2026) no llegaba al banco.
+    ficha_del_contrato = None
+    if cod_norm.startswith("TA"):
+        try:
+            from app.services.glosa_ia_prompts import get_contrato
+
+            ficha_del_contrato = get_contrato(eps_norm, fecha_hecho)
+        except Exception:  # noqa: BLE001 — sin la malla, como antes
+            ficha_del_contrato = None
+
+    def _contradice_el_contrato(arg: str) -> bool:
+        if not ficha_del_contrato:
+            return False
+        try:
+            from app.services.glosa_service import (
+                _contradice_la_ficha_contractual,
+                niega_un_contrato_de_la_malla,
+            )
+
+            return bool(_contradice_la_ficha_contractual(arg, ficha_del_contrato)) or (
+                niega_un_contrato_de_la_malla(arg, eps_norm)
+            )
+        except Exception:  # noqa: BLE001 — sin el freno, como antes
+            return False
+
+    def _no_sirve_para_este_caso(arg: str) -> bool:
+        if _contradice_el_contrato(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — contradice el "
+                "contrato que el motor tiene cargado"
+            )
+            return True
+        if con_regimen_propio and habla_del_regimen_de_salud(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — razona con el "
+                "plan de beneficios de las EPS y el pagador tiene régimen propio"
+            )
+            return True
+        # Sin ningún soporte a la vista, tampoco los que afirman soportes.
+        if sin_soportes and afirma_soportes(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — afirma soportes "
+                "y la factura no tiene ninguno a la vista"
+            )
+            return True
+        return False
+
     ejemplos: list[dict] = []
 
     # 1) BANCO HUS — citas jurídicas verificadas, prelación absoluta
@@ -116,17 +298,22 @@ def obtener_ejemplos_gold(
 
         prefijo = cod_norm[:2]  # "TA" de "TA0201", "SO" de "SO0501", etc.
         hus = (
-            db.query(PlantillaGoldRecord)
+            []
+            if (con_regimen_propio and prefijo == "CO")
+            or objecion_fa_que_no_es_de_forma(cod_norm, texto_glosa)
+            else db.query(PlantillaGoldRecord)
             .filter(PlantillaGoldRecord.eps == "GENERICO")
             .filter(PlantillaGoldRecord.codigo_glosa.like(f"{prefijo}-G%"))
             .filter(PlantillaGoldRecord.activa == 1)
             .order_by(PlantillaGoldRecord.usos.desc())
-            .limit(int(max_ejemplos))
+            # Sin tope aquí: el ciclo se detiene al completar `max_ejemplos`,
+            # y así la que se aparta (contrato ajeno, régimen, soportes) deja
+            # su lugar a la siguiente de la familia en vez de un hueco.
             .all()
         )
         for h in hus:
             arg = (h.argumento or "").strip()
-            if len(arg) < 200:
+            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
             # Ronda 2 12-jun-2026: plantilla genérica con contrato de OTRA
             # EPS (la IA lo copia verbatim) — no inyectar.
@@ -165,7 +352,7 @@ def obtener_ejemplos_gold(
         )
         for g in gold:
             arg = (g.argumento or "").strip()
-            if len(arg) < 200:
+            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
             # Evitar duplicados con banco HUS
             if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
@@ -205,7 +392,7 @@ def obtener_ejemplos_gold(
         )
         for r in rows:
             arg = (r.dictamen or "").strip()
-            if len(arg) < 200:
+            if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
             # Evitar duplicados: ya tenemos uno con este texto
             if any(arg[:200] == e["argumento"][:200] for e in ejemplos):
@@ -258,7 +445,7 @@ def obtener_ejemplos_gold(
             )
             for p in precedentes:
                 arg = (p.get("extracto_dictamen") or "").strip()
-                if len(arg) < 200 or arg[:200] in _ya:
+                if len(arg) < 200 or arg[:200] in _ya or _no_sirve_para_este_caso(arg):
                     continue
                 # Los precedentes BM25 vienen de OTRAS EPS/códigos: si citan un
                 # contrato ajeno, la IA lo arrastraría — no inyectar.

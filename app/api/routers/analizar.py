@@ -592,7 +592,9 @@ def _obtener_few_shots(
         return [], [], cod_pref
 
     plantillas_gold = (
-        obtener_few_shot(db, eps=eps, codigo_glosa=cod_pref, limite=2) if cod_pref else []
+        obtener_few_shot(db, eps=eps, codigo_glosa=cod_pref, limite=2, texto_glosa=tabla_excel)
+        if cod_pref
+        else []
     )
     few_shots = [p.argumento for p in plantillas_gold]
     return few_shots, plantillas_gold, cod_pref

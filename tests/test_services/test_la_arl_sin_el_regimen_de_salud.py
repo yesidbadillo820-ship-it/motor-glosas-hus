@@ -28,7 +28,6 @@ La glosa es la del caso de prueba, sin paciente real.
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
@@ -120,49 +119,14 @@ def test_la_prohibicion_no_le_pone_delante_ninguna_resolucion():
     assert not re.search(r"\d{3,4}", no_cites), no_cites
 
 
-# ── 2. Los ejemplos: el banco HUS real, en una base en memoria ────────────
-@pytest.fixture
-def banco():
-    """Una base en memoria con las plantillas reales de `data/plantillas_hus_base.json`."""
-    from sqlalchemy import create_engine
-    from sqlalchemy.orm import sessionmaker
-    from sqlalchemy.pool import StaticPool
-
-    from app.database import Base
-    from app.models.db import PlantillaGoldRecord
-
-    eng = create_engine(
-        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
-    )
-    Base.metadata.create_all(eng)
-    Sesion = sessionmaker(bind=eng)
-    s = Sesion()
-    archivo = RAIZ / "data" / "plantillas_hus_base.json"
-    for f in json.loads(archivo.read_text(encoding="utf-8"))["plantillas"]:
-        s.add(
-            PlantillaGoldRecord(
-                eps=f["eps"],
-                codigo_glosa=f["codigo_glosa"],
-                titulo=f["titulo"],
-                tipo=f.get("tipo"),
-                argumento=f["argumento"],
-                activa=1,
-                usos=0,
-            )
-        )
-    s.commit()
-    s.close()
-    try:
-        yield Sesion
-    finally:
-        eng.dispose()
+# ── 2. Los ejemplos: el banco HUS real, en una base en memoria (`banco_hus`, conftest) ──
 
 
-def test_a_una_eps_el_banco_le_sirve_las_plantillas_de_cobertura(banco):
+def test_a_una_eps_el_banco_le_sirve_las_plantillas_de_cobertura(banco_hus):
     """El control: sin esto, la prueba de la ARL no probaría nada."""
     from app.services.few_shot_gold import obtener_ejemplos_gold
 
-    db = banco()
+    db = banco_hus()
     try:
         ejemplos = obtener_ejemplos_gold(db, "FAMISANAR EPS", "CO0801", texto_glosa=GLOSA_EPS)
     finally:
@@ -172,10 +136,10 @@ def test_a_una_eps_el_banco_le_sirve_las_plantillas_de_cobertura(banco):
     assert any("CON CARGO A LA UPC" in e["argumento"] for e in ejemplos)
 
 
-def test_a_una_arl_no_le_sirve_ningun_ejemplo(banco):
+def test_a_una_arl_no_le_sirve_ningun_ejemplo(banco_hus):
     from app.services.few_shot_gold import obtener_ejemplos_gold
 
-    db = banco()
+    db = banco_hus()
     try:
         assert obtener_ejemplos_gold(db, "POSITIVA", "CO0801", texto_glosa=GLOSA_CASO5) == []
         # Tampoco con otro nombre, si el texto dice que es un accidente de trabajo.
@@ -283,8 +247,8 @@ async def _prompts_del_motor(
 
 
 @pytest.mark.asyncio
-async def test_el_prompt_del_caso_5_no_lleva_el_regimen_de_salud(monkeypatch, banco):
-    user = await _prompt_del_motor(monkeypatch, banco, "POSITIVA", GLOSA_CASO5)
+async def test_el_prompt_del_caso_5_no_lleva_el_regimen_de_salud(monkeypatch, banco_hus):
+    user = await _prompt_del_motor(monkeypatch, banco_hus, "POSITIVA", GLOSA_CASO5)
     assert "PLANTILLA BASE" not in user
     assert "BANCO DE RESPUESTAS DEL HUS" not in user
     assert "Norma de inclusión PBS" not in user
@@ -294,9 +258,9 @@ async def test_el_prompt_del_caso_5_no_lleva_el_regimen_de_salud(monkeypatch, ba
 
 
 @pytest.mark.asyncio
-async def test_el_prompt_de_una_eps_sigue_igual(monkeypatch, banco):
+async def test_el_prompt_de_una_eps_sigue_igual(monkeypatch, banco_hus):
     """El control de punta a punta: los caminos siguen vivos para una EPS."""
-    user = await _prompt_del_motor(monkeypatch, banco, "FAMISANAR EPS", GLOSA_EPS)
+    user = await _prompt_del_motor(monkeypatch, banco_hus, "FAMISANAR EPS", GLOSA_EPS)
     assert "PLANTILLA BASE" in user
     assert "BANCO DE RESPUESTAS DEL HUS" in user
     assert "Resolución 5269" in user
@@ -353,7 +317,7 @@ def test_la_lista_de_medicamentos_de_una_arl_no_pide_mipres():
 
 
 @pytest.mark.asyncio
-async def test_el_lote_tampoco_le_pasa_los_ejemplos_a_una_arl(monkeypatch, banco):
+async def test_el_lote_tampoco_le_pasa_los_ejemplos_a_una_arl(monkeypatch, banco_hus):
     """/glosas/generar-lote le pasa al motor los ejemplos del banco sin mirar si
     es una ARL. El motor los quita; la pista del gestor se queda."""
     import json as _json
@@ -364,13 +328,13 @@ async def test_el_lote_tampoco_le_pasa_los_ejemplos_a_una_arl(monkeypatch, banco
     co_g01 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G01")
     pista = "PISTA DEL GESTOR: FRASES CORTAS."
     system, _ = await _prompts_del_motor(
-        monkeypatch, banco, "POSITIVA", GLOSA_CASO5, few_shots=[co_g01], hint_gestor=pista
+        monkeypatch, banco_hus, "POSITIVA", GLOSA_CASO5, few_shots=[co_g01], hint_gestor=pista
     )
     assert "CON CARGO A LA UPC" not in system
     assert pista in system
     # El control: a una EPS le llegan.
     system_eps, _ = await _prompts_del_motor(
-        monkeypatch, banco, "FAMISANAR EPS", GLOSA_EPS, few_shots=[co_g01]
+        monkeypatch, banco_hus, "FAMISANAR EPS", GLOSA_EPS, few_shots=[co_g01]
     )
     assert "CON CARGO A LA UPC" in system_eps
 
@@ -409,7 +373,7 @@ def test_una_clinica_con_aurora_en_el_nombre_no_es_arl():
 
 
 @pytest.mark.asyncio
-async def test_los_ejemplos_se_quitan_con_la_entidad_ya_corregida(monkeypatch, banco):
+async def test_los_ejemplos_se_quitan_con_la_entidad_ya_corregida(monkeypatch, banco_hus):
     """Selector en el Dispensario y el texto dice POSITIVA: el motor corrige la
     entidad a POSITIVA, y los ejemplos se quitan después de corregirla."""
     import json as _json
@@ -420,7 +384,7 @@ async def test_los_ejemplos_se_quitan_con_la_entidad_ya_corregida(monkeypatch, b
     co_g01 = next(p["argumento"] for p in plantillas if p["codigo_glosa"] == "CO-G01")
     system, _ = await _prompts_del_motor(
         monkeypatch,
-        banco,
+        banco_hus,
         "DISPENSARIO MEDICO",
         "ARL POSITIVA - " + GLOSA_CASO5,
         few_shots=[co_g01],
