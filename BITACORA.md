@@ -91,8 +91,8 @@ el PC (ver LO QUE SIGUE).
   100/1993»), ni para esto ni para nada. Las entidades suelen escribir «ARTÍCULO
   450 DE LA LEY 1438 DE 2011», y esa forma sí la lee.
 
-**Dónde quedó:** PR nuevo en borrador (ver el enlace en el chat). Verificación
-local VERDE: 15.535 pruebas y el juego dorado entero (297).
+**Dónde quedó:** PR #852, en borrador. Verificación local VERDE: 15.535
+pruebas y el juego dorado entero (297).
 
 ### La batería de la IA: los seis arreglos y lo que encontró la revisión (30-09, noche, y 01-10)
 
@@ -24834,8 +24834,8 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
 **Motor, 05-10 — ya mismo:**
-- Fusionar el PR nuevo (las cuatro de la batería que aprobó Yesid). El #850 ya
-  está fusionado desde el 05-10 a las 7:59.
+- Fusionar el **PR #852** (las cuatro de la batería que aprobó Yesid). El #850
+  ya está fusionado desde el 05-10 a las 7:59.
 - El PC se actualiza solo en unos minutos. Para hacerlo al momento, con la
   sesión normal: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
 - Después, repetir la batería con la IA, también con la sesión normal, desde
