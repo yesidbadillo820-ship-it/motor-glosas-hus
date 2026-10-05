@@ -78,7 +78,9 @@ Todos se reprodujeron, y todos se corrigieron con su prueba:
    y después aplica el porcentaje, como aprobó Yesid: $ 18.615. El
    liquidador aplica el porcentaje y después redondea: $ 18.600. Difieren en
    1.912 de los 1.954 CUPS. El escrito ya no reclama diferencias de menos de
-   $ 100. Cuál fórmula vale se le preguntó a Yesid.
+   $ 100. **Yesid decidió el 05-10: la centena primero** («así liquida el
+   hospital»). Falta alinear el liquidador (`uvb.calcular_soat_con_factor`),
+   que aplica el porcentaje primero (ver PENDIENTE).
 7. **La recomendación decía «defender íntegramente»** lo que la cuenta le
    daba a la entidad. Ahora dice REVISAR con la cuenta.
 8. **Menores:**
@@ -23249,6 +23251,10 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   ya existe y acepta el porcentaje: falta que Yesid diga si se conecta.
 - **El panel de arriba en las filas SOAT** dice «no se pudo leer: la tarifa
   pactada» aunque el dictamen traiga la cuenta. Ver la misma entrada.
+- **Alinear el liquidador de tarifas a la regla de Yesid** (05-10: el SOAT a
+  la centena primero, después el porcentaje). Hoy `uvb.calcular_soat_con_factor`
+  aplica el porcentaje primero, y en 1.912 de 1.954 CUPS da hasta $ 100
+  distinto del escrito. Lo usan la pantalla del liquidador y el de cirugías.
 - ~~Freno para «SE ADJUNTA…» sin soportes~~ y ~~el chequeo «menciona» de la
   batería~~: **hechos el 05-10** (ver la entrada de las pruebas a mano).
 - ~~Instrucciones para el auditor dentro de un documento «VALIDADO»~~ y ~~el
