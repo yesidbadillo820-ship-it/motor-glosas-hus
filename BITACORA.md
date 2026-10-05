@@ -10,6 +10,84 @@
 
 ---
 
+### Lo suelto del 29-09 al 05-10: notas crédito, actas SINAC de FAMISANAR, notas rechazadas y el bot del estado ADRES
+
+**1. Notas crédito del paquete 30121 (cierre del bot del 29-09).** El share
+`\\172.16.32.83\factura_electronica_net22` guarda cada nota en su propia
+carpeta, con el número de Nota Electrónica como nombre
+(`202512\FACTURAS_NOTA\265386\`). Adentro van el PDF `nc...pdf` y el XML. La
+factura antigua viene en el XML. El PDF de muestra con el que se hizo el bot
+era el reporte interno CRRPNota de Dinámica, y el PDF del share no la trae
+igual. El bot pasó a leer el XML (v3: no abre PDF y no instala nada).
+Apuntado al mes `202512`, encontró **las 38 de 38**.
+**Pendiente de Yesid:** 13 de esas facturas tienen **dos** notas crédito
+distintas, una «baja» (265038 a 265047) y una «alta» (265333 a 265386). El
+bot copió las dos y las marcó «revisar». La muestra 265386 es de las altas
+(13-12-2025, «nota crédito total para refacturar al ADRES»), pero no se ha
+confirmado cuál vale. Falta la regla de Yesid para dejar solo la buena.
+
+**2. Actas de conciliación SINAC de FAMISANAR (8461, 8226 y 20253).** Los
+PDF de FAMISANAR se pasaron al formato `ACTA_SINAC_modelo.xlsx`, un archivo
+por acta (23, 122 y 125 facturas). Se leen por la posición de las columnas
+en el PDF. En las 270 filas se comprobó que Glosa inicial = Acepta IPS +
+Levanta EPS + Ratificado, así que el pendiente por conciliar queda en 0. Es
+la misma cuenta que exige el motor de conciliación
+(`app/services/acta_conciliacion_armar.py`).
+Según esa convención, quedan en blanco: código y descripción de la glosa,
+tipificación, centro de costo, cuenta contable, abogado y valor aceptado en
+trámite. Ninguno viene en el acta de la EPS.
+Las tres van con TIPO ADM. Las dos primeras porque el acta dice metodología
+administrativa. La 20253 es «factura a factura», pero todas sus
+observaciones son administrativas (tarifas, mayor valor cobrado, cobertura,
+soportes).
+El modelo traía datos viejos del Dispensario en las hojas
+GLOSAS/TRAMITES/NOTAS; se borraron.
+**Pendiente de Yesid:** cuál NIT va en el encabezado. El acta solo trae el
+900006037 (el del HUS) y el nombre de FAMISANAR. No trae el NIT de
+FAMISANAR, y no se inventó.
+
+**3. Notas crédito 335948 y 335949 rechazadas por el validador de RIPS.**
+No era un error de las notas. El único renglón de clase RECHAZADO es
+`RVG01`, que dice «los RIPS no cumplen con la estructura». Pero su
+observación dice «Execution Timeout Expired»: la base de datos del
+validador se demoró y cortó antes de terminar de validar.
+Lo demás son NOTIFICACIONES, que no rechazan: el CUPS 901107, el
+diagnóstico Z008 y el código de medicamento 211363-03.
+Se recomendó reenviarlas tal cual.
+**Pendiente:** confirmar que pasaron al reenviarlas.
+
+**4. Bot del estado de las reclamaciones en el SIA del ADRES.** Recorre
+las 279 páginas de «Consulte el estado de su reclamación». Deja un Excel
+con número de solicitud, radicado, factura, fecha de radicación, estado y
+página. Trae además una hoja con el último estado de cada factura y un
+resumen que dice si faltó alguna página.
+Yesid inicia sesión a mano (contraseña y captcha); el bot no los ve.
+Se probó contra una réplica de la página en 9 casos:
+- un clic perdido;
+- una página que tarda 35 segundos;
+- una respuesta vieja que devuelve la tabla a otra página;
+- radicaciones nuevas a mitad del recorrido;
+- la sesión que se cae;
+- un corte y la reanudación;
+- el bot abriendo su propio navegador;
+- un portal sin marcador de página activa;
+- un portal con ese marcador roto.
+
+En los 9, el Excel salió idéntico, renglón por renglón, a los datos de la
+réplica.
+Trae un plan B para pegar en la consola del navegador, que no instala nada.
+Se entregó por el chat como `BOT_ESTADO_RECLAMACIONES_ADRES.zip`. No se sube
+al repositorio: es un bot de auditor (ítem 10 del mapa).
+**Pendiente:** la primera corrida contra el portal real. Solo esa dirá si la
+tabla y el paginador del ADRES son como en los pantallazos.
+
+**5. Lección del bot de notas crédito.** Antes de recorrer un share de red,
+hay que mirar primero cómo está organizado. El primer intento apuntó a la
+raíz y se puso a abrir facturas de 2022, cuando las notas eran de diciembre
+de 2025 y cada una vivía en una carpeta con su número.
+
+---
+
 ### Las cuatro de la batería que aprobó Yesid el 01-10 (05-10)
 
 **Lo que pasó:**
