@@ -43,6 +43,13 @@ sesión normal:
 
 Si alguno de los tres no da 0, hay que avisar antes de tocar nada.
 
+**Resultado en el PC (05-10, 17:39, lo corrió Yesid):** 0, 0 y 0. Ninguna
+cuenta quedó con la clave de prueba, no hay cuentas con correos de prueba y no
+hay glosas hechas por una prueba. Ojo con el alcance: el comando mira las
+marcas más claras que dejan las pruebas, no todo lo que una prueba pudo tocar
+(por ejemplo, las tablas que creaba, que no hacen daño). Desde el #866,
+fusionado a las 17:38, las pruebas ya no abren esa base.
+
 ### El juego dorado tenía el nombre de una paciente: se quitó, y el grabador ya no lo deja entrar (05-10, noche)
 
 **Qué pasó:** en la revisión de seguridad del repositorio apareció el nombre
@@ -25778,9 +25785,10 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 **Motor, 05-10 (noche) — ya mismo:**
 - ~~Fusionar el PR de la entrada «La prueba real de la HUS0000549506»~~:
   **fusionado el 05-10 a las 17:15** (PR #865).
-- Fusionar el **PR #866**: las pruebas ya no tocan la base del motor y la
-  página pública ya no muestra pedazos de las claves (ver la entrada «El gate
-  del PC trabajaba sobre la base real»).
+- ~~Fusionar el **PR #866**~~: **fusionado el 05-10 a las 17:38.** Las
+  pruebas ya no tocan la base del motor y la página pública ya no muestra
+  pedazos de las claves (ver la entrada «El gate del PC trabajaba sobre la
+  base real»).
 - Cuando el PC lo tenga, volver a correr «Analizar todos» de la
   HUS0000549506. El ecocardiograma (concepto 21) tiene que dar **$ 626.400**.
 - Mandar el registro del servidor de la tarde del 05-10 (el comando está en
@@ -25789,8 +25797,8 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
   normal) y mandar el Excel.
 - Decidir qué se hace con el nombre de la paciente que quedó en el historial
   de GitHub (ver PENDIENTE).
-- Correr en el PC el comando de la entrada «El gate del PC trabajaba sobre la
-  base real» y mandar los tres números.
+- ~~Correr en el PC el comando de la entrada «El gate del PC trabajaba sobre
+  la base real»~~: **hecho el 05-10 a las 17:39**, dio 0, 0 y 0.
 
 **Motor, 05-10 — ya mismo:**
 - Los PR #850, #852 y #858 ya están fusionados. El último, el #858, entró el
