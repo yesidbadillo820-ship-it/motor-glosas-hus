@@ -29,6 +29,7 @@ from __future__ import annotations
 import io
 import re
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import Any, Optional
 
 from app.utils.moneda import parse_valor_cop
@@ -87,6 +88,8 @@ class Acta:
     nit: str = ""
     razon_social: str = ""
     periodo: str = ""
+    numero_acta: str = ""
+    fecha_conciliacion: Optional[date] = None
     cantidad_facturas_declarada: Optional[int] = None
     valor_a_conciliar_declarado: Optional[float] = None
     lineas: list[LineaActa] = field(default_factory=list)
@@ -154,12 +157,61 @@ def _texto(valor: Any) -> str:
     return "" if s in ("0", "-", "None") else s
 
 
+# Las etiquetas del encabezado del acta. Sirven para saber dónde PARAR al
+# buscar el valor de una casilla: si lo primero que aparece a la derecha es
+# otra etiqueta, la casilla está vacía.
+_ETIQUETAS_ENCABEZADO = (
+    "NIT",
+    "RAZON SOCIAL",
+    "FECHA CONCILIACION",
+    "NUMERO ACTA",
+    "PERIODO",
+    "CANTIDAD FACTURAS",
+    "VALOR A CONCILIAR",
+    "VALOR ACEPTA IPS",
+    "VALOR LEVANTA EPS",
+    "VALOR A REFACTURAR",
+    "VALOR REFACTURAR",
+)
+
+
+def _es_etiqueta(valor: Any) -> bool:
+    if not isinstance(valor, str):
+        return False
+    texto = _norm(valor)
+    if texto.endswith(":"):
+        return True
+    sin_tildes = texto.translate(str.maketrans("ÁÉÍÓÚ", "AEIOU"))
+    return any(sin_tildes == e or sin_tildes.startswith(e + " ") for e in _ETIQUETAS_ENCABEZADO)
+
+
 def _vecino_derecha(ws, fila: int, col: int, tope: int = 12) -> Any:
-    """El valor no vacío más cercano a la derecha de una etiqueta."""
+    """El valor no vacío más cercano a la derecha de una etiqueta.
+
+    Si lo que aparece primero es OTRA etiqueta, la casilla está vacía y se
+    devuelve None. Caso real (05-10-2026): con el NIT en blanco, el acta de
+    FAMISANAR se leía con NIT «Razon Social :» y la de la mesa nueva con
+    razón social «FECHA CONCILIACION», que son los datos que `html_acta`
+    pone en el acta para imprimir.
+    """
     for c in range(col + 1, min(col + tope, ws.max_column) + 1):
         v = ws.cell(row=fila, column=c).value
         if v is not None and str(v).strip() != "":
-            return v
+            return None if _es_etiqueta(v) else v
+    return None
+
+
+def _fecha_de(valor: Any) -> Optional[date]:
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    texto = str(valor or "").strip()
+    for formato in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(texto[:10], formato).date()
+        except ValueError:
+            continue
     return None
 
 
@@ -214,6 +266,10 @@ def leer_acta(contenido: bytes) -> Acta:
                 acta.razon_social = _texto(_vecino_derecha(ws, r, c))
             elif et.startswith("PERIODO") and not acta.periodo:
                 acta.periodo = _texto(_vecino_derecha(ws, r, c))
+            elif et.startswith("NUMERO ACTA") and not acta.numero_acta:
+                acta.numero_acta = _texto(_vecino_derecha(ws, r, c))
+            elif et.startswith("FECHA CONCILIACION") and acta.fecha_conciliacion is None:
+                acta.fecha_conciliacion = _fecha_de(_vecino_derecha(ws, r, c))
             elif et.startswith("CANTIDAD FACTURAS") and acta.cantidad_facturas_declarada is None:
                 v = _vecino_derecha(ws, r, c)
                 try:
