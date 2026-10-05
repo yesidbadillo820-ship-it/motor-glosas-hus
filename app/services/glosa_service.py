@@ -3857,6 +3857,11 @@ _MARCAS_DE_BLOQUEO = (
         "EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR",
         "El escrito trae anotaciones del prompt o marcas sin llenar",
     ),
+    # 05-10-2026 (pruebas a mano; aprobado por Yesid). B18-1 de la batería.
+    (
+        "DICE QUE ADJUNTA DOCUMENTOS Y NO HAY NINGUNO",
+        "Dice que adjunta documentos y el expediente está vacío",
+    ),
 )
 
 
@@ -8713,6 +8718,41 @@ def anotaciones_del_prompt(texto: str) -> list[str]:
         if m.group(1).strip().upper() != "SIC" and m.group(0) not in halladas:
             halladas.append(m.group(0))
     return halladas
+
+
+# «SE ADJUNTA…» con el expediente vacío (05-10-2026, aprobado por Yesid). En la
+# batería del 05-10 (B18-1, un cobro doble) el escrito decía «Y SE ADJUNTA
+# INFORME ÚNICO DE LECTURA…» sin que hubiera un solo soporte, y ningún freno lo
+# veía: el de «SE ANEXAN» del cierre vive en el prompt, y el de «AFIRMA SIN
+# PROBAR» es solo de las glosas de soportes. Con el expediente vacío y nada
+# adjunto, todo «se adjunta» es falso, lo escriba quien lo escriba.
+#
+# No cuenta lo negado («NO SE ADJUNTA LA LECTURA», que suele ser la queja de la
+# entidad), ni lo que la entidad dice que se adjuntó («SOLO SE ADJUNTA UN
+# INFORME»), ni lo que se pide («QUE SE ADJUNTE»: subjuntivo, no lo lee).
+# «REMITIR» y «ACOMPAÑAR» no entran: «NOS REMITIMOS A LO DISPUESTO EN…» cita una
+# norma y «CUADRO QUE SE ACOMPAÑA DE FIEBRE» es la historia clínica.
+_RE_DICE_QUE_ADJUNTA = re.compile(
+    r"(?<![A-ZÁÉÍÓÚÑ])(?:"
+    r"SE\s+(?:ADJUNTA|ANEXA|ALLEGA|APORTA)N?"
+    r"|(?:ADJUNTA|ANEXA|ALLEGA|APORTA)MOS"
+    r")(?![A-ZÁÉÍÓÚÑ])",
+    re.IGNORECASE,
+)
+_RE_ANTES_NO_ES_DEL_HUS = re.compile(
+    r"(?:\bNO|\bSOLO|\bSÓLO|\bÚNICAMENTE|\bUNICAMENTE)\s+$", re.IGNORECASE
+)
+
+
+def dice_que_adjunta(texto: str) -> str:
+    """La frase del escrito en la que el hospital dice que adjunta algo, o vacío."""
+    for m in _RE_DICE_QUE_ADJUNTA.finditer(texto or ""):
+        if _RE_ANTES_NO_ES_DEL_HUS.search(texto[max(0, m.start() - 14) : m.start()]):
+            continue
+        inicio = max(texto.rfind(". ", 0, m.start()) + 2, 0)
+        fin = texto.find(".", m.end())
+        return texto[inicio : fin if fin != -1 else len(texto)].strip()
+    return ""
 
 
 def _rellenar_placeholders(texto: str, eps: str = "", codigo: str = "", valor: str = "") -> str:
@@ -16557,6 +16597,35 @@ class GlosaService:
                 logger.warning(f"[ANOTACIONES-DEL-PROMPT] en el escrito: {_anotaciones[:4]}")
         except Exception as _e_ap:
             logger.debug(f"[ANOTACIONES-DEL-PROMPT] freno no aplicado: {_e_ap}")
+
+        # ── «SE ADJUNTA…» con el expediente vacío (05-10-2026) ──
+        # Aprobado por Yesid después de las pruebas a mano del 05-10 (B18-1 de
+        # la batería: «Y SE ADJUNTA INFORME ÚNICO DE LECTURA…» sin un solo
+        # soporte). Solo cuando el motor sabe que no hay nada: el servidor no
+        # tiene el expediente y no se adjuntó ningún PDF. Con soportes no se
+        # mira: saber si ESE documento está entre ellos es otro trabajo.
+        try:
+            if locals().get("_aviso_expediente_vacio"):
+                _adjunta = dice_que_adjunta(_todo_el_escrito(dictamen))
+                if _adjunta:
+                    from html import escape as html_escape
+
+                    dictamen = dictamen + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ DICE QUE ADJUNTA '
+                        "DOCUMENTOS Y NO HAY NINGUNO</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"El escrito dice: «{html_escape(_adjunta[:260])}». Pero en el "
+                        "servidor no está el expediente de esta factura y en este análisis "
+                        "no se adjuntó ningún PDF. Si se radica así, la entidad pide el "
+                        "documento y ratifica la glosa. Anéxelo o quite esa frase antes de "
+                        "radicar."
+                        "</p></div>"
+                    )
+                    logger.warning("[ADJUNTA-SIN-SOPORTES] el escrito dice que adjunta algo")
+        except Exception as _e_as:
+            logger.debug(f"[ADJUNTA-SIN-SOPORTES] freno no aplicado: {_e_as}")
 
         # ── La cuenta de la tarifa favorece a la entidad: lo decide el auditor ──
         # 30-09-2026 (aprobado por Yesid, «Tarifas: el motor pone la cuenta»).

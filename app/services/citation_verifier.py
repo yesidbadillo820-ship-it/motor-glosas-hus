@@ -93,9 +93,15 @@ PAT_SENTENCIA = re.compile(
 # capturaba el número del artículo y la norma quedaba en blanco, así que la
 # cita no se revisaba contra nada. Se agregan «del», «de los», «de las», el año
 # escrito con barra («Decreto 2423/1996») y dos tipos de norma que faltaban.
+#
+# «ART. 5 RESOLUCIÓN 2284 DE 2023», SIN «DE LA» (05-10-2026, GL-4894). Así
+# escribe el motor la lista «FUNDAMENTO NORMATIVO», un renglón por norma. Sin
+# el «de la» la norma quedaba en blanco y el artículo terminaba colgado de la
+# norma del renglón de arriba (ver `PAT_ARTICULO_DESPUES`). Se admite la norma
+# pegada al artículo, separada solo por espacios en el mismo renglón.
 PAT_ARTICULO = re.compile(
     r"(?:art(?:ículo|iculo|\.)\s*)(\d{1,4})"
-    r"(?:\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+"
+    r"(?:(?:\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+|[ \t]+)"
     r"(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
     r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4}))?",
     re.IGNORECASE,
@@ -113,13 +119,24 @@ PAT_ARTICULO = re.compile(
 # de arriba. Tampoco un número con puntos («ARTÍCULO 2.5.3.4.1.1» del Decreto
 # 780) se lee como «artículo 2». Un aviso falso apaga además el recordatorio
 # «LÉALO COMO EL AUDITOR DE LA ENTIDAD», que sale solo sin hallazgos.
+#
+# NI DEL RENGLÓN DE ARRIBA, NI CON LA NORMA PEGADA DETRÁS (05-10-2026,
+# GL-4894). En la lista «ART. 177 LEY 100 DE 1993 / ART. 5 RESOLUCIÓN 2284 DE
+# 2023 / ART. 871 CÓDIGO DE COMERCIO» la pantalla dijo «Art. 5 LEY 100/1993» y
+# «Art. 871 RESOLUCIÓN 2284/2023»: el patrón cruzaba el salto de renglón y le
+# colgaba a cada norma el artículo de abajo, que trae pegada su propia norma.
+# El mismo emparejamiento alimenta el dato «ese artículo NO EXISTE» que va a la
+# IA (`articulos_que_no_existen`), así que un error acá es un dato falso allá.
+# Ahora la norma y el artículo van en el mismo renglón, y el artículo no se le
+# atribuye a esta norma cuando trae pegada otra («ART. 5 RESOLUCIÓN…»).
 PAT_ARTICULO_DESPUES = re.compile(
     r"\b(Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\s+(?:N[oº°\.]?\s*)?(\d{1,5})"
     r"(?:\s+de\s+|\s*[/\-]\s*)(\d{4})"
     r"(?:\s+del?\s+[^\d,.;:«»\n]{3,50}?)?"
-    r"\s*,?\s*(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
+    r"[ \t]*,?[ \t]*(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
     r"(?!\.\d)"
-    r"(?!\s*(?:de\s+la|de\s+los|de\s+las|del|de)\s+(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo)\b)",
+    r"(?!\s*(?:(?:de\s+la|de\s+los|de\s+las|del|de)\s+)?"
+    r"(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo|C[óo]digo|Constituci[óo]n)\b)",
     re.IGNORECASE,
 )
 

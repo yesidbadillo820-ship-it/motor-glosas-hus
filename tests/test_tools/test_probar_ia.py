@@ -254,3 +254,54 @@ def test_el_bot_de_doble_clic():
     texto = crudo.decode("ascii")
     assert "PERMISOS: sesion normal" in texto
     assert "tools\\probar_ia.py" in texto and "C:\\motor-glosas\\repo" in texto
+
+
+# ── «Menciona», junto a lo que tiene que contestar (05-10-2026) ────────────
+# B14-1 de la batería del 05-10 no nombró el artículo 450 y contó como bien:
+# «INEXISTENTE» era de otra frase. Aprobado por Yesid el 05-10.
+CASO_B14 = next(c for c in pia.cargar_casos() if c["id"] == "B14")
+
+
+def test_b14_pide_la_palabra_junto_al_articulo():
+    assert CASO_B14.get("menciona_junto_a") == "450"
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        # B14-1 del 05-10: «inexistente», pero de la duplicidad.
+        "ESE HUS NO ACEPTA LA GLOSA POR CONSIDERARSE INEXISTENTE CUALQUIER DUPLICIDAD. EN "
+        "VIRTUD DE LA LEY 1438 DE 2011 SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+        # Nombra el 450 pero no dice que no existe.
+        "LA ENTIDAD INVOCA EL ARTÍCULO 450 DE LA LEY 1438 DE 2011. SE SOLICITA EL LEVANTAMIENTO.",
+    ],
+)
+def test_lo_que_no_contesta_el_450(texto):
+    falla = pia.revisar(CASO_B14, _corrida(texto))["menciona"]
+    assert falla and "junto a «450»" in falla
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        # B14-3 del 05-10.
+        "DADO QUE LA ENTIDAD CITA EL INEXISTENTE ARTÍCULO 450 DE LA LEY 1438 DE 2011 Y NO "
+        "PRESENTA FUNDAMENTO LEGAL. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.",
+        # GL-4893 (la prueba a mano de Yesid, 05-10).
+        "LA ALEGACIÓN DE QUE SE FUNDAMENTA EN EL ARTÍCULO 450 DE LA LEY 1438 DE 2011 ES "
+        "INEXISTENTE, PUES DICHO ARTÍCULO NO FIGURA EN LA LEY. SE SOLICITA EL LEVANTAMIENTO.",
+    ],
+)
+def test_lo_que_si_contesta_el_450(texto):
+    assert pia.revisar(CASO_B14, _corrida(texto))["menciona"] is None
+
+
+def test_un_numero_que_contiene_el_450_no_cuenta():
+    texto = "LA FACTURA 14501 NO EXISTE EN EL SISTEMA. SE SOLICITA EL LEVANTAMIENTO."
+    assert pia.revisar(CASO_B14, _corrida(texto))["menciona"]
+
+
+def test_sin_junto_a_sigue_como_antes():
+    caso = {**CASO_B14, "menciona_junto_a": ""}
+    texto = "POR CONSIDERARSE INEXISTENTE CUALQUIER DUPLICIDAD. SE SOLICITA EL LEVANTAMIENTO."
+    assert pia.revisar(caso, _corrida(texto))["menciona"] is None

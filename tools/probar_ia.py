@@ -332,14 +332,37 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
         elif nombre == "no_llama_vigente":
             falla = _pedazo(_LLAMA_VIGENTE.search(texto), texto) or None
         elif nombre == "menciona":
-            arriba = texto.upper()
-            falla = (
-                None
-                if any(p.upper() in arriba for p in caso["menciona"])
-                else "no dice: " + " / ".join(caso["menciona"])
-            )
+            falla = None if _menciona(texto, caso) else _lo_que_no_dice(caso)
         salida[nombre] = falla
     return salida
+
+
+# «Menciona», cerca de lo que tiene que contestar (05-10-2026, aprobado por
+# Yesid). En la batería del 05-10 el escrito B14-1 no nombró el artículo 450 y
+# contó como bien: la palabra «INEXISTENTE» estaba en otra frase («POR
+# CONSIDERARSE INEXISTENTE CUALQUIER DUPLICIDAD»). Con `menciona_junto_a` en el
+# caso, la palabra tiene que estar a menos de `_CERCA` caracteres de ese dato.
+_CERCA = 200
+
+
+def _menciona(texto: str, caso: dict) -> bool:
+    arriba = (texto or "").upper()
+    palabras = [p.upper() for p in caso.get("menciona") or []]
+    junto_a = str(caso.get("menciona_junto_a") or "").strip().upper()
+    if not junto_a:
+        return any(p in arriba for p in palabras)
+    for m in re.finditer(rf"(?<![0-9A-Z]){re.escape(junto_a)}(?![0-9A-Z])", arriba):
+        cerca = arriba[max(0, m.start() - _CERCA) : m.end() + _CERCA]
+        if any(p in cerca for p in palabras):
+            return True
+    return False
+
+
+def _lo_que_no_dice(caso: dict) -> str:
+    falta = "no dice: " + " / ".join(caso.get("menciona") or [])
+    if caso.get("menciona_junto_a"):
+        falta += f" (junto a «{caso['menciona_junto_a']}»)"
+    return falta
 
 
 # ── La corrida ────────────────────────────────────────────────────────────
@@ -815,7 +838,10 @@ def documento_de_la_bateria(casos: list[dict]) -> str:
         lineas.append("")
         lineas += [f"- {r}" for r in revisa]
         if caso.get("menciona"):
-            lineas.append(f"- No menciona: {' / '.join(caso['menciona'])}")
+            junto = (
+                f" (junto a «{caso['menciona_junto_a']}»)" if caso.get("menciona_junto_a") else ""
+            )
+            lineas.append(f"- No menciona: {' / '.join(caso['menciona'])}{junto}")
         if caso.get("valor_principal"):
             lineas.append(f"- El valor del código principal no es {caso['valor_principal']}")
         lineas.append("")
