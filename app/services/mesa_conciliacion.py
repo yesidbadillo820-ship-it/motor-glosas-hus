@@ -42,6 +42,7 @@ from app.models.db import (
 from app.services import acta_conciliacion_armar as armador
 from app.services import conceptos_nota_hus as conceptos
 from app.services.acta_conciliacion_excel import Acta, LineaActa
+from app.utils.moneda import parse_valor_cop
 
 # Las columnas que el auditor puede tocar en la pantalla. Todo lo demás
 # viene del archivo de la EPS o del catálogo y no se edita a mano: si el
@@ -60,8 +61,16 @@ CAMPOS_EDITABLES = (
 
 
 def _dinero(valor: Any) -> float:
+    """Un valor en pesos, escrito como se escribe en Colombia.
+
+    «25.100» es veinticinco mil cien, no veinticinco con diez. Caso real
+    (05-10-2026, mesa con S.O.S.): `float("25.100")` daba 25,1, y los nueve
+    renglones del acta quedaron levantando $551 en vez de $551.000. El texto
+    se lee con el mismo lector de pesos del resto del motor.
+    """
     try:
-        return round(max(0.0, float(valor or 0.0)), 2)
+        numero = parse_valor_cop(valor) if isinstance(valor, str) else float(valor or 0.0)
+        return round(max(0.0, numero), 2)
     except (TypeError, ValueError):
         return 0.0
 
@@ -304,6 +313,11 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
     return {
         "estado": "guardada",
         "linea_id": linea.id,
+        # Lo que quedó guardado, ya leído en pesos: la pantalla lo muestra
+        # así para que el auditor vea al instante cómo se entendió lo escrito.
+        "valores": {
+            c: getattr(linea, c) or 0.0 for c in ("acepta_ips", "levanta_entidad", "ratificado")
+        },
         "pendiente": linea.pendiente,
         "repartido": round(
             (linea.acepta_ips or 0) + (linea.levanta_entidad or 0) + (linea.ratificado or 0), 2

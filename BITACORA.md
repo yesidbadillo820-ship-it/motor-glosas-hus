@@ -2,9 +2,15 @@
 
 > **Qué es este archivo:** la memoria común de todos los chats de Claude Code.
 > Aquí queda registrado qué se ha hecho, qué está pendiente y qué sigue.
-> **Regla:** todo chat debe LEER este archivo al empezar y ACTUALIZARLO al terminar
-> (con fecha, lo hecho, lo pendiente y lo de mañana). Escrito en lenguaje claro
+> **Regla:** todo chat debe LEER este archivo al empezar y ANOTAR lo suyo al terminar
+> (con fecha, lo hecho, lo pendiente y lo que sigue). Escrito en lenguaje claro
 > para el auditor de cartera del HUS.
+>
+> **Desde el 05-10-2026, lo más nuevo está en la carpeta `bitacora/`:** un
+> archivo por tema, que todavía no se ha pasado a este. Léalos también, del
+> más nuevo al más viejo. Cada chat anota en SU archivo y no escribe aquí: así
+> dos ramas abiertas a la vez ya no chocan en GitHub. Para pasarlos a este
+> archivo: `python tools/juntar_bitacora.py` (ver `bitacora/README.md`).
 
 **Última actualización:** 05-10-2026
 

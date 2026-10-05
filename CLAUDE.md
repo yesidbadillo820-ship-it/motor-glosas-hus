@@ -5,17 +5,29 @@
 Este repositorio usa **`BITACORA.md`** (en la raíz) como memoria común de
 todas las sesiones y todos los chats de Claude Code.
 
-- **Al INICIAR cualquier sesión:** lee primero **`BITACORA.md`**. Ahí está el
-  resumen de todo lo trabajado, lo que quedó pendiente y lo que sigue.
-- **Al TERMINAR la sesión:** actualiza **`BITACORA.md`** con:
-  - lo que **se hizo hoy** (agregado en "LO YA HECHO" con la **fecha**),
-  - lo que **quedó pendiente** (sección **PENDIENTE**),
-  - lo próximo a trabajar (sección **LO QUE SIGUE**, antes «PARA MAÑANA»).
+- **Al INICIAR cualquier sesión:** lee primero **`BITACORA.md`** y después
+  los archivos de la carpeta **`bitacora/`**, del más nuevo al más viejo. Ahí
+  está el resumen de todo lo trabajado, lo que quedó pendiente y lo que sigue.
+  En la carpeta está lo más reciente, que todavía no se pasó a `BITACORA.md`.
+- **Al TERMINAR la sesión (y al cerrar cada frente):** anota en **TU propio
+  archivo** de `bitacora/`, uno por cada tema que se cierre (nunca en el de
+  otro chat). Se crea con
+  `python tools/juntar_bitacora.py --nueva "tema corto"`, y lleva:
+  - lo que **se hizo** (debajo del título, con la **fecha**),
+  - lo que **quedó pendiente** (`#### PENDIENTE`),
+  - lo próximo a trabajar (`#### LO QUE SIGUE`, antes «PARA MAÑANA»),
+  - el detalle técnico, si hubo cambios de código (`#### CHANGELOG`).
   Ojo con el nombre: lo pidió Yesid el 17-09-2026 —«todos mis trabajos son
   para ya mismo, no para mañana»—. Lo que se anote ahí es trabajo
   pendiente de hacer, no trabajo aplazado.
-  Mantén el formato existente del archivo e incluye la actualización en el
-  commit final (y push).
+  Incluye ese archivo en el commit final (y push).
+- **No escribas a mano en `BITACORA.md` ni en `CHANGELOG.md`.** Cuando dos
+  chats escribían ahí a la vez, en el mismo renglón, GitHub marcaba el PR
+  con «Esta rama tiene conflictos». La regla `merge=union` de `.gitattributes`
+  no lo evita, porque GitHub no la aplica (comprobado el 05-10-2026, PR #867).
+  Dos archivos nuevos distintos nunca chocan. De vez en cuando se pasan a
+  `BITACORA.md` con `python tools/juntar_bitacora.py --juntar`, en un PR que
+  no lleve nada más y uno a la vez. Detalle en `bitacora/README.md`.
 - Escribe la bitácora en **español claro, sin tecnicismos**, pensando en el
   área de Cartera / Auditoría de Cuentas Médicas del HUS (no en programadores).
 
@@ -28,8 +40,8 @@ reglas de este documento (Reglas del repo, los cuatro pilares, "no
 inventar", "cambio mínimo"), nunca en contra de ellas.
 
 1. **Lo resuelto en el chat queda guardado, no solo resuelto.** Cada frente
-   que se cierre dentro de la sesión se anota en `BITACORA.md` en ese
-   momento, no al final de una sesión que puede no tener final limpio. Esto
+   que se cierre dentro de la sesión se anota en la bitácora (el archivo
+   del chat en `bitacora/`) en ese momento, no al final de una sesión que puede no tener final limpio. Esto
    no cambia dónde vive el código (ítem 10 del mapa: los bots de un solo
    auditor con datos reales siguen sin commitearse) — lo que exige es que
    su existencia quede anotada. Un chat que no deja rastro es trabajo que
@@ -90,7 +102,7 @@ inventar", "cambio mínimo"), nunca en contra de ellas.
 
 ## ⭐ PROTOCOLO DE ARRANQUE (la primera respuesta de cada chat)
 
-Después de leer `BITACORA.md`, la PRIMERA respuesta de un chat nuevo debe:
+Después de leer `BITACORA.md` y la carpeta `bitacora/`, la PRIMERA respuesta de un chat nuevo debe:
 
 1. Saludar y preguntar: **«¿Sobre qué proyecto vamos a trabajar hoy?»**,
    mostrando el menú numerado de la sección **«0) MAPA DE PROYECTOS»** de la

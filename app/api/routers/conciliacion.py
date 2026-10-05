@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Optional, Union
 from datetime import datetime
 
 from app.core.tz import a_utc, ahora_utc
@@ -977,10 +977,19 @@ def mesa_ver(
 
 
 class LineaMesaIn(BaseModel):
+    """Lo que la pantalla manda al guardar un renglón de la mesa.
+
+    Los valores llegan como número («todo L») o como TEXTO, tal cual lo
+    escribió el auditor. Con `Optional[float]` a secas, el texto «25.100» se
+    convertía en 25,1 antes de llegar al lector de pesos (caso real,
+    05-10-2026). `str` va primero: así el texto llega intacto y lo lee
+    `mesa_conciliacion._dinero`, en pesos colombianos.
+    """
+
     tipo_glosa: Optional[str] = None
-    acepta_ips: Optional[float] = None
-    levanta_entidad: Optional[float] = None
-    ratificado: Optional[float] = None
+    acepta_ips: Optional[Union[str, float]] = None
+    levanta_entidad: Optional[Union[str, float]] = None
+    ratificado: Optional[Union[str, float]] = None
     texto_conciliacion: Optional[str] = None
     centro_costo: Optional[str] = None
     cuenta_contable: Optional[str] = None
