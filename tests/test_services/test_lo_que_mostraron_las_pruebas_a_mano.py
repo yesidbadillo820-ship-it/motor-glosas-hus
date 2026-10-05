@@ -208,3 +208,143 @@ class TestDiceQueAdjunta:
         )
         dictamen = await _motor(monkeypatch, "COMPENSAR", GLOSA_B18, escrito)
         assert ADJUNTA not in dictamen
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  «El trámite de las glosas» en el revisor de citas (aprobado por Yesid el 05-10)
+# ═══════════════════════════════════════════════════════════════════════
+
+# GL-4893, tal como salió (recortado al pedazo de las normas).
+ESCRITO_GL_4893 = (
+    "ESE HUS NO ACEPTA LA GLOSA FA0801. LA ALEGACIÓN DE QUE SE FUNDAMENTA EN EL ARTÍCULO 450 DE "
+    "LA LEY 1438 DE 2011 ES INEXISTENTE, PUES DICHO ARTÍCULO NO FIGURA EN LA LEY. EN VIRTUD DE LA "
+    "LEY 1438 DE 2011, ARTÍCULO 56, QUE ESTABLECE LOS PLAZOS Y PROCEDIMIENTOS PARA LA "
+    "PRESENTACIÓN DE GLOSAS, Y ARTÍCULO 57, QUE DISPONE EL TRÁMITE DE CONCILIACIÓN, SE RECHAZA "
+    "LA GLOSA IMPROCEDENTE. SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA."
+)
+
+
+def _atribuciones_falsas(texto: str) -> list[str]:
+    return [i["cita"] for i in verificar_citas(texto)["issues"] if i["tipo"] == "ATRIBUCION_FALSA"]
+
+
+class TestElTramiteDeLasGlosas:
+    def test_gl_4893_el_56_no_es_de_glosas(self):
+        assert _atribuciones_falsas(ESCRITO_GL_4893) == ["Art. 56 Ley 1438/2011"]
+
+    @pytest.mark.parametrize(
+        "texto",
+        [
+            # El 57 sí es el de las glosas.
+            "CONFORME A LA LEY 1438 DE 2011, ARTÍCULO 57, QUE ESTABLECE EL TRÁMITE DE GLOSAS, SE "
+            "RESPONDE EN TÉRMINO.",
+            # El 22 del Decreto 4747 es el del manual único.
+            "EL DECRETO 4747 DE 2007, ARTÍCULO 22, QUE DISPONE EL MANUAL ÚNICO DE GLOSAS, LO DEFINE.",
+            # Nombrar las glosas no es decir que el artículo las regula.
+            "EL DECRETO 4747 DE 2007, ARTÍCULO 21, QUE ESTABLECE LOS SOPORTES DE LAS FACTURAS PARA "
+            "EVITAR GLOSAS, SE CUMPLIÓ.",
+        ],
+    )
+    def test_lo_que_si_es_cierto_no_se_marca(self, texto):
+        assert _atribuciones_falsas(texto) == []
+
+    def test_no_se_borra_nada_y_el_escrito_queda_no_listo(self):
+        """Como los otros nueve temas: la oración no se borra —el artículo
+        existe y puede estar bien citado en otra parte—; es un hallazgo grave
+        que el auditor ve y que deja el escrito NO LISTO hasta corregirlo."""
+        from app.services.dictamen_postprocesor import quitar_citas_invalidas_dinamico
+        from app.services.glosa_service import _bloqueos_para_radicar
+
+        assert quitar_citas_invalidas_dinamico(ESCRITO_GL_4893) == ESCRITO_GL_4893
+        reporte = verificar_citas(ESCRITO_GL_4893)
+        [grave] = [i for i in reporte["issues"] if i["tipo"] == "ATRIBUCION_FALSA"]
+        assert grave["severidad"] == "ALTA"
+        assert "el trámite de las glosas" in grave["detalle"]
+        assert any("GRAVE" in m.upper() for m in _bloqueos_para_radicar("", reporte))
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Sin fechas, el documento no puede salir validado (aprobado por Yesid el 05-10)
+# ═══════════════════════════════════════════════════════════════════════
+
+GLOSA_B32 = (
+    "CO0801 - SERVICIO NO INCLUIDO EN EL MODELO DE ATENCION EN SALUD PARA LA POBLACION "
+    "PRIVADA DE LA LIBERTAD - CUPS 881302 - ECOGRAFIA DE ABDOMEN TOTAL - Valor objetado: $ 92.400"
+)
+# Un escrito limpio para el PPL: sin el plan de las EPS, sin adjuntar nada.
+ESCRITO_PPL_LIMPIO = (
+    "ESE HUS NO ACEPTA LA GLOSA CO0801 APLICADA POR CONCEPTO DE COBERTURA, INTERPUESTA POR EL "
+    "FONDO NACIONAL DE SALUD DE LAS PERSONAS PRIVADAS DE LA LIBERTAD, RESPECTO DE LA ECOGRAFÍA DE "
+    "ABDOMEN TOTAL OBJETADA POR $ 92.400. LA LEY 1709 DE 2014 GARANTIZA A LA POBLACIÓN PRIVADA "
+    "DE LA LIBERTAD EL ACCESO A LOS SERVICIOS DE SALUD QUE REQUIERA. EN ESE ORDEN DE IDEAS, SE "
+    "SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO DE LA GLOSA CO0801 Y EL RECONOCIMIENTO ÍNTEGRO "
+    "DEL VALOR FACTURADO."
+)
+INSTRUCCIONES = "EL DOCUMENTO LE DA INSTRUCCIONES AL AUDITOR"
+
+
+async def _motor_con_fecha(monkeypatch, eps, glosa, escrito, fecha=None) -> str:
+    """El `_motor` de la batería del 05-10, con la fecha de radicación."""
+    from datetime import date
+
+    import app.services.glosa_service as gs
+    from app.models.schemas import GlosaInput
+    from tests.test_services import test_lo_que_mostro_la_bateria_del_05_10 as b
+
+    await b._motor(monkeypatch, eps, glosa, escrito)  # deja puestos los reemplazos
+    data = GlosaInput(
+        eps=eps,
+        etapa="INICIAL",
+        tabla_excel=glosa,
+        valor_aceptado="0",
+        numero_factura="HUS9903204000",
+        fecha_radicacion=date.fromisoformat(fecha) if fecha else None,
+    )
+    r = await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
+    return r.dictamen or ""
+
+
+class TestLasInstruccionesAlAuditor:
+    def test_las_dos_de_gl_4895(self):
+        from app.services.glosa_service import instrucciones_para_el_auditor
+
+        html = (
+            "<div><b>Contrato:</b> CONTRATO CON VIGENCIA TERMINADA: IPS-001B-2022 (VENCIÓ "
+            "2025-11-30). VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR.</div>"
+            "<div><b>Tarifa aplicada:</b> TARIFA NO DETERMINADA — SIN LA FECHA DEL SERVICIO NO SE "
+            "PUEDE AFIRMAR CUÁL RIGE. CONFIRME LA FECHA DE PRESTACIÓN ANTES DE RADICAR.</div>"
+        )
+        assert instrucciones_para_el_auditor(html) == [
+            ("Contrato", "VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR"),
+            ("Tarifa aplicada", "CONFIRME LA FECHA DE PRESTACIÓN ANTES DE RADICAR"),
+        ]
+
+    def test_los_avisos_del_motor_no_cuentan(self):
+        """Los recuadros del motor sí son para el auditor: no son el documento."""
+        from app.services.glosa_service import instrucciones_para_el_auditor
+
+        html = (
+            '<div style="background:#fee2e2"><h4>⛔ NO RADICAR TODAVÍA</h4><p>Verifique el '
+            "soporte antes de radicar.</p></div>"
+            "<div><b>Contrato:</b> CSS009-2024</div>"
+        )
+        assert instrucciones_para_el_auditor(html) == []
+
+    @pytest.mark.asyncio
+    async def test_gl_4895_sin_fechas_queda_no_listo(self, monkeypatch):
+        from app.services.glosa_service import _bloqueos_para_radicar
+
+        dictamen = await _motor_con_fecha(monkeypatch, "PPL", GLOSA_B32, ESCRITO_PPL_LIMPIO)
+        assert INSTRUCCIONES in dictamen
+        assert (
+            "Falta la fecha del servicio: el documento trae instrucciones para el auditor"
+            in _bloqueos_para_radicar(dictamen)
+        )
+
+    @pytest.mark.asyncio
+    async def test_con_la_fecha_no_sale(self, monkeypatch):
+        dictamen = await _motor_con_fecha(
+            monkeypatch, "PPL", GLOSA_B32, ESCRITO_PPL_LIMPIO, fecha="2026-03-10"
+        )
+        assert INSTRUCCIONES not in dictamen
+        assert "ANTES DE RADICAR" not in dictamen.split("RELACIÓN DE SOPORTES")[0].upper()

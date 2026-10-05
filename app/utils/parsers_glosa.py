@@ -600,8 +600,23 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
         signo = "+" if factor > 0 else ""
         if val_pact > 0:
             pact_txt = f"SOAT {signo}{factor:.0f}% (pactado {_pesos(val_pact)})"
+        elif info_tarifa.get("soat_2026"):
+            # 05-10-2026: la tabla SOAT 2026 está cargada desde el 11-09. Lo
+            # que no se sabe aquí es si el servicio es de 2026.
+            from app.services.tarifas_oficiales import pactado_soat
+
+            _s = info_tarifa["soat_2026"]
+            _con = pactado_soat(_s["valor_pleno"], factor)
+            pact_txt = (
+                f"SOAT {signo}{factor:.0f}% (SOAT 2026 del código {_s['codigo_soat']}: "
+                f"{_pesos(_s['valor_pleno'])}; con el descuento, {_pesos(_con)}, si el "
+                "servicio es de 2026)"
+            )
         else:
-            pact_txt = f"SOAT {signo}{factor:.0f}% (SOAT base no cargado)"
+            pact_txt = (
+                f"SOAT {signo}{factor:.0f}% (el CUPS no tiene un solo código SOAT con "
+                "tarifa 2026: la cuenta se hace a mano)"
+            )
     else:
         pact_txt = f"{_pesos(val_pact)}"
 

@@ -250,8 +250,12 @@ class TestSoatPorcentajeSinBase:
         # SOAT base implícito EPS ≈ 90_000 / 0.95 ≈ 94_737
         assert abs(rec["soat_base_eps"] - 94_736.84) < 1
 
-    def test_calcula_pactado_desde_facturado(self):
-        """Si solo tengo facturado, el pactado_calc debería ser ≈ facturado."""
+    def test_lo_pactado_ya_no_sale_de_lo_facturado(self):
+        """05-10-2026 (aprobado por Yesid). Antes: «si solo tengo facturado, el
+        pactado_calc debería ser ≈ facturado», y así lo pactado cuadraba
+        siempre. Ahora lo pactado queda sin dato y la tarifa SOAT 2026 del CUPS
+        viaja aparte (`soat_2026`); el análisis la vuelve lo pactado solo si el
+        servicio es de 2026 (ver `test_la_cuenta_soat_con_la_tabla_oficial`)."""
         t = _tarifa(tipo_tarifa="SOAT_PORCENTAJE", factor_ajuste=-5.0, valor_pactado=0)
         db = self._db_mock(t)
         r = evaluar_glosa_tarifa(
@@ -261,5 +265,5 @@ class TestSoatPorcentajeSinBase:
             valor_facturado=114_900,
             valor_objetado=24_900,
         )
-        # valor_pactado_calc = (114_900/0.95) × 0.95 = 114_900
-        assert abs(r["valor_pactado_calc"] - 114_900) < 1
+        assert r["valor_pactado_calc"] == 0
+        assert "soat_2026" in r

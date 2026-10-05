@@ -13,9 +13,11 @@ el valor pactado se lee directo del anexo del contrato cargado en la base:
 tarifa de VALOR FIJO, renglón que no se contradice a sí mismo y con número de
 contrato. No se escribe nunca:
 
-- con una tarifa «SOAT −X %» sin la base SOAT del servicio: ahí
-  `evaluar_glosa_tarifa` saca la base de lo facturado, y «lo pactado» sale
-  igual a lo facturado por construcción;
+- con una tarifa «SOAT −X %» sin la base SOAT 2026 comprobada. Desde el
+  05-10-2026 (aprobado por Yesid) la base sale de la Circular 047 —un solo
+  código SOAT con tarifa directa para el CUPS— y solo cuando el análisis
+  comprueba que el servicio es de 2026 (`base_soat_comprobada`). Antes salía
+  de lo facturado, y «lo pactado» daba lo mismo que lo facturado;
 - con el catálogo oficial cuando no hay contrato (tarifa propia del HUS o
   SOAT): eso no es un valor pactado;
 - con un facturado supuesto: lo facturado y lo reconocido entran solo si la
@@ -55,6 +57,9 @@ class CuentaDeTarifa:
     vigencia: str = ""  # «, CON VIGENCIA DEL … AL …» o vacío
     pactado: float = 0.0
     comparaciones: tuple[str, ...] = ()  # lo facturado y lo reconocido, si se leyeron
+    # La base SOAT 2026 comprobada (`base_soat_comprobada`), en las filas «SOAT
+    # ± X %»; None en las de valor fijo.
+    soat: dict | None = None
 
     @property
     def parrafo(self) -> str:
@@ -73,6 +78,8 @@ class CuentaDeTarifa:
         mismo = bool(self.contrato) and _normalizado(self.contrato) in _normalizado(
             contrato_ya_nombrado
         )
+        if self.soat:
+            return " ".join([self._la_cuenta_soat(mismo)] + list(self.comparaciones))
         donde = (
             "EN EL ANEXO TARIFARIO DE ESE CONTRATO"
             if mismo
@@ -81,9 +88,40 @@ class CuentaDeTarifa:
         frases = [f"LA TARIFA {self.servicio} CONSTA {donde}: {_pesos(self.pactado)}."]
         return " ".join(frases + list(self.comparaciones))
 
+    def _la_cuenta_soat(self, mismo: bool) -> str:
+        """«SE PACTÓ COMO SOAT MENOS 15 %… CÓDIGO 19290, DE 1,81 UVB…» (05-10-2026)."""
+        s = self.soat or {}
+        factor = float(s.get("factor_pct") or 0.0)
+        como = f"SOAT {'MENOS' if factor < 0 else 'MÁS'} {_porcentaje(abs(factor))} %"
+        donde = (
+            "EN ESE CONTRATO" if mismo else f"EN EL CONTRATO {self.contrato.upper()}{self.vigencia}"
+        )
+        ajuste = "EL DESCUENTO" if factor < 0 else "EL AJUSTE"
+        return (
+            f"LA TARIFA {self.servicio} SE PACTÓ {donde} COMO {como}. EN EL MANUAL "
+            "TARIFARIO SOAT 2026 (CIRCULAR EXTERNA 047 DE 2025 DEL MINISTERIO DE SALUD) "
+            f"ESE SERVICIO CORRESPONDE AL CÓDIGO SOAT {s.get('codigo_soat')}, DE "
+            f"{_uvb(s.get('uvb'))} UVB: CON LA UVB DE $ 12.110 SON "
+            f"{_pesos(float(s.get('valor_pleno') or 0))}, AJUSTADO A LA CENTENA MÁS PRÓXIMA, "
+            f"Y CON {ajuste} PACTADO, {_pesos(self.pactado)}."
+        )
+
 
 def _pesos(valor: float) -> str:
     return "$ " + f"{int(round(valor)):,}".replace(",", ".")
+
+
+def _porcentaje(valor: float) -> str:
+    """15.0 → «15»; 12.5 → «12,5»."""
+    return f"{valor:.2f}".rstrip("0").rstrip(".").replace(".", ",")
+
+
+def _uvb(valor) -> str:
+    """1.81 → «1,81»: la coma decimal, como se escribe en Colombia."""
+    try:
+        return f"{float(valor):.2f}".replace(".", ",")
+    except (TypeError, ValueError):
+        return str(valor or "")
 
 
 def _fecha(iso) -> str:
@@ -119,18 +157,30 @@ def _es_del_contrato_vigente(tarifa: dict, eps: str, fecha_servicio) -> bool:
     if dia is None or not eps:
         return False
     try:
-        from app.services.malla_contractual import _clave_numero, vigente
+        from app.services.malla_contractual import _clave_numero, contratos_de, vigente
 
         contrato = vigente(eps, dia)
+        # DOS CONTRATOS A LA VEZ (05-10-2026). COOSALUD tiene el subsidiado y
+        # el contributivo vigentes al mismo tiempo, y `vigente` escoge uno (el
+        # subsidiado, hasta el 30-04-2026): una fila del anexo del contributivo
+        # nunca pasaba, y su cuenta no salía. Lo destapó la prueba de la cuenta
+        # SOAT. Vale cualquier contrato del MISMO pagador que regía ese día; los
+        # de otro pagador (la Policía y su contrato de oncología) no se mezclan.
+        candidatos = (
+            [c for c in contratos_de(eps) if c.vigente_en(dia) and c.pagador == contrato.pagador]
+            if contrato is not None
+            else []
+        )
     except Exception:  # noqa: BLE001 — sin la malla no se afirma nada
         return False
-    if contrato is None:
-        return False
     de_la_fila = _clave_numero(str(tarifa.get("contrato_numero") or ""))
-    de_la_malla = _clave_numero(contrato.numero or "")
-    if len(de_la_fila) < 6 or not de_la_malla:
+    if len(de_la_fila) < 6:
         return False
-    if de_la_fila not in de_la_malla and de_la_malla not in de_la_fila:
+    if not any(
+        (de_la_malla := _clave_numero(c.numero or ""))
+        and (de_la_fila in de_la_malla or de_la_malla in de_la_fila)
+        for c in candidatos
+    ):
         return False
     desde, hasta = (
         _una_fecha(tarifa.get("vigencia_desde")),
@@ -167,6 +217,14 @@ def tarifa_pactada_comprobada(
         return False
     if str(tarifa.get("tipo_tarifa") or "VALOR_FIJO").upper() != "VALOR_FIJO":
         return False
+    if not _fila_del_contrato_que_regia(info_tarifa, tarifa, eps, fecha_servicio):
+        return False
+    return _pactado(info_tarifa) > 0
+
+
+def _fila_del_contrato_que_regia(info_tarifa: dict, tarifa: dict, eps: str, fecha_servicio) -> bool:
+    """Fila que no se contradice, que no es el catálogo, con número de contrato,
+    del contrato de la malla que regía el día del servicio."""
     if info_tarifa.get("tarifa_verificada") is False or _es_del_catalogo_oficial(tarifa):
         return False
     contrato_up = str(tarifa.get("contrato_numero") or "").strip().upper()
@@ -178,9 +236,76 @@ def tarifa_pactada_comprobada(
         or "NO CITAR" in contrato_up
     ):
         return False
-    if not _es_del_contrato_vigente(tarifa, eps, fecha_servicio):
-        return False
-    return _pactado(info_tarifa) > 0
+    return _es_del_contrato_vigente(tarifa, eps, fecha_servicio)
+
+
+def base_soat_comprobada(
+    info_tarifa: dict | None, *, eps: str = "", fecha_servicio=None
+) -> dict | None:
+    """La base SOAT 2026 de una fila «SOAT ± X %», si el análisis la comprobó.
+
+    05-10-2026 (aprobado por Yesid). La pone `glosa_service._con_la_base_soat`
+    cuando el CUPS tiene una sola tarifa SOAT 2026 directa y el servicio es de
+    2026. Además, lo mismo que se le exige a la de valor fijo: fila que no se
+    contradice, con contrato, del contrato de la malla que regía ese día.
+    El texto fijo «COINCIDE EXACTAMENTE» no la usa: sigue solo con valor fijo
+    (decisión de Yesid del 01-10).
+    """
+    if not isinstance(info_tarifa, dict) or not info_tarifa.get("encontrada"):
+        return None
+    base = info_tarifa.get("base_soat_comprobada")
+    tarifa = info_tarifa.get("tarifa") or {}
+    if not isinstance(base, dict) or not isinstance(tarifa, dict):
+        return None
+    if str(tarifa.get("tipo_tarifa") or "").upper() != "SOAT_PORCENTAJE":
+        return None
+    if not _fila_del_contrato_que_regia(info_tarifa, tarifa, eps, fecha_servicio):
+        return None
+    return base if _pactado(info_tarifa) > 0 else None
+
+
+def aviso_de_la_cuenta_soat(info_tarifa: dict | None, *, eps: str = "", fecha_servicio=None) -> str:
+    """Lo que el auditor tiene que saber de la cuenta SOAT, o vacío si no aplica.
+
+    05-10-2026 (aprobado por Yesid: «si no se cumple, no calcula y lo dice»).
+    Con la cuenta hecha pero la fila de un contrato que no regía ese día, la
+    cuenta no va al escrito, y el recuadro lo dice.
+    """
+    if not isinstance(info_tarifa, dict) or not info_tarifa.get("encontrada"):
+        return ""
+    tarifa = info_tarifa.get("tarifa") or {}
+    if str(tarifa.get("tipo_tarifa") or "").upper() != "SOAT_PORCENTAJE":
+        return ""
+    factor = float(tarifa.get("factor_ajuste") or 0.0)
+    contrato = str(tarifa.get("contrato_numero") or "sin número").strip()
+    pacto = (
+        f"El contrato {contrato} pacta SOAT {'menos' if factor < 0 else 'más'} "
+        f"{_porcentaje(abs(factor))} %"
+    )
+    base = info_tarifa.get("base_soat_comprobada")
+    if isinstance(base, dict):
+        return (
+            f"{pacto}. Código SOAT {base.get('codigo_soat')} (Circular 047 de 2025): "
+            f"{_uvb(base.get('uvb'))} UVB × $ 12.110 = {_pesos(float(base.get('valor_pleno') or 0))}, "
+            f"a la centena. Con el {_porcentaje(abs(factor))} % "
+            f"{'de descuento' if factor < 0 else 'de ajuste'}: "
+            f"{_pesos(float(base.get('pactado') or 0))}. Que el servicio es de 2026 lo dice "
+            f"{base.get('origen_del_anio') or 'la fecha del servicio'}."
+            + (
+                ""
+                if base_soat_comprobada(info_tarifa, eps=eps, fecha_servicio=fecha_servicio)
+                else " Esta cuenta NO va en el escrito: la fila del anexo no es de un contrato "
+                "de la malla que regía el día del servicio. Revise el contrato antes de usarla."
+            )
+        )
+    motivo = info_tarifa.get("base_soat_motivo") or (
+        ""
+        if info_tarifa.get("soat_2026")
+        else "el CUPS no tiene un solo código SOAT con tarifa directa en la Circular 047"
+    )
+    if not motivo:
+        return ""
+    return f"{pacto}, y el motor no hizo la cuenta: {motivo}. Hágala a mano antes de radicar."
 
 
 def cuenta_de_tarifa(
@@ -194,7 +319,10 @@ def cuenta_de_tarifa(
     """La cuenta de la glosa, o None si el motor no tiene cifras comprobadas."""
     if not str(codigo_glosa or "").strip().upper().startswith("TA"):
         return None
-    if not tarifa_pactada_comprobada(info_tarifa, eps=eps, fecha_servicio=fecha_servicio):
+    soat = base_soat_comprobada(info_tarifa, eps=eps, fecha_servicio=fecha_servicio)
+    if soat is None and not tarifa_pactada_comprobada(
+        info_tarifa, eps=eps, fecha_servicio=fecha_servicio
+    ):
         return None
     tarifa = info_tarifa.get("tarifa") or {}
     contrato = str(tarifa.get("contrato_numero") or "").strip()
@@ -294,4 +422,5 @@ def cuenta_de_tarifa(
         vigencia=vigencia,
         pactado=pactado,
         comparaciones=tuple(comparaciones),
+        soat=soat,
     )
