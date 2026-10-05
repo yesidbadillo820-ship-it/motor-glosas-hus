@@ -10,6 +10,71 @@
 
 ---
 
+### La corrida real del bot de pendientes: de 11.371 a 601, con evidencia (05-10, tarde)
+
+**Lo que llegó:** el Excel de la primera corrida real
+(`PENDIENTES_DGH_20261005_1041.xlsx`). El bot revisó 3.306 archivos, encontró
+13.754 facturas y marcó **11.371 como pendientes**. Yesid pidió un informe
+claro de las pendientes reales, sin Nueva EPS.
+
+**El 11.371 no era real.** El propio autodiagnóstico del bot lo delató. Lo
+que sacaba del nombre del archivo o de la palabra «factura» coincidía con DGH
+en 90-92 %. Lo que sacaba con prefijo HUS dentro de los archivos coincidía
+solo en 11-18 %. El cuadre, número por número:
+
+- **10.757** salían **solo de archivos «SERVICIOS FACTURADOS DGH»**. No son
+  notificaciones: son exportaciones de DGH con todo lo facturado, que el
+  equipo baja para armar las OBJECIONES. Un solo archivo de Fiduprevisora
+  traía 10.610.
+- **12** eran **números de radicado** del Dispensario («Devolución de Factura
+  del Radicado No 114786»), no facturas.
+- **1** era de Nueva EPS, que se excluyó. Para el registro: en Nueva EPS
+  había 415 facturas y 414 ya están en DGH.
+- Quedan **601**, que se repartieron en 4 grupos verificados contra DGH.
+
+| Grupo | Facturas | Lo principal |
+|---|---|---|
+| **1. Faltan por subir** | 46 | ADRES paquete 31112 (18-sep): faltan 31, y 21 estaban en el archivo de OBJECIONES. Ese mismo día se subieron 37, así que el lote quedó a medias. Coincide con el rechazo de DGH del 17-09 por el código del servicio. |
+| **2. Confirmar con DGH de octubre** | 280 | Llegaron entre el 28 y el 30: NORSALUD 163 (con OBJECIONES armado y ninguna en DGH), Dispensario 57, Famisanar 31. El reporte de DGH se cortó el 30-sep a las 4 p.m. |
+| **3. Verificar con una muestra** | 76 | Devoluciones de COOSALUD del 21-sep. Las 23 que sí están se registraron el **3-sep**, no el 21: el archivo puede ser un acumulado. |
+| **4. Probablemente no son pendientes** | 199 | ADRES paquete 31073: la base del equipo (28) se subió completa el 2-sep, y el resto del reporte parece sin glosa. AXA y otras aseguradoras: la factura principal de cada carta ya está en DGH. |
+
+Se entregó el informe `INFORME_PENDIENTES_DGH_SEPTIEMBRE_2026.xlsx`. Trae:
+- LEAME;
+- un resumen por lote, con la cuenta «llegaron = ya en DGH + faltan»;
+- una hoja por grupo con la columna «Revisado»;
+- la lista de lo que no se pudo leer;
+- el cuadre.
+
+**Lo que el bot no alcanzó a revisar:**
+- 99 `.zip` que no se abrieron, 90 de ellos de FAMISANAR. FAMISANAR manda
+  sus notificaciones comprimidas, así que casi nada de FAMISANAR quedó
+  revisado.
+- 35 archivos del Dispensario con la ruta tan larga (más de 260 letras) que
+  Windows no los dejó abrir.
+- 1 PDF escaneado.
+
+**Defectos del bot a corregir (v2):**
+- ignorar las exportaciones de DGH;
+- no tomar «Radicado No» como factura;
+- leer dentro de los .zip;
+- abrir rutas largas;
+- conocer NORSALUD y Salud Mía como entidades.
+
+**Pendiente:**
+- Sacar el reporte de DGH al día para resolver el grupo 2.
+- Buscar 3 facturas de COOSALUD en DGH, que deciden el grupo 3.
+- Revisar el cargue de ADRES del 18-09 y volver a subir el archivo de
+  OBJECIONES **completo** (regla del 23-09).
+- La v2 del bot.
+
+**Lección:** la medida de calidad que el entregable trae adentro (qué
+porcentaje coincide con DGH, por cada forma de encontrar la factura) delató
+el ruido en la primera corrida real. La prueba sintética no lo podía ver,
+porque no tenía archivos «SERVICIOS FACTURADOS DGH» (mandamiento 12).
+
+---
+
 ### Las facturas que llegaron y no se subieron a DGH: bot para septiembre (05-10)
 
 **Lo que llegó:** el reporte de DGH de septiembre (`GLOSAS_SEPT_30_2026.xlsx`,
