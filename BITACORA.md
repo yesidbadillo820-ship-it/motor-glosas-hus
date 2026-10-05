@@ -29,12 +29,25 @@ regla en sus PR, solo git en el PC. Era un solo choque, dos entradas puestas en
 el mismo sitio. La otra sesión lo resolvió primero, quedándose con las dos, y
 Yesid fusionó el #867 a las 17:45.
 
-**Lo que se podría hacer de raíz, y queda para que Yesid decida (ver
-PENDIENTE):** que GitHub no corra las pruebas cuando un cambio solo toca
-bitácora o documentos. Tiene una trampa: hoy `tools/estado_revision.ps1` toma
-un commit sin ninguna revisión como «todavía corriendo», y el PC lo esperaría
-para siempre, y con él cualquier código que hubiera entrado justo antes. Hay que
-arreglar eso primero.
+**El arreglo de raíz (lo aprobó Yesid: «sí, hágalo»):**
+- GitHub ya no corre la batería si todo lo que cambia es `.md` o `docs/`,
+  ni en el PR ni al fusionar (`paths-ignore` en `.github/workflows/ci.yml`).
+  Basta un archivo de otro tipo para que corra completa, como siempre.
+- La puerta del autodespliegue (`tools/estado_revision.ps1`) ya no se queda
+  esperando una revisión que no va a llegar. Un commit de solo documentos toma
+  el veredicto del último commit de código que tiene debajo. Si ese está en
+  rojo, no se aplica. Un commit de código sin revisiones sigue esperando, igual
+  que antes. Las dos piezas usan los mismos patrones, y una prueba lo exige.
+- Probado con PowerShell de verdad, un repositorio de mentiras y un GitHub
+  simulado: 13 pruebas nuevas, y las 6 que miran lo nuevo fallan con lo de
+  antes. También con un caso real contra GitHub: el último commit de la rama
+  (solo bitácora y `CLAUDE.md`, sin ninguna revisión) daba «CORRIENDO» con el
+  script viejo, y el PC lo habría esperado para siempre. Con el nuevo da
+  «VERDE», el de la fusión del #868 que tiene debajo.
+- **Ojo en la transición:** mientras el PC no tenga este cambio, un commit de
+  solo documentos fusionado lo deja esperando. Si pasa, se destraba en el PC,
+  con la sesión normal: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
+  Cuando el PC ya lo tenga, no vuelve a pasar.
 
 ### La mesa de conciliación arma el acta con UN solo archivo, y la plantilla del acta traía datos de otras entidades (05-10, noche)
 
@@ -23726,13 +23739,9 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   el saldo de Gemini.
 - **El valor con comas y centavos** (N17 de la batería nueva, 05-10): el
   motor deja «$1,234,500.00» tal cual en el escrito. ¿Se arregla?
-- **¿Que GitHub no corra las pruebas en los cambios de solo bitácora o
-  documentos?** Ahorraría unos 48 minutos por cada uno (el PR y la fusión).
-  Antes hay que arreglar `tools/estado_revision.ps1`: hoy un commit sin
-  ninguna revisión se toma como «todavía corriendo», y el autodespliegue lo
-  esperaría para siempre. Lo correcto es que un commit de solo documentos herede
-  el veredicto del último commit de código que tiene debajo. Ver la entrada «No
-  más PR solo de bitácora».
+- ~~¿Que GitHub no corra las pruebas en los cambios de solo bitácora o
+  documentos?~~ **Aprobado y hecho el 05-10** (ver la entrada «No más PR solo
+  de bitácora»). Ahorra unos 48 minutos por cada cambio de ese tipo.
 - **El nombre de una paciente en el historial de GitHub** (visto el 05-10).
   Ya no está en los archivos (ver la entrada «El juego dorado tenía el nombre
   de una paciente»), pero sigue en los commits desde el 21-09. El repositorio

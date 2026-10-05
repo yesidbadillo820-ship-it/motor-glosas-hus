@@ -26,8 +26,21 @@ on:
     # `motor-glosas` se queda en `push` por la razon del 21-08 que explica el
     # comentario de arriba: hay que revisar el resultado FUSIONADO.
     branches: ["main", "develop", "motor-glosas"]
+    # 05-10-2026 — UN CAMBIO DE SOLO DOCUMENTOS NO GASTA MINUTOS. Yesid lo
+    # pregunto con razon: el PR #868 traia 13 renglones de bitacora y GitHub
+    # le corrio la bateria completa (unos 24 minutos cobrados) y otra vez al
+    # fusionarse. Si TODO lo que cambia es `.md` o `docs/`, no se corre nada.
+    # Basta un archivo de otro tipo para que corra completo, como siempre.
+    #
+    # El autodespliegue no se queda esperando una revision que no va a
+    # llegar: `tools/estado_revision.ps1` le da a un commit de solo
+    # documentos el veredicto del ultimo commit de codigo que tiene debajo, y
+    # usa los MISMOS dos patrones. Si se cambian aqui, se cambian alla (una
+    # prueba lo exige).
+    paths-ignore: ["**.md", "docs/**"]
   pull_request:
     branches: ["main", "develop", "motor-glosas"]
+    paths-ignore: ["**.md", "docs/**"]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
