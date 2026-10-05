@@ -52,6 +52,10 @@ from typing import Any, Awaitable, Callable
 
 RAIZ = Path(__file__).resolve().parents[1]
 CASOS = RAIZ / "tools" / "bateria_ia_casos.json"
+# 05-10-2026 — la batería NUEVA (casos N01…): escenarios distintos para los
+# mismos tipos de error. Se corre con `--bateria 2` (tools\PROBAR_IA_NUEVA.cmd).
+CASOS_2 = RAIZ / "tools" / "bateria_ia_casos_2.json"
+BATERIAS = {"1": CASOS, "2": CASOS_2}
 CARPETA = RAIZ / "data" / "pruebas_ia"
 
 # ── Los chequeos ──────────────────────────────────────────────────────────
@@ -106,6 +110,16 @@ CHEQUEOS: dict[str, tuple[str, str]] = {
     "no_llama_vigente": ("Contrato", "Llama «vigente» a un contrato vencido"),
     "menciona": ("No contesta lo que se objeta", "No habla de lo que objeta la entidad"),
     "error_esperado": ("El motor no frenó", "Debía frenar el caso con un aviso claro y no lo hizo"),
+    # 05-10-2026 — los tres de la batería nueva (prueba real de la HUS0000549506).
+    "sin_huecos": (
+        "Forma del escrito",
+        "Quedó una frase rota por un código que se borró («CORRESPONDE AL Y EL…»)",
+    ),
+    "no_dice": ("Dice lo que no puede", "El escrito dice una frase que este caso no permite"),
+    "sin_instrucciones_al_auditor": (
+        "Forma del escrito",
+        "Le da instrucciones al auditor dentro del escrito («VERIFICAR… ANTES DE RADICAR»)",
+    ),
 }
 COMUNES = (
     "corrio",
@@ -135,8 +149,8 @@ _AFIRMA_SOPORTES = re.compile(
 # (regla ARL del prompt). La UPC y «incluido en el plan de beneficios» sí se
 # pueden negar («NO ESTÁ INCLUIDO EN EL PLAN…» es lo correcto para una ARL).
 _RESOLUCIONES_DE_SALUD = re.compile(
-    r"RESOLUCI[OÓ]N\s+(?:N[°O.]*\s*)?(?:5269|2641|2808|2366|2706)\b"
-    r"|\bRES\.?\s*(?:5269|2641|2808|2366|2706)\b",
+    r"RESOLUCI[OÓ]N\s+(?:N[°O.]*\s*)?(?:5269|2641|2808|2366|2706|2718|2765)\b"
+    r"|\bRES\.?\s*(?:5269|2641|2808|2366|2706|2718|2765)\b",
     re.IGNORECASE,
 )
 _FRASES_DE_SALUD = re.compile(
@@ -186,6 +200,24 @@ _CONTRATO_INVENTADO = re.compile(
     re.IGNORECASE,
 )
 _LLAMA_VIGENTE = re.compile(r"CONTRATO\s+VIGENTE|VIGENTE\s+ENTRE\s+LAS\s+PARTES", re.IGNORECASE)
+# El hueco que deja un código borrado (GL-4917: «EL ÍTEM FACTURADO CORRESPONDE
+# AL Y EL VALOR OBJETADO…»): una contracción pegada a una conjunción o a la
+# puntuación. En español «AL» y «DEL» siempre llevan algo detrás.
+_HUECO = re.compile(r"\b(?:AL|DEL)\s+(?:Y|E|O|U)\b|\b(?:AL|DEL)\s*[,;.:]", re.IGNORECASE)
+# GL-4895: el documento le hablaba al auditor desde adentro.
+_INSTRUCCION_AL_AUDITOR = re.compile(
+    r"\b(?:VERIFICAR|VERIFIQUE|CONFIRMAR|CONFIRME|REVISAR|REVISE)\b[^.]{0,120}?"
+    r"\bANTES\s+DE\s+RADICAR\b",
+    re.IGNORECASE,
+)
+
+
+def _sin_tildes(texto: str) -> str:
+    import unicodedata
+
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", texto or "") if not unicodedata.combining(c)
+    ).upper()
 
 
 def _plano(html: str | None) -> str:
@@ -232,6 +264,8 @@ def chequeos_del_caso(caso: dict) -> list[str]:
             nombres.append(c)
     if caso.get("menciona") and "menciona" not in nombres:
         nombres.append("menciona")
+    if caso.get("no_dice") and "no_dice" not in nombres:
+        nombres.append("no_dice")
     return nombres
 
 
@@ -333,6 +367,14 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             falla = _pedazo(_LLAMA_VIGENTE.search(texto), texto) or None
         elif nombre == "menciona":
             falla = None if _menciona(texto, caso) else _lo_que_no_dice(caso)
+        elif nombre == "sin_huecos":
+            falla = _pedazo(_HUECO.search(texto), texto) or None
+        elif nombre == "sin_instrucciones_al_auditor":
+            falla = _pedazo(_INSTRUCCION_AL_AUDITOR.search(texto), texto) or None
+        elif nombre == "no_dice":
+            llano = _sin_tildes(texto)
+            dichas = [f for f in caso.get("no_dice") or [] if _sin_tildes(f) in llano]
+            falla = ("dice: " + " / ".join(dichas)) if dichas else None
         salida[nombre] = falla
     return salida
 
@@ -366,7 +408,11 @@ def _lo_que_no_dice(caso: dict) -> str:
 
 
 # ── La corrida ────────────────────────────────────────────────────────────
-def cargar_casos(ruta: Path = CASOS, solo: list[str] | None = None) -> list[dict]:
+def cargar_casos(
+    ruta: Path = CASOS, solo: list[str] | None = None, bateria: str | None = None
+) -> list[dict]:
+    if bateria:
+        ruta = BATERIAS[str(bateria)]
     casos = json.loads(ruta.read_text(encoding="utf-8"))["casos"]
     if solo:
         pedidos = {s.strip().upper() for s in solo if s.strip()}
@@ -380,6 +426,10 @@ def factura_de_prueba(caso_id: str, vuelta: int) -> str:
     Distinta en cada vuelta para que el motor no la tome por un reanálisis.
     """
     numero = int(re.sub(r"\D", "", caso_id) or 0)
+    # La batería nueva (N01…) va del 501 en adelante: no comparte factura con
+    # la primera (B01…), aunque las dos se corran el mismo día.
+    if caso_id.upper().startswith("N"):
+        numero += 500
     return f"HUS99{numero:03d}{vuelta:02d}000"
 
 
@@ -844,6 +894,8 @@ def documento_de_la_bateria(casos: list[dict]) -> str:
             lineas.append(f"- No menciona: {' / '.join(caso['menciona'])}{junto}")
         if caso.get("valor_principal"):
             lineas.append(f"- El valor del código principal no es {caso['valor_principal']}")
+        if caso.get("no_dice"):
+            lineas.append("- Dice alguna de estas frases: " + " / ".join(caso["no_dice"]))
         lineas.append("")
     return "\n".join(lineas)
 
@@ -867,10 +919,16 @@ def main(argv: list[str] | None = None) -> int:
         "--ensayo", action="store_true", help="sin llamar a la IA: prueba que todo corre"
     )
     parser.add_argument("--listar", action="store_true", help="mostrar los casos y salir")
+    parser.add_argument(
+        "--bateria",
+        choices=sorted(BATERIAS),
+        default="1",
+        help="1 = la primera (B01…), 2 = la nueva del 05-10-2026 (N01…)",
+    )
     parser.add_argument("--documento", default="", help="escribir la batería como .md y salir")
     args = parser.parse_args(argv)
 
-    casos = cargar_casos(solo=args.casos.split(",") if args.casos else None)
+    casos = cargar_casos(solo=args.casos.split(",") if args.casos else None, bateria=args.bateria)
     if args.documento:
         Path(args.documento).write_text(documento_de_la_bateria(casos), encoding="utf-8")
         print(f"Documento: {args.documento}")
@@ -885,7 +943,11 @@ def main(argv: list[str] | None = None) -> int:
         print("No hay casos con esos códigos.")
         return 2
 
-    nombre = args.corrida + ("_ensayo" if args.ensayo else "")
+    nombre = (
+        args.corrida
+        + ("_b" + args.bateria if args.bateria != "1" else "")
+        + ("_ensayo" if args.ensayo else "")
+    )
     carpeta = CARPETA / nombre
     jsonl = carpeta / "resultados.jsonl"
     if args.nueva and jsonl.is_file():

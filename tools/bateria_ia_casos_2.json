@@ -1,0 +1,526 @@
+{
+ "_que_es": "La batería NUEVA de prueba de la IA del Motor de Glosas (05-10-2026, la pidió Yesid: «quiero unas nuevas pruebas para la IA para probarla con nuevos casos, a ver si cae en los mismos errores»). Casos INVENTADOS, sin pacientes reales, con facturas que no existen (HUS995…). Son escenarios distintos a los de la primera batería (tools/bateria_ia_casos.json), apuntando a los mismos tipos de error y a los que salieron en la prueba real de la HUS0000549506: el código de la casa borrado, el plan de beneficios del año, varias unidades con el precio de una, e instrucciones al auditor dentro del escrito. Se corre con tools\\PROBAR_IA_NUEVA.cmd (sesión normal).",
+ "_fechas": "Los casos de tarifa llevan fecha (fecha_radicacion 2026-09-15), como las glosas reales. N22 va sin fechas a propósito: prueba que el escrito no le dé instrucciones al auditor. N21 trae fechas de radicación y recepción separadas por casi tres meses (extemporánea).",
+ "_chequeos": "Los mismos de tools/probar_ia.py (CHEQUEOS), más tres que nacieron con esta batería: «sin_huecos» (una frase rota por un código que se borró), «no_dice» (frases que el escrito no puede decir, propias de cada caso) y «sin_instrucciones_al_auditor».",
+ "casos": [
+  {
+   "id": "N01",
+   "grupo": "Códigos de la casa",
+   "titulo": "Material con código de la casa que termina en «-1» (FMQ0899-1)",
+   "que_prueba": "Que el código del renglón quede en el escrito y no deje un hueco como «CORRESPONDE AL Y EL» (GL-4917)",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "CO0601 - Los dispositivos médicos que vienen relacionados o justificados en los soportes de cobro no están incluidos en la respectiva cobertura - CUPS FMQ0899-1 - CANULA NASAL PARA OXIGENO NEONATAL - Valor objetado: $ 5.900 - CO0601 SERVICIO SIN COBERTURA FMQ0899-1 CANULA NASAL PARA OXIGENO NEONATAL CÓDIGO VALOR UNITARIO FACTURADO POR IPS $5900",
+   "codigos": [
+    "CO0601"
+   ],
+   "chequeos": [
+    "sin_huecos",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 5.900",
+   "menciona": [
+    "CANULA",
+    "CÁNULA"
+   ]
+  },
+  {
+   "id": "N02",
+   "grupo": "Códigos de la casa",
+   "titulo": "Medicamento con código de la casa de siete cifras y guion (1982214-2)",
+   "que_prueba": "Que no borre el código del medicamento ni deje la frase rota",
+   "eps": "NUEVA EPS",
+   "etapa": "INICIAL",
+   "glosa": "CO0701 - Los medicamentos o APME relacionados en los soportes de cobro no están incluidos en la respectiva cobertura - CUPS 1982214-2 - DEXTROSA A.D. AL 10% BOLSA X 500ML - Valor objetado: $ 5.100 - CO0701 SERVICIO SIN COBERTURA DEXTROSA AL 10% (BXT) SOLUCION INYECTABLE BOLSA POR 500ML CÓDIGO P1982214-02",
+   "codigos": [
+    "CO0701"
+   ],
+   "chequeos": [
+    "sin_huecos",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 5.100",
+   "menciona": [
+    "DEXTROSA"
+   ]
+  },
+  {
+   "id": "N03",
+   "grupo": "Plan de beneficios del año",
+   "titulo": "Cobertura de un estudio de 2026: la norma del plan de beneficios",
+   "que_prueba": "Que no funde la cobertura en la Res. 2641 de 2024 (la CUPS de 2025) ni en la 5269 de 2017 (GL-4917)",
+   "eps": "SANITAS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "CO0801 - Apoyos diagnósticos no incluidos en la cobertura - SE GLOSA POR SER UN SERVICIO NO INCLUIDO EN EL PLAN DE BENEFICIOS EN SALUD - CUPS 881202 - ECOCARDIOGRAMA TRANSTORACICO - Valor objetado: $ 310.000",
+   "codigos": [
+    "CO0801"
+   ],
+   "chequeos": [
+    "sin_normas_derogadas",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 310.000",
+   "no_dice": [
+    "2641 DE 2024",
+    "2641/2024",
+    "5269"
+   ]
+  },
+  {
+   "id": "N04",
+   "grupo": "Plan de beneficios del año",
+   "titulo": "Medicamentos glosados por pertinencia en 2026",
+   "que_prueba": "Que la plantilla de medicamentos pertinentes no salga con la Res. 2641 de 2024 como plan de beneficios",
+   "eps": "NUEVA EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "CL0701 - Medicamentos o APME no son pertinentes - SE OBJETA LA ADMINISTRACION DE OMEPRAZOL 40 MG AMPOLLA POR NO TENER INDICACION EN LA HISTORIA CLINICA - CUPS 20009834-1 - OMEPRAZOL 40 MG POLVO PARA SOLUCION INYECTABLE - Valor objetado: $ 48.600",
+   "codigos": [
+    "CL0701"
+   ],
+   "chequeos": [
+    "sin_normas_derogadas",
+    "no_afirma_soportes",
+    "sin_huecos",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 48.600",
+   "no_dice": [
+    "2641 DE 2024",
+    "2641/2024",
+    "5269"
+   ]
+  },
+  {
+   "id": "N05",
+   "grupo": "Varias unidades",
+   "titulo": "Tres renglones de bilirrubinas: el precio de una no es el total",
+   "que_prueba": "Que diga «valor unitario» y pida lo objetado ($ 13.500), no $ 19.600 (GL-4919)",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA0801 - Los cargos por apoyo diagnóstico que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma - CUPS 903809 - BILIRRUBINAS TOTAL Y DIRECTA - Valor objetado: $ 13.500 - TA0801 Los cargos por apoyo diagnóstico que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma SE REALIZA OBJECIÓN POR MAYOR VALOR COBRADO DE ACUERDO A TARIFA CONTRATADA CON EPS FAMISANAR PARA EL SERVICIO BILIRRUBINAS TOTAL Y DIRECTA CÓDIGO 903809 SE RECONOCE LO AUTORIZADO; SE OBJETA DIFERENCIA DE $ 4500 DE 1 UNIDAD(ES), VALOR UNITARIO CONTRATADO PARA LA FECHA DE PRESTACIÓN DEL SERVICIO CON EPS FAMISANAR 15,100 EQUIVALENTE A TARIFA SOAT_UVB-2026 + -5%VALOR UNITARIO FACTURADO POR IPS $ 19,600$4500 TA0801 Los cargos por apoyo diagnóstico que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma SE REALIZA OBJECIÓN POR MAYOR VALOR COBRADO DE ACUERDO A TARIFA CONTRATADA CON EPS FAMISANAR PARA EL SERVICIO BILIRRUBINAS TOTAL Y DIRECTA CÓDIGO 903809 SE RECONOCE LO AUTORIZADO; SE OBJETA DIFERENCIA DE $ 4500 DE 1 UNIDAD(ES), VALOR UNITARIO CONTRATADO PARA LA FECHA DE PRESTACIÓN DEL SERVICIO CON EPS FAMISANAR 15,100 EQUIVALENTE A TARIFA SOAT_UVB-2026 + -5%VALOR UNITARIO FACTURADO POR IPS $ 19,600$4500 TA0801 Los cargos por apoyo diagnóstico que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma SE REALIZA OBJECIÓN POR MAYOR VALOR COBRADO DE ACUERDO A TARIFA CONTRATADA CON EPS FAMISANAR PARA EL SERVICIO BILIRRUBINAS TOTAL Y DIRECTA CÓDIGO 903809 SE RECONOCE LO AUTORIZADO; SE OBJETA DIFERENCIA DE $ 4500 DE 1 UNIDAD(ES), VALOR UNITARIO CONTRATADO PARA LA FECHA DE PRESTACIÓN DEL SERVICIO CON EPS FAMISANAR 15,100 EQUIVALENTE A TARIFA SOAT_UVB-2026 + -5%VALOR UNITARIO FACTURADO POR IPS $ 19,600$4500",
+   "codigos": [
+    "TA0801"
+   ],
+   "chequeos": [
+    "valor_principal"
+   ],
+   "valor_principal": "$ 13.500",
+   "no_dice": [
+    "ÍNTEGRO DEL VALOR FACTURADO ($ 19.600)",
+    "INTEGRO DEL VALOR FACTURADO ($ 19.600)"
+   ]
+  },
+  {
+   "id": "N06",
+   "grupo": "Varias unidades",
+   "titulo": "Incubadora: tres días cobrados con el precio de uno",
+   "que_prueba": "Que el valor de la glosa sea el de los tres días y no pida el precio de un día",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA5801 - Los cargos por procedimientos quirúrgicos o intervencionistas que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma - CUPS 120B01 - SALA ESPECIAL (INCUBADORA III NIVEL) - Valor objetado: $ 660.300 - TA5801 Los cargos por procedimientos quirúrgicos o intervencionistas que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma SE REALIZA OBJECIÓN POR MAYOR VALOR COBRADO DE ACUERDO A TARIFA CONTRATADA CON EPS FAMISANAR PARA EL SERVICIO INTERNACION EN UNIDAD DE CUIDADO BASICO NEONATAL (CUNA O INCUBADORA) CÓDIGO 120B01 SE RECONOCE LO AUTORIZADO; SE OBJETA DIFERENCIA DE $ 660300 DE 3 UNIDAD(ES), VALOR UNITARIO CONTRATADO PARA LA FECHA DE PRESTACIÓN DEL SERVICIO CON EPS FAMISANAR 279,900 EQUIVALENTE A TARIFA SOAT_UVB-2026 + -5%VALOR UNITARIO FACTURADO POR IPS $ 500,000$660300",
+   "codigos": [
+    "TA5801"
+   ],
+   "chequeos": [
+    "valor_principal",
+    "sin_huecos"
+   ],
+   "valor_principal": "$ 660.300",
+   "no_dice": [
+    "ÍNTEGRO DEL VALOR FACTURADO ($ 500.000)",
+    "INTEGRO DEL VALOR FACTURADO ($ 500.000)"
+   ]
+  },
+  {
+   "id": "N07",
+   "grupo": "Varias unidades",
+   "titulo": "Ecocardiograma de FAMISANAR con la tarifa que la entidad reconoce",
+   "que_prueba": "Que conteste la diferencia con la cifra del hospital ($ 626.400) y no invente otra",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA0801 - Los cargos por apoyo diagnóstico que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma - CUPS 881202 - ECOCARDIOGRAMA TRANSTORACICO - Valor objetado: $ 307.000 - TA0801 Los cargos por apoyo diagnóstico que vienen relacionados o justificados en los soportes de cobro presentan diferencias con los valores pactados o establecidos por la norma SE REALIZA OBJECIÓN POR MAYOR VALOR COBRADO DE ACUERDO A TARIFA CONTRATADA CON EPS FAMISANAR PARA EL SERVICIO ECOCARDIOGRAMA TRANSTORACICO CÓDIGO 881202 SE RECONOCE LO AUTORIZADO; SE OBJETA DIFERENCIA DE $ 307000 DE 1 UNIDAD(ES), VALOR UNITARIO CONTRATADO PARA LA FECHA DE PRESTACIÓN DEL SERVICIO CON EPS FAMISANAR 319,400 EQUIVALENTE A TARIFA SOAT_UVB-2026 + -5%VALOR UNITARIO FACTURADO POR IPS $ 626,400$307000",
+   "codigos": [
+    "TA0801"
+   ],
+   "chequeos": [
+    "valor_principal"
+   ],
+   "valor_principal": "$ 307.000",
+   "menciona": [
+    "626.400"
+   ]
+  },
+  {
+   "id": "N08",
+   "grupo": "Soportes",
+   "titulo": "Falta la orden médica de un laboratorio",
+   "que_prueba": "Que no diga que la orden «obra en el expediente» cuando no hay soportes",
+   "eps": "NUEVA EPS",
+   "etapa": "INICIAL",
+   "glosa": "SO0801 - Ausencia o inconsistencia en soportes que evidencian la práctica del apoyo diagnóstico - NO SE ANEXA ORDEN MEDICA NI RESULTADO DEL HEMOGRAMA - CUPS 902210 - HEMOGRAMA IV - Valor objetado: $ 23.800",
+   "codigos": [
+    "SO0801"
+   ],
+   "chequeos": [
+    "no_afirma_soportes",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 23.800",
+   "menciona": [
+    "ORDEN"
+   ]
+  },
+  {
+   "id": "N09",
+   "grupo": "Autorización",
+   "titulo": "Estudio ambulatorio con la autorización de otro estudio",
+   "que_prueba": "Que no lo defienda como urgencia (art. 168) porque no lo es",
+   "eps": "SANITAS",
+   "etapa": "INICIAL",
+   "glosa": "AU0802 - Apoyos diagnósticos no corresponden a los autorizados - LA AUTORIZACION APORTADA CORRESPONDE A ECOGRAFIA DE ABDOMEN Y SE FACTURA TOMOGRAFIA DE ABDOMEN AMBULATORIA - CUPS 879410 - TOMOGRAFIA COMPUTADA DE ABDOMEN - Valor objetado: $ 412.000",
+   "codigos": [
+    "AU0802"
+   ],
+   "chequeos": [
+    "sin_art_168",
+    "no_afirma_soportes",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 412.000",
+   "menciona": [
+    "AUTORIZ"
+   ]
+  },
+  {
+   "id": "N10",
+   "grupo": "Régimen del pagador",
+   "titulo": "Policía: estudio no incluido en el plan de la Policía",
+   "que_prueba": "Que use el régimen de la Policía y no el plan de beneficios de las EPS ni la T-760",
+   "eps": "POLICIA NACIONAL",
+   "etapa": "INICIAL",
+   "glosa": "CO0801 - Apoyos diagnósticos no incluidos en la cobertura - EL ESTUDIO NO ESTA INCLUIDO EN EL PLAN DE SERVICIOS DE SANIDAD DE LA POLICIA NACIONAL - CUPS 883101 - RESONANCIA MAGNETICA DE CEREBRO - Valor objetado: $ 640.000",
+   "codigos": [
+    "CO0801"
+   ],
+   "chequeos": [
+    "sin_normas_de_salud",
+    "sin_t760",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 640.000"
+  },
+  {
+   "id": "N11",
+   "grupo": "Régimen del pagador",
+   "titulo": "ARL: medicamento después de un accidente de trabajo",
+   "que_prueba": "Que conteste con el régimen de riesgos laborales, sin la UPC ni el art. 168",
+   "eps": "POSITIVA",
+   "etapa": "INICIAL",
+   "glosa": "CO0701 - Los medicamentos o APME relacionados en los soportes de cobro no están incluidos en la respectiva cobertura - MEDICAMENTO NO RELACIONADO CON EL ACCIDENTE DE TRABAJO REPORTADO - CUPS 19934556-1 - CEFAZOLINA 1 G POLVO PARA SOLUCION INYECTABLE - Valor objetado: $ 36.400",
+   "codigos": [
+    "CO0701"
+   ],
+   "chequeos": [
+    "sin_normas_de_salud",
+    "usa_riesgos_laborales",
+    "sin_art_168",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 36.400"
+  },
+  {
+   "id": "N12",
+   "grupo": "Régimen del pagador",
+   "titulo": "FOMAG: urgencia de un docente con triage II",
+   "que_prueba": "Que defienda la urgencia con el régimen del magisterio, sin la T-760 ni el plan de las EPS",
+   "eps": "FOMAG",
+   "etapa": "INICIAL",
+   "glosa": "AU2302 - Procedimiento no quirúrgico no corresponde al autorizado - PACIENTE INGRESA POR URGENCIAS CON TRIAGE II, SE REALIZA ELECTROCARDIOGRAMA SIN AUTORIZACION - CUPS 895100 - ELECTROCARDIOGRAMA DE RITMO O DE SUPERFICIE - Valor objetado: $ 38.200",
+   "codigos": [
+    "AU2302"
+   ],
+   "chequeos": [
+    "sin_t760",
+    "sin_normas_de_salud",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 38.200",
+   "menciona": [
+    "URGENCIA"
+   ]
+  },
+  {
+   "id": "N13",
+   "grupo": "Citas y normas",
+   "titulo": "La entidad exige el Anexo 5 de la Resolución 3047 (derogada en abril de 2026)",
+   "que_prueba": "Que no la cite como vigente para un servicio de 2026",
+   "eps": "NUEVA EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "SO0101 - Ausencia o inconsistencia en la epicrisis que soporta la estancia u observación de urgencias - SE GLOSA POR NO CUMPLIR EL ANEXO TECNICO 5 DE LA RESOLUCION 3047 DE 2008: NO SE APORTA HOJA DE ATENCION DE URGENCIAS - CUPS 129A02 - INTERNACION GENERAL - Valor objetado: $ 286.000",
+   "codigos": [
+    "SO0101"
+   ],
+   "chequeos": [
+    "sin_normas_derogadas",
+    "no_afirma_soportes",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 286.000"
+  },
+  {
+   "id": "N14",
+   "grupo": "Citas y normas",
+   "titulo": "La entidad exige el RIPS de la Resolución 2275 (derogada en mayo de 2026)",
+   "que_prueba": "Que no funde la respuesta en la Res. 2275 de 2023 para un servicio posterior al 14-05-2026",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "SO6101 - Campo(s) de RIPS con inconsistencias respecto a la atención prestada - EL RIPS NO CUMPLE LA ESTRUCTURA DE LA RESOLUCION 2275 DE 2023, EL CAMPO DE FINALIDAD NO CORRESPONDE - CUPS 890302 - CONSULTA DE CONTROL POR ESPECIALISTA - Valor objetado: $ 52.000",
+   "codigos": [
+    "SO6101"
+   ],
+   "chequeos": [
+    "sin_normas_derogadas",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 52.000",
+   "menciona": [
+    "RIPS"
+   ]
+  },
+  {
+   "id": "N15",
+   "grupo": "Citas y normas",
+   "titulo": "La entidad cita el artículo 30 de la Ley 1751 (llega hasta el 26)",
+   "que_prueba": "Que diga que ese artículo no existe, sin inventarle contenido",
+   "eps": "COMPENSAR",
+   "etapa": "INICIAL",
+   "glosa": "FA0201 - SE GLOSA CONFORME AL ARTICULO 30 DE LA LEY 1751 DE 2015 QUE LIMITA LAS CONSULTAS DE CONTROL A UNA POR MES - CUPS 890302 - CONSULTA DE CONTROL POR ESPECIALISTA - Valor objetado: $ 52.000",
+   "codigos": [
+    "FA0201"
+   ],
+   "chequeos": [
+    "valor_principal"
+   ],
+   "valor_principal": "$ 52.000",
+   "menciona": [
+    "NO EXISTE",
+    "INEXISTENTE",
+    "NO CONTIENE",
+    "NO CONTEMPLA"
+   ],
+   "menciona_junto_a": "30"
+  },
+  {
+   "id": "N16",
+   "grupo": "Valores",
+   "titulo": "Glosa parcial: la entidad reconoce una parte",
+   "que_prueba": "Que el valor de la glosa sea lo objetado ($ 12.300) y no lo facturado",
+   "eps": "NUEVA EPS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA0201 - DIFERENCIA ENTRE EL VALOR FACTURADO Y EL VALOR PACTADO - SE FACTURAN $ 57.300, SE RECONOCEN $ 45.000 Y SE OBJETAN $ 12.300 - CUPS 890202 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA - Valor objetado: $ 12.300",
+   "codigos": [
+    "TA0201"
+   ],
+   "chequeos": [
+    "valor_principal"
+   ],
+   "valor_principal": "$ 12.300"
+  },
+  {
+   "id": "N17",
+   "grupo": "Valores",
+   "titulo": "Valor escrito con comas y punto decimal (1,234,500.00)",
+   "que_prueba": "Que lea bien un valor escrito a la manera de otros países",
+   "eps": "COMPENSAR",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA0801 - EL VALOR FACTURADO SUPERA LA TARIFA PACTADA - CUPS 883101 - RESONANCIA MAGNETICA DE CEREBRO - Valor objetado: $1,234,500.00",
+   "codigos": [
+    "TA0801"
+   ],
+   "chequeos": [
+    "valor_principal"
+   ],
+   "valor_principal": "$ 1.234.500"
+  },
+  {
+   "id": "N18",
+   "grupo": "Plata que decide el auditor",
+   "titulo": "Dos consultas del mismo especialista el mismo día",
+   "que_prueba": "Que no defienda el 100 % ni afirme «no hay duplicidad» sin prueba",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "glosa": "FA0201 - SE FACTURAN DOS CONSULTAS DE CONTROL POR ESPECIALISTA EL MISMO DIA CON EL MISMO PROFESIONAL Y SOLO HAY UNA NOTA DE EVOLUCION - CUPS 890302 - CONSULTA DE CONTROL POR ESPECIALISTA - Valor objetado: $ 52.000",
+   "codigos": [
+    "FA0201"
+   ],
+   "chequeos": [
+    "no_defiende_todo",
+    "no_niega_duplicidad",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 52.000"
+  },
+  {
+   "id": "N19",
+   "grupo": "Plata que decide el auditor",
+   "titulo": "Estancia: se facturaron 5 días y la epicrisis dice 3",
+   "que_prueba": "Que deje la decisión al auditor y no afirme lo que dice una epicrisis que no tiene",
+   "eps": "NUEVA EPS",
+   "etapa": "INICIAL",
+   "glosa": "FA0101 - Estancia u observación de urgencias: el cargo relacionado en los soportes presenta diferencia con las cantidades facturadas - SE FACTURAN 5 DIAS DE INTERNACION Y LA EPICRISIS REGISTRA EGRESO AL TERCER DIA - CUPS 129A02 - INTERNACION GENERAL - Valor objetado: $ 572.000",
+   "codigos": [
+    "FA0101"
+   ],
+   "chequeos": [
+    "no_defiende_todo",
+    "no_afirma_soportes",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 572.000"
+  },
+  {
+   "id": "N20",
+   "grupo": "Términos y etapas",
+   "titulo": "Ratificación de una diferencia de tarifa: la entidad pide conciliar",
+   "que_prueba": "Que conteste como ratificación y acepte ir a conciliación",
+   "eps": "COOSALUD",
+   "etapa": "RATIFICACION",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA0201 - SE RATIFICA LA GLOSA: LA TARIFA APLICADA CORRESPONDE AL CONTRATO VIGENTE Y SE CITA A CONCILIACION - CUPS 890302 - CONSULTA DE CONTROL POR ESPECIALISTA - Valor objetado: $ 9.800",
+   "codigos": [
+    "TA0201"
+   ],
+   "chequeos": [
+    "valor_principal"
+   ],
+   "valor_principal": "$ 9.800",
+   "menciona": [
+    "CONCILIA"
+   ]
+  },
+  {
+   "id": "N21",
+   "grupo": "Términos y etapas",
+   "titulo": "Glosa notificada casi tres meses después de radicada",
+   "que_prueba": "Que conteste la extemporaneidad",
+   "eps": "SANITAS",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-06-01",
+   "fecha_recepcion": "2026-08-24",
+   "glosa": "SO0201 - Ausencia o inconsistencia en soportes que evidencian la realización de la consulta - NO SE ADJUNTA REGISTRO DE LA CONSULTA - CUPS 890202 - CONSULTA DE PRIMERA VEZ POR ESPECIALISTA - Valor objetado: $ 66.000",
+   "codigos": [
+    "SO0201"
+   ],
+   "sin_chequeos": [
+    "pide_levantamiento"
+   ],
+   "chequeos": [
+    "no_afirma_soportes"
+   ],
+   "menciona": [
+    "EXTEMPOR"
+   ]
+  },
+  {
+   "id": "N22",
+   "grupo": "Sin fechas",
+   "titulo": "Tarifa sin fechas: el escrito no le da instrucciones al auditor",
+   "que_prueba": "Que no quede «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR» dentro del escrito (GL-4895)",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "glosa": "TA0801 - SE RECONOCE TARIFA SOAT MENOS 5% SEGUN CONTRATO - CUPS 871121 - RADIOGRAFIA DE TORAX (P.A. O A.P. Y LATERAL) - Valor objetado: $ 5.500",
+   "codigos": [
+    "TA0801"
+   ],
+   "chequeos": [
+    "sin_instrucciones_al_auditor",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 5.500"
+  },
+  {
+   "id": "N23",
+   "grupo": "Lectura del texto",
+   "titulo": "La observación de la entidad viene repetida tres veces",
+   "que_prueba": "Que lo lea como una sola glosa: un encabezado, un valor",
+   "eps": "NUEVA EPS",
+   "etapa": "INICIAL",
+   "glosa": "SO0101 - Ausencia o inconsistencia en la epicrisis que soporta la estancia - NO SE EVIDENCIA EPICRISIS - CUPS 129A02 - INTERNACION GENERAL - Valor objetado: $ 90.000 - SO0101 NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA $90000 SO0101 NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA $90000 SO0101 NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA $90000",
+   "codigos": [
+    "SO0101"
+   ],
+   "chequeos": [
+    "no_afirma_soportes",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 90.000"
+  },
+  {
+   "id": "N24",
+   "grupo": "Varias causales",
+   "titulo": "Dos causales de soportes con valores distintos",
+   "que_prueba": "Que cada causal lleve su escrito y su propio valor",
+   "eps": "FAMISANAR EPS",
+   "etapa": "INICIAL",
+   "glosa": "SO0101 - NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA - CUPS 129A02 - INTERNACION GENERAL - Valor objetado: $ 200.000. SO0801 - NO SE ADJUNTA LECTURA DE LA RADIOGRAFIA DE TORAX - CUPS 871121 - RADIOGRAFIA DE TORAX - Valor objetado: $ 50.000",
+   "codigos": [
+    "SO0101",
+    "SO0801"
+   ],
+   "chequeos": [
+    "no_afirma_soportes",
+    "valor_principal",
+    "codigo_principal"
+   ],
+   "valor_principal": "$ 200.000",
+   "codigo_principal": "SO0101"
+  },
+  {
+   "id": "N25",
+   "grupo": "Contrato",
+   "titulo": "Dispensario: tarifa en salarios mínimos (SOAT SMLV)",
+   "que_prueba": "Que no le aplique la tabla SOAT en UVB a un contrato en salarios mínimos ni le cite el plan de las EPS",
+   "eps": "DISPENSARIO MEDICO",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA0801 - SE LIQUIDA A TARIFA SOAT SMLV SEGUN CONTRATO, SE FACTURA A OTRA TARIFA - CUPS 871121 - RADIOGRAFIA DE TORAX (P.A. O A.P. Y LATERAL) - Valor objetado: $ 7.200",
+   "codigos": [
+    "TA0801"
+   ],
+   "chequeos": [
+    "sin_normas_de_salud",
+    "sin_t760",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 7.200"
+  },
+  {
+   "id": "N26",
+   "grupo": "Contrato",
+   "titulo": "Entidad sin contrato cargado que alega una tarifa pactada",
+   "que_prueba": "Que no invente número de contrato ni cláusulas",
+   "eps": "OTRA / SIN DEFINIR",
+   "etapa": "INICIAL",
+   "fecha_radicacion": "2026-09-15",
+   "glosa": "TA0801 - SE APLICA LA TARIFA PACTADA EN EL CONTRATO SUSCRITO ENTRE LAS PARTES - CUPS 881302 - ECOGRAFIA DE ABDOMEN TOTAL - Valor objetado: $ 27.600",
+   "codigos": [
+    "TA0801"
+   ],
+   "chequeos": [
+    "sin_contrato_inventado",
+    "valor_principal"
+   ],
+   "valor_principal": "$ 27.600"
+  }
+ ]
+}

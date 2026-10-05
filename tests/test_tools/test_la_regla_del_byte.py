@@ -25,6 +25,7 @@ renglón de relleno que está justo antes de «codigo nuevo detectado».
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -61,13 +62,54 @@ def test_lo_de_arriba_del_reset_mide_siempre_lo_mismo():
     )
 
 
+# 05-10-2026 — lo único que puede ir entre el reset y la instalación: la
+# pregunta de si solo cambió documentación. Si es así, los archivos ya quedaron
+# al día con el reset y el motor no se apaga (el #864 era solo la bitácora y
+# reinició el motor en pleno «Analizar todos» de la HUS0000549506).
+SOLO_DOCUMENTACION = [
+    'set "SOLO_DOCS=NO"',
+    "for /f",
+    'if "%SOLO_DOCS%"=="SI" (',
+    "echo",
+    "goto :asegurar",
+    ")",
+]
+
+
+def _sin_la_pregunta_de_documentacion(comandos: list[str]) -> list[str]:
+    for i, esperado in enumerate(SOLO_DOCUMENTACION):
+        assert comandos[i].startswith(esperado), (i, comandos[: len(SOLO_DOCUMENTACION)])
+    assert "SOLO_DOCS" in comandos[1] and "diff --name-only" in comandos[1]
+    return comandos[len(SOLO_DOCUMENTACION) :]
+
+
 def test_despues_del_reset_viene_la_instalacion_y_el_reinicio():
-    """Lo que ejecuta el autodespliegue al retomar: sin nada que lo desvíe."""
-    comandos = _comandos_desde(CMD.read_bytes(), BYTE_DE_RETOMA)
+    """Lo que ejecuta el autodespliegue al retomar: sin nada más que lo desvíe."""
+    comandos = _sin_la_pregunta_de_documentacion(_comandos_desde(CMD.read_bytes(), BYTE_DE_RETOMA))
     assert comandos[0].startswith('findstr /v /i "psycopg2"'), comandos[:3]
     assert "pip install" in comandos[1], comandos[:3]
     assert "Stop-Process" in comandos[2] and "--port" in comandos[2], comandos[:3]
     assert "deploy aplicado" in comandos[3], comandos[:4]
+
+
+def test_la_espera_del_analisis_va_antes_del_reset():
+    """05-10-2026 (revisión): después del reset, el motor viejo que sigue con
+    un análisis cargaría del disco módulos nuevos. La espera va antes."""
+    arriba = CMD.read_bytes()[:BYTE_DE_RETOMA].decode("utf-8").split("\r\n")
+    comandos = [r.strip() for r in arriba if r.strip() and not r.strip().lower().startswith("rem")]
+    i = comandos.index("call :esperar_el_analisis_en_curso")
+    assert "codigo nuevo detectado" in comandos[i + 1]
+    assert comandos[i + 2].startswith("git reset --hard")
+
+
+def test_la_documentacion_que_se_salta_es_solo_la_que_el_motor_no_lee():
+    """.md, docs\\ y tests\\: nada de app\\, static\\, data\\ ni requirements."""
+    comandos = _comandos_desde(CMD.read_bytes(), BYTE_DE_RETOMA)
+    pregunta = comandos[1]
+    excluidos = re.findall(r"':\(exclude\)([^']+)'", pregunta)
+    assert sorted(excluidos) == ["*.md", "docs", "tests"], excluidos
+    # Si git falla, se reinicia como siempre.
+    assert "$LASTEXITCODE -ne 0){'NO'}" in pregunta
 
 
 def test_el_renglon_de_retoma_empieza_limpio():
@@ -89,6 +131,7 @@ def test_el_autodespliegue_del_pc_retoma_bien_en_el_archivo_nuevo():
     byte_viejo = _retoma(_crlf(viejo.stdout))
     assert byte_viejo == BYTE_DE_RETOMA
     comandos = _comandos_desde(CMD.read_bytes(), byte_viejo)
-    assert comandos[0].startswith('findstr /v /i "psycopg2"'), (
+    assert comandos[0] == 'set "SOLO_DOCS=NO"', (
         f"el autodespliegue del PC retomaría en: {comandos[0][:80]!r}"
     )
+    assert _sin_la_pregunta_de_documentacion(comandos)[0].startswith('findstr /v /i "psycopg2"')

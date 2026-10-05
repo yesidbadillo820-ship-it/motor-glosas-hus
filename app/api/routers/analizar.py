@@ -1325,13 +1325,26 @@ async def analizar_async(
     from app.services import resultados_analisis as _res
 
     _tid = (trace_id or "").strip() or uuid.uuid4().hex
+    # 05-10-2026 (factura HUS0000549506) — EL MISMO ANÁLISIS NO CORRE DOS
+    # VECES. Cuando el servidor no contesta (caído o reiniciándose), la
+    # pantalla reintenta el envío con el mismo número de análisis. Si el
+    # primero sí llegó, se responde con el que ya está, sin arrancar otro.
+    # Se registra ANTES de leer los archivos, de una vez y bajo candado: la
+    # lectura de un PDF grande cede el turno, y en ese rato un segundo envío
+    # con el mismo número pasaba la consulta y arrancaba otro análisis
+    # (revisión del 05-10, reproducido con un PDF de 3 MB).
+    if not _res.abrir_si_no_existe(_tid):
+        _ya = _res.consultar(_tid) or {}
+        return {"trace_id": _tid, "estado": _ya.get("estado") or "en_curso"}
     _archivos: list[tuple[str, bytes, str]] = []
-    for a in archivos or []:
-        if a is None or not a.filename:
-            continue
-        _archivos.append((a.filename, await a.read(), a.content_type or "application/pdf"))
-
-    _res.abrir(_tid)
+    try:
+        for a in archivos or []:
+            if a is None or not a.filename:
+                continue
+            _archivos.append((a.filename, await a.read(), a.content_type or "application/pdf"))
+    except Exception as e:  # noqa: BLE001 — sin los archivos no hay análisis
+        _res.cerrar_error(_tid, f"No se pudieron leer los soportes adjuntos: {str(e)[:150]}", 400)
+        raise
     _overrides = dict(getattr(request.app, "dependency_overrides", {}) or {})
     asyncio.create_task(
         _correr_analisis_en_fondo(

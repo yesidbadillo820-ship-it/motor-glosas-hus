@@ -55,12 +55,19 @@ def ocupacion():
     dice nada delicado — ni quien, ni que estaba haciendo, ni cuantos son. Solo
     cuantos segundos lleva el portal en silencio.
     """
-    from app.services import actividad
+    from app.services import actividad, resultados_analisis
 
     segundos = actividad.segundos_inactivo()
+    # 05-10-2026 (factura HUS0000549506): un análisis corriendo también es
+    # alguien trabajando, aunque la pantalla esté quieta. El autodespliegue
+    # reinició el servidor en pleno «Analizar todos» y se perdieron 20 de 22
+    # conceptos. Con `analisis_en_curso` el autodespliegue espera a que
+    # termine, aun cuando ya cumplió su hora de espera.
+    en_curso = resultados_analisis.en_curso()
     return {
         "segundos_inactivo": int(segundos),
-        "hay_gente_trabajando": actividad.hay_gente_trabajando(),
+        "hay_gente_trabajando": actividad.hay_gente_trabajando() or en_curso > 0,
+        "analisis_en_curso": en_curso,
         "umbral_segundos": actividad.SEGUNDOS_DE_SILENCIO,
     }
 

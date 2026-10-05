@@ -215,10 +215,10 @@ if "%REVISION%"=="NOCORRIO" (
 )
 
 
+call :esperar_el_analisis_en_curso
 rem  RELLENO DE LA REGLA DEL BYTE (ver la explicacion despues del git
-rem  reset). Existe para que lo de arriba mida siempre lo mismo: si se
-rem  agrega texto arriba, se quita de aqui; si se quita, se agrega.
-rem --------------------------------
+rem  reset): si se agrega texto arriba, se quita de aqui, y al reves.
+rem ------------------------------------------------------------------
 echo [%date% %time%] codigo nuevo detectado: %REMOTO:~0,7% — aplicando... >> "%LOG%"
 git reset --hard origin/motor-glosas >> "%LOG%" 2>&1
 rem ---------------------------------------------------------------
@@ -256,6 +256,23 @@ rem  data\github_token.txt (ese archivo NO se sube al repositorio) o en
 rem  la variable GITHUB_TOKEN. Sin llave, y si el repositorio es
 rem  publico, la consulta funciona igual.
 rem ---------------------------------------------------------------
+rem ---------------------------------------------------------------
+rem  SOLO DOCUMENTACION: LOS ARCHIVOS SE BAJAN, EL MOTOR NO SE APAGA
+rem  (05-10-2026).
+rem
+rem  El cambio #864 era solo la bitacora y reinicio el motor en pleno
+rem  "Analizar todos" de la factura HUS0000549506: 20 de 22 conceptos
+rem  quedaron sin dictamen. Si todo lo que cambio son .md, docs\ o
+rem  tests\ -nada que el motor lea al correr-, el git reset de arriba
+rem  ya dejo los archivos al dia y no hay nada que reiniciar.
+rem  Si la pregunta a git falla, se reinicia como siempre.
+rem ---------------------------------------------------------------
+set "SOLO_DOCS=NO"
+for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "$f=@(git -C '%REPO%' diff --name-only %LOCAL% %REMOTO% -- . ':(exclude)*.md' ':(exclude)docs' ':(exclude)tests'); if($LASTEXITCODE -ne 0){'NO'}elseif($f.Count -eq 0){'SI'}else{'NO'}"`) do set "SOLO_DOCS=%%D"
+if "%SOLO_DOCS%"=="SI" (
+  echo [%date% %time%] solo cambio documentacion o pruebas: los archivos quedan al dia y el motor sigue corriendo sin reiniciarse >> "%LOG%"
+  goto :asegurar
+)
 rem psycopg2 es solo para PostgreSQL: aca la base es SQLite, se salta
 findstr /v /i "psycopg2" "%REPO%\requirements.txt" > "%REPO%\data\requirements_local.txt"
 "%REPO%\venv\Scripts\python.exe" -m pip install -r "%REPO%\data\requirements_local.txt" -q >> "%LOG%" 2>&1
@@ -404,9 +421,66 @@ set "MINUTOS=0"
 for /f "usebackq delims=" %%M in (`powershell -NoProfile -Command "try{$t=(Get-Item '%ESPERA%').LastWriteTime; [int]((Get-Date)-$t).TotalMinutes}catch{0}"`) do set "MINUTOS=%%M"
 if not defined MINUTOS set "MINUTOS=0"
 if "%MINUTOS%"=="" set "MINUTOS=0"
+rem  LA HORA NO CORTA UN ANALISIS A MEDIAS (05-10-2026). Asi se perdio
+rem  el "Analizar todos" de la HUS0000549506: cumplida la hora, se
+rem  reinicio el motor con un concepto corriendo. Ahora, si hay un
+rem  analisis en curso, se espera a que termine; el techo de verdad
+rem  queda en 3 horas, para que nada se quede fuera todo el dia.
+if %MINUTOS% GEQ 60 if %MINUTOS% LSS 180 (
+  call :hay_un_analisis_corriendo
+  if not errorlevel 1 (
+    echo [%date% %time%] llevaba %MINUTOS% minutos esperando, pero hay un analisis corriendo: se espera a que termine >> "%LOG%"
+    exit /b 1
+  )
+)
 if %MINUTOS% GEQ 60 (
   echo [%date% %time%] llevaba %MINUTOS% minutos esperando un hueco: se aplica igual >> "%LOG%"
   exit /b 0
 )
 echo [%date% %time%] hay gente trabajando: el cambio espera un hueco ^(%MINUTOS% min^) >> "%LOG%"
 exit /b 1
+
+rem ---------------------------------------------------------------
+rem  ¿El motor esta corriendo un analisis ahora mismo? (05-10-2026)
+rem  Devuelve 0 = si, hay uno · 1 = no, o el motor no contesta.
+rem  Un motor viejo no trae el dato: cuenta como cero.
+rem ---------------------------------------------------------------
+:hay_un_analisis_corriendo
+set "CORRIENDO=0"
+for /f "usebackq delims=" %%C in (`powershell -NoProfile -Command "try{$r=Invoke-RestMethod -Uri 'http://127.0.0.1:8080/sistema/ocupacion' -TimeoutSec 5; [int]$r.analisis_en_curso}catch{0}"`) do set "CORRIENDO=%%C"
+if not defined CORRIENDO set "CORRIENDO=0"
+if "%CORRIENDO%"=="" set "CORRIENDO=0"
+if %CORRIENDO% GTR 0 exit /b 0
+exit /b 1
+
+rem ---------------------------------------------------------------
+rem  ANTES DE APLICAR, QUE TERMINE LO QUE ESTA CORRIENDO (05-10-2026).
+rem  Se llama justo antes del git reset (ver el renglon de relleno).
+rem
+rem  El registro del PC de cartera: a las 14:52:57 se pidio el
+rem  despliegue con YA, 29 segundos despues de fusionar el #864, y a
+rem  las 14:53 se apago el motor. En esos minutos corria un «Analizar
+rem  todos» de 22 conceptos de la HUS0000549506: salieron 2. Con YA no
+rem  se espera hueco -lo pide una persona-, pero un analisis a medias
+rem  se pierde igual, con lo que ya se gasto en la IA.
+rem
+rem  Se espera ANTES del git reset, no despues: con el codigo nuevo ya
+rem  en el disco, el analisis que sigue corriendo en el motor viejo
+rem  cargaria del disco los modulos nuevos que aun no tenia, y una
+rem  version mezclada falla en silencio (lo encontro la revision del
+rem  05-10). Hasta 3 minutos, con YA o sin el. Si el motor no contesta
+rem  o es uno viejo sin el dato, no hay nada que esperar.
+rem ---------------------------------------------------------------
+:esperar_el_analisis_en_curso
+set /a ESPERAS=0
+:esperar_el_analisis_otra_vez
+call :hay_un_analisis_corriendo
+if errorlevel 1 exit /b 0
+if %ESPERAS% EQU 0 echo [%date% %time%] hay un analisis corriendo: se espera hasta 3 minutos a que termine antes de aplicar el codigo nuevo >> "%LOG%"
+set /a ESPERAS+=1
+if %ESPERAS% GEQ 36 (
+  echo [%date% %time%] el analisis sigue corriendo a los 3 minutos: se aplica igual >> "%LOG%"
+  exit /b 0
+)
+ping -n 6 127.0.0.1 >nul
+goto :esperar_el_analisis_otra_vez

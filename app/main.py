@@ -1346,6 +1346,27 @@ async def lifespan(app: FastAPI):
                 with archivo_hus.open(encoding="utf-8") as _fh:
                     _data_hus = _json.load(_fh)
                 _filas_hus = _data_hus.get("plantillas", [])
+                # 05-10-2026 — dos títulos nombraban la Res. 2641 de 2024 (la
+                # CUPS de 2025) como plan de beneficios. El banco se empareja
+                # por título: se renombran en la base antes, para que las
+                # plantillas guardadas se reconozcan y no se dupliquen.
+                for _cod_t, _viejo_t, _nuevo_t in (
+                    (
+                        "CO-G01",
+                        "SERVICIO COBIJADO POR PBS — RES. 2641/2024",
+                        "SERVICIO COBIJADO POR EL PLAN DE BENEFICIOS DEL AÑO DEL SERVICIO",
+                    ),
+                    (
+                        "CL-G05",
+                        "MEDICAMENTOS PERTINENTES — PBS RES. 2641/2024 + CNPMD",
+                        "MEDICAMENTOS PERTINENTES — PLAN DE BENEFICIOS + CNPMD",
+                    ),
+                ):
+                    db.query(_PGR).filter(
+                        _PGR.eps == "GENERICO",
+                        _PGR.codigo_glosa == _cod_t,
+                        _PGR.titulo == _viejo_t,
+                    ).update({"titulo": _nuevo_t}, synchronize_session=False)
                 hus_creadas = 0
                 hus_existentes = 0
                 hus_actualizadas = 0
@@ -1386,6 +1407,28 @@ async def lifespan(app: FastAPI):
                             and any(m in arg for m in _MARCAS_NORMA_VIGENTE)
                         ):
                             existe.argumento = arg
+                            hus_actualizadas += 1
+                        # 05-10-2026 — y las tres (CO-G01, CO-G09, CL-G05) que
+                        # fundaban el plan de beneficios en la Res. 2641 de
+                        # 2024, que es la CUPS de 2025 y no rige desde el
+                        # 1-1-2026. Aprobado por Yesid: la norma del plan de
+                        # beneficios según el año del servicio (la escoge
+                        # `few_shot_gold.con_el_plan_de_beneficios_del_anio`).
+                        # Se cambia solo la norma, no el texto entero: lo
+                        # demás que se haya ajustado en la base se respeta.
+                        elif "2641 DE 2024" in _arg_bd.upper():
+                            import re as _re_pbs
+
+                            from app.services.few_shot_gold import (
+                                PLAN_DE_BENEFICIOS_SIN_FECHA as _PBS_SIN_FECHA,
+                            )
+
+                            existe.argumento = _re_pbs.sub(
+                                r"RESOLUCI[ÓO]N 2641 DE 2024",
+                                _PBS_SIN_FECHA,
+                                _arg_bd,
+                                flags=_re_pbs.IGNORECASE,
+                            )
                             hus_actualizadas += 1
                         continue
                     db.add(

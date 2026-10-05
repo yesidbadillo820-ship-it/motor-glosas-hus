@@ -70,7 +70,7 @@ FALLAN = "[3, 12, 22]"
 BANCO = """
 var FALLAN = __FALLAN__;
 // ── DOM de mentiras: lo mínimo que toca el bucle ─────────────────────────
-var _area = { innerHTML: '', querySelector: function(){ return { scrollTop: 0 }; } };
+var _area = { innerHTML: '', querySelector: function(){ return { scrollTop: 0, addEventListener: function(){} }; } };
 var _textarea = { value: '' };
 var document = {
   getElementById: function(id){

@@ -179,6 +179,48 @@ def objecion_fa_que_no_es_de_forma(codigo: str | None, texto_glosa: str | None) 
     )
 
 
+# 05-10-2026 (GL-4917 y GL-4918, factura HUS0000549506; aprobado por Yesid:
+# «Sí, según el año del servicio») — EL PLAN DE BENEFICIOS DEL AÑO DEL
+# SERVICIO. Tres plantillas del banco (CO-G01, CO-G09 y CL-G05) fundaban la
+# cobertura en la Res. 2641 de 2024, que es la CUPS de 2025 —no el plan de
+# beneficios— y está derogada desde el 1-1-2026. La IA las copia palabra por
+# palabra. El plan de beneficios de 2025 es la Res. 2718 de 2024; el de 2026,
+# la Res. 2765 de 2025 (su art. 113 deroga la 2718 desde el 1-1-2026). El banco
+# trae ahora las dos y aquí se deja la del año del servicio. Las bases que
+# todavía guardan el texto viejo, con la 2641, se corrigen igual.
+_PLAN_DE_BENEFICIOS_POR_ANIO = {
+    2025: "RESOLUCIÓN 2718 DE 2024",
+    2026: "RESOLUCIÓN 2765 DE 2025",
+}
+PLAN_DE_BENEFICIOS_SIN_FECHA = (
+    "RESOLUCIÓN 2765 DE 2025 (RESOLUCIÓN 2718 DE 2024 SI EL SERVICIO ES DE 2025)"
+)
+# De un año que el motor no tiene verificado no se escribe un número.
+_PLAN_DE_BENEFICIOS_DE_OTRO_ANIO = (
+    "RESOLUCIÓN QUE ACTUALIZÓ EL PLAN DE BENEFICIOS VIGENTE EN LA FECHA DEL SERVICIO"
+)
+_RE_PLAN_DE_BENEFICIOS_DEL_BANCO = re.compile(
+    r"RESOLUCI[ÓO]N 2765 DE 2025 \(RESOLUCI[ÓO]N 2718 DE 2024 SI EL SERVICIO ES DE 2025\)"
+    r"|RESOLUCI[ÓO]N 2641 DE 2024",
+    re.IGNORECASE,
+)
+
+
+def con_el_plan_de_beneficios_del_anio(argumento: str, anio: int | None) -> str:
+    """La plantilla del banco con la norma del plan de beneficios de ese año.
+
+    `anio` es el del servicio, probado (el de la primera atención del RIPS);
+    sin él quedan las dos normas, cada una con su año.
+    """
+    if not argumento:
+        return argumento
+    if anio is None:
+        norma = PLAN_DE_BENEFICIOS_SIN_FECHA
+    else:
+        norma = _PLAN_DE_BENEFICIOS_POR_ANIO.get(int(anio), _PLAN_DE_BENEFICIOS_DE_OTRO_ANIO)
+    return _RE_PLAN_DE_BENEFICIOS_DEL_BANCO.sub(norma, argumento)
+
+
 def obtener_ejemplos_gold(
     db,
     eps: str,
@@ -187,6 +229,7 @@ def obtener_ejemplos_gold(
     texto_glosa: str = "",
     fecha_hecho=None,
     sin_soportes: bool = False,
+    anio_del_servicio: int | None = None,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -204,6 +247,10 @@ def obtener_ejemplos_gold(
     inventadas como "Art. 10 Ley 1438" o "Art. 2 Ley 1122".
 
     Cada ejemplo: {"argumento": str, "fuente": "BANCO_HUS"|"GOLD"|"HISTORICO", "id": int}
+
+    `anio_del_servicio` (05-10-2026) es el año de la primera atención del RIPS:
+    con él, las plantillas del banco nombran el plan de beneficios de ese año
+    (`con_el_plan_de_beneficios_del_anio`). Sin él, nombran los dos.
     """
     if not db or not eps or not codigo:
         return []
@@ -317,7 +364,7 @@ def obtener_ejemplos_gold(
             .all()
         )
         for h in hus:
-            arg = (h.argumento or "").strip()
+            arg = con_el_plan_de_beneficios_del_anio((h.argumento or "").strip(), anio_del_servicio)
             if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
             # Ronda 2 12-jun-2026: plantilla genérica con contrato de OTRA

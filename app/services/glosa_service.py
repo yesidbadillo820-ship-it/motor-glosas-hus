@@ -5147,7 +5147,12 @@ _PAT_CODIGO_EN_DICTAMEN = re.compile(
     # que la entidad está pidiendo. Un código partido por la mitad no se
     # juzga: no se toca.
     r"(?:SOBRE\s+EL\s+|CON\s+|DE\s+LA\s+GLOSA\s+|GLOSA\s+)?C[ÓO]DIGO\s+"
-    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)(?![A-Z0-9])",
+    # 05-10-2026 (revisión del arreglo de la HUS0000549506) — Y TAMPOCO EL
+    # GUION. «CON CÓDIGO 1982214-2» (la dextrosa del renglón) se leía
+    # «1982214», se tomaba por un número inventado y se cambiaba por la
+    # causal, que la última milla borraba: quedaba «DEXTROSA AL 10%-2». Un
+    # código con sufijo es un código partido si se corta en el guion.
+    r"([A-Z]{2}\d{4}|\d{1,8}|N/A|N\.A\.)(?![A-Z0-9-])",
     re.IGNORECASE,
 )
 
@@ -7723,6 +7728,7 @@ def _neutralizar_cups_sin_respaldo(
     evidencia: str,
     codigo_glosa: str = "",
     rotulados: "Optional[list[str]]" = None,
+    codigo_del_renglon: "Optional[str]" = None,
 ) -> str:
     """Quita del dictamen los CUPS que no están ni en el expediente ni en el catálogo.
 
@@ -7751,6 +7757,36 @@ def _neutralizar_cups_sin_respaldo(
     def _es_la_causal_de_esta_glosa(codigo: str) -> bool:
         return bool(_propio) and codigo.upper().replace("-", "").replace(" ", "") == _propio
 
+    # El código del renglón glosado, tal como lo trae el renglón del concepto
+    # («CUPS X - servicio - Valor objetado…»). Solo ese se rescata de la regla
+    # del «-N». No sirve el extractor general sobre toda la evidencia: con el
+    # PDF al lado devuelve el primer número que pase sus filtros, y en el caso
+    # 6 devolvía la póliza «7745120-3», que es justo lo que esa regla borra
+    # (revisión del 05-10). Quien llama pasa el del texto de la glosa; sin él,
+    # se busca el renglón en la evidencia, y si no hay uno solo, no se rescata.
+    if codigo_del_renglon is None:
+        _renglon = _servicio_del_renglon_del_concepto(evidencia or "")
+        codigo_del_renglon = _renglon[0] if _renglon else ""
+    _codigo_renglon = (codigo_del_renglon or "").upper()
+
+    def _llano(codigo: str) -> str:
+        return re.sub(r"[\s\-]", "", (codigo or "").upper())
+
+    del_renglon: list[str] = []
+
+    def _sin_rotulo_de_cups(m: "re.Match[str]") -> str:
+        # 24-09-2026 — con las mayúsculas del párrafo. En el AU0602 de la
+        # 538275 (GL-4634) salió «PROCEDIMIENTO QUIRÚRGICO, código FMQ0429»:
+        # la única palabra en minúscula de un escrito en mayúsculas, que
+        # delata que alguien lo tocó.
+        etiqueta = "CÓDIGO " if _el_parrafo_va_en_mayusculas(m.string, m.start()) else "código "
+        return re.sub(
+            r"(?:C[ÓO]DIGO\s+)?CUPS\s*[:\-#]?\s*(?:N[°ºO\.]{0,2}\s*)?",
+            etiqueta,
+            m.group(0),
+            flags=re.IGNORECASE,
+        )
+
     def _sub(m: "re.Match[str]") -> str:
         codigo = m.group(1)
         if _es_la_causal_de_esta_glosa(codigo):
@@ -7765,6 +7801,15 @@ def _neutralizar_cups_sin_respaldo(
         # escrito y dispara el aviso de «revise el CUPS» por lo que nunca lo fue.
         _solo_digitos = re.sub(r"\D", "", codigo)
         if re.search(r"-\d+$", codigo) or len(_solo_digitos) >= 7:
+            # 05-10-2026 (GL-4917, HUS0000549506, concepto 1) — SALVO EL DEL
+            # RENGLÓN. Esta regla borraba «CUPS FMQ0178-5» por el «-5» del
+            # final y el escrito quedó «EL ÍTEM FACTURADO CORRESPONDE AL Y EL
+            # VALOR OBJETADO ES $ 2.000». Ese código es el que la entidad
+            # glosó: así factura el hospital el material (FMQ0178-5, FMQ0899-1)
+            # y los medicamentos (1982214-2, 29523-3). Se queda, como «código».
+            if _codigo_renglon and _llano(codigo) == _llano(_codigo_renglon):
+                del_renglon.append(codigo)
+                return _sin_rotulo_de_cups(m)
             borrados.append(codigo)
             return ""
         # 27-08-2026 — EL CÓDIGO DE LA GLOSA NUNCA ES EL DEL SERVICIO.
@@ -7790,17 +7835,7 @@ def _neutralizar_cups_sin_respaldo(
         # de CUPS, que es lo que hace el daño.
         if _cups_en_evidencia(codigo, evidencia or ""):
             despojados.append(codigo)
-            # 24-09-2026 — con las mayúsculas del párrafo. En el AU0602 de la
-            # 538275 (GL-4634) salió «PROCEDIMIENTO QUIRÚRGICO, código FMQ0429»:
-            # la única palabra en minúscula de un escrito en mayúsculas, que
-            # delata que alguien lo tocó.
-            etiqueta = "CÓDIGO " if _el_parrafo_va_en_mayusculas(m.string, m.start()) else "código "
-            return re.sub(
-                r"(?:C[ÓO]DIGO\s+)?CUPS\s*[:\-#]?\s*(?:N[°ºO\.]{0,2}\s*)?",
-                etiqueta,
-                m.group(0),
-                flags=re.IGNORECASE,
-            )
+            return _sin_rotulo_de_cups(m)
         borrados.append(codigo)
         return ""
 
@@ -7810,10 +7845,13 @@ def _neutralizar_cups_sin_respaldo(
     borrados = list(dict.fromkeys(borrados))
     if rotulados is not None:
         rotulados.extend(despojados)
+        rotulados.extend(c for c in dict.fromkeys(del_renglon) if c not in despojados)
     # El material que se calla es solo el del propio renglón glosado: otro
     # material que la IA nombre puede ser el equivocado (revisión del 29-09),
-    # y eso sí hay que confirmarlo.
-    _del_renglon = ""
+    # y eso sí hay que confirmarlo. El código del renglón que se rescató de la
+    # regla del «-N» (`del_renglon`) tampoco lleva aviso: es el que la entidad
+    # glosó, y pedir «el CUPS real» de un medicamento manda a buscar algo que
+    # no existe.
     try:
         from app.utils.parsers_glosa import _extraer_cups_servicio
 
@@ -7847,7 +7885,7 @@ def _neutralizar_cups_sin_respaldo(
             + ". Confirme que el escrito habla del material que glosó la entidad."
         )
     if not borrados:
-        return resultado if despojados else texto
+        return resultado if (despojados or del_renglon) else texto
     # Limpieza de lo que deja el hueco: paréntesis vacíos, comas sueltas,
     # conectores duplicados y espacios de más.
     resultado = re.sub(r"[\(\[]\s*[\)\]]", "", resultado)
@@ -9283,9 +9321,21 @@ def generar_texto_tarifa_match(
     else:
         frase_modalidad = f"BAJO LA MODALIDAD {modalidad}"
 
+    # 05-10-2026 (GL-4919, HUS0000549506, aprobado por Yesid: «"Unitario" y
+    # pedir lo objetado»). Las bilirrubinas eran tres renglones de $ 4.500
+    # ($ 13.500) y el escrito decía «EL VALOR FACTURADO ($ 19.600)» y pedía «EL
+    # RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO ($ 19.600)»: el precio de una
+    # sola unidad, como si fuera todo lo cobrado. La cifra que se compara con
+    # la tarifa del contrato siempre es la de una unidad, y lo que se pide es
+    # lo que la entidad objetó.
+    _lo_que_se_pide = (
+        f"EL PAGO DE LOS {val_obj_fmt} OBJETADOS"
+        if valor_objetado and valor_objetado > 0
+        else "EL PAGO DEL VALOR OBJETADO"
+    )
     return (
         f"ESE HUS NO ACEPTA LA GLOSA {codigo_glosa} INTERPUESTA POR {eps.upper()} "
-        f"POR VALOR DE {val_obj_fmt}, TODA VEZ QUE EL VALOR FACTURADO ({fact_fmt}) "
+        f"POR VALOR DE {val_obj_fmt}, TODA VEZ QUE EL VALOR UNITARIO FACTURADO ({fact_fmt}) "
         f"COINCIDE EXACTAMENTE CON LA TARIFA PACTADA EN EL {contrato} PARA EL CUPS "
         f"{cups} — {desc} — {frase_modalidad}. "
         f"LA IDENTIDAD ENTRE VALOR FACTURADO Y VALOR PACTADO CONVIERTE ESTA GLOSA "
@@ -9294,8 +9344,8 @@ def generar_texto_tarifa_match(
         f"DE COMERCIO («LOS CONTRATOS DEBERÁN CELEBRARSE Y EJECUTARSE DE BUENA FE») "
         f"Y DEL ARTÍCULO 1602 DEL CÓDIGO CIVIL («TODO CONTRATO LEGALMENTE CELEBRADO "
         f"ES UNA LEY PARA LOS CONTRATANTES»). EN CONSECUENCIA, SE SOLICITA "
-        f"RESPETUOSAMENTE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA Y EL RECONOCIMIENTO "
-        f"ÍNTEGRO DEL VALOR FACTURADO ({fact_fmt}). LA ENTIDAD PAGADORA CUENTA CON "
+        f"RESPETUOSAMENTE EL LEVANTAMIENTO INMEDIATO DE LA GLOSA Y {_lo_que_se_pide}. "
+        f"LA ENTIDAD PAGADORA CUENTA CON "
         f"10 DÍAS HÁBILES PARA PRONUNCIARSE CONFORME AL ARTÍCULO 57 DE LA LEY 1438 "
         # 05-10-2026 (aprobado por Yesid): decía que, sin respuesta, «operará el
         # silencio» a favor del hospital, y el propio prompt lo prohíbe (regla
@@ -13147,6 +13197,28 @@ class GlosaService:
                     obtener_ejemplos_gold,
                 )
 
+                # 05-10-2026 — el año del servicio para el plan de beneficios
+                # de las plantillas del banco: el de la primera atención del
+                # RIPS, que es el único que lo prueba (la radicación es
+                # posterior). Sin él, la plantilla nombra las dos normas.
+                _primera_del_rips = (
+                    getattr(_rips_servicio, "primera_fecha", None)
+                    if _rips_servicio is not None
+                    else locals().get("_primera_soat")
+                )
+                # Con fecha en el formulario (la radicación, que no dice el año
+                # del servicio) el RIPS no se había leído. Solo hace falta en
+                # cobertura y pertinencia, que son las familias cuyas
+                # plantillas nombran el plan de beneficios (revisión del 05-10).
+                if (
+                    _primera_del_rips is None
+                    and _rips_servicio is None
+                    and str(codigo_det or "")[:2].upper() in ("CO", "CL")
+                ):
+                    try:
+                        _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
+                    except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
+                        logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
                 _db_fs = SessionLocal()
                 try:
                     _ejemplos_gold = obtener_ejemplos_gold(
@@ -13156,6 +13228,7 @@ class GlosaService:
                         texto_glosa=texto_base,
                         fecha_hecho=_fecha_servicio,
                         sin_soportes=bool(_aviso_expediente_vacio),
+                        anio_del_servicio=getattr(_primera_del_rips, "year", None),
                     )
                 finally:
                     _db_fs.close()
@@ -14990,13 +15063,46 @@ class GlosaService:
         try:
             from app.services.citation_verifier import verificar_citas as _vc
 
+            # 05-10-2026 (GL-4917, decisión de Yesid) — EL PRIMER DÍA DE
+            # ATENCIÓN, para la norma derogada: si la derogaron antes de ese
+            # día, no regía para nada de lo atendido y el escrito no se radica
+            # así. Sale del RIPS que ya se leyó (gratis) o del que leyó la
+            # cuenta SOAT. Si la fecha vino del formulario —la radicación, que
+            # no dice cuándo empezó el servicio—, el RIPS se lee solo cuando el
+            # escrito sí cita una norma derogada.
+            _primer_dia = (
+                getattr(_rips_servicio, "primera_fecha", None)
+                if _rips_servicio is not None
+                else (locals().get("_primera_soat") or locals().get("_primera_del_rips"))
+            )
             # El revisor lee el escrito del hospital, no los avisos del motor.
             verif_citas = _vc(
                 _sin_la_voz_del_motor(dictamen),
                 eps=str(data.eps or ""),
                 evidencia=_evidencia_leida,
                 documentos_recibidos=_recibidos,
+                primer_dia_del_servicio=_primer_dia,
             )
+            if (
+                _primer_dia is None
+                and _rips_servicio is None
+                and any(
+                    (i or {}).get("tipo") == "NORMA_DEROGADA"
+                    for i in (verif_citas or {}).get("issues") or []
+                )
+            ):
+                try:
+                    _primer_dia = await asyncio.to_thread(_primera_fecha_del_rips, data)
+                except Exception as _e_pd:  # noqa: BLE001 — sin RIPS, el aviso queda como estaba
+                    logger.debug(f"[NORMA-DEROGADA] RIPS no leído: {_e_pd}")
+                if _primer_dia:
+                    verif_citas = _vc(
+                        _sin_la_voz_del_motor(dictamen),
+                        eps=str(data.eps or ""),
+                        evidencia=_evidencia_leida,
+                        documentos_recibidos=_recibidos,
+                        primer_dia_del_servicio=_primer_dia,
+                    )
 
             # ═══════════════════════════════════════════════════════════
             #  RED FINAL ronda 2 (12-jun-2026, fix #2): NUNCA radicar una
@@ -15024,6 +15130,7 @@ class GlosaService:
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
                             documentos_recibidos=_recibidos,
+                            primer_dia_del_servicio=locals().get("_primer_dia"),
                         )
             except Exception as _e_desc:
                 # Un fallo del descomillado jamás invalida la verificación
@@ -15546,11 +15653,15 @@ class GlosaService:
 
             _codigos_rotulados: list[str] = []
             try:
+                _codigo_del_renglon = (
+                    _servicio_del_renglon_del_concepto(texto_base or "") or ("", "")
+                )[0]
                 _dictamen_cups_respaldado = _neutralizar_cups_sin_respaldo(
                     dictamen,
                     _evidencia_leida,
                     str(locals().get("codigo_det") or ""),
                     _codigos_rotulados,
+                    codigo_del_renglon=_codigo_del_renglon,
                 )
                 if _dictamen_cups_respaldado != dictamen:
                     dictamen = _dictamen_cups_respaldado
@@ -15575,6 +15686,7 @@ class GlosaService:
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
                             documentos_recibidos=_recibidos,
+                            primer_dia_del_servicio=locals().get("_primer_dia"),
                         )
                     except Exception as _e_rev:
                         logger.debug(f"[CUPS-SIN-RESPALDO] no se pudo re-revisar: {_e_rev}")
@@ -15752,6 +15864,7 @@ class GlosaService:
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
                         documentos_recibidos=_recibidos,
+                        primer_dia_del_servicio=locals().get("_primer_dia"),
                     )
             except Exception as _e_rn:
                 logger.debug(f"[REDES-DE-NORMAS] no se pudo re-revisar: {_e_rn}")
