@@ -16,8 +16,12 @@ Se cruzan por número de factura y se arma una línea por glosa.
 
 LO QUE SE DEDUCE Y LO QUE NO. La tipificación sale del código de glosa, que
 la determina sin ambigüedad (CL→PERTINENCIA, FA→FACTURACIÓN, SO→SOPORTES,
-TA→TARIFAS). El TIPO también, pero **solo para tres de ellas**: facturación,
-soportes y tarifas son siempre ADMINISTRATIVA.
+TA→TARIFAS, CO→COBERTURA, AU→AUTORIZACIÓN). El TIPO también, pero **no para
+pertinencia**: facturación, soportes, tarifas, cobertura y autorización son
+siempre ADMINISTRATIVA — la misma regla que ya rige el archivo de OBJECIONES
+para DGH (CLAUDE.md, regla 2). CO y AU se sumaron el 05-10-2026, por decisión
+de Yesid, con la hoja de trabajo de S.O.S.: nueve glosas de cobertura que
+antes salían todas marcadas para que las definiera una persona.
 
 Las de PERTINENCIA se reparten entre MIXTA y MÉDICO —46 y 25 en el acta 709
 del Dispensario— y **eso no lo decide un código, lo decide un médico
@@ -59,16 +63,20 @@ TIPIFICACION_POR_FAMILIA: dict[str, str] = {
     "FA": "FACTURACION",
     "SO": "SOPORTES",
     "TA": "TARIFAS",
+    "CO": "COBERTURA",
+    "AU": "AUTORIZACION",
 }
 
 # ── De la tipificación al tipo de glosa ─────────────────────────────────
-# Solo estas tres son deterministas. PERTINENCIA queda fuera a propósito:
+# Todas son deterministas menos PERTINENCIA, que queda fuera a propósito:
 # se reparte entre MIXTA y MÉDICO según el caso clínico, y eso lo decide
 # una persona. Ver la cabecera del módulo.
 TIPO_POR_TIPIFICACION: dict[str, str] = {
     "FACTURACION": "ADMINISTRATIVA",
     "SOPORTES": "ADMINISTRATIVA",
     "TARIFAS": "ADMINISTRATIVA",
+    "COBERTURA": "ADMINISTRATIVA",
+    "AUTORIZACION": "ADMINISTRATIVA",
 }
 TIPIFICACION_QUE_DECIDE_UN_HUMANO = "PERTINENCIA"
 
@@ -118,6 +126,33 @@ def cod_glosa_normalizado(valor: Any) -> str:
 
 def familia_de(cod: str) -> str:
     return (cod or "")[:2].upper()
+
+
+def tipificacion_escrita(valor: Any) -> str:
+    """La tipificación tal como la escribió el auditor, comparable con las del
+    acta («Facturación» → FACTURACION). La marca «◄ DEFINIR» no es un valor:
+    es justamente la casilla que falta, así que cuenta como vacía."""
+    texto = re.sub(r"\s+", " ", _sin_tildes(valor)).strip()
+    return "" if "DEFINIR" in texto else texto
+
+
+def tipo_escrito(valor: Any) -> str:
+    """El tipo de glosa tal como lo escribió el auditor. «◄ DEFINIR» no cuenta."""
+    texto = re.sub(r"\s+", " ", str(valor or "")).strip().upper()
+    return "" if "DEFINIR" in texto else texto
+
+
+def _motivo_sin_tipo(cod: str, tipificacion: str) -> str:
+    """Por qué un renglón se queda sin tipo y quién tiene que decidirlo."""
+    if tipificacion == TIPIFICACION_QUE_DECIDE_UN_HUMANO:
+        return (
+            f"{cod or 'La glosa'} es de PERTINENCIA: falta decir si es MIXTA o MÉDICO "
+            "(lo decide el médico auditor)"
+        )
+    return (
+        f"{cod or 'La glosa'} es de {tipificacion}: falta decir el tipo "
+        "(ADMINISTRATIVA, MIXTA o MÉDICO)"
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -171,26 +206,66 @@ def leer_lista_facturas(contenido: bytes) -> list[str]:
     la lista en la B porque en la A tenía otra cosa, igual funciona. Se
     conserva el orden en que vienen, que es el orden con el que el auditor
     va a trabajar en la mesa.
+
+    EXCEPCIÓN: si el libro trae una columna con encabezado FACTURA, se lee
+    SOLO esa columna. Caso real (05-10-2026): Yesid subió la hoja de trabajo
+    de S.O.S. en la casilla de la lista, y como se leían todas las celdas de
+    todas las hojas, salieron 14.103 «facturas» —cada valor, fecha y número
+    de envío convertido en una—. Una lista de verdad no trae encabezado, así
+    que para ella nada cambia.
     """
     import openpyxl
 
     wb = openpyxl.load_workbook(BytesIO(contenido), data_only=True, read_only=True)
-    vistas: set[str] = set()
-    facturas: list[str] = []
+    try:
+        columna = _columna_factura(wb)
+        if columna is not None:
+            ws, col, fila_encabezado = columna
+            celdas = (
+                fila[col] if col < len(fila) else None
+                for fila in ws.iter_rows(min_row=fila_encabezado + 1, values_only=True)
+            )
+        else:
+            celdas = (
+                celda
+                for ws in wb.worksheets
+                for fila in ws.iter_rows(values_only=True)
+                for celda in fila
+            )
+        vistas: set[str] = set()
+        facturas: list[str] = []
+        for celda in celdas:
+            if celda in (None, ""):
+                continue
+            if _sin_tildes(celda) in _ENCABEZADOS_LISTA:
+                continue
+            clave = clave_factura(celda)
+            if not clave or clave in vistas:
+                continue
+            vistas.add(clave)
+            facturas.append(clave)
+        return facturas
+    finally:
+        wb.close()
+
+
+def _columna_factura(wb: Any) -> Optional[tuple[Any, int, int]]:
+    """La primera columna con encabezado FACTURA del libro: (hoja, columna
+    desde 0, fila del encabezado desde 1). None si ninguna hoja la trae."""
     for ws in wb.worksheets:
-        for fila in ws.iter_rows(values_only=True):
-            for celda in fila:
-                if celda in (None, ""):
-                    continue
-                if _sin_tildes(celda) in _ENCABEZADOS_LISTA:
-                    continue
-                clave = clave_factura(celda)
-                if not clave or clave in vistas:
-                    continue
-                vistas.add(clave)
-                facturas.append(clave)
-    wb.close()
-    return facturas
+        for n, fila in enumerate(
+            ws.iter_rows(max_row=_FILAS_PARA_ENCABEZADO, values_only=True), start=1
+        ):
+            rotulos = [_rotulo(v) for v in fila]
+            if any(r in _ENCABEZADOS_LISTA for r in rotulos):
+                # Si la fila tiene otras celdas además del encabezado, es una
+                # tabla (la hoja de trabajo): se lee solo la columna. Si es una
+                # celda suelta, es la lista de siempre con su rótulo encima.
+                col = next(i for i, r in enumerate(rotulos) if r in _ENCABEZADOS_LISTA)
+                if sum(1 for r in rotulos if r) > 1:
+                    return ws, col, n
+                return None
+    return None
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -199,29 +274,60 @@ def leer_lista_facturas(contenido: bytes) -> list[str]:
 # Qué columna es cuál, buscada POR NOMBRE y no por posición: cada EPS manda
 # el consolidado con las columnas en otro orden, y basta con que agreguen una
 # al principio para que un índice fijo lea todo corrido.
+#
+# La HOJA DE TRABAJO del auditor (05-10-2026, la de S.O.S.) dice lo mismo con
+# otras palabras: «VALOR GLOSA INICIAL» en vez de «VALOR OBJETADO», «CODIGO DE
+# GLOSA», «CONCEPTO DE GLOSA INICIAL», y trae su propia TIPIFICACION. Por eso
+# cada campo acepta varios nombres. Lo que no está acá —ENVIO, ABOGADO,
+# OBSERVACION— no viaja al acta: el RADICADO, por decisión de Yesid, se deja
+# vacío para llenarlo en la mesa (el ENVIO es del hospital, no de la EPS).
 _COLUMNAS_EPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("prefijo", ("PREFIJO",)),
-    ("factura", ("FACTURA",)),
+    ("factura", ("FACTURA", "NUMERO FACTURA", "NUMERO DE FACTURA", "NRO FACTURA")),
     ("radicado", ("RADICADO",)),
     ("numero_acta", ("NUMERO ACTA RESPUESTA", "NUMERO ACTA")),
     ("fecha_atencion", ("FECHA ATENCION",)),
+    ("fecha_factura", ("FECHA FACTURA",)),
     ("fecha_radicacion", ("FECHA RADICACION",)),
     ("valor_factura", ("VALOR FACTURA",)),
-    ("cod_glosa", ("CODIGO CONCEPTO DE GLOSA", "CODIGO GLOSA")),
-    ("motivo", ("MOTIVO DE GLOSA", "MOTIVO GLOSA")),
-    ("valor_objetado", ("VALOR OBJETADO",)),
+    (
+        "cod_glosa",
+        ("CODIGO CONCEPTO DE GLOSA", "CODIGO GLOSA", "CODIGO DE GLOSA", "COD GLOSA"),
+    ),
+    (
+        "motivo",
+        (
+            "MOTIVO DE GLOSA",
+            "MOTIVO GLOSA",
+            "CONCEPTO DE GLOSA INICIAL",
+            "CONCEPTO DE GLOSA",
+            "DESCRIPCION GLOSA",
+        ),
+    ),
+    ("valor_objetado", ("VALOR OBJETADO", "VALOR GLOSA INICIAL", "VALOR GLOSA")),
+    ("tipificacion", ("TIPIFICACION",)),
     ("servicio", ("SERVICIO OBJETADO",)),
     ("respuesta_ips", ("RESPUESTA A GLOSA POR IPS EN RTA_GLOSA", "RESPUESTA A GLOSA POR IPS")),
     ("respuesta_auditor", ("RESPUESTA AUDITOR A IPS EN RTA_GLOSA",)),
 )
 
+# Hasta qué fila se busca el encabezado en cada hoja. La hoja de trabajo lo
+# trae en la 2 y el consolidado de la EPS suele traer un título encima; diez
+# filas se quedaban cortas para un libro con logo y dos líneas de membrete.
+_FILAS_PARA_ENCABEZADO = 15
+
+
+def _rotulo(valor: Any) -> str:
+    """El texto de un encabezado, comparable: sin tildes, en mayúscula y con
+    los espacios dobles y saltos de línea reducidos a uno («CODIGO DE GLOSA »
+    y «VALOR  GLOSA\\nINICIAL» llegan así de los Excel reales)."""
+    return re.sub(r"\s+", " ", _sin_tildes(valor)).strip()
+
 
 def _indice_columnas(fila_encabezado: tuple) -> dict[str, int]:
     """Empareja los encabezados con los campos. Gana el más específico:
     «FACTURA» no debe robarse la columna de «VALOR FACTURA»."""
-    encabezados = [
-        (_sin_tildes(v), i) for i, v in enumerate(fila_encabezado) if v not in (None, "")
-    ]
+    encabezados = [(_rotulo(v), i) for i, v in enumerate(fila_encabezado) if v not in (None, "")]
     indice: dict[str, int] = {}
     for campo, etiquetas in _COLUMNAS_EPS:
         for etiqueta in etiquetas:
@@ -233,30 +339,52 @@ def _indice_columnas(fila_encabezado: tuple) -> dict[str, int]:
 
 
 def leer_archivo_eps(contenido: bytes) -> tuple[list[dict], dict[str, int]]:
-    """Una fila por glosa. Devuelve las filas y qué columna era cuál.
+    """Una fila por glosa. Devuelve las filas y qué columna era cuál."""
+    filas, indice, _hoja = leer_archivo_eps_con_hoja(contenido)
+    return filas, indice
+
+
+def leer_archivo_eps_con_hoja(contenido: bytes) -> tuple[list[dict], dict[str, int], str]:
+    """Como `leer_archivo_eps`, y además dice de qué hoja del libro salió.
 
     El encabezado se busca en las primeras filas en vez de darlo por hecho en
     la primera: estos consolidados suelen traer un título o un logo encima.
+
+    Se recorren TODAS las hojas, en orden, y se usa la primera que tenga
+    factura y valor de la glosa con al menos un renglón. Antes solo se miraba
+    la primera hoja: la hoja de trabajo de S.O.S. (05-10-2026) trae la base en
+    «BASE TOTAL», pero un libro igual al siguiente podría traerla en la
+    segunda. Se dice cuál se usó para que el auditor lo pueda comprobar.
     """
     import openpyxl
 
     wb = openpyxl.load_workbook(BytesIO(contenido), data_only=True, read_only=True)
-    ws = wb.worksheets[0]
-    filas = list(ws.iter_rows(values_only=True))
-    wb.close()
+    try:
+        for ws in wb.worksheets:
+            filas, indice = _filas_de_la_hoja(ws)
+            if filas:
+                return filas, indice, ws.title
+    finally:
+        wb.close()
+    return [], {}, ""
 
+
+def _filas_de_la_hoja(ws: Any) -> tuple[list[dict], dict[str, int]]:
+    """Las glosas de UNA hoja, o nada si la hoja no tiene la forma esperada."""
     indice: dict[str, int] = {}
     inicio = 0
-    for n, fila in enumerate(filas[:10]):
+    for n, fila in enumerate(
+        ws.iter_rows(max_row=_FILAS_PARA_ENCABEZADO, values_only=True), start=1
+    ):
         candidato = _indice_columnas(fila)
         if "factura" in candidato and "valor_objetado" in candidato:
-            indice, inicio = candidato, n + 1
+            indice, inicio = candidato, n
             break
     if not indice:
         return [], {}
 
     salida: list[dict] = []
-    for n, fila in enumerate(filas[inicio:], start=inicio + 1):
+    for n, fila in enumerate(ws.iter_rows(min_row=inicio + 1, values_only=True), start=inicio + 1):
 
         def dato(campo: str) -> Any:
             i = indice.get(campo)
@@ -272,11 +400,13 @@ def leer_archivo_eps(contenido: bytes) -> tuple[list[dict], dict[str, int]]:
                 "radicado": dato("radicado"),
                 "numero_acta": dato("numero_acta"),
                 "fecha_atencion": dato("fecha_atencion"),
+                "fecha_factura": dato("fecha_factura"),
                 "fecha_radicacion": dato("fecha_radicacion"),
                 "valor_factura": dato("valor_factura"),
                 "cod_glosa": dato("cod_glosa"),
                 "motivo": dato("motivo"),
                 "valor_objetado": dato("valor_objetado"),
+                "tipificacion": dato("tipificacion"),
                 "servicio": dato("servicio"),
                 "respuesta_ips": dato("respuesta_ips"),
                 "respuesta_auditor": dato("respuesta_auditor"),
@@ -353,7 +483,12 @@ def armar(
     for item, (_, fila) in enumerate(pertinentes, start=1):
         cod = cod_glosa_normalizado(fila["cod_glosa"])
         familia = familia_de(cod)
-        tipificacion = TIPIFICACION_POR_FAMILIA.get(familia, "")
+        # Si el archivo ya trae la tipificación escrita (la hoja de trabajo del
+        # auditor la trae), se usa esa: un valor que el auditor da de forma
+        # explícita no se cambia por uno deducido.
+        tipificacion = tipificacion_escrita(fila.get("tipificacion")) or (
+            TIPIFICACION_POR_FAMILIA.get(familia, "")
+        )
         larga = factura_larga(fila["factura"], str(fila["prefijo"]))
 
         tipo = TIPO_POR_TIPIFICACION.get(tipificacion, "")
@@ -379,15 +514,8 @@ def armar(
                     fila["fila_excel"],
                 )
             )
-        elif not tipo and tipificacion == TIPIFICACION_QUE_DECIDE_UN_HUMANO:
-            avisos.append(
-                Aviso(
-                    larga,
-                    f"{cod} es de PERTINENCIA: falta decir si es MIXTA o MÉDICO "
-                    "(lo decide el médico auditor)",
-                    fila["fila_excel"],
-                )
-            )
+        elif not tipo:
+            avisos.append(Aviso(larga, _motivo_sin_tipo(cod, tipificacion), fila["fila_excel"]))
 
         glosa = _dinero(fila["valor_objetado"])
         lineas.append(
@@ -396,7 +524,7 @@ def armar(
                 item=str(item),
                 radicado=str(fila["numero_acta"] or fila["radicado"] or "").strip(),
                 factura=larga,
-                fecha_factura=_fecha(fila["fecha_atencion"]),
+                fecha_factura=_fecha(fila.get("fecha_factura") or fila["fecha_atencion"]),
                 tipo_glosa=tipo,
                 tipificacion=tipificacion,
                 cod_glosa=cod,
@@ -424,6 +552,195 @@ def armar(
         lineas=lineas,
     )
     return Resultado(acta=acta, avisos=avisos, sin_glosas=sin_glosas, fuera_de_lista=fuera)
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Un solo archivo: la hoja de trabajo, o un acta ya empezada
+# ═══════════════════════════════════════════════════════════════════════
+# Pedido de Yesid (05-10-2026): «que con solo subir un archivo como este me
+# arme el acta». Antes la mesa exigía DOS archivos —la lista de facturas y el
+# consolidado de la EPS—, y la hoja de trabajo del auditor no era ninguno de
+# los dos: ya trae las facturas Y las glosas juntas. Ahora un solo archivo
+# alcanza, y se entiende en cualquiera de estas dos formas:
+#
+#   · HOJA DE TRABAJO — una tabla con un renglón por glosa (FACTURA, VALOR
+#     GLOSA INICIAL, CODIGO DE GLOSA…). Las facturas de la mesa son las que
+#     trae la misma hoja: no hay nada contra qué cruzar.
+#   · ACTA YA EMPEZADA — un acta SINAC con su tabla, a medio llenar o llena.
+#     Se carga con TODO lo que ya trae (lo aceptado, levantado, ratificado y
+#     los textos) y la mesa sigue desde ahí.
+FORMA_LISTA_Y_EPS = "LISTA_Y_EPS"
+FORMA_HOJA_DE_TRABAJO = "HOJA_DE_TRABAJO"
+FORMA_ACTA = "ACTA"
+
+
+@dataclass
+class Entrada:
+    """Lo que se armó con el archivo (o los archivos) subidos, y de dónde salió."""
+
+    resultado: Resultado
+    encabezado: Encabezado
+    facturas: list[str]
+    forma: str
+    # La hoja del libro de donde salieron los renglones, y las que no se
+    # leyeron: se dicen en pantalla para que el auditor pueda comprobarlo.
+    hoja: str = ""
+    otras_hojas: list[str] = field(default_factory=list)
+
+
+def _facturas_en_orden(valores: list[Any]) -> list[str]:
+    vistas: set[str] = set()
+    salida: list[str] = []
+    for v in valores:
+        clave = clave_factura(v)
+        if clave and clave not in vistas:
+            vistas.add(clave)
+            salida.append(clave)
+    return salida
+
+
+def _nombres_de_hojas(contenido: bytes) -> list[str]:
+    import openpyxl
+
+    wb = openpyxl.load_workbook(BytesIO(contenido), read_only=True)
+    try:
+        return list(wb.sheetnames)
+    finally:
+        wb.close()
+
+
+def _acta_o_nada(contenido: bytes) -> Optional[Acta]:
+    """El archivo leído como acta SINAC, o None si no tiene esa forma.
+
+    Es una prueba de forma: si el libro no trae la tabla del acta, el mismo
+    archivo se intenta después como hoja de trabajo, y si tampoco sirve se
+    dice con un mensaje claro. Por eso aquí no se deja escapar el error.
+    """
+    from app.services.acta_conciliacion_excel import leer_acta
+
+    try:
+        acta = leer_acta(contenido)
+    except Exception:  # noqa: BLE001 - no es un acta; se prueba la otra forma
+        return None
+    return acta if acta.lineas else None
+
+
+def _fecha_corta(valor: str) -> str:
+    """«2025-09-12 00:00:00» → «2025-09-12». Lo demás queda como venía."""
+    texto = (valor or "").strip()
+    return texto[:10] if re.match(r"\d{4}-\d{2}-\d{2}", texto) else texto
+
+
+def desde_acta(
+    acta: Acta,
+    encabezado: Encabezado,
+    memoria: Optional[dict[tuple[str, str], str]] = None,
+) -> tuple[Resultado, Encabezado]:
+    """Un acta ya empezada, lista para seguirla en la mesa.
+
+    Lo que el auditor ya escribió se respeta tal cual: valores, textos, tipo
+    y tipificación. Solo se completa lo que está vacío o marcado «◄ DEFINIR»,
+    con las mismas reglas del armador (la tipificación por el código y el
+    tipo cuando es determinista). Los datos del encabezado que el auditor
+    escribió en la pantalla mandan sobre los del archivo.
+    """
+    memoria = memoria or {}
+    lineas: list[LineaActa] = []
+    avisos: list[Aviso] = []
+    for n, x in enumerate(acta.lineas, start=1):
+        cod = cod_glosa_normalizado(x.cod_glosa) or (x.cod_glosa or "").strip().upper()
+        tipificacion = tipificacion_escrita(x.tipificacion) or TIPIFICACION_POR_FAMILIA.get(
+            familia_de(cod), ""
+        )
+        tipo = (
+            tipo_escrito(x.tipo_glosa)
+            or TIPO_POR_TIPIFICACION.get(tipificacion, "")
+            or memoria.get((clave_factura(x.factura), cod), "")
+        )
+        if not tipo:
+            avisos.append(Aviso(x.factura, _motivo_sin_tipo(cod, tipificacion), x.fila_excel))
+        repartido = x.acepta_ips + x.levanta_entidad + x.ratificado
+        lineas.append(
+            LineaActa(
+                fila_excel=0,
+                item=x.item or str(n),
+                radicado=x.radicado,
+                factura=x.factura,
+                fecha_factura=_fecha_corta(x.fecha_factura),
+                tipo_glosa=tipo,
+                tipificacion=tipificacion,
+                cod_glosa=cod,
+                descripcion=x.descripcion,
+                valor_factura=x.valor_factura,
+                glosa_inicial=x.glosa_inicial,
+                pendiente=round(max(0.0, x.glosa_inicial - repartido), 2),
+                acepta_ips=x.acepta_ips,
+                levanta_entidad=x.levanta_entidad,
+                ratificado=x.ratificado,
+                texto_conciliacion=x.texto_conciliacion,
+            )
+        )
+
+    completo = Encabezado(
+        nit=encabezado.nit or acta.nit,
+        razon_social=encabezado.razon_social or acta.razon_social,
+        fecha_conciliacion=encabezado.fecha_conciliacion or acta.fecha_conciliacion,
+        numero_acta=encabezado.numero_acta or acta.numero_acta,
+        periodo=encabezado.periodo or acta.periodo,
+    )
+    nueva = Acta(
+        nit=completo.nit,
+        razon_social=completo.razon_social,
+        periodo=completo.periodo,
+        cantidad_facturas_declarada=len(_facturas_en_orden([x.factura for x in lineas])),
+        valor_a_conciliar_declarado=round(sum(x.glosa_inicial for x in lineas), 2),
+        lineas=lineas,
+    )
+    return Resultado(acta=nueva, avisos=avisos), completo
+
+
+def preparar_un_archivo(
+    contenido: bytes,
+    encabezado: Encabezado,
+    memoria_de: Optional[Any] = None,
+) -> Entrada:
+    """Arma la mesa con UN solo archivo: un acta ya empezada o la hoja de
+    trabajo. `memoria_de(facturas)` devuelve lo aprendido en mesas anteriores.
+
+    Levanta ValueError con un mensaje para el auditor si el archivo no tiene
+    ninguna de las dos formas.
+    """
+    acta = _acta_o_nada(contenido)
+    if acta is not None:
+        facturas = _facturas_en_orden([x.factura for x in acta.lineas])
+        memoria = memoria_de(facturas) if memoria_de else {}
+        resultado, completo = desde_acta(acta, encabezado, memoria)
+        return Entrada(
+            resultado=resultado,
+            encabezado=completo,
+            facturas=facturas,
+            forma=FORMA_ACTA,
+            hoja=acta.hoja,
+            otras_hojas=[h for h in _nombres_de_hojas(contenido) if h != acta.hoja],
+        )
+
+    filas, _indice, hoja = leer_archivo_eps_con_hoja(contenido)
+    if not filas:
+        raise ValueError(
+            "No se reconoció el archivo. Se busca una hoja con las columnas FACTURA y "
+            "VALOR GLOSA INICIAL (o VALOR OBJETADO), un renglón por glosa; o un acta "
+            "SINAC con su tabla (ITEM, NUMERO FACTURA, VALOR GLOSA INICIAL)."
+        )
+    facturas = _facturas_en_orden([f["factura"] for f in filas])
+    memoria = memoria_de(facturas) if memoria_de else {}
+    return Entrada(
+        resultado=armar(facturas, filas, encabezado, memoria=memoria),
+        encabezado=encabezado,
+        facturas=facturas,
+        forma=FORMA_HOJA_DE_TRABAJO,
+        hoja=hoja,
+        otras_hojas=[h for h in _nombres_de_hojas(contenido) if h != hoja],
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════

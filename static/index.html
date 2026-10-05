@@ -4560,26 +4560,27 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <span style="font-size:.75rem;color:var(--text3);align-self:center">Formato oficial idéntico al ACTA_SINAC_N_XXX. Acepta N facturas en una sola acta.</span>
         </div>
 
-        <!-- ARMAR el acta antes de la mesa: la lista de facturas + el archivo
-             que manda la EPS salen convertidos en el acta del formato oficial,
-             para no copiar doscientos renglones a mano. -->
+        <!-- ARMAR el acta antes de la mesa. Desde el 05-10-2026 basta UN
+             archivo: la hoja de trabajo de la mesa (un renglón por glosa) o un
+             acta ya empezada. La lista de facturas + el archivo de la EPS
+             siguen funcionando como antes, para no copiar renglones a mano. -->
         <div class="form-card" style="margin-bottom:1rem">
           <h3 style="margin:0 0 .3rem">🧰 Armar el acta (antes de la mesa)</h3>
-          <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--text3)">Subí <b>la lista de facturas</b> que van a esta mesa y <b>el archivo que mandó la EPS</b>. El sistema los cruza y arma el acta en el formato oficial, con la tipificación puesta. Lo que no se pueda deducir queda marcado <b>◄ DEFINIR</b> para que lo resuelva una persona.</p>
+          <p style="margin:0 0 .6rem;font-size:.8rem;color:var(--text3)">Subí <b>la hoja de trabajo</b> de la mesa (un renglón por glosa, con FACTURA y VALOR GLOSA INICIAL) o <b>un acta ya empezada</b>: con ese solo archivo se arma el acta en el formato oficial, y si el acta ya traía valores conciliados, se conservan. Si la EPS mandó su propio consolidado, subí la lista de facturas en la casilla 1 y el archivo de la EPS en la 2, y se cruzan. Lo que no se pueda deducir queda marcado <b>◄ DEFINIR</b> para que lo resuelva una persona.</p>
 
           <div class="concil-armar-archivos" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.6rem">
             <div class="auto-drop" id="armar-drop-fact" onclick="document.getElementById('armar-file-fact').click()"
                  ondragover="event.preventDefault();this.classList.add('sobre')"
                  ondragleave="this.classList.remove('sobre')"
                  ondrop="armarSoltar(event,'fact')">
-              <div class="auto-drop-txt" id="armar-txt-fact">1 · Lista de facturas<small>una columna en Excel · .xlsx</small></div>
+              <div class="auto-drop-txt" id="armar-txt-fact">1 · Hoja de trabajo o acta<small>o la lista de facturas · .xlsx</small></div>
               <input type="file" id="armar-file-fact" accept=".xlsx,.xlsm" onchange="armarElegido('fact')" hidden>
             </div>
             <div class="auto-drop" id="armar-drop-eps" onclick="document.getElementById('armar-file-eps').click()"
                  ondragover="event.preventDefault();this.classList.add('sobre')"
                  ondragleave="this.classList.remove('sobre')"
                  ondrop="armarSoltar(event,'eps')">
-              <div class="auto-drop-txt" id="armar-txt-eps">2 · Archivo de la EPS<small>el consolidado de glosas · .xlsx</small></div>
+              <div class="auto-drop-txt" id="armar-txt-eps">2 · Archivo de la EPS (opcional)<small>solo si la EPS mandó su consolidado · .xlsx</small></div>
               <input type="file" id="armar-file-eps" accept=".xlsx,.xlsm" onchange="armarElegido('eps')" hidden>
             </div>
           </div>
@@ -4633,6 +4634,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </div>
             <div class="auto-acciones" style="margin-top:.7rem">
               <button class="btn btn-primary btn-sm" onclick="mesaDescargar()">Descargar acta completa</button>
+              <button class="btn btn-sm" onclick="mesaDescargarOptimizada()" title="La misma acta con el resultado de cada renglón y la hoja REVISION con lo que falta antes de firmar">Descargar Excel optimizado</button>
               <button class="btn btn-sm" style="background:#059669;color:#fff" onclick="mesaCerrar()">Cerrar la mesa</button>
               <span id="mesa-estado" class="auto-estado" style="align-self:center"></span>
             </div>
@@ -26559,7 +26561,7 @@ async function registrarResultadoConciliacion(id){
 // ─── ACTA SINAC multi-glosa ───────────────────────────────────────────────
 var AS_FILAS = [];
 
-// ── Armar el acta antes de la mesa: lista de facturas + archivo de la EPS ──
+// ── Armar el acta antes de la mesa: la hoja de trabajo o un acta empezada (un solo archivo), o la lista de facturas + archivo de la EPS ──
 function armarArchivo(cual){
   var i = document.getElementById('armar-file-' + cual);
   return (i && i.files && i.files[0]) || null;
@@ -26575,7 +26577,7 @@ function armarSoltar(ev, cual){
 }
 function armarElegido(cual){
   var f = armarArchivo(cual); if(!f) return;
-  var rotulo = (cual === 'fact') ? '1 · Lista de facturas' : '2 · Archivo de la EPS';
+  var rotulo = (cual === 'fact') ? '1 · Hoja de trabajo o acta' : '2 · Archivo de la EPS';
   document.getElementById('armar-txt-' + cual).innerHTML =
     '<b>' + escHtml(f.name) + '</b><small>' + rotulo + ' · ' + (f.size/1048576).toFixed(1) + ' MB</small>';
   document.getElementById('armar-drop-' + cual).classList.add('con-archivo');
@@ -26588,14 +26590,16 @@ function armarEstado(msg, clase){
   e.innerHTML = msg;
 }
 function armarDatos(){
+  // Con UN archivo alcanza (la hoja de trabajo o un acta empezada). Con los
+  // dos, se cruzan la lista de facturas y el consolidado de la EPS.
   var fact = armarArchivo('fact'), eps = armarArchivo('eps');
-  if(!fact || !eps){
-    toast('Faltan archivos','Se necesitan los dos: la lista de facturas y el archivo de la EPS','warning');
+  if(!fact && !eps){
+    toast('Falta el archivo','Suba la hoja de trabajo de la mesa o un acta ya empezada','warning');
     return null;
   }
   var fd = new FormData();
-  fd.append('facturas', fact);
-  fd.append('archivo_eps', eps);
+  fd.append('facturas', fact || eps);
+  if(fact && eps) fd.append('archivo_eps', eps);
   fd.append('nit', (document.getElementById('armar-nit').value||'').trim());
   fd.append('razon_social', (document.getElementById('armar-razon').value||'').trim());
   fd.append('numero_acta', (document.getElementById('armar-acta').value||'').trim());
@@ -26603,10 +26607,19 @@ function armarDatos(){
   fd.append('fecha_conciliacion', (document.getElementById('armar-fecha').value||'').trim());
   return fd;
 }
+// De qué archivo salió el acta, en palabras del auditor.
+function armarOrigen(d){
+  if(d.forma === 'HOJA_DE_TRABAJO') return 'Se leyó la hoja de trabajo'
+    + (d.hoja ? ' (hoja «' + escHtml(d.hoja) + '»)' : '');
+  if(d.forma === 'ACTA') return 'Se leyó un acta ya empezada: se conserva lo que ya traía';
+  return 'Se cruzó la lista de facturas con el archivo de la EPS';
+}
 function armarPintarParte(d){
-  var html = '<div class="auto-resumen"><b>' + d.lineas + ' líneas de glosa</b> · '
-    + d.facturas_con_glosa + ' de ' + d.facturas_en_lista + ' facturas de la lista'
-    + ' · a conciliar ' + fmtCOP(d.valor_a_conciliar||0);
+  var deLaLista = d.forma === 'LISTA_Y_EPS'
+    ? d.facturas_con_glosa + ' de ' + d.facturas_en_lista + ' facturas de la lista'
+    : d.facturas_con_glosa + ' factura(s)';
+  var html = '<div class="auto-resumen">' + armarOrigen(d) + '.<br><b>' + d.lineas + ' líneas de glosa</b> · '
+    + deLaLista + ' · a conciliar ' + fmtCOP(d.valor_a_conciliar||0);
   if(d.total_avisos){
     html += '<br><b style="color:var(--c-amber,#d97706)">' + d.total_avisos
       + ' casilla(s) que decide una persona:</b>';
@@ -26627,6 +26640,11 @@ function armarPintarParte(d){
     html += '<br><span style="color:var(--text3)">' + d.fuera_de_lista.length
       + ' factura(s) del archivo de la EPS no estaban en la lista y quedaron fuera.</span>';
   }
+  if(d.otras_hojas && d.otras_hojas.length){
+    html += '<br><span style="color:var(--text3)">El libro trae otras hojas que NO se usaron: '
+      + escHtml(d.otras_hojas.slice(0,8).join(', ')) + (d.otras_hojas.length>8 ? '…' : '')
+      + '. Si las glosas de la mesa están en otra hoja, déjela de primera o en un libro aparte.</span>';
+  }
   html += '</div>';
   var res = document.getElementById('armar-resumen');
   res.innerHTML = html; res.style.display = 'block';
@@ -26634,7 +26652,7 @@ function armarPintarParte(d){
 async function armarVer(){
   var fd = armarDatos(); if(!fd) return;
   fd.append('solo_revisar', 'true');
-  armarEstado('Cruzando los dos archivos…','auto-corriendo');
+  armarEstado('Leyendo el archivo…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
     if(r.status===403){ armarEstado('Tu perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
@@ -26682,7 +26700,11 @@ async function mesaAbrir(){
     var r = await fetch('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd});
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
     MESA = await r.json();
-    armarEstado('Mesa abierta: ' + MESA.resumen.lineas + ' renglones. Se trabaja abajo.','auto-ok');
+    var origen = MESA.entrada ? armarOrigen(MESA.entrada) + '. ' : '';
+    var porDecidir = (MESA.entrada && MESA.entrada.total_avisos)
+      ? ' ' + MESA.entrada.total_avisos + ' casilla(s) en ámbar las decide una persona.'
+      : '';
+    armarEstado(origen + 'Mesa abierta: ' + MESA.resumen.lineas + ' renglones. Se trabaja abajo.' + porDecidir,'auto-ok');
     mesaPintar();
     mesaListar();
     document.getElementById('mesa-card').scrollIntoView({behavior:'smooth', block:'start'});
@@ -27114,6 +27136,27 @@ async function mesaDescargar(){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     mesaEstado('Acta descargada.','auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
+async function mesaDescargarOptimizada(){
+  if(!MESA) return;
+  mesaEstado('Armando el acta optimizada…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsm', {headers: authH()});
+    if(!r.ok){ var e3 = await r.json().catch(function(){return {}});
+      mesaEstado('No se pudo generar el acta optimizada: ' + escHtml(e3.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+    var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
+    var pendientes = parseInt(r.headers.get('X-Renglones-Pendientes')||'0', 10) || 0;
+    var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '_OPTIMIZADA.xlsm';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    var msg = hallazgos
+      ? 'Acta optimizada descargada. La hoja REVISION trae ' + hallazgos + ' punto(s) para mirar antes de firmar.'
+      : 'Acta optimizada descargada: los valores cuadran.';
+    if(pendientes) msg += ' Ojo: ' + pendientes + ' renglón(es) siguen sin repartir.';
+    mesaEstado(msg, 'auto-ok');
   }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 

@@ -26,6 +26,7 @@ from app.api import deps
 from app.database import Base, get_db
 from app.main import app
 from app.models.db import ConciliacionTipificacionRecord, UsuarioRecord
+from tests.test_services.test_acta_un_solo_archivo import SOS, _hoja_de_trabajo
 
 RAIZ = Path(__file__).resolve().parents[2]
 MODELO = RAIZ / "plantillas" / "ACTA_SINAC_modelo.xlsm"
@@ -151,11 +152,15 @@ class TestVerQueSaleAntesDeGenerar:
         """Caso real (07-09-2026): HUS0000453962 tenía tres glosas CO4601 y
         la lista mostró tres veces la misma frase, tapando los avisos
         distintos que venían detrás. Cada renglón sigue teniendo su aviso —
-        la mesa los marca uno por uno—; lo que se agrupa es el resumen."""
+        la mesa los marca uno por uno—; lo que se agrupa es el resumen.
+
+        Desde el 05-10-2026 las CO ya se tipifican solas (ADMINISTRATIVA), así
+        que la prueba usa tres de pertinencia, que siguen pidiendo a una
+        persona: lo que se vigila es el agrupado, no la familia."""
         r = _armar(
             cliente,
             _lista("542497"),
-            _eps(("542497", "CO4601", 100), ("542497", "CO4601", 200), ("542497", "CO4601", 300)),
+            _eps(("542497", "CL0301", 100), ("542497", "CL0301", 200), ("542497", "CL0301", 300)),
             solo_revisar="true",
         )
         d = r.json()
@@ -237,13 +242,61 @@ class TestLosErroresDicenQueHacer:
         )
         assert r.status_code == 422 and "AAAA-MM-DD" in r.json()["detail"]
 
-    def test_sin_los_dos_archivos_no_arranca(self, cliente):
+    def test_un_archivo_que_no_es_hoja_de_trabajo_ni_acta(self, cliente):
+        """Una lista pelada sola no alcanza: no trae las glosas."""
         r = cliente.post(
             "/conciliaciones/acta-excel/armar",
             files={"facturas": ("l.xlsx", _lista("1"))},
             data=ENCABEZADO,
         )
         assert r.status_code == 422
+        assert "VALOR GLOSA INICIAL" in r.json()["detail"]
+
+    def test_sin_ningun_archivo_no_arranca(self, cliente):
+        r = cliente.post("/conciliaciones/acta-excel/armar", data=ENCABEZADO)
+        assert r.status_code == 422 and "hoja de trabajo" in r.json()["detail"]
+
+
+class TestConUnSoloArchivo:
+    """La hoja de trabajo de la mesa (caso S.O.S., 05-10-2026) basta sola."""
+
+    def _revisar(self, cliente, contenido):
+        return cliente.post(
+            "/conciliaciones/acta-excel/armar",
+            files={"facturas": ("hoja.xlsx", contenido)},
+            data={**ENCABEZADO, "solo_revisar": "true"},
+        )
+
+    def test_el_parte_dice_de_que_hoja_salio(self, cliente):
+        d = self._revisar(cliente, _hoja_de_trabajo(*SOS, otras_hojas={"NOTAS": [["FacturaN"]]}))
+        assert d.status_code == 200, d.text
+        d = d.json()
+        assert (d["forma"], d["hoja"], d["otras_hojas"]) == (
+            "HOJA_DE_TRABAJO",
+            "BASE TOTAL",
+            ["NOTAS"],
+        )
+        assert d["lineas"] == 3 and d["valor_a_conciliar"] == 47700
+        assert d["facturas_con_glosa"] == d["facturas_en_lista"] == 1
+        assert d["total_avisos"] == 0
+
+    def test_con_los_dos_archivos_de_siempre_dice_que_cruzo(self, cliente):
+        d = _armar(
+            cliente, _lista("542497"), _eps(("542497", "TA0201", 1)), solo_revisar="true"
+        ).json()
+        assert d["forma"] == "LISTA_Y_EPS"
+
+    @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+    def test_baja_el_acta_armada(self, cliente):
+        r = cliente.post(
+            "/conciliaciones/acta-excel/armar",
+            files={"facturas": ("hoja.xlsx", _hoja_de_trabajo(*SOS))},
+            data=ENCABEZADO,
+        )
+        assert r.status_code == 200
+        ws = openpyxl.load_workbook(BytesIO(r.content), keep_vba=True)["ACTA"]
+        assert ws["E12"].value == "HUS0000515888"
+        assert ws["E14"].value == "HUS0000515888"
 
 
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
@@ -279,6 +332,24 @@ class TestLaPantalla:
     def test_pide_los_dos_archivos_por_separado(self):
         assert "armar-file-fact" in HTML and "armar-file-eps" in HTML
         assert "fd.append('facturas'" in HTML and "fd.append('archivo_eps'" in HTML
+
+    def test_basta_con_un_solo_archivo(self):
+        """Antes se exigían los dos: la hoja de trabajo sola no pasaba."""
+        bloque = HTML[HTML.index("function armarDatos") :][:900]
+        assert "fd.append('facturas', fact || eps)" in bloque
+        assert "if(fact && eps) fd.append('archivo_eps', eps)" in bloque
+        assert "Archivo de la EPS (opcional)" in HTML
+
+    def test_dice_de_que_hoja_salio_y_cuales_no_se_usaron(self):
+        assert "function armarOrigen" in HTML
+        bloque = HTML[HTML.index("function armarPintarParte") :][:2600]
+        assert "otras_hojas" in bloque and "NO se usaron" in bloque
+
+    def test_la_mesa_baja_tambien_el_excel_optimizado(self):
+        assert 'onclick="mesaDescargarOptimizada()"' in HTML
+        bloque = HTML[HTML.index("async function mesaDescargarOptimizada") :][:1600]
+        assert "'/acta-optimizada.xlsm'" in bloque
+        assert "X-Hallazgos" in bloque and "X-Renglones-Pendientes" in bloque
 
     def test_tiene_las_casillas_del_encabezado(self):
         for campo in ("armar-nit", "armar-razon", "armar-acta", "armar-periodo", "armar-fecha"):

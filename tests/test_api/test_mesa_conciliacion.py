@@ -36,8 +36,14 @@ from app.main import app
 from app.models.db import (
     ConceptoGlosaRecord,
     ConciliacionTipificacionRecord,
+    MesaConciliacionRecord,
     MesaLineaRecord,
     UsuarioRecord,
+)
+from tests.test_services.test_acta_un_solo_archivo import (
+    SOS,
+    _acta_empezada,
+    _hoja_de_trabajo,
 )
 
 MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_modelo.xlsm"
@@ -162,6 +168,99 @@ class TestAbrirLaMesa:
     def test_dos_tandas_distintas_se_rechazan_diciendo_por_que(self, cliente):
         r = _abrir(cliente, _lista("542497"), _eps(("420099", "TA0201", 1)))
         assert r.status_code == 422 and "misma tanda" in r.json()["detail"]
+
+    def test_y_no_dejan_una_mesa_vacia_en_la_lista_de_retomar(self, cliente, db):
+        """Antes la mesa se creaba y DESPUÉS se avisaba el error: quedaba una
+        mesa sin renglones en «Retomar una mesa…»."""
+        _abrir(cliente, _lista("542497"), _eps(("420099", "TA0201", 1)))
+        assert db.query(MesaConciliacionRecord).count() == 0
+
+    def test_el_aviso_va_solo_en_el_renglon_que_lo_necesita(self, cliente):
+        """Caso real (05-10-2026): una factura con un TA y un CL pintaba los
+        DOS renglones en ámbar, aunque el TA ya tenía su tipo."""
+        m = _abrir(
+            cliente, _lista("542497"), _eps(("542497", "TA0201", 100), ("542497", "CL0301", 50))
+        ).json()
+        por_cod = {x["cod_glosa"]: x for x in m["lineas"]}
+        assert not por_cod["TA0201"]["aviso"]
+        assert "MIXTA" in por_cod["CL0301"]["aviso"]
+        assert m["resumen"]["con_aviso"] == 1
+
+
+def _abrir_con_uno(cliente, contenido, casilla="facturas", **extra):
+    return cliente.post(
+        "/conciliaciones/mesa/abrir",
+        files={casilla: ("hoja.xlsx", contenido)},
+        data=extra,
+    )
+
+
+class TestAbrirLaMesaConUnSoloArchivo:
+    """Pedido de Yesid (05-10-2026): «con solo subir un archivo como este me
+    arme el acta». La hoja de trabajo ya trae facturas y glosas juntas."""
+
+    def test_con_la_hoja_de_trabajo(self, cliente):
+        r = _abrir_con_uno(cliente, _hoja_de_trabajo(*SOS), razon_social="S.O.S.")
+        assert r.status_code == 201, r.text
+        m = r.json()
+        assert m["entrada"]["forma"] == "HOJA_DE_TRABAJO"
+        assert m["entrada"]["hoja"] == "BASE TOTAL"
+        assert m["resumen"]["lineas"] == 3 and m["resumen"]["glosado"] == 47700
+        assert m["razon_social"] == "S.O.S."
+        assert {x["radicado"] for x in m["lineas"]} == {""}
+        assert {x["tipo_glosa"] for x in m["lineas"]} == {"ADMINISTRATIVA"}
+
+    def test_da_igual_en_cual_casilla_se_suba(self, cliente):
+        r = _abrir_con_uno(cliente, _hoja_de_trabajo(*SOS), casilla="archivo_eps")
+        assert r.status_code == 201 and r.json()["resumen"]["lineas"] == 3
+
+    def test_el_mismo_archivo_en_las_dos_casillas_cuenta_como_uno(self, cliente):
+        """Lo que hizo Yesid el 05-10-2026: subió la hoja de trabajo en las dos."""
+        hoja = _hoja_de_trabajo(*SOS)
+        r = cliente.post(
+            "/conciliaciones/mesa/abrir",
+            files={"facturas": ("a.xlsx", hoja), "archivo_eps": ("a.xlsx", hoja)},
+        )
+        assert r.status_code == 201, r.text
+        assert r.json()["entrada"]["forma"] == "HOJA_DE_TRABAJO"
+
+    def test_las_otras_hojas_del_libro_se_dicen(self, cliente):
+        hoja = _hoja_de_trabajo(*SOS, otras_hojas={"GLOSAS": [["FACTURA"], ["HUS0000461686"]]})
+        m = _abrir_con_uno(cliente, hoja).json()
+        assert m["entrada"]["otras_hojas"] == ["GLOSAS"]
+        assert {x["factura"] for x in m["lineas"]} == {"HUS0000515888"}
+
+    def test_un_archivo_que_no_es_hoja_ni_acta_se_explica(self, cliente, db):
+        r = _abrir_con_uno(cliente, _excel([["hola"], ["mundo"]]))
+        assert r.status_code == 422
+        assert "VALOR GLOSA INICIAL" in r.json()["detail"]
+        assert db.query(MesaConciliacionRecord).count() == 0
+
+    def test_sin_ningun_archivo(self, cliente):
+        r = cliente.post("/conciliaciones/mesa/abrir", data=ENCABEZADO)
+        assert r.status_code == 422 and "hoja de trabajo" in r.json()["detail"]
+
+
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+class TestAbrirLaMesaConUnActaYaEmpezada:
+    def test_sigue_desde_donde_iba(self, cliente):
+        r = _abrir_con_uno(cliente, _acta_empezada())
+        assert r.status_code == 201, r.text
+        m = r.json()
+        assert m["entrada"]["forma"] == "ACTA"
+        assert m["numero_acta"] == "SOS-01"
+        x = m["lineas"][0]
+        assert (x["acepta_ips"], x["levanta_entidad"], x["pendiente"]) == (300, 700, 0)
+        assert x["texto_conciliacion"] == "SE ACEPTA EL MAYOR VALOR DE LA CONSULTA"
+        assert m["resumen"]["sin_repartir"] == 2
+
+    def test_y_al_descargarla_sale_con_todo_lo_que_traia(self, cliente):
+        from app.services.acta_conciliacion_excel import leer_acta
+
+        m = _abrir_con_uno(cliente, _acta_empezada()).json()
+        acta = leer_acta(cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsm").content)
+        assert (acta.lineas[0].acepta_ips, acta.lineas[0].levanta_entidad) == (300, 700)
+        assert acta.lineas[0].texto_conciliacion == "SE ACEPTA EL MAYOR VALOR DE LA CONSULTA"
 
 
 class TestLaContabilidadSaleDelDGH:
@@ -550,6 +649,56 @@ class TestElActaQueSaleDeLaMesa:
         m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
         cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar")
         assert cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsm").status_code == 200
+
+
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+class TestElActaOptimizadaQueSaleDeLaMesa:
+    """Pedido de Yesid (05-10-2026): al terminar la mesa, bajar también el
+    Excel optimizado sin tener que volverlo a subir en otra pantalla."""
+
+    def _mesa(self, cliente):
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
+        cliente.patch(
+            f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}",
+            json={"levanta_entidad": 6685, "texto_conciliacion": "SE LEVANTA"},
+        )
+        return m
+
+    def test_sale_con_la_hoja_revision_y_la_columna_de_resultado(self, cliente):
+        m = self._mesa(cliente)
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
+        assert r.status_code == 200
+        assert "ACTA_SINAC_710_OPTIMIZADA.xlsm" in r.headers["content-disposition"]
+        wb = openpyxl.load_workbook(io.BytesIO(r.content), keep_vba=True)
+        assert "REVISION" in wb.sheetnames
+        encabezados = [c.value for c in wb["ACTA"][11]]
+        assert "RESULTADO DE LA MESA (auto)" in encabezados
+
+    def test_conserva_las_macros(self, cliente):
+        m = self._mesa(cliente)
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
+        assert any("vbaProject" in n for n in zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+
+    def test_dice_en_la_cabecera_si_quedo_lista_para_firmar(self, cliente):
+        m = self._mesa(cliente)
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
+        assert r.headers["x-hallazgos"] == "0"
+        assert r.headers["x-lista-para-firmar"] == "1"
+
+    def test_lo_que_sigue_sin_repartir_se_dice_aparte(self, cliente):
+        """«Lista para firmar» es la regla de siempre del optimizador: que el
+        acta CUADRE. Un renglón sin repartir cuadra, pero no está terminado,
+        y la pantalla lo tiene que poder decir."""
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
+        assert r.status_code == 200
+        assert r.headers["x-renglones-pendientes"] == "1"
+        repartida = self._mesa(cliente)
+        r2 = cliente.get(f"/conciliaciones/mesa/{repartida['id']}/acta-optimizada.xlsm")
+        assert r2.headers["x-renglones-pendientes"] == "0"
+
+    def test_una_mesa_que_no_existe(self, cliente):
+        assert cliente.get("/conciliaciones/mesa/999/acta-optimizada.xlsm").status_code == 404
 
 
 # ═══════════════════════════════════════════════════════════════════════

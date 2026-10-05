@@ -154,6 +154,36 @@ def abrir(
     resultado = armador.armar(
         facturas, filas_eps, encabezado, memoria=armador.memoria_de(db, facturas)
     )
+    return abrir_con(db, resultado, encabezado, usuario=usuario, facturas_en_lista=len(facturas))
+
+
+def _aviso_del_renglon(linea: Any, avisos: dict[str, list[str]]) -> Optional[str]:
+    """El aviso de la factura, solo en el renglón al que de verdad le falta algo.
+
+    Los avisos llegan por factura. Antes se le pegaban a TODOS sus renglones:
+    en el acta real NUEVA_1 (05-10-2026) había 3 casillas por decidir y la
+    mesa pintaba 5 renglones en ámbar, dos de ellos ya con su tipo escrito.
+    El criterio es el mismo con que `guardar_linea` quita el aviso: un
+    renglón con tipo y con código ya no tiene nada que decidir.
+    """
+    if linea.tipo_glosa and linea.cod_glosa and armador._MARCA_FALTA_HUMANO not in linea.tipo_glosa:
+        return None
+    return " · ".join(avisos.get(linea.factura, []))[:1000] or None
+
+
+def abrir_con(
+    db: Any,
+    resultado: armador.Resultado,
+    encabezado: armador.Encabezado,
+    usuario: str = "",
+    facturas_en_lista: int = 0,
+) -> MesaConciliacionRecord:
+    """Guarda como mesa un acta ya armada, venga de donde venga: de la lista
+    con el archivo de la EPS, de la hoja de trabajo o de un acta empezada.
+
+    Lo que el acta ya trae conciliado —aceptado, levantado, ratificado y el
+    texto— entra a la mesa tal cual: un acta empezada se sigue, no se borra.
+    """
     avisos = {}
     for aviso in resultado.avisos:
         avisos.setdefault(aviso.factura, []).append(aviso.motivo)
@@ -170,7 +200,7 @@ def abrir(
         ),
         estado=MESA_ABIERTA,
         creado_por=(usuario or "")[:200],
-        facturas_en_lista=len(facturas),
+        facturas_en_lista=facturas_en_lista,
     )
     db.add(mesa)
     db.flush()
@@ -194,7 +224,11 @@ def abrir(
                 glosa_inicial=linea.glosa_inicial,
                 tipificacion=linea.tipificacion[:30],
                 tipo_glosa=linea.tipo_glosa[:30],
-                aviso=" · ".join(avisos.get(linea.factura, []))[:1000] or None,
+                acepta_ips=_dinero(linea.acepta_ips),
+                levanta_entidad=_dinero(linea.levanta_entidad),
+                ratificado=_dinero(linea.ratificado),
+                texto_conciliacion=(linea.texto_conciliacion or "")[:1000] or None,
+                aviso=_aviso_del_renglon(linea, avisos),
                 centro_costo=centro[:200] or None,
                 cuenta_contable=cuenta[:30] or None,
                 concepto_nota=concepto[:10] or None,

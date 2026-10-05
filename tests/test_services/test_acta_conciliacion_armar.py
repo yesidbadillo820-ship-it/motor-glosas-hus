@@ -236,15 +236,32 @@ class TestLaTipificacionQueSeDeduce:
         assert len(r.avisos) == 1 and "MIXTA" in r.avisos[0].motivo
 
     def test_una_familia_que_el_acta_modelo_no_usa_se_avisa(self):
-        """CO (cobertura) aparece en el archivo de la EPS y no en el acta 709.
-        No se le inventa una tipificación."""
+        """SA (seguimiento a acuerdos) no está en el acta. No se le inventa una
+        tipificación: se avisa para que la escriba una persona."""
         r = armar(
             ["542497"],
-            leer_archivo_eps(_archivo_eps([_glosa_eps("542497", "CO4601", 100)]))[0],
+            leer_archivo_eps(_archivo_eps([_glosa_eps("542497", "SA0101", 100)]))[0],
             Encabezado(),
         )
         assert r.acta.lineas[0].tipificacion == ""
-        assert len(r.avisos) == 1 and "CO" in r.avisos[0].motivo
+        assert len(r.avisos) == 1 and "SA" in r.avisos[0].motivo
+
+    @pytest.mark.parametrize(
+        ("cod", "tipificacion"), [("CO4601", "COBERTURA"), ("AU0201", "AUTORIZACION")]
+    )
+    def test_cobertura_y_autorizacion_son_administrativas(self, cod, tipificacion):
+        """Decisión de Yesid (05-10-2026), con la hoja de trabajo de S.O.S.:
+        CO y AU son ADMINISTRATIVA, la misma regla del archivo de OBJECIONES
+        para DGH. Antes salían marcadas para que las definiera una persona."""
+        r = armar(
+            ["542497"],
+            leer_archivo_eps(_archivo_eps([_glosa_eps("542497", cod, 100)]))[0],
+            Encabezado(),
+        )
+        linea = r.acta.lineas[0]
+        assert linea.tipificacion == tipificacion
+        assert linea.tipo_glosa == "ADMINISTRATIVA"
+        assert r.avisos == []
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -439,12 +456,16 @@ class TestElActaNoSaleReparada:
     def test_no_falta_ninguna_parte_salvo_las_cachés(self):
         """`calcChain` y `sharedStrings` se dejan fuera A PROPÓSITO: Excel las
         rehace, y un calcChain viejo —de antes de escribir— es otra de las
-        cosas que disparan la reparación."""
+        cosas que disparan la reparación.
+
+        Desde el 05-10-2026 la plantilla misma ya no las trae (se limpió de
+        datos de otras mesas pasando por este mismo camino), así que puede no
+        faltar ninguna: lo que se vigila es que no falte NADA MÁS."""
         import zipfile
 
         del_modelo = set(zipfile.ZipFile(MODELO.open("rb")).namelist())
         del_acta = set(zipfile.ZipFile(BytesIO(self._generar())).namelist())
-        assert del_modelo - del_acta == {"xl/calcChain.xml", "xl/sharedStrings.xml"}
+        assert del_modelo - del_acta <= {"xl/calcChain.xml", "xl/sharedStrings.xml"}
 
     def test_la_configuracion_de_impresora_vuelve(self):
         """El acta se imprime para firmarla: perder el área de impresión y la

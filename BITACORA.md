@@ -10,6 +10,94 @@
 
 ---
 
+### La mesa de conciliación arma el acta con UN solo archivo, y la plantilla del acta traía datos de otras entidades (05-10, noche)
+
+**Qué pidió Yesid:** para conciliar con la EPS **S.O.S.**, subir solo su hoja
+de trabajo («HOJA_DE_TRABAJO_S.O.S.xlsx»), que el motor le arme el acta en
+el formato oficial, trabajarla en vivo en la mesa y al final descargar el
+Excel. Y que sirva igual si lo que se sube es un acta ya empezada, como
+«ACTA_SINAC_NUEVA (1).xlsx».
+
+**Lo que no funcionaba (comprobado con sus tres archivos):**
+- La mesa pedía DOS archivos: la lista de facturas y el consolidado de la
+  EPS. La hoja de trabajo no es ninguno de los dos: ya trae las facturas y
+  las glosas juntas, con otros nombres de columna (CODIGO DE GLOSA, CONCEPTO
+  DE GLOSA INICIAL, VALOR GLOSA INICIAL) y con el encabezado en la fila 2.
+  No la reconocía.
+- Subida como «lista», el motor sacaba **14.103 facturas**: cualquier número
+  del libro (valores, envíos, fechas) lo tomaba como una factura.
+- Un acta ya empezada no se podía volver a abrir en la mesa.
+- **Lo grave:** la plantilla «en blanco» con la que el motor arma TODAS las
+  actas (`plantillas/ACTA_SINAC_modelo.xlsm`) era en realidad la copia de un
+  acta trabajada. Traía **45.658 celdas de otras entidades**: la nota del
+  acta N° 710 de la Secretaría de Salud de Santander encima del título, 173
+  renglones con fechas y respuestas de glosa de otra mesa, y en las hojas
+  OCULTAS (GLOSAS, TRAMITES, NOTAS) exportes del DGH y notas crédito del
+  Dispensario. Toda acta que el motor entregó llevaba eso adentro, y la
+  primera factura de cada acta salía con una respuesta que no era suya. La
+  prueba está en el propio archivo de Yesid: «ACTA_SINAC_NUEVA (1).xlsx»
+  trae arriba esa misma nota del acta 710.
+
+**Lo que se hizo:**
+- **Un solo archivo alcanza.** Se entiende de dos formas:
+  - *Hoja de trabajo:* se busca, en cualquier hoja del libro, la tabla con
+    FACTURA y VALOR GLOSA INICIAL (o VALOR OBJETADO). Las hojas que no son la
+    tabla no se meten al acta, y la pantalla dice cuáles no se usaron.
+  - *Acta ya empezada:* entra con todo lo que ya trae (lo que acepta el
+    hospital, lo que levanta la EPS, lo ratificado y los textos). Solo se
+    completa lo que está vacío o en «◄ DEFINIR».
+  - Los dos archivos de siempre (lista + archivo de la EPS) siguen
+    funcionando igual.
+- **Decisiones de Yesid (05-10):** el RADICADO / ACTA ENTIDAD queda vacío
+  (la hoja de trabajo no lo trae); los códigos **CO (COBERTURA)** y **AU
+  (AUTORIZACION)** son ADMINISTRATIVA; y al final de la mesa hay **dos
+  botones**: «Descargar acta completa» (el .xlsm oficial) y «Descargar
+  Excel optimizado» (la misma acta con la columna de resultado y la hoja
+  REVISION, como el de FAMISANAR).
+- La tipificación que el auditor escribió en la hoja manda sobre la que
+  deduciría el motor por el código.
+- **La plantilla quedó en blanco de verdad:** se quitaron los datos y se
+  dejaron las fórmulas, los encabezados, los formatos, las celdas
+  combinadas y las macros. Una prueba nueva pone el gate en ROJO si alguien
+  vuelve a subir una plantilla con datos.
+- Tres arreglos que salieron en el camino:
+  - El aviso ámbar se pintaba en TODOS los renglones de la factura, aunque
+    solo a uno le faltara el tipo (en NUEVA_1 salían 5 en vez de 3).
+  - Con el NIT vacío, el motor leía como NIT el texto «Razon Social :» de la
+    casilla de al lado.
+  - Si los dos archivos no cruzaban, quedaba una mesa vacía en la lista
+    «Retomar una mesa…».
+
+**Con los tres archivos reales** (se corrieron por la ruta completa de la
+mesa; no se guardan en el repositorio):
+
+| Archivo | Cómo lo leyó | Facturas | Renglones | Glosado | Para decidir |
+|---|---|---|---|---|---|
+| HOJA_DE_TRABAJO_S.O.S. | hoja de trabajo, hoja «BASE TOTAL» | 1 | 9 | $551.000 | 0 |
+| ACTA_SINAC_NUEVA (1) | acta empezada | 50 | 146 | $211.374.401 | 3 |
+| ACTA_SINAC_20253_FAMISANAR_OPTIMIZADA | acta empezada | 125 | 125 | $258.179.967 | 0 |
+
+- S.O.S.: los 9 renglones son de la HUS0000515888, todos COBERTURA /
+  ADMINISTRATIVA.
+- NUEVA_1: las 3 casillas son de pertinencia y las decide el médico (CL0301
+  de la HUS0000420099, CL5801 de la HUS0000438032 y de la HUS0000455554).
+  Los 4 renglones CO4601 que esa acta traía en «◄ DEFINIR» ahora salen solos
+  COBERTURA / ADMINISTRATIVA.
+- FAMISANAR: entró con lo conciliado tal cual (acepta $71.361.202, levanta
+  $149.818.994, ratifica $36.999.771; suman los $258.179.967, pendiente $0).
+
+**Cómo se usa:** Conciliación → «🧰 Armar el acta» → en la casilla 1 la hoja
+de trabajo (o el acta empezada) → escribir NIT, razón social, número de
+acta, periodo y fecha → «Abrir mesa en pantalla» → se trabaja renglón por
+renglón (cada cambio se guarda solo) → al final, «Descargar acta completa»
+o «Descargar Excel optimizado».
+
+**Pruebas:** 23 nuevas en `tests/test_services/test_acta_un_solo_archivo.py`
+(22 fallan con el código de antes), 11 en
+`test_la_plantilla_del_acta_esta_en_blanco.py` (10 fallan con la plantilla de
+antes) y 24 más en las de la ruta, la mesa y la pantalla. Una de ellas
+reemplaza a la vieja «sin los dos archivos no arranca», que ya no aplica.
+
 ### El juego dorado tenía el nombre de una paciente: se quitó, y el grabador ya no lo deja entrar (05-10, noche)
 
 **Qué pasó:** en la revisión de seguridad del repositorio apareció el nombre
@@ -23483,6 +23571,34 @@ varios revisores independientes:
 
 ## 3) PENDIENTE
 
+### La mesa de conciliación con un solo archivo — lo que decide Yesid (05-10, noche)
+
+Ver la entrada «La mesa de conciliación arma el acta con UN solo archivo».
+
+- **La hoja de S.O.S. trae UNA sola factura** (la HUS0000515888, $551.000
+  glosados) en «BASE TOTAL». Si la mesa con S.O.S. es de más facturas,
+  faltan en esa hoja.
+- **Las otras 7 hojas de ese libro** (GLOSAS, glosa ini, TRAMITES, tramite,
+  RATIF, ratifi, NOTAS) son de **Clínica Chicamocha y Nueva EPS**, no de
+  S.O.S. No se usaron, pero el libro anda circulando con esos datos.
+- **Las columnas OBSERVACION y ABOGADO** de la hoja de trabajo no pasan al
+  acta: el formato oficial no tiene esas casillas. Si se quieren, hay que
+  decir dónde van (por ejemplo, dentro del texto de la conciliación).
+- **«¿Lista para firmar? SÍ»** en el Excel optimizado quiere decir que los
+  valores CUADRAN, no que todo esté repartido: un acta con todos los
+  renglones pendientes también sale «SÍ». Así era desde antes. El botón
+  nuevo de la mesa avisa aparte cuántos renglones siguen sin repartir (el
+  panel «Acta de la mesa (Excel)» todavía no). Falta que el área diga si un
+  pendiente debe impedir firmar.
+- **La hoja «Hoja2» de la plantilla:** 260 de sus 780 fórmulas buscan datos
+  en otro libro, que está en el PC de cartera:
+  `D:\USUARIO CARTERA\Downloads\Copia de CONCILIACION HUS 26 27 Y 28 ENERO.xlsx`.
+  Viene así de antes; Excel puede preguntar «¿actualizar vínculos?» al abrir
+  el acta. No se tocó: decir si esas fórmulas se usan antes de quitarlas.
+- **Las actas que el motor entregó antes de este arreglo** llevan adentro
+  los datos de otras entidades (ver la entrada). Decidir si se revisan o se
+  vuelven a generar las que ya se mandaron a una EPS.
+
 ### La batería de la IA — lo que decide Yesid (01-10; al día el 05-10)
 
 Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
@@ -25741,6 +25857,16 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > Se llamaba «PARA MAÑANA» hasta el 17-09-2026, cuando Yesid lo dijo claro:
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
+
+**Conciliación, 05-10 (noche) — ya mismo:**
+- Fusionar el PR de «La mesa de conciliación arma el acta con UN solo
+  archivo». No toca la base de datos. El PC lo baja solo; para hacerlo al
+  momento, con la sesión normal:
+  `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
+- Abrir la mesa de S.O.S. con la hoja de trabajo y, al terminar, bajar los
+  dos Excel. Si algo sale distinto, mandar el pantallazo.
+- Contestar lo de la sección PENDIENTE («La mesa de conciliación con un
+  solo archivo»).
 
 **Motor, 05-10 (noche) — ya mismo:**
 - Fusionar el PR de la entrada «La prueba real de la HUS0000549506»: el lote

@@ -716,20 +716,75 @@ def _avisos_agrupados(avisos) -> list[dict]:
     return list(vistos.values())
 
 
-async def _leer_los_dos_archivos(facturas, archivo_eps) -> tuple[list[str], list[dict]]:
-    """La lista de facturas y el consolidado de la EPS, ya leídos y validados.
+async def _preparar_entrada(db, facturas, archivo_eps, encabezado):
+    """El acta armada con lo que subió el auditor, en cualquiera de sus formas.
 
-    Lo usan los dos caminos —bajar el Excel de una, o abrir la mesa— y por
-    eso vive acá: si mañana cambia el mensaje de un error, cambia para los
-    dos. Los errores dicen QUÉ hacer, porque un 422 pelado deja al auditor
-    mirando la pantalla sin saber cuál de los dos archivos estaba mal.
+    · DOS archivos distintos: la lista de facturas y el consolidado de la EPS,
+      como siempre.
+    · UN solo archivo (o el mismo en las dos casillas, que fue lo que hizo
+      Yesid el 05-10-2026): la hoja de trabajo de la mesa, o un acta ya
+      empezada. Ver `acta_conciliacion_armar.preparar_un_archivo`.
+
+    Lo usan los tres caminos —ver qué sale, bajar el Excel y abrir la mesa—,
+    así que un mensaje de error cambia para los tres a la vez.
     """
     from app.services import acta_conciliacion_armar as armador
 
-    crudo_facturas = await facturas.read()
-    crudo_eps = await archivo_eps.read()
-    if not crudo_facturas or not crudo_eps:
-        raise HTTPException(400, "Faltó uno de los dos archivos.")
+    principal = facturas if facturas is not None else archivo_eps
+    otro = archivo_eps if facturas is not None else None
+    if principal is None:
+        raise HTTPException(
+            422,
+            "Suba la hoja de trabajo de la mesa (o un acta ya empezada). Si la EPS "
+            "mandó su propio consolidado, súbalo en la segunda casilla.",
+        )
+    crudo = await principal.read()
+    crudo_eps = await otro.read() if otro is not None else b""
+    if not crudo:
+        raise HTTPException(400, "El archivo llegó vacío.")
+
+    if crudo_eps and crudo_eps != crudo:
+        lista, filas_eps = _lista_y_eps(crudo, crudo_eps)
+        return armador.Entrada(
+            resultado=armador.armar(
+                lista, filas_eps, encabezado, memoria=armador.memoria_de(db, lista)
+            ),
+            encabezado=encabezado,
+            facturas=lista,
+            forma=armador.FORMA_LISTA_Y_EPS,
+        )
+
+    try:
+        return armador.preparar_un_archivo(
+            crudo, encabezado, memoria_de=lambda fs: armador.memoria_de(db, fs)
+        )
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
+        raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
+
+
+def _entrada_json(entrada) -> dict:
+    """De dónde salió el acta, dicho para la pantalla."""
+    resultado = entrada.resultado
+    return {
+        "forma": entrada.forma,
+        "hoja": entrada.hoja,
+        "otras_hojas": entrada.otras_hojas[:20],
+        "facturas": len(entrada.facturas),
+        "lineas": len(resultado.acta.lineas),
+        "avisos": _avisos_agrupados(resultado.avisos)[:100],
+        "total_avisos": len(resultado.avisos),
+    }
+
+
+def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], list[dict]]:
+    """La lista de facturas y el consolidado de la EPS, ya leídos y validados.
+
+    Los errores dicen QUÉ hacer, porque un 422 pelado deja al auditor
+    mirando la pantalla sin saber cuál de los dos archivos estaba mal.
+    """
+    from app.services import acta_conciliacion_armar as armador
 
     try:
         lista = armador.leer_lista_facturas(crudo_facturas)
@@ -750,7 +805,7 @@ async def _leer_los_dos_archivos(facturas, archivo_eps) -> tuple[list[str], list
         raise HTTPException(
             422,
             "En el archivo de la EPS no se encontró la fila de encabezados. Se "
-            "buscan las columnas FACTURA y VALOR OBJETADO.",
+            "buscan las columnas FACTURA y VALOR OBJETADO (o VALOR GLOSA INICIAL).",
         )
     return lista, filas_eps
 
@@ -814,10 +869,37 @@ def _mesa_json(db, mesa) -> dict:
     }
 
 
+def _encabezado_de_la_pantalla(nit, razon_social, numero_acta, periodo, fecha_conciliacion):
+    """Las casillas que el auditor escribió arriba del acta, ya validadas."""
+    from datetime import date as _date
+
+    from app.services import acta_conciliacion_armar as armador
+
+    fecha = None
+    if fecha_conciliacion.strip():
+        try:
+            fecha = _date.fromisoformat(fecha_conciliacion.strip()[:10])
+        except ValueError:
+            raise HTTPException(422, "La fecha de conciliación va como AAAA-MM-DD.") from None
+    return armador.Encabezado(
+        nit=nit.strip(),
+        razon_social=razon_social.strip(),
+        fecha_conciliacion=fecha,
+        numero_acta=numero_acta.strip(),
+        periodo=periodo.strip(),
+    )
+
+
+_SIN_CRUCE = (
+    "Ninguna de las facturas de la lista tiene glosas en el archivo de la "
+    "EPS. Revise que los dos archivos sean de la misma tanda."
+)
+
+
 @router.post("/mesa/abrir", status_code=201)
 async def mesa_abrir(
-    facturas: UploadFile = File(...),
-    archivo_eps: UploadFile = File(...),
+    facturas: Optional[UploadFile] = File(default=None),
+    archivo_eps: Optional[UploadFile] = File(default=None),
     nit: str = Form(default=""),
     razon_social: str = Form(default=""),
     numero_acta: str = Form(default=""),
@@ -831,38 +913,28 @@ async def mesa_abrir(
     A diferencia de `/acta-excel/armar`, que devuelve el Excel y se olvida,
     acá el acta se guarda: la audiencia dura horas y el trabajo no puede
     depender de que no se cierre una pestaña.
-    """
-    from datetime import date as _date
 
-    from app.services import acta_conciliacion_armar as armador
+    Acepta un solo archivo —la hoja de trabajo o un acta ya empezada— o los
+    dos de siempre (lista + consolidado de la EPS). Ver `_preparar_entrada`.
+    """
     from app.services import mesa_conciliacion as svc_mesa
 
-    lista, filas_eps = await _leer_los_dos_archivos(facturas, archivo_eps)
-
-    fecha = None
-    if fecha_conciliacion.strip():
-        try:
-            fecha = _date.fromisoformat(fecha_conciliacion.strip()[:10])
-        except ValueError:
-            raise HTTPException(422, "La fecha de conciliación va como AAAA-MM-DD.") from None
-
-    encabezado = armador.Encabezado(
-        nit=nit.strip(),
-        razon_social=razon_social.strip(),
-        fecha_conciliacion=fecha,
-        numero_acta=numero_acta.strip(),
-        periodo=periodo.strip(),
+    encabezado = _encabezado_de_la_pantalla(
+        nit, razon_social, numero_acta, periodo, fecha_conciliacion
     )
-    mesa = svc_mesa.abrir(
-        db, lista, filas_eps, encabezado, usuario=str(getattr(current_user, "email", "") or "")
+    entrada = await _preparar_entrada(db, facturas, archivo_eps, encabezado)
+    # Se revisa ANTES de crear la mesa: antes se creaba vacía y después se
+    # avisaba el error, y la mesa vacía quedaba en la lista de «Retomar».
+    if not entrada.resultado.acta.lineas:
+        raise HTTPException(422, _SIN_CRUCE)
+    mesa = svc_mesa.abrir_con(
+        db,
+        entrada.resultado,
+        entrada.encabezado,
+        usuario=str(getattr(current_user, "email", "") or ""),
+        facturas_en_lista=len(entrada.facturas),
     )
-    if not svc_mesa.lineas_de(db, mesa.id):
-        raise HTTPException(
-            422,
-            "Ninguna de las facturas de la lista tiene glosas en el archivo de la "
-            "EPS. Revise que los dos archivos sean de la misma tanda.",
-        )
-    return _mesa_json(db, mesa)
+    return {**_mesa_json(db, mesa), "entrada": _entrada_json(entrada)}
 
 
 @router.get("/mesa")
@@ -1218,10 +1290,61 @@ def mesa_descargar(
     )
 
 
+@router.get("/mesa/{mesa_id}/acta-optimizada.xlsm")
+def mesa_descargar_optimizada(
+    mesa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """La misma acta de la mesa, ya optimizada: con el resultado de cada
+    renglón y la hoja REVISION con lo que falta antes de firmar.
+
+    Pedido de Yesid (05-10-2026): al terminar la mesa, bajar también el Excel
+    «como el de FAMISANAR optimizado», sin tener que descargar el acta y
+    volverla a subir en «Acta de la mesa (Excel)». Es el mismo optimizador.
+    """
+    import io as _io
+    from pathlib import Path as _Path
+
+    from fastapi.responses import StreamingResponse
+
+    from app.services import acta_conciliacion_excel as acta_x
+    from app.services import mesa_conciliacion as svc_mesa
+
+    mesa = _mesa_o_404(db, mesa_id)
+    modelo = _Path("plantillas/ACTA_SINAC_modelo.xlsm")
+    if not modelo.is_file():
+        raise HTTPException(503, "Falta el modelo del acta en el servidor.")
+    try:
+        libro = svc_mesa.a_excel(db, mesa, modelo.read_bytes())
+        optimizado, resumen = acta_x.optimizar(libro, es_xlsm=True)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"No se pudo generar el acta optimizada: {e}") from e
+
+    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}_OPTIMIZADA.xlsm".replace(" ", "_")
+    return StreamingResponse(
+        _io.BytesIO(optimizado),
+        media_type="application/vnd.ms-excel.sheet.macroEnabled.12",
+        headers={
+            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "X-Hallazgos": str(len(resumen["hallazgos"])),
+            "X-Lista-Para-Firmar": "1" if resumen["lista_para_firmar"] else "0",
+            # «Lista para firmar» quiere decir que el acta CUADRA, no que
+            # todo esté repartido: los pendientes se dicen aparte para que la
+            # pantalla no los dé por terminados.
+            "X-Renglones-Pendientes": str(resumen["lineas_pendientes"]),
+        },
+    )
+
+
 @router.post("/acta-excel/armar")
 async def acta_excel_armar(
-    facturas: UploadFile = File(..., description="Excel con la columna de facturas"),
-    archivo_eps: UploadFile = File(..., description="Consolidado que manda la EPS"),
+    facturas: Optional[UploadFile] = File(
+        default=None, description="La hoja de trabajo, un acta empezada o la lista de facturas"
+    ),
+    archivo_eps: Optional[UploadFile] = File(
+        default=None, description="Consolidado que manda la EPS (opcional)"
+    ),
     nit: str = Form(default=""),
     razon_social: str = Form(default=""),
     numero_acta: str = Form(default=""),
@@ -1231,7 +1354,8 @@ async def acta_excel_armar(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    """Arma el ACTA SINAC desde la lista de facturas y el archivo de la EPS.
+    """Arma el ACTA SINAC desde la hoja de trabajo, desde un acta empezada, o
+    desde la lista de facturas con el archivo de la EPS.
 
     Reemplaza el copiado a mano de renglón por renglón. Con `solo_revisar`
     devuelve el parte sin generar el archivo: cuántas líneas salen, cuánto
@@ -1241,50 +1365,37 @@ async def acta_excel_armar(
     lleva a la mesa es esa, no una copia limpia.
     """
     import io as _io
-    from datetime import date as _date
     from pathlib import Path as _Path
 
     from fastapi.responses import StreamingResponse
 
     from app.services import acta_conciliacion_armar as armador
 
-    lista, filas_eps = await _leer_los_dos_archivos(facturas, archivo_eps)
-
-    fecha = None
-    if fecha_conciliacion.strip():
-        try:
-            fecha = _date.fromisoformat(fecha_conciliacion.strip()[:10])
-        except ValueError:
-            raise HTTPException(422, "La fecha de conciliación va como AAAA-MM-DD.") from None
-
-    encabezado = armador.Encabezado(
-        nit=nit.strip(),
-        razon_social=razon_social.strip(),
-        fecha_conciliacion=fecha,
-        numero_acta=numero_acta.strip(),
-        periodo=periodo.strip(),
+    encabezado = _encabezado_de_la_pantalla(
+        nit, razon_social, numero_acta, periodo, fecha_conciliacion
     )
-    resultado = armador.armar(lista, filas_eps, encabezado, memoria=armador.memoria_de(db, lista))
+    entrada = await _preparar_entrada(db, facturas, archivo_eps, encabezado)
+    resultado = entrada.resultado
+    encabezado = entrada.encabezado
 
     parte = {
         "lineas": len(resultado.acta.lineas),
         "facturas_con_glosa": resultado.acta.cantidad_facturas_declarada,
         "valor_a_conciliar": resultado.acta.valor_a_conciliar_declarado,
-        "facturas_en_lista": len(lista),
+        "facturas_en_lista": len(entrada.facturas),
         "sin_glosas": resultado.sin_glosas[:100],
         "fuera_de_lista": resultado.fuera_de_lista[:100],
         "avisos": _avisos_agrupados(resultado.avisos)[:100],
         "total_avisos": len(resultado.avisos),
+        "forma": entrada.forma,
+        "hoja": entrada.hoja,
+        "otras_hojas": entrada.otras_hojas[:20],
     }
     if solo_revisar:
         return parte
 
     if not resultado.acta.lineas:
-        raise HTTPException(
-            422,
-            "Ninguna de las facturas de la lista tiene glosas en el archivo de la "
-            "EPS. Revise que los dos archivos sean de la misma tanda.",
-        )
+        raise HTTPException(422, _SIN_CRUCE)
 
     modelo = _Path("plantillas/ACTA_SINAC_modelo.xlsm")
     if not modelo.is_file():
@@ -1298,7 +1409,7 @@ async def acta_excel_armar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo escribir el acta sobre el modelo: {e}") from e
 
-    nombre = f"ACTA_SINAC_{numero_acta.strip() or 'NUEVA'}.xlsm".replace(" ", "_")
+    nombre = f"ACTA_SINAC_{encabezado.numero_acta or 'NUEVA'}.xlsm".replace(" ", "_")
     import json as _json
 
     return StreamingResponse(

@@ -1,5 +1,67 @@
 # Registro de cambios
 
+## Sesión 05-oct-2026 (noche) — Conciliación: el acta con un solo archivo, y la plantilla en blanco de verdad
+
+Pedido de Yesid para la mesa con S.O.S.: subir solo la hoja de trabajo (o un
+acta ya empezada), trabajarla en la mesa y bajar el Excel al final.
+
+**`app/services/acta_conciliacion_armar.py`**
+- `preparar_un_archivo(contenido, encabezado, memoria_de)` → `Entrada`
+  (`resultado`, `encabezado`, `facturas`, `forma`, `hoja`, `otras_hojas`).
+  Primero prueba el libro como acta SINAC (`leer_acta`); si no tiene esa
+  forma, como hoja de trabajo. `ValueError` con mensaje para el auditor si no
+  es ninguna. Formas: `FORMA_LISTA_Y_EPS`, `FORMA_HOJA_DE_TRABAJO`, `FORMA_ACTA`.
+- `desde_acta()`: conserva acepta/levanta/ratifica/texto, tipo y tipificación
+  escritos; completa solo lo vacío o «◄ DEFINIR»; `pendiente = glosa − repartido`
+  (el libro leído con `data_only` no trae el valor de las fórmulas). Lo escrito
+  en la pantalla manda sobre el encabezado del archivo.
+- `leer_archivo_eps_con_hoja()`: recorre todas las hojas y busca el encabezado
+  en las primeras 15 filas. Alias nuevos: `VALOR GLOSA INICIAL`, `CODIGO DE
+  GLOSA`, `CONCEPTO DE GLOSA INICIAL`, `FECHA FACTURA` (nuevo campo, gana sobre
+  la fecha de atención), `TIPIFICACION` (nuevo campo: la escrita gana sobre la
+  deducida). Rótulos normalizados (`_rotulo`).
+- `leer_lista_facturas()`: si el libro trae una tabla con columna FACTURA, lee
+  solo esa columna (antes, 14.103 «facturas» de la hoja de S.O.S.).
+- `CO → COBERTURA` y `AU → AUTORIZACION`, ambas ADMINISTRATIVA (decisión de Yesid).
+
+**`app/services/acta_conciliacion_excel.py`** — `Acta.numero_acta` y
+`Acta.fecha_conciliacion` se leen del encabezado; `_vecino_derecha` no toma
+como valor la etiqueta de la casilla vecina (con el NIT vacío devolvía
+«Razon Social :»).
+
+**`app/services/mesa_conciliacion.py`** — `abrir_con()` guarda como mesa un
+`Resultado` venga de donde venga, con los valores ya conciliados;
+`abrir()` queda como envoltura. `_aviso_del_renglon()`: el aviso va solo en el
+renglón sin tipo o sin código (antes en todos los de la factura).
+
+**`app/api/routers/conciliacion.py`**
+- `/mesa/abrir` y `/acta-excel/armar`: los dos archivos son opcionales;
+  `_preparar_entrada()` decide la forma (el mismo archivo en las dos casillas
+  cuenta como uno). La respuesta trae `entrada` / `forma`, `hoja`, `otras_hojas`.
+- `/mesa/abrir` revisa que haya renglones ANTES de crear la mesa (antes
+  quedaba una mesa vacía en «Retomar»).
+- Nuevo `GET /mesa/{id}/acta-optimizada.xlsm`: `a_excel` + `optimizar`, con
+  `X-Hallazgos`, `X-Lista-Para-Firmar` y `X-Renglones-Pendientes`.
+
+**`static/index.html`** — un solo archivo basta (casilla 2 opcional);
+`armarOrigen()` dice de qué hoja salió y cuáles no se usaron; botón
+«Descargar Excel optimizado» (`mesaDescargarOptimizada()`).
+
+**`plantillas/ACTA_SINAC_modelo.xlsm`** — era la copia de un acta trabajada:
+45.658 celdas con datos de otras entidades (R1 con la nota del acta N° 710;
+la banda de la tabla, filas 12–271; Hoja1/2/3; y las ocultas GLOSAS, TRAMITES
+y NOTAS). Se quitaron los valores; quedan fórmulas, encabezados, formatos, 18
+combinadas, nombres definidos y `vbaProject.bin` (607.835 → 291.880 bytes). Se
+pierden solo las cachés `calcChain.xml` y `sharedStrings.xml`.
+
+**Pruebas:** `test_acta_un_solo_archivo.py` (23, 22 fallan con el código de
+antes), `test_la_plantilla_del_acta_esta_en_blanco.py` (11, 10 fallan con la
+plantilla de antes) y 24 más en `test_mesa_conciliacion.py`,
+`test_conciliacion_armar_acta.py` y `test_acta_conciliacion_armar.py`. Dos
+pruebas viejas cambian de código porque CO ya no es «familia sin usar»
+(SA0101 y CL0301 en su lugar). Verificado con los tres archivos reales de
+Yesid por la ruta completa de la mesa (no se versionan).
+
 ## Sesión 30-sep-2026 — `SERVICIOS FACTURADOS`: 34 códigos sin su sufijo
 
 El export del DGH del 25-09 nombra la columna del código de servicio
