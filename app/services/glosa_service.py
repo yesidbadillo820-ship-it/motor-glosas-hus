@@ -65,6 +65,19 @@ def _solo_texto_argumento(argumento: str) -> str:
     return re.sub(r"\s+", " ", limpio).strip()
 
 
+def _todo_el_escrito(dictamen: str) -> str:
+    """Todo lo que se radica, en texto: el argumento y la sección de cada causal.
+
+    Sin la tabla de cabecera ni los recuadros del motor. Si el dictamen no trae
+    bloques de argumentación (un texto suelto), el texto sin etiquetas.
+    """
+    from app.services.dictamen_secciones import bloques_de_argumentacion
+
+    bloques = bloques_de_argumentacion(dictamen or "") or [dictamen or ""]
+    limpio = re.sub(r"<[^>]+>", " ", " ".join(bloques)).replace("&nbsp;", " ")
+    return re.sub(r"\s+", " ", limpio).strip()
+
+
 def _escrito_con_dos_encabezados(dictamen: str) -> bool:
     """¿Algún escrito del dictamen arranca dos veces con «ESE HUS NO ACEPTA…»?
 
@@ -3831,6 +3844,18 @@ _MARCAS_DE_BLOQUEO = (
     (
         "CONFIRME ESTE DATO ANTES DE RADICAR",
         "El escrito da por cierto un dato que el motor no pudo confirmar",
+    ),
+    # 05-10-2026 (batería del 05-10, aprobado por Yesid). Los tres escritos del
+    # PPL (B32) salieron «LISTO» razonando con el plan de las EPS.
+    (
+        "LE CONTESTA A UN RÉGIMEN PROPIO CON EL PLAN DE LAS EPS",
+        "Le contesta a un régimen propio con el plan de beneficios de las EPS",
+    ),
+    # 05-10-2026 (batería del 05-10, aprobado por Yesid). B05-3 salió «LISTO» con
+    # «(≈55 PALABRAS)» adentro: instrucciones del prompt que la IA copió.
+    (
+        "EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR",
+        "El escrito trae anotaciones del prompt o marcas sin llenar",
     ),
 )
 
@@ -8529,11 +8554,13 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
     # 30-09-2026 (revisión del caso 5): sin las de la forma «"…" (ART. N …)».
     # Esta red no reescribe esa forma, y su huella (los primeros caracteres)
     # hacía reescribir o borrar OTRA cita que empezara igual.
+    # 05-10-2026: tampoco las de la referencia delante («LEY 1438 DE 2011, ART.
+    # 57, “…”»), por la misma razón.
     falsas = [
         i
         for i in issues
         if (i or {}).get("tipo") == "CITA_LITERAL_FALSA"
-        and (i or {}).get("forma") != "referencia_detras"
+        and (i or {}).get("forma") not in ("referencia_detras", "referencia_delante")
     ]
     if not falsas:
         return texto
@@ -8664,6 +8691,28 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
 _PAT_PLACEHOLDER_CRUDO = re.compile(r"\[([A-ZÁÉÍÓÚÑ_ ]{3,})\]")
 
 _PLACEHOLDER_NEUTRO_VALOR = "EL VALOR INDICADO EN EL EXPEDIENTE"
+
+# Lo que la IA copia del prompt al escrito (05-10-2026, batería del 05-10): la
+# longitud pedida de cada párrafo, «(≈55 PALABRAS)» o «(60-80 PALABRAS)».
+_RE_LONGITUD_DEL_PROMPT = re.compile(
+    r"\(\s*[≈~]?\s*\d{2,3}\s*(?:[-–]\s*\d{2,3}\s*)?PALABRAS?\s*\)", re.IGNORECASE
+)
+
+
+def anotaciones_del_prompt(texto: str) -> list[str]:
+    """Anotaciones del prompt y marcas sin llenar que quedaron en el escrito.
+
+    «(≈55 PALABRAS)» y las marcas como «[RELEVANTE]» que el motor no supo
+    llenar. «[SIC]» no cuenta: es legítimo en un escrito.
+    """
+    halladas: list[str] = []
+    for m in _RE_LONGITUD_DEL_PROMPT.finditer(texto or ""):
+        if m.group(0) not in halladas:
+            halladas.append(m.group(0))
+    for m in _PAT_PLACEHOLDER_CRUDO.finditer(texto or ""):
+        if m.group(1).strip().upper() != "SIC" and m.group(0) not in halladas:
+            halladas.append(m.group(0))
+    return halladas
 
 
 def _rellenar_placeholders(texto: str, eps: str = "", codigo: str = "", valor: str = "") -> str:
@@ -16443,6 +16492,71 @@ class GlosaService:
                 logger.info("[COBRO-DOBLE] la entidad precisa un cobro doble — decide el auditor")
         except Exception as _e_cd:
             logger.debug(f"[COBRO-DOBLE] aviso no agregado: {_e_cd}")
+
+        # ── Régimen propio contestado con el plan de las EPS (05-10-2026) ──
+        # Aprobado por Yesid después de la batería del 05-10: los tres escritos
+        # del PPL (B32) salieron «LISTO» razonando con «LEY 100 DE 1993, ART.
+        # 48… PLAN OBLIGATORIO DE SALUD». A un régimen propio (Dispensario,
+        # FOMAG, PPL, Policía) se le contesta con las normas de su régimen: el
+        # plan de las EPS no le aplica. No se reescribe nada: queda NO LISTO y
+        # se dice cuál frase. La ARL no entra: allí el contraste «no está en el
+        # PBS, pero la ARL cubre todo» es el argumento correcto.
+        try:
+            from app.services.glosa_ia_prompts import (
+                frase_del_regimen_de_salud,
+                regimen_propio,
+            )
+
+            _reg_propio = regimen_propio(str(data.eps or ""), texto_base or "")
+            if _reg_propio and "RIESGOS LABORALES" not in _reg_propio.upper():
+                _frase_eps = frase_del_regimen_de_salud(_todo_el_escrito(dictamen))
+                if _frase_eps:
+                    from html import escape as html_escape
+
+                    dictamen = dictamen + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ LE CONTESTA A UN '
+                        "RÉGIMEN PROPIO CON EL PLAN DE LAS EPS</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"El pagador tiene régimen propio ({html_escape(_reg_propio)}) y el "
+                        "escrito razona con el plan de beneficios de las EPS: «"
+                        f"{html_escape(_frase_eps[:260])}». Ese plan no le aplica: se "
+                        "contesta con las normas de su régimen. Corrija esa parte antes de "
+                        "radicar."
+                        "</p></div>"
+                    )
+                    logger.warning(
+                        f"[REGIMEN-PROPIO] el escrito usa el plan de las EPS: {_reg_propio}"
+                    )
+        except Exception as _e_rp:
+            logger.debug(f"[REGIMEN-PROPIO] freno no aplicado: {_e_rp}")
+
+        # ── Instrucciones del motor copiadas en el escrito (05-10-2026) ──
+        # Aprobado por Yesid después de la batería del 05-10: B05-3 salió
+        # «LISTO» con «(≈55 PALABRAS)», «(≈85 PALABRAS)» y «(≈78 PALABRAS)»
+        # adentro, y B31-1 con «[RELEVANTE]». No se borran solas: queda NO
+        # LISTO y se dice cuáles.
+        try:
+            _anotaciones = anotaciones_del_prompt(_todo_el_escrito(dictamen))
+            if _anotaciones:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO TRAE '
+                    "INSTRUCCIONES DEL MOTOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    "Dentro del escrito quedaron "
+                    + ", ".join(f"«{html_escape(a)}»" for a in _anotaciones[:4])
+                    + ": son anotaciones del prompt o marcas sin llenar, y no van en un "
+                    "documento que se radica. Bórrelas o complete el dato antes de radicar."
+                    "</p></div>"
+                )
+                logger.warning(f"[ANOTACIONES-DEL-PROMPT] en el escrito: {_anotaciones[:4]}")
+        except Exception as _e_ap:
+            logger.debug(f"[ANOTACIONES-DEL-PROMPT] freno no aplicado: {_e_ap}")
 
         # ── La cuenta de la tarifa favorece a la entidad: lo decide el auditor ──
         # 30-09-2026 (aprobado por Yesid, «Tarifas: el motor pone la cuenta»).

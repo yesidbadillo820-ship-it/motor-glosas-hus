@@ -2416,7 +2416,11 @@ _RE_PROPIO_DEL_REGIMEN_DE_SALUD = re.compile(
     r"|\bRES(?:OLUCI[ÓO]N|\.)?\s*(?:N[°O.]*\s*)?(?:2641|5269)\b"
     # La CO-G07 (carencia) razona con «LOS AFILIADOS AL RÉGIMEN CONTRIBUTIVO O
     # SUBSIDIADO»: el docente del FOMAG o el militar no están en ninguno de los dos.
-    r"|\bR[ÉE]GIMEN(?:ES)?\s+(?:CONTRIBUTIVO|SUBSIDIADO)\b",
+    r"|\bR[ÉE]GIMEN(?:ES)?\s+(?:CONTRIBUTIVO|SUBSIDIADO)\b"
+    # 05-10-2026 (batería): el nombre viejo del plan de las EPS. En B32 el
+    # escrito del PPL decía «LEY 100 DE 1993, ART. 48… PLAN OBLIGATORIO DE
+    # SALUD». «POS» suelto, pero no el de «POS-QUIRÚRGICO».
+    r"|PLAN\s+OBLIGATORIO\s+DE\s+SALUD|\bPOS\b(?![-‐])",
     re.IGNORECASE,
 )
 # «NO SE RIGE POR EL PLAN DE BENEFICIOS (PBS)» es justo lo que hay que decir a
@@ -2429,13 +2433,18 @@ _RE_RECHAZA_EL_REGIMEN = re.compile(
 )
 
 
-def habla_del_regimen_de_salud(texto: str | None) -> bool:
-    """¿El texto razona con el plan de beneficios de las EPS (PBS, UPC, BDUA, ADRES, T-760)?"""
+def frase_del_regimen_de_salud(texto: str | None) -> str:
+    """La primera oración que razona con el plan de beneficios de las EPS, o ""."""
     for oracion in re.split(r"(?<=\.)\s+", texto or ""):
         m = _RE_PROPIO_DEL_REGIMEN_DE_SALUD.search(oracion)
         if m and not _RE_RECHAZA_EL_REGIMEN.search(oracion[: m.start()]):
-            return True
-    return False
+            return oracion.strip()
+    return ""
+
+
+def habla_del_regimen_de_salud(texto: str | None) -> bool:
+    """¿El texto razona con el plan de beneficios de las EPS (PBS, UPC, BDUA, ADRES, T-760)?"""
+    return bool(frase_del_regimen_de_salud(texto))
 
 
 def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:

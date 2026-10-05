@@ -10,6 +10,67 @@
 
 ---
 
+### La batería del 05-10 con el #850 y el #852, y los cinco frenos que salieron de ahí (05-10, tarde)
+
+**Lo que pasó:**
+- El #852 se fusionó el 05-10 a las 9:30.
+- Yesid corrió la batería a las 10:04, con el código nuevo (el Excel
+  `BATERIA_IA_20261005.xlsx`).
+
+**Lo que mostró:**
+- **Mejoró:**
+  - análisis con algún defecto: de 32 a 20;
+  - resueltos del todo: los regímenes propios (B07, B08), el artículo que no
+    existe (B14), B23, B06 y B30;
+  - frenos que marcaban sin razón: «afirma lo que dice un documento» de 17 a
+    4, «dice que aportó soportes» de 8 a 0, «contradice el contrato» de 6 a 0,
+    «el valor no es el objetado» de 5 a 1.
+- **Lo que se encontró leyendo uno por uno los 19 escritos que el motor dejó
+  «LISTO»:** seis se habrían radicado con defectos.
+  - B32 (PPL), los tres:
+    - «PLAN OBLIGATORIO DE SALUD», el POS de las EPS, que el motor no
+      reconocía;
+    - «SOPORTADA POR LA HISTORIA CLÍNICA» sin soportes;
+    - contrato inventado;
+    - citas «literales» inventadas con la referencia delante.
+  - B08-2 y B07-2: contenido de contrato o de plan inventado.
+  - B05-3: «(≈55 PALABRAS)» y otras anotaciones del prompt adentro.
+- **La batería no medía el párrafo de tarifa** del #850: sus casos de tarifa
+  venían sin fecha del servicio. Se comprobó que, con la fecha, el párrafo
+  sale con el contrato y la tarifa.
+
+**Lo que aprobó Yesid y se hizo (05-10):**
+1. **Freno:** a un régimen propio (Dispensario, FOMAG, PPL, Policía) no se le
+   contesta con el plan de las EPS. Queda NO LISTO y se muestra la frase. El
+   motor reconoce ahora «PLAN OBLIGATORIO DE SALUD» y «POS» (no
+   «POS-QUIRÚRGICO»). La ARL no entra: allí el contraste con el PBS es el
+   argumento correcto.
+2. **El revisor de documentos** ve también «SOPORTADA/ACREDITADA POR LA
+   HISTORIA CLÍNICA» cuando no hay soportes.
+3. **Freno:** anotaciones del prompt («(≈55 PALABRAS)», «(60-80 PALABRAS)») y
+   marcas sin llenar («[RELEVANTE]») dentro del escrito dejan NO LISTO.
+   «[SIC]» no cuenta.
+4. **El revisor de citas** compara las citas con la referencia delante («LEY
+   1438 DE 2011, ART. 57, “…”» y «ARTÍCULO 57 DE LA LEY 1438 DE 2011: “…”»).
+   Se revisan solo en la revisión final y ninguna red las reescribe, igual que
+   las de la referencia detrás.
+5. **La batería:** los casos de tarifa traen fecha del servicio (15-09-2026).
+   B26 queda sin fecha a propósito, y lo dice en el caso.
+6. **El dictamen directo** ya no repite la conciliación («EN SUBSIDIO, SE
+   INVITA A MESA DE CONCILIACIÓN…»).
+
+**No lo escogió Yesid (05-10):** frenar el contenido de contrato que el motor
+no tiene («EL CONTRATO ESTABLECE COBERTURA TOTAL…»). Queda anotado: es lo que
+se vio en B08-2, B32-2 y B32-3.
+
+**Comprobado:**
+- 29 pruebas nuevas, con las frases reales de la corrida: 19 fallan con el
+  código de antes y las otras 10 son controles.
+- Verificación local VERDE: 15.566 pruebas y el juego dorado entero (297).
+
+**Lo que no se comprobó:** la IA de verdad. Se mide repitiendo la batería
+después de fusionar.
+
 ### La corrida real del bot de pendientes: de 11.371 a 601, con evidencia (05-10, tarde)
 
 **Lo que llegó:** el Excel de la primera corrida real

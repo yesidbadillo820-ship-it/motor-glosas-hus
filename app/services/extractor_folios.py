@@ -275,7 +275,9 @@ _NO_TRAS_ARTICULO = (
 _AFIRMACION_DOCUMENTAL = re.compile(
     rf"(?:{_DOC_CLINICO}[^.;]{{0,60}}?\s{_NO_TRAS_ARTICULO}{_VERBO_AFIRMA}"
     rf"|{_NO_TRAS_ARTICULO}{_VERBO_AFIRMA}\s[^.;]{{0,60}}?"
-    rf"\b(?:en|de)\s+(?:la|el|las|los)\s+{_DOC_CLINICO})",
+    # «… SOPORTADA POR LA HISTORIA CLÍNICA» (05-10-2026, batería: B32-1, sin un
+    # solo soporte). Solo veía «en/de la historia».
+    rf"\b(?:en|de|por)\s+(?:la|el|las|los)\s+{_DOC_CLINICO})",
     re.IGNORECASE,
 )
 
