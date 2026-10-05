@@ -10,6 +10,34 @@
 
 ---
 
+### El informe de cambios para Yesid: por qué la página se ve igual (05-10, mediodía)
+
+**Lo que pidió Yesid:** un informe de todo lo que se le ha hecho a la
+plataforma, porque ve la página igual y con los mismos errores.
+
+**Lo que se entregó:** una página web privada en claude.ai, «Cambios del
+Motor de Glosas» (https://claude.ai/artifact/B8xZP6QgFfS98SgBFF6Dn9). Solo la
+abre Yesid, a menos que él la comparta. Trae:
+- cada PR del motor del 28-09 al 05-10 (del #822 al #858), con su hora de
+  fusión y dónde se nota en la pantalla;
+- la batería del 30-09 contra la del 05-10, renglón por renglón;
+- los PR de las otras sesiones en esos mismos días;
+- lo pendiente, con los comandos listos para copiar.
+
+**Por qué la página se ve igual (lo que explica el informe):**
+1. Casi todo es por dentro: cambian el texto del escrito y los recuadros de
+   «NO LISTO». Los botones y los campos no cambiaron, y los avisos nuevos
+   solo salen cuando el caso los dispara.
+2. Un cambio llega al PC después de fusionado, cuando la revisión de GitHub
+   sale en verde y hay un hueco sin gente trabajando en el motor (máximo una
+   hora). `autodeploy_motor_local.cmd YA` lo aplica al momento.
+3. Una glosa ya analizada conserva su escrito viejo. El cambio se ve al
+   analizarla de nuevo.
+4. El trabajo de estas semanas salió de la batería de 32 casos de prueba, no
+   de una lista de errores de la pantalla. Lo que Yesid ve mal puede no estar
+   tocado todavía. Se le pidió el pantallazo y el número de glosa (GL-…) de
+   cada error.
+
 ### La batería del 05-10 con el #850 y el #852, y los cinco frenos que salieron de ahí (05-10, tarde)
 
 **Lo que pasó:**
@@ -70,6 +98,9 @@ se vio en B08-2, B32-2 y B32-3.
 
 **Lo que no se comprobó:** la IA de verdad. Se mide repitiendo la batería
 después de fusionar.
+
+**Dónde quedó:** PR #858, fusionado el 05-10 a las 11:29. La revisión de
+GitHub salió en verde a las 11:34, y desde ahí el PC lo baja solo.
 
 ### La corrida real del bot de pendientes: de 11.371 a 601, con evidencia (05-10, tarde)
 
@@ -22962,14 +22993,24 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
 - La frase del silencio: «SE ACUDIRÁ A LA CONCILIACIÓN Y, DE SER NECESARIO, A
   LA SUPERINTENDENCIA NACIONAL DE SALUD» (aprobada el 05-10).
 
+**Hechos el 05-10 (aprobados el 05-10, PR #858):**
+- Freno: a un régimen propio no se le contesta con el plan de las EPS.
+- El revisor de documentos ve «SOPORTADA POR LA HISTORIA CLÍNICA» sin
+  soportes.
+- Freno: las anotaciones del prompt dentro del escrito dejan NO LISTO.
+- El revisor de citas lee las citas con la referencia delante.
+- La batería trae la fecha del servicio en los casos de tarifa.
+- El dictamen directo ya no nombra la conciliación dos veces (Yesid: «Sí,
+  quítela»).
+
 **Espera a Yesid:**
 - **La base SOAT de cada servicio.** Dijo el 01-10 que manda la tabla. Sin
   ella no hay cuenta para los contratos «SOAT menos X %», que son 20 de los 25
   de la malla. Cuando llegue, se carga con la misma regla: solo cifras
   comprobadas.
-- En el dictamen directo la conciliación se nombra dos veces seguidas (la
-  frase nueva y «EN SUBSIDIO, SE INVITA A MESA DE CONCILIACIÓN…»). **¿Se quita
-  una?**
+- **Los errores que ve en la pantalla.** El 05-10 dijo que ve la página
+  igual y con los mismos errores. Falta el pantallazo y el número de glosa
+  (GL-…) de cada uno, para rastrearlo hasta la causa.
 
 **No los escogió el 01-10 (quedan anotados por si cambia de idea):**
 - LA PREVISORA con un accidente de tránsito recibe la tarifa del FOMAG (SOAT
@@ -22978,6 +23019,10 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   100 %»: tratarla como el cobro doble («lo decide el auditor»).
 - «FIDUPREVISORA» sola no encuentra el contrato del FOMAG.
 - La repetición sin IA como opción de la batería.
+
+**No lo escogió el 05-10:** frenar el contenido de contrato que el motor no
+tiene («EL CONTRATO ESTABLECE COBERTURA TOTAL…», visto en B08-2, B32-2 y
+B32-3).
 
 **Revisado y descartado el 01-10:** «EL CONTRATO VIGENTE ENTRE LAS PARTES» a
 NUEVA EPS y al Dispensario. No pasa: otra red, que corre después, lo deja en
@@ -25156,15 +25201,20 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
 **Motor, 05-10 — ya mismo:**
-- Fusionar el **PR #852** (las cuatro de la batería que aprobó Yesid). El #850
-  ya está fusionado desde el 05-10 a las 7:59.
-- El PC se actualiza solo en unos minutos. Para hacerlo al momento, con la
+- Los PR #850, #852 y #858 ya están fusionados. El último, el #858, entró el
+  05-10 a las 11:29, y su revisión de GitHub salió en verde a las 11:34.
+- El PC lo baja solo: espera la revisión en verde y un hueco sin gente
+  trabajando en el motor (máximo una hora). Para hacerlo al momento, con la
   sesión normal: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
+  Para ver qué código tiene el PC, también con la sesión normal:
+  `git -C C:\motor-glosas\repo log --oneline -1`.
 - Después, repetir la batería con la IA, también con la sesión normal, desde
   `C:\motor-glosas\repo`: `.\tools\PROBAR_IA.cmd`. Usa Groq, la capa gratuita, y
   tarda de 30 a 90 minutos; si se corta, sigue donde quedó.
-- Mandar el Excel nuevo al chat. Es la primera corrida con los arreglos del
-  #850 y de este PR: ahí se ve si la IA de verdad cambió.
+- Mandar el Excel nuevo al chat. Es la primera corrida con los frenos del
+  #858 y con fecha en los casos de tarifa: ahí se ve el párrafo de tarifa.
+- Mandar el pantallazo y el número de glosa (GL-…) de cada error que se siga
+  viendo en la pantalla.
 - Mandar la tabla SOAT por código (Yesid la ofreció el 01-10).
 
 **Dispensario, 30-09 — ya mismo:** la **HUS0000548749 vence el 02/10** y sus
