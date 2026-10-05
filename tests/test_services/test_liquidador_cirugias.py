@@ -69,8 +69,10 @@ class TestElDesglose:
         assert cesarea["total_pesos"] == 2_072_200  # exacto vs. la BD
 
         apendice = liquidar_cirugia("471102", pct=-5)
-        # BD dice $1.885.300; el método directo da $1.885.200 (redondeo).
-        assert abs(apendice["total_pesos"] - 1_885_300) <= 100
+        # BD dice $1.885.300. Antes el método daba $1.885.200; desde el
+        # 05-10-2026 (centena, porcentaje y otra centena: regla de Yesid) da
+        # exacto lo de la base.
+        assert apendice["total_pesos"] == 1_885_300
 
     def test_el_menos_cinco_baja_el_valor(self):
         pleno = liquidar_cirugia("740001", pct=0)["total_pesos"]

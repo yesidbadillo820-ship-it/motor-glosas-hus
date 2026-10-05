@@ -130,4 +130,6 @@ class TestLaTarifaPactada:
         """La referencia SOAT sigue igual que sin BD."""
         d = client.get("/tarifa-liquidador/buscar?q=471102&modalidad=SOAT&pct=-5").json()
         cir = next(r for r in d["resultados"] if r["catalogo"] == "CIRUGIA_POR_GRUPO")
-        assert cir["valor_pesos"] == 1_885_200
+        assert (
+            cir["valor_pesos"] == 1_885_300
+        )  # 05-10-2026: igual a la base del PC (regla de Yesid)

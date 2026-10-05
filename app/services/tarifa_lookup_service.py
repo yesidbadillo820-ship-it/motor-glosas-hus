@@ -52,8 +52,8 @@ def _la_tabla_soat(soat_2026: dict | None, factor_pct: float) -> str:
     return (
         f" La tarifa SOAT 2026 de este CUPS (Circular 047/2025) es el código "
         f"{soat_2026['codigo_soat']}: {_uvb(soat_2026['uvb'])} UVB × $12.110 = "
-        f"{_pesos(pleno)}, a la centena; con el {_pct(factor_pct)} pactado, "
-        f"{_pesos(pactado_soat(pleno, factor_pct))}. Vale si el servicio es de 2026."
+        f"{_pesos(pleno)}, a la centena; con el {_pct(factor_pct)} pactado, otra vez a la "
+        f"centena, {_pesos(pactado_soat(pleno, factor_pct))}. Vale si el servicio es de 2026."
     )
 
 

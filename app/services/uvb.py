@@ -117,12 +117,36 @@ def calcular_valor_pesos(tarifa_uvb: float, anio: int = 2026) -> int:
     return _redondear_a_centena(float(tarifa_uvb) * valor_uvb_vigente(anio))
 
 
+def aplicar_porcentaje(valor_pesos, factor_pct) -> int:
+    """El porcentaje del contrato sobre la tarifa SOAT en pesos, a la centena.
+
+    21.900 con −15 % = 18.615 → 18.600. Aritmética exacta y el medio hacia
+    arriba, como `_redondear_a_centena` (con float y `round()` los medios
+    bajaban). Es la regla que decidió Yesid el 05-10-2026 con la base del PC
+    de cartera a la vista: es la única que da exactos sus valores reales
+    (FAMISANAR −5 %: cesárea 740001 $2.072.200, apendicectomía 471102
+    $1.885.300).
+    """
+    from decimal import ROUND_HALF_UP, Decimal
+
+    valor = Decimal(str(valor_pesos)) * (Decimal(100) + Decimal(str(factor_pct))) / Decimal(100)
+    return int((valor / 100).quantize(Decimal(1), rounding=ROUND_HALF_UP) * 100)
+
+
 def calcular_soat_con_factor(tarifa_uvb: float, factor_pct: float = 0.0, anio: int = 2026) -> int:
-    """Contrato 'SOAT ± X%': UVB × valor_UVB × (1+pct/100) → centena."""
+    """Contrato 'SOAT ± X%': la tarifa SOAT a la centena, el porcentaje, y a la centena.
+
+    05-10-2026, decisión de Yesid con la base del PC de cartera a la vista:
+    primero la tarifa SOAT en pesos —UVB × valor de la UVB, ajustado a la
+    centena más próxima (numeral 87 del Anexo técnico 1 del Decreto
+    780/2016)—; después el porcentaje del contrato, y otra vez a la centena.
+    Antes se aplicaba el porcentaje sobre el producto exacto: la apendicectomía
+    471102 con −5 % daba $1.885.200 y la base del PC dice $1.885.300. Ahora el
+    liquidador y la cuenta SOAT del escrito son la misma cuenta.
+    """
     if tarifa_uvb is None or tarifa_uvb <= 0:
         return 0
-    uvb = valor_uvb_vigente(anio)
-    return _redondear_a_centena(float(tarifa_uvb) * uvb * (1 + factor_pct / 100.0))
+    return aplicar_porcentaje(calcular_valor_pesos(tarifa_uvb, anio), factor_pct)
 
 
 def calcular_propia_hus(factor_smdlv: float, anio: int = 2026) -> int:

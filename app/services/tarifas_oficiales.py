@@ -584,16 +584,14 @@ _COMPONENTE_DE_CIRUGIA = re.compile(
 
 
 def pactado_soat(valor_pleno, factor_pct) -> int:
-    """La tarifa SOAT plena con el porcentaje del contrato, al peso.
+    """La tarifa SOAT plena con el porcentaje del contrato, a la centena.
 
-    21.900 con −15 % → 18.615. Aritmética exacta y el medio hacia arriba —la
-    regla del redondeo del motor (`uvb._redondear_a_centena`)—: con float y
-    `round()`, 19.162,5 bajaba a 19.162.
+    21.900 con −15 % → 18.600. La misma cuenta del liquidador
+    (`uvb.aplicar_porcentaje`, regla de Yesid del 05-10-2026).
     """
-    from decimal import ROUND_HALF_UP, Decimal
+    from app.services.uvb import aplicar_porcentaje
 
-    valor = Decimal(str(valor_pleno)) * (Decimal(100) + Decimal(str(factor_pct))) / Decimal(100)
-    return int(valor.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+    return aplicar_porcentaje(valor_pleno, factor_pct)
 
 
 def base_soat_2026_de_un_cups(cups: str | None) -> dict | None:
