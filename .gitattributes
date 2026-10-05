@@ -21,5 +21,12 @@
 #
 # Si alguna vez el resultado queda con dos entradas en orden raro, se acomoda
 # en un commit normal. Eso cuesta un minuto; el choque costaba quince.
+#
+# 05-10-2026 — OJO: GITHUB NO APLICA ESTA REGLA. Con el PR #867, GitHub decía
+# «Esta rama tiene conflictos» y el mismo merge, hecho con git, salía limpio.
+# Con la regla apagada, git chocaba en BITACORA.md. La regla sigue sirviendo
+# cuando el merge lo hace git (el PC, los chats), pero el arreglo de verdad es
+# no escribir dos veces en el mismo renglón: cada chat anota en su propio
+# archivo de `bitacora/` (ver bitacora/README.md y tools/juntar_bitacora.py).
 BITACORA.md merge=union
 CHANGELOG.md merge=union
