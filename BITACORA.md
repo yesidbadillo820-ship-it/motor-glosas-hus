@@ -18,9 +18,9 @@ GitHub en eso. No lo era: GitHub corrió la batería completa (unos 24 minutos
 cobrados, contados en sus revisiones) y, al fusionarse, la volvió a correr sobre
 `motor-glosas`.
 
-**La regla desde hoy** (quedó en `CLAUDE.md`, «Reglas del repo»): no se abre un
-PR solo para la bitácora o para documentos. La nota se deja commiteada en la
-rama y viaja con el siguiente cambio de código.
+**La regla desde hoy** (quedó en `CLAUDE.md`, «Reglas del repo»): una nota de
+bitácora no justifica un PR propio. Se deja commiteada en la rama y viaja con el
+siguiente cambio de código.
 
 **El choque del #867.** Pasó al mismo tiempo. GitHub marcó en conflicto el PR
 del acta de conciliación (otra sesión) por la bitácora: el repositorio tiene
