@@ -53,18 +53,33 @@ B18 y B32), con la IA de verdad, y mandó las pantallas.
    palabra («NO EXISTE», «INEXISTENTE»…) tiene que estar a menos de 200
    caracteres del «450» (`menciona_junto_a` en el caso). Así B14-1 del 05-10
    cuenta como falla.
+4. **Sin fechas, el documento no sale validado** (GL-4895; aprobado por
+   Yesid).
+   - GL-4895 salió «✓ VALIDADO» con «VERIFICAR LA FECHA DEL SERVICIO ANTES DE
+     RADICAR» (renglón Contrato) y «CONFIRME LA FECHA DE PRESTACIÓN ANTES DE
+     RADICAR» (renglón Tarifa aplicada). Las pone la ficha del contrato
+     cuando no hay fecha del servicio, y son para el auditor.
+   - Ahora queda NO LISTO, con «⛔ FALTA LA FECHA DEL SERVICIO: EL DOCUMENTO
+     LE DA INSTRUCCIONES AL AUDITOR». No se borra nada.
+   - Se comprobó que con la fecha en el formulario esas frases ya no salen
+     (COMPENSAR, PPL y NUEVA EPS).
+5. **El revisor de citas conoce «el trámite de las glosas»** (GL-4893;
+   aprobado por Yesid). «LEY 1438 DE 2011, ARTÍCULO 56, QUE ESTABLECE LOS
+   PLAZOS Y PROCEDIMIENTOS PARA LA PRESENTACIÓN DE GLOSAS» ya sale como
+   hallazgo grave: según el texto del propio motor, el 56 es de pagos y el de
+   glosas es el 57.
+   - Solo cuenta cuando el escrito dice que el artículo regula el trámite
+     («presentación / trámite / manual / respuesta de glosas»). «Los soportes
+     de las facturas para evitar glosas» no cuenta.
+   - **Corrección a lo que se le dijo a Yesid en la pregunta:** el motor no
+     borra esa oración. Con una atribución falsa nunca la borra, porque el
+     artículo existe y puede estar bien citado en otra parte. La muestra como
+     hallazgo grave y el escrito queda NO LISTO hasta que el auditor la
+     corrija, igual que con los otros nueve temas.
 
 **Visto en las pantallas y anotado, sin tocar:**
-- **GL-4895 salió «✓ VALIDADO» con instrucciones para el auditor dentro del
-  documento:** «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR» y
-  «CONFIRME LA FECHA DE PRESTACIÓN ANTES DE RADICAR», en los renglones
-  Contrato y Tarifa aplicada. Pasa cuando no hay fechas (a Yesid se le dijo
-  dejarlas en blanco). Se le preguntó cómo lo quiere.
-- **Descripciones falsas de normas**, que el revisor no ve porque solo
-  compara lo que va entre comillas:
-  - GL-4893: «LEY 1438, ARTÍCULO 56, QUE ESTABLECE LOS PLAZOS Y
-    PROCEDIMIENTOS PARA LA PRESENTACIÓN DE GLOSAS». Según el texto del propio
-    motor, el 56 es de pagos y el de glosas es el 57.
+- **Otras dos descripciones falsas de normas**, que el revisor no ve porque
+  no son de un artículo con su texto cargado:
   - GL-4893: que la Resolución 2284 «RECHAZA EL USO DE NORMAS INEXISTENTES».
   - GL-4895: que la Resolución 5159 de 2015 fija un «VALOR DE REFERENCIA» de
     tarifa. Esa resolución es la del modelo de atención del PPL.
@@ -23129,11 +23144,11 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   malla. Se le preguntó a Yesid el 05-10.
 - ~~Freno para «SE ADJUNTA…» sin soportes~~ y ~~el chequeo «menciona» de la
   batería~~: **hechos el 05-10** (ver la entrada de las pruebas a mano).
-- **Instrucciones para el auditor dentro de un documento «VALIDADO»**
-  (GL-4895, sin fechas): «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR».
-  Se le preguntó a Yesid el 05-10.
-- **Descripciones falsas de normas** que el revisor de citas no ve (GL-4893
-  y GL-4895). Ver la entrada de las pruebas a mano.
+- ~~Instrucciones para el auditor dentro de un documento «VALIDADO»~~ y ~~el
+  art. 56 «de glosas»~~: **hechos el 05-10**.
+- **Descripciones falsas de normas sin artículo** que el revisor de citas no
+  ve: «la Resolución 2284 rechaza las normas inexistentes», «la Resolución
+  5159 fija el valor de referencia». Ver la entrada de las pruebas a mano.
 - **Los errores que ve en la pantalla.** El 05-10 dijo que ve la página
   igual y con los mismos errores. Falta el pantallazo y el número de glosa
   (GL-…) de cada uno, para rastrearlo hasta la causa.

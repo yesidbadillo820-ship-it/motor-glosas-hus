@@ -3862,6 +3862,11 @@ _MARCAS_DE_BLOQUEO = (
         "DICE QUE ADJUNTA DOCUMENTOS Y NO HAY NINGUNO",
         "Dice que adjunta documentos y el expediente está vacío",
     ),
+    # 05-10-2026 (pruebas a mano, GL-4895; aprobado por Yesid).
+    (
+        "EL DOCUMENTO LE DA INSTRUCCIONES AL AUDITOR",
+        "Falta la fecha del servicio: el documento trae instrucciones para el auditor",
+    ),
 )
 
 
@@ -8742,6 +8747,49 @@ _RE_DICE_QUE_ADJUNTA = re.compile(
 _RE_ANTES_NO_ES_DEL_HUS = re.compile(
     r"(?:\bNO|\bSOLO|\bSÓLO|\bÚNICAMENTE|\bUNICAMENTE)\s+$", re.IGNORECASE
 )
+
+
+# Instrucciones para el auditor dentro de lo que se radica (05-10-2026,
+# aprobado por Yesid). GL-4895 (PPL, sin fechas) salió «✓ VALIDADO» con
+# «VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR» en el renglón Contrato y
+# «CONFIRME LA FECHA DE PRESTACIÓN ANTES DE RADICAR» en el de Tarifa aplicada:
+# los pone la ficha del contrato cuando no hay fecha del servicio
+# (`glosa_ia_prompts.get_contrato`), y son para el auditor, no para la entidad.
+_RE_RENGLON_DE_LA_FICHA = re.compile(
+    r"<b>\s*(Contrato|Tarifa\s+(?:aplicada|pactada))\s*:\s*</b>(.*?)</div>",
+    re.IGNORECASE | re.DOTALL,
+)
+_RE_INSTRUCCION_AL_AUDITOR = re.compile(
+    r"\b(?:VERIFICAR|VERIFIQUE|CONFIRME|CONFIRMAR)\b[^.<]{0,90}?\bANTES\s+DE\s+RADICAR\b",
+    re.IGNORECASE,
+)
+
+
+def instrucciones_para_el_auditor(dictamen: str) -> list[tuple[str, str]]:
+    """(renglón, frase) de cada instrucción para el auditor que quedó en el documento.
+
+    Mira los renglones Contrato y Tarifa del documento y la argumentación; no
+    los avisos del motor, que sí son para el auditor.
+    """
+    from app.services.dictamen_secciones import bloques_de_argumentacion
+
+    halladas: list[tuple[str, str]] = []
+    lugares = [
+        (re.sub(r"\s+", " ", m.group(1)).strip(), re.sub(r"<[^>]+>", " ", m.group(2)))
+        for m in _RE_RENGLON_DE_LA_FICHA.finditer(dictamen or "")
+    ]
+    # Solo los bloques de la argumentación: sin ellos, `_todo_el_escrito` da el
+    # texto entero, y ahí entran los recuadros del motor, que sí son para el
+    # auditor («verifique el soporte antes de radicar»).
+    bloques = bloques_de_argumentacion(dictamen or "")
+    if bloques:
+        lugares.append(("Argumentación", re.sub(r"<[^>]+>", " ", " ".join(bloques))))
+    for renglon, texto in lugares:
+        for m in _RE_INSTRUCCION_AL_AUDITOR.finditer(texto or ""):
+            hallada = (renglon, re.sub(r"\s+", " ", m.group(0)).strip())
+            if hallada not in halladas:
+                halladas.append(hallada)
+    return halladas
 
 
 def dice_que_adjunta(texto: str) -> str:
@@ -16626,6 +16674,37 @@ class GlosaService:
                     logger.warning("[ADJUNTA-SIN-SOPORTES] el escrito dice que adjunta algo")
         except Exception as _e_as:
             logger.debug(f"[ADJUNTA-SIN-SOPORTES] freno no aplicado: {_e_as}")
+
+        # ── El documento le da instrucciones al auditor (05-10-2026) ──
+        # Aprobado por Yesid después de las pruebas a mano (GL-4895, sin
+        # fechas). No se borra nada: lo que dicen es cierto —falta el dato—,
+        # pero no puede salir validado. Con la fecha en el formulario, la ficha
+        # busca el contrato de ese día y esas frases ya no salen.
+        try:
+            _instrucciones = instrucciones_para_el_auditor(dictamen)
+            if _instrucciones:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ FALTA LA FECHA DEL '
+                    "SERVICIO: EL DOCUMENTO LE DA INSTRUCCIONES AL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    "En lo que se radica quedó "
+                    + " y ".join(
+                        f"«{html_escape(frase)}» (renglón {html_escape(renglon)})"
+                        for renglon, frase in _instrucciones[:3]
+                    )
+                    + ". Son instrucciones para usted, no para la entidad. Escriba la "
+                    "fecha de radicación o de recepción en el formulario y vuelva a "
+                    "analizar: con la fecha, el motor busca el contrato que regía ese "
+                    "día y esas frases ya no salen."
+                    "</p></div>"
+                )
+                logger.warning(f"[INSTRUCCIONES-AL-AUDITOR] en el documento: {_instrucciones[:3]}")
+        except Exception as _e_ia:
+            logger.debug(f"[INSTRUCCIONES-AL-AUDITOR] freno no aplicado: {_e_ia}")
 
         # ── La cuenta de la tarifa favorece a la entidad: lo decide el auditor ──
         # 30-09-2026 (aprobado por Yesid, «Tarifas: el motor pone la cuenta»).

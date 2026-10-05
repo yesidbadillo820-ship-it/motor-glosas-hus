@@ -1039,6 +1039,22 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
         r"soportes distintos|documentos distintos|"
         r"soportes no previstos|documentos no previstos",
     ),
+    # 05-10-2026 (GL-4893, aprobado por Yesid). «LEY 1438 DE 2011, ARTÍCULO 56,
+    # QUE ESTABLECE LOS PLAZOS Y PROCEDIMIENTOS PARA LA PRESENTACIÓN DE GLOSAS»:
+    # el 56 es de pagos; el de glosas es el 57. Es la misma confusión de la
+    # glosa #2694 de arriba, con otro tema. Solo cuando lo que se le atribuye
+    # al artículo EMPIEZA por el trámite («los plazos y procedimientos para la
+    # presentación de glosas», «el trámite de glosas»). Nombrar las glosas de
+    # paso no es decir que el artículo las regula: «no exigir documentos no
+    # previstos en el manual único de glosas» (#2694) ya tiene su tema, y «los
+    # soportes de las facturas para evitar glosas» no le atribuye eso.
+    (
+        "el trámite de las glosas",
+        r"^\s*(?:(?:EL|LA|LOS|LAS)\s+)?(?:TR[ÁA]MITE|PROCEDIMIENTOS?|PRESENTACI[ÓO]N|"
+        r"FORMULACI[ÓO]N|RESPUESTAS?|PLAZOS?|T[ÉE]RMINOS?|MANUAL|CAUSALES?|LEVANTAMIENTO|"
+        r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A)\s+(?:LAS?\s+)?GLOSAS?\b",
+        r"glosa",
+    ),
 )
 
 # 25-08-2026 (3.ª auditoría). El dictamen GL-127 dijo «LA LEY 1438/2011 ART. 57
