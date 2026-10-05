@@ -154,6 +154,12 @@ Después de leer `BITACORA.md`, la PRIMERA respuesta de un chat nuevo debe:
   (`tools/verificar_cuv_notas.py`) — el portal acepta notas con CUV inválido
   pero quedan mal radicadas.
 - Antes de un cargue masivo con un robot, correr un piloto de 1 factura.
+- **No se abre un PR solo para la bitácora o para documentos.** Cada PR corre
+  en GitHub la batería completa (unos 24 minutos cobrados) y la vuelve a correr
+  al fusionarse en `motor-glosas`. La nota de bitácora se deja commiteada en la
+  rama y viaja con el siguiente cambio de código. (Lo cuestionó Yesid el
+  05-10-2026, con razón: el #868 traía 13 renglones de bitácora y gastó lo
+  mismo que un cambio de código.)
 - **Si el cargue de OBJECIONES a DGH sale con error, se vuelve a subir el
   archivo COMPLETO, nunca solo la parte corregida.** Así el arreglo sea un
   solo dato de un solo renglón: se reconstruye el archivo entero (mismo

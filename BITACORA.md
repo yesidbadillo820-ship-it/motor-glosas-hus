@@ -10,6 +10,32 @@
 
 ---
 
+### No más PR solo de bitácora: cada uno gasta minutos de GitHub (05-10, noche)
+
+**Qué pasó:** se abrió el PR #868 solo para anotar en la bitácora el resultado
+del PC (0, 0 y 0). Yesid preguntó, con razón, si era justo gastar minutos de
+GitHub en eso. No lo era: GitHub corrió la batería completa (unos 24 minutos
+cobrados, contados en sus revisiones) y, al fusionarse, la volvió a correr sobre
+`motor-glosas`.
+
+**La regla desde hoy** (quedó en `CLAUDE.md`, «Reglas del repo»): no se abre un
+PR solo para la bitácora o para documentos. La nota se deja commiteada en la
+rama y viaja con el siguiente cambio de código.
+
+**El choque del #867.** Pasó al mismo tiempo. GitHub marcó en conflicto el PR
+del acta de conciliación (otra sesión) por la bitácora: el repositorio tiene
+`merge=union` en `.gitattributes` para la bitácora, pero GitHub no aplica esa
+regla en sus PR, solo git en el PC. Era un solo choque, dos entradas puestas en
+el mismo sitio. La otra sesión lo resolvió primero, quedándose con las dos, y
+Yesid fusionó el #867 a las 17:45.
+
+**Lo que se podría hacer de raíz, y queda para que Yesid decida (ver
+PENDIENTE):** que GitHub no corra las pruebas cuando un cambio solo toca
+bitácora o documentos. Tiene una trampa: hoy `tools/estado_revision.ps1` toma
+un commit sin ninguna revisión como «todavía corriendo», y el PC lo esperaría
+para siempre, y con él cualquier código que hubiera entrado justo antes. Hay que
+arreglar eso primero.
+
 ### La mesa de conciliación arma el acta con UN solo archivo, y la plantilla del acta traía datos de otras entidades (05-10, noche)
 
 **Qué pidió Yesid:** para conciliar con la EPS **S.O.S.**, subir solo su hoja
@@ -97,6 +123,7 @@ o «Descargar Excel optimizado».
 `test_la_plantilla_del_acta_esta_en_blanco.py` (10 fallan con la plantilla de
 antes) y 24 más en las de la ruta, la mesa y la pantalla. Una de ellas
 reemplaza a la vieja «sin los dos archivos no arranca», que ya no aplica.
+
 ### El gate del PC trabajaba sobre la base real del motor, y una página pública mostraba pedazos de las claves de la IA (05-10, noche)
 
 **Qué pasó:** la revisión de seguridad lo encontró, y se comprobó en el código.
@@ -23699,6 +23726,13 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   el saldo de Gemini.
 - **El valor con comas y centavos** (N17 de la batería nueva, 05-10): el
   motor deja «$1,234,500.00» tal cual en el escrito. ¿Se arregla?
+- **¿Que GitHub no corra las pruebas en los cambios de solo bitácora o
+  documentos?** Ahorraría unos 48 minutos por cada uno (el PR y la fusión).
+  Antes hay que arreglar `tools/estado_revision.ps1`: hoy un commit sin
+  ninguna revisión se toma como «todavía corriendo», y el autodespliegue lo
+  esperaría para siempre. Lo correcto es que un commit de solo documentos herede
+  el veredicto del último commit de código que tiene debajo. Ver la entrada «No
+  más PR solo de bitácora».
 - **El nombre de una paciente en el historial de GitHub** (visto el 05-10).
   Ya no está en los archivos (ver la entrada «El juego dorado tenía el nombre
   de una paciente»), pero sigue en los commits desde el 21-09. El repositorio
