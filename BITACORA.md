@@ -10,6 +10,134 @@
 
 ---
 
+### La prueba real de la HUS0000549506: el lote se cayó por un reinicio, y seis arreglos más (05-10, noche)
+
+**Lo que pasó:** Yesid corrió «Analizar todos» sobre los 22 conceptos de
+FAMISANAR de la factura HUS0000549506. Salieron 2 (GL-4917 y GL-4918). El
+concepto 3 dijo «El análisis no quedó registrado», y del 4 al 22, «Error
+desconocido». Después analizó aparte el de las bilirrubinas (GL-4919). En su
+pantalla estaba el aviso «Nueva versión disponible · 9cd413e».
+
+**1. El lote lo tumbó un reinicio del servidor (Yesid aprobó las tres partes).**
+- La causa más probable —falta el registro del PC para confirmarla—: el
+  autodespliegue espera un hueco sin gente trabajando, pero solo una hora.
+  Hubo cinco fusiones desde la 1 p. m. y Yesid no paró de trabajar. Cumplida
+  la hora, aplicó el #864, que era **solo la bitácora**, y reinició el motor
+  en pleno lote.
+- El concepto 3 se fue con el reinicio. Los demás fallaron en dos segundos
+  cada uno, porque contestaba el túnel con su página de error, no el motor: el
+  lote «terminó» en 40 segundos con 20 fallas.
+- Arreglos:
+  - **La pantalla espera al servidor.** Si no contesta, reintenta cada 5
+    segundos, hasta 3 minutos, con el mismo número de análisis. Si el servidor
+    se reinició con un concepto a medias, ese concepto se repite **una vez**.
+    Si a los 3 minutos no volvió, el lote se detiene y los que faltan quedan
+    en la lista roja con el motivo, en vez de esperar 3 minutos cada uno. El
+    aviso ya no dice «Error desconocido»: dice el número del error y si el
+    servidor estaba caído.
+  - **El servidor no corre dos veces el mismo análisis**, aunque le llegue
+    repetido. Y el dictamen que terminó se guarda también en disco, en la
+    carpeta de datos del PC, por 30 minutos: un reinicio ya no lo pierde, y la
+    pantalla no lo repite. Sin esto, el concepto podía quedar con dos
+    dictámenes.
+  - **El autodespliegue:** cumplida la hora, pregunta si hay un análisis
+    corriendo y, si lo hay, lo espera. El techo de verdad queda en 3 horas. Y
+    si lo fusionado solo trae bitácora, documentos o pruebas, baja los
+    archivos sin apagar el motor.
+
+**2. «CORRESPONDE AL Y EL VALOR OBJETADO» (GL-4917).** La red que quita los
+CUPS inventados borraba todo código con «-N» al final: lo tomaba por póliza o
+radicado. Así se llevó el FMQ0178-5, que es el código del material del propio
+renglón. Ahora el código del renglón se queda, como «CÓDIGO FMQ0178-5», y lo
+mismo los medicamentos (1982214-2, 29523-3). No es una red nueva: es la misma,
+que ahora mira primero el renglón.
+
+**3. El plan de beneficios (aprobado por Yesid: «según el año del servicio»).**
+- Las plantillas del banco CO-G01, CO-G09 y CL-G05 decían que el plan de
+  beneficios lo regula la Res. 2641 de 2024. Esa es la CUPS de 2025, no el
+  plan de beneficios, y no rige desde el 1-1-2026.
+- Verificado en el texto de la resolución: el plan de beneficios de 2026 es la
+  **Res. 2765 del 30-12-2025**. Su art. 113 dice que rige desde el 1-1-2026 y
+  deroga la 2718 de 2024. El de 2025 es la **Res. 2718 de 2024**.
+- La lista de normas del motor todavía daba la 2718 por vigente: el normograma
+  de la Supersalud no lo anotaba. Quedó al día.
+- La plantilla ahora lleva la norma del año de la primera atención del RIPS.
+  Sin ese dato, lleva las dos con su año: «RESOLUCIÓN 2765 DE 2025 (RESOLUCIÓN
+  2718 DE 2024 SI EL SERVICIO ES DE 2025)». La base del PC se corrige sola al
+  arrancar: solo cambia la norma, lo demás de la plantilla se respeta.
+- También se corrigió lo que se le dice a la IA en las glosas de cobertura:
+  decía «Plan de Beneficios (Res. 5269/2017)», derogada desde 2018.
+- Fuentes: el texto de la Res. 2765 de 2025 (copia publicada por
+  ConsultorSalud: título, fecha y art. 113) y la presentación oficial del
+  Ministerio de Salud sobre la vigencia 2026.
+
+**4. La norma derogada, con la fecha del servicio (aprobado: «NO LISTO»).**
+- El revisor de citas avisaba la 2641 en MEDIA, aunque el RIPS fechaba la
+  atención el 31-07-2026, y el dictamen salió «ENVIAR».
+- Ahora, si la primera atención es posterior a la derogatoria, es un hallazgo
+  grave y el escrito queda NO LISTO. Sin fecha, o si la atención empezó
+  cuando la norma regía, sigue siendo aviso.
+- La fecha de radicación no sirve para esto, porque es posterior al servicio:
+  se usa la primera fecha del RIPS.
+- Fechas de derogatoria cargadas:
+  - Res. 2641/2024 y 2718/2024: 1-1-2026.
+  - Res. 2275/2023: 14-05-2026.
+  - Res. 3047/2008, 4331/2012 y 416/2009: 1-4-2026.
+  - Circular 025/2024: 1-1-2026.
+
+**5. Las bilirrubinas (GL-4919, aprobado: «unitario y pedir lo objetado»).**
+- Eran 3 renglones de $ 4.500 ($ 13.500). El texto fijo decía «EL VALOR
+  FACTURADO ($ 19.600)» y pedía «EL RECONOCIMIENTO ÍNTEGRO DEL VALOR
+  FACTURADO ($ 19.600)», que es el precio de una sola unidad.
+- Ahora dice «EL VALOR UNITARIO FACTURADO ($ 19.600) COINCIDE…» y pide «…EL
+  PAGO DE LOS $ 13.500 OBJETADOS».
+- Dato para la defensa, que no cambia el motor: el CUPS 903809 equivale a dos
+  códigos SOAT.
+  - El HUS cobró como **bilirrubina total**, SOAT 19170: 1,70 UVB → $ 20.600
+    → −5 % → **$ 19.600**.
+  - Los $ 15.100 de FAMISANAR cuadran exacto con **bilirrubina directa**, SOAT
+    19169, a 1,31 UVB. Con la Circular 047, que le da 1,32 UVB, serían
+    $ 15.200.
+
+**6. Chrome tradujo la página.**
+- La segunda copia de la pantalla venía traducida: «TAZAS: 903809» (por
+  CUPS), «Defensor», «F. Radiación», y «01-04-2026» cambiado a «04-01-2026».
+- Lo grave: «Copiar texto» copia lo que se ve, o sea lo traducido.
+- Ahora las páginas del motor y las ventanas de impresión le dicen al
+  navegador que no las traduzca.
+
+**7. «Art. 2 RESOLUCIÓN 2284/2023» (GL-4918).** Defecto mío, del #863. El
+revisor juntaba los renglones de la lista «FUNDAMENTO NORMATIVO» y le pegaba el
+art. 2 de la Ley 1751 a la resolución del renglón de abajo. Ahora respeta los
+renglones.
+
+**Aparte:** Anthropic aparece «sin conexión» y Gemini «sin saldo». Los
+escritos de hoy los redactó Groq.
+
+**Pruebas nuevas:**
+- `tests/test_services/test_lo_que_mostro_la_factura_549506.py`
+- `tests/test_api/test_el_lote_aguanta_un_reinicio.py`
+- `tests/test_frontend/test_el_lote_espera_al_servidor.py`: corre el
+  JavaScript de la pantalla en node.
+- `tests/test_frontend/test_el_navegador_no_traduce_el_motor.py`
+- `tests/test_tools/test_el_despliegue_espera_el_analisis.py`
+
+También se pusieron al día las del plan de beneficios y la de la regla del
+byte. Fallan con el código de antes, salvo las que protegen lo que ya
+funcionaba.
+
+**Revisión adversarial:** estaba corriendo cuando se hizo el primer commit;
+lo que encuentre se corrige en un commit siguiente de este mismo PR.
+
+**Lo que falta:**
+- Confirmar la causa con el registro del autodespliegue del PC. Comando, con
+  la sesión normal:
+  `Get-Content C:\motor-glosas\repo\data\autodeploy.log -Tail 25`
+- Cuando el PC tenga este cambio, volver a correr «Analizar todos» de la
+  HUS0000549506. El ecocardiograma (concepto 21) tiene que dar **$ 626.400**.
+- La conexión con Anthropic y el saldo de Gemini.
+
+
 ### La cuenta SOAT con la tabla que ya estaba (05-10, noche)
 
 **Lo que pasó:**
@@ -23277,8 +23405,16 @@ Salió al trabajar la batería, sus dos revisiones y la repetición sin IA del
   ve: «la Resolución 2284 rechaza las normas inexistentes», «la Resolución
   5159 fija el valor de referencia». Ver la entrada de las pruebas a mano.
 - **Los errores que ve en la pantalla.** El 05-10 dijo que ve la página
-  igual y con los mismos errores. Falta el pantallazo y el número de glosa
-  (GL-…) de cada uno, para rastrearlo hasta la causa.
+  igual y con los mismos errores. Esa tarde mandó la prueba real de la
+  HUS0000549506: siete defectos, arreglados en el PR de la entrada «La prueba
+  real de la HUS0000549506». Para lo demás que siga viendo: el pantallazo y el
+  número de glosa (GL-…), para rastrearlo hasta la causa.
+- **El registro del autodespliegue del 05-10**, para confirmar que el lote de
+  la HUS0000549506 lo tumbó la hora de espera. Con la sesión normal:
+  `Get-Content C:\motor-glosas\repo\data\autodeploy.log -Tail 25`.
+- **Anthropic «sin conexión» y Gemini «sin saldo»** (visto el 05-10): los
+  escritos los está redactando Groq. Revisar la clave y la red de Anthropic, y
+  el saldo de Gemini.
 
 **No los escogió el 01-10 (quedan anotados por si cambia de idea):**
 - LA PREVISORA con un accidente de tránsito recibe la tarifa del FOMAG (SOAT
@@ -25468,11 +25604,20 @@ su vigencia en la malla contractual (hoy fechada 28-07-2026).
 > **«todos mis trabajos son para ya mismo, no para mañana ni para la otra
 > semana»**. Lo de acá es trabajo pendiente de hacer, no trabajo aplazado.
 
+**Motor, 05-10 (noche) — ya mismo:**
+- Fusionar el PR de la entrada «La prueba real de la HUS0000549506»: el lote
+  aguanta un reinicio, el plan de beneficios del año, la norma derogada con
+  fecha, las bilirrubinas, Chrome sin traducir y el revisor de citas.
+- Cuando el PC lo tenga, volver a correr «Analizar todos» de la
+  HUS0000549506. El ecocardiograma (concepto 21) tiene que dar **$ 626.400**.
+- Mandar el registro del autodespliegue (el comando está en PENDIENTE).
+
 **Motor, 05-10 — ya mismo:**
 - Los PR #850, #852 y #858 ya están fusionados. El último, el #858, entró el
   05-10 a las 11:29, y su revisión de GitHub salió en verde a las 11:34.
 - El PC lo baja solo: espera la revisión en verde y un hueco sin gente
-  trabajando en el motor (máximo una hora). Para hacerlo al momento, con la
+  trabajando en el motor (máximo una hora; desde el PR de la HUS0000549506,
+  si hay un análisis corriendo lo espera, hasta 3 horas). Para hacerlo al momento, con la
   sesión normal: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`.
   Para ver qué código tiene el PC, también con la sesión normal:
   `git -C C:\motor-glosas\repo log --oneline -1`.

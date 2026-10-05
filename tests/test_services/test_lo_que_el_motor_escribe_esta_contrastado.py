@@ -54,6 +54,8 @@ CONTRASTADAS = [
     "RESOLUCION 2481 DE 2020",
     "RESOLUCION 256 DE 2016",
     "RESOLUCION 2718 DE 2024",
+    # 05-10-2026, contra el texto de la resolución (título, fecha y art. 113).
+    "RESOLUCION 2765 DE 2025",
     "RESOLUCION 3047 DE 2008",
     "RESOLUCION 3100 DE 2019",
     "RESOLUCION 416 DE 2009",

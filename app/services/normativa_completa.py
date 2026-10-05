@@ -1992,6 +1992,7 @@ RESOLUCIONES = {
         # NO se borra del corpus: para servicios prestados antes del 14-05-2026
         # sigue siendo la norma aplicable, y hay que poder citarla bien.
         "vigente": False,
+        "derogada_desde": "2026-05-14",
         "derogada_por": (
             "la derogó la Resolución 948 del 14 de mayo de 2026, que rige desde su "
             "expedición (junto con las Resoluciones 558 y 1884 de 2024)"
@@ -2055,6 +2056,7 @@ RESOLUCIONES = {
         "titulo": "Formatos y procedimientos entre prestadores y pagadores (DEROGADA)",
         "ambito": "Aplicable solo a servicios prestados antes del 1 de abril de 2026",
         "vigente": False,
+        "derogada_desde": "2026-04-01",
         "derogada_por": (
             "Resolución 2335 de 2023, artículo 20 (modificado por el artículo 2 de la "
             "Resolución 1886 de 2024), que la deroga expresamente A PARTIR DEL 1 DE "
@@ -2154,7 +2156,11 @@ RESOLUCIONES = {
     #   Res. 2292 de 2021 → derogada por el art. 116 de la Res. 2808 de 2022
     #   Res. 2808 de 2022 → derogada por el art. 114 de la Res. 2366 de 2023
     #   Res. 2366 de 2023 → derogada con la expedición de la Res. 2718 de 2024
-    #   Res. 2718 de 2024 → el normograma NO le registra derogatoria
+    #   Res. 2718 de 2024 → derogada por el art. 113 de la Res. 2765 de 2025,
+    #                       desde el 1 de enero de 2026 (el normograma todavía
+    #                       no lo anotaba; se leyó en el texto de la 2765 el
+    #                       05-10-2026)
+    #   Res. 2765 de 2025 → la que rige para los servicios de 2026
     #
     # OJO CON LA FECHA DEL SERVICIO: no se borra ninguna. Para un servicio
     # prestado en 2022 el listado aplicable ES el de la Res. 2808 de 2022, y
@@ -2167,8 +2173,8 @@ RESOLUCIONES = {
         "derogada_por": (
             "el artículo 132 de la Resolución 5857 de 2018. El listado se reexpide cada "
             "año: la cadena sigue con la Res. 2481 de 2020, la Res. 2292 de 2021, la "
-            "Res. 2808 de 2022, la Res. 2366 de 2023 y la Res. 2718 de 2024, que es la "
-            "última a la que el normograma no le registra derogatoria"
+            "Res. 2808 de 2022, la Res. 2366 de 2023, la Res. 2718 de 2024 (servicios de "
+            "2025) y la Res. 2765 de 2025 (servicios desde el 1 de enero de 2026)"
         ),
         "verificada": "28-08-2026 fuente oficial (normograma Supersalud, nota de vigencia literal)",
         "keywords": ["PBS", "plan beneficios", "UPC", "cobertura", "derogada"],
@@ -2391,6 +2397,7 @@ RESOLUCIONES = {
             "la derogo la Resolucion 2706 de 2025 (23 de diciembre de 2025) a partir del "
             "1 de enero de 2026, junto con las Resoluciones 2689 de 2024 y 756 de 2025"
         ),
+        "derogada_desde": "2026-01-01",
         "notas": (
             "Reemplazo a la Resolucion 2336 de 2023. OJO CON LA FECHA DEL SERVICIO: para "
             "lo prestado durante 2025 esta es la CUPS aplicable; para 2026 en adelante, "
@@ -2479,20 +2486,55 @@ RESOLUCIONES = {
     # que a esta NO le registra derogatoria al 28-08-2026. Antes de fundar un
     # dictamen en ella conviene mirar si salió una nueva. Sin evidencia no se
     # inventa una resolución que no se ha visto.
+    #
+    # 05-10-2026 — SÍ SALIÓ UNA NUEVA, Y SE VIO. La prueba real de la factura
+    # HUS0000549506 mostró que las plantillas del banco fundaban la cobertura
+    # en la Res. 2641 de 2024 (la CUPS de 2025) y llevó a buscar el plan de
+    # beneficios de 2026: es la Res. 2765 del 30 de diciembre de 2025. Su
+    # artículo 113, leído en el texto de la resolución: «El presente acto
+    # administrativo rige a partir del 1 de enero de 2026 y deroga la
+    # Resolución 2718 de 2024». La presentación oficial del Ministerio de Salud
+    # «servicios y tecnologías financiados con la UPC, vigencia 2026» la nombra
+    # igual. El normograma de la Supersalud todavía no lo anotaba.
     "RESOLUCION 2718 DE 2024": {
         "nombre": "Resolución 2718 de 2024 (MinSalud)",
         "titulo": "Servicios y tecnologías de salud financiados con recursos de la UPC",
-        "ambito": "PBS — rige a partir del 1 de enero de 2025",
+        "ambito": "PBS — aplicable a los servicios prestados durante 2025",
+        "vigente": False,
+        "derogada_por": (
+            "la derogó el artículo 113 de la Resolución 2765 del 30 de diciembre de 2025, "
+            "que rige a partir del 1 de enero de 2026"
+        ),
+        "derogada_desde": "2026-01-01",
+        "notas": (
+            "Rigió del 1 de enero al 31 de diciembre de 2025: para un servicio de 2025 es "
+            "el listado que se cita. Para 2026, la Res. 2765 de 2025."
+        ),
+        "verificada": (
+            "28-08-2026 normograma Supersalud (encabezado literal); derogatoria leída el "
+            "05-10-2026 en el artículo 113 de la Res. 2765 de 2025"
+        ),
+        "keywords": ["PBS", "UPC", "2718", "cobertura", "plan de beneficios"],
+    },
+    "RESOLUCION 2765 DE 2025": {
+        "nombre": "Resolución 2765 del 30 de diciembre de 2025 (MinSalud)",
+        "titulo": (
+            "Por la cual se actualizan integralmente los servicios y tecnologías de salud "
+            "financiados con recursos de la Unidad de Pago por Capitación (UPC)"
+        ),
+        "ambito": "PBS — rige a partir del 1 de enero de 2026",
         "vigente": True,
         "notas": (
-            "Es el último eslabón de la cadena del PBS que registra el normograma de la "
-            "Supersalud, sin derogatoria anotada al 28-08-2026. El listado se reexpide "
-            "cada diciembre: verifique si salió uno posterior antes de citarla. Para un "
-            "servicio anterior al 1 de enero de 2025 aplica el listado que regía ese día, "
-            "no este."
+            "Artículo 113: «El presente acto administrativo rige a partir del 1 de enero de "
+            "2026 y deroga la Resolución 2718 de 2024». Para un servicio de 2025 se cita la "
+            "Res. 2718 de 2024. El listado se reexpide cada diciembre: para servicios de "
+            "2027 verifique si salió uno nuevo."
         ),
-        "verificada": "28-08-2026 fuente oficial (normograma Supersalud, encabezado literal)",
-        "keywords": ["PBS", "UPC", "2718", "cobertura", "plan de beneficios"],
+        "verificada": (
+            "05-10-2026 texto de la resolución (copia publicada por ConsultorSalud: título, "
+            "fecha y art. 113) y presentación oficial del Ministerio de Salud «vigencia 2026»"
+        ),
+        "keywords": ["PBS", "UPC", "2765", "cobertura", "plan de beneficios", "2026"],
     },
     "RESOLUCION 2481 DE 2020": {
         "nombre": "Resolución 2481 de 2020 (MinSalud)",
@@ -2501,7 +2543,8 @@ RESOLUCIONES = {
         "vigente": False,
         "derogada_por": (
             "el artículo 116 de la Resolución 2292 de 2021, que a su vez fue derogada. "
-            "Para servicios prestados desde el 1 de enero de 2025 rige la Res. 2718 de 2024"
+            "Para servicios prestados durante 2025 rige la Res. 2718 de 2024, y desde el "
+            "1 de enero de 2026 la Res. 2765 de 2025"
         ),
         "verificada": "28-08-2026 fuente oficial (normograma Supersalud, nota de vigencia literal)",
         "keywords": ["PBS", "UPC", "Res. 2481", "listado financiado", "derogada"],
@@ -2580,6 +2623,7 @@ RESOLUCIONES = {
         "titulo": "Pago de servicios prestados por urgencias a no afiliados",
         "ambito": "Aplicable solo a servicios prestados antes del 1 de abril de 2026",
         "vigente": False,
+        "derogada_desde": "2026-04-01",
         "derogada_por": (
             "Resolución 2335 de 2023, artículo 20 (modificado por el artículo 2 de la "
             "Resolución 1886 de 2024), que la deroga expresamente A PARTIR DEL 1 DE "
@@ -2607,6 +2651,7 @@ RESOLUCIONES = {
         "titulo": "Modifica la Resolución 3047 de 2008 (DEROGADA)",
         "ambito": "Aplicable solo a servicios prestados antes del 1 de abril de 2026",
         "vigente": False,
+        "derogada_desde": "2026-04-01",
         "derogada_por": (
             "Resolución 2335 de 2023, artículo 20 (modificado por el artículo 2 de la "
             "Resolución 1886 de 2024), que la deroga expresamente A PARTIR DEL 1 DE "
@@ -2716,7 +2761,8 @@ RESOLUCIONES = {
         "vigente": False,
         "derogada_por": (
             "el artículo 116 de la Resolución 2808 de 2022. Para servicios prestados "
-            "desde el 1 de enero de 2025 rige la Res. 2718 de 2024"
+            "durante 2025 rige la Res. 2718 de 2024, y desde el 1 de enero de 2026 la "
+            "Res. 2765 de 2025"
         ),
         "verificada": "28-08-2026 fuente oficial (normograma Supersalud, nota de vigencia literal)",
         "notas": "Reemplazó parcialmente la Res. 5267/2017. Incluye tecnologías de alto costo (Factor VIII recombinante, Emicizumab para profilaxis en hemofilia con inhibidores) con financiación UPC.",
@@ -2902,6 +2948,7 @@ CIRCULARES = {
         "ambito": "Unidad de Valor Básico (UVB) vigente desde 01/01/2025",
         # Verificada el 25-08-2026 contra fuente oficial.
         "vigente": False,
+        "derogada_desde": "2026-01-01",
         "derogada_por": (
             "fijo las tarifas SOLO para la vigencia 2025 (asi lo dice su propio asunto). Para s"
             "ervicios prestados desde el 1 de enero de 2026 rige la Circular Externa 047 del 30"
@@ -3932,7 +3979,9 @@ def normas_relevantes_para_codigo(codigo_glosa: str) -> List[str]:
         # 25-08-2026: este comentario decia ademas «y el Art. 20 del Decreto
         # 4747» — el Art. 20 es el del RIPS. Corregido contra la fuente.
         "AU": ["LEY 100 DE 1993", "DECRETO 4747 DE 2007"],
-        "CO": ["LEY 1751 DE 2015", "RESOLUCION 5269 DE 2017", "SENTENCIA T-760 DE 2008"],
+        # 05-10-2026: el plan de beneficios de 2026 (Res. 2765 de 2025), no el
+        # de 2017, derogado desde 2018.
+        "CO": ["LEY 1751 DE 2015", "RESOLUCION 2765 DE 2025", "SENTENCIA T-760 DE 2008"],
         "CL": [
             "LEY 1751 DE 2015",
             # T-478/1995 se retiro el 24-08-2026: verificada, trata de seguridad

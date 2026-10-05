@@ -107,18 +107,31 @@ NORMAS_VIGENTES: dict[str, dict] = {
     # hace ocho años; a la entidad le basta mostrar la derogatoria.
     # La cadena completa, con la nota de vigencia literal de cada eslabón, está
     # en normativa_completa.py.
+    # 05-10-2026 — salió el eslabón siguiente: la Res. 2765 de 2025, plan de
+    # beneficios de 2026 (art. 113: rige desde el 1 de enero de 2026 y deroga
+    # la 2718 de 2024). La 2718 se queda en este catálogo porque es la que se
+    # cita para un servicio de 2025.
     "RESOLUCION 2718/2024": {
         "nombre": "Resolución 2718 de 2024 (MinSalud)",
         "resumen": (
-            "Servicios y tecnologías de salud financiados con recursos de la UPC. Rige a "
-            "partir del 1 de enero de 2025. Es el último eslabón sin derogatoria anotada "
-            "en el normograma al 28-08-2026; el listado se reexpide cada diciembre, así "
-            "que conviene verificar si salió uno posterior. Para un servicio anterior "
-            "aplica el listado que regía ese día."
+            "Servicios y tecnologías de salud financiados con recursos de la UPC para "
+            "los servicios prestados durante 2025. La derogó el art. 113 de la Res. 2765 "
+            "de 2025 desde el 1 de enero de 2026."
+        ),
+        "tipo": "RESOLUCION",
+        "vigente": False,  # citable para servicios de 2025
+        "verificada": "05-10-2026 art. 113 de la Res. 2765 de 2025",
+    },
+    "RESOLUCION 2765/2025": {
+        "nombre": "Resolución 2765 de 2025 (MinSalud)",
+        "resumen": (
+            "Servicios y tecnologías de salud financiados con recursos de la UPC (plan de "
+            "beneficios de 2026). Rige a partir del 1 de enero de 2026 y deroga la Res. "
+            "2718 de 2024 (art. 113)."
         ),
         "tipo": "RESOLUCION",
         "vigente": True,
-        "verificada": "28-08-2026 fuente oficial (normograma Supersalud)",
+        "verificada": "05-10-2026 texto de la resolución y presentación del Ministerio",
     },
     # CORREGIDA EL 28-08-2026 CONTRA EL TEXTO OFICIAL.
     #

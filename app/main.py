@@ -1387,6 +1387,28 @@ async def lifespan(app: FastAPI):
                         ):
                             existe.argumento = arg
                             hus_actualizadas += 1
+                        # 05-10-2026 — y las tres (CO-G01, CO-G09, CL-G05) que
+                        # fundaban el plan de beneficios en la Res. 2641 de
+                        # 2024, que es la CUPS de 2025 y no rige desde el
+                        # 1-1-2026. Aprobado por Yesid: la norma del plan de
+                        # beneficios según el año del servicio (la escoge
+                        # `few_shot_gold.con_el_plan_de_beneficios_del_anio`).
+                        # Se cambia solo la norma, no el texto entero: lo
+                        # demás que se haya ajustado en la base se respeta.
+                        elif "2641 DE 2024" in _arg_bd.upper():
+                            import re as _re_pbs
+
+                            from app.services.few_shot_gold import (
+                                PLAN_DE_BENEFICIOS_SIN_FECHA as _PBS_SIN_FECHA,
+                            )
+
+                            existe.argumento = _re_pbs.sub(
+                                r"RESOLUCI[ÓO]N 2641 DE 2024",
+                                _PBS_SIN_FECHA,
+                                _arg_bd,
+                                flags=_re_pbs.IGNORECASE,
+                            )
+                            hus_actualizadas += 1
                         continue
                     db.add(
                         _PGR(

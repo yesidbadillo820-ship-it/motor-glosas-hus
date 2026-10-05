@@ -256,6 +256,23 @@ rem  data\github_token.txt (ese archivo NO se sube al repositorio) o en
 rem  la variable GITHUB_TOKEN. Sin llave, y si el repositorio es
 rem  publico, la consulta funciona igual.
 rem ---------------------------------------------------------------
+rem ---------------------------------------------------------------
+rem  SOLO DOCUMENTACION: LOS ARCHIVOS SE BAJAN, EL MOTOR NO SE APAGA
+rem  (05-10-2026).
+rem
+rem  El cambio #864 era solo la bitacora y reinicio el motor en pleno
+rem  "Analizar todos" de la factura HUS0000549506: 20 de 22 conceptos
+rem  quedaron sin dictamen. Si todo lo que cambio son .md, docs\ o
+rem  tests\ -nada que el motor lea al correr-, el git reset de arriba
+rem  ya dejo los archivos al dia y no hay nada que reiniciar.
+rem  Si la pregunta a git falla, se reinicia como siempre.
+rem ---------------------------------------------------------------
+set "SOLO_DOCS=NO"
+for /f "usebackq delims=" %%D in (`powershell -NoProfile -Command "$f=@(git -C '%REPO%' diff --name-only %LOCAL% %REMOTO% -- . ':(exclude)*.md' ':(exclude)docs' ':(exclude)tests'); if($LASTEXITCODE -ne 0){'NO'}elseif($f.Count -eq 0){'SI'}else{'NO'}"`) do set "SOLO_DOCS=%%D"
+if "%SOLO_DOCS%"=="SI" (
+  echo [%date% %time%] solo cambio documentacion o pruebas: los archivos quedan al dia y el motor sigue corriendo sin reiniciarse >> "%LOG%"
+  goto :asegurar
+)
 rem psycopg2 es solo para PostgreSQL: aca la base es SQLite, se salta
 findstr /v /i "psycopg2" "%REPO%\requirements.txt" > "%REPO%\data\requirements_local.txt"
 "%REPO%\venv\Scripts\python.exe" -m pip install -r "%REPO%\data\requirements_local.txt" -q >> "%LOG%" 2>&1
@@ -404,9 +421,34 @@ set "MINUTOS=0"
 for /f "usebackq delims=" %%M in (`powershell -NoProfile -Command "try{$t=(Get-Item '%ESPERA%').LastWriteTime; [int]((Get-Date)-$t).TotalMinutes}catch{0}"`) do set "MINUTOS=%%M"
 if not defined MINUTOS set "MINUTOS=0"
 if "%MINUTOS%"=="" set "MINUTOS=0"
+rem  LA HORA NO CORTA UN ANALISIS A MEDIAS (05-10-2026). Asi se perdio
+rem  el "Analizar todos" de la HUS0000549506: cumplida la hora, se
+rem  reinicio el motor con un concepto corriendo. Ahora, si hay un
+rem  analisis en curso, se espera a que termine; el techo de verdad
+rem  queda en 3 horas, para que nada se quede fuera todo el dia.
+if %MINUTOS% GEQ 60 if %MINUTOS% LSS 180 (
+  call :hay_un_analisis_corriendo
+  if not errorlevel 1 (
+    echo [%date% %time%] llevaba %MINUTOS% minutos esperando, pero hay un analisis corriendo: se espera a que termine >> "%LOG%"
+    exit /b 1
+  )
+)
 if %MINUTOS% GEQ 60 (
   echo [%date% %time%] llevaba %MINUTOS% minutos esperando un hueco: se aplica igual >> "%LOG%"
   exit /b 0
 )
 echo [%date% %time%] hay gente trabajando: el cambio espera un hueco ^(%MINUTOS% min^) >> "%LOG%"
+exit /b 1
+
+rem ---------------------------------------------------------------
+rem  ¿El motor esta corriendo un analisis ahora mismo? (05-10-2026)
+rem  Devuelve 0 = si, hay uno · 1 = no, o el motor no contesta.
+rem  Un motor viejo no trae el dato: cuenta como cero.
+rem ---------------------------------------------------------------
+:hay_un_analisis_corriendo
+set "CORRIENDO=0"
+for /f "usebackq delims=" %%C in (`powershell -NoProfile -Command "try{$r=Invoke-RestMethod -Uri 'http://127.0.0.1:8080/sistema/ocupacion' -TimeoutSec 5; [int]$r.analisis_en_curso}catch{0}"`) do set "CORRIENDO=%%C"
+if not defined CORRIENDO set "CORRIENDO=0"
+if "%CORRIENDO%"=="" set "CORRIENDO=0"
+if %CORRIENDO% GTR 0 exit /b 0
 exit /b 1

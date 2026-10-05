@@ -14,6 +14,10 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 # batería corre miles de análisis simulados y no pueden ir a parar al archivo
 # del PC. Las pruebas de la grabadora la encienden con una ruta temporal.
 os.environ["GLOSA_GRABAR_GLOSAS"] = "0"
+# 05-10-2026: lo mismo con los resultados terminados que el motor guarda en
+# disco para que un reinicio no los pierda (app/services/resultados_analisis.py).
+# Las pruebas de eso lo encienden con una carpeta temporal.
+os.environ["RESULTADOS_ANALISIS_EN_DISCO"] = "0"
 
 
 @pytest.fixture

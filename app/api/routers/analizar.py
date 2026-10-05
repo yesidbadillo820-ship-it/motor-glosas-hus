@@ -1325,6 +1325,13 @@ async def analizar_async(
     from app.services import resultados_analisis as _res
 
     _tid = (trace_id or "").strip() or uuid.uuid4().hex
+    # 05-10-2026 (factura HUS0000549506) — EL MISMO ANÁLISIS NO CORRE DOS
+    # VECES. Cuando el servidor no contesta (caído o reiniciándose), la
+    # pantalla reintenta el envío con el mismo número de análisis. Si el
+    # primero sí llegó, se responde con el que ya está, sin arrancar otro.
+    _ya = _res.consultar(_tid)
+    if _ya is not None:
+        return {"trace_id": _tid, "estado": _ya.get("estado") or "en_curso"}
     _archivos: list[tuple[str, bytes, str]] = []
     for a in archivos or []:
         if a is None or not a.filename:

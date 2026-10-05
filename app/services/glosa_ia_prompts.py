@@ -1182,7 +1182,8 @@ NIVEL TÉCNICO-OPERATIVO:
 - Resolución 866/2021 (interoperabilidad de la historia clínica).
 - Resolución 2003/2014 (habilitación) y Resolución 3100/2019 (estándares actualizados de habilitación).
 - Resolución 1995/1999 (historia clínica — único instrumento de plena prueba).
-- Resolución 5269/2017 (PBS), Resolución 256/2016 + Decreto 441/2022 (indicadores de calidad).
+- Plan de beneficios (PBS, servicios y tecnologías financiados con la UPC): Resolución 2765/2025 para los servicios prestados desde el 01-01-2026 (su art. 113 deroga la 2718/2024); Resolución 2718/2024 para los de 2025. La Res. 5269/2017 está derogada desde 2018, y la Res. 2641/2024 NO es el plan de beneficios: es la CUPS de 2025.
+- Resolución 256/2016 + Decreto 441/2022 (indicadores de calidad).
 - Resolución 1403/2007 (servicio farmacéutico).
 - Circular Externa 047/2025 MinSalud (Manual SOAT 2026 indexado a UVB).
 - UVB 2026 = $12.110 (Res. MinHacienda 31/12/2025). Fórmula: Tarifa_UVB × $12.110 → centena más próxima.
@@ -1569,7 +1570,7 @@ SYSTEM_CO = (
     SYSTEM_BASE
     + """
 ═══════════════ MÓDULO: COBERTURA (CO) ═══════════════
-ARGUMENTO CENTRAL: El servicio está incluido en el Plan de Beneficios (Res. 5269/2017) o en el régimen especial aplicable. Las exclusiones son taxativas (Art. 15 Ley 1751/2015).
+ARGUMENTO CENTRAL: El servicio está incluido en el Plan de Beneficios (Res. 2765/2025 para servicios de 2026; Res. 2718/2024 para los de 2025) o en el régimen especial aplicable. Las exclusiones son taxativas (Art. 15 Ley 1751/2015).
 
 REGLAS:
 • Si la entidad es PPL/FOMAG/FF.MM./POLICÍA: NO uses "EPS"; usa "ENTIDAD PAGADORA" o "FONDO". Cita Dec. 1795/2000 + Acuerdo 002/2001 (FF.MM.), Ley 1709/2014 + la resolución de PPL vigente al momento de la atención (Res. 1099/2026 desde junio de 2026; Res. 5159/2015 antes), Dec. 3752/2003 (FOMAG).
@@ -2413,7 +2414,7 @@ def regimen_propio(
 # urgencias que el módulo AU manda usar también en FF.MM.
 _RE_PROPIO_DEL_REGIMEN_DE_SALUD = re.compile(
     r"PLAN\s+DE\s+BENEFICIOS|\bPBS\b|\bUPC\b|\bBDUA\b|\bADRES\b|\bT\s*-?\s*760\b"
-    r"|\bRES(?:OLUCI[ÓO]N|\.)?\s*(?:N[°O.]*\s*)?(?:2641|5269)\b"
+    r"|\bRES(?:OLUCI[ÓO]N|\.)?\s*(?:N[°O.]*\s*)?(?:2641|5269|2718|2765)\b"
     # La CO-G07 (carencia) razona con «LOS AFILIADOS AL RÉGIMEN CONTRIBUTIVO O
     # SUBSIDIADO»: el docente del FOMAG o el militar no están en ninguno de los dos.
     r"|\bR[ÉE]GIMEN(?:ES)?\s+(?:CONTRIBUTIVO|SUBSIDIADO)\b"
@@ -3730,6 +3731,8 @@ def build_user_prompt(
                 "LEY 100 DE 1993",
                 "RESOLUCION 2641 DE 2024",
                 "RESOLUCIÓN 2641 DE 2024",
+                "RESOLUCION 2718 DE 2024",
+                "RESOLUCION 2765 DE 2025",
             }
             claves_relevantes = [c for c in claves_relevantes if c.upper() not in _FUERA_EN_ARL]
         elif _regimen_propio_no_arl:
@@ -3741,6 +3744,8 @@ def build_user_prompt(
                 "RESOLUCIÓN 5269 DE 2017",
                 "RESOLUCION 2641 DE 2024",
                 "RESOLUCIÓN 2641 DE 2024",
+                "RESOLUCION 2718 DE 2024",
+                "RESOLUCION 2765 DE 2025",
                 "SENTENCIA T-760 DE 2008",
             }
             claves_relevantes = [

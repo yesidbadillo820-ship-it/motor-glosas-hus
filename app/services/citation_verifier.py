@@ -135,7 +135,7 @@ PAT_ARTICULO_DESPUES = re.compile(
     r"(?:\s+del?\s+[^\d,.;:«»\n]{3,50}?)?"
     r"[ \t]*,?[ \t]*(?:en\s+(?:su|el)\s+)?art(?:ículo|iculo|\.)\s*(\d{1,4})\b"
     r"(?!\.\d)"
-    r"(?!\s*(?:(?:de\s+la|de\s+los|de\s+las|del|de)\s+)?"
+    r"(?![ \t]*(?:(?:de\s+la|de\s+los|de\s+las|del|de)\s+)?"
     r"(?:Resoluci[óo]n|Ley|Decreto|Circular|Acuerdo|C[óo]digo|Constituci[óo]n)\b)",
     re.IGNORECASE,
 )
@@ -382,10 +382,46 @@ _PREFIJO_DE_REFERENCIA = re.compile(
 )
 # Limpia HTML para comparar texto plano
 PAT_HTML = re.compile(r"<[^>]+>")
+# Las etiquetas que en pantalla parten el renglón.
+_PAT_FIN_DE_RENGLON = re.compile(
+    r"<\s*(?:br\s*/?|/\s*(?:div|p|li|tr|h[1-6]|table|ul|ol))\s*>", re.IGNORECASE
+)
+
+
+def _como_fecha(valor):
+    """Una fecha (date) a partir de date, datetime o «aaaa-mm-dd»; None si no."""
+    from datetime import date, datetime
+
+    if isinstance(valor, datetime):
+        return valor.date()
+    if isinstance(valor, date):
+        return valor
+    if isinstance(valor, str) and valor.strip():
+        try:
+            return datetime.strptime(valor.strip()[:10], "%Y-%m-%d").date()
+        except ValueError:
+            return None
+    return None
 
 
 def _quitar_html(s: str) -> str:
-    return re.sub(r"\s+", " ", PAT_HTML.sub(" ", s or "")).strip()
+    """El texto del escrito, un renglón de pantalla por renglón.
+
+    05-10-2026 (GL-4918, HUS0000549506). Antes todo quedaba en un solo
+    renglón, y la lista «FUNDAMENTO NORMATIVO», que va una norma por renglón
+    («LEY 1751 DE 2015 ART. 2» y debajo «RESOLUCIÓN 2284 DE 2023»), se leía
+    «LEY 1751 DE 2015 ART. 2 RESOLUCIÓN 2284 DE 2023». El revisor le pegó el
+    art. 2 a la resolución de abajo y avisó «Art. 2 RESOLUCIÓN 2284/2023». Los
+    patrones de artículo ya no cruzan el renglón (ver `PAT_ARTICULO`), pero
+    eso solo sirve si el renglón llega. El salto que la IA deja dentro de un
+    párrafo no parte nada en pantalla, así que sigue siendo un espacio.
+    """
+    s = re.sub(r"[\r\n]+", " ", s or "")
+    s = _PAT_FIN_DE_RENGLON.sub("\n", s)
+    s = PAT_HTML.sub(" ", s)
+    s = re.sub(r"[^\S\n]+", " ", s)
+    s = re.sub(r" ?\n[\s]*", "\n", s)
+    return s.strip()
 
 
 def _normalizar(s: str) -> str:
@@ -1248,6 +1284,7 @@ def verificar_citas(
     eps: Optional[str] = None,
     evidencia: Optional[str] = None,
     documentos_recibidos: Optional[set[str]] = None,
+    primer_dia_del_servicio=None,
 ) -> dict:
     """Escanea el dictamen y devuelve un reporte de validación.
 
@@ -1272,6 +1309,12 @@ def verificar_citas(
     `evidencia` es el texto que la IA tuvo a la vista para redactar (contexto
     de los PDF + texto de la glosa). Si no se pasa, los folios NO se revisan:
     sin saber qué leyó la IA no se puede decir que inventó nada.
+
+    `primer_dia_del_servicio` es la fecha de la primera atención que consta
+    (la primera del RIPS). Con ella, una norma derogada ANTES de ese día ya
+    no regía para nada de lo atendido: el hallazgo es grave (05-10-2026,
+    decisión de Yesid). No sirve una fecha de radicación: es posterior al
+    servicio y no dice cuándo empezó.
 
     `documentos_recibidos` son las clases de soporte que de verdad le llegaron
     a la IA (`extractor_folios.documentos_a_la_vista` sobre el prompt enviado).
@@ -1382,6 +1425,35 @@ def verificar_citas(
                     # ya explica deja de leerlos todos. Se exige que el
                     # dictamen nombre la sucesora, no solo que hable de fechas.
                     if _nota and _norma_sucesora_ya_nombrada(_nota, texto):
+                        continue
+                    # 05-10-2026 (GL-4917 y GL-4918, HUS0000549506; aprobado
+                    # por Yesid: «NO LISTO para radicar»). El escrito fundó la
+                    # cobertura en la Res. 2641 de 2024, derogada desde el
+                    # 1-1-2026, para una atención que el RIPS fecha el
+                    # 31-07-2026. El aviso salió en MEDIA —«si el servicio se
+                    # prestó mientras regía…»— y el dictamen, «ENVIAR». Cuando
+                    # la primera atención es posterior a la derogatoria, ya no
+                    # hay duda que dejarle al gestor.
+                    _desde = _como_fecha(normas[clave].get("derogada_desde"))
+                    _primer_dia = _como_fecha(primer_dia_del_servicio)
+                    if _desde and _primer_dia and _primer_dia >= _desde:
+                        issues.append(
+                            {
+                                "tipo": "NORMA_DEROGADA",
+                                "severidad": "ALTA",
+                                "cita": f"{tipo_label} {numero} de {anio}",
+                                "detalle": (
+                                    f"La atención empezó el {_primer_dia.strftime('%d-%m-%Y')} "
+                                    f"y ese día la {tipo_label} {numero} de {anio} ya no "
+                                    f"regía: {_nota or 'está derogada'}. A la entidad le "
+                                    "basta mostrar la derogatoria para ratificar la glosa."
+                                ),
+                                "sugerencia": (
+                                    "Cite la norma que la reemplazó, la que regía en la "
+                                    "fecha del servicio."
+                                ),
+                            }
+                        )
                         continue
                     issues.append(
                         {

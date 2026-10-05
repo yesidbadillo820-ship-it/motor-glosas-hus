@@ -38,7 +38,14 @@ class TestLaPreguntaSeContesta:
 
     def test_dice_lo_que_el_bot_necesita(self, client):
         d = client.get("/sistema/ocupacion").json()
-        assert set(d) == {"segundos_inactivo", "hay_gente_trabajando", "umbral_segundos"}
+        # 05-10-2026: y cuántos análisis están corriendo, para no reiniciar el
+        # motor con uno a medias (test_el_lote_aguanta_un_reinicio.py).
+        assert set(d) == {
+            "segundos_inactivo",
+            "hay_gente_trabajando",
+            "umbral_segundos",
+            "analisis_en_curso",
+        }
         assert isinstance(d["hay_gente_trabajando"], bool)
         assert isinstance(d["segundos_inactivo"], int)
 

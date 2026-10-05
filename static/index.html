@@ -1,7 +1,11 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" translate="no">
 <head>
 <meta charset="UTF-8"/>
+<meta name="google" content="notranslate">
+<!-- 05-10-2026 (HUS0000549506): Chrome tradujo la página del motor como si estuviera en inglés:
+     «CUPS» salió «TAZAS», «01-04-2026» salió «04-01-2026», y «Copiar texto» copia lo que se ve.
+     Un escrito que se radica no se traduce: translate="no" y la etiqueta de Google lo impiden. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>IA GLOSAS SINAC SC — ESE HUS</title>
 <link rel="manifest" href="/manifest.webmanifest"/>
@@ -10073,7 +10077,7 @@ async function verHistorialVersiones(){
     if(!versiones.length){ toast('Sin historial','Aún no hay versiones guardadas','info'); return; }
 
     var w = window.open('', '_blank', 'width=880,height=760');
-    var html = '<html><head><meta charset="utf-8"><title>Historial Glosa #'+CURRENT_GLOSA_ID+'</title>' +
+    var html = '<html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Historial Glosa #'+CURRENT_GLOSA_ID+'</title>' +
       '<style>body{font-family:Segoe UI,Arial;padding:20px;background:#f8fafc;color:#1f2937;line-height:1.5}' +
       'h1{color:#0b5d8a;border-bottom:3px double #0b5d8a;padding-bottom:10px}' +
       '.ver{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:14px;margin:12px 0;border-left:4px solid #0d9488}' +
@@ -10584,7 +10588,7 @@ async function verDiffVersiones(glosaId, v1Id, v2Id){
     var resumen = d.sin_cambios
       ? '<div style="background:#dcfce7;border:1px solid #16a34a;color:#166534;padding:10px;border-radius:8px;font-weight:600;">✓ Las dos versiones son idénticas en contenido textual.</div>'
       : '<div style="background:#eff6ff;border:1px solid #3b82f6;padding:10px;border-radius:8px;"><b>+' + d.lineas_agregadas + '</b> líneas · <b>−' + d.lineas_removidas + '</b> líneas</div>';
-    var html = '<html><head><meta charset="utf-8"><title>Diff v' + v1Id + ' ↔ v' + v2Id + '</title>'
+    var html = '<html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Diff v' + v1Id + ' ↔ v' + v2Id + '</title>'
              + '<style>body{font-family:Segoe UI,Arial;padding:18px;background:#f8fafc;color:#1f2937;line-height:1.5}'
              + 'h1{color:#0b5d8a;border-bottom:2px solid #0b5d8a;padding-bottom:6px;font-size:1.1rem;}'
              + '.meta{font-size:.78rem;color:#64748b;margin:.4rem 0 1rem;}'
@@ -11899,6 +11903,17 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
       fallidos++;
       _anotarFalta(g, n, 'falló la pantalla: ' + ((e && e.message) || e));
       console.error('Error procesando concepto ' + n + ':', e);
+    }
+    // 05-10-2026 — si el servidor no volvió en 3 minutos, el lote se detiene:
+    // cada concepto que siga esperaría otros 3. Los que faltan quedan en la
+    // lista roja, con el motivo.
+    if(window._servidorNoVolvio){
+      for(var k = i + 1; k < conceptos.length; k++){
+        fallidos++;
+        _anotarFalta(conceptos[k], k + 1, 'no se intentó: el servidor no volvió en 3 minutos');
+      }
+      toast('Lote detenido','El servidor no volvió en 3 minutos. Los conceptos que faltan quedaron en la lista roja.','error');
+      break;
     }
     await new Promise(function(r){ setTimeout(r, 1500); });
   }
@@ -16495,7 +16510,7 @@ async function verGlosa(id){
     if(!r.ok){ alert('No se pudo cargar la glosa'); return; }
     var g = await r.json();
     var w = window.open('', '_blank', 'width=900,height=700');
-    w.document.write('<html><head><title>Glosa ' + id + '</title><meta charset="utf-8"><style>body{font-family:Segoe UI,Arial;padding:20px;background:#f3f4f6}</style></head><body>' +
+    w.document.write('<html lang="es" translate="no"><head><meta name="google" content="notranslate"><title>Glosa ' + id + '</title><meta charset="utf-8"><style>body{font-family:Segoe UI,Arial;padding:20px;background:#f3f4f6}</style></head><body>' +
       '<h2>Glosa #' + id + ' — ' + (g.eps || '') + '</h2>' +
       '<p><b>Factura:</b> ' + (g.factura || '-') + ' | <b>Código:</b> ' + (g.codigo_glosa || '-') + ' | <b>Valor objetado:</b> ' + fmtCOP((g.valor_objetado || 0)) + '</p>' +
       '<hr>' +
@@ -17625,13 +17640,22 @@ function ocultarPreviewAuditoria(){
 // para que el resto de analizar() no cambie ni una línea.
 async function esperarResultadoAnalisis(traceId){
   var cada=2500, tope=20*60*1000, inicio=Date.now(), sinRegistro=0;
+  // 05-10-2026 — ¿el servidor dejó de contestar en algún momento de la espera?
+  var seCayo=false;
   while(Date.now()-inicio<tope){
     var res=null;
     try{ res=await fetch('/analizar/resultado/'+encodeURIComponent(traceId),{headers:authH()}); }
-    catch(e){ res=null; }  // un corte de red en una consulta corta no es fatal: se reintenta
+    catch(e){ res=null; seCayo=true; }  // un corte de red en una consulta corta no es fatal: se reintenta
     if(res){
-      if(res.status===401){ return {ok:false,status:401,json:async function(){return{detail:'Sesión vencida'};}}; }
-      if(res.status===404){
+      if(_servidorNoDisponible(res.status)){ seCayo=true; }
+      else if(res.status===401){ return {ok:false,status:401,json:async function(){return{detail:'Sesión vencida'};}}; }
+      else if(res.status===404){
+        // 05-10-2026 (HUS0000549506, concepto 3) — si el servidor estuvo caído
+        // en esta espera, el «no existe» quiere decir que se reinició y el
+        // análisis se fue con él. El dictamen que alcanzó a terminar no se
+        // pierde (el servidor lo guarda en disco): esto es solo lo que quedó a
+        // medias, y se repite una vez.
+        if(seCayo){ return {ok:false,status:410,relanzar:true,json:async function(){return{detail:'el servidor se reinició mientras se analizaba este concepto'};}}; }
         // El registro puede tardar un instante en aparecer; pasados varios
         // intentos seguidos sin registro, el análisis no existe.
         if(++sinRegistro>=8){ return {ok:false,status:404,json:async function(){return{detail:'El análisis no quedó registrado. Vuelva a intentarlo.'};}}; }
@@ -17647,6 +17671,45 @@ async function esperarResultadoAnalisis(traceId){
   return {ok:false,status:504,json:async function(){return{detail:'El análisis sigue en curso. Revíselo en Historial en un momento: el dictamen se guarda al terminar.'};}};
 }
 
+// 05-10-2026 (factura HUS0000549506, aprobado por Yesid) — EL LOTE AGUANTA UN
+// REINICIO. «Analizar todos» dejó 20 de 22 conceptos sin dictamen: el sistema
+// se actualizó solo en plena corrida y reinició el servidor. El concepto que
+// iba corriendo se perdió («no quedó registrado») y los siguientes fallaron en
+// dos segundos cada uno con «Error desconocido»: el túnel contestaba con su
+// propia página de error, no el motor. Ahora, si el servidor no contesta, se
+// espera hasta 3 minutos a que vuelva, reintentando cada 5 segundos con el
+// MISMO número de análisis (el servidor no arranca dos veces el mismo).
+var _ESPERA_DEL_SERVIDOR_MS = 3*60*1000;
+var _REINTENTO_DEL_SERVIDOR_MS = 5000;
+function _servidorNoDisponible(estado){
+  return estado === 502 || estado === 503 || estado === 504 || (estado >= 520 && estado <= 530);
+}
+function _respuestaSinExplicacion(estado){
+  return 'el servidor respondió con error ' + estado + ' sin explicación'
+    + (_servidorNoDisponible(estado) ? ' (estaba caído o reiniciándose)' : '');
+}
+async function _enviarAnalisis(fd){
+  var tope = Date.now() + _ESPERA_DEL_SERVIDOR_MS, avisado = false, ultimo = 0;
+  while(true){
+    var r = null;
+    try{ r = await fetch('/analizar/async',{method:'POST',headers:authH(),body:fd}); }
+    catch(e){ r = null; }
+    if(r && !_servidorNoDisponible(r.status)) return r;
+    ultimo = r ? r.status : 0;
+    if(Date.now() >= tope){
+      window._servidorNoVolvio = true;
+      var det = 'el servidor no contestó en 3 minutos'
+        + (ultimo ? ' (error ' + ultimo + ')' : ' (sin conexión)') + ': está caído o reiniciándose';
+      return {ok:false,status:(ultimo||503),json:async function(){return{detail:det};}};
+    }
+    if(!avisado){
+      avisado = true;
+      toast('El servidor no contesta','Puede estar reiniciándose por una actualización. Sigo intentando cada 5 segundos, hasta 3 minutos.','warning');
+    }
+    await new Promise(function(ok){ setTimeout(ok, _REINTENTO_DEL_SERVIDOR_MS); });
+  }
+}
+
 // 24-09-2026 — el motivo de la última falla, para el lote. El aviso rojo se
 // borra a los 5 segundos; sin esto, la tarjeta del lote no podía decir POR
 // QUÉ faltó un concepto (así desapareció el AU0602 de la 538275).
@@ -17658,6 +17721,7 @@ function _motivoDelError(detalle, estado){
 
 async function analizar(modoOverride){
   window._ultimoErrorAnalisis = null;
+  window._servidorNoVolvio = false;
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
   if(!eps){
@@ -17782,10 +17846,10 @@ async function analizar(modoOverride){
     // respuesta nunca llegaba: «Error de conexión». Ahora el POST devuelve el
     // trace_id enseguida y el resultado se recoge con peticiones cortas, que el
     // túnel no alcanza a cortar. La narración en vivo sigue por su canal.
-    var r0=await fetch('/analizar/async',{method:'POST',headers:authH(),body:fd});
+    var r0=await _enviarAnalisis(fd);
     if(r0.status===401){window._ultimoErrorAnalisis = 'la sesión venció: vuelva a ingresar';logout();return;}
     if(!r0.ok){
-      var er0=await r0.json().catch(function(){return{detail:'Error desconocido'}});
+      var er0=await r0.json().catch(function(){return{detail:_respuestaSinExplicacion(r0.status)}});
       window._ultimoErrorAnalisis = _motivoDelError(er0.detail, r0.status);
       toast('Error en el análisis',er0.detail||'Verifique los datos','error');
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
@@ -17794,9 +17858,22 @@ async function analizar(modoOverride){
     }
     var acuse=await r0.json().catch(function(){return{}});
     var r=await esperarResultadoAnalisis(acuse.trace_id||_traceId);
+    // 05-10-2026 — el servidor se reinició con este concepto a medias: se
+    // repite UNA vez (aprobado por Yesid). Si vuelve a pasar, queda en la
+    // lista roja con su motivo.
+    if(r.relanzar){
+      toast('El servidor se reinició','Repito este concepto una vez.','warning');
+      var r1=await _enviarAnalisis(fd);
+      if(r1.ok){
+        var acuse1=await r1.json().catch(function(){return{}});
+        r=await esperarResultadoAnalisis(acuse1.trace_id||_traceId);
+      } else {
+        r=r1;
+      }
+    }
     if(r.status===401){window._ultimoErrorAnalisis = 'la sesión venció: vuelva a ingresar';logout();return;}
     if(!r.ok){
-      var er=await r.json().catch(function(){return{detail:'Error desconocido'}});
+      var er=await r.json().catch(function(){return{detail:_respuestaSinExplicacion(r.status)}});
       window._ultimoErrorAnalisis = _motivoDelError(er.detail, r.status);
       toast('Error en el análisis',er.detail||'Verifique los datos','error');
       // Bug 10-jun-2026: el simulador del pipeline seguía marcando verde
@@ -18787,7 +18864,7 @@ function copiarAuditoriaForense(rndId){
 function descargarAuditoriaForense(rndId, factura){
   var out = document.getElementById(rndId + '-out');
   if(!out) return;
-  var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Auditoria Forense ' + factura + '</title><style>body{font-family:Georgia,serif;max-width:900px;margin:2rem auto;padding:0 1rem;line-height:1.55;}h3{color:#5b21b6;margin-top:1.5rem;}table{border-collapse:collapse;width:100%;}td{padding:.4rem .6rem;border-bottom:1px solid #ddd;}</style></head><body>' + out.innerHTML + '</body></html>';
+  var html = '<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Auditoria Forense ' + factura + '</title><style>body{font-family:Georgia,serif;max-width:900px;margin:2rem auto;padding:0 1rem;line-height:1.55;}h3{color:#5b21b6;margin-top:1.5rem;}table{border-collapse:collapse;width:100%;}td{padding:.4rem .6rem;border-bottom:1px solid #ddd;}</style></head><body>' + out.innerHTML + '</body></html>';
   var blob = new Blob([html], {type:'text/html;charset=utf-8'});
   var url = URL.createObjectURL(blob);
   var a = document.createElement('a');
@@ -19764,7 +19841,7 @@ function _imprimirLoteConsolidadoNavegadorViejo(){
   }
 
   var w = window.open('', '_blank');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Respuesta consolidada · Factura ' + esc(factura) + '</title>' + style + '</head><body>' + cover + conceptos + '<script>window.onload=function(){setTimeout(function(){window.print();},400)}<\/script></body></html>');
+  w.document.write('<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="UTF-8"><meta name="google" content="notranslate"><title>Respuesta consolidada · Factura ' + esc(factura) + '</title>' + style + '</head><body>' + cover + conceptos + '<script>window.onload=function(){setTimeout(function(){window.print();},400)}<\/script></body></html>');
   w.document.close();
 }
 
@@ -21221,7 +21298,7 @@ function imprimirDictamen(){
   var nAdjuntos = 0;
   try{ nAdjuntos = (document.getElementById('f-pdf') && document.getElementById('f-pdf').files || []).length; }catch(e){}
 
-  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8">'
+  w.document.write('<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="UTF-8"><meta name="google" content="notranslate">'
     +'<title>Dictamen Glosa '+lastResult.codigo_glosa+'</title>'
     +'<style>'
     +'@page{margin:1.5cm;size:letter}'
@@ -25893,7 +25970,7 @@ function imprimirDictamenModal(){
   var fechaDoc = new Date().toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric'});
   var w = window.open('', '_blank');
   if(!w){ toast('Bloqueado','Permite pop-ups para descargar el PDF','warning'); return; }
-  var html = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'
+  var html = '<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate">'
     + '<title>Dictamen Glosa #' + (CURRENT_GLOSA_ID||'') + ' · ESE HUS</title>'
     + '<style>'
     + '@page{size:letter;margin:20mm 18mm}'
@@ -26372,7 +26449,7 @@ async function simularConciliacion(id){
     if(!r.ok){ toast('Error', d.detail||'No se pudo simular','error'); return; }
     // Abrir ventana con resultados
     var w = window.open('', '_blank', 'width=900,height=800');
-    var html = '<html><head><meta charset="utf-8"><title>Simulador conciliación #'+id+'</title>' +
+    var html = '<html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Simulador conciliación #'+id+'</title>' +
       '<style>body{font-family:Segoe UI,Arial;padding:24px;background:#f8fafc;color:#1f2937;line-height:1.5}h1{color:#7c3aed}h2{color:#0b5d8a;margin-top:24px;border-bottom:1px solid #cbd5e1;padding-bottom:6px}.card{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin:12px 0}.prob{background:#ede9fe;border-left:4px solid #7c3aed;padding:12px;border-radius:8px}.ca{border-left:4px solid #dc2626;padding-left:12px;margin:12px 0}.resp{background:#ecfdf5;border-left:4px solid #059669;padding:12px;margin-top:8px;border-radius:4px}</style>' +
       '</head><body>' +
       '<h1>🧠 Simulador de Conciliación #' + id + '</h1>' +
