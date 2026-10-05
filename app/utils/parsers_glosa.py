@@ -607,10 +607,12 @@ def _generar_banner_tarifa_html(info_tarifa: dict) -> str:
 
             _s = info_tarifa["soat_2026"]
             _con = pactado_soat(_s["valor_pleno"], factor)
+            from app.services.tarifa_lookup_service import _pct
+
             pact_txt = (
-                f"SOAT {signo}{factor:.0f}% (SOAT 2026 del código {_s['codigo_soat']}: "
-                f"{_pesos(_s['valor_pleno'])}; con el descuento, {_pesos(_con)}, si el "
-                "servicio es de 2026)"
+                f"SOAT {_pct(factor)} (SOAT 2026 del código {_s['codigo_soat']}: "
+                f"{_pesos(_s['valor_pleno'])}; con el porcentaje del contrato, {_pesos(_con)}, "
+                "si el servicio es de 2026)"
             )
         else:
             pact_txt = (

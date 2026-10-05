@@ -93,6 +93,7 @@ def auditar(
     valor_pactado: float = 0.0,
     valor_objetado: float = 0.0,
     contexto_pdf: str = "",
+    pacto_sin_cifra: str = "",
 ) -> dict:
     """Audita las afirmaciones de la EPS contra los datos del sistema.
 
@@ -134,7 +135,9 @@ def auditar(
 
     # ── HALLAZGO 2: La EPS afirma "sin tarifa pactada" pero el sistema
     #    sí tiene la tarifa cargada.
-    if _PAT_SIN_TARIFA_PACTADA.search(texto) and valor_pactado > 0:
+    # 05-10-2026: también cuando el contrato pacta «SOAT ± X %» y la cifra no
+    # se pudo comprobar (`pacto_sin_cifra`): el pacto existe aunque no haya cifra.
+    if _PAT_SIN_TARIFA_PACTADA.search(texto) and (valor_pactado > 0 or pacto_sin_cifra):
         hallazgos.append(
             {
                 "id": "afirmacion_sin_tarifa_falsa",
@@ -146,6 +149,10 @@ def auditar(
                     f"El sistema tiene cargada una tarifa pactada de "
                     f"${valor_pactado:,.0f} para el CUPS {cups or ''} en el "
                     "tarifario institucional incorporado al contrato."
+                    if valor_pactado > 0
+                    else f"El anexo del contrato pacta el CUPS {cups or ''} a "
+                    f"{pacto_sin_cifra}: hay tarifa pactada, aunque la cifra no se "
+                    "pudo comprobar."
                 ),
                 "refutacion_sugerida": (
                     "Citar el monto exacto pactado y la fuente (tarifario "

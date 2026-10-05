@@ -577,7 +577,8 @@ def buscar_tarifa_soat_2026(cups: str) -> dict | None:
 #     ni un componente de cirugía (honorarios, derechos de sala, materiales).
 # Con esas reglas son 1.954 CUPS (medido el 05-10-2026 sobre los 10.024).
 _COMPONENTE_DE_CIRUGIA = re.compile(
-    r"\bGRUPO\s+\d|\bPROFESIONALES\b|DERECHOS\s+DE\s+SALA|\bMATERIAL(?:ES)?\b",
+    r"\bGRUPO\s+\d|\bPROFESIONALES\b|\bHONORARIOS\b|DERECHOS\s+DE\s+SALA|"
+    r"\bMATERIAL(?:ES)?\b",
     re.IGNORECASE,
 )
 

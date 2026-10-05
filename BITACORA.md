@@ -33,8 +33,9 @@ panel»):
 3. **Solo servicios de 2026,** porque la tabla cargada es la de 2026.
    - La fecha del formulario es la de radicación o la de recepción, que van
      después del servicio, así que no dice el año.
-   - El año lo dice la fecha de ingreso del RIPS del expediente, y el motor
-     la lee solo en estos casos.
+   - El año lo dice la **primera fecha de toda la atención** en el RIPS
+     (urgencias, hospitalización, consultas, procedimientos…). El motor la lee
+     solo en estos casos.
 4. **La cuenta:** la UVB del código × $ 12.110, ajustada a la centena más
    próxima, y sobre eso el porcentaje del contrato, al peso, con el medio
    hacia arriba.
@@ -50,27 +51,63 @@ panel»):
    decide el auditor, igual que con el valor fijo.
 7. **«COINCIDE EXACTAMENTE» sigue solo con valor fijo** (decisión del 01-10).
 
-**Visto de paso y arreglado: dos contratos a la vez.**
-- COOSALUD tiene el subsidiado y el contributivo vigentes al mismo tiempo, y
-  la malla escoge uno: el subsidiado, hasta el 30-04-2026.
-- Por eso una fila del anexo del contributivo nunca tenía cuenta, ni la de
-  valor fijo del #850. Lo mismo le pasaba a SALUD MIA, AURORA y PPL.
-- Ahora vale cualquier contrato del mismo pagador que regía ese día. Los de
-  otro pagador no se mezclan: la Policía y su contrato de oncología siguen
-  aparte.
+**La revisión adversarial (05-10, noche).** Antes de dejarla fusionar, un
+revisor independiente trató de romper la cuenta y encontró defectos reales.
+Todos se reprodujeron, y todos se corrigieron con su prueba:
+1. **El año salía de la primera hospitalización.** Con urgencias el
+   30-12-2025 y hospitalización el 02-01-2026, se aplicaba la tabla 2026 a un
+   servicio de 2025. Ahora vale la primera fecha de toda la atención.
+2. **Un anexo con el porcentaje en cero daba «SOAT MÁS 0 %».** Pasa cuando el
+   «–5 %» viene con guion largo, y salía el SOAT pleno como pactado. Ahora el
+   porcentaje de la fila tiene que ser el de la malla: si no coincide, no hay
+   cuenta y el recuadro dice cuál dice cada uno.
+3. **A los contratos «SOAT SMLV» se les ponía la tabla UVB** (Dispensario
+   440, Positiva 525). La de salarios mínimos no está cargada: ahí no hay
+   cuenta.
+4. **Dos contratos a la vez.** COOSALUD tiene el subsidiado y el
+   contributivo vigentes al mismo tiempo. Se había probado aceptar la fila de
+   cualquiera de los dos, y el párrafo terminaba nombrando dos contratos para
+   el mismo servicio. Además, con «COOSALUD SUBSIDIADO» se aceptaba una fila
+   del contributivo. **Se volvió a un solo contrato.** Mientras rigen los
+   dos, la fila del otro no tiene cuenta, porque el motor no sabe el régimen
+   del paciente.
+5. **La cifra se publicaba antes de revisar el contrato,** y el dictamen
+   directo la escribía aunque el recuadro dijera que no iba. Ahora se publica
+   solo con todo revisado.
+6. **El motor tiene dos fórmulas.** El escrito redondea el SOAT a la centena
+   y después aplica el porcentaje, como aprobó Yesid: $ 18.615. El
+   liquidador aplica el porcentaje y después redondea: $ 18.600. Difieren en
+   1.912 de los 1.954 CUPS. El escrito ya no reclama diferencias de menos de
+   $ 100. Cuál fórmula vale se le preguntó a Yesid.
+7. **La recomendación decía «defender íntegramente»** lo que la cuenta le
+   daba a la entidad. Ahora dice REVISAR con la cuenta.
+8. **Menores:**
+   - la UVB perdía su tercer decimal (0,791) y el porcentaje el suyo
+     (−12,5 %);
+   - el auditor dejaba de ver falso el «no hay tarifa pactada» si no había
+     cifra;
+   - un código SOAT que es solo «(honorarios)» pasaba como tarifa.
 
 **Lo que no se hizo (queda anotado):**
 - El panel de arriba («Lo que usted va a auditar») sigue diciendo «no se pudo
   leer: la tarifa pactada» en las filas SOAT, porque se arma antes de que el
   motor sepa el año. La cuenta va en el recuadro del dictamen.
+- El régimen del paciente. `malla_contractual.vigente()` no usa los alias:
+  con «COOSALUD CONTRIBUTIVO» devuelve el subsidiado mientras rigen los dos.
+  Arreglarlo deja sacar la cuenta del contributivo también en ese tiempo.
+- Las dudas que el revisor no confirmó:
+  - un anexo con un porcentaje distinto por ámbito (hospitalario,
+    ambulatorio, urgencias): el lector guarda uno solo;
+  - una fila de COOSALUD cargada de los dos anexos: `_buscar` toma la más
+    reciente.
 - Las cirugías por grupo. El liquidador ya existe y acepta el porcentaje del
   contrato: se puede conectar si Yesid quiere.
 
 **Comprobado:**
-- 38 pruebas nuevas (`test_la_cuenta_soat_con_la_tabla_oficial.py`), con las
-  cifras de la tabla, y la prueba vieja que daba por bueno sacar la base de lo
-  facturado, reescrita.
-- Con el código de antes fallan 35.
+- 52 pruebas nuevas (`test_la_cuenta_soat_con_la_tabla_oficial.py`), con las
+  cifras de la tabla y una por cada hallazgo de la revisión. La prueba vieja
+  que daba por bueno sacar la base de lo facturado se reescribió.
+- Los guiones del revisor, corridos otra vez, ya no reproducen los defectos.
 - Las 5.814 pruebas de tarifas pasan.
 
 **Lo que no se comprobó:** la IA de verdad, ni un caso real con un anexo

@@ -46,14 +46,23 @@ def _la_tabla_soat(soat_2026: dict | None, factor_pct: float) -> str:
         return ""
     from app.services.tarifas_oficiales import pactado_soat
 
+    from app.services.generador.tarifas import _uvb
+
     pleno = float(soat_2026["valor_pleno"])
-    uvb = f"{float(soat_2026['uvb']):.2f}".replace(".", ",")
     return (
         f" La tarifa SOAT 2026 de este CUPS (Circular 047/2025) es el código "
-        f"{soat_2026['codigo_soat']}: {uvb} UVB × $12.110 = {_pesos(pleno)}, a la centena; "
-        f"con el {factor_pct:+.0f} % pactado, {_pesos(pactado_soat(pleno, factor_pct))}. "
-        "Vale si el servicio es de 2026."
+        f"{soat_2026['codigo_soat']}: {_uvb(soat_2026['uvb'])} UVB × $12.110 = "
+        f"{_pesos(pleno)}, a la centena; con el {_pct(factor_pct)} pactado, "
+        f"{_pesos(pactado_soat(pleno, factor_pct))}. Vale si el servicio es de 2026."
     )
+
+
+def _pct(factor_pct: float) -> str:
+    """−12.5 → «−12,5 %»; −15 → «−15 %»: el porcentaje con sus decimales."""
+    from app.services.generador.tarifas import _porcentaje
+
+    signo = "+" if factor_pct > 0 else ("−" if factor_pct < 0 else "")
+    return f"{signo}{_porcentaje(abs(factor_pct))} %"
 
 
 def _eps_matchea(eps_glosa: str, eps_tarifa: str) -> bool:
@@ -345,13 +354,38 @@ def _recomendacion(
             if (valor_reconocido > 0 and multiplicador > 0)
             else 0.0
         )
-        signo = "+" if factor_pct > 0 else ""
+        # 05-10-2026 (revisión de la cuenta SOAT): con la tabla SOAT 2026 del
+        # CUPS a la vista, si lo facturado pasa lo pactado no se recomienda
+        # «defender íntegramente»: la diferencia favorece a la entidad (si el
+        # servicio es de 2026), y eso lo decide el auditor.
+        if soat_2026 and valor_facturado > 0:
+            from app.services.tarifas_oficiales import pactado_soat
+
+            pactado_2026 = pactado_soat(soat_2026["valor_pleno"], factor_pct)
+            if valor_facturado > pactado_2026 + 100:
+                return {
+                    "accion": "REVISAR",
+                    "titulo": "❔ Lo facturado pasa el SOAT 2026 con el descuento pactado",
+                    "razon": (
+                        f"Contrato pactado: SOAT {_pct(factor_pct)}. Se facturaron "
+                        f"{_pesos(valor_facturado)}."
+                        + _la_tabla_soat(soat_2026, factor_pct)
+                        + f" Si es así, la diferencia, {_pesos(valor_facturado - pactado_2026)}, "
+                        "favorece a la entidad: decida si se acepta o si hay cómo "
+                        "sustentar el mayor valor."
+                    ),
+                    "valor_a_defender": 0.0,
+                    "valor_a_aceptar": 0.0,
+                    "diferencia": valor_facturado - pactado_2026,
+                    "soat_base_hus": soat_base_hus,
+                    "soat_base_eps": soat_base_eps,
+                }
         if valor_facturado > 0 and valor_reconocido > 0:
             return {
                 "accion": "DEFENDER_TOTAL",
                 "titulo": "✅ Defender (discrepancia sobre SOAT base, no sobre descuento)",
                 "razon": (
-                    f"Contrato pactado: SOAT {signo}{factor_pct:.0f}%. HUS facturó "
+                    f"Contrato pactado: SOAT {_pct(factor_pct)}. HUS facturó "
                     f"{_pesos(valor_facturado)}, lo que implica valor SOAT base "
                     f"{_pesos(soat_base_hus)} para el CUPS. La EPS reconoce "
                     f"{_pesos(valor_reconocido)} (implica SOAT base {_pesos(soat_base_eps)}). "
@@ -375,7 +409,7 @@ def _recomendacion(
             # desde el 11-09). Lo que puede faltar es que el CUPS tenga un solo
             # código SOAT con tarifa directa.
             "razon": (
-                f"Contrato pactado: SOAT {signo}{factor_pct:.0f}%. No se extrajo "
+                f"Contrato pactado: SOAT {_pct(factor_pct)}. No se extrajo "
                 "facturado/reconocido del texto."
                 + (
                     _la_tabla_soat(soat_2026, factor_pct)

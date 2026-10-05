@@ -23,6 +23,24 @@ Aprobado por Yesid el 05-10 («en el escrito y en el panel»):
 Las cifras salen de la tabla, no de la cabeza: CUPS 903895 (creatinina en
 suero) → código SOAT 19290, 1,81 UVB → 1,81 × 12.110 = 21.919,1 → $21.900 a la
 centena; con el −15 % de COOSALUD, 21.900 × 0,85 = $18.615.
+
+LO QUE ENCONTRÓ LA REVISIÓN ADVERSARIAL (05-10-2026), y está probado abajo:
+- el año salía de la primera hospitalización: con urgencias el 30-12-2025 y
+  hospitalización el 02-01-2026 aplicaba la tabla 2026 a un servicio de 2025;
+- un anexo con el porcentaje en cero (o distinto del de la malla) daba
+  «SOAT MÁS 0 %» y el SOAT pleno como pactado;
+- a los contratos «SOAT SMLV» (Dispensario, Positiva) les ponía la tabla UVB;
+- aceptar cualquiera de los dos contratos de COOSALUD nombraba dos contratos
+  en el mismo párrafo: se volvió a un solo contrato;
+- la cifra se publicaba antes de revisar el contrato, y el dictamen directo
+  la escribía;
+- el liquidador y el escrito redondean distinto: menos de $ 100 no se reclama;
+- la recomendación decía «defender íntegramente» lo que la cuenta daba a la
+  entidad; la UVB y el porcentaje perdían decimales; el auditor dejaba de ver
+  falso el «no hay tarifa pactada»; un código «(honorarios)» pasaba.
+
+Las fechas: el 10-06-2026 solo rige el contrato contributivo de COOSALUD (el
+subsidiado venció el 30-04-2026), que es el de la fila.
 """
 
 from __future__ import annotations
@@ -171,34 +189,82 @@ class TestYaNoSaleDeLoFacturado:
 
 
 class TestElAnioDelServicio:
-    def test_lo_dice_el_ingreso_del_rips(self):
+    def test_lo_dice_la_primera_fecha_del_rips(self):
         from app.services.glosa_service import _anio_del_servicio
 
-        anio, origen = _anio_del_servicio(date(2026, 9, 15), None, date(2026, 3, 10))
-        assert anio == 2026 and "RIPS (10-03-2026)" in origen
+        anio, origen = _anio_del_servicio(date(2026, 9, 15), date(2026, 6, 10))
+        assert anio == 2026 and "RIPS (10-06-2026)" in origen
 
     def test_la_fecha_del_formulario_no_lo_dice(self):
         from app.services.glosa_service import _anio_del_servicio
 
-        anio, origen = _anio_del_servicio(date(2026, 1, 20), None, None)
+        anio, origen = _anio_del_servicio(date(2026, 1, 20), None)
         assert anio is None and "no consta que el servicio sea de 2026" in origen
 
-    def test_un_ingreso_de_diciembre_es_de_2025(self):
+    def test_una_atencion_que_empezo_en_diciembre_es_de_2025(self):
         from app.services.glosa_service import _anio_del_servicio
 
-        assert _anio_del_servicio(date(2026, 1, 20), None, date(2025, 12, 28))[0] == 2025
+        assert _anio_del_servicio(date(2026, 1, 20), date(2025, 12, 30))[0] == 2025
 
     def test_una_radicacion_de_2025(self):
         from app.services.glosa_service import _anio_del_servicio
 
-        assert _anio_del_servicio(date(2025, 11, 3), None, None)[0] == 2025
+        assert _anio_del_servicio(date(2025, 11, 3), None)[0] == 2025
+
+    def test_urgencias_en_diciembre_y_hospitalizacion_en_enero(self):
+        """El caso de la revisión: el ingreso a hospitalización dice 2026, la
+        atención empezó por urgencias en 2025 y ahí se tomó la creatinina."""
+        from app.services.glosa_service import _anio_del_servicio
+        from app.services.rips_fechas_atencion import fechas_de_datos
+
+        rips = {
+            "numFactura": "HUS1",
+            "usuarios": [
+                {
+                    "tipoDocumentoIdentificacion": "CC",
+                    "numDocumentoIdentificacion": "1",
+                    "codSexo": "F",
+                    "servicios": {
+                        "urgencias": [
+                            {
+                                "fechaInicioAtencion": "2025-12-30 22:00",
+                                "fechaEgreso": "2026-01-02 09:00",
+                            }
+                        ],
+                        "hospitalizacion": [
+                            {
+                                "fechaInicioAtencion": "2026-01-02 09:00",
+                                "fechaEgreso": "2026-01-08 10:00",
+                            }
+                        ],
+                        "procedimientos": [
+                            {
+                                "codProcedimiento": "903895",
+                                "fechaInicioAtencion": "2025-12-30 23:00",
+                                "vrServicio": 21900,
+                            }
+                        ],
+                    },
+                }
+            ],
+        }
+        fechas = fechas_de_datos(rips, "Rips_HUS1.json")
+        assert fechas.fecha_ingreso == datetime(2026, 1, 2, 9, 0)
+        assert fechas.primera_fecha == datetime(2025, 12, 30, 22, 0)
+        assert _anio_del_servicio(date(2026, 2, 10), fechas.primera_fecha)[0] == 2025
 
 
 class TestLaBaseComprobada:
     def test_2026_vuelve_lo_pactado(self):
         from app.services.glosa_service import _con_la_base_soat
 
-        r = _con_la_base_soat(_evaluar(valor_facturado=21_900), 2026, "el RIPS")
+        r = _con_la_base_soat(
+            _evaluar(valor_facturado=21_900),
+            2026,
+            "el RIPS",
+            eps="COOSALUD",
+            fecha_del_servicio=date(2026, 6, 10),
+        )
         assert r["valor_pactado_calc"] == 18_615.0
         assert r["base_soat_comprobada"]["pactado"] == 18_615
 
@@ -227,7 +293,13 @@ class TestLaBaseComprobada:
 def _comprobada(**kw):
     from app.services.glosa_service import _con_la_base_soat
 
-    return _con_la_base_soat(_evaluar(**kw), 2026, "la fecha de ingreso del RIPS (10-03-2026)")
+    return _con_la_base_soat(
+        _evaluar(**kw),
+        2026,
+        "la primera fecha de atención del RIPS (10-06-2026)",
+        eps="COOSALUD",
+        fecha_del_servicio=date(2026, 6, 10),
+    )
 
 
 class TestLaCuenta:
@@ -238,7 +310,7 @@ class TestLaCuenta:
             _comprobada(valor_objetado=3_285, valor_reconocido=15_330),
             "TA0201",
             eps="COOSALUD",
-            fecha_servicio=date(2026, 3, 10),
+            fecha_servicio=date(2026, 6, 10),
         )
         texto = cuenta.parrafo
         assert f"SE PACTÓ EN EL CONTRATO {CONTRATO}" in texto
@@ -256,7 +328,7 @@ class TestLaCuenta:
             _comprobada(valor_facturado=21_900, valor_objetado=3_285),
             "TA0201",
             eps="COOSALUD",
-            fecha_servicio=date(2026, 3, 10),
+            fecha_servicio=date(2026, 6, 10),
         )
         assert cuenta.decide_el_auditor and cuenta.parrafo == ""
         assert "favorece a la entidad" in cuenta.aviso
@@ -269,21 +341,25 @@ class TestLaCuenta:
                 _evaluar(valor_objetado=3_285, valor_reconocido=15_330),
                 "TA0201",
                 eps="COOSALUD",
-                fecha_servicio=date(2026, 3, 10),
+                fecha_servicio=date(2026, 6, 10),
             )
             is None
         )
 
-    def test_con_un_contrato_que_no_regia_no_hay_cuenta(self):
+    def test_con_una_fila_de_otro_contrato_no_hay_cifra_ni_cuenta(self):
+        """Antes la cifra se publicaba con solo el año, y el dictamen directo la
+        escribía aunque la fila no fuera del contrato (revisión)."""
         from app.services.generador.tarifas import cuenta_de_tarifa
 
+        info = _comprobada(
+            fila=_fila(contrato_numero="02-01-06-00077-2017"),  # el de NUEVA EPS
+            valor_objetado=3_285,
+            valor_reconocido=15_330,
+        )
+        assert info["valor_pactado_calc"] == 0 and "base_soat_comprobada" not in info
+        assert "no es del contrato de la malla" in info["base_soat_motivo"]
         assert (
-            cuenta_de_tarifa(
-                _comprobada(valor_objetado=3_285, valor_reconocido=15_330),
-                "TA0201",
-                eps="COOSALUD",
-                fecha_servicio=date(2023, 3, 10),
-            )
+            cuenta_de_tarifa(info, "TA0201", eps="COOSALUD", fecha_servicio=date(2026, 6, 10))
             is None
         )
 
@@ -291,7 +367,7 @@ class TestLaCuenta:
         from app.services.generador.tarifas import tarifa_pactada_comprobada
 
         assert not tarifa_pactada_comprobada(
-            _comprobada(valor_facturado=18_615), eps="COOSALUD", fecha_servicio=date(2026, 3, 10)
+            _comprobada(valor_facturado=18_615), eps="COOSALUD", fecha_servicio=date(2026, 6, 10)
         )
 
 
@@ -300,20 +376,19 @@ class TestElRecuadro:
         from app.services.generador.tarifas import aviso_de_la_cuenta_soat
 
         aviso = aviso_de_la_cuenta_soat(
-            _comprobada(valor_objetado=3_285), eps="COOSALUD", fecha_servicio=date(2026, 3, 10)
+            _comprobada(valor_objetado=3_285), eps="COOSALUD", fecha_servicio=date(2026, 6, 10)
         )
         assert "Código SOAT 19290" in aviso
         assert "NO va en el escrito" not in aviso
         assert "1,81 UVB × $ 12.110 = $ 21.900" in aviso
-        assert "$ 18.615" in aviso and "RIPS (10-03-2026)" in aviso
+        assert "$ 18.615" in aviso and "RIPS (10-06-2026)" in aviso
 
     def test_si_la_fila_no_es_del_contrato_que_regia_lo_dice(self):
         from app.services.generador.tarifas import aviso_de_la_cuenta_soat
 
-        aviso = aviso_de_la_cuenta_soat(
-            _comprobada(valor_objetado=3_285), eps="COOSALUD", fecha_servicio=date(2023, 3, 10)
-        )
-        assert "Esta cuenta NO va en el escrito" in aviso
+        info = _comprobada(fila=_fila(contrato_numero="02-01-06-00077-2017"), valor_objetado=3_285)
+        aviso = aviso_de_la_cuenta_soat(info, eps="COOSALUD", fecha_servicio=date(2026, 6, 10))
+        assert "el motor no hizo la cuenta: la fila del anexo no es del contrato" in aviso
 
     def test_sin_la_cuenta_dice_por_que(self):
         from app.services.generador.tarifas import aviso_de_la_cuenta_soat
@@ -363,7 +438,11 @@ async def _motor_soat(monkeypatch, ingreso_rips):
     from tests.test_services import test_lo_que_mostro_la_bateria_del_05_10 as b
 
     await b._motor(monkeypatch, "COOSALUD", GLOSA_TA, ESCRITO_TA)  # deja puestos los reemplazos
-    rips = SimpleNamespace(fecha_ingreso=ingreso_rips) if ingreso_rips else None
+    rips = (
+        SimpleNamespace(fecha_ingreso=ingreso_rips, primera_fecha=ingreso_rips)
+        if ingreso_rips
+        else None
+    )
     monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: rips)
     data = GlosaInput(
         eps="COOSALUD",
@@ -371,7 +450,7 @@ async def _motor_soat(monkeypatch, ingreso_rips):
         tabla_excel=GLOSA_TA,
         valor_aceptado="0",
         numero_factura="HUS9903101000",
-        fecha_radicacion=date(2026, 3, 20),
+        fecha_radicacion=date(2026, 6, 20),
     )
     info = _evaluar(valor_objetado=3_285, valor_reconocido=15_330)
     r = await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={}, info_tarifa=info)
@@ -380,7 +459,7 @@ async def _motor_soat(monkeypatch, ingreso_rips):
 
 @pytest.mark.asyncio
 async def test_con_el_rips_de_2026_la_cuenta_va_en_el_escrito(monkeypatch):
-    dictamen = await _motor_soat(monkeypatch, datetime(2026, 3, 10))
+    dictamen = await _motor_soat(monkeypatch, datetime(2026, 6, 10))
     assert "COMO SOAT MENOS 15 %" in dictamen
     assert "$ 18.615" in dictamen
     assert "ⓘ LA CUENTA SOAT DEL MOTOR" in dictamen
@@ -400,38 +479,141 @@ async def test_sin_el_rips_no_hay_cuenta_y_lo_dice(monkeypatch):
 
 
 class TestDosContratosALaVez:
-    """El 10-03-2026 regían los dos de COOSALUD, y la malla escoge el
-    subsidiado: una fila del contributivo nunca tenía cuenta, ni la de valor
-    fijo del #850."""
+    """El 10-03-2026 regían los dos de COOSALUD y la malla escoge el subsidiado.
+    Aceptar cualquiera de los dos nombraba dos contratos en el mismo párrafo
+    (revisión): sin saber el régimen del paciente no se escoge, y no hay
+    cuenta. El 10-06-2026 ya solo rige el contributivo, y la cuenta sale."""
 
     def test_la_malla_escoge_uno(self):
         from app.services.malla_contractual import vigente
 
         assert vigente("COOSALUD", date(2026, 3, 10)).numero == "68001S00060339-24"
 
-    def test_una_fila_del_contributivo_vale(self):
-        from app.services.generador.tarifas import tarifa_pactada_comprobada
+    def test_mientras_rigen_los_dos_no_hay_cuenta(self):
+        from app.services.glosa_service import _con_la_base_soat
 
-        info = _evaluar(
-            fila=_fila(
-                tipo_tarifa="VALOR_FIJO",
-                valor_pactado=17_000,
-                factor_ajuste=0,
-                modalidad="VALOR FIJO",
-            )
+        info = _con_la_base_soat(
+            _evaluar(valor_objetado=3_285),
+            2026,
+            "el RIPS",
+            eps="COOSALUD",
+            fecha_del_servicio=date(2026, 3, 10),
         )
-        assert tarifa_pactada_comprobada(info, eps="COOSALUD", fecha_servicio=date(2026, 3, 10))
+        assert info["valor_pactado_calc"] == 0
+        assert "no es del contrato de la malla" in info["base_soat_motivo"]
 
-    def test_un_contrato_que_no_es_del_pagador_no(self):
-        from app.services.generador.tarifas import tarifa_pactada_comprobada
+    def test_cuando_rige_uno_solo_si(self):
+        assert _comprobada(valor_objetado=3_285)["valor_pactado_calc"] == 18_615.0
 
-        info = _evaluar(
-            fila=_fila(
-                tipo_tarifa="VALOR_FIJO",
-                valor_pactado=17_000,
-                factor_ajuste=0,
-                contrato_numero="02-01-06-00077-2017",  # el de NUEVA EPS
-                modalidad="VALOR FIJO",
-            )
+
+# ═══════════════════════════════════════════════════════════════════════
+#  7 · Lo demás que encontró la revisión adversarial
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def _revisada(entidad, fecha, **fila):
+    from app.services.glosa_service import _con_la_base_soat
+
+    return _con_la_base_soat(
+        _evaluar(fila=_fila(**fila), valor_objetado=3_285),
+        2026,
+        "el RIPS",
+        eps=entidad,
+        fecha_del_servicio=fecha,
+    )
+
+
+class TestElContratoAntesDeLaCifra:
+    def test_el_porcentaje_en_cero(self):
+        """«–5 %» con guion largo se lee como 0: salía «SOAT MÁS 0 %»."""
+        info = _revisada(
+            "FAMISANAR",
+            date(2026, 5, 10),
+            eps="FAMISANAR",
+            contrato_numero="S-13-1-03-1-04958",
+            factor_ajuste=0.0,
+            modalidad="SOAT UVB VIGENTE",
+            vigencia_desde=datetime(2026, 4, 15),
+            vigencia_hasta=datetime(2027, 4, 14),
         )
-        assert not tarifa_pactada_comprobada(info, eps="COOSALUD", fecha_servicio=date(2026, 3, 10))
+        assert info["valor_pactado_calc"] == 0
+        assert "porcentaje del contrato en cero" in info["base_soat_motivo"]
+        from app.services.generador.tarifas import aviso_de_la_cuenta_soat
+        from app.services.glosa_service import _hay_contrato_verificado
+
+        assert "SOAT más 0" not in aviso_de_la_cuenta_soat(info)
+        assert _hay_contrato_verificado(info), "el contrato existe aunque el % se haya leído mal"
+
+    def test_un_porcentaje_distinto_del_de_la_malla(self):
+        info = _revisada("COOSALUD", date(2026, 6, 10), factor_ajuste=-10.0, modalidad="SOAT -10%")
+        assert info["valor_pactado_calc"] == 0
+        assert "el anexo dice SOAT −10 % y la malla dice SOAT −15 %" in info["base_soat_motivo"]
+
+    def test_un_soat_smlv_no_es_la_tabla_uvb(self):
+        info = _revisada(
+            "DISPENSARIO MEDICO",
+            date(2026, 3, 10),
+            eps="DISPENSARIO MEDICO",
+            contrato_numero="440-DIGSA/DMBUG-2025",
+            factor_ajuste=-20.0,
+            modalidad="SOAT SMLV -20%",
+            vigencia_desde=datetime(2025, 12, 30),
+            vigencia_hasta=datetime(2026, 7, 30),
+        )
+        assert info["valor_pactado_calc"] == 0
+        assert "salarios mínimos" in info["base_soat_motivo"]
+
+
+class TestLoDemas:
+    def test_una_diferencia_de_redondeo_no_se_reclama(self):
+        """El liquidador da $18.600 y el escrito $18.615: no se reclaman $15."""
+        from app.services.generador.tarifas import cuenta_de_tarifa
+
+        cuenta = cuenta_de_tarifa(
+            _comprobada(valor_objetado=3_300, valor_reconocido=18_600),
+            "TA0201",
+            eps="COOSALUD",
+            fecha_servicio=date(2026, 6, 10),
+        )
+        assert "POR DEBAJO DE LO PACTADO" not in cuenta.parrafo
+        assert cuenta.decide_el_auditor
+
+    def test_la_recomendacion_no_defiende_lo_que_la_cuenta_da_a_la_entidad(self):
+        rec = _evaluar(valor_facturado=21_900, valor_objetado=3_285, valor_reconocido=18_615)[
+            "recomendacion"
+        ]
+        assert rec["accion"] == "REVISAR"
+        assert "$3.285" in rec["razon"] and "favorece a la entidad" in rec["razon"]
+
+    def test_el_porcentaje_con_sus_decimales(self):
+        razon = _evaluar(
+            fila=_fila(factor_ajuste=-12.5, modalidad="SOAT -12,5%"), valor_objetado=3_285
+        )["recomendacion"]["razon"]
+        assert "−12,5 %" in razon and "$19.163" in razon
+
+    @pytest.mark.parametrize(
+        "uvb,texto",
+        [(1.81, "1,81"), (0.791, "0,791"), (0.567, "0,567"), (13.6, "13,60"), (13.0, "13")],
+    )
+    def test_la_uvb_como_la_dice_la_circular(self, uvb, texto):
+        from app.services.generador.tarifas import _uvb
+
+        assert _uvb(uvb) == texto
+
+    def test_el_auditor_ve_falso_el_no_hay_tarifa_pactada(self):
+        from app.services.auditor_glosa import auditar
+
+        r = auditar(
+            "TA0201 - NO HAY TARIFA PACTADA PARA EL SERVICIO - CUPS 903895 - Valor objetado: $ 3.285",
+            tiene_contrato=True,
+            valor_pactado=0.0,
+            pacto_sin_cifra="SOAT menos 15 %",
+            cups="903895",
+        )
+        [hallazgo] = [h for h in r["hallazgos"] if h["id"] == "afirmacion_sin_tarifa_falsa"]
+        assert "SOAT menos 15 %" in hallazgo["realidad_sistema"]
+
+    def test_un_codigo_que_es_solo_honorarios_no_es_la_tarifa(self):
+        from app.services.tarifas_oficiales import base_soat_2026_de_un_cups
+
+        assert base_soat_2026_de_un_cups("912010") is None

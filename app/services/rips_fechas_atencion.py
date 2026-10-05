@@ -61,6 +61,13 @@ class FechasAtencion:
     # el egreso deducido se queda corto. Caso HUS559324 (08-09-2026): el RIPS
     # decía 13/02/2025 y el egreso real, según la factura, fue el 14/03/2025.
     egreso_deducido: bool = False
+    # La fecha más temprana de TODA la atención —urgencias, hospitalización,
+    # consultas, procedimientos, medicamentos y otros servicios— (05-10-2026).
+    # `fecha_ingreso` es la de la primera hospitalización: si el paciente entró
+    # por urgencias el 30-12-2025 y se hospitalizó el 02-01-2026, esa dice 2026
+    # y la atención empezó en 2025. Para saber el año de la tarifa SOAT vale
+    # esta (lo mostró la revisión de la cuenta SOAT).
+    primera_fecha: Optional[datetime] = None
 
     @property
     def completas(self) -> bool:
@@ -150,7 +157,33 @@ def fechas_de_datos(datos: dict, archivo: str = "") -> FechasAtencion:
         archivo=archivo,
         problema=("el RIPS no trae " + " ni ".join(faltantes)) if faltantes else "",
         egreso_deducido=deducido,
+        primera_fecha=_la_primera_fecha(rips),
     )
+
+
+# Las fechas de comienzo de cada servicio del RIPS. No entra `fechaNacimiento`
+# del usuario: es la del paciente, no la de la atención.
+_FECHAS_DE_COMIENZO = (
+    ("consultas", "fechaInicioAtencion"),
+    ("procedimientos", "fechaInicioAtencion"),
+    ("urgencias", "fechaInicioAtencion"),
+    ("hospitalizacion", "fechaInicioAtencion"),
+    ("medicamentos", "fechaDispensAdmon"),
+    ("otrosServicios", "fechaSuministroTecnologia"),
+)
+
+
+def _la_primera_fecha(rips) -> Optional[datetime]:
+    """La fecha más temprana de todos los servicios del RIPS, o None."""
+    fechas: list[datetime] = []
+    for usuario in getattr(rips, "usuarios", None) or []:
+        servicios = getattr(usuario, "servicios", None)
+        for lista, campo in _FECHAS_DE_COMIENZO:
+            for s in getattr(servicios, lista, None) or []:
+                valor = getattr(s, campo, None)
+                if isinstance(valor, datetime):
+                    fechas.append(valor)
+    return min(fechas) if fechas else None
 
 
 def fechas_de_archivo(ruta: str | Path) -> FechasAtencion:

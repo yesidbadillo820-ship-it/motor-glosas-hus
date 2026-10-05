@@ -117,11 +117,18 @@ def _porcentaje(valor: float) -> str:
 
 
 def _uvb(valor) -> str:
-    """1.81 → «1,81»: la coma decimal, como se escribe en Colombia."""
+    """1.81 → «1,81»; 0.791 → «0,791»: la cifra oficial entera, con coma decimal.
+
+    Ocho CUPS tienen la UVB con tres decimales; con dos, el escrito citaba mal
+    la cifra de la Circular (revisión de la cuenta SOAT, 05-10-2026).
+    """
     try:
-        return f"{float(valor):.2f}".replace(".", ",")
+        texto = f"{float(valor):.3f}".rstrip("0").rstrip(".")
     except (TypeError, ValueError):
         return str(valor or "")
+    if "." in texto and len(texto.split(".")[1]) == 1:
+        texto += "0"
+    return texto.replace(".", ",")
 
 
 def _fecha(iso) -> str:
@@ -156,31 +163,26 @@ def _es_del_contrato_vigente(tarifa: dict, eps: str, fecha_servicio) -> bool:
     dia = _una_fecha(fecha_servicio)
     if dia is None or not eps:
         return False
+    # DOS CONTRATOS A LA VEZ (05-10-2026). COOSALUD tiene el subsidiado y el
+    # contributivo vigentes al mismo tiempo, y `vigente` escoge uno: una fila
+    # del otro no pasa, y su cuenta no sale. Se probó aceptar cualquiera de los
+    # dos y la revisión mostró por qué no: el párrafo nombraba dos contratos
+    # para el mismo servicio, y con «COOSALUD SUBSIDIADO» aceptaba una fila del
+    # contributivo. Sin saber el régimen del paciente no se escoge: no hay
+    # cuenta. Arreglarlo es que `vigente` use el régimen (pendiente).
     try:
-        from app.services.malla_contractual import _clave_numero, contratos_de, vigente
+        from app.services.malla_contractual import _clave_numero, vigente
 
         contrato = vigente(eps, dia)
-        # DOS CONTRATOS A LA VEZ (05-10-2026). COOSALUD tiene el subsidiado y
-        # el contributivo vigentes al mismo tiempo, y `vigente` escoge uno (el
-        # subsidiado, hasta el 30-04-2026): una fila del anexo del contributivo
-        # nunca pasaba, y su cuenta no salía. Lo destapó la prueba de la cuenta
-        # SOAT. Vale cualquier contrato del MISMO pagador que regía ese día; los
-        # de otro pagador (la Policía y su contrato de oncología) no se mezclan.
-        candidatos = (
-            [c for c in contratos_de(eps) if c.vigente_en(dia) and c.pagador == contrato.pagador]
-            if contrato is not None
-            else []
-        )
     except Exception:  # noqa: BLE001 — sin la malla no se afirma nada
         return False
-    de_la_fila = _clave_numero(str(tarifa.get("contrato_numero") or ""))
-    if len(de_la_fila) < 6:
+    if contrato is None:
         return False
-    if not any(
-        (de_la_malla := _clave_numero(c.numero or ""))
-        and (de_la_fila in de_la_malla or de_la_malla in de_la_fila)
-        for c in candidatos
-    ):
+    de_la_fila = _clave_numero(str(tarifa.get("contrato_numero") or ""))
+    de_la_malla = _clave_numero(contrato.numero or "")
+    if len(de_la_fila) < 6 or not de_la_malla:
+        return False
+    if de_la_fila not in de_la_malla and de_la_malla not in de_la_fila:
         return False
     desde, hasta = (
         _una_fecha(tarifa.get("vigencia_desde")),
@@ -239,6 +241,58 @@ def _fila_del_contrato_que_regia(info_tarifa: dict, tarifa: dict, eps: str, fech
     return _es_del_contrato_vigente(tarifa, eps, fecha_servicio)
 
 
+def revision_del_contrato_soat(info_tarifa: dict, *, eps: str = "", fecha_servicio=None) -> str:
+    """Por qué la fila «SOAT ± X %» no sirve para la cuenta, o vacío si sirve.
+
+    05-10-2026 (revisión de la cuenta SOAT). Antes de publicar la cifra:
+    - la fila es del contrato de la malla que regía el día del servicio (lo
+      mismo que se le exige a la de valor fijo);
+    - el contrato pacta el SOAT en UVB: el «SOAT SMLV» (Dispensario 440,
+      Positiva 525) es otra tabla, en salarios mínimos, que no está cargada;
+    - el porcentaje de la fila es el de la malla: un «–5 %» escrito con guion
+      largo se lee como 0, y un «15 %» sin signo como +15 %. Si no coinciden,
+      no se sabe cuál rige.
+    """
+    tarifa = info_tarifa.get("tarifa") or {}
+    dia = _una_fecha(fecha_servicio)
+    if not isinstance(tarifa, dict) or dia is None:
+        return "no hay fecha del servicio para revisar el contrato"
+    if not _fila_del_contrato_que_regia(info_tarifa, tarifa, eps, dia):
+        return (
+            "la fila del anexo no es del contrato de la malla que regía el "
+            f"{_fecha(dia.isoformat())}"
+        )
+    try:
+        from app.services.malla_contractual import vigente
+
+        contrato = vigente(eps, dia)
+    except Exception:  # noqa: BLE001 — sin la malla no se afirma nada
+        contrato = None
+    if contrato is None:
+        return "la malla no tiene el contrato de ese día"
+    texto = f"{contrato.base} {contrato.tarifa_texto} {tarifa.get('modalidad') or ''}".upper()
+    if "SMLV" in texto or "SMDLV" in texto or "SALARIO" in texto:
+        return (
+            "el contrato pacta el SOAT en salarios mínimos (SMLV), y la tabla cargada es la de UVB"
+        )
+    try:
+        factor = float(tarifa.get("factor_ajuste") or 0.0)
+    except (TypeError, ValueError):
+        factor = 0.0
+    if factor == 0:
+        return "el anexo trae el porcentaje del contrato en cero"
+    if not contrato.factor:
+        return "la malla no trae el porcentaje del contrato para comprobar el del anexo"
+    if abs((100 + factor) / 100 - float(contrato.factor)) > 0.0005:
+        de_la_malla = (float(contrato.factor) - 1) * 100
+        return (
+            f"el anexo dice SOAT {'+' if factor > 0 else '−'}{_porcentaje(abs(factor))} % "
+            f"y la malla dice SOAT {'+' if de_la_malla > 0 else '−'}"
+            f"{_porcentaje(abs(de_la_malla))} %: no se sabe cuál rige"
+        )
+    return ""
+
+
 def base_soat_comprobada(
     info_tarifa: dict | None, *, eps: str = "", fecha_servicio=None
 ) -> dict | None:
@@ -259,7 +313,9 @@ def base_soat_comprobada(
         return None
     if str(tarifa.get("tipo_tarifa") or "").upper() != "SOAT_PORCENTAJE":
         return None
-    if not _fila_del_contrato_que_regia(info_tarifa, tarifa, eps, fecha_servicio):
+    # La fecha con la que se comprobó: la primera de la atención (RIPS).
+    dia = _una_fecha(base.get("fecha_del_servicio")) or _una_fecha(fecha_servicio)
+    if revision_del_contrato_soat(info_tarifa, eps=eps, fecha_servicio=dia):
         return None
     return base if _pactado(info_tarifa) > 0 else None
 
@@ -281,6 +337,8 @@ def aviso_de_la_cuenta_soat(info_tarifa: dict | None, *, eps: str = "", fecha_se
     pacto = (
         f"El contrato {contrato} pacta SOAT {'menos' if factor < 0 else 'más'} "
         f"{_porcentaje(abs(factor))} %"
+        if factor
+        else f"El anexo del contrato {contrato} trae la fila como «SOAT» con el porcentaje en cero"
     )
     base = info_tarifa.get("base_soat_comprobada")
     if isinstance(base, dict):
@@ -346,6 +404,13 @@ def cuenta_de_tarifa(
     # Un peso, como `tarifa_lookup_service._recomendacion`: con el 0,5 % una
     # factura de $17.080 contra $17.000 salía «ES EL PACTADO» (revisión 30-09).
     tolerancia = 1.0
+    # 05-10-2026: en la cuenta SOAT, menos de $ 100 es el redondeo. El motor
+    # tiene dos fórmulas —la del escrito redondea antes del porcentaje, la del
+    # liquidador después— y difieren en hasta $ 100 (revisión de la cuenta
+    # SOAT). Cuál vale lo decide el auditor; mientras, el escrito no reclama
+    # una diferencia de redondeo.
+    if soat is not None:
+        tolerancia = 100.0
     # Lo facturado que el texto trae puede ser el total del renglón (3 × $17.000
     # = $51.000) y no el valor unitario pactado: esa diferencia no es de tarifa.
     if facturado > pactado + tolerancia:
