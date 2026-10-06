@@ -53,6 +53,16 @@ trae tres bloques, con su título en la fila de arriba, y una columna suelta:
   verdad sobre 24 PDF escaneados: 18,1 s una por una y 6,6 s con tres a la vez.
 - Los avisos de MuPDF «cmsOpenProfileFromMem failed» ya no salen en la ventana.
   Son un perfil de color dañado dentro del PDF y el texto se lee igual.
+- **Memoria:** cuántos PDF lee a la vez depende de los núcleos y de la memoria
+  disponible (700 MB por lector, sacados de lo que se midió en el PC del HUS);
+  la ventana lo dice. La hoja va al OCR en gris y con un tope de 2.500 píxeles
+  por lado: un escaneo que declara la hoja gigante gastaba 1,2 GB por sí solo,
+  y el 06-10 el PC se quedó sin memoria («MemoryError»).
+- **Lo que falla no se guarda:** si el OCR de una hoja falla o un PDF no abre,
+  esa lectura se usa en la corrida, FUENTES lo dice, y la próxima corrida la
+  vuelve a intentar (solo esas).
+- **El Excel que propone al arrancar** es el más reciente junto al `.cmd`,
+  primero el de NUEVA EPS; nunca el `_AUDITADO`.
 
 ### Cómo se lee la factura (FEV) del DGH
 
