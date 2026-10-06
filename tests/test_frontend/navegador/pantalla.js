@@ -210,6 +210,62 @@ async function analizarUnaGlosa(page) {
   await cerrarLoQueEstorba(page);
 }
 
+// Etapa 3 (06-10-2026): cómo queda el resultado en tres capas.
+async function medirCapas(page) {
+  return page.evaluate(() => {
+    const zona = document.getElementById('result-area');
+    const y0 = zona.getBoundingClientRect().top;
+    const arriba = (sel) => {
+      const el = zona.querySelector(sel);
+      return el ? Math.round(el.getBoundingClientRect().top - y0) : null;
+    };
+    const visibleSinBajar = (texto) => {
+      const b = Array.from(zona.querySelectorAll('button')).find((x) => x.textContent.includes(texto));
+      if (!b) return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight;
+    };
+    const texto = zona.textContent || '';
+    const piezas = [
+      'LO QUE USTED VA A AUDITAR', 'LOS SOPORTES DE ESTA GLOSA', 'INDICADOR DE RIESGO',
+      'Desglose de confianza', 'PILOTO AUTOMÁTICO', 'Auditor Forense', 'Validar', 'Refinar con IA',
+      'Versiones', 'Guardar como Gold', 'Nueva glosa', 'Imprimir / PDF radicable', 'Copiar texto',
+      'Marcar respondida',
+    ];
+    const pestanas = Array.from(zona.querySelectorAll('.res-pestana')).map((b) => ({
+      texto: b.textContent.trim(),
+      elegida: b.getAttribute('aria-selected') === 'true',
+    }));
+    // La caja con barra propia que contiene el resultado.
+    let caja = zona;
+    while (caja && caja !== document.body) {
+      const cs = getComputedStyle(caja);
+      if (/(auto|scroll)/.test(cs.overflowY) && caja.scrollHeight > caja.clientHeight) break;
+      caja = caja.parentElement;
+    }
+    const alto = zona.scrollHeight;
+    const datos = {
+      veredicto_y: arriba('.res-veredicto'),
+      escrito_y: arriba('.res-dictamen'),
+      alto_total: alto,
+      imprimir_sin_bajar: visibleSinBajar('Imprimir / PDF radicable'),
+      copiar_sin_bajar: visibleSinBajar('Copiar texto'),
+      motivos: zona.querySelectorAll('.res-veredicto-motivos li').length,
+      pestanas,
+      piezas_que_faltan: piezas.filter((t) => !texto.toUpperCase().includes(t.toUpperCase())),
+    };
+    // Al bajar hasta el final, la franja sigue a la vista.
+    if (caja && caja !== document.body) caja.scrollTop = caja.scrollHeight;
+    else window.scrollTo(0, document.body.scrollHeight);
+    const v = zona.querySelector('.res-veredicto');
+    const r = v ? v.getBoundingClientRect() : null;
+    datos.franja_fija = !!(r && r.top >= 0 && r.top < 220 && r.bottom > 0);
+    if (caja && caja !== document.body) caja.scrollTop = 0;
+    else window.scrollTo(0, 0);
+    return datos;
+  });
+}
+
 async function ponerModo(page, oscuro) {
   await page.evaluate((oscuro) => {
     if (document.body.classList.contains('dark') !== oscuro) toggleDark();
@@ -260,6 +316,7 @@ async function flotantesSobreElResultado(page) {
         await analizarUnaGlosa(page);
         const zonas = ['#result-area'];
         await ponerModo(page, false);
+        datos.capas = await medirCapas(page);
         datos.contraste_claro = await page.evaluate(medirContraste, zonas);
         datos.flotantes_sobre_el_resultado = await flotantesSobreElResultado(page);
         datos.texto_visible = await page.evaluate(() => document.body.innerText);
