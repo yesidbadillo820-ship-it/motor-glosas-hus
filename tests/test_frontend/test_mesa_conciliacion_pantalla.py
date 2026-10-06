@@ -69,7 +69,11 @@ class TestLoQueVeElAuditor:
 
     def test_el_pendiente_se_ve_distinto_en_cero_que_en_rojo(self):
         assert ".mesa-pend-0{" in HTML and ".mesa-pend-x{" in HTML
-        assert "mesa-pend-" in _funcion("mesaPintar")
+        # Desde el 06-10-2026 el pendiente se muestra en la celda del
+        # ratificado, que se calcula solo: «sin decidir», el valor, o lo que
+        # se repartió de más.
+        assert "mesaCeldaRatificado(l)" in _funcion("mesaPintar")
+        assert "mesa-pend-" in _funcion("mesaCeldaRatificado")
 
     def test_el_texto_del_servicio_no_estira_la_tabla(self):
         """Una descripción de glosa es larguísima: se corta y se ve completa

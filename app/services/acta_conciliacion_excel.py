@@ -15,7 +15,14 @@ imprimir y firmar.
 
 REGLA ARITMÉTICA DE CADA LÍNEA, que es lo que la mesa concilia:
 
-    GLOSA INICIAL = ACEPTA IPS + LEVANTA ENTIDAD + RATIFICADO + PENDIENTE
+    GLOSA INICIAL = ACEPTADO EN TRÁMITE + ACEPTA IPS + LEVANTA ENTIDAD
+                    + RATIFICADO + PENDIENTE
+
+Lo ACEPTADO EN TRÁMITE es lo que el hospital ya reconoció al responder la
+glosa inicial: no vuelve a la mesa. Lo que sí entra es el PENDIENTE POR
+CONCILIAR (glosa inicial − aceptado en trámite), que es la columna M del
+modelo 2026. En las actas que no traen esa columna vale cero, y la regla
+queda como siempre fue.
 
 Si una fila reparte más de lo glosado, o dice conciliada sin texto de
 conciliación, eso es un hallazgo — se informa, no se corrige en silencio.
@@ -60,25 +67,61 @@ class LineaActa:
     levanta_entidad: float = 0.0
     ratificado: float = 0.0
     texto_conciliacion: str = ""
+    # Las columnas del modelo 2026 que van llenas (pedido de Yesid,
+    # 06-10-2026: «observación nota crédito, abogado asignado, valor aceptado
+    # en trámite glosa inicial, centro de costo, cuenta contable, valor
+    # refacturar… también deben ir llenos»).
+    observacion_nc: str = ""
+    abogado: str = ""
+    valor_aceptado_tramite: float = 0.0
+    centro_costo: str = ""
+    cuenta_contable: str = ""
+    valor_refacturar: float = 0.0
 
     @property
     def repartido(self) -> float:
         return self.acepta_ips + self.levanta_entidad + self.ratificado
 
     @property
+    def por_conciliar(self) -> float:
+        """Lo que entra a la mesa: la glosa menos lo ya aceptado en trámite."""
+        return max(self.glosa_inicial - self.valor_aceptado_tramite, 0.0)
+
+    @property
+    def sin_decidir(self) -> bool:
+        """La mesa no dijo nada de este renglón: nada aceptado, nada
+        levantado y sin texto.
+
+        En el modelo 2026 el ratificado se calcula solo (P = M − N − O), así
+        que un renglón que nadie tocó sale «ratificado» por todo lo que entró
+        a la mesa. Eso es la fórmula, no una decisión: sin esta regla, un
+        acta a medio trabajar volvía a la mesa con los renglones sin tocar
+        dados por ratificados.
+        """
+        return (
+            self.acepta_ips <= _TOL
+            and self.levanta_entidad <= _TOL
+            and not self.texto_conciliacion.strip()
+            and (self.ratificado <= _TOL or abs(self.ratificado - self.por_conciliar) <= _TOL)
+        )
+
+    @property
     def resultado(self) -> str:
         """El veredicto de la línea, derivado de los valores de la mesa."""
         if self.glosa_inicial <= 0:
             return "SIN GLOSA"
-        if self.repartido <= _TOL:
+        base = self.por_conciliar
+        if base <= _TOL:
+            return "ACEPTADA EN TRÁMITE"
+        if self.repartido <= _TOL or self.sin_decidir:
             return "PENDIENTE"
-        if abs(self.levanta_entidad - self.glosa_inicial) <= _TOL:
+        if abs(self.levanta_entidad - base) <= _TOL:
             return "LEVANTADA TOTAL"
-        if abs(self.ratificado - self.glosa_inicial) <= _TOL:
+        if abs(self.ratificado - base) <= _TOL:
             return "RATIFICADA TOTAL"
-        if abs(self.acepta_ips - self.glosa_inicial) <= _TOL:
+        if abs(self.acepta_ips - base) <= _TOL:
             return "ACEPTADA POR LA IPS"
-        if self.repartido < self.glosa_inicial - _TOL:
+        if self.repartido < base - _TOL:
             return "PARCIAL (queda pendiente)"
         return "CONCILIADA"
 
@@ -121,6 +164,14 @@ _MAPA_COLUMNAS: tuple[tuple[str, str], ...] = (
     ("VALOR LEVANTA", "levanta_entidad"),
     ("VALOR RATIFICADO", "ratificado"),
     ("DESCRIPCION DE CONCILIACION", "texto_conciliacion"),
+    ("OBSERVACION NOTA CREDITO", "observacion_nc"),
+    ("ABOGADO", "abogado"),
+    # «VALOR ACEPTADO EN GLOSA INICIAL» (modelo 2026) y «VALOR ACEPTADO EN
+    # TRAMITE GLOSA INICIAL» (las actas de 2025) son la misma columna.
+    ("VALOR ACEPTADO EN", "valor_aceptado_tramite"),
+    ("CENTRO DE COSTO", "centro_costo"),
+    ("CUENTA CONTABLE", "cuenta_contable"),
+    ("VALOR REFACTURAR", "valor_refacturar"),
 )
 
 _CAMPOS_DINERO = {
@@ -130,6 +181,8 @@ _CAMPOS_DINERO = {
     "acepta_ips",
     "levanta_entidad",
     "ratificado",
+    "valor_aceptado_tramite",
+    "valor_refacturar",
 }
 
 
@@ -172,6 +225,12 @@ _ETIQUETAS_ENCABEZADO = (
     "VALOR LEVANTA EPS",
     "VALOR A REFACTURAR",
     "VALOR REFACTURAR",
+    # Las del pie, para las firmas: en el modelo 2026 «CORREO » viene sin
+    # los dos puntos, y con la casilla vacía se leía «CORREO» como el correo
+    # de la firma de al lado.
+    "NOMBRE",
+    "CARGO",
+    "CORREO",
 )
 
 
@@ -215,6 +274,38 @@ def _fecha_de(valor: Any) -> Optional[date]:
     return None
 
 
+# Una resta o suma de celdas, como el ratificado del modelo 2026
+# («=M12-N12-O12»). Es lo único que se calcula acá: lo demás se lee.
+_TERMINO = re.compile(r"([-+]?)\s*\$?([A-Z]{1,3})\$?(\d+)")
+_CUENTA_SENCILLA = re.compile(r"\s*\$?[A-Z]{1,3}\$?\d+(?:\s*[-+]\s*\$?[A-Z]{1,3}\$?\d+)*\s*")
+
+
+def _cuenta_sin_guardar(ws_valores, ws_formulas, coord: str, profundidad: int = 0) -> Any:
+    """El valor de una celda con fórmula que Excel todavía no calculó.
+
+    El acta que arma el motor lleva el ratificado como en el modelo 2026:
+    «=M12-N12-O12». openpyxl escribe la fórmula pero no su resultado, y
+    hasta que alguien abra el libro en Excel y lo guarde, la celda se lee
+    vacía: el acta recién bajada se volvía a subir con todo el ratificado
+    en cero. Solo se resuelven sumas y restas de celdas; cualquier otra
+    fórmula se deja como venía (vacía), sin adivinar.
+    """
+    formula = ws_formulas[coord].value
+    if not isinstance(formula, str) or not formula.startswith("=") or profundidad > 3:
+        return None
+    cuerpo = formula[1:]
+    if not _CUENTA_SENCILLA.fullmatch(cuerpo):
+        return None
+    total = 0.0
+    for signo, col, fila in _TERMINO.findall(cuerpo):
+        ref = f"{col}{fila}"
+        v = ws_valores[ref].value
+        if v is None:
+            v = _cuenta_sin_guardar(ws_valores, ws_formulas, ref, profundidad + 1)
+        total += -_dinero(v) if signo == "-" else _dinero(v)
+    return round(total, 2)
+
+
 def leer_acta(contenido: bytes) -> Acta:
     """Lee el libro tal cual lo trabaja el área. Busca por etiquetas, no por
     posiciones fijas: si contratación mueve una columna, esto la encuentra."""
@@ -224,6 +315,14 @@ def leer_acta(contenido: bytes) -> Acta:
     nombre_hoja = "ACTA" if "ACTA" in wb.sheetnames else wb.sheetnames[0]
     ws = wb[nombre_hoja]
     acta = Acta(hoja=nombre_hoja)
+    # Las fórmulas, solo si hace falta (ver `_cuenta_sin_guardar`).
+    formulas: list[Any] = []
+
+    def formula_de(coord: str) -> Any:
+        if not formulas:
+            libro = openpyxl.load_workbook(io.BytesIO(contenido), data_only=False)
+            formulas.append(libro[nombre_hoja])
+        return _cuenta_sin_guardar(ws, formulas[0], coord)
 
     # ── La fila del encabezado de la tabla: la que dice ITEM ──
     fila_hdr = 0
@@ -303,6 +402,8 @@ def leer_acta(contenido: bytes) -> Acta:
         for campo, c in columnas.items():
             crudo = ws.cell(row=r, column=c).value
             if campo in _CAMPOS_DINERO:
+                if crudo is None:
+                    crudo = formula_de(ws.cell(row=r, column=c).coordinate)
                 setattr(linea, campo, _dinero(crudo))
             else:
                 setattr(linea, campo, _texto(crudo))
@@ -314,28 +415,33 @@ def leer_acta(contenido: bytes) -> Acta:
 
     # ── Observaciones y firmas al pie (haya o no fila TOTAL) ──
     fin_tabla = acta.fila_total or (acta.lineas[-1].fila_excel if acta.lineas else fila_hdr)
-    firma_actual: dict[str, str] = {}
+    # Las firmas van de a dos, lado a lado: el CARGO y el CORREO son de la
+    # firma cuyo NOMBRE está en la MISMA columna, más arriba. Antes se
+    # tomaba la última leída, y el cargo de la izquierda quedaba en la
+    # firma de la derecha.
+    firmas: list[tuple[int, int, dict[str, str]]] = []
+
+    def firma_de(col: int) -> Optional[dict[str, str]]:
+        return next((f for _, c, f in reversed(firmas) if c == col), None)
+
     for r in range(fin_tabla + 1, ws.max_row + 1):
-        for c in range(1, min(20, ws.max_column) + 1):
+        for c in range(1, min(30, ws.max_column) + 1):
             v = ws.cell(row=r, column=c).value
             if v is None or not str(v).strip():
                 continue
             et = _norm(v)
             if et.startswith("NOMBRE"):
-                if firma_actual.get("nombre"):
-                    acta.firmas.append(firma_actual)
-                    firma_actual = {}
-                firma_actual["nombre"] = _texto(_vecino_derecha(ws, r, c))
-            elif et.startswith("CARGO"):
-                firma_actual["cargo"] = _texto(_vecino_derecha(ws, r, c))
-            elif et.startswith("CORREO"):
-                firma_actual["correo"] = _texto(_vecino_derecha(ws, r, c))
+                firmas.append((r, c, {"nombre": _texto(_vecino_derecha(ws, r, c))}))
+            elif et.startswith(("CARGO", "CORREO")):
+                firma = firma_de(c)
+                if firma is not None:
+                    clave = "cargo" if et.startswith("CARGO") else "correo"
+                    firma[clave] = _texto(_vecino_derecha(ws, r, c))
             elif et.startswith(("ESTA ACTA", "EN CONCILIACION")):
                 texto = _texto(v)
                 if len(texto) > 20:
                     acta.observaciones.append(texto)
-    if firma_actual.get("nombre"):
-        acta.firmas.append(firma_actual)
+    acta.firmas = [f for _, _, f in firmas if f.get("nombre")]
 
     return acta
 
@@ -363,6 +469,10 @@ def revisar(acta: Acta) -> dict[str, Any]:
         )
 
     tot = {c: 0.0 for c in _CAMPOS_DINERO}
+    por_conciliar = 0.0
+    # Lo que la fórmula del modelo 2026 muestra ratificado en renglones que
+    # nadie decidió: en el resumen va como pendiente, no como ratificado.
+    ratificado_sin_decidir = 0.0
     facturas: dict[str, float] = {}
     valor_por_factura: dict[str, float] = {}
     conciliadas = pendientes = 0
@@ -370,6 +480,7 @@ def revisar(acta: Acta) -> dict[str, Any]:
     for ln in acta.lineas:
         for campo in _CAMPOS_DINERO:
             tot[campo] += getattr(ln, campo)
+        por_conciliar += ln.por_conciliar
         facturas.setdefault(ln.factura, 0.0)
         facturas[ln.factura] += ln.glosa_inicial
         # El valor de la factura viene repetido en cada una de sus glosas:
@@ -380,27 +491,41 @@ def revisar(acta: Acta) -> dict[str, Any]:
 
         if min(ln.acepta_ips, ln.levanta_entidad, ln.ratificado, ln.glosa_inicial) < 0:
             h(ln, "valor negativo", "ningún valor del acta puede ser negativo")
-        if ln.repartido > ln.glosa_inicial + _TOL:
+        # Lo que entra a la mesa: la glosa menos lo aceptado en trámite. En
+        # las actas sin esa columna, es la glosa entera.
+        base = ln.por_conciliar
+        en_tramite = (
+            f" (la glosa de ${ln.glosa_inicial:,.0f} menos ${ln.valor_aceptado_tramite:,.0f} "
+            "aceptados en trámite)"
+            if ln.valor_aceptado_tramite > _TOL
+            else ""
+        )
+        if ln.repartido > base + _TOL:
             h(
                 ln,
                 "reparte más de lo glosado",
-                f"acepta+levanta+ratifica=${ln.repartido:,.0f} y la glosa inicial "
-                f"es ${ln.glosa_inicial:,.0f}",
+                f"acepta+levanta+ratifica=${ln.repartido:,.0f} y "
+                + (
+                    f"lo que entró a la mesa es ${base:,.0f}{en_tramite}"
+                    if en_tramite
+                    else f"la glosa inicial es ${ln.glosa_inicial:,.0f}"
+                ),
             )
         # El área usa dos convenciones válidas para la columna de pendiente:
-        # lo que ENTRÓ a mesa (= glosa inicial) o lo que QUEDÓ después
-        # (= glosa − repartido). Solo es hallazgo si no es ninguna de las dos.
-        pendiente_calc = max(ln.glosa_inicial - ln.repartido, 0.0)
-        if (
-            abs(ln.pendiente - pendiente_calc) > _TOL
-            and abs(ln.pendiente - ln.glosa_inicial) > _TOL
-        ):
+        # lo que ENTRÓ a mesa (= glosa − aceptado en trámite) o lo que QUEDÓ
+        # después (= eso − repartido). Solo es hallazgo si no es ninguna.
+        pendiente_calc = max(base - ln.repartido, 0.0)
+        if abs(ln.pendiente - pendiente_calc) > _TOL and abs(ln.pendiente - base) > _TOL:
             h(
                 ln,
                 "el pendiente no cuadra",
-                f"dice ${ln.pendiente:,.0f}; lo glosado fue ${ln.glosa_inicial:,.0f} "
-                f"y tras la mesa quedaría ${pendiente_calc:,.0f}",
+                f"dice ${ln.pendiente:,.0f}; lo que entró a la mesa fue ${base:,.0f}"
+                f"{en_tramite} y tras la mesa quedaría ${pendiente_calc:,.0f}",
             )
+        if ln.sin_decidir:
+            pendientes += 1
+            ratificado_sin_decidir += ln.ratificado
+            continue
         if ln.repartido > _TOL and not ln.texto_conciliacion.strip():
             h(ln, "conciliada sin texto", "tiene valores de mesa pero no dice qué se acordó")
         if ln.repartido > _TOL:
@@ -419,15 +544,17 @@ def revisar(acta: Acta) -> dict[str, Any]:
             f"el encabezado declara {acta.cantidad_facturas_declarada} y las líneas "
             f"suman {len(facturas)} facturas distintas",
         )
+    # «VALOR A CONCILIAR» es lo que entra a la mesa: en el modelo 2026, la
+    # suma de la columna PENDIENTE POR CONCILIAR (M9 = M13).
     if (
         acta.valor_a_conciliar_declarado
-        and abs(acta.valor_a_conciliar_declarado - tot["glosa_inicial"]) > _TOL
+        and abs(acta.valor_a_conciliar_declarado - por_conciliar) > _TOL
     ):
         h(
             None,
             "el valor a conciliar no cuadra",
             f"el encabezado declara ${acta.valor_a_conciliar_declarado:,.0f} y las líneas "
-            f"suman ${tot['glosa_inicial']:,.0f}",
+            f"suman ${por_conciliar:,.0f}",
         )
     for campo, declarado in acta.total_excel.items():
         if declarado and abs(declarado - tot[campo]) > _TOL:
@@ -445,14 +572,56 @@ def revisar(acta: Acta) -> dict[str, Any]:
         "glosado": tot["glosa_inicial"],
         "acepta_ips": tot["acepta_ips"],
         "levanta_entidad": tot["levanta_entidad"],
-        "ratificado": tot["ratificado"],
+        "ratificado": tot["ratificado"] - ratificado_sin_decidir,
+        "ratificado_sin_decidir": ratificado_sin_decidir,
+        "aceptado_en_tramite": tot["valor_aceptado_tramite"],
+        "por_conciliar": round(por_conciliar, 2),
+        "valor_refacturar": tot["valor_refacturar"],
         "pendiente_calculado": max(
-            tot["glosa_inicial"] - tot["acepta_ips"] - tot["levanta_entidad"] - tot["ratificado"],
+            por_conciliar
+            - tot["acepta_ips"]
+            - tot["levanta_entidad"]
+            - (tot["ratificado"] - ratificado_sin_decidir),
             0.0,
         ),
         "hallazgos": hallazgos,
         "lista_para_firmar": not hallazgos,
     }
+
+
+# ─── Que Excel no tenga nada que «reparar» ───────────────────────────────
+
+
+def sin_selecciones_huerfanas(wb) -> None:
+    """Quita las selecciones que apuntan a un panel que ya no existe.
+
+    CASO REAL (06-10-2026). Yesid, con ACTA_SINAC_10_OPTIMIZADA.xlsx:
+    «siempre que descargo me sale eso de arreglar». Excel decía «Hemos
+    encontrado un problema con contenido… ¿Desea que intentemos recuperar
+    el máximo de contenido posible?». La causa: el acta quitaba los paneles
+    inmovilizados del modelo con `ws.freeze_panes = None`, y openpyxl borra
+    el panel pero deja la selección diciendo `pane="bottomLeft"`: una
+    selección en un panel que no existe, que Excel no acepta sin reparar.
+    Pasaba en TODA acta descargada desde el 06-10 (#874).
+
+    Se revisan todas las hojas del libro, también las que vienen de un
+    Excel subido por el auditor.
+    """
+    from openpyxl.worksheet.views import Selection
+
+    for ws in wb.worksheets:
+        vista = ws.sheet_view
+        panel = vista.pane
+        validos: set[str] = set()
+        if panel is not None:
+            if panel.xSplit and panel.ySplit:
+                validos = {"topRight", "bottomLeft", "bottomRight"}
+            elif panel.ySplit:
+                validos = {"bottomLeft"}
+            elif panel.xSplit:
+                validos = {"topRight"}
+        quedan = [s for s in vista.selection if s.pane in (None, "topLeft") or s.pane in validos]
+        vista.selection = quedan or [Selection(activeCell="A1", sqref="A1")]
 
 
 # ─── Optimización: lo que se agrega al libro, sin tocar lo escrito ───────
@@ -516,9 +685,17 @@ def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, 
     }
     for ln in acta.lineas:
         celda = ws.cell(row=ln.fila_excel, column=col_res, value=ln.resultado)
+        celda.alignment = Alignment(wrap_text=True, vertical="center")
         color = colores.get(ln.resultado)
         if color:
             celda.fill = PatternFill("solid", fgColor=color)
+    # En los modelos del acta, la primera columna libre es la del margen
+    # (X, de ancho 4): el resultado no se leía.
+    from openpyxl.utils import get_column_letter
+
+    letra_res = get_column_letter(col_res)
+    if (ws.column_dimensions[letra_res].width or 0) < 26:
+        ws.column_dimensions[letra_res].width = 26
 
     # 2) Hoja REVISION (se rehace en cada corrida)
     if "REVISION" in wb.sheetnames:
@@ -536,6 +713,11 @@ def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, 
         ("Levanta la entidad", resumen["levanta_entidad"]),
         ("Ratificado", resumen["ratificado"]),
         ("Pendiente por conciliar", resumen["pendiente_calculado"]),
+        (
+            "De lo pendiente, lo que el acta muestra como ratificado "
+            "(renglones sin decidir: la fórmula del modelo los da por ratificados)",
+            resumen["ratificado_sin_decidir"],
+        ),
         ("¿Lista para firmar?", "SÍ" if resumen["lista_para_firmar"] else "NO"),
     ]
     for i, (et, v) in enumerate(filas_resumen, start=3):
@@ -587,6 +769,7 @@ def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, 
                             dash.cell(row=r, column=vecino_col, value=valor)
                         break
 
+    sin_selecciones_huerfanas(wb)
     salida = io.BytesIO()
     wb.save(salida)
     return salida.getvalue(), resumen

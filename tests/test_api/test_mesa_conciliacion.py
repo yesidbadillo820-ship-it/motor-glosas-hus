@@ -46,7 +46,7 @@ from tests.test_services.test_acta_un_solo_archivo import (
     _hoja_de_trabajo,
 )
 
-MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_modelo.xlsm"
+MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_2026.xlsx"
 
 CABECERA = [
     "RADICADO",
@@ -371,11 +371,14 @@ class TestLaPlataSeEscribeComoEnColombia:
         html = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
             encoding="utf-8"
         )
-        bloque = html[html.index("['acepta_ips','levanta_entidad','ratificado'].map") :][:900]
+        # Desde el 06-10-2026 el ratificado se calcula solo: las casillas de
+        # plata son Acepta IPS, Levanta EPS y Refacturar.
+        bloque = html[html.index("['acepta_ips','levanta_entidad'].map") :][:3200]
         assert 'type="number"' not in bloque
         assert "parseFloat(this.value)" not in bloque
         assert "inputmode=" in bloque and "fmtNum(" in bloque
-        guardar = html[html.index("async function mesaGuardar") :][:1500]
+        assert "{valor_refacturar: this.value}, this)" in bloque
+        guardar = html[html.index("async function mesaGuardar(") :][:1500]
         assert "d.valores" in guardar
 
 
@@ -1190,8 +1193,15 @@ class TestLaPantallaDeLaMesaSeExplicaSola:
         assert ">todo ' + letra" not in self.HTML
 
     def test_hay_una_guia_de_como_se_trabaja(self):
-        guia = self.HTML[self.HTML.index('class="mesa-guia"') :][:2500]
-        for idea in ("Acepta IPS", "Levanta EPS", "Ratifica", "Pendiente", "decide usted"):
+        guia = self.HTML[self.HTML.index('class="mesa-guia"') :][:4000]
+        for idea in (
+            "Acepta IPS",
+            "Levanta EPS",
+            "Ratificado",
+            "Por conciliar",
+            "sin decidir",
+            "decide usted",
+        ):
             assert idea in guia
 
     def test_la_tabla_tiene_la_columna_de_sugerencia(self):
@@ -1203,3 +1213,229 @@ class TestLaPantallaDeLaMesaSeExplicaSola:
         assert "mesaPintarSugerencia(d.sugerencia)" in self.HTML
         cuerpo = self.HTML[self.HTML.index("function mesaPintarSugerencia") :][:900]
         assert "razones" in cuerpo and "decide el gestor" in cuerpo
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  El modelo 2026 en la mesa (06-10-2026)
+# ══════════════════════════════════════════════════════════════════════════
+from tests.test_services.test_acta_modelo_2026 import (  # noqa: E402
+    _hoja_del_ingeniero,
+    _renglon as _renglon_ingeniero,
+)
+
+
+def _mesa_del_ingeniero(cliente, *renglones):
+    hoja = _hoja_del_ingeniero(
+        *(
+            renglones
+            or (
+                _renglon_ingeniero(
+                    1, "HUS0000353483", "AU0101", "ADM", "AUTORIZACION", "HABITACION", 25100, 5100
+                ),
+            )
+        )
+    )
+    r = _abrir_con_uno(cliente, hoja, numero_acta="868")
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+class TestElRatificadoSeCalculaSolo:
+    """Decisión de Yesid (06-10-2026): «Automático, como el modelo». En la
+    mesa se escriben Acepta IPS y Levanta EPS; el ratificado es lo demás."""
+
+    def test_la_hoja_del_ingeniero_trae_lo_aceptado_en_tramite(self, cliente):
+        m = _mesa_del_ingeniero(cliente)
+        linea = m["lineas"][0]
+        assert linea["valor_aceptado_tramite"] == 5100
+        assert linea["por_conciliar"] == 20000
+        assert linea["pendiente"] == 20000
+        assert linea["abogado"] == "GROW"
+        assert m["razon_social"] == "COLMENA ARL" and m["nit"] == "800226175"
+        assert m["resumen"]["por_conciliar"] == 20000
+        assert m["resumen"]["aceptado_en_tramite"] == 5100
+
+    def test_lo_que_no_se_acepta_ni_se_levanta_queda_ratificado(self, cliente):
+        m = _mesa_del_ingeniero(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}"
+        r = cliente.patch(ruta, json={"acepta_ips": "10.000"}).json()
+        assert r["valores"]["ratificado"] == 10000 and r["pendiente"] == 0
+        r = cliente.patch(ruta, json={"levanta_entidad": "10.000"}).json()
+        assert r["valores"]["ratificado"] == 0
+
+    def test_escribir_solo_el_texto_tambien_decide(self, cliente):
+        m = _mesa_del_ingeniero(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}"
+        r = cliente.patch(ruta, json={"texto_conciliacion": "LA EPS RATIFICA"}).json()
+        assert r["valores"]["ratificado"] == 20000
+        assert r["resumen"]["sin_repartir"] == 0
+
+    def test_un_renglon_sin_tocar_sigue_sin_decidir(self, cliente):
+        m = _mesa_del_ingeniero(cliente)
+        assert m["lineas"][0]["ratificado"] == 0
+        assert m["resumen"]["sin_repartir"] == 1
+
+    def test_ratifica_todo_se_respeta_como_viene(self, cliente):
+        m = _mesa_del_ingeniero(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}"
+        r = cliente.patch(
+            ruta, json={"acepta_ips": 0, "levanta_entidad": 0, "ratificado": 20000}
+        ).json()
+        assert r["valores"]["ratificado"] == 20000
+
+    def test_el_valor_a_refacturar_se_guarda_en_pesos(self, cliente):
+        m = _mesa_del_ingeniero(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}"
+        assert (
+            cliente.patch(ruta, json={"valor_refacturar": "5.000"}).json()["valores"][
+                "valor_refacturar"
+            ]
+            == 5000
+        )
+        assert (
+            cliente.get(f"/conciliaciones/mesa/{m['id']}").json()["lineas"][0]["valor_refacturar"]
+            == 5000
+        )
+
+
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+class TestElActa2026QueSaleDeLaMesa:
+    def _acta(self, cliente, firmas=None):
+        m = _mesa_del_ingeniero(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}"
+        cliente.patch(
+            ruta,
+            json={
+                "acepta_ips": "12.000",
+                "levanta_entidad": "8.000",
+                "texto_conciliacion": "ESE HUS ACEPTA PARCIAL",
+                "valor_refacturar": "3.000",
+            },
+        )
+        if firmas is not None:
+            cliente.put(f"/conciliaciones/mesa/{m['id']}/firmas", json={"firmas": firmas})
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx")
+        assert r.status_code == 200
+        return openpyxl.load_workbook(io.BytesIO(r.content))["ACTA"], r.content
+
+    def test_las_columnas_nuevas_van_llenas(self, cliente):
+        ws, _ = self._acta(cliente)
+        assert ws["M12"].value == 20000  # pendiente por conciliar
+        assert ws["N12"].value == 12000 and ws["O12"].value == 8000
+        assert ws["P12"].value == "=M12-N12-O12"
+        assert ws["R12"].value == "ESE HUS ACEPTA PARCIAL"  # obs. nota crédito
+        assert ws["S12"].value == "GROW"
+        assert ws["T12"].value == 5100
+        assert (ws["U12"].value, ws["V12"].value) == ("N/A", "N/A")
+        assert ws["W12"].value == 3000
+
+    def test_sin_aceptar_no_hay_observacion_de_nota_credito(self, cliente):
+        m = _mesa_del_ingeniero(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}"
+        cliente.patch(ruta, json={"levanta_entidad": "20.000", "texto_conciliacion": "LEVANTA"})
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx")
+        ws = openpyxl.load_workbook(io.BytesIO(r.content))["ACTA"]
+        assert ws["Q12"].value == "LEVANTA" and ws["R12"].value is None
+
+    def test_cuadra_al_leerla_de_vuelta(self, cliente):
+        from app.services.acta_conciliacion_excel import leer_acta, revisar
+
+        _, crudo = self._acta(cliente)
+        acta = leer_acta(crudo)
+        assert acta.lineas[0].ratificado == 0
+        assert revisar(acta)["hallazgos"] == []
+
+    def test_las_firmas_salen_al_pie(self, cliente):
+        firmas = [
+            {"nombre": "JOHAN SEBASTIAN ACUÑA RESTREPO", "cargo": "TÉCNICO", "correo": ""},
+            {"nombre": "LEYDI ZULAY GONZALEZ CONTRERAS", "cargo": "AUDITOR MÉDICO"},
+        ]
+        _, crudo = self._acta(cliente, firmas)
+        from app.services.acta_conciliacion_excel import leer_acta
+
+        assert [f["nombre"] for f in leer_acta(crudo).firmas] == [
+            "JOHAN SEBASTIAN ACUÑA RESTREPO",
+            "LEYDI ZULAY GONZALEZ CONTRERAS",
+        ]
+
+
+class TestLasFirmasDeLaMesa:
+    def test_se_guardan_y_vuelven_siempre_cuatro(self, cliente):
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
+        assert len(m["firmas"]) == 4 and m["casillas_de_firma"][0] == "Técnico de glosas"
+        r = cliente.put(
+            f"/conciliaciones/mesa/{m['id']}/firmas",
+            json={"firmas": [{"nombre": "  JOHAN ", "cargo": "TÉCNICO"}]},
+        )
+        assert r.status_code == 200
+        firmas = cliente.get(f"/conciliaciones/mesa/{m['id']}").json()["firmas"]
+        assert firmas[0] == {"nombre": "JOHAN", "cargo": "TÉCNICO", "correo": ""}
+        assert firmas[3] == {"nombre": "", "cargo": "", "correo": ""}
+
+    def test_no_se_aceptan_mas_de_cuatro(self, cliente):
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
+        r = cliente.put(
+            f"/conciliaciones/mesa/{m['id']}/firmas", json={"firmas": [{"nombre": "X"}] * 5}
+        )
+        assert r.status_code == 422
+
+    def test_en_una_mesa_que_no_existe(self, cliente):
+        assert (
+            cliente.put("/conciliaciones/mesa/999/firmas", json={"firmas": []}).status_code == 404
+        )
+
+    def test_los_que_ya_firmaron_se_pueden_escoger(self, cliente):
+        """Las del hospital, de cualquier mesa; las de la entidad, solo de
+        mesas con esa misma entidad: el auditor de una EPS no firma por otra."""
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
+        cliente.put(
+            f"/conciliaciones/mesa/{m['id']}/firmas",
+            json={
+                "firmas": [
+                    {"nombre": "JOHAN", "cargo": "TÉCNICO"},
+                    {},
+                    {"nombre": "ANA DE LA EPS", "cargo": "AUDITORA"},
+                ]
+            },
+        )
+        misma = cliente.get("/conciliaciones/mesa/firmantes", params={"nit": "901541137"}).json()
+        assert [f["nombre"] for f in misma["hospital"]] == ["JOHAN"]
+        assert [f["nombre"] for f in misma["entidad"]] == ["ANA DE LA EPS"]
+        otra = cliente.get("/conciliaciones/mesa/firmantes", params={"nit": "1"}).json()
+        assert otra["entidad"] == [] and otra["hospital"][0]["cargo"] == "TÉCNICO"
+
+
+class TestElFiltroDeLaMesa:
+    """Yesid (06-10-2026): «me gustaría que esta parte tuviera una especie de
+    filtro por si llegara más de una factura»."""
+
+    HTML = TestLaPantallaDeLaMesaSeExplicaSola.HTML
+
+    def test_hay_filtro_por_factura_por_texto_y_por_lo_que_falta(self):
+        for pieza in ('id="mesa-f-factura"', 'id="mesa-f-texto"', 'id="mesa-f-estado"'):
+            assert pieza in self.HTML
+        assert 'value="sin">Solo los sin decidir' in self.HTML
+        assert "function mesaFiltrar()" in self.HTML and "function mesaFiltroLimpiar()" in self.HTML
+
+    def test_la_lista_de_facturas_dice_cuantos_renglones_y_cuanto(self):
+        cuerpo = self.HTML[self.HTML.index("function mesaFiltroOpciones") :][:1200]
+        assert "renglón(es)" in cuerpo and "fmtCOP(d.glosado)" in cuerpo
+
+    def test_al_repintar_la_tabla_el_filtro_se_mantiene(self):
+        pintar = self.HTML[self.HTML.index("function mesaPintar()") :][:9000]
+        assert "mesaFiltroOpciones();" in pintar and "mesaFiltrar();" in pintar
+
+    def test_las_insignias_no_dependen_del_numero_de_columna(self):
+        """Con la columna «Por conciliar», la sugerencia dejó de ser la 8.ª."""
+        assert "tr.cells[" not in self.HTML
+        assert 'data-celda="sug"' in self.HTML and 'data-celda="sop"' in self.HTML
+
+    def test_el_ratificado_no_se_escribe_a_mano(self):
+        pintar = self.HTML[self.HTML.index("function mesaPintar()") :][:9000]
+        assert "['acepta_ips','levanta_entidad'].map" in pintar
+        assert "{ratificado: this.value}" not in pintar
+
+    def test_las_firmas_tienen_su_seccion(self):
+        assert 'id="mesa-firmas"' in self.HTML and "function mesaGuardarFirmas()" in self.HTML
+        assert "'/conciliaciones/mesa/firmantes?nit='" in self.HTML

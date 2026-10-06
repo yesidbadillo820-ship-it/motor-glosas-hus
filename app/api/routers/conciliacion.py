@@ -839,6 +839,8 @@ def _mesa_json(db, mesa) -> dict:
         "creado_en": mesa.creado_en.isoformat() if mesa.creado_en else None,
         "creado_por": mesa.creado_por or "",
         "facturas_en_lista": mesa.facturas_en_lista or 0,
+        "firmas": svc_mesa.firmas_de(mesa),
+        "casillas_de_firma": list(svc_mesa.CASILLAS_DE_FIRMA),
         "resumen": svc_mesa.resumen(db, mesa.id),
         "lineas": [
             {
@@ -855,10 +857,14 @@ def _mesa_json(db, mesa) -> dict:
                 "aviso": x.aviso or "",
                 "valor_factura": x.valor_factura or 0.0,
                 "glosa_inicial": x.glosa_inicial or 0.0,
+                "valor_aceptado_tramite": x.valor_aceptado_tramite or 0.0,
+                "por_conciliar": x.por_conciliar,
+                "abogado": x.abogado or "",
                 "acepta_ips": x.acepta_ips or 0.0,
                 "levanta_entidad": x.levanta_entidad or 0.0,
                 "ratificado": x.ratificado or 0.0,
                 "pendiente": x.pendiente,
+                "valor_refacturar": x.valor_refacturar or 0.0,
                 "texto_conciliacion": x.texto_conciliacion or "",
                 "centro_costo": x.centro_costo or "",
                 "cuenta_contable": x.cuenta_contable or "",
@@ -966,6 +972,53 @@ def mesa_listar(
     ]
 
 
+@router.get("/mesa/firmantes")
+def mesa_firmantes(
+    nit: str = Query(default=""),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Quién ha firmado actas antes, para escogerlo en vez de escribirlo.
+    Va antes de `/mesa/{mesa_id}`: si no, «firmantes» se leería como un id."""
+    from app.services import mesa_conciliacion as svc_mesa
+
+    return svc_mesa.firmantes_usados(db, nit)
+
+
+class FirmaIn(BaseModel):
+    nombre: str = Field(default="", max_length=200)
+    cargo: str = Field(default="", max_length=200)
+    correo: str = Field(default="", max_length=200)
+
+
+class FirmasIn(BaseModel):
+    """Las cuatro firmas del acta, en el orden de sus casillas: técnico de
+    glosas, auditor médico y dos por la entidad."""
+
+    firmas: list[FirmaIn] = Field(default_factory=list, max_length=4)
+
+
+@router.put("/mesa/{mesa_id}/firmas")
+def mesa_guardar_firmas(
+    mesa_id: int,
+    body: FirmasIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Quién firma el acta (06-10-2026). Salen en el Excel y en el PDF."""
+    from app.services import mesa_conciliacion as svc_mesa
+
+    r = svc_mesa.guardar_firmas(
+        db,
+        mesa_id,
+        [f.model_dump() for f in body.firmas],
+        usuario=str(getattr(current_user, "email", "") or ""),
+    )
+    if r.get("estado") == "no_existe":
+        raise HTTPException(404, "Esa mesa no existe.")
+    return r
+
+
 @router.get("/mesa/{mesa_id}")
 def mesa_ver(
     mesa_id: int,
@@ -994,6 +1047,7 @@ class LineaMesaIn(BaseModel):
     centro_costo: Optional[str] = None
     cuenta_contable: Optional[str] = None
     concepto_nota: Optional[str] = None
+    valor_refacturar: Optional[Union[str, float]] = None
 
 
 @router.patch("/mesa/{mesa_id}/linea/{linea_id}")
@@ -1303,6 +1357,10 @@ def mesa_comentar_linea(
 # deja viva para una pantalla que haya quedado abierta con el código de antes.
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
+# El modelo del acta: el MODELO_ACTA_2026 que pasó Yesid el 06-10-2026,
+# guardado en .xlsx (él lo pidió así: «que no sea en xlsm sino en xlsx»).
+RUTA_MODELO_ACTA = "plantillas/ACTA_SINAC_2026.xlsx"
+
 
 @router.get("/mesa/{mesa_id}/acta.xlsx")
 @router.get("/mesa/{mesa_id}/acta.xlsm", include_in_schema=False)
@@ -1320,9 +1378,9 @@ def mesa_descargar(
     from app.services import mesa_conciliacion as svc_mesa
 
     mesa = _mesa_o_404(db, mesa_id)
-    modelo = _Path("plantillas/ACTA_SINAC_modelo.xlsm")
+    modelo = _Path(RUTA_MODELO_ACTA)
     if not modelo.is_file():
-        raise HTTPException(503, "Falta el modelo del acta en el servidor.")
+        raise HTTPException(503, f"Falta el modelo del acta en el servidor ({RUTA_MODELO_ACTA}).")
     try:
         libro = svc_mesa.a_excel(db, mesa, modelo.read_bytes())
     except Exception as e:  # noqa: BLE001
@@ -1359,9 +1417,9 @@ def mesa_descargar_optimizada(
     from app.services import mesa_conciliacion as svc_mesa
 
     mesa = _mesa_o_404(db, mesa_id)
-    modelo = _Path("plantillas/ACTA_SINAC_modelo.xlsm")
+    modelo = _Path(RUTA_MODELO_ACTA)
     if not modelo.is_file():
-        raise HTTPException(503, "Falta el modelo del acta en el servidor.")
+        raise HTTPException(503, f"Falta el modelo del acta en el servidor ({RUTA_MODELO_ACTA}).")
     try:
         libro = svc_mesa.a_excel(db, mesa, modelo.read_bytes())
         optimizado, resumen = acta_x.optimizar(libro, es_xlsm=False)
@@ -1444,11 +1502,11 @@ async def acta_excel_armar(
     if not resultado.acta.lineas:
         raise HTTPException(422, _SIN_CRUCE)
 
-    modelo = _Path("plantillas/ACTA_SINAC_modelo.xlsm")
+    modelo = _Path(RUTA_MODELO_ACTA)
     if not modelo.is_file():
         raise HTTPException(
             503,
-            "Falta el modelo del acta en el servidor (plantillas/ACTA_SINAC_modelo.xlsm).",
+            f"Falta el modelo del acta en el servidor ({RUTA_MODELO_ACTA}).",
         )
 
     try:

@@ -136,10 +136,25 @@ def tipificacion_escrita(valor: Any) -> str:
     return "" if "DEFINIR" in texto else texto
 
 
+# Las formas cortas del tipo que traen las hojas («ADM», «MED»; el acta 868
+# dice «ADMINISTRATIVO») son las mismas tres de la mesa. Lo que no esté acá
+# se deja como lo escribieron.
+_TIPO_CANONICO = {
+    "ADM": "ADMINISTRATIVA",
+    "ADMINISTRATIVO": "ADMINISTRATIVA",
+    "MIX": "MIXTA",
+    "MIXTO": "MIXTA",
+    "MED": "MEDICO",
+    "MEDICA": "MEDICO",
+}
+
+
 def tipo_escrito(valor: Any) -> str:
     """El tipo de glosa tal como lo escribió el auditor. «◄ DEFINIR» no cuenta."""
-    texto = re.sub(r"\s+", " ", str(valor or "")).strip().upper()
-    return "" if "DEFINIR" in texto else texto
+    texto = re.sub(r"\s+", " ", _sin_tildes(valor)).strip()
+    if "DEFINIR" in texto:
+        return ""
+    return _TIPO_CANONICO.get(texto, texto)
 
 
 def _motivo_sin_tipo(cod: str, tipificacion: str) -> str:
@@ -278,17 +293,22 @@ def _columna_factura(wb: Any) -> Optional[tuple[Any, int, int]]:
 # La HOJA DE TRABAJO del auditor (05-10-2026, la de S.O.S.) dice lo mismo con
 # otras palabras: «VALOR GLOSA INICIAL» en vez de «VALOR OBJETADO», «CODIGO DE
 # GLOSA», «CONCEPTO DE GLOSA INICIAL», y trae su propia TIPIFICACION. Por eso
-# cada campo acepta varios nombres. Lo que no está acá —ENVIO, ABOGADO,
-# OBSERVACION— no viaja al acta: el RADICADO, por decisión de Yesid, se deja
-# vacío para llenarlo en la mesa (el ENVIO es del hospital, no de la EPS).
+# cada campo acepta varios nombres. Lo que no está acá —ENVIO, OBSERVACION—
+# no viaja al acta: el RADICADO, por decisión de Yesid, se deja vacío para
+# llenarlo en la mesa (el ENVIO es del hospital, no de la EPS).
+#
+# La HOJA DE TRABAJO DEL INGENIERO (06-10-2026, «HOJA_DE_TRABAJO_XXXX_2026»)
+# es la que el área le pide al ingeniero para cada mesa. Trae lo que el acta
+# 2026 necesita y antes se perdía: el VALOR ACEPTADO EN TRÁMITE INICIAL, el
+# ABOGADO ASIGNADO, el TIPO GLOSA ADM-MIX-MED, y la ENTIDAD y el NIT.
 _COLUMNAS_EPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("prefijo", ("PREFIJO",)),
     ("factura", ("FACTURA", "NUMERO FACTURA", "NUMERO DE FACTURA", "NRO FACTURA")),
     ("radicado", ("RADICADO",)),
     ("numero_acta", ("NUMERO ACTA RESPUESTA", "NUMERO ACTA")),
     ("fecha_atencion", ("FECHA ATENCION",)),
-    ("fecha_factura", ("FECHA FACTURA",)),
-    ("fecha_radicacion", ("FECHA RADICACION",)),
+    ("fecha_factura", ("FECHA FACTURA", "FECHA DE FACTURA")),
+    ("fecha_radicacion", ("FECHA RADICACION", "FECHA DE RADICACION")),
     ("valor_factura", ("VALOR FACTURA",)),
     (
         "cod_glosa",
@@ -299,15 +319,41 @@ _COLUMNAS_EPS: tuple[tuple[str, tuple[str, ...]], ...] = (
         (
             "MOTIVO DE GLOSA",
             "MOTIVO GLOSA",
+            # El motivo dice QUÉ se glosó («SE GLOSA 19491 - GLUCOSA…»); el
+            # concepto, solo la familia. En el acta 868 va el motivo.
+            "MOTIVO GLOSA INICIAL",
             "CONCEPTO DE GLOSA INICIAL",
             "CONCEPTO DE GLOSA",
             "DESCRIPCION GLOSA",
         ),
     ),
-    ("valor_objetado", ("VALOR OBJETADO", "VALOR GLOSA INICIAL", "VALOR GLOSA")),
+    (
+        "valor_objetado",
+        ("VALOR OBJETADO", "VALOR GLOSA INICIAL", "VALOR DE LA GLOSA INICIAL", "VALOR GLOSA"),
+    ),
     ("tipificacion", ("TIPIFICACION",)),
+    ("tipo_glosa", ("TIPO GLOSA ADM-MIX-MED", "TIPO DE GLOSA ADM - MIX - MED", "TIPO DE GLOSA")),
+    (
+        "valor_aceptado_tramite",
+        (
+            "VALOR ACEPTADO EN TRAMITE INICIAL",
+            "VALOR ACEPTADO EN TRAMITE GLOSA INICIAL",
+            "VALOR ACEPTADO EN GLOSA INICIAL",
+            "VALOR ACEPTADO EN TRAMITE",
+        ),
+    ),
+    ("abogado", ("ABOGADO ASIGNADO (ACTUALIZADO)", "ABOGADO ASIGNADO", "ABOGADO")),
+    ("entidad", ("ENTIDAD",)),
+    ("nit", ("NIT",)),
     ("servicio", ("SERVICIO OBJETADO",)),
-    ("respuesta_ips", ("RESPUESTA A GLOSA POR IPS EN RTA_GLOSA", "RESPUESTA A GLOSA POR IPS")),
+    (
+        "respuesta_ips",
+        (
+            "RESPUESTA A GLOSA POR IPS EN RTA_GLOSA",
+            "RESPUESTA A GLOSA POR IPS",
+            "RESPUESTA GLOSA INICIAL",
+        ),
+    ),
     ("respuesta_auditor", ("RESPUESTA AUDITOR A IPS EN RTA_GLOSA",)),
 )
 
@@ -350,17 +396,24 @@ def leer_archivo_eps_con_hoja(contenido: bytes) -> tuple[list[dict], dict[str, i
     El encabezado se busca en las primeras filas en vez de darlo por hecho en
     la primera: estos consolidados suelen traer un título o un logo encima.
 
-    Se recorren TODAS las hojas, en orden, y se usa la primera que tenga
+    Se recorren las hojas VISIBLES, en orden, y se usa la primera que tenga
     factura y valor de la glosa con al menos un renglón. Antes solo se miraba
     la primera hoja: la hoja de trabajo de S.O.S. (05-10-2026) trae la base en
     «BASE TOTAL», pero un libro igual al siguiente podría traerla en la
     segunda. Se dice cuál se usó para que el auditor lo pueda comprobar.
+
+    Las hojas OCULTAS no se leen. La plantilla de la hoja del ingeniero
+    (06-10-2026) llegó con la hoja visible vacía y, escondidas, GLOSAS,
+    TRAMITES y NOTAS con datos reales de Nueva EPS: subirla sin llenar
+    habría abierto una mesa con las glosas de otra entidad.
     """
     import openpyxl
 
     wb = openpyxl.load_workbook(BytesIO(contenido), data_only=True, read_only=True)
     try:
         for ws in wb.worksheets:
+            if getattr(ws, "sheet_state", "visible") != "visible":
+                continue
             filas, indice = _filas_de_la_hoja(ws)
             if filas:
                 return filas, indice, ws.title
@@ -410,6 +463,11 @@ def _filas_de_la_hoja(ws: Any) -> tuple[list[dict], dict[str, int]]:
                 "servicio": dato("servicio"),
                 "respuesta_ips": dato("respuesta_ips"),
                 "respuesta_auditor": dato("respuesta_auditor"),
+                "tipo_glosa": dato("tipo_glosa"),
+                "valor_aceptado_tramite": dato("valor_aceptado_tramite"),
+                "abogado": dato("abogado"),
+                "entidad": dato("entidad"),
+                "nit": dato("nit"),
             }
         )
     return salida, indice
@@ -491,7 +549,9 @@ def armar(
         )
         larga = factura_larga(fila["factura"], str(fila["prefijo"]))
 
-        tipo = TIPO_POR_TIPIFICACION.get(tipificacion, "")
+        # Lo que la hoja ya dice (la del ingeniero trae «TIPO GLOSA
+        # ADM-MIX-MED») manda sobre lo deducido, como la tipificación.
+        tipo = tipo_escrito(fila.get("tipo_glosa")) or TIPO_POR_TIPIFICACION.get(tipificacion, "")
         if not tipo:
             recordado = memoria.get((clave_factura(larga), cod))
             if recordado:
@@ -518,6 +578,7 @@ def armar(
             avisos.append(Aviso(larga, _motivo_sin_tipo(cod, tipificacion), fila["fila_excel"]))
 
         glosa = _dinero(fila["valor_objetado"])
+        en_tramite = min(_dinero(fila.get("valor_aceptado_tramite")), glosa)
         lineas.append(
             LineaActa(
                 fila_excel=0,
@@ -531,27 +592,40 @@ def armar(
                 descripcion=str(fila["motivo"] or fila["servicio"] or "").strip(),
                 valor_factura=_dinero(fila["valor_factura"]),
                 glosa_inicial=glosa,
-                # Todo lo glosado entra a la mesa sin repartir: los valores de
-                # aceptar, levantar y ratificar se escriben EN la audiencia.
-                pendiente=glosa,
+                # Entra a la mesa lo glosado menos lo que el hospital ya
+                # aceptó en el trámite, sin repartir: los valores de aceptar,
+                # levantar y ratificar se escriben EN la audiencia.
+                pendiente=round(glosa - en_tramite, 2),
                 acepta_ips=0.0,
                 levanta_entidad=0.0,
                 ratificado=0.0,
                 texto_conciliacion="",
+                valor_aceptado_tramite=en_tramite,
+                abogado=str(fila.get("abogado") or "").strip(),
             )
         )
 
     sin_glosas = [f for f in facturas if clave_factura(f) not in con_glosa]
 
+    # La entidad y el NIT de la hoja del ingeniero, si el auditor no los
+    # escribió en la pantalla: lo que escribe el auditor manda.
+    def de_la_hoja(campo: str) -> str:
+        return next((str(f[campo]).strip() for _, f in pertinentes if f.get(campo)), "")
+
     acta = Acta(
-        nit=encabezado.nit,
-        razon_social=encabezado.razon_social,
+        nit=encabezado.nit or _texto_nit(de_la_hoja("nit")),
+        razon_social=encabezado.razon_social or de_la_hoja("entidad"),
         periodo=encabezado.periodo,
         cantidad_facturas_declarada=len(con_glosa),
-        valor_a_conciliar_declarado=round(sum(x.glosa_inicial for x in lineas), 2),
+        valor_a_conciliar_declarado=round(sum(x.por_conciliar for x in lineas), 2),
         lineas=lineas,
     )
     return Resultado(acta=acta, avisos=avisos, sin_glosas=sin_glosas, fuera_de_lista=fuera)
+
+
+def _texto_nit(valor: str) -> str:
+    """«800226175.0» (un NIT leído como número) → «800226175»."""
+    return valor[:-2] if re.fullmatch(r"\d+\.0", valor) else valor
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -659,7 +733,10 @@ def desde_acta(
         )
         if not tipo:
             avisos.append(Aviso(x.factura, _motivo_sin_tipo(cod, tipificacion), x.fila_excel))
-        repartido = x.acepta_ips + x.levanta_entidad + x.ratificado
+        # Un renglón sin tocar entra a la mesa sin repartir, aunque la
+        # fórmula del modelo 2026 lo muestre ratificado (ver `sin_decidir`).
+        ratificado = 0.0 if x.sin_decidir else x.ratificado
+        repartido = x.acepta_ips + x.levanta_entidad + ratificado
         lineas.append(
             LineaActa(
                 fila_excel=0,
@@ -673,11 +750,17 @@ def desde_acta(
                 descripcion=x.descripcion,
                 valor_factura=x.valor_factura,
                 glosa_inicial=x.glosa_inicial,
-                pendiente=round(max(0.0, x.glosa_inicial - repartido), 2),
+                pendiente=round(max(0.0, x.por_conciliar - repartido), 2),
                 acepta_ips=x.acepta_ips,
                 levanta_entidad=x.levanta_entidad,
-                ratificado=x.ratificado,
+                ratificado=ratificado,
                 texto_conciliacion=x.texto_conciliacion,
+                observacion_nc=x.observacion_nc,
+                abogado=x.abogado,
+                valor_aceptado_tramite=x.valor_aceptado_tramite,
+                centro_costo=x.centro_costo,
+                cuenta_contable=x.cuenta_contable,
+                valor_refacturar=x.valor_refacturar,
             )
         )
 
@@ -693,8 +776,9 @@ def desde_acta(
         razon_social=completo.razon_social,
         periodo=completo.periodo,
         cantidad_facturas_declarada=len(_facturas_en_orden([x.factura for x in lineas])),
-        valor_a_conciliar_declarado=round(sum(x.glosa_inicial for x in lineas), 2),
+        valor_a_conciliar_declarado=round(sum(x.por_conciliar for x in lineas), 2),
         lineas=lineas,
+        firmas=[dict(f) for f in acta.firmas],
     )
     return Resultado(acta=nueva, avisos=avisos), completo
 
@@ -733,9 +817,19 @@ def preparar_un_archivo(
         )
     facturas = _facturas_en_orden([f["factura"] for f in filas])
     memoria = memoria_de(facturas) if memoria_de else {}
+    resultado = armar(facturas, filas, encabezado, memoria=memoria)
+    # La entidad y el NIT que trae la hoja del ingeniero llenan lo que el
+    # auditor no escribió en la pantalla (ver `armar`).
+    completo = Encabezado(
+        nit=encabezado.nit or resultado.acta.nit,
+        razon_social=encabezado.razon_social or resultado.acta.razon_social,
+        fecha_conciliacion=encabezado.fecha_conciliacion,
+        numero_acta=encabezado.numero_acta,
+        periodo=encabezado.periodo,
+    )
     return Entrada(
-        resultado=armar(facturas, filas, encabezado, memoria=memoria),
-        encabezado=encabezado,
+        resultado=resultado,
+        encabezado=completo,
         facturas=facturas,
         forma=FORMA_HOJA_DE_TRABAJO,
         hoja=hoja,
@@ -777,9 +871,19 @@ _COLUMNAS_ACTA: tuple[tuple[str, str], ...] = (
     ("VALOR LEVANTA", "levanta_entidad"),
     ("VALOR RATIFICADO", "ratificado"),
     ("DESCRIPCION DE CONCILIACION", "texto_conciliacion"),
+    ("OBSERVACION NOTA CREDITO", "observacion_nc"),
+    ("ABOGADO", "abogado"),
+    ("VALOR ACEPTADO EN", "valor_aceptado_tramite"),
+    ("CENTRO DE COSTO", "centro_costo"),
+    ("CUENTA CONTABLE", "cuenta_contable"),
+    ("VALOR REFACTURAR", "valor_refacturar"),
 )
 
 _MARCA_FALTA_HUMANO = "◄ DEFINIR"
+
+# Quién firma: la entidad del hospital va encima de las dos primeras firmas,
+# como en el acta N° 868 (el técnico de glosas y el auditor médico).
+ENTIDAD_HOSPITAL = "SINAC S.C - ESE HOSPITAL UNIVERSITARIO DE SANTANDER"
 
 
 def _escribir(ws, fila: int, col: int, valor: Any) -> bool:
@@ -994,8 +1098,15 @@ def _escribir_totales(ws, fila_enc: int, fila_total: int) -> None:
         celda.font = blanco
         sumas[titulo] = f"{letra}{fila_total}"
 
-    # El rótulo va en la primera celda de la barra azul.
+    # El rótulo va en la primera celda de la barra azul, si el modelo no
+    # trae ya el suyo (el 2026 dice «TOTAL» en la columna del código).
+    ya_tiene = any(
+        _sin_tildes(ws.cell(fila_total, col).value).startswith("TOTAL")
+        for col in range(1, ws.max_column + 1)
+    )
     for col in range(1, ws.max_column + 1):
+        if ya_tiene:
+            break
         celda = ws.cell(fila_total, col)
         if celda.fill and celda.fill.fill_type and celda.value in (None, ""):
             try:
@@ -1015,6 +1126,10 @@ def _escribir_totales(ws, fila_enc: int, fila_total: int) -> None:
         return ""
 
     for etiqueta, columna in (
+        # Lo que entra a la mesa: la suma del PENDIENTE POR CONCILIAR (M9 =
+        # M13 en el modelo 2026). En los modelos que no traen fórmula ahí,
+        # la casilla ya viene llena con el valor y no se toca.
+        ("VALOR A CONCILIAR", total_de("VALOR PENDIENTE")),
         ("VALOR ACEPTA IPS", total_de("VALOR ACEPTA IPS")),
         ("VALOR LEVANTA EPS", total_de("VALOR LEVANTA")),
         ("VALOR A REFACTURAR", total_de("VALOR RATIFICADO")),
@@ -1030,8 +1145,167 @@ def _escribir_totales(ws, fila_enc: int, fila_total: int) -> None:
                 break  # llegó a la etiqueta siguiente sin sitio libre
             if isinstance(celda.value, str) and celda.value.startswith("="):
                 celda.value = None  # la fórmula vieja apuntaba a la fila vacía
+            elif celda.value not in (None, ""):
+                break  # la casilla ya tiene su valor escrito
             if _escribir(ws, fila, col + salto, f"={columna}"):
                 break
+
+
+# ─── Que todo el texto se vea ────────────────────────────────────────────
+# Pedido de Yesid (06-10-2026): «en el Excel deben salir ajustadas las letras
+# para que todo se pueda ver bien». Los renglones del modelo tienen alto
+# fijo (21,75 puntos con letra de 17): una descripción de glosa de tres
+# líneas se veía cortada, y Excel no agranda solo una fila que ya trae alto.
+_ALTO_MAXIMO_EXCEL = 409.0  # puntos: Excel no deja una fila más alta
+_LETRA_MINIMA = 8
+# Ancho medio de una letra, en «em». La Bookman del modelo es ancha y el
+# texto va casi todo en mayúscula: se calcula de más antes que de menos.
+_ANCHO_LETRA = 0.70
+
+
+def _lineas_de_texto(texto: str, letras_por_linea: int) -> int:
+    """Cuántas líneas ocupa el texto en la celda, partiendo por palabras
+    como lo hace Excel."""
+    total = 0
+    for parrafo in str(texto).split("\n"):
+        lineas, actual = 1, 0
+        for palabra in parrafo.split():
+            largo = len(palabra)
+            if actual and actual + 1 + largo > letras_por_linea:
+                lineas, actual = lineas + 1, 0
+            if largo > letras_por_linea:  # una palabra más ancha que la celda
+                lineas += (largo - 1) // letras_por_linea
+                largo = largo % letras_por_linea or letras_por_linea
+            actual = largo if not actual else actual + 1 + largo
+        total += lineas
+    return total
+
+
+def _letras_por_linea(ancho_columna: float, tamano: float) -> int:
+    pixeles = ancho_columna * 7 + 5 - 6  # menos el margen interno de la celda
+    return max(1, int(pixeles / (tamano * 96 / 72 * _ANCHO_LETRA)))
+
+
+def _ajustar_el_texto(ws, filas: range, hasta_col: int) -> None:
+    """Cada texto con ajuste de línea, y cada renglón del alto que pide su
+    texto más largo. Si ni con la fila más alta que permite Excel cabe, la
+    letra de ESA celda baja hasta que quepa (nunca de 8 puntos para abajo)."""
+    from copy import copy
+
+    from openpyxl.utils import get_column_letter
+
+    for fila in filas:
+        alto = ws.row_dimensions[fila].height or 15.0
+        for col in range(1, hasta_col + 1):
+            celda = ws.cell(fila, col)
+            if not isinstance(celda.value, str) or celda.value.startswith("="):
+                continue
+            if not celda.alignment.wrap_text:
+                alineacion = copy(celda.alignment)
+                alineacion.wrap_text = True
+                celda.alignment = alineacion
+            ancho = ws.column_dimensions[get_column_letter(col)].width or 8.43
+            original = tamano = float(celda.font.sz or 11)
+            while True:
+                lineas = _lineas_de_texto(celda.value, _letras_por_linea(ancho, tamano))
+                necesita = lineas * tamano * 1.25 + 4
+                if necesita <= _ALTO_MAXIMO_EXCEL or tamano <= _LETRA_MINIMA:
+                    break
+                tamano -= 1
+            if tamano != original:
+                letra = copy(celda.font)
+                letra.sz = tamano
+                celda.font = letra
+            alto = max(alto, min(necesita, _ALTO_MAXIMO_EXCEL))
+        ws.row_dimensions[fila].height = alto
+
+
+def _fecha_de_verdad(valor: Any) -> Any:
+    """«2025-02-23» → la fecha, para que Excel la muestre con el formato de
+    la columna y se pueda ordenar. Lo que no sea una fecha queda como está."""
+    if isinstance(valor, (date, datetime)):
+        return valor
+    texto = str(valor).strip()
+    for formato in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(texto[:10], formato)
+        except ValueError:
+            continue
+    return valor
+
+
+def _celda_de(ws, fila: int, col: int):
+    """La celda donde de verdad se escribe: la de arriba a la izquierda si
+    (fila, col) es parte de una combinada."""
+    for rango in ws.merged_cells.ranges:
+        if rango.min_row <= fila <= rango.max_row and rango.min_col <= col <= rango.max_col:
+            return ws.cell(rango.min_row, rango.min_col)
+    return ws.cell(fila, col)
+
+
+def _escribir_firmas(ws, fila_total: int, firmas: list[dict], entidad: str) -> None:
+    """Las firmas al pie, en las casillas NOMBRE / CARGO / CORREO del modelo.
+
+    Pedido de Yesid (06-10-2026): las firmas se escriben al abrir la mesa y
+    salen en el acta. El modelo 2026 trae cuatro: dos arriba (en el acta
+    N° 868, el técnico de glosas y el auditor médico, con la entidad del
+    hospital encima) y dos abajo, que se usan para la EPS. Si nadie de la
+    EPS firma —como en la 868—, el bloque de abajo se deja en blanco y el
+    área de impresión termina en las firmas del hospital.
+
+    Sin firmas escritas, el pie se deja como viene en el modelo, para
+    llenarlo a mano.
+    """
+    from openpyxl.worksheet.cell_range import CellRange
+
+    if not any((f or {}).get("nombre") for f in firmas):
+        return
+    casillas = sorted(
+        (c.row, c.column)
+        for fila in ws.iter_rows(min_row=fila_total + 1, max_row=ws.max_row)
+        for c in fila
+        if _sin_tildes(c.value).startswith("NOMBRE")
+    )
+
+    def poner(fila: int, col: int, valor: str) -> None:
+        celda = _celda_de(ws, fila, col)
+        if not isinstance(celda.value, str) or not celda.value.strip().endswith(":"):
+            celda.value = valor or None
+
+    for n, (fila, col) in enumerate(casillas):
+        firma = firmas[n] if n < len(firmas) else {}
+        firma = firma or {}
+        es_eps = n >= 2
+        if not firma.get("nombre") and not es_eps:
+            continue
+        # La etiqueta de cada dato está en la columna de NOMBRE; el dato, a
+        # su derecha. Si la etiqueta no está donde se espera, no se escribe.
+        for salto, dato in ((0, "nombre"), (1, "cargo"), (2, "correo")):
+            if _sin_tildes(ws.cell(fila + salto, col).value).startswith(dato.upper()):
+                poner(fila + salto, col + 1, (firma.get(dato) or "").strip())
+        encima = _celda_de(ws, fila - 1, col)
+        if not firma.get("nombre"):
+            encima.value = None  # bloque de la EPS sin firma
+        elif es_eps:
+            encima.value = (entidad or "").strip() or None
+        else:
+            encima.value = ENTIDAD_HOSPITAL
+
+    # Nadie de la EPS firma: el acta impresa termina en las firmas de arriba,
+    # y el bloque de abajo queda sin rótulos sueltos.
+    eps = [firmas[n] for n in (2, 3) if n < len(firmas)]
+    if len(casillas) > 2 and not any((f or {}).get("nombre") for f in eps):
+        for fila, col in casillas[2:]:
+            for salto in range(3):
+                celda = ws.cell(fila + salto, col)
+                if _sin_tildes(celda.value).startswith(("NOMBRE", "CARGO", "CORREO")):
+                    celda.value = None
+        fila_fin = max(f for f, _ in casillas[:2]) + 2
+        if ws.print_area:
+            rango = CellRange(str(ws.print_area).split("!")[-1].replace("$", ""))
+            if rango.max_row > fila_fin:
+                rango.shrink(bottom=rango.max_row - fila_fin)
+                ws.print_area = rango.coord
 
 
 def escribir_en_modelo(
@@ -1097,15 +1371,33 @@ def escribir_en_modelo(
         ws, fila_enc, _fin_de_la_banda_de_datos(ws, fila_enc), len(acta.lineas)
     )
 
+    from openpyxl.utils import get_column_letter
+
     faltantes = {a.factura for a in resultado.avisos}
+    # El ratificado, como en el modelo 2026: lo que entró a la mesa menos lo
+    # que acepta la IPS y lo que levanta la entidad (P = M − N − O). Si el
+    # auditor corrige un valor en Excel, el ratificado se corrige solo.
+    resta = all(c in columnas for c in ("pendiente", "acepta_ips", "levanta_entidad"))
     for n, linea in enumerate(acta.lineas):
         fila = fila_enc + 1 + n
         for campo, col in columnas.items():
             valor = getattr(linea, campo, "")
+            if campo == "pendiente":
+                # «VALOR PENDIENTE POR CONCILIAR» es lo que ENTRA a la mesa
+                # (glosa − aceptado en trámite), no lo que queda.
+                valor = round(linea.por_conciliar, 2)
+            if campo == "ratificado" and resta:
+                m, a, lv = (
+                    get_column_letter(columnas[c])
+                    for c in ("pendiente", "acepta_ips", "levanta_entidad")
+                )
+                valor = f"={m}{fila}-{a}{fila}-{lv}{fila}"
             if campo == "tipo_glosa" and not valor and marcar_pendientes:
                 valor = _MARCA_FALTA_HUMANO if linea.factura in faltantes else ""
             if campo == "tipificacion" and not valor and marcar_pendientes:
                 valor = _MARCA_FALTA_HUMANO
+            if campo == "fecha_factura" and valor:
+                valor = _fecha_de_verdad(valor)
             destino = ws.cell(fila, col)
             from openpyxl.cell.cell import MergedCell
 
@@ -1120,13 +1412,24 @@ def escribir_en_modelo(
                     continue
             destino.value = valor if valor != "" else None
 
+    _ajustar_el_texto(ws, range(fila_enc + 1, fila_total), max(columnas.values()))
     _escribir_totales(ws, fila_enc, fila_total)
-    # El modelo traía los paneles inmovilizados en la fila 268: el acta se
-    # abría con la tabla escondida arriba y un mar de filas vacías.
-    ws.freeze_panes = None
+    _escribir_firmas(ws, fila_total, acta.firmas, encabezado.razon_social or acta.razon_social)
+    # El modelo viejo traía los paneles inmovilizados en la fila 268: el acta
+    # se abría con la tabla escondida arriba y un mar de filas vacías. El
+    # 2026 los trae bajo el encabezado de la tabla (A12), que sí sirve en un
+    # acta larga: ese se respeta.
+    if ws.freeze_panes:
+        from openpyxl.utils.cell import coordinate_from_string
+
+        if coordinate_from_string(ws.freeze_panes)[1] > fila_enc + 1:
+            ws.freeze_panes = None
     ws.sheet_view.topLeftCell = "A1"
     # Los totales son fórmulas: que Excel las calcule apenas abra el libro.
     wb.calculation.fullCalcOnLoad = True
+    from app.services.acta_conciliacion_excel import sin_selecciones_huerfanas
+
+    sin_selecciones_huerfanas(wb)
 
     salida = BytesIO()
     wb.save(salida)

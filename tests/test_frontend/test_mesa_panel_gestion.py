@@ -92,7 +92,10 @@ class TestLaInsigniaDeSoportes:
     def test_al_llegar_no_repinta_la_tabla_entera(self):
         """El auditor puede estar escribiendo en un renglón cuando llegan."""
         cuerpo = _funcion("mesaTraerSoportes")
-        assert "cells[5].innerHTML" in cuerpo
+        # La celda se busca por su marca, no por su número de columna (con
+        # «Por conciliar», el 06-10-2026, los números cambiaron).
+        assert "querySelector('[data-celda=\"sop\"]')" in cuerpo
+        assert "celda.innerHTML = mesaInsigniaSoportes" in cuerpo
         assert "mesaPintar()" not in cuerpo
 
 

@@ -1,25 +1,22 @@
 """La plantilla del acta SINAC no puede traer datos de ninguna mesa.
 
-CASO REAL (05-10-2026). `plantillas/ACTA_SINAC_modelo.xlsm` —el «formato
-oficial en blanco» sobre el que el motor escribe cada acta— era en realidad
-la copia de un acta trabajada. Traía 45.658 celdas de otras entidades:
+CASO REAL (05-10-2026). La plantilla vieja (`ACTA_SINAC_modelo.xlsm`) —el
+«formato oficial en blanco» sobre el que el motor escribe cada acta— era en
+realidad la copia de un acta trabajada. Traía 45.658 celdas de otras
+entidades: una nota del acta N° 710 de la Secretaría de Salud de Santander,
+173 renglones de la tabla con fechas y respuestas de otra mesa (la primera
+factura de TODA acta generada salía con una respuesta que no era suya), y
+hojas ocultas con exportes del DGH y notas crédito del Dispensario.
 
-  · en la hoja ACTA, una nota del acta N° 710 de la Secretaría de Salud de
-    Santander (celda R1) y, en 173 renglones de la tabla, fechas de
-    radicación, fechas de objeción y respuestas de glosa de otra mesa. Esos
-    renglones se le pegaban a las facturas del acta nueva: la primera factura
-    de TODA acta generada salía con una respuesta que no era suya;
-  · en Hoja1, Hoja2 y Hoja3, las líneas de otra acta (Seguros del Estado,
-    el Dispensario);
-  · en GLOSAS, TRAMITES y NOTAS —hojas OCULTAS— los exportes del DGH y las
-    notas crédito del Dispensario.
+DESDE EL 06-10-2026 la plantilla es `ACTA_SINAC_2026.xlsx`: el
+MODELO_ACTA_2026 que pasó Yesid, en .xlsx («que no sea en xlsm sino en
+xlsx»). Llegó con un renglón de ejemplo (10.000 / 1.000 / 9.000), un «º»
+suelto en el pie y sin hojas de apoyo. Se le quitaron los valores de ejemplo
+y se dejó todo lo demás: logos, fórmulas, formatos, celdas combinadas y área
+de impresión.
 
-Toda acta que el motor entregaba a una EPS llevaba esos datos adentro.
-
-Se limpiaron los VALORES dejando la estructura (encabezados, fórmulas,
-formatos, celdas combinadas, nombres definidos y macros). Esta prueba no
-deja volver a subir una plantilla sucia: si alguien la reemplaza por la copia
-de un acta real, el gate local se pone en ROJO.
+Esta prueba no deja volver a subir una plantilla sucia: si alguien la
+reemplaza por la copia de un acta real, el gate local se pone en ROJO.
 """
 
 from __future__ import annotations
@@ -34,19 +31,40 @@ import pytest
 
 from app.services import acta_conciliacion_armar as armador
 
-MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_modelo.xlsm"
+MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_2026.xlsx"
 
 pytestmark = pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
 
-# Desde qué fila empiezan los datos en cada hoja de apoyo (antes van los
-# encabezados, que sí se conservan).
-DATOS_DESDE = {"Hoja1": 1, "Hoja2": 1, "Hoja3": 1, "GLOSAS": 4, "TRAMITES": 4, "NOTAS": 3}
-
 UNA_FACTURA = re.compile(r"HUS0*\d{5,}")
+
+# Las 21 columnas de la tabla del acta N° 868 (COLMENA ARL), en su orden.
+COLUMNAS_2026 = (
+    "ITEM",
+    "RADICADO",
+    "NUMERO FACTURA",
+    "FECHA FACTURA",
+    "TIPO DE GLOSA",
+    "TIPIFICACION",
+    "COD GLOSA",
+    "DESCRIPCION GLOSA",
+    "VALOR FACTURA",
+    "VALOR GLOSA INICIAL",
+    "VALOR PENDIENTE POR CONCILIAR",
+    "VALOR ACEPTA IPS",
+    "VALOR LEVANTA",
+    "VALOR RATIFICADO",
+    "DESCRIPCION DE CONCILIACION",
+    "OBSERVACION NOTA CREDITO",
+    "ABOGADO ASIGNADO",
+    "VALOR ACEPTADO EN GLOSA INICIAL",
+    "CENTRO DE COSTO",
+    "CUENTA CONTABLE",
+    "VALOR REFACTURAR",
+)
 
 
 def _libro():
-    return openpyxl.load_workbook(MODELO, keep_vba=True)
+    return openpyxl.load_workbook(MODELO)
 
 
 def _constantes(ws, desde_fila: int, hasta_fila: int) -> list[str]:
@@ -62,6 +80,8 @@ def _constantes(ws, desde_fila: int, hasta_fila: int) -> list[str]:
 
 
 def test_la_tabla_del_acta_no_trae_renglones_de_otra_mesa():
+    """Ni de otra mesa ni el renglón de ejemplo del modelo (10.000 / 1.000 /
+    9.000): solo queda la fórmula del ratificado."""
     ws = _libro()["ACTA"]
     fila_enc, columnas = armador._fila_encabezado_tabla(ws)
     assert fila_enc and "factura" in columnas, "la plantilla perdió la tabla del acta"
@@ -75,12 +95,18 @@ def test_no_trae_la_nota_suelta_de_otra_acta_encima_del_titulo():
     assert ws["R1"].value in (None, ""), f"R1 trae: {str(ws['R1'].value)[:80]}"
 
 
-@pytest.mark.parametrize("hoja", sorted(DATOS_DESDE))
-def test_las_hojas_de_apoyo_solo_traen_su_encabezado(hoja):
+def test_no_trae_hojas_de_apoyo_ni_ocultas():
+    """Las hojas ocultas eran las que se llevaban datos de otras mesas sin
+    que nadie las viera. El modelo 2026 no las necesita."""
     wb = _libro()
-    ws = wb[hoja]
-    sobrantes = _constantes(ws, DATOS_DESDE[hoja], ws.max_row)
-    assert not sobrantes, f"{hoja} trae datos de otra mesa: {sobrantes[:5]}"
+    assert wb.sheetnames == ["ACTA"]
+
+
+def test_el_pie_no_trae_caracteres_sueltos():
+    """El modelo traía un «º» en L34, entre las firmas."""
+    ws = _libro()["ACTA"]
+    sueltos = [c for c in _constantes(ws, 18, ws.max_row) if len(c.split("=", 1)[1].strip()) < 3]
+    assert not sueltos, sueltos
 
 
 def test_ninguna_hoja_trae_un_numero_de_factura():
@@ -96,17 +122,25 @@ def test_ninguna_hoja_trae_un_numero_de_factura():
         wb.close()
 
 
-def test_la_limpieza_no_se_llevo_la_estructura():
-    """Los encabezados de las hojas ocultas, las fórmulas de apoyo y las
-    macros siguen ahí: el acta tiene que seguir funcionando en Excel."""
-    wb = _libro()
-    assert wb["GLOSAS"]["G3"].value == "FACTURA"
-    assert wb["TRAMITES"]["P3"].value == "FACTURA"
-    assert wb["TRAMITES"]["Q4"].value == "=P4&AE4&AC4"
-    assert wb["NOTAS"]["A2"].value == "FacturaN"
-    assert wb["GLOSAS"].sheet_state == "hidden"
+def test_es_xlsx_sin_macros_y_con_sus_logos():
     with zipfile.ZipFile(MODELO) as z:
-        assert "xl/vbaProject.bin" in z.namelist(), "se perdieron las macros"
+        nombres = z.namelist()
+    assert "xl/vbaProject.bin" not in nombres, "la plantilla volvió a traer macros"
+    assert sum(1 for n in nombres if n.startswith("xl/media/")) == 2, "se perdieron los logos"
+
+
+def test_la_limpieza_no_se_llevo_la_estructura():
+    """Lo que hace que el acta funcione en Excel sigue ahí: las 21 columnas
+    del acta N° 868, la fórmula del ratificado (P = M − N − O), la fila TOTAL
+    y el área de impresión."""
+    ws = _libro()["ACTA"]
+    titulos = [armador._sin_tildes(c.value) for c in ws[11] if c.value not in (None, "")]
+    assert len(titulos) == len(COLUMNAS_2026)
+    for titulo, esperado in zip(titulos, COLUMNAS_2026):
+        assert re.sub(r"\s+", " ", titulo).startswith(esperado), (titulo, esperado)
+    assert ws["P12"].value == "=M12-N12-O12"
+    assert armador._sin_tildes(ws["I13"].value).startswith("TOTAL")
+    assert "$B$2:$X$" in str(ws.print_area)
 
 
 def test_un_acta_armada_sobre_la_plantilla_sale_sin_datos_ajenos():
@@ -132,7 +166,7 @@ def test_un_acta_armada_sobre_la_plantilla_sale_sin_datos_ajenos():
     enc = armador.Encabezado(razon_social="S.O.S.", numero_acta="PRUEBA")
     resultado = armador.armar(["515888"], [fila], enc)
     libro = armador.escribir_en_modelo(resultado, MODELO.read_bytes(), enc)
-    ws = openpyxl.load_workbook(BytesIO(libro), keep_vba=True)["ACTA"]
+    ws = openpyxl.load_workbook(BytesIO(libro))["ACTA"]
     assert ws["E12"].value == "HUS0000515888"
-    for col in ("AA", "AB", "AC"):
-        assert ws[f"{col}12"].value in (None, ""), f"{col}12 trae un dato ajeno"
+    for col in ("Q", "R", "S", "T", "U", "V", "W", "X", "Y", "AA"):
+        assert ws[f"{col}12"].value in (None, "", 0), f"{col}12 trae un dato ajeno"
