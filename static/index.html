@@ -27368,7 +27368,7 @@ async function mesaGuardarFirmas(){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      mesaEstado('No se guardaron las firmas: ' + escHtml(e.detail||('HTTP '+r.status)),'auto-error');
+      mesaEstado('No se guardaron las firmas: ' + escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error');
       return;
     }
     MESA.firmas = (await r.json()).firmas;
