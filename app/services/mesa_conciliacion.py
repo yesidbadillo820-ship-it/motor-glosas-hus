@@ -587,6 +587,19 @@ def a_excel(db: Any, mesa: MesaConciliacionRecord, modelo: bytes) -> bytes:
     return armador.escribir_en_modelo(resultado, modelo, encabezado, marcar_pendientes=False)
 
 
+def a_pdf(db: Any, mesa: MesaConciliacionRecord, modelo: bytes) -> bytes:
+    """El acta en PDF, con la cara del acta N° 868.
+
+    Se arma leyendo el mismo Excel que se descarga de la mesa: así el PDF y
+    el Excel traen siempre las mismas cifras, el mismo ratificado y las
+    mismas firmas, sin dos cálculos que puedan separarse.
+    """
+    from app.services.acta_conciliacion_excel import leer_acta
+    from app.services.acta_conciliacion_pdf import pdf_acta
+
+    return pdf_acta(leer_acta(a_excel(db, mesa, modelo)), modelo)
+
+
 # ═══════════════════════════════════════════════════════════════════════
 #  El detalle de un renglón: lo que hace falta para refutar en la mesa
 # ═══════════════════════════════════════════════════════════════════════

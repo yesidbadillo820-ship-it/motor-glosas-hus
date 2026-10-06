@@ -1,0 +1,512 @@
+"""El acta de conciliación en PDF, con la cara del acta N° 868 (06-10-2026).
+
+Pedido de Yesid, con el PDF del acta N° 868 de COLMENA ARL en la mano: «el
+PDF que se debe descargar es así como el que le envío». Hasta ese día el
+«Acta firmable (PDF)» era una página web que el auditor imprimía con
+Ctrl+P, con otra cara: sin logos, con otras columnas y sin los datos del
+encabezado del acta.
+
+Este PDF repite la hoja del modelo 2026 (`plantillas/ACTA_SINAC_2026.xlsx`):
+
+  · los dos logos (SINAC a la izquierda, el HUS a la derecha), sacados del
+    mismo modelo, y el título en la franja azul;
+  · el encabezado: NIT, razón social, fecha, número de acta, periodo,
+    cantidad de facturas y los cinco valores;
+  · la tabla de 21 columnas, con sus títulos repetidos en cada página;
+  · la fila TOTAL, las observaciones, la cláusula de mérito ejecutivo y las
+    firmas, con la entidad de cada una encima.
+
+Se arma con lo que el acta DICE (`leer_acta`), no con un cálculo aparte:
+así el PDF y el Excel de la misma mesa traen las mismas cifras. Un texto
+largo se ve completo: la celda crece, no se corta como en la hoja impresa.
+"""
+
+from __future__ import annotations
+
+import io
+from datetime import date, datetime
+from typing import Any, Optional
+
+from app.services.acta_conciliacion_excel import Acta, LineaActa, _fecha_de
+
+AZUL = "#033783"  # el azul de las franjas del modelo 2026
+TITULO = (
+    "FORMATO DE ACTA DE CONCILIACION DE CUENTAS MÉDICAS SINAC S.C - "
+    "ESE HOSPITAL UNIVERSITARIO DE SANTANDER"
+)
+MERITO_EJECUTIVO = (
+    "Esta acta presta merito ejecutivo para todos los efectos civiles, en el sentido "
+    "de garantizar el cumplimiento de las obligaciones aquí contenidas."
+)
+ENTIDAD_HOSPITAL = "SINAC S.C - ESE HOSPITAL UNIVERSITARIO DE SANTANDER"
+
+# Las 21 columnas, con los títulos del acta N° 868. El ancho va en puntos,
+# medido para que la palabra más larga de cada una quepa entera con la letra
+# del PDF («ADMINISTRATIVA», «$ 258.179.967», «HUS0000353483»). Las tres
+# columnas de texto (0 acá) se reparten lo que sobra de la hoja.
+COLUMNAS: tuple[tuple[str, float], ...] = (
+    ("ITEM", 18),
+    ("ACTA", 29),
+    ("NUMERO FACTURA", 39),
+    ("FECHA FACTURA", 30),
+    ("TIPO DE GLOSA ADM - MIX - MED", 47),
+    ("TIPIFICACION", 42),
+    ("COD GLOSA", 25),
+    ("DESCRIPCION GLOSA", 0),
+    ("VALOR FACTURA", 35),
+    ("VALOR GLOSA INICIAL", 35),
+    ("VALOR PENDIENTE POR CONCILIAR", 35),
+    ("VALOR ACEPTA IPS", 35),
+    ("VALOR LEVANTA ENTIDAD", 35),
+    ("VALOR RATIFICADO", 35),
+    ("DESCRIPCION DE CONCILIACION", 0),
+    ("OBSERVACION NOTA CREDITO", 0),
+    ("ABOGADO ASIGNADO", 31),
+    ("VALOR ACEPTADO EN GLOSA INICIAL", 35),
+    ("CENTRO DE COSTO", 26),
+    ("CUENTA CONTABLE", 31),
+    ("VALOR REFACTURAR", 35),
+)
+# Las columnas de texto: descripción de la glosa, de la conciliación y
+# observación de la nota crédito.
+_TEXTO = (7, 14, 15)
+_MINIMO_TEXTO = 0.2  # de lo que sobra, lo mínimo que se lleva cada una
+
+
+def anchos_de_texto(acta: Acta, sobra: float) -> dict[int, float]:
+    """Lo que sobra de la hoja se reparte según cuánto texto trae cada
+    columna EN ESTA acta. En la de S.O.S. las descripciones son largas y la
+    observación va vacía; en la de FAMISANAR es al revés. Con un reparto
+    fijo, el acta de FAMISANAR salía de 37 páginas."""
+    largo = {i: 1 + sum(len(str(_celdas(ln, 0)[i] or "")) for ln in acta.lineas) for i in _TEXTO}
+    total = sum(largo.values())
+    libre = 1 - _MINIMO_TEXTO * len(_TEXTO)
+    return {i: sobra * (_MINIMO_TEXTO + libre * largo[i] / total) for i in _TEXTO}
+
+
+def pesos(valor: float) -> str:
+    """«$ 8.201.884», y «$ -» para el cero, como el formato contable del acta."""
+    v = round(float(valor or 0))
+    if v == 0:
+        return "$ -"
+    texto = f"{abs(v):,}".replace(",", ".")
+    return f"$ -{texto}" if v < 0 else f"$ {texto}"
+
+
+def _fecha(valor: Any) -> str:
+    if isinstance(valor, (date, datetime)):
+        f = valor.date() if isinstance(valor, datetime) else valor
+    else:
+        f = _fecha_de(valor)
+        if f is None:
+            return str(valor or "").strip()
+    return f.strftime("%d/%m/%Y")
+
+
+def _esc(texto: Any) -> str:
+    return (
+        str(texto or "")
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\n", "<br/>")
+    )
+
+
+def logos_del_modelo(modelo: Optional[bytes]) -> tuple[Optional[bytes], Optional[bytes]]:
+    """Los dos logos del modelo: (el de la izquierda, el de la derecha).
+
+    En el modelo 2026 el de SINAC está anclado en la columna D y el del HUS
+    en la T. Se ordenan por columna, no por nombre: si el área cambia un
+    logo en el modelo, el PDF lo toma solo.
+    """
+    if not modelo:
+        return None, None
+    try:
+        import openpyxl
+
+        ws = openpyxl.load_workbook(io.BytesIO(modelo))["ACTA"]
+        imagenes = sorted(ws._images, key=lambda i: i.anchor._from.col)
+        datos = [i._data() for i in imagenes]
+    except Exception:  # noqa: BLE001 - sin logos el acta igual sale
+        return None, None
+    if len(datos) < 2:
+        return (datos[0] if datos else None), None
+    return datos[0], datos[-1]
+
+
+def totales(acta: Acta) -> dict[str, float]:
+    """Las sumas del acta. El valor de cada factura se cuenta UNA vez,
+    aunque traiga varias glosas (en la 868: $8.201.884 + $417.300)."""
+    por_factura: dict[str, float] = {}
+    suma = {
+        k: 0.0
+        for k in (
+            "glosa_inicial",
+            "pendiente",
+            "acepta_ips",
+            "levanta_entidad",
+            "ratificado",
+            "valor_aceptado_tramite",
+            "valor_refacturar",
+        )
+    }
+    for ln in acta.lineas:
+        por_factura[ln.factura] = max(por_factura.get(ln.factura, 0.0), ln.valor_factura)
+        for k in suma:
+            suma[k] += getattr(ln, k) or 0.0
+    suma["valor_factura"] = sum(por_factura.values())
+    suma["facturas"] = len(por_factura)
+    return suma
+
+
+def _celdas(ln: LineaActa, n: int) -> list[Any]:
+    return [
+        ln.item or str(n),
+        ln.radicado,
+        ln.factura,
+        _fecha(ln.fecha_factura),
+        ln.tipo_glosa,
+        ln.tipificacion,
+        ln.cod_glosa,
+        ln.descripcion,
+        pesos(ln.valor_factura),
+        pesos(ln.glosa_inicial),
+        pesos(ln.pendiente),
+        pesos(ln.acepta_ips),
+        pesos(ln.levanta_entidad),
+        pesos(ln.ratificado),
+        ln.texto_conciliacion,
+        ln.observacion_nc,
+        ln.abogado,
+        pesos(ln.valor_aceptado_tramite),
+        ln.centro_costo,
+        ln.cuenta_contable,
+        pesos(ln.valor_refacturar),
+    ]
+
+
+# Las columnas de plata: van a la derecha.
+_DINERO = {8, 9, 10, 11, 12, 13, 17, 20}
+
+
+def pdf_acta(acta: Acta, modelo: Optional[bytes] = None) -> bytes:
+    """El acta en PDF, hoja horizontal, como el acta N° 868."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import (
+        Image,
+        KeepTogether,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
+    azul = colors.HexColor(AZUL)
+    blanco = colors.white
+    linea = colors.HexColor("#000000")
+
+    def estilo(nombre: str, tam: float, negrita: bool = False, **extra) -> ParagraphStyle:
+        return ParagraphStyle(
+            nombre,
+            fontName="Times-Bold" if negrita else "Times-Roman",
+            fontSize=tam,
+            leading=tam * 1.18,
+            **extra,
+        )
+
+    e_titulo = estilo("titulo", 11, True, alignment=TA_CENTER, textColor=blanco)
+    e_rot = estilo("rotulo", 5.6, True, alignment=TA_CENTER, textColor=blanco)
+    e_dato = estilo("dato", 7, True, alignment=TA_CENTER)
+    e_dato_der = estilo("dato_der", 6.4, True, alignment=TA_RIGHT)
+    e_cab = estilo("cabecera", 4.6, True, alignment=TA_CENTER, textColor=blanco)
+    e_celda = estilo("celda", 4.8, False, alignment=TA_LEFT)
+    e_celda_c = estilo("celda_c", 4.8, False, alignment=TA_CENTER)
+    e_celda_d = estilo("celda_d", 4.8, False, alignment=TA_RIGHT)
+    e_total = estilo("total", 5.2, True, alignment=TA_RIGHT, textColor=blanco)
+    e_total_c = estilo("total_c", 5.6, True, alignment=TA_CENTER, textColor=blanco)
+    e_obs = estilo("obs", 6, True, alignment=TA_LEFT)
+    e_merito = estilo("merito", 8.5, True, alignment=TA_LEFT)
+    e_firma_ent = estilo("firma_ent", 5.6, True, alignment=TA_CENTER)
+    e_firma_rot = estilo("firma_rot", 5.4, True, alignment=TA_LEFT)
+    e_firma_dato = estilo("firma_dato", 5.6, False, alignment=TA_LEFT)
+    e_firma_nombre = estilo("firma_nombre", 5.6, True, alignment=TA_LEFT)
+    e_firma_correo = estilo(
+        "firma_correo", 5.4, False, alignment=TA_LEFT, textColor=colors.HexColor("#1D4ED8")
+    )
+
+    pagina = landscape(A4)
+    margen = 22
+    ancho = pagina[0] - 2 * margen
+    total = totales(acta)
+    p = Paragraph
+
+    # ── 1. Logos y título ──
+    izq, der = logos_del_modelo(modelo)
+
+    def logo(datos: Optional[bytes], alto: float, ancho_max: float) -> Any:
+        if not datos:
+            return ""
+        try:
+            from reportlab.lib.utils import ImageReader
+
+            w, h = ImageReader(io.BytesIO(datos)).getSize()
+            escala = min(alto / h, ancho_max / w)
+            return Image(io.BytesIO(datos), width=w * escala, height=h * escala)
+        except Exception:  # noqa: BLE001
+            return ""
+
+    a_logo = ancho * 0.19
+    titulo = Table(
+        [[logo(izq, 46, a_logo - 10), p(TITULO, e_titulo), logo(der, 46, a_logo - 10)]],
+        colWidths=[a_logo, ancho - 2 * a_logo, a_logo],
+        rowHeights=[56],
+    )
+    titulo.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (1, 0), (1, 0), azul),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("BOX", (0, 0), (-1, -1), 0.6, linea),
+                ("INNERGRID", (0, 0), (-1, -1), 0.6, linea),
+            ]
+        )
+    )
+
+    # ── 2. NIT, razón social, fecha y número de acta ──
+    fecha = _fecha(acta.fecha_conciliacion) if acta.fecha_conciliacion else ""
+    fila1 = Table(
+        [
+            [
+                p("NIT:", e_rot),
+                p(_esc(acta.nit), e_dato),
+                p("Razon Social :", e_rot),
+                p(_esc(acta.razon_social), e_dato),
+                p("FECHA CONCILIACION", e_rot),
+                p(_esc(fecha), e_dato),
+                p("NUMERO ACTA", e_rot),
+                p(_esc(acta.numero_acta), e_dato),
+            ]
+        ],
+        colWidths=[w * ancho for w in (0.05, 0.13, 0.08, 0.34, 0.13, 0.13, 0.07, 0.07)],
+    )
+    fila1.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (0, 0), azul),
+                ("BACKGROUND", (2, 0), (2, 0), azul),
+                ("BACKGROUND", (4, 0), (4, 0), azul),
+                ("BACKGROUND", (6, 0), (6, 0), azul),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BOX", (0, 0), (-1, -1), 0.6, linea),
+                ("INNERGRID", (0, 0), (-1, -1), 0.4, linea),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
+        )
+    )
+
+    # ── 3. Periodo, cantidad de facturas y los cinco valores ──
+    pares = (
+        ("PERIODO DE CONCILIACION", acta.periodo, 0.12, 0.12, False),
+        ("CANTIDAD FACTURAS", str(int(total["facturas"])), 0.08, 0.04, False),
+        ("VALOR A CONCILIAR", pesos(total["pendiente"]), 0.07, 0.08, True),
+        ("VALOR ACEPTA IPS", pesos(total["acepta_ips"]), 0.07, 0.08, True),
+        ("VALOR LEVANTA EPS", pesos(total["levanta_entidad"]), 0.07, 0.08, True),
+        ("VALOR RATIFICADO", pesos(total["ratificado"]), 0.08, 0.08, True),
+        ("VALOR REFACTURAR", pesos(total["valor_refacturar"]), 0.08, 0.08, True),
+    )
+    celdas2, anchos2, estilos2 = [], [], []
+    for n, (rotulo, valor, a_rot, a_val, plata) in enumerate(pares):
+        celdas2 += [p(rotulo, e_rot), p(_esc(valor), e_dato_der if plata else e_dato)]
+        anchos2 += [a_rot, a_val]
+        estilos2.append(("BACKGROUND", (2 * n, 0), (2 * n, 0), azul))
+    escala = ancho / sum(anchos2)
+    fila2 = Table([celdas2], colWidths=[a * escala for a in anchos2])
+    fila2.setStyle(
+        TableStyle(
+            estilos2
+            + [
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BOX", (0, 0), (-1, -1), 0.6, linea),
+                ("INNERGRID", (0, 0), (-1, -1), 0.4, linea),
+                ("TOPPADDING", (0, 0), (-1, -1), 3),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
+        )
+    )
+
+    # ── 4. La tabla del acta, con su fila TOTAL ──
+    de_texto = anchos_de_texto(acta, ancho - sum(a for _, a in COLUMNAS))
+    anchos = [a or de_texto[i] for i, (_, a) in enumerate(COLUMNAS)]
+    filas: list[list[Any]] = [[p(t, e_cab) for t, _ in COLUMNAS]]
+    for n, ln in enumerate(acta.lineas, start=1):
+        fila = []
+        for i, valor in enumerate(_celdas(ln, n)):
+            if i in _DINERO:
+                fila.append(p(_esc(valor), e_celda_d))
+            elif i in (0, 1, 2, 3, 4, 6, 16, 18, 19):
+                fila.append(p(_esc(valor), e_celda_c))
+            else:
+                fila.append(p(_esc(valor), e_celda))
+        filas.append(fila)
+    fila_total = [""] * len(COLUMNAS)
+    fila_total[6] = p("TOTAL", e_total_c)
+    for i, clave in (
+        (8, "valor_factura"),
+        (9, "glosa_inicial"),
+        (10, "pendiente"),
+        (11, "acepta_ips"),
+        (12, "levanta_entidad"),
+        (13, "ratificado"),
+        (17, "valor_aceptado_tramite"),
+        (20, "valor_refacturar"),
+    ):
+        fila_total[i] = p(pesos(total[clave]), e_total)
+    filas.append(fila_total)
+    ultima = len(filas) - 1
+    # Un renglón puede ser más alto que una hoja (en el acta NUEVA_1 hay
+    # descripciones de 570 puntos): se parte entre dos páginas en vez de
+    # tumbar el PDF entero.
+    tabla = Table(filas, colWidths=anchos, repeatRows=1, splitInRow=1)
+    tabla.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), azul),
+                ("BACKGROUND", (0, ultima), (-1, ultima), azul),
+                ("SPAN", (6, ultima), (7, ultima)),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BOX", (0, 0), (-1, -1), 0.6, linea),
+                ("INNERGRID", (0, 0), (-1, -1), 0.3, linea),
+                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+            ]
+        )
+    )
+
+    # ── 5. Observaciones y mérito ejecutivo ──
+    propias = [o for o in acta.observaciones if "MERITO EJECUTIVO" not in o.upper()]
+    merito = next(
+        (o for o in acta.observaciones if "MERITO EJECUTIVO" in o.upper()), MERITO_EJECUTIVO
+    )
+    pie = Table(
+        [
+            [p("Observaciones:", e_obs)],
+            [p("<br/>".join(_esc(o) for o in propias), e_firma_dato)],
+            [p(_esc(merito), e_merito)],
+        ],
+        colWidths=[ancho],
+    )
+    pie.setStyle(
+        TableStyle(
+            [
+                ("BOX", (0, 0), (-1, -1), 0.6, linea),
+                ("LINEABOVE", (0, 2), (-1, 2), 0.6, linea),
+                ("LINEBELOW", (0, 2), (-1, 2), 0.6, linea),
+                ("TOPPADDING", (0, 0), (-1, -1), 2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+            ]
+        )
+    )
+
+    # ── 6. Las firmas, de a dos por renglón ──
+    def bloque(firma: dict[str, str]) -> Table:
+        entidad = firma.get("entidad") or ENTIDAD_HOSPITAL
+        datos = Table(
+            [
+                [p("NOMBRE:", e_firma_rot), p(_esc(firma.get("nombre")), e_firma_nombre)],
+                [p("CARGO:", e_firma_rot), p(_esc(firma.get("cargo")), e_firma_dato)],
+                [p("CORREO", e_firma_rot), p(_esc(firma.get("correo")), e_firma_correo)],
+            ],
+            colWidths=[38, ancho / 2 - 90],
+        )
+        datos.setStyle(
+            TableStyle(
+                [
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 0.5),
+                ]
+            )
+        )
+        caja = Table(
+            [[Spacer(1, 34)], [p(_esc(entidad), e_firma_ent)], [datos]],
+            colWidths=[ancho / 2 - 40],
+        )
+        caja.setStyle(
+            TableStyle(
+                [
+                    ("LINEABOVE", (0, 1), (-1, 1), 0.6, linea),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                ]
+            )
+        )
+        return caja
+
+    firmas = [f for f in acta.firmas if (f or {}).get("nombre")]
+    filas_firma = []
+    for i in range(0, len(firmas), 2):
+        par = firmas[i : i + 2]
+        filas_firma.append([bloque(f) for f in par] + ([""] if len(par) == 1 else []))
+    if not filas_firma:
+        # Sin firmas escritas: dos espacios para firmar a mano.
+        filas_firma = [[bloque({"nombre": ""}), bloque({"nombre": ""})]]
+    cuadro_firmas = Table(filas_firma, colWidths=[ancho / 2, ancho / 2])
+    cuadro_firmas.setStyle(
+        TableStyle(
+            [
+                ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
+
+    # ── El marco de la hoja y el pie de página ──
+    numero = acta.numero_acta or ""
+
+    def decorar(lienzo, doc) -> None:
+        lienzo.saveState()
+        lienzo.setLineWidth(0.8)
+        lienzo.rect(margen - 6, margen - 6, ancho + 12, pagina[1] - 2 * margen + 12)
+        lienzo.setFont("Times-Roman", 6)
+        lienzo.setFillColor(colors.HexColor("#555555"))
+        lienzo.drawRightString(
+            margen + ancho,
+            margen - 15,
+            f"Acta N° {numero} · página {doc.page}" if numero else f"Página {doc.page}",
+        )
+        lienzo.restoreState()
+
+    salida = io.BytesIO()
+    doc = SimpleDocTemplate(
+        salida,
+        pagesize=pagina,
+        leftMargin=margen,
+        rightMargin=margen,
+        topMargin=margen,
+        bottomMargin=margen,
+        title=f"Acta de conciliación N° {numero} · {acta.razon_social}".strip(" ·"),
+        author=ENTIDAD_HOSPITAL,
+    )
+    doc.build(
+        [
+            titulo,
+            fila1,
+            fila2,
+            Spacer(1, 4),
+            tabla,
+            Spacer(1, 2),
+            KeepTogether([pie, Spacer(1, 6), cuadro_firmas]),
+        ],
+        onFirstPage=decorar,
+        onLaterPages=decorar,
+    )
+    return salida.getvalue()

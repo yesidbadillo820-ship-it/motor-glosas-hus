@@ -1394,6 +1394,42 @@ def mesa_descargar(
     )
 
 
+_PDF = "application/pdf"
+
+
+@router.get("/mesa/{mesa_id}/acta.pdf")
+def mesa_descargar_pdf(
+    mesa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """El acta para firmar, en PDF, con la cara del acta N° 868 (pedido de
+    Yesid, 06-10-2026: «el PDF que se debe descargar es así como el que le
+    envío»). Trae lo mismo que el Excel de la mesa."""
+    import io as _io
+    from pathlib import Path as _Path
+
+    from fastapi.responses import StreamingResponse
+
+    from app.services import mesa_conciliacion as svc_mesa
+
+    mesa = _mesa_o_404(db, mesa_id)
+    modelo = _Path(RUTA_MODELO_ACTA)
+    if not modelo.is_file():
+        raise HTTPException(503, f"Falta el modelo del acta en el servidor ({RUTA_MODELO_ACTA}).")
+    try:
+        pdf = svc_mesa.a_pdf(db, mesa, modelo.read_bytes())
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"No se pudo generar el PDF del acta: {e}") from e
+
+    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}.pdf".replace(" ", "_")
+    return StreamingResponse(
+        _io.BytesIO(pdf),
+        media_type=_PDF,
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
 @router.get("/mesa/{mesa_id}/acta-optimizada.xlsx")
 @router.get("/mesa/{mesa_id}/acta-optimizada.xlsm", include_in_schema=False)
 def mesa_descargar_optimizada(
@@ -1658,20 +1694,30 @@ async def acta_excel_pdf(
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    """El acta firmable, armada desde el Excel de la mesa: encabezado de la
-    entidad, las líneas con su resultado, totales, cláusula de mérito
-    ejecutivo y las firmas leídas del propio libro. El navegador la imprime
-    a PDF con Ctrl+P."""
-    import json as _json
+    """El acta para firmar, en PDF, desde el Excel de la mesa: con la cara
+    del acta N° 868 (logos, encabezado, las 21 columnas, TOTAL, mérito
+    ejecutivo y las firmas leídas del propio libro).
 
-    from fastapi.responses import HTMLResponse
+    Hasta el 06-10-2026 devolvía una página web para imprimir con Ctrl+P.
+    Los hallazgos de cuadre no se imprimen en el acta: van en el encabezado
+    `X-Hallazgos` y la pantalla los avisa antes de firmar."""
+    import io as _io
+    import json as _json
+    from pathlib import Path as _Path
+
+    from fastapi.responses import StreamingResponse
 
     from app.services import acta_conciliacion_excel as acta_x
+    from app.services.acta_conciliacion_pdf import pdf_acta
 
     contenido, _ = await _leer_upload_acta(archivo)
     acta = _acta_o_400(contenido)
     resumen = acta_x.revisar(acta)
-    html_impreso = acta_x.html_acta(acta, resumen)
+    modelo = _Path(RUTA_MODELO_ACTA)
+    try:
+        pdf = pdf_acta(acta, modelo.read_bytes() if modelo.is_file() else None)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(500, f"No se pudo generar el PDF del acta: {e}") from e
 
     try:
         AuditRepository(db).registrar(
@@ -1695,7 +1741,15 @@ async def acta_excel_pdf(
     except Exception:
         pass
 
-    return HTMLResponse(content=html_impreso)
+    base = (archivo.filename or "ACTA").rsplit(".", 1)[0].replace(" ", "_")[:80]
+    return StreamingResponse(
+        _io.BytesIO(pdf),
+        media_type=_PDF,
+        headers={
+            "Content-Disposition": f'attachment; filename="{base}.pdf"',
+            "X-Hallazgos": str(len(resumen["hallazgos"])),
+        },
+    )
 
 
 class SimuladorConciliacionInput(BaseModel):

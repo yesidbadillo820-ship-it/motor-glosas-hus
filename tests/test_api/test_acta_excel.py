@@ -240,28 +240,30 @@ class TestOptimizacion:
         assert "F1" in texto
 
 
+def _texto_del_pdf(pdf: bytes) -> str:
+    import pdfplumber
+
+    with pdfplumber.open(io.BytesIO(pdf)) as doc:
+        return "\n".join(pagina.extract_text() or "" for pagina in doc.pages)
+
+
 class TestActaImprimible:
+    """Desde el 06-10-2026 el acta para firmar es un PDF con la cara del acta
+    N° 868 (`acta_conciliacion_pdf`); antes era una página para Ctrl+P."""
+
     def test_trae_lo_que_un_acta_debe_traer(self):
+        from app.services.acta_conciliacion_pdf import pdf_acta
+
         contenido = _libro(
             [{"factura": "HUS0009", "glosa": 250_000, "levanta": 250_000, "texto": "SE LEVANTA"}]
         )
-        acta = ax.leer_acta(contenido)
-        html = ax.html_acta(acta)
-        assert "900123456" in html  # NIT
-        assert "ENTIDAD DE PRUEBA" in html
-        assert "HUS0009" in html
-        assert "$250.000" in html  # pesos con punto de miles
-        assert "mérito ejecutivo" in html
-        assert "AUDITORA DE PRUEBA" in html  # firma leída del libro
-        assert "LEVANTADA TOTAL" in html  # resultado de la línea
-
-    def test_acta_con_hallazgos_avisa_antes_de_firmar(self):
-        contenido = _libro(
-            [{"factura": "F1", "glosa": 100, "levanta": 100, "acepta": 50, "texto": "x"}]
-        )
-        acta = ax.leer_acta(contenido)
-        html = ax.html_acta(acta)
-        assert "hallazgo(s) de cuadre sin resolver" in html
+        texto = _texto_del_pdf(pdf_acta(ax.leer_acta(contenido)))
+        assert "900123456" in texto  # NIT
+        assert "ENTIDAD DE PRUEBA" in texto
+        assert "HUS0009" in texto
+        assert "$ 250.000" in texto  # pesos con punto de miles
+        assert "merito ejecutivo" in texto
+        assert "AUDITORA DE PRUEBA" in texto  # firma leída del libro
 
 
 # ─── Endpoints: la capacidad completa desde la pantalla Conciliación ─────
@@ -365,9 +367,12 @@ class TestEndpoints:
         )
         r = _subir(cliente_auditor, "/conciliaciones/acta-excel/pdf", contenido)
         assert r.status_code == 200, r.text
-        assert r.headers["content-type"].startswith("text/html")
-        assert "HUS0007" in r.text
-        assert "mérito ejecutivo" in r.text
+        assert r.headers["content-type"] == "application/pdf"
+        assert r.headers["content-disposition"].endswith('.pdf"')
+        assert r.headers["x-hallazgos"] == "0"
+        texto = _texto_del_pdf(r.content)
+        assert "HUS0007" in texto
+        assert "merito ejecutivo" in texto
         assert (
             db_session.query(AuditLogRecord)
             .filter(AuditLogRecord.accion == "ACTA_EXCEL_PDF")

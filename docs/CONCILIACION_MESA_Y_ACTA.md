@@ -12,8 +12,9 @@ desde la hoja de trabajo hasta el acta firmada. Tiene tres pasos:
 2. **Trabajar la mesa en pantalla.** Se va renglón por renglón con la
    entidad. Cada cambio se guarda solo, así que si se cierra el navegador la
    mesa queda donde iba.
-3. **Descargar el acta** en el formato oficial (`plantillas/ACTA_SINAC_2026.xlsx`),
-   lista para firmar.
+3. **Descargar el acta** en Excel, en el formato oficial
+   (`plantillas/ACTA_SINAC_2026.xlsx`), o **en PDF para firmar**, con la cara
+   del acta N° 868.
 
 ## El formato del acta
 
@@ -73,11 +74,27 @@ abierto una mesa con las glosas de otra entidad.
   escoger de una lista.
 - **La sugerencia del motor** (aceptar o no) es solo eso, una sugerencia con
   sus razones. Quien decide es el gestor.
+- **Ver los soportes ahí mismo.** En el panel «Gestionar», cada soporte de
+  la factura tiene un botón «👁 Ver» que lo abre en un visor grande, sin
+  salir de la mesa:
+  - los PDF y las imágenes se ven en pantalla;
+  - los JSON y XML se ven como texto ordenado;
+  - los ZIP se descargan;
+  - con las flechas se pasa al siguiente y con Esc se cierra.
+
+  Usa la ruta `/soportes-auto/archivo`. Esa ruta solo sirve archivos que el
+  índice conoce para **esa** factura, y cada apertura queda en la auditoría,
+  porque es historia clínica. Lo que se sube en la mesa también se ve
+  desde ahí.
 
 ## El Excel que sale
 
 - Tiene el tamaño exacto del acta, sin filas vacías, con la fila TOTAL y las
   sumas en el encabezado.
+- **Se abre al 75 %.** El modelo traía 40 % y todo se veía diminuto (acta 11,
+  06-10-2026).
+- Quedan fijas las filas de los títulos y las columnas hasta la factura, y
+  la fecha va como día/mes/año.
 - **Cada renglón tiene el alto que pide su texto** («que todo se pueda ver
   bien», 06-10-2026). Si un texto no cabe ni en el renglón más alto que
   permite Excel (409 puntos), la letra de esa celda baja, hasta un mínimo
@@ -89,6 +106,26 @@ abierto una mesa con las glosas de otra entidad.
   revisa todas las hojas, y la prueba `TestElActaNoSaleReparada` lo
   comprueba sin necesidad de Excel.
 
+## El PDF para firmar
+
+Tiene la cara del acta N° 868:
+- los dos logos del modelo;
+- el título en la franja azul;
+- el encabezado con NIT, razón social, fecha, número de acta, periodo,
+  cantidad de facturas y los cinco valores;
+- la tabla de 21 columnas, con los títulos repetidos en cada hoja;
+- la fila TOTAL, las observaciones y el mérito ejecutivo;
+- las firmas, con la entidad de cada una encima.
+
+**Se arma leyendo el mismo Excel del acta**, así que los dos traen siempre
+las mismas cifras.
+
+En la 868 el texto largo se cortaba en la celda; en este PDF se ve
+completo. Las columnas de texto se reparten el ancho según cuánto trae cada
+una, y un renglón más alto que una hoja se parte en dos. Sale de la mesa
+(«Descargar acta en PDF») y de «Acta de la mesa (Excel)» («Acta firmable
+(PDF)»).
+
 ## Dónde está el código
 
 - `app/services/acta_conciliacion_armar.py`: lee la hoja y escribe el acta
@@ -96,12 +133,12 @@ abierto una mesa con las glosas de otra entidad.
 - `app/services/acta_conciliacion_excel.py`: lee un acta, la revisa y la
   optimiza.
 - `app/services/mesa_conciliacion.py`: la mesa (guardar, ratificado
-  automático, firmas).
+  automático, firmas, `a_pdf`).
+- `app/services/acta_conciliacion_pdf.py`: el PDF con la cara del acta 868.
 - `app/api/routers/conciliacion.py`: las rutas `/conciliaciones/mesa/…` y
   `/conciliaciones/acta-excel/…`.
-- `static/index.html`: la pantalla (busque `mesaPintar`).
+- `static/index.html`: la pantalla (busque `mesaPintar` y `mesaVisorMostrar`).
 
 ## Lo que falta
 
-- El **PDF del acta igual al N° 868** (parte 3 de la reestructura).
 - Probar con una **hoja del ingeniero ya llena**: la que llegó venía vacía.

@@ -44,10 +44,6 @@ from app.utils.moneda import parse_valor_cop
 # Tolerancia de cuadre en pesos: las actas reales traen redondeos de $1.
 _TOL = 1.0
 
-# Cuántos caracteres de descripción se llevan al PDF (el Excel guarda
-# párrafos enteros; el acta impresa necesita la esencia, no la novela).
-_MAX_DESC_PDF = 420
-
 
 @dataclass
 class LineaActa:
@@ -250,14 +246,23 @@ def _vecino_derecha(ws, fila: int, col: int, tope: int = 12) -> Any:
     Si lo que aparece primero es OTRA etiqueta, la casilla está vacía y se
     devuelve None. Caso real (05-10-2026): con el NIT en blanco, el acta de
     FAMISANAR se leía con NIT «Razon Social :» y la de la mesa nueva con
-    razón social «FECHA CONCILIACION», que son los datos que `html_acta`
-    pone en el acta para imprimir.
+    razón social «FECHA CONCILIACION», que son los datos que el PDF del acta
+    pone en su encabezado.
     """
     for c in range(col + 1, min(col + tope, ws.max_column) + 1):
         v = ws.cell(row=fila, column=c).value
         if v is not None and str(v).strip() != "":
             return None if _es_etiqueta(v) else v
     return None
+
+
+def _valor_de_la_celda(ws, fila: int, col: int) -> Any:
+    """El valor de una celda, aunque sea parte de una combinada (en ese caso
+    el valor vive en la de arriba a la izquierda del grupo)."""
+    for rango in ws.merged_cells.ranges:
+        if rango.min_row <= fila <= rango.max_row and rango.min_col <= col <= rango.max_col:
+            return ws.cell(rango.min_row, rango.min_col).value
+    return ws.cell(fila, col).value
 
 
 def _fecha_de(valor: Any) -> Optional[date]:
@@ -431,7 +436,13 @@ def leer_acta(contenido: bytes) -> Acta:
                 continue
             et = _norm(v)
             if et.startswith("NOMBRE"):
-                firmas.append((r, c, {"nombre": _texto(_vecino_derecha(ws, r, c))}))
+                firma = {"nombre": _texto(_vecino_derecha(ws, r, c))}
+                # Encima de cada firma va la entidad por la que firma (el
+                # hospital o la EPS): el PDF la pone bajo la línea.
+                encima = _texto(_valor_de_la_celda(ws, r - 1, c)) if r > 1 else ""
+                if encima and not _es_etiqueta(encima):
+                    firma["entidad"] = encima
+                firmas.append((r, c, firma))
             elif et.startswith(("CARGO", "CORREO")):
                 firma = firma_de(c)
                 if firma is not None:
@@ -775,170 +786,6 @@ def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, 
     return salida.getvalue(), resumen
 
 
-# ─── El acta imprimible (misma cara que el acta SINAC del sistema) ───────
-
-
-def _cop(v: float) -> str:
-    try:
-        return "$" + f"{float(v or 0):,.0f}".replace(",", ".")
-    except Exception:
-        return "$0"
-
-
-def _esc(s: str) -> str:
-    return (
-        str(s or "")
-        .replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-    )
-
-
-def html_acta(acta: Acta, resumen: Optional[dict[str, Any]] = None) -> str:
-    """El acta firmable como HTML imprimible (Ctrl+P → PDF), con los datos
-    y las firmas leídos del propio Excel de la mesa."""
-    resumen = resumen or revisar(acta)
-
-    filas_html = []
-    for i, ln in enumerate(acta.lineas, start=1):
-        desc = _esc(ln.descripcion[:_MAX_DESC_PDF])
-        conc = _esc(ln.texto_conciliacion[:_MAX_DESC_PDF])
-        filas_html.append(
-            "<tr>"
-            f"<td class='c'>{i}</td>"
-            f"<td>{_esc(ln.radicado) or '—'}</td>"
-            f"<td>{_esc(ln.factura)}</td>"
-            f"<td>{_esc(ln.cod_glosa) or '—'}</td>"
-            f"<td class='desc'>{desc}</td>"
-            f"<td class='r'>{_cop(ln.glosa_inicial)}</td>"
-            f"<td class='r'>{_cop(ln.acepta_ips)}</td>"
-            f"<td class='r'>{_cop(ln.levanta_entidad)}</td>"
-            f"<td class='r'>{_cop(ln.ratificado)}</td>"
-            f"<td class='desc'>{conc}</td>"
-            f"<td class='res'>{_esc(ln.resultado)}</td>"
-            "</tr>"
-        )
-
-    # La cláusula de mérito ejecutivo va SIEMPRE (es el respaldo legal del
-    # acta); si el Excel ya la trae en sus observaciones, no se repite.
-    obs_propias = [o for o in acta.observaciones if "MERITO EJECUTIVO" not in _norm(o)]
-    obs_html = "".join(f"<p>{_esc(o)}</p>" for o in obs_propias) or "<p>—</p>"
-    clausula = (
-        "Esta acta presta mérito ejecutivo para todos los efectos civiles, en el sentido "
-        "del Art. 422 del Código General del Proceso (Ley 1564 de 2012) y el Art. 56 de la "
-        "Ley 1438 de 2011. Las partes reconocen el contenido aquí consignado como una "
-        "expresión consensuada y definitiva sobre los conceptos conciliados. De no lograrse "
-        "acuerdo en alguno de los ítems, las partes podrán elevar el conflicto ante la "
-        "Superintendencia Nacional de Salud (Art. 126 Ley 1438/2011)."
-    )
-
-    firmas_html = []
-    for f in acta.firmas[:4]:
-        firmas_html.append(
-            "<div class='firma'>"
-            "<div class='titulo'>FIRMA</div>"
-            f"<div class='campo'><span class='lbl'>Nombre:</span> {_esc(f.get('nombre', ''))}</div>"
-            f"<div class='campo'><span class='lbl'>Cargo:</span> {_esc(f.get('cargo', ''))}</div>"
-            f"<div class='campo'><span class='lbl'>Correo:</span> {_esc(f.get('correo', ''))}</div>"
-            "<div class='campo' style='height:46px'><span class='lbl'>Firma:</span></div>"
-            "</div>"
-        )
-    if not firmas_html:
-        firmas_html = [
-            "<div class='firma'><div class='titulo'>POR LA IPS</div>"
-            "<div class='campo' style='height:70px'></div></div>",
-            "<div class='firma'><div class='titulo'>POR LA ENTIDAD</div>"
-            "<div class='campo' style='height:70px'></div></div>",
-        ]
-
-    aviso = ""
-    if resumen["hallazgos"]:
-        aviso = (
-            f"<div class='alerta'>⚠ Esta acta tiene {len(resumen['hallazgos'])} "
-            "hallazgo(s) de cuadre sin resolver (ver hoja REVISION del Excel "
-            "optimizado). Se puede imprimir, pero conviene corregir antes de firmar.</div>"
-        )
-
-    return f"""<!doctype html>
-<html lang="es"><head><meta charset="utf-8">
-<title>Acta de conciliación · {_esc(acta.razon_social) or "Entidad"}</title>
-<style>
-  @page {{ size: Letter landscape; margin: 1.2cm 1cm; }}
-  body {{ font-family: Arial, sans-serif; color: #0f172a; font-size: 9pt; line-height: 1.35; }}
-  .hdr {{ text-align: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 2px solid #0b5d8a; }}
-  .hdr .marca {{ color: #64748b; font-size: 8pt; letter-spacing: .4px; }}
-  .hdr h1 {{ margin: 6px 0 2px; font-size: 13pt; color: #0b5d8a; }}
-  .info {{ width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9pt; }}
-  .info td {{ padding: 4px 8px; border: 1px solid #cbd5e1; }}
-  .info .lbl {{ background: #f1f5f9; font-weight: 700; color: #334155; width: 15%; }}
-  .alerta {{ background: #fef3c7; border: 1px solid #f59e0b; padding: 8px 12px; margin: 8px 0; font-size: 9pt; }}
-  .tabla {{ width: 100%; border-collapse: collapse; font-size: 7.5pt; margin: 4px 0 12px; }}
-  .tabla th {{ background: #0b5d8a; color: white; padding: 5px 4px; border: 1px solid #0b5d8a; font-size: 7pt; text-transform: uppercase; }}
-  .tabla td {{ padding: 3px 4px; border: 1px solid #cbd5e1; vertical-align: top; }}
-  .tabla td.c {{ text-align: center; font-weight: 700; }}
-  .tabla td.r {{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
-  .tabla td.desc {{ font-size: 7pt; }}
-  .tabla td.res {{ font-size: 7pt; font-weight: 700; white-space: nowrap; }}
-  .total td {{ background: #fef3c7; font-weight: 700; }}
-  .obs {{ border: 1px solid #cbd5e1; padding: 8px 12px; margin: 6px 0 14px; background: #f8fafc; font-size: 8pt; }}
-  .firmas {{ display: flex; gap: 24px; margin-top: 26px; }}
-  .firma {{ flex: 1; }}
-  .firma .titulo {{ background: #0b5d8a; color: white; padding: 5px 8px; font-weight: 700; font-size: 9pt; text-align: center; }}
-  .firma .campo {{ border: 1px solid #cbd5e1; padding: 5px 8px; font-size: 9pt; }}
-  .firma .lbl {{ font-weight: 700; color: #334155; display: inline-block; min-width: 62px; }}
-  button.noprint {{ position: fixed; top: 10px; right: 10px; padding: 8px 14px; background: #0b5d8a; color: white; border: 0; border-radius: 6px; cursor: pointer; z-index: 10; }}
-  @media print {{ button.noprint {{ display: none; }} }}
-</style>
-</head><body>
-<button class="noprint" onclick="window.print()">Imprimir / Guardar PDF</button>
-
-<div class="hdr">
-  <div class="marca">SINAC S.C — ESE HOSPITAL UNIVERSITARIO DE SANTANDER · NIT 900.006.037-4</div>
-  <h1>ACTA DE CONCILIACIÓN DE GLOSAS</h1>
-</div>
-
-<table class="info">
-  <tr>
-    <td class="lbl">Entidad</td><td>{_esc(acta.razon_social) or "—"}</td>
-    <td class="lbl">NIT</td><td>{_esc(acta.nit) or "—"}</td>
-    <td class="lbl">Periodo</td><td>{_esc(acta.periodo) or "—"}</td>
-  </tr>
-  <tr>
-    <td class="lbl">Facturas</td><td>{resumen["facturas"]}</td>
-    <td class="lbl">Líneas de glosa</td><td>{resumen["lineas"]}</td>
-    <td class="lbl">Valor a conciliar</td><td>{_cop(resumen["glosado"])}</td>
-  </tr>
-  <tr>
-    <td class="lbl">Acepta la IPS</td><td>{_cop(resumen["acepta_ips"])}</td>
-    <td class="lbl">Levanta la entidad</td><td>{_cop(resumen["levanta_entidad"])}</td>
-    <td class="lbl">Ratificado / pendiente</td>
-    <td>{_cop(resumen["ratificado"])} / {_cop(resumen["pendiente_calculado"])}</td>
-  </tr>
-</table>
-{aviso}
-<table class="tabla">
-  <thead><tr>
-    <th>#</th><th>Radicado</th><th>Factura</th><th>Cód.</th><th>Descripción de la glosa</th>
-    <th>Glosa inicial</th><th>Acepta IPS</th><th>Levanta entidad</th><th>Ratificado</th>
-    <th>Conciliación</th><th>Resultado</th>
-  </tr></thead>
-  <tbody>
-    {"".join(filas_html)}
-    <tr class="total">
-      <td colspan="5" style="text-align:right">TOTALES</td>
-      <td class="r">{_cop(resumen["glosado"])}</td>
-      <td class="r">{_cop(resumen["acepta_ips"])}</td>
-      <td class="r">{_cop(resumen["levanta_entidad"])}</td>
-      <td class="r">{_cop(resumen["ratificado"])}</td>
-      <td colspan="2"></td>
-    </tr>
-  </tbody>
-</table>
-
-<div class="obs"><b>Observaciones:</b>{obs_html}</div>
-
-<div class="obs" style="background:#fef2f2;border-left:3px solid #b91c1c">{_esc(clausula)}</div>
-
-<div class="firmas">{"".join(firmas_html)}</div>
-</body></html>"""
+# El acta para firmar sale en PDF, con la cara del acta N° 868: ver
+# `app/services/acta_conciliacion_pdf.py` (06-10-2026). Hasta ese día era
+# una página web que se imprimía con Ctrl+P (`html_acta`).
