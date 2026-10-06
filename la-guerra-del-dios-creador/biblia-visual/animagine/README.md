@@ -12,7 +12,7 @@ del lector y pasar a ilustraciones de manga de verdad generadas con IA.
 
 | Archivo | Qué es |
 |---|---|
-| `personajes.json` | Los 45 personajes: 20 comandantes, 3 secundarios, 20 generales divinos, los Doce Hermanos (por ahora una entrada base) y Apeiron. Cada uno trae indicación de retrato y de cuerpo entero, negativo propio, resolución, semilla y notas. Arriba van los sufijos comunes (tinta en blanco y negro, o a color), el negativo común y, en `ajustes`, las reglas del modelo y lo aprendido en las pruebas. |
+| `personajes.json` | Los 56 personajes: 20 comandantes, 3 secundarios, 20 generales divinos, los Doce Hermanos (uno por uno) y Apeiron. Cada uno trae indicación de retrato y de cuerpo entero, negativo propio, resolución, semilla y notas. Arriba van los sufijos comunes (tinta en blanco y negro, o a color), el negativo común y, en `ajustes`, las reglas del modelo y lo aprendido en las pruebas. |
 | `vinetas-clave.json` | Las 130 viñetas más importantes del manga: las 19 aperturas de capítulo, las 24 páginas completas (*splash*), los 55 golpes de intensidad máxima y la primera aparición de cada personaje. Cada una trae la indicación completa, el negativo, la resolución, la semilla, qué debe verse y qué revisar antes de aceptarla. |
 | `taller/plantilla.html` y `taller/build.js` | La página de trabajo. `node la-guerra-del-dios-creador/biblia-visual/animagine/taller/build.js` arma `taller/taller-vinetas.html` con los dos JSON. |
 | `taller/taller-vinetas.html` | La página ya armada. Abierta como archivo funciona sin internet para copiar indicaciones. Publicada en claude.ai además guarda el avance y las imágenes subidas en la cuenta del autor. |
@@ -61,10 +61,18 @@ Los pasos casilla por casilla están arriba en la página del taller.
    blanca explícita.
 6. **El modelo entiende etiquetas, no frases.** La escala exacta entre
    personajes y los objetos raros se arreglan en la viñeta o con retoque.
+7. **Con las entidades abstractas** (los Doce Hermanos), «standing» y
+   «silhouette» hacen que la IA dibuje una persona. Aun sin ellas, las formas
+   muy geométricas (anillos, sólidos apilados) necesitan un esquema de
+   composición: con solo texto salen como paisaje o como remolino.
 
 ## Decisiones del autor (05-10-2026)
 
 - **Catalina de Erauso va como mujer** (`1girl`), con su ropa de soldado.
 - **A Khalid ibn al-Walid se le ve la cara.**
 - **Los Doce Hermanos se inventan todos**, cada uno con su diseño propio.
-  Estaba en curso cuando se escribió esto.
+  Hecho el 05-10: la regla de familia y las 12 fichas están en
+  `../02-generales-divinos.md`, y sus indicaciones en `personajes.json`
+  (grupo `hermanos`). Probados con imagen: Kenoma (funciona), Morphos y
+  Kyklos (todavía no salen bien solo con texto: necesitan un esquema de
+  composición).
