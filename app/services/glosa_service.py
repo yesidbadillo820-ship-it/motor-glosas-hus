@@ -3830,6 +3830,11 @@ _MARCAS_DE_BLOQUEO = (
         "LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA",
         "El valor que dice el escrito no es el valor objetado",
     ),
+    # 06-10-2026 (caso N17 de la batería nueva; decisión de Yesid).
+    (
+        "EL VALOR DE LA GLOSA NO SE PUEDE LEER SIN ADIVINAR",
+        "El valor de la glosa no se puede leer sin adivinar",
+    ),
     # 09-09-2026 (caso 4). El texto de ratificación dice «se mantiene la
     # respuesta dada en trámite de la glosa inicial» sobre una factura que
     # no tiene ninguna respuesta previa registrada. Es lo primero que la
@@ -11323,12 +11328,41 @@ def _en_pesos_colombianos(crudo: str) -> str:
     if re.fullmatch(r"\d{1,3}(?:,\d{3})+", limpio):
         return "$ " + limpio.replace(",", ".")
 
+    # 06-10-2026 (caso N17 de la batería nueva; decisión de Yesid, «sin
+    # adivinar»). «1,234,500.00» salía tal cual en el escrito. Un punto de
+    # miles siempre lleva tres cifras detrás: una o dos cifras después del
+    # punto son centavos, y eso no deja duda. Los centavos en cero se quitan;
+    # los demás se conservan, con coma. Lo que no encaja en ninguna forma
+    # conocida sigue saliendo tal cual, y `_valor_sin_formato_claro` lo frena.
+    m_dec = re.fullmatch(r"(\d{1,3}(?:,\d{3})+|\d+)\.(\d{1,2})", limpio)
+    if m_dec:
+        miles = f"{int(m_dec.group(1).replace(',', '')):,}".replace(",", ".")
+        centavos = m_dec.group(2).ljust(2, "0")
+        return f"$ {miles}" if centavos == "00" else f"$ {miles},{centavos}"
+
     if not limpio.isdigit():
         return f"$ {limpio}"
 
     # Con espacio después del «$»: la forma que esta función ha devuelto
     # siempre. Lo que estaba mal no era el espacio, era el punto de miles.
     return "$ " + f"{int(limpio):,}".replace(",", ".")
+
+
+_FORMAS_DEL_PESO_COLOMBIANO = re.compile(r"\d+(?:,\d{1,2})?|\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|0\.00")
+
+
+def _valor_sin_formato_claro(valor) -> str:
+    """La cifra, si `_en_pesos_colombianos` no la pudo leer sin adivinar; si no, "".
+
+    06-10-2026 (decisión de Yesid). Un valor como «1.234,567.00» mezcla las dos
+    formas de escribir: no se sabe si son un millón y pico o mil y pico. El
+    motor no lo convierte, y el escrito no se radica hasta que el auditor ponga
+    la cifra. «$ 0.00» es la marca de «no hay valor» y no cuenta como dudoso.
+    """
+    cifra = re.sub(r"^\s*\$\s*", "", str(valor or "")).strip()
+    if not cifra or _FORMAS_DEL_PESO_COLOMBIANO.fullmatch(cifra):
+        return ""
+    return cifra
 
 
 def _es_falta_de_cuota(e: BaseException) -> bool:
@@ -15634,6 +15668,37 @@ class GlosaService:
                     logger.warning(f"[CIFRA-QUE-NO-CUADRA] {_det_c}")
             except Exception as _e_cq:
                 logger.debug(f"[CIFRA-QUE-NO-CUADRA] red no aplicada: {_e_cq}")
+
+            # 06-10-2026 (caso N17; decisión de Yesid, «sin adivinar»). Si el
+            # valor de la glosa mezcla las dos formas de escribir cifras
+            # («1.234,567.00»), el motor no lo convierte y el escrito no se
+            # radica hasta que el auditor ponga la cifra.
+            try:
+                _cifra_dudosa = _valor_sin_formato_claro(locals().get("valor_raw"))
+                if _cifra_dudosa:
+                    from html import escape as _esc_vd
+
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL VALOR DE LA GLOSA '
+                        "NO SE PUEDE LEER SIN ADIVINAR</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "La glosa trae el valor objetado escrito así: "
+                        f"«{_esc_vd(_cifra_dudosa)}». Mezcla puntos y comas de una forma "
+                        "que no dice cuáles son los miles y cuáles los centavos, y el "
+                        "motor no lo convirtió para no cambiar la plata. <b>Escriba el "
+                        "valor objetado en pesos colombianos (por ejemplo, $ 1.234.567) "
+                        "y vuelva a analizar, o corríjalo en el escrito antes de "
+                        "radicar.</b></p></div>"
+                    )
+                    _correcciones.append(
+                        f"OJO: el valor de la glosa («{_cifra_dudosa}») no se puede leer "
+                        "sin adivinar. El dictamen quedó marcado como NO listo para radicar."
+                    )
+                    logger.warning(f"[VALOR-DUDOSO] {_cifra_dudosa}")
+            except Exception as _e_vd:
+                logger.debug(f"[VALOR-DUDOSO] red no aplicada: {_e_vd}")
 
             # 02-09-2026 — TRIAGE, CIE-10 O FECHAS QUE NINGÚN PDF TRAE.
             try:
