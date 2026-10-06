@@ -64,6 +64,11 @@ from _dinero import a_numero  # noqa: E402
 # Motor del cruce contra el DGH, común a todos los bots (ver `_cruce_dgh.py`).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    OMITIDO_SIN_FACTURA,
+    OMITIDO_TOTAL,
+    anotar_omitido,
+    avisos_de_omitidos,
+    es_renglon_de_total,
     escribir_reporte_cruce,
     leer_servicios_dgh,
     resolver_servicio,
@@ -368,8 +373,12 @@ def consolidado_a_registros(
     *,
     servicios_dgh: dict | None = None,
     trazas: list[dict] | None = None,
+    omitidos: list[dict] | None = None,
 ) -> list[dict]:
     """Arma las objeciones del cargue ERP, una por renglón del acta.
+
+    El renglón TOTAL del pie y los renglones sin factura no son objeciones: no
+    entran, y se anotan en `omitidos` (con su puesto en el acta) para avisarlos.
 
     Devuelve diccionarios con las 16 columnas (`COLUMNAS_CARGUE`) para que la
     pantalla del motor pueda revisarlos antes de escribir el Excel.
@@ -387,10 +396,18 @@ def consolidado_a_registros(
     consecutivos: OrderedDict[str, int] = OrderedDict()
     registros: list[dict] = []
     grupos_por_factura: dict[str, set[str]] = {}
-    for fila in filas:
+    for renglon, fila in enumerate(filas, start=1):
         factura = _texto(celda(fila, "factura"))
+        if es_renglon_de_total(factura):
+            anotar_omitido(
+                omitidos, None, OMITIDO_TOTAL, celda(fila, "valor_glosa"), factura, renglon
+            )
+            continue
         if not factura:
             logger.warning("Fila sin factura, se omite: %s", fila)
+            anotar_omitido(
+                omitidos, None, OMITIDO_SIN_FACTURA, celda(fila, "valor_glosa"), "", renglon
+            )
             continue
         if factura not in consecutivos:
             consecutivos[factura] = cfg.consecutivo_inicial + len(consecutivos)
@@ -759,9 +776,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if formato == "consolidado":
         trazas: list[dict] = []
+        omitidos: list[dict] = []
         registros = consolidado_a_registros(
-            filas, idx, args, servicios_dgh=servicios_dgh, trazas=trazas
+            filas, idx, args, servicios_dgh=servicios_dgh, trazas=trazas, omitidos=omitidos
         )
+        for aviso in avisos_de_omitidos(omitidos, sum(r["CROVALOBJ"] or 0 for r in registros)):
+            logger.warning("  ⚠ %s", aviso)
         filas_salida = [[reg[col] for col in COLUMNAS_CARGUE] for reg in registros]
         if not filas_salida:
             sys.stderr.write("ERROR: el consolidado no tiene filas con factura.\n")

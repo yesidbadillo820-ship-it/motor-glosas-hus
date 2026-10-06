@@ -22616,7 +22616,7 @@ function objPintar(d){
   var caja = document.getElementById('obj-resultado');
 
   var reglas = d.reglas_ok
-    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código inventado y CROTIPOBJ correcto en todas las facturas.</div>'
+    ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código inventado, CROTIPOBJ correcto y todo renglón con su número de factura.</div>'
     : '<div style="font-size:.8rem;color:var(--c-red)"><b>Reglas incumplidas:</b><br>' + d.fallas_reglas.map(objEsc).join('<br>') + '</div>';
 
   // 06-10-2026: el servidor ya calculaba estos avisos (doble glosa, glosa por

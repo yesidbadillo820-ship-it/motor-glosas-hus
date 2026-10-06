@@ -60,6 +60,10 @@ from pathlib import Path
 # multiplicaba por cien los valores con centavos.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    OMITIDO_TOTAL,
+    anotar_omitido,
+    avisos_de_omitidos,
+    es_renglon_de_total,
     escribir_reporte_cruce,
     leer_servicios_dgh,
     resolver_servicio,
@@ -278,6 +282,7 @@ def construir_registros(
     mapa_codigos: dict[str, str] | None,
     servicios_dgh: dict | None = None,
     trazas: list[dict] | None = None,
+    omitidos: list[dict] | None = None,
 ) -> list[dict]:
     """Lee el Excel de SAVIA y devuelve una lista de dicts, uno por objeción, ya
     con las 16 columnas del formato del Dispensario.
@@ -286,7 +291,11 @@ def construir_registros(
     que el código que manda SAVIA exista en esa factura, y si el DGH lo tiene
     con otro código —o si SAVIA no lo mandó— se pone el del hospital, que es el
     que Dinámica Gerencial reconoce. Sin cruce confiable la celda queda vacía:
-    nunca se inventa un código."""
+    nunca se inventa un código.
+
+    El renglón TOTAL del pie del archivo no es una objeción: no entra, y se
+    anota en `omitidos` para avisarlo con la cifra.
+    """
     try:
         from openpyxl import load_workbook
     except ImportError:
@@ -309,10 +318,15 @@ def construir_registros(
     consec_por_factura: dict[str, int] = {}
 
     registros: list[dict] = []
-    for r in filas:
+    for n, r in enumerate(filas, start=2):
         if r is None:
             continue
         factura_raw = str(_cell(r, idx, "factura") or "").strip()
+        if es_renglon_de_total(factura_raw):
+            anotar_omitido(
+                omitidos, n, OMITIDO_TOTAL, _num(_cell(r, idx, "valor_glosa")), factura_raw
+            )
+            continue
         observacion = str(_cell(r, idx, "observacion") or "").strip()
         motivo = str(_cell(r, idx, "motivo") or "").strip()
         # Fila sin factura ni contenido: se salta.
@@ -630,6 +644,7 @@ def main(argv: list[str] | None = None) -> int:
 
     trazas: list[dict] = []
     logger.info(f"Leyendo glosas de SAVIA: {args.entrada.name}")
+    omitidos: list[dict] = []
     registros = construir_registros(
         args.entrada,
         fecha=fecha,
@@ -638,10 +653,13 @@ def main(argv: list[str] | None = None) -> int:
         mapa_codigos=mapa,
         servicios_dgh=servicios_dgh,
         trazas=trazas,
+        omitidos=omitidos,
     )
     if not registros:
         logger.error("No se encontró ninguna objeción en el archivo de entrada.")
         return 1
+    for aviso in avisos_de_omitidos(omitidos, sum(_num(r["CROVALOBJ"]) for r in registros)):
+        logger.warning("  ⚠ %s", aviso)
 
     if servicios_dgh is not None:
         cuenta = {
