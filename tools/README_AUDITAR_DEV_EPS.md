@@ -35,6 +35,14 @@ trae tres bloques, con su título en la fila de arriba, y una columna suelta:
   `*_cache_lectura.json`: volver a correrlo no relee los PDF, y un corte a la
   mitad no pierde lo hecho. Ese archivo se puede borrar.
 
+- **Lee varias facturas a la vez:** una por núcleo del PC, sin pasar de 4.
+  Los soportes de la radicación están escaneados, y casi todas las páginas
+  se leen con OCR, de 3 a 5 segundos cada una. Una por una, la primera
+  corrida real (06-10, 1.569 facturas) calculaba 2½ horas. Medido con OCR de
+  verdad sobre 24 PDF escaneados: 18,1 s una por una y 6,6 s con tres a la vez.
+- Los avisos de MuPDF «cmsOpenProfileFromMem failed» ya no salen en la ventana.
+  Son un perfil de color dañado dentro del PDF y el texto se lee igual.
+
 Lo que sigue abajo es el **formato viejo**, que funciona igual que antes.
 
 ---

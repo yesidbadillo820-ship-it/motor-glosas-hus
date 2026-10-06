@@ -794,7 +794,12 @@ def _es_factura(valor) -> bool:
 
 
 def procesar(
-    excel: Path, facturas_base: Path, soportes_base: Path, salida: Path, limite: int | None = None
+    excel: Path,
+    facturas_base: Path,
+    soportes_base: Path,
+    salida: Path,
+    limite: int | None = None,
+    trabajadores: int | None = None,
 ) -> int:
     from openpyxl import load_workbook
     from openpyxl.styles import Font, PatternFill
@@ -811,7 +816,7 @@ def procesar(
     if fila_cab is None:
         formato = detectar_formato_2026(ws)
         if formato is not None:
-            return procesar_2026(wb, ws, formato, soportes_base, salida, limite)
+            return procesar_2026(wb, ws, formato, soportes_base, salida, limite, trabajadores)
         sys.stderr.write(
             "ERROR: no encontre la cabecera en el Excel: ni FACTURA / FAC (formato viejo)\n"
             "       ni los bloques SOPORTES FEV / SOPORTES PDE / RIPS - JSON (formato 2026).\n"
@@ -1364,6 +1369,14 @@ def elegir_paquete(slot: dict, envio: str, mes_rad: str) -> dict:
 
 # --- Lo ya leído no se vuelve a leer (sobre todo el OCR) -----------------
 
+# Cada lector lleva su versión en la llave del caché: si cambia cómo se lee un
+# tipo de PDF, lo guardado con el lector viejo deja de usarse y ese tipo se
+# vuelve a leer; los demás se aprovechan. El 06-10, en la primera corrida real,
+# el FEV salía vacío con el primer lector y el PDE salía bien: al corregir el
+# FEV se relee solo el FEV, sin repetir el OCR de los PDE.
+LECTOR_FEV = "FEV@2"
+LECTOR_PDE = "PDE"
+
 
 class _Cache:
     """Lo que ya se sacó de cada PDF, para que volver a correr el bot sea rápido
@@ -1419,6 +1432,83 @@ def _leer_fev_para_cache(pdfs: list[Path]) -> dict:
     return fev
 
 
+# --- Varias facturas a la vez --------------------------------------------
+#
+# 06-10-2026, primera corrida real (1.569 facturas): los soportes de la
+# radicación están en carpetas «ESCANEO» y casi todas las páginas se leen con
+# OCR, de 3 a 5 segundos cada una. Una por una, el bot calculaba 2½ horas.
+# Leyendo varias a la vez (una por núcleo del PC, sin pasar de 4), baja a una
+# fracción. Cada lectura queda en el caché apenas termina: si se corta, la
+# siguiente corrida sigue donde iba.
+
+
+def _silenciar_mupdf() -> None:
+    """Apaga los avisos de MuPDF en la ventana.
+
+    El que salía en la corrida real, «cmsOpenProfileFromMem failed», es un
+    perfil de color dañado dentro del PDF: MuPDF usa uno por defecto y el texto
+    se lee igual, pero el auditor no tiene cómo saberlo. Un PDF que de verdad no
+    se pueda abrir no depende de estos avisos: queda como «sin texto» en FUENTES.
+    """
+    try:
+        import fitz
+
+        fitz.TOOLS.mupdf_display_errors(False)
+        fitz.TOOLS.mupdf_display_warnings(False)
+    except Exception:
+        pass
+
+
+def _cuantos_trabajadores() -> int:
+    """Uno por núcleo, dejando uno libre para el PC, y como mucho 4."""
+    return max(1, min(4, (os.cpu_count() or 2) - 1))
+
+
+def _iniciar_trabajador() -> None:
+    # Cada OCR en paralelo con un solo hilo: si no, se estorban entre ellos.
+    os.environ["OMP_THREAD_LIMIT"] = "1"
+    _silenciar_mupdf()
+
+
+def _leer_trabajo(trabajo: tuple) -> tuple[str, dict]:
+    """(llave, tipo, rutas) -> (llave, lo leído). Va en un proceso aparte."""
+    llave, tipo, rutas = trabajo
+    pdfs = [Path(r) for r in rutas]
+    leer = _leer_fev_para_cache if tipo.startswith("FEV") else _leer_pde_para_cache
+    return llave, leer(pdfs)
+
+
+def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int):
+    """Entrega (llave, lo leído) de cada trabajo, a medida que van terminando.
+
+    Si el PC no deja abrir procesos aparte, o uno se cae, lo que falte se lee
+    uno por uno: nunca se pierde una lectura por intentar ir más rápido.
+    """
+    hechos: set[str] = set()
+    if trabajadores > 1 and len(trabajos) > 1:
+        try:
+            import multiprocessing
+            from concurrent.futures import ProcessPoolExecutor, as_completed
+
+            contexto = multiprocessing.get_context("spawn")  # igual que en Windows
+            with ProcessPoolExecutor(
+                max_workers=trabajadores, mp_context=contexto, initializer=_iniciar_trabajador
+            ) as grupo:
+                futuros = {grupo.submit(_leer_trabajo, tr): tr[0] for tr in trabajos}
+                for futuro in as_completed(futuros):
+                    try:
+                        llave, resultado = futuro.result()
+                    except Exception:
+                        continue  # se vuelve a leer abajo, uno por uno
+                    hechos.add(llave)
+                    yield llave, resultado
+        except Exception as exc:
+            print(f"  [i] No se pudo leer en paralelo ({type(exc).__name__}): sigo una por una.")
+    for tr in trabajos:
+        if tr[0] not in hechos:
+            yield _leer_trabajo(tr)
+
+
 # --- El Excel ------------------------------------------------------------
 
 
@@ -1437,7 +1527,13 @@ def _numeros(valores) -> set[str]:
 
 
 def procesar_2026(
-    wb, ws, formato: dict, soportes_base: Path, salida: Path, limite: int | None = None
+    wb,
+    ws,
+    formato: dict,
+    soportes_base: Path,
+    salida: Path,
+    limite: int | None = None,
+    trabajadores: int | None = None,
 ) -> int:
     """Llena los bloques FEV / PDE / RIPS - JSON y la columna AFILIACION POR SAT."""
     import time
@@ -1513,15 +1609,54 @@ def procesar_2026(
             if clave in col:
                 ws.cell(fila, col[clave]).fill = color
 
-    print("  [2/2] Leyendo FEV, PDE y JSON de cada factura...", flush=True)
-    inicio = time.time()
-    for i, (fila, fac, envio, fecha_rad, _fecha_fac) in enumerate(facturas, 1):
+    _silenciar_mupdf()
+    plan = []
+    for fila, fac, envio, fecha_rad, _fecha_fac in facturas:
         norm = normalizar_factura(fac)
         paq = elegir_paquete(indice.get(norm, _slot_vacio()), envio, _mes_de_fecha(fecha_rad))
+        plan.append((fila, fac, envio, paq))
+
+    # Lo pesado (los PDF, casi todos con OCR) se lee primero y varios a la vez.
+    trabajos, vistas = [], set()
+    for _fila, _fac, _envio, paq in plan:
+        for tipo, pdfs in ((LECTOR_FEV, paq["fev"]), (LECTOR_PDE, paq["pde"])):
+            if not pdfs:
+                continue
+            llave = cache._llave(tipo, pdfs)
+            if llave in cache.datos or llave in vistas:
+                continue
+            vistas.add(llave)
+            trabajos.append((llave, tipo, tuple(str(p) for p in pdfs)))
+    ya = sum(1 for _f, _fa, _e, paq in plan for pdfs in (paq["fev"], paq["pde"]) if pdfs) - len(
+        trabajos
+    )
+    n_trab = trabajadores or _cuantos_trabajadores()
+    print(
+        f"  [2/3] Leyendo {len(trabajos)} grupo(s) de PDF (FEV y PDE), {n_trab} a la vez"
+        + (f"; {ya} ya estaban leídos de antes" if ya else "")
+        + "...",
+        flush=True,
+    )
+    inicio = time.time()
+    for i, (llave, resultado) in enumerate(_leer_en_paralelo(trabajos, n_trab), 1):
+        cache.datos[llave] = resultado
+        if i % 25 == 0 or i == len(trabajos):
+            resto = (time.time() - inicio) / i * (len(trabajos) - i)
+            print(
+                f"    [{i:>5}/{len(trabajos)}] PDF leídos   (faltan ~{int(resto // 60)} min {int(resto % 60)} s)",
+                flush=True,
+            )
+        if i % 50 == 0:
+            cache.guardar()
+    cache.guardar()
+
+    print("  [3/3] Llenando el Excel factura por factura...", flush=True)
+    inicio = time.time()
+    for i, (fila, fac, envio, paq) in enumerate(plan, 1):
         notas = list(paq["notas"])
 
-        fev = cache.obtener("FEV", paq["fev"], _leer_fev_para_cache)
-        pde = cache.obtener("PDE", paq["pde"], _leer_pde_para_cache)
+        fev = cache.obtener(LECTOR_FEV, paq["fev"], _leer_fev_para_cache)
+        pde = cache.obtener(LECTOR_PDE, paq["pde"], _leer_pde_para_cache)
         rips = (
             leer_rips(paq["json"])
             if paq["json"]
@@ -1608,15 +1743,8 @@ def procesar_2026(
                      s["cod"], s["valor"], s["dx"]]
                 )  # fmt: skip
 
-        if i % 25 == 0 or i == len(facturas):
-            transcurrido = time.time() - inicio
-            resto = transcurrido / i * (len(facturas) - i)
-            print(
-                f"    [{i:>5}/{len(facturas)}] {fac}   (faltan ~{int(resto // 60)} min {int(resto % 60)} s)",
-                flush=True,
-            )
-        if i % 50 == 0:
-            cache.guardar()
+        if i % 200 == 0 or i == len(plan):
+            print(f"    [{i:>5}/{len(plan)}] {fac}", flush=True)
     cache.guardar()
 
     # --- hojas de respaldo -------------------------------------------------
@@ -1723,6 +1851,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Solo las primeras N facturas (prueba antes de correr todas).",
     )
+    parser.add_argument(
+        "--trabajadores",
+        type=int,
+        default=None,
+        help="Cuántos PDF leer a la vez (por defecto, uno por núcleo, máximo 4).",
+    )
     args = parser.parse_args(argv)
 
     excel = Path(args.excel).expanduser()
@@ -1737,7 +1871,9 @@ def main(argv: list[str] | None = None) -> int:
     fbase = _limpiar_base(args.facturas_base)
     sbase = _limpiar_base(args.soportes_base)
     salida = args.salida or excel.with_name(excel.stem + "_AUDITADO.xlsx")
-    return procesar(excel, fbase, sbase, salida, limite=args.limite or None)
+    return procesar(
+        excel, fbase, sbase, salida, limite=args.limite or None, trabajadores=args.trabajadores
+    )
 
 
 if __name__ == "__main__":
