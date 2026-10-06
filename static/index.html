@@ -15,7 +15,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<!-- 06-10-2026 (plan de estética, etapa 8): Chart.js lo sirve el motor (static/vendor/LEEME.md), sin salir a internet. -->
+<script src="/static/vendor/chart.umd-4.4.0.js"></script>
 <style>
 :root{
   /* ═══ PALETA SINAC ═══ (rebrand 10-jun-2026)
@@ -53,6 +54,10 @@
   /* Acentos secundarios (alertas y estados — paleta acotada) */
   --c-red:#C62828; --c-red-light:#FFEBEE;
   --c-amber:#E65100; --c-amber-light:#FFF3E0;
+  /* 06-10-2026 (plan de estética, etapa 8): --c-verde se usaba en nueve sitios
+     (mesa de conciliación, piloto automático, acta, medallas) y nunca estuvo
+     definido: todos caían en #16a34a, 3,3 a 1 como letra. Este da 5,48 a 1. */
+  --c-verde:#047857;
   --c-gold:#B8860B; --c-gold2:#C9970F; --c-gold-light:#FEF6DA;
   --c-indigo:#283593; --c-indigo-light:#E8EAF6;
 
@@ -94,6 +99,7 @@
 }
 body.dark{
   /* Modo oscuro SINAC — preserva azul + verde con fondos profundos */
+  --c-verde:#4ade80;
   --bg:#0A1929; --bg-card:#0F2438; --bg-subtle:#132B45;
   --border:#1F3A5F; --border2:#2D4F73;
   --text:#E3F2FD; --text2:#B0BEC5; --text3:#90A4AE; --text4:#607D8B;
@@ -109,6 +115,7 @@ body.dark{
    tests/test_frontend/test_todo_se_lee_y_se_entra_sin_estorbos.py. */
 body.dark #p-analizar .result-area{
   --bg:#F5F7FA; --bg-card:#FFFFFF; --bg-subtle:#ECEFF1;
+  --c-verde:#047857;
   --border:#CFD8DC; --border2:#B0BEC5;
   --text:#212B36; --text2:#455A64; --text3:#546E7A; --text4:#90A4AE;
   color:var(--text);
@@ -8667,7 +8674,7 @@ async function liberarBorradorAutoPilot(glosaId){
   try{
     var r = await fetch('/autopilot/liberar/'+glosaId, {method:'POST', headers: authH()});
     var d = await r.json();
-    if(!r.ok){ toast('No se liberó', d.detail || ('HTTP '+r.status), 'error'); return; }
+    if(!r.ok){ toast('No se liberó', d.detail || (_respuestaSinExplicacion(r.status)), 'error'); return; }
     toast('✓ Liberada', 'La glosa #'+glosaId+' salió de borradores y quedó a su nombre', 'success');
     verBorradoresAutoPilot();
   }catch(e){ toast('Error', 'No se pudo liberar el borrador', 'error'); }
@@ -8684,7 +8691,7 @@ async function prepararElDia(){
     var d = await r.json();
     hideLoading && hideLoading();
     if(!r.ok || d.error){
-      toast('Error', d.error || ('HTTP ' + r.status), 'error');
+      toast('Error', d.error || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     var aplicar = d.aplicar_texto_fijo || {};
@@ -9430,7 +9437,7 @@ async function subirContratoPDF(){
       if(resultDiv){
         resultDiv.innerHTML = '<div style="background:#fee2e2;border-left:3px solid #b91c1c;padding:.7rem .9rem;border-radius:6px;font-size:.85rem;color:#991b1b;">❌ ' + escHtml(data.detail || ('El servidor respondió con error ' + r.status)) + '</div>';
       }
-      toast('Error subiendo PDF', data.detail || ('HTTP ' + r.status), 'error');
+      toast('Error subiendo PDF', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     if(resultDiv){
@@ -9667,7 +9674,7 @@ async function reintentarFilaError(lote_id, idx){
     });
     var data = await r.json();
     if(!r.ok){
-      toast('Error', data.detail || ('HTTP '+r.status), 'error');
+      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast('Reintentando', 'Fila '+er.fila+' enviada de nuevo', 'success');
@@ -9690,7 +9697,7 @@ async function cancelarLote(lote_id){
     });
     var data = await r.json();
     if(!r.ok){
-      toast('Error', data.detail || ('HTTP '+r.status), 'error');
+      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast('Lote cancelado', 'Marcado como CANCELADO', 'success');
@@ -10038,7 +10045,8 @@ async function _imXlsxOrCsvAsTSV(file){
     if(typeof XLSX === 'undefined'){
       await new Promise(function(resolve, reject){
         var s = document.createElement('script');
-        s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+        // 06-10-2026 (etapa 8): lo sirve el motor (static/vendor/LEEME.md).
+        s.src = '/static/vendor/xlsx.full.min-0.18.5.js';
         s.onload = resolve;
         s.onerror = function(){ reject(new Error('No se pudo cargar XLSX parser. Pegue las filas en el textarea como alternativa.')); };
         document.head.appendChild(s);
@@ -10276,7 +10284,7 @@ async function descargarDictamenMd(){
   try{
     var r = await fetch('/glosas/' + CURRENT_GLOSA_ID + '/dictamen.md', {headers: authH()});
     if(r.status === 400){ toast('Sin dictamen','Esta glosa no tiene dictamen generado','warning'); return; }
-    if(!r.ok){ toast('Error', 'HTTP ' + r.status, 'error'); return; }
+    if(!r.ok){ toast('Error', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob();
     var dispo = r.headers.get('content-disposition') || '';
     var m = dispo.match(/filename="([^"]+)"/);
@@ -10563,7 +10571,7 @@ async function expFactura(numero){
 async function expDescargar(url, nombre){
   try{
     var r = await fetch(url, {headers: authH()});
-    if(!r.ok){ toast('Documento', 'HTTP ' + r.status, 'error'); return; }
+    if(!r.ok){ toast('Documento', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob();
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = nombre || 'documento';
@@ -10688,7 +10696,7 @@ async function clonarGlosaActual(){
       method: 'POST', headers: authH(),
     });
     if(r.status === 403){ toast('Permiso','Solo auditor o superior','warning'); return; }
-    if(!r.ok){ toast('Error', 'HTTP ' + r.status, 'error'); return; }
+    if(!r.ok){ toast('Error', _respuestaSinExplicacion(r.status), 'error'); return; }
     var d = await r.json();
     toast('Clonada', 'Nueva glosa #' + d.id_nueva + ' creada como BORRADOR', 'success');
     cerrarModal();
@@ -10706,7 +10714,7 @@ async function verDiffVersiones(glosaId, v1Id, v2Id){
                         {headers: authH()});
     if(!r.ok){
       var er = await r.json().catch(function(){return{detail:'Error'};});
-      toast('Error', er.detail || ('HTTP ' + r.status), 'error');
+      toast('Error', er.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     var d = await r.json();
@@ -12257,6 +12265,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     }catch(e){}
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
 
+    var _noListos = resultadosHtml.filter(function(r){ return r.bloqueado; }).length;
     var out = '<div class="batch-results-wrap" style="flex:1;overflow-y:auto;overflow-x:hidden;padding:1rem 1.5rem;min-height:0;max-height:100%;width:100%;">';
     out += '<div style="background:#f0f9ff;border:2px solid #0369a1;border-radius:10px;padding:16px;margin-bottom:18px;position:sticky;top:0;z-index:10;">';
     if(faltaron.length){
@@ -12264,11 +12273,18 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
       // fallas, adentro tapaba los dictámenes que sí salieron.
       out += '<h3 style="margin:0 0 8px 0;color:#b91c1c;">⚠ Lote incompleto — ' + resultadosHtml.length + ' de ' + total + ' dictámenes generados</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Los dictámenes de abajo sí quedaron guardados en Historial / Mis Glosas. Los de la lista roja, no.</p>';
+    } else if(_noListos){
+      // 06-10-2026 (plan de estética, etapa 8): con un bloqueo, ningún
+      // indicador dice listo (decisión del 28-09). Antes salía el visto bueno
+      // verde y «listo para radicar ante la EPS» con los conceptos en «NO
+      // LISTO PARA RADICAR».
+      out += '<h3 style="margin:0 0 8px 0;color:#b45309;">⚠ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
+      out += '<p style="margin:0;font-size:.85rem;color:#334155;">Todos quedaron guardados en Historial / Mis Glosas, pero <b>' + _noListos + ' de ellos dicen «NO LISTO PARA RADICAR»</b>: ábralos y arregle lo que dice cada uno antes de radicar.</p>';
     } else {
       out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Cada concepto abajo tiene su propio dictamen. Haga clic en la barra para expandir/colapsar. Todos quedaron guardados en Historial / Mis Glosas.</p>';
     }
-    out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Tip:</b> desplázate con la rueda del mouse (o Page Down) para ver todos los dictámenes.</p>';
+    out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Consejo:</b> desplácese con la rueda del mouse (o Av Pág) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
     out += '<div style="margin-top:.8rem;padding-top:.8rem;border-top:1px solid #bae6fd;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">';
     out += '<button type="button" onclick="imprimirLoteConsolidado()" style="padding:.55rem 1rem;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(3,105,161,.3);">📄 Descargar PDF consolidado</button>';
@@ -12281,7 +12297,8 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // 24-09-2026: la portada del consolidado todavía no sabe nombrar bien los
     // conceptos que faltan (ver BITACORA, PENDIENTE); no se promete.
     out += '<span style="font-size:.75rem;color:var(--text3);flex:1;">PDF incluye los ' + resultadosHtml.length + ' dictámenes en páginas separadas'
-      + (faltaron.length ? '; NO trae los conceptos de la lista roja.' : ', listo para radicar ante la EPS.') + '</span>';
+      + (faltaron.length ? '; NO trae los conceptos de la lista roja.'
+        : (_noListos ? '; ' + _noListos + ' dicen «NO LISTO PARA RADICAR».' : ', listo para radicar ante la EPS.')) + '</span>';
     out += '</div>';
     out += '</div>';
     if(faltaron.length) out += _cajaDeLoQueFalto(faltaron);
@@ -13755,7 +13772,7 @@ async function guardarVacaciones(){
     });
     var d = {};
     try { d = await r.json(); } catch(_){}
-    if(!r.ok){ toast('Error', d.detail || 'HTTP '+r.status, 'error'); return; }
+    if(!r.ok){ toast('Error', d.detail || _respuestaSinExplicacion(r.status), 'error'); return; }
     toast('Guardado', 'Vacaciones configuradas', 'success');
     cargarVacacionesPropias();
   }catch(e){ toast('Error de red', String(e), 'error'); }
@@ -13769,7 +13786,7 @@ async function limpiarVacaciones(){
       headers:{'Content-Type':'application/json',...authH()},
       body: JSON.stringify({clear: true}),
     });
-    if(!r.ok){ toast('Error','HTTP '+r.status,'error'); return; }
+    if(!r.ok){ toast('Error',_respuestaSinExplicacion(r.status),'error'); return; }
     toast('Limpiado', 'Vacaciones borradas', 'success');
     cargarVacacionesPropias();
   }catch(e){ toast('Error de red', String(e), 'error'); }
@@ -15187,7 +15204,7 @@ async function cargarTareas(){
   lista.innerHTML = '<div style="text-align:center;color:var(--text3);padding:1.2rem;font-size:.85rem">Cargando...</div>';
   try {
     var r = await fetch('/usuarios/yo/tareas?fecha=' + encodeURIComponent(fecha), { headers: authH() });
-    if(!r.ok) throw new Error('HTTP ' + r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var data = await r.json();
     if(resumen){
       resumen.innerHTML = (data.total === 0)
@@ -15260,7 +15277,7 @@ async function crearTarea(){
       headers: Object.assign({ 'Content-Type': 'application/json' }, authH()),
       body: JSON.stringify(body),
     });
-    if(!r.ok) throw new Error('HTTP ' + r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     inp.value = '';
     await cargarTareas();
   } catch(e){
@@ -15277,7 +15294,7 @@ async function toggleTarea(id, completada){
       headers: Object.assign({ 'Content-Type': 'application/json' }, authH()),
       body: JSON.stringify({ completada: !!completada }),
     });
-    if(!r.ok) throw new Error('HTTP ' + r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     await cargarTareas();
   } catch(e){
     if(typeof toast === 'function') toast('Error', 'No se pudo actualizar: ' + e.message, 'error');
@@ -15290,7 +15307,7 @@ async function eliminarTarea(id){
     var r = await fetch('/usuarios/yo/tareas/' + id, {
       method: 'DELETE', headers: authH(),
     });
-    if(!(r.status === 204 || r.ok)) throw new Error('HTTP ' + r.status);
+    if(!(r.status === 204 || r.ok)) throw new Error(_respuestaSinExplicacion(r.status));
     await cargarTareas();
   } catch(e){
     if(typeof toast === 'function') toast('Error', 'No se pudo eliminar: ' + e.message, 'error');
@@ -15409,7 +15426,7 @@ async function guardarNotaCredito(){
     });
     if(!r.ok){
       var err = await r.json().catch(function(){ return {}; });
-      throw new Error(err.detail || ('HTTP ' + r.status));
+      throw new Error(err.detail || (_respuestaSinExplicacion(r.status)));
     }
     if(typeof toast === 'function'){
       toast('✓ Nota crédito registrada',
@@ -15432,7 +15449,7 @@ async function eliminarNotaCredito(){
     var r = await fetch('/glosas/' + NC_CTX.glosaId + '/nota-credito', {
       method: 'DELETE', headers: authH(),
     });
-    if(!(r.status === 204 || r.ok)) throw new Error('HTTP ' + r.status);
+    if(!(r.status === 204 || r.ok)) throw new Error(_respuestaSinExplicacion(r.status));
     if(typeof toast === 'function') toast('Nota crédito eliminada', '', 'info');
     cerrarModalNotaCredito();
     if(typeof loadMisGlosas === 'function') loadMisGlosas();
@@ -16385,7 +16402,7 @@ async function bulkAsignarGestor(){
     var data = {};
     try { data = await r.json(); } catch(_){}
     if(!r.ok){
-      toast('Error', data.detail || ('HTTP '+r.status), 'error');
+      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast('Asignadas', data.actualizadas + '/' + data.total_solicitadas + ' a ' + emailDestino, 'success');
@@ -16409,7 +16426,7 @@ async function bulkExportarCSV(){
     if(!r.ok){
       var data = {};
       try { data = await r.json(); } catch(_){}
-      toast('Error', data.detail || ('HTTP '+r.status), 'error');
+      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     var blob = await r.blob();
@@ -17740,7 +17757,7 @@ async function ctrMetaCargar(){
     }
     if(!r.ok){
       var err = await r.json().catch(function(){ return {}; });
-      toast('Error cargando metadatos', err.detail || ('HTTP '+r.status), 'error');
+      toast('Error cargando metadatos', err.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     var d = await r.json();
@@ -17889,7 +17906,7 @@ async function ctrMetaGuardar(){
     });
     var d = await r.json().catch(function(){ return {}; });
     if(!r.ok){
-      var msg = d.detail || ('HTTP '+r.status);
+      var msg = d.detail || (_respuestaSinExplicacion(r.status));
       if(r.status === 403) msg = 'Solo COORDINADOR o SUPER_ADMIN pueden editar metadatos';
       toast('No se pudo guardar', msg, 'error');
       return;
@@ -17942,7 +17959,7 @@ async function preAuditarGratis(){
     });
     if(!r.ok){
       var err = await r.json().catch(function(){ return {}; });
-      throw new Error(err.detail || ('HTTP ' + r.status));
+      throw new Error(err.detail || (_respuestaSinExplicacion(r.status)));
     }
     var data = await r.json();
     renderPreviewAuditoria(data);
@@ -19101,7 +19118,7 @@ async function diagReindexarSoportes(){
     var r = await fetch('/soportes-auto/reindex', {method:'POST', headers: authH()});
     var data = await r.json();
     if(!r.ok){
-      toast('Error', data.detail || ('HTTP '+r.status), 'error');
+      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast('Reindex OK', (data.facturas_indexadas||0) + ' facturas, ' + (data.archivos_indexados||0) + ' archivos', 'success');
@@ -20599,7 +20616,7 @@ async function iaHealthCheck(){
   try{
     var r = await fetch('/ia-status/health-check', {headers:authH()});
     if(!r.ok){
-      box.innerHTML = '<div style="color:#dc2626">Error: HTTP '+r.status+'</div>';
+      box.innerHTML = '<div style="color:#b91c1c">No se pudo revisar los proveedores: ' + _respuestaSinExplicacion(r.status) + '.</div>';
       return;
     }
     var d = await r.json();
@@ -22339,7 +22356,7 @@ async function subirSoportesZip(){
               '<div style="color:var(--text2);margin-top:.3rem">'+escHtml(d.detail || xhr.statusText || 'el servidor no explicó el error')+'</div>'+
             '</div>';
         }
-        toast('Error', d.detail || ('HTTP '+xhr.status), 'error');
+        toast('Error', d.detail || (_respuestaSinExplicacion(xhr.status)), 'error');
       }
       resolve();
     };
@@ -22610,7 +22627,7 @@ async function objProcesar(){
     fd.append('fecha', document.getElementById('obj-fecha').value || '');
     var r = await fetch('/objeciones-dgh/procesar', {method:'POST', headers: authH(), body: fd});
     var d = await r.json();
-    if(!r.ok) throw new Error(d.detail || ('HTTP '+r.status));
+    if(!r.ok) throw new Error(d.detail || (_respuestaSinExplicacion(r.status)));
     OBJ.resultado = d;
     estado.textContent = '';
     objPintar(d);
@@ -22632,7 +22649,7 @@ async function objDescargar(btn, cual){
     var r = await fetch(url, {headers: authH()});
     if(!r.ok){
       var d = await r.json().catch(function(){ return {}; });
-      throw new Error(d.detail || ('HTTP '+r.status));
+      throw new Error(d.detail || (_respuestaSinExplicacion(r.status)));
     }
     var blob = await r.blob();
     var nombre = cual;
@@ -22807,7 +22824,7 @@ async function gaCargarLista(){
     var url = '/glosas-adres/facturas' + (GA_PAQUETE ? '?paquete_id='+GA_PAQUETE : '');
     if(GA_FILTRO_ESTADO) url += (url.indexOf('?')>=0?'&':'?') + 'estado=' + encodeURIComponent(GA_FILTRO_ESTADO);
     var r = await fetch(url, {headers: authH()});
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     GA_LISTA = await r.json();
     gaPintarLista();
   }catch(e){
@@ -22973,7 +22990,7 @@ async function gaBuscar(){
       await gaAvisarDondeEsta(numero, caja);
       return;
     }
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     // 31-08-2026: cada factura se abre LIMPIA. El filtro es de la factura que
     // se esta mirando; si se heredara de la anterior, en una factura de pocas
     // glosas la barra del filtro no se dibuja y las filas escondidas no se
@@ -23550,7 +23567,7 @@ async function gaAsignarArea(id, area){
       body: JSON.stringify({area: area})});
     if(!r.ok){
       var e = await r.json().catch(function(){ return {}; });
-      toast('No se pudo asignar', e.detail || ('HTTP '+r.status), 'error');
+      toast('No se pudo asignar', e.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast('Área asignada', 'Esta glosa la trabaja '+area, 'success');
@@ -23588,7 +23605,7 @@ async function gaCentro(id, valor){
     var r = await fetch('/glosas-adres/glosa/'+id, {method:'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
       body: JSON.stringify({centro_costos: valor})});
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     toast('Guardado', valor ? ('Centro de costos: '+valor) : 'Centro de costos borrado', 'success');
   }catch(e){ toast('No se pudo guardar', e.message, 'error'); }
 }
@@ -23703,8 +23720,8 @@ function gaGlosaDe(id){
 // El motivo por el que el servidor rechazó el guardado, en español. Sin esto
 // el gestor solo ve «HTTP 400» y no sabe qué escribió mal.
 async function gaMotivoDelError(r){
-  try{ var d = await r.json(); return d.detail || ('HTTP '+r.status); }
-  catch(e){ return 'HTTP '+r.status; }
+  try{ var d = await r.json(); return d.detail || (_respuestaSinExplicacion(r.status)); }
+  catch(e){ return _respuestaSinExplicacion(r.status); }
 }
 
 async function gaValorAceptado(id, valor){
@@ -23797,7 +23814,7 @@ async function gaDecidir(id, valor){
     var r = await fetch('/glosas-adres/glosa/'+id, {method:'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
       body: JSON.stringify(cuerpo)});
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var extra = cuerpo.valor_aceptado > 0
       ? ' · se acepta ' + fmtCOP(cuerpo.valor_aceptado) + ' (cámbielo si fue parcial)'
       : '';
@@ -23813,7 +23830,7 @@ async function gaObservacion(id, texto, silencioso){
     var r = await fetch('/glosas-adres/glosa/'+id, {method:'POST',
       headers: Object.assign({'Content-Type':'application/json'}, authH()),
       body: JSON.stringify({observacion_tecnico: texto})});
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     gaMarcarGuardado(id);
     if(!silencioso) toast('Guardado', 'Observación guardada', 'success');
   }catch(e){ toast('No se pudo guardar la observación', e.message, 'error'); }
@@ -23859,7 +23876,7 @@ async function gaCambiarEstado(estado){
       body: JSON.stringify({estado: estado, paquete_id: GA_PAQUETE || null})});
     if(!r.ok){
       var e = await r.json().catch(function(){ return {}; });
-      toast('No se pudo cambiar el estado', e.detail || ('HTTP '+r.status), 'error');
+      toast('No se pudo cambiar el estado', e.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast(estado === 'CERRADA' ? 'Factura cerrada' : 'Factura reabierta',
@@ -23881,7 +23898,7 @@ async function gaExportarExcel(btn){
     var r = await fetch(url, {headers: authH()});
     if(!r.ok){
       var d = await r.json().catch(function(){ return {}; });
-      throw new Error(d.detail || ('HTTP '+r.status));
+      throw new Error(d.detail || (_respuestaSinExplicacion(r.status)));
     }
     var blob = await r.blob();
     var nombre = 'RTA_GLOSA_ADRES.xlsx';
@@ -23911,7 +23928,7 @@ async function gaEvidenciasZip(){
                         {headers: authH()});
     if(!r.ok){
       var e = await r.json().catch(function(){ return {}; });
-      throw new Error(e.detail || ('HTTP '+r.status));
+      throw new Error(e.detail || (_respuestaSinExplicacion(r.status)));
     }
     var cuantas = r.headers.get('X-Facturas') || '';
     var novedades = parseInt(r.headers.get('X-Novedades') || '0', 10);
@@ -23937,7 +23954,7 @@ async function gaEvidenciaPDF(){
     var url = '/glosas-adres/factura/'+encodeURIComponent(GA_DATOS.factura)+'/evidencia.pdf'+
               (GA_PAQUETE?'?paquete_id='+GA_PAQUETE:'');
     var r = await fetch(url, {headers: authH()});
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var blob = await r.blob();
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -23957,7 +23974,7 @@ async function gaVerTotales(ev){
     var url = '/glosas-adres/factura/'+encodeURIComponent(GA_DATOS.factura)+
               '?incluir_totales=true'+(GA_PAQUETE?'&paquete_id='+GA_PAQUETE:'');
     var r = await fetch(url, {headers: authH()});
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var d = await r.json();
     d.aviso_glosas_totales = '';
     GA_DATOS = d;
@@ -24007,7 +24024,7 @@ async function gaCargar(){
     if(listaFacturas) fd.append('facturas', listaFacturas);
     var r = await fetch('/glosas-adres/importar', {method:'POST', headers: authH(), body: fd});
     var d = await r.json();
-    if(!r.ok) throw new Error(d.detail || ('HTTP '+r.status));
+    if(!r.ok) throw new Error(d.detail || (_respuestaSinExplicacion(r.status)));
     estado.textContent = 'Paquete '+d.numero_paquete+': '+d.filas+' glosas en '+d.facturas+' facturas.';
     if(bitacora){
       estado.textContent += ' Cargando el detallado…';
@@ -24034,7 +24051,7 @@ async function gaCargar(){
           estado.textContent += ' OJO: '+d3.sin_asignar.length+' factura(s) del paquete quedaron sin asignar.';
         }
       }else{
-        estado.textContent += ' El reparto NO se cargó: '+(d3.detail || ('HTTP '+r3.status));
+        estado.textContent += ' El reparto NO se cargó: '+(d3.detail || (_respuestaSinExplicacion(r3.status)));
       }
     }
     GA_PAQUETE = d.paquete_id;
@@ -24474,7 +24491,7 @@ async function reasignarDeGestor(emailOrigen, totalPend){
     var d = {};
     try { d = await r.json(); } catch(_){}
     if(!r.ok){
-      toast('Error', d.detail || ('HTTP '+r.status), 'error');
+      toast('Error', d.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast('Reasignadas',
@@ -24493,7 +24510,7 @@ async function autoBalancearCarga(){
   try{
     // Listar pendientes sin auditor_email
     var r = await fetch('/glosas/historial-paginado?estado=RADICADA&per_page=100', {headers:authH()});
-    if(!r.ok){ toast('Error','HTTP '+r.status,'error'); return; }
+    if(!r.ok){ toast('Error',_respuestaSinExplicacion(r.status),'error'); return; }
     var d = await r.json();
     var sinAsignar = (d.items||[]).filter(function(g){
       return !g.gestor_nombre || g.gestor_nombre.trim() === '';
@@ -24843,7 +24860,7 @@ async function cargarMiDia(){
   });
   try{
     var r = await fetch('/mi-dia/tablero', {headers: authH()});
-    if(!r.ok) throw new Error('HTTP ' + r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var d = await r.json();
     _midiaPintarColumna('midia-responder','midia-n-responder', d.responder,
                         'Nada por responder. Todo lo que llegó ya tiene respuesta escrita.');
@@ -24941,7 +24958,7 @@ async function cargarPlata(){
   try{
     var r = await fetch('/dashboard-ejecutivo/plata-recuperada?meses=' + encodeURIComponent(meses),
                         {headers: authH()});
-    if(!r.ok) throw new Error('HTTP ' + r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     var d = await r.json();
     var t = d.total || {};
     document.getElementById('plata-glosado').textContent = fmtCOP(t.glosado);
@@ -25901,7 +25918,7 @@ async function vencCargar(){
       if(tb) tb.innerHTML='<tr><td colspan="9" class="venc-vacio">Su perfil no tiene acceso a este tablero.</td></tr>';
       return;
     }
-    if(!r.ok) throw new Error('HTTP '+r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     VENC.datos=await r.json();
     VENC.glosas=VENC.datos.glosas||[];
     vencPintarCards();
@@ -25971,7 +25988,7 @@ function vencPintarTarjetaInicio(){
 async function vencCargarTarjeta(){
   try{
     var r=await fetch('/alertas/vencimientos',{headers:authH()});
-    if(!r.ok){ avisarNoCargo('la tarjeta de glosas por vencerse', 'HTTP '+r.status); return; }
+    if(!r.ok){ avisarNoCargo('la tarjeta de glosas por vencerse', _respuestaSinExplicacion(r.status)); return; }
     VENC.datos=await r.json();
     VENC.glosas=VENC.datos.glosas||[];
     vencPintarTarjetaInicio();
@@ -26373,7 +26390,7 @@ async function conectarRustdesk(user_id){
     var r = await fetch('/usuarios/'+user_id+'/rustdesk-link', {headers:authH()});
     var data = await r.json();
     if(!r.ok){
-      toast('Error', data.detail || ('HTTP '+r.status), 'error');
+      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     // Modal con instrucciones (RustDesk debe estar instalado del lado tecnico)
@@ -26428,7 +26445,7 @@ async function configurarMiRustdesk(){
     });
     var data = await r.json();
     if(!r.ok){
-      toast('Error', data.detail || ('HTTP '+r.status), 'error');
+      toast('Error', data.detail || (_respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     toast('RustDesk guardado', nuevoId ? 'ID '+nuevoId+' configurado' : 'Borrado', 'success');
@@ -27047,7 +27064,7 @@ async function armarVer(){
   try{
     var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
-    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     armarPintarParte(await r.json());
     armarEstado('','');
   }catch(e){ armarEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
@@ -27058,7 +27075,7 @@ async function armarDescargar(){
   try{
     var r = await fetch('/conciliaciones/acta-excel/armar', {method:'POST', headers: authH(), body: fd});
     if(r.status===403){ armarEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
-    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var parte = {};
     try{ parte = JSON.parse(r.headers.get('X-Acta-Parte')||'{}'); }catch(_){}
     var blob = await r.blob();
@@ -27089,7 +27106,7 @@ async function mesaAbrir(){
   armarEstado('Armando la mesa…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/mesa/abrir', {method:'POST', headers: authH(), body: fd});
-    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); armarEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     MESA = await r.json();
     var origen = MESA.entrada ? armarOrigen(MESA.entrada) + '. ' : '';
     var porDecidir = (MESA.entrada && MESA.entrada.total_avisos)
@@ -27122,7 +27139,7 @@ async function mesaCargar(id){
   try{
     var r = await fetch('/conciliaciones/mesa/' + id, {headers: authH()});
     if(!r.ok){ var e0 = await r.json().catch(function(){return {}});
-      mesaEstado('No se pudo abrir esa mesa: ' + escHtml(e0.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+      mesaEstado('No se pudo abrir esa mesa: ' + escHtml(e0.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     MESA = await r.json();
     mesaPintar();
     mesaEstado('','');
@@ -27351,7 +27368,7 @@ async function mesaGuardarFirmas(){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      mesaEstado('No se guardaron las firmas: ' + escHtml(e.detail||('HTTP '+r.status)),'auto-error');
+      mesaEstado('No se guardaron las firmas: ' + escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error');
       return;
     }
     MESA.firmas = (await r.json()).firmas;
@@ -27474,7 +27491,7 @@ async function mesaGestionar(lineaId){
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/linea/' + lineaId, {headers: authH()});
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      cuerpo.innerHTML = '<p class="auto-error">' + escHtml(e.detail || ('HTTP ' + r.status)) + '</p>';
+      cuerpo.innerHTML = '<p class="auto-error">' + escHtml(e.detail || (_respuestaSinExplicacion(r.status))) + '</p>';
       return;
     }
     mesaPintarPanel(await r.json());
@@ -27700,7 +27717,7 @@ async function mesaComentar(lineaId){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      toast('No se guardó', escHtml(e.detail || ('HTTP ' + r.status)), 'error'); return;
+      toast('No se guardó', escHtml(e.detail || (_respuestaSinExplicacion(r.status))), 'error'); return;
     }
     mesaGestionar(lineaId);
   }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
@@ -27715,7 +27732,7 @@ async function mesaGuardar(lineaId, cambios, casilla){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      mesaEstado('No se guardó: ' + escHtml(e.detail||('HTTP '+r.status)),'auto-error');
+      mesaEstado('No se guardó: ' + escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error');
       return;
     }
     var d = await r.json();
@@ -27758,7 +27775,7 @@ async function mesaDescargar(){
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()});
     if(!r.ok){ var e1 = await r.json().catch(function(){return {}});
-      mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+      mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
@@ -27773,7 +27790,7 @@ async function mesaDescargarOptimizada(){
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()});
     if(!r.ok){ var e3 = await r.json().catch(function(){return {}});
-      mesaEstado('No se pudo generar el acta optimizada: ' + escHtml(e3.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+      mesaEstado('No se pudo generar el acta optimizada: ' + escHtml(e3.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
     var pendientes = parseInt(r.headers.get('X-Renglones-Pendientes')||'0', 10) || 0;
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
@@ -27800,7 +27817,7 @@ async function mesaCerrar(){
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/cerrar', {method:'POST', headers: authH()});
     if(!r.ok){ var e2 = await r.json().catch(function(){return {}});
-      mesaEstado('No se pudo cerrar: ' + escHtml(e2.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+      mesaEstado('No se pudo cerrar: ' + escHtml(e2.detail || (_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var d = await r.json();
     MESA.estado = 'CERRADA';
     mesaPintar(); mesaListar();
@@ -27848,7 +27865,7 @@ async function actaxRevisar(){
     var fd = new FormData(); fd.append('archivo', f);
     var r = await fetch('/conciliaciones/acta-excel/revisar', {method:'POST', headers: authH(), body: fd});
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
-    if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var d = await r.json();
     var cop = function(v){ return fmtCOP(v||0); };
     var html = '<div class="auto-resumen"><b>' + escHtml(d.entidad||'Acta') + '</b> · ' + d.facturas + ' facturas · ' + d.lineas + ' líneas de glosa'
@@ -27877,7 +27894,7 @@ async function actaxOptimizar(){
     var fd = new FormData(); fd.append('archivo', f);
     var r = await fetch('/conciliaciones/acta-excel/optimizar', {method:'POST', headers: authH(), body: fd});
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
-    if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var blob = await r.blob();
     var m = (r.headers.get('content-disposition')||'').match(/filename="([^"]+)"/);
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -27898,7 +27915,7 @@ async function actaxPdf(){
     var fd = new FormData(); fd.append('archivo', f);
     var r = await fetch('/conciliaciones/acta-excel/pdf', {method:'POST', headers: authH(), body: fd});
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
-    if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
+    if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||(_respuestaSinExplicacion(r.status))),'auto-error'); return; }
     var html = await r.text();
     var w = window.open('', '_blank');
     w.document.write(html); w.document.close();
@@ -27923,7 +27940,7 @@ async function descargarAuditCsv(){
   try{
     var r = await fetch(url, { headers: authH() });
     if(r.status === 403){ toast('Permiso','Solo coordinador/admin','warning'); return; }
-    if(!r.ok){ toast('Error', 'HTTP ' + r.status, 'error'); return; }
+    if(!r.ok){ toast('Error', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob();
     var dispo = r.headers.get('content-disposition') || '';
     var m = dispo.match(/filename="([^"]+)"/);
@@ -27945,7 +27962,7 @@ async function descargarBackupDb(){
   try{
     var r = await fetch('/admin/backup-db.json', { headers: authH() });
     if(r.status === 403){ toast('Permiso','Solo SUPER_ADMIN puede generar backup','warning'); return; }
-    if(!r.ok){ toast('Error', 'HTTP ' + r.status, 'error'); return; }
+    if(!r.ok){ toast('Error', _respuestaSinExplicacion(r.status), 'error'); return; }
     var blob = await r.blob();
     var dispo = r.headers.get('content-disposition') || '';
     var m = dispo.match(/filename="([^"]+)"/);
@@ -28606,7 +28623,7 @@ function _spotComandos(query){
         toast('Buscando glosas', desde+' → '+hasta, 'info');
         try {
           var r = await fetch('/glosas/historial-paginado?fecha_desde='+desde+'&fecha_hasta='+hasta+'&per_page=100', {headers:authH()});
-          if(!r.ok) throw new Error('HTTP '+r.status);
+          if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
           var d = await r.json();
           var ids = (d.items||[]).map(function(g){return g.id;});
           if(!ids.length){ toast('Vacío','No hay glosas en '+desde+' → '+hasta,'warning'); return; }
@@ -30582,7 +30599,7 @@ function preAudPintarTabla(lista){
 
 function preAudPedir(url){
   return fetch(url, {headers: authH()}).then(function(r){
-    if(!r.ok) throw new Error('HTTP ' + r.status);
+    if(!r.ok) throw new Error(_respuestaSinExplicacion(r.status));
     return r.json();
   });
 }
