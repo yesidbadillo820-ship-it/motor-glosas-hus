@@ -304,6 +304,12 @@ def test_la_pantalla_de_verdad(tmp_path):
         fallas.append(f"«Etapa» no se elige con el teclado: {cel['teclado']}")
     if not gestor["deteccion_despues"]:
         fallas.append("después de un resultado, la detección automática ya no sale")
+    etiquetas = gestor["etiquetas"]
+    if etiquetas["for_sin_campo"]:
+        fallas.append(f"etiquetas enlazadas a un campo que no existe: {etiquetas['for_sin_campo']}")
+    for e in etiquetas["sueltas"]:
+        if e["campo_al_lado"] or e["campos_en_su_caja"] == 1:
+            fallas.append(f"la etiqueta «{e['texto']}» tiene un solo campo y no está enlazada a él")
 
     # Etapa 2 — que hable como el hospital.
     for palabra in PROHIBIDO_EN_PANTALLA:
@@ -419,6 +425,15 @@ class TestEnElCodigo:
             r"desplázate|fíjate|asegúrate|acuérdate|olvídate|dirígete|suscríbete)\b",
             re.I,
         )
+        # El «tú», que lo de arriba no veía (06-10, etapa 9): «Abre una glosa
+        # primero», «Escribe al menos unas palabras», «Cuéntanos…», «Tú» en la
+        # barra de Mi desempeño. De usted es «Abra», «Escriba», «Cuéntenos».
+        tuteo = re.compile(
+            r"(?:^\W*|[.!?:]\s+)(?:Escribe|Selecciona|Pega|Abre una|Marca(?= al menos| glosas|\s*<b>|\s*\")|"
+            r"Ingresa|Indica|Completa|Presiona|Intenta|Sube|Agrega|Copia con|Verifica que|"
+            r"Reporta|Cuéntanos|Cárgalo|Pégalo)\b"
+            r"|\b(?:esperabas|pídele|necesites|tipeaste|Volviste|tuya|tuyo|Tú|vuelve a refinar|o usa el botón)\b"
+        )
         hallados = []
         for n, linea in enumerate(html.splitlines(), 1):
             if linea.strip().startswith(("//", "<!--", "*", "/*")):
@@ -432,7 +447,7 @@ class TestEnElCodigo:
                 for m in segunda_persona.finditer(texto):
                     if m.group(0).lower() not in no_son_verbos:
                         hallados.append(f"renglón {n}: «{m.group(0)}» en «{texto[:80]}»")
-                for rx in (pronombres, pegados):
+                for rx in (pronombres, pegados, tuteo):
                     for m in rx.finditer(texto):
                         hallados.append(f"renglón {n}: «{m.group(0)}» en «{texto[:80]}»")
         assert not hallados, "\n".join(hallados)
@@ -590,6 +605,37 @@ class TestEnElCodigo:
             and 'type="hidden"' not in m.group(3)
         ]
         assert not sueltas, sueltas[:5]
+
+    @pytest.mark.parametrize(
+        "etiqueta,campo",
+        [
+            ("Texto de la glosa", "f-glosa"),
+            ("Soportes PDF", "f-pdf"),
+            ("1. Glosas de la entidad", "obj-file-entidad"),
+            ("2. Servicios facturados del DGH", "obj-file-dgh"),
+            ("Modalidades tarifarias pactadas", "cm-modalidad-input"),
+            ("Archivo de facturas del paquete", "ga-file-facturas"),
+            ("Reparto del área", "ga-file-reparto"),
+        ],
+    )
+    def test_la_etiqueta_con_un_solo_campo_mas_abajo_tambien(self, html, etiqueta, campo):
+        """Etapa 9: siete etiquetas tienen su único campo unas líneas más
+        abajo (después de una ayuda o de una barra de botones), no justo al
+        lado. Entre ellas, la del campo principal: «Texto de la glosa»."""
+        m = re.search(r"<label\b([^>]*)>\s*" + re.escape(etiqueta), html)
+        assert m, f"no se encontró la etiqueta «{etiqueta}»"
+        assert f'for="{campo}"' in m.group(1)
+        assert html.count(f'id="{campo}"') == 1
+
+    def test_el_formulario_no_nombra_al_proveedor_de_la_ia(self, html):
+        """Etapa 2, lo que quedaba en las opciones avanzadas (06-10): «manda
+        los PDFs binarios directos a Claude (~3-5x tokens… fonts raros)». La
+        prueba del navegador no lo veía porque esas opciones arrancan
+        cerradas. Se lee todo el formulario, con las ayudas que salen al pasar
+        el ratón."""
+        formulario = html.split('id="p-analizar"', 1)[1].split('id="result-area"', 1)[0]
+        for palabra in ("Claude", "Anthropic", "Gemini", "Groq", "tokens", "binarios", "fonts"):
+            assert palabra not in formulario, palabra
 
     def test_en_el_celular_el_formulario_va_arriba(self, html):
         partes = html.split("@media (max-width:760px){\n  #p-analizar.panel.active{", 1)

@@ -33,7 +33,7 @@
     const el = document.createElement('div');
     el.className = 'sds-focus-indicator';
     el.textContent = 'Modo Enfocado';
-    el.title = 'Presiona Esc para salir';
+    el.title = 'Presione Esc para salir';
     el.addEventListener('click', desactivarModoEnfocado);
     document.body.appendChild(el);
   }

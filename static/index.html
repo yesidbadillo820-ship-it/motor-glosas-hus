@@ -2967,7 +2967,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <!-- BLOQUE 3 · CONTENIDO (lo esencial, siempre visible) -->
           <div class="sb-section pa-sec-clean">
             <div class="field pa-field-tight">
-              <label class="pa-lbl-tiny">Texto de la glosa <span style="color:#ef4444">*</span></label>
+              <label for="f-glosa" class="pa-lbl-tiny">Texto de la glosa <span style="color:#ef4444">*</span></label>
               <div class="pa-glosa-toolbar pa-tb-clean">
                 <button type="button" class="pa-tbtn" onclick="paPegarCorreoEPS()" title="Pegue el correo crudo de la EPS y la app extrae EPS, código, valor, factura, radicado y motivo">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M16 2v4M8 2v4M4 10h16"/></svg>
@@ -2996,7 +2996,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <div id="cups-buscador-sugerencias" style="display:none;margin-top:.3rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg, #fff);max-height:240px;overflow-y:auto;"></div>
             </div>
             <div class="field pa-field-tight">
-              <label class="pa-lbl-tiny">Soportes PDF <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">hasta 10 / 15MB c/u</span></label>
+              <label for="f-pdf" class="pa-lbl-tiny">Soportes PDF <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">hasta 10 / 15MB c/u</span></label>
               <div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;">
                 <input type="file" id="f-pdf" multiple accept=".pdf" onchange="validarPDFs(this)" style="flex:1;min-width:160px;padding:.35rem .55rem;font-size:.72rem"/>
                 <button type="button" class="pa-tbtn" onclick="limpiarSoportesPDF()" title="Quitar todos los PDFs">
@@ -3016,7 +3016,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             <div class="pa-acc-body">
               <label style="display:flex;align-items:flex-start;gap:.45rem;cursor:pointer;font-size:.72rem;color:var(--text2);text-transform:none;letter-spacing:0;font-weight:400;line-height:1.4;">
                 <input type="checkbox" id="f-multimodal" style="margin-top:.15rem;flex-shrink:0;width:14px;height:14px;cursor:pointer;"/>
-                <span><b>Lectura PDF avanzada</b> — manda los PDFs binarios directos a Claude (~3-5x tokens, pero lee tablas/escaneos/fonts raros). Útil cuando el dictamen sale flojo en lo documental.</span>
+                <span><b>Lectura PDF avanzada</b> — le manda a la IA los PDF completos, no solo el texto. Lee mejor las tablas, los escaneos y las letras raras, pero cuesta de 3 a 5 veces más. Úsela cuando el dictamen sale flojo en lo documental.</span>
               </label>
             </div>
           </details>
@@ -3643,13 +3643,13 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div class="chart-card" style="padding:1.1rem;margin-bottom:1rem">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
             <div>
-              <label style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
+              <label for="obj-file-entidad" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
               <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, ADRES o el acta del portal VCO). Se reconoce solo. De EMSSANAR son los PDF: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
               <input type="file" id="obj-file-entidad" accept=".xlsx,.xlsm,.pdf" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
               <div id="obj-cuantos" style="font-size:.72rem;color:var(--text3);margin-top:.3rem"></div>
             </div>
             <div>
-              <label style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">2. Servicios facturados del DGH</label>
+              <label for="obj-file-dgh" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">2. Servicios facturados del DGH</label>
               <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El export con <code>FACTURA</code>, <code>SERVICIOS DGH</code> y <code>Vr_SERVICIO</code>. Sin él no hay cruce.</div>
               <input type="file" id="obj-file-dgh" accept=".xlsx,.xlsm" onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
             </div>
@@ -3722,7 +3722,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         </div>
         <label for="ga-file-reporte" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Reporte de glosas del ADRES (obligatorio)</label>
         <input type="file" id="ga-file-reporte" accept=".xlsx,.xlsm" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
-        <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Archivo de facturas del paquete (muy recomendado)</label>
+        <label for="ga-file-facturas" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Archivo de facturas del paquete (muy recomendado)</label>
         <div style="font-size:.72rem;color:var(--text3);margin-bottom:.25rem">
           <code>FACTURAS PAQUETE NNNNN_NN FACTURAS.xlsx</code> — trae la cifra oficial de glosa por factura.
           Sin él, los totales salen inflados: el reporte del ADRES repite renglones.
@@ -3732,7 +3732,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <input type="file" id="ga-file-macro" accept=".xlsx,.xlsm" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
         <label for="ga-file-bitacora" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Bitácora del ajustador de detallados (opcional — CSV)</label>
         <input type="file" id="ga-file-bitacora" accept=".csv" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
-        <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Reparto del área (opcional — quién audita cada factura)</label>
+        <label for="ga-file-reparto" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Reparto del área (opcional — quién audita cada factura)</label>
         <div style="font-size:.72rem;color:var(--text3);margin-bottom:.25rem">
           Tabla de tres columnas: <code>FACTURA</code>, <code>PROFESIONAL</code> (la médica) y
           <code>TECNICO</code> (el gestor). Sin esto la columna Gestor sale «(sin gestor asignado)».
@@ -4403,9 +4403,9 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                 <div class="ctr-meta-hint">Máx 5000 caracteres — la IA cita los primeros 400 en el dictamen.</div>
               </div>
               <div class="field span-2">
-                <label>Modalidades tarifarias pactadas</label>
+                <label for="cm-modalidad-input">Modalidades tarifarias pactadas</label>
                 <div class="ctr-meta-chips" id="cm-modalidades" onclick="document.getElementById('cm-modalidad-input').focus()">
-                  <input id="cm-modalidad-input" onkeydown="ctrMetaChipKey(event)" placeholder="Escribe y presiona Enter (ej: TARIFA PROPIA ESE, SOAT UVB)"/>
+                  <input id="cm-modalidad-input" onkeydown="ctrMetaChipKey(event)" placeholder="Escriba y presione Enter (ej: TARIFA PROPIA ESE, SOAT UVB)"/>
                 </div>
                 <div class="ctr-meta-hint">Enter o coma agrega · × quita · Backspace borra la última.</div>
               </div>
@@ -4584,7 +4584,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <th>Contrato</th><th>Fuente</th><th>Acciones</th>
             </tr></thead>
             <tbody id="tar-body">
-              <tr class="empty-row"><td colspan="9">Sin tarifas cargadas. Sube un Excel o CSV arriba.</td></tr>
+              <tr class="empty-row"><td colspan="9">Sin tarifas cargadas. Suba un Excel o CSV arriba.</td></tr>
             </tbody>
           </table>
         </div>
@@ -5601,7 +5601,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
       <span class="spot-kbd">ESC</span>
     </div>
     <div class="spot-results" id="spot-results">
-      <div class="spot-empty">Escribe para buscar en todo el sistema</div>
+      <div class="spot-empty">Escriba para buscar en todo el sistema</div>
     </div>
   </div>
 </div>
@@ -5639,7 +5639,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <button class="refinar-chip" onclick="refinarSugerencia('Agrega la Sentencia T-760 de 2008 como fundamento')">Citar T-760</button>
         <button class="refinar-chip" onclick="refinarSugerencia('Simplifica el lenguaje técnico sin perder la base jurídica')">Simplificar</button>
       </div>
-      <textarea id="refinar-msg" placeholder="Escribe la instrucción para refinar (ej: 'acorta la conclusión', 'cita también Ley 1751/2015 art. 17', 'tono más conciliador')…" rows="2"></textarea>
+      <textarea id="refinar-msg" placeholder="Escriba la instrucción para refinar (ej: 'acorta la conclusión', 'cita también Ley 1751/2015 art. 17', 'tono más conciliador')…" rows="2"></textarea>
       <div class="refinar-actions">
         <label class="bulk-chk"><input type="checkbox" id="refinar-guardar"/> Guardar al aplicar</label>
         <button class="btn btn-primary btn-sm" onclick="aplicarRefinar()">Refinar</button>
@@ -7463,7 +7463,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:1rem">
       <div>
         <div style="font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:.2rem">💡 Su opinión cuenta</div>
-        <div style="font-size:.78rem;color:var(--text3)">Reporta un fallo, sugiere una mejora o comparte una idea</div>
+        <div style="font-size:.78rem;color:var(--text3)">Reporte un fallo, sugiera una mejora o comparta una idea</div>
       </div>
       <button onclick="cerrarModalSugerencia()" class="btn btn-ghost" style="font-size:1.1rem;padding:.2rem .55rem" title="Cerrar">×</button>
     </div>
@@ -7499,7 +7499,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 
       <div>
         <label for="fb-desc" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Descripción *</label>
-        <textarea id="fb-desc" rows="5" placeholder="Cuéntanos los pasos para reproducirlo, qué esperabas y qué pasó realmente"
+        <textarea id="fb-desc" rows="5" placeholder="Cuéntenos los pasos para reproducirlo, qué esperaba y qué pasó realmente"
           style="width:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;background:var(--bg-card);color:var(--text);margin-top:.25rem;font-family:inherit;resize:vertical"></textarea>
       </div>
 
@@ -7574,7 +7574,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
   <div class="cp-box">
     <div class="cp-search">
       <svg class="i i-md" viewBox="0 0 24 24" style="color:var(--text3)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="text" id="cp-input" placeholder="Escribe para buscar acciones, secciones, herramientas…" oninput="filtrarCommandPalette(this.value)" onkeydown="handleCpKeyDown(event)"/>
+      <input type="text" id="cp-input" placeholder="Escriba para buscar acciones, secciones, herramientas…" oninput="filtrarCommandPalette(this.value)" onkeydown="handleCpKeyDown(event)"/>
       <span class="kbd-hint">ESC</span>
     </div>
     <div class="cp-list" id="cp-list"></div>
@@ -9953,7 +9953,7 @@ function _imRenderPreviewModal(data){
 async function confirmarImportMasiva(){
   var resBox = document.getElementById('im-result');
   if(!IM_STATE.texto_procesado){
-    toast('Sin datos', 'Haga click primero en Previsualizar lote', 'warning');
+    toast('Sin datos', 'Haga clic primero en Previsualizar lote', 'warning');
     return;
   }
   resBox.innerHTML = '<div style="background:#fef3c7;border-left:3px solid #d97706;padding:.7rem .9rem;border-radius:6px;font-size:.8rem;color:#7c2d12;">⏳ Enviando lote a procesar...</div>';
@@ -10235,7 +10235,7 @@ async function subirTarifasCSV(){
   var epsDefault = (document.getElementById('tar-eps-default') || {}).value || '';
   var resultDiv = document.getElementById('tar-import-result');
   if(!input || !input.files || !input.files.length){
-    toast('Sin archivo', 'Selecciona un CSV primero', 'warning');
+    toast('Sin archivo', 'Seleccione un CSV primero', 'warning');
     return;
   }
   // Anti-doble-click
@@ -10360,7 +10360,7 @@ async function verHistorialVersiones(){
 
 // R69 P3: descarga el dictamen actual como archivo Markdown
 async function descargarDictamenMd(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   try{
     var r = await fetch('/glosas/' + CURRENT_GLOSA_ID + '/dictamen.md', {headers: authH()});
     if(r.status === 400){ toast('Sin dictamen','Esta glosa no tiene dictamen generado','warning'); return; }
@@ -10759,7 +10759,7 @@ function expPintar(){
 // El botón «Timeline» de las glosas ahora abre la pantalla Expediente
 // (antes abría un popup aparte con document.write).
 function verTimelineGlosa(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   var id = CURRENT_GLOSA_ID;
   if(typeof cerrarModal === 'function'){ try{ cerrarModal(); }catch(_e){} }
   var btn = document.getElementById('sn-expediente');
@@ -10769,7 +10769,7 @@ function verTimelineGlosa(){
 
 // R65 P2: clona la glosa actual y abre el modal de la nueva
 async function clonarGlosaActual(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   if(!confirm('¿Clonar esta glosa como BORRADOR?\n\nSe copiará: paciente, EPS, factura, código, CUPS y servicio.\n\nNO se copiará: dictamen ni valores monetarios (los digitas según el caso nuevo).')) return;
   try{
     var r = await fetch('/glosas/' + CURRENT_GLOSA_ID + '/clonar', {
@@ -11052,7 +11052,7 @@ async function liquidarManual(modalidad, pct, anio){
 
 async function consultarNormativa(){
   var pregunta = (document.getElementById('cn-pregunta').value || '').trim();
-  if(!pregunta){ toast('Info','Escribe una pregunta','info'); return; }
+  if(!pregunta){ toast('Info','Escriba una pregunta','info'); return; }
   var cont = document.getElementById('cn-resultados');
   cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Consultando biblioteca normativa…</div>';
   try{
@@ -11120,7 +11120,7 @@ async function consultarNormativa(){
     }
 
     if(!html){
-      cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intenta con otros términos.</div>';
+      cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intente con otros términos.</div>';
       return;
     }
     cont.innerHTML = html;
@@ -11511,7 +11511,7 @@ function toggleModoFocus(force){
   document.body.classList.toggle('focus-mode', active);
   document.getElementById('focus-exit').style.display = active ? '' : 'none';
   if(active){
-    toast('Modo Focus activado','Presiona Esc para salir','info');
+    toast('Modo enfocado activado','Presione Esc para salir','info');
   }
 }
 
@@ -12738,7 +12738,7 @@ function cambiarTemaFestivo(clave){
       if(msg) msg.style.display = 'none';
       if(icon) icon.textContent = '⚖️';
       if(fest) fest.textContent = '';
-      toast('Tema desactivado','Volviste a la detección automática por fecha','info');
+      toast('Tema desactivado','Volvió a la detección automática por fecha','info');
       // Si hoy cae en festividad, aplicar de nuevo
       aplicarTemaFestivo();
       return;
@@ -13290,7 +13290,7 @@ async function enviarCambioPassword(){
   var errEl = document.getElementById('chpw-error');
   errEl.style.display = 'none';
   if(!actual || !nueva || !conf){
-    errEl.textContent = 'Completa todos los campos';
+    errEl.textContent = 'Complete todos los campos';
     errEl.style.display = 'block'; return;
   }
   if(nueva !== conf){
@@ -13451,7 +13451,7 @@ function renderPrefillSoportes(d){
     + '<span style="color:'+confColor+';font-size:.7rem">confianza '+conf+'%</span>'
     + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;align-items:center">' + chipsHtml + '</div>'
-    + '<div style="margin-top:.3rem;color:var(--text3);font-size:.68rem">Clic en un chip para usar ese valor. No sobrescribe lo que ya tipeaste.</div>';
+    + '<div style="margin-top:.3rem;color:var(--text3);font-size:.68rem">Clic en un chip para usar ese valor. No reemplaza lo que ya escribió.</div>';
 }
 
 function confirmarPrefillSoporte(targetId, value, campo, btn){
@@ -13664,7 +13664,7 @@ document.addEventListener('keydown', function(e){
 // ─── MULTI-CONCEPTO ─────────────────────────────────────────────
 async function analizarMultiConcepto(){
   var txt = (document.getElementById('mc-texto').value || '').trim();
-  if(txt.length < 10){ toast('Info','Pega texto de al menos 10 caracteres','info'); return; }
+  if(txt.length < 10){ toast('Info','Pegue un texto de al menos 10 caracteres','info'); return; }
   var cont = document.getElementById('mc-resultado');
   cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Analizando…</div>';
   try{
@@ -13754,8 +13754,8 @@ async function correrSimulador(){
   var texto = (document.getElementById('sim-texto').value || '').trim();
   var codigo = (document.getElementById('sim-codigo').value || '').trim().toUpperCase();
   var eps = (document.getElementById('sim-eps').value || '').trim();
-  if(!texto || texto.length < 10){ toast('Info','Pega el texto de la glosa','info'); return; }
-  if(!codigo){ toast('Info','Indica el código (ej. TA0801)','info'); return; }
+  if(!texto || texto.length < 10){ toast('Info','Pegue el texto de la glosa','info'); return; }
+  if(!codigo){ toast('Info','Indique el código (ej. TA0801)','info'); return; }
   var cont = document.getElementById('sim-resultado');
   cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Calculando 5 escenarios…</div>';
   var escenarios = ['con_contrato','con_pdf','extemporanea','ratificacion','todo_favorable'];
@@ -14375,7 +14375,7 @@ async function abrirBorradorModal(glosaId){
       btn.disabled = false;
       btn.onclick = function(){
         navigator.clipboard.writeText(d.borrador || '').then(function(){
-          if(typeof toast === 'function') toast('Copiado','Pega el borrador donde lo necesites','success');
+          if(typeof toast === 'function') toast('Copiado','Pegue el borrador donde lo necesite','success');
           btn.textContent = '✓ Copiado';
           setTimeout(function(){ btn.textContent = 'Copiar al portapapeles'; }, 1800);
         }, function(){
@@ -14936,7 +14936,7 @@ async function cargarMiDesempenoPremium(){
       if(barEl){
         var maxV = Math.max(tu.tasa_levantamiento_pct||0, eq.tasa_levantamiento_promedio_pct||0, 1);
         barEl.innerHTML =
-          '<div style="font-size:.7rem;color:var(--text3);margin-bottom:.15rem">Tú</div>'+
+          '<div style="font-size:.7rem;color:var(--text3);margin-bottom:.15rem">Usted</div>'+
           '<div style="height:8px;background:var(--bg-subtle);border-radius:4px;overflow:hidden">'+
             '<div style="width:'+((tu.tasa_levantamiento_pct||0)/maxV*100)+'%;height:100%;background:var(--c-teal2)"></div>'+
           '</div>'+
@@ -15288,7 +15288,7 @@ async function cargarTareas(){
     var data = await r.json();
     if(resumen){
       resumen.innerHTML = (data.total === 0)
-        ? 'Sin tareas para esta fecha. Agrega la primera abajo.'
+        ? 'Sin tareas para esta fecha. Agregue la primera abajo.'
         : ('Total: <b>' + data.total + '</b> · Pendientes: <b style="color:#dc2626">' +
            data.pendientes + '</b> · Completadas: <b style="color:#16a34a">' +
            data.completadas + '</b>');
@@ -15983,7 +15983,7 @@ function _renderMisGlosas(dataRaw){
           + '<div class="es-emoji">🎉</div>'
           + '<div class="es-title">¡Todo al día!</div>'
           + '<div class="es-hint">No tiene glosas pendientes en este momento. '
-          + 'Buen trabajo — la EPS no va a operar el silencio en contra tuya hoy.</div>'
+          + 'Buen trabajo — la EPS no va a operar el silencio en su contra hoy.</div>'
           + '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.2rem">'
           + '<button class="btn-sm ghost" onclick="setMisFiltro(\'respondidas\')">Ver respondidas</button> '
           + '<button class="btn-sm ghost" onclick="setMisFiltro(\'todas\')">Ver todas</button>'
@@ -15997,7 +15997,7 @@ function _renderMisGlosas(dataRaw){
         '</svg>' +
         '<div style="font-size:.95rem;font-weight:600;color:var(--text2);margin-bottom:.25rem">Sin glosas asignadas</div>' +
         '<div style="max-width:480px;margin:0 auto 1rem auto;line-height:1.6">' +
-          'Si esperabas ver alguna, pídele a un administrador que revise el campo ' +
+          'Si esperaba ver alguna, pídale a un administrador que revise el campo ' +
           '<b>Nombre</b> de su usuario. Debe coincidir con la columna ' +
           '<code>GESTOR</code> del Excel (ej: "YESID PEREZ").' +
         '</div>' +
@@ -16228,7 +16228,7 @@ async function _pintarBadgesTasaMisGlosas(ids){
 // pendientes en bloque.
 async function marcarRespondidasLote(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa con el checkbox','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa en su casilla','warning'); return; }
   if(ids.length > 500){ toast('Demasiadas','Máximo 500 por lote','warning'); return; }
   if(!confirm('Marcar ' + ids.length + ' glosa(s) como RESPONDIDAS?\n\n'
     + 'Saldrán de la bandeja "Pendientes" y quedarán en "Respondidas". '
@@ -16258,7 +16258,7 @@ async function marcarRespondidasLote(){
 // devuelve a workflow_state=RADICADA (Pendientes) para regenerar.
 async function reabrirParaCorregirLote(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa con el checkbox','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa en su casilla','warning'); return; }
   if(ids.length > 200){ toast('Demasiadas','Máximo 200 por reapertura','warning'); return; }
   // El motivo es obligatorio y el servidor ahora lo exige (mínimo 8
   // caracteres). Antes tenía un valor por defecto en el backend, así que una
@@ -16303,7 +16303,7 @@ async function reabrirParaCorregirLote(){
 // ─── Sprint #4 — Decisión EPS en lote ───────────────────────────────
 async function decisionEpsLote(decision){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa con el checkbox','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa en su casilla','warning'); return; }
   if(ids.length > 500){ toast('Demasiadas','Máximo 500 por lote','warning'); return; }
   var verbo = decision === 'LEVANTADA' ? 'LEVANTÓ (aceptó nuestra defensa)'
            : decision === 'RATIFICADA' ? 'RATIFICÓ (rechazó nuestra defensa)'
@@ -16433,7 +16433,7 @@ function limpiarSeleccionLote(){
 // ─── BULK F2: asignar selección a otro gestor + exportar a CSV ─────
 async function bulkAsignarGestor(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca glosas con los checkboxes','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque las glosas en sus casillas','warning'); return; }
   if(ids.length > 200){ toast('Demasiadas','Máximo 200 por bulk','warning'); return; }
   // Cargar lista de auditores activos para el dropdown
   var users = [];
@@ -16495,7 +16495,7 @@ async function bulkAsignarGestor(){
 
 async function bulkExportarCSV(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca glosas con los checkboxes','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque las glosas en sus casillas','warning'); return; }
   if(ids.length > 1000){ toast('Demasiadas','Máximo 1000 por export','warning'); return; }
   try{
     var r = await fetch('/glosas/bulk/exportar-csv', {
@@ -16537,7 +16537,7 @@ async function bulkExportarCSV(){
 
 async function generarRespuestasLote(idsForzados, forzarSobrescribir){
   var ids = Array.isArray(idsForzados) && idsForzados.length ? idsForzados.slice() : _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa','warning'); return; }
   if(ids.length > 100){ toast('Demasiadas','Máximo 100 por lote','warning'); return; }
   var sobre = forzarSobrescribir === true
     || (document.getElementById('bulk-sobrescribir') && document.getElementById('bulk-sobrescribir').checked);
@@ -16655,8 +16655,8 @@ function _bulkMostrarResultado(d, eraSobrescribir){
     html += '<div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:10px;font-size:12px;color:#78350f;margin-bottom:10px;line-height:1.5;">'
          +  '<b>¿Por qué se saltaron?</b><br/>'
          +  'Las ' + saltadas + ' glosa(s) ya tienen un dictamen generado previamente. '
-         +  'Marca <b>«Regenerar aunque ya tengan dictamen»</b> antes de lanzar el lote, '
-         +  'o usa el botón de abajo para regenerarlas ahora.'
+         +  'Marque <b>«Regenerar aunque ya tengan dictamen»</b> antes de lanzar el lote, '
+         +  'o use el botón de abajo para regenerarlas ahora.'
          +  '</div>';
   } else if(saltadas > 0 && saltadasPorDictamen.length){
     html += '<div style="font-size:12px;color:#6b7280;margin-bottom:8px;">'
@@ -16807,7 +16807,7 @@ async function marcarRadicadaUI(id){
   var numero = prompt('N° de radicado asignado por la entidad (obligatorio):');
   if(numero === null) return; // cancelado
   numero = (numero || '').trim();
-  if(!numero){ toast('Falta el radicado','Ingresa el número de radicado para dejar evidencia','error'); return; }
+  if(!numero){ toast('Falta el radicado','Ingrese el número de radicado para dejar evidencia','error'); return; }
   var obs = prompt('Observación opcional (canal, archivo de confirmación, etc.):') || '';
   try{
     var r = await fetch('/glosas/' + id + '/marcar-radicada', {
@@ -17307,7 +17307,7 @@ async function responderGlosa(id){
     if(typeof toast === 'function'){
       var msgToast = (g.dictamen && g.dictamen.length > 80)
         ? 'Dictamen anterior cargado arriba. Reanalice solo si quiere cambiarlo.'
-        : 'Selecciona un concepto de la lista o usa "Analizar todos"';
+        : 'Seleccione un concepto de la lista o use "Analizar todos"';
       toast('Glosa #' + id + ' cargada', msgToast, 'success');
     }
   }catch(e){
@@ -19301,7 +19301,7 @@ function copiarGanadorHistorico(glosaId){
     });
   }catch(e){
     // Fallback no-clipboard: prompt
-    window.prompt('Copia con Ctrl+C el dictamen:', t);
+    window.prompt('Copie con Ctrl+C el dictamen:', t);
   }
 }
 
@@ -20129,7 +20129,7 @@ async function cargarComentarios(glosaId){
       count.style.color = data.length > 0 ? '#fff' : 'var(--text3)';
     }
     if(!data.length){
-      list.innerHTML = '<div style="color:var(--text3);font-size:.78rem;padding:.5rem">Sin comentarios todavía. Escribe el primero.</div>';
+      list.innerHTML = '<div style="color:var(--text3);font-size:.78rem;padding:.5rem">Sin comentarios todavía. Escriba el primero.</div>';
       return;
     }
     list.innerHTML = data.map(function(c){
@@ -20213,7 +20213,7 @@ async function aplicarRefinarLote(glosaId, indice){
   var guardarEl = document.getElementById('lote-refinar-guardar-'+indice);
   if(!msgEl || !st || !body) return;
   var msg = msgEl.value.trim();
-  if(msg.length < 3){ toast('Instrucción muy corta','Escribe al menos unas palabras','warning'); return; }
+  if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
   var guardar = !!(guardarEl && guardarEl.checked);
   st.style.color = '#64748b';
   st.textContent = 'Refinando…';
@@ -20490,7 +20490,7 @@ function setRefinarInline(texto){
 async function aplicarRefinarInline(){
   if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Primero analiza una glosa','warning'); return; }
   var msg = document.getElementById('refinar-inline-msg').value.trim();
-  if(msg.length < 3){ toast('Instrucción muy corta','Escribe al menos unas palabras','warning'); return; }
+  if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
   var guardar = document.getElementById('refinar-inline-guardar').checked;
   var st = document.getElementById('refinar-inline-status');
   st.className = 'refinar-status';
@@ -25187,7 +25187,7 @@ async function exportarFormatoDGH(){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     hideLoading();
-    toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárgalo al DGH.','success');
+    toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárguelo al DGH.','success');
   }catch(e){
     hideLoading();
     toast('Error','Conexión: ' + e.message,'error');
@@ -26604,7 +26604,7 @@ async function crearUsuario(){
 async function generarTokenIntegracion(){
   var email=(document.getElementById('tok-email').value||'').trim();
   var dias=parseInt(document.getElementById('tok-dias').value)||365;
-  if(!email){toast('Falta email','Indica el email de la cuenta de servicio','warning');return;}
+  if(!email){toast('Falta email','Indique el email de la cuenta de servicio','warning');return;}
   try{
     var fd=new FormData();
     fd.append('email',email);
@@ -26623,7 +26623,7 @@ function copiarTokenIntegracion(){
   ta.select();
   try{
     navigator.clipboard.writeText(ta.value);
-    toast('Copiado','Token en el portapapeles. Pégalo en MOTOR_TOKEN del jump-box.','success');
+    toast('Copiado','Token en el portapapeles. Péguelo en MOTOR_TOKEN del jump-box.','success');
   }catch(e){
     document.execCommand('copy');
     toast('Copiado','Token en el portapapeles','success');
@@ -26958,7 +26958,7 @@ async function eliminarGold(id){
 }
 
 async function guardarComoPlantillaGold(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   if(!confirm('¿Guardar el argumento de esta glosa como plantilla GOLD? Se usará como ejemplo para mejorar futuras respuestas del mismo código/EPS.')) return;
   try{
     var r = await fetch('/plantillas-gold/desde-glosa/' + CURRENT_GLOSA_ID, {
@@ -26972,9 +26972,9 @@ async function guardarComoPlantillaGold(){
 }
 
 async function aplicarRefinar(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   var msg = document.getElementById('refinar-msg').value.trim();
-  if(msg.length < 3){ toast('Instrucción muy corta','Escribe al menos unas palabras','warning'); return; }
+  if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
   var guardar = document.getElementById('refinar-guardar').checked;
   var st = document.getElementById('refinar-status');
   st.className = 'refinar-status';
@@ -26994,7 +26994,7 @@ async function aplicarRefinar(){
     // Actualizar contenido del modal con el HTML refinado
     document.getElementById('modal-body').innerHTML = d.dictamen_html;
     st.className = 'refinar-status ok';
-    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marca "Guardar" y vuelve a refinar para persistir.';
+    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marque "Guardar" y vuelva a refinar para que quede guardado.';
     if(guardar){
       toast('Dictamen actualizado','Cambios guardados','success');
       if(typeof loadHist === 'function' && typeof histPage !== 'undefined') loadHist(histPage || 1);
@@ -29560,7 +29560,7 @@ function paRenderPreview(d){
     const desc = {
       'RATIFICACION': 'Glosa ratificada por la EPS. Plantilla deterministica (0 tokens) puede aplicar.',
       'EXTEMPORANEA': 'Glosa fuera del termino. Plantilla deterministica (0 tokens) puede aplicar.',
-      'ACEPTADA': 'Glosa ya conciliada. Verifica que sea correcto antes de analizar.'
+      'ACEPTADA': 'Glosa ya conciliada. Verifique que sea correcto antes de analizar.'
     }[d.patron_auto] || '';
     document.getElementById('pa-prev-patron').innerHTML =
       '<div style="display:flex;align-items:center;gap:.65rem;padding:.3rem 0;">'+
@@ -29581,7 +29581,7 @@ function paPrevRow(label, value, empty){
 
 // ─── PEGAR CORREO DE EPS ─────────────────────────────────────────
 async function paPegarCorreoEPS(){
-  const texto = prompt('Pega aquí el correo completo de la EPS (o el texto crudo de la glosa). La IA va a extraer EPS, código, valor, factura, radicado y motivo:');
+  const texto = prompt('Pegue aquí el correo completo de la EPS (o el texto crudo de la glosa). La IA va a extraer EPS, código, valor, factura, radicado y motivo:');
   if(!texto || texto.trim().length < 10) return;
   try{
     const r = await fetch('/analizar/extraer-correo', {

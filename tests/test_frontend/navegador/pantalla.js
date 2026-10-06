@@ -455,6 +455,30 @@ async function medirDeteccionDespues(page) {
   }
 }
 
+// Etapa 9: la etiqueta que nombra un solo campo va enlazada a él (al tocarla
+// se llega al campo y el lector de pantalla la lee). Las que quedan sueltas
+// son títulos de un grupo de campos.
+function medirEtiquetas() {
+  const CAMPO = 'input:not([type=hidden]),select,textarea';
+  const todas = Array.from(document.querySelectorAll('label'));
+  const sueltas = todas
+    .filter((l) => !l.htmlFor && !l.querySelector(CAMPO))
+    .map((l) => {
+      const siguiente = l.nextElementSibling;
+      return {
+        texto: l.textContent.trim().slice(0, 40),
+        campo_al_lado: !!(siguiente && siguiente.matches(CAMPO)),
+        campos_en_su_caja: l.parentElement ? l.parentElement.querySelectorAll(CAMPO).length : 0,
+      };
+    });
+  return {
+    total: todas.length,
+    enlazadas: todas.filter((l) => l.htmlFor).length,
+    sueltas,
+    for_sin_campo: todas.filter((l) => l.htmlFor && !document.getElementById(l.htmlFor)).map((l) => l.htmlFor),
+  };
+}
+
 async function ponerModo(page, oscuro) {
   await page.evaluate((oscuro) => {
     if (document.body.classList.contains('dark') !== oscuro) toggleDark();
@@ -583,6 +607,7 @@ async function flotantesSobreElResultado(page) {
       datos.recorridos_al_entrar = alEntrar.recorridos;
       datos.texto_al_entrar = await page.evaluate(() => document.body.innerText);
       if (quien === 'gestor') {
+        datos.etiquetas = await page.evaluate(medirEtiquetas);
         await cerrarLoQueEstorba(page);
         await analizarUnaGlosa(page);
         const zonas = ['#result-area'];
