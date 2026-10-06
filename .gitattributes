@@ -1,4 +1,9 @@
 *.cmd text eol=crlf
+# 06-10-2026: los .bat son bots de doble clic igual que los .cmd, y se habían
+# quedado sin la regla (12 llegaban con finales de línea de Linux). Con esos
+# finales, cmd.exe puede perder etiquetas y saltos (GOTO/CALL) en archivos
+# largos. Misma regla que los .cmd.
+*.bat text eol=crlf
 # Los ayudantes de PowerShell viajan con los bots de doble clic y se
 # ejecutan en los PC del hospital: mismos finales de línea que los .cmd.
 *.ps1 text eol=crlf

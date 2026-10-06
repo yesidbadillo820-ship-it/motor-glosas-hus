@@ -1,4 +1,4 @@
-# EXPLORAR_RIPS_ADRES.ps1 — solo LECTURA. No modifica ni copia nada.
+﻿# EXPLORAR_RIPS_ADRES.ps1 — solo LECTURA. No modifica ni copia nada.
 #
 # Para que Claude sepa como esta organizado el servidor de facturacion
 # electronica y con que nombre exacto vienen las fechas en los RIPS.

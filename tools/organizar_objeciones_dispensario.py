@@ -79,6 +79,7 @@ from _cruce_dgh import (  # noqa: E402
     traza,
     verificar_reglas,
 )
+from _dinero import a_entero  # noqa: E402
 
 logger = logging.getLogger("organizar_objeciones")
 
@@ -178,10 +179,14 @@ def setup_logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 
-def _to_int(s: str) -> int:
-    """'4.677.656,00' (formato Colombia) → 4677656. La parte decimal se ignora."""
-    parte_entera = s.split(",")[0]
-    return int(re.sub(r"\.", "", parte_entera) or "0")
+def _to_int(s: object) -> int:
+    """'4.677.656,00' (formato Colombia) → 4677656. La parte decimal se ignora.
+
+    Usa el lector común de pesos (`_dinero.a_entero`). El de antes convertía el
+    número de la celda en texto y le borraba el punto: 29159,4 salía 291.594, y
+    un «$ 16.600» escrito como texto tumbaba el bot con todo el lote.
+    """
+    return a_entero(s)
 
 
 def _limpiar(texto: str) -> str:
@@ -417,7 +422,7 @@ def leer_excel_glosa_inicial(ruta: Path) -> list[dict]:
                     "concepto": concepto,
                     "servicio": _limpiar(str(dato(fila, "servicio") or "")),
                     "motivo": _limpiar(str(dato(fila, "motivo") or "")),
-                    "valor": _to_int(str(dato(fila, "valor") or "0")),
+                    "valor": _to_int(dato(fila, "valor")),
                 }
             )
         return objeciones

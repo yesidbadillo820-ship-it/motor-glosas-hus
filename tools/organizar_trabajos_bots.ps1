@@ -1,4 +1,4 @@
-<#
+﻿<#
     organizar_trabajos_bots.ps1  -  Ayudante del Motor Glosas HUS.
 
     Arma (o vuelve a poner al dia) la carpeta "D:\TRABAJOS BOTS": una

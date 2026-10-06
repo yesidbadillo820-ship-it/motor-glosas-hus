@@ -482,3 +482,38 @@ class TestExcelGlosaInicial:
             )
             == 2
         )
+
+
+class TestElValorDelExcelNoSeInfla:
+    """El valor de la glosa sale igual al del Excel del Dispensario.
+
+    Lo encontraron los revisores del 06-10 con un archivo armado a propósito
+    (no se ha visto en un lote real): una celda numérica con decimales, como
+    29159,4, salía 291.594 en el archivo para el DGH. El bot convertía el
+    número en texto («29159.4») y le borraba el punto como si fuera de miles.
+    La regla 5 de OBJECIONES dice que nunca se cambian los valores.
+    """
+
+    def _valor(self, tmp_path, valor):
+        entrada = _crear_excel(
+            tmp_path / "dispensario.xlsx",
+            [["HUS0000550094", valor, "HOLTER", _COD_TA0801, "SE GLOSA"]],
+        )
+        return org.leer_excel_glosa_inicial(entrada)[0]["valor"]
+
+    def test_un_numero_con_decimales_no_sale_diez_veces_mas_grande(self, tmp_path):
+        assert self._valor(tmp_path, 29159.4) == 29159
+
+    def test_dos_decimales_no_sale_cien_veces_mas_grande(self, tmp_path):
+        assert self._valor(tmp_path, 1365.5) == 1365
+
+    def test_un_numero_entero_sigue_igual(self, tmp_path):
+        assert self._valor(tmp_path, 4677656) == 4677656
+
+    def test_el_texto_en_formato_colombiano_sigue_igual(self, tmp_path):
+        assert self._valor(tmp_path, "4.677.656,00") == 4677656
+        assert self._valor(tmp_path, "$ 16.600") == 16600
+
+    def test_los_centavos_se_cortan_como_en_los_demas_bots(self, tmp_path):
+        # El DGH recibe pesos enteros; `_dinero.a_entero` corta, no redondea.
+        assert self._valor(tmp_path, "3.700,90") == 3700
