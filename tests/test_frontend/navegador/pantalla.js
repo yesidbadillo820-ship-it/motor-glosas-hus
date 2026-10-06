@@ -328,6 +328,87 @@ async function medirError(page) {
   return { tarjeta, sigue_a_los_8_s: sigue };
 }
 
+// Etapa 7 (06-10): «Analizar todos» como tablero. Una factura de tres
+// conceptos (la lista la contesta la prueba); el segundo falla a propósito y
+// después se sigue con los que faltan. Se mide lo que se ve en el tablero,
+// la espera de la derecha y que no salga un aviso por concepto.
+const CONCEPTOS_DEL_LOTE = [
+  { id: 990001, concepto_id: null, codigo_glosa: 'TA0201', cups: '890202', servicio: 'CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL', valor_objetado: 85000, observacion_eps: 'DIFERENCIA EN EL VALOR DE LA CONSULTA FRENTE A LA TARIFA PACTADA', eps: 'FAMISANAR EPS' },
+  { id: 990002, concepto_id: null, codigo_glosa: 'TA0301', cups: '903809', servicio: 'HEMOGRAMA IV', valor_objetado: 19600, observacion_eps: 'MAYOR VALOR COBRADO EN EL LABORATORIO CLINICO', eps: 'FAMISANAR EPS' },
+  { id: 990003, concepto_id: null, codigo_glosa: 'SO0101', cups: '871121', servicio: 'RADIOGRAFIA DE TORAX', valor_objetado: 55000, observacion_eps: 'NO SE ADJUNTA EL SOPORTE DE LA LECTURA DEL ESTUDIO', eps: 'FAMISANAR EPS' },
+];
+
+async function medirLote(page) {
+  const tablero = () =>
+    page.evaluate(() => ({
+      titulo: (document.querySelector('#lote-progreso .lote-progreso-titulo') || {}).textContent || null,
+      estados: Array.from(document.querySelectorAll('#f-factura-conceptos .concepto-row')).map(
+        (f) => (f.querySelector('.lote-estado') || {}).textContent || ''
+      ),
+      detener: !!document.querySelector('#lote-progreso button[onclick="detenerLote()"]'),
+      seguir: (document.querySelector('#lote-progreso button[onclick="seguirLote()"]') || {}).textContent || null,
+      analizar_todos_deshabilitado: !!(document.querySelector('#f-factura-conceptos button[onclick="responderTodosLosConceptos()"]') || {}).disabled,
+      espera_lote: (document.querySelector('#result-area .res-espera-lote') || {}).textContent || null,
+    }));
+  const avisos = [];
+  const anotarAvisos = () =>
+    page.evaluate(() => Array.from(document.querySelectorAll('#toasts .toast-title')).map((t) => t.textContent.trim()));
+  const terminado = () =>
+    page.waitForFunction(
+      () => /Lote terminado/.test((document.querySelector('#lote-progreso .lote-progreso-titulo') || {}).textContent || ''),
+      null,
+      { timeout: 300000 }
+    );
+  await page.route('**/glosas/por-factura**', (r) =>
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ glosas: CONCEPTOS_DEL_LOTE, eps: 'FAMISANAR EPS', tercero_nombre: 'FAMISANAR EPS' }) })
+  );
+  await page.route('**/glosas/duplicados**', (r) =>
+    r.fulfill({ contentType: 'application/json', body: JSON.stringify({ total: 0, duplicados: [] }) })
+  );
+  const falla = (route) =>
+    /TA0301/.test(route.request().postData() || '')
+      ? route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'falla de prueba del concepto 2' }) })
+      : route.continue();
+  const lento = async (route) => {
+    await espera(3000);
+    await route.continue().catch(() => {});
+  };
+  const aceptar = (d) => d.accept();
+  page.on('dialog', aceptar);
+  await page.evaluate(() => {
+    document.querySelectorAll('#toasts > *').forEach((t) => t.remove());
+    document.getElementById('f-factura').value = 'HUS0000999950';
+    buscarConceptosFactura('HUS0000999950');
+  });
+  await page.waitForFunction(() => document.querySelectorAll('#f-factura-conceptos .concepto-row').length === 3, null, { timeout: 60000 });
+  await page.route('**/analizar/async', falla);
+  await page.route('**/analizar/resultado/**', lento);
+  await page.click('#f-factura-conceptos button[onclick="responderTodosLosConceptos()"]');
+  await espera(1800);
+  const durante = await tablero();
+  await page.unroute('**/analizar/resultado/**', lento);
+  const vigilar = setInterval(() => { anotarAvisos().then((a) => avisos.push(...a)).catch(() => {}); }, 400);
+  await terminado();
+  await espera(600);
+  const con_falla = await tablero();
+  await page.unroute('**/analizar/async', falla);
+  await page.click('#lote-progreso button[onclick="seguirLote()"]');
+  await espera(800);
+  await terminado();
+  await espera(600);
+  clearInterval(vigilar);
+  const al_seguir = await tablero();
+  al_seguir.acordeon = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('#result-area details[data-lote-idx] > summary')).map((s) =>
+      s.textContent.replace(/\s+/g, ' ').trim().split(' · ').slice(0, 2).join(' · ')
+    )
+  );
+  al_seguir.encabezado = await page.evaluate(() => (document.querySelector('#result-area .batch-results-wrap h3') || {}).textContent || '');
+  al_seguir.numeros = await page.evaluate(() => (window._lote_resultados || []).map((r) => r.n));
+  page.off('dialog', aceptar);
+  return { durante, con_falla, al_seguir, avisos_por_concepto: [...new Set(avisos)].filter((a) => /Análisis completado|Error en el análisis|Analizando \d/.test(a)) };
+}
+
 async function ponerModo(page, oscuro) {
   await page.evaluate((oscuro) => {
     if (document.body.classList.contains('dark') !== oscuro) toggleDark();
@@ -469,6 +550,8 @@ async function flotantesSobreElResultado(page) {
         await ponerModo(page, false);
         datos.espera = await medirEspera(page);
         datos.error = await medirError(page);
+        datos.lote = await medirLote(page);
+        datos.contraste_lote = await page.evaluate(medirContraste, ['#f-factura-conceptos']);
       }
       // Al final, porque cada botón cambia de pantalla.
       await cerrarLoQueEstorba(page);
