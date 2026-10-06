@@ -110,14 +110,24 @@ sonido de golpes y ambiente y todo el movimiento. Probado en celular y PC
 simulados: 0 errores, sin botón de voces, el sonido arranca con un toque
 y suenan los golpes VUUUM, TUM y KLIK.
 
+**06-10-2026, decisiones del autor para el capítulo 1:**
+- **Formato: páginas de libro**, como un manga impreso, y no tira vertical.
+  Las 14 páginas del guion pasan a ser 14 páginas del libro, cada una con
+  sus viñetas.
+- **El cuenco de Tobías (pág. 6, viñeta 2) se incluye.**
+- Arrancó el **piloto del capítulo 1 con arte de verdad**: las 10 viñetas
+  clave se generan en esta máquina (unos 70 minutos), y un agente escribe
+  las indicaciones de las otras 25. Después se generan esas 25 (unas 3
+  horas), se revisa cada imagen, se repiten las malas y se arma la edición
+  en páginas con globos, sonido y movimiento.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
   existe en esta máquina.
-- **La página viva (ya aprobada, sin voces):** que el autor diga si el
-  formato es tira vertical tipo webtoon o páginas de libro. Además,
-  aprobar las decisiones de puesta en escena que no están en el guion, y
-  decidir si va la viñeta del cuenco de Tobías (pág. 6, viñeta 2).
+- **La página viva (aprobada, sin voces, en páginas de libro):** falta que
+  el autor apruebe las decisiones de puesta en escena que no están en el
+  guion.
 - **Para decidir con el autor:** el manga hoy vive dentro del repositorio
   del Motor de Glosas. 796 imágenes pesan unos 250 MB, y conviene un
   repositorio aparte solo para el manga antes de subirlas.
