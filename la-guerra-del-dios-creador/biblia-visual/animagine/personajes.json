@@ -255,7 +255,13 @@
    "negativo_extra": "cleavage, revealing clothes, large breasts, bikini armor, midriff, thighhighs, loli, makeup, lipstick, young, witch, witch hat, wizard, magic staff, armor, weapon, glasses",
    "resolucion": "retrato 896x1152 · cuerpo entero 832x1216",
    "semilla_sugerida": 4101,
-   "notas_es": "'witch, witch hat, wizard, magic staff' va en el negativo porque a una anciana con un libro antiguo el modelo la vuelve bruja. 'young' va en el negativo para que no la rejuvenezca. 'glasses' va en el negativo porque la ficha no le pone anteojos; si usted se los quiere poner, quítelo de ahí. En escenas de ritual puede cambiar el libro por 'holding clay tablet'. Sin probar con imagen."
+   "notas_es": "'witch, witch hat, wizard, magic staff' va en el negativo porque a una anciana con un libro antiguo el modelo la vuelve bruja. 'young' va en el negativo para que no la rejuvenezca. 'glasses' va en el negativo porque la ficha no le pone anteojos; si usted se los quiere poner, quítelo de ahí. En escenas de ritual puede cambiar el libro por 'holding clay tablet'. Sin probar con imagen.",
+   "referencia_aprobada": {
+    "imagen": "referencias/nerea_s4103.webp",
+    "semilla": 4103,
+    "como_se_hizo": "prompt_retrato + sufijo_manga_bn, negativo común + negativo_extra + sin color; 896x1152, Euler a, 28 pasos, CFG 5, en la máquina local (generador del piloto del capítulo 1), pasada a gris.",
+    "nota_es": "DECIDIDO POR EL AUTOR (06-10-2026): escogió la semilla 4103 entre cuatro. Es la cara de Nerea en todas las viñetas: se usa como cara de referencia (IP-Adapter plus-face, escala 0.4, recorte de la cara [250,100,770,620] de la imagen original de 896x1152)."
+   }
   },
   {
    "id": "tobias",

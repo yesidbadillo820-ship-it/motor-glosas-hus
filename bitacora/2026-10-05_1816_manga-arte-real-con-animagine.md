@@ -213,6 +213,16 @@ una buena historieta».
   para que escoja (la 4103 es la que más se ajusta a la ficha; la 4104 se
   ve algo masculina). Tobías 3 de 4 y Boudica 0 de 4.
 
+**06-10-2026, 20:50: decisión del autor.** «Me gusta la semilla 4103»: esa
+es la cara de Nerea.
+- Se guardó en el proyecto, en gris
+  (`biblia-visual/animagine/referencias/nerea_s4103.webp`), y quedó anotada
+  en `personajes.json` (`referencia_aprobada`) y en el README de esa
+  carpeta.
+- Sus 5 viñetas solas (p2.1, p2.3, p10.1, p10.2 y p12.3), con 3 versiones
+  cada una y esa cara de referencia, quedaron en cola detrás de las 16
+  viñetas (`cap1/gen/trabajos_cap1_b.json`, en el scratchpad).
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -225,8 +235,11 @@ una buena historieta».
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
-- **Retratos de referencia de Nerea, Tobías y Boudica**, 4 versiones de
-  cada uno (`cap1/gen/trabajos_personajes.json`), para que el autor escoja.
+- **Que el autor escoja la cara de Tobías y la de Boudica** (Nerea ya
+  está: la 4103). Con eso se arman sus viñetas solas y las de varios
+  personajes.
+- **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo. Si
+  la máquina se apaga, relanzar la cola: el generador retoma solo.
   Alejandro, Juana y Musashi ya tienen ilustración del autor
   (`lector/assets/art/`).
 - **Piloto del capítulo 1 completo:** 35 viñetas. Las clave las genera el
@@ -246,4 +259,7 @@ una buena historieta».
   + `taller/build.js`, que arma `taller/taller-vinetas.html` (página
   autónoma; publicada en claude.ai con capacidades `db` y `assets`), y
   `README.md`.
+- 06-10: `animagine/referencias/nerea_s4103.webp` (nuevo, la cara aprobada
+  de Nerea, 356 KB), campo `referencia_aprobada` en la entrada
+  `archivista_nerea` de `personajes.json` y fila nueva en el README.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
