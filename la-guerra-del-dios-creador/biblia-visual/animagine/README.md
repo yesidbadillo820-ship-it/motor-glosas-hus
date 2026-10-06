@@ -16,6 +16,7 @@ del lector y pasar a ilustraciones de manga de verdad generadas con IA.
 | `vinetas-clave.json` | Las 130 viñetas más importantes del manga: las 19 aperturas de capítulo, las 24 páginas completas (*splash*), los 55 golpes de intensidad máxima y la primera aparición de cada personaje. Cada una trae la indicación completa, el negativo, la resolución, la semilla, qué debe verse y qué revisar antes de aceptarla. |
 | `taller/plantilla.html` y `taller/build.js` | La página de trabajo. `node la-guerra-del-dios-creador/biblia-visual/animagine/taller/build.js` arma `taller/taller-vinetas.html` con los dos JSON. |
 | `taller/taller-vinetas.html` | La página ya armada. Abierta como archivo funciona sin internet para copiar indicaciones. Publicada en claude.ai además guarda el avance y las imágenes subidas en la cuenta del autor. |
+| `referencias/` | Las caras que el autor aprobó, una por personaje, en gris. Se usan como cara de referencia (IP-Adapter) en todas las viñetas de ese personaje. Cada una está anotada en `personajes.json`, en el campo `referencia_aprobada`: qué semilla fue, cómo se hizo y qué recorte de la cara se usa. Alejandro, Juana y Musashi usan las ilustraciones del autor (`../../lector/assets/art/`). |
 
 ## Dónde se genera, gratis
 
@@ -76,3 +77,9 @@ Los pasos casilla por casilla están arriba en la página del taller.
   (grupo `hermanos`). Probados con imagen: Kenoma (funciona), Morphos y
   Kyklos (todavía no salen bien solo con texto: necesitan un esquema de
   composición).
+
+## Decisiones del autor (06-10-2026)
+
+- **La cara de Nerea es la de la semilla 4103** (`referencias/nerea_s4103.webp`),
+  escogida entre cuatro retratos: mira de frente, con el libro en la mano y
+  los ojos filosos.

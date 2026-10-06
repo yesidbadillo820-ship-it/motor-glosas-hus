@@ -110,19 +110,138 @@ sonido de golpes y ambiente y todo el movimiento. Probado en celular y PC
 simulados: 0 errores, sin botón de voces, el sonido arranca con un toque
 y suenan los golpes VUUUM, TUM y KLIK.
 
+**06-10-2026, decisiones del autor para el capítulo 1:**
+- **Formato: páginas de libro**, como un manga impreso, y no tira vertical.
+  Las 14 páginas del guion pasan a ser 14 páginas del libro, cada una con
+  sus viñetas.
+- **El cuenco de Tobías (pág. 6, viñeta 2) se incluye.**
+- Arrancó el **piloto del capítulo 1 con arte de verdad**: las 10 viñetas
+  clave se generan en esta máquina (unos 70 minutos), y un agente escribe
+  las indicaciones de las otras 25. Después se generan esas 25 (unas 3
+  horas), se revisa cada imagen, se repiten las malas y se arma la edición
+  en páginas con globos, sonido y movimiento.
+
+**06-10-2026, tarde: la máquina se reinició y quedó más lenta.** El autor
+dijo: «el tiempo invertido no me importa, lo que me importa es que salga
+una buena historieta».
+- A las 13:12 el contenedor volvió con otro procesador (Xeon de 2,8 GHz, 4
+  núcleos), sin la parte que aceleraba el dibujo (AMX). Comprobado con
+  `lscpu`. La forma de antes pasó de unos 11 a 117 segundos por paso.
+- Se paró la tanda de las 10 viñetas clave y se midieron otras formas.
+  Cada medida es en segundos por paso, a 832x1216, con la máquina sola:
+
+  | Forma | Segundos por paso | Memoria |
+  |---|---|---|
+  | La de antes (bf16) | 117,2 | 5,8 GB |
+  | Mixta | 96,0 | 6,5 GB |
+  | **Precisión completa (fp32), la escogida** | **42,5** | 10,6 GB |
+  | OpenVINO fp16 | 34,2 | 13,3 GB (no cabe con lo demás) |
+  | OpenVINO int8 | 27,3 | 8,4 GB |
+
+- Se escogió fp32: una imagen de 28 pasos tarda unos **20,6 minutos**
+  (28 × 42,5 s, más 48 s del paso final). OpenVINO int8 es un 36 % más
+  rápido y en la comparación no se ve pérdida de línea
+  (`cap1/gen/_bench/comparacion_fp32_vs_ovint8.png`, en el scratchpad).
+  Pero no admite la cara de referencia ni el esquema de composición, que
+  son justo lo que da calidad. Quedó listo para usarlo, si hace falta, en
+  las viñetas que no los llevan.
+- **Cuentas con esta máquina** (sacadas de los 20,6 minutos):
+  - Capítulo 1: 12 retratos de referencia (unas 4 horas) más 35 viñetas con
+    3 versiones cada una (unas 36 horas). Con las que haya que repetir,
+    **unas 45 a 50 horas**.
+  - El manga entero, con una sola versión por viñeta, ya no sale en 80
+    horas sino en **unas 270** (796 × 20,6 min). Con tres versiones por
+    viñeta, unas 820.
+  - Si la máquina vuelve a tener AMX, todo se divide más o menos por diez.
+    Eso no depende del proyecto.
+- Se armó un generador nuevo (`cap1/gen/generador.py`, en el scratchpad).
+  - Lee los pesos «(x:1.2)» como el Space.
+  - Admite cara de referencia (IP-Adapter) y esquema de composición
+    (ControlNet).
+  - Dibuja varias versiones por viñeta, con una hoja para compararlas.
+  - Retoma donde quedó y avisa cada paso que sigue vivo.
+  Al cerrar esta nota estaba en pruebas.
+
+**06-10-2026, 16:30 a 17:30: la máquina se apaga si Claude se queda quieto.**
+- El generador quedó probado y arrancaron los retratos de Nerea, Tobías y
+  Boudica, como proceso suelto. A los 3 minutos de que Claude terminó su
+  turno, la máquina se apagó; volvió a las 17:03, recién arrancada
+  (`uptime` en 0 minutos). Se perdió medio retrato.
+- **Comprobado:** con una tarea que el sistema vigila (una espera en
+  segundo plano lanzada por Claude), la máquina siguió viva 15 minutos sin
+  nadie en el chat. Desde entonces las tandas corren sueltas y una tarea
+  vigilada espera a que terminen. Esa espera se vence a las 2 horas y
+  Claude la vuelve a armar.
+- **Defecto del generador, corregido de raíz:** confundió el apagón con
+  falta de memoria y pasó a Nerea al modo lento (bf16, una hora por
+  imagen). Ahora la marca de «trabajo cortado» guarda el arranque de la
+  máquina y el contador de cierres por memoria del sistema. Solo baja a
+  bf16 si el contador subió en ese mismo arranque, y un cierre pedido
+  (kill) no deja marca. Probado con los cuatro casos: reinicio, cierre
+  sin falta de memoria, falta de memoria real y marca vieja.
+- En esta máquina recién arrancada cada paso va a 64 segundos, no a 42.
+  Una imagen tarda entonces unos 31 minutos. Cargar el modelo tardó 10
+  minutos, porque el disco arranca en frío.
+- La cola quedó así: los 12 retratos (unas 4 a 6 horas) y después,
+  solas, 16 viñetas del capítulo 1 con 3 versiones cada una
+  (`cap1/gen/trabajos_cap1_a.json`). Son las de Alejandro, Juana y
+  Musashi, con la cara de las ilustraciones del autor, y las que no tienen
+  personajes. Las otras 19 esperan a que el autor escoja las caras.
+- En la prueba del generador, el «círculo de tiza brillante» salió como un
+  disco blanco delante de Juana. Se corrigió la indicación de sus viñetas
+  p5.2 y p4.1: ahora dice «luz fría que sube del suelo» y «líneas
+  brillantes en el piso».
+
+**06-10-2026, 17:30 a 20:50: qué mantiene viva la máquina (comprobado).**
+- La espera vigilada **no bastó**: la máquina se apagó a las 17:52 igual.
+  Un agente vigilante que revisaba cada 9 minutos **tampoco**: se apagó
+  a las 18:45.
+- En el historial del chat se vio que, en la mañana, con un agente
+  trabajando sin parar, la máquina aguantó 101 minutos sin que Claude
+  estuviera activo.
+- **Lo que funciona:** un agente vigilante que hace algo cada 2 minutos y
+  medio, con el modelo más económico, en vueltas de unas 2 horas. Desde
+  las 18:45 la máquina no se ha reiniciado (`uptime` de 2 h 02 min a las
+  20:48). Cuando termina una vuelta, Claude lanza la siguiente.
+- Cada apagón costó unos 20 minutos de dibujo: lo que iba a medias más los
+  10 minutos de volver a cargar el modelo. En el día se perdieron cerca
+  de hora y media. Los latentes guardados antes del paso final salvaron
+  un retrato.
+- La velocidad cambia con cada máquina que toca: entre 34 y 64 segundos
+  por paso, o sea entre 16 y 30 minutos por imagen.
+- **Retratos a las 20:48:** Nerea 4 de 4, que ya se le mostraron al autor
+  para que escoja (la 4103 es la que más se ajusta a la ficha; la 4104 se
+  ve algo masculina). Tobías 3 de 4 y Boudica 0 de 4.
+
+**06-10-2026, 20:50: decisión del autor.** «Me gusta la semilla 4103»: esa
+es la cara de Nerea.
+- Se guardó en el proyecto, en gris
+  (`biblia-visual/animagine/referencias/nerea_s4103.webp`), y quedó anotada
+  en `personajes.json` (`referencia_aprobada`) y en el README de esa
+  carpeta.
+- Sus 5 viñetas solas (p2.1, p2.3, p10.1, p10.2 y p12.3), con 3 versiones
+  cada una y esa cara de referencia, quedaron en cola detrás de las 16
+  viñetas (`cap1/gen/trabajos_cap1_b.json`, en el scratchpad).
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
   existe en esta máquina.
-- **La página viva (ya aprobada, sin voces):** que el autor diga si el
-  formato es tira vertical tipo webtoon o páginas de libro. Además,
-  aprobar las decisiones de puesta en escena que no están en el guion, y
-  decidir si va la viñeta del cuenco de Tobías (pág. 6, viñeta 2).
+- **La página viva (aprobada, sin voces, en páginas de libro):** falta que
+  el autor apruebe las decisiones de puesta en escena que no están en el
+  guion.
 - **Para decidir con el autor:** el manga hoy vive dentro del repositorio
   del Motor de Glosas. 796 imágenes pesan unos 250 MB, y conviene un
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
+- **Que el autor escoja la cara de Tobías y la de Boudica** (Nerea ya
+  está: la 4103). Con eso se arman sus viñetas solas y las de varios
+  personajes.
+- **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo. Si
+  la máquina se apaga, relanzar la cola: el generador retoma solo.
+  Alejandro, Juana y Musashi ya tienen ilustración del autor
+  (`lector/assets/art/`).
 - **Piloto del capítulo 1 completo:** 35 viñetas. Las clave las genera el
   autor en el Space y el resto esta máquina. Se revisa cada imagen, se
   repiten las malas y se montan en el lector. El autor lo aprueba antes de
@@ -140,4 +259,7 @@ y suenan los golpes VUUUM, TUM y KLIK.
   + `taller/build.js`, que arma `taller/taller-vinetas.html` (página
   autónoma; publicada en claude.ai con capacidades `db` y `assets`), y
   `README.md`.
+- 06-10: `animagine/referencias/nerea_s4103.webp` (nuevo, la cara aprobada
+  de Nerea, 356 KB), campo `referencia_aprobada` en la entrada
+  `archivista_nerea` de `personajes.json` y fila nueva en el README.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
