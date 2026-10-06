@@ -354,6 +354,72 @@ def _formatear(valor: float) -> str:
     return "$ " + f"{valor:,.0f}".replace(",", ".")
 
 
+# El monto pegado al código, sin palabras en medio: «SO3401$157659».
+_RE_MONTO_PEGADO = re.compile(r"[ \t]{0,2}\$\s*[\d][\d\.,]*")
+
+
+def _valores_de_los_cierres(
+    texto_glosa: str, codigos: list[str], apariciones: list[tuple[int, int, str]]
+) -> dict[str, str]:
+    """Cada causal con el valor con que COOSALUD la cierra. `{}` si no es esa forma.
+
+    06-10-2026 (GL-4966). COOSALUD escribe cada causal así:
+
+        SO3401 GLOSA POR SOPORTE. … EL SOPORTE NO CONTIENE … - SO3401$157659
+
+    El código abre el párrafo y lo vuelve a cerrar pegado a su valor: el valor
+    queda atado a su código por escrito, y no hay nada que suponer. Por eso
+    aquí dos causales sí pueden valer lo mismo (el SO3401 y el CL0801 objetan
+    cada uno el renglón entero, $157.659), cosa que la regla estrecha de abajo
+    rechaza con razón cuando el valor va suelto.
+
+    Se exige todo, o no se reparte: cada cierre con su apertura justo antes, la
+    apertura sin monto propio (si lo trae, son renglones y no un cierre), ningún
+    otro monto adentro del párrafo, un solo valor por código, y a los códigos
+    que no se cierran (el TA2901 de la misma glosa) un solo monto en su tramo.
+    """
+    valor_de: dict[str, float] = {}
+    usadas: set[int] = set()
+    for i in range(1, len(apariciones)):
+        ini, fin, codigo = apariciones[i]
+        _ini_ant, fin_ant, codigo_ant = apariciones[i - 1]
+        pegado = _RE_MONTO_PEGADO.match(texto_glosa, fin)
+        if not pegado or codigo_ant != codigo:
+            continue
+        if _RE_MONTO_PEGADO.match(texto_glosa, fin_ant):
+            return {}  # la apertura también trae su monto: son renglones
+        valor = _a_numero(pegado.group(0))
+        adentro = [_a_numero(m) for m in _RE_MONTO.findall(texto_glosa[fin_ant:ini])]
+        if valor <= 0 or any(v != valor for v in adentro):
+            return {}
+        if valor_de.get(codigo, valor) != valor:
+            return {}  # el mismo código cerrado con dos valores: no se adivina
+        valor_de[codigo] = valor
+        usadas.update((i - 1, i))
+    if not valor_de:
+        return {}
+
+    for codigo in codigos:
+        montos: list[float] = []
+        for j, (_ini, fin, cod) in enumerate(apariciones):
+            if cod != codigo or j in usadas:
+                continue
+            limite = apariciones[j + 1][0] if j + 1 < len(apariciones) else len(texto_glosa)
+            montos += [_a_numero(m) for m in _RE_MONTO.findall(texto_glosa[fin:limite])]
+        if codigo in valor_de:
+            if any(v != valor_de[codigo] for v in montos):
+                return {}
+            continue
+        if len(montos) != 1 or montos[0] <= 0:
+            return {}
+        valor_de[codigo] = montos[0]
+
+    declarado = _RE_TOTAL_DECLARADO.search(texto_glosa)
+    if declarado and abs(sum(valor_de.values()) - _a_numero(declarado.group(1))) > 1:
+        return {}
+    return {c: _formatear(valor_de[c]) for c in codigos}
+
+
 def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
     """Cuánto le corresponde a CADA causal. `{}` si no se puede saber con certeza.
 
@@ -399,6 +465,11 @@ def valores_por_codigo(texto_glosa: str, codigos: list[str]) -> dict[str, str]:
         if not encontrado:
             return {}  # falta un código en el texto: no se reparte nada
     apariciones.sort()
+
+    # COOSALUD cierra cada causal con su código pegado al valor (GL-4966).
+    cierres = _valores_de_los_cierres(texto_glosa, codigos, apariciones)
+    if cierres:
+        return cierres
 
     # A cada aparición, el primer monto de su tramo.
     suma: dict[str, float] = {c: 0.0 for c in codigos}

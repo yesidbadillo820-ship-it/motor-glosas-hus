@@ -201,8 +201,10 @@ class TestElPromptNoSeContradiceASiMismo:
         assert "SOBRE [CÓDIGO]... DADO QUE" not in self.FUENTE
 
     def test_la_prohibicion_viaja_con_el_molde(self):
+        # 06-10-2026 (GL-4962): el molde lleva el código real de la glosa en vez
+        # del marcador, y la prohibición va con él («NO escribas 'SOBRE TA0201'»).
         bloque = self.FUENTE[self.FUENTE.index("COMPLEJIDAD DETECTADA: BAJA") :][:1200]
-        assert "NO escribas 'SOBRE [CÓDIGO]'" in bloque
+        assert "NO escribas 'SOBRE {_codigo_del_ejemplo(codigo)}'" in bloque
 
 
 class TestP1NombraLoQueLaEntidadPidio:

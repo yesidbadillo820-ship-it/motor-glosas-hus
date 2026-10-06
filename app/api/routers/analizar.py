@@ -663,6 +663,11 @@ def _agregar_banner_tarifa_post(
             valor_facturado=val_fact,
             valor_objetado=val_obj,
             valor_reconocido=val_rec,
+            # 06-10-2026 (GL-4961/4962): con el texto, la evaluación sabe si lo
+            # objetado es solo la diferencia y no supone que es lo facturado.
+            # La búsqueda previa ya se lo pasaba; ésta, que es la que pinta el
+            # panel, no.
+            motivo_glosa=tabla_excel or "",
         )
         if not info_tarifa.get("encontrada"):
             from app.services.tarifas_oficiales import tarifa_a_banner_dict
@@ -1004,6 +1009,12 @@ async def _persistir_y_responder(
     un renglón está pidiendo la respuesta de ESE renglón, no reabriendo una
     glosa ya contestada.
     """
+    # 06-10-2026 (GL-4965) — LA ENTIDAD DEL PAPEL. Cuando el texto de la glosa
+    # nombra otra entidad que la del desplegable, el motor la corrige en
+    # `data.eps` y el escrito sale a nombre de esa. La tarifa de aquí abajo, la
+    # aceptación y el registro de la base usaban la del desplegable: el papel
+    # decía MUTUAL SER y la base guardaba DISPENSARIO MEDICO.
+    eps = str(getattr(data, "eps", "") or eps)
     # Cinturón (incidente 04-08-2026): un texto con firma de error del
     # proveedor de IA jamás se persiste como dictamen, venga de donde venga
     # (caché envenenado, camino viejo, lo que sea).
@@ -1045,7 +1056,7 @@ async def _persistir_y_responder(
             raise HTTPException(
                 503,
                 "El dictamen salió sin argumentación jurídica; NO se guardó. "
-                "Reintentá el análisis y si persiste avisá a administración.",
+                "Vuelva a intentar el análisis y, si persiste, avise a administración.",
             )
 
     if texto_con_error_de_proveedor(getattr(resultado, "dictamen", "") or "") or (
@@ -1054,7 +1065,7 @@ async def _persistir_y_responder(
         raise HTTPException(
             503,
             "El resultado traía un error del proveedor de IA en el cuerpo; NO se "
-            "guardó. Reintentá el análisis y si persiste avisá a administración.",
+            "guardó. Vuelva a intentar el análisis y, si persiste, avise a administración.",
         )
 
     glosa_repo = GlosaRepository(db)
@@ -2644,9 +2655,16 @@ async def _analizar_impl(
         contrato_repo = ContratoRepository(db)
         contratos = contrato_repo.como_dict()
 
-        few_shots, plantillas_gold, cod_pref = _obtener_few_shots(db, eps, tabla_excel)
+        # 06-10-2026 (GL-4965) — los ejemplos y la tarifa se buscan con la
+        # entidad que va a usar el escrito, no con la del desplegable.
+        from app.services.tarifa_lookup_service import la_entidad_de_la_glosa
 
-        info_tarifa_pre = _pre_lookup_tarifa(db, cod_pref, eps, tabla_excel, contexto_pdf, req_id)
+        eps_del_caso = la_entidad_de_la_glosa(eps, tabla_excel)
+        few_shots, plantillas_gold, cod_pref = _obtener_few_shots(db, eps_del_caso, tabla_excel)
+
+        info_tarifa_pre = _pre_lookup_tarifa(
+            db, cod_pref, eps_del_caso, tabla_excel, contexto_pdf, req_id
+        )
         _publicar_progreso(
             _tid,
             "tarifa_lookup",

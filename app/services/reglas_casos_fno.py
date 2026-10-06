@@ -68,7 +68,8 @@ def limpiar_ruido_glosa(texto: str) -> str:
     """Quita separadores basura sin tocar lo que sí significa algo.
 
     Conserva: '|' (encabezado), '$', '%', '.', ',', '-', letras, dígitos,
-    un '/' suelto (fechas dd/mm/aaaa) y un ':' suelto (rótulos «VALOR:»).
+    un '/' suelto (fechas dd/mm/aaaa), un ':' suelto (rótulos «VALOR:») y el
+    tabulador, que separa las columnas de una fila pegada desde Excel.
     Colapsa: corridas de # & * = ~ ^, '//', ':::', '_' (unen campos), '$$$'.
 
     El caso que lo pidió (Caso K): `&&&GLOSA///FA0301_FACTURA#HUS...` extraía
@@ -82,7 +83,17 @@ def limpiar_ruido_glosa(texto: str) -> str:
     t = re.sub(r":{2,}", " ", t)
     t = re.sub(r"_+", " ", t)
     t = re.sub(r"\${2,}", "$", t)
-    t = re.sub(r"[ \t]{2,}", " ", t)
+    # 06-10-2026 (GL-4961 a GL-4965) — EL TABULADOR NO SE JUNTA CON LOS
+    # ESPACIOS. Excel copia la cifra con los espacios del formato de
+    # contabilidad: «…HEMATOLOGIA\t 175.400,00 \tSE GLOSA…». Esta línea decía
+    # `[ \t]{2,}` → « », así que «\t » y « \t» se volvían un espacio y la cifra
+    # quedaba pegada al texto de las columnas vecinas. El lector de filas de
+    # Excel (`GlosaService._extraer_valor`) busca la celda que es solo una
+    # cifra, ya no la encontraba, y las cinco glosas salieron «Objetado por la
+    # entidad: no se pudo leer» y «VALOR EN EL EXPEDIENTE». Ahora el tabulador
+    # se queda y solo se le quitan los espacios de los lados.
+    t = re.sub(r" *\t *", "\t", t)
+    t = re.sub(r" {2,}", " ", t)
     t = _RE_CODIGO_CON_ESPACIOS.sub(r"\1\2\3", t)
     return t
 

@@ -180,8 +180,8 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
         detalle = " · ".join(partes)
         return (
             f"Ningún proveedor de IA respondió → {detalle}. "
-            "El análisis NO se guardó. Revisá la configuración del proveedor "
-            "principal o reintentá en unos minutos."
+            "El análisis NO se guardó. Revise la configuración del proveedor "
+            "principal o vuelva a intentarlo en unos minutos."
         )
     s = str(error).lower()
     if "invalid_api_key" in s or "invalid api key" in s or "authentication" in s or "401" in s:
@@ -193,7 +193,7 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
     if "rate limit" in s or "429" in s or "overloaded" in s or "529" in s:
         return (
             "La IA está saturada en este momento. El análisis NO se guardó: "
-            "reintentá en 2-3 minutos."
+            "vuelva a intentarlo en 2 o 3 minutos."
         )
     if "insufficient" in s or "credit" in s or "billing" in s:
         return (
@@ -202,7 +202,7 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
         )
     return (
         f"La IA no está disponible ({str(error)[:120]}). "
-        "El análisis NO se guardó: reintentá o avisá a administración."
+        "El análisis NO se guardó: vuelva a intentarlo o avise a administración."
     )
 
 
@@ -3789,6 +3789,8 @@ def _afirma_cumplir_un_anexo_que_no_se_puede_leer(argumento: str) -> str:
 _MARCAS_DE_BLOQUEO = (
     ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
     ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
+    # 06-10-2026 (GL-4964). Ver `factura_de_otra_fila`.
+    ("LA FILA PEGADA ES DE OTRA FACTURA", "La glosa pegada es de otra factura"),
     (
         "AFIRMA CONTENIDO DE DOCUMENTOS QUE NO SE ADJUNTARON",
         "Afirma lo que dice un documento que no se adjuntó",
@@ -3888,6 +3890,46 @@ _MARCAS_DE_BLOQUEO = (
         "Falta la fecha del servicio: el documento trae instrucciones para el auditor",
     ),
 )
+
+
+_RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
+
+
+def factura_de_otra_fila(texto_glosa: str, factura_del_campo: str) -> str:
+    """La factura que nombra el texto de la glosa cuando no es la del campo.
+
+    06-10-2026 (GL-4964). El campo «N° Factura» decía HUS0000528024 —quedó del
+    concepto anterior— y la fila pegada empezaba por HUS0000533024. El motor
+    leyó el expediente de la 528024 y el escrito salió a nombre de ella:
+    radicado así, responde una glosa de una factura con los soportes de otra.
+
+    Devuelve "" si el texto no nombra ninguna factura, si nombra la del campo o
+    si el campo está vacío (ahí la ruta ya rescata la del texto). Compara los
+    números sin los ceros de relleno: HUS528024 y HUS0000528024 son la misma.
+
+    Solo cuenta la factura de LA FILA: una columna que es solo el número, o el
+    número con que arranca el texto. La que se nombra dentro de la observación
+    no: en una glosa de doble facturación (FA2702) la entidad nombra la OTRA
+    factura, donde dice que ya se cobró el servicio.
+    """
+
+    def _numero(factura: str) -> int | None:
+        digitos = re.sub(r"\D", "", factura or "")
+        return int(digitos) if digitos else None
+
+    campo = _numero(factura_del_campo)
+    if campo is None:
+        return ""
+    texto = (texto_glosa or "").strip()
+    celdas = [c.strip() for linea in texto.splitlines() for c in linea.split("\t")]
+    candidatas = [c for c in celdas if _RE_FACTURA_HUS.fullmatch(c)]
+    primera = _RE_FACTURA_HUS.match(texto)
+    if primera:
+        candidatas.insert(0, primera.group(0))
+    del_texto = list(dict.fromkeys(c.upper() for c in candidatas))
+    if not del_texto or any(_numero(f) == campo for f in del_texto):
+        return ""
+    return del_texto[0]
 
 
 def _bloqueos_para_radicar(dictamen: str, verificacion_citas=None) -> list[str]:
@@ -6306,8 +6348,10 @@ def _la_glosa_objeta_plata(texto_glosa: str) -> bool:
 # argumentación, es una afirmación que NADIE calculó y que la entidad tumba
 # pidiendo la liquidación. No se borra sola —borrar una frase a ciegas puede
 # dejar el párrafo sin sentido— pero el gestor se entera por su nombre.
+# 06-10-2026 (GL-4966): el porcentaje entero, «SOAT − 15 %», y no «SOAT − 1»
+# (el patrón leía un solo dígito y así no lo encontraba en la ficha).
 _RE_MODELO_HABLANDO_DE_PLATA = re.compile(
-    r"\bUVB\b|FACTOR\s+0[.,]\d|SOAT\s+(?:PLEN[AO]|[-−]\s*\d)|"
+    r"\bUVB\b|FACTOR\s+0[.,]\d|SOAT\s+(?:PLEN[AO]|[-−–]\s*\d{1,2}(?:[.,]\d+)?(?:\s*%)?)|"
     r"NO\s+SUPERA\s+EL\s+TOPE|ES\s+COMPATIBLE\s+CON\s+LA|"
     r"SE\s+AJUSTA\s+A\s+LA\s+TARIFA|CONFORME\s+A\s+LA\s+TARIFA\s+PACTADA",
     re.IGNORECASE,
@@ -6331,14 +6375,29 @@ def _afirmacion_financiera_del_modelo(argumento: str, respaldo: str = "") -> lis
     """
     if not argumento:
         return []
+
+    def _sin_espacios(t: str) -> str:
+        # «SOAT − 15 %» (con el signo menos que escribe la IA) y «SOAT -15 %»
+        # (con el guion de la ficha del contrato) son lo mismo (GL-4966).
+        return re.sub(r"\s+", "", t.upper().replace("−", "-").replace("–", "-"))
+
+    def _esta_en(fragmento: str, texto: str) -> bool:
+        # «SOAT -1» no está en «SOAT -15 %»: si termina en número, ahí se acaba.
+        return bool(re.search(re.escape(fragmento) + r"(?![\d.,])", texto))
+
     resp_up = (respaldo or "").upper()
+    resp_compacto = _sin_espacios(respaldo or "")
     vistos: list[str] = []
     for m in _RE_MODELO_HABLANDO_DE_PLATA.finditer(argumento):
         frag = m.group(0).strip()
         clave = re.sub(r"\s+", " ", frag.upper())
         # «SOAT PLENA» en el argumento y «SOAT PLENO» en la ficha son lo mismo.
         raiz = re.sub(r"[AO]\b", "", clave)
-        if resp_up and (clave in resp_up or (raiz and raiz in resp_up)):
+        if resp_up and (
+            _esta_en(clave, resp_up)
+            or (raiz and _esta_en(raiz, resp_up))
+            or _esta_en(_sin_espacios(frag), resp_compacto)
+        ):
             continue
         if clave not in {v.upper() for v in vistos}:
             vistos.append(frag)
@@ -8765,6 +8824,14 @@ _PLACEHOLDER_NEUTRO_VALOR = "EL VALOR INDICADO EN EL EXPEDIENTE"
 _RE_LONGITUD_DEL_PROMPT = re.compile(
     r"\(\s*[≈~]?\s*\d{2,3}\s*(?:[-–]\s*\d{2,3}\s*)?PALABRAS?\s*\)", re.IGNORECASE
 )
+# 06-10-2026 (GL-4962) — el marcador del código copiado sin corchetes: «SOBRE
+# EL CÓDIGO DE LA GLOSA» y «EL LEVANTAMIENTO DE LA GLOSA CÓDIGO DE LA GLOSA»,
+# donde iba TA0201. Ahora el prompt lleva el código real; esto lo marca si la
+# IA lo vuelve a copiar de otra parte.
+_RE_CODIGO_SIN_LLENAR = re.compile(
+    r"\bGLOSA\s+C[ÓO]DIGO\s+DE\s+(?:LA\s+)?GLOSA\b|\bSOBRE\s+EL\s+C[ÓO]DIGO\s+DE\s+(?:LA\s+)?GLOSA\b",
+    re.IGNORECASE,
+)
 
 
 def anotaciones_del_prompt(texto: str) -> list[str]:
@@ -8779,6 +8846,9 @@ def anotaciones_del_prompt(texto: str) -> list[str]:
             halladas.append(m.group(0))
     for m in _PAT_PLACEHOLDER_CRUDO.finditer(texto or ""):
         if m.group(1).strip().upper() != "SIC" and m.group(0) not in halladas:
+            halladas.append(m.group(0))
+    for m in _RE_CODIGO_SIN_LLENAR.finditer(texto or ""):
+        if m.group(0) not in halladas:
             halladas.append(m.group(0))
     return halladas
 
@@ -11313,7 +11383,9 @@ def _con_el_acuerdo_de_voluntades(argumento: str, texto_glosa: str) -> tuple[str
             logger.info("[ACUERDO-VOLUNTADES] es osteosíntesis del anexo: manda la Resolución 100.")
             return argumento, False
         limpio = _adv.sin_la_concesion(argumento)
-        return limpio.rstrip() + " " + _adv.parrafo(), True
+        # 06-10-2026 (GL-4961/4962): en el lugar de la petición, no después
+        # de «COMUNICACIONES». Ver `acuerdo_de_voluntades.con_el_parrafo`.
+        return _adv.con_el_parrafo(limpio), True
     except Exception as _e_adv:  # nunca puede tumbar un dictamen
         logger.debug(f"[ACUERDO-VOLUNTADES] no aplicado: {_e_adv}")
         return argumento, False
@@ -11339,7 +11411,11 @@ def generar_texto_injustificada(
     se intenta extraer el nombre real del texto_contextual.
     """
     entidad = _nombre_entidad_para_texto(eps, texto_contextual=texto_contextual)
-    codigo_str = codigo if codigo else "DE TARIFAS"
+    # 06-10-2026 (GL-4961) — «LA GLOSA TA0201», no «BAJO EL CÓDIGO TA0201». La
+    # red que quita el código de la glosa cuando parece el del servicio
+    # (`_quitar_causal_propia_del_cuerpo`) borraba «EL CÓDIGO TA0201» de la
+    # propia plantilla y se lo contaba al auditor como un error corregido.
+    glosa_str = f"LA GLOSA {codigo}" if codigo else "LA GLOSA"
     # 16-09-2026 — de esto depende CÓMO se argumenta, no sólo qué se agrega.
     # Decir «se facturó a SOAT pleno» y al mismo tiempo exhibir la tarifa propia
     # del HUS es mezclar dos regímenes distintos, y el auditor de la EPS ya
@@ -11361,9 +11437,30 @@ def generar_texto_injustificada(
         if valor and valor.strip() not in ("$ 0.00", "$0.00", "$ 0", "")
         else "EL VALOR INDICADO EN EL EXPEDIENTE"
     )
+    # 06-10-2026 (GL-4961) — si la entidad objeta que no hay contrato, la
+    # premisa por defecto («NO EXISTE CONTRATO PACTADO…») es justo la concesión
+    # que el párrafo del área rebate. `sin_la_concesion` la quitaba después y se
+    # llevaba con ella el «EN PRIMER LUGAR»: el escrito quedaba con un «EN
+    # SEGUNDO LUGAR» sin primero. Ahora no se escribe, y el primer lugar lo
+    # ocupa el régimen tarifario con que se facturó.
+    from app.services import acuerdo_de_voluntades as _adv_tx
+
+    _regimen = (
+        ""
+        if _sin_regimen
+        else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo, _hay_pactada)
+    )
+    _premisa = _premisa_del_contrato(eps, fecha_hecho)
+    if (
+        _regimen
+        and _adv_tx.objeta_falta_de_contrato(texto_contextual or "")
+        and _adv_tx._CONCESION.search(_premisa)
+        and not _adv_tx._REBATE.search(_premisa)
+    ):
+        _premisa = ""
 
     texto = (
-        f"ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE TARIFAS "
+        f"ESE HUS NO ACEPTA {glosa_str} APLICADA POR CONCEPTO DE TARIFAS, "
         # 31-08-2026 — DECÍA «FACTURADA POR» Y EL NÚMERO ES EL OBJETADO.
         # Mientras el motor confundía facturado con glosado, la etiqueta
         # coincidía por accidente. Al corregir el valor —hoy mismo— el número
@@ -11373,11 +11470,10 @@ def generar_texto_injustificada(
         # tercera corrida de la prueba de estrés TA0301.
         # Un dictamen que le dice a la entidad un valor facturado que no es el
         # de la factura se cae solo: ella tiene la factura.
-        f"INTERPUESTA POR {entidad} BAJO EL CÓDIGO {codigo_str}, POR VALOR "
+        f"INTERPUESTA POR {entidad}, POR VALOR "
         f"OBJETADO DE {valor_str}. "
         f"LA OBJECIÓN NO SE AJUSTA AL MARCO CONTRACTUAL NI NORMATIVO POR LAS "
-        f"SIGUIENTES RAZONES: EN PRIMER LUGAR, {_premisa_del_contrato(eps, fecha_hecho)}"
-        f"{'' if _sin_regimen else _regimen_tarifario_aplicado(_tarifa_propia, _contrato_vivo, _hay_pactada)}"
+        f"SIGUIENTES RAZONES: EN PRIMER LUGAR, {_premisa}{_regimen}"
         f"EN SEGUNDO LUGAR, NO ES ADMISIBLE APLICAR DESCUENTOS UNILATERALES SIN "
         f"SOPORTE CONTRACTUAL. EN TERCER LUGAR, LA GLOSA CARECE DE EVIDENCIA DE "
         f"UNA TARIFA DISTINTA QUE JUSTIFIQUE LA REDUCCIÓN APLICADA. "
@@ -11391,15 +11487,23 @@ def generar_texto_injustificada(
         f"{_tarifa_propia}"
         f"{_frase_uvb_segun_fecha(fecha_hecho)} Y "
         f"EL DECRETO 780 DE 2016, EL MANUAL TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE "
+        # 06-10-2026 (GL-4961) — decía «EL ARTÍCULO 177 DE LA LEY 100 DE 1993
+        # ESTABLECE EL DEBER DE LA ENTIDAD PAGADORA…», y el art. 177 define qué
+        # es una EPS. La red del art. 177 lo cambiaba siempre por «EL RÉGIMEN
+        # TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — ART. 1602
+        # C.C. Y ART. 871 C.CO.)», y el 871 quedaba citado dos veces en la misma
+        # oración. Ahora la plantilla dice lo mismo que salía, sin repetirlo.
         f"CONTRATO. POR SU PARTE, EL ARTÍCULO 871 DEL CÓDIGO DE COMERCIO "
-        f"CONSAGRA EL PRINCIPIO DE BUENA FE CONTRACTUAL, Y EL ARTÍCULO 177 DE "
-        f"LA LEY 100 DE 1993 ESTABLECE EL DEBER DE LA ENTIDAD PAGADORA DE "
-        f"RECONOCER LOS VALORES DEBIDAMENTE FACTURADOS POR LOS SERVICIOS "
-        f"PRESTADOS. "
+        f"CONSAGRA EL PRINCIPIO DE BUENA FE CONTRACTUAL, Y EL RÉGIMEN TARIFARIO "
+        f"Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — ART. 1602 C.C.) "
+        f"ESTABLECE EL DEBER DE LA ENTIDAD PAGADORA DE RECONOCER LOS VALORES "
+        f"DEBIDAMENTE FACTURADOS POR LOS SERVICIOS PRESTADOS. "
         f"EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE EL LEVANTAMIENTO "
         f"DE LA GLOSA Y EL RECONOCIMIENTO ÍNTEGRO DEL VALOR FACTURADO CONFORME "
         f"AL MANUAL TARIFARIO SOAT. DE PERSISTIR LA OBJECIÓN, SE INVITA A MESA "
-        f"DE CONCILIACIÓN DE AUDITORÍA (ART. 20 DEC. 4747/2007). "
+        # 06-10-2026 — el 23, que es el del trámite de glosas: el revisor de
+        # citas corregía el 20 (el de los RIPS) en cada escrito.
+        f"DE CONCILIACIÓN DE AUDITORÍA (ART. 23 DEC. 4747/2007). "
         f"COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO."
     )
     # 17-09-2026 — cuando la objeción es «no hay acuerdo de voluntades», este
@@ -11453,6 +11557,25 @@ def _hay_contrato_verificado(info_tarifa: dict | None) -> bool:
 # «VALOR OBJETADO $ 796600» —sin puntos de miles—, y si decía «$150.000» salía
 # bien. O sea: el formato de una cifra que va a la EPS dependía de cómo la
 # hubiera escrito quien redactó la glosa.
+
+
+_RE_CELDA_DE_PLATA = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$")
+
+
+def _celdas_de_plata(texto: str) -> list[str]:
+    """Las celdas de una fila pegada desde Excel que son solo una cifra en pesos.
+
+    Solo cuentan las de formato colombiano de miles («36.402», «175.400,00»):
+    así no se toma por plata el CUPS («882298») ni el código («TA0801»).
+    """
+    if "\t" not in (texto or ""):
+        return []
+    return [
+        celda.strip()
+        for linea in texto.splitlines()
+        for celda in linea.split("\t")
+        if _RE_CELDA_DE_PLATA.fullmatch(celda.strip())
+    ]
 
 
 def _en_pesos_colombianos(crudo: str) -> str:
@@ -16177,6 +16300,26 @@ class GlosaService:
             except Exception as _e_psi:
                 logger.debug(f"[PAGADOR-SIN-IDENTIFICAR] aviso no aplicado: {_e_psi}")
 
+            # 06-10-2026 (GL-4964) — LA FILA PEGADA ES DE OTRA FACTURA. Se usa
+            # la del campo, que es la que escribió el auditor, y se avisa: el
+            # escrito queda NO LISTO hasta que confirme cuál es.
+            try:
+                _campo_fact = str(getattr(data, "numero_factura", "") or "").strip()
+                _otra_fact = factura_de_otra_fila(texto_base, _campo_fact)
+                if _otra_fact and "LA FILA PEGADA ES DE OTRA FACTURA" not in dictamen:
+                    logger.warning(
+                        f"[FACTURA-DE-OTRA-FILA] el texto es de {_otra_fact} y el campo "
+                        f"dice {_campo_fact}"
+                    )
+                    dictamen = dictamen.rstrip() + (
+                        f"\n\n⚠ LA FILA PEGADA ES DE OTRA FACTURA: el texto de la glosa es "
+                        f"de la {_otra_fact} y el campo «N° Factura» dice {_campo_fact.upper()}. "
+                        f"Este escrito se armó con el expediente de la {_campo_fact.upper()}: "
+                        "confirme cuál es y vuelva a analizar antes de radicar."
+                    )
+            except Exception as _e_fof:
+                logger.debug(f"[FACTURA-DE-OTRA-FILA] aviso no aplicado: {_e_fof}")
+
             # 26-08-2026 — NO RADICAR SIN EL SOPORTE DE LA CAUSAL.
             # Nueve de cada diez dictámenes del lote del 25 afirmaban cosas de
             # la historia clínica sin un solo soporte anexo. El aviso existía
@@ -16740,7 +16883,7 @@ class GlosaService:
                         "background:#fef2f2;border:2px solid #dc2626;"
                         'border-radius:8px;font-size:12px;color:#991b1b;">'
                         "⚠️ <b>Conceptos de la glosa SIN responder</b> "
-                        "(la EPS los daría por aceptados — revisá y refiná con IA "
+                        "(la EPS los daría por aceptados — revíselos y refine con IA "
                         f"antes de radicar):<ul style='margin:6px 0 0 18px;'>{_items}</ul>"
                         "</div>"
                     )
@@ -16774,7 +16917,7 @@ class GlosaService:
                         "background:#fef2f2;border:2px solid #dc2626;"
                         'border-radius:8px;font-size:12px;color:#991b1b;">'
                         "⚠️ <b>Cláusulas del contrato SIN responder</b> "
-                        "(el silencio equivale a concesión tácita — refiná con "
+                        "(el silencio equivale a concesión tácita — refine con "
                         f"IA antes de radicar):<ul style='margin:6px 0 0 18px;'>{_items_cl}</ul>"
                         "</div>"
                     )
@@ -16837,8 +16980,8 @@ class GlosaService:
                     "Fechas leídas del TEXTO de la glosa: "
                     f"{_ext_texto_det['fecha_inicio']} ({_ext_texto_det['etiqueta_inicio']}) → "
                     f"{_ext_texto_det['fecha_glosa']} ({_ext_texto_det['etiqueta_glosa']}). "
-                    "⚠ Verificá estas fechas contra el expediente antes de radicar. "
-                    "Si se confirman, ingresalas en el formulario y reanalizá para "
+                    "⚠ Verifique estas fechas contra el expediente antes de radicar. "
+                    "Si se confirman, escríbalas en el formulario y vuelva a analizar para "
                     "emitir la respuesta canónica por extemporaneidad.</p>"
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;">'
                     f"{generar_texto_extemporanea_condicional(_dias_ext, _ext_texto_det['fecha_inicio'], _ext_texto_det['fecha_glosa'])}"
@@ -16879,8 +17022,8 @@ class GlosaService:
                     '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
                     f"El texto pegado dice que el hospital ACEPTA <b>{_fmt_ap}</b> y "
                     f"controvierte <b>{_fmt_def}</b>. Este dictamen defiende el total: "
-                    "verificá esa aceptación y, si se confirma, escribí el monto en el "
-                    "campo <b>«Valor aceptado»</b> y reanalizá. Así queda como aceptación "
+                    "verifique esa aceptación y, si se confirma, escriba el monto en el "
+                    "campo <b>«Valor aceptado»</b> y vuelva a analizar. Así queda como aceptación "
                     "parcial en el expediente y se habilita la nota crédito por ese valor."
                     "</p></div>"
                 )
@@ -16925,7 +17068,7 @@ class GlosaService:
                     '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
                     f"La entidad objeta <b>{_f_obj}</b> sobre una factura de "
                     f"<b>{_f_fac}</b>: son <b>{_f_exc}</b> por encima de lo cobrado. "
-                    "No se puede glosar un valor que nunca se facturó. Verificá los dos "
+                    "No se puede glosar un valor que nunca se facturó. Verifique los dos "
                     "montos en el detallado y, si se confirma, ese solo hecho tumba el "
                     "exceso sin necesidad de discutir el fondo."
                     "</p></div>"
@@ -17052,7 +17195,7 @@ class GlosaService:
                     '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
                     f"El texto dice que la factura se radicó el <b>{_fr}</b> y que la "
                     f"objeción se notificó el <b>{_fg}</b>. No se puede objetar una "
-                    "factura que todavía no se había radicado. Verificá las dos fechas "
+                    "factura que todavía no se había radicado. Verifique las dos fechas "
                     "en el expediente: si se confirman, la objeción es inválida de "
                     "entrada y no hay que discutir el fondo."
                     "</p></div>"
@@ -17075,7 +17218,7 @@ class GlosaService:
                     '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
                     "El texto de la glosa dice expresamente que se objeta <b>otra vez "
                     "el mismo renglón</b>, con dos causales distintas. Eso descuenta "
-                    "dos veces la misma plata. Revisá el detallado: si se confirma, "
+                    "dos veces la misma plata. Revise el detallado: si se confirma, "
                     "una de las dos causales sobra y se reclama ese valor completo, "
                     "aparte de la discusión de fondo."
                     "</p></div>"
@@ -17860,6 +18003,18 @@ class GlosaService:
         if _t_sin_facturado != t and re.search(r"[\d]", _t_sin_facturado):
             t = _t_sin_facturado
 
+        # 06-10-2026 (GL-4966) — EN UNA FILA DE EXCEL, LA COLUMNA DEL VALOR VA
+        # ANTES QUE LOS «$» DE LA OBSERVACIÓN. COOSALUD escribe en la
+        # observación el valor de cada causal («…AUTOMATIZADO)$40659»,
+        # «- SO3401$157659») y el patrón del «$» de abajo se quedaba con el
+        # primero, que era el del TA2901: la glosa entera quedó por $40.659 y la
+        # columna de la fila dice $157.659. Solo cuando la fila trae UNA celda
+        # de plata; con dos o más no se sabe cuál es la objetada y todo sigue
+        # como antes.
+        _celdas = _celdas_de_plata(t)
+        if len(_celdas) == 1:
+            return _en_pesos_colombianos(_celdas[0])
+
         patrones = [
             r"\$\s*([\d][\d\.,]{2,})",
             r"%\s*([\d][\d\.,]{2,})",
@@ -17896,13 +18051,8 @@ class GlosaService:
         # (visto en producción 11-jun-2026). Heurística segura: solo celdas
         # con formato colombiano de miles (punto cada 3 dígitos, decimal
         # coma opcional) — "36.402" sí, "882298" (CUPS) no, "TA0801" no.
-        if "\t" in t:
-            pat_moneda_col = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$")
-            for linea in t.splitlines():
-                for celda in linea.split("\t"):
-                    celda = celda.strip()
-                    if pat_moneda_col.fullmatch(celda):
-                        return _en_pesos_colombianos(celda)
+        if _celdas:
+            return _en_pesos_colombianos(_celdas[0])
 
         # Números deletreados en palabras (12-jun-2026, ronda 2 — fix #7):
         # "por novecientos cincuenta y dos millones de pesos" entraba como
@@ -18278,8 +18428,8 @@ class GlosaService:
         if len(_solo_texto_argumento(argumento)) < MIN_CHARS_ARGUMENTO:
             raise DictamenSinArgumentoError(
                 "La IA no devolvió argumentación jurídica (el cuerpo quedó vacío o "
-                "demasiado corto). El análisis NO se guardó: reintentá y si persiste "
-                "avisá a administración."
+                "demasiado corto). El análisis NO se guardó: vuelva a intentarlo y, si "
+                "persiste, avise a administración."
             )
 
         # El dictamen se radica en MAYÚSCULAS. Se decide acá —un solo
@@ -19800,7 +19950,7 @@ class GlosaService:
         if not self.groq and not self.anthropic_key:
             raise IANoDisponibleError(
                 "La IA no está configurada en este servidor (faltan GROQ_API_KEY y "
-                "ANTHROPIC_API_KEY). El análisis NO se guardó: avisá a administración."
+                "ANTHROPIC_API_KEY). El análisis NO se guardó: avise a administración."
             )
 
         # Orden de intento segun primary_ai configurado por el usuario.

@@ -2234,9 +2234,10 @@ def resolver_eps_efectiva(
 
     # 3) CONTRADICCIÓN: dropdown específico ≠ EPS del texto → priorizar texto.
     mensaje = (
-        f"Seleccionaste «{eps_dropdown}» pero la glosa menciona «{eps_texto}». "
-        f"El motor usó «{eps_texto}» (la del texto de la glosa). Si el dropdown "
-        f"era correcto, corregilo y reanalizá."
+        f"En la lista de entidades se seleccionó «{eps_dropdown}», pero la glosa "
+        f"menciona «{eps_texto}». El motor usó «{eps_texto}», la del texto de la "
+        f"glosa. Si la entidad correcta es «{eps_dropdown}», quite del texto la "
+        f"mención a la otra y vuelva a analizar."
     )
     return eps_texto, True, mensaje
 
@@ -3166,6 +3167,12 @@ def exige_nota_operatoria(codigo: str, texto_glosa: str, contexto_pdf: str) -> b
     if not RE_PERTINENCIA_QUIRURGICA.search(texto_glosa or ""):
         return False
     return bool(RE_NOTA_OPERATORIA_EN_PDF.search(contexto_pdf or ""))
+
+
+def _codigo_del_ejemplo(codigo: str | None) -> str:
+    """El código de la glosa para los ejemplos del prompt; el marcador solo si no se sabe."""
+    cod = str(codigo or "").strip().upper()
+    return cod if re.fullmatch(r"[A-Z]{2}\d{2,4}", cod) else "[CÓDIGO DE GLOSA]"
 
 
 def build_user_prompt(
@@ -4187,13 +4194,17 @@ def build_user_prompt(
             )
         )
     else:
+        # 06-10-2026 (GL-4962) — el ejemplo lleva el código real. Con el
+        # marcador «[CÓDIGO DE GLOSA]» la IA lo copió como texto: «SOBRE EL
+        # CÓDIGO DE LA GLOSA» y «EL LEVANTAMIENTO DE LA GLOSA CÓDIGO DE LA GLOSA».
         bloque_complejidad_str = (
             f"\n[COMPLEJIDAD DETECTADA: BAJA — puntaje {_puntos_complejidad}]\n"
             f"  LONGITUD DE RESPUESTA OBLIGATORIA: SOLO 2 PÁRRAFOS, 130-180 palabras total.\n"
             f"  Estructura condensada:\n"
             f"    • P1 (60-80 palabras): Identificación + refutación del motivo en una sola oración enumerada\n"
-            f"      ('ESE HUS NO ACEPTA LA GLOSA [CÓDIGO DE GLOSA] POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
-            f"      NO escribas 'SOBRE [CÓDIGO]': el código va pegado a la palabra GLOSA.\n"
+            f"      ('ESE HUS NO ACEPTA LA GLOSA {_codigo_del_ejemplo(codigo)} POR CONCEPTO DE [TIPO]... DADO QUE...').\n"
+            f"      NO escribas 'SOBRE {_codigo_del_ejemplo(codigo)}' ni 'EL CÓDIGO DE LA GLOSA': el código va\n"
+            f"      pegado a la palabra GLOSA.\n"
             f"    • P2 (70-100 palabras): Fundamento normativo (2 normas clave) + petición conciliadora\n"
             f"      + contacto. TODO en un solo párrafo fluido.\n"
             f"  ⚠ NO uses 'EN PRIMER LUGAR/SEGUNDO LUGAR/TERCER LUGAR' ni enumeración larga.\n"
@@ -4210,7 +4221,7 @@ def build_user_prompt(
             "  Este caso es ratificación. Sube la intensidad argumentativa SIN cruzar a hostil:\n"
             "  • Abre con REFERENCIA EXPRESA a la respuesta inicial:\n"
             "    'Como se expuso en nuestra comunicación inicial radicada ante esa Entidad\n"
-            "     Pagadora, la GLOSA [CÓDIGO] fue ampliamente desvirtuada con fundamento en...'\n"
+            f"     Pagadora, la GLOSA {_codigo_del_ejemplo(codigo)} fue ampliamente desvirtuada con fundamento en...'\n"
             "  • Reforzar citas normativas con jurisprudencia reciente (2018-2026).\n"
             "  • Usa expresiones como 'NO SE AJUSTA A DERECHO', 'CARECE DE RESPALDO NORMATIVO',\n"
             "    'CONFIGURA UN DESCONOCIMIENTO DEL MARCO CONTRACTUAL', 'SE INSTA AL PRONUNCIAMIENTO\n"
