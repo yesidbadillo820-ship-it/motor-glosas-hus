@@ -9437,6 +9437,146 @@ def generar_texto_aceptacion_parcial(
     )
 
 
+# ── La aceptación parcial lleva la defensa de lo que no se acepta ─────────────
+# 06-10-2026 (HUS0000538275, AU0601 de $804.000; decisión de Yesid). Yesid
+# aceptó $80.000 y el papel decía que los $724.000 restantes «SE SUSTENTA[N] EN
+# LA ARGUMENTACIÓN TÉCNICA Y JURÍDICA QUE SE ANEXA», pero esa argumentación no
+# iba: con el campo «Valor aceptado», la defensa que redactaba la IA se botaba;
+# con el botón «◐ Aceptar parcial», ni siquiera se le pedía. Radicado así, la
+# entidad ratifica la diferencia sin discutirla.
+#
+# Ahora los dos caminos van por la IA. Se le dice cuánto se aceptó (un dato, no
+# una red), defiende solo la diferencia, y el párrafo de la aceptación va
+# arriba, en el mismo papel. El código de respuesta es RE9801.
+
+
+def aceptacion_parcial_pedida(
+    modo_respuesta: str | None,
+    valor_aceptado,
+    valor_aceptado_parcial,
+    valor_objetado,
+) -> dict | None:
+    """Lo que el auditor aceptó y lo que queda por defender, o None.
+
+    El campo «Valor aceptado» llega con el modo «defender»; el botón «◐ Aceptar
+    parcial», con su propio modo y su valor. Solo es parcial si lo aceptado es
+    más que cero y menos que lo objetado: si no, no hay nada que repartir.
+    """
+    from app.utils.moneda import parse_valor_cop
+
+    def _pesos(v) -> float:
+        try:
+            return float(parse_valor_cop(v) or 0)
+        except Exception:  # noqa: BLE001
+            return 0.0
+
+    modo = (modo_respuesta or "defender").lower()
+    if modo == "aceptar_parcial":
+        aceptado = _pesos(valor_aceptado_parcial)
+    elif modo == "defender":
+        aceptado = _pesos(valor_aceptado)
+    else:
+        return None
+    objetado = _pesos(valor_objetado)
+    if objetado <= 0 or aceptado <= 0 or aceptado >= objetado:
+        return None
+    return {"aceptado": aceptado, "objetado": objetado, "diferencia": objetado - aceptado}
+
+
+def _pesos_de_la_parcial(valor: float) -> str:
+    return "$" + f"{int(round(valor or 0)):,}".replace(",", ".")
+
+
+def cierre_de_la_aceptacion_parcial(diferencia: float) -> str:
+    """La frase que une la aceptación con la defensa. La busca el router para
+    saber que el papel ya trae la defensa y no hay que reemplazarlo."""
+    return (
+        f"LA DIFERENCIA DE {_pesos_de_la_parcial(diferencia)} NO ES ACEPTADA, POR LAS "
+        "RAZONES QUE SE EXPONEN A CONTINUACIÓN."
+    )
+
+
+def parrafo_aceptacion_parcial(codigo_glosa: str, parcial: dict, servicio: str = "") -> str:
+    """El párrafo que va arriba de la defensa. Es el texto del área para la
+    parcial, con dos cambios:
+      · la glosa se nombra «LA GLOSA AU0601», como en el resto de los escritos
+        de la casa. «BAJO EL CÓDIGO AU0601» lo borra la red que saca la causal
+        presentada como código del servicio (`_quitar_causal_propia_del_cuerpo`);
+      · el remate ya no remite a una «respuesta principal» que no existe, sino a
+        lo que sigue en el mismo papel."""
+    cod = codigo_glosa or "INDICADA EN EL EXPEDIENTE"
+    srv = f" RESPECTO DEL SERVICIO {servicio.upper()}" if servicio else ""
+    return (
+        f"ESE HUS ACEPTA PARCIALMENTE LA GLOSA {cod}{srv}. "
+        f"DEL VALOR TOTAL OBJETADO ({_pesos_de_la_parcial(parcial['objetado'])}), SE "
+        f"RECONOCE COMO PROCEDENTE LA SUMA DE {_pesos_de_la_parcial(parcial['aceptado'])}, "
+        "SOBRE LA CUAL SE EMITIRÁ LA CORRESPONDIENTE NOTA CRÉDITO. "
+        + cierre_de_la_aceptacion_parcial(parcial["diferencia"])
+    )
+
+
+def bloque_aceptacion_parcial(codigo_glosa: str, parcial: dict) -> str:
+    """El dato para la IA: cuánto aceptó el auditor y qué le toca defender."""
+    acept = _pesos_de_la_parcial(parcial["aceptado"])
+    obj = _pesos_de_la_parcial(parcial["objetado"])
+    dif = _pesos_de_la_parcial(parcial["diferencia"])
+    return (
+        "═══════════════ INSTRUCCIÓN PRIORITARIA — ACEPTACIÓN PARCIAL "
+        "═══════════════\n"
+        f"El auditor del HUS ya decidió ACEPTAR {acept} de los {obj} objetados en la "
+        f"glosa {codigo_glosa}. El motor pone ese párrafo de aceptación al comienzo del "
+        f"escrito. Tu argumentación defiende SOLO la diferencia de {dif}:\n"
+        f"- empieza con «ESE HUS NO ACEPTA LA DIFERENCIA DE {dif} DE LA GLOSA "
+        f"{codigo_glosa}…»;\n"
+        "- no vuelvas a aceptar nada ni discutas lo que ya se aceptó;\n"
+        f"- en la petición final solicita el levantamiento de la glosa por {dif}, "
+        f"nunca por {obj} ni por el valor íntegro.\n"
+        "═══════════════════════════════════════════════════════════"
+        "════════════════\n\n"
+    )
+
+
+_FR_CALIBRE = re.compile(r"\b(\d{1,2})\s*FR\b", re.IGNORECASE)
+
+
+def bloque_dato_del_material(texto_glosa: str) -> str:
+    """El dato del servicio glosado cuando es material quirúrgico (FMQ/FMO).
+
+    06-10-2026 (HUS0000538275, GL-4958). La IA leyó «DRENAJE DE SILICONA X 19
+    FR» como «DIECINUEVE FRANJAS» y presentó el FMQ943 como «MAMOPLASTIA DE
+    REDUCCIÓN BILATERAL», que «aglutina el drenaje». FMQ943 es el drenaje
+    mismo, y «19 FR» es su calibre. Es un dato que le faltaba a la IA, no una
+    red: lo que el motor ya sabe del código (ver `cups_soat_service`) se le
+    dice antes de que escriba.
+    """
+    from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
+
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa or "")
+    if not renglon:
+        return ""
+    codigo, descripcion = renglon[0].upper(), renglon[1].upper()
+    if codigo.startswith("FMQ"):
+        que_es = "MATERIAL QUIRÚRGICO (un insumo o dispositivo médico)"
+    elif codigo.startswith("FMO"):
+        que_es = "MATERIAL DE OSTEOSÍNTESIS (un insumo o dispositivo médico)"
+    else:
+        return ""
+    lineas = [
+        f"[DATO DEL MOTOR SOBRE EL SERVICIO GLOSADO] El código {codigo} es un código "
+        f"institucional del HUS para {que_es}, no un procedimiento: «{descripcion}» es lo "
+        "que se facturó. No lo describas como una cirugía ni digas que el código incluye "
+        "o «aglutina» un procedimiento; la cirugía en la que se usó, si la nombras, es "
+        "otra cosa y debe salir de los soportes."
+    ]
+    m = _FR_CALIBRE.search(descripcion)
+    if m:
+        lineas.append(
+            f"«{m.group(0).upper()}» es el CALIBRE del dispositivo en escala French (Fr): "
+            "no es una cantidad, ni unidades, ni «franjas»."
+        )
+    return "\n\n" + " ".join(lineas) + "\n"
+
+
 TEXTO_RATIFICADA = (
     "ESE HUS NO ACEPTA GLOSA RATIFICADA; SE MANTIENE LA RESPUESTA DADA EN TRÁMITE "
     "DE LA GLOSA INICIAL Y SE DA CONTINUACIÓN AL PROCESO DE CONFORMIDAD CON EL ARTÍCULO "
@@ -12091,6 +12231,22 @@ class GlosaService:
         # el argumento con la plantilla correspondiente (RE9702 o RE9801).
         # El flujo por defecto "defender" mantiene el comportamiento previo.
         modo_resp = (getattr(data, "modo_respuesta", None) or "defender").lower()
+        # 06-10-2026 (decisión de Yesid) — la aceptación parcial, por cualquiera
+        # de los dos caminos, va por la IA: defiende la diferencia y el párrafo de
+        # la aceptación va arriba (ver `aceptacion_parcial_pedida`).
+        _parcial = aceptacion_parcial_pedida(
+            modo_resp,
+            getattr(data, "valor_aceptado", None),
+            getattr(data, "valor_aceptado_parcial", None),
+            valor_raw,
+        )
+        if _parcial:
+            modo_resp = "defender"
+            logger.info(
+                f"[ACEPTACION-PARCIAL] {codigo_det}: se aceptan "
+                f"{_pesos_de_la_parcial(_parcial['aceptado'])} y la IA defiende "
+                f"{_pesos_de_la_parcial(_parcial['diferencia'])}"
+            )
         if modo_resp == "aceptar_total":
             argumento_fijo = generar_texto_aceptacion_total(
                 codigo_glosa=codigo_det, valor=valor_raw, servicio=""
@@ -12283,6 +12439,7 @@ class GlosaService:
                 or es_ratificacion
                 or es_extemporanea
                 or modo_resp != "defender"
+                or bool(_parcial)
             )
             _abstenerse = (not _hay_algo_mas) and _glosa_sin_elementos(
                 texto_base, contexto_pdf or "", cups_verificado
@@ -12847,6 +13004,14 @@ class GlosaService:
                 es_ratificacion=es_ratificacion,
                 sin_soportes=bool(_aviso_expediente_vacio),
             )
+            # 06-10-2026 (HUS0000538275; decisiones de Yesid) — dos datos que le
+            # faltaban a la IA, no redes: cuánto aceptó el auditor, y qué es el
+            # servicio glosado cuando es material quirúrgico.
+            if _parcial:
+                user_prompt = bloque_aceptacion_parcial(codigo_det, _parcial) + user_prompt
+            _dato_material = bloque_dato_del_material(texto_base)
+            if _dato_material:
+                user_prompt = user_prompt + _dato_material
 
             # ── Concepto×concepto (jun-2026) ──
             # Si la glosa objeta VARIOS conceptos bajo UN solo código (caso
@@ -14751,7 +14916,11 @@ class GlosaService:
                 _part = _particion_por_dosis(
                     texto_base, arg_ia, float(locals().get("_obj_num") or 0) or 0.0
                 )
-                if _part and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper():
+                if (
+                    _part
+                    and not _parcial
+                    and "ACEPTA PARCIALMENTE LA GLOSA POR" not in arg_ia.upper()
+                ):
                     arg_ia = _part["parrafo"] + " " + arg_ia.lstrip()
                     cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
                     _correcciones_previas.append(
@@ -14767,6 +14936,31 @@ class GlosaService:
                     )
             except Exception as _e_pd:
                 logger.debug(f"[PARTICION-DOSIS] no aplicada: {_e_pd}")
+
+            # 06-10-2026 (decisión de Yesid) — LA PARCIAL: la aceptación arriba y
+            # la defensa de la diferencia debajo, en el mismo papel, con RE9801.
+            # Lo que el auditor aceptó manda sobre el reparto por dosis.
+            try:
+                if (
+                    _parcial
+                    and arg_ia
+                    and cierre_de_la_aceptacion_parcial(_parcial["diferencia"])
+                    not in arg_ia.upper()
+                ):
+                    from app.utils.parsers_glosa import _detectar_servicio_desde_texto
+
+                    _srv_parcial = _detectar_servicio_desde_texto(texto_base, "") or ""
+                    arg_ia = (
+                        parrafo_aceptacion_parcial(codigo_det, _parcial, _srv_parcial)
+                        + " "
+                        + arg_ia.lstrip()
+                    )
+                    cod_res, desc_res = "RE9801", "GLOSA ACEPTADA Y SUBSANADA PARCIALMENTE"
+                    accion_ia = "ACEPTAR_PARCIAL"
+                    valor_aceptar_ia = float(_parcial["aceptado"])
+                    valor_defender_ia = float(_parcial["diferencia"])
+            except Exception as _e_ap:
+                logger.warning(f"[ACEPTACION-PARCIAL] no se armó: {_e_ap}")
 
             # 01-09-2026 (PRUEBA 4) — DOCUMENTOS QUE NADIE APORTÓ, FUERA DE LA
             # ENUMERACIÓN. El escrito decía «el expediente incluye la historia
@@ -16250,6 +16444,14 @@ class GlosaService:
                     # esto, la diferencia «$ 6.300 POR DEBAJO DE LO PACTADO» salía
                     # como «el valor objetado consignado en el expediente».
                     str(locals().get("_parr_tar") or ""),
+                    # 06-10-2026: lo que aceptó el auditor y lo que queda por
+                    # defender. Sin esto, «LA SUMA DE $80.000» y «LA DIFERENCIA DE
+                    # $724.000» salían como «el valor objetado consignado…».
+                    *(
+                        (str(int(_parcial["aceptado"])), str(int(_parcial["diferencia"])))
+                        if _parcial
+                        else ()
+                    ),
                 )
                 _dictamen_sin_valor_falso = _neutralizar_valores_inventados(
                     dictamen,

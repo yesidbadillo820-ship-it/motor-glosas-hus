@@ -176,7 +176,9 @@ class TestLaAceptacionTotal:
 
 class TestLaAceptacionParcial:
     """GL-4959: aceptó $80.000 y salió «VALIDADO» prometiendo una argumentación
-    que no trae."""
+    que no trae. Desde la decisión de Yesid del 06-10 el servicio arma la
+    parcial con su defensa (`test_la_parcial_lleva_su_defensa.py`); esto es lo
+    que pasa cuando el papel llega sin ella, como el de aquí."""
 
     @pytest.fixture(scope="class")
     def r(self):
