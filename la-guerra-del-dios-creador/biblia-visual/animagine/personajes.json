@@ -273,7 +273,13 @@
    "negativo_extra": "1girl, female, feminine, androgynous, bishounen, genderswap, breasts, long eyelashes, makeup, lipstick, blush stickers, shota, armor, weapon, sword, old man, beard",
    "resolucion": "retrato 896x1152 · cuerpo entero 832x1216",
    "semilla_sugerida": 4201,
-   "notas_es": "Es el que más fácil sale como adolescente o como 'chico lindo': por eso lleva (adult male:1.2) y 'adam's apple', y en los negativos 'shota, child, bishounen'. No le ponga 'mature male', porque lo envejece de más. Si quiere el cuaderno en vez de la tablilla, cambie 'holding clay tablet' por 'holding notebook'. Sin probar con imagen."
+   "notas_es": "Es el que más fácil sale como adolescente o como 'chico lindo': por eso lleva (adult male:1.2) y 'adam's apple', y en los negativos 'shota, child, bishounen'. No le ponga 'mature male', porque lo envejece de más. Si quiere el cuaderno en vez de la tablilla, cambie 'holding clay tablet' por 'holding notebook'. Sin probar con imagen.",
+   "referencia_aprobada": {
+    "imagen": "referencias/tobias_s4204.webp",
+    "semilla": 4204,
+    "como_se_hizo": "prompt_retrato + sufijo_manga_bn, negativo común + negativo_extra + sin color; 896x1152, Euler a, 28 pasos, CFG 5, en la máquina local (generador del piloto del capítulo 1), pasada a gris.",
+    "nota_es": "DECIDIDO POR EL AUTOR (06-10-2026): escogió la semilla 4204 entre cuatro. Es la cara de Tobías en todas las viñetas: se usa como cara de referencia (IP-Adapter plus-face, escala 0.4, recorte de la cara [180,160,700,680] de la imagen original de 896x1152)."
+   }
   },
   {
    "id": "yuko_nakano",

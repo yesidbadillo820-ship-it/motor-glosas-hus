@@ -83,3 +83,5 @@ Los pasos casilla por casilla están arriba en la página del taller.
 - **La cara de Nerea es la de la semilla 4103** (`referencias/nerea_s4103.webp`),
   escogida entre cuatro retratos: mira de frente, con el libro en la mano y
   los ojos filosos.
+- **La cara de Tobías es la de la semilla 4204** (`referencias/tobias_s4204.webp`),
+  escogida entre cuatro: asustado pero firme, con los dos ojos a la vista.

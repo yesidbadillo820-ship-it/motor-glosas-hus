@@ -222,6 +222,18 @@ es la cara de Nerea.
 - Sus 5 viñetas solas (p2.1, p2.3, p10.1, p10.2 y p12.3), con 3 versiones
   cada una y esa cara de referencia, quedaron en cola detrás de las 16
   viñetas (`cap1/gen/trabajos_cap1_b.json`, en el scratchpad).
+- Ese cambio se fusionó como el PR #899. Los chequeos de GitHub no
+  corrieron: la cuenta tiene un problema de pago, según la anotación de
+  GitHub, y quedó explicado en el PR.
+- Un vigilante, con el modelo más económico, hizo sus 48 revisiones todas
+  a la vez en 7 minutos, y la máquina quedó sin cuidado. Desde entonces el
+  vigilante usa un modelo intermedio, con la orden explícita de hacer una
+  sola llamada por mensaje.
+
+**06-10-2026, 21:50: decisión del autor.** «4204, me gusta esta»: esa es la
+cara de Tobías (`referencias/tobias_s4204.webp`, anotada en
+`personajes.json`). Su viñeta sola, p2.2, quedó en cola detrás de las de
+Nerea (`cap1/gen/trabajos_cap1_c.json`).
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -235,9 +247,11 @@ es la cara de Nerea.
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
-- **Que el autor escoja la cara de Tobías y la de Boudica** (Nerea ya
-  está: la 4103). Con eso se arman sus viñetas solas y las de varios
-  personajes.
+- **Que el autor escoja la cara de Boudica.** Nerea ya está (la 4103) y
+  Tobías también (la 4204). Con eso se arman sus viñetas solas y las de
+  varios personajes. Para las de varios personajes falta decidir cómo
+  fijar dos caras a la vez: con máscaras de IP-Adapter, o sin referencia y
+  escogiendo la mejor versión.
 - **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo. Si
   la máquina se apaga, relanzar la cola: el generador retoma solo.
   Alejandro, Juana y Musashi ya tienen ilustración del autor
@@ -262,4 +276,6 @@ es la cara de Nerea.
 - 06-10: `animagine/referencias/nerea_s4103.webp` (nuevo, la cara aprobada
   de Nerea, 356 KB), campo `referencia_aprobada` en la entrada
   `archivista_nerea` de `personajes.json` y fila nueva en el README.
+- 06-10: `animagine/referencias/tobias_s4204.webp` (nuevo, 300 KB) y campo
+  `referencia_aprobada` en la entrada `tobias`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
