@@ -1373,6 +1373,33 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .lote-estado-no_listo{color:#9a3412;background:#ffedd5}
 .lote-estado-fallo{color:#991b1b;background:#fee2e2}
 .lote-estado-no_intentado{color:#475569;background:#f1f5f9}
+/* 06-10-2026 (plan de estética, etapa 9): teclado y celular.
+   Etapa y Tono son botones de verdad: al llegar con el tabulador se ve el foco. */
+.etapa-btn:focus-visible{outline:2px solid var(--sinac-blue-600);outline-offset:2px}
+/* Etapa y Tono, cada uno en su fila: a dos columnas los botones medían 46 px
+   y se cortaban «Neutral», «Ratific.» y «Concil.». Así caben las palabras enteras. */
+#p-analizar .pa-row-2.pa-row-etapa{grid-template-columns:1fr}
+/* En el celular (hasta 760 px) el formulario va arriba y el resultado debajo,
+   a lo ancho. Antes quedaban lado a lado: a 390 px el resultado medía 110 px.
+   La barra de arriba esconde lo que no hace falta y lo demás se puede correr
+   de lado: a 390 px se salía hasta los 812 px y esos botones quedaban cortados. */
+@media (max-width:760px){
+  #p-analizar.panel.active{flex-direction:column;overflow-y:auto;overflow-x:hidden}
+  #p-analizar > .sidebar{width:100%;flex-shrink:0;border-right:none;border-bottom:1px solid var(--border);overflow:visible}
+  #p-analizar > .sidebar .sb-body{overflow:visible;max-height:none;flex:none}
+  #p-analizar > .result-area{flex:none;width:100%;overflow:visible;padding:1rem !important}
+  #p-analizar .pa-row-2{grid-template-columns:1fr !important}
+  /* Botones del tamaño de un dedo (40 px). */
+  #p-analizar .pa-seg .etapa-btn{min-height:40px;font-size:.78rem !important}
+  #p-analizar .sidebar button,
+  #p-analizar .sidebar select,
+  #p-analizar .sidebar input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),
+  #p-analizar > .result-area button{min-height:40px}
+  .hdr-right{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;max-width:calc(100vw - 110px);flex-wrap:nowrap}
+  .hdr-right::-webkit-scrollbar{display:none}
+  .hdr-right .status-pill,.hdr-right #hdr-live-dot,.hdr-right .pa-cmdk-hint,
+  .hdr-right .hdr-user,.hdr-right .search-trigger .kbd,.hdr-right #hdr-progreso-btn{display:none !important}
+}
 /* 06-10-2026 (plan de estética, etapa 3): la franja del veredicto, fija arriba
    mientras se lee el escrito, y las dos pestañas de lo demás. Los colores del
    sello pasan de 4,5 a 1 con letra blanca (rojo 6,47; verde 5,02; ámbar 5,02). */
@@ -2531,15 +2558,15 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     <div class="login-p">Acceso restringido a personal autorizado</div>
     <div id="login-error"></div>
     <div class="login-field">
-      <label>Correo institucional</label>
+      <label for="login-email">Correo institucional</label>
       <input type="email" id="login-email" placeholder="usuario@hus.gov.co" autocomplete="email"/>
     </div>
     <div class="login-field">
-      <label>Contraseña</label>
+      <label for="login-pass">Contraseña</label>
       <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()"/>
     </div>
     <div class="login-field" id="login-totp-field" style="display:none">
-      <label>🔐 Código 2FA (6 dígitos)</label>
+      <label for="login-totp">🔐 Código 2FA (6 dígitos)</label>
       <input type="text" id="login-totp" placeholder="000 000" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="one-time-code" onkeydown="if(event.key==='Enter')doLogin()"/>
       <small style="font-size:.7rem;color:var(--text3);margin-top:3px;display:block">Abra su aplicación (Google Authenticator / Authy) y escriba el código</small>
     </div>
@@ -2881,7 +2908,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <!-- BLOQUE 1 · PAGADOR + PROCESO (unificado, compacto) -->
           <div class="sb-section pa-sec-clean">
             <div class="field pa-field-tight">
-              <label class="pa-lbl-tiny">EPS / Entidad Pagadora <span style="color:#ef4444">*</span></label>
+              <label for="eps-sel" class="pa-lbl-tiny">EPS / Entidad Pagadora <span style="color:#ef4444">*</span></label>
               <select id="eps-sel" required></select>
             </div>
             <!-- 15-09-2026 · ESTE CAMPO ESTABA ESCONDIDO Y ES EL QUE MÁS PESA.
@@ -2891,34 +2918,37 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                  los soportes están sin haber abierto ninguno. De opcional no
                  tiene nada: es lo que convierte una afirmación en una prueba. -->
             <div class="field pa-field-tight">
-              <label class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
+              <label for="f-factura" class="pa-lbl-tiny">N° Factura <span style="color:#14b8a6" title="Con este número el motor lee los soportes del servidor de radicación">· enciende los soportes</span></label>
               <input type="text" id="f-factura" placeholder="HUS0000487175" oninput="buscarConceptosFactura(this.value)"/>
               <div id="f-factura-hint" style="font-size:.7rem;color:var(--text3);margin-top:.2rem;min-height:1em;"></div>
               <div id="f-factura-conceptos" style="display:none;margin-top:.5rem;padding:.6rem .8rem;background:rgba(20,184,166,.06);border:1px solid rgba(20,184,166,.25);border-radius:8px;"></div>
             </div>
-            <div class="pa-row-2">
+            <div class="pa-row-2 pa-row-etapa">
               <div class="field pa-field-tight">
-                <label class="pa-lbl-tiny">Etapa</label>
-                <div class="etapa-btns pa-seg">
-                  <div class="etapa-btn sel" data-v="INICIAL" onclick="setEtapa(this)">Inicial</div>
-                  <div class="etapa-btn" data-v="RATIFICACION" onclick="setEtapa(this)">Ratific.</div>
-                  <div class="etapa-btn" data-v="RESPUESTA" onclick="setEtapa(this)">Resp.</div>
+                <!-- 06-10-2026 (plan de estética, etapa 9): botones de verdad, para que
+                     se puedan elegir con el teclado y el lector de pantalla diga cuál
+                     está elegido. Eran <div> que solo respondían al clic. -->
+                <label class="pa-lbl-tiny" id="lbl-etapa">Etapa</label>
+                <div class="etapa-btns pa-seg" role="group" aria-labelledby="lbl-etapa">
+                  <button type="button" class="etapa-btn sel" data-v="INICIAL" aria-pressed="true" onclick="setEtapa(this)">Inicial</button>
+                  <button type="button" class="etapa-btn" data-v="RATIFICACION" aria-pressed="false" onclick="setEtapa(this)">Ratificación</button>
+                  <button type="button" class="etapa-btn" data-v="RESPUESTA" aria-pressed="false" onclick="setEtapa(this)">Respuesta</button>
                 </div>
                 <input type="hidden" id="etapa-v" value="INICIAL"/>
               </div>
               <div class="field pa-field-tight">
-                <label class="pa-lbl-tiny">Tono</label>
-                <div class="etapa-btns pa-seg">
-                  <div class="etapa-btn sel" data-v="conciliador" onclick="setTono(this)" title="Conciliador — Etapa inicial, busca levantamiento sin ratificación">Concil.</div>
-                  <div class="etapa-btn" data-v="neutral" onclick="setTono(this)" title="Neutral — Estrictamente técnico-jurídico">Neutral</div>
-                  <div class="etapa-btn" data-v="firme" onclick="setTono(this)" title="Firme — Ratificación / segunda respuesta más contundente">Firme</div>
+                <label class="pa-lbl-tiny" id="lbl-tono">Tono</label>
+                <div class="etapa-btns pa-seg" role="group" aria-labelledby="lbl-tono">
+                  <button type="button" class="etapa-btn sel" data-v="conciliador" aria-pressed="true" onclick="setTono(this)" title="Conciliador — Etapa inicial, busca levantamiento sin ratificación">Conciliador</button>
+                  <button type="button" class="etapa-btn" data-v="neutral" aria-pressed="false" onclick="setTono(this)" title="Neutral — Estrictamente técnico-jurídico">Neutral</button>
+                  <button type="button" class="etapa-btn" data-v="firme" aria-pressed="false" onclick="setTono(this)" title="Firme — Ratificación / segunda respuesta más contundente">Firme</button>
                 </div>
                 <input type="hidden" id="tono-v" value="conciliador"/>
               </div>
             </div>
             <div class="pa-row-2">
-              <div class="field pa-field-tight"><label class="pa-lbl-tiny">F. Radicación</label><input type="date" id="f-rad"/></div>
-              <div class="field pa-field-tight"><label class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec"/></div>
+              <div class="field pa-field-tight"><label for="f-rad" class="pa-lbl-tiny">F. Radicación</label><input type="date" id="f-rad"/></div>
+              <div class="field pa-field-tight"><label for="f-rec" class="pa-lbl-tiny">F. Recepción</label><input type="date" id="f-rec"/></div>
             </div>
           </div>
 
@@ -2931,8 +2961,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </summary>
             <div class="pa-acc-body">
               <div class="pa-row-2">
-                <div class="field pa-field-tight"><label class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
-                <div class="field pa-field-tight"><label class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0"/></div>
+                <div class="field pa-field-tight"><label for="f-radicado" class="pa-lbl-tiny">N° Radicado</label><input type="text" id="f-radicado" placeholder="GLS-2024-00001"/></div>
+                <div class="field pa-field-tight"><label for="f-valacp" class="pa-lbl-tiny">Valor aceptado</label><input type="number" id="f-valacp" value="0" min="0" placeholder="0"/></div>
               </div>
             </div>
           </details>
@@ -2940,7 +2970,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <!-- BLOQUE 3 · CONTENIDO (lo esencial, siempre visible) -->
           <div class="sb-section pa-sec-clean">
             <div class="field pa-field-tight">
-              <label class="pa-lbl-tiny">Texto de la glosa <span style="color:#ef4444">*</span></label>
+              <label for="f-glosa" class="pa-lbl-tiny">Texto de la glosa <span style="color:#ef4444">*</span></label>
               <div class="pa-glosa-toolbar pa-tb-clean">
                 <button type="button" class="pa-tbtn" onclick="paPegarCorreoEPS()" title="Pegue el correo crudo de la EPS y la app extrae EPS, código, valor, factura, radicado y motivo">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M16 2v4M8 2v4M4 10h16"/></svg>
@@ -2964,12 +2994,12 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <div id="eps-detectada-badge" style="display:none;margin-top:.4rem;padding:.3rem .6rem;background:#dcfce7;color:#166534;border-radius:6px;font-size:.78rem;font-weight:600;">✓ EPS detectada automáticamente: <span id="eps-detectada-nombre"></span></div>
             </div>
             <div class="field pa-field-tight" style="margin-top:.5rem;">
-              <label class="pa-lbl-tiny">CUPS (buscar por descripción)</label>
+              <label for="cups-buscador-input" class="pa-lbl-tiny">CUPS (buscar por descripción)</label>
               <input type="text" id="cups-buscador-input" placeholder='hemograma, TAC cráneo, etc.' autocomplete="off"/>
               <div id="cups-buscador-sugerencias" style="display:none;margin-top:.3rem;border:1px solid var(--border);border-radius:6px;background:var(--card-bg, #fff);max-height:240px;overflow-y:auto;"></div>
             </div>
             <div class="field pa-field-tight">
-              <label class="pa-lbl-tiny">Soportes PDF <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">hasta 10 / 15MB c/u</span></label>
+              <label for="f-pdf" class="pa-lbl-tiny">Soportes PDF <span style="font-weight:400;color:var(--text3);text-transform:none;letter-spacing:0;">hasta 10 / 15MB c/u</span></label>
               <div style="display:flex;gap:.35rem;align-items:center;flex-wrap:wrap;">
                 <input type="file" id="f-pdf" multiple accept=".pdf" onchange="validarPDFs(this)" style="flex:1;min-width:160px;padding:.35rem .55rem;font-size:.72rem"/>
                 <button type="button" class="pa-tbtn" onclick="limpiarSoportesPDF()" title="Quitar todos los PDFs">
@@ -2989,7 +3019,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             <div class="pa-acc-body">
               <label style="display:flex;align-items:flex-start;gap:.45rem;cursor:pointer;font-size:.72rem;color:var(--text2);text-transform:none;letter-spacing:0;font-weight:400;line-height:1.4;">
                 <input type="checkbox" id="f-multimodal" style="margin-top:.15rem;flex-shrink:0;width:14px;height:14px;cursor:pointer;"/>
-                <span><b>Lectura PDF avanzada</b> — manda los PDFs binarios directos a Claude (~3-5x tokens, pero lee tablas/escaneos/fonts raros). Útil cuando el dictamen sale flojo en lo documental.</span>
+                <span><b>Lectura PDF avanzada</b> — le manda a la IA los PDF completos, no solo el texto. Lee mejor las tablas, los escaneos y las letras raras, pero cuesta de 3 a 5 veces más. Úsela cuando el dictamen sale flojo en lo documental.</span>
               </label>
             </div>
           </details>
@@ -3616,26 +3646,26 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div class="chart-card" style="padding:1.1rem;margin-bottom:1rem">
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
             <div>
-              <label style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
+              <label for="obj-file-entidad" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
               <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, ADRES o el acta del portal VCO). Se reconoce solo. De EMSSANAR son los PDF: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
               <input type="file" id="obj-file-entidad" accept=".xlsx,.xlsm,.pdf" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
               <div id="obj-cuantos" style="font-size:.72rem;color:var(--text3);margin-top:.3rem"></div>
             </div>
             <div>
-              <label style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">2. Servicios facturados del DGH</label>
+              <label for="obj-file-dgh" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">2. Servicios facturados del DGH</label>
               <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El export con <code>FACTURA</code>, <code>SERVICIOS DGH</code> y <code>Vr_SERVICIO</code>. Sin él no hay cruce.</div>
               <input type="file" id="obj-file-dgh" accept=".xlsx,.xlsm" onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
             </div>
           </div>
           <div style="display:flex;gap:.6rem;align-items:flex-end;flex-wrap:wrap;margin-top:1rem">
             <div>
-              <label style="display:block;font-size:.78rem;font-weight:600;margin-bottom:.25rem">Entidad</label>
+              <label for="obj-entidad" style="display:block;font-size:.78rem;font-weight:600;margin-bottom:.25rem">Entidad</label>
               <select id="obj-entidad" style="padding:.42rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem">
                 <option value="">Reconocerla sola</option>
               </select>
             </div>
             <div>
-              <label style="display:block;font-size:.78rem;font-weight:600;margin-bottom:.25rem">Fecha de la objeción</label>
+              <label for="obj-fecha" style="display:block;font-size:.78rem;font-weight:600;margin-bottom:.25rem">Fecha de la objeción</label>
               <input type="date" id="obj-fecha" style="padding:.4rem .6rem;border:1px solid var(--border);border-radius:8px;background:var(--bg-card);color:var(--text);font-size:.8rem">
             </div>
             <button class="btn btn-primary" id="obj-btn" onclick="objProcesar()" disabled>Armar el archivo</button>
@@ -3693,19 +3723,19 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div style="font-size:.8rem;color:var(--text3);margin-bottom:1rem">
           Volver a cargar el mismo paquete lo reemplaza, pero <b>conserva las decisiones ya tomadas</b>.
         </div>
-        <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Reporte de glosas del ADRES (obligatorio)</label>
+        <label for="ga-file-reporte" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Reporte de glosas del ADRES (obligatorio)</label>
         <input type="file" id="ga-file-reporte" accept=".xlsx,.xlsm" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
-        <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Archivo de facturas del paquete (muy recomendado)</label>
+        <label for="ga-file-facturas" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Archivo de facturas del paquete (muy recomendado)</label>
         <div style="font-size:.72rem;color:var(--text3);margin-bottom:.25rem">
           <code>FACTURAS PAQUETE NNNNN_NN FACTURAS.xlsx</code> — trae la cifra oficial de glosa por factura.
           Sin él, los totales salen inflados: el reporte del ADRES repite renglones.
         </div>
         <input type="file" id="ga-file-facturas" accept=".xlsx,.xlsm" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
-        <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Excel de la macro (opcional — trae el reparto y lo ya decidido)</label>
+        <label for="ga-file-macro" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Excel de la macro (opcional — trae el reparto y lo ya decidido)</label>
         <input type="file" id="ga-file-macro" accept=".xlsx,.xlsm" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
-        <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Bitácora del ajustador de detallados (opcional — CSV)</label>
+        <label for="ga-file-bitacora" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Bitácora del ajustador de detallados (opcional — CSV)</label>
         <input type="file" id="ga-file-bitacora" accept=".csv" style="width:100%;margin-bottom:.8rem;font-size:.8rem">
-        <label style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Reparto del área (opcional — quién audita cada factura)</label>
+        <label for="ga-file-reparto" style="display:block;font-size:.8rem;font-weight:600;margin-bottom:.25rem">Reparto del área (opcional — quién audita cada factura)</label>
         <div style="font-size:.72rem;color:var(--text3);margin-bottom:.25rem">
           Tabla de tres columnas: <code>FACTURA</code>, <code>PROFESIONAL</code> (la médica) y
           <code>TECNICO</code> (el gestor). Sin esto la columna Gestor sale «(sin gestor asignado)».
@@ -4025,11 +4055,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <button class="btn btn-ghost" onclick="exportCSV()">CSV</button>
         </div>
         <div class="hist-toolbar hist-filtros-adv" id="hist-filtros-adv" style="display:none;gap:.6rem;flex-wrap:wrap;padding-top:.2rem;border-top:1px dashed var(--border)">
-          <div class="field-inline"><label>Desde</label><input type="date" id="h-desde" onchange="loadHist(1)"/></div>
-          <div class="field-inline"><label>Hasta</label><input type="date" id="h-hasta" onchange="loadHist(1)"/></div>
-          <div class="field-inline"><label>Valor mín.</label><input type="number" id="h-vmin" placeholder="0" min="0" step="1000" oninput="debounceHist()"/></div>
-          <div class="field-inline"><label>Valor máx.</label><input type="number" id="h-vmax" placeholder="—" min="0" step="1000" oninput="debounceHist()"/></div>
-          <div class="field-inline"><label>Tipo</label>
+          <div class="field-inline"><label for="h-desde">Desde</label><input type="date" id="h-desde" onchange="loadHist(1)"/></div>
+          <div class="field-inline"><label for="h-hasta">Hasta</label><input type="date" id="h-hasta" onchange="loadHist(1)"/></div>
+          <div class="field-inline"><label for="h-vmin">Valor mín.</label><input type="number" id="h-vmin" placeholder="0" min="0" step="1000" oninput="debounceHist()"/></div>
+          <div class="field-inline"><label for="h-vmax">Valor máx.</label><input type="number" id="h-vmax" placeholder="—" min="0" step="1000" oninput="debounceHist()"/></div>
+          <div class="field-inline"><label for="h-tipo">Tipo</label>
             <select id="h-tipo" onchange="loadHist(1)">
               <option value="">Todos</option>
               <option value="TA">TARIFAS</option>
@@ -4043,7 +4073,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <option value="CL">CLÍNICO</option>
             </select>
           </div>
-          <div class="field-inline"><label>Semáforo</label>
+          <div class="field-inline"><label for="h-semaforo">Semáforo</label>
             <select id="h-semaforo" onchange="loadHist(1)">
               <option value="">Todos</option>
               <option value="VERDE">Verde</option>
@@ -4052,7 +4082,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <option value="NEGRO">Vencido</option>
             </select>
           </div>
-          <div class="field-inline"><label>Workflow</label>
+          <div class="field-inline"><label for="h-workflow">Workflow</label>
             <select id="h-workflow" onchange="loadHist(1)">
               <option value="">Todos</option>
               <option value="BORRADOR">Borrador</option>
@@ -4314,7 +4344,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="ctr-meta-head">
             <div class="ctr-meta-title">📋 Metadatos del contrato <span class="badge-ia">PARA DICTÁMENES IA</span></div>
             <div class="field">
-              <label>EPS / Entidad pagadora</label>
+              <label for="ctr-meta-eps">EPS / Entidad pagadora</label>
               <select id="ctr-meta-eps" onchange="ctrMetaCargar()">
                 <option value="">— Seleccione EPS —</option>
               </select>
@@ -4329,56 +4359,56 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div id="ctr-meta-form" style="display:none">
             <div class="ctr-meta-grid">
               <div class="field">
-                <label>Número del contrato</label>
+                <label for="cm-numero-contrato">Número del contrato</label>
                 <input id="cm-numero-contrato" class="ctr-meta-mono" maxlength="120" placeholder="Ej: 440-DIGSA/DMBUG-2025"/>
               </div>
               <div class="field">
-                <label>Nº proceso SECOP</label>
+                <label for="cm-proceso-secop">Nº proceso SECOP</label>
                 <input id="cm-proceso-secop" class="ctr-meta-mono" maxlength="120" placeholder="Ej: CD477"/>
               </div>
               <div class="field">
-                <label>Razón social EPS / pagador</label>
+                <label for="cm-razon-eps">Razón social EPS / pagador</label>
                 <input id="cm-razon-eps" maxlength="300" placeholder="Ej: DIRECCIÓN GENERAL DE SANIDAD MILITAR"/>
               </div>
               <div class="field">
-                <label>NIT EPS</label>
+                <label for="cm-nit-eps">NIT EPS</label>
                 <input id="cm-nit-eps" class="ctr-meta-mono" maxlength="40" placeholder="Ej: 901.541.137-1"/>
               </div>
               <div class="field">
-                <label>Razón social IPS / prestador</label>
+                <label for="cm-razon-ips">Razón social IPS / prestador</label>
                 <input id="cm-razon-ips" maxlength="300" value="ESE HOSPITAL UNIVERSITARIO DE SANTANDER"/>
               </div>
               <div class="field">
-                <label>NIT IPS</label>
+                <label for="cm-nit-ips">NIT IPS</label>
                 <input id="cm-nit-ips" class="ctr-meta-mono" maxlength="40" value="900.006.037-4"/>
               </div>
               <div class="field span-2">
-                <label>URL del proceso en SECOP II</label>
+                <label for="cm-secop-url">URL del proceso en SECOP II</label>
                 <input id="cm-secop-url" class="ctr-meta-mono" maxlength="500" placeholder="https://community.secop.gov.co/Public/Tendering/..."/>
               </div>
               <div class="span-2 ctr-meta-fechas">
                 <div class="field">
-                  <label>Fecha de suscripción</label>
+                  <label for="cm-fecha-suscripcion">Fecha de suscripción</label>
                   <input type="date" id="cm-fecha-suscripcion" class="ctr-meta-mono"/>
                 </div>
                 <div class="field">
-                  <label>Inicio de ejecución</label>
+                  <label for="cm-fecha-inicio">Inicio de ejecución</label>
                   <input type="date" id="cm-fecha-inicio" class="ctr-meta-mono"/>
                 </div>
                 <div class="field">
-                  <label>Fin de ejecución (plazo)</label>
+                  <label for="cm-fecha-fin">Fin de ejecución (plazo)</label>
                   <input type="date" id="cm-fecha-fin" class="ctr-meta-mono"/>
                 </div>
               </div>
               <div class="field span-2">
-                <label>Objeto contractual</label>
+                <label for="cm-objeto">Objeto contractual</label>
                 <textarea id="cm-objeto" rows="4" maxlength="5000" placeholder="Ej: Prestación de servicios integrales de salud a los usuarios del Subsistema de Salud de las Fuerzas Militares adscritos al DMBUG..."></textarea>
                 <div class="ctr-meta-hint">Máx 5000 caracteres — la IA cita los primeros 400 en el dictamen.</div>
               </div>
               <div class="field span-2">
-                <label>Modalidades tarifarias pactadas</label>
+                <label for="cm-modalidad-input">Modalidades tarifarias pactadas</label>
                 <div class="ctr-meta-chips" id="cm-modalidades" onclick="document.getElementById('cm-modalidad-input').focus()">
-                  <input id="cm-modalidad-input" onkeydown="ctrMetaChipKey(event)" placeholder="Escribe y presiona Enter (ej: TARIFA PROPIA ESE, SOAT UVB)"/>
+                  <input id="cm-modalidad-input" onkeydown="ctrMetaChipKey(event)" placeholder="Escriba y presione Enter (ej: TARIFA PROPIA ESE, SOAT UVB)"/>
                 </div>
                 <div class="ctr-meta-hint">Enter o coma agrega · × quita · Backspace borra la última.</div>
               </div>
@@ -4426,27 +4456,27 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             El sistema auto-detecta EPS, contrato y vigencia desde el encabezado.
           </p>
           <div class="field">
-            <label>EPS (opcional, solo si el Excel no la trae clara)</label>
+            <label for="tar-xlsx-eps-override">EPS (opcional, solo si el Excel no la trae clara)</label>
             <input type="text" id="tar-xlsx-eps-override" placeholder="Ej: FAMISANAR EPS"/>
           </div>
           <div class="field">
-            <label>Archivo Excel (.xlsx)</label>
+            <label for="tar-xlsx-file">Archivo Excel (.xlsx)</label>
             <input type="file" id="tar-xlsx-file" accept=".xlsx,.xlsm"/>
           </div>
           <!-- Hay anexos tarifarios que son solo códigos y valores, sin decir a
                qué contrato pertenecen ni desde cuándo rigen. Cargados así, una
                tarifa de 2026 sirve para defender una factura de 2024. -->
           <div class="field">
-            <label>Número del contrato (opcional, si el Excel no lo trae)</label>
+            <label for="tar-xlsx-contrato">Número del contrato (opcional, si el Excel no lo trae)</label>
             <input type="text" id="tar-xlsx-contrato" placeholder="Ej: S-13-1-03-1-04958"/>
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">
             <div class="field">
-              <label>Rigen desde</label>
+              <label for="tar-xlsx-desde">Rigen desde</label>
               <input type="date" id="tar-xlsx-desde"/>
             </div>
             <div class="field">
-              <label>Rigen hasta</label>
+              <label for="tar-xlsx-hasta">Rigen hasta</label>
               <input type="date" id="tar-xlsx-hasta"/>
             </div>
           </div>
@@ -4488,13 +4518,13 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             porque la EPS firmó el documento que se cita.
           </p>
           <div class="field">
-            <label>EPS (debe existir en Contratos)</label>
+            <label for="ctr-pdf-eps">EPS (debe existir en Contratos)</label>
             <select id="ctr-pdf-eps">
               <option value="">— Seleccione EPS —</option>
             </select>
           </div>
           <div class="field">
-            <label>Archivo PDF del contrato (máx 30 MB)</label>
+            <label for="ctr-pdf-file">Archivo PDF del contrato (máx 30 MB)</label>
             <input type="file" id="ctr-pdf-file" accept=".pdf"/>
           </div>
           <div style="background:#ede9fe;border-left:3px solid #8b5cf6;padding:.7rem .9rem;border-radius:6px;margin-top:.8rem;font-size:.78rem;line-height:1.45;color:#5b21b6;">
@@ -4526,11 +4556,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             Todas las filas se guardan como <code>VALOR_FIJO</code>.
           </p>
           <div class="field">
-            <label>EPS por defecto (si el CSV no trae columna eps)</label>
+            <label for="tar-eps-default">EPS por defecto (si el CSV no trae columna eps)</label>
             <input type="text" id="tar-eps-default" placeholder="Ej: FAMISANAR EPS"/>
           </div>
           <div class="field">
-            <label>Archivo CSV</label>
+            <label for="tar-file">Archivo CSV</label>
             <input type="file" id="tar-file" accept=".csv,.txt"/>
           </div>
           <div class="btn-row">
@@ -4557,7 +4587,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <th>Contrato</th><th>Fuente</th><th>Acciones</th>
             </tr></thead>
             <tbody id="tar-body">
-              <tr class="empty-row"><td colspan="9">Sin tarifas cargadas. Sube un Excel o CSV arriba.</td></tr>
+              <tr class="empty-row"><td colspan="9">Sin tarifas cargadas. Suba un Excel o CSV arriba.</td></tr>
             </tbody>
           </table>
         </div>
@@ -4576,7 +4606,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               La selección queda guardada en este navegador.
             </p>
             <div class="field">
-              <label>Seleccionar tema</label>
+              <label for="selector-festivo">Seleccionar tema</label>
               <select id="selector-festivo" onchange="cambiarTemaFestivo(this.value)" style="width:100%;padding:.5rem .7rem;border:1px solid var(--border);border-radius:6px;background:var(--bg-card);color:var(--text);font-size:.85rem;">
                 <option value="">Auto (detectar por fecha real)</option>
                 <option value="lanzamiento">🚀 Lanzamiento / Capacitación</option>
@@ -4620,11 +4650,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </p>
             <div id="vacaciones-estado" style="font-size:.8rem;color:var(--text2);margin-bottom:.8rem"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.5rem">
-              <div class="field"><label>Desde</label><input type="date" id="vac-desde"/></div>
-              <div class="field"><label>Hasta</label><input type="date" id="vac-hasta"/></div>
+              <div class="field"><label for="vac-desde">Desde</label><input type="date" id="vac-desde"/></div>
+              <div class="field"><label for="vac-hasta">Hasta</label><input type="date" id="vac-hasta"/></div>
             </div>
-            <div class="field"><label>Delegar a (email opcional)</label><input type="email" id="vac-delega" placeholder="colega@hus.gov.co"/></div>
-            <div class="field"><label>Motivo (opcional)</label><input type="text" id="vac-motivo" placeholder="Vacaciones programadas"/></div>
+            <div class="field"><label for="vac-delega">Delegar a (email opcional)</label><input type="email" id="vac-delega" placeholder="colega@hus.gov.co"/></div>
+            <div class="field"><label for="vac-motivo">Motivo (opcional)</label><input type="text" id="vac-motivo" placeholder="Vacaciones programadas"/></div>
             <div style="display:flex;gap:.5rem">
               <button class="btn btn-primary" onclick="guardarVacaciones()">Guardar</button>
               <button class="btn btn-ghost" onclick="limpiarVacaciones()">🧹 Limpiar</button>
@@ -4643,9 +4673,9 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           </div>
           <div class="form-card">
             <h3>Crear Usuario <span>Nuevo</span></h3>
-            <div class="field"><label>Nombre completo</label><input type="text" id="u-nombre"/></div>
-            <div class="field"><label>Correo electrónico</label><input type="email" id="u-email"/></div>
-            <div class="field"><label>Contraseña (mín. 6 caracteres)</label><input type="password" id="u-pass"/></div>
+            <div class="field"><label for="u-nombre">Nombre completo</label><input type="text" id="u-nombre"/></div>
+            <div class="field"><label for="u-email">Correo electrónico</label><input type="email" id="u-email"/></div>
+            <div class="field"><label for="u-pass">Contraseña (mín. 6 caracteres)</label><input type="password" id="u-pass"/></div>
             <button class="btn btn-primary" onclick="crearUsuario()">Crear Usuario</button>
           </div>
 
@@ -4657,11 +4687,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <code>MOTOR_TOKEN</code> del jump-box (<code>tools/jumpbox_sync.py</code>)
               para que sincronice los soportes 24/7 sin que el token expire cada 8 horas.
             </p>
-            <div class="field"><label>Email cuenta de servicio</label><input type="email" id="tok-email" placeholder="jumpbox.hus@sinacsc.com"/></div>
-            <div class="field"><label>Días de validez (máx 730)</label><input type="number" id="tok-dias" value="365" min="1" max="730"/></div>
+            <div class="field"><label for="tok-email">Email cuenta de servicio</label><input type="email" id="tok-email" placeholder="jumpbox.hus@sinacsc.com"/></div>
+            <div class="field"><label for="tok-dias">Días de validez (máx 730)</label><input type="number" id="tok-dias" value="365" min="1" max="730"/></div>
             <button class="btn btn-primary" style="background:#0284c7" onclick="generarTokenIntegracion()">Generar token</button>
             <div id="tok-resultado" style="margin-top:.8rem;display:none">
-              <label style="font-size:.72rem;color:#0c4a6e;font-weight:600;display:block;margin-bottom:.25rem">Token (cópialo, se muestra una sola vez):</label>
+              <label for="tok-valor" style="font-size:.72rem;color:#0c4a6e;font-weight:600;display:block;margin-bottom:.25rem">Token (cópialo, se muestra una sola vez):</label>
               <textarea id="tok-valor" readonly rows="4" style="width:100%;font-family:monospace;font-size:.68rem;border:1px solid #7dd3fc;border-radius:6px;padding:.5rem;background:#fff;color:#0c4a6e;resize:vertical"></textarea>
               <button class="btn-sm" style="background:#0284c7;margin-top:.4rem" onclick="copiarTokenIntegracion()">📋 Copiar token</button>
             </div>
@@ -4760,11 +4790,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.5rem;margin-top:.7rem">
-            <div class="field"><label>NIT de la entidad</label><input type="text" id="armar-nit" placeholder="ej: 901541137"></div>
-            <div class="field"><label>Razón social</label><input type="text" id="armar-razon" placeholder="ej: DISPENSARIO MEDICO"></div>
-            <div class="field"><label>Número de acta</label><input type="text" id="armar-acta" placeholder="ej: 710"></div>
-            <div class="field"><label>Periodo</label><input type="text" id="armar-periodo" placeholder="ej: SEP 2026"></div>
-            <div class="field"><label>Fecha conciliación</label><input type="date" id="armar-fecha"></div>
+            <div class="field"><label for="armar-nit">NIT de la entidad</label><input type="text" id="armar-nit" placeholder="ej: 901541137"></div>
+            <div class="field"><label for="armar-razon">Razón social</label><input type="text" id="armar-razon" placeholder="ej: DISPENSARIO MEDICO"></div>
+            <div class="field"><label for="armar-acta">Número de acta</label><input type="text" id="armar-acta" placeholder="ej: 710"></div>
+            <div class="field"><label for="armar-periodo">Periodo</label><input type="text" id="armar-periodo" placeholder="ej: SEP 2026"></div>
+            <div class="field"><label for="armar-fecha">Fecha conciliación</label><input type="date" id="armar-fecha"></div>
           </div>
 
           <div id="armar-resumen" style="display:none;margin-top:.6rem"></div>
@@ -5059,11 +5089,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.7rem;margin-bottom:.8rem">
             <div class="field" style="margin:0">
-              <label style="font-size:.7rem">Código o descripción</label>
+              <label for="liq-q" style="font-size:.7rem">Código o descripción</label>
               <input id="liq-q" type="text" placeholder="Ej: 873420, 21102 o 'radiografía de rodilla'" oninput="if(event.key==='Enter')liquidarTarifa();" />
             </div>
             <div class="field" style="margin:0">
-              <label style="font-size:.7rem">Modalidad</label>
+              <label for="liq-modalidad" style="font-size:.7rem">Modalidad</label>
               <select id="liq-modalidad">
                 <option value="AMBOS">SOAT + Propias HUS</option>
                 <option value="SOAT">Solo SOAT</option>
@@ -5071,11 +5101,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               </select>
             </div>
             <div class="field" style="margin:0">
-              <label style="font-size:.7rem">% contractual</label>
+              <label for="liq-pct" style="font-size:.7rem">% contractual</label>
               <input id="liq-pct" type="number" step="1" value="0" placeholder="0" title="Ej: -5 para SOAT-5%, +10 para SOAT+10%" />
             </div>
             <div class="field" style="margin:0">
-              <label style="font-size:.7rem">Año</label>
+              <label for="liq-anio" style="font-size:.7rem">Año</label>
               <select id="liq-anio">
                 <option value="2026" selected>2026</option>
               </select>
@@ -5097,7 +5127,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <h3>Buscar en la biblioteca</h3>
 
           <div class="field">
-            <label>Pregunta</label>
+            <label for="cn-pregunta">Pregunta</label>
             <textarea id="cn-pregunta" rows="3" placeholder="Ej: ¿cuál es el plazo para formular una glosa? / ¿qué dice el Art. 57 de la Ley 1438? / ¿qué norma regula la historia clínica?"></textarea>
           </div>
 
@@ -5141,7 +5171,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="form-card">
             <h3>Analizar texto</h3>
             <div class="field">
-              <label>Texto de la glosa</label>
+              <label for="mc-texto">Texto de la glosa</label>
               <textarea id="mc-texto" rows="5" placeholder="Pegue aquí el texto completo de la glosa con sus códigos..."></textarea>
             </div>
             <div style="display:flex;gap:.5rem;">
@@ -5172,7 +5202,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             <h3>Parámetros de análisis</h3>
             <div style="display:flex;gap:.75rem;align-items:end;flex-wrap:wrap;">
               <div class="field" style="flex:1;min-width:200px;margin-bottom:0;">
-                <label>Rango de análisis</label>
+                <label for="dm-dias">Rango de análisis</label>
                 <select id="dm-dias">
                   <option value="7">Últimos 7 días</option>
                   <option value="15">Últimos 15 días</option>
@@ -5206,16 +5236,16 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="form-card">
             <h3>Datos del caso</h3>
             <div class="field">
-              <label>Texto de la glosa</label>
+              <label for="sim-texto">Texto de la glosa</label>
               <textarea id="sim-texto" rows="3" placeholder="Pegue aquí el texto de la glosa..."></textarea>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem;">
               <div class="field" style="margin-bottom:0;">
-                <label>Código de glosa</label>
+                <label for="sim-codigo">Código de glosa</label>
                 <input type="text" id="sim-codigo" placeholder="Ej: TA0801, FA0202" maxlength="10"/>
               </div>
               <div class="field" style="margin-bottom:0;">
-                <label>EPS / Pagador</label>
+                <label for="sim-eps">EPS / Pagador</label>
                 <input type="text" id="sim-eps" placeholder="Ej: NUEVA EPS, DISPENSARIO MÉDICO"/>
               </div>
             </div>
@@ -5267,7 +5297,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </p>
             <div style="display:flex;gap:.5rem;align-items:flex-end;flex-wrap:wrap">
               <div class="field" style="margin:0;flex:1;min-width:240px">
-                <label style="font-size:.7rem">Número de factura</label>
+                <label for="soportes-q" style="font-size:.7rem">Número de factura</label>
                 <input id="soportes-q" type="text" placeholder="Ej: HUS0000487175" onkeydown="if(event.key==='Enter')buscarSoportesFactura()" />
               </div>
               <button class="btn-primary" onclick="buscarSoportesFactura()">Buscar</button>
@@ -5285,11 +5315,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </p>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;align-items:flex-end">
               <div class="field" style="margin:0">
-                <label style="font-size:.7rem">Archivo .zip</label>
+                <label for="zip-file" style="font-size:.7rem">Archivo .zip</label>
                 <input id="zip-file" type="file" accept=".zip" />
               </div>
               <div class="field" style="margin:0">
-                <label style="font-size:.7rem">Subcarpeta (opcional)</label>
+                <label for="zip-subcarpeta" style="font-size:.7rem">Subcarpeta (opcional)</label>
                 <input id="zip-subcarpeta" type="text" placeholder="Ej: ABRIL 2026 - SOPORTES/COMPENSAR" />
               </div>
             </div>
@@ -5357,7 +5387,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               <b>Analizar con IA</b> arma cada respuesta con el motor completo.
             </p>
             <div class="field">
-              <label>Tipo de Respuesta</label>
+              <label for="st-tipo-respuesta">Tipo de Respuesta</label>
               <select id="st-tipo-respuesta" onchange="cambiarTipoRespuestaST()">
                 <option value="extemporanea">Extemporánea (Auto - fuera de términos)</option>
                 <option value="ratificada">Ratificada (Responder a glosa ratificada)</option>
@@ -5365,11 +5395,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
               </select>
             </div>
             <div class="field" id="st-field-archivo">
-              <label>Archivo TXT</label>
+              <label for="st-file">Archivo TXT</label>
               <input type="file" id="st-file" accept=".txt" style="padding:.4rem .6rem;font-size:.75rem"/>
             </div>
             <div class="field" id="st-field-fecha" style="display:none">
-              <label>Fecha de Recepción de Factura</label>
+              <label for="st-fecha-recepcion">Fecha de Recepción de Factura</label>
               <input type="date" id="st-fecha-recepcion"/>
               <p style="font-size:.7rem;color:var(--text3);margin-top:.3rem">Fecha en que la EPS recepcionó la factura (para calcular días hábiles)</p>
             </div>
@@ -5419,7 +5449,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             Al terminar se descarga el informe en Excel.
           </p>
           <div class="field">
-            <label>Archivos o ZIP</label>
+            <label for="va-files">Archivos o ZIP</label>
             <input type="file" id="va-files" multiple accept=".txt,.zip,.json,.xml,.pdf" style="padding:.4rem .6rem;font-size:.75rem"/>
             <p style="font-size:.7rem;color:var(--text3);margin-top:.3rem">Máximo 500 MB por archivo.</p>
           </div>
@@ -5439,11 +5469,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             con la palabra «null» escrita como texto. Sale en Excel.
           </p>
           <div class="field">
-            <label>Opción A — archivos sueltos o ZIP</label>
+            <label for="va-rips-files">Opción A — archivos sueltos o ZIP</label>
             <input type="file" id="va-rips-files" multiple accept=".json,.zip" style="padding:.4rem .6rem;font-size:.75rem"/>
           </div>
           <div class="field">
-            <label>Opción B — una carpeta completa (con sus subcarpetas)</label>
+            <label for="va-rips-dir">Opción B — una carpeta completa (con sus subcarpetas)</label>
             <input type="file" id="va-rips-dir" webkitdirectory directory multiple style="padding:.4rem .6rem;font-size:.75rem"/>
             <p style="font-size:.7rem;color:var(--text3);margin-top:.3rem">
               Solo se suben los <code>.json</code> de la carpeta; el resto se descarta en su equipo, no viaja.
@@ -5527,21 +5557,21 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <h3>⚙️ Configuración del lote</h3>
           <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.8rem;">
             <div class="field">
-              <label>EPS / Entidad pagadora</label>
+              <label for="im-eps">EPS / Entidad pagadora</label>
               <select id="im-eps">
                 <option value="AUTO" selected>🔎 Detectar automáticamente</option>
               </select>
             </div>
             <div class="field">
-              <label>Fecha radicación</label>
+              <label for="im-fecha-rad">Fecha radicación</label>
               <input type="date" id="im-fecha-rad"/>
             </div>
             <div class="field">
-              <label>Fecha recepción</label>
+              <label for="im-fecha-rec">Fecha recepción</label>
               <input type="date" id="im-fecha-rec"/>
             </div>
             <div class="field">
-              <label>Asignar a (gestor)</label>
+              <label for="im-gestor">Asignar a (gestor)</label>
               <select id="im-gestor">
                 <option value="">Sin asignar</option>
               </select>
@@ -5557,7 +5587,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             8 columnas: ENTIDAD, FACTURA, VALOR, CODIGO, CONCEPTO, CUPS, SERVICIO, MOTIVO.
           </p>
           <div class="field">
-            <label>Filas pegadas</label>
+            <label for="im-textarea">Filas pegadas</label>
             <textarea id="im-textarea" rows="10" placeholder="Pegue aquí las filas del Excel..." style="width:100%;font-family:monospace;font-size:.78rem;"></textarea>
           </div>
         </details>
@@ -5588,7 +5618,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
       <span class="spot-kbd">ESC</span>
     </div>
     <div class="spot-results" id="spot-results">
-      <div class="spot-empty">Escribe para buscar en todo el sistema</div>
+      <div class="spot-empty">Escriba para buscar en todo el sistema</div>
     </div>
   </div>
 </div>
@@ -5626,7 +5656,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <button class="refinar-chip" onclick="refinarSugerencia('Agrega la Sentencia T-760 de 2008 como fundamento')">Citar T-760</button>
         <button class="refinar-chip" onclick="refinarSugerencia('Simplifica el lenguaje técnico sin perder la base jurídica')">Simplificar</button>
       </div>
-      <textarea id="refinar-msg" placeholder="Escribe la instrucción para refinar (ej: 'acorta la conclusión', 'cita también Ley 1751/2015 art. 17', 'tono más conciliador')…" rows="2"></textarea>
+      <textarea id="refinar-msg" placeholder="Escriba la instrucción para refinar (ej: 'acorta la conclusión', 'cita también Ley 1751/2015 art. 17', 'tono más conciliador')…" rows="2"></textarea>
       <div class="refinar-actions">
         <label class="bulk-chk"><input type="checkbox" id="refinar-guardar"/> Guardar al aplicar</label>
         <button class="btn btn-primary btn-sm" onclick="aplicarRefinar()">Refinar</button>
@@ -5650,14 +5680,14 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <span class="refinar-sub">Re-corre el análisis con otro modo o tono, sobre la misma glosa (no duplica).</span>
       </div>
       <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
-        <label style="font-size:.75rem;color:var(--text2);">Modo:</label>
+        <label for="reanalizar-modo" style="font-size:.75rem;color:var(--text2);">Modo:</label>
         <select id="reanalizar-modo" style="padding:.3rem .5rem;font-size:.78rem;">
           <option value="defender">Defender (dictamen formal)</option>
           <option value="auditoria_previa">Auditoría previa (diagnóstico neutral)</option>
           <option value="aceptar_total">Aceptar total</option>
           <option value="aceptar_parcial">Aceptar parcial</option>
         </select>
-        <label style="font-size:.75rem;color:var(--text2);margin-left:.4rem;">Tono:</label>
+        <label for="reanalizar-tono" style="font-size:.75rem;color:var(--text2);margin-left:.4rem;">Tono:</label>
         <select id="reanalizar-tono" style="padding:.3rem .5rem;font-size:.78rem;">
           <option value="conciliador">Conciliador</option>
           <option value="neutral">Neutral</option>
@@ -7408,24 +7438,24 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 
     <div style="display:flex;flex-direction:column;gap:.7rem">
       <div>
-        <label style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Número de nota crédito *</label>
+        <label for="nc-numero" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Número de nota crédito *</label>
         <input id="nc-numero" type="text" maxlength="60" placeholder="Ej: NC-2026-0042"
           style="width:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.88rem;background:var(--bg-card);color:var(--text);margin-top:.25rem"/>
       </div>
       <div style="display:flex;gap:.5rem">
         <div style="flex:1">
-          <label style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Fecha</label>
+          <label for="nc-fecha" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Fecha</label>
           <input id="nc-fecha" type="date"
             style="width:100%;padding:.55rem .55rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;background:var(--bg-card);color:var(--text);margin-top:.25rem"/>
         </div>
         <div style="flex:1">
-          <label style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Valor (COP)</label>
+          <label for="nc-valor" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Valor (COP)</label>
           <input id="nc-valor" type="number" min="0" step="1" placeholder="Default = aceptado"
             style="width:100%;padding:.55rem .55rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;background:var(--bg-card);color:var(--text);margin-top:.25rem"/>
         </div>
       </div>
       <div>
-        <label style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Observación (opcional)</label>
+        <label for="nc-obs" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Observación (opcional)</label>
         <textarea id="nc-obs" rows="2" maxlength="500" placeholder="Ej: Acepta excedente facturado por encima de tarifa pactada"
           style="width:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.82rem;background:var(--bg-card);color:var(--text);margin-top:.25rem;font-family:inherit;resize:vertical"></textarea>
       </div>
@@ -7450,7 +7480,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     <div style="display:flex;align-items:start;justify-content:space-between;margin-bottom:1rem">
       <div>
         <div style="font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:.2rem">💡 Su opinión cuenta</div>
-        <div style="font-size:.78rem;color:var(--text3)">Reporta un fallo, sugiere una mejora o comparte una idea</div>
+        <div style="font-size:.78rem;color:var(--text3)">Reporte un fallo, sugiera una mejora o comparta una idea</div>
       </div>
       <button onclick="cerrarModalSugerencia()" class="btn btn-ghost" style="font-size:1.1rem;padding:.2rem .55rem" title="Cerrar">×</button>
     </div>
@@ -7479,14 +7509,14 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
       </div>
 
       <div>
-        <label style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Título *</label>
+        <label for="fb-titulo" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Título *</label>
         <input id="fb-titulo" type="text" maxlength="200" placeholder="Ej: el botón Guardar no responde"
           style="width:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.88rem;background:var(--bg-card);color:var(--text);margin-top:.25rem"/>
       </div>
 
       <div>
-        <label style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Descripción *</label>
-        <textarea id="fb-desc" rows="5" placeholder="Cuéntanos los pasos para reproducirlo, qué esperabas y qué pasó realmente"
+        <label for="fb-desc" style="font-size:.72rem;color:var(--text3);font-weight:600;text-transform:uppercase;letter-spacing:.4px">Descripción *</label>
+        <textarea id="fb-desc" rows="5" placeholder="Cuéntenos los pasos para reproducirlo, qué esperaba y qué pasó realmente"
           style="width:100%;padding:.55rem .75rem;border:1px solid var(--border);border-radius:7px;font-size:.85rem;background:var(--bg-card);color:var(--text);margin-top:.25rem;font-family:inherit;resize:vertical"></textarea>
       </div>
 
@@ -7515,16 +7545,16 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     </div>
     <div id="chpw-error" style="display:none;padding:.6rem .9rem;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;font-size:.8rem;margin-bottom:.9rem;"></div>
     <div class="field">
-      <label>Contraseña actual</label>
+      <label for="chpw-actual">Contraseña actual</label>
       <input type="password" id="chpw-actual" placeholder="La que usaste para entrar" autocomplete="current-password"/>
     </div>
     <div class="field">
-      <label>Nueva contraseña <span style="font-weight:400;color:var(--text3);font-size:.7rem;">(mín. 8 chars, con letra y número)</span></label>
+      <label for="chpw-nueva">Nueva contraseña <span style="font-weight:400;color:var(--text3);font-size:.7rem;">(mín. 8 chars, con letra y número)</span></label>
       <input type="password" id="chpw-nueva" placeholder="Nueva contraseña" autocomplete="new-password" oninput="validarFortalezaPassword(this.value)"/>
       <div id="chpw-fortaleza" style="font-size:.72rem;margin-top:.3rem;color:var(--text3);"></div>
     </div>
     <div class="field">
-      <label>Confirmar nueva contraseña</label>
+      <label for="chpw-confirm">Confirmar nueva contraseña</label>
       <input type="password" id="chpw-confirm" placeholder="Repita la nueva" autocomplete="new-password" onkeydown="if(event.key==='Enter')enviarCambioPassword()"/>
     </div>
     <div style="display:flex;gap:.5rem;margin-top:1rem;">
@@ -7561,7 +7591,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
   <div class="cp-box">
     <div class="cp-search">
       <svg class="i i-md" viewBox="0 0 24 24" style="color:var(--text3)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-      <input type="text" id="cp-input" placeholder="Escribe para buscar acciones, secciones, herramientas…" oninput="filtrarCommandPalette(this.value)" onkeydown="handleCpKeyDown(event)"/>
+      <input type="text" id="cp-input" placeholder="Escriba para buscar acciones, secciones, herramientas…" oninput="filtrarCommandPalette(this.value)" onkeydown="handleCpKeyDown(event)"/>
       <span class="kbd-hint">ESC</span>
     </div>
     <div class="cp-list" id="cp-list"></div>
@@ -9940,7 +9970,7 @@ function _imRenderPreviewModal(data){
 async function confirmarImportMasiva(){
   var resBox = document.getElementById('im-result');
   if(!IM_STATE.texto_procesado){
-    toast('Sin datos', 'Haga click primero en Previsualizar lote', 'warning');
+    toast('Sin datos', 'Haga clic primero en Previsualizar lote', 'warning');
     return;
   }
   resBox.innerHTML = '<div style="background:#fef3c7;border-left:3px solid #d97706;padding:.7rem .9rem;border-radius:6px;font-size:.8rem;color:#7c2d12;">⏳ Enviando lote a procesar...</div>';
@@ -10222,7 +10252,7 @@ async function subirTarifasCSV(){
   var epsDefault = (document.getElementById('tar-eps-default') || {}).value || '';
   var resultDiv = document.getElementById('tar-import-result');
   if(!input || !input.files || !input.files.length){
-    toast('Sin archivo', 'Selecciona un CSV primero', 'warning');
+    toast('Sin archivo', 'Seleccione un CSV primero', 'warning');
     return;
   }
   // Anti-doble-click
@@ -10347,7 +10377,7 @@ async function verHistorialVersiones(){
 
 // R69 P3: descarga el dictamen actual como archivo Markdown
 async function descargarDictamenMd(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   try{
     var r = await fetch('/glosas/' + CURRENT_GLOSA_ID + '/dictamen.md', {headers: authH()});
     if(r.status === 400){ toast('Sin dictamen','Esta glosa no tiene dictamen generado','warning'); return; }
@@ -10746,7 +10776,7 @@ function expPintar(){
 // El botón «Timeline» de las glosas ahora abre la pantalla Expediente
 // (antes abría un popup aparte con document.write).
 function verTimelineGlosa(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   var id = CURRENT_GLOSA_ID;
   if(typeof cerrarModal === 'function'){ try{ cerrarModal(); }catch(_e){} }
   var btn = document.getElementById('sn-expediente');
@@ -10756,7 +10786,7 @@ function verTimelineGlosa(){
 
 // R65 P2: clona la glosa actual y abre el modal de la nueva
 async function clonarGlosaActual(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   if(!confirm('¿Clonar esta glosa como BORRADOR?\n\nSe copiará: paciente, EPS, factura, código, CUPS y servicio.\n\nNO se copiará: dictamen ni valores monetarios (los digitas según el caso nuevo).')) return;
   try{
     var r = await fetch('/glosas/' + CURRENT_GLOSA_ID + '/clonar', {
@@ -11039,7 +11069,7 @@ async function liquidarManual(modalidad, pct, anio){
 
 async function consultarNormativa(){
   var pregunta = (document.getElementById('cn-pregunta').value || '').trim();
-  if(!pregunta){ toast('Info','Escribe una pregunta','info'); return; }
+  if(!pregunta){ toast('Info','Escriba una pregunta','info'); return; }
   var cont = document.getElementById('cn-resultados');
   cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Consultando biblioteca normativa…</div>';
   try{
@@ -11107,7 +11137,7 @@ async function consultarNormativa(){
     }
 
     if(!html){
-      cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intenta con otros términos.</div>';
+      cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">No se encontraron resultados. Intente con otros términos.</div>';
       return;
     }
     cont.innerHTML = html;
@@ -11498,7 +11528,7 @@ function toggleModoFocus(force){
   document.body.classList.toggle('focus-mode', active);
   document.getElementById('focus-exit').style.display = active ? '' : 'none';
   if(active){
-    toast('Modo Focus activado','Presiona Esc para salir','info');
+    toast('Modo enfocado activado','Presione Esc para salir','info');
   }
 }
 
@@ -12725,7 +12755,7 @@ function cambiarTemaFestivo(clave){
       if(msg) msg.style.display = 'none';
       if(icon) icon.textContent = '⚖️';
       if(fest) fest.textContent = '';
-      toast('Tema desactivado','Volviste a la detección automática por fecha','info');
+      toast('Tema desactivado','Volvió a la detección automática por fecha','info');
       // Si hoy cae en festividad, aplicar de nuevo
       aplicarTemaFestivo();
       return;
@@ -13277,7 +13307,7 @@ async function enviarCambioPassword(){
   var errEl = document.getElementById('chpw-error');
   errEl.style.display = 'none';
   if(!actual || !nueva || !conf){
-    errEl.textContent = 'Completa todos los campos';
+    errEl.textContent = 'Complete todos los campos';
     errEl.style.display = 'block'; return;
   }
   if(nueva !== conf){
@@ -13438,7 +13468,7 @@ function renderPrefillSoportes(d){
     + '<span style="color:'+confColor+';font-size:.7rem">confianza '+conf+'%</span>'
     + '</div>'
     + '<div style="display:flex;flex-wrap:wrap;align-items:center">' + chipsHtml + '</div>'
-    + '<div style="margin-top:.3rem;color:var(--text3);font-size:.68rem">Clic en un chip para usar ese valor. No sobrescribe lo que ya tipeaste.</div>';
+    + '<div style="margin-top:.3rem;color:var(--text3);font-size:.68rem">Clic en un chip para usar ese valor. No reemplaza lo que ya escribió.</div>';
 }
 
 function confirmarPrefillSoporte(targetId, value, campo, btn){
@@ -13651,7 +13681,7 @@ document.addEventListener('keydown', function(e){
 // ─── MULTI-CONCEPTO ─────────────────────────────────────────────
 async function analizarMultiConcepto(){
   var txt = (document.getElementById('mc-texto').value || '').trim();
-  if(txt.length < 10){ toast('Info','Pega texto de al menos 10 caracteres','info'); return; }
+  if(txt.length < 10){ toast('Info','Pegue un texto de al menos 10 caracteres','info'); return; }
   var cont = document.getElementById('mc-resultado');
   cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Analizando…</div>';
   try{
@@ -13741,8 +13771,8 @@ async function correrSimulador(){
   var texto = (document.getElementById('sim-texto').value || '').trim();
   var codigo = (document.getElementById('sim-codigo').value || '').trim().toUpperCase();
   var eps = (document.getElementById('sim-eps').value || '').trim();
-  if(!texto || texto.length < 10){ toast('Info','Pega el texto de la glosa','info'); return; }
-  if(!codigo){ toast('Info','Indica el código (ej. TA0801)','info'); return; }
+  if(!texto || texto.length < 10){ toast('Info','Pegue el texto de la glosa','info'); return; }
+  if(!codigo){ toast('Info','Indique el código (ej. TA0801)','info'); return; }
   var cont = document.getElementById('sim-resultado');
   cont.innerHTML = '<div style="padding:1rem;color:var(--text3);">Calculando 5 escenarios…</div>';
   var escenarios = ['con_contrato','con_pdf','extemporanea','ratificacion','todo_favorable'];
@@ -14362,7 +14392,7 @@ async function abrirBorradorModal(glosaId){
       btn.disabled = false;
       btn.onclick = function(){
         navigator.clipboard.writeText(d.borrador || '').then(function(){
-          if(typeof toast === 'function') toast('Copiado','Pega el borrador donde lo necesites','success');
+          if(typeof toast === 'function') toast('Copiado','Pegue el borrador donde lo necesite','success');
           btn.textContent = '✓ Copiado';
           setTimeout(function(){ btn.textContent = 'Copiar al portapapeles'; }, 1800);
         }, function(){
@@ -14923,7 +14953,7 @@ async function cargarMiDesempenoPremium(){
       if(barEl){
         var maxV = Math.max(tu.tasa_levantamiento_pct||0, eq.tasa_levantamiento_promedio_pct||0, 1);
         barEl.innerHTML =
-          '<div style="font-size:.7rem;color:var(--text3);margin-bottom:.15rem">Tú</div>'+
+          '<div style="font-size:.7rem;color:var(--text3);margin-bottom:.15rem">Usted</div>'+
           '<div style="height:8px;background:var(--bg-subtle);border-radius:4px;overflow:hidden">'+
             '<div style="width:'+((tu.tasa_levantamiento_pct||0)/maxV*100)+'%;height:100%;background:var(--c-teal2)"></div>'+
           '</div>'+
@@ -15275,7 +15305,7 @@ async function cargarTareas(){
     var data = await r.json();
     if(resumen){
       resumen.innerHTML = (data.total === 0)
-        ? 'Sin tareas para esta fecha. Agrega la primera abajo.'
+        ? 'Sin tareas para esta fecha. Agregue la primera abajo.'
         : ('Total: <b>' + data.total + '</b> · Pendientes: <b style="color:#dc2626">' +
            data.pendientes + '</b> · Completadas: <b style="color:#16a34a">' +
            data.completadas + '</b>');
@@ -15970,7 +16000,7 @@ function _renderMisGlosas(dataRaw){
           + '<div class="es-emoji">🎉</div>'
           + '<div class="es-title">¡Todo al día!</div>'
           + '<div class="es-hint">No tiene glosas pendientes en este momento. '
-          + 'Buen trabajo — la EPS no va a operar el silencio en contra tuya hoy.</div>'
+          + 'Buen trabajo — la EPS no va a operar el silencio en su contra hoy.</div>'
           + '<div style="display:flex;gap:.5rem;justify-content:center;flex-wrap:wrap;margin-top:1.2rem">'
           + '<button class="btn-sm ghost" onclick="setMisFiltro(\'respondidas\')">Ver respondidas</button> '
           + '<button class="btn-sm ghost" onclick="setMisFiltro(\'todas\')">Ver todas</button>'
@@ -15984,7 +16014,7 @@ function _renderMisGlosas(dataRaw){
         '</svg>' +
         '<div style="font-size:.95rem;font-weight:600;color:var(--text2);margin-bottom:.25rem">Sin glosas asignadas</div>' +
         '<div style="max-width:480px;margin:0 auto 1rem auto;line-height:1.6">' +
-          'Si esperabas ver alguna, pídele a un administrador que revise el campo ' +
+          'Si esperaba ver alguna, pídale a un administrador que revise el campo ' +
           '<b>Nombre</b> de su usuario. Debe coincidir con la columna ' +
           '<code>GESTOR</code> del Excel (ej: "YESID PEREZ").' +
         '</div>' +
@@ -16215,7 +16245,7 @@ async function _pintarBadgesTasaMisGlosas(ids){
 // pendientes en bloque.
 async function marcarRespondidasLote(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa con el checkbox','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa en su casilla','warning'); return; }
   if(ids.length > 500){ toast('Demasiadas','Máximo 500 por lote','warning'); return; }
   if(!confirm('Marcar ' + ids.length + ' glosa(s) como RESPONDIDAS?\n\n'
     + 'Saldrán de la bandeja "Pendientes" y quedarán en "Respondidas". '
@@ -16245,7 +16275,7 @@ async function marcarRespondidasLote(){
 // devuelve a workflow_state=RADICADA (Pendientes) para regenerar.
 async function reabrirParaCorregirLote(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa con el checkbox','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa en su casilla','warning'); return; }
   if(ids.length > 200){ toast('Demasiadas','Máximo 200 por reapertura','warning'); return; }
   // El motivo es obligatorio y el servidor ahora lo exige (mínimo 8
   // caracteres). Antes tenía un valor por defecto en el backend, así que una
@@ -16290,7 +16320,7 @@ async function reabrirParaCorregirLote(){
 // ─── Sprint #4 — Decisión EPS en lote ───────────────────────────────
 async function decisionEpsLote(decision){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa con el checkbox','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa en su casilla','warning'); return; }
   if(ids.length > 500){ toast('Demasiadas','Máximo 500 por lote','warning'); return; }
   var verbo = decision === 'LEVANTADA' ? 'LEVANTÓ (aceptó nuestra defensa)'
            : decision === 'RATIFICADA' ? 'RATIFICÓ (rechazó nuestra defensa)'
@@ -16420,7 +16450,7 @@ function limpiarSeleccionLote(){
 // ─── BULK F2: asignar selección a otro gestor + exportar a CSV ─────
 async function bulkAsignarGestor(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca glosas con los checkboxes','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque las glosas en sus casillas','warning'); return; }
   if(ids.length > 200){ toast('Demasiadas','Máximo 200 por bulk','warning'); return; }
   // Cargar lista de auditores activos para el dropdown
   var users = [];
@@ -16482,7 +16512,7 @@ async function bulkAsignarGestor(){
 
 async function bulkExportarCSV(){
   var ids = _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca glosas con los checkboxes','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque las glosas en sus casillas','warning'); return; }
   if(ids.length > 1000){ toast('Demasiadas','Máximo 1000 por export','warning'); return; }
   try{
     var r = await fetch('/glosas/bulk/exportar-csv', {
@@ -16524,7 +16554,7 @@ async function bulkExportarCSV(){
 
 async function generarRespuestasLote(idsForzados, forzarSobrescribir){
   var ids = Array.isArray(idsForzados) && idsForzados.length ? idsForzados.slice() : _idsSeleccionados();
-  if(!ids.length){ toast('Nada seleccionado','Marca al menos una glosa','warning'); return; }
+  if(!ids.length){ toast('Nada seleccionado','Marque al menos una glosa','warning'); return; }
   if(ids.length > 100){ toast('Demasiadas','Máximo 100 por lote','warning'); return; }
   var sobre = forzarSobrescribir === true
     || (document.getElementById('bulk-sobrescribir') && document.getElementById('bulk-sobrescribir').checked);
@@ -16642,8 +16672,8 @@ function _bulkMostrarResultado(d, eraSobrescribir){
     html += '<div style="background:#fff;border:1px solid #fde68a;border-radius:8px;padding:10px;font-size:12px;color:#78350f;margin-bottom:10px;line-height:1.5;">'
          +  '<b>¿Por qué se saltaron?</b><br/>'
          +  'Las ' + saltadas + ' glosa(s) ya tienen un dictamen generado previamente. '
-         +  'Marca <b>«Regenerar aunque ya tengan dictamen»</b> antes de lanzar el lote, '
-         +  'o usa el botón de abajo para regenerarlas ahora.'
+         +  'Marque <b>«Regenerar aunque ya tengan dictamen»</b> antes de lanzar el lote, '
+         +  'o use el botón de abajo para regenerarlas ahora.'
          +  '</div>';
   } else if(saltadas > 0 && saltadasPorDictamen.length){
     html += '<div style="font-size:12px;color:#6b7280;margin-bottom:8px;">'
@@ -16794,7 +16824,7 @@ async function marcarRadicadaUI(id){
   var numero = prompt('N° de radicado asignado por la entidad (obligatorio):');
   if(numero === null) return; // cancelado
   numero = (numero || '').trim();
-  if(!numero){ toast('Falta el radicado','Ingresa el número de radicado para dejar evidencia','error'); return; }
+  if(!numero){ toast('Falta el radicado','Ingrese el número de radicado para dejar evidencia','error'); return; }
   var obs = prompt('Observación opcional (canal, archivo de confirmación, etc.):') || '';
   try{
     var r = await fetch('/glosas/' + id + '/marcar-radicada', {
@@ -17143,10 +17173,11 @@ async function responderGlosa(id){
 
     // Etapa: si ratificada -> "RATIFIC", si no -> "RESPUESTA"
     var etapaVal = (g.estado === 'RATIFICADA') ? 'RATIFICACION' : 'RESPUESTA';
-    document.querySelectorAll('.etapa-btn').forEach(function(b){
-      b.classList.remove('sel');
-      if(b.dataset.v === etapaVal) b.classList.add('sel');
-    });
+    // 06-10-2026 (etapa 9): solo los botones de la Etapa. Antes recorría
+    // también los del Tono y les quitaba la marca: el Tono quedaba sin ninguno
+    // elegido a la vista, aunque el valor guardado seguía siendo el de antes.
+    var _grupoEtapa = document.querySelector('[aria-labelledby="lbl-etapa"]');
+    if(_grupoEtapa) _marcarElegido(_grupoEtapa, _grupoEtapa.querySelector('.etapa-btn[data-v="' + etapaVal + '"]'));
     var etapaHidden = document.getElementById('etapa-v');
     if(etapaHidden) etapaHidden.value = etapaVal;
 
@@ -17293,7 +17324,7 @@ async function responderGlosa(id){
     if(typeof toast === 'function'){
       var msgToast = (g.dictamen && g.dictamen.length > 80)
         ? 'Dictamen anterior cargado arriba. Reanalice solo si quiere cambiarlo.'
-        : 'Selecciona un concepto de la lista o usa "Analizar todos"';
+        : 'Seleccione un concepto de la lista o use "Analizar todos"';
       toast('Glosa #' + id + ' cargada', msgToast, 'success');
     }
   }catch(e){
@@ -17425,19 +17456,27 @@ function copiarDictamenActual(){
 }
 
 // ─── FORM ─────────────────────────────────────────────────────────────────
+// 06-10-2026 (plan de estética, etapa 9): además de la marca visual, cada
+// botón dice si está elegido (aria-pressed), para el lector de pantalla.
+function _marcarElegido(grupo, el){
+  grupo.querySelectorAll('.etapa-btn').forEach(function(e){
+    e.classList.remove('sel');
+    e.setAttribute('aria-pressed', 'false');
+  });
+  if(el){ el.classList.add('sel'); el.setAttribute('aria-pressed', 'true'); }
+}
+
 function setEtapa(el){
   var parent = el.parentElement;
   if(!parent) return;
-  parent.querySelectorAll('.etapa-btn').forEach(function(e){e.classList.remove('sel')});
-  el.classList.add('sel');
+  _marcarElegido(parent, el);
   document.getElementById('etapa-v').value=el.dataset.v;
 }
 
 function setTono(el){
   var parent = el.parentElement;
   if(!parent) return;
-  parent.querySelectorAll('.etapa-btn').forEach(function(e){e.classList.remove('sel')});
-  el.classList.add('sel');
+  _marcarElegido(parent, el);
   document.getElementById('tono-v').value=el.dataset.v;
 }
 
@@ -19279,7 +19318,7 @@ function copiarGanadorHistorico(glosaId){
     });
   }catch(e){
     // Fallback no-clipboard: prompt
-    window.prompt('Copia con Ctrl+C el dictamen:', t);
+    window.prompt('Copie con Ctrl+C el dictamen:', t);
   }
 }
 
@@ -20107,7 +20146,7 @@ async function cargarComentarios(glosaId){
       count.style.color = data.length > 0 ? '#fff' : 'var(--text3)';
     }
     if(!data.length){
-      list.innerHTML = '<div style="color:var(--text3);font-size:.78rem;padding:.5rem">Sin comentarios todavía. Escribe el primero.</div>';
+      list.innerHTML = '<div style="color:var(--text3);font-size:.78rem;padding:.5rem">Sin comentarios todavía. Escriba el primero.</div>';
       return;
     }
     list.innerHTML = data.map(function(c){
@@ -20191,7 +20230,7 @@ async function aplicarRefinarLote(glosaId, indice){
   var guardarEl = document.getElementById('lote-refinar-guardar-'+indice);
   if(!msgEl || !st || !body) return;
   var msg = msgEl.value.trim();
-  if(msg.length < 3){ toast('Instrucción muy corta','Escribe al menos unas palabras','warning'); return; }
+  if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
   var guardar = !!(guardarEl && guardarEl.checked);
   st.style.color = '#64748b';
   st.textContent = 'Refinando…';
@@ -20468,7 +20507,7 @@ function setRefinarInline(texto){
 async function aplicarRefinarInline(){
   if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Primero analiza una glosa','warning'); return; }
   var msg = document.getElementById('refinar-inline-msg').value.trim();
-  if(msg.length < 3){ toast('Instrucción muy corta','Escribe al menos unas palabras','warning'); return; }
+  if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
   var guardar = document.getElementById('refinar-inline-guardar').checked;
   var st = document.getElementById('refinar-inline-status');
   st.className = 'refinar-status';
@@ -25165,7 +25204,7 @@ async function exportarFormatoDGH(){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
     hideLoading();
-    toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárgalo al DGH.','success');
+    toast('✓ Formato DGH listo','Archivo con 26 columnas canónicas + 4 HUS. Cárguelo al DGH.','success');
   }catch(e){
     hideLoading();
     toast('Error','Conexión: ' + e.message,'error');
@@ -26582,7 +26621,7 @@ async function crearUsuario(){
 async function generarTokenIntegracion(){
   var email=(document.getElementById('tok-email').value||'').trim();
   var dias=parseInt(document.getElementById('tok-dias').value)||365;
-  if(!email){toast('Falta email','Indica el email de la cuenta de servicio','warning');return;}
+  if(!email){toast('Falta email','Indique el email de la cuenta de servicio','warning');return;}
   try{
     var fd=new FormData();
     fd.append('email',email);
@@ -26601,7 +26640,7 @@ function copiarTokenIntegracion(){
   ta.select();
   try{
     navigator.clipboard.writeText(ta.value);
-    toast('Copiado','Token en el portapapeles. Pégalo en MOTOR_TOKEN del jump-box.','success');
+    toast('Copiado','Token en el portapapeles. Péguelo en MOTOR_TOKEN del jump-box.','success');
   }catch(e){
     document.execCommand('copy');
     toast('Copiado','Token en el portapapeles','success');
@@ -26936,7 +26975,7 @@ async function eliminarGold(id){
 }
 
 async function guardarComoPlantillaGold(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   if(!confirm('¿Guardar el argumento de esta glosa como plantilla GOLD? Se usará como ejemplo para mejorar futuras respuestas del mismo código/EPS.')) return;
   try{
     var r = await fetch('/plantillas-gold/desde-glosa/' + CURRENT_GLOSA_ID, {
@@ -26950,9 +26989,9 @@ async function guardarComoPlantillaGold(){
 }
 
 async function aplicarRefinar(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abre una glosa primero','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Abra una glosa primero','warning'); return; }
   var msg = document.getElementById('refinar-msg').value.trim();
-  if(msg.length < 3){ toast('Instrucción muy corta','Escribe al menos unas palabras','warning'); return; }
+  if(msg.length < 3){ toast('Instrucción muy corta','Escriba al menos unas palabras','warning'); return; }
   var guardar = document.getElementById('refinar-guardar').checked;
   var st = document.getElementById('refinar-status');
   st.className = 'refinar-status';
@@ -26972,7 +27011,7 @@ async function aplicarRefinar(){
     // Actualizar contenido del modal con el HTML refinado
     document.getElementById('modal-body').innerHTML = d.dictamen_html;
     st.className = 'refinar-status ok';
-    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marca "Guardar" y vuelve a refinar para persistir.';
+    st.textContent = guardar ? 'Refinado y guardado ✓' : 'Refinado (no guardado). Marque "Guardar" y vuelva a refinar para que quede guardado.';
     if(guardar){
       toast('Dictamen actualizado','Cambios guardados','success');
       if(typeof loadHist === 'function' && typeof histPage !== 'undefined') loadHist(histPage || 1);
@@ -29502,6 +29541,22 @@ function paPreviewLiveDebounced(){
   _paPreviewTimer = setTimeout(paPreviewLive, 450);
 }
 
+// 06-10-2026 (plan de estética, etapa 9): el recuadro de la «detección
+// automática» vive arriba en la zona del resultado, y el primer resultado lo
+// borraba (la zona se reescribe entera): desde la segunda glosa de la sesión
+// ya no salía, ni en la espera. Se guarda el recuadro al cargar la página y se
+// vuelve a poner arriba cuando hace falta.
+var _paPreviewNodo = null;
+function _paPreviewPanel(){
+  var p = document.getElementById('pa-preview-vivo');
+  if(p){ _paPreviewNodo = p; return p; }
+  var area = document.getElementById('result-area');
+  if(!_paPreviewNodo || !area) return null;
+  area.insertBefore(_paPreviewNodo, area.firstChild);
+  return _paPreviewNodo;
+}
+document.addEventListener('DOMContentLoaded', function(){ try{ _paPreviewPanel(); }catch(e){} });
+
 async function paPreviewLive(){
   const ta = document.getElementById('f-glosa');
   if(!ta) return;
@@ -29509,13 +29564,13 @@ async function paPreviewLive(){
   const epsSel = document.getElementById('eps-sel');
   const eps = epsSel ? epsSel.value : '';
 
-  const panel = document.getElementById('pa-preview-vivo');
-  if(!panel) return;
-
   if(texto.length < 8){
-    panel.classList.remove('active');
+    const visible = document.getElementById('pa-preview-vivo');
+    if(visible) visible.classList.remove('active');
     return;
   }
+  const panel = _paPreviewPanel();
+  if(!panel) return;
   if(texto === _paLastPreviewText) return;
   _paLastPreviewText = texto;
 
@@ -29582,7 +29637,7 @@ function paRenderPreview(d){
     const desc = {
       'RATIFICACION': 'Glosa ratificada por la EPS. Plantilla deterministica (0 tokens) puede aplicar.',
       'EXTEMPORANEA': 'Glosa fuera del termino. Plantilla deterministica (0 tokens) puede aplicar.',
-      'ACEPTADA': 'Glosa ya conciliada. Verifica que sea correcto antes de analizar.'
+      'ACEPTADA': 'Glosa ya conciliada. Verifique que sea correcto antes de analizar.'
     }[d.patron_auto] || '';
     document.getElementById('pa-prev-patron').innerHTML =
       '<div style="display:flex;align-items:center;gap:.65rem;padding:.3rem 0;">'+
@@ -29603,7 +29658,7 @@ function paPrevRow(label, value, empty){
 
 // ─── PEGAR CORREO DE EPS ─────────────────────────────────────────
 async function paPegarCorreoEPS(){
-  const texto = prompt('Pega aquí el correo completo de la EPS (o el texto crudo de la glosa). La IA va a extraer EPS, código, valor, factura, radicado y motivo:');
+  const texto = prompt('Pegue aquí el correo completo de la EPS (o el texto crudo de la glosa). La IA va a extraer EPS, código, valor, factura, radicado y motivo:');
   if(!texto || texto.trim().length < 10) return;
   try{
     const r = await fetch('/analizar/extraer-correo', {
@@ -30122,10 +30177,12 @@ function paSugerirSoportes(prefijoTipo){
   const fpdf = document.getElementById('f-pdf');
   if(fpdf && fpdf.files && fpdf.files.length > 0) return;
 
-  // Renderizar tarjeta de sugerencia en el preview
-  let box = document.getElementById('pa-prev-soportes-card');
+  // Renderizar tarjeta de sugerencia en el preview (etapa 9: dentro del
+  // recuadro, que puede haber estado fuera de la página).
+  const _pv = _paPreviewPanel();
+  let box = _pv ? _pv.querySelector('#pa-prev-soportes-card') : null;
   if(!box){
-    const panel = document.getElementById('pa-preview-vivo');
+    const panel = _pv;
     if(!panel) return;
     box = document.createElement('div');
     box.id = 'pa-prev-soportes-card';
