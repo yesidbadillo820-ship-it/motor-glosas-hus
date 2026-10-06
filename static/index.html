@@ -22189,6 +22189,14 @@ function objPintar(d){
     ? '<div style="font-size:.8rem;color:var(--c-green)">✓ Reglas verificadas: CTNCENCOS vacía, ningún código inventado y CROTIPOBJ correcto en todas las facturas.</div>'
     : '<div style="font-size:.8rem;color:var(--c-red)"><b>Reglas incumplidas:</b><br>' + d.fallas_reglas.map(objEsc).join('<br>') + '</div>';
 
+  // 06-10-2026: el servidor ya calculaba estos avisos (doble glosa, glosa por
+  // encima de lo facturado, lote que el DGH no recibe entero) y la pantalla no
+  // los mostraba. En MUTUAL 24-09 el auditor encontró la diferencia sumando.
+  var avisos = (d.avisos && d.avisos.length)
+    ? '<div style="font-size:.8rem;color:var(--c-amber);margin-top:.5rem"><b>Avisos del lote (' + d.avisos.length + '):</b><br>'
+      + d.avisos.map(objEsc).join('<br>') + '</div>'
+    : '';
+
   var tarjetas = ['ALTA','MEDIA','BAJA','SIN CRUCE'].map(function(k){
     return '<div style="text-align:center;padding:.5rem .8rem;border:1px solid var(--border);border-radius:10px;min-width:82px">'
       + '<div style="font-size:1.3rem;font-weight:800;color:' + OBJ_COLOR[k] + '">' + (d.confianza[k]||0) + '</div>'
@@ -22205,6 +22213,7 @@ function objPintar(d){
     +   '<div style="display:flex;gap:.45rem;flex-wrap:wrap">' + tarjetas + '</div>'
     + '</div>'
     + reglas
+    + avisos
     + '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">'
     +   '<button class="btn btn-primary" onclick="objDescargar(this,\'objeciones.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_objeciones) + '</button>'
     +   '<button class="btn btn-ghost" onclick="objDescargar(this,\'cruce.xlsx\')" style="font-size:.82rem">⬇ ' + objEsc(d.nombre_cruce) + '</button>'

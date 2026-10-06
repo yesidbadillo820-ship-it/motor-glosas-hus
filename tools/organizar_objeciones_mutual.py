@@ -66,9 +66,11 @@ la estancia 10A004 venía por tarifa (TA2901 $5.226.291) y por inoportunidad
 quirúrgica (CL0101 $357.700); juntarlas dejó el archivo en $29.159.405 cuando
 el de MUTUAL suma $29.517.105. Por eso la CL siempre va en su propio renglón.
 
-Cada renglón que sí absorbe una doble glosa queda en la hoja REVISAR (y en
-«Para revisar» de la pantalla) diciendo con qué se juntó y cuánto baja el
-total, para que la diferencia contra MUTUAL nunca haya que encontrarla sumando.
+Cuando el bot sí junta dobles glosas, la pantalla lo dice en UNA línea del
+lote (`resumen_dobles_glosas()`): cuánto suman los renglones de MUTUAL, cuánto
+el archivo, la diferencia y qué servicios se juntaron. Así la diferencia contra
+MUTUAL nunca hay que encontrarla sumando. El detalle de cada una queda en el
+CRDOBSERV del renglón que la absorbió.
 
 REGLAS FIJAS DEL FORMATO (ver CLAUDE.md, valen para todas las entidades):
     CTNCENCOS  → siempre vacía
@@ -416,13 +418,40 @@ def fusionar_dobles_glosas(objeciones: list[dict], avisar=None) -> list[dict]:
     return [o for o in objeciones if id(o) in conservar]
 
 
-def aviso_doble_glosa(fusionadas: list[tuple[str, int]]) -> str:
-    """Lo que dice la hoja REVISAR de un renglón que absorbió otras glosas."""
-    detalle = ", ".join(f"{c} {a_texto(v)}" for c, v in fusionadas)
-    menos = a_texto(sum(v for _, v in fusionadas))
+MAX_JUNTADAS_EN_AVISO = 8
+
+
+def resumen_dobles_glosas(objeciones: list[dict]) -> str:
+    """Una sola línea para el LOTE: cuánto dejó de sumar la doble glosa.
+
+    Recibe las objeciones ya fusionadas. Vacío si no se juntó nada. Va una
+    vez por lote y no renglón por renglón: con 34 dobles glosas (lote del
+    7-09) cada renglón habría dicho una diferencia distinta y ninguna la del
+    archivo, y la hoja REVISAR se habría llenado de avisos que tapan las
+    dudas de cruce de verdad.
+    """
+    juntadas = [
+        (o["cxc"], o["cod_servicio"], codigo, valor)
+        for o in objeciones
+        for codigo, valor in o.get("fusionadas") or []
+    ]
+    if not juntadas:
+        return ""
+    neto = sum(o["valor"] or 0 for o in objeciones)
+    menos = sum(v for *_, v in juntadas)
+    detalle = ", ".join(
+        f"{servicio} ({codigo} {a_texto(valor)})"
+        for _, servicio, codigo, valor in juntadas[:MAX_JUNTADAS_EN_AVISO]
+    )
+    if len(juntadas) > MAX_JUNTADAS_EN_AVISO:
+        detalle += f" y {len(juntadas) - MAX_JUNTADAS_EN_AVISO} más"
     return (
-        f"doble glosa: se juntó con {detalle} y se cuenta una sola vez — el archivo "
-        f"queda {menos} por debajo de la suma del de MUTUAL: confirmar contra su total"
+        f"Doble glosa: {len(juntadas)} renglón(es) de MUTUAL repiten un servicio ya "
+        f"glosado y no se suman (queda el de mayor valor). Los renglones de MUTUAL "
+        f"suman {a_texto(neto + menos)}; el archivo, {a_texto(neto)}: "
+        f"{a_texto(menos)} menos. Confirmar contra el total que reportó MUTUAL. "
+        f"Juntados: {detalle} — cada uno queda anotado en el CRDOBSERV del renglón "
+        "que lo absorbió."
     )
 
 
@@ -463,22 +492,18 @@ def construir_filas(
             if cruce.linea is not None:
                 slnserpro = cruce.linea.codigo
             if trazas is not None:
-                t = traza(
-                    factura=o["cxc"],
-                    codigo_objecion=o["codigo"],
-                    valor=o["valor"],
-                    cod_entidad=o["cod_servicio"],
-                    desc_entidad=o["servicio"],
-                    unitario_entidad=unitario,
-                    observacion=o["observacion"],
-                    cruce=cruce,
+                trazas.append(
+                    traza(
+                        factura=o["cxc"],
+                        codigo_objecion=o["codigo"],
+                        valor=o["valor"],
+                        cod_entidad=o["cod_servicio"],
+                        desc_entidad=o["servicio"],
+                        unitario_entidad=unitario,
+                        observacion=o["observacion"],
+                        cruce=cruce,
+                    )
                 )
-                if o.get("fusionadas"):
-                    # Sin esto la diferencia contra el total de MUTUAL no se
-                    # veía en ninguna parte: el auditor la encontró sumando.
-                    junto = aviso_doble_glosa(o["fusionadas"])
-                    t["aviso"] = f"{t['aviso']} · {junto}" if t["aviso"] else junto
-                trazas.append(t)
 
         filas.append(
             {

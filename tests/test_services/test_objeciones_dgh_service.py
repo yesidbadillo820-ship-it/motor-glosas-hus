@@ -699,6 +699,42 @@ class TestProcesar:
         assert r.objeciones == 1
         assert r.valor_total == 5800  # no 11.600
         assert r.reglas_ok
+        # Y la pantalla lo dice, con la diferencia exacta (24-09: el auditor
+        # encontró sumando a mano una diferencia que la pantalla no mostraba).
+        doble_glosa = [a for a in r.avisos if a.startswith("Doble glosa")]
+        assert len(doble_glosa) == 1
+        assert "suman $11.600; el archivo, $5.800: $5.800 menos" in doble_glosa[0]
+        assert "FMQ0113 (TA0601 $5.800)" in doble_glosa[0]
+
+    def test_mutual_la_glosa_medica_no_se_junta(self):
+        """Lote real del 24-09: la estancia 10A004 por tarifa (TA2901) y por
+        inoportunidad quirúrgica (CL0101). Las dos van, cada una con su valor,
+        y no hay aviso de doble glosa porque no se juntó nada."""
+        lote = _excel(
+            "Sheet1",
+            ["Número de factura", "Tecnología", "Valor glosado", "Código de glosa", "Observacion"],
+            [
+                [
+                    "HUS0000548556",
+                    "FMQ0113",
+                    5800,
+                    "TA2901",
+                    "La tarifa facturada 5800 no coincide con la tarifa 1000 definida en el "
+                    "contrato para la tecnologia FMQ0113 - CATETER INTRAVENOSO 20.",
+                ],
+                [
+                    "HUS0000548556",
+                    "FMQ0113",
+                    4700,
+                    "CL0101",
+                    "*GCM CL0101: SE OBJETA EL CATETER POR NO PERTINENTE.",
+                ],
+            ],
+        )
+        r = svc.procesar(lote, _dgh(), entidad_id="mutual", fecha="2026-09-24")
+        assert r.objeciones == 2
+        assert r.valor_total == 10500
+        assert not any(a.startswith("Doble glosa") for a in r.avisos)
 
     def test_mutual_ubica_el_servicio_por_el_nombre_de_la_observacion(self):
         """El DGH tiene la glucometría como 903883H; MUTUAL manda 903883 y el
