@@ -273,6 +273,49 @@ las cuatro y se escogió la **1404**
 - La cola completa, en orden: A (16 viñetas, empezó a las 22:45), B
   (Nerea), C (Tobías), E (varios personajes) y D (Boudica). Son 35
   viñetas y 109 versiones.
+- Se fusionó como el PR #905.
+
+**06-10-2026, noche: dos tropiezos de memoria, corregidos.**
+- **p1.1 con esquema de composición no cupo.** El generador esperó 30
+  minutos a que hubiera memoria para el ControlNet y la dejó pendiente.
+  Con la UNet en fp32 cargada, el ControlNet se pasa por unos 0,1 GB.
+  Queda la versión de la prueba (`c01_p1.1_s1001`, con el esquema), y al
+  final de la cola van 3 versiones sin esquema (tanda F, id `c01_p1.1t`).
+- **Tres viñetas iban al modo lento por un cálculo demasiado cauto.** p3.3
+  (1024x1024), p9.2 y p13.2 (896x1152) quedaron en bf16, unas 9 horas en
+  vez de 3. El cálculo decía que faltaban 0,02 a 0,04 GB, pero usaba 1,7
+  GB para el IP-Adapter y lo medido es 1,57.
+  - Se corrigió a 1,6 en el generador (`GB_IP`).
+  - Esas tres van al final en fp32 (tanda A2).
+  - Un vigía (`vigia_bf16.sh`) corta la tanda A justo antes de que empiece
+    la parte en bf16.
+
+**06-10-2026, noche: la maqueta de las 14 páginas, lista.** La armó un
+agente, sin navegador, para no quitarle memoria al dibujo. Está en el
+scratchpad, en `cap1/paginas/`.
+- Formato libro B5 (1654x2339 px), lectura de izquierda a derecha.
+- Lleva las 35 viñetas, 45 textos entre globos y cartelas (copiados del
+  guion y revisados contra `guerra-data.json`), 10 onomatopeyas y el
+  título del capítulo sobre la splash.
+- `componer.py`, que solo usa Pillow, arma cada página con las imágenes
+  escogidas (`escogidas.json`). Tiene una revisión automática: texto contra
+  guion, globos montados, caras tapadas y orden de lectura.
+- La página 1 ya está armada con la imagen real y se ve como un manga
+  profesional.
+- **Decisiones de puesta en escena que no están en el guion**, anotadas en
+  `maqueta.json` y en el README de esa carpeta para que el autor las
+  revise:
+  - el título sobre la página 1;
+  - parlamentos largos partidos en dos globos;
+  - insertos en lugar de dos viñetas horizontales apiladas;
+  - el lado desde donde habla Nerea fuera de cuadro en la página 5;
+  - KACHIK en vez de KLIK.
+- **Pendiente de esa parte:**
+  - Ajustar los globos y el foco al escoger cada imagen (opción `--guias`).
+  - La página 11 cae junto a la 10 al abrir el libro: es un tema de
+    imprenta que decide el autor.
+  - Para la página viva hay que embeber las imágenes y subir la letra en
+    el teléfono.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
