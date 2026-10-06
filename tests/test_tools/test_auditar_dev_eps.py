@@ -986,8 +986,8 @@ class TestVariasFacturasALaVez:
     def test_en_paralelo_da_lo_mismo_que_una_por_una(self, tmp_path):
         mod = self._modulo_importable()
         trabajos = self._trabajos(tmp_path, mod)
-        uno = dict(mod._leer_en_paralelo(trabajos, 1))
-        varios = dict(mod._leer_en_paralelo(trabajos, 2))
+        uno = {llave: texto for llave, texto, _fallas in mod._leer_en_paralelo(trabajos, 1)}
+        varios = {llave: texto for llave, texto, _fallas in mod._leer_en_paralelo(trabajos, 2)}
         assert varios == uno
         assert mod.datos_fev(uno["FEV2"], [])["docs"] == [("CC", "52012")]
 
@@ -1000,12 +1000,13 @@ class TestVariasFacturasALaVez:
             raise OSError("este PC no deja abrir procesos")
 
         monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", no_se_puede)
-        leidos = dict(mod._leer_en_paralelo(trabajos, 3))
-        assert set(leidos) == {"FEV0", "FEV1", "FEV2"}
+        leidos = {llave for llave, _texto, _fallas in mod._leer_en_paralelo(trabajos, 3)}
+        assert leidos == {"FEV0", "FEV1", "FEV2"}
         assert "sigo una por una" in capsys.readouterr().out
 
     def test_cuantos_a_la_vez(self, monkeypatch):
         mod = self._modulo_importable()
+        monkeypatch.setattr(mod, "_memoria_libre_mb", lambda: None)  # sin saber la memoria
         monkeypatch.setattr(mod.os, "cpu_count", lambda: 16)
         assert mod._cuantos_trabajadores() == 4  # nunca más de 4
         monkeypatch.setattr(mod.os, "cpu_count", lambda: 2)
@@ -1200,3 +1201,166 @@ class TestLoQueNoCuadraOFaltaSeDice:
         _excel_2026(excel, _FACTURAS_2026[:1])
         assert mod.procesar(excel, tmp_path, radicacion_2026, tmp_path / "OUT.xlsx") == 0
         assert "El OCR lee en inglés" in capsys.readouterr().out
+
+
+class TestLaMemoriaDelPc:
+    """06-10-2026, corrida real: con cuatro lecturas con OCR a la vez, el PC del
+    HUS (15,8 GB, 2,9 GB libres) dio «MemoryError». Cada lector usaba unos 470 MB
+    en Python y 200 MB en Tesseract. Medido aquí con Tesseract de verdad: una
+    hoja carta gasta unos 220 MB; una hoja que el escáner declaró cuatro veces
+    más grande, 1,2 GB."""
+
+    def test_cuantos_a_la_vez_segun_la_memoria(self, monkeypatch):
+        mod = _cargar()
+        monkeypatch.setattr(mod.os, "cpu_count", lambda: 16)  # por núcleos serían 4
+        for libre, esperados in ((None, 4), (6000, 4), (2900, 4), (1500, 2), (500, 1), (0, 1)):
+            monkeypatch.setattr(mod, "_memoria_libre_mb", lambda libre=libre: libre)
+            assert mod._cuantos_trabajadores() == esperados, libre
+
+    def test_la_memoria_libre_se_puede_saber(self):
+        libre = _cargar()._memoria_libre_mb()
+        assert libre is None or libre > 0
+
+    def _hoja_escaneada(self, ruta: Path, ancho: float, alto: float) -> None:
+        import fitz
+
+        origen = fitz.open()
+        hoja = origen.new_page(width=612, height=792)
+        hoja.insert_text((40, 60), "Paciente 1098000111 | LAURA SOFIA ORTIZ PRADA", fontsize=9)
+        imagen = hoja.get_pixmap(dpi=100).tobytes("png")
+        doc = fitz.open()
+        doc.new_page(width=ancho, height=alto).insert_image(
+            fitz.Rect(0, 0, ancho, alto), stream=imagen
+        )
+        doc.save(str(ruta))
+
+    @pytest.mark.parametrize(
+        "ancho, alto, tamano",
+        [
+            (612, 792, (1700, 2200)),  # carta: a 200 dpi, como siempre
+            (612 * 4, 792 * 4, (1932, 2500)),  # la gigante: con tope, no 6800 x 8800
+        ],
+    )
+    def test_la_hoja_se_lee_en_gris_y_con_tope_de_tamano(
+        self, tmp_path, monkeypatch, ancho, alto, tamano
+    ):
+        fitz = pytest.importorskip("fitz")
+        pytesseract = pytest.importorskip("pytesseract")
+        pytest.importorskip("PIL")
+        mod = _cargar()
+        self._hoja_escaneada(tmp_path / "escaneo.pdf", ancho, alto)
+        vistas = []
+        monkeypatch.setattr(mod, "_lang_ocr", lambda: "eng")
+        monkeypatch.setattr(
+            pytesseract, "image_to_string", lambda img, lang=None: vistas.append(img) or "TEXTO"
+        )
+        assert mod._ocr_pagina(fitz.open(str(tmp_path / "escaneo.pdf"))[0]) == "TEXTO"
+        assert vistas[0].size == tamano and vistas[0].mode == "L"
+
+    def test_si_el_ocr_falla_se_anota_y_no_se_confunde_con_hoja_en_blanco(
+        self, tmp_path, monkeypatch
+    ):
+        pytest.importorskip("fitz")
+        pytesseract = pytest.importorskip("pytesseract")
+        pytest.importorskip("PIL")
+        mod = _cargar()
+        self._hoja_escaneada(tmp_path / "escaneo.pdf", 612, 792)
+        monkeypatch.setattr(mod, "_lang_ocr", lambda: "eng")
+
+        def sin_memoria(*_a, **_k):
+            raise MemoryError
+
+        monkeypatch.setattr(pytesseract, "image_to_string", sin_memoria)
+        fallas: list[str] = []
+        assert mod._texto_pdf(tmp_path / "escaneo.pdf", fallas=fallas) == ""
+        assert fallas == ["escaneo.pdf: falló el OCR de la hoja 1"]
+        monkeypatch.setattr(pytesseract, "image_to_string", lambda *a, **k: "   ")  # en blanco
+        fallas = []
+        mod._texto_pdf(tmp_path / "escaneo.pdf", fallas=fallas)
+        assert fallas == []
+
+    def test_lo_que_fallo_no_se_guarda_y_la_proxima_corrida_lo_reintenta(
+        self, tmp_path, radicacion_2026, monkeypatch, capsys
+    ):
+        import json
+
+        mod = _cargar()
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026[:1])
+        salida = tmp_path / "OUT.xlsx"
+        original = mod._texto_fev
+
+        def fev_sin_memoria(pdfs, fallas=None):
+            fallas.append("FEV: falló el OCR de la hoja 1")
+            return ""
+
+        monkeypatch.setattr(mod, "_texto_fev", fev_sin_memoria)
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        from openpyxl import load_workbook
+
+        wb = load_workbook(salida)
+        assert wb.active["L3"].value is None
+        assert "se vuelve a intentar en la próxima corrida" in list(wb["FUENTES"].values)[1][6]
+        assert "Lecturas que fallaron: 1" in capsys.readouterr().out
+        cache = json.loads((tmp_path / "OUT_cache_lectura.json").read_text(encoding="utf-8"))
+        assert not any(llave.startswith("TEXTO-FEV") for llave in cache)  # no se guardó
+
+        monkeypatch.setattr(mod, "_texto_fev", original)  # al otro día, con memoria
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        assert load_workbook(salida).active["L3"].value == "1098765432"
+
+    def test_un_texto_guardado_vacio_se_vuelve_a_leer(self, tmp_path, radicacion_2026, monkeypatch):
+        import json
+
+        mod = _cargar()
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026[:1])
+        salida = tmp_path / "OUT.xlsx"
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        ruta_cache = tmp_path / "OUT_cache_lectura.json"
+        cache = json.loads(ruta_cache.read_text(encoding="utf-8"))
+        # como pudo quedar en la corrida del 06-10: un OCR que falló, guardado vacío
+        cache = {k: ("" if k.startswith("TEXTO-FEV") else v) for k, v in cache.items()}
+        ruta_cache.write_text(json.dumps(cache), encoding="utf-8")
+        leidos = []
+        original = mod._texto_pdf
+        monkeypatch.setattr(
+            mod, "_texto_pdf", lambda p, *a, **k: leidos.append(p.name) or original(p, *a, **k)
+        )
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        assert leidos == ["FEV_900006037_HUS0000563712.pdf"]  # solo el vacío
+        from openpyxl import load_workbook
+
+        assert load_workbook(salida).active["L3"].value == "1098765432"
+
+    def test_un_pdf_que_revienta_no_tumba_la_corrida(self, tmp_path, radicacion_2026, monkeypatch):
+        mod = _cargar()
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026[:1])
+        salida = tmp_path / "OUT.xlsx"
+        original = mod._texto_pdf
+
+        def revienta_el_fev(p, *a, **k):
+            if p.name.startswith("FEV"):
+                raise RuntimeError("PDF dañado")
+            return original(p, *a, **k)
+
+        monkeypatch.setattr(mod, "_texto_pdf", revienta_el_fev)
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        from openpyxl import load_workbook
+
+        wb = load_workbook(salida)
+        assert wb.active["P3"].value == "313608762||314624922"  # lo demás, completo
+        assert "la lectura del FEV falló" in list(wb["FUENTES"].values)[1][6]
+
+    def test_el_memory_error_del_ocr_sale_en_una_linea(self, monkeypatch, capsys):
+        import threading
+        from types import SimpleNamespace
+
+        mod = _cargar()
+        otros = []
+        monkeypatch.setattr(threading, "__excepthook__", lambda args: otros.append(args))
+        mod._aviso_de_hilo(SimpleNamespace(exc_type=MemoryError))
+        assert "Al PC le faltó memoria" in capsys.readouterr().out and otros == []
+        mod._aviso_de_hilo(SimpleNamespace(exc_type=ValueError))  # los demás, como siempre
+        assert len(otros) == 1

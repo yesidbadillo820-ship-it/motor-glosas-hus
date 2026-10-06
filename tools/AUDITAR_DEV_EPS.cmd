@@ -81,10 +81,14 @@ if errorlevel 1 goto sinmotor
 if not exist "%MOTOR%" goto sinmotor
 
 :pedir
-REM --- 4) Excel de devoluciones (detecta el primero junto al cmd) -----
+REM --- 4) Excel de devoluciones (propone el mas reciente junto al cmd) -
+REM  Primero el de NUEVA EPS, despues cualquiera con DEV en el nombre, y si no
+REM  el Excel mas reciente. Nunca el _AUDITADO ni el ~$ que deja Excel abierto.
+REM  (06-10-2026: proponia "DEV SALUD TOTAL.xlsx" por ir primero en el abecedario.)
 set "EXCEL="
-for /f "delims=" %%F in ('dir /b /a-d "%~dp0*.xlsx" 2^>nul ^| findstr /i "DEV"') do if not defined EXCEL set "EXCEL=%~dp0%%F"
-if not defined EXCEL for /f "delims=" %%F in ('dir /b /a-d "%~dp0*.xlsx" 2^>nul ^| findstr /v /i "_AUDITADO"') do if not defined EXCEL set "EXCEL=%~dp0%%F"
+for /f "delims=" %%F in ('dir /b /a-d /o-d "%~dp0*.xlsx" 2^>nul ^| findstr /i "NUEVA" ^| findstr /i "DEV" ^| findstr /v /i "_AUDITADO" ^| findstr /v /b /l /c:"~$"') do if not defined EXCEL set "EXCEL=%~dp0%%F"
+if not defined EXCEL for /f "delims=" %%F in ('dir /b /a-d /o-d "%~dp0*.xlsx" 2^>nul ^| findstr /i "DEV" ^| findstr /v /i "_AUDITADO" ^| findstr /v /b /l /c:"~$"') do if not defined EXCEL set "EXCEL=%~dp0%%F"
+if not defined EXCEL for /f "delims=" %%F in ('dir /b /a-d /o-d "%~dp0*.xlsx" 2^>nul ^| findstr /v /i "_AUDITADO" ^| findstr /v /b /l /c:"~$"') do if not defined EXCEL set "EXCEL=%~dp0%%F"
 echo   Excel de devoluciones (Enter para usar el detectado):
 setlocal EnableDelayedExpansion
 echo   [!EXCEL!]
@@ -322,43 +326,65 @@ def _lang_ocr() -> str:
     return _OCR_LANG
 
 
-def _ocr_pagina(pg) -> str:
-    """OCR de una página (imagen). '' si no hay Tesseract/Pillow o falla."""
+# Tope del tamaño de la imagen que se le pasa al OCR, en píxeles por lado. Hay
+# escaneos que declaran la hoja varias veces más grande de lo que es: a 200 dpi,
+# una sola de esas hojas gastaba 1,2 GB (medido el 06-10-2026: unos 500 MB en
+# Python y 720 MB en Tesseract), y ese día, con cuatro lecturas a la vez, el PC
+# del HUS se quedó sin memoria («MemoryError»). Una hoja carta a 200 dpi mide
+# 2.200 px y no cambia; la gigante, con el tope, gasta lo mismo que una carta.
+_MAX_LADO_OCR = 2500
+
+
+def _ocr_pagina(pg) -> str | None:
+    """OCR de una página (imagen). '' si no hay Tesseract/Pillow o la hoja no
+    trae letras; None si el OCR falló (falta de memoria, Tesseract caído)."""
     lang = _lang_ocr()
     if not lang:
         return ""
     try:
-        import io
-
+        import fitz
         import pytesseract
         from PIL import Image
-
-        pix = pg.get_pixmap(dpi=200)
-        img = Image.open(io.BytesIO(pix.tobytes("png")))
-        return pytesseract.image_to_string(img, lang=lang)
     except Exception:
         return ""
+    try:
+        lado = max(pg.rect.width, pg.rect.height) or 1
+        zoom = min(200 / 72, _MAX_LADO_OCR / lado)
+        # En gris y sin pasar por PNG: un tercio de la memoria y el mismo texto.
+        pix = pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csGRAY, alpha=False)
+        img = Image.frombytes("L", (pix.width, pix.height), pix.samples)
+        return pytesseract.image_to_string(img, lang=lang)
+    except Exception:
+        return None
 
 
-def _texto_pdf(ruta: Path, ocr: bool = True, max_ocr_pag: int = 20) -> str:
+def _texto_pdf(
+    ruta: Path, ocr: bool = True, max_ocr_pag: int = 20, fallas: list[str] | None = None
+) -> str:
     """Texto del PDF. Si una página no trae capa de texto pero sí imágenes,
-    se lee con OCR (hasta max_ocr_pag páginas, que es lo lento)."""
+    se lee con OCR (hasta max_ocr_pag páginas, que es lo lento).
+
+    Lo que no se pudo leer (el PDF no abre, el OCR de una hoja falló) se anota
+    en `fallas`, para no guardar esa lectura como si el PDF no dijera nada."""
     try:
         import fitz
     except ImportError:
         return ""
+    fallas = fallas if fallas is not None else []
     try:
         doc = fitz.open(str(ruta))
     except Exception:
+        fallas.append(f"{ruta.name}: no se pudo abrir")
         return ""
     partes = []
     ocr_hechas = 0
     try:
-        for pg in doc:
+        for n, pg in enumerate(doc, 1):
             try:
                 t = pg.get_text()
             except Exception:
                 t = ""
+                fallas.append(f"{ruta.name}: hoja {n} sin leer")
             if ocr and len(t.strip()) < 20 and ocr_hechas < max_ocr_pag:
                 try:
                     tiene_img = bool(pg.get_images())
@@ -366,7 +392,9 @@ def _texto_pdf(ruta: Path, ocr: bool = True, max_ocr_pag: int = 20) -> str:
                     tiene_img = False
                 if tiene_img:
                     t_ocr = _ocr_pagina(pg)
-                    if t_ocr.strip():
+                    if t_ocr is None:
+                        fallas.append(f"{ruta.name}: falló el OCR de la hoja {n}")
+                    elif t_ocr.strip():
                         t = t_ocr
                         ocr_hechas += 1
             partes.append(t)
@@ -649,9 +677,10 @@ def _pde_primero(pdfs: list[Path]) -> list[Path]:
     return sorted(pdfs, key=lambda p: 0 if p.name.upper().startswith("PDE") else 1)
 
 
-def _texto_soportes(pdfs: list[Path]) -> str:
+def _texto_soportes(pdfs: list[Path], fallas: list[str] | None = None) -> str:
     """Texto de los soportes (OPF/PDE), uno tras otro (lo lento: va con OCR)."""
-    return "\n".join(t for t in (_texto_pdf(p) for p in _pde_primero(pdfs)) if t.strip())
+    textos = (_texto_pdf(p, fallas=fallas) for p in _pde_primero(pdfs))
+    return "\n".join(t for t in textos if t.strip())
 
 
 def leer_soportes(pdfs: list[Path]) -> dict:
@@ -1532,9 +1561,10 @@ def extraer_nombre_fev(texto: str) -> str:
     return "" if _NO_ES_PACIENTE.search(nombre) else nombre
 
 
-def _texto_fev(pdfs: list[Path]) -> str:
+def _texto_fev(pdfs: list[Path], fallas: list[str] | None = None) -> str:
     """Texto de la factura (lo lento: puede ir con OCR). Basta la primera hoja."""
-    return "\n".join(t for t in (_texto_pdf(p, max_ocr_pag=2) for p in pdfs) if t.strip())
+    textos = (_texto_pdf(p, max_ocr_pag=2, fallas=fallas) for p in pdfs)
+    return "\n".join(t for t in textos if t.strip())
 
 
 def datos_fev(texto: str, pdfs: list[Path]) -> dict:
@@ -1783,31 +1813,106 @@ def _silenciar_mupdf() -> None:
         pass
 
 
+# Memoria que se cuenta por cada lectura a la vez. En el PC del HUS
+# (06-10-2026), con cuatro a la vez, cada una usaba unos 470 MB en Python y
+# 200 MB en Tesseract; ese día el PC, con 2,9 GB libres, se quedó sin memoria
+# («MemoryError»).
+_MB_POR_LECTOR = 700
+
+
+def _memoria_libre_mb() -> int | None:
+    """La memoria que el bot puede usar sin que el PC se quede sin ella, en MB:
+    la física disponible y, en Windows, también lo que queda por comprometer
+    (lo que se acaba cuando sale «MemoryError»). None si no se puede saber."""
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class _Memoria(ctypes.Structure):  # MEMORYSTATUSEX
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + [
+                    (nombre, ctypes.c_ulonglong)
+                    for nombre in (
+                        "fisica_total",
+                        "fisica_libre",
+                        "compromiso_total",
+                        "compromiso_libre",
+                        "virtual_total",
+                        "virtual_libre",
+                        "virtual_ext",
+                    )
+                ]
+
+            m = _Memoria()
+            m.dwLength = ctypes.sizeof(_Memoria)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+                return None
+            return int(min(m.fisica_libre, m.compromiso_libre) // 2**20)
+        with open("/proc/meminfo", encoding="ascii") as f:
+            for renglon in f:
+                if renglon.startswith("MemAvailable:"):
+                    return int(renglon.split()[1]) // 1024
+    except Exception:
+        return None
+    return None
+
+
 def _cuantos_trabajadores() -> int:
-    """Uno por núcleo, dejando uno libre para el PC, y como mucho 4."""
-    return max(1, min(4, (os.cpu_count() or 2) - 1))
+    """Uno por núcleo, dejando uno libre para el PC, como mucho 4, y solo los
+    que quepan en la memoria libre."""
+    por_nucleos = max(1, min(4, (os.cpu_count() or 2) - 1))
+    libre = _memoria_libre_mb()
+    if libre is None:
+        return por_nucleos
+    return max(1, min(por_nucleos, libre // _MB_POR_LECTOR))
+
+
+def _aviso_de_hilo(args) -> None:
+    """Un «MemoryError» dentro del lector del OCR se dice en una línea, no con
+    15 renglones de error. Si esa hoja quedó sin leer, se reintenta sola."""
+    import threading
+
+    if args.exc_type is not None and issubclass(args.exc_type, MemoryError):
+        print(
+            "  [OJO] Al PC le faltó memoria leyendo un PDF con OCR. Si esa hoja no se"
+            " leyó, se vuelve a intentar en la próxima corrida.",
+            flush=True,
+        )
+        return
+    threading.__excepthook__(args)
 
 
 def _iniciar_trabajador() -> None:
+    import threading
+
     # Cada OCR en paralelo con un solo hilo: si no, se estorban entre ellos.
     os.environ["OMP_THREAD_LIMIT"] = "1"
+    threading.excepthook = _aviso_de_hilo
     _silenciar_mupdf()
 
 
-def _leer_trabajo(trabajo: tuple) -> tuple[str, str]:
-    """(llave, clase, rutas) -> (llave, texto). Va en un proceso aparte."""
+def _leer_trabajo(trabajo: tuple) -> tuple[str, str, list[str]]:
+    """(llave, clase, rutas) -> (llave, texto, lo que falló). Va en un proceso
+    aparte. Un PDF dañado o el PC sin memoria no tumban la corrida: esa lectura
+    sale con lo que falló, para no guardarla y volver a intentarla."""
     llave, clase, rutas = trabajo
     pdfs = [Path(r) for r in rutas]
-    return llave, (_texto_fev(pdfs) if "FEV" in clase else _texto_soportes(pdfs))
+    fallas: list[str] = []
+    try:
+        texto = _texto_fev(pdfs, fallas) if "FEV" in clase else _texto_soportes(pdfs, fallas)
+    except Exception as exc:
+        return llave, "", [f"{type(exc).__name__} al leer {', '.join(p.name for p in pdfs)}"]
+    return llave, texto, fallas
 
 
 def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int):
-    """Entrega (llave, lo leído) de cada trabajo, a medida que van terminando.
+    """Entrega (llave, texto, lo que falló) de cada trabajo, a medida que van
+    terminando.
 
     Si el PC no deja abrir procesos aparte, o uno se cae, lo que falte se lee
     uno por uno: nunca se pierde una lectura por intentar ir más rápido.
     """
     hechos: set[str] = set()
+    caidos = 0
     if trabajadores > 1 and len(trabajos) > 1:
         try:
             import multiprocessing
@@ -1820,13 +1925,16 @@ def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int):
                 futuros = {grupo.submit(_leer_trabajo, tr): tr[0] for tr in trabajos}
                 for futuro in as_completed(futuros):
                     try:
-                        llave, resultado = futuro.result()
+                        llave, texto, fallas = futuro.result()
                     except Exception:
+                        caidos += 1
                         continue  # se vuelve a leer abajo, uno por uno
                     hechos.add(llave)
-                    yield llave, resultado
+                    yield llave, texto, fallas
         except Exception as exc:
             print(f"  [i] No se pudo leer en paralelo ({type(exc).__name__}): sigo una por una.")
+    if caidos:
+        print(f"  [i] {caidos} lectura(s) en paralelo se cayeron: las leo una por una.", flush=True)
     for tr in trabajos:
         if tr[0] not in hechos:
             yield _leer_trabajo(tr)
@@ -1951,13 +2059,25 @@ def procesar_2026(
 
     _silenciar_mupdf()
     clase_fev, clase_pde = _clase_lectura("FEV"), _clase_lectura("PDE")
+    # Lo que se leyó en esta corrida, pero con alguna falla (el OCR de una hoja,
+    # un PDF que no abre): se usa ahora, pero no se guarda, y la próxima
+    # corrida lo vuelve a intentar.
+    incompletas: dict[str, str] = {}
+
+    def texto_de(clase: str, pdfs: list[Path], leer) -> str:
+        if pdfs and cache._llave(clase, pdfs) in incompletas:
+            return incompletas[cache._llave(clase, pdfs)]
+        return cache.obtener(clase, pdfs, leer)
 
     def datos_del_pde(pdfs: list[Path]) -> dict:
-        if pdfs and cache._llave(clase_pde, pdfs) not in cache.datos:
+        # el PDE del caché de antes, si no hay un texto leído que lo reemplace
+        llave = cache._llave(clase_pde, pdfs) if pdfs else ""
+        previo = cache.datos.get(llave)
+        if pdfs and llave not in incompletas and not (isinstance(previo, str) and previo.strip()):
             viejo = cache.pde_anterior(pdfs)
             if viejo:
                 return viejo
-        return datos_soportes(cache.obtener(clase_pde, pdfs, _texto_soportes), pdfs)
+        return datos_soportes(texto_de(clase_pde, pdfs, _texto_soportes), pdfs)
 
     plan = []
     for fila, fac, envio, fecha_rad, _fecha_fac in facturas:
@@ -1975,20 +2095,30 @@ def procesar_2026(
             if llave in vistas:
                 continue
             vistas.add(llave)
-            if llave in cache.datos or (clase == clase_pde and cache.pde_anterior(pdfs)):
+            # Un texto guardado vacío se vuelve a leer: puede ser un OCR que
+            # falló antes de que el bot supiera distinguirlo (06-10-2026).
+            previo = cache.datos.get(llave)
+            if (isinstance(previo, str) and previo.strip()) or (
+                clase == clase_pde and cache.pde_anterior(pdfs)
+            ):
                 ya += 1
                 continue
             trabajos.append((llave, clase, tuple(str(p) for p in pdfs)))
     n_trab = trabajadores or _cuantos_trabajadores()
+    libre = _memoria_libre_mb()
     print(
         f"  [2/3] Leyendo {len(trabajos)} grupo(s) de PDF (FEV y PDE), {n_trab} a la vez"
+        + (f" (memoria disponible: {libre / 1024:.1f} GB)" if libre is not None else "")
         + (f"; {ya} ya estaban leídos de antes" if ya else "")
         + "...",
         flush=True,
     )
     inicio = guardado = time.time()
-    for i, (llave, texto) in enumerate(_leer_en_paralelo(trabajos, n_trab), 1):
-        cache.datos[llave] = texto
+    for i, (llave, texto, fallas) in enumerate(_leer_en_paralelo(trabajos, n_trab), 1):
+        if fallas:
+            incompletas[llave] = texto
+        else:
+            cache.datos[llave] = texto
         if i % 25 == 0 or i == len(trabajos):
             resto = (time.time() - inicio) / i * (len(trabajos) - i)
             print(
@@ -2005,7 +2135,7 @@ def procesar_2026(
     for i, (fila, fac, envio, paq) in enumerate(plan, 1):
         notas = list(paq["notas"])
 
-        fev = datos_fev(cache.obtener(clase_fev, paq["fev"], _texto_fev), paq["fev"])
+        fev = datos_fev(texto_de(clase_fev, paq["fev"], _texto_fev), paq["fev"])
         pde = datos_del_pde(paq["pde"])
         rips = (
             leer_rips(paq["json"])
@@ -2083,6 +2213,16 @@ def procesar_2026(
         if paq["pde"] and not pde.get("sin_texto") and not aut_pde:
             notas.append("en el PDE no se halló ninguna autorización")
             conteo["pde_sin_autorizacion"] += 1
+        for etiqueta, clase, pdfs in (
+            ("FEV", clase_fev, paq["fev"]),
+            ("PDE", clase_pde, paq["pde"]),
+        ):
+            if pdfs and cache._llave(clase, pdfs) in incompletas:
+                notas.append(
+                    f"la lectura del {etiqueta} falló en alguna hoja (¿memoria del PC?):"
+                    " se vuelve a intentar en la próxima corrida"
+                )
+                conteo["lectura_fallida"] += 1
         if rips.get("error") and paq["json"]:
             notas.append(f"JSON: {rips['error']}")
         if not paq["paquete"]:
@@ -2197,6 +2337,11 @@ def procesar_2026(
         f"   PDE sin ninguna autorización: {conteo['pde_sin_autorizacion']}   (ver FUENTES)"
     )
     print(f"  Afiliación por SAT: {conteo['sat']}")
+    if conteo["lectura_fallida"]:
+        print(
+            f"  [OJO] Lecturas que fallaron: {conteo['lectura_fallida']}. Vuelva a correr el"
+            " bot: solo se reintentan esas."
+        )
     print(f"  Informe: {salida}")
     print("=" * 66)
     return 0

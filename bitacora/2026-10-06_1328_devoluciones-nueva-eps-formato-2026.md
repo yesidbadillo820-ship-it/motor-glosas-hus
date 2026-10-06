@@ -112,13 +112,48 @@ instalador deja solo el inglés. Es muy probable, pero no está comprobado en
 el PC: al arrancar, la ventana del bot ya lo dice. Con el español, los
 nombres con Ñ o tilde de los escaneados saldrían bien escritos.
 
+**La segunda corrida real (06-10, noche), con el bot del PR #895:**
+- La ventana confirmó que el OCR lee en inglés.
+- Halló las 1.569 facturas. Tenía que leer 2.827 grupos de PDF, porque la
+  corrida anterior se cortó temprano y solo dejó 307 PDE aprovechables.
+- Hacia la lectura 100 salieron dos «MemoryError» en la ventana. El bot
+  siguió.
+- Con el comando que se le pasó, Yesid mandó la memoria del PC: 15,8 GB, de
+  los que solo quedaban 2,9 GB libres. El bot usaba unos 2,7 GB: cada uno de
+  los 4 lectores, unos 470 MB en Python y 200 MB en Tesseract.
+- Medido aquí con Tesseract de verdad: una hoja carta gasta unos 220 MB por
+  lector, y una hoja que el escáner declara cuatro veces más grande, 1,2 GB.
+- Yesid, con razón: «un trabajo que era para ya se está convirtiendo en
+  horas». Quedó así: **la corrida en marcha es la buena y se deja
+  terminar**. El arreglo de memoria queda en el repositorio para la próxima,
+  sin pedirle que pruebe otro bot hoy.
+
+**El arreglo de memoria (el PR de esta parte):**
+- La hoja se pasa al OCR en gris y con un tope de 2.500 píxeles por lado. La
+  carta queda igual (2.200) y la gigante baja de 1,2 GB a unos 0,2 GB, con el
+  mismo texto. En la prueba hasta salió mejor: a tamaño gigante, el OCR
+  metía ruido.
+- Cuántos PDF lee a la vez depende también de la memoria disponible: 700 MB
+  por lector, sacados de lo que se midió en el PC.
+- Una lectura donde el OCR falló, o el PDF no abrió, no se guarda: se usa en
+  esa corrida, FUENTES lo dice, y la siguiente corrida la reintenta.
+- Un texto guardado vacío (puede ser un OCR que falló en la corrida de hoy)
+  se vuelve a leer.
+- Un «MemoryError» en el OCR sale en una línea clara, no en 15 renglones.
+- El `.cmd` propone el Excel de NUEVA EPS más reciente. Antes proponía
+  «DEV SALUD TOTAL.xlsx», por ir primero en el abecedario, y Yesid tuvo que
+  escribir la ruta a mano.
+- **Sin comprobar:** el cálculo de la memoria en Windows. Se probó en Linux;
+  si en Windows no se pudiera saber, el bot sigue con el cálculo por
+  núcleos de antes. Lo mismo la búsqueda del Excel en el `.cmd`, que no se
+  puede correr aquí.
+
 #### PENDIENTE
 
-- **Volver a correr el bot con las 1.569** (sesión normal, sin
-  administrador) y revisar el bloque FEV. Al final, la ventana dice cuántos
-  FEV quedaron sin paciente y cuántos PDE sin autorización. Si son muchos,
-  mandar el texto de uno con el mismo comando de PowerShell del 06-10, para
-  ajustar el lector con esa forma.
+- **Que termine la corrida en marcha** y Yesid mande el resumen final de la
+  ventana: cuántos FEV quedaron sin paciente y cuántos PDE sin autorización.
+  Si FUENTES marca lecturas vacías por la memoria, se completan con el bot
+  nuevo, que solo relee esas.
 - **El español para el OCR** (lo decide Yesid): `spa.traineddata` en la
   carpeta `tessdata` de Tesseract (con administrador si está en Program
   Files). Se le ofreció que el bot lo baje solo. Costo: la siguiente corrida
@@ -132,9 +167,8 @@ nombres con Ñ o tilde de los escaneados saldrían bien escritos.
 
 #### LO QUE SIGUE
 
-- Correr el bot nuevo con las 1.569: retoma lo ya leído, relee los FEV y los
-  PDE que no tenían autorización. Puede tardar, según cuántos FEV estén
-  escaneados; la ventana va diciendo cuánto falta.
+- Revisar con Yesid el resumen final de la corrida y, solo si hace falta,
+  completar lo que quedó vacío con el bot nuevo.
 
 #### CHANGELOG
 
@@ -182,3 +216,19 @@ nombres con Ñ o tilde de los escaneados saldrían bien escritos.
   El fixture de la radicación usa la forma real de la factura del DGH, con
   datos cambiados. Son 31 casos nuevos (77 en total): con el código
   anterior fallan 29, y los otros 2 cuidan lo que ya funcionaba.
+- **Memoria (06-10, noche):**
+  - `_ocr_pagina()`: en gris, sin pasar por PNG, con tope `_MAX_LADO_OCR`
+    (2.500 px); devuelve None si el OCR falla.
+  - `_texto_pdf(..., fallas)`, `_texto_fev()` y `_texto_soportes()` anotan lo
+    que no se pudo leer.
+  - `_leer_trabajo()` entrega también lo que falló y no se cae con un PDF
+    dañado.
+  - `procesar_2026()` no guarda en el caché lo que falló (`incompletas`) y
+    vuelve a leer los textos guardados vacíos.
+  - `_memoria_libre_mb()` (Windows: la física disponible y lo que queda por
+    comprometer; Linux: MemAvailable); `_cuantos_trabajadores()` usa
+    `_MB_POR_LECTOR` (700).
+  - `_aviso_de_hilo()`: el MemoryError en una línea.
+  - `.cmd`: el Excel más reciente, primero el de NUEVA EPS, sin `_AUDITADO`
+    ni `~$`.
+  - Pruebas: `TestLaMemoriaDelPc` (9 casos).
