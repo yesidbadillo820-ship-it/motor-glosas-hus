@@ -211,9 +211,12 @@ class TestContratoDeLaPantalla:
         assert "/static/healthtech.css" in html
         assert "/static/healthtech.js" in html
 
-    def test_modo_oscuro_es_el_predeterminado_respetando_la_eleccion(self, html):
-        assert "localStorage.getItem('dark')!=='0'" in html
-        assert "localStorage.getItem('dark')==='1'" not in html
+    def test_modo_claro_es_el_predeterminado_respetando_la_eleccion(self, html):
+        """Del 03-09 al 06-10 arrancaba en oscuro. El 06-10 se midió que en
+        oscuro el escrito tenía un contraste de 1,09 a 1, y Yesid decidió que
+        arranque en claro. El oscuro queda para quien lo escoja ('1')."""
+        assert "localStorage.getItem('dark')==='1'" in html
+        assert "localStorage.getItem('dark')!=='0'" not in html
 
     def test_los_listados_usan_la_barra_de_vencimiento(self, html):
         assert html.count("HT.barraVencimiento") >= 2  # alertas + tablero

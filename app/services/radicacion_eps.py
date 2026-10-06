@@ -148,7 +148,7 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
     # Escudo 2 — la cuarentena del Auto-Pilot jamás llega al portal.
     if estado == "PENDIENTE_APROBACION_HUMANA":
         return (
-            "Está en la bandeja de borradores del Auto-Pilot: nadie la ha "
+            "Está en la bandeja de borradores del piloto automático: nadie la ha "
             "liberado todavía. Sin clic humano no se radica."
         )
     if estado != ESTADO_GLOSA_EXIGIDO:
@@ -161,7 +161,7 @@ def motivo_no_radicable(db: Any, glosa: Any) -> Optional[str]:
     gid = getattr(glosa, "id", None)
     if gid is not None and _vino_del_auto_pilot(db, gid) and not _liberada_por_humano(db, gid):
         return (
-            "La propuso el Auto-Pilot y no consta su liberación humana en la "
+            "La propuso el piloto automático y no consta su liberación humana en la "
             "bitácora. Sin ese clic no se radica."
         )
 

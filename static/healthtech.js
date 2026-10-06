@@ -41,14 +41,16 @@
   var HT = {};
   window.HT = HT;
 
-  /* ════ 4. MODO OSCURO GRAFITO POR DEFECTO ══════════════════════════
-     Antes: oscuro solo si el gestor lo había prendido. Ahora: oscuro
-     salvo que el gestor haya elegido claro ('0'). Su elección guardada
-     sigue mandando. */
+  /* ════ 4. MODO CLARO POR DEFECTO (06-10-2026) ══════════════════════
+     Del 03-09 al 06-10 el motor arrancó en oscuro. El 06-10 se midió que
+     en oscuro el escrito tenía un contraste de 1,09 a 1 (casi no se veía),
+     y Yesid decidió que arranque en claro, como él lo usa: el escrito y el
+     PDF son papel blanco. El oscuro queda solo para quien lo escoja ('1'),
+     y su elección guardada sigue mandando. */
   HT.iniciarTema = function () {
     try {
-      if (localStorage.getItem('dark') !== '0') document.body.classList.add('dark');
-    } catch (e) { document.body.classList.add('dark'); }
+      if (localStorage.getItem('dark') === '1') document.body.classList.add('dark');
+    } catch (e) { /* sin la elección guardada, claro */ }
   };
 
   /* ════ 3. SEMÁFORO DE VENCIMIENTOS ═════════════════════════════════
