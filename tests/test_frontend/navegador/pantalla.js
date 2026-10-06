@@ -335,6 +335,48 @@ async function ponerModo(page, oscuro) {
   await espera(600);
 }
 
+// Etapa 6 (06-10): abre, uno por uno, los botones del menú que este cargo
+// ve, y anota los repetidos y los que contestan «sin permiso» (401/403) o
+// sacan un aviso de error. Los que llevan a otra página no se abren.
+async function recorrerMenu(page) {
+  const malas = [];
+  const alResponder = (r) => {
+    if ([401, 403].includes(r.status())) malas.push(r.status() + ' ' + new URL(r.url()).pathname);
+  };
+  page.on('response', alResponder);
+  const botones = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('.sn-item'))
+      .filter((b) => b.offsetParent !== null)
+      .map((b) => ({
+        texto: (b.querySelector('.sn-item-label') || b).textContent.trim(),
+        afuera: /window\.location/.test(b.getAttribute('onclick') || ''),
+      }))
+  );
+  const nombres = botones.map((b) => b.texto);
+  const repetidos = nombres.filter((t, i) => nombres.findIndex((x) => x.toLowerCase() === t.toLowerCase()) !== i);
+  const sinPermiso = [];
+  for (const b of botones) {
+    if (b.afuera) continue;
+    malas.length = 0;
+    await page.evaluate((txt) => {
+      document.querySelectorAll('#toasts > *').forEach((t) => t.remove());
+      const el = Array.from(document.querySelectorAll('.sn-item')).find(
+        (x) => x.offsetParent !== null && (x.querySelector('.sn-item-label') || x).textContent.trim() === txt
+      );
+      if (el) el.click();
+    }, b.texto);
+    await espera(1500);
+    const avisos = await page.evaluate(() =>
+      Array.from(document.querySelectorAll('#toasts .toast.error, #toasts .toast-error')).map((t) =>
+        t.textContent.replace(/\s+/g, ' ').trim().slice(0, 120)
+      )
+    );
+    if (malas.length || avisos.length) sinPermiso.push({ boton: b.texto, respuestas: [...new Set(malas)], avisos });
+  }
+  page.off('response', alResponder);
+  return { botones: nombres, repetidos, sin_permiso: sinPermiso };
+}
+
 // Elementos fijos (flotantes) que quedan encima del resultado.
 async function flotantesSobreElResultado(page) {
   return page.evaluate(() => {
@@ -373,6 +415,7 @@ async function flotantesSobreElResultado(page) {
       const alEntrar = await loQueSaleAlEntrar(page);
       datos.errores_al_entrar = alEntrar.errores;
       datos.recorridos_al_entrar = alEntrar.recorridos;
+      datos.texto_al_entrar = await page.evaluate(() => document.body.innerText);
       if (quien === 'gestor') {
         await cerrarLoQueEstorba(page);
         await analizarUnaGlosa(page);
@@ -388,6 +431,9 @@ async function flotantesSobreElResultado(page) {
         datos.espera = await medirEspera(page);
         datos.error = await medirError(page);
       }
+      // Al final, porque cada botón cambia de pantalla.
+      await cerrarLoQueEstorba(page);
+      datos.menu = await recorrerMenu(page);
       informe[quien] = datos;
       await contexto.close();
     }
