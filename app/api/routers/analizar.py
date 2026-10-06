@@ -903,6 +903,28 @@ def _construir_dictamen_aceptacion(
     return tabla_codigos + argumento + tabla_valores
 
 
+def _la_parcial_ya_trae_su_defensa(dictamen: str, val_obj: float, val_ac: float) -> bool:
+    """¿El papel ya trae la aceptación parcial arriba y la defensa de la
+    diferencia debajo? Lo arma el servicio cuando le llega el valor aceptado
+    (decisión de Yesid del 06-10, ver `parrafo_aceptacion_parcial`). En ese
+    caso no hay nada que reemplazar: el veredicto ya es el de ese papel.
+    """
+    from html import unescape
+
+    diferencia = val_obj - val_ac
+    if diferencia <= 0:
+        return False
+    texto = unescape(re.sub(r"<[^>]+>", " ", dictamen or ""))
+    texto = re.sub(r"\s+", " ", texto).upper()
+    cifra = _pesos_col(diferencia).replace("$", "")
+    return bool(
+        re.search(
+            r"LA DIFERENCIA DE \$\s?" + re.escape(cifra) + r" NO ES ACEPTADA, POR LAS RAZONES",
+            texto,
+        )
+    )
+
+
 def _veredicto_de_la_aceptacion(
     resultado, estado: str, dictamen: str, eps: str, val_obj: float, val_ac: float
 ) -> None:
@@ -924,10 +946,12 @@ def _veredicto_de_la_aceptacion(
     llama a la IA). Se quitan los recuadros que hablaban de la defensa: el
     riesgo de ratificación, la confianza, el piloto automático y sus avisos.
 
-    La aceptación parcial queda NO LISTA. Dice que la parte no aceptada «SE
-    SUSTENTA EN LA ARGUMENTACIÓN TÉCNICA Y JURÍDICA QUE SE ANEXA», y esa
-    argumentación no va en el papel: radicada así, la entidad ratifica esa
-    parte sin discutirla.
+    La aceptación parcial normalmente ya no llega aquí: el servicio la arma con
+    la defensa de la diferencia (decisión de Yesid del 06-10, ver
+    `_la_parcial_ya_trae_su_defensa`). Si llega —un papel que no pasó por la
+    IA—, queda NO LISTA: dice que la parte no aceptada «SE SUSTENTA EN LA
+    ARGUMENTACIÓN TÉCNICA Y JURÍDICA QUE SE ANEXA», y esa argumentación no va
+    en el papel. Radicada así, la entidad ratifica esa parte sin discutirla.
     """
     from app.services.glosa_service import _bloqueos_para_radicar
 
@@ -1049,6 +1073,11 @@ async def _persistir_y_responder(
 
     val_obj = parse_valor_cop(resultado.valor_objetado)
     val_ac = parse_valor_cop(valor_aceptado)
+    # 06-10-2026 — el botón «◐ Aceptar parcial» manda su valor aparte del campo
+    # «Valor aceptado». Sin esto la base guardaba «aceptado $0» y el estado de
+    # una defensa, aunque el papel acepte una parte.
+    if val_ac <= 0 and str(getattr(data, "modo_respuesta", "") or "").lower() == "aceptar_parcial":
+        val_ac = float(getattr(data, "valor_aceptado_parcial", 0) or 0)
 
     # 20-08-2026 (caso real de Yesid, COMPAÑIA MUNDIAL DE SEGUROS). La glosa
     # decía "SO5801 - ausencia total de soporte de la curacion, VALOR GLOSADO
@@ -1101,7 +1130,10 @@ async def _persistir_y_responder(
     )
 
     dictamen_final = resultado.dictamen
-    if estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA"):
+    _parcial_defendida = estado == "PARCIALMENTE_ACEPTADA" and _la_parcial_ya_trae_su_defensa(
+        resultado.dictamen, val_obj, val_ac
+    )
+    if estado in ("ACEPTADA", "PARCIALMENTE_ACEPTADA") and not _parcial_defendida:
         dictamen_final = _construir_dictamen_aceptacion(
             eps=eps,
             codigo_glosa=resultado.codigo_glosa,
