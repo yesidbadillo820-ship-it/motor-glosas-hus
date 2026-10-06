@@ -1300,6 +1300,23 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
    resultado (con !important): estas dos conservan su color. */
 #p-analizar .result-area > div.res-error.res-error{background:#fef2f2 !important;border:1px solid #fecaca !important;border-left:5px solid #b91c1c !important}
 #p-analizar .result-area > div.res-espera.res-espera{border-left:5px solid var(--sinac-blue-600) !important}
+.res-espera-lote{margin-top:.35rem;font-size:.82rem;font-weight:600;color:var(--text2)}
+/* 06-10-2026 (plan de estética, etapa 7): el tablero del lote, en la lista de
+   conceptos de la izquierda. Cada estado pasa de 4,5 a 1 de contraste. */
+.lote-progreso{margin:0 0 .6rem;padding:.6rem .7rem;border:1px solid var(--border);border-left:4px solid var(--sinac-blue-600);border-radius:8px;background:var(--bg-card);font-size:.78rem;color:var(--text)}
+.lote-progreso-titulo{font-weight:800;color:var(--sinac-blue-900)}
+.lote-progreso-barra{height:6px;border-radius:999px;background:var(--bg-subtle);overflow:hidden;margin:.45rem 0}
+.lote-progreso-barra > span{display:block;height:100%;background:var(--sinac-blue-600);transition:width .3s var(--ease-out)}
+.lote-progreso-cuentas{color:var(--text2);margin-bottom:.45rem}
+.lote-progreso-nota{color:var(--text2);font-style:italic}
+.lote-progreso .btn-secondary,.lote-progreso .btn{font-size:.75rem;width:100%}
+.lote-estado{margin-left:20px;align-self:flex-start;font-size:.72rem;font-weight:700;border-radius:4px;padding:2px 6px;line-height:1.35;overflow-wrap:anywhere}
+.lote-estado-cola{color:#475569;background:#f1f5f9}
+.lote-estado-analizando{color:#1e40af;background:#dbeafe}
+.lote-estado-listo{color:#166534;background:#dcfce7}
+.lote-estado-no_listo{color:#9a3412;background:#ffedd5}
+.lote-estado-fallo{color:#991b1b;background:#fee2e2}
+.lote-estado-no_intentado{color:#475569;background:#f1f5f9}
 /* 06-10-2026 (plan de estética, etapa 3): la franja del veredicto, fija arriba
    mientras se lee el escrito, y las dos pestañas de lo demás. Los colores del
    sello pasan de 4,5 a 1 con letra blanca (rojo 6,47; verde 5,02; ámbar 5,02). */
@@ -7851,8 +7868,11 @@ function iniciarNarracion(traceId){
     panel.setAttribute('aria-live', 'polite');
     var _prev = document.getElementById('pa-preview-vivo');
     var _deteccion = (_prev && _prev.classList.contains('active')) ? _prev.querySelector('.pa-prev-card') : null;
+    // 06-10-2026 (etapa 7): dentro de «Analizar todos», cuál concepto es.
+    var _lote = (window._lote && window._lote.activo && window._lote.actual) ? window._lote : null;
     panel.innerHTML = '<div class="res-espera-titulo"><span class="res-espera-giro" aria-hidden="true"></span>'
       + 'Analizando la glosa… <span class="res-espera-reloj">0:00</span></div>'
+      + (_lote ? '<div class="res-espera-lote">Concepto ' + _lote.actual + ' de ' + _lote.total + ' del lote</div>' : '')
       + (_deteccion ? '<div class="res-espera-deteccion">' + _deteccion.outerHTML + '</div>' : '')
       + '<div class="narr-steps"></div>';
     var _area = document.getElementById('result-area');
@@ -11394,7 +11414,8 @@ function buscarConceptosFactura(numero){
       hint.innerHTML = '✓ <b>'+n+' concepto'+(n>1?'s':'')+' detectado'+(n>1?'s':'')+'</b> · Total: '+cop(data.total_objetado||0);
       hint.style.color = 'var(--c-green)';
       // Listar conceptos con todos los datos del Excel
-      var html = '<div style="font-size:.72rem;font-weight:700;color:var(--c-teal2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:.5rem;">📋 Conceptos vinculados a esta factura</div>';
+      // 06-10-2026 (etapa 7): con --c-teal2 daba 4,37 a 1 sobre el fondo de la caja.
+      var html = '<div style="font-size:.72rem;font-weight:700;color:var(--sinac-blue-700);text-transform:uppercase;letter-spacing:.04em;margin-bottom:.5rem;">📋 Conceptos vinculados a esta factura</div>';
       // Priorizar tercero_nombre (nombre comercial corto, ej "DISPENSARIO MEDICO
       // BUCARAMANGA") sobre data.eps (plan EPS completo). Si solo tenemos plan,
       // mostrar ambos: Entidad + (plan).
@@ -11848,21 +11869,176 @@ function seleccionarEntidadEnDesplegable(planEps, nombreCorto){
   return '';
 }
 
+// ═══════════════════════════════════════════════════════════════════════
+//  EL LOTE COMO TABLERO (06-10-2026, plan de estética, etapa 7; aprobado por
+//  Yesid)
+//
+//  Mientras «Analizar todos» corría, lo único que se veía era un aviso que se
+//  borraba solo («Analizando 3/22») y el resultado de cada concepto pasando
+//  encima del anterior: no había cómo saber cuántos iban ni cuáles fallaron,
+//  ni cómo parar. Ahora la lista de conceptos de la izquierda es el tablero:
+//  cada renglón dice su estado, arriba va la cuenta «concepto 3 de 22», y un
+//  botón detiene el lote al terminar el concepto en curso. Al final, «Seguir
+//  con los que faltan» analiza SOLO los que no tienen dictamen y los junta
+//  con los que ya estaban: lo que salió bien no se repite (no se le paga dos
+//  veces a la IA por lo mismo) y el PDF consolidado los trae todos.
+// ═══════════════════════════════════════════════════════════════════════
+var _LOTE_TEXTO = {
+  cola: 'En cola',
+  analizando: 'Analizando…',
+  listo: '✓ Listo',
+  no_listo: '⛔ No listo para radicar',
+  fallo: '✖ Falló',
+  no_intentado: '— No se intentó'
+};
+
+function _loteClave(g){
+  return g.concepto_id != null ? ('c' + g.concepto_id) : ('g' + g.id);
+}
+
+function _loteMarcar(g, n, estado, motivo){
+  var L = window._lote;
+  if(L && L.estados) L.estados[n] = estado;
+  try{
+    var caja = document.getElementById('f-factura-conceptos');
+    var fila = caja && caja.querySelector ? caja.querySelector('.concepto-row[data-key="' + _loteClave(g) + '"]') : null;
+    if(fila){
+      var marca = fila.querySelector('.lote-estado');
+      if(!marca){
+        marca = document.createElement('div');
+        fila.insertBefore(marca, fila.children[1] || null);
+      }
+      marca.className = 'lote-estado lote-estado-' + estado;
+      marca.textContent = _LOTE_TEXTO[estado] + (motivo ? ': ' + motivo : '');
+      if(estado === 'analizando' && fila.scrollIntoView) fila.scrollIntoView({block: 'nearest'});
+    }
+  }catch(e){}
+  _lotePintarProgreso();
+}
+
+function _lotePintarProgreso(){
+  try{
+    var L = window._lote;
+    var caja = document.getElementById('f-factura-conceptos');
+    if(!L || !L.estados || !caja || !caja.querySelector) return;
+    var p = caja.querySelector('#lote-progreso');
+    if(!p){
+      p = document.createElement('div');
+      p.id = 'lote-progreso';
+      p.className = 'lote-progreso';
+      p.setAttribute('role', 'status');
+      p.setAttribute('aria-live', 'polite');
+      caja.insertBefore(p, caja.firstChild);
+    }
+    var c = {listo: 0, no_listo: 0, fallo: 0, no_intentado: 0, cola: 0, analizando: 0};
+    Object.keys(L.estados).forEach(function(k){ c[L.estados[k]] = (c[L.estados[k]] || 0) + 1; });
+    var conDictamen = c.listo + c.no_listo;
+    var faltan = L.total - conDictamen;
+    var titulo, accion;
+    if(L.activo){
+      titulo = 'Analizando el lote: van ' + (c.listo + c.no_listo + c.fallo + c.no_intentado) + ' de ' + L.total;
+      accion = L.detener
+        ? '<span class="lote-progreso-nota">Se detiene al terminar el concepto en curso…</span>'
+        : '<button type="button" class="btn-secondary" onclick="detenerLote()">⏹ Detener después de este concepto</button>';
+    } else {
+      titulo = 'Lote terminado: ' + conDictamen + ' de ' + L.total + ' con dictamen';
+      accion = faltan > 0
+        ? '<button type="button" class="btn btn-primary" onclick="seguirLote()">↻ Seguir con los que faltan (' + faltan + ')</button>'
+        : '';
+    }
+    var partes = [];
+    if(c.listo) partes.push(c.listo + ' listo' + (c.listo > 1 ? 's' : ''));
+    if(c.no_listo) partes.push(c.no_listo + ' no listo' + (c.no_listo > 1 ? 's' : '') + ' para radicar');
+    if(c.fallo) partes.push(c.fallo + (c.fallo > 1 ? ' fallaron' : ' falló'));
+    if(c.no_intentado) partes.push(c.no_intentado + ' sin intentar');
+    if(c.cola) partes.push(c.cola + ' en cola');
+    p.innerHTML = '<div class="lote-progreso-titulo">' + titulo + '</div>'
+      + '<div class="lote-progreso-barra" aria-hidden="true"><span style="width:' + Math.round(100 * (L.total - c.cola - c.analizando) / Math.max(1, L.total)) + '%"></span></div>'
+      + '<div class="lote-progreso-cuentas">' + (partes.join(' · ') || '&nbsp;') + '</div>'
+      + accion;
+    var boton = caja.querySelector('button[onclick="responderTodosLosConceptos()"]');
+    if(boton) boton.disabled = !!L.activo;
+  }catch(e){}
+}
+
+function _correrLote(lista, previos){
+  var L = window._lote;
+  L.activo = true;
+  L.detener = false;
+  window._glosa_id_actual = null;
+  var caja = document.getElementById('f-factura-conceptos');
+  if(caja) caja.style.display = 'block';
+  lista.forEach(function(g){ _loteMarcar(g, g._lote_n, 'cola'); });
+  return procesarConceptosSecuencial(lista, 0, L.total, previos).finally(function(){
+    L.activo = false;
+    L.actual = null;
+    _lotePintarProgreso();
+  });
+}
+
+function detenerLote(){
+  var L = window._lote;
+  if(!L || !L.activo) return;
+  L.detener = true;
+  _lotePintarProgreso();
+}
+
+function seguirLote(){
+  var L = window._lote;
+  if(!L || L.activo) return;
+  // La lista de la izquierda tiene que seguir siendo la de ESTE lote: si el
+  // auditor abrió otra factura, el dictamen quedaría guardado en la otra.
+  var ahora = (window._factura_conceptos || []).map(_loteClave).join(',');
+  var facturaAhora = (document.getElementById('f-factura') || {}).value || '';
+  if(ahora !== L.claves || facturaAhora !== L.factura){
+    toast('No se puede seguir', 'La factura en pantalla ya no es la del lote. Vuelva a abrir la factura '
+      + (L.factura || '') + ' y use «Analizar todos».', 'warning');
+    return;
+  }
+  var faltan = L.conceptos.filter(function(g){
+    var e = L.estados[g._lote_n];
+    return e !== 'listo' && e !== 'no_listo';
+  });
+  if(!faltan.length) return;
+  _correrLote(faltan, (window._lote_resultados || []).slice());
+}
+
 function responderTodosLosConceptos(){
   var conceptos = window._factura_conceptos || [];
   if(!conceptos.length){ toast('Info','Sin conceptos para responder','info'); return; }
+  if(window._lote && window._lote.activo){
+    toast('Ya hay un lote analizándose', 'Espere a que termine o deténgalo con el botón de la lista de conceptos.', 'warning');
+    return;
+  }
   if(!confirm('¿Analizar los ' + conceptos.length + ' conceptos de esta factura en secuencia?\n\nEl sistema procesará cada uno y generará su dictamen individual.')) return;
   // R-UI 27-abr-2026: limpiar el track de glosa activa al iniciar
   // el lote — sino analizar() redirige todas las iteraciones al
   // endpoint reanalizar de la primera glosa (Sprint B).
   window._glosa_id_actual = null;
+  // 06-10-2026 (etapa 7): el número de cada concepto en el lote, para que al
+  // seguir con los que faltan conserven el suyo («concepto 3 de 22»).
+  conceptos.forEach(function(g, i){ g._lote_n = i + 1; });
+  window._lote = {
+    conceptos: conceptos.slice(),
+    total: conceptos.length,
+    estados: {},
+    claves: conceptos.map(_loteClave).join(','),
+    factura: (document.getElementById('f-factura') || {}).value || ''
+  };
+  window._lote_resultados = [];
   // Arrancamos secuencialmente (evita saturar IA)
-  toast('Procesando lote','Analizando ' + conceptos.length + ' conceptos secuencialmente…','info');
-  procesarConceptosSecuencial(conceptos.slice(), 0, conceptos.length);
+  _correrLote(conceptos.slice(), null);
 }
 
-async function procesarConceptosSecuencial(conceptos, idx, total){
+async function procesarConceptosSecuencial(conceptos, idx, total, previos){
   var procesados = 0, fallidos = 0;
+  // 06-10-2026 (etapa 7): el tablero del lote, en la lista de conceptos de la
+  // izquierda. `previos` son los dictámenes de una vuelta anterior del mismo
+  // lote («Seguir con los que faltan»); se juntan al final.
+  var _L = window._lote || {};
+  var _marcar = function(g, n, estado, motivo){
+    if(typeof _loteMarcar === 'function') _loteMarcar(g, n, estado, motivo);
+  };
   // Acumular cada resultado generado (cada analizar() sobreescribe result-area,
   // así que capturamos el HTML resultante tras cada iteración y al final los
   // renderizamos todos juntos con separador y acordeón por concepto).
@@ -11877,10 +12053,11 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
   // quedaron guardados» aunque faltara uno, y el aviso con la razón se borraba
   // a los 5 segundos: así desapareció el AU0602 ($85.000) de la 538275.
   var faltaron = [];
-  function _anotarFalta(g, n, motivo){
+  function _anotarFalta(g, n, motivo, estado){
     faltaron.push({ n: n, codigo: (g.codigo_glosa || '—'), cups: (g.cups || ''),
                     valor: (g.valor_objetado || 0),
                     motivo: motivo || 'el motor no devolvió un dictamen' });
+    _marcar(g, n, estado || 'fallo', motivo || 'el motor no devolvió un dictamen');
   }
   function _cajaDeLoQueFalto(lista){
     var escF = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
@@ -11892,7 +12069,8 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
         + (f.cups ? ' · CUPS ' + escF(f.cups) : '') + ' · ' + fmtCOP(f.valor || 0)
         + ' — ' + escF(f.motivo) + '</li>';
     }
-    h += '</ul>Analícelos aparte: clic en el concepto, en la lista de la izquierda, y «Analizar con IA». '
+    h += '</ul>Use «Seguir con los que faltan», arriba de la lista de conceptos de la izquierda, '
+      + 'o analícelos uno por uno: clic en el concepto y «Analizar con IA». '
       + 'No radique la factura hasta tenerlos todos.</div>';
     return h;
   }
@@ -11905,7 +12083,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
 
   for(var i = 0; i < conceptos.length; i++){
     var g = conceptos[i];
-    var n = i + 1;
+    var n = g._lote_n || (i + 1);
     var key = g.concepto_id != null ? ('c'+g.concepto_id) : ('g'+g.id);
     cargarConceptoDeFactura(key);
     var editor = document.getElementById('f-glosa');
@@ -11916,7 +12094,10 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
       continue;
     }
     await new Promise(function(r){ setTimeout(r, 300); });
-    toast('Analizando '+n+'/'+total, 'Código ' + (g.codigo_glosa||'?'), 'info');
+    // 06-10-2026 (etapa 7): ya no sale un aviso por concepto que se borra
+    // solo; el tablero de la izquierda dice cuál va y cómo va cada uno.
+    _L.actual = n;
+    _marcar(g, n, 'analizando');
     try{
       var _pintoAlgo = await analizar();
       // Capturar el HTML que analizar() dejó en result-area + snapshot
@@ -11961,6 +12142,7 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
           } : null,
         });
         procesados++;
+        _marcar(g, n, (lastResult && lastResult.bloqueado_para_radicar) ? 'no_listo' : 'listo');
         _idPrevio = _idAhora;
         _htmlPrevio = htmlGenerado;
       } else {
@@ -11984,19 +12166,34 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
     if(window._servidorNoVolvio){
       for(var k = i + 1; k < conceptos.length; k++){
         fallidos++;
-        _anotarFalta(conceptos[k], k + 1, 'no se intentó: el servidor no volvió en 3 minutos');
+        _anotarFalta(conceptos[k], conceptos[k]._lote_n || (k + 1), 'no se intentó: el servidor no volvió en 3 minutos', 'no_intentado');
       }
       toast('Lote detenido','El servidor no volvió en 3 minutos. Los conceptos que faltan quedaron en la lista roja.','error');
+      break;
+    }
+    // 06-10-2026 (etapa 7): el auditor detuvo el lote. El concepto en curso
+    // terminó; los demás quedan para «Seguir con los que faltan».
+    if(_L.detener){
+      for(var k2 = i + 1; k2 < conceptos.length; k2++){
+        fallidos++;
+        _anotarFalta(conceptos[k2], conceptos[k2]._lote_n || (k2 + 1), 'no se intentó: el lote se detuvo a pedido del auditor', 'no_intentado');
+      }
       break;
     }
     await new Promise(function(r){ setTimeout(r, 1500); });
   }
 
+    // 06-10-2026 (etapa 7): al seguir con los que faltan, los dictámenes de la
+    // vuelta anterior se juntan con los nuevos, en el orden del lote.
+    if(previos && previos.length){
+      resultadosHtml = previos.concat(resultadosHtml).sort(function(a, b){ return a.n - b.n; });
+    }
+    // Guardar el lote para PDF consolidado y refinar individual. Siempre: si
+    // esta vuelta no sacó ninguno, no puede quedar el de otra factura.
+    window._lote_resultados = resultadosHtml.slice();
+    window._lote_faltaron = faltaron.length;
     // Renderizado final: lista de TODOS los dictámenes generados con acordeón
     if(resultadosHtml.length > 0 && area){
-      // Guardar el lote para PDF consolidado y refinar individual
-      window._lote_resultados = resultadosHtml.slice();
-      window._lote_faltaron = faltaron.length;
       var esc = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
     // Wrapper con scroll propio + flex:1 para ocupar todo el alto del result-area.
     // Esto GARANTIZA que el scroll funcione aunque haya muchos dictamenes largos,
@@ -12109,9 +12306,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total){
 
   // Resumen final (toast)
   if(fallidos > 0){
-    toast('Faltan ' + fallidos + ' de ' + total + ' conceptos',
-      'Se generaron ' + procesados + '. Los otros ' + fallidos + ' NO quedaron: '
-      + 'analícelos de nuevo uno por uno. No se guardaron a medias para que '
+    toast('Faltan ' + faltaron.length + ' de ' + total + ' conceptos',
+      'Hay ' + resultadosHtml.length + ' con dictamen. Los otros ' + faltaron.length + ' NO quedaron: '
+      + 'use «Seguir con los que faltan» en la lista de conceptos. No se guardaron a medias para que '
       + 'ningún renglón salga contestando la glosa de otro.', 'warning');
   } else {
     toast('✓ Lote completado', total + ' conceptos procesados exitosamente', 'success');
@@ -16972,10 +17169,51 @@ async function responderGlosa(id){
 
 // R-UI 27-abr-2026: re-analiza una glosa existente sin crear nueva
 // fila en historial. Usa POST /glosas/{id}/reanalizar.
+// 06-10-2026 (plan de estética, etapa 7): la misma espera de «Analizar» y la
+// misma tarjeta de error, pero ENCIMA de lo que hay en el resultado, sin
+// borrarlo. Las usa «Regenerar con IA»: si falla, el dictamen anterior —que
+// sigue siendo el vigente— se queda a la vista debajo del aviso.
+function _esperaEnResultado(titulo){
+  var area = document.getElementById('result-area');
+  if(!area || !document.createElement) return { cerrar: function(){} };
+  var panel = document.createElement('div');
+  panel.className = 'res-espera';
+  panel.setAttribute('role', 'status');
+  panel.setAttribute('aria-live', 'polite');
+  panel.innerHTML = '<div class="res-espera-titulo"><span class="res-espera-giro" aria-hidden="true"></span>'
+    + escHtml(titulo) + ' <span class="res-espera-reloj">0:00</span></div>';
+  area.insertBefore(panel, area.firstChild);
+  var t0 = Date.now();
+  var reloj = setInterval(function(){
+    var seg = Math.floor((Date.now() - t0) / 1000);
+    var el = panel.querySelector('.res-espera-reloj');
+    if(el) el.textContent = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+  }, 1000);
+  return { cerrar: function(){
+    clearInterval(reloj);
+    if(panel.parentNode) panel.parentNode.removeChild(panel);
+  } };
+}
+
+function _errorEnResultado(titulo, motivo, reintento){
+  var area = document.getElementById('result-area');
+  if(!area || !document.createElement) return;
+  var viejo = area.querySelector('.res-error[data-arriba]');
+  if(viejo && viejo.parentNode) viejo.parentNode.removeChild(viejo);
+  var tarjeta = document.createElement('div');
+  tarjeta.className = 'res-error';
+  tarjeta.setAttribute('role', 'alert');
+  tarjeta.setAttribute('data-arriba', '1');
+  tarjeta.innerHTML = '<div class="res-error-titulo">⚠ ' + escHtml(titulo) + '</div>'
+    + '<div class="res-error-motivo">' + escHtml(motivo || 'El servidor no explicó el error.') + '</div>'
+    + '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="' + reintento + '">↻ Volver a intentar</button></div>';
+  area.insertBefore(tarjeta, area.firstChild);
+}
+
 async function reanalizarConIA(glosaId){
   if(!glosaId){ alert('No hay glosa activa'); return; }
   if(!confirm('Esto regenerará el dictamen de la glosa #' + glosaId + ' con la IA y reemplazará el actual. ¿Continuar?')) return;
-  if(typeof showLoading === 'function') showLoading();
+  var _espera = _esperaEnResultado('Regenerando el dictamen de la glosa #' + glosaId + '…');
   try{
     var tono = (document.querySelector('input[name="tono"]:checked')||{}).value || 'conciliador';
     var modo = 'defender';
@@ -16986,17 +17224,20 @@ async function reanalizarConIA(glosaId){
     });
     if(!r.ok){
       var e = await r.json().catch(function(){return{};});
-      throw new Error(e.detail || ('HTTP ' + r.status));
+      throw new Error(e.detail || _respuestaSinExplicacion(r.status));
     }
     var data = await r.json();
     if(typeof toast === 'function') toast('✓ Dictamen regenerado', 'La glosa #' + glosaId + ' fue actualizada en historial', 'success');
     // Recargar la vista con el nuevo dictamen
     setTimeout(function(){ responderGlosa(glosaId); }, 400);
   }catch(e){
-    if(typeof toast === 'function') toast('Error', 'No se pudo re-analizar: ' + e.message, 'error');
-    else alert('Error: ' + e.message);
+    _espera.cerrar();
+    var _motivo = (e && e.message) || 'no se pudo conectar con el servidor';
+    _errorEnResultado('No se pudo regenerar el dictamen', _motivo + '. El dictamen anterior sigue vigente.',
+      'reanalizarConIA(' + (parseInt(glosaId, 10) || 0) + ')');
+    if(typeof toast === 'function') toast('Error', 'No se pudo re-analizar: ' + _motivo, 'error');
   }finally{
-    if(typeof hideLoading === 'function') hideLoading();
+    _espera.cerrar();
   }
 }
 
@@ -17825,6 +18066,10 @@ function _motivoDelError(detalle, estado){
 
 async function analizar(modoOverride){
   window._ultimoErrorAnalisis = null;
+  // 06-10-2026 (plan de estética, etapa 7): dentro de «Analizar todos» no sale
+  // un aviso por concepto: el tablero de la izquierda y la tarjeta de error
+  // ya lo dicen, y en un lote de 22 eran 22 avisos tapando el resultado.
+  var _enLote = !!(window._lote && window._lote.activo);
   window._servidorNoVolvio = false;
   var eps=document.getElementById('eps-sel').value;
   var glosa=document.getElementById('f-glosa').value.trim();
@@ -17961,7 +18206,7 @@ async function analizar(modoOverride){
     if(!r0.ok){
       var er0=await r0.json().catch(function(){return{detail:_respuestaSinExplicacion(r0.status)}});
       window._ultimoErrorAnalisis = _motivoDelError(er0.detail, r0.status);
-      toast('Error en el análisis',er0.detail||'Verifique los datos','error');
+      if(!_enLote) toast('Error en el análisis',er0.detail||'Verifique los datos','error');
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
       mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
@@ -17986,7 +18231,7 @@ async function analizar(modoOverride){
     if(!r.ok){
       var er=await r.json().catch(function(){return{detail:_respuestaSinExplicacion(r.status)}});
       window._ultimoErrorAnalisis = _motivoDelError(er.detail, r.status);
-      toast('Error en el análisis',er.detail||'Verifique los datos','error');
+      if(!_enLote) toast('Error en el análisis',er.detail||'Verifique los datos','error');
       // Bug 10-jun-2026: el simulador del pipeline seguía marcando verde
       // aunque el backend ya falló (pre-validación) — el usuario veía
       // "EN CURSO + todo verde" sin dictamen. Marcar fallo + ocultar.
@@ -18003,12 +18248,12 @@ async function analizar(modoOverride){
     if(typeof paHidePipeline === 'function') paHidePipeline();
     renderResult(d);
     _pintoDictamen = true;
-    toast('Análisis completado','Defensa jurídica generada','success');
+    if(!_enLote) toast('Análisis completado','Defensa jurídica generada','success');
     // Limpiar draft tras submit exitoso
     if(typeof _draftClear === 'function'){ _draftClear(); _draftClear('nueva'); }
   } catch(e){
     window._ultimoErrorAnalisis = 'no se pudo conectar con el servidor';
-    toast('Error de conexión','No se pudo conectar con el servidor','error');
+    if(!_enLote) toast('Error de conexión','No se pudo conectar con el servidor','error');
     if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
     if(_narr) try{ _narr.cerrar(); }catch(e2){}
     mostrarErrorAnalisis('No se pudo conectar con el servidor',

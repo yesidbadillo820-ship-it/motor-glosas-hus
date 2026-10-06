@@ -249,6 +249,38 @@ def test_la_pantalla_de_verdad(tmp_path):
         if datos["el_menu"]["tras_buscar_y_borrar"] != datos["el_menu"]["se_ve"]:
             fallas.append(f"al {quien}, buscar y borrar en el menú le cambia los botones")
 
+    # Etapa 7 — «Analizar todos» como tablero (06-10). Tres conceptos; el
+    # segundo falla a propósito y después se sigue con los que faltan.
+    lote = gestor["lote"]
+    durante, con_falla, al_seguir = lote["durante"], lote["con_falla"], lote["al_seguir"]
+    if not (durante["titulo"] or "").startswith("Analizando el lote: van 0 de 3"):
+        fallas.append(f"mientras corre, el tablero dice {durante['titulo']!r}")
+    if durante["estados"] != ["Analizando…", "En cola", "En cola"]:
+        fallas.append(f"mientras corre, los renglones dicen {durante['estados']}")
+    if not durante["detener"] or not durante["analizar_todos_deshabilitado"]:
+        fallas.append("mientras corre, falta «Detener» o se puede arrancar otro lote encima")
+    if durante["espera_lote"] != "Concepto 1 de 3 del lote":
+        fallas.append(
+            f"la espera de la derecha no dice qué concepto es: {durante['espera_lote']!r}"
+        )
+    if con_falla["titulo"] != "Lote terminado: 2 de 3 con dictamen":
+        fallas.append(f"con un concepto fallido, el tablero dice {con_falla['titulo']!r}")
+    if con_falla["estados"][1] != "✖ Falló: falla de prueba del concepto 2":
+        fallas.append(f"el renglón que falló dice {con_falla['estados'][1]!r}, sin el motivo")
+    if con_falla["seguir"] != "↻ Seguir con los que faltan (1)":
+        fallas.append(f"no se ofrece seguir con el que falta: {con_falla['seguir']!r}")
+    if al_seguir["titulo"] != "Lote terminado: 3 de 3 con dictamen" or al_seguir["seguir"]:
+        fallas.append(f"al seguir, el tablero dice {al_seguir['titulo']!r}")
+    if al_seguir["numeros"] != [1, 2, 3] or len(al_seguir["acordeon"]) != 3:
+        fallas.append(f"al seguir, el resultado no trae los 3 en orden: {al_seguir['acordeon']}")
+    if al_seguir["encabezado"] != "✓ Lote completado — 3 dictámenes generados":
+        fallas.append(f"al seguir, el resumen dice {al_seguir['encabezado']!r}")
+    if lote["avisos_por_concepto"]:
+        fallas.append(f"en el lote salieron avisos por concepto: {lote['avisos_por_concepto']}")
+    medido = gestor["contraste_lote"]
+    for f in medido["fallas"]:
+        fallas.append(f"en el tablero del lote, «{f['texto']}» tiene contraste {f['contraste']}")
+
     # Etapa 2 — que hable como el hospital.
     for palabra in PROHIBIDO_EN_PANTALLA:
         if palabra in gestor["texto_visible"]:
@@ -457,3 +489,25 @@ class TestEnElCodigo:
         for quien in ("it.style.display", "g.style.display"):
             assert quien + " =" not in cuerpo and quien + "=" not in cuerpo, quien
         assert "sn-no-coincide" in cuerpo
+
+    def test_el_lote_es_un_tablero(self, html):
+        """Etapa 7 (06-10): sin un aviso por concepto, con detener y seguir, y
+        sin el telón viejo al regenerar un dictamen."""
+        lote = html.split("async function procesarConceptosSecuencial(", 1)[1].split("\n}\n", 1)[0]
+        assert "toast('Analizando '" not in lote
+        assert "if(_L.detener){" in lote
+        assert "previos.concat(resultadosHtml)" in lote
+        arranque = html.split("function responderTodosLosConceptos(){", 1)[1].split("\n}\n", 1)[0]
+        assert "Ya hay un lote analizándose" in arranque
+        analizar = html.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
+        for aviso in (
+            "toast('Análisis completado'",
+            "toast('Error en el análisis'",
+            "toast('Error de conexión'",
+        ):
+            for trozo in analizar.split(aviso)[:-1]:
+                assert trozo.endswith("if(!_enLote) "), aviso
+        regenerar = html.split("async function reanalizarConIA(glosaId){", 1)[1].split("\n}\n", 1)[
+            0
+        ]
+        assert "showLoading" not in regenerar and "_esperaEnResultado(" in regenerar
