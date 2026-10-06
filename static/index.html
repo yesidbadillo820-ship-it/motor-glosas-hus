@@ -880,6 +880,29 @@ body.dark #venc-badge-side, body.dark #alert-badge-side, body.dark #sn-sug-badge
    parecían seleccionados todo el tiempo. Ahora se ven como los demás; solo el
    icono conserva el azul, para reconocerlos. */
 .sn-highlight svg{color:var(--c-teal2)}
+/* 06-10-2026 (etapa 6): el buscador del menú esconde con su propia clase y
+   ya no toca style.display, que es con lo que se esconde lo de cada cargo. */
+.sn-item.sn-no-coincide{display:none !important}
+.sn-group.sn-sin-coincidencias{display:none !important}
+/* 06-10-2026 (etapa 6, decisión de Yesid: «6 arriba, el resto plegado»): el
+   botón que abre y cierra «Más herramientas» en el menú del gestor. */
+.sn-mas-toggle{
+  width:100%;display:flex;align-items:center;gap:.7rem;
+  padding:.5rem .65rem;border-radius:7px;
+  background:transparent;border:none;cursor:pointer;font-family:var(--font);
+  font-size:.815rem;font-weight:600;color:var(--text2);text-align:left;line-height:1.35;
+  position:relative;
+}
+.sn-mas-toggle > svg.i{flex-shrink:0;width:17px;height:17px;color:var(--text4)}
+.sn-mas-toggle:hover{background:var(--bg-subtle);color:var(--text)}
+.sn-mas-toggle:focus-visible{outline:2px solid var(--sinac-blue-600);outline-offset:1px}
+.sn-mas-n{font-size:.68rem;font-weight:600;color:var(--text3);background:var(--bg-subtle);border:1px solid var(--border);border-radius:999px;padding:0 .45rem;font-variant-numeric:tabular-nums}
+.sn-mas-flecha{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s var(--ease-out)}
+.sn-mas-toggle[aria-expanded="true"] .sn-mas-flecha{transform:rotate(90deg)}
+.sidebar-nav.collapsed .sn-mas-toggle{justify-content:center;padding:.55rem}
+.sidebar-nav.collapsed .sn-mas-n,
+.sidebar-nav.collapsed .sn-mas-flecha{display:none}
+.sidebar-nav.collapsed .sn-mas-toggle[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);background:var(--navy);color:#fff;padding:5px 10px;border-radius:6px;font-size:.72rem;font-weight:500;white-space:nowrap;z-index:100;box-shadow:var(--sh-md)}
 
 /* Mobile drawer */
 .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90}
@@ -8219,6 +8242,9 @@ async function initApp(){
   }
   // Aplicar restricciones de sidebar según rol del usuario
   aplicarRestriccionesRol();
+  // 06-10-2026 (etapa 6, decisión de Yesid): el gestor ve primero sus seis
+  // tareas de todos los días, y lo demás en «Más herramientas».
+  try{ ordenarMenuDelGestor(); }catch(e){}
   // Filtrar acciones soloAdmin del command palette para no-admins
   if(typeof filtrarAccionesPorRol === 'function') filtrarAccionesPorRol();
   // Poblar KPIs del landing hero del panel Analizar
@@ -14836,6 +14862,9 @@ function aplicarPermisosDelMenu(){
 function sidebarTab(el, id){
   document.querySelectorAll('.sn-item').forEach(function(b){b.classList.remove('active')});
   if(el) el.classList.add('active');
+  // 06-10-2026 (etapa 6): si la pantalla está en «Más herramientas», el grupo
+  // se abre, para que se vea cuál es la activa (sin cambiar lo guardado).
+  if(el && el.closest && el.closest('#sn-mas-lista')) snAbrirMas(true, true);
   // Delegar a la logica de tab() sin pasarle un boton .nb
   tab(null, id);
   // En mobile, cerrar el drawer tras la seleccion
@@ -26010,6 +26039,88 @@ function aplicarRestriccionesRol(){
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════
+//  EL MENÚ DEL GESTOR: 6 ARRIBA, EL RESTO PLEGADO (06-10-2026)
+//
+//  Plan de estética, etapa 6. El plan proponía dejarle al gestor solo seis
+//  tareas. Pero Yesid había pedido lo contrario el 21-08, el 01-09 y el
+//  02-09 (que el gestor vea todo menos cinco pantallas), y el 31-08 los 28
+//  gestores se quedaron sin Glosas ADRES por un botón escondido. Decisión de
+//  Yesid el 06-10: «6 arriba, el resto plegado». Las seis de todos los días
+//  van primero; lo demás que el gestor ya ve queda en «Más herramientas»,
+//  que se abre con un clic y recuerda si se dejó abierto. No se le quita
+//  nada. Solo para el rol AUDITOR: el menú del coordinador no cambia.
+// ═══════════════════════════════════════════════════════════════════════
+var MENU_DIARIO_GESTOR = ['analizar', 'mis-glosas', 'vencimientos', 'historial', 'consulta-normativa', 'mi-dia'];
+
+function _snPantallaDe(btn){
+  var oc = btn.getAttribute('onclick') || '';
+  var m = oc.match(/sidebarTab\(this,'([^']+)'\)/);
+  return m ? m[1] : '';
+}
+
+function _snMasGuardado(){
+  var lista = document.getElementById('sn-mas-lista');
+  if(lista && lista.querySelector('.sn-item.active')) return true;
+  try{ return localStorage.getItem('hus_menu_mas') === '1'; }catch(e){ return false; }
+}
+
+function snAbrirMas(abrir, sinGuardar){
+  var lista = document.getElementById('sn-mas-lista');
+  var boton = document.getElementById('sn-mas-toggle');
+  if(!lista || !boton) return;
+  if(typeof abrir !== 'boolean') abrir = lista.hidden;
+  lista.hidden = !abrir;
+  boton.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  if(!sinGuardar){ try{ localStorage.setItem('hus_menu_mas', abrir ? '1' : '0'); }catch(e){} }
+}
+
+function ordenarMenuDelGestor(){
+  var rol = ((typeof USER_ROL !== 'undefined' && USER_ROL) || window.USER_ROL || '').toUpperCase();
+  if(rol !== 'AUDITOR') return;
+  var nav = document.getElementById('sidebar-nav');
+  if(!nav || document.getElementById('sn-grupo-diario')) return;
+  // Lo que no le corresponde al gestor tiene que estar escondido ANTES de
+  // repartir: al recargar la página, esto corre antes que el arranque.
+  try{ aplicarPermisosDelMenu(); }catch(e){}
+  var primero = nav.querySelector('.sn-group');
+  if(!primero) return;
+  var botones = Array.prototype.slice.call(nav.querySelectorAll('.sn-item'));
+  var diario = document.createElement('div');
+  diario.className = 'sn-group';
+  diario.id = 'sn-grupo-diario';
+  diario.innerHTML = '<div class="sn-label">Su trabajo diario</div>';
+  primero.parentNode.insertBefore(diario, primero);
+  MENU_DIARIO_GESTOR.forEach(function(id){
+    var b = botones.filter(function(x){ return _snPantallaDe(x) === id; })[0];
+    if(b) diario.appendChild(b);
+  });
+  var mas = document.createElement('div');
+  mas.className = 'sn-group';
+  mas.id = 'sn-grupo-mas';
+  mas.innerHTML = '<button type="button" class="sn-mas-toggle" id="sn-mas-toggle" aria-expanded="false" aria-controls="sn-mas-lista" data-tip="Más herramientas" onclick="snAbrirMas()">'
+    + '<svg class="i i-md" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>'
+    + '<span class="sn-item-label">Más herramientas</span><span class="sn-mas-n"></span>'
+    + '<svg class="sn-mas-flecha" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>'
+    + '</button><div class="sn-mas-lista" id="sn-mas-lista" hidden></div>';
+  diario.parentNode.insertBefore(mas, diario.nextSibling);
+  var lista = mas.querySelector('.sn-mas-lista');
+  var n = 0;
+  botones.forEach(function(b){
+    if(diario.contains(b) || b.style.display === 'none') return;  // lo escondido se queda donde está
+    lista.appendChild(b);
+    n++;
+  });
+  mas.querySelector('.sn-mas-n').textContent = n;
+  // Los grupos de antes quedaron vacíos o con botones escondidos.
+  nav.querySelectorAll('.sn-group').forEach(function(g){
+    if(g === diario || g === mas) return;
+    var alguno = Array.prototype.some.call(g.querySelectorAll('.sn-item'), function(x){ return x.style.display !== 'none'; });
+    if(!alguno) g.style.display = 'none';
+  });
+  snAbrirMas(_snMasGuardado(), true);
+}
+
 // Filtrar items soloAdmin para roles que no son SUPER_ADMIN (global)
 function filtrarAccionesPorRol(){
   if(USER_ROL !== 'SUPER_ADMIN' && typeof CP_ACCIONES !== 'undefined'){
@@ -29999,20 +30110,27 @@ function paFiltrarSidebar(query){
   const q = (query || '').toLowerCase().trim();
   const sidebar = document.getElementById('sidebar-nav');
   if(!sidebar) return;
+  // 06-10-2026 (plan de estética, etapa 6): el buscador ya no toca
+  // style.display. Ese es el mismo interruptor con el que el menú esconde lo
+  // que no le corresponde a cada cargo y lo que Yesid pidió quitar, y al
+  // escribir y borrar lo volvía a mostrar todo: el gestor pasaba de 19
+  // botones a 35. Ahora usa su propia clase, y lo escondido sigue escondido.
   const items = sidebar.querySelectorAll('.sn-item');
   let visibles = 0;
   items.forEach(it => {
     const txt = (it.textContent || '').toLowerCase();
     const tip = (it.getAttribute('data-tip') || '').toLowerCase();
     const match = !q || txt.indexOf(q) >= 0 || tip.indexOf(q) >= 0;
-    it.style.display = match ? '' : 'none';
-    if(match) visibles++;
+    it.classList.toggle('sn-no-coincide', !match);
+    if(match && it.style.display !== 'none') visibles++;
   });
-  // Ocultar grupos sin items visibles
+  // Ocultar los grupos que se quedan sin ningún botón que mostrar
   sidebar.querySelectorAll('.sn-group').forEach(g => {
-    const tieneVisible = Array.from(g.querySelectorAll('.sn-item')).some(i => i.style.display !== 'none');
-    g.style.display = tieneVisible ? '' : 'none';
+    const tieneVisible = Array.from(g.querySelectorAll('.sn-item')).some(i => i.style.display !== 'none' && !i.classList.contains('sn-no-coincide'));
+    g.classList.toggle('sn-sin-coincidencias', !!q && !tieneVisible);
   });
+  // En el menú del gestor, lo que se busca puede estar en «Más herramientas».
+  if(document.getElementById('sn-mas-lista')) snAbrirMas(q ? true : _snMasGuardado(), true);
   const empty = document.getElementById('sn-search-empty');
   if(empty) empty.style.display = (q && visibles === 0) ? 'block' : 'none';
 }

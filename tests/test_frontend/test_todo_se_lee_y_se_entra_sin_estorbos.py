@@ -213,6 +213,42 @@ def test_la_pantalla_de_verdad(tmp_path):
         if boton in coordinador["menu"]["botones"]:
             fallas.append(f"el coordinador ve «{boton}», que es solo del administrador")
 
+    # Etapa 6, segunda parte — decisión de Yesid (06-10): «6 arriba, el resto
+    # plegado». El gestor no pierde nada; el coordinador no cambia. Y buscar
+    # y borrar en el menú no destapa lo que el cargo esconde.
+    diario = [
+        "Analizar glosa",
+        "Mis glosas",
+        "Vencimientos",
+        "Historial",
+        "Consulta Normativa",
+        "Mi día",
+    ]
+    menu = gestor["el_menu"]
+    if menu["se_ve"] != diario:
+        fallas.append(f"al entrar, el gestor ve {menu['se_ve']} y no sus 6 tareas")
+    if not menu["mas"] or menu["mas"]["abierto"] != "false":
+        fallas.append("al gestor no le sale «Más herramientas» plegado")
+    else:
+        if sorted(menu["abierto"]) != sorted(gestor["menu"]["botones"]):
+            fallas.append("al abrir «Más herramientas» no aparece todo lo que el gestor tiene")
+        if menu["mas"]["n"] != str(len(menu["abierto"]) - len(diario)):
+            fallas.append(
+                f"«Más herramientas» dice {menu['mas']['n']}, y adentro hay otra cantidad"
+            )
+        for boton in ("Glosas ADRES", "Conciliación"):
+            if boton not in menu["abierto"]:
+                fallas.append(f"el gestor perdió «{boton}»")
+        if menu["cerrado_otra_vez"] != diario:
+            fallas.append("«Más herramientas» no se vuelve a plegar")
+    if menu["buscando_adres"] != ["Glosas ADRES", "Validador ADRES"]:
+        fallas.append(f"buscando «adres», el gestor ve {menu['buscando_adres']}")
+    if coordinador["el_menu"]["mas"] is not None:
+        fallas.append("al coordinador también le cambió el menú")
+    for quien, datos in (("gestor", gestor), ("coordinador", coordinador)):
+        if datos["el_menu"]["tras_buscar_y_borrar"] != datos["el_menu"]["se_ve"]:
+            fallas.append(f"al {quien}, buscar y borrar en el menú le cambia los botones")
+
     # Etapa 2 — que hable como el hospital.
     for palabra in PROHIBIDO_EN_PANTALLA:
         if palabra in gestor["texto_visible"]:
@@ -395,3 +431,29 @@ class TestEnElCodigo:
             ">Asistente proactivo<",
         ):
             assert frase not in html, frase
+
+    def test_el_gestor_tiene_seis_arriba_y_el_resto_plegado(self, html):
+        """Etapa 6, decisión de Yesid (06-10): «6 arriba, el resto plegado».
+        Las seis, en el orden que aprobó; solo para el rol AUDITOR; y lo que el
+        cargo esconde no se pasa a «Más herramientas»."""
+        assert (
+            "var MENU_DIARIO_GESTOR = ['analizar', 'mis-glosas', 'vencimientos', "
+            "'historial', 'consulta-normativa', 'mi-dia'];"
+        ) in html
+        cuerpo = html.split("function ordenarMenuDelGestor(){", 1)[1].split("\n}\n", 1)[0]
+        assert "if(rol !== 'AUDITOR') return;" in cuerpo
+        assert "b.style.display === 'none') return;" in cuerpo
+        assert "aplicarPermisosDelMenu();" in cuerpo
+        arranque = html.split("  aplicarRestriccionesRol();\n", 1)[1][:300]
+        assert "ordenarMenuDelGestor();" in arranque
+
+    def test_el_buscador_del_menu_no_destapa_lo_escondido(self, html):
+        """Etapa 6 (06-10): el buscador del menú usaba style.display, el mismo
+        interruptor con el que se esconde lo de cada cargo. Escribir y borrar
+        pasaba al gestor de 19 botones a 35."""
+        cuerpo = html.split("function paFiltrarSidebar(query){", 1)[1].split("\n}\n", 1)[0]
+        # Ni a los botones (it) ni a los grupos (g); el aviso de «nada
+        # coincide» sí se muestra y se esconde con style.display.
+        for quien in ("it.style.display", "g.style.display"):
+            assert quien + " =" not in cuerpo and quien + "=" not in cuerpo, quien
+        assert "sn-no-coincide" in cuerpo

@@ -50,30 +50,21 @@ todos los botones del menú de cada cargo:
 
 #### PENDIENTE
 
-- **Qué ve el gestor en el menú: hay que preguntárselo a Yesid.**
-  - El plan proponía 6 tareas: Analizar glosa, Mis glosas, Vencimientos,
-    Historial, Consulta normativa y Mi día. Yesid aprobó el plan entero el
-    06-10.
-  - Pero el código guarda tres decisiones suyas en sentido contrario:
-    - el 21-08: «el AUDITOR ve TODO menos Inteligencia, Expediente, Usuarios,
-      Mando ejecutivo e Importar recepción»;
-    - el 01-09: «que los auditores puedan ver esos espacios»;
-    - el 02-09: «yo no veo que se vean todos esos botones».
-  - El 31-08, los 28 gestores se quedaron sin poder entrar a Glosas ADRES
-    porque el menú les escondía el botón.
-  - Y la mesa de conciliación que se hizo hoy (#877) es para el gestor.
-  - Dejarlo en 6 le quitaría 13 botones que hoy usa. No se hace sin preguntar.
-- **La función que esconde el título de un grupo del menú cuando queda vacío
-  busca clases que no existen** (`.sn-section-title`, `.sn-group-title`). Hoy
-  no se nota, porque ningún grupo queda vacío. Se arregla junto con el menú del
-  gestor, que sí puede dejar grupos vacíos.
+- **Qué ve el gestor en el menú.** Chocaba con decisiones anteriores de Yesid
+  (21-08, 01-09 y 02-09: que el gestor vea todo menos 5 pantallas), así que se
+  le preguntó. El mismo 06-10 escogió «6 arriba, el resto plegado». Hecho: ver
+  la bitácora de la segunda parte de la etapa 6.
+- **La función que esconde el título de un grupo vacío busca clases que no
+  existen** (`.sn-section-title`, `.sn-group-title`). Es código que nunca hace
+  nada. El menú del gestor no lo necesita, porque `ordenarMenuDelGestor`
+  esconde sus grupos vacíos. Se quita cuando se vuelva a tocar esa función.
 - **La mesa de conciliación (#877) usa letra verde y naranja de 3,3 y 3,79 a 1**
   en «no aceptar» y «aceptar». Lo mínimo es 4,5 a 1. Va en la etapa 8.
 
 #### LO QUE SIGUE
 
-- Con la respuesta de Yesid, el menú del gestor (segunda parte de la etapa 6).
-- La etapa 7: el lote como tablero.
+- La etapa 7: el lote como tablero. (El menú del gestor quedó hecho el mismo
+  día, en la segunda parte.)
 
 #### CHANGELOG
 

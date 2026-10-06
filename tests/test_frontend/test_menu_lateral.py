@@ -58,8 +58,12 @@ def _items_del_menu(texto: str) -> list[dict]:
     return items
 
 
-def _correr_filtro(consulta: str) -> dict:
-    """Ejecuta la `paFiltrarSidebar` REAL contra un DOM mínimo."""
+def _correr_filtro(consulta: str, ocultos: tuple[str, ...] = (), antes: str | None = None) -> dict:
+    """Ejecuta la `paFiltrarSidebar` REAL contra un DOM mínimo.
+
+    `ocultos`: botones que el menú ya escondió por el cargo (style.display
+    'none') antes de buscar. `antes`: una búsqueda previa, para probar qué
+    queda al borrarla (06-10-2026)."""
     if not shutil.which("node"):  # pragma: no cover
         pytest.skip("node no está instalado en este entorno")
     texto = _html()
@@ -67,15 +71,24 @@ def _correr_filtro(consulta: str) -> dict:
     assert items, "no se leyó ningún botón del menú: revisar el lector"
 
     guion = """
+function clases(){
+  const c = new Set();
+  return {
+    toggle: function(n, si){ if (si) c.add(n); else c.delete(n); },
+    contains: function(n){ return c.has(n); },
+  };
+}
+const OCULTOS = %s;
 const ITEMS = %s.map(function(d){
   return {
     textContent: d.texto,
     _tip: d.tip,
-    style: {display: ''},
+    style: {display: OCULTOS.indexOf(d.texto) >= 0 ? 'none' : ''},
+    classList: clases(),
     getAttribute: function(n){ return n === 'data-tip' ? this._tip : null; },
   };
 });
-const GRUPOS = [{ style:{display:''}, querySelectorAll: function(){ return ITEMS; } }];
+const GRUPOS = [{ style:{display:''}, classList: clases(), querySelectorAll: function(){ return ITEMS; } }];
 const SIDEBAR = {
   querySelectorAll: function(sel){ return sel === '.sn-item' ? ITEMS : GRUPOS; },
 };
@@ -88,15 +101,21 @@ global.document = {
   },
 };
 %s
+if (%s !== null) paFiltrarSidebar(%s);
 paFiltrarSidebar(%s);
 console.log(JSON.stringify({
-  visibles: ITEMS.filter(function(i){ return i.style.display !== 'none'; })
+  visibles: ITEMS.filter(function(i){
+                   return i.style.display !== 'none' && !i.classList.contains('sn-no-coincide');
+                 })
                  .map(function(i){ return i.textContent; }),
   aviso_vacio: VACIO.style.display,
 }));
 """ % (
+        json.dumps(list(ocultos), ensure_ascii=False),
         json.dumps(items, ensure_ascii=False),
         _fuente_de("paFiltrarSidebar", texto),
+        json.dumps(antes),
+        json.dumps(antes),
         json.dumps(consulta),
     )
 
@@ -123,10 +142,13 @@ class TestElBuscadorDelMenu:
         assert _correr_filtro("ALERTAS")["visibles"] == ["Alertas"]
 
     def test_tambien_encuentra_por_la_pista_del_boton(self):
-        """El botón de Diagnóstico dice «Diagnóstico» pero su pista aclara
-        «del sistema (admin)»: buscar por la pista también tiene que servir."""
-        res = _correr_filtro("admin")
-        assert res["visibles"], "no encontró nada buscando por la pista"
+        """El botón dice «Objeciones DGH», pero su pista aclara «suba las glosas
+        y el export del DGH»: buscar por la pista también tiene que servir.
+        (Hasta el 06-10 el ejemplo era «admin», de «Diagnóstico del sistema
+        (admin)»; ese botón ya solo lo ve el administrador y su pista no lo
+        repite.)"""
+        res = _correr_filtro("export")
+        assert res["visibles"] == ["Objeciones DGH"], res["visibles"]
 
     def test_con_el_campo_vacio_se_ven_todos(self):
         res = _correr_filtro("")
@@ -140,6 +162,22 @@ class TestElBuscadorDelMenu:
 
     def test_el_aviso_desaparece_cuando_vuelve_a_haber_resultados(self):
         assert _correr_filtro("Alertas")["aviso_vacio"] == "none"
+
+    def test_buscar_y_borrar_no_destapa_lo_que_el_cargo_esconde(self):
+        """06-10-2026. El buscador usaba style.display, el mismo interruptor con
+        el que el menú esconde lo que no le corresponde a cada cargo: al
+        escribir y borrar, el gestor pasaba de 19 botones a 35 (Usuarios,
+        Inteligencia, Plata recuperada…). Lo escondido sigue escondido."""
+        ocultos = ("Usuarios", "Inteligencia")
+        res = _correr_filtro("", ocultos=ocultos, antes="a")
+        for boton in ocultos:
+            assert boton not in res["visibles"], boton
+        assert "Alertas" in res["visibles"]
+
+    def test_lo_escondido_tampoco_sale_al_buscarlo(self):
+        res = _correr_filtro("Usuarios", ocultos=("Usuarios",))
+        assert res["visibles"] == []
+        assert res["aviso_vacio"] == "block"
 
 
 class TestColapsarElMenu:
