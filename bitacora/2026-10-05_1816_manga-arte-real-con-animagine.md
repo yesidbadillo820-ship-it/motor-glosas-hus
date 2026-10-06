@@ -67,11 +67,34 @@ hicieron. Conviene recortarla antes de publicar. Se le avisó al autor.
 **Cuentas pendientes del 25-09:** el PR #816 (la edición coleccionista) se
 fusionó el 25-09. La entrada vieja todavía lo daba como pendiente.
 
+**Más tarde, la misma noche (05 al 06-10):**
+- **Los Doce Hermanos, diseñados uno por uno**, como pidió el autor
+  («inventarlos todos»). Hay una regla de familia: son leyes y no personas,
+  sin cara, manos ni ropa. Cada uno se distingue por su forma, por su
+  técnica de tinta y por lo que le hace al mundo alrededor, y tiene su
+  escala: de 1,8 m (Nous) a 7 m (Ozymandias). Lo nuevo se inventó desde el
+  códice y el guion: los cuatro sin clave (Ananke, Echos, Morphos, Nous) y
+  todas las escalas. Quedó en la biblia (`02-generales-divinos.md`) y en
+  `personajes.json`, que pasó de 45 a 56 entradas.
+- **Probados con imagen en esta máquina**, dos rondas de tres Hermanos:
+  - Kenoma funciona: un hueco blanco recortado, sin persona.
+  - En Morphos y Kyklos la IA metió una persona en la primera ronda. Sin
+    «standing» y «silhouette», Kyklos ya sale sin persona, pero los anillos
+    salen como remolino. Morphos todavía trae una figurita.
+  - Conclusión: con solo texto no alcanza para las formas geométricas;
+    hace falta un esquema de composición.
+- Las decisiones de Catalina y de Khalid ya están escritas en
+  `01-comandantes-humanos.md`.
+- El gate local del 05-10 salió **ROJO por una sola prueba**: la que revisa
+  que el contenedor tenga LibreOffice completo, y a este le faltan los
+  módulos de Word, Excel y PDF. Las otras 15.824 pasaron, junto con el
+  formato y el juego dorado. Es un faltante de esta máquina, no del
+  cambio, que solo tocó archivos del manga.
+
 #### PENDIENTE
-- **Los Doce Hermanos:** terminar las 12 fichas, probar 3 con imagen y
-  pasarlas a la biblia (`02-generales-divinos.md`) y al taller.
-- **Las decisiones de Catalina y de Khalid**, pasarlas también a la biblia
-  (`01-comandantes-humanos.md`).
+- **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
+  un esquema de composición (ControlNet) para salir bien. El entorno ya
+  existe en esta máquina.
 - **La «página viva» del capítulo 1:** página de manga con las ilustraciones
   reales, profundidad que se mueve con el celular, ceniza y sonido al
   tocar. Está en su segunda ronda de correcciones; falta mostrársela al

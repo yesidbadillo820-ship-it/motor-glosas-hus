@@ -228,6 +228,8 @@ ricardo_i, 1boy, solo, crusader king, very tall broad build, shoulder-length red
 
 **Marca del Eco:** vasos sanguíneos reventados en ojos y garganta; voz reducida a un graznido tras cada batalla; manos que tiemblan incluso en reposo.
 
+**Decisión del autor (05-10-2026):** a Khalid **se le ve la cara** en el manga.
+
 **Prompt base:**
 ```
 khalid_ibn_al_walid, 1boy, solo, arab general, tall broad-shouldered, long thick greying beard, intense dark eyes, weathered desert face, body covered in old scars, light chainmail under long campaign robe, turban wrapped over conical helmet, dust cloak, straight arab sword, cavalry lance, mounted on horse, burst blood vessels in eyes, commanding shout
@@ -341,6 +343,8 @@ sargon_de_acad, 1boy, solo, akkadian emperor, long dense curled ceremonial beard
 **Arma / objeto:** espada ropera y daga de mano izquierda; el hábito descosido, guardado, que usó para hacerse su primera ropa de hombre.
 
 **Marca del Eco:** un corte reciente en el antebrazo izquierdo desde el Arco 6. Al cambiar de identidad, por un instante su rostro parece el de otra persona a contraluz.
+
+**Decisión del autor (05-10-2026):** Catalina **va como mujer** (`1girl`), con su ropa de soldado; no se dibuja con aspecto de género indefinido.
 
 **Prompt base:**
 ```
