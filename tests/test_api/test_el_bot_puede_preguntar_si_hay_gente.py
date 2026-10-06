@@ -20,13 +20,18 @@ from __future__ import annotations
 import pytest
 
 from app.services import actividad
+from app.services import resultados_analisis
 
 
 @pytest.fixture(autouse=True)
 def _limpio():
+    # La ocupación también cuenta los análisis en curso (05-10-2026): se
+    # arranca sin ninguno, venga lo que venga de otras pruebas del proceso.
     actividad.reiniciar_para_pruebas()
+    resultados_analisis._vaciar_para_pruebas()
     yield
     actividad.reiniciar_para_pruebas()
+    resultados_analisis._vaciar_para_pruebas()
 
 
 class TestLaPreguntaSeContesta:

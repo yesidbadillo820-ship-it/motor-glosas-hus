@@ -66,6 +66,18 @@
   - se adaptaron las del acta imprimible;
   - las del módulo: 1.172 verdes.
 
+**Una falla que venía de la base, arreglada de paso:** el gate de este
+cambio dio ROJO en dos pruebas de `test_el_bot_puede_preguntar_si_hay_gente`.
+- No eran de este cambio: con la base sola (`motor-glosas`, sin esta rama)
+  fallan igual al correrlas después de `test_analizar_async.py`.
+- La causa: el registro de «análisis en curso» (llegó el 05-10 con el #885)
+  es de todo el proceso, y `test_analizar_async.py` lo dejaba con análisis
+  abiertos. Entonces la pregunta de ocupación contestaba que había gente
+  trabajando.
+- Según cómo se repartían las pruebas, pasaba o no.
+- El arreglo toca solo las pruebas: las de análisis vacían el registro al
+  terminar, y las de ocupación arrancan con el registro limpio.
+
 #### PENDIENTE
 
 - Que Yesid abra el PDF nuevo y diga si le falta algo frente a la 868.
@@ -115,4 +127,7 @@
   - hay casos nuevos en `test_acta_modelo_2026.py` y
     `test_mesa_conciliacion.py`;
   - `test_acta_excel.py` revisa el PDF;
-  - se actualizó `docs/CONCILIACION_MESA_Y_ACTA.md`.
+  - se actualizó `docs/CONCILIACION_MESA_Y_ACTA.md`;
+  - aislamiento: `test_analizar_async.py` vacía `resultados_analisis` tras
+    cada prueba, y `test_el_bot_puede_preguntar_si_hay_gente.py` lo vacía
+    antes y después de cada una.

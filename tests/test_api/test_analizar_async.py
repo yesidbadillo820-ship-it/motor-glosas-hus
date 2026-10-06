@@ -28,6 +28,16 @@ from app.models.schemas import GlosaResult
 from app.services import resultados_analisis as res
 
 
+@pytest.fixture(autouse=True)
+def _registro_limpio():
+    """El registro de análisis es de todo el proceso. Si una prueba deja uno
+    «en curso», la pregunta de ocupación de OTRO archivo contesta que hay
+    gente trabajando (06-10-2026: así fallaban, según el orden, dos pruebas
+    de `test_el_bot_puede_preguntar_si_hay_gente.py` en el gate)."""
+    yield
+    res._vaciar_para_pruebas()
+
+
 @pytest.fixture
 def db_session():
     from sqlalchemy.pool import StaticPool
