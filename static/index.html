@@ -875,9 +875,34 @@ body.dark #venc-badge-side, body.dark #alert-badge-side, body.dark #sn-sug-badge
 .sidebar-nav.collapsed .sn-brand-footer{padding:.6rem .3rem}
 .sidebar-nav.collapsed .sn-brand-footer img{max-height:24px}
 .sidebar-nav.collapsed .sn-brand-footer div{display:none}
-.sn-highlight{background:var(--c-teal2);color:#fff !important}
-.sn-highlight svg{color:#fff !important}
-.sn-highlight:hover{background:var(--c-teal)}
+/* 06-10-2026 (plan de estética, etapa 6): Importar recepción, Importación
+   masiva y Pre-auditoría de facturas tenían fondo azul y letra blanca, y
+   parecían seleccionados todo el tiempo. Ahora se ven como los demás; solo el
+   icono conserva el azul, para reconocerlos. */
+.sn-highlight svg{color:var(--c-teal2)}
+/* 06-10-2026 (etapa 6): el buscador del menú esconde con su propia clase y
+   ya no toca style.display, que es con lo que se esconde lo de cada cargo. */
+.sn-item.sn-no-coincide{display:none !important}
+.sn-group.sn-sin-coincidencias{display:none !important}
+/* 06-10-2026 (etapa 6, decisión de Yesid: «6 arriba, el resto plegado»): el
+   botón que abre y cierra «Más herramientas» en el menú del gestor. */
+.sn-mas-toggle{
+  width:100%;display:flex;align-items:center;gap:.7rem;
+  padding:.5rem .65rem;border-radius:7px;
+  background:transparent;border:none;cursor:pointer;font-family:var(--font);
+  font-size:.815rem;font-weight:600;color:var(--text2);text-align:left;line-height:1.35;
+  position:relative;
+}
+.sn-mas-toggle > svg.i{flex-shrink:0;width:17px;height:17px;color:var(--text4)}
+.sn-mas-toggle:hover{background:var(--bg-subtle);color:var(--text)}
+.sn-mas-toggle:focus-visible{outline:2px solid var(--sinac-blue-600);outline-offset:1px}
+.sn-mas-n{font-size:.68rem;font-weight:600;color:var(--text3);background:var(--bg-subtle);border:1px solid var(--border);border-radius:999px;padding:0 .45rem;font-variant-numeric:tabular-nums}
+.sn-mas-flecha{width:14px;height:14px;flex:0 0 14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s var(--ease-out)}
+.sn-mas-toggle[aria-expanded="true"] .sn-mas-flecha{transform:rotate(90deg)}
+.sidebar-nav.collapsed .sn-mas-toggle{justify-content:center;padding:.55rem}
+.sidebar-nav.collapsed .sn-mas-n,
+.sidebar-nav.collapsed .sn-mas-flecha{display:none}
+.sidebar-nav.collapsed .sn-mas-toggle[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);background:var(--navy);color:#fff;padding:5px 10px;border-radius:6px;font-size:.72rem;font-weight:500;white-space:nowrap;z-index:100;box-shadow:var(--sh-md)}
 
 /* Mobile drawer */
 .sidebar-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:90}
@@ -2491,7 +2516,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <span id="hdr-notif-badge" style="display:none;position:absolute;top:2px;right:2px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:9px;font-weight:700;line-height:1.1;min-width:13px;text-align:center;">0</span>
       </button>
       <!-- 🤖 R372: bell del Asistente Proactivo -->
-      <button id="hdr-asistente-btn" onclick="abrirAsistenteDrawer()" title="Asistente IA: qué hacer hoy" style="position:relative;background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer;margin-right:.5rem;display:none;align-items:center;justify-content:center;">
+      <button id="hdr-asistente-btn" onclick="abrirAsistenteDrawer()" title="Lo urgente de hoy: glosas vencidas, por vencer y sin dictamen" aria-label="Lo urgente de hoy" style="position:relative;background:rgba(255,255,255,.08);border:0;color:#fff;border-radius:50%;width:34px;height:34px;cursor:pointer;margin-right:.5rem;display:none;align-items:center;justify-content:center;">
         <span style="font-size:17px;">🤖</span>
         <span id="hdr-asistente-badge" style="display:none;position:absolute;top:2px;right:2px;background:#ef4444;color:#fff;border-radius:999px;padding:1px 5px;font-size:9px;font-weight:700;line-height:1.1;min-width:13px;text-align:center;">0</span>
       </button>
@@ -2499,7 +2524,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
            botones flotaban abajo a la derecha y tapaban parte del resultado (el
            puntaje de riesgo quedaba cortado). Ahora van en la barra de arriba.
            Conservan sus id: el código que los muestra y los esconde no cambió. -->
-      <button id="asist-fab" class="hdr-ico" onclick="toggleAsistente()" title="Asistente: pregunte lo que necesite" aria-label="Asistente" style="display:none">
+      <button id="asist-fab" class="hdr-ico" onclick="toggleAsistente()" title="Pregúntele al motor lo que necesite" aria-label="Pregúntele al motor" style="display:none">
         <svg viewBox="0 0 24 24"><path d="M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25zM11.5 9.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25z" fill="currentColor" stroke="none"/></svg>
       </button>
       <button id="td-fab" class="hdr-ico" onclick="abrirPanelTareas()" title="Mis tareas del día" aria-label="Mis tareas del día" style="display:none">
@@ -2623,7 +2648,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         </button>
         <button class="sn-item" data-tip="Malla contractual" onclick="sidebarTab(this,'malla')" id="sn-malla">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-          <span class="sn-item-label">Contratos</span>
+          <span class="sn-item-label">Malla contractual</span>
           <span class="sn-badge" id="malla-badge-side" style="display:none">0</span>
         </button>
         <button class="sn-item" data-tip="Automatización" onclick="sidebarTab(this,'automatizacion')" id="sn-automatizacion">
@@ -2674,9 +2699,9 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <span class="sn-item-label">Mando ejecutivo</span>
           <span class="sn-badge" id="mando-badge" style="display:none">0</span>
         </button>
-        <button class="sn-item" data-tip="Dashboard" onclick="sidebarTab(this,'dashboard')">
+        <button class="sn-item" data-tip="Tablero" onclick="sidebarTab(this,'dashboard')">
           <svg class="i i-md" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="9"/></svg>
-          <span class="sn-item-label">Dashboard</span>
+          <span class="sn-item-label">Tablero</span>
         </button>
         <button class="sn-item" data-tip="Glosas ADRES: escriba una factura y trae todo" onclick="sidebarTab(this,'glosas-adres')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M9 14l2 2 4-4"/></svg>
@@ -2686,9 +2711,9 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
           <span class="sn-item-label">Objeciones DGH</span>
         </button>
-        <button id="sn-pre-auditoria" class="sn-item" data-tip="Pre-Auditoría: lo que el HIS consulta antes de timbrar" onclick="sidebarTab(this,'pre-auditoria')">
+        <button id="sn-pre-auditoria" class="sn-item" data-tip="Pre-auditoría concurrente: lo que el sistema del hospital consulta antes de timbrar" onclick="sidebarTab(this,'pre-auditoria')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 22S20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
-          <span class="sn-item-label">Pre-Auditoría</span>
+          <span class="sn-item-label">Pre-auditoría concurrente</span>
         </button>
         <!-- 04-09-2026: oculto a pedido de Yesid (ver nota arriba). Reversible.
              También se quita de la barra consolidada de Reportes (pintarRepTabbars). -->
@@ -2705,7 +2730,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M12 8v4M12 16h.01"/></svg>
           <span class="sn-item-label">Gobierno IA</span>
         </button>
-        <button class="sn-item" data-tip="Sugerencias / Bug Reports (admin)" onclick="sidebarTab(this,'admin-sugerencias')">
+        <button class="sn-item" data-solo-admin="1" data-tip="Sugerencias y fallos reportados" onclick="sidebarTab(this,'admin-sugerencias')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M9 11h6M9 15h4M21 12c0 4.97-4.03 9-9 9-1.49 0-2.9-.36-4.14-1L3 21l1-4.86C3.36 14.9 3 13.49 3 12c0-4.97 4.03-9 9-9s9 4.03 9 9z"/></svg>
           <span class="sn-item-label">Sugerencias</span>
           <span id="sn-sug-badge" class="sn-badge" style="display:none;background:#ef4444;color:#fff;padding:1px 6px;border-radius:9px;font-size:10px;font-weight:700;margin-left:auto"></span>
@@ -2730,7 +2755,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
           <span class="sn-item-label">Soportes</span>
         </button>
-        <button class="sn-item" data-tip="Diagnóstico del sistema (admin)" onclick="sidebarTab(this,'diagnostico')">
+        <button class="sn-item" data-solo-admin="1" data-tip="Diagnóstico del sistema" onclick="sidebarTab(this,'diagnostico')">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
           <span class="sn-item-label">Diagnóstico</span>
         </button>
@@ -2744,7 +2769,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         </button>
         <button class="sn-item sn-highlight" data-tip="Pre-auditoría de facturas" onclick="window.location.href='/preauditoria'">
           <svg class="i i-md" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 14l2 2 4-4"/></svg>
-          <span class="sn-item-label">Pre-auditoría</span>
+          <span class="sn-item-label">Pre-auditoría de facturas</span>
         </button>
       </div>
       <div class="sn-brand-footer">
@@ -4585,7 +4610,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div id="admin-reset-card" class="form-card" style="display:none;margin-top:1rem;border:1px solid #fecaca;background:#fff5f5">
             <h3 style="color:#991b1b">Zona peligrosa <span style="color:#dc2626">Solo SUPER_ADMIN</span></h3>
             <p style="font-size:.78rem;color:#7f1d1d;line-height:1.55;margin-bottom:.85rem">
-              Borra <b>Dashboard, Historial, Alertas y Conciliaciones</b> de todos los usuarios. Se preservan usuarios, contratos y plantillas.<br>
+              Borra <b>Tablero, Historial, Alertas y Conciliaciones</b> de todos los usuarios. Se preservan usuarios, contratos y plantillas.<br>
               Esta acción <b>no se puede deshacer</b>.
             </p>
             <div id="admin-stats" style="font-size:.75rem;color:#78350f;background:#fef3c7;padding:.6rem .8rem;border-radius:6px;margin-bottom:.75rem;display:none"></div>
@@ -5543,8 +5568,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
   <div style="position:sticky;top:0;background:linear-gradient(135deg,#0b1220,#1e293b);color:#fff;padding:1rem 1.2rem;display:flex;align-items:center;gap:.6rem">
     <div style="font-size:1.4rem">🤖</div>
     <div style="flex:1">
-      <div style="font-weight:700;font-size:.95rem">Asistente proactivo</div>
-      <div style="font-size:.7rem;opacity:.75">Qué deberías hacer hoy, según la IA</div>
+      <div style="font-weight:700;font-size:.95rem">Lo urgente de hoy</div>
+      <div style="font-size:.7rem;opacity:.75">Lo urgente de sus glosas: vencidas, por vencer y sin dictamen</div>
     </div>
     <button onclick="cerrarAsistenteDrawer()" style="background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:1.1rem">×</button>
   </div>
@@ -7359,14 +7384,14 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     </div>
     <div class="field">
       <label>Confirmar nueva contraseña</label>
-      <input type="password" id="chpw-confirm" placeholder="Repite la nueva" autocomplete="new-password" onkeydown="if(event.key==='Enter')enviarCambioPassword()"/>
+      <input type="password" id="chpw-confirm" placeholder="Repita la nueva" autocomplete="new-password" onkeydown="if(event.key==='Enter')enviarCambioPassword()"/>
     </div>
     <div style="display:flex;gap:.5rem;margin-top:1rem;">
       <button class="btn-primary" id="chpw-btn" onclick="enviarCambioPassword()" style="flex:1;">Cambiar contraseña</button>
       <button class="btn-secondary" onclick="cancelarCambioPassword()" id="chpw-cancel">Más tarde</button>
     </div>
     <div id="chpw-obligatorio-note" style="display:none;margin-top:.8rem;padding:.5rem .8rem;background:#fef3c7;color:#92400e;border-radius:8px;font-size:.72rem;text-align:center;">
-      ⚠ Este cambio es obligatorio. No podrás usar el sistema hasta completarlo.
+      ⚠ Este cambio es obligatorio. No podrá usar el sistema hasta completarlo.
     </div>
   </div>
 </div>
@@ -8115,6 +8140,9 @@ async function initApp(){
   }
   // Aplicar restricciones de sidebar según rol del usuario
   aplicarRestriccionesRol();
+  // 06-10-2026 (etapa 6, decisión de Yesid): el gestor ve primero sus seis
+  // tareas de todos los días, y lo demás en «Más herramientas».
+  try{ ordenarMenuDelGestor(); }catch(e){}
   // Filtrar acciones soloAdmin del command palette para no-admins
   if(typeof filtrarAccionesPorRol === 'function') filtrarAccionesPorRol();
   // Poblar KPIs del landing hero del panel Analizar
@@ -8658,7 +8686,7 @@ document.addEventListener('keydown', function(e){
   } else if(e.key === 'b' || e.key === 'B'){
     if(typeof abrirModalSugerencia === 'function'){ abrirModalSugerencia(); e.preventDefault(); }
   } else if(e.key === 'd' || e.key === 'D'){
-    sidebarTab(document.querySelector('.sn-item[data-tip="Dashboard"]'), 'dashboard');
+    sidebarTab(document.querySelector('.sn-item[data-tip="Tablero"]'), 'dashboard');
     e.preventDefault();
   } else if(e.key === 'm' || e.key === 'M'){
     sidebarTab(document.querySelector('.sn-item[data-tip="Mis glosas"]'), 'mis-glosas');
@@ -8749,7 +8777,7 @@ function abrirAtajosPanel(){
             ['s','Spotlight (Ctrl+K)'],
             ['n','Nueva glosa'],
             ['m','Ir a Mis glosas'],
-            ['d','Ir al Dashboard'],
+            ['d','Ir al Tablero'],
             ['c','Ir al Mando ejecutivo (coord/admin)'],
             ['h','Ir al Historial'],
             ['v','Ir a Usuarios / Vacaciones'],
@@ -8896,7 +8924,7 @@ document.addEventListener('DOMContentLoaded', function(){
 function toggleSonidos(activado){
   if(activado){
     localStorage.removeItem('sonidos_off');
-    toast('Sonidos activados','Escucharás tonos cortos en las notificaciones','success');
+    toast('Sonidos activados','Escuchará tonos cortos en las notificaciones','success');
   } else {
     localStorage.setItem('sonidos_off', '1');
     toast('Sonidos desactivados','Las notificaciones serán silenciosas','info');
@@ -9698,7 +9726,7 @@ function _imRenderPreviewModal(data){
       + '<div style="display:flex;align-items:center;gap:.6rem;"><span style="font-size:1.4rem;">⚠️</span>'
       + '<div style="flex:1;"><b>Este texto YA fue procesado antes</b><br>'
       + '<span style="font-size:.78rem;">Lote <code>'+escHtml(d.batch_id||'')+'</code> ('+d.estado+') subido por '+escHtml((d.usuario||'').split('@')[0])+' el '+fechaDup+' con '+d.total_filas+' filas. '
-      + 'Si confirmás de nuevo, vas a CREAR DUPLICADOS de esas glosas en BD.</span></div></div></div>';
+      + 'Si confirma de nuevo, va a CREAR DUPLICADOS de esas glosas en BD.</span></div></div></div>';
   }
 
   var html =
@@ -11122,7 +11150,7 @@ document.addEventListener('DOMContentLoaded', function(){
   // Hook al click del tab dashboard del sidebar para cargar las métricas
   var hooked = false;
   document.querySelectorAll('.sn-item').forEach(function(b){
-    if(b.getAttribute('data-tip') === 'Dashboard'){
+    if(b.getAttribute('data-tip') === 'Tablero'){
       b.addEventListener('click', function(){
         if(!hooked){
           // Cargar inicial cuando se abre por primera vez
@@ -12981,7 +13009,7 @@ function limpiarSoportesPDF(){
   }
   if(info){ info.textContent = ''; info.style.color = ''; }
   if(typeof toast === 'function'){
-    toast('Soportes eliminados', 'Puedes subir nuevos archivos PDF', 'info');
+    toast('Soportes eliminados', 'Puede subir nuevos archivos PDF', 'info');
   }
 }
 
@@ -13713,8 +13741,8 @@ async function cargarAsistenteProactivo(){
         '<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.85rem">'+
           '<div style="font-size:1.3rem">🤖</div>'+
           '<div style="flex:1">'+
-            '<div style="font-size:1rem;font-weight:700;color:var(--text)">Asistente proactivo</div>'+
-            '<div style="font-size:.74rem;color:var(--text3)">La IA detectó '+acciones.length+' acción(es) prioritaria(s) — atendelas en orden</div>'+
+            '<div style="font-size:1rem;font-weight:700;color:var(--text)">Lo urgente de hoy</div>'+
+            '<div style="font-size:.74rem;color:var(--text3)">El motor encontró '+acciones.length+' acción(es) prioritaria(s) en sus glosas — atiéndalas en orden</div>'+
           '</div>'+
           '<button onclick="cargarAsistenteProactivo()" class="btn btn-ghost" style="font-size:.75rem;padding:.3rem .65rem" title="Refrescar">↻</button>'+
         '</div>'+
@@ -14354,8 +14382,8 @@ async function cargarChecklistPersonal(){
         '<div style="display:flex;align-items:center;gap:.6rem;margin-bottom:.7rem;flex-wrap:wrap">'+
           '<div style="font-size:1.5rem">✅</div>'+
           '<div style="flex:1;min-width:200px">'+
-            '<div style="font-weight:700;color:#854d0e;font-size:.95rem">Checklist personal — '+d.total_pendientes+' pendiente(s)</div>'+
-            '<div style="font-size:.75rem;color:#854d0e;opacity:.85">La IA detectó campos por completar en sus glosas</div>'+
+            '<div style="font-weight:700;color:#854d0e;font-size:.95rem">Lista de pendientes: '+d.total_pendientes+'</div>'+
+            '<div style="font-size:.75rem;color:#854d0e;opacity:.85">El motor encontró campos por completar en sus glosas</div>'+
           '</div>'+
         '</div>'+
         '<div style="display:flex;flex-direction:column;gap:.4rem">'+
@@ -14707,6 +14735,15 @@ function aplicarPermisosDelMenu(){
     }
     items[i].style.display = puede ? '' : 'none';
   }
+  // 06-10-2026 (plan de estética, etapa 6): «Diagnóstico» y «Sugerencias» le
+  // contestaban «No tiene permiso para esto» al coordinador, porque el
+  // servidor los deja solo al administrador (get_admin: /admin/diagnostico y
+  // /admin/sugerencias-resumen). El botón se le muestra solo a él.
+  var esAdmin = (window.USER_ROL || localStorage.getItem('hus_rol') || '').toUpperCase() === 'SUPER_ADMIN';
+  var deAdmin = document.querySelectorAll('[data-solo-admin="1"]');
+  for(var k = 0; k < deAdmin.length; k++){
+    deAdmin[k].style.display = esAdmin ? '' : 'none';
+  }
   // Las secciones que quedan sin un solo botón visible tampoco deben dejar
   // su título flotando («GESTIÓN» sin nada debajo se ve roto).
   var titulos = document.querySelectorAll('.sn-section-title, .sn-group-title');
@@ -14723,6 +14760,9 @@ function aplicarPermisosDelMenu(){
 function sidebarTab(el, id){
   document.querySelectorAll('.sn-item').forEach(function(b){b.classList.remove('active')});
   if(el) el.classList.add('active');
+  // 06-10-2026 (etapa 6): si la pantalla está en «Más herramientas», el grupo
+  // se abre, para que se vea cuál es la activa (sin cambiar lo guardado).
+  if(el && el.closest && el.closest('#sn-mas-lista')) snAbrirMas(true, true);
   // Delegar a la logica de tab() sin pasarle un boton .nb
   tab(null, id);
   // En mobile, cerrar el drawer tras la seleccion
@@ -14750,7 +14790,7 @@ function pintarRepTabbars(){
   var verMando = (rol === 'SUPER_ADMIN' || rol === 'COORDINADOR');
   var tabs = [];
   if(verMando) tabs.push(['mando', '⚡ Mando']);
-  tabs.push(['dashboard', '📊 Dashboard']);
+  tabs.push(['dashboard', '📊 Tablero']);
   tabs.push(['glosas-adres', '📄 Glosas ADRES']);
   // 04-09-2026: «Resumen del mes» salía dos veces (menú lateral y esta barra).
   // Yesid pidió quitarlo: se saca también de acá. El panel sigue existiendo.
@@ -15283,7 +15323,7 @@ function _tipDelDia(stats){
   } else if(stats.urgentes24h && stats.urgentes24h > 0){
     tips.push('⏰ Tiene ' + stats.urgentes24h + ' glosa(s) que vencen en 24h. Le recomiendo arrancar por esas — el chip "Vencen ≤ 24h" las filtra.');
   } else if(stats.obsoletos && stats.obsoletos > 0){
-    tips.push('🔧 Detecté ' + stats.obsoletos + ' dictamen(es) obsoletos. Si los reabrís y regenerás en lote, salen mucho mejor con el catálogo actual.');
+    tips.push('🔧 Detecté ' + stats.obsoletos + ' dictamen(es) obsoletos. Si los reabre y regenera en lote, salen mucho mejor con el catálogo actual.');
   } else if(stats.alta_cuantia && stats.alta_cuantia > 0){
     tips.push('💎 ' + stats.alta_cuantia + ' alta(s) cuantía(s) en pipeline. Estas merecen un dictamen sólido : refínelas con la IA si hace falta.');
   } else if(p > 30){
@@ -15291,15 +15331,15 @@ function _tipDelDia(stats){
   } else {
     var rotacion = [
       '💡 ¿Sabía que puede filtrar por "TA sin contrato" para ver dónde necesita cargar tarifario?',
-      '⌨ Tip: el botón "Refinar" deja que le pidás a la IA cambios puntuales sin re-analizar todo.',
+      '⌨ Tip: el botón "Refinar" le permite pedirle a la IA cambios puntuales sin re-analizar todo.',
       '📚 Las plantillas Gold guardan sus mejores defensas: revise cuáles guardaría.',
       '🧠 Si un dictamen no lo convence, presione «Refinar» y describa con sus palabras qué cambiar. La IA ajusta solo eso.',
-      '🛡 Antes de marcar como RESPONDIDA hago una mini-auditoría — si todo OK, paso de largo. Si veo algo, te aviso.',
+      '🛡 Antes de marcar como RESPONDIDA hago una mini-auditoría — si todo OK, paso de largo. Si veo algo, le aviso.',
     ];
     tips.push(rotacion[Math.floor(Math.random() * rotacion.length)]);
   }
   if(stats.completadas_hoy && stats.completadas_hoy > 0){
-    tips.push('✨ Llevás ' + stats.completadas_hoy + ' respondidas hoy — vas bien.');
+    tips.push('✨ Lleva ' + stats.completadas_hoy + ' respondidas hoy: va bien.');
   }
   return tips.join(' · ');
 }
@@ -15893,7 +15933,7 @@ async function reabrirParaCorregirLote(){
   }
   if(!confirm('Reabrir ' + ids.length + ' glosa(s) para corrección.\n\n'
     + 'Las que estén en RESPONDIDA o CONCILIADA volverán a "Pendientes" '
-    + 'con su dictamen actual visible. Después puedes seleccionarlas, '
+    + 'con su dictamen actual visible. Después puede seleccionarlas, '
     + 'pulsar "Generar respuestas en lote" con la casilla "Regenerar '
     + 'aunque ya tengan dictamen", y volver a marcar como RESPONDIDAS.\n\n'
     + '¿Continuar?')) return;
@@ -16878,7 +16918,7 @@ async function responderGlosa(id){
             + '</div>'
             + '<div style="display:flex;gap:.5rem;flex-wrap:wrap">'
             + '<button class="btn-sm btn-primary" onclick="reanalizarConIA(' + g.id + ')" title="Genera el dictamen con la IA usando los datos del expediente">🧠 ' + (_esRequiereSoportes ? 'Analizar ahora' : 'Re-analizar con IA') + '</button>'
-            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="refinarDictamenPrevio(' + g.id + ')" title="Pedile a la IA que ajuste tono, agregue una norma, acorte, etc. — sin re-analizar todo">✨ Refinar</button>')
+            + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="refinarDictamenPrevio(' + g.id + ')" title="Pídale a la IA que ajuste tono, agregue una norma, acorte, etc. — sin re-analizar todo">✨ Refinar</button>')
             + (_esRequiereSoportes ? '' : '<button class="btn-sm ghost" onclick="copiarDictamenActual()">Copiar texto</button>')
             + '</div>'
             + '</div>'
@@ -18318,9 +18358,9 @@ function renderAsistEmpty(){
     + '<div class="ej" onclick="asistEjemplo(this)">Audita la factura HUS487233 buscando la baciloscopia coloración Ziehl-Neelsen</div>'
     + '<div class="ej" onclick="asistEjemplo(this)">Busca todas las facturas de FAMISANAR del envío 189840</div>'
     + '<div class="ej" onclick="asistEjemplo(this)">¿Cuáles son las estadísticas globales del sistema este mes?</div>'
-    + '<div class="ej" onclick="asistEjemplo(this)">Mostrame las últimas 5 glosas de NUEVA EPS pendientes</div>'
+    + '<div class="ej" onclick="asistEjemplo(this)">Muéstreme las últimas 5 glosas de NUEVA EPS pendientes</div>'
     + '<div class="ej" onclick="asistEjemplo(this)">¿Qué dice la Resolución 2284 de 2023?</div>'
-    + '<div class="ej" onclick="asistEjemplo(this)">Buscame precedentes levantados de FAMISANAR código TA0801</div>'
+    + '<div class="ej" onclick="asistEjemplo(this)">Búsqueme precedentes levantados de FAMISANAR código TA0801</div>'
     + '</div>';
 }
 
@@ -20550,7 +20590,7 @@ async function activarPushNotifs(){
         user_agent: navigator.userAgent,
       }),
     });
-    if(rS.ok){ toast('Push activado', 'Recibirás notificaciones cuando algo importante pase', 'success'); }
+    if(rS.ok){ toast('Push activado', 'Recibirá notificaciones cuando algo importante pase', 'success'); }
     else { toast('Error', 'No se pudo registrar la suscripcion', 'error'); }
   } catch(e){ toast('Error push', String(e), 'error'); }
 }
@@ -23464,7 +23504,7 @@ async function gaDecidir(id, valor){
       body: JSON.stringify(cuerpo)});
     if(!r.ok) throw new Error('HTTP '+r.status);
     var extra = cuerpo.valor_aceptado > 0
-      ? ' · se acepta ' + fmtCOP(cuerpo.valor_aceptado) + ' (cambialo si fue parcial)'
+      ? ' · se acepta ' + fmtCOP(cuerpo.valor_aceptado) + ' (cámbielo si fue parcial)'
       : '';
     toast('Guardado',
           valor ? ('Glosa marcada como ' + valor + extra + avisoRepetido) : 'Decisión borrada',
@@ -23516,7 +23556,7 @@ async function gaCambiarEstado(estado){
   if(!GA_DATOS) return;
   if(estado === 'CERRADA'){
     var faltan = (GA_DATOS.resumen||{}).pendientes || 0;
-    if(faltan && !confirm('Quedan '+faltan+' glosa(s) sin decidir en esta factura.\n¿La cerrás igual?')) return;
+    if(faltan && !confirm('Quedan '+faltan+' glosa(s) sin decidir en esta factura.\n¿La cierra de todos modos?')) return;
   }
   try{
     var r = await fetch('/glosas-adres/factura/'+encodeURIComponent(GA_DATOS.factura)+'/estado', {
@@ -24982,7 +25022,7 @@ function maosCopiar(){
   var el = document.getElementById('maos-defensa-txt');
   if(!el) return;
   navigator.clipboard.writeText(el.textContent).then(function(){
-    toast('Copiado', 'Pegalo en el dictamen', 'success');
+    toast('Copiado', 'Péguelo en el dictamen', 'success');
   }).catch(function(){ toast('No se pudo copiar','Seleccionalo a mano','warning'); });
 }
 
@@ -25897,6 +25937,88 @@ function aplicarRestriccionesRol(){
   }
 }
 
+// ═══════════════════════════════════════════════════════════════════════
+//  EL MENÚ DEL GESTOR: 6 ARRIBA, EL RESTO PLEGADO (06-10-2026)
+//
+//  Plan de estética, etapa 6. El plan proponía dejarle al gestor solo seis
+//  tareas. Pero Yesid había pedido lo contrario el 21-08, el 01-09 y el
+//  02-09 (que el gestor vea todo menos cinco pantallas), y el 31-08 los 28
+//  gestores se quedaron sin Glosas ADRES por un botón escondido. Decisión de
+//  Yesid el 06-10: «6 arriba, el resto plegado». Las seis de todos los días
+//  van primero; lo demás que el gestor ya ve queda en «Más herramientas»,
+//  que se abre con un clic y recuerda si se dejó abierto. No se le quita
+//  nada. Solo para el rol AUDITOR: el menú del coordinador no cambia.
+// ═══════════════════════════════════════════════════════════════════════
+var MENU_DIARIO_GESTOR = ['analizar', 'mis-glosas', 'vencimientos', 'historial', 'consulta-normativa', 'mi-dia'];
+
+function _snPantallaDe(btn){
+  var oc = btn.getAttribute('onclick') || '';
+  var m = oc.match(/sidebarTab\(this,'([^']+)'\)/);
+  return m ? m[1] : '';
+}
+
+function _snMasGuardado(){
+  var lista = document.getElementById('sn-mas-lista');
+  if(lista && lista.querySelector('.sn-item.active')) return true;
+  try{ return localStorage.getItem('hus_menu_mas') === '1'; }catch(e){ return false; }
+}
+
+function snAbrirMas(abrir, sinGuardar){
+  var lista = document.getElementById('sn-mas-lista');
+  var boton = document.getElementById('sn-mas-toggle');
+  if(!lista || !boton) return;
+  if(typeof abrir !== 'boolean') abrir = lista.hidden;
+  lista.hidden = !abrir;
+  boton.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+  if(!sinGuardar){ try{ localStorage.setItem('hus_menu_mas', abrir ? '1' : '0'); }catch(e){} }
+}
+
+function ordenarMenuDelGestor(){
+  var rol = ((typeof USER_ROL !== 'undefined' && USER_ROL) || window.USER_ROL || '').toUpperCase();
+  if(rol !== 'AUDITOR') return;
+  var nav = document.getElementById('sidebar-nav');
+  if(!nav || document.getElementById('sn-grupo-diario')) return;
+  // Lo que no le corresponde al gestor tiene que estar escondido ANTES de
+  // repartir: al recargar la página, esto corre antes que el arranque.
+  try{ aplicarPermisosDelMenu(); }catch(e){}
+  var primero = nav.querySelector('.sn-group');
+  if(!primero) return;
+  var botones = Array.prototype.slice.call(nav.querySelectorAll('.sn-item'));
+  var diario = document.createElement('div');
+  diario.className = 'sn-group';
+  diario.id = 'sn-grupo-diario';
+  diario.innerHTML = '<div class="sn-label">Su trabajo diario</div>';
+  primero.parentNode.insertBefore(diario, primero);
+  MENU_DIARIO_GESTOR.forEach(function(id){
+    var b = botones.filter(function(x){ return _snPantallaDe(x) === id; })[0];
+    if(b) diario.appendChild(b);
+  });
+  var mas = document.createElement('div');
+  mas.className = 'sn-group';
+  mas.id = 'sn-grupo-mas';
+  mas.innerHTML = '<button type="button" class="sn-mas-toggle" id="sn-mas-toggle" aria-expanded="false" aria-controls="sn-mas-lista" data-tip="Más herramientas" onclick="snAbrirMas()">'
+    + '<svg class="i i-md" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>'
+    + '<span class="sn-item-label">Más herramientas</span><span class="sn-mas-n"></span>'
+    + '<svg class="sn-mas-flecha" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 6 15 12 9 18"/></svg>'
+    + '</button><div class="sn-mas-lista" id="sn-mas-lista" hidden></div>';
+  diario.parentNode.insertBefore(mas, diario.nextSibling);
+  var lista = mas.querySelector('.sn-mas-lista');
+  var n = 0;
+  botones.forEach(function(b){
+    if(diario.contains(b) || b.style.display === 'none') return;  // lo escondido se queda donde está
+    lista.appendChild(b);
+    n++;
+  });
+  mas.querySelector('.sn-mas-n').textContent = n;
+  // Los grupos de antes quedaron vacíos o con botones escondidos.
+  nav.querySelectorAll('.sn-group').forEach(function(g){
+    if(g === diario || g === mas) return;
+    var alguno = Array.prototype.some.call(g.querySelectorAll('.sn-item'), function(x){ return x.style.display !== 'none'; });
+    if(!alguno) g.style.display = 'none';
+  });
+  snAbrirMas(_snMasGuardado(), true);
+}
+
 // Filtrar items soloAdmin para roles que no son SUPER_ADMIN (global)
 function filtrarAccionesPorRol(){
   if(USER_ROL !== 'SUPER_ADMIN' && typeof CP_ACCIONES !== 'undefined'){
@@ -25994,7 +26116,7 @@ async function configurarMiRustdesk(){
     + 'Para que su coordinador pueda tomar control remoto de su PC cuando lo necesite.\n\n'
     + '1. Abra RustDesk en su PC (descárguelo de https://rustdesk.com si no lo tiene)\n'
     + '2. Copie el "ID" que aparece arriba (típicamente 9 dígitos)\n'
-    + '3. Pegalo acá:',
+    + '3. Péguelo aquí:',
     actualId
   );
   if(nuevoId === null) return;
@@ -27298,7 +27420,7 @@ async function actaxPdf(){
     var html = await r.text();
     var w = window.open('', '_blank');
     w.document.write(html); w.document.close();
-    actaxEstado('Acta abierta en otra pestaña: imprimila con Ctrl+P → Guardar como PDF.','auto-ok');
+    actaxEstado('Acta abierta en otra pestaña: imprímala con Ctrl+P → Guardar como PDF.','auto-ok');
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
@@ -28516,7 +28638,7 @@ async function enviarAlertasVencimiento(){
 }
 
 async function backfillHistorial(){
-  if(!confirm('Vas a recorrer TODAS las glosas existentes y completar los campos vacíos (CUPS, servicio, concepto, código respuesta).\n\nNo borra ni modifica valores monetarios ni dictámenes existentes.\n\n¿Continuar?')) return;
+  if(!confirm('Va a recorrer TODAS las glosas existentes y completar los campos vacíos (CUPS, servicio, concepto, código respuesta).\n\nNo borra ni modifica valores monetarios ni dictámenes existentes.\n\n¿Continuar?')) return;
   showLoading('Rellenando datos antiguos…');
   try{
     var r = await fetch('/admin/backfill-historial', {
@@ -28545,7 +28667,7 @@ async function resetDatos(){
   var msg1 = 'Vas a BORRAR:\n' +
              '  · Historial (todas las glosas)\n' +
              '  · Conciliaciones\n' +
-             '  · Dashboard y alertas quedarán vacíos\n\n' +
+             '  · Tablero y alertas quedarán vacíos\n\n' +
              'Se conservarán: usuarios, contratos y plantillas.\n\n' +
              'Esta acción NO se puede deshacer.\n\n' +
              '¿Continuar?';
@@ -28720,7 +28842,7 @@ async function paPegarCorreoEPS(){
     }
     const d = await r.json();
     if(!d.detectado){
-      toast('Aviso', 'El correo no tiene patrones reconocibles. Llenalo a mano.', 'warning');
+      toast('Aviso', 'El correo no tiene patrones reconocibles. Llénelo a mano.', 'warning');
       return;
     }
     // Autocompletar form
@@ -28959,7 +29081,7 @@ const PA_CMD_ACCIONES = [
   {nombre:'Dictar por voz', desc:'Iniciar dictado de la glosa', accion: () => paToggleVoz(), hint:'V'},
   {nombre:'Mis glosas', desc:'Ver historial de glosas asignadas', accion: () => _paNav('mis-glosas'), hint:'M'},
   {nombre:'Historial', desc:'Todas las glosas analizadas', accion: () => _paNav('historial'), hint:'H'},
-  {nombre:'Dashboard', desc:'Resumen ejecutivo', accion: () => _paNav('dashboard'), hint:'D'},
+  {nombre:'Tablero', desc:'Resumen ejecutivo', accion: () => _paNav('dashboard'), hint:'D'},
   {nombre:'Contratos', desc:'Listado de contratos vigentes', accion: () => _paNav('contratos'), hint:'C'},
   {nombre:'Diagnóstico del sistema', desc:'Health de todos los componentes', accion: () => _paNav('diagnostico'), hint:'?'},
   {nombre:'Estado de IAs', desc:'Verificar que Anthropic/Gemini/Groq responden', accion: () => { _paNav('diagnostico'); setTimeout(() => { if(window.cargarIAStatus) cargarIAStatus(); }, 300); }, hint:'I'},
@@ -29525,20 +29647,27 @@ function paFiltrarSidebar(query){
   const q = (query || '').toLowerCase().trim();
   const sidebar = document.getElementById('sidebar-nav');
   if(!sidebar) return;
+  // 06-10-2026 (plan de estética, etapa 6): el buscador ya no toca
+  // style.display. Ese es el mismo interruptor con el que el menú esconde lo
+  // que no le corresponde a cada cargo y lo que Yesid pidió quitar, y al
+  // escribir y borrar lo volvía a mostrar todo: el gestor pasaba de 19
+  // botones a 35. Ahora usa su propia clase, y lo escondido sigue escondido.
   const items = sidebar.querySelectorAll('.sn-item');
   let visibles = 0;
   items.forEach(it => {
     const txt = (it.textContent || '').toLowerCase();
     const tip = (it.getAttribute('data-tip') || '').toLowerCase();
     const match = !q || txt.indexOf(q) >= 0 || tip.indexOf(q) >= 0;
-    it.style.display = match ? '' : 'none';
-    if(match) visibles++;
+    it.classList.toggle('sn-no-coincide', !match);
+    if(match && it.style.display !== 'none') visibles++;
   });
-  // Ocultar grupos sin items visibles
+  // Ocultar los grupos que se quedan sin ningún botón que mostrar
   sidebar.querySelectorAll('.sn-group').forEach(g => {
-    const tieneVisible = Array.from(g.querySelectorAll('.sn-item')).some(i => i.style.display !== 'none');
-    g.style.display = tieneVisible ? '' : 'none';
+    const tieneVisible = Array.from(g.querySelectorAll('.sn-item')).some(i => i.style.display !== 'none' && !i.classList.contains('sn-no-coincide'));
+    g.classList.toggle('sn-sin-coincidencias', !!q && !tieneVisible);
   });
+  // En el menú del gestor, lo que se busca puede estar en «Más herramientas».
+  if(document.getElementById('sn-mas-lista')) snAbrirMas(q ? true : _snMasGuardado(), true);
   const empty = document.getElementById('sn-search-empty');
   if(empty) empty.style.display = (q && visibles === 0) ? 'block' : 'none';
 }
@@ -29567,7 +29696,7 @@ function paAbrirModalAtajos(){
           paScRow('Dictar por voz', ['Ctrl','Shift','M'])+
           '<div class="pa-sc-section-title">Navegación</div>'+
           paScRow('Ir a Mis glosas', ['G','M'])+
-          paScRow('Ir a Dashboard', ['G','D'])+
+          paScRow('Ir al Tablero', ['G','D'])+
           paScRow('Ir a Diagnóstico', ['G','?'])+
         '</div>'+
       '</div>';
@@ -29662,7 +29791,7 @@ const PA_TOUR_STEPS = [
   {
     target: '#f-glosa',
     title: 'Texto de la glosa',
-    text: 'Pegue el texto de la glosa de la EPS. Mientras escribe, el panel derecho te muestra el análisis en vivo.',
+    text: 'Pegue el texto de la glosa de la EPS. Mientras escribe, el panel derecho le muestra el análisis en vivo.',
     pos: 'right',
   },
 ];

@@ -197,6 +197,51 @@ console.log(JSON.stringify(_marcados.map(function(x){{
         assert 'style="display:none"' in boton
 
 
+class TestLoDelAdministradorSoloParaEl:
+    """06-10-2026 (plan de estética, etapa 6). «Diagnóstico» y «Sugerencias»
+    le contestaban «No tiene permiso para esto» al coordinador: el servidor los
+    deja solo al administrador (`get_admin`). Se marcan `data-solo-admin` y el
+    botón se le muestra solo a él."""
+
+    def _visibles(self, rol: str) -> list[str]:
+        t = _html()
+        guion = f"""
+var _admin = [
+  {{tip:'Diagnóstico', style:{{display:''}}}},
+  {{tip:'Sugerencias', style:{{display:''}}}}
+];
+var window = {{USER_ROL: {rol!r}}};
+var localStorage = {{getItem:function(){{return null}}}};
+var document = {{
+  querySelectorAll: function(sel){{
+    if(sel.indexOf('data-solo-admin') >= 0) return _admin;
+    return [];
+  }}
+}};
+{_fuente_de("esDeCoordinacion", t)}
+{_fuente_de("aplicarPermisosDelMenu", t)}
+aplicarPermisosDelMenu();
+console.log(JSON.stringify(_admin.filter(function(x){{ return x.style.display !== 'none'; }})
+  .map(function(x){{ return x.tip; }})));
+"""
+        import json
+
+        return json.loads(_correr(guion))
+
+    def test_el_administrador_los_ve(self):
+        assert self._visibles("SUPER_ADMIN") == ["Diagnóstico", "Sugerencias"]
+
+    @pytest.mark.parametrize("rol", ["COORDINADOR", "AUDITOR", ""])
+    def test_los_demas_no(self, rol):
+        assert self._visibles(rol) == []
+
+    @pytest.mark.parametrize("pantalla", ["diagnostico", "admin-sugerencias"])
+    def test_el_boton_lleva_la_marca(self, pantalla):
+        t = _html()
+        i = t.index(f"onclick=\"sidebarTab(this,'{pantalla}')\"")
+        assert 'data-solo-admin="1"' in t[t.rindex("<button", 0, i) : i]
+
+
 class TestElBuscadorRespetaLoMismo:
     def test_no_ofrece_lo_que_el_menu_esconde(self):
         """Esconder el botón no sirve de nada si ⌘K sigue ofreciendo la misma
