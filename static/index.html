@@ -1170,6 +1170,9 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-firmas{margin:.7rem 0 .2rem;font-size:.78rem;border:1px solid var(--border);border-radius:var(--r-lg);padding:.45rem .8rem;background:var(--bg)}
 .mesa-firmas summary{cursor:pointer;font-weight:600}
 .mesa-firmas-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.6rem;margin-top:.5rem}
+.mesa-datos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.5rem;margin-top:.5rem}
+.mesa-datos-grid label{display:flex;flex-direction:column;gap:.15rem;font-weight:600;color:var(--text3);font-size:.74rem}
+.mesa-datos-grid input{border:1px solid var(--border);border-radius:var(--r-sm,6px);padding:.25rem .4rem;font-size:.78rem;background:var(--bg-card);color:var(--text);font-weight:400}
 .mesa-firma{border:1px solid var(--border);border-radius:var(--r-sm,6px);padding:.45rem .55rem;background:var(--bg-card)}
 .mesa-firma b{display:block;margin-bottom:.3rem}
 .mesa-firma input{width:100%;margin-bottom:.25rem;border:1px solid var(--border);border-radius:var(--r-sm,6px);padding:.2rem .35rem;font-size:.76rem;background:var(--bg-card);color:var(--text)}
@@ -4791,6 +4794,20 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 
           <div id="mesa-cuerpo" style="display:none;margin-top:.8rem">
             <div id="mesa-cifras" class="mesa-cifras"></div>
+            <!-- Los datos del acta (06-10-2026). El acta 14 salió con el NIT,
+                 la razón social, el número, la fecha y el periodo en blanco:
+                 la hoja de S.O.S. no los trae y no había dónde escribirlos
+                 después de abrir la mesa. Cada cambio se guarda solo. -->
+            <details class="mesa-firmas" id="mesa-datos-acta">
+              <summary>🧾 Datos del acta <span id="mesa-datos-resumen" style="font-weight:400"></span></summary>
+              <div class="mesa-datos-grid">
+                <label>NIT de la entidad<input type="text" id="mesa-d-nit" maxlength="30" onchange="mesaGuardarDatosActa()"></label>
+                <label>Razón social<input type="text" id="mesa-d-razon" maxlength="300" onchange="mesaGuardarDatosActa()"></label>
+                <label>Número de acta<input type="text" id="mesa-d-acta" maxlength="60" onchange="mesaGuardarDatosActa()"></label>
+                <label>Fecha de la conciliación<input type="date" id="mesa-d-fecha" onchange="mesaGuardarDatosActa()"></label>
+                <label>Periodo<input type="text" id="mesa-d-periodo" maxlength="60" placeholder="ej: 23/02/2025 - 21/07/2025" onchange="mesaGuardarDatosActa()"></label>
+              </div>
+            </details>
             <!-- Pedido de Yesid (06-10-2026): «que sea más intuitiva, más
                  detallada… que le sugiera al gestor si debe aceptar o no». -->
             <details class="mesa-guia" open>
@@ -27269,6 +27286,7 @@ function mesaPintar(){
   document.getElementById('mesa-filas').innerHTML = filas;
   mesaFiltroOpciones();
   mesaFiltrar();
+  mesaPintarDatosActa();
   mesaPintarFirmas();
   mesaTraerSoportes();
   mesaTraerSugerencias();
@@ -27943,8 +27961,67 @@ function mesaFiltroCuenta(){
   if(!estado) mesaFiltrar();
 }
 
-async function mesaDescargar(){
+// ── Los datos del acta (06-10-2026) ──
+var MESA_DATOS_ACTA = [
+  ['mesa-d-nit', 'nit'], ['mesa-d-razon', 'razon_social'], ['mesa-d-acta', 'numero_acta'],
+  ['mesa-d-fecha', 'fecha_conciliacion'], ['mesa-d-periodo', 'periodo']
+];
+
+function mesaPintarDatosActa(){
   if(!MESA) return;
+  MESA_DATOS_ACTA.forEach(function(par){
+    var i = document.getElementById(par[0]);
+    if(i){ i.value = MESA[par[1]] || ''; i.disabled = false; }
+  });
+  var faltan = MESA.faltan_en_el_acta || [];
+  var res = document.getElementById('mesa-datos-resumen');
+  if(res){
+    res.textContent = faltan.length ? '· falta: ' + faltan.join(', ') : '· completos';
+    res.style.color = faltan.length ? 'var(--c-amber,#d97706)' : 'var(--text3)';
+  }
+  var caja = document.getElementById('mesa-datos-acta');
+  if(caja && faltan.length) caja.open = true;
+  document.getElementById('mesa-titulo').textContent =
+    '· acta ' + (MESA.numero_acta || '—') + ' · ' + (MESA.razon_social || '') + (MESA.estado === 'CERRADA' ? ' · CERRADA' : '');
+}
+
+async function mesaGuardarDatosActa(){
+  if(!MESA) return;
+  var cuerpo = {};
+  MESA_DATOS_ACTA.forEach(function(par){
+    var i = document.getElementById(par[0]);
+    if(i) cuerpo[par[1]] = par[1] === 'fecha_conciliacion' ? (i.value || null) : i.value.trim();
+  });
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/encabezado', {
+      method:'PUT', headers: Object.assign({'Content-Type':'application/json'}, authH()),
+      body: JSON.stringify(cuerpo)
+    });
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      mesaEstado('No se guardaron los datos del acta: ' + escHtml(typeof e.detail === 'string' ? e.detail : _respuestaSinExplicacion(r.status)),'auto-error');
+      return;
+    }
+    var d = await r.json();
+    Object.assign(MESA, cuerpo);
+    MESA.faltan_en_el_acta = d.faltan || [];
+    mesaPintarDatosActa();
+    mesaListar();
+    mesaEstado('Datos del acta guardados.','auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
+// Antes de descargar: un acta sin NIT o sin número no sirve para firmar.
+// Se avisa, pero decide el gestor (puede que los llene a mano).
+function mesaAvisarDatosQueFaltan(){
+  var faltan = (MESA && MESA.faltan_en_el_acta) || [];
+  if(!faltan.length) return true;
+  return confirm('Al acta le falta: ' + faltan.join(', ') + '.\n\nSaldrá con esas casillas en blanco. '
+    + 'Puede escribirlos en «Datos del acta», arriba de la tabla.\n\n¿Descargarla así?');
+}
+
+async function mesaDescargar(){
+  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()});
@@ -27960,7 +28037,7 @@ async function mesaDescargar(){
 
 // El acta para firmar en PDF, con la cara del acta N° 868 (06-10-2026).
 async function mesaDescargarPdf(){
-  if(!MESA) return;
+  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el PDF del acta…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()});
@@ -27978,7 +28055,7 @@ async function mesaDescargarPdf(){
 }
 
 async function mesaDescargarOptimizada(){
-  if(!MESA) return;
+  if(!MESA || !mesaAvisarDatosQueFaltan()) return;
   mesaEstado('Armando el acta optimizada…','auto-corriendo');
   try{
     var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()});

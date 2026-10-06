@@ -477,6 +477,49 @@ def guardar_firmas(db: Any, mesa_id: int, firmas: list[dict], usuario: str = "")
     return {"estado": "guardadas", "firmas": firmas_de(mesa)}
 
 
+# ═══════════════════════════════════════════════════════════════════════
+#  Los datos del acta (el encabezado)
+# ═══════════════════════════════════════════════════════════════════════
+# CASO REAL (06-10-2026, acta 14): la mesa se abrió con la hoja de S.O.S.,
+# que no trae NIT ni entidad, y sin escribirlos en la pantalla. No había
+# dónde ponerlos después: el Excel y el PDF salían con el NIT, la razón
+# social, el número de acta, la fecha y el periodo en blanco.
+_DATOS_DEL_ACTA: tuple[tuple[str, str, int], ...] = (
+    ("nit", "NIT", 30),
+    ("razon_social", "razón social", 300),
+    ("numero_acta", "número de acta", 60),
+    ("fecha_conciliacion", "fecha de la conciliación", 0),
+    ("periodo", "periodo", 60),
+)
+
+
+def faltan_en_el_acta(mesa: MesaConciliacionRecord) -> list[str]:
+    """Los datos del encabezado que siguen en blanco, dichos en palabras."""
+    return [rotulo for campo, rotulo, _ in _DATOS_DEL_ACTA if not getattr(mesa, campo)]
+
+
+def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") -> dict:
+    """Escribe los datos del acta. Solo cambia los que llegan; un texto vacío
+    deja la casilla en blanco. Se puede también con la mesa cerrada: no
+    cambian ninguna cifra, y el acta se firma después de cerrar."""
+    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    if mesa is None:
+        return {"estado": "no_existe"}
+    for campo, _rotulo, largo in _DATOS_DEL_ACTA:
+        if campo not in datos:
+            continue
+        valor = datos[campo]
+        if campo == "fecha_conciliacion":
+            mesa.fecha_conciliacion = (
+                datetime.combine(valor, datetime.min.time()) if valor else None
+            )
+        else:
+            setattr(mesa, campo, str(valor or "").strip()[:largo] or None)
+    db.commit()
+    logger.info(f"[MESA] datos del acta de la mesa {mesa_id} por={usuario}")
+    return {"estado": "guardado", "faltan": faltan_en_el_acta(mesa)}
+
+
 def firmantes_usados(db: Any, nit: str = "", limite: int = 200) -> dict:
     """Quién ha firmado antes, para escogerlo en vez de escribirlo otra vez.
 

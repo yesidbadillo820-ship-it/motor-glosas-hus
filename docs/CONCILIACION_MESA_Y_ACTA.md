@@ -56,6 +56,12 @@ abierto una mesa con las glosas de otra entidad.
 
 ## Reglas de la mesa
 
+- **Los datos del acta** (NIT, razón social, número de acta, fecha y
+  periodo) se escriben en la mesa, en «Datos del acta», también después de
+  abrirla. Lo que falte sale en ámbar, y antes de descargar el Excel o el
+  PDF el motor avisa qué casillas saldrán en blanco. Pasó con el acta 14
+  (06-10-2026): la hoja de S.O.S. no trae esos datos y no había dónde
+  escribirlos.
 - **El ratificado se calcula solo.** En la mesa solo se escriben *Acepta IPS*
   y *Levanta EPS*; lo que queda es el ratificado. El botón «Ratifica todo»
   sigue existiendo.
