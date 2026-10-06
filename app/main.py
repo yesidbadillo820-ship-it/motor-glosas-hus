@@ -1001,6 +1001,24 @@ async def lifespan(app: FastAPI):
             pass
         logger.warning(f"MIGRACIÓN mesa_conciliacion_lineas glosa_id: {e}")
 
+    # El acta 2026 (06-10-2026): aceptado en trámite, abogado, valor a
+    # refacturar y las firmas. La lista vive junto a los modelos.
+    from app.models.db import COLUMNAS_NUEVAS_MESA
+
+    for tabla_mesa, columnas_mesa in COLUMNAS_NUEVAS_MESA.items():
+        for col_name, col_ddl in columnas_mesa:
+            try:
+                if _tiene_tabla(tabla_mesa) and not _tiene_columna(tabla_mesa, col_name):
+                    logger.warning(f"MIGRACIÓN: Agregando columna '{col_name}' a {tabla_mesa}")
+                    db.execute(text(f"ALTER TABLE {tabla_mesa} ADD COLUMN {col_name} {col_ddl}"))
+                    db.commit()
+            except Exception as e:
+                try:
+                    db.rollback()
+                except Exception:
+                    pass
+                logger.warning(f"MIGRACIÓN {tabla_mesa} {col_name}: {e}")
+
     # Los soportes de la mesa pasaron de guardarse como base64 en la base a
     # guardarse en disco (08-09-2026): los escaneos de cartera pesan 25-40 MB
     # y cargarlos en memoria tumbaba el contenedor, que corre con 640 MB.

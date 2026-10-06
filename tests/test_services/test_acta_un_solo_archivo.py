@@ -33,7 +33,7 @@ import pytest
 from app.services import acta_conciliacion_armar as armador
 from app.services.acta_conciliacion_excel import leer_acta
 
-MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_modelo.xlsm"
+MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_2026.xlsx"
 
 # Los encabezados tal cual vienen en la hoja de trabajo real (con el espacio
 # de más en «CODIGO DE GLOSA », que también viene así).
