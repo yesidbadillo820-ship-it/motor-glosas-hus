@@ -846,73 +846,192 @@ def _fin_de_la_banda_de_datos(ws, fila_encabezado: int) -> int:
     return (min(inicios) - 1) if inicios else fila_encabezado + 260
 
 
-def _borrar_renglones_sobrantes(ws, primera_libre: int, fin_banda: int) -> int:
-    """Le quita el formato a los renglones de la tabla que no se usaron.
+# Las hojas del modelo que no son parte del acta: borradores de quien armó
+# el formato. Hoja2 traía 780 fórmulas, 260 de ellas contra un libro de otro
+# PC («D:\\USUARIO CARTERA\\Downloads\\Copia de CONCILIACION HUS 26 27 Y
+# 28 ENERO.xlsx»): Excel preguntaba por «vínculos» al abrir cada acta. Nada
+# del acta las usa (comprobado el 06-10-2026) y el acta modelo de Yesid, la
+# de FAMISANAR, no las tiene.
+_HOJAS_DE_BORRADOR = ("Hoja1", "Hoja2", "Hoja3")
 
-    El modelo trae 260 renglones con bordes ya puestos, y un acta de tres
-    líneas salía con 257 filas de cuadrícula vacía debajo. NO se borran las
-    filas: borrarlas correría el pie del acta hacia arriba y rompería sus
-    celdas combinadas. Se les quita el borde y el relleno, que es lo que se
-    ve, y la fila queda invisible sin mover nada.
+
+def _quitar_hojas_de_borrador(wb) -> None:
+    for nombre in _HOJAS_DE_BORRADOR:
+        if nombre in wb.sheetnames:
+            del wb[nombre]
+    # El vínculo al libro de afuera solo lo usaba Hoja2.
+    wb._external_links = []
+
+
+def _desplazar_lo_de_abajo(ws, desde: int, delta: int, ultima_previa: int) -> None:
+    """Acomoda lo que openpyxl NO mueve al insertar o borrar filas.
+
+    `insert_rows` y `delete_rows` mueven las celdas, pero dejan quietas las
+    celdas combinadas, las alturas de las filas, los formatos condicionales
+    y el área de impresión. Sin esto, el pie del acta («Esta acta presta
+    mérito ejecutivo…», combinado en tres filas) quedaba partido: sus
+    celdas subían y su combinación se quedaba abajo. Por eso, hasta el
+    06-10-2026, el motor prefería no borrar filas y dejaba los 260 renglones
+    del modelo vacíos — los «espacios» que vio Yesid.
     """
-    from openpyxl.styles import Border, PatternFill
+    from openpyxl.formatting.formatting import ConditionalFormattingList
+    from openpyxl.worksheet.cell_range import CellRange
 
-    sin_borde, sin_relleno = Border(), PatternFill()
-    limpiadas = 0
-    for fila in range(primera_libre, fin_banda + 1):
-        for col in range(1, ws.max_column + 1):
-            celda = ws.cell(fila, col)
-            celda.value = None
-            celda.border = sin_borde
-            celda.fill = sin_relleno
-        limpiadas += 1
-    return limpiadas
+    # Celdas combinadas: las que estaban del pie hacia abajo bajan o suben.
+    for rango in ws.merged_cells.ranges:
+        if rango.min_row >= desde:
+            rango.shift(row_shift=delta)
+
+    # Alturas: cada fila del pie se lleva la suya.
+    altos = {r: ws.row_dimensions[r].height for r in range(desde, ultima_previa + 1)}
+    for r in range(min(desde, desde + delta), ultima_previa + max(delta, 0) + 1):
+        ws.row_dimensions[r].height = None
+    for r, alto in altos.items():
+        ws.row_dimensions[r + delta].height = alto
+    for r in range(ultima_previa + delta + 1, ultima_previa + 1):
+        if r in ws.row_dimensions:
+            del ws.row_dimensions[r]
+
+    # Formatos condicionales: los de la tabla se estiran o encogen con ella.
+    nueva = ConditionalFormattingList()
+    for cf in ws.conditional_formatting:
+        rangos = []
+        for r in cf.sqref.ranges:
+            r = CellRange(r.coord)
+            if r.max_row >= 1_000_000:
+                pass  # columnas enteras: no dependen de las filas
+            elif r.min_row >= desde:
+                r.shift(row_shift=delta)
+            elif r.max_row >= desde - 1:
+                r.expand(down=delta) if delta > 0 else r.shrink(bottom=-delta)
+            rangos.append(r.coord)
+        for regla in cf.rules:
+            nueva.add(" ".join(rangos), regla)
+    ws.conditional_formatting = nueva
+
+    # El área de impresión termina donde termina el pie.
+    if ws.print_area:
+        area = str(ws.print_area).split("!")[-1].replace("$", "")
+        rango = CellRange(area)
+        if rango.max_row >= desde:
+            rango.expand(down=delta) if delta > 0 else rango.shrink(bottom=-delta)
+        ws.print_area = rango.coord
 
 
-def _reponer_lo_que_openpyxl_se_lleva(guardado: bytes, original: bytes) -> bytes:
-    """Devuelve al libro las partes que openpyxl descarta al guardar un .xlsm.
+def _acomodar_la_tabla(ws, fila_enc: int, fin_banda: int, n_lineas: int) -> int:
+    """Deja la tabla del tamaño exacto del acta y devuelve la fila de TOTALES.
 
-    EL PROBLEMA QUE ARREGLA. Excel abría el acta generada diciendo
-    «[Reparado]». La causa: openpyxl no edita el archivo, lo RECONSTRUYE, y
-    en el camino se lleva por delante **3 de los 5 nombres definidos** del
-    modelo —los autofiltros de ACTA, GLOSAS y TRAMITES— dejando el único que
-    sobrevive apuntando a otra hoja. También pierde la configuración de
-    impresora y las relaciones de una hoja.
-
-    Un acta que Excel tiene que reparar es un acta que el auditor no sabe si
-    puede firmar. Acá se toma el libro que armó openpyxl y se le reponen,
-    tal cual venían del modelo, las partes que faltan.
-
-    Las dos que NO se reponen son a propósito: `calcChain.xml` y
-    `sharedStrings.xml` son cachés que Excel reconstruye solo, y un
-    `calcChain` viejo —de antes de escribir los datos— es justamente otra de
-    las cosas que disparan la reparación.
+    Pedido de Yesid (06-10-2026), con el acta de S.O.S. abierta: «corregir
+    todos estos espacios». El modelo trae 260 renglones fijos; un acta de 9
+    salía con 251 filas en blanco antes de los totales y la firma. Ahora el
+    pie del acta (totales, observaciones, firma) sube hasta el último
+    renglón, como en el acta de FAMISANAR que el área toma de modelo. Y si
+    la mesa trae MÁS de 260 renglones, se agregan filas con el mismo
+    formato: antes, el renglón 261 se escribía encima de los totales.
     """
-    import zipfile
+    primera = fila_enc + 1
+    pie = fin_banda + 1
+    delta = (primera + max(n_lineas, 1)) - pie
+    if delta == 0:
+        return pie
+    ultima_previa = ws.max_row
+    if any(
+        r.min_row < pie <= r.max_row or (r.min_row > fila_enc and r.max_row < pie)
+        for r in ws.merged_cells.ranges
+    ):
+        raise ValueError("El modelo cambió: hay celdas combinadas dentro de la tabla del acta.")
+    alto_renglon = ws.row_dimensions[primera].height
+    if delta < 0:
+        ws.delete_rows(pie + delta, -delta)
+        _desplazar_lo_de_abajo(ws, pie, delta, ultima_previa)
+    else:
+        ws.insert_rows(pie, delta)
+        # Primero se baja el pie (con sus alturas); después los renglones
+        # nuevos toman el formato del primero de la tabla.
+        _desplazar_lo_de_abajo(ws, pie, delta, ultima_previa)
+        for fila in range(pie, pie + delta):
+            ws.row_dimensions[fila].height = alto_renglon
+            for col in range(1, ws.max_column + 1):
+                ws.cell(fila, col)._style = ws.cell(primera, col)._style
+    return pie + delta
 
-    caches = ("xl/calcChain.xml", "xl/sharedStrings.xml")
-    zo = zipfile.ZipFile(BytesIO(original))
-    zg = zipfile.ZipFile(BytesIO(guardado))
-    presentes = set(zg.namelist())
 
-    libro = zg.read("xl/workbook.xml").decode("utf-8")
-    bloque = re.search(
-        r"<definedNames>.*?</definedNames>", zo.read("xl/workbook.xml").decode("utf-8"), re.S
-    )
-    if bloque:
-        libro = re.sub(r"<definedNames>.*?</definedNames>", "", libro, flags=re.S)
-        libro = libro.replace("<calcPr", bloque.group(0) + "<calcPr", 1)
+def _escribir_totales(ws, fila_enc: int, fila_total: int) -> None:
+    """La fila TOTALES con sus sumas, y el encabezado que las muestra.
 
-    salida = BytesIO()
-    with zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED) as z:
-        for nombre in zg.namelist():
-            z.writestr(
-                nombre, libro.encode("utf-8") if nombre == "xl/workbook.xml" else zg.read(nombre)
-            )
-        for nombre in zo.namelist():
-            if nombre not in presentes and nombre not in caches:
-                z.writestr(nombre, zo.read(nombre))
-    return salida.getvalue()
+    En el modelo, la barra azul de totales estaba vacía y las casillas del
+    encabezado «VALOR ACEPTA IPS» y «VALOR LEVANTA EPS» no tenían dónde
+    poner el número; «VALOR A REFACTURAR» y «VALOR REFACTURAR» apuntaban a
+    esa fila vacía. Yesid: «deberían salir la cantidad de los valores».
+
+    Se suman todas las columnas de plata MENOS «VALOR FACTURA»: una factura
+    con nueve glosas trae su valor repetido en las nueve, y sumarlo daría
+    nueve veces la factura (en S.O.S., $4.995.900 por una de $555.100).
+    Van como fórmulas, para que el total siga cuadrando si el auditor
+    corrige un renglón en Excel.
+    """
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+
+    from openpyxl.worksheet.cell_range import CellRange
+
+    primera, ultima = fila_enc + 1, fila_total - 1
+    blanco = Font(bold=True, color="FFFFFFFF")
+    sumas: dict[str, str] = {}
+    # Solo las columnas del acta que se imprime: a la derecha hay columnas de
+    # apoyo (VALOR NC, VALOR ND…) que no van en el acta firmada.
+    hasta = ws.max_column
+    if ws.print_area:
+        hasta = CellRange(str(ws.print_area).split("!")[-1].replace("$", "")).max_col
+    for col in range(1, hasta + 1):
+        titulo = _sin_tildes(ws.cell(fila_enc, col).value)
+        if not titulo.startswith("VALOR") or titulo.startswith("VALOR FACTURA"):
+            continue
+        letra = get_column_letter(col)
+        celda = ws.cell(fila_total, col)
+        celda.value = f"=SUM({letra}{primera}:{letra}{ultima})"
+        celda.number_format = ws.cell(primera, col).number_format
+        celda.font = blanco
+        sumas[titulo] = f"{letra}{fila_total}"
+
+    # El rótulo va en la primera celda de la barra azul.
+    for col in range(1, ws.max_column + 1):
+        celda = ws.cell(fila_total, col)
+        if celda.fill and celda.fill.fill_type and celda.value in (None, ""):
+            try:
+                celda.value = "TOTALES"
+                celda.font = blanco
+                break
+            except AttributeError:  # parte de una celda combinada
+                continue
+
+    # El encabezado, por su etiqueta: VALOR ACEPTA IPS → la suma de lo
+    # aceptado, y así. «VALOR A REFACTURAR» es lo RATIFICADO, como en el
+    # modelo (T9 = P272) y en el acta de FAMISANAR (R7 = N135).
+    def total_de(*prefijos: str) -> str:
+        for titulo, ref in sumas.items():
+            if any(titulo.startswith(p) for p in prefijos):
+                return ref
+        return ""
+
+    for etiqueta, columna in (
+        ("VALOR ACEPTA IPS", total_de("VALOR ACEPTA IPS")),
+        ("VALOR LEVANTA EPS", total_de("VALOR LEVANTA")),
+        ("VALOR A REFACTURAR", total_de("VALOR RATIFICADO")),
+        ("VALOR REFACTURAR", total_de("VALOR REFACTURAR")),
+    ):
+        sitio = _buscar_etiqueta(ws, etiqueta, hasta_fila=fila_enc - 1)
+        if not sitio or not columna:
+            continue
+        fila, col = sitio
+        for salto in range(1, 6):
+            celda = ws.cell(fila, col + salto)
+            if _sin_tildes(celda.value).startswith("VALOR"):
+                break  # llegó a la etiqueta siguiente sin sitio libre
+            if isinstance(celda.value, str) and celda.value.startswith("="):
+                celda.value = None  # la fórmula vieja apuntaba a la fila vacía
+            if _escribir(ws, fila, col + salto, f"={columna}"):
+                break
 
 
 def escribir_en_modelo(
@@ -921,11 +1040,18 @@ def escribir_en_modelo(
     encabezado: Encabezado,
     marcar_pendientes: bool = True,
 ) -> bytes:
-    """Vuelca el acta sobre el .xlsm modelo y devuelve el archivo.
+    """Vuelca el acta sobre el formato oficial y devuelve un .xlsx.
 
-    Se conserva el libro tal cual —macros incluidas— porque el acta que se
-    lleva a la mesa es la del formato oficial, con sus botones. Generar un
-    .xlsx limpio sería más fácil y le serviría a nadie.
+    Pedido de Yesid (06-10-2026): «es mejor que salga en formato .xlsx».
+    Hasta ese día salía el .xlsm con sus macros, y Excel lo abría
+    «[Reparado]» (ACTA_SINAC_6.xlsm): openpyxl no sabe guardar el botón de
+    la macro, y el arreglo de septiembre —reponer a mano las partes que se
+    llevaba— dejaba piezas sueltas. La macro hacía dos cosas que el motor ya
+    hace en la pantalla «Acta de la mesa (Excel)»: revisar que ningún
+    renglón acepte más de lo glosado y sacar el PDF para firmar.
+
+    El acta sale del tamaño exacto (ver `_acomodar_la_tabla`) y con la fila
+    de TOTALES llena (ver `_escribir_totales`).
 
     Las casillas que tiene que decidir una persona salen marcadas con
     «◄ DEFINIR» en vez de vacías: una celda en blanco en un acta de cien
@@ -933,7 +1059,8 @@ def escribir_en_modelo(
     """
     import openpyxl
 
-    wb = openpyxl.load_workbook(BytesIO(modelo), keep_vba=True)
+    wb = openpyxl.load_workbook(BytesIO(modelo))  # sin macros: sale .xlsx
+    _quitar_hojas_de_borrador(wb)
     ws = wb["ACTA"] if "ACTA" in wb.sheetnames else wb.worksheets[0]
 
     acta = resultado.acta
@@ -966,6 +1093,9 @@ def escribir_en_modelo(
             "El modelo no tiene la tabla del acta (no se encontró la fila con "
             "«NUMERO FACTURA» y «VALOR GLOSA INICIAL»)."
         )
+    fila_total = _acomodar_la_tabla(
+        ws, fila_enc, _fin_de_la_banda_de_datos(ws, fila_enc), len(acta.lineas)
+    )
 
     faltantes = {a.factura for a in resultado.avisos}
     for n, linea in enumerate(acta.lineas):
@@ -990,19 +1120,18 @@ def escribir_en_modelo(
                     continue
             destino.value = valor if valor != "" else None
 
-    # Los renglones del modelo que no se usaron: se les quita el formato para
-    # que el acta no salga con cientos de filas de cuadrícula vacía debajo.
-    primera_libre = fila_enc + 1 + len(acta.lineas)
-    fin_banda = _fin_de_la_banda_de_datos(ws, fila_enc)
-    if primera_libre <= fin_banda:
-        _borrar_renglones_sobrantes(ws, primera_libre, fin_banda)
+    _escribir_totales(ws, fila_enc, fila_total)
+    # El modelo traía los paneles inmovilizados en la fila 268: el acta se
+    # abría con la tabla escondida arriba y un mar de filas vacías.
+    ws.freeze_panes = None
+    ws.sheet_view.topLeftCell = "A1"
+    # Los totales son fórmulas: que Excel las calcule apenas abra el libro.
+    wb.calculation.fullCalcOnLoad = True
 
     salida = BytesIO()
     wb.save(salida)
     wb.close()
-    # Y se le repone lo que openpyxl se llevó, o Excel abre el acta diciendo
-    # «[Reparado]» y el auditor no sabe si puede firmarla.
-    return _reponer_lo_que_openpyxl_se_lleva(salida.getvalue(), modelo)
+    return salida.getvalue()
 
 
 # ═══════════════════════════════════════════════════════════════════════

@@ -26673,7 +26673,7 @@ async function armarDescargar(){
     var blob = await r.blob();
     var url = URL.createObjectURL(blob), a = document.createElement('a');
     a.href = url;
-    a.download = 'ACTA_SINAC_' + ((document.getElementById('armar-acta').value||'NUEVA').trim() || 'NUEVA') + '.xlsm';
+    a.download = 'ACTA_SINAC_' + ((document.getElementById('armar-acta').value||'NUEVA').trim() || 'NUEVA') + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var aviso = parte.total_avisos
@@ -27137,11 +27137,11 @@ async function mesaDescargar(){
   if(!MESA) return;
   mesaEstado('Armando el acta…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.xlsm', {headers: authH()});
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.xlsx', {headers: authH()});
     if(!r.ok){ var e1 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta: ' + escHtml(e1.detail || ('HTTP ' + r.status)),'auto-error'); return; }
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsm';
+    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     mesaEstado('Acta descargada.','auto-ok');
@@ -27152,13 +27152,13 @@ async function mesaDescargarOptimizada(){
   if(!MESA) return;
   mesaEstado('Armando el acta optimizada…','auto-corriendo');
   try{
-    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsm', {headers: authH()});
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta-optimizada.xlsx', {headers: authH()});
     if(!r.ok){ var e3 = await r.json().catch(function(){return {}});
       mesaEstado('No se pudo generar el acta optimizada: ' + escHtml(e3.detail || ('HTTP ' + r.status)),'auto-error'); return; }
     var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
     var pendientes = parseInt(r.headers.get('X-Renglones-Pendientes')||'0', 10) || 0;
     var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
-    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '_OPTIMIZADA.xlsm';
+    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '_OPTIMIZADA.xlsx';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
     var msg = hallazgos

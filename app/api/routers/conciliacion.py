@@ -1268,7 +1268,14 @@ def mesa_comentar_linea(
     return {"id": comentario.id, "glosa_id": linea.glosa_id}
 
 
-@router.get("/mesa/{mesa_id}/acta.xlsm")
+# El acta que sale del motor es .xlsx desde el 06-10-2026 (pedido de Yesid;
+# ver `acta_conciliacion_armar.escribir_en_modelo`). La ruta vieja .xlsm se
+# deja viva para una pantalla que haya quedado abierta con el código de antes.
+_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@router.get("/mesa/{mesa_id}/acta.xlsx")
+@router.get("/mesa/{mesa_id}/acta.xlsm", include_in_schema=False)
 def mesa_descargar(
     mesa_id: int,
     db: Session = Depends(get_db),
@@ -1291,15 +1298,16 @@ def mesa_descargar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el acta: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}.xlsm".replace(" ", "_")
+    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}.xlsx".replace(" ", "_")
     return StreamingResponse(
         _io.BytesIO(libro),
-        media_type="application/vnd.ms-excel.sheet.macroEnabled.12",
+        media_type=_XLSX,
         headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
     )
 
 
-@router.get("/mesa/{mesa_id}/acta-optimizada.xlsm")
+@router.get("/mesa/{mesa_id}/acta-optimizada.xlsx")
+@router.get("/mesa/{mesa_id}/acta-optimizada.xlsm", include_in_schema=False)
 def mesa_descargar_optimizada(
     mesa_id: int,
     db: Session = Depends(get_db),
@@ -1326,14 +1334,14 @@ def mesa_descargar_optimizada(
         raise HTTPException(503, "Falta el modelo del acta en el servidor.")
     try:
         libro = svc_mesa.a_excel(db, mesa, modelo.read_bytes())
-        optimizado, resumen = acta_x.optimizar(libro, es_xlsm=True)
+        optimizado, resumen = acta_x.optimizar(libro, es_xlsm=False)
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el acta optimizada: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}_OPTIMIZADA.xlsm".replace(" ", "_")
+    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}_OPTIMIZADA.xlsx".replace(" ", "_")
     return StreamingResponse(
         _io.BytesIO(optimizado),
-        media_type="application/vnd.ms-excel.sheet.macroEnabled.12",
+        media_type=_XLSX,
         headers={
             "Content-Disposition": f'attachment; filename="{nombre}"',
             "X-Hallazgos": str(len(resumen["hallazgos"])),
@@ -1370,8 +1378,8 @@ async def acta_excel_armar(
     devuelve el parte sin generar el archivo: cuántas líneas salen, cuánto
     hay para conciliar y qué casillas quedan para una persona.
 
-    Sale el MISMO libro del formato oficial, con sus macros: el acta que se
-    lleva a la mesa es esa, no una copia limpia.
+    Sale el formato oficial en .xlsx (desde el 06-10-2026), del tamaño
+    exacto del acta y con la fila de TOTALES llena.
     """
     import io as _io
     from pathlib import Path as _Path
@@ -1418,12 +1426,12 @@ async def acta_excel_armar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo escribir el acta sobre el modelo: {e}") from e
 
-    nombre = f"ACTA_SINAC_{encabezado.numero_acta or 'NUEVA'}.xlsm".replace(" ", "_")
+    nombre = f"ACTA_SINAC_{encabezado.numero_acta or 'NUEVA'}.xlsx".replace(" ", "_")
     import json as _json
 
     return StreamingResponse(
         _io.BytesIO(libro),
-        media_type="application/vnd.ms-excel.sheet.macroEnabled.12",
+        media_type=_XLSX,
         headers={
             "Content-Disposition": f'attachment; filename="{nombre}"',
             "X-Acta-Parte": _json.dumps(

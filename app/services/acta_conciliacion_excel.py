@@ -458,6 +458,24 @@ def revisar(acta: Acta) -> dict[str, Any]:
 # ─── Optimización: lo que se agrega al libro, sin tocar lo escrito ───────
 
 
+def _columna_libre_junto_a_la_tabla(ws, acta: Acta) -> int:
+    """La primera columna libre a la derecha de la tabla, encabezado y
+    renglones vacíos, para que el resultado se vea y salga al imprimir.
+
+    Antes iba al final de la hoja: en el acta que arma el motor —que tiene
+    columnas de apoyo hasta la AL— quedaba en la BQ, 45 columnas a la
+    derecha de la tabla (visto el 06-10-2026 con la mesa de S.O.S.).
+    """
+    filas = [ln.fila_excel for ln in acta.lineas]
+    desde = max(acta.columnas.values()) + 1 if acta.columnas else 1
+    for col in range(desde, ws.max_column + 1):
+        if ws.cell(row=acta.fila_encabezado, column=col).value in (None, "") and all(
+            ws.cell(row=f, column=col).value in (None, "") for f in filas
+        ):
+            return col
+    return ws.max_column + 1
+
+
 def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, Any]]:
     """Devuelve el mismo libro con tres agregados y el resumen de revisión.
 
@@ -484,7 +502,7 @@ def optimizar(contenido: bytes, es_xlsm: bool = True) -> tuple[bytes, dict[str, 
             col_res = c
             break
     if col_res is None:
-        col_res = ws.max_column + 1
+        col_res = _columna_libre_junto_a_la_tabla(ws, acta)
     celda_hdr = ws.cell(row=acta.fila_encabezado, column=col_res, value=titulo)
     celda_hdr.font = Font(bold=True, size=9)
     celda_hdr.alignment = Alignment(wrap_text=True, vertical="center")
