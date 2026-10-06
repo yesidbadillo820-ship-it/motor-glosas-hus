@@ -1091,6 +1091,17 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-pend-0{color:var(--c-verde,#16a34a);font-weight:600}
 .mesa-pend-x{color:var(--c-red,#dc2626);font-weight:600}
 .mesa-todo{display:flex;gap:.15rem;margin-top:.15rem}
+/* La guía y la sugerencia del motor (06-10-2026). */
+.mesa-guia{margin:.2rem 0 .6rem;font-size:.78rem;border:1px solid var(--border);border-radius:var(--r-lg);padding:.45rem .8rem;background:var(--bg)}
+.mesa-guia summary{cursor:pointer;font-weight:600}
+.mesa-guia ol{margin:.4rem 0 .2rem 1.1rem;padding:0;line-height:1.5}
+.mesa-sug{display:inline-block;border:1px solid var(--border);border-radius:999px;padding:.12rem .55rem;font-size:.68rem;font-weight:600;white-space:nowrap;cursor:pointer;background:var(--bg-card);color:var(--text)}
+.mesa-sug.no{border-color:var(--c-verde,#16a34a);color:var(--c-verde,#16a34a)}
+.mesa-sug.si{border-color:var(--c-amber,#d97706);color:var(--c-amber,#d97706)}
+.mesa-sug.medico{border-color:#7c3aed;color:#7c3aed}
+.mesa-sug.revisar{color:var(--text3)}
+.mesa-dr-sug{border-left:3px solid var(--c-teal2);padding:.5rem .7rem;background:var(--bg);border-radius:var(--r-sm,6px)}
+.mesa-dr-sug ul{margin:.35rem 0 .2rem 1rem;padding:0;line-height:1.45}
 .mesa-todo button{border:1px solid var(--border);background:var(--bg);border-radius:4px;font-size:.62rem;padding:.05rem .3rem;cursor:pointer;color:var(--text3)}
 .mesa-todo button:hover{border-color:var(--c-teal2);color:var(--text)}
 .mesa-nc{font-size:.68rem;color:var(--text3);white-space:nowrap}
@@ -4620,13 +4631,33 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
 
           <div id="mesa-cuerpo" style="display:none;margin-top:.8rem">
             <div id="mesa-cifras" class="mesa-cifras"></div>
+            <!-- Pedido de Yesid (06-10-2026): «que sea más intuitiva, más
+                 detallada… que le sugiera al gestor si debe aceptar o no». -->
+            <details class="mesa-guia" open>
+              <summary>Cómo se trabaja la mesa</summary>
+              <ol>
+                <li>Cada renglón es una glosa. La columna <b>Sugerencia del motor</b> dice qué haría el motor y por qué
+                  (lo que el hospital ya respondió en el trámite, los soportes de la factura, la posición del motor según el tipo de glosa).
+                  <b>Es una sugerencia: decide usted.</b> Pulse la sugerencia o «Gestionar» para ver las razones.</li>
+                <li>Reparta lo glosado en tres casillas:
+                  <b>Acepta IPS</b> = lo que el hospital reconoce (se descuenta con nota crédito) ·
+                  <b>Levanta EPS</b> = lo que la EPS retira de la glosa (se paga) ·
+                  <b>Ratifica</b> = lo que la EPS sostiene y queda sin acuerdo.
+                  Se escribe como en Colombia: <code>25.100</code>. Los botones «Acepta todo», «Levanta todo» y «Ratifica todo» ponen toda la glosa en esa casilla.</li>
+                <li><b>Pendiente</b> = lo que falta repartir; en verde cuando el renglón ya cuadra. Escriba en <b>Texto de la conciliación</b> lo que se acordó.</li>
+                <li>Al terminar: <b>Descargar acta completa</b> (el acta para firmar) o <b>Descargar Excel optimizado</b> (con el resultado de cada renglón y la hoja de revisión).</li>
+              </ol>
+            </details>
             <div class="mesa-tabla-wrap">
               <table class="mesa-tabla" id="mesa-tabla">
                 <thead><tr>
                   <th></th><th>#</th><th>Factura</th><th>Código</th><th>Servicio</th>
                   <th title="Soportes de la factura en el archivo del hospital">📎</th>
                   <th class="num">Glosado</th><th>Tipo</th>
-                  <th class="num">Acepta IPS</th><th class="num">Levanta EPS</th><th class="num">Ratifica</th>
+                  <th title="Lo que sugiere el motor y por qué. Decide el gestor.">Sugerencia del motor</th>
+                  <th class="num" title="Lo que el hospital reconoce: se descuenta con nota crédito">Acepta IPS</th>
+                  <th class="num" title="Lo que la EPS retira de la glosa: se paga">Levanta EPS</th>
+                  <th class="num" title="Lo que la EPS sostiene: queda sin acuerdo">Ratifica</th>
                   <th class="num">Pendiente</th><th>Texto de la conciliación</th><th>Nota crédito</th><th></th>
                 </tr></thead>
                 <tbody id="mesa-filas"></tbody>
@@ -26768,15 +26799,17 @@ function mesaPintar(){
             return '<option value="' + t + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + (t||'— definir —') + '</option>';
           }).join('')
         + '</select></td>'
+      + '<td>' + mesaInsigniaSugerencia(l.id) + '</td>'
       + ['acepta_ips','levanta_entidad','ratificado'].map(function(campo, i){
-          var letra = ['A','L','R'][i];
+          var boton = ['Acepta todo','Levanta todo','Ratifica todo'][i];
+          var ayuda = ['El hospital acepta toda la glosa','La EPS levanta toda la glosa','La EPS ratifica toda la glosa'][i];
           // Texto, no «number»: «25.100» es veinticinco mil cien, y el
           // navegador lo leía 25,1 (caso real del 05-10-2026, mesa S.O.S.).
           // Lo escrito viaja tal cual y lo lee el servidor, en pesos.
           return '<td class="num"><input type="text" inputmode="decimal" class="num" value="' + fmtNum(l[campo]||0) + '"'
             + ' onchange="mesaGuardar(' + l.id + ', {' + campo + ': this.value}, this)"' + ro + '>'
-            + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="Poner toda la glosa acá"'
-                + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">todo ' + letra + '</button></div>')
+            + (cerrada ? '' : '<div class="mesa-todo"><button type="button" title="' + ayuda + ' (pone ' + fmtCOP(l.glosa_inicial) + ' en esta casilla y deja las otras en cero)"'
+                + ' onclick="mesaTodo(' + l.id + ', \'' + campo + '\')">' + boton + '</button></div>')
             + '</td>';
         }).join('')
       + '<td class="num"><span class="mesa-pend-' + (Math.abs(l.pendiente) < 0.01 ? '0' : 'x') + '" data-pend="' + l.id + '">'
@@ -26787,13 +26820,14 @@ function mesaPintar(){
       + '<td><button class="btn btn-ghost btn-sm" style="padding:.15rem .45rem;font-size:.7rem"'
         + ' onclick="mesaGestionar(' + l.id + ')">Gestionar</button></td>'
       + '</tr>'
-      + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="15">'
+      + '<tr class="mesa-detalle" id="mesa-det-' + l.id + '" hidden><td colspan="16">'
         + escHtml(l.descripcion || '(sin motivo)')
         + (l.aviso ? '\n\n⚠ ' + escHtml(l.aviso) : '')
       + '</td></tr>';
   }).join('');
   document.getElementById('mesa-filas').innerHTML = filas;
   mesaTraerSoportes();
+  mesaTraerSugerencias();
 }
 
 function mesaCifras(){
@@ -26846,6 +26880,45 @@ async function mesaTraerSoportes(){
   }catch(e){ /* las insignias son una ayuda, no un bloqueo */ }
 }
 
+// ── La sugerencia del motor (06-10-2026): sugiere, no decide ──
+var MESA_SUGERENCIAS = {};
+var MESA_SUG_CLASE = {NO_ACEPTAR:'no', ACEPTAR:'si', ACEPTAR_PARCIAL:'si', DECIDE_EL_MEDICO:'medico', REVISAR:'revisar'};
+var MESA_SUG_CORTO = {NO_ACEPTAR:'No aceptar', ACEPTAR:'Aceptar', ACEPTAR_PARCIAL:'Aceptar en parte',
+                      DECIDE_EL_MEDICO:'Decide el médico', REVISAR:'Revisar'};
+
+function mesaInsigniaSugerencia(lineaId){
+  var s = MESA_SUGERENCIAS[lineaId];
+  if(!s) return '<span class="mesa-sug revisar" title="Calculando la sugerencia…">…</span>';
+  var corto = MESA_SUG_CORTO[s.accion] || s.titulo;
+  if(s.accion === 'ACEPTAR_PARCIAL' && s.valor_aceptado) corto = 'Aceptar ' + fmtCOP(s.valor_aceptado);
+  return '<button type="button" class="mesa-sug ' + (MESA_SUG_CLASE[s.accion] || 'revisar') + '"'
+    + ' title="' + escHtml((s.razones || [])[0] || s.titulo) + ' — pulse para ver todas las razones"'
+    + ' onclick="mesaGestionar(' + lineaId + ')">' + escHtml(corto) + '</button>';
+}
+
+async function mesaTraerSugerencias(){
+  if(!MESA) return;
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/sugerencias', {headers: authH()});
+    if(!r.ok) return;
+    MESA_SUGERENCIAS = await r.json();
+    // Como con los soportes: solo se repinta la insignia, no la tabla.
+    MESA.lineas.forEach(function(l){
+      var tr = document.querySelector('#mesa-filas tr[data-id="' + l.id + '"]');
+      if(tr && tr.cells[8]) tr.cells[8].innerHTML = mesaInsigniaSugerencia(l.id);
+    });
+  }catch(e){ /* la sugerencia es una ayuda, no un bloqueo */ }
+}
+
+function mesaPintarSugerencia(s){
+  if(!s) return '';
+  return '<div class="mesa-dr-seccion"><h4>Lo que sugiere el motor</h4><div class="mesa-dr-sug">'
+    + '<b>' + escHtml(s.titulo) + '</b>'
+    + '<ul>' + (s.razones || []).map(function(x){ return '<li>' + escHtml(x) + '</li>'; }).join('') + '</ul>'
+    + '<small style="color:var(--text3)">Es una sugerencia con sus razones: lo que se acepta, levanta o ratifica lo decide el gestor en la mesa.</small>'
+    + '</div></div>';
+}
+
 function mesaCerrarPanel(){
   var d = document.getElementById('mesa-drawer');
   if(d) d.hidden = true;
@@ -26871,7 +26944,7 @@ async function mesaGestionar(lineaId){
 function mesaPintarPanel(d){
   document.getElementById('mesa-dr-factura').textContent = d.factura || '—';
   document.getElementById('mesa-dr-cod').textContent = d.cod_glosa || '';
-  var h = '';
+  var h = mesaPintarSugerencia(d.sugerencia);
 
   h += '<div class="mesa-dr-seccion"><h4>Lo que objeta la EPS</h4>'
      + '<div class="mesa-dr-caja">' + escHtml(d.descripcion || '(sin motivo)') + '</div></div>';
