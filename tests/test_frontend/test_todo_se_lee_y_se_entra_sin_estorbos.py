@@ -1,0 +1,207 @@
+"""Estética, etapas 1, 2 y 5: que todo se lea, que hable claro y entrar sin estorbos (06-10-2026).
+
+Plan de la estética del 06-10 (https://claude.ai/artifact/C3PbbJgRE1cGKmZ5TCv17p),
+aprobado completo por Yesid ese día, con el modo claro por defecto.
+
+Lo que midió el plan en la pantalla de verdad:
+
+- En el modo oscuro, que era con el que arrancaba el motor desde el 03-09, el
+  escrito tenía un contraste de 1,09 a 1 y el aviso «El escrito no está listo
+  para radicar», de 1,14 a 1. Para leer bien hace falta por lo menos 4,5 a 1.
+- Al entrar salían dos recorridos de bienvenida a la vez.
+- Al coordinador le salía «No tiene permiso para esto» apenas entraba: la
+  pantalla le preguntaba al diagnóstico, que es solo del administrador.
+- Los botones redondos flotantes tapaban parte del resultado.
+- El gestor veía el nombre del modelo de IA y jerga en inglés.
+
+`test_la_pantalla_de_verdad` abre el motor de verdad, con una base vacía y una
+IA de mentiras (`navegador/motor_de_prueba.py`), en un navegador
+(`navegador/pantalla.js`), y revisa todo eso de una vez: es una sola prueba
+para que se abra un solo motor aunque la batería corra en paralelo. Donde no
+hay node, Playwright o Chromium, se salta. Las de `TestEnElCodigo` leen el
+código y corren en todas partes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+RAIZ = Path(__file__).resolve().parents[2]
+NAVEGADOR = Path(__file__).resolve().parent / "navegador"
+INDEX = RAIZ / "static" / "index.html"
+HEALTHTECH = RAIZ / "static" / "healthtech.js"
+
+# Lo que el gestor no tiene por qué leer: jerga en inglés, nombres de
+# programas y proveedores, y formas de tratar distintas de «usted».
+PROHIBIDO_EN_PANTALLA = [
+    "Powered by",
+    "QUALITY GATE",
+    "Quality Gate",
+    "score",
+    "Dashboard",
+    "Auto-Pilot",
+    "AUTO-PILOT",
+    "Error desconocido",
+    "Error HTTP",
+    "modelo-de-prueba",
+    "Fly Secrets",
+    "API key",
+    "Pegá",
+    "Incluí",
+    "Configurá",
+    "Escribí",
+    "preguntá",
+    "tu dictamen",
+    "tu herramienta",
+    "Ya la respondiste",
+]
+
+
+def _modulos_globales_de_node() -> str | None:
+    node = shutil.which("node")
+    npm = shutil.which("npm")
+    if not node or not npm:
+        return None
+    try:
+        raiz = subprocess.run([npm, "root", "-g"], capture_output=True, text=True, timeout=60)
+    except Exception:
+        return None
+    carpeta = raiz.stdout.strip()
+    return carpeta if carpeta and Path(carpeta, "playwright").is_dir() else None
+
+
+def _puerto_libre() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def _medir_la_pantalla(carpeta: Path) -> dict:
+    modulos = _modulos_globales_de_node()
+    if not modulos:
+        pytest.skip("no hay node con Playwright en este equipo")
+    puerto = _puerto_libre()
+    entorno = {k: v for k, v in os.environ.items() if not k.startswith(("PYTEST_", "COV_"))}
+    motor = subprocess.Popen(
+        [sys.executable, str(NAVEGADOR / "motor_de_prueba.py"), str(carpeta), str(puerto)],
+        env=entorno,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    base = f"http://127.0.0.1:{puerto}"
+    try:
+        limite = time.time() + 300
+        while time.time() < limite:
+            if motor.poll() is not None:
+                pytest.fail("el motor de prueba se cerró al arrancar")
+            try:
+                urllib.request.urlopen(base + "/", timeout=5)
+                if (carpeta / "clave.txt").exists():
+                    break
+            except Exception:
+                time.sleep(1)
+        else:
+            pytest.fail("el motor de prueba no arrancó en 5 minutos")
+        salida = subprocess.run(
+            ["node", str(NAVEGADOR / "pantalla.js"), base, str(carpeta / "clave.txt")],
+            env={**entorno, "NODE_PATH": modulos},
+            capture_output=True,
+            text=True,
+            timeout=900,
+        )
+        assert salida.returncode == 0, salida.stderr[-3000:]
+        datos = json.loads(salida.stdout.strip().splitlines()[-1])
+        if "sin_navegador" in datos:
+            pytest.skip(datos["sin_navegador"])
+        return datos
+    finally:
+        motor.terminate()
+        try:
+            motor.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            motor.kill()
+
+
+def test_la_pantalla_de_verdad(tmp_path):
+    informe = _medir_la_pantalla(tmp_path / "motor_de_prueba")
+    gestor, coordinador = informe["gestor"], informe["coordinador"]
+    fallas: list[str] = []
+
+    # Etapa 1 — que todo se lea, y que arranque en claro (decisión de Yesid).
+    for quien, datos in (("gestor", gestor), ("coordinador", coordinador)):
+        if datos["arranca_oscuro"]:
+            fallas.append(f"al {quien} la pantalla le arranca en oscuro")
+    for modo in ("claro", "oscuro"):
+        medido = gestor[f"contraste_{modo}"]
+        if medido["medidos"] < 50:
+            fallas.append(f"en {modo} se midieron solo {medido['medidos']} textos del resultado")
+        for f in medido["fallas"]:
+            fallas.append(
+                f"en {modo}, «{f['texto']}» tiene contraste {f['contraste']} "
+                f"(mínimo {f['minimo']}): letra {f['letra']} sobre {f['fondo']}"
+            )
+
+    # Etapa 5 — entrar sin estorbos.
+    for quien, datos in (("gestor", gestor), ("coordinador", coordinador)):
+        if len(datos["recorridos_al_entrar"]) > 1:
+            fallas.append(f"al {quien} le salen {datos['recorridos_al_entrar']} al entrar")
+        if datos["errores_al_entrar"]:
+            fallas.append(
+                f"al {quien} le salen avisos de error al entrar: {datos['errores_al_entrar']}"
+            )
+    if gestor["flotantes_sobre_el_resultado"]:
+        fallas.append(f"tapan el resultado: {gestor['flotantes_sobre_el_resultado']}")
+
+    # Etapa 2 — que hable como el hospital.
+    for palabra in PROHIBIDO_EN_PANTALLA:
+        if palabra in gestor["texto_visible"]:
+            fallas.append(f"el gestor ve «{palabra}»")
+
+    assert not fallas, "\n".join(fallas)
+
+
+class TestEnElCodigo:
+    """Lo mismo, leído en el código: corre también donde no hay navegador."""
+
+    @pytest.fixture(scope="class")
+    def html(self):
+        return INDEX.read_text(encoding="utf-8")
+
+    def test_el_oscuro_solo_si_el_gestor_lo_escogio(self, html):
+        js = HEALTHTECH.read_text(encoding="utf-8")
+        assert "localStorage.getItem('dark') === '1'" in js
+        assert "!== '0'" not in js
+        assert "localStorage.getItem('dark')==='1'" in html
+        assert "localStorage.getItem('dark')!=='0'" not in html
+
+    def test_el_resultado_es_papel_tambien_en_oscuro(self, html):
+        regla = html.split("body.dark #p-analizar .result-area{", 1)[1].split("}", 1)[0]
+        assert "--text:#212B36" in regla
+        assert "--bg-card:#FFFFFF" in regla
+
+    def test_el_diagnostico_solo_lo_pide_el_administrador(self, html):
+        """/admin/diagnostico es solo de SUPER_ADMIN (app/api/deps.py, get_admin)."""
+        cuerpo = html.split("async function chequearEstadoAnthropic", 1)[1].split("\n}", 1)[0]
+        assert "['SUPER_ADMIN']" in cuerpo
+        assert "'COORDINADOR'" not in cuerpo
+
+    def test_el_recorrido_de_analizar_no_arranca_solo(self, html):
+        assert "(function bootTour()" not in html
+
+    def test_los_botones_ya_no_flotan(self, html):
+        assert 'class="fab-stack"' not in html
+        for boton in ("asist-fab", "td-fab", "fb-fab", "nota-fab"):
+            assert f'id="{boton}" class="hdr-ico' in html, boton
+
+    def test_el_modelo_de_ia_solo_lo_ve_el_administrador(self, html):
+        assert "'SUPER_ADMIN' ? '<span class=\"pill pill-teal\">'+escHtml(d.modelo_ia" in html

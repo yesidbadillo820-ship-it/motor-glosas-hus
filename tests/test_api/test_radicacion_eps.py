@@ -112,7 +112,7 @@ class TestLosEscudosNoSeTocan:
     def test_la_cuarentena_del_auto_pilot_jamas_se_radica(self, db_session):
         g = _glosa(db_session, workflow_state="PENDIENTE_APROBACION_HUMANA")
         motivo = svc.motivo_no_radicable(db_session, g)
-        assert motivo and "borradores del Auto-Pilot" in motivo
+        assert motivo and "borradores del piloto automático" in motivo
 
     def test_solo_se_radica_lo_que_esta_respondida(self, db_session):
         for estado in ("RADICADA", "BORRADOR", "EN_REVISION", "RATIFICADA"):

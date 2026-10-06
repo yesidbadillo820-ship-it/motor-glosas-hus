@@ -1637,8 +1637,8 @@ def que_hay_de_nuevo(
             {
                 "titulo": "💡 Reportar fallos en 2 clics",
                 "desc": (
-                    "Botón flotante azul abajo a la derecha. "
-                    "Reporta bugs, ideas o mejoras sin salir "
+                    "Botón de la bombilla, en la barra de arriba. "
+                    "Reporte fallos, ideas o mejoras sin salir "
                     "del sistema. Tecla rápida: B."
                 ),
                 "tipo": "feature",

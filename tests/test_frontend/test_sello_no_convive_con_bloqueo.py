@@ -41,7 +41,7 @@ class TestElSelloRojo:
         cuerpo = _funcion("renderResult")
         i = cuerpo.index("qgBloqueado\n        ? ")
         trozo = cuerpo[i : i + 400]
-        assert "NO LISTO PARA RADICAR" in trozo and "VALIDADO POR QUALITY GATE" in trozo, (
+        assert "NO LISTO PARA RADICAR" in trozo and "VALIDADO POR EL CONTROL DE CALIDAD" in trozo, (
             "los dos sellos tienen que ser las dos ramas de un mismo condicional"
         )
 

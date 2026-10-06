@@ -311,7 +311,7 @@ def devolver(db: Any, glosa_id: int, usuario_email: str, motivo: str = "") -> di
     motivo_txt = (motivo or "").strip()
     glosa.workflow_state = "RADICADA"
     glosa.nota_workflow = (
-        f"Devuelta de borradores del Auto-Pilot por {usuario_email}"
+        f"Devuelta de borradores del piloto automático por {usuario_email}"
         + (f": {motivo_txt}" if motivo_txt else "")
     )[:500]
     _registrar(
@@ -347,7 +347,7 @@ def liberar(db: Any, glosa_id: int, usuario_email: str) -> dict:
     glosa.workflow_state = "RESPONDIDA"  # acción HUMANA: sí puede
     if not getattr(glosa, "fecha_decision_eps", None):
         glosa.fecha_decision_eps = datetime.now(timezone.utc)
-    glosa.nota_workflow = f"Liberada de borradores del Auto-Pilot por {usuario_email}"
+    glosa.nota_workflow = f"Liberada de borradores del piloto automático por {usuario_email}"
     _registrar(
         db,
         glosa_id,

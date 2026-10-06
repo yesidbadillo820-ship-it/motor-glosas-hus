@@ -139,7 +139,7 @@ def decidir_auto_envio(
           "razones_pro_envio_auto": list[str],
           "razones_contra_envio_auto": list[str],
           "color": "#16a34a" | "#d97706" | "#dc2626",
-          "label": "AUTO-PILOT: enviable" | "AUTO-PILOT: requiere revisión" | ...,
+          "label": "PILOTO AUTOMÁTICO: …" (en español, para el gestor),
         }
     """
     razones_pro: list[str] = []
@@ -181,17 +181,17 @@ def decidir_auto_envio(
     if not razones_contra:
         estado = "AUTO_ENVIABLE"
         color = "#16a34a"
-        label = "AUTO-PILOT: enviable sin revisión"
+        label = "PILOTO AUTOMÁTICO: se puede enviar sin revisión"
         auto_enviable = True
     elif confianza_score is not None and confianza_score >= 0.60:
         estado = "REVISAR_HUMANO"
         color = "#d97706"
-        label = "AUTO-PILOT: requiere revisión humana"
+        label = "PILOTO AUTOMÁTICO: requiere la revisión de una persona"
         auto_enviable = False
     else:
         estado = "INTERVENIR"
         color = "#dc2626"
-        label = "AUTO-PILOT: intervenir antes de enviar"
+        label = "PILOTO AUTOMÁTICO: intervenir antes de enviar"
         auto_enviable = False
 
     return {
@@ -231,5 +231,5 @@ def frenar_por_bloqueo(auto_pilot: dict | None, motivos_bloqueo) -> dict | None:
     frenado["auto_enviable"] = False
     frenado["estado"] = "INTERVENIR"
     frenado["color"] = "#dc2626"
-    frenado["label"] = "AUTO-PILOT: intervenir antes de enviar"
+    frenado["label"] = "PILOTO AUTOMÁTICO: intervenir antes de enviar"
     return frenado

@@ -1,0 +1,279 @@
+// Mide la pantalla del motor de prueba con un navegador de verdad (06-10-2026).
+//
+// Uso: node pantalla.js <url-base> <archivo-de-la-clave>
+// Escribe en la salida un JSON con lo que vio. Si no hay Playwright o no hay
+// navegador, escribe {"sin_navegador": "<por qué>"} y la prueba se salta.
+//
+// Lo que mide, para el gestor y para el coordinador:
+//   - si la pantalla arranca en modo oscuro,
+//   - los recorridos de bienvenida y los avisos de error que salen al entrar,
+//   - el contraste de cada texto del resultado de una glosa, en claro y en
+//     oscuro (fórmula de las pautas WCAG; mínimo 4,5 a 1, o 3 a 1 en letra
+//     grande),
+//   - los botones flotantes que quedan encima del resultado,
+//   - el texto visible de la pantalla, para revisar el idioma.
+
+const fs = require('fs');
+
+let playwright;
+try {
+  playwright = require('playwright');
+} catch (e) {
+  console.log(JSON.stringify({ sin_navegador: 'no está el paquete playwright' }));
+  process.exit(0);
+}
+
+const BASE = process.argv[2];
+const CLAVE = fs.readFileSync(process.argv[3], 'utf8').trim();
+const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+const GLOSA =
+  'TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA. LA TARIFA FACTURADA NO CORRESPONDE A ' +
+  'LA PACTADA EN EL CONTRATO. VALOR OBJETADO: $ 85.000. CUPS 890202 CONSULTA DE PRIMERA ' +
+  'VEZ POR MEDICINA ESPECIALIZADA.';
+
+// Corre dentro de la página: contraste de cada texto visible de las zonas pedidas.
+function medirContraste(zonas) {
+  const rgba = (c) => {
+    const m = String(c).match(/rgba?\(([^)]+)\)/);
+    if (!m) return null;
+    const p = m[1].split(',').map((x) => parseFloat(x));
+    return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };
+  };
+  const lum = (c) => {
+    const f = (v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+  };
+  const mezclar = (arriba, abajo) => ({
+    r: arriba.r * arriba.a + abajo.r * (1 - arriba.a),
+    g: arriba.g * arriba.a + abajo.g * (1 - arriba.a),
+    b: arriba.b * arriba.a + abajo.b * (1 - arriba.a),
+    a: 1,
+  });
+  // El fondo de verdad: las capas semitransparentes se mezclan hasta la primera
+  // opaca. Un degradado o una imagen no se puede calcular: ese texto se salta.
+  const fondo = (el) => {
+    const capas = [];
+    for (let n = el; n; n = n.parentElement) {
+      const cs = getComputedStyle(n);
+      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null;
+      const c = rgba(cs.backgroundColor);
+      if (c && c.a > 0) {
+        capas.push(c);
+        if (c.a >= 1) break;
+      }
+    }
+    let base = { r: 255, g: 255, b: 255, a: 1 };
+    for (let i = capas.length - 1; i >= 0; i--) base = mezclar(capas[i], base);
+    return base;
+  };
+  const ratio = (a, b) => {
+    const l1 = lum(a);
+    const l2 = lum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const fallas = [];
+  let medidos = 0;
+  let saltados = 0;
+  for (const sel of zonas) {
+    for (const zona of document.querySelectorAll(sel)) {
+      const w = document.createTreeWalker(zona, NodeFilter.SHOW_TEXT);
+      let n;
+      while ((n = w.nextNode())) {
+        const texto = n.nodeValue.trim();
+        if (!/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(texto)) continue;
+        const el = n.parentElement;
+        if (!el || el.closest('[disabled], [aria-hidden="true"]')) continue;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        if (!r.width || !r.height || cs.visibility === 'hidden' || cs.display === 'none') continue;
+        let opaco = 1;
+        for (let p = el; p; p = p.parentElement) opaco *= parseFloat(getComputedStyle(p).opacity || '1');
+        if (opaco < 0.1) continue;
+        const f = fondo(el);
+        if (!f) {
+          saltados++;
+          continue;
+        }
+        let c = rgba(cs.color);
+        if (!c) continue;
+        c = mezclar({ ...c, a: c.a * opaco }, f);
+        const tam = parseFloat(cs.fontSize);
+        const negrita = parseInt(cs.fontWeight, 10) >= 700;
+        const grande = tam >= 24 || (tam >= 18.66 && negrita);
+        const minimo = grande ? 3 : 4.5;
+        const valor = ratio(c, f);
+        medidos++;
+        if (valor < minimo) {
+          fallas.push({
+            zona: sel,
+            texto: texto.slice(0, 80),
+            contraste: Math.round(valor * 100) / 100,
+            minimo,
+            letra: `rgb(${Math.round(c.r)},${Math.round(c.g)},${Math.round(c.b)})`,
+            fondo: `rgb(${Math.round(f.r)},${Math.round(f.g)},${Math.round(f.b)})`,
+          });
+        }
+      }
+    }
+  }
+  return { fallas, medidos, saltados };
+}
+
+// La pantalla baja de internet la librería de gráficos (cdn.jsdelivr.net) y
+// las letras (fonts.googleapis.com). Sin red, el tablero falla y sale «No se
+// pudo cargar: el tablero» al entrar. La prueba no depende de internet: a los
+// gráficos se les da una librería de mentira que no dibuja nada, y a las
+// letras, una hoja vacía (se usan las del sistema).
+async function sinInternet(contexto) {
+  await contexto.route('**/cdn.jsdelivr.net/**', (r) =>
+    r.fulfill({
+      contentType: 'application/javascript',
+      body: 'window.Chart=function(){return{destroy:function(){},update:function(){}}};',
+    })
+  );
+  await contexto.route('**/fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
+  await contexto.route('**/fonts.gstatic.com/**', (r) => r.abort());
+}
+
+async function entrar(contexto, email) {
+  await sinInternet(contexto);
+  const page = await contexto.newPage();
+  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#login-email', { timeout: 120000 });
+  await page.fill('#login-email', email);
+  await page.fill('#login-pass', CLAVE);
+  await page.evaluate(() => doLogin());
+  await page.waitForSelector('#app.show', { timeout: 120000 });
+  return page;
+}
+
+// Lo que sale solo al entrar, en los primeros 7 segundos.
+async function loQueSaleAlEntrar(page) {
+  const errores = new Set();
+  const recorridos = new Set();
+  for (let i = 0; i < 34; i++) {
+    const vistos = await page.evaluate(() => {
+      const visible = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+      const errores = Array.from(document.querySelectorAll('#toasts .toast.error .toast-title'))
+        .filter(visible)
+        .map((t) => t.textContent.trim());
+      const recorridos = [];
+      if (visible(document.getElementById('onb-card'))) recorridos.push('bienvenida');
+      if (Array.from(document.querySelectorAll('.pa-tour-tip')).some(visible)) recorridos.push('analizar');
+      const novedades = document.getElementById('qhdn-modal');
+      if (novedades && getComputedStyle(novedades).display !== 'none') recorridos.push('novedades');
+      return { errores, recorridos };
+    });
+    vistos.errores.forEach((e) => errores.add(e));
+    vistos.recorridos.forEach((r) => recorridos.add(r));
+    await espera(300);
+  }
+  return { errores: [...errores], recorridos: [...recorridos] };
+}
+
+async function cerrarLoQueEstorba(page) {
+  await page.evaluate(() => {
+    try { if (typeof cerrarOnboarding === 'function') cerrarOnboarding(); } catch (e) {}
+    try { if (typeof paTourTerminar === 'function') paTourTerminar(false); } catch (e) {}
+    document.querySelectorAll('#toasts > *').forEach((t) => t.remove());
+  });
+}
+
+async function analizarUnaGlosa(page) {
+  await page.waitForFunction(
+    () => Array.from((document.getElementById('eps-sel') || { options: [] }).options).some((x) => /FAMISANAR/i.test(x.text)),
+    null,
+    { timeout: 120000 }
+  );
+  await page.evaluate((glosa) => {
+    try { paCambiarModo('form'); } catch (e) {}
+    const sel = document.getElementById('eps-sel');
+    const o = Array.from(sel.options).find((x) => /FAMISANAR/i.test(x.text));
+    if (o) {
+      sel.value = o.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    document.getElementById('f-factura').value = 'HUS0000999901';
+    document.getElementById('f-glosa').value = glosa;
+    analizar();
+  }, GLOSA);
+  await page.waitForFunction(
+    () => /LEVANTAMIENTO/.test((document.getElementById('result-area') || {}).innerText || ''),
+    null,
+    { timeout: 300000 }
+  );
+  await espera(2500);
+  await cerrarLoQueEstorba(page);
+}
+
+async function ponerModo(page, oscuro) {
+  await page.evaluate((oscuro) => {
+    if (document.body.classList.contains('dark') !== oscuro) toggleDark();
+  }, oscuro);
+  await espera(600);
+}
+
+// Elementos fijos (flotantes) que quedan encima del resultado.
+async function flotantesSobreElResultado(page) {
+  return page.evaluate(() => {
+    const zona = document.getElementById('result-area');
+    if (!zona) return [];
+    const z = zona.getBoundingClientRect();
+    const visibles = Array.from(document.querySelectorAll('body *')).filter((el) => {
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') return false;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.width > 200 || r.height > 200) return false;
+      return r.left < z.right && r.right > z.left && r.top < Math.min(z.bottom, innerHeight) && r.bottom > z.top;
+    });
+    return visibles.map((el) => el.id || el.className || el.tagName);
+  });
+}
+
+(async () => {
+  let navegador;
+  try {
+    navegador = await playwright.chromium.launch();
+  } catch (e) {
+    console.log(JSON.stringify({ sin_navegador: 'no se pudo abrir Chromium: ' + String(e.message || e).slice(0, 200) }));
+    return;
+  }
+  const informe = {};
+  try {
+    for (const [quien, email] of [
+      ['gestor', 'gestor@prueba.local'],
+      ['coordinador', 'coordinador@prueba.local'],
+    ]) {
+      const contexto = await navegador.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await entrar(contexto, email);
+      const datos = {};
+      datos.arranca_oscuro = await page.evaluate(() => document.body.classList.contains('dark'));
+      const alEntrar = await loQueSaleAlEntrar(page);
+      datos.errores_al_entrar = alEntrar.errores;
+      datos.recorridos_al_entrar = alEntrar.recorridos;
+      if (quien === 'gestor') {
+        await cerrarLoQueEstorba(page);
+        await analizarUnaGlosa(page);
+        const zonas = ['#result-area'];
+        await ponerModo(page, false);
+        datos.contraste_claro = await page.evaluate(medirContraste, zonas);
+        datos.flotantes_sobre_el_resultado = await flotantesSobreElResultado(page);
+        datos.texto_visible = await page.evaluate(() => document.body.innerText);
+        await ponerModo(page, true);
+        datos.contraste_oscuro = await page.evaluate(medirContraste, zonas);
+      }
+      informe[quien] = datos;
+      await contexto.close();
+    }
+  } finally {
+    await navegador.close();
+  }
+  console.log(JSON.stringify(informe));
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -364,4 +364,4 @@ class TestLaPantallaTieneLaBandeja:
         assert "verBorradoresAutoPilot" in html
         assert "liberarBorradorAutoPilot" in html
         assert "PENDIENTE_APROBACION_HUMANA" in html
-        assert "Borradores Auto-Pilot" in html
+        assert "Borradores del piloto automático" in html  # en español desde el 06-10
