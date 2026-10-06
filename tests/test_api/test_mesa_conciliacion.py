@@ -1522,3 +1522,145 @@ class TestElVisorDeSoportes:
     def test_el_pdf_de_la_mesa_tiene_su_boton(self):
         assert 'onclick="mesaDescargarPdf()"' in self.HTML
         assert "'/acta.pdf'" in self.HTML
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  Los datos del acta se escriben en la mesa (06-10-2026, acta 14)
+# ══════════════════════════════════════════════════════════════════════════
+
+
+def _mesa_sin_encabezado(cliente):
+    """Como la del acta 14: la hoja de S.O.S. no trae NIT ni entidad y la
+    pantalla se dejó en blanco."""
+    hoja = _hoja_de_trabajo(
+        [
+            "HUS0000515888",
+            555100,
+            None,
+            None,
+            date(2026, 5, 21),
+            None,
+            "180270",
+            None,
+            "CO0801",
+            "COBERTURA",
+            "NO ESTA EN EL ACUERDO",
+            25100,
+            None,
+            None,
+        ]
+    )
+    r = cliente.post("/conciliaciones/mesa/abrir", files={"facturas": ("h.xlsx", hoja)})
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+class TestLosDatosDelActa:
+    """CASO REAL (06-10-2026): el acta 14 salió con el NIT, la razón social,
+    el número, la fecha y el periodo en blanco, y una vez abierta la mesa no
+    había dónde escribirlos."""
+
+    def test_la_mesa_dice_lo_que_le_falta(self, cliente):
+        m = _mesa_sin_encabezado(cliente)
+        assert m["faltan_en_el_acta"] == [
+            "NIT",
+            "razón social",
+            "número de acta",
+            "fecha de la conciliación",
+            "periodo",
+        ]
+
+    def test_se_escriben_despues_de_abrir_la_mesa(self, cliente):
+        m = _mesa_sin_encabezado(cliente)
+        r = cliente.put(
+            f"/conciliaciones/mesa/{m['id']}/encabezado",
+            json={
+                "nit": " 805001157 ",
+                "razon_social": "S.O.S.",
+                "numero_acta": "14",
+                "fecha_conciliacion": "2026-10-06",
+                "periodo": "MAYO 2026",
+            },
+        )
+        assert r.status_code == 200 and r.json()["faltan"] == []
+        mesa = cliente.get(f"/conciliaciones/mesa/{m['id']}").json()
+        assert (mesa["nit"], mesa["numero_acta"], mesa["fecha_conciliacion"]) == (
+            "805001157",
+            "14",
+            "2026-10-06",
+        )
+
+    def test_solo_cambia_lo_que_llega(self, cliente):
+        m = _mesa_sin_encabezado(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/encabezado"
+        cliente.put(ruta, json={"nit": "805001157", "razon_social": "S.O.S."})
+        r = cliente.put(ruta, json={"numero_acta": "14"})
+        assert "NIT" not in r.json()["faltan"] and "número de acta" not in r.json()["faltan"]
+        r = cliente.put(ruta, json={"razon_social": ""})
+        assert "razón social" in r.json()["faltan"]
+
+    def test_se_puede_con_la_mesa_cerrada(self, cliente):
+        """El acta se firma después de cerrar: los datos del encabezado no
+        cambian ninguna cifra."""
+        m = _mesa_sin_encabezado(cliente)
+        cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar")
+        r = cliente.put(f"/conciliaciones/mesa/{m['id']}/encabezado", json={"nit": "1"})
+        assert r.status_code == 200
+
+    def test_lo_que_no_cabe_o_no_es_fecha_se_rechaza(self, cliente):
+        m = _mesa_sin_encabezado(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/encabezado"
+        assert cliente.put(ruta, json={"nit": "9" * 31}).status_code == 422
+        assert cliente.put(ruta, json={"fecha_conciliacion": "06/10/2026"}).status_code == 422
+        assert cliente.put("/conciliaciones/mesa/999/encabezado", json={}).status_code == 404
+
+    @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+    def test_salen_en_el_excel_y_en_el_pdf(self, cliente):
+        import pdfplumber
+
+        m = _mesa_sin_encabezado(cliente)
+        cliente.put(
+            f"/conciliaciones/mesa/{m['id']}/encabezado",
+            json={
+                "nit": "805001157",
+                "razon_social": "S.O.S.",
+                "numero_acta": "14",
+                "fecha_conciliacion": "2026-10-06",
+                "periodo": "MAYO 2026",
+            },
+        )
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx")
+        ws = openpyxl.load_workbook(io.BytesIO(r.content))["ACTA"]
+        assert (ws["D7"].value, ws["H7"].value, ws["V7"].value, ws["F9"].value) == (
+            "805001157",
+            "S.O.S.",
+            "14",
+            "MAYO 2026",
+        )
+        pdf = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.pdf").content
+        with pdfplumber.open(io.BytesIO(pdf)) as doc:
+            texto = doc.pages[0].extract_text() or ""
+        for dato in ("805001157", "S.O.S.", "06/10/2026", "MAYO 2026"):
+            assert dato in texto, dato
+
+
+class TestLaPantallaPideLosDatosDelActa:
+    HTML = TestLaPantallaDeLaMesaSeExplicaSola.HTML
+
+    def test_tiene_su_seccion_con_las_cinco_casillas(self):
+        assert 'id="mesa-datos-acta"' in self.HTML
+        for casilla in (
+            "mesa-d-nit",
+            "mesa-d-razon",
+            "mesa-d-acta",
+            "mesa-d-fecha",
+            "mesa-d-periodo",
+        ):
+            assert f'id="{casilla}"' in self.HTML
+        assert "'/encabezado'" in self.HTML
+
+    def test_avisa_antes_de_descargar_sin_ellos(self):
+        for funcion in ("mesaDescargar", "mesaDescargarPdf", "mesaDescargarOptimizada"):
+            cuerpo = self.HTML[self.HTML.index(f"async function {funcion}(") :][:200]
+            assert "mesaAvisarDatosQueFaltan()" in cuerpo, funcion
+        assert "¿Descargarla así?" in self.HTML

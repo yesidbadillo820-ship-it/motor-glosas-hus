@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from sqlalchemy.orm import Session
 from pydantic import BaseModel, Field
 from typing import Optional, Union
-from datetime import datetime
+from datetime import date, datetime
 
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import ConciliacionesPagina
@@ -839,6 +839,7 @@ def _mesa_json(db, mesa) -> dict:
         "creado_en": mesa.creado_en.isoformat() if mesa.creado_en else None,
         "creado_por": mesa.creado_por or "",
         "facturas_en_lista": mesa.facturas_en_lista or 0,
+        "faltan_en_el_acta": svc_mesa.faltan_en_el_acta(mesa),
         "firmas": svc_mesa.firmas_de(mesa),
         "casillas_de_firma": list(svc_mesa.CASILLAS_DE_FIRMA),
         "resumen": svc_mesa.resumen(db, mesa.id),
@@ -1012,6 +1013,40 @@ def mesa_guardar_firmas(
         db,
         mesa_id,
         [f.model_dump() for f in body.firmas],
+        usuario=str(getattr(current_user, "email", "") or ""),
+    )
+    if r.get("estado") == "no_existe":
+        raise HTTPException(404, "Esa mesa no existe.")
+    return r
+
+
+class EncabezadoMesaIn(BaseModel):
+    """Los datos del acta que se escriben en la mesa. Solo se cambian los
+    que vienen; un texto vacío deja la casilla en blanco."""
+
+    nit: Optional[str] = Field(default=None, max_length=30)
+    razon_social: Optional[str] = Field(default=None, max_length=300)
+    numero_acta: Optional[str] = Field(default=None, max_length=60)
+    periodo: Optional[str] = Field(default=None, max_length=60)
+    fecha_conciliacion: Optional[date] = None
+
+
+@router.put("/mesa/{mesa_id}/encabezado")
+def mesa_guardar_encabezado(
+    mesa_id: int,
+    body: EncabezadoMesaIn,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """NIT, razón social, número de acta, fecha y periodo (06-10-2026: el
+    acta 14 salió con todo el encabezado en blanco y no había dónde
+    escribirlo después de abrir la mesa)."""
+    from app.services import mesa_conciliacion as svc_mesa
+
+    r = svc_mesa.guardar_encabezado(
+        db,
+        mesa_id,
+        body.model_dump(exclude_unset=True),
         usuario=str(getattr(current_user, "email", "") or ""),
     )
     if r.get("estado") == "no_existe":
