@@ -14,8 +14,9 @@ el PC. Es un solo archivo que funciona sin internet.
 - Vida: la antorcha parpadea, el ritual respira, flotan brasas y ceniza, y
   hay un paralaje leve entre la figura y el fondo con el scroll, el ratón o
   la inclinación del teléfono. Los golpes entran en orden de lectura.
-- Sonido y voces (se activan con un toque): golpes y ambiente hechos por
-  código, y voces sintéticas de prueba.
+- Sonido (se activa con un toque): golpes y ambiente hechos por código.
+  **Sin voces:** el autor las probó y decidió quitarlas el 06-10-2026
+  («solo el sonido y movimiento»).
 - El texto de los globos es el del guion, palabra por palabra
   (`../datos/guerra-data.json`).
 
