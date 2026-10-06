@@ -67,6 +67,11 @@ texto se trata como «sin decidir»:
 Pruebas nuevas: 46 del acta 2026, 2 de la migración de la base y 17 de la
 mesa, las firmas y el filtro.
 
+**Gate local** (`scripts/verificar.sh`, terminó después de fusionado el
+#886): 16.303 pruebas verdes. La única roja es la de siempre en este
+contenedor, que no tiene LibreOffice (`test_entorno_de_pruebas`); no tiene
+que ver con este cambio.
+
 #### PENDIENTE
 
 - **Una hoja del ingeniero ya llena** para probar con un caso real: la
