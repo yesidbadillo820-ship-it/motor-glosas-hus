@@ -63,11 +63,15 @@ from pathlib import Path
 # local multiplicaba por cien los valores con centavos.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    OMITIDO_TOTAL,
+    anotar_omitido,
+    avisos_de_omitidos,
     Cruce,
-    LineaDgh,
+    es_renglon_de_total,
     escribir_reporte_cruce,
     factura_larga,
     leer_servicios_dgh,
+    LineaDgh,
     resolver_servicio,
     traza,
     verificar_reglas,
@@ -446,6 +450,7 @@ def construir_registros(
     homologar: bool = True,
     servicios_dgh: dict[str, list[LineaDgh]] | None = None,
     trazas: list[dict] | None = None,
+    omitidos: list[dict] | None = None,
 ) -> list[dict]:
     """Lee el Excel de FAMISANAR y devuelve una lista de dicts, uno por
     objeción, con las 16 columnas del formato de trabajo. Con `homologar`
@@ -461,7 +466,11 @@ def construir_registros(
 
     `trazas`, si se pasa, recibe un dict por objeción con el detalle del cruce
     (qué se leyó del texto, con qué renglón del DGH cruzó y por qué). Va aparte
-    para que cada registro conserve exactamente las 16 columnas del formato."""
+    para que cada registro conserve exactamente las 16 columnas del formato.
+
+    El renglón TOTAL del pie del archivo no es una objeción: no entra, y se
+    anota en `omitidos` para avisarlo con la cifra.
+    """
     try:
         from openpyxl import load_workbook
     except ImportError:
@@ -485,10 +494,13 @@ def construir_registros(
     sin_regla: dict[str, str] = {}
 
     registros: list[dict] = []
-    for r in filas:
+    for n, r in enumerate(filas, start=2):
         if r is None:
             continue
         factura_raw = str(_cell(r, idx, "factura") or "").strip()
+        if es_renglon_de_total(factura_raw):
+            anotar_omitido(omitidos, n, OMITIDO_TOTAL, _num(_cell(r, idx, "valor")), factura_raw)
+            continue
         observacion = str(_cell(r, idx, "observacion") or "").strip()
         cod_dev = str(_cell(r, idx, "codigo_devolucion") or "").strip()
         if not factura_raw and not observacion and not cod_dev:
@@ -845,6 +857,7 @@ def main(argv: list[str] | None = None) -> int:
 
     trazas: list[dict] = []
     logger.info(f"Leyendo glosas de FAMISANAR: {args.entrada.name}")
+    omitidos: list[dict] = []
     registros = construir_registros(
         args.entrada,
         fecha=fecha,
@@ -855,10 +868,13 @@ def main(argv: list[str] | None = None) -> int:
         homologar=not args.sin_homologar,
         servicios_dgh=servicios_dgh,
         trazas=trazas,
+        omitidos=omitidos,
     )
     if not registros:
         logger.error("No se encontró ninguna objeción en el archivo de entrada.")
         return 1
+    for aviso in avisos_de_omitidos(omitidos, sum(_num(r["CROVALOBJ"]) for r in registros)):
+        logger.warning("  ⚠ %s", aviso)
 
     # Las reglas fijas del área se comprueban sobre lo que se va a entregar,
     # no de memoria (ver verificar_reglas en tools/_cruce_dgh.py).

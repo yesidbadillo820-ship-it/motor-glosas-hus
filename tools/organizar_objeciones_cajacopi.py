@@ -62,7 +62,12 @@ from pathlib import Path
 # Motor del cruce y lector de pesos, comunes a todos los bots.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    OMITIDO_SIN_FACTURA,
+    OMITIDO_TOTAL,
+    anotar_omitido,
+    avisos_de_omitidos,
     avisos_de_valor,
+    es_renglon_de_total,
     escribir_reporte_cruce,
     factura_larga,
     leer_servicios_dgh,
@@ -236,8 +241,14 @@ def mapear_columnas(encabezados: tuple) -> dict[str, int]:
     return indices
 
 
-def leer_cajacopi(ruta: Path, hoja: str | None = None) -> list[dict]:
-    """Lee el Excel de CAJACOPI y devuelve una lista de objeciones."""
+def leer_cajacopi(
+    ruta: Path, hoja: str | None = None, omitidos: list[dict] | None = None
+) -> list[dict]:
+    """Lee el Excel de CAJACOPI y devuelve una lista de objeciones.
+
+    Lo que no es objeción (el renglón TOTAL del pie, una fila con valor pero
+    sin factura) no entra, y se anota en `omitidos` para avisarlo.
+    """
     from openpyxl import load_workbook
 
     wb = load_workbook(filename=str(ruta), data_only=True, read_only=True)
@@ -264,7 +275,12 @@ def leer_cajacopi(ruta: Path, hoja: str | None = None) -> list[dict]:
                 return f[pos] if pos is not None and pos < len(f) else None
 
             factura = _texto(dato("factura"))
+            if es_renglon_de_total(factura):
+                anotar_omitido(omitidos, n, OMITIDO_TOTAL, dato("valor"), factura)
+                continue
             if not factura:
+                if a_entero(dato("valor")) or _texto(dato("codigo")):
+                    anotar_omitido(omitidos, n, OMITIDO_SIN_FACTURA, dato("valor"))
                 continue
             cod_crudo, cod_buscar = codigo_servicio(dato("cod_servicio"))
             objeciones.append(
@@ -489,14 +505,17 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     logger.info("Leyendo glosas de CAJACOPI: %s", args.entrada.name)
+    omitidos: list[dict] = []
     try:
-        objeciones = leer_cajacopi(args.entrada, args.hoja)
+        objeciones = leer_cajacopi(args.entrada, args.hoja, omitidos)
     except ValueError as e:
         logger.error(str(e))
         return 1
     if not objeciones:
         logger.error("No se encontró ninguna objeción en %s", args.entrada.name)
         return 1
+    for aviso in avisos_de_omitidos(omitidos, sum(o["valor"] for o in objeciones)):
+        logger.warning("  ⚠ %s", aviso)
 
     sin_codigo = [o for o in objeciones if not o["codigo"]]
     if sin_codigo:
