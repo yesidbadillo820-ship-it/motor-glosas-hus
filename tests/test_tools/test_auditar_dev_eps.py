@@ -750,3 +750,106 @@ class TestElPacienteDeLaFactura:
         mod = _cargar()
         assert mod.extraer_documentos_fev("FACTURA ELECTRONICA DE VENTA HUS1") == []
         assert mod.extraer_nombre_fev("Usuario: admin") == ""
+
+
+class TestVariasFacturasALaVez:
+    """06-10-2026, primera corrida real: 1.569 facturas con soportes escaneados
+    (casi todo con OCR) daban 2½ horas leyéndolas una por una. Se leen varias a
+    la vez; medido con OCR de verdad sobre 24 PDF escaneados: 18,1 s una por
+    una y 6,6 s con tres a la vez."""
+
+    def _modulo_importable(self):
+        # Los procesos aparte importan el bot por su nombre, como en el PC.
+        import importlib
+        import sys
+
+        sys.path.insert(0, str(_RAIZ / "tools"))
+        return importlib.import_module("auditar_devoluciones_eps")
+
+    def _trabajos(self, tmp_path, mod):
+        pytest.importorskip("fitz")
+        trabajos = []
+        for k in range(3):
+            fev = tmp_path / f"FEV_900006037_HUS00005637{k}.pdf"
+            _pdf(
+                fev,
+                _FEV.format(fac="HUS1", nombre="ANA MARIA RUIZ DIAZ", tipo="CC", doc=f"5201{k}"),
+            )
+            trabajos.append((f"FEV{k}", "FEV", (str(fev),)))
+        return trabajos
+
+    def test_en_paralelo_da_lo_mismo_que_una_por_una(self, tmp_path):
+        mod = self._modulo_importable()
+        trabajos = self._trabajos(tmp_path, mod)
+        uno = dict(mod._leer_en_paralelo(trabajos, 1))
+        varios = dict(mod._leer_en_paralelo(trabajos, 2))
+        assert varios == uno
+        assert [d for d in uno["FEV2"]["docs"]] == [["CC", "52012"]]
+
+    def test_si_no_se_puede_en_paralelo_sigue_una_por_una(self, tmp_path, monkeypatch, capsys):
+        mod = self._modulo_importable()
+        trabajos = self._trabajos(tmp_path, mod)
+        import concurrent.futures
+
+        def no_se_puede(*_a, **_k):
+            raise OSError("este PC no deja abrir procesos")
+
+        monkeypatch.setattr(concurrent.futures, "ProcessPoolExecutor", no_se_puede)
+        leidos = dict(mod._leer_en_paralelo(trabajos, 3))
+        assert set(leidos) == {"FEV0", "FEV1", "FEV2"}
+        assert "sigo una por una" in capsys.readouterr().out
+
+    def test_cuantos_a_la_vez(self, monkeypatch):
+        mod = self._modulo_importable()
+        monkeypatch.setattr(mod.os, "cpu_count", lambda: 16)
+        assert mod._cuantos_trabajadores() == 4  # nunca más de 4
+        monkeypatch.setattr(mod.os, "cpu_count", lambda: 2)
+        assert mod._cuantos_trabajadores() == 1  # deja un núcleo para el PC
+        monkeypatch.setattr(mod.os, "cpu_count", lambda: None)
+        assert mod._cuantos_trabajadores() == 1
+
+    def test_los_avisos_de_mupdf_no_salen_en_la_ventana(self):
+        fitz = pytest.importorskip("fitz")
+        mod = self._modulo_importable()
+        mod._silenciar_mupdf()
+        assert fitz.TOOLS.mupdf_display_errors() is False
+        fitz.TOOLS.mupdf_display_errors(True)  # se deja como estaba para lo demás
+        fitz.TOOLS.mupdf_display_warnings(True)
+
+
+def test_al_corregir_el_lector_del_fev_se_relee_solo_el_fev(tmp_path, radicacion_2026, monkeypatch):
+    """06-10-2026, primera corrida real: el FEV salía vacío y el PDE (con OCR,
+    lo lento) salía bien. Con el lector del FEV corregido, lo guardado del FEV
+    viejo no se usa y el PDE ya leído se aprovecha."""
+    import json
+
+    mod = _cargar()
+    excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+    _excel_2026(excel, _FACTURAS_2026[:1])
+    salida = tmp_path / "OUT.xlsx"
+    assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+    cache = tmp_path / "OUT_cache_lectura.json"
+    datos = json.loads(cache.read_text(encoding="utf-8"))
+    # el caché como lo dejó la primera versión: el FEV con la llave vieja y vacío
+    viejo = {}
+    for llave, valor in datos.items():
+        if llave.startswith(mod.LECTOR_FEV):
+            viejo["FEV" + llave[len(mod.LECTOR_FEV) :]] = {
+                "docs": [],
+                "nombre": "",
+                "sin_texto": False,
+            }
+        else:
+            viejo[llave] = valor
+    cache.write_text(json.dumps(viejo), encoding="utf-8")
+
+    leidos = []
+    original = mod._texto_pdf
+    monkeypatch.setattr(
+        mod, "_texto_pdf", lambda p, *a, **k: leidos.append(p.name) or original(p, *a, **k)
+    )
+    assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+    assert leidos == ["FEV_900006037_HUS0000563712.pdf"]  # el PDE no se volvió a leer
+    from openpyxl import load_workbook
+
+    assert load_workbook(salida).active["L3"].value == "1098765432"
