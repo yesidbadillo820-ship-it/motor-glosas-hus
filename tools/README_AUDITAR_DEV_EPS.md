@@ -1,5 +1,44 @@
 # AUDITAR_DEV_EPS — audita las devoluciones de Nueva EPS (DGH vs RIPS vs soportes)
 
+## Formato 2026 (desde el 06-10-2026)
+
+El Excel de devoluciones de NUEVA EPS cambió. Después de **FACTURA DGH**
+trae tres bloques, con su título en la fila de arriba, y una columna suelta:
+
+| Bloque | Columnas | De dónde sale |
+|---|---|---|
+| **SOPORTES FEV (FACTURA)** | TIPO · NUMERO DE DOCUMENTO · NOMBRE DEL PACIENTE | `FEV_<nit>_<factura>.pdf`: todos los documentos del paciente que traiga la factura, y su nombre |
+| **SOPORTES PDE (AUTORIZACION)** | TIPO · NUMERO DE DOCUMENTO · Nº AUTORIZACION | `PDE_<nit>_<factura>.pdf`: el paciente y **todas** las autorizaciones (últimos 9 dígitos) |
+| **RIPS - JSON** | TIPO · NUMERO DE DOCUMENTO · Nº AUTORIZACION | `Rips_<factura>.json`: lo que se envió, tal cual (incluido `null`) |
+| **AFILIACION POR SAT** | una columna | El PDE, cuando la afiliación se tramitó en SAT (Mi Seguridad Social): «PROCESO EXITOSO» y su número |
+
+- **Todo sale de la carpeta de radicación** (`\\Prime\radicacion_2026`),
+  porque es lo que se le envió a la EPS. Se busca primero en el mes de
+  radicación y en el de la factura. Cuando una factura aparece en dos
+  envíos, gana el que dice la columna ENVIO del Excel.
+- **Varios valores en una celda van separados por `||`.**
+- Las columnas se ubican **por sus títulos**, no por su posición. El formato
+  viejo escribía por posición: con este Excel habría puesto el RIPS donde va
+  el FEV.
+- **No toca** el bloque FACTURA DGH ni el Excel original (escribe
+  `*_AUDITADO.xlsx`).
+- **Colores:** en rojo lo que no cuadra (documento del FEV o del PDE distinto
+  al del JSON, autorizaciones distintas); en amarillo, el JSON con alguna
+  autorización en `null`.
+- **Hojas nuevas:**
+  - **FUENTES:** de qué carpeta y de qué archivo salió cada dato, y lo que no
+    cuadra, en palabras;
+  - **DETALLE:** todos los usuarios y servicios del JSON;
+  - **LEEME:** cómo se lee el archivo.
+- **Prueba primero:** al arrancar pregunta cuántas facturas. Escriba `10`,
+  revise ese Excel y después corra todas (Enter). Lo ya leído se guarda en
+  `*_cache_lectura.json`: volver a correrlo no relee los PDF, y un corte a la
+  mitad no pierde lo hecho. Ese archivo se puede borrar.
+
+Lo que sigue abajo es el **formato viejo**, que funciona igual que antes.
+
+---
+
 Automatiza la guía de auditoría del HUS: por cada factura del Excel de
 devoluciones, cruza **tres fuentes** y deja el hallazgo por escrito.
 
