@@ -643,13 +643,71 @@ class TestLaDobleGlosaLlegaAlArchivo:
         filas = self._correr(tmp_path)
         assert filas[0]["CROTIPOBJ"] == 0
 
-    def test_una_glosa_clinica_absorbida_deja_la_factura_mixta(self):
-        """Si el código que se absorbe es CL, la factura es mixta: la glosa
-        clínica existe aunque no se cuente su plata dos veces."""
+
+class TestLaGlosaMedicaNoSeJunta:
+    """Lote real del 24-09: la estancia 10A004 venía por tarifa y por
+    inoportunidad quirúrgica. Juntarlas dejó el archivo en $29.159.405 cuando
+    el de MUTUAL suma $29.517.105: se perdieron los $357.700 de la CL0101."""
+
+    ESTANCIA = [
+        _obj("HUS0000553650", "10A004", 0, 5226291, "TA2901"),
+        _obj("HUS0000553650", "10A004", 0, 357700, "CL0101"),
+    ]
+
+    def test_las_dos_quedan_con_su_valor(self):
+        quedan = org.fusionar_dobles_glosas([dict(o) for o in self.ESTANCIA])
+        assert [(o["codigo"], o["valor"]) for o in quedan] == [
+            ("TA2901", 5226291),
+            ("CL0101", 357700),
+        ]
+        assert not any(o.get("fusionadas") for o in quedan)
+
+    def test_la_factura_sale_mixta(self):
+        quedan = org.fusionar_dobles_glosas([dict(o) for o in self.ESTANCIA])
+        filas = org.construir_filas(quedan, _fecha())
+        assert {f["CROTIPOBJ"] for f in filas} == {2}
+
+    def test_la_doble_administrativa_se_junta_y_la_medica_queda_aparte(self):
         objeciones = [
             _obj("HUS0000544271", "AAA", 1, 500, "TA0201"),
+            _obj("HUS0000544271", "AAA", 1, 500, "TA0601"),
             _obj("HUS0000544271", "AAA", 1, 300, "CL0101"),
         ]
         quedan = org.fusionar_dobles_glosas(objeciones)
-        filas = org.construir_filas(quedan, _fecha())
-        assert filas[0]["CROTIPOBJ"] == 2
+        assert [(o["codigo"], o["valor"]) for o in quedan] == [("TA0201", 500), ("CL0101", 300)]
+        assert quedan[0]["fusionadas"] == [("TA0601", 500)]
+
+    def test_dos_glosas_medicas_del_mismo_servicio_no_se_juntan(self):
+        objeciones = [
+            _obj("HUS0000544271", "AAA", 1, 500, "CL0101"),
+            _obj("HUS0000544271", "AAA", 1, 300, "CL0601"),
+        ]
+        assert len(org.fusionar_dobles_glosas(objeciones)) == 2
+
+
+class TestLaDobleGlosaSeVeEnRevisar:
+    """La diferencia contra el total de MUTUAL tiene que verse en la pantalla,
+    no encontrarse sumando a mano."""
+
+    def test_el_renglon_que_absorbe_lleva_aviso_con_el_valor(self):
+        objeciones = org.fusionar_dobles_glosas(
+            [
+                _obj("HUS0000544271", "389002", 1, 54594, "TA2901"),
+                _obj("HUS0000544271", "389002", 1, 181900, "FA1305"),
+            ]
+        )
+        trazas: list[dict] = []
+        org.construir_filas(objeciones, _fecha(), servicios_dgh={}, trazas=trazas)
+        assert len(trazas) == 1
+        assert "doble glosa" in trazas[0]["aviso"]
+        assert "TA2901 $54.594" in trazas[0]["aviso"]
+
+    def test_un_renglon_sin_fusion_no_lleva_ese_aviso(self):
+        trazas: list[dict] = []
+        org.construir_filas(
+            [_obj("HUS0000544271", "903883", 1, 304500, "TA0201")],
+            _fecha(),
+            servicios_dgh={},
+            trazas=trazas,
+        )
+        assert "doble glosa" not in trazas[0]["aviso"]

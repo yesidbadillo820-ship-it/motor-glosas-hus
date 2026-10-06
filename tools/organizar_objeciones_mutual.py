@@ -58,6 +58,18 @@ Si dentro de un grupo se repite el MISMO código, eso ya no es doble glosa sino
 una repetición legítima (dos renglones de verdad, como los del Dispensario) y
 el bot NO fusiona: los deja y avisa.
 
+UNA GLOSA MÉDICA (CL) NUNCA SE JUNTA. La doble glosa de arriba es de contrato:
+el mismo servicio listado bajo varios conceptos administrativos. Una CL la
+pone el auditor médico encima («*GCM CL0101: SE OBJETA ESTANCIA EL 19/02…»),
+es otra objeción y MUTUAL la cuenta aparte. En el lote del 24 de septiembre
+la estancia 10A004 venía por tarifa (TA2901 $5.226.291) y por inoportunidad
+quirúrgica (CL0101 $357.700); juntarlas dejó el archivo en $29.159.405 cuando
+el de MUTUAL suma $29.517.105. Por eso la CL siempre va en su propio renglón.
+
+Cada renglón que sí absorbe una doble glosa queda en la hoja REVISAR (y en
+«Para revisar» de la pantalla) diciendo con qué se juntó y cuánto baja el
+total, para que la diferencia contra MUTUAL nunca haya que encontrarla sumando.
+
 REGLAS FIJAS DEL FORMATO (ver CLAUDE.md, valen para todas las entidades):
     CTNCENCOS  → siempre vacía
     CROTIPOBJ  → por factura: 0 = ADMINISTRATIVA, 1 = MEDICA, 2 = MIXTA
@@ -98,7 +110,7 @@ from _cruce_dgh import (  # noqa: E402
     traza,
     verificar_reglas,
 )
-from _dinero import a_entero  # noqa: E402
+from _dinero import a_entero, a_texto  # noqa: E402
 
 logger = logging.getLogger("organizar_mutual")
 
@@ -365,12 +377,21 @@ def fusionar_dobles_glosas(objeciones: list[dict], avisar=None) -> list[dict]:
     glosa sino una repetición legítima (dos renglones de verdad de la misma
     cuenta): ahí el bot NO fusiona y avisa, porque juntarlos sí sería borrar
     una objeción.
+
+    Una glosa MÉDICA (CL) nunca se junta: es otra objeción, la pone el
+    auditor médico encima de las de contrato y MUTUAL la cuenta aparte. Lote
+    del 24-09: la estancia 10A004 venía por tarifa (TA2901 $5.226.291) y por
+    inoportunidad quirúrgica (CL0101 $357.700); juntarlas dejó el archivo en
+    $29.159.405 cuando el de MUTUAL suma $29.517.105.
     """
     grupos: dict[tuple, list[dict]] = defaultdict(list)
+    conservar: set[int] = set()
     for o in objeciones:
+        if (o["codigo"] or "")[:2].upper() == GRUPO_CLINICO:
+            conservar.add(id(o))
+            continue
         grupos[(o["cxc"], o["cod_servicio"], o["cantidad"])].append(o)
 
-    conservar: set[int] = set()
     for clave, items in grupos.items():
         if len(items) == 1:
             conservar.add(id(items[0]))
@@ -393,6 +414,16 @@ def fusionar_dobles_glosas(objeciones: list[dict], avisar=None) -> list[dict]:
         ganador["codigos_absorbidos"] = [o["codigo"] for o in items if o is not ganador]
 
     return [o for o in objeciones if id(o) in conservar]
+
+
+def aviso_doble_glosa(fusionadas: list[tuple[str, int]]) -> str:
+    """Lo que dice la hoja REVISAR de un renglón que absorbió otras glosas."""
+    detalle = ", ".join(f"{c} {a_texto(v)}" for c, v in fusionadas)
+    menos = a_texto(sum(v for _, v in fusionadas))
+    return (
+        f"doble glosa: se juntó con {detalle} y se cuenta una sola vez — el archivo "
+        f"queda {menos} por debajo de la suma del de MUTUAL: confirmar contra su total"
+    )
 
 
 # ─── Armado de los renglones ─────────────────────────────────────────────────
@@ -432,18 +463,22 @@ def construir_filas(
             if cruce.linea is not None:
                 slnserpro = cruce.linea.codigo
             if trazas is not None:
-                trazas.append(
-                    traza(
-                        factura=o["cxc"],
-                        codigo_objecion=o["codigo"],
-                        valor=o["valor"],
-                        cod_entidad=o["cod_servicio"],
-                        desc_entidad=o["servicio"],
-                        unitario_entidad=unitario,
-                        observacion=o["observacion"],
-                        cruce=cruce,
-                    )
+                t = traza(
+                    factura=o["cxc"],
+                    codigo_objecion=o["codigo"],
+                    valor=o["valor"],
+                    cod_entidad=o["cod_servicio"],
+                    desc_entidad=o["servicio"],
+                    unitario_entidad=unitario,
+                    observacion=o["observacion"],
+                    cruce=cruce,
                 )
+                if o.get("fusionadas"):
+                    # Sin esto la diferencia contra el total de MUTUAL no se
+                    # veía en ninguna parte: el auditor la encontró sumando.
+                    junto = aviso_doble_glosa(o["fusionadas"])
+                    t["aviso"] = f"{t['aviso']} · {junto}" if t["aviso"] else junto
+                trazas.append(t)
 
         filas.append(
             {
