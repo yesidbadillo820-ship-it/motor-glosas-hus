@@ -90,7 +90,7 @@ function fmtCOP(v){ return '$' + v; }
 function cargarConceptoDeFactura(k){ _textarea.value = 'TEXTO DE LA GLOSA DEL CONCEPTO ' + k; }
 
 // ── analizar() con el mismo contrato que el real ──────────────────────────
-var FALLAN = [], DETENER_EN = 0, LLAMADAS = [], _id = 5000;
+var FALLAN = [], BLOQUEADOS = [], DETENER_EN = 0, LLAMADAS = [], _id = 5000;
 async function analizar(){
   var quien = _textarea.value.replace('TEXTO DE LA GLOSA DEL CONCEPTO ', '');
   LLAMADAS.push(quien);
@@ -99,7 +99,8 @@ async function analizar(){
   if(FALLAN.indexOf(quien) !== -1){ window._ultimoErrorAnalisis = 'falla de prueba de ' + quien; return; }
   _id++;
   lastResult = { glosa_id: _id, dictamen: 'DICTAMEN DE ' + quien, codigo_glosa: 'X',
-                 valor_objetado: '$0', paciente: 'P', tipo: 'T' };
+                 valor_objetado: '$0', paciente: 'P', tipo: 'T',
+                 bloqueado_para_radicar: BLOQUEADOS.indexOf(quien) !== -1 };
   _area.innerHTML = '<div>DICTAMEN DE ' + quien + '</div>' + '.'.repeat(300);
   return true;
 }
@@ -256,3 +257,37 @@ class TestLoQueNoSeDebePermitir:
 """,
         )
         assert r["resultados"] == []
+
+
+class TestConUnBloqueoNadaDiceListo:
+    """Etapa 8 (06-10). Al terminar el lote, el resumen decía «✓ Lote
+    completado… listo para radicar ante la EPS» aunque los conceptos dijeran
+    «NO LISTO PARA RADICAR». Con un bloqueo, ningún indicador dice listo
+    (decisión del 28-09)."""
+
+    def _pantalla(self, tmp_path, bloqueados: str) -> dict:
+        return _correr(
+            tmp_path,
+            """
+  window._factura_conceptos = conceptos(3);
+  BLOQUEADOS = """
+            + bloqueados
+            + """;
+  responderTodosLosConceptos();
+  await esperarQueTermine();
+  process.stdout.write(JSON.stringify(informe()));
+""",
+        )
+
+    def test_con_un_concepto_no_listo_el_resumen_no_dice_listo(self, tmp_path):
+        r = self._pantalla(tmp_path, "['c2']")
+        assert "listo para radicar ante la EPS" not in r["pantalla"]
+        assert "✓ Lote completado" not in r["pantalla"]
+        assert "⚠ Lote completado — 3 dictámenes generados" in r["pantalla"]
+        assert "1 de ellos dicen «NO LISTO PARA RADICAR»" in r["pantalla"]
+        assert r["estados"] == {"1": "listo", "2": "no_listo", "3": "listo"}
+
+    def test_sin_bloqueos_sigue_igual(self, tmp_path):
+        r = self._pantalla(tmp_path, "[]")
+        assert "✓ Lote completado — 3 dictámenes generados" in r["pantalla"]
+        assert "listo para radicar ante la EPS" in r["pantalla"]

@@ -123,18 +123,12 @@ function medirContraste(zonas) {
   return { fallas, medidos, saltados };
 }
 
-// La pantalla baja de internet la librería de gráficos (cdn.jsdelivr.net) y
-// las letras (fonts.googleapis.com). Sin red, el tablero falla y sale «No se
-// pudo cargar: el tablero» al entrar. La prueba no depende de internet: a los
-// gráficos se les da una librería de mentira que no dibuja nada, y a las
-// letras, una hoja vacía (se usan las del sistema).
+// Las letras vienen de internet (fonts.googleapis.com); sin red, se usan las
+// del sistema: la prueba les da una hoja vacía. La librería de gráficos ya NO
+// se le simula: desde el 06-10 (etapa 8) la sirve el propio motor, y si algún
+// día la pantalla vuelve a pedirla a internet, este contenedor sin red lo nota
+// («No se pudo cargar: el tablero» al entrar).
 async function sinInternet(contexto) {
-  await contexto.route('**/cdn.jsdelivr.net/**', (r) =>
-    r.fulfill({
-      contentType: 'application/javascript',
-      body: 'window.Chart=function(){return{destroy:function(){},update:function(){}}};',
-    })
-  );
   await contexto.route('**/fonts.googleapis.com/**', (r) => r.fulfill({ contentType: 'text/css', body: '' }));
   await contexto.route('**/fonts.gstatic.com/**', (r) => r.abort());
 }

@@ -273,7 +273,10 @@ def test_la_pantalla_de_verdad(tmp_path):
         fallas.append(f"al seguir, el tablero dice {al_seguir['titulo']!r}")
     if al_seguir["numeros"] != [1, 2, 3] or len(al_seguir["acordeon"]) != 3:
         fallas.append(f"al seguir, el resultado no trae los 3 en orden: {al_seguir['acordeon']}")
-    if al_seguir["encabezado"] != "✓ Lote completado — 3 dictámenes generados":
+    # Con un concepto «no listo», el resumen no lleva el visto bueno verde
+    # (etapa 8: con un bloqueo, ningún indicador dice listo).
+    marca = "⚠" if any("No listo" in e for e in al_seguir["estados"]) else "✓"
+    if al_seguir["encabezado"] != f"{marca} Lote completado — 3 dictámenes generados":
         fallas.append(f"al seguir, el resumen dice {al_seguir['encabezado']!r}")
     if lote["avisos_por_concepto"]:
         fallas.append(f"en el lote salieron avisos por concepto: {lote['avisos_por_concepto']}")
@@ -391,7 +394,8 @@ class TestEnElCodigo:
         pronombres = re.compile(r"(?<![\w-])(?:tu|tus|te|ti|contigo|vas|vos)(?![\w-])", re.I)
         pegados = re.compile(
             r"\b(?:Pedile|Pegalo|Llenalo|cambialo|imprimila|atendelas|Mostrame|Buscame|"
-            r"Fijate|Decime|Contame|Avisame|Mandame|Pasame|Repite|Imprime o guarda)\b",
+            r"Fijate|Decime|Contame|Avisame|Mandame|Pasame|Repite|Imprime o guarda|"
+            r"desplázate|fíjate|asegúrate|acuérdate|olvídate|dirígete|suscríbete)\b",
             re.I,
         )
         hallados = []
@@ -511,3 +515,26 @@ class TestEnElCodigo:
             0
         ]
         assert "showLoading" not in regenerar and "_esperaEnResultado(" in regenerar
+
+    def test_ningun_aviso_dice_http_a_secas(self, html):
+        """Etapa 8 (06-10): 66 avisos de la página y 6 de healthtech.js decían
+        «HTTP 500» cuando el servidor no explicaba el error. Ahora lo dicen en
+        palabras, con `_respuestaSinExplicacion`."""
+        import re as _re
+
+        healthtech = HEALTHTECH.read_text(encoding="utf-8")
+        for nombre, texto in (("index.html", html), ("healthtech.js", healthtech)):
+            sueltos = _re.findall(r"'HTTP ' ?\+ ?\w+\.status", texto)
+            assert not sueltos, f"{nombre}: {sueltos[:3]}"
+        assert "Error: HTTP " not in html
+        assert "window._respuestaSinExplicacion" in healthtech
+
+    def test_el_verde_de_la_paleta_existe_y_se_lee(self, html):
+        """Etapa 8 (06-10): --c-verde se usaba en nueve sitios y nunca estuvo
+        definido: todos caían en #16a34a, 3,3 a 1 como letra."""
+        raiz = html.split(":root{", 1)[1].split("}", 1)[0]
+        oscuro = html.split("body.dark{", 1)[1].split("}", 1)[0]
+        papel = html.split("body.dark #p-analizar .result-area{", 1)[1].split("}", 1)[0]
+        assert "--c-verde:#047857;" in raiz
+        assert "--c-verde:#4ade80;" in oscuro
+        assert "--c-verde:#047857;" in papel
