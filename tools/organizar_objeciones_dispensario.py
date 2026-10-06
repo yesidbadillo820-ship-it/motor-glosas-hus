@@ -72,6 +72,11 @@ from pathlib import Path
 # El motor del cruce contra el DGH es común a los bots (ver tools/_cruce_dgh.py).
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    OMITIDO_SIN_FACTURA,
+    OMITIDO_TOTAL,
+    anotar_omitido,
+    avisos_de_omitidos,
+    es_renglon_de_total,
     escribir_reporte_cruce,
     factura_larga,
     leer_servicios_dgh,
@@ -380,8 +385,12 @@ def codigo_y_concepto(texto: str) -> tuple[str, str]:
     return "", t
 
 
-def leer_excel_glosa_inicial(ruta: Path) -> list[dict]:
-    """Lee el Excel de glosa inicial y devuelve una lista de objeciones."""
+def leer_excel_glosa_inicial(ruta: Path, omitidos: list[dict] | None = None) -> list[dict]:
+    """Lee el Excel de glosa inicial y devuelve una lista de objeciones.
+
+    Lo que no es objeción (el renglón TOTAL del pie, una fila con valor pero
+    sin factura) no entra, y se anota en `omitidos` para avisarlo.
+    """
     from openpyxl import load_workbook
 
     wb = load_workbook(filename=str(ruta), data_only=True, read_only=True)
@@ -411,7 +420,12 @@ def leer_excel_glosa_inicial(ruta: Path) -> list[dict]:
             if fila is None:
                 continue
             factura = str(dato(fila, "factura") or "").strip()
+            if es_renglon_de_total(factura):
+                anotar_omitido(omitidos, n, OMITIDO_TOTAL, dato(fila, "valor"), factura)
+                continue
             if not factura:
+                if _to_int(dato(fila, "valor")) or str(dato(fila, "codigo") or "").strip():
+                    anotar_omitido(omitidos, n, OMITIDO_SIN_FACTURA, dato(fila, "valor"))
                 continue
             codigo, concepto = codigo_y_concepto(str(dato(fila, "codigo") or ""))
             objeciones.append(
@@ -680,14 +694,17 @@ def procesar_excel(
         )
 
     logger.info("Leyendo glosa inicial del Dispensario: %s", entrada.name)
+    omitidos: list[dict] = []
     try:
-        objeciones = leer_excel_glosa_inicial(entrada)
+        objeciones = leer_excel_glosa_inicial(entrada, omitidos)
     except ValueError as e:
         logger.error(str(e))
         return 2
     if not objeciones:
         logger.error("No se encontró ninguna objeción en %s", entrada.name)
         return 1
+    for aviso in avisos_de_omitidos(omitidos, sum(o["valor"] for o in objeciones)):
+        logger.warning("  ⚠ %s", aviso)
 
     sin_codigo = [o for o in objeciones if not o["codigo"]]
     if sin_codigo:

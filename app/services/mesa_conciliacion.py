@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -57,7 +58,19 @@ CAMPOS_EDITABLES = (
     "centro_costo",
     "cuenta_contable",
     "concepto_nota",
+    "valor_refacturar",
 )
+_CAMPOS_DINERO = ("acepta_ips", "levanta_entidad", "ratificado", "valor_refacturar")
+
+# Las cuatro firmas del modelo 2026, en el orden de sus casillas: arriba las
+# del hospital (como en el acta N° 868), abajo las de la entidad.
+CASILLAS_DE_FIRMA = (
+    "Técnico de glosas",
+    "Auditor médico",
+    "Por la entidad",
+    "Por la entidad",
+)
+_DATOS_DE_FIRMA = ("nombre", "cargo", "correo")
 
 
 def _dinero(valor: Any) -> float:
@@ -189,6 +202,12 @@ def _aviso_del_renglon(linea: Any, avisos: dict[str, list[str]]) -> Optional[str
     return " · ".join(avisos.get(linea.factura, []))[:1000] or None
 
 
+def _sabido(valor: str) -> str:
+    """«N/A» es lo que el acta escribe cuando NO se sabe: no es un dato."""
+    texto = (valor or "").strip()
+    return "" if texto.upper() in ("N/A", "NA", "-") else texto
+
+
 def abrir_con(
     db: Any,
     resultado: armador.Resultado,
@@ -219,6 +238,8 @@ def abrir_con(
         estado=MESA_ABIERTA,
         creado_por=(usuario or "")[:200],
         facturas_en_lista=facturas_en_lista,
+        # Un acta ya empezada trae sus firmas: se siguen usando.
+        firmas=_firmas_a_texto(resultado.acta.firmas) if resultado.acta.firmas else None,
     )
     db.add(mesa)
     db.flush()
@@ -242,13 +263,17 @@ def abrir_con(
                 glosa_inicial=linea.glosa_inicial,
                 tipificacion=linea.tipificacion[:30],
                 tipo_glosa=linea.tipo_glosa[:30],
+                valor_aceptado_tramite=_dinero(linea.valor_aceptado_tramite),
+                abogado=(linea.abogado or "")[:200] or None,
                 acepta_ips=_dinero(linea.acepta_ips),
                 levanta_entidad=_dinero(linea.levanta_entidad),
                 ratificado=_dinero(linea.ratificado),
                 texto_conciliacion=(linea.texto_conciliacion or "")[:1000] or None,
+                valor_refacturar=_dinero(linea.valor_refacturar),
                 aviso=_aviso_del_renglon(linea, avisos),
-                centro_costo=centro[:200] or None,
-                cuenta_contable=cuenta[:30] or None,
+                # Lo que traiga el acta empezada manda; si no, lo del DGH.
+                centro_costo=((_sabido(linea.centro_costo) or centro)[:200]) or None,
+                cuenta_contable=((_sabido(linea.cuenta_contable) or cuenta)[:30]) or None,
                 concepto_nota=concepto[:10] or None,
             )
         )
@@ -306,13 +331,28 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
         if campo not in cambios:
             continue
         valor = cambios[campo]
-        if campo in ("acepta_ips", "levanta_entidad", "ratificado"):
+        if campo in _CAMPOS_DINERO:
             setattr(linea, campo, _dinero(valor))
         else:
             texto = str(valor or "").strip()
             setattr(
                 linea, campo, texto[:1000] if campo == "texto_conciliacion" else texto[:200] or None
             )
+
+    # El ratificado se calcula solo, como en el modelo 2026 (decisión de
+    # Yesid, 06-10-2026): lo que entró a la mesa menos lo que acepta la IPS y
+    # lo que levanta la EPS. Se calcula apenas se escribe algo en el renglón
+    # —un valor o el texto de lo acordado—, y solo si no lo mandaron escrito
+    # («Ratifica todo» sí lo manda). Un renglón sin tocar sigue sin decidir.
+    decide = ("acepta_ips", "levanta_entidad", "texto_conciliacion")
+    if any(c in cambios for c in decide) and "ratificado" not in cambios:
+        linea.ratificado = round(
+            max(
+                0.0,
+                linea.por_conciliar - (linea.acepta_ips or 0.0) - (linea.levanta_entidad or 0.0),
+            ),
+            2,
+        )
 
     # Si el auditor resolvió lo que faltaba, el aviso ya no aplica.
     if linea.tipo_glosa and armador._MARCA_FALTA_HUMANO not in (linea.tipo_glosa or ""):
@@ -324,9 +364,7 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
         "linea_id": linea.id,
         # Lo que quedó guardado, ya leído en pesos: la pantalla lo muestra
         # así para que el auditor vea al instante cómo se entendió lo escrito.
-        "valores": {
-            c: getattr(linea, c) or 0.0 for c in ("acepta_ips", "levanta_entidad", "ratificado")
-        },
+        "valores": {c: getattr(linea, c) or 0.0 for c in _CAMPOS_DINERO},
         "pendiente": linea.pendiente,
         "repartido": round(
             (linea.acepta_ips or 0) + (linea.levanta_entidad or 0) + (linea.ratificado or 0), 2
@@ -342,6 +380,9 @@ def resumen(db: Any, mesa_id: int) -> dict:
         "lineas": len(lineas),
         "facturas": len({x.factura_clave for x in lineas}),
         "glosado": suma("glosa_inicial"),
+        "aceptado_en_tramite": suma("valor_aceptado_tramite"),
+        "por_conciliar": round(sum(x.por_conciliar for x in lineas), 2),
+        "valor_refacturar": suma("valor_refacturar"),
         "acepta_ips": suma("acepta_ips"),
         "levanta_entidad": suma("levanta_entidad"),
         "ratificado": suma("ratificado"),
@@ -377,6 +418,17 @@ def a_acta(db: Any, mesa: MesaConciliacionRecord) -> Acta:
             levanta_entidad=x.levanta_entidad or 0.0,
             ratificado=x.ratificado or 0.0,
             texto_conciliacion=x.texto_conciliacion or "",
+            # Las columnas del modelo 2026 que deben ir llenas (Yesid,
+            # 06-10-2026). La observación de la nota crédito es el texto de
+            # la conciliación cuando el hospital acepta algo, como en el
+            # acta N° 868; el centro de costo y la cuenta salen del DGH, y
+            # si no se saben se escribe N/A, como en esa misma acta.
+            observacion_nc=(x.texto_conciliacion or "") if (x.acepta_ips or 0) > 0 else "",
+            abogado=x.abogado or "",
+            valor_aceptado_tramite=x.valor_aceptado_tramite or 0.0,
+            centro_costo=x.centro_costo or "N/A",
+            cuenta_contable=x.cuenta_contable or "N/A",
+            valor_refacturar=x.valor_refacturar or 0.0,
         )
         for n, x in enumerate(lineas_de(db, mesa.id))
     ]
@@ -385,9 +437,74 @@ def a_acta(db: Any, mesa: MesaConciliacionRecord) -> Acta:
         razon_social=mesa.razon_social or "",
         periodo=mesa.periodo or "",
         cantidad_facturas_declarada=len({x.factura for x in lineas}),
-        valor_a_conciliar_declarado=round(sum(x.glosa_inicial for x in lineas), 2),
+        valor_a_conciliar_declarado=round(sum(x.por_conciliar for x in lineas), 2),
         lineas=lineas,
+        firmas=firmas_de(mesa),
     )
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Las firmas del acta
+# ═══════════════════════════════════════════════════════════════════════
+
+
+def _firmas_a_texto(firmas: list[dict]) -> str:
+    limpias = []
+    for n in range(len(CASILLAS_DE_FIRMA)):
+        firma = firmas[n] if n < len(firmas) and isinstance(firmas[n], dict) else {}
+        limpias.append({d: str(firma.get(d) or "").strip()[:200] for d in _DATOS_DE_FIRMA})
+    return json.dumps(limpias, ensure_ascii=False)
+
+
+def firmas_de(mesa: MesaConciliacionRecord) -> list[dict]:
+    """Las cuatro firmas de la mesa, siempre cuatro (vacías si no hay)."""
+    try:
+        guardadas = json.loads(mesa.firmas or "[]")
+    except (TypeError, ValueError):
+        guardadas = []
+    return json.loads(_firmas_a_texto(guardadas if isinstance(guardadas, list) else []))
+
+
+def guardar_firmas(db: Any, mesa_id: int, firmas: list[dict], usuario: str = "") -> dict:
+    """Quién firma el acta. Se puede escribir también con la mesa cerrada:
+    las firmas no cambian ninguna cifra, y a veces se saben al final."""
+    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    if mesa is None:
+        return {"estado": "no_existe"}
+    mesa.firmas = _firmas_a_texto(firmas)
+    db.commit()
+    logger.info(f"[MESA] firmas de la mesa {mesa_id} por={usuario}")
+    return {"estado": "guardadas", "firmas": firmas_de(mesa)}
+
+
+def firmantes_usados(db: Any, nit: str = "", limite: int = 200) -> dict:
+    """Quién ha firmado antes, para escogerlo en vez de escribirlo otra vez.
+
+    Las del hospital, de todas las mesas; las de la entidad, solo de las
+    mesas con esa misma entidad (por NIT): el auditor de una EPS no firma
+    por otra.
+    """
+    mesas = (
+        db.query(MesaConciliacionRecord.nit, MesaConciliacionRecord.firmas)
+        .filter(MesaConciliacionRecord.firmas.isnot(None))
+        .order_by(MesaConciliacionRecord.id.desc())
+        .limit(limite)
+        .all()
+    )
+    hospital: dict[str, dict] = {}
+    entidad: dict[str, dict] = {}
+    nit = (nit or "").strip()
+    for nit_mesa, texto in mesas:
+        firmas = firmas_de(MesaConciliacionRecord(firmas=texto))
+        for n, firma in enumerate(firmas):
+            clave = firma["nombre"].upper()
+            if not clave:
+                continue
+            if n < 2:
+                hospital.setdefault(clave, firma)
+            elif nit and (nit_mesa or "").strip() == nit:
+                entidad.setdefault(clave, firma)
+    return {"hospital": list(hospital.values()), "entidad": list(entidad.values())}
 
 
 def cerrar(db: Any, mesa_id: int, usuario: str = "") -> dict:

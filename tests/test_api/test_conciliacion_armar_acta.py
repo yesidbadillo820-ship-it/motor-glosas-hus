@@ -29,7 +29,7 @@ from app.models.db import ConciliacionTipificacionRecord, UsuarioRecord
 from tests.test_services.test_acta_un_solo_archivo import SOS, _hoja_de_trabajo
 
 RAIZ = Path(__file__).resolve().parents[2]
-MODELO = RAIZ / "plantillas" / "ACTA_SINAC_modelo.xlsm"
+MODELO = RAIZ / "plantillas" / "ACTA_SINAC_2026.xlsx"
 HTML = (RAIZ / "static" / "index.html").read_text(encoding="utf-8")
 
 CABECERA = [

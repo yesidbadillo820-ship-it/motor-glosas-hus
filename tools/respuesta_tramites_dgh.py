@@ -49,18 +49,33 @@ from __future__ import annotations
 
 import argparse
 import sys
+import traceback
 from datetime import datetime
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
+
+def _salir_con_aviso(mensaje: str) -> None:
+    """Muestra el aviso y espera Enter antes de cerrar.
+
+    El .bat de este bot no tiene pausa: sin esto, la ventana se cerraba sola y
+    el auditor no alcanzaba a leer qué faltaba.
+    """
+    print(mensaje)
+    try:
+        input("\n  Presiona Enter para salir...")
+    except EOFError:
+        pass
+    sys.exit(1)
+
+
 try:
     import openpyxl
     from openpyxl.utils import get_column_letter
 except ImportError:  # pragma: no cover
-    print("Falta openpyxl. Instalar con:  py -m pip install openpyxl")
-    sys.exit(1)
+    _salir_con_aviso("Falta openpyxl. Instalar con:  py -m pip install openpyxl")
 
 try:
     from consolidar_coosalud import (
@@ -80,8 +95,7 @@ try:
         norm_texto,
     )
 except ImportError:
-    print("ERROR: falta consolidar_coosalud.py en la misma carpeta que este script.")
-    sys.exit(1)
+    _salir_con_aviso("ERROR: falta consolidar_coosalud.py en la misma carpeta que este script.")
 
 # Nombres EXACTOS del archivo de ejemplo del área (incluye espacios finales
 # en las dos primeras — así vienen en la plantilla real y así se respetan).
@@ -515,6 +529,15 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    codigo = main()
+    codigo = 1
+    try:
+        codigo = main()
+    except KeyboardInterrupt:
+        print("\n  Cancelado por el usuario.")
+    except Exception:
+        # Un error inesperado se muestra entero y la ventana espera: antes se
+        # cerraba sola y el auditor no alcanzaba a ver qué pasó.
+        print("\n  ERROR INESPERADO (copie todo esto y péguelo en el chat):\n")
+        traceback.print_exc()
     pedir("\n  Presiona Enter para salir...")
     raise SystemExit(codigo)

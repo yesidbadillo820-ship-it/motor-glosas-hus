@@ -29,7 +29,7 @@ import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
-from _dinero import a_entero
+from _dinero import a_entero, a_texto
 
 # ─── Columnas del export de servicios facturados del DGH ─────────────────────
 
@@ -855,6 +855,11 @@ def verificar_reglas(
     3. `CROTIPOBJ` igual para toda la factura y acorde a sus grupos de glosa:
        0 = ADMINISTRATIVA (sólo TA/FA/SO/AU/CO…), 1 = MEDICA (sólo CL),
        2 = MIXTA (CL junto con administrativas).
+    4. Todo renglón lleva número de factura (`CRNCXC`). El DGH no recibe un
+       renglón sin él. Se agregó el 06-10-2026: el renglón «TOTAL» del pie del
+       archivo de la entidad entraba como objeción en diez bots, con «TOTAL»
+       por factura, y las filas sin factura entraban vacías en FAMISANAR,
+       SAVIA y SALUD TOTAL. Ninguna regla lo veía.
 
     Cada renglón es un dict con: factura, slnserpro, ctncencos, crotipobj y
     codigo_glosa. Puede traer además `grupos` (los grupos TA/CL/FA… que el
@@ -869,6 +874,16 @@ def verificar_reglas(
         fallas.append(
             f"CTNCENCOS: {len(con_centro)} renglón(es) traen dato y debe ir vacía "
             f"(primera factura: {con_centro[0].get('factura')})."
+        )
+
+    sin_numero = [r for r in renglones if not _RE_DIGITO.search(str(r.get("factura") or ""))]
+    if sin_numero:
+        vistas = sorted({str(r.get("factura") or "").strip() or "vacía" for r in sin_numero})
+        fallas.append(
+            f"CRNCXC: {len(sin_numero)} renglón(es) sin número de factura "
+            f"({', '.join('«' + v + '»' for v in vistas[:5])}). El DGH no los recibe: "
+            "revise el archivo de la entidad (un renglón de TOTAL, o una celda de "
+            "FACTURA vacía o combinada con la de arriba)."
         )
 
     if servicios_dgh is not None:
@@ -913,8 +928,8 @@ def verificar_reglas(
                 avisar(f"  ✗ REGLA INCUMPLIDA — {f}")
         else:
             avisar(
-                "  ✓ Reglas verificadas: CTNCENCOS vacía, ningún SLNSERPRO inventado "
-                "y CROTIPOBJ correcto en todas las facturas."
+                "  ✓ Reglas verificadas: CTNCENCOS vacía, ningún SLNSERPRO inventado, "
+                "CROTIPOBJ correcto y todo renglón con su número de factura."
             )
     return fallas
 
@@ -953,6 +968,114 @@ def avisos_de_valor(
                 f"facturó ${facturado:,} — ${suma - facturado:,} de más. Revisar si "
                 "glosaron dos veces el mismo renglón."
             )
+    return avisos
+
+
+# ─── Renglones del archivo de la entidad que no son objeciones ──────────────
+#
+# 06-10-2026. Los revisores encontraron con archivos armados a propósito, y se
+# comprobó en diez bots, que el renglón «TOTAL» del pie del Excel de la entidad
+# entraba como una objeción más, con «TOTAL» por factura: el total del archivo
+# salía más del doble y el DGH lo habría rechazado entero. Y que en CAJACOPI,
+# CAPITAL, MUTUAL, NORSALUD, SANITAS y el Dispensario, una fila con código y
+# valor pero sin número de factura (por ejemplo, una celda combinada con la
+# de arriba) se saltaba sin avisar. No se ha visto en un lote real.
+#
+# Lo que no es objeción no entra al archivo, pero NUNCA en silencio: cada bot
+# lo anota en `omitidos` y la pantalla y la consola lo muestran, con la cifra.
+
+OMITIDO_TOTAL = "total"
+OMITIDO_SIN_FACTURA = "sin_factura"
+
+_RE_DIGITO = re.compile(r"\d")
+_RE_RENGLON_DE_TOTAL = re.compile(r"^(?:SUB\s*|GRAN\s+)?TOTAL(?:ES)?\b", re.IGNORECASE)
+_RE_SUBTOTAL = re.compile(r"^SUB\s*TOTAL", re.IGNORECASE)
+
+
+def es_renglon_de_total(texto: object) -> bool:
+    """La celda de FACTURA dice «TOTAL», «TOTALES», «SUBTOTAL» o «GRAN TOTAL».
+
+    Es el pie del archivo de la entidad, no una objeción. Un número de factura
+    real nunca empieza así.
+    """
+    return bool(_RE_RENGLON_DE_TOTAL.match(str(texto or "").strip()))
+
+
+def anotar_omitido(
+    omitidos: list[dict] | None,
+    fila_excel: int | None,
+    motivo: str,
+    valor: object = 0,
+    texto: str = "",
+    renglon: int | None = None,
+) -> None:
+    """Anota un renglón del archivo de la entidad que no entra al de OBJECIONES.
+
+    `fila_excel` es la fila de la hoja. Si el bot no la conoce (el de VCO quita
+    las filas vacías al leer), se da `renglon`: su puesto entre los renglones
+    con datos del acta. Así el número que ve el auditor siempre se puede buscar.
+    """
+    if omitidos is not None:
+        omitidos.append(
+            {
+                "fila_excel": fila_excel,
+                "renglon": renglon,
+                "motivo": motivo,
+                "valor": a_entero(valor),
+                "texto": texto,
+            }
+        )
+
+
+def _donde(omitidos: list[dict]) -> str:
+    """«fila 6», «filas 4, 9» o «renglones 4, 9 del acta» (hasta diez)."""
+    con_fila = all(o.get("fila_excel") for o in omitidos)
+    numeros = [o["fila_excel"] if con_fila else o.get("renglon") for o in omitidos]
+    lista = ", ".join(str(x) for x in numeros[:10]) + ("…" if len(numeros) > 10 else "")
+    if con_fila:
+        return f"{'fila' if len(numeros) == 1 else 'filas'} {lista}"
+    return f"{'renglón' if len(numeros) == 1 else 'renglones'} {lista} del acta"
+
+
+def avisos_de_omitidos(omitidos: list[dict], suma_objeciones: object) -> list[str]:
+    """Lo que no entró al archivo, dicho en una línea por clase y con la cifra.
+
+    Si el archivo de la entidad trae su renglón de TOTAL, se compara con la suma
+    de las objeciones que sí entraron: así un renglón perdido se nota (a MUTUAL
+    el 24-09 le faltaron $357.700 y solo se supo sumando a mano).
+    """
+    suma = a_entero(suma_objeciones)
+    avisos: list[str] = []
+    totales = [o for o in omitidos if o["motivo"] == OMITIDO_TOTAL]
+    general = [o for o in totales if not _RE_SUBTOTAL.match(o.get("texto") or "")]
+    if general:
+        t = general[-1]
+        diferencia = t["valor"] - suma
+        estado = (
+            "cuadra."
+            if diferencia == 0
+            else f"NO CUADRA por {a_texto(abs(diferencia))} "
+            f"({'faltan' if diferencia > 0 else 'sobran'} en el archivo para el DGH)."
+        )
+        avisos.append(
+            f"El archivo de la entidad trae un renglón de TOTAL ({_donde([t])}, "
+            f"{a_texto(t['valor'])}) que no se tomó como objeción. Las objeciones suman "
+            f"{a_texto(suma)}: {estado}"
+        )
+    otros = [o for o in totales if o not in general[-1:]]
+    if otros:
+        avisos.append(
+            f"{len(otros)} renglón(es) más de TOTAL o SUBTOTAL no se tomaron como "
+            f"objeción ({_donde(otros)})."
+        )
+    sin_factura = [o for o in omitidos if o["motivo"] == OMITIDO_SIN_FACTURA]
+    if sin_factura:
+        avisos.append(
+            f"{len(sin_factura)} renglón(es) con código o valor pero SIN número de "
+            f"factura no entraron al archivo ({_donde(sin_factura)}; suman "
+            f"{a_texto(sum(o['valor'] for o in sin_factura))}). Revíselos en el archivo "
+            "de la entidad: puede ser una celda de FACTURA combinada con la de arriba."
+        )
     return avisos
 
 

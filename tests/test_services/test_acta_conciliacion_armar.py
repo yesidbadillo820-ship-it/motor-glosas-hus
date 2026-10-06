@@ -49,7 +49,7 @@ from app.services.acta_conciliacion_armar import (
 )
 from app.services.acta_conciliacion_excel import leer_acta, revisar
 
-MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_modelo.xlsm"
+MODELO = Path(__file__).resolve().parents[2] / "plantillas" / "ACTA_SINAC_2026.xlsx"
 
 # Los encabezados tal como los manda la EPS del Dispensario.
 CABECERA_EPS = [
@@ -352,7 +352,7 @@ class TestLaMemoria:
 
 
 # ══════════════════════════════════════════════════════════════════════════
-@pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_modelo.xlsm")
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_2026.xlsx")
 class TestElArchivoQueSaleAlaMesa:
     def _acta(self):
         eps = leer_archivo_eps(
@@ -413,7 +413,10 @@ class TestElArchivoQueSaleAlaMesa:
         acta = leer_acta(libro)
         assert acta.razon_social and "DISPENSARIO" in acta.razon_social.upper()
         assert acta.cantidad_facturas_declarada == 3
-        assert acta.valor_a_conciliar_declarado == r.acta.valor_a_conciliar_declarado
+        # En el modelo 2026, «VALOR A CONCILIAR» es la suma de la columna
+        # PENDIENTE POR CONCILIAR (M9 = M13): una fórmula, que Excel calcula.
+        ws = openpyxl.load_workbook(BytesIO(libro))["ACTA"]
+        assert ws["M9"].value == f"=M{acta.fila_total}"
 
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -428,7 +431,9 @@ def _generar(n_lineas: int = 3) -> bytes:
 def _problemas_del_paquete(crudo: bytes) -> list[str]:
     """Lo que hace que Excel abra un libro diciendo «[Reparado]», revisado
     sin Excel: piezas sin tipo, enlaces a piezas que no están, piezas que
-    nadie usa y nombres que apuntan a una hoja equivocada."""
+    nadie usa, nombres que apuntan a una hoja equivocada y selecciones en un
+    panel que la hoja no tiene (el aviso de «recuperar contenido» del
+    06-10-2026)."""
     import posixpath
     import re
     import zipfile
@@ -465,6 +470,11 @@ def _problemas_del_paquete(crudo: bytes) -> list[str]:
             problemas.append(f"{n} no tiene tipo declarado")
         if n.endswith(".xml"):
             ElementTree.fromstring(z.read(n))  # que sea XML bien formado
+    for n in sorted(partes):
+        if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n):
+            hoja = z.read(n).decode("utf-8")
+            if re.search(r'<selection [^>]*pane="', hoja) and "<pane " not in hoja:
+                problemas.append(f"{n} tiene una selección en un panel que no existe")
     libro = z.read("xl/workbook.xml").decode("utf-8")
     hojas = re.findall(r'<sheet [^>]*name="([^"]+)"', libro)
     for nombre, local, ref in re.findall(
@@ -477,7 +487,7 @@ def _problemas_del_paquete(crudo: bytes) -> list[str]:
     return problemas
 
 
-@pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_modelo.xlsm")
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_2026.xlsx")
 class TestElActaNoSaleReparada:
     """CASO REAL (06-10-2026): Yesid abrió «ACTA_SINAC_6.xlsm» y Excel dijo
     «[Reparado]». Ya había pasado el 07-09: openpyxl no edita el .xlsm, lo
@@ -498,31 +508,50 @@ class TestElActaNoSaleReparada:
         como antes (con las macros y las piezas repuestas a mano)."""
         import zipfile
 
-        modelo = MODELO.read_bytes()
         viejo = BytesIO()
         with zipfile.ZipFile(BytesIO(_generar(3))) as nuevo, zipfile.ZipFile(viejo, "w") as z:
             for n in nuevo.namelist():
                 z.writestr(n, nuevo.read(n))
             z.writestr(
                 "xl/ctrlProps/ctrlProp1.xml",
-                zipfile.ZipFile(BytesIO(modelo)).read("xl/ctrlProps/ctrlProp1.xml"),
+                '<formControlPr xmlns="http://schemas.microsoft.com/office/spreadsheetml'
+                '/2009/9/main" objectType="Button" lockText="1"/>',
             )
         assert any("suelta" in p for p in _problemas_del_paquete(viejo.getvalue()))
 
+    def test_el_acta_que_pedia_recuperar_contenido_si_tenia_la_seleccion_huerfana(self):
+        """CASO REAL (06-10-2026), ACTA_SINAC_10_OPTIMIZADA.xlsx: «siempre
+        que descargo me sale eso de arreglar». El revisor ve la causa: una
+        selección en el panel «bottomLeft» de una hoja sin paneles."""
+        wb = openpyxl.load_workbook(BytesIO(_generar(3)))
+        wb["ACTA"].freeze_panes = None  # lo que hacía el acta desde el #874
+        buf = BytesIO()
+        wb.save(buf)
+        assert any("panel" in p for p in _problemas_del_paquete(buf.getvalue()))
+
+    @pytest.mark.parametrize("n", [1, 9])
+    def test_el_excel_optimizado_tampoco_tiene_nada_que_reparar(self, n):
+        from app.services.acta_conciliacion_excel import optimizar
+
+        optimizado, _ = optimizar(_generar(n), es_xlsm=False)
+        assert _problemas_del_paquete(optimizado) == []
+
     def test_no_trae_el_vinculo_al_libro_de_otro_pc(self):
-        """Hoja2 del modelo tenía 260 fórmulas contra un libro del disco D:;
-        Excel preguntaba «¿actualizar vínculos?» en cada acta."""
+        """Hoja2 del modelo viejo tenía 260 fórmulas contra un libro del
+        disco D:; Excel preguntaba «¿actualizar vínculos?» en cada acta."""
         libro = openpyxl.load_workbook(BytesIO(_generar(3)))
-        assert libro.sheetnames == ["ACTA", "GLOSAS", "TRAMITES", "NOTAS"]
+        assert libro.sheetnames == ["ACTA"]
         assert libro._external_links == []
 
     def test_el_area_de_impresion_termina_en_el_pie(self):
-        """El acta se imprime para firmarla."""
+        """El acta se imprime para firmarla: el área llega hasta el pie del
+        modelo (sus cuatro firmas, si nadie las escribió)."""
         ws = openpyxl.load_workbook(BytesIO(_generar(3)))["ACTA"]
-        assert str(ws.print_area).endswith(f"${ws.max_row}")
+        pie = TestElActaSaleDelTamanoExacto._pie(ws)
+        assert str(ws.print_area).endswith(f"$X${pie + 32}")
 
 
-@pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_modelo.xlsm")
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_2026.xlsx")
 class TestElActaSaleDelTamanoExacto:
     """CASO REAL (06-10-2026, mesa con S.O.S.). Yesid: «corregir todos estos
     espacios». El modelo trae 260 renglones fijos: el acta de 9 salía con
@@ -534,7 +563,11 @@ class TestElActaSaleDelTamanoExacto:
 
     @staticmethod
     def _pie(ws) -> int:
-        return next(r for r in range(12, ws.max_row + 1) if ws.cell(r, 9).value == "TOTALES")
+        return next(
+            r
+            for r in range(12, ws.max_row + 1)
+            if str(ws.cell(r, 9).value or "").strip().startswith("TOTAL")
+        )
 
     @pytest.mark.parametrize("n", [1, 9, 260, 300])
     def test_los_totales_van_justo_debajo_del_ultimo_renglon(self, n):
@@ -551,13 +584,26 @@ class TestElActaSaleDelTamanoExacto:
         ws = self._ws(n)
         pie = self._pie(ws)
         combinadas = {str(r) for r in ws.merged_cells.ranges if r.min_row >= 12}
-        assert combinadas == {f"I{pie}:J{pie}", f"C{pie + 2}:W{pie + 4}"}
+        assert combinadas == {
+            f"I{pie}:J{pie}",
+            f"C{pie + 2}:W{pie + 4}",
+            # los rótulos encima de las cuatro firmas
+            f"E{pie + 15}:K{pie + 15}",
+            f"O{pie + 15}:U{pie + 15}",
+            f"E{pie + 23}:K{pie + 23}",
+            f"O{pie + 23}:U{pie + 23}",
+        }
         assert ws.cell(pie + 2, 3).value.startswith("Esta acta presta merito ejecutivo")
         assert ws.row_dimensions[pie].height == 48.75
 
     def test_no_queda_nada_debajo_de_la_firma(self):
+        """Lo último con letra es el CORREO de la última firma."""
         ws = self._ws(9)
-        assert ws.max_row == self._pie(ws) + 7
+        ultima = max(
+            r for r in range(1, ws.max_row + 1) if any(c.value not in (None, "") for c in ws[r])
+        )
+        assert ultima == self._pie(ws) + 26
+        assert str(ws.cell(ultima, 5).value).strip().startswith("CORREO")
 
     def test_mas_de_260_renglones_no_se_escriben_encima_de_los_totales(self):
         """Antes, el renglón 261 caía sobre la barra de totales."""
@@ -580,6 +626,7 @@ class TestElActaSaleDelTamanoExacto:
         VALOR LEVANTA EPS no tenían número, y los otros dos apuntaban a la
         fila de totales vacía."""
         ws = self._ws(9)
+        assert ws["M9"].value == "=M21"  # VALOR A CONCILIAR = pendiente por conciliar
         assert ws["P9"].value == "=N21"  # VALOR ACEPTA IPS
         assert ws["R9"].value == "=O21"  # VALOR LEVANTA EPS
         assert ws["T9"].value == "=P21"  # VALOR A REFACTURAR = ratificado
@@ -589,12 +636,26 @@ class TestElActaSaleDelTamanoExacto:
         libro = openpyxl.load_workbook(BytesIO(_generar(3)))
         assert libro.calculation.fullCalcOnLoad
 
-    def test_sin_los_paneles_inmovilizados_en_la_fila_268(self):
-        assert self._ws(9).freeze_panes is None
+    def test_los_paneles_quedan_bajo_el_encabezado_de_la_tabla(self):
+        """El modelo viejo los traía en la fila 268 y se quitaban. El 2026
+        los trae en A12, bajo los títulos de la tabla: en un acta de 300
+        renglones, los títulos siguen a la vista. Esos se respetan."""
+        assert self._ws(9).freeze_panes == "A12"
 
-    def test_el_resaltado_de_duplicados_cubre_solo_la_tabla(self):
-        ws = self._ws(9)
-        assert "W12:W20" in [str(cf.sqref) for cf in ws.conditional_formatting]
+    def test_ninguna_fila_del_acta_vuelve_a_la_fila_268(self):
+        """Si un modelo trae los paneles más abajo de la tabla, se quitan, y
+        sin dejar la selección huérfana (ver TestElActaNoSaleReparada)."""
+        wb = openpyxl.load_workbook(MODELO)
+        wb["ACTA"].freeze_panes = "A268"
+        buf = BytesIO()
+        wb.save(buf)
+        glosas = [_glosa_eps("500001", "TA0201", 1000)]
+        eps = leer_archivo_eps(_archivo_eps(glosas))[0]
+        r = armar(["500001"], eps, Encabezado())
+        libro = armador.escribir_en_modelo(r, buf.getvalue(), Encabezado())
+        ws = openpyxl.load_workbook(BytesIO(libro))["ACTA"]
+        assert ws.freeze_panes is None
+        assert all(s.pane is None for s in ws.sheet_view.selection)
 
     def test_las_lineas_conservan_su_formato(self):
         ws = self._ws(3)

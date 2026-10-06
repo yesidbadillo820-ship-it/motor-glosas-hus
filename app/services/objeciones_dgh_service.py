@@ -445,11 +445,22 @@ def _uno(rutas: list[Path]) -> Path:
     return rutas[0]
 
 
+def _avisar_omitidos(bot, omitidos: list[dict], valores, avisos: list[str]) -> None:
+    """Lo que el archivo de la entidad trae y no es objeción se dice en pantalla.
+
+    El renglón TOTAL del pie no entra (entraba como objeción, con «TOTAL» por
+    factura, y el total salía más del doble) y se compara con la suma; una fila
+    con valor pero sin factura ya no se pierde en silencio (06-10-2026).
+    """
+    avisos.extend(bot.avisos_de_omitidos(omitidos, sum(int(v or 0) for v in valores)))
+
+
 def _filas_famisanar(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
-    return bot.construir_registros(
+    omitidos: list[dict] = []
+    registros = bot.construir_registros(
         ruta,
         fecha=fecha,
         consecutivo=1,
@@ -457,14 +468,19 @@ def _filas_famisanar(
         mapa_codigos=None,
         servicios_dgh=servicios,
         trazas=trazas,
+        omitidos=omitidos,
     )
+    _avisar_omitidos(bot, omitidos, (r["CROVALOBJ"] for r in registros), avisos)
+    return registros
 
 
 def _filas_dispensario(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
-    objeciones = bot.leer_excel_glosa_inicial(ruta)
+    omitidos: list[dict] = []
+    objeciones = bot.leer_excel_glosa_inicial(ruta, omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
     filas = bot.filas_desde_excel(objeciones, fecha, servicios, trazas)
     # Ese bot devuelve listas posicionales; acá se usan dicts como los demás.
     return [dict(zip(bot.ENCABEZADOS, f, strict=True)) for f in filas]
@@ -474,7 +490,8 @@ def _filas_savia(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
-    return bot.construir_registros(
+    omitidos: list[dict] = []
+    registros = bot.construir_registros(
         ruta,
         fecha=fecha,
         consecutivo=1,
@@ -482,16 +499,27 @@ def _filas_savia(
         mapa_codigos=None,
         servicios_dgh=servicios,
         trazas=trazas,
+        omitidos=omitidos,
     )
+    _avisar_omitidos(bot, omitidos, (r["CROVALOBJ"] for r in registros), avisos)
+    return registros
 
 
 def _filas_saludtotal(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
-    return bot.construir_registros(
-        ruta, fecha=fecha, consecutivo=1, servicios_dgh=servicios, trazas=trazas
+    omitidos: list[dict] = []
+    registros = bot.construir_registros(
+        ruta,
+        fecha=fecha,
+        consecutivo=1,
+        servicios_dgh=servicios,
+        trazas=trazas,
+        omitidos=omitidos,
     )
+    _avisar_omitidos(bot, omitidos, (r["CROVALOBJ"] for r in registros), avisos)
+    return registros
 
 
 def _filas_mutual(
@@ -499,7 +527,10 @@ def _filas_mutual(
 ) -> list[dict]:
     # MUTUAL lista el mismo servicio bajo varios conceptos de glosa pero lo
     # cuenta una sola vez: sin fusionar, el archivo reclamaría de más.
-    objeciones = bot.fusionar_dobles_glosas(bot.leer_mutual(_uno(rutas)))
+    omitidos: list[dict] = []
+    leidas = bot.leer_mutual(_uno(rutas), omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in leidas), avisos)
+    objeciones = bot.fusionar_dobles_glosas(leidas)
     # Y si junta algo, el auditor lo ve en pantalla con la diferencia exacta
     # (24-09: la encontró sumando a mano).
     if resumen := bot.resumen_dobles_glosas(objeciones):
@@ -511,7 +542,10 @@ def _filas_sanitas(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
-    return bot.construir_filas(bot.leer_sanitas(ruta), fecha, servicios, trazas)
+    omitidos: list[dict] = []
+    objeciones = bot.leer_sanitas(ruta, omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
 # GENUSUARIO4 con el que la pantalla firma todos los cargues, el mismo de los
@@ -546,7 +580,12 @@ def _filas_vco(
             "y VALOR GLOSA."
         )
     cfg = _ConfigVco(fecha_documento=fecha.date(), fecha_objecion=fecha.date())
-    return bot.consolidado_a_registros(filas, idx, cfg, servicios_dgh=servicios, trazas=trazas)
+    omitidos: list[dict] = []
+    registros = bot.consolidado_a_registros(
+        filas, idx, cfg, servicios_dgh=servicios, trazas=trazas, omitidos=omitidos
+    )
+    _avisar_omitidos(bot, omitidos, (r["CROVALOBJ"] for r in registros), avisos)
+    return registros
 
 
 def _filas_emssanar(
@@ -661,19 +700,28 @@ def _filas_adres(
 def _filas_capital(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
-    return bot.construir_filas(bot.leer_capital(_uno(rutas)), fecha, servicios, trazas)
+    omitidos: list[dict] = []
+    objeciones = bot.leer_capital(_uno(rutas), omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
 def _filas_cajacopi(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
-    return bot.construir_filas(bot.leer_cajacopi(_uno(rutas)), fecha, servicios, trazas)
+    omitidos: list[dict] = []
+    objeciones = bot.leer_cajacopi(_uno(rutas), omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
 def _filas_norsalud(
     bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
-    return bot.construir_filas(bot.leer_norsalud(_uno(rutas)), fecha, servicios, trazas)
+    omitidos: list[dict] = []
+    objeciones = bot.leer_norsalud(_uno(rutas), omitidos=omitidos)
+    _avisar_omitidos(bot, omitidos, (o["valor"] for o in objeciones), avisos)
+    return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
 _ARMADORES = {

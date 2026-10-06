@@ -1896,6 +1896,26 @@ class MesaConciliacionRecord(Base):
     # tenían glosas» sin recalcularlo cada vez.
     facturas_en_lista = Column(Integer, default=0)
 
+    # Quién firma el acta (06-10-2026): una lista JSON de cuatro
+    # {nombre, cargo, correo}, en el orden de las casillas del modelo 2026:
+    # técnico de glosas, auditor médico y dos por la entidad.
+    firmas = Column(Text)
+
+
+# Las columnas que se agregaron a la mesa después de creada la tabla
+# (06-10-2026, modelo de acta 2026). `create_all()` no agrega columnas a una
+# tabla que ya existe: el arranque (`app/main.py`) las agrega con ALTER TABLE
+# a partir de esta lista, y `tests/test_models/test_migracion_mesa_2026.py`
+# comprueba que con ellas la base vieja vuelve a funcionar.
+COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
+    "mesas_conciliacion": [("firmas", "TEXT")],
+    "mesa_conciliacion_lineas": [
+        ("valor_aceptado_tramite", "FLOAT DEFAULT 0"),
+        ("abogado", "VARCHAR(200)"),
+        ("valor_refacturar", "FLOAT DEFAULT 0"),
+    ],
+}
+
 
 class MesaLineaRecord(Base):
     """Un renglón del acta: una glosa de una factura.
@@ -1936,11 +1956,19 @@ class MesaLineaRecord(Base):
     # Por qué esta línea necesita a alguien. Vacío si salió completa.
     aviso = Column(Text)
 
+    # Lo que el hospital ya aceptó al responder la glosa inicial (la hoja
+    # del ingeniero lo trae): no vuelve a la mesa. Y el abogado asignado.
+    valor_aceptado_tramite = Column(Float, default=0.0)
+    abogado = Column(String(200))
+
     # ── Lo que se escribe EN la mesa ──
     acepta_ips = Column(Float, default=0.0)
     levanta_entidad = Column(Float, default=0.0)
+    # Lo ratificado se calcula solo, como en el modelo 2026: lo que entró a
+    # la mesa menos lo que acepta la IPS y lo que levanta la EPS.
     ratificado = Column(Float, default=0.0)
     texto_conciliacion = Column(Text)
+    valor_refacturar = Column(Float, default=0.0)
 
     # ── Lo contable, para la nota crédito ──
     centro_costo = Column(String(200))
@@ -1953,10 +1981,17 @@ class MesaLineaRecord(Base):
     __table_args__ = (Index("ix_mesa_lineas_mesa_orden", "mesa_id", "orden"),)
 
     @property
+    def por_conciliar(self) -> float:
+        """Lo que entra a la mesa: la glosa menos lo ya aceptado en trámite."""
+        return round(
+            max((self.glosa_inicial or 0.0) - (self.valor_aceptado_tramite or 0.0), 0.0), 2
+        )
+
+    @property
     def pendiente(self) -> float:
         """Lo que queda por repartir en la mesa."""
         return round(
-            (self.glosa_inicial or 0.0)
+            self.por_conciliar
             - (self.acepta_ips or 0.0)
             - (self.levanta_entidad or 0.0)
             - (self.ratificado or 0.0),
