@@ -22,6 +22,13 @@
 
   /* ── Helpers con respaldo (por si algún día cambian en index.html) ── */
   function _authH() { return (typeof window.authH === 'function') ? window.authH() : {}; }
+  /* 06-10-2026 (plan de estética, etapa 8): «HTTP 500» no le dice nada al
+     auditor; se dice en palabras, con la misma función de index.html. */
+  function _motivoHttp(estado) {
+    return (typeof window._respuestaSinExplicacion === 'function')
+      ? window._respuestaSinExplicacion(estado)
+      : 'el servidor respondió con error ' + estado;
+  }
   function _esc(t) {
     if (typeof window.escHtml === 'function') return window.escHtml(t == null ? '' : String(t));
     return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
@@ -173,9 +180,9 @@
 
     /* Las dos fuentes cargan en paralelo; si una falla, la otra igual pinta. */
     var pBorradores = fetch('/autopilot/borradores?limite=200', { headers: _authH() })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      .then(function (r) { if (!r.ok) throw new Error(_motivoHttp(r.status)); return r.json(); });
     var pBitacora = fetch('/autopilot/bitacora?limite=200', { headers: _authH() })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      .then(function (r) { if (!r.ok) throw new Error(_motivoHttp(r.status)); return r.json(); });
 
     pBorradores.then(function (d) {
       var todos = d.borradores || [];
@@ -280,7 +287,7 @@
   /* ── Derecha: el panel de decisión ────────────────────────────────── */
   function _cargarPanel(glosaId) {
     var pGlosa = fetch('/glosas/' + glosaId, { headers: _authH() })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      .then(function (r) { if (!r.ok) throw new Error(_motivoHttp(r.status)); return r.json(); });
     var pBit = fetch('/autopilot/bitacora?glosa_id=' + glosaId + '&limite=20', { headers: _authH() })
       .then(function (r) { return r.ok ? r.json() : { decisiones: [] }; })
       .catch(function () { return { decisiones: [] }; });
@@ -350,7 +357,7 @@
     if (!tabs) return;
     tabs.dataset.lista = '1';
     fetch('/soportes-auto/factura/' + encodeURIComponent(factura), { headers: _authH() })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(_motivoHttp(r.status)); return r.json(); })
       .then(function (d) {
         var docs = d.soportes || [];
         if (!docs.length) {
@@ -392,7 +399,7 @@
       '&nombre=' + encodeURIComponent(nombre);
     fetch(url, { headers: _authH() })
       .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
+        if (!r.ok) throw new Error(_motivoHttp(r.status));
         var tipo = r.headers.get('Content-Type') || '';
         return r.blob().then(function (b) { return { blob: b, tipo: tipo }; });
       })
@@ -533,7 +540,7 @@
     document.body.appendChild(ov);
 
     fetch('/radicacion/cola?limite=500', { headers: _authH() })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (r) { if (!r.ok) throw new Error(_motivoHttp(r.status)); return r.json(); })
       .then(function (d) {
         var filas = d.filas || [];
         var atoradas = filas.filter(function (f) { return HT.esAtorada(f.estado) || f.estado === 'HUMANO_REQUERIDO'; });
