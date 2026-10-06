@@ -403,6 +403,58 @@ async function medirLote(page) {
   return { durante, con_falla, al_seguir, avisos_por_concepto: [...new Set(avisos)].filter((a) => /Análisis completado|Error en el análisis|Analizando \d/.test(a)) };
 }
 
+// Etapa 9 (06-10): el celular y el teclado. El gestor, en una pantalla de
+// 390 px: que la página no se corra de lado, que el formulario y el resultado
+// vayan uno debajo del otro, que los botones del formulario sean del tamaño de
+// un dedo, y que «Etapa» se pueda elegir con el teclado.
+async function medirCelular(navegador) {
+  const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await entrar(contexto, 'gestor@prueba.local');
+  await espera(2500);
+  await cerrarLoQueEstorba(page);
+  await page.evaluate(() => { try { paCambiarModo('form'); } catch (e) {} });
+  await espera(500);
+  const datos = await page.evaluate(() => {
+    const form = document.querySelector('#p-analizar > .sidebar').getBoundingClientRect();
+    const res = document.getElementById('result-area').getBoundingClientRect();
+    const chicos = Array.from(document.querySelectorAll('#p-analizar .sidebar button, #p-analizar .sidebar select, #p-analizar .sidebar input'))
+      .filter((el) => el.offsetParent !== null && !['checkbox', 'radio', 'hidden', 'file'].includes(el.type))
+      .filter((el) => el.getBoundingClientRect().height < 40)
+      .map((el) => (el.id || el.textContent.trim().slice(0, 20) || el.tagName) + ' ' + Math.round(el.getBoundingClientRect().height) + 'px');
+    return {
+      ancho_pagina: document.documentElement.scrollWidth,
+      ancho_ventana: innerWidth,
+      formulario: { x: Math.round(form.x), ancho: Math.round(form.width), abajo: Math.round(form.bottom) },
+      resultado: { x: Math.round(res.x), ancho: Math.round(res.width), arriba: Math.round(res.top) },
+      botones_chicos: chicos,
+    };
+  });
+  await page.focus('.etapa-btn[data-v="INICIAL"]');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  datos.teclado = await page.evaluate(() => ({
+    etapa: document.getElementById('etapa-v').value,
+    marcado: document.querySelector('.etapa-btn[data-v="RATIFICACION"]').getAttribute('aria-pressed'),
+  }));
+  await contexto.close();
+  return datos;
+}
+
+// Etapa 9: la «detección automática» tiene que volver después de un
+// resultado (antes el primer resultado la borraba para toda la sesión).
+async function medirDeteccionDespues(page) {
+  await page.fill('#f-glosa', 'TA0201 DIFERENCIA EN EL VALOR DE LA CONSULTA. VALOR OBJETADO $ 85.000. CUPS 890202.');
+  try {
+    await page.waitForFunction(() => {
+      const p = document.getElementById('pa-preview-vivo');
+      return !!p && p.classList.contains('active') && p.offsetParent !== null;
+    }, null, { timeout: 30000 });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 async function ponerModo(page, oscuro) {
   await page.evaluate((oscuro) => {
     if (document.body.classList.contains('dark') !== oscuro) toggleDark();
@@ -544,6 +596,7 @@ async function flotantesSobreElResultado(page) {
         await ponerModo(page, false);
         datos.espera = await medirEspera(page);
         datos.error = await medirError(page);
+        datos.deteccion_despues = await medirDeteccionDespues(page);
         datos.lote = await medirLote(page);
         datos.contraste_lote = await page.evaluate(medirContraste, ['#f-factura-conceptos']);
       }
@@ -554,6 +607,7 @@ async function flotantesSobreElResultado(page) {
       informe[quien] = datos;
       await contexto.close();
     }
+    informe.celular = await medirCelular(navegador);
   } finally {
     await navegador.close();
   }
