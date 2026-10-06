@@ -121,6 +121,47 @@ y suenan los golpes VUUUM, TUM y KLIK.
   horas), se revisa cada imagen, se repiten las malas y se arma la edición
   en páginas con globos, sonido y movimiento.
 
+**06-10-2026, tarde: la máquina se reinició y quedó más lenta.** El autor
+dijo: «el tiempo invertido no me importa, lo que me importa es que salga
+una buena historieta».
+- A las 13:12 el contenedor volvió con otro procesador (Xeon de 2,8 GHz, 4
+  núcleos), sin la parte que aceleraba el dibujo (AMX). Comprobado con
+  `lscpu`. La forma de antes pasó de unos 11 a 117 segundos por paso.
+- Se paró la tanda de las 10 viñetas clave y se midieron otras formas.
+  Cada medida es en segundos por paso, a 832x1216, con la máquina sola:
+
+  | Forma | Segundos por paso | Memoria |
+  |---|---|---|
+  | La de antes (bf16) | 117,2 | 5,8 GB |
+  | Mixta | 96,0 | 6,5 GB |
+  | **Precisión completa (fp32), la escogida** | **42,5** | 10,6 GB |
+  | OpenVINO fp16 | 34,2 | 13,3 GB (no cabe con lo demás) |
+  | OpenVINO int8 | 27,3 | 8,4 GB |
+
+- Se escogió fp32: una imagen de 28 pasos tarda unos **20,6 minutos**
+  (28 × 42,5 s, más 48 s del paso final). OpenVINO int8 es un 36 % más
+  rápido y en la comparación no se ve pérdida de línea
+  (`cap1/gen/_bench/comparacion_fp32_vs_ovint8.png`, en el scratchpad).
+  Pero no admite la cara de referencia ni el esquema de composición, que
+  son justo lo que da calidad. Quedó listo para usarlo, si hace falta, en
+  las viñetas que no los llevan.
+- **Cuentas con esta máquina** (sacadas de los 20,6 minutos):
+  - Capítulo 1: 12 retratos de referencia (unas 4 horas) más 35 viñetas con
+    3 versiones cada una (unas 36 horas). Con las que haya que repetir,
+    **unas 45 a 50 horas**.
+  - El manga entero, con una sola versión por viñeta, ya no sale en 80
+    horas sino en **unas 270** (796 × 20,6 min). Con tres versiones por
+    viñeta, unas 820.
+  - Si la máquina vuelve a tener AMX, todo se divide más o menos por diez.
+    Eso no depende del proyecto.
+- Se armó un generador nuevo (`cap1/gen/generador.py`, en el scratchpad).
+  - Lee los pesos «(x:1.2)» como el Space.
+  - Admite cara de referencia (IP-Adapter) y esquema de composición
+    (ControlNet).
+  - Dibuja varias versiones por viñeta, con una hoja para compararlas.
+  - Retoma donde quedó y avisa cada paso que sigue vivo.
+  Al cerrar esta nota estaba en pruebas.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -133,6 +174,10 @@ y suenan los golpes VUUUM, TUM y KLIK.
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
+- **Retratos de referencia de Nerea, Tobías y Boudica**, 4 versiones de
+  cada uno (`cap1/gen/trabajos_personajes.json`), para que el autor escoja.
+  Alejandro, Juana y Musashi ya tienen ilustración del autor
+  (`lector/assets/art/`).
 - **Piloto del capítulo 1 completo:** 35 viñetas. Las clave las genera el
   autor en el Space y el resto esta máquina. Se revisa cada imagen, se
   repiten las malas y se montan en el lector. El autor lo aprueba antes de
