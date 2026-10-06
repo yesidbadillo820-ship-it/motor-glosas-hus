@@ -234,6 +234,28 @@ es la cara de Nerea.
 cara de Tobías (`referencias/tobias_s4204.webp`, anotada en
 `personajes.json`). Su viñeta sola, p2.2, quedó en cola detrás de las de
 Nerea (`cap1/gen/trabajos_cap1_c.json`).
+Se fusionó como el PR #904.
+
+**06-10-2026, 22:00: el autor delega la escogencia.** «No te detengas por
+nada. Hasta ahora las recomendaciones que me has hecho de las imágenes son
+las que me han gustado, así que confío en ti y en que escogerás las
+mejores. Sigue trabajando, no importa el tiempo que demores.»
+- Desde aquí Claude escoge la cara de Boudica y la mejor versión de cada
+  viñeta, y deja anotado por qué en cada caso.
+- Las tres dudas de guion que seguían abiertas se resolvieron con la
+  opción por defecto, y quedan anotadas para que el autor las cambie si
+  quiere:
+  - Tobías sale más sereno en p6.2.
+  - La espada de Musashi va envainada en p13.2.
+  - Catalina está de pie en p11.1.
+  - La lectura va de izquierda a derecha.
+- Quedó en cola la tanda E (`cap1/gen/trabajos_cap1_e.json`): las 9
+  viñetas «de varios personajes».
+  - El guion ya resolvía casi todas con un personaje en foco y el otro
+    fuera de cuadro o de espaldas. Por eso cada una lleva la cara de
+    referencia del personaje en foco.
+  - Solo p8.3, la del grupo, va sin referencia.
+  - Las difíciles llevan 4 versiones en vez de 3.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
