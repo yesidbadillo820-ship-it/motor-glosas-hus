@@ -64,7 +64,7 @@
 
   --sds-success:    var(--sinac-green-700, #2E7D32);
   --sds-success-bg: var(--sinac-green-100, #E8F5E9);
-  --sds-amber:      var(--c-amber,       #E65100);
+  --sds-amber:      var(--c-amber,       #C44500);
   --sds-amber-bg:   var(--c-amber-light, #FFF3E0);
   --sds-rose:       var(--c-red,         #C62828);
 
@@ -85,6 +85,8 @@
         En un monitor de sala de facturación, y para quien no distingue bien
         el rojo —alrededor de uno de cada doce hombres—, «revisar» y «error»
         son el mismo aviso. El #A67500 está a 42 grados: el doble.
+        (06-10-2026: --sds-amber pasó a #C44500, el mismo tono un poco más
+        oscuro, para que se lea sobre blanco. Sigue a 21 grados del rojo.)
 
      2. La PLATA tiene color propio. Hasta hoy un valor en riesgo se pintaba
         con el rojo de error, y una glosa de $16 millones bien defendida no es

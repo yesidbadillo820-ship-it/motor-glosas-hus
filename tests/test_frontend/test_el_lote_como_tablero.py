@@ -291,3 +291,19 @@ class TestConUnBloqueoNadaDiceListo:
         r = self._pantalla(tmp_path, "[]")
         assert "✓ Lote completado — 3 dictámenes generados" in r["pantalla"]
         assert "listo para radicar ante la EPS" in r["pantalla"]
+
+    def test_con_un_concepto_no_listo_no_se_ofrece_marcar_la_factura(self, tmp_path):
+        """Decisión de Yesid (06-10): mientras haya conceptos «NO LISTO PARA
+        RADICAR», «Marcar factura como RESPONDIDA» se esconde. Un clic la
+        sacaba de pendientes con escritos que no se pueden radicar."""
+        r = self._pantalla(tmp_path, "['c2']")
+        assert "Marcar factura como RESPONDIDA" not in r["pantalla"]
+        assert (
+            "No se puede marcar como RESPONDIDA: 1 concepto(s) dicen «NO LISTO PARA RADICAR»."
+            in r["pantalla"]
+        )
+
+    def test_sin_bloqueos_si_se_ofrece_marcar_la_factura(self, tmp_path):
+        r = self._pantalla(tmp_path, "[]")
+        assert "✅ Marcar factura como RESPONDIDA" in r["pantalla"]
+        assert "No se puede marcar como RESPONDIDA" not in r["pantalla"]

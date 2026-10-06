@@ -53,7 +53,11 @@
 
   /* Acentos secundarios (alertas y estados — paleta acotada) */
   --c-red:#C62828; --c-red-light:#FFEBEE;
-  --c-amber:#E65100; --c-amber-light:#FFF3E0;
+  /* 06-10-2026 (decisión de Yesid): el naranja se oscurece un poco, con el
+     mismo tono. El #E65100 daba 3,79 a 1 sobre blanco y 3,46 sobre su fondo
+     claro (#FFF3E0); el mínimo para leer bien es 4,5. Este da 5,00 y 4,56.
+     En modo oscuro sigue el de antes: ahí oscurecerlo lo leería peor. */
+  --c-amber:#C44500; --c-amber-light:#FFF3E0;
   /* 06-10-2026 (plan de estética, etapa 8): --c-verde se usaba en nueve sitios
      (mesa de conciliación, piloto automático, acta, medallas) y nunca estuvo
      definido: todos caían en #16a34a, 3,3 a 1 como letra. Este da 5,48 a 1. */
@@ -100,6 +104,7 @@
 body.dark{
   /* Modo oscuro SINAC — preserva azul + verde con fondos profundos */
   --c-verde:#4ade80;
+  --c-amber:#E65100;
   --bg:#0A1929; --bg-card:#0F2438; --bg-subtle:#132B45;
   --border:#1F3A5F; --border2:#2D4F73;
   --text:#E3F2FD; --text2:#B0BEC5; --text3:#90A4AE; --text4:#607D8B;
@@ -115,7 +120,7 @@ body.dark{
    tests/test_frontend/test_todo_se_lee_y_se_entra_sin_estorbos.py. */
 body.dark #p-analizar .result-area{
   --bg:#F5F7FA; --bg-card:#FFFFFF; --bg-subtle:#ECEFF1;
-  --c-verde:#047857;
+  --c-verde:#047857; --c-amber:#C44500;
   --border:#CFD8DC; --border2:#B0BEC5;
   --text:#212B36; --text2:#455A64; --text3:#546E7A; --text4:#90A4AE;
   color:var(--text);
@@ -1286,7 +1291,7 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .st-spinner{
   display:block;width:22px;height:22px;margin:0 auto .6rem;
   border:3px solid var(--sinac-gray-200,#e2e8f0);
-  border-top-color:var(--c-amber,#E65100);
+  border-top-color:var(--c-amber,#C44500);
   border-radius:50%;
   animation:stGirar .8s linear infinite;
 }
@@ -12385,11 +12390,17 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // Botones de acciones del lote
     out += '<div style="margin-top:.8rem;padding-top:.8rem;border-top:1px solid #bae6fd;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">';
     out += '<button type="button" onclick="imprimirLoteConsolidado()" style="padding:.55rem 1rem;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(3,105,161,.3);">📄 Descargar PDF consolidado</button>';
-    if(glosaPadreId && !faltaron.length){
+    if(glosaPadreId && !faltaron.length && !_noListos){
       out += '<button type="button" id="btn-marcar-respondida" onclick="marcarFacturaRespondida('+glosaPadreId+',\''+facturaActual+'\',this)" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
     } else if(glosaPadreId){
-      // Un clic la sacaría de pendientes con conceptos sin contestar.
-      out += '<span class="lote-sin-marcar" style="font-size:.78rem;color:#b91c1c;font-weight:600;">No se puede marcar como RESPONDIDA: faltan ' + faltaron.length + ' concepto(s).</span>';
+      // Un clic la sacaría de pendientes con conceptos sin contestar. Y, desde
+      // el 06-10-2026 (decisión de Yesid), tampoco con conceptos «NO LISTO
+      // PARA RADICAR»: primero se arreglan.
+      out += '<span class="lote-sin-marcar" style="font-size:.78rem;color:#b91c1c;font-weight:600;">No se puede marcar como RESPONDIDA: '
+        + (faltaron.length
+          ? 'faltan ' + faltaron.length + ' concepto(s).'
+          : _noListos + ' concepto(s) dicen «NO LISTO PARA RADICAR». Arréglelos primero.')
+        + '</span>';
     }
     // 24-09-2026: la portada del consolidado todavía no sabe nombrar bien los
     // conceptos que faltan (ver BITACORA, PENDIENTE); no se promete.
@@ -20021,7 +20032,9 @@ function renderResult(d){
     ? (_motivosVer.length === 1 ? '1 cosa por arreglar' : (_motivosVer.length + ' cosas por arreglar'))
     : '';
   var respondida = '';
-  if(CURRENT_GLOSA_ID){
+  // 06-10-2026 (decisión de Yesid): con el escrito «NO LISTO PARA RADICAR» no
+  // se ofrece marcar la glosa como respondida. La franja ya dice qué arreglar.
+  if(CURRENT_GLOSA_ID && !qgBloqueado){
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
     respondida = '<button type="button" id="btn-indiv-respondida" class="btn btn-sm res-btn-respondida" onclick="marcarFacturaRespondida('+CURRENT_GLOSA_ID+',\''+facturaActual+'\',this)" title="Pasa a la bandeja Respondidas en Mis glosas. El dictamen ya quedó guardado.">✅ Marcar respondida</button>';
   }
