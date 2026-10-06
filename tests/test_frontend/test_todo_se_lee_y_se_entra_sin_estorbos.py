@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -198,10 +199,62 @@ def test_la_pantalla_de_verdad(tmp_path):
         if not gestor["error"]["sigue_a_los_8_s"]:
             fallas.append("la tarjeta de error se borra sola")
 
+    # Etapa 6 — el menú de cada cargo: sin repetidos, y ningún botón que
+    # conteste «No tiene permiso para esto» (06-10).
+    for quien, datos in (("gestor", gestor), ("coordinador", coordinador)):
+        menu = datos["menu"]
+        if menu["repetidos"]:
+            fallas.append(f"el {quien} ve botones repetidos en el menú: {menu['repetidos']}")
+        for caso in menu["sin_permiso"]:
+            fallas.append(
+                f"al {quien}, «{caso['boton']}» le contesta: {caso['respuestas'] or caso['avisos']}"
+            )
+    for boton in ("Diagnóstico", "Sugerencias"):
+        if boton in coordinador["menu"]["botones"]:
+            fallas.append(f"el coordinador ve «{boton}», que es solo del administrador")
+
+    # Etapa 6, segunda parte — decisión de Yesid (06-10): «6 arriba, el resto
+    # plegado». El gestor no pierde nada; el coordinador no cambia. Y buscar
+    # y borrar en el menú no destapa lo que el cargo esconde.
+    diario = [
+        "Analizar glosa",
+        "Mis glosas",
+        "Vencimientos",
+        "Historial",
+        "Consulta Normativa",
+        "Mi día",
+    ]
+    menu = gestor["el_menu"]
+    if menu["se_ve"] != diario:
+        fallas.append(f"al entrar, el gestor ve {menu['se_ve']} y no sus 6 tareas")
+    if not menu["mas"] or menu["mas"]["abierto"] != "false":
+        fallas.append("al gestor no le sale «Más herramientas» plegado")
+    else:
+        if sorted(menu["abierto"]) != sorted(gestor["menu"]["botones"]):
+            fallas.append("al abrir «Más herramientas» no aparece todo lo que el gestor tiene")
+        if menu["mas"]["n"] != str(len(menu["abierto"]) - len(diario)):
+            fallas.append(
+                f"«Más herramientas» dice {menu['mas']['n']}, y adentro hay otra cantidad"
+            )
+        for boton in ("Glosas ADRES", "Conciliación"):
+            if boton not in menu["abierto"]:
+                fallas.append(f"el gestor perdió «{boton}»")
+        if menu["cerrado_otra_vez"] != diario:
+            fallas.append("«Más herramientas» no se vuelve a plegar")
+    if menu["buscando_adres"] != ["Glosas ADRES", "Validador ADRES"]:
+        fallas.append(f"buscando «adres», el gestor ve {menu['buscando_adres']}")
+    if coordinador["el_menu"]["mas"] is not None:
+        fallas.append("al coordinador también le cambió el menú")
+    for quien, datos in (("gestor", gestor), ("coordinador", coordinador)):
+        if datos["el_menu"]["tras_buscar_y_borrar"] != datos["el_menu"]["se_ve"]:
+            fallas.append(f"al {quien}, buscar y borrar en el menú le cambia los botones")
+
     # Etapa 2 — que hable como el hospital.
     for palabra in PROHIBIDO_EN_PANTALLA:
         if palabra in gestor["texto_visible"]:
             fallas.append(f"el gestor ve «{palabra}»")
+        if palabra in coordinador["texto_al_entrar"]:
+            fallas.append(f"el coordinador ve «{palabra}»")
 
     assert not fallas, "\n".join(fallas)
 
@@ -272,3 +325,135 @@ class TestEnElCodigo:
         assert "(type === 'error' ? 15000 : 5500)" in html
         gancho = html.split("(function paHookAnalizar(){", 1)[1].split("})();", 1)[0]
         assert "paShowPipeline();" not in gancho
+
+    def test_la_pantalla_trata_de_usted(self, html):
+        """Etapa 2, lo que se le escapó (06-10): «¿La cerrás igual?», «Pegalo en
+        el dictamen», «No podrás usar el sistema»… Ningún texto que vea el
+        auditor le habla de «vos» o de «tú». Se leen los textos entre comillas y
+        entre etiquetas; los comentarios del código no cuentan."""
+        no_son_verbos = {
+            "además",
+            "adiós",
+            "anís",
+            "atrás",
+            "compás",
+            "cortés",
+            "demás",
+            "después",
+            "detrás",
+            "estrés",
+            "francés",
+            "inglés",
+            "interés",
+            "jamás",
+            "maíz",
+            "mamás",
+            "país",
+            "papás",
+            "quizás",
+            "raíz",
+            "revés",
+            "través",
+        }
+        segunda_persona = re.compile(r"\b[A-Za-zÁÉÍÓÚáéíóúñÑ]{3,}(?:ás|és|ís)\b")
+        pronombres = re.compile(r"(?<![\w-])(?:tu|tus|te|ti|contigo|vas|vos)(?![\w-])", re.I)
+        pegados = re.compile(
+            r"\b(?:Pedile|Pegalo|Llenalo|cambialo|imprimila|atendelas|Mostrame|Buscame|"
+            r"Fijate|Decime|Contame|Avisame|Mandame|Pasame|Repite|Imprime o guarda)\b",
+            re.I,
+        )
+        hallados = []
+        for n, linea in enumerate(html.splitlines(), 1):
+            if linea.strip().startswith(("//", "<!--", "*", "/*")):
+                continue
+            for grupo in re.findall(
+                r"'([^'\\]*(?:\\.[^'\\]*)*)'|\"([^\"\\]*(?:\\.[^\"\\]*)*)\"|>([^<>]{3,})<", linea
+            ):
+                texto = next((x for x in grupo if x), "")
+                if not re.search(r"[a-záéíóú]{3,}\s+[a-záéíóú]{2,}", texto, re.I):
+                    continue
+                for m in segunda_persona.finditer(texto):
+                    if m.group(0).lower() not in no_son_verbos:
+                        hallados.append(f"renglón {n}: «{m.group(0)}» en «{texto[:80]}»")
+                for rx in (pronombres, pegados):
+                    for m in rx.finditer(texto):
+                        hallados.append(f"renglón {n}: «{m.group(0)}» en «{texto[:80]}»")
+        assert not hallados, "\n".join(hallados)
+
+    def test_el_menu_no_repite_nombres(self, html):
+        """Etapa 6: «Contratos» y «Pre-auditoría» salían dos veces, cada una para
+        una pantalla distinta. Cada botón lleva el nombre de su pantalla."""
+        menu = re.search(r'<aside class="sidebar-nav".*?</aside>', html, re.S).group(0)
+        nombres = []
+        for boton in re.findall(
+            r"<button[^>]*class=\"sn-item[^\"]*\"[^>]*>.*?</button>", menu, re.S
+        ):
+            if "display:none" in boton.split(">", 1)[0]:
+                continue
+            m = re.search(r'<span class="sn-item-label">([^<]+)</span>', boton)
+            if m:
+                nombres.append(m.group(1).strip().lower())
+        repetidos = sorted({x for x in nombres if nombres.count(x) > 1})
+        assert not repetidos, repetidos
+        for nombre in (
+            "malla contractual",
+            "pre-auditoría concurrente",
+            "pre-auditoría de facturas",
+            "tablero",
+        ):
+            assert nombre in nombres, nombre
+        assert "dashboard" not in nombres
+
+    def test_lo_del_administrador_lleva_su_marca(self, html):
+        """Etapa 6: el servidor deja «Diagnóstico» y «Sugerencias» solo al
+        administrador (get_admin), y al coordinador le contestaban 403."""
+        for pantalla in ("diagnostico", "admin-sugerencias"):
+            i = html.index(f"onclick=\"sidebarTab(this,'{pantalla}')\"")
+            etiqueta = html[html.rindex("<button", 0, i) : i]
+            assert 'data-solo-admin="1"' in etiqueta, pantalla
+        cuerpo = html.split("function aplicarPermisosDelMenu(){", 1)[1].split("\n}\n", 1)[0]
+        assert '[data-solo-admin="1"]' in cuerpo and "'SUPER_ADMIN'" in cuerpo
+
+    def test_los_botones_azules_ya_no_parecen_seleccionados(self, html):
+        """Etapa 6: Importar recepción, Importación masiva y Pre-auditoría de
+        facturas tenían fondo azul y letra blanca, como el botón elegido."""
+        assert not re.search(r"\.sn-highlight\s*\{[^}]*background", html)
+        assert not re.search(r"\.sn-highlight[^{]*\{[^}]*color:#fff", html)
+
+    def test_lo_urgente_de_hoy_no_dice_que_es_ia(self, html):
+        """El botón 🤖 «Asistente IA: qué hacer hoy» cuenta reglas fijas sobre
+        las glosas (usuarios.py, yo_asistente_proactivo): no llama a ninguna IA.
+        La pantalla no puede decir que sí."""
+        for frase in (
+            "Asistente IA: qué hacer hoy",
+            "según la IA",
+            "La IA detectó",
+            ">Asistente proactivo<",
+        ):
+            assert frase not in html, frase
+
+    def test_el_gestor_tiene_seis_arriba_y_el_resto_plegado(self, html):
+        """Etapa 6, decisión de Yesid (06-10): «6 arriba, el resto plegado».
+        Las seis, en el orden que aprobó; solo para el rol AUDITOR; y lo que el
+        cargo esconde no se pasa a «Más herramientas»."""
+        assert (
+            "var MENU_DIARIO_GESTOR = ['analizar', 'mis-glosas', 'vencimientos', "
+            "'historial', 'consulta-normativa', 'mi-dia'];"
+        ) in html
+        cuerpo = html.split("function ordenarMenuDelGestor(){", 1)[1].split("\n}\n", 1)[0]
+        assert "if(rol !== 'AUDITOR') return;" in cuerpo
+        assert "b.style.display === 'none') return;" in cuerpo
+        assert "aplicarPermisosDelMenu();" in cuerpo
+        arranque = html.split("  aplicarRestriccionesRol();\n", 1)[1][:300]
+        assert "ordenarMenuDelGestor();" in arranque
+
+    def test_el_buscador_del_menu_no_destapa_lo_escondido(self, html):
+        """Etapa 6 (06-10): el buscador del menú usaba style.display, el mismo
+        interruptor con el que se esconde lo de cada cargo. Escribir y borrar
+        pasaba al gestor de 19 botones a 35."""
+        cuerpo = html.split("function paFiltrarSidebar(query){", 1)[1].split("\n}\n", 1)[0]
+        # Ni a los botones (it) ni a los grupos (g); el aviso de «nada
+        # coincide» sí se muestra y se esconde con style.display.
+        for quien in ("it.style.display", "g.style.display"):
+            assert quien + " =" not in cuerpo and quien + "=" not in cuerpo, quien
+        assert "sn-no-coincide" in cuerpo
