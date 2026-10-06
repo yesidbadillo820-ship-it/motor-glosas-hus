@@ -468,6 +468,110 @@ N Autorizacion: (POS) 5251-{a1}
 N Autorizacion: (POS) 5251-{a2}
 """
 
+# La factura del DGH (reporte «FCRPFacturaEntidad») tal como salió en la
+# corrida real del 06-10-2026, con los datos del paciente y del personal
+# cambiados. Con capa de texto, cada dato va en su renglón, y el tipo de
+# documento, en palabras, queda varios renglones más abajo de «Tipo Doc».
+_FEV_DGH_TEXTO = """Carrrera 33 # 28 -126  Teléfono 6910030
+Página 1/1
+NIT 900.006.037-4
+Bucaramanga
+FACTURA ELECTRONICA DE VENTA {fac}
+1 sep. 2026 10:00 a. m.
+CLIENTE NUEVA EPS
+CODIGO EPS EPS037
+NIT 900156264
+Dirección Cra 85 K 46 A 66
+Teléfono 4193000
+Plan C220018
+NUEVA  E.P.S. S.A.  - SUBSIDIADO SERVICIOS AMBULATORIOS
+Código IPS 680010079201
+Paciente {doc}
+{nombre}
+Tipo Subsidiado
+Tipo Doc
+Fecha Nac 01/01/1980
+Edad 46 Años / 8 Meses / 0 Días
+Sexo Femenino
+{tipo}
+Dirección CL 1 2 34 BARRIO DE PRUEBA
+Teléfono 3000000001
+Ingreso 400001
+Fec Ingreso 1 ago. 2026 08:00 a. m.
+Fec Egreso 1 ago. 2026 08:05 a. m.
+Usuario ABCD
+CÓDIGO
+NOMBRE
+CANT
+VR UNIT
+VR PAC
+VR ENT
+CONSULTA EXTERNA
+1
+890201AMB
+CONSULTA DE PRIMERA VEZ POR MEDICINA GENERAL
+1,00
+$ 40.000,00
+VALOR TOTAL ORDEN DE SERVICIO
+$ 40.000,00
+NOTAS FINALES:
+SANDRA MILENA CRUZ VEGA
+ELABORO
+LIQUIDACION Y CARTERA
+FIRMA Y HUELLA PACIENTE
+AUDITOR
+Nombre reporte : FCRPFacturaEntidad
+Usuario Id. :ABCD
+"""
+
+# La misma factura escaneada y leída con OCR en inglés («Direccién», «Afios»):
+# el paciente queda en un solo renglón, con un «|» entre el número y el nombre.
+_FEV_DGH_OCR = """Carrrera 33 # 28 -126 Teléfono 6910030
+NIT 900.006.037-4
+HOSPITAL
+UNIVERSITARIO
+DE SANTANDER
+FACTURA ELECTRONICA DE VENTA {fac} 2 sep. 2026 03:00 p. m.
+CLIENTE NUEVA EPS CODIGO EPS EPS037 NIT 900156264
+Direccién Cra 85 K 46 A 66 Teléfono 4193000
+Plan C220018 NUEVA E.P.S. S.A. - SUBSIDIADO SERVICIOS AMBULATORIOS Cédigo IPS 680010079201
+Paciente {doc} | {nombre} Tipo Subsidiado
+Tipo Doc {tipo} Fecha Nac 01/06/1999 Edad 27 Afios / 3 Meses / 0 Dias Sexo Femenino
+Direcci6n CALLE 1 2-34 Teléfono 3000000002 Ingreso 400002
+Fec Ingreso 2 jul. 2026 09:00 a. m. Fec Egreso 2 jul. 2026 09:10 a. m. Usuario ABCD
+CODIGO NOMBRE CANT VR UNIT VR PAC VR ENT
+IMAGENOLOGIA
+RADIOGRAFIA DE TORAX
+871121H (PA O AP Y LATERAL) 1,00 $ 50.000,00 $ 0,00 $ 50.000,00
+VALOR TOTAL ORDEN DE SERVICIO $ 50.000,00
+NOTAS FINALES:
+PEDRO PABLO RUIZ LEON
+ELABORO LIQUIDACION Y CARTERA FIRMA Y HUELLA PACIENTE AUDITOR
+Nombre reporte ; FCRPFacturaEntidad Usuario Id. :ABCD
+"""
+
+# El PDE escaneado y leído con OCR en inglés, como el de la corrida real: la
+# «ó» de «Autorización» sale «é» o «6». Trae dos números que NO son la
+# autorización: el de POSTVENTA y el de la cuenta médica.
+_PDE_OCR = """Pagina 1 de 4
+| | Autorizacién Servicios ,
+.Solicitada el: 01/06/2026 08:00 N° Solicitud: © NO REPORTADO
+Autorizada el: 15/06/2026 08:00 N° Autorizacién: (POS) 0746-{a1}
+Impresa el: 20/06/2026 08:00 Cédigo Eps: EPS037
+Afiliado: {tipo} {doc} APELLIDOS NOMBRES DE PRUEBA
+Edad:27 Fecha Nacimiento: 01/06/1999 Tipo Afiliado: Cotizante
+Teléfono Afiliado: (7)-3000000003 Celular Afiliado: 3000000003
+Remitido a: SUBSIDIADO-E.S,E, HOSPITAL UNIVERSITARIO DE SANTANDER
+Nit: 9000060374 Céddigo: 680010079201
+Cédigo }} Cantidad Descripcién Servicio
+871121 1 RADIOGRAFIA DE TORAX (PA O AP Y LATERAL)
+POSTVENTA CNP -
+394000555
+Firma Afiliado o Acudiente Autorizador: NOMBRE DE PRUEBA
+Valido por 180 dias a partir de la fecha de Autorizaci6n.
+Referencia - Cuenta Médica: 0746-394000777
+"""
+
 _SAT = """Mi Seguridad Social - Confirmacion de la novedad
 Proceso exitoso. Su afiliacion al regimen subsidiado se ha reportado de manera
 exitosa realizada bajo el numero 074CC13514092080620260856000001
@@ -550,8 +654,11 @@ def radicacion_2026(tmp_path):
     env = octubre / "ENV-235413-OK"
     _pdf_en(
         env / "FEV_900006037_HUS0000563712.pdf",
-        _FEV.format(
-            fac="HUS0000563712", nombre="JUAN CARLOS PEREZ GOMEZ", tipo="CC", doc="1098765432"
+        _FEV_DGH_TEXTO.format(
+            fac="HUS563712",
+            nombre="JUAN CARLOS PEREZ GOMEZ",
+            tipo="CédulaCiudadanía",
+            doc="1098765432",
         ),
     )
     _pdf_en(
@@ -574,20 +681,24 @@ def radicacion_2026(tmp_path):
     env = octubre / "ENV-235414"
     _pdf_en(
         env / "FEV_900006037_HUS0000562784.pdf",
-        _FEV.format(
-            fac="HUS0000562784", nombre="ASHLEY VALENTINA COLINA ROJAS", tipo="RC", doc="1244781967"
+        _FEV_DGH_OCR.format(
+            fac="HUS562784",
+            nombre="ASHLEY VALENTINA COLINA ROJAS",
+            tipo="RegistroCivil",
+            doc="1244781967",
         ),
     )
     _pdf_en(
         env / "PDE_900006037_HUS0000562784.pdf",
-        _PDE.format(tipo="RC", doc="1244781967", a1="316003877", a2="316003877"),
+        _PDE_OCR.format(tipo="RC", doc="1244781967", a1="316003877"),
     )
     _rips_2026(
         env / "Rips_HUS0000562784.json",
         "HUS0000562784",
         [("RC", "26066910192188", ["316003877", None])],
     )
-    # 3) solo está en septiembre, en otro envío, y sin PDE
+    # 3) solo está en septiembre, en otro envío, y sin PDE (y su FEV, de otra
+    #    forma: el documento con su tipo, «CC 63111222»)
     env = septiembre / "ENV-230001"
     _pdf_en(
         env / "FEV_900006037_HUS0000562507.pdf",
@@ -656,9 +767,10 @@ class TestFormato2026:
 
     def test_del_fev_no_toma_a_la_eps_ni_a_quien_la_elaboro(self, tmp_path, radicacion_2026):
         _excel, wb = _correr_2026(tmp_path, radicacion_2026)
-        f = _fila(wb["Hoja1"], 3)
-        assert "63555111" not in f["L"] and "900156264" not in f["L"]
-        assert "EPS" not in f["M"]
+        f = _fila(wb["Hoja1"], 3)  # factura del DGH
+        assert f["L"] == "1098765432" and "EPS" not in f["M"]
+        f = _fila(wb["Hoja1"], 5)  # la otra forma de factura
+        assert f["L"] == "63111222"  # y no el «CC 63555111» de quien la elaboró
 
     def test_usa_el_envio_de_octubre_y_no_el_paquete_viejo(self, tmp_path, radicacion_2026):
         _excel, wb = _correr_2026(tmp_path, radicacion_2026)
@@ -671,7 +783,10 @@ class TestFormato2026:
         _excel, wb = _correr_2026(tmp_path, radicacion_2026)
         ws = wb["Hoja1"]
         f = _fila(ws, 4)
-        assert f["L"] == "1244781967" and f["R"] == "26066910192188"
+        assert (f["K"], f["L"]) == ("RC", "1244781967")  # FEV escaneado, con OCR
+        assert f["M"] == "ASHLEY VALENTINA COLINA ROJAS"
+        assert f["P"] == "316003877"  # del PDE escaneado: «N° Autorizacién»
+        assert f["R"] == "26066910192188"
         assert f["S"] == "316003877||null"
         assert ws["L4"].fill.fgColor.rgb.endswith("F8CBAD")
         assert ws["R4"].fill.fgColor.rgb.endswith("F8CBAD")
@@ -751,6 +866,96 @@ class TestElPacienteDeLaFactura:
         assert mod.extraer_documentos_fev("FACTURA ELECTRONICA DE VENTA HUS1") == []
         assert mod.extraer_nombre_fev("Usuario: admin") == ""
 
+    # --- La factura del DGH, con la forma que tuvo en la corrida real del
+    #     06-10-2026: ahí el lector anterior no sacaba nada (las 1.569 vacías).
+
+    def test_la_factura_del_dgh_con_capa_de_texto(self):
+        mod = _cargar()
+        texto = _FEV_DGH_TEXTO.format(
+            fac="HUS562784", nombre="CARMEN ROSA VILLAMIZAR DURAN", tipo="CédulaCiudadanía",
+            doc="63000222",
+        )  # fmt: skip
+        assert mod.extraer_documentos_fev(texto) == [("CC", "63000222")]
+        assert mod.extraer_nombre_fev(texto) == "CARMEN ROSA VILLAMIZAR DURAN"
+
+    def test_la_factura_del_dgh_escaneada_y_leida_con_ocr_en_ingles(self):
+        mod = _cargar()
+        texto = _FEV_DGH_OCR.format(
+            fac="HUS563712", nombre="LUISA FERNANDA ORTIZ PRADA", tipo="CédulaCiudadania",
+            doc="1098000111",
+        )  # fmt: skip
+        assert mod.extraer_documentos_fev(texto) == [("CC", "1098000111")]
+        assert mod.extraer_nombre_fev(texto) == "LUISA FERNANDA ORTIZ PRADA"
+
+    @pytest.mark.parametrize(
+        "palabra, codigo",
+        [
+            ("CédulaCiudadanía", "CC"),  # la única vista en una factura real
+            ("C6dulaCiudadania", "CC"),  # la tilde, como la lee el OCR en inglés
+            ("Cédula Ciudadanía", "CC"),
+            ("TarjetaIdentidad", "TI"),
+            ("RegistroCivil", "RC"),
+            ("CertificadoNacidoVivo", "CN"),
+            ("CédulaExtranjería", "CE"),
+            ("Pasaporte", "PA"),
+            ("PermisoEspecialPermanencia", "PE"),
+            ("PermisoProtecciónTemporal", "PT"),
+            ("SalvoConducto", "SC"),
+            ("MenorSinIdentificación", "MS"),
+            ("AdultoSinIdentificación", "AS"),
+        ],
+    )
+    def test_el_tipo_de_documento_escrito_en_palabras(self, palabra, codigo):
+        mod = _cargar()
+        for plantilla in (_FEV_DGH_TEXTO, _FEV_DGH_OCR):
+            texto = plantilla.format(fac="HUS1", nombre="ANA RUIZ DIAZ", tipo=palabra, doc="52012")
+            assert mod.extraer_documentos_fev(texto) == [(codigo, "52012")]
+
+    def test_sin_el_tipo_en_palabras_toma_el_del_mismo_numero(self):
+        mod = _cargar()
+        texto = "Paciente: 52012 ANA RUIZ DIAZ\nIdentificacion CC 52012\nMedico CC 79111222"
+        assert mod.extraer_documentos_fev(texto) == [("CC", "52012")]  # y no el del médico
+
+    def test_si_falta_el_nombre_no_toma_el_renglon_de_abajo(self):
+        mod = _cargar()
+        texto = _FEV_DGH_TEXTO.format(
+            fac="HUS1", nombre="", tipo="CédulaCiudadanía", doc="63000222"
+        )
+        assert mod.extraer_documentos_fev(texto) == [("CC", "63000222")]
+        assert mod.extraer_nombre_fev(texto) == ""  # ni «Tipo Subsidiado» ni quien elaboró
+
+    def test_no_toma_al_usuario_del_sistema_ni_el_pie_de_la_factura(self):
+        mod = _cargar()
+        texto = (
+            "FACTURA ELECTRONICA DE VENTA HUS1\nUsuario ABCD\nNOTAS FINALES:\n"
+            "FIRMA Y HUELLA PACIENTE AUDITOR LIQUIDACION Y CARTERA\nUsuario Id. :ABCD\n"
+        )
+        assert mod.extraer_documentos_fev(texto) == []
+        assert mod.extraer_nombre_fev(texto) == ""
+
+    def test_la_factura_de_dos_paginas_no_repite_al_paciente(self):
+        mod = _cargar()
+        pagina = _FEV_DGH_TEXTO.format(
+            fac="HUS1", nombre="ANA RUIZ DIAZ", tipo="CédulaCiudadanía", doc="52012"
+        )
+        assert mod.extraer_documentos_fev(pagina + pagina) == [("CC", "52012")]
+
+
+class TestLasAutorizacionesDelPdeEscaneado:
+    def test_la_o_cambiada_por_el_ocr_no_deja_el_pde_sin_autorizacion(self):
+        """Corrida real del 06-10-2026: «N° Autorizacién: (POS) 0746-…» no se
+        reconocía y ese PDE salía sin autorización."""
+        mod = _cargar()
+        texto = _PDE_OCR.format(tipo="CC", doc="1098000111", a1="317000999")
+        assert mod.extraer_autorizaciones(texto) == ["317000999"]  # ni POSTVENTA ni la cuenta
+        assert mod.extraer_documento(texto) == ("CC", "1098000111")
+
+    @pytest.mark.parametrize("escrito", ["Autorizacién", "Autorizaci6n", "AUTORIZACION"])
+    def test_cualquier_forma_de_la_o(self, escrito):
+        mod = _cargar()
+        texto = f"N° {escrito}: (POS) 5251-313608762"
+        assert mod.extraer_autorizaciones(texto) == ["313608762"]
+
 
 class TestVariasFacturasALaVez:
     """06-10-2026, primera corrida real: 1.569 facturas con soportes escaneados
@@ -784,7 +989,7 @@ class TestVariasFacturasALaVez:
         uno = dict(mod._leer_en_paralelo(trabajos, 1))
         varios = dict(mod._leer_en_paralelo(trabajos, 2))
         assert varios == uno
-        assert [d for d in uno["FEV2"]["docs"]] == [["CC", "52012"]]
+        assert mod.datos_fev(uno["FEV2"], [])["docs"] == [("CC", "52012")]
 
     def test_si_no_se_puede_en_paralelo_sigue_una_por_una(self, tmp_path, monkeypatch, capsys):
         mod = self._modulo_importable()
@@ -817,39 +1022,181 @@ class TestVariasFacturasALaVez:
         fitz.TOOLS.mupdf_display_warnings(True)
 
 
-def test_al_corregir_el_lector_del_fev_se_relee_solo_el_fev(tmp_path, radicacion_2026, monkeypatch):
-    """06-10-2026, primera corrida real: el FEV salía vacío y el PDE (con OCR,
-    lo lento) salía bien. Con el lector del FEV corregido, lo guardado del FEV
-    viejo no se usa y el PDE ya leído se aprovecha."""
-    import json
+class TestElCacheGuardaElTexto:
+    """06-10-2026, primera corrida real: el FEV salía vacío y el PDE escaneado
+    sin autorización. El caché de entonces guardaba lo que el bot concluía de
+    cada PDF, y corregir un lector costaba repetir la hora de OCR. Ahora guarda
+    el texto: lo que se saca de él se vuelve a sacar en cada corrida."""
 
-    mod = _cargar()
-    excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
-    _excel_2026(excel, _FACTURAS_2026[:1])
-    salida = tmp_path / "OUT.xlsx"
-    assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
-    cache = tmp_path / "OUT_cache_lectura.json"
-    datos = json.loads(cache.read_text(encoding="utf-8"))
-    # el caché como lo dejó la primera versión: el FEV con la llave vieja y vacío
-    viejo = {}
-    for llave, valor in datos.items():
-        if llave.startswith(mod.LECTOR_FEV):
-            viejo["FEV" + llave[len(mod.LECTOR_FEV) :]] = {
-                "docs": [],
-                "nombre": "",
-                "sin_texto": False,
-            }
-        else:
-            viejo[llave] = valor
-    cache.write_text(json.dumps(viejo), encoding="utf-8")
+    def _correr(self, tmp_path, base, facturas):
+        mod = _cargar()
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, facturas)
+        salida = tmp_path / "OUT.xlsx"
+        assert mod.procesar(excel, tmp_path, base, salida, trabajadores=1) == 0
+        return mod, excel, salida
 
-    leidos = []
-    original = mod._texto_pdf
-    monkeypatch.setattr(
-        mod, "_texto_pdf", lambda p, *a, **k: leidos.append(p.name) or original(p, *a, **k)
-    )
-    assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
-    assert leidos == ["FEV_900006037_HUS0000563712.pdf"]  # el PDE no se volvió a leer
-    from openpyxl import load_workbook
+    def _contar_lecturas(self, mod, monkeypatch) -> list[str]:
+        leidos: list[str] = []
+        original = mod._texto_pdf
+        monkeypatch.setattr(
+            mod, "_texto_pdf", lambda p, *a, **k: leidos.append(p.name) or original(p, *a, **k)
+        )
+        return leidos
 
-    assert load_workbook(salida).active["L3"].value == "1098765432"
+    def test_corregir_un_lector_no_vuelve_a_pasar_el_ocr(
+        self, tmp_path, radicacion_2026, monkeypatch
+    ):
+        mod, excel, salida = self._correr(tmp_path, radicacion_2026, _FACTURAS_2026)
+        leidos = self._contar_lecturas(mod, monkeypatch)
+        monkeypatch.setattr(mod, "extraer_nombre_fev", lambda texto: "LECTOR CORREGIDO")
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        assert leidos == []  # ningún PDF se volvió a leer...
+        from openpyxl import load_workbook
+
+        assert load_workbook(salida).active["M3"].value == "LECTOR CORREGIDO"  # ...y se usó
+
+    def test_del_cache_de_antes_se_aprovecha_el_pde_que_trae_autorizaciones(
+        self, tmp_path, radicacion_2026, monkeypatch
+    ):
+        import json
+
+        mod, excel, salida = self._correr(tmp_path, radicacion_2026, _FACTURAS_2026[:2])
+        cache = tmp_path / "OUT_cache_lectura.json"
+        # el caché como lo dejó la corrida real: conclusiones y no texto, con
+        # el FEV vacío; un PDE con sus autorizaciones y el otro sin ninguna
+        viejo = {}
+        for llave in json.loads(cache.read_text(encoding="utf-8")):
+            clase, rutas = llave.split("\n", 1)
+            if clase.startswith("TEXTO-FEV"):
+                viejo["FEV@2\n" + rutas] = {"docs": [], "nombre": "", "sin_texto": False}
+            elif "HUS0000563712" in rutas:
+                viejo["PDE\n" + rutas] = {
+                    "autorizaciones": ["313608762", "314624922"],
+                    "tipo": "CC",
+                    "doc": "1098765432",
+                    "sin_texto": False,
+                    "sat": {"es_sat": True, "exitoso": True, "numero": "074CC1351409208062026"},
+                }
+            else:
+                viejo["PDE\n" + rutas] = {
+                    "autorizaciones": [],
+                    "tipo": "RC",
+                    "doc": "1244781967",
+                    "sin_texto": False,
+                    "sat": {"es_sat": False, "exitoso": False, "numero": ""},
+                }
+        cache.write_text(json.dumps(viejo), encoding="utf-8")
+
+        leidos = self._contar_lecturas(mod, monkeypatch)
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        assert sorted(leidos) == [
+            "FEV_900006037_HUS0000562784.pdf",
+            "FEV_900006037_HUS0000563712.pdf",
+            "PDE_900006037_HUS0000562784.pdf",  # el que salió sin autorización
+        ]
+        from openpyxl import load_workbook
+
+        ws = load_workbook(salida).active
+        assert ws["P3"].value == "313608762||314624922"  # el PDE de antes, aprovechado
+        assert ws["P4"].value == "316003877"  # el que se volvió a leer
+        assert ws["L3"].value == "1098765432" and ws["L4"].value == "1244781967"
+
+    def test_un_cache_danado_no_tumba_el_bot(self, tmp_path, radicacion_2026):
+        cache = tmp_path / "OUT_cache_lectura.json"
+        cache.write_text("[1, 2", encoding="utf-8")  # cortado a la mitad
+        self._correr(tmp_path, radicacion_2026, _FACTURAS_2026[:1])
+        cache.write_text("[1, 2]", encoding="utf-8")  # JSON, pero no el del caché
+        self._correr(tmp_path, radicacion_2026, _FACTURAS_2026[:1])
+
+    def test_si_cambia_el_idioma_del_ocr_se_vuelve_a_leer(
+        self, tmp_path, radicacion_2026, monkeypatch
+    ):
+        mod = _cargar()
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026[:1])
+        salida = tmp_path / "OUT.xlsx"
+        monkeypatch.setattr(mod, "_lang_ocr", lambda: "eng")  # Tesseract sin el español
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        leidos = self._contar_lecturas(mod, monkeypatch)
+        monkeypatch.setattr(mod, "_lang_ocr", lambda: "spa+eng")  # se instaló el español
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida, trabajadores=1) == 0
+        assert sorted(leidos) == [
+            "FEV_900006037_HUS0000563712.pdf",
+            "PDE_900006037_HUS0000563712.pdf",
+        ]
+
+
+def _radicacion_de_una(tmp_path, fev: str, pde: str, usuarios: list[tuple]) -> Path:
+    """Una carpeta de radicación con un solo envío: FEV, PDE y JSON."""
+    pytest.importorskip("fitz")
+    base = tmp_path / "radicacion_2026"
+    env = base / "10. OCTUBRE 2026 - SOPORTES RADICACION" / "1. 01 FACTURACION" / "ESCANEO"
+    env = env / "NUEVA EPS" / "ENV-235413"
+    _pdf_en(env / "FEV_900006037_HUS563712.pdf", fev)
+    _pdf_en(env / "PDE_900006037_HUS563712.pdf", pde)
+    _rips_2026(env / "Rips_HUS563712.json", "HUS0000563712", usuarios)
+    return base
+
+
+class TestLoQueNoCuadraOFaltaSeDice:
+    def test_el_mismo_numero_con_otro_tipo_de_documento_sale_en_rojo(self, tmp_path):
+        """El documento del FEV es el del JSON, pero el FEV dice tarjeta de
+        identidad y el JSON cédula: también es motivo de devolución."""
+        base = _radicacion_de_una(
+            tmp_path,
+            _FEV_DGH_TEXTO.format(
+                fac="HUS563712", nombre="LAURA SOFIA ORTIZ PRADA", tipo="TarjetaIdentidad",
+                doc="1098000111",
+            ),
+            _PDE.format(tipo="CC", doc="1098000111", a1="317000999", a2="317000999"),
+            [("CC", "1098000111", ["317000999"])],
+        )  # fmt: skip
+        _excel, wb = _correr_2026(tmp_path, base)
+        ws = wb["Hoja1"]
+        assert (ws["K3"].value, ws["L3"].value, ws["Q3"].value) == ("TI", "1098000111", "CC")
+        assert ws["K3"].fill.fgColor.rgb.endswith("F8CBAD")
+        assert ws["Q3"].fill.fgColor.rgb.endswith("F8CBAD")
+        assert not ws["L3"].fill.fgColor.rgb.endswith("F8CBAD")  # el número sí cuadra
+        notas = list(wb["FUENTES"].values)[1][6]
+        assert "tipo de documento del FEV distinto al del JSON" in notas
+        assert "del PDE" not in notas  # el PDE dice CC, igual que el JSON
+
+    def test_lo_que_no_se_pudo_leer_se_dice_en_fuentes(self, tmp_path, capsys):
+        base = _radicacion_de_una(
+            tmp_path,
+            "FACTURA ELECTRONICA DE VENTA HUS563712\nCLIENTE NUEVA EPS NIT 900156264\n",
+            "NUEVA EPS - AUTORIZACION DE SERVICIOS\nAfiliado: CC 1098000111 DE PRUEBA\n",
+            [("CC", "1098000111", ["317000999"])],
+        )
+        _excel, wb = _correr_2026(tmp_path, base)
+        notas = list(wb["FUENTES"].values)[1][6]
+        assert "en el FEV no se halló el documento del paciente" in notas
+        assert "en el PDE no se halló ninguna autorización" in notas
+        salida = capsys.readouterr().out
+        assert "FEV sin el documento del paciente: 1" in salida
+        assert "PDE sin ninguna autorización: 1" in salida
+
+    def test_un_tipo_que_no_se_reconoce_sale_con_interrogacion(self, tmp_path):
+        base = _radicacion_de_una(
+            tmp_path,
+            _FEV_DGH_OCR.format(
+                fac="HUS563712", nombre="LAURA SOFIA ORTIZ PRADA",
+                tipo="NumeroUnicoIdentificacionPersonal", doc="1098000111",
+            ),
+            _PDE_OCR.format(tipo="CC", doc="1098000111", a1="317000999"),
+            [("CC", "1098000111", ["317000999"])],
+        )  # fmt: skip
+        _excel, wb = _correr_2026(tmp_path, base)
+        ws = wb["Hoja1"]
+        assert (ws["K3"].value, ws["L3"].value) == ("?", "1098000111")  # no se inventa
+        assert not ws["K3"].fill.fgColor.rgb.endswith("F8CBAD")
+        assert "no se reconoció" in list(wb["FUENTES"].values)[1][6]
+
+    def test_avisa_si_el_ocr_lee_en_ingles(self, tmp_path, radicacion_2026, monkeypatch, capsys):
+        mod = _cargar()
+        monkeypatch.setattr(mod, "_lang_ocr", lambda: "eng")
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026[:1])
+        assert mod.procesar(excel, tmp_path, radicacion_2026, tmp_path / "OUT.xlsx") == 0
+        assert "El OCR lee en inglés" in capsys.readouterr().out

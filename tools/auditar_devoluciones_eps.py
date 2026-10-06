@@ -296,8 +296,11 @@ def autorizaciones_del_json(rips: dict) -> list[str]:
 
 
 # "N° Autorizacion: (POS) 5251-313608762" / "P071-314624922" / bare digits.
+# La «ó» puede venir de cualquier forma: el OCR en inglés la lee «é» o «6»
+# («N° Autorizacién: (POS) 0746-…», corrida real del 06-10-2026), y con
+# «Autorizaci[oó]n» ese PDE salía sin autorización.
 _RE_AUT = re.compile(
-    r"(?:N[°ºo]?\s*)?Autorizaci[oó]n\b[^0-9A-Za-z]{0,8}(?:\(?POS\)?\s*)?"
+    r"(?:N[°ºo]?\s*)?Autorizaci\S?n\b[^0-9A-Za-z]{0,8}(?:\(?POS\)?\s*)?"
     r"([0-9A-Za-z]{2,8}-\d{5,12}|\d{6,15})",
     re.I,
 )
@@ -452,9 +455,24 @@ def texto_validacion_sat(sat: dict) -> str:
     return "SAT: NO se evidencia 'Proceso exitoso' (revisar)"
 
 
+def _pde_primero(pdfs: list[Path]) -> list[Path]:
+    # el PDE es el soporte de autorizacion que SIEMPRE se revisa: se lee primero
+    return sorted(pdfs, key=lambda p: 0 if p.name.upper().startswith("PDE") else 1)
+
+
+def _texto_soportes(pdfs: list[Path]) -> str:
+    """Texto de los soportes (OPF/PDE), uno tras otro (lo lento: va con OCR)."""
+    return "\n".join(t for t in (_texto_pdf(p) for p in _pde_primero(pdfs)) if t.strip())
+
+
 def leer_soportes(pdfs: list[Path]) -> dict:
     """Combina el texto de los soportes (OPF/PDE) y extrae los campos clave.
     'autorizaciones' trae TODAS (últimos 9 dígitos); 'autoriz' es su unión."""
+    return datos_soportes(_texto_soportes(pdfs), pdfs)
+
+
+def datos_soportes(texto: str, pdfs: list[Path]) -> dict:
+    """Los campos clave de los soportes, sacados de su texto ya leído."""
     res = {
         "autorizaciones": [],
         "autoriz": "",
@@ -462,22 +480,13 @@ def leer_soportes(pdfs: list[Path]) -> dict:
         "doc": "",
         "nombre": "",
         "servicio": "",
-        "archivos": [],
+        "archivos": [p.name for p in _pde_primero(pdfs)],
         "sin_texto": False,
         "sat": {"es_sat": False, "exitoso": False, "numero": ""},
     }
-    # el PDE es el soporte de autorizacion que SIEMPRE se revisa: se lee primero
-    pdfs = sorted(pdfs, key=lambda p: 0 if p.name.upper().startswith("PDE") else 1)
-    textos = []
-    for p in pdfs:
-        t = _texto_pdf(p)
-        res["archivos"].append(p.name)
-        if t.strip():
-            textos.append(t)
-    if not textos:
+    if not texto.strip():
         res["sin_texto"] = bool(pdfs)  # había PDF pero sin texto (¿escaneado?)
         return res
-    texto = "\n".join(textos)
     res["autorizaciones"] = extraer_autorizaciones(texto)
     res["autoriz"] = ", ".join(res["autorizaciones"])
     res["tipo"], res["doc"] = extraer_documento(texto)
@@ -1102,11 +1111,54 @@ _CORTE_NOMBRE_FEV = re.compile(
     r"CC|TI|RC|CE|PA|PT|MS|AS|CN)\b",
     re.I,
 )
-# Lo que nunca es el nombre de un paciente: la EPS, el hospital, una empresa.
+# Lo que nunca es el nombre de un paciente: la EPS, el hospital, una empresa,
+# y el pie de la factura del DGH («FIRMA Y HUELLA PACIENTE / AUDITOR»).
 _NO_ES_PACIENTE = re.compile(
     r"\b(?:EPS|S\s?A\s?S?|NIT|HOSPITAL|UNIVERSITARIO|SANTANDER|ENTIDAD|ADMINISTRADORA|IPS|"
-    r"E\s?S\s?E|REGIMEN|CONTRIBUTIVO|SUBSIDIADO)\b",
+    r"E\s?S\s?E|REGIMEN|CONTRIBUTIVO|SUBSIDIADO|AUDITOR|LIQUIDACI\w*|FIRMA|HUELLA)\b",
     re.I,
+)
+
+# La factura del DGH (reporte «FCRPFacturaEntidad»), como salió en la corrida
+# real del 06-10-2026. Con capa de texto, cada dato va en su renglón:
+#     Paciente 63000222
+#     NOMBRE COMPLETO DEL PACIENTE
+#     Tipo Subsidiado
+#     Tipo Doc
+#     Fecha Nac ...  /  Edad ...  /  Sexo ...
+#     CédulaCiudadanía
+# Escaneada y leída con OCR, el paciente queda en un solo renglón:
+#     Paciente 1098000111 | NOMBRE COMPLETO DEL PACIENTE Tipo Subsidiado
+#     Tipo Doc CédulaCiudadania Fecha Nac ...
+# Ninguno de los dos trae «CC 123…», que era lo único que buscaba el lector
+# anterior: por eso el bloque FEV salía vacío en las 1.569 facturas.
+_RE_PACIENTE_FEV = re.compile(r"\bPaciente\s*[:;.]?\s*(\d{5,20})\b(?![.,]\d)", re.I)
+# Los datos del paciente terminan donde empieza la tabla de servicios.
+_RE_FIN_PACIENTE_FEV = re.compile(r"\bC\S?DIGO\s+NOMBRE\b", re.I)
+# Lo que el OCR deja entre el número y el nombre: «|», a veces leído «l» o «1».
+_RE_SEPARADOR_FEV = re.compile(r"^\s*(?:[|¦!:;\-]+|[lI1](?=\s))\s*")
+# El tipo de documento, escrito por el DGH en una sola palabra. Se busca sin
+# tildes y en mayúscula, porque el OCR en inglés cambia las tildes («Cédula»
+# sale «Cedula» o «C6dula»). OJO: en la corrida real solo se vio la cédula de
+# ciudadanía; las demás siguen la misma forma, sin comprobar con una factura
+# real. Una que no esté aquí queda con «?» y se avisa en FUENTES.
+_TIPOS_DOC_FEV = tuple(
+    (codigo, re.compile(patron))
+    for codigo, patron in (
+        ("CC", r"C\S?DULA\s?(?:DE\s?)?CIUDADAN"),
+        ("CE", r"C\S?DULA\s?(?:DE\s?)?EXTRANJER"),
+        ("TI", r"TARJETA\s?(?:DE\s?)?IDENTIDAD"),
+        ("RC", r"REGISTRO\s?CIVIL"),
+        ("CN", r"NACIDO\s?VIVO"),
+        ("PA", r"PASAPORTE"),
+        ("PE", r"PERMISO\s?ESPECIAL"),
+        ("PT", r"PERMISO\s?(?:POR\s?)?PROTECCI"),
+        ("SC", r"SALVO\s?CONDUCTO"),
+        ("CD", r"CARN\S?\s?DIPLOM"),
+        ("MS", r"MENOR\s?SIN\s?IDENTIFIC"),
+        ("AS", r"ADULTO\s?SIN\s?IDENTIFIC"),
+        ("DE", r"DOCUMENTO\s?EXTRANJER"),
+    )
 )
 
 
@@ -1189,14 +1241,68 @@ def detectar_formato_2026(ws) -> dict | None:
 # --- FEV: el paciente de la factura -------------------------------------
 
 
+def _pacientes_dgh(texto: str) -> list[tuple[str, str]]:
+    """(número, lo que le sigue) por cada «Paciente <número>» de la factura del
+    DGH. Lo que le sigue llega hasta la tabla de servicios o hasta el próximo
+    «Paciente <número>» (una factura de dos páginas lo repite)."""
+    marcas = [m for m in _RE_PACIENTE_FEV.finditer(texto) if m.group(1) not in _INSTITUCIONALES]
+    out = []
+    for i, m in enumerate(marcas):
+        fin = marcas[i + 1].start() if i + 1 < len(marcas) else len(texto)
+        bloque = texto[m.end() : min(fin, m.end() + 600)]
+        corte = _RE_FIN_PACIENTE_FEV.search(bloque)
+        out.append((m.group(1), bloque[: corte.start()] if corte else bloque))
+    return out
+
+
+def _tipo_doc_dgh(bloque: str) -> str:
+    """El tipo de documento (CC, TI, RC…) escrito en palabras en el bloque del
+    paciente; '' si no se reconoce. Si hubiera dos, el primero."""
+    plano = _norm_cab(bloque)
+    hallados = [(m.start(), codigo) for codigo, pat in _TIPOS_DOC_FEV if (m := pat.search(plano))]
+    return min(hallados)[1] if hallados else ""
+
+
+def _nombre_dgh(bloque: str) -> str:
+    """El nombre que sigue al número del paciente: en el mismo renglón (OCR) o
+    en el siguiente (capa de texto). Nunca más abajo, que ahí ya va «Tipo»."""
+    renglones = bloque.split("\n")
+    siguiente = next((r for r in renglones[1:] if r.strip()), "")
+    for bruto in (renglones[0], siguiente):
+        bruto = _CORTE_NOMBRE_FEV.split(_RE_SEPARADOR_FEV.sub("", bruto))[0]
+        letras = re.sub(r"[^A-Za-zÁÉÍÓÚÑáéíóúñ]", "", bruto)
+        if not letras:
+            continue
+        # En la factura el nombre va en mayúscula; se tolera algún error del OCR.
+        if sum(ch.isupper() for ch in letras) < 0.6 * len(letras):
+            return ""
+        nombre = _limpiar_nombre(bruto)
+        return "" if not nombre or _NO_ES_PACIENTE.search(nombre) else nombre.upper()
+    return ""
+
+
 def extraer_documentos_fev(texto: str) -> list[tuple[str, str]]:
     """TODOS los documentos (tipo, número) del paciente que trae la factura.
 
-    Se descartan los que llevan delante una etiqueta de médico, prestador,
-    quien elaboró o acompañante, y los números institucionales (HUS, NUEVA
-    EPS). Sin repetir y en el orden en que aparecen, primero los que tienen
-    delante «PACIENTE», «USUARIO» o «AFILIADO».
+    En la factura del DGH, el número que sigue a «Paciente», con el tipo que
+    trae escrito en palabras («CédulaCiudadanía» → CC); el tipo queda en ''
+    si no se reconoce. En otra forma de factura, los documentos con su tipo
+    («CC 123…»): se descartan los que llevan delante una etiqueta de médico,
+    prestador, quien elaboró o acompañante, y los números institucionales
+    (HUS, NUEVA EPS). Sin repetir y en el orden en que aparecen, primero los
+    que tienen delante «PACIENTE», «USUARIO» o «AFILIADO».
     """
+    dgh: dict[str, str] = {}
+    for num, bloque in _pacientes_dgh(texto):
+        tipo = _tipo_doc_dgh(bloque)
+        if not dgh.get(num):
+            dgh[num] = tipo
+    if dgh:
+        # sin el tipo en palabras, el que lleve ese mismo número escrito «CC 123…»
+        for m in _RE_DOC_TIPADO.finditer(texto):
+            if dgh.get(m.group(2)) == "":
+                dgh[m.group(2)] = m.group(1).upper()
+        return [(tipo, num) for num, tipo in dgh.items()]
     candidatos = []
     for i, m in enumerate(_RE_DOC_TIPADO.finditer(texto)):
         tipo, num = m.group(1).upper(), m.group(2)
@@ -1221,6 +1327,10 @@ def extraer_documentos_fev(texto: str) -> list[tuple[str, str]]:
 
 def extraer_nombre_fev(texto: str) -> str:
     """Nombre completo del paciente en la factura (nunca la EPS ni el hospital)."""
+    for _num, bloque in _pacientes_dgh(texto):
+        nombre = _nombre_dgh(bloque)
+        if nombre:
+            return nombre
     for m in _RE_NOMBRE_FEV.finditer(texto):
         bruto = _CORTE_NOMBRE_FEV.split(m.group(1).split("\n")[0])[0]
         letras = re.sub(r"[^A-Za-zÁÉÍÓÚÑáéíóúñ]", "", bruto)
@@ -1233,17 +1343,25 @@ def extraer_nombre_fev(texto: str) -> str:
     return "" if _NO_ES_PACIENTE.search(nombre) else nombre
 
 
-def leer_fev(pdfs: list[Path]) -> dict:
-    """Tipo(s), número(s) y nombre del paciente en la factura (FEV)."""
+def _texto_fev(pdfs: list[Path]) -> str:
+    """Texto de la factura (lo lento: puede ir con OCR). Basta la primera hoja."""
+    return "\n".join(t for t in (_texto_pdf(p, max_ocr_pag=2) for p in pdfs) if t.strip())
+
+
+def datos_fev(texto: str, pdfs: list[Path]) -> dict:
+    """Tipo(s), número(s) y nombre del paciente, sacados del texto de la factura."""
     res = {"docs": [], "nombre": "", "archivos": [p.name for p in pdfs], "sin_texto": False}
-    textos = [t for t in (_texto_pdf(p, max_ocr_pag=2) for p in pdfs) if t.strip()]
-    if not textos:
+    if not texto.strip():
         res["sin_texto"] = bool(pdfs)
         return res
-    texto = "\n".join(textos)
     res["docs"] = extraer_documentos_fev(texto)
     res["nombre"] = extraer_nombre_fev(texto)
     return res
+
+
+def leer_fev(pdfs: list[Path]) -> dict:
+    """Tipo(s), número(s) y nombre del paciente en la factura (FEV)."""
+    return datos_fev(_texto_fev(pdfs), pdfs)
 
 
 # --- Dónde está el paquete de cada factura en el servidor ---------------
@@ -1368,18 +1486,27 @@ def elegir_paquete(slot: dict, envio: str, mes_rad: str) -> dict:
 
 
 # --- Lo ya leído no se vuelve a leer (sobre todo el OCR) -----------------
+#
+# El caché guarda lo que DICE cada PDF —su texto, que es lo lento de sacar—, no
+# lo que el bot concluye de él: el paciente, las autorizaciones y el SAT se
+# vuelven a sacar del texto en cada corrida, en segundos y con el lector del
+# día. Así, corregir un lector no obliga a pasar otra vez el OCR.
+#
+# Lo enseñó la primera corrida real (06-10-2026): el FEV salía vacío y el PDE
+# escaneado sin autorización. El caché de entonces guardaba las conclusiones,
+# y cada arreglo de un lector costaba repetir la hora de OCR.
+#
+# La llave lleva el idioma del OCR: si se le instala el español a Tesseract, lo
+# que se leyó en inglés se vuelve a leer.
 
-# Cada lector lleva su versión en la llave del caché: si cambia cómo se lee un
-# tipo de PDF, lo guardado con el lector viejo deja de usarse y ese tipo se
-# vuelve a leer; los demás se aprovechan. El 06-10, en la primera corrida real,
-# el FEV salía vacío con el primer lector y el PDE salía bien: al corregir el
-# FEV se relee solo el FEV, sin repetir el OCR de los PDE.
-LECTOR_FEV = "FEV@2"
-LECTOR_PDE = "PDE"
+
+def _clase_lectura(tipo: str) -> str:
+    """'TEXTO-FEV@spa+eng', 'TEXTO-PDE@eng'…: qué PDF es y con qué OCR se lee."""
+    return f"TEXTO-{tipo}@{_lang_ocr() or 'sin-ocr'}"
 
 
 class _Cache:
-    """Lo que ya se sacó de cada PDF, para que volver a correr el bot sea rápido
+    """Lo que ya se leyó de cada PDF, para que volver a correr el bot sea rápido
     y un corte a la mitad no haga perder lo ya leído. La llave es la ruta con su
     tamaño y su fecha: si el archivo cambia, se vuelve a leer."""
 
@@ -1391,6 +1518,10 @@ class _Cache:
                 self.datos = json.loads(ruta.read_text(encoding="utf-8"))
             except Exception:
                 self.datos = {}
+        if not isinstance(self.datos, dict):
+            self.datos = {}
+        # el FEV del caché de antes del 06-10 salía vacío: no sirve de nada
+        self.datos = {k: v for k, v in self.datos.items() if not k.startswith("FEV")}
 
     @staticmethod
     def _llave(tipo: str, pdfs: list[Path]) -> str:
@@ -1411,25 +1542,29 @@ class _Cache:
             self.datos[llave] = leer(pdfs)
         return self.datos[llave]
 
+    def pde_anterior(self, pdfs: list[Path]) -> dict | None:
+        """El PDE del caché de antes del 06-10 (que guardaba conclusiones y no
+        el texto), si encontró autorizaciones. El lector de hoy solo le agrega
+        las que el OCR escribió «Autorizacién», y el documento y el SAT se sacan
+        igual. Si no encontró ninguna, None: ese PDE se vuelve a leer."""
+        if not pdfs:
+            return None
+        viejo = self.datos.get(self._llave("PDE", pdfs))
+        if isinstance(viejo, dict) and viejo.get("autorizaciones"):
+            return viejo
+        return None
+
     def guardar(self) -> None:
+        """Escribe aparte y después cambia el archivo: si el PC se apaga a la
+        mitad, el caché anterior queda entero."""
         if not self.ruta:
             return
+        temporal = self.ruta.with_name(self.ruta.name + ".tmp")
         try:
-            self.ruta.write_text(json.dumps(self.datos, ensure_ascii=False), encoding="utf-8")
+            temporal.write_text(json.dumps(self.datos, ensure_ascii=False), encoding="utf-8")
+            os.replace(temporal, self.ruta)
         except OSError:
             pass
-
-
-def _leer_pde_para_cache(pdfs: list[Path]) -> dict:
-    sop = leer_soportes(pdfs)
-    sop.pop("archivos", None)
-    return sop
-
-
-def _leer_fev_para_cache(pdfs: list[Path]) -> dict:
-    fev = leer_fev(pdfs)
-    fev["docs"] = [list(d) for d in fev["docs"]]  # JSON no guarda tuplas
-    return fev
 
 
 # --- Varias facturas a la vez --------------------------------------------
@@ -1470,12 +1605,11 @@ def _iniciar_trabajador() -> None:
     _silenciar_mupdf()
 
 
-def _leer_trabajo(trabajo: tuple) -> tuple[str, dict]:
-    """(llave, tipo, rutas) -> (llave, lo leído). Va en un proceso aparte."""
-    llave, tipo, rutas = trabajo
+def _leer_trabajo(trabajo: tuple) -> tuple[str, str]:
+    """(llave, clase, rutas) -> (llave, texto). Va en un proceso aparte."""
+    llave, clase, rutas = trabajo
     pdfs = [Path(r) for r in rutas]
-    leer = _leer_fev_para_cache if tipo.startswith("FEV") else _leer_pde_para_cache
-    return llave, leer(pdfs)
+    return llave, (_texto_fev(pdfs) if "FEV" in clase else _texto_soportes(pdfs))
 
 
 def _leer_en_paralelo(trabajos: list[tuple], trabajadores: int):
@@ -1526,6 +1660,15 @@ def _numeros(valores) -> set[str]:
     return {normalizar_factura(v) for v in valores if normalizar_factura(v)}
 
 
+def _tipos_por_numero(pares) -> dict[str, str]:
+    """{número: tipo} de los pares (tipo, número) que traen tipo."""
+    return {
+        normalizar_factura(n): str(t).strip().upper()
+        for t, n in pares
+        if str(t or "").strip() and normalizar_factura(n)
+    }
+
+
 def procesar_2026(
     wb,
     ws,
@@ -1569,6 +1712,14 @@ def procesar_2026(
         + (f"   (PRUEBA con {len(facturas)})" if limite else "")
     )
     print(f"  Carpeta de radicación: {soportes_base}")
+    idioma_ocr = _lang_ocr()
+    if not idioma_ocr:
+        print("  [OJO] No hay OCR (Tesseract): los PDF escaneados quedan sin leer.")
+    elif "spa" not in idioma_ocr.split("+"):
+        print("  [OJO] El OCR lee en inglés: a Tesseract le falta el español. En los PDF")
+        print("        escaneados, las tildes y la Ñ de los nombres pueden salir cambiadas.")
+    else:
+        print(f"  OCR: con español ({idioma_ocr})")
     if faltan_cols:
         print(f"  [OJO] No encontré estas columnas y quedan sin llenar: {', '.join(faltan_cols)}")
 
@@ -1610,6 +1761,15 @@ def procesar_2026(
                 ws.cell(fila, col[clave]).fill = color
 
     _silenciar_mupdf()
+    clase_fev, clase_pde = _clase_lectura("FEV"), _clase_lectura("PDE")
+
+    def datos_del_pde(pdfs: list[Path]) -> dict:
+        if pdfs and cache._llave(clase_pde, pdfs) not in cache.datos:
+            viejo = cache.pde_anterior(pdfs)
+            if viejo:
+                return viejo
+        return datos_soportes(cache.obtener(clase_pde, pdfs, _texto_soportes), pdfs)
+
     plan = []
     for fila, fac, envio, fecha_rad, _fecha_fac in facturas:
         norm = normalizar_factura(fac)
@@ -1617,19 +1777,19 @@ def procesar_2026(
         plan.append((fila, fac, envio, paq))
 
     # Lo pesado (los PDF, casi todos con OCR) se lee primero y varios a la vez.
-    trabajos, vistas = [], set()
+    trabajos, vistas, ya = [], set(), 0
     for _fila, _fac, _envio, paq in plan:
-        for tipo, pdfs in ((LECTOR_FEV, paq["fev"]), (LECTOR_PDE, paq["pde"])):
+        for clase, pdfs in ((clase_fev, paq["fev"]), (clase_pde, paq["pde"])):
             if not pdfs:
                 continue
-            llave = cache._llave(tipo, pdfs)
-            if llave in cache.datos or llave in vistas:
+            llave = cache._llave(clase, pdfs)
+            if llave in vistas:
                 continue
             vistas.add(llave)
-            trabajos.append((llave, tipo, tuple(str(p) for p in pdfs)))
-    ya = sum(1 for _f, _fa, _e, paq in plan for pdfs in (paq["fev"], paq["pde"]) if pdfs) - len(
-        trabajos
-    )
+            if llave in cache.datos or (clase == clase_pde and cache.pde_anterior(pdfs)):
+                ya += 1
+                continue
+            trabajos.append((llave, clase, tuple(str(p) for p in pdfs)))
     n_trab = trabajadores or _cuantos_trabajadores()
     print(
         f"  [2/3] Leyendo {len(trabajos)} grupo(s) de PDF (FEV y PDE), {n_trab} a la vez"
@@ -1637,17 +1797,18 @@ def procesar_2026(
         + "...",
         flush=True,
     )
-    inicio = time.time()
-    for i, (llave, resultado) in enumerate(_leer_en_paralelo(trabajos, n_trab), 1):
-        cache.datos[llave] = resultado
+    inicio = guardado = time.time()
+    for i, (llave, texto) in enumerate(_leer_en_paralelo(trabajos, n_trab), 1):
+        cache.datos[llave] = texto
         if i % 25 == 0 or i == len(trabajos):
             resto = (time.time() - inicio) / i * (len(trabajos) - i)
             print(
                 f"    [{i:>5}/{len(trabajos)}] PDF leídos   (faltan ~{int(resto // 60)} min {int(resto % 60)} s)",
                 flush=True,
             )
-        if i % 50 == 0:
+        if time.time() - guardado > 60:  # si se corta, se pierde a lo sumo un minuto
             cache.guardar()
+            guardado = time.time()
     cache.guardar()
 
     print("  [3/3] Llenando el Excel factura por factura...", flush=True)
@@ -1655,8 +1816,8 @@ def procesar_2026(
     for i, (fila, fac, envio, paq) in enumerate(plan, 1):
         notas = list(paq["notas"])
 
-        fev = cache.obtener(LECTOR_FEV, paq["fev"], _leer_fev_para_cache)
-        pde = cache.obtener(LECTOR_PDE, paq["pde"], _leer_pde_para_cache)
+        fev = datos_fev(cache.obtener(clase_fev, paq["fev"], _texto_fev), paq["fev"])
+        pde = datos_del_pde(paq["pde"])
         rips = (
             leer_rips(paq["json"])
             if paq["json"]
@@ -1695,6 +1856,15 @@ def procesar_2026(
         if docs_pde and docs_fev and not docs_js and not (docs_pde & docs_fev):
             pintar(fila, rojo, "pde_doc", "fev_doc")
             notas.append("documento del PDE distinto al del FEV")
+        # el mismo número con otro tipo de documento (TI en el FEV y CC en el JSON)
+        tipos_js = _tipos_por_numero(usuarios)
+        for etiqueta, clave, pares in (
+            ("FEV", "fev_tipo", fev_docs),
+            ("PDE", "pde_tipo", [(pde.get("tipo"), pde.get("doc"))]),
+        ):
+            if any(tipos_js.get(n, t) != t for n, t in _tipos_por_numero(pares).items()):
+                pintar(fila, rojo, clave, "js_tipo")
+                notas.append(f"tipo de documento del {etiqueta} distinto al del JSON")
         set_pde = {a for a in aut_pde if a}
         set_js = {_ultimos9(a) for a in aut_js if _ultimos9(a)}
         if set_pde and set_js and not (set_pde <= set_js or set_js <= set_pde):
@@ -1715,6 +1885,15 @@ def procesar_2026(
             notas.append("el FEV no tiene texto (escaneado sin OCR)")
         if pde.get("sin_texto"):
             notas.append("el PDE no tiene texto (escaneado sin OCR)")
+        # lo que el bot no supo leer se dice, para mirarlo en el PDF
+        if paq["fev"] and not fev.get("sin_texto") and not fev_docs:
+            notas.append("en el FEV no se halló el documento del paciente")
+            conteo["fev_sin_paciente"] += 1
+        elif any(not t for t, _ in fev_docs):
+            notas.append("el tipo de documento del FEV no se reconoció (sale «?»)")
+        if paq["pde"] and not pde.get("sin_texto") and not aut_pde:
+            notas.append("en el PDE no se halló ninguna autorización")
+            conteo["pde_sin_autorizacion"] += 1
         if rips.get("error") and paq["json"]:
             notas.append(f"JSON: {rips['error']}")
         if not paq["paquete"]:
@@ -1790,9 +1969,10 @@ def procesar_2026(
         [""],
         ["COLORES"],
         [
-            "Rojo: no cuadra (documento del FEV o del PDE distinto al del JSON, o autorizaciones distintas)."
+            "Rojo: no cuadra (documento del FEV o del PDE distinto al del JSON, el mismo número con otro tipo de documento, o autorizaciones distintas)."
         ],
         ["Amarillo: el JSON trae alguna autorización en null."],
+        ["«?» en un TIPO: el documento está, pero el bot no reconoció su tipo. Se mira en el PDF."],
         [""],
         ["HOJAS"],
         [
@@ -1823,6 +2003,10 @@ def procesar_2026(
         f"  Sin FEV: {conteo['sin_FEV']}   Sin PDE: {conteo['sin_PDE']}   Sin JSON: {conteo['sin_JSON']}"
     )
     print(f"  Con algo que no cuadra (en rojo): {conteo['con_diferencia']}")
+    print(
+        f"  FEV sin el documento del paciente: {conteo['fev_sin_paciente']}"
+        f"   PDE sin ninguna autorización: {conteo['pde_sin_autorizacion']}   (ver FUENTES)"
+    )
     print(f"  Afiliación por SAT: {conteo['sat']}")
     print(f"  Informe: {salida}")
     print("=" * 66)
