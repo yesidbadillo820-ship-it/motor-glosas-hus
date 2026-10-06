@@ -446,3 +446,307 @@ def test_validacion_sat_sin_proceso_exitoso():
     sat = mod.validacion_sat(texto)
     assert sat["es_sat"] and not sat["exitoso"]
     assert "NO se evidencia" in mod.texto_validacion_sat(sat)
+
+
+# --------------------------------------------------------------------------
+#  Formato 2026: bloques SOPORTES FEV / SOPORTES PDE / RIPS - JSON / SAT
+#  (06-10-2026). Con este Excel, el formato viejo escribía por posición y
+#  habría puesto el RIPS donde va el FEV. Ahora se ubica por títulos.
+# --------------------------------------------------------------------------
+
+_FEV = """FACTURA ELECTRONICA DE VENTA {fac}
+E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER NIT 900006037-4
+Senor(es): NUEVA EPS S.A. NIT 900156264-2
+PACIENTE: {nombre}
+Identificacion: {tipo} {doc}
+Elaboro: MARIA LOPEZ CC 63555111
+"""
+
+_PDE = """NUEVA EPS - AUTORIZACION DE SERVICIOS
+Afiliado: {tipo} {doc} PACIENTE DE PRUEBA
+N Autorizacion: (POS) 5251-{a1}
+N Autorizacion: (POS) 5251-{a2}
+"""
+
+_SAT = """Mi Seguridad Social - Confirmacion de la novedad
+Proceso exitoso. Su afiliacion al regimen subsidiado se ha reportado de manera
+exitosa realizada bajo el numero 074CC13514092080620260856000001
+https://sat.miseguridadsocial.gov.co/Novedades/Novedad/GuardarNovedad
+"""
+
+
+def _excel_2026(ruta: Path, facturas: list[tuple]) -> None:
+    """El Excel de devoluciones de NUEVA EPS tal como llegó el 06-10-2026."""
+    from datetime import datetime
+
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Hoja1"
+    ws["B1"] = "FACTURA DGH"
+    ws["K1"] = "SOPORTES FEV (FACTURA)"
+    ws["N1"] = "SOPORTES PDE (AUTORIZACION)"
+    ws["Q1"] = "RIPS - JSON"
+    for rango in ("B1:J1", "K1:M1", "N1:P1", "Q1:S1"):
+        ws.merge_cells(rango)
+    ws.append(
+        ["DEV", "FACTURA", "VALOR FACTURA", "FECHA FACTURA", "FECHA RADICACION", "ENVIO"]
+        + ["TIPO", "NUMERO DE DOCUMENTO", "NOMBRE DEL PACIENTE", "SERVICIO"]
+        + ["TIPO", "NUMERO DE DOCUMENTO", "NOMBRE DEL PACIENTE"]
+        + ["TIPO", "NUMERO DE DOCUMENTO", "Nº AUTORIZACION"]
+        + ["TIPO", "NUMERO DE DOCUMENTO", "Nº AUTORIZACION", "AFILIACION POR SAT"]
+    )
+    for fac, envio in facturas:
+        ws.append(
+            [datetime(2026, 10, 5), fac, 383600, datetime(2026, 9, 15), datetime(2026, 10, 1)]
+            + [int(envio)]
+        )
+    wb.save(ruta)
+
+
+def _rips_2026(ruta: Path, fac: str, usuarios: list[tuple]) -> None:
+    import json
+
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    ruta.write_text(
+        json.dumps(
+            {
+                "numFactura": fac,
+                "usuarios": [
+                    {
+                        "tipoDocumentoIdentificacion": tipo,
+                        "numDocumentoIdentificacion": doc,
+                        "servicios": {
+                            "procedimientos": [
+                                {"numAutorizacion": a, "codProcedimiento": "890315"} for a in auts
+                            ]
+                        },
+                    }
+                    for tipo, doc, auts in usuarios
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def _pdf_en(ruta: Path, texto: str) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    _pdf(ruta, texto)
+
+
+@pytest.fixture
+def radicacion_2026(tmp_path):
+    """La carpeta de radicación con la forma real: mes con ordinal, día,
+    ESCANEO, EPS y la carpeta del envío con FEV_, PDE_ y Rips_."""
+    pytest.importorskip("fitz")
+    base = tmp_path / "radicacion_2026"
+    octubre = base / "10. OCTUBRE 2026 - SOPORTES RADICACION" / "1. 01 FACTURACION"
+    octubre = octubre / "ESCANEO" / "NUEVA EPS"
+    septiembre = base / "9.SEPTIEMBRE - SOPORTES RADICACION" / "1. 15 FACTURACION"
+    septiembre = septiembre / "ESCANEO" / "NUEVA EPS"
+    # 1) todo cuadra y la afiliación se hizo en SAT
+    env = octubre / "ENV-235413-OK"
+    _pdf_en(
+        env / "FEV_900006037_HUS0000563712.pdf",
+        _FEV.format(
+            fac="HUS0000563712", nombre="JUAN CARLOS PEREZ GOMEZ", tipo="CC", doc="1098765432"
+        ),
+    )
+    _pdf_en(
+        env / "PDE_900006037_HUS0000563712.pdf",
+        _PDE.format(tipo="CC", doc="1098765432", a1="313608762", a2="314624922") + _SAT,
+    )
+    _rips_2026(
+        env / "Rips_HUS0000563712.json",
+        "HUS0000563712",
+        [("CC", "1098765432", ["313608762", "314624922"])],
+    )
+    # ... y un paquete viejo de la misma factura en septiembre, que no se usa
+    _pdf_en(
+        septiembre / "ENV-111111" / "FEV_900006037_HUS0000563712.pdf",
+        _FEV.format(
+            fac="HUS0000563712", nombre="NOMBRE VIEJO EQUIVOCADO", tipo="TI", doc="99999999"
+        ),
+    )
+    # 2) recién nacido: el JSON trae el RC provisional y una autorización en null
+    env = octubre / "ENV-235414"
+    _pdf_en(
+        env / "FEV_900006037_HUS0000562784.pdf",
+        _FEV.format(
+            fac="HUS0000562784", nombre="ASHLEY VALENTINA COLINA ROJAS", tipo="RC", doc="1244781967"
+        ),
+    )
+    _pdf_en(
+        env / "PDE_900006037_HUS0000562784.pdf",
+        _PDE.format(tipo="RC", doc="1244781967", a1="316003877", a2="316003877"),
+    )
+    _rips_2026(
+        env / "Rips_HUS0000562784.json",
+        "HUS0000562784",
+        [("RC", "26066910192188", ["316003877", None])],
+    )
+    # 3) solo está en septiembre, en otro envío, y sin PDE
+    env = septiembre / "ENV-230001"
+    _pdf_en(
+        env / "FEV_900006037_HUS0000562507.pdf",
+        _FEV.format(fac="HUS0000562507", nombre="MARIA SALUD DIAZ PENA", tipo="CC", doc="63111222"),
+    )
+    _rips_2026(
+        env / "Rips_HUS0000562507.json", "HUS0000562507", [("CC", "63111222", ["320000001"])]
+    )
+    (base / "contratos").mkdir()
+    (base / "Calcular F_Vencimiento 22 dias.xlsx").write_bytes(b"no es carpeta")
+    return base
+
+
+_FACTURAS_2026 = [
+    ("HUS0000563712", "235413"),
+    ("HUS0000562784", "235414"),
+    ("HUS0000562507", "235394"),
+    ("HUS0000565309", "236133"),  # no está en la radicación
+]
+
+
+def _correr_2026(tmp_path, base, limite=None):
+    mod = _cargar()
+    excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+    _excel_2026(excel, _FACTURAS_2026)
+    salida = tmp_path / "NUEVA_EPS_DEV_AUDITADO.xlsx"
+    assert mod.procesar(excel, tmp_path / "no_se_usa", base, salida, limite=limite) == 0
+    from openpyxl import load_workbook
+
+    return excel, load_workbook(salida)
+
+
+def _fila(ws, n: int) -> dict:
+    from openpyxl.utils import get_column_letter
+
+    return {get_column_letter(c): ws.cell(n, c).value for c in range(1, 21)}
+
+
+class TestFormato2026:
+    def test_ubica_cada_columna_por_su_titulo(self, tmp_path):
+        mod = _cargar()
+        excel = tmp_path / "DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026)
+        from openpyxl import load_workbook
+
+        ws = load_workbook(excel).active
+        assert mod._detectar_cabecera(ws) is None  # no es el formato viejo
+        f = mod.detectar_formato_2026(ws)
+        assert f["fila_cab"] == 2
+        letras = {
+            "factura": 2, "envio": 6, "fecha_rad": 5,
+            "fev_tipo": 11, "fev_doc": 12, "fev_nombre": 13,
+            "pde_tipo": 14, "pde_doc": 15, "pde_aut": 16,
+            "js_tipo": 17, "js_doc": 18, "js_aut": 19, "sat": 20,
+        }  # fmt: skip
+        for clave, columna in letras.items():
+            assert f["col"][clave] == columna, clave
+
+    def test_todo_cuadra_y_la_afiliacion_por_sat(self, tmp_path, radicacion_2026):
+        _excel, wb = _correr_2026(tmp_path, radicacion_2026)
+        f = _fila(wb["Hoja1"], 3)
+        assert (f["K"], f["L"], f["M"]) == ("CC", "1098765432", "JUAN CARLOS PEREZ GOMEZ")
+        assert (f["N"], f["O"], f["P"]) == ("CC", "1098765432", "313608762||314624922")
+        assert (f["Q"], f["R"], f["S"]) == ("CC", "1098765432", "313608762||314624922")
+        assert f["T"].startswith("SAT: PROCESO EXITOSO") and "074CC135140920806" in f["T"]
+
+    def test_del_fev_no_toma_a_la_eps_ni_a_quien_la_elaboro(self, tmp_path, radicacion_2026):
+        _excel, wb = _correr_2026(tmp_path, radicacion_2026)
+        f = _fila(wb["Hoja1"], 3)
+        assert "63555111" not in f["L"] and "900156264" not in f["L"]
+        assert "EPS" not in f["M"]
+
+    def test_usa_el_envio_de_octubre_y_no_el_paquete_viejo(self, tmp_path, radicacion_2026):
+        _excel, wb = _correr_2026(tmp_path, radicacion_2026)
+        f = _fila(wb["Hoja1"], 3)
+        assert f["M"] != "NOMBRE VIEJO EQUIVOCADO" and f["K"] == "CC"
+        fuente = list(wb["FUENTES"].values)[1]
+        assert fuente[2].endswith("ENV-235413-OK")
+
+    def test_el_recien_nacido_sale_en_rojo_y_el_null_en_amarillo(self, tmp_path, radicacion_2026):
+        _excel, wb = _correr_2026(tmp_path, radicacion_2026)
+        ws = wb["Hoja1"]
+        f = _fila(ws, 4)
+        assert f["L"] == "1244781967" and f["R"] == "26066910192188"
+        assert f["S"] == "316003877||null"
+        assert ws["L4"].fill.fgColor.rgb.endswith("F8CBAD")
+        assert ws["R4"].fill.fgColor.rgb.endswith("F8CBAD")
+        assert ws["S4"].fill.fgColor.rgb.endswith("FFF2CC")
+        notas = list(wb["FUENTES"].values)[2][6]
+        assert "documento del FEV distinto al del JSON" in notas
+        assert "null" in notas
+
+    def test_lo_que_falta_se_dice_en_fuentes(self, tmp_path, radicacion_2026):
+        _excel, wb = _correr_2026(tmp_path, radicacion_2026)
+        f = _fila(wb["Hoja1"], 5)
+        assert f["L"] == "63111222" and f["M"] == "MARIA SALUD DIAZ PENA"
+        assert f["N"] is None and f["P"] is None  # sin PDE: vacío, no inventado
+        filas = list(wb["FUENTES"].values)
+        assert "no está en un ENV-235394" in filas[3][6] and "sin PDE" in filas[3][6]
+        assert filas[4][6] == "no se halló en la carpeta de radicación"
+        assert all(_fila(wb["Hoja1"], 6)[c] is None for c in "KLMNOPQRST")
+
+    def test_no_toca_el_bloque_dgh_ni_el_original(self, tmp_path, radicacion_2026):
+        excel, wb = _correr_2026(tmp_path, radicacion_2026)
+        ws = wb["Hoja1"]
+        assert all(ws.cell(r, c).value is None for r in range(3, 7) for c in range(7, 11))
+        assert {str(r) for r in ws.merged_cells.ranges} == {"B1:J1", "K1:M1", "N1:P1", "Q1:S1"}
+        from openpyxl import load_workbook
+
+        original = load_workbook(excel).active
+        assert all(original.cell(r, c).value is None for r in range(3, 7) for c in range(11, 21))
+        assert {"FUENTES", "DETALLE", "LEEME"} <= set(wb.sheetnames)
+
+    def test_la_prueba_con_pocas_facturas(self, tmp_path, radicacion_2026):
+        _excel, wb = _correr_2026(tmp_path, radicacion_2026, limite=1)
+        ws = wb["Hoja1"]
+        assert _fila(ws, 3)["L"] == "1098765432"
+        assert _fila(ws, 4)["L"] is None  # la segunda no se leyó
+        assert len(list(wb["FUENTES"].values)) == 2
+
+    def test_lo_ya_leido_no_se_vuelve_a_leer(self, tmp_path, radicacion_2026, monkeypatch):
+        mod = _cargar()
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026)
+        salida = tmp_path / "OUT.xlsx"
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida) == 0
+        assert (tmp_path / "OUT_cache_lectura.json").is_file()
+        leidos = []
+        original = mod._texto_pdf
+        monkeypatch.setattr(
+            mod, "_texto_pdf", lambda *a, **k: leidos.append(a) or original(*a, **k)
+        )
+        assert mod.procesar(excel, tmp_path, radicacion_2026, salida) == 0
+        assert leidos == []
+
+
+class TestElPacienteDeLaFactura:
+    def test_todos_los_documentos_del_paciente_sin_los_ajenos(self):
+        mod = _cargar()
+        texto = (
+            "Senor(es): NUEVA EPS S.A. NIT 900156264-2\n"
+            "PACIENTE: BEBE COLINA ROJAS Identificacion: RC 1244781967\n"
+            "Certificado nacido vivo: CN 26066910192188\n"
+            "Medico tratante CC 79111222\nElaboro: MARIA LOPEZ CC 63555111"
+        )
+        assert mod.extraer_documentos_fev(texto) == [
+            ("RC", "1244781967"),
+            ("CN", "26066910192188"),
+        ]
+
+    def test_el_nombre_no_es_la_eps_ni_el_hospital(self):
+        mod = _cargar()
+        texto = (
+            "Senor(es): NUEVA EPS S.A.\nUSUARIO: E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER\n"
+            "PACIENTE: MARIA SALUD DIAZ PENA IDENTIFICACION CC 63111222"
+        )
+        assert mod.extraer_nombre_fev(texto) == "MARIA SALUD DIAZ PENA"
+
+    def test_sin_paciente_no_se_inventa(self):
+        mod = _cargar()
+        assert mod.extraer_documentos_fev("FACTURA ELECTRONICA DE VENTA HUS1") == []
+        assert mod.extraer_nombre_fev("Usuario: admin") == ""

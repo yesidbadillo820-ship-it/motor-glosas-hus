@@ -25,6 +25,13 @@ USO:
     py tools\\auditar_devoluciones_eps.py NUEVA_EPS_DEV.xlsx
     py tools\\auditar_devoluciones_eps.py DEV.xlsx --facturas-base "\\\\172.16.32.83\\factura_electronica_net22" --soportes-base "Y:\\" --salida DEV_AUDITADO.xlsx
 
+FORMATO 2026 (06-10-2026). Si el Excel trae los bloques SOPORTES FEV (FACTURA),
+SOPORTES PDE (AUTORIZACION), RIPS - JSON y la columna AFILIACION POR SAT, las
+columnas se ubican por sus títulos y todo se lee de la carpeta de radicación
+(FEV_*.pdf, PDE_*.pdf y Rips_*.json del mismo envío). Ver procesar_2026().
+
+    py tools\\auditar_devoluciones_eps.py NUEVA_EPS_DEV.xlsx --soportes-base "\\\\Prime\\radicacion_2026" --limite 10
+
 Requiere openpyxl y pymupdf (fitz). El repo ya los fija.
 """
 
@@ -42,8 +49,16 @@ from pathlib import Path
 # fuera 'DE' (choca con la preposicion) y 'SI' (choca con el "si"): darian
 # falsos positivos en texto OCR en mayusculas.
 TIPOS_DOC = ("RC", "TI", "CC", "CE", "PA", "MS", "AS", "PE", "CN", "NV", "SC", "PT", "CD")
-# Números institucionales que NO son el documento del paciente.
-_INSTITUCIONALES = {"900006037", "9000060374", "680010079201", "6800100792"}
+# Números institucionales que NO son el documento del paciente: el NIT y el
+# código del HUS, y el NIT de NUEVA EPS, que la factura (FEV) trae como cliente.
+_INSTITUCIONALES = {
+    "900006037",
+    "9000060374",
+    "680010079201",
+    "6800100792",
+    "900156264",
+    "9001562642",
+}
 
 _RE_DOC_TIPADO = re.compile(r"\b(" + "|".join(TIPOS_DOC) + r")\b[\s:\-.]{0,3}(\d{5,20})")
 _RE_NUM = re.compile(r"\d{5,20}")
@@ -488,7 +503,9 @@ def _es_dir(p: Path) -> bool:
 
 
 def _slot_vacio() -> dict:
-    return {"json": None, "fv": None, "opf": [], "pde": [], "otros": []}
+    # "fev" y "jsons" los usa el formato 2026 (bloques FEV / PDE / RIPS - JSON);
+    # el formato viejo sigue leyendo "json", "opf", "pde" y "otros" como antes.
+    return {"json": None, "fv": None, "opf": [], "pde": [], "otros": [], "fev": [], "jsons": []}
 
 
 def _clasificar_archivo(slot: dict, p: Path) -> None:
@@ -496,6 +513,13 @@ def _clasificar_archivo(slot: dict, p: Path) -> None:
     up = p.name.upper()
     if ext == ".json" and "RIPS" in up:
         slot["json"] = slot["json"] or p
+        slot["jsons"].append(p)
+    elif ext == ".pdf" and up.startswith(("FEV", "FVS")):
+        # La factura electrónica: el formato 2026 la lee aparte (bloque FEV).
+        # Sigue también en "otros" para que el formato viejo lea lo mismo que
+        # leía antes (allí la factura iba junto con los demás PDF).
+        slot["fev"].append(p)
+        slot["otros"].append(p)
     elif ext == ".pdf" and up.startswith("OPF"):
         slot["opf"].append(p)
     elif ext == ".pdf" and up.startswith("PDE"):
@@ -563,7 +587,7 @@ def indexar_arbol(base: Path, facturas_norm: set[str], etiqueta: str = "") -> di
     numerosas), pero NADA más: así siempre encuentra los soportes, sin importar
     bajo qué envío/mes/gestor estén archivados. Muestra progreso."""
     indice = {n: _slot_vacio() for n in facturas_norm}
-    patrones = {n: _patron_factura(n) for n in facturas_norm}
+    objetivo = set(facturas_norm)
     if not _es_dir(base):
         return indice
     vistos = 0
@@ -578,24 +602,39 @@ def indexar_arbol(base: Path, facturas_norm: set[str], etiqueta: str = "") -> di
         #      que NO es objetivo (las mas numerosas). NO se poda por envio ni
         #      por mes: el envio de la devolucion no siempre coincide con el de
         #      la carpeta de soportes, y podar por eso hacia perder todo. ----
-        conservar = []
-        for d in dirs:
-            if _RE_HUS_DIR.match(d) and not any(pat.search(d) for pat in patrones.values()):
-                continue  # carpeta de otra factura: no entrar (aqui esta el ahorro)
-            conservar.append(d)
-        dirs[:] = conservar
+        dirs[:] = [d for d in dirs if not (_RE_HUS_DIR.match(d) and not _facturas_en(d, objetivo))]
         # ---- clasificar archivos de esta carpeta ----
         for fn in files:
             ext = os.path.splitext(fn)[1].lower()
             if ext not in (".json", ".pdf"):
                 continue
-            objetivo = next((n for n, pat in patrones.items() if pat.search(fn)), None)
-            if objetivo is None and "HUS" not in fn.upper():
-                objetivo = next((n for n, pat in patrones.items() if pat.search(root)), None)
-            if objetivo is None:
+            hallada = next(iter(_facturas_en(fn, objetivo)), None)
+            if hallada is None and "HUS" not in fn.upper():
+                # sin factura en el nombre (p. ej. «fv.pdf»): la de su carpeta
+                en_ruta = _facturas_en(root, objetivo)
+                hallada = en_ruta[-1] if en_ruta else None
+            if hallada is None:
                 continue
-            _clasificar_archivo(indice[objetivo], Path(root) / fn)
+            _clasificar_archivo(indice[hallada], Path(root) / fn)
     return indice
+
+
+_RE_HUS_TOKEN = re.compile(r"HUS(\d+)", re.I)
+
+
+def _facturas_en(texto: str, objetivo: set[str]) -> list[str]:
+    """Las facturas de `objetivo` que aparecen en `texto` como HUS<número>.
+
+    Mismo criterio que `_patron_factura` (HUS532392 no es HUS5323921), pero se
+    lee el número una sola vez y se busca en el conjunto: con 1.569 facturas,
+    probar los 1.569 patrones contra cada archivo del servidor tardaba horas.
+    """
+    out: list[str] = []
+    for m in _RE_HUS_TOKEN.finditer(texto):
+        n = m.group(1).lstrip("0") or m.group(1)
+        if n in objetivo and n not in out:
+            out.append(n)
+    return out
 
 
 def diagnostico_soportes(base: Path) -> None:
@@ -637,8 +676,8 @@ def _fundir(dst: dict, extra: dict) -> None:
         d = dst[norm]
         d["json"] = d["json"] or slot["json"]
         d["fv"] = d["fv"] or slot["fv"]
-        for k in ("opf", "pde", "otros"):
-            d[k] = d[k] or slot[k]
+        for k in ("opf", "pde", "otros", "fev", "jsons"):
+            d[k] = d[k] or slot.get(k, [])
 
 
 # --------------------------------------------------------------------------
@@ -754,7 +793,9 @@ def _es_factura(valor) -> bool:
     return True
 
 
-def procesar(excel: Path, facturas_base: Path, soportes_base: Path, salida: Path) -> int:
+def procesar(
+    excel: Path, facturas_base: Path, soportes_base: Path, salida: Path, limite: int | None = None
+) -> int:
     from openpyxl import load_workbook
     from openpyxl.styles import Font, PatternFill
 
@@ -768,7 +809,13 @@ def procesar(excel: Path, facturas_base: Path, soportes_base: Path, salida: Path
     ws = wb.active
     fila_cab = _detectar_cabecera(ws)
     if fila_cab is None:
-        sys.stderr.write("ERROR: no encontre la cabecera (FACTURA / FAC) en el Excel.\n")
+        formato = detectar_formato_2026(ws)
+        if formato is not None:
+            return procesar_2026(wb, ws, formato, soportes_base, salida, limite)
+        sys.stderr.write(
+            "ERROR: no encontre la cabecera en el Excel: ni FACTURA / FAC (formato viejo)\n"
+            "       ni los bloques SOPORTES FEV / SOPORTES PDE / RIPS - JSON (formato 2026).\n"
+        )
         return 2
     COL = {
         "fac": 2,
@@ -992,6 +1039,668 @@ def procesar(excel: Path, facturas_base: Path, soportes_base: Path, salida: Path
     return 0
 
 
+# --------------------------------------------------------------------------
+#  Formato 2026: bloques SOPORTES FEV / SOPORTES PDE / RIPS - JSON / SAT
+# --------------------------------------------------------------------------
+#
+# 06-10-2026. El Excel de devoluciones de NUEVA EPS cambió de forma. Después
+# del bloque FACTURA DGH trae tres bloques con su título combinado en la fila
+# de arriba —SOPORTES FEV (FACTURA), SOPORTES PDE (AUTORIZACION) y
+# RIPS - JSON— y la columna AFILIACION POR SAT. El formato viejo escribía por
+# posición fija: en este Excel habría puesto el RIPS donde va el FEV, y la
+# observación y las rutas encima del bloque RIPS y de la columna SAT. Aquí cada
+# columna se ubica por su título, nunca por su posición.
+#
+# Lo pidió Yesid así:
+#   - FEV: todos los tipos y números de documento del paciente que traiga la
+#     factura, y su nombre completo;
+#   - PDE: tipo, número y TODAS las autorizaciones de cada servicio;
+#   - RIPS - JSON: lo que se envió en el JSON;
+#   - en las autorizaciones tramitadas por SAT, la columna AFILIACION POR SAT;
+#   - varios valores en una celda, separados por «||».
+# Todo sale de las carpetas de radicación (\\Prime\radicacion_2026): es lo que
+# se le envió a la EPS. El bloque FACTURA DGH no se toca.
+
+SEP_2026 = "||"
+
+_MESES_CARPETA = (
+    "ENERO",
+    "FEBRERO",
+    "MARZO",
+    "ABRIL",
+    "MAYO",
+    "JUNIO",
+    "JULIO",
+    "AGOSTO",
+    "SEPTIEMBRE",
+    "OCTUBRE",
+    "NOVIEMBRE",
+    "DICIEMBRE",
+)
+_RE_ENV = re.compile(r"^ENV[-_ ]?0*(\d+)", re.I)
+
+# Contexto que aleja un documento del PACIENTE en la factura: quien la elaboró,
+# el responsable de la cuenta o el acompañante también pueden traer cédula.
+_CTX_MENOS_FEV = re.compile(
+    r"(?:MEDIC|PROFESIONAL|TRATANTE|ORDENA|SOLICITAD|PRESTADOR|AUTORIZAD|LIQUIDAD|REVISOR|"
+    r"ELABOR|FACTURAD|CAJER|RESPONSABLE|ACOMPA|ACUDIENTE|FIRMA)",
+    re.I,
+)
+_RE_NOMBRE_FEV = re.compile(
+    r"(?:NOMBRE\s+(?:DEL\s+)?(?:PACIENTE|USUARIO|AFILIADO)|PACIENTE|USUARIO|AFILIADO)"
+    r"\s*[:\-]?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ ]{5,70})",
+    re.I,
+)
+# Donde termina el nombre en el renglón de la factura: la etiqueta que sigue.
+_CORTE_NOMBRE_FEV = re.compile(
+    r"\b(?:IDENTIFICACI\w*|DOCUMENTO|TIPO|NUMERO|EDAD|FECHA|HISTORIA|SEXO|GENERO|"
+    r"CC|TI|RC|CE|PA|PT|MS|AS|CN)\b",
+    re.I,
+)
+# Lo que nunca es el nombre de un paciente: la EPS, el hospital, una empresa.
+_NO_ES_PACIENTE = re.compile(
+    r"\b(?:EPS|S\s?A\s?S?|NIT|HOSPITAL|UNIVERSITARIO|SANTANDER|ENTIDAD|ADMINISTRADORA|IPS|"
+    r"E\s?S\s?E|REGIMEN|CONTRIBUTIVO|SUBSIDIADO)\b",
+    re.I,
+)
+
+
+def _norm_cab(valor) -> str:
+    """Encabezado en mayúscula, sin tildes y con un solo espacio."""
+    import unicodedata
+
+    t = unicodedata.normalize("NFKD", str(valor or ""))
+    t = "".join(c for c in t if not unicodedata.combining(c)).upper()
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _rango_combinado(ws, fila: int, col: int) -> tuple[int, int]:
+    """Columnas que ocupa la celda (fila, col), si está combinada con otras."""
+    for rango in ws.merged_cells.ranges:
+        if rango.min_row <= fila <= rango.max_row and rango.min_col <= col <= rango.max_col:
+            return rango.min_col, rango.max_col
+    return col, col
+
+
+def detectar_formato_2026(ws) -> dict | None:
+    """Ubica por sus títulos las columnas del Excel de devoluciones de 2026.
+
+    Devuelve {"fila_cab": n, "col": {...}} o None si el Excel no es de esta
+    forma. Claves de "col": factura, envio, fecha_fac, fecha_rad,
+    fev_tipo/fev_doc/fev_nombre, pde_tipo/pde_doc/pde_aut,
+    js_tipo/js_doc/js_aut y sat.
+    """
+    ancho = ws.max_column
+    for fila in range(2, 9):
+        cab = {c: _norm_cab(ws.cell(fila, c).value) for c in range(1, ancho + 1)}
+        col_fac = next((c for c, v in cab.items() if v == "FACTURA"), None)
+        if col_fac is None:
+            continue
+        titulos = {c: _norm_cab(ws.cell(fila - 1, c).value) for c in range(1, ancho + 1)}
+        bloques: dict[str, tuple[int, int]] = {}
+        for c, t in titulos.items():
+            clave = (
+                "fev"
+                if "FEV" in t
+                else "pde"
+                if "PDE" in t
+                else "js"
+                if ("RIPS" in t or "JSON" in t)
+                else None
+            )
+            if clave is None or clave in bloques:
+                continue
+            ini, fin = _rango_combinado(ws, fila - 1, c)
+            bloques[clave] = (ini, fin if fin > ini else ini + 2)
+        if not bloques:
+            continue
+        col: dict[str, int] = {"factura": col_fac}
+        for c, v in cab.items():
+            if v == "ENVIO":
+                col.setdefault("envio", c)
+            elif v == "FECHA FACTURA":
+                col.setdefault("fecha_fac", c)
+            elif v == "FECHA RADICACION":
+                col.setdefault("fecha_rad", c)
+        for clave, (ini, fin) in bloques.items():
+            for c in range(ini, fin + 1):
+                v = cab.get(c, "")
+                if "AUTORIZ" in v:
+                    col.setdefault(f"{clave}_aut", c)
+                elif "NOMBRE" in v:
+                    col.setdefault(f"{clave}_nombre", c)
+                elif "DOCUMENTO" in v:
+                    col.setdefault(f"{clave}_doc", c)
+                elif v.startswith("TIPO"):
+                    col.setdefault(f"{clave}_tipo", c)
+        for c in range(1, ancho + 1):
+            v = cab.get(c) or titulos.get(c) or ""
+            if "SAT" in re.findall(r"[A-Z]+", v):
+                col.setdefault("sat", c)
+        return {"fila_cab": fila, "col": col}
+    return None
+
+
+# --- FEV: el paciente de la factura -------------------------------------
+
+
+def extraer_documentos_fev(texto: str) -> list[tuple[str, str]]:
+    """TODOS los documentos (tipo, número) del paciente que trae la factura.
+
+    Se descartan los que llevan delante una etiqueta de médico, prestador,
+    quien elaboró o acompañante, y los números institucionales (HUS, NUEVA
+    EPS). Sin repetir y en el orden en que aparecen, primero los que tienen
+    delante «PACIENTE», «USUARIO» o «AFILIADO».
+    """
+    candidatos = []
+    for i, m in enumerate(_RE_DOC_TIPADO.finditer(texto)):
+        tipo, num = m.group(1).upper(), m.group(2)
+        if num in _INSTITUCIONALES:
+            continue
+        previo = texto[max(0, m.start() - 30) : m.start()]
+        if _CTX_MENOS_FEV.search(previo):
+            continue
+        candidatos.append((0 if _CTX_MAS.search(previo) else 1, i, tipo, num))
+    vistos: set[tuple[str, str]] = set()
+    out: list[tuple[str, str]] = []
+    for _rango, _i, tipo, num in sorted(candidatos):
+        if (tipo, num) not in vistos:
+            vistos.add((tipo, num))
+            out.append((tipo, num))
+    if not out:
+        tipo, num = extraer_documento(texto)  # el respaldo de siempre (sin tipo)
+        if num:
+            out.append((tipo, num))
+    return out
+
+
+def extraer_nombre_fev(texto: str) -> str:
+    """Nombre completo del paciente en la factura (nunca la EPS ni el hospital)."""
+    for m in _RE_NOMBRE_FEV.finditer(texto):
+        bruto = _CORTE_NOMBRE_FEV.split(m.group(1).split("\n")[0])[0]
+        letras = re.sub(r"[^A-Za-zÁÉÍÓÚÑáéíóúñ]", "", bruto)
+        if not letras or sum(ch.isupper() for ch in letras) < 0.8 * len(letras):
+            continue  # en la factura el nombre va en mayúscula; lo demás es texto
+        nombre = _limpiar_nombre(bruto)
+        if nombre and not _NO_ES_PACIENTE.search(nombre):
+            return nombre.upper()
+    nombre = extraer_nombre(texto)
+    return "" if _NO_ES_PACIENTE.search(nombre) else nombre
+
+
+def leer_fev(pdfs: list[Path]) -> dict:
+    """Tipo(s), número(s) y nombre del paciente en la factura (FEV)."""
+    res = {"docs": [], "nombre": "", "archivos": [p.name for p in pdfs], "sin_texto": False}
+    textos = [t for t in (_texto_pdf(p, max_ocr_pag=2) for p in pdfs) if t.strip()]
+    if not textos:
+        res["sin_texto"] = bool(pdfs)
+        return res
+    texto = "\n".join(textos)
+    res["docs"] = extraer_documentos_fev(texto)
+    res["nombre"] = extraer_nombre_fev(texto)
+    return res
+
+
+# --- Dónde está el paquete de cada factura en el servidor ---------------
+
+
+def _numero_mes(nombre: str) -> int:
+    for i, mes in enumerate(_MESES_CARPETA, 1):
+        if mes in nombre:
+            return i
+    return 0
+
+
+def _mes_de_fecha(valor) -> str:
+    """Nombre del mes (OCTUBRE…) de una fecha del Excel; '' si no hay fecha."""
+    yyyymm = _mes_yyyymm(valor)
+    return _MESES_CARPETA[int(yyyymm[4:]) - 1] if yyyymm else ""
+
+
+def _raices_en_orden(base: Path, prioridad: list[str]) -> list[Path]:
+    """Las carpetas de primer nivel de `base`, primero las de los meses de
+    prioridad (el de radicación y el de la factura), después los demás meses,
+    del más nuevo al más viejo, y al final las otras carpetas. Si `base` ya es
+    la carpeta de un mes (o no tiene carpetas de meses), se recorre entera."""
+    try:
+        hijos = sorted((Path(e.path) for e in os.scandir(base) if e.is_dir()), key=lambda p: p.name)
+    except OSError:
+        return [base]
+    if not any(_numero_mes(_norm_cab(h.name)) for h in hijos):
+        return [base]
+
+    def orden(p: Path) -> tuple:
+        nombre = _norm_cab(p.name)
+        for i, mes in enumerate(prioridad):
+            if mes and mes in nombre:
+                return (0, i, "")
+        mes = _numero_mes(nombre)
+        return (1, -mes, nombre) if mes else (2, 0, nombre)
+
+    return sorted(hijos, key=orden)
+
+
+def _tiene_archivos(slot: dict) -> bool:
+    return any(slot.get(k) for k in ("fev", "pde", "jsons", "opf", "otros"))
+
+
+def indexar_radicacion(
+    base: Path, facturas_norm: set[str], prioridad: list[str]
+) -> tuple[dict[str, dict], set[str]]:
+    """Busca el paquete de radicación de cada factura, carpeta del mes por
+    carpeta del mes: primero el mes de radicación y el de la factura. Apenas
+    una factura aparece, deja de buscarse; las que no aparecen en esos meses se
+    siguen buscando en los demás. Devuelve el índice y las que no aparecieron."""
+    indice = {n: _slot_vacio() for n in facturas_norm}
+    pendientes = set(facturas_norm)
+    for raiz in _raices_en_orden(base, prioridad):
+        if not pendientes:
+            break
+        print(
+            f"  Buscando en «{raiz.name or raiz}»: faltan {len(pendientes)} factura(s)...",
+            flush=True,
+        )
+        parcial = indexar_arbol(raiz, pendientes, etiqueta=raiz.name)
+        for n, slot in parcial.items():
+            if _tiene_archivos(slot):
+                indice[n] = slot
+                pendientes.discard(n)
+    return indice, pendientes
+
+
+def _paquete(p: Path) -> Path:
+    """La carpeta del envío (ENV-…) que contiene el archivo; si no hay, su carpeta."""
+    for carpeta in p.parents:
+        if _RE_ENV.match(carpeta.name):
+            return carpeta
+    return p.parent
+
+
+def elegir_paquete(slot: dict, envio: str, mes_rad: str) -> dict:
+    """De todos los archivos hallados de una factura, los de UN solo envío.
+
+    Una factura puede estar en dos paquetes (una radicación vieja y la nueva).
+    Gana el del envío que dice el Excel; si ninguno es ese, el del mes de
+    radicación; si no, el que tenga más archivos de la factura. Lo que falte en
+    ese paquete se toma de otro y se avisa en la hoja FUENTES.
+    """
+    archivos = list(
+        dict.fromkeys(slot["fev"] + slot["pde"] + slot["jsons"] + slot["opf"] + slot["otros"])
+    )
+    if not archivos:
+        return {"paquete": None, "fev": [], "pde": [], "json": None, "notas": []}
+    cuenta = Counter(_paquete(p) for p in archivos)
+    envio = re.sub(r"\D", "", str(envio or "")).lstrip("0")
+
+    def puntaje(paq: Path) -> tuple:
+        m = _RE_ENV.match(paq.name)
+        mismo_envio = bool(envio and m and m.group(1).lstrip("0") == envio)
+        en_mes = bool(mes_rad and mes_rad in _norm_cab(str(paq)))
+        return (mismo_envio, en_mes, cuenta[paq])
+
+    paq = max(cuenta, key=puntaje)
+    notas = []
+    if len(cuenta) > 1:
+        notas.append(f"la factura está en {len(cuenta)} carpetas; se usó {paq.name}")
+    if envio and not puntaje(paq)[0]:
+        notas.append(f"no está en un ENV-{envio}")
+
+    def del_paquete(lista: list[Path], etiqueta: str) -> list[Path]:
+        propios = [p for p in lista if _paquete(p) == paq]
+        if propios or not lista:
+            return propios
+        notas.append(f"{etiqueta} tomado de otra carpeta ({_paquete(lista[0]).name})")
+        return [lista[0]]
+
+    jsons = del_paquete(slot["jsons"], "JSON")
+    return {
+        "paquete": paq,
+        "fev": del_paquete(slot["fev"], "FEV"),
+        "pde": del_paquete(slot["pde"], "PDE"),
+        "json": jsons[0] if jsons else None,
+        "notas": notas,
+    }
+
+
+# --- Lo ya leído no se vuelve a leer (sobre todo el OCR) -----------------
+
+
+class _Cache:
+    """Lo que ya se sacó de cada PDF, para que volver a correr el bot sea rápido
+    y un corte a la mitad no haga perder lo ya leído. La llave es la ruta con su
+    tamaño y su fecha: si el archivo cambia, se vuelve a leer."""
+
+    def __init__(self, ruta: Path | None):
+        self.ruta = ruta
+        self.datos: dict = {}
+        if ruta and ruta.is_file():
+            try:
+                self.datos = json.loads(ruta.read_text(encoding="utf-8"))
+            except Exception:
+                self.datos = {}
+
+    @staticmethod
+    def _llave(tipo: str, pdfs: list[Path]) -> str:
+        partes = [tipo]
+        for p in pdfs:
+            try:
+                st = p.stat()
+                partes.append(f"{p}|{st.st_size}|{int(st.st_mtime)}")
+            except OSError:
+                partes.append(f"{p}|?")
+        return "\n".join(partes)
+
+    def obtener(self, tipo: str, pdfs: list[Path], leer):
+        if not pdfs:
+            return leer([])
+        llave = self._llave(tipo, pdfs)
+        if llave not in self.datos:
+            self.datos[llave] = leer(pdfs)
+        return self.datos[llave]
+
+    def guardar(self) -> None:
+        if not self.ruta:
+            return
+        try:
+            self.ruta.write_text(json.dumps(self.datos, ensure_ascii=False), encoding="utf-8")
+        except OSError:
+            pass
+
+
+def _leer_pde_para_cache(pdfs: list[Path]) -> dict:
+    sop = leer_soportes(pdfs)
+    sop.pop("archivos", None)
+    return sop
+
+
+def _leer_fev_para_cache(pdfs: list[Path]) -> dict:
+    fev = leer_fev(pdfs)
+    fev["docs"] = [list(d) for d in fev["docs"]]  # JSON no guarda tuplas
+    return fev
+
+
+# --- El Excel ------------------------------------------------------------
+
+
+def _unir(valores) -> str:
+    vistos, out = set(), []
+    for v in valores:
+        v = str(v or "").strip()
+        if v and v not in vistos:
+            vistos.add(v)
+            out.append(v)
+    return SEP_2026.join(out)
+
+
+def _numeros(valores) -> set[str]:
+    return {normalizar_factura(v) for v in valores if normalizar_factura(v)}
+
+
+def procesar_2026(
+    wb, ws, formato: dict, soportes_base: Path, salida: Path, limite: int | None = None
+) -> int:
+    """Llena los bloques FEV / PDE / RIPS - JSON y la columna AFILIACION POR SAT."""
+    import time
+    from datetime import datetime
+
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    col = formato["col"]
+    fila_cab = formato["fila_cab"]
+    faltan_cols = [
+        c
+        for c in ("fev_tipo", "fev_doc", "fev_nombre", "pde_tipo", "pde_doc", "pde_aut")
+        + ("js_tipo", "js_doc", "js_aut", "sat")
+        if c not in col
+    ]
+    facturas = []
+    for fila in range(fila_cab + 1, ws.max_row + 1):
+        fac = ws.cell(fila, col["factura"]).value
+        if _es_factura(fac):
+            envio = str(ws.cell(fila, col["envio"]).value or "").strip() if "envio" in col else ""
+            fecha_rad = ws.cell(fila, col["fecha_rad"]).value if "fecha_rad" in col else None
+            fecha_fac = ws.cell(fila, col["fecha_fac"]).value if "fecha_fac" in col else None
+            facturas.append((fila, str(fac).strip(), envio, fecha_rad, fecha_fac))
+    total_excel = len(facturas)
+    if limite:
+        facturas = facturas[:limite]
+
+    print("=" * 66)
+    print("  AUDITAR DEVOLUCIONES EPS — formato 2026 (FEV / PDE / RIPS - JSON / SAT)")
+    print("=" * 66)
+    print(
+        f"  Facturas en el Excel: {total_excel}"
+        + (f"   (PRUEBA con {len(facturas)})" if limite else "")
+    )
+    print(f"  Carpeta de radicación: {soportes_base}")
+    if faltan_cols:
+        print(f"  [OJO] No encontré estas columnas y quedan sin llenar: {', '.join(faltan_cols)}")
+
+    # meses donde buscar primero: el de radicación y el de la factura
+    prioridad: list[str] = []
+    for posicion in (3, 4):  # primero el mes de radicación, después el de la factura
+        for mes, _n in Counter(_mes_de_fecha(f[posicion]) for f in facturas).most_common():
+            if mes and mes not in prioridad:
+                prioridad.append(mes)
+    norms = {normalizar_factura(f[1]) for f in facturas}
+    print(
+        f"  [1/2] Buscando los paquetes de radicación (primero en {', '.join(prioridad) or 'todo'})...",
+        flush=True,
+    )
+    indice, sin_hallar = indexar_radicacion(soportes_base, norms, prioridad)
+    print(f"        Halladas: {len(norms) - len(sin_hallar)} de {len(norms)}", flush=True)
+
+    cache = _Cache(salida.with_name(salida.stem + "_cache_lectura.json"))
+    rojo = PatternFill("solid", fgColor="F8CBAD")
+    amarillo = PatternFill("solid", fgColor="FFF2CC")
+    azul = PatternFill("solid", fgColor="1F4E79")
+    fuentes = [
+        ["FACTURA", "ENVIO (Excel)", "CARPETA USADA", "ARCHIVO FEV", "ARCHIVO PDE",
+         "ARCHIVO JSON", "LO QUE NO CUADRA / NOTAS"]
+    ]  # fmt: skip
+    detalle = [
+        ["Factura", "Usuario #", "Grupo servicio", "JSON tipo", "JSON documento",
+         "Nº autorizacion JSON", "Cod servicio", "Cod procedimiento", "Valor", "Diagnostico"]
+    ]  # fmt: skip
+    conteo = Counter()
+
+    def poner(clave: str, fila: int, valor: str) -> None:
+        if clave in col:
+            ws.cell(fila, col[clave]).value = valor or None
+
+    def pintar(fila: int, color, *claves: str) -> None:
+        for clave in claves:
+            if clave in col:
+                ws.cell(fila, col[clave]).fill = color
+
+    print("  [2/2] Leyendo FEV, PDE y JSON de cada factura...", flush=True)
+    inicio = time.time()
+    for i, (fila, fac, envio, fecha_rad, _fecha_fac) in enumerate(facturas, 1):
+        norm = normalizar_factura(fac)
+        paq = elegir_paquete(indice.get(norm, _slot_vacio()), envio, _mes_de_fecha(fecha_rad))
+        notas = list(paq["notas"])
+
+        fev = cache.obtener("FEV", paq["fev"], _leer_fev_para_cache)
+        pde = cache.obtener("PDE", paq["pde"], _leer_pde_para_cache)
+        rips = (
+            leer_rips(paq["json"])
+            if paq["json"]
+            else {"factura": "", "usuarios": [], "error": "sin JSON"}
+        )
+
+        # FEV (tipo y número van en el mismo orden: un par por documento)
+        fev_docs = [tuple(d) for d in fev.get("docs", [])]
+        poner("fev_tipo", fila, SEP_2026.join(t or "?" for t, _ in fev_docs))
+        poner("fev_doc", fila, SEP_2026.join(n for _, n in fev_docs))
+        poner("fev_nombre", fila, fev.get("nombre", ""))
+        # PDE
+        aut_pde = pde.get("autorizaciones", [])
+        poner("pde_tipo", fila, pde.get("tipo", ""))
+        poner("pde_doc", fila, pde.get("doc", ""))
+        poner("pde_aut", fila, _unir(aut_pde))
+        # RIPS - JSON
+        aut_js = autorizaciones_del_json(rips)
+        usuarios = list(dict.fromkeys((u["tipo"], u["doc"]) for u in rips["usuarios"]))
+        poner("js_tipo", fila, SEP_2026.join(t or "?" for t, _ in usuarios))
+        poner("js_doc", fila, SEP_2026.join(n for _, n in usuarios))
+        poner("js_aut", fila, _unir(aut_js))
+        # SAT
+        poner("sat", fila, texto_validacion_sat(pde.get("sat") or {}))
+
+        # --- lo que no cuadra: se pinta y se dice en FUENTES -------------
+        docs_fev = _numeros(n for _, n in fev_docs)
+        docs_js = _numeros(u["doc"] for u in rips["usuarios"])
+        docs_pde = _numeros([pde.get("doc", "")])
+        if docs_fev and docs_js and not (docs_fev & docs_js):
+            pintar(fila, rojo, "fev_doc", "js_doc")
+            notas.append("documento del FEV distinto al del JSON")
+        if docs_pde and docs_js and not (docs_pde & docs_js):
+            pintar(fila, rojo, "pde_doc", "js_doc")
+            notas.append("documento del PDE distinto al del JSON")
+        if docs_pde and docs_fev and not docs_js and not (docs_pde & docs_fev):
+            pintar(fila, rojo, "pde_doc", "fev_doc")
+            notas.append("documento del PDE distinto al del FEV")
+        set_pde = {a for a in aut_pde if a}
+        set_js = {_ultimos9(a) for a in aut_js if _ultimos9(a)}
+        if set_pde and set_js and not (set_pde <= set_js or set_js <= set_pde):
+            pintar(fila, rojo, "pde_aut", "js_aut")
+            notas.append("autorizaciones del PDE y del JSON no coinciden")
+        if any(str(a).strip().lower() == "null" for a in aut_js):
+            pintar(fila, amarillo, "js_aut")
+            notas.append("el JSON trae alguna autorización en null")
+        for etiqueta, falta in (
+            ("FEV", not paq["fev"]),
+            ("PDE", not paq["pde"]),
+            ("JSON", not paq["json"]),
+        ):
+            if falta:
+                notas.append(f"sin {etiqueta} en la radicación")
+                conteo[f"sin_{etiqueta}"] += 1
+        if fev.get("sin_texto"):
+            notas.append("el FEV no tiene texto (escaneado sin OCR)")
+        if pde.get("sin_texto"):
+            notas.append("el PDE no tiene texto (escaneado sin OCR)")
+        if rips.get("error") and paq["json"]:
+            notas.append(f"JSON: {rips['error']}")
+        if not paq["paquete"]:
+            notas = ["no se halló en la carpeta de radicación"]
+            conteo["sin_paquete"] += 1
+        conteo["con_diferencia"] += any("distinto" in n or "no coinciden" in n for n in notas)
+        conteo["sat"] += bool((pde.get("sat") or {}).get("es_sat"))
+
+        fuentes.append(
+            [
+                fac,
+                envio,
+                str(paq["paquete"] or ""),
+                "\n".join(str(p) for p in paq["fev"]),
+                "\n".join(str(p) for p in paq["pde"]),
+                str(paq["json"] or ""),
+                "; ".join(notas) if notas else "OK",
+            ]
+        )
+        for iu, u in enumerate(rips["usuarios"], 1):
+            if not u["servicios"]:
+                detalle.append([fac, iu, "", u["tipo"], u["doc"], "", "", "", "", ""])
+            for s in u["servicios"]:
+                detalle.append(
+                    [fac, iu, s["grupo"], u["tipo"], u["doc"], s["autoriz"], s["codServicio"],
+                     s["cod"], s["valor"], s["dx"]]
+                )  # fmt: skip
+
+        if i % 25 == 0 or i == len(facturas):
+            transcurrido = time.time() - inicio
+            resto = transcurrido / i * (len(facturas) - i)
+            print(
+                f"    [{i:>5}/{len(facturas)}] {fac}   (faltan ~{int(resto // 60)} min {int(resto % 60)} s)",
+                flush=True,
+            )
+        if i % 50 == 0:
+            cache.guardar()
+    cache.guardar()
+
+    # --- hojas de respaldo -------------------------------------------------
+    for nombre in ("FUENTES", "DETALLE", "LEEME"):
+        if nombre in wb.sheetnames:
+            del wb[nombre]
+    ws_f = wb.create_sheet("FUENTES")
+    for r in fuentes:
+        ws_f.append(r)
+    ws_d = wb.create_sheet("DETALLE")
+    for r in detalle:
+        ws_d.append(r)
+    for hoja, anchos in ((ws_f, (18, 12, 50, 60, 60, 60, 70)), (ws_d, (18,) * 10)):
+        for c, ancho in zip(hoja[1], anchos):
+            c.font = Font(bold=True, color="FFFFFF")
+            c.fill = azul
+            c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+            hoja.column_dimensions[c.column_letter].width = ancho
+        hoja.freeze_panes = "A2"
+        hoja.auto_filter.ref = hoja.dimensions
+    ws_l = wb.create_sheet("LEEME")
+    for renglon in (
+        ["QUÉ ES ESTE ARCHIVO"],
+        [
+            f"Copia del Excel de devoluciones, llenada por AUDITAR_DEV_EPS el {datetime.now():%d-%m-%Y %H:%M}."
+        ],
+        ["El original no se modificó. El bloque FACTURA DGH no se tocó."],
+        [""],
+        ["DE DÓNDE SALE CADA BLOQUE (carpetas de radicación: lo que se le envió a la EPS)"],
+        [
+            "SOPORTES FEV (FACTURA): el PDF FEV_<nit>_<factura>.pdf — tipo(s), número(s) y nombre del paciente."
+        ],
+        [
+            "SOPORTES PDE (AUTORIZACION): el PDF PDE_<nit>_<factura>.pdf — tipo, número y TODAS las autorizaciones (últimos 9 dígitos)."
+        ],
+        [
+            "RIPS - JSON: el Rips_<factura>.json — tipo, número y la autorización de cada servicio, tal cual (incluido «null»)."
+        ],
+        [
+            "AFILIACION POR SAT: cuando el PDE trae la afiliación tramitada en SAT (Mi Seguridad Social), con su número."
+        ],
+        ["Varios valores en una celda van separados por «||»."],
+        [""],
+        ["COLORES"],
+        [
+            "Rojo: no cuadra (documento del FEV o del PDE distinto al del JSON, o autorizaciones distintas)."
+        ],
+        ["Amarillo: el JSON trae alguna autorización en null."],
+        [""],
+        ["HOJAS"],
+        [
+            "FUENTES: de qué carpeta y de qué archivo salió cada dato, y lo que no cuadra, en palabras."
+        ],
+        ["DETALLE: todos los usuarios y servicios de cada JSON."],
+    ):
+        ws_l.append(renglon)
+    ws_l.column_dimensions["A"].width = 130
+    ws_l["A1"].font = Font(bold=True, size=12)
+
+    try:
+        wb.save(str(salida))
+    except PermissionError:
+        sys.stderr.write(
+            f"\nERROR: no se pudo guardar {salida.name} (¿lo tiene abierto en Excel?).\n"
+            "       Ciérrelo y vuelva a correr el bot: lo ya leído no se repite.\n"
+        )
+        return 2
+    except OSError as exc:
+        sys.stderr.write(f"\nERROR: no se pudo guardar el Excel ({type(exc).__name__}).\n")
+        return 2
+
+    print("-" * 66)
+    print(f"  Facturas revisadas: {len(facturas)}")
+    print(f"  No halladas en la radicación: {conteo['sin_paquete']}")
+    print(
+        f"  Sin FEV: {conteo['sin_FEV']}   Sin PDE: {conteo['sin_PDE']}   Sin JSON: {conteo['sin_JSON']}"
+    )
+    print(f"  Con algo que no cuadra (en rojo): {conteo['con_diferencia']}")
+    print(f"  Afiliación por SAT: {conteo['sat']}")
+    print(f"  Informe: {salida}")
+    print("=" * 66)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Audita devoluciones EPS: DGH vs RIPS(JSON) vs soportes."
@@ -1003,9 +1712,17 @@ def main(argv: list[str] | None = None) -> int:
         help="Carpeta raíz de las facturas/JSON (red del HUS).",
     )
     parser.add_argument(
-        "--soportes-base", default="Y:\\", help="Carpeta raíz de los soportes de autorización."
+        "--soportes-base",
+        default=r"\\Prime\radicacion_2026",
+        help="Carpeta raíz de los soportes de radicación (Y: es la misma unidad).",
     )
     parser.add_argument("--salida", type=Path, help="Ruta del Excel auditado.")
+    parser.add_argument(
+        "--limite",
+        type=int,
+        default=None,
+        help="Solo las primeras N facturas (prueba antes de correr todas).",
+    )
     args = parser.parse_args(argv)
 
     excel = Path(args.excel).expanduser()
@@ -1020,7 +1737,7 @@ def main(argv: list[str] | None = None) -> int:
     fbase = _limpiar_base(args.facturas_base)
     sbase = _limpiar_base(args.soportes_base)
     salida = args.salida or excel.with_name(excel.stem + "_AUDITADO.xlsx")
-    return procesar(excel, fbase, sbase, salida)
+    return procesar(excel, fbase, sbase, salida, limite=args.limite or None)
 
 
 if __name__ == "__main__":
