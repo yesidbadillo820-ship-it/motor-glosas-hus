@@ -162,6 +162,36 @@ una buena historieta».
   - Retoma donde quedó y avisa cada paso que sigue vivo.
   Al cerrar esta nota estaba en pruebas.
 
+**06-10-2026, 16:30 a 17:30: la máquina se apaga si Claude se queda quieto.**
+- El generador quedó probado y arrancaron los retratos de Nerea, Tobías y
+  Boudica, como proceso suelto. A los 3 minutos de que Claude terminó su
+  turno, la máquina se apagó; volvió a las 17:03, recién arrancada
+  (`uptime` en 0 minutos). Se perdió medio retrato.
+- **Comprobado:** con una tarea que el sistema vigila (una espera en
+  segundo plano lanzada por Claude), la máquina siguió viva 15 minutos sin
+  nadie en el chat. Desde entonces las tandas corren sueltas y una tarea
+  vigilada espera a que terminen. Esa espera se vence a las 2 horas y
+  Claude la vuelve a armar.
+- **Defecto del generador, corregido de raíz:** confundió el apagón con
+  falta de memoria y pasó a Nerea al modo lento (bf16, una hora por
+  imagen). Ahora la marca de «trabajo cortado» guarda el arranque de la
+  máquina y el contador de cierres por memoria del sistema. Solo baja a
+  bf16 si el contador subió en ese mismo arranque, y un cierre pedido
+  (kill) no deja marca. Probado con los cuatro casos: reinicio, cierre
+  sin falta de memoria, falta de memoria real y marca vieja.
+- En esta máquina recién arrancada cada paso va a 64 segundos, no a 42.
+  Una imagen tarda entonces unos 31 minutos. Cargar el modelo tardó 10
+  minutos, porque el disco arranca en frío.
+- La cola quedó así: los 12 retratos (unas 4 a 6 horas) y después,
+  solas, 16 viñetas del capítulo 1 con 3 versiones cada una
+  (`cap1/gen/trabajos_cap1_a.json`). Son las de Alejandro, Juana y
+  Musashi, con la cara de las ilustraciones del autor, y las que no tienen
+  personajes. Las otras 19 esperan a que el autor escoja las caras.
+- En la prueba del generador, el «círculo de tiza brillante» salió como un
+  disco blanco delante de Juana. Se corrigió la indicación de sus viñetas
+  p5.2 y p4.1: ahora dice «luz fría que sube del suelo» y «líneas
+  brillantes en el piso».
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
