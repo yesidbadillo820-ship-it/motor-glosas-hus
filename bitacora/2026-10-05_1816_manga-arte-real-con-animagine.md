@@ -83,6 +83,17 @@ fusionó el 25-09. La entrada vieja todavía lo daba como pendiente.
     salen como remolino. Morphos todavía trae una figurita.
   - Conclusión: con solo texto no alcanza para las formas geométricas;
     hace falta un esquema de composición.
+- **La «página viva» del capítulo 1 quedó lista** (`la-guerra-del-dios-creador/lector/demo/pagina-viva-cap1.html`):
+  dos páginas de manga con 12 viñetas para recorrer con el dedo. Tiene
+  maqueta de mangaka, globos y onomatopeyas dibujadas, brasas, antorcha
+  que parpadea, paralaje leve, y golpes y voces con un toque. Un agente
+  editor la revisó tres veces. Su juicio final: ya no parece PowerPoint y
+  la rotulación está casi a nivel profesional, pero **el arte es
+  provisional**. Son recortes de las 6 ilustraciones del autor sobre un
+  escenario pintado por código, sin poses nuevas y con mezcla de estilos.
+  El arte de verdad sale del Taller de viñetas. Se probó en Chromium sin
+  tarjeta gráfica: 0 errores; en celular simulado, 22 a 35 cuadros por
+  segundo al desplazar, y el sonido sale en el mismo instante que el golpe.
 - Las decisiones de Catalina y de Khalid ya están escritas en
   `01-comandantes-humanos.md`.
 - El gate local del 05-10 salió **ROJO por una sola prueba**: la que revisa
@@ -95,10 +106,10 @@ fusionó el 25-09. La entrada vieja todavía lo daba como pendiente.
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
   existe en esta máquina.
-- **La «página viva» del capítulo 1:** página de manga con las ilustraciones
-  reales, profundidad que se mueve con el celular, ceniza y sonido al
-  tocar. Está en su segunda ronda de correcciones; falta mostrársela al
-  autor.
+- **La página viva:** que el autor la vea y diga si ese formato (tira
+  vertical tipo webtoon) es el que quiere, o páginas de libro. Además,
+  aprobar las decisiones de puesta en escena que no están en el guion, y
+  decidir si va la viñeta del cuenco de Tobías (pág. 6, viñeta 2).
 - **Para decidir con el autor:** el manga hoy vive dentro del repositorio
   del Motor de Glosas. 796 imágenes pesan unos 250 MB, y conviene un
   repositorio aparte solo para el manga antes de subirlas.
