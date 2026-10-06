@@ -102,12 +102,20 @@ fusionó el 25-09. La entrada vieja todavía lo daba como pendiente.
   formato y el juego dorado. Es un faltante de esta máquina, no del
   cambio, que solo tocó archivos del manga.
 
+**06-10-2026:** el autor vio la página viva. «Me gusta. Lo único que
+quitaría serían las voces: mejor no, solo el sonido y movimiento.»
+Se quitaron el botón y el código de las voces, y también el audio de
+voces que iba dentro del archivo (pasó de 1,6 MB a 1,3 MB). Siguen el
+sonido de golpes y ambiente y todo el movimiento. Probado en celular y PC
+simulados: 0 errores, sin botón de voces, el sonido arranca con un toque
+y suenan los golpes VUUUM, TUM y KLIK.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
   existe en esta máquina.
-- **La página viva:** que el autor la vea y diga si ese formato (tira
-  vertical tipo webtoon) es el que quiere, o páginas de libro. Además,
+- **La página viva (ya aprobada, sin voces):** que el autor diga si el
+  formato es tira vertical tipo webtoon o páginas de libro. Además,
   aprobar las decisiones de puesta en escena que no están en el guion, y
   decidir si va la viñeta del cuenco de Tobías (pág. 6, viñeta 2).
 - **Para decidir con el autor:** el manga hoy vive dentro del repositorio
