@@ -170,7 +170,8 @@ class TestNingunaPantallaSeQuedaMuda:
         for frase in (
             "El rol NO se cambió",
             "La decisión NO quedó registrada",
-            "El resultado NO quedó registrado",
+            # «El resultado NO quedó registrado» era del formulario viejo de
+            # Conciliación, que se quitó el 06-10-2026 (pedido de Yesid).
         ):
             assert frase in html, frase
 

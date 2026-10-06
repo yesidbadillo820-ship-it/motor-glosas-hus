@@ -37,6 +37,8 @@ def test_las_ventanas_de_impresion_tampoco_se_traducen():
     """El PDF radicable y el consolidado salen de ventanas que arma el motor."""
     html = (RAIZ / "static/index.html").read_text(encoding="utf-8")
     ventanas = re.findall(r"""['"](?:<!DOCTYPE html>)?<html[^>]*>""", html)
-    assert len(ventanas) >= 8, "se esperaban las ventanas de impresión del motor"
+    # Eran 8 hasta el 06-10-2026; se quitó la del acta «multi-glosa» de
+    # Conciliación (pedido de Yesid: un solo camino, el de la mesa).
+    assert len(ventanas) >= 7, "se esperaban las ventanas de impresión del motor"
     sin_bloqueo = [v for v in ventanas if 'translate="no"' not in v]
     assert not sin_bloqueo, sin_bloqueo

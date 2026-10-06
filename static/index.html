@@ -1181,7 +1181,6 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .mesa-dr-arch:last-child{border-bottom:0}
 .mesa-dr-com{border-left:2px solid var(--c-teal2);padding:.35rem .6rem;margin-bottom:.5rem;background:var(--bg)}
 .mesa-dr-com small{color:var(--text3);display:block;font-size:.7rem}
-.concil-grid{display:grid;grid-template-columns:340px 1fr;gap:1.5rem;margin-top:1rem}
 .stat-row{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
 .stat-mini{background:var(--bg-card);border:1px solid var(--border);border-radius:10px;padding:.8rem 1.2rem;min-width:110px}
 .stat-mini-num{font-size:1.4rem;font-weight:800;color:var(--c-blue)}
@@ -4622,35 +4621,19 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
     <!-- CONCILIACIÓN -->
     <div class="panel" id="p-conciliacion">
       <div class="concil-area">
-        <!-- Acordeón de instrucciones (siempre visible al entrar) -->
-        <div style="background:linear-gradient(135deg,#ecfeff,#f0f9ff);border:1px solid #0891b2;border-radius:10px;padding:1rem 1.2rem;margin-bottom:1rem">
-          <div style="display:flex;gap:.8rem;align-items:start">
-            <div style="font-size:1.6rem">📋</div>
-            <div style="flex:1">
-              <div style="font-weight:700;color:#0e7490;font-size:.95rem;margin-bottom:.4rem">¿Cómo funciona Conciliación?</div>
-              <div style="font-size:.82rem;color:#0c4a6e;line-height:1.55">
-                <b>1.</b> Programa una audiencia individual (formulario abajo) o genera un <b>acta SINAC multi-glosa</b> con el botón verde.<br/>
-                <b>2.</b> Tras la audiencia: registra la postura de la EPS, la postura HUS y el resultado (Acuerdo Total / Parcial / Sin Acuerdo).<br/>
-                <b>3.</b> Descarga el <b>acta firmable</b> en formato SINAC (PDF) y carga el acta firmada de regreso al sistema.<br/>
-                <b>4.</b> Si hay acuerdo parcial/total: registra la <b>nota crédito</b> de la EPS y se cierra el caso.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="stat-row" id="concil-stats">
-          <div class="stat-mini"><div class="stat-mini-num" id="cs-total">—</div><div class="stat-mini-lbl">Total</div></div>
-          <div class="stat-mini"><div class="stat-mini-num" style="color:var(--c-green)" id="cs-acuerdo">—</div><div class="stat-mini-lbl">Acuerdo Total</div></div>
-          <div class="stat-mini"><div class="stat-mini-num" style="color:var(--c-amber)" id="cs-parcial">—</div><div class="stat-mini-lbl">Parcial</div></div>
-          <div class="stat-mini"><div class="stat-mini-num" style="color:var(--c-red)" id="cs-sin">—</div><div class="stat-mini-lbl">Sin Acuerdo</div></div>
-        </div>
-
-        <!-- Botón principal: generar acta SINAC multi-glosa -->
-        <div style="display:flex;gap:.6rem;margin-bottom:1rem;flex-wrap:wrap">
-          <button class="btn" style="background:#059669;color:white;border:0;font-weight:700;padding:.7rem 1.2rem;font-size:.85rem;border-radius:8px;cursor:pointer" onclick="abrirActaSinac()">
-            📄 Generar Acta SINAC (multi-glosa)
-          </button>
-          <span style="font-size:.75rem;color:var(--text3);align-self:center">Formato oficial idéntico al ACTA_SINAC_N_XXX. Acepta N facturas en una sola acta.</span>
+        <!-- Desde el 06-10-2026 la pestaña tiene UN solo camino (pedido de
+             Yesid: «quitar esta parte… esto es un trabajo grande»). Se
+             quitaron el formulario de audiencias individuales con su
+             tabla, la ayuda vieja, las cifras de arriba y
+             el botón verde del acta multi-glosa. Las conciliaciones
+             que ya estaban guardadas siguen en la base. -->
+        <div class="form-card concil-camino" style="margin-bottom:1rem">
+          <h3 style="margin:0 0 .3rem">🤝 Conciliación con la EPS</h3>
+          <ol style="margin:.2rem 0 0 1.1rem;padding:0;font-size:.82rem;line-height:1.55">
+            <li><b>Suba la hoja de trabajo</b> que manda el ingeniero (o un acta ya empezada) en «Armar el acta».</li>
+            <li><b>Abra la mesa en pantalla</b> y trabaje renglón por renglón con la EPS: cada cambio se guarda solo.</li>
+            <li><b>Descargue el acta</b> al terminar.</li>
+          </ol>
         </div>
 
         <!-- ARMAR el acta antes de la mesa. Desde el 05-10-2026 basta UN
@@ -4792,93 +4775,8 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="auto-estado" id="actax-estado" style="margin-top:.4rem"></div>
         </div>
 
-        <div class="concil-grid">
-          <div class="form-card" style="height:fit-content">
-            <h3>Nueva Conciliación <span>(1 glosa)</span></h3>
-            <div class="field"><label>ID, factura o consecutivo</label><input type="text" id="c-glosa-id" placeholder="42 | HUS0000491176 | DGH-12345"/><small style="font-size:.68rem;color:var(--text3);margin-top:2px;display:block">Acepta ID interno (ej: 42), número de factura (HUS000...) o consecutivo DGH</small></div>
-            <div class="field"><label>Fecha y hora</label><input type="datetime-local" id="c-fecha"/></div>
-            <div class="field"><label>Lugar</label><input type="text" id="c-lugar"/></div>
-            <div class="field"><label>Participantes HUS</label><input type="text" id="c-part-hus"/></div>
-            <div class="field"><label>Participantes EPS</label><input type="text" id="c-part-eps"/></div>
-            <div class="field"><label>Observaciones</label><textarea id="c-obs" rows="3"></textarea></div>
-            <div class="field"><label>N° Acta</label><input type="text" id="c-acta"/></div>
-            <button class="btn btn-primary" style="width:100%;margin-top:.5rem" onclick="crearConciliacion()">Programar Audiencia</button>
-          </div>
-          <div>
-            <table>
-              <thead><tr><th>ID</th><th>Glosa</th><th>Fecha</th><th>Lugar</th><th>Resultado</th><th>Valor</th><th>Acciones</th></tr></thead>
-              <tbody id="concil-body"></tbody>
-            </table>
-          </div>
-        </div>
       </div>
 
-      <!-- Modal: Generador de acta SINAC multi-glosa -->
-      <div id="acta-sinac-modal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.7);z-index:9999;align-items:flex-start;justify-content:center;padding:2rem;overflow-y:auto">
-        <div style="background:var(--bg-card);border-radius:12px;padding:1.6rem;max-width:1100px;width:100%;color:var(--text)">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
-            <h2 style="margin:0;color:var(--c-navy)">📄 Generar Acta SINAC</h2>
-            <button onclick="cerrarActaSinac()" style="background:none;border:0;font-size:1.5rem;cursor:pointer;color:var(--text3)">×</button>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.8rem;margin-bottom:1rem">
-            <div class="field"><label>N° Acta SINAC*</label><input type="text" id="as-acta" placeholder="806"/></div>
-            <div class="field"><label>Fecha del acta</label><input type="date" id="as-fecha"/></div>
-            <div class="field"><label>Período</label><input type="text" id="as-periodo" placeholder="JUNIO 2026"/></div>
-            <div class="field"><label>NIT EPS*</label><input type="text" id="as-nit" placeholder="901541302"/></div>
-            <div class="field" style="grid-column:span 2"><label>Razón Social EPS*</label><input type="text" id="as-razon" placeholder="DISPENSARIO MEDICO NIVEL II BOGOTA - SANIDAD NAVAL"/></div>
-          </div>
-
-          <div style="margin-bottom:.8rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap">
-            <b style="font-size:.85rem">Glosas incluidas:</b>
-            <input type="text" id="as-busqueda-glosa" placeholder="Pegue el N° de factura (HUS000…) y Enter" style="flex:1;min-width:220px;padding:.4rem .6rem;font-size:.8rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text)" onkeydown="if(event.key==='Enter'){as_buscarFactura()}"/>
-            <button class="btn btn-ghost" onclick="as_buscarFactura()" style="font-size:.78rem">Agregar factura</button>
-            <button class="btn btn-ghost" onclick="as_agregarManual()" style="font-size:.78rem">+ Fila manual</button>
-          </div>
-          <div style="border:1px solid var(--border);border-radius:8px;overflow:auto;max-height:300px">
-            <table style="width:100%;font-size:.75rem;border-collapse:collapse">
-              <thead>
-                <tr style="background:var(--c-navy);color:white">
-                  <th style="padding:.4rem">#</th>
-                  <th style="padding:.4rem">Factura</th>
-                  <th style="padding:.4rem">Fecha</th>
-                  <th style="padding:.4rem">Tipo</th>
-                  <th style="padding:.4rem">Tipif.</th>
-                  <th style="padding:.4rem">Cód.</th>
-                  <th style="padding:.4rem">Descripción</th>
-                  <th style="padding:.4rem">Factura $</th>
-                  <th style="padding:.4rem">Glosa inicial $</th>
-                  <th style="padding:.4rem">Pendiente $</th>
-                  <th style="padding:.4rem">Acepta IPS $</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="as-filas-body"><tr><td colspan="12" style="text-align:center;padding:1.5rem;color:var(--text3)">Sin filas. Pega una factura arriba o agrega fila manual.</td></tr></tbody>
-            </table>
-          </div>
-
-          <div class="field" style="margin-top:1rem"><label>Observaciones del acta</label><textarea id="as-obs" rows="3"></textarea></div>
-
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem">
-            <div style="border:1px solid var(--border);padding:.8rem;border-radius:8px;background:var(--bg)">
-              <b style="font-size:.82rem;color:var(--c-navy)">Firmante por la EPS</b>
-              <div class="field" style="margin-top:.4rem"><label>Nombre</label><input type="text" id="as-eps-nombre"/></div>
-              <div class="field"><label>Cargo</label><input type="text" id="as-eps-cargo"/></div>
-              <div class="field"><label>Correo</label><input type="text" id="as-eps-correo"/></div>
-            </div>
-            <div style="border:1px solid var(--border);padding:.8rem;border-radius:8px;background:var(--bg)">
-              <b style="font-size:.82rem;color:var(--c-navy)">Firmante por HUS</b>
-              <div class="field" style="margin-top:.4rem"><label>Nombre</label><input type="text" id="as-hus-nombre"/></div>
-              <div class="field"><label>Cargo</label><input type="text" id="as-hus-cargo" value="TECNICO DE GLOSAS Y DEVOLUCIONES"/></div>
-              <div class="field"><label>Correo</label><input type="text" id="as-hus-correo"/></div>
-            </div>
-          </div>
-
-          <div style="display:flex;gap:.6rem;margin-top:1.2rem;justify-content:flex-end">
-            <button class="btn btn-ghost" onclick="cerrarActaSinac()">Cancelar</button>
-            <button class="btn btn-primary" style="background:#059669;color:white;border:0;padding:.6rem 1.2rem;border-radius:8px;font-weight:700;cursor:pointer" onclick="as_generarPdf()">📄 Generar PDF imprimible</button>
-          </div>
-        </div>
-      </div>
     </div>
 
     <!-- PLANTILLAS GOLD -->
@@ -8799,7 +8697,7 @@ document.addEventListener('keydown', function(e){
       'p-glosas-adres': 'loadGlosasAdres',
       'p-objeciones-dgh': 'objCargar',
       'p-usuarios': 'loadUsuarios',
-      'p-conciliacion': 'loadConciliaciones', 'p-audit': 'loadAudit',
+      'p-conciliacion': 'mesaListar', 'p-audit': 'loadAudit',
       'p-mi-desempeno': 'cargarMiDesempeno', 'p-papelera': 'cargarPapelera',
       'p-tarifas': 'cargarTarifas', 'p-soportes': 'cargarSoportesEstado',
       'p-diagnostico': 'cargarDiagnostico',
@@ -9238,7 +9136,7 @@ function tab(btn,id){
   if(id==='gobierno-ia') gobCargar();
   if(id==='expediente'){ var _eq=document.getElementById('exp-q'); if(_eq && !EXP.datos) setTimeout(function(){_eq.focus()},60); }
   if(id==='usuarios'){ loadUsuarios(); cargarVacacionesPropias(); }
-  if(id==='conciliacion') loadConciliaciones();
+  if(id==='conciliacion') mesaListar();
   if(id==='audit') loadAudit(1);
   if(id==='mis-glosas'){ loadMisGlosas(); cargarPresetsMisGlosas(); }
   if(id==='gold') cargarPlantillasGold();
@@ -26637,217 +26535,6 @@ async function registrarDecisionEPS(id){
   }catch(e){ toast('Sin conexión','La decisión NO quedó registrada: '+e.message,'error'); }
 }
 
-// ─── CONCILIACIONES ───────────────────────────────────────────────────────
-async function loadConciliaciones(){
-  try{
-  var r=await fetch('/conciliaciones/?per_page=50',{headers:authH()});
-  if(r.status===401){logout();return;}
-  var d=await r.json();
-  var stats=await(await fetch('/conciliaciones/estadisticas',{headers:authH()})).json();
-  document.getElementById('cs-total').textContent=stats.total||0;
-  var por={};(stats.por_resultado||[]).forEach(function(x){por[x.resultado]=x;});
-  document.getElementById('cs-acuerdo').textContent=(por['ACUERDO_TOTAL']||{}).total||0;
-  document.getElementById('cs-parcial').textContent=(por['ACUERDO_PARCIAL']||{}).total||0;
-  document.getElementById('cs-sin').textContent=(por['SIN_ACUERDO']||{}).total||0;
-  var body=document.getElementById('concil-body');
-  if(!d.items.length){body.innerHTML='<tr><td colspan="7" style="text-align:center;padding:2rem">Sin conciliaciones</td></tr>';return;}
-  window._concilCache = {};
-  body.innerHTML=d.items.map(function(c){
-    window._concilCache[c.id] = c;
-    var cls='resultado-badge-'+(c.resultado||'pendiente').toLowerCase();
-    var estadoBilateral = c.estado_bilateral || 'PROGRAMADA';
-    var colorEst = {
-      PROGRAMADA:'#6b7280', EPS_RESPONDIO:'#ca8a04',
-      AUDIENCIA_REALIZADA:'#1d4ed8', ACTA_FIRMADA:'#047857', CERRADA:'#047857'
-    }[estadoBilateral] || '#6b7280';
-    var acciones = '<div style="display:flex;gap:.25rem;flex-wrap:wrap">' +
-      '<button class="btn-sm ghost" onclick="panelContraRespEPS('+c.id+')" title="Registrar lo que respondió la EPS">EPS</button>' +
-      '<button class="btn-sm ghost" onclick="panelPosturaHUS('+c.id+')" title="Registrar postura HUS">HUS</button>' +
-      '<button class="btn-sm" style="background:#7c3aed" onclick="simularConciliacion('+c.id+')" title="🧠 IA simula contraargumentos EPS">🧠 Simular</button>' +
-      '<button class="btn-sm" style="background:#047857" onclick="panelCerrarActa('+c.id+')">Acta</button>' +
-      '<button class="btn-sm ghost" onclick="verPdfActa('+c.id+')" title="PDF del acta">PDF</button>' +
-      '</div>';
-    return '<tr>' +
-      '<td>'+c.id+'</td>' +
-      '<td>#'+c.glosa_id+'</td>' +
-      '<td>'+(c.fecha_audiencia?c.fecha_audiencia.substring(0,10):'—')+'</td>' +
-      '<td>'+escHtml(c.lugar||'—')+'</td>' +
-      '<td><span class="'+cls+'">'+(c.resultado||'PENDIENTE')+'</span><br/>' +
-        '<span class="chip" style="background:transparent;color:'+colorEst+';border:1px solid '+colorEst+';font-size:.65rem;margin-top:3px;display:inline-block">'+estadoBilateral.replace('_',' ')+'</span>' +
-      '</td>' +
-      '<td>'+(c.valor_conciliado?fmtCOP(c.valor_conciliado):'—')+'</td>' +
-      '<td>'+acciones+'</td>' +
-    '</tr>';
-  }).join('');
-
-  }catch(e){ toast('Sin conexión','No se pudieron cargar las conciliaciones: '+e.message,'error'); }}
-
-function _cachedConcil(id){ return (window._concilCache||{})[id] || {}; }
-
-async function panelContraRespEPS(id){
-  var c = _cachedConcil(id);
-  var actual = c.contra_respuesta_eps || '';
-  var txt = prompt('Registra la CONTRA-RESPUESTA de la EPS (lo que respondió la EPS tras la radicación inicial):\n\n', actual);
-  if(!txt || txt.trim().length < 20){ if(txt!==null) toast('Texto muy corto','Mínimo 20 caracteres','warning'); return; }
-  try{
-    var r = await fetch('/conciliaciones/'+id+'/contra-respuesta-eps',{
-      method:'PATCH', headers:{...authH(),'Content-Type':'application/json'},
-      body: JSON.stringify({texto: txt.trim()})
-    });
-    var d = await r.json();
-    if(r.ok){ toast('Contra-respuesta EPS','Registrada ✓','success'); loadConciliaciones(); }
-    else { toast('Error', d.detail||'No se pudo guardar','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
-}
-
-async function panelPosturaHUS(id){
-  var c = _cachedConcil(id);
-  var actual = c.postura_hus || '';
-  var txt = prompt('Registre la POSTURA FINAL del HUS para la audiencia (su defensa consolidada):\n\n', actual);
-  if(!txt || txt.trim().length < 20){ if(txt!==null) toast('Texto muy corto','Mínimo 20 caracteres','warning'); return; }
-  var valorStr = prompt('Valor que HUS ratifica defender ($, opcional):', c.valor_ratificado_hus || '');
-  var valor = valorStr === null ? null : parseFloat(valorStr.replace(/[^\d.]/g,''))||0;
-  try{
-    var body = {texto: txt.trim()};
-    if(valor !== null) body.valor_ratificado = valor;
-    var r = await fetch('/conciliaciones/'+id+'/postura-hus',{
-      method:'PATCH', headers:{...authH(),'Content-Type':'application/json'},
-      body: JSON.stringify(body)
-    });
-    var d = await r.json();
-    if(r.ok){ toast('Postura HUS','Registrada ✓','success'); loadConciliaciones(); }
-    else { toast('Error', d.detail||'No se pudo guardar','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
-}
-
-async function panelCerrarActa(id){
-  var acta = prompt('N° del Acta de conciliación (ej: ACT-2026-0042):');
-  if(!acta) return;
-  var fecha = prompt('Fecha del acta (YYYY-MM-DD):', new Date().toISOString().slice(0,10));
-  if(!fecha) return;
-  var valor = parseFloat((prompt('Valor conciliado FINAL ($):','0')||'0').replace(/[^\d.]/g,''))||0;
-  var resultado = (prompt('Resultado:\nACUERDO_TOTAL\nACUERDO_PARCIAL\nSIN_ACUERDO','ACUERDO_PARCIAL')||'').toUpperCase().trim();
-  if(!['ACUERDO_TOTAL','ACUERDO_PARCIAL','SIN_ACUERDO'].includes(resultado)){ toast('Resultado inválido','error'); return; }
-  var obs = prompt('Observaciones del acta (opcional):','')||'';
-  try{
-    var r = await fetch('/conciliaciones/'+id+'/cerrar-acta',{
-      method:'PATCH', headers:{...authH(),'Content-Type':'application/json'},
-      body: JSON.stringify({acta_numero:acta, fecha_acta:fecha, valor_conciliado:valor, resultado:resultado, observaciones:obs})
-    });
-    var d = await r.json();
-    if(r.ok){ toast('Acta firmada','Conciliación cerrada ✓','success'); loadConciliaciones(); }
-    else { toast('Error', d.detail||'No se pudo cerrar','error'); }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
-}
-
-async function simularConciliacion(id){
-  var c = _cachedConcil(id);
-  var postura = (c.postura_hus||'').trim();
-  if(!postura || postura.length < 20){
-    postura = prompt('Escriba la postura del HUS que quiere simular (mínimo 20 caracteres):','');
-    if(!postura || postura.trim().length < 20){ toast('Sin postura','Registra primero la postura HUS','warning'); return; }
-  }
-  showLoading();
-  try{
-    var r = await fetch('/conciliaciones/'+id+'/simulador/', {
-      method:'POST', headers:{...authH(),'Content-Type':'application/json'},
-      body: JSON.stringify({postura_hus: postura})
-    });
-    var d = await r.json();
-    hideLoading();
-    if(!r.ok){ toast('Error', d.detail||'No se pudo simular','error'); return; }
-    // Abrir ventana con resultados
-    var w = window.open('', '_blank', 'width=900,height=800');
-    var html = '<html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate"><title>Simulador conciliación #'+id+'</title>' +
-      '<style>body{font-family:Segoe UI,Arial;padding:24px;background:#f8fafc;color:#1f2937;line-height:1.5}h1{color:#7c3aed}h2{color:#0b5d8a;margin-top:24px;border-bottom:1px solid #cbd5e1;padding-bottom:6px}.card{background:white;border:1px solid #e2e8f0;border-radius:10px;padding:16px;margin:12px 0}.prob{background:#ede9fe;border-left:4px solid #7c3aed;padding:12px;border-radius:8px}.ca{border-left:4px solid #dc2626;padding-left:12px;margin:12px 0}.resp{background:#ecfdf5;border-left:4px solid #059669;padding:12px;margin-top:8px;border-radius:4px}</style>' +
-      '</head><body>' +
-      '<h1>🧠 Simulador de Conciliación #' + id + '</h1>' +
-      '<div class="prob"><b>Probabilidad de éxito HUS:</b> ' + (d.probabilidad_exito_hus||'—') + '% · <b>Modelo:</b> ' + escHtml(d._modelo||'') + '</div>' +
-      '<h2>Contra-argumentos probables de la EPS</h2>';
-    (d.contraargumentos||[]).forEach(function(ca, i){
-      html += '<div class="card"><div class="ca"><b>#'+(i+1)+' '+escHtml(ca.titulo||'')+'</b><div>'+escHtml(ca.texto||'')+'</div></div>' +
-        '<div class="resp"><b>Respuesta sugerida HUS:</b><br>'+escHtml(ca.respuesta_sugerida_hus||'')+'</div></div>';
-    });
-    html += '<h2>Consejo estratégico</h2><div class="card">'+escHtml(d.consejo_estrategico||'')+'</div>' +
-      '</body></html>';
-    w.document.write(html); w.document.close();
-  }catch(e){ hideLoading(); toast('Error','Conexión: '+e.message,'error'); }
-}
-
-async function verPdfActa(id){
-  try{
-    var r = await fetch('/conciliaciones/'+id+'/pdf', {headers: authH()});
-    if(!r.ok){ var d = await r.json(); toast('Error', d.detail||'No se pudo generar','error'); return; }
-    var html = await r.text();
-    var w = window.open('', '_blank', 'width=900,height=800');
-    w.document.write(html);
-    w.document.close();
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); }
-}
-
-async function crearConciliacion(){
-  var termino=(document.getElementById('c-glosa-id').value||'').trim();
-  var fecha=document.getElementById('c-fecha').value;
-  if(!termino||!fecha){toast('Campos requeridos','Complete ID/factura y fecha','warning');return;}
-
-  // Resolver: puede ser ID interno, factura o consecutivo DGH
-  var glosaResuelta=null;
-  try{
-    var r0=await fetch('/glosas/buscar/'+encodeURIComponent(termino),{headers:authH()});
-    if(!r0.ok){ toast('Error','No pude buscar glosas (HTTP '+r0.status+')','error'); return; }
-    var matches=await r0.json();
-    if(!matches || matches.length===0){
-      toast('No encontrada','No existe glosa con "'+escHtml(termino)+'" (busqué por ID, factura y consecutivo).','error');
-      return;
-    }
-    if(matches.length===1){
-      glosaResuelta=matches[0];
-    } else {
-      // Varios resultados: pedir al usuario que elija
-      var opciones=matches.map(function(g,i){
-        return (i+1)+') ID '+g.id+' — '+escHtml(g.eps||'—')+' — fac '+escHtml(g.factura||'—')+' — ' + fmtCOP((g.valor_objetado||0));
-      }).join('\n');
-      var sel=prompt('Varias coincidencias. Elige el número:\n\n'+opciones,'1');
-      var idx=parseInt(sel)-1;
-      if(isNaN(idx)||idx<0||idx>=matches.length){ toast('Cancelado','No se eligió ninguna','warning'); return; }
-      glosaResuelta=matches[idx];
-    }
-  }catch(e){ toast('Error','Conexión: '+e.message,'error'); return; }
-
-  var body={
-    glosa_id: glosaResuelta.id,
-    fecha_audiencia: fecha,
-    lugar: document.getElementById('c-lugar').value,
-    participantes_hus: document.getElementById('c-part-hus').value,
-    participantes_eps: document.getElementById('c-part-eps').value,
-    observaciones: document.getElementById('c-obs').value,
-    acta_numero: document.getElementById('c-acta').value,
-  };
-  var r=await fetch('/conciliaciones/',{method:'POST',headers:{...authH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
-  var d=await r.json();
-  if(r.ok){
-    toast('Conciliación creada','Glosa #'+glosaResuelta.id+' · '+escHtml(glosaResuelta.eps||''),'success');
-    loadConciliaciones();
-  } else {
-    toast('Error',d.message||d.detail||'No se pudo crear','error');
-  }
-}
-
-async function registrarResultadoConciliacion(id){
-  var resultado=prompt('Resultado:\nACUERDO_TOTAL\nACUERDO_PARCIAL\nSIN_ACUERDO');
-  if(!resultado)return;
-  var valor=parseFloat(prompt('Valor conciliado ($):')||'0')||0;
-  try{
-    var r=await fetch('/conciliaciones/'+id+'/resultado',{method:'PATCH',headers:{...authH(),'Content-Type':'application/json'},body:JSON.stringify({resultado:resultado.toUpperCase(),valor_conciliado:valor})});
-    var d=await r.json().catch(function(){return{};});
-    toast(r.ok?'Resultado registrado':'Error',d.message||d.detail||('El servidor respondió '+r.status),r.ok?'success':'error');
-    if(r.ok)loadConciliaciones();
-  }catch(e){ toast('Sin conexión','El resultado NO quedó registrado: '+e.message,'error'); }
-}
-
-// ─── ACTA SINAC multi-glosa ───────────────────────────────────────────────
-var AS_FILAS = [];
-
 // ── Armar el acta antes de la mesa: la hoja de trabajo o un acta empezada (un solo archivo), o la lista de facturas + archivo de la EPS ──
 function armarArchivo(cual){
   var i = document.getElementById('armar-file-' + cual);
@@ -27613,156 +27300,6 @@ async function actaxPdf(){
     w.document.write(html); w.document.close();
     actaxEstado('Acta abierta en otra pestaña: imprimila con Ctrl+P → Guardar como PDF.','auto-ok');
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
-}
-
-function abrirActaSinac(){
-  AS_FILAS = [];
-  var modal = document.getElementById('acta-sinac-modal');
-  modal.style.display = 'flex';
-  // Default values
-  var hoy = new Date().toISOString().slice(0,10);
-  document.getElementById('as-fecha').value = hoy;
-  var mes = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'][new Date().getMonth()];
-  document.getElementById('as-periodo').value = mes + ' ' + new Date().getFullYear();
-  document.getElementById('as-hus-correo').value = (window.USUARIO_EMAIL || '');
-  document.getElementById('as-hus-nombre').value = (window.USUARIO_NOMBRE || '');
-  as_renderFilas();
-}
-
-function cerrarActaSinac(){
-  document.getElementById('acta-sinac-modal').style.display = 'none';
-}
-
-function as_renderFilas(){
-  var tb = document.getElementById('as-filas-body');
-  if(!AS_FILAS.length){
-    tb.innerHTML = '<tr><td colspan="12" style="text-align:center;padding:1.5rem;color:var(--text3)">Sin filas. Pega una factura arriba o agrega fila manual.</td></tr>';
-    return;
-  }
-  tb.innerHTML = AS_FILAS.map(function(f,i){
-    var t = function(field, valor, type){
-      type = type || 'text';
-      return '<input type="'+type+'" value="'+(valor||'').toString().replace(/"/g,'&quot;')+'" onchange="AS_FILAS['+i+'].'+field+'=(this.type===\'number\'?parseFloat(this.value)||0:this.value)" style="width:100%;border:0;background:transparent;color:var(--text);font-size:.74rem;padding:.2rem"/>';
-    };
-    var tn = function(field, valor){ return t(field, valor||0, 'number'); };
-    return '<tr>'+
-      '<td style="text-align:center;font-weight:700;padding:.3rem">'+(i+1)+'</td>'+
-      '<td>'+t('numero_factura', f.numero_factura)+'</td>'+
-      '<td>'+t('fecha_factura', f.fecha_factura, 'date')+'</td>'+
-      '<td>'+t('tipo_glosa', f.tipo_glosa)+'</td>'+
-      '<td>'+t('tipificacion', f.tipificacion)+'</td>'+
-      '<td>'+t('cod_glosa', f.cod_glosa)+'</td>'+
-      '<td>'+t('descripcion_glosa', f.descripcion_glosa)+'</td>'+
-      '<td>'+tn('valor_factura', f.valor_factura)+'</td>'+
-      '<td>'+tn('valor_glosa_inicial', f.valor_glosa_inicial)+'</td>'+
-      '<td>'+tn('valor_pendiente_conciliar', f.valor_pendiente_conciliar)+'</td>'+
-      '<td>'+tn('valor_acepta_ips', f.valor_acepta_ips)+'</td>'+
-      '<td style="text-align:center"><button onclick="AS_FILAS.splice('+i+',1);as_renderFilas()" style="background:none;border:0;color:#dc2626;cursor:pointer;font-size:1rem">×</button></td>'+
-      '</tr>';
-  }).join('');
-}
-
-async function as_buscarFactura(){
-  var inp = document.getElementById('as-busqueda-glosa');
-  var termino = (inp.value || '').trim();
-  if(!termino) return;
-  try{
-    var r = await fetch('/glosas/buscar/'+encodeURIComponent(termino), {headers: authH()});
-    if(!r.ok){ toast('Error','No se pudo buscar (HTTP '+r.status+')','error'); return; }
-    var matches = await r.json();
-    if(!matches || matches.length === 0){
-      toast('No encontrada','No hay glosas con "'+termino+'"','warning');
-      return;
-    }
-    matches.forEach(function(g){
-      AS_FILAS.push({
-        glosa_id: g.id,
-        radicado_acta_entidad: '-',
-        numero_factura: g.factura || termino,
-        fecha_factura: (g.fecha_radicacion_factura||'').slice(0,10) || '',
-        tipo_glosa: 'ADMINISTRATIVA',
-        tipificacion: g.tipo_glosa_excel || '',
-        cod_glosa: g.codigo_glosa || '',
-        descripcion_glosa: (g.observacion_eps || g.glosa_texto || '').slice(0,300),
-        valor_factura: g.valor_factura || 0,
-        valor_glosa_inicial: g.valor_objetado || 0,
-        valor_pendiente_conciliar: g.valor_objetado || 0,
-        valor_acepta_ips: 0
-      });
-    });
-    inp.value = '';
-    as_renderFilas();
-    toast('Agregadas', matches.length + ' fila(s) cargada(s)', 'success');
-  }catch(e){ toast('Error', e.message, 'error'); }
-}
-
-function as_agregarManual(){
-  AS_FILAS.push({
-    radicado_acta_entidad: '-',
-    numero_factura: '',
-    fecha_factura: '',
-    tipo_glosa: 'ADMINISTRATIVA',
-    tipificacion: '',
-    cod_glosa: '',
-    descripcion_glosa: '',
-    valor_factura: 0,
-    valor_glosa_inicial: 0,
-    valor_pendiente_conciliar: 0,
-    valor_acepta_ips: 0
-  });
-  as_renderFilas();
-}
-
-async function as_generarPdf(){
-  var acta = (document.getElementById('as-acta').value || '').trim();
-  var nit = (document.getElementById('as-nit').value || '').trim();
-  var razon = (document.getElementById('as-razon').value || '').trim();
-  if(!acta || !nit || !razon){
-    toast('Faltan datos', 'N° acta, NIT y Razón Social son obligatorios', 'warning');
-    return;
-  }
-  if(!AS_FILAS.length){
-    toast('Sin filas', 'Agrega al menos una glosa antes de generar el acta', 'warning');
-    return;
-  }
-  var payload = {
-    acta_numero: acta,
-    nit: nit,
-    razon_social: razon,
-    periodo: document.getElementById('as-periodo').value,
-    fecha_acta: document.getElementById('as-fecha').value,
-    filas: AS_FILAS,
-    observaciones: document.getElementById('as-obs').value,
-    firmante_eps_nombre: document.getElementById('as-eps-nombre').value,
-    firmante_eps_cargo: document.getElementById('as-eps-cargo').value,
-    firmante_eps_correo: document.getElementById('as-eps-correo').value,
-    firmante_hus_nombre: document.getElementById('as-hus-nombre').value,
-    firmante_hus_cargo: document.getElementById('as-hus-cargo').value,
-    firmante_hus_correo: document.getElementById('as-hus-correo').value
-  };
-  try{
-    var r = await fetch('/conciliaciones/acta-sinac/pdf', {
-      method: 'POST',
-      headers: {...authH(), 'Content-Type': 'application/json'},
-      body: JSON.stringify(payload)
-    });
-    if(!r.ok){
-      var msg = await r.text();
-      toast('Error generando', msg.slice(0,200), 'error');
-      return;
-    }
-    var html = await r.text();
-    var w = window.open('', '_blank');
-    if(!w){
-      toast('Bloqueado','El popup fue bloqueado. Permite ventanas emergentes para iaglosassinac.help','warning');
-      return;
-    }
-    w.document.write(html);
-    w.document.close();
-    toast('Acta generada','Imprime o guarda como PDF desde la nueva ventana','success');
-  }catch(e){
-    toast('Error', e.message, 'error');
-  }
 }
 
 // ─── AUDIT LOG ─────────────────────────────────────────────────────────────
@@ -29044,7 +28581,7 @@ async function resetDatos(){
       if(typeof loadHist === 'function') loadHist(1);
       if(typeof loadAlertCount === 'function') loadAlertCount();
       if(typeof loadMisGlosas === 'function') loadMisGlosas();
-      if(typeof loadConciliaciones === 'function') loadConciliaciones();
+      if(typeof mesaListar === 'function') mesaListar();
       cargarEstadisticasAdmin();
     } else {
       toast('Error', d.detail || 'No se pudo completar el borrado', 'error');
