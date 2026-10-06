@@ -182,6 +182,22 @@ def test_la_pantalla_de_verdad(tmp_path):
     if capas["piezas_que_faltan"]:
         fallas.append(f"se perdieron piezas del resultado: {capas['piezas_que_faltan']}")
 
+    # Etapa 4 — una sola espera, y errores que no se borran (06-10).
+    if gestor["espera"]["indicadores"] != ["espera en el resultado"]:
+        fallas.append(f"mientras analiza se ven: {gestor['espera']['indicadores']}")
+    if not gestor["espera"]["reloj_avanza"]:
+        fallas.append("el reloj de la espera no avanza")
+    tarjeta = gestor["error"]["tarjeta"]
+    if not tarjeta:
+        fallas.append("si el análisis falla, no queda la tarjeta de error")
+    else:
+        if "falla de prueba del motor" not in tarjeta["texto"]:
+            fallas.append("la tarjeta de error no dice el motivo que mandó el servidor")
+        if not tarjeta["boton"]:
+            fallas.append("la tarjeta de error no trae «Volver a intentar»")
+        if not gestor["error"]["sigue_a_los_8_s"]:
+            fallas.append("la tarjeta de error se borra sola")
+
     # Etapa 2 — que hable como el hospital.
     for palabra in PROHIBIDO_EN_PANTALLA:
         if palabra in gestor["texto_visible"]:
@@ -243,3 +259,16 @@ class TestEnElCodigo:
         assert (
             "position:sticky" in html.split(".result-area > .res-veredicto{", 1)[1].split("}", 1)[0]
         )
+
+    def test_una_sola_espera_y_errores_que_no_se_borran(self, html):
+        """Etapa 4: sin el telón de frases que rotan ni los «agentes» por reloj;
+        la narración va dentro del resultado; los avisos de error duran 15 s."""
+        analizar = html.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
+        assert "showLoading();" not in analizar
+        assert analizar.count("mostrarErrorAnalisis(") >= 4
+        narracion = html.split("function iniciarNarracion(traceId){", 1)[1].split("\n}\n", 1)[0]
+        assert "panel.style.cssText = 'position:fixed" not in narracion
+        assert "_area.appendChild(panel)" in narracion
+        assert "(type === 'error' ? 15000 : 5500)" in html
+        gancho = html.split("(function paHookAnalizar(){", 1)[1].split("})();", 1)[0]
+        assert "paShowPipeline();" not in gancho

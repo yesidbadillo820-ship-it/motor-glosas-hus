@@ -1258,6 +1258,24 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .res-dictamen-hdr{padding:.85rem 1.25rem;background:var(--c-navy);color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
 .res-dictamen-body{padding:1.25rem;font-size:.8rem;line-height:2;color:var(--text2)}
 .res-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+/* 06-10-2026 (plan de estética, etapa 4): la única espera y la tarjeta de error. */
+.res-espera{background:var(--bg-card);border:1px solid var(--border);border-left:5px solid var(--sinac-blue-600);border-radius:10px;padding:1rem 1.2rem;margin:.4rem 0;color:var(--text)}
+.res-espera-titulo{display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:.95rem;color:var(--sinac-blue-900)}
+.res-espera-reloj{margin-left:auto;font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;color:var(--text2)}
+.res-espera-giro{width:16px;height:16px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--sinac-blue-600);animation:res-giro 1s linear infinite;flex:0 0 auto}
+@keyframes res-giro{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.res-espera-giro{animation:none}}
+.res-espera-deteccion{margin:.8rem 0 .4rem}
+.res-espera .narr-steps{margin-top:.6rem;font-size:.86rem;line-height:1.6;color:var(--text)}
+.res-error{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #b91c1c;border-radius:10px;padding:1rem 1.2rem;margin:.4rem 0;color:#7f1d1d}
+.res-error-titulo{font-weight:800;font-size:1rem;color:#991b1b}
+.res-error-motivo{margin-top:.4rem;font-size:.9rem;line-height:1.5}
+.res-error-acciones{margin-top:.8rem}
+.res-error-nota{margin-top:.6rem;font-size:.8rem;color:#7f1d1d}
+/* sinac-ds.css pinta blancas y con borde gris todas las tarjetas sueltas del
+   resultado (con !important): estas dos conservan su color. */
+#p-analizar .result-area > div.res-error.res-error{background:#fef2f2 !important;border:1px solid #fecaca !important;border-left:5px solid #b91c1c !important}
+#p-analizar .result-area > div.res-espera.res-espera{border-left:5px solid var(--sinac-blue-600) !important}
 /* 06-10-2026 (plan de estética, etapa 3): la franja del veredicto, fija arriba
    mientras se lee el escrito, y las dos pestañas de lo demás. Los colores del
    sello pasan de 4,5 a 1 con letra blanca (rojo 6,47; verde 5,02; ámbar 5,02). */
@@ -7707,7 +7725,9 @@ function avisarNoCargo(queCosa, e){
 function toast(title,msg,type,opciones){
   // opciones: {undo: function, undoLabel: 'Deshacer', duracion: 8000}
   opciones = opciones || {};
-  var duracion = opciones.duracion || (opciones.undo ? 8000 : 5500);
+  // 06-10-2026 (plan de estética, etapa 4): un aviso de error dura 15 s, no
+  // 5,5; al pasar el mouse por encima no se cierra.
+  var duracion = opciones.duracion || (opciones.undo ? 8000 : (type === 'error' ? 15000 : 5500));
   _toastSonido(type);
   var icons={success:'✔',error:'✖',warning:'⚠',info:'ℹ'};
   var esc = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
@@ -7897,9 +7917,30 @@ async function iniciarCapaDeVida(){
 function iniciarNarracion(traceId){
   try {
     var panel = document.createElement('div');
-    panel.style.cssText = 'position:fixed;bottom:22px;right:22px;z-index:99999;background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:.85rem;max-width:340px;line-height:1.55;';
-    panel.innerHTML = '<div style="font-weight:700;margin-bottom:6px;color:#38bdf8;">⚙️ Trabajando en su dictamen…</div><div class="narr-steps"></div>';
-    document.body.appendChild(panel);
+    // 06-10-2026 (plan de estética, etapa 4; aprobado por Yesid): ESTA ES LA
+    // ÚNICA ESPERA. Antes salían a la vez el telón con frases que rotaban solas,
+    // los «agentes» que se ponían en verde por reloj y este panel, abajo a la
+    // derecha. Ahora el panel va dentro del resultado, con un reloj y lo que el
+    // motor entendió de la glosa (la «detección automática»), y muestra solo los
+    // pasos que de verdad va haciendo el servidor.
+    panel.className = 'res-espera';
+    panel.setAttribute('role', 'status');
+    panel.setAttribute('aria-live', 'polite');
+    var _prev = document.getElementById('pa-preview-vivo');
+    var _deteccion = (_prev && _prev.classList.contains('active')) ? _prev.querySelector('.pa-prev-card') : null;
+    panel.innerHTML = '<div class="res-espera-titulo"><span class="res-espera-giro" aria-hidden="true"></span>'
+      + 'Analizando la glosa… <span class="res-espera-reloj">0:00</span></div>'
+      + (_deteccion ? '<div class="res-espera-deteccion">' + _deteccion.outerHTML + '</div>' : '')
+      + '<div class="narr-steps"></div>';
+    var _area = document.getElementById('result-area');
+    if(_area){ _area.innerHTML = ''; _area.appendChild(panel); } else { document.body.appendChild(panel); }
+    var _t0 = Date.now();
+    var _reloj = setInterval(function(){
+      if(!panel.isConnected){ clearInterval(_reloj); return; }
+      var seg = Math.floor((Date.now() - _t0) / 1000);
+      var el = panel.querySelector('.res-espera-reloj');
+      if(el) el.textContent = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+    }, 1000);
     var steps = panel.querySelector('.narr-steps');
     var COPY = {
       inicio: function(d){ return '🔎 Preparando el análisis' + (d.eps ? ' para ' + d.eps : '') + '…'; },
@@ -7908,13 +7949,14 @@ function iniciarNarracion(traceId){
       auditor_forense: function(){ return '🕵️ Revisé los soportes (folios, historia clínica)…'; },
       tarifa_lookup: function(d){ return d.encontrada ? '💲 Verifiqué la tarifa pactada del contrato…' : '💲 Revisé el contrato de la EPS…'; },
       few_shots: function(){ return '📚 Busqué precedentes ganados parecidos…'; },
-      ia_iniciada: function(d){ return '✍️ Redactando el dictamen' + (d.proveedor ? ' con ' + d.proveedor : '') + '…'; },
+      ia_iniciada: function(d){ var adm = (window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN'; return '✍️ Redactando el dictamen' + (adm && d.proveedor ? ' con ' + d.proveedor : '') + '…'; },
       ia_completada: function(){ return '✅ Dictamen redactado, afinando detalles…'; },
       persistido: function(){ return '💾 Guardado en el historial…'; },
       finalizado: function(){ return '🎉 ¡Listo!'; },
       error: function(d){ return '⚠️ ' + (d.mensaje || 'Hubo un problema'); },
       reconectando: function(){ return '📡 Se cortó la narración en vivo; reconectando… (el dictamen sigue generándose y se recogerá solo)'; },
-      sin_narracion: function(){ return '📡 La narración en vivo no volvió. El dictamen sigue generándose y aparecerá aquí al terminar.'; }
+      sin_narracion: function(){ return '📡 La narración en vivo no volvió. El dictamen sigue generándose y aparecerá aquí al terminar.'; },
+      sin_canal: function(){ return '📡 Los pasos en vivo no están disponibles ahora. El análisis sigue y el dictamen aparecerá aquí al terminar.'; }
     };
     function agregar(tipo, datos){
       var fn = COPY[tipo]; if(!fn || !steps) return;
@@ -7926,16 +7968,25 @@ function iniciarNarracion(traceId){
     }
     var ctrl = new AbortController();
     var cerrado = false;
+    // 06-10-2026 (etapa 4): el panel es la única espera, así que ya no se va
+    // cuando se corta el canal de los pasos en vivo: solo se deja de leer
+    // (detener). Lo quita analizar() al final, con el resultado o el error.
+    var detenido = false;
+    function detener(){
+      if(detenido) return; detenido = true;
+      try{ ctrl.abort(); }catch(e){}
+    }
     function cerrar(){
       if(cerrado) return; cerrado = true;
-      try{ ctrl.abort(); }catch(e){}
+      detener();
+      try{ clearInterval(_reloj); }catch(e){}
       setTimeout(function(){ if(panel && panel.parentNode) panel.parentNode.removeChild(panel); }, 900);
     }
     // 19-08-2026. Eran 3 minutos, y alcanzaban cuando el analisis no leia el
     // expediente. Ahora el auditor forense se toma 1-2 minutos ANTES de que
     // empiece a redactarse el dictamen, asi que el panel se cerraba con el
     // trabajo a medias y parecia que se habia caido. 6 minutos.
-    setTimeout(cerrar, 360000);
+    setTimeout(detener, 360000);
     // 02-09-2026 — un corte del túnel NO puede apagar la narración en silencio.
     // El bucle tiene nombre para poder reintentarlo una vez con el mismo
     // trace_id: la cola del servidor sigue viva y entrega lo que falte. El
@@ -7945,7 +7996,7 @@ function iniciarNarracion(traceId){
     async function leer(){
       try {
         var resp = await fetch('/eventos/analizar/'+encodeURIComponent(traceId), {headers: authH(), signal: ctrl.signal});
-        if(!resp.ok || !resp.body){ cerrar(); return; }
+        if(!resp.ok || !resp.body){ agregar('sin_canal', {}); detener(); return; }
         var reader = resp.body.getReader();
         var dec = new TextDecoder();
         var buf = '';
@@ -7964,11 +8015,11 @@ function iniciarNarracion(traceId){
             if(!ev) return;
             var datos={}; try{ datos=JSON.parse(data||'{}'); }catch(e){}
             agregar(ev, datos);
-            if(ev==='finalizado' || ev==='error' || ev==='timeout'){ terminado = true; cerrar(); }
+            if(ev==='finalizado' || ev==='error' || ev==='timeout'){ terminado = true; detener(); }
           });
         }
       } catch(e){ /* abort o red: se decide abajo si se reintenta */ }
-      if(cerrado || terminado){ cerrar(); return; }
+      if(cerrado || terminado || detenido){ return; }
       if(!reintentado){
         reintentado = true;
         agregar('reconectando', {});
@@ -7976,7 +8027,7 @@ function iniciarNarracion(traceId){
         return;
       }
       agregar('sin_narracion', {});
-      cerrar();
+      detener();
     }
     leer();
     return { cerrar: cerrar };
@@ -17894,7 +17945,9 @@ async function analizar(modoOverride){
   // ANTERIOR. Ahora devuelve true SÓLO si llegó a pintar; todas las demás
   // salidas devuelven undefined, que no es true.
   var _pintoDictamen = false;
-  showLoading();
+  // 06-10-2026 (plan de estética, etapa 4; aprobado por Yesid): UNA SOLA
+  // ESPERA. Ya no se abre el telón con frases que rotan solas: la espera es
+  // la narración en vivo (los pasos de verdad), dentro del resultado.
 
   var fd=new FormData();
   // Capa de Vida (ronda 32): narración en vivo — trace_id + SSE de progreso.
@@ -17940,18 +17993,22 @@ async function analizar(modoOverride){
   }
   if(files.length > 10){
     window._ultimoErrorAnalisis = 'más de 10 soportes adjuntos';
-    toast('Demasiados archivos','Máximo 10 soportes por glosa. Seleccionaste '+files.length,'error');
+    toast('Demasiados archivos','Máximo 10 soportes por glosa. Seleccionó '+files.length,'error');
+    if(_narr) try{ _narr.cerrar(); }catch(e){}
+    mostrarErrorAnalisis('Revise los soportes', 'Se pueden adjuntar máximo 10 soportes por glosa, y hay '+files.length+'.');
     hideLoading();_rehab();return;
   }
   var tamTotal = 0;
   for(var i=0;i<files.length;i++){
-    if(files[i].size>15*1024*1024){window._ultimoErrorAnalisis = files[i].name + ' supera 15 MB';toast('Archivo muy grande',files[i].name+' supera 15MB','error');hideLoading();_rehab();return;}
+    if(files[i].size>15*1024*1024){window._ultimoErrorAnalisis = files[i].name + ' supera 15 MB';toast('Archivo muy grande',files[i].name+' supera 15MB','error');if(_narr) try{ _narr.cerrar(); }catch(e){} mostrarErrorAnalisis('Revise los soportes', files[i].name+' pesa más de 15 MB.');hideLoading();_rehab();return;}
     tamTotal += files[i].size;
     fd.append('archivos',files[i]);
   }
   if(tamTotal > 80*1024*1024){
     window._ultimoErrorAnalisis = 'los soportes suman más de 80 MB';
     toast('Tamaño total excesivo','La suma de archivos supera 80MB','error');
+    if(_narr) try{ _narr.cerrar(); }catch(e){}
+    mostrarErrorAnalisis('Revise los soportes', 'Entre todos los soportes pasan de 80 MB.');
     hideLoading();_rehab();return;
   }
 
@@ -17969,6 +18026,7 @@ async function analizar(modoOverride){
       toast('Error en el análisis',er0.detail||'Verifique los datos','error');
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
+      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
       hideLoading();_rehab();return;
     }
     var acuse=await r0.json().catch(function(){return{}});
@@ -17996,6 +18054,7 @@ async function analizar(modoOverride){
       // "EN CURSO + todo verde" sin dictamen. Marcar fallo + ocultar.
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
+      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
       hideLoading();_rehab();return;
     }
     var d=await r.json();
@@ -18013,11 +18072,30 @@ async function analizar(modoOverride){
     window._ultimoErrorAnalisis = 'no se pudo conectar con el servidor';
     toast('Error de conexión','No se pudo conectar con el servidor','error');
     if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
+    if(_narr) try{ _narr.cerrar(); }catch(e2){}
+    mostrarErrorAnalisis('No se pudo conectar con el servidor',
+      'Revise la conexión. Si el motor se estaba actualizando, en un minuto vuelve a contestar.');
   }
   if(_narr) try{ _narr.cerrar(); }catch(e){}  // Capa de Vida: cerrar narración
   hideLoading();
   _rehab();
   return _pintoDictamen;
+}
+
+// 06-10-2026 (plan de estética, etapa 4; aprobado por Yesid): ERRORES QUE NO
+// SE BORRAN. Antes, si el análisis fallaba, el aviso rojo se iba a los 5,5
+// segundos y la zona del resultado quedaba en blanco. Ahora queda una tarjeta
+// fija con el motivo y un botón para volver a intentar. El formulario no se
+// toca: los datos siguen ahí para corregirlos.
+function mostrarErrorAnalisis(titulo, motivo){
+  var area = document.getElementById('result-area');
+  if(!area) return;
+  area.innerHTML = '<div class="res-error" role="alert">'
+    + '<div class="res-error-titulo">⚠ ' + escHtml(titulo || 'No se pudo analizar la glosa') + '</div>'
+    + '<div class="res-error-motivo">' + escHtml(motivo || 'El servidor no explicó el error.') + '</div>'
+    + '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="analizar()">↻ Volver a intentar</button></div>'
+    + '<div class="res-error-nota">Los datos del formulario siguen ahí: puede corregirlos antes de volver a intentar.</div>'
+    + '</div>';
 }
 
 // Los caminos en los que el dictamen NO lo escribió la IA: texto fijo del
@@ -29438,22 +29516,13 @@ document.addEventListener('keydown', (e) => {
     if(!btn || btn.dataset.paHooked === '1') return;
     btn.dataset.paHooked = '1';
     btn.addEventListener('click', () => {
+      // 06-10-2026 (plan de estética, etapa 4): ya no se muestran los «agentes»
+      // que se ponían en verde por reloj, sin preguntarle nada al servidor: a
+      // los 20 segundos estaban todos en verde aunque el análisis tardara dos
+      // minutos. La única espera es la narración (iniciarNarracion).
       try{
         const prev = document.getElementById('pa-preview-vivo');
         if(prev) prev.classList.remove('active');
-        paShowPipeline();
-        // Ocultar overlay viejo #loading mientras el pipeline esta visible
-        if(window._paLoaderInterval) clearInterval(window._paLoaderInterval);
-        window._paLoaderInterval = setInterval(() => {
-          const loader = document.getElementById('loading');
-          if(loader && loader.classList.contains('show')){
-            loader.classList.remove('show');
-          }
-        }, 200);
-        // Auto-stop tras 90s por si algo falla
-        setTimeout(() => {
-          if(window._paLoaderInterval){ clearInterval(window._paLoaderInterval); window._paLoaderInterval = null; }
-        }, 90000);
       }catch(_){}
     });
   };

@@ -266,6 +266,68 @@ async function medirCapas(page) {
   });
 }
 
+// Etapa 4 (06-10-2026): mientras analiza, un solo indicador; si falla, una
+// tarjeta fija con el motivo y «Volver a intentar».
+async function medirEspera(page) {
+  await page.route('**/analizar/resultado/**', async (route) => {
+    await espera(4000);
+    await route.continue().catch(() => {});
+  });
+  await page.evaluate(() => { document.getElementById('f-factura').value = 'HUS0000999902'; });
+  await page.click('#btn-analizar');
+  await espera(1500);
+  const primero = await page.evaluate(() => {
+    const visible = (el) => !!el && el.getClientRects().length > 0
+      && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
+    const indicadores = [];
+    const telon = document.getElementById('loading');
+    if (telon && telon.classList.contains('show') && visible(telon)) indicadores.push('telón');
+    if (visible(document.getElementById('pa-pipeline'))) indicadores.push('agentes');
+    const flotantes = Array.from(document.querySelectorAll('body > div')).filter((el) =>
+      getComputedStyle(el).position === 'fixed' && /Trabajando en|Analizando la glosa/.test(el.textContent || '') && visible(el));
+    if (flotantes.length) indicadores.push('panel flotante');
+    const enResultado = document.querySelector('#result-area .res-espera');
+    if (visible(enResultado)) indicadores.push('espera en el resultado');
+    const reloj = enResultado ? enResultado.querySelector('.res-espera-reloj') : null;
+    return { indicadores, reloj: reloj ? reloj.textContent : null };
+  });
+  await espera(2200);
+  const reloj2 = await page.evaluate(() => {
+    const el = document.querySelector('#result-area .res-espera-reloj');
+    return el ? el.textContent : null;
+  });
+  await page.waitForFunction(
+    () => /LEVANTAMIENTO/.test((document.getElementById('result-area') || {}).innerText || ''),
+    null,
+    { timeout: 300000 }
+  );
+  await page.unroute('**/analizar/resultado/**');
+  await espera(1500);
+  await cerrarLoQueEstorba(page);
+  return { indicadores: primero.indicadores, reloj_avanza: !!(primero.reloj && reloj2 && primero.reloj !== reloj2) };
+}
+
+async function medirError(page) {
+  await page.route('**/analizar/async', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'falla de prueba del motor' }) })
+  );
+  await page.evaluate(() => { document.getElementById('f-factura').value = 'HUS0000999903'; });
+  await page.click('#btn-analizar');
+  await espera(1500);
+  const tarjeta = await page.evaluate(() => {
+    const c = document.querySelector('#result-area .res-error');
+    if (!c) return null;
+    return {
+      texto: c.textContent,
+      boton: !!Array.from(c.querySelectorAll('button')).find((b) => /Volver a intentar/.test(b.textContent)),
+    };
+  });
+  await espera(8000);
+  const sigue = await page.evaluate(() => !!document.querySelector('#result-area .res-error'));
+  await page.unroute('**/analizar/async');
+  return { tarjeta, sigue_a_los_8_s: sigue };
+}
+
 async function ponerModo(page, oscuro) {
   await page.evaluate((oscuro) => {
     if (document.body.classList.contains('dark') !== oscuro) toggleDark();
@@ -322,6 +384,9 @@ async function flotantesSobreElResultado(page) {
         datos.texto_visible = await page.evaluate(() => document.body.innerText);
         await ponerModo(page, true);
         datos.contraste_oscuro = await page.evaluate(medirContraste, zonas);
+        await ponerModo(page, false);
+        datos.espera = await medirEspera(page);
+        datos.error = await medirError(page);
       }
       informe[quien] = datos;
       await contexto.close();
