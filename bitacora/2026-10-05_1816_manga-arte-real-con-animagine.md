@@ -192,6 +192,27 @@ una buena historieta».
   p5.2 y p4.1: ahora dice «luz fría que sube del suelo» y «líneas
   brillantes en el piso».
 
+**06-10-2026, 17:30 a 20:50: qué mantiene viva la máquina (comprobado).**
+- La espera vigilada **no bastó**: la máquina se apagó a las 17:52 igual.
+  Un agente vigilante que revisaba cada 9 minutos **tampoco**: se apagó
+  a las 18:45.
+- En el historial del chat se vio que, en la mañana, con un agente
+  trabajando sin parar, la máquina aguantó 101 minutos sin que Claude
+  estuviera activo.
+- **Lo que funciona:** un agente vigilante que hace algo cada 2 minutos y
+  medio, con el modelo más económico, en vueltas de unas 2 horas. Desde
+  las 18:45 la máquina no se ha reiniciado (`uptime` de 2 h 02 min a las
+  20:48). Cuando termina una vuelta, Claude lanza la siguiente.
+- Cada apagón costó unos 20 minutos de dibujo: lo que iba a medias más los
+  10 minutos de volver a cargar el modelo. En el día se perdieron cerca
+  de hora y media. Los latentes guardados antes del paso final salvaron
+  un retrato.
+- La velocidad cambia con cada máquina que toca: entre 34 y 64 segundos
+  por paso, o sea entre 16 y 30 minutos por imagen.
+- **Retratos a las 20:48:** Nerea 4 de 4, que ya se le mostraron al autor
+  para que escoja (la 4103 es la que más se ajusta a la ficha; la 4104 se
+  ve algo masculina). Tobías 3 de 4 y Boudica 0 de 4.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
