@@ -162,6 +162,42 @@ def test_la_pantalla_de_verdad(tmp_path):
     if gestor["flotantes_sobre_el_resultado"]:
         fallas.append(f"tapan el resultado: {gestor['flotantes_sobre_el_resultado']}")
 
+    # Etapa 3 — el resultado en tres capas (06-10). Antes: 12 bloques, el sello
+    # LISTO / NO LISTO a 1.000 px, Imprimir y Copiar a 3.079 px.
+    capas = gestor["capas"]
+    if capas["veredicto_y"] is None or capas["veredicto_y"] > 200:
+        fallas.append(f"la franja del veredicto no está arriba: {capas['veredicto_y']} px")
+    if not (capas["imprimir_sin_bajar"] and capas["copiar_sin_bajar"]):
+        fallas.append("Imprimir o Copiar no se ven sin bajar")
+    if not capas["franja_fija"]:
+        fallas.append("al bajar por el escrito, la franja del veredicto se pierde")
+    if capas["escrito_y"] is None or capas["escrito_y"] >= 1000:
+        fallas.append(f"el escrito empieza a {capas['escrito_y']} px (antes, 1.000)")
+    if capas["motivos"] < 1:
+        fallas.append("el escrito NO LISTO no dice sus motivos en la franja")
+    if [p["texto"] for p in capas["pestanas"]] != ["Por qué este veredicto", "Herramientas"]:
+        fallas.append(f"pestañas: {capas['pestanas']}")
+    elif not capas["pestanas"][0]["elegida"]:
+        fallas.append("la pestaña «Por qué este veredicto» no abre primero")
+    if capas["piezas_que_faltan"]:
+        fallas.append(f"se perdieron piezas del resultado: {capas['piezas_que_faltan']}")
+
+    # Etapa 4 — una sola espera, y errores que no se borran (06-10).
+    if gestor["espera"]["indicadores"] != ["espera en el resultado"]:
+        fallas.append(f"mientras analiza se ven: {gestor['espera']['indicadores']}")
+    if not gestor["espera"]["reloj_avanza"]:
+        fallas.append("el reloj de la espera no avanza")
+    tarjeta = gestor["error"]["tarjeta"]
+    if not tarjeta:
+        fallas.append("si el análisis falla, no queda la tarjeta de error")
+    else:
+        if "falla de prueba del motor" not in tarjeta["texto"]:
+            fallas.append("la tarjeta de error no dice el motivo que mandó el servidor")
+        if not tarjeta["boton"]:
+            fallas.append("la tarjeta de error no trae «Volver a intentar»")
+        if not gestor["error"]["sigue_a_los_8_s"]:
+            fallas.append("la tarjeta de error se borra sola")
+
     # Etapa 2 — que hable como el hospital.
     for palabra in PROHIBIDO_EN_PANTALLA:
         if palabra in gestor["texto_visible"]:
@@ -205,3 +241,34 @@ class TestEnElCodigo:
 
     def test_el_modelo_de_ia_solo_lo_ve_el_administrador(self, html):
         assert "'SUPER_ADMIN' ? '<span class=\"pill pill-teal\">'+escHtml(d.modelo_ia" in html
+
+    def test_el_resultado_tiene_franja_escrito_y_pestanas(self, html):
+        """Etapa 3: la evidencia va ANTES del escrito (decisión del 09-09) y las
+        correcciones del motor también (31-08); lo demás, en pestañas."""
+        cuerpo = html.split("function renderResult(", 1)[1].split("\nfunction ", 1)[0]
+        orden = cuerpo.split("  var html = cabecera", 1)[1]
+        piezas = [
+            "+ veredicto",
+            "+ evidencia",
+            "+ pintarCorrecciones(window._paCorrecciones)",
+            "+ escrito",
+            "+ pestanas",
+        ]
+        posiciones = [orden.index(p) for p in piezas]
+        assert posiciones == sorted(posiciones), "cambió el orden de las capas"
+        assert (
+            "position:sticky" in html.split(".result-area > .res-veredicto{", 1)[1].split("}", 1)[0]
+        )
+
+    def test_una_sola_espera_y_errores_que_no_se_borran(self, html):
+        """Etapa 4: sin el telón de frases que rotan ni los «agentes» por reloj;
+        la narración va dentro del resultado; los avisos de error duran 15 s."""
+        analizar = html.split("async function analizar(modoOverride){", 1)[1].split("\n}\n", 1)[0]
+        assert "showLoading();" not in analizar
+        assert analizar.count("mostrarErrorAnalisis(") >= 4
+        narracion = html.split("function iniciarNarracion(traceId){", 1)[1].split("\n}\n", 1)[0]
+        assert "panel.style.cssText = 'position:fixed" not in narracion
+        assert "_area.appendChild(panel)" in narracion
+        assert "(type === 'error' ? 15000 : 5500)" in html
+        gancho = html.split("(function paHookAnalizar(){", 1)[1].split("})();", 1)[0]
+        assert "paShowPipeline();" not in gancho

@@ -210,6 +210,124 @@ async function analizarUnaGlosa(page) {
   await cerrarLoQueEstorba(page);
 }
 
+// Etapa 3 (06-10-2026): cómo queda el resultado en tres capas.
+async function medirCapas(page) {
+  return page.evaluate(() => {
+    const zona = document.getElementById('result-area');
+    const y0 = zona.getBoundingClientRect().top;
+    const arriba = (sel) => {
+      const el = zona.querySelector(sel);
+      return el ? Math.round(el.getBoundingClientRect().top - y0) : null;
+    };
+    const visibleSinBajar = (texto) => {
+      const b = Array.from(zona.querySelectorAll('button')).find((x) => x.textContent.includes(texto));
+      if (!b) return false;
+      const r = b.getBoundingClientRect();
+      return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight;
+    };
+    const texto = zona.textContent || '';
+    const piezas = [
+      'LO QUE USTED VA A AUDITAR', 'LOS SOPORTES DE ESTA GLOSA', 'INDICADOR DE RIESGO',
+      'Desglose de confianza', 'PILOTO AUTOMÁTICO', 'Auditor Forense', 'Validar', 'Refinar con IA',
+      'Versiones', 'Guardar como Gold', 'Nueva glosa', 'Imprimir / PDF radicable', 'Copiar texto',
+      'Marcar respondida',
+    ];
+    const pestanas = Array.from(zona.querySelectorAll('.res-pestana')).map((b) => ({
+      texto: b.textContent.trim(),
+      elegida: b.getAttribute('aria-selected') === 'true',
+    }));
+    // La caja con barra propia que contiene el resultado.
+    let caja = zona;
+    while (caja && caja !== document.body) {
+      const cs = getComputedStyle(caja);
+      if (/(auto|scroll)/.test(cs.overflowY) && caja.scrollHeight > caja.clientHeight) break;
+      caja = caja.parentElement;
+    }
+    const alto = zona.scrollHeight;
+    const datos = {
+      veredicto_y: arriba('.res-veredicto'),
+      escrito_y: arriba('.res-dictamen'),
+      alto_total: alto,
+      imprimir_sin_bajar: visibleSinBajar('Imprimir / PDF radicable'),
+      copiar_sin_bajar: visibleSinBajar('Copiar texto'),
+      motivos: zona.querySelectorAll('.res-veredicto-motivos li').length,
+      pestanas,
+      piezas_que_faltan: piezas.filter((t) => !texto.toUpperCase().includes(t.toUpperCase())),
+    };
+    // Al bajar hasta el final, la franja sigue a la vista.
+    if (caja && caja !== document.body) caja.scrollTop = caja.scrollHeight;
+    else window.scrollTo(0, document.body.scrollHeight);
+    const v = zona.querySelector('.res-veredicto');
+    const r = v ? v.getBoundingClientRect() : null;
+    datos.franja_fija = !!(r && r.top >= 0 && r.top < 220 && r.bottom > 0);
+    if (caja && caja !== document.body) caja.scrollTop = 0;
+    else window.scrollTo(0, 0);
+    return datos;
+  });
+}
+
+// Etapa 4 (06-10-2026): mientras analiza, un solo indicador; si falla, una
+// tarjeta fija con el motivo y «Volver a intentar».
+async function medirEspera(page) {
+  await page.route('**/analizar/resultado/**', async (route) => {
+    await espera(4000);
+    await route.continue().catch(() => {});
+  });
+  await page.evaluate(() => { document.getElementById('f-factura').value = 'HUS0000999902'; });
+  await page.click('#btn-analizar');
+  await espera(1500);
+  const primero = await page.evaluate(() => {
+    const visible = (el) => !!el && el.getClientRects().length > 0
+      && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none';
+    const indicadores = [];
+    const telon = document.getElementById('loading');
+    if (telon && telon.classList.contains('show') && visible(telon)) indicadores.push('telón');
+    if (visible(document.getElementById('pa-pipeline'))) indicadores.push('agentes');
+    const flotantes = Array.from(document.querySelectorAll('body > div')).filter((el) =>
+      getComputedStyle(el).position === 'fixed' && /Trabajando en|Analizando la glosa/.test(el.textContent || '') && visible(el));
+    if (flotantes.length) indicadores.push('panel flotante');
+    const enResultado = document.querySelector('#result-area .res-espera');
+    if (visible(enResultado)) indicadores.push('espera en el resultado');
+    const reloj = enResultado ? enResultado.querySelector('.res-espera-reloj') : null;
+    return { indicadores, reloj: reloj ? reloj.textContent : null };
+  });
+  await espera(2200);
+  const reloj2 = await page.evaluate(() => {
+    const el = document.querySelector('#result-area .res-espera-reloj');
+    return el ? el.textContent : null;
+  });
+  await page.waitForFunction(
+    () => /LEVANTAMIENTO/.test((document.getElementById('result-area') || {}).innerText || ''),
+    null,
+    { timeout: 300000 }
+  );
+  await page.unroute('**/analizar/resultado/**');
+  await espera(1500);
+  await cerrarLoQueEstorba(page);
+  return { indicadores: primero.indicadores, reloj_avanza: !!(primero.reloj && reloj2 && primero.reloj !== reloj2) };
+}
+
+async function medirError(page) {
+  await page.route('**/analizar/async', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'falla de prueba del motor' }) })
+  );
+  await page.evaluate(() => { document.getElementById('f-factura').value = 'HUS0000999903'; });
+  await page.click('#btn-analizar');
+  await espera(1500);
+  const tarjeta = await page.evaluate(() => {
+    const c = document.querySelector('#result-area .res-error');
+    if (!c) return null;
+    return {
+      texto: c.textContent,
+      boton: !!Array.from(c.querySelectorAll('button')).find((b) => /Volver a intentar/.test(b.textContent)),
+    };
+  });
+  await espera(8000);
+  const sigue = await page.evaluate(() => !!document.querySelector('#result-area .res-error'));
+  await page.unroute('**/analizar/async');
+  return { tarjeta, sigue_a_los_8_s: sigue };
+}
+
 async function ponerModo(page, oscuro) {
   await page.evaluate((oscuro) => {
     if (document.body.classList.contains('dark') !== oscuro) toggleDark();
@@ -260,11 +378,15 @@ async function flotantesSobreElResultado(page) {
         await analizarUnaGlosa(page);
         const zonas = ['#result-area'];
         await ponerModo(page, false);
+        datos.capas = await medirCapas(page);
         datos.contraste_claro = await page.evaluate(medirContraste, zonas);
         datos.flotantes_sobre_el_resultado = await flotantesSobreElResultado(page);
         datos.texto_visible = await page.evaluate(() => document.body.innerText);
         await ponerModo(page, true);
         datos.contraste_oscuro = await page.evaluate(medirContraste, zonas);
+        await ponerModo(page, false);
+        datos.espera = await medirEspera(page);
+        datos.error = await medirError(page);
       }
       informe[quien] = datos;
       await contexto.close();

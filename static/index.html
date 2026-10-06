@@ -1258,6 +1258,48 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .res-dictamen-hdr{padding:.85rem 1.25rem;background:var(--c-navy);color:#fff;display:flex;align-items:center;justify-content:space-between;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.4px}
 .res-dictamen-body{padding:1.25rem;font-size:.8rem;line-height:2;color:var(--text2)}
 .res-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+/* 06-10-2026 (plan de estética, etapa 4): la única espera y la tarjeta de error. */
+.res-espera{background:var(--bg-card);border:1px solid var(--border);border-left:5px solid var(--sinac-blue-600);border-radius:10px;padding:1rem 1.2rem;margin:.4rem 0;color:var(--text)}
+.res-espera-titulo{display:flex;align-items:center;gap:.6rem;font-weight:800;font-size:.95rem;color:var(--sinac-blue-900)}
+.res-espera-reloj{margin-left:auto;font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-weight:600;color:var(--text2)}
+.res-espera-giro{width:16px;height:16px;border-radius:50%;border:3px solid var(--border);border-top-color:var(--sinac-blue-600);animation:res-giro 1s linear infinite;flex:0 0 auto}
+@keyframes res-giro{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.res-espera-giro{animation:none}}
+.res-espera-deteccion{margin:.8rem 0 .4rem}
+.res-espera .narr-steps{margin-top:.6rem;font-size:.86rem;line-height:1.6;color:var(--text)}
+.res-error{background:#fef2f2;border:1px solid #fecaca;border-left:5px solid #b91c1c;border-radius:10px;padding:1rem 1.2rem;margin:.4rem 0;color:#7f1d1d}
+.res-error-titulo{font-weight:800;font-size:1rem;color:#991b1b}
+.res-error-motivo{margin-top:.4rem;font-size:.9rem;line-height:1.5}
+.res-error-acciones{margin-top:.8rem}
+.res-error-nota{margin-top:.6rem;font-size:.8rem;color:#7f1d1d}
+/* sinac-ds.css pinta blancas y con borde gris todas las tarjetas sueltas del
+   resultado (con !important): estas dos conservan su color. */
+#p-analizar .result-area > div.res-error.res-error{background:#fef2f2 !important;border:1px solid #fecaca !important;border-left:5px solid #b91c1c !important}
+#p-analizar .result-area > div.res-espera.res-espera{border-left:5px solid var(--sinac-blue-600) !important}
+/* 06-10-2026 (plan de estética, etapa 3): la franja del veredicto, fija arriba
+   mientras se lee el escrito, y las dos pestañas de lo demás. Los colores del
+   sello pasan de 4,5 a 1 con letra blanca (rojo 6,47; verde 5,02; ámbar 5,02). */
+#p-analizar .result-area > .res-veredicto{position:sticky;top:0;z-index:6;padding:0 !important}
+.res-veredicto-fila{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .9rem;padding:.65rem .9rem;border-left:5px solid var(--border2);border-radius:inherit}
+.res-veredicto-bloqueado .res-veredicto-fila{border-left-color:#b91c1c}
+.res-veredicto-listo .res-veredicto-fila{border-left-color:#15803d}
+.res-veredicto-revisar .res-veredicto-fila{border-left-color:#b45309}
+.res-veredicto-sello{font-weight:800;letter-spacing:.03em;font-size:.82rem;padding:.25rem .65rem;border-radius:6px;color:#fff;background:#455A64}
+.res-veredicto-bloqueado .res-veredicto-sello{background:#b91c1c}
+.res-veredicto-listo .res-veredicto-sello{background:#15803d}
+.res-veredicto-revisar .res-veredicto-sello{background:#b45309}
+.res-veredicto-cuantos{font-size:.85rem;font-weight:600;color:var(--text2)}
+.res-veredicto-acciones{margin-left:auto;display:flex;flex-wrap:wrap;gap:.45rem}
+.res-veredicto-acciones .btn{white-space:nowrap}
+.res-btn-respondida{background:#047857 !important;color:#fff !important;border:none !important}
+.res-veredicto-motivos ol{margin:0;padding:.55rem .9rem .55rem 2.1rem;font-size:.85rem;line-height:1.5;color:var(--text)}
+.res-veredicto-motivos.res-veredicto-bloqueado ol li::marker{color:#b91c1c;font-weight:700}
+#p-analizar .result-area > div.res-pestanas.res-pestanas{background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important}
+.res-pestanas-lista{display:flex;flex-wrap:wrap;gap:.2rem;border-bottom:2px solid var(--border);margin:1.2rem 0 .7rem;background:var(--bg-card);border-radius:10px 10px 0 0;padding:0 .4rem}
+.res-pestana{font:inherit;font-size:.86rem;font-weight:700;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:.55rem .9rem;color:var(--text2);cursor:pointer}
+.res-pestana:hover{color:var(--text)}
+.res-pestana[aria-selected="true"]{color:var(--sinac-blue-900);border-bottom-color:var(--sinac-blue-600)}
+.res-pestana:focus-visible{outline:2px solid var(--sinac-blue-600);outline-offset:2px;border-radius:4px}
 
 /* ─── DASHBOARD (sobrio, mono-color con jerarquía) ──────────────────────────── */
 .dash-area{flex:1;overflow-y:auto;padding:1.75rem;display:flex;flex-direction:column;gap:1.25rem}
@@ -7683,7 +7725,9 @@ function avisarNoCargo(queCosa, e){
 function toast(title,msg,type,opciones){
   // opciones: {undo: function, undoLabel: 'Deshacer', duracion: 8000}
   opciones = opciones || {};
-  var duracion = opciones.duracion || (opciones.undo ? 8000 : 5500);
+  // 06-10-2026 (plan de estética, etapa 4): un aviso de error dura 15 s, no
+  // 5,5; al pasar el mouse por encima no se cierra.
+  var duracion = opciones.duracion || (opciones.undo ? 8000 : (type === 'error' ? 15000 : 5500));
   _toastSonido(type);
   var icons={success:'✔',error:'✖',warning:'⚠',info:'ℹ'};
   var esc = function(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
@@ -7873,9 +7917,30 @@ async function iniciarCapaDeVida(){
 function iniciarNarracion(traceId){
   try {
     var panel = document.createElement('div');
-    panel.style.cssText = 'position:fixed;bottom:22px;right:22px;z-index:99999;background:#0f172a;color:#e2e8f0;border-radius:12px;padding:14px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:.85rem;max-width:340px;line-height:1.55;';
-    panel.innerHTML = '<div style="font-weight:700;margin-bottom:6px;color:#38bdf8;">⚙️ Trabajando en su dictamen…</div><div class="narr-steps"></div>';
-    document.body.appendChild(panel);
+    // 06-10-2026 (plan de estética, etapa 4; aprobado por Yesid): ESTA ES LA
+    // ÚNICA ESPERA. Antes salían a la vez el telón con frases que rotaban solas,
+    // los «agentes» que se ponían en verde por reloj y este panel, abajo a la
+    // derecha. Ahora el panel va dentro del resultado, con un reloj y lo que el
+    // motor entendió de la glosa (la «detección automática»), y muestra solo los
+    // pasos que de verdad va haciendo el servidor.
+    panel.className = 'res-espera';
+    panel.setAttribute('role', 'status');
+    panel.setAttribute('aria-live', 'polite');
+    var _prev = document.getElementById('pa-preview-vivo');
+    var _deteccion = (_prev && _prev.classList.contains('active')) ? _prev.querySelector('.pa-prev-card') : null;
+    panel.innerHTML = '<div class="res-espera-titulo"><span class="res-espera-giro" aria-hidden="true"></span>'
+      + 'Analizando la glosa… <span class="res-espera-reloj">0:00</span></div>'
+      + (_deteccion ? '<div class="res-espera-deteccion">' + _deteccion.outerHTML + '</div>' : '')
+      + '<div class="narr-steps"></div>';
+    var _area = document.getElementById('result-area');
+    if(_area){ _area.innerHTML = ''; _area.appendChild(panel); } else { document.body.appendChild(panel); }
+    var _t0 = Date.now();
+    var _reloj = setInterval(function(){
+      if(!panel.isConnected){ clearInterval(_reloj); return; }
+      var seg = Math.floor((Date.now() - _t0) / 1000);
+      var el = panel.querySelector('.res-espera-reloj');
+      if(el) el.textContent = Math.floor(seg / 60) + ':' + String(seg % 60).padStart(2, '0');
+    }, 1000);
     var steps = panel.querySelector('.narr-steps');
     var COPY = {
       inicio: function(d){ return '🔎 Preparando el análisis' + (d.eps ? ' para ' + d.eps : '') + '…'; },
@@ -7884,13 +7949,14 @@ function iniciarNarracion(traceId){
       auditor_forense: function(){ return '🕵️ Revisé los soportes (folios, historia clínica)…'; },
       tarifa_lookup: function(d){ return d.encontrada ? '💲 Verifiqué la tarifa pactada del contrato…' : '💲 Revisé el contrato de la EPS…'; },
       few_shots: function(){ return '📚 Busqué precedentes ganados parecidos…'; },
-      ia_iniciada: function(d){ return '✍️ Redactando el dictamen' + (d.proveedor ? ' con ' + d.proveedor : '') + '…'; },
+      ia_iniciada: function(d){ var adm = (window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN'; return '✍️ Redactando el dictamen' + (adm && d.proveedor ? ' con ' + d.proveedor : '') + '…'; },
       ia_completada: function(){ return '✅ Dictamen redactado, afinando detalles…'; },
       persistido: function(){ return '💾 Guardado en el historial…'; },
       finalizado: function(){ return '🎉 ¡Listo!'; },
       error: function(d){ return '⚠️ ' + (d.mensaje || 'Hubo un problema'); },
       reconectando: function(){ return '📡 Se cortó la narración en vivo; reconectando… (el dictamen sigue generándose y se recogerá solo)'; },
-      sin_narracion: function(){ return '📡 La narración en vivo no volvió. El dictamen sigue generándose y aparecerá aquí al terminar.'; }
+      sin_narracion: function(){ return '📡 La narración en vivo no volvió. El dictamen sigue generándose y aparecerá aquí al terminar.'; },
+      sin_canal: function(){ return '📡 Los pasos en vivo no están disponibles ahora. El análisis sigue y el dictamen aparecerá aquí al terminar.'; }
     };
     function agregar(tipo, datos){
       var fn = COPY[tipo]; if(!fn || !steps) return;
@@ -7902,16 +7968,25 @@ function iniciarNarracion(traceId){
     }
     var ctrl = new AbortController();
     var cerrado = false;
+    // 06-10-2026 (etapa 4): el panel es la única espera, así que ya no se va
+    // cuando se corta el canal de los pasos en vivo: solo se deja de leer
+    // (detener). Lo quita analizar() al final, con el resultado o el error.
+    var detenido = false;
+    function detener(){
+      if(detenido) return; detenido = true;
+      try{ ctrl.abort(); }catch(e){}
+    }
     function cerrar(){
       if(cerrado) return; cerrado = true;
-      try{ ctrl.abort(); }catch(e){}
+      detener();
+      try{ clearInterval(_reloj); }catch(e){}
       setTimeout(function(){ if(panel && panel.parentNode) panel.parentNode.removeChild(panel); }, 900);
     }
     // 19-08-2026. Eran 3 minutos, y alcanzaban cuando el analisis no leia el
     // expediente. Ahora el auditor forense se toma 1-2 minutos ANTES de que
     // empiece a redactarse el dictamen, asi que el panel se cerraba con el
     // trabajo a medias y parecia que se habia caido. 6 minutos.
-    setTimeout(cerrar, 360000);
+    setTimeout(detener, 360000);
     // 02-09-2026 — un corte del túnel NO puede apagar la narración en silencio.
     // El bucle tiene nombre para poder reintentarlo una vez con el mismo
     // trace_id: la cola del servidor sigue viva y entrega lo que falte. El
@@ -7921,7 +7996,7 @@ function iniciarNarracion(traceId){
     async function leer(){
       try {
         var resp = await fetch('/eventos/analizar/'+encodeURIComponent(traceId), {headers: authH(), signal: ctrl.signal});
-        if(!resp.ok || !resp.body){ cerrar(); return; }
+        if(!resp.ok || !resp.body){ agregar('sin_canal', {}); detener(); return; }
         var reader = resp.body.getReader();
         var dec = new TextDecoder();
         var buf = '';
@@ -7940,11 +8015,11 @@ function iniciarNarracion(traceId){
             if(!ev) return;
             var datos={}; try{ datos=JSON.parse(data||'{}'); }catch(e){}
             agregar(ev, datos);
-            if(ev==='finalizado' || ev==='error' || ev==='timeout'){ terminado = true; cerrar(); }
+            if(ev==='finalizado' || ev==='error' || ev==='timeout'){ terminado = true; detener(); }
           });
         }
       } catch(e){ /* abort o red: se decide abajo si se reintenta */ }
-      if(cerrado || terminado){ cerrar(); return; }
+      if(cerrado || terminado || detenido){ return; }
       if(!reintentado){
         reintentado = true;
         agregar('reconectando', {});
@@ -7952,7 +8027,7 @@ function iniciarNarracion(traceId){
         return;
       }
       agregar('sin_narracion', {});
-      cerrar();
+      detener();
     }
     leer();
     return { cerrar: cerrar };
@@ -17870,7 +17945,9 @@ async function analizar(modoOverride){
   // ANTERIOR. Ahora devuelve true SÓLO si llegó a pintar; todas las demás
   // salidas devuelven undefined, que no es true.
   var _pintoDictamen = false;
-  showLoading();
+  // 06-10-2026 (plan de estética, etapa 4; aprobado por Yesid): UNA SOLA
+  // ESPERA. Ya no se abre el telón con frases que rotan solas: la espera es
+  // la narración en vivo (los pasos de verdad), dentro del resultado.
 
   var fd=new FormData();
   // Capa de Vida (ronda 32): narración en vivo — trace_id + SSE de progreso.
@@ -17916,18 +17993,22 @@ async function analizar(modoOverride){
   }
   if(files.length > 10){
     window._ultimoErrorAnalisis = 'más de 10 soportes adjuntos';
-    toast('Demasiados archivos','Máximo 10 soportes por glosa. Seleccionaste '+files.length,'error');
+    toast('Demasiados archivos','Máximo 10 soportes por glosa. Seleccionó '+files.length,'error');
+    if(_narr) try{ _narr.cerrar(); }catch(e){}
+    mostrarErrorAnalisis('Revise los soportes', 'Se pueden adjuntar máximo 10 soportes por glosa, y hay '+files.length+'.');
     hideLoading();_rehab();return;
   }
   var tamTotal = 0;
   for(var i=0;i<files.length;i++){
-    if(files[i].size>15*1024*1024){window._ultimoErrorAnalisis = files[i].name + ' supera 15 MB';toast('Archivo muy grande',files[i].name+' supera 15MB','error');hideLoading();_rehab();return;}
+    if(files[i].size>15*1024*1024){window._ultimoErrorAnalisis = files[i].name + ' supera 15 MB';toast('Archivo muy grande',files[i].name+' supera 15MB','error');if(_narr) try{ _narr.cerrar(); }catch(e){} mostrarErrorAnalisis('Revise los soportes', files[i].name+' pesa más de 15 MB.');hideLoading();_rehab();return;}
     tamTotal += files[i].size;
     fd.append('archivos',files[i]);
   }
   if(tamTotal > 80*1024*1024){
     window._ultimoErrorAnalisis = 'los soportes suman más de 80 MB';
     toast('Tamaño total excesivo','La suma de archivos supera 80MB','error');
+    if(_narr) try{ _narr.cerrar(); }catch(e){}
+    mostrarErrorAnalisis('Revise los soportes', 'Entre todos los soportes pasan de 80 MB.');
     hideLoading();_rehab();return;
   }
 
@@ -17945,6 +18026,7 @@ async function analizar(modoOverride){
       toast('Error en el análisis',er0.detail||'Verifique los datos','error');
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
+      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
       hideLoading();_rehab();return;
     }
     var acuse=await r0.json().catch(function(){return{}});
@@ -17972,6 +18054,7 @@ async function analizar(modoOverride){
       // "EN CURSO + todo verde" sin dictamen. Marcar fallo + ocultar.
       if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
       if(_narr) try{ _narr.cerrar(); }catch(e){}
+      mostrarErrorAnalisis('El motor no pudo analizar esta glosa', window._ultimoErrorAnalisis);
       hideLoading();_rehab();return;
     }
     var d=await r.json();
@@ -17989,11 +18072,30 @@ async function analizar(modoOverride){
     window._ultimoErrorAnalisis = 'no se pudo conectar con el servidor';
     toast('Error de conexión','No se pudo conectar con el servidor','error');
     if(typeof paMarcarFallaPipeline === 'function') paMarcarFallaPipeline();
+    if(_narr) try{ _narr.cerrar(); }catch(e2){}
+    mostrarErrorAnalisis('No se pudo conectar con el servidor',
+      'Revise la conexión. Si el motor se estaba actualizando, en un minuto vuelve a contestar.');
   }
   if(_narr) try{ _narr.cerrar(); }catch(e){}  // Capa de Vida: cerrar narración
   hideLoading();
   _rehab();
   return _pintoDictamen;
+}
+
+// 06-10-2026 (plan de estética, etapa 4; aprobado por Yesid): ERRORES QUE NO
+// SE BORRAN. Antes, si el análisis fallaba, el aviso rojo se iba a los 5,5
+// segundos y la zona del resultado quedaba en blanco. Ahora queda una tarjeta
+// fija con el motivo y un botón para volver a intentar. El formulario no se
+// toca: los datos siguen ahí para corregirlos.
+function mostrarErrorAnalisis(titulo, motivo){
+  var area = document.getElementById('result-area');
+  if(!area) return;
+  area.innerHTML = '<div class="res-error" role="alert">'
+    + '<div class="res-error-titulo">⚠ ' + escHtml(titulo || 'No se pudo analizar la glosa') + '</div>'
+    + '<div class="res-error-motivo">' + escHtml(motivo || 'El servidor no explicó el error.') + '</div>'
+    + '<div class="res-error-acciones"><button type="button" class="btn btn-primary" onclick="analizar()">↻ Volver a intentar</button></div>'
+    + '<div class="res-error-nota">Los datos del formulario siguen ahí: puede corregirlos antes de volver a intentar.</div>'
+    + '</div>';
 }
 
 // Los caminos en los que el dictamen NO lo escribió la IA: texto fijo del
@@ -18155,7 +18257,7 @@ function renderConfianzaPanel(c){
   // 06-10-2026 (plan de estética, etapa 1): el color que manda el servidor es
   // para la barra. Como letra sobre el fondo de la tarjeta no pasaba de 3,2 a
   // 1; el porcentaje va en el mismo color, más oscuro (4,8 a 1 o más).
-  var colorLetra = {'#16a34a':'#15803d','#d97706':'#b45309','#dc2626':'#b91c1c'}[color] || color;
+  var colorLetra = colorDeLetra(color);
   var bg = c.nivel === 'alto' ? '#f0fdf4' : (c.nivel === 'medio' ? '#fefce8' : '#fef2f2');
   var border = c.nivel === 'alto' ? '#86efac' : (c.nivel === 'medio' ? '#fde68a' : '#fca5a5');
   var icono = c.nivel === 'alto' ? '✅' : (c.nivel === 'medio' ? '⚠️' : '🚫');
@@ -18972,6 +19074,14 @@ function descargarAuditoriaForense(rndId, factura){
   toast('Descargado', 'Archivo guardado', 'success');
 }
 
+// 06-10-2026 (plan de estética): los colores que manda el servidor sirven para
+// barras y bordes. Como letra sobre fondo claro no llegan a 4,5 a 1; aquí van
+// en el mismo tono, más oscuro.
+function colorDeLetra(c){
+  var mapa = {'#16a34a':'#15803d','#d97706':'#b45309','#dc2626':'#b91c1c',
+              '#10b981':'#047857','#f59e0b':'#b45309','#6366f1':'#4338ca'};
+  return mapa[String(c || '').toLowerCase()] || c;
+}
 function renderAutoPilotPanel(ap){
   if(!ap || !ap.estado) return '';
   var bg = ap.estado === 'AUTO_ENVIABLE' ? '#f0fdf4' : (ap.estado === 'REVISAR_HUMANO' ? '#fefce8' : '#fef2f2');
@@ -18991,7 +19101,7 @@ function renderAutoPilotPanel(ap){
     +'<div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;">'
     +'<span style="font-size:1.4rem;">'+icono+'</span>'
     +'<div style="flex:1;min-width:200px;">'
-    +'<div style="font-weight:700;color:'+(ap.color||'#6b7280')+';font-size:.95rem;">'+escHtml(ap.label||'')+'</div>'
+    +'<div style="font-weight:700;color:'+colorDeLetra(ap.color||'#4b5563')+';font-size:.95rem;">'+escHtml(ap.label||'')+'</div>'
     +'<div style="font-size:.72rem;color:var(--text3);">Umbral aplicado: '+Math.round((ap.umbral_aplicado||0.9)*100)+'%' + conceptosStr + valorStr + '</div>'
     +'</div>'
     +'<button class="btn-sm ghost" onclick="document.getElementById(\''+detId+'\').style.display = document.getElementById(\''+detId+'\').style.display === \'block\' ? \'none\' : \'block\';" style="font-size:.72rem;">Ver detalle</button>'
@@ -19432,7 +19542,22 @@ function renderResult(d){
   });
   var consecDoc = d.glosa_id ? ('GL-'+d.glosa_id) : (d.codigo_glosa || '—');
 
-  var html='<div class="res-header">'
+  // 06-10-2026 (plan de estética, etapa 3; aprobado por Yesid). EL RESULTADO
+  // EN TRES CAPAS. Antes eran 12 bloques uno debajo del otro (3.222 px): el
+  // sello LISTO / NO LISTO empezaba a 1.000 px e Imprimir y Copiar estaban a
+  // 3.079 px. Ahora:
+  //   1. La franja del veredicto, fija arriba al bajar por el escrito: el
+  //      sello, cuántas cosas faltan y los botones Imprimir, Copiar, Marcar
+  //      respondida y Nueva glosa. Debajo, los motivos uno por uno.
+  //   2. La evidencia, las correcciones del motor y el escrito.
+  //   3. Lo demás, en dos pestañas: «Por qué este veredicto» (medallas,
+  //      riesgo, recomendación, confianza, citas, piloto automático) y
+  //      «Herramientas» (auditor forense, refinar, versiones…).
+  // No se quitó ninguna pieza: solo cambiaron de lugar. Se respetan dos
+  // decisiones viejas: la evidencia va ANTES del escrito y de la conclusión
+  // del motor (09-09), y lo que el motor corrigió solo va antes del escrito
+  // (31-08).
+  var cabecera='<div class="res-header">'
     +'<div class="res-title">'+d.resumen+'</div>'
     +'<div class="res-pills">'
     +'<span class="pill pill-code">'+d.codigo_glosa+'</span>'
@@ -19446,27 +19571,23 @@ function renderResult(d){
     // 06-10-2026 (plan de estética, etapa 2): el modelo de IA que escribió el
     // dictamen lo ve el administrador; al gestor no le dice nada.
     +((window.USER_ROL || '').toUpperCase() === 'SUPER_ADMIN' ? '<span class="pill pill-teal">'+escHtml(d.modelo_ia||'')+'</span>' : '')
-    +'</div></div>'
+    +'</div></div>';
 
-    + renderMedallasDictamen(d, scoreColor)
-    // 09-09-2026 — LA EVIDENCIA, ANTES QUE EL VEREDICTO. Va arriba del riesgo
-    // y de la recomendación a propósito: el auditor tiene que poder mirar el
-    // renglón del contrato y las cifras ANTES de leer qué concluyó el motor.
-    // Al revés, lee la conclusión y ya no revisa.
+  // 09-09-2026 — LA EVIDENCIA, ANTES QUE EL ESCRITO Y QUE LA CONCLUSIÓN. Si el
+  // auditor lee primero la conclusión, ya no revisa el renglón del contrato. Se
+  // arma aquí, antes que el riesgo y la recomendación (pestaña «Por qué»).
+  var evidencia = ''
     + renderEvidenciaTarifa(d.evidencia_tarifa)
-    + renderEvidenciaSoportes(d.evidencia_soportes)
-    + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
-    + (d.accion_ia ? renderAccionIA(d) : '')
+    + renderEvidenciaSoportes(d.evidencia_soportes);
 
+  var avisoCitasSinRevisar = ''
     +(_vc && _vc.verificado === false
        ? '<div style="background:#fffbeb;border:2px solid #d97706;border-radius:8px;padding:.7rem .9rem;margin-bottom:.6rem;font-size:.82rem;color:#7c2d12"><b>⚠ Las citas de este dictamen NO se revisaron.</b> '
          + escHtml(_vc.motivo_no_verificado || 'El verificador no pudo correr.')
          + '</div>'
-       : '')
-    // Lo que las redes arreglaron solas, ANTES del dictamen: el gestor tiene
-    // que verlo antes de leer el texto, no después de haberlo radicado.
-    // No sale impreso — es una nota interna, no parte del escrito a la EPS.
-    +pintarCorrecciones(window._paCorrecciones)
+       : '');
+
+  var escrito = ''
     +'<div class="res-dictamen card-doc'+(qgOk?' qg-ok':'')+(qgBloqueado?' qg-bloqueado':'')+'">'
     +(qgBloqueado
         ? '<span class="qg-seal" title="'+escHtml(qgMotivos || 'El motor marcó este dictamen como no listo para radicar')+'">⛔ NO LISTO PARA RADICAR</span>'
@@ -19509,27 +19630,11 @@ function renderResult(d){
     +'<div class="doc-sello-txt">Generado con IA y revisado por el control de calidad<br/>SINAC SC SAS</div>'
     +'</div>'
     +'</div>'
-    +'</div>'
+    +'</div>';
 
-    + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
-    + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
-    + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '')
-    + renderGanadoresHistoricosPlaceholder(d.eps, d.codigo_glosa)
-    + renderAuditorForensePanel(d)
-
-    +'<div class="res-actions">'
-    +'<button class="btn btn-primary btn-pdf-radicable" onclick="imprimirDictamen()">🖨 Imprimir / PDF radicable</button>'
-    +'<button class="btn btn-ghost" onclick="copiarDictamen(event)">Copiar texto</button>'
-    +'<button class="btn btn-ghost" onclick="validarPreRadicacion()">🛡️ Validar</button>'
-    +'<button class="btn btn-ghost" onclick="toggleRefinarInline()">🧠 Refinar con IA</button>'
-    +'<button class="btn btn-ghost" onclick="verHistorialVersiones()">📜 Versiones</button>'
-    +'<button class="btn btn-ghost" onclick="guardarComoPlantillaGoldInline()">⭐ Guardar como Gold</button>'
-    +'<button class="btn btn-ghost" onclick="nuevaGlosa()">Nueva glosa</button>'
-    +'</div>'
-    +'<div id="validar-result" class="validar-result" style="display:none"></div>'
-
+  var panelRefinar = ''
     +'<div class="refinar-panel" id="refinar-inline" style="display:none;margin-top:1rem;border-radius:10px;border:1px solid var(--border)">'
-    +'  <div class="refinar-hdr"><b>Refinar con IA</b><span class="refinar-sub">Dile qué cambiar: tono, longitud, citar otra norma…</span></div>'
+    +'  <div class="refinar-hdr"><b>Refinar con IA</b><span class="refinar-sub">Diga qué cambiar: tono, longitud, citar otra norma…</span></div>'
     +'  <div class="refinar-chips">'
     +'    <button class="refinar-chip" onclick="setRefinarInline(\'Acorta el segundo párrafo a máximo 3 líneas\')">Acortar 2º párrafo</button>'
     +'    <button class="refinar-chip" onclick="setRefinarInline(\'Usa un tono más firme y contundente\')">Tono más firme</button>'
@@ -19537,7 +19642,7 @@ function renderResult(d){
     +'    <button class="refinar-chip" onclick="setRefinarInline(\'Agrega la Sentencia T-760 de 2008 como fundamento\')">Citar T-760</button>'
     +'    <button class="refinar-chip" onclick="setRefinarInline(\'Simplifica el lenguaje técnico sin perder la base jurídica\')">Simplificar</button>'
     +'  </div>'
-    +'  <textarea id="refinar-inline-msg" placeholder="Escribe la instrucción (ej: acorta la conclusión, cita también Ley 1751/2015 art. 17, tono más conciliador)…" rows="2"></textarea>'
+    +'  <textarea id="refinar-inline-msg" placeholder="Escriba la instrucción (por ejemplo: acorte la conclusión, cite también la Ley 1751 de 2015, art. 17, o use un tono más conciliador)…" rows="2"></textarea>'
     +'  <div class="refinar-actions">'
     +'    <label class="bulk-chk"><input type="checkbox" id="refinar-inline-guardar" checked/> Guardar al aplicar</label>'
     +'    <button class="btn btn-primary btn-sm" onclick="aplicarRefinarInline()">Refinar</button>'
@@ -19545,19 +19650,111 @@ function renderResult(d){
     +'  <div id="refinar-inline-status" class="refinar-status"></div>'
     +'</div>';
 
-  // Botón para marcar esta glosa como RESPONDIDA (sacar de Mis glosas pendientes)
-  // Solo se muestra si la glosa se guardó con id (CURRENT_GLOSA_ID). Si no hay id
-  // (caso raro donde fallo el save), se omite para evitar confusiones.
+  // La franja del veredicto: los mismos datos del sello de siempre
+  // (qgBloqueado, qgOk), dichos arriba y con los botones a la mano.
+  var _motivosVer = (d.motivos_bloqueo || []).filter(function(m){ return m; });
+  var _estadoVer = qgBloqueado ? 'bloqueado' : (qgOk ? 'listo' : 'revisar');
+  var _selloVer = qgBloqueado ? '⛔ NO LISTO PARA RADICAR'
+    : (qgOk ? '✓ VALIDADO POR EL CONTROL DE CALIDAD' : 'REVISE EL ESCRITO ANTES DE RADICAR');
+  if(!qgBloqueado && !qgOk){
+    _motivosVer = [(_vc && _vc.verificado === false)
+      ? 'Las citas de este escrito no se revisaron.'
+      : 'Este escrito no trae la revisión de sus citas.'];
+  }
+  var _cuantosVer = qgBloqueado
+    ? (_motivosVer.length === 1 ? '1 cosa por arreglar' : (_motivosVer.length + ' cosas por arreglar'))
+    : '';
+  var respondida = '';
   if(CURRENT_GLOSA_ID){
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
-    html += '<div style="margin-top:1.2rem;padding:14px 16px;background:#ecfdf5;border:2px solid #10b981;border-radius:10px;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;">'
-         +   '<button type="button" id="btn-indiv-respondida" onclick="marcarFacturaRespondida('+CURRENT_GLOSA_ID+',\''+facturaActual+'\',this)" style="padding:.55rem 1.1rem;background:#047857;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.9rem;cursor:pointer;box-shadow:0 2px 6px rgba(4,120,87,.3);">✅ Marcar esta glosa como RESPONDIDA</button>'
-         +   '<span style="font-size:.8rem;color:#065f46;flex:1;min-width:200px;">Se moverá a la bandeja <b>Respondidas</b> en Mis glosas. Ya la respondió: el dictamen quedó guardado.</span>'
-         + '</div>';
+    respondida = '<button type="button" id="btn-indiv-respondida" class="btn btn-sm res-btn-respondida" onclick="marcarFacturaRespondida('+CURRENT_GLOSA_ID+',\''+facturaActual+'\',this)" title="Pasa a la bandeja Respondidas en Mis glosas. El dictamen ya quedó guardado.">✅ Marcar respondida</button>';
   }
+  var veredicto = '<div class="res-veredicto res-veredicto-'+_estadoVer+'" role="region" aria-label="Veredicto del escrito">'
+    + '<div class="res-veredicto-fila">'
+    +   '<span class="res-veredicto-sello">'+_selloVer+'</span>'
+    +   (_cuantosVer ? '<span class="res-veredicto-cuantos">'+_cuantosVer+'</span>' : '')
+    +   '<span class="res-veredicto-acciones">'
+    +     '<button class="btn btn-primary btn-pdf-radicable" onclick="imprimirDictamen()">🖨 Imprimir / PDF radicable</button>'
+    +     '<button class="btn btn-ghost" onclick="copiarDictamen(event)">Copiar texto</button>'
+    +     respondida
+    +     '<button class="btn btn-ghost" onclick="nuevaGlosa()">Nueva glosa</button>'
+    +   '</span>'
+    + '</div>'
+    + '</div>'
+    + (_motivosVer.length
+        ? '<div class="res-veredicto-motivos res-veredicto-'+_estadoVer+'"><ol>'
+          + _motivosVer.map(function(m){ return '<li>'+escHtml(m)+'</li>'; }).join('')
+          + '</ol></div>'
+        : '');
+
+  var porque = renderMedallasDictamen(d, scoreColor)
+    + (d.riesgo_ratificacion ? renderRiesgoRatificacion(d.riesgo_ratificacion) : '')
+    + (d.accion_ia ? renderAccionIA(d) : '')
+    + (d.confianza ? renderConfianzaPanel(d.confianza) : '')
+    + (d.verificacion_citas ? renderVerificacionCitas(d.verificacion_citas) : '')
+    + (d.auto_pilot ? renderAutoPilotPanel(d.auto_pilot) : '');
+  var herramientas = renderGanadoresHistoricosPlaceholder(d.eps, d.codigo_glosa)
+    + renderAuditorForensePanel(d)
+    +'<div class="res-actions">'
+    +'<button class="btn btn-ghost" onclick="validarPreRadicacion()">🛡️ Validar</button>'
+    +'<button class="btn btn-ghost" onclick="toggleRefinarInline()">🧠 Refinar con IA</button>'
+    +'<button class="btn btn-ghost" onclick="verHistorialVersiones()">📜 Versiones</button>'
+    +'<button class="btn btn-ghost" onclick="guardarComoPlantillaGoldInline()">⭐ Guardar como Gold</button>'
+    +'</div>'
+    +'<div id="validar-result" class="validar-result" style="display:none"></div>'
+    + panelRefinar;
+  var pestanas = '<div class="res-pestanas">'
+    + '<div class="res-pestanas-lista" role="tablist" aria-label="Lo demás del resultado" onkeydown="resTeclaPestana(event)">'
+    +   '<button type="button" role="tab" class="res-pestana" aria-selected="true" data-panel="porque" onclick="resCambiarPestana(this)">Por qué este veredicto</button>'
+    +   '<button type="button" role="tab" class="res-pestana" aria-selected="false" tabindex="-1" data-panel="herramientas" onclick="resCambiarPestana(this)">Herramientas</button>'
+    + '</div>'
+    + '<div class="res-pestana-panel" role="tabpanel" data-panel="porque">'+porque+'</div>'
+    + '<div class="res-pestana-panel" role="tabpanel" data-panel="herramientas" hidden>'+herramientas+'</div>'
+    + '</div>';
+
+  var html = cabecera
+    + veredicto
+    + avisoCitasSinRevisar
+    + evidencia
+    // 31-08-2026 — lo que el motor corrigió solo, ANTES del escrito. No sale
+    // impreso: es una nota interna, no parte del escrito a la EPS.
+    + pintarCorrecciones(window._paCorrecciones)
+    + escrito
+    + pestanas;
 
   document.getElementById('result-area').innerHTML=html;
   if(CURRENT_GLOSA_ID) cargarComentarios(CURRENT_GLOSA_ID);
+}
+
+// 06-10-2026 (plan de estética, etapa 3): las pestañas del resultado. Se
+// buscan dentro de su propio contenedor (no por id), y se cambian también con
+// las flechas del teclado.
+function resCambiarPestana(btn){
+  var cont = btn && btn.closest ? btn.closest('.res-pestanas') : null;
+  if(!cont) return;
+  var panel = btn.getAttribute('data-panel');
+  cont.querySelectorAll('.res-pestana').forEach(function(b){
+    var si = b === btn;
+    b.setAttribute('aria-selected', si ? 'true' : 'false');
+    b.tabIndex = si ? 0 : -1;
+  });
+  cont.querySelectorAll('.res-pestana-panel').forEach(function(p){
+    p.hidden = p.getAttribute('data-panel') !== panel;
+  });
+}
+function resMostrarPestana(nombre){
+  var b = document.querySelector('#result-area .res-pestana[data-panel="'+nombre+'"]');
+  if(b) resCambiarPestana(b);
+}
+function resTeclaPestana(e){
+  if(e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  var botones = Array.prototype.slice.call(e.currentTarget.querySelectorAll('.res-pestana'));
+  var i = botones.indexOf(document.activeElement);
+  if(i < 0) return;
+  e.preventDefault();
+  var j = (i + (e.key === 'ArrowRight' ? 1 : botones.length - 1)) % botones.length;
+  resCambiarPestana(botones[j]);
+  botones[j].focus();
 }
 
 function toggleThread(){
@@ -19657,6 +19854,8 @@ async function eliminarComentario(glosaId, comentarioId){
 }
 
 function toggleRefinarInline(){
+  // 06-10-2026: el panel vive en la pestaña «Herramientas» del resultado.
+  try{ resMostrarPestana('herramientas'); }catch(e){}
   var p = document.getElementById('refinar-inline');
   if(!p) return;
   p.style.display = p.style.display === 'none' ? 'flex' : 'none';
@@ -19984,7 +20183,9 @@ async function aplicarRefinarInline(){
 }
 
 async function validarPreRadicacion(){
-  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Primero analiza una glosa','warning'); return; }
+  if(!CURRENT_GLOSA_ID){ toast('Sin glosa','Primero analice una glosa','warning'); return; }
+  // 06-10-2026: el resultado de la validación sale en la pestaña «Herramientas».
+  try{ resMostrarPestana('herramientas'); }catch(e){}
   var box = document.getElementById('validar-result');
   if(box){
     box.style.display = 'block';
@@ -29315,22 +29516,13 @@ document.addEventListener('keydown', (e) => {
     if(!btn || btn.dataset.paHooked === '1') return;
     btn.dataset.paHooked = '1';
     btn.addEventListener('click', () => {
+      // 06-10-2026 (plan de estética, etapa 4): ya no se muestran los «agentes»
+      // que se ponían en verde por reloj, sin preguntarle nada al servidor: a
+      // los 20 segundos estaban todos en verde aunque el análisis tardara dos
+      // minutos. La única espera es la narración (iniciarNarracion).
       try{
         const prev = document.getElementById('pa-preview-vivo');
         if(prev) prev.classList.remove('active');
-        paShowPipeline();
-        // Ocultar overlay viejo #loading mientras el pipeline esta visible
-        if(window._paLoaderInterval) clearInterval(window._paLoaderInterval);
-        window._paLoaderInterval = setInterval(() => {
-          const loader = document.getElementById('loading');
-          if(loader && loader.classList.contains('show')){
-            loader.classList.remove('show');
-          }
-        }, 200);
-        // Auto-stop tras 90s por si algo falla
-        setTimeout(() => {
-          if(window._paLoaderInterval){ clearInterval(window._paLoaderInterval); window._paLoaderInterval = null; }
-        }, 90000);
       }catch(_){}
     });
   };

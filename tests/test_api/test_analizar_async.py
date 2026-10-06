@@ -260,9 +260,12 @@ class TestLaNarracionNoSeApagaEnSilencio:
         assert "agregar('sin_narracion', {})" in self._narrador()
 
     def test_un_final_legitimo_no_dispara_reintento(self):
+        # 06-10-2026 (plan de estética, etapa 4): el panel es la única espera,
+        # así que un final ya no lo quita: solo deja de leer (`detener`). Lo
+        # quita analizar() cuando llega el resultado o el error.
         n = self._narrador()
-        assert "terminado = true; cerrar();" in n
-        assert "if(cerrado || terminado){ cerrar(); return; }" in n
+        assert "terminado = true; detener();" in n
+        assert "if(cerrado || terminado || detenido){ return; }" in n
 
     def test_ya_no_hay_cierre_silencioso(self):
         assert "cierre silencioso" not in self._narrador()
