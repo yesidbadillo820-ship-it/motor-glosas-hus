@@ -446,7 +446,7 @@ def _uno(rutas: list[Path]) -> Path:
 
 
 def _filas_famisanar(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
     return bot.construir_registros(
@@ -461,7 +461,7 @@ def _filas_famisanar(
 
 
 def _filas_dispensario(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
     objeciones = bot.leer_excel_glosa_inicial(ruta)
@@ -471,7 +471,7 @@ def _filas_dispensario(
 
 
 def _filas_savia(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
     return bot.construir_registros(
@@ -486,7 +486,7 @@ def _filas_savia(
 
 
 def _filas_saludtotal(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
     return bot.construir_registros(
@@ -495,16 +495,20 @@ def _filas_saludtotal(
 
 
 def _filas_mutual(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     # MUTUAL lista el mismo servicio bajo varios conceptos de glosa pero lo
     # cuenta una sola vez: sin fusionar, el archivo reclamaría de más.
     objeciones = bot.fusionar_dobles_glosas(bot.leer_mutual(_uno(rutas)))
+    # Y si junta algo, el auditor lo ve en pantalla con la diferencia exacta
+    # (24-09: la encontró sumando a mano).
+    if resumen := bot.resumen_dobles_glosas(objeciones):
+        avisos.append(resumen)
     return bot.construir_filas(objeciones, fecha, servicios, trazas)
 
 
 def _filas_sanitas(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
     return bot.construir_filas(bot.leer_sanitas(ruta), fecha, servicios, trazas)
@@ -531,7 +535,7 @@ class _ConfigVco:
 
 
 def _filas_vco(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     ruta = _uno(rutas)
     formato, filas, idx = bot.leer_entrada(ruta, None)
@@ -546,7 +550,7 @@ def _filas_vco(
 
 
 def _filas_emssanar(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     """EMSSANAR manda un PDF por factura; se procesan todos de una vez."""
     filas: list[dict] = []
@@ -594,7 +598,9 @@ _CONFIANZA_ADRES = {
 }
 
 
-def _filas_adres(bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas):
+def _filas_adres(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
+):
     """El Excel de glosas del ADRES, más el homologador CUPS↔SOAT si lo suben.
 
     El segundo archivo (opcional) es el Homologador Gold Standard: sin él, los
@@ -653,19 +659,19 @@ def _filas_adres(bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servic
 
 
 def _filas_capital(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     return bot.construir_filas(bot.leer_capital(_uno(rutas)), fecha, servicios, trazas)
 
 
 def _filas_cajacopi(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     return bot.construir_filas(bot.leer_cajacopi(_uno(rutas)), fecha, servicios, trazas)
 
 
 def _filas_norsalud(
-    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas, avisos
 ) -> list[dict]:
     return bot.construir_filas(bot.leer_norsalud(_uno(rutas)), fecha, servicios, trazas)
 
@@ -743,7 +749,9 @@ def procesar(
 
         trazas: list[dict] = []
         try:
-            filas = _ARMADORES[entidad.id](bot, rutas_entidad, ruta_dgh, momento, servicios, trazas)
+            filas = _ARMADORES[entidad.id](
+                bot, rutas_entidad, ruta_dgh, momento, servicios, trazas, avisos
+            )
         except ValueError as exc:
             raise ErrorObjeciones(str(exc)) from exc
         if not filas:

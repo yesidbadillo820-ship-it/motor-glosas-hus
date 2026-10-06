@@ -685,29 +685,55 @@ class TestLaGlosaMedicaNoSeJunta:
         assert len(org.fusionar_dobles_glosas(objeciones)) == 2
 
 
-class TestLaDobleGlosaSeVeEnRevisar:
-    """La diferencia contra el total de MUTUAL tiene que verse en la pantalla,
-    no encontrarse sumando a mano."""
+class TestElResumenDeDoblesGlosas:
+    """La diferencia contra el total de MUTUAL se ve en pantalla en UNA línea
+    del lote, no renglón por renglón (24-09: el auditor la encontró sumando)."""
 
-    def test_el_renglon_que_absorbe_lleva_aviso_con_el_valor(self):
-        objeciones = org.fusionar_dobles_glosas(
+    def _dos_fusiones(self):
+        return org.fusionar_dobles_glosas(
             [
+                _obj("HUS0000544271", "FMQ0463", 1, 244400, "TA0201"),
+                _obj("HUS0000544271", "FMQ0463", 1, 244400, "TA0601"),
                 _obj("HUS0000544271", "389002", 1, 54594, "TA2901"),
                 _obj("HUS0000544271", "389002", 1, 181900, "FA1305"),
+                _obj("HUS0000544271", "903883", 1, 63000, "TA0201"),
             ]
         )
-        trazas: list[dict] = []
-        org.construir_filas(objeciones, _fecha(), servicios_dgh={}, trazas=trazas)
-        assert len(trazas) == 1
-        assert "doble glosa" in trazas[0]["aviso"]
-        assert "TA2901 $54.594" in trazas[0]["aviso"]
 
-    def test_un_renglon_sin_fusion_no_lleva_ese_aviso(self):
-        trazas: list[dict] = []
-        org.construir_filas(
-            [_obj("HUS0000544271", "903883", 1, 304500, "TA0201")],
-            _fecha(),
-            servicios_dgh={},
-            trazas=trazas,
+    def test_da_la_diferencia_del_lote_entero(self):
+        """Con dos fusiones, la diferencia es la suma de las dos ($298.994),
+        no la de cada renglón por separado."""
+        texto = org.resumen_dobles_glosas(self._dos_fusiones())
+        assert "2 renglón(es)" in texto
+        assert "suman $788.294" in texto
+        assert "el archivo, $489.300" in texto
+        assert "$298.994 menos" in texto
+        assert "FMQ0463 (TA0601 $244.400)" in texto
+        assert "389002 (TA2901 $54.594)" in texto
+
+    def test_sin_fusion_no_dice_nada(self):
+        objeciones = org.fusionar_dobles_glosas(
+            [
+                _obj("HUS0000553650", "10A004", 0, 5226291, "TA2901"),
+                _obj("HUS0000553650", "10A004", 0, 357700, "CL0101"),
+            ]
         )
-        assert "doble glosa" not in trazas[0]["aviso"]
+        assert org.resumen_dobles_glosas(objeciones) == ""
+
+    def test_la_lista_se_corta_y_dice_cuantas_faltan(self):
+        objeciones = []
+        for n in range(org.MAX_JUNTADAS_EN_AVISO + 3):
+            objeciones += [
+                _obj("HUS0000544271", f"FMQ{n:04d}", 1, 100, "TA0201"),
+                _obj("HUS0000544271", f"FMQ{n:04d}", 1, 100, "TA0601"),
+            ]
+        texto = org.resumen_dobles_glosas(org.fusionar_dobles_glosas(objeciones))
+        assert " y 3 más" in texto
+
+    def test_revisar_no_se_llena_de_dobles_glosas(self):
+        """REVISAR es para las dudas del cruce: la doble glosa va en el aviso
+        del lote y en el CRDOBSERV, no como un aviso por renglón."""
+        trazas: list[dict] = []
+        filas = org.construir_filas(self._dos_fusiones(), _fecha(), servicios_dgh={}, trazas=trazas)
+        assert not any("doble glosa" in t["aviso"] for t in trazas)
+        assert "también glosado como TA0601 $244400" in filas[0]["CRDOBSERV"]
