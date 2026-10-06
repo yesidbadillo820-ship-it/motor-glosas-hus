@@ -41,7 +41,7 @@ class TestLaMesaLlamaLoQueExiste:
         [
             "'/conciliaciones/mesa/abrir'",
             "'/conciliaciones/mesa?limite=50'",
-            "'/conciliaciones/mesa/' + MESA.id + '/acta.xlsm'",
+            "'/conciliaciones/mesa/' + MESA.id + '/acta.xlsx'",
             "'/conciliaciones/mesa/' + MESA.id + '/cerrar'",
         ],
     )

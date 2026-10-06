@@ -258,7 +258,7 @@ class TestAbrirLaMesaConUnActaYaEmpezada:
         from app.services.acta_conciliacion_excel import leer_acta
 
         m = _abrir_con_uno(cliente, _acta_empezada()).json()
-        acta = leer_acta(cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsm").content)
+        acta = leer_acta(cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx").content)
         assert (acta.lineas[0].acepta_ips, acta.lineas[0].levanta_entidad) == (300, 700)
         assert acta.lineas[0].texto_conciliacion == "SE ACEPTA EL MAYOR VALOR DE LA CONSULTA"
 
@@ -359,7 +359,7 @@ class TestLaPlataSeEscribeComoEnColombia:
 
         mid, lid = self._una(cliente, valor=25100)
         cliente.patch(f"/conciliaciones/mesa/{mid}/linea/{lid}", json={"levanta_entidad": "25.100"})
-        acta = leer_acta(cliente.get(f"/conciliaciones/mesa/{mid}/acta.xlsm").content)
+        acta = leer_acta(cliente.get(f"/conciliaciones/mesa/{mid}/acta.xlsx").content)
         assert acta.lineas[0].levanta_entidad == 25100
 
     def test_un_valor_que_no_es_plata_no_rompe_la_mesa(self, cliente):
@@ -697,15 +697,16 @@ class TestComentariosDelEquipo:
 
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
 class TestElActaQueSaleDeLaMesa:
-    def test_sale_con_lo_conciliado_y_con_macros(self, cliente):
+    def test_sale_con_lo_conciliado_en_xlsx(self, cliente):
         m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
         cliente.patch(
             f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}",
             json={"levanta_entidad": 6685, "texto_conciliacion": "SE LEVANTA"},
         )
-        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsm")
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx")
         assert r.status_code == 200
-        assert any("vbaProject" in n for n in zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+        assert 'filename="ACTA_SINAC_710.xlsx"' in r.headers["content-disposition"]
+        assert not any("vbaProject" in n for n in zipfile.ZipFile(io.BytesIO(r.content)).namelist())
 
         from app.services.acta_conciliacion_excel import leer_acta, revisar
 
@@ -719,7 +720,15 @@ class TestElActaQueSaleDeLaMesa:
         dejar la audiencia sin su documento."""
         m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
         cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar")
-        assert cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsm").status_code == 200
+        assert cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx").status_code == 200
+
+    def test_la_direccion_vieja_xlsm_sigue_respondiendo(self, cliente):
+        """Una pantalla que quedó abierta con el código de antes pide .xlsm:
+        no se le contesta «Not Found», se le entrega el .xlsx."""
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
+        for ruta in ("acta.xlsm", "acta-optimizada.xlsm"):
+            r = cliente.get(f"/conciliaciones/mesa/{m['id']}/{ruta}")
+            assert r.status_code == 200 and ".xlsx" in r.headers["content-disposition"]
 
 
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
@@ -737,22 +746,36 @@ class TestElActaOptimizadaQueSaleDeLaMesa:
 
     def test_sale_con_la_hoja_revision_y_la_columna_de_resultado(self, cliente):
         m = self._mesa(cliente)
-        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsx")
         assert r.status_code == 200
-        assert "ACTA_SINAC_710_OPTIMIZADA.xlsm" in r.headers["content-disposition"]
-        wb = openpyxl.load_workbook(io.BytesIO(r.content), keep_vba=True)
+        assert "ACTA_SINAC_710_OPTIMIZADA.xlsx" in r.headers["content-disposition"]
+        wb = openpyxl.load_workbook(io.BytesIO(r.content))
         assert "REVISION" in wb.sheetnames
         encabezados = [c.value for c in wb["ACTA"][11]]
         assert "RESULTADO DE LA MESA (auto)" in encabezados
 
-    def test_conserva_las_macros(self, cliente):
+    def test_el_resultado_va_pegado_a_la_tabla_y_sale_al_imprimir(self, cliente):
+        """Antes quedaba en la columna BQ, 45 columnas a la derecha del acta
+        (visto el 06-10-2026 con la mesa de S.O.S.)."""
         m = self._mesa(cliente)
-        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
-        assert any("vbaProject" in n for n in zipfile.ZipFile(io.BytesIO(r.content)).namelist())
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsx")
+        ws = openpyxl.load_workbook(io.BytesIO(r.content))["ACTA"]
+        assert ws["X11"].value == "RESULTADO DE LA MESA (auto)"
+        assert ws["X12"].value == "LEVANTADA TOTAL"
+        assert str(ws.print_area).split(":")[-1].startswith("$X$")
+
+    def test_sale_en_xlsx_sin_macros(self, cliente):
+        m = self._mesa(cliente)
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsx")
+        assert r.headers["content-type"].startswith(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
+        nombres = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+        assert not any("vbaProject" in n for n in nombres)
 
     def test_dice_en_la_cabecera_si_quedo_lista_para_firmar(self, cliente):
         m = self._mesa(cliente)
-        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsx")
         assert r.headers["x-hallazgos"] == "0"
         assert r.headers["x-lista-para-firmar"] == "1"
 
@@ -761,15 +784,15 @@ class TestElActaOptimizadaQueSaleDeLaMesa:
         acta CUADRE. Un renglón sin repartir cuadra, pero no está terminado,
         y la pantalla lo tiene que poder decir."""
         m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).json()
-        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsm")
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta-optimizada.xlsx")
         assert r.status_code == 200
         assert r.headers["x-renglones-pendientes"] == "1"
         repartida = self._mesa(cliente)
-        r2 = cliente.get(f"/conciliaciones/mesa/{repartida['id']}/acta-optimizada.xlsm")
+        r2 = cliente.get(f"/conciliaciones/mesa/{repartida['id']}/acta-optimizada.xlsx")
         assert r2.headers["x-renglones-pendientes"] == "0"
 
     def test_una_mesa_que_no_existe(self, cliente):
-        assert cliente.get("/conciliaciones/mesa/999/acta-optimizada.xlsm").status_code == 404
+        assert cliente.get("/conciliaciones/mesa/999/acta-optimizada.xlsx").status_code == 404
 
 
 # ═══════════════════════════════════════════════════════════════════════

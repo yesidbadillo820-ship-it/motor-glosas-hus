@@ -374,12 +374,16 @@ class TestElArchivoQueSaleAlaMesa:
         r = armar(["542497", "542501", "542627"], eps, enc)
         return armador.escribir_en_modelo(r, MODELO.read_bytes(), enc), r
 
-    def test_las_macros_del_formato_oficial_sobreviven(self):
-        """El acta que se lleva a la mesa es la del formato, con sus botones."""
+    def test_sale_en_xlsx_sin_macros(self):
+        """Pedido de Yesid (06-10-2026): «es mejor que salga en .xlsx». La
+        macro del modelo revisaba el cuadre y sacaba el PDF: las dos cosas
+        las hace el motor en «Acta de la mesa (Excel)»."""
         import zipfile
 
         libro, _ = self._acta()
-        assert any("vbaProject" in n for n in zipfile.ZipFile(BytesIO(libro)).namelist())
+        z = zipfile.ZipFile(BytesIO(libro))
+        assert not any("vbaProject" in n for n in z.namelist())
+        assert "spreadsheetml.sheet.main+xml" in z.read("[Content_Types].xml").decode()
 
     def test_el_modulo_que_ya_existia_la_puede_leer(self):
         libro, _ = self._acta()
@@ -413,113 +417,190 @@ class TestElArchivoQueSaleAlaMesa:
 
 
 # ══════════════════════════════════════════════════════════════════════════
+def _generar(n_lineas: int = 3) -> bytes:
+    glosas = [_glosa_eps(f"5{i:05d}", "TA0201", 1000 + i) for i in range(n_lineas)]
+    eps = leer_archivo_eps(_archivo_eps(glosas))[0]
+    enc = Encabezado(nit="901541137", razon_social="DISPENSARIO MEDICO", numero_acta="710")
+    r = armar([armador.clave_factura(g[9]) for g in glosas], eps, enc)
+    return armador.escribir_en_modelo(r, MODELO.read_bytes(), enc)
+
+
+def _problemas_del_paquete(crudo: bytes) -> list[str]:
+    """Lo que hace que Excel abra un libro diciendo «[Reparado]», revisado
+    sin Excel: piezas sin tipo, enlaces a piezas que no están, piezas que
+    nadie usa y nombres que apuntan a una hoja equivocada."""
+    import posixpath
+    import re
+    import zipfile
+    from xml.etree import ElementTree
+
+    z = zipfile.ZipFile(BytesIO(crudo))
+    partes = set(z.namelist())
+    tipos = z.read("[Content_Types].xml").decode("utf-8")
+    por_extension = set(re.findall(r'Default Extension="([^"]+)"', tipos))
+    por_nombre = {n.lstrip("/") for n in re.findall(r'Override PartName="([^"]+)"', tipos)}
+    problemas = []
+    usadas = {"[Content_Types].xml"}
+    for rels in (n for n in partes if n.endswith(".rels")):
+        usadas.add(rels)
+        carpeta = posixpath.dirname(posixpath.dirname(rels))
+        for destino, modo in re.findall(
+            r'Target="([^"]+)"(?:\s+TargetMode="([^"]+)")?', z.read(rels).decode("utf-8")
+        ):
+            if modo == "External":
+                problemas.append(f"{rels} enlaza un archivo de afuera: {destino}")
+                continue
+            ruta = posixpath.normpath(
+                destino.lstrip("/") if destino.startswith("/") else posixpath.join(carpeta, destino)
+            )
+            usadas.add(ruta)
+            if ruta not in partes:
+                problemas.append(f"{rels} apunta a {ruta}, que no está")
+    for n in partes:
+        if n.endswith("/"):
+            continue
+        if n not in usadas:
+            problemas.append(f"{n} quedó suelta: ninguna relación la usa")
+        if n not in por_nombre and n.rsplit(".", 1)[-1] not in por_extension:
+            problemas.append(f"{n} no tiene tipo declarado")
+        if n.endswith(".xml"):
+            ElementTree.fromstring(z.read(n))  # que sea XML bien formado
+    libro = z.read("xl/workbook.xml").decode("utf-8")
+    hojas = re.findall(r'<sheet [^>]*name="([^"]+)"', libro)
+    for nombre, local, ref in re.findall(
+        r'<definedName name="([^"]+)"[^>]*?(?:localSheetId="(\d+)")?[^>]*>([^<]*)<', libro
+    ):
+        if local and int(local) >= len(hojas):
+            problemas.append(f"el nombre {nombre} apunta a una hoja que no existe")
+        elif local and "!" in ref and ref.split("!")[0].strip("'") != hojas[int(local)]:
+            problemas.append(f"el nombre {nombre} de {hojas[int(local)]} apunta a {ref}")
+    return problemas
+
+
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_modelo.xlsm")
 class TestElActaNoSaleReparada:
-    """Excel abría el acta generada diciendo «[Reparado]» (07-09-2026).
-
-    La causa no era un detalle de openpyxl que se pudiera ajustar: openpyxl
-    **no edita** el .xlsm, lo RECONSTRUYE, y al hacerlo se lleva por delante
-    3 de los 5 nombres definidos del modelo —los autofiltros de ACTA, GLOSAS
-    y TRAMITES— dejando el único que sobrevive apuntando a otra hoja.
+    """CASO REAL (06-10-2026): Yesid abrió «ACTA_SINAC_6.xlsm» y Excel dijo
+    «[Reparado]». Ya había pasado el 07-09: openpyxl no edita el .xlsm, lo
+    RECONSTRUYE, y no sabe guardar el botón de la macro. El arreglo de
+    entonces —reponer a mano las piezas que se llevaba— dejaba piezas sueltas
+    (el control del botón y la configuración de la impresora, sin nadie que
+    las usara). Desde el 06-10 el acta sale en .xlsx, sin macros.
 
     Un acta que Excel tiene que reparar es un acta que el auditor no sabe si
-    puede firmar, y esta sale de una mesa de conciliación con una EPS.
-    """
+    puede firmar."""
 
-    def _generar(self, n_lineas: int = 3) -> bytes:
-        glosas = [_glosa_eps(f"54{i:04d}", "TA0201", 1000 + i) for i in range(n_lineas)]
-        eps = leer_archivo_eps(_archivo_eps(glosas))[0]
-        enc = Encabezado(nit="901541137", razon_social="DISPENSARIO MEDICO", numero_acta="710")
-        r = armar([armador.clave_factura(g[9]) for g in glosas], eps, enc)
-        return armador.escribir_en_modelo(r, MODELO.read_bytes(), enc)
+    @pytest.mark.parametrize("n", [1, 9, 300])
+    def test_el_paquete_no_tiene_nada_que_reparar(self, n):
+        assert _problemas_del_paquete(_generar(n)) == []
 
-    def _nombres(self, crudo: bytes) -> list[tuple[str, str]]:
-        import re
+    def test_el_acta_real_que_salio_reparada_si_tenia_piezas_sueltas(self):
+        """El revisor de arriba sí ve lo que tenía el acta reparada: armada
+        como antes (con las macros y las piezas repuestas a mano)."""
         import zipfile
 
-        xml = zipfile.ZipFile(BytesIO(crudo)).read("xl/workbook.xml").decode("utf-8")
-        m = re.search(r"<definedNames>(.*?)</definedNames>", xml, re.S)
-        return re.findall(r'name="([^"]+)"[^>]*>([^<]*)<', m.group(1)) if m else []
+        modelo = MODELO.read_bytes()
+        viejo = BytesIO()
+        with zipfile.ZipFile(BytesIO(_generar(3))) as nuevo, zipfile.ZipFile(viejo, "w") as z:
+            for n in nuevo.namelist():
+                z.writestr(n, nuevo.read(n))
+            z.writestr(
+                "xl/ctrlProps/ctrlProp1.xml",
+                zipfile.ZipFile(BytesIO(modelo)).read("xl/ctrlProps/ctrlProp1.xml"),
+            )
+        assert any("suelta" in p for p in _problemas_del_paquete(viejo.getvalue()))
 
-    def test_los_cinco_nombres_definidos_sobreviven(self):
-        del_modelo = self._nombres(MODELO.read_bytes())
-        del_acta = self._nombres(self._generar())
-        assert len(del_acta) == len(del_modelo) == 5
-        assert sorted(del_acta) == sorted(del_modelo), "openpyxl volvió a comerse los autofiltros"
+    def test_no_trae_el_vinculo_al_libro_de_otro_pc(self):
+        """Hoja2 del modelo tenía 260 fórmulas contra un libro del disco D:;
+        Excel preguntaba «¿actualizar vínculos?» en cada acta."""
+        libro = openpyxl.load_workbook(BytesIO(_generar(3)))
+        assert libro.sheetnames == ["ACTA", "GLOSAS", "TRAMITES", "NOTAS"]
+        assert libro._external_links == []
 
-    def test_cada_autofiltro_sigue_en_SU_hoja(self):
-        """El síntoma más feo del defecto: el filtro de ACTA quedaba
-        apuntando a Hoja3."""
-        hojas = {v.split("!")[0] for n, v in self._nombres(self._generar()) if "Filter" in n}
-        assert {"ACTA", "GLOSAS", "TRAMITES", "Hoja3"} == hojas
-
-    def test_no_falta_ninguna_parte_salvo_las_cachés(self):
-        """`calcChain` y `sharedStrings` se dejan fuera A PROPÓSITO: Excel las
-        rehace, y un calcChain viejo —de antes de escribir— es otra de las
-        cosas que disparan la reparación.
-
-        Desde el 05-10-2026 la plantilla misma ya no las trae (se limpió de
-        datos de otras mesas pasando por este mismo camino), así que puede no
-        faltar ninguna: lo que se vigila es que no falte NADA MÁS."""
-        import zipfile
-
-        del_modelo = set(zipfile.ZipFile(MODELO.open("rb")).namelist())
-        del_acta = set(zipfile.ZipFile(BytesIO(self._generar())).namelist())
-        assert del_modelo - del_acta <= {"xl/calcChain.xml", "xl/sharedStrings.xml"}
-
-    def test_la_configuracion_de_impresora_vuelve(self):
-        """El acta se imprime para firmarla: perder el área de impresión y la
-        configuración de página no es cosmético."""
-        import zipfile
-
-        partes = set(zipfile.ZipFile(BytesIO(self._generar())).namelist())
-        assert any("printerSettings" in p for p in partes)
-        assert any(n == "_xlnm.Print_Area" for n, _ in self._nombres(self._generar()))
+    def test_el_area_de_impresion_termina_en_el_pie(self):
+        """El acta se imprime para firmarla."""
+        ws = openpyxl.load_workbook(BytesIO(_generar(3)))["ACTA"]
+        assert str(ws.print_area).endswith(f"${ws.max_row}")
 
 
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta plantillas/ACTA_SINAC_modelo.xlsm")
-class TestSinCuadriculaVaciaDebajo:
-    """El modelo trae 260 renglones con bordes ya puestos: un acta de tres
-    líneas salía con 257 filas de cuadrícula vacía debajo."""
+class TestElActaSaleDelTamanoExacto:
+    """CASO REAL (06-10-2026, mesa con S.O.S.). Yesid: «corregir todos estos
+    espacios». El modelo trae 260 renglones fijos: el acta de 9 salía con
+    251 filas en blanco antes de los totales y la firma. Ahora el pie sube
+    hasta el último renglón, como en el acta de FAMISANAR del área."""
 
-    def _acta(self, n_lineas: int):
-        glosas = [_glosa_eps(f"54{i:04d}", "TA0201", 1000 + i) for i in range(n_lineas)]
-        eps = leer_archivo_eps(_archivo_eps(glosas))[0]
-        enc = Encabezado(nit="901541137", razon_social="DISPENSARIO MEDICO")
-        r = armar([armador.clave_factura(g[9]) for g in glosas], eps, enc)
-        libro = armador.escribir_en_modelo(r, MODELO.read_bytes(), enc)
-        return openpyxl.load_workbook(BytesIO(libro))["ACTA"], len(r.acta.lineas)
+    def _ws(self, n: int):
+        return openpyxl.load_workbook(BytesIO(_generar(n)))["ACTA"]
 
     @staticmethod
-    def _tiene_borde(celda) -> bool:
-        b = celda.border
-        return bool(
-            b
-            and any(
-                getattr(b, lado) and getattr(b, lado).style
-                for lado in ("left", "right", "top", "bottom")
-            )
-        )
+    def _pie(ws) -> int:
+        return next(r for r in range(12, ws.max_row + 1) if ws.cell(r, 9).value == "TOTALES")
 
-    @pytest.mark.parametrize("n", [1, 3, 25])
-    def test_debajo_de_la_ultima_linea_no_queda_cuadricula(self, n):
-        ws, usadas = self._acta(n)
-        sobrantes = [
-            f
-            for f in range(12 + usadas, 272)
-            if any(self._tiene_borde(ws.cell(f, c)) for c in range(3, 24))
-        ]
-        assert sobrantes == [], f"quedaron {len(sobrantes)} filas con bordes"
+    @pytest.mark.parametrize("n", [1, 9, 260, 300])
+    def test_los_totales_van_justo_debajo_del_ultimo_renglon(self, n):
+        ws = self._ws(n)
+        assert self._pie(ws) == 12 + n
+        assert ws.cell(11 + n, 5).value  # el último renglón tiene su factura
+        assert ws.cell(12 + n + 1, 3).value == "Observaciones:"
 
-    def test_las_lineas_de_verdad_conservan_su_formato(self):
-        """Limpiar lo que sobra no puede llevarse lo que sí va."""
-        ws, usadas = self._acta(3)
-        assert all(self._tiene_borde(ws.cell(f, 5)) for f in range(12, 12 + usadas))
+    @pytest.mark.parametrize("n", [1, 9, 300])
+    def test_el_pie_sube_o_baja_entero_con_su_combinacion(self, n):
+        """Lo que la regla vieja temía: mover el pie partía sus celdas
+        combinadas. La combinación del texto de mérito ejecutivo y la de la
+        barra de totales se mueven con él."""
+        ws = self._ws(n)
+        pie = self._pie(ws)
+        combinadas = {str(r) for r in ws.merged_cells.ranges if r.min_row >= 12}
+        assert combinadas == {f"I{pie}:J{pie}", f"C{pie + 2}:W{pie + 4}"}
+        assert ws.cell(pie + 2, 3).value.startswith("Esta acta presta merito ejecutivo")
+        assert ws.row_dimensions[pie].height == 48.75
 
-    def test_el_pie_del_acta_no_se_movio(self):
-        """Por eso NO se borran las filas: borrarlas correría el pie hacia
-        arriba y rompería sus celdas combinadas."""
-        ws, _ = self._acta(3)
-        del_modelo = openpyxl.load_workbook(MODELO, keep_vba=True)["ACTA"]
-        assert len(ws.merged_cells.ranges) == len(del_modelo.merged_cells.ranges)
-        assert any(str(r) == "C274:W276" for r in ws.merged_cells.ranges)
+    def test_no_queda_nada_debajo_de_la_firma(self):
+        ws = self._ws(9)
+        assert ws.max_row == self._pie(ws) + 7
+
+    def test_mas_de_260_renglones_no_se_escriben_encima_de_los_totales(self):
+        """Antes, el renglón 261 caía sobre la barra de totales."""
+        ws = self._ws(300)
+        assert ws.cell(311, 5).value == "HUS0000500299"
+        assert ws.cell(311, 5).border.left.style  # con el formato de la tabla
+
+    def test_la_fila_totales_suma_la_plata_menos_el_valor_de_la_factura(self):
+        """Una factura con nueve glosas trae su valor repetido nueve veces:
+        sumarlo daría nueve veces la factura."""
+        ws = self._ws(9)
+        assert ws["L21"].value == "=SUM(L12:L20)"  # glosa inicial
+        for col in "MNOP":
+            assert ws[f"{col}21"].value == f"=SUM({col}12:{col}20)"
+        assert ws["K21"].value in (None, "")  # VALOR FACTURA
+        assert ws["AJ21"].value in (None, "")  # columnas de apoyo, fuera del acta
+
+    def test_el_encabezado_muestra_los_totales(self):
+        """«Deberían salir la cantidad de los valores»: VALOR ACEPTA IPS y
+        VALOR LEVANTA EPS no tenían número, y los otros dos apuntaban a la
+        fila de totales vacía."""
+        ws = self._ws(9)
+        assert ws["P9"].value == "=N21"  # VALOR ACEPTA IPS
+        assert ws["R9"].value == "=O21"  # VALOR LEVANTA EPS
+        assert ws["T9"].value == "=P21"  # VALOR A REFACTURAR = ratificado
+        assert ws["W9"].value == "=W21"  # VALOR REFACTURAR
+
+    def test_excel_calcula_los_totales_al_abrir(self):
+        libro = openpyxl.load_workbook(BytesIO(_generar(3)))
+        assert libro.calculation.fullCalcOnLoad
+
+    def test_sin_los_paneles_inmovilizados_en_la_fila_268(self):
+        assert self._ws(9).freeze_panes is None
+
+    def test_el_resaltado_de_duplicados_cubre_solo_la_tabla(self):
+        ws = self._ws(9)
+        assert "W12:W20" in [str(cf.sqref) for cf in ws.conditional_formatting]
+
+    def test_las_lineas_conservan_su_formato(self):
+        ws = self._ws(3)
+        assert all(ws.cell(f, 5).border.left.style for f in range(12, 15))
+
+    def test_el_modulo_de_lectura_la_sigue_leyendo_y_cuadra(self):
+        acta = leer_acta(_generar(9))
+        assert len(acta.lineas) == 9
+        assert revisar(acta)["hallazgos"] == []

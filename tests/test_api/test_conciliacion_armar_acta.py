@@ -192,11 +192,14 @@ class TestVerQueSaleAntesDeGenerar:
 
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
 class TestElArchivoQueSeDescarga:
-    def test_sale_el_xlsm_con_el_numero_del_acta_en_el_nombre(self, cliente):
+    def test_sale_el_xlsx_con_el_numero_del_acta_en_el_nombre(self, cliente):
+        """Pedido de Yesid (06-10-2026): «es mejor que salga en .xlsx»."""
         r = _armar(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685)))
         assert r.status_code == 200
-        assert 'filename="ACTA_SINAC_710.xlsm"' in r.headers["content-disposition"]
-        assert r.headers["content-type"].startswith("application/vnd.ms-excel")
+        assert 'filename="ACTA_SINAC_710.xlsx"' in r.headers["content-disposition"]
+        assert r.headers["content-type"].startswith(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        )
 
     def test_el_parte_viaja_en_la_cabecera_para_avisar_sin_abrir_el_archivo(self, cliente):
         import json
@@ -205,12 +208,13 @@ class TestElArchivoQueSeDescarga:
         parte = json.loads(r.headers["X-Acta-Parte"])
         assert parte["lineas"] == 1 and parte["total_avisos"] == 1
 
-    def test_el_libro_es_de_verdad_un_excel_con_macros(self, cliente):
+    def test_el_libro_es_un_excel_sin_macros(self, cliente):
         import zipfile
 
         r = _armar(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685)))
         nombres = zipfile.ZipFile(BytesIO(r.content)).namelist()
-        assert any("vbaProject" in n for n in nombres)
+        assert "xl/workbook.xml" in nombres
+        assert not any("vbaProject" in n for n in nombres)
 
 
 class TestLosErroresDicenQueHacer:
@@ -305,7 +309,7 @@ class TestAprenderDeLaMesa:
         libro = _armar(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685))).content
         r = cliente.post(
             "/conciliaciones/acta-excel/aprender",
-            files={"archivo": ("acta.xlsm", libro)},
+            files={"archivo": ("acta.xlsx", libro)},
             data={"numero_acta": "710"},
         )
         assert r.status_code == 200
@@ -319,7 +323,7 @@ class TestAprenderDeLaMesa:
     def test_lo_marcado_como_pendiente_no_se_aprende(self, cliente, db):
         libro = _armar(cliente, _lista("542497"), _eps(("542497", "CL0301", 100))).content
         r = cliente.post(
-            "/conciliaciones/acta-excel/aprender", files={"archivo": ("a.xlsm", libro)}
+            "/conciliaciones/acta-excel/aprender", files={"archivo": ("a.xlsx", libro)}
         )
         assert r.json()["aprendido"]["nuevas"] == 0
         assert db.query(ConciliacionTipificacionRecord).count() == 0
@@ -348,7 +352,7 @@ class TestLaPantalla:
     def test_la_mesa_baja_tambien_el_excel_optimizado(self):
         assert 'onclick="mesaDescargarOptimizada()"' in HTML
         bloque = HTML[HTML.index("async function mesaDescargarOptimizada") :][:1600]
-        assert "'/acta-optimizada.xlsm'" in bloque
+        assert "'/acta-optimizada.xlsx'" in bloque
         assert "X-Hallazgos" in bloque and "X-Renglones-Pendientes" in bloque
 
     def test_tiene_las_casillas_del_encabezado(self):

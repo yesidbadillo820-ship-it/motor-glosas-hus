@@ -255,7 +255,7 @@ def _acta_empezada(encabezado: armador.Encabezado | None = None) -> bytes:
     e = armador.preparar_un_archivo(hoja, enc)
     libro = armador.escribir_en_modelo(e.resultado, MODELO.read_bytes(), enc)
 
-    wb = openpyxl.load_workbook(BytesIO(libro), keep_vba=True)
+    wb = openpyxl.load_workbook(BytesIO(libro))
     ws = wb["ACTA"]
     fila_enc, col = armador._fila_encabezado_tabla(ws)
     primera = fila_enc + 1
@@ -264,7 +264,7 @@ def _acta_empezada(encabezado: armador.Encabezado | None = None) -> bytes:
     ws.cell(primera, col["texto_conciliacion"], "SE ACEPTA EL MAYOR VALOR DE LA CONSULTA")
     buf = BytesIO()
     wb.save(buf)
-    return armador._reponer_lo_que_openpyxl_se_lleva(buf.getvalue(), libro)
+    return buf.getvalue()
 
 
 @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
