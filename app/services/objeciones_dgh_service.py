@@ -249,6 +249,28 @@ ENTIDADES: tuple[Entidad, ...] = (
         ),
     ),
     Entidad(
+        id="norsalud",
+        nombre="UT NORSALUD",
+        corto="NORSALUD",
+        modulo="organizar_objeciones_norsalud",
+        # «Cód. glosa» con el punto y el encabezado largo del motivo no los usa
+        # ninguna otra entidad: son los que separan este archivo del de CAPITAL
+        # y CAJACOPI, que también empiezan por FACTURA y traen VALOR GLOSA.
+        senas=(
+            "FACTURA",
+            "COD. GLOSA",
+            "VALOR GLOSA",
+            "MOTIVO DE LA GLOSA (TEXTO UT NORSALUD)",
+            "MOTIVO DE LA GLOSA",
+        ),
+        columnas=4,
+        ayuda=(
+            "Glosas de la Unión Temporal NORSALUD (PPL), hoja «DETALLE_GLOSA». No manda "
+            "el servicio en ninguna columna: va dentro del texto del motivo, junto con "
+            "la tarifa SOAT que reconoce. El bot lo saca de ahí."
+        ),
+    ),
+    Entidad(
         id="capital",
         nombre="CAPITAL SALUD",
         corto="CAPITAL_SALUD",
@@ -642,6 +664,12 @@ def _filas_cajacopi(
     return bot.construir_filas(bot.leer_cajacopi(_uno(rutas)), fecha, servicios, trazas)
 
 
+def _filas_norsalud(
+    bot, rutas: list[Path], ruta_dgh: Path, fecha: datetime, servicios, trazas
+) -> list[dict]:
+    return bot.construir_filas(bot.leer_norsalud(_uno(rutas)), fecha, servicios, trazas)
+
+
 _ARMADORES = {
     "famisanar": _filas_famisanar,
     "dispensario": _filas_dispensario,
@@ -654,6 +682,7 @@ _ARMADORES = {
     "mutual": _filas_mutual,
     "capital": _filas_capital,
     "cajacopi": _filas_cajacopi,
+    "norsalud": _filas_norsalud,
 }
 
 
@@ -776,7 +805,13 @@ def _escribir_objeciones(bot, entidad_id: str, filas: list[dict], salida: Path) 
         bot.escribir_consolidado(filas, salida)
     elif entidad_id == "dispensario":
         bot.escribir_excel([[f[c] for c in bot.ENCABEZADOS] for f in filas], salida)
-    elif entidad_id in ("sanitas", "mutual", "capital", "cajacopi"):
+    elif entidad_id in (
+        "sanitas",
+        "mutual",
+        "capital",
+        "cajacopi",
+        "norsalud",
+    ):
         bot.escribir_objeciones(filas, salida)
     elif entidad_id == "vco":
         bot.escribir_cargue([[f[c] for c in bot.COLUMNAS_CARGUE] for f in filas], salida)
