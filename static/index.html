@@ -13462,7 +13462,9 @@ function renderPrefillSoportes(d){
   chips.push(chip('CUPS',     d.cups,              'cups',     'f-cups'));
   chips.push(chip('Paciente', d.paciente,          'paciente', null));
   if(d.valor_objetado){
-    chips.push(chip('Valor objetado',fmtCOP(d.valor_objetado),'valor_objetado','f-valacp'));
+    // 06-10-2026 — solo se muestra. Apuntaba a «Valor aceptado» (f-valacp): un clic
+    // convertía lo que la entidad objeta en lo que el hospital acepta.
+    chips.push(chip('Valor objetado',fmtCOP(d.valor_objetado),'valor_objetado',null));
   }
   if(d.fecha_radicacion){
     chips.push(chip('F. Radicación', d.fecha_radicacion, 'fecha_rad', 'f-rad'));
@@ -21330,8 +21332,31 @@ document.addEventListener('keydown', function(ev){
 
 // ─── QUICK-PASTE EXCEL (Tier 2 #3) ─────────────────────────────────
 // Cuando el usuario pega texto en f-glosa que parece una fila de Excel
-// (tabs/multiples columnas), auto-detectamos los campos y los
-// distribuimos en los inputs correctos (factura, EPS, valor, etc).
+// (tabs/multiples columnas), auto-detectamos la factura y la entidad y se
+// ofrece llevarlas a sus campos.
+//
+// 06-10-2026 (corridas GL-4961 a GL-4966) — LA CIFRA DE LA FILA NO VA A
+// NINGÚN CAMPO. «Aplicar» la escribía en «Valor aceptado» (f-valacp) y le
+// quitaba los puntos y la coma: la fila de COOSALUD dice « 157.659,00 » y el
+// campo quedaba en 15765900. Con eso el motor da la glosa por ACEPTADA, por
+// cien veces su valor. Esa cifra es lo que la entidad OBJETA, y el motor ya la
+// lee del texto pegado. Y la factura solo se toma si empieza por HUS: un
+// número suelto de seis cifras es el CUPS («906231»), no la factura.
+function quickPasteDetectar(texto){
+  var lines = String(texto || '').split(/\r?\n/).filter(function(l){return l.trim();});
+  if(!lines.length) return null;
+  var sep = lines[0].indexOf('\t') >= 0 ? '\t' : '|';
+  var partes = lines[0].split(sep).map(function(s){return s.trim();});
+  if(partes.length < 3) return null;
+  var detectado = {factura:'', eps:'', codigo:''};
+  partes.forEach(function(p){
+    if(!p) return;
+    if(/^HUS\d+$/i.test(p) && !detectado.factura) detectado.factura = p.toUpperCase();
+    else if(/EPS|SALUD|FAMISANAR|COMPENSAR|SANITAS|NUEVA|CAFESALUD|MEDIMAS|COOMEVA|ALIANSALUD|CRUZ\s*BLANCA/i.test(p) && !detectado.eps) detectado.eps = p;
+    else if(/^[A-Z]\d{4}$|^\d{4}[A-Z]?$/i.test(p) && !detectado.codigo) detectado.codigo = p;
+  });
+  return detectado;
+}
 function _initQuickPaste(){
   var ta = document.getElementById('f-glosa');
   if(!ta || ta.dataset.qpBound === '1') return;
@@ -21343,38 +21368,20 @@ function _initQuickPaste(){
       var text = clipboardData.getData('text/plain') || '';
       // Solo procesar si parece tabular (TAB o pipe), no toca paste normal
       if(text.indexOf('\t') === -1 && text.split('|').length < 4) return;
-      // Tomar la primera linea no vacia como muestra
-      var lines = text.split(/\r?\n/).filter(function(l){return l.trim();});
-      if(!lines.length) return;
-      var sep = lines[0].indexOf('\t') >= 0 ? '\t' : '|';
-      var partes = lines[0].split(sep).map(function(s){return s.trim();});
-      if(partes.length < 3) return;
-      // Heuristica: detectar columnas por contenido
-      // factura: HUS#### o numerico de 4-8 digitos
-      // eps: contiene 'EPS', 'SALUD', o esta en lista conocida
-      // codigo: alfanumerico tipo RE9601 o 8 chars
-      // valor: numerico con coma o punto
-      var detectado = {factura:'', eps:'', codigo:'', valor:'', concepto:''};
-      partes.forEach(function(p){
-        if(!p) return;
-        if(/^HUS\d+$|^\d{5,9}$/i.test(p) && !detectado.factura) detectado.factura = p;
-        else if(/EPS|SALUD|FAMISANAR|COMPENSAR|SANITAS|NUEVA|CAFESALUD|MEDIMAS|COOMEVA|ALIANSALUD|CRUZ\s*BLANCA/i.test(p) && !detectado.eps) detectado.eps = p;
-        else if(/^[A-Z]\d{4}$|^\d{4}[A-Z]?$/i.test(p) && !detectado.codigo) detectado.codigo = p;
-        else if(/^[\d.,]+$/.test(p.replace(/\s/g,'')) && parseFloat(p.replace(/\./g,'').replace(',','.')) > 100 && !detectado.valor){
-          detectado.valor = p;
-        }
-      });
-      // Si detectamos al menos 2 campos, ofrecer auto-fill
-      var detectados = Object.keys(detectado).filter(function(k){return detectado[k];});
-      if(detectados.length < 2) return;
+      var detectado = quickPasteDetectar(text);
+      if(!detectado) return;
+      // Solo se ofrece lo que «Aplicar» de verdad lleva a un campo.
+      var lleva = [];
+      if(detectado.factura) lleva.push('factura ' + detectado.factura);
+      if(detectado.eps) lleva.push('entidad ' + detectado.eps);
+      if(!lleva.length) return;
       // No interferir con paste normal — solo mostrar toast con accion
       setTimeout(function(){
         if(typeof toast === 'function'){
-          var msg = detectados.length+' campos detectados: ' + detectados.join(', ');
           var el = document.createElement('div');
           el.style.cssText = 'position:fixed;top:80px;right:20px;background:var(--bg-card);border:1px solid var(--c-teal2);border-left:4px solid var(--c-teal2);border-radius:8px;padding:.75rem 1rem;box-shadow:0 4px 16px rgba(0,0,0,.15);z-index:9999;max-width:340px;animation:slideInRight .3s ease-out';
-          el.innerHTML = '<div style="font-weight:700;color:var(--c-teal2);font-size:.85rem">Quick-paste detectado</div>'+
-            '<div style="font-size:.75rem;color:var(--text2);margin:.25rem 0 .5rem">'+escHtml(msg)+'</div>'+
+          el.innerHTML = '<div style="font-weight:700;color:var(--c-teal2);font-size:.85rem">Se reconoció una fila de Excel</div>'+
+            '<div style="font-size:.75rem;color:var(--text2);margin:.25rem 0 .5rem">Llevar a sus campos: '+escHtml(lleva.join(' · '))+'</div>'+
             '<div style="display:flex;gap:.4rem">'+
               '<button id="qp-apply" class="btn btn-sm" style="background:var(--c-teal2);color:#fff;border:0;font-size:.75rem">Aplicar</button>'+
               '<button onclick="this.parentNode.parentNode.remove()" class="btn btn-sm btn-ghost" style="font-size:.75rem">Ignorar</button>'+
@@ -21382,10 +21389,6 @@ function _initQuickPaste(){
           document.body.appendChild(el);
           el.querySelector('#qp-apply').onclick = function(){
             if(detectado.factura){ var f = document.getElementById('f-factura'); if(f) f.value = detectado.factura; }
-            if(detectado.valor){
-              var v = document.getElementById('f-valacp');
-              if(v) v.value = detectado.valor.replace(/[.,\s]/g,'').replace(/^0+/,'') || '0';
-            }
             if(detectado.eps){
               var sel = document.getElementById('eps-sel');
               if(sel){
@@ -21398,7 +21401,7 @@ function _initQuickPaste(){
               }
             }
             el.remove();
-            toast('Auto-fill aplicado', detectados.length+' campos', 'success');
+            toast('Datos llevados al formulario', lleva.join(' · '), 'success');
           };
           setTimeout(function(){ if(el.parentNode) el.remove(); }, 12000);
         }
