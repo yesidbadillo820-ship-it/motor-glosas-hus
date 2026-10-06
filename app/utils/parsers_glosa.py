@@ -39,10 +39,28 @@ def _detectar_servicio_desde_texto(texto_glosa: str, contexto_pdf: str = "") -> 
 
     Retorna una cadena tipo "ESTUDIO DE COLORACIÓN BÁSICA EN BIOPSIA (CUPS 898040)"
     cuando puede identificarlo; None en caso contrario.
+
+    06-10-2026 (HUS0000538275, AU0601 de $804.000, aceptación). El dictamen
+    decía «CORRESPONDIENTE AL SERVICIO FACTURADO CONSULTA DE (CUPS FMQ943)» y
+    lo glosado era «DRENAJE DE SILICONA X 19 FR SIN CONECTOR-REF: 2230». La
+    descripción salía de los soportes —una «CONSULTA DE CONTROL…» de la
+    historia clínica, que nombra muchos servicios—, cortada en «CON» porque el
+    corte no miraba la palabra entera. Desde ese día:
+      · manda el renglón del concepto, que es lo que la entidad glosó;
+      · la descripción se busca solo en el texto de la glosa, nunca en los
+        soportes;
+      · el corte es por palabra entera;
+      · «CUPS» solo si el código está en el catálogo; si no, «CÓDIGO». Es la
+        misma regla que ya aplica el escrito de defensa, porque la entidad cruza
+        los CUPS contra su sistema.
     """
     if not texto_glosa and not contexto_pdf:
         return None
-    fuente = f"{texto_glosa}\n{contexto_pdf}".upper()
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa)
+    if renglon:
+        codigo, descripcion = renglon
+        return f"{descripcion.upper()} ({_etiqueta_del_codigo(codigo)} {codigo.upper()})"
+    fuente = (texto_glosa or "").upper()
 
     # 1. Buscar CUPS — reusando el extractor endurecido de este mismo módulo.
     #
@@ -90,7 +108,7 @@ def _detectar_servicio_desde_texto(texto_glosa: str, contexto_pdf: str = "") -> 
             desc = (m.group(1) if m.groups() else m.group(0)).strip()
             # Cortar en separadores que indican fin natural de la descripción
             desc = re.split(
-                r"\s+(?:COBRO|DIFERENCIA|VALOR|SIN|CON|POR\s+VALOR|MOTIVO|OBSERVACI)", desc
+                r"\s+(?:(?:COBRO|DIFERENCIA|VALOR|SIN|CON|POR\s+VALOR|MOTIVO)\b|OBSERVACI)", desc
             )[0]
             desc = re.sub(r"\s+", " ", desc).strip().rstrip(",-.")
             if 5 <= len(desc) <= 80:
@@ -98,12 +116,26 @@ def _detectar_servicio_desde_texto(texto_glosa: str, contexto_pdf: str = "") -> 
             desc = None
 
     if desc and cups:
-        return f"{desc} (CUPS {cups})"
+        return f"{desc} ({_etiqueta_del_codigo(cups)} {cups})"
     if desc:
         return desc
     if cups:
-        return f"CUPS {cups}"
+        return f"{_etiqueta_del_codigo(cups)} {cups}"
     return None
+
+
+def _etiqueta_del_codigo(codigo: str) -> str:
+    """«CUPS» si el código está en el catálogo del motor; si no, «CÓDIGO».
+
+    Usa la misma consulta que el escrito de defensa (`_cups_esta_en_catalogo`):
+    si el catálogo no carga, se queda «CUPS», como antes.
+    """
+    try:
+        from app.services.glosa_service import _cups_esta_en_catalogo
+
+        return "CUPS" if _cups_esta_en_catalogo(codigo) else "CÓDIGO"
+    except Exception:  # pragma: no cover - sin el servicio, como antes
+        return "CUPS"
 
 
 # Concepto oficial (Anexo Técnico 6 Res. 3047/2008) por código de glosa.

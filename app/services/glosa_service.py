@@ -2794,6 +2794,21 @@ def _neutralizar_art_177_relleno(
         r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*\d{4}|\s+DE\s+\d{4})?",
         re.IGNORECASE,
     )
+    # 06-10-2026 (HUS0000538275, GL-4958, AU0601 del Dispensario). Cambiar
+    # solo la referencia dejaba la cita textual del art. 177 detrás:
+    #   «…EL RÉGIMEN TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA —
+    #    ART. 1602 C.C. Y ART. 871 C.CO.) DISPONE QUE «LAS ENTIDADES PROMOTORAS
+    #    DE SALUD SON LAS ENTIDADES RESPONSABLES DE LA AFILIACIÓN…»»
+    # Esa definición de EPS es de la Ley 100: el motor le atribuía al Código
+    # Civil una cita que no es suya. Cuando la oración trae la cita textual, se
+    # quita la oración entera.
+    pat_art177_con_cita = re.compile(
+        r"(?:(?<=[.>])|^)[^.<>«»“”]*?" + pat_art177_bare.pattern + r"[^.<>«»“”]{0,160}?"
+        r"(?:«[^»]{1,800}»|“[^”]{1,800}”)\s*\.?",
+        re.IGNORECASE,
+    )
+    nuevo, n_con_cita = pat_art177_con_cita.subn("", nuevo)
+    n += n_con_cita
     nuevo, n_bare = pat_art177_bare.subn(
         "EL RÉGIMEN TARIFARIO Y CONTRACTUAL APLICABLE (PACTA SUNT SERVANDA — "
         "ART. 1602 C.C. Y ART. 871 C.CO.)",

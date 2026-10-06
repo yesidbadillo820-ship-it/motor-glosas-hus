@@ -903,6 +903,60 @@ def _construir_dictamen_aceptacion(
     return tabla_codigos + argumento + tabla_valores
 
 
+def _veredicto_de_la_aceptacion(
+    resultado, estado: str, dictamen: str, eps: str, val_obj: float, val_ac: float
+) -> None:
+    """El veredicto de una aceptación es el del papel que se entrega.
+
+    06-10-2026 (HUS0000538275, AU0601 de $804.000, prueba de Yesid). Con
+    «Valor aceptado» lleno, la IA redacta igual una defensa, los frenos y el
+    control de calidad la revisan, y después ese escrito se reemplaza por el
+    texto de aceptación del área. El veredicto se quedaba con lo que se había
+    medido sobre la defensa, que ya no está en el papel:
+      · GL-4960, aceptación total: «NO LISTO PARA RADICAR — Responde a otra
+        cosa: no contesta lo que la entidad objeta». Una aceptación no discute
+        la objeción; es la decisión del 28-09, que ya regía para los botones
+        «Aceptar 100 %» y «Aceptar parcial».
+      · GL-4959, aceptación parcial: «VALIDADO», con dos citas por revisar
+        (Ley 100 y Res. 2284) que no aparecen en el papel.
+
+    Ahora se revisa el papel que se entrega, con el mismo revisor de citas (no
+    llama a la IA). Se quitan los recuadros que hablaban de la defensa: el
+    riesgo de ratificación, la confianza, el piloto automático y sus avisos.
+
+    La aceptación parcial queda NO LISTA. Dice que la parte no aceptada «SE
+    SUSTENTA EN LA ARGUMENTACIÓN TÉCNICA Y JURÍDICA QUE SE ANEXA», y esa
+    argumentación no va en el papel: radicada así, la entidad ratifica esa
+    parte sin discutirla.
+    """
+    from app.services.glosa_service import _bloqueos_para_radicar
+
+    try:
+        from app.services.citation_verifier import verificar_citas
+
+        resultado.verificacion_citas = verificar_citas(dictamen, eps=eps or "")
+    except Exception as e:  # pragma: no cover - sin revisor no hay sello
+        logger.debug(f"[ACEPTACION] el revisor de citas no corrió: {e}")
+        resultado.verificacion_citas = None
+    resultado.riesgo_ratificacion = None
+    resultado.confianza = None
+    resultado.auto_pilot = None
+    motivos = _bloqueos_para_radicar(dictamen, resultado.verificacion_citas)
+    resultado.correcciones = []
+    if estado == "PARCIALMENTE_ACEPTADA":
+        falta = (
+            f"Dice que la parte no aceptada ({_pesos_col(val_obj - val_ac)}) se sustenta "
+            "en una argumentación que se anexa, y esa argumentación no va en el escrito"
+        )
+        motivos.append(falta)
+        resultado.correcciones = [
+            f"OJO: {falta}. Escríbala antes de radicar, o la entidad ratifica esa parte "
+            "sin discutirla: el dictamen quedó marcado como NO listo."
+        ]
+    resultado.motivos_bloqueo = motivos
+    resultado.bloqueado_para_radicar = bool(motivos)
+
+
 async def _persistir_y_responder(
     db: Session,
     resultado,
@@ -1059,6 +1113,7 @@ async def _persistir_y_responder(
             tabla_excel=tabla_excel,
             contexto_pdf=contexto_pdf,
         )
+        _veredicto_de_la_aceptacion(resultado, estado, dictamen_final, eps, val_obj, val_ac)
 
     tipo_final = f"RESPUESTA {cod_resp_acept}" if cod_resp_acept else resultado.tipo
     cup_ext, servicio_ext = _extraer_cups_servicio(
