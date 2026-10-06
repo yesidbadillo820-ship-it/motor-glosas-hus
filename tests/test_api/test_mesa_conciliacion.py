@@ -1102,3 +1102,104 @@ class TestSubirSoportesEnLaMesa:
         assert r.status_code == 200
         assert "x-inyectado" not in {k.lower() for k in r.headers}
         assert "\r" not in r.headers.get("content-disposition", "")
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  La sugerencia del motor (06-10-2026)
+# ═══════════════════════════════════════════════════════════════════════
+
+
+class TestLaSugerenciaDelMotor:
+    """Pedido de Yesid: «que le sugiera al gestor si debe aceptar o no». Las
+    reglas finas están en tests/test_services/test_sugerencia_mesa.py; acá,
+    que lleguen a la pantalla y al panel."""
+
+    def _glosa_del_motor(self, db, factura="HUS0000542497", cod="TA0201", **campos):
+        from app.models.db import GlosaRecord
+
+        g = GlosaRecord(
+            eps="DISPENSARIO", factura=factura, codigo_glosa=cod, valor_objetado=100, **campos
+        )
+        db.add(g)
+        db.commit()
+        return g
+
+    def test_cada_renglon_trae_su_sugerencia(self, cliente):
+        m = _abrir(
+            cliente, _lista("542497"), _eps(("542497", "CO0801", 100), ("542497", "CL0301", 50))
+        ).json()
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/sugerencias")
+        assert r.status_code == 200
+        por_cod = {x["cod_glosa"]: r.json()[str(x["id"])] for x in m["lineas"]}
+        assert por_cod["CO0801"]["accion"] == "NO_ACEPTAR"
+        assert por_cod["CL0301"]["accion"] == "DECIDE_EL_MEDICO"
+        assert all(s["razones"] for s in por_cod.values())
+
+    def test_lo_que_respondio_el_hospital_en_el_tramite_manda(self, cliente, db):
+        g = self._glosa_del_motor(db, codigo_respuesta="RE9901", estado="RADICADA")
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
+        s = cliente.get(f"/conciliaciones/mesa/{m['id']}/sugerencias").json()
+        s = s[str(m["lineas"][0]["id"])]
+        assert s["accion"] == "NO_ACEPTAR"
+        assert f"GL-{g.id}" in s["razones"][0] and "RE9901" in s["razones"][0]
+
+    def test_el_panel_gestionar_la_muestra_primero(self, cliente, db):
+        self._glosa_del_motor(db, codigo_respuesta="RE9702", estado="ACEPTADA", valor_aceptado=100)
+        m = _abrir(cliente, _lista("542497"), _eps(("542497", "TA0201", 100))).json()
+        d = cliente.get(f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}").json()
+        assert d["sugerencia"]["accion"] == "ACEPTAR"
+
+    def test_la_factura_vecina_no_se_enlaza(self, cliente, db):
+        """El enlace buscaba «por parecido»: `%51588%` también trae la
+        HUS0000515888. Con la sugerencia leyendo el trámite, sugeriría con la
+        glosa de otra factura."""
+        self._glosa_del_motor(db, factura="HUS0000515888", codigo_respuesta="RE9702")
+        m = _abrir(cliente, _lista("51588"), _eps(("51588", "TA0201", 100))).json()
+        d = cliente.get(f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}").json()
+        assert d["glosa_id"] is None, "se enlazó con la glosa de la HUS0000515888"
+        s = cliente.get(f"/conciliaciones/mesa/{m['id']}/sugerencias").json()
+        assert s[str(m["lineas"][0]["id"])]["accion"] == "REVISAR"
+
+    def test_lo_que_paso_en_mesas_anteriores_con_la_misma_eps_se_cuenta(self, cliente):
+        vieja = _abrir(cliente, _lista("542497"), _eps(("542497", "CO0801", 100))).json()
+        cliente.patch(
+            f"/conciliaciones/mesa/{vieja['id']}/linea/{vieja['lineas'][0]['id']}",
+            json={"levanta_entidad": 100},
+        )
+        cliente.post(f"/conciliaciones/mesa/{vieja['id']}/cerrar")
+        nueva = _abrir(cliente, _lista("542500"), _eps(("542500", "CO0801", 70))).json()
+        s = cliente.get(f"/conciliaciones/mesa/{nueva['id']}/sugerencias").json()
+        razones = s[str(nueva["lineas"][0]["id"])]["razones"]
+        assert any("En 1 mesa(s) anterior(es)" in x and "levantada 1" in x for x in razones)
+
+    def test_una_mesa_que_no_existe(self, cliente):
+        assert cliente.get("/conciliaciones/mesa/999/sugerencias").status_code == 404
+
+
+class TestLaPantallaDeLaMesaSeExplicaSola:
+    """Yesid: «me salen botones como todo A o todo L». La pantalla tiene que
+    decir qué es cada cosa sin que alguien la explique."""
+
+    HTML = (Path(__file__).resolve().parents[2] / "static" / "index.html").read_text(
+        encoding="utf-8"
+    )
+
+    def test_los_botones_dicen_lo_que_hacen(self):
+        for nombre in ("Acepta todo", "Levanta todo", "Ratifica todo"):
+            assert nombre in self.HTML
+        assert ">todo ' + letra" not in self.HTML
+
+    def test_hay_una_guia_de_como_se_trabaja(self):
+        guia = self.HTML[self.HTML.index('class="mesa-guia"') :][:2500]
+        for idea in ("Acepta IPS", "Levanta EPS", "Ratifica", "Pendiente", "decide usted"):
+            assert idea in guia
+
+    def test_la_tabla_tiene_la_columna_de_sugerencia(self):
+        assert ">Sugerencia del motor</th>" in self.HTML
+        assert "'/sugerencias'" in self.HTML
+        assert "mesaInsigniaSugerencia(l.id)" in self.HTML
+
+    def test_el_panel_muestra_la_sugerencia_con_sus_razones(self):
+        assert "mesaPintarSugerencia(d.sugerencia)" in self.HTML
+        cuerpo = self.HTML[self.HTML.index("function mesaPintarSugerencia") :][:900]
+        assert "razones" in cuerpo and "decide el gestor" in cuerpo

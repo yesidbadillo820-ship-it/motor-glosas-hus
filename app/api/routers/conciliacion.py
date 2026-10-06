@@ -1069,6 +1069,36 @@ def mesa_soportes(
     return svc_mesa.soportes_de_la_mesa(db, mesa_id)
 
 
+class SugerenciaOut(BaseModel):
+    """Lo que el motor sugiere para un renglón. Sugiere, no decide."""
+
+    accion: str  # NO_ACEPTAR, ACEPTAR, ACEPTAR_PARCIAL, DECIDE_EL_MEDICO, REVISAR
+    titulo: str
+    razones: list[str]
+    valor_aceptado: float = 0.0
+
+
+@router.get("/mesa/{mesa_id}/sugerencias", response_model=dict[int, SugerenciaOut])
+def mesa_sugerencias(
+    mesa_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """¿Aceptar o no aceptar? La sugerencia de cada renglón, con sus razones.
+
+    Pedido de Yesid (06-10-2026). Va aparte, como los soportes, porque
+    consulta el índice de soportes y el historial: la tabla se pinta ya y
+    las sugerencias llegan después. Ver `app/services/sugerencia_mesa.py`.
+    """
+    from app.services import mesa_conciliacion as svc_mesa
+    from app.services import sugerencia_mesa
+
+    mesa = _mesa_o_404(db, mesa_id)
+    return sugerencia_mesa.sugerencias_de_la_mesa(
+        db, mesa, svc_mesa.soportes_de_la_mesa(db, mesa_id)
+    )
+
+
 @router.get("/mesa/{mesa_id}/linea/{linea_id}")
 def mesa_ver_linea(
     mesa_id: int,

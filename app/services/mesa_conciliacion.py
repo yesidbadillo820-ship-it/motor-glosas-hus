@@ -91,23 +91,32 @@ def glosa_del_motor(db: Any, factura_clave: str, cod_glosa: str) -> Optional[int
 
     Se busca por factura Y código: una factura tiene varias glosas y traerse
     la primera sería mostrar el historial de otra.
+
+    Y la factura tiene que ser LA MISMA, no una que la contenga: el `LIKE`
+    solo con `%51588%` también trae la HUS0000515888. Desde el 06-10-2026,
+    con la sugerencia de la mesa leyendo lo que respondió el hospital en ese
+    trámite, un enlace a la factura vecina sugeriría con la glosa de otro.
     """
     from app.models.db import GlosaRecord
 
     if not factura_clave or not cod_glosa:
         return None
     try:
-        fila = (
-            db.query(GlosaRecord.id)
+        filas = (
+            db.query(GlosaRecord.id, GlosaRecord.factura)
             .filter(GlosaRecord.factura.like(f"%{factura_clave}%"))
             .filter(GlosaRecord.codigo_glosa == cod_glosa)
             .order_by(GlosaRecord.id.desc())
-            .first()
+            .limit(50)
+            .all()
         )
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[MESA] no se pudo enlazar la glosa del motor: {e}")
         return None
-    return int(fila[0]) if fila else None
+    for glosa_id, factura in filas:
+        if armador.clave_factura(factura) == factura_clave:
+            return int(glosa_id)
+    return None
 
 
 def _contables_de(db: Any, factura_clave: str, cod_glosa: str) -> tuple[str, str, str]:
@@ -515,6 +524,13 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
         "glosa": None,
         "comentarios": [],
     }
+    # Lo primero que el auditor ve en el panel: qué sugiere el motor y por qué.
+    from app.services import sugerencia_mesa
+
+    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    salida["sugerencia"] = sugerencia_mesa.sugerencia_de_la_linea(
+        db, mesa, linea, salida["soportes"]
+    )
 
     if not linea.glosa_id:
         salida["nota"] = (
