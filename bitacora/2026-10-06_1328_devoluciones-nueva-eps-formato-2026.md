@@ -148,12 +148,47 @@ nombres con Ñ o tilde de los escaneados saldrían bien escritos.
   núcleos de antes. Lo mismo la búsqueda del Excel en el `.cmd`, que no se
   puede correr aquí.
 
+**La tercera corrida y lo que faltaba (06-10, tarde):**
+- Gerencia necesitaba el informe a las 3:30 y no salió a tiempo. Yesid,
+  con razón: «soluciones, no problemas». La corrida con 4 lectores iba
+  para más de una hora. Se cortó y se volvió a correr con el lector nuevo
+  desde PowerShell, con `--trabajadores`:
+  - con 7 a la vez (el PC tiene 8 procesadores), Tesseract se caía por
+    memoria y dejaba abiertas ventanas de «Error de la aplicación» que
+    trababan la corrida;
+  - con 5 terminó en minutos, sin lecturas fallidas.
+- Resumen de esa corrida: 1.569 facturas, 112 en rojo, 37 por SAT. Pero
+  hubo **602 PDE sin autorización y 315 FEV con «?» en el tipo**. Yesid:
+  «todo eso es problema de lectura». Era cierto:
+  - **FEV:** el DGH también escribe `Cédula_Ciudadanía`, con guion bajo, y
+    el OCR en inglés cambia letras: `Tarjetaldentidad`, `CéqulaCiudadania`,
+    `Saivoconducto`;
+  - **PDE:** había otra forma, «No. Autorización: (POS - 11587) P016 -
+    317…», a veces con el «(POS» o la palabra deformados por el OCR.
+- Con el arreglo, medido sobre el texto guardado de las 1.569:
+  - FEV con «?»: de 315 a 1;
+  - PDE sin autorización: de 602 a 73 (66 son soportes de SAT, que no la
+    traen);
+  - PDE con la misma autorización que el JSON: de 898 a 1.394.
+- Quedan unas 92 facturas en rojo porque la autorización del PDE no es la
+  del JSON. En 46 la diferencia es de una o dos cifras: lo más probable es
+  que sea el OCR, pero puede ser un error de digitación. Se miran a ojo.
+- **Lo que deja de lección:**
+  - se probó con datos armados y no con un FEV real antes de la corrida
+    grande;
+  - el bot leía con 4 lectores en un PC de 8 procesadores;
+  - los tiempos se calcularon por lo bajo.
+
 #### PENDIENTE
 
-- **Que termine la corrida en marcha** y Yesid mande el resumen final de la
-  ventana: cuántos FEV quedaron sin paciente y cuántos PDE sin autorización.
-  Si FUENTES marca lecturas vacías por la memoria, se completan con el bot
-  nuevo, que solo relee esas.
+- **Volver a llenar el Excel con el lector corregido.** No relee ningún PDF:
+  todo el texto está en el caché, y tarda unos 3 minutos. Después, enviarlo a
+  gerencia.
+- **Mirar a ojo las ~92 facturas** cuya autorización del PDE no es la del
+  JSON. En 46 la diferencia es de una o dos cifras.
+- **La ventana «tesseract.exe – Error de la aplicación»** deja trabado al
+  lector hasta que alguien le da Aceptar. Se puede evitar desde el bot
+  (`SetErrorMode` en Windows), pero falta hacerlo y probarlo.
 - **El español para el OCR** (lo decide Yesid): `spa.traineddata` en la
   carpeta `tessdata` de Tesseract (con administrador si está en Program
   Files). Se le ofreció que el bot lo baje solo. Costo: la siguiente corrida
@@ -232,3 +267,11 @@ nombres con Ñ o tilde de los escaneados saldrían bien escritos.
   - `.cmd`: el Excel más reciente, primero el de NUEVA EPS, sin `_AUDITADO`
     ni `~$`.
   - Pruebas: `TestLaMemoriaDelPc` (9 casos).
+- **Lectura, con el texto real de las 1.569 (06-10, tarde):**
+  - `_RE_POS` y `_RE_NUM_AUT`: la otra forma del PDE («(POS - 11587) P016 -
+    …»), aunque el OCR deforme el «(POS»;
+  - `extraer_autorizaciones()` junta las dos formas, en orden y sin repetir;
+  - `_TIPOS_DOC_FEV` con `_SEP_TIPO` (espacio o guion bajo) y lo que cambia el
+    OCR: I/l/1, d/q, l/i;
+  - pruebas: 10 tipos más como venían, 9 renglones reales de PDE y uno con
+    números que no son autorización.

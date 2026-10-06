@@ -530,12 +530,32 @@ def _ultimos9(token: str) -> str:
     return d[-9:] if len(d) >= 9 else d
 
 
+# La otra forma del PDE de NUEVA EPS: «No. Autorización: (POS - 11587) P016 -
+# 317692754». En la corrida real del 06-10-2026, 602 PDE salían sin
+# autorización por esto. Se ancla en el «(POS» y no en la palabra, que el OCR a
+# veces cambia o borra («Autonzación», «NO REPORTADO & (POS - 10693) P016 - …»),
+# y se toma el primer número de 8 a 12 cifras que le sigue en ese renglón. Si el
+# OCR también deformó el «(POS» («¿POS - 11587)», «(PDS - 8354)», «(P05 •• 8612)»,
+# «IPOS - 8973)»), se reconoce por lo que lo sigue: un número corto y el «)».
+_RE_POS = re.compile(
+    r"(?:\(\s*P[O0]S\b|[(\[{¿I1|]\s*P[O0DC][S5]\s*[^\w\n]{0,4}\s*\d{3,6}\s*[)\]}1I|])"
+    r"([^\n]{0,40})",
+    re.I,
+)
+_RE_NUM_AUT = re.compile(r"(?<!\d)\d{8,12}(?!\d)")
+
+
 def extraer_autorizaciones(texto: str) -> list[str]:
     """TODAS las autorizaciones del soporte, cada una reducida a sus últimos 9
     dígitos, sin repetir y en orden de aparición."""
+    hallazgos = [(m.start(), m.group(1)) for m in _RE_AUT.finditer(texto)]
+    for m in _RE_POS.finditer(texto):
+        numero = _RE_NUM_AUT.search(m.group(1))
+        if numero:
+            hallazgos.append((m.start(), numero.group(0)))
     vistas, out = set(), []
-    for m in _RE_AUT.finditer(texto):
-        v = _ultimos9(m.group(1))
+    for _pos, token in sorted(hallazgos):
+        v = _ultimos9(token)
         if v and v not in _INSTITUCIONALES and v not in vistas:
             vistas.add(v)
             out.append(v)
@@ -1355,27 +1375,29 @@ _RE_PACIENTE_FEV = re.compile(r"\bPaciente\s*[:;.]?\s*(\d{5,20})\b(?![.,]\d)", r
 _RE_FIN_PACIENTE_FEV = re.compile(r"\bC\S?DIGO\s+NOMBRE\b", re.I)
 # Lo que el OCR deja entre el número y el nombre: «|», a veces leído «l» o «1».
 _RE_SEPARADOR_FEV = re.compile(r"^\s*(?:[|¦!:;\-]+|[lI1](?=\s))\s*")
-# El tipo de documento, escrito por el DGH en una sola palabra. Se busca sin
-# tildes y en mayúscula, porque el OCR en inglés cambia las tildes («Cédula»
-# sale «Cedula» o «C6dula»). OJO: en la corrida real solo se vio la cédula de
-# ciudadanía; las demás siguen la misma forma, sin comprobar con una factura
-# real. Una que no esté aquí queda con «?» y se avisa en FUENTES.
+# El tipo de documento, escrito por el DGH en palabras. Se busca sin tildes y
+# en mayúscula. Visto en las 1.569 facturas de la corrida real (06-10-2026):
+# «CédulaCiudadanía», «Cédula_Ciudadanía», «Tarjeta_de_Identidad»,
+# «Certificado_Nacido_vivo», «Permiso_proteccion_temporal», y lo que hace el
+# OCR en inglés: «Tarjetaldentidad» (la I leída l), «CéqulaCiudadania» (la d
+# leída q), «Saivoconducto». Una que no esté aquí queda con «?» y se avisa.
+_SEP_TIPO = r"[\s_]*"
 _TIPOS_DOC_FEV = tuple(
-    (codigo, re.compile(patron))
+    (codigo, re.compile(patron.replace("~", _SEP_TIPO)))
     for codigo, patron in (
-        ("CC", r"C\S?DULA\s?(?:DE\s?)?CIUDADAN"),
-        ("CE", r"C\S?DULA\s?(?:DE\s?)?EXTRANJER"),
-        ("TI", r"TARJETA\s?(?:DE\s?)?IDENTIDAD"),
-        ("RC", r"REGISTRO\s?CIVIL"),
-        ("CN", r"NACIDO\s?VIVO"),
+        ("CC", r"C\S{0,3}ULA~(?:DE~)?CIUDADAN"),
+        ("CE", r"C\S{0,3}ULA~(?:DE~)?EXTRANJER"),
+        ("TI", r"TARJETA~(?:DE~)?[IL1]DENTIDAD"),
+        ("RC", r"REGISTRO~(?:DE~)?CIVIL"),
+        ("CN", r"NACIDO~VIVO"),
         ("PA", r"PASAPORTE"),
-        ("PE", r"PERMISO\s?ESPECIAL"),
-        ("PT", r"PERMISO\s?(?:POR\s?)?PROTECCI"),
-        ("SC", r"SALVO\s?CONDUCTO"),
-        ("CD", r"CARN\S?\s?DIPLOM"),
-        ("MS", r"MENOR\s?SIN\s?IDENTIFIC"),
-        ("AS", r"ADULTO\s?SIN\s?IDENTIFIC"),
-        ("DE", r"DOCUMENTO\s?EXTRANJER"),
+        ("PE", r"PERMISO~ESPECIAL"),
+        ("PT", r"PERMISO~(?:POR~|DE~)?PROTECCI"),
+        ("SC", r"SA[IL1]VO~CONDUCTO"),
+        ("CD", r"CARN\S?~DIPLOM"),
+        ("MS", r"MENOR~SIN~[IL1]DENTIFIC"),
+        ("AS", r"ADULTO~SIN~[IL1]DENTIFIC"),
+        ("DE", r"DOCUMENTO~EXTRANJER"),
     )
 )
 

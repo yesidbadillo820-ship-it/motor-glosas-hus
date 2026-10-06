@@ -903,6 +903,18 @@ class TestElPacienteDeLaFactura:
             ("SalvoConducto", "SC"),
             ("MenorSinIdentificación", "MS"),
             ("AdultoSinIdentificación", "AS"),
+            # Como venían en las 1.569 facturas reales del 06-10-2026: con guion
+            # bajo, y con lo que cambia el OCR en inglés (I→l, d→q, l→i).
+            ("Cédula_Ciudadanía", "CC"),
+            ("Cédula_Ciudadania", "CC"),
+            ("CéqulaCiudadania", "CC"),
+            ("Céqdula_Ciudadania", "CC"),
+            ("Tarjeta_de_Identidad", "TI"),
+            ("Tarjetaldentidad", "TI"),
+            ("Certificado_Nacido_Vivo", "CN"),
+            ("Certificado_Nacido_vivo", "CN"),
+            ("Permiso_proteccion_temporal", "PT"),
+            ("Saivoconducto", "SC"),
         ],
     )
     def test_el_tipo_de_documento_escrito_en_palabras(self, palabra, codigo):
@@ -949,6 +961,36 @@ class TestLasAutorizacionesDelPdeEscaneado:
         texto = _PDE_OCR.format(tipo="CC", doc="1098000111", a1="317000999")
         assert mod.extraer_autorizaciones(texto) == ["317000999"]  # ni POSTVENTA ni la cuenta
         assert mod.extraer_documento(texto) == ("CC", "1098000111")
+
+    @pytest.mark.parametrize(
+        "renglon",
+        [
+            # La otra forma del PDE: 602 salían sin autorización en la corrida
+            # real del 06-10-2026. Con lo que el OCR le hace al renglón.
+            "No. Autorización: (POS - 11587) P016 - 317000999 Impresa el",
+            "No. Autonzacién, (POS-9153) P016-317000999 $",
+            "NO REPORTADO & (POS - 10693) P016 - 317000999 EPS",
+            "No. Autorizacién: (POS ~ 11587) PO16 - 317000999",
+            "No. Autorizacion: (PCS - 8761) P016 317000999",
+            "No. Autorización: ¿POS - 11587) P016 • 317000999",
+            "No. Aulonzacion: (P05 •• 8612) P016 - 317000999",
+            "No. A si6n: {POS - 5903) PO16 - 317000999 Afiliado",
+            "NO REPORTADO No. Autorizacidt IPOS - 8973) P016 - 317000999",
+        ],
+    )
+    def test_la_otra_forma_del_pde(self, renglon):
+        mod = _cargar()
+        assert mod.extraer_autorizaciones(renglon) == ["317000999"]
+
+    def test_no_toma_numeros_que_no_son_autorizacion(self):
+        mod = _cargar()
+        texto = (
+            "Teléfono Afiliado: (7)-3000000003 Celular Afiliado: 3000000003\n"
+            "POSTVENTA CNP -\n394000555\n"
+            "Referencia - Cuenta Médica: 0746-394000777\n"
+            "TIPOS DE SERVICIO 3101 CONSULTA 890201\n"
+        )
+        assert mod.extraer_autorizaciones(texto) == []
 
     @pytest.mark.parametrize("escrito", ["Autorizacién", "Autorizaci6n", "AUTORIZACION"])
     def test_cualquier_forma_de_la_o(self, escrito):
