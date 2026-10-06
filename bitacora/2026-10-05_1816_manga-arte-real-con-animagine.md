@@ -234,6 +234,45 @@ es la cara de Nerea.
 cara de Tobías (`referencias/tobias_s4204.webp`, anotada en
 `personajes.json`). Su viñeta sola, p2.2, quedó en cola detrás de las de
 Nerea (`cap1/gen/trabajos_cap1_c.json`).
+Se fusionó como el PR #904.
+
+**06-10-2026, 22:00: el autor delega la escogencia.** «No te detengas por
+nada. Hasta ahora las recomendaciones que me has hecho de las imágenes son
+las que me han gustado, así que confío en ti y en que escogerás las
+mejores. Sigue trabajando, no importa el tiempo que demores.»
+- Desde aquí Claude escoge la cara de Boudica y la mejor versión de cada
+  viñeta, y deja anotado por qué en cada caso.
+- Las tres dudas de guion que seguían abiertas se resolvieron con la
+  opción por defecto, y quedan anotadas para que el autor las cambie si
+  quiere:
+  - Tobías sale más sereno en p6.2.
+  - La espada de Musashi va envainada en p13.2.
+  - Catalina está de pie en p11.1.
+  - La lectura va de izquierda a derecha.
+- Quedó en cola la tanda E (`cap1/gen/trabajos_cap1_e.json`): las 9
+  viñetas «de varios personajes».
+  - El guion ya resolvía casi todas con un personaje en foco y el otro
+    fuera de cuadro o de espaldas. Por eso cada una lleva la cara de
+    referencia del personaje en foco.
+  - Solo p8.3, la del grupo, va sin referencia.
+  - Las difíciles llevan 4 versiones en vez de 3.
+
+**06-10-2026, 22:45: la cara de Boudica, escogida por Claude.** Salieron
+las cuatro y se escogió la **1404**
+(`referencias/boudica_s1404.webp`, anotada en `personajes.json`).
+- Es la que más se ajusta a la ficha: cicatriz en la cara, pecas,
+  mandíbula marcada, torque, broche del manto y ojos verdes. También es
+  la que más aparenta los cuarenta y tantos años.
+- Las otras se veían más jóvenes. La 1402 además resaltaba el pecho, que
+  es justo lo que el negativo intenta evitar.
+- En gris el pelo de la 1404 sale oscuro. A color sería castaño oscuro,
+  no pelirrojo; en el manga en blanco y negro no se nota. La 1401 tiene el
+  tono más rojizo, por si el autor prefiere esa.
+- Sus 4 viñetas (p7.1, p7.2, p8.1 y p13.3) quedaron en cola al final
+  (`cap1/gen/trabajos_cap1_d.json`).
+- La cola completa, en orden: A (16 viñetas, empezó a las 22:45), B
+  (Nerea), C (Tobías), E (varios personajes) y D (Boudica). Son 35
+  viñetas y 109 versiones.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -247,11 +286,10 @@ Nerea (`cap1/gen/trabajos_cap1_c.json`).
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
-- **Que el autor escoja la cara de Boudica.** Nerea ya está (la 4103) y
-  Tobías también (la 4204). Con eso se arman sus viñetas solas y las de
-  varios personajes. Para las de varios personajes falta decidir cómo
-  fijar dos caras a la vez: con máscaras de IP-Adapter, o sin referencia y
-  escogiendo la mejor versión.
+- **Revisar cada viñeta a medida que salga** contra su «qué revisar»,
+  escoger la mejor versión, anotar por qué y volver a dibujar las que
+  salgan mal. Ya están las caras de Nerea (4103), Tobías (4204) y
+  Boudica (1404).
 - **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo. Si
   la máquina se apaga, relanzar la cola: el generador retoma solo.
   Alejandro, Juana y Musashi ya tienen ilustración del autor
@@ -278,4 +316,6 @@ Nerea (`cap1/gen/trabajos_cap1_c.json`).
   `archivista_nerea` de `personajes.json` y fila nueva en el README.
 - 06-10: `animagine/referencias/tobias_s4204.webp` (nuevo, 300 KB) y campo
   `referencia_aprobada` en la entrada `tobias`.
+- 06-10: `animagine/referencias/boudica_s1404.webp` (nuevo) y campo
+  `referencia_aprobada` en la entrada `boudica`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
