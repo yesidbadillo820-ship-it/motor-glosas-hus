@@ -333,9 +333,12 @@ def _lang_ocr() -> str:
 # del HUS se quedó sin memoria («MemoryError»). Una hoja carta a 200 dpi mide
 # 2.200 px y no cambia; la gigante, con el tope, gasta lo mismo que una carta.
 _MAX_LADO_OCR = 2500
+# La segunda lectura, más fina (300 dpi), de los PDE donde no salió la
+# autorización (`--ocr-fino`): una hoja carta mide 3.300 px y cabe.
+_MAX_LADO_OCR_FINO = 3600
 
 
-def _ocr_pagina(pg) -> str | None:
+def _ocr_pagina(pg, dpi: int = 200) -> str | None:
     """OCR de una página (imagen). '' si no hay Tesseract/Pillow o la hoja no
     trae letras; None si el OCR falló (falta de memoria, Tesseract caído)."""
     lang = _lang_ocr()
@@ -349,7 +352,8 @@ def _ocr_pagina(pg) -> str | None:
         return ""
     try:
         lado = max(pg.rect.width, pg.rect.height) or 1
-        zoom = min(200 / 72, _MAX_LADO_OCR / lado)
+        tope = _MAX_LADO_OCR if dpi <= 200 else _MAX_LADO_OCR_FINO
+        zoom = min(dpi / 72, tope / lado)
         # En gris y sin pasar por PNG: un tercio de la memoria y el mismo texto.
         pix = pg.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csGRAY, alpha=False)
         img = Image.frombytes("L", (pix.width, pix.height), pix.samples)
@@ -359,7 +363,11 @@ def _ocr_pagina(pg) -> str | None:
 
 
 def _texto_pdf(
-    ruta: Path, ocr: bool = True, max_ocr_pag: int = 20, fallas: list[str] | None = None
+    ruta: Path,
+    ocr: bool = True,
+    max_ocr_pag: int = 20,
+    fallas: list[str] | None = None,
+    dpi: int = 200,
 ) -> str:
     """Texto del PDF. Si una página no trae capa de texto pero sí imágenes,
     se lee con OCR (hasta max_ocr_pag páginas, que es lo lento).
@@ -391,7 +399,7 @@ def _texto_pdf(
                 except Exception:
                     tiene_img = False
                 if tiene_img:
-                    t_ocr = _ocr_pagina(pg)
+                    t_ocr = _ocr_pagina(pg, dpi)
                     if t_ocr is None:
                         fallas.append(f"{ruta.name}: falló el OCR de la hoja {n}")
                     elif t_ocr.strip():
@@ -543,6 +551,15 @@ _RE_POS = re.compile(
     re.I,
 )
 _RE_NUM_AUT = re.compile(r"(?<!\d)\d{8,12}(?!\d)")
+# El OCR a veces parte el número con espacios: «(POS) 52 51-321 3461 68».
+_RE_CIFRAS_PARTIDAS = re.compile(r"(?<!\d)\d{1,4}(?: \d{1,4}){1,4}(?!\d)")
+
+
+def _pegar_cifras(m: re.Match) -> str:
+    grupos = m.group(0).split(" ")
+    if [len(g) for g in grupos] == [2, 2, 4]:  # una fecha («12 06 2026»), no un número
+        return m.group(0)
+    return "".join(grupos)
 
 
 def extraer_autorizaciones(texto: str) -> list[str]:
@@ -550,7 +567,7 @@ def extraer_autorizaciones(texto: str) -> list[str]:
     dígitos, sin repetir y en orden de aparición."""
     hallazgos = [(m.start(), m.group(1)) for m in _RE_AUT.finditer(texto)]
     for m in _RE_POS.finditer(texto):
-        numero = _RE_NUM_AUT.search(m.group(1))
+        numero = _RE_NUM_AUT.search(_RE_CIFRAS_PARTIDAS.sub(_pegar_cifras, m.group(1)))
         if numero:
             hallazgos.append((m.start(), numero.group(0)))
     vistas, out = set(), []
@@ -697,9 +714,11 @@ def _pde_primero(pdfs: list[Path]) -> list[Path]:
     return sorted(pdfs, key=lambda p: 0 if p.name.upper().startswith("PDE") else 1)
 
 
-def _texto_soportes(pdfs: list[Path], fallas: list[str] | None = None) -> str:
-    """Texto de los soportes (OPF/PDE), uno tras otro (lo lento: va con OCR)."""
-    textos = (_texto_pdf(p, fallas=fallas) for p in _pde_primero(pdfs))
+def _texto_soportes(pdfs: list[Path], fallas: list[str] | None = None, fino: bool = False) -> str:
+    """Texto de los soportes (OPF/PDE), uno tras otro (lo lento: va con OCR).
+    `fino`: las primeras 4 hojas a 300 dpi, para el número que no salió."""
+    opciones = {"dpi": 300, "max_ocr_pag": 4} if fino else {}
+    textos = (_texto_pdf(p, fallas=fallas, **opciones) for p in _pde_primero(pdfs))
     return "\n".join(t for t in textos if t.strip())
 
 
@@ -1047,6 +1066,7 @@ def procesar(
     salida: Path,
     limite: int | None = None,
     trabajadores: int | None = None,
+    ocr_fino: bool = False,
 ) -> int:
     from openpyxl import load_workbook
     from openpyxl.styles import Font, PatternFill
@@ -1063,7 +1083,9 @@ def procesar(
     if fila_cab is None:
         formato = detectar_formato_2026(ws)
         if formato is not None:
-            return procesar_2026(wb, ws, formato, soportes_base, salida, limite, trabajadores)
+            return procesar_2026(
+                wb, ws, formato, soportes_base, salida, limite, trabajadores, ocr_fino
+            )
         sys.stderr.write(
             "ERROR: no encontre la cabecera en el Excel: ni FACTURA / FAC (formato viejo)\n"
             "       ni los bloques SOPORTES FEV / SOPORTES PDE / RIPS - JSON (formato 2026).\n"
@@ -1920,7 +1942,10 @@ def _leer_trabajo(trabajo: tuple) -> tuple[str, str, list[str]]:
     pdfs = [Path(r) for r in rutas]
     fallas: list[str] = []
     try:
-        texto = _texto_fev(pdfs, fallas) if "FEV" in clase else _texto_soportes(pdfs, fallas)
+        if "FEV" in clase:
+            texto = _texto_fev(pdfs, fallas)
+        else:
+            texto = _texto_soportes(pdfs, fallas, fino="FINO" in clase)
     except Exception as exc:
         return llave, "", [f"{type(exc).__name__} al leer {', '.join(p.name for p in pdfs)}"]
     return llave, texto, fallas
@@ -1996,8 +2021,12 @@ def procesar_2026(
     salida: Path,
     limite: int | None = None,
     trabajadores: int | None = None,
+    ocr_fino: bool = False,
 ) -> int:
-    """Llena los bloques FEV / PDE / RIPS - JSON y la columna AFILIACION POR SAT."""
+    """Llena los bloques FEV / PDE / RIPS - JSON y la columna AFILIACION POR SAT.
+
+    `ocr_fino`: los PDE donde no salió ninguna autorización se vuelven a leer
+    a 300 dpi (solo esos), y ese texto se suma al que ya había."""
     import time
     from datetime import datetime
 
@@ -2091,6 +2120,15 @@ def procesar_2026(
             return incompletas[cache._llave(clase, pdfs)]
         return cache.obtener(clase, pdfs, leer)
 
+    clase_fina = _clase_lectura("PDE-FINO")
+
+    def texto_fino(pdfs: list[Path]) -> str:
+        if not pdfs:
+            return ""
+        llave = cache._llave(clase_fina, pdfs)
+        fino = cache.datos.get(llave, incompletas.get(llave))
+        return fino if isinstance(fino, str) else ""
+
     def datos_del_pde(pdfs: list[Path]) -> dict:
         # el PDE del caché de antes, si no hay un texto leído que lo reemplace
         llave = cache._llave(clase_pde, pdfs) if pdfs else ""
@@ -2099,7 +2137,9 @@ def procesar_2026(
             viejo = cache.pde_anterior(pdfs)
             if viejo:
                 return viejo
-        return datos_soportes(texto_de(clase_pde, pdfs, _texto_soportes), pdfs)
+        texto = texto_de(clase_pde, pdfs, _texto_soportes)
+        fino = texto_fino(pdfs)
+        return datos_soportes(f"{texto}\n{fino}" if fino.strip() else texto, pdfs)
 
     plan = []
     for fila, fac, envio, fecha_rad, _fecha_fac in facturas:
@@ -2151,6 +2191,39 @@ def procesar_2026(
             cache.guardar()
             guardado = time.time()
     cache.guardar()
+
+    if ocr_fino:
+        # Segunda lectura, más fina, solo de los PDE donde no salió ninguna
+        # autorización (y que no son una afiliación por SAT).
+        finos, vistos_finos = [], set()
+        for _fila, _fac, _envio, paq in plan:
+            pdfs = paq["pde"]
+            if not pdfs:
+                continue
+            llave = cache._llave(clase_pde, pdfs)
+            texto = cache.datos.get(llave, incompletas.get(llave))
+            if not isinstance(texto, str) or not texto.strip():
+                continue
+            if extraer_autorizaciones(texto) or validacion_sat(texto)["es_sat"]:
+                continue
+            llave_fina = cache._llave(clase_fina, pdfs)
+            if llave_fina in cache.datos or llave_fina in vistos_finos:
+                continue
+            vistos_finos.add(llave_fina)
+            finos.append((llave_fina, clase_fina, tuple(str(p) for p in pdfs)))
+        print(
+            f"  [2b] Volviendo a leer con más detalle (300 dpi) {len(finos)} PDE"
+            " sin autorización...",
+            flush=True,
+        )
+        for i, (llave, texto, fallas) in enumerate(_leer_en_paralelo(finos, n_trab), 1):
+            if fallas:
+                incompletas[llave] = texto
+            else:
+                cache.datos[llave] = texto
+            if i % 10 == 0 or i == len(finos):
+                print(f"    [{i:>5}/{len(finos)}] PDE releídos", flush=True)
+        cache.guardar()
 
     print("  [3/3] Llenando el Excel factura por factura...", flush=True)
     inicio = time.time()
@@ -2397,6 +2470,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Cuántos PDF leer a la vez (por defecto, uno por núcleo, máximo 4).",
     )
+    parser.add_argument(
+        "--ocr-fino",
+        action="store_true",
+        help="Vuelve a leer a 300 dpi solo los PDE donde no salió la autorización.",
+    )
     args = parser.parse_args(argv)
 
     excel = Path(args.excel).expanduser()
@@ -2412,7 +2490,13 @@ def main(argv: list[str] | None = None) -> int:
     sbase = _limpiar_base(args.soportes_base)
     salida = args.salida or excel.with_name(excel.stem + "_AUDITADO.xlsx")
     return procesar(
-        excel, fbase, sbase, salida, limite=args.limite or None, trabajadores=args.trabajadores
+        excel,
+        fbase,
+        sbase,
+        salida,
+        limite=args.limite or None,
+        trabajadores=args.trabajadores,
+        ocr_fino=args.ocr_fino,
     )
 
 

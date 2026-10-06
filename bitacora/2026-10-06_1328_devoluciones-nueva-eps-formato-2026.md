@@ -181,9 +181,15 @@ nombres con Ñ o tilde de los escaneados saldrían bien escritos.
 
 #### PENDIENTE
 
-- **Volver a llenar el Excel con el lector corregido.** No relee ningún PDF:
-  todo el texto está en el caché, y tarda unos 3 minutos. Después, enviarlo a
-  gerencia.
+- **El Excel ya se volvió a llenar con el lector corregido:** FEV con «?», 1;
+  PDE sin autorización, 73 (4 sin PDE, 5 afiliaciones por SAT y unos 68 con
+  el número ilegible a 200 dpi).
+  - Corrección: antes se había dicho que 66 eran de SAT, y eran 5. Se
+    habían contado mal.
+  - Yesid pidió sacar los que faltan: se agregó `--ocr-fino`, que relee a
+    300 dpi solo esos PDE.
+  - Falta ver cuántos se recuperan en su PC. Los que tengan el número tapado
+    o dañado seguirán sin salir, y FUENTES lo dice.
 - **Mirar a ojo las ~92 facturas** cuya autorización del PDE no es la del
   JSON. En 46 la diferencia es de una o dos cifras.
 - **La ventana «tesseract.exe – Error de la aplicación»** deja trabado al
@@ -275,3 +281,12 @@ nombres con Ñ o tilde de los escaneados saldrían bien escritos.
     OCR: I/l/1, d/q, l/i;
   - pruebas: 10 tipos más como venían, 9 renglones reales de PDE y uno con
     números que no son autorización.
+- **Relectura fina (06-10, tarde):**
+  - `--ocr-fino`: los PDE sin autorización (que no son de SAT) se releen a
+    300 dpi, con hasta 4 hojas y el tope `_MAX_LADO_OCR_FINO` (3.600 px);
+  - el texto se guarda con la llave `TEXTO-PDE-FINO@…` y se suma al de 200
+    dpi;
+  - `_RE_CIFRAS_PARTIDAS`/`_pegar_cifras` juntan el número que el OCR partió
+    con espacios, pero no una fecha;
+  - pruebas: `TestLaLecturaFinaDeLosPdeSinAutorizacion` y la del número
+    partido.

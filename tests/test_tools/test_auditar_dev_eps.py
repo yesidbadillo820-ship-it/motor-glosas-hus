@@ -982,6 +982,14 @@ class TestLasAutorizacionesDelPdeEscaneado:
         mod = _cargar()
         assert mod.extraer_autorizaciones(renglon) == ["317000999"]
 
+    def test_el_numero_partido_por_el_ocr(self):
+        mod = _cargar()
+        renglon = "N° Autorizacion: (POS) 52 51-321 3461 68 Impresa"
+        assert mod.extraer_autorizaciones(renglon) == ["321346168"]
+        # una fecha partida no es una autorización
+        renglon = "No. Autorización: (POS - 11587) P016 - ilegible 12 06 2026"
+        assert mod.extraer_autorizaciones(renglon) == []
+
     def test_no_toma_numeros_que_no_son_autorizacion(self):
         mod = _cargar()
         texto = (
@@ -1406,3 +1414,47 @@ class TestLaMemoriaDelPc:
         assert "Al PC le faltó memoria" in capsys.readouterr().out and otros == []
         mod._aviso_de_hilo(SimpleNamespace(exc_type=ValueError))  # los demás, como siempre
         assert len(otros) == 1
+
+
+class TestLaLecturaFinaDeLosPdeSinAutorizacion:
+    """06-10-2026: con el lector corregido quedaron 68 PDE escaneados con la
+    palabra «Autorización» pero el número ilegible a 200 dpi. Con `--ocr-fino`
+    se vuelven a leer a 300 dpi solo esos, y lo leído se suma."""
+
+    def test_relee_solo_los_pde_sin_autorizacion_y_lo_guarda(self, tmp_path, monkeypatch):
+        mod = _cargar()
+        base = _radicacion_de_una(
+            tmp_path,
+            _FEV_DGH_TEXTO.format(
+                fac="HUS563712", nombre="LAURA SOFIA ORTIZ PRADA", tipo="Cédula_Ciudadanía",
+                doc="1098000111",
+            ),
+            "NUEVA EPS - AUTORIZACION DE SERVICIOS\nAfiliado: CC 1098000111 DE PRUEBA\n"
+            "No. Autorizacion: (POS - 11587) P016 - ausanercyy\n",
+            [("CC", "1098000111", ["317000999"])],
+        )  # fmt: skip
+        excel = tmp_path / "NUEVA_EPS_DEV.xlsx"
+        _excel_2026(excel, _FACTURAS_2026[:1])
+        salida = tmp_path / "OUT.xlsx"
+        assert mod.procesar(excel, tmp_path, base, salida, trabajadores=1) == 0
+        from openpyxl import load_workbook
+
+        assert load_workbook(salida).active["P3"].value is None  # a 200 dpi no salió
+
+        finas = []
+        original = mod._texto_pdf
+
+        def a_300_se_lee(p, *a, **k):
+            if k.get("dpi") == 300:
+                finas.append(p.name)
+                return "No. Autorización: (POS - 11587) P016 - 317000999"
+            return original(p, *a, **k)
+
+        monkeypatch.setattr(mod, "_texto_pdf", a_300_se_lee)
+        assert mod.procesar(excel, tmp_path, base, salida, trabajadores=1, ocr_fino=True) == 0
+        assert finas == ["PDE_900006037_HUS563712.pdf"]  # solo el PDE sin autorización
+        assert load_workbook(salida).active["P3"].value == "317000999"
+
+        finas.clear()  # la próxima corrida, aun sin la opción, ya la tiene
+        assert mod.procesar(excel, tmp_path, base, salida, trabajadores=1) == 0
+        assert finas == [] and load_workbook(salida).active["P3"].value == "317000999"
