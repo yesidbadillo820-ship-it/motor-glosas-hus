@@ -1195,7 +1195,11 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
   border-left:1px solid var(--border);display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.18)}
 .mesa-drawer-caja header{display:flex;justify-content:space-between;align-items:center;gap:1rem;
   padding:.9rem 1.1rem;border-bottom:1px solid var(--border)}
-.mesa-dr-cod{margin-left:.5rem;font-size:.76rem;color:var(--text3)}
+.mesa-dr-cod{margin-left:.5rem;font-size:.76rem;color:rgba(255,255,255,.78)}
+/* El <header> del panel y del visor toma la franja azul de la cabecera del
+   motor (regla global `header{}`); sin esto, la factura se pintaba en letra
+   oscura sobre azul y casi no se leía (captura de Yesid, 06-10-2026). */
+.mesa-drawer-caja header,.mesa-visor-caja header{color:#fff;height:auto;min-height:52px}
 .mesa-drawer-cuerpo{flex:1;overflow-y:auto;padding:1.1rem;font-size:.82rem;line-height:1.5}
 .mesa-dr-seccion{margin-bottom:1.2rem}
 .mesa-dr-seccion h4{margin:0 0 .45rem;font-size:.78rem;text-transform:uppercase;letter-spacing:.04em;color:var(--text3)}
@@ -1220,6 +1224,32 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 @keyframes mesa-gira{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.mesa-spinner{animation-duration:2.5s}}
 .mesa-dr-arch:last-child{border-bottom:0}
+/* Visor de soportes de la mesa (06-10-2026): «una opción para ver esos
+   archivos ahí mismo». Va encima del panel, a pantalla casi completa. */
+.mesa-dr-ver{border:1px solid var(--border);background:var(--bg-card);color:var(--sds-accent,#1d4ed8);
+  border-radius:var(--r-sm,6px);padding:.08rem .45rem;font-size:.7rem;cursor:pointer;white-space:nowrap}
+.mesa-dr-ver:hover{background:var(--bg)}
+.mesa-dr-arch .nombre{flex:1;min-width:0;overflow-wrap:anywhere}
+.mesa-visor[hidden]{display:none}
+.mesa-visor{position:fixed;inset:0;z-index:2100;display:flex;align-items:center;justify-content:center}
+.mesa-visor-fondo{position:absolute;inset:0;background:rgba(0,0,0,.55)}
+.mesa-visor-caja{position:relative;width:min(1400px,96vw);height:92vh;background:var(--bg-card);
+  border-radius:var(--r-lg);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.mesa-visor-caja header{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding:.6rem .9rem;border-bottom:1px solid var(--border)}
+.mesa-visor-caja header b{flex:1;min-width:200px;overflow-wrap:anywhere;font-size:.85rem}
+.mesa-visor-cuerpo{flex:1;display:grid;grid-template-columns:260px 1fr;min-height:0}
+.mesa-visor-lista{overflow-y:auto;border-right:1px solid var(--border);padding:.4rem;font-size:.74rem}
+.mesa-visor-lista button{display:block;width:100%;text-align:left;border:0;background:none;padding:.35rem .45rem;
+  border-radius:var(--r-sm,6px);cursor:pointer;color:var(--text);overflow-wrap:anywhere}
+.mesa-visor-lista button.activo{background:color-mix(in srgb,var(--sds-accent,#1d4ed8) 14%,transparent);font-weight:600}
+.mesa-visor-lista small{color:var(--text3)}
+.mesa-visor-lienzo{min-height:0;overflow:auto;background:var(--bg);display:flex}
+.mesa-visor-lienzo iframe{flex:1;width:100%;height:100%;border:0;background:#fff}
+.mesa-visor-lienzo img{max-width:100%;margin:auto;display:block}
+.mesa-visor-lienzo pre{flex:1;margin:0;padding:.8rem;font-size:.74rem;white-space:pre-wrap;overflow-wrap:anywhere}
+.mesa-visor-aviso{margin:auto;padding:1.2rem;max-width:520px;text-align:center;color:var(--text2);line-height:1.5}
+@media (max-width:760px){.mesa-visor-cuerpo{grid-template-columns:1fr;grid-template-rows:140px 1fr}
+  .mesa-visor-lista{border-right:0;border-bottom:1px solid var(--border)}}
 .mesa-dr-com{border-left:2px solid var(--c-teal2);padding:.35rem .6rem;margin-bottom:.5rem;background:var(--bg)}
 .mesa-dr-com small{color:var(--text3);display:block;font-size:.7rem}
 .stat-row{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
@@ -4690,7 +4720,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <ol style="margin:.2rem 0 0 1.1rem;padding:0;font-size:.82rem;line-height:1.55">
             <li><b>Suba la hoja de trabajo</b> que manda el ingeniero (o un acta ya empezada) en «Armar el acta».</li>
             <li><b>Abra la mesa en pantalla</b> y trabaje renglón por renglón con la EPS: cada cambio se guarda solo.</li>
-            <li><b>Descargue el acta</b> al terminar.</li>
+            <li><b>Descargue el acta</b> al terminar: en Excel o en PDF para firmar, como el acta N° 868.</li>
           </ol>
         </div>
 
@@ -4770,7 +4800,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
                   Se escribe como en Colombia: <code>25.100</code>. Los botones «Acepta todo», «Levanta todo» y «Ratifica todo» ponen todo lo por conciliar en esa casilla.</li>
                 <li>Un renglón está <b>sin decidir</b> hasta que se escriba algo en él. Escriba en <b>Texto de la conciliación</b> lo que se acordó; si el hospital acepta, ese texto va también a la observación de la nota crédito. <b>Refacturar</b> es lo que se vuelve a facturar.</li>
                 <li>Si la mesa trae varias facturas, use el <b>filtro</b> de arriba de la tabla para trabajar una por una, o ver solo lo que falta decidir.</li>
-                <li>Antes de descargar, escriba <b>quién firma el acta</b> (abajo de la tabla). Al terminar: <b>Descargar acta completa</b> (el acta para firmar) o <b>Descargar Excel optimizado</b> (con el resultado de cada renglón y la hoja de revisión).</li>
+                <li>Antes de descargar, escriba <b>quién firma el acta</b> (abajo de la tabla). Al terminar: <b>Descargar acta completa</b> (el Excel del acta), <b>Descargar acta en PDF</b> (para firmar, como el acta N° 868) o <b>Descargar Excel optimizado</b> (con el resultado de cada renglón y la hoja de revisión).</li>
               </ol>
             </details>
             <!-- Pedido de Yesid (06-10-2026): «me gustaría que esta parte
@@ -4822,6 +4852,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
             </details>
             <div class="auto-acciones" style="margin-top:.7rem">
               <button class="btn btn-primary btn-sm" onclick="mesaDescargar()">Descargar acta completa</button>
+              <button class="btn btn-sm" style="background:#033783;color:#fff" onclick="mesaDescargarPdf()" title="El acta para firmar, en PDF, como el acta N° 868: con los logos, el encabezado, la tabla, el total y las firmas">Descargar acta en PDF</button>
               <button class="btn btn-sm" onclick="mesaDescargarOptimizada()" title="La misma acta con el resultado de cada renglón y la hoja REVISION con lo que falta antes de firmar">Descargar Excel optimizado</button>
               <button class="btn btn-sm" style="background:#059669;color:#fff" onclick="mesaCerrar()">Cerrar la mesa</button>
               <span id="mesa-estado" class="auto-estado" style="align-self:center"></span>
@@ -4845,6 +4876,25 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           </aside>
         </div>
 
+        <!-- Visor de soportes (06-10-2026): el gestor abre los soportes de la
+             factura ahí mismo, en la audiencia, sin salir de la mesa. -->
+        <div id="mesa-visor" class="mesa-visor" hidden>
+          <div class="mesa-visor-fondo" onclick="mesaVisorCerrar()"></div>
+          <section class="mesa-visor-caja" role="dialog" aria-label="Visor de soportes">
+            <header>
+              <b id="mesa-visor-titulo">—</b>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="mesaVisorMover(-1)" title="El archivo anterior de la lista">◀ Anterior</button>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="mesaVisorMover(1)" title="El archivo siguiente de la lista">Siguiente ▶</button>
+              <button class="btn btn-ghost btn-sm" type="button" onclick="mesaVisorDescargar()">Descargar</button>
+              <button class="btn btn-primary btn-sm" type="button" onclick="mesaVisorCerrar()">Cerrar</button>
+            </header>
+            <div class="mesa-visor-cuerpo">
+              <nav class="mesa-visor-lista" id="mesa-visor-lista" aria-label="Soportes de la factura"></nav>
+              <div class="mesa-visor-lienzo" id="mesa-visor-lienzo"></div>
+            </div>
+          </section>
+        </div>
+
         <!-- El acta que se trabaja en Excel en la audiencia: se cuadra sola,
              vuelve optimizada y sale el acta firmable. -->
         <div class="form-card" style="margin-bottom:1rem">
@@ -4862,7 +4912,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div class="auto-acciones" style="margin-top:.6rem">
             <button class="btn btn-ghost btn-sm" id="actax-btn-rev" onclick="actaxRevisar()">Revisar cuadre</button>
             <button class="btn btn-primary btn-sm" id="actax-btn-exc" onclick="actaxOptimizar()">Descargar Excel optimizado</button>
-            <button class="btn btn-sm" style="background:#059669;color:#fff" id="actax-btn-pdf" onclick="actaxPdf()">Acta firmable (PDF)</button>
+            <button class="btn btn-sm" style="background:#059669;color:#fff" id="actax-btn-pdf" onclick="actaxPdf()" title="El acta para firmar, en PDF, como el acta N° 868">Acta firmable (PDF)</button>
           </div>
           <div class="auto-estado" id="actax-estado" style="margin-top:.4rem"></div>
         </div>
@@ -27501,7 +27551,7 @@ function mesaPintarPanel(d){
   }
 
   h += '<div class="mesa-dr-seccion"><h4>Soportes de la factura</h4><div class="mesa-dr-caja">'
-     + mesaPintarSoportes(d.soportes) + '</div></div>';
+     + mesaPintarSoportes(d.soportes, d.factura) + '</div></div>';
 
   h += '<div class="mesa-dr-seccion"><h4>Subir un soporte</h4>'
      + mesaCajaDeSubida(d.factura) + '</div>';
@@ -27531,7 +27581,7 @@ function mesaPintarPanel(d){
 // blanco. Una lista vacía porque no hay soportes y una lista vacía porque
 // el buscador se cayó se ven igual si uno no lo dice, y en una audiencia
 // esa confusión hace aceptar una glosa que sí estaba soportada.
-function mesaPintarSoportes(s){
+function mesaPintarSoportes(s, factura){
   s = s || {};
   if(s.estado === 'CON_SOPORTES'){
     var lista = (s.archivos || []).filter(function(a){ return a && a.nombre; });
@@ -27542,10 +27592,17 @@ function mesaPintarSoportes(s){
            + ' soporte(s) pero no se pudo leer ninguno. NO quiere decir que la '
            + 'factura no los tenga: quiere decir que no se pudieron mostrar.</span>';
     }
-    var h = lista.map(function(a){
+    // Cada soporte se puede abrir ahí mismo (pedido de Yesid, 06-10-2026).
+    MESA_VISOR.archivos = lista.map(function(a){
+      return {nombre: a.nombre, tipo: a.tipo_codigo || a.tipo || '',
+              url: '/soportes-auto/archivo?factura=' + encodeURIComponent(factura || '')
+                   + '&nombre=' + encodeURIComponent(a.nombre)};
+    });
+    var h = lista.map(function(a, i){
       var kb = a.tamano_kb ? ' · ' + Math.round(a.tamano_kb) + ' KB' : '';
-      return '<div class="mesa-dr-arch"><span>' + escHtml(a.nombre) + '</span>'
-           + '<small style="color:var(--text3)">' + escHtml(a.tipo_codigo || a.tipo || '') + kb + '</small></div>';
+      return '<div class="mesa-dr-arch"><span class="nombre">' + escHtml(a.nombre) + '</span>'
+           + '<small style="color:var(--text3)">' + escHtml(a.tipo_codigo || a.tipo || '') + kb + '</small>'
+           + '<button type="button" class="mesa-dr-ver" title="Abrir este soporte aquí mismo" onclick="mesaVisorAbrir(' + i + ')">👁 Ver</button></div>';
     }).join('');
     if(s.cuantos > lista.length) h += '<small>… y ' + (s.cuantos - lista.length) + ' más</small>';
     if(s.descartados) h += '<div class="mesa-sop-err">' + escHtml(s.detalle || '') + '</div>';
@@ -27560,6 +27617,121 @@ function mesaPintarSoportes(s){
   // INDEXANDO, o cualquier estado que no se conozca: nunca «no tiene».
   return '<span class="mesa-sop-duda">Todavía no se puede saber: '
        + escHtml(s.detalle || 'el buscador de soportes no está listo') + '</span>';
+}
+
+// ── Visor de soportes (06-10-2026) ──
+// Yesid: «que en esa área se tuviera una opción para ver esos archivos que
+// están ahí, para que el gestor mire los soportes o cualquier cosa ahí
+// mismo». Abre el archivo con la ruta que ya usa el visor de la pantalla
+// dividida (/soportes-auto/archivo): solo sirve lo que el índice conoce de
+// ESA factura y cada apertura queda en la auditoría (historia clínica).
+var MESA_VISOR = {archivos: [], i: 0, url: null};
+var MESA_SUBIDOS = {};
+var MESA_VISOR_TEXTO = ['json','xml','txt','csv'];
+var MESA_VISOR_IMAGEN = ['png','jpg','jpeg','gif','bmp','webp'];
+
+function mesaVisorExtension(nombre){
+  var m = /\.([a-z0-9]+)$/i.exec(nombre || '');
+  return m ? m[1].toLowerCase() : '';
+}
+
+function mesaVisorAbrir(i){
+  if(!MESA_VISOR.archivos.length) return;
+  document.getElementById('mesa-visor').hidden = false;
+  mesaVisorMostrar(i);
+}
+
+// Lo subido en la mesa se abre en el mismo visor, solo ese archivo.
+function mesaVisorSubido(id){
+  if(!MESA) return;
+  MESA_VISOR.archivos = [{nombre: MESA_SUBIDOS[id] || 'soporte', tipo: 'Subido en la mesa',
+    url: '/conciliaciones/mesa/' + MESA.id + '/soportes-subidos/' + id}];
+  mesaVisorAbrir(0);
+}
+
+function mesaVisorMover(paso){
+  var n = MESA_VISOR.archivos.length;
+  if(n) mesaVisorMostrar((MESA_VISOR.i + paso + n) % n);
+}
+
+function mesaVisorCerrar(){
+  document.getElementById('mesa-visor').hidden = true;
+  document.getElementById('mesa-visor-lienzo').innerHTML = '';
+  if(MESA_VISOR.url){ try{ URL.revokeObjectURL(MESA_VISOR.url); }catch(e){} MESA_VISOR.url = null; }
+}
+
+document.addEventListener('keydown', function(ev){
+  var v = document.getElementById('mesa-visor');
+  if(!v || v.hidden) return;
+  if(ev.key === 'Escape') mesaVisorCerrar();
+  else if(ev.key === 'ArrowRight') mesaVisorMover(1);
+  else if(ev.key === 'ArrowLeft') mesaVisorMover(-1);
+});
+
+async function mesaVisorMostrar(i){
+  var a = MESA_VISOR.archivos[i];
+  if(!a) return;
+  MESA_VISOR.i = i;
+  document.getElementById('mesa-visor-titulo').textContent =
+    a.nombre + (a.tipo ? '  ·  ' + a.tipo : '') + '  (' + (i + 1) + ' de ' + MESA_VISOR.archivos.length + ')';
+  document.getElementById('mesa-visor-lista').innerHTML = MESA_VISOR.archivos.map(function(x, j){
+    return '<button type="button"' + (j === i ? ' class="activo"' : '') + ' onclick="mesaVisorMostrar(' + j + ')">'
+      + escHtml(x.nombre) + (x.tipo ? '<br><small>' + escHtml(x.tipo) + '</small>' : '') + '</button>';
+  }).join('');
+  var lienzo = document.getElementById('mesa-visor-lienzo');
+  lienzo.innerHTML = '<div class="mesa-visor-aviso"><span class="mesa-spinner"></span> Abriendo el archivo…</div>';
+  if(MESA_VISOR.url){ try{ URL.revokeObjectURL(MESA_VISOR.url); }catch(e){} MESA_VISOR.url = null; }
+  var ext = mesaVisorExtension(a.nombre);
+  if(ext === 'zip' || ext === 'rar' || ext === '7z'){
+    lienzo.innerHTML = '<div class="mesa-visor-aviso">Este archivo es un comprimido (' + escHtml(ext.toUpperCase())
+      + '): no se puede ver en pantalla.<br><br><button class="btn btn-primary btn-sm" type="button" onclick="mesaVisorDescargar()">Descargarlo</button></div>';
+    return;
+  }
+  try{
+    var r = await fetch(a.url, {headers: authH()});
+    if(MESA_VISOR.i !== i) return;  // el gestor ya pasó a otro archivo
+    if(!r.ok){
+      var e = await r.json().catch(function(){return {}});
+      lienzo.innerHTML = '<div class="mesa-visor-aviso"><span class="mesa-sop-err">No se pudo abrir «' + escHtml(a.nombre) + '»: '
+        + escHtml(e.detail || ('HTTP ' + r.status)) + '</span></div>';
+      return;
+    }
+    var tipo = (r.headers.get('Content-Type') || '').toLowerCase();
+    var blob = await r.blob();
+    if(MESA_VISOR.i !== i) return;
+    if(tipo.indexOf('pdf') >= 0 || ext === 'pdf'){
+      MESA_VISOR.url = URL.createObjectURL(new Blob([blob], {type: 'application/pdf'}));
+      lienzo.innerHTML = '<iframe title="' + escHtml(a.nombre) + '" src="' + MESA_VISOR.url + '"></iframe>';
+    } else if(tipo.indexOf('image') >= 0 || MESA_VISOR_IMAGEN.indexOf(ext) >= 0){
+      MESA_VISOR.url = URL.createObjectURL(blob);
+      lienzo.innerHTML = '<img alt="' + escHtml(a.nombre) + '" src="' + MESA_VISOR.url + '">';
+    } else if(tipo.indexOf('json') >= 0 || tipo.indexOf('xml') >= 0 || tipo.indexOf('text') >= 0
+              || MESA_VISOR_TEXTO.indexOf(ext) >= 0){
+      var texto = await blob.text();
+      if(ext === 'json' || tipo.indexOf('json') >= 0){
+        try{ texto = JSON.stringify(JSON.parse(texto), null, 2); }catch(e2){ /* se muestra como vino */ }
+      }
+      lienzo.innerHTML = '<pre>' + escHtml(texto.slice(0, 200000)) + '</pre>';
+    } else {
+      lienzo.innerHTML = '<div class="mesa-visor-aviso">Este tipo de archivo no se puede ver en pantalla.'
+        + '<br><br><button class="btn btn-primary btn-sm" type="button" onclick="mesaVisorDescargar()">Descargarlo</button></div>';
+    }
+  }catch(e){
+    lienzo.innerHTML = '<div class="mesa-visor-aviso"><span class="mesa-sop-err">Error de conexión: ' + escHtml(e.message) + '</span></div>';
+  }
+}
+
+async function mesaVisorDescargar(){
+  var a = MESA_VISOR.archivos[MESA_VISOR.i];
+  if(!a) return;
+  try{
+    var r = await fetch(a.url, {headers: authH()});
+    if(!r.ok){ toast('No se pudo descargar (HTTP ' + r.status + ')', 'error'); return; }
+    var blob = await r.blob(), url = URL.createObjectURL(blob), enl = document.createElement('a');
+    enl.href = url; enl.download = a.nombre || 'soporte';
+    document.body.appendChild(enl); enl.click(); enl.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }catch(e){ toast('Error de conexión: ' + e.message, 'error'); }
 }
 
 function mesaCajaDeSubida(factura){
@@ -27589,11 +27761,13 @@ async function mesaCargarSubidos(factura){
       caja.innerHTML = '<small style="color:var(--text3)">Todavía no se ha subido nada en esta mesa para esta factura.</small>';
       return;
     }
+    xs.forEach(function(a){ MESA_SUBIDOS[a.id] = a.nombre; });
     caja.innerHTML = xs.map(function(a){
       var kb = a.tamano_bytes ? Math.round(a.tamano_bytes/1024) + ' KB' : '';
       return '<div class="mesa-dr-arch">'
         + '<a href="#" onclick="mesaBajarSoporte(' + a.id + ', event); return false">' + escHtml(a.nombre) + '</a>'
         + '<small style="color:var(--text3)">' + kb + ' · ' + escHtml(a.subido_por || '') + '</small>'
+        + '<button type="button" class="mesa-dr-ver" title="Abrir este archivo aquí mismo" onclick="mesaVisorSubido(' + a.id + ')">👁 Ver</button>'
         + '<button class="btn btn-ghost btn-sm" title="Quitar" onclick="mesaQuitarSoporte(' + a.id + ')">✕</button>'
         + (a.nota ? '<div style="width:100%"><small>' + escHtml(a.nota) + '</small></div>' : '')
         + '</div>';
@@ -27767,6 +27941,25 @@ async function mesaDescargar(){
   }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 
+// El acta para firmar en PDF, con la cara del acta N° 868 (06-10-2026).
+async function mesaDescargarPdf(){
+  if(!MESA) return;
+  mesaEstado('Armando el PDF del acta…','auto-corriendo');
+  try{
+    var r = await fetch('/conciliaciones/mesa/' + MESA.id + '/acta.pdf', {headers: authH()});
+    if(!r.ok){ var e4 = await r.json().catch(function(){return {}});
+      mesaEstado('No se pudo generar el PDF: ' + escHtml(e4.detail || ('HTTP ' + r.status)),'auto-error'); return; }
+    var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'ACTA_SINAC_' + (MESA.numero_acta || MESA.id) + '.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    var r0 = MESA.resumen || {};
+    mesaEstado(r0.sin_repartir
+      ? 'PDF descargado. Ojo: ' + r0.sin_repartir + ' renglón(es) siguen sin decidir y en el acta salen como ratificados.'
+      : 'PDF del acta descargado.', 'auto-ok');
+  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
+}
+
 async function mesaDescargarOptimizada(){
   if(!MESA) return;
   mesaEstado('Armando el acta optimizada…','auto-corriendo');
@@ -27899,10 +28092,16 @@ async function actaxPdf(){
     var r = await fetch('/conciliaciones/acta-excel/pdf', {method:'POST', headers: authH(), body: fd});
     if(r.status===403){ actaxEstado('Su perfil no puede usar esto (se necesita auditor o superior).','auto-error'); return; }
     if(!r.ok){ var e = await r.json().catch(function(){return {}}); actaxEstado(escHtml(e.detail||('HTTP '+r.status)),'auto-error'); return; }
-    var html = await r.text();
-    var w = window.open('', '_blank');
-    w.document.write(html); w.document.close();
-    actaxEstado('Acta abierta en otra pestaña: imprímala con Ctrl+P → Guardar como PDF.','auto-ok');
+    // Desde el 06-10-2026 sale un PDF con la cara del acta N° 868 (antes era
+    // una página para imprimir con Ctrl+P).
+    var hallazgos = parseInt(r.headers.get('X-Hallazgos')||'0', 10) || 0;
+    var blob = await r.blob(), url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = (f.name || 'ACTA').replace(/\.[^.]+$/, '') + '.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    actaxEstado(hallazgos
+      ? 'PDF del acta descargado. Ojo: el acta tiene ' + hallazgos + ' hallazgo(s) de cuadre; use «Revisar» para verlos antes de firmar.'
+      : 'PDF del acta descargado: las cifras cuadran.', hallazgos ? 'auto-error' : 'auto-ok');
   }catch(e){ actaxEstado('Error de conexión: ' + escHtml(e.message),'auto-error'); }
 }
 

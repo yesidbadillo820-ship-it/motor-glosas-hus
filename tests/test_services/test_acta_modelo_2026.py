@@ -308,8 +308,22 @@ class TestLasColumnasQueDebenIrLlenas:
             assert ws[f"P{fila}"].value == f"=M{fila}-N{fila}-O{fila}"
 
     def test_la_fecha_va_como_fecha(self):
+        """Y con formato día/mes/año: el modelo trae el gringo (05-21-26)."""
         ws = _hoja(_acta_de_la_mesa()[0])
         assert ws["F12"].value == datetime(2025, 2, 23)
+        assert ws["F12"].number_format == "DD/MM/YYYY"
+
+    def test_se_abre_con_letra_que_se_lee(self):
+        """Yesid, con el acta 11 (06-10-2026): «siento que todo está muy
+        pequeño, que no se ve nada». El modelo se abría al 40 %."""
+        ws = _hoja(_acta_de_la_mesa()[0])
+        assert ws.sheet_view.zoomScale == armador.ZOOM_DEL_ACTA == 75
+
+    def test_la_factura_no_se_pierde_al_correrse_a_la_derecha(self):
+        """21 columnas: quedan fijos los títulos y las columnas hasta la
+        factura (ITEM, ACTA, NUMERO FACTURA)."""
+        ws = _hoja(_acta_de_la_mesa()[0])
+        assert ws.freeze_panes == "F12"
 
     def test_el_total_no_repite_el_rotulo_y_suma_lo_aceptado(self):
         """El modelo trae «TOTAL» en I13 y un 0 escrito a mano en N13 (el

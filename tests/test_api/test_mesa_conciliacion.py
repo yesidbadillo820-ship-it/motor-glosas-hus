@@ -1439,3 +1439,86 @@ class TestElFiltroDeLaMesa:
     def test_las_firmas_tienen_su_seccion(self):
         assert 'id="mesa-firmas"' in self.HTML and "function mesaGuardarFirmas()" in self.HTML
         assert "'/conciliaciones/mesa/firmantes?nit='" in self.HTML
+
+
+# ══════════════════════════════════════════════════════════════════════════
+#  El PDF del acta y el visor de soportes (06-10-2026)
+# ══════════════════════════════════════════════════════════════════════════
+
+
+@pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
+class TestElPdfDeLaMesa:
+    def test_sale_un_pdf_con_lo_mismo_que_el_excel(self, cliente):
+        import pdfplumber
+
+        m = _mesa_del_ingeniero(cliente)
+        ruta = f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][0]['id']}"
+        cliente.patch(
+            ruta,
+            json={
+                "acepta_ips": "12.000",
+                "levanta_entidad": "8.000",
+                "texto_conciliacion": "ACUERDO",
+            },
+        )
+        cliente.put(
+            f"/conciliaciones/mesa/{m['id']}/firmas",
+            json={"firmas": [{"nombre": "TECNICO DE PRUEBA", "cargo": "TECNICO"}]},
+        )
+        r = cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.pdf")
+        assert r.status_code == 200, r.text
+        assert r.headers["content-type"] == "application/pdf"
+        assert 'filename="ACTA_SINAC_868.pdf"' in r.headers["content-disposition"]
+        with pdfplumber.open(io.BytesIO(r.content)) as doc:
+            texto = "\n".join(p.extract_text() or "" for p in doc.pages)
+            assert len(doc.pages[0].images) == 2  # los logos del modelo
+        for dato in ("COLMENA ARL", "HUS0000353483", "$ 12.000", "$ 8.000", "$ 20.000", "GROW"):
+            assert dato in texto, dato
+        assert "TECNICO DE PRUEBA" in texto
+
+    def test_una_mesa_que_no_existe(self, cliente):
+        assert cliente.get("/conciliaciones/mesa/999/acta.pdf").status_code == 404
+
+
+class TestElVisorDeSoportes:
+    """Yesid (06-10-2026): «que en esa área se tuviera una opción para ver
+    esos archivos… para que el gestor mire los soportes ahí mismo»."""
+
+    HTML = TestLaPantallaDeLaMesaSeExplicaSola.HTML
+
+    def test_cada_soporte_tiene_su_boton_ver(self):
+        lista = self.HTML[self.HTML.index("function mesaPintarSoportes") :][:3000]
+        assert "mesaVisorAbrir(' + i + ')" in lista and "👁 Ver" in lista
+        assert "mesaPintarSoportes(d.soportes, d.factura)" in self.HTML
+
+    def test_usa_la_ruta_que_solo_sirve_lo_que_el_indice_conoce(self):
+        """La ruta del disco nunca viaja desde la pantalla: se pide por
+        factura y NOMBRE, y la apertura queda en la auditoría."""
+        assert "'/soportes-auto/archivo?factura=' + encodeURIComponent(factura" in self.HTML
+
+    def test_muestra_pdf_imagen_y_texto_y_ofrece_bajar_el_resto(self):
+        visor = self.HTML[self.HTML.index("async function mesaVisorMostrar") :][:4000]
+        for pieza in (
+            "<iframe",
+            "<img",
+            "<pre>",
+            "JSON.stringify",
+            "comprimido",
+            "mesaVisorDescargar()",
+        ):
+            assert pieza in visor, pieza
+
+    def test_se_cierra_con_escape_y_se_recorre_con_las_flechas(self):
+        assert "if(ev.key === 'Escape') mesaVisorCerrar();" in self.HTML
+        assert "ev.key === 'ArrowRight'" in self.HTML
+
+    def test_lo_subido_en_la_mesa_tambien_se_ve(self):
+        assert "mesaVisorSubido(' + a.id + ')" in self.HTML
+
+    def test_va_encima_del_panel(self):
+        assert ".mesa-visor{position:fixed;inset:0;z-index:2100" in self.HTML
+        assert ".mesa-drawer{position:fixed;inset:0;z-index:1200" in self.HTML
+
+    def test_el_pdf_de_la_mesa_tiene_su_boton(self):
+        assert 'onclick="mesaDescargarPdf()"' in self.HTML
+        assert "'/acta.pdf'" in self.HTML

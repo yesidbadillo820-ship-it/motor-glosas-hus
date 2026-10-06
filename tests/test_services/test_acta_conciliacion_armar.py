@@ -639,8 +639,9 @@ class TestElActaSaleDelTamanoExacto:
     def test_los_paneles_quedan_bajo_el_encabezado_de_la_tabla(self):
         """El modelo viejo los traía en la fila 268 y se quitaban. El 2026
         los trae en A12, bajo los títulos de la tabla: en un acta de 300
-        renglones, los títulos siguen a la vista. Esos se respetan."""
-        assert self._ws(9).freeze_panes == "A12"
+        renglones, los títulos siguen a la vista. Esos se respetan, y desde el
+        06-10-2026 también quedan fijas las columnas hasta la factura."""
+        assert self._ws(9).freeze_panes == "F12"
 
     def test_ninguna_fila_del_acta_vuelve_a_la_fila_268(self):
         """Si un modelo trae los paneles más abajo de la tabla, se quitan, y

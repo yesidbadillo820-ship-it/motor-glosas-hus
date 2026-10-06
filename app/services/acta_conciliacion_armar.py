@@ -881,6 +881,9 @@ _COLUMNAS_ACTA: tuple[tuple[str, str], ...] = (
 
 _MARCA_FALTA_HUMANO = "◄ DEFINIR"
 
+# Con cuánto zoom se abre el acta en Excel (ver `escribir_en_modelo`).
+ZOOM_DEL_ACTA = 75
+
 # Quién firma: la entidad del hospital va encima de las dos primeras firmas,
 # como en el acta N° 868 (el técnico de glosas y el auditor médico).
 ENTIDAD_HOSPITAL = "SINAC S.C - ESE HOSPITAL UNIVERSITARIO DE SANTANDER"
@@ -1411,6 +1414,9 @@ def escribir_en_modelo(
                 else:
                     continue
             destino.value = valor if valor != "" else None
+            if campo == "fecha_factura" and isinstance(destino.value, (date, datetime)):
+                # El modelo trae el formato gringo (mm-dd-yy): «05-21-26».
+                destino.number_format = "DD/MM/YYYY"
 
     _ajustar_el_texto(ws, range(fila_enc + 1, fila_total), max(columnas.values()))
     _escribir_totales(ws, fila_enc, fila_total)
@@ -1418,13 +1424,23 @@ def escribir_en_modelo(
     # El modelo viejo traía los paneles inmovilizados en la fila 268: el acta
     # se abría con la tabla escondida arriba y un mar de filas vacías. El
     # 2026 los trae bajo el encabezado de la tabla (A12), que sí sirve en un
-    # acta larga: ese se respeta.
+    # acta larga. Desde el 06-10-2026 también quedan fijas las columnas hasta
+    # la factura: la tabla tiene 21 columnas y, al correrse a la derecha, el
+    # auditor perdía de vista de qué factura era cada valor.
     if ws.freeze_panes:
         from openpyxl.utils.cell import coordinate_from_string
 
         if coordinate_from_string(ws.freeze_panes)[1] > fila_enc + 1:
             ws.freeze_panes = None
+        elif "factura" in columnas:
+            ws.freeze_panes = ws.cell(fila_enc + 1, columnas["factura"] + 1).coordinate
     ws.sheet_view.topLeftCell = "A1"
+    # El modelo se abre al 40 %: Yesid, con el acta 11 (06-10-2026), «siento
+    # que todo está muy pequeño, que no se ve nada». Al 75 % la letra de 17
+    # del modelo se lee bien en pantalla; la impresión no cambia (va
+    # ajustada a la hoja) y para firmar está el PDF.
+    ws.sheet_view.zoomScale = ZOOM_DEL_ACTA
+    ws.sheet_view.zoomScaleNormal = ZOOM_DEL_ACTA
     # Los totales son fórmulas: que Excel las calcule apenas abra el libro.
     wb.calculation.fullCalcOnLoad = True
     from app.services.acta_conciliacion_excel import sin_selecciones_huerfanas
