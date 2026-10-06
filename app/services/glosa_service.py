@@ -46,6 +46,27 @@ class DictamenSinArgumentoError(RuntimeError):
         self.mensaje = mensaje
 
 
+class GlosaSinDatosError(ValueError):
+    """El concepto no trae la glosa de la entidad: no hay qué contestar.
+
+    No se llama a la IA ni se arma carátula. La ruta lo muestra como un aviso
+    para el auditor, no como un fallo del sistema.
+    """
+
+    def __init__(self, mensaje: str):
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+
+
+MENSAJE_CONCEPTO_SIN_GLOSA = (
+    "No se generó el dictamen: este concepto no trae la glosa de la entidad. No "
+    "tiene código de glosa, ni valor objetado, ni lo que la entidad objeta: «Glosa "
+    "sin concepto específico asignado» lo pone el sistema cuando el concepto quedó "
+    "sin código. Pegue el texto de la glosa tal como lo mandó la entidad —con su "
+    "código, su valor y su observación— y vuelva a analizar."
+)
+
+
 def _solo_texto_argumento(argumento: str) -> str:
     """El texto real del argumento, sin etiquetas ni espacios de relleno.
 
@@ -4594,6 +4615,12 @@ _RE_ARTICULO_DUPLICADO = re.compile(
 )
 
 
+# Los reemplazos que van solos —sin un artículo delante que la limpieza de
+# abajo tenga que reconocer en minúscula— y que por eso pueden ir en la caja
+# del párrafo donde caen.
+_REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO = frozenset({"glosa aplicada", "código de la glosa aplicada"})
+
+
 def _neutralizar_alucinaciones_prompt(texto: str) -> str:
     """Limpia placeholders que la IA copia de los ejemplos del prompt.
 
@@ -4610,7 +4637,16 @@ def _neutralizar_alucinaciones_prompt(texto: str) -> str:
     resultado = texto
     n_total = 0
     for pat, reemplazo in _PATRONES_ALUCINADOS_PROMPT:
-        nuevo, n = pat.subn(reemplazo, resultado)
+        if reemplazo in _REEMPLAZOS_CON_LA_CAJA_DEL_PARRAFO:
+            # 06-10-2026 (HUS0000468334): «ESE HUS NO ACEPTA LA glosa aplicada».
+            # La regla de la ronda 10: lo que el motor inserta respeta las
+            # mayúsculas del párrafo donde cae.
+            def _con_la_caja(m: "re.Match[str]", _r: str = reemplazo) -> str:
+                return _r.upper() if _el_parrafo_va_en_mayusculas(m.string, m.start()) else _r
+
+            nuevo, n = pat.subn(_con_la_caja, resultado)
+        else:
+            nuevo, n = pat.subn(reemplazo, resultado)
         if n:
             n_total += n
             resultado = nuevo
@@ -6896,6 +6932,50 @@ _RE_ELEMENTOS_MATERIALES = re.compile(
     re.IGNORECASE,
 )
 _RE_FECHA_EN_TEXTO = re.compile(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b")
+
+
+_RE_RELLENO_SIN_CONCEPTO = re.compile(
+    r"GLOSA\s+SIN\s+CONCEPTO\s+ESPEC[IÍ]FICO\s+ASIGNADO", re.IGNORECASE
+)
+
+
+def concepto_sin_glosa(texto_glosa: str, codigo: str, valor: str) -> bool:
+    """¿El concepto llegó sin la glosa de la entidad? Entonces no hay qué contestar.
+
+    06-10-2026 (HUS0000468334, GL-4373). Del cuadro de conceptos de la factura
+    salió «N/A - Glosa sin concepto específico asignado - CONSULTA DE URGENCIAS,
+    POR ESPECIALISTA», $0 y sin entidad, y el motor escribió una defensa de
+    «facturación» completa: contra una objeción que nadie conoce. «Glosa sin
+    concepto específico asignado» no lo escribe la entidad; lo pone el sistema
+    (`parsers_glosa._concepto_glosa`) cuando el código no existe.
+
+    No es la abstención de `_glosa_sin_elementos`: aquélla le contesta a la
+    entidad que precise su objeción, y aquí la que falta es la glosa misma.
+    Es estrecha a propósito: sin código, sin valor, con el relleno del sistema
+    y sin ninguna objeción reconocible. Una glosa sin código pero con valor o
+    con su motivo —un correo de la entidad— se sigue analizando como siempre.
+    """
+    if (codigo or "").strip().upper() not in ("", "N/A"):
+        return False
+    texto = texto_glosa or ""
+    if not _RE_RELLENO_SIN_CONCEPTO.search(texto):
+        return False
+    try:
+        from app.utils.moneda import parse_valor_cop as _pvc_csg
+
+        if (_pvc_csg(valor or "") or 0) > 0:
+            return False
+    except Exception:  # noqa: BLE001 — si no se puede leer, se sigue como antes
+        return False
+    resto = _RE_RELLENO_SIN_CONCEPTO.sub(" ", texto).upper()
+    try:
+        from app.services.glosa_ia_prompts import FAMILIAS_DE_OBJECION
+
+        if any(fam[2].search(resto) for fam in FAMILIAS_DE_OBJECION):
+            return False
+    except Exception:  # noqa: BLE001 — sin la tabla no se puede afirmar que falte
+        return False
+    return True
 
 
 def _glosa_sin_elementos(texto_glosa: str, contexto_pdf: str, cups: str = "") -> bool:
@@ -12018,6 +12098,15 @@ class GlosaService:
                     valor_raw = _propio
             except Exception as _e_rep:
                 logger.debug(f"[VALOR-POR-CODIGO] no aplicado: {_e_rep}")
+
+        # 06-10-2026 (HUS0000468334, GL-4373) — SIN GLOSA NO HAY DICTAMEN. Ver
+        # `concepto_sin_glosa`: no se llama a la IA y no se guarda nada.
+        if concepto_sin_glosa(texto_base, codigo_det, valor_raw):
+            logger.warning(
+                f"[CONCEPTO-SIN-GLOSA] factura {getattr(data, 'numero_factura', '')}: "
+                "el concepto no trae la glosa de la entidad; no se generó dictamen"
+            )
+            raise GlosaSinDatosError(MENSAJE_CONCEPTO_SIN_GLOSA)
 
         msg_tiempo, color_tiempo, dias = "Fechas no ingresadas", "bg-slate-500", 0
         _ext_texto_det = None  # Ronda 32: extemporaneidad INFERIDA del texto

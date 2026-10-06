@@ -30,6 +30,7 @@ from app.repositories.glosa_repository import GlosaRepository
 from app.services.glosa_ia_prompts import get_contrato
 from app.services.glosa_service import (
     DictamenSinArgumentoError,
+    GlosaSinDatosError,
     GlosaService,
     IANoDisponibleError,
     codigos_de_glosa,
@@ -2743,6 +2744,12 @@ async def _analizar_impl(
         return respuesta
     except HTTPException:
         raise
+    except GlosaSinDatosError as e:
+        # 06-10-2026 (HUS0000468334): el concepto no trae la glosa. No es un
+        # fallo del sistema sino un dato que falta: 422 con lo que hay que hacer.
+        logger.warning(f"[{req_id}] concepto sin glosa: no se generó dictamen")
+        _publicar_progreso(_tid, "error", {"mensaje": e.mensaje[:200]})
+        raise HTTPException(status_code=422, detail=e.mensaje)
     except DictamenSinArgumentoError as e:
         # Carátula sin argumentación = no hay dictamen. 503 y nada guardado.
         logger.error(f"[{req_id}] dictamen sin argumento: {e.mensaje}")
