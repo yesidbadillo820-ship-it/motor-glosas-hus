@@ -111,9 +111,19 @@ médica.
     que ya estuvieran cerradas. No lo estaban.
   - **Las otras 43 no aparecen en ningún registro del proyecto**
     ($6.951.152). En 26 la glosa es el 17 % del valor de la factura; en 6, el
-    100 %. Para saber qué hizo el robot con cada una se le entregó al auditor
-    el comando de `tools/buscar_gi_facturas.py`, que solo mira y no toca el
-    portal. La lista es `lista_pendientes_48.txt`.
+    100 %.
+  - **Lo que encontró `tools/buscar_gi_facturas.py` en el PC (07-10).** Ese
+    bot solo mira, no toca el portal. Recorrió Documentos y Descargas: 115
+    reportes y archivos de carpetas GI.
+    - **Las 5 médicas** salen en los reportes del robot del 07-09
+      (`reporte 0709 1.csv`, `2.csv` y `4.csv`) como `SOLO_CALIDAD`. El
+      robot no las abrió porque solo tenían calidad: 1 glosa cada una, y 2
+      la HUS0000543996. En total son 6 glosas.
+    - **Las 43 salen SIN RASTRO.** Ningún reporte del robot las nombra, no
+      tienen pantallazo y no están en ningún archivo de las carpetas GI. Lo
+      más probable es que nunca hayan entrado en un paquete, es decir, que
+      nunca se bajaron de VCO. No se ha comprobado, porque ese bot no lee las
+      planillas de respuestas.
   - El paquete del 07-09 tenía plazo en el portal hasta el 14/09, según esta
     bitácora. El portal todavía recibe la respuesta: HUS0000545287 era de
     ese paquete y se cerró hoy.
