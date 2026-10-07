@@ -505,8 +505,9 @@ versión viva.**
 - **GitHub rechazó la subida** de este cambio (15:08) con «Internal Server
   Error», de su lado: también falló al subir solo lo que ya tiene el
   proyecto principal, y la página de estado de GitHub decía que todo
-  funcionaba. El cambio quedó guardado en la rama local y se sigue
-  reintentando.
+  funcionaba. También falló con otro nombre de rama, que el autor
+  autorizó probar. Subió solo, a las 15:18, en un reintento automático.
+  Si vuelve a pasar: guardar el cambio y reintentar cada pocos minutos.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
