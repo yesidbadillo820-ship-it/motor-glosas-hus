@@ -165,6 +165,23 @@ médica.
   vacía: el número lo decide el auditor.
   - **Las 5 médicas no vienen en ese export.** Hay que pedir el mismo export
     filtrado a ellas.
+- **Las 5 médicas: llegaron sus trámites de DGH (07-10, 4 p. m.).** Son 5 PDF
+  del reporte `CRRPTramiteObjecion`, confirmados, de tipo Médico y con fecha
+  07/09/2026. Todos los renglones son CL0101 con RE9901 y $0 aceptado. Cada
+  factura cuadra al peso con VCO, y entre las 5 suman $7.878.050.
+  - En DGH tienen 1, 1, 2, 1 y 1 renglones, el mismo número de glosas de
+    calidad del reporte del 07-09.
+  - Trámites: HUS0000535113, 191764; 537965, 191186; 543996, 192081;
+    544998, 192193; 545250, 192218.
+  - Cada factura tiene un solo texto. La 535113 y la 537965 comparten el de
+    estancia hospitalaria; las otras tres tienen el suyo, escrito por la
+    médica para ese caso.
+  - Se entregó un TXT por factura, copiado tal cual de DGH. Los de la 543996
+    y la 544998 traen errores de digitación, y se le avisó al auditor.
+  - Se le dieron los comandos: piloto HUS535113 y luego las otras 4, una por
+    una.
+  - **Pendiente:** correrlas y confirmar con los CSV `vco_medica_*.csv`. La
+    carpeta de cierres debe quedar con 58 pantallazos.
 - **HUS0000547990** ($182.930, vencía el 06/10) no está en la lista de
   pendientes del portal, pero tampoco tiene pantallazo de cierre.
 - **DGH**: los renglones de calidad de las 7 mixtas quedaron con el texto de
