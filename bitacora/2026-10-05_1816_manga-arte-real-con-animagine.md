@@ -366,6 +366,30 @@ más de 4 horas, con AMX, a 7-9 segundos por paso.
 - La cola se reordenó para que las tandas con mapa vayan primero. Si hay
   reinicio, la fila es: lo que falte de A, después G, B, C, E, D y F.
 
+**07-10-2026, 04:40 a 08:20: 24 de 35 viñetas con imagen y 7 páginas
+armadas.** La máquina lleva casi 8 horas sin reiniciarse.
+- **Acabado de noche** (`cap1/acabado/noche_brillo.py`, en el scratchpad).
+  Con los mapas, los círculos salían bien dibujados pero grises, como de
+  día. El acabado oscurece la imagen con una curva y le da resplandor solo
+  a lo más claro; no toca el dibujo. Con eso p3.1 quedó como pide el
+  guion: veinte círculos que arden en la oscuridad. Se usó también en
+  p10.3 para que las dos viñetas rimen.
+- **p1.1, decisión final: la versión con aros finos y control suave.**
+  Armada en la página 1 junto a la otra, se lee mejor: la columna de humo
+  sube recta desde el centro del ritual y el anillo se ve completo.
+- **p3.2: siluetas en círculos que brillan en el suelo**, con el mapa más
+  suave (0,35). Reemplaza a la de los halos.
+- **p11.1:** la versión con la cámara más cerca metía una figura sobre la
+  muralla que parecía un dios o un villano, y eso no está en el guion. Se
+  quedó la de los veinte con sombras largas. Va un último intento con las
+  épocas reforzadas.
+- **Páginas armadas con arte real:** 1, 2, 3, 4, 5, 10 y 14 completas; la
+  11 completa con la imagen provisional. Ninguna tiene avisos en la
+  revisión automática: globos montados, caras tapadas, texto contra el
+  guion. Se le mandaron al autor la 1, la 3, la 10 y la 14.
+- Repeticiones en cola: p10.2, para que salga la hoja flotando, y p11.1
+  con las épocas reforzadas.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
