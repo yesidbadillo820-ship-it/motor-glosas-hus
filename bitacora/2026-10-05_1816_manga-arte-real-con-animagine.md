@@ -390,6 +390,34 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
 - Repeticiones en cola: p10.2, para que salga la hoja flotando, y p11.1
   con las épocas reforzadas.
 
+**07-10-2026, 08:20 a 12:45: el piloto del capítulo 1, terminado.**
+- **Las 35 viñetas tienen imagen escogida y las 14 páginas están
+  armadas.** La revisión automática da 0 avisos.
+  - Salieron 158 versiones de viñetas y 12 retratos.
+  - La cola terminó a las 11:56. Desde las 00:23, la máquina aguantó más
+    de 12 horas seguidas con el vigilante.
+- **Las últimas repeticiones sirvieron:**
+  - p11.1 ya muestra guerreros de épocas distintas: abrigo mongol,
+    armadura medieval, túnica celta.
+  - p8.3 quedó como una fila de caras iluminadas desde abajo. Con el plano
+    general salían arquitectura, soles negros y agujeros negros.
+  - p8.2 queda sin torres inventadas.
+  - p10.2, con el libro deshaciéndose en hojas.
+- **Al armar se movieron a mano los globos que tapaban caras** (páginas 6,
+  7, 9 y 12). Desde la 6, cada página se revisa con `--guias` antes de
+  darla por buena.
+- **Guardado en el repositorio:** `la-guerra-del-dios-creador/lector/cap1-piloto/`,
+  unos 17 MB.
+  - Las 14 páginas y la hoja de miniaturas, en webp.
+  - La viñeta escogida de cada id.
+  - `decisiones_vinetas.json`, con la razón de cada escogencia.
+  - La maqueta con `componer.py` y sus fuentes, con licencia OFL.
+  - El generador, con los trabajos y los mapas de profundidad.
+  - README que explica qué es, cómo se hizo, cómo se rehace y qué decide
+    el autor.
+- Se probó que la copia del repositorio vuelve a armar la página 3 igual
+  que el original: diferencia media de 1,3 sobre 255, por la compresión.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -402,10 +430,12 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
-- **Revisar cada viñeta a medida que salga** contra su «qué revisar»,
-  escoger la mejor versión, anotar por qué y volver a dibujar las que
-  salgan mal. Ya están las caras de Nerea (4103), Tobías (4204) y
-  Boudica (1404).
+- **La versión viva de las 14 páginas**, con movimiento y sonido y sin
+  voces, como la página viva aprobada, a partir de `lector/cap1-piloto/`.
+- **Que el autor revise el piloto.** Puede cambiar cualquier viñeta: las
+  razones están en `decisiones_vinetas.json` y las decisiones de puesta en
+  escena en `maqueta/README.md`. Con su aprobación se decide si se lanzan
+  los demás capítulos y en qué repositorio viven las imágenes.
 - **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo. Si
   la máquina se apaga, relanzar la cola: el generador retoma solo.
   Alejandro, Juana y Musashi ya tienen ilustración del autor
@@ -434,4 +464,11 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
   `referencia_aprobada` en la entrada `tobias`.
 - 06-10: `animagine/referencias/boudica_s1404.webp` (nuevo) y campo
   `referencia_aprobada` en la entrada `boudica`.
+- 07-10: `la-guerra-del-dios-creador/lector/cap1-piloto/` (nuevo, 89
+  archivos, unos 17 MB): `paginas/`, `vinetas/`, `decisiones_vinetas.json`,
+  `maqueta/` (con `componer.py`, `maqueta.json`, `escogidas.json`, `sfx_cap1.json`
+  y `fuentes/`) y `generador/` (con `generador.py`, `cola.sh`,
+  `noche_brillo.py`, `trabajos_*.json` y `mapas/`, que lleva los
+  `profundidad_*.py` y sus mapas en webp), más el README. Los `.py` se
+  pasaron por `ruff format`; `ruff check --select F,W6` queda limpio.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
