@@ -72,7 +72,10 @@ def cliente(db_session, monkeypatch):
     from app.core.config import get_settings
     from app.main import app
 
+    from app.api.routers.lotes import ULTIMO_RECHAZO
+
     monkeypatch.setattr(get_settings(), "agente_lotes_token", TOKEN, raising=False)
+    ULTIMO_RECHAZO.clear()  # memoria del proceso: que no se cuele de otra prueba
     u = UsuarioRecord(id=1, email="auditor@hus.gov.co", nombre="A", rol="AUDITOR", activo=1)
     app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
     app.dependency_overrides[get_usuario_actual] = lambda: u
@@ -398,6 +401,38 @@ class TestElServidor:
         assert cliente.get("/bots").json()["agente"]["llave_de_ejemplo"] is True
         assert LLAVE_DE_EJEMPLO in (RAIZ / ".env.example").read_text(encoding="utf-8")
 
+    def test_un_agente_con_la_llave_equivocada_se_ve_en_el_letrero(self, cliente):
+        """07-10-2026, PCSINAC07: el agente consultaba cada 10 s con otra llave
+        y la pantalla decía «ningún PC ha conectado nunca»."""
+        from app.api.routers.lotes import ULTIMO_RECHAZO
+
+        assert cliente.get("/bots").json()["agente"]["rechazo_reciente"] is None
+        r = cliente.post(
+            "/bots/trabajos/reclamar",
+            json={"equipo": "PCSINAC07", "version": "v"},
+            headers={"X-Agente-Token": "llave-vieja-de-agente-lotes"},
+        )
+        assert r.status_code == 401
+        a = cliente.get("/bots").json()["agente"]
+        assert a["conectados"] == 0 and a["rechazo_reciente"]["segundos_desde"] <= 5
+        # Se guarda cuándo y desde dónde; nunca la llave que llegó.
+        assert set(ULTIMO_RECHAZO) == {"cuando", "desde"}
+        assert "llave-vieja" not in str(ULTIMO_RECHAZO)
+
+    def test_la_prueba_de_llave_del_agente_no_cambia_nada(self, cliente, db_session):
+        """El agente prueba la llave pidiendo el avance de un trabajo que no
+        existe: 404 si la llave sirve, 401 si no, y nada queda escrito."""
+        buena = _agente(cliente, "/bots/trabajos/0/progreso", {"mensaje": "prueba de llave"})
+        assert buena.status_code == 404
+        mala = cliente.post(
+            "/bots/trabajos/0/progreso",
+            json={"mensaje": "prueba de llave"},
+            headers={"X-Agente-Token": "otra"},
+        )
+        assert mala.status_code == 401
+        assert db_session.query(TrabajoBotRecord).count() == 0
+        assert db_session.query(AgentePCRecord).count() == 0
+
     def test_cancelar_desde_la_pantalla_detiene_al_agente(self, cliente):
         datos = {"raiz": r"D:\X"}
         tid = cliente.post("/bots/pdf-a-cmd/ejecutar", json={"parametros": datos}).json()[
@@ -432,6 +467,26 @@ class _Capturador(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def log_message(self, *a):  # silencio en la salida de pytest
+        pass
+
+
+class _MotorConLlave(http.server.BaseHTTPRequestHandler):
+    """Contesta como el motor: 401 con otra llave; con la buena, 404 a la
+    prueba de llave y 204 (sin trabajo) al reclamar."""
+
+    LLAVE = "la-del-env-del-motor"
+
+    def do_POST(self):  # noqa: N802 — nombre que exige http.server
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.headers.get("X-Agente-Token") != self.LLAVE:
+            self.send_response(401)
+        elif self.path.endswith("/progreso"):
+            self.send_response(404)
+        else:
+            self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, *a):
         pass
 
 
@@ -496,6 +551,68 @@ class TestElAgente:
         assert ag._llave_del_env_del_motor(tmp_path) == "llave-del-motor"
         assert ag._llave_del_env_del_motor(tmp_path / "no-existe") == ""
 
+    def test_el_env_se_lee_como_lo_lee_el_motor(self, tmp_path):
+        ag = _agente_mod()
+        env = tmp_path / ".env"
+        env.write_text(
+            "AGENTE_LOTES_TOKEN=primera\n"
+            "export AGENTE_LOTES_TOKEN=la-buena  # la que dejó el administrador\n",
+            encoding="utf-8",
+        )
+        assert ag._llave_del_env_del_motor(tmp_path) == "la-buena"  # vale la última
+        env.write_text("AGENTE_LOTES_TOKEN='con#numeral'\n", encoding="utf-8")
+        assert ag._llave_del_env_del_motor(tmp_path) == "con#numeral"
+
+    def test_las_llaves_del_pc_sin_repetir_y_en_orden(self, monkeypatch):
+        ag = _agente_mod()
+        monkeypatch.setenv("AGENTE_LOTES_TOKEN", "de-la-variable")
+        monkeypatch.setattr(ag, "_llave_del_env_del_motor", lambda raiz=None: "del-env")
+        candidatas = ag._llaves_candidatas("", {"token": "de-la-variable"})
+        assert [o for o, _ in candidatas] == [
+            "la variable AGENTE_LOTES_TOKEN de Windows",
+            "el .env del motor",
+        ]
+
+    def test_se_queda_con_la_llave_que_el_motor_reconoce(self, monkeypatch, capsys):
+        """Lo de PCSINAC07: la variable y agente_lotes.json traen una llave que
+        el motor no reconoce; la buena está en el .env del motor."""
+        ag = _agente_mod()
+        servidor = http.server.HTTPServer(("127.0.0.1", 0), _MotorConLlave)
+        hilo = threading.Thread(target=servidor.serve_forever, daemon=True)
+        hilo.start()
+        url = f"http://127.0.0.1:{servidor.server_port}"
+        try:
+            origen, llave, rechazadas = ag._elegir_llave(
+                url,
+                [
+                    ("la variable", "vieja"),
+                    ("agente_lotes.json", "otra"),
+                    ("el .env del motor", _MotorConLlave.LLAVE),
+                ],
+            )
+            assert (origen, llave) == ("el .env del motor", _MotorConLlave.LLAVE)
+            assert rechazadas == ["la variable", "agente_lotes.json"]
+            assert ag._elegir_llave(url, [("x", "mala")]) == ("", "", ["x"])
+
+            # Y de punta a punta: el agente arranca, elige sola la buena y conecta.
+            monkeypatch.setenv("AGENTE_LOTES_TOKEN", "vieja")
+            monkeypatch.setattr(ag, "_config_guardada", lambda: {"token": "otra"})
+            monkeypatch.setattr(
+                ag, "_llave_del_env_del_motor", lambda raiz=None: _MotorConLlave.LLAVE
+            )
+            assert ag.main(["--una-vez", "--url", url]) == 0
+        finally:
+            servidor.shutdown()
+        salida = capsys.readouterr().out
+        assert "Llave tomada de: el .env del motor" in salida
+        assert "no reconoce la llave de: la variable AGENTE_LOTES_TOKEN de Windows" in salida
+        assert "✓ Conectado" in salida
+
+    def test_sin_red_no_se_descarta_ninguna_llave(self):
+        """Sin respuesta no se puede saber si la llave sirve: no se tacha."""
+        ag = _agente_mod()
+        assert ag._elegir_llave("http://127.0.0.1:9", [("a", "x"), ("b", "y")]) == ("a", "x", [])
+
     def _bot(self, tmp_path, codigo: str) -> str:
         script = tmp_path / "bot.py"
         script.write_text(textwrap.dedent(codigo), encoding="utf-8")
@@ -537,8 +654,11 @@ class TestElAgente:
         exito, registro, _ = ag._correr_bot(cmd, {}, [])
         assert exito and "✓ facturación lista" in registro
 
-    def test_el_bot_recibe_la_url_y_la_llave_del_motor(self, tmp_path):
+    def test_el_bot_recibe_la_url_y_la_llave_del_motor(self, tmp_path, monkeypatch):
         ag = _agente_mod()
+        # Una llave vieja en las variables del PC no puede llegarle al radicador.
+        monkeypatch.setenv("AGENTE_LOTES_TOKEN", "llave-vieja")
+        monkeypatch.setenv("MOTOR_URL", "https://otro-lado")
         cmd = self._bot(
             tmp_path,
             'import os\nprint(os.environ["MOTOR_URL"], os.environ["AGENTE_LOTES_TOKEN"],'

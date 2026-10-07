@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
-from app.api.routers.lotes import verificar_token_agente
+from app.api.routers.lotes import ULTIMO_RECHAZO, verificar_token_agente
 from app.core.config import get_settings
 from app.core.tz import a_utc
 from app.database import get_db
@@ -254,12 +254,21 @@ def _estado_agentes(db) -> dict:
                 "version_vieja": (f.version or "") != bots_hus.VERSION_AGENTE,
             }
         )
+    # Un agente que consulta con la llave equivocada no deja latido: se ve
+    # por el último rechazo (solo cuándo y desde dónde, nunca la llave).
+    rechazo = None
+    cuando = ULTIMO_RECHAZO.get("cuando")
+    if cuando:
+        hace = int((ahora - cuando).total_seconds())
+        if 0 <= hace <= 600:
+            rechazo = {"segundos_desde": hace, "desde": ULTIMO_RECHAZO.get("desde", "")}
     return {
         "habilitado": bool(token),
         "llave_de_ejemplo": token == LLAVE_DE_EJEMPLO,
         "version_esperada": bots_hus.VERSION_AGENTE,
         "conectados": sum(1 for e in equipos if e["conectado"]),
         "equipos": equipos,
+        "rechazo_reciente": rechazo,
     }
 
 
