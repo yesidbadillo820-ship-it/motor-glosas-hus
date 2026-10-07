@@ -48,7 +48,9 @@ class TestLaDeteccionAlcanzaTodosLosCaminos:
     def test_se_detecta_antes_de_elegir_el_camino(self):
         src = inspect.getsource(GlosaService.analizar)
         i_det = src.index("[SUBCONCEPTOS]")
-        i_texto_fijo = src.index("argumento_fijo = TEXTO_RATIFICADA")
+        # 07-10-2026: la ratificación se arma con `_ratificacion_con_la_cuenta`
+        # (el texto del área, con la cuenta del motor en las de tarifa).
+        i_texto_fijo = src.index("argumento_fijo = _ratificacion_con_la_cuenta(")
         assert i_det < i_texto_fijo, (
             "la detección de sub-conceptos volvió a quedar después de elegir "
             "el camino: los de texto fijo no la verán"

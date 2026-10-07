@@ -8833,6 +8833,10 @@ def _no_se_borra_la_peticion(contenido: str) -> None:
 def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
     """Quita las comillas de las citas marcadas CITA_LITERAL_FALSA.
 
+    07-10-2026: el análisis ya no la usa (decisión de Yesid: la cita falsa deja
+    el escrito NO LISTO y no se vuelve paráfrasis). Se conserva por si se
+    decide volver; ver la red final de la revisión de citas en `analizar`.
+
     Recibe el dictamen y los issues del citation_verifier; para cada
     CITA_LITERAL_FALSA reemplaza «X» / "X" por la versión SIN comillas
     precedida de "EN LOS TÉRMINOS DE" (paráfrasis neutra). Solo toca los
@@ -9825,6 +9829,65 @@ TEXTO_RATIFICADA = (
     "DE NO OBTENERSE RESPUESTA A LA GLOSA RATIFICADA EN LOS TÉRMINOS ESTABLECIDOS, "
     "SE DARÁ POR LEVANTADA LA RESPECTIVA OBJECIÓN."
 )
+
+
+def _ratificacion_con_la_cuenta(
+    texto_glosa: str,
+    codigo: str,
+    *,
+    eps: str,
+    fecha_servicio,
+    info_tarifa: Optional[dict],
+    valor_objetado: str,
+) -> str:
+    """El texto de ratificación, con la cuenta del motor si la glosa es de tarifa.
+
+    07-10-2026 (decisión de Yesid: «que traiga la cuenta del motor»). La
+    ratificación de una glosa de tarifa salía siempre NO LISTO (N20 de la
+    batería nueva, las tres vueltas): el texto fijo del área no trae cifras y el
+    freno «el motor liquidó el CUPS y el escrito no exhibe ninguna de esas
+    cifras» lo frenaba. Se le agrega, antes de la solicitud de conciliación, el
+    mismo párrafo de tarifa que el motor pone en la primera respuesta
+    (`_parrafo_tarifario_determinista` con `cuenta_de_tarifa`): el contrato que
+    rige y la cuenta con cifras comprobadas del anexo o de la tabla SOAT 2026.
+
+    Sin cuenta comprobada —sin la fecha del servicio, sin el anexo, o cuando la
+    cuenta le da la razón a la entidad— el texto queda como el del área: el
+    motor no escribe cifras que no puede sostener, y el auditor decide.
+    """
+    if not str(codigo or "").strip().upper().startswith("TA"):
+        return TEXTO_RATIFICADA
+    try:
+        from app.services.generador.tarifas import cuenta_de_tarifa
+        from app.services.glosa_ia_prompts import get_contrato
+
+        cuenta = cuenta_de_tarifa(
+            info_tarifa,
+            codigo,
+            eps=eps,
+            fecha_servicio=fecha_servicio,
+            valor_objetado=valor_objetado,
+        )
+        if not cuenta.texto().strip():
+            return TEXTO_RATIFICADA
+        parrafo = _parrafo_tarifario_determinista(
+            texto_glosa,
+            get_contrato(eps, fecha_servicio),
+            valor_objetado,
+            eps=eps,
+            fecha_hecho=fecha_servicio,
+            codigo=codigo,
+            cuenta=cuenta,
+        )
+    except Exception as e:  # noqa: BLE001 — sin la cuenta, el texto del área
+        logger.debug(f"[RATIFICADA-CUENTA] no se agregó la cuenta: {e}")
+        return TEXTO_RATIFICADA
+    # Solo si la cuenta quedó de verdad en el párrafo (con contrato vigente a la
+    # fecha del servicio); sin ella, el párrafo no aporta cifras.
+    if not parrafo or cuenta.texto(parrafo).strip() not in parrafo:
+        return TEXTO_RATIFICADA
+    corte = TEXTO_RATIFICADA.index("SE SOLICITA LA PROGRAMACIÓN")
+    return TEXTO_RATIFICADA[:corte] + parrafo.strip() + " " + TEXTO_RATIFICADA[corte:]
 
 
 def _hay_respuesta_inicial_registrada(numero_factura: Optional[str]) -> Optional[bool]:
@@ -12398,7 +12461,16 @@ class GlosaService:
         # refute el motivo concreto. Con las demás sigue la plantilla del área.
         _rat_al_analisis = es_ratificacion and _ratificada_va_al_analisis(str(data.eps or ""))
         if es_ratificacion and not _rat_al_analisis:
-            argumento_fijo = TEXTO_RATIFICADA
+            # 07-10-2026 (decisión de Yesid): en una glosa de tarifa, con la
+            # cuenta del motor cuando la tiene comprobada.
+            argumento_fijo = _ratificacion_con_la_cuenta(
+                texto_base,
+                str(codigo_det or ""),
+                eps=str(data.eps or ""),
+                fecha_servicio=_fecha_servicio,
+                info_tarifa=info_tarifa,
+                valor_objetado=str(valor_raw or ""),
+            )
             tipo_glosa = "RATIFICADA"
         elif _rat_al_analisis:
             tipo_glosa = "RATIFICADA"
@@ -15657,25 +15729,19 @@ class GlosaService:
             #  pierde las comillas → paráfrasis neutra "EN LOS TÉRMINOS
             #  DE...", y se re-verifica para que el badge refleje el texto
             #  final.
+            #
+            #  07-10-2026 — RETIRADA (decisión de Yesid: «que quede NO
+            #  LISTO»). Desde el 08-09 un hallazgo GRAVE ya deja el escrito
+            #  NO LISTO (`_bloqueos_para_radicar`), así que la cita falsa no
+            #  se radica aunque nadie la toque. Volverla paráfrasis dejaba
+            #  escritos «LISTO» con frases rotas («LA CLÁUSULA PRIMERA: EN LOS
+            #  TÉRMINOS DE REGULAR LAS RELACIONES…», «EN LOS TÉRMINOS DE DE
+            #  CONFORMIDAD CON…»; B05-2, B08-2 y B27-3 de las baterías) y con
+            #  lo inventado todavía adentro, ya sin comillas. Ahora la cita se
+            #  queda como está y el aviso dice qué parte no está en la norma
+            #  o el contrato. `_descomillar_citas_falsas` queda en el código,
+            #  sin usar, por si se decide volver.
             # ═══════════════════════════════════════════════════════════
-            try:
-                if verif_citas and verif_citas.get("issues"):
-                    _dictamen_descomillado = _descomillar_citas_falsas(
-                        dictamen, verif_citas["issues"], texto_glosa=texto_base
-                    )
-                    if _dictamen_descomillado != dictamen:
-                        dictamen = _dictamen_descomillado
-                        verif_citas = _vc(
-                            _sin_la_voz_del_motor(dictamen),
-                            eps=str(data.eps or ""),
-                            evidencia=_evidencia_leida,
-                            documentos_recibidos=_recibidos,
-                            primer_dia_del_servicio=locals().get("_primer_dia"),
-                        )
-            except Exception as _e_desc:
-                # Un fallo del descomillado jamás invalida la verificación
-                # ya calculada — se entrega el dictamen original con badge.
-                logger.debug(f"[DESCOMILLAR-CITAS] red final no aplicada: {_e_desc}")
 
             # ═══════════════════════════════════════════════════════════
             #  Ronda 3 (16-jun-2026) — RED FINAL contratos ajenos.
