@@ -93,7 +93,8 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
 /* las figuras que avanzan (p14): acercamiento muy lento hacia el horizonte */
 .activa .empuje.avance{animation:avance var(--adur,30s) cubic-bezier(.35,0,.25,1) forwards}
 @keyframes avance{from{transform:none}to{transform:scale(var(--aesc,1.05))}}
-.particulas,.calima{position:absolute;pointer-events:none}
+.particulas,.calima,.apagado-luz,.apagado-sombra{position:absolute;pointer-events:none}
+.apagado-luz{mix-blend-mode:screen}
 .particulas{inset:0;width:100%;height:100%;z-index:2}
 .destello{position:absolute;pointer-events:none;mix-blend-mode:screen;opacity:0;
   background:linear-gradient(112deg,transparent 40%,rgba(255,253,246,.95) 50%,transparent 60%) no-repeat;background-size:320% 100%;background-position:120% 0;
@@ -150,7 +151,7 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
 /* movimiento reducido (prefers-reduced-motion o el botón): el cuadro quieto, sin sacudidas ni paralaje */
 .quieto .lienzo{animation:none!important;scale:none;translate:none;transition:none}
 .quieto .empuje,.quieto .sacude,.quieto .pulso,.quieto .destello,.quieto .sfx-in{animation:none!important;transform:none!important}
-.quieto .luz,.quieto .particulas,.quieto .calima{display:none}
+.quieto .luz,.quieto .particulas,.quieto .calima,.quieto .apagado-luz,.quieto .apagado-sombra{display:none}
 .quieto .it{transition:none;transform:none}
 .quieto .libro{animation:none!important}
 
@@ -423,6 +424,14 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
         l.style.setProperty('--lmin', ef.min); l.style.setProperty('--lmax', ef.max);
         l.style.setProperty('--lper', ef.periodo + 's'); l.style.setProperty('--lfase', (-rnd(k + 5) * ef.periodo).toFixed(2) + 's');
         V.urls.push([l, ef.src]);
+      } else if (ef.tipo === 'apagado') {
+        // p10.3: los círculos se apagan uno a uno. Dos lienzos encima del dibujo: la sombra que oscurece
+        // cada círculo apagado y, sobre ella, la luz de los que siguen encendidos (mezcla «screen»).
+        const cs = h('canvas', 'apagado-sombra', lie), cl = h('canvas', 'apagado-luz', lie);
+        colocar(cs, full); colocar(cl, full);
+        const luz = new Image(); luz.decoding = 'async';
+        V.urls.push([luz, ef.src]);   // se carga con las demás imágenes de la página
+        pg.fx.push({ tipo: 'apagado', ef, V, cs, cl, xs: cs.getContext('2d'), xl: cl.getContext('2d'), luz, fase: rnd(k + 7) * ef.periodo, sprites: null });
       } else if (ef.tipo === 'calima') {
         const c = h('canvas', 'calima', lie);
         colocar(c, mapR(ef.banda));
@@ -594,9 +603,11 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
   function medirCanvas(pg) {
     const dpr = Math.min(window.devicePixelRatio || 1, S.nivel >= 1 ? 1 : 2);
     pg.fx.forEach(f => {
-      const c = f.tipo === 'calima' ? f.c : f.V.pc;
-      const w = Math.max(2, Math.round(c.clientWidth * dpr)), hh = Math.max(2, Math.round(c.clientHeight * dpr));
-      if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+      const lienzos = f.tipo === 'calima' ? [f.c] : f.tipo === 'apagado' ? [f.cs, f.cl] : [f.V.pc];
+      for (const c of lienzos) {
+        const w = Math.max(2, Math.round(c.clientWidth * dpr)), hh = Math.max(2, Math.round(c.clientHeight * dpr));
+        if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+      }
       if (f.tipo === 'calima') f.x.imageSmoothingQuality = 'high';
     });
   }
@@ -638,6 +649,44 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
     }
   }
 
+  // p10.3: cada círculo, en su turno, titila, pierde la luz y se oscurece; mientras no le toca, respira.
+  // La luz de cada círculo se recorta una vez de la máscara (sprites) y se vuelve a recortar si cambia el tamaño.
+  const suave = u => u * u * (3 - 2 * u);
+  function spritesApagado(f, W, H) {
+    return f.ef.circulos.map(([cx, cy, r]) => {
+      const R = Math.ceil(r * W * 1.35), x = Math.round(cx * W) - R, y = Math.round(cy * H) - R;
+      const c = document.createElement('canvas'); c.width = c.height = 2 * R;
+      const g = c.getContext('2d');
+      g.beginPath(); g.arc(R, R, R, 0, 2 * Math.PI); g.clip();
+      g.drawImage(f.luz, -x * (f.luz.naturalWidth / W), -y * (f.luz.naturalHeight / H), 2 * R * (f.luz.naturalWidth / W), 2 * R * (f.luz.naturalHeight / H), 0, 0, 2 * R, 2 * R);
+      return { c, x, y, R };
+    });
+  }
+  function dibujarApagado(f, now) {
+    const { ef, xs, xl, cl, luz } = f, W = cl.width, H = cl.height;
+    xs.clearRect(0, 0, W, H); xl.clearRect(0, 0, W, H);
+    if (!luz.complete || !luz.naturalWidth) return;
+    if (!f.sprites || f.sprites.W !== W) { f.sprites = spritesApagado(f, W, H); f.sprites.W = W; }
+    const pg = f.V.pg, seg = now / 1000;
+    const t = pg.atras ? 1e9 : pg.tAct ? (now - pg.tAct) / 1000 : 0;   // al volver atrás la página queda como se dejó: apagada
+    const resp = ef.min + (ef.max - ef.min) * (0.5 - 0.5 * Math.cos((2 * Math.PI * (seg + f.fase)) / ef.periodo));
+    ef.circulos.forEach(([cx, cy, r], i) => {
+      const ti = ef.inicio + i * ef.paso + (rnd(i + 31) - 0.5) * ef.paso * 0.5;
+      const k = clamp((t - ti) / ef.dur, 0, 1), sk = suave(k);
+      const titila = k > 0 && k < 0.45 ? 0.35 + 0.65 * Math.abs(Math.sin(k * 46 + i * 1.7)) : 1;
+      const a = resp * (1 - sk) * titila;
+      const sp = f.sprites[i];
+      if (a > 0.005) { xl.globalAlpha = Math.min(1, a * 1.6); xl.drawImage(sp.c, sp.x, sp.y); }
+      if (sk > 0.005) {
+        const X = cx * W, Y = cy * H, R = r * W * 1.25;
+        const g = xs.createRadialGradient(X, Y, 0, X, Y, R);
+        g.addColorStop(0, 'rgba(6,6,9,0.9)'); g.addColorStop(0.72, 'rgba(6,6,9,0.82)'); g.addColorStop(1, 'rgba(6,6,9,0)');
+        xs.globalAlpha = sk; xs.fillStyle = g; xs.beginPath(); xs.arc(X, Y, R, 0, 2 * Math.PI); xs.fill();
+      }
+    });
+    xl.globalAlpha = 1; xs.globalAlpha = 1;
+  }
+
   // ------------------------------------------------------------------ bucle de cuadros
   let raf = 0, last = 0, fxAcc = 0, ema = 16, lento = 0;
   const T0 = performance.now();
@@ -655,7 +704,7 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
       const paso = S.nivel >= 1 ? 0.05 : 0.033;
       if (fxAcc >= paso) {
         const t = (now - T0) / 1000, d = fxAcc; fxAcc = 0;
-        for (const pg of vis) for (const f of pg.fx) { if (f.tipo === 'calima') dibujarCalima(f, t, now); else dibujarParticulas(f, d, t); }
+        for (const pg of vis) for (const f of pg.fx) { if (f.tipo === 'calima') dibujarCalima(f, t, now); else if (f.tipo === 'apagado') dibujarApagado(f, now); else dibujarParticulas(f, d, t); }
         S.fx++;
       }
       // si el equipo no da, primero menos partículas y menos cuadros (la luz y el respiro son del compositor)
@@ -731,6 +780,7 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
     let base = now + (S.motion ? 300 : 120);
     vis.forEach(pg => {
       const visita = (S.visitas[pg.def.n] = (S.visitas[pg.def.n] || 0) + 1);
+      pg.tAct = base; pg.atras = dir < 0;            // reloj de la vida que avanza con la página (p10.3: los círculos se apagan)
       pg.items.forEach(it => { it.pg = pg; it.els.forEach(e => e.classList.remove('ver', 'temblor')); });
       Object.values(pg.vin).forEach(V => V.el.classList.remove('golpe-luz', 'golpe-latido', 'golpe-filo', 'golpe-zumbido', 'golpe-paso', 'fuerte'));
       if (dir < 0) { pg.items.forEach(it => ver(it, false)); return; }     // al volver atrás: la página tal cual, sin golpes ni sonido

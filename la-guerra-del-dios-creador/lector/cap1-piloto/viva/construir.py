@@ -81,8 +81,25 @@ EFECTOS = {
     "p3.2": [{"tipo": "luz", "t0": 178, "t1": 242, "min": 0.12, "max": 0.42, "periodo": 5.2}],
     # p10.2: polvo que cae del libro de Nerea (de los cantos de las hojas hacia abajo).
     "p10.2": [{"tipo": "polvo", "zona": [0.14, 0.6, 0.7, 0.16], "n": 34}],
-    # p10.3: los veinte círculos respiran.
-    "p10.3": [{"tipo": "luz", "t0": 168, "t1": 238, "min": 0.18, "max": 0.55, "periodo": 4.9}],
+    # p10.3: «los últimos círculos restantes empiezan, uno a uno, a apagarse» (guion, pág. 10, panel 3).
+    # Decisión del autor (07-10-2026): se apagan uno a uno. Cada círculo se separa de la máscara de luz
+    # (detectar_circulos) y el lector lo apaga en orden: primero titila, luego pierde la luz y se oscurece.
+    # El primero empieza a los «inicio» s de entrar la página y cada «paso» s se apaga el siguiente; el del
+    # centro va de último. zona_circulos: la parte de la imagen donde están los círculos (x, y, ancho, alto).
+    "p10.3": [
+        {
+            "tipo": "apagado",
+            "t0": 168,
+            "t1": 238,
+            "min": 0.18,
+            "max": 0.55,
+            "periodo": 4.9,
+            "inicio": 1.6,
+            "paso": 0.95,
+            "dur": 1.5,
+            "zona_circulos": [0.28, 0.17, 0.44, 0.66],
+        }
+    ],
     # p13.1: aire deformado sobre las dunas (calima). El VMMMMM la hace temblar más un momento.
     "p13.1": [{"tipo": "calima", "banda": [0.0, 0.58, 1.0, 0.36], "amp": 0.0045}],
     # p13.2: KACHIK, un destello que pasa por la empuñadura y la guarda.
@@ -166,6 +183,46 @@ def mascara_luz(img_path, ef, destino):
     out.save(destino, optimize=True)
 
 
+def detectar_circulos(img_path, ef):
+    """Encuentra los círculos de la imagen para apagarlos uno a uno. Cada círculo es un disco claro
+    sobre el suelo oscuro: a 480 px, con un desenfoque leve, lo que pasa de gris 85 dentro de
+    zona_circulos se separa en manchas, y se quedan las redondas de un círculo (entre 20 y 34 px de
+    lado, casi cuadradas). Devuelve [cx, cy, r] en fracciones de la imagen (r, del ancho), en el orden
+    en que se apagan: al azar fijo, y el del centro de último."""
+    import random
+
+    im = Image.open(img_path).convert("L")
+    W = 480
+    H = round(im.height * W / im.width)
+    px = im.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.5)).load()
+    zx, zy, zw, zh = ef["zona_circulos"]
+    x0, y0, x1, y1 = int(zx * W), int(zy * H), int((zx + zw) * W), int((zy + zh) * H)
+    claro = {(x, y) for y in range(y0, y1) for x in range(x0, x1) if px[x, y] > 85}
+    circulos, vistos = [], set()
+    for semilla in sorted(claro):
+        if semilla in vistos:
+            continue
+        pila, mancha = [semilla], []
+        vistos.add(semilla)
+        while pila:
+            x, y = pila.pop()
+            mancha.append((x, y))
+            for q in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                if q in claro and q not in vistos:
+                    vistos.add(q)
+                    pila.append(q)
+        xs, ys = [q[0] for q in mancha], [q[1] for q in mancha]
+        w, h = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+        if not (20 <= w <= 34 and 20 <= h <= 34 and 0.8 <= w / h <= 1.25 and len(mancha) >= 250):
+            continue  # textura del suelo, brillos sueltos o manchas que no son un disco
+        cx, cy = (min(xs) + max(xs) + 1) / 2 / W, (min(ys) + max(ys) + 1) / 2 / H
+        circulos.append([round(cx, 4), round(cy, 4), round(max(w, h) / 2 / W, 4)])
+    centro = min(circulos, key=lambda c: (c[0] - 0.5) ** 2 + (c[1] - 0.5) ** 2)
+    resto = [c for c in circulos if c is not centro]
+    random.Random(1003).shuffle(resto)
+    return resto + [centro]
+
+
 # ------------------------------------------------------------------ geometría
 def exportar():
     maq = C.leer_json("maqueta.json")
@@ -205,10 +262,13 @@ def exportar():
             nombre = os.path.basename(path)
             efs = [dict(x) for x in EFECTOS.get(v["id"], [])]
             for k, ef in enumerate(efs):
-                if ef["tipo"] == "luz":
+                if ef["tipo"] in ("luz", "apagado"):
                     dest = f"luces/luz_{v['id']}.png"
                     mascara_luz(path, ef, os.path.join(AQUI, dest))
                     ef["src"] = dest
+                if ef["tipo"] == "apagado":
+                    ef["circulos"] = detectar_circulos(path, ef)
+                    print(f"{v['id']}: {len(ef['circulos'])} círculos para apagar uno a uno")
             out["vinetas"].append(
                 {
                     "id": v["id"],

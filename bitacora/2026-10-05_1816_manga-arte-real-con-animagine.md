@@ -508,6 +508,29 @@ versión viva.**
   funcionaba. También falló con otro nombre de rama, que el autor
   autorizó probar. Subió solo, a las 15:18, en un reintento automático.
   Si vuelve a pasar: guardar el cambio y reintentar cada pocos minutos.
+- **Fusionado en el #914.** El autor oyó la versión viva con sus sonidos y
+  dijo: «ya los oí, suenan bien». Con eso queda cerrado el frente del
+  sonido del capítulo 1.
+
+**07-10-2026, 15:45: tres decisiones del autor.**
+- **Página 10:** los círculos se apagan uno a uno, como dice el guion. Hasta
+  hoy respiraban.
+- **Se corrigen las cinco viñetas que cumplían a medias:** 4.3, 8.2, 10.2,
+  11.1 y 12.2. Se vuelven a dibujar con lo que pide el guion.
+- **El manga sigue en este repositorio.** No se crea uno aparte para las
+  imágenes.
+- La máquina se reinició hacia las 14:55. El modelo y el entorno de dibujo
+  siguen en el scratchpad (`arte-local/hf` y `arte-local/venv`). Python
+  del sistema perdió torch, pero el generador usa el entorno guardado.
+
+- **p10.3: los círculos ya se apagan uno a uno** en la versión viva (aún
+  sin publicar; va junto con las viñetas corregidas).
+  - Los 21 discos se encuentran en la misma imagen (`detectar_circulos`).
+    Al primer intento, con la máscara de luz, salían solo 14 y partidos.
+  - Cada uno titila, pierde la luz y se oscurece; el del centro va de
+    último.
+  - Probado en el navegador: 21 encendidos al primer segundo, 15 a los
+    8 s, 8 a los 15 s y 0 a los 26 s, sin errores en PC ni en celular.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -516,15 +539,8 @@ versión viva.**
 - **La página viva (aprobada, sin voces, en páginas de libro):** falta que
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
-- **Que el autor oiga la versión viva con sus sonidos** en el celular y
-  diga si algo sobra o falta, por ejemplo el volumen del viento.
-- **Una decisión de la versión viva para el autor** (detalle en
-  `cap1-piloto/viva/README.md`):
-  - En p10.3 los círculos respiran. El guion dice que «empiezan a
-    apagarse uno a uno», y eso se puede hacer después.
-- **Para decidir con el autor:** el manga hoy vive dentro del repositorio
-  del Motor de Glosas. 796 imágenes pesan unos 250 MB, y conviene un
-  repositorio aparte solo para el manga antes de subirlas.
+- **En curso:** volver a dibujar las viñetas 4.3, 8.2, 10.2, 11.1 y 12.2, y
+  que en p10.3 los círculos se apaguen uno a uno.
 
 #### LO QUE SIGUE
 - **Que el autor abra la versión viva desde el celular** y diga qué
