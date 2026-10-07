@@ -11,8 +11,19 @@ from __future__ import annotations
 import json
 import re
 import secrets
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Form, Header, HTTPException, Response, UploadFile, File
+from fastapi import (
+    APIRouter,
+    Depends,
+    Form,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+    UploadFile,
+    File,
+)
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session, defer
 
@@ -187,11 +198,26 @@ def detalle_lote(
 # ─── Endpoints del agente local ──────────────────────────────────────────────
 
 
-def verificar_token_agente(x_agente_token: str = Header(default="")) -> None:
+# El último agente que tocó la puerta con una llave equivocada (07-10-2026).
+# Sin esto, la pantalla de bots decía «ningún PC ha conectado nunca» mientras
+# el agente de PCSINAC07 consultaba cada 10 s con otra llave: no se podía
+# distinguir «no hay agente» de «hay agente pero con la llave mala». Vive en
+# memoria —el motor corre en un solo proceso— y nunca guarda la llave que
+# llegó: solo cuándo y desde dónde.
+ULTIMO_RECHAZO: dict = {}
+
+
+def verificar_token_agente(request: Request, x_agente_token: str = Header(default="")) -> None:
     token = get_settings().agente_lotes_token
     if not token:
         raise HTTPException(503, "Agente de lotes deshabilitado (falta AGENTE_LOTES_TOKEN).")
     if not secrets.compare_digest(x_agente_token, token):
+        ULTIMO_RECHAZO.update(
+            {
+                "cuando": datetime.now(timezone.utc),
+                "desde": request.client.host if request.client else "",
+            }
+        )
         raise HTTPException(401, "Token de agente inválido.")
 
 

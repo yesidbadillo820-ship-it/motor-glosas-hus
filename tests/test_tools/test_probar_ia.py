@@ -425,3 +425,82 @@ def test_la_corrida_nueva_queda_en_su_propia_carpeta(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         pia.main(["--bateria", "2", "--corrida", "20261005", "--ensayo"])
     assert vistos["carpeta"].name == "20261005_b2_ensayo"
+
+
+# ── La copia de la base se borra al terminar la corrida (07-10-2026) ───────
+# Cada corrida dejaba su copia de la base (0,37 GB): cinco olvidadas ayudaron
+# a llenar el disco C: del PC del motor. Ahora se borra cuando la corrida
+# termina completa; si queda a medias, se deja para seguir donde quedó.
+def test_la_corrida_completa_es_cada_caso_en_cada_vuelta():
+    filas = [{"caso": "X01", "vuelta": 1}, {"caso": "X01", "vuelta": 2}]
+    assert pia.corrida_completa([CASO_SO], 2, filas)
+    assert not pia.corrida_completa([CASO_SO], 3, filas)
+    assert not pia.corrida_completa([CASO_SO, {**CASO_SO, "id": "X02"}], 2, filas)
+    # Una vuelta de más, de otra corrida del mismo día, no estorba.
+    assert pia.corrida_completa([CASO_SO], 1, filas)
+
+
+def test_borrar_la_copia_suelta_el_motor_y_borra_el_diario(tmp_path):
+    copia = tmp_path / "copia_de_la_base.db"
+    copia.write_bytes(b"x" * 2_000_000)
+    (tmp_path / "copia_de_la_base.db-wal").write_bytes(b"w")
+    (tmp_path / "copia_de_la_base.db-shm").write_bytes(b"s")
+    (tmp_path / "BATERIA_IA_20261007.xlsx").write_bytes(b"excel")
+    soltado: list = []
+    aviso = pia.borrar_la_copia(tmp_path, lambda: soltado.append(True))
+    assert soltado == [True]
+    assert "2 MB" in aviso and "el Excel trae cada escrito" in aviso
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["BATERIA_IA_20261007.xlsx"]
+
+
+def test_sin_copia_no_hay_nada_que_borrar(tmp_path):
+    assert pia.borrar_la_copia(tmp_path, lambda: pytest.fail("no debía soltar nada")) == ""
+
+
+def test_si_windows_no_deja_borrar_lo_dice_y_no_se_cae(tmp_path, monkeypatch):
+    copia = tmp_path / "copia_de_la_base.db"
+    copia.write_bytes(b"x")
+
+    def _ocupado(self, missing_ok=False):
+        raise PermissionError("el archivo está en uso")
+
+    monkeypatch.setattr(Path, "unlink", _ocupado)
+    aviso = pia.borrar_la_copia(tmp_path, lambda: None)
+    assert "No se pudo borrar la copia" in aviso and str(copia) in aviso
+    assert copia.is_file()
+
+
+def _main_con_motor_falso(tmp_path, monkeypatch, analizar):
+    monkeypatch.setattr(pia, "CARPETA", tmp_path)
+    monkeypatch.setattr(pia, "_soltar_el_motor", lambda: None)
+
+    def _falso(carpeta, ensayo, avisar):
+        carpeta.mkdir(parents=True, exist_ok=True)
+        (carpeta / "copia_de_la_base.db").write_bytes(b"x" * 1000)
+        return analizar
+
+    monkeypatch.setattr(pia, "_preparar_motor", _falso)
+    argv = ["--casos", "B01", "--vueltas", "2", "--pausa", "0", "--corrida", "20261007"]
+    assert pia.main(argv) == 0
+    return tmp_path / "20261007"
+
+
+def test_la_corrida_completa_borra_su_copia_y_deja_el_excel(tmp_path, monkeypatch, capsys):
+    carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _falso_motor([]))
+    assert not (carpeta / "copia_de_la_base.db").exists()
+    assert (carpeta / "BATERIA_IA_20261007.xlsx").is_file()
+    assert "Se borró la copia de la base" in capsys.readouterr().out
+
+
+def test_la_corrida_cortada_deja_la_copia_para_seguir(tmp_path, monkeypatch, capsys):
+    llamadas: list = []
+    motor = _falso_motor(llamadas)
+
+    async def _se_corta(caso, factura):
+        if llamadas:
+            raise KeyboardInterrupt
+        return await motor(caso, factura)
+
+    carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _se_corta)
+    assert (carpeta / "copia_de_la_base.db").is_file()
+    assert "la copia de la base se deja para seguir" in capsys.readouterr().out

@@ -8,7 +8,9 @@ sabe corriendo cada caso varias veces y contando.
 Qué hace:
 1. Copia la base del motor a `data\\pruebas_ia\\<corrida>\\` y trabaja SOBRE LA
    COPIA: las glosas de prueba no quedan en la base de verdad ni en las cifras
-   del mes. Si no logra apuntar a la copia, no corre nada.
+   del mes. Si no logra apuntar a la copia, no corre nada. Cuando la corrida
+   termina completa, la copia se borra (pesa lo que la base, ~0,37 GB); si se
+   corta, se deja para seguir donde quedó.
 2. Corre cada caso de `tools\\bateria_ia_casos.json` con el motor completo (el
    mismo camino de la pantalla «Analizar glosa»), N veces (3 por defecto), cada
    vez con una factura inventada distinta (HUS99…). Simula que la factura no
@@ -717,6 +719,39 @@ def ruta_sqlite(url: str) -> Path | None:
     return Path(url[len("sqlite:///") :])
 
 
+def corrida_completa(casos: list[dict], vueltas: int, filas: list[dict]) -> bool:
+    """¿Quedó hecho cada caso en cada vuelta? Si no, la corrida se puede seguir."""
+    hechas = {(f["caso"], f["vuelta"]) for f in filas}
+    return all((c["id"], v) in hechas for c in casos for v in range(1, vueltas + 1))
+
+
+def _soltar_el_motor() -> None:
+    """Cierra las conexiones del motor a la copia: en Windows no se borra un archivo abierto."""
+    database = sys.modules.get("app.database")
+    if database is not None:
+        database.engine.dispose()
+
+
+def borrar_la_copia(carpeta: Path, soltar: Callable[[], None]) -> str:
+    """Corrida completa: la copia de la base ya no hace falta (el Excel trae cada escrito).
+
+    07-10-2026: cada corrida dejaba su copia (0,37 GB) y cinco de ellas ayudaron a
+    llenar el disco C: del PC del motor. Si la corrida queda a medias, la copia NO
+    se toca: con ella se sigue donde quedó.
+    """
+    copia = carpeta / "copia_de_la_base.db"
+    if not copia.is_file():
+        return ""
+    megas = copia.stat().st_size / 1e6
+    soltar()
+    try:
+        for archivo in (copia, *(copia.with_name(copia.name + s) for s in ("-wal", "-shm"))):
+            archivo.unlink(missing_ok=True)
+    except OSError as e:
+        return f"No se pudo borrar la copia de la base ({e}). Se puede borrar a mano: {copia}"
+    return f"Se borró la copia de la base ({megas:.0f} MB): la corrida terminó y el Excel trae cada escrito."
+
+
 def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) -> Analizador:
     """Apunta el motor a una copia de la base y devuelve cómo analizar un caso.
 
@@ -983,6 +1018,12 @@ def main(argv: list[str] | None = None) -> int:
             )
     print(f"\nExcel: {excel}")
     print("Mándeme ese Excel: solo tiene casos inventados.")
+    if corrida_completa(casos, args.vueltas, filas):
+        aviso = borrar_la_copia(carpeta, _soltar_el_motor)
+        if aviso:
+            print(aviso)
+    else:
+        print("La corrida quedó a medias: la copia de la base se deja para seguir donde quedó.")
     return 0
 
 

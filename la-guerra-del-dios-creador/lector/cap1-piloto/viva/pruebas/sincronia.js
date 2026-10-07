@@ -19,8 +19,13 @@ const OUT = __dirname + '/../capturas/';
   const antes = await page.evaluate(() => window.__viva.audio.estado);
   await page.click('#b-sonido');                       // gesto real del lector
   await page.waitForFunction(() => window.__viva.audio.estado === 'running', null, { timeout: 5000 });
-  // analizador en la salida del motor; el viento se baja a 0 para ver limpio el arranque de cada golpe
+  // las grabaciones escogidas por el autor se decodifican al activar el sonido: esperar a que estén
+  await page.waitForFunction(() => window.__viva.audio.viento === 'grabacion', null, { timeout: 10000 });
+  // analizador en la salida del motor; el viento (del motor o grabado) se baja a 0 para ver limpio el
+  // arranque de cada golpe
   await page.evaluate(() => {
+    const V = window.__viva._grab().viento;
+    if (V) { V.v = 0; V.g.gain.cancelScheduledValues(0); V.g.gain.value = 0; }
     window.__traza = [];
     const S = window.__viva;
     const snd = S._snd && S._snd();
