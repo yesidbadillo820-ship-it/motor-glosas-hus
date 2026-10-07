@@ -649,6 +649,40 @@ Detalles del cierre:
   tres viñetas publicadas. Se comprobó que eran idénticas a las del
   repositorio; nadie las había cambiado.
 
+**07-10-2026, 21:50: el autor pidió el archivo HTML y «sigue con las
+demás que hacen falta».**
+- **El archivo:** se le mandó `capitulo1-vivo.html`, la copia de 13,4 MB
+  que abre sin internet, ya con las viñetas de la tanda k.
+- **«Las demás»** se tomó como el resto del manga, y se empezó por el
+  capítulo 2, «Mil rostros, ninguna verdad»: 14 páginas, 40 viñetas.
+- **Costo, avisado al autor antes de lanzar:**
+  - capítulo 2: unas 120 imágenes, unas 9 horas de dibujo, más los
+    reintentos y el armado;
+  - capítulos 3 a 19: unas 760 viñetas más, a un ritmo parecido por
+    capítulo.
+- **Retratos de Catalina de Erauso** (protagonista del capítulo, todavía
+  sin cara de referencia).
+  - La primera ronda (2801-2806, cuatro con sombrero y dos sin él) no
+    sirvió: la cicatriz salió en la mejilla y no sobre la ceja, y casi
+    todas se leen como un muchacho. El autor decidió que va como mujer.
+  - Segunda ronda (2807-2810, sin sombrero), con más peso a «mujer
+    adulta» y a la cicatriz en la ceja.
+- **Las 40 indicaciones**, en `scratchpad/cap2/gen_cap2.py`:
+  - 4 claves de `vinetas-clave.json` y 36 nuevas, con lo aprendido en el
+    capítulo 1 (escrito en el encabezado del programa).
+  - Un revisor aparte las cotejó contra el guion y encontró unas 25 cosas.
+    Se aplicaron casi todas; por ejemplo:
+    - contradicciones entre el prompt y el negativo;
+    - una etiqueta que podía dejar a los Cambiantes sin cara;
+    - el moño de samurái en el amanecer final.
+- **Decisión de puesta en escena, para el autor:** los Cambiantes son la
+  figura calva, pálida y envuelta en tela gris de la p14.1 del capítulo 1,
+  con la cara «genérica, casi bonita» que pide el guion del capítulo 2.
+- **Cola:**
+  - Tanda a: las 31 viñetas que no llevan la cara de Catalina, lanzada a
+    las 22:21 detrás de los retratos.
+  - Tanda b: sus 9 viñetas, cuando se escoja su cara.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
