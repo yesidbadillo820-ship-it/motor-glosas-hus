@@ -252,6 +252,88 @@ def encolar(db: Any, glosa_ids: list[int], trabajo_bot_id: Optional[int] = None)
     return parte
 
 
+# Los portales donde hay robot, en el orden en que la pantalla los muestra.
+BOT_DEL_PORTAL = {
+    "COOSALUD": "coosalud-radicar",
+    "SIMED": "simed-radicar",
+    "MUTUAL_SER": "mutualser-radicar",
+}
+
+
+def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300) -> dict:
+    """Las glosas RESPONDIDA con dictamen que todavía no han pasado por el libro.
+
+    Es lo que la pantalla «Radicar en portales» ofrece para mandar al libro.
+    NO corre los escudos pesados (la auditoría del dictamen, el dictamen
+    vencido): esos corren al encolar, que devuelve cada rechazo con su
+    motivo. Aquí solo se descarta lo que ya está en el libro —vivo,
+    radicado o en manos de una persona— para no ofrecer dos veces lo mismo.
+
+    Una consulta para el libro y otra para las glosas: sin N+1, y sin traer
+    el texto del dictamen, que es lo que más pesa.
+    """
+    from sqlalchemy import func
+    from sqlalchemy.orm import load_only
+
+    ya_en_libro = {
+        gid
+        for (gid,) in db.query(RadicacionEpsRecord.glosa_id)
+        .filter(RadicacionEpsRecord.estado.in_(RAD_ESTADOS_VIVOS))
+        .all()
+    }
+    filas = (
+        db.query(GlosaRecord)
+        .options(
+            load_only(
+                GlosaRecord.id,
+                GlosaRecord.eps,
+                GlosaRecord.factura,
+                GlosaRecord.codigo_glosa,
+                GlosaRecord.valor_objetado,
+                GlosaRecord.codigo_respuesta,
+                GlosaRecord.dictamen_generado_en,
+                GlosaRecord.creado_en,
+            )
+        )
+        .filter(GlosaRecord.workflow_state == ESTADO_GLOSA_EXIGIDO)
+        .filter(GlosaRecord.dictamen.isnot(None))
+        .filter(func.length(func.trim(GlosaRecord.dictamen)) > 0)
+        .order_by(GlosaRecord.dictamen_generado_en.desc().nulls_last(), GlosaRecord.id.desc())
+        .limit(5000)
+        .all()
+    )
+    por_portal: dict[str, int] = {}
+    listas = []
+    for g in filas:
+        if g.id in ya_en_libro:
+            continue
+        p = portal_de(g.eps or "") or "DESCONOCIDO"
+        por_portal[p] = por_portal.get(p, 0) + 1
+        if portal and p != portal.upper():
+            continue
+        if len(listas) < limite:
+            fecha = g.dictamen_generado_en or g.creado_en
+            listas.append(
+                {
+                    "glosa_id": g.id,
+                    "factura": g.factura or "",
+                    "eps": g.eps or "",
+                    "portal": p,
+                    "automatizable": p in PORTALES_AUTOMATIZABLES,
+                    "codigo_glosa": g.codigo_glosa or "",
+                    "codigo_respuesta": g.codigo_respuesta or "",
+                    "valor_objetado": float(g.valor_objetado or 0),
+                    "dictamen_del": fecha.isoformat() if fecha else None,
+                }
+            )
+    return {
+        "total": sum(por_portal.values()),
+        "por_portal": por_portal,
+        "glosas": listas,
+        "bots": BOT_DEL_PORTAL,
+    }
+
+
 def reclamar_una(
     db: Any, portal: str, equipo: str, trabajo_bot_id: Optional[int] = None
 ) -> Optional[dict]:
