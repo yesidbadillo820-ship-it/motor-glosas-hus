@@ -57,7 +57,7 @@ revés para separarse del fondo. Globos y cartelas entran en orden de lectura, c
 | 1 | Respira la luz del centro del anillo y sube un hilo de humo. El título entra al final. | Viento |
 | 3 | FWOOOM entra con golpe: los veinte círculos se encienden con luz fría y la viñeta tiembla. La luz de los círculos (p3.1 y p3.2) sigue respirando. TUM: el ojo late, con un oscurecimiento de bordes. | Llamarada (FWOOOM), tambor (TUM) |
 | 4 | HAH entra suave. | Ninguno: es un jadeo, sería una voz |
-| 7 | ¡GRAAAAH! entra con golpe, y la viñeta late y tiembla fuerte. | Grito sintetizado |
+| 7 | ¡GRAAAAH! entra con golpe, y la viñeta late y tiembla fuerte. | Golpe sordo (decisión del autor, 07-10) |
 | 10 | Cae polvo del libro de Nerea (p10.2) y respiran los veinte círculos (p10.3). | Viento |
 | 13 | Calima sobre las dunas (p13.1). VMMMMM la hace temblar más un momento y vibra la viñeta. KACHIK: un destello pasa por la empuñadura (p13.2). | Zumbido (VMMMMM), clic (KACHIK) |
 | 14 | Las figuras avanzan: un acercamiento hacia el horizonte de 4 % en 30 s. Hay calima sobre la llanura del fondo y arena que cruza entre las filas. Los tres ZSH entran como pasos. | Pasos en la arena (ZSH ×3) |
@@ -83,9 +83,10 @@ entrada.
 
 ## Decisiones que tomé (para que el autor las revise)
 
-1. **¡GRAAAAH! suena con la familia «grito» de `sfx.js`**, un rugido sintetizado con formantes de
-   voz. No es una voz grabada ni dice nada, pero se parece a una garganta. Si el autor lo siente
-   como «voz», se cambia en una línea por un golpe sordo.
+1. **¡GRAAAAH! suena como un golpe sordo** (familia «golpe» de `sfx.js`). Al principio sonaba
+   con la familia «grito», un rugido sintetizado que se parecía a una garganta. El 07-10 el autor
+   escogió el golpe sordo. Está en `FAMILIA_SONIDO`, dentro de `construir.py`, y el lector se lo
+   pasa al motor como `mapa`.
 2. **HAH no suena.** La maqueta no le da sonido, y un jadeo sería una voz.
 3. **p10.3:** según el guion, los círculos «empiezan a apagarse uno a uno». El encargo pedía que
    respiren, y respiran. Que se apaguen uno por uno se puede hacer después.
