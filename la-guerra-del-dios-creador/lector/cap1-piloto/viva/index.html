@@ -488,10 +488,58 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
     if (tipo === 'latido') reiniciarClase(it.els[0], 'temblor');
     if (tipo === 'zumbido') pg.fx.forEach(f => { if (f.tipo === 'calima' && f.V === V) f.boost0 = performance.now(); });
   }
+  // ---- grabaciones reales (CC0) que escogió el autor: se decodifican al activar el sonido y salen por
+  // la misma cadena del motor (E.out -> compresor -> limitador); el viento grabado reemplaza al ambiente
+  // «desierto» del motor y se baja un momento bajo cada golpe, como hace el motor con el suyo.
+  const GRAB = { buf: {}, listo: null, viento: null };
+  const HIST = [];
+  function decodificar(c, url) {
+    return fetch(url).then(r => { if (!r.ok) throw new Error('respuesta ' + r.status); return r.arrayBuffer(); })
+      .then(ab => new Promise((res, rej) => c.decodeAudioData(ab, res, rej)))
+      .then(b => { GRAB.buf[url] = b; }, () => { /* sin esta grabación: suena la del motor */ });
+  }
+  function cargarGrabaciones(c) {
+    const urls = new Set();
+    D.paginas.forEach(p => p.sfx.forEach(x => { if (x.grabacion) urls.add(x.grabacion.archivo); }));
+    if (D.ambiente) urls.add(D.ambiente.archivo);
+    return Promise.all([...urls].map(u => decodificar(c, u)));
+  }
+  function iniciarViento() {
+    const E = snd.motor, A = D.ambiente, b = A && GRAB.buf[A.archivo];
+    if (!b) { snd.escena({ scene: 'desierto', weather: 'arena' }); return; }   // respaldo: el viento del motor
+    const c = E.c, t = c.currentTime, g = c.createGain(), src = c.createBufferSource();
+    src.buffer = b; src.loop = true;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(A.ganancia, t + 2.5);
+    src.connect(g); g.connect(E.out); src.start(t);
+    GRAB.viento = { g, v: A.ganancia };
+  }
+  function bajarViento(t, dur) {
+    const V = GRAB.viento;
+    if (!V) return;
+    const p = V.g.gain;
+    p.cancelScheduledValues(t); p.setValueAtTime(p.value, t);
+    p.linearRampToValueAtTime(V.v * 0.45, t + 0.03); p.setTargetAtTime(V.v, t + dur * 0.6, 0.4);
+  }
+  function tocarGrabacion(gr, t) {
+    const E = snd.motor, c = E.c, b = GRAB.buf[gr.archivo];
+    const g = c.createGain(), src = c.createBufferSource();
+    g.gain.value = gr.ganancia; src.buffer = b;
+    src.connect(g); g.connect(E.out); src.start(t);
+    src.onended = () => g.disconnect();
+    bajarViento(t, b.duration);
+  }
   function sonar(it, visita) {
     if (!S.sound || !snd || !it.def.sonido) return 0;
-    const c = snd.motor && snd.motor.c;
-    snd.sfx(it.def.sonido[0], it.def.sonido[1], it.key + '#' + visita);
+    const c = snd.motor && snd.motor.c, gr = it.def.grabacion;
+    if (gr && c && GRAB.buf[gr.archivo]) {
+      tocarGrabacion(gr, c.currentTime + 0.03);          // 30 ms adelante, igual que sfx.js
+      HIST.push(it.def.sonido[0] + '/grabacion');
+    } else {
+      const d = snd.sfx(it.def.sonido[0], it.def.sonido[1], it.key + '#' + visita);
+      const h = snd.historial[snd.historial.length - 1];
+      if (d && h) HIST.push(h[0] + '/' + h[1]);
+      if (d && c) bajarViento(c.currentTime, d);
+    }
     const lat = c ? (c.baseLatency || 0) + (c.outputLatency || 0) : 0;
     LOG.push({ ev: 'sonido', k: it.key, t: performance.now(), ctx: c ? c.currentTime : null, lat });
     // el sonido se agenda 30 ms adelante (sfx.js) y sale con el retraso que informa el aparato; la imagen
@@ -828,7 +876,7 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
       if (st === 'sin-audio') { aviso('Este navegador no deja reproducir sonido.'); return; }
       S.sound = true;
       snd.volumen('sfx', 1); snd.volumen('amb', 0.5);
-      snd.escena({ scene: 'desierto', weather: 'arena' });
+      if (!GRAB.listo) GRAB.listo = cargarGrabaciones(snd.motor.c).then(iniciarViento);
       aviso('Sonido activado: viento del desierto y golpes. Sin voces.');
     } else {
       S.sound = false;
@@ -898,7 +946,8 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
     S, LOG, Q: () => Q, irA: n => { const i = PLIEGOS.findIndex(pl => pl.includes(n)); ir(i, i >= S.pliego ? 1 : -1); },
     terminar: terminarTodo, pagina: n => PAGS[n], get datos() { return D; }, get nivel() { return S.nivel; }, get ema() { return ema; },
     _snd: () => snd,
-    get audio() { return snd ? { estado: snd.estado, golpes: snd.historial.map(x => x[0] + '/' + x[1]) } : { estado: 'apagado', golpes: [] }; },
+    _grab: () => GRAB,
+    get audio() { return snd ? { estado: snd.estado, golpes: HIST.slice(), viento: GRAB.viento ? 'grabacion' : 'motor', grabaciones: Object.keys(GRAB.buf).length } : { estado: 'apagado', golpes: [] }; },
   };
 })();
 </script>

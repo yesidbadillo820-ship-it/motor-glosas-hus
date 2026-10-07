@@ -114,6 +114,24 @@ FUERTES = {"p7.1_sfx_graaaah"}
 # (el grito sintetizado se parecía a una garganta).
 FAMILIA_SONIDO = {"p7.1_sfx_graaaah": "golpe"}
 
+# Grabaciones reales (CC0) que el autor escogió de oído el 07-10-2026 en el probador de sonidos
+# (créditos en sonidos/CREDITOS.md). La onomatopeya que tiene grabación suena con ella y no con el
+# motor; si la grabación no alcanzó a cargar, suena la del motor. TUM sigue con el motor: el autor
+# prefirió el sonido actual. La ganancia deja cada grabación igual de fuerte que el sonido del motor
+# al que reemplaza, medida pasando los dos por la misma cadena (pruebas/medir_volumen.py, 07-10-2026;
+# resultado en pruebas/volumen_grabaciones.json).
+GRABACIONES = {
+    "p3.1_sfx_fwooom": {"archivo": "sonidos/fwooom_2.mp3", "ganancia": 1.332},
+    "p7.1_sfx_graaaah": {"archivo": "sonidos/golpe_sordo_1.mp3", "ganancia": 1.299},
+    "p13.1_sfx_vmmmmm": {"archivo": "sonidos/vmmmmm_2.mp3", "ganancia": 0.883},
+    "p13.2_sfx_kachik": {"archivo": "sonidos/kachik_3.mp3", "ganancia": 1.497},
+    "p14.1_sfx_zsh1": {"archivo": "sonidos/zsh_3_a.mp3", "ganancia": 0.552},
+    "p14.1_sfx_zsh2": {"archivo": "sonidos/zsh_3_b.mp3", "ganancia": 0.552},
+    "p14.1_sfx_zsh3": {"archivo": "sonidos/zsh_3_c.mp3", "ganancia": 0.552},
+}
+# El viento de fondo: grabación en bucle, en vez del ambiente «desierto» del motor.
+AMBIENTE = {"archivo": "sonidos/viento_1.mp3", "ganancia": 0.76}
+
 LUZ_COLOR = (205, 222, 255)  # luz fría, apenas azulada
 
 
@@ -244,6 +262,7 @@ def exportar():
                     "fuerte": s["id"] in FUERTES,
                     "sonido": s.get("sonido"),
                     "familia": FAMILIA_SONIDO.get(s["id"]),
+                    "grabacion": GRABACIONES.get(s["id"]),
                 }
             )
 
@@ -397,6 +416,7 @@ def exportar():
         "pagina": {"ancho": W, "alto": H, "borde": maq["pagina"]["borde_tinta"]},
         "rotulacion": {"trazo_globo": rot["trazo_globo"]},
         "trazos": trazos_usados,
+        "ambiente": AMBIENTE,
         "paginas": paginas,
         "origen": "Generado por construir.py desde lector/cap1-piloto/maqueta (maqueta.json, escogidas.json, sfx_cap1.json) con las funciones de componer.py.",
     }
@@ -462,7 +482,8 @@ def armar_html(datos):
     idx = armar(fuentes_css, "null", "", "", "")
     open(os.path.join(AQUI, "index.html"), "w", encoding="utf-8").write(idx)
 
-    # 2) copia autónoma: mismas piezas, con las imágenes, las luces y las fuentes en base64.
+    # 2) copia autónoma: mismas piezas, con las imágenes, las luces, las grabaciones y las fuentes en
+    #    base64.
     d2 = json.loads(json.dumps(datos))
     for p in d2["paginas"]:
         for v in p["vinetas"]:
@@ -470,6 +491,14 @@ def armar_html(datos):
             for ef in v["efectos"]:
                 if ef.get("src"):
                     ef["src"] = b64(os.path.join(AQUI, ef["src"]), "image/png")
+    for p in d2["paginas"]:
+        for s in p["sfx"]:
+            if s.get("grabacion"):
+                s["grabacion"]["archivo"] = b64(
+                    os.path.join(AQUI, s["grabacion"]["archivo"]), "audio/mpeg"
+                )
+    if d2.get("ambiente"):
+        d2["ambiente"]["archivo"] = b64(os.path.join(AQUI, d2["ambiente"]["archivo"]), "audio/mpeg")
     f2 = fuentes_css
     for f in (
         "kalam-400.woff2",
@@ -499,15 +528,15 @@ def main():
     total = (
         sum(
             tam(os.path.join(s, f))
-            for s in ("vinetas", "fuentes", "luces")
+            for s in ("vinetas", "fuentes", "luces", "sonidos")
             for f in os.listdir(os.path.join(AQUI, s))
-            if not f.endswith(".txt")
+            if not f.endswith((".txt", ".md"))
         )
         + tam("index.html")
         + tam("datos.json")
     )
     print(
-        f"datos.json {tam('datos.json') / 1024:.0f} KB · index.html {tam('index.html') / 1024:.0f} KB · publicado (index + datos + vinetas + fuentes + luces) {total / 1048576:.2f} MB"
+        f"datos.json {tam('datos.json') / 1024:.0f} KB · index.html {tam('index.html') / 1024:.0f} KB · publicado (index + datos + vinetas + fuentes + luces + sonidos) {total / 1048576:.2f} MB"
     )
     print(f"capitulo1-vivo.html {tam('capitulo1-vivo.html') / 1048576:.2f} MB")
 
