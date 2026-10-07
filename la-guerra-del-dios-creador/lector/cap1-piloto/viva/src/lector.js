@@ -564,10 +564,16 @@
   $('b-ant').addEventListener('click', ant);
 
   // ------------------------------------------------------------------ sonido (apagado hasta que el lector lo active) y movimiento
+  // familias de sonido escogidas a mano en construir.py (el ¡GRAAAAH! suena como golpe sordo)
+  function mapaSonido() {
+    const m = {};
+    D.paginas.forEach(p => p.sfx.forEach(s => { if (s.familia && s.sonido) m[s.sonido[0]] = { familia: s.familia, golpes: 1 }; }));
+    return m;
+  }
   function alternarSonido() {
     if (!S.sound) {
       if (!window.GuerraSFX) { aviso('No se pudo cargar el sonido.'); return; }
-      if (!snd) snd = GuerraSFX.vivo({ ambiente: 0.5, vibrar: false });
+      if (!snd) snd = GuerraSFX.vivo({ ambiente: 0.5, vibrar: false, mapa: mapaSonido() });
       const st = snd.activar();
       if (st === 'sin-audio') { aviso('Este navegador no deja reproducir sonido.'); return; }
       S.sound = true;

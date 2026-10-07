@@ -449,6 +449,21 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
     encontraba a sí mismo, y siempre decía «VIVA».
   - La próxima vez: buscar con `pgrep -f "^bash cola.sh"`, o guardar el
     número del proceso en un archivo y mirar ese.
+  - Volvió a pasar el mismo día con `pkill -f "http.server 8765"`: el
+    comando se mató a sí mismo, aunque el servidor también se cerró.
+
+**07-10-2026, desde las 14:00: el autor revisó la versión viva.**
+- **En el celular se ve bien.**
+- **Algunos sonidos le suenan raros.** Todos salen de un motor que los
+  fabrica con fórmulas, sin grabaciones.
+- **El ¡GRAAAAH! ahora es un golpe sordo**, como él escogió. Ya está
+  publicado en la misma dirección (versión 2).
+  - Se probó: suenan los 8 golpes, con «GRAAAAH/golpe», y sin errores.
+  - Está en `FAMILIA_SONIDO`, dentro de `viva/construir.py`.
+- **Para los demás sonidos se buscan grabaciones reales de uso libre**
+  (CC0), 3 por sonido, para que el autor escoja de oído. Claude no puede
+  oír, así que con el sonido no escoge por él, como sí hizo con las
+  imágenes.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -457,11 +472,10 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
 - **La página viva (aprobada, sin voces, en páginas de libro):** falta que
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
-- **Dos decisiones de la versión viva para el autor** (detalle en
+- **Que el autor escoja de oído los sonidos del capítulo 1**, entre las
+  grabaciones reales que se le presenten.
+- **Una decisión de la versión viva para el autor** (detalle en
   `cap1-piloto/viva/README.md`):
-  - El ¡GRAAAAH! de Boudica suena con un grito sintetizado. No es voz
-    grabada, pero se parece a una garganta. Si lo siente como voz, se
-    cambia por un golpe sordo, en una línea.
   - En p10.3 los círculos respiran. El guion dice que «empiezan a
     apagarse uno a uno», y eso se puede hacer después.
 - **Para decidir con el autor:** el manga hoy vive dentro del repositorio
@@ -523,4 +537,9 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
     autónoma, las capturas en png y las comparaciones.
   - También se tocaron `cap1-piloto/README.md` (estado y peso) y
     `maqueta/README.md` (nota de que la versión viva ya está hecha).
+- 07-10, tarde: el ¡GRAAAAH! pasa a golpe sordo. En `viva/construir.py`
+  va `FAMILIA_SONIDO` y el campo `familia` de cada onomatopeya en
+  `datos.json`. En `viva/src/lector.js`, `mapaSonido()` le pasa esas
+  familias al motor (`GuerraSFX.vivo({ mapa })`). También cambian
+  `index.html`, el README y el resultado de `pruebas/sincronia.json`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

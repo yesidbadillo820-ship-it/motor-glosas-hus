@@ -109,6 +109,11 @@ ENTRADA_SIN_IMPACTO = {
 # Golpes que además sacuden fuerte su viñeta (el grito de guerra de Boudica).
 FUERTES = {"p7.1_sfx_graaaah"}
 
+# Familia de sonido escogida a mano cuando la que sfx.js deduce de las letras no sirve.
+# 07-10-2026, decisión del autor: el ¡GRAAAAH! suena como un golpe sordo, no como un grito
+# (el grito sintetizado se parecía a una garganta).
+FAMILIA_SONIDO = {"p7.1_sfx_graaaah": "golpe"}
+
 LUZ_COLOR = (205, 222, 255)  # luz fría, apenas azulada
 
 
@@ -238,6 +243,7 @@ def exportar():
                     "impacto_maqueta": s.get("impacto"),
                     "fuerte": s["id"] in FUERTES,
                     "sonido": s.get("sonido"),
+                    "familia": FAMILIA_SONIDO.get(s["id"]),
                 }
             )
 
