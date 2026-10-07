@@ -92,7 +92,8 @@ class TestCatalogo:
 
 class TestCicloCompleto:
     def test_encolar_reclamar_progreso_finalizar(self, cliente, db_session):
-        r = cliente.post("/bots/fomag-responder/ejecutar", json={"parametros": {"piloto": "1"}})
+        datos = {"modo": "--listar", "tab": "RATIFICADAS"}
+        r = cliente.post("/bots/fomag-responder/ejecutar", json={"parametros": datos})
         assert r.status_code == 200, r.text
         tid = r.json()["trabajo_id"]
 
@@ -108,7 +109,10 @@ class TestCicloCompleto:
         assert rec.status_code == 200
         assert rec.json()["trabajo_id"] == tid
         assert rec.json()["comando"] == "py tools/responder_glosas_fomag.py"
-        assert rec.json()["parametros"] == {"piloto": "1"}
+        assert rec.json()["parametros"] == datos
+        # Lo del formulario llega convertido en los argumentos del bot
+        assert rec.json()["argumentos"] == ["--listar", "--tab", "RATIFICADAS"]
+        assert rec.json()["limite_segundos"] == 180 * 60
 
         # Progreso visible en vivo
         assert (
@@ -147,7 +151,10 @@ class TestCicloCompleto:
         )
 
     def test_error_cancelar_y_reintentar(self, cliente, db_session):
-        tid = cliente.post("/bots/dgh-responder/ejecutar", json={}).json()["trabajo_id"]
+        datos = {"excel": r"C:\cargue\RESPUESTAS.xlsx", "solo": "HUS0000533470"}
+        tid = cliente.post("/bots/dgh-responder/ejecutar", json={"parametros": datos}).json()[
+            "trabajo_id"
+        ]
         _agente(cliente, "/bots/trabajos/reclamar", {"equipo": "PC-01"})
         _agente(
             cliente,
@@ -174,7 +181,7 @@ class TestCicloCompleto:
         )
 
     def test_cola_global_y_sin_trabajo_204(self, cliente):
-        cliente.post("/bots/radicador/ejecutar", json={})
+        cliente.post("/bots/radicador/ejecutar", json={"parametros": {"origen": r"D:\LOTE"}})
         cola = cliente.get("/bots/trabajos").json()
         assert len(cola["abiertos"]) == 1
         _agente(cliente, "/bots/trabajos/reclamar", {"equipo": "PC-9"})
@@ -206,7 +213,8 @@ class TestSeguridad:
         app.dependency_overrides[get_db] = lambda: iter([db_session]).__next__()
         app.dependency_overrides[get_usuario_actual] = lambda: u
         with TestClient(app) as c:
-            assert c.post("/bots/fomag-responder/ejecutar", json={}).status_code == 403
+            datos = {"parametros": {"modo": "--listar"}}
+            assert c.post("/bots/fomag-responder/ejecutar", json=datos).status_code == 403
             assert c.get("/bots").status_code == 200  # ver sí puede
         app.dependency_overrides.clear()
 

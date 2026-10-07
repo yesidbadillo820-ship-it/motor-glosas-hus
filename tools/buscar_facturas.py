@@ -14,6 +14,11 @@ y cuáles facturas quedaron SIN soportes.
 USO:
     py tools\\buscar_facturas.py CARPETA_DONDE_BUSCAR --lista facturas.txt --destino SOPORTES
     py tools\\buscar_facturas.py \\\\servidor\\soportes --lista facturas.txt --destino D:\\PAQUETE
+    py tools\\buscar_facturas.py CARPETA --facturas "HUS533470, 533471" --destino SOPORTES
+
+--facturas es para cuando son pocas y se escriben a mano (así las manda el
+Centro de Automatización de la plataforma): separadas por coma, punto y
+coma, espacio o renglón.
 
 No requiere componentes adicionales (solo Python).
 """
@@ -32,11 +37,12 @@ def normalizar_factura(valor: str) -> str:
     return digitos.lstrip("0") or digitos
 
 
-def cargar_lista(ruta: Path) -> list[str]:
+def _sin_repetidas(valores) -> list[str]:
+    """La misma factura escrita dos veces (HUS0000533470 y 533470) cuenta una."""
     facturas = []
     vistas = set()
-    for ln in ruta.read_text(encoding="utf-8-sig").splitlines():
-        s = ln.strip()
+    for valor in valores:
+        s = valor.strip()
         if not s or s.startswith("#"):
             continue
         norm = normalizar_factura(s)
@@ -44,6 +50,15 @@ def cargar_lista(ruta: Path) -> list[str]:
             vistas.add(norm)
             facturas.append(s)
     return facturas
+
+
+def cargar_lista(ruta: Path) -> list[str]:
+    return _sin_repetidas(ruta.read_text(encoding="utf-8-sig").splitlines())
+
+
+def facturas_de_texto(texto: str) -> list[str]:
+    """Las facturas escritas a mano: «HUS533470, 533471; HUS0000533472»."""
+    return _sin_repetidas(re.split(r"[,;\s]+", texto or ""))
 
 
 def compilar_patrones(facturas: list[str]) -> dict[str, re.Pattern]:
@@ -70,8 +85,11 @@ def copiar_sin_pisar(origen: Path, carpeta: Path) -> str:
     return "copiado"
 
 
-def procesar(raiz: Path, lista: Path, destino: Path) -> int:
-    facturas = cargar_lista(lista)
+def procesar(
+    raiz: Path, lista: Path | None, destino: Path, facturas: list[str] | None = None
+) -> int:
+    if facturas is None:
+        facturas = cargar_lista(lista)
     patrones = compilar_patrones(facturas)
 
     print("=" * 66)
@@ -141,9 +159,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "carpeta", nargs="?", default=".", help="Carpeta donde buscar (incluye subcarpetas)."
     )
-    parser.add_argument(
-        "--lista", type=Path, required=True, help="Archivo .txt con las facturas (una por línea)."
-    )
+    fuente = parser.add_mutually_exclusive_group(required=True)
+    fuente.add_argument("--lista", type=Path, help="Archivo .txt con las facturas (una por línea).")
+    fuente.add_argument("--facturas", help="Las facturas escritas, separadas por coma o espacio.")
     parser.add_argument(
         "--destino", type=Path, required=True, help="Carpeta donde dejar lo encontrado."
     )
@@ -153,10 +171,17 @@ def main(argv: list[str] | None = None) -> int:
     if not raiz.is_dir():
         sys.stderr.write(f"ERROR: no existe la carpeta: {raiz}\n")
         return 2
-    if not args.lista.is_file():
-        sys.stderr.write(f"ERROR: no existe la lista: {args.lista}\n")
+    if args.lista is not None:
+        if not args.lista.is_file():
+            sys.stderr.write(f"ERROR: no existe la lista: {args.lista}\n")
+            return 2
+        facturas = cargar_lista(args.lista)
+    else:
+        facturas = facturas_de_texto(args.facturas)
+    if not facturas:
+        sys.stderr.write("ERROR: no llegó ninguna factura para buscar.\n")
         return 2
-    return procesar(raiz.resolve(), args.lista, args.destino)
+    return procesar(raiz.resolve(), args.lista, args.destino, facturas=facturas)
 
 
 if __name__ == "__main__":

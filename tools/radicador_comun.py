@@ -32,6 +32,7 @@ from typing import Any, Callable, Optional
 logger = logging.getLogger("radicador")
 
 MOTOR_POR_DEFECTO = "http://127.0.0.1:8080"
+UA_AGENTE = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) RadicadorHUS/1.0"
 
 
 # ─── La regla del piloto ────────────────────────────────────────────────
@@ -90,7 +91,12 @@ class ColaMotor:
         self.portal = portal
         self.equipo = equipo
         self._c = httpx.Client(
-            timeout=timeout, headers={"X-Agente-Token": token}, follow_redirects=True
+            timeout=timeout,
+            # Con el nombre por defecto («python-httpx») Cloudflare corta la
+            # consulta con 403 «error 1010» antes de que llegue al motor: le
+            # pasó al agente de lotes el 17-07-2026 y al de bots el 07-10-2026.
+            headers={"X-Agente-Token": token, "User-Agent": UA_AGENTE},
+            follow_redirects=True,
         )
 
     def reclamar(self) -> Optional[dict]:

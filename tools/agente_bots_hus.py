@@ -1,32 +1,59 @@
 """Agente universal de bots del HUS: reclama trabajos de la cola y los corre.
 
-Corre en un PC del hospital (doble clic en AGENTE_BOTS.cmd). Cada pocos
-segundos le pregunta a la plataforma si hay trabajo encolado; si lo hay,
-corre el bot que corresponda y reporta el resultado — la tarjeta del bot
-en la pantalla de Automatización se actualiza sola.
+Corre en un PC del hospital (doble clic en AGENTE_BOTS.cmd, sesión normal,
+sin administrador). Cada pocos segundos le pregunta a la plataforma si hay
+trabajo encolado; si lo hay, corre el bot que corresponda con los datos que
+se llenaron en el formulario, muestra lo que el bot va diciendo, y reporta
+el resultado — la tarjeta del bot en la pantalla de Automatización se
+actualiza sola.
 
 Usa el MISMO token del agente de lotes (AGENTE_LOTES_TOKEN) y la misma
 URL (MOTOR_GLOSAS_URL): si el agente de lotes ya está configurado en ese
-PC, este no pide nada nuevo.
+PC, este no pide nada nuevo. En el PC donde corre el motor ni eso: lee la
+llave del `.env` del motor y le habla directo, sin pasar por internet.
+
+07-10-2026 — POR QUÉ NINGÚN BOT HABÍA CORRIDO NUNCA DESDE LA PLATAFORMA:
+  1. Cloudflare (delante del dominio) corta con 403 «error code: 1010» a
+     todo programa que se presenta como «Python-urllib». Al agente de lotes
+     le pasó el 17-07-2026 y se arregló presentándose como navegador; a este
+     nunca se le puso. Cada consulta rebotaba: el agente no llegaba a la app.
+  2. Lo que se escribía en la pantalla viajaba como variables BOT_PARAM_*
+     que ningún bot lee. Ahora viaja como la lista exacta de argumentos.
+  3. Un bot que pedía algo por teclado se quedaba esperando para siempre.
+     Ahora no tiene teclado: el `input()` termina de una vez.
+  4. Si el servidor no contestaba (motor reiniciando, sin red), el agente
+     se cerraba con un error técnico. Ahora espera y lo vuelve a intentar.
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import json
 import os
 import shlex
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
+
+# La misma que `VERSION_AGENTE` de app/services/bots_hus.py (hay prueba).
+VERSION = "2026-10-07"
 
 RAIZ = Path(__file__).resolve().parent.parent
 SEGUNDOS_ENTRE_CONSULTAS = 10
-LIMITE_SEGUNDOS_BOT = 60 * 60  # una hora por trabajo: los masivos son largos
+LIMITE_SEGUNDOS_BOT = 60 * 60  # si el servidor no dice otro tope
+SEGUNDOS_ENTRE_AVANCES = 15  # cada cuánto se reporta lo que va diciendo el bot
+MOTOR_LOCAL = "http://127.0.0.1:8080"  # el motor de producción en su propio PC
+
+# Lo mismo que hizo el agente de lotes (tools/agente_lotes.py, UA_AGENTE):
+# con un nombre de navegador, Cloudflare deja pasar la consulta.
+UA_AGENTE = f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AgenteBotsHUS/{VERSION}"
 
 
 def _config_guardada() -> dict:
@@ -39,12 +66,40 @@ def _config_guardada() -> dict:
         return {}
 
 
+def _llave_del_env_del_motor(raiz: Path = RAIZ) -> str:
+    """En el PC del motor, la llave ya está escrita en su `.env`."""
+    try:
+        lineas = (raiz / ".env").read_text(encoding="utf-8-sig").splitlines()
+    except OSError:
+        return ""
+    for linea in lineas:
+        clave, _, valor = linea.strip().partition("=")
+        if clave.strip() == "AGENTE_LOTES_TOKEN":
+            return valor.strip().strip('"').strip("'")
+    return ""
+
+
+def _motor_en_este_pc(url: str = MOTOR_LOCAL) -> bool:
+    """¿El motor de producción corre aquí mismo? Entonces se le habla directo."""
+    peticion = urllib.request.Request(url + "/health", headers={"User-Agent": UA_AGENTE})
+    try:
+        with urllib.request.urlopen(peticion, timeout=3) as r:
+            return r.status == 200 and json.loads(r.read() or b"{}").get("status") == "ok"
+    except Exception:
+        return False
+
+
 def _llamar(url: str, token: str, ruta: str, cuerpo: dict | None) -> tuple[int, dict]:
+    """POST al motor. Nunca revienta: si no hay respuesta devuelve (0, …)."""
     datos = json.dumps(cuerpo or {}).encode("utf-8")
     peticion = urllib.request.Request(
         url.rstrip("/") + ruta,
         data=datos,
-        headers={"Content-Type": "application/json", "X-Agente-Token": token},
+        headers={
+            "Content-Type": "application/json",
+            "X-Agente-Token": token,
+            "User-Agent": UA_AGENTE,
+        },
         method="POST",
     )
     try:
@@ -54,102 +109,294 @@ def _llamar(url: str, token: str, ruta: str, cuerpo: dict | None) -> tuple[int, 
             return r.status, json.loads(r.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as e:
         try:
-            return e.code, json.loads(e.read().decode("utf-8") or "{}")
+            crudo = e.read().decode("utf-8", errors="replace")
         except Exception:
-            return e.code, {}
+            crudo = ""
+        try:
+            return e.code, json.loads(crudo or "{}")
+        except Exception:
+            return e.code, {"_cuerpo": crudo[:300]}
+    except Exception as e:  # sin red, motor reiniciando, DNS…
+        return 0, {"_error": f"{type(e).__name__}: {e}"}
 
 
-def _correr_bot(comando: str, parametros: dict) -> tuple[bool, str, str]:
-    """Corre el bot y captura su salida. Los parámetros van como variables
-    de entorno BOT_PARAM_<NOMBRE> (cada bot lee las suyas si las necesita)."""
+def explicar(estado: int, respuesta: dict) -> str:
+    """Qué quiere decir la respuesta del servidor, para quien mira la ventana."""
+    if estado == 0:
+        return (
+            "No hay respuesta del motor ("
+            + str(respuesta.get("_error", ""))[:120]
+            + "). ¿Está prendido y hay red? Se reintenta solo."
+        )
+    if estado == 401:
+        return (
+            "El motor no reconoce la llave (AGENTE_LOTES_TOKEN). Debe ser la "
+            "misma del .env del servidor."
+        )
+    if estado == 403:
+        cuerpo = str(respuesta.get("_cuerpo", ""))
+        if "1010" in cuerpo or "cloudflare" in cuerpo.lower():
+            return (
+                "Cloudflare está bloqueando al agente (error 1010), no el motor. "
+                "En Cloudflare: Security → Bots → apagar Bot Fight Mode, o una "
+                "regla WAF que deje pasar /bots/trabajos/*."
+            )
+        return "El servidor respondió 403 (prohibido): " + (cuerpo[:150] or "sin detalle")
+    if estado == 404:
+        return "Esa URL no es la del motor (404). Revise MOTOR_GLOSAS_URL."
+    if estado == 503:
+        return (
+            "El motor no tiene llave para agentes: falta AGENTE_LOTES_TOKEN en "
+            "su .env (después de agregarla, reinicie el motor)."
+        )
+    return f"El servidor respondió {estado}."
+
+
+def _armar_orden(comando: str, argumentos: list[str]) -> list[str]:
+    """El comando del catálogo + los argumentos del formulario, como lista.
+
+    «py» se cambia por el mismo Python que corre este agente (el que tiene
+    instaladas las librerías), y la ruta del bot se vuelve absoluta.
+    """
+    piezas = shlex.split(comando, posix=(os.name != "nt"))
+    if piezas and piezas[0].lower() in ("py", "py.exe", "python", "python.exe", "python3"):
+        piezas[0] = sys.executable
+        if len(piezas) > 1 and piezas[1].endswith(".py") and not Path(piezas[1]).is_absolute():
+            piezas[1] = str(RAIZ / piezas[1])
+    return piezas + [str(a) for a in (argumentos or [])]
+
+
+def _entorno(parametros: dict, url: str = "", token: str = "") -> dict:
     entorno = dict(os.environ)
+    # Compatibilidad: los parámetros también van como BOT_PARAM_<NOMBRE>.
     for clave, valor in (parametros or {}).items():
         entorno[f"BOT_PARAM_{str(clave).upper()}"] = str(valor)
-    piezas = shlex.split(comando, posix=(os.name != "nt"))
+    # Sin esto, en Windows un bot que imprime «✓» con la salida capturada
+    # se cae con UnicodeEncodeError (la consola capturada no es UTF-8).
+    entorno["PYTHONIOENCODING"] = "utf-8"
+    entorno["PYTHONUTF8"] = "1"
+    entorno["PYTHONUNBUFFERED"] = "1"
+    # Los radicadores le hablan al motor con la misma URL y la misma llave.
+    if url:
+        entorno.setdefault("MOTOR_URL", url)
+        entorno.setdefault("MOTOR_GLOSAS_URL", url)
+    if token:
+        entorno.setdefault("AGENTE_LOTES_TOKEN", token)
+    return entorno
+
+
+def _matar(proceso: subprocess.Popen) -> None:
+    """Detiene el bot y lo que haya abierto (el navegador, por ejemplo)."""
     try:
-        proceso = subprocess.run(
-            piezas,
+        if os.name == "nt":
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proceso.pid)],
+                capture_output=True,
+                timeout=30,
+            )
+        else:
+            proceso.kill()
+    except Exception:
+        pass
+    try:
+        proceso.wait(timeout=10)
+    except Exception:
+        pass
+
+
+def _correr_bot(
+    comando: str,
+    parametros: dict,
+    argumentos: list[str] | None = None,
+    limite_segundos: int = LIMITE_SEGUNDOS_BOT,
+    avisar=None,
+    url: str = "",
+    token: str = "",
+    eco: bool = False,
+) -> tuple[bool, str, str]:
+    """Corre el bot y devuelve (salió bien, lo que dijo, el error).
+
+    `avisar(mensaje)` se llama cada tanto con lo último que dijo el bot; si
+    devuelve False, el trabajo fue cancelado desde la pantalla y el bot se
+    detiene. El bot NO tiene teclado: un `input()` termina de una vez en vez
+    de dejarlo esperando para siempre.
+    """
+    orden = _armar_orden(comando, argumentos or [])
+    ultimas: collections.deque[str] = collections.deque(maxlen=400)
+
+    try:
+        proceso = subprocess.Popen(
+            orden,
             cwd=str(RAIZ),
-            env=entorno,
-            capture_output=True,
+            env=_entorno(parametros, url, token),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=LIMITE_SEGUNDOS_BOT,
+            bufsize=1,
         )
-        salida = (proceso.stdout or "") + ("\n" + proceso.stderr if proceso.stderr else "")
-        return (
-            proceso.returncode == 0,
-            salida[-18000:],
-            ("" if proceso.returncode == 0 else f"El bot terminó con código {proceso.returncode}"),
-        )
-    except subprocess.TimeoutExpired:
-        return False, "", f"El bot superó el límite de {LIMITE_SEGUNDOS_BOT // 60} minutos"
     except FileNotFoundError:
         return False, "", f"No se encontró el comando: {comando}"
     except Exception as e:  # el agente nunca se cae por un bot roto
         return False, "", f"{type(e).__name__}: {e}"
 
+    def _leer() -> None:
+        for linea in proceso.stdout:
+            linea = linea.rstrip()
+            ultimas.append(linea)
+            if eco:
+                print("   │ " + linea, flush=True)
+
+    lector = threading.Thread(target=_leer, daemon=True)
+    lector.start()
+
+    inicio = time.monotonic()
+    ultimo_aviso = inicio
+    cancelado = vencido = False
+    while proceso.poll() is None:
+        time.sleep(1)
+        ahora = time.monotonic()
+        if ahora - inicio > limite_segundos:
+            vencido = True
+            _matar(proceso)
+            break
+        if avisar and ahora - ultimo_aviso >= SEGUNDOS_ENTRE_AVANCES:
+            ultimo_aviso = ahora
+            minutos = int((ahora - inicio) // 60)
+            dicho = next((x for x in reversed(ultimas) if x.strip()), "")
+            mensaje = f"[{minutos} min] {dicho}"[:900] if dicho else f"Corriendo ({minutos} min)…"
+            if avisar(mensaje) is False:
+                cancelado = True
+                _matar(proceso)
+                break
+    lector.join(timeout=10)
+
+    registro = "\n".join(ultimas)[-18000:]
+    if cancelado:
+        return False, registro, "Cancelado desde la plataforma"
+    if vencido:
+        return False, registro, f"El bot superó el límite de {limite_segundos // 60} minutos"
+    codigo = proceso.returncode
+    if codigo == 0:
+        return True, registro, ""
+    ultima = next((x.strip() for x in reversed(ultimas) if x.strip()), "")
+    return (
+        False,
+        registro,
+        f"El bot terminó con código {codigo}" + (f": {ultima}" if ultima else ""),
+    )
+
+
+def _hora() -> str:
+    return datetime.now().strftime("%H:%M:%S")
+
+
+def _atender(url: str, token: str, equipo: str, trabajo: dict) -> None:
+    """Corre un trabajo reclamado, de principio a fin."""
+    tid = trabajo["trabajo_id"]
+    comando = trabajo.get("comando") or ""
+    argumentos = trabajo.get("argumentos") or []
+    print(f"\n[{_hora()}] → Trabajo #{tid}: {trabajo.get('bot_id')}")
+    if not comando:
+        _llamar(
+            url,
+            token,
+            f"/bots/trabajos/{tid}/finalizar",
+            {"exito": False, "error": "El bot no tiene comando configurado"},
+        )
+        print("   ❌ el bot no tiene comando configurado")
+        return
+    print("   " + " ".join(shlex.quote(p) for p in _armar_orden(comando, argumentos)))
+
+    def avisar(mensaje: str) -> bool:
+        estado, _ = _llamar(url, token, f"/bots/trabajos/{tid}/progreso", {"mensaje": mensaje})
+        return estado != 409  # 409 = lo cancelaron desde la pantalla
+
+    if not avisar(f"Corriendo en {equipo}…"):
+        print(f"[{_hora()}]   ⛔ el trabajo #{tid} se canceló antes de empezar")
+        return
+    exito, registro, error = _correr_bot(
+        comando,
+        trabajo.get("parametros") or {},
+        argumentos,
+        int(trabajo.get("limite_segundos") or LIMITE_SEGUNDOS_BOT),
+        avisar=avisar,
+        url=url,
+        token=token,
+        eco=True,
+    )
+    estado, _ = _llamar(
+        url,
+        token,
+        f"/bots/trabajos/{tid}/finalizar",
+        {"exito": exito, "registro": registro, "error": error},
+    )
+    if estado == 409:
+        print(f"[{_hora()}]   ⛔ el trabajo #{tid} se canceló desde la plataforma")
+    else:
+        print(f"[{_hora()}]   {'✓ terminado' if exito else '❌ ' + error}")
+
 
 def main(argv=None) -> int:
     config = _config_guardada()
     parser = argparse.ArgumentParser(description="Agente universal de bots del HUS")
-    parser.add_argument(
-        "--url",
-        default=os.environ.get("MOTOR_GLOSAS_URL", "") or config.get("url", ""),
-    )
-    parser.add_argument(
-        "--token",
-        default=os.environ.get("AGENTE_LOTES_TOKEN", "") or config.get("token", ""),
-    )
+    parser.add_argument("--url", default="", help="URL del motor (si no, se busca sola).")
+    parser.add_argument("--token", default="", help="Llave AGENTE_LOTES_TOKEN.")
     parser.add_argument("--una-vez", action="store_true", help="Atiende un trabajo y sale")
     args = parser.parse_args(argv)
 
-    if not args.url or not args.token:
+    url = args.url or os.environ.get("MOTOR_GLOSAS_URL", "")
+    origen_url = "la orden o MOTOR_GLOSAS_URL"
+    if not url and _motor_en_este_pc():
+        url, origen_url = MOTOR_LOCAL, "el motor corre en este mismo PC"
+    if not url:
+        url, origen_url = config.get("url", ""), "la configuración del agente de lotes"
+    token = (
+        args.token
+        or os.environ.get("AGENTE_LOTES_TOKEN", "")
+        or config.get("token", "")
+        or _llave_del_env_del_motor()
+    )
+
+    if not url or not token:
         print(
-            "ERROR: faltan MOTOR_GLOSAS_URL y/o AGENTE_LOTES_TOKEN.\n"
-            "Son los mismos del agente de lotes: configúralos una vez y sirven para ambos."
+            "ERROR: no sé a qué motor hablarle o con qué llave.\n"
+            "  · URL: MOTOR_GLOSAS_URL (ej. https://iaglosassinac.help)\n"
+            "  · Llave: AGENTE_LOTES_TOKEN, la misma del .env del servidor.\n"
+            "Son los mismos del agente de lotes: si ya lo configuró en este PC "
+            "(AgenteLotes.pyw), este los toma solos."
         )
         return 2
 
     equipo = socket.gethostname()
-    print(f"Agente de bots listo en {equipo}. Consultando cada {SEGUNDOS_ENTRE_CONSULTAS} s…")
+    print(f"Agente de bots v{VERSION} en {equipo}")
+    print(f"Motor: {url}  ({origen_url})")
+    print(
+        f"Consulto cada {SEGUNDOS_ENTRE_CONSULTAS} s. Deje esta ventana abierta mientras use los bots."
+    )
+    ultimo_estado = None
+    ultimo_aviso = 0.0
     while True:
-        estado, trabajo = _llamar(
-            args.url, args.token, "/bots/trabajos/reclamar", {"equipo": equipo}
+        estado, respuesta = _llamar(
+            url, token, "/bots/trabajos/reclamar", {"equipo": equipo, "version": VERSION}
         )
-        if estado == 200 and trabajo.get("trabajo_id"):
-            tid = trabajo["trabajo_id"]
-            comando = trabajo.get("comando") or ""
-            print(f"→ Trabajo #{tid}: {trabajo.get('bot_id')} ({comando})")
-            if not comando:
-                _llamar(
-                    args.url,
-                    args.token,
-                    f"/bots/trabajos/{tid}/finalizar",
-                    {"exito": False, "error": "El bot no tiene comando configurado"},
-                )
-            else:
-                _llamar(
-                    args.url,
-                    args.token,
-                    f"/bots/trabajos/{tid}/progreso",
-                    {"mensaje": f"Corriendo en {equipo}…"},
-                )
-                exito, registro, error = _correr_bot(comando, trabajo.get("parametros") or {})
-                _llamar(
-                    args.url,
-                    args.token,
-                    f"/bots/trabajos/{tid}/finalizar",
-                    {"exito": exito, "registro": registro, "error": error},
-                )
-                print(f"   {'✓ terminado' if exito else '❌ ' + error}")
+        if estado == 200 and respuesta.get("trabajo_id"):
+            _atender(url, token, equipo, respuesta)
+            ultimo_estado = None  # que vuelva a decir «conectado»
             if args.una_vez:
                 return 0
-        elif estado not in (200, 204):
-            print(f"   aviso: el servidor respondió {estado}; reintento en un momento")
+            continue  # puede haber más en cola: se pregunta de una vez
+        if estado in (200, 204):
+            if ultimo_estado not in (200, 204):
+                print(f"[{_hora()}] ✓ Conectado. Esperando trabajos…")
+        elif estado != ultimo_estado or time.monotonic() - ultimo_aviso > 300:
+            print(f"[{_hora()}] ⚠ {explicar(estado, respuesta)}")
+            ultimo_aviso = time.monotonic()
+        ultimo_estado = estado
         if args.una_vez:
-            return 0
+            return 0 if estado in (200, 204) else 1
         time.sleep(SEGUNDOS_ENTRE_CONSULTAS)
 
 
