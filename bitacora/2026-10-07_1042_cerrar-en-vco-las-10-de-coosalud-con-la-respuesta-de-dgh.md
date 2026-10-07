@@ -127,6 +127,25 @@ médica.
   - El paquete del 07-09 tenía plazo en el portal hasta el 14/09, según esta
     bitácora. El portal todavía recibe la respuesta: HUS0000545287 era de
     ese paquete y se cerró hoy.
+- **Las 43 SÍ tienen respuesta en DGH (07-10, noche).** El auditor mandó el
+  export del trámite (`CRRPTRAMITEOBJECION`, Excel): 72 renglones de las 43,
+  con recepción del 25-08-2026 y trámite del 01-09-2026. Todo es RE9901 con
+  $0 aceptado, y **cada factura cuadra al peso** con el valor de la glosa en
+  VCO. Las 43 suman $6.951.152.
+  - En DGH las contestaron el 01-09, pero en VCO nunca se contestaron.
+  - Cada factura tiene un solo texto. En total son 4 textos:
+    - tarifas, en 35 facturas: TA2901, y una TA0701;
+    - el mismo de tarifas con «E.S.E.», en 3;
+    - autorización, en 3: AU0202;
+    - el mismo de autorización con «E.S.E.», en 2.
+  - Se entregaron los 4 textos tal cual están en DGH, las listas y un LEEME
+    con la tabla de las 43. Se cierran con `--cerrar-residuales` y
+    `--texto-residuales`, en 5 corridas: piloto HUS542175, las otras 34 de
+    tarifas y luego cada grupo pequeño. Las glosas de tarifas y de
+    autorización no llevan PDF; tampoco lo llevan con la planilla.
+  - **Pendiente:** correrlas en el PC y revisar los CSV `vco_tramite_*.csv`.
+  - **Las 5 médicas no vienen en ese export.** Hay que pedir el mismo export
+    filtrado a ellas.
 - **HUS0000547990** ($182.930, vencía el 06/10) no está en la lista de
   pendientes del portal, pero tampoco tiene pantallazo de cierre.
 - **DGH**: los renglones de calidad de las 7 mixtas quedaron con el texto de
