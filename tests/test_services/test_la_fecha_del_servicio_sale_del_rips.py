@@ -327,8 +327,12 @@ async def test_con_el_rips_el_recuadro_tampoco(monkeypatch, expediente):
 async def test_sin_rips_todo_sigue_como_antes(monkeypatch):
     monkeypatch.setattr(sas, "get_indexer", lambda: _Indice([]))
     prompt, r = await _analizar(monkeypatch, xml=XML_DMBUG)
-    assert "VERIFICAR LA FECHA DEL SERVICIO" in prompt
-    assert "VERIFICAR LA FECHA DEL SERVICIO" in _texto(r)
+    # Desde el 07-10 la ficha nombra el contrato vencido sin darle una orden al
+    # auditor dentro del papel («VERIFICAR LA FECHA DEL SERVICIO ANTES DE
+    # RADICAR»); que falta la fecha lo avisa el motor aparte, en las de tarifa.
+    assert "VIGENCIA TERMINADA" in prompt
+    assert "VIGENCIA TERMINADA" in _texto(r)
+    assert "VERIFICAR LA FECHA DEL SERVICIO" not in _texto(r)
     assert "RIPS del expediente" not in _revisado(r)
     assert r.fecha_servicio_rips is None
 

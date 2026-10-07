@@ -250,6 +250,12 @@ class GlosaResult(BaseModel):
     # el texto— pero no se lo decía a la pantalla. Ahora lo dice, y por qué.
     bloqueado_para_radicar: Optional[bool] = None
     motivos_bloqueo: Optional[list[str]] = None
+    # 07-10-2026 — Lo que el auditor completa antes de radicar y que NO es un
+    # defecto del escrito: el soporte que no está en la carpeta del servidor,
+    # la fecha del servicio, la cifra de la tarifa
+    # (`marcas_de_bloqueo.MOTIVOS_QUE_SON_DATOS`). Con esto y sin
+    # `motivos_bloqueo`, la pantalla dice «LISTO — antes de radicar, complete».
+    faltan_datos: Optional[list[str]] = None
     # 25-09-2026 — La fecha del servicio que el motor tomó del RIPS del
     # expediente porque el formulario no traía ninguna. None si vino del
     # formulario o si no hubo. La constancia contractual del expediente usa

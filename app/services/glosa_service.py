@@ -3910,111 +3910,12 @@ def _afirma_cumplir_un_anexo_que_no_se_puede_leer(argumento: str) -> str:
         return ""
 
 
-_MARCAS_DE_BLOQUEO = (
-    ("NO RADICAR TODAVÍA", "Falta el soporte de la causal en el expediente"),
-    ("NO SE IDENTIFICÓ LA ENTIDAD PAGADORA", "No se sabe a qué entidad se le responde"),
-    # 06-10-2026 (GL-4964). Ver `factura_de_otra_fila`.
-    ("LA FILA PEGADA ES DE OTRA FACTURA", "La glosa pegada es de otra factura"),
-    (
-        "AFIRMA CONTENIDO DE DOCUMENTOS QUE NO SE ADJUNTARON",
-        "Afirma lo que dice un documento que no se adjuntó",
-    ),
-    (
-        "DICE QUÉ CONTIENE UN DOCUMENTO QUE NO SE APORTÓ",
-        "Afirma lo que dice un documento que no se aportó",
-    ),
-    (
-        "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR",
-        "El escrito contradice el contrato que el motor tiene cargado",
-    ),
-    # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
-    # que «se radicó» la factura sin señalar un folio y sin un solo PDF
-    # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.
-    ("AFIRMA SIN PROBAR", "Dice que aportó soportes pero no señala ninguno"),
-    # 30-09-2026 (caso 5 de la prueba, FA0801; aprobado por Yesid).
-    (
-        "NIEGA UN COBRO DOBLE SIN PRUEBA",
-        "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe",
-    ),
-    (
-        "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
-        "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
-    ),
-    # 15-09-2026 (tanda 5). La de arriba se conformaba con una cifra cualquiera
-    # —y el valor objetado, repetido, contaba—. Esta exige la liquidación que el
-    # propio motor calculó y le entregó a la IA.
-    (
-        "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA",
-        "El motor liquidó el CUPS y el escrito no exhibe ninguna de esas cifras",
-    ),
-    # 15-09-2026 — LA MADRE DE TODAS. Un escrito puede tener las normas bien, las
-    # citas verificadas y el sello verde, y perder la glosa igual porque no
-    # contesta lo que preguntaron. Es el defecto que más caro sale y el único que
-    # ninguna otra malla veía.
-    (
-        "EL ESCRITO NO HABLA DE LO QUE LA ENTIDAD PIDIÓ",
-        "Responde a otra cosa: no contesta lo que la entidad objeta",
-    ),
-    # 15-09-2026 (tanda 6, Dispensario). El texto fijo del DMBUG cierra pidiendo
-    # «el reconocimiento del valor pactado en el Anexo No. 1» sin mirar nunca
-    # cuánto es ese valor ni cuánto pagó ya la entidad. Si el contrato paga menos
-    # de lo que la entidad reconoció, el escrito le está firmando un descuento.
-    (
-        "EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA RECONOCIÓ",
-        "Reclama la tarifa del contrato, que es menor a lo que ya le pagaron",
-    ),
-    (
-        "AFIRMA CUMPLIR UN ANEXO QUE EL MOTOR NO PUEDE LEER",
-        "Jura cumplir un anexo técnico de soportes que no está cargado",
-    ),
-    (
-        "LA CIFRA DEL ESCRITO NO ES LA DE LA GLOSA",
-        "El valor que dice el escrito no es el valor objetado",
-    ),
-    # 06-10-2026 (caso N17 de la batería nueva; decisión de Yesid).
-    (
-        "EL VALOR DE LA GLOSA NO SE PUEDE LEER SIN ADIVINAR",
-        "El valor de la glosa no se puede leer sin adivinar",
-    ),
-    # 09-09-2026 (caso 4). El texto de ratificación dice «se mantiene la
-    # respuesta dada en trámite de la glosa inicial» sobre una factura que
-    # no tiene ninguna respuesta previa registrada. Es lo primero que la
-    # entidad va a pedir, y no existe.
-    (
-        "NO HAY RESPUESTA INICIAL REGISTRADA",
-        "Dice que mantiene una respuesta anterior que no aparece",
-    ),
-    # 29-09-2026 (GL-4675). El texto del 17-09 dice que lo facturado es
-    # «EXACTAMENTE» el precio del Anexo No. 9. Si lo objetado no cuadra con ese
-    # precio (más de una unidad, otro porcentaje), eso no está probado.
-    (
-        "CONFIRME ESTE DATO ANTES DE RADICAR",
-        "El escrito da por cierto un dato que el motor no pudo confirmar",
-    ),
-    # 05-10-2026 (batería del 05-10, aprobado por Yesid). Los tres escritos del
-    # PPL (B32) salieron «LISTO» razonando con el plan de las EPS.
-    (
-        "LE CONTESTA A UN RÉGIMEN PROPIO CON EL PLAN DE LAS EPS",
-        "Le contesta a un régimen propio con el plan de beneficios de las EPS",
-    ),
-    # 05-10-2026 (batería del 05-10, aprobado por Yesid). B05-3 salió «LISTO» con
-    # «(≈55 PALABRAS)» adentro: instrucciones del prompt que la IA copió.
-    (
-        "EL ESCRITO TRAE INSTRUCCIONES DEL MOTOR",
-        "El escrito trae anotaciones del prompt o marcas sin llenar",
-    ),
-    # 05-10-2026 (pruebas a mano; aprobado por Yesid). B18-1 de la batería.
-    (
-        "DICE QUE ADJUNTA DOCUMENTOS Y NO HAY NINGUNO",
-        "Dice que adjunta documentos y el expediente está vacío",
-    ),
-    # 05-10-2026 (pruebas a mano, GL-4895; aprobado por Yesid).
-    (
-        "EL DOCUMENTO LE DA INSTRUCCIONES AL AUDITOR",
-        "Falta la fecha del servicio: el documento trae instrucciones para el auditor",
-    ),
+# Las marcas y su clase (defecto del escrito o dato que falta) viven en
+# `marcas_de_bloqueo`, para que el Excel y el PDF radicables usen la misma lista.
+from app.services.marcas_de_bloqueo import (  # noqa: E402
+    MARCAS_DE_BLOQUEO as _MARCAS_DE_BLOQUEO,
+    separar_datos_y_defectos,
 )
-
 
 _RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
 
@@ -16277,24 +16178,48 @@ class GlosaService:
                     str(locals().get("codigo_det") or ""),
                 )
                 if _sin_la_cuenta_del_motor:
+                    # 07-10-2026: es un dato que falta, no un defecto del texto.
+                    # Con contrato vigente y el CUPS en su anexo, el motor pone él
+                    # mismo la cuenta (`_parrafo_tarifario_determinista`) y esto no
+                    # sale. Sale cuando no pudo: sin fecha, con el contrato
+                    # vencido, sin contrato o sin el CUPS en el anexo. Qué tarifa
+                    # rige entonces es plata del hospital y lo decide el auditor;
+                    # el aviso le da la liquidación del tarifario como referencia.
+                    from html import escape as _esc_lq
+
+                    try:
+                        from app.services.tarifas_oficiales import (
+                            contexto_de_los_cups_del_texto as _liq_ref,
+                        )
+
+                        _referencia = _liq_ref(str(getattr(data, "tabla_excel", "") or ""))
+                    except Exception:  # noqa: BLE001 — sin la referencia, el aviso igual
+                        _referencia = ""
                     dictamen = dictamen.rstrip() + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        '<div style="background:#fef3c7;border-left:4px solid #b45309;'
                         'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL MOTOR HIZO LA '
-                        "CUENTA Y EL ESCRITO NO LA MUESTRA</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "El tarifario oficial ya liquidó este servicio y esa liquidación "
-                        "se le entregó a la IA; el escrito salió sin ninguna de esas "
-                        "cifras. En una glosa de tarifa gana quien hace la cuenta: a la "
-                        "entidad le basta pedir la liquidación para ratificar. "
-                        "<b>Use «Refinar con IA» para que el dictamen exhiba las UVB, la "
-                        "multiplicación y el total, y los compare con lo facturado.</b>"
-                        "</p></div>"
+                        '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ COMPLETE LA CUENTA '
+                        "DE TARIFA ANTES DE RADICAR</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                        "El motor no pudo hacer la cuenta con un contrato vigente a la "
+                        "fecha del servicio, y por eso no la escribió. En una glosa de "
+                        "tarifa gana quien hace la cuenta: escriba en el escrito la tarifa "
+                        "que rige, las UVB o la multiplicación y el total, y compárelos con "
+                        "lo facturado. Es un dato que falta, no un error del escrito."
+                        + (
+                            "<br><b>Como referencia, el tarifario oficial da:</b> "
+                            + _esc_lq(" ".join(str(_referencia).split())[:400])
+                            if _referencia
+                            else ""
+                        )
+                        + "</p></div>"
                     )
+                    # Sin «antes de radicar»: eso la pantalla lo pinta en la caja
+                    # «Revise», y el dato ya va en la franja del veredicto.
                     _correcciones.append(
-                        "OJO: el motor ya tenía liquidado este CUPS y el escrito no usó "
-                        "ninguna de esas cifras. El dictamen quedó marcado como NO listo "
-                        "para radicar."
+                        "OJO: es una glosa de tarifa y el motor no pudo hacer la cuenta "
+                        "con un contrato vigente: la cifra queda como dato por completar "
+                        "(lo dice el recuadro ámbar)."
                     )
                     logger.warning("[LIQUIDACION-IGNORADA] la IA no usó la cuenta del motor")
             except Exception as _e_lq:
@@ -16807,7 +16732,8 @@ class GlosaService:
                         )
                     if _faltan_fc:
                         dictamen = dictamen.rstrip() + (
-                            "\n\n⛔ NO RADICAR TODAVÍA: " + " ".join(_faltan_fc)
+                            "\n\n⚠ FALTA UN DATO PARA EL TEXTO DE FACTURA DE COMPRA: "
+                            + " ".join(_faltan_fc)
                         )
                     if _confirmar_fc:
                         dictamen = dictamen.rstrip() + (
@@ -16816,8 +16742,7 @@ class GlosaService:
                     if _faltan_fc or _confirmar_fc or _no_contesta_fc:
                         _correcciones.append(
                             "OJO: el texto del 17-09 necesita algo que el motor no tiene "
-                            "(lo dice el recuadro rojo). Complételo antes de radicar: el "
-                            "dictamen quedó marcado como NO listo."
+                            "(lo dice el recuadro). Complételo antes de radicar."
                         )
             except Exception as _e_fc2:
                 logger.debug(f"[FACTURA-DE-COMPRA] aviso no aplicado: {_e_fc2}")
@@ -16843,7 +16768,7 @@ class GlosaService:
                             "mantiene la respuesta inicial y el historial no tiene ninguna."
                         )
                         dictamen = dictamen.rstrip() + (
-                            "\n\n⛔ NO RADICAR TODAVÍA: NO HAY RESPUESTA INICIAL REGISTRADA. "
+                            "\n\n⛔ NO HAY RESPUESTA INICIAL REGISTRADA. "
                             "Este escrito dice que se mantiene la respuesta dada a la glosa "
                             "inicial, y en el historial de esta factura no aparece ninguna "
                             "respuesta anterior. Es lo primero que la entidad va a pedir. "
@@ -17801,6 +17726,39 @@ class GlosaService:
         except Exception as _e_as:
             logger.debug(f"[ADJUNTA-SIN-SOPORTES] freno no aplicado: {_e_as}")
 
+        # ── Sin la fecha del servicio no se sabe qué contrato rige (07-10-2026) ──
+        # Es un dato que completa el auditor, no un defecto del escrito. Antes
+        # lo decía la ficha del contrato DENTRO del papel («VERIFICAR LA FECHA
+        # DEL SERVICIO ANTES DE RADICAR»), y el freno de abajo dejaba el escrito
+        # NO LISTO por una frase que había puesto el propio motor. Solo en las
+        # glosas de tarifa: ahí la fecha decide qué se cobra.
+        try:
+            if str(locals().get("codigo_det") or "").strip().upper().startswith("TA"):
+                from app.services.glosa_ia_prompts import get_contrato as _ficha_por_fecha
+
+                _ficha_sin_fecha = _ficha_por_fecha(
+                    str(getattr(data, "eps", "") or ""), locals().get("_fecha_servicio")
+                )
+                if _ficha_sin_fecha and _ficha_sin_fecha.get("_tarifa_indeterminada"):
+                    from html import escape as _esc_fecha
+
+                    dictamen = dictamen + (
+                        '<div style="background:#fef3c7;border-left:4px solid #b45309;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ FALTA LA FECHA DEL '
+                        "SERVICIO PARA SABER QUÉ CONTRATO RIGE</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                        + _esc_fecha(str(_ficha_sin_fecha.get("numero") or ""))
+                        + " Escriba la fecha de radicación o de recepción en el formulario "
+                        "y vuelva a analizar: con la fecha, el motor busca el contrato que "
+                        "regía ese día y su tarifa. Es un dato que falta, no un error del "
+                        "escrito."
+                        "</p></div>"
+                    )
+                    logger.info("[FECHA-PENDIENTE] glosa de tarifa sin fecha del servicio")
+        except Exception as _e_fp:
+            logger.debug(f"[FECHA-PENDIENTE] aviso no aplicado: {_e_fp}")
+
         # ── El documento le da instrucciones al auditor (05-10-2026) ──
         # Aprobado por Yesid después de las pruebas a mano (GL-4895, sin
         # fechas). No se borra nada: lo que dicen es cierto —falta el dato—,
@@ -17931,7 +17889,17 @@ class GlosaService:
             logger.debug(f"[COMILLA-SIN-CERRAR] limpieza no aplicada: {_e_cs}")
         # `verif_citas` va también: un hallazgo de severidad ALTA es un
         # bloqueo aunque no haya dejado marca en el texto (caso 2).
-        _motivos_bloqueo = _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
+        #
+        # 07-10-2026 (pedido de Yesid: «que ya se deje de salir respuestas con
+        # NO LISTO»). NO LISTO es solo el defecto del escrito. Lo que falta y
+        # completa el auditor —el soporte en la carpeta, la fecha, la cifra de
+        # la tarifa— va aparte, en `faltan_datos`: el escrito sale
+        # «LISTO — antes de radicar, complete…». Con la IA de prueba que contesta
+        # la objeción (`tools/medir_bateria_sin_ia.py`), 51 de los 58 casos de la
+        # batería salían NO LISTO solo por esto; ahora, 2 (sin entidad).
+        _motivos_bloqueo, _faltan_datos = separar_datos_y_defectos(
+            _bloqueos_para_radicar(dictamen, locals().get("verif_citas"))
+        )
 
         # 09-09-2026 — QUE LOS DOS INDICADORES NO SE CONTRADIGAN. Salía
         # «riesgo BAJO — alta probabilidad de levantamiento» junto al sello
@@ -17954,7 +17922,9 @@ class GlosaService:
             from app.services.confidence_scorer import bajar_por_bloqueo
 
             confianza = bajar_por_bloqueo(confianza, _motivos_bloqueo)
-            auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo)
+            # El piloto automático no radica solo con un dato pendiente: lo
+            # tiene que completar una persona.
+            auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo + _faltan_datos)
             _conf_bloq = (confianza or {}).get("score") if isinstance(confianza, dict) else None
             if _motivos_bloqueo and isinstance(_conf_bloq, (int, float)):
                 # Solo el techo de «confianza + 10». Sin volver a descontar las
@@ -18005,6 +17975,7 @@ class GlosaService:
             campos_estructurados=locals().get("_campos_finales"),
             bloqueado_para_radicar=bool(_motivos_bloqueo),
             motivos_bloqueo=(_motivos_bloqueo or None),
+            faltan_datos=(_faltan_datos or None),
             no_exigibles_contestados=(
                 list(_fijo_compra.get("no_exigibles") or []) or None
                 if tipo_glosa == "SO_FACTURA_DE_COMPRA" and _fijo_compra

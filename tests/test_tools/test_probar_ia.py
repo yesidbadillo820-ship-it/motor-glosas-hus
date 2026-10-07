@@ -504,3 +504,41 @@ def test_la_corrida_cortada_deja_la_copia_para_seguir(tmp_path, monkeypatch, cap
     carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _se_corta)
     assert (carpeta / "copia_de_la_base.db").is_file()
     assert "la copia de la base se deja para seguir" in capsys.readouterr().out
+
+
+def test_lo_que_falta_completar_va_aparte_del_no_listo(tmp_path):
+    """07-10-2026: un escrito LISTO con un dato pendiente (el soporte, la fecha,
+    la cifra de la tarifa) no cuenta como NO LISTO, pero la batería lo anota en
+    su propia columna, al final de «Escritos» para no correr las de antes."""
+    openpyxl = pytest.importorskip("openpyxl")
+    soporte = "Falta el soporte de la causal en el expediente"
+
+    async def analizar(caso, factura):
+        return {
+            "ok": True,
+            "resultado": {
+                "dictamen": "<h4>ARGUMENTACIÓN JURÍDICA</h4><div>ESE HUS NO ACEPTA.</div>",
+                "codigo_glosa": "SO0101",
+                "modelo_ia": "falso",
+                "glosa_id": 1,
+                "bloqueado_para_radicar": False,
+                "faltan_datos": [soporte],
+            },
+        }
+
+    avisos: list[str] = []
+    filas = asyncio.run(
+        pia.correr([CASO_SO], analizar, 1, tmp_path / "r.jsonl", avisar=avisos.append)
+    )
+    assert filas[0]["faltan_datos"] == [soporte] and not filas[0]["bloqueado"]
+    assert any("listo, con un dato por completar" in a for a in avisos)
+    libro = openpyxl.load_workbook(pia.escribir_excel([CASO_SO], filas, tmp_path / "B.xlsx", []))
+    encabezado, fila = list(libro["Escritos"].iter_rows(values_only=True))[:2]
+    assert encabezado[:4] == (
+        "Caso",
+        "Vuelta",
+        "Por qué quedó NO LISTO",
+        "El escrito (argumentación)",
+    )
+    assert encabezado[4] == "Antes de radicar, complete (no es NO LISTO)"
+    assert fila[2] in (None, "") and fila[4] == soporte

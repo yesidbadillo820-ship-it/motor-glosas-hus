@@ -607,10 +607,14 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
                 f"{c.hasta.isoformat() if c.hasta else 'sin fecha de cierre'})"
                 for c in otros
             )
-            ficha["numero"] = (
-                f"CONTRATO CON VIGENCIA TERMINADA: {_vencidos}. "
-                "VERIFICAR LA FECHA DEL SERVICIO ANTES DE RADICAR."
-            )
+            # 07-10-2026: sin «VERIFICAR LA FECHA DEL SERVICIO ANTES DE
+            # RADICAR». Esta ficha va en el renglón Contrato del papel que se
+            # radica, y una instrucción para el auditor ahí dejaba el escrito NO
+            # LISTO (freno del 05-10, GL-4895): el motor se frenaba a sí mismo.
+            # Que falta la fecha lo dice ahora el motor como dato pendiente, en
+            # su propio aviso (`analizar`, «FALTA LA FECHA DEL SERVICIO PARA
+            # SABER QUÉ CONTRATO RIGE»).
+            ficha["numero"] = f"CONTRATO CON VIGENCIA TERMINADA: {_vencidos}."
             # 31-08-2026 — «TARIFA PACTADA: SOAT PLENO» ERA UNA AFIRMACIÓN QUE
             # NADIE PODÍA HACER.
             #
@@ -647,8 +651,7 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
                 + (f"El contrato vencido pactaba {_pactados}. " if _pactados else "")
                 + "Mientras no se conozca la fecha se liquida a SOAT pleno "
                 "(Circular Externa 047 de 2025 MinSalud, Manual SOAT 2026 "
-                "indexado a UVB), que es lo único sostenible sin ese dato. "
-                "CONFIRME LA FECHA DE PRESTACIÓN ANTES DE RADICAR."
+                "indexado a UVB), que es lo único sostenible sin ese dato."
             )
             ficha["_tarifa_indeterminada"] = True
             ficha["_vigencia_vencida"] = True

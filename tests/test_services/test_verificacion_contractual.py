@@ -133,9 +133,19 @@ class TestSinFechaNoSeNiegaElContrato:
         assert "440-DIGSA/DMBUG-2025" in c["numero"]
 
     def test_y_avisa_que_hay_que_mirar_la_fecha_del_servicio(self):
+        """El aviso va por las marcas de la ficha, no por una orden en el papel.
+
+        Hasta el 07-10 el número decía además «VERIFICAR LA FECHA DEL SERVICIO
+        ANTES DE RADICAR», y esa frase viajaba al renglón «Contrato» del papel
+        que se radica. Ahora la ficha marca `_tarifa_indeterminada` y el motor
+        pega su propio aviso («FALTA LA FECHA DEL SERVICIO PARA SABER QUÉ
+        CONTRATO RIGE»), que no sale en el Excel ni en el PDF radicables.
+        """
         c = get_contrato("DISPENSARIO MEDICO")
-        assert "VERIFICAR LA FECHA DEL SERVICIO" in c["numero"].upper()
+        assert "VIGENCIA TERMINADA" in c["numero"].upper()
+        assert "ANTES DE RADICAR" not in c["numero"].upper()
         assert c.get("_vigencia_vencida") is True
+        assert c.get("_tarifa_indeterminada") is True
 
     def test_la_tarifa_sigue_siendo_soat_pleno(self):
         """Sin saber la fecha no se puede aplicar un descuento pactado.

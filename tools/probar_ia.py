@@ -487,6 +487,9 @@ async def correr(
             "glosa_id": r.get("glosa_id"),
             "bloqueado": bool(r.get("bloqueado_para_radicar")),
             "motivos_bloqueo": list(r.get("motivos_bloqueo") or []),
+            # 07-10-2026: lo que el auditor completa antes de radicar y que no es
+            # un defecto del escrito (el soporte, la fecha, la cifra de la tarifa).
+            "faltan_datos": list(r.get("faltan_datos") or []),
             "accion_ia": r.get("accion_ia") or "",
             "chequeos": resultado,
             "argumento": corrida.get("argumento") or "",
@@ -500,6 +503,11 @@ async def correr(
             f"{segundos:.0f} s · "
             + (f"{len(fallas)} falla(s): {', '.join(fallas)}" if fallas else "sin fallas")
             + (" · el motor lo marcó NO LISTO" if fila["bloqueado"] else "")
+            + (
+                " · listo, con un dato por completar"
+                if fila["faltan_datos"] and not fila["bloqueado"]
+                else ""
+            )
         )
         if pausa and n < total:
             await asyncio.sleep(pausa)
@@ -683,12 +691,25 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
     escritos = wb.create_sheet("Escritos")
     _hoja(
         escritos,
-        ["Caso", "Vuelta", "Por qué quedó NO LISTO", "El escrito (argumentación)"],
-        [7, 7, 45, 140],
+        [
+            "Caso",
+            "Vuelta",
+            "Por qué quedó NO LISTO",
+            "El escrito (argumentación)",
+            # Al final, para no correr las columnas de antes (07-10-2026).
+            "Antes de radicar, complete (no es NO LISTO)",
+        ],
+        [7, 7, 45, 140, 45],
     )
     for f in filas:
         escritos.append(
-            [f["caso"], f["vuelta"], "; ".join(f["motivos_bloqueo"]), f["argumento"][:32000]]
+            [
+                f["caso"],
+                f["vuelta"],
+                "; ".join(f["motivos_bloqueo"]),
+                f["argumento"][:32000],
+                "; ".join(f.get("faltan_datos") or []),
+            ]
         )
         for celda in escritos[escritos.max_row]:
             celda.alignment = ajuste

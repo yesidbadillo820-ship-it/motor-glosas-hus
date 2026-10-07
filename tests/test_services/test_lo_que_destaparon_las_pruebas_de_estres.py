@@ -116,8 +116,17 @@ class TestLaTarifaNoSeAfirmaCuandoNoSeSabe:
         assert "factor 0.80" in get_contrato(eps)["tarifa"]
 
     @pytest.mark.parametrize("eps", ["NUEVA EPS", "DISPENSARIO MEDICO"])
-    def test_pide_confirmar_la_fecha(self, eps):
-        assert "FECHA DE PRESTACIÓN" in get_contrato(eps)["tarifa"].upper()
+    def test_dice_que_falta_la_fecha_sin_darle_ordenes_al_auditor(self, eps):
+        """La ficha va en el renglón «Tarifa» del papel que se radica.
+
+        Hasta el 07-10 cerraba con «CONFIRME LA FECHA DE PRESTACIÓN ANTES DE
+        RADICAR»: una orden para el auditor dentro del papel de la entidad, que
+        además dejaba el escrito NO LISTO. Que falta la fecha lo dice ahora el
+        motor en su propio aviso, como dato pendiente.
+        """
+        tarifa = get_contrato(eps)["tarifa"].upper()
+        assert "SIN LA FECHA DEL SERVICIO" in tarifa
+        assert "ANTES DE RADICAR" not in tarifa
 
     @pytest.mark.parametrize(
         "eps,fecha,factor",
