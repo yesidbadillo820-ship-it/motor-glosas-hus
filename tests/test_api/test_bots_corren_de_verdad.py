@@ -750,6 +750,9 @@ class TestDePuntaAPunta:
         assert ficha["estado"] == "DISPONIBLE"
         ultima = ficha["ultima_ejecucion"]
         assert ultima["estado"] == "TERMINADO"
+        # Con su zona: sin ella la tarjeta mostraba la corrida 5 horas después.
+        assert ultima["terminado_en"].endswith("+00:00")
+        assert ultima["creado_en"].endswith("+00:00")
         assert "Facturas con soportes: 1" in ultima["registro"]
         assert "999999" in (destino / "RESUMEN_BUSQUEDA.txt").read_text(encoding="utf-8")
         assert cliente.get("/bots").json()["agente"]["conectados"] == 1

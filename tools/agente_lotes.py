@@ -26,6 +26,7 @@ escritorio (%APPDATA%\\MotorGlosasHUS\\agente_lotes.json).
 from __future__ import annotations
 
 import argparse
+import collections
 import csv
 import json
 import logging
@@ -33,6 +34,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -100,7 +102,15 @@ def construir_comando(
     cerrar_residuales: bool = False,
     con_cabeza: bool = False,
 ) -> list[str]:
-    """Arma la línea de comando del bot para una tarea (CLI y ventana)."""
+    """Arma la línea de comando del bot para una tarea (CLI y ventana).
+
+    Con `tarea["solo"]` es un piloto: el robot sube solo esa factura.
+    """
+    # Piloto (07-10-2026): una factura y no todas. Los dos robots aceptan
+    # `--solo` con el número tal como viene en el Excel.
+    cuales = ["--solo", str(tarea["solo"])] if tarea.get("solo") else ["--todas"]
+    if bot.name == "responder_glosas_simed.py":
+        return _comando_simed(bot, tarea, carpeta, cuales, con_cabeza=con_cabeza)
     comando = [
         sys.executable,
         str(bot),
@@ -108,7 +118,7 @@ def construir_comando(
         str(carpeta / tarea["nombre_archivo"]),
         "--hoja",
         tarea["hoja"],
-        "--todas",
+        *cuales,
         "--reporte",
         str(carpeta / "reporte.csv"),
         "--evidencias",
@@ -122,6 +132,40 @@ def construir_comando(
         comando += ["--indice", str(indice)]
     if cerrar_residuales:
         comando.append("--cerrar-residuales")
+    if con_cabeza:
+        comando.append("--con-cabeza")
+    return comando
+
+
+def _comando_simed(
+    bot: Path, tarea: dict, carpeta: Path, cuales: list[str], *, con_cabeza: bool = False
+) -> list[str]:
+    """El robot del Dispensario tiene otras opciones que el de COOSALUD.
+
+    Hasta el 07-10-2026 el agente le mandaba las de COOSALUD y el robot
+    paraba en el acto: «unrecognized arguments: --hoja». Un lote de SIMED
+    nunca pudo correr. Este robot lee su propia hoja («Respuestas Glosa»), no
+    separa glosas de calidad y guarda los pantallazos en `--evidencias-dir`.
+
+    Va con `--sin-soportes`: por esta vía solo viaja el Excel, no la carpeta
+    con los PDF de trámite, así que el robot carga el texto y la fecha y no
+    adjunta PDF. La pantalla se lo dice al auditor antes de subir (la ayuda
+    del perfil de SIMED, en app/services/perfiles_lote.py).
+    """
+    comando = [
+        sys.executable,
+        str(bot),
+        "--excel",
+        str(carpeta / tarea["nombre_archivo"]),
+        *cuales,
+        "--sin-soportes",
+        "--reporte",
+        str(carpeta / "reporte.csv"),
+        "--evidencias-dir",
+        str(carpeta / "EVIDENCIA"),
+        "--log",
+        str(carpeta / "bot.log"),
+    ]
     if con_cabeza:
         comando.append("--con-cabeza")
     return comando
@@ -173,8 +217,10 @@ class ApiLotes:
             return e.code, e.read()
 
     def reclamar(self) -> dict | None:
+        # `piloto`: este agente sabe correr un piloto de una factura. Sin
+        # eso, el servidor no le entrega pilotos (los subiría todos).
         status, cuerpo = self._request(
-            "POST", "/agente/lotes/tareas/reclamar", {"agente": self.agente}
+            "POST", "/agente/lotes/tareas/reclamar", {"agente": self.agente, "piloto": True}
         )
         if status == 204:
             return None
@@ -245,12 +291,22 @@ def nombre_archivo_seguro(nombre: str) -> str:
     return nombre
 
 
-def procesar_tarea(api: ApiLotes, tarea: dict, args: argparse.Namespace) -> None:
+def motivo_del_fallo(codigo: int, ultimas: list[str]) -> str:
+    """Lo que la pantalla dice cuando el robot sale mal: su código y lo
+    último que escribió en sus errores. Antes decía solo «ver bot.log», y el
+    motivo («falta playwright», «faltan credenciales») no llega al bot.log:
+    el robot lo escribe en su salida de errores y se perdía (07-10-2026)."""
+    dicho = " · ".join(x.strip() for x in ultimas if x.strip())[-600:]
+    return f"El bot terminó con código {codigo}" + (f": {dicho}" if dicho else " (ver bot.log).")
+
+
+def procesar_tarea(api: ApiLotes, tarea: dict, args: argparse.Namespace) -> bool:
+    """Corre el robot de la tarea y la reporta. Devuelve si salió bien."""
     tarea_id = tarea["tarea_id"]
     bot = BOTS_POR_TIPO.get(tarea["tipo"])
     if bot is None or not bot.exists():
         api.completar(tarea_id, False, [], f"Tipo de tarea no soportado: {tarea['tipo']}")
-        return
+        return False
 
     # Ronda 31: sanear el nombre en el dict — lo usan tanto la descarga como
     # construir_comando (--excel). Un nombre con separadores permitiría
@@ -269,21 +325,47 @@ def procesar_tarea(api: ApiLotes, tarea: dict, args: argparse.Namespace) -> None
         con_cabeza=args.con_cabeza,
     )
     logger.info(f"Tarea {tarea_id} (lote {tarea['lote_id']}): {' '.join(comando)}")
-    proceso = subprocess.Popen(comando)
+    # Lo normal del robot sigue saliendo en la ventana; sus errores también,
+    # y además se guardan los últimos para decirlos en la pantalla. Sin
+    # teclado: un robot que pidiera algo no se queda esperando.
+    proceso = subprocess.Popen(
+        comando,
+        stdin=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+    )
+    ultimas: collections.deque[str] = collections.deque(maxlen=4)
+
+    def _errores() -> None:
+        for linea in proceso.stderr:
+            sys.stderr.write(linea)
+            if linea.strip():
+                ultimas.append(linea.rstrip())
+
+    lector = threading.Thread(target=_errores, daemon=True)
+    lector.start()
     reportadas = 0
     while proceso.poll() is None:
-        time.sleep(INTERVALO_PROGRESO)
+        try:  # despierta apenas el robot termina, sin esperar el intervalo entero
+            proceso.wait(timeout=INTERVALO_PROGRESO)
+        except subprocess.TimeoutExpired:
+            pass
         filas = leer_reporte(reporte)
         if len(filas) > reportadas:
             api.progreso(tarea_id, filas)
             reportadas = len(filas)
             logger.info(f"  progreso: {reportadas}/{tarea['total_facturas']} facturas")
 
+    lector.join(timeout=10)
     filas = leer_reporte(reporte)
     exito = proceso.returncode == 0
-    error = None if exito else f"El bot terminó con código {proceso.returncode} (ver bot.log)."
+    error = None if exito else motivo_del_fallo(proceso.returncode, list(ultimas))
     api.completar(tarea_id, exito, filas, error)
     logger.info(f"Tarea {tarea_id} terminada: exito={exito}, {len(filas)} facturas reportadas.")
+    return exito
 
 
 def main() -> int:
