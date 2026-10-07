@@ -25846,6 +25846,11 @@ function botsLetreroAgente(a){
       return '<b>Agente conectado en ' + escHtml(e.equipo) + '</b> (' + botsHace(e.segundos_desde) + ')'
         + (e.version_vieja ? '<small style="color:#b45309">⚠ Ese agente es de una versión anterior: cierre su ventana y ábrala de nuevo para que entienda los datos del formulario.</small>' : '');
     }).join('<br>') + '<small>Lo que se encole aquí lo corre ese PC y lo va reportando en la tarjeta del bot.</small>');
+  } else if(a.rechazo_reciente){
+    // Hay un agente consultando, pero con una llave que el motor no reconoce:
+    // antes esto se veía igual que «no hay ningún agente».
+    html += caja('#dc2626', '🔑', '<b>Hay un agente intentando conectarse con una llave que el motor no reconoce</b> (' + botsHace(a.rechazo_reciente.segundos_desde) + '). Por eso no corre ningún bot.'
+      + '<small>Cierre la ventana del agente y ábrala de nuevo: el agente actualizado prueba solo las llaves que hay en el PC y se queda con la del motor. Si aun así sigue, la llave que usa el motor es <code>AGENTE_LOTES_TOKEN</code> de su <code>.env</code>.</small>');
   } else if(equipos.length){
     var u = equipos[0];
     html += caja('#b45309', '🟠', '<b>Ningún PC está escuchando la cola.</b> El último fue ' + escHtml(u.equipo) + ', ' + botsHace(u.segundos_desde) + '. Lo que se encole va a esperar.'

@@ -31,6 +31,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import shlex
 import socket
 import subprocess
@@ -43,7 +44,7 @@ from datetime import datetime
 from pathlib import Path
 
 # La misma que `VERSION_AGENTE` de app/services/bots_hus.py (hay prueba).
-VERSION = "2026-10-07"
+VERSION = "2026-10-07.2"
 
 RAIZ = Path(__file__).resolve().parent.parent
 SEGUNDOS_ENTRE_CONSULTAS = 10
@@ -67,16 +68,69 @@ def _config_guardada() -> dict:
 
 
 def _llave_del_env_del_motor(raiz: Path = RAIZ) -> str:
-    """En el PC del motor, la llave ya está escrita en su `.env`."""
+    """En el PC del motor, la llave ya está escrita en su `.env`.
+
+    Se lee como la lee el motor (python-dotenv): admite «export », comillas y
+    un comentario al final del renglón, y si aparece dos veces vale la última.
+    """
     try:
         lineas = (raiz / ".env").read_text(encoding="utf-8-sig").splitlines()
     except OSError:
         return ""
+    llave = ""
     for linea in lineas:
-        clave, _, valor = linea.strip().partition("=")
-        if clave.strip() == "AGENTE_LOTES_TOKEN":
-            return valor.strip().strip('"').strip("'")
-    return ""
+        texto = linea.strip()
+        if texto.startswith("export "):
+            texto = texto[len("export ") :].lstrip()
+        clave, igual, valor = texto.partition("=")
+        if not igual or clave.strip() != "AGENTE_LOTES_TOKEN":
+            continue
+        valor = valor.strip()
+        if valor[:1] in ("'", '"'):
+            cierre = valor.find(valor[0], 1)
+            valor = valor[1:cierre] if cierre > 0 else valor[1:]
+        else:
+            valor = re.split(r"\s+#", valor, maxsplit=1)[0].strip()
+        llave = valor
+    return llave
+
+
+def _llaves_candidatas(token_orden: str, config: dict, raiz: Path = RAIZ) -> list[tuple[str, str]]:
+    """Todas las llaves que hay en este PC, de la más explícita a la del motor."""
+    vistas: set[str] = set()
+    salida: list[tuple[str, str]] = []
+    for origen, llave in (
+        ("la orden --token", token_orden),
+        ("la variable AGENTE_LOTES_TOKEN de Windows", os.environ.get("AGENTE_LOTES_TOKEN", "")),
+        ("agente_lotes.json (la del agente de lotes)", str(config.get("token") or "")),
+        ("el .env del motor", _llave_del_env_del_motor(raiz)),
+    ):
+        llave = (llave or "").strip()
+        if llave and llave not in vistas:
+            vistas.add(llave)
+            salida.append((origen, llave))
+    return salida
+
+
+def _elegir_llave(url: str, candidatas: list[tuple[str, str]]) -> tuple[str, str, list[str]]:
+    """Prueba las llaves del PC y se queda con la que el motor reconoce.
+
+    07-10-2026: en PCSINAC07 el agente tomaba la primera que encontraba —la de
+    agente_lotes.json o la de una variable de Windows— y el motor no la
+    reconocía, aunque la buena estaba en su propio .env. La prueba no cambia
+    nada: pide el avance de un trabajo que no existe. 404 = la llave pasó la
+    puerta (y no encontró el trabajo); 401 = el motor no la reconoce. Con
+    cualquier otra respuesta (sin red, motor sin llave) no se puede saber: se
+    usa esa y el ciclo explica qué pasa. Devuelve (origen, llave, rechazadas).
+    """
+    rechazadas: list[str] = []
+    for origen, llave in candidatas:
+        estado, _ = _llamar(url, llave, "/bots/trabajos/0/progreso", {"mensaje": "prueba de llave"})
+        if estado == 401:
+            rechazadas.append(origen)
+            continue
+        return origen, llave, rechazadas
+    return "", "", rechazadas
 
 
 def _motor_en_este_pc(url: str = MOTOR_LOCAL) -> bool:
@@ -131,7 +185,8 @@ def explicar(estado: int, respuesta: dict) -> str:
     if estado == 401:
         return (
             "El motor no reconoce la llave (AGENTE_LOTES_TOKEN). Debe ser la "
-            "misma del .env del servidor."
+            "misma que usa el motor: la de su .env, o la de las variables de la "
+            "cuenta de Windows con la que arranca el motor."
         )
     if estado == 403:
         cuerpo = str(respuesta.get("_cuerpo", ""))
@@ -176,12 +231,15 @@ def _entorno(parametros: dict, url: str = "", token: str = "") -> dict:
     entorno["PYTHONIOENCODING"] = "utf-8"
     entorno["PYTHONUTF8"] = "1"
     entorno["PYTHONUNBUFFERED"] = "1"
-    # Los radicadores le hablan al motor con la misma URL y la misma llave.
+    # Los radicadores le hablan al motor con la misma URL y la misma llave que
+    # el agente ya comprobó. Se pisan a propósito: si en el PC hay una
+    # variable con una llave vieja, el bot heredaría esa y el motor lo
+    # rechazaría.
     if url:
-        entorno.setdefault("MOTOR_URL", url)
-        entorno.setdefault("MOTOR_GLOSAS_URL", url)
+        entorno["MOTOR_URL"] = url
+        entorno["MOTOR_GLOSAS_URL"] = url
     if token:
-        entorno.setdefault("AGENTE_LOTES_TOKEN", token)
+        entorno["AGENTE_LOTES_TOKEN"] = token
     return entorno
 
 
@@ -353,20 +411,19 @@ def main(argv=None) -> int:
         url, origen_url = MOTOR_LOCAL, "el motor corre en este mismo PC"
     if not url:
         url, origen_url = config.get("url", ""), "la configuración del agente de lotes"
-    token = (
-        args.token
-        or os.environ.get("AGENTE_LOTES_TOKEN", "")
-        or config.get("token", "")
-        or _llave_del_env_del_motor()
-    )
-
-    if not url or not token:
+    if not url:
         print(
-            "ERROR: no sé a qué motor hablarle o con qué llave.\n"
+            "ERROR: no sé a qué motor hablarle.\n"
             "  · URL: MOTOR_GLOSAS_URL (ej. https://iaglosassinac.help)\n"
-            "  · Llave: AGENTE_LOTES_TOKEN, la misma del .env del servidor.\n"
-            "Son los mismos del agente de lotes: si ya lo configuró en este PC "
-            "(AgenteLotes.pyw), este los toma solos."
+            "Es la misma del agente de lotes: si ya lo configuró en este PC "
+            "(AgenteLotes.pyw), este la toma sola."
+        )
+        return 2
+    if not _llaves_candidatas(args.token, config):
+        print(
+            "ERROR: en este PC no hay ninguna llave del motor (AGENTE_LOTES_TOKEN).\n"
+            "Es la misma del .env del servidor y la del agente de lotes: si ya lo "
+            "configuró en este PC (AgenteLotes.pyw), este la toma sola."
         )
         return 2
 
@@ -376,18 +433,48 @@ def main(argv=None) -> int:
     print(
         f"Consulto cada {SEGUNDOS_ENTRE_CONSULTAS} s. Deje esta ventana abierta mientras use los bots."
     )
+    llave = ""
     ultimo_estado = None
     ultimo_aviso = 0.0
     while True:
+        if not llave:
+            origen, llave, rechazadas = _elegir_llave(
+                url, _llaves_candidatas(args.token, _config_guardada())
+            )
+            if rechazadas and llave:
+                print(
+                    f"[{_hora()}] ⚠ El motor no reconoce la llave de: {'; '.join(rechazadas)}. "
+                    "Si el agente de lotes usa esa, actualícela: es la misma."
+                )
+            if llave:
+                print(f"[{_hora()}] ✓ Llave tomada de: {origen}.")
+            else:
+                if ultimo_estado != "sin llave" or time.monotonic() - ultimo_aviso > 300:
+                    print(
+                        f"[{_hora()}] ⚠ El motor no reconoce ninguna de las llaves de este PC "
+                        f"({'; '.join(rechazadas)}). La que usa el motor está en AGENTE_LOTES_TOKEN "
+                        "de su .env, o en las variables de la cuenta de Windows con la que arranca. "
+                        "Vuelvo a probar cada minuto."
+                    )
+                    ultimo_aviso = time.monotonic()
+                ultimo_estado = "sin llave"
+                if args.una_vez:
+                    return 1
+                time.sleep(60)
+                continue
         estado, respuesta = _llamar(
-            url, token, "/bots/trabajos/reclamar", {"equipo": equipo, "version": VERSION}
+            url, llave, "/bots/trabajos/reclamar", {"equipo": equipo, "version": VERSION}
         )
         if estado == 200 and respuesta.get("trabajo_id"):
-            _atender(url, token, equipo, respuesta)
+            _atender(url, llave, equipo, respuesta)
             ultimo_estado = None  # que vuelva a decir «conectado»
             if args.una_vez:
                 return 0
             continue  # puede haber más en cola: se pregunta de una vez
+        if estado == 401:
+            llave = ""  # el motor cambió la llave: se vuelven a probar las del PC
+            ultimo_estado = None
+            continue
         if estado in (200, 204):
             if ultimo_estado not in (200, 204):
                 print(f"[{_hora()}] ✓ Conectado. Esperando trabajos…")

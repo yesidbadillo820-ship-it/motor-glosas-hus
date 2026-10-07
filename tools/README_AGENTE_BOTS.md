@@ -27,6 +27,14 @@ No hay que configurar nada si en ese PC ya funciona el agente de lotes
 el motor ni eso: lee la llave del `.env` del motor y le habla directo, sin
 pasar por internet.
 
+**La llave (desde la tarde del 07-10-2026).** El agente reúne todas las
+llaves que hay en el PC —la de la orden `--token`, la variable de Windows
+`AGENTE_LOTES_TOKEN`, la de `agente_lotes.json` y la del `.env` del motor—, las
+prueba con una consulta que no cambia nada y se queda con la que el motor
+reconoce. En la ventana dice de dónde la tomó y cuáles no sirven. Así pasó
+en PCSINAC07: la llave guardada no era la del motor, y la buena estaba en su
+`.env`.
+
 ## El letrero de la pantalla
 
 Arriba de las tarjetas de bots hay un letrero que dice si hay quién los corra:
@@ -37,6 +45,7 @@ Arriba de las tarjetas de bots hay un letrero que dice si hay quién los corra:
 | ⚠ …es de una versión anterior | Esa ventana se abrió antes de la última actualización. | Cerrar la ventana del agente y abrirla de nuevo. |
 | 🟠 Ningún PC está escuchando la cola | No hay agente abierto (o se cerró). | Abrir `AGENTE_BOTS.cmd` en el PC del HUS. |
 | ⛔ El servidor no deja entrar a ningún agente | Falta `AGENTE_LOTES_TOKEN` en el `.env` del motor. | Agregar el renglón `AGENTE_LOTES_TOKEN=<una clave larga inventada>` y reiniciar el motor. |
+| 🔑 Hay un agente intentando conectarse con una llave que el motor no reconoce | Hay un agente abierto, pero con otra llave: no corre ningún bot. | Cerrar la ventana del agente y abrirla de nuevo (el agente actualizado elige solo la llave buena). Si sigue, la llave del motor es `AGENTE_LOTES_TOKEN` de su `.env`. |
 | 🔑 La llave del agente es la de ejemplo | El `.env` tiene la llave que trae `.env.example`. | Cambiarla por una propia (en el `.env` y donde la use el agente). |
 
 ## Los avisos de la ventana del agente
@@ -45,7 +54,8 @@ Arriba de las tarjetas de bots hay un letrero que dice si hay quién los corra:
 |---|---|
 | `✓ Conectado. Esperando trabajos…` | Todo bien. |
 | `Cloudflare está bloqueando al agente (error 1010)` | El cortafuegos del dominio frena al agente antes de llegar al motor. Desde el 07-10-2026 el agente se presenta como navegador y pasa; si vuelve a salir, en Cloudflare: Security → Bots → apagar Bot Fight Mode, o una regla WAF que deje pasar `/bots/trabajos/*`. |
-| `El motor no reconoce la llave` (401) | La llave del agente no es la del `.env` del servidor. |
+| `El motor no reconoce la llave de: …` | Una de las llaves guardadas en el PC (la variable de Windows o la del agente de lotes) no es la que usa el motor. El agente prueba todas y se queda con la buena; ese aviso dice cuál hay que actualizar. |
+| `El motor no reconoce ninguna de las llaves de este PC` | Ninguna sirve. La del motor es `AGENTE_LOTES_TOKEN` de su `.env` (o la de las variables de la cuenta de Windows con la que arranca el motor). El agente vuelve a probar cada minuto. |
 | `El motor no tiene llave para agentes` (503) | Falta `AGENTE_LOTES_TOKEN` en el `.env` del servidor. |
 | `No hay respuesta del motor` | Motor reiniciando o sin red. El agente reintenta solo; no hay que cerrarlo. |
 
