@@ -9,6 +9,8 @@ REM
 REM  Trabaja sobre una COPIA de la base: las glosas de prueba no quedan en
 REM  la base de verdad ni en las cifras del mes. Si no logra apuntar a la
 REM  copia, no corre nada.
+REM  Al terminar la corrida completa, la copia se borra (pesa lo mismo
+REM  que la base); si se corta, se deja para seguir donde quedo.
 REM
 REM  Costo: usa la IA configurada en el motor (hoy Groq, gratis con limite
 REM  por minuto). Toda la bateria: unos 96 analisis, de 30 a 90 minutos.

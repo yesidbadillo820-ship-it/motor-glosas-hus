@@ -47,17 +47,74 @@ dejó el resultado en `D:\diagnostico_espacio_C.txt`.
 - Lo demás (paginación, opencode, herramientas de programación) quedó como
   opción, para que decida Yesid.
 
+**Lo que pasó en el PC (07-10, 9:59 a.m.):**
+- Yesid corrió el comando: **C: pasó de 0,81 GB a 9,08 GB libres.**
+- Las copias quedaron en `D:\motor-glosas\copias`, y la prueba de la copia
+  diaria escribió en D:.
+- Las cinco copias de PROBAR_IA (1,82 GB) quedaron en `D:\motor-glosas\pruebas_ia`.
+- El caché de pip no soltó nada (0 archivos). Esa carpeta (0,66 GB) se puede
+  borrar a mano: son solo descargas.
+- Yesid lo corrió en una ventana de administrador (la ventana arrancó en
+  `C:\WINDOWS\system32`). La copia de mañana la hace la tarea, con la sesión
+  normal: hay que mirar que también le escriba a D:.
+
+**Los tres arreglos de la causa, aprobados por Yesid («SI» a los tres):**
+- **MONTAR y los dos REVIVIR** proponen `D:\motor-glosas\copias` cuando el
+  PC tiene D:. Si no lo tiene, siguen proponiendo `C:\motor-glosas\copias`.
+- **La copia diaria conserva las 60 más recientes** en el destino, unos dos
+  meses y ~22 GB.
+  - Borra las más viejas solo después de copiar bien la del día.
+  - Solo toca las copias del motor (`motorglosas-*.db`), nunca otro archivo.
+  - Cada borrado queda en `data\autodeploy.log`.
+  - Hoy hay unas 20 en D:, así que el primer borrado será en unos 40 días.
+- **PROBAR_IA borra su copia de la base** cuando la corrida termina completa,
+  porque el Excel trae cada escrito. Si se corta, la deja para seguir donde
+  quedó. Si Windows no la deja borrar, lo dice y no se cae.
+
+**Comprobado:**
+- 11 pruebas nuevas de los bots y 6 de PROBAR_IA, incluida una corrida
+  completa y una cortada con un motor falso.
+- Acá no hay Windows, así que los .cmd se revisaron por su texto. La prueba de
+  verdad es el log del PC.
+
 #### PENDIENTE
 
-- Que Yesid corra el comando y mande la pantalla. Se espera que libere unos
-  9,5 GB.
-- **Decisiones de Yesid, para arreglar la causa en el motor:**
-  - que MONTAR y REVIVIR propongan `D:\motor-glosas\copias` cuando el PC
-    tenga D:;
-  - cuántas copias diarias guardar en el destino (hoy no hay límite);
-  - si PROBAR_IA borra su copia de la base al terminar una corrida completa.
+- Mañana después de las 9:00 a.m., mirar en `data\autodeploy.log` que la
+  línea «BACKUP: … copiado a D:\motor-glosas\copias» la escribió la tarea
+  sola. Así se sabe que la sesión normal puede escribir en D:.
+- Lo opcional del disco C:, que decide Yesid:
+  - la limpieza de Windows y el caché de Chrome;
+  - el modelo de IA de Chrome (2,67 GB);
+  - la paginación (7,25 GB);
+  - opencode (2,27 GB);
+  - las herramientas de programación (~3,6 GB).
 
 #### LO QUE SIGUE
 
-- Con la pantalla de Yesid: confirmar en `data\autodeploy.log` que la copia
-  de mañana a las 9:00 llegó a D:.
+- Desplegar: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
+  (sesión normal, sin «Ejecutar como administrador»).
+
+#### CHANGELOG
+
+## Sesión 07-oct-2026 — La copia diaria no llena el disco
+
+- **`tools/copiar_backup_motor_glosas.cmd`:**
+  - `CONSERVAR=60`;
+  - rutina `:borrar_las_viejas`, llamada solo en el `else` del `copy`;
+  - `dir /b /a-d /o-n "%DESTINO%\motorglosas-*.db"` con `skip=%CONSERVAR%`;
+  - una línea de log por cada copia borrada o que no se pudo borrar.
+- **MONTAR y los dos REVIVIR:** `PROPUESTO` se fija antes del bloque, con
+  `if exist "D:\"`, y se usa en la pregunta y en el valor de Enter.
+- **`tools/probar_ia.py`:**
+  - `corrida_completa(casos, vueltas, filas)`;
+  - `borrar_la_copia(carpeta, soltar)`, que borra la copia con su `-wal` y su
+    `-shm`;
+  - `_soltar_el_motor()`, que hace `engine.dispose()` porque en Windows no se
+    borra un archivo abierto;
+  - `main` borra al final de una corrida completa y avisa si queda a medias.
+- **`tools/PROBAR_IA.cmd`:** la cabecera lo explica.
+- **Pruebas:**
+  - `tests/test_tools/test_la_copia_diaria_no_llena_el_disco.py` (nueva);
+  - 6 casos nuevos en `tests/test_tools/test_probar_ia.py`.
+- **Documentación:** `docs/MIGRACION_PC_HOSPITAL.md`, en la parte de la copia
+  de seguridad.
