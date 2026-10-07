@@ -143,9 +143,7 @@ class TestLoQueSeOfrece:
         assert [g["factura"] for g in solo_simed["glosas"]] == ["F2"]
         assert solo_simed["total"] == 3  # el conteo por portal sigue completo
 
-    def test_dos_consultas_y_sin_traer_el_dictamen(self, motor, db_session):
-        for i in range(30):
-            _glosa(db_session, factura=f"HUS{i:04d}")
+    def _consultas(self, motor, db_session) -> tuple[dict, list[str]]:
         sentencias: list[str] = []
 
         def anotar(conn, cursor, sql, *a):
@@ -156,12 +154,34 @@ class TestLoQueSeOfrece:
             d = svc.listas_para_radicar(db_session)
         finally:
             event.remove(motor, "before_cursor_execute", anotar)
+        return d, [s for s in sentencias if s.lstrip().upper().startswith("SELECT")]
+
+    def test_pocas_consultas_y_sin_traer_el_dictamen(self, motor, db_session):
+        """Tres consultas fijas (el libro, el conteo y las glosas), sean 3 o 30
+        glosas: sin una consulta por fila, y sin traer el texto del dictamen."""
+        for i in range(3):
+            _glosa(db_session, factura=f"HUS{i:04d}")
+        _, con_tres = self._consultas(motor, db_session)
+        for i in range(3, 30):
+            _glosa(db_session, factura=f"HUS{i:04d}")
+        d, con_treinta = self._consultas(motor, db_session)
         assert len(d["glosas"]) == 30
-        selects = [s for s in sentencias if s.lstrip().upper().startswith("SELECT")]
-        assert len(selects) == 2, selects
+        assert len(con_treinta) == len(con_tres) <= 3, con_treinta
+        consulta_glosas = next(s for s in con_treinta if "workflow_state" in s and "LIMIT" in s)
+        columnas = consulta_glosas.split("FROM")[0]
         # El texto del dictamen solo se usa para filtrar en la base, no viaja.
-        consulta_glosas = selects[1].split("FROM")[0]
-        assert "dictamen," not in consulta_glosas and "historial.dictamen " not in consulta_glosas
+        assert "dictamen," not in columnas and "historial.dictamen " not in columnas
+
+    def test_una_lista_vacia_dice_por_que(self, db_session):
+        """07-10-2026: la pantalla decía «todo lo RESPONDIDA ya pasó por el
+        libro» sin saberlo. Ahora el servidor manda el conteo."""
+        vacio = svc.listas_para_radicar(db_session)["resumen"]
+        assert vacio == {"respondidas": 0, "sin_dictamen": 0, "ya_en_libro": 0}
+        _en_libro(db_session, _glosa(db_session, factura="EN-LIBRO"), RAD_PENDIENTE)
+        _glosa(db_session, factura="SIN-DICTAMEN", dictamen=None)
+        _glosa(db_session, factura="RADICADA", workflow_state="RADICADA")  # no cuenta
+        resumen = svc.listas_para_radicar(db_session)["resumen"]
+        assert resumen == {"respondidas": 2, "sin_dictamen": 1, "ya_en_libro": 1}
 
 
 class TestDeLaPantallaAlRobot:
@@ -218,6 +238,18 @@ class TestPantalla:
         permitidas = re.search(r"var AUDITOR_TABS_PERMITIDAS = \{(.*?)\n\};", self.HTML, re.S)
         assert permitidas and "'radicar': true" in permitidas.group(1)
         assert "if(id==='radicar'){ radicarCargar(); }" in self.HTML
+
+    def test_la_lista_vacia_no_afirma_lo_que_no_sabe(self):
+        assert "todo lo RESPONDIDA ya pasó por el libro" not in self.HTML
+        assert "Hoy ninguna glosa está en estado RESPONDIDA" in self.HTML
+
+    def test_las_fechas_del_libro_llevan_su_zona(self, db_session, limpiar):
+        """Sin la zona, el navegador las tomaba como hora de Colombia: 5 horas
+        corridas."""
+        g = _glosa(db_session)
+        _en_libro(db_session, g, RAD_RADICADA)
+        filas = _como(db_session, "AUDITOR").get("/radicacion/cola").json()["filas"]
+        assert filas[0]["creado_en"].endswith("+00:00")
 
     def test_advierte_el_doble_radicado_antes_de_mandar(self):
         assert "radicar dos veces le hace daño al hospital" in self.HTML

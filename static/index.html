@@ -26761,7 +26761,11 @@ function radicarPintarListas(){
   var cont = document.getElementById('rad-listas');
   var glosas = (RAD.listas && RAD.listas.glosas) || [];
   if(!glosas.length){
-    cont.innerHTML = '<div class="auto-vacio">No hay respuestas listas: todo lo RESPONDIDA ya pasó por el libro.</div>';
+    var res = (RAD.listas && RAD.listas.resumen) || {};
+    var porque = !res.respondidas
+      ? 'Hoy ninguna glosa está en estado RESPONDIDA, que es lo que el robot radica: una respuesta con su dictamen, marcada como RESPONDIDA y todavía sin radicar.'
+      : 'De las ' + res.respondidas + ' glosas en estado RESPONDIDA, ' + (res.ya_en_libro || 0) + ' ya están en el libro y ' + (res.sin_dictamen || 0) + ' no tienen dictamen.';
+    cont.innerHTML = '<div class="auto-vacio">No hay respuestas listas para mandar al libro. ' + escHtml(porque) + '</div>';
     return;
   }
   var puede = radicarPuedeEncolar();

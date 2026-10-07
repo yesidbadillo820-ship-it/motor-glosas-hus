@@ -76,9 +76,11 @@ def _trabajo_dict(t: TrabajoBotRecord) -> dict:
         "equipo": t.equipo,
         "parametros": json.loads(t.parametros or "{}"),
         "progreso": t.progreso,
-        "creado_en": t.creado_en.isoformat() if t.creado_en else None,
-        "reclamado_en": t.reclamado_en.isoformat() if t.reclamado_en else None,
-        "terminado_en": t.terminado_en.isoformat() if t.terminado_en else None,
+        # Con la zona (+00:00): sin ella, el navegador las tomaba como hora de
+        # Colombia y la tarjeta mostraba la corrida 5 horas después.
+        "creado_en": a_utc(t.creado_en).isoformat() if t.creado_en else None,
+        "reclamado_en": a_utc(t.reclamado_en).isoformat() if t.reclamado_en else None,
+        "terminado_en": a_utc(t.terminado_en).isoformat() if t.terminado_en else None,
         "cancelado_por": t.cancelado_por,
         "error": (t.error or "")[:1000] or None,
         "registro": (t.registro or "")[:4000] or None,
@@ -156,7 +158,7 @@ def _lote_dict(lote, tarea) -> dict:
         "total_facturas": lote.total_facturas,
         "total_glosas": lote.total_glosas,
         "creado_por": lote.creado_por,
-        "creado_en": lote.creado_en.isoformat() if lote.creado_en else None,
+        "creado_en": a_utc(lote.creado_en).isoformat() if lote.creado_en else None,
         "equipo": tarea.agente if tarea else None,
         "tarea_estado": tarea.estado if tarea else None,
         "tarea_error": (tarea.error or "")[:300] if tarea and tarea.error else None,

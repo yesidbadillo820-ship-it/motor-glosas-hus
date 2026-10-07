@@ -302,6 +302,15 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
         .limit(5000)
         .all()
     )
+    # Para que una lista vacía diga POR QUÉ está vacía (07-10-2026: la
+    # pantalla afirmaba «todo lo RESPONDIDA ya pasó por el libro» sin saberlo).
+    respondidas = (
+        db.query(func.count(GlosaRecord.id))
+        .filter(GlosaRecord.workflow_state == ESTADO_GLOSA_EXIGIDO)
+        .scalar()
+        or 0
+    )
+    en_libro = sum(1 for g in filas if g.id in ya_en_libro)
     por_portal: dict[str, int] = {}
     listas = []
     for g in filas:
@@ -331,6 +340,11 @@ def listas_para_radicar(db: Any, portal: Optional[str] = None, limite: int = 300
         "por_portal": por_portal,
         "glosas": listas,
         "bots": BOT_DEL_PORTAL,
+        "resumen": {
+            "respondidas": int(respondidas),
+            "sin_dictamen": max(0, int(respondidas) - len(filas)),
+            "ya_en_libro": en_libro,
+        },
     }
 
 
