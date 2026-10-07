@@ -233,6 +233,15 @@ gcloud compute instances delete motor-glosas --zone=us-west1-a
 - **La copia de seguridad** sale a diario del PC hacia la carpeta elegida.
   El sistema además guarda sus copias internas a las 3:00 a. m. como
   siempre (retiene 14).
+  - **Desde el 07-10-2026**, si el PC tiene disco D:, MONTAR y REVIVIR
+    proponen `D:\motor-glosas\copias`, para que la copia quede en otro disco
+    que la base.
+  - En la carpeta elegida quedan **las 60 copias más recientes**, unos dos
+    meses y ~22 GB. El bot borra las más viejas después de copiar bien la del
+    día, y cada borrado queda en `data\autodeploy.log`.
+  - Antes iba a `C:\motor-glosas\copias` y nunca borraba: llegó a 7 GB y casi
+    llena el disco C:.
+  - El destino se cambia editando `data\destino_backup.txt`.
 - **Si el PC se reinicia**, Docker y los contenedores arrancan solos al
   iniciar sesión; el túnel se reconecta solo.
 
