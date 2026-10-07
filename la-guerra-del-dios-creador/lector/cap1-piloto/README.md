@@ -92,13 +92,18 @@ repositorio.
 - **Decisiones de puesta en escena que no están en el guion:** el título sobre la página 1,
   los parlamentos largos partidos en dos globos, los insertos y KACHIK en vez de KLIK, entre
   otras. Están en la lista de `maqueta/README.md`.
-- **Viñetas que cumplen a medias:**
-  - p8.2: Nerea no sale tan pequeña ante el cielo como pide el guion.
-  - p10.2: no sale la única hoja flotando; vuelan muchas.
-  - p4.3 y p12.2: el otro personaje no va de espaldas en primer plano.
-  - p11.1: no se distingue al hombre del manto morado en el centro.
+- **Las cinco viñetas que cumplían a medias se corrigieron** el 07-10-2026, a pedido del autor. Se
+  volvieron a dibujar con un mapa de composición hecho por código para cada una:
+  - **p4.3:** Alejandro de espaldas en primer plano y Nerea al fondo con las manos abiertas.
+  - **p8.2:** Nerea diminuta ante el cielo negro y el humo blanco.
+  - **p10.2:** una sola hoja flotando frente a ella. Las otras que dibujó la IA quedan bajo el
+    inserto p10.1.
+  - **p11.1:** Alejandro distinto en el centro de los veinte.
+  - **p12.2:** Nerea de espaldas en primer plano y Alejandro de frente.
 
-  El detalle está en `decisiones_vinetas.json`.
+  Lo que queda pendiente, cada razón y lo que se descartó están en `decisiones_vinetas.json` y en
+  `generador/correccion/notas_de_revision.md`. Por ejemplo, en p11.1 casi todos miran a cámara y
+  no entre ellos.
 - **Peso.** Esta carpeta pesa unos 17 MB, más 11 MB de `viva/`. En el repositorio `viva/` suma
   poco más de 1 MB, porque sus viñetas y fuentes son copias idénticas de las del piloto y git
   guarda una sola vez cada archivo repetido. El manga completo serían unas 800 viñetas, y antes

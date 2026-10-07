@@ -79,8 +79,12 @@ EFECTOS = {
         }
     ],
     "p3.2": [{"tipo": "luz", "t0": 178, "t1": 242, "min": 0.12, "max": 0.42, "periodo": 5.2}],
-    # p10.2: polvo que cae del libro de Nerea (de los cantos de las hojas hacia abajo).
-    "p10.2": [{"tipo": "polvo", "zona": [0.14, 0.6, 0.7, 0.16], "n": 34}],
+    # p10.2 (desde el 07-10, la imagen corregida c01_p10.2i_s4327): el polvo del libro cae de sus manos
+    # abiertas y se desprende de la última página, que flota a la derecha.
+    "p10.2": [
+        {"tipo": "polvo", "zona": [0.24, 0.62, 0.52, 0.12], "n": 28},
+        {"tipo": "polvo", "zona": [0.58, 0.2, 0.16, 0.16], "n": 10},
+    ],
     # p10.3: «los últimos círculos restantes empiezan, uno a uno, a apagarse» (guion, pág. 10, panel 3).
     # Decisión del autor (07-10-2026): se apagan uno a uno. Cada círculo se separa de la máscara de luz
     # (detectar_circulos) y el lector lo apaga en orden: primero titila, luego pierde la luz y se oscurece.
