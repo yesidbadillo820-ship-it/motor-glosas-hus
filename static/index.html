@@ -1902,6 +1902,48 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .bot-form-acc{display:flex;gap:.45rem;flex-wrap:wrap}
 .bot-form-err{color:var(--c-rojo,#dc2626);font-size:.8rem;font-weight:600}
 .bot-form-err:empty{display:none}
+/* Pestañas del Centro de Automatización (07-10-2026). */
+.auto-tabs{display:flex;gap:.35rem;flex-wrap:wrap;margin:.1rem 0 .7rem;max-width:980px}
+.auto-tab{background:var(--bg-card);border:1px solid var(--border);border-radius:999px;padding:.4rem .85rem;font-size:.82rem;font-weight:600;color:var(--text2);cursor:pointer;font-family:inherit}
+.auto-tab:hover{border-color:var(--c-teal2);color:var(--c-teal2)}
+.auto-tab.activa{background:var(--c-teal2);border-color:var(--c-teal2);color:#fff}
+/* Herramientas PDF: la cuadrícula de herramientas y la mesa de trabajo. */
+.pdf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:.65rem;max-width:980px}
+.pdf-card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:.8rem .85rem;cursor:pointer;text-align:left;font-family:inherit;color:var(--text);transition:border-color .15s,transform .15s}
+.pdf-card:hover,.pdf-card:focus-visible{border-color:var(--c-teal2);transform:translateY(-1px)}
+.pdf-card .ico{font-size:1.5rem;line-height:1}
+.pdf-card b{display:block;font-size:.88rem;margin:.35rem 0 .2rem}
+.pdf-card span{display:block;font-size:.75rem;color:var(--text3);line-height:1.35}
+.pdf-trabajo{max-width:980px;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:1rem 1.1rem;display:flex;flex-direction:column;gap:.7rem}
+.pdf-trabajo-cab{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.pdf-trabajo-cab h3{font-size:1rem;margin:0}
+.pdf-lista{display:flex;flex-direction:column;gap:.3rem}
+.pdf-fila{display:flex;align-items:center;gap:.5rem;border:1px solid var(--border);border-radius:var(--r);padding:.35rem .55rem;font-size:.8rem}
+.pdf-fila .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdf-fila small{color:var(--text3);white-space:nowrap}
+.pdf-fila button{background:none;border:1px solid var(--border);border-radius:6px;cursor:pointer;padding:.1rem .4rem;font-size:.75rem;color:var(--text2);width:auto}
+.pdf-opciones{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.5rem .8rem}
+.pdf-resultado{font-size:.84rem}
+/* Visor de JSON y XML. */
+.visor-barra{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
+.visor-barra input[type=search]{flex:1 1 220px;width:auto}
+.visor-arbol{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.78rem;line-height:1.5;background:var(--bg-card);border:1px solid var(--border);border-radius:var(--r-lg);padding:.6rem .7rem;max-height:62vh;overflow:auto;max-width:980px}
+.visor-arbol details{margin-left:1rem}
+.visor-arbol>details{margin-left:0}
+.visor-arbol summary{cursor:pointer;list-style:revert}
+.visor-hoja{margin-left:1rem;cursor:pointer;word-break:break-word}
+.visor-hoja:hover{background:color-mix(in srgb,var(--c-teal2) 8%,transparent)}
+.visor-k{color:#7c3aed}
+.visor-s{color:#047857}
+.visor-n{color:#b45309}
+.visor-b{color:#2563eb}
+.visor-x{color:var(--text3)}
+.visor-marca{background:#fde68a;color:#111;border-radius:2px}
+.visor-ruta{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.76rem;background:var(--bg);border:1px dashed var(--border);border-radius:6px;padding:.3rem .5rem;word-break:break-all}
+.visor-resumen{max-width:980px}
+.visor-resumen table{border-collapse:collapse;font-size:.8rem;margin-top:.35rem}
+.visor-resumen td,.visor-resumen th{border-bottom:1px solid var(--border);padding:.25rem .6rem;text-align:left}
+.visor-resumen td.num{text-align:right;font-variant-numeric:tabular-nums}
 /* Centro de Inteligencia: la lista de qué hacer hoy, por prioridad. */
 .intel-area{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.25rem;flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth}
 .intel-resumen{display:flex;gap:.7rem;flex-wrap:wrap;max-width:980px}
@@ -4250,18 +4292,43 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div class="auto-head">
           <div>
             <h2 class="auto-titulo">Centro de Automatización</h2>
-            <p class="auto-sub">Suba el archivo que le mandó el pagador y descargue el que acepta el ERP. Sin instalar nada.</p>
+            <p class="auto-sub">Los bots del hospital, las herramientas PDF, el visor de JSON y XML y los conversores, en un solo lugar.</p>
           </div>
         </div>
+        <!-- 07-10-2026: cuatro pestañas en vez de una sola página larga —
+             para llegar a una herramienta no hay que pasar 38 tarjetas. -->
+        <div class="auto-tabs" role="tablist">
+          <button class="auto-tab activa" data-sec="bots" onclick="autoSeccion('bots')">🤖 Bots del hospital</button>
+          <button class="auto-tab" data-sec="pdf" onclick="autoSeccion('pdf')">🧰 Herramientas PDF</button>
+          <button class="auto-tab" data-sec="visor" onclick="autoSeccion('visor')">🔎 Visor JSON / XML</button>
+          <button class="auto-tab" data-sec="conversores" onclick="autoSeccion('conversores')">📄 Conversores</button>
+        </div>
+
         <!-- Bots del hospital: TODOS administrados desde acá — los de la
              nube, los de la cola del PC del HUS y los de Lotes. -->
-        <div class="exp-sec" style="margin-top:.4rem">🤖 Bots del hospital</div>
-        <p class="malla-sub" style="margin:0 0 .4rem">Cada bot con su estado real: cola, en qué equipo corrió, resultado y su historial. «Ejecutar» abre los datos que el bot necesita; al encolarlo, el agente del PC del HUS lo corre y va reportando aquí.</p>
-        <div id="bots-tablero"><div class="malla-vacio">Cargando bots…</div></div>
+        <div class="auto-sec" data-sec="bots">
+          <p class="malla-sub" style="margin:0 0 .4rem">Cada bot con su estado real: cola, en qué equipo corrió, resultado y su historial. «Ejecutar» abre los datos que el bot necesita; al encolarlo, el agente del PC del HUS lo corre y va reportando aquí.</p>
+          <div id="bots-tablero"><div class="malla-vacio">Cargando bots…</div></div>
+        </div>
 
-        <div class="exp-sec" style="margin-top:.4rem">📄 Conversores de archivos (corren en la nube)</div>
-        <div id="auto-catalogo" class="auto-grid">
-          <div class="auto-vacio">Cargando…</div>
+        <!-- Lo de iLovePDF, en el motor: el archivo no sale del hospital. -->
+        <div class="auto-sec" data-sec="pdf" style="display:none">
+          <p class="malla-sub" style="margin:0 0 .5rem">Unir, partir, comprimir, rotar, numerar… como en iLovePDF, pero <b>el archivo no sale del hospital</b>: se procesa en el motor y no se guarda en ninguna parte.</p>
+          <div id="pdf-herramientas" class="pdf-grid"><div class="auto-vacio">Cargando…</div></div>
+          <div id="pdf-trabajo" class="pdf-trabajo" style="display:none"></div>
+        </div>
+
+        <!-- Visor de JSON (RIPS) y XML (DIAN): se lee en el navegador. -->
+        <div class="auto-sec" data-sec="visor" style="display:none">
+          <p class="malla-sub" style="margin:0 0 .5rem">Abra un JSON de RIPS o el XML de una factura electrónica y véalo ordenado, con su resumen. <b>El archivo no sale de su computador</b>: se lee aquí mismo, no se sube a ninguna parte.</p>
+          <div id="visor-zona"></div>
+        </div>
+
+        <div class="auto-sec" data-sec="conversores" style="display:none">
+          <p class="malla-sub" style="margin:0 0 .5rem">Suba el archivo que mandó el pagador y descargue el que acepta el ERP. Corren en la nube.</p>
+          <div id="auto-catalogo" class="auto-grid">
+            <div class="auto-vacio">Cargando…</div>
+          </div>
         </div>
       </div>
     </div>
@@ -9359,7 +9426,7 @@ function tab(btn,id){
   if(id==='historial') loadHist(1);
   if(id==='alertas') loadAlertas();
   if(id==='vencimientos') vencCargar();
-  if(id==='automatizacion'){ autoCargar(); botsCargar(); }
+  if(id==='automatizacion'){ autoCargar(); botsCargar(); pdfCargar(); visorPintar(); autoSeccion(null); }
   if(id==='malla') mallaCargar();
   if(id==='inteligencia') intelCargar();
   if(id==='gobierno-ia') gobCargar();
@@ -25967,6 +26034,518 @@ function botRegistros(id){
   caja.innerHTML = '<b>Última corrida #' + u.id + ' (' + escHtml(u.estado) + ')</b><br>'
     + (u.error ? '<span style="color:#dc2626">' + escHtml(u.error) + '</span><br>' : '')
     + '<pre style="white-space:pre-wrap;font-size:.72rem;margin-top:.3rem">' + escHtml(u.registro || '(sin registro)') + '</pre>';
+}
+
+// ── Pestañas del Centro de Automatización (07-10-2026) ──
+// Se recuerda la última pestaña de cada quien (solo en este navegador).
+function autoSeccion(sec){
+  if(!sec){
+    try{ sec = localStorage.getItem('auto_seccion') || 'bots'; }catch(e){ sec = 'bots'; }
+  }
+  if(!document.querySelector('.auto-sec[data-sec="' + sec + '"]')) sec = 'bots';
+  document.querySelectorAll('.auto-sec').forEach(function(el){ el.style.display = el.dataset.sec === sec ? '' : 'none'; });
+  document.querySelectorAll('.auto-tab').forEach(function(b){ b.classList.toggle('activa', b.dataset.sec === sec); });
+  try{ localStorage.setItem('auto_seccion', sec); }catch(e){}
+}
+
+// ── Herramientas PDF: lo de iLovePDF, sin sacar el archivo del hospital ──
+var PDFH = {catalogo: [], limiteMb: 80, actual: null, archivos: []};
+
+async function pdfCargar(){
+  var cont = document.getElementById('pdf-herramientas');
+  if(!cont || PDFH.catalogo.length) return;
+  try{
+    var r = await fetch('/herramientas-pdf', {headers: authH()});
+    if(r.status === 403){ cont.innerHTML = '<div class="auto-vacio">Su perfil no tiene acceso a las herramientas PDF.</div>'; return; }
+    if(!r.ok){ cont.innerHTML = '<div class="auto-vacio">El servidor respondió con error ' + r.status + '.</div>'; return; }
+    var d = await r.json();
+    PDFH.catalogo = d.herramientas || [];
+    PDFH.limiteMb = d.limite_mb || 80;
+    if(!PDFH.catalogo.length){ cont.innerHTML = '<div class="auto-vacio">No hay herramientas disponibles.</div>'; return; }
+    cont.innerHTML = PDFH.catalogo.map(function(h){
+      return '<button class="pdf-card" onclick="pdfAbrir(\'' + h.id + '\')">'
+        + '<div class="ico">' + escHtml(h.icono) + '</div><b>' + escHtml(h.nombre) + '</b>'
+        + '<span>' + escHtml(h.que_hace) + '</span></button>';
+    }).join('');
+  }catch(e){ cont.innerHTML = '<div class="auto-vacio">Conexión: ' + escHtml(e.message) + '</div>'; }
+}
+
+function pdfAbrir(id){
+  var h = PDFH.catalogo.find(function(x){ return x.id === id; });
+  if(!h) return;
+  PDFH.actual = h; PDFH.archivos = [];
+  var acepta = (h.acepta || []).join(',');
+  var opciones = (h.opciones || []).map(function(o){
+    var idc = 'pdf-o-' + o.nombre, control;
+    if(o.tipo === 'opcion'){
+      control = '<select id="' + idc + '">' + (o.opciones || []).map(function(x){
+        return '<option value="' + escHtml(x.valor) + '"' + (x.valor === o.sugerido ? ' selected' : '') + '>' + escHtml(x.texto) + '</option>';
+      }).join('') + '</select>';
+    } else if(o.tipo === 'lineas'){
+      control = '<textarea id="' + idc + '" rows="3">' + escHtml(o.sugerido || '') + '</textarea>';
+    } else {
+      var tipo = o.tipo === 'clave' ? 'password' : (o.tipo === 'numero' ? 'number' : 'text');
+      control = '<input type="' + tipo + '" id="' + idc + '" value="' + escHtml(o.sugerido || '') + '"' + (o.tipo === 'clave' ? ' autocomplete="new-password"' : '') + '>';
+    }
+    return '<label class="bot-campo"><span>' + escHtml(o.etiqueta) + (o.obligatorio ? ' <b style="color:#dc2626">*</b>' : '') + '</span>'
+      + control + (o.ayuda ? '<small>' + escHtml(o.ayuda) + '</small>' : '') + '</label>';
+  }).join('');
+  var t = document.getElementById('pdf-trabajo');
+  t.innerHTML = '<div class="pdf-trabajo-cab"><span style="font-size:1.4rem">' + escHtml(h.icono) + '</span><h3>' + escHtml(h.nombre) + '</h3>'
+    + '<button class="btn btn-ghost btn-sm" style="margin-left:auto" onclick="pdfVolver()">← Todas las herramientas</button></div>'
+    + '<div class="malla-sub" style="margin:0">' + escHtml(h.que_hace) + '</div>'
+    + '<div class="auto-drop" id="pdf-drop" onclick="document.getElementById(\'pdf-file\').click()" '
+    +   'ondragover="event.preventDefault();this.classList.add(\'sobre\')" ondragleave="this.classList.remove(\'sobre\')" ondrop="pdfSoltar(event)">'
+    +   '<svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+    +   '<div class="auto-drop-txt">' + (h.varios ? 'Arrastre los archivos aquí o haga clic' : 'Arrastre el archivo aquí o haga clic')
+    +     '<small>' + escHtml((h.acepta || []).join(' ')) + ' · hasta ' + PDFH.limiteMb + ' MB' + (h.minimo > 1 ? ' · mínimo ' + h.minimo + ' archivos' : '') + '</small></div>'
+    +   '<input type="file" id="pdf-file" accept="' + escHtml(acepta) + '"' + (h.varios ? ' multiple' : '') + ' onchange="pdfAgregar(this.files);this.value=\'\'" hidden>'
+    + '</div>'
+    + '<div id="pdf-lista" class="pdf-lista"></div>'
+    + (opciones ? '<div class="pdf-opciones">' + opciones + '</div>' : '')
+    + '<div class="auto-acciones"><button class="btn btn-primary btn-sm" id="pdf-btn" onclick="pdfProcesar()">Procesar y descargar</button></div>'
+    + '<div id="pdf-estado" class="pdf-resultado"></div>';
+  document.getElementById('pdf-herramientas').style.display = 'none';
+  t.style.display = '';
+  t.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function pdfVolver(){
+  PDFH.actual = null; PDFH.archivos = [];
+  document.getElementById('pdf-trabajo').style.display = 'none';
+  document.getElementById('pdf-herramientas').style.display = '';
+}
+
+function pdfSoltar(ev){
+  ev.preventDefault();
+  var drop = document.getElementById('pdf-drop');
+  if(drop) drop.classList.remove('sobre');
+  if(ev.dataTransfer && ev.dataTransfer.files) pdfAgregar(ev.dataTransfer.files);
+}
+
+function pdfAgregar(lista){
+  var h = PDFH.actual; if(!h) return;
+  var acepta = h.acepta || [];
+  var rechazados = [];
+  Array.from(lista || []).forEach(function(f){
+    var ext = (f.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+    if(acepta.indexOf(ext) < 0){ rechazados.push(f.name); return; }
+    if(!h.varios) PDFH.archivos = [];
+    var item = {archivo: f, paginas: null};
+    PDFH.archivos.push(item);
+    if(ext === '.pdf') pdfInfo(item);
+  });
+  pdfPintarLista();
+  var est = document.getElementById('pdf-estado');
+  if(est) est.innerHTML = rechazados.length
+    ? '<span class="auto-error">No sirven para esta herramienta: ' + escHtml(rechazados.join(', ')) + '</span>' : '';
+}
+
+// Cuántas páginas tiene y si es escaneo: ayuda a escribir bien los rangos.
+async function pdfInfo(item){
+  try{
+    var fd = new FormData(); fd.append('archivo', item.archivo);
+    var r = await fetch('/herramientas-pdf/info', {method: 'POST', headers: authH(), body: fd});
+    var d = await r.json().catch(function(){ return {}; });
+    item.paginas = r.ok ? d : {error: d.detail || ('Error ' + r.status)};
+  }catch(e){ item.paginas = {error: e.message}; }
+  pdfPintarLista();
+}
+
+function pdfPintarLista(){
+  var cont = document.getElementById('pdf-lista'); if(!cont) return;
+  var varios = PDFH.actual && PDFH.actual.varios;
+  cont.innerHTML = PDFH.archivos.map(function(it, i){
+    var f = it.archivo, p = it.paginas, extra = '';
+    if(p && p.error) extra = '<small style="color:#dc2626">' + escHtml(p.error) + '</small>';
+    else if(p) extra = '<small>' + p.paginas + ' pág.' + (p.cifrado ? ' · 🔒 con clave' : (p.con_texto ? '' : ' · escaneo')) + '</small>';
+    return '<div class="pdf-fila"><span>' + (i + 1) + '.</span><span class="nom" title="' + escHtml(f.name) + '">' + escHtml(f.name) + '</span>'
+      + '<small>' + (f.size >= 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(f.size / 1024)) + ' KB') + '</small>' + extra
+      + (varios ? '<button title="Subir" onclick="pdfMover(' + i + ',-1)">↑</button><button title="Bajar" onclick="pdfMover(' + i + ',1)">↓</button>' : '')
+      + '<button title="Quitar" onclick="pdfQuitar(' + i + ')">✕</button></div>';
+  }).join('');
+}
+
+function pdfMover(i, d){
+  var j = i + d;
+  if(j < 0 || j >= PDFH.archivos.length) return;
+  var x = PDFH.archivos[i]; PDFH.archivos[i] = PDFH.archivos[j]; PDFH.archivos[j] = x;
+  pdfPintarLista();
+}
+
+function pdfQuitar(i){ PDFH.archivos.splice(i, 1); pdfPintarLista(); }
+
+async function pdfProcesar(){
+  var h = PDFH.actual; if(!h) return;
+  var est = document.getElementById('pdf-estado');
+  var btn = document.getElementById('pdf-btn');
+  if(PDFH.archivos.length < (h.minimo || 1)){
+    est.innerHTML = '<span class="auto-error">' + (h.minimo > 1 ? 'Elija al menos ' + h.minimo + ' archivos.' : 'Elija primero el archivo.') + '</span>';
+    return;
+  }
+  var opciones = {}, faltan = [];
+  (h.opciones || []).forEach(function(o){
+    var el = document.getElementById('pdf-o-' + o.nombre);
+    var v = el ? el.value : '';
+    if(o.tipo !== 'clave' && o.tipo !== 'lineas') v = v.trim();
+    if(v) opciones[o.nombre] = v; else if(o.obligatorio) faltan.push('«' + o.etiqueta + '»');
+  });
+  if(faltan.length){ est.innerHTML = '<span class="auto-error">Falta: ' + faltan.join(', ') + '.</span>'; return; }
+  var fd = new FormData();
+  PDFH.archivos.forEach(function(it){ fd.append('archivos', it.archivo); });
+  fd.append('opciones', JSON.stringify(opciones));
+  btn.disabled = true;
+  est.innerHTML = '<span class="auto-corriendo">Procesando en el motor…</span>';
+  try{
+    var r = await fetch('/herramientas-pdf/' + h.id, {method: 'POST', headers: authH(), body: fd});
+    if(!r.ok){
+      var d = await r.json().catch(function(){ return {}; });
+      est.innerHTML = '<span class="auto-error">' + escHtml(d.detail || ('Error ' + r.status)) + '</span>';
+      return;
+    }
+    var mensaje = '';
+    try{ mensaje = decodeURIComponent(r.headers.get('X-Mensaje') || ''); }catch(e){}
+    var disp = r.headers.get('Content-Disposition') || '';
+    var m = disp.match(/filename\*=UTF-8''([^;]+)/) || disp.match(/filename="([^"]+)"/);
+    var nombre = m ? decodeURIComponent(m[1]) : (h.id + '.pdf');
+    var blob = await r.blob();
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = nombre; document.body.appendChild(a); a.click();
+    document.body.removeChild(a); setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    est.innerHTML = '<div class="auto-resumen">✓ ' + escHtml(mensaje || 'Listo.') + '<small>Se descargó <b>' + escHtml(nombre) + '</b>. No quedó copia en el motor.</small></div>';
+  }catch(e){
+    est.innerHTML = '<span class="auto-error">Conexión: ' + escHtml(e.message) + '</span>';
+  }finally{ btn.disabled = false; }
+}
+
+// ── Visor de JSON (RIPS) y XML (factura electrónica DIAN) ──
+// Todo pasa en el navegador: el archivo no se sube a ninguna parte. El árbol
+// se arma a medida que se abre, para que un RIPS de miles de servicios no
+// congele la pantalla.
+var VISOR = {dato: null, nombre: '', pagina: 500};
+
+function visorPintar(){
+  var z = document.getElementById('visor-zona');
+  if(!z || z.dataset.listo) return;
+  z.dataset.listo = '1';
+  z.innerHTML = '<div class="auto-drop" id="visor-drop" style="max-width:980px" onclick="document.getElementById(\'visor-file\').click()" '
+    +   'ondragover="event.preventDefault();this.classList.add(\'sobre\')" ondragleave="this.classList.remove(\'sobre\')" ondrop="visorSoltar(event)">'
+    +   '<svg class="i" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>'
+    +   '<div class="auto-drop-txt" id="visor-drop-txt">Arrastre aquí el JSON o el XML, o haga clic<small>.json (RIPS) · .xml (factura, nota, AttachedDocument)</small></div>'
+    +   '<input type="file" id="visor-file" accept=".json,.xml,.txt" onchange="visorArchivo(this.files[0]);this.value=\'\'" hidden>'
+    + '</div>'
+    + '<details class="auto-opciones" style="max-width:980px;margin:.4rem 0"><summary>…o pegue el contenido</summary>'
+    +   '<textarea id="visor-texto" rows="5" style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.78rem" placeholder="{ &quot;numFactura&quot;: … }  o  <AttachedDocument …>"></textarea>'
+    +   '<div class="auto-acciones" style="margin-top:.35rem"><button class="btn btn-primary btn-sm" onclick="visorAbrirTexto(document.getElementById(\'visor-texto\').value, \'(pegado)\')">Ver</button></div>'
+    + '</details>'
+    + '<div id="visor-estado" class="pdf-resultado"></div>'
+    + '<div id="visor-resumen" class="visor-resumen"></div>'
+    + '<div class="visor-barra" id="visor-barra" style="display:none;max-width:980px;margin:.5rem 0">'
+    +   '<input type="search" id="visor-buscar" placeholder="Buscar una clave o un valor (ej. numAutorizacion, 890201)" onkeydown="if(event.key===\'Enter\') visorBuscar()">'
+    +   '<button class="btn btn-primary btn-sm" onclick="visorBuscar()">Buscar</button>'
+    +   '<button class="btn btn-ghost btn-sm" onclick="visorPlegar()">Cerrar todo</button>'
+    + '</div>'
+    + '<div id="visor-hallazgos" style="max-width:980px"></div>'
+    + '<div id="visor-ruta" class="visor-ruta" style="display:none;max-width:980px;margin-bottom:.4rem"></div>'
+    + '<div id="visor-arbol" class="visor-arbol" style="display:none"></div>';
+  var arbol = document.getElementById('visor-arbol');
+  // «toggle» no burbujea: se escucha en la fase de captura.
+  arbol.addEventListener('toggle', function(ev){
+    var d = ev.target;
+    if(d.tagName === 'DETAILS' && d.open && !d.dataset.hecho) visorHijos(d);
+  }, true);
+}
+
+function visorSoltar(ev){
+  ev.preventDefault();
+  var drop = document.getElementById('visor-drop');
+  if(drop) drop.classList.remove('sobre');
+  var f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+  if(f) visorArchivo(f);
+}
+
+function visorArchivo(f){
+  if(!f) return;
+  var est = document.getElementById('visor-estado');
+  if(f.size > 60 * 1048576){
+    est.innerHTML = '<span class="auto-error">«' + escHtml(f.name) + '» pesa ' + (f.size/1048576).toFixed(0) + ' MB: es demasiado para verlo en el navegador (máximo 60 MB).</span>';
+    return;
+  }
+  est.innerHTML = '<span class="auto-corriendo">Leyendo ' + escHtml(f.name) + '…</span>';
+  var lector = new FileReader();
+  lector.onload = function(){ visorAbrirTexto(String(lector.result || ''), f.name); };
+  lector.onerror = function(){ est.innerHTML = '<span class="auto-error">No se pudo leer el archivo.</span>'; };
+  lector.readAsText(f, 'utf-8');
+}
+
+function visorAbrirTexto(texto, nombre){
+  var est = document.getElementById('visor-estado');
+  var limpio = String(texto || '').replace(/^﻿/, '').trim();
+  if(!limpio){ est.innerHTML = '<span class="auto-error">No hay nada que ver: el contenido está vacío.</span>'; return; }
+  var dato = null, resumen = '';
+  if(limpio[0] === '{' || limpio[0] === '['){
+    try{ dato = JSON.parse(limpio); }
+    catch(e){ est.innerHTML = '<span class="auto-error">No es un JSON válido: ' + escHtml(e.message) + '</span>'; return; }
+    resumen = visorResumenRips(dato);
+  } else if(limpio[0] === '<'){
+    var xml = new DOMParser().parseFromString(limpio, 'application/xml');
+    if(xml.getElementsByTagName('parsererror').length){
+      est.innerHTML = '<span class="auto-error">No es un XML válido: revise que el archivo esté completo.</span>'; return;
+    }
+    dato = {}; dato[xml.documentElement.tagName] = visorXmlAObjeto(xml.documentElement);
+    resumen = visorResumenDian(xml);
+  } else {
+    est.innerHTML = '<span class="auto-error">Eso no parece ni JSON ni XML (debería empezar por «{», «[» o «<»).</span>'; return;
+  }
+  VISOR.dato = dato; VISOR.nombre = nombre || '';
+  est.innerHTML = '<span class="auto-ok">✓ ' + escHtml(nombre || '') + ' · ' + (limpio.length / 1024).toFixed(0) + ' KB</span>';
+  document.getElementById('visor-resumen').innerHTML = resumen || '';
+  document.getElementById('visor-barra').style.display = '';
+  document.getElementById('visor-hallazgos').innerHTML = '';
+  document.getElementById('visor-buscar').value = '';
+  document.getElementById('visor-ruta').style.display = 'none';
+  var arbol = document.getElementById('visor-arbol');
+  arbol.style.display = '';
+  arbol.innerHTML = visorNodo(dato, null, []);
+  var raiz = arbol.querySelector('details');
+  if(raiz){ raiz.open = true; visorHijos(raiz); }
+}
+
+function visorValor(ruta){
+  var v = VISOR.dato;
+  for(var i = 0; i < ruta.length; i++){ if(v == null) return undefined; v = v[ruta[i]]; }
+  return v;
+}
+
+function visorRutaTexto(ruta){
+  return ruta.map(function(k, i){
+    return typeof k === 'number' ? '[' + k + ']' : (i ? '.' : '') + k;
+  }).join('') || '(raíz)';
+}
+
+function visorPrimitivo(v){
+  if(v === null) return '<span class="visor-b">null</span>';
+  if(typeof v === 'string') return '<span class="visor-s">"' + escHtml(v.length > 400 ? v.slice(0, 400) + '…' : v) + '"</span>';
+  if(typeof v === 'number') return '<span class="visor-n">' + v + '</span>';
+  return '<span class="visor-b">' + escHtml(String(v)) + '</span>';
+}
+
+function visorNodo(valor, clave, ruta){
+  var r = escHtml(JSON.stringify(ruta));
+  var etiqueta = clave === null ? '' : '<span class="visor-k">' + escHtml(String(clave)) + '</span>: ';
+  if(valor !== null && typeof valor === 'object'){
+    var lista = Array.isArray(valor);
+    var n = lista ? valor.length : Object.keys(valor).length;
+    return '<details data-ruta="' + r + '"><summary>' + etiqueta
+      + '<span class="visor-x">' + (lista ? '[' + n + (n === 1 ? ' elemento' : ' elementos') + ']' : '{' + n + (n === 1 ? ' dato' : ' datos') + '}') + '</span></summary></details>';
+  }
+  return '<div class="visor-hoja" data-ruta="' + r + '" onclick="visorVerRuta(this)">' + etiqueta + visorPrimitivo(valor) + '</div>';
+}
+
+// Pinta los hijos de un nodo, de a VISOR.pagina por vez.
+function visorHijos(d, hasta){
+  var ruta = JSON.parse(d.dataset.ruta || '[]');
+  var valor = visorValor(ruta);
+  if(valor === null || typeof valor !== 'object') return;
+  var claves = Array.isArray(valor) ? valor.map(function(_, i){ return i; }) : Object.keys(valor);
+  var desde = Number(d.dataset.pintados || 0);
+  var tope = Math.min(claves.length, Math.max(desde + VISOR.pagina, (hasta || 0) + 1));
+  var html = '';
+  for(var i = desde; i < tope; i++){
+    var k = claves[i];
+    html += visorNodo(valor[k], k, ruta.concat([k]));
+  }
+  var mas = d.querySelector(':scope > .visor-mas');
+  if(mas) mas.remove();
+  d.insertAdjacentHTML('beforeend', html);
+  if(tope < claves.length){
+    d.insertAdjacentHTML('beforeend', '<div class="visor-hoja visor-mas" onclick="event.stopPropagation();visorHijos(this.parentElement)"><span class="visor-x">… mostrar ' + Math.min(VISOR.pagina, claves.length - tope) + ' más (van ' + tope + ' de ' + claves.length + ')</span></div>');
+  }
+  d.dataset.pintados = String(tope);
+  d.dataset.hecho = '1';
+}
+
+function visorVerRuta(el){
+  var ruta = JSON.parse(el.dataset.ruta || '[]');
+  var caja = document.getElementById('visor-ruta');
+  var texto = visorRutaTexto(ruta);
+  caja.style.display = '';
+  caja.innerHTML = '<b>Ruta:</b> ' + escHtml(texto) + ' <button class="btn btn-ghost btn-sm" style="margin-left:.4rem" onclick="visorCopiar(' + escHtml(JSON.stringify(texto)) + ')">Copiar</button>';
+}
+
+function visorCopiar(texto){
+  try{ navigator.clipboard.writeText(texto); toast('Copiado', texto, 'success'); }catch(e){}
+}
+
+function visorPlegar(){
+  document.querySelectorAll('#visor-arbol details').forEach(function(d, i){ if(i) d.open = false; });
+}
+
+// Busca en claves y valores y lista dónde está cada coincidencia.
+function visorBuscar(){
+  var q = (document.getElementById('visor-buscar').value || '').trim().toLowerCase();
+  var caja = document.getElementById('visor-hallazgos');
+  if(!q || VISOR.dato == null){ caja.innerHTML = ''; return; }
+  var hallados = [], pila = [[VISOR.dato, []]], total = 0;
+  while(pila.length){
+    var par = pila.pop(), v = par[0], ruta = par[1];
+    if(v !== null && typeof v === 'object'){
+      var claves = Array.isArray(v) ? v.map(function(_, i){ return i; }) : Object.keys(v);
+      for(var i = claves.length - 1; i >= 0; i--){
+        var k = claves[i], hijo = v[k], r = ruta.concat([k]);
+        var enClave = typeof k === 'string' && k.toLowerCase().indexOf(q) >= 0;
+        var enValor = (hijo === null || typeof hijo !== 'object') && String(hijo).toLowerCase().indexOf(q) >= 0;
+        if(enClave || enValor){ total++; if(hallados.length < 200) hallados.push(r); }
+        if(hijo !== null && typeof hijo === 'object') pila.push([hijo, r]);
+      }
+    }
+  }
+  if(!total){ caja.innerHTML = '<div class="malla-sub">No aparece «' + escHtml(q) + '».</div>'; return; }
+  caja.innerHTML = '<div class="malla-sub" style="margin:.2rem 0">' + total + ' coincidencia(s)' + (total > hallados.length ? ', se muestran las primeras ' + hallados.length : '') + '. Clic para ir:</div>'
+    + '<div class="visor-arbol" style="max-height:28vh">' + hallados.map(function(r){
+        var v = visorValor(r);
+        return '<div class="visor-hoja" onclick="visorIrA(' + escHtml(JSON.stringify(r)) + ')">' + escHtml(visorRutaTexto(r))
+          + (v === null || typeof v !== 'object' ? ' = ' + visorPrimitivo(v) : '') + '</div>';
+      }).join('') + '</div>';
+}
+
+// Abre el árbol hasta esa ruta y la resalta.
+function visorIrA(ruta){
+  var arbol = document.getElementById('visor-arbol');
+  var actual = arbol.querySelector('details');
+  for(var i = 0; i < ruta.length && actual; i++){
+    actual.open = true;
+    var idx = typeof ruta[i] === 'number' ? ruta[i] : 0;
+    if(!actual.dataset.hecho || Number(actual.dataset.pintados || 0) <= idx) visorHijos(actual, idx);
+    var buscado = JSON.stringify(ruta.slice(0, i + 1));
+    var siguiente = null;
+    actual.querySelectorAll(':scope > [data-ruta]').forEach(function(el){ if(el.dataset.ruta === buscado) siguiente = el; });
+    if(!siguiente) break;
+    if(i === ruta.length - 1){
+      if(siguiente.tagName === 'DETAILS') siguiente.open = true;
+      siguiente.scrollIntoView({behavior: 'smooth', block: 'center'});
+      siguiente.classList.add('visor-marca');
+      setTimeout(function(){ siguiente.classList.remove('visor-marca'); }, 2500);
+      if(siguiente.classList.contains('visor-hoja')) visorVerRuta(siguiente);
+    }
+    actual = siguiente.tagName === 'DETAILS' ? siguiente : null;
+  }
+}
+
+// XML → objeto, para usar el mismo árbol. Los atributos van con «@», y el
+// XML que viene escondido dentro de un AttachedDocument se abre también.
+function visorXmlAObjeto(el){
+  var obj = {}, listas = {};
+  Array.from(el.attributes || []).forEach(function(a){ obj['@' + a.name] = a.value; });
+  var hijos = Array.from(el.children || []);
+  if(!hijos.length){
+    var t = (el.textContent || '').trim();
+    if(t[0] === '<' && t.length > 80){
+      var dentro = new DOMParser().parseFromString(t, 'application/xml');
+      if(!dentro.getElementsByTagName('parsererror').length){
+        obj['(XML de adentro) ' + dentro.documentElement.tagName] = visorXmlAObjeto(dentro.documentElement);
+        return obj;
+      }
+    }
+    if(!el.attributes.length) return t;
+    if(t) obj['#texto'] = t;
+    return obj;
+  }
+  hijos.forEach(function(h){
+    var k = h.tagName, v = visorXmlAObjeto(h);
+    if(!(k in obj)){ obj[k] = v; return; }
+    if(!listas[k]){ obj[k] = [obj[k]]; listas[k] = true; }
+    obj[k].push(v);
+  });
+  return obj;
+}
+
+// Pesos con el formato de siempre; si hay centavos, también el valor exacto
+// (fmtCOP redondea, y el número tiene que poderse cotejar con el archivo).
+function visorPlata(v){
+  var n = Number(v);
+  if(!isFinite(n)) return '—';
+  var exacto = Math.round(n * 100) / 100;
+  if(exacto === Math.round(exacto)) return fmtCOP(exacto);
+  return fmtCOP(exacto) + ' <small style="display:inline;color:var(--text3)">(exacto: ' + exacto.toFixed(2).replace('.', ',') + ')</small>';
+}
+
+// Resumen de un RIPS en JSON: cuántos usuarios y servicios, y la suma de
+// vrServicio por tipo. Cada número sale de contar el propio archivo.
+function visorResumenRips(d){
+  if(!d || typeof d !== 'object' || Array.isArray(d) || !Array.isArray(d.usuarios)) return '';
+  var tipos = [['consultas','Consultas'],['procedimientos','Procedimientos'],['urgencias','Urgencias'],['hospitalizacion','Hospitalización'],['recienNacidos','Recién nacidos'],['medicamentos','Medicamentos'],['otrosServicios','Otros servicios']];
+  var filas = {}, total = 0, cantidad = 0;
+  d.usuarios.forEach(function(u){
+    var serv = (u && u.servicios) || {};
+    tipos.forEach(function(t){
+      (Array.isArray(serv[t[0]]) ? serv[t[0]] : []).forEach(function(s){
+        var f = filas[t[0]] || (filas[t[0]] = {n: 0, valor: 0, sinAut: 0});
+        f.n++; cantidad++;
+        var v = Number(s && s.vrServicio);
+        if(isFinite(v)){ f.valor += v; total += v; }
+        if(!s || s.numAutorizacion === undefined || s.numAutorizacion === null || String(s.numAutorizacion).trim() === '') f.sinAut++;
+      });
+    });
+  });
+  var cuerpo = tipos.filter(function(t){ return filas[t[0]]; }).map(function(t){
+    var f = filas[t[0]];
+    return '<tr><td>' + t[1] + '</td><td class="num">' + f.n + '</td><td class="num">' + visorPlata(f.valor) + '</td><td class="num">' + f.sinAut + '</td></tr>';
+  }).join('');
+  return '<div class="auto-resumen"><b>RIPS de la factura ' + escHtml(String(d.numFactura || '—')) + '</b>'
+    + ' · NIT obligado ' + escHtml(String(d.numDocumentoIdObligado || '—'))
+    + (d.tipoNota ? ' · nota ' + escHtml(String(d.tipoNota)) + ' ' + escHtml(String(d.numNota || '')) : '')
+    + '<br>' + d.usuarios.length + ' usuario(s) · ' + cantidad + ' servicio(s) · suma de vrServicio: <b>' + visorPlata(total) + '</b>'
+    + (cuerpo ? '<table><tr><th>Tipo</th><th>Servicios</th><th>Suma vrServicio</th><th>Sin número de autorización</th></tr>' + cuerpo + '</table>' : '')
+    + '<small>Las sumas salen de los valores del propio archivo. «Sin número de autorización» es un conteo, no un error: no todo servicio la exige.</small></div>';
+}
+
+// Resumen de la factura electrónica (o nota): sale del propio XML, y si es
+// un AttachedDocument, de la factura que trae adentro.
+function visorResumenDian(xml){
+  function hijo(el, nombre){
+    if(!el) return null;
+    for(var i = 0; i < el.children.length; i++){ if(el.children[i].localName === nombre) return el.children[i]; }
+    return null;
+  }
+  function bajar(el, camino){ camino.forEach(function(n){ el = hijo(el, n); }); return el; }
+  function texto(el){ return el ? (el.textContent || '').trim() : ''; }
+  var doc = xml.documentElement;
+  if(doc.localName === 'AttachedDocument'){
+    var desc = Array.from(xml.getElementsByTagNameNS('*', 'Description'));
+    doc = null;
+    for(var i = 0; i < desc.length && !doc; i++){
+      var t = texto(desc[i]);
+      if(t[0] !== '<') continue;
+      var dentro = new DOMParser().parseFromString(t, 'application/xml');
+      var nombre = dentro.documentElement && dentro.documentElement.localName;
+      if(!dentro.getElementsByTagName('parsererror').length && /^(Invoice|CreditNote|DebitNote)$/.test(nombre)) doc = dentro.documentElement;
+    }
+    if(!doc) return '<div class="auto-resumen">Es un AttachedDocument, pero no trae adentro una factura ni una nota legible.</div>';
+  }
+  var tipos = {Invoice: ['Factura electrónica', 'InvoiceLine'], CreditNote: ['Nota crédito', 'CreditNoteLine'], DebitNote: ['Nota débito', 'DebitNoteLine']};
+  var tipo = tipos[doc.localName];
+  if(!tipo) return '';
+  function parte(nombre){
+    var p = bajar(doc, [nombre, 'Party']);
+    var fiscal = hijo(p, 'PartyTaxScheme');
+    return {
+      nombre: texto(hijo(fiscal, 'RegistrationName')) || texto(bajar(p, ['PartyName', 'Name'])),
+      nit: texto(hijo(fiscal, 'CompanyID'))
+    };
+  }
+  var emisor = parte('AccountingSupplierParty'), cliente = parte('AccountingCustomerParty');
+  var totalTexto = texto(bajar(doc, ['LegalMonetaryTotal', 'PayableAmount']));
+  var lineas = 0;
+  for(var j = 0; j < doc.children.length; j++){ if(doc.children[j].localName === tipo[1]) lineas++; }
+  var cufe = texto(hijo(doc, 'UUID'));
+  return '<div class="auto-resumen"><b>' + tipo[0] + ' ' + escHtml(texto(hijo(doc, 'ID')) || '—') + '</b> · ' + escHtml(texto(hijo(doc, 'IssueDate')) || 'sin fecha')
+    + '<br>Emisor: ' + escHtml(emisor.nombre || '—') + (emisor.nit ? ' (NIT ' + escHtml(emisor.nit) + ')' : '')
+    + '<br>Adquirente: ' + escHtml(cliente.nombre || '—') + (cliente.nit ? ' (NIT ' + escHtml(cliente.nit) + ')' : '')
+    + '<br>Total a pagar: <b>' + (totalTexto ? visorPlata(totalTexto) : '—') + '</b> · ' + lineas + ' línea(s)'
+    + (cufe ? '<small>CUFE/CUDE: <span style="word-break:break-all">' + escHtml(cufe) + '</span> <button class="btn btn-ghost btn-sm" onclick="visorCopiar(' + escHtml(JSON.stringify(cufe)) + ')">Copiar</button></small>' : '')
+    + '</div>';
 }
 
 // ─── Centro de Automatización ──────────────────────────────────────────
