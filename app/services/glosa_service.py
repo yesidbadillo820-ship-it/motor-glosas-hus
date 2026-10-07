@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from groq import AsyncGroq
 
 from app.services.auditor_forense import sin_mapa_con_texto
+from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
@@ -1068,7 +1069,12 @@ def _neutralizar_contratos_inventados(texto: str, eps: str = "", texto_glosa: st
                 )
             q = db.query(ClausulaContrato.texto_literal)
             if eps:
-                q = q.filter(ClausulaContrato.eps == eps.upper())
+                # Con el mismo nombre de entidad que el prompt y el revisor de
+                # citas (07-10-2026).
+                from app.services.citation_verifier import eps_de_las_clausulas
+
+                _guardadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
+                q = q.filter(ClausulaContrato.eps == eps_de_las_clausulas(eps, _guardadas))
             fuentes += " " + " ".join(str(x or "") for (x,) in q.all()).upper()
         finally:
             db.close()
@@ -1195,7 +1201,12 @@ def _tarifa_con_respaldo(
         try:
             q = db.query(ClausulaContrato.texto_literal)
             if eps:
-                q = q.filter(ClausulaContrato.eps == eps.upper())
+                # Con el mismo nombre de entidad que el prompt y el revisor de
+                # citas (07-10-2026).
+                from app.services.citation_verifier import eps_de_las_clausulas
+
+                _guardadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
+                q = q.filter(ClausulaContrato.eps == eps_de_las_clausulas(eps, _guardadas))
             fuentes += " " + " ".join(str(x or "") for (x,) in q.all())
         finally:
             db.close()
@@ -1273,6 +1284,14 @@ def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
             return m.group(0)
         # Coincide con la EPS del input → respetar.
         if raiz_mencion == raiz_input or raiz_input in nombre or raiz_mencion in eps_up:
+            return m.group(0)
+        # 07-10-2026 (revisión adversarial): el nombre de la EPS va ANTES de
+        # «EPS» —«COMPENSAR EPS VIGENCIA 2025», de la cláusula de la base—; lo
+        # que sigue no es un nombre. Se cambiaba por «COMPENSAR LA ENTIDAD
+        # PAGADORA 2025», dentro de la cita del contrato.
+        if re.search(
+            rf"\b{re.escape(raiz_input)}\s*$", m.string[max(0, m.start() - 60) : m.start()], re.I
+        ):
             return m.group(0)
         # Es una EPS conocida del catálogo, pero DISTINTA de la del input →
         # contraindicación.
@@ -5651,8 +5670,11 @@ def _neutralizar_clausulas_sin_respaldo(texto: str, eps: str = "", texto_glosa: 
 
     def _sin_respaldo(num: str, contrato: str = "") -> bool:
         n = num.strip().upper()
+        # Por palabra completa (07-10-2026, revisión adversarial): «CLÁUSULA 5»
+        # pasaba porque «5» está dentro de «ACUERDO TARIFARIO 2025».
+        _n_entero = re.compile(rf"(?<![\w.]){re.escape(n)}(?!\w)")
         for cargada in respaldadas:
-            if n in cargada:
+            if _n_entero.search(cargada):
                 return False
         # La EPS citó ese número en su propia glosa.
         #
@@ -6710,15 +6732,22 @@ _RESTO_DE_LA_ORACION = r"(?:[^.<>\n]|\.(?=[ \t]*\d)|\.(?=[^\W\d_])){0,400}"
 # coma. Tampoco se cruza una etiqueta HTML: al principio del argumento, la
 # oración se comía el estilo del recuadro («line-height:1.»).
 _RE_CLAUSULA_TRANSCRITA = re.compile(
-    r"[^.\n<>]*?\bCL[ÁA]USULA\b[^.<>]{0,200}?[«\"“](?P<cita>[^«»\"“”]{20,})[»\"”]"
+    # La cita de la cláusula, con el mismo patrón con que la busca el revisor
+    # de citas (`citation_verifier.CITA_DE_CLAUSULA`): lo que esta limpieza deja
+    # por estar en la base, el revisor lo compara entero (07-10-2026).
+    r"[^.\n<>]*?"
+    + CITA_DE_CLAUSULA
     # (2.ª revisión: sigue la oración si lo que viene la continúa —«, …»,
     # «LO QUE…», «POR LO QUE…»—; y el paréntesis que cierra va con ella.)
-    r"(?:(?<=[.][»\"”])\)?\.?"
+    + r"(?:(?<=[.][»\"”])\)?\.?"
     r"(?![ \t]*(?:[,;:]|LO\s+(?:QUE|CUAL)\b|(?:POR|CON)\s+LO\s+(?:QUE|CUAL)\b|QUE\b))|"
     + _RESTO_DE_LA_ORACION
     + r"(?:\.|$|(?=\n)))",
     re.IGNORECASE,
 )
+
+# Cada texto entre comillas de la oración de una cláusula.
+_RE_COMILLAS_DE_CLAUSULA = re.compile(r"[«\"“]([^«»\"“”]{20,})[»\"”]")
 
 _RE_ES_CITA_DE_NORMA = re.compile(
     r"\b(?:LEY|RESOLUCI[ÓO]N|DECRETO|SENTENCIA|CIRCULAR)\b", re.IGNORECASE
@@ -6771,7 +6800,7 @@ def _clausulas_transcritas_sin_respaldo(
         return dictamen, []
 
     borrados: list[str] = []
-    _de_la_base: list[tuple[str, str]] = []
+    _de_la_base: list = []
     if eps:
         try:
             from app.services.citation_verifier import textos_de_las_clausulas
@@ -6794,10 +6823,32 @@ def _clausulas_transcritas_sin_respaldo(
         if _RE_ES_CITA_DE_NORMA.search(frag[:_hasta_las_comillas]):
             return m.group(0)
         # La cláusula está en la base: la IA la recibió del motor (07-10-2026).
+        # Todas las citas de la oración, cada una con el número de cláusula que
+        # nombra la oración antes de ella: una cita real no ampara a otra
+        # inventada en la misma oración, ni el texto de la octava presentado
+        # como la décima (revisión adversarial).
         if _de_la_base:
-            from app.services.citation_verifier import cita_de_clausula_cargada
+            from app.services.citation_verifier import (
+                cita_de_clausula_cargada,
+                numero_de_clausula_citada,
+            )
 
-            if cita_de_clausula_cargada(m.group("cita"), _de_la_base):
+            # Hasta el fin del párrafo: la oración puede seguir después de un
+            # «S.A.» (ahí corta la expresión), con otra cita adentro. Cuentan las
+            # citas que abren dentro de la oración de la cláusula.
+            _fin = m.string.find("\n", m.end())
+            _region = m.string[m.start() : _fin if _fin >= 0 else len(m.string)]
+            _todas = [
+                q
+                for q in _RE_COMILLAS_DE_CLAUSULA.finditer(_region)
+                if q.start() < m.end() - m.start()
+            ]
+            if _todas and all(
+                cita_de_clausula_cargada(
+                    q.group(1), _de_la_base, numero_de_clausula_citada(_region[: q.start()])
+                )
+                for q in _todas
+            ):
                 return m.group(0)
         # La petición nunca se va con la cláusula (25-09-2026, GL-4639). Se
         # busca fuera de las comillas: adentro es texto de la cláusula.

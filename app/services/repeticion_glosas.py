@@ -227,11 +227,30 @@ def comparar(viejo: dict, nuevo: dict, r: Repeticion) -> Repeticion:
     h_ahora = _hallazgos(nuevo.get("verificacion_citas"))
     nuevos = list((h_ahora - h_antes).elements())
     r.hallazgos_nuevos = [limpiar(h) for h in nuevos]
-    por_que = {
-        _clave_del_hallazgo(i): str(i.get("detalle") or "")
-        for i in reversed(_issues(nuevo.get("verificacion_citas")))
-    }
-    r.por_que_de_los_nuevos = [limpiar(por_que.get(h, "")) for h in nuevos]
+
+    # El porqué de las apariciones que de verdad sobran: se resta por (llave,
+    # detalle), no solo por llave. La cita va recortada a 140 letras, y dos
+    # hallazgos distintos pueden compartir la llave (revisión del 07-10).
+    def _con_detalle(v: Any) -> collections.Counter:
+        return collections.Counter(
+            (_clave_del_hallazgo(i), str(i.get("detalle") or ""))
+            for i in _issues(v)
+            if str(i.get("severidad", "")).upper() in ("ALTA", "MEDIA")
+        )
+
+    sobran = list(
+        (
+            _con_detalle(nuevo.get("verificacion_citas"))
+            - _con_detalle(viejo.get("verificacion_citas"))
+        ).elements()
+    )
+    por_que: list[str] = []
+    for h in nuevos:
+        d = next((x for x in sobran if x[0] == h), None)
+        if d is not None:
+            sobran.remove(d)
+        por_que.append(limpiar(d[1]) if d else "")
+    r.por_que_de_los_nuevos = por_que
     r.hallazgos_que_se_fueron = [limpiar(h) for h in (h_antes - h_ahora).elements()]
     for campo in _CAMPOS_DE_DECISION:
         antes, ahora = _valor(viejo.get(campo)), _valor(nuevo.get(campo))

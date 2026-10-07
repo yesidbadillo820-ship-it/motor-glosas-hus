@@ -15,7 +15,9 @@ es exacta, la revisión de citas lo dice y el escrito queda NO LISTO.
 from __future__ import annotations
 
 import inspect
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -23,6 +25,8 @@ from app.services.glosa_service import (
     _clausulas_cargadas,
     _clausulas_transcritas_sin_respaldo,
 )
+
+RAIZ = Path(__file__).resolve().parents[2]
 
 # GL-4639 (25-09): la cláusula quinta del contrato 440-DIGSA/DMBUG-2025 tal como
 # la escribió la IA. Ese día se comprobó que está cargada en la base del PC.
@@ -226,3 +230,356 @@ class TestLaMismaBaseParaTodos:
             fuente,
         ), "sin la entidad, la limpieza vuelve a borrar las cláusulas de la base"
         assert "no está entre las cargadas en el motor" in fuente
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Lo que encontró la revisión adversarial del mismo día (12 revisores). La
+# primera versión respetaba la cláusula con solo mirar su comienzo, y el revisor
+# de citas no veía las citas de cláusula entre comillas curvas o sin verbo: una
+# cláusula real con el final inventado podía quedar en un escrito LISTO.
+# ─────────────────────────────────────────────────────────────────────────────
+
+_SEMILLA = json.loads((RAIZ / "data" / "clausulas_contrato_base.json").read_text(encoding="utf-8"))
+_CATALOGO = {"SEGUROS DE VIDA AURORA S.A.": "AURORA", "COMPENSAR EPS": "COMPENSAR"}
+
+
+def _de_la_semilla(*entidades: str) -> list[dict]:
+    """Las cláusulas de la semilla, bajo la clave con que las guarda el PC."""
+    return [
+        _fila(_CATALOGO.get(c["eps"], c["eps"]), c["numero_clausula"], c["texto_literal"])
+        | {"titulo": c.get("titulo") or "", "tema": c.get("tema") or "NN"}
+        for c in _SEMILLA["clausulas"]
+        if _CATALOGO.get(c["eps"], c["eps"]) in entidades
+    ]
+
+
+OCTAVA_3_EXACTA = (
+    "EL NO CUMPLIMIENTO DE LOS PLAZOS ESTIPULADOS EN LA PRESENTE CLÁUSULA NO EXONERA A AURORA "
+    "S.A. DE CANCELAR LOS SERVICIOS EFECTIVAMENTE PRESTADOS DE ACUERDO CON LOS CRITERIOS DE "
+    "RACIONALIDAD Y PERTINENCIA PARA SU PAGO"
+)
+# El final dice lo contrario de la cláusula real.
+OCTAVA_3_FINAL_INVENTADO = (
+    "EL NO CUMPLIMIENTO DE LOS PLAZOS ESTIPULADOS EN LA PRESENTE CLÁUSULA NO EXONERA A AURORA "
+    "S.A. DE CANCELAR LOS SERVICIOS EFECTIVAMENTE PRESTADOS, SIN QUE PUEDA OPONER GLOSAS DE "
+    "PERTINENCIA UNA VEZ VENCIDO EL TÉRMINO PACTADO"
+)
+FORMAS = {
+    "coma-curvas": "DE ACUERDO CON LA CLÁUSULA OCTAVA, NUMERAL 3, DEL CONTRATO SUSCRITO CON LA ASEGURADORA, “{c}”.",
+    "dice-curvas": "LA CLÁUSULA OCTAVA, NUMERAL 3, DEL CONTRATO DICE: “{c}”.",
+    "expresa-rectas": 'LA CLÁUSULA OCTAVA DEL CONTRATO EXPRESA: "{c}".',
+    "establece-lo-siguiente": "LA CLÁUSULA OCTAVA DEL CONTRATO ESTABLECE LO SIGUIENTE: “{c}”.",
+    "sin-verbo": "EN LA CLÁUSULA OCTAVA DEL CONTRATO: “{c}”.",
+    "se-transcribe": "DE LA CLÁUSULA OCTAVA DEL CONTRATO SE TRANSCRIBE: “{c}”.",
+    "segun-curvas": "SEGÚN LA CLÁUSULA OCTAVA, NUMERAL 3, DEL CONTRATO, “{c}”.",
+    "chevrones": "LA CLÁUSULA OCTAVA DEL CONTRATO SEÑALA QUE «{c}».",
+}
+
+
+def _escrito_aurora(forma: str, cita: str) -> str:
+    return f"LA GLOSA NO PROCEDE. {FORMAS[forma].format(c=cita)}\n\n{PETICION}"
+
+
+def _graves_de_cita(escrito: str, eps: str) -> list[dict]:
+    from app.services.citation_verifier import verificar_citas
+
+    return [
+        i
+        for i in verificar_citas(escrito, eps=eps, evidencia=SIN_CONTRATO)["issues"]
+        if i["tipo"] == "CITA_LITERAL_FALSA" and i["severidad"] == "ALTA"
+    ]
+
+
+@pytest.mark.parametrize("forma", list(FORMAS))
+class TestElFinalInventadoNoSeQueda:
+    def test_la_limpieza_la_borra(self, base, forma):
+        base(*_de_la_semilla("AURORA"))
+        limpio, borrados = _clausulas_transcritas_sin_respaldo(
+            _escrito_aurora(forma, OCTAVA_3_FINAL_INVENTADO), SIN_CONTRATO, eps="AURORA"
+        )
+        assert borrados
+        assert "VENCIDO EL TÉRMINO PACTADO" not in limpio
+
+    def test_y_si_se_quedara_el_revisor_la_marca(self, base, forma):
+        """Con el contrato entre los soportes la limpieza no corre: el revisor
+        tiene que verla en cualquier forma."""
+        base(*_de_la_semilla("AURORA"))
+        graves = _graves_de_cita(_escrito_aurora(forma, OCTAVA_3_FINAL_INVENTADO), "AURORA")
+        assert len(graves) == 1
+        assert "SIN QUE PUEDA OPONER GLOSAS" in graves[0]["detalle"]
+
+    def test_la_copia_exacta_se_queda_y_pasa(self, base, forma):
+        base(*_de_la_semilla("AURORA"))
+        escrito = _escrito_aurora(forma, OCTAVA_3_EXACTA)
+        assert _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA") == (
+            escrito,
+            [],
+        )
+        assert _graves_de_cita(escrito, "AURORA") == []
+
+
+class TestLaCopiaCasiExactaSeQuedaYSeMarcaEnCualquierForma:
+    def test_una_palabra_cambiada_entre_comillas_curvas(self, base):
+        base(*_de_la_semilla("AURORA"))
+        cita = OCTAVA_3_EXACTA.replace("CRITERIOS DE RACIONALIDAD", "CRITERIOS DE OPORTUNIDAD")
+        escrito = _escrito_aurora("segun-curvas", cita)
+        assert _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA")[1] == []
+        graves = _graves_de_cita(escrito, "AURORA")
+        assert len(graves) == 1
+        assert (
+            "el escrito dice «OPORTUNIDAD» donde el contrato dice «RACIONALIDAD»"
+            in (graves[0]["detalle"])
+        )
+
+    def test_una_clausula_larga_con_una_palabra_cambiada_al_final(self, base):
+        """Más de 800 letras: el patrón de los chevrones no llegaba hasta ahí."""
+        larga = ("LAS PARTES ACUERDAN EL PROCEDIMIENTO DE AUDITORÍA DE CUENTAS. " * 14) + (
+            "EL PAGO SE HARÁ DENTRO DE LOS TREINTA DÍAS SIGUIENTES A LA RADICACIÓN."
+        )
+        base(_fila("AURORA", "Novena", larga))
+        cita = larga.replace("TREINTA DÍAS", "NOVENTA DÍAS").rstrip(".")
+        assert len(cita) > 800
+        escrito = _escrito_aurora("chevrones", cita).replace("OCTAVA", "NOVENA")
+        assert _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA")[1] == []
+        graves = _graves_de_cita(escrito, "AURORA")
+        assert len(graves) == 1
+        assert "«NOVENTA» donde el contrato dice «TREINTA»" in graves[0]["detalle"]
+
+
+class TestCadaCitaYCadaTrozoCuentan:
+    def test_una_cita_real_no_ampara_a_otra_inventada_en_la_misma_oracion(self, base):
+        base(*_de_la_semilla("AURORA"))
+        escrito = (
+            f"LA CLÁUSULA OCTAVA DEL CONTRATO DISPONE «{OCTAVA_3_EXACTA}» Y AGREGA “LAS PARTES "
+            "ACUERDAN QUE AURORA S.A. NO PODRÁ GLOSAR LOS SERVICIOS DE URGENCIAS NI EXIGIR "
+            f"AUTORIZACIÓN PREVIA PARA SU PAGO”.\n\n{PETICION}"
+        )
+        _, borrados = _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA")
+        assert borrados
+
+    def test_trozos_cortos_inventados_despues_de_los_puntos(self, base):
+        base(*_de_la_semilla("AURORA"))
+        cita = f"{OCTAVA_3_EXACTA}… SIN GLOSA… NI DEVOLUCIÓN"
+        escrito = _escrito_aurora("sin-verbo", cita)
+        assert _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA")[1]
+        assert len(_graves_de_cita(escrito, "AURORA")) == 1
+
+    def test_un_trozo_casi_igual_no_ampara_a_otro_inventado(self, base):
+        base(_fila("DISPENSARIO MEDICO", "SEGUNDA", SEGUNDA_440))
+        cita = (
+            "CLÁUSULA SEGUNDA - VALOR: PARA EFECTOS FISCALES Y PRESUPUESTALES, EL VALOR DEL "
+            "PRESENTE CONTRATO ES POR LA SUMA DE TRES MIL DOSCIENTOS TREINTA Y CINCO MILLONES… "
+            "LA ENTIDAD NO PODRÁ GLOSAR LOS SERVICIOS FACTURADOS POR EL HOSPITAL NI DESCONTAR "
+            "VALOR ALGUNO"
+        )
+        _, borrados = _clausulas_transcritas_sin_respaldo(
+            _escrito(cita, antes="EL CONTRATO DICE EN SU CLÁUSULA SEGUNDA: "),
+            SIN_CONTRATO,
+            eps="DISPENSARIO MEDICO",
+        )
+        assert borrados
+
+
+class TestElNumeroYElEncabezadoDeLaClausula:
+    def test_el_encabezado_adentro_con_la_base_sin_encabezado(self, base):
+        """La semilla guarda el texto sin encabezado; la IA lo copia adentro."""
+        base(*_de_la_semilla("AURORA"))
+        escrito = _escrito(
+            f"CLÁUSULA OCTAVA, NUMERAL 3: {OCTAVA_3_EXACTA}",
+            antes="SE CITA TEXTUALMENTE LA CLÁUSULA OCTAVA DEL CONTRATO: ",
+        )
+        assert _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA") == (
+            escrito,
+            [],
+        )
+        assert _graves_de_cita(escrito, "AURORA") == []
+
+    def test_el_texto_de_la_octava_presentado_como_la_decima(self, base):
+        base(*_de_la_semilla("AURORA"))
+        escrito = _escrito(
+            OCTAVA_3_EXACTA, antes="LA CLÁUSULA DÉCIMA QUINTA DEL CONTRATO ESTABLECE: "
+        )
+        _, borrados = _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA")
+        assert borrados
+
+    def test_el_encabezado_adentro_con_otro_numero(self, base):
+        base(*_de_la_semilla("AURORA"))
+        escrito = _escrito(
+            f"CLÁUSULA DÉCIMA: {OCTAVA_3_EXACTA}", antes="LA CLÁUSULA DEL CONTRATO DICE: "
+        )
+        _, borrados = _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="AURORA")
+        assert borrados
+
+    @pytest.mark.parametrize(
+        "texto, numero",
+        [
+            ("LA CLÁUSULA OCTAVA, NUMERAL 3, DEL CONTRATO DICE: ", 8),
+            ("SEGÚN LA CLÁUSULA DÉCIMA PRIMERA ", 11),
+            ("CONFORME A LA CLÁUSULA N° 5 DEL CONTRATO, ", 5),
+            ("EL CONTRATO ESTABLECE: ", None),
+        ],
+    )
+    def test_el_numero_que_nombra_la_oracion(self, texto, numero):
+        from app.services.citation_verifier import numero_de_clausula_citada
+
+        assert numero_de_clausula_citada(texto) == numero
+
+
+class TestLasCitasVerdaderasQueSalianFalsas:
+    @pytest.mark.parametrize(
+        "referencia",
+        ["ART. 168 LEY 100 DE 1993: ", "LEY 100 DE 1993, ART. 168: "],
+        ids=["como-la-escribe-el-prompt", "la-norma-primero"],
+    )
+    def test_la_referencia_adentro_de_las_comillas(self, referencia):
+        from app.services.citation_verifier import verificar_citas
+
+        escrito = (
+            f"ASÍ LO DISPONE LA LEY: «{referencia}LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER "
+            "PRESTADA EN FORMA OBLIGATORIA POR TODAS LAS ENTIDADES PÚBLICAS Y PRIVADAS QUE "
+            "PRESTEN SERVICIOS DE SALUD»."
+        )
+        falsas = [
+            i
+            for i in verificar_citas(escrito, eps="NUEVA EPS", evidencia="")["issues"]
+            if i["tipo"] == "CITA_LITERAL_FALSA"
+        ]
+        assert falsas == []
+
+    def test_el_articulo_con_puntos_del_decreto_780(self):
+        from app.services.citation_verifier import verificar_citas
+        from app.services.normativa_completa import _TODAS_LAS_NORMAS
+
+        real = _TODAS_LAS_NORMAS["DECRETO 780 DE 2016"]["articulos"]["2.5.3.4.3.3"]["texto"]
+        trozo = real[:200].rsplit(" ", 1)[0].upper()
+        escrito = f"«ARTÍCULO 2.5.3.4.3.3 DEL DECRETO 780 DE 2016: {trozo}». SE SOLICITA EL PAGO."
+        falsas = [
+            i
+            for i in verificar_citas(escrito, eps="NUEVA EPS", evidencia="")["issues"]
+            if i["tipo"] == "CITA_LITERAL_FALSA"
+        ]
+        assert falsas == []
+
+    @pytest.mark.parametrize(
+        "cita",
+        [
+            "LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA EN FORMA OBLIGATORIA… "
+            "(SUBRAYADO FUERA DE TEXTO)",
+            "LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA . . . SU PRESTACIÓN NO "
+            "REQUIERE CONTRATO NI ORDEN PREVIA",
+            "LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA (. . .) SU PRESTACIÓN NO "
+            "REQUIERE CONTRATO NI ORDEN PREVIA",
+        ],
+        ids=["subrayado", "puntos-espaciados", "puntos-espaciados-en-parentesis"],
+    )
+    def test_anotaciones_y_recortes_de_quien_cita(self, cita):
+        from app.services.citation_verifier import verificar_citas
+
+        escrito = f"EL ARTÍCULO 168 DE LA LEY 100 DE 1993 DISPONE: «{cita}»."
+        for evidencia in (None, ""):
+            falsas = [
+                i
+                for i in verificar_citas(escrito, eps="NUEVA EPS", evidencia=evidencia)["issues"]
+                if i["tipo"] == "CITA_LITERAL_FALSA"
+            ]
+            assert falsas == [], evidencia
+
+
+class TestLosAvisosDicenLaVerdad:
+    def test_la_cifra_sale_entera(self, base):
+        base(_fila("DISPENSARIO MEDICO", "SEGUNDA", SEGUNDA_440))
+        cita = SEGUNDA_440[:260].replace("$3.235.050.000", "$3.235.000.000").rsplit(" ", 1)[0]
+        graves = _graves_de_cita(
+            _escrito(cita, antes="EL CONTRATO DICE EN SU CLÁUSULA SEGUNDA: "), "DISPENSARIO MEDICO"
+        )
+        assert len(graves) == 1
+        assert "«$3.235.000.000» donde el contrato dice «$3.235.050.000»" in graves[0]["detalle"]
+
+    def test_el_cambio_en_la_primera_palabra(self):
+        """Antes mostraba el final del trozo, que sí está en la norma, y partía
+        «LEY 1122» en «122»."""
+        from app.services.citation_verifier import verificar_citas
+
+        escrito = (
+            "EL ARTÍCULO 57 DE LA LEY 1438 DE 2011 DISPONE: «LOS ENTIDADES RESPONSABLES DEL PAGO "
+            "DE SERVICIOS DE SALUD DENTRO DE LOS VEINTE (20) DÍAS HÁBILES SIGUIENTES A LA "
+            "PRESENTACIÓN DE LA FACTURA CON TODOS SUS SOPORTES, FORMULARÁN Y COMUNICARÁN A LOS "
+            "PRESTADORES DE SERVICIOS DE SALUD LAS GLOSAS A CADA FACTURA»."
+        )
+        graves = [
+            i
+            for i in verificar_citas(escrito, eps="NUEVA EPS", evidencia="")["issues"]
+            if i["tipo"] == "CITA_LITERAL_FALSA"
+        ]
+        assert len(graves) == 1
+        assert (
+            "al comienzo, el escrito dice «LOS» donde la norma dice «LAS»" in (graves[0]["detalle"])
+        )
+
+    def test_nombra_la_clausula_y_no_la_ley_que_repite(self, base):
+        base(*_de_la_semilla("POLICIA NACIONAL"))
+        quinta = next(
+            c["texto_literal"]
+            for c in _SEMILLA["clausulas"]
+            if c["eps"] == "POLICIA NACIONAL" and c["numero_clausula"].startswith("Quinta")
+        )
+        cuerpo = quinta.split(":", 1)[1].strip()[:230].rsplit(" ", 1)[0].upper()
+        # (No «TREINTA (30) DÍAS»: así lo dice, de verdad, el art. 23 del Decreto 4747.)
+        cita = cuerpo.replace("FORMULARÁN Y COMUNICARÁN", "FORMULARÁN Y NOTIFICARÁN")
+        assert cita != cuerpo
+        graves = _graves_de_cita(
+            f"LA CLÁUSULA QUINTA DEL CONTRATO CON LA POLICÍA NACIONAL ESTABLECE: «{cita}».",
+            "POLICIA NACIONAL",
+        )
+        assert len(graves) == 1
+        assert "la cláusula Quinta (Forma de Pago)" in graves[0]["detalle"]
+
+
+class TestLasOtrasRedesRespetanLaBase:
+    def test_un_numero_de_clausula_que_no_esta_cargado_se_quita(self, base):
+        """«5» no es la cláusula «Acuerdo Tarifario 2025»."""
+        from app.services.glosa_service import _neutralizar_clausulas_sin_respaldo
+
+        base(*_de_la_semilla("COMPENSAR"))
+        salida = _neutralizar_clausulas_sin_respaldo(
+            "CONFORME A LA CLÁUSULA 5 DEL CONTRATO, EL PAGO PROCEDE.", "COMPENSAR EPS", ""
+        )
+        assert "CLÁUSULA 5" not in salida
+
+    def test_la_eps_nombrada_antes_de_la_palabra_eps(self):
+        from app.services.glosa_service import _neutralizar_eps_inventada
+
+        texto = (
+            "«CONFORME AL ACUERDO TARIFARIO E.S.E. HOSPITAL UNIVERSITARIO DE SANTANDER – "
+            "COMPENSAR EPS VIGENCIA 2025 (NOTIFICADO EL 13 DE ENERO DE 2025)»"
+        )
+        assert _neutralizar_eps_inventada(texto, "COMPENSAR") == texto
+
+
+class TestElPorQueDeLaRepeticion:
+    def test_el_porque_es_el_del_hallazgo_nuevo(self):
+        """Dos hallazgos con la misma cita recortada: el porqué del nuevo no es
+        el del que ya estaba (revisión adversarial)."""
+        from app.services import repeticion_glosas as rep
+
+        def h(detalle: str) -> dict:
+            return {
+                "severidad": "ALTA",
+                "tipo": "CITA_LITERAL_FALSA",
+                "cita": "«LA MISMA CITA…»",
+                "detalle": detalle,
+            }
+
+        r = rep.Repeticion(
+            glosa_id=1,
+            factura="",
+            codigo="TA0201",
+            eps="X",
+            grabada_el="2026-10-07",
+            version_grabada="abc",
+            estado="",
+        )
+        for orden in ([h("A"), h("B")], [h("B"), h("A")]):
+            viejo = {"dictamen": "<p>A.</p>", "verificacion_citas": {"issues": [h("A")]}}
+            nuevo = {"dictamen": "<p>A.</p>", "verificacion_citas": {"issues": orden}}
+            assert rep.comparar(viejo, nuevo, r).por_que_de_los_nuevos == ["B"]
