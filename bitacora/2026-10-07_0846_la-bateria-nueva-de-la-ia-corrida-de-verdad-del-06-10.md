@@ -71,6 +71,13 @@ se guardaron en el juego dorado.
 (`tests/test_services/test_lo_que_mostro_la_bateria_nueva_del_06_10.py`), que
 fallan con el código de antes, y control local completo VERDE (16.488).
 
+**De paso:** después de traer `motor-glosas`, el control salió ROJO una vez
+por una prueba frágil que ya existía, la del buscador de respuestas
+pendientes («no lee tres veces la misma copia»). La prueba generaba el mismo
+Excel dos veces en vez de copiarlo. El Excel guarda la hora de creación, y
+con la máquina cargada los dos archivos quedaban de distinto tamaño. Ahora
+copia el archivo, como la copia real del auditor.
+
 #### PENDIENTE
 
 - **Decisiones de Yesid:**
@@ -131,3 +138,5 @@ fallan con el código de antes, y control local completo VERDE (16.488).
   normativa literal.
 - `tests/test_services/test_clausula_citada_sin_retoques.py`: la frase neutra
   ahora va en mayúsculas en un párrafo en mayúsculas.
+- `tests/test_tools/test_buscar_respuestas_pendientes.py`: la copia se hace con
+  `shutil.copy2` (la prueba fallaba de vez en cuando).
