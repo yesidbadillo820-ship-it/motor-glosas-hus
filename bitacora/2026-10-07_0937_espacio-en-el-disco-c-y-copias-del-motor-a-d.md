@@ -77,15 +77,40 @@ dejó el resultado en `D:\diagnostico_espacio_C.txt`.
 - Acá no hay Windows, así que los .cmd se revisaron por su texto. La prueba de
   verdad es el log del PC.
 
+**Después: C: volvió a bajar a 6 GB libres (07-10, 10:20 a.m.).** Se midió
+otra vez, solo leyendo.
+- **Fue la paginación de Windows (`C:\pagefile.sys`):** pasó de 7,25 GB a
+  11,54 GB a las 10:04 a.m. Con C: lleno no tenía dónde crecer, y tomó el
+  espacio apenas se liberó.
+- No fue el motor: su base creció 0,15 GB, que es normal. Tampoco las
+  actualizaciones de Windows ni los puntos de restauración, que están en 0.
+- **La causa de fondo es la memoria:**
+  - el PC tiene 15,8 GB de RAM y quedaban 2,1 GB libres;
+  - Chrome sola usaba 6,7 GB;
+  - lo máximo que Windows ha usado de la paginación es 3,1 GB.
+- C: es un SSD de 112 GB y D: es un disco mecánico de 932 GB.
+
+**Lo que decidió Yesid:** «pasar la paginación a D». Se hizo así:
+- C: queda con 4 GB fijos, que no crecen. Alcanzan para lo que Windows de
+  verdad usa y quedan en el disco rápido.
+- D: queda con la paginación que maneja Windows, para cuando haga falta más.
+- La alternativa de dejar C: en cero se le explicó: todo iría al disco
+  mecánico, más lento.
+- Yesid corrió el comando y la configuración quedó como se esperaba:
+  `c:\pagefile.sys` 4096/4096 y `D:\pagefile.sys` 0/0.
+- **Falta reiniciar el PC para que se aplique.**
+
 #### PENDIENTE
 
+- **Reiniciar el PC** cuando nadie use el motor. Después, comprobar que C:
+  tiene la paginación de 4 GB, que D: tiene la suya y que C: queda con unos
+  13 GB libres. Hay que mirar también que el motor arrancó solo.
 - Mañana después de las 9:00 a.m., mirar en `data\autodeploy.log` que la
   línea «BACKUP: … copiado a D:\motor-glosas\copias» la escribió la tarea
   sola. Así se sabe que la sesión normal puede escribir en D:.
 - Lo opcional del disco C:, que decide Yesid:
   - la limpieza de Windows y el caché de Chrome;
   - el modelo de IA de Chrome (2,67 GB);
-  - la paginación (7,25 GB);
   - opencode (2,27 GB);
   - las herramientas de programación (~3,6 GB).
 
