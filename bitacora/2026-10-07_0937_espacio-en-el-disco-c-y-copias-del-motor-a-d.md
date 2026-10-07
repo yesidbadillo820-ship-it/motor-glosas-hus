@@ -98,13 +98,12 @@ otra vez, solo leyendo.
   mecánico, más lento.
 - Yesid corrió el comando y la configuración quedó como se esperaba:
   `c:\pagefile.sys` 4096/4096 y `D:\pagefile.sys` 0/0.
-- **Falta reiniciar el PC para que se aplique.**
+- **Después de reiniciar (comprobado por Yesid):**
+  - `C:\pagefile.sys` mide 4,0 GB y `D:\pagefile.sys` mide 4,8 GB;
+  - **C: quedó con 14,30 GB libres**, frente a 0,81 GB esta mañana.
 
 #### PENDIENTE
 
-- **Reiniciar el PC** cuando nadie use el motor. Después, comprobar que C:
-  tiene la paginación de 4 GB, que D: tiene la suya y que C: queda con unos
-  13 GB libres. Hay que mirar también que el motor arrancó solo.
 - Mañana después de las 9:00 a.m., mirar en `data\autodeploy.log` que la
   línea «BACKUP: … copiado a D:\motor-glosas\copias» la escribió la tarea
   sola. Así se sabe que la sesión normal puede escribir en D:.
