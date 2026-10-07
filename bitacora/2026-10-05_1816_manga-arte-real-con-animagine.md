@@ -451,6 +451,9 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
     número del proceso en un archivo y mirar ese.
   - Volvió a pasar el mismo día con `pkill -f "http.server 8765"`: el
     comando se mató a sí mismo, aunque el servidor también se cerró.
+  - Y una tercera vez con `pkill -f "seq 1 20"`. **Regla:** el patrón de
+    `pkill -f` o `pgrep -f` debe empezar con `^` y el nombre del programa
+    (`^python3 -m http.server`), o hay que matar por número de proceso.
 
 **07-10-2026, desde las 14:00: el autor revisó la versión viva.**
 - **En el celular se ve bien.**
@@ -465,6 +468,46 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
   oír, así que con el sonido no escoge por él, como sí hizo con las
   imágenes.
 
+**07-10-2026, 14:00 a 15:30: los sonidos que escogió el autor, en la
+versión viva.**
+- **Grabaciones reales encontradas:** un agente buscó 3 por sonido (21 en
+  total) en Freesound y en los paquetes de Kenney. Todas son CC0: se usan
+  sin pagar ni pedir permiso.
+  - Se revisó la licencia en la página de origen de cinco de ellas, y
+    todas decían CC0.
+  - Se descartaron 21 por dudas de licencia, por tener ruido o por estar
+    hechas con IA.
+- **Probador de sonidos**, publicado en
+  <https://claude.ai/artifact/Jb4SxQEe5ijfAxa7GdNU6E>:
+  - Una ficha por sonido, con su viñeta, el sonido del motor y las 3
+    grabaciones, todas al mismo volumen.
+  - Lo que el autor marca se guarda en la página y Claude lo lee de ahí.
+- **Lo que escogió el autor:**
+  - Viento: grabación 1, del desierto de Atacama.
+  - FWOOOM: grabación 2. TUM: el del motor. ¡GRAAAAH!: grabación 1.
+  - VMMMMM: grabación 2. KACHIK: grabación 3. ZSH: grabación 3.
+- **Ya están en la versión viva**, publicada en la misma dirección
+  (versión 3):
+  - Cada grabación suena igual de fuerte que el sonido al que reemplaza
+    (medido en LUFS; quedan a 0,5 dB o menos).
+  - Se probó: suenan los 8 golpes en el instante de su onomatopeya, sin
+    errores, también en la copia sin internet.
+- **Dónde quedó todo en el repositorio:**
+  - las grabaciones y sus créditos, en `cap1-piloto/viva/sonidos/`;
+  - el probador y el catálogo de candidatas, en
+    `cap1-piloto/viva/probador_sonidos/`.
+- **Una idea que no sirvió, anotada para no repetirla:** igualar el
+  volumen midiendo cada archivo por separado da hasta 9 dB de diferencia
+  con lo que se oye de verdad. El compresor del motor aplasta más los
+  golpes cortos y secos. Hay que medir pasando el sonido por la misma
+  cadena del lector, varias vueltas.
+
+- **GitHub rechazó la subida** de este cambio (15:08) con «Internal Server
+  Error», de su lado: también falló al subir solo lo que ya tiene el
+  proyecto principal, y la página de estado de GitHub decía que todo
+  funcionaba. El cambio quedó guardado en la rama local y se sigue
+  reintentando.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -472,8 +515,8 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
 - **La página viva (aprobada, sin voces, en páginas de libro):** falta que
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
-- **Que el autor escoja de oído los sonidos del capítulo 1**, entre las
-  grabaciones reales que se le presenten.
+- **Que el autor oiga la versión viva con sus sonidos** en el celular y
+  diga si algo sobra o falta, por ejemplo el volumen del viento.
 - **Una decisión de la versión viva para el autor** (detalle en
   `cap1-piloto/viva/README.md`):
   - En p10.3 los círculos respiran. El guion dice que «empiezan a
@@ -542,4 +585,19 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
   `datos.json`. En `viva/src/lector.js`, `mapaSonido()` le pasa esas
   familias al motor (`GuerraSFX.vivo({ mapa })`). También cambian
   `index.html`, el README y el resultado de `pruebas/sincronia.json`.
+- 07-10, tarde: sonidos grabados en la versión viva.
+  - Nuevo `viva/sonidos/`: 8 mp3 y `CREDITOS.md`.
+  - Nuevo `viva/probador_sonidos/`: plantilla, `armar_probador.py`,
+    `medir.js` y `medir.py`, `catalogo.json`, `elecciones_autor.json` y
+    README.
+  - `viva/construir.py`: `GRABACIONES` y `AMBIENTE`, con ganancias
+    medidas; el campo `grabacion` por onomatopeya y `ambiente` en
+    `datos.json`; las grabaciones van en base64 en la copia autónoma.
+  - `viva/src/lector.js`: `cargarGrabaciones`, `iniciarViento`,
+    `bajarViento` y `tocarGrabacion`. Si una grabación no carga, suena la
+    del motor.
+  - Nuevos `viva/pruebas/medir_volumen.js` y `medir_volumen.py`, con el
+    resultado en `volumen_grabaciones.json`. `sincronia.js` espera las
+    grabaciones y baja el viento grabado.
+  - También cambian el README, `index.html` y `datos.json`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
