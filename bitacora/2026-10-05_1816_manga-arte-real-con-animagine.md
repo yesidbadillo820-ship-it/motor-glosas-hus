@@ -332,6 +332,40 @@ scratchpad, en `cap1/paginas/`.
   - Si la máquina mantiene el AMX, lo que falta del capítulo 1 son unas 9
     a 10 horas.
 
+**07-10-2026, 00:30 a 04:40: revisión y escogencia de las primeras
+viñetas.** Hubo otro reinicio a las 00:23. Desde ahí la máquina aguantó
+más de 4 horas, con AMX, a 7-9 segundos por paso.
+- **Escogidas o provisionales: 14 de 35.**
+  - p1.1: la 1001, provisional.
+  - p3.2: la 1006, provisional.
+  - p3.3, p4.2, p5.2, p6.1, p9.1, p9.2, p12.1, p13.1, p13.2 y p14.1.
+  - p4.1: la 1102, provisional.
+  - p10.3: la versión con mapa 2128, provisional.
+- Cada decisión, con las versiones vistas y la razón, queda en
+  `cap1/decisiones_vinetas.json` (en el scratchpad). La imagen escogida va
+  en `cap1/paginas/escogidas.json`.
+- **La página 14 ya está armada** con arte real; quedó muy fuerte. Se le
+  mandó al autor.
+- **Escenas que la IA no resuelve solo con texto:** los veinte círculos
+  separados (p1.1, p3.1, p10.3), las figuras de pie dentro de los
+  círculos (p3.2) y los veinte resucitados en el anillo (p11.1).
+  - Para cada una se armó un **mapa de profundidad por código**, en el
+    scratchpad: `arte-local/profundidad_circulos.py`,
+    `profundidad_siluetas.py` y `profundidad_grupo.py`.
+  - Los 20 círculos ya salen separados. Con discos llenos se ven como
+    agujeros o platos blancos; la versión 2 usa aros finos y un mapa más
+    suave.
+  - En p1.1, la versión con círculos (c s1102) cumple el guion pero le
+    quita fuerza a la página de apertura. Por eso sigue la 1001 mientras
+    llega la de aros finos.
+- **Repetidas con la indicación reforzada:** p4.1, para que se mire las
+  dos manos.
+- En las tandas que faltan se agregó al negativo «split screen, multiple
+  panels, border». La IA metía viñetas o marcos dentro de la imagen
+  (5 de 39 versiones).
+- La cola se reordenó para que las tandas con mapa vayan primero. Si hay
+  reinicio, la fila es: lo que falte de A, después G, B, C, E, D y F.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
