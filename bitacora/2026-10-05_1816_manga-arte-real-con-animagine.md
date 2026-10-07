@@ -317,6 +317,21 @@ scratchpad, en `cap1/paginas/`.
   - Para la página viva hay que embeber las imágenes y subir la letra en
     el teléfono.
 
+**07-10-2026, 00:01: otro reinicio, pero con buena noticia.**
+- La máquina se reinició aunque el vigilante estaba trabajando. Llevaba 5
+  horas encendida. El vigilante ayuda, pero no lo evita siempre.
+- Volvió en otro procesador (Xeon de 2,1 GHz) **con AMX**. El generador lo
+  detecta solo y usa bf16:
+  - **9 segundos por paso**, incluso con el esquema de composición; antes
+    eran 42. Unos 5 minutos por imagen.
+  - Usa unos 6,8 GB de memoria, así que ahora sí caben el ControlNet de
+    p1.1 y el IP-Adapter juntos.
+- Se relanzó toda la cola en una sola fila: A, B, C, E, D, F y A2.
+  - Las versiones que ya estaban hechas en fp32 se conservan; el generador
+    no las pisa.
+  - Si la máquina mantiene el AMX, lo que falta del capítulo 1 son unas 9
+    a 10 horas.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
