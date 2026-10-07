@@ -110,17 +110,25 @@ def _leer_simed(ruta: Path, hoja: str, incluir_calidad: bool) -> dict[str, Factu
     """
     mod = _importar("responder_glosas_simed")
     crudo = mod.leer_excel_respuestas(ruta)
+    # La factura va como la escribe el robot en su reporte —la del Excel,
+    # `objeciones[0]["factura"]`— y no la corta con la que agrupa (HUS0000452150
+    # → 452150). Con la corta, el reporte no casaba con ninguna factura del
+    # lote: el lote quedaba con la corta en PENDIENTE y una fila nueva con la
+    # larga (07-10-2026).
     return {
-        factura: FacturaLote(
+        objeciones[0]["factura"]: FacturaLote(
             grupos=len(objeciones),
             glosas=len(objeciones),
             calidad=0,
-            # El Dispensario carga los soportes en un paso aparte
-            # (`cargar_soportes_simed`), así que el lote de respuestas no los
-            # exige.
+            # Por el lote solo viaja el Excel: el robot va con
+            # `--sin-soportes` y no adjunta los PDF de trámite (ver
+            # `agente_lotes._comando_simed`). La pantalla lo dice en la ayuda.
+            # (Hasta el 07-10-2026 este comentario decía que los soportes se
+            # cargaban aparte con `cargar_soportes_simed`, pero ese robot es el
+            # de las notas crédito, no el de las glosas.)
             requiere_soporte=False,
         )
-        for factura, objeciones in crudo.items()
+        for objeciones in crudo.values()
     }
 
 
@@ -133,7 +141,9 @@ PERFILES: tuple[PerfilLote, ...] = (
         nombre="COOSALUD",
         bot="responder_glosas_coosalud.py",
         modulo="responder_glosas_coosalud",
-        hoja_por_defecto="",
+        # La pantalla pide la hoja solo si el perfil trae una: el robot de
+        # COOSALUD la necesita; el de SIMED lee la suya solo.
+        hoja_por_defecto="BASE",
         soporta_calidad=True,
         ayuda=(
             "Subí el Excel consolidado de COOSALUD. Las glosas de CALIDAD "
@@ -150,7 +160,10 @@ PERFILES: tuple[PerfilLote, ...] = (
         soporta_calidad=False,
         ayuda=(
             "Subí el Excel de respuestas del Dispensario: una fila por objeción, "
-            "con la factura, el número y el texto de la respuesta ya redactado."
+            "con la factura, el número y el texto de la respuesta ya redactado. "
+            "Por aquí el robot carga solo el texto y la fecha: NO adjunta los PDF "
+            "de trámite. Si la respuesta debe llevarlos, cárguela como siempre, "
+            "con la carpeta de soportes."
         ),
         leer=_leer_simed,
     ),

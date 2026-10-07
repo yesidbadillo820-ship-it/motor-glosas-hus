@@ -44,12 +44,13 @@ from datetime import datetime
 from pathlib import Path
 
 # La misma que `VERSION_AGENTE` de app/services/bots_hus.py (hay prueba).
-VERSION = "2026-10-07.2"
+VERSION = "2026-10-07.3"
 
 RAIZ = Path(__file__).resolve().parent.parent
 SEGUNDOS_ENTRE_CONSULTAS = 10
 LIMITE_SEGUNDOS_BOT = 60 * 60  # si el servidor no dice otro tope
 SEGUNDOS_ENTRE_AVANCES = 15  # cada cuánto se reporta lo que va diciendo el bot
+SEGUNDOS_LATIDO_OCUPADO = 30  # mientras sube un lote de Excel, «sigo vivo»
 MOTOR_LOCAL = "http://127.0.0.1:8080"  # el motor de producción en su propio PC
 
 # Lo mismo que hizo el agente de lotes (tools/agente_lotes.py, UA_AGENTE):
@@ -351,6 +352,125 @@ def _hora() -> str:
     return datetime.now().strftime("%H:%M:%S")
 
 
+# ─── La cola de lotes de Excel (la del Agente de Lotes) ─────────────────
+# 07-10-2026: Yesid pidió subir el Excel de respuestas desde «Radicar en
+# portales» y que de ahí las suba al portal. Esa cola ya existía (COOSALUD y
+# SIMED) pero la atendía otra ventana, AgenteLotes.pyw. Este agente la
+# atiende también, con la misma función de agente_lotes.py —sin copiarla—,
+# para que una sola ventana haga todo. Uno a la vez: mientras sube un lote no
+# toma trabajos de la cola, así dos robots nunca abren el mismo portal.
+
+
+def _modulo_lotes():
+    """tools/agente_lotes.py: el mismo módulo que usa la ventana de lotes."""
+    if "agente_lotes" in sys.modules:
+        return sys.modules["agente_lotes"]
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "agente_lotes", Path(__file__).resolve().parent / "agente_lotes.py"
+    )
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules["agente_lotes"] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+_ULTIMO_AVISO_LOTES: list[float] = []  # cuándo se dijo el último error de la cola
+
+
+def _reclamar_lote(url: str, llave: str, equipo: str):
+    """(api, tarea) si hay un lote de Excel esperando; (None, None) si no.
+
+    Si la cola de lotes falla, se dice en la ventana (una vez cada 5 min):
+    callarlo dejaría la pantalla diciendo «En cola» sin que nadie sepa por qué.
+    """
+    try:
+        api = _modulo_lotes().ApiLotes(url, llave, equipo)
+        tarea = api.reclamar()
+    except Exception as e:  # el agente nunca se cae por esto
+        if not _ULTIMO_AVISO_LOTES or time.monotonic() - _ULTIMO_AVISO_LOTES[-1] > 300:
+            _ULTIMO_AVISO_LOTES[:] = [time.monotonic()]
+            print(f"[{_hora()}] ⚠ No pude mirar los Excel en cola: {type(e).__name__}: {e}")
+        return None, None
+    return (api, tarea) if tarea else (None, None)
+
+
+def _opciones_lotes() -> argparse.Namespace:
+    """Las mismas opciones que guarda la ventana del Agente de Lotes."""
+    config = _config_guardada()
+    return argparse.Namespace(
+        workdir=Path(config.get("workdir") or (Path.home() / "lotes_agente")),
+        indice=Path(config["indice"]) if config.get("indice") else None,
+        cerrar_residuales=bool(config.get("cerrar_residuales")),
+        con_cabeza=bool(config.get("con_cabeza")),
+    )
+
+
+def _atender_lote(url: str, llave: str, equipo: str, api, tarea: dict) -> None:
+    """Sube un lote de Excel al portal y avisa que sigue vivo mientras tanto."""
+    portal = tarea.get("pagador") or tarea.get("tipo")
+    if tarea.get("solo"):
+        que = (
+            f"Piloto: subiendo al portal solo la factura {tarea['solo']} "
+            f"(lote #{tarea.get('lote_id')} de {portal})"
+        )
+    else:
+        que = (
+            f"Subiendo al portal el lote #{tarea.get('lote_id')} de {portal} "
+            f"({tarea.get('total_facturas', '?')} facturas)"
+        )
+    opciones = _opciones_lotes()
+    print(f"\n[{_hora()}] → {que}")
+    print(f"   Carpeta de trabajo: {opciones.workdir / ('lote_' + str(tarea.get('lote_id')))}")
+    parar = threading.Event()
+
+    def latir() -> None:
+        while True:
+            _llamar(
+                url,
+                llave,
+                "/bots/agentes/latido",
+                {"equipo": equipo, "version": VERSION, "ocupado": que},
+            )
+            if parar.wait(SEGUNDOS_LATIDO_OCUPADO):
+                return
+
+    hilo = threading.Thread(target=latir, daemon=True)
+    hilo.start()
+    try:
+        if _modulo_lotes().procesar_tarea(api, tarea, opciones) is False:
+            print(
+                f"[{_hora()}]   ❌ lote #{tarea.get('lote_id')}: el robot terminó con error "
+                "(arriba dice por qué). La pantalla «Radicar en portales» también lo dice."
+            )
+        else:
+            print(
+                f"[{_hora()}]   ✓ lote #{tarea.get('lote_id')} terminado: el detalle por "
+                "factura está en «Radicar en portales»."
+            )
+    except Exception as e:  # el agente nunca se cae por un lote roto
+        print(f"[{_hora()}]   ❌ lote #{tarea.get('lote_id')}: {type(e).__name__}: {e}")
+        try:
+            api.completar(
+                tarea["tarea_id"],
+                False,
+                [],
+                f"El agente no pudo con el lote: {type(e).__name__}: {e}"[:3900],
+            )
+        except Exception:
+            pass
+    finally:
+        parar.set()
+        hilo.join(timeout=5)
+        _llamar(
+            url,
+            llave,
+            "/bots/agentes/latido",
+            {"equipo": equipo, "version": VERSION, "ocupado": ""},
+        )
+
+
 def _atender(url: str, token: str, equipo: str, trabajo: dict) -> None:
     """Corre un trabajo reclamado, de principio a fin."""
     tid = trabajo["trabajo_id"]
@@ -403,6 +523,11 @@ def main(argv=None) -> int:
     parser.add_argument("--url", default="", help="URL del motor (si no, se busca sola).")
     parser.add_argument("--token", default="", help="Llave AGENTE_LOTES_TOKEN.")
     parser.add_argument("--una-vez", action="store_true", help="Atiende un trabajo y sale")
+    parser.add_argument(
+        "--sin-lotes",
+        action="store_true",
+        help="No atender los lotes de Excel (si en este PC sigue abierto el Agente de Lotes).",
+    )
     args = parser.parse_args(argv)
 
     url = args.url or os.environ.get("MOTOR_GLOSAS_URL", "")
@@ -433,6 +558,8 @@ def main(argv=None) -> int:
     print(
         f"Consulto cada {SEGUNDOS_ENTRE_CONSULTAS} s. Deje esta ventana abierta mientras use los bots."
     )
+    if not args.sin_lotes:
+        print("También subo a los portales los lotes de Excel de «Radicar en portales».")
     llave = ""
     ultimo_estado = None
     ultimo_aviso = 0.0
@@ -475,6 +602,14 @@ def main(argv=None) -> int:
             llave = ""  # el motor cambió la llave: se vuelven a probar las del PC
             ultimo_estado = None
             continue
+        if estado == 204 and not args.sin_lotes:
+            api_lotes, tarea = _reclamar_lote(url, llave, equipo)
+            if tarea:
+                _atender_lote(url, llave, equipo, api_lotes, tarea)
+                ultimo_estado = None
+                if args.una_vez:
+                    return 0
+                continue  # puede haber más: se pregunta de una vez
         if estado in (200, 204):
             if ultimo_estado not in (200, 204):
                 print(f"[{_hora()}] ✓ Conectado. Esperando trabajos…")

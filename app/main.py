@@ -984,6 +984,20 @@ async def lifespan(app: FastAPI):
     # IM F1.3: tabla nueva `lotes_importacion` — la crea Base.metadata
     # .create_all automaticamente si no existe. No requiere ALTER TABLE.
 
+    # 07-10-2026 — el piloto de 1 factura de los lotes de Excel que se suben
+    # desde «Radicar en portales». La tabla `lotes` ya existía sin la columna.
+    try:
+        if _tiene_tabla("lotes") and not _tiene_columna("lotes", "solo_factura"):
+            logger.warning("MIGRACIÓN: Agregando columna 'solo_factura' a lotes")
+            db.execute(text("ALTER TABLE lotes ADD COLUMN solo_factura VARCHAR(60)"))
+            db.commit()
+    except Exception as e:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+        logger.warning(f"MIGRACIÓN solo_factura: {e}")
+
     # La mesa de conciliación enlaza cada renglón con su glosa del motor,
     # para poder abrir el historial y los comentarios desde la audiencia.
     # La tabla ya existía sin esta columna: create_all() no la agrega.
