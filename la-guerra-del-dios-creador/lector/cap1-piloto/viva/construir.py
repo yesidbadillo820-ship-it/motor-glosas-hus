@@ -79,8 +79,10 @@ EFECTOS = {
         }
     ],
     "p3.2": [{"tipo": "luz", "t0": 178, "t1": 242, "min": 0.12, "max": 0.42, "periodo": 5.2}],
-    # p10.2 (desde el 07-10, la imagen corregida c01_p10.2i_s4327): el polvo del libro cae de sus manos
-    # abiertas y se desprende de la última página, que flota a la derecha.
+    # p10.2 (desde el 07-10 en la noche, la imagen c01_p10.2k_s4354; antes, c01_p10.2i_s4327): el polvo
+    # del libro cae de sus manos abiertas y se desprende de la última página, que flota a la derecha. Las
+    # dos zonas sirven igual para las dos imágenes: el mapa de composición pone las manos y la hoja en el
+    # mismo sitio.
     "p10.2": [
         {"tipo": "polvo", "zona": [0.24, 0.62, 0.52, 0.12], "n": 28},
         {"tipo": "polvo", "zona": [0.58, 0.2, 0.16, 0.16], "n": 10},
