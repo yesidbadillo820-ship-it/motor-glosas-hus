@@ -523,6 +523,15 @@ versión viva.**
   siguen en el scratchpad (`arte-local/hf` y `arte-local/venv`). Python
   del sistema perdió torch, pero el generador usa el entorno guardado.
 
+- **p10.3: los círculos ya se apagan uno a uno** en la versión viva (aún
+  sin publicar; va junto con las viñetas corregidas).
+  - Los 21 discos se encuentran en la misma imagen (`detectar_circulos`).
+    Al primer intento, con la máscara de luz, salían solo 14 y partidos.
+  - Cada uno titila, pierde la luz y se oscurece; el del centro va de
+    último.
+  - Probado en el navegador: 21 encendidos al primer segundo, 15 a los
+    8 s, 8 a los 15 s y 0 a los 26 s, sin errores en PC ni en celular.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya

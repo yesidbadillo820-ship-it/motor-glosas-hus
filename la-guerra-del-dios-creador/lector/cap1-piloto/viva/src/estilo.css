@@ -75,7 +75,8 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
 /* las figuras que avanzan (p14): acercamiento muy lento hacia el horizonte */
 .activa .empuje.avance{animation:avance var(--adur,30s) cubic-bezier(.35,0,.25,1) forwards}
 @keyframes avance{from{transform:none}to{transform:scale(var(--aesc,1.05))}}
-.particulas,.calima{position:absolute;pointer-events:none}
+.particulas,.calima,.apagado-luz,.apagado-sombra{position:absolute;pointer-events:none}
+.apagado-luz{mix-blend-mode:screen}
 .particulas{inset:0;width:100%;height:100%;z-index:2}
 .destello{position:absolute;pointer-events:none;mix-blend-mode:screen;opacity:0;
   background:linear-gradient(112deg,transparent 40%,rgba(255,253,246,.95) 50%,transparent 60%) no-repeat;background-size:320% 100%;background-position:120% 0;
@@ -132,7 +133,7 @@ body{margin:0;background:var(--mesa);color:var(--tinta-ui);font:14px/1.4 var(--f
 /* movimiento reducido (prefers-reduced-motion o el botón): el cuadro quieto, sin sacudidas ni paralaje */
 .quieto .lienzo{animation:none!important;scale:none;translate:none;transition:none}
 .quieto .empuje,.quieto .sacude,.quieto .pulso,.quieto .destello,.quieto .sfx-in{animation:none!important;transform:none!important}
-.quieto .luz,.quieto .particulas,.quieto .calima{display:none}
+.quieto .luz,.quieto .particulas,.quieto .calima,.quieto .apagado-luz,.quieto .apagado-sombra{display:none}
 .quieto .it{transition:none;transform:none}
 .quieto .libro{animation:none!important}
 

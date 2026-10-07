@@ -61,7 +61,7 @@ revés para separarse del fondo. Globos y cartelas entran en orden de lectura, c
 | 3 | FWOOOM entra con golpe: los veinte círculos se encienden con luz fría y la viñeta tiembla. La luz de los círculos (p3.1 y p3.2) sigue respirando. TUM: el ojo late, con un oscurecimiento de bordes. | FWOOOM: llamarada grabada. TUM: tambor del motor |
 | 4 | HAH entra suave. | Ninguno: es un jadeo, sería una voz |
 | 7 | ¡GRAAAAH! entra con golpe, y la viñeta late y tiembla fuerte. | Golpe sordo grabado |
-| 10 | Cae polvo del libro de Nerea (p10.2) y respiran los veinte círculos (p10.3). | Viento grabado |
+| 10 | Cae polvo del libro de Nerea (p10.2). En p10.3 los 21 círculos se apagan uno a uno, como dice el guion: cada uno titila, pierde la luz y se oscurece. Empiezan 1,6 s después de entrar la página, uno cada 0,95 s, y el del centro va de último. Al volver atrás, la página aparece ya apagada. | Viento grabado |
 | 13 | Calima sobre las dunas (p13.1). VMMMMM la hace temblar más un momento y vibra la viñeta. KACHIK: un destello pasa por la empuñadura (p13.2). | VMMMMM: zumbido grabado. KACHIK: clic metálico grabado |
 | 14 | Las figuras avanzan: un acercamiento hacia el horizonte de 4 % en 30 s. Hay calima sobre la llanura del fondo y arena que cruza entre las filas. Los tres ZSH entran como pasos. | Tres pasos distintos en la arena, grabados |
 
@@ -111,8 +111,12 @@ entrada.
    golpe sordo. Ahora es la grabación que él escogió. Si esa grabación no carga, suena el golpe
    del motor (`FAMILIA_SONIDO` en `construir.py`).
 2. **HAH no suena.** La maqueta no le da sonido, y un jadeo sería una voz.
-3. **p10.3:** según el guion, los círculos «empiezan a apagarse uno a uno». El encargo pedía que
-   respiren, y respiran. Que se apaguen uno por uno se puede hacer después.
+3. **p10.3:** los círculos se apagan uno a uno, como dice el guion. Al principio solo
+   respiraban. El 07-10 el autor pidió que se apagaran.
+   - `detectar_circulos`, en `construir.py`, encuentra los 21 discos en la imagen misma y los
+     ordena al azar fijo, con el del centro de último.
+   - El lector los apaga con dos lienzos: la sombra y la luz.
+   - `pruebas/apagado.js` cuenta los encendidos a los 1, 8, 15 y 26 s, y dio 21, 15, 8 y 0.
 4. **El orden de entrada** sigue el orden de la maqueta. Cada onomatopeya entra justo antes del
    primer texto que queda más abajo que ella. Por eso «Círculo 4.» va antes que ¡GRAAAAH!, y
    «Algo viene.» antes que KACHIK. El título de la página 1 entra al final.
