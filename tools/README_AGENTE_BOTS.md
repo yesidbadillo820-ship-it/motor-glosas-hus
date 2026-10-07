@@ -35,6 +35,38 @@ reconoce. En la ventana dice de dónde la tomó y cuáles no sirven. Así pasó
 en PCSINAC07: la llave guardada no era la del motor, y la buena estaba en su
 `.env`.
 
+## También sube los Excel de respuestas (desde el 07-10-2026)
+
+En «Radicar en portales» → **«📤 Subir Excel de respuestas al portal»** se
+sube el Excel de respuestas de COOSALUD o del SIMED del Dispensario. Este
+mismo agente lo toma, corre el robot del portal y va dejando en la pantalla
+cómo quedó cada factura («Ver facturas»). Ya no hace falta tener abierta
+también la ventana del Agente de Lotes (`AgenteLotes.pyw`).
+
+- **Piloto primero.** La casilla «Piloto» viene marcada: el robot sube solo
+  la factura más chica. Se revisa en el portal y luego, en la misma tarjeta,
+  «Ya revisé…» y **«▶▶ Subir el resto del Excel»** (no hay que volver a
+  subir el archivo).
+- **Uno a la vez.** Mientras sube un Excel, el agente no toma otros trabajos
+  de la cola; el letrero dice «▶ Ahora: Subiendo al portal…» y lo que se
+  encole espera a que termine.
+- **Un agente viejo nunca recibe un piloto.** Uno abierto antes de esta
+  actualización no sabría que es un piloto y subiría todas las facturas; por
+  eso el motor no se lo entrega, y el piloto espera a que se reabra la
+  ventana.
+- **SIMED va solo con el texto.** Por esta vía viaja el Excel, no la carpeta
+  de PDF de trámite: el robot carga la respuesta y la fecha, sin adjuntar
+  PDF. Si la respuesta debe llevarlos, se carga como siempre, con la carpeta
+  de soportes.
+- Las opciones del robot (carpeta de trabajo, índice de soportes, cerrar
+  residuales, navegador visible) son las mismas que se guardaron en la
+  ventana del Agente de Lotes. La carpeta de trabajo, si no hay nada
+  guardado, es `lotes_agente` en la carpeta del usuario: ahí queda el Excel,
+  el reporte, el registro y los pantallazos de cada lote.
+- Si en ese PC sigue abierto el Agente de Lotes y se quiere que solo él suba
+  los Excel: `AGENTE_BOTS.cmd --sin-lotes`. Si quedan los dos abiertos no
+  pasa nada: el motor entrega cada lote a uno solo.
+
 ## El letrero de la pantalla
 
 Arriba de las tarjetas de bots hay un letrero que dice si hay quién los corra:
@@ -43,6 +75,7 @@ Arriba de las tarjetas de bots hay un letrero que dice si hay quién los corra:
 |---|---|---|
 | 🟢 Agente conectado en PCSINAC07 (hace 5 s) | Hay un PC escuchando. | Nada: lo que se encole corre ahí. |
 | ⚠ …es de una versión anterior | Esa ventana se abrió antes de la última actualización. | Cerrar la ventana del agente y abrirla de nuevo. |
+| ▶ Ahora: Subiendo al portal el lote #N… | El agente está subiendo un Excel de respuestas. | Nada: lo demás espera a que termine. |
 | 🟠 Ningún PC está escuchando la cola | No hay agente abierto (o se cerró). | Abrir `AGENTE_BOTS.cmd` en el PC del HUS. |
 | ⛔ El servidor no deja entrar a ningún agente | Falta `AGENTE_LOTES_TOKEN` en el `.env` del motor. | Agregar el renglón `AGENTE_LOTES_TOKEN=<una clave larga inventada>` y reiniciar el motor. |
 | 🔑 Hay un agente intentando conectarse con una llave que el motor no reconoce | Hay un agente abierto, pero con otra llave: no corre ningún bot. | Cerrar la ventana del agente y abrirla de nuevo (el agente actualizado elige solo la llave buena). Si sigue, la llave del motor es `AGENTE_LOTES_TOKEN` de su `.env`. |
@@ -53,6 +86,7 @@ Arriba de las tarjetas de bots hay un letrero que dice si hay quién los corra:
 | Aviso | Qué quiere decir |
 |---|---|
 | `✓ Conectado. Esperando trabajos…` | Todo bien. |
+| `→ Subiendo al portal el lote #N de COOSALUD (…)` / `→ Piloto: subiendo al portal solo la factura …` | Tomó un Excel de «Radicar en portales». Debajo dice la carpeta donde quedan el reporte, el registro y los pantallazos. |
 | `Cloudflare está bloqueando al agente (error 1010)` | El cortafuegos del dominio frena al agente antes de llegar al motor. Desde el 07-10-2026 el agente se presenta como navegador y pasa; si vuelve a salir, en Cloudflare: Security → Bots → apagar Bot Fight Mode, o una regla WAF que deje pasar `/bots/trabajos/*`. |
 | `El motor no reconoce la llave de: …` | Una de las llaves guardadas en el PC (la variable de Windows o la del agente de lotes) no es la que usa el motor. El agente prueba todas y se queda con la buena; ese aviso dice cuál hay que actualizar. |
 | `El motor no reconoce ninguna de las llaves de este PC` | Ninguna sirve. La del motor es `AGENTE_LOTES_TOKEN` de su `.env` (o la de las variables de la cuenta de Windows con la que arranca el motor). El agente vuelve a probar cada minuto. |

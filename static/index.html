@@ -1958,6 +1958,9 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .rad-mas label{display:flex;gap:.4rem;align-items:flex-start;font-size:.78rem;cursor:pointer}
 .rad-mas input[type=checkbox]{width:auto;flex:0 0 auto;padding:0;margin:.15rem 0 0}
 .rad-aviso{max-width:980px;border:1px solid #f59e0b;background:color-mix(in srgb,#f59e0b 10%,var(--bg-card));border-radius:var(--r);padding:.5rem .7rem;font-size:.8rem;line-height:1.45}
+.rad-lote{display:flex;flex-direction:column;gap:.35rem;border-top:1px dashed var(--border);padding-top:.45rem}
+.rad-lote .rad-tabla-caja{max-height:320px;overflow:auto}
+.rad-card input[type=file]{font-size:.78rem;max-width:100%}
 .rad-tabla-caja{max-width:980px;overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--bg-card)}
 .rad-tabla{width:100%;border-collapse:collapse;font-size:.8rem}
 .rad-tabla th,.rad-tabla td{padding:.4rem .55rem;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap}
@@ -4365,7 +4368,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div class="auto-head">
           <div>
             <h2 class="auto-titulo">Radicar en los portales</h2>
-            <p class="auto-sub">Las respuestas listas se mandan al libro de radicación y el robot del PC del HUS las sube al portal de la EPS, guardando el comprobante. Siempre primero una factura de piloto.</p>
+            <p class="auto-sub">Las respuestas listas se mandan al libro de radicación, o se sube el Excel de respuestas, y el robot del PC del HUS las sube al portal de la EPS, guardando el comprobante. Siempre primero una factura de piloto.</p>
           </div>
           <div style="display:flex;gap:.4rem;flex-wrap:wrap">
             <button class="btn btn-ghost btn-sm" onclick="radicarCargar()">⟳ Actualizar</button>
@@ -4374,6 +4377,11 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         </div>
         <div id="rad-agente"></div>
         <div id="rad-portales" class="rad-portales"><div class="auto-vacio">Cargando…</div></div>
+        <!-- 07-10-2026: subir el Excel de respuestas (la cola de lotes de
+             COOSALUD y SIMED existía desde julio; ninguna pantalla la usaba). -->
+        <div class="exp-sec" id="rad-excel-sec">📤 Subir Excel de respuestas al portal</div>
+        <div class="malla-sub" style="max-width:980px;margin:0 0 .4rem">Si las respuestas ya están en un Excel —el mismo que se le pasa al robot de COOSALUD o al del SIMED del Dispensario—, súbalo aquí: el robot del PC del HUS las carga en el portal, factura por factura, y deja el pantallazo de cada una. Primero una factura de piloto.</div>
+        <div id="rad-excel" class="rad-portales"><div class="auto-vacio">Cargando…</div></div>
         <div class="exp-sec">📋 Respuestas listas para radicar</div>
         <div class="rad-aviso">⚠ Mande al libro solo lo que <b>no</b> haya radicado ya a mano en el portal: radicar dos veces le hace daño al hospital ante la EPS. Si ya la radicó, ábrala y use «Marcar radicada».</div>
         <div id="rad-listas"><div class="auto-vacio">Cargando…</div></div>
@@ -15288,6 +15296,11 @@ function sidebarTab(el, id){
 // Yesid: "4 botones que sacan la misma info → consolidar en uno". El menú
 // lateral sigue teniendo los accesos, pero ahora dentro de cualquiera de los
 // 4 se navega entre ellos sin volver al sidebar.
+// 07-10-2026: los botones del Centro de Inteligencia llamaban a intelIrA,
+// que nunca se definió: el clic no hacía nada (la prueba solo buscaba el
+// nombre en la página). Navega igual que la barra de reportes.
+function intelIrA(id){ navReporte(id); }
+
 function navReporte(id){
   // Marca el .sn-item correcto del sidebar y navega (sidebarTab gestiona todo)
   var target = null;
@@ -25844,6 +25857,7 @@ function botsLetreroAgente(a){
   if(vivos.length){
     html += caja('#16a34a', '🟢', vivos.map(function(e){
       return '<b>Agente conectado en ' + escHtml(e.equipo) + '</b> (' + botsHace(e.segundos_desde) + ')'
+        + (e.ocupado ? '<small style="color:#7c3aed">▶ Ahora: ' + escHtml(e.ocupado) + '. Lo que se encole mientras tanto espera a que termine.</small>' : '')
         + (e.version_vieja ? '<small style="color:#b45309">⚠ Ese agente es de una versión anterior: cierre su ventana y ábrala de nuevo para que entienda los datos del formulario.</small>' : '');
     }).join('<br>') + '<small>Lo que se encole aquí lo corre ese PC y lo va reportando en la tarjeta del bot.</small>');
   } else if(a.rechazo_reciente){
@@ -25931,7 +25945,7 @@ function botsPintar(){
            + (ult.estado === 'ERROR' ? ' · ❌ falló' : (ult.estado === 'CANCELADO' ? ' · ⛔ cancelado' : ' · ✓')))
         : 'nunca ha corrido desde la plataforma';
       var donde = b.donde_corre === 'nube' ? '☁ corre en la nube'
-                : (b.disparo === 'lotes' ? '🖥 PC del HUS · vía pantalla Lotes' : '🖥 PC del HUS · por la cola');
+                : (b.disparo === 'lotes' ? '🖥 PC del HUS · el Excel se sube en «Radicar en portales»' : '🖥 PC del HUS · por la cola');
       html += '<div class="intel-card" style="--intel-c:' + c + '">'
         + '<div class="ico">🤖</div>'
         + '<div class="cuerpo">'
@@ -25958,7 +25972,7 @@ function botsPintar(){
         +   (b.ultimo_error ? '<div class="porque" style="color:#dc2626"><b>Último error:</b> ' + escHtml((b.ultimo_error.error || '').slice(0,160)) + '</div>' : '')
         +   '<div style="display:flex;gap:.4rem;margin-top:.45rem;flex-wrap:wrap">'
         +     (b.disparo === 'lotes'
-                ? '<button class="btn btn-primary btn-sm" onclick="intelIrA(\'importacion-masiva\')">Ir a Lotes</button>'
+                ? '<button class="btn btn-primary btn-sm" onclick="radicarIrAlExcel()">📤 Subir Excel…</button>'
                 : (b.disparo === 'cola' && (b.campos || []).length
                     ? '<button class="btn btn-primary btn-sm" onclick="botConfigurar(\'' + b.id + '\')">Ejecutar…</button>'
                     : '<button class="btn btn-primary btn-sm" onclick="botEjecutar(\'' + b.id + '\')">Ejecutar</button>'))
@@ -26606,7 +26620,7 @@ function visorResumenDian(xml){
 // El libro de radicación (V3, Pilar 1) y sus robots ya existían; faltaba
 // la pantalla que manda las respuestas al libro y le pide al robot que
 // radique, siempre primero una de piloto. Los escudos los pone el servidor.
-var RAD = {listas: null, cola: null, bots: null, reloj: null};
+var RAD = {listas: null, cola: null, bots: null, reloj: null, pagadores: null, pagadoresError: '', verLote: {}, detalleHtml: {}};
 var RAD_PORTALES = [
   {id: 'COOSALUD', nombre: 'COOSALUD', color: '#0f766e'},
   {id: 'SIMED', nombre: 'SIMED (Dispensario)', color: '#1d4ed8'},
@@ -26625,17 +26639,26 @@ async function radicarCargar(){
     var rs = await Promise.all([
       fetch('/radicacion/listas?limite=500', {headers: authH()}),
       fetch('/radicacion/cola?limite=1000', {headers: authH()}),
-      fetch('/bots', {headers: authH()})
+      fetch('/bots', {headers: authH()}),
+      fetch('/lotes/pagadores', {headers: authH()})
     ]);
+    // El Excel de respuestas no depende del libro: se pinta aunque el
+    // perfil no vea la radicación.
+    RAD.pagadoresError = rs[3].ok ? '' : (rs[3].status === 403
+      ? 'Subir un Excel de respuestas al robot requiere perfil de auditor o superior.'
+      : 'No se pudo leer qué portales aceptan Excel (el servidor respondió ' + rs[3].status + ').');
+    RAD.pagadores = rs[3].ok ? await rs[3].json() : null;
+    RAD.bots = rs[2].ok ? await rs[2].json() : null;
     if(rs[0].status === 403 || rs[1].status === 403){
       cont.innerHTML = '<div class="auto-vacio">Su perfil no tiene acceso a la radicación.</div>';
       document.getElementById('rad-listas').innerHTML = '';
+      radicarPintarExcel();
+      radicarProgramar();
       return;
     }
     if(!rs[0].ok || !rs[1].ok) throw new Error('el servidor respondió ' + (rs[0].ok ? rs[1].status : rs[0].status));
     RAD.listas = await rs[0].json();
     RAD.cola = await rs[1].json();
-    RAD.bots = rs[2].ok ? await rs[2].json() : null;
     if(RAD.bots) BOTS.datos = RAD.bots;
     radicarPintar();
   }catch(e){
@@ -26649,6 +26672,9 @@ function radicarProgramar(){
   clearTimeout(RAD.reloj);
   var corriendo = RAD_PORTALES.some(function(p){
     var b = radicarBot(p.id);
+    return b && (b.estado === 'CORRIENDO' || b.estado === 'EN COLA');
+  }) || ((RAD.pagadores && RAD.pagadores.pagadores) || []).some(function(p){
+    var b = radicarBotDeLotes(p.pagador);
     return b && (b.estado === 'CORRIENDO' || b.estado === 'EN COLA');
   });
   RAD.reloj = setTimeout(function(){
@@ -26720,7 +26746,202 @@ function radicarPintar(){
     + '<div class="porque">' + (otros.length ? otros.map(function(k){ return escHtml(k) + ': <b>' + porPortal[k] + '</b> lista(s)'; }).join(' · ') : 'Ninguna lista de esos portales.') + '</div>'
     + '</div>';
   document.getElementById('rad-portales').innerHTML = html;
+  radicarPintarExcel();
   radicarPintarListas();
+}
+
+// ── Subir el Excel de respuestas (07-10-2026) ──
+// Yesid: «debería tener una opción donde se suba el Excel como se hace y
+// desde esas respuestas las suba al sistema». La cola de lotes (COOSALUD y
+// SIMED) existía desde julio y su agente también; faltaba la pantalla que
+// subiera el Excel. El formulario se pinta una sola vez: la pantalla se pone
+// al día sola y no puede borrar el archivo que el auditor ya escogió.
+function radicarClave(pagador){ return String(pagador || '').replace(/[^A-Za-z0-9_]/g, '_'); }
+
+function radicarBotDeLotes(pagador){
+  if(!RAD.bots || !RAD.bots.grupos) return null;
+  var bot = null;
+  RAD.bots.grupos.forEach(function(g){ g.bots.forEach(function(b){ if(b.disparo === 'lotes' && b.sistema === pagador) bot = b; }); });
+  return bot;
+}
+
+function radicarPintarExcel(){
+  var cont = document.getElementById('rad-excel');
+  if(!cont) return;
+  if(RAD.pagadoresError){ cont.dataset.firma = ''; cont.innerHTML = '<div class="auto-vacio">' + escHtml(RAD.pagadoresError) + '</div>'; return; }
+  var perfiles = (RAD.pagadores && RAD.pagadores.pagadores) || [];
+  if(!perfiles.length){ cont.dataset.firma = ''; cont.innerHTML = '<div class="auto-vacio">Ningún portal acepta hoy un Excel de respuestas.</div>'; return; }
+  var firma = perfiles.map(function(p){ return p.pagador; }).join('|');
+  if(cont.dataset.firma !== firma){
+    cont.dataset.firma = firma;
+    cont.innerHTML = perfiles.map(radicarFormExcel).join('');
+  }
+  perfiles.forEach(function(p){ radicarPintarLote(p.pagador); });
+}
+
+function radicarFormExcel(p){
+  var k = radicarClave(p.pagador);
+  var color = (RAD_PORTALES.find(function(x){ return x.id === p.pagador; }) || {}).color || '#94a3b8';
+  return '<div class="rad-card" style="--rad-c:' + color + '" data-pagador="' + escHtml(p.pagador) + '">'
+    + '<h4>📤 ' + escHtml(p.nombre) + '</h4>'
+    + '<div class="porque">' + escHtml(p.ayuda || '') + '</div>'
+    + '<div class="rad-mas" style="border-top:0;padding-top:0">'
+    +   '<input type="file" accept=".xlsx,.xlsm" id="rad-x-archivo-' + k + '">'
+    +   (p.hoja_por_defecto ? '<label>Hoja del Excel: <input type="text" id="rad-x-hoja-' + k + '" value="' + escHtml(p.hoja_por_defecto) + '" style="width:9rem"></label>' : '')
+    +   (p.soporta_calidad ? '<label><input type="checkbox" id="rad-x-calidad-' + k + '"><span>Incluir también las glosas de CALIDAD (pertinencia). Sin la casilla, esas quedan abiertas para el equipo médico.</span></label>' : '')
+    +   '<label><input type="checkbox" id="rad-x-piloto-' + k + '" checked><span><b>Piloto:</b> subir solo 1 factura (la más chica) y revisarla en el portal antes de mandar el resto.</span></label>'
+    +   '<div><button class="btn btn-primary btn-sm" id="rad-x-btn-' + k + '" onclick="radicarSubirExcel(this.closest(\'[data-pagador]\').dataset.pagador)">📤 Subir y mandar al robot</button></div>'
+    + '</div>'
+    + '<div id="rad-x-res-' + k + '"></div>'
+    + '<div id="rad-x-lote-' + k + '"></div>'
+    + '</div>';
+}
+
+// Qué va a pasar con lo que se acaba de encolar, según el agente del PC.
+function radicarAvisoAgente(){
+  var a = RAD.bots && RAD.bots.agente;
+  var vivos = ((a && a.equipos) || []).filter(function(e){ return e.conectado; });
+  if(!vivos.length) return '<small style="color:#b45309">⚠ Ningún PC está escuchando: en el PC del HUS abra AGENTE_BOTS.cmd (doble clic, sesión normal, sin administrador) y deje la ventana abierta.</small>';
+  var e = vivos[0];
+  if(e.version_vieja) return '<small style="color:#b45309">⚠ El agente de ' + escHtml(e.equipo) + ' es de una versión anterior y no sube Excel: cierre su ventana y ábrala de nuevo.</small>';
+  return '<small>El agente de ' + escHtml(e.equipo) + ' lo toma en segundos; el avance se ve aquí abajo.</small>';
+}
+
+function radicarResumenLote(d){
+  return (d.solo_factura
+      ? 'piloto con la factura <b>' + escHtml(d.solo_factura) + '</b> (' + (d.total_glosas || 0) + ' glosa(s))'
+      : '<b>' + (d.total_facturas || 0) + '</b> factura(s), <b>' + (d.total_glosas || 0) + '</b> glosa(s)')
+    + (d.total_calidad && !d.incluir_calidad ? '; ' + d.total_calidad + (d.total_calidad === 1 ? ' glosa de calidad queda fuera' : ' glosas de calidad quedan fuera') : '');
+}
+
+async function radicarSubirExcel(pagador){
+  var k = radicarClave(pagador);
+  var input = document.getElementById('rad-x-archivo-' + k);
+  var res = document.getElementById('rad-x-res-' + k);
+  var f = input && input.files && input.files[0];
+  if(!f){ toast('Subir Excel', 'Escoja primero el archivo de Excel.', 'warning'); return; }
+  if(!/\.(xlsx|xlsm)$/i.test(f.name)){ toast('Subir Excel', 'Tiene que ser un Excel (.xlsx o .xlsm).', 'warning'); return; }
+  var perfil = ((RAD.pagadores && RAD.pagadores.pagadores) || []).find(function(p){ return p.pagador === pagador; }) || {};
+  var piloto = !!(document.getElementById('rad-x-piloto-' + k) || {}).checked;
+  if(!piloto && !confirm('Va a subir TODAS las facturas del Excel a ' + (perfil.nombre || pagador) + ', sin piloto.\n\nLa regla es correr primero una factura de piloto y revisarla en el portal.\n\n¿Seguir sin piloto?')) return;
+  var fd = new FormData();
+  fd.append('archivo', f);
+  fd.append('pagador', pagador);
+  var hoja = document.getElementById('rad-x-hoja-' + k);
+  if(hoja) fd.append('hoja', hoja.value.trim() || perfil.hoja_por_defecto || 'BASE');
+  fd.append('incluir_calidad', (document.getElementById('rad-x-calidad-' + k) || {}).checked ? 'true' : 'false');
+  fd.append('piloto', piloto ? 'true' : 'false');
+  var btn = document.getElementById('rad-x-btn-' + k);
+  if(btn) btn.disabled = true;
+  res.innerHTML = '<span class="auto-corriendo">Leyendo el Excel…</span>';
+  try{
+    var r = await fetch('/lotes/', {method: 'POST', headers: authH(), body: fd});
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.status === 403){ res.innerHTML = '<span class="auto-error">Subir un Excel al robot requiere perfil de auditor o superior.</span>'; return; }
+    if(!r.ok){ res.innerHTML = '<span class="auto-error">No se pudo: ' + escHtml(typeof d.detail === 'string' ? d.detail : ('el servidor respondió ' + r.status)) + '</span>'; return; }
+    input.value = '';
+    res.innerHTML = '<div class="auto-resumen">✓ Lote #' + d.id + ' en cola: ' + radicarResumenLote(d) + '.' + radicarAvisoAgente() + '</div>';
+    radicarCargar();
+  }catch(e){
+    res.innerHTML = '<span class="auto-error">Conexión: ' + escHtml(e.message) + '</span>';
+  }finally{
+    if(btn) btn.disabled = false;
+  }
+}
+
+function radicarPintarLote(pagador){
+  var k = radicarClave(pagador);
+  var cont = document.getElementById('rad-x-lote-' + k);
+  if(!cont) return;
+  var b = radicarBotDeLotes(pagador);
+  var l = b && b.lotes && b.lotes[0];
+  if(!l){ cont.innerHTML = '<div class="porque" style="color:var(--text3)">Todavía no se ha subido ningún Excel de ' + escHtml(pagador) + '.</div>'; return; }
+  var resu = l.resumen || {};
+  var esPiloto = !!l.solo_factura;
+  var terminado = l.estado === 'COMPLETADO' || l.estado === 'COMPLETADO_CON_PENDIENTES';
+  var estado, color = 'var(--text2)';
+  if(l.estado === 'EN_COLA'){ estado = '⏳ En cola: esperando al agente del PC.'; }
+  else if(l.estado === 'EN_PROCESO'){ estado = '▶ El robot lo está subiendo al portal' + (l.equipo ? ' en ' + l.equipo : '') + '.'; color = '#7c3aed'; }
+  else if(l.estado === 'COMPLETADO'){ estado = '✓ Terminado: ' + (esPiloto ? 'la factura piloto quedó bien en el portal.' : 'todas quedaron bien en el portal.'); color = '#16a34a'; }
+  else if(l.estado === 'COMPLETADO_CON_PENDIENTES'){ estado = '⚠ Terminado, con ' + (resu.pendientes || 0) + ' factura(s) por revisar: mire «Ver facturas».'; color = '#b45309'; }
+  else if(l.estado === 'ERROR'){ estado = '❌ Falló' + (l.tarea_error ? ': ' + l.tarea_error : '.') + (esPiloto ? ' Revise qué pasó y suba el Excel de nuevo como piloto.' : ''); color = '#dc2626'; }
+  else { estado = l.estado; }
+  var revisado = !!(document.getElementById('rad-x-ok-' + k) || {}).checked;
+  var abierto = RAD.verLote[k] === l.id;
+  var html = '<div class="rad-lote">'
+    + '<div class="porque"><b>Último lote: #' + l.id + '</b> · ' + escHtml(l.archivo || '')
+    +   ' · ' + (esPiloto ? 'piloto con <b>' + escHtml(l.solo_factura) + '</b>' : (l.total_facturas || 0) + ' factura(s)')
+    +   (l.creado_en ? ' · ' + fmtFecha(l.creado_en) : '') + (l.creado_por ? ' · subió ' + escHtml(l.creado_por) : '') + '</div>'
+    + '<div class="porque" style="color:' + color + '">' + escHtml(estado) + '</div>'
+    + '<div style="display:flex;gap:.4rem;flex-wrap:wrap"><button class="btn btn-ghost btn-sm" onclick="radicarVerLote(\'' + k + '\',' + l.id + ')">' + (abierto ? 'Ocultar facturas' : 'Ver facturas') + '</button></div>';
+  if(esPiloto && terminado){
+    html += '<div class="rad-mas">'
+      + '<label><input type="checkbox" id="rad-x-ok-' + k + '"' + (revisado ? ' checked' : '') + '><span>Ya revisé en el portal que la factura piloto quedó bien.</span></label>'
+      + '<div><button class="btn btn-primary btn-sm" onclick="radicarSubirResto(\'' + k + '\',' + l.id + ')">▶▶ Subir el resto del Excel</button></div>'
+      + '</div>';
+  }
+  html += '<div id="rad-x-det-' + k + '">' + (abierto ? (RAD.detalleHtml[k] || '<span class="auto-corriendo">Cargando las facturas…</span>') : '') + '</div></div>';
+  cont.innerHTML = html;
+  if(abierto) radicarCargarDetalle(k, l.id);
+}
+
+function radicarVerLote(k, id){
+  RAD.verLote[k] = RAD.verLote[k] === id ? null : id;
+  RAD.detalleHtml[k] = '';
+  radicarPintarExcel();
+}
+
+var RAD_ESTADOS_OK = {OK: 1, OK_CALIDAD_ABIERTA: 1, OK_SIN_DIALOGO: 1, YA_PROCESADA: 1, SOLO_CALIDAD: 1, TERMINADA_SIN_CARTEL: 1};
+
+async function radicarCargarDetalle(k, id){
+  try{
+    var r = await fetch('/lotes/' + id, {headers: authH()});
+    if(!r.ok) throw new Error('el servidor respondió ' + r.status);
+    var d = await r.json();
+    var facturas = d.facturas || [];
+    var html = facturas.length
+      ? '<div class="rad-tabla-caja"><table class="rad-tabla"><thead><tr><th>Factura</th><th class="num">Glosas</th><th>En el portal</th><th>Detalle</th></tr></thead><tbody>'
+        + facturas.map(function(f){
+            var c = RAD_ESTADOS_OK[f.estado] ? '#16a34a' : (f.estado === 'PENDIENTE' ? 'var(--text3)' : '#dc2626');
+            return '<tr><td>' + escHtml(f.factura) + '</td><td class="num">' + (f.glosas || 0) + '</td>'
+              + '<td style="color:' + c + '"><b>' + escHtml(f.estado === 'PENDIENTE' ? 'Pendiente' : (f.estado || '')) + '</b></td>'
+              + '<td style="white-space:normal;min-width:12rem">' + escHtml(f.detalle || '') + '</td></tr>';
+          }).join('')
+        + '</tbody></table></div>'
+      : '<div class="porque">El lote no tiene facturas.</div>';
+    RAD.detalleHtml[k] = html;
+  }catch(e){
+    RAD.detalleHtml[k] = '<span class="auto-error">No se pudo leer el lote: ' + escHtml(e.message) + '</span>';
+  }
+  var det = document.getElementById('rad-x-det-' + k);
+  if(det && RAD.verLote[k] === id) det.innerHTML = RAD.detalleHtml[k];
+}
+
+async function radicarSubirResto(k, id){
+  var ok = (document.getElementById('rad-x-ok-' + k) || {}).checked;
+  if(!ok){ toast('Piloto primero', 'Marque la casilla solo después de revisar en el portal que la factura piloto quedó bien.', 'warning'); return; }
+  if(!confirm('¿Subir al portal TODAS las facturas de ese Excel?\n\nLa factura del piloto va incluida: el robot la encuentra ya respondida y sigue de largo.')) return;
+  var res = document.getElementById('rad-x-res-' + k);
+  res.innerHTML = '<span class="auto-corriendo">Encolando el resto…</span>';
+  try{
+    var r = await fetch('/lotes/' + id + '/resto', {method: 'POST', headers: authH()});
+    var d = await r.json().catch(function(){ return {}; });
+    if(r.status === 403){ res.innerHTML = '<span class="auto-error">Subir el resto requiere perfil de auditor o superior.</span>'; return; }
+    if(!r.ok){ res.innerHTML = '<span class="auto-error">No se pudo: ' + escHtml(typeof d.detail === 'string' ? d.detail : ('el servidor respondió ' + r.status)) + '</span>'; return; }
+    res.innerHTML = '<div class="auto-resumen">✓ Lote #' + d.id + ' en cola: ' + radicarResumenLote(d) + '.' + radicarAvisoAgente() + '</div>';
+    radicarCargar();
+  }catch(e){
+    res.innerHTML = '<span class="auto-error">Conexión: ' + escHtml(e.message) + '</span>';
+  }
+}
+
+// Desde el Centro de Automatización: abre esta pantalla en el Excel.
+function radicarIrAlExcel(){
+  navReporte('radicar');
+  setTimeout(function(){
+    var sec = document.getElementById('rad-excel-sec');
+    if(sec && sec.scrollIntoView) sec.scrollIntoView({behavior: 'smooth', block: 'start'});
+  }, 350);
 }
 
 function radicarMas(portal){
@@ -26761,7 +26982,12 @@ function radicarPintarListas(){
   var cont = document.getElementById('rad-listas');
   var glosas = (RAD.listas && RAD.listas.glosas) || [];
   if(!glosas.length){
-    cont.innerHTML = '<div class="auto-vacio">No hay respuestas listas: todo lo RESPONDIDA ya pasó por el libro.</div>';
+    var res = (RAD.listas && RAD.listas.resumen) || {};
+    var porque = !res.respondidas
+      ? 'Hoy ninguna glosa está en estado RESPONDIDA, que es lo que el robot radica: una respuesta con su dictamen, marcada como RESPONDIDA y todavía sin radicar.'
+      : 'De las ' + res.respondidas + ' glosas en estado RESPONDIDA, ' + (res.ya_en_libro || 0) + ' ya están en el libro y ' + (res.sin_dictamen || 0) + ' no tienen dictamen.';
+    cont.innerHTML = '<div class="auto-vacio">No hay respuestas listas para mandar al libro. ' + escHtml(porque)
+      + '<br>Si las respuestas están en un Excel, súbalo arriba, en <a href="#" onclick="radicarIrAlExcel();return false">«📤 Subir Excel de respuestas al portal»</a>.</div>';
     return;
   }
   var puede = radicarPuedeEncolar();

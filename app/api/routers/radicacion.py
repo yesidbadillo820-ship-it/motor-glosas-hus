@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior, get_coordinador_o_admin
 from app.api.routers.lotes import verificar_token_agente
+from app.core.tz import a_utc
 from app.database import get_db
 from app.models.db import RAD_ESTADOS_VIVOS, RadicacionEpsRecord, UsuarioRecord
 from app.services import radicacion_eps as svc
@@ -81,8 +82,9 @@ def _dto(f: RadicacionEpsRecord) -> FilaDTO:
         radicado_numero=f.radicado_numero or "",
         comprobante_sha256=f.comprobante_sha256 or "",
         ultimo_error=(f.ultimo_error or "")[:400],
-        creado_en=f.creado_en.isoformat() if f.creado_en else None,
-        radicado_en=f.radicado_en.isoformat() if f.radicado_en else None,
+        # Con la zona (+00:00), para que el navegador no las corra 5 horas.
+        creado_en=a_utc(f.creado_en).isoformat() if f.creado_en else None,
+        radicado_en=a_utc(f.radicado_en).isoformat() if f.radicado_en else None,
         actor=f.actor or "",
     )
 

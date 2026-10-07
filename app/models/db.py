@@ -1560,6 +1560,10 @@ class LoteRecord(Base):
     # el servidor de la app.
     excel_archivo = Column(LargeBinary, nullable=False)
     resumen = Column(Text, nullable=True)  # JSON: conteo de estados al cierre
+    # Piloto (07-10-2026): la única factura que el robot sube en este lote.
+    # Vacía = todas las del Excel. La regla del repo pide un piloto de una
+    # factura antes de cualquier cargue masivo con un robot.
+    solo_factura = Column(String(60), nullable=True)
     actualizado_en = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 

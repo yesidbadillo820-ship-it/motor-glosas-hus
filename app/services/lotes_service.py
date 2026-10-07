@@ -75,6 +75,55 @@ def parsear_excel(
         ruta.unlink(missing_ok=True)
 
 
+def factura_del_piloto(facturas: dict[str, "perfiles_lote.FacturaLote"]) -> str:
+    """La factura más chica que tenga glosas por responder.
+
+    Una factura que solo trae glosas de calidad (que el robot deja abiertas)
+    no sirve de piloto: el robot no haría nada en el portal. Entre las de
+    igual tamaño, la primera por número, para que siempre salga la misma.
+    """
+    return min(facturas, key=lambda f: (facturas[f].glosas == 0, facturas[f].glosas, f))
+
+
+def crear_resto(db: Session, piloto: LoteRecord, creado_por: str) -> LoteRecord:
+    """Después de revisar el piloto en el portal: el mismo Excel, todo.
+
+    La factura del piloto va incluida: el robot la encuentra ya respondida y
+    sigue de largo. Excluirla exigiría que cada robot supiera saltarse una
+    factura, y hoy no todos saben.
+    """
+    if not piloto.solo_factura:
+        raise ValueError("Ese lote no es un piloto: ya llevaba todas las facturas.")
+    if piloto.estado in (LOTE_ESTADO_EN_COLA, LOTE_ESTADO_EN_PROCESO):
+        raise ValueError("El piloto todavía no ha terminado: revíselo en el portal primero.")
+    if piloto.estado == LOTE_ESTADO_ERROR:
+        raise ValueError(
+            "El piloto terminó con error. Revise qué pasó y suba el Excel de nuevo "
+            "como piloto antes de mandar el resto."
+        )
+    ya = (
+        db.query(LoteRecord.id)
+        .filter(
+            LoteRecord.pagador == piloto.pagador,
+            LoteRecord.nombre_archivo == piloto.nombre_archivo,
+            LoteRecord.solo_factura.is_(None),
+            LoteRecord.estado.in_((LOTE_ESTADO_EN_COLA, LOTE_ESTADO_EN_PROCESO)),
+        )
+        .first()
+    )
+    if ya:
+        raise ValueError(f"El resto de ese Excel ya está en la cola (lote #{ya[0]}).")
+    return crear_lote(
+        db,
+        contenido=piloto.excel_archivo,
+        nombre_archivo=piloto.nombre_archivo,
+        pagador=piloto.pagador,
+        hoja=piloto.hoja or "",
+        incluir_calidad=bool(piloto.incluir_calidad),
+        creado_por=creado_por,
+    )
+
+
 def crear_lote(
     db: Session,
     *,
@@ -84,8 +133,14 @@ def crear_lote(
     hoja: str,
     incluir_calidad: bool,
     creado_por: str,
+    piloto: bool = False,
 ) -> LoteRecord:
-    """Parsea el Excel, crea el lote con sus facturas y encola la tarea."""
+    """Parsea el Excel, crea el lote con sus facturas y encola la tarea.
+
+    Con `piloto`, el lote lleva una sola factura —la más chica con glosas por
+    responder— y el robot sube solo esa (`--solo`). El Excel se guarda entero,
+    para que «Subir el resto» no pida volver a subirlo.
+    """
     pagador = pagador.strip().upper()
     perfil = perfiles_lote.obtener(pagador)
     if perfil is None:
@@ -96,6 +151,9 @@ def crear_lote(
     facturas = parsear_excel(perfil, contenido, hoja, incluir_calidad)
     if not facturas:
         raise ValueError("El Excel no tiene facturas con glosas para responder.")
+    solo = factura_del_piloto(facturas) if piloto else None
+    if solo is not None:
+        facturas = {solo: facturas[solo]}
 
     lote = LoteRecord(
         creado_por=creado_por,
@@ -108,6 +166,7 @@ def crear_lote(
         total_glosas=sum(f.glosas for f in facturas.values()),
         total_calidad=sum(f.calidad for f in facturas.values()),
         excel_archivo=contenido,
+        solo_factura=solo,
     )
     db.add(lote)
     db.flush()
@@ -134,21 +193,27 @@ def crear_lote(
     return lote
 
 
-def reclamar_tarea(db: Session, agente: str) -> TareaLoteRecord | None:
+def reclamar_tarea(db: Session, agente: str, acepta_piloto: bool = False) -> TareaLoteRecord | None:
     """Entrega la tarea pendiente más antigua al agente, o None si no hay.
 
     El claim es un UPDATE condicionado por estado==PENDIENTE: si dos
     agentes piden a la vez, solo uno ve rowcount=1 y el otro reintenta
     con la siguiente (en la práctica hay un solo agente, pero el guard
     evita corridas dobles del mismo lote).
+
+    Un agente abierto antes de que existiera el piloto no sabe leer
+    `solo_factura`: si se le entregara un piloto, subiría TODAS las facturas.
+    Por eso solo recibe pilotos el agente que dice entenderlos.
     """
     while True:
-        tarea = (
-            db.query(TareaLoteRecord)
-            .filter(TareaLoteRecord.estado == TAREA_ESTADO_PENDIENTE)
-            .order_by(TareaLoteRecord.id)
-            .first()
+        consulta = db.query(TareaLoteRecord).filter(
+            TareaLoteRecord.estado == TAREA_ESTADO_PENDIENTE
         )
+        if not acepta_piloto:
+            consulta = consulta.join(LoteRecord, LoteRecord.id == TareaLoteRecord.lote_id).filter(
+                LoteRecord.solo_factura.is_(None)
+            )
+        tarea = consulta.order_by(TareaLoteRecord.id).first()
         if tarea is None:
             return None
         filas = (

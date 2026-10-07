@@ -380,8 +380,9 @@ def _lotes_a_medias(db) -> list[dict]:
             f"{len(filas)} lote(s) de respuesta masiva quedaron a medias",
             f"{detalle}. Las facturas que no entraron al portal siguen sin "
             "responder: revisar el semáforo del lote y relanzar lo pendiente.",
-            "automatizacion",
-            "Ir a Automatización",
+            # Ahí se suben los Excel y se ve cada lote, factura por factura.
+            "radicar",
+            "Ir a Radicar en portales",
             cantidad=len(filas),
             ids=[lote.id for lote in filas],
         )

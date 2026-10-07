@@ -57,6 +57,19 @@ class ReclamarIn(BaseModel):
     version: str = Field(default="", max_length=40)  # vacía = agente de antes del latido
 
 
+class LatidoIn(BaseModel):
+    equipo: str = Field(..., min_length=2, max_length=200)
+    version: str = Field(default="", max_length=40)
+    ocupado: str = Field(default="", max_length=300)  # en qué está, si está ocupado
+
+
+# En qué está cada agente cuando no está corriendo un bot de la cola —hoy,
+# subiendo un lote de Excel a un portal— (07-10-2026). Vive en memoria, como
+# el último rechazo: el motor corre en un solo proceso, y el agente lo
+# repite cada 30 s mientras dure.
+OCUPADO: dict[str, tuple[str, datetime]] = {}
+
+
 class ProgresoIn(BaseModel):
     mensaje: str = Field(..., min_length=1, max_length=1000)
 
@@ -76,9 +89,11 @@ def _trabajo_dict(t: TrabajoBotRecord) -> dict:
         "equipo": t.equipo,
         "parametros": json.loads(t.parametros or "{}"),
         "progreso": t.progreso,
-        "creado_en": t.creado_en.isoformat() if t.creado_en else None,
-        "reclamado_en": t.reclamado_en.isoformat() if t.reclamado_en else None,
-        "terminado_en": t.terminado_en.isoformat() if t.terminado_en else None,
+        # Con la zona (+00:00): sin ella, el navegador las tomaba como hora de
+        # Colombia y la tarjeta mostraba la corrida 5 horas después.
+        "creado_en": a_utc(t.creado_en).isoformat() if t.creado_en else None,
+        "reclamado_en": a_utc(t.reclamado_en).isoformat() if t.reclamado_en else None,
+        "terminado_en": a_utc(t.terminado_en).isoformat() if t.terminado_en else None,
         "cancelado_por": t.cancelado_por,
         "error": (t.error or "")[:1000] or None,
         "registro": (t.registro or "")[:4000] or None,
@@ -156,10 +171,12 @@ def _lote_dict(lote, tarea) -> dict:
         "total_facturas": lote.total_facturas,
         "total_glosas": lote.total_glosas,
         "creado_por": lote.creado_por,
-        "creado_en": lote.creado_en.isoformat() if lote.creado_en else None,
+        "creado_en": a_utc(lote.creado_en).isoformat() if lote.creado_en else None,
         "equipo": tarea.agente if tarea else None,
         "tarea_estado": tarea.estado if tarea else None,
         "tarea_error": (tarea.error or "")[:300] if tarea and tarea.error else None,
+        "resumen": json.loads(lote.resumen) if lote.resumen else None,
+        "solo_factura": lote.solo_factura,
     }
 
 
@@ -244,6 +261,8 @@ def _estado_agentes(db) -> dict:
         if not f.ultima_consulta:
             continue
         segundos = max(0, int((ahora - a_utc(f.ultima_consulta)).total_seconds()))
+        texto, desde = OCUPADO.get(f.equipo, ("", None))
+        ocupado = texto if desde and (ahora - desde).total_seconds() <= 120 else ""
         equipos.append(
             {
                 "equipo": f.equipo,
@@ -252,6 +271,7 @@ def _estado_agentes(db) -> dict:
                 "segundos_desde": segundos,
                 "conectado": segundos <= SEGUNDOS_PARA_DARLO_POR_APAGADO,
                 "version_vieja": (f.version or "") != bots_hus.VERSION_AGENTE,
+                "ocupado": ocupado,
             }
         )
     # Un agente que consulta con la llave equivocada no deja latido: se ve
@@ -335,6 +355,24 @@ def reclamar_trabajo(
         "parametros": parametros,
         "limite_segundos": (b.limite_minutos if b else 60) * 60,
     }
+
+
+@router.post("/agentes/latido")
+def latido_del_agente(
+    body: LatidoIn,
+    db: Session = Depends(get_db),
+    _: None = Depends(verificar_token_agente),
+):
+    """«Sigo aquí, y estoy en esto». Lo manda el agente cada 30 s mientras
+    sube un lote de Excel a un portal: en ese rato no reclama trabajos de la
+    cola, y sin este aviso la pantalla lo daba por apagado a los 90 s."""
+    _latido(db, body.equipo, body.version)
+    db.commit()
+    if body.ocupado.strip():
+        OCUPADO[body.equipo[:200]] = (body.ocupado.strip()[:300], datetime.now(timezone.utc))
+    else:
+        OCUPADO.pop(body.equipo[:200], None)
+    return {"ok": True}
 
 
 @router.get("/trabajos/{trabajo_id}")
@@ -457,7 +495,7 @@ def ejecutar_bot(
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
     """Encola el bot. Los de nube remiten a su conversor; los de lotes, a
-    la pantalla Lotes (esa cola ya existe y funciona)."""
+    «Radicar en portales», donde se sube el Excel de respuestas."""
     b = bots_hus.obtener(bot_id)
     if b is None:
         raise HTTPException(404, f"No existe el bot '{bot_id}'")
@@ -472,7 +510,10 @@ def ejecutar_bot(
         return {
             "encolado": False,
             "motivo": "lotes",
-            "mensaje": "Este se dispara desde la pantalla Lotes: subí el Excel y la cola hace el resto.",
+            "mensaje": (
+                "Este se dispara desde «Radicar en portales» → «📤 Subir Excel de "
+                "respuestas»: el agente del PC lo sube al portal."
+            ),
         }
 
     try:

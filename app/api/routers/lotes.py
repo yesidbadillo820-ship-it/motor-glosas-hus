@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session, defer
 
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
 from app.core.config import get_settings
+from app.core.tz import a_utc
 from app.database import get_db
 from app.models.db import (
     TAREA_ESTADO_RECLAMADA,
@@ -49,7 +50,9 @@ agente_router = APIRouter(prefix="/agente/lotes", tags=["agente-lotes"])
 def _lote_a_dict(lote: LoteRecord) -> dict:
     return {
         "id": lote.id,
-        "creado_en": lote.creado_en.isoformat() if lote.creado_en else None,
+        # Con su zona (+00:00): sin ella el navegador la leía como hora de
+        # Colombia y la corría 5 horas (07-10-2026).
+        "creado_en": a_utc(lote.creado_en).isoformat() if lote.creado_en else None,
         "creado_por": lote.creado_por,
         "pagador": lote.pagador,
         "nombre_archivo": lote.nombre_archivo,
@@ -60,7 +63,8 @@ def _lote_a_dict(lote: LoteRecord) -> dict:
         "total_glosas": lote.total_glosas,
         "total_calidad": lote.total_calidad,
         "resumen": json.loads(lote.resumen) if lote.resumen else None,
-        "actualizado_en": lote.actualizado_en.isoformat() if lote.actualizado_en else None,
+        "solo_factura": lote.solo_factura,
+        "actualizado_en": a_utc(lote.actualizado_en).isoformat() if lote.actualizado_en else None,
     }
 
 
@@ -86,10 +90,15 @@ async def crear_lote(
     pagador: str = Form("COOSALUD"),
     hoja: str = Form("BASE"),
     incluir_calidad: bool = Form(False),
+    piloto: bool = Form(False),
     db: Session = Depends(get_db),
     current_user: UsuarioRecord = Depends(get_auditor_o_superior),
 ):
-    """Sube el Excel consolidado y encola la corrida del bot."""
+    """Sube el Excel consolidado y encola la corrida del bot.
+
+    Con `piloto`, el robot sube una sola factura (la más chica); después,
+    `POST /lotes/{id}/resto` manda las demás sin volver a subir el archivo.
+    """
     # Ronda 31: sanear el nombre — el agente local lo usa para escribir el
     # archivo en disco (path traversal en el PC del HUS) y el motor lo
     # refleja en Content-Disposition. El servidor es Linux, así que
@@ -119,9 +128,27 @@ async def crear_lote(
             hoja=hoja,
             incluir_calidad=incluir_calidad,
             creado_por=current_user.email,
+            piloto=piloto,
         )
     except ValueError as e:
         raise HTTPException(400, str(e))
+    return _lote_a_dict(lote)
+
+
+@router.post("/{lote_id}/resto", status_code=201)
+def subir_el_resto(
+    lote_id: int,
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Después del piloto: el mismo Excel, con todas sus facturas."""
+    piloto = db.query(LoteRecord).filter(LoteRecord.id == lote_id).first()
+    if not piloto:
+        raise HTTPException(404, "Lote no encontrado")
+    try:
+        lote = lotes_service.crear_resto(db, piloto, current_user.email)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
     return _lote_a_dict(lote)
 
 
@@ -223,6 +250,9 @@ def verificar_token_agente(request: Request, x_agente_token: str = Header(defaul
 
 class ReclamarBody(BaseModel):
     agente: str = Field(min_length=1, max_length=200)
+    # El agente sabe correr un piloto (`solo`). Uno abierto antes del
+    # 07-10-2026 no lo manda, y por eso no recibe pilotos (ver el servicio).
+    piloto: bool = False
 
 
 class ResultadoFactura(BaseModel):
@@ -243,7 +273,7 @@ def reclamar_tarea(
     db: Session = Depends(get_db),
     _: None = Depends(verificar_token_agente),
 ):
-    tarea = lotes_service.reclamar_tarea(db, body.agente)
+    tarea = lotes_service.reclamar_tarea(db, body.agente, acepta_piloto=body.piloto)
     if tarea is None:
         return Response(status_code=204)
     lote = db.query(LoteRecord).filter(LoteRecord.id == tarea.lote_id).first()
@@ -256,6 +286,7 @@ def reclamar_tarea(
         "hoja": lote.hoja,
         "incluir_calidad": bool(lote.incluir_calidad),
         "total_facturas": lote.total_facturas,
+        "solo": lote.solo_factura,
     }
 
 
