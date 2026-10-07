@@ -55,3 +55,34 @@ Ya no hay edificios góticos, tarimas ni figuras sobre la muralla. En las cuatro
 - 4336: la armadura y la falda blanca recuerdan el linotórax, pero le pone un moño de samurái arriba (se le pegó Musashi) y el cielo es gris.
 - 4337 y 4338: el del centro lleva moño de samurái; en 4338, además, un ejército al fondo.
 - Pega: casi todos miran a cámara y no «mirándose» entre ellos, y son algo más de veinte.
+
+# Tanda k (07-10-2026, noche): los fondos de p12.2 y p10.2 y las miradas de p11.1
+
+El autor fusionó el PR #921 y dijo «SEGUIR». Se tomaron las tres pegas anotadas arriba, cambiando en cada viñeta solo la causa (detalle en la «nota» de cada trabajo_c01_*k.json).
+
+## p12.2, tanda k (semillas 4361-4364): mapa con muralla baja y cielo de noche
+En las cuatro desapareció la pared de cuarto: muralla con almenas, patio abierto, Nerea de espaldas con su moño y Alejandro de frente, como en la tanda h.
+- 4361: cielo gris con un resplandor arriba y el piso parece agua, con rocas a los lados.
+- 4362: todo gris plano, como sin terminar.
+- 4363: ESCOGIDA. Cielo oscuro, muralla de piedra con almenas y un resplandor de antorchas detrás del adarve. Alejandro sale con melena castaña ondulada, armadura blanca con adornos, bufanda clara y manto oscuro, serio, mirándola hacia abajo. Nerea, de espaldas, con moño y túnica clara.
+- 4364: cielo gris, la muralla parece una empalizada de troncos y no se le ve el manto.
+- Acabado: se le aplicó `acabado/noche_brillo.py` con gamma 1,4, umbral 235, radio 8 y fuerza 0,5, el mismo retoque de tono de p3.1, más suave. El cielo pasa a noche cerrada y no cambia el dibujo. La que va en la página es `c01_p12.2k_s4363_noche.png`.
+- En la página 12, las zonas de no tapar pasan a la cara nueva (0,625; 0,37) y a la cabeza de Nerea (0,31; 0,55). El globo queda sobre el cielo. Revisión: 0 avisos.
+
+## p10.2, tanda k (semillas 4351-4354): fondo oscuro de noche, sin arquitectura
+En las cuatro desaparecieron los bloques y las vigas.
+- 4351: fondo limpio y una sola hoja, pero Nerea mira a la cámara con cara dura, de túnica oscura, y la hoja parece un marco o un espejo.
+- 4352: la IA metió un recuadro dentro de la viñeta (fondo gris a los lados) y tres hojas volando, sin la hoja grande a su lado. Descartada.
+- 4353: patio de losas bajo el cielo de noche y Nerea mira la hoja grande, pero vuelan unas doce hojas.
+- 4354: ESCOGIDA. Nerea anciana, de túnica clara cruzada, palmas abiertas, mira de lado la hoja grande que flota a su izquierda (a la derecha de la imagen), con hilos de polvo. Detrás: noche y gradas de piedra, sin vigas. Arriba vuelan otras hojas, pero en la página quedan fuera del recorte de la viñeta ancha o bajo el inserto p10.1. Armada, se lee una sola página flotando, como pide el guion.
+- En la página 10, la zona de la cara pasa a (0,50; 0,24). La hoja y las manos quedaron donde estaban. Revisión: 0 avisos.
+
+## p11.1, tanda k (semillas 4355-4358): sin «facing viewer», con «looking at viewer» en el negativo
+En las cuatro bajó mucho lo de mirar a la cámara: los guerreros salen de perfil, de espaldas o girados unos hacia otros.
+- 4355: el del centro lleva moño de samurái (se le pega Musashi otra vez) y los demás forman dos filas parejas, como tropa.
+- 4356: ESCOGIDA. Alejandro en el centro, con melena castaña ondulada, armadura blanca de placas, faldón de malla y manto negro raído, mirando a un lado. Alrededor, unos veinte guerreros distintos, girados unos hacia otros: una mujer de pelo largo, uno de pelo revuelto con naginata, otro con escudo redondo, figuras con capa. El anillo tiene gradas de piedra, muralla con almenas y dos torres.
+  - Pega: el tono salió gris claro, como de día. Se le aplicó `acabado/noche_brillo.py` con gamma 1,8, umbral 235, radio 8 y fuerza 0,5. Se probaron 1,6 y 2,0: con 2,0 la cara de Alejandro queda en sombra. Va en la página `c01_p11.1k_s4356_noche.png`.
+  - Ojo: la 4335 de la tanda i tenía un cielo con humo más dramático. Se cambia porque la 4356 cumple lo que pide el guion: que se miren entre ellos y que sean veinte. Si el autor prefiere el aire de la 4335, está en `escogida_antes`.
+- 4357: todos con la misma armadura y la cara tapada, como un ejército de uniforme, y el del centro con moño. Descartada.
+- 4358: épocas variadas y cielo de noche, pero el del centro lleva moño de samurái.
+- En la página 11, la zona de Alejandro pasa a (0,50; 0,64) y la franja de caras a y 0,42. Los veinte nombres caben en el cielo. Revisión: 0 avisos.

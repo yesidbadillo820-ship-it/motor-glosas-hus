@@ -101,9 +101,15 @@ repositorio.
   - **p11.1:** Alejandro distinto en el centro de los veinte.
   - **p12.2:** Nerea de espaldas en primer plano y Alejandro de frente.
 
-  Lo que queda pendiente, cada razón y lo que se descartó están en `decisiones_vinetas.json` y en
-  `generador/correccion/notas_de_revision.md`. Por ejemplo, en p11.1 casi todos miran a cámara y
-  no entre ellos.
+  Esa misma noche, una tanda más (la k) arregló las tres pegas que quedaban:
+  - **p12.2:** el fondo era una pared de ladrillo, como de cuarto. Ahora es la muralla del patio
+    con almenas, bajo el cielo de noche.
+  - **p10.2:** el fondo eran bloques y vigas. Ahora es la noche con gradas de piedra.
+  - **p11.1:** casi todos miraban a la cámara. Ahora se miran entre ellos y son unos veinte.
+
+  A p12.2 y p11.1 se les oscureció el tono a noche con `generador/noche_brillo.py`, como a p3.1.
+  Ese retoque no cambia el dibujo. Cada razón, lo que se descartó y la versión anterior de cada
+  viñeta están en `decisiones_vinetas.json` y en `generador/correccion/notas_de_revision.md`.
 - **Peso.** Esta carpeta pesa unos 17 MB, más 11 MB de `viva/`. En el repositorio `viva/` suma
   poco más de 1 MB, porque sus viñetas y fuentes son copias idénticas de las del piloto y git
   guarda una sola vez cada archivo repetido. El manga completo serían unas 800 viñetas, y antes

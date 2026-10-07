@@ -615,6 +615,40 @@ lanzada a las 20:27):
   propósito, porque con esa misma condición salió la buena 4327 y cambiar
   el negativo movería muchas cosas a la vez. Queda anotado en el trabajo.
 
+**07-10-2026, 20:27 a 21:40: la tanda k, escogida, armada y publicada.**
+Dibujó las 12 en una hora, a unos 4,5 minutos cada una. Escogidas (las
+razones están en `decisiones_vinetas.json` y en
+`correccion/notas_de_revision.md`; la anterior queda en `escogida_antes`):
+- **p12.2: k s4363.** Patio de noche, muralla con almenas y resplandor de
+  antorchas, sin pared de cuarto. Alejandro mira hacia abajo a Nerea, que
+  está de espaldas.
+- **p10.2: k s4354.** Noche con gradas de piedra, sin vigas. Nerea, de
+  túnica clara, lee la hoja grande que flota a su lado. Las hojas de más
+  quedan fuera del recorte o debajo del inserto p10.1.
+- **p11.1: k s4356.** Unos veinte guerreros de épocas distintas, girados
+  unos hacia otros. Alejandro, con melena castaña y manto negro, mira a un
+  lado.
+  - Tres de las cuatro candidatas le pusieron al del centro el moño de
+    samurái de Musashi; ya había pasado en la tanda j.
+  - La 4335 tenía un cielo más dramático, pero casi todos miraban a la
+    cámara.
+
+Detalles del cierre:
+- **Retoque de noche:** p12.2 y p11.1 salieron grises, como de día. Se
+  les aplicó `noche_brillo.py`, el mismo retoque de tono de p3.1, que no
+  cambia el dibujo: gamma 1,4 a p12.2 y 1,8 a p11.1. Con 2,0, la cara de
+  Alejandro quedaba en sombra.
+- **Páginas 10, 11 y 12:** armadas de nuevo, con las zonas de no tapar
+  movidas a las caras nuevas. Revisión: 0 avisos.
+- **Versión viva:** publicada en la misma dirección (versión 5). Los
+  datos y la página no cambiaron, solo las tres viñetas. En las pruebas:
+  - 0 errores en PC y en celular;
+  - los círculos de p10.3 se siguen apagando 21 → 15 → 8 → 0;
+  - ninguna pieza se aparta más de 1 px de la página impresa.
+- **Publicar:** antes de publicar encima, la plataforma pidió leer las
+  tres viñetas publicadas. Se comprobó que eran idénticas a las del
+  repositorio; nadie las había cambiado.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -623,9 +657,12 @@ lanzada a las 20:27):
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
 - **Que el autor revise las cinco viñetas corregidas** en la versión viva
-  (versión 4). Lo que quedó a medias está en
-  `generador/correccion/notas_de_revision.md`; por ejemplo, en p11.1 casi
-  todos miran a cámara y en p10.2 el fondo es de bloques y vigas.
+  (versión 5). Las tres pegas que quedaban (los fondos de 12.2 y 10.2 y
+  las miradas de 11.1) se arreglaron en la tanda k. Lo que todavía se le
+  puede pedir a la IA:
+  - en p10.2, que no dibuje las hojas de más; en la página no se ven;
+  - en p11.1, el cielo con humo de la versión anterior.
+  Si prefiere la versión anterior de alguna, está en `escogida_antes`.
 
 #### LO QUE SIGUE
 - **Que el autor abra la versión viva desde el celular** y diga qué
@@ -713,4 +750,22 @@ lanzada a las 20:27):
     resultado en `volumen_grabaciones.json`. `sincronia.js` espera las
     grabaciones y baja el viento grabado.
   - También cambian el README, `index.html` y `datos.json`.
+- 07-10, noche: tanda k (fondos de 12.2 y 10.2 y miradas de 11.1).
+  - Nuevos: `generador/trabajos_cap1_k.json`,
+    `generador/correccion/trabajo_c01_p{12.2,10.2,11.1}k.json`,
+    `correccion/mapas/mapa_p12.2k.py` con su mapa en webp y
+    `correccion/contar.py`.
+  - Cambian:
+    - las viñetas 10.2, 11.1 y 12.2 (también en `viva/vinetas/`);
+    - las páginas 10, 11 y 12 y la hoja de miniaturas;
+    - `maqueta/maqueta.json` (solo las zonas de no tapar de las tres) y
+      `maqueta/escogidas.json`;
+    - `decisiones_vinetas.json` y `notas_de_revision.md`;
+    - un comentario en `viva/construir.py` (las zonas de polvo de p10.2
+      no cambian);
+    - el README del piloto y el del generador.
+  - En `mapa_p12.2_vista.webp` solo cambian las zonas de la maqueta,
+    dibujadas encima para revisar.
+  - El exportador del scratchpad ahora copia también los `.py` de
+    `correccion/`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
