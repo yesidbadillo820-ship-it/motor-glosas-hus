@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib
 import logging
+import shutil
 import sys
 from pathlib import Path
 
@@ -258,8 +259,16 @@ class TestCandidatos:
 
     def test_no_lee_tres_veces_la_misma_copia(self, brp, tmp_path):
         filas = [("HUS0000546717", "111", "TARIFAS", "RE9901", "NO ACEPTA")]
-        _consolidado(tmp_path / "Desktop" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx", filas)
-        _consolidado(tmp_path / "Downloads" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx", filas)
+        original = _consolidado(
+            tmp_path / "Desktop" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 01.xlsx", filas
+        )
+        # 07-10-2026: una copia de verdad, como la del auditor. Generado dos
+        # veces, el Excel guarda la hora de creación, y si las dos caen en
+        # segundos distintos el comprimido puede cambiar de tamaño: la prueba
+        # fallaba de vez en cuando con la máquina cargada.
+        copia = tmp_path / "Downloads" / original.name
+        copia.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(original, copia)
         _consolidado(tmp_path / "Otra" / "CONSOLIDADO RESPUESTAS GLOSAS LOTE 02.xlsx", filas)
 
         archivos, copias = brp.candidatos([tmp_path], brp.PATRONES_DEFECTO)

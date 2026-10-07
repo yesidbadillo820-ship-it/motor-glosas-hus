@@ -146,8 +146,13 @@ _PALABRAS_DE_RELLENO = frozenset(
     VIENEN RESPECTIVA RESPECTIVO PRESUNTA PRESUNTO
     LOS LAS DEL QUE UNA UNO SUS ENTRE SOBRE COMO ESTE ESTA ESTOS ESTAS
     OBJETA OBJETAN GLOSADO GLOSADA TANTO DENTRO MEDIO SIEMPRE PORCIENTO
-    RECONOCE RECONOCEN RECONOCIDO""".split()
+    RECONOCE RECONOCEN RECONOCIDO UNITARIO UNITARIA""".split()
 )
+# 07-10-2026 (batería nueva del 06-10, N01): «UNITARIO» es del rótulo con que
+# FAMISANAR cierra cada renglón —«CÓDIGO VALOR UNITARIO FACTURADO POR IPS
+# $5900»—, no de lo que objeta. En «SERVICIO SIN COBERTURA FMQ0899-1 CANULA
+# NASAL…» era la única palabra que quedaba, y el escrito que contestaba la
+# cobertura de la cánula salía «responde a otra cosa» si no decía «unitario».
 # 28-09-2026 (revisión del cambio de la observación):
 # - «INCLUIDO» salió de la lista: en «POLICLIOXANONA INCLUIDA DENTRO DE LOS
 #   MATERIALES» es justo lo que la entidad alega.
