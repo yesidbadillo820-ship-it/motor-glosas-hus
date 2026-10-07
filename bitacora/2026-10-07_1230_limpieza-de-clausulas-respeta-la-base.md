@@ -91,6 +91,81 @@ la base».
   marcadas las mismas citas, ni una de más ni una de menos.
 - Control local completo: VERDE (16.848 pruebas).
 
+**Tercera ronda de revisión adversarial (07-10, tarde).**
+- Nueve revisores automáticos más. Confirmaron 6 huecos reproduciéndolos y
+  dejaron 21 más sin verificar. Se arreglaron todos los que tenían arreglo
+  sin decisión de Yesid.
+- **La causa de casi todos era una sola pieza: la que empareja las
+  comillas.** Exigía comillas del mismo tipo, 20 letras o más y nada entre
+  comillas adentro. Por eso no veía:
+  - la cita corta alterada («SÍ EXONERA A AURORA»);
+  - las comillas que no casan («“…»», «“…"») ni las rectas con espacio;
+  - la cláusula con un término entre comillas adentro («… A LA “IPS” …»);
+  - la cita que va en el renglón de abajo de «ESTABLECE LO SIGUIENTE:», o
+    después de una sigla («AURORA S.A. DICE:»).
+
+  Y al revés: tomaba una pareja corta («OCTAVA, NUMERAL 3», «PLAZOS») por una
+  comilla suelta y borraba la cláusula bien copiada, diciendo que era
+  inventada.
+- **Ahora las comillas se emparejan como una pila,** de cualquier largo y
+  tipo, anidadas, con las curvas puestas al revés, y saltando el HTML.
+
+**Lo demás que se arregló:**
+- **Las cifras se comparan con su signo y enteras.** Antes «SOAT – 3%», «SOAT +
+  3%» y «SOAT 3%» eran la misma copia, porque al comparar se quitaban los
+  signos. Y «$3.235.050» pasaba por «$3.235.050.000».
+- **Unos puntos suspensivos ya no se pueden saltar un «NO».** «…EN LA PRESENTE
+  CLÁUSULA… EXONERA A AURORA» decía lo contrario de la cláusula, y pasaba como
+  copia exacta.
+- **El número de la cláusula se lee en más formas:** «DECIMOCTAVA», «VIII»,
+  «15ª», «LA OCTAVA CLÁUSULA», «… Y LA PRIMERA, PARÁGRAFO TERCERO». Con el
+  contrato entre los soportes, el revisor ahora avisa cuando el texto es el
+  de otra cláusula.
+- **El nombre de la cláusula entre comillas no es una cita.** El prompt le
+  pide a la IA el identificador exacto («Acuerdo Tarifario 2025»), y salía
+  como cita falsa. Tampoco lo es «CLÁUSULA NOVENA DEL CONTRATO 12076-359-2025»,
+  ni una palabra sola. «N°» y «No.» son lo mismo.
+- **Regresión frente a producción, corregida.** La segunda ronda había
+  acotado de más la referencia de la norma. Citas verdaderas como «EL
+  ARTÍCULO 57 DE LA LEY 1438 DE 2011 DISPONE: …», «(MINSALUD)», «– TRÁMITE
+  DE GLOSAS:» o «MODIFICADO POR EL DECRETO 441 DE 2022» salían como
+  inventadas.
+  - Ahora se aceptan otra vez, pero el paréntesis tiene que ser el nombre
+    de la norma o una sigla corta.
+  - «(QUE OBLIGA A PAGAR TODO SIN GLOSA)» se sigue revisando.
+- **Las anotaciones se quitan solo con sus palabras.** «(SUBRAYADO FUERA DE
+  TEXTO Y SIN GLOSA ALGUNA)» se quitaba entera, y el agregado no se revisaba.
+- **El aviso al auditor dice la verdad en cada oración que se quita:**
+  - qué no coincidía;
+  - que las comillas no cierran;
+  - o que la cláusula no está cargada.
+
+  Si son varias, las nombra todas. Antes decía «una cláusula», nombraba
+  solo la primera y dejaba «».).».
+- **La oración se borra hasta el final de su última cita.** Antes, si la
+  segunda cita llevaba «S.A.» adentro, su final quedaba suelto en el escrito.
+- **Más rápido:** con 10 citas alteradas y 200 cláusulas, la limpieza tarda
+  0,2 segundos. La revisión había medido entre 1,3 y 3,4.
+
+**Comprobado en la tercera ronda:**
+- 47 pruebas nuevas. Con el código de antes fallan 41; las otras 6 son
+  guardas de lo que ya funcionaba (la rapidez, las comillas de adentro de
+  FOMAG, «Nº 5», el paréntesis inventado, el salto común y «…CINCO MIL»,
+  que la limpieza ya quitaba).
+- Los guiones con que los revisores reprodujeron cada hueco ya no lo
+  reproducen, salvo los dos que se anotan en PENDIENTE.
+- Se volvió a medir contra producción (#918) sobre los 292 escritos de las
+  baterías y el juego dorado, con la base vacía y con las cláusulas de la
+  semilla. Cambia 1 escrito, y es un acierto: el papel real de la 549506
+  (c08, FAMISANAR) pone entre comillas, como si fuera la cláusula Sexta, una
+  frase que la Sexta no dice.
+- Un paso atrás, a propósito. Por un momento se pidió la palabra completa
+  también al final de la cita, para ver «…CINCO MIL» donde el texto dice
+  «…CINCO MILLONES». Tres pruebas viejas lo frenaron: la regla del 07-10 dice
+  que una cita recortada al final vale aunque quede media palabra, porque el
+  prompt viejo cortaba los artículos en la letra 300. Se dejó como estaba.
+- Control local completo: VERDE (16.937 pruebas).
+
 #### PENDIENTE
 
 - **PARA DECIDIR (Yesid) — el prompt se contradice con las cláusulas.** El
@@ -109,10 +184,25 @@ la base».
 - **Nombres de entidad cortos o genéricos** («SALUD», «POLICIA») pueden tomar
   las cláusulas de otra entidad. Pasa igual en el prompt. Los nombres reales
   vienen del catálogo y no se vio ningún caso, pero queda anotado.
-- **Cláusulas que la limpieza nunca vio** (ya pasaba antes): comillas simples
-  rectas, o un punto entre «CLÁUSULA» y la comilla («CLÁUSULA 8.1»,
-  «CONTRATO NO. 0525 DICE: “…”»). El revisor de citas ve algunas de ellas,
-  pero no todas.
+- **Cláusulas que la limpieza no ve** (ya pasaba antes): la cita en el renglón
+  de abajo, tras una sigla («AURORA S.A. DICE:»), con un punto entre
+  «CLÁUSULA» y la comilla («CLÁUSULA 8.1»), con comillas al revés o con
+  comillas adentro. Desde la tercera ronda, el revisor de citas sí las ve y
+  deja el escrito NO LISTO si están alteradas: no pasan en silencio, pero no
+  se borran solas.
+- **El texto de la glosa entre comillas en la misma oración de una cláusula
+  bien copiada:** la limpieza borra la oración entera, porque no tiene la
+  glosa para comparar. El aviso ahora dice exactamente por qué. Arreglarlo
+  pide pasarle la glosa a la limpieza.
+- **«…CINCO MIL» donde la cláusula dice «…CINCO MILLONES»,** con el contrato
+  entre los soportes: el revisor acepta una cita recortada al final aunque
+  quede media palabra (regla del 07-10, batería del 06-10). Sin el contrato,
+  la limpieza la quita.
+- **Para mirar en la próxima repetición:** ahora el revisor revisa toda cita
+  de dos palabras o más en una oración que nombra una cláusula. Un término
+  entre comillas que no está en ninguna norma ni cláusula («GLOSA
+  EXTEMPORÁNEA») saldría como cita falsa. En los 292 escritos medidos no pasó
+  ninguna vez.
 
 #### LO QUE SIGUE
 
@@ -145,4 +235,21 @@ la base».
 - `app/services/repeticion_glosas.py`: el porqué de cada hallazgo nuevo se
   resta por (llave, detalle).
 - `tests/test_services/test_la_limpieza_respeta_las_clausulas_de_la_base.py`
-  (nueva).
+  (nueva; 135 pruebas con las tres rondas).
+- Tercera ronda, `citation_verifier.py`:
+  - `_emparejar` (pila de comillas, con caché), `comillas_de`,
+    `hay_comillas_sueltas`;
+  - `citas_de_clausula` con `_FIN_DE_ORACION_DE_LA_CITA` (no corta en «:\n»
+    ni en siglas) y bisección;
+  - `_cifras`, `_cifras_en_la_fuente`, `_cifra_distinta`,
+    `_negacion_saltada`, `_cifras_o_negacion_distintas`, `_de_otra_clausula`;
+  - `es_identificador_de_clausula` con `_SOLO_LA_REFERENCIA_DE_LA_CLAUSULA`;
+  - `_normalizar` con «ª» y `_MARCA_DE_NUMERO`; `_normalizadas`;
+  - `numeros_de_clausula_citados`: romanos, «DECIMOCTAVA», el ordinal antes,
+    «Y LA PRIMERA», sin leer dentro de otra cita;
+  - `_prefijo_de_referencia(con_cola)` con `_cola_de_la_referencia_valida`;
+  - `_ANOTACIONES_DE_QUIEN_CITA` solo con sus palabras.
+- Tercera ronda, `glosa_service.py`: la limpieza recorre las oraciones con
+  `finditer`, borra hasta el final de la última cita
+  (`_RE_RESTO_TRAS_LA_CITA`) y deja un motivo por oración;
+  `_aviso_de_clausulas_borradas` (nueva).
