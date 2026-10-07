@@ -34,23 +34,37 @@ soportes pendientes van primero con la planilla del 22-09 y su PDF. Si a una
 se le diera cierre de residuales antes, la glosa de soportes quedaría
 contestada con el texto de pertinencia y sin el soporte.
 
-**Lo que ya se corrió en VCO (07-10, de 11:00 a 11:08).** Van **3 de 10
-cerradas**. Primero se actualizó el índice de soportes con las carpetas
+**Lo que se corrió en VCO (07-10, de 11:00 a 11:34).** Las 10 quedaron
+**cerradas**, aunque la del piloto de la pasada 2 falta confirmarla con su
+salida. Primero se actualizó el índice de soportes con las carpetas
 `Y:\9.SEPTIEMBRE - SOPORTES RADICACION` y `Y:\8. AGOSTO 2026 - SOPORTES
 RADICACION`. Ese día el índice ganó 11.812 facturas, y las 3 de soportes
-aparecieron con su PDF (`PDX_900006037_HUS…pdf`). Las cuatro facturas
-estaban en «En Pausa», no en la Bolsa. El bot las encontró ahí solo, aunque
-tarda un minuto más en cada una.
+aparecieron con su PDF (`PDX_900006037_HUS…pdf`). Todas estaban en «En
+Pausa», no en la Bolsa. El bot las encontró ahí solo, aunque tarda un minuto
+más en cada una.
 
-| Factura | En VCO antes de correr | Qué se hizo | Cómo quedó |
-|---|---|---|---|
-| HUS0000551596 | 73 glosas, 1 sin contestar | La de soportes, con RE9901 y su PDX | **Cerrada** (piloto) |
-| HUS0000552185 | 45 glosas, 1 sin contestar | La de soportes, con RE9901 y su PDX | **Cerrada** |
-| HUS0000547360 | 249 glosas, 14 sin contestar | Las 10 de soportes, con RE9901 y su PDX | Abierta: le faltan sus 4 de calidad |
-| HUS0000545287 | 1.017 glosas, 455 sin contestar | Las 455, con el texto de la médica (RE9901), en 3 tandas | **Cerrada** |
+| Factura | Valor (trámite DGH) | Pasada | En VCO antes de correr | Qué se contestó | Cómo quedó |
+|---|---|---|---|---|---|
+| HUS0000551596 | $3.745.627 | 1 (piloto) | 73 glosas, 1 sin contestar | La de soportes, con RE9901 y su PDX | **Cerrada** |
+| HUS0000552185 | $3.290.707 | 1 | 45 glosas, 1 sin contestar | La de soportes, con RE9901 y su PDX | **Cerrada** |
+| HUS0000547360 | $12.398.152 | 1 y 2 | 249 glosas, 14 sin contestar | En la 1, las 10 de soportes con su PDX. En la 2, las 4 de calidad con el texto de pertinencia | **Cerrada** |
+| HUS0000545287 | $54.283.172 | 3 | 1.017 glosas, 455 sin contestar | Las 455, con el texto de la médica (RE9901), en 3 tandas | **Cerrada** |
+| HUS0000555837 | $14.420.651 | 2 | 158 glosas, 4 sin contestar | Las 4 de calidad, con el texto de pertinencia | **Cerrada** |
+| HUS0000556938 | $24.999.696 | 2 | 433 glosas, 1 sin contestar | La de calidad, con el texto de pertinencia | **Cerrada** |
+| HUS0000548817 | $14.549.918 | 2 | No se vio en la salida | Calidad, con el texto de pertinencia | **Cerrada**: el bot dio OK en las 6 de la corrida |
+| HUS0000550988 | $12.212.636 | 2 | No se vio en la salida | Igual | **Cerrada**: igual |
+| HUS0000552146 | $23.788.956 | 2 | No se vio en la salida | Igual | **Cerrada**: igual |
+| HUS0000556521 | $14.946.277 | 2 (piloto) | No se vio en la salida | Igual | **Falta confirmar**: no se vio la salida del piloto |
+| **Total** | **$178.635.792** | | | | |
 
-Los pantallazos de cierre quedaron en
-`D:\USUARIO CARTERA\Documents\CIERRES VCO 07-10-2026`.
+- El valor sale de sumar los renglones de cada trámite de DGH (los 10 PDF del
+  07-10). Todos los renglones son RE9901 con $0 aceptado.
+- La pasada 2 se corrió de 11:21 a 11:34. Donde se vio la cuenta, el portal
+  mostró justo las glosas de calidad que dejó el 22/23-09 (4, 1 y 4).
+- El bot solo dice OK cuando el portal confirma el «Terminar» y saca el
+  pantallazo.
+- Los pantallazos de cierre (`HUS…_cierre.png`, del 07/10/2026) quedaron en
+  `D:\USUARIO CARTERA\Documents\CIERRES VCO 07-10-2026`.
 
 **Un número que no es igual y por qué.** En VCO, HUS0000545287 tenía 455
 glosas sin contestar. En DGH tiene 414 renglones. No es un error. VCO cuenta
@@ -64,38 +78,41 @@ médica.
 
 #### PENDIENTE
 
-- **La pasada 2: 7 facturas**, con cierre de residuales y el texto de
-  pertinencia. Primero va el piloto con HUS556521, después las otras 6 juntas
-  (comandos en el chat del 07-10, sesión normal). El reporte del 22/23-09
-  confirma que lo único sin contestar en cada una era calidad. Estas son las
-  glosas que debe mostrar el bot en cada factura:
-
-  | Factura | Sin contestar (solo calidad) |
-  |---|---|
-  | HUS0000548817 | 3 |
-  | HUS0000550988 | 3 |
-  | HUS0000552146 | 2 |
-  | HUS0000555837 | 4 |
-  | HUS0000556521 | 1 |
-  | HUS0000556938 | 1 |
-  | HUS0000547360 | 4 (lo que dejó la pasada 1) |
-
-  Si una muestra más, hay que mirarla: las de más quedarían contestadas con
-  el texto de pertinencia.
+- **Confirmar el piloto HUS0000556521** y la cuenta de HUS0000548817,
+  550988 y 552146. Esas líneas de la pasada 2 no aparecen en la salida que
+  pegó el auditor. Debían mostrar 1, 3, 3 y 2 glosas sin contestar.
+- **El GI-33-5531-2026 para estas 10**, con fecha de notificación
+  07/10/2026 y medio PLATAFORMA (la fecha es la de los pantallazos). El
+  número es el que dio el auditor el 30-09 y se aplica tal cual (regla del
+  valor explícito). Ya se le avisó una vez que el 28-09 el 5531 fue el del
+  Dispensario y el 5532 el de COOSALUD.
+- **Ojo con el bot del GI (`tools/armar_gi_notificacion.py`).** El 28-09 armó
+  en `D:\USUARIO CARTERA\Documents\GI-33-5531-2026\` el paquete del
+  **Dispensario**: 26 pantallazos y su PDF. Si se corre ahora con
+  `--gi-coosalud GI-33-5531-2026` y la carpeta de siempre, el bot usa esa
+  misma carpeta. Rehace `GI-33-5531-2026.pdf` solo con las páginas de
+  COOSALUD, y **el PDF del Dispensario se pierde**. Los pantallazos del
+  Dispensario se quedan en SOPORTES, pero fuera del PDF. Se le avisó en el
+  chat del 07-10. Para usar el bot hay que darle otra carpeta con `--raiz` y
+  buscar los pantallazos con `--buscar-tambien`. Otra salida es poner a mano
+  el GI de las 10. Arreglar el bot para que no reemplace el paquete de otra
+  entidad queda por decidir.
+- **De las 16 de la hoja roja del 30-09 quedan 6 sin pantallazo de cierre:**
+  HUS0000535113, 537965, 543996, 545250, 544998 y 547990. El auditor no las
+  puso en el zip del 07-10, que traía las que seguían abiertas. Así que lo
+  más probable es que ya estén cerradas en VCO, pero no se ha comprobado. Si
+  lo están, el bot ya no les puede sacar pantallazo: no aparecen ni en la
+  Bolsa ni en «En Pausa».
 - **DGH**: los renglones de calidad de las 7 mixtas quedaron con el texto de
   tarifas. Decidir si se corrigen con el Ing. Si se corrige algo, se sube el
   archivo COMPLETO.
-- **El GI de estas facturas:** el auditor pidió el 30-09 el
-  **GI-33-5531-2026** y es el que se aplica (regla del valor explícito). Ya
-  se le avisó una vez que el 28-09 el 5531 fue el del Dispensario y el 5532
-  el de COOSALUD.
 
 #### LO QUE SIGUE
 
-Correr la pasada 2. Después, con los reportes CSV de las pasadas, poner el GI
-a las que cierren. Ya están los de la 1 y la 3 (`vco_paso1_piloto.csv`,
-`vco_paso1_soportes.csv` y `vco_paso3_545287.csv`, en Descargas). El bot del
-GI encuentra solo los pantallazos `HUS…_cierre.png`.
+Ponerles el GI-33-5531-2026 a las 10, por el camino que escoja el auditor.
+Los reportes de las pasadas están en Descargas: `vco_paso1_piloto.csv`,
+`vco_paso1_soportes.csv`, `vco_paso2_piloto.csv`, `vco_paso2_calidad.csv` y
+`vco_paso3_545287.csv`.
 
 #### CHANGELOG
 
