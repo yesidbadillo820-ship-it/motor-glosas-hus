@@ -4871,6 +4871,9 @@ async def _procesar_fila_en_background(
             tabla_excel=texto_glosa,
             numero_factura=fila_data.get("factura"),
             numero_radicado=servicio_id,
+            # Las del lote (ver `importar_glosas_masiva`).
+            fecha_radicacion=fila_data.get("fecha_radicacion") or None,
+            fecha_recepcion=fila_data.get("fecha_recepcion") or None,
         )
 
         from app.services.tarifa_lookup_service import pre_lookup_tarifa
@@ -4939,6 +4942,7 @@ async def _procesar_fila_en_background(
                 score=resultado.score,
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
+                fecha_recepcion=data.fecha_recepcion,
                 **kwargs_extra,
             )
         except TypeError:
@@ -4957,6 +4961,7 @@ async def _procesar_fila_en_background(
                 score=resultado.score,
                 numero_radicado=servicio_id,
                 factura=fila_data.get("factura"),
+                fecha_recepcion=data.fecha_recepcion,
             )
 
         logger.info(f"[{req_id}] Fila {fila_data['fila']} procesada: {resultado.codigo_glosa}")
@@ -5223,6 +5228,16 @@ async def importar_glosas_masiva(
         lote_id = None
 
     for fila_data in filas:
+        # 07-10-2026 (repetición de las glosas grabadas: 143 glosas del
+        # Dispensario sin fecha). Las fechas que el auditor escribe para el
+        # lote no le llegaban al motor: el análisis de cada fila salía sin
+        # ellas, el motor no sabía qué contrato regía y, desde el 05-10, cada
+        # glosa de tarifa quedaba NO LISTO por «falta la fecha del servicio».
+        # Van dentro de la fila para que también viajen en el reintento.
+        if request.fecha_radicacion:
+            fila_data["fecha_radicacion"] = request.fecha_radicacion
+        if request.fecha_recepcion:
+            fila_data["fecha_recepcion"] = request.fecha_recepcion
         background_tasks.add_task(
             _procesar_fila_en_background,
             fila_data,

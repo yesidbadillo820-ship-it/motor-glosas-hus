@@ -94,6 +94,11 @@ def parrafo() -> str:
     return TEXTO
 
 
+# Lo que cierra una cita o un paréntesis: va con su oración, como en
+# `glosa_service._antes_de_la_peticion`.
+_CIERRES_DE_CITA = "”\"»’')]"
+
+
 def con_el_parrafo(argumento: str) -> str:
     """El argumento con el párrafo del área en su lugar: cerrando la argumentación.
 
@@ -118,6 +123,13 @@ def con_el_parrafo(argumento: str) -> str:
     ancla = anclas[-1]
     fines_antes = list(_RE_FIN_ORACION.finditer(argumento, 0, ancla.start()))
     inicio = fines_antes[-1].end() if fines_antes else 0
+    # 07-10-2026 (repetición de las glosas grabadas, #226, Dispensario). La
+    # oración de antes terminaba en una cita: «…SOAT VIGENTE.” EN ESE ORDEN DE
+    # IDEAS, SE SOLICITA…». El fin de oración es el punto, y la comilla que
+    # cierra la cita se iba con la petición que se cambia: la cita quedaba
+    # abierta y el revisor de citas dejaba de verla. La comilla es de su oración.
+    while inicio < len(argumento) and argumento[inicio] in _CIERRES_DE_CITA:
+        inicio += 1
     fin_peticion = _RE_FIN_ORACION.search(argumento, ancla.end())
     fin = fin_peticion.end() if fin_peticion else len(argumento)
     antes = argumento[:inicio].rstrip()

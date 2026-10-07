@@ -284,8 +284,13 @@ class TestFix2DescomillarCitasFalsas:
     @pytest.mark.asyncio
     async def test_analizar_nunca_entrega_cita_falsa_textual(self, monkeypatch):
         """End-to-end del camino legacy (QG OFF — la causa (a) del leak):
-        la IA devuelve la cita inventada y el dictamen FINAL sale sin las
-        comillas, con la paráfrasis neutra."""
+        la IA devuelve la cita inventada y el dictamen FINAL no se puede
+        radicar.
+
+        07-10-2026 (decisión de Yesid): ya no se vuelve paráfrasis sin
+        comillas —eso dejaba escritos «LISTO» con frases rotas y con lo
+        inventado adentro—. La cita se queda como está, con su hallazgo grave,
+        y el escrito sale NO LISTO."""
         monkeypatch.delenv("QUALITY_GATE_ENABLED", raising=False)
         monkeypatch.delenv("TOOL_USE_HABILITADO", raising=False)
         from app.services.glosa_service import GlosaService
@@ -313,19 +318,15 @@ class TestFix2DescomillarCitasFalsas:
             valor_aceptado="0",
         )
         resultado = await servicio.analizar(data, contratos_db={})
-        assert f"«{CITA_FALSA_OSTEOSINTESIS}»" not in resultado.dictamen
-        # Ronda 17 (26-jun-2026): la frase neutra "en los términos de" se
-        # normaliza a sentence case por _normalizar_mayusculas_sostenidas
-        # aplicado a arg_ia antes del HTML wrap (Bug L ronda 14 reforzado).
-        # Antes el assert pedía "EN LOS TÉRMINOS DE" en MAYÚSCULAS sostenidas;
-        # el comportamiento institucional ahora es sentence case para
-        # darle pinta profesional al dictamen.
-        assert "en los términos de" in resultado.dictamen.lower()
-        if resultado.verificacion_citas:
-            assert not any(
-                i["tipo"] == "CITA_LITERAL_FALSA"
-                for i in resultado.verificacion_citas.get("issues", [])
-            )
+        from app.services.glosa_service import _bloqueos_para_radicar
+
+        assert "en los términos de" not in resultado.dictamen.lower()
+        assert any(
+            i["tipo"] == "CITA_LITERAL_FALSA" and i["severidad"] == "ALTA"
+            for i in (resultado.verificacion_citas or {}).get("issues", [])
+        )
+        motivos = _bloqueos_para_radicar(resultado.dictamen, resultado.verificacion_citas)
+        assert any("GRAVE" in m for m in motivos), motivos
 
 
 # ════════════════════════════════════════════════════════════════════
