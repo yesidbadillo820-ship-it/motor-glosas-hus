@@ -97,12 +97,28 @@ médica.
   buscar los pantallazos con `--buscar-tambien`. Otra salida es poner a mano
   el GI de las 10. Arreglar el bot para que no reemplace el paquete de otra
   entidad queda por decidir.
-- **De las 16 de la hoja roja del 30-09 quedan 6 sin pantallazo de cierre:**
-  HUS0000535113, 537965, 543996, 545250, 544998 y 547990. El auditor no las
-  puso en el zip del 07-10, que traía las que seguían abiertas. Así que lo
-  más probable es que ya estén cerradas en VCO, pero no se ha comprobado. Si
-  lo están, el bot ya no les puede sacar pantallazo: no aparecen ni en la
-  Bolsa ni en «En Pausa».
+- **Siguen pendientes en VCO otras 48 facturas** ($14.829.202 glosados). El
+  auditor pegó la lista sacada del portal el 07-10, en la tarde. Todas
+  tienen factura del 09/07 al 02/08 y se radicaron del 04/08 al 11/08.
+  - **5 son médicas del paquete del 07-09**, de las 16 de la hoja roja del
+    30-09: HUS0000535113 (DGH 190950, $2.466.020, ZULAY GONZALEZ), 537965
+    (191079, $1.326.510, LAURA DIAZ), 543996 (191390, $3.208.720), 545250
+    (191427, $438.400) y 544998 (191419, $438.400), estas tres de LEIDY
+    SANGUINO. En DGH su respuesta entró con los MASIVO del 18-09. Se
+    cierran como la HUS0000545287: con el texto de la médica que sale de su
+    trámite de DGH.
+    **Corrección:** en este archivo se había dicho que «lo más probable» era
+    que ya estuvieran cerradas. No lo estaban.
+  - **Las otras 43 no aparecen en ningún registro del proyecto**
+    ($6.951.152). En 26 la glosa es el 17 % del valor de la factura; en 6, el
+    100 %. Para saber qué hizo el robot con cada una se le entregó al auditor
+    el comando de `tools/buscar_gi_facturas.py`, que solo mira y no toca el
+    portal. La lista es `lista_pendientes_48.txt`.
+  - El paquete del 07-09 tenía plazo en el portal hasta el 14/09, según esta
+    bitácora. El portal todavía recibe la respuesta: HUS0000545287 era de
+    ese paquete y se cerró hoy.
+- **HUS0000547990** ($182.930, vencía el 06/10) no está en la lista de
+  pendientes del portal, pero tampoco tiene pantallazo de cierre.
 - **DGH**: los renglones de calidad de las 7 mixtas quedaron con el texto de
   tarifas. Decidir si se corrigen con el Ing. Si se corrige algo, se sube el
   archivo COMPLETO.
