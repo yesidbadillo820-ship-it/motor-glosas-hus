@@ -532,6 +532,35 @@ versión viva.**
   - Probado en el navegador: 21 encendidos al primer segundo, 15 a los
     8 s, 8 a los 15 s y 0 a los 26 s, sin errores en PC ni en celular.
 
+**07-10-2026, 15:50 a 19:25: las cinco viñetas, otra vez en el dibujo.**
+- **Diseño** con un flujo de 10 agentes: un diseñador y un revisor
+  adversarial por viñeta, contra el guion.
+  - Cada viñeta tiene su mapa de composición hecho por código y su
+    trabajo para el generador, en `scratchpad/cap1/gen/correccion/`.
+  - Los revisores corrigieron, entre otras cosas, un globo que caía
+    sobre la mano de Nerea en p4.3 y un «cielo vacío» que habría borrado
+    el humo en p8.2.
+- **Dibujo:** con AMX, unos 4,5 minutos por candidata. Hubo segundos
+  intentos donde hizo falta.
+- **Escogidas** (las razones están en `decisiones_vinetas.json` y en
+  `correccion/revision_dibujo/notas.md`):
+  - **p12.2: h s4343.** Nerea de espaldas en primer plano y Alejandro de
+    frente.
+  - **p8.2: h s4312.** Nerea diminuta ante el cielo negro y el humo.
+  - **p4.3: i s4306.** Alejandro de espaldas en primer plano y Nerea
+    anciana con las manos abiertas. En la tanda h, el moño de Nerea se le
+    pasaba a la figura de espaldas.
+  - **p10.2: i s4327.** Una sola hoja visible, flotando a su derecha. En
+    la tanda h, la hoja salía como un parche de la túnica.
+  - **p11.1:** tercer intento en curso (tanda j). En la h, el mejor
+    Alejandro traía al fondo un edificio gótico con una figura sobre una
+    tarima.
+- **Ya armadas en sus páginas** (4, 8, 10 y 12), con 0 avisos:
+  - Se movieron las zonas de no tapar a las caras nuevas.
+  - Se corrieron dos textos: un globo en p4.3 y una cartela en p10.2.
+  - En `maqueta.json` se editó solo cada bloque, para no reformatear el
+    archivo entero.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
