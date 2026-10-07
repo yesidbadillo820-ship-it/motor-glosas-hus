@@ -51,7 +51,13 @@
    "negativo_extra": "cleavage, revealing clothes, large breasts, bikini armor, midriff, thighhighs, loli, makeup, lipstick, braid, twin braids, helmet, armor, tiara",
    "resolucion": "retrato 896x1152 · cuerpo entero 768x1344",
    "semilla_sugerida": 1401,
-   "notas_es": "'braid, twin braids' va en el negativo porque la ficha dice melena sin trenzar y el modelo le pone trenzas 'celtas' por costumbre. Las cicatrices de látigo de la espalda no van en la base: de frente no se ven, y pedirlas hace que el modelo la desvista. Para la escena en que se reabren use 'from behind, torn tunic, whip scars on back, blood' (la túnica rasgada, no la espalda desnuda). Desde el Arco 5 agregue 'blind left eye, white eye, trembling hands'. Si sale demasiado joven, suba a (mature female:1.3). Sin probar con imagen."
+   "notas_es": "'braid, twin braids' va en el negativo porque la ficha dice melena sin trenzar y el modelo le pone trenzas 'celtas' por costumbre. Las cicatrices de látigo de la espalda no van en la base: de frente no se ven, y pedirlas hace que el modelo la desvista. Para la escena en que se reabren use 'from behind, torn tunic, whip scars on back, blood' (la túnica rasgada, no la espalda desnuda). Desde el Arco 5 agregue 'blind left eye, white eye, trembling hands'. Si sale demasiado joven, suba a (mature female:1.3). Sin probar con imagen.",
+   "referencia_aprobada": {
+    "imagen": "referencias/boudica_s1404.webp",
+    "semilla": 1404,
+    "como_se_hizo": "prompt_retrato + sufijo_manga_bn, negativo común + negativo_extra + sin color; 896x1152, Euler a, 28 pasos, CFG 5, en la máquina local (generador del piloto del capítulo 1), pasada a gris.",
+    "nota_es": "ESCOGIDA POR CLAUDE con la delegación del autor (06-10-2026: «confío en ti y que escogerás las mejores»), entre cuatro. Razón: es la que más se ajusta a la ficha (cicatriz en la cara, pecas, mandíbula marcada, torque, broche del manto, ojos verdes) y la que más aparenta los cuarenta y tantos; las otras se veían más jóvenes, y la 1402 resaltaba el pecho. El autor puede cambiarla. Se usa como cara de referencia (IP-Adapter plus-face, escala 0.4, recorte [220,180,720,680] de la imagen original de 896x1152)."
+   }
   },
   {
    "id": "anibal_barca",
@@ -273,7 +279,13 @@
    "negativo_extra": "1girl, female, feminine, androgynous, bishounen, genderswap, breasts, long eyelashes, makeup, lipstick, blush stickers, shota, armor, weapon, sword, old man, beard",
    "resolucion": "retrato 896x1152 · cuerpo entero 832x1216",
    "semilla_sugerida": 4201,
-   "notas_es": "Es el que más fácil sale como adolescente o como 'chico lindo': por eso lleva (adult male:1.2) y 'adam's apple', y en los negativos 'shota, child, bishounen'. No le ponga 'mature male', porque lo envejece de más. Si quiere el cuaderno en vez de la tablilla, cambie 'holding clay tablet' por 'holding notebook'. Sin probar con imagen."
+   "notas_es": "Es el que más fácil sale como adolescente o como 'chico lindo': por eso lleva (adult male:1.2) y 'adam's apple', y en los negativos 'shota, child, bishounen'. No le ponga 'mature male', porque lo envejece de más. Si quiere el cuaderno en vez de la tablilla, cambie 'holding clay tablet' por 'holding notebook'. Sin probar con imagen.",
+   "referencia_aprobada": {
+    "imagen": "referencias/tobias_s4204.webp",
+    "semilla": 4204,
+    "como_se_hizo": "prompt_retrato + sufijo_manga_bn, negativo común + negativo_extra + sin color; 896x1152, Euler a, 28 pasos, CFG 5, en la máquina local (generador del piloto del capítulo 1), pasada a gris.",
+    "nota_es": "DECIDIDO POR EL AUTOR (06-10-2026): escogió la semilla 4204 entre cuatro. Es la cara de Tobías en todas las viñetas: se usa como cara de referencia (IP-Adapter plus-face, escala 0.4, recorte de la cara [180,160,700,680] de la imagen original de 896x1152)."
+   }
   },
   {
    "id": "yuko_nakano",

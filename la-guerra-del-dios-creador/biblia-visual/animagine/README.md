@@ -83,3 +83,9 @@ Los pasos casilla por casilla están arriba en la página del taller.
 - **La cara de Nerea es la de la semilla 4103** (`referencias/nerea_s4103.webp`),
   escogida entre cuatro retratos: mira de frente, con el libro en la mano y
   los ojos filosos.
+- **La cara de Tobías es la de la semilla 4204** (`referencias/tobias_s4204.webp`),
+  escogida entre cuatro: asustado pero firme, con los dos ojos a la vista.
+- **La cara de Boudica es la de la semilla 1404** (`referencias/boudica_s1404.webp`).
+  La escogió Claude, porque el autor le delegó la escogencia («confío en
+  ti»). Es la que más se ajusta a la ficha: cicatriz, pecas, torque y edad
+  madura. El autor puede cambiarla.
