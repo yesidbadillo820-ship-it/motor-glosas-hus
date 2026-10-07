@@ -973,21 +973,28 @@ class TestLaTerceraRondaLasCifrasYLosSaltos:
         assert _graves_de_cita(exacta, "AURORA") == []
 
     @pytest.mark.parametrize(
-        "cita,dice",
+        "cita,dice,revisor",
         [
             (
                 "POR LA SUMA DE TRES MIL DOSCIENTOS TREINTA Y CINCO MILLONES CINCUENTA MIL PESOS "
                 "MCTE ($3.235.050)",
                 "3.235.050.000",
+                1,
             ),
+            # El revisor de citas acepta la cita recortada al final, aunque quede
+            # media palabra (regla del 07-10, batería del 06-10: el prompt viejo
+            # cortaba los artículos en la letra 300). Por eso «…CINCO MIL» donde
+            # dice «…CINCO MILLONES» solo lo quita la limpieza, que pide copia
+            # exacta. Queda anotado en la bitácora.
             (
                 "EL VALOR DEL PRESENTE CONTRATO ES POR LA SUMA DE TRES MIL DOSCIENTOS TREINTA Y "
                 "CINCO MIL",
                 "MILLONES",
+                0,
             ),
         ],
     )
-    def test_la_cifra_recortada(self, base, cita, dice):
+    def test_la_cifra_recortada(self, base, cita, dice, revisor):
         base(_fila("DISPENSARIO MEDICO", "SEGUNDA", SEGUNDA_440))
         escrito = _escrito(cita, antes="LA CLÁUSULA SEGUNDA DEL CONTRATO DICE: ")
         diferencias: list = []
@@ -995,7 +1002,7 @@ class TestLaTerceraRondaLasCifrasYLosSaltos:
             escrito, SIN_CONTRATO, eps="DISPENSARIO MEDICO", diferencias=diferencias
         )[1]
         assert dice in diferencias[0]
-        assert len(_graves_de_cita(escrito, "DISPENSARIO MEDICO")) == 1
+        assert len(_graves_de_cita(escrito, "DISPENSARIO MEDICO")) == revisor
 
     def test_los_puntos_suspensivos_que_se_comen_el_no(self, base):
         base(*_de_la_semilla("AURORA"))
@@ -1033,22 +1040,6 @@ class TestLaTerceraRondaLasCifrasYLosSaltos:
         )
         assert _clausulas_transcritas_sin_respaldo(escrito, SIN_CONTRATO, eps="POSITIVA")[1] == []
         assert _graves_de_cita(escrito, "POSITIVA") == []
-
-    def test_la_palabra_cortada_al_final_de_la_cita(self):
-        """B03-2 y N13-2: el prompt cortaba el artículo en la letra 300 y la IA lo
-        citaba así («…EN LA SECUE»). El prompt ya corta en palabra completa; el
-        revisor, ahora, mira la palabra completa a los dos lados."""
-        from app.services.citation_verifier import verificar_citas
-        from app.services.normativa_completa import _TODAS_LAS_NORMAS
-
-        cortada = _TODAS_LAS_NORMAS["RESOLUCION 1995 DE 1999"]["articulos"]["3"]["texto"][:300]
-        escrito = f"LA RESOLUCIÓN 1995 DE 1999, ART. 3, ESTABLECE «{cortada.upper()}»."
-        graves = [
-            i
-            for i in verificar_citas(escrito, eps="ADRES", evidencia="")["issues"]
-            if i["severidad"] == "ALTA"
-        ]
-        assert len(graves) == 1 and "SECUENCIA" in graves[0]["detalle"]
 
 
 class TestLaTerceraRondaElNumeroDeLaClausula:

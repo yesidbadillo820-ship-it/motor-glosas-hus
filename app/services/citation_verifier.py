@@ -167,13 +167,11 @@ def _esta_en_lo_leido(cita: str, leido_normalizado: str) -> bool:
     """
     if not leido_normalizado:
         return False
-    # Con palabras completas (3.ª ronda: «…CINCO MIL» estaba en «…CINCO MILLONES»).
-    relleno = f" {leido_normalizado} "
-    if f" {_normalizar(cita)} " in relleno:
+    if _normalizar(cita) in leido_normalizado:
         return True
     pedazos = [_normalizar(p) for p in _CORTES_DE_TRANSCRIPCION.split(cita)]
     largos = [p for p in pedazos if len(p.split()) >= 3]
-    return len(pedazos) > 1 and bool(largos) and all(f" {p} " in relleno for p in largos)
+    return len(pedazos) > 1 and bool(largos) and all(p in leido_normalizado for p in largos)
 
 
 def _un_aviso_por_hallazgo(issues: list[dict]) -> list[dict]:
@@ -1720,9 +1718,9 @@ def _pedazo_que_no_esta(
         if entera:
             if not any(c.isalpha() for c in pn) or _TROZO_DE_REFERENCIA.match(pedazo):
                 continue
-            # Palabra completa a los dos lados (3.ª ronda: «…CINCO MIL» estaba al
-            # comienzo de «…CINCO MILLONES»).
-            if f" {pn} " in relleno or _esta_en_lo_leido(pedazo, leido):
+            if (f" {pn} " in relleno if corto else f" {pn}" in relleno) or _esta_en_lo_leido(
+                pedazo, leido
+            ):
                 continue
             return pedazo
         if corto:
