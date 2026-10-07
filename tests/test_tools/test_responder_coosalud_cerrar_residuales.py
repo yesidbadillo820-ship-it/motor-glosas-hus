@@ -105,7 +105,7 @@ def portal(rgc, monkeypatch):
     return caja
 
 
-def _procesar(rgc, evidencias):
+def _procesar(rgc, evidencias, texto_residuales=None):
     return rgc.procesar_factura(
         _PageFalsa(),
         "HUS0000531879",
@@ -114,6 +114,7 @@ def _procesar(rgc, evidencias):
         indice=None,
         evidencias=evidencias,
         cerrar_residuales=True,
+        texto_residuales=texto_residuales,
     )
 
 
@@ -177,6 +178,24 @@ def test_solo_fantasma_confirma_sin_responder_nada(rgc, portal, tmp_path):
     assert reg["estado"] == "OK"
 
 
+def test_texto_propio_reemplaza_al_generico(rgc, portal, tmp_path):
+    # Caso HUS0000545287 (07-10-2026): la médica ya escribió la respuesta de la
+    # factura; las residuales deben llevar ESE texto, no el genérico.
+    portal["estados"] = {"1": "RESPONDIDA", "2": "SIN RESPUESTA", "3": "SIN RESPUESTA"}
+    reg = _procesar(rgc, tmp_path, texto_residuales="RESPUESTA CLINICA DE LA MEDICA")
+    assert [r["obs"] for r in portal["respondidos"]] == ["RESPUESTA CLINICA DE LA MEDICA"]
+    assert portal["respondidos"][0]["cod"] == "RE9901"
+    assert set(portal["respondidos"][0]["ids"]) == {"2", "3"}
+    assert portal["termino"] is True
+    assert reg["estado"] == "OK"
+
+
+def test_sin_texto_propio_sigue_el_generico(rgc, portal, tmp_path):
+    portal["estados"] = {"1": "SIN RESPUESTA"}
+    _procesar(rgc, tmp_path, texto_residuales=None)
+    assert portal["respondidos"][0]["obs"] == rgc.TEXTO_GENERICO_RESIDUALES
+
+
 class TestArgumentos:
     """--cerrar-residuales puede correr SIN --excel; no va con --solo-terminar."""
 
@@ -226,3 +245,58 @@ class TestArgumentos:
         monkeypatch.setattr(m, "_exigir_playwright", lambda: None)
         monkeypatch.setattr(m, "cargar_credenciales", lambda: ("u", "p"))
         assert m.main() == 1
+
+    def _main(self, rgc, monkeypatch, argv):
+        monkeypatch.setattr(sys, "argv", argv)
+        import responder_glosas_coosalud as m
+
+        monkeypatch.setattr(m, "_exigir_playwright", lambda: None)
+        monkeypatch.setattr(m, "cargar_credenciales", lambda: ("u", "p"))
+        return m.main()
+
+    def test_texto_residuales_sin_cerrar_residuales_es_error(self, rgc, monkeypatch, tmp_path):
+        txt = tmp_path / "medica.txt"
+        txt.write_text("RESPUESTA", encoding="utf-8")
+        argv = ["responder_glosas_coosalud.py", "--solo", "HUS1", "--texto-residuales", str(txt)]
+        assert self._main(rgc, monkeypatch, argv) == 1
+
+    def test_texto_residuales_archivo_inexistente_es_error(self, rgc, monkeypatch, tmp_path):
+        argv = [
+            "responder_glosas_coosalud.py",
+            "--cerrar-residuales",
+            "--solo",
+            "HUS1",
+            "--texto-residuales",
+            str(tmp_path / "no_existe.txt"),
+        ]
+        assert self._main(rgc, monkeypatch, argv) == 1
+
+    def test_texto_residuales_vacio_es_error(self, rgc, monkeypatch, tmp_path):
+        txt = tmp_path / "vacio.txt"
+        txt.write_text("   \n  ", encoding="utf-8")
+        argv = [
+            "responder_glosas_coosalud.py",
+            "--cerrar-residuales",
+            "--solo",
+            "HUS1",
+            "--texto-residuales",
+            str(txt),
+        ]
+        assert self._main(rgc, monkeypatch, argv) == 1
+
+    def test_texto_residuales_valido_arranca(self, rgc, monkeypatch, tmp_path):
+        txt = tmp_path / "medica.txt"
+        txt.write_text("RESPUESTA\n  DE LA MEDICA", encoding="utf-8")
+        capt = self._main_hasta_navegador(
+            rgc,
+            monkeypatch,
+            [
+                "responder_glosas_coosalud.py",
+                "--cerrar-residuales",
+                "--solo",
+                "HUS545287",
+                "--texto-residuales",
+                str(txt),
+            ],
+        )
+        assert capt.get("llego_al_navegador"), "con un texto válido debía arrancar"
