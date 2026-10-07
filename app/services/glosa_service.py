@@ -5619,7 +5619,12 @@ def _clausulas_cargadas(eps: str = "") -> set[str]:
         try:
             q = db.query(ClausulaContrato.numero_clausula)
             if eps:
-                q = q.filter(ClausulaContrato.eps == eps.upper())
+                # Con el mismo nombre de entidad que el prompt y el revisor de
+                # citas (07-10-2026): «COMPENSAR EPS» encuentra «COMPENSAR».
+                from app.services.citation_verifier import eps_de_las_clausulas
+
+                guardadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
+                q = q.filter(ClausulaContrato.eps == eps_de_las_clausulas(eps, guardadas))
             return {str(n).strip().upper() for (n,) in q.all() if n}
         finally:
             db.close()
@@ -6721,7 +6726,7 @@ _RE_ES_CITA_DE_NORMA = re.compile(
 
 
 def _clausulas_transcritas_sin_respaldo(
-    dictamen: str, contexto_pdf: str
+    dictamen: str, contexto_pdf: str, eps: Optional[str] = None
 ) -> "tuple[str, list[str]]":
     """Borra las cláusulas que el dictamen transcribe sin haberlas leído.
 
@@ -6737,7 +6742,17 @@ def _clausulas_transcritas_sin_respaldo(
 
     Las citas de NORMAS no entran acá. El dictamen transcribe el Art. 17 de la
     Ley 1751 a diario y está bien: esa norma está en el corpus y se verifica
-    contra él. Lo que no se puede verificar contra nada es una cláusula.
+    contra él.
+
+    Tampoco las cláusulas que están en la base del motor para esa entidad
+    (`eps`). Decisión de Yesid, 07-10-2026: «que respete las cláusulas que
+    están en la base». El motor se las dio a la IA para que las citara
+    textualmente, así que la IA sí las leyó; y el revisor de citas las
+    comprueba contra ese mismo texto. Si la copia no es exacta, el revisor lo
+    dice y el escrito queda NO LISTO. Borrarlas y escribir «inventar la
+    redacción de una cláusula» era acusar en falso, y desde que el #912 retiró
+    la red que les quitaba las comillas pasaba más (#174 y #305 de la
+    repetición del 07-10).
     """
     if not dictamen:
         return dictamen, []
@@ -6756,6 +6771,14 @@ def _clausulas_transcritas_sin_respaldo(
         return dictamen, []
 
     borrados: list[str] = []
+    _de_la_base: list[tuple[str, str]] = []
+    if eps:
+        try:
+            from app.services.citation_verifier import textos_de_las_clausulas
+
+            _de_la_base = textos_de_las_clausulas(eps)
+        except Exception as _e_base:  # noqa: BLE001 — sin la base, se limpia como antes
+            logger.debug(f"[CLAUSULA-INVENTADA] no se pudo leer la base: {_e_base}")
 
     def _borrar(m: "re.Match[str]") -> str:
         frag = m.group(0).strip()
@@ -6770,6 +6793,12 @@ def _clausulas_transcritas_sin_respaldo(
         )
         if _RE_ES_CITA_DE_NORMA.search(frag[:_hasta_las_comillas]):
             return m.group(0)
+        # La cláusula está en la base: la IA la recibió del motor (07-10-2026).
+        if _de_la_base:
+            from app.services.citation_verifier import cita_de_clausula_cargada
+
+            if cita_de_clausula_cargada(m.group("cita"), _de_la_base):
+                return m.group(0)
         # La petición nunca se va con la cláusula (25-09-2026, GL-4639). Se
         # busca fuera de las comillas: adentro es texto de la cláusula.
         texto_m = m.group(0)
@@ -16457,15 +16486,16 @@ class GlosaService:
             # 01-09-2026 (PRUEBA 3) — CLÁUSULAS TRANSCRITAS QUE NADIE LEYÓ.
             try:
                 _dict_sin_clausulas, _clau_borradas = _clausulas_transcritas_sin_respaldo(
-                    dictamen, contexto_pdf or ""
+                    dictamen, contexto_pdf or "", eps=str(data.eps or "")
                 )
                 if _clau_borradas:
                     dictamen = _dict_sin_clausulas
                     _correcciones.append(
                         "Quité del escrito el texto de una cláusula que el dictamen "
-                        "decía transcribir sin que ese contrato estuviera entre los "
-                        "soportes. Inventar la redacción de una cláusula es lo mismo "
-                        "que le reprochamos a la entidad, y expone al hospital."
+                        "decía transcribir: ese contrato no estaba entre los soportes "
+                        "y la cláusula no está entre las cargadas en el motor. "
+                        "Inventar la redacción de una cláusula es lo mismo que le "
+                        "reprochamos a la entidad, y expone al hospital."
                     )
                     logger.warning(f"[CLAUSULA-INVENTADA] borradas: {len(_clau_borradas)}")
             except Exception as _e_ci:

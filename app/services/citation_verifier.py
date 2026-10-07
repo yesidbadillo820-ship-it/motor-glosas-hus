@@ -22,7 +22,7 @@ no manda el dictamen a ciegas con citas inventadas.
 import re
 import unicodedata
 import logging
-from typing import Optional
+from typing import NamedTuple, Optional
 
 from app.core.tz import ahora_utc
 
@@ -645,7 +645,7 @@ def eps_de_las_clausulas(eps: str, guardadas) -> str:
     return eps_q
 
 
-def _textos_de_las_clausulas(eps: Optional[str] = None) -> list[tuple[str, str]]:
+def textos_de_las_clausulas(eps: Optional[str] = None) -> list[tuple[str, str]]:
     """(número de la cláusula, texto literal) de las cláusulas del contrato.
 
     Si se pasa `eps`, solo las de esa entidad, con el mismo nombre que las
@@ -685,7 +685,7 @@ def _corpus_clausulas_contrato(eps: Optional[str] = None) -> str:
 
     Retorna string normalizado vacio si no hay clausulas o si la BD falla.
     """
-    return " ".join(_normalizar(t) for _numero, t in _textos_de_las_clausulas(eps))
+    return " ".join(_normalizar(t) for _numero, t in textos_de_las_clausulas(eps))
 
 
 def _pedazos_de_la_cita(cita: str) -> list[str]:
@@ -741,7 +741,7 @@ def _fuentes_del_corpus(normas: dict, eps: Optional[str]) -> list[tuple[str, str
         for campo in ("texto", "ratio_literal", "extracto_judicial"):
             if n.get(campo):
                 fuentes.append((str(clave), "la norma", str(n[campo])))
-    for numero, texto in _textos_de_las_clausulas(eps):
+    for numero, texto in textos_de_las_clausulas(eps):
         nombre = f"la cláusula {numero} del contrato" if numero else "el contrato"
         fuentes.append((nombre, "el contrato", texto))
     try:
@@ -766,21 +766,30 @@ def _donde_se_aparta(pedazo: str, corpus: str, fuentes) -> Optional[str]:
         return None
 
 
-def _donde_se_aparta_la_cita(pedazo: str, corpus: str, fuentes) -> Optional[str]:
-    """Dónde se aparta la cita del texto real que copia, y qué dice ahí ese texto.
+class _Origen(NamedTuple):
+    """De dónde salió un trozo de cita y dónde se aparta (`_origen_de_la_cita`)."""
 
-    07-10-2026 (segunda repetición de las glosas grabadas). El aviso decía
-    «puede ser una cita inventada» también de las citas casi literales: el
-    art. 87 del Decreto 2423 con «UNA» donde la norma dice «ALGUNA», la
-    cláusula segunda del Dispensario sin la palabra «LEGALES». El auditor
-    tenía que ir a buscar la norma para saber qué cambiar.
+    nombre: str  # «el art. 87 del DECRETO 2423 DE 1996», «la cláusula SEGUNDA del contrato»
+    clase: str  # «la norma» o «el contrato»
+    original: str  # el texto real, con sus tildes
+    tokens: list  # sus palabras (re.Match), para recortarlo
+    po: list[str]  # sus palabras normalizadas
+    j: int  # la palabra del texto real donde la cita se aparta
+    palabras: list  # las palabras de la cita (re.Match)
+    norm: list[str]  # las palabras de la cita, normalizadas
+    k: int  # cuántas palabras del comienzo de la cita coinciden
+    cambio: Optional[tuple[int, int]]  # (palabras de la cita, del texto) que cambian
 
-    Dice algo solo cuando se sabe qué texto copió la cita: o el cambio es chico
-    (saltando hasta tres palabras, el resto vuelve a coincidir), o lo copiado
-    es largo (el art. 5 de la Res. 2284 con otro final). Un comienzo de cajón
-    («EL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD…») no dice de dónde salió
-    la cita: ahí devuelve None y queda el aviso de cita inventada. `fuentes` es
-    una función que devuelve `_fuentes_del_corpus`: solo se arma si hace falta.
+
+def _origen_de_la_cita(pedazo: str, corpus: str, fuentes) -> Optional[_Origen]:
+    """Qué texto real copia el trozo de cita, aunque no al pie de la letra.
+
+    Se sabe solo cuando: o el cambio es chico (saltando hasta tres palabras de
+    cada lado, el resto vuelve a coincidir), o lo copiado es largo (el art. 5
+    de la Res. 2284 con otro final). Un comienzo de cajón («EL SISTEMA GENERAL
+    DE SEGURIDAD SOCIAL EN SALUD…») no dice de dónde salió la cita: None.
+    `fuentes` es una función que devuelve [(nombre, clase, texto original)]:
+    solo se arma si hace falta.
     """
     palabras = list(_PALABRA.finditer(pedazo))
     norm = [_normalizar(m.group(0)) for m in palabras]
@@ -822,16 +831,6 @@ def _donde_se_aparta_la_cita(pedazo: str, corpus: str, fuentes) -> Optional[str]
     nombre, clase, original, tokens, po, j = next(
         (lugar for lugar in lugares if "art." in lugar[0]), lugares[0]
     )
-    mayusculas = not any(c.islower() for c in pedazo)
-
-    def del_escrito(a: int, b: int) -> str:
-        return " ".join(pedazo[palabras[a].start() : palabras[b - 1].end()].split())
-
-    def del_texto(a: int, b: int) -> str:
-        t = " ".join(original[tokens[a].start() : tokens[b - 1].end()].split())
-        return t.upper() if mayusculas else t
-
-    hasta = ("…" if k > 8 else "") + del_escrito(max(0, k - 8), k)
     # ¿Un cambio chico? Saltando hasta tres palabras de cada lado, vuelve a coincidir.
     for total in range(1, 7):
         for a in range(min(total, 3) + 1):
@@ -842,32 +841,102 @@ def _donde_se_aparta_la_cita(pedazo: str, corpus: str, fuentes) -> Optional[str]
                 and j + b + 3 <= len(po)
                 and norm[k + a : k + a + 3] == po[j + b : j + b + 3]
             ):
-                if a and b:
-                    que = (
-                        f"el escrito dice «{del_escrito(k, k + a)}» donde {clase} dice "
-                        f"«{del_texto(j, j + b)}»"
-                    )
-                elif b:
-                    que = f"al escrito le falta «{del_texto(j, j + b)}»"
-                else:
-                    que = f"el escrito agrega «{del_escrito(k, k + a)}», que no está en {clase}"
-                return (
-                    f"La cita copia {nombre}, pero no al pie de la letra: después de "
-                    f"«{hasta}», {que}. Una cita entre comillas se copia igual; así "
-                    "radicada, la entidad compara con el texto y desestima la defensa."
-                )
+                return _Origen(nombre, clase, original, tokens, po, j, palabras, norm, k, (a, b))
     if k < _PALABRAS_DE_UNA_COPIA_LARGA:
         return None
-    escrito = del_escrito(k, min(k + 8, len(norm))) + ("…" if k + 8 < len(norm) else "")
-    real = (
-        del_texto(j, min(j + 8, len(po))) + ("…" if j + 8 < len(po) else "") if j < len(po) else ""
-    )
+    return _Origen(nombre, clase, original, tokens, po, j, palabras, norm, k, None)
+
+
+def _donde_se_aparta_la_cita(pedazo: str, corpus: str, fuentes) -> Optional[str]:
+    """Dónde se aparta la cita del texto real que copia, y qué dice ahí ese texto.
+
+    07-10-2026 (segunda repetición de las glosas grabadas). El aviso decía
+    «puede ser una cita inventada» también de las citas casi literales: el
+    art. 87 del Decreto 2423 con «UNA» donde la norma dice «ALGUNA», la
+    cláusula segunda del Dispensario sin la palabra «LEGALES». El auditor
+    tenía que ir a buscar la norma para saber qué cambiar. Sin origen claro
+    (`_origen_de_la_cita`), None: queda el aviso de cita inventada.
+    """
+    o = _origen_de_la_cita(pedazo, corpus, fuentes)
+    if o is None:
+        return None
+    k, j, clase = o.k, o.j, o.clase
+    mayusculas = not any(c.islower() for c in pedazo)
+
+    def del_escrito(a: int, b: int) -> str:
+        return " ".join(pedazo[o.palabras[a].start() : o.palabras[b - 1].end()].split())
+
+    def del_texto(a: int, b: int) -> str:
+        t = " ".join(o.original[o.tokens[a].start() : o.tokens[b - 1].end()].split())
+        return t.upper() if mayusculas else t
+
+    hasta = ("…" if k > 8 else "") + del_escrito(max(0, k - 8), k)
+    if o.cambio:
+        a, b = o.cambio
+        if a and b:
+            que = (
+                f"el escrito dice «{del_escrito(k, k + a)}» donde {clase} dice "
+                f"«{del_texto(j, j + b)}»"
+            )
+        elif b:
+            que = f"al escrito le falta «{del_texto(j, j + b)}»"
+        else:
+            que = f"el escrito agrega «{del_escrito(k, k + a)}», que no está en {clase}"
+        return (
+            f"La cita copia {o.nombre}, pero no al pie de la letra: después de "
+            f"«{hasta}», {que}. Una cita entre comillas se copia igual; así "
+            "radicada, la entidad compara con el texto y desestima la defensa."
+        )
+    n, npo = len(o.norm), len(o.po)
+    escrito = del_escrito(k, min(k + 8, n)) + ("…" if k + 8 < n else "")
+    real = del_texto(j, min(j + 8, npo)) + ("…" if j + 8 < npo else "") if j < npo else ""
     return (
-        f"La cita coincide con {nombre} hasta «{hasta}»; de ahí en adelante el escrito "
+        f"La cita coincide con {o.nombre} hasta «{hasta}»; de ahí en adelante el escrito "
         f"dice «{escrito}»"
         + (f" y {clase} dice «{real}»." if real else f", pero en {clase} el texto termina ahí.")
         + " Así radicada, la entidad compara con el texto y desestima la defensa."
     )
+
+
+def cita_de_clausula_cargada(cita: str, textos: list[tuple[str, str]]) -> bool:
+    """¿La cita sale de una de estas cláusulas de la base, aunque no al pie de la letra?
+
+    `textos` son las cláusulas de la entidad (`textos_de_las_clausulas`).
+    Decisión de Yesid del 07-10-2026: la limpieza de cláusulas transcritas
+    respeta las que están en la base. La IA las recibió del motor: no las
+    inventó. Si la
+    copia no es exacta, la revisión de citas lo dice («al escrito le falta
+    "LEGALES"») y el escrito queda NO LISTO; borrarla y escribir «inventar la
+    redacción de una cláusula» sería acusar en falso.
+
+    Sale de la base si cada trozo de tres palabras o más tiene la huella de una
+    cláusula (el comienzo o un pedazo del medio), o si el primero que no la
+    tiene es una copia reconocible (`_origen_de_la_cita`).
+    """
+    if not textos or not cita:
+        return False
+    corpus = " ".join(_normalizar(t) for _numero, t in textos)
+    pedazos = _pedazos_de_la_cita(cita)
+    comparables = [
+        p
+        for p in pedazos
+        if len(_normalizar(p)) >= _MIN_LETRAS_DEL_PEDAZO
+        and len(_normalizar(p).split()) >= _MIN_PALABRAS_DEL_PEDAZO
+    ]
+    if not comparables:
+        return False
+    fuera = _pedazo_que_no_esta(pedazos, corpus, entera=False)
+    if fuera is None:
+        return True
+    fuentes = [
+        (f"la cláusula {numero} del contrato" if numero else "el contrato", "el contrato", t)
+        for numero, t in textos
+    ]
+    try:
+        return _origen_de_la_cita(fuera, corpus, lambda: fuentes) is not None
+    except Exception as e:  # noqa: BLE001 — sin poder decirlo, se trata como antes
+        logger.debug("[CITAS] no se pudo saber si la cláusula está en la base: %s", e)
+        return False
 
 
 # «CUPS 348240», «código CUPS: 871121», «CUPS890201». Se piden 6 dígitos, que
