@@ -273,6 +273,150 @@ las cuatro y se escogió la **1404**
 - La cola completa, en orden: A (16 viñetas, empezó a las 22:45), B
   (Nerea), C (Tobías), E (varios personajes) y D (Boudica). Son 35
   viñetas y 109 versiones.
+- Se fusionó como el PR #905.
+
+**06-10-2026, noche: dos tropiezos de memoria, corregidos.**
+- **p1.1 con esquema de composición no cupo.** El generador esperó 30
+  minutos a que hubiera memoria para el ControlNet y la dejó pendiente.
+  Con la UNet en fp32 cargada, el ControlNet se pasa por unos 0,1 GB.
+  Queda la versión de la prueba (`c01_p1.1_s1001`, con el esquema), y al
+  final de la cola van 3 versiones sin esquema (tanda F, id `c01_p1.1t`).
+- **Tres viñetas iban al modo lento por un cálculo demasiado cauto.** p3.3
+  (1024x1024), p9.2 y p13.2 (896x1152) quedaron en bf16, unas 9 horas en
+  vez de 3. El cálculo decía que faltaban 0,02 a 0,04 GB, pero usaba 1,7
+  GB para el IP-Adapter y lo medido es 1,57.
+  - Se corrigió a 1,6 en el generador (`GB_IP`).
+  - Esas tres van al final en fp32 (tanda A2).
+  - Un vigía (`vigia_bf16.sh`) corta la tanda A justo antes de que empiece
+    la parte en bf16.
+
+**06-10-2026, noche: la maqueta de las 14 páginas, lista.** La armó un
+agente, sin navegador, para no quitarle memoria al dibujo. Está en el
+scratchpad, en `cap1/paginas/`.
+- Formato libro B5 (1654x2339 px), lectura de izquierda a derecha.
+- Lleva las 35 viñetas, 45 textos entre globos y cartelas (copiados del
+  guion y revisados contra `guerra-data.json`), 10 onomatopeyas y el
+  título del capítulo sobre la splash.
+- `componer.py`, que solo usa Pillow, arma cada página con las imágenes
+  escogidas (`escogidas.json`). Tiene una revisión automática: texto contra
+  guion, globos montados, caras tapadas y orden de lectura.
+- La página 1 ya está armada con la imagen real y se ve como un manga
+  profesional.
+- **Decisiones de puesta en escena que no están en el guion**, anotadas en
+  `maqueta.json` y en el README de esa carpeta para que el autor las
+  revise:
+  - el título sobre la página 1;
+  - parlamentos largos partidos en dos globos;
+  - insertos en lugar de dos viñetas horizontales apiladas;
+  - el lado desde donde habla Nerea fuera de cuadro en la página 5;
+  - KACHIK en vez de KLIK.
+- **Pendiente de esa parte:**
+  - Ajustar los globos y el foco al escoger cada imagen (opción `--guias`).
+  - La página 11 cae junto a la 10 al abrir el libro: es un tema de
+    imprenta que decide el autor.
+  - Para la página viva hay que embeber las imágenes y subir la letra en
+    el teléfono.
+
+**07-10-2026, 00:01: otro reinicio, pero con buena noticia.**
+- La máquina se reinició aunque el vigilante estaba trabajando. Llevaba 5
+  horas encendida. El vigilante ayuda, pero no lo evita siempre.
+- Volvió en otro procesador (Xeon de 2,1 GHz) **con AMX**. El generador lo
+  detecta solo y usa bf16:
+  - **9 segundos por paso**, incluso con el esquema de composición; antes
+    eran 42. Unos 5 minutos por imagen.
+  - Usa unos 6,8 GB de memoria, así que ahora sí caben el ControlNet de
+    p1.1 y el IP-Adapter juntos.
+- Se relanzó toda la cola en una sola fila: A, B, C, E, D, F y A2.
+  - Las versiones que ya estaban hechas en fp32 se conservan; el generador
+    no las pisa.
+  - Si la máquina mantiene el AMX, lo que falta del capítulo 1 son unas 9
+    a 10 horas.
+
+**07-10-2026, 00:30 a 04:40: revisión y escogencia de las primeras
+viñetas.** Hubo otro reinicio a las 00:23. Desde ahí la máquina aguantó
+más de 4 horas, con AMX, a 7-9 segundos por paso.
+- **Escogidas o provisionales: 14 de 35.**
+  - p1.1: la 1001, provisional.
+  - p3.2: la 1006, provisional.
+  - p3.3, p4.2, p5.2, p6.1, p9.1, p9.2, p12.1, p13.1, p13.2 y p14.1.
+  - p4.1: la 1102, provisional.
+  - p10.3: la versión con mapa 2128, provisional.
+- Cada decisión, con las versiones vistas y la razón, queda en
+  `cap1/decisiones_vinetas.json` (en el scratchpad). La imagen escogida va
+  en `cap1/paginas/escogidas.json`.
+- **La página 14 ya está armada** con arte real; quedó muy fuerte. Se le
+  mandó al autor.
+- **Escenas que la IA no resuelve solo con texto:** los veinte círculos
+  separados (p1.1, p3.1, p10.3), las figuras de pie dentro de los
+  círculos (p3.2) y los veinte resucitados en el anillo (p11.1).
+  - Para cada una se armó un **mapa de profundidad por código**, en el
+    scratchpad: `arte-local/profundidad_circulos.py`,
+    `profundidad_siluetas.py` y `profundidad_grupo.py`.
+  - Los 20 círculos ya salen separados. Con discos llenos se ven como
+    agujeros o platos blancos; la versión 2 usa aros finos y un mapa más
+    suave.
+  - En p1.1, la versión con círculos (c s1102) cumple el guion pero le
+    quita fuerza a la página de apertura. Por eso sigue la 1001 mientras
+    llega la de aros finos.
+- **Repetidas con la indicación reforzada:** p4.1, para que se mire las
+  dos manos.
+- En las tandas que faltan se agregó al negativo «split screen, multiple
+  panels, border». La IA metía viñetas o marcos dentro de la imagen
+  (5 de 39 versiones).
+- La cola se reordenó para que las tandas con mapa vayan primero. Si hay
+  reinicio, la fila es: lo que falte de A, después G, B, C, E, D y F.
+
+**07-10-2026, 04:40 a 08:20: 24 de 35 viñetas con imagen y 7 páginas
+armadas.** La máquina lleva casi 8 horas sin reiniciarse.
+- **Acabado de noche** (`cap1/acabado/noche_brillo.py`, en el scratchpad).
+  Con los mapas, los círculos salían bien dibujados pero grises, como de
+  día. El acabado oscurece la imagen con una curva y le da resplandor solo
+  a lo más claro; no toca el dibujo. Con eso p3.1 quedó como pide el
+  guion: veinte círculos que arden en la oscuridad. Se usó también en
+  p10.3 para que las dos viñetas rimen.
+- **p1.1, decisión final: la versión con aros finos y control suave.**
+  Armada en la página 1 junto a la otra, se lee mejor: la columna de humo
+  sube recta desde el centro del ritual y el anillo se ve completo.
+- **p3.2: siluetas en círculos que brillan en el suelo**, con el mapa más
+  suave (0,35). Reemplaza a la de los halos.
+- **p11.1:** la versión con la cámara más cerca metía una figura sobre la
+  muralla que parecía un dios o un villano, y eso no está en el guion. Se
+  quedó la de los veinte con sombras largas. Va un último intento con las
+  épocas reforzadas.
+- **Páginas armadas con arte real:** 1, 2, 3, 4, 5, 10 y 14 completas; la
+  11 completa con la imagen provisional. Ninguna tiene avisos en la
+  revisión automática: globos montados, caras tapadas, texto contra el
+  guion. Se le mandaron al autor la 1, la 3, la 10 y la 14.
+- Repeticiones en cola: p10.2, para que salga la hoja flotando, y p11.1
+  con las épocas reforzadas.
+
+**07-10-2026, 08:20 a 12:45: el piloto del capítulo 1, terminado.**
+- **Las 35 viñetas tienen imagen escogida y las 14 páginas están
+  armadas.** La revisión automática da 0 avisos.
+  - Salieron 158 versiones de viñetas y 12 retratos.
+  - La cola terminó a las 11:56. Desde las 00:23, la máquina aguantó más
+    de 12 horas seguidas con el vigilante.
+- **Las últimas repeticiones sirvieron:**
+  - p11.1 ya muestra guerreros de épocas distintas: abrigo mongol,
+    armadura medieval, túnica celta.
+  - p8.3 quedó como una fila de caras iluminadas desde abajo. Con el plano
+    general salían arquitectura, soles negros y agujeros negros.
+  - p8.2 queda sin torres inventadas.
+  - p10.2, con el libro deshaciéndose en hojas.
+- **Al armar se movieron a mano los globos que tapaban caras** (páginas 6,
+  7, 9 y 12). Desde la 6, cada página se revisa con `--guias` antes de
+  darla por buena.
+- **Guardado en el repositorio:** `la-guerra-del-dios-creador/lector/cap1-piloto/`,
+  unos 17 MB.
+  - Las 14 páginas y la hoja de miniaturas, en webp.
+  - La viñeta escogida de cada id.
+  - `decisiones_vinetas.json`, con la razón de cada escogencia.
+  - La maqueta con `componer.py` y sus fuentes, con licencia OFL.
+  - El generador, con los trabajos y los mapas de profundidad.
+  - README que explica qué es, cómo se hizo, cómo se rehace y qué decide
+    el autor.
+- Se probó que la copia del repositorio vuelve a armar la página 3 igual
+  que el original: diferencia media de 1,3 sobre 255, por la compresión.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -286,10 +430,12 @@ las cuatro y se escogió la **1404**
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
-- **Revisar cada viñeta a medida que salga** contra su «qué revisar»,
-  escoger la mejor versión, anotar por qué y volver a dibujar las que
-  salgan mal. Ya están las caras de Nerea (4103), Tobías (4204) y
-  Boudica (1404).
+- **La versión viva de las 14 páginas**, con movimiento y sonido y sin
+  voces, como la página viva aprobada, a partir de `lector/cap1-piloto/`.
+- **Que el autor revise el piloto.** Puede cambiar cualquier viñeta: las
+  razones están en `decisiones_vinetas.json` y las decisiones de puesta en
+  escena en `maqueta/README.md`. Con su aprobación se decide si se lanzan
+  los demás capítulos y en qué repositorio viven las imágenes.
 - **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo. Si
   la máquina se apaga, relanzar la cola: el generador retoma solo.
   Alejandro, Juana y Musashi ya tienen ilustración del autor
@@ -318,4 +464,11 @@ las cuatro y se escogió la **1404**
   `referencia_aprobada` en la entrada `tobias`.
 - 06-10: `animagine/referencias/boudica_s1404.webp` (nuevo) y campo
   `referencia_aprobada` en la entrada `boudica`.
+- 07-10: `la-guerra-del-dios-creador/lector/cap1-piloto/` (nuevo, 89
+  archivos, unos 17 MB): `paginas/`, `vinetas/`, `decisiones_vinetas.json`,
+  `maqueta/` (con `componer.py`, `maqueta.json`, `escogidas.json`, `sfx_cap1.json`
+  y `fuentes/`) y `generador/` (con `generador.py`, `cola.sh`,
+  `noche_brillo.py`, `trabajos_*.json` y `mapas/`, que lleva los
+  `profundidad_*.py` y sus mapas en webp), más el README. Los `.py` se
+  pasaron por `ruff format`; `ruff check --select F,W6` queda limpio.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
