@@ -1255,6 +1255,7 @@ def procesar_factura(
     max_grupos: int = 0,
     cerrar_residuales: bool = False,
     solo_terminar: bool = False,
+    texto_residuales: str | None = None,
 ) -> dict:
     total_glosas = sum(len(g["ids"]) for g in grupos)
     reg = {
@@ -1432,7 +1433,7 @@ def procesar_factura(
             grupo_residual = {
                 "cod": COD_GENERICO_RESIDUALES,
                 "cod_corto": COD_GENERICO_RESIDUALES,
-                "obs": TEXTO_GENERICO_RESIDUALES,
+                "obs": texto_residuales or TEXTO_GENERICO_RESIDUALES,
                 "ids": ids_residuales,
                 "es_soporte": False,
             }
@@ -1593,6 +1594,18 @@ def main() -> int:
         ),
     )
     parser.add_argument(
+        "--texto-residuales",
+        type=Path,
+        default=None,
+        help=(
+            "Solo con --cerrar-residuales: TXT (UTF-8) con el texto con que se "
+            "responden las residuales, en vez del genérico de pertinencia. Sirve "
+            "cuando la médica ya escribió la respuesta de la factura. Se aplica a "
+            "TODAS las facturas de la corrida: úselo con --solo o con una lista "
+            "de facturas que lleven esa misma respuesta."
+        ),
+    )
+    parser.add_argument(
         "--solo-terminar",
         action="store_true",
         help=(
@@ -1617,6 +1630,25 @@ def main() -> int:
             "responder y el otro responde lo que quede pendiente. Elegí uno."
         )
         return 1
+    texto_residuales: str | None = None
+    if args.texto_residuales is not None:
+        if not args.cerrar_residuales:
+            logger.error("--texto-residuales solo va con --cerrar-residuales.")
+            return 1
+        if not args.texto_residuales.is_file():
+            logger.error(f"No existe el archivo de texto: {args.texto_residuales}")
+            return 1
+        texto_residuales = " ".join(
+            args.texto_residuales.read_text(encoding="utf-8-sig", errors="replace").split()
+        )
+        if not texto_residuales:
+            logger.error(f"El archivo de texto está vacío: {args.texto_residuales}")
+            return 1
+        logger.info(
+            f"--texto-residuales: las residuales se responden con el texto de "
+            f"{args.texto_residuales.name} ({len(texto_residuales)} caracteres), "
+            f"no con el genérico de pertinencia."
+        )
     # Modos que no necesitan Excel: se alimentan de --solo/--facturas/--lista.
     #  · --solo-terminar: no responde nada, solo Termina lo ya respondido.
     #  · --cerrar-residuales SIN --excel: responde CADA glosa SIN RESPUESTA con el
@@ -1654,9 +1686,12 @@ def main() -> int:
                 f"--solo-terminar: {len(facturas)} factura(s); no se responde, solo finalizar."
             )
         else:
+            cual = (
+                "el texto de --texto-residuales" if texto_residuales else "el texto de PERTINENCIA"
+            )
             logger.info(
                 f"--cerrar-residuales sin Excel: {len(facturas)} factura(s); cada glosa "
-                f"SIN RESPUESTA se responde con el texto de PERTINENCIA "
+                f"SIN RESPUESTA se responde con {cual} "
                 f"({COD_GENERICO_RESIDUALES}) y se Termina la factura."
             )
     else:
@@ -1847,6 +1882,7 @@ def main() -> int:
                         max_grupos=args.max_grupos,
                         cerrar_residuales=args.cerrar_residuales,
                         solo_terminar=args.solo_terminar,
+                        texto_residuales=texto_residuales,
                     )
                     if reg["estado"] == "ERROR" and intento < INTENTOS_FACTURA:
                         det = reg["detalle"]
