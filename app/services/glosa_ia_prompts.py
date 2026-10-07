@@ -2801,19 +2801,14 @@ def get_clausulas_para_glosa(eps: str, codigo_glosa: str, max_clausulas: int = 5
             # Ronda 23: emparejamiento FLEXIBLE de EPS (como get_contrato). La
             # glosa puede traer "AURORA" o "COMPENSAR" y las cláusulas estar
             # guardadas como "SEGUROS DE VIDA AURORA S.A." o "COMPENSAR EPS".
-            # El match exacto (== eps.upper()) las perdía.
-            eps_q = eps.upper().strip()
-            eps_match = eps_q
+            # El match exacto (== eps.upper()) las perdía. Desde el 07-10-2026
+            # la regla vive en el revisor de citas, que las busca igual.
+            from app.services.citation_verifier import eps_de_las_clausulas
+
+            eps_match = eps.upper().strip()
             try:
-                almacenadas = [
-                    r[0] for r in db.query(ClausulaContrato.eps).distinct().all() if r[0]
-                ]
-                if eps_q not in {a.upper() for a in almacenadas}:
-                    for stored in almacenadas:
-                        su = stored.upper()
-                        if su in eps_q or (len(eps_q) >= 4 and eps_q in su):
-                            eps_match = stored
-                            break
+                almacenadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
+                eps_match = eps_de_las_clausulas(eps, almacenadas)
             except Exception:
                 pass
             q = (

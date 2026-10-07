@@ -409,8 +409,21 @@ PAT_CITA_QUE_SE_LEE = re.compile(
 # Los puntos suspensivos con que se recorta una cita: «…», «...», «[…]» y los
 # dos puntos seguidos que también usa la IA («LEY 1438 DE 2011.. PARÁGRAFO»).
 _RE_PUNTOS_SUSPENSIVOS = re.compile(r"\[\s*(?:…|\.{2,})\s*\]|…|\.{2,}")
-# Lo que mide un pedazo de cita para poder decir que no está en la norma.
-_MIN_PEDAZO_COMPARABLE = 25
+# Lo que mide un pedazo de cita para poder decir que no está en la norma: tres
+# palabras. Con menos («Y», «4.1.1.») no hay nada que comparar. Hasta el
+# 07-10-2026 se pedían 25 letras, y un final inventado corto pasaba: «LA
+# ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA… SIN AUTORIZACIÓN PREVIA».
+_MIN_PALABRAS_DEL_PEDAZO = 3
+_MIN_LETRAS_DEL_PEDAZO = 12
+# Lo que tiene que coincidir con el texto real para que el aviso diga dónde se
+# aparta la cita. Con menos, lo que coincide es una frase de cajón («DE
+# CONFORMIDAD CON LO ESTABLECIDO EN EL…») y la cita es inventada.
+_MIN_PALABRAS_QUE_COINCIDEN = 5
+_MIN_LETRAS_QUE_COINCIDEN = 30
+# Lo copiado que basta para saber de dónde salió la cita aunque el resto no
+# vuelva a coincidir (el art. 5 de la Res. 2284 con un final inventado).
+_PALABRAS_DE_UNA_COPIA_LARGA = 12
+_PALABRA = re.compile(r"\w+")
 # La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
 # 168 DE LA LEY 100 DE 1993:», «ARTÍCULO 57 DE LA LEY 1438 DE 2011.»,
 # «ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE». Se quita antes de buscar
@@ -612,6 +625,54 @@ def _buscar_clave_norma(tipo: str, numero: str, anio: str, normas: dict) -> Opti
     return None
 
 
+def eps_de_las_clausulas(eps: str, guardadas) -> str:
+    """El nombre con que están guardadas las cláusulas de esta entidad.
+
+    La glosa puede traer «COMPENSAR» y las cláusulas estar guardadas como
+    «COMPENSAR EPS» (Ronda 23). Lo usan el prompt, para dárselas a la IA, y el
+    revisor de citas, para comprobarlas. Hasta el 07-10-2026 el revisor las
+    buscaba por el nombre exacto: la IA citaba al pie de la letra una cláusula
+    que el revisor no veía, y el escrito salía NO LISTO por una cita verdadera.
+    """
+    eps_q = (eps or "").upper().strip()
+    guardadas = [g for g in guardadas if g]
+    if eps_q in {g.upper() for g in guardadas}:
+        return eps_q
+    for guardada in guardadas:
+        gu = guardada.upper()
+        if gu in eps_q or (len(eps_q) >= 4 and eps_q in gu):
+            return guardada
+    return eps_q
+
+
+def _textos_de_las_clausulas(eps: Optional[str] = None) -> list[tuple[str, str]]:
+    """(número de la cláusula, texto literal) de las cláusulas del contrato.
+
+    Si se pasa `eps`, solo las de esa entidad, con el mismo nombre que las
+    busca el prompt (`eps_de_las_clausulas`); si no, las de TODOS los
+    contratos. Lista vacía si no hay cláusulas o si la base falla.
+    """
+    try:
+        from app.database import SessionLocal
+        from app.models.db import ClausulaContrato
+
+        db = SessionLocal()
+        try:
+            q = db.query(ClausulaContrato)
+            if eps:
+                guardadas = [r[0] for r in db.query(ClausulaContrato.eps).distinct().all()]
+                q = q.filter(ClausulaContrato.eps == eps_de_las_clausulas(eps, guardadas))
+            return [
+                (str(cl.numero_clausula or "").strip(), cl.texto_literal)
+                for cl in q.all()
+                if cl.texto_literal
+            ]
+        finally:
+            db.close()
+    except Exception:
+        return []
+
+
 def _corpus_clausulas_contrato(eps: Optional[str] = None) -> str:
     """Construye un corpus normalizado con el texto literal de las
     clausulas extraidas del PDF del contrato firmado.
@@ -624,21 +685,189 @@ def _corpus_clausulas_contrato(eps: Optional[str] = None) -> str:
 
     Retorna string normalizado vacio si no hay clausulas o si la BD falla.
     """
-    try:
-        from app.database import SessionLocal
-        from app.models.db import ClausulaContrato
+    return " ".join(_normalizar(t) for _numero, t in _textos_de_las_clausulas(eps))
 
-        db = SessionLocal()
-        try:
-            q = db.query(ClausulaContrato)
-            if eps:
-                q = q.filter(ClausulaContrato.eps == eps.upper())
-            textos = [(cl.texto_literal or "") for cl in q.all()]
-            return " ".join(_normalizar(t) for t in textos if t)
-        finally:
-            db.close()
-    except Exception:
-        return ""
+
+def _pedazos_de_la_cita(cita: str) -> list[str]:
+    """Los trozos que la cita copia, sin la referencia con que empieza.
+
+    «LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA… SU PRESTACIÓN NO
+    REQUIERE CONTRATO NI ORDEN PREVIA» son dos trozos del art. 168 de la Ley
+    100 que en la ley no van seguidos: cada uno se busca por su lado.
+    """
+    sin_referencia = _PREFIJO_DE_REFERENCIA.sub("", cita, count=1)
+    return [p for p in _RE_PUNTOS_SUSPENSIVOS.split(sin_referencia) if _normalizar(p)]
+
+
+def _pedazo_que_no_esta(
+    pedazos: list[str], corpus: str, leido: str = "", *, entera: bool
+) -> Optional[str]:
+    """El primer trozo de la cita que no está en la norma ni en el contrato.
+
+    `entera=False` es la huella de siempre, la que corre en cada pasada: de un
+    trozo largo basta con el comienzo o un pedazo del medio. `entera=True` es
+    la revisión final, con lo que la IA leyó: el trozo tiene que estar entero
+    en la norma o el contrato, o ser transcripción de la glosa o los soportes.
+    """
+    for pedazo in pedazos:
+        pn = _normalizar(pedazo)
+        if len(pn) < _MIN_LETRAS_DEL_PEDAZO or len(pn.split()) < _MIN_PALABRAS_DEL_PEDAZO:
+            continue
+        if entera:
+            if pn in corpus or _esta_en_lo_leido(pedazo, leido):
+                continue
+        elif len(pn) >= 30:
+            if pn[10 : min(len(pn) - 10, 80)] in corpus or pn[:60] in corpus:
+                continue
+        elif pn in corpus:
+            continue
+        return pedazo
+    return None
+
+
+def _fuentes_del_corpus(normas: dict, eps: Optional[str]) -> list[tuple[str, str, str]]:
+    """(nombre, «la norma» o «el contrato», texto original) de lo que hay en el corpus.
+
+    Es lo mismo que se compara, pero con su nombre y sus tildes, para que el
+    aviso pueda decir qué dice el texto real donde la cita se aparta.
+    """
+    fuentes: list[tuple[str, str, str]] = []
+    for clave, n in normas.items():
+        de = "del" if str(clave).upper().startswith(("DEC", "ACU")) else "de la"
+        for num, articulo in (n.get("articulos") or {}).items():
+            texto = (articulo or {}).get("texto") or ""
+            if texto:
+                fuentes.append((f"el art. {num} {de} {clave}", "la norma", texto))
+        for campo in ("texto", "ratio_literal", "extracto_judicial"):
+            if n.get(campo):
+                fuentes.append((str(clave), "la norma", str(n[campo])))
+    for numero, texto in _textos_de_las_clausulas(eps):
+        nombre = f"la cláusula {numero} del contrato" if numero else "el contrato"
+        fuentes.append((nombre, "el contrato", texto))
+    try:
+        from app.services.anexos_soportes import textos_literales_del_anexo
+
+        fuentes += [
+            ("el Anexo Técnico 1 de la Resolución 1885 de 2024", "la norma", x)
+            for x in textos_literales_del_anexo()
+        ]
+    except Exception:  # noqa: BLE001 — sin el anexo, el aviso no lo nombra
+        pass
+    return fuentes
+
+
+def _donde_se_aparta(pedazo: str, corpus: str, fuentes) -> Optional[str]:
+    """`_donde_se_aparta_la_cita`, sin que una falla tumbe la revisión: sin la
+    explicación, el aviso queda como siempre."""
+    try:
+        return _donde_se_aparta_la_cita(pedazo, corpus, fuentes)
+    except Exception as e:  # noqa: BLE001
+        logger.debug("[CITAS] no se pudo explicar dónde se aparta la cita: %s", e)
+        return None
+
+
+def _donde_se_aparta_la_cita(pedazo: str, corpus: str, fuentes) -> Optional[str]:
+    """Dónde se aparta la cita del texto real que copia, y qué dice ahí ese texto.
+
+    07-10-2026 (segunda repetición de las glosas grabadas). El aviso decía
+    «puede ser una cita inventada» también de las citas casi literales: el
+    art. 87 del Decreto 2423 con «UNA» donde la norma dice «ALGUNA», la
+    cláusula segunda del Dispensario sin la palabra «LEGALES». El auditor
+    tenía que ir a buscar la norma para saber qué cambiar.
+
+    Dice algo solo cuando se sabe qué texto copió la cita: o el cambio es chico
+    (saltando hasta tres palabras, el resto vuelve a coincidir), o lo copiado
+    es largo (el art. 5 de la Res. 2284 con otro final). Un comienzo de cajón
+    («EL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD…») no dice de dónde salió
+    la cita: ahí devuelve None y queda el aviso de cita inventada. `fuentes` es
+    una función que devuelve `_fuentes_del_corpus`: solo se arma si hace falta.
+    """
+    palabras = list(_PALABRA.finditer(pedazo))
+    norm = [_normalizar(m.group(0)) for m in palabras]
+    if not palabras or any(" " in p or not p for p in norm):
+        return None
+    relleno = f" {corpus} "
+    abajo, arriba = 0, len(norm)
+    while abajo < arriba:  # lo más largo del comienzo que está en el corpus
+        medio = (abajo + arriba + 1) // 2
+        if f" {' '.join(norm[:medio])} " in relleno:
+            abajo = medio
+        else:
+            arriba = medio - 1
+    k = abajo
+    coincide = " ".join(norm[:k])
+    if (
+        k >= len(norm)
+        or k < _MIN_PALABRAS_QUE_COINCIDEN
+        or len(coincide) < _MIN_LETRAS_QUE_COINCIDEN
+    ):
+        return None
+    # En qué texto real está lo que coincide, y en qué palabra sigue (j).
+    lugares: list[tuple[str, str, str, list, list[str], int]] = []
+    for nombre, clase, original in fuentes():
+        tokens = list(_PALABRA.finditer(original))
+        norm_original = _normalizar(original)
+        po = norm_original.split()
+        if len(po) != len(tokens):
+            continue  # una letra rara partió distinto las palabras: no se sabe dónde va
+        desde = 0
+        while (i := f" {norm_original} ".find(f" {coincide} ", desde)) >= 0:
+            desde = i + 1
+            lugares.append(
+                (nombre, clase, original, tokens, po, len(norm_original[:i].split()) + k)
+            )
+    # Si está en varios textos y cada uno sigue distinto, no se sabe cuál copió.
+    if not lugares or len({" ".join(lugar[4][lugar[5] : lugar[5] + 3]) for lugar in lugares}) != 1:
+        return None
+    nombre, clase, original, tokens, po, j = next(
+        (lugar for lugar in lugares if "art." in lugar[0]), lugares[0]
+    )
+    mayusculas = not any(c.islower() for c in pedazo)
+
+    def del_escrito(a: int, b: int) -> str:
+        return " ".join(pedazo[palabras[a].start() : palabras[b - 1].end()].split())
+
+    def del_texto(a: int, b: int) -> str:
+        t = " ".join(original[tokens[a].start() : tokens[b - 1].end()].split())
+        return t.upper() if mayusculas else t
+
+    hasta = ("…" if k > 8 else "") + del_escrito(max(0, k - 8), k)
+    # ¿Un cambio chico? Saltando hasta tres palabras de cada lado, vuelve a coincidir.
+    for total in range(1, 7):
+        for a in range(min(total, 3) + 1):
+            b = total - a
+            if (
+                b <= 3
+                and k + a + 3 <= len(norm)
+                and j + b + 3 <= len(po)
+                and norm[k + a : k + a + 3] == po[j + b : j + b + 3]
+            ):
+                if a and b:
+                    que = (
+                        f"el escrito dice «{del_escrito(k, k + a)}» donde {clase} dice "
+                        f"«{del_texto(j, j + b)}»"
+                    )
+                elif b:
+                    que = f"al escrito le falta «{del_texto(j, j + b)}»"
+                else:
+                    que = f"el escrito agrega «{del_escrito(k, k + a)}», que no está en {clase}"
+                return (
+                    f"La cita copia {nombre}, pero no al pie de la letra: después de "
+                    f"«{hasta}», {que}. Una cita entre comillas se copia igual; así "
+                    "radicada, la entidad compara con el texto y desestima la defensa."
+                )
+    if k < _PALABRAS_DE_UNA_COPIA_LARGA:
+        return None
+    escrito = del_escrito(k, min(k + 8, len(norm))) + ("…" if k + 8 < len(norm) else "")
+    real = (
+        del_texto(j, min(j + 8, len(po))) + ("…" if j + 8 < len(po) else "") if j < len(po) else ""
+    )
+    return (
+        f"La cita coincide con {nombre} hasta «{hasta}»; de ahí en adelante el escrito "
+        f"dice «{escrito}»"
+        + (f" y {clase} dice «{real}»." if real else f", pero en {clase} el texto termina ahí.")
+        + " Así radicada, la entidad compara con el texto y desestima la defensa."
+    )
 
 
 # «CUPS 348240», «código CUPS: 871121», «CUPS890201». Se piden 6 dígitos, que
@@ -1778,6 +2007,15 @@ def verificar_citas(
             )
         except Exception:  # noqa: BLE001 — sin el anexo se verifica como antes
             pass
+        # Los textos originales, con su nombre: solo se arman si alguna cita no
+        # está, para que el aviso diga dónde se aparta (`_donde_se_aparta`).
+        _fuentes_armadas: list[list[tuple[str, str, str]]] = []
+
+        def _fuentes() -> list[tuple[str, str, str]]:
+            if not _fuentes_armadas:
+                _fuentes_armadas.append(_fuentes_del_corpus(normas, eps))
+            return _fuentes_armadas[0]
+
         for _n_cita, cita in enumerate(citas_literales):
             total_citas += 1
             cita_norm = _normalizar(cita)
@@ -1817,33 +2055,49 @@ def verificar_citas(
             # el texto sin esa referencia. Se busca sin ella. La paráfrasis
             # («ARTÍCULO 56 DE LA LEY 1438 ESTABLECE QUE LA IPS TIENE…») queda
             # igual de falsa sin la referencia.
-            cita_norm = _normalizar(_PREFIJO_DE_REFERENCIA.sub("", cita, count=1)) or cita_norm
+            #
+            # 07-10-2026 (segunda repetición de las glosas grabadas) — Y LA
+            # HUELLA NO CRUZA LOS PUNTOS SUSPENSIVOS. Se tomaba sobre la cita
+            # entera, y «LA ATENCIÓN INICIAL DE URGENCIAS DEBE SER PRESTADA… SU
+            # PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA» juntaba dos trozos
+            # del art. 168 que en la ley no van seguidos: salía como inventada
+            # (#275 y #285), y desde el #912 eso deja el escrito NO LISTO. Ahora
+            # cada trozo se busca por su lado.
+            pedazos = _pedazos_de_la_cita(cita)
+            cita_norm = " ".join(_normalizar(p) for p in pedazos) or cita_norm
             # Tomamos un fragmento mid de 30 chars como "huella" para buscar
             if len(cita_norm) < 30:
                 continue
-            mid = cita_norm[10 : min(len(cita_norm) - 10, 80)]
-            if mid and mid not in corpus_normalizado:
-                # Probamos también con los primeros 60 chars
-                inicio = cita_norm[:60]
-                if inicio not in corpus_normalizado:
-                    issues.append(
-                        {
-                            "tipo": "CITA_LITERAL_FALSA",
-                            "severidad": "ALTA",
-                            "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
-                            "detalle": (
-                                "Este texto entrecomillado no se encuentra literalmente en el "
-                                "corpus normativo ni en las cláusulas reales del contrato cargadas. "
-                                "Puede ser una cita inventada por la IA."
-                            ),
-                            "sugerencia": (
-                                "Reemplaza el texto entre comillas por una cita literal de una "
-                                "norma o cláusula real, o quita las comillas si solo querías parafrasear."
-                            ),
-                            **({"forma": formas[_n_cita]} if _n_cita in formas else {}),
-                        }
-                    )
-                    continue
+            fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, entera=False)
+            if fuera is not None:
+                donde = _donde_se_aparta(fuera, corpus_normalizado, _fuentes)
+                issues.append(
+                    {
+                        "tipo": "CITA_LITERAL_FALSA",
+                        "severidad": "ALTA",
+                        "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                        "detalle": donde
+                        or (
+                            "Este texto entrecomillado no se encuentra literalmente en el "
+                            "corpus normativo ni en las cláusulas reales del contrato cargadas"
+                            + (
+                                f": «{' '.join(fuera.split())[:160]}» no está en ellos"
+                                if len(pedazos) > 1
+                                else ""
+                            )
+                            + ". Puede ser una cita inventada por la IA."
+                        ),
+                        "sugerencia": (
+                            "Copie el texto tal como está en la norma o el contrato (puede "
+                            "recortarlo con «…»), o quite las comillas si quería parafrasear."
+                            if donde
+                            else "Reemplaza el texto entre comillas por una cita literal de una "
+                            "norma o cláusula real, o quita las comillas si solo querías parafrasear."
+                        ),
+                        **({"forma": formas[_n_cita]} if _n_cita in formas else {}),
+                    }
+                )
+                continue
             # 07-10-2026 (batería nueva del 06-10) — LA CITA SE COMPARA ENTERA.
             # Hasta aquí solo se miraba el comienzo (los primeros 60 caracteres y
             # un pedazo del medio). N13-1 citaba el art. 5 de la Res. 2284 así:
@@ -1856,35 +2110,28 @@ def verificar_citas(
             # evidencia, y sin que ninguna red la reescriba (ver arriba).
             if evidencia is None:
                 continue
-            sin_referencia = _PREFIJO_DE_REFERENCIA.sub("", cita, count=1)
-            for pedazo in _RE_PUNTOS_SUSPENSIVOS.split(sin_referencia):
-                pn = _normalizar(pedazo)
-                if (
-                    len(pn) < _MIN_PEDAZO_COMPARABLE
-                    or pn in corpus_normalizado
-                    or _esta_en_lo_leido(pedazo, _leido)
-                ):
-                    continue
-                issues.append(
-                    {
-                        "tipo": "CITA_LITERAL_FALSA",
-                        "severidad": "ALTA",
-                        "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
-                        "detalle": (
-                            "La cita empieza con el texto real de la norma o del contrato, "
-                            "pero no sigue igual: «"
-                            + pedazo.strip()[-160:]
-                            + "» no está en ese texto. Así radicada, la entidad compara "
-                            "con la norma y desestima la defensa."
-                        ),
-                        "sugerencia": (
-                            "Cite el texto tal como está en la norma o el contrato (puede "
-                            "recortarlo con «…»), o quite las comillas si quería parafrasear."
-                        ),
-                        "forma": "final_que_no_esta_en_la_norma",
-                    }
-                )
-                break
+            fuera = _pedazo_que_no_esta(pedazos, corpus_normalizado, _leido, entera=True)
+            if fuera is None:
+                continue
+            issues.append(
+                {
+                    "tipo": "CITA_LITERAL_FALSA",
+                    "severidad": "ALTA",
+                    "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                    "detalle": _donde_se_aparta(fuera, corpus_normalizado, _fuentes)
+                    or (
+                        "La cita no sigue igual que la norma o el contrato: «"
+                        + " ".join(fuera.split())[-160:]
+                        + "» no está en ese texto. Así radicada, la entidad compara "
+                        "con la norma y desestima la defensa."
+                    ),
+                    "sugerencia": (
+                        "Cite el texto tal como está en la norma o el contrato (puede "
+                        "recortarlo con «…»), o quite las comillas si quería parafrasear."
+                    ),
+                    "forma": "final_que_no_esta_en_la_norma",
+                }
+            )
 
     # 6. Códigos CUPS que no existen en el catálogo oficial.
     _verificar_cups(texto, issues)
