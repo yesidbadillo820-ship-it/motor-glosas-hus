@@ -1630,6 +1630,23 @@ class TrabajoBotRecord(Base):
     cancelado_por = Column(String(200))
 
 
+class AgentePCRecord(Base):
+    """El latido de cada agente de bots: qué PC está conectado y desde cuándo.
+
+    Sin esto la pantalla no podía distinguir «el bot está en cola» de «no hay
+    ningún PC escuchando»: los 31 bots del PC decían «nunca ha corrido» y
+    nadie sabía por qué. Cada consulta del agente (cada 10 s) toca su fila.
+    """
+
+    __tablename__ = "agentes_pc"
+
+    id = Column(Integer, primary_key=True, index=True)
+    equipo = Column(String(200), unique=True, index=True, nullable=False)
+    version = Column(String(40))  # versión del agente (vieja = hay que reabrirlo)
+    primera_consulta = Column(DateTime(timezone=True), server_default=func.now())
+    ultima_consulta = Column(DateTime(timezone=True))
+
+
 class AutoPilotBitacoraRecord(Base):
     """Bitácora INMUTABLE del Auto-Pilot (V2, Pilar 2, 03-09-2026).
 

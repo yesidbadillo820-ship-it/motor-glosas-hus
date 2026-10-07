@@ -1880,6 +1880,28 @@ body.dark .stat-card.accent-negro .n{color:#e2e8f0}
 .auto-resumen{background:var(--bg-2,rgba(20,184,166,.07));border-left:3px solid var(--c-teal2);border-radius:var(--r);padding:.55rem .7rem;font-size:.84rem;line-height:1.5}
 .auto-resumen small{display:block;margin-top:.3rem;color:var(--text3);font-size:.75rem}
 .auto-vacio{padding:2rem 1rem;text-align:center;color:var(--text3);font-size:.9rem}
+/* Bots del PC (07-10-2026): el letrero del agente y el formulario de cada
+   bot. Antes había un solo cuadro de texto libre que ningún bot leía. */
+.bots-agente{display:flex;gap:.7rem;align-items:flex-start;border:1px solid var(--border);border-left:4px solid var(--ag-c,#94a3b8);background:color-mix(in srgb,var(--ag-c,#94a3b8) 7%,var(--bg-card));border-radius:var(--r-lg);padding:.7rem .9rem;margin-bottom:.6rem;max-width:980px;font-size:.84rem;line-height:1.45}
+.bots-agente .ico{font-size:1.15rem;line-height:1.2}
+.bots-agente b{font-weight:650}
+.bots-agente code{font-size:.78rem;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:0 .3rem;word-break:break-all}
+.bots-agente small{display:block;color:var(--text3);font-size:.76rem;margin-top:.2rem}
+.bot-form{margin-top:.55rem;border-top:1px dashed var(--border);padding-top:.55rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.5rem .8rem}
+.bot-campo{display:flex;flex-direction:column;gap:.2rem;font-size:.8rem;color:var(--text2);min-width:0}
+.bot-campo>span{font-weight:600}
+.bot-campo input[type=text],.bot-campo input[type=number],.bot-campo input[type=date],.bot-campo select,.bot-campo textarea{width:100%;box-sizing:border-box;padding:.42rem .55rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:.8rem;font-family:inherit}
+.bot-campo small{color:var(--text3);font-size:.72rem;line-height:1.35}
+.bot-casilla{flex-direction:row;align-items:flex-start;gap:.5rem;cursor:pointer;align-self:start}
+/* La regla global «input{width:100%}» estiraba la casilla y empujaba el texto. */
+.bot-casilla input[type=checkbox]{width:auto;flex:0 0 auto;padding:0;margin:.15rem 0 0;box-shadow:none}
+.bot-casilla>span{display:flex;flex-direction:column;gap:.15rem;font-weight:600}
+.bot-casilla>span small{font-weight:400}
+.bot-form-nota,.bot-form-acc,.bot-form-err{grid-column:1/-1}
+.bot-form-nota{font-size:.74rem;color:var(--text3)}
+.bot-form-acc{display:flex;gap:.45rem;flex-wrap:wrap}
+.bot-form-err{color:var(--c-rojo,#dc2626);font-size:.8rem;font-weight:600}
+.bot-form-err:empty{display:none}
 /* Centro de Inteligencia: la lista de qué hacer hoy, por prioridad. */
 .intel-area{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.25rem;flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth}
 .intel-resumen{display:flex;gap:.7rem;flex-wrap:wrap;max-width:980px}
@@ -4234,7 +4256,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <!-- Bots del hospital: TODOS administrados desde acá — los de la
              nube, los de la cola del PC del HUS y los de Lotes. -->
         <div class="exp-sec" style="margin-top:.4rem">🤖 Bots del hospital</div>
-        <p class="malla-sub" style="margin:0 0 .4rem">Cada bot con su estado real: cola, en qué equipo corrió, resultado y su historial. «Ejecutar» encola el trabajo y el agente del PC del HUS lo corre y reporta.</p>
+        <p class="malla-sub" style="margin:0 0 .4rem">Cada bot con su estado real: cola, en qué equipo corrió, resultado y su historial. «Ejecutar» abre los datos que el bot necesita; al encolarlo, el agente del PC del HUS lo corre y va reportando aquí.</p>
         <div id="bots-tablero"><div class="malla-vacio">Cargando bots…</div></div>
 
         <div class="exp-sec" style="margin-top:.4rem">📄 Conversores de archivos (corren en la nube)</div>
@@ -25623,7 +25645,7 @@ async function mallaCapacidades(id){
 }
 
 // ── Bots del hospital: el tablero vivo dentro de Automatización ──
-var BOTS = {datos: null};
+var BOTS = {datos: null, reloj: null};
 
 async function botsCargar(){
   var cont = document.getElementById('bots-tablero');
@@ -25632,8 +25654,132 @@ async function botsCargar(){
     var r = await fetch('/bots', {headers: authH()});
     if(!r.ok){ cont.innerHTML = '<div class="malla-vacio">El servidor respondió con error ' + r.status + '</div>'; return; }
     BOTS.datos = await r.json();
+    var abiertos = botsFormulariosAbiertos();
     botsPintar();
+    botsRestaurarFormularios(abiertos);
   }catch(e){ cont.innerHTML = '<div class="malla-vacio">Conexión: ' + escHtml(e.message) + '</div>'; }
+  botsProgramarRefresco();
+}
+
+// Mientras algo esté en cola o corriendo, la pantalla se pone al día sola
+// cada 5 s (el avance del bot se ve en vivo). Si no, cada minuto, para que
+// el letrero del agente no se quede mintiendo.
+function botsProgramarRefresco(){
+  clearTimeout(BOTS.reloj);
+  var d = BOTS.datos;
+  var seg = d && d.trabajos_abiertos ? 5 : 60;
+  BOTS.reloj = setTimeout(function(){
+    var panel = document.getElementById('p-automatizacion');
+    if(panel && panel.classList.contains('active') && !document.hidden) botsCargar();
+    else botsProgramarRefresco();
+  }, seg * 1000);
+}
+
+// Lo escrito en un formulario abierto sobrevive al refresco de la pantalla.
+function botsFormulariosAbiertos(){
+  var guardado = {};
+  document.querySelectorAll('#bots-tablero .bot-form').forEach(function(f){
+    if(f.style.display === 'none') return;
+    var valores = {};
+    f.querySelectorAll('[data-campo]').forEach(function(el){
+      valores[el.dataset.campo] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    guardado[f.dataset.bot] = valores;
+  });
+  return guardado;
+}
+
+function botsRestaurarFormularios(guardado){
+  Object.keys(guardado || {}).forEach(function(id){
+    var f = document.getElementById('bot-cfg-' + id);
+    if(!f) return;
+    f.style.display = '';
+    f.querySelectorAll('[data-campo]').forEach(function(el){
+      var v = guardado[id][el.dataset.campo];
+      if(v === undefined) return;
+      if(el.type === 'checkbox') el.checked = !!v; else el.value = v;
+    });
+  });
+}
+
+function botsHace(seg){
+  if(seg == null) return '';
+  if(seg < 60) return 'hace ' + seg + ' s';
+  if(seg < 3600) return 'hace ' + Math.round(seg/60) + ' min';
+  if(seg < 172800) return 'hace ' + Math.round(seg/3600) + ' h';
+  return 'hace ' + Math.round(seg/86400) + ' días';
+}
+
+// El letrero que faltaba: ¿hay algún PC escuchando la cola? Sin agente,
+// «Ejecutar» encola y nada pasa — y antes no había cómo saberlo.
+function botsLetreroAgente(a){
+  if(!a) return '';
+  var cmd = '<code>C:\\motor-glosas\\repo\\tools\\AGENTE_BOTS.cmd</code>';
+  var caja = function(color, ico, cuerpo){
+    return '<div class="bots-agente" style="--ag-c:' + color + '"><div class="ico">' + ico + '</div><div>' + cuerpo + '</div></div>';
+  };
+  if(!a.habilitado){
+    return caja('#dc2626', '⛔', '<b>El servidor no deja entrar a ningún agente:</b> falta la llave <code>AGENTE_LOTES_TOKEN</code> en el archivo <code>.env</code> del motor. Sin ella, ningún bot del PC puede correr.'
+      + '<small>Arreglo: agregue al <code>.env</code> un renglón <code>AGENTE_LOTES_TOKEN=</code> seguido de una clave larga inventada, y reinicie el motor.</small>');
+  }
+  var equipos = a.equipos || [];
+  var vivos = equipos.filter(function(e){ return e.conectado; });
+  var html = '';
+  if(vivos.length){
+    html += caja('#16a34a', '🟢', vivos.map(function(e){
+      return '<b>Agente conectado en ' + escHtml(e.equipo) + '</b> (' + botsHace(e.segundos_desde) + ')'
+        + (e.version_vieja ? '<small style="color:#b45309">⚠ Ese agente es de una versión anterior: cierre su ventana y ábrala de nuevo para que entienda los datos del formulario.</small>' : '');
+    }).join('<br>') + '<small>Lo que se encole aquí lo corre ese PC y lo va reportando en la tarjeta del bot.</small>');
+  } else if(equipos.length){
+    var u = equipos[0];
+    html += caja('#b45309', '🟠', '<b>Ningún PC está escuchando la cola.</b> El último fue ' + escHtml(u.equipo) + ', ' + botsHace(u.segundos_desde) + '. Lo que se encole va a esperar.'
+      + '<small>En el PC del HUS abra ' + cmd + ' (doble clic, sesión normal, sin administrador) y deje la ventana abierta.</small>');
+  } else {
+    html += caja('#b45309', '🟠', '<b>Ningún PC ha conectado nunca el agente de bots.</b> Por eso estos bots no han corrido desde aquí.'
+      + '<small>En el PC del HUS abra ' + cmd + ' (doble clic, sesión normal, sin administrador) y deje la ventana abierta. Este letrero se pone verde solo.</small>');
+  }
+  if(a.llave_de_ejemplo){
+    html += caja('#b45309', '🔑', '<b>La llave del agente es la de ejemplo</b> (la que trae <code>.env.example</code>). Cualquiera que haya visto el repositorio la conoce: cámbiela en el <code>.env</code> del motor y en el agente.');
+  }
+  return html;
+}
+
+// El formulario de cada bot sale de su ficha del catálogo: los mismos datos
+// que pide la línea de órdenes del bot, con su explicación.
+function botsFormulario(b){
+  if(b.disparo !== 'cola' || !(b.campos || []).length) return '';
+  var filas = b.campos.map(function(c){
+    var id = 'bot-c-' + b.id + '-' + c.nombre;
+    var attrs = ' id="' + id + '" data-campo="' + escHtml(c.nombre) + '"';
+    var ayuda = c.ayuda ? '<small>' + escHtml(c.ayuda) + '</small>' : '';
+    if(c.tipo === 'casilla'){
+      return '<label class="bot-campo bot-casilla"><input type="checkbox"' + attrs + '><span>' + escHtml(c.etiqueta) + ayuda + '</span></label>';
+    }
+    var control;
+    if(c.tipo === 'opcion'){
+      control = '<select' + attrs + '><option value="">' + (c.obligatorio ? '— elija —' : '(la del bot)') + '</option>'
+        + (c.opciones || []).map(function(o){
+            return '<option value="' + escHtml(o.valor) + '"' + (o.valor === c.sugerido ? ' selected' : '') + '>' + escHtml(o.texto) + '</option>';
+          }).join('') + '</select>';
+    } else if(c.varios){
+      control = '<textarea rows="2"' + attrs + ' placeholder="Uno por renglón">' + escHtml(c.sugerido || '') + '</textarea>';
+    } else if(c.tipo === 'fecha'){
+      control = '<input type="date"' + attrs + '>';
+    } else if(c.tipo === 'numero'){
+      control = '<input type="number" min="0" step="any"' + attrs + ' value="' + escHtml(c.sugerido || '') + '">';
+    } else {
+      var ej = c.tipo === 'carpeta' ? 'Ej. D:\\CARPETA o \\\\servidor\\carpeta' : (c.tipo === 'archivo' ? 'Ej. D:\\CARPETA\\archivo.xlsx' : '');
+      control = '<input type="text"' + attrs + ' value="' + escHtml(c.sugerido || '') + '" placeholder="' + escHtml(ej) + '">';
+    }
+    return '<label class="bot-campo"><span>' + escHtml(c.etiqueta) + (c.obligatorio ? ' <b style="color:#dc2626">*</b>' : '') + '</span>' + control + ayuda + '</label>';
+  }).join('');
+  var hayRutas = b.campos.some(function(c){ return c.tipo === 'carpeta' || c.tipo === 'archivo'; });
+  return '<div id="bot-cfg-' + b.id + '" data-bot="' + b.id + '" class="bot-form" style="display:none">' + filas
+    + (hayRutas ? '<div class="bot-form-nota">Las rutas son las del PC donde corre el agente (el del HUS). En el Explorador: clic derecho sobre la carpeta o el archivo → «Copiar como ruta», y péguela aquí.</div>' : '')
+    + '<div id="bot-err-' + b.id + '" class="bot-form-err"></div>'
+    + '<div class="bot-form-acc"><button class="btn btn-primary btn-sm" onclick="botEjecutar(\'' + b.id + '\')">▶ Encolar con estos datos</button>'
+    + '<button class="btn btn-ghost btn-sm" onclick="botConfigurar(\'' + b.id + '\')">Cerrar</button></div>'
+    + '</div>';
 }
 
 function botsColorEstado(e){
@@ -25650,7 +25796,7 @@ function botsPintar(){
   var html = '<div class="intel-resumen" style="margin-bottom:.4rem">'
     + '<div class="intel-kpi"><b>' + d.total_bots + '</b><span>bots administrados</span></div>'
     + '<div class="intel-kpi"><b style="color:' + (d.trabajos_abiertos ? '#b45309' : '#16a34a') + '">' + d.trabajos_abiertos + '</b><span>trabajos en cola o corriendo</span></div>'
-    + '</div>';
+    + '</div>' + botsLetreroAgente(d.agente);
   d.grupos.forEach(function(g){
     html += '<div class="exp-doc-grupo">' + escHtml(g.nombre) + '</div><div class="intel-acciones">';
     g.bots.forEach(function(b){
@@ -25692,14 +25838,15 @@ function botsPintar(){
         +   '<div style="display:flex;gap:.4rem;margin-top:.45rem;flex-wrap:wrap">'
         +     (b.disparo === 'lotes'
                 ? '<button class="btn btn-primary btn-sm" onclick="intelIrA(\'importacion-masiva\')">Ir a Lotes</button>'
-                : '<button class="btn btn-primary btn-sm" onclick="botEjecutar(\'' + b.id + '\')">Ejecutar</button>')
-        +     (b.disparo !== 'lotes' && (b.pendientes || corr) ? '<button class="btn btn-ghost btn-sm" style="color:#dc2626" onclick="botCancelar(\'' + b.id + '\')">Cancelar</button>' : '')
+                : (b.disparo === 'cola' && (b.campos || []).length
+                    ? '<button class="btn btn-primary btn-sm" onclick="botConfigurar(\'' + b.id + '\')">Ejecutar…</button>'
+                    : '<button class="btn btn-primary btn-sm" onclick="botEjecutar(\'' + b.id + '\')">Ejecutar</button>'))
+        +     (b.disparo !== 'lotes' && (b.pendientes || corr) ? '<button class="btn btn-danger btn-sm" onclick="botCancelar(\'' + b.id + '\')">Cancelar</button>' : '')
         +     (b.disparo !== 'lotes' && (b.estado === 'ERROR' || (ult && ult.estado === 'CANCELADO')) ? '<button class="btn btn-ghost btn-sm" onclick="botReintentar(\'' + b.id + '\')">Reintentar</button>' : '')
         +     '<button class="btn btn-ghost btn-sm" onclick="botHistorial(\'' + b.id + '\')">Historial</button>'
         +     (ult && (ult.registro || ult.error) ? '<button class="btn btn-ghost btn-sm" onclick="botRegistros(\'' + b.id + '\')">Ver registros</button>' : '')
-        +     (b.parametros_ayuda ? '<button class="btn btn-ghost btn-sm" onclick="botConfigurar(\'' + b.id + '\')">Configurar</button>' : '')
         +   '</div>'
-        +   (b.parametros_ayuda ? '<div id="bot-cfg-' + b.id + '" style="display:none;margin-top:.4rem"><input type="text" id="bot-params-' + b.id + '" placeholder="' + escHtml(b.parametros_ayuda) + '" style="width:100%;padding:.45rem .6rem;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:.8rem"></div>' : '')
+        +   botsFormulario(b)
         +   '<div id="bot-det-' + b.id + '" style="display:none;margin-top:.5rem" class="auto-resumen"></div>'
         + '</div>'
         + '</div>';
@@ -25711,7 +25858,19 @@ function botsPintar(){
 
 function botConfigurar(id){
   var caja = document.getElementById('bot-cfg-' + id);
-  if(caja) caja.style.display = caja.style.display === 'block' ? 'none' : 'block';
+  if(!caja) return;
+  var abrir = caja.style.display === 'none';
+  caja.style.display = abrir ? '' : 'none';
+  if(abrir){
+    var primero = caja.querySelector('input,select,textarea');
+    if(primero) primero.focus();
+  }
+}
+
+function botBuscar(id){
+  var d = BOTS.datos, bot = null;
+  if(d) d.grupos.forEach(function(g){ g.bots.forEach(function(b){ if(b.id === id) bot = b; }); });
+  return bot;
 }
 
 async function botCancelar(id){
@@ -25736,21 +25895,40 @@ async function botReintentar(id){
 }
 
 async function botEjecutar(id){
-  var params = {};
-  var inp = document.getElementById('bot-params-' + id);
-  if(inp && inp.value.trim()){
-    // "clave: valor" simple, o texto libre que va como parametro "texto"
-    var v = inp.value.trim();
-    var m = v.match(/^([a-zA-Z_]+)\s*[:=]\s*(.+)$/);
-    if(m) params[m[1]] = m[2]; else params['texto'] = v;
+  var bot = botBuscar(id);
+  var params = {}, faltan = [];
+  var err = document.getElementById('bot-err-' + id);
+  ((bot && bot.campos) || []).forEach(function(c){
+    var el = document.getElementById('bot-c-' + id + '-' + c.nombre);
+    if(!el) return;
+    if(c.tipo === 'casilla'){ if(el.checked) params[c.nombre] = '1'; return; }
+    var v = (el.value || '').trim();
+    if(v) params[c.nombre] = v;
+    else if(c.obligatorio) faltan.push('«' + c.etiqueta + '»');
+  });
+  if(faltan.length){
+    if(err) err.textContent = 'Falta: ' + faltan.join(', ') + '.';
+    return;
   }
+  if(err) err.textContent = '';
   try{
     var r = await fetch('/bots/' + id + '/ejecutar', {method:'POST', headers: Object.assign({'Content-Type':'application/json'}, authH()), body: JSON.stringify({parametros: params})});
     var d = await r.json().catch(function(){ return {}; });
     if(r.status === 403){ toast('Permiso','Se necesita auditor o superior','warning'); return; }
+    if(r.status === 422){
+      // El servidor dice TODO lo que falta de una vez, junto al formulario.
+      var msg = typeof d.detail === 'string' ? d.detail : 'Revise los datos del formulario.';
+      if(err) err.textContent = msg; else toast('Bot', msg, 'error');
+      return;
+    }
     if(!r.ok){ toast('Bot', d.detail || ('Error ' + r.status), 'error'); return; }
     if(d.encolado){
-      toast('Encolado', d.bot + ': el agente del PC del HUS lo corre y reporta acá.', 'success');
+      var a = BOTS.datos && BOTS.datos.agente;
+      var hayAgente = a && (a.equipos || []).some(function(e){ return e.conectado; });
+      if(hayAgente) toast('Encolado', d.bot + ': el agente del PC del HUS lo toma en segundos y va reportando aquí.', 'success');
+      else toast('En cola, pero sin agente', d.bot + ' quedó en cola, pero ningún PC está escuchando: abra AGENTE_BOTS.cmd en el PC del HUS.', 'warning');
+      var caja = document.getElementById('bot-cfg-' + id);
+      if(caja) caja.style.display = 'none';
       botsCargar();
     } else if(d.motivo === 'nube'){
       toast('Corre en la nube', d.mensaje, 'info');
