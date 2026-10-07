@@ -156,15 +156,6 @@ médica.
       los 43 en OK. La carpeta `CIERRES VCO 07-10-2026` tiene **53
       pantallazos**: las 10 de la mañana más estas 43. Eso confirma también
       el piloto de la mañana (HUS0000556521), cuya salida no se vio.
-- **Resultado del día: 53 facturas cerradas en VCO, $185.586.944.** Son
-  $178.635.792 de las 10 de la mañana y $6.951.152 de las 43 de la tarde. Se
-  le entregó al auditor `CERRADAS EN VCO 07-10-2026 - 53 FACTURAS
-  COOSALUD.xlsx`, para el GI. Trae una fila por factura, con su consecutivo
-  de recepción y de trámite en DGH, el valor, qué se contestó, la fecha
-  07/10/2026, PLATAFORMA, el pantallazo y el reporte. La columna del GI va
-  vacía: el número lo decide el auditor.
-  - **Las 5 médicas no vienen en ese export.** Hay que pedir el mismo export
-    filtrado a ellas.
 - **Las 5 médicas: llegaron sus trámites de DGH (07-10, 4 p. m.).** Son 5 PDF
   del reporte `CRRPTramiteObjecion`, confirmados, de tipo Médico y con fecha
   07/09/2026. Todos los renglones son CL0101 con RE9901 y $0 aceptado. Cada
@@ -178,10 +169,27 @@ médica.
     médica para ese caso.
   - Se entregó un TXT por factura, copiado tal cual de DGH. Los de la 543996
     y la 544998 traen errores de digitación, y se le avisó al auditor.
-  - Se le dieron los comandos: piloto HUS535113 y luego las otras 4, una por
-    una.
-  - **Pendiente:** correrlas y confirmar con los CSV `vco_medica_*.csv`. La
-    carpeta de cierres debe quedar con 58 pantallazos.
+  - **Se corrieron en el PC el 07-10, hacia las 4 p. m.** Primero el piloto
+    HUS535113 y luego las otras 4. Los 5 reportes `vco_medica_*.csv`
+    quedaron en OK.
+- **Resultado del día: 58 facturas cerradas en VCO, $193.464.994.**
+
+  | Parte del día | Facturas | Valor |
+  |---|---|---|
+  | Mañana | 10 | $178.635.792 |
+  | Tarde | 43 | $6.951.152 |
+  | Noche (médicas) | 5 | $7.878.050 |
+
+  Todas quedaron en OK según los reportes del bot. La carpeta `CIERRES VCO
+  07-10-2026` tiene 58 pantallazos de cierre: el auditor los contó. Se le
+  entregó `CERRADAS EN VCO 07-10-2026 - 58 FACTURAS COOSALUD.xlsx` para el
+  GI, que reemplaza al de 53. Trae una fila por factura con:
+  - su consecutivo de recepción y de trámite en DGH;
+  - el valor y de qué archivo sale;
+  - qué se contestó;
+  - la fecha 07/10/2026, el medio PLATAFORMA, el pantallazo y el reporte.
+
+  La columna del GI va vacía: el número lo decide el auditor.
 - **HUS0000547990** ($182.930, vencía el 06/10) no está en la lista de
   pendientes del portal, pero tampoco tiene pantallazo de cierre.
 - **DGH**: los renglones de calidad de las 7 mixtas quedaron con el texto de
@@ -190,10 +198,10 @@ médica.
 
 #### LO QUE SIGUE
 
-Ponerles el GI-33-5531-2026 a las 10, por el camino que escoja el auditor.
-Los reportes de las pasadas están en Descargas: `vco_paso1_piloto.csv`,
-`vco_paso1_soportes.csv`, `vco_paso2_piloto.csv`, `vco_paso2_calidad.csv` y
-`vco_paso3_545287.csv`.
+**Ponerles el GI a las 58**, con el número y el camino que escoja el auditor
+(a mano, o con el bot y una carpeta aparte). Ojo con el bot del GI y el
+GI-33-5531-2026: con la carpeta de siempre, rehace el PDF del paquete del
+Dispensario del 28-09. El Excel de las 58 ya está listo para el GI.
 
 #### CHANGELOG
 
