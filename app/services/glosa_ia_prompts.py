@@ -2895,6 +2895,23 @@ def _glosa_au_sin_tema_de_autorizacion(codigo: str, texto_glosa: str) -> bool:
     return not any(s in t for s in _SENALES_DE_AUTORIZACION)
 
 
+def _recortado_en_palabra(texto: str, tope: int) -> str:
+    """El texto hasta `tope` letras, sin partir una palabra y diciendo que sigue.
+
+    07-10-2026 (batería nueva del 06-10, N13-2). El bloque de normativa literal
+    cortaba cada artículo en la letra 300: el art. 5 de la Res. 2284 llegaba
+    como «…ni el envío previo d», y la IA lo citaba así entre comillas en el
+    escrito. De los 58 textos del corpus, 46 pasan de 300 letras. Con « […]»
+    la IA ve que el artículo sigue y el revisor de citas sabe que ahí termina el
+    pedazo; el tope es el mismo, así que el prompt no crece.
+    """
+    texto = (texto or "").strip()
+    if len(texto) <= tope:
+        return texto
+    corte = texto[:tope].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return corte + " […]"
+
+
 def _sin_normas_de_otro_tema(claves: list, codigo: str, texto_glosa: str) -> list:
     """Quita del material del prompt las normas de un tema que la glosa no toca.
 
@@ -3767,7 +3784,7 @@ def build_user_prompt(
             nombre = n["nombre"]
             # Texto literal para citación con comillas
             if n.get("texto"):
-                texto_literal = n["texto"][:350]
+                texto_literal = _recortado_en_palabra(n["texto"], 350)
                 lineas.append(f"  • {nombre}: «{texto_literal}»")
             # Ratio decidendi (resumen) y extracto judicial (párrafo literal)
             if n.get("ratio_literal"):
@@ -3784,7 +3801,7 @@ def build_user_prompt(
                 # se pone otro artículo en su lugar (ver el_art_168_viene_al_caso).
                 if str(art_num).strip() == "168" and not el_art_168_viene_al_caso(texto_glosa):
                     continue
-                txt = art.get("texto", "")[:300]
+                txt = _recortado_en_palabra(art.get("texto", ""), 300)
                 lineas.append(f"  • Art. {art_num} {nombre}: «{txt}»")
         if lineas:
             bloque_normativa_str = (

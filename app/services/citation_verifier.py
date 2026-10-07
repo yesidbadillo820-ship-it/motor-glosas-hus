@@ -373,6 +373,44 @@ PAT_CITA_REFERIDA_DELANTE = re.compile(
     r"\s*[,:]\s*[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']",
     re.IGNORECASE,
 )
+# La quinta y la sexta (07-10-2026, batería nueva del 06-10, N11, una ARL). Las
+# dos salieron «LISTO» con una cláusula del contrato inventada entre comillas:
+#
+#   ADEMÁS, "CLÁUSULA 5 DEL CONTRATO N.º 0525 DE 2017 ESTABLECE QUE LA TARIFA
+#   PACTADA SOAT –15 % SERÁ DE APLICACIÓN OBLIGATORIA PARA LOS MEDICAMENTOS
+#   INCLUIDOS EN EL PLAN DE BENEFICIOS."
+#
+#   EN EL CONTRATO SE LEE TEXTUALMENTE: “CLÁUSULA 5 DEL CONTRATO ESTABLECE QUE
+#   LA COBERTURA INTEGRAL DE ACCIDENTES DE TRABAJO INCLUYE TODOS LOS
+#   MEDICAMENTOS RELACIONADOS CON EL EVENTO”.
+#
+# La cláusula de POSITIVA que tiene el motor para una glosa CO es la del Objeto,
+# con otro texto. PAT_CITA_AUTOATRIBUIDA pide «LA»/«EL» delante, y «LEE» no
+# está entre los verbos de PAT_CITA_ATRIBUIDA. Como «ARTÍCULO 56 DE LA LEY…», la
+# cláusula que se nombra a sí misma («CLÁUSULA 5 DEL CONTRATO…») nunca es una
+# transcripción: la fiel arranca con el encabezado («CLÁUSULA QUINTA. OBJETO:»),
+# y esa no se toca. Se revisan como la de la referencia detrás: solo en la
+# revisión final, con la evidencia, y sin que ninguna red las reescriba.
+_ORDINAL_DE_CLAUSULA = (
+    r"(?:PRIMERA|SEGUNDA|TERCERA|CUARTA|QUINTA|SEXTA|S[ÉE]PTIMA|OCTAVA|NOVENA"
+    r"|D[ÉE]CIMA(?:\s+[A-ZÁÉÍÓÚ]+)?|UND[ÉE]CIMA|DUOD[ÉE]CIMA|VIG[ÉE]SIMA(?:\s+[A-ZÁÉÍÓÚ]+)?)"
+)
+PAT_CITA_CLAUSULA_SIN_ARTICULO = re.compile(
+    r"[\"“«‘']\s*("
+    r"CL[ÁA]USULA\s+(?:N[°ºO.]*\s*)?(?:\d+[A-Z]?|" + _ORDINAL_DE_CLAUSULA + r")\s+DEL?\s"
+    r"[^\"“”«»‘’']{40,800})"
+    r"[\"”»’']",
+    re.IGNORECASE,
+)
+PAT_CITA_QUE_SE_LEE = re.compile(
+    r"\bSE\s+LEE\s*(?:TEXTUALMENTE\s*)?:?\s*[\"“‘'](?!\s*«)\s*([^\"“”‘’']{15,800})[\"”’']",
+    re.IGNORECASE,
+)
+# Los puntos suspensivos con que se recorta una cita: «…», «...», «[…]» y los
+# dos puntos seguidos que también usa la IA («LEY 1438 DE 2011.. PARÁGRAFO»).
+_RE_PUNTOS_SUSPENSIVOS = re.compile(r"\[\s*(?:…|\.{2,})\s*\]|…|\.{2,}")
+# Lo que mide un pedazo de cita para poder decir que no está en la norma.
+_MIN_PEDAZO_COMPARABLE = 25
 # La referencia con que empieza una cita que se nombra a sí misma: «EL ARTÍCULO
 # 168 DE LA LEY 100 DE 1993:», «ARTÍCULO 57 DE LA LEY 1438 DE 2011.»,
 # «ARTÍCULO 56 DE LA LEY 1438 DE 2011 ESTABLECE QUE». Se quita antes de buscar
@@ -1680,34 +1718,35 @@ def verificar_citas(
     citas_literales += [
         c for c in PAT_CITA_AUTOATRIBUIDA.findall(texto) if c not in citas_literales
     ]
-    # Las de la forma nueva se anotan aparte (revisión del 30-09): su aviso
+    # Las de las formas nuevas se anotan aparte (revisión del 30-09): su aviso
     # lleva `forma`, y la red que quita comillas no lo usa para reescribir
-    # otras citas que empiecen igual.
-    referidas_detras: set[int] = set()
-    referidas_delante: set[int] = set()
+    # otras citas que empiecen igual. `formas` dice, por posición, de cuál es.
+    formas: dict[int, str] = {}
+    _leido = _normalizar(evidencia) if evidencia is not None else ""
     if evidencia is not None:
         _de_otras = {_normalizar(c) for c in citas_literales}
-        _leido = _normalizar(evidencia)
-        _de_detras: set[str] = set()
-        for c in PAT_CITA_REFERIDA_DETRAS.findall(texto):
-            c = c.strip()
-            cn = _normalizar(c)
-            # Ya la contó otra red, o es transcripción de la glosa o los soportes.
-            if not cn or cn in _de_otras or _esta_en_lo_leido(c, _leido):
-                continue
-            # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
-            referidas_detras.add(len(citas_literales))
-            citas_literales.append(c)
-            _de_detras.add(cn)
-        # La de la referencia delante (05-10-2026), igual; sin volver a contar
-        # la que ya contó la forma de la referencia detrás.
-        for c in PAT_CITA_REFERIDA_DELANTE.findall(texto):
-            c = c.strip()
-            cn = _normalizar(c)
-            if not cn or cn in _de_otras or cn in _de_detras or _esta_en_lo_leido(c, _leido):
-                continue
-            referidas_delante.add(len(citas_literales))
-            citas_literales.append(c)
+        _ya_contadas: set[str] = set()
+        for forma, patron in (
+            ("referencia_detras", PAT_CITA_REFERIDA_DETRAS),
+            # La de la referencia delante (05-10-2026), igual; sin volver a
+            # contar la que ya contó la forma de la referencia detrás.
+            ("referencia_delante", PAT_CITA_REFERIDA_DELANTE),
+            # La cláusula que se nombra sin «LA» y la que «SE LEE» (07-10-2026).
+            ("clausula_sin_articulo", PAT_CITA_CLAUSULA_SIN_ARTICULO),
+            ("se_lee", PAT_CITA_QUE_SE_LEE),
+        ):
+            for c in patron.findall(texto):
+                c = c.strip()
+                cn = _normalizar(c)
+                # Ya la contó otra red, o es transcripción de la glosa o los soportes.
+                if not cn or cn in _de_otras or cn in _ya_contadas or _esta_en_lo_leido(c, _leido):
+                    continue
+                # Repetida, se cuenta cada vez: el aviso sale uno, con `veces`.
+                formas[len(citas_literales)] = forma
+                citas_literales.append(c)
+            _ya_contadas |= {
+                _normalizar(citas_literales[i]) for i, f in formas.items() if f == forma
+            }
     if citas_literales:
         # Construir corpus completo de TODOS los textos normativos para búsqueda
         corpus_normas = " ".join(
@@ -1801,15 +1840,51 @@ def verificar_citas(
                                 "Reemplaza el texto entre comillas por una cita literal de una "
                                 "norma o cláusula real, o quita las comillas si solo querías parafrasear."
                             ),
-                            **(
-                                {"forma": "referencia_detras"}
-                                if _n_cita in referidas_detras
-                                else {"forma": "referencia_delante"}
-                                if _n_cita in referidas_delante
-                                else {}
-                            ),
+                            **({"forma": formas[_n_cita]} if _n_cita in formas else {}),
                         }
                     )
+                    continue
+            # 07-10-2026 (batería nueva del 06-10) — LA CITA SE COMPARA ENTERA.
+            # Hasta aquí solo se miraba el comienzo (los primeros 60 caracteres y
+            # un pedazo del medio). N13-1 citaba el art. 5 de la Res. 2284 así:
+            # «DE CONFORMIDAD CON LO ESTABLECIDO EN EL ARTÍCULO 2.5.3.4.3.3 DEL
+            # DECRETO NÚMERO 780 DE 2016, LAS ENTIDADES RESPONSABLES DE PAGO NO
+            # PODRÁN EXIGIR DOCUMENTACIÓN ADICIONAL NO PREVISTA EN EL MANUAL
+            # ÚNICO»: el comienzo es el texto real y el final es inventado. Se
+            # compara cada pedazo entre puntos suspensivos; lo que viene de la
+            # glosa o los soportes no cuenta. Solo en la revisión final, con la
+            # evidencia, y sin que ninguna red la reescriba (ver arriba).
+            if evidencia is None:
+                continue
+            sin_referencia = _PREFIJO_DE_REFERENCIA.sub("", cita, count=1)
+            for pedazo in _RE_PUNTOS_SUSPENSIVOS.split(sin_referencia):
+                pn = _normalizar(pedazo)
+                if (
+                    len(pn) < _MIN_PEDAZO_COMPARABLE
+                    or pn in corpus_normalizado
+                    or _esta_en_lo_leido(pedazo, _leido)
+                ):
+                    continue
+                issues.append(
+                    {
+                        "tipo": "CITA_LITERAL_FALSA",
+                        "severidad": "ALTA",
+                        "cita": "«" + (cita[:140] + "..." if len(cita) > 140 else cita) + "»",
+                        "detalle": (
+                            "La cita empieza con el texto real de la norma o del contrato, "
+                            "pero no sigue igual: «"
+                            + pedazo.strip()[-160:]
+                            + "» no está en ese texto. Así radicada, la entidad compara "
+                            "con la norma y desestima la defensa."
+                        ),
+                        "sugerencia": (
+                            "Cite el texto tal como está en la norma o el contrato (puede "
+                            "recortarlo con «…»), o quite las comillas si quería parafrasear."
+                        ),
+                        "forma": "final_que_no_esta_en_la_norma",
+                    }
+                )
+                break
 
     # 6. Códigos CUPS que no existen en el catálogo oficial.
     _verificar_cups(texto, issues)

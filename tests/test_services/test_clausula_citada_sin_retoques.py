@@ -107,7 +107,9 @@ class TestElParentesisNoSeQuedaCojo:
             texto_input_usuario=GLOSA,
         )
         assert "$950.000" not in salida
-        assert FRASE_NEUTRA in salida
+        # 07-10-2026: con las mayúsculas del párrafo (papel real c22 de la
+        # HUS0000549506, «TOTALIZANDO el valor objetado…» en minúscula).
+        assert FRASE_NEUTRA.upper() in salida
 
     def test_no_deja_espacios_ni_comas_sueltas(self):
         salida = _neutralizar_valores_inventados(

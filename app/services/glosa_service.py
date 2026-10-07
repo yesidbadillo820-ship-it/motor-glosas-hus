@@ -1212,6 +1212,27 @@ def _tarifa_con_respaldo(
     return ""
 
 
+# 07-10-2026 (batería nueva del 06-10 y cuatro papeles reales de la
+# HUS0000549506, del 05-10). La palabra que va después de «EPS» no es un nombre
+# cuando la sigue un artículo o una preposición: es el verbo. La red cambiaba
+# «SI LA OBJECIÓN DE FAMISANAR EPS INVOCA UNA EXCLUSIÓN» por «…FAMISANAR LA
+# ENTIDAD PAGADORA UNA EXCLUSIÓN», y la red de los residuos dejaba «SI LA
+# OBJECIÓN DE FAMISANAR UNA EXCLUSIÓN»; «LA EPS CARECE DE AUTORIDAD» salía «LA
+# ENTIDAD PAGADORA DE AUTORIDAD», y «APLICADA POR LA EPS <verbo> EL DEBER DE
+# BUENA FE», «APLICADA POR LA ENTIDAD PAGADORA EL DEBER…». La lista de verbos de
+# `_EPS_PALABRAS_NO_NOMBRE` nunca va a estar completa —el español tiene miles—;
+# los artículos y las preposiciones son pocos y no cambian. Tampoco es nombre
+# lo que va en «QUE LA EPS X»: ahí X es el verbo de la subordinada («LA
+# EXCLUSIÓN QUE LA EPS INVOCA»).
+_RE_SIGUE_UN_COMPLEMENTO = re.compile(
+    r"[ \t]+(?:EL|LA|LOS|LAS|LO|UN|UNA|UNOS|UNAS|DE|DEL|AL|A|EN|CON|POR|PARA|SIN|SOBRE"
+    r"|ANTE|HASTA|DESDE|ENTRE|SEG[ÚU]N|QUE|SU|SUS|DICH[OA]S?|EST[EA]S?|ES[EA]S?"
+    r"|TOD[OA]S?|CUALQUIER)\b",
+    re.IGNORECASE,
+)
+_RE_ANTES_VA_UNA_SUBORDINADA = re.compile(r"\bQUE\s+$", re.IGNORECASE)
+
+
 def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
     """Sustituye nombres de EPS distintos al del input por "LA ENTIDAD PAGADORA".
 
@@ -1256,6 +1277,14 @@ def _neutralizar_eps_inventada(texto: str, eps: str) -> str:
         # Es una EPS conocida del catálogo, pero DISTINTA de la del input →
         # contraindicación.
         es_conocida_otra = raiz_mencion in _EPS_KNOWN_TOKENS
+        # 07-10-2026: una palabra que no es una EPS conocida y va seguida de un
+        # artículo o una preposición, o en una subordinada, es el verbo (ver
+        # `_RE_SIGUE_UN_COMPLEMENTO`). Se deja como está.
+        if not es_conocida_otra and (
+            _RE_SIGUE_UN_COMPLEMENTO.match(m.string, m.end())
+            or _RE_ANTES_VA_UNA_SUBORDINADA.search(m.string[max(0, m.start() - 12) : m.start()])
+        ):
+            return m.group(0)
         # Si no es conocida y no coincide → es probablemente inventada
         # (e.g. "SaludCo"). Si es conocida pero ≠ input → contrato cruzado.
         if not es_conocida_otra and len(raiz_mencion) >= 3:
@@ -2234,6 +2263,48 @@ def _conjunto_digitos_legitimos(
     return legitimos
 
 
+# 07-10-2026 (papel real c22 de la HUS0000549506, la incubadora). La glosa
+# decía «SE OBJETA DIFERENCIA DE $ 660300 DE 3 UNIDAD(ES)… VALOR UNITARIO
+# FACTURADO POR IPS $ 500,000», y el escrito, «TRES UNIDADES… POR $ 500.000
+# CADA UNA, TOTALIZANDO $1.500.000». La cuenta estaba bien, pero el $1.500.000 no
+# está escrito en la glosa: la red lo cambió por «el valor objetado consignado
+# en el expediente», y el papel quedó diciendo que el total facturado es lo
+# objetado ($660.300). Una cifra que sale de las de la glosa con una cuenta
+# —las unidades por un valor, la diferencia entre dos valores, o esa diferencia
+# por las unidades— no es inventada. Solo cuenta si coincide entera: el
+# parecido por el comienzo, que sí vale para las de la glosa, aquí dejaría pasar
+# casi cualquier cifra.
+_RE_CANTIDAD_DE_UNIDADES = re.compile(
+    r"\b(\d{1,3})\s*(?:UNIDAD(?:ES|\(ES\))?|D[ÍI]AS?|SESIONES?)\b"
+    r"|\bCANTIDAD(?:ES)?\s*:?\s*(\d{1,3})\b",
+    re.IGNORECASE,
+)
+
+
+_RE_DE_EL_VALOR_NEUTRO = re.compile(
+    r"\b(DE|A)\s+(EL)(?=\s+VALOR\s+OBJETADO\s+CONSIGNADO\b)", re.IGNORECASE
+)
+
+
+def _cifras_de_las_cuentas(
+    legitimos: set[str], valor_raw_input: str | None, texto_input_usuario: str | None
+) -> set[str]:
+    """Las cifras que salen de una cuenta con las de la glosa (ver arriba)."""
+    texto = f"{valor_raw_input or ''} {texto_input_usuario or ''}"
+    cantidades = {
+        int(n) for m in _RE_CANTIDAD_DE_UNIDADES.finditer(texto) for n in m.groups() if n
+    } - {0, 1}
+    montos = sorted({int(d) for d in legitimos if d not in _DIGITOS_CONSTANTES_LEGITIMOS})
+    cuentas: set[int] = set()
+    for a in montos:
+        cuentas |= {a * q for q in cantidades}
+        cuentas |= {a // q for q in cantidades if a % q == 0}
+        for b in montos:
+            if a > b:
+                cuentas |= {a - b} | {(a - b) * q for q in cantidades}
+    return {str(c) for c in cuentas if len(str(c)) >= _MIN_DIGITOS_MONTO}
+
+
 def _neutralizar_valores_inventados(
     texto: str,
     valor_raw_input: str | None = None,
@@ -2255,6 +2326,7 @@ def _neutralizar_valores_inventados(
     if not texto:
         return texto
     legitimos = _conjunto_digitos_legitimos(valor_raw_input, texto_input_usuario, extras)
+    cuentas = _cifras_de_las_cuentas(legitimos, valor_raw_input, texto_input_usuario)
     n_neutralizados = 0
 
     def _maybe_sub(match: re.Match[str]) -> str:
@@ -2265,12 +2337,17 @@ def _neutralizar_valores_inventados(
             return cifra  # cifra chica ($10, $100), respetar
         # Match exacto OR la cifra del dictamen es subcadena de una
         # cifra legítima OR viceversa (cubre "$950.000" vs "$950"):
-        if digitos in legitimos:
+        if digitos in legitimos or digitos in cuentas:
             return cifra
         for leg in legitimos:
             if leg.startswith(digitos) or digitos.startswith(leg):
                 return cifra
         n_neutralizados += 1
+        # 07-10-2026 (papel real c22): con las mayúsculas del párrafo, como todo
+        # lo que inserta el motor (ronda 10). Salía «TOTALIZANDO el valor
+        # objetado consignado en el expediente COMO SE REFLEJA…».
+        if _el_parrafo_va_en_mayusculas(texto, match.start()):
+            return _FRASE_VALOR_NEUTRO.upper()
         return _FRASE_VALOR_NEUTRO
 
     resultado = _RE_MONTO_DICTAMEN.sub(_maybe_sub, texto)
@@ -2282,6 +2359,11 @@ def _neutralizar_valores_inventados(
             r"\b(POR|DE|EN|SOBRE)\s+el valor objetado consignado en el expediente",
             lambda m: m.group(1).lower() + " " + _FRASE_VALOR_NEUTRO,
             resultado,
+        )
+        # «DE EL VALOR…» y «A EL VALOR…» se contraen: el papel c22 cerraba con
+        # «…DEL VALOR FACTURADO de el valor objetado consignado en el expediente».
+        resultado = _RE_DE_EL_VALOR_NEUTRO.sub(
+            lambda m: m.group(1) + ("L" if m.group(2)[-1].isupper() else "l"), resultado
         )
         # 10-09-2026 — LA FRASE ENTRE PARÉNTESIS NUNCA SUENA A NADA.
         # El paréntesis después de una suma escrita en letras existe para
@@ -8763,11 +8845,14 @@ def _descomillar_citas_falsas(texto: str, issues, texto_glosa: str = "") -> str:
     # hacía reescribir o borrar OTRA cita que empezara igual.
     # 05-10-2026: tampoco las de la referencia delante («LEY 1438 DE 2011, ART.
     # 57, “…”»), por la misma razón.
+    # 07-10-2026: ni ninguna otra con `forma` —la cláusula que se nombra sin
+    # «LA», la que «SE LEE TEXTUALMENTE» y la del final que no está en la norma—:
+    # vuelta paráfrasis, la cláusula inventada quedaba «LISTO» igual, ahora sin
+    # comillas. Se quedan como están y el escrito queda NO LISTO.
     falsas = [
         i
         for i in issues
-        if (i or {}).get("tipo") == "CITA_LITERAL_FALSA"
-        and (i or {}).get("forma") not in ("referencia_detras", "referencia_delante")
+        if (i or {}).get("tipo") == "CITA_LITERAL_FALSA" and not (i or {}).get("forma")
     ]
     if not falsas:
         return texto
