@@ -101,6 +101,7 @@ otra vez, solo leyendo.
 - **Después de reiniciar (comprobado por Yesid):**
   - `C:\pagefile.sys` mide 4,0 GB y `D:\pagefile.sys` mide 4,8 GB;
   - **C: quedó con 14,30 GB libres**, frente a 0,81 GB esta mañana.
+  - el motor arrancó solo y abrió normal («el motor abrió normal»).
 
 #### PENDIENTE
 
