@@ -152,10 +152,17 @@ médica.
       536658 y 538347, 2 contra 1. El valor cuadraba al peso, pero no se vio
       de qué tipo era cada glosa en VCO. Todas quedaron con el texto de
       autorización.
-    - **Pendiente:** confirmar el piloto y las corridas 2 y 3 con los CSV
-      `vco_tramite_*.csv`. Deben ser 43 renglones en OK, y la carpeta de
-      cierres debe tener 53 pantallazos del 07-10: las 10 de la mañana y
-      estas 43.
+    - **Confirmado con los 5 reportes `vco_tramite_*.csv`:** 43 renglones,
+      los 43 en OK. La carpeta `CIERRES VCO 07-10-2026` tiene **53
+      pantallazos**: las 10 de la mañana más estas 43. Eso confirma también
+      el piloto de la mañana (HUS0000556521), cuya salida no se vio.
+- **Resultado del día: 53 facturas cerradas en VCO, $185.586.944.** Son
+  $178.635.792 de las 10 de la mañana y $6.951.152 de las 43 de la tarde. Se
+  le entregó al auditor `CERRADAS EN VCO 07-10-2026 - 53 FACTURAS
+  COOSALUD.xlsx`, para el GI. Trae una fila por factura, con su consecutivo
+  de recepción y de trámite en DGH, el valor, qué se contestó, la fecha
+  07/10/2026, PLATAFORMA, el pantallazo y el reporte. La columna del GI va
+  vacía: el número lo decide el auditor.
   - **Las 5 médicas no vienen en ese export.** Hay que pedir el mismo export
     filtrado a ellas.
 - **HUS0000547990** ($182.930, vencía el 06/10) no está en la lista de
