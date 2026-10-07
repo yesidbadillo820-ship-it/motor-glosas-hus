@@ -1,0 +1,88 @@
+{
+ "filas": [
+  {
+   "onomatopeya": "p3.1_sfx_fwooom",
+   "imagen - pedido (ms)": 59.5,
+   "sonido programado - imagen (ms)": 12.5,
+   "arranque en el motor - imagen (ms)": 0.7,
+   "salida por parlante - imagen (ms)": 10.2,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": null
+  },
+  {
+   "onomatopeya": "p3.3_sfx_tum",
+   "imagen - pedido (ms)": 48.7,
+   "sonido programado - imagen (ms)": 23.3,
+   "arranque en el motor - imagen (ms)": 0.4,
+   "salida por parlante - imagen (ms)": 14.2,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": null
+  },
+  {
+   "onomatopeya": "p7.1_sfx_graaaah",
+   "imagen - pedido (ms)": 48,
+   "sonido programado - imagen (ms)": 24,
+   "arranque en el motor - imagen (ms)": -0.1,
+   "salida por parlante - imagen (ms)": 13.9,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": null
+  },
+  {
+   "onomatopeya": "p13.1_sfx_vmmmmm",
+   "imagen - pedido (ms)": 49.7,
+   "sonido programado - imagen (ms)": 22.3,
+   "arranque en el motor - imagen (ms)": -0.1,
+   "salida por parlante - imagen (ms)": 15.4,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": null
+  },
+  {
+   "onomatopeya": "p13.2_sfx_kachik",
+   "imagen - pedido (ms)": 49.4,
+   "sonido programado - imagen (ms)": 22.6,
+   "arranque en el motor - imagen (ms)": null,
+   "salida por parlante - imagen (ms)": 16.3,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": null
+  },
+  {
+   "onomatopeya": "p14.1_sfx_zsh1",
+   "imagen - pedido (ms)": 49.2,
+   "sonido programado - imagen (ms)": 22.8,
+   "arranque en el motor - imagen (ms)": -0.1,
+   "salida por parlante - imagen (ms)": 18.9,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": -0.4
+  },
+  {
+   "onomatopeya": "p14.1_sfx_zsh2",
+   "imagen - pedido (ms)": 49.6,
+   "sonido programado - imagen (ms)": 22.4,
+   "arranque en el motor - imagen (ms)": -16.8,
+   "salida por parlante - imagen (ms)": 15.1,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": -0.5
+  },
+  {
+   "onomatopeya": "p14.1_sfx_zsh3",
+   "imagen - pedido (ms)": 49.8,
+   "sonido programado - imagen (ms)": 22.2,
+   "arranque en el motor - imagen (ms)": -16.7,
+   "salida por parlante - imagen (ms)": 11.3,
+   "latencia del aparato (ms)": 42,
+   "animación - imagen (ms)": -0.5
+  }
+ ],
+ "golpes": [
+  "FWOOOM/llamarada",
+  "TUM/tambor",
+  "GRAAAAH/grito",
+  "VMMMMM/zumbido",
+  "KACHIK/clic",
+  "ZSH/marcha",
+  "ZSH/marcha",
+  "ZSH/marcha"
+ ],
+ "errores": [],
+ "antes": "apagado"
+}

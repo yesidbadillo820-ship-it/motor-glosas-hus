@@ -107,6 +107,10 @@ ajustes hechos a mano).
 
 ## Cómo se pasa después a la página viva
 
+> **Hecho el 07-10-2026 por otro camino:** la versión viva está en `../viva/`. Su `construir.py`
+> llama directamente a las funciones de `componer.py`, sin pasar por este formato. Lo que sigue
+> queda como referencia, por si se quiere llevar la maqueta a la página viva vieja.
+
 `python3 componer.py --pagina-viva para_pagina_viva` escribe tres archivos con el formato que ya lee
 `pagina-viva/src/app.js`:
 
