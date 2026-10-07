@@ -130,6 +130,20 @@ def cola(
     }
 
 
+@router.get("/listas", summary="Glosas respondidas que todavía no pasan por el libro")
+def listas(
+    portal: Optional[str] = Query(None),
+    limite: int = Query(300, ge=1, le=1000),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Lo que la pantalla «Radicar en portales» ofrece para mandar al libro.
+
+    Los escudos completos corren al encolar: aquí se ve, allá se decide.
+    """
+    return svc.listas_para_radicar(db, portal=portal, limite=limite)
+
+
 @router.post("/{radicacion_id}/verificar", summary="Resolver una radicación dudosa")
 def verificar(
     radicacion_id: int,

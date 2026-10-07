@@ -198,15 +198,40 @@ def recortar(ruta, margen=0.05, salida=None, log=print):
     return salida
 
 
-def numerar(ruta, salida=None, inicio=1, log=print):
-    """Inserta el número de página abajo al centro ('n / total')."""
+# Cómo se escribe el número. «folio_n» es el foliado que piden al radicar.
+FORMATOS_NUMERO = {
+    "n_de_total": "{n} / {total}",
+    "pagina_n_de_total": "Página {n} de {total}",
+    "folio_n": "Folio {n}",
+}
+POSICIONES_NUMERO = ("abajo_centro", "abajo_derecha", "arriba_derecha")
+
+
+def numerar(ruta, salida=None, inicio=1, log=print, formato="n_de_total", posicion="abajo_centro"):
+    """Inserta el número de página ('n / total' abajo al centro, por defecto).
+
+    `formato` es una clave de FORMATOS_NUMERO y `posicion`, una de
+    POSICIONES_NUMERO. El texto se mide para que quede centrado o pegado al
+    margen derecho de verdad, sin importar cuántos dígitos tenga.
+    """
     _exigir_fitz()
+    plantilla = FORMATOS_NUMERO.get(formato)
+    if plantilla is None:
+        raise ValueError("Formato de numeración desconocido: %s" % formato)
+    if posicion not in POSICIONES_NUMERO:
+        raise ValueError("Posición de numeración desconocida: %s" % posicion)
     doc = fitz.open(ruta)
     total = doc.page_count
     for i, p in enumerate(doc):
-        texto = "%d / %d" % (inicio + i, inicio + total - 1)
-        x = p.rect.width / 2 - 20
-        y = p.rect.height - 24
+        texto = plantilla.format(n=inicio + i, total=inicio + total - 1)
+        ancho = fitz.get_text_length(texto, fontname="helv", fontsize=10)
+        r = p.rect
+        if posicion == "abajo_centro":
+            x, y = r.width / 2 - ancho / 2, r.height - 24
+        elif posicion == "abajo_derecha":
+            x, y = r.width - 36 - ancho, r.height - 24
+        else:
+            x, y = r.width - 36 - ancho, 30
         p.insert_text((x, y), texto, fontsize=10, color=(0.25, 0.25, 0.25))
     salida = salida or _salida(ruta, "numerado")
     doc.save(salida, garbage=3, deflate=True)

@@ -161,6 +161,34 @@ def test_marca_agua(pdf5, tmp_path):
 def test_numerar(pdf5, tmp_path):
     out = pdf_tools.numerar(pdf5, str(tmp_path / "n.pdf"), log=_silencio)
     assert _paginas(out) == 5
+    with fitz.open(out) as doc:  # por defecto, igual que siempre: «n / total»
+        assert "3 / 5" in doc[2].get_text()
+
+
+def test_foliar_arriba_a_la_derecha(pdf5, tmp_path):
+    """El foliado que piden al radicar: «Folio N», pegado al margen derecho."""
+    out = pdf_tools.numerar(
+        pdf5,
+        str(tmp_path / "f.pdf"),
+        inicio=10,
+        formato="folio_n",
+        posicion="arriba_derecha",
+        log=_silencio,
+    )
+    with fitz.open(out) as doc:
+        pagina = doc[1]
+        folio = pagina.search_for("Folio 11")
+        assert folio, "no quedó escrito el folio"
+        caja = folio[0]
+        assert caja.y1 < pagina.rect.height / 4  # arriba
+        assert pagina.rect.width - caja.x1 < 60  # contra el margen derecho
+
+
+def test_numerar_con_formato_o_posicion_desconocidos(pdf5, tmp_path):
+    with pytest.raises(ValueError):
+        pdf_tools.numerar(pdf5, str(tmp_path / "x.pdf"), formato="romano", log=_silencio)
+    with pytest.raises(ValueError):
+        pdf_tools.numerar(pdf5, str(tmp_path / "x.pdf"), posicion="centro", log=_silencio)
 
 
 def test_recortar(pdf5, tmp_path):

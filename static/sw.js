@@ -1,7 +1,9 @@
 // Service Worker para Motor Glosas HUS - cache shell + estrategia red-primero para datos.
 // ⚠ IMPORTANTE: subir la versión del cache cada vez que cambie el HTML/CSS/JS
 //   estático para que los clientes existentes reciban la nueva versión.
-const CACHE = 'hus-glosas-v8';
+// v9 (07-10-2026): el cambio de nombre borra, en cada navegador, las
+// respuestas de la API que la v8 guardó por error (ver abajo).
+const CACHE = 'hus-glosas-v9';
 const RUNTIME_CACHE = 'hus-runtime-v1';
 const SHELL = [
   '/',
@@ -21,6 +23,9 @@ const CACHEABLE_API_PATTERNS = [
   /^\/version$/,
   /^\/health$/,
 ];
+
+// Lo único que puede salir del caché sin preguntarle al servidor.
+const ESTATICO = /\.(?:css|js|mjs|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|otf|webmanifest|map)$/i;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -102,20 +107,14 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
-  // API y POSTs no whitelisteados: red-primero, sin cache (evita datos viejos)
-  if (url.pathname.startsWith('/glosas') || url.pathname.startsWith('/analizar') ||
-      url.pathname.startsWith('/conciliaciones') || url.pathname.startsWith('/admin') ||
-      url.pathname.startsWith('/mi-desempeno') || url.pathname.startsWith('/busqueda-semantica') ||
-      url.pathname.startsWith('/informes') || url.pathname.startsWith('/plantillas-gold') ||
-      url.pathname.startsWith('/audit') || url.pathname.startsWith('/usuarios') ||
-      url.pathname.startsWith('/eventos') || url.pathname.startsWith('/dashboard') ||
-      url.pathname.startsWith('/sistema') || url.pathname.startsWith('/auditor') ||
-      url.pathname.startsWith('/asistente') || url.pathname.startsWith('/chat') ||
-      url.pathname.startsWith('/notas-privadas') || url.pathname.startsWith('/comentarios') ||
-      url.pathname.startsWith('/webhooks') || url.pathname.startsWith('/push') ||
-      url.pathname.startsWith('/prediccion-ia') || url.pathname.startsWith('/rutas-facturas')) {
-    return; // browser handles normally
-  }
+  // La API va SIEMPRE a la red. 07-10-2026: aquí había una lista de rutas
+  // «red-primero» (/glosas, /analizar…), y todo lo que no estuviera en ella
+  // caía abajo, en la regla de las imágenes: «del caché primero». Así /bots,
+  // /radicacion, /lotes, /alertas/vencimientos o /autopilot mostraban la
+  // respuesta ANTERIOR —a veces la de la visita del día antes— y se ponían
+  // al día por detrás: cada refresco iba un paso atrás. Ahora solo se cachea
+  // lo que de verdad es estático.
+  const esEstatico = url.pathname.startsWith('/static/') || ESTATICO.test(url.pathname);
 
   // Documentos HTML (páginas): RED-primero, con fallback al cache si no hay
   // red. Esto garantiza que cambios recién desplegados se reflejen al instante
@@ -147,6 +146,8 @@ self.addEventListener('fetch', (e) => {
     );
     return;
   }
+
+  if (!esEstatico) return; // la API: que la maneje el navegador, sin caché
 
   // Estáticos (imágenes, fuentes, íconos): cache-first con actualización
   // en segundo plano.
