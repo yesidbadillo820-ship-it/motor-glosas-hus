@@ -583,6 +583,38 @@ versión viva.**
     21 → 15 → 8 → 0.
   - Publicada en la misma dirección (versión 4).
 
+**07-10-2026, 20:15: el autor fusionó el PR #921 y dijo «SEGUIR».** Se
+toman las tres pegas que quedaron anotadas en las corregidas. Se cambia
+una sola cosa por viñeta, la que causa la pega (tanda k, 12 candidatas,
+lanzada a las 20:27):
+- **p12.2, el fondo parecía la pared de ladrillo de un cuarto.** El mapa
+  ponía una muralla de 16 m que llenaba todo el fondo, y el prompt decía
+  «stone wall».
+  - Mapa nuevo, `mapa_p12.2k.py`: muralla de 5,5 m con almenas, como la
+    de p11.1, y arriba una franja de cielo de noche donde va el globo.
+  - En el prompt, «stone wall» pasa a «battlements, night sky».
+  - Nerea y Alejandro quedan donde estaban.
+- **p10.2, el fondo eran bloques y vigas.** El cielo vacío del mapa, con
+  «fortaleza de piedra» en el prompt, invitaba a la IA a llenarlo de
+  arquitectura.
+  - En el prompt va ahora «fondo oscuro, noche, antorchas a lo lejos»
+    (las antorchas salen del guion, pág. 9).
+  - En el negativo entran arquitectura, vigas, bloques, columnas e
+    interior.
+  - El mapa no cambia.
+- **p11.1, casi todos miraban a la cámara.** El bloque de Alejandro decía
+  «facing viewer» («de frente a la cámara»), y en una imagen de grupo eso
+  se les pega a todos.
+  - Ahora dice «mirando a otro lado».
+  - En el negativo entran «mirando a la cámara» y «multitud», contra los
+    que sobran de veinte.
+- **Herramienta nueva, `correccion/contar.py`:** cuenta las piezas del
+  prompt y del negativo de cada trabajo. Encontró que en la p10.2 de la
+  tanda i el negativo ocupaba 4 bloques y el prompt 3, la misma trampa que
+  el revisor ya había corregido en p12.2. Esta vez se deja igual a
+  propósito, porque con esa misma condición salió la buena 4327 y cambiar
+  el negativo movería muchas cosas a la vez. Queda anotado en el trabajo.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
