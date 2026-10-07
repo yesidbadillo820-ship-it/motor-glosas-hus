@@ -143,7 +143,19 @@ médica.
     `--texto-residuales`, en 5 corridas: piloto HUS542175, las otras 34 de
     tarifas y luego cada grupo pequeño. Las glosas de tarifas y de
     autorización no llevan PDF; tampoco lo llevan con la planilla.
-  - **Pendiente:** correrlas en el PC y revisar los CSV `vco_tramite_*.csv`.
+  - **Se corrieron el 07-10, de 15:00 a 15:28.** El auditor pegó solo el
+    final: las corridas 4 y 5, que son las 5 de autorización. Todas quedaron
+    en OK con su pantallazo. El portal mostró en el aviso de asignación el
+    cartel «Continuar», y el bot lo pasó solo.
+    - En las de autorización, VCO tenía exactamente el doble de glosas que
+      renglones en DGH. HUS0000543220 tenía 6 contra 3; HUS0000545375,
+      536658 y 538347, 2 contra 1. El valor cuadraba al peso, pero no se vio
+      de qué tipo era cada glosa en VCO. Todas quedaron con el texto de
+      autorización.
+    - **Pendiente:** confirmar el piloto y las corridas 2 y 3 con los CSV
+      `vco_tramite_*.csv`. Deben ser 43 renglones en OK, y la carpeta de
+      cierres debe tener 53 pantallazos del 07-10: las 10 de la mañana y
+      estas 43.
   - **Las 5 médicas no vienen en ese export.** Hay que pedir el mismo export
     filtrado a ellas.
 - **HUS0000547990** ($182.930, vencía el 06/10) no está en la lista de
