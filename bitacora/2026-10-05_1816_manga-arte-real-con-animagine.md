@@ -552,14 +552,36 @@ versión viva.**
     pasaba a la figura de espaldas.
   - **p10.2: i s4327.** Una sola hoja visible, flotando a su derecha. En
     la tanda h, la hoja salía como un parche de la túnica.
-  - **p11.1:** tercer intento en curso (tanda j). En la h, el mejor
-    Alejandro traía al fondo un edificio gótico con una figura sobre una
-    tarima.
+  - **p11.1: i s4335**, al tercer intento (tanda j). Alejandro distinto
+    en el centro, de noche, con los guerreros dispersos. En la tanda h, el
+    mejor Alejandro traía al fondo un edificio gótico con una figura sobre
+    una tarima. En la j se bloquearon por negativo; tres de las cuatro le
+    pegaban a Alejandro el moño de Musashi.
 - **Ya armadas en sus páginas** (4, 8, 10 y 12), con 0 avisos:
   - Se movieron las zonas de no tapar a las caras nuevas.
   - Se corrieron dos textos: un globo en p4.3 y una cartela en p10.2.
   - En `maqueta.json` se editó solo cada bloque, para no reformatear el
     archivo entero.
+
+**07-10-2026, 19:35 a 20:10: las cinco viñetas, en el libro y en la
+versión viva.**
+- **Las 14 páginas se armaron otra vez,** con 0 avisos en la revisión.
+- **Se exportaron al repositorio** con `exportar_repo.py`:
+  - las páginas 4, 8, 10, 11 y 12;
+  - las cinco viñetas, la maqueta, `escogidas.json` y
+    `decisiones_vinetas.json`;
+  - el nuevo `generador/correccion/`, con los trabajos, los scripts de
+    los mapas, los mapas en webp y las notas de revisión.
+- **Una trampa del exportador, arreglada de raíz:** el exportador
+  copiaba al repositorio versiones sin `ruff format` de siete `.py` y
+  ensuciaba el diff solo con formato. Se pasaron las versiones
+  formateadas al scratchpad y ahora exportar dos veces no cambia nada.
+- **Versión viva:**
+  - El polvo de p10.2 cae de las manos y de la hoja nueva.
+  - En las pruebas: fidelidad de 1 px contra las páginas impresas,
+    0 errores en PC y celular, y los círculos de p10.3 se siguen apagando
+    21 → 15 → 8 → 0.
+  - Publicada en la misma dirección (versión 4).
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -568,8 +590,10 @@ versión viva.**
 - **La página viva (aprobada, sin voces, en páginas de libro):** falta que
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
-- **En curso:** volver a dibujar las viñetas 4.3, 8.2, 10.2, 11.1 y 12.2, y
-  que en p10.3 los círculos se apaguen uno a uno.
+- **Que el autor revise las cinco viñetas corregidas** en la versión viva
+  (versión 4). Lo que quedó a medias está en
+  `generador/correccion/notas_de_revision.md`; por ejemplo, en p11.1 casi
+  todos miran a cámara y en p10.2 el fondo es de bloques y vigas.
 
 #### LO QUE SIGUE
 - **Que el autor abra la versión viva desde el celular** y diga qué
@@ -631,6 +655,17 @@ versión viva.**
   `datos.json`. En `viva/src/lector.js`, `mapaSonido()` le pasa esas
   familias al motor (`GuerraSFX.vivo({ mapa })`). También cambian
   `index.html`, el README y el resultado de `pruebas/sincronia.json`.
+- 07-10, noche: cinco viñetas corregidas.
+  - `cap1-piloto/vinetas/` (4.3, 8.2, 10.2, 11.1 y 12.2), `paginas/`
+    (4, 8, 10, 11 y 12 y la hoja de miniaturas), `maqueta/maqueta.json`
+    (zonas de no tapar y dos textos corridos) y `maqueta/escogidas.json`.
+  - `decisiones_vinetas.json`, con el campo nuevo `escogida_antes` en las
+    cinco.
+  - `generador/trabajos_cap1_{h,i,j}.json` y `generador/correccion/`
+    (nuevo).
+  - `viva/construir.py` (polvo de p10.2), `viva/index.html` y
+    `datos.json`.
+  - README del piloto, del generador y de la versión viva.
 - 07-10, tarde: sonidos grabados en la versión viva.
   - Nuevo `viva/sonidos/`: 8 mp3 y `CREDITOS.md`.
   - Nuevo `viva/probador_sonidos/`: plantilla, `armar_probador.py`,

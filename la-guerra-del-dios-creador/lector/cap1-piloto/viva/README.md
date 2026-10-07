@@ -61,7 +61,7 @@ revés para separarse del fondo. Globos y cartelas entran en orden de lectura, c
 | 3 | FWOOOM entra con golpe: los veinte círculos se encienden con luz fría y la viñeta tiembla. La luz de los círculos (p3.1 y p3.2) sigue respirando. TUM: el ojo late, con un oscurecimiento de bordes. | FWOOOM: llamarada grabada. TUM: tambor del motor |
 | 4 | HAH entra suave. | Ninguno: es un jadeo, sería una voz |
 | 7 | ¡GRAAAAH! entra con golpe, y la viñeta late y tiembla fuerte. | Golpe sordo grabado |
-| 10 | Cae polvo del libro de Nerea (p10.2). En p10.3 los 21 círculos se apagan uno a uno, como dice el guion: cada uno titila, pierde la luz y se oscurece. Empiezan 1,6 s después de entrar la página, uno cada 0,95 s, y el del centro va de último. Al volver atrás, la página aparece ya apagada. | Viento grabado |
+| 10 | En p10.2 cae polvo de las manos abiertas de Nerea y se desprende de la última página, que flota a su derecha (zonas medidas sobre la imagen corregida del 07-10). En p10.3 los 21 círculos se apagan uno a uno, como dice el guion: cada uno titila, pierde la luz y se oscurece. Empiezan 1,6 s después de entrar la página, uno cada 0,95 s, y el del centro va de último. Al volver atrás, la página aparece ya apagada. | Viento grabado |
 | 13 | Calima sobre las dunas (p13.1). VMMMMM la hace temblar más un momento y vibra la viñeta. KACHIK: un destello pasa por la empuñadura (p13.2). | VMMMMM: zumbido grabado. KACHIK: clic metálico grabado |
 | 14 | Las figuras avanzan: un acercamiento hacia el horizonte de 4 % en 30 s. Hay calima sobre la llanura del fondo y arena que cruza entre las filas. Los tres ZSH entran como pasos. | Tres pasos distintos en la arena, grabados |
 
