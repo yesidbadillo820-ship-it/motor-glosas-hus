@@ -418,6 +418,38 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
 - Se probó que la copia del repositorio vuelve a armar la página 3 igual
   que el original: diferencia media de 1,3 sobre 255, por la compresión.
 
+**07-10-2026, 12:45 a 14:00: la versión viva del capítulo 1, publicada.**
+- **Las 14 páginas se leen como un libro, con movimiento y sonido y sin
+  voces.** En el computador salen a doble página y en el celular una a la
+  vez, con una lupa para leer los globos.
+  - Publicada en claude.ai para abrirla desde el celular (privada, solo la
+    cuenta del autor): <https://claude.ai/artifact/VKERQeiYecNiuWAszJaauN>.
+  - Guardada en `la-guerra-del-dios-creador/lector/cap1-piloto/viva/`.
+- **Los globos caen exactamente donde están en las páginas impresas,**
+  porque el lector usa las mismas funciones de `componer.py`. Se compararon
+  61 piezas una por una, y ninguna se aparta más de 1 px de 1654.
+- **Pruebas en Chromium, en computador y en un celular simulado:**
+  - 0 errores.
+  - Las 14 páginas se pasan tocando y deslizando.
+  - Los 8 golpes de las onomatopeyas suenan en el mismo instante en que
+    entra la imagen.
+  - Falta probarlo en un teléfono de verdad.
+- **El sonido viene apagado**, porque el navegador no deja sonar nada antes
+  de que el lector toque algo. Suenan el viento y los golpes. El motor de
+  sonido es el de la página viva aprobada: se comprobó que es idéntico.
+- **Se volvió a armar desde la copia del repositorio**, y salió idéntica,
+  byte por byte, a la publicada.
+- **Un corte a la mitad, sin pérdida:** el programa de la sesión se
+  reinició mientras el agente probaba (la máquina no). El agente se
+  retomó y solo repitió la prueba que quedó a medias.
+- **Defecto del vigilante, anotado para la próxima cola** (no se arregló,
+  porque ya no hay cola):
+  - Para saber si la cola seguía viva, buscaba el proceso con
+    `pgrep -f "bash cola.sh"` dentro de `bash -c '...'`. Así se
+    encontraba a sí mismo, y siempre decía «VIVA».
+  - La próxima vez: buscar con `pgrep -f "^bash cola.sh"`, o guardar el
+    número del proceso en un archivo y mirar ese.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -425,25 +457,32 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
 - **La página viva (aprobada, sin voces, en páginas de libro):** falta que
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
+- **Dos decisiones de la versión viva para el autor** (detalle en
+  `cap1-piloto/viva/README.md`):
+  - El ¡GRAAAAH! de Boudica suena con un grito sintetizado. No es voz
+    grabada, pero se parece a una garganta. Si lo siente como voz, se
+    cambia por un golpe sordo, en una línea.
+  - En p10.3 los círculos respiran. El guion dice que «empiezan a
+    apagarse uno a uno», y eso se puede hacer después.
 - **Para decidir con el autor:** el manga hoy vive dentro del repositorio
   del Motor de Glosas. 796 imágenes pesan unos 250 MB, y conviene un
   repositorio aparte solo para el manga antes de subirlas.
 
 #### LO QUE SIGUE
-- **La versión viva de las 14 páginas**, con movimiento y sonido y sin
-  voces, como la página viva aprobada, a partir de `lector/cap1-piloto/`.
+- **Que el autor abra la versión viva desde el celular** y diga qué
+  cambia. Con eso queda probada en un teléfono de verdad, que es lo único
+  que faltó probar.
 - **Que el autor revise el piloto.** Puede cambiar cualquier viñeta: las
   razones están en `decisiones_vinetas.json` y las decisiones de puesta en
   escena en `maqueta/README.md`. Con su aprobación se decide si se lanzan
   los demás capítulos y en qué repositorio viven las imágenes.
-- **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo. Si
-  la máquina se apaga, relanzar la cola: el generador retoma solo.
+- **Relanzar el vigilante cada 2 horas** mientras haya cola de dibujo,
+  con el arreglo del `pgrep` anotado arriba. Si la máquina se apaga,
+  relanzar la cola: el generador retoma solo.
   Alejandro, Juana y Musashi ya tienen ilustración del autor
   (`lector/assets/art/`).
-- **Piloto del capítulo 1 completo:** 35 viñetas. Las clave las genera el
-  autor en el Space y el resto esta máquina. Se revisa cada imagen, se
-  repiten las malas y se montan en el lector. El autor lo aprueba antes de
-  lanzar las 80 horas.
+- **Las 80 horas del resto del manga** se lanzan solo cuando el autor
+  apruebe el piloto del capítulo 1.
 - **Ir recogiendo las imágenes** que el autor suba al taller (con
   `ArtifactData`, colecciones `vinetas` y `personajes`; la imagen es el
   campo `imagen`, un id de asset) y guardarlas en el proyecto.
@@ -471,4 +510,17 @@ armadas.** La máquina lleva casi 8 horas sin reiniciarse.
   `noche_brillo.py`, `trabajos_*.json` y `mapas/`, que lleva los
   `profundidad_*.py` y sus mapas en webp), más el README. Los `.py` se
   pasaron por `ruff format`; `ruff check --select F,W6` queda limpio.
+- 07-10: `la-guerra-del-dios-creador/lector/cap1-piloto/viva/` (nuevo):
+  - `index.html` (la página publicada) y `datos.json`.
+  - `construir.py`, que arma todo desde la maqueta del piloto. Busca el
+    piloto con una ruta relativa, en la carpeta de arriba.
+  - `src/`: plantilla, estilo, lector y motor de sonido.
+  - `fuentes/`, `luces/` y `vinetas/`.
+  - `pruebas/`: las pruebas de Playwright, `comparar.py` y sus
+    resultados en json.
+  - `capturas/`: 7 capturas en webp.
+  - `README.md` y un `.gitignore` para lo que se rehace solo: la copia
+    autónoma, las capturas en png y las comparaciones.
+  - También se tocaron `cap1-piloto/README.md` (estado y peso) y
+    `maqueta/README.md` (nota de que la versión viva ya está hecha).
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

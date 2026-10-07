@@ -21,10 +21,12 @@ Se hizo entre el 06 y el 07-10-2026, en la máquina de la sesión de Claude, sin
     escogió la cara de Boudica (1404) y la versión de cada viñeta.
   - Cada escogencia está anotada con su razón en `decisiones_vinetas.json`, para que el autor
     cambie la que no le guste.
-- **Falta:**
-  - Que el autor lo revise.
-  - La versión «viva», con movimiento y sonido y sin voces, como la página que aprobó
-    (`../demo/pagina-viva-cap1.html`).
+- **La versión viva** (07-10-2026) está en `viva/`: las mismas 14 páginas como libro, con
+  movimiento sutil y sonido, sin voces, como la página que aprobó el autor
+  (`../demo/pagina-viva-cap1.html`). Está publicada para abrirla desde el celular en
+  <https://claude.ai/artifact/VKERQeiYecNiuWAszJaauN> (privada, solo la cuenta del autor). El
+  detalle está en `viva/README.md`.
+- **Falta:** que el autor lo revise.
 
 ## Qué hay
 
@@ -35,6 +37,7 @@ Se hizo entre el 06 y el 07-10-2026, en la máquina de la sesión de Claude, sin
 | `decisiones_vinetas.json` | Por cada viñeta: qué versiones se vieron, cuál se escogió y **por qué**. |
 | `maqueta/` | La puesta en página. Lleva `maqueta.json` (marcos, globos, onomatopeyas), `escogidas.json` (qué imagen va en cada viñeta), `componer.py` (arma las páginas, solo necesita Pillow), las fuentes y su propio README con las decisiones de puesta en escena. |
 | `generador/` | Con qué se dibujó. Ver «Cómo se rehace». |
+| `viva/` | La versión viva: el lector de las 14 páginas con movimiento y sonido, cómo se arma y sus pruebas. |
 
 ## Cómo se hizo
 
@@ -96,5 +99,7 @@ repositorio.
   - p11.1: no se distingue al hombre del manto morado en el centro.
 
   El detalle está en `decisiones_vinetas.json`.
-- **Peso.** Esta carpeta pesa unos 17 MB. El manga completo serían unas 800 viñetas, y antes
+- **Peso.** Esta carpeta pesa unos 17 MB, más 11 MB de `viva/`. En el repositorio `viva/` suma
+  poco más de 1 MB, porque sus viñetas y fuentes son copias idénticas de las del piloto y git
+  guarda una sola vez cada archivo repetido. El manga completo serían unas 800 viñetas, y antes
   de subirlas conviene decidir si el manga sigue en este repositorio o pasa a uno propio.
