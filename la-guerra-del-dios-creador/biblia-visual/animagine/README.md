@@ -89,3 +89,10 @@ Los pasos casilla por casilla están arriba en la página del taller.
   La escogió Claude, porque el autor le delegó la escogencia («confío en
   ti»). Es la que más se ajusta a la ficha: cicatriz, pecas, torque y edad
   madura. El autor puede cambiarla.
+- **La cara de Catalina es la de la semilla 2810** (`referencias/catalina_s2810.webp`),
+  escogida por Claude el 07-10-2026 para el capítulo 2, con la misma
+  delegación. Hubo dos rondas de retratos: en la primera la cicatriz salía en
+  la mejilla y casi todas parecían un muchacho. En la segunda se reforzó que es
+  una mujer adulta, como decidió el autor. La 2810 se lee como mujer, con el
+  pelo corto y la cicatriz justo sobre la ceja. Va sin sombrero para que la cara
+  quede despejada; el sombrero se pide en cada viñeta. El autor puede cambiarla.
