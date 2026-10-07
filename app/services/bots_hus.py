@@ -18,12 +18,67 @@ dispara:
 
 Agregar un bot es agregar una ficha acá: la pantalla, la API y el agente
 del PC lo recogen solos.
+
+LOS DATOS DE CADA BOT (07-10-2026). Hasta hoy la pantalla tenía un solo
+cuadro de texto libre, y lo escrito viajaba como variables BOT_PARAM_* que
+ningún bot leía: los 31 bots del PC arrancaban sin los datos que exigen y
+morían en el primer renglón, o se quedaban esperando teclado. Ahora cada
+ficha declara sus `campos` —los mismos que pide la línea de órdenes del
+bot— y `armar_argumentos()` los valida y los convierte en la lista exacta
+de argumentos que el agente le pasa al bot. Una prueba compara cada bandera
+declarada acá contra el `argparse` del bot, para que no se desalineen.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+
+# Tipos de dato que sabe pintar la pantalla.
+TIPOS_CAMPO = ("texto", "numero", "carpeta", "archivo", "casilla", "opcion", "fecha")
+
+# La versión del agente que entiende los argumentos del formulario. Es la
+# misma constante VERSION de tools/agente_bots_hus.py (una prueba lo exige):
+# un agente con otra versión —o sin ninguna— se abrió antes de la última
+# actualización y la pantalla pide cerrarlo y abrirlo de nuevo.
+VERSION_AGENTE = "2026-10-07"
+
+
+@dataclass(frozen=True)
+class CampoBot:
+    """Un dato que el bot necesita, tal como lo pide la pantalla.
+
+    `bandera` es la del bot («--salida»). Vacía quiere decir que el dato va
+    por posición, en el orden en que se declara. En un campo «opcion» sin
+    bandera, la opción elegida ES la bandera («--listar», «--responder»).
+    """
+
+    nombre: str
+    etiqueta: str
+    tipo: str = "texto"
+    bandera: str = ""
+    obligatorio: bool = False
+    ayuda: str = ""
+    sugerido: str = ""  # lo que aparece escrito de entrada en el formulario
+    opciones: tuple[tuple[str, str], ...] = ()  # (valor, texto) para «opcion»
+    formato_fecha: str = "%Y-%m-%d"  # cómo la espera el bot
+    # "" = un solo valor · "repetir" = --x a --x b · "juntos" = --x a b.
+    # En la pantalla van uno por renglón.
+    varios: str = ""
+
+    def como_dict(self) -> dict[str, Any]:
+        return {
+            "nombre": self.nombre,
+            "etiqueta": self.etiqueta,
+            "tipo": self.tipo,
+            "obligatorio": self.obligatorio,
+            "ayuda": self.ayuda,
+            "sugerido": self.sugerido,
+            "opciones": [{"valor": v, "texto": t} for v, t in self.opciones],
+            "varios": bool(self.varios),
+        }
 
 
 @dataclass(frozen=True)
@@ -40,6 +95,10 @@ class BotHUS:
     parametros_ayuda: str = ""  # qué parámetros espera (texto para el auditor)
     riesgo: str = ""  # advertencias (piloto de 1 factura, CUV, etc.)
     grupo: str = "Portales"
+    campos: tuple[CampoBot, ...] = ()  # los datos que pide (ver armar_argumentos)
+    al_menos_uno: tuple[tuple[str, ...], ...] = ()  # de cada grupo, uno lleno
+    excluyentes: tuple[tuple[str, ...], ...] = ()  # de cada grupo, solo uno
+    limite_minutos: int = 60  # tope de una corrida en el PC
 
     def como_dict(self) -> dict[str, Any]:
         return {
@@ -54,11 +113,61 @@ class BotHUS:
             "parametros_ayuda": self.parametros_ayuda,
             "riesgo": self.riesgo,
             "grupo": self.grupo,
+            "campos": [c.como_dict() for c in self.campos],
+            "al_menos_uno": [list(g) for g in self.al_menos_uno],
+            "excluyentes": [list(g) for g in self.excluyentes],
+            "limite_minutos": self.limite_minutos,
         }
 
 
 def _b(**kw) -> BotHUS:
     return BotHUS(**kw)
+
+
+def _c(nombre: str, etiqueta: str, tipo: str = "texto", bandera: str = "", **kw) -> CampoBot:
+    return CampoBot(nombre=nombre, etiqueta=etiqueta, tipo=tipo, bandera=bandera, **kw)
+
+
+# Campos que se repiten en muchos bots.
+_NAVEGADOR = _c(
+    "con_cabeza",
+    "Mostrar el navegador",
+    "casilla",
+    "--con-cabeza",
+    ayuda="Para mirar lo que hace el bot. Solo funciona si el agente corre con la sesión abierta.",
+)
+_SIMULACRO = _c(
+    "simulacro",
+    "Simulacro (solo muestra qué haría, no escribe nada)",
+    "casilla",
+    "--simulacro",
+)
+_SIN_SUBCARPETAS = _c(
+    "sin_recursion", "Solo esa carpeta, sin entrar a las subcarpetas", "casilla", "--sin-recursion"
+)
+
+
+def _radicador(*extra: CampoBot) -> tuple[CampoBot, ...]:
+    """Los datos de los tres radicadores autónomos (radicador_comun)."""
+    return (
+        _c(
+            "limite",
+            "Cuántas facturas radicar",
+            "numero",
+            "--limite",
+            sugerido="1",
+            ayuda="Sin la casilla del piloto, radica UNA sola aunque aquí diga más.",
+        ),
+        _c(
+            "piloto_ok",
+            "Ya revisé en el portal la factura piloto",
+            "casilla",
+            "--piloto-ok",
+            ayuda="Márquela solo después de mirar en el portal que la primera quedó bien.",
+        ),
+        _NAVEGADOR,
+        *extra,
+    )
 
 
 CATALOGO_BOTS: tuple[BotHUS, ...] = (
@@ -85,10 +194,11 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/radicar_glosas_coosalud.py",
         comando_pc="py tools/radicar_glosas_coosalud.py",
-        parametros_ayuda="--limite N --piloto-ok (sin eso, radica UNA sola).",
+        campos=_radicador(),
         riesgo=(
             "PILOTO OBLIGATORIO: radica 1 factura y se detiene. Revísela en el "
-            "portal antes de pedir el masivo con --piloto-ok."
+            "portal antes de pedir el masivo (casilla «Ya revisé en el portal la "
+            "factura piloto»)."
         ),
     ),
     _b(
@@ -103,10 +213,11 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/radicar_glosas_simed.py",
         comando_pc="py tools/radicar_glosas_simed.py",
-        parametros_ayuda="--limite N --piloto-ok (sin eso, radica UNA sola).",
+        campos=_radicador(),
         riesgo=(
             "PILOTO OBLIGATORIO: radica 1 factura y se detiene. Revísela en el "
-            "portal antes de pedir el masivo con --piloto-ok."
+            "portal antes de pedir el masivo (casilla «Ya revisé en el portal la "
+            "factura piloto»)."
         ),
     ),
     _b(
@@ -121,12 +232,28 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/radicar_glosas_mutual_ser.py",
         comando_pc="py tools/radicar_glosas_mutual_ser.py",
-        parametros_ayuda="--limite N --piloto-ok · --storage-state <sesión>",
+        campos=_radicador(
+            _c(
+                "cdp",
+                "Chrome del auditor ya abierto (CDP)",
+                bandera="--cdp",
+                ayuda="Ej. http://127.0.0.1:9222 — su Chrome abierto con "
+                "--remote-debugging-port=9222 y con la sesión del portal ya iniciada.",
+            ),
+            _c(
+                "storage_state",
+                "Archivo de la sesión guardada",
+                "archivo",
+                "--storage-state",
+                ayuda="Si se deja vacío: data/mutualser_sesion.json",
+            ),
+        ),
         riesgo=(
             "MUTUAL SER PIDE reCAPTCHA. Lo fiable es engancharse a SU Chrome: "
             "ábralo con --remote-debugging-port=9222, entre al portal a mano, y "
-            "corra el bot con --cdp http://127.0.0.1:9222. Sin sesión, las glosas "
-            "se marcan HUMANO_REQUERIDO. PILOTO OBLIGATORIO de 1 factura."
+            "escriba http://127.0.0.1:9222 en «Chrome del auditor ya abierto». "
+            "Sin sesión, las glosas se marcan HUMANO_REQUERIDO. PILOTO "
+            "OBLIGATORIO de 1 factura."
         ),
     ),
     _b(
@@ -138,6 +265,22 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/verificar_glosas_coosalud.py",
         comando_pc="py tools/verificar_glosas_coosalud.py",
+        campos=(
+            _c("facturas", "Facturas (separadas por coma)", bandera="--facturas"),
+            _c("lista", "…o una lista TXT (una factura por renglón)", "archivo", "--lista"),
+            _c("excel", "…o el Excel consolidado", "archivo", "--excel"),
+            _c("hoja", "Hoja del Excel", bandera="--hoja", sugerido="BASE"),
+            _c(
+                "salida",
+                "Dónde guardar el resultado (CSV)",
+                "archivo",
+                "--salida",
+                ayuda="Si se deja vacío: verificacion_coosalud.csv en la carpeta del motor.",
+            ),
+            _NAVEGADOR,
+        ),
+        al_menos_uno=(("facturas", "lista", "excel"),),
+        excluyentes=(("facturas", "lista", "excel"),),
     ),
     _b(
         id="simed-responder",
@@ -158,6 +301,22 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/cargar_soportes_simed.py",
         comando_pc="py tools/cargar_soportes_simed.py",
+        campos=(
+            _c(
+                "destino",
+                "Carpeta base con las subcarpetas <GESTOR>\\<NOTA>",
+                "carpeta",
+                "--destino",
+                obligatorio=True,
+            ),
+            _c("solo", "Solo esta nota (piloto)", bandera="--solo"),
+            _c("lista", "…o la lista de notas (Excel/CSV)", "archivo", "--lista"),
+            _c("todas", "…o todas las que encuentre", "casilla", "--todas"),
+            _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
+            _NAVEGADOR,
+        ),
+        al_menos_uno=(("solo", "lista", "todas"),),
+        limite_minutos=180,
     ),
     _b(
         id="fomag-responder",
@@ -168,6 +327,65 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/responder_glosas_fomag.py",
         comando_pc="py tools/responder_glosas_fomag.py",
+        campos=(
+            _c(
+                "modo",
+                "Qué hacer",
+                "opcion",
+                obligatorio=True,
+                opciones=(
+                    ("--listar", "Solo listar la grilla a un CSV (no toca nada)"),
+                    ("--diagnostico", "Diagnóstico del formulario de una factura"),
+                    ("--responder", "Responder las glosas ratificadas"),
+                ),
+            ),
+            _c(
+                "tab",
+                "Pestaña del portal",
+                "opcion",
+                "--tab",
+                sugerido="RATIFICADAS",
+                opciones=tuple(
+                    (t, t)
+                    for t in (
+                        "RATIFICADAS",
+                        "RADICADAS",
+                        "PENDIENTES",
+                        "CONCILIACION",
+                        "CONSOLIDADO",
+                        "HISTORICO",
+                    )
+                ),
+            ),
+            _c("solo", "Una sola factura (piloto)", bandera="--solo"),
+            _c("facturas", "…o varias, separadas por coma", bandera="--facturas"),
+            _c("lista", "…o una lista TXT", "archivo", "--lista"),
+            _c(
+                "pdf_dir",
+                "Carpeta con los PDF de respuesta (<factura>.pdf)",
+                "carpeta",
+                "--pdf-dir",
+            ),
+            _c("texto_archivo", "TXT con el texto de respuesta", "archivo", "--texto-archivo"),
+            _c("cod", "Código RTA2", bandera="--cod"),
+            _c("max_filas", "Piloto: máximo de filas por factura", "numero", "--max-filas"),
+            _c(
+                "sin_guardar",
+                "Piloto seguro: llenar sin dar GUARDAR RESPUESTA",
+                "casilla",
+                "--sin-guardar",
+            ),
+            _c("evidencias", "Carpeta de pantallazos", "carpeta", "--evidencias"),
+            _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
+            _c(
+                "con_cabeza",
+                "Mostrar el navegador (OBLIGATORIO la primera vez: captcha)",
+                "casilla",
+                "--con-cabeza",
+            ),
+        ),
+        excluyentes=(("solo", "facturas", "lista"),),
+        limite_minutos=180,
         riesgo="Piloto de 1 factura antes del masivo.",
     ),
     _b(
@@ -179,6 +397,34 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/responder_glosas_mutual_ser.py",
         comando_pc="py tools/responder_glosas_mutual_ser.py",
+        campos=(
+            _c("excel", "Excel de respuestas", "archivo", "--excel", obligatorio=True),
+            _c("solo", "Una sola factura (piloto)", bandera="--solo"),
+            _c("facturas", "…o varias, separadas por coma", bandera="--facturas"),
+            _c("lista", "…o una lista TXT", "archivo", "--lista"),
+            _c("todas", "…o todas las del Excel", "casilla", "--todas"),
+            _c(
+                "cdp",
+                "Chrome del auditor ya abierto (CDP)",
+                bandera="--cdp",
+                ayuda="Ej. http://127.0.0.1:9222 — evita el reCAPTCHA.",
+            ),
+            _c("storage_state", "Archivo de la sesión guardada", "archivo", "--storage-state"),
+            _c("soportes", "Carpeta con los PDF de soporte", "carpeta", "--soportes"),
+            _c("codigo", "Código de subsanación", bandera="--codigo", sugerido="RE9901"),
+            _c(
+                "finalizar",
+                "ENVIAR la subsanación al terminar (sin esto solo llena, no envía)",
+                "casilla",
+                "--finalizar",
+            ),
+            _c("max_items", "Piloto: máximo de ítems por factura", "numero", "--max-items"),
+            _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
+            _NAVEGADOR,
+        ),
+        al_menos_uno=(("solo", "facturas", "lista", "todas"),),
+        excluyentes=(("solo", "facturas", "lista", "todas"),),
+        limite_minutos=180,
         riesgo="Piloto de 1 factura antes del masivo.",
     ),
     _b(
@@ -190,6 +436,13 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/extraer_respuestas_glosa_mutualser.py",
         comando_pc="py tools/extraer_respuestas_glosa_mutualser.py",
+        campos=(
+            _c("pdf", "Un solo PDF de trámite de objeción", "archivo", "--pdf"),
+            _c("carpeta", "…o la carpeta con varios PDF", "carpeta", "--carpeta"),
+            _c("salida", "Excel de salida (.xlsx)", "archivo", "--salida", obligatorio=True),
+        ),
+        al_menos_uno=(("pdf", "carpeta"),),
+        excluyentes=(("pdf", "carpeta"),),
     ),
     # ── DGH (programa de escritorio del hospital) ────────────────────────
     _b(
@@ -201,6 +454,27 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/responder_glosas_dgh.py",
         comando_pc="py tools/responder_glosas_dgh.py",
+        campos=(
+            _c("excel", "Excel de respuestas", "archivo", "--excel", obligatorio=True),
+            _c("solo", "Solo esta factura (recomendado)", bandera="--solo"),
+            _c("todas", "…o todas las facturas del Excel", "casilla", "--todas"),
+            _c("cod_respuesta", "Código RE por defecto", bandera="--cod-respuesta"),
+            _c(
+                "grabar",
+                "GRABAR de verdad (sin esto es piloto y no graba)",
+                "casilla",
+                "--grabar",
+            ),
+            _c(
+                "calibrar",
+                "Solo calibrar: mueve el mouse sin hacer clic",
+                "casilla",
+                "--calibrar",
+            ),
+            _c("lento", "Pausa extra entre pasos (segundos)", "numero", "--lento"),
+        ),
+        al_menos_uno=(("solo", "todas"),),
+        excluyentes=(("solo", "todas"),),
         grupo="DGH",
     ),
     _b(
@@ -212,6 +486,54 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/respuesta_tramites_dgh.py",
         comando_pc="py tools/respuesta_tramites_dgh.py",
+        campos=(
+            _c(
+                "plantilla",
+                "Export de trámites de DGH (PARA CARGUE DE TRAMITES…)",
+                "archivo",
+                "--plantilla",
+                obligatorio=True,
+            ),
+            _c(
+                "carpeta",
+                "Carpeta(s) CARGUE MASIVO COOSALUD",
+                "carpeta",
+                "--carpeta",
+                varios="repetir",
+                ayuda="Una por renglón.",
+            ),
+            _c(
+                "radicaciones",
+                "Fuentes extra de fechas de radicación",
+                "archivo",
+                "--radicaciones",
+                varios="repetir",
+                ayuda="Excel o carpetas, uno por renglón.",
+            ),
+            _c(
+                "fecha_cargue",
+                "Fecha del cargue",
+                "fecha",
+                "--fecha-cargue",
+                formato_fecha="%d/%m/%Y",
+                ayuda="Si se deja vacía, la de hoy.",
+            ),
+            _c("salida", "Archivo final", "archivo", "--salida"),
+            _c(
+                "omitir_facturas",
+                "TXT con facturas que YA se subieron (se dejan fuera)",
+                "archivo",
+                "--omitir-facturas",
+            ),
+            _c(
+                "max_facturas_lote",
+                "Máximo de facturas por archivo",
+                "numero",
+                "--max-facturas-lote",
+                sugerido="499",
+            ),
+        ),
+        al_menos_uno=(("carpeta", "radicaciones"),),
         grupo="DGH",
     ),
     _b(
@@ -223,6 +545,23 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/corregir_errores_dgh.py",
         comando_pc="py tools/corregir_errores_dgh.py",
+        campos=(
+            _c(
+                "errores",
+                "Excel de errores de DGH (VALIDACIONIMPORTACION)",
+                "archivo",
+                "--errores",
+                obligatorio=True,
+            ),
+            _c(
+                "objeciones",
+                "El OBJECIONES.xlsx que se subió a DGH",
+                "archivo",
+                "--objeciones",
+                obligatorio=True,
+            ),
+            _c("salida", "Dónde guardar el reintento", "archivo", "--salida"),
+        ),
         grupo="DGH",
     ),
     # ── Radicación y facturación ─────────────────────────────────────────
@@ -235,6 +574,49 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/radicar_facturacion.py",
         comando_pc="py tools/radicar_facturacion.py",
+        campos=(
+            _c(
+                "origen",
+                "Carpeta raíz del lote de facturación",
+                "carpeta",
+                "--origen",
+                obligatorio=True,
+            ),
+            _c("destino", "Carpeta donde armar los paquetes", "carpeta", "--destino"),
+            _c("entidad", "Solo esta entidad", bandera="--entidad"),
+            _c(
+                "layout",
+                "Cómo está organizado el lote",
+                "opcion",
+                "--layout",
+                sugerido="carpeta-factura",
+                opciones=(
+                    ("carpeta-factura", "Una carpeta por factura"),
+                    ("lote", "Muchos archivos por carpeta (share)"),
+                ),
+            ),
+            _c("manifiesto", "Manifiesto factura → entidad (CSV/XLSX)", "archivo", "--manifiesto"),
+            _c("armar", "Armar los paquetes (carpetas y renombrado)", "casilla", "--armar"),
+            _c("hacer_zip", "Comprimir cada paquete a ZIP", "casilla", "--zip"),
+            _c("mover", "Mover en vez de copiar", "casilla", "--mover"),
+            _c(
+                "forzar",
+                "Armar también las que están en REVISAR_TIPIFICACION",
+                "casilla",
+                "--forzar",
+            ),
+            _c("fecha", "Fecha para el nombre del ZIP", "fecha", "--fecha", formato_fecha="%Y%m%d"),
+            _c("consecutivo", "Consecutivo inicial de los ZIP", "numero", "--consecutivo-inicial"),
+            _c(
+                "dry_run",
+                "Simulacro (solo reporta, no toca archivos)",
+                "casilla",
+                "--dry-run",
+            ),
+            _c("reporte", "Reporte (CSV)", "archivo", "--reporte"),
+            _c("xlsx", "Reporte en Excel", "archivo", "--xlsx"),
+        ),
+        limite_minutos=120,
         grupo="Radicación",
     ),
     _b(
@@ -246,6 +628,17 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/explorador_radicacion.py",
         comando_pc="py tools/explorador_radicacion.py",
+        campos=(
+            _c(
+                "reporte",
+                "Reporte del radicador (CSV o XLSX)",
+                "archivo",
+                "--reporte",
+                obligatorio=True,
+            ),
+            _c("salida", "Dónde guardar el explorador (HTML)", "archivo", "--salida"),
+            _c("titulo", "Título", bandera="--titulo"),
+        ),
         grupo="Radicación",
     ),
     _b(
@@ -257,6 +650,11 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/verificar_radicacion.py",
         comando_pc="py tools/verificar_radicacion.py",
+        campos=(
+            _c("carpeta", "Carpeta del lote a radicar", "carpeta", obligatorio=True),
+            _c("lista", "Solo estas facturas (TXT)", "archivo", "--lista"),
+            _c("salida", "Dónde guardar el Excel", "archivo", "--salida"),
+        ),
         grupo="Radicación",
     ),
     # ── ADRES / FURIPS ───────────────────────────────────────────────────
@@ -269,6 +667,17 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/adres/validar_furips.py",
         comando_pc="py tools/adres/validar_furips.py",
+        campos=(
+            _c("raiz", "Raíz con las carpetas de factura (masivo)", "carpeta", "--raiz"),
+            _c("carpeta", "…o la carpeta de UNA factura", "carpeta", "--carpeta"),
+            _c("furips1", "TXT FURIPS 1 (si no, lo busca solo)", "archivo", "--furips1"),
+            _c("furips2", "TXT FURIPS 2 (si no, lo busca solo)", "archivo", "--furips2"),
+            _c("salida", "Dónde guardar el informe Excel", "archivo", "--salida"),
+            _c("sin_pdf", "No leer los PDF (más rápido)", "casilla", "--sin-pdf"),
+        ),
+        al_menos_uno=(("raiz", "carpeta"),),
+        excluyentes=(("raiz", "carpeta"),),
+        limite_minutos=180,
         grupo="ADRES",
     ),
     _b(
@@ -280,6 +689,20 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/generar_informe_baja_cartera.py",
         comando_pc="py tools/generar_informe_baja_cartera.py",
+        campos=(
+            _c(
+                "raiz",
+                "Raíz con las carpetas de factura",
+                "carpeta",
+                "--raiz",
+                obligatorio=True,
+            ),
+            _c("salida", "Dónde guardar el Word", "archivo", "--salida"),
+            _c("salida_excel", "Dónde guardar el Excel", "archivo", "--salida-excel"),
+            _c("ciudad", "Ciudad del encabezado", bandera="--ciudad", sugerido="Bucaramanga"),
+            _c("elaborado", "Elaboró (nombre y cargo)", bandera="--elaborado"),
+        ),
+        limite_minutos=180,
         grupo="ADRES",
     ),
     _b(
@@ -291,6 +714,18 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/completar_informe_xml_dian.py",
         comando_pc="py tools/completar_informe_xml_dian.py",
+        campos=(
+            _c("excel", "Informe a completar (Excel)", "archivo", "--excel", obligatorio=True),
+            _c(
+                "facturas",
+                "Carpeta raíz con los XML (y JSON) de las facturas",
+                "carpeta",
+                "--facturas",
+                obligatorio=True,
+            ),
+            _c("salida", "Dónde guardar el Excel completo", "archivo", "--salida"),
+            _c("hoja", "Hoja (si no, la primera)", bandera="--hoja"),
+        ),
         grupo="Radicación",
     ),
     # ── Notas crédito del Dispensario ────────────────────────────────────
@@ -303,6 +738,20 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/verificar_cuv_notas.py",
         comando_pc="py tools/verificar_cuv_notas.py",
+        campos=(
+            _c("facturas", "Facturas HUS (separadas por coma)", bandera="--facturas"),
+            _c("lista", "…o una lista TXT", "archivo", "--lista"),
+            _c(
+                "periodos",
+                "Periodos AAAAMM (separados por coma)",
+                bandera="--periodos",
+                ayuda="Si se deja vacío, revisa todos los del share.",
+            ),
+            _c("base", "Carpeta del share", "carpeta", "--base"),
+            _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
+        ),
+        al_menos_uno=(("facturas", "lista"),),
+        excluyentes=(("facturas", "lista"),),
         riesgo="OBLIGATORIO antes de cargar notas al SIMED.",
         grupo="Notas crédito",
     ),
@@ -315,6 +764,33 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/renombrar_y_organizar_notas.py",
         comando_pc="py tools/renombrar_y_organizar_notas.py",
+        campos=(
+            _c(
+                "destino",
+                "Carpeta base con las subcarpetas por nota",
+                "carpeta",
+                "--destino",
+                obligatorio=True,
+            ),
+            _c("origen", "Carpeta con los PDF a renombrar", "carpeta", "--origen"),
+            _c(
+                "en_sitio",
+                "El PDF ya está dentro de cada subcarpeta (renombrar ahí mismo)",
+                "casilla",
+                "--en-sitio",
+            ),
+            _c("mapa", "CSV nota → factura", "archivo", "--mapa"),
+            _c("mover", "Mover en vez de copiar", "casilla", "--mover"),
+            _c(
+                "crear_carpetas",
+                "Crear la carpeta de la nota si no existe",
+                "casilla",
+                "--crear-carpetas",
+            ),
+            _c("hus_corto", "HUS sin ceros de relleno (HUS409621)", "casilla", "--hus-corto"),
+            _c("dry_run", "Simulacro (no toca archivos)", "casilla", "--dry-run"),
+            _c("reporte", "Dónde guardar el reporte (CSV)", "archivo", "--reporte"),
+        ),
         grupo="Notas crédito",
     ),
     # ── Herramientas de PC que eran de doble clic (ahora por la cola) ────
@@ -327,7 +803,22 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/unir_pdfs_carpetas.py",
         comando_pc="py tools/unir_pdfs_carpetas.py",
-        parametros_ayuda="carpeta: ruta de la carpeta raíz en el PC/share",
+        campos=(
+            _c("raiz", "Carpeta a procesar", "carpeta", obligatorio=True),
+            _c(
+                "minimo",
+                "Mínimo de PDF para unir una carpeta",
+                "numero",
+                "--minimo",
+                sugerido="2",
+            ),
+            _c("prefijo", "Prefijo del PDF unido", bandera="--prefijo", sugerido="_UNIDO_"),
+            _c("tambien_cmd", "Dejar también una copia .cmd", "casilla", "--tambien-cmd"),
+            _c("comprimir", "Reducir el peso (150 dpi, sigue legible)", "casilla", "--comprimir"),
+            _SIN_SUBCARPETAS,
+            _SIMULACRO,
+        ),
+        limite_minutos=120,
         grupo="Archivos",
     ),
     _b(
@@ -339,6 +830,11 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/pdf_a_cmd.py",
         comando_pc="py tools/pdf_a_cmd.py",
+        campos=(
+            _c("raiz", "Carpeta a procesar", "carpeta", obligatorio=True),
+            _SIN_SUBCARPETAS,
+            _SIMULACRO,
+        ),
         grupo="Archivos",
     ),
     _b(
@@ -350,6 +846,17 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/comprimir_zip.py",
         comando_pc="py tools/comprimir_zip.py",
+        campos=(
+            _c("raiz", "Carpeta a procesar", "carpeta", obligatorio=True),
+            _c(
+                "reemplazar",
+                "Sobrescribir el ZIP original (si no, crea <nombre>_LIGERO.zip)",
+                "casilla",
+                "--reemplazar",
+            ),
+            _SIN_SUBCARPETAS,
+            _SIMULACRO,
+        ),
         grupo="Archivos",
     ),
     _b(
@@ -361,6 +868,18 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/partir_zip.py",
         comando_pc="py tools/partir_zip.py",
+        campos=(
+            _c("raiz", "Carpeta a procesar", "carpeta", obligatorio=True),
+            _c("max_mb", "Tope de MB por parte", "numero", "--max-mb", sugerido="29"),
+            _c(
+                "sin_comprimir",
+                "Solo partir, sin recomprimir",
+                "casilla",
+                "--sin-comprimir",
+            ),
+            _SIN_SUBCARPETAS,
+            _SIMULACRO,
+        ),
         grupo="Archivos",
     ),
     _b(
@@ -372,6 +891,15 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/organizar_correos_glosas.py",
         comando_pc="py tools/organizar_correos_glosas.py",
+        campos=(
+            _c("base", "Carpeta raíz donde archivar", "carpeta", "--base"),
+            _c("dias", "Revisar los últimos N días", "numero", "--dias"),
+            _c("desde", "…o desde esta fecha", "fecha", "--desde"),
+            _c("max", "Máximo de correos por corrida", "numero", "--max"),
+            _c("dry_run", "Simulacro (no escribe ni etiqueta)", "casilla", "--dry-run"),
+            _c("no_marcar", "No poner la etiqueta en Gmail", "casilla", "--no-marcar"),
+            _c("sin_pdf_correo", "No generar el PDF del correo", "casilla", "--sin-pdf-correo"),
+        ),
         grupo="Archivos",
     ),
     _b(
@@ -383,6 +911,11 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/cruzar_glosas_xml.py",
         comando_pc="py tools/cruzar_glosas_xml.py",
+        campos=(
+            _c("glosas", "Excel de glosas de la EPS", "archivo", obligatorio=True),
+            _c("carpeta_xml", "Carpeta con los XML radicados", "carpeta", obligatorio=True),
+            _c("salida", "Dónde guardar el Excel", "archivo", "--salida"),
+        ),
         grupo="Informes",
     ),
     _b(
@@ -394,6 +927,17 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/semaforo_vencimientos.py",
         comando_pc="py tools/semaforo_vencimientos.py",
+        campos=(
+            _c(
+                "glosas",
+                "Excel de glosas (factura + fecha de notificación)",
+                "archivo",
+                obligatorio=True,
+            ),
+            _c("plazo", "Días hábiles de plazo", "numero", "--plazo", sugerido="20"),
+            _c("hoy", "Fecha de corte (si no, hoy)", "fecha", "--hoy"),
+            _c("salida", "Dónde guardar el Excel", "archivo", "--salida"),
+        ),
         grupo="Informes",
     ),
     _b(
@@ -405,6 +949,21 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/tablero_cartera.py",
         comando_pc="py tools/tablero_cartera.py",
+        campos=(
+            _c(
+                "radicacion",
+                "Reporte(s) del radicador (CSV/XLSX)",
+                "archivo",
+                "--radicacion",
+                obligatorio=True,
+                varios="juntos",
+                ayuda="Uno por renglón.",
+            ),
+            _c("seguimiento", "Planilla de cartera (opcional)", "archivo", "--seguimiento"),
+            _c("salida", "Dónde guardar el tablero (HTML)", "archivo", "--salida"),
+            _c("corte", "Fecha de corte (si no, hoy)", "fecha", "--fecha-corte"),
+            _c("titulo", "Título", bandera="--titulo"),
+        ),
         grupo="Informes",
     ),
     _b(
@@ -416,6 +975,15 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/informe_gerencia.py",
         comando_pc="py tools/informe_gerencia.py",
+        campos=(
+            _c(
+                "bitacora",
+                "REGISTRO_BOTS.csv",
+                "archivo",
+                ayuda="Si se deja vacío: REGISTRO_BOTS.csv en la carpeta del motor.",
+            ),
+            _c("salida", "Dónde guardar el informe (HTML)", "archivo", "--salida"),
+        ),
         grupo="Informes",
     ),
     _b(
@@ -427,6 +995,39 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/auditar_devoluciones_eps.py",
         comando_pc="py tools/auditar_devoluciones_eps.py",
+        campos=(
+            _c(
+                "excel",
+                "Excel de devoluciones de la EPS",
+                "archivo",
+                obligatorio=True,
+                ayuda="Ej. D:\\NUEVA EPS\\NUEVA_EPS_DEV.xlsx",
+            ),
+            _c(
+                "facturas_base",
+                "Carpeta de las facturas/JSON",
+                "carpeta",
+                "--facturas-base",
+                ayuda="Si se deja vacío: \\\\172.16.32.83\\factura_electronica_net22",
+            ),
+            _c(
+                "soportes_base",
+                "Carpeta de los soportes de radicación",
+                "carpeta",
+                "--soportes-base",
+                ayuda="Si se deja vacío: \\\\Prime\\radicacion_2026",
+            ),
+            _c("salida", "Dónde guardar el Excel auditado", "archivo", "--salida"),
+            _c("limite", "Prueba: solo las primeras N facturas", "numero", "--limite"),
+            _c("trabajadores", "Cuántos PDF leer a la vez", "numero", "--trabajadores"),
+            _c(
+                "ocr_fino",
+                "Releer a 300 dpi los PDE sin autorización",
+                "casilla",
+                "--ocr-fino",
+            ),
+        ),
+        limite_minutos=240,
         grupo="Informes",
     ),
     _b(
@@ -438,7 +1039,30 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/buscar_facturas.py",
         comando_pc="py tools/buscar_facturas.py",
-        parametros_ayuda="factura: número HUS a buscar",
+        campos=(
+            _c(
+                "carpeta",
+                "Carpeta donde buscar (incluye subcarpetas)",
+                "carpeta",
+                obligatorio=True,
+            ),
+            _c(
+                "facturas",
+                "Facturas (separadas por coma o espacio)",
+                bandera="--facturas",
+                ayuda="HUS0000533470, HUS533470 o 533470: cualquiera sirve.",
+            ),
+            _c("lista", "…o una lista TXT (una por renglón)", "archivo", "--lista"),
+            _c(
+                "destino",
+                "Carpeta donde dejar lo encontrado",
+                "carpeta",
+                "--destino",
+                obligatorio=True,
+            ),
+        ),
+        al_menos_uno=(("facturas", "lista"),),
+        excluyentes=(("facturas", "lista"),),
         grupo="Radicación",
     ),
     _b(
@@ -450,6 +1074,23 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         disparo="cola",
         archivo="tools/completar_tramite_glosas_aceptadas.py",
         comando_pc="py tools/completar_tramite_glosas_aceptadas.py",
+        campos=(
+            _c(
+                "consolidado",
+                "Consolidado mensual de glosas aceptadas (Excel)",
+                "archivo",
+                obligatorio=True,
+            ),
+            _c(
+                "circularizacion",
+                "Circularización de glosas (con la hoja GENERAL)",
+                "archivo",
+                obligatorio=True,
+            ),
+            _c("salida", "Dónde guardar el consolidado completo", "archivo", obligatorio=True),
+            _c("reporte", "Reporte de novedades (opcional)", "archivo"),
+            _c("rehacer", "Rehacer también las filas ya llenas", "casilla", "--rehacer"),
+        ),
         grupo="DGH",
     ),
     # ── Conversores que ya corren en la nube ─────────────────────────────
@@ -521,3 +1162,140 @@ def grupos() -> dict[str, list[dict[str, Any]]]:
     for b in CATALOGO_BOTS:
         salida.setdefault(b.grupo, []).append(b.como_dict())
     return salida
+
+
+# ─── Del formulario a la línea de órdenes ────────────────────────────────
+
+
+class ParametrosInvalidos(ValueError):
+    """Lo que se escribió en el formulario no alcanza para correr el bot."""
+
+
+_SI = {"1", "si", "sí", "s", "x", "true", "on", "yes"}
+_LARGO_MAXIMO = 1000
+
+
+def _es_si(valor: Any) -> bool:
+    if isinstance(valor, bool):
+        return valor
+    return str(valor or "").strip().lower() in _SI
+
+
+def _valores(campo: CampoBot, crudo: Any) -> list[str]:
+    """Lo escrito en el campo, limpio. Los «varios» van uno por renglón."""
+    if crudo is None:
+        return []
+    if campo.varios:
+        piezas = crudo if isinstance(crudo, list) else str(crudo).splitlines()
+        return [str(p).strip().strip('"') for p in piezas if str(p).strip().strip('"')]
+    texto = str(crudo).strip()
+    if campo.tipo in ("carpeta", "archivo"):
+        # Al copiar la ruta con «Copiar como ruta» Windows le pone comillas.
+        texto = texto.strip('"').strip()
+    return [texto] if texto else []
+
+
+def _lleno(campo: CampoBot, crudo: Any) -> bool:
+    return _es_si(crudo) if campo.tipo == "casilla" else bool(_valores(campo, crudo))
+
+
+def _fecha(campo: CampoBot, valor: str) -> str:
+    """Acepta la del calendario (AAAA-MM-DD) o la escrita (DD/MM/AAAA) y la
+    entrega como la espera el bot."""
+    for formato in ("%Y-%m-%d", "%d/%m/%Y", "%Y%m%d", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(valor, formato).strftime(campo.formato_fecha)
+        except ValueError:
+            continue
+    raise ParametrosInvalidos(f"«{campo.etiqueta}»: «{valor}» no es una fecha (use DD/MM/AAAA).")
+
+
+def _numero(campo: CampoBot, valor: str) -> str:
+    texto = valor.replace(",", ".")
+    try:
+        numero = float(texto)
+    except ValueError:
+        raise ParametrosInvalidos(f"«{campo.etiqueta}» debe ser un número y dice «{valor}».")
+    if numero < 0:
+        raise ParametrosInvalidos(f"«{campo.etiqueta}» no puede ser negativo.")
+    return str(int(numero)) if numero == int(numero) else texto
+
+
+def _revisar(campo: CampoBot, valor: str) -> str:
+    """Un valor no puede colarse como bandera ni partir la orden en dos."""
+    if len(valor) > _LARGO_MAXIMO:
+        raise ParametrosInvalidos(f"«{campo.etiqueta}» es demasiado largo.")
+    if re.search(r"[\x00-\x1f]", valor):
+        raise ParametrosInvalidos(f"«{campo.etiqueta}» trae caracteres de control.")
+    if campo.tipo == "numero":
+        return _numero(campo, valor)
+    if campo.tipo == "fecha":
+        return _fecha(campo, valor)
+    if campo.tipo == "opcion":
+        permitidos = [v for v, _ in campo.opciones]
+        if valor not in permitidos:
+            raise ParametrosInvalidos(
+                f"«{campo.etiqueta}»: «{valor}» no es una de las opciones ({', '.join(permitidos)})."
+            )
+        return valor
+    if valor.startswith("-"):
+        raise ParametrosInvalidos(f"«{campo.etiqueta}» no puede empezar con «-».")
+    return valor
+
+
+def armar_argumentos(bot: BotHUS, parametros: dict[str, Any] | None) -> list[str]:
+    """Valida lo que llegó del formulario y arma los argumentos del bot.
+
+    Va como LISTA (nunca como texto para una consola): una ruta con
+    espacios, comillas o «&» llega intacta y no puede volverse otra orden.
+    Si falta algo o algo no sirve, se dice TODO de una vez —el auditor no
+    tiene por qué descubrir los errores de a uno—.
+    """
+    datos = parametros or {}
+    errores: list[str] = []
+    posicionales: list[str] = []
+    banderas: list[str] = []
+    for campo in bot.campos:
+        crudo = datos.get(campo.nombre)
+        if campo.tipo == "casilla":
+            if _es_si(crudo):
+                banderas.append(campo.bandera)
+            continue
+        valores = _valores(campo, crudo)
+        if not valores:
+            if campo.obligatorio:
+                errores.append(f"Falta «{campo.etiqueta}».")
+            continue
+        try:
+            valores = [_revisar(campo, v) for v in valores]
+        except ParametrosInvalidos as e:
+            errores.append(str(e))
+            continue
+        if not campo.bandera:
+            if campo.tipo == "opcion":
+                banderas.extend(valores)  # la opción elegida es la bandera
+            else:
+                posicionales.extend(valores)
+        elif campo.varios == "repetir":
+            for v in valores:
+                banderas += [campo.bandera, v]
+        elif campo.varios == "juntos":
+            banderas += [campo.bandera, *valores]
+        else:
+            banderas += [campo.bandera, valores[0]]
+
+    por_nombre = {c.nombre: c for c in bot.campos}
+
+    def _nombres(grupo: tuple[str, ...]) -> str:
+        etiquetas = [f"«{por_nombre[n].etiqueta.lstrip('…o ')}»" for n in grupo]
+        return ", ".join(etiquetas[:-1]) + " o " + etiquetas[-1]
+
+    for grupo in bot.al_menos_uno:
+        if not any(_lleno(por_nombre[n], datos.get(n)) for n in grupo):
+            errores.append(f"Llene uno de estos: {_nombres(grupo)}.")
+    for grupo in bot.excluyentes:
+        if sum(_lleno(por_nombre[n], datos.get(n)) for n in grupo) > 1:
+            errores.append(f"Llene solo uno de estos: {_nombres(grupo)}.")
+    if errores:
+        raise ParametrosInvalidos(" ".join(errores))
+    return posicionales + banderas

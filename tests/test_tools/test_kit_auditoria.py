@@ -205,6 +205,32 @@ def test_buscar_no_confunde_numeros_pegados(tmp_path):
     assert not p.search("FURIPS533470999.txt")  # pegado a más dígitos: otro número
 
 
+def test_buscar_con_las_facturas_escritas_sin_txt(tmp_path):
+    """Desde la plataforma las facturas llegan escritas, no en un TXT."""
+    origen = tmp_path / "compartida"
+    origen.mkdir()
+    (origen / "HUS0000533470_HC.pdf").write_bytes(b"%PDF")
+    (origen / "HUS0000533471_EPI.pdf").write_bytes(b"%PDF")
+    destino = tmp_path / "PAQUETE"
+
+    mod = _cargar("buscar_facturas")
+    # Repetida con y sin ceros, y separadores mezclados: cuenta una vez cada una.
+    texto = "HUS533470, 533471;HUS0000533470\n999999"
+    assert mod.facturas_de_texto(texto) == ["HUS533470", "533471", "999999"]
+    assert mod.main([str(origen), "--facturas", texto, "--destino", str(destino)]) == 0
+    assert (destino / "HUS533470" / "HUS0000533470_HC.pdf").exists()
+    assert (destino / "533471" / "HUS0000533471_EPI.pdf").exists()
+    assert "999999" in (destino / "RESUMEN_BUSQUEDA.txt").read_text(encoding="utf-8")
+
+
+def test_buscar_sin_ninguna_factura_avisa_y_no_recorre(tmp_path, capsys):
+    mod = _cargar("buscar_facturas")
+    destino = tmp_path / "PAQUETE"
+    assert mod.main([str(tmp_path), "--facturas", " , ;", "--destino", str(destino)]) == 2
+    assert "ninguna factura" in capsys.readouterr().err
+    assert not destino.exists()
+
+
 # ----------------------------- excel_a_csv --------------------------------
 
 

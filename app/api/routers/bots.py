@@ -8,6 +8,13 @@ Todo queda en la auditoría.
 
 El agente del PC no conoce ningún bot por nombre: recibe el comando desde
 el catálogo (bots_hus) al reclamar. Cero if/else por pagador.
+
+07-10-2026. Cada consulta del agente deja su LATIDO (`agentes_pc`): la
+pantalla dice qué PC está escuchando y desde cuándo, o que no hay ninguno
+—antes los 31 bots decían «nunca ha corrido» y no había cómo saber que el
+agente ni siquiera llegaba al servidor—. Y lo que se escribe en el
+formulario de cada bot se valida al encolar y viaja como la lista exacta de
+argumentos que el bot espera (`bots_hus.armar_argumentos`).
 """
 
 from __future__ import annotations
@@ -21,15 +28,24 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_auditor_o_superior, get_usuario_actual
 from app.api.routers.lotes import verificar_token_agente
+from app.core.config import get_settings
 from app.core.tz import a_utc
 from app.database import get_db
-from app.models.db import TrabajoBotRecord, UsuarioRecord
+from app.models.db import AgentePCRecord, TrabajoBotRecord, UsuarioRecord
 from app.repositories.audit_repository import AuditRepository
 from app.services import bots_hus
 
 router = APIRouter(prefix="/bots", tags=["bots"])
 
 ESTADOS_ABIERTOS = ("PENDIENTE", "RECLAMADO")
+
+# El agente consulta cada 10 s y, mientras corre un bot, avisa que sigue
+# vivo al menos cada 30 s. Sin noticias en 90 s, el PC se da por apagado.
+SEGUNDOS_PARA_DARLO_POR_APAGADO = 90
+
+# La llave que trae `.env.example`. Si el servidor sigue con esa, cualquiera
+# que haya leído el repositorio puede hacerse pasar por el agente.
+LLAVE_DE_EJEMPLO = "CAMBIAR_POR_UNA_CADENA_LARGA_ALEATORIA"
 
 
 class EjecutarIn(BaseModel):
@@ -38,6 +54,7 @@ class EjecutarIn(BaseModel):
 
 class ReclamarIn(BaseModel):
     equipo: str = Field(..., min_length=2, max_length=200)
+    version: str = Field(default="", max_length=40)  # vacía = agente de antes del latido
 
 
 class ProgresoIn(BaseModel):
@@ -201,6 +218,51 @@ def _trabajos_por_bot(db) -> dict[str, list[TrabajoBotRecord]]:
     return por_bot
 
 
+# ─── El latido de los agentes ────────────────────────────────────────────
+
+
+def _latido(db, equipo: str, version: str | None = None) -> None:
+    """Anota que ese PC acaba de dar señales de vida."""
+    if not equipo:
+        return
+    fila = db.query(AgentePCRecord).filter(AgentePCRecord.equipo == equipo[:200]).first()
+    if fila is None:
+        fila = AgentePCRecord(equipo=equipo[:200])
+        db.add(fila)
+    if version is not None:
+        fila.version = version[:40]
+    fila.ultima_consulta = datetime.now(timezone.utc)
+
+
+def _estado_agentes(db) -> dict:
+    """Lo que la pantalla necesita para decir si hay quién corra los bots."""
+    token = get_settings().agente_lotes_token or ""
+    ahora = datetime.now(timezone.utc)
+    equipos = []
+    filas = db.query(AgentePCRecord).order_by(AgentePCRecord.ultima_consulta.desc()).limit(10).all()
+    for f in filas:
+        if not f.ultima_consulta:
+            continue
+        segundos = max(0, int((ahora - a_utc(f.ultima_consulta)).total_seconds()))
+        equipos.append(
+            {
+                "equipo": f.equipo,
+                "version": f.version or "",
+                "ultima_consulta": a_utc(f.ultima_consulta).isoformat(),
+                "segundos_desde": segundos,
+                "conectado": segundos <= SEGUNDOS_PARA_DARLO_POR_APAGADO,
+                "version_vieja": (f.version or "") != bots_hus.VERSION_AGENTE,
+            }
+        )
+    return {
+        "habilitado": bool(token),
+        "llave_de_ejemplo": token == LLAVE_DE_EJEMPLO,
+        "version_esperada": bots_hus.VERSION_AGENTE,
+        "conectados": sum(1 for e in equipos if e["conectado"]),
+        "equipos": equipos,
+    }
+
+
 # ─── La cola (rutas literales ANTES de /{bot_id}) ────────────────────────
 
 
@@ -225,7 +287,10 @@ def reclamar_trabajo(
     _: None = Depends(verificar_token_agente),
 ):
     """El agente del PC pide trabajo: se lleva el pendiente más viejo,
-    con el comando que dice el catálogo (el agente no sabe de pagadores)."""
+    con el comando y los argumentos que dice el catálogo (el agente no sabe
+    de pagadores). Cada consulta, haya trabajo o no, cuenta como latido."""
+    _latido(db, body.equipo, body.version)
+    db.commit()
     t = (
         db.query(TrabajoBotRecord)
         .filter(TrabajoBotRecord.estado == "PENDIENTE")
@@ -234,17 +299,32 @@ def reclamar_trabajo(
     )
     if t is None:
         return Response(status_code=204)
+    b = bots_hus.obtener(t.bot_id)
+    parametros = json.loads(t.parametros or "{}")
+    try:
+        argumentos = bots_hus.armar_argumentos(b, parametros) if b else []
+    except bots_hus.ParametrosInvalidos as e:
+        # Se validó al encolar; si el catálogo cambió después, el trabajo
+        # se cierra con la explicación en vez de correr el bot a medias.
+        t.estado = "ERROR"
+        t.equipo = body.equipo[:200]
+        t.terminado_en = datetime.now(timezone.utc)
+        t.error = f"Los datos del trabajo ya no sirven: {e}"
+        t.progreso = "No se corrió"
+        db.commit()
+        return Response(status_code=204)
     t.estado = "RECLAMADO"
     t.equipo = body.equipo[:200]
     t.reclamado_en = datetime.now(timezone.utc)
     t.progreso = f"Reclamado por {t.equipo}"
     db.commit()
-    b = bots_hus.obtener(t.bot_id)
     return {
         "trabajo_id": t.id,
         "bot_id": t.bot_id,
         "comando": b.comando_pc if b else "",
-        "parametros": json.loads(t.parametros or "{}"),
+        "argumentos": argumentos,
+        "parametros": parametros,
+        "limite_segundos": (b.limite_minutos if b else 60) * 60,
     }
 
 
@@ -273,8 +353,11 @@ def reportar_progreso(
     if not t:
         raise HTTPException(404, "Trabajo no encontrado")
     if t.estado != "RECLAMADO":
+        # El agente lee este 409 como «suelte el trabajo»: así se detiene
+        # un bot que alguien canceló desde la pantalla.
         raise HTTPException(409, f"El trabajo está en estado {t.estado}, no RECLAMADO")
     t.progreso = body.mensaje[:1000]
+    _latido(db, t.equipo or "")
     db.commit()
     return {"ok": True}
 
@@ -328,6 +411,7 @@ def tablero_de_bots(
     return {
         "total_bots": len(bots_hus.catalogo()),
         "trabajos_abiertos": abiertos,
+        "agente": _estado_agentes(db),
         "grupos": [{"nombre": g, "bots": bs} for g, bs in grupos.items()],
     }
 
@@ -382,9 +466,18 @@ def ejecutar_bot(
             "mensaje": "Este se dispara desde la pantalla Lotes: subí el Excel y la cola hace el resto.",
         }
 
+    try:
+        bots_hus.armar_argumentos(b, data.parametros)
+    except bots_hus.ParametrosInvalidos as e:
+        # Se dice aquí, al pedirlo, y no una hora después desde el PC.
+        raise HTTPException(422, str(e))
+    parametros_json = json.dumps(data.parametros, ensure_ascii=False)
+    if len(parametros_json) > 4000:
+        raise HTTPException(422, "Los datos del formulario son demasiado largos.")
+
     t = TrabajoBotRecord(
         bot_id=b.id,
-        parametros=json.dumps(data.parametros, ensure_ascii=False)[:4000],
+        parametros=parametros_json,
         pedido_por=current_user.email,
         progreso="En cola",
     )
