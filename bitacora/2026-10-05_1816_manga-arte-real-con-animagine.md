@@ -508,6 +508,9 @@ versión viva.**
   funcionaba. También falló con otro nombre de rama, que el autor
   autorizó probar. Subió solo, a las 15:18, en un reintento automático.
   Si vuelve a pasar: guardar el cambio y reintentar cada pocos minutos.
+- **Fusionado en el #914.** El autor oyó la versión viva con sus sonidos y
+  dijo: «ya los oí, suenan bien». Con eso queda cerrado el frente del
+  sonido del capítulo 1.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -516,8 +519,6 @@ versión viva.**
 - **La página viva (aprobada, sin voces, en páginas de libro):** falta que
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
-- **Que el autor oiga la versión viva con sus sonidos** en el celular y
-  diga si algo sobra o falta, por ejemplo el volumen del viento.
 - **Una decisión de la versión viva para el autor** (detalle en
   `cap1-piloto/viva/README.md`):
   - En p10.3 los círculos respiran. El guion dice que «empiezan a
