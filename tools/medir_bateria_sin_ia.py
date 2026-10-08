@@ -543,7 +543,13 @@ def _commit(repo: Path) -> str:
 
     def _git(*a: str) -> str:
         return subprocess.run(
-            ["git", "-C", str(repo), *a], capture_output=True, text=True, timeout=60
+            ["git", "-C", str(repo), *a],
+            capture_output=True,
+            # Git entrega UTF-8; en Windows, sin esto, una «Í» en los cambios sin
+            # commitear rompía la lectura y el sello salía vacío sin avisar.
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
         ).stdout
 
     try:

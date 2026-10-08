@@ -5,6 +5,7 @@
 ## Cómo se usan
 
 - **Solos, con el bot (recomendado):** en el PC del motor, `tools\PROBAR_IA.cmd` (doble clic, sesión normal). Corre todos los casos 3 veces sobre una copia de la base (las glosas de prueba no quedan en la de verdad), revisa cada escrito y deja un Excel con «falla X de 3» por tipo de falla. Primero `.\tools\PROBAR_IA.cmd --ensayo` (sin IA, en segundos) para ver que todo corre.
+- **Volver a correrla:** si se corta, al correrla otra vez el mismo día sigue donde quedó, siempre que el motor tenga el mismo código. Si el autodespliegue bajó otro código, va aparte, en una carpeta con el commit, y la de antes no se toca. El Excel dice con qué código se corrió. Para repetirla con el mismo código: `--corrida <otro nombre>`.
 - **A mano:** en «Analizar glosa», escoja la entidad y la etapa del caso, pegue el texto de la glosa y ponga el número de factura inventado. Las fechas, solo donde el caso las trae. Después borre esas glosas de prueba.
 
 Cada caso dice qué debe salir bien. Si sale mal, es una falla de la IA o del motor.
