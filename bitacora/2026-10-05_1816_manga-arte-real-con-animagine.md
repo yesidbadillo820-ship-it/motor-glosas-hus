@@ -805,8 +805,18 @@ y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
   - **Regla desde hoy: con el generador dibujando no se corre la batería
     completa.** Formato, errores y juego dorado sí, porque son livianos. La
     batería completa se corre cuando la cola para.
-  - Algo que no cuadra: `cola.sh` anotó «código 0» para el proceso que
-    mató el sistema. Sin explicar todavía.
+  - Algo que no cuadraba: `cola.sh` anotó «código 0» para el proceso que
+    mató el sistema. **Explicado y arreglado a las 14:05.** En la línea
+    que anota el código, `$?` se leía después del `$(date)` de esa misma
+    línea, así que siempre daba el resultado de `date`: 0. La cola nunca
+    pudo avisar de un corte.
+    - Ahora el código se guarda apenas termina el generador.
+    - Un 137 se anota como «lo cerró el sistema (casi siempre, falta de
+      memoria)».
+    - Probado: un proceso matado así devuelve 137.
+    - El arreglo vale desde el próximo arranque de la cola. La que corre
+      sigue con la copia vieja: se cambió el archivo con `mv`, sin
+      editarlo encima mientras corre.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
@@ -942,4 +952,7 @@ y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
   - Cambian también `viva/index.html` (una línea de comentario), el README
     de la versión viva, `sonidos/CREDITOS.md` y
     `pruebas/medir_volumen.py` (dónde están las ganancias).
+- 08-10, 14:05: `cap1-piloto/generador/cola.sh` guarda el código de
+  salida del generador en `rc` antes de anotarlo. Antes anotaba el de
+  `$(date)`, siempre 0. Si es 137, lo explica.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
