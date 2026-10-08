@@ -726,6 +726,37 @@ reinicio de la máquina.**
     (unas 24 horas); sigue con 3 porque él dijo que el tiempo no le
     importa.
 
+**08-10-2026, 02:15 a 08:20: dos trabas de memoria del generador en la
+máquina sin AMX, arregladas de raíz.**
+- **Qué pasaba:** sin AMX el generador trabaja en fp32, que pesa más, y el
+  proceso se queda con la memoria de la viñeta anterior (la suelta, pero
+  no la devuelve al sistema).
+  - Antes de cada versión pedía memoria libre sin contar esa que ya
+    tenía, y se quedaba esperándose a sí mismo: 28 minutos parado en
+    c02_p5.2.
+  - Lo mismo antes de cargar la cara de referencia: c02_p9.1.
+- **Arreglo, en `cap1/gen/generador.py`:**
+  - Al dibujar, la memoria que el proceso ya retiene cuenta como
+    disponible, porque el cálculo la vuelve a usar. Probado en el caso
+    real: cuatro versiones seguidas sin esperar.
+  - Al cargar pesos (la cara de referencia o el mapa de composición), esa
+    memoria no se reusa. Si no alcanza, el generador se reinicia solo: el
+    modelo carga en 14 segundos y retoma donde iba, sin repetir nada.
+    Antes esperaba 30 minutos y se rendía.
+- **Otra lección**, en la 5.2 y la 5.3: al quitar «multiple views» del
+  negativo para que dejara dibujar copias de un mismo personaje, dos de
+  cada tres versiones salieron partidas en recuadros. Para otra vez: no
+  quitarlo.
+- **Escogidas en este tramo:**
+  - 5.2 s2242, Alejandro entre sus copias;
+  - 5.3 s2252, las dos Juanas;
+  - 6.1 s2261, Juana quieta;
+  - 6.2 s2271, la luz en la mano;
+  - 6.3 s2281, la falsa Juana atravesada por la luz;
+  - 8.3 s2342, la inseguridad del líder.
+- **La 8.1 va a reintento:** el sombrero de Catalina se le pegó al líder.
+  Se repite con el líder solo y ella fuera de cuadro.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
