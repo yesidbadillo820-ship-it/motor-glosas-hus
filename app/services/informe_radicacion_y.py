@@ -1,0 +1,1680 @@
+"""Informe de lo radicado en el servidor de radicación (la unidad Y:).
+
+Pedido de Yesid, 08-10-2026: «revisar en estas carpetas el total de lo que se
+ha radicado, a quiénes se le ha radicado y quién lo radica, en valores y más;
+también los soportes que se enviaron y si la tipificación cumple según la
+norma; después mirar de esto qué han glosado y devuelto».
+
+De dónde sale cada número (mandamiento 10), para que se pueda comprobar:
+
+  · **Qué se radicó, a qué entidad y quién.** La RUTA de cada archivo en el
+    índice de soportes que el motor ya tiene (`soportes_autodiscovery_service`,
+    se rehace cada noche). No se vuelve a recorrer la unidad entera. Las rutas
+    reales se vieron el 08-10-2026 en dos listados que corrió el auditor:
+
+        8. AGOSTO 2026 - SOPORTES RADICACION\\NUEVA EPS\\KARIN\\ENV-231356-OK-C-DGH\\…
+        └──────── mes en que se radicó ───────┘└entidad┘└quién┘└──── envío ────┘
+
+    y la carpeta compartida de Facturación, que no dice persona:
+
+        8. AGOSTO 2026 - …\\1. COMPARTIDA FACTURACION\\ASMETSALUD\\ENV-233507\\HUS547475
+
+  · **Los nombres de los soportes.** Se lista, en el momento del informe, la
+    carpeta de cada factura. El índice solo guarda los archivos que traen el
+    número de factura en el nombre, y justo los mal nombrados («FACTURA.pdf»,
+    «HISTORIA CLINICA.pdf») se le escapan.
+  · **El valor, la fecha y la entidad oficial.** La fuente «Radicación de
+    Cuentas» del DGH que se carga en Pre-auditoría (`preaud_fuente_radicacion`:
+    CxC.Valor, Radicacion.FechaDocumento, Tercero).
+  · **Lo glosado y lo devuelto.** Las glosas cargadas en el motor (`historial`)
+    y los paquetes del ADRES (`facturas_adres`). Solo lo que se haya cargado.
+  · **La regla de los nombres.** Res. 2284 de 2023, Anexo Técnico 2 (hojas
+    16-17 del Diario Oficial): ABREVIATURA_NIT_FACTURA.pdf con una de 16
+    abreviaturas. La factura, el RIPS y el CUV no llevan abreviatura en la
+    norma: se rigen por la DIAN y el mecanismo del Ministerio.
+
+Lo que este informe NO decide (mandamiento 9): si un soporte que falta era
+exigible para esa entidad depende del contrato (art. 3 de la Res. 2284); el
+informe lo deja señalado para que el auditor lo decida.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import threading
+import time
+import unicodedata
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from pathlib import Path
+from typing import Callable, Iterable, Optional
+
+logger = logging.getLogger("motor_glosas.informe_radicacion_y")
+
+NIT_HUS = "900006037"
+PLAZO_DIAS_HABILES = 22  # Res. 948/2026 art. 15; causal DE56 de la Res. 2284.
+UN_GB = 1024 * 1024 * 1024
+
+# Res. 2284/2023, Anexo Técnico 2, hojas 16-17, nombre literal de cada soporte.
+CODIGOS_ANEXO_2 = {
+    "HEV": "Resumen de atención u hoja de evolución",
+    "EPI": "Epicrisis",
+    "PDX": "Resultado de los procedimientos de apoyo diagnóstico",
+    "DQX": "Descripción quirúrgica",
+    "RAN": "Registro de anestesia",
+    "CRC": "Comprobante de recibido del usuario",
+    "TAP": "Traslado asistencial de pacientes",
+    "TNA": "Transporte no asistencial ambulatorio de la persona",
+    "FAT": "Factura de venta por el cobro a la aseguradora SOAT, la ADRES o quien haga sus veces",
+    "FMO": "Factura de venta del material de osteosíntesis expedida por el proveedor",
+    "OPF": "Orden o prescripción facultativa",
+    "LDP": "Lista de precios",
+    "HAU": "Hoja de atención de urgencia",
+    "HAO": "Hoja de atención odontológica",
+    "HAM": "Hoja de administración de medicamentos",
+    "PDE": "Evidencia del envío del trámite respectivo",
+}
+
+# Abreviaturas que se ven en el servidor y que NO están en el Anexo 2. No son
+# un error por sí mismas: la factura, el RIPS y el CUV no llevan abreviatura en
+# la norma, y la reclamación directa al ADRES tiene su propia nomenclatura.
+CONVENCIONES = {
+    "FEV": "Factura (copia; la norma pide la factura en XML de la DIAN)",
+    "FVS": "Factura (nomenclatura del ADRES)",
+    "FAC": "Factura (nomenclatura del ADRES)",
+    "XML": "Factura en XML",
+    "RIP": "RIPS",
+    "RIPS": "RIPS",
+    "CUV": "Código Único de Validación del RIPS",
+    "FUR": "FURIPS (ADRES)",
+    "SER": "Servicios (ADRES)",
+    "IPO": "Código del ADRES (no lo trae el Anexo 2)",
+}
+
+ESTADO_CUMPLE = "CUMPLE"
+ESTADO_OBSERVACION = "CUMPLE CON OBSERVACIÓN"
+ESTADO_NO_CUMPLE = "NO CUMPLE"
+ESTADO_NO_REGULADO = "NO LO REGULA EL ANEXO 2"
+
+_MESES = (
+    "ENERO",
+    "FEBRERO",
+    "MARZO",
+    "ABRIL",
+    "MAYO",
+    "JUNIO",
+    "JULIO",
+    "AGOSTO",
+    "SEPTIEMBRE",
+    "OCTUBRE",
+    "NOVIEMBRE",
+    "DICIEMBRE",
+)
+# «8. AGOSTO 2026 - SOPORTES RADICACION», «2. FEBRERO 2026 - SOPORTES
+# RADICACION CARPETA 2» y —sin año— «9.SEPTIEMBRE - SOPORTES RADICACION».
+_RE_MES = re.compile(
+    r"^\s*(?:\d{1,2}\s*\.?\s*)?(" + "|".join(_MESES) + r")(?:\s+(\d{4}))?\s*-\s*SOPORTES",
+    re.IGNORECASE,
+)
+_RE_FACTURA = re.compile(r"HUS\s*0*(\d{4,12})", re.IGNORECASE)
+_RE_ENVIO = re.compile(r"^\s*ENV[-_ ]?\s*(\d+)", re.IGNORECASE)
+# La carpeta de Facturación del mes: «1.DD FACTURACION», «1. DD FACTURACION»,
+# «1. COMPARTIDA FACTURACION», «1.COMPARTIDA FACTURACION», «1. COMPARTIDA».
+_RE_ZONA_FACTURACION = re.compile(
+    r"^\s*\d{1,2}\s*\.\s*(DD\s*FACTURACION|COMPARTIDA)", re.IGNORECASE
+)
+# Pasos del archivado que no son ni entidad ni persona.
+_PASOS = {
+    "ESCANEO",
+    "RIPS",
+    "RIPS TXT",
+    "SOPORTES",
+    "SOPORTE",
+    "IMG",
+    "FURIPS",
+    "MASIVO",
+    "SIA",
+    "NO ACEPTACIONES",
+    "CORRESPONDENCIA",
+    "RADICACION",
+    "RADICACION DIGITAL",
+    "CERTIFICADO",
+    "CERTIFICADOS",
+    "GLOSAS",
+    "HOSPITALARIO",
+    "AMBULATORIO",
+}
+_RE_FECHA = re.compile(r"^\s*\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}\s*$")
+_RE_ANIO = re.compile(r"^\s*(19|20)\d{2}\s*$")
+_RE_MES_SUELTO = re.compile(r"^\s*\d{0,2}\s*\.?\s*(" + "|".join(_MESES) + r")\b", re.IGNORECASE)
+# Palabras que delatan que una carpeta es una entidad o un paquete y no el
+# nombre de quien radica (KARIN, LILIANA, SOFIA, VANESSA…).
+_NO_PERSONA = frozenset(
+    (
+        "EPS SALUD SEGUROS SEGURO SOAT ARL ADRES SA SAS LTDA IPS ESE UT UNION TEMPORAL "
+        "TEMP COMPARTIDA FACTURACION RADICACION DIGITAL CARPETA GLOSA GLOSAS OK DGH "
+        "RIPS SOPORTES SOPORTE IMG ESCANEO FURIPS MASIVO SIA PAQUETE FACTURAS FACTURA "
+        "OFICIO DEVUELTO DEVUELTAS DEVOLUCION DEVOLUCIONES NO ACEPTACIONES PRUEBA PACK "
+        "PUNTO CORRESPONDENCIA SECRETARIA CARTERA SOLICITUD CERTIFICADO CERTIFICADOS "
+        "HOSPITALARIO AMBULATORIO PEND ANTIGUO NUEVA COOSALUD ASMET FOMAG COMPENSAR "
+        "SANITAS FAMISANAR DISPENSARIO POSITIVA PREVISORA MUNDIAL AXA HDI SURA "
+        "SOLIDARIA EQUIDAD PPL POLICIA NACIONAL DEPARTAMENTO MAISFEN DUSAKAWI EMSSANAR "
+        "CAPRESOCA COLMENA AURORA BOLIVAR ESTADO PROTEGER CAJACOPI NORSALUD MUTUAL SER "
+        "ALIANZA MEDELLIN CAPITAL FAMILIAR COLOMBIA COMFAORIENTE JEFATURA AEROESPACIAL "
+        "NAVAL HOSPITAL CLINICA FUNDACION SANTANDER STDER"
+    ).split()
+)
+_QUIEN_FACTURACION = "CARPETA COMPARTIDA DE FACTURACIÓN"
+_QUIEN_NO_CONSTA = "(NO CONSTA EN LA CARPETA)"
+
+
+def _sin_tildes(texto: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", texto or "") if not unicodedata.combining(c)
+    )
+
+
+def clave_factura(valor) -> str:
+    """Dígitos de la factura sin ceros a la izquierda: `HUS0000548170` y
+    `HUS548170` son la misma. Igual que `acta_conciliacion_armar.clave_factura`."""
+    return re.sub(r"\D", "", str(valor or "")).lstrip("0")
+
+
+def clave_entidad(nombre: str) -> str:
+    """Para juntar «SALUD TOTAL», «SALUDTOTAL» y «SALUD TOTAL-OK»."""
+    return re.sub(r"[^A-Z0-9]", "", _sin_tildes(limpiar_entidad(nombre)))
+
+
+def limpiar_entidad(nombre: str) -> str:
+    """Quita las marcas de trabajo del final: «ANAS WAYUU-OK» → «ANAS WAYUU»."""
+    s = re.sub(r"\s+", " ", str(nombre or "")).strip().upper()
+    s = re.sub(r"(?:\s*-\s*(?:OK|OKDGH|DGH|C|R|CORR)\b-?)+\s*$", "", s)
+    return s.strip(" -")
+
+
+def _partes(ruta: str) -> list[str]:
+    return [p for p in re.split(r"[\\/]+", str(ruta or "")) if p]
+
+
+def _relativas(ruta: str, raiz: str) -> list[str]:
+    """Las carpetas de la ruta debajo de la raíz del servidor, sin el archivo."""
+    pr, pz = _partes(ruta), _partes(raiz)
+    if pz and [p.upper() for p in pr[: len(pz)]] == [p.upper() for p in pz]:
+        pr = pr[len(pz) :]
+    return pr[:-1]
+
+
+def _es_paso(nombre: str) -> bool:
+    n = re.sub(r"^\s*\d{1,2}\s*\.\s*", "", _sin_tildes(nombre).upper())
+    n = re.sub(r"\s+", " ", n).strip()
+    return (
+        n in _PASOS
+        or bool(_RE_FECHA.match(nombre))
+        or bool(_RE_ANIO.match(nombre))
+        or bool(_RE_MES_SUELTO.match(_sin_tildes(nombre)))
+        or n.startswith("OFICIO")
+        or n.startswith(".PACK")
+        or "PUNTO PACK" in n
+    )
+
+
+def es_persona(nombre: str) -> bool:
+    """¿La carpeta parece el nombre de quien radica (KARIN, LILIANA…)?
+
+    Uno a tres nombres, solo letras, sin palabras de entidad ni de paquete.
+    Es una regla de forma: el informe muestra la ruta para que se compruebe.
+    """
+    n = str(nombre or "").strip()
+    if not (2 <= len(n) <= 30) or any(ch.isdigit() for ch in n):
+        return False
+    tokens = [t for t in re.split(r"[\s._-]+", _sin_tildes(n).upper()) if t]
+    if not 1 <= len(tokens) <= 3 or not all(t.isalpha() for t in tokens):
+        return False
+    return not any(t in _NO_PERSONA for t in tokens)
+
+
+@dataclass
+class Ubicacion:
+    """Lo que dice la ruta de un archivo del servidor de radicación."""
+
+    raiz_carpeta: str = ""
+    mes: Optional[str] = None
+    anio: Optional[int] = None
+    zona: str = "OTRA"  # ENTIDAD | FACTURACION | OTRA
+    entidad: Optional[str] = None
+    persona: Optional[str] = None
+    envio: Optional[str] = None
+    envio_num: Optional[str] = None
+
+    @property
+    def quien(self) -> str:
+        if self.persona:
+            return self.persona
+        return _QUIEN_FACTURACION if self.zona == "FACTURACION" else _QUIEN_NO_CONSTA
+
+    @property
+    def mes_texto(self) -> str:
+        if not self.mes:
+            return f"(fuera de las carpetas de mes: {self.raiz_carpeta})"
+        return f"{self.mes} {self.anio}" if self.anio else f"{self.mes} (la carpeta no dice el año)"
+
+
+def ubicar(ruta: str, raiz: str) -> Ubicacion:
+    """Mes, entidad, quién y envío, leídos de la ruta de un archivo."""
+    partes = _relativas(ruta, raiz)
+    u = Ubicacion(raiz_carpeta=partes[0] if partes else "")
+    if not partes:
+        return u
+    m = _RE_MES.match(_sin_tildes(partes[0]))
+    if m:
+        u.mes = m.group(1).upper()
+        u.anio = int(m.group(2)) if m.group(2) else None
+        u.zona = "ENTIDAD"
+    for p in partes[1:]:
+        em = _RE_ENVIO.match(p)
+        if em:
+            u.envio, u.envio_num = p.strip(), em.group(1)
+            break
+        if _RE_FACTURA.search(p):
+            break
+        if _RE_ZONA_FACTURACION.match(p):
+            if u.zona == "ENTIDAD":
+                u.zona = "FACTURACION"
+            continue
+        if _es_paso(p):
+            continue
+        if u.entidad is None:
+            u.entidad = limpiar_entidad(p)
+            continue
+        if u.persona is None and es_persona(p):
+            u.persona = p.strip().upper()
+    return u
+
+
+@dataclass
+class Revision:
+    codigo: str
+    estado: str
+    detalle: str
+
+
+def _problemas_de_forma(tokens: list[str], ext: str, factura: Optional[str]) -> list[str]:
+    """Lo que está mal en ABREVIATURA_NIT_FACTURA: espacios, NIT y número."""
+    problemas = []
+    if any(t != t.strip() for t in tokens[:3]):
+        problemas.append("Tiene espacios entre las partes del nombre.")
+    nit = tokens[1].strip()
+    if nit != NIT_HUS and not (nit.startswith(NIT_HUS) and len(nit) == len(NIT_HUS) + 1):
+        problemas.append(f"El NIT del nombre es «{nit}», no {NIT_HUS}.")
+    mf = _RE_FACTURA.search(tokens[2])
+    if not mf:
+        problemas.append("La tercera parte no es el número de factura con su prefijo.")
+    elif factura and mf.group(1) != factura:
+        problemas.append(
+            f"El número de factura del nombre ({mf.group(0).replace(' ', '')}) no es el de la carpeta."
+        )
+    return problemas
+
+
+def revisar_nombre(nombre: str, factura: Optional[str], tamano: int = 0) -> Revision:
+    """Revisa el nombre de un archivo contra el Anexo Técnico 2 de la Res. 2284.
+
+    `factura` es la clave (solo dígitos) de la factura a la que pertenece; si el
+    número que trae el nombre es otro, se dice.
+    """
+    base, ext = os.path.splitext(nombre)
+    ext_l = ext.lower().lstrip(".")
+    sube = _sin_tildes(base).upper()
+    tokens = base.split("_")
+    primero = tokens[0].strip().upper() if tokens else ""
+
+    if tamano and tamano > UN_GB:
+        return Revision(primero, ESTADO_NO_CUMPLE, "Pasa de 1 GB (Anexo 2, num. 3.3).")
+
+    # Lo que la norma no nombra con abreviatura: XML, RIPS, CUV, validadores,
+    # FURIPS, comprimidos, la nomenclatura del ADRES.
+    if ext_l == "xml":
+        return Revision("XML", ESTADO_NO_REGULADO, "Factura electrónica en XML (DIAN).")
+    if ext_l in ("json", "txt"):
+        if primero in ("FUR", "SER"):
+            return Revision(primero, ESTADO_NO_REGULADO, CONVENCIONES[primero] + ".")
+        if "CUV" in sube or sube.startswith("RESULTADOS"):
+            return Revision(
+                "CUV", ESTADO_NO_REGULADO, "Validación del Ministerio (CUV o su resultado)."
+            )
+        if ext_l == "json":
+            return Revision("RIPS", ESTADO_NO_REGULADO, "RIPS (JSON).")
+        if re.fullmatch(r"(CT|AF|US|AC|AP|AH|AU|AN|AM|AT)\d+", sube):
+            return Revision(
+                "RIPS TXT",
+                ESTADO_NO_CUMPLE,
+                "RIPS en TXT de la Res. 3374/2000, que está derogada: hoy el RIPS va en JSON "
+                "con su CUV (Res. 948/2026, arts. 2, 3 y 8).",
+            )
+    if sube.startswith("FURIPS"):
+        return Revision("FURIPS", ESTADO_NO_REGULADO, "FURIPS (ADRES).")
+    if ext_l in ("zip", "rar", "7z", "pak", "cms"):
+        return Revision("COMPRIMIDO", ESTADO_NO_REGULADO, "Paquete comprimido.")
+    if re.match(r"^\d{9,12}_HUS\d+_", sube):
+        return Revision(
+            "ADRES", ESTADO_NO_REGULADO, "Nomenclatura del ADRES (habilitación_factura_tipo)."
+        )
+
+    if primero in CONVENCIONES:
+        problemas = _problemas_de_forma(tokens, ext, factura) if len(tokens) >= 3 else []
+        if problemas:
+            return Revision(
+                primero,
+                ESTADO_OBSERVACION,
+                CONVENCIONES[primero] + ". No lo regula el Anexo 2, pero: " + " ".join(problemas),
+            )
+        return Revision(primero, ESTADO_NO_REGULADO, CONVENCIONES[primero] + ".")
+
+    if primero not in CODIGOS_ANEXO_2:
+        if re.fullmatch(r"\s*HUS\s*\d+\s*", base, re.IGNORECASE) and ext_l == "pdf":
+            return Revision(
+                "FACTURA?",
+                ESTADO_NO_REGULADO,
+                "PDF con solo el número de factura (probablemente la factura; la norma no "
+                "le pone abreviatura).",
+            )
+        return Revision(
+            "SIN CÓDIGO",
+            ESTADO_NO_CUMPLE,
+            "El nombre no empieza por una de las 16 abreviaturas del Anexo 2 "
+            "(HEV, EPI, PDX, DQX, RAN, CRC, TAP, TNA, FAT, FMO, OPF, LDP, HAU, HAO, HAM, PDE).",
+        )
+
+    problemas: list[str] = []
+    observaciones: list[str] = []
+    if len(tokens) < 3:
+        problemas.append("Le falta una parte: debe ser ABREVIATURA_NIT_FACTURA.pdf.")
+    else:
+        problemas.extend(_problemas_de_forma(tokens, ext, factura))
+        nit = tokens[1].strip()
+        if nit != NIT_HUS and nit.startswith(NIT_HUS) and len(nit) == len(NIT_HUS) + 1:
+            observaciones.append("El NIT lleva el dígito de verificación (la norma no lo aclara).")
+    if ext_l != "pdf":
+        problemas.append("Los soportes van en PDF (Anexo 2, num. 2.3).")
+    elif ext != ".pdf":
+        observaciones.append(
+            "La extensión está en mayúscula; el ejemplo de la norma la trae en minúscula."
+        )
+    if primero != tokens[0].strip():
+        observaciones.append("La abreviatura está en minúscula.")
+
+    if problemas:
+        return Revision(primero, ESTADO_NO_CUMPLE, " ".join(problemas + observaciones))
+    if observaciones:
+        return Revision(primero, ESTADO_OBSERVACION, " ".join(observaciones))
+    return Revision(primero, ESTADO_CUMPLE, CODIGOS_ANEXO_2[primero])
+
+
+# ── Lo que trae cada factura ────────────────────────────────────────────────
+
+
+@dataclass
+class Archivo:
+    ruta: str
+    nombre: str
+    tamano: int = 0
+
+
+@dataclass
+class Factura:
+    clave: str
+    numero: str
+    ubicaciones: list[Ubicacion] = field(default_factory=list)
+    carpetas: set[str] = field(default_factory=set)
+    archivos: dict[str, Archivo] = field(default_factory=dict)  # ruta → archivo
+
+    def principal(self) -> Ubicacion:
+        """La radicación más reciente: la del último mes con carpeta."""
+
+        def orden(u: Ubicacion):
+            mes = _MESES.index(u.mes) + 1 if u.mes else 0
+            return (u.anio or 0, mes, u.persona is not None, u.zona == "ENTIDAD")
+
+        return max(self.ubicaciones, key=orden)
+
+
+def _factura_de_carpeta(carpeta: str) -> Optional[str]:
+    m = _RE_FACTURA.search(os.path.basename(carpeta.rstrip("\\/")))
+    return m.group(1) if m else None
+
+
+def reunir_facturas(entradas: Iterable, raiz: str) -> dict[str, Factura]:
+    """Agrupa las entradas del índice por factura, con su ubicación."""
+    facturas: dict[str, Factura] = {}
+    for e in entradas:
+        clave = clave_factura(getattr(e, "factura_norm", "") or getattr(e, "factura", ""))
+        if not clave:
+            continue
+        f = facturas.get(clave)
+        if f is None:
+            f = facturas[clave] = Factura(clave=clave, numero=f"HUS{clave}")
+        ruta = getattr(e, "ruta", "")
+        carpeta = os.path.dirname(ruta)
+        if carpeta not in f.carpetas:
+            f.carpetas.add(carpeta)
+            f.ubicaciones.append(ubicar(ruta, raiz))
+        f.archivos.setdefault(
+            ruta,
+            Archivo(
+                ruta,
+                getattr(e, "nombre_archivo", os.path.basename(ruta)),
+                int(getattr(e, "tamano_kb", 0) or 0) * 1024,
+            ),
+        )
+    return facturas
+
+
+def listar_carpetas(
+    carpetas: list[str],
+    avance: Callable[[str], None] = lambda _t: None,
+    hilos: int = 8,
+) -> tuple[dict[str, list[Archivo]], list[str]]:
+    """Lista cada carpeta UNA vez (sin bajar a subcarpetas). Devuelve los
+    archivos por carpeta y las carpetas que no se pudieron leer."""
+    resultado: dict[str, list[Archivo]] = {}
+    ilegibles: list[str] = []
+    lock = threading.Lock()
+    hechas = [0]
+
+    def una(carpeta: str):
+        try:
+            with os.scandir(carpeta) as it:
+                filas = []
+                for d in it:
+                    try:
+                        if d.is_file():
+                            filas.append(Archivo(d.path, d.name, d.stat().st_size))
+                    except OSError:
+                        continue
+            return carpeta, filas
+        except OSError:
+            return carpeta, None
+
+    with ThreadPoolExecutor(max_workers=max(1, hilos)) as pool:
+        for carpeta, filas in pool.map(una, carpetas):
+            with lock:
+                hechas[0] += 1
+                if filas is None:
+                    ilegibles.append(carpeta)
+                else:
+                    resultado[carpeta] = filas
+                if hechas[0] % 500 == 0 or hechas[0] == len(carpetas):
+                    avance(
+                        f"Revisando los nombres de los soportes: {hechas[0]:,} de {len(carpetas):,} carpetas"
+                    )
+    return resultado, ilegibles
+
+
+# ── Las fuentes de la base del motor ────────────────────────────────────────
+
+
+def _fecha(v) -> Optional[date]:
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    return None
+
+
+def leer_radicacion_dgh(db) -> tuple[dict[str, dict], dict]:
+    """La fuente «Radicación de Cuentas» del DGH, por clave de factura."""
+    from app.models.db import RadicacionCuentaRecord as R
+
+    filas = db.query(
+        R.factura,
+        R.envio,
+        R.f_recibido,
+        R.f_factura,
+        R.valor,
+        R.nit,
+        R.entidad,
+        R.estado_radicacion,
+        R.actualizado_en,
+    ).all()
+    por_clave: dict[str, dict] = {}
+    ultima = None
+    for f in filas:
+        clave = clave_factura(f.factura)
+        if not clave:
+            continue
+        por_clave[clave] = {
+            "factura": f.factura,
+            "envio": f.envio,
+            "f_recibido": _fecha(f.f_recibido),
+            "f_factura": _fecha(f.f_factura),
+            "valor": float(f.valor or 0),
+            "nit": f.nit,
+            "entidad": (f.entidad or "").strip(),
+            "estado": f.estado_radicacion,
+        }
+        if f.actualizado_en and (ultima is None or f.actualizado_en > ultima):
+            ultima = f.actualizado_en
+    return por_clave, {"filas": len(filas), "ultima_carga": ultima}
+
+
+_DEVOLUCION = {"1", "S", "Y", "SI", "SÍ"}
+# Res. 2284/2023, Anexo 3: las únicas causales de devolución.
+_CAUSALES_DEVOLUCION = ("DE16", "DE44", "DE50", "DE56")
+
+
+def leer_glosas(db) -> tuple[dict[str, dict], dict]:
+    """Lo glosado y lo devuelto que está cargado en el motor, por factura.
+
+    La glosa inicial y la ratificada van en columnas separadas: sumarlas
+    contaría dos veces la misma plata.
+    """
+    from app.models.db import FacturaAdresRecord, GlosaRecord as G
+
+    por_clave: dict[str, dict] = defaultdict(
+        lambda: {
+            "n_glosas": 0,
+            "glosado": 0.0,
+            "ratificado": 0.0,
+            "aceptado": 0.0,
+            "codigos": Counter(),
+            "devuelta": False,
+            "valor_devuelto": 0.0,
+            "causales_dev": set(),
+            "glosado_adres": 0.0,
+        }
+    )
+    filas = db.query(
+        G.factura,
+        G.valor_objetado,
+        G.valor_aceptado,
+        G.estado,
+        G.es_devolucion,
+        G.codigo_glosa,
+        G.creado_en,
+    ).all()
+    ultima = None
+    for g in filas:
+        clave = clave_factura(g.factura)
+        if not clave:
+            continue
+        d = por_clave[clave]
+        valor = float(g.valor_objetado or 0)
+        codigo = (g.codigo_glosa or "").strip().upper()
+        if (g.es_devolucion or "").strip().upper() in _DEVOLUCION:
+            d["devuelta"] = True
+            d["valor_devuelto"] += valor
+            if codigo:
+                d["causales_dev"].add(codigo)
+        else:
+            d["n_glosas"] += 1
+            if (g.estado or "").strip().upper() == "RATIFICADA":
+                d["ratificado"] += valor
+            else:
+                d["glosado"] += valor
+            d["aceptado"] += float(g.valor_aceptado or 0)
+            if codigo:
+                d["codigos"][codigo] += 1
+        if g.creado_en and (ultima is None or g.creado_en > ultima):
+            ultima = g.creado_en
+    n_adres = 0
+    for fa in db.query(FacturaAdresRecord.factura, FacturaAdresRecord.valor_glosado_oficial).all():
+        clave = clave_factura(fa.factura)
+        if clave and fa.valor_glosado_oficial:
+            n_adres += 1
+            d = por_clave[clave]
+            d["glosado_adres"] = max(d["glosado_adres"], float(fa.valor_glosado_oficial))
+    return dict(por_clave), {"filas": len(filas), "ultima_carga": ultima, "adres": n_adres}
+
+
+# ── Las notificaciones de glosas y devoluciones (Z:) ────────────────────────
+#
+# 08-10-2026, Yesid: «en esta carpeta están los Excel con las notificaciones
+# de glosas y devoluciones y ratificadas y las podemos comparar con la
+# radicación». Z: es \\Prime\servidor_cartera_glosas (lo dijo el listado que
+# corrió el auditor). Son las entregas a los gestores: hojas INICIAL,
+# RATIFICADA y DEVOLUCIONES (un renglón por documento del DGH), más el detalle
+# I/R/D por concepto, que aquí no se suma para no contar dos veces.
+
+CARPETA_NOTIFICACIONES = (
+    r"\\Prime\servidor_cartera_glosas\SERVIDOR GLOSAS\F\COMPARTIDA_GLOSAS"
+    r"\1-INFORMACION GESTORES\01. NOTIFICACION GLOSAS Y DEVOLUCIONES\2026"
+)
+
+# Los encabezados cambian de un mes a otro (vistos en los archivos reales).
+_ALIAS_NOTIF: dict[str, tuple[str, ...]] = {
+    "factura": ("factura", "numero de factura", "numero factura", "facturacartera.factura"),
+    "valor": ("valor glosa", "valor factura", "valor"),
+    "entidad": (
+        "entidad",
+        "eps",
+        "empresa",
+        "facturacartera.planbeneficio.codigonombreplanbeneficios",
+    ),
+    "consecutivo": ("consecutivo dgh", "consecutivo"),
+    "fecha": (
+        "fecha recepcion",
+        "fecha de recepcion",
+        "fecha notificacion objecion",
+        "fecha de notificacion objecion",
+        "fecha notificacion devolucion",
+        "fecha de notificacion devolucion",
+        "fechaobjecion",
+    ),
+    "devolucion": ("devolucion s/n", "devolucion"),
+    "referencia": ("referencia",),
+    "observacion": (
+        "observacion tecnico",
+        "observaciones",
+        "observacion",
+        "observacion recepcion",
+    ),
+}
+_HOJAS_DE_DETALLE = {"I", "R", "D"}
+# Archivos que no son notificaciones nuevas: reasignar una glosa entre
+# gestores o contestar una pertinencia.
+_NO_SON_NOTIFICACIONES = ("REASIGNACION", "RESPUESTA")
+
+
+def carpeta_notificaciones() -> str:
+    """`config/notificaciones_glosas_root.txt` (local, una línea) o la variable
+    NOTIFICACIONES_GLOSAS_ROOT; si no, la carpeta que dio Yesid."""
+    ruta = Path(__file__).resolve().parents[2] / "config" / "notificaciones_glosas_root.txt"
+    try:
+        if ruta.is_file():
+            for linea in ruta.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+                valor = linea.strip().strip('"')
+                if valor and not valor.startswith("#"):
+                    return valor
+    except OSError:
+        pass
+    return os.getenv("NOTIFICACIONES_GLOSAS_ROOT") or CARPETA_NOTIFICACIONES
+
+
+def _norm(texto) -> str:
+    t = unicodedata.normalize("NFKD", str(texto or "")).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
+def _encabezado(ws) -> tuple[int, dict[str, int], str]:
+    """La fila de encabezados (en las primeras 20) y el título de la hoja."""
+    titulo = ""
+    for n, fila in enumerate(ws.iter_rows(max_row=20, values_only=True), start=1):
+        celdas = [_norm(c) for c in fila]
+        if not titulo:
+            titulo = " ".join(c for c in celdas if c).upper()
+        idx: dict[str, int] = {}
+        for i, c in enumerate(celdas):
+            for clave, alias in _ALIAS_NOTIF.items():
+                if c in alias and clave not in idx:
+                    idx[clave] = i
+                    break
+        if "factura" in idx and "valor" in idx and len(idx) >= 3:
+            return n, idx, titulo
+    return 0, {}, titulo
+
+
+def _tipo_de_hoja(nombre_hoja: str, titulo: str, nombre_archivo: str) -> Optional[str]:
+    h = _sin_tildes(nombre_hoja).upper().strip()
+    if h in _HOJAS_DE_DETALLE:
+        return None
+    for texto in (h, titulo):
+        if "RATIFICAD" in texto:
+            return "RATIFICADA"
+        if "DEVOLUC" in texto:
+            return "DEVOLUCION"
+        if "INICIAL" in texto:
+            return "INICIAL"
+    return "DEVOLUCION" if "DEVOLUC" in _sin_tildes(nombre_archivo).upper() else "INICIAL"
+
+
+def leer_notificaciones(
+    carpeta: Optional[str], avance: Callable[[str], None] = lambda _t: None
+) -> tuple[dict[str, dict], dict]:
+    """Lo notificado por las entidades, por factura, leído de los Excel de entrega.
+
+    Cada documento del DGH (consecutivo) se cuenta una vez aunque venga en
+    varias entregas. La glosa inicial, la ratificada y la devolución van por
+    separado: sumarlas contaría dos veces la misma plata.
+    """
+    from app.services.recepcion_service import _a_fecha, _a_float
+
+    meta = {
+        "carpeta": carpeta,
+        "leida": False,
+        "archivos": 0,
+        "ilegibles": [],
+        "renglones": 0,
+        "saltados": [],
+    }
+    if not carpeta or not os.path.isdir(carpeta):
+        meta["motivo"] = "No se encontró la carpeta (¿el motor tiene acceso a ella?)."
+        return {}, meta
+    from openpyxl import load_workbook
+
+    archivos = []
+    for raiz, _dirs, nombres in os.walk(carpeta):
+        for n in nombres:
+            if n.lower().endswith((".xlsx", ".xlsm")) and not n.startswith("~$"):
+                if any(p in _sin_tildes(n).upper() for p in _NO_SON_NOTIFICACIONES):
+                    meta["saltados"].append(os.path.relpath(os.path.join(raiz, n), carpeta))
+                    continue
+                archivos.append(os.path.join(raiz, n))
+    archivos.sort()
+    vistos: set[tuple] = set()
+    por_clave: dict[str, dict] = defaultdict(
+        lambda: {
+            "glosado": 0.0,
+            "ratificado": 0.0,
+            "n_inicial": 0,
+            "n_ratificada": 0,
+            "devuelta": False,
+            "valor_devuelto": 0.0,
+            "fecha": None,
+            "entidad": "",
+            "referencia": set(),
+            "archivos": set(),
+        }
+    )
+    for k, ruta in enumerate(archivos, start=1):
+        avance(f"Leyendo las notificaciones de glosas y devoluciones: {k} de {len(archivos)}")
+        try:
+            wb = load_workbook(ruta, read_only=True, data_only=True)
+        except Exception:  # noqa: BLE001 — un archivo dañado no tumba el informe
+            meta["ilegibles"].append(os.path.relpath(ruta, carpeta))
+            continue
+        meta["archivos"] += 1
+        rel = os.path.relpath(ruta, carpeta)
+        try:
+            for ws in wb.worksheets:
+                fila_h, idx, titulo = _encabezado(ws)
+                tipo = _tipo_de_hoja(ws.title, titulo, os.path.basename(ruta))
+                if not fila_h or tipo is None:
+                    continue
+                for fila in ws.iter_rows(min_row=fila_h + 1, values_only=True):
+
+                    def celda(clave):
+                        i = idx.get(clave)
+                        return fila[i] if i is not None and i < len(fila) else None
+
+                    mf = _RE_FACTURA.search(str(celda("factura") or ""))
+                    if not mf:
+                        continue
+                    clave = mf.group(1)
+                    valor = _a_float(celda("valor"))
+                    fecha = _a_fecha(celda("fecha"))
+                    t = tipo
+                    if t == "INICIAL" and _norm(celda("devolucion")) in ("s", "si"):
+                        t = "DEVOLUCION"
+                    consecutivo = str(celda("consecutivo") or "").strip()
+                    llave = (
+                        (t, clave, consecutivo) if consecutivo else (t, clave, round(valor), fecha)
+                    )
+                    if llave in vistos:
+                        continue
+                    vistos.add(llave)
+                    meta["renglones"] += 1
+                    d = por_clave[clave]
+                    if t == "INICIAL":
+                        d["glosado"] += valor
+                        d["n_inicial"] += 1
+                    elif t == "RATIFICADA":
+                        d["ratificado"] += valor
+                        d["n_ratificada"] += 1
+                    else:
+                        d["devuelta"] = True
+                        d["valor_devuelto"] = max(d["valor_devuelto"], valor)
+                        ref = str(celda("referencia") or celda("observacion") or "").strip()
+                        if ref:
+                            d["referencia"].add(ref[:80])
+                    f = _fecha(fecha)
+                    if f and (d["fecha"] is None or f < d["fecha"]):
+                        d["fecha"] = f
+                    if not d["entidad"] and celda("entidad"):
+                        d["entidad"] = str(celda("entidad")).strip()
+                    d["archivos"].add(rel)
+        finally:
+            wb.close()
+    meta["leida"] = True
+    return dict(por_clave), meta
+
+
+# ── El informe ──────────────────────────────────────────────────────────────
+
+
+def _dias_habiles(desde: Optional[date], hasta: Optional[date]) -> Optional[int]:
+    if not desde or not hasta:
+        return None
+    from app.services.festivos_colombia import dias_habiles_entre
+
+    return dias_habiles_entre(desde, hasta)
+
+
+def _obligatorios(revisiones: list[Revision], nombres: list[str]) -> list[str]:
+    """La factura en XML, el RIPS y el CUV: lo único que la norma exige siempre."""
+    codigos = {r.codigo for r in revisiones}
+    faltan = []
+    if "XML" not in codigos:
+        faltan.append("XML de la factura")
+    if "RIPS" not in codigos and not any(
+        re.match(r"^(AF|US|AC|AP)\d+\.TXT$", n, re.IGNORECASE) for n in nombres
+    ):
+        faltan.append("RIPS")
+    if "CUV" not in codigos:
+        faltan.append("CUV")
+    return faltan
+
+
+def _rango_meses(facturas: Iterable[Factura]) -> tuple[Optional[date], Optional[date]]:
+    fechas = []
+    for f in facturas:
+        for u in f.ubicaciones:
+            if u.mes and u.anio:
+                fechas.append(date(u.anio, _MESES.index(u.mes) + 1, 1))
+    if not fechas:
+        return None, None
+    fin = max(fechas)
+    siguiente = date(fin.year + (fin.month == 12), fin.month % 12 + 1, 1)
+    return min(fechas), date.fromordinal(siguiente.toordinal() - 1)
+
+
+def armar_informe(
+    db,
+    entradas: list,
+    raiz: str,
+    meta_indice: dict,
+    revisar_carpetas: bool = True,
+    avance: Callable[[str], None] = lambda _t: None,
+    hilos: int = 8,
+    carpeta_notif: Optional[str] = None,
+) -> dict:
+    """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen."""
+    avance(f"Agrupando {len(entradas):,} archivos del índice por factura…")
+    facturas = reunir_facturas(entradas, raiz)
+
+    archivos_por_carpeta: dict[str, list[Archivo]] = {}
+    ilegibles: list[str] = []
+    if revisar_carpetas:
+        carpetas = sorted({c for f in facturas.values() for c in f.carpetas})
+        avance(f"Revisando los nombres de los soportes en {len(carpetas):,} carpetas…")
+        archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos)
+
+    avance("Leyendo la radicación del DGH y las glosas cargadas…")
+    dgh, meta_dgh = leer_radicacion_dgh(db)
+    glosas, meta_glosas = leer_glosas(db)
+    if carpeta_notif:
+        notif, meta_notif = leer_notificaciones(carpeta_notif, avance)
+    else:
+        notif, meta_notif = {}, {"leida": False, "motivo": "No se pidió.", "carpeta": None}
+
+    # Qué facturas tiene cada carpeta: un archivo sin número de factura es de
+    # la factura de su carpeta (HUS547475\\FACTURA.pdf), o de la única factura
+    # que haya en ella. Si la carpeta es un envío con varias facturas, queda
+    # como archivo suelto del envío (capturas, certificados, correos…).
+    facturas_por_carpeta: dict[str, set[str]] = defaultdict(set)
+    for f in facturas.values():
+        for c in f.carpetas:
+            facturas_por_carpeta[c].add(f.clave)
+    sueltos: set[str] = set()
+
+    filas_facturas: list[dict] = []
+    filas_tipificacion: list[dict] = []
+    conteo_estados: Counter = Counter()
+    conteo_codigos: Counter = Counter()
+    for clave in sorted(facturas, key=lambda c: int(c)):
+        f = facturas[clave]
+        mios: dict[str, Archivo] = {}
+        for carpeta in f.carpetas:
+            listados = archivos_por_carpeta.get(carpeta)
+            if listados is None:
+                listados = [a for a in f.archivos.values() if os.path.dirname(a.ruta) == carpeta]
+            carpeta_fac = _factura_de_carpeta(carpeta)
+            unica = len(facturas_por_carpeta[carpeta]) == 1
+            for a in listados:
+                mf = _RE_FACTURA.search(a.nombre)
+                if mf:
+                    if mf.group(1) == clave:
+                        mios[a.ruta] = a
+                elif carpeta_fac == clave or (carpeta_fac is None and unica):
+                    mios[a.ruta] = a
+                else:
+                    sueltos.add(a.ruta)
+        revisiones = []
+        for a in sorted(mios.values(), key=lambda x: x.nombre.upper()):
+            r = revisar_nombre(a.nombre, clave, a.tamano)
+            revisiones.append(r)
+            conteo_estados[r.estado] += 1
+            if r.codigo in CODIGOS_ANEXO_2:
+                conteo_codigos[r.codigo] += 1
+            if r.estado in (ESTADO_NO_CUMPLE, ESTADO_OBSERVACION):
+                filas_tipificacion.append(
+                    {
+                        "factura": f.numero,
+                        "archivo": a.nombre,
+                        "codigo": r.codigo,
+                        "estado": r.estado,
+                        "detalle": r.detalle,
+                        "carpeta": os.path.dirname(a.ruta),
+                    }
+                )
+        nombres = [a.nombre for a in mios.values()]
+        faltan = _obligatorios(revisiones, nombres)
+        u = f.principal()
+        envios = sorted({x.envio_num for x in f.ubicaciones if x.envio_num})
+        meses = sorted({x.mes_texto for x in f.ubicaciones})
+        d = dgh.get(clave)
+        g = glosas.get(clave)
+        n = notif.get(clave)
+        envio_dgh = re.sub(r"\D", "", str(d["envio"] or "")) if d else ""
+        dias = _dias_habiles(d["f_factura"], d["f_recibido"]) if d else None
+        devolucion_fuera = sorted(
+            c for c in (g["causales_dev"] if g else ()) if not c.startswith(_CAUSALES_DEVOLUCION)
+        )
+        filas_facturas.append(
+            {
+                "factura": f.numero,
+                "mes": u.mes_texto,
+                "meses": "; ".join(meses),
+                "entidad_carpeta": u.entidad or "",
+                "entidad_dgh": d["entidad"] if d else "",
+                "entidad": (d["entidad"] if d and d["entidad"] else (u.entidad or "(sin entidad)")),
+                "quien": u.quien,
+                "zona": u.zona,
+                "envios": ", ".join(envios),
+                "veces": len(envios) or 1,
+                "envio_dgh": envio_dgh,
+                "envio_coincide": (
+                    "" if not d or not envio_dgh else ("SÍ" if envio_dgh in envios else "NO")
+                ),
+                "valor": d["valor"] if d else None,
+                "f_factura": d["f_factura"] if d else None,
+                "f_radicacion": d["f_recibido"] if d else None,
+                "dias_habiles": dias,
+                "fuera_de_plazo": (
+                    "" if dias is None else ("SÍ" if dias > PLAZO_DIAS_HABILES else "NO")
+                ),
+                "estado_dgh": d["estado"] if d else "",
+                "n_archivos": len(mios),
+                "codigos": " ".join(
+                    sorted({r.codigo for r in revisiones if r.codigo in CODIGOS_ANEXO_2})
+                ),
+                "n_no_cumple": sum(1 for r in revisiones if r.estado == ESTADO_NO_CUMPLE),
+                "n_observacion": sum(1 for r in revisiones if r.estado == ESTADO_OBSERVACION),
+                "faltan": ", ".join(faltan),
+                "glosas": g["n_glosas"] if g else 0,
+                "glosado": (g["glosado"] if g else 0.0),
+                "ratificado": (g["ratificado"] if g else 0.0),
+                "aceptado": (g["aceptado"] if g else 0.0),
+                "glosado_adres": (g["glosado_adres"] if g else 0.0),
+                "codigos_glosa": (
+                    ", ".join(c for c, _n in g["codigos"].most_common(6)) if g else ""
+                ),
+                "devuelta": "SÍ" if g and g["devuelta"] else "",
+                "valor_devuelto": (g["valor_devuelto"] if g else 0.0),
+                "causal_devolucion": ", ".join(sorted(g["causales_dev"])) if g else "",
+                "devolucion_fuera_2284": ", ".join(devolucion_fuera),
+                "glosas_notif": (n["n_inicial"] + n["n_ratificada"]) if n else 0,
+                "glosado_notif": n["glosado"] if n else 0.0,
+                "ratificado_notif": n["ratificado"] if n else 0.0,
+                "devuelta_notif": "SÍ" if n and n["devuelta"] else "",
+                "valor_devuelto_notif": n["valor_devuelto"] if n else 0.0,
+                "fecha_notif": n["fecha"] if n else None,
+                "dias_rad_notif": (
+                    _dias_habiles(d["f_recibido"], n["fecha"]) if d and n and n["fecha"] else None
+                ),
+                "referencia_dev_notif": "; ".join(sorted(n["referencia"])) if n else "",
+                "archivos_notif": "; ".join(sorted(n["archivos"])[:5]) if n else "",
+                "carpeta": sorted(f.carpetas)[0] if f.carpetas else "",
+            }
+        )
+
+    # Lo que el DGH dice radicado en el periodo de las carpetas y no tiene
+    # carpeta en el servidor.
+    desde, hasta = _rango_meses(facturas.values())
+    sin_carpeta = []
+    if desde and hasta:
+        for clave, d in dgh.items():
+            fr = d["f_recibido"]
+            if fr and desde <= fr <= hasta and clave not in facturas:
+                sin_carpeta.append(d)
+    sin_carpeta.sort(key=lambda d: (d["f_recibido"], d["factura"]))
+
+    notif_sin_carpeta = [c for c in notif if c not in facturas]
+
+    avance("Sacando los totales…")
+    resumen = _totales(filas_facturas)
+    resumen.update(
+        {
+            "facturas": len(filas_facturas),
+            "archivos_revisados": sum(conteo_estados.values()),
+            "por_estado_nombre": dict(conteo_estados),
+            "por_codigo": dict(conteo_codigos),
+            "archivos_sueltos_del_envio": len(sueltos),
+            "carpetas_ilegibles": len(ilegibles),
+            "sin_dgh": sum(1 for x in filas_facturas if x["valor"] is None),
+            "dgh_sin_carpeta": len(sin_carpeta),
+            "periodo": (desde, hasta),
+            "indice": meta_indice,
+            "dgh": meta_dgh,
+            "glosas": meta_glosas,
+            "notificaciones": meta_notif,
+            "notif_sin_carpeta": len(notif_sin_carpeta),
+            "notif_sin_carpeta_valor": sum(
+                notif[c]["glosado"] + notif[c]["valor_devuelto"] for c in notif_sin_carpeta
+            ),
+            "revisar_carpetas": revisar_carpetas,
+        }
+    )
+    return {
+        "facturas": filas_facturas,
+        "tipificacion": filas_tipificacion,
+        "sin_carpeta": sin_carpeta,
+        "ilegibles": ilegibles,
+        "resumen": resumen,
+    }
+
+
+def _totales(filas: list[dict]) -> dict:
+    valor = sum(x["valor"] or 0 for x in filas)
+    return {
+        "valor_radicado": valor,
+        "glosado": sum(x["glosado"] for x in filas),
+        "ratificado": sum(x["ratificado"] for x in filas),
+        "aceptado": sum(x["aceptado"] for x in filas),
+        "glosado_adres": sum(x["glosado_adres"] for x in filas),
+        "devueltas": sum(1 for x in filas if x["devuelta"]),
+        "valor_devuelto": sum(x["valor_devuelto"] for x in filas),
+        "con_glosa": sum(1 for x in filas if x["glosas"] or x["glosado_adres"]),
+        "fuera_de_plazo": sum(1 for x in filas if x["fuera_de_plazo"] == "SÍ"),
+        "con_faltantes": sum(1 for x in filas if x["faltan"]),
+        "con_nombres_malos": sum(1 for x in filas if x["n_no_cumple"]),
+        "con_glosa_notif": sum(1 for x in filas if x["glosado_notif"] or x["ratificado_notif"]),
+        "glosado_notif": sum(x["glosado_notif"] for x in filas),
+        "ratificado_notif": sum(x["ratificado_notif"] for x in filas),
+        "devueltas_notif": sum(1 for x in filas if x["devuelta_notif"]),
+        "valor_devuelto_notif": sum(x["valor_devuelto_notif"] for x in filas),
+    }
+
+
+def agrupar(filas: list[dict], *campos: str) -> list[dict]:
+    """Totales por los campos pedidos (entidad, quién, mes…)."""
+    grupos: dict[tuple, list[dict]] = defaultdict(list)
+    for x in filas:
+        grupos[tuple(x[c] for c in campos)].append(x)
+    salida = []
+    for llave, xs in grupos.items():
+        t = _totales(xs)
+        fila = dict(zip(campos, llave))
+        fila["facturas"] = len(xs)
+        fila["sin_valor_dgh"] = sum(1 for x in xs if x["valor"] is None)
+        fila.update(t)
+        salida.append(fila)
+    salida.sort(key=lambda r: (-r["valor_radicado"], -r["facturas"]))
+    return salida
+
+
+# ── El Excel ────────────────────────────────────────────────────────────────
+
+
+def escribir_excel(datos: dict, ruta: Path) -> None:
+    from openpyxl import Workbook
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.styles import Alignment, Font, PatternFill
+
+    wb = Workbook(write_only=True)
+    negrita = Font(bold=True, color="FFFFFF")
+    fondo = PatternFill("solid", fgColor="1F4E78")
+    titulo_f = Font(bold=True, size=13)
+
+    def hoja(nombre: str, columnas: list[tuple[str, str, int, str]], filas: Iterable[dict]):
+        ws = wb.create_sheet(nombre)
+        for i, (_k, _t, ancho, _f) in enumerate(columnas):
+            ws.column_dimensions[chr(65 + i) if i < 26 else "A" + chr(65 + i - 26)].width = ancho
+        ws.freeze_panes = "A2"
+        enc = []
+        for _k, t, _a, _f in columnas:
+            c = WriteOnlyCell(ws, value=t)
+            c.font, c.fill = negrita, fondo
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+            enc.append(c)
+        ws.append(enc)
+        for x in filas:
+            fila = []
+            for k, _t, _a, fmt in columnas:
+                c = WriteOnlyCell(ws, value=x.get(k))
+                if fmt:
+                    c.number_format = fmt
+                fila.append(c)
+            ws.append(fila)
+        return ws
+
+    r = datos["resumen"]
+    PESOS, FECHA = "#,##0", "DD/MM/YYYY"
+
+    ws = wb.create_sheet("RESUMEN")
+    ws.column_dimensions["A"].width = 52
+    ws.column_dimensions["B"].width = 26
+    ws.column_dimensions["C"].width = 90
+
+    def linea(a=None, b=None, c=None, fmt=None, bold=False):
+        ca = WriteOnlyCell(ws, value=a)
+        if bold:
+            ca.font = titulo_f
+        cb = WriteOnlyCell(ws, value=b)
+        if fmt:
+            cb.number_format = fmt
+        ws.append([ca, cb, WriteOnlyCell(ws, value=c)])
+
+    ix, dg, gl = r["indice"], r["dgh"], r["glosas"]
+    desde, hasta = r["periodo"]
+    linea("Lo radicado en el servidor de radicación (Y:)", bold=True)
+    linea("Generado", datetime.now().strftime("%d/%m/%Y %H:%M"))
+    linea(
+        "Periodo de las carpetas de mes", f"{desde:%d/%m/%Y} a {hasta:%d/%m/%Y}" if desde else "—"
+    )
+    linea()
+    linea("CUÁNTO SE RADICÓ", bold=True)
+    linea(
+        "Facturas con carpeta en el servidor",
+        r["facturas"],
+        "Cada factura una vez, aunque esté en varias carpetas.",
+    )
+    linea(
+        "Valor radicado (DGH, CxC.Valor)",
+        r["valor_radicado"],
+        "Solo las facturas que están en la fuente «Radicación de Cuentas» del DGH.",
+        PESOS,
+    )
+    linea(
+        "Facturas sin dato en el DGH (sin valor)",
+        r["sin_dgh"],
+        "Están en el servidor pero no en la fuente del DGH cargada en Pre-auditoría: ver hoja NO_CRUZAN.",
+    )
+    linea(
+        "Radicadas fuera de los 22 días hábiles",
+        r["fuera_de_plazo"],
+        "De la fecha de la factura a la fecha de radicación del DGH (Res. 948/2026 art. 15; causal DE56).",
+    )
+    linea(
+        "En el DGH en el periodo, sin carpeta en el servidor",
+        r["dgh_sin_carpeta"],
+        "Ver hoja NO_CRUZAN.",
+    )
+    linea()
+    nt = r["notificaciones"]
+    linea("GLOSADO Y DEVUELTO SEGÚN LAS NOTIFICACIONES (Z:)", bold=True)
+    if nt.get("leida"):
+        linea(
+            "Facturas radicadas con glosa notificada",
+            r["con_glosa_notif"],
+            f"{nt['archivos']} archivos de entrega, {nt['renglones']:,} documentos del DGH distintos (hojas INICIAL, RATIFICADA y DEVOLUCIONES).",
+        )
+        linea("Valor glosado (glosa inicial)", r["glosado_notif"], None, PESOS)
+        linea("Valor ratificado (va aparte: no se suma)", r["ratificado_notif"], None, PESOS)
+        linea("Facturas devueltas", r["devueltas_notif"])
+        linea("Valor de las facturas devueltas", r["valor_devuelto_notif"], None, PESOS)
+        linea(
+            "Notificaciones de facturas sin carpeta en el servidor",
+            r["notif_sin_carpeta"],
+            "Casi siempre son facturas radicadas antes de febrero de 2026 o fuera de Y:.",
+        )
+        if nt.get("ilegibles"):
+            linea(
+                "Archivos de notificación que no se pudieron abrir",
+                len(nt["ilegibles"]),
+                "; ".join(nt["ilegibles"][:10]),
+            )
+        if nt.get("saltados"):
+            linea(
+                "Archivos que no se cuentan (reasignaciones y respuestas)",
+                len(nt["saltados"]),
+                "; ".join(nt["saltados"][:10]),
+            )
+    else:
+        linea("No se leyeron", None, f"{nt.get('motivo', '')} Carpeta: {nt.get('carpeta') or '—'}")
+    linea()
+    linea("GLOSADO Y DEVUELTO CARGADO EN EL MOTOR", bold=True)
+    linea("Facturas radicadas con glosa", r["con_glosa"])
+    linea("Valor glosado (glosa inicial)", r["glosado"], None, PESOS)
+    linea("Valor ratificado (va aparte: no se suma)", r["ratificado"], None, PESOS)
+    linea("Valor aceptado por el hospital", r["aceptado"], None, PESOS)
+    linea("Valor glosado por el ADRES (paquetes)", r["glosado_adres"], None, PESOS)
+    linea("Facturas devueltas por la entidad", r["devueltas"])
+    linea("Valor devuelto", r["valor_devuelto"], None, PESOS)
+    linea()
+    linea("SOPORTES Y SU NOMBRE (Res. 2284/2023, Anexo Técnico 2)", bold=True)
+    linea(
+        "Archivos revisados",
+        r["archivos_revisados"],
+        "" if r["revisar_carpetas"] else "Solo los del índice: no se listaron las carpetas.",
+    )
+    for est in (ESTADO_CUMPLE, ESTADO_OBSERVACION, ESTADO_NO_CUMPLE, ESTADO_NO_REGULADO):
+        linea(f"   {est}", r["por_estado_nombre"].get(est, 0))
+    linea(
+        "Facturas con algún nombre que no cumple", r["con_nombres_malos"], "Ver hoja TIPIFICACION."
+    )
+    linea(
+        "Facturas sin XML, RIPS o CUV",
+        r["con_faltantes"],
+        "Lo único que la norma exige siempre; lo demás depende del contrato (art. 3).",
+    )
+    linea(
+        "Archivos sueltos del envío (sin número de factura)",
+        r["archivos_sueltos_del_envio"],
+        "Capturas, certificados, correos…: no se cuentan como soportes.",
+    )
+    linea(
+        "Carpetas que no se pudieron leer",
+        r["carpetas_ilegibles"],
+        "Ver hoja NO_SE_LEYERON." if r["carpetas_ilegibles"] else "",
+    )
+    linea()
+    linea("DE DÓNDE SALE CADA NÚMERO", bold=True)
+    construido = ix.get("construido_en_epoch")
+    linea(
+        "Índice de soportes del motor",
+        f"{ix.get('archivos_indexados', 0):,} archivos",
+        f"Carpeta {ix.get('raiz')}; recorrido del {datetime.fromtimestamp(construido):%d/%m/%Y %H:%M}"
+        if construido
+        else f"Carpeta {ix.get('raiz')}",
+    )
+    linea(
+        "Fuente DGH «Radicación de Cuentas»",
+        f"{dg['filas']:,} facturas",
+        f"Última carga: {dg['ultima_carga']:%d/%m/%Y}"
+        if dg.get("ultima_carga")
+        else "Nunca se ha cargado: sin ella no hay valores.",
+    )
+    linea(
+        "Glosas cargadas en el motor",
+        f"{gl['filas']:,} renglones",
+        f"Última: {gl['ultima_carga']:%d/%m/%Y}" if gl.get("ultima_carga") else "",
+    )
+    linea(
+        "Quién radicó",
+        None,
+        "La carpeta entre la entidad y el envío (KARIN, LILIANA…). La carpeta compartida de Facturación no dice persona.",
+    )
+    linea(
+        "Mes",
+        None,
+        "El de la carpeta, que es el mes en que se radicó. Septiembre no dice el año en el nombre de la carpeta.",
+    )
+
+    COL_GRUPO = [
+        ("facturas", "Facturas", 10, "0"),
+        ("valor_radicado", "Valor radicado (DGH)", 18, PESOS),
+        ("sin_valor_dgh", "Sin dato en el DGH", 11, "0"),
+        ("con_glosa_notif", "Con glosa notificada", 11, "0"),
+        ("glosado_notif", "Glosado inicial (notificado)", 17, PESOS),
+        ("ratificado_notif", "Ratificado (notificado)", 15, PESOS),
+        ("devueltas_notif", "Devueltas (notificado)", 11, "0"),
+        ("valor_devuelto_notif", "Valor devuelto (notificado)", 16, PESOS),
+        ("con_glosa", "Con glosa (motor)", 10, "0"),
+        ("glosado", "Glosado inicial (motor)", 16, PESOS),
+        ("ratificado", "Ratificado (motor)", 14, PESOS),
+        ("aceptado", "Aceptado (motor)", 14, PESOS),
+        ("glosado_adres", "Glosado ADRES (motor)", 14, PESOS),
+        ("devueltas", "Devueltas (motor)", 10, "0"),
+        ("valor_devuelto", "Valor devuelto (motor)", 15, PESOS),
+        ("fuera_de_plazo", "Fuera de 22 días", 10, "0"),
+        ("con_nombres_malos", "Con nombres que no cumplen", 12, "0"),
+        ("con_faltantes", "Sin XML/RIPS/CUV", 11, "0"),
+    ]
+    filas = datos["facturas"]
+    hoja(
+        "POR_ENTIDAD",
+        [("entidad", "Entidad (DGH; si no, la carpeta)", 42, "")] + COL_GRUPO,
+        agrupar(filas, "entidad"),
+    )
+    hoja(
+        "POR_QUIEN",
+        [("quien", "Quién radicó (carpeta)", 30, ""), ("entidad", "Entidad", 40, "")] + COL_GRUPO,
+        agrupar(filas, "quien", "entidad"),
+    )
+    hoja(
+        "POR_MES",
+        [("mes", "Mes de la carpeta", 36, ""), ("entidad", "Entidad", 40, "")] + COL_GRUPO,
+        agrupar(filas, "mes", "entidad"),
+    )
+    hoja(
+        "FACTURAS",
+        [
+            ("factura", "Factura", 13, ""),
+            ("mes", "Mes (carpeta)", 22, ""),
+            ("entidad", "Entidad", 34, ""),
+            ("entidad_carpeta", "Entidad según la carpeta", 26, ""),
+            ("quien", "Quién radicó (carpeta)", 22, ""),
+            ("envios", "Envío(s) en el servidor", 16, ""),
+            ("veces", "N.º de envíos", 8, "0"),
+            ("envio_dgh", "Envío en el DGH", 12, ""),
+            ("envio_coincide", "¿Coincide el envío?", 10, ""),
+            ("valor", "Valor (DGH)", 15, PESOS),
+            ("f_factura", "Fecha factura (DGH)", 12, FECHA),
+            ("f_radicacion", "Fecha radicación (DGH)", 12, FECHA),
+            ("dias_habiles", "Días hábiles", 9, "0"),
+            ("fuera_de_plazo", "¿Fuera de 22 días?", 9, ""),
+            ("estado_dgh", "Estado DGH", 16, ""),
+            ("n_archivos", "Archivos", 8, "0"),
+            ("codigos", "Soportes (Anexo 2)", 30, ""),
+            ("n_no_cumple", "Nombres que no cumplen", 10, "0"),
+            ("n_observacion", "Con observación", 10, "0"),
+            ("faltan", "Falta (obligatorio)", 22, ""),
+            ("glosas_notif", "Documentos de glosa notificados", 9, "0"),
+            ("glosado_notif", "Glosado inicial (notificado)", 15, PESOS),
+            ("ratificado_notif", "Ratificado (notificado)", 13, PESOS),
+            ("devuelta_notif", "¿Devuelta? (notificado)", 9, ""),
+            ("valor_devuelto_notif", "Valor devuelto (notificado)", 14, PESOS),
+            ("fecha_notif", "Primera notificación", 12, FECHA),
+            ("dias_rad_notif", "Días hábiles radicación → notificación", 10, "0"),
+            ("referencia_dev_notif", "Referencia de la devolución", 28, ""),
+            ("archivos_notif", "Archivo(s) de la notificación", 40, ""),
+            ("glosas", "Glosas (motor)", 7, "0"),
+            ("glosado", "Glosado inicial (motor)", 15, PESOS),
+            ("ratificado", "Ratificado (motor)", 13, PESOS),
+            ("aceptado", "Aceptado (motor)", 13, PESOS),
+            ("glosado_adres", "Glosado ADRES (motor)", 13, PESOS),
+            ("codigos_glosa", "Códigos de glosa (motor)", 24, ""),
+            ("devuelta", "¿Devuelta? (motor)", 9, ""),
+            ("valor_devuelto", "Valor devuelto (motor)", 14, PESOS),
+            ("causal_devolucion", "Causal devolución (motor)", 16, ""),
+            ("devolucion_fuera_2284", "Causal que no es de la Res. 2284", 18, ""),
+            ("meses", "Todas las carpetas de mes", 30, ""),
+            ("carpeta", "Carpeta", 90, ""),
+        ],
+        filas,
+    )
+    hoja(
+        "TIPIFICACION",
+        [
+            ("factura", "Factura", 13, ""),
+            ("archivo", "Archivo", 48, ""),
+            ("codigo", "Código", 10, ""),
+            ("estado", "Resultado", 22, ""),
+            ("detalle", "Qué tiene", 80, ""),
+            ("carpeta", "Carpeta", 90, ""),
+        ],
+        datos["tipificacion"],
+    )
+    hoja(
+        "GLOSADAS_Y_DEVUELTAS",
+        [
+            ("factura", "Factura", 13, ""),
+            ("entidad", "Entidad", 34, ""),
+            ("quien", "Quién radicó", 20, ""),
+            ("mes", "Mes", 20, ""),
+            ("valor", "Valor (DGH)", 15, PESOS),
+            ("glosado_notif", "Glosado inicial (notificado)", 15, PESOS),
+            ("ratificado_notif", "Ratificado (notificado)", 13, PESOS),
+            ("devuelta_notif", "¿Devuelta? (notificado)", 9, ""),
+            ("valor_devuelto_notif", "Valor devuelto (notificado)", 14, PESOS),
+            ("fecha_notif", "Primera notificación", 12, FECHA),
+            ("dias_rad_notif", "Días hábiles radicación → notificación", 10, "0"),
+            ("referencia_dev_notif", "Referencia de la devolución", 28, ""),
+            ("glosas", "Glosas (motor)", 7, "0"),
+            ("glosado", "Glosado inicial (motor)", 15, PESOS),
+            ("ratificado", "Ratificado (motor)", 13, PESOS),
+            ("aceptado", "Aceptado (motor)", 13, PESOS),
+            ("glosado_adres", "Glosado ADRES (motor)", 13, PESOS),
+            ("codigos_glosa", "Códigos de glosa (motor)", 24, ""),
+            ("devuelta", "¿Devuelta? (motor)", 9, ""),
+            ("valor_devuelto", "Valor devuelto (motor)", 14, PESOS),
+            ("causal_devolucion", "Causal devolución (motor)", 16, ""),
+            ("devolucion_fuera_2284", "Causal que no es de la Res. 2284", 18, ""),
+            ("n_no_cumple", "Nombres que no cumplen", 10, "0"),
+            ("faltan", "Falta (obligatorio)", 22, ""),
+        ],
+        (
+            x
+            for x in filas
+            if x["glosas"]
+            or x["glosado_adres"]
+            or x["devuelta"]
+            or x["glosas_notif"]
+            or x["devuelta_notif"]
+        ),
+    )
+    no_cruzan = [
+        {
+            "lado": "En el servidor, sin dato en el DGH",
+            "factura": x["factura"],
+            "entidad": x["entidad"],
+            "fecha": None,
+            "valor": None,
+            "carpeta": x["carpeta"],
+        }
+        for x in filas
+        if x["valor"] is None
+    ] + [
+        {
+            "lado": "En el DGH (radicada en el periodo), sin carpeta en el servidor",
+            "factura": d["factura"],
+            "entidad": d["entidad"],
+            "fecha": d["f_recibido"],
+            "valor": d["valor"],
+            "carpeta": "",
+        }
+        for d in datos["sin_carpeta"]
+    ]
+    hoja(
+        "NO_CRUZAN",
+        [
+            ("lado", "Qué pasa", 44, ""),
+            ("factura", "Factura", 15, ""),
+            ("entidad", "Entidad", 36, ""),
+            ("fecha", "Fecha radicación (DGH)", 13, FECHA),
+            ("valor", "Valor (DGH)", 15, PESOS),
+            ("carpeta", "Carpeta", 90, ""),
+        ],
+        no_cruzan,
+    )
+    if datos["ilegibles"]:
+        hoja(
+            "NO_SE_LEYERON",
+            [("carpeta", "Carpeta que no se pudo leer", 120, "")],
+            ({"carpeta": c} for c in datos["ilegibles"]),
+        )
+    hoja(
+        "NORMA",
+        [
+            ("codigo", "Abreviatura", 12, ""),
+            ("nombre", "Soporte (Res. 2284/2023, Anexo Técnico 2)", 90, ""),
+            ("archivos", "Archivos con ese código", 14, "0"),
+        ],
+        [
+            {"codigo": k, "nombre": v, "archivos": r["por_codigo"].get(k, 0)}
+            for k, v in CODIGOS_ANEXO_2.items()
+        ]
+        + [
+            {
+                "codigo": "Patrón",
+                "nombre": "ABREVIATURA_NIT_FACTURA.pdf — ejemplo de la norma: HEV_999999999_A999999999.pdf; NIT del HUS 900006037; soportes en PDF; máximo 1 GB.",
+                "archivos": None,
+            },
+            {
+                "codigo": "Siempre",
+                "nombre": "Factura (XML de la DIAN), RIPS y CUV. Lo demás, como máximo lo del Anexo 1 (Res. 1885/2024) y según el contrato (Res. 2284 art. 3).",
+                "archivos": None,
+            },
+            {
+                "codigo": "Devolución",
+                "nombre": "Solo DE16, DE44, DE50 y DE56 (Res. 2284, Anexo 3). Un soporte que falta o está mal es glosa SO, no devolución.",
+                "archivos": None,
+            },
+        ],
+    )
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    tmp = ruta.with_suffix(".tmp.xlsx")
+    wb.save(tmp)
+    os.replace(tmp, ruta)
+
+
+# ── El trabajo en segundo plano ─────────────────────────────────────────────
+#
+# Armar el informe tarda minutos (hay que listar miles de carpetas por la red),
+# más de lo que Cloudflare deja abierta una petición. Por eso se arranca, se
+# pregunta cómo va y se descarga al final. Mandamiento 6: la pantalla dice por
+# dónde va. Si el motor se reinicia a mitad (autodespliegue), el último Excel
+# terminado sigue en disco y se puede volver a pedir.
+
+_LOCK = threading.Lock()
+_ESTADO: dict = {
+    "estado": "LIBRE",
+    "avance": "",
+    "inicio": None,
+    "fin": None,
+    "error": None,
+    "pedido_por": None,
+    "resumen": None,
+}
+
+
+def carpeta_informes() -> Path:
+    return Path(__file__).resolve().parents[2] / "data" / "informes_radicacion_y"
+
+
+def ultimo_archivo() -> Optional[Path]:
+    carpeta = carpeta_informes()
+    if not carpeta.is_dir():
+        return None
+    archivos = sorted(carpeta.glob("INFORME_RADICACION_Y_*.xlsx"), key=lambda p: p.stat().st_mtime)
+    return archivos[-1] if archivos else None
+
+
+def _resumen_para_pantalla(r: dict) -> dict:
+    return {
+        k: r[k]
+        for k in (
+            "facturas",
+            "valor_radicado",
+            "sin_dgh",
+            "con_glosa",
+            "glosado",
+            "ratificado",
+            "aceptado",
+            "glosado_adres",
+            "devueltas",
+            "valor_devuelto",
+            "fuera_de_plazo",
+            "con_nombres_malos",
+            "con_faltantes",
+            "archivos_revisados",
+            "carpetas_ilegibles",
+            "dgh_sin_carpeta",
+            "con_glosa_notif",
+            "glosado_notif",
+            "ratificado_notif",
+            "devueltas_notif",
+            "valor_devuelto_notif",
+        )
+    } | {
+        "notificaciones_leidas": bool(r["notificaciones"].get("leida")),
+        "notificaciones_archivos": r["notificaciones"].get("archivos", 0),
+        "notificaciones_motivo": r["notificaciones"].get("motivo", ""),
+    }
+
+
+def estado_actual() -> dict:
+    with _LOCK:
+        e = dict(_ESTADO)
+    ultimo = ultimo_archivo()
+    e["archivo"] = ultimo.name if ultimo else None
+    e["archivo_fecha"] = (
+        datetime.fromtimestamp(ultimo.stat().st_mtime).isoformat() if ultimo else None
+    )
+    return e
+
+
+def generar(
+    db,
+    indexer,
+    revisar_carpetas: bool = True,
+    avance: Callable[[str], None] = lambda _t: None,
+    carpeta_notif: Optional[str] = None,
+) -> tuple[Path, dict]:
+    """Arma el informe completo y lo deja en disco. Devuelve la ruta y el resumen."""
+    stats = indexer.stats()
+    entradas = list(indexer.todas_las_entradas())
+    if not entradas:
+        raise RuntimeError(
+            "El índice de soportes del motor está vacío: no hay nada que contar. "
+            f"Carpeta configurada: {stats.get('raiz')}."
+        )
+    datos = armar_informe(
+        db,
+        entradas,
+        stats.get("raiz") or "",
+        stats,
+        revisar_carpetas,
+        avance,
+        carpeta_notif=carpeta_notif,
+    )
+    avance("Escribiendo el Excel…")
+    ruta = carpeta_informes() / f"INFORME_RADICACION_Y_{datetime.now():%Y%m%d_%H%M}.xlsx"
+    escribir_excel(datos, ruta)
+    _guardar_solo_los_ultimos(10)
+    return ruta, datos["resumen"]
+
+
+def _guardar_solo_los_ultimos(cuantos: int) -> None:
+    """Cada informe pesa varios MB: en el PC se guardan solo los últimos."""
+    carpeta = carpeta_informes()
+    viejos = sorted(carpeta.glob("INFORME_RADICACION_Y_*.xlsx"), key=lambda p: p.stat().st_mtime)
+    for p in viejos[:-cuantos]:
+        try:
+            p.unlink()
+        except OSError:
+            pass
+
+
+def iniciar(usuario: str, revisar_carpetas: bool = True) -> dict:
+    """Arranca el informe en segundo plano, si no hay otro corriendo."""
+    with _LOCK:
+        if _ESTADO["estado"] == "GENERANDO":
+            return dict(_ESTADO)
+        _ESTADO.update(
+            estado="GENERANDO",
+            avance="Arrancando…",
+            inicio=datetime.now().isoformat(),
+            fin=None,
+            error=None,
+            pedido_por=usuario,
+            resumen=None,
+        )
+    threading.Thread(
+        target=_trabajar, args=(revisar_carpetas,), daemon=True, name="informe-radicacion-y"
+    ).start()
+    return estado_actual()
+
+
+def _avance(texto: str) -> None:
+    with _LOCK:
+        _ESTADO["avance"] = texto
+
+
+def _trabajar(revisar_carpetas: bool) -> None:
+    from app.database import SessionLocal
+    from app.services.soportes_autodiscovery_service import get_indexer
+
+    db = SessionLocal()
+    t0 = time.time()
+    try:
+        ruta, resumen = generar(
+            db, get_indexer(), revisar_carpetas, _avance, carpeta_notificaciones()
+        )
+        with _LOCK:
+            _ESTADO.update(
+                estado="LISTO",
+                avance=f"Listo en {round(time.time() - t0)} s: {ruta.name}",
+                fin=datetime.now().isoformat(),
+                resumen=_resumen_para_pantalla(resumen),
+            )
+    except Exception as e:  # noqa: BLE001 — el error se muestra en la pantalla
+        logger.exception("[INFORME Y] falló")
+        with _LOCK:
+            _ESTADO.update(estado="ERROR", avance="", fin=datetime.now().isoformat(), error=str(e))
+    finally:
+        db.close()
