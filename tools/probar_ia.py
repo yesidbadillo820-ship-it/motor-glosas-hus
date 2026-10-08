@@ -924,6 +924,8 @@ def borrar_la_copia(carpeta: Path, soltar: Callable[[], None]) -> str:
 # no se sabía si el segundo intento se pidió, si contestó o si falló. Los
 # registros del motor solo salen por la consola. Ahora el Excel lo dice.
 MARCA_DEL_REINTENTO = "TU RESPUESTA ANTERIOR TUVO DEFECTOS CRÍTICOS"
+# La autocrítica corre después del segundo intento y puede reescribir el escrito.
+MARCA_DE_LA_AUTOCRITICA = "El dictamen que generaste tiene un score de calidad"
 BANDERAS_DEL_MOTOR = (
     "PRIMARY_AI",
     "QUALITY_GATE_ENABLED",
@@ -939,8 +941,10 @@ def anotar_llamadas(clase: Any) -> list[dict]:
     original = clase._llamar_ia
 
     async def _anotada(self, system, user, *a, **k):
+        pedido = str(user or "")
         nota = {
-            "reintento": MARCA_DEL_REINTENTO in str(user or ""),
+            "reintento": MARCA_DEL_REINTENTO in pedido,
+            "autocritica": MARCA_DE_LA_AUTOCRITICA in pedido,
             "segundos": 0.0,
             "modelo": "",
             "error": "",
@@ -968,6 +972,8 @@ AVISOS_DEL_REINTENTO = (
     "Retry no mejoró",
     "Retry IA por validación falló",
     "Validación post-gen no aplicada",
+    "[AUTO-CRITICA] el refinamiento metió",
+    "[AUTO-CRITICA] refinamiento falló",
 )
 
 
@@ -995,8 +1001,13 @@ def segundo_intento(llamadas: list[dict], avisos: list[str] | None = None) -> st
     pedidos = [ll for ll in llamadas if ll.get("reintento")]
     if not pedidos:
         if apagada:
-            return "no se pidió: la validación se apagó (" + apagada[0][:200] + ")"
-        return "no se pidió"
+            return (
+                "no se pidió: la validación se apagó ("
+                + apagada[0][:200]
+                + ")"
+                + (_lo_de_la_autocritica(llamadas, avisos))
+            )
+        return "no se pidió" + _lo_de_la_autocritica(llamadas, avisos)
     partes = []
     for ll in pedidos:
         if ll.get("error"):
@@ -1013,7 +1024,18 @@ def segundo_intento(llamadas: list[dict], avisos: list[str] | None = None) -> st
         partes.append("el reintento falló: " + fallo[0][:200])
     elif all(not ll.get("error") for ll in pedidos):
         partes.append("el motor se quedó con la segunda")
-    return "; ".join(partes)
+    return "; ".join(partes) + _lo_de_la_autocritica(llamadas, avisos)
+
+
+def _lo_de_la_autocritica(llamadas: list[dict], avisos: list[str]) -> str:
+    autocritica = [ll for ll in llamadas if ll.get("autocritica")]
+    if not autocritica:
+        return ""
+    if any("el refinamiento metió" in a for a in avisos):
+        return "; la autocrítica lo reescribió con citas graves y se descartó"
+    if any("refinamiento falló" in a for a in avisos) or any(ll.get("error") for ll in autocritica):
+        return "; la autocrítica falló"
+    return "; después la autocrítica lo reescribió"
 
 
 def resumen_de_los_reintentos(filas: list[dict]) -> str:

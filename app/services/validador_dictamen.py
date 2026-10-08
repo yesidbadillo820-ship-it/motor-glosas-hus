@@ -311,29 +311,14 @@ def check_placeholders(texto: str) -> dict:
     }
 
 
-def check_cita_literal_normativa(texto: str) -> dict:
-    """NUEVO: verifica que haya al menos una cita textual entre comillas.
-
-    Las respuestas con cita literal («...») son más difíciles de ratificar
-    porque no dejan margen a interpretación.
-    """
-    nombre = "Cita literal de normativa entre comillas"
-    peso = 8
-    tiene_cita_literal = bool(re.search(r"[«\"][^«»\"]{30,}[»\"]", texto))
-    aprobado = tiene_cita_literal
-    msg = (
-        "Al menos 1 cita literal de normativa entre comillas ✓"
-        if aprobado
-        else "Ninguna cita textual detectada"
-    )
-    return {
-        "id": "cita_literal",
-        "nombre": nombre,
-        "peso": peso,
-        "aprobado": aprobado,
-        "mensaje": msg,
-        "sugerencia": "" if aprobado else "Cita 1 fragmento textual entre « » de la norma clave",
-    }
+# 08-10-2026 — se retiró `check_cita_literal_normativa` («Cita literal de
+# normativa entre comillas», peso 8). Pedía al menos una cita textual entre
+# comillas, y la autocrítica de `glosa_service` le mandaba a la IA «Ninguna
+# cita textual detectada»: la IA ponía una sin tener el texto de la norma, o
+# sea inventada (batería del 08-10, código 272c2759: 35 de 63 escritos con
+# citas inventadas). Contradecía el D7 de Yesid (08-10): entre comillas va
+# solo lo que el motor le entrega a la IA al pie de la letra, y si no está, se
+# nombra la norma sin comillas. Las citas las juzga el revisor de citas.
 
 
 def check_anti_rebatimiento(texto: str) -> dict:
@@ -400,8 +385,8 @@ def evaluar_dictamen(
         check_codigo_respuesta_coherente(texto, codigo_respuesta),
         check_contrato_mencionado(texto, eps),
         check_placeholders(texto),
-        # v2: checks adicionales de blindaje
-        check_cita_literal_normativa(texto),
+        # v2: checks adicionales de blindaje (la cita literal entre comillas se
+        # retiró el 08-10-2026: contradecía el D7; ver arriba).
         check_anti_rebatimiento(texto),
     ]
 

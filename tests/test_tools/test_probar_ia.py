@@ -961,3 +961,21 @@ def test_el_encabezado_trae_las_banderas_del_motor(tmp_path, monkeypatch):
     (banderas,) = [t for t in textos if t.startswith("Banderas del motor: ")]
     assert "QUALITY_GATE_ENABLED=1" in banderas
     assert "TOOL_USE_HABILITADO=(sin poner)" in banderas
+
+
+def test_el_segundo_intento_dice_lo_que_hizo_la_autocritica():
+    """La autocrítica corre después del segundo intento y puede reescribir el
+    escrito (08-10-2026: le pedía a la IA una cita entre comillas)."""
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 5.0,
+        "modelo": "g",
+        "error": "",
+    }
+    dice = pia.segundo_intento([_PRIMERA, _SEGUNDA, autocritica])
+    assert dice.endswith("el motor se quedó con la segunda; después la autocrítica lo reescribió")
+    descartada = "[AUTO-CRITICA] el refinamiento metió hallazgos graves de citas (0 → 1)"
+    assert pia.segundo_intento([_PRIMERA, autocritica], [descartada]) == (
+        "no se pidió; la autocrítica lo reescribió con citas graves y se descartó"
+    )
