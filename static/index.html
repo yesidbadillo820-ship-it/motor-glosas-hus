@@ -27056,14 +27056,24 @@ function radYPintar(e){
     var x = e.resumen;
     var n = function(v){ return (Number(v) || 0).toLocaleString('es-CO'); };
     h += '<div>✓ ' + escHtml(e.avance || 'Listo') + '</div>';
-    h += '<div class="malla-sub" style="margin-top:.3rem"><b>Radicado:</b> ' + n(x.facturas) + ' facturas · ' + fmtCOP(x.valor_radicado) + ' (DGH) · ' + n(x.sin_dgh) + ' sin dato en el DGH · ' + n(x.fuera_de_plazo) + ' fuera de 22 días hábiles · ' + n(x.con_nombres_malos) + ' con nombres que no cumplen'
-      + (x.fuera_del_periodo ? ' · ' + n(x.fuera_del_periodo) + ' fuera de las carpetas de mes (aparte)' : '') + '</div>';
-    if(x.notificaciones_leidas){
-      h += '<div class="malla-sub"><b>Según las notificaciones (Z:):</b> ' + n(x.con_glosa_notif) + ' con glosa · inicial ' + fmtCOP(x.glosado_notif) + ' · ratificado ' + fmtCOP(x.ratificado_notif) + ' · ' + n(x.devueltas_notif) + ' devueltas (' + fmtCOP(x.valor_devuelto_notif) + ')</div>';
-    }else{
+    // El recorrido que pidió Yesid el 08-10-2026: de las radicadas, cuántas
+    // se glosaron, cuántas se ratificaron y cuántas se devolvieron.
+    var z = !!x.notificaciones_leidas;
+    var pasos = [
+      ['Radicadas', x.facturas, x.valor_radicado],
+      ['glosadas', z ? x.glosadas_notif : x.glosadas, z ? x.glosado_notif : x.glosado],
+      ['ratificadas', z ? x.ratificadas_notif : x.ratificadas, z ? x.ratificado_notif : x.ratificado],
+      ['devueltas', z ? x.devueltas_notif : x.devueltas, z ? x.valor_devuelto_notif : x.valor_devuelto]
+    ];
+    h += '<div style="margin-top:.35rem;font-size:1rem">' + pasos.map(function(p){
+      return escHtml(p[0]) + ' <b>' + n(p[1]) + '</b> <span class="malla-sub">(' + fmtCOP(p[2]) + ')</span>';
+    }).join(' → ') + '</div>';
+    h += '<div class="malla-sub">Cuáles son, en las hojas GLOSADAS, RATIFICADAS y DEVUELTAS del Excel · glosas según ' + (z ? 'las notificaciones de Z:' : 'lo cargado en el motor') + '.</div>';
+    if(!z){
       h += '<div style="color:var(--sds-warning,#b54708)">⚠ No se leyeron las notificaciones de Z: ' + escHtml(x.notificaciones_motivo || '') + ' El glosado y devuelto que sale es solo lo cargado en el motor.</div>';
     }
-    h += '<div class="malla-sub"><b>Cargado en el motor:</b> ' + n(x.con_glosa) + ' con glosa (' + fmtCOP(x.glosado) + ') · ' + n(x.devueltas) + ' devueltas</div>';
+    h += '<div class="malla-sub"><b>Además:</b> ' + n(x.sin_dgh) + ' sin dato en el DGH · ' + n(x.fuera_de_plazo) + ' radicadas después de 22 días hábiles · ' + n(x.con_nombres_malos) + ' con soportes mal nombrados'
+      + (x.fuera_del_periodo ? ' · ' + n(x.fuera_del_periodo) + ' fuera de las carpetas de mes (aparte, no se suman)' : '') + '</div>';
   }
   RADY.ultimo = e.estado;
   if(e.archivo && !generando){

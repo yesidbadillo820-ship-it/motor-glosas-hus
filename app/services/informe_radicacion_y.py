@@ -168,7 +168,12 @@ _NO_PERSONA = frozenset(
         "SOLIDARIA EQUIDAD PPL POLICIA NACIONAL DEPARTAMENTO MAISFEN DUSAKAWI EMSSANAR "
         "CAPRESOCA COLMENA AURORA BOLIVAR ESTADO PROTEGER CAJACOPI NORSALUD MUTUAL SER "
         "ALIANZA MEDELLIN CAPITAL FAMILIAR COLOMBIA COMFAORIENTE JEFATURA AEROESPACIAL "
-        "NAVAL HOSPITAL CLINICA FUNDACION SANTANDER STDER"
+        "NAVAL HOSPITAL CLINICA FUNDACION SANTANDER STDER "
+        # Subcarpetas de paquetes que pasaban por persona en la corrida real
+        # del 08-10-2026: ADRES\…\CUV-JSON, …\XML, …\EXTEMPORANEAS,
+        # UT NORSALUD PPL\Pendt Abril, PREVISORA\RADICAR, FAMISANAR\JSON.
+        "XML JSON CUV TXT PDF ZIP PENDT PENDIENTE PENDIENTES RADICAR RADICADO RADICADAS "
+        "EXTEMPORANEA EXTEMPORANEAS"
     ).split()
 )
 _QUIEN_FACTURACION = "CARPETA COMPARTIDA DE FACTURACIÓN"
@@ -196,6 +201,8 @@ def limpiar_entidad(nombre: str) -> str:
     """Quita las marcas de trabajo del final: «ANAS WAYUU-OK» → «ANAS WAYUU»."""
     s = re.sub(r"\s+", " ", str(nombre or "")).strip().upper()
     s = re.sub(r"(?:\s*-\s*(?:OK|OKDGH|DGH|C|R|CORR)\b-?)+\s*$", "", s)
+    # «DISPENSARIO 2024» (carpeta de marzo de 2026): el año no es la entidad.
+    s = re.sub(r"\s+(?:19|20)\d{2}$", "", s)
     return s.strip(" -")
 
 
@@ -450,6 +457,9 @@ class Factura:
     ubicaciones: list[Ubicacion] = field(default_factory=list)
     carpetas: set[str] = field(default_factory=set)
     archivos: dict[str, Archivo] = field(default_factory=dict)  # ruta → archivo
+    # Números mal escritos en el nombre de sus archivos («HUS1673» dentro de la
+    # carpeta HUS501673): se juntaron aquí y se muestran para comprobarlo.
+    otros_numeros: set[str] = field(default_factory=set)
 
     @property
     def tiene_mes(self) -> bool:
@@ -470,6 +480,47 @@ class Factura:
 def _factura_de_carpeta(carpeta: str) -> Optional[str]:
     m = _RE_FACTURA.search(os.path.basename(carpeta.rstrip("\\/")))
     return m.group(1) if m else None
+
+
+def juntar_numeros_mal_escritos(facturas: dict[str, Factura], dgh: dict) -> dict[str, str]:
+    """Junta la «factura fantasma» que sale de un número mal escrito.
+
+    En la corrida real del 08-10-2026 había 122 facturas de 4, 5 o 7 dígitos,
+    ninguna en el DGH: eran archivos con un dígito de menos o de más
+    («CRC_900006037_HUS17256.PDF» dentro de la carpeta HUS517256). La factura
+    buena quedaba contada dos veces y, si el fantasma se llevaba el XML, salía
+    «falta el XML» sin que faltara.
+
+    Solo se junta cuando hay evidencia: el número del archivo NO está en el
+    DGH, el de la carpeta SÍ, y TODOS los archivos del número malo están en
+    carpetas «HUS…» de esa misma factura. Sin el DGH cargado no se junta nada,
+    y lo demás se queda como está: no se adivina cuál era el número bueno.
+    Devuelve el mapa número malo → bueno."""
+    alias: dict[str, str] = {}
+    if not dgh:
+        return alias
+    for clave in list(facturas):
+        if clave in dgh:
+            continue
+        f = facturas[clave]
+        duenos = {_factura_de_carpeta(c) for c in f.carpetas}
+        if len(duenos) != 1:
+            continue
+        real = duenos.pop()
+        if real is None or real == clave or real not in dgh:
+            continue
+        destino = facturas.get(real)
+        if destino is None:
+            destino = facturas[real] = Factura(clave=real, numero=f"HUS{real}")
+        for u in f.ubicaciones:
+            if u.carpeta not in destino.carpetas:
+                destino.carpetas.add(u.carpeta)
+                destino.ubicaciones.append(u)
+        destino.archivos.update(f.archivos)
+        destino.otros_numeros |= {f.numero} | f.otros_numeros
+        del facturas[clave]
+        alias[clave] = real
+    return alias
 
 
 def reunir_facturas(entradas: Iterable, raiz: str) -> dict[str, Factura]:
@@ -498,15 +549,27 @@ def reunir_facturas(entradas: Iterable, raiz: str) -> dict[str, Factura]:
     return facturas
 
 
+def _motivo_ilegible(e: OSError) -> str:
+    """Por qué no se pudo leer una carpeta, en palabras del auditor. En la
+    corrida real del 08-10 se perdía el motivo (una carpeta de COMFAORIENTE)."""
+    if isinstance(e, FileNotFoundError):
+        return "Ya no existe: la renombraron o la movieron después del recorrido del índice."
+    if isinstance(e, PermissionError):
+        return "El motor no tiene permiso para abrirla."
+    return f"Error del sistema: {e.strerror or e}"
+
+
 def listar_carpetas(
     carpetas: list[str],
     avance: Callable[[str], None] = lambda _t: None,
     hilos: int = 8,
-) -> tuple[dict[str, list[Archivo]], list[str]]:
+) -> tuple[dict[str, list[Archivo]], dict[str, str]]:
     """Lista cada carpeta UNA vez (sin bajar a subcarpetas). Devuelve los
-    archivos por carpeta y las carpetas que no se pudieron leer."""
+    archivos por carpeta y las carpetas que no se pudieron leer, con el
+    motivo. Una carpeta ilegible no se pierde: la factura se cuenta con los
+    archivos que el índice tenía de ella."""
     resultado: dict[str, list[Archivo]] = {}
-    ilegibles: list[str] = []
+    ilegibles: dict[str, str] = {}
     lock = threading.Lock()
     hechas = [0]
 
@@ -521,15 +584,15 @@ def listar_carpetas(
                     except OSError:
                         continue
             return carpeta, filas
-        except OSError:
-            return carpeta, None
+        except OSError as e:
+            return carpeta, _motivo_ilegible(e)
 
     with ThreadPoolExecutor(max_workers=max(1, hilos)) as pool:
         for carpeta, filas in pool.map(una, carpetas):
             with lock:
                 hechas[0] += 1
-                if filas is None:
-                    ilegibles.append(carpeta)
+                if isinstance(filas, str):
+                    ilegibles[carpeta] = filas
                 else:
                     resultado[carpeta] = filas
                 if hechas[0] % 500 == 0 or hechas[0] == len(carpetas):
@@ -537,6 +600,79 @@ def listar_carpetas(
                         f"Revisando los nombres de los soportes: {_es(hechas[0])} de {_es(len(carpetas))} carpetas"
                     )
     return resultado, ilegibles
+
+
+# Carpetas donde Facturación deja los RIPS en TXT del formato viejo, por envío:
+# «9.SEPTIEMBRE…\1.COMPARTIDA FACTURACION\1. RIPS\POLICIA\ENV-234197-OK\
+# AF234197.TXT». No traen el número de la factura en el nombre, así que el
+# índice del motor no las tiene (revisión del 08-10-2026, 4.574 facturas de la
+# Policía salían «sin RIPS»).
+_RE_CARPETA_RIPS = re.compile(r"^\s*(?:\d{1,2}\s*\.?\s*)?RIPS(?:\s+TXT)?\s*$", re.IGNORECASE)
+_RE_TXT_RIPS = re.compile(r"^(AF|US|AC|AP|AH|AU|AN|AM|AT|CT)0*(\d+)\.TXT$", re.IGNORECASE)
+
+
+def rips_txt_por_envio(
+    raiz: str, avance: Callable[[str], None] = lambda _t: None, hilos: int = 8
+) -> dict[str, str]:
+    """Envío → carpeta donde está su RIPS en TXT del formato viejo.
+
+    Solo mira las carpetas «RIPS» que están a uno o dos niveles de cada
+    carpeta de mes (unas cuantas centenas de listados), y recorre completas
+    solo esas. El número del envío sale de la carpeta (ENV-234197-OK) y del
+    nombre del archivo (AF234197.TXT)."""
+
+    def hijos(carpeta: str) -> list[str]:
+        try:
+            with os.scandir(carpeta) as it:
+                return [e.path for e in it if e.is_dir()]
+        except OSError:
+            return []
+
+    meses = [c for c in hijos(raiz) if _RE_MES.match(_sin_tildes(os.path.basename(c)))]
+    if not meses:
+        return {}
+    avance("Buscando los RIPS en TXT de cada envío…")
+    es_rips = lambda c: bool(_RE_CARPETA_RIPS.match(os.path.basename(c)))  # noqa: E731
+    with ThreadPoolExecutor(max_workers=max(1, hilos)) as pool:
+        nivel1 = [c for grupo in pool.map(hijos, meses) for c in grupo]
+        nivel2 = [
+            c for grupo in pool.map(hijos, [c for c in nivel1 if not es_rips(c)]) for c in grupo
+        ]
+    mapa: dict[str, str] = {}
+    for carpeta in [c for c in nivel1 + nivel2 if es_rips(c)]:
+        for actual, _dirs, archivos in os.walk(carpeta):
+            txt = [m for m in (_RE_TXT_RIPS.match(a) for a in archivos) if m]
+            if not txt:
+                continue
+            numeros = {m.group(2) for m in txt}
+            me = _RE_ENVIO.match(os.path.basename(actual))
+            if me:
+                numeros.add(me.group(1).lstrip("0"))
+            for n in numeros:
+                mapa.setdefault(n, actual)
+    return mapa
+
+
+# Lo que se busca adentro de un comprimido de la factura (POSITIVA trae
+# «encrypted_HUS….zip», SANITAS «900006037_HUS….zip», FAMISANAR el XML adentro).
+_OBLIGATORIOS_EN_ZIP = {"XML", "RIPS", "RIPS TXT", "CUV"}
+
+
+def mirar_comprimido(ruta: str) -> Optional[set[str]]:
+    """Qué hay de XML, RIPS o CUV dentro de un .zip, sin descomprimirlo: solo
+    se lee la lista del final del archivo. None si no se pudo abrir (dañado,
+    cifrado entero, o no es .zip)."""
+    import zipfile
+
+    if not ruta.lower().endswith(".zip"):
+        return None
+    try:
+        with zipfile.ZipFile(ruta) as z:
+            nombres = [os.path.basename(n) for n in z.namelist() if not n.endswith("/")]
+    except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError, ValueError):
+        return None
+    codigos = {revisar_nombre(n, None).codigo for n in nombres if n}
+    return {"RIPS" if c == "RIPS TXT" else c for c in codigos & _OBLIGATORIOS_EN_ZIP}
 
 
 # ── Las fuentes de la base del motor ────────────────────────────────────────
@@ -902,6 +1038,8 @@ def leer_notificaciones(
             "n_inicial": 0,
             "n_ratificada": 0,
             "rondas": [],
+            "iniciales": [],
+            "repetidas": [],
             "devuelta": False,
             "valor_devuelto": 0.0,
             "fechas": [],
@@ -971,7 +1109,15 @@ def leer_notificaciones(
                     aporto += 1
                     d = por_clave[clave]
                     if t == "INICIAL":
-                        d["glosado"] += valor
+                        d["iniciales"].append(
+                            (
+                                _fecha(fecha) or date.min,
+                                _numero(consecutivo),
+                                consecutivo,
+                                valor,
+                                rel,
+                            )
+                        )
                         d["n_inicial"] += 1
                     elif t == "RATIFICADA":
                         d["rondas"].append((_fecha(fecha) or date.min, _numero(consecutivo), valor))
@@ -995,6 +1141,19 @@ def leer_notificaciones(
         if not aporto:
             meta["archivos_sin_renglones"].append(rel)
     for d in por_clave.values():
+        # La misma glosa notificada otra vez en OTRA entrega, con otro
+        # consecutivo y el mismo valor al peso, se cuenta una vez: en la
+        # corrida real del 08-10-2026 había 182 facturas con la glosa al doble
+        # exacto (unos $456 millones de más). Dos glosas de igual valor en la
+        # MISMA entrega sí se suman. La repetida no se pierde: se nombra.
+        primera_de: dict[int, str] = {}
+        for _f, _n, cons, valor, rel in sorted(d["iniciales"], key=lambda t: (t[0], t[1])):
+            v = round(valor)
+            if v and v in primera_de and primera_de[v] != rel:
+                d["repetidas"].append(f"cons. {cons or 'sin número'} en {rel}")
+                continue
+            primera_de.setdefault(v, rel)
+            d["glosado"] += valor
         if d["rondas"]:
             d["ratificado"] = max(d["rondas"])[2]
         for cons in d["dev_consecutivos"]:
@@ -1015,24 +1174,51 @@ def _dias_habiles(desde: Optional[date], hasta: Optional[date]) -> Optional[int]
     return dias_habiles_entre(desde, hasta)
 
 
-def _obligatorios(revisiones: list[Revision], nombres: list[str]) -> list[str]:
+def _obligatorios(
+    revisiones: list[Revision],
+    nombres: list[str],
+    en_zip: Optional[set[str]] = None,
+    zip_sin_abrir: Iterable[str] = (),
+    rips_txt_envio: str = "",
+) -> tuple[list[str], list[str]]:
     """La factura en XML, el RIPS y el CUV: lo único que la norma exige siempre.
 
-    Dice lo que NO SE ENCONTRÓ en las carpetas de la factura. Ojo: los RIPS
-    en TXT del formato viejo viven por envío en otra carpeta («1. RIPS\\…\\
-    ENV-234197-OK\\AF234197.TXT»), sin el número de la factura en el nombre:
-    esos no se ven desde aquí (revisión del 08-10-2026, listado real)."""
+    Devuelve (lo que NO está en Y:, notas de dónde está lo demás). Lo que está
+    dentro de un .zip, o el RIPS en TXT del envío (formato viejo, en otra
+    carpeta), no cuenta como faltante: va en las notas, para que el auditor
+    decida si así le sirve (revisión de la corrida real del 08-10-2026)."""
     codigos = {r.codigo for r in revisiones}
-    faltan = []
+    en_zip = en_zip or set()
+    txt_propio = any(_RE_TXT_RIPS.match(n) for n in nombres)
+    faltan: list[str] = []
+    notas: list[str] = []
     if "XML" not in codigos:
-        faltan.append("XML de la factura")
-    if "RIPS" not in codigos and not any(
-        re.match(r"^(AF|US|AC|AP)\d+\.TXT$", n, re.IGNORECASE) for n in nombres
-    ):
-        faltan.append("RIPS")
+        if "XML" in en_zip:
+            notas.append("XML dentro del .zip")
+        else:
+            faltan.append("XML de la factura")
+    if "RIPS" not in codigos and not txt_propio:
+        if "RIPS" in en_zip:
+            notas.append("RIPS dentro del .zip")
+        elif rips_txt_envio:
+            notas.append(f"RIPS en TXT del envío (formato viejo): {rips_txt_envio}")
+        else:
+            faltan.append("RIPS")
     if "CUV" not in codigos:
-        faltan.append("CUV")
-    return faltan
+        if "CUV" in en_zip:
+            notas.append("CUV dentro del .zip")
+        elif txt_propio or rips_txt_envio:
+            notas.append("Sin CUV: el RIPS en TXT del formato viejo no lo trae")
+        else:
+            faltan.append("CUV")
+    sin_abrir = sorted(zip_sin_abrir)
+    if faltan and sin_abrir:
+        notas.append(f"¿Dentro de {', '.join(sin_abrir[:3])}? No se pudo abrir para mirar")
+    if faltan == ["XML de la factura"] and "RIPS" in codigos and "CUV" in codigos:
+        notas.append(
+            "El RIPS y la validación del Ministerio sí están; el XML no está guardado en Y:"
+        )
+    return faltan, notas
 
 
 def _rango_meses(facturas: Iterable[Factura]) -> tuple[Optional[date], Optional[date]]:
@@ -1091,17 +1277,21 @@ def armar_informe(
     """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen."""
     avance(f"Agrupando {_es(len(entradas))} archivos del índice por factura…")
     facturas = reunir_facturas(entradas, raiz)
+    avance("Leyendo la radicación del DGH…")
+    dgh, meta_dgh = leer_radicacion_dgh(db)
+    alias = juntar_numeros_mal_escritos(facturas, dgh)
     nombre_entidad = _preparar_ubicaciones(facturas)
 
     archivos_por_carpeta: dict[str, list[Archivo]] = {}
-    ilegibles: list[str] = []
+    ilegibles: dict[str, str] = {}
     if revisar_carpetas:
         carpetas = sorted({c for f in facturas.values() for c in f.carpetas})
         avance(f"Revisando los nombres de los soportes en {_es(len(carpetas))} carpetas…")
         archivos_por_carpeta, ilegibles = listar_carpetas(carpetas, avance, hilos)
+    rips_envio = rips_txt_por_envio(raiz, avance, hilos) if revisar_carpetas else {}
+    comprimidos_mirados = 0
 
-    avance("Leyendo la radicación del DGH y las glosas cargadas…")
-    dgh, meta_dgh = leer_radicacion_dgh(db)
+    avance("Leyendo las glosas cargadas en el motor…")
     glosas, meta_glosas = leer_glosas(db)
     if carpeta_notif:
         notif, meta_notif = leer_notificaciones(carpeta_notif, avance)
@@ -1139,7 +1329,9 @@ def armar_informe(
             es_envio = bool(_RE_ENVIO.match(os.path.basename(carpeta.rstrip("\\/"))))
             unica = len(facturas_por_carpeta[carpeta]) == 1
             for a in listados:
-                numeros = {m.group(1) for m in _RE_FACTURA.finditer(a.nombre)}
+                numeros = {
+                    alias.get(m.group(1), m.group(1)) for m in _RE_FACTURA.finditer(a.nombre)
+                }
                 if numeros:
                     if clave in numeros:
                         mios[a.ruta] = a
@@ -1152,7 +1344,11 @@ def armar_informe(
         asignados.update(mios)
         revisiones = []
         for a in sorted(mios.values(), key=lambda x: x.nombre.upper()):
-            r = revisar_nombre(a.nombre, clave, a.tamano)
+            # El número del nombre se compara con el de la CARPETA de la
+            # factura: comparado con el del mismo nombre, nunca fallaba.
+            r = revisar_nombre(
+                a.nombre, _factura_de_carpeta(os.path.dirname(a.ruta)) or clave, a.tamano
+            )
             revisiones.append(r)
             if a.ruta not in revisados:
                 revisados.add(a.ruta)
@@ -1171,9 +1367,27 @@ def armar_informe(
                     }
                 )
         nombres = [a.nombre for a in mios.values()]
-        faltan = _obligatorios(revisiones, nombres)
-        u = f.principal()
         envios = sorted({x.envio_num for x in f.ubicaciones if x.envio_num})
+        faltan, _n = _obligatorios(revisiones, nombres)
+        en_zip: set[str] = set()
+        zip_sin_abrir: list[str] = []
+        txt_envio = next((rips_envio[e] for e in envios if e in rips_envio), "")
+        if faltan and revisar_carpetas:
+            # Solo se abre un comprimido cuando falta algo: cada uno es un
+            # viaje por la red (se lee la lista del final, no se descomprime).
+            for a in mios.values():
+                if revisar_nombre(a.nombre, None).codigo != "COMPRIMIDO":
+                    continue
+                comprimidos_mirados += 1
+                if comprimidos_mirados % 200 == 0:
+                    avance(f"Mirando adentro de los comprimidos: {_es(comprimidos_mirados)}")
+                adentro = mirar_comprimido(a.ruta)
+                if adentro is None:
+                    zip_sin_abrir.append(a.nombre)
+                else:
+                    en_zip |= adentro
+        faltan, notas = _obligatorios(revisiones, nombres, en_zip, zip_sin_abrir, txt_envio)
+        u = f.principal()
         meses = sorted({x.mes_texto for x in f.ubicaciones})
         d = dgh.get(clave)
         g = glosas.get(clave)
@@ -1237,6 +1451,8 @@ def armar_informe(
                 "n_no_cumple": sum(1 for r in revisiones if r.estado == ESTADO_NO_CUMPLE),
                 "n_observacion": sum(1 for r in revisiones if r.estado == ESTADO_OBSERVACION),
                 "faltan": ", ".join(faltan),
+                "obligatorios_nota": "; ".join(notas),
+                "otros_numeros": ", ".join(sorted(f.otros_numeros)),
                 "glosas": g["n_glosas"] if g else 0,
                 "glosado": (g["glosado"] if g else 0.0),
                 "ratificado": (g["ratificado"] if g else 0.0),
@@ -1251,6 +1467,19 @@ def armar_informe(
                 "devolucion_fuera_2284": ", ".join(devolucion_fuera),
                 "glosas_notif": (n["n_inicial"] + n["n_ratificada"]) if n else 0,
                 "glosado_notif": n["glosado"] if n else 0.0,
+                "glosa_repetida_notif": "; ".join(n["repetidas"][:3]) if n else "",
+                "glosado_mayor": (
+                    "SÍ"
+                    if d
+                    and d["valor"]
+                    and (
+                        (n["glosado"] if n else 0.0)
+                        if meta_notif.get("leida")
+                        else (g["glosado"] if g else 0.0)
+                    )
+                    > d["valor"] + 1
+                    else ""
+                ),
                 "ratificado_notif": n["ratificado"] if n else 0.0,
                 "rondas_ratificada_notif": n["n_ratificada"] if n else 0,
                 "devuelta_notif": "SÍ" if n and n["devuelta"] else "",
@@ -1307,6 +1536,22 @@ def armar_informe(
             "por_estado_nombre": dict(conteo_estados),
             "por_codigo": dict(conteo_codigos),
             "archivos_sueltos_del_envio": len(sin_numero - asignados),
+            "numeros_mal_escritos": len(alias),
+            "glosas_repetidas": sum(1 for x in del_periodo if x["glosa_repetida_notif"]),
+            "solo_falta_xml": sum(
+                1 for x in del_periodo if "el XML no está guardado" in x["obligatorios_nota"]
+            ),
+            "rips_txt_del_envio": sum(
+                1 for x in del_periodo if "RIPS en TXT del envío" in x["obligatorios_nota"]
+            ),
+            "dentro_del_zip": sum(
+                1 for x in del_periodo if "dentro del .zip" in x["obligatorios_nota"]
+            ),
+            "zip_sin_abrir": sum(
+                1 for x in del_periodo if "No se pudo abrir" in x["obligatorios_nota"]
+            ),
+            "comprimidos_mirados": comprimidos_mirados,
+            "glosado_mayor": sum(1 for x in del_periodo if x["glosado_mayor"]),
             "carpetas_ilegibles": len(ilegibles),
             "sin_dgh": sum(1 for x in del_periodo if x["valor"] is None),
             "dgh_sin_carpeta": len(sin_carpeta),
@@ -1328,7 +1573,14 @@ def armar_informe(
         "tipificacion": filas_tipificacion,
         "sin_carpeta": sin_carpeta,
         "notif_sin_carpeta": notif_sin_carpeta,
-        "ilegibles": ilegibles,
+        "ilegibles": [
+            {
+                "carpeta": c,
+                "motivo": m,
+                "factura": f"HUS{_factura_de_carpeta(c)}" if _factura_de_carpeta(c) else "",
+            }
+            for c, m in sorted(ilegibles.items())
+        ],
         "resumen": resumen,
     }
 
@@ -1348,6 +1600,12 @@ def _totales(filas: list[dict]) -> dict:
         "con_faltantes": sum(1 for x in filas if x["faltan"]),
         "con_nombres_malos": sum(1 for x in filas if x["n_no_cumple"]),
         "con_glosa_notif": sum(1 for x in filas if x["glosado_notif"] or x["ratificado_notif"]),
+        # El recorrido que pidió Yesid: de las radicadas, cuántas facturas se
+        # glosaron y cuántas se ratificaron (no solo cuánta plata).
+        "glosadas": sum(1 for x in filas if x["glosado"]),
+        "ratificadas": sum(1 for x in filas if x["ratificado"]),
+        "glosadas_notif": sum(1 for x in filas if x["glosado_notif"]),
+        "ratificadas_notif": sum(1 for x in filas if x["ratificado_notif"]),
         "glosado_notif": sum(x["glosado_notif"] for x in filas),
         "ratificado_notif": sum(x["ratificado_notif"] for x in filas),
         "devueltas_notif": sum(1 for x in filas if x["devuelta_notif"]),
@@ -1378,12 +1636,17 @@ def agrupar(filas: list[dict], *campos: str) -> list[dict]:
 # «ayúdame a que sea más entendible sin tanto ruido visual». El primero traía
 # 41 columnas por factura, cada cifra de glosa en dos juegos (notificado y
 # motor), las rutas completas y 16.000 observaciones menores en renglones.
-# Ahora:
-#   · RESUMEN de una pantalla: siete cifras, las entidades, quién radicó y
-#     una lista corta de lo que hay que revisar;
+# Y luego: «no me dice se radicaron 10.000 facturas y de estas se glosaron
+# 5000 que son tales y se ratifican 200 que son tales». Ahora:
+#   · RESUMEN de una pantalla que arranca con ese recorrido (radicadas →
+#     glosadas → ratificadas → devueltas, en facturas y en plata), con un
+#     vínculo a la lista de cada paso; luego entidades, quién radicó y lo
+#     que hay que revisar;
+#   · RADICADAS, GLOSADAS, RATIFICADAS y DEVUELTAS: cuáles son, una por fila;
 #   · UNA sola fuente de glosas en las hojas principales: las notificaciones
 #     de Z: (o lo del motor si Z: no se pudo leer, y se dice);
-#   · FACTURAS con lo esencial a la vista y el detalle técnico plegado (+);
+#   · cada hoja dice en su primera fila qué es y cuánto suma;
+#   · RADICADAS con lo esencial a la vista y el detalle técnico plegado (+);
 #   · SOPORTES_MAL_NOMBRADOS solo con lo que NO cumple y un motivo corto;
 #   · PARA_REVISAR junta lo que no cruza y lo que quedó por fuera.
 
@@ -1442,16 +1705,26 @@ def _vista(x: dict, fuente_z: bool) -> dict:
 
 
 def _metricas(xs: list[dict]) -> dict:
+    """Las cifras de un grupo de facturas: cuántas se radicaron y, de ellas,
+    cuántas se glosaron, se ratificaron y se devolvieron, con su plata."""
     valor = sum(x["valor"] or 0 for x in xs)
-    glosado = sum(x["glosado_v"] for x in xs)
+    glosadas = [x for x in xs if x["glosado_v"]]
+    ratificadas = [x for x in xs if x["ratificado_v"]]
+    devueltas = [x for x in xs if x["devuelta_v"]]
+    glosado = sum(x["glosado_v"] for x in glosadas)
     return {
         "facturas": len(xs),
         "valor": valor,
+        "glosadas": len(glosadas),
+        "valor_glosadas": sum(x["valor"] or 0 for x in glosadas),
         "glosado": glosado,
         "pct": (glosado / valor) if valor else None,
-        "ratificado": sum(x["ratificado_v"] for x in xs),
-        "devueltas": sum(1 for x in xs if x["devuelta_v"]),
-        "devuelto": sum(x["devuelto_v"] for x in xs),
+        "ratificadas": len(ratificadas),
+        "valor_ratificadas": sum(x["valor"] or 0 for x in ratificadas),
+        "ratificado": sum(x["ratificado_v"] for x in ratificadas),
+        "devueltas": len(devueltas),
+        "valor_devueltas": sum(x["valor"] or 0 for x in devueltas),
+        "devuelto": sum(x["devuelto_v"] for x in devueltas),
         "tarde": sum(1 for x in xs if x["fuera_de_plazo"] == "SÍ"),
         "mal_nombrados": sum(1 for x in xs if x["n_no_cumple"]),
         "sin_obligatorios": sum(1 for x in xs if x["faltan"]),
@@ -1464,6 +1737,14 @@ def _es(numero, decimales: int = 0) -> str:
     punto de mil y coma decimal (2.676 · 10,5)."""
     texto = f"{numero:,.{decimales}f}"
     return texto.replace(",", "_").replace(".", ",").replace("_", ".")
+
+
+def _pesos(valor) -> str:
+    return "$ " + _es(round(valor or 0))
+
+
+def _pct(parte, todo) -> str:
+    return (_es(parte / todo * 100, 1) if todo else "0") + " %"
 
 
 def _orden_mes(texto: str) -> tuple:
@@ -1479,20 +1760,28 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
     from openpyxl.formatting.rule import CellIsRule, FormulaRule
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.hyperlink import Hyperlink
 
     r = datos["resumen"]
     fuente_z = bool(r["notificaciones"].get("leida"))
-    fuente_txt = "notificaciones de Z:" if fuente_z else "lo cargado en el motor (Z: no se leyó)"
+    fuente_txt = (
+        "las notificaciones de Z:" if fuente_z else "lo cargado en el motor (Z: no se leyó)"
+    )
     filas = [x | _vista(x, fuente_z) for x in datos["facturas"]]
     fuera = [x | _vista(x, fuente_z) for x in datos.get("fuera_del_periodo", [])]
+    total = _metricas(filas)
 
     wb = Workbook(write_only=True)
     f_enc = Font(bold=True, color=_AZUL)
+    f_seccion = Font(bold=True, color=_AZUL)
+    f_titulo = Font(bold=True, size=12, color=_AZUL)
+    f_link = Font(color="1D4ED8", underline="single")
+    gris = Font(color=_GRIS, size=9)
     p_enc = PatternFill("solid", fgColor=_FONDO_ENC)
     p_sub = PatternFill("solid", fgColor=_FONDO_SUB)
     al_enc = Alignment(wrap_text=True, vertical="center")
 
-    def celda(ws, valor, fmt=None, font=None, fill=None, align=None):
+    def celda(ws, valor, fmt=None, font=None, fill=None, align=None, ir_a=None):
         c = WriteOnlyCell(ws, value=valor)
         if fmt:
             c.number_format = fmt
@@ -1502,22 +1791,27 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             c.fill = fill
         if align:
             c.alignment = align
+        if ir_a:
+            # Vínculo a otra hoja del mismo libro: un clic y se ve «cuáles».
+            c.hyperlink = Hyperlink(ref="", location=f"'{ir_a}'!A1", display=str(valor))
+            c.font = f_link
         return c
 
-    def para_imprimir(ws, titulos: bool = True) -> None:
-        """Horizontal, a una página de ancho y con el encabezado en cada hoja
-        impresa: así no se corta la última columna al imprimir o pasar a PDF."""
+    def para_imprimir(ws, titulos: Optional[str] = "1:2") -> None:
+        """Horizontal, a una página de ancho y con el título y el encabezado
+        en cada hoja impresa: así no se corta la última columna."""
         ws.page_setup.orientation = "landscape"
         ws.page_setup.paperSize = 1  # carta
         ws.sheet_properties.pageSetUpPr.fitToPage = True
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0
         if titulos:
-            ws.print_title_rows = "1:1"
+            ws.print_title_rows = titulos
 
-    def tabla(nombre, columnas, renglones, ocultas_desde=None, alto_enc=32, destacar=None):
-        """Una hoja con encabezado claro, filtro, bandas suaves y, si se pide,
-        las columnas de detalle plegadas (se abren con el «+» de arriba)."""
+    def tabla(nombre, titulo, columnas, renglones, ocultas_desde=None, alto_enc=32, destacar=None):
+        """Fila 1: qué es la hoja y cuánto suma, en palabras. Fila 2: el
+        encabezado, con filtro. Debajo, un renglón por caso, con bandas suaves
+        y, si se pide, las columnas de detalle plegadas (se abren con el «+»)."""
         ws = wb.create_sheet(nombre)
         for i, (_k, _t, ancho, _f) in enumerate(columnas, start=1):
             ws.column_dimensions[get_column_letter(i)].width = ancho
@@ -1528,9 +1822,11 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
                 hidden=True,
                 outline_level=1,
             )
-        ws.freeze_panes = "B2"
+        ws.freeze_panes = "B3"
         para_imprimir(ws)
-        ws.row_dimensions[1].height = alto_enc
+        ws.row_dimensions[1].height = 22
+        ws.row_dimensions[2].height = alto_enc
+        ws.append([celda(ws, titulo, font=f_titulo)])
         ws.append(
             [celda(ws, t, font=f_enc, fill=p_enc, align=al_enc) for _k, t, _a, _f in columnas]
         )
@@ -1552,9 +1848,9 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             )
         ultima = get_column_letter(len(columnas))
         if n:
-            ws.auto_filter.ref = f"A1:{ultima}{n + 1}"
+            ws.auto_filter.ref = f"A2:{ultima}{n + 2}"
             ws.conditional_formatting.add(
-                f"A2:{ultima}{n + 1}",
+                f"A3:{ultima}{n + 2}",
                 FormulaRule(
                     formula=["MOD(ROW(),2)=0"], fill=PatternFill("solid", fgColor=_FONDO_BANDA)
                 ),
@@ -1562,7 +1858,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             for col in destacar or []:
                 letra = get_column_letter(col)
                 ws.conditional_formatting.add(
-                    f"{letra}2:{letra}{n + 1}",
+                    f"{letra}3:{letra}{n + 2}",
                     CellIsRule(
                         operator="equal", formula=['"SÍ"'], font=Font(color="B42318", bold=True)
                     ),
@@ -1570,12 +1866,17 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         return ws
 
     # ── RESUMEN ────────────────────────────────────────────────────────────
+    #
+    # 08-10-2026, Yesid, con el diseño limpio en la mano: «no me dice se
+    # radicaron 10.000 facturas y de estas se glosaron 5000 que son tales y
+    # se ratifican 200 que son tales, que es lo que yo realmente necesito».
+    # Por eso el RESUMEN arranca con ese recorrido, y cada paso lleva a la
+    # hoja con la lista de cuáles son.
     ws = wb.create_sheet("RESUMEN")
     ws.sheet_properties.tabColor = _AZUL
-    para_imprimir(ws, titulos=False)
-    for letra, ancho in zip("ABCDEF", (60, 20, 20, 20, 11, 12)):
+    para_imprimir(ws, None)
+    for letra, ancho in zip("ABCDEFGHI", (48, 12, 19, 12, 22, 13, 17, 11, 17)):
         ws.column_dimensions[letra].width = ancho
-    gris = Font(color=_GRIS, size=9)
 
     def fila_r(*valores, fmts=(), font=None, fill=None):
         ws.append(
@@ -1590,54 +1891,124 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
 
     desde, hasta = r["periodo"]
     periodo = f"{desde:%d/%m/%Y} a {hasta:%d/%m/%Y}" if desde else "—"
-    total = _metricas(filas)
     fila_r(
         "Lo radicado en el servidor de radicación (Y:)", font=Font(bold=True, size=16, color=_AZUL)
     )
     fila_r(
-        f"Carpetas de mes del {periodo} · generado el {datetime.now():%d/%m/%Y %H:%M}", font=gris
+        f"Carpetas de mes del {periodo} · glosas según {fuente_txt} · "
+        f"generado el {datetime.now():%d/%m/%Y %H:%M}",
+        font=gris,
     )
     blanco()
-    fila_r("LO PRINCIPAL", font=Font(bold=True, color=_AZUL))
+    fila_r("LO RADICADO Y QUÉ PASÓ CON ELLO", font=f_seccion)
+    ws.append(
+        [
+            celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
+            for t in (
+                "",
+                "Facturas",
+                "Valor de esas facturas",
+                "% de las radicadas",
+                "Cuánto se glosó, ratificó o devolvió",
+                "",
+            )
+        ]
+    )
+    n_rad = total["facturas"]
     grande = Font(bold=True, size=13)
-    for etiqueta, valor, fmt, nota in (
+    for etiqueta, n, valor, cuanto, hoja in (
+        ("Radicadas", n_rad, total["valor"], None, "RADICADAS"),
         (
-            "Facturas radicadas",
-            total["facturas"],
-            _ENTERO,
-            "Cada una una vez, aunque esté en varias carpetas.",
-        ),
-        ("Valor radicado", total["valor"], _PESOS, "Según el DGH (Radicación de Cuentas)."),
-        (
-            "Glosado (glosa inicial)",
+            "   de ellas, glosadas (glosa inicial)",
+            total["glosadas"],
+            total["valor_glosadas"],
             total["glosado"],
-            _PESOS,
-            f"{_es((total['pct'] or 0) * 100, 1)} % del valor radicado · según {fuente_txt}.",
+            "GLOSADAS",
         ),
-        ("Ratificado", total["ratificado"], _PESOS, "Va aparte: no se suma al glosado."),
-        ("Devuelto", total["devuelto"], _PESOS, f"{_es(total['devueltas'])} facturas devueltas."),
+        (
+            "   de ellas, ratificadas",
+            total["ratificadas"],
+            total["valor_ratificadas"],
+            total["ratificado"],
+            "RATIFICADAS",
+        ),
+        (
+            "   de ellas, devueltas",
+            total["devueltas"],
+            total["valor_devueltas"],
+            total["devuelto"],
+            "DEVUELTAS",
+        ),
+    ):
+        ws.append(
+            [
+                celda(ws, etiqueta, font=Font(bold=True)),
+                celda(ws, n, _ENTERO, grande),
+                celda(ws, valor, _PESOS),
+                celda(ws, (n / n_rad) if n_rad else None, _PCT),
+                celda(ws, cuanto, _PESOS, grande),
+                celda(ws, "Ver cuáles →", ir_a=hoja),
+            ]
+        )
+    for nota in (
+        f"Glosado: la glosa inicial notificada, antes de responder; es el "
+        f"{_pct(total['glosado'], total['valor'])} del valor radicado. "
+        "Lo ratificado y lo devuelto van aparte: no se suman al glosado.",
+        "Los meses más recientes todavía no han recibido toda su glosa: el porcentaje "
+        "de cada mes está en POR_MES.",
+    ):
+        fila_r(nota, font=gris)
+
+    blanco()
+    fila_r("OTRAS CIFRAS", font=f_seccion)
+    for etiqueta, valor, nota, hoja in (
         (
             "Radicadas después de 22 días hábiles",
             total["tarde"],
-            _ENTERO,
-            "Res. 948/2026, art. 15 (causal DE56).",
+            "Res. 948/2026, art. 15 (causal DE56). Columna «¿Después de 22 días?» en RADICADAS.",
+            None,
         ),
         (
             "Facturas con soportes mal nombrados",
             total["mal_nombrados"],
-            _ENTERO,
-            "Res. 2284/2023, Anexo Técnico 2. Ver SOPORTES_MAL_NOMBRADOS.",
+            "Res. 2284/2023, Anexo Técnico 2.",
+            "SOPORTES_MAL_NOMBRADOS",
         ),
     ):
-        ws.append([celda(ws, etiqueta), celda(ws, valor, fmt, grande), celda(ws, nota, font=gris)])
-
-    def mini(titulo, grupos, col):
-        blanco()
-        fila_r(titulo, font=Font(bold=True, color=_AZUL))
         ws.append(
             [
-                celda(ws, t, font=f_enc, fill=p_enc)
-                for t in (col, "Facturas", "Valor radicado", "Glosado", "% glosado", "Devueltas")
+                celda(ws, etiqueta),
+                celda(ws, valor, _ENTERO, Font(bold=True)),
+                celda(ws, nota, font=gris),
+            ]
+            + (
+                [celda(ws, None), celda(ws, None), celda(ws, "Ver cuáles →", ir_a=hoja)]
+                if hoja
+                else []
+            )
+        )
+
+    def mini(titulo, grupos, col, hoja):
+        blanco()
+        ws.append(
+            [celda(ws, titulo, font=f_seccion), celda(ws, None)]
+            + [celda(ws, None)] * 6
+            + [celda(ws, "Ver todo →", ir_a=hoja)]
+        )
+        ws.append(
+            [
+                celda(ws, t, font=f_enc, fill=p_enc, align=al_enc)
+                for t in (
+                    col,
+                    "Radicadas",
+                    "Valor radicado",
+                    "Glosadas",
+                    "Valor glosado",
+                    "Ratificadas",
+                    "Valor ratificado",
+                    "Devueltas",
+                    "Valor devuelto",
+                )
             ]
         )
         for nombre, m in grupos:
@@ -1646,9 +2017,12 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
                     celda(ws, nombre),
                     celda(ws, m["facturas"], _ENTERO),
                     celda(ws, m["valor"], _PESOS),
+                    celda(ws, m["glosadas"], _ENTERO),
                     celda(ws, m["glosado"], _PESOS),
-                    celda(ws, m["pct"], _PCT),
+                    celda(ws, m["ratificadas"], _ENTERO),
+                    celda(ws, m["ratificado"], _PESOS),
                     celda(ws, m["devueltas"], _ENTERO),
+                    celda(ws, m["devuelto"], _PESOS),
                 ]
             )
 
@@ -1661,27 +2035,51 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         ((k, _metricas(v)) for k, v in por_ent.items()), key=lambda t: -t[1]["valor"]
     )
     mini(
-        f"POR ENTIDAD (las 10 de mayor valor de {len(ent_orden)}; todas en POR_ENTIDAD)",
+        f"POR ENTIDAD (las 10 de mayor valor de {len(ent_orden)})",
         ent_orden[:10],
         "Entidad",
+        "POR_ENTIDAD",
     )
     quien_orden = sorted(
         ((k, _metricas(v)) for k, v in por_quien.items()), key=lambda t: -t[1]["valor"]
     )
-    mini("POR QUIÉN RADICÓ (según la carpeta)", quien_orden, "Quién radicó")
+    mini("POR QUIÉN RADICÓ (según la carpeta)", quien_orden, "Quién radicó", "POR_QUIEN")
 
     blanco()
-    fila_r("PARA REVISAR (una por una en PARA_REVISAR)", font=Font(bold=True, color=_AZUL))
+    ws.append(
+        [celda(ws, "PARA REVISAR", font=f_seccion), celda(ws, None)]
+        + [celda(ws, None)] * 3
+        + [celda(ws, "Ver cuáles →", ir_a="PARA_REVISAR")]
+    )
     nt = r["notificaciones"]
     revisar = [
         ("Radicadas en el DGH en el período, sin carpeta en Y:", r["dgh_sin_carpeta"]),
         ("En Y:, sin dato en el DGH (sin valor)", total["sin_dgh"]),
-        ("Sin XML, RIPS o CUV en sus carpetas", total["sin_obligatorios"]),
+        ("Sin XML, RIPS o CUV guardado en Y:", total["sin_obligatorios"]),
+        (
+            "   de ellas, solo el XML (el RIPS y la validación del Ministerio sí están)",
+            r.get("solo_falta_xml", 0),
+        ),
+        ("   de ellas, con un comprimido que no se pudo abrir", r.get("zip_sin_abrir", 0)),
+        (
+            "Con el RIPS en TXT del formato viejo, en la carpeta del envío (sin CUV)",
+            r.get("rips_txt_del_envio", 0),
+        ),
+        (
+            "Con el XML, el RIPS o el CUV dentro de un .zip (no cuentan como faltantes)",
+            r.get("dentro_del_zip", 0),
+        ),
         ("Notificadas en Z:, sin carpeta de mes en Y:", r.get("notif_sin_carpeta", 0)),
         ("Fuera de las carpetas de mes (no se suman arriba)", r.get("fuera_del_periodo", 0)),
         (
             "Fecha de factura posterior a la radicación",
             sum(1 for x in filas if x["fuera_de_plazo"].startswith("REVISAR")),
+        ),
+        ("Archivos con el número de factura mal escrito", r.get("numeros_mal_escritos", 0)),
+        ("Glosado mayor que el valor de la factura", r.get("glosado_mayor", 0)),
+        (
+            "Glosa inicial repetida en otra entrega (se contó una vez)",
+            r.get("glosas_repetidas", 0),
         ),
         ("Carpetas que no se pudieron leer", r["carpetas_ilegibles"]),
     ]
@@ -1726,13 +2124,149 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
     ):
         fila_r(texto, font=gris)
 
+    # ── RADICADAS ──────────────────────────────────────────────────────────
+    visibles = [
+        ("factura", "Factura", 13, ""),
+        ("mes", "Mes", 17, ""),
+        ("entidad", "Entidad", 34, ""),
+        ("quien", "Quién radicó", 26, ""),
+        ("envios", "Envío", 10, ""),
+        ("valor", "Valor (DGH)", 15, _PESOS),
+        ("f_factura", "Fecha factura", 11, _FECHA),
+        ("f_radicacion", "Fecha radicación", 11, _FECHA),
+        ("dias_habiles", "Días hábiles", 8, _ENTERO),
+        ("fuera_de_plazo", "¿Después de 22 días?", 10, ""),
+        ("codigos", "Soportes enviados", 26, ""),
+        ("n_no_cumple", "Nombres que no cumplen", 10, _ENTERO_0),
+        ("faltan", "No se encontró (XML/RIPS/CUV)", 26, ""),
+        ("glosado_v", "Glosado", 14, _PESOS_0),
+        ("ratificado_v", "Ratificado", 13, _PESOS_0),
+        ("devuelto_v", "Devuelto", 13, _PESOS_0),
+        ("causal_v", "Causal de la devolución", 22, ""),
+        ("devolucion_fuera_2284", "¿Causal fuera de la Res. 2284?", 12, ""),
+        ("fecha_notif", "Primera notificación", 11, _FECHA),
+    ]
+    detalle = [
+        ("obligatorios_nota", "Dónde está lo demás (XML/RIPS/CUV)", 34, ""),
+        ("entidad_carpeta", "Entidad según la carpeta", 26, ""),
+        ("envio_dgh", "Envío en el DGH", 11, ""),
+        ("envio_coincide", "¿Coincide el envío?", 9, ""),
+        ("estado_dgh", "Estado en el DGH", 14, ""),
+        ("veces", "N.º de envíos", 7, _ENTERO),
+        ("n_archivos", "Archivos", 7, _ENTERO),
+        ("n_observacion", "Con observación", 8, _ENTERO_0),
+        ("otros_numeros", "Número mal escrito en algún archivo", 14, ""),
+        ("glosado_mayor", "¿Glosado mayor que la factura?", 10, ""),
+        ("glosa_repetida_notif", "Glosa repetida en otra entrega (no se sumó)", 26, ""),
+        ("dias_rad_notif", "Días hábiles radicación → notificación", 10, _ENTERO),
+        ("notif_antes_de_radicacion", "¿Notificada antes de la radicación vigente?", 10, ""),
+        ("rondas_ratificada_notif", "Rondas de ratificación", 8, _ENTERO_0),
+        ("referencia_dev_notif", "Referencia de la devolución", 22, ""),
+        ("archivos_notif", "Archivo de la notificación", 30, ""),
+        ("glosado", "Glosado (motor)", 13, _PESOS_0),
+        ("ratificado", "Ratificado (motor)", 13, _PESOS_0),
+        ("aceptado", "Aceptado (motor)", 13, _PESOS_0),
+        ("glosado_adres", "Glosado ADRES (motor)", 13, _PESOS_0),
+        ("codigos_glosa", "Códigos de glosa (motor)", 18, ""),
+        ("valor_devuelto", "Devuelto (motor)", 13, _PESOS_0),
+        ("meses", "Todas las carpetas de mes", 24, ""),
+        ("carpeta", "Carpeta", 70, ""),
+    ]
+    tabla(
+        "RADICADAS",
+        f"RADICADAS: {_es(n_rad)} facturas por {_pesos(total['valor'])} · una fila por factura · "
+        "el detalle técnico se abre con el «+» de arriba de las columnas",
+        visibles + detalle,
+        filas,
+        ocultas_desde=len(visibles),
+        destacar=[10],
+    )
+
+    # ── GLOSADAS, RATIFICADAS, DEVUELTAS: cuáles son ───────────────────────
+    def de_mayor_a_menor(xs, campo):
+        return sorted(xs, key=lambda x: (x["entidad"], -(x[campo] or 0), x["factura"]))
+
+    glosadas = [
+        x | {"pct_v": (x["glosado_v"] / x["valor"]) if x["valor"] else None}
+        for x in filas
+        if x["glosado_v"]
+    ]
+    tabla(
+        "GLOSADAS",
+        f"GLOSADAS: {_es(len(glosadas))} de las {_es(n_rad)} facturas radicadas "
+        f"({_pct(len(glosadas), n_rad)}) · glosado {_pesos(total['glosado'])} sobre "
+        f"{_pesos(total['valor_glosadas'])} que valen esas facturas · según {fuente_txt}",
+        [
+            ("factura", "Factura", 13, ""),
+            ("entidad", "Entidad", 34, ""),
+            ("quien", "Quién radicó", 26, ""),
+            ("mes", "Mes", 17, ""),
+            ("f_radicacion", "Fecha radicación", 11, _FECHA),
+            ("valor", "Valor de la factura", 15, _PESOS),
+            ("glosado_v", "Glosado", 15, _PESOS),
+            ("pct_v", "% del valor", 9, _PCT),
+            ("ratificado_v", "Ratificado después", 14, _PESOS_0),
+            ("fecha_notif", "Primera notificación", 11, _FECHA),
+            ("dias_rad_notif", "Días hábiles radicación → notificación", 11, _ENTERO),
+            ("glosado_mayor", "¿Glosado mayor que la factura?", 11, ""),
+            ("glosa_repetida_notif", "Glosa repetida en otra entrega (no se sumó)", 30, ""),
+            ("archivos_notif", "Archivo de la notificación", 40, ""),
+        ],
+        de_mayor_a_menor(glosadas, "glosado_v"),
+        destacar=[12],
+    )
+    ratificadas = [x for x in filas if x["ratificado_v"]]
+    tabla(
+        "RATIFICADAS",
+        f"RATIFICADAS: {_es(len(ratificadas))} de las {_es(n_rad)} facturas radicadas "
+        f"({_pct(len(ratificadas), n_rad)}) · ratificado {_pesos(total['ratificado'])} · "
+        "de cada una vale la ronda más reciente",
+        [
+            ("factura", "Factura", 13, ""),
+            ("entidad", "Entidad", 34, ""),
+            ("quien", "Quién radicó", 26, ""),
+            ("mes", "Mes", 17, ""),
+            ("valor", "Valor de la factura", 15, _PESOS),
+            ("glosado_v", "Glosa inicial", 15, _PESOS_0),
+            ("ratificado_v", "Ratificado", 15, _PESOS),
+            ("rondas_ratificada_notif", "Veces ratificada", 9, _ENTERO_0),
+            ("fecha_notif", "Primera notificación", 11, _FECHA),
+            ("archivos_notif", "Archivo de la notificación", 40, ""),
+        ],
+        de_mayor_a_menor(ratificadas, "ratificado_v"),
+    )
+    devueltas = [x for x in filas if x["devuelta_v"]]
+    tabla(
+        "DEVUELTAS",
+        f"DEVUELTAS: {_es(len(devueltas))} de las {_es(n_rad)} facturas radicadas "
+        f"({_pct(len(devueltas), n_rad)}) · valor devuelto {_pesos(total['devuelto'])}",
+        [
+            ("factura", "Factura", 13, ""),
+            ("entidad", "Entidad", 34, ""),
+            ("quien", "Quién radicó", 26, ""),
+            ("mes", "Mes", 17, ""),
+            ("f_radicacion", "Fecha radicación", 11, _FECHA),
+            ("valor", "Valor de la factura", 15, _PESOS),
+            ("devuelto_v", "Devuelto", 15, _PESOS_0),
+            ("causal_v", "Causal de la devolución", 26, ""),
+            ("devolucion_fuera_2284", "¿Causal fuera de la Res. 2284?", 12, ""),
+            ("referencia_dev_notif", "Referencia", 26, ""),
+            ("fecha_notif", "Primera notificación", 11, _FECHA),
+            ("archivos_notif", "Archivo de la notificación", 40, ""),
+        ],
+        de_mayor_a_menor(devueltas, "devuelto_v"),
+        destacar=[9],
+    )
+
     # ── POR_ENTIDAD, POR_QUIEN, POR_MES ────────────────────────────────────
     COLS_M = [
-        ("facturas", "Facturas", 10, _ENTERO),
+        ("facturas", "Radicadas", 10, _ENTERO),
         ("valor", "Valor radicado", 18, _PESOS),
-        ("glosado", "Glosado", 17, _PESOS),
-        ("pct", "% glosado", 10, _PCT),
-        ("ratificado", "Ratificado", 15, _PESOS),
+        ("glosadas", "Glosadas", 10, _ENTERO),
+        ("glosado", "Valor glosado", 17, _PESOS),
+        ("pct", "% glosado del valor", 10, _PCT),
+        ("ratificadas", "Ratificadas", 10, _ENTERO),
+        ("ratificado", "Valor ratificado", 15, _PESOS),
         ("devueltas", "Devueltas", 10, _ENTERO),
         ("devuelto", "Valor devuelto", 16, _PESOS),
         ("tarde", "Después de 22 días", 11, _ENTERO),
@@ -1742,6 +2276,8 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
     ]
     tabla(
         "POR_ENTIDAD",
+        "POR ENTIDAD: cuántas facturas se radicaron a cada una y, de ellas, cuántas se "
+        "glosaron, se ratificaron y se devolvieron",
         [("nombre", "Entidad", 58, "")] + COLS_M,
         [{"nombre": "TOTAL", "_subtotal": True, **total}]
         + [{"nombre": k, **m} for k, m in ent_orden],
@@ -1767,67 +2303,18 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
     por_valor = lambda g: lambda k: -sum(x["valor"] or 0 for x in g[k])  # noqa: E731
     tabla(
         "POR_QUIEN",
+        "POR QUIÉN RADICÓ: el subtotal de cada persona («(todas)») y debajo sus entidades",
         [("a", "Quién radicó (carpeta)", 30, ""), ("b", "Entidad", 56, "")] + COLS_M,
         agrupado("quien", "entidad", por_valor),
         alto_enc=44,
     )
     tabla(
         "POR_MES",
+        "POR MES: el subtotal de cada mes de radicación («(todas)») y debajo sus entidades · "
+        "los meses recientes todavía no han recibido toda su glosa",
         [("a", "Mes de la carpeta", 24, ""), ("b", "Entidad", 56, "")] + COLS_M,
         agrupado("mes", "entidad", lambda g: _orden_mes),
         alto_enc=44,
-    )
-
-    # ── FACTURAS ───────────────────────────────────────────────────────────
-    visibles = [
-        ("factura", "Factura", 13, ""),
-        ("mes", "Mes", 17, ""),
-        ("entidad", "Entidad", 34, ""),
-        ("quien", "Quién radicó", 26, ""),
-        ("envios", "Envío", 10, ""),
-        ("valor", "Valor (DGH)", 15, _PESOS),
-        ("f_factura", "Fecha factura", 11, _FECHA),
-        ("f_radicacion", "Fecha radicación", 11, _FECHA),
-        ("dias_habiles", "Días hábiles", 8, _ENTERO),
-        ("fuera_de_plazo", "¿Después de 22 días?", 10, ""),
-        ("codigos", "Soportes enviados", 26, ""),
-        ("n_no_cumple", "Nombres que no cumplen", 10, _ENTERO_0),
-        ("faltan", "No se encontró (XML/RIPS/CUV)", 26, ""),
-        ("glosado_v", "Glosado", 14, _PESOS_0),
-        ("ratificado_v", "Ratificado", 13, _PESOS_0),
-        ("devuelto_v", "Devuelto", 13, _PESOS_0),
-        ("causal_v", "Causal de la devolución", 22, ""),
-        ("devolucion_fuera_2284", "¿Causal fuera de la Res. 2284?", 12, ""),
-        ("fecha_notif", "Primera notificación", 11, _FECHA),
-    ]
-    detalle = [
-        ("entidad_carpeta", "Entidad según la carpeta", 26, ""),
-        ("envio_dgh", "Envío en el DGH", 11, ""),
-        ("envio_coincide", "¿Coincide el envío?", 9, ""),
-        ("estado_dgh", "Estado en el DGH", 14, ""),
-        ("veces", "N.º de envíos", 7, _ENTERO),
-        ("n_archivos", "Archivos", 7, _ENTERO),
-        ("n_observacion", "Con observación", 8, _ENTERO_0),
-        ("dias_rad_notif", "Días hábiles radicación → notificación", 10, _ENTERO),
-        ("notif_antes_de_radicacion", "¿Notificada antes de la radicación vigente?", 10, ""),
-        ("rondas_ratificada_notif", "Rondas de ratificación", 8, _ENTERO),
-        ("referencia_dev_notif", "Referencia de la devolución", 22, ""),
-        ("archivos_notif", "Archivo de la notificación", 30, ""),
-        ("glosado", "Glosado (motor)", 13, _PESOS_0),
-        ("ratificado", "Ratificado (motor)", 13, _PESOS_0),
-        ("aceptado", "Aceptado (motor)", 13, _PESOS_0),
-        ("glosado_adres", "Glosado ADRES (motor)", 13, _PESOS_0),
-        ("codigos_glosa", "Códigos de glosa (motor)", 18, ""),
-        ("valor_devuelto", "Devuelto (motor)", 13, _PESOS_0),
-        ("meses", "Todas las carpetas de mes", 24, ""),
-        ("carpeta", "Carpeta", 70, ""),
-    ]
-    tabla(
-        "FACTURAS",
-        visibles + detalle,
-        filas,
-        ocultas_desde=len(visibles),
-        destacar=[10],
     )
 
     # ── SOPORTES_MAL_NOMBRADOS ─────────────────────────────────────────────
@@ -1851,6 +2338,9 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
     malos.sort(key=lambda m: (m["quien"], m["entidad"], m["factura"]))
     tabla(
         "SOPORTES_MAL_NOMBRADOS",
+        f"SOPORTES MAL NOMBRADOS: {_es(len(malos))} archivos de "
+        f"{_es(len({m['factura'] for m in malos}))} facturas no cumplen la Res. 2284/2023, "
+        "Anexo Técnico 2 · ordenados por quién radicó",
         [
             ("quien", "Quién radicó", 26, ""),
             ("entidad", "Entidad", 32, ""),
@@ -1861,33 +2351,6 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             ("carpeta", "Carpeta", 70, ""),
         ],
         malos,
-    )
-
-    # ── GLOSAS_Y_DEVOLUCIONES ──────────────────────────────────────────────
-    con_glosa = []
-    for x in filas:
-        if x["glosado_v"] or x["ratificado_v"] or x["devuelta_v"]:
-            con_glosa.append(x | {"pct_v": (x["glosado_v"] / x["valor"]) if x["valor"] else None})
-    con_glosa.sort(key=lambda x: (x["entidad"], -(x["glosado_v"] + x["devuelto_v"])))
-    tabla(
-        "GLOSAS_Y_DEVOLUCIONES",
-        [
-            ("factura", "Factura", 13, ""),
-            ("entidad", "Entidad", 34, ""),
-            ("quien", "Quién radicó", 26, ""),
-            ("mes", "Mes", 17, ""),
-            ("valor", "Valor (DGH)", 15, _PESOS),
-            ("glosado_v", "Glosado", 14, _PESOS_0),
-            ("pct_v", "% del valor", 9, _PCT),
-            ("ratificado_v", "Ratificado", 13, _PESOS_0),
-            ("devuelto_v", "Devuelto", 13, _PESOS_0),
-            ("causal_v", "Causal de la devolución", 24, ""),
-            ("devolucion_fuera_2284", "¿Causal fuera de la Res. 2284?", 12, ""),
-            ("fecha_notif", "Primera notificación", 11, _FECHA),
-            ("dias_rad_notif", "Días hábiles radicación → notificación", 11, _ENTERO),
-            ("archivos_notif", "Archivo de la notificación", 36, ""),
-        ],
-        con_glosa,
     )
 
     # ── PARA_REVISAR ───────────────────────────────────────────────────────
@@ -1937,6 +2400,42 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
                 "detalle": n["archivos"],
             }
         )
+    for x in filas:
+        if x.get("glosado_mayor"):
+            revisar_filas.append(
+                {
+                    "que": "Glosado mayor que el valor de la factura",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "valor": x["glosado_v"],
+                    "detalle": f"Valor de la factura {_pesos(x['valor'])}. "
+                    f"{x.get('archivos_notif', '')}",
+                }
+            )
+        if x.get("glosa_repetida_notif"):
+            revisar_filas.append(
+                {
+                    "que": "Glosa inicial repetida en otra entrega (se contó una vez)",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "valor": x["glosado_v"],
+                    "detalle": f"No se sumó: {x['glosa_repetida_notif']}",
+                }
+            )
+        if x.get("otros_numeros"):
+            revisar_filas.append(
+                {
+                    "que": "Archivos con el número de factura mal escrito (se juntaron aquí)",
+                    "factura": x["factura"],
+                    "entidad": x["entidad"],
+                    "quien": x["quien"],
+                    "valor": x["valor"],
+                    "detalle": f"El nombre dice {x['otros_numeros']}; la carpeta dice "
+                    f"{x['factura']}. {x['carpeta']}",
+                }
+            )
     for x in fuera:
         revisar_filas.append(
             {
@@ -1948,9 +2447,16 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             }
         )
     for c in datos["ilegibles"]:
-        revisar_filas.append({"que": "Carpeta que no se pudo leer", "detalle": c})
+        revisar_filas.append(
+            {
+                "que": "Carpeta que no se pudo leer",
+                "factura": c["factura"],
+                "detalle": f"{c['motivo']} Se contó con los archivos del índice. {c['carpeta']}",
+            }
+        )
     tabla(
         "PARA_REVISAR",
+        "PARA REVISAR: lo que no cruza entre Y:, el DGH y Z:, un caso por fila",
         [
             ("que", "Qué pasa", 46, ""),
             ("factura", "Factura", 15, ""),
@@ -1967,6 +2473,8 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
     obs = r["por_estado_nombre"].get(ESTADO_OBSERVACION, 0)
     tabla(
         "NORMA_Y_FUENTES",
+        "NORMA Y FUENTES: cómo se nombra cada soporte (Res. 2284/2023, Anexo Técnico 2) "
+        "y cuántos archivos hay de cada uno",
         [
             ("codigo", "Abreviatura", 13, ""),
             ("nombre", "Qué es / qué dice la norma", 100, ""),
@@ -2126,6 +2634,10 @@ def _resumen_para_pantalla(r: dict) -> dict:
             "carpetas_ilegibles",
             "dgh_sin_carpeta",
             "con_glosa_notif",
+            "glosadas",
+            "ratificadas",
+            "glosadas_notif",
+            "ratificadas_notif",
             "glosado_notif",
             "ratificado_notif",
             "devueltas_notif",

@@ -74,6 +74,24 @@ descuento pactado).
   - el oxígeno con 6 dígitos;
   - y lo de fondo: la factura dice 2026 y va en TXT.
 
+**Tercera revisión (US236971.zip, 16:35 del mismo 08-10).** El Excel es
+`REVISION_3_RIPS_HUS573099.xlsx`. El AF y el US no cambiaron; los otros seis
+archivos sí.
+- **Quedó bien:**
+  - **ya cuadra el valor:** los servicios suman $131.291.212, lo mismo que el AF. Los $4.613.724 de más estaban en el AC: 12 consultas traían $371.052 cada una, que es 12 × $30.921, el total del grupo repetido en cada renglón; y 4 traían $266.076 = 2 × $133.038;
+  - los códigos 012506 y 013101 recuperaron el cero;
+  - la consulta de urgencias ya dice 17/10/2024;
+  - la causa externa del AH ya es 01, como el AC;
+  - juntaron las dos líneas de solución salina (23 + 3 = 26 bolsas, el mismo valor) y el CT cuenta 64 renglones de AM;
+  - el filtro antibacterial del AT ya tiene código (AG01009).
+- **Para el médico auditor:** unificaron el diagnóstico en T07X (traumatismos múltiples, no especificados) en las consultas, los procedimientos y el ingreso del AH. El egreso sigue en A419 (sepsis). No se propone código.
+- **Cambió, sin verificar:** las jeringas del AT pasaron a FMQ0174-1, FMQ0177-1, FMQ0178-1 y FMQ0179-1. Hay que ver si existen en la tabla pactada con Positiva.
+- **Sigue igual:**
+  - el código «2415» en el AF y el US (el validador lo rechaza);
+  - el oxígeno con 358.560 unidades y el código V03AN01 (el validador lo rechaza);
+  - las fechas del AP repartidas por código;
+  - la fecha de 2026 con el RIPS en TXT (decisión de Cartera).
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
@@ -83,6 +101,12 @@ descuento pactado).
 
   Si la fecha es del 08/10/2026, la Res. 948 (art. 15) da 22 días hábiles
   para radicar con CUV.
+- **De Facturación, tras la tercera revisión:**
+  - el código de Positiva ARL en el AF y el US (6 caracteres);
+  - el oxígeno en la unidad pactada, con su CUM;
+  - la fecha real de cada terapia y de cada examen;
+  - confirmar que los códigos FMQ…-1 y AG01009 son los pactados.
+- **Del médico auditor:** confirmar el diagnóstico T07X con la historia clínica.
 - **Defecto del motor encontrado de paso (sin arreglar).**
   `app/services/homologador_cups.py` y `app/data/cups_soat_homologacion.json.gz`
   describen distinto cinco códigos CUPS. Por ejemplo, el 903895 es «AST» en
