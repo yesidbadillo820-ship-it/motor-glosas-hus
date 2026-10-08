@@ -1376,6 +1376,7 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 .lote-estado-analizando{color:#1e40af;background:#dbeafe}
 .lote-estado-listo{color:#166534;background:#dcfce7}
 .lote-estado-no_listo{color:#9a3412;background:#ffedd5}
+.lote-estado-falta_dato{color:#92400e;background:#fef3c7}
 .lote-estado-fallo{color:#991b1b;background:#fee2e2}
 .lote-estado-no_intentado{color:#475569;background:#f1f5f9}
 /* 06-10-2026 (plan de estética, etapa 9): teclado y celular.
@@ -11965,6 +11966,25 @@ function _mostrarModalAuditoria(glosaId, factura, aud, bloqueos){
   });
 }
 
+// El mismo pedido para la factura entera del lote: la lista de cada concepto.
+function confirmarDatosLoteYMarcar(glosaId, factura, btn){
+  var faltan = (window._faltanDatosLote || []).filter(function(m){ return m; });
+  if(faltan.length && !confirm('Antes de marcar la factura respondida, confirme que completó:\n\n• '
+      + faltan.join('\n• ') + '\n\n¿Ya lo completó?')) return;
+  return marcarFacturaRespondida(glosaId, factura, btn);
+}
+
+// 07-10-2026 (pedido de Yesid: que dejen de salir NO LISTO). Un escrito al que
+// solo le falta un dato (el soporte en la carpeta, la fecha, la cifra de la
+// tarifa) ya no queda NO LISTO; pero no se marca respondido sin que el auditor
+// confirme que lo completó: radicar sin el soporte pierde la glosa.
+function confirmarDatosYMarcar(glosaId, factura, btn){
+  var faltan = (window._faltanDatosActuales || []).filter(function(m){ return m; });
+  if(faltan.length && !confirm('Antes de marcarla respondida, confirme que completó:\n\n• '
+      + faltan.join('\n• ') + '\n\n¿Ya lo completó?')) return;
+  return marcarFacturaRespondida(glosaId, factura, btn);
+}
+
 async function marcarFacturaRespondida(glosaId, factura, btn){
   if(!glosaId) return;
   // Auto-auditoría primero (suave). Si pasa o el gestor decide continuar,
@@ -12194,6 +12214,10 @@ var _LOTE_TEXTO = {
   analizando: 'Analizando…',
   listo: '✓ Listo',
   no_listo: '⛔ No listo para radicar',
+  // 07-10-2026 (pedido de Yesid: que dejen de salir NO LISTO). El escrito
+  // está bien; antes de radicar el auditor completa un dato (el soporte, la
+  // fecha, la cifra de la tarifa). No es un error del texto.
+  falta_dato: '✓ Listo — falta un dato',
   fallo: '✖ Falló',
   no_intentado: '— No se intentó'
 };
@@ -12236,13 +12260,13 @@ function _lotePintarProgreso(){
       p.setAttribute('aria-live', 'polite');
       caja.insertBefore(p, caja.firstChild);
     }
-    var c = {listo: 0, no_listo: 0, fallo: 0, no_intentado: 0, cola: 0, analizando: 0};
+    var c = {listo: 0, falta_dato: 0, no_listo: 0, fallo: 0, no_intentado: 0, cola: 0, analizando: 0};
     Object.keys(L.estados).forEach(function(k){ c[L.estados[k]] = (c[L.estados[k]] || 0) + 1; });
-    var conDictamen = c.listo + c.no_listo;
+    var conDictamen = c.listo + c.falta_dato + c.no_listo;
     var faltan = L.total - conDictamen;
     var titulo, accion;
     if(L.activo){
-      titulo = 'Analizando el lote: van ' + (c.listo + c.no_listo + c.fallo + c.no_intentado) + ' de ' + L.total;
+      titulo = 'Analizando el lote: van ' + (c.listo + c.falta_dato + c.no_listo + c.fallo + c.no_intentado) + ' de ' + L.total;
       accion = L.detener
         ? '<span class="lote-progreso-nota">Se detiene al terminar el concepto en curso…</span>'
         : '<button type="button" class="btn-secondary" onclick="detenerLote()">⏹ Detener después de este concepto</button>';
@@ -12254,6 +12278,7 @@ function _lotePintarProgreso(){
     }
     var partes = [];
     if(c.listo) partes.push(c.listo + ' listo' + (c.listo > 1 ? 's' : ''));
+    if(c.falta_dato) partes.push(c.falta_dato + ' listo' + (c.falta_dato > 1 ? 's' : '') + ' con un dato por completar');
     if(c.no_listo) partes.push(c.no_listo + ' no listo' + (c.no_listo > 1 ? 's' : '') + ' para radicar');
     if(c.fallo) partes.push(c.fallo + (c.fallo > 1 ? ' fallaron' : ' falló'));
     if(c.no_intentado) partes.push(c.no_intentado + ' sin intentar');
@@ -12303,7 +12328,7 @@ function seguirLote(){
   }
   var faltan = L.conceptos.filter(function(g){
     var e = L.estados[g._lote_n];
-    return e !== 'listo' && e !== 'no_listo';
+    return e !== 'listo' && e !== 'falta_dato' && e !== 'no_listo';
   });
   if(!faltan.length) return;
   _correrLote(faltan, (window._lote_resultados || []).slice());
@@ -12448,7 +12473,8 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
           } : null,
         });
         procesados++;
-        _marcar(g, n, (lastResult && lastResult.bloqueado_para_radicar) ? 'no_listo' : 'listo');
+        _marcar(g, n, (lastResult && lastResult.bloqueado_para_radicar) ? 'no_listo'
+          : ((lastResult && (lastResult.faltan_datos || []).length) ? 'falta_dato' : 'listo'));
         _idPrevio = _idAhora;
         _htmlPrevio = htmlGenerado;
       } else {
@@ -12514,6 +12540,16 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
 
     var _noListos = resultadosHtml.filter(function(r){ return r.bloqueado; }).length;
+    // 07-10-2026: los conceptos LISTOS a los que solo les falta un dato (el
+    // soporte, la fecha, la cifra de la tarifa). La factura se puede marcar
+    // respondida, pero confirmando que esos datos se completaron.
+    window._faltanDatosLote = [];
+    resultadosHtml.forEach(function(r){
+      var f = (r.completo && r.completo.faltan_datos) || [];
+      if(!r.bloqueado && f.length){
+        window._faltanDatosLote.push('Concepto ' + r.n + ' (' + (r.codigo || '—') + '): ' + f.join('; '));
+      }
+    });
     var out = '<div class="batch-results-wrap" style="flex:1;overflow-y:auto;overflow-x:hidden;padding:1rem 1.5rem;min-height:0;max-height:100%;width:100%;">';
     out += '<div style="background:#f0f9ff;border:2px solid #0369a1;border-radius:10px;padding:16px;margin-bottom:18px;position:sticky;top:0;z-index:10;">';
     if(faltaron.length){
@@ -12537,7 +12573,9 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     out += '<div style="margin-top:.8rem;padding-top:.8rem;border-top:1px solid #bae6fd;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">';
     out += '<button type="button" onclick="imprimirLoteConsolidado()" style="padding:.55rem 1rem;background:#0369a1;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(3,105,161,.3);">📄 Descargar PDF consolidado</button>';
     if(glosaPadreId && !faltaron.length && !_noListos){
-      out += '<button type="button" id="btn-marcar-respondida" onclick="marcarFacturaRespondida('+glosaPadreId+',\''+facturaActual+'\',this)" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
+      out += '<button type="button" id="btn-marcar-respondida" onclick="'
+        + (window._faltanDatosLote.length ? 'confirmarDatosLoteYMarcar' : 'marcarFacturaRespondida')
+        + '('+glosaPadreId+',\''+facturaActual+'\',this)" style="padding:.55rem 1rem;background:#10b981;color:#fff;border:none;border-radius:8px;font-weight:700;font-size:.85rem;cursor:pointer;box-shadow:0 2px 6px rgba(16,185,129,.3);">✅ Marcar factura como RESPONDIDA</button>';
     } else if(glosaPadreId){
       // Un clic la sacaría de pendientes con conceptos sin contestar. Y, desde
       // el 06-10-2026 (decisión de Yesid), tampoco con conceptos «NO LISTO
@@ -20047,6 +20085,11 @@ function renderResult(d){
   // sus motivos: si viene, el sello es rojo y dice lo que pasa.
   var qgBloqueado = !!(d.bloqueado_para_radicar);
   var qgMotivos = (d.motivos_bloqueo || []).join(' · ');
+  // 07-10-2026 (pedido de Yesid: que dejen de salir NO LISTO). Lo que falta y
+  // completa el auditor —el soporte, la fecha, la cifra de la tarifa— no es un
+  // defecto del escrito: sale aparte, en ámbar, y no lo deja NO LISTO.
+  var qgFaltan = (d.faltan_datos || []).filter(function(m){ return m; });
+  window._faltanDatosActuales = qgFaltan;
   if(qgBloqueado) qgOk = false;
 
   var fechaLarga = new Date().toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric'});
@@ -20173,23 +20216,33 @@ function renderResult(d){
   // La franja del veredicto: los mismos datos del sello de siempre
   // (qgBloqueado, qgOk), dichos arriba y con los botones a la mano.
   var _motivosVer = (d.motivos_bloqueo || []).filter(function(m){ return m; });
-  var _estadoVer = qgBloqueado ? 'bloqueado' : (qgOk ? 'listo' : 'revisar');
+  var _estadoVer = qgBloqueado ? 'bloqueado' : ((qgOk && !qgFaltan.length) ? 'listo' : 'revisar');
   var _selloVer = qgBloqueado ? '⛔ NO LISTO PARA RADICAR'
-    : (qgOk ? '✓ VALIDADO POR EL CONTROL DE CALIDAD' : 'REVISE EL ESCRITO ANTES DE RADICAR');
+    : (qgFaltan.length ? '✓ LISTO — ANTES DE RADICAR, COMPLETE'
+      : (qgOk ? '✓ VALIDADO POR EL CONTROL DE CALIDAD' : 'REVISE EL ESCRITO ANTES DE RADICAR'));
   if(!qgBloqueado && !qgOk){
     _motivosVer = [(_vc && _vc.verificado === false)
       ? 'Las citas de este escrito no se revisaron.'
       : 'Este escrito no trae la revisión de sus citas.'];
   }
+  if(!qgBloqueado && qgFaltan.length){
+    _motivosVer = qgFaltan.concat(qgOk ? [] : _motivosVer);
+  } else if(qgBloqueado && qgFaltan.length){
+    _motivosVer = _motivosVer.concat(qgFaltan.map(function(m){ return 'Además, antes de radicar: ' + m; }));
+  }
   var _cuantosVer = qgBloqueado
-    ? (_motivosVer.length === 1 ? '1 cosa por arreglar' : (_motivosVer.length + ' cosas por arreglar'))
-    : '';
+    ? ((d.motivos_bloqueo || []).length === 1 ? '1 cosa por arreglar' : ((d.motivos_bloqueo || []).length + ' cosas por arreglar'))
+    : (qgFaltan.length ? (qgFaltan.length === 1 ? '1 dato por completar' : (qgFaltan.length + ' datos por completar')) : '');
   var respondida = '';
   // 06-10-2026 (decisión de Yesid): con el escrito «NO LISTO PARA RADICAR» no
   // se ofrece marcar la glosa como respondida. La franja ya dice qué arreglar.
   if(CURRENT_GLOSA_ID && !qgBloqueado){
     var facturaActual = (document.getElementById('f-factura') || {}).value || '';
-    respondida = '<button type="button" id="btn-indiv-respondida" class="btn btn-sm res-btn-respondida" onclick="marcarFacturaRespondida('+CURRENT_GLOSA_ID+',\''+facturaActual+'\',this)" title="Pasa a la bandeja Respondidas en Mis glosas. El dictamen ya quedó guardado.">✅ Marcar respondida</button>';
+    // 07-10-2026: con un dato pendiente, antes de marcarla se pide confirmar
+    // que se completó (`confirmarDatosYMarcar`).
+    respondida = '<button type="button" id="btn-indiv-respondida" class="btn btn-sm res-btn-respondida" onclick="'
+      + (qgFaltan.length ? 'confirmarDatosYMarcar' : 'marcarFacturaRespondida')
+      + '('+CURRENT_GLOSA_ID+',\''+facturaActual+'\',this)" title="Pasa a la bandeja Respondidas en Mis glosas. El dictamen ya quedó guardado.">✅ Marcar respondida</button>';
   }
   var veredicto = '<div class="res-veredicto res-veredicto-'+_estadoVer+'" role="region" aria-label="Veredicto del escrito">'
     + '<div class="res-veredicto-fila">'

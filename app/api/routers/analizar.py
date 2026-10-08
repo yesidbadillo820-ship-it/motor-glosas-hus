@@ -983,8 +983,12 @@ def _veredicto_de_la_aceptacion(
             f"OJO: {falta}. Escríbala antes de radicar, o la entidad ratifica esa parte "
             "sin discutirla: el dictamen quedó marcado como NO listo."
         ]
-    resultado.motivos_bloqueo = motivos
-    resultado.bloqueado_para_radicar = bool(motivos)
+    from app.services.marcas_de_bloqueo import separar_datos_y_defectos
+
+    defectos, datos = separar_datos_y_defectos(motivos)
+    resultado.motivos_bloqueo = defectos
+    resultado.bloqueado_para_radicar = bool(defectos)
+    resultado.faltan_datos = datos or None
 
 
 async def _persistir_y_responder(

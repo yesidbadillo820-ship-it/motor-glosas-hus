@@ -47,11 +47,16 @@ def _cita_contrato(dictamen_up: str, numero_contrato: str) -> bool:
 
 
 def _motivos_de_bloqueo(dictamen_html: str) -> list[str]:
-    """Los bloqueos que el motor dejó escritos en el dictamen guardado."""
+    """Los defectos que el motor dejó escritos en el dictamen guardado.
+
+    Sin los datos que faltan (07-10-2026): esos los completa el auditor y no
+    bajan la confianza en el texto (`marcas_de_bloqueo`).
+    """
     try:
         from app.services.glosa_service import _bloqueos_para_radicar
+        from app.services.marcas_de_bloqueo import separar_datos_y_defectos
 
-        return _bloqueos_para_radicar(dictamen_html)
+        return separar_datos_y_defectos(_bloqueos_para_radicar(dictamen_html))[0]
     except Exception:  # noqa: BLE001 — sin eso vale lo que mande la pantalla
         return []
 
