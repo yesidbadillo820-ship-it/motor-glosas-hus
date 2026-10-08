@@ -83,7 +83,7 @@ class TestLaRuta:
     def test_septiembre_no_trae_el_ano(self):
         u = self._u(rf"{SEP}\DISPENSARIO\LILIANA\ENV-233845-OKDGH\HOSPITALARIO\HUS900003\x.pdf")
         assert (u.mes, u.anio, u.persona) == ("SEPTIEMBRE", None, "LILIANA")
-        assert "no dice el año" in u.mes_texto
+        assert u.mes_texto == "SEPTIEMBRE (sin año)"
 
     def test_carpetas_por_fecha_no_son_persona(self):
         u = self._u(
@@ -420,9 +420,13 @@ class TestElInforme:
         inf.escribir_excel(datos, ruta)
         wb = load_workbook(ruta, read_only=True)
         assert wb.sheetnames[:4] == ["RESUMEN", "POR_ENTIDAD", "POR_QUIEN", "POR_MES"]
-        assert {"FACTURAS", "TIPIFICACION", "GLOSADAS_Y_DEVUELTAS", "NO_CRUZAN", "NORMA"} <= set(
-            wb.sheetnames
-        )
+        assert wb.sheetnames[4:] == [
+            "FACTURAS",
+            "SOPORTES_MAL_NOMBRADOS",
+            "GLOSAS_Y_DEVOLUCIONES",
+            "PARA_REVISAR",
+            "NORMA_Y_FUENTES",
+        ]
         filas = list(wb["FACTURAS"].iter_rows(values_only=True))
         assert len(filas) == 6  # encabezado + 5 facturas
         quienes = {r[0] for r in list(wb["POR_QUIEN"].iter_rows(values_only=True))[1:]}
@@ -1097,7 +1101,7 @@ class TestLasCifrasSegunLaRevision:
         inf.escribir_excel(datos, ruta)
         lados = {
             r[0]
-            for r in load_workbook(ruta, read_only=True)["NO_CRUZAN"].iter_rows(values_only=True)
+            for r in load_workbook(ruta, read_only=True)["PARA_REVISAR"].iter_rows(values_only=True)
         }
         assert "Notificada en Z:, sin carpeta de mes en Y:" in lados
 
@@ -1225,3 +1229,110 @@ class TestElIndiceSegunLaRevision:
         otro = SoportesIndexer(raiz=str(raiz))
         e = otro.lookup("HUS900092", auto_rebuild=False)[0]
         assert (e["mes"], e["eps"]) == ("SEPTIEMBRE", "DISPENSARIO")
+
+
+# ── El Excel más claro (08-10-2026) ─────────────────────────────────────────
+#
+# Yesid, con el primer informe real en la mano: «ayúdame a que sea más
+# entendible sin tanto ruido visual». Estas pruebas cuidan lo que se le quitó.
+
+
+def _excel_con_z(servidor, db, notificaciones, tmp_path):
+    idx = SoportesIndexer(raiz=str(servidor))
+    idx.rebuild()
+    datos = inf.armar_informe(
+        db,
+        list(idx.todas_las_entradas()),
+        str(servidor),
+        idx.stats(),
+        True,
+        carpeta_notif=str(notificaciones),
+    )
+    ruta = tmp_path / "claro.xlsx"
+    inf.escribir_excel(datos, ruta)
+    return datos, ruta
+
+
+class TestElExcelClaro:
+    def test_una_sola_cifra_de_glosa_a_la_vista(self, servidor, db, notificaciones, tmp_path):
+        """Con Z: leída, la columna «Glosado» es la notificada (150.000), no la
+        del motor (200.000); la del motor queda plegada con su propio nombre."""
+        _, ruta = _excel_con_z(servidor, db, notificaciones, tmp_path)
+        ws = load_workbook(ruta)["FACTURAS"]
+        enc = [c.value for c in ws[1]]
+        assert enc.count("Glosado") == 1
+        fila = next(r for r in ws.iter_rows(min_row=2, values_only=True) if r[0] == "HUS900001")
+        assert fila[enc.index("Glosado")] == 150_000
+        col_motor = enc.index("Glosado (motor)") + 1
+        plegadas = [
+            d
+            for d in ws.column_dimensions.values()
+            if d.hidden and d.min and d.min <= col_motor <= d.max
+        ]
+        assert plegadas and plegadas[0].outline_level == 1
+
+    def test_sin_z_las_cifras_son_las_del_motor_y_se_dice(self, servidor, db, tmp_path):
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "sin_z.xlsx"
+        inf.escribir_excel(datos, ruta)
+        wb = load_workbook(ruta, read_only=True)
+        textos = [str(c) for r in wb["RESUMEN"].iter_rows(values_only=True) for c in r if c]
+        assert any("Z: no se leyó" in t for t in textos)
+        enc = next(wb["FACTURAS"].iter_rows(values_only=True))
+        fila = next(
+            r for r in wb["FACTURAS"].iter_rows(min_row=2, values_only=True) if r[0] == "HUS900001"
+        )
+        assert fila[enc.index("Glosado")] == 200_000
+
+    def test_mal_nombrados_solo_trae_lo_que_no_cumple(self, servidor, db, tmp_path):
+        """Las observaciones (el .PDF en mayúscula, el FEV con un espacio) no
+        van en la lista; FACTURA.pdf sí, con un motivo corto."""
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "malos.xlsx"
+        inf.escribir_excel(datos, ruta)
+        filas = list(
+            load_workbook(ruta, read_only=True)["SOPORTES_MAL_NOMBRADOS"].iter_rows(
+                values_only=True
+            )
+        )
+        enc, cuerpo = filas[0], filas[1:]
+        archivos = {r[enc.index("Archivo")] for r in cuerpo}
+        assert "CRC_900006037_HUS900002.PDF" not in archivos
+        assert "FEV_900006037_ HUS900005.pdf" not in archivos
+        fac = next(r for r in cuerpo if r[enc.index("Archivo")] == "FACTURA.pdf")
+        assert fac[enc.index("Qué tiene")] == "Sin abreviatura del Anexo 2"
+        no_cumple = sum(1 for t in datos["tipificacion"] if t["estado"] == inf.ESTADO_NO_CUMPLE)
+        assert len(cuerpo) == no_cumple
+
+    def test_los_numeros_de_las_notas_van_como_en_colombia(self):
+        assert inf._es(2676) == "2.676"
+        assert inf._es(112_321) == "112.321"
+        assert inf._es(10.04, 1) == "10,0"
+        assert inf._es(0) == "0"
+
+    def test_se_imprime_horizontal_y_a_una_pagina_de_ancho(self, servidor, db, tmp_path):
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "imprimir.xlsx"
+        inf.escribir_excel(datos, ruta)
+        wb = load_workbook(ruta)
+        for nombre in ("RESUMEN", "POR_ENTIDAD", "FACTURAS"):
+            ws = wb[nombre]
+            assert ws.page_setup.orientation == "landscape", nombre
+            assert ws.sheet_properties.pageSetUpPr.fitToPage, nombre
+            assert ws.page_setup.fitToWidth == 1, nombre
+        assert wb["FACTURAS"].print_title_rows.replace("$", "") == "1:1"
+
+    def test_por_entidad_empieza_por_el_total(self, servidor, db, tmp_path):
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "total.xlsx"
+        inf.escribir_excel(datos, ruta)
+        filas = list(load_workbook(ruta, read_only=True)["POR_ENTIDAD"].iter_rows(values_only=True))
+        assert filas[1][0] == "TOTAL" and filas[1][1] == len(datos["facturas"])
+        assert sum(r[1] for r in filas[2:]) == filas[1][1]
+
+    def test_sin_datos_tambien_sale(self, tmp_path):
+        ruta = tmp_path / "vacio.xlsx"
+        inf.escribir_excel(_datos_minimos(), ruta)
+        wb = load_workbook(ruta, read_only=True)
+        assert "RESUMEN" in wb.sheetnames
+        assert len(list(wb["FACTURAS"].iter_rows(values_only=True))) == 1  # solo el encabezado

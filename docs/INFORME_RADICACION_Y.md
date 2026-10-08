@@ -8,6 +8,23 @@
 - Si el motor se reinicia a mitad, se vuelve a pedir.
 - En el PC quedan guardados los últimos 10 informes, en `data/informes_radicacion_y/`.
 
+## Cómo está armado el Excel
+
+Se rehízo el 08-10-2026, después del primer informe real, para que se lea sin ruido. Cada cifra de glosa sale **una sola vez**: la de las notificaciones de `Z:`. Si `Z:` no se pudo leer, sale la cargada en el motor y el RESUMEN lo dice.
+
+| Hoja | Qué trae |
+|---|---|
+| **RESUMEN** | Una pantalla con siete cifras: facturas, valor, glosado, ratificado, devuelto, radicadas tarde y con soportes mal nombrados. Debajo: las 10 entidades de mayor valor, quién radicó, lo que hay que revisar y de dónde sale cada número. |
+| **POR_ENTIDAD** | Una fila por entidad. Arriba va el TOTAL. |
+| **POR_QUIEN** y **POR_MES** | Primero el subtotal de la persona o del mes, que dice «(todas)», y debajo cada entidad. |
+| **FACTURAS** | Una fila por factura, con lo esencial a la vista. El detalle técnico (envío del DGH, cifras del motor, carpeta…) está plegado: se abre con el **«+»** de arriba de las columnas. Los ceros no se escriben. |
+| **SOPORTES_MAL_NOMBRADOS** | Solo los archivos que **no cumplen**, con un motivo corto, ordenados por quién radicó. Las observaciones menores (el `.PDF` en mayúscula) se cuentan en NORMA_Y_FUENTES, no se listan. |
+| **GLOSAS_Y_DEVOLUCIONES** | Solo las facturas con glosa, ratificación o devolución. |
+| **PARA_REVISAR** | En una sola lista, lo que no cruza: <ul><li>radicada en el DGH sin carpeta en `Y:`;</li><li>en `Y:` sin dato en el DGH;</li><li>fechas al revés;</li><li>notificada sin carpeta;</li><li>fuera de las carpetas de mes;</li><li>carpeta que no se pudo leer.</li></ul> |
+| **NORMA_Y_FUENTES** | Las 16 abreviaturas del Anexo 2 con cuántos archivos tiene cada una, el patrón, lo obligatorio, las causales de devolución y el plazo. |
+
+Todas las hojas se imprimen horizontales, a una página de ancho y con el encabezado en cada página.
+
 ## De dónde sale cada número
 
 | Dato | Fuente |
@@ -33,10 +50,10 @@ Si las notificaciones están en otra carpeta, se escribe la ruta en `config/noti
 - **Cuando la carpeta no dice nada**, por ejemplo en FAMISANAR, que usa carpetas por fecha, sale «(NO CONSTA EN LA CARPETA)».
 - **La entidad** de los totales es la del DGH. Si la factura no está en el DGH, se usa la de la carpeta, y los nombres que solo cambian en espacios («ASMET SALUD», «ASMETSALUD») se juntan.
 - **Una carpeta que es entidad en algún mes no se toma como persona.** Por ejemplo, SOS o ECOPETROL debajo de «SOLICITUD CARTERA».
-- **Septiembre no trae el año en la carpeta.** Para ordenar se le da el año de los demás meses, y el informe dice que la carpeta no lo trae.
+- **Septiembre no trae el año en la carpeta.** Para ordenar se le da el año de los demás meses. En el informe sale «SEPTIEMBRE (sin año)».
 - **Fuera de las carpetas de mes** («Con inconvenientes», «Radicacion Digital»…):
   - esas facturas no se suman en los totales;
-  - van en la hoja FUERA_DE_LAS_CARPETAS_DE_MES;
+  - van en la hoja PARA_REVISAR («Fuera de las carpetas de mes»);
   - ahí no se saca persona.
 - **Archivos sin número de factura:**
   - son de la factura si están en su carpeta (`HUS…\FACTURA.pdf`);
@@ -50,7 +67,7 @@ Res. 2284 de 2023, Anexo Técnico 2: `ABREVIATURA_NIT_FACTURA.pdf`, con el NIT 9
 
 HEV, EPI, PDX, DQX, RAN, CRC, TAP, TNA, FAT, FMO, OPF, LDP, HAU, HAO, HAM, PDE
 
-La hoja NORMA del Excel trae el nombre de cada una.
+La hoja NORMA_Y_FUENTES del Excel trae el nombre de cada una.
 
 - **No cumple:**
   - sin abreviatura (`FACTURA.pdf`, `HISTORIA CLINICA.pdf`);
