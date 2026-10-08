@@ -818,6 +818,44 @@ y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
       sigue con la copia vieja: se cambió el archivo con `mv`, sin
       editarlo encima mientras corre.
 
+**08-10-2026, 14:05 a 16:10: página 10 completa, versión viva del
+capítulo 2 probada, y la 11.1 a reintento.**
+- **10.3 escogida:** la 2401, Boudica gira contra el Cambiante que le
+  llegaba por la espalda. Es la única que lo muestra: las otras dos
+  repetían el puñetazo de la 4.2.
+  - Colocación: su pregunta arriba, sobre el pelo; ¡PAM! junto al golpe;
+    Alejandro responde desde fuera del cuadro.
+  - Con esto la página 10 queda completa y sin avisos.
+- **La versión viva del capítulo 2 ya se arma**
+  (`construir.py --capitulo`), probada en una carpeta aparte con las 17
+  viñetas escogidas y marcadores grises en las demás.
+  - Título, número de capítulo y «Páginas 6 y 7 de 14» salen bien, y el
+    navegador no da errores.
+  - El armador supone que todas las viñetas tienen imagen. No se cambió,
+    porque el capítulo terminado las tendrá.
+- **Puesta en escena del capítulo 2, borrador**
+  (`cap2/viva/puesta_en_escena.py`):
+  - la luz de la mano de Juana (6.2), que se enciende con SHIIING;
+  - el haz de la 6.3;
+  - el destello de la katana con los ZAS (9.3);
+  - el aire que tiembla detrás de Alejandro (10.1);
+  - el mismo viento grabado del capítulo 1, con sus créditos.
+  - Las onomatopeyas suenan con el motor hasta que se escojan
+    grabaciones.
+- **11.1 a reintento** (tanda c, `p11.1r`). Las tres versiones salieron
+  como bloques y rocas vistos desde arriba, sin el grupo.
+  - La causa: «wide shot, from above» junto a «ancient ring-shaped stone
+    fortress».
+  - El reintento va con un mapa nuevo (`cap2/gen/mapas/mapa_p11.1.py`):
+    los cinco de espaldas en media luna sobre el líder, cada uno con su
+    silueta (capa, moño, sombrero).
+  - En la indicación: «from behind» en vez de «from above» y el piso en
+    vez de la fortaleza; rocas y vista aérea, al negativo.
+- **Error mío, corregido antes de que hiciera daño:**
+  `sincronizar_escogidas.py` buscaba las imágenes de los reintentos en una
+  carpeta `c02_pX.Yr`. En realidad van en la carpeta de la viñeta
+  original, con «r» en el nombre del archivo.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
