@@ -393,6 +393,11 @@ def evaluar_dictamen(
     peso_total = sum(c["peso"] for c in checks)
     peso_aprobado = sum(c["peso"] for c in checks if c["aprobado"])
     score = round(peso_aprobado / peso_total * 100, 1) if peso_total else 0
+    # 08-10-2026: sin texto no hay escrito. Varios puntos pasan solos con el
+    # texto vacío (no hay cifras ni marcas que revisar), y al retirar el de la
+    # cita literal un escrito vacío llegó a 53,3.
+    if not texto.strip():
+        score = 0
 
     if score >= 90:
         veredicto = "APROBADO"

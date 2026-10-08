@@ -172,3 +172,73 @@ def test_la_bateria_reconoce_la_autocritica_y_su_aviso():
     assert probar_ia.MARCA_DE_LA_AUTOCRITICA in fuente
     assert "[AUTO-CRITICA] el refinamiento metió" in fuente
     assert "[AUTO-CRITICA] el refinamiento metió" in probar_ia.AVISOS_DEL_REINTENTO
+
+
+# ── 4. Lo que encontró la revisión en contra ─────────────────────────────
+def test_un_escrito_vacio_califica_cero():
+    """Al retirar el punto de la cita literal, un escrito vacío llegó a 53,3:
+    varios puntos pasan solos cuando no hay nada que revisar."""
+    from app.services.validador_dictamen import evaluar_dictamen
+
+    assert evaluar_dictamen("", codigo_glosa="TA0201")["score"] == 0
+
+
+def test_las_instrucciones_del_gestor_no_piden_citar_textualmente():
+    """El bloque de instrucciones del gestor decía «DEBES citar TEXTUALMENTE las
+    normas/sentencias que el gestor pidió», aunque su texto no viene en el
+    prompt (D7)."""
+    from app.services.glosa_ia_prompts import build_user_prompt
+
+    gestor = (
+        "TA0201 - Tarifa - Valor objetado: $ 100.000. Solicitamos defensa que cite "
+        "expresamente la Sentencia T-760 de 2008 sobre el acceso a los servicios."
+    )
+    prompt = build_user_prompt(gestor, "", "TA0201", "NUEVA EPS")
+    assert "INSTRUCCIONES ESPECÍFICAS DEL GESTOR" in prompt  # la instrucción sigue
+    assert "citar TEXTUALMENTE" not in prompt
+    assert "SIN comillas" in prompt
+
+
+def test_lo_que_la_eps_le_exige_a_la_ips_no_es_una_orden_del_gestor():
+    from app.services.glosa_ia_prompts import build_user_prompt
+
+    eps = (
+        "SO0101 - NO SE EVIDENCIA EPICRISIS. LA IPS DEBE INCLUIR LA HISTORIA CLÍNICA Y LA "
+        "EPICRISIS CONFORME A LA RESOLUCIÓN 2284 DE 2023. - Valor objetado: $ 200.000"
+    )
+    assert "INSTRUCCIONES ESPECÍFICAS DEL GESTOR" not in build_user_prompt(
+        eps, "", "SO0101", "NUEVA EPS"
+    )
+    gestor = eps + " La respuesta debe citar la Ley 1438 de 2011 y el Decreto 4747 de 2007."
+    assert "INSTRUCCIONES ESPECÍFICAS DEL GESTOR" in build_user_prompt(
+        gestor, "", "SO0101", "NUEVA EPS"
+    )
+
+
+@pytest.mark.asyncio
+async def test_la_guarda_recibe_el_pedido_que_se_le_hizo_a_la_ia(monkeypatch):
+    """Dentro de una expresión generadora, locals() es el de la expresión: la
+    guarda recibía un pedido vacío y no sabía qué soportes vio la IA."""
+    import app.services.glosa_service as gs
+
+    pedidos_a_la_guarda: list[str] = []
+    original = gs._cuantas_citas_graves
+
+    def _espia(texto, *, eps, evidencia, user_prompt):
+        pedidos_a_la_guarda.append(user_prompt)
+        return original(texto, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
+
+    monkeypatch.setattr(gs, "_cuantas_citas_graves", _espia)
+    await _motor(monkeypatch, primera=DEBIL, refinada=MEJORADA)
+    assert pedidos_a_la_guarda and all("CO0801" in p for p in pedidos_a_la_guarda)
+
+
+@pytest.mark.asyncio
+async def test_una_respuesta_inutil_de_la_autocritica_se_descarta_con_aviso(monkeypatch, caplog):
+    import logging
+
+    caplog.set_level(logging.WARNING, logger="motor_glosas")
+    resultado, pedidos = await _motor(monkeypatch, primera=DEBIL, refinada="OK")
+    assert pedidos
+    assert "EL HOSPITAL NO COMPARTE LA OBJECIÓN" in (resultado.dictamen or "").upper()
+    assert any("respuesta sin <argumento> utilizable" in r.getMessage() for r in caplog.records)

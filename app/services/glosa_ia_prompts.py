@@ -4283,7 +4283,10 @@ def build_user_prompt(
                 r"que\s+(?:cite|aborde|invoque|incluya|mencione|fundamente)\s+([^.]{20,400}\.)",
                 re.IGNORECASE,
             ),
+            # 08-10-2026: con sujeto. Sin él, «LA IPS DEBE INCLUIR LA HISTORIA
+            # CLÍNICA…» —el texto de la EPS— salía como orden del gestor.
             re.compile(
+                r"(?:defensa|respuesta|argumentaci[óo]n|argumento|escrito|dictamen)\s+"
                 r"(?:debe|deber[áa])\s+(?:citar|invocar|incluir|fundamentar)\s+([^.]{20,400}\.)",
                 re.IGNORECASE,
             ),
@@ -4307,8 +4310,11 @@ def build_user_prompt(
             for _i_ins, _ins in enumerate(instrucciones_capturadas[:5], 1):
                 bloque_instrucciones_usuario_str += f"  {_i_ins}. {_ins}\n"
             bloque_instrucciones_usuario_str += (
-                "\nEn la argumentación DEBES citar TEXTUALMENTE las normas/sentencias/conceptos\n"
-                "que el gestor pidió. NO digas que 'la jurisprudencia respalda' — CITÁ EL NÚMERO.\n\n"
+                "\nEn la argumentación NOMBRA por su número cada norma, sentencia o concepto que\n"
+                "el gestor pidió y di con tus palabras lo que sostiene, SIN comillas: entre\n"
+                "comillas va solo texto copiado al pie de la letra del bloque NORMATIVA CON TEXTO\n"
+                "LITERAL o de [CLÁUSULAS LITERALES DEL CONTRATO] (D7, 08-10-2026). NO digas que\n"
+                "'la jurisprudencia respalda': CITA EL NÚMERO.\n\n"
             )
     except Exception:
         pass

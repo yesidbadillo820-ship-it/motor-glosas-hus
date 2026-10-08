@@ -974,6 +974,7 @@ AVISOS_DEL_REINTENTO = (
     "Validación post-gen no aplicada",
     "[AUTO-CRITICA] el refinamiento metió",
     "[AUTO-CRITICA] refinamiento falló",
+    "[AUTO-CRITICA] respuesta sin <argumento>",
 )
 
 
@@ -988,7 +989,7 @@ def anotar_avisos(nombre_del_logger: str = "motor_glosas") -> list[str]:
             except Exception:  # noqa: BLE001 — un aviso mal armado no tumba la batería
                 return
             if any(a in mensaje for a in AVISOS_DEL_REINTENTO):
-                avisos.append(re.sub(r"\s+", " ", mensaje)[:400])
+                avisos.append(re.sub(r"\s+", " ", mensaje)[:4000])
 
     logging.getLogger(nombre_del_logger).addHandler(_Avisos(level=logging.WARNING))
     return avisos
@@ -1019,7 +1020,7 @@ def segundo_intento(llamadas: list[dict], avisos: list[str] | None = None) -> st
     no_mejoro = [a for a in avisos if "Retry no mejoró" in a]
     fallo = [a for a in avisos if "Retry IA por validación falló" in a]
     if no_mejoro:
-        partes.append("el motor se quedó con la primera: " + no_mejoro[0].split("—", 1)[-1][:250])
+        partes.append("el motor se quedó con la primera: " + no_mejoro[0].split("—", 1)[-1])
     elif fallo:
         partes.append("el reintento falló: " + fallo[0][:200])
     elif all(not ll.get("error") for ll in pedidos):
@@ -1033,6 +1034,8 @@ def _lo_de_la_autocritica(llamadas: list[dict], avisos: list[str]) -> str:
         return ""
     if any("el refinamiento metió" in a for a in avisos):
         return "; la autocrítica lo reescribió con citas graves y se descartó"
+    if any("respuesta sin <argumento>" in a for a in avisos):
+        return "; la autocrítica contestó sin un escrito utilizable y se descartó"
     if any("refinamiento falló" in a for a in avisos) or any(ll.get("error") for ll in autocritica):
         return "; la autocrítica falló"
     return "; después la autocrítica lo reescribió"

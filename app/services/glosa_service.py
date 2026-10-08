@@ -15301,12 +15301,15 @@ class GlosaService:
                                 # más hallazgos graves de citas que la de antes
                                 # (batería 272c2759: la autocrítica deshacía el
                                 # segundo intento de las citas).
+                                # El pedido se lee aquí: dentro de una expresión
+                                # generadora, locals() es el de la expresión.
+                                _pedido_a_la_ia = str(locals().get("user_prompt") or "")
                                 _graves_antes, _graves_despues = (
                                     _cuantas_citas_graves(
                                         _t,
                                         eps=str(data.eps or ""),
                                         evidencia=_evidencia_leida,
-                                        user_prompt=str(locals().get("user_prompt") or ""),
+                                        user_prompt=_pedido_a_la_ia,
                                     )
                                     for _t in (_arg_antes_del_refinamiento, arg_ia)
                                 )
@@ -15323,6 +15326,13 @@ class GlosaService:
                                         f"({len(_defectos)} defectos corregidos) "
                                         f"via {_modelo_refinado}"
                                     )
+                            else:
+                                # 08-10-2026: antes se descartaba en silencio.
+                                logger.warning(
+                                    "[AUTO-CRITICA] respuesta sin <argumento> utilizable "
+                                    f"({len(_arg_refinado or '')} caracteres): se queda el "
+                                    "escrito anterior"
+                                )
                         except Exception as _e_ref:
                             logger.warning(f"[AUTO-CRITICA] refinamiento falló: {_e_ref}")
                 except Exception as _e_val:

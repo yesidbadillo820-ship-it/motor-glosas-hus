@@ -979,3 +979,28 @@ def test_el_segundo_intento_dice_lo_que_hizo_la_autocritica():
     assert pia.segundo_intento([_PRIMERA, autocritica], [descartada]) == (
         "no se pidió; la autocrítica lo reescribió con citas graves y se descartó"
     )
+
+
+def test_el_aviso_completo_del_reintento_llega_al_excel():
+    """El aviso real mide más de 400 caracteres: se cortaba la lista de la segunda."""
+    segunda = ", ".join(["'revision_de_citas_cita_literal_falsa'"] * 12)
+    aviso = (
+        "[VALIDACION-IA] Retry no mejoró — usando primera respuesta "
+        f"(primera: ['a']; segunda: [{segunda}, 'ultimo_defecto'])"
+    )
+    assert len(aviso) > 400
+    assert "ultimo_defecto" in pia.segundo_intento([_PRIMERA, _SEGUNDA], [aviso])
+
+
+def test_la_autocritica_sin_escrito_utilizable_se_dice():
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 2.0,
+        "modelo": "g",
+        "error": "",
+    }
+    aviso = "[AUTO-CRITICA] respuesta sin <argumento> utilizable (2 caracteres): se queda el escrito anterior"
+    assert pia.segundo_intento([_PRIMERA, autocritica], [aviso]) == (
+        "no se pidió; la autocrítica contestó sin un escrito utilizable y se descartó"
+    )
