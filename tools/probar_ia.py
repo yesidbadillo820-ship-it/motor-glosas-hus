@@ -50,6 +50,7 @@ import asyncio
 import glob
 import html as _html
 import json
+import logging
 import os
 import re
 import sqlite3
@@ -619,6 +620,9 @@ async def correr(
             "argumento": corrida.get("argumento") or "",
             # 08-10-2026: el código del motor que escribió este análisis.
             "codigo": codigo,
+            # 08-10-2026: cada llamada a la IA, y si fue el segundo intento.
+            "llamadas_ia": list(corrida.get("llamadas_ia") or []),
+            "avisos_del_reintento": list(corrida.get("avisos_del_reintento") or []),
         }
         with jsonl.open("a", encoding="utf-8") as f:
             f.write(json.dumps(fila, ensure_ascii=False) + "\n")
@@ -792,8 +796,10 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
             "NO LISTO",
             "Error",
         ]
-        + nombres,
-        [7, 7, 16, 10, 22, 9, 9, 30] + [18] * len(nombres),
+        + nombres
+        # 08-10-2026: al final, para no correr las columnas de antes.
+        + ["Llamadas a la IA", "Segundo intento"],
+        [7, 7, 16, 10, 22, 9, 9, 30] + [18] * len(nombres) + [10, 45],
     )
     for f in filas:
         detalle.append(
@@ -815,6 +821,14 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
                 )
                 for n in nombres
             ]
+            + (
+                [
+                    len(f["llamadas_ia"]),
+                    segundo_intento(f["llamadas_ia"], f.get("avisos_del_reintento")),
+                ]
+                if "llamadas_ia" in f
+                else ["", "sin registro"]
+            )
         )
         for celda in detalle[detalle.max_row]:
             celda.alignment = ajuste
@@ -904,6 +918,147 @@ def borrar_la_copia(carpeta: Path, soltar: Callable[[], None]) -> str:
     return f"Se borró la copia de la base ({megas:.0f} MB): la corrida terminó y el Excel trae cada escrito."
 
 
+# ── 08-10-2026: cada llamada a la IA queda anotada en su análisis ───────
+# La batería de las 14:01 (código 272c2759, con el segundo intento de las
+# citas) no bajó las citas inventadas, y los análisis con cita no tardaron más:
+# no se sabía si el segundo intento se pidió, si contestó o si falló. Los
+# registros del motor solo salen por la consola. Ahora el Excel lo dice.
+MARCA_DEL_REINTENTO = "TU RESPUESTA ANTERIOR TUVO DEFECTOS CRÍTICOS"
+# La autocrítica corre después del segundo intento y puede reescribir el escrito.
+MARCA_DE_LA_AUTOCRITICA = "El dictamen que generaste tiene un score de calidad"
+BANDERAS_DEL_MOTOR = (
+    "PRIMARY_AI",
+    "QUALITY_GATE_ENABLED",
+    "TOOL_USE_HABILITADO",
+    "MULTI_AGENT_HABILITADO",
+)
+
+
+def anotar_llamadas(clase: Any) -> list[dict]:
+    """Envuelve `clase._llamar_ia` y devuelve la lista donde se anota cada llamada:
+    si era el segundo intento, cuánto tardó, qué modelo contestó y si falló."""
+    llamadas: list[dict] = []
+    original = clase._llamar_ia
+
+    async def _anotada(self, system, user, *a, **k):
+        pedido = str(user or "")
+        nota = {
+            "reintento": MARCA_DEL_REINTENTO in pedido,
+            "autocritica": MARCA_DE_LA_AUTOCRITICA in pedido,
+            "segundos": 0.0,
+            "modelo": "",
+            "error": "",
+        }
+        inicio = time.monotonic()
+        try:
+            texto, modelo = await original(self, system, user, *a, **k)
+            nota["modelo"] = str(modelo or "")
+            return texto, modelo
+        except BaseException as e:
+            nota["error"] = (f"{type(e).__name__}: {e}".strip(": "))[:300]
+            raise
+        finally:
+            nota["segundos"] = round(time.monotonic() - inicio, 1)
+            llamadas.append(nota)
+
+    clase._llamar_ia = _anotada
+    return llamadas
+
+
+# Los avisos del motor sobre el segundo intento (`glosa_service`, R-CEREBRO #1).
+# «Retry mejoró» es un aviso informativo que puede no salir; si el segundo
+# intento contestó y no hay «no mejoró» ni un fallo, el motor se quedó con él.
+AVISOS_DEL_REINTENTO = (
+    "Retry no mejoró",
+    "Retry IA por validación falló",
+    "Validación post-gen no aplicada",
+    "[AUTO-CRITICA] el refinamiento metió",
+    "[AUTO-CRITICA] refinamiento falló",
+    "[AUTO-CRITICA] respuesta sin <argumento>",
+)
+
+
+def anotar_avisos(nombre_del_logger: str = "motor_glosas") -> list[str]:
+    """Junta, mientras corre la batería, los avisos del motor sobre el reintento."""
+    avisos: list[str] = []
+
+    class _Avisos(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            try:
+                mensaje = record.getMessage()
+            except Exception:  # noqa: BLE001 — un aviso mal armado no tumba la batería
+                return
+            if any(a in mensaje for a in AVISOS_DEL_REINTENTO):
+                avisos.append(re.sub(r"\s+", " ", mensaje)[:4000])
+
+    logging.getLogger(nombre_del_logger).addHandler(_Avisos(level=logging.WARNING))
+    return avisos
+
+
+def segundo_intento(llamadas: list[dict], avisos: list[str] | None = None) -> str:
+    """Lo que pasó con el segundo intento de un análisis, en palabras."""
+    avisos = avisos or []
+    apagada = [a for a in avisos if "Validación post-gen no aplicada" in a]
+    pedidos = [ll for ll in llamadas if ll.get("reintento")]
+    if not pedidos:
+        if apagada:
+            return (
+                "no se pidió: la validación se apagó ("
+                + apagada[0][:200]
+                + ")"
+                + (_lo_de_la_autocritica(llamadas, avisos))
+            )
+        return "no se pidió" + _lo_de_la_autocritica(llamadas, avisos)
+    partes = []
+    for ll in pedidos:
+        if ll.get("error"):
+            partes.append(f"se pidió y falló en {ll['segundos']:.0f} s: {ll['error'][:150]}")
+        else:
+            partes.append(
+                f"se pidió y contestó {ll.get('modelo') or '?'} en {ll['segundos']:.0f} s"
+            )
+    no_mejoro = [a for a in avisos if "Retry no mejoró" in a]
+    fallo = [a for a in avisos if "Retry IA por validación falló" in a]
+    if no_mejoro:
+        partes.append("el motor se quedó con la primera: " + no_mejoro[0].split("—", 1)[-1])
+    elif fallo:
+        partes.append("el reintento falló: " + fallo[0][:200])
+    elif all(not ll.get("error") for ll in pedidos):
+        partes.append("el motor se quedó con la segunda")
+    return "; ".join(partes) + _lo_de_la_autocritica(llamadas, avisos)
+
+
+def _lo_de_la_autocritica(llamadas: list[dict], avisos: list[str]) -> str:
+    autocritica = [ll for ll in llamadas if ll.get("autocritica")]
+    if not autocritica:
+        return ""
+    if any("el refinamiento metió" in a for a in avisos):
+        return "; la autocrítica lo reescribió con citas graves y se descartó"
+    if any("respuesta sin <argumento>" in a for a in avisos):
+        return "; la autocrítica contestó sin un escrito utilizable y se descartó"
+    if any("refinamiento falló" in a for a in avisos) or any(ll.get("error") for ll in autocritica):
+        return "; la autocrítica falló"
+    return "; después la autocrítica lo reescribió"
+
+
+def resumen_de_los_reintentos(filas: list[dict]) -> str:
+    """Un renglón para el Resumen: cuántos segundos intentos hubo y cómo les fue."""
+    con_registro = [f for f in filas if "llamadas_ia" in f]
+    if not con_registro:
+        return ""
+    pedidos = [ll for f in con_registro for ll in f["llamadas_ia"] if ll.get("reintento")]
+    fallaron = [ll for ll in pedidos if ll.get("error")]
+    analisis = sum(1 for f in con_registro if any(ll.get("reintento") for ll in f["llamadas_ia"]))
+    renglon = (
+        f"Segundos intentos: se pidieron en {analisis} de {len(con_registro)} análisis; "
+        f"contestaron {len(pedidos) - len(fallaron)}, fallaron {len(fallaron)}."
+    )
+    if fallaron:
+        comun = Counter(ll["error"].split(":")[0] for ll in fallaron).most_common(1)[0]
+        renglon += f" El error más común: {comun[0]} ({comun[1]})."
+    return renglon
+
+
 def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) -> Analizador:
     """Apunta el motor a una copia de la base y devuelve cómo analizar un caso.
 
@@ -977,6 +1132,9 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
 
         gs.GlosaService._llamar_ia = _sin_ia
 
+    llamadas = anotar_llamadas(gs.GlosaService)
+    avisos = anotar_avisos()
+
     db = database.SessionLocal()
     try:
         usuario = (
@@ -997,6 +1155,13 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
     servicio = get_glosa_service()
 
     async def analizar(caso: dict, factura: str) -> dict:
+        desde, desde_avisos = len(llamadas), len(avisos)
+        corrida = await _analizar_uno(caso, factura)
+        corrida["llamadas_ia"] = llamadas[desde:]
+        corrida["avisos_del_reintento"] = avisos[desde_avisos:]
+        return corrida
+
+    async def _analizar_uno(caso: dict, factura: str) -> dict:
         db = database.SessionLocal()
         try:
             yo = db.get(UsuarioRecord, usuario_id)
@@ -1217,7 +1382,10 @@ def main(argv: list[str] | None = None) -> int:
         "Batería de prueba de la IA — Motor de Glosas HUS (casos inventados, sin pacientes)",
         f"Corrida «{nombre}» · {datetime.now():%d-%m-%Y %H:%M} · {len(filas)} análisis · {minutos:.0f} min",
         f"Código del motor: {codigo or 'no se pudo saber'}",
+        "Banderas del motor: "
+        + " · ".join(f"{b}={os.environ.get(b, '') or '(sin poner)'}" for b in BANDERAS_DEL_MOTOR),
         *retomada,
+        *[r for r in [resumen_de_los_reintentos(filas)] if r],
         "Quién escribió: " + "; ".join(f"{m} ×{n}" for m, n in modelos.most_common()),
         "«Fallas que el motor NO frenó» = el escrito tenía el defecto y el motor no lo marcó NO LISTO.",
     ]

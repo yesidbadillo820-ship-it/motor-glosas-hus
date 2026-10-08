@@ -11969,6 +11969,25 @@ def _valor_sin_formato_claro(valor) -> str:
     return cifra
 
 
+def _cuantas_citas_graves(texto: str, *, eps: str, evidencia, user_prompt: str) -> int:
+    """Cuántos hallazgos graves distintos trae el revisor de citas en `texto`,
+    con la evidencia leída y los soportes que la IA recibió (08-10-2026)."""
+    from app.services.validador_dictamen import defectos_de_la_revision_de_citas
+
+    recibidos = None
+    try:
+        from app.services.extractor_folios import documentos_a_la_vista
+
+        recibidos = documentos_a_la_vista(user_prompt)
+    except Exception as e:  # noqa: BLE001 — sin la lista, el revisor no opina de soportes
+        logger.debug(f"[AUTO-CRITICA] soportes recibidos: {e}")
+    return len(
+        defectos_de_la_revision_de_citas(
+            texto, eps=eps, evidencia=evidencia, documentos_recibidos=recibidos
+        )
+    )
+
+
 def _es_falta_de_cuota(e: BaseException) -> bool:
     """¿El proveedor dijo «se le acabó el cupo» (429 / quota / rate limit)?
 
@@ -14542,13 +14561,19 @@ class GlosaService:
                                 res_ia = res_retry
                                 modelo_usado = _modelo_retry
                             else:
+                                # 08-10-2026: con qué defectos venía cada una, para
+                                # saber por qué se descartó el segundo intento.
                                 logger.warning(
-                                    "[VALIDACION-IA] Retry no mejoró — usando primera respuesta"
+                                    "[VALIDACION-IA] Retry no mejoró — usando primera respuesta "
+                                    f"(primera: {resumen_defectos(_defectos)['reglas']}; "
+                                    f"segunda: {resumen_defectos(_defectos_retry)['reglas']})"
                                 )
                         except Exception as _e:
                             logger.warning(f"Retry IA por validación falló: {_e}")
                 except Exception as _e:
-                    logger.debug(f"Validación post-gen no aplicada: {_e}")
+                    # 08-10-2026: antes era un aviso de depuración, que nadie ve;
+                    # con él se apagaba en silencio toda la validación del escrito.
+                    logger.warning(f"[VALIDACION-IA] Validación post-gen no aplicada: {_e}")
 
             # ═══════════════════════════════════════════════════════════
             #  Mejora #3 (jun-2026) — Salida estructurada incremental.
@@ -15181,13 +15206,19 @@ class GlosaService:
                             f"- {d.get('nombre', '?')}: {d.get('mensaje', '')}"
                             for d in _defectos[:5]
                         )
+                        # 08-10-2026 (D7): en esta llamada la IA no tiene el
+                        # texto de las normas; una cita entre comillas que
+                        # agregue aquí sale inventada.
                         _refine_prompt = (
                             f"El dictamen que generaste tiene un score de calidad de {_score_val}/100. "
                             f"Los problemas detectados son:\n{_feedback_items}\n\n"
                             f"Dictamen actual:\n{_texto_eval}\n\n"
                             f"Reescríbelo corrigiendo EXACTAMENTE esos problemas. "
                             f"Usa el mismo formato XML con <argumento>...</argumento>. "
-                            f"No cambies el fondo legal; solo mejora la estructura y el cumplimiento."
+                            f"No cambies el fondo legal; solo mejora la estructura y el cumplimiento. "
+                            f"No agregues texto entre comillas ni le atribuyas a una norma lo que "
+                            f"no está en el dictamen actual: aquí no tienes el texto de las normas. "
+                            f"Si nombras una norma, hazlo sin comillas."
                         )
                         _sys_refine = (
                             "Eres un revisor de calidad de dictámenes médicos del ESE HUS. "
@@ -15222,6 +15253,7 @@ class GlosaService:
                             _arg_refinado = _con_guiones_normales(
                                 self._xml("argumento", _res_refinado, "")
                             )
+                            _arg_antes_del_refinamiento = arg_ia
                             if _arg_refinado and len(_arg_refinado) > 100:
                                 # 30-09-2026: la limpieza de la ficha de campos
                                 # (GL-4679, 29-09) cubría solo la primera
@@ -15265,10 +15297,41 @@ class GlosaService:
                                     codigo=codigo_det,
                                     valor=valor_raw,
                                 )
-                                logger.info(
-                                    f"[AUTO-CRITICA] score={_score_val}→refinado "
-                                    f"({len(_defectos)} defectos corregidos) "
-                                    f"via {_modelo_refinado}"
+                                # 08-10-2026: la versión reescrita no puede traer
+                                # más hallazgos graves de citas que la de antes
+                                # (batería 272c2759: la autocrítica deshacía el
+                                # segundo intento de las citas).
+                                # El pedido se lee aquí: dentro de una expresión
+                                # generadora, locals() es el de la expresión.
+                                _pedido_a_la_ia = str(locals().get("user_prompt") or "")
+                                _graves_antes, _graves_despues = (
+                                    _cuantas_citas_graves(
+                                        _t,
+                                        eps=str(data.eps or ""),
+                                        evidencia=_evidencia_leida,
+                                        user_prompt=_pedido_a_la_ia,
+                                    )
+                                    for _t in (_arg_antes_del_refinamiento, arg_ia)
+                                )
+                                if _graves_despues > _graves_antes:
+                                    arg_ia = _arg_antes_del_refinamiento
+                                    logger.warning(
+                                        "[AUTO-CRITICA] el refinamiento metió hallazgos graves "
+                                        f"de citas ({_graves_antes} → {_graves_despues}): se "
+                                        "queda el escrito anterior"
+                                    )
+                                else:
+                                    logger.info(
+                                        f"[AUTO-CRITICA] score={_score_val}→refinado "
+                                        f"({len(_defectos)} defectos corregidos) "
+                                        f"via {_modelo_refinado}"
+                                    )
+                            else:
+                                # 08-10-2026: antes se descartaba en silencio.
+                                logger.warning(
+                                    "[AUTO-CRITICA] respuesta sin <argumento> utilizable "
+                                    f"({len(_arg_refinado or '')} caracteres): se queda el "
+                                    "escrito anterior"
                                 )
                         except Exception as _e_ref:
                             logger.warning(f"[AUTO-CRITICA] refinamiento falló: {_e_ref}")
@@ -19730,8 +19793,9 @@ class GlosaService:
             "   P2 REFUTACION (60-100 palabras): inicia con 'LA AFIRMACION DE LA AUDITORIA DE "
             "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas.\n"
             "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales con su numero exacto "
-            "(Art. X Ley YYYY/AAAA). Si tienes CLAUSULAS DEL CONTRATO en el prompt, CITALAS "
-            "TEXTUALMENTE entre comillas con su numero.\n"
+            "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
+            "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "
+            "CONTRATO], con su numero; lo demas se nombra sin comillas (D7, 08-10-2026).\n"
             "   P4 PETICION + ESCALERA: 'EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE "
             "EL LEVANTAMIENTO DE LA GLOSA [CODIGO] Y EL RECONOCIMIENTO INTEGRO. LA ENTIDAD "
             "CUENTA CON 10 DIAS HABILES (ART. 57 LEY 1438/2011). COMUNICACIONES: "

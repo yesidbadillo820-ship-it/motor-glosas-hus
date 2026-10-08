@@ -244,3 +244,97 @@ async def test_si_vuelve_a_inventar_queda_no_listo_y_la_cita_no_se_toca(monkeypa
     assert resultado.bloqueado_para_radicar
     assert any("GRAVE" in m for m in (resultado.motivos_bloqueo or []))
     assert CITA_INVENTADA in (resultado.dictamen or "")
+
+
+# ── 3. La batería anota lo que pasó con el segundo intento ───────────────
+# 08-10-2026, tarde: la batería de verdad con este cambio (código 272c2759)
+# no bajó las citas, y los análisis con cita no tardaron más. Nada decía si el
+# segundo intento se pidió, si contestó, si falló o si el motor lo descartó.
+# `tools/probar_ia.py` anota ahora cada llamada y los avisos del motor.
+def _pia():
+    import sys
+    from pathlib import Path
+
+    herramientas = str(Path(__file__).resolve().parents[2] / "tools")
+    if herramientas not in sys.path:
+        sys.path.insert(0, herramientas)
+    import probar_ia
+
+    return probar_ia
+
+
+async def _motor_con_registro(monkeypatch, *, primera: str, segunda: str, falla_el_reintento=False):
+    import logging
+
+    import app.services.dictamen_directo as dd
+    import app.services.glosa_service as gs
+    import app.services.soportes_autodiscovery_service as sas
+    from app.models.schemas import GlosaInput
+
+    pia = _pia()
+    for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    registro = logging.getLogger("motor_glosas")
+    monkeypatch.setattr(registro, "handlers", list(registro.handlers))
+
+    async def fake(self, system, user, eps="", codigo="", **k):
+        if MARCA_REINTENTO in user:
+            if falla_el_reintento:
+                raise RuntimeError("Error code: 429 - rate_limit_exceeded")
+            return _xml(segunda), "groq/openai/gpt-oss-120b"
+        return _xml(primera), "groq/openai/gpt-oss-120b"
+
+    monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake)
+    llamadas = pia.anotar_llamadas(gs.GlosaService)
+    avisos = pia.anotar_avisos()
+    data = GlosaInput(
+        eps="SANITAS",
+        etapa="RESPUESTA A GLOSA",
+        tabla_excel=GLOSA,
+        valor_aceptado="0",
+        numero_factura="HUS9950302000",
+    )
+    resultado = await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
+    return resultado, pia.segundo_intento(llamadas, avisos), llamadas
+
+
+@pytest.mark.asyncio
+async def test_la_bateria_dice_que_el_motor_se_quedo_con_la_segunda(monkeypatch):
+    _, dice, llamadas = await _motor_con_registro(
+        monkeypatch, primera=ESCRITO_CON_CITA, segunda=ESCRITO_LIMPIO
+    )
+    assert [ll["reintento"] for ll in llamadas].count(True) == 1
+    assert "se pidió y contestó groq/openai/gpt-oss-120b" in dice
+    assert dice.endswith("el motor se quedó con la segunda")
+
+
+@pytest.mark.asyncio
+async def test_la_bateria_dice_por_que_se_quedo_con_la_primera(monkeypatch):
+    _, dice, _ = await _motor_con_registro(
+        monkeypatch, primera=ESCRITO_CON_CITA, segunda=ESCRITO_CON_CITA
+    )
+    assert "el motor se quedó con la primera" in dice
+    assert "revision_de_citas_cita_literal_falsa" in dice  # con qué venía cada una
+
+
+@pytest.mark.asyncio
+async def test_la_bateria_dice_que_el_segundo_intento_fallo(monkeypatch):
+    """Un 429 de Groq: la llamada falla rápido y queda la primera respuesta."""
+    resultado, dice, llamadas = await _motor_con_registro(
+        monkeypatch, primera=ESCRITO_CON_CITA, segunda=ESCRITO_LIMPIO, falla_el_reintento=True
+    )
+    (reintento,) = [ll for ll in llamadas if ll["reintento"]]
+    assert "429" in reintento["error"]
+    assert "se pidió y falló" in dice and "el reintento falló" in dice
+    assert CITA_INVENTADA in (resultado.dictamen or "")
+
+
+def test_la_marca_del_reintento_es_la_del_motor():
+    """La batería reconoce el segundo intento por esta frase del motor."""
+    from app.services.validador_dictamen import construir_instruccion_retry
+
+    instruccion = construir_instruccion_retry([{"regla": "x", "mensaje": "y"}])
+    assert _pia().MARCA_DEL_REINTENTO in instruccion

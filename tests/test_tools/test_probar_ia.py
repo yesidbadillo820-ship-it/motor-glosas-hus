@@ -890,3 +890,117 @@ def test_avisa_de_todas_las_copias_que_ya_no_se_pueden_seguir(tmp_path, monkeypa
     salida = capsys.readouterr().out
     assert "Hay 2 copia(s) de la base" in salida
     assert str(tmp_path / "20261007_bbbbbbb2" / "copia_de_la_base.db") in salida
+
+
+# ── 08-10-2026, tarde: el Excel dice qué pasó con el segundo intento ──────
+def _con_llamadas(fila: dict, llamadas: list[dict], avisos: list[str] | None = None) -> dict:
+    return {**fila, "llamadas_ia": llamadas, "avisos_del_reintento": avisos or []}
+
+
+_PRIMERA = {"reintento": False, "segundos": 14.0, "modelo": "groq/x", "error": ""}
+_SEGUNDA = {"reintento": True, "segundos": 11.0, "modelo": "groq/x", "error": ""}
+_FALLIDA = {"reintento": True, "segundos": 0.4, "modelo": "", "error": "RuntimeError: 429"}
+
+
+def test_segundo_intento_en_palabras():
+    assert pia.segundo_intento([_PRIMERA]) == "no se pidió"
+    assert pia.segundo_intento([_PRIMERA, _SEGUNDA]).endswith("el motor se quedó con la segunda")
+    no_mejoro = "[VALIDACION-IA] Retry no mejoró — usando primera respuesta (primera: ['a']; segunda: ['b'])"
+    dice = pia.segundo_intento([_PRIMERA, _SEGUNDA], [no_mejoro])
+    assert "se quedó con la primera" in dice and "segunda: ['b']" in dice
+    assert "se pidió y falló en 0 s: RuntimeError: 429" in pia.segundo_intento([_PRIMERA, _FALLIDA])
+    apagada = "[VALIDACION-IA] Validación post-gen no aplicada: NameError: x"
+    assert "la validación se apagó" in pia.segundo_intento([_PRIMERA], [apagada])
+
+
+def test_el_resumen_cuenta_los_segundos_intentos():
+    base = {"caso": "X01", "vuelta": 1}
+    filas = [
+        _con_llamadas(base, [_PRIMERA, _SEGUNDA]),
+        _con_llamadas(base, [_PRIMERA, _FALLIDA]),
+        _con_llamadas(base, [_PRIMERA]),
+    ]
+    renglon = pia.resumen_de_los_reintentos(filas)
+    assert renglon.startswith("Segundos intentos: se pidieron en 2 de 3 análisis")
+    assert "contestaron 1, fallaron 1" in renglon and "RuntimeError (1)" in renglon
+    # Filas de antes de este cambio: no hay nada que contar.
+    assert pia.resumen_de_los_reintentos([base]) == ""
+
+
+def test_el_detalle_trae_las_llamadas_al_final(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    filas = asyncio.run(
+        pia.correr([CASO_SO], _falso_motor([]), 2, tmp_path / "r.jsonl", avisar=lambda _: None)
+    )
+    filas[0] = _con_llamadas(filas[0], [_PRIMERA, _SEGUNDA])
+    filas[1] = {k: v for k, v in filas[1].items() if k != "llamadas_ia"}  # fila vieja
+    libro = openpyxl.load_workbook(pia.escribir_excel([CASO_SO], filas, tmp_path / "B.xlsx", []))
+    encabezado, uno, dos = list(libro["Detalle"].iter_rows(values_only=True))[:3]
+    assert encabezado[:8] == (
+        "Caso",
+        "Vuelta",
+        "Factura (inventada)",
+        "GL en la copia",
+        "Modelo",
+        "Segundos",
+        "NO LISTO",
+        "Error",
+    )
+    assert encabezado[-2:] == ("Llamadas a la IA", "Segundo intento")
+    assert uno[-2] == 2 and uno[-1].endswith("el motor se quedó con la segunda")
+    assert dos[-1] == "sin registro"
+
+
+def test_el_encabezado_trae_las_banderas_del_motor(tmp_path, monkeypatch):
+    openpyxl = pytest.importorskip("openpyxl")
+    monkeypatch.setenv("QUALITY_GATE_ENABLED", "1")
+    monkeypatch.delenv("TOOL_USE_HABILITADO", raising=False)
+    carpeta = _main_con_motor_falso(tmp_path, monkeypatch, _falso_motor([]))
+    libro = openpyxl.load_workbook(carpeta / "BATERIA_IA_20261007.xlsx")
+    textos = [c for (c, *_) in libro["Resumen"].iter_rows(values_only=True) if c]
+    (banderas,) = [t for t in textos if t.startswith("Banderas del motor: ")]
+    assert "QUALITY_GATE_ENABLED=1" in banderas
+    assert "TOOL_USE_HABILITADO=(sin poner)" in banderas
+
+
+def test_el_segundo_intento_dice_lo_que_hizo_la_autocritica():
+    """La autocrítica corre después del segundo intento y puede reescribir el
+    escrito (08-10-2026: le pedía a la IA una cita entre comillas)."""
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 5.0,
+        "modelo": "g",
+        "error": "",
+    }
+    dice = pia.segundo_intento([_PRIMERA, _SEGUNDA, autocritica])
+    assert dice.endswith("el motor se quedó con la segunda; después la autocrítica lo reescribió")
+    descartada = "[AUTO-CRITICA] el refinamiento metió hallazgos graves de citas (0 → 1)"
+    assert pia.segundo_intento([_PRIMERA, autocritica], [descartada]) == (
+        "no se pidió; la autocrítica lo reescribió con citas graves y se descartó"
+    )
+
+
+def test_el_aviso_completo_del_reintento_llega_al_excel():
+    """El aviso real mide más de 400 caracteres: se cortaba la lista de la segunda."""
+    segunda = ", ".join(["'revision_de_citas_cita_literal_falsa'"] * 12)
+    aviso = (
+        "[VALIDACION-IA] Retry no mejoró — usando primera respuesta "
+        f"(primera: ['a']; segunda: [{segunda}, 'ultimo_defecto'])"
+    )
+    assert len(aviso) > 400
+    assert "ultimo_defecto" in pia.segundo_intento([_PRIMERA, _SEGUNDA], [aviso])
+
+
+def test_la_autocritica_sin_escrito_utilizable_se_dice():
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 2.0,
+        "modelo": "g",
+        "error": "",
+    }
+    aviso = "[AUTO-CRITICA] respuesta sin <argumento> utilizable (2 caracteres): se queda el escrito anterior"
+    assert pia.segundo_intento([_PRIMERA, autocritica], [aviso]) == (
+        "no se pidió; la autocrítica contestó sin un escrito utilizable y se descartó"
+    )

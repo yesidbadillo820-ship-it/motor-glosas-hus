@@ -7307,7 +7307,8 @@ def validar_rapido_glosa(
       apertura, cups_real, sin_cifras_inventadas, normas_citadas,
       enumeracion, invitacion_conciliacion, extension,
       codigo_respuesta_coherente, contrato_mencionado, placeholders,
-      cita_literal_normativa, anti_rebatimiento.
+      anti_rebatimiento. (El de la cita literal entre comillas se retiró el
+      08-10-2026: contradecía el D7.)
 
     Devuelve score 0-100, total checks, aprobados, lista detallada.
     """
