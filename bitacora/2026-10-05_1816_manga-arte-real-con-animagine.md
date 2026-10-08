@@ -888,6 +888,27 @@ cinco viñetas a reintento.**
   hizo falta, así que sigue sin probarse de verdad.
 - A las 22:52 terminó la tanda a y arrancó la de Catalina: 9 viñetas en
   modo rápido, unas 9,3 horas.
+- **Tercera traba de memoria, a las 22:57, arreglada a las 23:01:**
+  - **Qué pasó:** con la tanda nueva, el generador arrancó en limpio. El
+    modelo y la cara de referencia ya ocupaban 12,1 GB de un tope de
+    13,36. Para dibujar la 2.1 (768x1344) pedía 1,07 GB más un margen de
+    0,15, y había 1,22: se quedó esperando sin fin.
+  - **Por qué antes no pasaba:** en la tanda a el proceso venía usado, y
+    la memoria que ya tenía contaba como disponible.
+  - **Qué dicen las medidas:** el cálculo no exagera. La 10.2, del mismo
+    tamaño y con cara, llegó a 13,21 GB al decodificar la imagen y pasó
+    tres veces con 0,15 GB de sobra. Si no se arreglaba, cada viñeta con
+    cara iba a esperar 30 minutos y quedar pendiente: la tanda entera,
+    unas 4,5 horas perdidas.
+  - **Arreglo en `cap1/gen/generador.py`:** `MARGEN_GB` pasa de 0,15 a
+    0,10, con la medida anotada en el código. No se achicaron los
+    mosaicos de la decodificación: habrían cambiado un poco las imágenes
+    respecto de la tanda a. Se relanzaron las tandas b y c, y la 2.1
+    arrancó con 1,4 GB libres.
+  - **Ojo desde ahora:** tras el reinicio de la sesión, mis comandos
+    corren en otro grupo de memoria. El generador relanzado quedó en el
+    mismo grupo que ellos. Mientras dibuje, nada pesado en la terminal:
+    ni la batería de pruebas, ni el navegador de prueba.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
