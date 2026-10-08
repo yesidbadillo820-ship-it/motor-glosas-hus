@@ -3794,9 +3794,11 @@ def _parrafo_de_tarifa_del_motor(
     fecha_servicio,
     valor_objetado: str,
     ficha_contrato: Optional[dict] = None,
-) -> str:
-    """El párrafo de tarifa que el motor pega antes de la petición, con la cuenta
-    del anexo o de la tabla SOAT cuando la tiene (`cuenta_de_tarifa`).
+) -> tuple[str, object]:
+    """(el párrafo, la cuenta): el párrafo de tarifa que el motor pega antes de
+    la petición, con la cuenta del anexo o de la tabla SOAT cuando la tiene
+    (`cuenta_de_tarifa`). La cuenta se devuelve porque más abajo se mira si le
+    da la razón a la entidad (`_cuenta_tarifa`).
 
     08-10-2026: una sola función para armarlo, porque también se pregunta en el
     segundo intento, antes de que la IA conteste: si el motor va a poner la
@@ -3815,7 +3817,7 @@ def _parrafo_de_tarifa_del_motor(
         fecha_servicio=fecha_servicio,
         valor_objetado=valor_objetado,
     )
-    return _parrafo_tarifario_determinista(
+    parrafo = _parrafo_tarifario_determinista(
         texto_glosa,
         ficha_contrato,
         valor_objetado,
@@ -3824,6 +3826,7 @@ def _parrafo_de_tarifa_del_motor(
         codigo=str(codigo or ""),
         cuenta=cuenta,
     )
+    return parrafo, cuenta
 
 
 def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
@@ -14500,7 +14503,7 @@ class GlosaService:
                                         eps=str(data.eps or ""),
                                         fecha_servicio=_fecha_servicio,
                                         valor_objetado=str(valor_raw or ""),
-                                    )
+                                    )[0]
                                     or ""
                                 )
                             except Exception as _e_pp:
@@ -15012,7 +15015,7 @@ class GlosaService:
                 if arg_ia and (
                     _es_ta_pt or (_una_sola_causal and _la_glosa_objeta_plata(texto_base))
                 ):
-                    _parr_tar = _parrafo_de_tarifa_del_motor(
+                    _parr_tar, _cuenta_tarifa = _parrafo_de_tarifa_del_motor(
                         texto_base,
                         info_tarifa,
                         str(codigo_det or ""),

@@ -274,7 +274,7 @@ async def test_la_tarifa_sin_cifra_se_le_devuelve_a_la_ia(monkeypatch):
     el segundo intento le pide a la IA quitar la afirmación."""
     import app.services.glosa_service as gs
 
-    monkeypatch.setattr(gs, "_parrafo_de_tarifa_del_motor", lambda *a, **k: "")
+    monkeypatch.setattr(gs, "_parrafo_de_tarifa_del_motor", lambda *a, **k: ("", None))
     glosa = (
         "TA0801 - EL VALOR FACTURADO SUPERA LA TARIFA PACTADA - CUPS 883101 - RESONANCIA "
         "MAGNETICA DE CEREBRO - Valor objetado: $ 1.234.500"
@@ -313,7 +313,8 @@ async def test_si_el_motor_pone_la_cuenta_no_se_le_pide_a_la_ia(monkeypatch):
         "_parrafo_de_tarifa_del_motor",
         lambda *a, **k: (
             "LA TARIFA DEL SERVICIO CONSTA EN EL ANEXO TARIFARIO DEL CONTRATO: $ 1.300.000. "
-            "EL VALOR FACTURADO, $ 1.234.500, NO LA SUPERA."
+            "EL VALOR FACTURADO, $ 1.234.500, NO LA SUPERA.",
+            None,
         ),
     )
     glosa = (
