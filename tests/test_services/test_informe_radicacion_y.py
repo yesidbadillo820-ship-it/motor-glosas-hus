@@ -83,7 +83,7 @@ class TestLaRuta:
     def test_septiembre_no_trae_el_ano(self):
         u = self._u(rf"{SEP}\DISPENSARIO\LILIANA\ENV-233845-OKDGH\HOSPITALARIO\HUS900003\x.pdf")
         assert (u.mes, u.anio, u.persona) == ("SEPTIEMBRE", None, "LILIANA")
-        assert "no dice el año" in u.mes_texto
+        assert u.mes_texto == "SEPTIEMBRE (sin año)"
 
     def test_carpetas_por_fecha_no_son_persona(self):
         u = self._u(
@@ -419,13 +419,22 @@ class TestElInforme:
         ruta = tmp_path / "salida" / "INFORME.xlsx"
         inf.escribir_excel(datos, ruta)
         wb = load_workbook(ruta, read_only=True)
-        assert wb.sheetnames[:4] == ["RESUMEN", "POR_ENTIDAD", "POR_QUIEN", "POR_MES"]
-        assert {"FACTURAS", "TIPIFICACION", "GLOSADAS_Y_DEVUELTAS", "NO_CRUZAN", "NORMA"} <= set(
-            wb.sheetnames
-        )
-        filas = list(wb["FACTURAS"].iter_rows(values_only=True))
-        assert len(filas) == 6  # encabezado + 5 facturas
-        quienes = {r[0] for r in list(wb["POR_QUIEN"].iter_rows(values_only=True))[1:]}
+        assert wb.sheetnames == [
+            "RESUMEN",
+            "RADICADAS",
+            "GLOSADAS",
+            "RATIFICADAS",
+            "DEVUELTAS",
+            "POR_ENTIDAD",
+            "POR_QUIEN",
+            "POR_MES",
+            "SOPORTES_MAL_NOMBRADOS",
+            "PARA_REVISAR",
+            "NORMA_Y_FUENTES",
+        ]
+        filas = list(wb["RADICADAS"].iter_rows(values_only=True))
+        assert len(filas) == 7  # título + encabezado + 5 facturas
+        quienes = {r[0] for r in list(wb["POR_QUIEN"].iter_rows(values_only=True))[2:]}
         assert {"KARIN", "LILIANA", "CARPETA COMPARTIDA DE FACTURACIÓN"} <= quienes
 
     def test_indice_vacio_dice_por_que(self, tmp_path, db):
@@ -1097,7 +1106,7 @@ class TestLasCifrasSegunLaRevision:
         inf.escribir_excel(datos, ruta)
         lados = {
             r[0]
-            for r in load_workbook(ruta, read_only=True)["NO_CRUZAN"].iter_rows(values_only=True)
+            for r in load_workbook(ruta, read_only=True)["PARA_REVISAR"].iter_rows(values_only=True)
         }
         assert "Notificada en Z:, sin carpeta de mes en Y:" in lados
 
@@ -1225,3 +1234,454 @@ class TestElIndiceSegunLaRevision:
         otro = SoportesIndexer(raiz=str(raiz))
         e = otro.lookup("HUS900092", auto_rebuild=False)[0]
         assert (e["mes"], e["eps"]) == ("SEPTIEMBRE", "DISPENSARIO")
+
+
+# ── El Excel más claro (08-10-2026) ─────────────────────────────────────────
+#
+# Yesid, con el primer informe real en la mano: «ayúdame a que sea más
+# entendible sin tanto ruido visual». Estas pruebas cuidan lo que se le quitó.
+
+
+def _excel_con_z(servidor, db, notificaciones, tmp_path):
+    idx = SoportesIndexer(raiz=str(servidor))
+    idx.rebuild()
+    datos = inf.armar_informe(
+        db,
+        list(idx.todas_las_entradas()),
+        str(servidor),
+        idx.stats(),
+        True,
+        carpeta_notif=str(notificaciones),
+    )
+    ruta = tmp_path / "claro.xlsx"
+    inf.escribir_excel(datos, ruta)
+    return datos, ruta
+
+
+def _hoja(ruta, nombre):
+    """(título de la fila 1, encabezado de la fila 2, renglones de datos)."""
+    filas = list(load_workbook(ruta, read_only=True)[nombre].iter_rows(values_only=True))
+    return filas[0][0], list(filas[1]), filas[2:]
+
+
+class TestElExcelClaro:
+    def test_una_sola_cifra_de_glosa_a_la_vista(self, servidor, db, notificaciones, tmp_path):
+        """Con Z: leída, la columna «Glosado» es la notificada (150.000), no la
+        del motor (200.000); la del motor queda plegada con su propio nombre."""
+        _, ruta = _excel_con_z(servidor, db, notificaciones, tmp_path)
+        ws = load_workbook(ruta)["RADICADAS"]
+        enc = [c.value for c in ws[2]]
+        assert enc.count("Glosado") == 1
+        fila = next(r for r in ws.iter_rows(min_row=3, values_only=True) if r[0] == "HUS900001")
+        assert fila[enc.index("Glosado")] == 150_000
+        col_motor = enc.index("Glosado (motor)") + 1
+        plegadas = [
+            d
+            for d in ws.column_dimensions.values()
+            if d.hidden and d.min and d.min <= col_motor <= d.max
+        ]
+        assert plegadas and plegadas[0].outline_level == 1
+
+    def test_sin_z_las_cifras_son_las_del_motor_y_se_dice(self, servidor, db, tmp_path):
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "sin_z.xlsx"
+        inf.escribir_excel(datos, ruta)
+        textos = [
+            str(c)
+            for r in load_workbook(ruta, read_only=True)["RESUMEN"].iter_rows(values_only=True)
+            for c in r
+            if c
+        ]
+        assert any("Z: no se leyó" in t for t in textos)
+        _t, enc, cuerpo = _hoja(ruta, "RADICADAS")
+        fila = next(r for r in cuerpo if r[0] == "HUS900001")
+        assert fila[enc.index("Glosado")] == 200_000
+
+    def test_mal_nombrados_solo_trae_lo_que_no_cumple(self, servidor, db, tmp_path):
+        """Las observaciones (el .PDF en mayúscula, el FEV con un espacio) no
+        van en la lista; FACTURA.pdf sí, con un motivo corto."""
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "malos.xlsx"
+        inf.escribir_excel(datos, ruta)
+        titulo, enc, cuerpo = _hoja(ruta, "SOPORTES_MAL_NOMBRADOS")
+        archivos = {r[enc.index("Archivo")] for r in cuerpo}
+        assert "CRC_900006037_HUS900002.PDF" not in archivos
+        assert "FEV_900006037_ HUS900005.pdf" not in archivos
+        fac = next(r for r in cuerpo if r[enc.index("Archivo")] == "FACTURA.pdf")
+        assert fac[enc.index("Qué tiene")] == "Sin abreviatura del Anexo 2"
+        no_cumple = sum(1 for t in datos["tipificacion"] if t["estado"] == inf.ESTADO_NO_CUMPLE)
+        assert len(cuerpo) == no_cumple
+        assert titulo.startswith(f"SOPORTES MAL NOMBRADOS: {no_cumple} archivos")
+
+    def test_los_numeros_de_las_notas_van_como_en_colombia(self):
+        assert inf._es(2676) == "2.676"
+        assert inf._es(112_321) == "112.321"
+        assert inf._es(10.04, 1) == "10,0"
+        assert inf._es(0) == "0"
+        assert inf._pesos(42_516_082_922.3) == "$ 42.516.082.922"
+        assert inf._pct(1, 3) == "33,3 %" and inf._pct(1, 0) == "0 %"
+
+    def test_se_imprime_horizontal_y_a_una_pagina_de_ancho(self, servidor, db, tmp_path):
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "imprimir.xlsx"
+        inf.escribir_excel(datos, ruta)
+        wb = load_workbook(ruta)
+        for nombre in ("RESUMEN", "POR_ENTIDAD", "RADICADAS", "GLOSADAS"):
+            ws = wb[nombre]
+            assert ws.page_setup.orientation == "landscape", nombre
+            assert ws.sheet_properties.pageSetUpPr.fitToPage, nombre
+            assert ws.page_setup.fitToWidth == 1, nombre
+        assert wb["RADICADAS"].print_title_rows.replace("$", "") == "1:2"
+
+    def test_por_entidad_empieza_por_el_total(self, servidor, db, tmp_path):
+        datos = _informe(servidor, db)
+        ruta = tmp_path / "total.xlsx"
+        inf.escribir_excel(datos, ruta)
+        _t, enc, cuerpo = _hoja(ruta, "POR_ENTIDAD")
+        assert cuerpo[0][0] == "TOTAL" and cuerpo[0][1] == len(datos["facturas"])
+        assert sum(r[1] for r in cuerpo[1:]) == cuerpo[0][1]
+        assert enc[1:4] == ["Radicadas", "Valor radicado", "Glosadas"]
+
+    def test_sin_datos_tambien_sale(self, tmp_path):
+        ruta = tmp_path / "vacio.xlsx"
+        inf.escribir_excel(_datos_minimos(), ruta)
+        wb = load_workbook(ruta, read_only=True)
+        assert "RESUMEN" in wb.sheetnames
+        assert len(list(wb["RADICADAS"].iter_rows(values_only=True))) == 2  # título y encabezado
+
+
+class TestElRecorridoDeLasFacturas:
+    """Yesid, 08-10-2026: «no me dice se radicaron 10.000 facturas y de estas
+    se glosaron 5000 que son tales y se ratifican 200 que son tales, que es lo
+    que yo realmente necesito»."""
+
+    def test_el_resumen_arranca_con_el_recorrido(self, servidor, db, notificaciones, tmp_path):
+        datos, ruta = _excel_con_z(servidor, db, notificaciones, tmp_path)
+        xs = datos["facturas"]
+        glosadas = {x["factura"] for x in xs if x["glosado_notif"]}
+        ratificadas = {x["factura"] for x in xs if x["ratificado_notif"]}
+        devueltas = {x["factura"] for x in xs if x["devuelta_notif"]}
+        assert "HUS900001" in glosadas & ratificadas
+        filas = list(load_workbook(ruta, read_only=True)["RESUMEN"].iter_rows(values_only=True))
+        paso = {r[0].strip(): r for r in filas if r and isinstance(r[0], str)}
+        assert paso["Radicadas"][1] == len(xs)
+        assert paso["de ellas, glosadas (glosa inicial)"][1] == len(glosadas)
+        assert paso["de ellas, glosadas (glosa inicial)"][4] == sum(x["glosado_notif"] for x in xs)
+        assert paso["de ellas, ratificadas"][1] == len(ratificadas)
+        assert paso["de ellas, devueltas"][1] == len(devueltas)
+
+    def test_cada_paso_tiene_la_lista_de_cuales(self, servidor, db, notificaciones, tmp_path):
+        datos, ruta = _excel_con_z(servidor, db, notificaciones, tmp_path)
+        xs = datos["facturas"]
+        for hoja, campo in (
+            ("GLOSADAS", "glosado_notif"),
+            ("RATIFICADAS", "ratificado_notif"),
+            ("DEVUELTAS", "devuelta_notif"),
+        ):
+            titulo, _enc, cuerpo = _hoja(ruta, hoja)
+            esperadas = {x["factura"] for x in xs if x[campo]}
+            assert {r[0] for r in cuerpo} == esperadas, hoja
+            assert titulo.startswith(f"{hoja}: {len(esperadas)} de las {len(xs)} facturas"), hoja
+
+    def test_el_resumen_lleva_a_cada_lista(self, servidor, db, notificaciones, tmp_path):
+        _d, ruta = _excel_con_z(servidor, db, notificaciones, tmp_path)
+        ws = load_workbook(ruta)["RESUMEN"]
+        destinos = {
+            c.hyperlink.location for fila in ws.iter_rows() for c in fila if c.hyperlink is not None
+        }
+        for hoja in ("RADICADAS", "GLOSADAS", "RATIFICADAS", "DEVUELTAS", "POR_ENTIDAD"):
+            assert f"'{hoja}'!A1" in destinos, hoja
+
+    def test_por_entidad_cuenta_facturas_glosadas_y_ratificadas(
+        self, servidor, db, notificaciones, tmp_path
+    ):
+        datos, ruta = _excel_con_z(servidor, db, notificaciones, tmp_path)
+        _t, enc, cuerpo = _hoja(ruta, "POR_ENTIDAD")
+        total = cuerpo[0]
+        xs = datos["facturas"]
+        assert total[enc.index("Glosadas")] == sum(1 for x in xs if x["glosado_notif"])
+        assert total[enc.index("Ratificadas")] == sum(1 for x in xs if x["ratificado_notif"])
+
+
+# ── Lo que mostró la primera corrida real (08-10-2026, 15:59) ───────────────
+#
+# Tres agentes revisaron el Excel real (112.321 facturas) contra los listados
+# de Y:. Rutas y nombres copiados de lo que encontraron; números inventados.
+
+
+class TestLoQueMostroLaCorridaReal:
+    C1 = f"{AGO}/COOSALUD/VANESSA/ENV-226689-R-C/IMG/HUS900001"
+
+    def test_numero_mal_escrito_no_crea_otra_factura(self, tmp_path, db):
+        """«CRC_900006037_HUS90001.PDF» y «HUS90001.xml» dentro de la carpeta
+        HUS900001: antes salían como la factura HUS90001 (sin DGH) y HUS900001
+        quedaba «sin XML»."""
+        datos = _mini(
+            tmp_path,
+            [
+                f"{self.C1}/HEV_900006037_HUS900001.pdf",
+                f"{self.C1}/CRC_900006037_HUS90001.PDF",
+                f"{self.C1}/HUS90001.xml",
+            ],
+            db,
+        )
+        assert [x["factura"] for x in datos["facturas"]] == ["HUS900001"]
+        f1 = _fila(datos, "HUS900001")
+        assert f1["n_archivos"] == 3
+        assert "XML" not in f1["faltan"]
+        assert f1["otros_numeros"] == "HUS90001"
+        crc = next(t for t in datos["tipificacion"] if t["archivo"].startswith("CRC"))
+        assert crc["estado"] == inf.ESTADO_NO_CUMPLE and "no es el de la carpeta" in crc["detalle"]
+        assert datos["resumen"]["numeros_mal_escritos"] == 1
+
+    def test_si_el_otro_numero_esta_en_el_dgh_no_se_junta_pero_se_marca(self, tmp_path, db):
+        """HUS900002 sí está en el DGH: su archivo dentro de la carpeta de la
+        HUS900001 no se mueve (no se adivina), pero sale NO CUMPLE."""
+        datos = _mini(
+            tmp_path,
+            [f"{self.C1}/HEV_900006037_HUS900001.pdf", f"{self.C1}/EPI_900006037_HUS900002.pdf"],
+            db,
+        )
+        assert {x["factura"] for x in datos["facturas"]} == {"HUS900001", "HUS900002"}
+        epi = next(t for t in datos["tipificacion"] if t["archivo"].startswith("EPI"))
+        assert epi["estado"] == inf.ESTADO_NO_CUMPLE
+
+    def test_sin_dgh_no_se_junta_nada(self, tmp_path, db_vacia):
+        datos = _mini(
+            tmp_path,
+            [f"{self.C1}/HEV_900006037_HUS900001.pdf", f"{self.C1}/CRC_900006037_HUS90001.PDF"],
+            db_vacia,
+        )
+        assert {x["factura"] for x in datos["facturas"]} == {"HUS900001", "HUS90001"}
+
+    @pytest.mark.parametrize(
+        "rel",
+        [
+            rf"{ABR}\ADRES\8.PAQUETE ADRES ADRES ENE-ABR 2025 -305 FACTURAS Devueltas\CUV-JSON\HUS900001_CUV.json",
+            rf"{ABR}\ADRES\8.PAQUETE ADRES ADRES ENE-ABR 2025 -305 FACTURAS Devueltas\XML\HUS900001.xml",
+            rf"{ABR}\ADRES\6.PAQUETE ADRES FEB-MAR 24-04-2026 Facturas 40 OK\EXTEMPORANEAS\ENV-1\HUS900001.pdf",
+            r"5. MAYO 2026 - SOPORTES RADICACION\UT NORSALUD PPL\Pendt Abril\ENV-2\HUS900001.pdf",
+            r"3. MARZO 2026 - SOPORTES RADICACION\FAMISANAR\JSON\HUS900001.json",
+        ],
+    )
+    def test_subcarpetas_de_paquete_no_son_quien_radico(self, rel):
+        raiz = r"\\Prime\radicacion_2026"
+        assert inf.ubicar(raiz + "\\" + rel, raiz).persona is None
+
+    def test_radicar_en_la_compartida_es_de_facturacion(self):
+        raiz = r"\\Prime\radicacion_2026"
+        rel = r"6. JUNIO 2026 - SOPORTES RADICACION\1. COMPARTIDA FACTURACION\ESCANEO\PREVISORA\RADICAR\ENV-3\HUS900001.pdf"
+        u = inf.ubicar(raiz + "\\" + rel, raiz)
+        assert u.persona is None and u.quien == "CARPETA COMPARTIDA DE FACTURACIÓN"
+
+    def test_las_personas_de_verdad_siguen(self):
+        for nombre in ("KARIN", "LILIANA", "VANESSA", "SOFIA", "CRISTHIAN", "OSCAR", "DIANA"):
+            assert inf.es_persona(nombre), nombre
+
+    def test_el_ano_al_final_no_es_parte_de_la_entidad(self):
+        assert inf.limpiar_entidad("DISPENSARIO 2024") == "DISPENSARIO"
+        assert inf.limpiar_entidad("8.PAQUETE ADRES 2025 OK") == "8.PAQUETE ADRES 2025 OK"
+
+    def test_la_carpeta_ilegible_dice_por_que(self, tmp_path):
+        existe = tmp_path / "HUS900001"
+        existe.mkdir()
+        (existe / "HEV_900006037_HUS900001.pdf").write_text("x")
+        no_existe = str(tmp_path / "ENV-236599" / "HUS568276")
+        archivos, ilegibles = inf.listar_carpetas([str(existe), no_existe])
+        assert len(archivos[str(existe)]) == 1
+        assert "Ya no existe" in ilegibles[no_existe]
+
+
+def _inicial(factura, consecutivo, valor, fecha):
+    return [
+        "KAREN",
+        fecha,
+        datetime(2026, 2, 20),
+        fecha,
+        fecha,
+        "U1 - FIDEICOMISOS",
+        factura,
+        consecutivo,
+        valor,
+        datetime(2026, 4, 1),
+        "N",
+        6,
+    ]
+
+
+class TestLaGlosaRepetida:
+    """Corrida real: 182 facturas con la glosa inicial al doble exacto. La
+    misma glosa llegó en dos entregas (13-feb y 5-mar) con otro consecutivo."""
+
+    def _leer(self, tmp_path, entregas):
+        d = tmp_path / "notif"
+        for carpeta, filas in entregas.items():
+            _libro(
+                d / carpeta / "GLOSAS.xlsx",
+                {"INICIAL": [["ENTREGA GLOSA INICIAL"], _ENC_INICIAL, *filas]},
+            )
+        return inf.leer_notificaciones(str(d))[0]
+
+    def test_en_otra_entrega_con_el_mismo_valor_se_cuenta_una_vez(self, tmp_path):
+        por = self._leer(
+            tmp_path,
+            {
+                "02 FEBRERO/13": [
+                    _inicial("HUS0000465749", "150001", 2_000_000, datetime(2026, 2, 13))
+                ],
+                "03 MARZO/05": [
+                    _inicial("HUS0000465749", "160002", 2_000_000, datetime(2026, 3, 5))
+                ],
+            },
+        )
+        d = por["465749"]
+        assert d["glosado"] == 2_000_000 and d["n_inicial"] == 2
+        assert d["repetidas"] == [f"cons. 160002 en {Path('03 MARZO', '05', 'GLOSAS.xlsx')}"]
+
+    def test_en_la_misma_entrega_se_suman(self, tmp_path):
+        f = datetime(2026, 2, 13)
+        por = self._leer(
+            tmp_path,
+            {
+                "02 FEBRERO/13": [
+                    _inicial("HUS0000465749", "150001", 300_000, f),
+                    _inicial("HUS0000465749", "150002", 300_000, f),
+                ]
+            },
+        )
+        assert por["465749"]["glosado"] == 600_000 and not por["465749"]["repetidas"]
+
+    def test_con_otro_valor_se_suman(self, tmp_path):
+        por = self._leer(
+            tmp_path,
+            {
+                "02 FEBRERO/13": [
+                    _inicial("HUS0000465749", "150001", 300_000, datetime(2026, 2, 13))
+                ],
+                "03 MARZO/05": [_inicial("HUS0000465749", "160002", 200_000, datetime(2026, 3, 5))],
+            },
+        )
+        assert por["465749"]["glosado"] == 500_000 and not por["465749"]["repetidas"]
+
+    def test_glosado_mayor_que_la_factura_se_avisa_y_no_se_recorta(self, tmp_path, db):
+        """HUS900002 vale 500.000 en el DGH; dos glosas de valor distinto suman
+        700.000. No se recorta (lo decide el auditor): se avisa."""
+        d = tmp_path / "notif"
+        _libro(
+            d / "08 AGOSTO" / "20" / "GLOSAS.xlsx",
+            {
+                "INICIAL": [
+                    ["ENTREGA GLOSA INICIAL"],
+                    _ENC_INICIAL,
+                    _inicial("HUS0000900002", "190010", 400_000, datetime(2026, 8, 20)),
+                    _inicial("HUS0000900002", "190011", 300_000, datetime(2026, 8, 20)),
+                ]
+            },
+        )
+        c = f"{AGO}/ASMETSALUD/KARIN/ENV-233507/HUS900002"
+        datos = _mini(tmp_path, [f"{c}/HEV_900006037_HUS900002.pdf"], db, str(d))
+        f2 = _fila(datos, "HUS900002")
+        assert f2["glosado_notif"] == 700_000 and f2["glosado_mayor"] == "SÍ"
+        assert datos["resumen"]["glosado_mayor"] == 1
+        ruta = tmp_path / "mayor.xlsx"
+        inf.escribir_excel(datos, ruta)
+        _t, _e, cuerpo = _hoja(ruta, "PARA_REVISAR")
+        assert any(r[0] == "Glosado mayor que el valor de la factura" for r in cuerpo)
+
+
+class TestLoObligatorioSegunLaCorridaReal:
+    """«Sin XML, RIPS o CUV» salía en 56.778 facturas del período. La mayoría
+    tenía el XML adentro de un .zip, el RIPS en TXT en la carpeta del envío, o
+    eran de NUEVA EPS con el RIPS y la validación pero sin el XML en Y:."""
+
+    def _zip(self, raiz, rel, adentro):
+        import zipfile
+
+        p = raiz / Path(rel)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(p, "w") as z:
+            for n in adentro:
+                z.writestr(n, "x")
+
+    def test_lo_que_esta_dentro_del_zip_no_falta(self, tmp_path, db_vacia):
+        c = f"{OCT}/POSITIVA/KARIN/ENV-235598-OK-C-DGH/HUS900040"
+        raiz = tmp_path / "radicacion_2026"
+        self._zip(
+            raiz,
+            f"{c}/HUS900040.zip",
+            ["HUS900040.xml", "Rips_HUS900040.json", "ResultadosMSPS_HUS900040_CUV.json"],
+        )
+        datos = _mini(tmp_path, [f"{c}/HEV_900006037_HUS900040.pdf"], db_vacia)
+        f = _fila(datos, "HUS900040")
+        assert f["faltan"] == ""
+        assert "XML dentro del .zip" in f["obligatorios_nota"]
+        assert datos["resumen"]["dentro_del_zip"] == 1
+
+    def test_un_zip_que_no_abre_no_se_da_por_faltante_sin_decirlo(self, tmp_path, db_vacia):
+        c = f"{OCT}/POSITIVA/KARIN/ENV-235598-OK-C-DGH/HUS900041"
+        datos = _mini(
+            tmp_path,
+            [f"{c}/HEV_900006037_HUS900041.pdf", f"{c}/encrypted_HUS900041.zip"],
+            db_vacia,
+        )
+        f = _fila(datos, "HUS900041")
+        assert "XML de la factura" in f["faltan"]  # no se pudo ver: sigue faltando en Y:
+        assert "No se pudo abrir" in f["obligatorios_nota"]
+        assert datos["resumen"]["zip_sin_abrir"] == 1
+
+    def test_el_rips_en_txt_del_envio_se_encuentra(self, tmp_path, db_vacia):
+        rips = f"{SEP}/1.COMPARTIDA FACTURACION/1. RIPS/POLICIA/ENV-234197-OK"
+        c = f"{SEP}/1.COMPARTIDA FACTURACION/ESCANEO/POLICIA/ENV-234197-OK/HUS900042"
+        datos = _mini(
+            tmp_path,
+            [
+                f"{c}/HEV_900006037_HUS900042.pdf",
+                f"{rips}/AF234197.TXT",
+                f"{rips}/US234197.TXT",
+                f"{rips}/CT234197.TXT",
+            ],
+            db_vacia,
+        )
+        f = _fila(datos, "HUS900042")
+        assert f["faltan"] == "XML de la factura"  # el XML sí falta de verdad
+        assert "RIPS en TXT del envío" in f["obligatorios_nota"]
+        assert "Sin CUV" in f["obligatorios_nota"]
+        assert datos["resumen"]["rips_txt_del_envio"] == 1
+
+    def test_nueva_eps_solo_sin_el_xml_lo_dice_claro(self, tmp_path, db_vacia):
+        env = f"{AGO}/NUEVA EPS/KARIN/ENV-231356-OK-C-DGH"
+        datos = _mini(
+            tmp_path,
+            [
+                f"{env}/SOPORTES/HUS900043/HEV_900006037_HUS900043.pdf",
+                f"{env}/RIPS/Rips_HUS900043.json",
+                f"{env}/RIPS/ResultadosDoker_HUS900043_1207.json",
+            ],
+            db_vacia,
+        )
+        f = _fila(datos, "HUS900043")
+        assert f["faltan"] == "XML de la factura"
+        assert "el XML no está guardado en Y:" in f["obligatorios_nota"]
+        assert datos["resumen"]["solo_falta_xml"] == 1
+
+    def test_sin_revisar_carpetas_no_se_abre_nada(self, tmp_path, db_vacia, monkeypatch):
+        llamado = []
+        monkeypatch.setattr(inf, "mirar_comprimido", lambda r: llamado.append(r) or set())
+        monkeypatch.setattr(inf, "rips_txt_por_envio", lambda *a, **k: llamado.append(a) or {})
+        raiz = tmp_path / "radicacion_2026"
+        c = f"{OCT}/POSITIVA/KARIN/ENV-1/HUS900044"
+        for r in (f"{c}/HEV_900006037_HUS900044.pdf", f"{c}/HUS900044.zip"):
+            _archivo(raiz, r)
+        idx = SoportesIndexer(raiz=str(raiz))
+        idx.rebuild()
+        inf.armar_informe(db_vacia, list(idx.todas_las_entradas()), str(raiz), idx.stats(), False)
+        assert llamado == []
+
+    def test_mirar_comprimido_casos_borde(self, tmp_path):
+        vacio = tmp_path / "vacio.zip"
+        vacio.write_bytes(b"")
+        assert inf.mirar_comprimido(str(vacio)) is None
+        assert inf.mirar_comprimido(str(tmp_path / "no_existe.zip")) is None
+        assert inf.mirar_comprimido(str(tmp_path / "x.rar")) is None
+        self._zip(tmp_path, "solo_txt.zip", ["AF1.TXT", "carpeta/US1.TXT"])
+        assert inf.mirar_comprimido(str(tmp_path / "solo_txt.zip")) == {"RIPS"}
