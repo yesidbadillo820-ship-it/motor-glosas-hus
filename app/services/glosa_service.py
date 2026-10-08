@@ -14360,6 +14360,7 @@ class GlosaService:
                         detectar_copia_gold,
                     )
                     from app.services.validador_dictamen import (
+                        defectos_de_la_revision_de_citas,
                         detectar_defectos_criticos,
                         construir_instruccion_retry,
                         resumen_defectos,
@@ -14383,6 +14384,29 @@ class GlosaService:
                         codigos_validos_extra=_codigos_extra_val,
                         evidencia=_evidencia_leida,
                     )
+                    # 08-10-2026 (decisión de Yesid, «segundo intento con la
+                    # lista») — lo grave de la revisión de citas también va al
+                    # reintento: la cita inventada, con su texto, para que la IA
+                    # la quite. Con lo mismo que la revisión final: la evidencia
+                    # leída y los soportes que de verdad recibió la IA. Si vuelve
+                    # a inventar, el escrito queda NO LISTO como antes.
+                    _recibidos_ia = None
+                    try:
+                        from app.services.extractor_folios import documentos_a_la_vista
+
+                        _recibidos_ia = documentos_a_la_vista(str(user_prompt or ""))
+                    except Exception as _e_rec_ia:
+                        logger.debug(f"[REINTENTO-CITAS] soportes recibidos: {_e_rec_ia}")
+
+                    def _defectos_de_citas(_texto: str) -> list[dict]:
+                        return defectos_de_la_revision_de_citas(
+                            _texto,
+                            eps=str(data.eps or ""),
+                            evidencia=_evidencia_leida,
+                            documentos_recibidos=_recibidos_ia,
+                        )
+
+                    _defectos.extend(_defectos_de_citas(res_ia))
                     # Mejora #7: chequear si el dictamen es copia textual
                     # de algún ejemplo Gold inyectado. Si lo es, eso es un
                     # defecto crítico equivalente y forzamos retry.
@@ -14509,7 +14533,7 @@ class GlosaService:
                                 texto_glosa=texto_base,
                                 codigos_validos_extra=_codigos_extra_val,
                                 evidencia=_evidencia_leida,
-                            )
+                            ) + _defectos_de_citas(res_retry)
                             if len(_defectos_retry) < len(_defectos):
                                 logger.info(
                                     f"[VALIDACION-IA] Retry mejoró: "
