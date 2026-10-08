@@ -134,6 +134,27 @@ Yesid; 78 escritos con Groq, 30 minutos):
   frase literal entre comillas…») se lo exige. Es la decisión D7 del plan:
   queda para Yesid.
 
+**D7, decidido por Yesid el 08-10: entre comillas, solo lo que el motor le
+entrega a la IA.**
+- Se quitó del formato del argumento la orden «incluye UNA frase literal entre
+  comillas».
+- Las demás reglas dicen ahora lo mismo:
+  - la de las normas: solo si el texto está al pie de la letra en el bloque de
+    normativa literal o en el marco normativo; de memoria, nunca;
+  - la de las cláusulas: la única excepción es el bloque de cláusulas
+    literales;
+  - la del modo blindaje de la calibración.
+- Si el texto no está, la IA nombra la norma y explica lo que dice, sin
+  comillas.
+- Esto solo se puede medir con la IA de verdad: hay que repetir la batería en
+  el PC.
+- **Por qué la batería del 08-10 corrió con el código viejo** (registro del
+  autodespliegue que mandó Yesid): la batería ocupaba el motor desde las 9:01.
+  El autodespliegue esperó un hueco hasta 60 minutos y aplicó el #923 a las
+  9:29, con la corrida ya a la mitad. Además el registro dice que no pudo
+  preguntarle a GitHub por la revisión automática («sin internet, sin
+  llave…»): revisar `data\github_token.txt` en el PC.
+
 #### PENDIENTE
 
 - **Yesid:**
@@ -146,9 +167,9 @@ Yesid; 78 escritos con Groq, 30 minutos):
   - la nota «Generado con asistencia de IA» en el papel;
   - ¿mover a «falta un dato» alguno de los motivos que siguen como NO LISTO?
 - **La advertencia de la Resolución 100** dentro del escrito.
-- **D7 (Yesid):** quitar la orden de «una frase literal entre comillas» y citar
-  entre comillas solo lo que el motor le entrega a la IA al pie de la letra.
-  Medir con la batería de verdad.
+- **D7:** hecho (ver arriba). Falta medirlo con la batería de verdad, cuando el
+  PC tenga el #927: fusionarlo, esperar a que el autodespliegue lo baje (sin la
+  batería corriendo) y entonces correr `.\tools\PROBAR_IA_NUEVA.cmd`.
 - **El PC:** confirmar que bajó el #923 y el #927 antes de la próxima corrida.
 
 #### LO QUE SIGUE

@@ -501,3 +501,45 @@ class TestLaHerramientaDeMedicion:
         (repo / "nuevo.py").write_text("y = 2\n", encoding="utf-8")
         rutas = sorted(Path(p).name for p in herramienta.archivos_del_repo(repo))
         assert rutas == [".gitignore", "nuevo.py", "versionado.py"]
+
+
+# ── D7: entre comillas, solo lo que el motor le entrega a la IA ───────────
+class TestD7LasCitasLiterales:
+    """Decisión de Yesid del 08-10-2026 (D7 del plan de octubre).
+
+    En la batería de verdad del 08-10, 26 de 78 escritos traían citas literales
+    inventadas (49 en total): «ARTÍCULO 48 DE LA LEY 100 DE 1993 DISPONE QUE…».
+    El prompt se contradecía: la regla 8.duodecies y la de los chevrones lo
+    prohibían, y el formato del argumento exigía «UNA frase literal entre
+    comillas» por cada artículo citado. Ahora todas dicen lo mismo: entre
+    comillas, solo el texto que el motor le entrega al pie de la letra (el
+    bloque de normativa literal o el de cláusulas literales del contrato).
+    """
+
+    @pytest.fixture(scope="class")
+    def base(self) -> str:
+        from app.services.glosa_ia_prompts import SYSTEM_BASE
+
+        return SYSTEM_BASE
+
+    def test_ya_no_exige_una_frase_literal_por_articulo(self, base):
+        fuente = (RAIZ / "app" / "services" / "glosa_ia_prompts.py").read_text(encoding="utf-8")
+        assert "incluye UNA frase literal entre comillas" not in fuente
+        assert "Cita literal entre comillas del BLOQUE NORMATIVA cuando aplique" not in fuente
+
+    def test_el_formato_del_argumento_dice_la_regla(self, base):
+        assert "Entre comillas va SOLO texto copiado al pie de la letra" in base
+
+    def test_las_normas_de_memoria_nunca(self, base):
+        assert "De memoria, NUNCA" in base
+        assert "nombra la" in base and "SIN comillas" in base
+
+    def test_la_clausula_del_bloque_literal_es_la_unica_excepcion(self, base):
+        assert "ÚNICA EXCEPCIÓN: la\ncláusula que viene en el bloque [CLÁUSULAS LITERALES" in base
+
+    def test_la_calibracion_tampoco_pide_comillas_de_memoria(self):
+        fuente = (RAIZ / "app" / "services" / "calibracion_dificultad.py").read_text(
+            encoding="utf-8"
+        )
+        assert "con texto literal entre comillas (no 2)" not in fuente
+        assert "Entre comillas, solo el texto que esté al pie de la" in fuente

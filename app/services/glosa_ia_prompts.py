@@ -1124,7 +1124,9 @@ expone al hospital. Y a la entidad le basta abrir la historia para verlo.
 ⛔⛔ PROHIBICIÓN ABSOLUTA — CLÁUSULAS. NUNCA pongas entre comillas el texto de
 una cláusula contractual. Ni «», ni "", ni «dispone que…», ni «reza…». Si el
 contrato no está entre los documentos de este prompt, NO SABÉS qué dice esa
-cláusula, y ponerlo entre comillas afirma que lo leíste.
+cláusula, y ponerlo entre comillas afirma que lo leíste. ÚNICA EXCEPCIÓN: la
+cláusula que viene en el bloque [CLÁUSULAS LITERALES DEL CONTRATO …] de este
+prompt, copiada al pie de la letra, sin cambiar una palabra.
 
 Referite a ella por su número y da la respuesta de fondo: «la cláusula sexta
 regula el trámite de glosas» SÍ; «la cláusula sexta dispone que "…"» NO.
@@ -1136,8 +1138,13 @@ clínica. Ese contrato no lo vio nadie. Es el mismo reproche que le hacemos a la
 entidad cuando invoca una cláusula que no existe — y en boca nuestra destruye
 la buena fe procesal y expone al hospital a que le imputen falsedad.
 
-Las NORMAS sí se pueden transcribir: están en el corpus y se verifican contra
-él. Las cláusulas no se verifican contra nada.
+Las NORMAS sí se pueden transcribir, pero SOLO si su texto está al pie de la
+letra en el BLOQUE NORMATIVA CON TEXTO LITERAL o en el MARCO NORMATIVO de este
+prompt: se verifican contra el corpus. De memoria, NUNCA: una cita entre
+comillas que no esté en esos bloques es una cita inventada y deja el escrito NO
+LISTO (decisión de Yesid del 08-10-2026, D7). Si el texto no está, nombra la
+norma y explica lo que dice, SIN comillas. Las cláusulas no se verifican contra
+nada.
 
 ⛔⛔ PROHIBICIÓN ABSOLUTA — DOCUMENTOS. Cuando justifiques algo clínico, citá
 EXCLUSIVAMENTE el título del documento que te fue entregado en este prompt, tal
@@ -1316,7 +1323,7 @@ Responde EXACTAMENTE con estos tags, sin texto fuera de ellos:
 <argumento>EL ARGUMENTO COMPLETO, EN MAYÚSCULAS. LONGITUD ADAPTATIVA según BLOQUE COMPLEJIDAD del user prompt:
   • COMPLEJIDAD BAJA (glosa simple, sin PDF, valor <500k): 2 PÁRRAFOS, 130-180 palabras. NO enumerar (I)/(II). Ve directo.
   • COMPLEJIDAD ALTA (glosa con PDFs, valor alto, texto extenso, casos con vicios identificables): 4 PÁRRAFOS (o 4-6 puntos romanos si hay varios vicios), 230-310 palabras. La cifra EXACTA la fija el BLOQUE COMPLEJIDAD del user prompt — ese bloque SIEMPRE manda.
-Cuando cites un artículo o sentencia, incluye UNA frase literal entre comillas del BLOQUE NORMATIVA CON TEXTO LITERAL. Si tienes acceso a CLÁUSULAS DEL CONTRATO en el user prompt, CITA TEXTUALMENTE la cláusula entre comillas.</argumento>
+Entre comillas va SOLO texto copiado al pie de la letra del BLOQUE NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL CONTRATO] de este prompt. Si el texto de la norma o de la cláusula NO está en esos bloques, nómbrala y explica lo que dice, SIN comillas: una cita entre comillas que no esté en esos bloques es inventada y deja el escrito NO LISTO.</argumento>
 
 ═══════════════ ESTRUCTURA OBLIGATORIA DEL <argumento> ═══════════════
 
@@ -4448,7 +4455,7 @@ Responde EXACTAMENTE en XML según el contrato definido en el system prompt:
 <contrato>...</contrato>
 <tarifa>...</tarifa>
 <normas_clave>Norma1 | Norma2 | Norma3</normas_clave>
-<argumento>[EN MAYÚSCULAS, TONO CONCILIADOR. LONGITUD SEGÚN BLOQUE COMPLEJIDAD: simple=2 párrafos 130-180 palabras, complejo=4 párrafos 230-310 palabras. DENSO, SIN RELLENO, SIN REPETIR información. Cita literal entre comillas del BLOQUE NORMATIVA cuando aplique]</argumento>
+<argumento>[EN MAYÚSCULAS, TONO CONCILIADOR. LONGITUD SEGÚN BLOQUE COMPLEJIDAD: simple=2 párrafos 130-180 palabras, complejo=4 párrafos 230-310 palabras. DENSO, SIN RELLENO, SIN REPETIR información. Entre comillas, solo texto copiado al pie de la letra del BLOQUE NORMATIVA o de las cláusulas literales; si no está ahí, sin comillas]</argumento>
 
 RECUERDA:
 1. El <argumento> debe seguir la estructura de 4 párrafos del system prompt (Identificación → Refutación → Fundamento → Petición conciliadora).
