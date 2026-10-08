@@ -103,6 +103,37 @@ objeción):
 - «Nota: Generado con asistencia de IA. Verificar antes de radicar ante la
   EPS.» sigue en el papel. Lo decide Yesid.
 
+**La batería de verdad del 08-10** (`BATERIA_IA_20261008_b2.xlsx`, que mandó
+Yesid; 78 escritos con Groq, 30 minutos):
+
+- Salieron **73 de 78 NO LISTO**, pero **con el código de antes del #923**. Se
+  nota en tres cosas:
+  - la hoja «Escritos» no trae la columna nueva;
+  - sale el motivo viejo «el documento trae instrucciones para el auditor»;
+  - sale el título viejo de tarifa.
+
+  El #923 se fusionó a las 8:26 y la corrida empezó a las 9:01: hay que
+  revisar por qué el autodespliegue no lo bajó (`data\autodeploy.log`).
+- Con las reglas nuevas, **35 de esos 73 pasarían a «listo con un dato»**. Es
+  una estimación sobre los motivos del Excel, no una corrida.
+- **Los defectos de verdad que quedan:**
+  - **26 escritos con citas literales inventadas** (49 citas): la IA pone entre
+    comillas un supuesto texto de una ley o de una cláusula, como «ARTÍCULO 48
+    DE LA LEY 100 DISPONE QUE…» o «LAS TARIFAS VIGENTES… SON DE OBLIGATORIO
+    CUMPLIMIENTO»;
+  - 18 de tarifa sin la cuenta;
+  - 4 que dicen lo que contiene un documento no adjuntado;
+  - 3 sin entidad identificada;
+  - 2 que no contestan lo objetado;
+  - 1 que niega el cobro doble sin prueba;
+  - 1 que dice que adjunta documentos y el expediente está vacío.
+- **La causa probable de las citas inventadas** es una contradicción del
+  prompt. La regla 8.duodecies y la de los chevrones prohíben poner entre
+  comillas un texto que la IA no tiene delante, y el formato del argumento
+  (`glosa_ia_prompts.py`, «Cuando cites un artículo o sentencia, incluye UNA
+  frase literal entre comillas…») se lo exige. Es la decisión D7 del plan:
+  queda para Yesid.
+
 #### PENDIENTE
 
 - **Yesid:**
@@ -115,6 +146,10 @@ objeción):
   - la nota «Generado con asistencia de IA» en el papel;
   - ¿mover a «falta un dato» alguno de los motivos que siguen como NO LISTO?
 - **La advertencia de la Resolución 100** dentro del escrito.
+- **D7 (Yesid):** quitar la orden de «una frase literal entre comillas» y citar
+  entre comillas solo lo que el motor le entrega a la IA al pie de la letra.
+  Medir con la batería de verdad.
+- **El PC:** confirmar que bajó el #923 y el #927 antes de la próxima corrida.
 
 #### LO QUE SIGUE
 
