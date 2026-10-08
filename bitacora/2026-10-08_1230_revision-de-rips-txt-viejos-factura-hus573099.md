@@ -55,6 +55,25 @@ Ninguna corrección se hizo sobre los TXT: casi todas necesitan datos que solo
 tiene el hospital (fecha real de la FEV, fechas de cada servicio, egreso,
 descuento pactado).
 
+**Segunda revisión (la versión corregida, el mismo 08-10).** El Excel es
+`REVISION_2_RIPS_HUS573099.xlsx`.
+- **Quedó bien:**
+  - agregaron el AH (urgencias, del 17/10/2024 11:08 al 07/11/2024 23:44, vivo) y el CT lo cuenta;
+  - la fecha final del AF es la del egreso;
+  - los procedimientos dicen «hospitalario»;
+  - las fechas ya van repartidas.
+- **Lo que se dañó al corregir:**
+  - los códigos 012506 y 013101 perdieron el cero (quedaron 12506 y 13101, lo que pasa al guardar el TXT en Excel);
+  - la causa externa del AH es 13 (enfermedad general) y la del AC es 01 (accidente de trabajo);
+  - la consulta de urgencias quedó fechada el 13/11/2024, después del egreso.
+- **Sigue igual:**
+  - las fechas repartidas por código: 109 terapias en un solo día;
+  - diagnósticos distintos en cada archivo;
+  - sobran $4.613.724;
+  - el código «2415»;
+  - el oxígeno con 6 dígitos;
+  - y lo de fondo: la factura dice 2026 y va en TXT.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**

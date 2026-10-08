@@ -237,7 +237,7 @@ class TestPantalla:
         assert "sidebarTab(this,'radicar')" in self.HTML
         permitidas = re.search(r"var AUDITOR_TABS_PERMITIDAS = \{(.*?)\n\};", self.HTML, re.S)
         assert permitidas and "'radicar': true" in permitidas.group(1)
-        assert "if(id==='radicar'){ radicarCargar(); }" in self.HTML
+        assert "if(id==='radicar'){ radicarCargar(); radYCargar(); }" in self.HTML
 
     def test_la_lista_vacia_no_afirma_lo_que_no_sabe(self):
         assert "todo lo RESPONDIDA ya pasó por el libro" not in self.HTML
