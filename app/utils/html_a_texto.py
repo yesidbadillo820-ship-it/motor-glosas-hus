@@ -83,6 +83,21 @@ _CUADROS_DE_TRABAJO = (
     # Son para el auditor, no para la entidad.
     "relación de soportes — por verificar",
     "relación de soportes — el índice se está reconstruyendo",
+    # 08-10-2026 (revisión del cambio del 07-10). Más recuadros que le hablan
+    # al auditor y llegaban al papel de la entidad. El de la cuenta que
+    # favorece a la entidad, además, le confesaba «el motor no recomienda
+    # defender el 100 %».
+    "la cuenta de la tarifa favorece a la entidad",
+    "cobro doble señalado: lo decide el auditor",
+    "aceptación parcial declarada en el texto de la glosa",
+    "la glosa supera el valor facturado",
+    "la cuenta soat del motor",
+    "esto es una devolución, no una glosa",
+    "no pudieron procesarse automáticamente",
+    "escalado por quality gate",
+    # La nota que acompaña a la relación de soportes cuando el auditor adjuntó
+    # archivos: remite a «el aviso siguiente», que ya no sale.
+    "el aviso siguiente es sobre el expediente",
 )
 _PAT_DIV = re.compile(r"<div\b[^>]*>|</div\s*>", re.IGNORECASE)
 _PAT_DIV_ABRE = re.compile(r"<div\b[^>]*>", re.IGNORECASE)
@@ -168,7 +183,18 @@ def _sin_renglones_del_motor(html: str) -> str:
     return "\n\n".join(p for p in parrafos if p.strip())
 
 
+# 08-10-2026 (revisión del cambio del 07-10). El escrito va en un <div> con
+# «white-space:pre-wrap» (`_generar_dictamen_html` y `multi_codigo`), y ese div
+# NO lleva «argumentación» ni «código glosa»: esas palabras están en el título
+# de afuera. Con las marcas del freno en la lista, un escrito que decía «LA
+# ENTIDAD AFIRMA SIN PROBAR…» (una marca) se borraba entero del papel. Un
+# bloque que trae el escrito nunca se borra completo: se mira adentro.
+_PAT_ESCRITO = re.compile(r"white-space\s*:\s*pre-wrap", re.IGNORECASE)
+
+
 def _contiene_el_escrito(bloque: str) -> bool:
+    if _PAT_ESCRITO.search(bloque):
+        return True
     texto = _texto_plano_de(bloque)
     return any(senal in texto for senal in _SENALES_DEL_ESCRITO)
 

@@ -703,13 +703,13 @@ class TestLaFechaDelServicio:
     def test_la_radicacion_posterior_no_afirma_nada(self, indice):
         """Radicada en mayo, el servicio pudo ser de marzo: no se sabe, se pide confirmar.
 
-        Desde el 07-10 la fecha va en `faltan` (un dato que el auditor completa),
-        no en `confirmar` (lo que puede volver falso el escrito).
+        Va en `confirmar` (NO LISTO), no en `faltan`: si el servicio es de antes
+        del 01-04-2026 el texto cita una norma que no regía (revisión del 08-10).
         """
         r = fdc.respuesta_para_el_motor(GL4675, None, fecha_limite=date(2026, 5, 4))
         assert r["argumento"]
-        assert any("No se sabe la fecha del servicio" in x for x in r["faltan"])
-        assert not any("No se sabe la fecha del servicio" in x for x in r["confirmar"])
+        assert any("No se sabe la fecha del servicio" in x for x in r["confirmar"])
+        assert not any("No se sabe la fecha del servicio" in x for x in r["faltan"])
 
 
 @pytest.mark.asyncio
@@ -752,22 +752,20 @@ async def test_con_fechas_en_el_formulario_manda_la_del_rips(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_sin_ninguna_fecha_sale_listo_con_la_fecha_pendiente(monkeypatch):
+async def test_sin_ninguna_fecha_sale_pero_no_listo(monkeypatch):
     """Ni el formulario ni el RIPS: el texto sale, y la fecha se confirma antes.
 
-    Hasta el 07-10 salía NO LISTO. La fecha es un dato que completa el auditor:
-    el escrito sale «LISTO — antes de radicar, complete…», y el piloto
-    automático no lo radica solo.
+    El 07-10 se pasó a «dato que falta» y la revisión del 08-10 lo devolvió:
+    sin la fecha no se sabe si regía el Anexo Técnico 1 de la 1885, y el texto
+    lo afirma. Es algo que puede volver falso el escrito, no solo un dato.
     """
     resultado, llamadas = await _motor(monkeypatch, FMO01718, sin_rips=True)
     assert not llamadas and resultado.modelo_ia == "texto_fijo"
-    assert not resultado.bloqueado_para_radicar, resultado.motivos_bloqueo
-    assert "Falta un dato que necesita el texto de la factura de compra" in (
-        resultado.faltan_datos or []
+    assert resultado.bloqueado_para_radicar
+    assert "El escrito da por cierto un dato que el motor no pudo confirmar" in (
+        resultado.motivos_bloqueo or []
     )
     assert "No se sabe la fecha del servicio" in (resultado.dictamen or "")
-    if resultado.auto_pilot:
-        assert not resultado.auto_pilot["auto_enviable"]
 
 
 @pytest.mark.asyncio

@@ -118,16 +118,21 @@ class TestCadaAvisoConSuMarca:
         motivos = self._motivos("\n\n⛔ NO RADICAR TODAVÍA: para responder una glosa SO0101…")
         assert motivos == [SOPORTE]
 
-    @pytest.mark.parametrize(
-        "titulo",
-        [
-            "⚠ COMPLETE LA CUENTA DE TARIFA ANTES DE RADICAR",
-            # El título viejo, en los dictámenes que ya están guardados.
-            "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA",
-        ],
-    )
-    def test_la_cuenta_de_tarifa_es_un_dato(self, titulo):
+    def test_la_cuenta_de_tarifa_es_un_dato(self):
+        titulo = "⚠ COMPLETE LA CUENTA DE TARIFA ANTES DE RADICAR"
         assert self._motivos(f"<div><h4>{titulo}</h4><p>…</p></div>") == [CUENTA]
+
+    def test_el_titulo_viejo_sigue_siendo_un_defecto(self):
+        """08-10-2026 (revisión): «EL MOTOR HIZO LA CUENTA…» sale cuando la cuenta
+        del contrato le da la razón a la entidad. Es también el de los dictámenes
+        guardados antes del 07-10."""
+        from app.services.marcas_de_bloqueo import separar_datos_y_defectos
+
+        motivos = self._motivos(
+            "<div><h4>EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA</h4><p>…</p></div>"
+        )
+        assert motivos == ["El motor liquidó el CUPS y el escrito no exhibe ninguna de esas cifras"]
+        assert separar_datos_y_defectos(motivos)[1] == []
 
     def test_la_fecha_del_servicio_es_un_dato(self):
         motivos = self._motivos(

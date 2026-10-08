@@ -12643,10 +12643,16 @@ class GlosaService:
             # Anexo No. 1» sin haber mirado nunca cuánto es. Si resulta ser
             # menos de lo que la entidad ya reconoció, radicar eso es firmarle
             # un descuento al pagador: se avisa y el dictamen no sale a radicar.
+            #
+            # 08-10-2026 (revisión del cambio del 07-10): el aviso ya no va
+            # DENTRO del escrito. Ahí `_suavizar_tono` le quitaba el doble salto
+            # y quedaba pegado a la petición, y el papel radicable no podía
+            # quitarlo sin llevarse el escrito. Se pega al dictamen con los
+            # demás avisos del motor (ver «PIDE-MENOS» más abajo).
             try:
                 _menos, _pact, _recon = _pide_menos_de_lo_que_ya_le_pagaron(info_tarifa, texto_base)
                 if _menos:
-                    argumento_fijo += (
+                    _aviso_pide_menos = (
                         "\n\n⚠ EL ESCRITO PIDE MENOS PLATA DE LA QUE LA ENTIDAD YA "
                         f"RECONOCIÓ. El escrito reclama la tarifa del contrato "
                         f"(${_pact:,.0f}) y la entidad ya reconoció ${_recon:,.0f}: "
@@ -16177,7 +16183,33 @@ class GlosaService:
                     str(getattr(data, "tabla_excel", "") or ""),
                     str(locals().get("codigo_det") or ""),
                 )
-                if _sin_la_cuenta_del_motor:
+                _ct_lq = locals().get("_cuenta_tarifa")
+                if _sin_la_cuenta_del_motor and getattr(_ct_lq, "decide_el_auditor", False):
+                    # 08-10-2026 (revisión del cambio del 07-10). El motor SÍ hizo
+                    # la cuenta con el contrato vigente y le da la razón a la
+                    # entidad (`generador.tarifas`, «favorece a la entidad»): un
+                    # escrito que pide el 100 % no es un dato que falta, es un
+                    # defecto. Queda NO LISTO como antes del 07-10, con su recuadro
+                    # rojo, y la decisión de cuánto defender es del auditor.
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL MOTOR HIZO LA '
+                        "CUENTA Y EL ESCRITO NO LA MUESTRA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El motor liquidó este servicio con el contrato que regía el día "
+                        "del servicio y la cuenta le da la razón a la entidad (lo dice el "
+                        "recuadro «LA CUENTA DE LA TARIFA FAVORECE A LA ENTIDAD»). El "
+                        "escrito pide el pago íntegro sin ninguna cifra. <b>Decida con el "
+                        "área cuánto se defiende y escriba la cuenta antes de radicar.</b>"
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: el motor hizo la cuenta con el contrato y le da la razón a la "
+                        "entidad, y el escrito pide el pago íntegro. El dictamen quedó "
+                        "marcado como NO listo para radicar."
+                    )
+                elif _sin_la_cuenta_del_motor:
                     # 07-10-2026: es un dato que falta, no un defecto del texto.
                     # Con contrato vigente y el CUPS en su anexo, el motor pone él
                     # mismo la cuenta (`_parrafo_tarifario_determinista`) y esto no
@@ -16185,6 +16217,10 @@ class GlosaService:
                     # vencido, sin contrato o sin el CUPS en el anexo. Qué tarifa
                     # rige entonces es plata del hospital y lo decide el auditor;
                     # el aviso le da la liquidación del tarifario como referencia.
+                    #
+                    # 08-10-2026: sin la frase «contrato vigente», que la red del
+                    # contrato vencido (`_no_afirmar_contrato_vencido`) reescribía
+                    # en «CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE LAS PARTES».
                     from html import escape as _esc_lq
 
                     try:
@@ -16201,11 +16237,11 @@ class GlosaService:
                         '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ COMPLETE LA CUENTA '
                         "DE TARIFA ANTES DE RADICAR</h4>"
                         '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-                        "El motor no pudo hacer la cuenta con un contrato vigente a la "
-                        "fecha del servicio, y por eso no la escribió. En una glosa de "
-                        "tarifa gana quien hace la cuenta: escriba en el escrito la tarifa "
-                        "que rige, las UVB o la multiplicación y el total, y compárelos con "
-                        "lo facturado. Es un dato que falta, no un error del escrito."
+                        "El motor no pudo hacer la cuenta con el contrato que regía el día "
+                        "del servicio, y por eso no la escribió. En una glosa de tarifa "
+                        "gana quien hace la cuenta: escriba en el escrito la tarifa que "
+                        "rige, las UVB o la multiplicación y el total, y compárelos con lo "
+                        "facturado. Es un dato que falta, no un error del escrito."
                         + (
                             "<br><b>Como referencia, el tarifario oficial da:</b> "
                             + _esc_lq(" ".join(str(_referencia).split())[:400])
@@ -16218,8 +16254,8 @@ class GlosaService:
                     # «Revise», y el dato ya va en la franja del veredicto.
                     _correcciones.append(
                         "OJO: es una glosa de tarifa y el motor no pudo hacer la cuenta "
-                        "con un contrato vigente: la cifra queda como dato por completar "
-                        "(lo dice el recuadro ámbar)."
+                        "con el contrato que regía ese día: la cifra queda como dato por "
+                        "completar (lo dice el recuadro ámbar)."
                     )
                     logger.warning("[LIQUIDACION-IGNORADA] la IA no usó la cuenta del motor")
             except Exception as _e_lq:
@@ -17726,36 +17762,49 @@ class GlosaService:
         except Exception as _e_as:
             logger.debug(f"[ADJUNTA-SIN-SOPORTES] freno no aplicado: {_e_as}")
 
+        # ── El escrito pide menos plata de la que la entidad ya reconoció ──
+        # 15-09-2026 (Dispensario, texto fijo DMBUG). El aviso se arma allá
+        # arriba y se pega aquí, con los demás avisos del motor, fuera del
+        # escrito (revisión del 08-10: dentro del escrito el papel radicable no
+        # lo podía quitar sin llevarse el escrito entero).
+        _aviso_pm = locals().get("_aviso_pide_menos")
+        if _aviso_pm:
+            dictamen = dictamen.rstrip() + _aviso_pm
+
         # ── Sin la fecha del servicio no se sabe qué contrato rige (07-10-2026) ──
         # Es un dato que completa el auditor, no un defecto del escrito. Antes
         # lo decía la ficha del contrato DENTRO del papel («VERIFICAR LA FECHA
         # DEL SERVICIO ANTES DE RADICAR»), y el freno de abajo dejaba el escrito
-        # NO LISTO por una frase que había puesto el propio motor. Solo en las
-        # glosas de tarifa: ahí la fecha decide qué se cobra.
+        # NO LISTO por una frase que había puesto el propio motor.
+        #
+        # 08-10-2026 (revisión): en TODAS las glosas, no solo en las de tarifa.
+        # La ficha («CONTRATO CON VIGENCIA TERMINADA… TARIFA NO DETERMINADA»)
+        # sale en el papel de cualquier causal, y la regla de Yesid del 05-10
+        # (GL-4895, un CO0801 del PPL) es que sin la fecha el escrito no sale
+        # validado. Ahora sale «LISTO — antes de radicar, complete la fecha».
         try:
-            if str(locals().get("codigo_det") or "").strip().upper().startswith("TA"):
-                from app.services.glosa_ia_prompts import get_contrato as _ficha_por_fecha
+            from app.services.glosa_ia_prompts import get_contrato as _ficha_por_fecha
 
-                _ficha_sin_fecha = _ficha_por_fecha(
-                    str(getattr(data, "eps", "") or ""), locals().get("_fecha_servicio")
+            _ficha_sin_fecha = _ficha_por_fecha(
+                str(getattr(data, "eps", "") or ""), locals().get("_fecha_servicio")
+            )
+            if _ficha_sin_fecha and _ficha_sin_fecha.get("_tarifa_indeterminada"):
+                from html import escape as _esc_fecha
+
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #b45309;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ FALTA LA FECHA DEL '
+                    "SERVICIO PARA SABER QUÉ CONTRATO RIGE</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    + _esc_fecha(str(_ficha_sin_fecha.get("numero") or ""))
+                    + " Escriba la fecha de radicación o de recepción en el formulario "
+                    "y vuelva a analizar: con la fecha, el motor busca el contrato que "
+                    "regía ese día y su tarifa. Es un dato que falta, no un error del "
+                    "escrito."
+                    "</p></div>"
                 )
-                if _ficha_sin_fecha and _ficha_sin_fecha.get("_tarifa_indeterminada"):
-                    from html import escape as _esc_fecha
-
-                    dictamen = dictamen + (
-                        '<div style="background:#fef3c7;border-left:4px solid #b45309;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ FALTA LA FECHA DEL '
-                        "SERVICIO PARA SABER QUÉ CONTRATO RIGE</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
-                        + _esc_fecha(str(_ficha_sin_fecha.get("numero") or ""))
-                        + " Escriba la fecha de radicación o de recepción en el formulario "
-                        "y vuelva a analizar: con la fecha, el motor busca el contrato que "
-                        "regía ese día y su tarifa. Es un dato que falta, no un error del "
-                        "escrito."
-                        "</p></div>"
-                    )
-                    logger.info("[FECHA-PENDIENTE] glosa de tarifa sin fecha del servicio")
+                logger.info("[FECHA-PENDIENTE] glosa sin fecha del servicio")
         except Exception as _e_fp:
             logger.debug(f"[FECHA-PENDIENTE] aviso no aplicado: {_e_fp}")
 
@@ -17923,8 +17972,9 @@ class GlosaService:
 
             confianza = bajar_por_bloqueo(confianza, _motivos_bloqueo)
             # El piloto automático no radica solo con un dato pendiente: lo
-            # tiene que completar una persona.
-            auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo + _faltan_datos)
+            # tiene que completar una persona. Pero sin decir que «no deja
+            # radicar» ni subir a «intervenir»: el escrito está listo.
+            auto_pilot = frenar_por_bloqueo(auto_pilot, _motivos_bloqueo, datos=_faltan_datos)
             _conf_bloq = (confianza or {}).get("score") if isinstance(confianza, dict) else None
             if _motivos_bloqueo and isinstance(_conf_bloq, (int, float)):
                 # Solo el techo de «confianza + 10». Sin volver a descontar las
@@ -19394,6 +19444,10 @@ class GlosaService:
             "DOCUMENTOS ANEXOS A ESTA RESPUESTA",
             "RELACIÓN DE SOPORTES APORTADOS",
             "RELACION DE SOPORTES",
+            # 08-10-2026: con tilde también. El recuadro «⚠ RELACIÓN DE
+            # SOPORTES — POR VERIFICAR» (sin expediente) se colaba al argumento
+            # refinado y quedaba guardado dentro del escrito.
+            "RELACIÓN DE SOPORTES",
             "📲 TRAZABILIDAD",
             "TRAZABILIDAD DIGITAL",
             "CÓDIGO QR CON METADATOS",
