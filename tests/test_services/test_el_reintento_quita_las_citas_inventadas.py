@@ -240,9 +240,9 @@ async def test_si_vuelve_a_inventar_queda_no_listo_y_la_cita_no_se_toca(monkeypa
     resultado, llamadas = await _motor(
         monkeypatch, primera=ESCRITO_CON_CITA, segunda=ESCRITO_CON_CITA
     )
-    # Un segundo intento y, como siguió la cita, un tercero (08-10-2026, batería
-    # 55f35501): nunca más de dos.
-    assert len(_reintentos(llamadas)) == 2
+    # Un solo segundo intento: el tercero sería el mismo pedido, y con la
+    # temperatura baja la IA contesta lo mismo (revisión del 08-10).
+    assert len(_reintentos(llamadas)) == 1
     assert resultado.bloqueado_para_radicar
     assert any("GRAVE" in m for m in (resultado.motivos_bloqueo or []))
     assert CITA_INVENTADA in (resultado.dictamen or "")
@@ -318,8 +318,8 @@ async def test_la_bateria_dice_por_que_se_quedo_con_la_primera(monkeypatch):
     _, dice, _ = await _motor_con_registro(
         monkeypatch, primera=ESCRITO_CON_CITA, segunda=ESCRITO_CON_CITA
     )
-    # Dos reintentos (el segundo dejó la cita, que bloquea) y ninguno mejoró.
-    assert "se pidió 2 veces: mejoró en 0, no mejoró en 2" in dice
+    # Un reintento, descartado; el tercero sería el mismo pedido y no se paga.
+    assert "el motor se quedó con la primera" in dice
     assert "revision_de_citas_cita_literal_falsa" in dice  # con qué venía cada una
 
 

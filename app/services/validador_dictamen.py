@@ -633,11 +633,10 @@ def detectar_defectos_criticos(
     # el motor tiraba después: al repetir esa batería sin IA, salió en 43 de las
     # 58 primeras respuestas con defectos, y en 24 era el único que hacía pedir
     # otra llamada.
-    requiere_email = (
-        es_ratificacion
-        or es_extemporanea
-        or (codigo_respuesta or "").upper().strip() in {"RE9501", "RE9502", "RE9601", "RE9602"}
-    )
+    # Por las banderas y no por el código de respuesta: el RE9602 lo lleva
+    # también la defensa de tarifa sin contrato, que no es ratificada
+    # (revisión del 08-10).
+    requiere_email = es_ratificacion or es_extemporanea
     # Ronda 29: si el dictamen usa el cierre del BANCO HUS ("...PAGO ÍNTEGRO
     # DE LO FACTURADO."), la plantilla jurídica manda — no exigir email.
     _cierre_banco_hus = "PAGO ÍNTEGRO DE LO FACTURADO" in arg_up[-140:]

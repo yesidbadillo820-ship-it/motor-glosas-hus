@@ -63,11 +63,7 @@ class TestDetectarDefectos:
             "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE FA0401. "
             "DE CONFORMIDAD CON LA LEY 100. SE SOLICITA EL LEVANTAMIENTO."
         )
-        for banderas in (
-            {"es_ratificacion": True},
-            {"es_extemporanea": True},
-            {"codigo_respuesta": "RE9602"},
-        ):
+        for banderas in ({"es_ratificacion": True}, {"es_extemporanea": True}):
             d = detectar_defectos_criticos(_xml_ok(arg), codigo_glosa="FA0401", **banderas)
             assert any(x["regla"] == "sin_email_contacto" for x in d), banderas
 
@@ -78,7 +74,8 @@ class TestDetectarDefectos:
             "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE FA0401. "
             "DE CONFORMIDAD CON LA LEY 100. SE SOLICITA EL LEVANTAMIENTO."
         )
-        for cod in ("", "RE9901", "RE9702"):
+        # RE9602 también: lo lleva la defensa de tarifa sin contrato.
+        for cod in ("", "RE9901", "RE9702", "RE9602"):
             d = detectar_defectos_criticos(
                 _xml_ok(arg), codigo_glosa="FA0401", codigo_respuesta=cod
             )

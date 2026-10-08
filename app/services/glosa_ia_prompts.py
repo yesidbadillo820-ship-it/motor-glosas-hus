@@ -1467,9 +1467,7 @@ Verifica MENTALMENTE antes de cerrar el <argumento>:
 ☐ ¿NO inventa datos? ¿NO usa placeholders con corchetes?
 
 ═══════════════ PROHIBIDO ═══════════════
-• Cuentas con cifras que el caso no trae: ni factores, ni porcentajes, ni valores
-  supuestos ("SOAT × 0.80 = $X" sin que el contrato diga 0,80). La cuenta que el
-  motor entrega en «LA CUENTA YA ESTÁ HECHA» SÍ se escribe, con sus cifras.
+• Cálculos aritméticos visibles ("SOAT × 0.80 = $X")
 • Placeholders con corchetes o "$[VALOR]"
 • Bloques finales tipo "NORMAS RELEVANTES:" o "CONCLUSIÓN:" como encabezados
 • Texto fuera de los tags XML

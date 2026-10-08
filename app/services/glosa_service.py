@@ -3785,6 +3785,47 @@ _RE_HAY_CUENTA = re.compile(
 _RE_UN_MONTO = re.compile(r"\$\s?\d[\d\.,]{3,}")
 
 
+def _parrafo_de_tarifa_del_motor(
+    texto_glosa: str,
+    info_tarifa,
+    codigo: str,
+    *,
+    eps: str,
+    fecha_servicio,
+    valor_objetado: str,
+    ficha_contrato: Optional[dict] = None,
+) -> str:
+    """El párrafo de tarifa que el motor pega antes de la petición, con la cuenta
+    del anexo o de la tabla SOAT cuando la tiene (`cuenta_de_tarifa`).
+
+    08-10-2026: una sola función para armarlo, porque también se pregunta en el
+    segundo intento, antes de que la IA conteste: si el motor va a poner la
+    cuenta, no hay por qué pedírsela a la IA (revisión del 08-10).
+    """
+    from app.services.generador.tarifas import cuenta_de_tarifa
+
+    if ficha_contrato is None:
+        from app.services.glosa_ia_prompts import get_contrato
+
+        ficha_contrato = get_contrato(eps, fecha_servicio)
+    cuenta = cuenta_de_tarifa(
+        info_tarifa,
+        codigo,
+        eps=eps,
+        fecha_servicio=fecha_servicio,
+        valor_objetado=valor_objetado,
+    )
+    return _parrafo_tarifario_determinista(
+        texto_glosa,
+        ficha_contrato,
+        valor_objetado,
+        eps=eps,
+        fecha_hecho=fecha_servicio,
+        codigo=str(codigo or ""),
+        cuenta=cuenta,
+    )
+
+
 def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
     """Motivo de bloqueo si un escrito de TARIFA no exhibe ninguna cuenta.
 
@@ -14446,24 +14487,60 @@ class GlosaService:
                     # el reintento nunca le devolvía a la IA. La tarifa que «se
                     # ajusta» sin una sola cifra (N16, N17, N25) y la objeción que el
                     # escrito no contesta (N02).
+                    _previsto: list[str] = []
+
+                    def _parrafo_de_tarifa_previsto() -> str:
+                        if not _previsto:
+                            try:
+                                _previsto.append(
+                                    _parrafo_de_tarifa_del_motor(
+                                        texto_base,
+                                        info_tarifa,
+                                        str(codigo_det or ""),
+                                        eps=str(data.eps or ""),
+                                        fecha_servicio=_fecha_servicio,
+                                        valor_objetado=str(valor_raw or ""),
+                                    )
+                                    or ""
+                                )
+                            except Exception as _e_pp:
+                                logger.debug(f"[REINTENTO] párrafo de tarifa no previsto: {_e_pp}")
+                                _previsto.append("")
+                        return _previsto[0]
+
                     def _defectos_que_bloquean(_texto: str) -> list[dict]:
+                        # Solo en una defensa, como los frenos del final: en la
+                        # auditoría previa la IA no contesta una objeción.
+                        if modo_resp != "defender":
+                            return []
                         _arg = self._xml("argumento", _texto or "", "") or (_texto or "")
                         _bloq: list[dict] = []
-                        if _glosa_de_tarifa_sin_una_cifra(_arg, codigo_det):
+                        # Con el párrafo de tarifa que el motor pega al final: si
+                        # ese trae la cuenta, el escrito final no queda bloqueado
+                        # y la IA no tiene nada que arreglar (revisión del 08-10).
+                        if _glosa_de_tarifa_sin_una_cifra(_arg, codigo_det) and (
+                            _glosa_de_tarifa_sin_una_cifra(
+                                _arg + " " + _parrafo_de_tarifa_previsto(), codigo_det
+                            )
+                        ):
+                            # No se le piden cifras: el system prompt le prohíbe
+                            # escribir plata («PROHIBICIÓN ABSOLUTA — DINERO», la
+                            # cuenta la pone el motor) y la red de valores
+                            # inventados borra las que escriba.
                             _bloq.append(
                                 {
                                     "regla": "tarifa_sin_cifra",
                                     "mensaje": (
                                         "Afirmas que el valor facturado se ajusta o coincide con "
-                                        "la tarifa y no escribes ninguna cuenta: ni el código "
-                                        "tarifario, ni las UVB, ni la multiplicación, ni el "
-                                        "resultado."
+                                        "la tarifa, y el escrito no muestra ninguna cuenta que "
+                                        "lo pruebe."
                                     ),
                                     "sugerencia": (
-                                        "Si el caso trae la cuenta hecha, escríbela con sus "
-                                        "cifras. Si no la trae, no afirmes que el valor coincide "
-                                        "con la tarifa: di qué contrato o tarifa rige y pide a la "
-                                        "entidad que exhiba su liquidación."
+                                        "Quita esa afirmación y no escribas cifras de tarifa: la "
+                                        "cuenta la pone el motor cuando tiene las cifras "
+                                        "comprobadas. Di qué contrato o tarifa rige, sin "
+                                        "cifras, y pide a la entidad que exhiba la liquidación "
+                                        "con que calcula su objeción."
                                     ),
                                 }
                             )
@@ -14478,11 +14555,17 @@ class GlosaService:
                                         "un informe, y a este análisis no se le adjuntó ningún "
                                         "soporte."
                                     ),
+                                    # Sin nombrar el documento junto a «indica»,
+                                    # «registra»…: el freno marca esa frase aunque
+                                    # sea para pedirlo (revisión del 08-10).
                                     "sugerencia": (
-                                        "No digas lo que dice un documento que no recibiste. "
-                                        "Contesta con lo que sí está en el caso y pide a la "
-                                        "entidad que precise qué documento y qué folio echa de "
-                                        "menos."
+                                        "No digas lo que contiene un documento clínico que no "
+                                        "recibiste: ninguna frase en la que la historia "
+                                        "clínica, la epicrisis o un informe «indica», "
+                                        "«registra», «evidencia», «describe», «reporta» o "
+                                        "«demuestra» algo. Contesta con lo que sí está en el "
+                                        "caso y pide a la entidad que precise qué soporte echa "
+                                        "de menos."
                                     ),
                                 }
                             )
@@ -14514,87 +14597,97 @@ class GlosaService:
                         return _bloq
 
                     _defectos.extend(_defectos_que_bloquean(res_ia))
-                    # Mejora #7: chequear si el dictamen es copia textual
-                    # de algún ejemplo Gold inyectado. Si lo es, eso es un
-                    # defecto crítico equivalente y forzamos retry.
-                    _copia = None
-                    if _ejemplos_gold:
-                        try:
-                            # Extraer solo el contenido de <argumento>
-                            import re as _re_arg
 
-                            _m_arg = _re_arg.search(
-                                r"<argumento>(.*?)</argumento>",
-                                res_ia or "",
-                                _re_arg.DOTALL | _re_arg.IGNORECASE,
+                    # Mejora #7 (copia del Gold) y regla ④ (razón clínica) como
+                    # función: 08-10-2026 (revisión), el tercer intento se pedía
+                    # y se comparaba sin ellas, y se aceptaba una respuesta que
+                    # había soltado la razón clínica.
+                    def _defectos_del_banco(_texto: str, avisar: bool = False) -> list[dict]:
+                        _del_banco: list[dict] = []
+                        # Mejora #7: chequear si el dictamen es copia textual
+                        # de algún ejemplo Gold inyectado. Si lo es, eso es un
+                        # defecto crítico equivalente y forzamos retry.
+                        if _ejemplos_gold:
+                            try:
+                                # Extraer solo el contenido de <argumento>
+                                import re as _re_arg
+
+                                _m_arg = _re_arg.search(
+                                    r"<argumento>(.*?)</argumento>",
+                                    _texto or "",
+                                    _re_arg.DOTALL | _re_arg.IGNORECASE,
+                                )
+                                _arg_solo = _m_arg.group(1) if _m_arg else (_texto or "")
+                                _copia = detectar_copia_gold(
+                                    _arg_solo,
+                                    _ejemplos_gold,
+                                    umbral=0.55,
+                                )
+                                if _copia:
+                                    _del_banco.append(
+                                        {
+                                            "regla": "copia_textual_gold",
+                                            "mensaje": (
+                                                f"El dictamen es {_copia['similitud'] * 100:.0f}% "
+                                                "idéntico a un ejemplo Gold."
+                                            ),
+                                            "sugerencia": (
+                                                "Reformula con vocabulario propio. "
+                                                "Mantén estructura y normas pero "
+                                                "cambia las palabras."
+                                            ),
+                                        }
+                                    )
+                                    if avisar:
+                                        logger.warning(
+                                            f"[VALIDACION-IA] Copia textual detectada: "
+                                            f"{_copia['similitud'] * 100:.0f}% similitud con "
+                                            f"ejemplo {_copia['fuente']} #{_copia['ejemplo_id']}"
+                                        )
+                            except Exception as _e_c:
+                                logger.debug(f"Detector copia falló: {_e_c}")
+                        # 28-09-2026 — la regla ④: en CL con plantilla del banco
+                        # HUS, si el escrito no trae la razón clínica, el
+                        # reintento la pide (revisión de la sexta corrida).
+                        # 30-09-2026 (GL-4683) — salvo sin ningún soporte a la
+                        # vista: sin documentos el reintento no puede sacarla, y
+                        # su salida de respaldo afirmaría soportes que no hay. El
+                        # aviso final de «Revisado» sí sale.
+                        try:
+                            from app.services.few_shot_gold import (
+                                es_modo_plantilla as _modo_plantilla,
+                                tiene_razon_clinica as _razon_clinica,
                             )
-                            _arg_solo = _m_arg.group(1) if _m_arg else (res_ia or "")
-                            _copia = detectar_copia_gold(
-                                _arg_solo,
-                                _ejemplos_gold,
-                                umbral=0.55,
-                            )
-                            if _copia:
-                                _defectos.append(
+
+                            if (
+                                str(codigo_det or "").upper().startswith("CL")
+                                and not _aviso_expediente_vacio
+                                and _modo_plantilla(_ejemplos_gold)
+                                and not _razon_clinica(_texto or "")
+                            ):
+                                _del_banco.append(
                                     {
-                                        "regla": "copia_textual_gold",
+                                        "regla": "falta_razon_clinica",
                                         "mensaje": (
-                                            f"El dictamen es {_copia['similitud'] * 100:.0f}% "
-                                            "idéntico a un ejemplo Gold."
+                                            "El escrito copia la plantilla y no trae la razón "
+                                            "clínica del servicio (regla ④)."
                                         ),
                                         "sugerencia": (
-                                            "Reformula con vocabulario propio. "
-                                            "Mantén estructura y normas pero "
-                                            "cambia las palabras."
+                                            "Agrega ANTES del cierre un párrafo que empiece "
+                                            "«FRENTE A LA GLOSA <código> POR <valor>, …» y diga, "
+                                            "según los soportes a la vista (documento, página y "
+                                            "fecha), por qué hacía falta el servicio objetado. Si "
+                                            "los soportes no traen esa razón, escribe que la "
+                                            "pertinencia se sustenta en los soportes clínicos que "
+                                            "obran en el expediente."
                                         ),
                                     }
                                 )
-                                logger.warning(
-                                    f"[VALIDACION-IA] Copia textual detectada: "
-                                    f"{_copia['similitud'] * 100:.0f}% similitud con "
-                                    f"ejemplo {_copia['fuente']} #{_copia['ejemplo_id']}"
-                                )
-                        except Exception as _e_c:
-                            logger.debug(f"Detector copia falló: {_e_c}")
-                    # 28-09-2026 — la regla ④: en CL con plantilla del banco
-                    # HUS, si el escrito no trae la razón clínica, el
-                    # reintento la pide (revisión de la sexta corrida).
-                    # 30-09-2026 (GL-4683) — salvo sin ningún soporte a la
-                    # vista: sin documentos el reintento no puede sacarla, y
-                    # su salida de respaldo afirmaría soportes que no hay. El
-                    # aviso final de «Revisado» sí sale.
-                    try:
-                        from app.services.few_shot_gold import (
-                            es_modo_plantilla as _modo_plantilla,
-                            tiene_razon_clinica as _razon_clinica,
-                        )
+                        except Exception as _e_r4:
+                            logger.debug(f"[REGLA-4] no revisada: {_e_r4}")
+                        return _del_banco
 
-                        if (
-                            str(codigo_det or "").upper().startswith("CL")
-                            and not _aviso_expediente_vacio
-                            and _modo_plantilla(_ejemplos_gold)
-                            and not _razon_clinica(res_ia or "")
-                        ):
-                            _defectos.append(
-                                {
-                                    "regla": "falta_razon_clinica",
-                                    "mensaje": (
-                                        "El escrito copia la plantilla y no trae la razón "
-                                        "clínica del servicio (regla ④)."
-                                    ),
-                                    "sugerencia": (
-                                        "Agrega ANTES del cierre un párrafo que empiece "
-                                        "«FRENTE A LA GLOSA <código> POR <valor>, …» y diga, "
-                                        "según los soportes a la vista (documento, página y "
-                                        "fecha), por qué hacía falta el servicio objetado. Si "
-                                        "los soportes no traen esa razón, escribe que la "
-                                        "pertinencia se sustenta en los soportes clínicos que "
-                                        "obran en el expediente."
-                                    ),
-                                }
-                            )
-                    except Exception as _e_r4:
-                        logger.debug(f"[REGLA-4] no revisada: {_e_r4}")
+                    _defectos.extend(_defectos_del_banco(res_ia, avisar=True))
                     # Heurística de costo: si el ÚNICO defecto es
                     # "demasiado_largo", el retry rara vez mejora (el LLM
                     # vuelve a producir longitud similar) y gastamos
@@ -14627,14 +14720,29 @@ class GlosaService:
                                 "hecho_clinico_sin_soporte",
                             )
 
-                        def _peso(_ds: list[dict]) -> tuple[int, int]:
-                            return (sum(1 for _d in _ds if _bloquea(_d)), len(_ds))
+                        # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
+                        # y le ganaba a una con una cita mala; el análisis se caía.
+                        _SIN_ESCRITO = ("vacio", "sin_argumento", "argumento_vacio")
+
+                        def _peso(_ds: list[dict]) -> tuple[int, int, int]:
+                            return (
+                                sum(1 for _d in _ds if _d.get("regla") in _SIN_ESCRITO),
+                                sum(1 for _d in _ds if _bloquea(_d)),
+                                len(_ds),
+                            )
 
                         # Un tercer intento solo si el segundo dejó algo que bloquea.
+                        _pedir = list(_defectos)
+                        _pedido_anterior = ""
                         for _vuelta_reintento in (1, 2):
                             if _vuelta_reintento == 2 and not any(_bloquea(_d) for _d in _defectos):
                                 break
-                            instr_retry = construir_instruccion_retry(_defectos)
+                            instr_retry = construir_instruccion_retry(_pedir)
+                            # El mismo pedido, con temperatura baja, trae la misma
+                            # respuesta: no se paga otra llamada por eso.
+                            if instr_retry == _pedido_anterior:
+                                break
+                            _pedido_anterior = instr_retry
                             user_retry = user_prompt + instr_retry
                             try:
                                 with _grab.rol_de_llamada(_grab.ROL_REINTENTO):
@@ -14662,6 +14770,7 @@ class GlosaService:
                                     )
                                     + _defectos_de_citas(res_retry)
                                     + _defectos_que_bloquean(res_retry)
+                                    + _defectos_del_banco(res_retry)
                                 )
                                 if _peso(_defectos_retry) < _peso(_defectos):
                                     logger.info(
@@ -14672,7 +14781,17 @@ class GlosaService:
                                     res_ia = res_retry
                                     modelo_usado = _modelo_retry
                                     _defectos = _defectos_retry
+                                    _pedir = list(_defectos)
                                 else:
+                                    # El tercero se pide con lo que tenía la que se
+                                    # quedó y lo que falló en la descartada: la IA
+                                    # no ve su respuesta, solo esta lista.
+                                    _ya = {(_d.get("regla"), _d.get("mensaje")) for _d in _defectos}
+                                    _pedir = list(_defectos) + [
+                                        _d
+                                        for _d in _defectos_retry
+                                        if (_d.get("regla"), _d.get("mensaje")) not in _ya
+                                    ]
                                     # 08-10-2026: con qué defectos venía cada una, para
                                     # saber por qué se descartó el segundo intento.
                                     logger.warning(
@@ -14893,23 +15012,14 @@ class GlosaService:
                 if arg_ia and (
                     _es_ta_pt or (_una_sola_causal and _la_glosa_objeta_plata(texto_base))
                 ):
-                    from app.services.generador.tarifas import cuenta_de_tarifa
-
-                    _cuenta_tarifa = cuenta_de_tarifa(
+                    _parr_tar = _parrafo_de_tarifa_del_motor(
+                        texto_base,
                         info_tarifa,
-                        codigo_det,
+                        str(codigo_det or ""),
                         eps=str(data.eps or ""),
                         fecha_servicio=_fecha_servicio,
                         valor_objetado=str(locals().get("valor_raw") or ""),
-                    )
-                    _parr_tar = _parrafo_tarifario_determinista(
-                        texto_base,
-                        locals().get("_ficha_vig"),
-                        str(locals().get("valor_raw") or ""),
-                        eps=str(data.eps or ""),
-                        fecha_hecho=_fecha_servicio,
-                        codigo=str(codigo_det or ""),
-                        cuenta=_cuenta_tarifa,
+                        ficha_contrato=locals().get("_ficha_vig"),
                     )
                     # Se agrega de último, justo antes de armar el dictamen (ver
                     # «EL PÁRRAFO DE TARIFA DEL MOTOR, DE ÚLTIMO» más abajo): la
@@ -19911,12 +20021,15 @@ class GlosaService:
             "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
             "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "
             "CONTRATO], con su numero; lo demas se nombra sin comillas (D7, 08-10-2026).\n"
-            # 08-10-2026: aquí se pedían los 10 días del art. 57 y los correos de
-            # Cartera, que el system prompt prohíbe («REGLA DURA») y que
-            # `limpiar_cierre_extemporanea_indebido` borra en una defensa normal.
-            # Las ratificadas y extemporáneas traen su cierre en texto fijo.
+            # 08-10-2026: aquí se pedían, en toda respuesta, los 10 días del art. 57
+            # y los correos de Cartera. El system prompt los prohíbe («REGLA DURA»)
+            # y `limpiar_cierre_extemporanea_indebido` los borra en una defensa
+            # normal; el validador los exige solo en ratificadas y extemporáneas
+            # (las de aseguradoras y ARL las escribe la IA).
             "   P4 PETICION: cierra con 'SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.' Sin "
-            "plazos, sin correos y sin escalera procesal.\n\n"
+            "plazos, sin correos y sin escalera procesal. Solo si el caso es una glosa "
+            "RATIFICADA o EXTEMPORANEA, agrega al final: 'COMUNICACIONES: "
+            "CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.'\n\n"
             "6. SALIDA EN XML estricto: <paciente>, <servicio>, <contrato>, <tarifa>, "
             "<normas_clave>, <argumento>. NADA fuera de tags.\n\n"
         )

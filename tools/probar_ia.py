@@ -1022,7 +1022,11 @@ def segundo_intento(llamadas: list[dict], avisos: list[str] | None = None) -> st
     if len(pedidos) > 1:
         # 08-10-2026: un tercer intento cuando el segundo dejó algo que bloquea.
         respondieron = sum(1 for ll in pedidos if not ll.get("error"))
-        mejoraron = max(0, respondieron - len(no_mejoro) - len(fallo))
+        # «falló» sale también cuando la llamada misma reventó, y esa ya no está
+        # en `respondieron`: solo se resta el fallo de una que sí contestó
+        # (revisión del 08-10).
+        con_error = len(pedidos) - respondieron
+        mejoraron = max(0, respondieron - len(no_mejoro) - max(0, len(fallo) - con_error))
         partes.append(
             f"se pidió {len(pedidos)} veces: mejoró en {mejoraron}, no mejoró en "
             f"{len(no_mejoro)}" + (f", falló en {len(fallo)}" if fallo else "")

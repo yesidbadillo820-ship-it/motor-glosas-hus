@@ -52,7 +52,7 @@ class TestBuscarTarifaSOAT:
 class TestContextoTarifaOficial:
     def test_contiene_valor_y_factor(self):
         txt = contexto_tarifa_oficial("372301H")
-        assert "$2,601,000" in txt
+        assert "$2.601.000" in txt  # a la colombiana (08-10-2026, ver `_pesos`)
         assert "44.56" in txt
         assert "Res. 124" in txt or "124/2026" in txt
 

@@ -22,12 +22,18 @@ import pytest
 
 from app.services import grabadora_glosas as grab
 from app.services import repeticion_glosas as rep
+
+# 08-10-2026: CON_PARRAFO_Y_LA_OBJECION contesta también el «PROCEDIMIENTO
+# AMBULATORIO» del CL0101. Sin eso, el reintento se la devuelve a la IA y estas
+# pruebas, que son de la grabadora, verían llamadas que nadie pidió.
 from tests.test_services.test_la_plantilla_cl_con_la_razon_clinica import (
     BANCO_HUS,
     CL0101,
     CL0101_GL4653,
-    CON_PARRAFO,
     EPICRISIS,
+)
+from tests.test_services.test_la_plantilla_cl_con_la_razon_clinica import (
+    CON_PARRAFO_Y_LA_OBJECION as CON_PARRAFO,
 )
 
 RAIZ = Path(__file__).resolve().parents[2]

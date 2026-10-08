@@ -339,15 +339,29 @@ def _normal(palabra: str) -> str:
     )
 
 
+# Los verbos con que se afirma lo que dice un documento: los de arriba y los
+# del freno de hechos clínicos (`glosa_service._PAT_AFIRMACION_CLINICA`).
+_VERBO_EN_LO_COPIADO = re.compile(
+    rf"\b{_VERBO_AFIRMA}|\b(?:detallan?|reportan?|indican?)\b", re.IGNORECASE
+)
+_NEGACION = frozenset({"NO", "SIN", "NI"})
+
+
 def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:
-    """La frase con los pedazos copiados de la glosa en blanco.
+    """La frase con las afirmaciones copiadas de la glosa en blanco.
 
     08-10-2026 (batería 55f35501, N23-3). El escrito decía «LA ENTIDAD RECLAMA
     (1) AUSENCIA DE EPICRISIS… (3) NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA», y la
     revisión lo marcaba como si el hospital afirmara lo que dice la epicrisis.
     Son las palabras de la entidad, copiadas de su glosa: repetirlas no es
-    certificar el contenido de un documento. Solo cuentan los pedazos de
-    `minimo` palabras seguidas o más, así una palabra suelta no tapa nada.
+    certificar el contenido de un documento.
+
+    Solo se tapa un pedazo de `minimo` palabras seguidas o más que esté en la
+    glosa Y traiga el verbo de la afirmación. El nombre del documento solo no se
+    tapa: la glosa casi siempre lo nombra, y «LA EPICRISIS DE LA ESTANCIA
+    REGISTRA QUE…» es una afirmación del hospital aunque «EPICRISIS DE LA
+    ESTANCIA» venga de la glosa (revisión del 08-10). Tampoco se tapa si en la
+    glosa iba negado y el escrito le quitó el «NO».
     """
     if not frase or not glosa:
         return frase
@@ -355,17 +369,37 @@ def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:
     if len(palabras) < minimo:
         return frase
     normales = [_normal(m.group()) for m in palabras]
-    en_la_glosa = " " + " ".join(_normal(w) for w in re.findall(r"\w+", glosa)) + " "
+    de_la_glosa = [_normal(w) for w in re.findall(r"\w+", glosa)]
+    en_la_glosa = " " + " ".join(de_la_glosa) + " "
+
+    def _copiado(i: int, j: int) -> bool:
+        trozo = " " + " ".join(normales[i:j]) + " "
+        pos = en_la_glosa.find(trozo)
+        while pos != -1:
+            k = en_la_glosa[:pos].count(" ")  # palabras de la glosa antes del pedazo
+            # La negación puede ir hasta dos palabras antes («NO SE EVIDENCIA»):
+            # si la glosa la trae, el escrito también.
+            if all(
+                de_la_glosa[k - d] not in _NEGACION
+                or (i - d >= 0 and normales[i - d] == de_la_glosa[k - d])
+                for d in (1, 2)
+                if k - d >= 0
+            ):
+                return True
+            pos = en_la_glosa.find(trozo, pos + 1)
+        return False
+
     tapar: list[tuple[int, int]] = []
     i = 0
     while i <= len(palabras) - minimo:
         fin = 0
         for j in range(len(palabras), i + minimo - 1, -1):
-            if f" {' '.join(normales[i:j])} " in en_la_glosa:
+            if _copiado(i, j):
                 fin = j
                 break
-        if fin:
-            tapar.append((palabras[i].start(), palabras[fin - 1].end()))
+        inicio_c, final_c = palabras[i].start(), palabras[fin - 1].end() if fin else 0
+        if fin and _VERBO_EN_LO_COPIADO.search(frase[inicio_c:final_c]):
+            tapar.append((inicio_c, final_c))
             i = fin
         else:
             i += 1
