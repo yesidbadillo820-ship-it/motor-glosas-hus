@@ -856,6 +856,39 @@ capítulo 2 probada, y la 11.1 a reintento.**
   carpeta `c02_pX.Yr`. En realidad van en la carpeta de la viñeta
   original, con «r» en el nombre del archivo.
 
+**08-10-2026, 16:10 a 23:00: termina la tanda a; dos escogidas más y
+cinco viñetas a reintento.**
+- **Escogidas:**
+  - 12.1 s2443: el líder con los ojos en blanco y la sonrisa vacía.
+    Trae una marca negra en la frente, como una grieta; el globo y su
+    cola la tapan casi toda.
+  - 13.2 s2482: Alejandro pensando, con la armadura y la capa a la vista.
+    Sus dos pensamientos van abajo, sobre la armadura.
+- **A reintento** (la tanda c ya tiene 12):
+  - 11.2: el líder salía de espaldas o sin cara, y en esa viñeta habla.
+  - 12.2: torres y caminos de piedra; ahora va el líder deshaciéndose en
+    humo.
+  - 12.3: el sombrero de Catalina se adueñó de la viñeta. Va con mapa.
+  - 13.1: Nerea salió joven en dos de tres. La tercera (2473) la trae
+    bien, pero Tobías sale como un bruto. Esa queda de respaldo.
+  - 14.1: tres paisajes, sin el grupo. Va con mapa.
+- **Lección del capítulo: la frase de la fortaleza** («ancient
+  ring-shaped stone fortress») hace que la IA dibuje arquitectura o
+  paisaje en vez de gente. Pasó en la 11.1, la 12.2, la 12.3 y la 14.1.
+  - En los reintentos se cambió por «flat stone floor» o «low stone wall
+    in the background».
+  - Para los capítulos que vienen: en las viñetas de gente, no nombrar la
+    fortaleza.
+- **Lección de las viñetas de grupo:** sin mapa de composición no salió
+  ninguna (11.1, 12.3, 14.1). Los mapas nuevos están en
+  `cap2/gen/mapas/`: `mapa_p11.1.py`, `mapa_p12.3.py` y `mapa_p14.1.py`
+  (el anillo con su muro, gente sentada y de pie).
+- **El arreglo del reinicio por memoria, en caso real:** la cara de la
+  13.1 cargó en 3 segundos, sin esperar ni reiniciarse. El reinicio no
+  hizo falta, así que sigue sin probarse de verdad.
+- A las 22:52 terminó la tanda a y arrancó la de Catalina: 9 viñetas en
+  modo rápido, unas 9,3 horas.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
