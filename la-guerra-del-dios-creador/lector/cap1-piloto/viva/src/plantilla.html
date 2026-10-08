@@ -1,9 +1,9 @@
 <!--__CABEZA__-->
-<title>El ritual prohibido</title>
-<meta name="description" content="La Guerra del Dios Creador, capítulo 1: las 14 páginas del manga como libro, con movimiento sutil y sonido opcional, sin voces.">
+<title>__TITULO__</title>
+<meta name="description" content="La Guerra del Dios Creador, capítulo __CAPITULO__: las __PAGINAS__ páginas del manga como libro, con movimiento sutil y sonido opcional, sin voces.">
 <!--
-  VERSIÓN VIVA del capítulo 1 de «La Guerra del Dios Creador» (07-10-2026).
-  Las 14 páginas se arman en vivo desde la maqueta del piloto (lector/cap1-piloto/maqueta/maqueta.json),
+  VERSIÓN VIVA del capítulo __CAPITULO__ de «La Guerra del Dios Creador» (__FECHA__).
+  Las __PAGINAS__ páginas se arman en vivo desde la maqueta del capítulo (lector/__RUTA_MAQUETA__/maqueta.json),
   convertida a datos.json por construir.py con las mismas funciones que dibujan las páginas planas.
   Capas: imagen de cada viñeta recortada a su marco (foco y zoom de la maqueta), vida sutil (respiro,
   paralaje leve, luz fría, polvo, calima), onomatopeyas con golpe y sonido procedural (sfx.js, Web Audio),
@@ -16,7 +16,7 @@
 </style>
 <!--__CUERPO__-->
 <div class="app" id="app">
-  <main class="escenario" id="escenario" aria-label="Capítulo 1, El ritual prohibido">
+  <main class="escenario" id="escenario" aria-label="Capítulo __CAPITULO__, __TITULO__">
     <div class="estado" id="estado" role="status">
       <p class="estado-t">Cargando el capítulo…</p>
     </div>
@@ -29,9 +29,9 @@
     </button>
     <div class="rotulo">
       <span class="obra">La Guerra del Dios Creador</span>
-      <span class="cap">Capítulo 1 · <i>El ritual prohibido</i></span>
+      <span class="cap">Capítulo __CAPITULO__ · <i>__TITULO__</i></span>
     </div>
-    <p class="folio" id="folio" aria-live="polite">Página 1 de 14</p>
+    <p class="folio" id="folio" aria-live="polite">Página 1 de __PAGINAS__</p>
     <div class="mandos">
       <button type="button" class="b sonido" id="b-sonido" aria-pressed="false" aria-label="Sonido" title="Activar o apagar el sonido (golpes y viento, sin voces)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path class="parlante" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="ondas" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="mudo" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>

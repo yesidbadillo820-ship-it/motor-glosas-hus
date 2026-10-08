@@ -757,6 +757,57 @@ máquina sin AMX, arregladas de raíz.**
 - **La 8.1 va a reintento:** el sombrero de Catalina se le pegó al líder.
   Se repite con el líder solo y ella fuera de cuadro.
 
+**08-10-2026, 13:30 a 14:00: la versión viva sirve para cualquier capítulo,
+y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
+- **Un solo armador de la versión viva para todos los capítulos**
+  (`lector/cap1-piloto/viva/construir.py --capitulo <carpeta>`).
+  - Lo propio de cada capítulo pasó a `puesta_en_escena.py`, en la carpeta
+    `viva/` de ese capítulo: efectos, entradas de las onomatopeyas,
+    grabaciones y viento.
+  - El título, el número del capítulo y el de páginas ya no están escritos
+    a mano en la plantilla: los pone el armador.
+  - Comprobado con el capítulo 1: `datos.json`, las luces y las viñetas
+    salen idénticos byte por byte. Solo cambia una línea del comentario de
+    `index.html` («la maqueta del capítulo» en vez de «del piloto»).
+- **Las escogidas del capítulo 2 pasan solas a la maqueta**
+  (`cap2/paginas/taller/sincronizar_escogidas.py`). Lee
+  `decisiones_vinetas.json` y escribe la ruta de cada imagen; avisa si
+  falta alguna. Hoy pasan 15 viñetas.
+- **Colocación sobre las imágenes de verdad (páginas 3 a 10):**
+  - Las caras a no tapar se midieron sobre cada imagen con una cuadrícula
+    (`taller/cuadricula.py`). Antes eran estimaciones.
+  - Los globos partidos de un mismo parlamento quedaban en esquinas
+    opuestas, y la línea que los une cruzaba las caras. Ahora van juntos.
+    En 5.2 y 6.1 bajan a la armadura, porque arriba están todas las caras.
+  - **Error del borrador, corregido:** en la 5.3 la cola apuntaba a la
+    Juana de la izquierda, pero la falsa es la de la derecha, la que reza.
+  - **Pega corregida:** el disco claro que parece una luna (5.3) queda
+    fuera del recorte, con el foco más abajo.
+  - En la 9.2 los dos pensamientos de Musashi van separados, cada uno con
+    sus burbujitas. Con la línea que los unía, se tapaba el moño.
+  - Los tres ZAS de la 9.3 suben por los arcos del corte hacia Musashi;
+    antes caían sobre su cuerpo.
+  - Resultado: ningún aviso en las viñetas que ya tienen imagen. Quedan 8,
+    todos de viñetas sin dibujar.
+- **10.2 escogida:** la 2391, Alejandro gritando con el dedo que señala.
+  No trae el campo de batalla entero: la visión queda en la 10.1 y en el
+  grito.
+- **Tropiezo mío, a las 13:55: las pruebas completas mataron el dibujo.**
+  - Corrí la batería de pruebas del repositorio con 2 núcleos mientras el
+    generador dibujaba con 12,3 GB. El sistema se quedó sin memoria y mató
+    el generador a mitad de la 10.3.
+  - Se perdieron 3 minutos de dibujo. Pero la cola siguió con la tanda b y
+    dejó 9 viñetas de la tanda a sin hacer; además, la b escogió el modo
+    lento porque la memoria seguía ocupada.
+  - Se relanzó la cola: primero lo que falta de la tanda a, luego la b y
+    la c. Se apartó a mano la marca de corte de la 10.3, para que vuelva al
+    modo rápido: esta vez la culpa no fue de la viñeta.
+  - **Regla desde hoy: con el generador dibujando no se corre la batería
+    completa.** Formato, errores y juego dorado sí, porque son livianos. La
+    batería completa se corre cuando la cola para.
+  - Algo que no cuadra: `cola.sh` anotó «código 0» para el proceso que
+    mató el sistema. Sin explicar todavía.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -876,4 +927,19 @@ máquina sin AMX, arregladas de raíz.**
     dibujadas encima para revisar.
   - El exportador del scratchpad ahora copia también los `.py` de
     `correccion/`.
+- 08-10: un solo armador de la versión viva para todos los capítulos.
+  - `cap1-piloto/viva/construir.py`, con el argumento `--capitulo`. Escribe
+    en `<capítulo>/viva/` y usa el `componer.py` del capítulo o, si no hay,
+    el del piloto (fija `C.BASE` y `C.SFX_ARCHIVO`).
+  - Nuevo `cap1-piloto/viva/puesta_en_escena.py`, con `EFECTOS`,
+    `ENTRADA_SIN_IMPACTO`, `FUERTES`, `FAMILIA_SONIDO`, `GRABACIONES`,
+    `AMBIENTE` y `FECHA`, sacados tal cual de `construir.py`.
+  - En `viva/src/plantilla.html`, marcas `__TITULO__`, `__CAPITULO__`,
+    `__PAGINAS__`, `__FECHA__` y `__RUTA_MAQUETA__`. En
+    `viva/src/lector.js`, la marca `__ARCHIVO_VIVO__`.
+  - `cap1-piloto/maqueta/componer.py` pasa a la versión general
+    (`--maqueta`, `BASE`, `SFX_ARCHIVO`, prefijo `cNN_`).
+  - Cambian también `viva/index.html` (una línea de comentario), el README
+    de la versión viva, `sonidos/CREDITOS.md` y
+    `pruebas/medir_volumen.py` (dónde están las ganancias).
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

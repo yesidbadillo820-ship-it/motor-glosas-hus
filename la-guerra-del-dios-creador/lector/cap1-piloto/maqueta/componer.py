@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Compone las 14 páginas del capítulo 1 de «La Guerra del Dios Creador» (libro impreso, B5).
+"""Compone las 14 páginas de un capítulo de «La Guerra del Dios Creador» (libro impreso, B5).
+
+Nació para el capítulo 1 y desde el 07-10-2026 sirve para cualquier capítulo: se le da la maqueta de
+ese capítulo con --maqueta (ruta absoluta). Las rutas de esa maqueta (escogidas, arte, trazos de las
+onomatopeyas, salida) se leen desde la carpeta de la maqueta; las fuentes de rotulación, si no están
+ahí, desde la carpeta de este programa. Con la maqueta del capítulo 1, todo sale igual que antes.
 
 Lee  maqueta.json   (marcos, globos, cartelas y onomatopeyas de cada página)
 y    escogidas.json (qué imagen va en cada viñeta; si falta, pone un marcador gris)
@@ -27,6 +32,8 @@ import re
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+BASE = AQUI  # carpeta de la maqueta en uso (main la cambia si la maqueta está en otra carpeta)
+SFX_ARCHIVO = "sfx_cap1.json"  # trazos de las onomatopeyas (main lo toma de la maqueta)
 SS = 2  # sobremuestreo de la capa de tinta
 TINTA = (17, 17, 17, 255)
 BLANCO = (255, 255, 255, 255)
@@ -37,8 +44,16 @@ PERGAMINO = (239, 230, 207, 255)
 
 # ---------------------------------------------------------------------------- utilidades
 def ruta(p):
-    """Ruta relativa a esta carpeta (o absoluta, tal cual)."""
-    return p if os.path.isabs(p) else os.path.normpath(os.path.join(AQUI, p))
+    """Ruta relativa a la carpeta de la maqueta (o absoluta, tal cual). Solo las fuentes de rotulación
+    («fuentes/...»), si no están junto a la maqueta, se toman de la carpeta de este programa: así los
+    capítulos comparten las fuentes, y nada más (ni escogidas, ni imágenes, ni la salida) se cruza
+    entre capítulos."""
+    if os.path.isabs(p):
+        return p
+    c = os.path.normpath(os.path.join(BASE, p))
+    if BASE != AQUI and p.replace("\\", "/").startswith("fuentes/") and not os.path.exists(c):
+        return os.path.normpath(os.path.join(AQUI, p))
+    return c
 
 
 def leer_json(p):
@@ -789,7 +804,7 @@ SFX_TRAZOS = {}
 
 def trazo_sfx(clave):
     if not SFX_TRAZOS:
-        SFX_TRAZOS.update(leer_json("sfx_cap1.json"))
+        SFX_TRAZOS.update(leer_json(SFX_ARCHIVO))
     t = SFX_TRAZOS[clave]
     if "_d" not in t:
         t["_d"] = poligonos_svg(t["d"])
@@ -1320,20 +1335,22 @@ def disponibles(maq, escogidas):
     arte = ruta(maq["fuentes"]["arte"])
     for pag in maq["paginas"]:
         for v in pag["vinetas"]:
-            carpeta = os.path.join(arte, f"c01_{v['id']}")
+            carpeta = os.path.join(arte, f"c{maq['capitulo']:02d}_{v['id']}")
             versiones = (
                 sorted(x for x in os.listdir(carpeta) if re.search(r"_s\d+_gris\.png$", x))
                 if os.path.isdir(carpeta)
                 else []
             )
-            hoja = os.path.exists(os.path.join(carpeta, f"c01_{v['id']}_hoja.png"))
+            hoja = os.path.exists(
+                os.path.join(carpeta, f"c{maq['capitulo']:02d}_{v['id']}_hoja.png")
+            )
             e = escogidas.get(v["id"])
             elegida = (e if isinstance(e, str) else (e or {}).get("ruta")) or "-"
             print(
                 f"pág. {pag['numero']:>2} {v['id']:<6} versiones en gris: {len(versiones):>2}{'  (hay hoja)' if hoja else ''}   escogida: {elegida}"
             )
             for x in versiones:
-                print(f"            {os.path.relpath(os.path.join(carpeta, x), AQUI)}")
+                print(f"            {os.path.relpath(os.path.join(carpeta, x), BASE)}")
 
 
 # ---------------------------------------------------------------------------- exportar a la página viva
@@ -1370,7 +1387,7 @@ def exportar_pagina_viva(maq, escogidas, carpeta):
             path, _ = P.imagen(v["id"])
             tex[pid] = {
                 "win": [round(x, 5) for x in P.ventana(v["id"])],
-                "src": os.path.relpath(path, AQUI) if path else None,
+                "src": os.path.relpath(path, BASE) if path else None,
             }
         for G in globos:
             g = G["def_"]
@@ -1435,13 +1452,13 @@ def exportar_pagina_viva(maq, escogidas, carpeta):
         )
     layout = {
         "ancho": 1000,
-        "version": "cap1-libro",
+        "version": f"cap{maq['capitulo']}-libro",
         "letra": round(maq["rotulacion"]["dialogo"]["cuerpo"] * k, 1),
         "pages": pages,
     }
     json.dump(layout, open(os.path.join(carpeta, "layout.json"), "w"), ensure_ascii=False, indent=1)
     json.dump(tex, open(os.path.join(carpeta, "tex_info.json"), "w"), ensure_ascii=False, indent=1)
-    trazos = leer_json("sfx_cap1.json")
+    trazos = leer_json(SFX_ARCHIVO)
     json.dump(
         {c: {kk: vv for kk, vv in trazos[c].items() if kk in ("d", "k", "w", "h")} for c in usados},
         open(os.path.join(carpeta, "sfx_paths.json"), "w"),
@@ -1452,7 +1469,7 @@ def exportar_pagina_viva(maq, escogidas, carpeta):
 # ---------------------------------------------------------------------------- principal
 def main():
     ap = argparse.ArgumentParser(
-        description="Compone las páginas del capítulo 1 a partir de maqueta.json y escogidas.json."
+        description="Compone las páginas de un capítulo a partir de maqueta.json y escogidas.json."
     )
     ap.add_argument(
         "--pagina", type=int, action="append", help="número de página (se puede repetir)"
@@ -1469,7 +1486,10 @@ def main():
     )
     ap.add_argument("--pagina-viva", metavar="DIR", help="exporta al formato de la página viva")
     a = ap.parse_args()
+    global BASE, SFX_ARCHIVO
+    BASE = os.path.dirname(ruta(a.maqueta))
     maq = leer_json(a.maqueta)
+    SFX_ARCHIVO = maq["fuentes"].get("trazos_sfx", SFX_ARCHIVO)
     esc = (
         {k: v for k, v in leer_json(a.escogidas).items() if not k.startswith("_")}
         if os.path.exists(ruta(a.escogidas))
@@ -1479,13 +1499,19 @@ def main():
         disponibles(maq, esc)
         return
     if a.pagina_viva:
-        exportar_pagina_viva(maq, esc, ruta(a.pagina_viva))
+        exportar_pagina_viva(
+            maq,
+            esc,
+            a.pagina_viva if os.path.isabs(a.pagina_viva) else os.path.join(BASE, a.pagina_viva),
+        )
         return
     if a.revisar:
         av, notas = revisar(maq, esc, a.pagina)
         print("\n".join(["", "RECORTES:"] + notas))
         return
-    carpeta = ruta(a.salida)
+    carpeta = (
+        a.salida if os.path.isabs(a.salida) else os.path.join(BASE, a.salida)
+    )  # salida: siempre junto a la maqueta
     os.makedirs(carpeta, exist_ok=True)
     total_faltan = []
     for pag in maq["paginas"]:
