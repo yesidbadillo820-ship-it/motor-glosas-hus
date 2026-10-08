@@ -168,9 +168,10 @@ entrega a la IA.**
   - ¿mover a «falta un dato» alguno de los motivos que siguen como NO LISTO?
 - **La advertencia de la Resolución 100** dentro del escrito.
 - **D7:** hecho (ver arriba). Falta medirlo con la batería de verdad, cuando el
-  PC tenga el #927: fusionarlo, esperar a que el autodespliegue lo baje (sin la
+  PC tenga el #928 (el #927 se fusionó un momento antes de que se subiera el
+  D7, así que el D7 va en un PR aparte): fusionarlo, esperar a que el autodespliegue lo baje (sin la
   batería corriendo) y entonces correr `.\tools\PROBAR_IA_NUEVA.cmd`.
-- **El PC:** confirmar que bajó el #923 y el #927 antes de la próxima corrida.
+- **El PC:** confirmar que bajó el #927 y el #928 antes de la próxima corrida.
 
 #### LO QUE SIGUE
 
