@@ -10,6 +10,7 @@ formato (CTNCENCOS vacía, CROTIPOBJ por factura, SLNSERPRO sin inventar y el
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 
 import pytest
@@ -399,6 +400,22 @@ def _capital() -> bytes:
     )
 
 
+def _familiar() -> bytes:
+    """Consolidado de FAMILIAR (lote del 08-10): sólo el NOMBRE del servicio,
+    con la categoría pegada, y la glosa al 38 % de cada renglón facturado."""
+    concepto = (
+        "En la revisión preliminar de la factura y sus anexos se identificaron inconsistencias"
+    )
+    return _excel(
+        "Hoja1",
+        ["FACTURA", "NOMBRE", "CANT", "VALOR_GLOSA", "COD_GLOSA", "CONCEPTO"],
+        [
+            ["HUS0000548556", "Materiales e Insumos-CATETER INTRAVENOSO 20", 1, 2204, "SO4701", concepto],
+            ["HUS0000548556", "POS-GLUCOSA SEMIAUTOMATIZADA [GLUCOMETRIA]", 1, 1786, "SO4701", concepto],
+        ],
+    )  # fmt: skip
+
+
 # ─── De quién es el archivo ─────────────────────────────────────────────────
 
 
@@ -439,6 +456,27 @@ class TestDetectarEntidad:
 
     def test_capital(self):
         assert svc.detectar_entidad(_capital()).id == "capital"
+
+    def test_familiar(self):
+        assert svc.detectar_entidad(_familiar()).id == "familiar"
+
+    def test_familiar_no_le_roba_el_archivo_a_nadie(self):
+        """FAMILIAR comparte FACTURA con varias y VALOR_GLOSA con SAVIA: cada
+        archivo se tiene que seguir yendo a su entidad."""
+        for armar, esperado in [
+            (_famisanar, "famisanar"),
+            (_dispensario, "dispensario"),
+            (_savia, "savia"),
+            (_saludtotal, "saludtotal"),
+            (_saludtotal_septiembre, "saludtotal"),
+            (_sanitas, "sanitas"),
+            (_vco, "vco"),
+            (_adres, "adres"),
+            (_mutual, "mutual"),
+            (_mutual_corto, "mutual"),
+            (_capital, "capital"),
+        ]:
+            assert svc.detectar_entidad(armar()).id == esperado
 
     def test_saludtotal_con_los_encabezados_nuevos(self):
         """En septiembre cambió NumeroFac_ → FACTURA, ValorGlosaTotalxServ →
@@ -494,6 +532,20 @@ class TestDetectarEntidad:
 
 
 class TestProcesar:
+    def test_familiar_de_punta_a_punta(self):
+        """El lote real del 08-10 no lo reconocía el botón. Ahora: cada glosa
+        es el 38 % de un renglón, y eso basta para ubicar el servicio."""
+        r = svc.procesar(_familiar(), _dgh(), fecha="2026-10-08")
+        assert r.entidad_id == "familiar"
+        assert r.objeciones == 2 and r.valor_total == 2204 + 1786
+        assert r.reglas_ok
+        assert r.confianza["SIN CRUCE"] == 0
+        assert r.nombre_objeciones == "OBJECIONES_FAMILIAR_08102026.xlsx"
+        assert r.nombre_cruce == "CRUCE_FAMILIAR_08102026.xlsx"
+        assert any("38 %" in a for a in r.avisos), "la pantalla dice cómo glosó FAMILIAR"
+        filas = list(openpyxl.load_workbook(io.BytesIO(r.objeciones_xlsx)).active.values)
+        assert [f[10] for f in filas[1:]] == ["FMQ0113", "903883H"]
+
     def test_famisanar_de_punta_a_punta(self):
         r = svc.procesar(_famisanar(), _dgh(), fecha="2026-09-04")
         assert r.entidad_id == "famisanar"
