@@ -32,7 +32,8 @@ Se puede cortar con Ctrl+C: al volver a correrlo el mismo día sigue donde
 quedó (la corrida se llama como la fecha), siempre que el motor tenga el mismo
 código. Si el autodespliegue bajó otro código, la corrida va aparte, en una
 carpeta con el commit, y la de antes no se toca: nunca se mezclan escritos de
-dos códigos (08-10-2026). `--nueva` empieza de cero; `--corrida <nombre>` corre
+dos códigos (08-10-2026). Si el autodespliegue baja otro código en plena
+corrida, la batería para y avisa. `--nueva` empieza de cero; `--corrida <nombre>` corre
 otra vez con el mismo código. (Los .cmd no lo dicen todavía a propósito: Windows
 lee el .cmd por posición mientras corre, y cambiarle el largo a mitad de una
 corrida le haría leer basura al terminar.)
@@ -46,6 +47,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import glob
 import html as _html
 import json
 import os
@@ -444,13 +446,15 @@ def factura_de_prueba(caso_id: str, vuelta: int) -> str:
 
 def leer_hechas(jsonl: Path, codigo: str | None = None) -> dict[tuple[str, int], dict]:
     """Los análisis ya hechos de una corrida. Con `codigo`, solo los que escribió
-    ese código del motor (las filas de antes del 08-10-2026 no lo traen: "")."""
+    ese código del motor. Las filas escritas antes de que la batería guardara el
+    código no lo traen (""), y un sello vacío («no se sabe qué código corre») no
+    es igual a ningún otro, ni siquiera a otro vacío: con él no se retoma nada."""
     hechas: dict[tuple[str, int], dict] = {}
     if jsonl.is_file():
         for linea in jsonl.read_text(encoding="utf-8").splitlines():
             if linea.strip():
                 fila = json.loads(linea)
-                if codigo is None or fila.get("codigo", "") == codigo:
+                if codigo is None or (codigo and fila.get("codigo", "") == codigo):
                     hechas[(fila["caso"], fila["vuelta"])] = fila
     return hechas
 
@@ -510,29 +514,43 @@ def elegir_corrida(base: Path, nombre: str, codigo: str) -> tuple[str, str]:
 
     Es la del nombre, salvo que ya tenga análisis escritos con otro código:
     entonces va aparte, con el commit en el nombre, y la de antes no se toca.
+    Sin sello (git no contestó) nada cuenta como propio: si la corrida ya tiene
+    análisis, va aparte.
     """
-    ajenos = _codigos_de(base / nombre / "resultados.jsonl") - {codigo}
+    propios = {codigo} if codigo else set()
+    ajenos = _codigos_de(base / nombre / "resultados.jsonl") - propios
     if not ajenos:
         return nombre, ""
     raiz = f"{nombre}_{etiqueta_del_codigo(codigo)}"
     candidato, n = raiz, 1
-    while _codigos_de(base / candidato / "resultados.jsonl") - {codigo}:
+    while _codigos_de(base / candidato / "resultados.jsonl") - propios:
         n += 1
         candidato = f"{raiz}_{n}"
-    viejos = ", ".join(sorted(c or "sin anotar: anterior al 08-10-2026" for c in ajenos))
+    viejos = ", ".join(
+        sorted(c or "sin anotar: de antes de que la batería guardara el código" for c in ajenos)
+    )
     aviso = (
         f"La corrida «{nombre}» ya tiene análisis escritos con otro código del motor ({viejos}).\n"
         f"No se mezclan: esta va aparte, en {base / candidato}.\n"
         f"La de antes queda como estaba, en {base / nombre}."
     )
-    copia_vieja = base / nombre / "copia_de_la_base.db"
-    if copia_vieja.is_file():
-        aviso += (
-            f"\nEsa corrida quedó a medias: su copia de la base "
-            f"({copia_vieja.stat().st_size / 1e6:.0f} MB) sigue ahí. "
-            "Bórrela si ya no la va a seguir."
-        )
     return candidato, aviso
+
+
+def copias_que_ya_no_se_siguen(base: Path, nombre: str, codigo: str, actual: str) -> list[Path]:
+    """Las copias de la base de las corridas del día que quedaron a medias con
+    otro código: ese código ya no está en el PC, así que nunca se van a seguir.
+    Cada una pesa lo que la base (0,37 GB); el 07-10 cinco olvidadas ayudaron a
+    llenar el disco C:."""
+    copias = []
+    for carpeta in sorted({base / nombre, *base.glob(f"{glob.escape(nombre)}_*")}):
+        copia = carpeta / "copia_de_la_base.db"
+        if carpeta.name == actual or not copia.is_file():
+            continue
+        codigos = _codigos_de(carpeta / "resultados.jsonl")
+        if codigos and not (codigo and codigo in codigos):
+            copias.append(copia)
+    return copias
 
 
 Analizador = Callable[[dict, str], Awaitable[dict]]
@@ -546,10 +564,15 @@ async def correr(
     pausa: float = 0.0,
     avisar: Callable[[str], None] = print,
     codigo: str = "",
+    sello_actual: Callable[[], str] | None = None,
 ) -> list[dict]:
     """Corre lo que falte y devuelve todas las filas (las de antes y las nuevas).
 
-    Solo retoma lo que escribió este mismo `codigo` del motor (08-10-2026).
+    Solo retoma lo que escribió este mismo `codigo` del motor (08-10-2026). Con
+    `sello_actual`, después de cada análisis mira si el motor sigue con ese
+    código: el autodespliegue hace `git reset` sobre el mismo repositorio, y el
+    motor carga muchos módulos solo cuando los necesita, así que un análisis
+    hecho después del cambio puede salir con pedazos del código nuevo.
     """
     hechas = leer_hechas(jsonl, codigo)
     pendientes = [
@@ -566,6 +589,13 @@ async def correr(
         inicio = time.monotonic()
         corrida = await analizar(caso, factura)
         segundos = round(time.monotonic() - inicio, 1)
+        if sello_actual is not None and codigo and sello_actual() != codigo:
+            avisar(
+                "\nOJO: el motor cambió de código en plena corrida (lo bajó el autodespliegue). "
+                "Este análisis no se guarda y la corrida para aquí, para no mezclar dos códigos.\n"
+                "Vuelva a correrla: irá aparte, con el código nuevo."
+            )
+            break
         r = corrida.get("resultado") or {}
         if corrida.get("ok"):
             corrida["argumento"], corrida["bloques"] = argumento_de(r.get("dictamen") or "")
@@ -607,6 +637,11 @@ async def correr(
         )
         if pausa and n < total:
             await asyncio.sleep(pausa)
+    return filas_de(casos, hechas)
+
+
+def filas_de(casos: list[dict], hechas: dict[tuple[str, int], dict]) -> list[dict]:
+    """Las filas de los casos pedidos, en el orden de los casos y las vueltas."""
     orden = {c["id"]: i for i, c in enumerate(casos)}
     return sorted(
         (f for f in hechas.values() if f["caso"] in orden),
@@ -1015,7 +1050,8 @@ def documento_de_la_bateria(casos: list[dict]) -> str:
         "(sin IA, en segundos) para ver que todo corre.",
         "- **Volver a correrla:** si se corta, al correrla otra vez el mismo día sigue donde "
         "quedó, siempre que el motor tenga el mismo código. Si el autodespliegue bajó otro "
-        "código, va aparte, en una carpeta con el commit, y la de antes no se toca. El Excel "
+        "código, va aparte, en una carpeta con el commit, y la de antes no se toca. Si lo baja "
+        "en plena corrida, la batería para y avisa, para no mezclar dos códigos. El Excel "
         "dice con qué código se corrió. Para repetirla con el mismo código: "
         "`--corrida <otro nombre>`.",
         "- **A mano:** en «Analizar glosa», escoja la entidad y la etapa del caso, pegue el "
@@ -1105,12 +1141,14 @@ def main(argv: list[str] | None = None) -> int:
         + ("_b" + args.bateria if args.bateria != "1" else "")
         + ("_ensayo" if args.ensayo else "")
     )
-    if args.nueva and (CARPETA / nombre / "resultados.jsonl").is_file():
-        (CARPETA / nombre / "resultados.jsonl").unlink()
     codigo = sello_del_codigo(RAIZ)
-    nombre, aviso_codigo = elegir_corrida(CARPETA, nombre, codigo)
+    del_dia = nombre
+    nombre, aviso_codigo = elegir_corrida(CARPETA, del_dia, codigo)
     carpeta = CARPETA / nombre
     jsonl = carpeta / "resultados.jsonl"
+    # «--nueva» borra lo de la corrida que se va a usar, nunca la de otro código.
+    if args.nueva and jsonl.is_file():
+        jsonl.unlink()
     total = len(casos) * args.vueltas
     print(
         f"Batería de prueba de la IA: {len(casos)} casos × {args.vueltas} vueltas = {total} análisis.\n"
@@ -1119,10 +1157,24 @@ def main(argv: list[str] | None = None) -> int:
         "Cada análisis llama a la IA 1 a 4 veces. Se puede cortar con Ctrl+C y seguir después,\n"
         "mientras el motor no cambie de código.\n"
     )
+    if not codigo:
+        print("Sin saber el código del motor no se retoma nada: todo se corre de nuevo.\n")
     if aviso_codigo:
         print(aviso_codigo + "\n")
+    olvidadas = copias_que_ya_no_se_siguen(CARPETA, del_dia, codigo, carpeta.name)
+    if olvidadas:
+        print(
+            f"Hay {len(olvidadas)} copia(s) de la base de corridas que quedaron a medias con otro "
+            f"código ({sum(c.stat().st_size for c in olvidadas) / 1e6:.0f} MB en total). "
+            "Ya no se pueden seguir; bórrelas si no las necesita:\n"
+            + "\n".join(f"  {c}" for c in olvidadas)
+            + "\n"
+        )
     previas = set(leer_hechas(jsonl, codigo))
-    if all((c["id"], v) in previas for c in casos for v in range(1, args.vueltas + 1)):
+    ya_estaba_completa = all(
+        (c["id"], v) in previas for c in casos for v in range(1, args.vueltas + 1)
+    )
+    if ya_estaba_completa:
         # Ya está todo hecho con este código: no hace falta copiar la base.
         async def analizar(caso: dict, factura: str) -> dict:
             raise AssertionError("no quedaba nada por correr")
@@ -1132,25 +1184,34 @@ def main(argv: list[str] | None = None) -> int:
     inicio = time.monotonic()
     try:
         filas = asyncio.run(
-            correr(casos, analizar, args.vueltas, jsonl, pausa=args.pausa, codigo=codigo)
+            correr(
+                casos,
+                analizar,
+                args.vueltas,
+                jsonl,
+                pausa=args.pausa,
+                codigo=codigo,
+                sello_actual=lambda: sello_del_codigo(RAIZ),
+            )
         )
     except KeyboardInterrupt:
         print("\nCortado. Lo hecho quedó guardado: vuelva a correrlo para seguir.")
-        filas = list(leer_hechas(jsonl, codigo).values())
+        filas = filas_de(casos, leer_hechas(jsonl, codigo))
     minutos = (time.monotonic() - inicio) / 60
     modelos = Counter(f["modelo"] or "sin dato" for f in filas)
     retomadas = sum(1 for f in filas if (f["caso"], f["vuelta"]) in previas)
+    nuevas = len(filas) - retomadas
     if not retomadas:
         retomada = []
-    elif retomadas == len(filas):
+    elif not nuevas:
         retomada = [
-            f"Retomada: los {retomadas} análisis venían de una corrida anterior con este mismo "
-            "código; no se corrió ninguno nuevo."
+            f"Retomada: los {retomadas} análisis ya estaban hechos con este mismo código; "
+            "no se corrió ninguno nuevo."
         ]
     else:
         retomada = [
-            f"Retomada: {retomadas} de los {len(filas)} análisis venían de una corrida anterior "
-            f"con este mismo código; {len(filas) - retomadas} se corrieron ahora."
+            f"Retomada: {retomadas} de los {len(filas)} análisis ya estaban hechos con este "
+            f"mismo código; {nuevas} se {'corrió' if nuevas == 1 else 'corrieron'} ahora."
         ]
     encabezado = [
         "Batería de prueba de la IA — Motor de Glosas HUS (casos inventados, sin pacientes)",
@@ -1169,11 +1230,11 @@ def main(argv: list[str] | None = None) -> int:
                 f"  (sin frenar: {s['sin_freno']})  — {s['que_quiere_decir']}"
             )
     print(f"\nExcel: {excel}")
-    if filas and retomadas == len(filas):
+    if ya_estaba_completa:
         print(
-            "OJO: esta corrida ya estaba completa con este mismo código: no se corrió nada nuevo\n"
-            "y el Excel repite los escritos de antes. Para volver a correrla con la IA, póngale\n"
-            "otro nombre: --corrida <nombre> (o --nueva, que borra lo de antes de esta corrida)."
+            "OJO: lo que pidió ya estaba hecho con este mismo código: no se corrió nada nuevo\n"
+            "y el Excel repite los escritos de antes. Para volver a correrlo con la IA, use otro\n"
+            "nombre: --corrida <nombre> (o --nueva, que borra lo ya hecho en esta carpeta)."
         )
     print("Mándeme ese Excel: solo tiene casos inventados.")
     if corrida_completa(casos, args.vueltas, filas):
