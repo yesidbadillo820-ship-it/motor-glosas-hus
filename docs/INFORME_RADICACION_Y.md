@@ -31,7 +31,18 @@ Si las notificaciones están en otra carpeta, se escribe la ruta en `config/noti
 
 - **La carpeta compartida de Facturación** («1. COMPARTIDA FACTURACION», «1.DD FACTURACION») no dice persona y sale así en el informe.
 - **Cuando la carpeta no dice nada**, por ejemplo en FAMISANAR, que usa carpetas por fecha, sale «(NO CONSTA EN LA CARPETA)».
-- **La entidad** de los totales es la del DGH. Si la factura no está en el DGH, se usa la de la carpeta.
+- **La entidad** de los totales es la del DGH. Si la factura no está en el DGH, se usa la de la carpeta, y los nombres que solo cambian en espacios («ASMET SALUD», «ASMETSALUD») se juntan.
+- **Una carpeta que es entidad en algún mes no se toma como persona.** Por ejemplo, SOS o ECOPETROL debajo de «SOLICITUD CARTERA».
+- **Septiembre no trae el año en la carpeta.** Para ordenar se le da el año de los demás meses, y el informe dice que la carpeta no lo trae.
+- **Fuera de las carpetas de mes** («Con inconvenientes», «Radicacion Digital»…):
+  - esas facturas no se suman en los totales;
+  - van en la hoja FUERA_DE_LAS_CARPETAS_DE_MES;
+  - ahí no se saca persona.
+- **Archivos sin número de factura:**
+  - son de la factura si están en su carpeta (`HUS…\FACTURA.pdf`);
+  - también si están en un envío de una sola factura que no tiene subcarpeta propia;
+  - los certificados, constancias, capturas y correos en la raíz del envío son del envío y no se juzgan como soportes;
+  - `Thumbs.db`, `desktop.ini` y los `~$…` de Office no cuentan.
 
 ## La norma de los nombres
 
@@ -56,13 +67,32 @@ La hoja NORMA del Excel trae el nombre de cada una.
   - el FURIPS;
   - los comprimidos;
   - la nomenclatura del ADRES.
-- **Lo único obligatorio siempre** es la factura en XML, el RIPS y el CUV. Los demás soportes dependen del contrato (art. 3 de la Res. 2284). Si uno que falta era exigible, lo decide el auditor con el contrato.
+- **Lo único obligatorio siempre** es la factura en XML, el RIPS y el CUV. La columna dice lo que **no se encontró en las carpetas de la factura**. Los RIPS en TXT del formato viejo viven por envío en otra carpeta (`1. RIPS\POLICIA\ENV-234197-OK\AF234197.TXT`) y no se ven desde ahí. Los demás soportes dependen del contrato (art. 3 de la Res. 2284). Si uno que falta era exigible, lo decide el auditor con el contrato.
+
+## Cómo se cuentan las glosas y las devoluciones
+
+**En las notificaciones de `Z:`:**
+- Cada documento del DGH (consecutivo) se cuenta una vez, aunque venga en varias entregas.
+- El tipo de hoja se decide por su nombre, por su título («ENTREGA GLOSA INICIAL») o por sus columnas.
+- Una fila de INICIAL que dice «GLOSA RATIFICADA» cuenta como ratificada, con el mismo criterio de la recepción del motor.
+- De la ratificada vale la ronda más reciente, porque la 2.ª y la 3.ª son la misma plata. El número de rondas queda en su columna.
+- La causal de la devolución se toma de la hoja de detalle D, porque la hoja DEVOLUCIONES no la trae. Los valores del detalle no se suman.
+- **Lo que no se pudo leer se dice en el RESUMEN:** hojas sin encabezado reconocible, renglones sin número de factura y archivos que no aportaron nada.
+
+**En lo cargado en el motor:**
+- Se cuenta por documento del DGH: la fila de la recepción y las de cada concepto analizado son la misma plata.
+- La ratificada se reconoce por la marca que deja la recepción, no por el estado, que cambia al responderla.
+- La devolución vale la factura una vez.
+
+**Días hábiles de la radicación a la notificación:** se cuentan contra la primera notificación posterior a la radicación vigente del DGH. Si todas son anteriores, la celda queda vacía y la columna «¿Notificada antes…?» dice SÍ. Si la fecha de la factura es posterior a la de radicación, sale «REVISAR: FECHAS AL REVÉS».
 
 ## Lo que el informe no hace
 
 - No corrige ni mueve nada en `Y:` ni en `Z:`: solo lee.
 - No decide si un soporte faltante era exigible ni si una glosa procede.
 - No cuenta las facturas cuyos archivos no traen el número de factura en el nombre ni en la carpeta.
+- Si un archivo nombra dos facturas («DEV HUS1 - HUS2.pdf»), el índice del motor lo guarda solo con la primera.
+- Si el motor se reinicia mientras arma el informe, la pantalla dice que se cortó y quién lo había pedido; hay que volver a generarlo.
 - **Las devoluciones:** solo se cuentan las que trae la hoja DEVOLUCIONES y las de la columna «DEVOLUCION S/N». Una devolución con una causal que no sea DE16, DE44, DE50 o DE56 se señala aparte, porque la Res. 2284 no la contempla.
 
 ## Para quien mantiene esto

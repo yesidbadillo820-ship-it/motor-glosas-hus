@@ -621,11 +621,29 @@ def notificaciones(tmp_path):
                     "190020",
                     88_000,
                     None,
-                    "DE5601 SOPORTES FUERA DE TERMINO",
+                    "DEV RATIFICADA-2",
                     "",
                 ],
             ],
-            "D": [_ENC_DETALLE, ["Devolucion", "", "", "HUS0000900003", "190020", 88_000, 88_000]],
+            # La causal de la devolución solo viene en el detalle D (archivos reales).
+            "D": [
+                _ENC_DETALLE
+                + [
+                    "ListadoConceptos.ConceptoObjecion.Codigo",
+                    "ListadoConceptos.ConceptoObjecion.Nombre",
+                ],
+                [
+                    "Factura_Devuelta",
+                    "",
+                    "",
+                    "HUS0000900003",
+                    "190020",
+                    88_000,
+                    88_000,
+                    "DE5601",
+                    "SOPORTES FUERA DE TERMINO",
+                ],
+            ],
         },
     )
     # Una reasignación entre gestores no es una notificación nueva.
@@ -663,7 +681,8 @@ class TestLasNotificaciones:
         assert por["900001"]["n_inicial"] == 1  # entregada dos veces, contada una
         assert por["900002"]["devuelta"] and por["900002"]["glosado"] == 0  # DEVOLUCION S/N = S
         assert por["900003"]["devuelta"] and por["900003"]["valor_devuelto"] == 88_000
-        assert "DE5601" in " ".join(por["900003"]["referencia"])
+        assert por["900003"]["referencia"] == {"DEV RATIFICADA-2"}
+        assert any(c.startswith("DE5601") for c in por["900003"]["causales"])
 
     def test_sin_carpeta_lo_dice(self, tmp_path):
         por, meta = inf.leer_notificaciones(str(tmp_path / "no_esta"))
@@ -687,3 +706,522 @@ class TestLasNotificaciones:
         r = datos["resumen"]
         assert r["devueltas_notif"] == 2 and r["notif_sin_carpeta"] == 0
         assert r["notificaciones"]["leida"]
+
+
+# ── Lo que encontró la revisión adversarial del 08-10-2026 ──────────────────
+#
+# Cada prueba nombra el hallazgo y usa la forma real de las carpetas o de los
+# Excel donde apareció (listados que corrió el auditor), con números inventados.
+
+
+@pytest.fixture
+def db_vacia():
+    motor = create_engine(
+        "sqlite:///:memory:", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(motor)
+    s = sessionmaker(bind=motor)()
+    yield s
+    s.close()
+
+
+def _mini(tmp_path, rutas, db, carpeta_notif=None):
+    raiz = tmp_path / "radicacion_2026"
+    for r in rutas:
+        _archivo(raiz, r)
+    idx = SoportesIndexer(raiz=str(raiz))
+    idx.rebuild()
+    return inf.armar_informe(
+        db,
+        list(idx.todas_las_entradas()),
+        str(raiz),
+        idx.stats(),
+        True,
+        carpeta_notif=carpeta_notif,
+    )
+
+
+class TestLoQueEncontroLaRevision:
+    def test_certificado_en_la_raiz_del_envio_no_es_soporte(self, tmp_path, db_vacia):
+        # SANITAS\VANESSA\ENV-226939-C: certificado del portal y PDF numérico en
+        # la raíz del envío, la factura en su propia subcarpeta.
+        env = "5. MAYO 2026 - SOPORTES RADICACION/SANITAS/VANESSA/ENV-226939-C"
+        datos = _mini(
+            tmp_path,
+            [
+                f"{env}/Certificado_06052026_11_20.pdf",
+                f"{env}/238762653.pdf",
+                f"{env}/Rips_HUS900050.json",
+                f"{env}/HUS900050/HEV_900006037_HUS900050.pdf",
+                f"{env}/HUS900050/HUS900050.xml",
+            ],
+            db_vacia,
+        )
+        assert not any(x["factura"] == "HUS900050" for x in datos["tipificacion"])
+        assert datos["resumen"]["archivos_sueltos_del_envio"] == 2
+        assert _fila(datos, "HUS900050")["quien"] == "VANESSA"
+
+    def test_thumbs_db_no_es_soporte(self, tmp_path, db_vacia):
+        c = "3. MARZO 2026 - SOPORTES RADICACION/FAMISANAR/04-03-2026/ENV-223002/HUS900051"
+        datos = _mini(
+            tmp_path,
+            [
+                f"{c}/HEV_900006037_HUS900051.pdf",
+                f"{c}/Thumbs.db",
+                f"{c}/~$HEV_900006037_HUS900051.docx",
+            ],
+            db_vacia,
+        )
+        f = _fila(datos, "HUS900051")
+        assert f["n_archivos"] == 1 and f["n_no_cumple"] == 0
+
+    def test_septiembre_sin_ano_es_posterior_a_febrero(self, tmp_path, db_vacia):
+        datos = _mini(
+            tmp_path,
+            [
+                "2. FEBRERO 2026 - SOPORTES RADICACION CARPETA 2/1.DD FACTURACION/ESCANEO/NUEVA EPS/ENV-100001/HUS900052/HEV_900006037_HUS900052.pdf",
+                "9.SEPTIEMBRE - SOPORTES RADICACION/NUEVA EPS/SOFIA/ENV-100002-okdgh/HUS900052/EPI_900006037_HUS900052.pdf",
+            ],
+            db_vacia,
+        )
+        f = _fila(datos, "HUS900052")
+        assert (
+            f["quien"] == "SOFIA" and f["mes"].startswith("SEPTIEMBRE") and "100002" in f["carpeta"]
+        )
+        desde, hasta = datos["resumen"]["periodo"]
+        assert desde.month == 2 and hasta.month == 9
+
+    def test_con_inconvenientes_va_aparte_y_no_se_suma(self, tmp_path, db_vacia):
+        datos = _mini(
+            tmp_path,
+            [
+                "8. AGOSTO 2026 - SOPORTES RADICACION/COOSALUD/SOFIA/ENV-1/HUS900053/HEV_900006037_HUS900053.pdf",
+                "Con inconvenientes/COOSALUD/HUS900054/HEV_900006037_HUS900054.pdf",
+                "Con inconvenientes/HUS900055.pdf",
+                "Con inconvenientes/dusakawi.pdf",
+            ],
+            db_vacia,
+        )
+        assert [x["factura"] for x in datos["facturas"]] == ["HUS900053"]
+        assert {x["factura"] for x in datos["fuera_del_periodo"]} == {"HUS900054", "HUS900055"}
+        assert datos["resumen"]["facturas"] == 1 and datos["resumen"]["fuera_del_periodo"] == 2
+        # dusakawi.pdf no es de la factura suelta de la raíz.
+        assert not any(x["archivo"] == "dusakawi.pdf" for x in datos["tipificacion"])
+        assert all(x["quien"] == "(NO CONSTA EN LA CARPETA)" for x in datos["fuera_del_periodo"])
+
+    def test_una_entidad_no_es_quien_radico(self, tmp_path, db_vacia):
+        datos = _mini(
+            tmp_path,
+            [
+                "9.SEPTIEMBRE - SOPORTES RADICACION/SOLICITUD CARTERA/ECOPETROL/ENV-10/HUS900056/HEV_900006037_HUS900056.pdf",
+                "8. AGOSTO 2026 - SOPORTES RADICACION/SOS/ENV-11/HUS900057/HEV_900006037_HUS900057.pdf",
+                "8. AGOSTO 2026 - SOPORTES RADICACION/DEPARTAMENTO/SOS/ENV-12/HUS900058/HEV_900006037_HUS900058.pdf",
+            ],
+            db_vacia,
+        )
+        f = _fila(datos, "HUS900056")
+        assert f["entidad_carpeta"] == "ECOPETROL" and f["quien"] == "(NO CONSTA EN LA CARPETA)"
+        assert _fila(datos, "HUS900058")["quien"] == "(NO CONSTA EN LA CARPETA)"  # SOS es entidad
+
+    def test_la_misma_entidad_escrita_distinto_se_junta(self, tmp_path, db_vacia):
+        datos = _mini(
+            tmp_path,
+            [
+                "7. JULIO 2026 - SOPORTES RADICACION/ASMET SALUD/KARIN/ENV-20/HUS900059/HEV_900006037_HUS900059.pdf",
+                "7. JULIO 2026 - SOPORTES RADICACION/ASMET SALUD/KARIN/ENV-21/HUS900060/HEV_900006037_HUS900060.pdf",
+                "8. AGOSTO 2026 - SOPORTES RADICACION/1. COMPARTIDA FACTURACION/ASMETSALUD/ENV-22/HUS900061/HEV_900006037_HUS900061.pdf",
+            ],
+            db_vacia,
+        )
+        assert {x["entidad"] for x in inf.agrupar(datos["facturas"], "entidad")} == {"ASMET SALUD"}
+
+    def test_archivo_sin_numero_de_la_carpeta_de_la_factura_no_queda_suelto(
+        self, tmp_path, db_vacia
+    ):
+        c = "10. OCTUBRE 2026 - SOPORTES RADICACION/1. COMPARTIDA/AXA SOAT/ENV-30/HUS900062"
+        datos = _mini(
+            tmp_path,
+            [f"{c}/FACTURA.pdf", f"{c}/HUS900062.xml", f"{c}/EPI_900006037_HUS900063.pdf"],
+            db_vacia,
+        )
+        assert _fila(datos, "HUS900062")["n_archivos"] == 2
+        assert datos["resumen"]["archivos_sueltos_del_envio"] == 0
+
+
+class TestLasNotificacionesSegunLaRevision:
+    def _por(self, tmp_path, hojas, nombre="GLOSAS 1 JULIO.xlsx"):
+        d = tmp_path / "notif"
+        _libro(d / "07 JULIO" / "01" / nombre, hojas)
+        return inf.leer_notificaciones(str(d))
+
+    def test_varias_rondas_de_ratificacion_no_se_suman(self, tmp_path):
+        por, _m = self._por(
+            tmp_path,
+            {
+                "RATIFICADA": [
+                    ["ENTREGA GLOSA RATIFICADA"],
+                    _ENC_RATIF,
+                    [
+                        "E",
+                        datetime(2026, 6, 1),
+                        datetime(2026, 6, 1),
+                        "X",
+                        "HUS0000900070",
+                        "193100",
+                        5_000_000,
+                        None,
+                        "",
+                    ],
+                    [
+                        "E",
+                        datetime(2026, 7, 1),
+                        datetime(2026, 7, 1),
+                        "X",
+                        "HUS0000900070",
+                        "193850",
+                        4_000_000,
+                        None,
+                        "",
+                    ],
+                ]
+            },
+        )
+        assert por["900070"]["ratificado"] == 4_000_000 and por["900070"]["n_ratificada"] == 2
+
+    def test_hoja_sin_titulo_se_clasifica_por_sus_columnas(self, tmp_path):
+        fila = [
+            "K",
+            None,
+            None,
+            None,
+            datetime(2026, 7, 1),
+            "E",
+            "HUS0000900071",
+            "1",
+            250_000,
+            None,
+            "N",
+            3,
+        ]
+        por, meta = self._por(tmp_path, {"Hoja1": [_ENC_INICIAL, fila]}, "GLOSA 7 JULIO.xlsx")
+        assert por["900071"]["glosado"] == 250_000 and not por["900071"]["devuelta"]
+        rat = [
+            "E",
+            datetime(2026, 6, 1),
+            datetime(2026, 6, 1),
+            "X",
+            "HUS0000900072",
+            "2",
+            700_000,
+            None,
+            "",
+        ]
+        por, _m = self._por(
+            tmp_path, {"Hoja2": [_ENC_RATIF, rat]}, "GLOSAS Y DEVOLUCIONES 4 AGOSTO.xlsx"
+        )
+        assert por["900072"]["ratificado"] == 700_000 and not por["900072"]["devuelta"]
+
+    def test_inicial_que_dice_glosa_ratificada_es_ratificada(self, tmp_path):
+        enc = _ENC_INICIAL + ["RADICADO", "REFERENCIA"]
+        fila = [
+            "K",
+            None,
+            None,
+            None,
+            datetime(2026, 1, 6),
+            "E",
+            "HUS0000900073",
+            "156864",
+            1_689_585,
+            None,
+            "N",
+            14,
+            "",
+            "GLOSA RATIFICADA",
+        ]
+        por, _m = self._por(tmp_path, {"INICIAL": [["ENTREGA GLOSA INICIAL"], enc, fila]})
+        assert por["900073"]["glosado"] == 0 and por["900073"]["ratificado"] == 1_689_585
+
+    def test_lo_que_no_se_pudo_leer_deja_rastro(self, tmp_path):
+        mal = ["GESTOR", "FACTURA", "VALOR DE LA GLOSA", "VENCE"]
+        sin_hus = ["K", None, None, None, None, "E", "900074", "3", 100, None, "N", 0]
+        _por, meta = self._por(
+            tmp_path,
+            {
+                "INICIAL": [["ENTREGA GLOSA INICIAL"], mal, ["K", "HUS900074", 1, None]],
+                "OTRA": [_ENC_INICIAL, sin_hus],
+            },
+        )
+        assert any("INICIAL" in h for h in meta["hojas_sin_encabezado"])
+        assert meta["renglones_sin_factura"] == 1 and meta["archivos_sin_renglones"]
+
+
+class TestLasCifrasSegunLaRevision:
+    def test_motor_padre_y_conceptos_no_se_suman_dos_veces(self, db_vacia):
+        db_vacia.add_all(
+            [
+                GlosaRecord(
+                    eps="E",
+                    factura="HUS900080",
+                    valor_objetado=1_000_000,
+                    estado="RADICADA",
+                    consecutivo_dgh="190001",
+                ),
+                GlosaRecord(
+                    eps="E",
+                    factura="HUS900080",
+                    valor_objetado=600_000,
+                    estado="RESPONDIDA",
+                    codigo_glosa="TA0201",
+                ),
+                GlosaRecord(
+                    eps="E",
+                    factura="HUS900080",
+                    valor_objetado=400_000,
+                    estado="RESPONDIDA",
+                    codigo_glosa="SO0101",
+                ),
+            ]
+        )
+        db_vacia.commit()
+        g, _m = inf.leer_glosas(db_vacia)
+        assert g["900080"]["glosado"] == 1_000_000 and g["900080"]["n_glosas"] == 1
+
+    def test_ratificada_respondida_sigue_siendo_ratificada(self, db_vacia):
+        db_vacia.add_all(
+            [
+                GlosaRecord(
+                    eps="E",
+                    factura="HUS900081",
+                    valor_objetado=1_000_000,
+                    estado="RESPONDIDA",
+                    consecutivo_dgh="1",
+                ),
+                GlosaRecord(
+                    eps="E",
+                    factura="HUS900081",
+                    valor_objetado=1_000_000,
+                    estado="RESPONDIDA",
+                    consecutivo_dgh="2",
+                    dictamen="<h4>RESPUESTA A GLOSA RATIFICADA</h4>",
+                ),
+                GlosaRecord(
+                    eps="E",
+                    factura="HUS900082",
+                    valor_objetado=500_000,
+                    estado="RADICADA",
+                    es_devolucion="S",
+                    consecutivo_dgh="3",
+                ),
+                GlosaRecord(
+                    eps="E",
+                    factura="HUS900082",
+                    valor_objetado=500_000,
+                    estado="RADICADA",
+                    es_devolucion="S",
+                    consecutivo_dgh="4",
+                ),
+            ]
+        )
+        db_vacia.commit()
+        g, _m = inf.leer_glosas(db_vacia)
+        assert (g["900081"]["glosado"], g["900081"]["ratificado"]) == (1_000_000, 1_000_000)
+        assert (
+            g["900082"]["valor_devuelto"] == 500_000
+        )  # devuelta dos veces, vale la factura una vez
+
+    def test_fechas_al_reves_y_notificacion_de_otra_radicacion(self, tmp_path, db_vacia):
+        db_vacia.add(
+            RadicacionCuentaRecord(
+                factura="HUS0000900083",
+                envio="40",
+                valor=1.0,
+                f_factura=datetime(2026, 9, 20),
+                f_recibido=datetime(2026, 9, 10),
+                entidad="E",
+            )
+        )
+        db_vacia.commit()
+        d = tmp_path / "notif"
+        _libro(
+            d / "08 AGOSTO" / "25" / "DEVOLUCIONES 25 AGOSTO.xlsx",
+            {
+                "DEVOLUCIONES": [
+                    _ENC_DEV,
+                    [
+                        "L",
+                        None,
+                        None,
+                        None,
+                        None,
+                        datetime(2026, 8, 25),
+                        "E",
+                        "HUS0000900083",
+                        "9",
+                        1.0,
+                        None,
+                        "",
+                        "",
+                    ],
+                ]
+            },
+        )
+        datos = _mini(
+            tmp_path,
+            [
+                "8. AGOSTO 2026 - SOPORTES RADICACION/E/KARIN/ENV-40/HUS900083/HEV_900006037_HUS900083.pdf"
+            ],
+            db_vacia,
+            str(d),
+        )
+        f = _fila(datos, "HUS900083")
+        assert f["fuera_de_plazo"] == "REVISAR: FECHAS AL REVÉS" and f["dias_habiles"] is None
+        assert f["dias_rad_notif"] is None and f["notif_antes_de_radicacion"] == "SÍ"
+
+    def test_notificada_sin_carpeta_sale_en_no_cruzan(self, tmp_path, db_vacia, notificaciones):
+        datos = _mini(
+            tmp_path,
+            [
+                "8. AGOSTO 2026 - SOPORTES RADICACION/E/KARIN/ENV-1/HUS900099/HEV_900006037_HUS900099.pdf"
+            ],
+            db_vacia,
+            str(notificaciones),
+        )
+        assert {x["factura"] for x in datos["notif_sin_carpeta"]} == {
+            "HUS900001",
+            "HUS900002",
+            "HUS900003",
+        }
+        assert datos["resumen"]["notif_sin_carpeta_ratificado"] == 40_000
+        ruta = tmp_path / "x.xlsx"
+        inf.escribir_excel(datos, ruta)
+        lados = {
+            r[0]
+            for r in load_workbook(ruta, read_only=True)["NO_CRUZAN"].iter_rows(values_only=True)
+        }
+        assert "Notificada en Z:, sin carpeta de mes en Y:" in lados
+
+
+class TestElTrabajoSegunLaRevision:
+    def test_el_temporal_no_se_ve_como_el_ultimo_excel(self, tmp_path, monkeypatch):
+        import fnmatch
+
+        monkeypatch.setattr(inf, "carpeta_informes", lambda: tmp_path)
+        visto = {}
+
+        def corte(origen, destino):
+            # Justo antes de renombrar: el temporal existe y no es «el último».
+            visto["temporal"] = Path(origen).name
+            visto["ultimo"] = inf.ultimo_archivo()
+            raise OSError("se cortó")
+
+        monkeypatch.setattr(inf.os, "replace", corte)
+        with pytest.raises(OSError):
+            inf.escribir_excel(
+                _datos_minimos(), tmp_path / "INFORME_RADICACION_Y_20261008_1500.xlsx"
+            )
+        assert not fnmatch.fnmatch(visto["temporal"], "INFORME_RADICACION_Y_*.xlsx")
+        assert visto["ultimo"] is None
+        assert not list(tmp_path.iterdir())  # el temporal se borra
+
+    def test_un_informe_cortado_por_un_reinicio_se_avisa(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(inf, "carpeta_informes", lambda: tmp_path)
+        (tmp_path / "estado.json").write_text(
+            '{"estado": "GENERANDO", "inicio": "2026-10-08T15:00", "pedido_por": "auditor@hus"}'
+        )
+        monkeypatch.setitem(inf._ESTADO, "estado", "LIBRE")
+        inf._estado_de_antes()
+        assert inf._ESTADO["estado"] == "INTERRUMPIDO" and "auditor@hus" in inf._ESTADO["error"]
+        inf._ESTADO.update(estado="LIBRE", error=None)
+
+
+def _datos_minimos():
+    return {
+        "facturas": [],
+        "tipificacion": [],
+        "sin_carpeta": [],
+        "notif_sin_carpeta": [],
+        "fuera_del_periodo": [],
+        "ilegibles": [],
+        "resumen": {
+            **{
+                k: 0
+                for k in (
+                    "facturas",
+                    "valor_radicado",
+                    "sin_dgh",
+                    "fuera_de_plazo",
+                    "dgh_sin_carpeta",
+                    "fuera_del_periodo",
+                    "fuera_del_periodo_valor",
+                    "con_glosa",
+                    "glosado",
+                    "ratificado",
+                    "aceptado",
+                    "glosado_adres",
+                    "devueltas",
+                    "valor_devuelto",
+                    "archivos_revisados",
+                    "con_nombres_malos",
+                    "con_faltantes",
+                    "archivos_sueltos_del_envio",
+                    "carpetas_ilegibles",
+                    "con_glosa_notif",
+                    "glosado_notif",
+                    "ratificado_notif",
+                    "devueltas_notif",
+                    "valor_devuelto_notif",
+                    "notif_sin_carpeta",
+                    "notif_sin_carpeta_glosado",
+                    "notif_sin_carpeta_ratificado",
+                    "notif_sin_carpeta_devuelto",
+                )
+            },
+            "periodo": (None, None),
+            "por_estado_nombre": {},
+            "por_codigo": {},
+            "indice": {"raiz": "x"},
+            "dgh": {"filas": 0},
+            "glosas": {"filas": 0},
+            "notificaciones": {"leida": False, "motivo": "No se pidió."},
+            "revisar_carpetas": True,
+        },
+    }
+
+
+class TestElIndiceSegunLaRevision:
+    def test_la_carpeta_compartida_no_es_la_eps(self, tmp_path):
+        raiz = tmp_path / "r"
+        _archivo(
+            raiz,
+            "9.SEPTIEMBRE - SOPORTES RADICACION/1.COMPARTIDA FACTURACION/ALIANZA MEDELLIN/ENV-1/HUS900090/HEV_900006037_HUS900090.pdf",
+        )
+        _archivo(
+            raiz,
+            "10. OCTUBRE 2026 - SOPORTES RADICACION/1. COMPARTIDA/AXA SOAT/ENV-2/HUS900091/HEV_900006037_HUS900091.pdf",
+        )
+        idx = SoportesIndexer(raiz=str(raiz))
+        idx.rebuild()
+        assert idx.lookup("HUS900090")[0]["eps"] == "ALIANZA MEDELLIN"
+        assert idx.lookup("HUS900091")[0]["eps"] == "AXA SOAT"
+
+    def test_el_indice_guardado_viejo_se_recalcula_al_cargar(self, tmp_path):
+        import json
+
+        raiz = tmp_path / "r"
+        _archivo(
+            raiz,
+            "9.SEPTIEMBRE - SOPORTES RADICACION/DISPENSARIO/LILIANA/ENV-1/HUS900092/HEV_900006037_HUS900092.pdf",
+        )
+        idx = SoportesIndexer(raiz=str(raiz))
+        idx.rebuild()
+        cache = idx._ruta_cache()
+        datos = json.loads(cache.read_text(encoding="utf-8"))
+        datos.pop("version_metadatos", None)  # como lo dejó la versión anterior
+        for filas in datos["indice"].values():
+            for e in filas:
+                e["mes"], e["eps"] = None, None
+        cache.write_text(json.dumps(datos), encoding="utf-8")
+        otro = SoportesIndexer(raiz=str(raiz))
+        e = otro.lookup("HUS900092", auto_rebuild=False)[0]
+        assert (e["mes"], e["eps"]) == ("SEPTIEMBRE", "DISPENSARIO")
