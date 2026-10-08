@@ -1097,6 +1097,91 @@ def detectar_defectos_criticos(
     return defectos
 
 
+# ── 08-10-2026: lo grave de la revisión de citas, para el reintento ───────
+# La batería de verdad del 08-10 (D7) dejó 42 NO LISTO de 78, 32 por citas que
+# la IA puso entre comillas como si fueran de una norma y no lo son («LA
+# HISTORIA CLÍNICA CONSTITUYE DOCUMENTO DE PLENA PRUEBA MÉDICO-LEGAL»). La orden
+# del prompt no alcanzó. Decisión de Yesid del 08-10: lo que el revisor de citas
+# encuentra grave se le devuelve a la IA una vez, con la lista, en el mismo
+# reintento de `detectar_defectos_criticos`. Si vuelve a inventar, el escrito
+# queda NO LISTO como hoy: el motor no vuelve paráfrasis la cita falsa
+# (decisión del 07-10).
+_QUITAR_LA_CITA = (
+    "Quita esa cita. No repitas ese texto, ni entre comillas ni sin ellas: no es "
+    "de la norma ni del contrato. Si necesitas esa norma, nómbrala y di con tus "
+    "palabras solo lo que de verdad dispone. Entre comillas va solo texto copiado "
+    "al pie de la letra del bloque NORMATIVA CON TEXTO LITERAL o del bloque "
+    "[CLÁUSULAS LITERALES DEL CONTRATO]."
+)
+_NO_AFIRMAR_EL_SOPORTE = (
+    "En este análisis no se leyó ese soporte. Quita la afirmación y redacta sin "
+    "afirmar lo que contiene: pide a la entidad que precise qué echa de menos."
+)
+
+
+def defectos_de_la_revision_de_citas(
+    respuesta_ia: str,
+    *,
+    eps: str = "",
+    evidencia: Optional[str] = None,
+    documentos_recibidos: Optional[set[str]] = None,
+) -> list[dict]:
+    """Los hallazgos graves (ALTA) del revisor de citas, como defectos del reintento.
+
+    Revisa solo el argumento que escribió la IA, con lo mismo que usa la
+    revisión final: la evidencia que la IA tuvo a la vista y los soportes que
+    de verdad recibió. Sin la fecha del servicio, la norma derogada sale como
+    aviso y no gasta un reintento. Si el revisor falla, no hay defectos: nunca
+    se inventa uno.
+    """
+    argumento = _extraer_argumento_xml(respuesta_ia or "") or (respuesta_ia or "")
+    if not argumento.strip():
+        return []
+    try:
+        from app.services.citation_verifier import verificar_citas
+
+        reporte = verificar_citas(
+            argumento,
+            eps=eps,
+            evidencia=evidencia,
+            documentos_recibidos=documentos_recibidos,
+        )
+    except Exception as e:  # noqa: BLE001 — sin revisión, el reintento sigue como antes
+        logger.debug(f"[REINTENTO-CITAS] revisión de citas no disponible: {e}")
+        return []
+    defectos: list[dict] = []
+    vistos: set[tuple[str, str]] = set()
+    for i in (reporte or {}).get("issues") or []:
+        if not isinstance(i, dict) or str(i.get("severidad", "")).upper() != "ALTA":
+            continue
+        tipo = str(i.get("tipo") or "HALLAZGO").upper()
+        cita = re.sub(r"\s+", " ", str(i.get("cita") or "")).strip()[:300]
+        if (tipo, cita) in vistos:
+            continue
+        vistos.add((tipo, cita))
+        if tipo == "CITA_LITERAL_FALSA":
+            mensaje = (
+                "Pusiste entre comillas un texto que no está en ninguna norma ni "
+                f"cláusula que se te entregó: {cita}"
+            )
+            sugerencia = _QUITAR_LA_CITA
+        elif tipo == "AFIRMACION_SIN_SOPORTE":
+            mensaje = f"Afirmas lo que dice un documento clínico que no recibiste: «{cita}»"
+            sugerencia = _NO_AFIRMAR_EL_SOPORTE
+        else:
+            detalle = re.sub(r"\s+", " ", str(i.get("detalle") or "")).strip()
+            mensaje = f"La revisión de citas encontró un error grave en «{cita}»: {detalle}"
+            sugerencia = str(i.get("sugerencia") or "Corrígelo o quítalo.")
+        defectos.append(
+            {
+                "regla": f"revision_de_citas_{tipo.lower()}",
+                "mensaje": mensaje,
+                "sugerencia": sugerencia,
+            }
+        )
+    return defectos
+
+
 def construir_instruccion_retry(defectos: list[dict]) -> str:
     """Construye el bloque a anexar al user_prompt para el reintento.
 
