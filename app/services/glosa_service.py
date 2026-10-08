@@ -14542,13 +14542,19 @@ class GlosaService:
                                 res_ia = res_retry
                                 modelo_usado = _modelo_retry
                             else:
+                                # 08-10-2026: con qué defectos venía cada una, para
+                                # saber por qué se descartó el segundo intento.
                                 logger.warning(
-                                    "[VALIDACION-IA] Retry no mejoró — usando primera respuesta"
+                                    "[VALIDACION-IA] Retry no mejoró — usando primera respuesta "
+                                    f"(primera: {resumen_defectos(_defectos)['reglas']}; "
+                                    f"segunda: {resumen_defectos(_defectos_retry)['reglas']})"
                                 )
                         except Exception as _e:
                             logger.warning(f"Retry IA por validación falló: {_e}")
                 except Exception as _e:
-                    logger.debug(f"Validación post-gen no aplicada: {_e}")
+                    # 08-10-2026: antes era un aviso de depuración, que nadie ve;
+                    # con él se apagaba en silencio toda la validación del escrito.
+                    logger.warning(f"[VALIDACION-IA] Validación post-gen no aplicada: {_e}")
 
             # ═══════════════════════════════════════════════════════════
             #  Mejora #3 (jun-2026) — Salida estructurada incremental.
