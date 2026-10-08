@@ -103,11 +103,19 @@ otra vez, solo leyendo.
   - **C: quedó con 14,30 GB libres**, frente a 0,81 GB esta mañana.
   - el motor arrancó solo y abrió normal («el motor abrió normal»).
 
+**La copia diaria ya va sola a D: (comprobado el 08-10).** La tarea de las 9:00
+dejó en `data\autodeploy.log` la línea «[jue 08/10/2026 9:00:03,14] BACKUP:
+motorglosas-20261008-030003.db copiado a D:\motor-glosas\copias». Corre con
+la sesión normal («cartera», Interactive) y puede escribir en D:. Este frente
+queda cerrado.
+
 #### PENDIENTE
 
-- Mañana después de las 9:00 a.m., mirar en `data\autodeploy.log` que la
-  línea «BACKUP: … copiado a D:\motor-glosas\copias» la escribió la tarea
-  sola. Así se sabe que la sesión normal puede escribir en D:.
+- **Decisión de Yesid (no es urgente):** la tarea `MotorGlosas_Backup` tiene
+  `StartWhenAvailable = False`. Si a las 9:00 el PC está apagado o sin la
+  sesión de «cartera», la copia de ese día no se hace; las de las 3 a.m.
+  siguen en C: por 14 días. Se le pasó el renglón de PowerShell que la activa
+  (sesión normal); falta que diga si lo corre.
 - Lo opcional del disco C:, que decide Yesid:
   - la limpieza de Windows y el caché de Chrome;
   - el modelo de IA de Chrome (2,67 GB);
@@ -116,8 +124,9 @@ otra vez, solo leyendo.
 
 #### LO QUE SIGUE
 
-- Desplegar: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
-  (sesión normal, sin «Ejecutar como administrador»).
+- Dentro de unos 40 días, cuando D: llegue a 61 copias, mirar en el log la
+  primera línea «copia vieja … borrada». Será la primera vez que se vea
+  funcionar en Windows el límite de 60.
 
 #### CHANGELOG
 
