@@ -145,6 +145,9 @@ _PASOS = {
     "CERTIFICADO",
     "CERTIFICADOS",
     "GLOSAS",
+    # 9.SEPTIEMBRE trae una carpeta «SOLICITUD CARTERA» al nivel de las
+    # entidades (listado real del 08-10-2026): no es una EPS.
+    "SOLICITUD CARTERA",
     "HOSPITALARIO",
     "AMBULATORIO",
 }
@@ -249,6 +252,11 @@ class Ubicacion:
     persona: Optional[str] = None
     envio: Optional[str] = None
     envio_num: Optional[str] = None
+    carpeta: str = ""
+    # Para ordenar los meses: «9.SEPTIEMBRE» no dice el año, y sin esto
+    # quedaba como el mes más viejo de todos. Se le da el año de las demás
+    # carpetas de mes; no se muestra como dato (mes_texto lo dice).
+    anio_orden: Optional[int] = None
 
     @property
     def quien(self) -> str:
@@ -266,7 +274,7 @@ class Ubicacion:
 def ubicar(ruta: str, raiz: str) -> Ubicacion:
     """Mes, entidad, quién y envío, leídos de la ruta de un archivo."""
     partes = _relativas(ruta, raiz)
-    u = Ubicacion(raiz_carpeta=partes[0] if partes else "")
+    u = Ubicacion(raiz_carpeta=partes[0] if partes else "", carpeta=os.path.dirname(ruta))
     if not partes:
         return u
     m = _RE_MES.match(_sin_tildes(partes[0]))
@@ -290,7 +298,9 @@ def ubicar(ruta: str, raiz: str) -> Ubicacion:
         if u.entidad is None:
             u.entidad = limpiar_entidad(p)
             continue
-        if u.persona is None and es_persona(p):
+        if u.persona is None and u.mes and es_persona(p):
+            # Fuera de las carpetas de mes («Con inconvenientes», «Radicacion
+            # Digital») no hay nivel de persona: no se adivina.
             u.persona = p.strip().upper()
     return u
 
@@ -417,6 +427,15 @@ def revisar_nombre(nombre: str, factura: Optional[str], tamano: int = 0) -> Revi
 # ── Lo que trae cada factura ────────────────────────────────────────────────
 
 
+# Archivos que pone Windows u Office en cualquier carpeta: no son soportes.
+_ARCHIVOS_DEL_SISTEMA = {"thumbs.db", "desktop.ini", ".ds_store"}
+
+
+def es_del_sistema(nombre: str) -> bool:
+    n = (nombre or "").strip().lower()
+    return n in _ARCHIVOS_DEL_SISTEMA or n.startswith("~$")
+
+
 @dataclass
 class Archivo:
     ruta: str
@@ -432,12 +451,18 @@ class Factura:
     carpetas: set[str] = field(default_factory=set)
     archivos: dict[str, Archivo] = field(default_factory=dict)  # ruta → archivo
 
+    @property
+    def tiene_mes(self) -> bool:
+        """¿Está en alguna carpeta de mes? Las que solo están en «Con
+        inconvenientes» u otras carpetas sueltas van aparte."""
+        return any(u.mes for u in self.ubicaciones)
+
     def principal(self) -> Ubicacion:
         """La radicación más reciente: la del último mes con carpeta."""
 
         def orden(u: Ubicacion):
             mes = _MESES.index(u.mes) + 1 if u.mes else 0
-            return (u.anio or 0, mes, u.persona is not None, u.zona == "ENTIDAD")
+            return (u.anio or u.anio_orden or 0, mes, u.persona is not None, u.zona == "ENTIDAD")
 
         return max(self.ubicaciones, key=orden)
 
@@ -452,12 +477,12 @@ def reunir_facturas(entradas: Iterable, raiz: str) -> dict[str, Factura]:
     facturas: dict[str, Factura] = {}
     for e in entradas:
         clave = clave_factura(getattr(e, "factura_norm", "") or getattr(e, "factura", ""))
-        if not clave:
+        ruta = getattr(e, "ruta", "")
+        if not clave or es_del_sistema(os.path.basename(ruta)):
             continue
         f = facturas.get(clave)
         if f is None:
             f = facturas[clave] = Factura(clave=clave, numero=f"HUS{clave}")
-        ruta = getattr(e, "ruta", "")
         carpeta = os.path.dirname(ruta)
         if carpeta not in f.carpetas:
             f.carpetas.add(carpeta)
@@ -491,7 +516,7 @@ def listar_carpetas(
                 filas = []
                 for d in it:
                     try:
-                        if d.is_file():
+                        if d.is_file() and not es_del_sistema(d.name):
                             filas.append(Archivo(d.path, d.name, d.stat().st_size))
                     except OSError:
                         continue
@@ -562,6 +587,14 @@ def leer_radicacion_dgh(db) -> tuple[dict[str, dict], dict]:
 
 
 _DEVOLUCION = {"1", "S", "Y", "SI", "SÍ"}
+
+
+def _numero(texto) -> int:
+    """El consecutivo del DGH como número, para saber cuál es el más reciente."""
+    digitos = re.sub(r"\D", "", str(texto or ""))
+    return int(digitos) if digitos else 0
+
+
 # Res. 2284/2023, Anexo 3: las únicas causales de devolución.
 _CAUSALES_DEVOLUCION = ("DE16", "DE44", "DE50", "DE56")
 
@@ -569,9 +602,20 @@ _CAUSALES_DEVOLUCION = ("DE16", "DE44", "DE50", "DE56")
 def leer_glosas(db) -> tuple[dict[str, dict], dict]:
     """Lo glosado y lo devuelto que está cargado en el motor, por factura.
 
-    La glosa inicial y la ratificada van en columnas separadas: sumarlas
-    contaría dos veces la misma plata.
+    Tres cuidados para no contar dos veces la misma plata (revisión del
+    08-10-2026):
+      · Se cuenta por DOCUMENTO del DGH (consecutivo). La recepción crea una
+        fila por documento con el valor total, y el análisis por concepto crea
+        otras filas por cada concepto: si la factura tiene filas con
+        consecutivo, solo esas cuentan, una vez cada una.
+      · Inicial o ratificada no se decide por `estado`, que el flujo cambia
+        (al responder una ratificada pasa a RESPONDIDA): se mira también la
+        marca que deja la recepción (RATIFICADA en el radicado o la
+        referencia, o «RESPUESTA A GLOSA RATIFICADA» en el dictamen).
+      · La devolución vale la factura una vez, aunque se haya devuelto dos.
     """
+    from sqlalchemy import func
+
     from app.models.db import FacturaAdresRecord, GlosaRecord as G
 
     por_clave: dict[str, dict] = defaultdict(
@@ -595,24 +639,42 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
         G.es_devolucion,
         G.codigo_glosa,
         G.creado_en,
+        G.consecutivo_dgh,
+        G.radicado_info,
+        G.referencia,
+        func.substr(G.dictamen, 1, 400).label("dictamen_ini"),
     ).all()
+    con_documento = {clave_factura(g.factura) for g in filas if (g.consecutivo_dgh or "").strip()}
+    vistos: set[tuple] = set()
     ultima = None
     for g in filas:
         clave = clave_factura(g.factura)
         if not clave:
             continue
+        consecutivo = (g.consecutivo_dgh or "").strip()
+        if clave in con_documento:
+            if not consecutivo or (clave, consecutivo) in vistos:
+                continue
+            vistos.add((clave, consecutivo))
         d = por_clave[clave]
         valor = float(g.valor_objetado or 0)
         codigo = (g.codigo_glosa or "").strip().upper()
         if (g.es_devolucion or "").strip().upper() in _DEVOLUCION:
             d["devuelta"] = True
-            d["valor_devuelto"] += valor
+            d["valor_devuelto"] = max(d["valor_devuelto"], valor)
             if codigo:
                 d["causales_dev"].add(codigo)
         else:
             d["n_glosas"] += 1
-            if (g.estado or "").strip().upper() == "RATIFICADA":
-                d["ratificado"] += valor
+            ratificada = (
+                (g.estado or "").strip().upper() == "RATIFICADA"
+                or "RATIFICADA" in f"{g.radicado_info or ''} {g.referencia or ''}".upper()
+                or "GLOSA RATIFICADA" in (g.dictamen_ini or "").upper()
+            )
+            if ratificada:
+                # Cada ronda de ratificación es otro documento con su
+                # consecutivo: se queda la más reciente, no se suman.
+                d.setdefault("_rondas", []).append((_numero(consecutivo), valor))
             else:
                 d["glosado"] += valor
             d["aceptado"] += float(g.valor_aceptado or 0)
@@ -620,6 +682,11 @@ def leer_glosas(db) -> tuple[dict[str, dict], dict]:
                 d["codigos"][codigo] += 1
         if g.creado_en and (ultima is None or g.creado_en > ultima):
             ultima = g.creado_en
+    for d in por_clave.values():
+        rondas = d.pop("_rondas", None)
+        if rondas:
+            d["ratificado"] = max(rondas)[1]
+            d["rondas_ratificada"] = len(rondas)
     n_adres = 0
     for fa in db.query(FacturaAdresRecord.factura, FacturaAdresRecord.valor_glosado_oficial).all():
         clave = clave_factura(fa.factura)
@@ -666,6 +733,7 @@ _ALIAS_NOTIF: dict[str, tuple[str, ...]] = {
     ),
     "devolucion": ("devolucion s/n", "devolucion"),
     "referencia": ("referencia",),
+    "radicado": ("radicado",),
     "observacion": (
         "observacion tecnico",
         "observaciones",
@@ -699,13 +767,14 @@ def _norm(texto) -> str:
     return re.sub(r"\s+", " ", t).strip().lower()
 
 
-def _encabezado(ws) -> tuple[int, dict[str, int], str]:
-    """La fila de encabezados (en las primeras 20) y el título de la hoja."""
-    titulo = ""
+def _encabezado(ws) -> tuple[int, dict[str, int], str, set[str]]:
+    """La fila de encabezados (en las primeras 20), el título y los nombres
+    de columna. El título es solo una fila ANTERIOR al encabezado («ENTREGA
+    GLOSA INICIAL»): el propio encabezado trae «DEVOLUCION S/N» y no puede
+    usarse para decidir el tipo de hoja."""
+    titulos: list[str] = []
     for n, fila in enumerate(ws.iter_rows(max_row=20, values_only=True), start=1):
         celdas = [_norm(c) for c in fila]
-        if not titulo:
-            titulo = " ".join(c for c in celdas if c).upper()
         idx: dict[str, int] = {}
         for i, c in enumerate(celdas):
             for clave, alias in _ALIAS_NOTIF.items():
@@ -713,11 +782,19 @@ def _encabezado(ws) -> tuple[int, dict[str, int], str]:
                     idx[clave] = i
                     break
         if "factura" in idx and "valor" in idx and len(idx) >= 3:
-            return n, idx, titulo
-    return 0, {}, titulo
+            return n, idx, " ".join(titulos).upper(), {c for c in celdas if c}
+        texto = " ".join(c for c in celdas if c)
+        if texto:
+            titulos.append(texto)
+    return 0, {}, " ".join(titulos).upper(), set()
 
 
-def _tipo_de_hoja(nombre_hoja: str, titulo: str, nombre_archivo: str) -> Optional[str]:
+def _tipo_de_hoja(
+    nombre_hoja: str, titulo: str, nombre_archivo: str, columnas: set[str] = frozenset()
+) -> Optional[str]:
+    """INICIAL, RATIFICADA o DEVOLUCION. Primero el nombre de la hoja, luego
+    el título, luego las columnas (la «firma» de cada formato real), y solo
+    al final el nombre del archivo."""
     h = _sin_tildes(nombre_hoja).upper().strip()
     if h in _HOJAS_DE_DETALLE:
         return None
@@ -728,7 +805,54 @@ def _tipo_de_hoja(nombre_hoja: str, titulo: str, nombre_archivo: str) -> Optiona
             return "DEVOLUCION"
         if "INICIAL" in texto:
             return "INICIAL"
+    if {
+        "fecha notificacion devolucion",
+        "fecha de notificacion devolucion",
+        "valor factura",
+    } & columnas:
+        return "DEVOLUCION"
+    if {"devolucion s/n", "fecha recepcion", "fecha de recepcion"} & columnas:
+        return "INICIAL"
+    if {
+        "fechaobjecion",
+        "fecha notificacion objecion",
+        "fecha de notificacion objecion",
+    } & columnas:
+        return "RATIFICADA"
     return "DEVOLUCION" if "DEVOLUC" in _sin_tildes(nombre_archivo).upper() else "INICIAL"
+
+
+_COL_CONCEPTO = "listadoconceptos.conceptoobjecion.codigo"
+_COL_CONCEPTO_NOMBRE = "listadoconceptos.conceptoobjecion.nombre"
+
+
+def _txt(fila, i) -> str:
+    if i is None or i >= len(fila) or fila[i] is None:
+        return ""
+    return str(fila[i]).strip()
+
+
+def _causales_del_detalle(ws) -> dict[str, set[str]]:
+    """De una hoja de detalle (I/R/D) solo se toma, por consecutivo, el código
+    del concepto: ahí está la causal de la devolución (la hoja DEVOLUCIONES no
+    la trae). Los valores del detalle NO se suman."""
+    salida: dict[str, set[str]] = defaultdict(set)
+    i_cons = i_cod = i_nom = None
+    for n, fila in enumerate(ws.iter_rows(values_only=True), start=1):
+        if i_cod is None:
+            if n > 20:
+                break
+            celdas = [_norm(c) for c in fila]
+            if _COL_CONCEPTO in celdas and "consecutivo" in celdas:
+                i_cod, i_cons = celdas.index(_COL_CONCEPTO), celdas.index("consecutivo")
+                i_nom = (
+                    celdas.index(_COL_CONCEPTO_NOMBRE) if _COL_CONCEPTO_NOMBRE in celdas else None
+                )
+            continue
+        cons, cod, nombre = _txt(fila, i_cons), _txt(fila, i_cod), _txt(fila, i_nom)
+        if cons and cod:
+            salida[cons].add(f"{cod} {nombre[:60]}".strip())
+    return salida
 
 
 def leer_notificaciones(
@@ -738,9 +862,10 @@ def leer_notificaciones(
 
     Cada documento del DGH (consecutivo) se cuenta una vez aunque venga en
     varias entregas. La glosa inicial, la ratificada y la devolución van por
-    separado: sumarlas contaría dos veces la misma plata.
+    separado: sumarlas contaría dos veces la misma plata. De la ratificada
+    vale la ronda más reciente (2.ª, 3.ª ratificada son la misma plata).
     """
-    from app.services.recepcion_service import _a_fecha, _a_float
+    from app.services.recepcion_service import _a_fecha, _a_float, _es_ratificada
 
     meta = {
         "carpeta": carpeta,
@@ -749,6 +874,10 @@ def leer_notificaciones(
         "ilegibles": [],
         "renglones": 0,
         "saltados": [],
+        "hojas_sin_encabezado": [],
+        "renglones_sin_factura": 0,
+        "archivos_sin_renglones": [],
+        "tipo_por_hoja": [],
     }
     if not carpeta or not os.path.isdir(carpeta):
         meta["motivo"] = "No se encontró la carpeta (¿el motor tiene acceso a ella?)."
@@ -765,17 +894,21 @@ def leer_notificaciones(
                 archivos.append(os.path.join(raiz, n))
     archivos.sort()
     vistos: set[tuple] = set()
+    causales: dict[str, set[str]] = defaultdict(set)
     por_clave: dict[str, dict] = defaultdict(
         lambda: {
             "glosado": 0.0,
             "ratificado": 0.0,
             "n_inicial": 0,
             "n_ratificada": 0,
+            "rondas": [],
             "devuelta": False,
             "valor_devuelto": 0.0,
-            "fecha": None,
+            "fechas": [],
             "entidad": "",
             "referencia": set(),
+            "dev_consecutivos": set(),
+            "causales": set(),
             "archivos": set(),
         }
     )
@@ -788,12 +921,22 @@ def leer_notificaciones(
             continue
         meta["archivos"] += 1
         rel = os.path.relpath(ruta, carpeta)
+        aporto = 0
         try:
             for ws in wb.worksheets:
-                fila_h, idx, titulo = _encabezado(ws)
-                tipo = _tipo_de_hoja(ws.title, titulo, os.path.basename(ruta))
-                if not fila_h or tipo is None:
+                if _sin_tildes(ws.title).upper().strip() in _HOJAS_DE_DETALLE:
+                    for cons, cods in _causales_del_detalle(ws).items():
+                        causales[cons] |= cods
                     continue
+                fila_h, idx, titulo, columnas = _encabezado(ws)
+                if not fila_h:
+                    if ws.max_row and ws.max_row > 1:
+                        meta["hojas_sin_encabezado"].append(f"{rel} ! {ws.title}")
+                    continue
+                tipo = _tipo_de_hoja(ws.title, titulo, os.path.basename(ruta), columnas)
+                if tipo is None:
+                    continue
+                meta["tipo_por_hoja"].append(f"{rel} ! {ws.title} → {tipo}")
                 for fila in ws.iter_rows(min_row=fila_h + 1, values_only=True):
 
                     def celda(clave):
@@ -802,6 +945,8 @@ def leer_notificaciones(
 
                     mf = _RE_FACTURA.search(str(celda("factura") or ""))
                     if not mf:
+                        if celda("factura") not in (None, "") or celda("valor") not in (None, ""):
+                            meta["renglones_sin_factura"] += 1
                         continue
                     clave = mf.group(1)
                     valor = _a_float(celda("valor"))
@@ -809,6 +954,12 @@ def leer_notificaciones(
                     t = tipo
                     if t == "INICIAL" and _norm(celda("devolucion")) in ("s", "si"):
                         t = "DEVOLUCION"
+                    elif t == "INICIAL" and _es_ratificada(
+                        str(celda("radicado") or ""), str(celda("referencia") or "")
+                    ):
+                        # Mismo criterio de la recepción del motor: una fila de
+                        # INICIAL que dice «GLOSA RATIFICADA» es una ratificada.
+                        t = "RATIFICADA"
                     consecutivo = str(celda("consecutivo") or "").strip()
                     llave = (
                         (t, clave, consecutivo) if consecutivo else (t, clave, round(valor), fecha)
@@ -817,27 +968,38 @@ def leer_notificaciones(
                         continue
                     vistos.add(llave)
                     meta["renglones"] += 1
+                    aporto += 1
                     d = por_clave[clave]
                     if t == "INICIAL":
                         d["glosado"] += valor
                         d["n_inicial"] += 1
                     elif t == "RATIFICADA":
-                        d["ratificado"] += valor
+                        d["rondas"].append((_fecha(fecha) or date.min, _numero(consecutivo), valor))
                         d["n_ratificada"] += 1
                     else:
                         d["devuelta"] = True
                         d["valor_devuelto"] = max(d["valor_devuelto"], valor)
+                        if consecutivo:
+                            d["dev_consecutivos"].add(consecutivo)
                         ref = str(celda("referencia") or celda("observacion") or "").strip()
                         if ref:
                             d["referencia"].add(ref[:80])
                     f = _fecha(fecha)
-                    if f and (d["fecha"] is None or f < d["fecha"]):
-                        d["fecha"] = f
+                    if f:
+                        d["fechas"].append(f)
                     if not d["entidad"] and celda("entidad"):
                         d["entidad"] = str(celda("entidad")).strip()
                     d["archivos"].add(rel)
         finally:
             wb.close()
+        if not aporto:
+            meta["archivos_sin_renglones"].append(rel)
+    for d in por_clave.values():
+        if d["rondas"]:
+            d["ratificado"] = max(d["rondas"])[2]
+        for cons in d["dev_consecutivos"]:
+            d["causales"] |= causales.get(cons, set())
+        d["fecha"] = min(d["fechas"]) if d["fechas"] else None
     meta["leida"] = True
     return dict(por_clave), meta
 
@@ -854,7 +1016,12 @@ def _dias_habiles(desde: Optional[date], hasta: Optional[date]) -> Optional[int]
 
 
 def _obligatorios(revisiones: list[Revision], nombres: list[str]) -> list[str]:
-    """La factura en XML, el RIPS y el CUV: lo único que la norma exige siempre."""
+    """La factura en XML, el RIPS y el CUV: lo único que la norma exige siempre.
+
+    Dice lo que NO SE ENCONTRÓ en las carpetas de la factura. Ojo: los RIPS
+    en TXT del formato viejo viven por envío en otra carpeta («1. RIPS\\…\\
+    ENV-234197-OK\\AF234197.TXT»), sin el número de la factura en el nombre:
+    esos no se ven desde aquí (revisión del 08-10-2026, listado real)."""
     codigos = {r.codigo for r in revisiones}
     faltan = []
     if "XML" not in codigos:
@@ -872,13 +1039,43 @@ def _rango_meses(facturas: Iterable[Factura]) -> tuple[Optional[date], Optional[
     fechas = []
     for f in facturas:
         for u in f.ubicaciones:
-            if u.mes and u.anio:
-                fechas.append(date(u.anio, _MESES.index(u.mes) + 1, 1))
+            anio = u.anio or u.anio_orden
+            if u.mes and anio:
+                fechas.append(date(anio, _MESES.index(u.mes) + 1, 1))
     if not fechas:
         return None, None
     fin = max(fechas)
     siguiente = date(fin.year + (fin.month == 12), fin.month % 12 + 1, 1)
     return min(fechas), date.fromordinal(siguiente.toordinal() - 1)
+
+
+def _preparar_ubicaciones(facturas: dict[str, Factura]) -> dict[str, str]:
+    """Ajustes que necesitan ver TODAS las rutas a la vez:
+
+      · a un mes sin año («9.SEPTIEMBRE») se le da, solo para ordenar, el año
+        más alto de las demás carpetas de mes;
+      · una carpeta que es entidad en algún mes no puede ser «quién radicó»
+        en otro (ECOPETROL, SOS, UIS pasan la regla de forma de una persona);
+      · los nombres de entidad que solo cambian en espacios o marcas de trabajo
+        («ASMET SALUD», «ASMETSALUD») se juntan con el más frecuente.
+
+    Devuelve el mapa clave de entidad → nombre que se muestra."""
+    anios = [u.anio for f in facturas.values() for u in f.ubicaciones if u.anio]
+    anio_def = max(anios) if anios else None
+    entidades = Counter(
+        u.entidad for f in facturas.values() for u in f.ubicaciones if u.entidad and u.mes
+    )
+    claves_entidad = {clave_entidad(e) for e in entidades}
+    nombre_de: dict[str, str] = {}
+    for nombre, _n in entidades.most_common():
+        nombre_de.setdefault(clave_entidad(nombre), nombre)
+    for f in facturas.values():
+        for u in f.ubicaciones:
+            if u.mes and not u.anio:
+                u.anio_orden = anio_def
+            if u.persona and clave_entidad(u.persona) in claves_entidad:
+                u.persona = None
+    return nombre_de
 
 
 def armar_informe(
@@ -894,6 +1091,7 @@ def armar_informe(
     """Junta las cuatro fuentes. Devuelve las filas de cada hoja y el resumen."""
     avance(f"Agrupando {len(entradas):,} archivos del índice por factura…")
     facturas = reunir_facturas(entradas, raiz)
+    nombre_entidad = _preparar_ubicaciones(facturas)
 
     archivos_por_carpeta: dict[str, list[Archivo]] = {}
     ilegibles: list[str] = []
@@ -910,15 +1108,20 @@ def armar_informe(
     else:
         notif, meta_notif = {}, {"leida": False, "motivo": "No se pidió.", "carpeta": None}
 
-    # Qué facturas tiene cada carpeta: un archivo sin número de factura es de
-    # la factura de su carpeta (HUS547475\\FACTURA.pdf), o de la única factura
-    # que haya en ella. Si la carpeta es un envío con varias facturas, queda
-    # como archivo suelto del envío (capturas, certificados, correos…).
+    # De quién es un archivo SIN número de factura en el nombre:
+    #   · de la factura cuya carpeta lo tiene (HUS547475\\FACTURA.pdf);
+    #   · en la carpeta de un ENVÍO con una sola factura y sin subcarpeta de
+    #     factura (abril, ENV-225060-OK: el ad….xml y los FURIPS son de ella);
+    #   · lo demás —certificados y constancias del portal en la raíz del envío
+    #     cuando la factura tiene su propia subcarpeta, capturas, correos— es
+    #     del envío, no un soporte (revisión del 08-10, SANITAS ENV-226939-C).
     facturas_por_carpeta: dict[str, set[str]] = defaultdict(set)
     for f in facturas.values():
         for c in f.carpetas:
             facturas_por_carpeta[c].add(f.clave)
-    sueltos: set[str] = set()
+    sin_numero: set[str] = set()
+    asignados: set[str] = set()
+    revisados: set[str] = set()
 
     filas_facturas: list[dict] = []
     filas_tipificacion: list[dict] = []
@@ -926,29 +1129,36 @@ def armar_informe(
     conteo_codigos: Counter = Counter()
     for clave in sorted(facturas, key=lambda c: int(c)):
         f = facturas[clave]
+        tiene_propia = any(_factura_de_carpeta(c) == clave for c in f.carpetas)
         mios: dict[str, Archivo] = {}
         for carpeta in f.carpetas:
             listados = archivos_por_carpeta.get(carpeta)
             if listados is None:
                 listados = [a for a in f.archivos.values() if os.path.dirname(a.ruta) == carpeta]
             carpeta_fac = _factura_de_carpeta(carpeta)
+            es_envio = bool(_RE_ENVIO.match(os.path.basename(carpeta.rstrip("\\/"))))
             unica = len(facturas_por_carpeta[carpeta]) == 1
             for a in listados:
-                mf = _RE_FACTURA.search(a.nombre)
-                if mf:
-                    if mf.group(1) == clave:
+                numeros = {m.group(1) for m in _RE_FACTURA.finditer(a.nombre)}
+                if numeros:
+                    if clave in numeros:
                         mios[a.ruta] = a
-                elif carpeta_fac == clave or (carpeta_fac is None and unica):
+                    continue
+                sin_numero.add(a.ruta)
+                if carpeta_fac == clave or (
+                    carpeta_fac is None and es_envio and unica and not tiene_propia
+                ):
                     mios[a.ruta] = a
-                else:
-                    sueltos.add(a.ruta)
+        asignados.update(mios)
         revisiones = []
         for a in sorted(mios.values(), key=lambda x: x.nombre.upper()):
             r = revisar_nombre(a.nombre, clave, a.tamano)
             revisiones.append(r)
-            conteo_estados[r.estado] += 1
-            if r.codigo in CODIGOS_ANEXO_2:
-                conteo_codigos[r.codigo] += 1
+            if a.ruta not in revisados:
+                revisados.add(a.ruta)
+                conteo_estados[r.estado] += 1
+                if r.codigo in CODIGOS_ANEXO_2:
+                    conteo_codigos[r.codigo] += 1
             if r.estado in (ESTADO_NO_CUMPLE, ESTADO_OBSERVACION):
                 filas_tipificacion.append(
                     {
@@ -969,18 +1179,43 @@ def armar_informe(
         g = glosas.get(clave)
         n = notif.get(clave)
         envio_dgh = re.sub(r"\D", "", str(d["envio"] or "")) if d else ""
-        dias = _dias_habiles(d["f_factura"], d["f_recibido"]) if d else None
-        devolucion_fuera = sorted(
-            c for c in (g["causales_dev"] if g else ()) if not c.startswith(_CAUSALES_DEVOLUCION)
+        al_reves = bool(
+            d and d["f_factura"] and d["f_recibido"] and d["f_factura"] > d["f_recibido"]
         )
+        dias = None if al_reves else (_dias_habiles(d["f_factura"], d["f_recibido"]) if d else None)
+        if al_reves:
+            fuera = "REVISAR: FECHAS AL REVÉS"
+        elif dias is None:
+            fuera = ""
+        else:
+            fuera = "SÍ" if dias > PLAZO_DIAS_HABILES else "NO"
+        # La notificación que cuenta para el plazo es la primera DESPUÉS de la
+        # radicación vigente del DGH; las anteriores son de otra radicación.
+        notif_despues = sorted(
+            x for x in (n["fechas"] if n else []) if d and d["f_recibido"] and x >= d["f_recibido"]
+        )
+        notif_antes = bool(n and d and d["f_recibido"] and n["fechas"] and not notif_despues)
+        causales_motor = sorted(g["causales_dev"]) if g else []
+        causales_notif = sorted(n["causales"]) if n else []
+        devolucion_fuera = sorted(
+            {
+                c.split()[0]
+                for c in causales_motor + causales_notif
+                if c and not c.upper().startswith(_CAUSALES_DEVOLUCION)
+            }
+        )
+        entidad_carpeta = nombre_entidad.get(clave_entidad(u.entidad or ""), u.entidad or "")
         filas_facturas.append(
             {
                 "factura": f.numero,
+                "en_periodo": f.tiene_mes,
                 "mes": u.mes_texto,
                 "meses": "; ".join(meses),
-                "entidad_carpeta": u.entidad or "",
+                "entidad_carpeta": entidad_carpeta,
                 "entidad_dgh": d["entidad"] if d else "",
-                "entidad": (d["entidad"] if d and d["entidad"] else (u.entidad or "(sin entidad)")),
+                "entidad": (
+                    d["entidad"] if d and d["entidad"] else (entidad_carpeta or "(sin entidad)")
+                ),
                 "quien": u.quien,
                 "zona": u.zona,
                 "envios": ", ".join(envios),
@@ -993,9 +1228,7 @@ def armar_informe(
                 "f_factura": d["f_factura"] if d else None,
                 "f_radicacion": d["f_recibido"] if d else None,
                 "dias_habiles": dias,
-                "fuera_de_plazo": (
-                    "" if dias is None else ("SÍ" if dias > PLAZO_DIAS_HABILES else "NO")
-                ),
+                "fuera_de_plazo": fuera,
                 "estado_dgh": d["estado"] if d else "",
                 "n_archivos": len(mios),
                 "codigos": " ".join(
@@ -1014,47 +1247,68 @@ def armar_informe(
                 ),
                 "devuelta": "SÍ" if g and g["devuelta"] else "",
                 "valor_devuelto": (g["valor_devuelto"] if g else 0.0),
-                "causal_devolucion": ", ".join(sorted(g["causales_dev"])) if g else "",
+                "causal_devolucion": ", ".join(causales_motor),
                 "devolucion_fuera_2284": ", ".join(devolucion_fuera),
                 "glosas_notif": (n["n_inicial"] + n["n_ratificada"]) if n else 0,
                 "glosado_notif": n["glosado"] if n else 0.0,
                 "ratificado_notif": n["ratificado"] if n else 0.0,
+                "rondas_ratificada_notif": n["n_ratificada"] if n else 0,
                 "devuelta_notif": "SÍ" if n and n["devuelta"] else "",
                 "valor_devuelto_notif": n["valor_devuelto"] if n else 0.0,
+                "causal_dev_notif": "; ".join(causales_notif),
                 "fecha_notif": n["fecha"] if n else None,
                 "dias_rad_notif": (
-                    _dias_habiles(d["f_recibido"], n["fecha"]) if d and n and n["fecha"] else None
+                    _dias_habiles(d["f_recibido"], notif_despues[0]) if notif_despues else None
                 ),
+                "notif_antes_de_radicacion": "SÍ" if notif_antes else "",
                 "referencia_dev_notif": "; ".join(sorted(n["referencia"])) if n else "",
                 "archivos_notif": "; ".join(sorted(n["archivos"])[:5]) if n else "",
-                "carpeta": sorted(f.carpetas)[0] if f.carpetas else "",
+                "carpeta": u.carpeta,
             }
         )
 
+    del_periodo = [x for x in filas_facturas if x["en_periodo"]]
+    fuera_del_periodo = [x for x in filas_facturas if not x["en_periodo"]]
+    claves_del_periodo = {clave_factura(x["factura"]) for x in del_periodo}
+
     # Lo que el DGH dice radicado en el periodo de las carpetas y no tiene
-    # carpeta en el servidor.
+    # carpeta de mes en el servidor.
     desde, hasta = _rango_meses(facturas.values())
     sin_carpeta = []
     if desde and hasta:
         for clave, d in dgh.items():
             fr = d["f_recibido"]
-            if fr and desde <= fr <= hasta and clave not in facturas:
+            if fr and desde <= fr <= hasta and clave not in claves_del_periodo:
                 sin_carpeta.append(d)
     sin_carpeta.sort(key=lambda d: (d["f_recibido"], d["factura"]))
 
-    notif_sin_carpeta = [c for c in notif if c not in facturas]
+    notif_sin_carpeta = [
+        {
+            "factura": f"HUS{c}",
+            "entidad": notif[c]["entidad"],
+            "fecha": notif[c]["fecha"],
+            "glosado": notif[c]["glosado"],
+            "ratificado": notif[c]["ratificado"],
+            "devuelto": notif[c]["valor_devuelto"],
+            "archivos": "; ".join(sorted(notif[c]["archivos"])[:5]),
+        }
+        for c in sorted(notif, key=int)
+        if c not in claves_del_periodo
+    ]
 
     avance("Sacando los totales…")
-    resumen = _totales(filas_facturas)
+    resumen = _totales(del_periodo)
     resumen.update(
         {
-            "facturas": len(filas_facturas),
+            "facturas": len(del_periodo),
+            "fuera_del_periodo": len(fuera_del_periodo),
+            "fuera_del_periodo_valor": sum(x["valor"] or 0 for x in fuera_del_periodo),
             "archivos_revisados": sum(conteo_estados.values()),
             "por_estado_nombre": dict(conteo_estados),
             "por_codigo": dict(conteo_codigos),
-            "archivos_sueltos_del_envio": len(sueltos),
+            "archivos_sueltos_del_envio": len(sin_numero - asignados),
             "carpetas_ilegibles": len(ilegibles),
-            "sin_dgh": sum(1 for x in filas_facturas if x["valor"] is None),
+            "sin_dgh": sum(1 for x in del_periodo if x["valor"] is None),
             "dgh_sin_carpeta": len(sin_carpeta),
             "periodo": (desde, hasta),
             "indice": meta_indice,
@@ -1062,16 +1316,18 @@ def armar_informe(
             "glosas": meta_glosas,
             "notificaciones": meta_notif,
             "notif_sin_carpeta": len(notif_sin_carpeta),
-            "notif_sin_carpeta_valor": sum(
-                notif[c]["glosado"] + notif[c]["valor_devuelto"] for c in notif_sin_carpeta
-            ),
+            "notif_sin_carpeta_glosado": sum(x["glosado"] for x in notif_sin_carpeta),
+            "notif_sin_carpeta_ratificado": sum(x["ratificado"] for x in notif_sin_carpeta),
+            "notif_sin_carpeta_devuelto": sum(x["devuelto"] for x in notif_sin_carpeta),
             "revisar_carpetas": revisar_carpetas,
         }
     )
     return {
-        "facturas": filas_facturas,
+        "facturas": del_periodo,
+        "fuera_del_periodo": fuera_del_periodo,
         "tipificacion": filas_tipificacion,
         "sin_carpeta": sin_carpeta,
+        "notif_sin_carpeta": notif_sin_carpeta,
         "ilegibles": ilegibles,
         "resumen": resumen,
     }
@@ -1203,6 +1459,12 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         r["dgh_sin_carpeta"],
         "Ver hoja NO_CRUZAN.",
     )
+    linea(
+        "Fuera de las carpetas de mes (no se suman arriba)",
+        r["fuera_del_periodo"],
+        "Facturas que solo están en «Con inconvenientes» u otras carpetas sueltas de Y:. "
+        f"Valor DGH: ${r['fuera_del_periodo_valor']:,.0f}. Ver hoja FUERA_DE_LAS_CARPETAS_DE_MES.",
+    )
     linea()
     nt = r["notificaciones"]
     linea("GLOSADO Y DEVUELTO SEGÚN LAS NOTIFICACIONES (Z:)", bold=True)
@@ -1217,10 +1479,29 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         linea("Facturas devueltas", r["devueltas_notif"])
         linea("Valor de las facturas devueltas", r["valor_devuelto_notif"], None, PESOS)
         linea(
-            "Notificaciones de facturas sin carpeta en el servidor",
+            "Notificadas en Z: sin carpeta de mes en Y:",
             r["notif_sin_carpeta"],
-            "Casi siempre son facturas radicadas antes de febrero de 2026 o fuera de Y:.",
+            f"Glosado ${r['notif_sin_carpeta_glosado']:,.0f}; ratificado "
+            f"${r['notif_sin_carpeta_ratificado']:,.0f}; devuelto "
+            f"${r['notif_sin_carpeta_devuelto']:,.0f}. Una por una en la hoja NO_CRUZAN.",
         )
+        if nt.get("hojas_sin_encabezado"):
+            linea(
+                "Hojas a las que no se les reconoció el encabezado (no se leyeron)",
+                len(nt["hojas_sin_encabezado"]),
+                "; ".join(nt["hojas_sin_encabezado"][:10]),
+            )
+        if nt.get("renglones_sin_factura"):
+            linea(
+                "Renglones con datos pero sin número de factura HUS (no se cuentan)",
+                nt["renglones_sin_factura"],
+            )
+        if nt.get("archivos_sin_renglones"):
+            linea(
+                "Archivos leídos que no aportaron ningún renglón",
+                len(nt["archivos_sin_renglones"]),
+                "; ".join(nt["archivos_sin_renglones"][:10]),
+            )
         if nt.get("ilegibles"):
             linea(
                 "Archivos de notificación que no se pudieron abrir",
@@ -1237,6 +1518,12 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         linea("No se leyeron", None, f"{nt.get('motivo', '')} Carpeta: {nt.get('carpeta') or '—'}")
     linea()
     linea("GLOSADO Y DEVUELTO CARGADO EN EL MOTOR", bold=True)
+    linea(
+        "Cómo se cuenta",
+        None,
+        "Un documento del DGH una vez; la ratificada por su marca de la recepción y solo la "
+        "ronda más reciente; la devolución vale la factura una vez.",
+    )
     linea("Facturas radicadas con glosa", r["con_glosa"])
     linea("Valor glosado (glosa inicial)", r["glosado"], None, PESOS)
     linea("Valor ratificado (va aparte: no se suma)", r["ratificado"], None, PESOS)
@@ -1362,7 +1649,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             ("codigos", "Soportes (Anexo 2)", 30, ""),
             ("n_no_cumple", "Nombres que no cumplen", 10, "0"),
             ("n_observacion", "Con observación", 10, "0"),
-            ("faltan", "Falta (obligatorio)", 22, ""),
+            ("faltan", "No se encontró en sus carpetas (obligatorio)", 24, ""),
             ("glosas_notif", "Documentos de glosa notificados", 9, "0"),
             ("glosado_notif", "Glosado inicial (notificado)", 15, PESOS),
             ("ratificado_notif", "Ratificado (notificado)", 13, PESOS),
@@ -1370,6 +1657,14 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             ("valor_devuelto_notif", "Valor devuelto (notificado)", 14, PESOS),
             ("fecha_notif", "Primera notificación", 12, FECHA),
             ("dias_rad_notif", "Días hábiles radicación → notificación", 10, "0"),
+            ("rondas_ratificada_notif", "Rondas de ratificación", 9, "0"),
+            ("causal_dev_notif", "Causal de la devolución (hoja D)", 32, ""),
+            (
+                "notif_antes_de_radicacion",
+                "¿Notificada antes de la radicación vigente del DGH?",
+                12,
+                "",
+            ),
             ("referencia_dev_notif", "Referencia de la devolución", 28, ""),
             ("archivos_notif", "Archivo(s) de la notificación", 40, ""),
             ("glosas", "Glosas (motor)", 7, "0"),
@@ -1413,6 +1708,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             ("valor_devuelto_notif", "Valor devuelto (notificado)", 14, PESOS),
             ("fecha_notif", "Primera notificación", 12, FECHA),
             ("dias_rad_notif", "Días hábiles radicación → notificación", 10, "0"),
+            ("causal_dev_notif", "Causal de la devolución (hoja D)", 32, ""),
             ("referencia_dev_notif", "Referencia de la devolución", 28, ""),
             ("glosas", "Glosas (motor)", 7, "0"),
             ("glosado", "Glosado inicial (motor)", 15, PESOS),
@@ -1425,7 +1721,7 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             ("causal_devolucion", "Causal devolución (motor)", 16, ""),
             ("devolucion_fuera_2284", "Causal que no es de la Res. 2284", 18, ""),
             ("n_no_cumple", "Nombres que no cumplen", 10, "0"),
-            ("faltan", "Falta (obligatorio)", 22, ""),
+            ("faltan", "No se encontró en sus carpetas (obligatorio)", 24, ""),
         ],
         (
             x
@@ -1437,39 +1733,74 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
             or x["devuelta_notif"]
         ),
     )
-    no_cruzan = [
-        {
-            "lado": "En el servidor, sin dato en el DGH",
-            "factura": x["factura"],
-            "entidad": x["entidad"],
-            "fecha": None,
-            "valor": None,
-            "carpeta": x["carpeta"],
-        }
-        for x in filas
-        if x["valor"] is None
-    ] + [
-        {
-            "lado": "En el DGH (radicada en el periodo), sin carpeta en el servidor",
-            "factura": d["factura"],
-            "entidad": d["entidad"],
-            "fecha": d["f_recibido"],
-            "valor": d["valor"],
-            "carpeta": "",
-        }
-        for d in datos["sin_carpeta"]
-    ]
+    no_cruzan = (
+        [
+            {
+                "lado": "En el servidor, sin dato en el DGH",
+                "factura": x["factura"],
+                "entidad": x["entidad"],
+                "fecha": None,
+                "valor": None,
+                "carpeta": x["carpeta"],
+            }
+            for x in filas
+            if x["valor"] is None
+        ]
+        + [
+            {
+                "lado": "En el DGH (radicada en el periodo), sin carpeta en el servidor",
+                "factura": d["factura"],
+                "entidad": d["entidad"],
+                "fecha": d["f_recibido"],
+                "valor": d["valor"],
+                "carpeta": "",
+            }
+            for d in datos["sin_carpeta"]
+        ]
+        + [
+            {
+                "lado": "Notificada en Z:, sin carpeta de mes en Y:",
+                "factura": x["factura"],
+                "entidad": x["entidad"],
+                "fecha": x["fecha"],
+                "glosado": x["glosado"],
+                "ratificado": x["ratificado"],
+                "devuelto": x["devuelto"],
+                "carpeta": x["archivos"],
+            }
+            for x in datos["notif_sin_carpeta"]
+        ]
+    )
     hoja(
         "NO_CRUZAN",
         [
             ("lado", "Qué pasa", 44, ""),
             ("factura", "Factura", 15, ""),
             ("entidad", "Entidad", 36, ""),
-            ("fecha", "Fecha radicación (DGH)", 13, FECHA),
+            ("fecha", "Fecha (radicación DGH o primera notificación)", 13, FECHA),
             ("valor", "Valor (DGH)", 15, PESOS),
-            ("carpeta", "Carpeta", 90, ""),
+            ("glosado", "Glosado inicial (notificado)", 15, PESOS),
+            ("ratificado", "Ratificado (notificado)", 13, PESOS),
+            ("devuelto", "Devuelto (notificado)", 13, PESOS),
+            ("carpeta", "Carpeta o archivo de notificación", 90, ""),
         ],
         no_cruzan,
+    )
+    hoja(
+        "FUERA_DE_LAS_CARPETAS_DE_MES",
+        [
+            ("factura", "Factura", 13, ""),
+            ("mes", "Dónde está", 36, ""),
+            ("entidad", "Entidad", 34, ""),
+            ("valor", "Valor (DGH)", 15, PESOS),
+            ("f_radicacion", "Fecha radicación (DGH)", 12, FECHA),
+            ("n_archivos", "Archivos", 8, "0"),
+            ("n_no_cumple", "Nombres que no cumplen", 10, "0"),
+            ("glosado_notif", "Glosado inicial (notificado)", 15, PESOS),
+            ("devuelta_notif", "¿Devuelta? (notificado)", 9, ""),
+            ("carpeta", "Carpeta", 90, ""),
+        ],
+        datos.get("fuera_del_periodo", []),
     )
     if datos["ilegibles"]:
         hoja(
@@ -1507,9 +1838,18 @@ def escribir_excel(datos: dict, ruta: Path) -> None:
         ],
     )
     ruta.parent.mkdir(parents=True, exist_ok=True)
-    tmp = ruta.with_suffix(".tmp.xlsx")
-    wb.save(tmp)
-    os.replace(tmp, ruta)
+    # El temporal NO puede llamarse INFORME_RADICACION_Y_*.xlsx: la pantalla
+    # lo mostraría como «el último Excel» y se podría bajar a medias.
+    tmp = ruta.with_name("~" + ruta.name + ".part")
+    try:
+        wb.save(tmp)
+        os.replace(tmp, ruta)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 # ── El trabajo en segundo plano ─────────────────────────────────────────────
@@ -1536,12 +1876,64 @@ def carpeta_informes() -> Path:
     return Path(__file__).resolve().parents[2] / "data" / "informes_radicacion_y"
 
 
-def ultimo_archivo() -> Optional[Path]:
+def _ruta_estado() -> Path:
+    return carpeta_informes() / "estado.json"
+
+
+def _guardar_estado() -> None:
+    """Se guarda en disco quién pidió el informe y cómo va: si el motor se
+    reinicia a mitad (autodespliegue), la pantalla puede decir que se cortó
+    en vez de mostrar el Excel anterior como si nada (revisión del 08-10)."""
+    try:
+        import json
+
+        ruta = _ruta_estado()
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        datos = {k: _ESTADO.get(k) for k in ("estado", "inicio", "fin", "pedido_por", "error")}
+        ruta.write_text(json.dumps(datos, ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _estado_de_antes() -> None:
+    """Al arrancar: si el disco dice que quedó uno a mitad, se avisa."""
+    try:
+        import json
+
+        datos = json.loads(_ruta_estado().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if datos.get("estado") == "GENERANDO":
+        _ESTADO.update(
+            estado="INTERRUMPIDO",
+            inicio=datos.get("inicio"),
+            pedido_por=datos.get("pedido_por"),
+            error=(
+                "El motor se reinició mientras se armaba el informe que pidió "
+                f"{datos.get('pedido_por') or '?'} ({datos.get('inicio') or '?'}). "
+                "Vuelva a generarlo."
+            ),
+        )
+
+
+def _informes_por_fecha() -> list[tuple[float, Path]]:
+    """Los Excel terminados, del más viejo al más nuevo. Un archivo que se
+    borra mientras tanto (otro informe limpiando) se salta, no revienta."""
     carpeta = carpeta_informes()
     if not carpeta.is_dir():
-        return None
-    archivos = sorted(carpeta.glob("INFORME_RADICACION_Y_*.xlsx"), key=lambda p: p.stat().st_mtime)
-    return archivos[-1] if archivos else None
+        return []
+    salida = []
+    for p in carpeta.glob("INFORME_RADICACION_Y_*.xlsx"):
+        try:
+            salida.append((p.stat().st_mtime, p))
+        except OSError:
+            continue
+    return sorted(salida)
+
+
+def ultimo_archivo() -> Optional[Path]:
+    archivos = _informes_por_fecha()
+    return archivos[-1][1] if archivos else None
 
 
 def _resumen_para_pantalla(r: dict) -> dict:
@@ -1574,17 +1966,16 @@ def _resumen_para_pantalla(r: dict) -> dict:
         "notificaciones_leidas": bool(r["notificaciones"].get("leida")),
         "notificaciones_archivos": r["notificaciones"].get("archivos", 0),
         "notificaciones_motivo": r["notificaciones"].get("motivo", ""),
+        "fuera_del_periodo": r.get("fuera_del_periodo", 0),
     }
 
 
 def estado_actual() -> dict:
     with _LOCK:
         e = dict(_ESTADO)
-    ultimo = ultimo_archivo()
-    e["archivo"] = ultimo.name if ultimo else None
-    e["archivo_fecha"] = (
-        datetime.fromtimestamp(ultimo.stat().st_mtime).isoformat() if ultimo else None
-    )
+    archivos = _informes_por_fecha()
+    e["archivo"] = archivos[-1][1].name if archivos else None
+    e["archivo_fecha"] = datetime.fromtimestamp(archivos[-1][0]).isoformat() if archivos else None
     return e
 
 
@@ -1621,9 +2012,7 @@ def generar(
 
 def _guardar_solo_los_ultimos(cuantos: int) -> None:
     """Cada informe pesa varios MB: en el PC se guardan solo los últimos."""
-    carpeta = carpeta_informes()
-    viejos = sorted(carpeta.glob("INFORME_RADICACION_Y_*.xlsx"), key=lambda p: p.stat().st_mtime)
-    for p in viejos[:-cuantos]:
+    for _t, p in _informes_por_fecha()[:-cuantos]:
         try:
             p.unlink()
         except OSError:
@@ -1644,6 +2033,7 @@ def iniciar(usuario: str, revisar_carpetas: bool = True) -> dict:
             pedido_por=usuario,
             resumen=None,
         )
+        _guardar_estado()
     threading.Thread(
         target=_trabajar, args=(revisar_carpetas,), daemon=True, name="informe-radicacion-y"
     ).start()
@@ -1672,9 +2062,14 @@ def _trabajar(revisar_carpetas: bool) -> None:
                 fin=datetime.now().isoformat(),
                 resumen=_resumen_para_pantalla(resumen),
             )
+            _guardar_estado()
     except Exception as e:  # noqa: BLE001 — el error se muestra en la pantalla
         logger.exception("[INFORME Y] falló")
         with _LOCK:
             _ESTADO.update(estado="ERROR", avance="", fin=datetime.now().isoformat(), error=str(e))
+            _guardar_estado()
     finally:
         db.close()
+
+
+_estado_de_antes()

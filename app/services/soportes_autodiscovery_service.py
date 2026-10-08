@@ -208,6 +208,11 @@ def _clasificar_archivo(nombre: str) -> Optional[tuple[str, str]]:
 # Carpetas del servidor que NO son una EPS: son pasos del archivado.
 _CARPETAS_ESTRUCTURALES = {
     "DD FACTURACION",
+    # Desde mayo de 2026 la carpeta de Facturación se llama «1. COMPARTIDA
+    # FACTURACION» (y «1. COMPARTIDA» en octubre): sin esto la EPS de todo lo
+    # que hay adentro salía como «1. COMPARTIDA FACTURACION». 08-10-2026.
+    "COMPARTIDA FACTURACION",
+    "COMPARTIDA",
     "ESCANEO",
     "RIPS",
     "SOPORTES",
@@ -280,6 +285,12 @@ def _extraer_metadata_path(p: Path, raiz: Path) -> dict:
             meta["env"] = parte
             break
     return meta
+
+
+# Súbase cuando cambie cómo se leen mes, año o EPS de la ruta: el índice
+# guardado se recalcula solo al cargarlo (ver _cargar_de_disco).
+#   2 — 08-10-2026: mes sin año («9.SEPTIEMBRE») y «COMPARTIDA FACTURACION».
+VERSION_METADATOS = 2
 
 
 def _raiz_configurada() -> Optional[str]:
@@ -438,6 +449,16 @@ class SoportesIndexer:
             indice: dict[str, list[SoporteEntry]] = {}
             for factura, filas in (datos.get("indice") or {}).items():
                 indice[factura] = [SoporteEntry(**fila) for fila in filas]
+            # Si la regla que saca mes, año y EPS de la ruta cambió desde que
+            # se guardó el índice, se recalcula aquí: es solo texto, no viaja
+            # a la red. Sin esto, las carpetas que no cambian (la mayoría)
+            # seguían con la EPS o el mes viejos para siempre. 08-10-2026.
+            if datos.get("version_metadatos") != VERSION_METADATOS:
+                for filas in indice.values():
+                    for e in filas:
+                        meta = _extraer_metadata_path(Path(e.ruta), self.raiz)
+                        e.mes, e.anio, e.eps = meta.get("mes"), meta.get("anio"), meta.get("eps")
+                        e.env = meta.get("env", e.env)
             self._indice = indice
             _sacar_el_indice_del_camino_del_recolector()
             self._firmas = {k: (v[0], v[1]) for k, v in (datos.get("firmas") or {}).items()}
@@ -460,6 +481,7 @@ class SoportesIndexer:
             ruta.parent.mkdir(parents=True, exist_ok=True)
             datos = {
                 "raiz": str(self.raiz),
+                "version_metadatos": VERSION_METADATOS,
                 "construido_en": self._construido_en,
                 "archivos_indexados": self._archivos_indexados,
                 "firmas": {k: list(v) for k, v in self._firmas.items()},
