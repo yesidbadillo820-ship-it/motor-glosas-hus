@@ -4387,6 +4387,13 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div class="rad-aviso">⚠ Mande al libro solo lo que <b>no</b> haya radicado ya a mano en el portal: radicar dos veces le hace daño al hospital ante la EPS. Si ya la radicó, ábrala y use «Marcar radicada».</div>
         <div id="rad-listas"><div class="auto-vacio">Cargando…</div></div>
         <div id="rad-resultado"></div>
+        <!-- 08-10-2026: lo radicado en el servidor de radicación (Y:), pedido
+             de Yesid. Sale del índice de soportes del motor, la radicación del
+             DGH y las glosas cargadas; el trabajo va en segundo plano porque
+             listar las carpetas tarda minutos. -->
+        <div class="exp-sec" id="rad-y-sec">📊 Lo radicado en el servidor (Y:)</div>
+        <div class="malla-sub" style="max-width:980px;margin:0 0 .4rem">Cuenta lo radicado por mes, entidad y quién lo radicó (según las carpetas de Y:), con el valor del DGH; revisa el nombre de cada soporte contra la Res. 2284 de 2023 (Anexo Técnico 2) y cruza lo glosado y lo devuelto que está cargado en el motor. Tarda unos minutos: lista la carpeta de cada factura.</div>
+        <div id="rad-y"><div class="auto-vacio">Cargando…</div></div>
       </div>
     </div>
 
@@ -9484,7 +9491,7 @@ function tab(btn,id){
   if(id==='alertas') loadAlertas();
   if(id==='vencimientos') vencCargar();
   if(id==='automatizacion'){ autoCargar(); botsCargar(); pdfCargar(); visorPintar(); autoSeccion(null); }
-  if(id==='radicar'){ radicarCargar(); }
+  if(id==='radicar'){ radicarCargar(); radYCargar(); }
   if(id==='malla') mallaCargar();
   if(id==='inteligencia') intelCargar();
   if(id==='gobierno-ia') gobCargar();
@@ -27013,6 +27020,80 @@ async function radicarSubirResto(k, id){
 }
 
 // Desde el Centro de Automatización: abre esta pantalla en el Excel.
+// ── Lo radicado en el servidor (Y:) — 08-10-2026 ──────────────────────────
+var RADY = {reloj: null};
+async function radYCargar(){
+  var cont = document.getElementById('rad-y');
+  if(!cont) return;
+  try{
+    var r = await fetch('/radicacion-y/estado', {headers: authH()});
+    if(r.status === 403){ cont.innerHTML = '<div class="auto-vacio">Este informe requiere perfil de auditor o superior.</div>'; return; }
+    if(!r.ok) throw new Error('el servidor respondió ' + r.status);
+    radYPintar(await r.json());
+  }catch(e){
+    cont.innerHTML = '<div class="auto-vacio">No se pudo consultar el informe: ' + escHtml(e.message) + '</div>';
+  }
+}
+function radYPintar(e){
+  var cont = document.getElementById('rad-y');
+  if(!cont) return;
+  var h = '<div class="rad-portales" style="display:block;padding:.6rem .8rem">';
+  var generando = e.estado === 'GENERANDO';
+  if(generando){
+    h += '<div>⏳ <b>Armando el informe…</b> ' + escHtml(e.avance || '') + '</div>';
+    h += '<div class="malla-sub">Lo pidió ' + escHtml(e.pedido_por || '') + '. Puede seguir trabajando: esta sección se actualiza sola.</div>';
+  }else if(e.estado === 'ERROR'){
+    h += '<div style="color:var(--sds-danger,#b42318)">❌ No se pudo armar: ' + escHtml(e.error || '') + '</div>';
+  }else if(e.estado === 'LISTO' && e.resumen){
+    var x = e.resumen;
+    h += '<div>✓ ' + escHtml(e.avance || 'Listo') + '</div>';
+    h += '<div class="malla-sub" style="margin-top:.3rem">' + x.facturas.toLocaleString('es-CO') + ' facturas · ' + fmtCOP(x.valor_radicado) + ' radicado (DGH) · ' + x.sin_dgh + ' sin dato en el DGH · ' + x.con_glosa + ' con glosa (' + fmtCOP(x.glosado) + ') · ' + x.devueltas + ' devueltas · ' + x.con_nombres_malos + ' con nombres que no cumplen · ' + x.fuera_de_plazo + ' fuera de 22 días hábiles</div>';
+  }
+  if(e.archivo){
+    var fecha = e.archivo_fecha ? new Date(e.archivo_fecha).toLocaleString('es-CO') : '';
+    h += '<div style="margin-top:.4rem">Último Excel: <b>' + escHtml(e.archivo) + '</b> ' + (fecha ? '(' + escHtml(fecha) + ')' : '') + '</div>';
+  }else if(!generando){
+    h += '<div class="malla-sub">Todavía no se ha generado ningún informe.</div>';
+  }
+  h += '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">';
+  h += '<button class="btn btn-primary btn-sm" ' + (generando ? 'disabled' : '') + ' onclick="radYGenerar()">' + (generando ? 'Generando…' : '📊 Generar informe') + '</button>';
+  if(e.archivo) h += '<button class="btn btn-ghost btn-sm" onclick="radYDescargar()">⬇ Descargar el Excel</button>';
+  h += '</div></div>';
+  cont.innerHTML = h;
+  clearTimeout(RADY.reloj);
+  if(generando) RADY.reloj = setTimeout(radYCargar, 4000);
+}
+async function radYGenerar(){
+  try{
+    var r = await fetch('/radicacion-y/generar', {method: 'POST', headers: authH()});
+    if(!r.ok){
+      var d = await r.json().catch(function(){ return {}; });
+      throw new Error(d.detail || ('el servidor respondió ' + r.status));
+    }
+    radYPintar(await r.json());
+  }catch(e){
+    toast('No se pudo arrancar el informe', e.message, 'error');
+  }
+}
+async function radYDescargar(){
+  try{
+    var r = await fetch('/radicacion-y/descargar', {headers: authH()});
+    if(!r.ok){
+      var d = await r.json().catch(function(){ return {}; });
+      throw new Error(d.detail || ('el servidor respondió ' + r.status));
+    }
+    var blob = await r.blob();
+    var nombre = (r.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre ? nombre[1] : 'INFORME_RADICACION_Y.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+  }catch(e){
+    toast('No se pudo descargar el informe', e.message, 'error');
+  }
+}
+
 function radicarIrAlExcel(){
   navReporte('radicar');
   setTimeout(function(){
