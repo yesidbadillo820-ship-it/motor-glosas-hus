@@ -3785,6 +3785,14 @@ _RE_HAY_CUENTA = re.compile(
 _RE_UN_MONTO = re.compile(r"\$\s?\d[\d\.,]{3,}")
 
 
+def _trae_una_cuenta(texto: str) -> bool:
+    """¿El texto exhibe una cuenta? Las UVB o la multiplicación, o dos montos
+    distintos (dos montos ya son una comparación; uno solo es el objetado)."""
+    if _RE_HAY_CUENTA.search(texto or ""):
+        return True
+    return len({m.group(0).replace(" ", "") for m in _RE_UN_MONTO.finditer(texto or "")}) >= 2
+
+
 def _parrafo_de_tarifa_del_motor(
     texto_glosa: str,
     info_tarifa,
@@ -3806,10 +3814,6 @@ def _parrafo_de_tarifa_del_motor(
     """
     from app.services.generador.tarifas import cuenta_de_tarifa
 
-    if ficha_contrato is None:
-        from app.services.glosa_ia_prompts import get_contrato
-
-        ficha_contrato = get_contrato(eps, fecha_servicio)
     cuenta = cuenta_de_tarifa(
         info_tarifa,
         codigo,
@@ -3817,15 +3821,25 @@ def _parrafo_de_tarifa_del_motor(
         fecha_servicio=fecha_servicio,
         valor_objetado=valor_objetado,
     )
-    parrafo = _parrafo_tarifario_determinista(
-        texto_glosa,
-        ficha_contrato,
-        valor_objetado,
-        eps=eps,
-        fecha_hecho=fecha_servicio,
-        codigo=str(codigo or ""),
-        cuenta=cuenta,
-    )
+    # Si el párrafo falla, la cuenta queda: más abajo se mira si le da la razón
+    # a la entidad (revisión del 08-10).
+    try:
+        if ficha_contrato is None:
+            from app.services.glosa_ia_prompts import get_contrato
+
+            ficha_contrato = get_contrato(eps, fecha_servicio)
+        parrafo = _parrafo_tarifario_determinista(
+            texto_glosa,
+            ficha_contrato,
+            valor_objetado,
+            eps=eps,
+            fecha_hecho=fecha_servicio,
+            codigo=str(codigo or ""),
+            cuenta=cuenta,
+        )
+    except Exception as e:  # noqa: BLE001 — sin párrafo, el escrito sigue
+        logger.debug(f"[PARRAFO-TARIFARIO] no armado: {e}")
+        parrafo = ""
     return parrafo, cuenta
 
 
@@ -3839,10 +3853,7 @@ def _glosa_de_tarifa_sin_una_cifra(argumento: str, codigo: str) -> str:
     texto = _solo_texto_argumento(argumento) or ""
     if not _RE_AFIRMA_CONFORMIDAD_TARIFARIA.search(texto):
         return ""
-    if _RE_HAY_CUENTA.search(texto):
-        return ""
-    # Dos montos distintos ya son una comparación; uno solo es el objetado.
-    if len({m.group(0).replace(" ", "") for m in _RE_UN_MONTO.finditer(texto)}) >= 2:
+    if _trae_una_cuenta(texto):
         return ""
     return (
         "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA. El escrito afirma que el "
@@ -14516,15 +14527,16 @@ class GlosaService:
                         # auditoría previa la IA no contesta una objeción.
                         if modo_resp != "defender":
                             return []
-                        _arg = self._xml("argumento", _texto or "", "") or (_texto or "")
+                        _arg_xml = self._xml("argumento", _texto or "", "")
+                        _arg = _arg_xml or (_texto or "")
                         _bloq: list[dict] = []
-                        # Con el párrafo de tarifa que el motor pega al final: si
-                        # ese trae la cuenta, el escrito final no queda bloqueado
-                        # y la IA no tiene nada que arreglar (revisión del 08-10).
-                        if _glosa_de_tarifa_sin_una_cifra(_arg, codigo_det) and (
-                            _glosa_de_tarifa_sin_una_cifra(
-                                _arg + " " + _parrafo_de_tarifa_previsto(), codigo_det
-                            )
+                        # Si el párrafo de tarifa que el motor pega al final trae
+                        # su propia cuenta, el escrito final no queda bloqueado y
+                        # la IA no tiene nada que arreglar (revisión del 08-10).
+                        # Ese párrafo solo se pega si la respuesta trae su
+                        # <argumento>: una respuesta cortada no lo recibe.
+                        if _glosa_de_tarifa_sin_una_cifra(_arg, codigo_det) and not (
+                            _arg_xml and _trae_una_cuenta(_parrafo_de_tarifa_previsto())
                         ):
                             # No se le piden cifras: el system prompt le prohíbe
                             # escribir plata («PROHIBICIÓN ABSOLUTA — DINERO», la
@@ -14737,13 +14749,30 @@ class GlosaService:
                         # Un tercer intento solo si el segundo dejó algo que bloquea.
                         _pedir = list(_defectos)
                         _pedido_anterior = ""
+
+                        def _sin_escrito(_ds: list[dict]) -> bool:
+                            return any(_d.get("regla") in _SIN_ESCRITO for _d in _ds)
+
+                        def _sumar(_ya_pedido: list[dict], _nuevos: list[dict]) -> list[dict]:
+                            # La IA no ve sus respuestas anteriores, solo esta lista:
+                            # se le sigue pidiendo lo de antes y se suma lo nuevo.
+                            _ya = {(_d.get("regla"), _d.get("mensaje")) for _d in _ya_pedido}
+                            return list(_ya_pedido) + [
+                                _d
+                                for _d in _nuevos
+                                if (_d.get("regla"), _d.get("mensaje")) not in _ya
+                            ]
+
                         for _vuelta_reintento in (1, 2):
-                            if _vuelta_reintento == 2 and not any(_bloquea(_d) for _d in _defectos):
+                            if _vuelta_reintento == 2 and not (
+                                _sin_escrito(_defectos) or any(_bloquea(_d) for _d in _defectos)
+                            ):
                                 break
                             instr_retry = construir_instruccion_retry(_pedir)
                             # El mismo pedido, con temperatura baja, trae la misma
-                            # respuesta: no se paga otra llamada por eso.
-                            if instr_retry == _pedido_anterior:
+                            # respuesta: no se paga otra llamada por eso. Salvo si
+                            # lo que hay es una respuesta sin escrito (cortada).
+                            if instr_retry == _pedido_anterior and not _sin_escrito(_defectos):
                                 break
                             _pedido_anterior = instr_retry
                             user_retry = user_prompt + instr_retry
@@ -14784,17 +14813,11 @@ class GlosaService:
                                     res_ia = res_retry
                                     modelo_usado = _modelo_retry
                                     _defectos = _defectos_retry
-                                    _pedir = list(_defectos)
+                                    _pedir = _sumar(_pedir, _defectos_retry)
                                 else:
-                                    # El tercero se pide con lo que tenía la que se
-                                    # quedó y lo que falló en la descartada: la IA
-                                    # no ve su respuesta, solo esta lista.
-                                    _ya = {(_d.get("regla"), _d.get("mensaje")) for _d in _defectos}
-                                    _pedir = list(_defectos) + [
-                                        _d
-                                        for _d in _defectos_retry
-                                        if (_d.get("regla"), _d.get("mensaje")) not in _ya
-                                    ]
+                                    # El tercero se pide también con lo que falló
+                                    # en la descartada.
+                                    _pedir = _sumar(_pedir, _defectos_retry)
                                     # 08-10-2026: con qué defectos venía cada una, para
                                     # saber por qué se descartó el segundo intento.
                                     logger.warning(
@@ -20028,11 +20051,12 @@ class GlosaService:
             # y los correos de Cartera. El system prompt los prohíbe («REGLA DURA»)
             # y `limpiar_cierre_extemporanea_indebido` los borra en una defensa
             # normal; el validador los exige solo en ratificadas y extemporáneas
-            # (las de aseguradoras y ARL las escribe la IA).
+            # (las de aseguradoras y ARL las escribe la IA). Van antes de la
+            # petición: `truncar_despues_de_levantamiento` corta lo de después.
             "   P4 PETICION: cierra con 'SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.' Sin "
             "plazos, sin correos y sin escalera procesal. Solo si el caso es una glosa "
-            "RATIFICADA o EXTEMPORANEA, agrega al final: 'COMUNICACIONES: "
-            "CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.'\n\n"
+            "RATIFICADA o EXTEMPORANEA, escribe justo ANTES de esa peticion: "
+            "'COMUNICACIONES: CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.'\n\n"
             "6. SALIDA EN XML estricto: <paciente>, <servicio>, <contrato>, <tarifa>, "
             "<normas_clave>, <argumento>. NADA fuera de tags.\n\n"
         )

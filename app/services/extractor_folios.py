@@ -345,6 +345,10 @@ _VERBO_EN_LO_COPIADO = re.compile(
     rf"\b{_VERBO_AFIRMA}|\b(?:detallan?|reportan?|indican?)\b", re.IGNORECASE
 )
 _NEGACION = frozenset({"NO", "SIN", "NI"})
+# Lo copiado tiene que llegar hasta donde termina la frase o el inciso: «LA
+# EPICRISIS REGISTRA EGRESO EL DÍA 5» copia el comienzo de la glosa («…EL DÍA 3»)
+# y le cambia el dato (revisión del 08-10).
+_CIERRA_LA_FRASE = re.compile(r"\s*(?:$|[.,;:)»\"”\]]|(?:Y|E|O|U|NI)\b)", re.IGNORECASE)
 
 
 def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:
@@ -361,7 +365,8 @@ def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:
     tapa: la glosa casi siempre lo nombra, y «LA EPICRISIS DE LA ESTANCIA
     REGISTRA QUE…» es una afirmación del hospital aunque «EPICRISIS DE LA
     ESTANCIA» venga de la glosa (revisión del 08-10). Tampoco se tapa si en la
-    glosa iba negado y el escrito le quitó el «NO».
+    glosa iba negado y el escrito le quitó el «NO», ni si lo copiado no llega
+    hasta el final de la frase o del inciso (el dato de después es del escrito).
     """
     if not frase or not glosa:
         return frase
@@ -377,12 +382,13 @@ def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:
         pos = en_la_glosa.find(trozo)
         while pos != -1:
             k = en_la_glosa[:pos].count(" ")  # palabras de la glosa antes del pedazo
-            # La negación puede ir hasta dos palabras antes («NO SE EVIDENCIA»):
-            # si la glosa la trae, el escrito también.
+            # La negación puede ir hasta cuatro palabras antes («NO SE HA
+            # DOCUMENTADO», «NO SE ENCUENTRA REGISTRADO»): si la glosa la trae,
+            # el escrito también, en el mismo sitio.
             if all(
                 de_la_glosa[k - d] not in _NEGACION
                 or (i - d >= 0 and normales[i - d] == de_la_glosa[k - d])
-                for d in (1, 2)
+                for d in (1, 2, 3, 4)
                 if k - d >= 0
             ):
                 return True
@@ -398,7 +404,11 @@ def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:
                 fin = j
                 break
         inicio_c, final_c = palabras[i].start(), palabras[fin - 1].end() if fin else 0
-        if fin and _VERBO_EN_LO_COPIADO.search(frase[inicio_c:final_c]):
+        if (
+            fin
+            and _VERBO_EN_LO_COPIADO.search(frase[inicio_c:final_c])
+            and _CIERRA_LA_FRASE.match(frase[final_c:])
+        ):
             tapar.append((inicio_c, final_c))
             i = fin
         else:

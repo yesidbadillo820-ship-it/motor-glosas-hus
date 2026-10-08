@@ -84,6 +84,17 @@ class TestN02LaPresentacionNoEsLaObjecion:
                 "Valor objetado: $ 9.000 - NO PERTINENTE VIA ENDOVENOSA PACIENTE TOLERA VIA ORAL",
                 {"ORAL"},
             ),
+            # Nombra el producto Y discute la presentación (segunda revisión).
+            (
+                "FA0601 - Diferencia - CUM 19900123-1 - DICLOFENACO 75MG - Valor objetado: "
+                "$ 3.000 - SE FACTURA DICLOFENACO TABLETA Y SE ADMINISTRO DICLOFENACO AMPOLLA",
+                {"TABLETA", "AMPOLLA"},
+            ),
+            (
+                "FA0601 - Diferencia - CUM 123 - ENOXAPARINA 40MG JERINGA PRELLENADA - Valor "
+                "objetado: $ 3.000 - SE FACTURA JERINGA PRELLENADA Y SE ADMINISTRO AMPOLLA",
+                {"AMPOLLA"},
+            ),
         ],
     )
     def test_si_lo_objetado_es_la_presentacion_se_sigue_exigiendo(self, glosa, debe_exigir):
@@ -145,6 +156,20 @@ class TestN23LasPalabrasDeLaGlosa:
                 "SE EVIDENCIA EN LA HISTORIA CLINICA QUE EL PACIENTE REQUIERA ESTANCIA POR "
                 "INESTABILIDAD HEMODINAMICA.",
                 "NO SE EVIDENCIA EN LA HISTORIA CLINICA QUE EL PACIENTE REQUIERA ESTANCIA",
+            ),
+            # El «NO» va tres palabras antes del verbo (segunda revisión).
+            (
+                "EL PROCEDIMIENTO FACTURADO SE ENCUENTRA REGISTRADO EN LA HISTORIA CLINICA.",
+                "NO SE ENCUENTRA REGISTRADO EN LA HISTORIA CLINICA EL PROCEDIMIENTO FACTURADO",
+            ),
+            (
+                "SE HA DOCUMENTADO EN LA HISTORIA CLINICA LA INDICACION DEL PROCEDIMIENTO.",
+                "NO SE HA DOCUMENTADO EN LA HISTORIA CLINICA LA INDICACION DEL PROCEDIMIENTO",
+            ),
+            # Copia el verbo de la glosa y le cambia el dato.
+            (
+                "LA EPICRISIS REGISTRA EGRESO EL DIA 5.",
+                "SE GLOSA PORQUE LA EPICRISIS REGISTRA EGRESO EL DIA 3",
             ),
         ],
     )
@@ -429,6 +454,8 @@ class TestElPromptNoSeContradice:
         # Los correos, solo en ratificada o extemporánea: el validador los exige
         # ahí, y las ratificadas de aseguradoras y ARL las escribe la IA.
         assert "Solo si el caso es una glosa RATIFICADA o EXTEMPORANEA" in prefijo
+        # Antes de la petición: lo de después lo corta `truncar_despues_de_levantamiento`.
+        assert "justo ANTES de esa peticion" in prefijo
 
 
 class TestElBloqueDeLaTarifa:
@@ -504,5 +531,118 @@ async def test_el_tercer_intento_sigue_pidiendo_la_razon_clinica(monkeypatch):
     _, llamadas = await _motor_con_la_ia(
         monkeypatch, [pura_con_cita, CL0101_GL4653, CON_PARRAFO_Y_LA_OBJECION]
     )
+    # El segundo pedido ya llevaba la regla ④. La segunda quitó la cita y no trajo
+    # nada nuevo: el tercer pedido sería idéntico y no se paga (segunda revisión;
+    # cuando sí hay tercero, ver `test_el_tercer_pedido_conserva_lo_pedido…`).
+    assert len(llamadas) == 2
+    assert "Agrega ANTES del cierre un párrafo" in llamadas[1].split(MARCA_REINTENTO)[-1]
+
+
+@pytest.mark.asyncio
+async def test_el_tercer_pedido_conserva_lo_pedido_aunque_la_segunda_se_acepte(monkeypatch):
+    """Segunda revisión: si la segunda mejoraba, el tercer pedido llevaba solo
+    sus defectos y dejaba de pedir la razón clínica que pidió el segundo."""
+    from tests.test_services.test_la_plantilla_cl_con_la_razon_clinica import (
+        CL0101_GL4653,
+        CON_PARRAFO_Y_LA_OBJECION,
+        _motor_con_la_ia,
+    )
+
+    def con(texto, cita):
+        return texto.replace(
+            " SE SOLICITA EL LEVANTAMIENTO",
+            f' LA RESOLUCIÓN 1995 DE 1999 DISPONE: "{cita}". SE SOLICITA EL LEVANTAMIENTO',
+        )
+
+    primera = con(CL0101_GL4653, CITA)  # sin razón clínica, con cita y sin «ambulatorio»
+    segunda = con(
+        CON_PARRAFO_Y_LA_OBJECION, "EL PLAN DE BENEFICIOS ES DE OBLIGATORIO RECONOCIMIENTO"
+    )
+    _, llamadas = await _motor_con_la_ia(monkeypatch, [primera, segunda, CON_PARRAFO_Y_LA_OBJECION])
     assert len(llamadas) == 3
-    assert "Agrega ANTES del cierre un párrafo" in llamadas[2].split(MARCA_REINTENTO)[-1]
+    tercero = llamadas[2].split(MARCA_REINTENTO)[-1]
+    assert "Agrega ANTES del cierre un párrafo" in tercero
+    assert "OBLIGATORIO RECONOCIMIENTO" in tercero  # lo nuevo de la segunda
+
+
+@pytest.mark.asyncio
+async def test_dos_respuestas_sin_escrito_abren_el_tercer_intento(monkeypatch):
+    """Una respuesta sin escrito (cortada) se vuelve a pedir, aunque el pedido
+    sea el mismo: la tercera trae el escrito y el análisis no se cae."""
+    resultado, reintentos = await _motor(
+        monkeypatch, ["ESE HUS NO ACEPTA LA GLOSA.", "ESE HUS NO ACEPTA LA GLOSA.", LIMPIO]
+    )
+    assert len(reintentos) == 2
+    assert "ECOCARDIOGRAMA" in (resultado.dictamen or "").upper()
+
+
+@pytest.mark.asyncio
+async def test_una_respuesta_cortada_no_cuenta_con_el_parrafo_del_motor(monkeypatch):
+    """Segunda revisión: el párrafo de tarifa del motor solo se pega si la
+    respuesta trae su <argumento>. Si viene cortada, la tarifa sin cifras se le
+    pide a la IA aunque el motor tenga la cuenta."""
+    import app.services.dictamen_directo as dd
+    import app.services.glosa_service as gs
+    import app.services.soportes_autodiscovery_service as sas
+    from app.models.schemas import GlosaInput
+
+    for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
+    monkeypatch.setattr(sas, "get_indexer", lambda: _Indice())
+    monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
+    monkeypatch.setattr(
+        gs,
+        "_parrafo_de_tarifa_del_motor",
+        lambda *a, **k: ("CONSTA EN EL ANEXO: $ 1.300.000. EL FACTURADO, $ 1.234.500.", None),
+    )
+    pedidos: list[str] = []
+
+    async def fake(self, system, user, eps="", codigo="", **k):
+        pedidos.append(user)
+        # Sin </argumento>: la respuesta se cortó por largo.
+        return (
+            "<argumento>ESE HUS NO ACEPTA LA GLOSA TA0801 POR $ 1.234.500, DADO QUE EL VALOR "
+            "FACTURADO COINCIDE CON LA TARIFA SOAT PLENA DE LA RESONANCIA. SE SOLICITA EL "
+            "LEVANTAMIENTO DE LA GLOSA.",
+            "stub",
+        )
+
+    monkeypatch.setattr(gs.GlosaService, "_llamar_ia", fake)
+    data = GlosaInput(
+        eps="FAMISANAR EPS",
+        etapa="RESPUESTA A GLOSA",
+        tabla_excel=(
+            "TA0801 - EL VALOR FACTURADO SUPERA LA TARIFA PACTADA - CUPS 883101 - RESONANCIA "
+            "MAGNETICA DE CEREBRO - Valor objetado: $ 1.234.500"
+        ),
+        valor_aceptado="0",
+        numero_factura="HUS9950302000",
+    )
+    try:
+        await gs.GlosaService(groq_api_key=None).analizar(
+            data, contratos_db={"FAMISANAR EPS": "CONTRATO 2026"}
+        )
+    except Exception:  # noqa: BLE001 — aquí solo importa qué se le pidió a la IA
+        pass
+    reintentos = [u for u in pedidos if MARCA_REINTENTO in u]
+    assert any("no muestra ninguna cuenta" in u for u in reintentos)
+
+
+def test_si_el_parrafo_falla_la_cuenta_queda(monkeypatch):
+    """Segunda revisión: `_cuenta_tarifa` se lee más abajo; si el armado del
+    párrafo falla, la cuenta tiene que seguir ahí."""
+    import app.services.generador.tarifas as tarifas
+    import app.services.glosa_service as gs
+
+    centinela = object()
+    monkeypatch.setattr(tarifas, "cuenta_de_tarifa", lambda *a, **k: centinela)
+
+    def revienta(*a, **k):
+        raise RuntimeError("sin contrato")
+
+    monkeypatch.setattr(gs, "_parrafo_tarifario_determinista", revienta)
+    parrafo, cuenta = gs._parrafo_de_tarifa_del_motor(
+        "TA0801", None, "TA0801", eps="X", fecha_servicio=None, valor_objetado="1"
+    )
+    assert parrafo == "" and cuenta is centinela

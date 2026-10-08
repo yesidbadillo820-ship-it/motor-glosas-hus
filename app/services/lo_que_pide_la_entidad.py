@@ -384,8 +384,14 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     claves = [
         p for p in _palabras_que_importan(observacion) if not _ya_estaba_antes(p, palabras_cabeza)
     ]
-    if _nombra_el_producto(observacion, cabeza):
-        claves = [p for p in claves if not _formas(p) & _FORMAS_DE_PRESENTACION]
+    # Solo cuando la observación no dice nada más que el producto y su
+    # presentación (N02). «SE FACTURA DICLOFENACO TABLETA Y SE ADMINISTRÓ
+    # DICLOFENACO AMPOLLA» nombra el producto y discute la presentación: ahí se
+    # siguen exigiendo (revisión del 08-10).
+    if _nombra_el_producto(observacion, cabeza) and all(
+        _formas(p) & _FORMAS_DE_PRESENTACION for p in claves
+    ):
+        claves = []
     if not claves:
         return {}
     return {
