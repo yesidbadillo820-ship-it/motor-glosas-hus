@@ -683,6 +683,49 @@ demás que hacen falta».**
     las 22:21 detrás de los retratos.
   - Tanda b: sus 9 viñetas, cuando se escoja su cara.
 
+**08-10-2026, 00:00 a 01:45: capítulo 2, primeras escogidas y un
+reinicio de la máquina.**
+- **Cara de Catalina: semilla 2810**, de la segunda ronda. Quedó en
+  `biblia-visual/animagine/referencias/` y en `personajes.json`.
+- **Escogidas de la tanda a** (las razones, en
+  `scratchpad/cap2/decisiones_vinetas.json`):
+  - 1.2 s2123, Tobías aterrado;
+  - 3.2 s2182, Musashi en guardia;
+  - 3.3 s2191, el falso Tobías con la sonrisa vacía;
+  - 4.1 s2203, el grito de Tobías;
+  - 4.2 s2211, Boudica cargando;
+  - 4.3 s2222, el puño en el humo.
+- **Las multitudes no salen solo con texto**, igual que en el capítulo 1:
+  - 1.1 y 3.1: los Cambiantes que avanzan;
+  - 5.1: las copias de Nerea, Alejandro y Boudica;
+  - 1.3: el círculo 6.
+  Se hicieron mapas de composición por código (`cap2/gen/mapas/`):
+  - una multitud en filas, de cerca o de lejos;
+  - una primera fila que alterna las tres siluetas copiadas;
+  - un solo aro de tiza.
+  Van como reintentos (tanda c), al final de la cola.
+- **El armador de páginas sirve para cualquier capítulo:**
+  - `componer.py --maqueta <ruta>` toma las rutas desde la carpeta de esa
+    maqueta, y solo las fuentes de letra se comparten.
+  - Con la maqueta del capítulo 1, las 14 páginas salen idénticas byte
+    por byte (comprobado).
+  - **Tropiezo, encontrado y arreglado en la misma hora:** la primera
+    versión buscaba de respaldo cualquier ruta en la carpeta del capítulo
+    1, y el capítulo 2 escribió sus páginas grises encima de las del 1.
+    Se restauraron desde la copia guardada antes del cambio (iguales byte
+    por byte) y ahora el respaldo solo vale para las fuentes.
+- **Maqueta del capítulo 2, borrador** (`cap2/paginas/`):
+  - las 14 páginas, con todos los textos idénticos al guion;
+  - 12 onomatopeyas nuevas a pincel, con la P nueva para ¡PAM!.
+- **La máquina se reinició a las 01:10 y volvió sin el acelerador AMX.**
+  - No se perdió nada: el generador se saltó solo las 31 versiones ya
+    hechas.
+  - Sin AMX cada versión tarda unos 19 minutos, no 4,5. Terminar el
+    capítulo 2 queda en unas 32 a 35 horas, en vez de 9.
+  - Se le avisó al autor. Se ofreció bajar a 2 versiones por viñeta
+    (unas 24 horas); sigue con 3 porque él dijo que el tiempo no le
+    importa.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
