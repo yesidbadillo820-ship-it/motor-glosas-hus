@@ -58,12 +58,31 @@ class TestDetectarDefectos:
         assert any(x["regla"] == "inicio_invalido" for x in d)
 
     def test_sin_email_contacto(self):
+        # Solo en RATIFICADAS / EXTEMPORÁNEAS (directiva de mayo 2026).
         arg = (
             "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE FA0401. "
             "DE CONFORMIDAD CON LA LEY 100. SE SOLICITA EL LEVANTAMIENTO."
         )
-        d = detectar_defectos_criticos(_xml_ok(arg), codigo_glosa="FA0401")
-        assert any(x["regla"] == "sin_email_contacto" for x in d)
+        for banderas in (
+            {"es_ratificacion": True},
+            {"es_extemporanea": True},
+            {"codigo_respuesta": "RE9602"},
+        ):
+            d = detectar_defectos_criticos(_xml_ok(arg), codigo_glosa="FA0401", **banderas)
+            assert any(x["regla"] == "sin_email_contacto" for x in d), banderas
+
+    def test_una_defensa_normal_no_pide_el_correo(self):
+        """08-10-2026: el prompt prohíbe el correo en una defensa normal y el
+        motor lo borra al final; pedirlo solo gastaba un segundo intento."""
+        arg = (
+            "ESE HUS NO ACEPTA LA GLOSA APLICADA POR CONCEPTO DE FA0401. "
+            "DE CONFORMIDAD CON LA LEY 100. SE SOLICITA EL LEVANTAMIENTO."
+        )
+        for cod in ("", "RE9901", "RE9702"):
+            d = detectar_defectos_criticos(
+                _xml_ok(arg), codigo_glosa="FA0401", codigo_respuesta=cod
+            )
+            assert not any(x["regla"] == "sin_email_contacto" for x in d), cod
 
     def test_frase_prohibida(self):
         arg = _BUEN_ARGUMENTO + " SE EXIGE EL LEVANTAMIENTO INMEDIATO."

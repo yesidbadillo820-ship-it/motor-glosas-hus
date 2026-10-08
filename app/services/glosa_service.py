@@ -3996,7 +3996,7 @@ def _bloqueos_para_radicar(dictamen: str, verificacion_citas=None) -> list[str]:
 
 
 def _avisos_de_soportes_no_leidos(
-    dictamen: str, tiene_soportes: bool, texto_soportes: str
+    dictamen: str, tiene_soportes: bool, texto_soportes: str, texto_glosa: str = ""
 ) -> tuple[bool, list[str]]:
     """Cuál de los dos avisos de soportes va. UNO, nunca los dos.
 
@@ -4019,7 +4019,7 @@ def _avisos_de_soportes_no_leidos(
 
     escrito = argumentacion_html(dictamen) or _sin_la_voz_del_motor(dictamen or "")
     if not tiene_soportes:
-        return _afirma_hechos_clinicos_sin_soporte(escrito, False), []
+        return _afirma_hechos_clinicos_sin_soporte(escrito, False, texto_glosa), []
     return False, _familias_afirmadas_sin_respaldo(escrito, texto_soportes or "")
 
 
@@ -10713,17 +10713,31 @@ def _familias_afirmadas_sin_respaldo(dictamen: str, texto_soportes: str) -> list
     return faltan
 
 
-def _afirma_hechos_clinicos_sin_soporte(dictamen: str, tiene_soportes: bool) -> bool:
+def _afirma_hechos_clinicos_sin_soporte(
+    dictamen: str, tiene_soportes: bool, texto_glosa: str = ""
+) -> bool:
     """¿El dictamen dice qué contiene un documento que nadie adjuntó?
 
     Se conserva para el caso de CERO soportes, que es el más grave y el que
     ya tenía su aviso. La revisión por tipo de documento la hace
     `_familias_afirmadas_sin_respaldo`, que también cubre el caso de soportes
     incompletos.
+
+    08-10-2026 (batería 55f35501, N23-3): las palabras que el escrito copia de la
+    glosa no cuentan. «LA ENTIDAD RECLAMA… NO SE EVIDENCIA EPICRISIS DE LA
+    ESTANCIA» repite a la entidad; no certifica qué dice la epicrisis.
     """
     if tiene_soportes or not dictamen:
         return False
-    return bool(_PAT_AFIRMACION_CLINICA.search(_sin_la_definicion_legal_del_documento(dictamen)))
+    texto = _sin_la_definicion_legal_del_documento(dictamen)
+    if texto_glosa:
+        from app.services.extractor_folios import _sin_lo_que_dice_la_glosa
+
+        texto = " ".join(
+            _sin_lo_que_dice_la_glosa(frase, texto_glosa)
+            for frase in re.split(r"(?<=[.;])\s+", texto)
+        )
+    return bool(_PAT_AFIRMACION_CLINICA.search(texto))
 
 
 # ── La segunda objeción que nadie contestó (PRUEBA 2 DE ESTRÉS, 31-08-2026) ──
@@ -14426,6 +14440,80 @@ class GlosaService:
                         )
 
                     _defectos.extend(_defectos_de_citas(res_ia))
+
+                    # 08-10-2026 (batería 55f35501, decisión de Yesid «atacar los 13
+                    # que quedan»): dos frenos que dejaban el escrito NO LISTO y que
+                    # el reintento nunca le devolvía a la IA. La tarifa que «se
+                    # ajusta» sin una sola cifra (N16, N17, N25) y la objeción que el
+                    # escrito no contesta (N02).
+                    def _defectos_que_bloquean(_texto: str) -> list[dict]:
+                        _arg = self._xml("argumento", _texto or "", "") or (_texto or "")
+                        _bloq: list[dict] = []
+                        if _glosa_de_tarifa_sin_una_cifra(_arg, codigo_det):
+                            _bloq.append(
+                                {
+                                    "regla": "tarifa_sin_cifra",
+                                    "mensaje": (
+                                        "Afirmas que el valor facturado se ajusta o coincide con "
+                                        "la tarifa y no escribes ninguna cuenta: ni el código "
+                                        "tarifario, ni las UVB, ni la multiplicación, ni el "
+                                        "resultado."
+                                    ),
+                                    "sugerencia": (
+                                        "Si el caso trae la cuenta hecha, escríbela con sus "
+                                        "cifras. Si no la trae, no afirmes que el valor coincide "
+                                        "con la tarifa: di qué contrato o tarifa rige y pide a la "
+                                        "entidad que exhiba su liquidación."
+                                    ),
+                                }
+                            )
+                        # La historia clínica que «indica» algo sin un solo soporte
+                        # adjunto (N19-3: «LA EPICRISIS INDICA EGRESO AL TERCER DÍA»).
+                        if _afirma_hechos_clinicos_sin_soporte(_arg, tiene_pdf, texto_base or ""):
+                            _bloq.append(
+                                {
+                                    "regla": "hecho_clinico_sin_soporte",
+                                    "mensaje": (
+                                        "Dices qué contiene la historia clínica, la epicrisis o "
+                                        "un informe, y a este análisis no se le adjuntó ningún "
+                                        "soporte."
+                                    ),
+                                    "sugerencia": (
+                                        "No digas lo que dice un documento que no recibiste. "
+                                        "Contesta con lo que sí está en el caso y pide a la "
+                                        "entidad que precise qué documento y qué folio echa de "
+                                        "menos."
+                                    ),
+                                }
+                            )
+                        if not es_extemporanea:
+                            try:
+                                from app.services.lo_que_pide_la_entidad import (
+                                    el_escrito_contesta,
+                                    lo_que_echa_de_menos,
+                                    por_que_no_contesta,
+                                )
+
+                                _reclamo = lo_que_echa_de_menos(
+                                    str(getattr(data, "tabla_excel", "") or "")
+                                )
+                                if _reclamo and not el_escrito_contesta(_arg, _reclamo):
+                                    _bloq.append(
+                                        {
+                                            "regla": "no_contesta_la_objecion",
+                                            "mensaje": por_que_no_contesta(_arg, _reclamo),
+                                            "sugerencia": (
+                                                "Contesta esa objeción: nómbrala con las palabras "
+                                                "de la entidad y di por qué no procede, con los "
+                                                "hechos del caso."
+                                            ),
+                                        }
+                                    )
+                            except Exception as _e_nc:
+                                logger.debug(f"[REINTENTO] objeción no revisada: {_e_nc}")
+                        return _bloq
+
+                    _defectos.extend(_defectos_que_bloquean(res_ia))
                     # Mejora #7: chequear si el dictamen es copia textual
                     # de algún ejemplo Gold inyectado. Si lo es, eso es un
                     # defecto crítico equivalente y forzamos retry.
@@ -14526,50 +14614,77 @@ class GlosaService:
                             f"[VALIDACION-IA] Defectos detectados en primera "
                             f"respuesta: {resumen_defectos(_defectos)}"
                         )
-                        instr_retry = construir_instruccion_retry(_defectos)
-                        user_retry = user_prompt + instr_retry
-                        try:
-                            with _grab.rol_de_llamada(_grab.ROL_REINTENTO):
-                                res_retry, _modelo_retry = await self._llamar_ia(
-                                    system_prompt,
-                                    user_retry,
-                                    eps=str(data.eps),
-                                    codigo=codigo_det,
-                                    modelo_override=_modelo_override,
-                                    bypass_cache=True,
+
+                        # 08-10-2026 (batería 55f35501): primero pesan los defectos
+                        # que dejan el escrito NO LISTO. Contando todos por igual,
+                        # una segunda respuesta que quitaba la cita inventada pero
+                        # no nombraba el código empataba y se descartaba.
+                        def _bloquea(_d: dict) -> bool:
+                            _r = str(_d.get("regla") or "")
+                            return _r.startswith("revision_de_citas_") or _r in (
+                                "tarifa_sin_cifra",
+                                "no_contesta_la_objecion",
+                                "hecho_clinico_sin_soporte",
+                            )
+
+                        def _peso(_ds: list[dict]) -> tuple[int, int]:
+                            return (sum(1 for _d in _ds if _bloquea(_d)), len(_ds))
+
+                        # Un tercer intento solo si el segundo dejó algo que bloquea.
+                        for _vuelta_reintento in (1, 2):
+                            if _vuelta_reintento == 2 and not any(_bloquea(_d) for _d in _defectos):
+                                break
+                            instr_retry = construir_instruccion_retry(_defectos)
+                            user_retry = user_prompt + instr_retry
+                            try:
+                                with _grab.rol_de_llamada(_grab.ROL_REINTENTO):
+                                    res_retry, _modelo_retry = await self._llamar_ia(
+                                        system_prompt,
+                                        user_retry,
+                                        eps=str(data.eps),
+                                        codigo=codigo_det,
+                                        modelo_override=_modelo_override,
+                                        bypass_cache=True,
+                                    )
+                                _defectos_retry = (
+                                    detectar_defectos_criticos(
+                                        res_retry,
+                                        codigo_glosa=codigo_det,
+                                        valor_objetado=valor_raw,
+                                        tiene_contrato=tiene_contrato,
+                                        valor_facturado=_val_fact_str,
+                                        es_ratificacion=es_ratificacion,
+                                        es_extemporanea=es_extemporanea,
+                                        codigo_respuesta=cod_res,
+                                        texto_glosa=texto_base,
+                                        codigos_validos_extra=_codigos_extra_val,
+                                        evidencia=_evidencia_leida,
+                                    )
+                                    + _defectos_de_citas(res_retry)
+                                    + _defectos_que_bloquean(res_retry)
                                 )
-                            # Aceptamos la nueva respuesta solo si tiene
-                            # MENOS defectos críticos que la primera
-                            _defectos_retry = detectar_defectos_criticos(
-                                res_retry,
-                                codigo_glosa=codigo_det,
-                                valor_objetado=valor_raw,
-                                tiene_contrato=tiene_contrato,
-                                valor_facturado=_val_fact_str,
-                                es_ratificacion=es_ratificacion,
-                                es_extemporanea=es_extemporanea,
-                                codigo_respuesta=cod_res,
-                                texto_glosa=texto_base,
-                                codigos_validos_extra=_codigos_extra_val,
-                                evidencia=_evidencia_leida,
-                            ) + _defectos_de_citas(res_retry)
-                            if len(_defectos_retry) < len(_defectos):
-                                logger.info(
-                                    f"[VALIDACION-IA] Retry mejoró: "
-                                    f"{len(_defectos)} → {len(_defectos_retry)} defectos"
-                                )
-                                res_ia = res_retry
-                                modelo_usado = _modelo_retry
-                            else:
-                                # 08-10-2026: con qué defectos venía cada una, para
-                                # saber por qué se descartó el segundo intento.
-                                logger.warning(
-                                    "[VALIDACION-IA] Retry no mejoró — usando primera respuesta "
-                                    f"(primera: {resumen_defectos(_defectos)['reglas']}; "
-                                    f"segunda: {resumen_defectos(_defectos_retry)['reglas']})"
-                                )
-                        except Exception as _e:
-                            logger.warning(f"Retry IA por validación falló: {_e}")
+                                if _peso(_defectos_retry) < _peso(_defectos):
+                                    logger.info(
+                                        f"[VALIDACION-IA] Retry mejoró: "
+                                        f"{resumen_defectos(_defectos)['reglas']} → "
+                                        f"{resumen_defectos(_defectos_retry)['reglas']}"
+                                    )
+                                    res_ia = res_retry
+                                    modelo_usado = _modelo_retry
+                                    _defectos = _defectos_retry
+                                else:
+                                    # 08-10-2026: con qué defectos venía cada una, para
+                                    # saber por qué se descartó el segundo intento.
+                                    logger.warning(
+                                        "[VALIDACION-IA] Retry no mejoró — usando "
+                                        + ("primera" if _vuelta_reintento == 1 else "anterior")
+                                        + f" respuesta (primera: "
+                                        f"{resumen_defectos(_defectos)['reglas']}; segunda: "
+                                        f"{resumen_defectos(_defectos_retry)['reglas']})"
+                                    )
+                            except Exception as _e:
+                                logger.warning(f"Retry IA por validación falló: {_e}")
+                                break
                 except Exception as _e:
                     # 08-10-2026: antes era un aviso de depuración, que nadie ve;
                     # con él se apagaba en silencio toda la validación del escrito.
@@ -17598,7 +17713,7 @@ class GlosaService:
         # vez, acá, y los dos bloques de abajo solo pintan lo que se decidió.
         try:
             _aviso_cero_soportes, _faltantes_por_tipo = _avisos_de_soportes_no_leidos(
-                dictamen, tiene_pdf, contexto_pdf or ""
+                dictamen, tiene_pdf, contexto_pdf or "", texto_base or ""
             )
         except Exception as _e_asnl:
             logger.debug(f"[AVISOS-SOPORTES] no se pudo decidir: {_e_asnl}")
@@ -19796,10 +19911,12 @@ class GlosaService:
             "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
             "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "
             "CONTRATO], con su numero; lo demas se nombra sin comillas (D7, 08-10-2026).\n"
-            "   P4 PETICION + ESCALERA: 'EN ESE ORDEN DE IDEAS, SE SOLICITA RESPETUOSAMENTE "
-            "EL LEVANTAMIENTO DE LA GLOSA [CODIGO] Y EL RECONOCIMIENTO INTEGRO. LA ENTIDAD "
-            "CUENTA CON 10 DIAS HABILES (ART. 57 LEY 1438/2011). COMUNICACIONES: "
-            "CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO.'\n\n"
+            # 08-10-2026: aquí se pedían los 10 días del art. 57 y los correos de
+            # Cartera, que el system prompt prohíbe («REGLA DURA») y que
+            # `limpiar_cierre_extemporanea_indebido` borra en una defensa normal.
+            # Las ratificadas y extemporáneas traen su cierre en texto fijo.
+            "   P4 PETICION: cierra con 'SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.' Sin "
+            "plazos, sin correos y sin escalera procesal.\n\n"
             "6. SALIDA EN XML estricto: <paciente>, <servicio>, <contrato>, <tarifa>, "
             "<normas_clave>, <argumento>. NADA fuera de tags.\n\n"
         )

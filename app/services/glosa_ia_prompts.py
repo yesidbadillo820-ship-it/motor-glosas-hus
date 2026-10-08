@@ -1460,14 +1460,16 @@ Verifica MENTALMENTE antes de cerrar el <argumento>:
 ☐ ¿Inicia con "ESE HUS NO ACEPTA..."?
 ☐ ¿Identifica entidad pagadora, código, valor y servicio?
 ☐ ¿Cita el contrato específico y su cláusula aplicable (si está disponible)?
-☐ ¿Invoca al menos 3 normas con número y artículo exacto?
+☐ ¿Cita a lo sumo 3 normas, con número y artículo exacto (ver REGLA DURA)?
 ☐ ¿Nombra al menos 1 principio doctrinal (Pacta Sunt Servanda / Lex Artis / etc.)?
 ☐ ¿Identifica vicios procedimentales si los hay?
-☐ ¿Cierra con petición de levantamiento (+ escalera procesal y contacto, SALVO que una PLANTILLA BASE del banco HUS ordene otro cierre — la plantilla manda)?
+☐ ¿Cierra con «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.», sin plazos, correos ni escalera procesal (SALVO que una PLANTILLA BASE del banco HUS ordene otro cierre — la plantilla manda)?
 ☐ ¿NO inventa datos? ¿NO usa placeholders con corchetes?
 
 ═══════════════ PROHIBIDO ═══════════════
-• Cálculos aritméticos visibles ("SOAT × 0.80 = $X")
+• Cuentas con cifras que el caso no trae: ni factores, ni porcentajes, ni valores
+  supuestos ("SOAT × 0.80 = $X" sin que el contrato diga 0,80). La cuenta que el
+  motor entrega en «LA CUENTA YA ESTÁ HECHA» SÍ se escribe, con sus cifras.
 • Placeholders con corchetes o "$[VALOR]"
 • Bloques finales tipo "NORMAS RELEVANTES:" o "CONCLUSIÓN:" como encabezados
 • Texto fuera de los tags XML

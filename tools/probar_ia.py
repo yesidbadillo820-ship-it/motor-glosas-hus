@@ -1019,6 +1019,17 @@ def segundo_intento(llamadas: list[dict], avisos: list[str] | None = None) -> st
             )
     no_mejoro = [a for a in avisos if "Retry no mejoró" in a]
     fallo = [a for a in avisos if "Retry IA por validación falló" in a]
+    if len(pedidos) > 1:
+        # 08-10-2026: un tercer intento cuando el segundo dejó algo que bloquea.
+        respondieron = sum(1 for ll in pedidos if not ll.get("error"))
+        mejoraron = max(0, respondieron - len(no_mejoro) - len(fallo))
+        partes.append(
+            f"se pidió {len(pedidos)} veces: mejoró en {mejoraron}, no mejoró en "
+            f"{len(no_mejoro)}" + (f", falló en {len(fallo)}" if fallo else "")
+        )
+        if no_mejoro:
+            partes.append("el último descartado: " + no_mejoro[-1].split("—", 1)[-1])
+        return "; ".join(partes) + _lo_de_la_autocritica(llamadas, avisos)
     if no_mejoro:
         partes.append("el motor se quedó con la primera: " + no_mejoro[0].split("—", 1)[-1])
     elif fallo:

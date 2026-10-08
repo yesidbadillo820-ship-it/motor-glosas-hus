@@ -146,8 +146,18 @@ _PALABRAS_DE_RELLENO = frozenset(
     VIENEN RESPECTIVA RESPECTIVO PRESUNTA PRESUNTO
     LOS LAS DEL QUE UNA UNO SUS ENTRE SOBRE COMO ESTE ESTA ESTOS ESTAS
     OBJETA OBJETAN GLOSADO GLOSADA TANTO DENTRO MEDIO SIEMPRE PORCIENTO
-    RECONOCE RECONOCEN RECONOCIDO UNITARIO UNITARIA""".split()
+    RECONOCE RECONOCEN RECONOCIDO UNITARIO UNITARIA
+    SOLUCION SOLUCIONES INYECTABLE INYECTABLES TABLETA TABLETAS CAPSULA CAPSULAS
+    AMPOLLA AMPOLLAS JARABE SUSPENSION CREMA UNGUENTO VIAL VIALES FRASCO POLVO
+    BOLSA RECUBIERTA EFERVESCENTE ORAL TOPICO TOPICA OFTALMICA""".split()
 )
+# 08-10-2026 (batería 55f35501, N02, las tres vueltas): «SOLUCIÓN INYECTABLE» es
+# la presentación del medicamento, no lo que la entidad objeta. En «SERVICIO SIN
+# COBERTURA DEXTROSA AL 10% (BXT) SOLUCION INYECTABLE BOLSA…» eran las dos únicas
+# palabras que no estaban en el renglón del servicio, y el escrito que contestaba
+# la cobertura de la dextrosa salía «responde a otra cosa» por no decirlas. Si la
+# objeción es justo la presentación («SE FACTURÓ TABLETA Y SE APLICÓ AMPOLLA»),
+# quedan los verbos y el resto de la frase para exigir.
 # 07-10-2026 (batería nueva del 06-10, N01): «UNITARIO» es del rótulo con que
 # FAMISANAR cierra cada renglón —«CÓDIGO VALOR UNITARIO FACTURADO POR IPS
 # $5900»—, no de lo que objeta. En «SERVICIO SIN COBERTURA FMQ0899-1 CANULA

@@ -625,8 +625,19 @@ def detectar_defectos_criticos(
             }
         )
 
-    # 3. Email institucional de contacto — obligatorio en todo dictamen.
-    requiere_email = True
+    # 3. Email institucional de contacto: solo en RATIFICADAS / EXTEMPORÁNEAS,
+    # como dice el encabezado de esta función (directiva de Yesid, mayo 2026).
+    # 08-10-2026 (batería 55f35501): aquí decía `True` para todo escrito, y el
+    # prompt prohíbe los correos y `limpiar_cierre_extemporanea_indebido` los
+    # borra en una defensa normal. El reintento le pedía a la IA un correo que
+    # el motor tiraba después: al repetir esa batería sin IA, salió en 43 de las
+    # 58 primeras respuestas con defectos, y en 24 era el único que hacía pedir
+    # otra llamada.
+    requiere_email = (
+        es_ratificacion
+        or es_extemporanea
+        or (codigo_respuesta or "").upper().strip() in {"RE9501", "RE9502", "RE9601", "RE9602"}
+    )
     # Ronda 29: si el dictamen usa el cierre del BANCO HUS ("...PAGO ÍNTEGRO
     # DE LO FACTURADO."), la plantilla jurídica manda — no exigir email.
     _cierre_banco_hus = "PAGO ÍNTEGRO DE LO FACTURADO" in arg_up[-140:]

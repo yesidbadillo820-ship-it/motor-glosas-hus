@@ -14,6 +14,7 @@ respuesta casi imposible de ratificar por la EPS.
 
 from __future__ import annotations
 import re
+import unicodedata
 from collections import Counter
 
 
@@ -332,6 +333,47 @@ def listas_de_soportes_sin_respaldo(dictamen: str, evidencia: str) -> list[str]:
     return hallazgos
 
 
+def _normal(palabra: str) -> str:
+    return "".join(
+        c for c in unicodedata.normalize("NFD", palabra.upper()) if unicodedata.category(c) != "Mn"
+    )
+
+
+def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:
+    """La frase con los pedazos copiados de la glosa en blanco.
+
+    08-10-2026 (batería 55f35501, N23-3). El escrito decía «LA ENTIDAD RECLAMA
+    (1) AUSENCIA DE EPICRISIS… (3) NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA», y la
+    revisión lo marcaba como si el hospital afirmara lo que dice la epicrisis.
+    Son las palabras de la entidad, copiadas de su glosa: repetirlas no es
+    certificar el contenido de un documento. Solo cuentan los pedazos de
+    `minimo` palabras seguidas o más, así una palabra suelta no tapa nada.
+    """
+    if not frase or not glosa:
+        return frase
+    palabras = list(re.finditer(r"\w+", frase))
+    if len(palabras) < minimo:
+        return frase
+    normales = [_normal(m.group()) for m in palabras]
+    en_la_glosa = " " + " ".join(_normal(w) for w in re.findall(r"\w+", glosa)) + " "
+    tapar: list[tuple[int, int]] = []
+    i = 0
+    while i <= len(palabras) - minimo:
+        fin = 0
+        for j in range(len(palabras), i + minimo - 1, -1):
+            if f" {' '.join(normales[i:j])} " in en_la_glosa:
+                fin = j
+                break
+        if fin:
+            tapar.append((palabras[i].start(), palabras[fin - 1].end()))
+            i = fin
+        else:
+            i += 1
+    for inicio, final in reversed(tapar):
+        frase = frase[:inicio] + " " * (final - inicio) + frase[final:]
+    return frase
+
+
 def afirmaciones_documentales_sin_respaldo(dictamen: str, evidencia: str) -> list[str]:
     """Frases del dictamen que afirman lo que dice un documento no leído.
 
@@ -343,7 +385,7 @@ def afirmaciones_documentales_sin_respaldo(dictamen: str, evidencia: str) -> lis
         return []
     hallazgos: list[str] = []
     for frase in re.split(r"(?<=[.;])\s+", dictamen):
-        if _AFIRMACION_DOCUMENTAL.search(frase):
+        if _AFIRMACION_DOCUMENTAL.search(_sin_lo_que_dice_la_glosa(frase, evidencia)):
             limpia = re.sub(r"\s+", " ", frase).strip()
             if limpia and limpia not in hallazgos:
                 hallazgos.append(limpia[:300])
