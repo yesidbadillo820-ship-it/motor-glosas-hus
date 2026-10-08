@@ -1,6 +1,6 @@
 # Agente de bots — el que corre en el PC los bots del Centro de Automatización
 
-El **Centro de Automatización** de la plataforma tiene 31 bots que no pueden
+El **Centro de Automatización** de la plataforma tiene 32 bots que no pueden
 correr en el servidor, porque necesitan el share del hospital (`\\172.16.32.83`,
 `\\Prime`), el disco D:, Dinámica Gerencial o un portal con la sesión del
 auditor. Esos bots los corre **este agente**, en un PC del HUS:

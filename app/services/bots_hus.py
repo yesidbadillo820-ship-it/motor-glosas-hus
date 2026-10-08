@@ -705,6 +705,68 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         limite_minutos=180,
         grupo="ADRES",
     ),
+    # 08-10-2026: el bot de estado del SIA se había entregado por chat el
+    # 05-10 y se perdió (no quedó en el repositorio). Este vive aquí y corre
+    # desde la plataforma. Solo lee: no escribe nada en el portal.
+    _b(
+        id="adres-estado-sia",
+        nombre="Estado de las reclamaciones (SIA ADRES)",
+        sistema="ADRES",
+        que_hace=(
+            "Recorre «Consulte el estado de su reclamación» del portal SIA de la ADRES y deja "
+            "un Excel con cada reclamación, el último estado de cada factura y un resumen que "
+            "dice si faltó alguna página. Solo lee; si se corta, sigue donde quedó."
+        ),
+        donde_corre="pc_hus",
+        disparo="cola",
+        archivo="tools/estado_reclamaciones_adres.py",
+        comando_pc="py tools/estado_reclamaciones_adres.py",
+        campos=(
+            _c(
+                "max_paginas",
+                "Piloto: cuántas páginas leer (vacío = todas)",
+                "numero",
+                "--max-paginas",
+                ayuda="La primera vez, 2: se revisa el Excel y después se corre entero "
+                "(sigue desde donde quedó el piloto).",
+            ),
+            _c(
+                "salida",
+                "Carpeta donde dejar el Excel",
+                "carpeta",
+                "--salida",
+                ayuda="Si se deja vacío: Documentos\\ESTADO_RECLAMACIONES_ADRES del PC.",
+            ),
+            _c(
+                "cdp",
+                "Chrome con la sesión del SIA",
+                bandera="--cdp",
+                sugerido="http://127.0.0.1:9222",
+                ayuda="El que abre tools\\ABRIR_CHROME_ADRES.cmd. No hay que cambiarlo.",
+            ),
+            _c(
+                "espera",
+                "Minutos para iniciar sesión y abrir la consulta",
+                "numero",
+                "--espera-minutos",
+                sugerido="10",
+            ),
+            _c(
+                "empezar_de_cero",
+                "Empezar de cero (no seguir el avance guardado hoy)",
+                "casilla",
+                "--empezar-de-cero",
+            ),
+        ),
+        riesgo=(
+            "El SIA pide contraseña y reCAPTCHA: los pone una persona. Antes de ejecutar: "
+            "doble clic en tools\\ABRIR_CHROME_ADRES.cmd (sesión normal, sin administrador), "
+            "iniciar sesión y abrir «Consulte el estado de su reclamación». Primero un piloto "
+            "de 2 páginas."
+        ),
+        limite_minutos=240,
+        grupo="ADRES",
+    ),
     _b(
         id="nueva-eps-de4401",
         nombre="Informe DE4401 NUEVA EPS (XML DIAN)",
