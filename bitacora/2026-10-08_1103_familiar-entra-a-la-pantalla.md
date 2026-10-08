@@ -27,25 +27,49 @@ renglones. Con eso:
   211363-3 y dos como 19939225-1), las glosas se reparten una por renglón.
 
 **El lote del 08-10:** 2 facturas, **626 renglones, $19.528.788**. Los 626
-salieron con código de servicio y ninguno vacío. Confianza: 550 ALTA, 62
-MEDIA, 14 BAJA, ninguno sin cruce. Las tres reglas quedaron verificadas, y
-la pantalla y la consola dan el mismo archivo.
+salieron con código de servicio y ninguno vacío. Las tres reglas quedaron
+verificadas, y la pantalla y la consola dan el mismo archivo.
 
 **La prueba más fuerte:** los **182 códigos** del DGH cuadran. Cada uno
 quedó con tantas glosas como renglones tiene, y su glosa suma el 38 % de lo
 facturado.
 
-**Las 14 de REVISAR** son el mismo medicamento con otro nombre, y todas
-quedaron en el servicio correcto:
+**La revisión independiente (dos revisores, el mismo día).** Uno rehízo el
+cruce por su cuenta, sin mirar el bot, y llegó al **mismo código en los 626
+renglones**. Otro buscó fallas del bot con lotes armados a propósito.
 
-- 11 «SODIO CLORURO»: en el DGH, SOLUCIÓN SALINA NORMAL en bolsas de 100,
-  250 y 500 ml. Las de 100 y 500 ml valen lo mismo y FAMILIAR las llama
-  igual, así que cuál glosa va a cuál no se puede saber. Las cantidades sí
-  cuadran: 3 y 2.
-- 2 «PARACETAMOL»: en el DGH, ACETAMINOFÉN.
-- 1 «METAMIZOL»: en el DGH, DIPIRONA. El motor común la ponía en la
-  CEFAZOLINA, que ya tenía su glosa; ahora los cruces que ganan solo por el
-  valor esperan a que los firmes tomen su renglón.
+Entre los dos encontraron cosas que se corrigieron antes de guardar el bot.
+**El archivo de OBJECIONES no cambió en nada**: solo la confianza y la hoja
+REVISAR.
+
+- **Un cruce solo por valor salía como ALTA, sin ir a REVISAR.**
+  «RESONANCIA MAGNÉTICA DE CEREBRO» quedó en el contraste (GADOLINIO), que es
+  el único renglón con ese valor, pero el nombre no coincide y se parece más a
+  la resonancia de columna. Ahora, cuando el nombre no coincide, el cruce baja
+  a MEDIA (regla 6). Si además el nombre apunta a otro servicio de la factura,
+  va a REVISAR, y si el nombre es exacto y único, manda el nombre.
+- **La cantidad no se usaba.** Coincide en 625 de los 626 renglones. Ahora
+  desempata cuando el nombre no decide. Así se resolvieron, sin adivinar, el
+  PARACETAMOL de 6 unidades (el único de 6 es el ACETAMINOFEN), el METAMIZOL
+  de 2 (la DIPIRONA) y las salinas de 250 ml (la jeringa del mismo valor es de
+  4 unidades).
+- El único renglón con cantidad distinta (un CUIDADO INTRAHOSPITALARIO de 18
+  días que FAMILIAR reporta como 1) ahora se avisa.
+- Las glosas SA (seguimiento a los acuerdos) no se contaban como grupo.
+- El aviso del lote decía «reparto parejo» también cuando la glosa era por el
+  valor completo de cada servicio.
+
+**Cómo quedó:** 481 ALTA, 140 MEDIA, 5 BAJA y ninguno sin cruce. Los 140 de
+MEDIA son, casi todos, sinónimos de medicamento: van en MEDIA sin alerta.
+**REVISAR quedó en 7**, todas con motivo real:
+
+- la resonancia;
+- el cuidado intrahospitalario (1 contra 18 días);
+- **5 de SODIO CLORURO a $1.330**: la bolsa de 100 ml y la de 500 ml valen lo
+  mismo y FAMILIAR las llama igual, así que no se puede saber cuál es cuál.
+  Las cantidades sí cuadran: 3 y 2.
+
+Se le volvió a mandar a Yesid la hoja CRUCE con esta REVISAR.
 
 #### PENDIENTE
 
@@ -57,14 +81,18 @@ quedaron en el servicio correcto:
   porcentaje parejo sobre toda la cuenta. Vale la pena mirarlo antes de
   responder.
 - La lista de equivalencias de nombres (SODIO CLORURO = SOLUCIÓN SALINA,
-  PARACETAMOL = ACETAMINOFÉN, METAMIZOL = DIPIRONA) sigue sin autorizar. Con
-  ella, estas 14 saldrían de REVISAR. Es un cambio en el motor que usan
-  todas las entidades: no se toca sin el visto bueno de Yesid.
+  PARACETAMOL = ACETAMINOFÉN, METAMIZOL = DIPIRONA, COLECALCIFEROL =
+  VITAMINA D3) sigue sin autorizar. Con ella, esos cruces pasarían de MEDIA a
+  ALTA. Es un cambio en el motor que usan todas las entidades: no se toca sin
+  el visto bueno de Yesid.
+- El concepto de FAMILIAR es un párrafo largo, igual en los 626 renglones, y
+  deja CRDOBSERV de hasta 887 caracteres. No está comprobado cuál es el
+  límite del DGH para ese campo: si el cargue lo rechaza por largo, es eso.
 
 #### LO QUE SIGUE
 
 - Que Yesid suba a DGH `OBJECIONES_FAMILIAR_08102026.xlsx` (626 renglones,
-  $19.528.788), después de mirar las 14 de REVISAR.
+  $19.528.788), después de mirar las 7 de REVISAR.
 
 #### CHANGELOG
 
@@ -77,17 +105,27 @@ quedaron en el servicio correcto:
     no, el que más se repite sin empate. Solo se usa si explica el 90 % de las
     glosas de la factura.
   - Caminos en `construir_filas()`:
-    1. El porcentaje señala un solo código: ALTA.
-    2. Varios códigos dan ese valor: `resolver_servicio()` solo entre ellos,
+    1. El porcentaje deja un solo servicio (mismo nombre en el DGH, aunque sea
+       bajo varios códigos): `_por_el_porcentaje()`. Es ALTA si el nombre
+       coincide. Si no coincide, MEDIA (regla 6), y `_lo_que_dice_el_nombre()`
+       pregunta al motor adónde apunta el nombre solo, con todos los renglones
+       libres: si es exacto y único, manda el nombre; si apunta a otro
+       servicio, `AVISO_NOMBRE_APUNTA_A_OTRO` → REVISAR.
+    2. Varios servicios dan ese valor: `resolver_servicio()` solo entre ellos,
        con `_renglon_libre()` para no amontonar glosas en un renglón ya usado.
-       Los que ganan solo por el valor se deciden al final, sobre los renglones
-       libres (`AVISO_RENGLON_LIBRE`).
+       Lo que el nombre no decide (o gana solo por la plata) se decide al final,
+       con los firmes ya en su sitio: primero la cantidad (solo entre los
+       libres), luego el renglón libre que da ese valor (`AVISO_RENGLON_LIBRE`).
     3. Sin porcentaje: el motor común contra toda la factura.
   - Regla 3: completa con un renglón libre de los que dan ese valor
     (`AVISO_COMPLETADO`, diciendo entre cuáles). Reemplaza la pista
     «empatan…» del motor, que miraba toda la factura y confundía.
-  - Avisos: `AVISO_MAS_GLOSAS_QUE_RENGLONES`, y `avisos_del_lote()`, que dice en
-    pantalla cómo glosó FAMILIAR.
+  - Avisos: `AVISO_MAS_GLOSAS_QUE_RENGLONES`, `AVISO_CANTIDAD`, y
+    `avisos_del_lote()`, que dice en pantalla cómo glosó FAMILIAR (y se calla
+    cuando la glosa es por el valor completo de cada servicio).
+  - `crotipobj_factura()` toma las dos primeras letras de cada código, igual
+    que `verificar_reglas`; `GRUPOS_MANUAL` (con SA y DE) solo sirve para avisar
+    de un código con forma rara.
 - El lector sigue la regla del 06-10 de los demás bots: el renglón TOTAL del
   pie no entra y una fila con valor pero sin factura se anota en `omitidos`;
   la pantalla y la consola lo dicen con la cifra (`avisos_de_omitidos`).

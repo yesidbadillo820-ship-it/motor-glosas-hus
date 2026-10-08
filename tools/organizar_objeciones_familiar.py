@@ -69,6 +69,8 @@ from pathlib import Path
 # Motor del cruce y lector de pesos, comunes a todos los bots.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _cruce_dgh import (  # noqa: E402
+    formas_descripcion,
+    parecido_desc,
     AVISO_SOLO_VALOR,
     OMITIDO_SIN_FACTURA,
     OMITIDO_TOTAL,
@@ -149,7 +151,11 @@ ALIAS_COLUMNAS: dict[str, set[str]] = {
 COLUMNAS_OBLIGATORIAS = ("factura", "nombre", "valor", "codigo")
 
 GRUPO_CLINICO = "CL"
-GRUPOS_MANUAL = ("CL", "SO", "TA", "FA", "CO", "AU", "DE", "IN", "PE", "SE")
+# Los grupos del Manual Único (ver app/services/catalogo_glosas.py) más DE, el
+# de las devoluciones. Sólo sirven para avisar de un código con forma rara: el
+# tipo de la factura se decide igual que en verificar_reglas, por las dos
+# primeras letras de cualquier código.
+GRUPOS_MANUAL = ("FA", "TA", "SO", "AU", "CO", "CL", "SA", "DE")
 
 
 # ─── El nombre, la cantidad y el código, como los manda FAMILIAR ─────────────
@@ -202,8 +208,12 @@ def grupo_de_codigo(codigo: object) -> str:
 
 def crotipobj_factura(codigos: set[str]) -> int:
     """0 = ADMINISTRATIVA (sólo TA/FA/SO/AU/CO…), 1 = MEDICA (sólo CL),
-    2 = MIXTA (CL junto con administrativas)."""
-    grupos = {g for g in (grupo_de_codigo(c) for c in codigos) if g}
+    2 = MIXTA (CL junto con administrativas).
+
+    Por las dos primeras letras de cada código, como `verificar_reglas`: si el
+    bot decidiera con otra cuenta, la verificación lo marcaría como falla.
+    """
+    grupos = {str(c)[:2].upper() for c in codigos if c}
     clinicas = GRUPO_CLINICO in grupos
     administrativas = any(g != GRUPO_CLINICO for g in grupos)
     if clinicas and administrativas:
@@ -388,6 +398,17 @@ def _pct(porcentaje: float) -> str:
 MOTIVO_PORCENTAJE = (
     "la glosa es el {pct} % de este renglón y ningún otro servicio de la factura da ese valor"
 )
+MOTIVO_CON_ESA_CANTIDAD = " con esa cantidad"
+MOTIVO_NOMBRE_DISTINTO = "el nombre de FAMILIAR es otro (sinónimo o abreviado)"
+AVISO_NOMBRE_APUNTA_A_OTRO = (
+    "el nombre de FAMILIAR se parece más a {otro}, pero el {pct} % sólo cuadra con este "
+    "renglón: confirmar"
+)
+AVISO_NOMBRE_MANDA = (
+    "el nombre es exacto y único en la factura y manda (regla 6), aunque el {pct} % "
+    "señalaba {otro}: confirmar"
+)
+AVISO_CANTIDAD = "FAMILIAR dice {suya} unidad(es) y el renglón del DGH tiene {dgh}: confirmar"
 MOTIVO_PORCENTAJE_Y_NOMBRE = "la glosa es el {pct} % de este renglón"
 AVISO_FUERA_DEL_PORCENTAJE = (
     "la glosa no es el {pct} % de ningún renglón de la factura: se cruzó por nombre"
@@ -401,6 +422,42 @@ AVISO_RENGLON_LIBRE = (
     "el nombre no identificó el servicio y el renglón que señalaba el valor ya tenía su "
     "glosa: se puso {servicio}, que da ese valor y estaba libre — confirmar"
 )
+
+
+def _lo_que_dice_el_nombre(
+    lineas: list[LineaDgh], servicio: str, cant: int
+) -> tuple[LineaDgh, bool] | None:
+    """Adónde apunta el nombre de FAMILIAR solo, sin el valor: (renglón, exacto).
+
+    Lo pregunta al motor común contra toda la factura, sin cambiarle a ningún
+    renglón el uso que lleva: es sólo una consulta. None si el nombre no apunta con
+    confianza a ningún servicio (un sinónimo, como PARACETAMOL contra
+    ACETAMINOFEN, no apunta a nada).
+    """
+    if not servicio:
+        return None
+    # El motor le descuenta a los renglones que ya tienen glosa; adónde apunta
+    # el nombre no depende de eso (la resonancia de columna del 08-10 ya tenía
+    # la suya y la consulta salía BAJA). Se pregunta con todo libre y se deja
+    # cada renglón como estaba.
+    guardados = [x.usos for x in lineas]
+    for x in lineas:
+        x.usos = 0
+    try:
+        cruce = resolver_servicio(lineas, descripcion=servicio, cantidad=cant)
+    finally:
+        for x, usos in zip(lineas, guardados):
+            x.usos = usos
+    if cruce.linea is None:
+        return None
+    if cruce.confianza not in ("ALTA", "MEDIA"):
+        return None
+    exacto = any(
+        parecido_desc(f, d) >= 0.99
+        for f in formas_descripcion(servicio)
+        for d in cruce.linea.descripciones
+    )
+    return cruce.linea, exacto
 
 
 def _renglon_libre(elegido: LineaDgh, candidatos: list[LineaDgh]) -> LineaDgh | None:
@@ -436,6 +493,48 @@ def _mejor_renglon(lineas: list[LineaDgh], descripcion: str, libres_primero: boo
     return max(lineas, key=lambda x: (puntos(x), -x.usos, x.valor))
 
 
+def _por_el_porcentaje(
+    candidatos: list[LineaDgh],
+    lineas: list[LineaDgh],
+    o: dict,
+    porcentaje: float,
+    por_cantidad: str = "",
+) -> Cruce:
+    """El porcentaje (y, si hizo falta, la cantidad) dejan UN solo servicio.
+
+    Es la cuenta de FAMILIAR, así que el renglón queda. Pero la regla 6 manda
+    sobre el nombre: si no coincide, el cruce baja a MEDIA; si el nombre apunta
+    a OTRO servicio de la factura, va a REVISAR; y si ese otro nombre es exacto
+    y único, manda el nombre.
+    """
+    elegido = min(candidatos, key=lambda x: x.usos)
+    motivo = MOTIVO_PORCENTAJE.format(pct=_pct(porcentaje)) + por_cantidad
+    cruce = Cruce(linea=elegido, confianza="ALTA", motivos=motivo)
+    mias = palabras_desc(norm_desc(o["servicio"]))
+    if not any(mias & palabras_desc(norm_desc(d)) for d in elegido.descripciones):
+        cruce.confianza = "MEDIA"
+        cruce.motivos = f"{motivo}, {MOTIVO_NOMBRE_DISTINTO}"
+        nombre = _lo_que_dice_el_nombre(lineas, o["servicio"], o["cantidad"])
+        if nombre is not None and nombre[0].codigo != elegido.codigo:
+            otra, exacto = nombre
+            if exacto:
+                cruce.aviso = AVISO_NOMBRE_MANDA.format(
+                    pct=_pct(porcentaje), otro=elegido.descripcion
+                )
+                cruce.motivos = "nombre exacto y único en la factura"
+                elegido = next((x for x in lineas if x.codigo == otra.codigo and x.usos == 0), otra)
+                cruce.linea = elegido
+            else:
+                # RESONANCIA MAGNETICA DE CEREBRO del 08-10: el 38 % sólo cuadra
+                # con el contraste (GADOLINIO), y el nombre se parece más a la
+                # resonancia de columna.
+                cruce.aviso = AVISO_NOMBRE_APUNTA_A_OTRO.format(
+                    otro=otra.descripcion, pct=_pct(porcentaje)
+                )
+    elegido.usos += 1
+    return cruce
+
+
 def construir_filas(
     objeciones: list[dict],
     fecha: _dt.datetime,
@@ -468,16 +567,12 @@ def construir_filas(
             lineas = servicios_dgh.get(o["cxc"], [])
             porcentaje = porcentajes.get(o["cxc"])
             candidatos = _con_ese_porcentaje(lineas, porcentaje, o["valor"]) if porcentaje else []
-            codigos = {x.codigo for x in candidatos}
-            if len(codigos) == 1:
+            # El mismo servicio bajo varios códigos (mismo nombre en el DGH)
+            # sigue siendo UN servicio.
+            servicios = {norm_desc(x.descripcion) for x in candidatos}
+            if len(servicios) == 1:
                 # 1) El porcentaje señala un solo servicio: es la cuenta de FAMILIAR.
-                elegido = min(candidatos, key=lambda x: x.usos)
-                elegido.usos += 1
-                extra["cruce"] = Cruce(
-                    linea=elegido,
-                    confianza="ALTA",
-                    motivos=MOTIVO_PORCENTAJE.format(pct=_pct(porcentaje)),
-                )
+                extra["cruce"] = _por_el_porcentaje(candidatos, lineas, o, porcentaje)
             elif candidatos:
                 # 2) Varios dan ese valor: desempata el nombre, sólo entre ésos.
                 valores = {x.valor for x in candidatos}
@@ -487,7 +582,10 @@ def construir_filas(
                     valor=valores.pop() if len(valores) == 1 else 0,
                     cantidad=o["cantidad"],
                 )
-                if cruce.linea is not None:
+                firme = cruce.linea is not None and not (
+                    cruce.confianza == "BAJA" or AVISO_SOLO_VALOR in cruce.aviso
+                )
+                if firme:
                     motivo = MOTIVO_PORCENTAJE_Y_NOMBRE.format(pct=_pct(porcentaje))
                     otro = _renglon_libre(cruce.linea, candidatos)
                     if otro is not None:
@@ -496,11 +594,13 @@ def construir_filas(
                         cruce.linea = otro
                         motivo = f"{motivo}, {MOTIVO_OTRO_RENGLON}"
                     cruce.motivos = f"{motivo}, {cruce.motivos}" if cruce.motivos else motivo
-                    if cruce.confianza == "BAJA" or AVISO_SOLO_VALOR in cruce.aviso:
-                        # Ganó sólo por la plata: espera a que los firmes tomen
-                        # sus renglones, para no quitarle el suyo a uno de ellos.
+                else:
+                    # El nombre no decidió (o ganó sólo por la plata): espera a
+                    # que los firmes tomen sus renglones, y ahí desempata la
+                    # cantidad.
+                    if cruce.linea is not None:
                         cruce.linea.usos -= 1
-                        extra["diferida"] = True
+                    extra["diferida"] = True
                 extra["cruce"] = cruce
                 extra["candidatos"] = candidatos
             else:
@@ -541,22 +641,41 @@ def construir_filas(
         )
         propias.append(extra)
 
-    # Los que ganaron sólo por el valor, ya con los firmes en su sitio: si el
-    # renglón que escogió el motor sigue libre se queda; si ya tiene glosa, va
-    # al que da ese valor y está libre (METAMIZOL del 08-10: el motor lo puso en
-    # la CEFAZOLINA, que ya tenía la suya; el libre era la DIPIRONA, que es el
-    # mismo medicamento con otro nombre).
+    # Los que el nombre no decidió, ya con los firmes en su sitio. Primero la
+    # cantidad: si entre los que dan el valor sólo un servicio tiene la misma
+    # cantidad, es ése (PARACETAMOL x6 del 08-10: el único de 6 unidades es el
+    # ACETAMINOFEN). Si no, el renglón que señaló el valor, si sigue libre; si
+    # ya tiene glosa, el que da ese valor y está libre (METAMIZOL: el motor lo
+    # ponía en la CEFAZOLINA, que ya tenía la suya). Y si no hay ninguno, lo
+    # completa la regla 3 entre los que empatan.
     for fila, extra in zip(filas, propias):
         if not extra.get("diferida"):
             continue
-        cruce = extra["cruce"]
-        libres = [x for x in extra["candidatos"] if x.usos == 0]
-        if cruce.linea.usos > 0 and libres:
-            nuevo = _mejor_renglon(libres, extra["o"]["servicio"], libres_primero=True)
-            cruce.linea = nuevo
-            cruce.confianza = "BAJA"
-            cruce.aviso = AVISO_RENGLON_LIBRE.format(servicio=nuevo.descripcion)
-        cruce.linea.usos += 1
+        o, cruce = extra["o"], extra["cruce"]
+        lineas = servicios_dgh.get(o["cxc"], []) if servicios_dgh else []
+        candidatos = extra["candidatos"]
+        # Sólo entre los libres: si FAMILIAR anotó mal una cantidad, que no
+        # amontone dos glosas en un renglón que ya tiene la suya.
+        misma = [
+            x for x in candidatos if o["cantidad"] and x.cantidad == o["cantidad"] and x.usos == 0
+        ]
+        if misma and len({norm_desc(x.descripcion) for x in misma}) == 1:
+            cruce = _por_el_porcentaje(
+                misma, lineas, o, porcentajes[o["cxc"]], MOTIVO_CON_ESA_CANTIDAD
+            )
+        elif cruce.linea is not None and cruce.linea in (misma or candidatos):
+            libres = [x for x in (misma or candidatos) if x.usos == 0]
+            if cruce.linea.usos > 0 and libres:
+                nuevo = _mejor_renglon(libres, o["servicio"], libres_primero=True)
+                cruce.linea = nuevo
+                cruce.confianza = "BAJA"
+                cruce.aviso = AVISO_RENGLON_LIBRE.format(servicio=nuevo.descripcion)
+            cruce.linea.usos += 1
+        else:
+            extra["candidatos"] = misma or candidatos
+            cruce.linea = None
+            continue
+        extra["cruce"] = cruce
         fila["SLNSERPRO"] = cruce.linea.codigo
 
     # Regla 3: ninguna celda de SLNSERPRO puede salir vacía. Lo que no se
@@ -584,8 +703,18 @@ def construir_filas(
             extra["aviso"] = f"{AVISO_COMPLETADO}{detalle}"
 
     # Con el reparto parejo, cada glosa es un renglón del DGH: un servicio no
-    # puede quedar con más glosas que renglones tiene.
+    # puede quedar con más glosas que renglones tiene. Y si la cantidad de
+    # FAMILIAR no es la del renglón, se dice (08-10: un CUIDADO
+    # INTRAHOSPITALARIO de 18 días que FAMILIAR reporta como 1).
     if servicios_dgh is not None:
+        for fila, extra in zip(filas, propias):
+            linea = extra.get("linea_completada") or (
+                extra["cruce"].linea if extra["cruce"] is not None else None
+            )
+            suya = extra["o"]["cantidad"]
+            if linea is not None and suya and linea.cantidad and suya != linea.cantidad:
+                aviso = AVISO_CANTIDAD.format(suya=suya, dgh=linea.cantidad)
+                extra["aviso"] = f"{extra['aviso']} — {aviso}" if extra["aviso"] else aviso
         cuantas = Counter((f["CRNCXC"], f["SLNSERPRO"]) for f in filas if f["SLNSERPRO"])
         for fila, extra in zip(filas, propias):
             cxc = fila["CRNCXC"]
@@ -648,19 +777,29 @@ def avisos_del_lote(objeciones: list[dict], servicios_dgh: dict | None = None) -
             porcentaje = porcentaje_de_la_factura(suyas, lineas)
             if porcentaje is None:
                 continue
+            if porcentaje >= 0.9999:
+                # Glosar el valor completo de cada servicio es lo normal: no hay
+                # nada que contarle al auditor.
+                continue
             glosado = sum(o["valor"] or 0 for o in suyas)
             facturado = sum(x.valor for x in lineas)
+            cuadran = sum(1 for o in suyas if _con_ese_porcentaje(lineas, porcentaje, o["valor"]))
+            todas = cuadran == len(suyas) == len(lineas)
             cuales = (
-                f"cada uno de los {len(lineas)} renglones"
-                if len(suyas) == len(lineas)
-                else f"{len(suyas)} de los {len(lineas)} renglones"
+                f"cada uno de los {len(lineas)} renglones de la factura"
+                if todas
+                else f"{cuadran} de los {len(lineas)} renglones de la factura"
             )
-            avisos.append(
-                f"{cxc}: FAMILIAR glosó el {_pct(porcentaje)} % de {cuales} de la factura "
-                f"({a_texto(glosado)}; la factura suma {a_texto(facturado)}), todos con "
-                f"{', '.join(sorted({o['codigo'] for o in suyas}))}. Es un porcentaje parejo, "
-                "no una glosa servicio por servicio."
+            texto = (
+                f"{cxc}: FAMILIAR glosó el {_pct(porcentaje)} % de {cuales} "
+                f"({a_texto(glosado)}; la factura suma {a_texto(facturado)}), con "
+                f"{', '.join(sorted({o['codigo'] for o in suyas}))}."
             )
+            if todas:
+                texto += " Es un porcentaje parejo sobre toda la cuenta, no una glosa servicio por servicio."
+            elif cuadran < len(suyas):
+                texto += f" Las otras {len(suyas) - cuadran} glosas no son ese porcentaje de ningún renglón."
+            avisos.append(texto)
     return avisos
 
 

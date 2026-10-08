@@ -249,9 +249,9 @@ class TestCadaGlosaASuRenglon:
             "FMQ3605": 1,
         }
 
-    def test_el_que_gano_por_valor_no_le_quita_el_renglon_a_uno_firme(self, tmp_path):
-        """METAMIZOL del 08-10: el motor lo ponía en la CEFAZOLINA, que ya
-        tenía su glosa; el libre era la DIPIRONA (el mismo medicamento)."""
+    def test_si_el_nombre_no_decide_desempata_la_cantidad(self, tmp_path):
+        """METAMIZOL x2 del 08-10: CEFAZOLINA (1 un.) y DIPIRONA (2 un.) dan el
+        mismo valor; el nombre no conoce el sinónimo, la cantidad sí decide."""
         objeciones = _leer(
             tmp_path,
             [
@@ -268,30 +268,167 @@ class TestCadaGlosaASuRenglon:
         trazas: list[dict] = []
         filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
         assert [f["SLNSERPRO"] for f in filas] == ["20197845-3", "20007276-2"]
-        assert trazas[1]["confianza"] == "BAJA"
-        assert "estaba libre" in trazas[1]["aviso"]
+        assert trazas[1]["confianza"] == "MEDIA", "el nombre no coincide: no es ALTA"
+        assert "con esa cantidad" in trazas[1]["motivos"]
+        assert trazas[1]["aviso"] == "", "un sinónimo no es una alerta"
 
-    def test_un_empate_se_completa_entre_los_que_dan_el_valor(self, tmp_path):
-        """SODIO CLORURO = SOLUCIÓN SALINA: el nombre no lo resuelve, y entre
-        los que valen lo mismo se completa con un renglón libre, en REVISAR."""
+    def test_el_que_gano_por_valor_no_le_quita_el_renglon_a_uno_firme(self, tmp_path):
+        """Si ni la cantidad ayuda, va al renglón que da ese valor y está libre."""
         objeciones = _leer(
             tmp_path,
             [
-                _fila(F, "Materiales e Insumos-JERINGA DESECHABLE 10 ML", 1520),
+                _fila(F, "POS-CEFAZOLINA-COLFF003-0-62", 1292),
+                _fila(F, "POS-METAMIZOL-COLFF004-0-176", 1292),
+            ],
+        )
+        dgh = _dgh(
+            [
+                (F, "20197845-3", "CEFAZOLINA AMP X 1 G", 1, 3400),
+                (F, "20007276-2", "DIPIRONA SODICA AMP X 2.5 G/5 ML", 2, 3400),
+            ]
+        )
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, [])
+        assert [f["SLNSERPRO"] for f in filas] == ["20197845-3", "20007276-2"]
+
+    def test_la_cantidad_no_le_gana_al_nombre(self, tmp_path):
+        """Si FAMILIAR anota mal la cantidad, el nombre sigue mandando."""
+        objeciones = _leer(
+            tmp_path,
+            [
+                _fila(F, "POS-POTASIO CLORURO-COLFF004-0-176", 4332),
+                _fila(F, "Materiales e Insumos-EXTENSION MICRO", 4332, cant=3),
+            ],
+        )
+        dgh = _dgh(
+            [
+                (F, "211363-3", "POTASIO CLORURO AMP X 2 MEQ/ML X 10 ML", 3, 11400),
+                (F, "FMQ3605", "EXTENSION MICRO MONOLUMEN", 1, 11400),
+            ]
+        )
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, [])
+        assert [f["SLNSERPRO"] for f in filas] == ["211363-3", "FMQ3605"]
+
+    def test_sinonimo_resuelto_por_la_cantidad_no_va_a_revisar(self, tmp_path):
+        """SODIO CLORURO = SOLUCIÓN SALINA: la jeringa vale lo mismo pero es de
+        4 unidades; la salina, de 1 como la glosa. MEDIA, sin alerta."""
+        objeciones = _leer(
+            tmp_path,
+            [
+                _fila(F, "Materiales e Insumos-JERINGA DESECHABLE 10 ML", 1520, cant=4),
                 _fila(F, "POS-SODIO CLORURO-COLFF004-0-176", 1520),
             ],
         )
         dgh = _dgh(
             [
-                (F, "FMQ0178-2", "JERINGA DESECHABLE 10 ML", 1, 4000),
+                (F, "FMQ0178-2", "JERINGA DESECHABLE 10 ML", 4, 4000),
                 (F, "29523-4", "SOLUCION SALINA NORMAL BOLSA X 250 ML", 1, 4000),
             ]
         )
         trazas: list[dict] = []
         filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
         assert [f["SLNSERPRO"] for f in filas] == ["FMQ0178-2", "29523-4"]
-        assert bot.AVISO_COMPLETADO in trazas[1]["aviso"]
-        assert "empatan" not in trazas[1]["aviso"], "la pista del motor ya no aplica"
+        assert trazas[1]["confianza"] == "MEDIA"
+        assert trazas[1]["aviso"] == ""
+
+    def test_un_empate_de_verdad_se_completa_entre_los_que_dan_el_valor(self, tmp_path):
+        """SODIO CLORURO a $1.330 del 08-10: la bolsa de 100 ml y la de 500 ml
+        valen lo mismo y FAMILIAR las llama igual. No se adivina: se completa
+        con un renglón libre de esos dos, y va a REVISAR diciendo entre cuáles."""
+        objeciones = _leer(
+            tmp_path,
+            [_fila(F, "POS-SODIO CLORURO-COLFF004-0-176", 1330) for _ in range(2)]
+            + [_fila(F, "POS-OTRO", 38000)],
+        )
+        dgh = _dgh(
+            [
+                (F, "29523-3", "SOLUCION SALINA NORMAL BOLSA X 100 ML", 1, 3500),
+                (F, "29523-5", "SOLUCION SALINA NORMAL BOLSA X 500 ML", 1, 3500),
+                (F, "OTRO", "OTRO", 1, 100000),
+            ]
+        )
+        trazas: list[dict] = []
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
+        assert sorted(f["SLNSERPRO"] for f in filas[:2]) == ["29523-3", "29523-5"]
+        for t in trazas[:2]:
+            assert bot.AVISO_COMPLETADO in t["aviso"]
+            assert "entre 2 que valen lo mismo" in t["aviso"]
+            assert "empatan" not in t["aviso"], "la pista del motor ya no aplica"
+
+    def test_el_nombre_que_apunta_a_otro_servicio_va_a_revisar(self, tmp_path):
+        """Como la RESONANCIA MAGNETICA DE CEREBRO del 08-10: el 38 % sólo cuadra
+        con el contraste (GADOLINIO), y el nombre se parece a otra resonancia
+        de la factura (ocupada por su propia glosa). El renglón queda, pero va a
+        REVISAR. (Con tan pocos renglones el motor no le da MEDIA a «cerebro»
+        contra «columna»; en el lote real sí. Por eso aquí es «columna
+        cervical» contra «columna torácica».)"""
+        objeciones = _leer(
+            tmp_path,
+            [
+                _fila(F, "POS-RESONANCIA MAGNETICA DE COLUMNA TORACICA", 171000),
+                _fila(F, "POS-RESONANCIA MAGNETICA DE COLUMNA CERVICAL", 219146),
+                _fila(F, "POS-CONSULTA", 35492),
+            ],
+        )
+        dgh = _dgh(
+            [
+                (
+                    F,
+                    "31303H-7",
+                    "RESONANCIA MAGNETICA DE COLUMNA TORACICA CON CONTRASTE",
+                    1,
+                    450000,
+                ),
+                (F, "31307H", "EXAMEN PARA MAGNETICO (GADOLINIO DTPA)", 1, 576700),
+                (F, "890701", "CONSULTA DE URGENCIAS", 1, 93400),
+            ]
+        )
+        trazas: list[dict] = []
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
+        assert filas[1]["SLNSERPRO"] == "31307H"
+        assert trazas[1]["confianza"] == "MEDIA"
+        assert "se parece más a RESONANCIA MAGNETICA DE COLUMNA" in trazas[1]["aviso"]
+
+    def test_el_nombre_exacto_y_unico_manda_sobre_el_valor(self, tmp_path):
+        """Regla 6. Lote que glosa servicios completos (100 %): el CATETER vale
+        $5.000 en la glosa y $5.200 en el DGH, y $5.000 es justo la JERINGA."""
+        objeciones = _leer(
+            tmp_path,
+            [
+                _fila(F, "POS-GLUCOMETRIA", 4700),
+                _fila(F, "POS-CONSULTA DE URGENCIAS", 93400),
+                _fila(F, "Materiales e Insumos-CATETER INTRAVENOSO 22", 5000),
+            ],
+        )
+        dgh = _dgh(
+            [
+                (F, "903883H", "GLUCOMETRIA", 1, 4700),
+                (F, "890701", "CONSULTA DE URGENCIAS", 1, 93400),
+                (F, "FMQ0113", "CATETER INTRAVENOSO 22", 1, 5200),
+                (F, "FMQ0178-2", "JERINGA DESECHABLE 10 ML", 1, 5000),
+            ]
+        )
+        trazas: list[dict] = []
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, trazas)
+        assert filas[2]["SLNSERPRO"] == "FMQ0113"
+        assert "manda (regla 6)" in trazas[2]["aviso"]
+
+    def test_avisa_si_la_cantidad_no_es_la_del_renglon(self, tmp_path):
+        """08-10: un CUIDADO INTRAHOSPITALARIO de 18 días que FAMILIAR reporta
+        como 1. El renglón es el correcto, pero se dice."""
+        objeciones = _leer(
+            tmp_path,
+            [_fila(F, "POS-CUIDADO INTRAHOSPITALARIO", 651852), _fila(F, "POS-CONSULTA", 35492)],
+        )
+        dgh = _dgh(
+            [
+                (F, "890602", "CUIDADO INTRAHOSPITALARIO", 18, 1715400),
+                (F, "890701", "CONSULTA", 1, 93400),
+            ]
+        )
+        trazas: list[dict] = []
+        bot.construir_filas(objeciones, _FECHA, dgh, trazas)
+        assert "FAMILIAR dice 1 unidad(es) y el renglón del DGH tiene 18" in trazas[0]["aviso"]
+        assert trazas[1]["aviso"] == ""
 
     def test_avisa_si_un_servicio_queda_con_mas_glosas_que_renglones(self, tmp_path):
         objeciones = _leer(tmp_path, [_fila(F, "POS-GLUCOMETRIA", 1786) for _ in range(2)])
@@ -338,6 +475,21 @@ class TestReglasFijas:
         filas = bot.construir_filas(objeciones, _FECHA, dgh, [], completar=False)
         assert filas[1]["SLNSERPRO"] is None
 
+    def test_crotipobj_cuenta_los_grupos_sa_como_verificar_reglas(self, tmp_path):
+        """SA (seguimiento a los acuerdos) es un grupo del Manual Único: CL + SA
+        es MIXTA, igual que lo exige verificar_reglas."""
+        objeciones = _leer(
+            tmp_path,
+            [
+                _fila(F, "POS-CONSULTA", 35492, codigo="CL0101"),
+                _fila(F, "POS-B", 1786, codigo="SA5401"),
+            ],
+        )
+        dgh = _dgh([(F, "890701", "CONSULTA", 1, 93400), (F, "B1", "B", 1, 4700)])
+        filas = bot.construir_filas(objeciones, _FECHA, dgh, [])
+        assert {f["CROTIPOBJ"] for f in filas} == {2}
+        assert not bot.avisos_del_lote(objeciones), "SA5401 es un código válido"
+
     def test_crotipobj_por_factura(self, tmp_path):
         objeciones, dgh = self._lote(tmp_path)
         filas = bot.construir_filas(objeciones, _FECHA, dgh, [])
@@ -381,6 +533,14 @@ class TestAvisosDelLote:
         assert len(avisos) == 1
         assert "38 %" in avisos[0] and "cada uno de los 2 renglones" in avisos[0]
         assert "($5.320; la factura suma $14.000)" in avisos[0]
+
+    def test_glosas_por_el_valor_completo_no_se_llaman_reparto(self, tmp_path):
+        """Glosar servicios enteros (100 %) es lo normal: no hay aviso."""
+        objeciones = _leer(tmp_path, [_fila(F, "POS-A", 4000), _fila(F, "POS-B", 10000)])
+        dgh = _dgh(
+            [(F, "A1", "AAA", 1, 4000), (F, "B1", "BBB", 1, 10000), (F, "C1", "CCC", 1, 7000)]
+        )
+        assert bot.avisos_del_lote(objeciones, dgh) == []
 
     def test_codigo_de_glosa_invalido(self, tmp_path):
         objeciones = _leer(tmp_path, [_fila(F, "POS-A", 1520, codigo="S04701")])
