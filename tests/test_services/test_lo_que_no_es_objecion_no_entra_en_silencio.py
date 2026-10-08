@@ -132,6 +132,12 @@ ENTIDADES: dict[str, dict] = {
         "renglon": [548556, "CATETER INTRAVENOSO 20", 1, 5800, "sin cobertura", "CO0601"],
         "factura": "NumeroFac_", "valor": "ValorGlosaTotalxServ", "codigo": "CodMotvGlosaEspc",
     },
+    "familiar": {
+        "headers": ["FACTURA", "NOMBRE", "CANT", "VALOR_GLOSA", "COD_GLOSA", "CONCEPTO"],
+        "renglon": [FACTURA, "Materiales e Insumos-CATETER INTRAVENOSO 20", 1, 5800, "SO4701",
+                    "En la revisión preliminar de la factura"],
+        "factura": "FACTURA", "valor": "VALOR_GLOSA", "codigo": "COD_GLOSA",
+    },
     "vco": {
         "headers": ["CROOBSERV", "NUMERO FACTURA", "VALOR GLOSA", "CODIGO GLOSA ESPECIFICA",
                     "OBSERVACION", "CODIGO SERVICIO", "DESCRIPCION SERVICIO", "CANTIDAD",
@@ -145,7 +151,7 @@ ENTIDADES: dict[str, dict] = {
 # Las que hoy saltan la fila sin factura (las demás la meten con la factura
 # vacía, y la regla 4 la frena).
 SALTAN_LA_FILA_SIN_FACTURA = {
-    "cajacopi", "capital", "mutual", "norsalud", "sanitas", "dispensario", "vco",
+    "cajacopi", "capital", "mutual", "norsalud", "sanitas", "dispensario", "vco", "familiar",
 }  # fmt: skip
 
 
