@@ -27021,17 +27021,25 @@ async function radicarSubirResto(k, id){
 
 // Desde el Centro de Automatización: abre esta pantalla en el Excel.
 // ── Lo radicado en el servidor (Y:) — 08-10-2026 ──────────────────────────
-var RADY = {reloj: null};
+var RADY = {reloj: null, fallos: 0, ultimo: null};
 async function radYCargar(){
   var cont = document.getElementById('rad-y');
   if(!cont) return;
+  clearTimeout(RADY.reloj);
   try{
     var r = await fetch('/radicacion-y/estado', {headers: authH()});
     if(r.status === 403){ cont.innerHTML = '<div class="auto-vacio">Este informe requiere perfil de auditor o superior.</div>'; return; }
     if(!r.ok) throw new Error('el servidor respondió ' + r.status);
+    RADY.fallos = 0;
     radYPintar(await r.json());
   }catch(e){
-    cont.innerHTML = '<div class="auto-vacio">No se pudo consultar el informe: ' + escHtml(e.message) + '</div>';
+    // Si el motor se reinicia mientras se arma el informe, la consulta falla:
+    // se sigue preguntando (cada vez más espaciado) y el botón no desaparece.
+    RADY.fallos += 1;
+    cont.innerHTML = '<div class="rad-portales" style="display:block;padding:.6rem .8rem">'
+      + '<div>No se pudo consultar el informe: ' + escHtml(e.message) + '. Se vuelve a intentar solo.</div>'
+      + '<div style="margin-top:.5rem"><button class="btn btn-primary btn-sm" onclick="radYGenerar()">📊 Generar informe</button></div></div>';
+    if(RADY.ultimo === 'GENERANDO') RADY.reloj = setTimeout(radYCargar, Math.min(30000, 4000 * RADY.fallos));
   }
 }
 function radYPintar(e){
@@ -27042,14 +27050,33 @@ function radYPintar(e){
   if(generando){
     h += '<div>⏳ <b>Armando el informe…</b> ' + escHtml(e.avance || '') + '</div>';
     h += '<div class="malla-sub">Lo pidió ' + escHtml(e.pedido_por || '') + '. Puede seguir trabajando: esta sección se actualiza sola.</div>';
-  }else if(e.estado === 'ERROR'){
-    h += '<div style="color:var(--sds-danger,#b42318)">❌ No se pudo armar: ' + escHtml(e.error || '') + '</div>';
+  }else if(e.estado === 'ERROR' || e.estado === 'INTERRUMPIDO'){
+    h += '<div style="color:var(--sds-danger,#b42318)">❌ ' + (e.estado === 'INTERRUMPIDO' ? '' : 'No se pudo armar: ') + escHtml(e.error || '') + '</div>';
   }else if(e.estado === 'LISTO' && e.resumen){
     var x = e.resumen;
+    var n = function(v){ return (Number(v) || 0).toLocaleString('es-CO'); };
     h += '<div>✓ ' + escHtml(e.avance || 'Listo') + '</div>';
-    h += '<div class="malla-sub" style="margin-top:.3rem">' + x.facturas.toLocaleString('es-CO') + ' facturas · ' + fmtCOP(x.valor_radicado) + ' radicado (DGH) · ' + x.sin_dgh + ' sin dato en el DGH · ' + x.con_glosa + ' con glosa (' + fmtCOP(x.glosado) + ') · ' + x.devueltas + ' devueltas · ' + x.con_nombres_malos + ' con nombres que no cumplen · ' + x.fuera_de_plazo + ' fuera de 22 días hábiles</div>';
+    // El recorrido que pidió Yesid el 08-10-2026: de las radicadas, cuántas
+    // se glosaron, cuántas se ratificaron y cuántas se devolvieron.
+    var z = !!x.notificaciones_leidas;
+    var pasos = [
+      ['Radicadas', x.facturas, x.valor_radicado],
+      ['glosadas', z ? x.glosadas_notif : x.glosadas, z ? x.glosado_notif : x.glosado],
+      ['ratificadas', z ? x.ratificadas_notif : x.ratificadas, z ? x.ratificado_notif : x.ratificado],
+      ['devueltas', z ? x.devueltas_notif : x.devueltas, z ? x.valor_devuelto_notif : x.valor_devuelto]
+    ];
+    h += '<div style="margin-top:.35rem;font-size:1rem">' + pasos.map(function(p){
+      return escHtml(p[0]) + ' <b>' + n(p[1]) + '</b> <span class="malla-sub">(' + fmtCOP(p[2]) + ')</span>';
+    }).join(' → ') + '</div>';
+    h += '<div class="malla-sub">Cuáles son, en las hojas GLOSADAS, RATIFICADAS y DEVUELTAS del Excel · glosas según ' + (z ? 'las notificaciones de Z:' : 'lo cargado en el motor') + '.</div>';
+    if(!z){
+      h += '<div style="color:var(--sds-warning,#b54708)">⚠ No se leyeron las notificaciones de Z: ' + escHtml(x.notificaciones_motivo || '') + ' El glosado y devuelto que sale es solo lo cargado en el motor.</div>';
+    }
+    h += '<div class="malla-sub"><b>Además:</b> ' + n(x.sin_dgh) + ' sin dato en el DGH · ' + n(x.fuera_de_plazo) + ' radicadas después de 22 días hábiles · ' + n(x.con_nombres_malos) + ' con soportes mal nombrados'
+      + (x.fuera_del_periodo ? ' · ' + n(x.fuera_del_periodo) + ' fuera de las carpetas de mes (aparte, no se suman)' : '') + '</div>';
   }
-  if(e.archivo){
+  RADY.ultimo = e.estado;
+  if(e.archivo && !generando){
     var fecha = e.archivo_fecha ? new Date(e.archivo_fecha).toLocaleString('es-CO') : '';
     h += '<div style="margin-top:.4rem">Último Excel: <b>' + escHtml(e.archivo) + '</b> ' + (fecha ? '(' + escHtml(fecha) + ')' : '') + '</div>';
   }else if(!generando){
@@ -27057,7 +27084,7 @@ function radYPintar(e){
   }
   h += '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">';
   h += '<button class="btn btn-primary btn-sm" ' + (generando ? 'disabled' : '') + ' onclick="radYGenerar()">' + (generando ? 'Generando…' : '📊 Generar informe') + '</button>';
-  if(e.archivo) h += '<button class="btn btn-ghost btn-sm" onclick="radYDescargar()">⬇ Descargar el Excel</button>';
+  if(e.archivo && !generando) h += '<button class="btn btn-ghost btn-sm" onclick="radYDescargar()">⬇ Descargar el Excel</button>';
   h += '</div></div>';
   cont.innerHTML = h;
   clearTimeout(RADY.reloj);

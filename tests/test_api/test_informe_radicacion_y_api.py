@@ -107,13 +107,19 @@ def test_arranca_avisa_y_se_descarga(entorno):
             assert e["estado"] == "LISTO", e
             assert e["resumen"]["facturas"] == 1 and e["resumen"]["valor_radicado"] == 321_000
             assert e["resumen"]["con_nombres_malos"] == 1  # OTROS.pdf
+            # El recorrido de la pantalla: radicadas → glosadas → ratificadas → devueltas.
+            assert {"glosadas", "ratificadas", "glosadas_notif", "ratificadas_notif"} <= set(
+                e["resumen"]
+            )
             assert e["archivo"].startswith("INFORME_RADICACION_Y_")
 
             r = c.get("/radicacion-y/descargar")
             assert r.status_code == 200
             wb = load_workbook(BytesIO(r.content), read_only=True)
             filas = list(wb["POR_QUIEN"].iter_rows(values_only=True))
-            assert filas[1][0] == "KARIN" and filas[1][1] == "POSITIVA COMPAÑIA DE SEGUROS"
+            # Primero el subtotal de la persona y debajo cada entidad.
+            assert filas[2][:2] == ("KARIN", "(todas)")
+            assert filas[3][:2] == ("KARIN", "POSITIVA COMPAÑIA DE SEGUROS")
     finally:
         app.dependency_overrides.clear()
 
