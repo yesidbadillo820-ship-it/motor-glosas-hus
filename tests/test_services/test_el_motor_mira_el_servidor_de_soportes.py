@@ -144,20 +144,23 @@ class TestSiElMotorHizoLaCuentaElEscritoLaMuestra:
         assert not _la_liquidacion_calculada_no_aparece(salio, GLOSA_CESAREA, "SO0101")
 
     def test_es_una_marca_que_el_motor_lee(self):
-        """Desde el 07-10 es un dato que falta, no un defecto del escrito.
+        """Dos títulos desde el 07-10, con la revisión del 08-10:
 
-        El aviso nuevo se titula «COMPLETE LA CUENTA DE TARIFA ANTES DE
-        RADICAR»; el título viejo se sigue leyendo en los dictámenes guardados.
+        - «COMPLETE LA CUENTA DE TARIFA ANTES DE RADICAR»: el motor no pudo hacer
+          la cuenta con el contrato que regía; es un dato que falta.
+        - «EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA»: la hizo, le da la
+          razón a la entidad, y el escrito pide el 100 %; es un defecto (y es el
+          título de los dictámenes guardados antes del 07-10).
         """
         from app.services.glosa_service import _MARCAS_DE_BLOQUEO
         from app.services.marcas_de_bloqueo import MOTIVOS_QUE_SON_DATOS
 
         marcas = dict(_MARCAS_DE_BLOQUEO)
-        for titulo in (
-            "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA",
-            "COMPLETE LA CUENTA DE TARIFA ANTES DE RADICAR",
-        ):
-            assert marcas[titulo] in MOTIVOS_QUE_SON_DATOS, titulo
+        assert marcas["COMPLETE LA CUENTA DE TARIFA ANTES DE RADICAR"] in MOTIVOS_QUE_SON_DATOS
+        assert (
+            marcas["EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA"]
+            not in MOTIVOS_QUE_SON_DATOS
+        )
 
     def test_el_prompt_avisa_que_no_usarla_bloquea(self):
         fuente = Path("app/services/glosa_service.py").read_text(encoding="utf-8")

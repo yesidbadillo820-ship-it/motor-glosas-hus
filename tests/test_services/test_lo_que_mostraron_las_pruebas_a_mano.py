@@ -343,10 +343,14 @@ class TestLasInstruccionesAlAuditor:
         dictamen = await _motor_con_fecha(monkeypatch, "PPL", GLOSA_B32, ESCRITO_PPL_LIMPIO)
         assert "VIGENCIA TERMINADA" in dictamen.upper()
         assert INSTRUCCIONES not in dictamen
+        motivos = _bloqueos_para_radicar(dictamen)
         assert (
             "Falta la fecha del servicio: el documento trae instrucciones para el auditor"
-            not in _bloqueos_para_radicar(dictamen)
+            not in motivos
         )
+        # Pero sin la fecha no sale validado (regla del 05-10): el motor la pide
+        # como dato pendiente, en todas las causales (revisión del 08-10).
+        assert "Falta la fecha del servicio para saber qué contrato y tarifa rigen" in motivos
 
     @pytest.mark.asyncio
     async def test_con_la_fecha_no_sale(self, monkeypatch):

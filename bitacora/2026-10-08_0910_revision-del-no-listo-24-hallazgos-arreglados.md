@@ -1,0 +1,154 @@
+### La revisión del cambio «lo que falta completar no es NO LISTO»: 24 hallazgos arreglados (08-10)
+
+**Qué pasó:**
+- El cambio del 07-10 (PR #923) se revisó en contra con 4 revisores, cada uno
+  con su frente, y un escéptico por frente que intentaba tumbar cada hallazgo:
+  - el papel que va a la entidad;
+  - el veredicto;
+  - la pantalla;
+  - las herramientas y las pruebas.
+- Quedaron **24 hallazgos confirmados** y 1 descartado.
+- Yesid fusionó el #923 mientras la revisión corría. Los arreglos van en un
+  cambio nuevo.
+
+**Los dos que importaban de verdad:**
+1. **El papel radicable podía salir sin el escrito.** El Excel y el PDF que van
+   a la entidad quedaban con la tabla y el título, y nada debajo. Pasaba en
+   dos casos:
+   - en el texto fijo del Dispensario, cuando el escrito «pide menos plata»
+     de la que la entidad ya reconoció;
+   - cuando el escrito traía por casualidad las palabras de un aviso del
+     motor («LA ENTIDAD AFIRMA SIN PROBAR…»).
+
+   Arreglo, en dos partes:
+   - el recuadro del escrito nunca se borra entero;
+   - el aviso del Dispensario ya no va dentro del escrito.
+2. **Una glosa que no es de tarifa, sin fecha y con el contrato vencido salía
+   «✓ VALIDADO».** Contradecía la regla de Yesid del 05-10 (GL-4895): «sin
+   fechas, el documento no sale validado». Arreglo: el aviso de la fecha que
+   falta sale en todas las causales, no solo en las de tarifa. El escrito
+   queda «LISTO — antes de radicar, complete la fecha».
+
+**Los demás:**
+- **Tarifa, cuando la cuenta del contrato le da la razón a la entidad:**
+  vuelve a ser NO LISTO, como antes del 07-10. Ayer quedaba como «falta un
+  dato», con un aviso que decía, falsamente, que el motor no había podido hacer
+  la cuenta.
+- **Factura de compra sin fecha:** vuelve a NO LISTO. Sin la fecha no se sabe
+  si regía la Res. 1885, y el escrito la cita.
+- **El aviso de la cuenta de tarifa** ya no sale reescrito como «un CONTRATO QUE
+  RIGIÓ LA RELACIÓN ENTRE LAS PARTES».
+- **El piloto automático**, ante un dato pendiente, ahora dice «Antes de
+  radicar, complete: …». Antes decía «el motor no deja radicar» y se ponía en
+  rojo.
+- **La repetición de glosas grabadas** ya no cuenta un dato que falta como
+  empeoramiento.
+- **Más recuadros para el auditor que ya no llegan a la entidad:**
+  - «LA CUENTA DE LA TARIFA FAVORECE A LA ENTIDAD… el motor no recomienda
+    defender el 100 %», que era una confesión ante la entidad;
+  - cobro doble;
+  - aceptación parcial declarada;
+  - glosa que supera lo facturado;
+  - la cuenta SOAT;
+  - devolución;
+  - códigos sin procesar;
+  - Quality Gate;
+  - la nota que remitía a un aviso que ya no aparece.
+- **El botón «📄 PDF» del detalle de la glosa** imprimía el dictamen crudo, con
+  todos los avisos, bajo el membrete del hospital. Ahora baja el mismo PDF
+  radicable del servidor.
+- **La pantalla:**
+  - «REVISE» manda sobre «LISTO» cuando las citas no se revisaron;
+  - en el lote, cada concepto confirma sus propios datos pendientes;
+  - la tarjeta del lote ya no promete «listo para radicar» cuando hay datos
+    por completar.
+- **La herramienta de medición:**
+  - nunca escribe dentro del repositorio;
+  - su sello dice si se midió código sin commitear;
+  - en Windows conecta con un bucle que sí se puede cortar y escribe en UTF-8;
+  - ya no da la alarma falsa por la base del motor que está corriendo.
+- **Las pruebas:**
+  - una nueva protege de verdad el freno de la GL-4895;
+  - otra fuerza al piloto a partir de «enviable».
+- **La bitácora del 07-10:** se corrigieron dos números.
+
+**La medición sin IA, otra vez** (58 casos, la IA de prueba que contesta la
+objeción):
+
+| | NO LISTO | Listos con un dato | Listos sin pendientes | Error esperado |
+|---|---|---|---|---|
+| Antes del 07-10 | 51 | — | 6 | 1 |
+| 07-10 | 2 | 44 | 11 | 1 |
+| Hoy | 2 | 49 | 6 | 1 |
+
+- Los 2 NO LISTO son los casos armados a propósito sin entidad.
+- Los 5 que pasan de «listos sin pendientes» a «listos con un dato» son los
+  que ahora piden la fecha.
+- Los datos pendientes: el soporte, 46; la fecha, 18; la cuenta de tarifa, 13.
+- Con la IA de prueba que no contesta la objeción siguen saliendo 13 NO LISTO.
+
+**Pruebas:**
+- `tests/test_services/test_la_revision_del_no_listo.py`: 35 nuevas.
+  - 31 fallan con el código de ayer.
+  - Las otras 4 son de control y de protección: lo que tenía que seguir
+    igual, y el freno de la GL-4895.
+- 3 pruebas viejas al día.
+- 2 de la factura de compra vuelven a lo de antes del 07-10.
+
+**Lo que se vio y no se tocó:**
+- La advertencia de la Resolución 100 (zona gris del anexo, `maos`) va dentro
+  del escrito y llega a la entidad. Además dice «confirmá» (voseo). Ya pasaba
+  antes.
+- La etiqueta «Revise» tiene poco contraste: 3,71, cuando el mínimo es 4,5.
+- «Nota: Generado con asistencia de IA. Verificar antes de radicar ante la
+  EPS.» sigue en el papel. Lo decide Yesid.
+
+#### PENDIENTE
+
+- **Yesid:**
+  - correr la batería de verdad en el PC
+    (`cd C:\motor-glosas\repo` y `.\tools\PROBAR_IA_NUEVA.cmd`, sesión
+    normal);
+  - correr la medición gratis
+    (`.\venv\Scripts\python.exe tools\medir_bateria_sin_ia.py --texto contesta`).
+- **Decisiones de Yesid:**
+  - la nota «Generado con asistencia de IA» en el papel;
+  - ¿mover a «falta un dato» alguno de los motivos que siguen como NO LISTO?
+- **La advertencia de la Resolución 100** dentro del escrito.
+
+#### LO QUE SIGUE
+
+- Con el Excel de la batería de verdad, atacar los defectos reales que sigan
+  saliendo.
+- El incremento 2: que el motor escriba el encabezado, los términos y la
+  petición, y que el prompt baje a unos 4.000 a 7.000 caracteres.
+
+#### CHANGELOG
+
+- `html_a_texto`:
+  - `_contiene_el_escrito` reconoce el recuadro del escrito («white-space:
+    pre-wrap») y nunca lo borra;
+  - 9 títulos más en `_CUADROS_DE_TRABAJO`.
+- `glosa_service`:
+  - el aviso del Dispensario «pide menos» se pega fuera del escrito;
+  - el aviso de la fecha sale en todas las causales;
+  - el recuadro rojo «EL MOTOR HIZO LA CUENTA…» vuelve cuando la cuenta
+    favorece a la entidad;
+  - el aviso de la cuenta de tarifa ya no dice «contrato vigente»;
+  - el piloto recibe los datos aparte;
+  - `refinar_dictamen` corta también en «RELACIÓN DE SOPORTES».
+- `marcas_de_bloqueo`: el título viejo de tarifa vuelve a ser un defecto.
+- `auto_pilot_decision.frenar_por_bloqueo(…, datos=)`.
+- `repeticion_glosas._bloqueos`: solo cuenta los defectos.
+- `factura_de_compra`: la fecha vuelve a `confirmar`.
+- `static/index.html`:
+  - sello;
+  - escuchador del lote;
+  - tarjeta del lote;
+  - `imprimirDictamenModal` → `descargarPdfRespuesta`.
+- `tools/medir_bateria_sin_ia.py`:
+  - `--salida` validada antes de crear nada;
+  - `_commit` con huella de los cambios sin commitear;
+  - `archivos_del_repo` con `git ls-files`;
+  - bucle de selector en Windows;
+  - UTF-8.
