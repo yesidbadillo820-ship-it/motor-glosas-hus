@@ -1,24 +1,33 @@
 #!/usr/bin/env python3
-"""Arma la versión viva del capítulo 1 de «La Guerra del Dios Creador».
+"""Arma la versión viva de un capítulo de «La Guerra del Dios Creador».
 
-Lee la maqueta del piloto (sin escribir nada en esa carpeta) y produce, en esta carpeta:
-  datos.json            la geometría de las 14 páginas lista para dibujar (marcos, recortes,
+Nació para el capítulo 1 y desde el 08-10-2026 sirve para cualquier capítulo. Lee la carpeta del
+capítulo (sin escribir nada en maqueta/ ni en vinetas/) y produce, en <capítulo>/viva/:
+  datos.json            la geometría de las páginas lista para dibujar (marcos, recortes,
                         globos, cartelas, onomatopeyas) y los efectos de ambiente por viñeta
-  vinetas/*.webp        copia exacta de las viñetas escogidas del piloto
+  vinetas/*.webp        copia exacta de las viñetas escogidas del capítulo
   fuentes/*.woff2       copia exacta de las fuentes de rotulación (SIL OFL)
-  luces/*.png           el brillo frío de los círculos (p3.1, p3.2, p10.3) y el centro del anillo
-                        (p1.1), sacado de las partes más claras de la misma imagen
+  luces/*.png           el brillo de las viñetas con efecto de luz (en el capítulo 1, los círculos
+                        de p3.1, p3.2 y p10.3 y el centro del anillo de p1.1), sacado de las partes
+                        más claras de la misma imagen
   index.html            la página para publicar como Artifact (sin doctype: lo pone la plataforma)
-  capitulo1-vivo.html   copia autónoma de un solo archivo, con todo embebido, para abrir sin internet
+  capituloN-vivo.html   copia autónoma de un solo archivo, con todo embebido, para abrir sin internet
+
+Lo propio de cada capítulo (efectos de ambiente, entradas de las onomatopeyas, grabaciones, sonido de
+fondo) está en <capítulo>/viva/puesta_en_escena.py; las grabaciones, en <capítulo>/viva/sonidos/. El
+lector (src/: plantilla, estilo, lector.js, sfx.js) es uno solo, el de esta carpeta.
 
 La geometría de globos y cartelas NO se recalcula aquí: se llama a las mismas funciones de
 maqueta/componer.py que dibujan las páginas planas, así que cada globo cae exactamente donde está
 en paginas/pagina_NN.webp.
 
-Uso:  python3 construir.py          (solo necesita Pillow; tarda unos segundos)
+Uso:  python3 construir.py                          el capítulo 1 (lector/cap1-piloto)
+      python3 construir.py --capitulo ../../cap2    otro capítulo (solo necesita Pillow; segundos)
 """
 
+import argparse
 import base64
+import html
 import importlib.util
 import json
 import os
@@ -31,12 +40,31 @@ sys.dont_write_bytecode = True  # no dejar __pycache__ dentro del piloto al impo
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 PILOTO = os.path.dirname(AQUI)  # esta carpeta vive dentro del piloto: lector/cap1-piloto/viva
-MAQ = os.path.join(PILOTO, "maqueta")
-SRC = os.path.join(AQUI, "src")
+LECTOR = os.path.dirname(PILOTO)
+SRC = os.path.join(
+    AQUI, "src"
+)  # el lector (plantilla, estilo, lector.js, sfx.js) es uno para todos
 
-spec = importlib.util.spec_from_file_location("componer_piloto", os.path.join(MAQ, "componer.py"))
+_a = argparse.ArgumentParser(description="Arma la versión viva de un capítulo.")
+_a.add_argument(
+    "--capitulo",
+    default=PILOTO,
+    help="carpeta del capítulo, con maqueta/, vinetas/ y viva/ (por omisión, el capítulo 1: lector/cap1-piloto)",
+)
+CAP = os.path.abspath(_a.parse_args().capitulo)
+MAQ = os.path.join(CAP, "maqueta")
+SALIDA = os.path.join(CAP, "viva")  # todo lo que se arma va aquí
+
+# componer.py: el del capítulo si tiene uno propio; si no, el del piloto (sirve para cualquier
+# capítulo desde el 07-10-2026: lee las rutas desde la carpeta de la maqueta que se le dé en BASE).
+_comp = os.path.join(MAQ, "componer.py")
+if not os.path.exists(_comp):
+    _comp = os.path.join(PILOTO, "maqueta", "componer.py")
+spec = importlib.util.spec_from_file_location("componer_piloto", _comp)
 C = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(C)
+C.BASE = MAQ
+C.SFX_ARCHIVO = C.leer_json("maqueta.json")["fuentes"].get("trazos_sfx", "sfx_cap1.json")
 
 R = lambda v: round(float(v), 1)  # noqa: E731
 
@@ -49,111 +77,21 @@ def path_abierto(pts):
     return "M" + "L".join(f"{R(x)},{R(y)}" for x, y in pts)
 
 
-# ------------------------------------------------------------------ efectos de ambiente
-# Coordenadas en fracciones de la IMAGEN de la viñeta (no del marco), medidas a ojo sobre cada
-# imagen con una cuadrícula (ver README). Son decisiones de puesta en escena de la versión viva.
-EFECTOS = {
-    # p1.1: la luz del centro del anillo respira y sube un hilo de humo por la columna.
-    "p1.1": [
-        {
-            "tipo": "luz",
-            "zona": [0.3, 0.36, 0.4, 0.2],
-            "t0": 175,
-            "t1": 245,
-            "min": 0.12,
-            "max": 0.42,
-            "periodo": 6.0,
-        },
-        {"tipo": "humo", "origen": [0.5, 0.47], "ancho": 0.08, "hasta": 0.24, "n": 14},
-    ],
-    # p3.1 y p3.2: los círculos encendidos respiran con luz fría; en p3.1 se encienden con FWOOOM.
-    "p3.1": [
-        {
-            "tipo": "luz",
-            "t0": 160,
-            "t1": 232,
-            "min": 0.18,
-            "max": 0.55,
-            "periodo": 4.4,
-            "golpe": True,
-        }
-    ],
-    "p3.2": [{"tipo": "luz", "t0": 178, "t1": 242, "min": 0.12, "max": 0.42, "periodo": 5.2}],
-    # p10.2 (desde el 07-10 en la noche, la imagen c01_p10.2k_s4354; antes, c01_p10.2i_s4327): el polvo
-    # del libro cae de sus manos abiertas y se desprende de la última página, que flota a la derecha. Las
-    # dos zonas sirven igual para las dos imágenes: el mapa de composición pone las manos y la hoja en el
-    # mismo sitio.
-    "p10.2": [
-        {"tipo": "polvo", "zona": [0.24, 0.62, 0.52, 0.12], "n": 28},
-        {"tipo": "polvo", "zona": [0.58, 0.2, 0.16, 0.16], "n": 10},
-    ],
-    # p10.3: «los últimos círculos restantes empiezan, uno a uno, a apagarse» (guion, pág. 10, panel 3).
-    # Decisión del autor (07-10-2026): se apagan uno a uno. Cada círculo se separa de la máscara de luz
-    # (detectar_circulos) y el lector lo apaga en orden: primero titila, luego pierde la luz y se oscurece.
-    # El primero empieza a los «inicio» s de entrar la página y cada «paso» s se apaga el siguiente; el del
-    # centro va de último. zona_circulos: la parte de la imagen donde están los círculos (x, y, ancho, alto).
-    "p10.3": [
-        {
-            "tipo": "apagado",
-            "t0": 168,
-            "t1": 238,
-            "min": 0.18,
-            "max": 0.55,
-            "periodo": 4.9,
-            "inicio": 1.6,
-            "paso": 0.95,
-            "dur": 1.5,
-            "zona_circulos": [0.28, 0.17, 0.44, 0.66],
-        }
-    ],
-    # p13.1: aire deformado sobre las dunas (calima). El VMMMMM la hace temblar más un momento.
-    "p13.1": [{"tipo": "calima", "banda": [0.0, 0.58, 1.0, 0.36], "amp": 0.0045}],
-    # p13.2: KACHIK, un destello que pasa por la empuñadura y la guarda.
-    "p13.2": [{"tipo": "destello", "zona": [0.2, 0.58, 0.44, 0.3]}],
-    # p14.1: las figuras avanzan (acercamiento muy lento hacia el horizonte), calima sobre la
-    # llanura del fondo y arena que cruza entre las filas.
-    "p14.1": [
-        {"tipo": "avance", "origen": [0.5, 0.27], "escala": 1.04, "dur": 30},
-        {"tipo": "calima", "banda": [0.0, 0.15, 1.0, 0.24], "amp": 0.003},
-        {"tipo": "arena", "zona": [0.0, 0.3, 1.0, 0.5], "n": 16},
-    ],
-}
-
-# Cómo entra cada onomatopeya que la maqueta no marca con «impacto» (decisión de la versión viva).
-ENTRADA_SIN_IMPACTO = {
-    "p4.1_sfx_hah1": "suave",  # jadeo: sin sonido (sería una voz)
-    "p4.1_sfx_hah2": "suave",
-    "p13.1_sfx_vmmmmm": "zumbido",
-    "p14.1_sfx_zsh1": "paso",
-    "p14.1_sfx_zsh2": "paso",
-    "p14.1_sfx_zsh3": "paso",
-}
-
-# Golpes que además sacuden fuerte su viñeta (el grito de guerra de Boudica).
-FUERTES = {"p7.1_sfx_graaaah"}
-
-# Familia de sonido escogida a mano cuando la que sfx.js deduce de las letras no sirve.
-# 07-10-2026, decisión del autor: el ¡GRAAAAH! suena como un golpe sordo, no como un grito
-# (el grito sintetizado se parecía a una garganta).
-FAMILIA_SONIDO = {"p7.1_sfx_graaaah": "golpe"}
-
-# Grabaciones reales (CC0) que el autor escogió de oído el 07-10-2026 en el probador de sonidos
-# (créditos en sonidos/CREDITOS.md). La onomatopeya que tiene grabación suena con ella y no con el
-# motor; si la grabación no alcanzó a cargar, suena la del motor. TUM sigue con el motor: el autor
-# prefirió el sonido actual. La ganancia deja cada grabación igual de fuerte que el sonido del motor
-# al que reemplaza, medida pasando los dos por la misma cadena (pruebas/medir_volumen.py, 07-10-2026;
-# resultado en pruebas/volumen_grabaciones.json).
-GRABACIONES = {
-    "p3.1_sfx_fwooom": {"archivo": "sonidos/fwooom_2.mp3", "ganancia": 1.332},
-    "p7.1_sfx_graaaah": {"archivo": "sonidos/golpe_sordo_1.mp3", "ganancia": 1.299},
-    "p13.1_sfx_vmmmmm": {"archivo": "sonidos/vmmmmm_2.mp3", "ganancia": 0.883},
-    "p13.2_sfx_kachik": {"archivo": "sonidos/kachik_3.mp3", "ganancia": 1.497},
-    "p14.1_sfx_zsh1": {"archivo": "sonidos/zsh_3_a.mp3", "ganancia": 0.552},
-    "p14.1_sfx_zsh2": {"archivo": "sonidos/zsh_3_b.mp3", "ganancia": 0.552},
-    "p14.1_sfx_zsh3": {"archivo": "sonidos/zsh_3_c.mp3", "ganancia": 0.552},
-}
-# El viento de fondo: grabación en bucle, en vez del ambiente «desierto» del motor.
-AMBIENTE = {"archivo": "sonidos/viento_1.mp3", "ganancia": 0.76}
+# ------------------------------------------------------------------ puesta en escena del capítulo
+# Efectos de ambiente, entradas de las onomatopeyas, sonidos y fondo: propios de cada capítulo, en
+# <capítulo>/viva/puesta_en_escena.py (el del capítulo 1, junto a este programa).
+spec = importlib.util.spec_from_file_location(
+    "puesta_en_escena", os.path.join(SALIDA, "puesta_en_escena.py")
+)
+PE = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(PE)
+EFECTOS = getattr(PE, "EFECTOS", {})
+ENTRADA_SIN_IMPACTO = getattr(PE, "ENTRADA_SIN_IMPACTO", {})
+FUERTES = getattr(PE, "FUERTES", set())
+FAMILIA_SONIDO = getattr(PE, "FAMILIA_SONIDO", {})
+GRABACIONES = getattr(PE, "GRABACIONES", {})
+AMBIENTE = getattr(PE, "AMBIENTE", None)
+FECHA = getattr(PE, "FECHA", "")
 
 LUZ_COLOR = (205, 222, 255)  # luz fría, apenas azulada
 
@@ -236,7 +174,7 @@ def exportar():
     rot = maq["rotulacion"]
     W, H = maq["pagina"]["ancho"], maq["pagina"]["alto"]
     calle = maq["pagina"]["calle"]["entre_columnas"]
-    os.makedirs(os.path.join(AQUI, "luces"), exist_ok=True)
+    os.makedirs(os.path.join(SALIDA, "luces"), exist_ok=True)
     paginas, trazos_usados = [], {}
 
     for pag in maq["paginas"]:
@@ -270,7 +208,7 @@ def exportar():
             for k, ef in enumerate(efs):
                 if ef["tipo"] in ("luz", "apagado"):
                     dest = f"luces/luz_{v['id']}.png"
-                    mascara_luz(path, ef, os.path.join(AQUI, dest))
+                    mascara_luz(path, ef, os.path.join(SALIDA, dest))
                     ef["src"] = dest
                 if ef["tipo"] == "apagado":
                     ef["circulos"] = detectar_circulos(path, ef)
@@ -484,27 +422,25 @@ def exportar():
         "trazos": trazos_usados,
         "ambiente": AMBIENTE,
         "paginas": paginas,
-        "origen": "Generado por construir.py desde lector/cap1-piloto/maqueta (maqueta.json, escogidas.json, sfx_cap1.json) con las funciones de componer.py.",
+        "origen": f"Generado por construir.py desde lector/{os.path.relpath(MAQ, LECTOR).replace(os.sep, '/')} (maqueta.json, escogidas.json, {C.SFX_ARCHIVO}) con las funciones de componer.py.",
     }
     return datos
 
 
 def copiar_recursos():
     for sub in ("vinetas", "fuentes"):
-        os.makedirs(os.path.join(AQUI, sub), exist_ok=True)
-    for f in sorted(os.listdir(os.path.join(PILOTO, "vinetas"))):
+        os.makedirs(os.path.join(SALIDA, sub), exist_ok=True)
+    for f in sorted(os.listdir(os.path.join(CAP, "vinetas"))):
         if f.endswith(".webp"):
-            shutil.copyfile(os.path.join(PILOTO, "vinetas", f), os.path.join(AQUI, "vinetas", f))
+            shutil.copyfile(os.path.join(CAP, "vinetas", f), os.path.join(SALIDA, "vinetas", f))
     for f in (
         "kalam-400.woff2",
         "kalam-700.woff2",
         "eb-garamond.woff2",
         "eb-garamond-italic.woff2",
     ):
-        shutil.copyfile(os.path.join(MAQ, "fuentes", f), os.path.join(AQUI, "fuentes", f))
-    shutil.copyfile(
-        os.path.join(MAQ, "fuentes", "LEEME.txt"), os.path.join(AQUI, "fuentes", "LEEME.txt")
-    )
+        shutil.copyfile(C.ruta(f"fuentes/{f}"), os.path.join(SALIDA, "fuentes", f))
+    shutil.copyfile(C.ruta("fuentes/LEEME.txt"), os.path.join(SALIDA, "fuentes", "LEEME.txt"))
 
 
 def b64(path, mime):
@@ -525,6 +461,17 @@ def armar_html(datos):
         .replace("</script", "<\\/script")
     )
     fuentes_css = open(os.path.join(SRC, "fuentes.css"), encoding="utf-8").read()
+    # lo que cambia de un capítulo a otro en la plantilla y en el lector
+    archivo_vivo = f"capitulo{datos['capitulo']}-vivo.html"
+    for marca, valor in (
+        ("__TITULO__", html.escape(datos["titulo"])),
+        ("__CAPITULO__", str(datos["capitulo"])),
+        ("__PAGINAS__", str(len(datos["paginas"]))),
+        ("__FECHA__", FECHA),
+        ("__RUTA_MAQUETA__", os.path.relpath(MAQ, LECTOR).replace(os.sep, "/")),
+    ):
+        plantilla = plantilla.replace(marca, valor)
+    js = js.replace("__ARCHIVO_VIVO__", archivo_vivo)
 
     def armar(fuentes, datos_js, cabeza, cuerpo, pie):
         return (
@@ -546,25 +493,27 @@ def armar_html(datos):
     # 1) index.html: recursos aparte (vinetas/, fuentes/, luces/, datos.json); sin doctype, <head> ni
     #    <body>, porque la plataforma de Artifacts pone ese esqueleto al publicar.
     idx = armar(fuentes_css, "null", "", "", "")
-    open(os.path.join(AQUI, "index.html"), "w", encoding="utf-8").write(idx)
+    open(os.path.join(SALIDA, "index.html"), "w", encoding="utf-8").write(idx)
 
     # 2) copia autónoma: mismas piezas, con las imágenes, las luces, las grabaciones y las fuentes en
     #    base64.
     d2 = json.loads(json.dumps(datos))
     for p in d2["paginas"]:
         for v in p["vinetas"]:
-            v["img"] = b64(os.path.join(AQUI, v["img"]), "image/webp")
+            v["img"] = b64(os.path.join(SALIDA, v["img"]), "image/webp")
             for ef in v["efectos"]:
                 if ef.get("src"):
-                    ef["src"] = b64(os.path.join(AQUI, ef["src"]), "image/png")
+                    ef["src"] = b64(os.path.join(SALIDA, ef["src"]), "image/png")
     for p in d2["paginas"]:
         for s in p["sfx"]:
             if s.get("grabacion"):
                 s["grabacion"]["archivo"] = b64(
-                    os.path.join(AQUI, s["grabacion"]["archivo"]), "audio/mpeg"
+                    os.path.join(SALIDA, s["grabacion"]["archivo"]), "audio/mpeg"
                 )
     if d2.get("ambiente"):
-        d2["ambiente"]["archivo"] = b64(os.path.join(AQUI, d2["ambiente"]["archivo"]), "audio/mpeg")
+        d2["ambiente"]["archivo"] = b64(
+            os.path.join(SALIDA, d2["ambiente"]["archivo"]), "audio/mpeg"
+        )
     f2 = fuentes_css
     for f in (
         "kalam-400.woff2",
@@ -572,14 +521,14 @@ def armar_html(datos):
         "eb-garamond.woff2",
         "eb-garamond-italic.woff2",
     ):
-        f2 = f2.replace(f"fuentes/{f}", b64(os.path.join(AQUI, "fuentes", f), "font/woff2"))
+        f2 = f2.replace(f"fuentes/{f}", b64(os.path.join(SALIDA, "fuentes", f), "font/woff2"))
     datos_js = json.dumps(d2, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     aut = armar(f2, datos_js, head, "</head>\n<body>\n", "</body>\n</html>\n")
-    open(os.path.join(AQUI, "capitulo1-vivo.html"), "w", encoding="utf-8").write(aut)
+    open(os.path.join(SALIDA, archivo_vivo), "w", encoding="utf-8").write(aut)
 
     # 3) solo para las pruebas locales (no se publica): index.html tal cual, dentro de un esqueleto
     #    igual al que pone la plataforma (doctype, metas y su pequeño reset, con img{max-width:100%}).
-    open(os.path.join(AQUI, "_prueba_index.html"), "w", encoding="utf-8").write(
+    open(os.path.join(SALIDA, "_prueba_index.html"), "w", encoding="utf-8").write(
         head + "</head>\n<body>\n" + idx + "</body>\n</html>\n"
     )
 
@@ -587,15 +536,16 @@ def armar_html(datos):
 def main():
     copiar_recursos()
     datos = exportar()
-    with open(os.path.join(AQUI, "datos.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(SALIDA, "datos.json"), "w", encoding="utf-8") as f:
         json.dump(datos, f, ensure_ascii=False, separators=(",", ":"))
     armar_html(datos)
-    tam = lambda p: os.path.getsize(os.path.join(AQUI, p))  # noqa: E731
+    tam = lambda p: os.path.getsize(os.path.join(SALIDA, p))  # noqa: E731
     total = (
         sum(
             tam(os.path.join(s, f))
             for s in ("vinetas", "fuentes", "luces", "sonidos")
-            for f in os.listdir(os.path.join(AQUI, s))
+            if os.path.isdir(os.path.join(SALIDA, s))
+            for f in os.listdir(os.path.join(SALIDA, s))
             if not f.endswith((".txt", ".md"))
         )
         + tam("index.html")
@@ -604,7 +554,8 @@ def main():
     print(
         f"datos.json {tam('datos.json') / 1024:.0f} KB · index.html {tam('index.html') / 1024:.0f} KB · publicado (index + datos + vinetas + fuentes + luces + sonidos) {total / 1048576:.2f} MB"
     )
-    print(f"capitulo1-vivo.html {tam('capitulo1-vivo.html') / 1048576:.2f} MB")
+    vivo = f"capitulo{datos['capitulo']}-vivo.html"
+    print(f"{vivo} {tam(vivo) / 1048576:.2f} MB")
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@ Además, a dos se les hizo algo más:
 - **El viento:** se le hizo un empalme, para que dé la vuelta en bucle sin salto.
 - **VMMMMM:** se le dio forma de crecida. El original es un zumbido parejo.
 
-En el lector, `construir.py` les pone una ganancia (`GRABACIONES` y `AMBIENTE`) para que cada una
+En el lector, `construir.py` les pone una ganancia (`GRABACIONES` y `AMBIENTE`, en `puesta_en_escena.py`) para que cada una
 suene igual de fuerte que el sonido del motor al que reemplaza. Esa ganancia se midió pasando los
 dos sonidos por la misma cadena del motor (`../pruebas/medir_volumen.py`).
 
