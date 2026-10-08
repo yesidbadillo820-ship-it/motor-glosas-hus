@@ -9,7 +9,7 @@ Para cada onomatopeya con grabación (y para el viento de fondo):
   3. corrige la ganancia de la grabación y repite, porque el compresor del motor no es lineal.
 
 Al final escribe pruebas/volumen_grabaciones.json e imprime las ganancias que van en
-GRABACIONES y AMBIENTE, dentro de construir.py.
+GRABACIONES y AMBIENTE, dentro de puesta_en_escena.py.
 
 Necesita Playwright con Chromium (el de la máquina de la sesión) y: pip install numpy pyloudnorm
 Uso:  python3 pruebas/medir_volumen.py      (desde la carpeta viva/; tarda unos 2 minutos)

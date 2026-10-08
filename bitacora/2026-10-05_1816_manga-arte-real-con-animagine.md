@@ -532,6 +532,292 @@ versión viva.**
   - Probado en el navegador: 21 encendidos al primer segundo, 15 a los
     8 s, 8 a los 15 s y 0 a los 26 s, sin errores en PC ni en celular.
 
+**07-10-2026, 15:50 a 19:25: las cinco viñetas, otra vez en el dibujo.**
+- **Diseño** con un flujo de 10 agentes: un diseñador y un revisor
+  adversarial por viñeta, contra el guion.
+  - Cada viñeta tiene su mapa de composición hecho por código y su
+    trabajo para el generador, en `scratchpad/cap1/gen/correccion/`.
+  - Los revisores corrigieron, entre otras cosas, un globo que caía
+    sobre la mano de Nerea en p4.3 y un «cielo vacío» que habría borrado
+    el humo en p8.2.
+- **Dibujo:** con AMX, unos 4,5 minutos por candidata. Hubo segundos
+  intentos donde hizo falta.
+- **Escogidas** (las razones están en `decisiones_vinetas.json` y en
+  `correccion/revision_dibujo/notas.md`):
+  - **p12.2: h s4343.** Nerea de espaldas en primer plano y Alejandro de
+    frente.
+  - **p8.2: h s4312.** Nerea diminuta ante el cielo negro y el humo.
+  - **p4.3: i s4306.** Alejandro de espaldas en primer plano y Nerea
+    anciana con las manos abiertas. En la tanda h, el moño de Nerea se le
+    pasaba a la figura de espaldas.
+  - **p10.2: i s4327.** Una sola hoja visible, flotando a su derecha. En
+    la tanda h, la hoja salía como un parche de la túnica.
+  - **p11.1: i s4335**, al tercer intento (tanda j). Alejandro distinto
+    en el centro, de noche, con los guerreros dispersos. En la tanda h, el
+    mejor Alejandro traía al fondo un edificio gótico con una figura sobre
+    una tarima. En la j se bloquearon por negativo; tres de las cuatro le
+    pegaban a Alejandro el moño de Musashi.
+- **Ya armadas en sus páginas** (4, 8, 10 y 12), con 0 avisos:
+  - Se movieron las zonas de no tapar a las caras nuevas.
+  - Se corrieron dos textos: un globo en p4.3 y una cartela en p10.2.
+  - En `maqueta.json` se editó solo cada bloque, para no reformatear el
+    archivo entero.
+
+**07-10-2026, 19:35 a 20:10: las cinco viñetas, en el libro y en la
+versión viva.**
+- **Las 14 páginas se armaron otra vez,** con 0 avisos en la revisión.
+- **Se exportaron al repositorio** con `exportar_repo.py`:
+  - las páginas 4, 8, 10, 11 y 12;
+  - las cinco viñetas, la maqueta, `escogidas.json` y
+    `decisiones_vinetas.json`;
+  - el nuevo `generador/correccion/`, con los trabajos, los scripts de
+    los mapas, los mapas en webp y las notas de revisión.
+- **Una trampa del exportador, arreglada de raíz:** el exportador
+  copiaba al repositorio versiones sin `ruff format` de siete `.py` y
+  ensuciaba el diff solo con formato. Se pasaron las versiones
+  formateadas al scratchpad y ahora exportar dos veces no cambia nada.
+- **Versión viva:**
+  - El polvo de p10.2 cae de las manos y de la hoja nueva.
+  - En las pruebas: fidelidad de 1 px contra las páginas impresas,
+    0 errores en PC y celular, y los círculos de p10.3 se siguen apagando
+    21 → 15 → 8 → 0.
+  - Publicada en la misma dirección (versión 4).
+
+**07-10-2026, 20:15: el autor fusionó el PR #921 y dijo «SEGUIR».** Se
+toman las tres pegas que quedaron anotadas en las corregidas. Se cambia
+una sola cosa por viñeta, la que causa la pega (tanda k, 12 candidatas,
+lanzada a las 20:27):
+- **p12.2, el fondo parecía la pared de ladrillo de un cuarto.** El mapa
+  ponía una muralla de 16 m que llenaba todo el fondo, y el prompt decía
+  «stone wall».
+  - Mapa nuevo, `mapa_p12.2k.py`: muralla de 5,5 m con almenas, como la
+    de p11.1, y arriba una franja de cielo de noche donde va el globo.
+  - En el prompt, «stone wall» pasa a «battlements, night sky».
+  - Nerea y Alejandro quedan donde estaban.
+- **p10.2, el fondo eran bloques y vigas.** El cielo vacío del mapa, con
+  «fortaleza de piedra» en el prompt, invitaba a la IA a llenarlo de
+  arquitectura.
+  - En el prompt va ahora «fondo oscuro, noche, antorchas a lo lejos»
+    (las antorchas salen del guion, pág. 9).
+  - En el negativo entran arquitectura, vigas, bloques, columnas e
+    interior.
+  - El mapa no cambia.
+- **p11.1, casi todos miraban a la cámara.** El bloque de Alejandro decía
+  «facing viewer» («de frente a la cámara»), y en una imagen de grupo eso
+  se les pega a todos.
+  - Ahora dice «mirando a otro lado».
+  - En el negativo entran «mirando a la cámara» y «multitud», contra los
+    que sobran de veinte.
+- **Herramienta nueva, `correccion/contar.py`:** cuenta las piezas del
+  prompt y del negativo de cada trabajo. Encontró que en la p10.2 de la
+  tanda i el negativo ocupaba 4 bloques y el prompt 3, la misma trampa que
+  el revisor ya había corregido en p12.2. Esta vez se deja igual a
+  propósito, porque con esa misma condición salió la buena 4327 y cambiar
+  el negativo movería muchas cosas a la vez. Queda anotado en el trabajo.
+
+**07-10-2026, 20:27 a 21:40: la tanda k, escogida, armada y publicada.**
+Dibujó las 12 en una hora, a unos 4,5 minutos cada una. Escogidas (las
+razones están en `decisiones_vinetas.json` y en
+`correccion/notas_de_revision.md`; la anterior queda en `escogida_antes`):
+- **p12.2: k s4363.** Patio de noche, muralla con almenas y resplandor de
+  antorchas, sin pared de cuarto. Alejandro mira hacia abajo a Nerea, que
+  está de espaldas.
+- **p10.2: k s4354.** Noche con gradas de piedra, sin vigas. Nerea, de
+  túnica clara, lee la hoja grande que flota a su lado. Las hojas de más
+  quedan fuera del recorte o debajo del inserto p10.1.
+- **p11.1: k s4356.** Unos veinte guerreros de épocas distintas, girados
+  unos hacia otros. Alejandro, con melena castaña y manto negro, mira a un
+  lado.
+  - Tres de las cuatro candidatas le pusieron al del centro el moño de
+    samurái de Musashi; ya había pasado en la tanda j.
+  - La 4335 tenía un cielo más dramático, pero casi todos miraban a la
+    cámara.
+
+Detalles del cierre:
+- **Retoque de noche:** p12.2 y p11.1 salieron grises, como de día. Se
+  les aplicó `noche_brillo.py`, el mismo retoque de tono de p3.1, que no
+  cambia el dibujo: gamma 1,4 a p12.2 y 1,8 a p11.1. Con 2,0, la cara de
+  Alejandro quedaba en sombra.
+- **Páginas 10, 11 y 12:** armadas de nuevo, con las zonas de no tapar
+  movidas a las caras nuevas. Revisión: 0 avisos.
+- **Versión viva:** publicada en la misma dirección (versión 5). Los
+  datos y la página no cambiaron, solo las tres viñetas. En las pruebas:
+  - 0 errores en PC y en celular;
+  - los círculos de p10.3 se siguen apagando 21 → 15 → 8 → 0;
+  - ninguna pieza se aparta más de 1 px de la página impresa.
+- **Publicar:** antes de publicar encima, la plataforma pidió leer las
+  tres viñetas publicadas. Se comprobó que eran idénticas a las del
+  repositorio; nadie las había cambiado.
+
+**07-10-2026, 21:50: el autor pidió el archivo HTML y «sigue con las
+demás que hacen falta».**
+- **El archivo:** se le mandó `capitulo1-vivo.html`, la copia de 13,4 MB
+  que abre sin internet, ya con las viñetas de la tanda k.
+- **«Las demás»** se tomó como el resto del manga, y se empezó por el
+  capítulo 2, «Mil rostros, ninguna verdad»: 14 páginas, 40 viñetas.
+- **Costo, avisado al autor antes de lanzar:**
+  - capítulo 2: unas 120 imágenes, unas 9 horas de dibujo, más los
+    reintentos y el armado;
+  - capítulos 3 a 19: unas 760 viñetas más, a un ritmo parecido por
+    capítulo.
+- **Retratos de Catalina de Erauso** (protagonista del capítulo, todavía
+  sin cara de referencia).
+  - La primera ronda (2801-2806, cuatro con sombrero y dos sin él) no
+    sirvió: la cicatriz salió en la mejilla y no sobre la ceja, y casi
+    todas se leen como un muchacho. El autor decidió que va como mujer.
+  - Segunda ronda (2807-2810, sin sombrero), con más peso a «mujer
+    adulta» y a la cicatriz en la ceja.
+- **Las 40 indicaciones**, en `scratchpad/cap2/gen_cap2.py`:
+  - 4 claves de `vinetas-clave.json` y 36 nuevas, con lo aprendido en el
+    capítulo 1 (escrito en el encabezado del programa).
+  - Un revisor aparte las cotejó contra el guion y encontró unas 25 cosas.
+    Se aplicaron casi todas; por ejemplo:
+    - contradicciones entre el prompt y el negativo;
+    - una etiqueta que podía dejar a los Cambiantes sin cara;
+    - el moño de samurái en el amanecer final.
+- **Decisión de puesta en escena, para el autor:** los Cambiantes son la
+  figura calva, pálida y envuelta en tela gris de la p14.1 del capítulo 1,
+  con la cara «genérica, casi bonita» que pide el guion del capítulo 2.
+- **Cola:**
+  - Tanda a: las 31 viñetas que no llevan la cara de Catalina, lanzada a
+    las 22:21 detrás de los retratos.
+  - Tanda b: sus 9 viñetas, cuando se escoja su cara.
+
+**08-10-2026, 00:00 a 01:45: capítulo 2, primeras escogidas y un
+reinicio de la máquina.**
+- **Cara de Catalina: semilla 2810**, de la segunda ronda. Quedó en
+  `biblia-visual/animagine/referencias/` y en `personajes.json`.
+- **Escogidas de la tanda a** (las razones, en
+  `scratchpad/cap2/decisiones_vinetas.json`):
+  - 1.2 s2123, Tobías aterrado;
+  - 3.2 s2182, Musashi en guardia;
+  - 3.3 s2191, el falso Tobías con la sonrisa vacía;
+  - 4.1 s2203, el grito de Tobías;
+  - 4.2 s2211, Boudica cargando;
+  - 4.3 s2222, el puño en el humo.
+- **Las multitudes no salen solo con texto**, igual que en el capítulo 1:
+  - 1.1 y 3.1: los Cambiantes que avanzan;
+  - 5.1: las copias de Nerea, Alejandro y Boudica;
+  - 1.3: el círculo 6.
+  Se hicieron mapas de composición por código (`cap2/gen/mapas/`):
+  - una multitud en filas, de cerca o de lejos;
+  - una primera fila que alterna las tres siluetas copiadas;
+  - un solo aro de tiza.
+  Van como reintentos (tanda c), al final de la cola.
+- **El armador de páginas sirve para cualquier capítulo:**
+  - `componer.py --maqueta <ruta>` toma las rutas desde la carpeta de esa
+    maqueta, y solo las fuentes de letra se comparten.
+  - Con la maqueta del capítulo 1, las 14 páginas salen idénticas byte
+    por byte (comprobado).
+  - **Tropiezo, encontrado y arreglado en la misma hora:** la primera
+    versión buscaba de respaldo cualquier ruta en la carpeta del capítulo
+    1, y el capítulo 2 escribió sus páginas grises encima de las del 1.
+    Se restauraron desde la copia guardada antes del cambio (iguales byte
+    por byte) y ahora el respaldo solo vale para las fuentes.
+- **Maqueta del capítulo 2, borrador** (`cap2/paginas/`):
+  - las 14 páginas, con todos los textos idénticos al guion;
+  - 12 onomatopeyas nuevas a pincel, con la P nueva para ¡PAM!.
+- **La máquina se reinició a las 01:10 y volvió sin el acelerador AMX.**
+  - No se perdió nada: el generador se saltó solo las 31 versiones ya
+    hechas.
+  - Sin AMX cada versión tarda unos 19 minutos, no 4,5. Terminar el
+    capítulo 2 queda en unas 32 a 35 horas, en vez de 9.
+  - Se le avisó al autor. Se ofreció bajar a 2 versiones por viñeta
+    (unas 24 horas); sigue con 3 porque él dijo que el tiempo no le
+    importa.
+
+**08-10-2026, 02:15 a 08:20: dos trabas de memoria del generador en la
+máquina sin AMX, arregladas de raíz.**
+- **Qué pasaba:** sin AMX el generador trabaja en fp32, que pesa más, y el
+  proceso se queda con la memoria de la viñeta anterior (la suelta, pero
+  no la devuelve al sistema).
+  - Antes de cada versión pedía memoria libre sin contar esa que ya
+    tenía, y se quedaba esperándose a sí mismo: 28 minutos parado en
+    c02_p5.2.
+  - Lo mismo antes de cargar la cara de referencia: c02_p9.1.
+- **Arreglo, en `cap1/gen/generador.py`:**
+  - Al dibujar, la memoria que el proceso ya retiene cuenta como
+    disponible, porque el cálculo la vuelve a usar. Probado en el caso
+    real: cuatro versiones seguidas sin esperar.
+  - Al cargar pesos (la cara de referencia o el mapa de composición), esa
+    memoria no se reusa. Si no alcanza, el generador se reinicia solo: el
+    modelo carga en 14 segundos y retoma donde iba, sin repetir nada.
+    Antes esperaba 30 minutos y se rendía.
+- **Otra lección**, en la 5.2 y la 5.3: al quitar «multiple views» del
+  negativo para que dejara dibujar copias de un mismo personaje, dos de
+  cada tres versiones salieron partidas en recuadros. Para otra vez: no
+  quitarlo.
+- **Escogidas en este tramo:**
+  - 5.2 s2242, Alejandro entre sus copias;
+  - 5.3 s2252, las dos Juanas;
+  - 6.1 s2261, Juana quieta;
+  - 6.2 s2271, la luz en la mano;
+  - 6.3 s2281, la falsa Juana atravesada por la luz;
+  - 8.3 s2342, la inseguridad del líder.
+- **La 8.1 va a reintento:** el sombrero de Catalina se le pegó al líder.
+  Se repite con el líder solo y ella fuera de cuadro.
+
+**08-10-2026, 13:30 a 14:00: la versión viva sirve para cualquier capítulo,
+y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
+- **Un solo armador de la versión viva para todos los capítulos**
+  (`lector/cap1-piloto/viva/construir.py --capitulo <carpeta>`).
+  - Lo propio de cada capítulo pasó a `puesta_en_escena.py`, en la carpeta
+    `viva/` de ese capítulo: efectos, entradas de las onomatopeyas,
+    grabaciones y viento.
+  - El título, el número del capítulo y el de páginas ya no están escritos
+    a mano en la plantilla: los pone el armador.
+  - Comprobado con el capítulo 1: `datos.json`, las luces y las viñetas
+    salen idénticos byte por byte. Solo cambia una línea del comentario de
+    `index.html` («la maqueta del capítulo» en vez de «del piloto»).
+- **Las escogidas del capítulo 2 pasan solas a la maqueta**
+  (`cap2/paginas/taller/sincronizar_escogidas.py`). Lee
+  `decisiones_vinetas.json` y escribe la ruta de cada imagen; avisa si
+  falta alguna. Hoy pasan 15 viñetas.
+- **Colocación sobre las imágenes de verdad (páginas 3 a 10):**
+  - Las caras a no tapar se midieron sobre cada imagen con una cuadrícula
+    (`taller/cuadricula.py`). Antes eran estimaciones.
+  - Los globos partidos de un mismo parlamento quedaban en esquinas
+    opuestas, y la línea que los une cruzaba las caras. Ahora van juntos.
+    En 5.2 y 6.1 bajan a la armadura, porque arriba están todas las caras.
+  - **Error del borrador, corregido:** en la 5.3 la cola apuntaba a la
+    Juana de la izquierda, pero la falsa es la de la derecha, la que reza.
+  - **Pega corregida:** el disco claro que parece una luna (5.3) queda
+    fuera del recorte, con el foco más abajo.
+  - En la 9.2 los dos pensamientos de Musashi van separados, cada uno con
+    sus burbujitas. Con la línea que los unía, se tapaba el moño.
+  - Los tres ZAS de la 9.3 suben por los arcos del corte hacia Musashi;
+    antes caían sobre su cuerpo.
+  - Resultado: ningún aviso en las viñetas que ya tienen imagen. Quedan 8,
+    todos de viñetas sin dibujar.
+- **10.2 escogida:** la 2391, Alejandro gritando con el dedo que señala.
+  No trae el campo de batalla entero: la visión queda en la 10.1 y en el
+  grito.
+- **Tropiezo mío, a las 13:55: las pruebas completas mataron el dibujo.**
+  - Corrí la batería de pruebas del repositorio con 2 núcleos mientras el
+    generador dibujaba con 12,3 GB. El sistema se quedó sin memoria y mató
+    el generador a mitad de la 10.3.
+  - Se perdieron 3 minutos de dibujo. Pero la cola siguió con la tanda b y
+    dejó 9 viñetas de la tanda a sin hacer; además, la b escogió el modo
+    lento porque la memoria seguía ocupada.
+  - Se relanzó la cola: primero lo que falta de la tanda a, luego la b y
+    la c. Se apartó a mano la marca de corte de la 10.3, para que vuelva al
+    modo rápido: esta vez la culpa no fue de la viñeta.
+  - **Regla desde hoy: con el generador dibujando no se corre la batería
+    completa.** Formato, errores y juego dorado sí, porque son livianos. La
+    batería completa se corre cuando la cola para.
+  - Algo que no cuadraba: `cola.sh` anotó «código 0» para el proceso que
+    mató el sistema. **Explicado y arreglado a las 14:05.** En la línea
+    que anota el código, `$?` se leía después del `$(date)` de esa misma
+    línea, así que siempre daba el resultado de `date`: 0. La cola nunca
+    pudo avisar de un corte.
+    - Ahora el código se guarda apenas termina el generador.
+    - Un 137 se anota como «lo cerró el sistema (casi siempre, falta de
+      memoria)».
+    - Probado: un proceso matado así devuelve 137.
+    - El arreglo vale desde el próximo arranque de la cola. La que corre
+      sigue con la copia vieja: se cambió el archivo con `mv`, sin
+      editarlo encima mientras corre.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -539,8 +825,13 @@ versión viva.**
 - **La página viva (aprobada, sin voces, en páginas de libro):** falta que
   el autor apruebe las decisiones de puesta en escena que no están en el
   guion.
-- **En curso:** volver a dibujar las viñetas 4.3, 8.2, 10.2, 11.1 y 12.2, y
-  que en p10.3 los círculos se apaguen uno a uno.
+- **Que el autor revise las cinco viñetas corregidas** en la versión viva
+  (versión 5). Las tres pegas que quedaban (los fondos de 12.2 y 10.2 y
+  las miradas de 11.1) se arreglaron en la tanda k. Lo que todavía se le
+  puede pedir a la IA:
+  - en p10.2, que no dibuje las hojas de más; en la página no se ven;
+  - en p11.1, el cielo con humo de la versión anterior.
+  Si prefiere la versión anterior de alguna, está en `escogida_antes`.
 
 #### LO QUE SIGUE
 - **Que el autor abra la versión viva desde el celular** y diga qué
@@ -602,6 +893,17 @@ versión viva.**
   `datos.json`. En `viva/src/lector.js`, `mapaSonido()` le pasa esas
   familias al motor (`GuerraSFX.vivo({ mapa })`). También cambian
   `index.html`, el README y el resultado de `pruebas/sincronia.json`.
+- 07-10, noche: cinco viñetas corregidas.
+  - `cap1-piloto/vinetas/` (4.3, 8.2, 10.2, 11.1 y 12.2), `paginas/`
+    (4, 8, 10, 11 y 12 y la hoja de miniaturas), `maqueta/maqueta.json`
+    (zonas de no tapar y dos textos corridos) y `maqueta/escogidas.json`.
+  - `decisiones_vinetas.json`, con el campo nuevo `escogida_antes` en las
+    cinco.
+  - `generador/trabajos_cap1_{h,i,j}.json` y `generador/correccion/`
+    (nuevo).
+  - `viva/construir.py` (polvo de p10.2), `viva/index.html` y
+    `datos.json`.
+  - README del piloto, del generador y de la versión viva.
 - 07-10, tarde: sonidos grabados en la versión viva.
   - Nuevo `viva/sonidos/`: 8 mp3 y `CREDITOS.md`.
   - Nuevo `viva/probador_sonidos/`: plantilla, `armar_probador.py`,
@@ -617,4 +919,40 @@ versión viva.**
     resultado en `volumen_grabaciones.json`. `sincronia.js` espera las
     grabaciones y baja el viento grabado.
   - También cambian el README, `index.html` y `datos.json`.
+- 07-10, noche: tanda k (fondos de 12.2 y 10.2 y miradas de 11.1).
+  - Nuevos: `generador/trabajos_cap1_k.json`,
+    `generador/correccion/trabajo_c01_p{12.2,10.2,11.1}k.json`,
+    `correccion/mapas/mapa_p12.2k.py` con su mapa en webp y
+    `correccion/contar.py`.
+  - Cambian:
+    - las viñetas 10.2, 11.1 y 12.2 (también en `viva/vinetas/`);
+    - las páginas 10, 11 y 12 y la hoja de miniaturas;
+    - `maqueta/maqueta.json` (solo las zonas de no tapar de las tres) y
+      `maqueta/escogidas.json`;
+    - `decisiones_vinetas.json` y `notas_de_revision.md`;
+    - un comentario en `viva/construir.py` (las zonas de polvo de p10.2
+      no cambian);
+    - el README del piloto y el del generador.
+  - En `mapa_p12.2_vista.webp` solo cambian las zonas de la maqueta,
+    dibujadas encima para revisar.
+  - El exportador del scratchpad ahora copia también los `.py` de
+    `correccion/`.
+- 08-10: un solo armador de la versión viva para todos los capítulos.
+  - `cap1-piloto/viva/construir.py`, con el argumento `--capitulo`. Escribe
+    en `<capítulo>/viva/` y usa el `componer.py` del capítulo o, si no hay,
+    el del piloto (fija `C.BASE` y `C.SFX_ARCHIVO`).
+  - Nuevo `cap1-piloto/viva/puesta_en_escena.py`, con `EFECTOS`,
+    `ENTRADA_SIN_IMPACTO`, `FUERTES`, `FAMILIA_SONIDO`, `GRABACIONES`,
+    `AMBIENTE` y `FECHA`, sacados tal cual de `construir.py`.
+  - En `viva/src/plantilla.html`, marcas `__TITULO__`, `__CAPITULO__`,
+    `__PAGINAS__`, `__FECHA__` y `__RUTA_MAQUETA__`. En
+    `viva/src/lector.js`, la marca `__ARCHIVO_VIVO__`.
+  - `cap1-piloto/maqueta/componer.py` pasa a la versión general
+    (`--maqueta`, `BASE`, `SFX_ARCHIVO`, prefijo `cNN_`).
+  - Cambian también `viva/index.html` (una línea de comentario), el README
+    de la versión viva, `sonidos/CREDITOS.md` y
+    `pruebas/medir_volumen.py` (dónde están las ganancias).
+- 08-10, 14:05: `cap1-piloto/generador/cola.sh` guarda el código de
+  salida del generador en `rc` antes de anotarlo. Antes anotaba el de
+  `$(date)`, siempre 0. Si es 137, lo explica.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

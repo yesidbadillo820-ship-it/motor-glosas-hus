@@ -61,7 +61,7 @@ revés para separarse del fondo. Globos y cartelas entran en orden de lectura, c
 | 3 | FWOOOM entra con golpe: los veinte círculos se encienden con luz fría y la viñeta tiembla. La luz de los círculos (p3.1 y p3.2) sigue respirando. TUM: el ojo late, con un oscurecimiento de bordes. | FWOOOM: llamarada grabada. TUM: tambor del motor |
 | 4 | HAH entra suave. | Ninguno: es un jadeo, sería una voz |
 | 7 | ¡GRAAAAH! entra con golpe, y la viñeta late y tiembla fuerte. | Golpe sordo grabado |
-| 10 | Cae polvo del libro de Nerea (p10.2). En p10.3 los 21 círculos se apagan uno a uno, como dice el guion: cada uno titila, pierde la luz y se oscurece. Empiezan 1,6 s después de entrar la página, uno cada 0,95 s, y el del centro va de último. Al volver atrás, la página aparece ya apagada. | Viento grabado |
+| 10 | En p10.2 cae polvo de las manos abiertas de Nerea y se desprende de la última página, que flota a su derecha (zonas medidas sobre la imagen corregida del 07-10). En p10.3 los 21 círculos se apagan uno a uno, como dice el guion: cada uno titila, pierde la luz y se oscurece. Empiezan 1,6 s después de entrar la página, uno cada 0,95 s, y el del centro va de último. Al volver atrás, la página aparece ya apagada. | Viento grabado |
 | 13 | Calima sobre las dunas (p13.1). VMMMMM la hace temblar más un momento y vibra la viñeta. KACHIK: un destello pasa por la empuñadura (p13.2). | VMMMMM: zumbido grabado. KACHIK: clic metálico grabado |
 | 14 | Las figuras avanzan: un acercamiento hacia el horizonte de 4 % en 30 s. Hay calima sobre la llanura del fondo y arena que cruza entre las filas. Los tres ZSH entran como pasos. | Tres pasos distintos en la arena, grabados |
 
@@ -83,8 +83,8 @@ entrada.
 | Fuentes | Kalam y EB Garamond (SIL OFL 1.1), copiadas tal cual de `maqueta/fuentes/`. |
 | Luz fría de los círculos | Se saca de las partes más claras de la misma imagen (`luces/*.png`, hechas por `construir.py`). No se pinta nada que no esté en el dibujo. |
 | Sonido | Las grabaciones CC0 de `sonidos/`, que escogió el autor (créditos en `sonidos/CREDITOS.md`). TUM, y cualquier golpe cuya grabación no alcance a cargar, salen de `sfx.js`, el motor procedural de la página viva aprobada (Web Audio). |
-| Volumen de cada grabación | `GRABACIONES` y `AMBIENTE`, en `construir.py`, medidos con `pruebas/medir_volumen.py` (resultado en `pruebas/volumen_grabaciones.json`): cada grabación suena igual de fuerte que el sonido del motor al que reemplaza. |
-| Dónde caen el polvo, el humo, la calima y el destello | Lo medí a ojo sobre cada imagen con una cuadrícula. Está en `EFECTOS`, dentro de `construir.py`. |
+| Volumen de cada grabación | `GRABACIONES` y `AMBIENTE`, en `puesta_en_escena.py`, medidos con `pruebas/medir_volumen.py` (resultado en `pruebas/volumen_grabaciones.json`): cada grabación suena igual de fuerte que el sonido del motor al que reemplaza. |
+| Dónde caen el polvo, el humo, la calima y el destello | Lo medí a ojo sobre cada imagen con una cuadrícula. Está en `EFECTOS`, dentro de `puesta_en_escena.py`. |
 
 ## Los sonidos
 
@@ -109,7 +109,7 @@ entrada.
 1. **¡GRAAAAH! suena como un golpe sordo.** Al principio sonaba con la familia «grito» de
    `sfx.js`, un rugido sintetizado que se parecía a una garganta. El 07-10 el autor escogió un
    golpe sordo. Ahora es la grabación que él escogió. Si esa grabación no carga, suena el golpe
-   del motor (`FAMILIA_SONIDO` en `construir.py`).
+   del motor (`FAMILIA_SONIDO` en `puesta_en_escena.py`).
 2. **HAH no suena.** La maqueta no le da sonido, y un jadeo sería una voz.
 3. **p10.3:** los círculos se apagan uno a uno, como dice el guion. Al principio solo
    respiraban. El 07-10 el autor pidió que se apagaran.
@@ -140,6 +140,14 @@ escribe dentro de esta carpeta. Armado otra vez desde el repositorio el 07-10, `
 del lector están en `src/`: `plantilla.html`, `estilo.css`, `lector.js`, `fuentes.css` y
 `sfx.min.js`. `_prueba_index.html` es `index.html` dentro del mismo esqueleto que pone la
 plataforma; sirve solo para las pruebas y no se publica.
+
+**Desde el 08-10-2026 este mismo armador sirve para todos los capítulos:**
+`python3 construir.py --capitulo ../../cap2` arma el capítulo 2 en `lector/cap2/viva/`. Lo propio
+de cada capítulo quedó en un archivo aparte, `puesta_en_escena.py`: efectos de ambiente, entradas
+de las onomatopeyas, grabaciones y viento de fondo. El del capítulo 1 es el de esta carpeta. El
+lector (`src/`) y las fuentes son los mismos para todos. Con el cambio, el capítulo 1 sale igual
+byte por byte: `datos.json`, las luces y las viñetas. La única diferencia es una línea del comentario de
+`index.html`, que ahora dice «la maqueta del capítulo» en vez de «la maqueta del piloto».
 
 ## Pruebas
 

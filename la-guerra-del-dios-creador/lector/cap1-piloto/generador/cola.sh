@@ -12,7 +12,12 @@ while [ $# -ge 2 ]; do
   if ../../arte-local/venv/bin/python generador.py "$T" --revisar >> "$L" 2>&1; then
     echo "$(date +%H:%M:%S) cola: lanzo $T (log $L)" >> cola.log
     ../../arte-local/venv/bin/python generador.py "$T" >> "$L" 2>&1
-    echo "$(date +%H:%M:%S) cola: $T terminó con código $?" >> cola.log
+    rc=$?  # se guarda ya: dentro de la línea de abajo, $? sería el de $(date), siempre 0
+    if [ "$rc" -eq 137 ]; then
+      echo "$(date +%H:%M:%S) cola: $T terminó con código 137: lo cerró el sistema (casi siempre, falta de memoria); al relanzar retoma donde iba" >> cola.log
+    else
+      echo "$(date +%H:%M:%S) cola: $T terminó con código $rc" >> cola.log
+    fi
   else
     echo "$(date +%H:%M:%S) cola: $T NO pasó la revisión; ver $L" >> cola.log
   fi

@@ -153,11 +153,24 @@
    "d s1133",
    "e s1141",
    "e s1142",
-   "e s1143"
+   "e s1143",
+   "h s4331",
+   "h s4332",
+   "h s4333",
+   "h s4334",
+   "i s4335",
+   "i s4336",
+   "i s4337",
+   "i s4338",
+   "k s4355",
+   "k s4356",
+   "k s4357",
+   "k s4358"
   ],
-  "escogida": "e s1141",
+  "escogida": "k s4356",
   "estado": "escogida",
-  "razon": "Las tres son paisajes con dos o tres figuritas y caras u ojos gigantes en el cielo; el guion pide a los veinte resucitados de pie, dispersos por el anillo, mirándose. Va con mapa de veinte figuras dentro de la fortaleza (tanda G, c01_p11.1c) y negativo contra caras en el cielo. Con el mapa: por fin los veinte dispersos dentro del anillo, con muralla y torres. 1121 tiene la luz más dramática (sombras largas). Pero las figuras salen diminutas para una página completa y no se distinguen las épocas: va el mapa v2 con la cámara más cerca (c01_p11.1d). Mapa v2 (cámara cerca): 1132 se ve más manga y con gente más grande, pero mete una figura sobre la muralla con luz detrás (parece un dios o un villano, y el guion no lo tiene) y todos visten túnicas parecidas; 1131 trae dos soles; 1133, un rayo de luz. Armada en página, se queda c s1121 (los veinte completos, sombras largas). Va un último intento con las épocas reforzadas (c01_p11.1e, tanda F). v3 con épocas reforzadas: 1141 por fin muestra guerreros de épocas distintas (abrigo de piel mongol, armadura medieval, túnica celta) dispersos por el anillo, con las torres al fondo y sin soles ni figuras sobre la muralla. 1142 trae una cúpula y un sol negro; 1143, dos estatuas gigantes. Reemplaza a c s1121."
+  "razon": "Las tres son paisajes con dos o tres figuritas y caras u ojos gigantes en el cielo; el guion pide a los veinte resucitados de pie, dispersos por el anillo, mirándose. Va con mapa de veinte figuras dentro de la fortaleza (tanda G, c01_p11.1c) y negativo contra caras en el cielo. Con el mapa: por fin los veinte dispersos dentro del anillo, con muralla y torres. 1121 tiene la luz más dramática (sombras largas). Pero las figuras salen diminutas para una página completa y no se distinguen las épocas: va el mapa v2 con la cámara más cerca (c01_p11.1d). Mapa v2 (cámara cerca): 1132 se ve más manga y con gente más grande, pero mete una figura sobre la muralla con luz detrás (parece un dios o un villano, y el guion no lo tiene) y todos visten túnicas parecidas; 1131 trae dos soles; 1133, un rayo de luz. Armada en página, se queda c s1121 (los veinte completos, sombras largas). Va un último intento con las épocas reforzadas (c01_p11.1e, tanda F). v3 con épocas reforzadas: 1141 por fin muestra guerreros de épocas distintas (abrigo de piel mongol, armadura medieval, túnica celta) dispersos por el anillo, con las torres al fondo y sin soles ni figuras sobre la muralla. 1142 trae una cúpula y un sol negro; 1143, dos estatuas gigantes. Reemplaza a c s1121. | Corrección del 07-10-2026 (el autor pidió corregir las cinco viñetas que cumplían a medias): mapa nuevo con Alejandro en el centro, más cerca, y los demás dispersos por el anillo. Tanda h: por fin una figura distinta en el centro, pero 4332 (el mejor Alejandro) mete un edificio gótico con una figura sobre una tarima; 4331 lo deja sin armadura; 4333 le pone casco; 4334, cielo de día. Tanda i (negativo contra trono, tarima, gótico, casco, día): 4335 da a Alejandro con armadura blanca de pecho, escamas, manto oscuro y melena clara en el centro, de noche, con los guerreros dispersos; 4336, 4337 y 4338 le pegan un moño de samurái. Pega: casi todos miran a cámara y son algo más de veinte. | Tanda k (07-10-2026, después de fusionado el PR #921): sin «facing viewer» en el bloque de Alejandro y con «looking at viewer, crowd» en el negativo. 4356: los veinte girados unos hacia otros, de épocas distintas, y Alejandro de melena castaña y manto negro mirando a un lado; va con retoque de tono a noche (noche_brillo.py, gamma 1,8). 4355, 4357 y 4358 le pegan al del centro el moño de samurái de Musashi; 4357 además uniforma a todos. La 4335 tenía un cielo más dramático, pero casi todos miraban a cámara.",
+  "escogida_antes": "i s4335"
  },
  "p12.1": {
   "vistas": [
@@ -236,11 +249,24 @@
    "s4103",
    "r s4111",
    "r s4112",
-   "r s4113"
+   "r s4113",
+   "h s4321",
+   "h s4322",
+   "h s4323",
+   "h s4324",
+   "i s4325",
+   "i s4326",
+   "i s4327",
+   "i s4328",
+   "k s4351",
+   "k s4352",
+   "k s4353",
+   "k s4354"
   ],
-  "escogida": "r s4112",
+  "escogida": "k s4354",
   "estado": "escogida",
-  "razon": "Manos abiertas sobre el libro, que se deshace en un remolino de polvo y ceniza. 4103 la pone con gesto de hechicera y aspecto joven; 4102 no muestra las manos. A ninguna le sale la única hoja flotando delante de ella: va un intento reforzado (c01_p10.2r, tanda F). Reforzada: 4112 lee el libro abierto mientras las hojas se le deshacen y vuelan alrededor; la cara es la suya y la composición, la más clara. No sale «una sola hoja», pero se entiende que el libro termina de deshacerse. 4111 la pone con gesto duro y mano de conjuro; 4113 se tapa la cara."
+  "razon": "Manos abiertas sobre el libro, que se deshace en un remolino de polvo y ceniza. 4103 la pone con gesto de hechicera y aspecto joven; 4102 no muestra las manos. A ninguna le sale la única hoja flotando delante de ella: va un intento reforzado (c01_p10.2r, tanda F). Reforzada: 4112 lee el libro abierto mientras las hojas se le deshacen y vuelan alrededor; la cara es la suya y la composición, la más clara. No sale «una sola hoja», pero se entiende que el libro termina de deshacerse. 4111 la pone con gesto duro y mano de conjuro; 4113 se tapa la cara. | Corrección del 07-10-2026 (el autor pidió corregir las cinco viñetas que cumplían a medias): Tanda h (hoja delante del pecho en el mapa): la IA la dibujó como un parche de la túnica en las cuatro. Tanda i (hoja fuera del cuerpo, a la derecha, a la altura de la cara): la hoja flota, pero la IA agrega otras. 4327: Nerea anciana, palmas abiertas, mira de lado la hoja grande que flota a su derecha, con hilos de polvo; las otras dos hojas quedan bajo el inserto p10.1 y de una cuarta solo asoma una punta junto a la primera cartela, así que en la página se lee una sola. Fondo de bloques y vigas, no la noche abierta del anillo. | Tanda k (07-10-2026, después de fusionado el PR #921): «fondo oscuro, noche, antorchas a lo lejos» en el prompt, y arquitectura, vigas y bloques en el negativo. 4354: noche con gradas de piedra, sin vigas; Nerea de túnica clara lee la hoja grande que flota a su lado; las hojas de más quedan fuera del recorte o bajo el inserto p10.1. 4351: una sola hoja, pero ella mira a cámara con cara dura; 4352 mete un recuadro dentro de la viñeta; 4353, unas doce hojas.",
+  "escogida_antes": "i s4327"
  },
  "p12.3": {
   "vistas": [
@@ -267,11 +293,20 @@
    "s4101",
    "s4102",
    "s4103",
-   "s4104"
+   "s4104",
+   "h s4301",
+   "h s4302",
+   "h s4303",
+   "h s4304",
+   "i s4305",
+   "i s4306",
+   "i s4307",
+   "i s4308"
   ],
-  "escogida": "s4102",
+  "escogida": "i s4306",
   "estado": "escogida",
-  "razon": "Nerea con la mano abierta hacia alguien, seria y tranquila, con la figura de Alejandro al fondo. 4101 está de espaldas y encogida; 4103 casi no muestra la cara; 4104 tiene un gesto de hechicera. Alejandro debía ir de espaldas y en primer plano: aquí está lejos, pero la escena se lee igual."
+  "razon": "Nerea con la mano abierta hacia alguien, seria y tranquila, con la figura de Alejandro al fondo. 4101 está de espaldas y encogida; 4103 casi no muestra la cara; 4104 tiene un gesto de hechicera. Alejandro debía ir de espaldas y en primer plano: aquí está lejos, pero la escena se lee igual. | Corrección del 07-10-2026 (el autor pidió corregir las cinco viñetas que cumplían a medias): Con mapa de plano por encima del hombro (Alejandro de espaldas en primer plano, Nerea al fondo). Tanda h: 4301 y 4302 le pasan el moño de Nerea a la figura de espaldas; 4304 se invierte; 4303 acierta la composición pero Nerea sale alta y de túnica oscura. Tanda i (sin «hair bun» en Nerea y con la melena suelta y la armadura de Alejandro reforzadas): las cuatro dan a Alejandro de espaldas con hombreras y manto. 4306: Nerea anciana, arrugada, pelo gris recogido, túnica clara y manos abiertas; la más parecida a sus otras viñetas. 4305 y 4307 la ponen joven; 4308, de espaldas.",
+  "escogida_antes": "s4102"
  },
  "p5.1": {
   "vistas": [
@@ -320,11 +355,16 @@
    "s4103",
    "r s4121",
    "r s4122",
-   "r s4123"
+   "r s4123",
+   "h s4311",
+   "h s4312",
+   "h s4313",
+   "h s4314"
   ],
-  "escogida": "r s4122",
+  "escogida": "h s4312",
   "estado": "escogida",
-  "razon": "Anciana pequeña señalando hacia arriba ante un cielo enorme, entre columnas de humo, vista desde abajo. Pero el humo sale como torres de piedra envueltas y hay una pequeña cruz de luz junto a ella. 4101 pone un sol negro enorme (el guion pide cielo apagado, sin luna); 4102, un obelisco. Va un intento con negativo contra sol, luna, torres y obeliscos (c01_p8.2r, tanda F). Reforzada: 4122 señala al cielo con el brazo en alto entre humo blanco que sube, sin torres, sin sol ni luna. No es tan «pequeña ante el cielo» como pide el guion, pero es la única sin arquitectura inventada. 4121 pone una torre gigante; 4123, columnas de piedra."
+  "razon": "Anciana pequeña señalando hacia arriba ante un cielo enorme, entre columnas de humo, vista desde abajo. Pero el humo sale como torres de piedra envueltas y hay una pequeña cruz de luz junto a ella. 4101 pone un sol negro enorme (el guion pide cielo apagado, sin luna); 4102, un obelisco. Va un intento con negativo contra sol, luna, torres y obeliscos (c01_p8.2r, tanda F). Reforzada: 4122 señala al cielo con el brazo en alto entre humo blanco que sube, sin torres, sin sol ni luna. No es tan «pequeña ante el cielo» como pide el guion, pero es la única sin arquitectura inventada. 4121 pone una torre gigante; 4123, columnas de piedra. | Corrección del 07-10-2026 (el autor pidió corregir las cinco viñetas que cumplían a medias): Con mapa de figura diminuta ante un cielo enorme. 4312: cielo negro, una columna de humo blanco que sube y Nerea pequeña, de espaldas (moño gris, túnica clara), con el brazo en alto señalando. Sale una columna grande y no varias. 4311 pone el humo como cortinas en un cielo claro; 4313, rayas radiales en cielo gris; 4314, torres cilíndricas (arquitectura inventada).",
+  "escogida_antes": "r s4122"
  },
  "p9.3": {
   "vistas": [
@@ -342,11 +382,20 @@
    "s1101",
    "s1102",
    "s1103",
-   "s1104"
+   "s1104",
+   "h s4341",
+   "h s4342",
+   "h s4343",
+   "h s4344",
+   "k s4361",
+   "k s4362",
+   "k s4363",
+   "k s4364"
   ],
-  "escogida": "s1104",
+  "escogida": "k s4363",
   "estado": "escogida",
-  "razon": "Alejandro de frente, serio, mirando un poco hacia abajo, con dos guerreros detrás que lo observan: se lee como el que toma el mando. En las cuatro versiones salen caras de fondo en vez de Nerea de espaldas; 1104 es la más limpia y la que mejor se recorta en el marco casi cuadrado. Nerea queda fuera de cuadro: su respuesta va en p12.3."
+  "razon": "Alejandro de frente, serio, mirando un poco hacia abajo, con dos guerreros detrás que lo observan: se lee como el que toma el mando. En las cuatro versiones salen caras de fondo en vez de Nerea de espaldas; 1104 es la más limpia y la que mejor se recorta en el marco casi cuadrado. Nerea queda fuera de cuadro: su respuesta va en p12.3. | Corrección del 07-10-2026 (el autor pidió corregir las cinco viñetas que cumplían a medias): Con mapa de plano por encima del hombro (Nerea de espaldas en primer plano, Alejandro de frente). Las cuatro cumplen. 4343: el pelo castaño medio de Alejandro es el que más se parece al de p12.1, la viñeta de al lado; hombreras, manto oscuro, ceño serio mirando hacia ella, con luz de antorcha en el muro. 4341 y 4344 traen armaduras de caballero medieval u ornamentadas; 4342, pelo muy oscuro. Pega común: el fondo es un muro de ladrillo, como de interior. | Tanda k (07-10-2026, después de fusionado el PR #921): mapa con la muralla baja y almenas, con franja de cielo de noche arriba, y «battlements, night sky» en el prompt. 4363: patio de noche con almenas y resplandor de antorchas, sin la pared de cuarto; Alejandro serio mirándola hacia abajo. Va con retoque de tono a noche (noche_brillo.py, gamma 1,4). 4361 y 4364 con cielo gris (4361 con piso como de agua, 4364 con muralla de troncos); 4362, gris plano.",
+  "escogida_antes": "h s4343"
  },
  "p8.3": {
   "vistas": [

@@ -715,7 +715,7 @@
     estado.innerHTML = '';
     const t = h('p', 'estado-t', estado); t.textContent = 'No se pudieron cargar las páginas.';
     const d = h('p', 'estado-d', estado);
-    d.textContent = 'Falta el archivo datos.json junto a esta página (' + (err && err.message ? err.message : 'error de red') + '). Si abriste el archivo desde el disco, usa capitulo1-vivo.html, que trae todo adentro.';
+    d.textContent = 'Falta el archivo datos.json junto a esta página (' + (err && err.message ? err.message : 'error de red') + '). Si abriste el archivo desde el disco, usa __ARCHIVO_VIVO__, que trae todo adentro.';
   }
   function cargar() {
     if (window.__DATOS__) return Promise.resolve(window.__DATOS__);

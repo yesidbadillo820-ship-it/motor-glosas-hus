@@ -119,8 +119,9 @@ BOTS_DE_COLA = [b for b in bots_hus.CATALOGO_BOTS if b.disparo == "cola"]
 
 
 class TestElFormularioCuadraConElBot:
-    def test_los_31_bots_de_cola_tienen_formulario(self):
-        assert len(BOTS_DE_COLA) == 31
+    def test_los_bots_de_cola_tienen_formulario(self):
+        # 31 el 07-10-2026; 32 desde el 08-10 (estado de reclamaciones del SIA).
+        assert len(BOTS_DE_COLA) == 32
         sin = [b.id for b in BOTS_DE_COLA if not b.campos]
         assert not sin, f"bots de cola sin formulario: {sin}"
 
