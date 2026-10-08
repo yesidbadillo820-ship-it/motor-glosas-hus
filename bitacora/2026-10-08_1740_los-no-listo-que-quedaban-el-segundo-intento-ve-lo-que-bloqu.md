@@ -55,26 +55,37 @@ que mandó Yesid; código 55f35501, 78 escritos con Groq):
   - el hecho clínico sin soporte.
 - **Cuándo se pide y con qué:**
   - Solo en una defensa: no en la auditoría previa.
-  - La tarifa no se le pide a la IA si el párrafo que el motor pega ya trae
-    la cuenta.
+  - La tarifa no se le pide a la IA si el párrafo que el motor pega trae por
+    sí mismo la cuenta. Eso cuenta solo si la respuesta trae su
+    `<argumento>`, porque a una respuesta cortada no se le pega el párrafo.
   - A la IA no se le piden cifras: se le pide quitar la afirmación y pedir
     la liquidación a la entidad.
 - **Con qué respuesta se queda el motor:**
   - con la que deja menos defectos de los que dejan el escrito NO LISTO;
   - una respuesta sin escrito nunca le gana a una que sí lo trae;
-  - si después del segundo queda uno de esos defectos, hay un tercero, con
-    lo que falló en las dos;
-  - no hay tercero si el pedido sería idéntico al anterior, y nunca más de
-    tres llamadas.
+  - si después del segundo queda uno de esos defectos (o la respuesta vino
+    sin escrito), hay un tercero;
+  - el tercer pedido lleva todo lo que se pidió antes más lo nuevo: la IA no
+    ve sus respuestas anteriores, solo esa lista;
+  - no hay tercero si el pedido sería idéntico al anterior, salvo que la
+    respuesta haya venido sin escrito; nunca más de tres llamadas.
 - **N02:** las palabras de presentación (solución, inyectable, tableta,
-  ampolla…) ya no se exigen cuando la entidad vuelve a nombrar el producto
-  del renglón. Cuando lo objetado es la presentación («SE FACTURA TABLETA Y
-  SE ADMINISTRÓ AMPOLLA»), se siguen exigiendo.
-- **N23-3:** lo copiado de la glosa solo se perdona si trae el verbo de la
-  afirmación y su «NO». «LA EPICRISIS DE LA ESTANCIA REGISTRA QUE…» se sigue
-  marcando aunque «EPICRISIS DE LA ESTANCIA» venga de la glosa.
-- **El correo** solo se exige en ratificadas y extemporáneas. El encabezado
-  de Groq ya no pide los 10 días, y los correos solo en esos dos casos.
+  ampolla…) ya no se exigen cuando la observación solo vuelve a describir el
+  producto del renglón. Si discute la presentación («SE FACTURA DICLOFENACO
+  TABLETA Y SE ADMINISTRÓ DICLOFENACO AMPOLLA»), se siguen exigiendo.
+- **N23-3:** lo copiado de la glosa solo se perdona si se cumplen tres cosas:
+  - trae el verbo de la afirmación;
+  - conserva el «NO» de la glosa (hasta cuatro palabras antes);
+  - llega hasta el final de la frase o del inciso.
+  Ejemplos que se siguen marcando:
+  - «LA EPICRISIS DE LA ESTANCIA REGISTRA QUE…», aunque «EPICRISIS DE LA
+    ESTANCIA» venga de la glosa;
+  - «LA EPICRISIS REGISTRA EGRESO EL DÍA 5», que copia el comienzo de la glosa
+    y le cambia el dato.
+- **El correo** solo se exige en ratificadas y extemporáneas.
+- **El encabezado de Groq** ya no pide los 10 días. Los correos los pide solo
+  en esos dos casos, y antes de la petición: lo que va después, el motor lo
+  recorta.
 - **La lista de chequeo del prompt** ya no pide «al menos 3 normas» (la
   regla dura dice máximo 3) ni «escalera procesal y contacto».
 - **El bloque de la tarifa propia HUS** que lee la IA:
@@ -124,13 +135,24 @@ nuevo:
     objeción o se apaga el freno que no es su tema; queda dicho en un
     comentario.
   - 1 esperaba los pesos «a la gringa».
+- **Segunda revisión** (un revisor sobre los arreglos de la primera).
+  Encontró y se arregló, con 11 pruebas que fallan con el commit anterior:
+  - el tercer pedido todavía perdía lo pedido cuando la segunda respuesta se
+    aceptaba;
+  - dos respuestas sin escrito no abrían el tercer intento;
+  - una respuesta cortada contaba con el párrafo del motor;
+  - el «NO» a tres palabras del verbo;
+  - el dato cambiado tras un verbo copiado;
+  - la presentación discutida con el producto nombrado;
+  - los correos de las ratificadas, que se recortaban;
+  - la cuenta, que se perdía si fallaba el párrafo.
 - Un error propio, que el control puso en ROJO: al pasar el párrafo de tarifa
   a una función común se perdió `_cuenta_tarifa`, que el motor lee más abajo
-  para saber si la cuenta le da la razón a la entidad. Arreglado; el control
-  quedó VERDE (17.275 pruebas).
+  para saber si la cuenta le da la razón a la entidad. Arreglado.
+- **Control local VERDE** con todo: 17.284 pruebas.
 
 **Pruebas:**
-- 28 nuevas en `tests/test_services/test_los_13_que_quedaban.py`, más 1 en
+- 37 nuevas en `tests/test_services/test_los_13_que_quedaban.py`, más 1 en
   `test_validador_retry.py` y 1 en `test_probar_ia.py`.
 - Las que prueban un cambio fallan con el código de antes, y las de la
   revisión fallan con el commit revisado. Las de control pasan en los dos.
@@ -200,13 +222,15 @@ nuevo:
     - `_peso` con tres niveles (sin escrito, bloqueantes, total);
     - el tercer intento con lo de las dos respuestas y sin pedido repetido;
   - `_parrafo_de_tarifa_del_motor` (función común para el párrafo de
-    tarifa);
+    tarifa; devuelve el párrafo y la cuenta) y `_trae_una_cuenta` (la misma
+    prueba del freno de la tarifa);
   - `_afirma_hechos_clinicos_sin_soporte` y `_avisos_de_soportes_no_leidos`
     reciben el texto de la glosa;
   - P4 del encabezado de Groq;
   - avisos «Retry mejoró / no mejoró» con las reglas.
-- `app/services/extractor_folios.py`: `_sin_lo_que_dice_la_glosa` (verbo y
-  negación), `_VERBO_EN_LO_COPIADO`, `_NEGACION`, `_normal`.
+- `app/services/extractor_folios.py`: `_sin_lo_que_dice_la_glosa` (verbo,
+  negación y fin de frase), `_VERBO_EN_LO_COPIADO`, `_NEGACION`,
+  `_CIERRA_LA_FRASE`, `_normal`.
 - `app/services/lo_que_pide_la_entidad.py`: `_PRESENTACION`,
   `_nombra_el_producto` y `_SERVICIO_DEL_RENGLON`.
 - `app/services/validador_dictamen.py`: `sin_email_contacto` solo con las
