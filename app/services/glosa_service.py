@@ -10312,12 +10312,27 @@ _COMO_VER_LOS_SOPORTES = (
 )
 
 
+def _el_escrito_afirma_soportes(dictamen: str) -> str:
+    """La frase del escrito (la argumentación, no los avisos) que afirma que un
+    soporte está en el expediente, o "" si no hay ninguna."""
+    from app.services.dictamen_secciones import argumentacion_html
+    from app.services.few_shot_gold import afirma_soportes
+
+    argumento = argumentacion_html(dictamen) or _sin_la_voz_del_motor(dictamen or "")
+    plano = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", argumento or "")).strip()
+    for frase in re.split(r"(?<=[.;])\s+", plano):
+        if afirma_soportes(frase):
+            return frase.strip()
+    return ""
+
+
 def _avisar_si_afirma_soportes_sin_probarlos(
     dictamen: str,
     codigo: str,
     texto_glosa: str,
     evidencia: str,
     sin_numero_de_factura: bool = False,
+    sin_soportes: bool = False,
 ) -> str:
     """Avisa cuando la respuesta a una glosa de soportes no señala el folio.
 
@@ -10328,8 +10343,30 @@ def _avisar_si_afirma_soportes_sin_probarlos(
         estaba ahí y no se citó. Es el caso que más duele.
       · NO hay evidencia y el dictamen igual afirma que se envió todo → eso
         es afirmar lo que no se probó.
+
+    09-10-2026 (batería 71cab92a; decisión de Yesid: «NO LISTO»). Con el
+    expediente vacío (`sin_soportes`), cualquier causal: 14 escritos LISTO
+    decían que los soportes «reposan» o «han sido integrados» en el expediente
+    cuando el motor no vio ninguno y él mismo anotaba «falta el soporte de la
+    causal». Mismo aviso, misma marca: queda NO LISTO.
     """
-    if not dictamen or not _glosa_es_de_soportes(codigo, texto_glosa):
+    if not dictamen:
+        return dictamen
+    if sin_soportes and not _PAT_CITA_UN_FOLIO.search(dictamen):
+        frase = _el_escrito_afirma_soportes(dictamen)
+        if frase:
+            logger.warning(
+                f"[SOPORTE-SIN-FOLIO] {codigo}: el escrito afirma un soporte y el motor no "
+                "vio ninguno."
+            )
+            return dictamen.rstrip() + (
+                "\n\n⚠ AFIRMA SIN PROBAR. El escrito dice que un soporte está en el "
+                f"expediente («{frase[:220]}») y el motor no vio ningún soporte de esta "
+                "factura. A la entidad le basta pedir el folio para ratificar la glosa. "
+                "Quite la afirmación o ubique el documento y nómbrelo con su folio antes "
+                "de radicar." + (_COMO_VER_LOS_SOPORTES if sin_numero_de_factura else "")
+            )
+    if not _glosa_es_de_soportes(codigo, texto_glosa):
         return dictamen
     if _PAT_CITA_UN_FOLIO.search(dictamen):
         return dictamen  # ya señala dónde está: nada que avisar
@@ -14856,6 +14893,30 @@ class GlosaService:
                                     ),
                                 }
                             )
+                        # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO
+                        # LISTO»): con el expediente vacío, el escrito que dice
+                        # que un soporte está ahí queda NO LISTO al final; se le
+                        # pide a la IA antes. La misma prueba del freno del final.
+                        if not tiene_pdf:
+                            from app.services.few_shot_gold import afirma_soportes
+
+                            if afirma_soportes(_arg):
+                                _bloq.append(
+                                    {
+                                        "regla": "afirma_soportes_sin_soportes",
+                                        "mensaje": (
+                                            "El escrito dice que un soporte está en el "
+                                            "expediente o que se adjuntó, y a este análisis no "
+                                            "se le adjuntó ningún soporte."
+                                        ),
+                                        "sugerencia": (
+                                            "No digas que un documento está, reposa, consta o "
+                                            "se adjuntó: nadie lo ha visto. Contesta con lo que "
+                                            "sí está en el caso y pide a la entidad que precise "
+                                            "qué soporte y qué folio echa de menos."
+                                        ),
+                                    }
+                                )
                         if not es_extemporanea:
                             try:
                                 from app.services.lo_que_pide_la_entidad import (
@@ -15006,6 +15067,7 @@ class GlosaService:
                                 "no_contesta_la_objecion",
                                 "hecho_clinico_sin_soporte",
                                 "regimen_propio_con_plan_eps",
+                                "afirma_soportes_sin_soportes",
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -17448,6 +17510,8 @@ class GlosaService:
                     sin_numero_de_factura=not str(
                         getattr(data, "numero_factura", "") or ""
                     ).strip(),
+                    # 09-10-2026: sin ningún soporte leído, en cualquier causal.
+                    sin_soportes=not tiene_pdf and modo_resp == "defender",
                 )
             except Exception as _e_sf:
                 logger.debug(f"[SOPORTE-SIN-FOLIO] aviso no aplicado: {_e_sf}")

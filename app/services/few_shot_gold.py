@@ -94,16 +94,36 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # La SO-G10 (01-10-2026, aprobado por Yesid): «EL PRESUNTO SOPORTE FALTANTE
     # PUEDE ENCONTRARSE EN FOLIO DISTINTO… O EN OTRA SECCIÓN DEL EXPEDIENTE».
     # Con el expediente vacío insinúa un documento que nadie ha visto.
-    r"|PUEDEN?\s+ENCONTRARSE\s+EN\s+[^.;]{0,40}?\b(?:FOLIOS?|SECCI[ÓO]N|EXPEDIENTE)\b)",
+    r"|PUEDEN?\s+ENCONTRARSE\s+EN\s+[^.;]{0,40}?\b(?:FOLIOS?|SECCI[ÓO]N|EXPEDIENTE)\b"
+    # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO LISTO»). Catorce
+    # escritos afirmaron los soportes con formas que esta lista no veía: «LOS
+    # SOPORTES … HAN SIDO INTEGRADOS / ESTÁN INTEGRADOS / SE ENCUENTRAN
+    # DISPONIBLES EN EL EXPEDIENTE», «FORMAN PARTE DEL EXPEDIENTE», «EN EL
+    # EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS…», «CUENTA CON LOS
+    # SOPORTES», «SE ADJUNTARON LOS DOCUMENTOS».
+    r"|INTEGRAD[OA]S?\s+(?:EN|AL)\s+(?:EL\s+)?EXPEDIENTE"
+    r"|(?:SE\s+ENCUENTRAN?|EST[ÁA]N?)\s+(?:(?:COMPLETAMENTE|DEBIDAMENTE)\s+)?"
+    r"(?:DISPONIBLES|PRESENTES)\s+EN\s+EL\s+EXPEDIENTE"
+    r"|DISPONIBLES\s+EN\s+EL\s+EXPEDIENTE"
+    r"|FORMAN?\s+PARTE\s+DEL\s+EXPEDIENTE"
+    r"|EN\s+EL\s+EXPEDIENTE(?:\s+INSTITUCIONAL)?\s+(?:SE\s+ENCUENTRAN?|OBRAN?|REPOSAN?|CONSTAN?)\b"
+    r"|CUENTA\s+CON\s+(?:LOS|LA\s+TOTALIDAD\s+DE\s+LOS)\s+SOPORTES"
+    r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b)",
     re.IGNORECASE,
 )
+# Lo que niega o lo que pide la entidad no es afirmarlo: «LOS SOPORTES NO SE
+# ENCUENTRAN EN EL EXPEDIENTE», «FALTAN DOCUMENTOS…». Se mira solo dentro de la
+# misma frase (09-10-2026).
+_RE_NIEGA_EL_DOCUMENTO = re.compile(r"\b(?:NO|SIN|NI|FALTAN?|AUSENCIA)\b", re.IGNORECASE)
 # Lo que usa esas palabras sin hablar de un documento del caso: el paciente
 # remitido desde otra institución, o algo incorporado en un anexo tarifario,
 # una resolución o el contrato.
 _RE_NO_ES_UN_DOCUMENTO = re.compile(
     r"^(?:REMITID[OA]S?\s+(?:DESDE|DE|POR|A)\b"
     r"|(?:INCORPORAD|REGISTRAD|DOCUMENTAD)[OA]S?\s+EN\s+(?:EL|LA)\s+"
-    r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO))",
+    # 09-10-2026: «REGISTRADO EN LA FACTURA HUS…» es la factura glosada, no un
+    # soporte (N22-1 de la batería 71cab92a).
+    r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO|FACTURA))",
     re.IGNORECASE,
 )
 
@@ -113,6 +133,9 @@ def afirma_soportes(argumento: str | None) -> bool:
     texto = argumento or ""
     for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto):
         if _RE_NO_ES_UN_DOCUMENTO.match(texto[m.start() : m.start() + 60]):
+            continue
+        delante = texto[max(0, m.start() - 25) : m.start()].rsplit(".", 1)[-1]
+        if _RE_NIEGA_EL_DOCUMENTO.search(delante):
             continue
         return True
     return False
