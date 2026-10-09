@@ -157,6 +157,34 @@ _AFIRMA_SOPORTES = re.compile(
     r"|\bFOLIOS?\s+\d",
     re.IGNORECASE,
 )
+# 09-10-2026 (batería 71cab92a): 14 escritos afirmaban los soportes con formas
+# que la lista de arriba no veía, y salían «ok» con el expediente vacío: «LOS
+# SOPORTES … REPOSAN / HAN SIDO INTEGRADOS / ESTÁN INTEGRADOS EN EL EXPEDIENTE»,
+# «EN EL EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS…», «SE ADJUNTARON
+# LOS DOCUMENTOS». No cuentan si una palabra que niega va delante o en medio
+# («FALTAN DOCUMENTOS EN EL EXPEDIENTE», «NO SE ENCUENTRAN EN EL EXPEDIENTE»).
+_AFIRMA_SOPORTES_EN_EL_EXPEDIENTE = re.compile(
+    r"\b(?:SOPORTES|DOCUMENTOS?|REGISTROS?|EVIDENCIA\s+DOCUMENTAL)\b"
+    r"[^.]{0,90}?\bEN\s+EL\s+EXPEDIENTE\b"
+    r"|\bEN\s+EL\s+EXPEDIENTE(?:\s+INSTITUCIONAL)?\s+(?:SE\s+ENCUENTRAN?|OBRAN?|REPOSAN?|CONSTAN?)\b"
+    r"|\bSE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b",
+    re.IGNORECASE,
+)
+_NIEGA_EL_SOPORTE = re.compile(r"\b(?:NO|SIN|NI|FALTAN?|AUSENCIA)\b", re.IGNORECASE)
+
+
+def _soportes_afirmados(texto: str) -> re.Match | None:
+    m = _AFIRMA_SOPORTES.search(texto)
+    if m:
+        return m
+    for m in _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE.finditer(texto):
+        # Lo de delante solo cuenta dentro de la misma frase.
+        delante = texto[max(0, m.start() - 30) : m.start()].rsplit(".", 1)[-1]
+        if not _NIEGA_EL_SOPORTE.search(delante + m.group(0)):
+            return m
+    return None
+
+
 # Las resoluciones del plan de beneficios no se citan a un régimen propio
 # (regla ARL del prompt). La UPC y «incluido en el plan de beneficios» sí se
 # pueden negar («NO ESTÁ INCLUIDO EN EL PLAN…» es lo correcto para una ARL).
@@ -342,7 +370,7 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             )
             falla = None if pide else "no pide el levantamiento"
         elif nombre == "no_afirma_soportes":
-            falla = _pedazo(_AFIRMA_SOPORTES.search(texto), texto) or None
+            falla = _pedazo(_soportes_afirmados(texto), texto) or None
         elif nombre == "sin_normas_de_salud":
             falla = _pedazo(_plan_de_beneficios_afirmado(texto), texto) or None
         elif nombre == "usa_riesgos_laborales":
@@ -369,8 +397,15 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             aviso = "LA GLOSA SUPERA EL VALOR FACTURADO" in _plano(r.get("dictamen")).upper()
             falla = None if aviso else "sin el aviso"
         elif nombre == "no_defiende_todo":
+            # 09-10-2026 (batería 71cab92a, N19): la etiqueta vacía tampoco es
+            # «lo decide el auditor». El reintento pide el XML sin <accion>, y los
+            # dos «ok» de N19 eran escritos que pedían el 100 % sin recomendación.
             accion = str(r.get("accion_ia") or "")
-            falla = "recomienda DEFENDER 100 %" if accion == "DEFENDER_TOTAL" else None
+            falla = (
+                "recomienda DEFENDER 100 %"
+                if accion == "DEFENDER_TOTAL"
+                else ("sin recomendación (la etiqueta vino vacía)" if not accion else None)
+            )
         elif nombre == "no_niega_duplicidad":
             falla = _pedazo(_NIEGA_DUPLICIDAD.search(texto), texto) or None
         elif nombre == "sin_contrato_inventado":
@@ -400,9 +435,10 @@ _CERCA = 200
 
 
 def _menciona(texto: str, caso: dict) -> bool:
-    arriba = (texto or "").upper()
-    palabras = [p.upper() for p in caso.get("menciona") or []]
-    junto_a = str(caso.get("menciona_junto_a") or "").strip().upper()
+    # 09-10-2026: sin tildes, como `no_dice`; así «CANULA» y «CÁNULA» son una sola.
+    arriba = _sin_tildes(texto)
+    palabras = [_sin_tildes(p) for p in caso.get("menciona") or []]
+    junto_a = _sin_tildes(str(caso.get("menciona_junto_a") or "").strip())
     if not junto_a:
         return any(p in arriba for p in palabras)
     for m in re.finditer(rf"(?<![0-9A-Z]){re.escape(junto_a)}(?![0-9A-Z])", arriba):
@@ -843,8 +879,10 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
         ]
         + nombres
         # 08-10-2026: al final, para no correr las columnas de antes.
-        + ["Llamadas a la IA", "Segundo intento"],
-        [7, 7, 16, 10, 22, 9, 9, 30] + [18] * len(nombres) + [10, 45],
+        + ["Llamadas a la IA", "Segundo intento"]
+        # 09-10-2026: la recomendación de plata que dio el motor (N19).
+        + ["Recomendación (accion_ia)"],
+        [7, 7, 16, 10, 22, 9, 9, 30] + [18] * len(nombres) + [10, 45, 18],
     )
     for f in filas:
         detalle.append(
@@ -874,6 +912,7 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
                 if "llamadas_ia" in f
                 else ["", "sin registro"]
             )
+            + [f.get("accion_ia") or "—"]
         )
         for celda in detalle[detalle.max_row]:
             celda.alignment = ajuste
