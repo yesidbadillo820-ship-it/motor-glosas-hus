@@ -910,7 +910,7 @@ cinco viñetas a reintento.**
     mismo grupo que ellos. Mientras dibuje, nada pesado en la terminal:
     ni la batería de pruebas, ni el navegador de prueba.
 
-**09-10-2026, 23:00 a 07:45: la tanda de Catalina, completa.**
+**08 al 09-10-2026, 23:00 a 07:45: la tanda de Catalina, completa.**
 - **Escogidas (8 de 9), cada una con su globo colocado sobre la imagen
   real:**
   - 2.1 s2143: se levanta entre humo y resplandor.
@@ -948,6 +948,87 @@ cinco viñetas a reintento.**
   programado, y se volvieron a armar.
 - A las 07:41 arrancaron los 13 reintentos de la tanda c, todos en modo
   rápido: unas 14,5 horas.
+
+**09-10-2026, 07:45 a 19:20: los reintentos de la tanda c; las «momias» y
+la luna de la 9.1. Van 35 de 40.**
+- **Escogidas (8 reintentos), cada una con su globo colocado sobre la
+  imagen real:**
+  - 1.1r s2115: la multitud de figuras calvas en filas que avanzan.
+    Venía de día y va con el acabado de noche del capítulo 1.
+  - 1.3r s2134: el aro de piedra con una luz que apenas se enciende. Va
+    de noche, pero con el resplandor bajo (fuerza 0,35 en vez de 0,9),
+    para que la luz siga débil, como pide el guion.
+  - 5.1r s2235: filas de Cambiantes con la cara de otros (se repiten la
+    anciana Nerea, un hombre de cara dura, mujeres de melena).
+  - 8.1r s2325: el líder retrocede entre humo negro. Esta vez sin el
+    sombrero de Catalina.
+  - 9.1r s2354: Musashi entre los Cambiantes, de noche (ver la luna,
+    abajo).
+  - 11.2r s2424: el líder de frente, contra el pretil del borde del
+    anillo, con los ojos encendidos.
+  - 12.2r s2454: el líder se deshace en un remolino de humo negro.
+  - 12.3r s2465: los guerreros de distintas épocas se miran sobre la
+    piedra agrietada, con la multitud detrás. Nadie se distingue como
+    Alejandro, Juana o Musashi: se lee como el grupo, que es lo que pide
+    la viñeta.
+  - Páginas completas: 1, 2, 4, 5, 6, 8, 9, 10 y 12. Faltan 3.1, 7.1,
+    11.1, 13.1 y 14.1.
+- **Las «momias»:** con mapa de composición, la 3.1r salió con maniquíes
+  sin cara y el cuerpo a rayas, como vendas de momia.
+  - **La causa:** el mapa se imponía. Tenía bordes escalonados y se
+    seguía con fuerza 0,5 hasta el 60 % del dibujo. Además, «envueltos en
+    tela gris» empujaba hacia las vendas.
+  - **El arreglo:** se aplicó a los reintentos con mapa que aún no se
+    dibujaban (5.1r, 9.1r, 11.1r, 12.3r y 14.1r). El mapa se suaviza y la
+    fuerza baja a 0,4 hasta el 45 %. «Momia, vendas, rayas, maniquí, sin
+    cara» pasan al negativo. Los mapas viejos quedaron respaldados.
+  - **Resultado comprobado:** la 5.1r, la 9.1r y la 12.3r salieron sin
+    momias.
+- **La 3.1 y la 11.1 van a un segundo reintento (r2):**
+  - 3.1r2: filas de calvos idénticos con la misma sonrisa en todas las
+    cabezas. Lleva el mapa más suave, con la primera fila más lejos, y la
+    fuerza en 0,35.
+  - 11.1r2: la 11.1r salió con cilindros blancos y el sombrero de
+    Catalina encima de uno. Cinco personajes en una viñeta son demasiado
+    para la IA, así que ahora se cuenta solo con el líder: acorralado,
+    visto desde arriba, con las hojas de todos apuntándole desde los
+    bordes. Va sin mapa.
+  - **Lección:** quitar «multiple views» del negativo parte la viñeta en
+    franjas. Ese término se queda siempre.
+- **La luna de la 9.1:** la imagen buena traía una luna en el cielo, y el
+  guion no la tiene.
+  - Ampliar la imagen para sacarla cortaba los Cambiantes de los lados.
+  - Se escribió `cap2/acabado/tapar_luna.py`. Tapa el disco con el tono
+    del mismo cielo, calculado columna por columna entre arriba y abajo
+    de la luna, y le copia la textura de rayado de un pedazo de cielo
+    vecino.
+  - Las dos primeras versiones dejaban el disco a la vista; la tercera ya
+    no.
+  - La original sigue intacta (`..._gris.png`) y la retocada es
+    `..._retoque.png`. `decisiones_vinetas.json` lo dice con
+    `"acabado": "retoque"`.
+- **Herramientas nuevas del capítulo 2:**
+  - `paginas/taller/sincronizar_escogidas.py` pasa lo escogido en
+    `decisiones_vinetas.json` a `escogidas.json`, con los reintentos (r,
+    r2) y los acabados. Primero buscaba los reintentos en una carpeta
+    aparte; se arregló, porque viven en la misma carpeta con «r» en el
+    nombre.
+  - `paginas/taller/cuadricula.py` pone una cuadrícula sobre la imagen
+    escogida para medir a ojo dónde están las caras y dónde va el globo.
+  - En `armar_maqueta_cap2.py`, `medida(...)` marca las zonas medidas
+    sobre la imagen real. El armador ya no las avisa como «estimadas».
+  - La puesta en escena de la versión viva del capítulo 2 está en
+    `cap2/viva/puesta_en_escena.py`. Lleva:
+    - en la 1.1, la marcha que avanza con arena;
+    - en la 1.3, la luz débil y lenta;
+    - en la 6.2 y la 6.3, la luz que respira;
+    - en la 9.3, el destello de la katana;
+    - en la 10.1, el aire caliente;
+    - de fondo, el viento del capítulo 1.
+- La revisión del armador da 1 aviso: el globo de la 7.1, que todavía no
+  tiene imagen.
+- **Lo que sigue dibujándose:** 13.1r (ahora), 14.1r, 7.1r, 3.1r2 y
+  11.1r2. Son unas 6 horas y terminan hacia la 1 de la mañana.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
