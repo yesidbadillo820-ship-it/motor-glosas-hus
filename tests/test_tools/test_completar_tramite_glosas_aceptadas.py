@@ -212,8 +212,10 @@ def _guardar_con_resultados(wb, ruta, resultados):
         nombre = f"xl/worksheets/sheet{indice + 1}.xml"
         xml = partes[nombre].decode("utf-8")
         for ref, valor in celdas.items():
+            # openpyxl deja la celda vacía como «<v />» o, con lxml instalado,
+            # como «<v></v>» (09-10-2026: en el contenedor salía la segunda).
             xml, n = re.subn(
-                rf'(<c r="{ref}"[^>]*>\s*<f>[^<]*</f>)\s*<v\s*/>',
+                rf'(<c r="{ref}"[^>]*>\s*<f>[^<]*</f>)\s*(?:<v\s*/>|<v>\s*</v>)',
                 rf"\g<1><v>{valor}</v>",
                 xml,
             )
