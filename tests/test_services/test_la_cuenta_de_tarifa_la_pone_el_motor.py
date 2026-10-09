@@ -306,12 +306,16 @@ class TestLaCuentaNoConcluyeDeMas:
 # ═══════════════════════════════════════════════════════════════════════
 
 
-def _ejemplos(Sesion, eps: str, glosa: str, codigo: str = "TA0801") -> list[str]:
+def _ejemplos(
+    Sesion, eps: str, glosa: str, codigo: str = "TA0801", *, con_cuenta: bool = False
+) -> list[str]:
     from app.services.few_shot_gold import obtener_ejemplos_gold
 
     db = Sesion()
     try:
-        ejemplos = obtener_ejemplos_gold(db, eps, codigo, texto_glosa=glosa)
+        ejemplos = obtener_ejemplos_gold(
+            db, eps, codigo, texto_glosa=glosa, el_motor_pone_la_cuenta=con_cuenta
+        )
     finally:
         db.close()
     return [e["argumento"] for e in ejemplos]
@@ -326,7 +330,11 @@ class TestLasPlantillasDeTarifa:
         assert _BANCO["TA-G02"][:80] not in [e[:80] for e in ejemplos]
 
     def test_sin_contrato_siguen(self, banco_hus):
-        ejemplos = _ejemplos(banco_hus, "SANITAS", B25)
+        """Lo que se mide es el filtro del contrato. 09-10-2026 (batería
+        71cab92a): la TA-G01 afirma «CORRESPONDE EXACTAMENTE A LA TARIFA» sin
+        cifra, y sin la cuenta del motor el freno de la tarifa la aparta; por
+        eso aquí el motor sí pone la cuenta."""
+        ejemplos = _ejemplos(banco_hus, "SANITAS", B25, con_cuenta=True)
         assert _BANCO["TA-G01"][:80] in [e[:80] for e in ejemplos]
 
 

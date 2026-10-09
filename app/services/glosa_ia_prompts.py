@@ -2482,7 +2482,18 @@ def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
     bloque_calculo = ""
     if prefijo.upper() == "TA":
         factor = contrato.get("factor", 1.0)
-        if factor < 1.0:
+        if contrato.get("_tarifa_indeterminada"):
+            # 09-10-2026 (batería 71cab92a, C07): sin la fecha del servicio la
+            # ficha trae factor 1.00 porque mientras tanto se liquida a SOAT
+            # pleno, no porque no haya contrato. La versión de abajo («Sin
+            # contrato pactado… el descuento carece de soporte contractual») le
+            # hacía afirmar a la IA justo lo que no se sabe.
+            bloque_calculo = """
+CALCULADORA TARIFARIA OBLIGATORIA:
+- Falta la fecha del servicio: no se sabe qué contrato ni qué tarifa regían ese día. Mientras no se conozca, se liquida a SOAT PLENO (Manual Tarifario SOAT 2026 — Circular 047/2025 MinSalud, UVB 2026 = $12.110), SIN descuentos.
+- NO afirmes que hay o que no hay contrato pactado, ni que el descuento de la EPS tiene o no tiene respaldo en un contrato: sin la fecha no se sabe.
+"""
+        elif factor < 1.0:
             bloque_calculo = """
 CALCULADORA TARIFARIA OBLIGATORIA (USA EN EL ARGUMENTO):
 - Marco normativo       : Manual SOAT 2026 — Circular 047/2025 MinSalud (tarifas en UVB)
@@ -3195,6 +3206,13 @@ def _codigo_del_ejemplo(codigo: str | None) -> str:
     """El código de la glosa para los ejemplos del prompt; el marcador solo si no se sabe."""
     cod = str(codigo or "").strip().upper()
     return cod if re.fullmatch(r"[A-Z]{2}\d{2,4}", cod) else "[CÓDIGO DE GLOSA]"
+
+
+# 09-10-2026 (batería 71cab92a): lo que la IA recibe en los renglones Contrato,
+# Vigencia y Tarifa cuando falta la fecha del servicio (ver `build_user_prompt`).
+# `analizar` lo reconoce en las casillas <contrato> y <tarifa> de la respuesta:
+# ahí la IA no afirmó nada, solo devolvió lo que se le dio.
+NO_AFIRMAR_SIN_FECHA = "NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)"
 
 
 def build_user_prompt(
@@ -4384,15 +4402,44 @@ def build_user_prompt(
     # Si la EPS lo revisa, tumba la respuesta entera. Ahora el renglón se
     # llama por lo que es y la prohibición va escrita.
     _etiqueta_contrato = "Contrato vigente "
-    if contrato.get("_vigencia_vencida"):
-        _etiqueta_contrato = "Contrato (VENCIDO)"
+    _vigencia_contrato = contrato.get("vigencia", "—")
+    # 09-10-2026 (batería 71cab92a, C07) — SIN LA FECHA DEL SERVICIO NO HAY
+    # CONTRATO NI TARIFA QUE AFIRMAR.
+    #
+    # La ficha sin fecha («CONTRATO CON VIGENCIA TERMINADA: …», «TARIFA NO
+    # DETERMINADA — …») es el texto del recuadro del papel, y entraba aquí como
+    # dato. El molde del párrafo 1 (la tarifa pactada en el contrato vigente
+    # entre tal y tal fecha) y el de la petición (con base en el contrato
+    # vigente) le piden a la IA llenar justo esos huecos, y los llenaba con la
+    # ficha: seis escritos LISTO de la batería dijeron «VIGENTE EN EL MOMENTO DE
+    # LA PRESTACIÓN», «VENCIDO EN EL PERIODO DE ATENCIÓN» o «FACTURADO CONFORME A
+    # LA TARIFA NO DETERMINADA», sin que nadie supiera qué contrato regía.
+    #
+    # Los moldes viven en SYSTEM_BASE, que es igual para todas las glosas (así se
+    # aprovecha la memoria del proveedor) y con fecha siguen haciendo falta: no
+    # se tocan. La orden de quitar esos huecos va aquí, con los datos del caso,
+    # y sin repetir las palabras que no se quieren en el escrito. El recuadro
+    # del papel sigue con la ficha (`analizar` pisa con ella <contrato> y
+    # <tarifa>) y el aviso «FALTA LA FECHA DEL SERVICIO» le dice al auditor qué
+    # completar.
+    #
+    # Reemplaza la nota del 25-08 («Contrato (VENCIDO)», «nómbralo como el que
+    # rigió la relación»): esa ficha solo se arma cuando falta la fecha, y sin
+    # fecha no se sabe si el contrato regía o no.
+    if contrato.get("_tarifa_indeterminada") or contrato.get("_vigencia_vencida"):
+        _etiqueta_contrato = "Contrato         "
+        numero_contrato = tarifa = _vigencia_contrato = NO_AFIRMAR_SIN_FECHA
         _nota_contrato = (
-            "\n  ⚠ PROHIBIDO afirmar que este contrato está vigente, que "
-            "«permanece vigente» o que «se encuentra en ejecución»: su vigencia "
-            "YA TERMINÓ. Puedes nombrarlo como el contrato que rigió la relación, "
-            "pero NO como fundamento de una tarifa pactada hoy. Si el servicio se "
-            "prestó mientras estuvo vigente, dilo condicionado a la fecha del "
-            "servicio; si no consta la fecha, pídela en vez de afirmar cobertura."
+            "\n  ⚠ FALTA LA FECHA DEL SERVICIO: sin ella no se sabe qué contrato ni qué "
+            "tarifa regían. En el <argumento> NO escribas número de contrato, ni que un "
+            "contrato está vigente o vencido, ni que no lo hay, ni qué tarifa se pactó o "
+            "si está determinada: el recuadro del papel lleva la ficha contractual. En "
+            f"<contrato> y <tarifa> escribe «{NO_AFIRMAR_SIN_FECHA}».\n"
+            "  En este caso el párrafo de identificación termina en el valor facturado "
+            "(«…FACTURADO A [VALOR FACT].»), sin la frase de la tarifa ni la del "
+            "contrato, y la petición final es «POR LO EXPUESTO Y CON BASE EN [norma1, "
+            "norma2 si aplica], SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.», sin nombrar "
+            "contrato. Defiende la glosa con los hechos y las normas."
         )
 
     # Regla de oro para la IA: los datos del BLOQUE 1 son AUTORITATIVOS.
@@ -4406,7 +4453,7 @@ def build_user_prompt(
 • Tipo de glosa     : {nombre_tipo} ({codigo})
 • Entidad pagadora  : {eps}
 • {_etiqueta_contrato} : {numero_contrato}{_nota_contrato}
-• Vigencia contrato : {contrato.get("vigencia", "—")}
+• Vigencia contrato : {_vigencia_contrato}
 • Tarifa pactada    : {tarifa}
 • {_etiqueta_codigo:<18}: {cups}  ← USA ESTE CÓDIGO, no el que la EPS mencione como alternativa{_nota_cups}
   ⚠ DOS LETRAS + 4 DÍGITOS (TA, SO, FA, CO, CL, PE, AU, IN, ME, SE, EX, SA, RE

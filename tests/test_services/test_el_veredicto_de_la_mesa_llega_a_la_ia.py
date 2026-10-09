@@ -40,11 +40,15 @@ from app.services.few_shot_gold import obtener_ejemplos_gold
 
 _TOOLS = Path(__file__).resolve().parents[2] / "tools"
 
+# 09-10-2026 (batería 71cab92a): el dictamen aprobado trae su cuenta («citó el
+# anexo con la liquidación», dice la nota de la mesa). Sin la cifra, «corresponde
+# exactamente a la tarifa pactada» es lo que el freno de la tarifa bloquea, y el
+# selector ya no sirve como ejemplo un escrito que el freno bloquearía.
 _DICTAMEN = (
     "<h4>ARGUMENTACIÓN JURÍDICA</h4> ESE HUS NO ACEPTA LA GLOSA TA0801 por "
     "cuanto el valor facturado corresponde exactamente a la tarifa pactada en "
-    "el anexo tarifario del contrato S-13-1-03-1-04958, liquidada a la UVB "
-    "vigente menos el cinco por ciento. Se adjunta la liquidación renglón por "
+    "el anexo tarifario del contrato S-13-1-03-1-04958, liquidada a 90,57 UVB "
+    "vigentes menos el cinco por ciento. Se adjunta la liquidación renglón por "
     "renglón y se solicita el levantamiento total de la glosa."
 )
 

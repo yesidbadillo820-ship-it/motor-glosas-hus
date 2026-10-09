@@ -72,10 +72,16 @@ PERFILES_EPS: dict[str, dict] = {
             "marco del régimen: se citan por su nombre, sin número de artículo "
             "(no tienes su texto). No aplica T-760/2008."
         ),
+        # 09-10-2026 (batería 71cab92a, C07): aquí iba el número del contrato
+        # 440-DIGSA/DMBUG-2025, que venció el 30-07-2026 (y en la Policía el
+        # 068-5-200004-26, vencido el 15-08-2026). La IA lo recibía con la
+        # orden de citarlo aunque la ficha dijera que falta la fecha o que ese
+        # día no había contrato. El contrato que rige lo pone la ficha por fecha.
         "tactica_recomendada": (
-            "Referencia explícita al contrato interadministrativo 440-DIGSA/"
-            "DMBUG-2025, Dec. 1795/2000, Acuerdo 002/2001 FF.MM. Tono formal "
-            "institucional entre entidades estatales."
+            "Si el BLOQUE 1 (DATOS DEL CASO) trae número de contrato, refiérelo; "
+            "si dice NO AFIRMAR o SIN CONTRATO, no nombres contrato. Dec. "
+            "1795/2000, Acuerdo 002/2001 FF.MM. Tono formal institucional entre "
+            "entidades estatales."
         ),
         "evitar": "Citar jurisprudencia de EPS (T-760/2008) — no aplica.",
         "cierre_preferido": "solicitud de conciliación interadministrativa",
@@ -87,8 +93,9 @@ PERFILES_EPS: dict[str, dict] = {
             "particularidades: UVB y Resoluciones específicas (00011/2025)."
         ),
         "tactica_recomendada": (
-            "Referencia al contrato 068-5-200004-26, Res. 00011/2025, Ley "
-            "352/1997. Tono formal institucional."
+            "Si el BLOQUE 1 (DATOS DEL CASO) trae número de contrato, refiérelo; "
+            "si dice NO AFIRMAR o SIN CONTRATO, no nombres contrato. Res. "
+            "00011/2025, Ley 352/1997. Tono formal institucional."
         ),
         "evitar": "Confundir con normativa de EPS regulares.",
         "cierre_preferido": "solicitud conciliación interadministrativa",

@@ -167,7 +167,9 @@ class TestEstaEnchufadoDeVerdad:
     FUENTE = Path("app/services/glosa_service.py").read_text(encoding="utf-8")
 
     def test_va_de_ultimas_en_el_prompt(self):
-        i_reclamo = self.FUENTE.index("_reclamo = lo_que_echa_de_menos(texto_base)")
+        # 09-10-2026: `texto_ia` es la glosa entera, o el tramo del código
+        # principal cuando los demás códigos tienen su propia sección.
+        i_reclamo = self.FUENTE.index("_reclamo = lo_que_echa_de_menos(texto_ia)")
         i_user = self.FUENTE.index("user_prompt = build_user_prompt(")
         assert i_reclamo < i_user
         assert "instruccion_para_la_ia(_reclamo)" in self.FUENTE

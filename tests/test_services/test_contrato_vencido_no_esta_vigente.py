@@ -103,25 +103,51 @@ class TestNoSeTocaLoQueEstaBien:
 
 
 class TestElPromptYaNoSeContradice:
-    def test_el_renglon_cambia_de_nombre_cuando_vencio(self):
-        import io
+    """09-10-2026 (batería 71cab92a, C07): la ficha vencida solo se arma cuando
+    falta la fecha del servicio, y sin fecha no se sabe si el contrato regía.
+    El renglón ya no lleva el contrato vencido para que la IA lo nombre: lleva
+    «NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)», con la prohibición escrita y lo
+    que se escribe en su lugar. Antes se leía el código fuente; ahora se mira el
+    prompt que de verdad recibe la IA. Ya no se le pide que «pida la fecha» en
+    el escrito: desde el 07-10 eso lo avisa el motor, no el papel (GL-4895).
+    Detalle en `test_sin_fecha_la_ia_no_recibe_contrato_ni_tarifa.py`.
+    """
 
-        prompts = io.open("app/services/glosa_ia_prompts.py", encoding="utf-8").read()
-        assert '_etiqueta_contrato = "Contrato (VENCIDO)"' in prompts
-        assert "• Contrato vigente  : {numero_contrato}" not in prompts, (
-            "el renglón volvió a llamarse «vigente» pase lo que pase"
+    @pytest.fixture
+    def prompt(self, monkeypatch):
+        import app.services.glosa_ia_prompts as prompts
+
+        monkeypatch.setattr(
+            prompts,
+            "get_contrato",
+            lambda eps, *a, **k: {
+                "numero": "CONTRATO CON VIGENCIA TERMINADA: 440-DIGSA/DMBUG-2025.",
+                "tarifa": "TARIFA NO DETERMINADA — sin la fecha del servicio no se puede afirmar.",
+                "vigencia": "N/A",
+                "factor": 1.0,
+                "_vigencia_vencida": True,
+                "_tarifa_indeterminada": True,
+            },
+        )
+        return prompts.build_user_prompt(
+            "TA0201 - SE GLOSA LA TARIFA - VALOR OBJETADO: $ 100.000",
+            "",
+            "TA0201",
+            "DISPENSARIO MEDICO",
+            valor_objetado="$ 100.000",
         )
 
-    def test_lleva_la_prohibicion_escrita(self):
-        import io
+    def test_el_renglon_cambia_de_nombre_cuando_vencio(self, prompt):
+        bloque_1 = prompt.split("REGLA CRÍTICA DE DATOS")[0]
+        assert "Contrato vigente" not in bloque_1, (
+            "el renglón volvió a llamarse «vigente» con un contrato vencido"
+        )
+        assert "440-DIGSA/DMBUG-2025" not in prompt
 
-        prompts = io.open("app/services/glosa_ia_prompts.py", encoding="utf-8").read()
-        assert "PROHIBIDO afirmar que este contrato está vigente" in prompts
+    def test_lleva_la_prohibicion_escrita(self, prompt):
+        assert "NO escribas número de contrato, ni que un contrato está vigente o vencido" in prompt
 
-    def test_le_dice_que_hacer_en_vez_de_solo_prohibir(self):
+    def test_le_dice_que_hacer_en_vez_de_solo_prohibir(self, prompt):
         """Una prohibición sin salida deja a la IA sin qué escribir."""
-        import io
-
-        prompts = io.open("app/services/glosa_ia_prompts.py", encoding="utf-8").read()
-        assert "condicionado a la fecha" in prompts
-        assert "pídela en vez de afirmar cobertura" in prompts
+        assert "«…FACTURADO A [VALOR FACT].»" in prompt
+        assert "Defiende la glosa con los hechos y las normas" in prompt

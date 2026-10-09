@@ -58,7 +58,9 @@ class TestElTarifarioSeConsultaConElCupsYNoConElRadicado:
         from pathlib import Path
 
         fuente = Path("app/services/glosa_service.py").read_text(encoding="utf-8")
-        assert "contexto_de_los_cups_del_texto(texto_base)" in fuente
+        # 09-10-2026: `texto_ia` es la glosa entera, o el tramo del código
+        # principal cuando los demás códigos tienen su propia sección.
+        assert "contexto_de_los_cups_del_texto(texto_ia)" in fuente
         assert 'm_cups = _re_ta.search(r"\\b(\\d{4,7}[A-Z]?\\d*)\\b", texto_base)' not in fuente
 
 
