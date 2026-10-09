@@ -10,7 +10,7 @@
 
 ---
 
-## ⚠️ Estado actual (27-ago-2026) — leer antes que el resto
+## ⚠️ Estado actual (09-oct-2026) — leer antes que el resto
 
 Este documento se escribió el 27 de julio describiendo el módulo tal como
 estaba ese día. **Desde entonces el módulo evolucionó bastante**, a partir de
@@ -26,6 +26,11 @@ cambió respecto de lo que se lee más abajo:
 | Solo se avisaba si la suma no cuadraba | **Columna nueva de novedad** con dos chequeos: diferencia de plata, y texto del acta descuadrado con su propio valor |
 | Solo llenaba filas totalmente vacías | Modo **`--rehacer`** para reprocesar filas de tipo ACTA ya diligenciadas |
 | Lector de pesos propio | Usa **`tools/_dinero.py`**, el lector compartido de los bots |
+| — | **(15-sep) Columna «GESTOR DEL ACTA»** pegada a la respuesta, sacada de la hoja CONCILIACIONES REALIZADAS (K = gestor, M = acta) |
+| Se leía el texto de las celdas tal cual | **(09-oct) Las fórmulas se leen por su resultado.** El acta 869 traía el VALOR ACEPTADO como `=E9917` y se leía como $9.917 en vez de $293.792. Si una fórmula no trae resultado guardado, la corrida se detiene |
+| Toda diferencia nota/acta salía igual | **(09-oct) Saneamiento explicado:** si la nota dice «SE ACREDITA $X LA DIFERENCIA ESTÁ APLICADA COMO SANEAMIENTO» y $X es lo acreditado, la novedad lo dice. Sep-2026: 40 notas del Departamento de Santander |
+| El chequeo de redacción miraba solo la primera cifra | **(09-oct)** También cuadra si las cifras que siguen a «ACEPTA» suman el valor. En toda la circularización solo dejó de marcar 5 renglones, los 5 correctos |
+| — | **(09-oct)** El reporte avisa la **fecha** de la fila que no coincide con la circularización y el **acta sin gestor** |
 
 **El Anexo A ya está regenerado con el código actual.** Las secciones §3 y §4
 describen el diseño de julio: la arquitectura por capas y la cascada de
