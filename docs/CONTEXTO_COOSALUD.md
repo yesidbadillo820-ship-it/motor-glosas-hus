@@ -59,6 +59,11 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
      - `D:\USUARIO CARTERA\Downloads\DGReport.xlsx`: 86 MB, va de HUS377248
        a HUS558165, pero viene recortada por el tope de filas de Excel.
 
+     **Hueco:** de HUS364814 a HUS377247 (marzo y abril de 2025) no hay base
+     en el PC. De ahí eran 11 de las 12 facturas del paquete del 09-10 que se
+     quedaron sin código. La 12.ª, HUS356346, cae dentro del rango de
+     `DGReport2025coosalud` pero no viene en ella.
+
      Se dan las RUTAS COMPLETAS en el comando de `filtrar_base_dgh.py
      --lista`, nunca rutas de ejemplo. Lo que la base no cubra se pide bajar
      de DGH por rango de fechas.
