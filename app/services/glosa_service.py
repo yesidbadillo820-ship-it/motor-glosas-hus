@@ -3776,10 +3776,27 @@ def _ejemplos_que_no_contradicen_el_contrato(
 #     ajusta», y no estaba en la lista.
 # Las dos formas afirman lo mismo: que el valor facturado es el de la tarifa.
 # Quien lo afirma tiene que exhibir la cuenta.
+# 09-10-2026 (batería 71cab92a): N22-2 copió la plantilla TA-G06 —«LA TARIFA
+# APLICADA AL ÍTEM FACTURADO CORRESPONDE EXACTAMENTE A LA VIGENTE…»— sin una
+# sola cifra, y el patrón no la vio por tres huecos:
+#   · el adverbio entre el verbo y la preposición («CORRESPONDE EXACTAMENTE A»);
+#   · la «L» de «AL» después de CORRESPONDE y de SE AJUSTA (el mismo hueco que
+#     el 16-09 se tapó para CONFORME);
+#   · el orden con el sujeto primero: «LA TARIFA … CORRESPONDE A».
+# El selector de plantillas le pregunta a este mismo patrón, así que con él
+# tampoco se sirven la TA-G01 ni la TA-G06 cuando el motor no tiene la cuenta.
+# Un «NO» delante del verbo es negar, no afirmar: «LA TARIFA PACTADA NO SE
+# AJUSTA A LA NORMATIVA» (b1009, N16-3) no se frena.
+_VERBO_DE_CONFORMIDAD = (
+    r"(?:SE\s+AJUSTA(?:\s+\w+MENTE)?\s+AL?|CORRESPONDE(?:\s+\w+MENTE)?\s+(?:AL?|CON)"
+    r"|COINCIDE(?:\s+\w+MENTE)?\s+CON)\b"
+)
 _RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
-    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON"
-    r"|CONFORME\s+AL?\b|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
-    r"(?:\W+\w+){0,6}?\W*TARIFA",
+    r"(?<!\bNO\s)(?:" + _VERBO_DE_CONFORMIDAD + r"|CONFORME\s+AL?\b"
+    r"|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
+    r"(?:\W+\w+){0,6}?\W*TARIFA"
+    # El sujeto primero, sin cruzar el punto y sin un «NO» en medio.
+    r"|\bTARIFAS?\b(?:[^\w.;:]+(?!NO\b)\w+){0,6}?[^\w.;:]+" + _VERBO_DE_CONFORMIDAD,
     re.IGNORECASE,
 )
 # Rastro de que alguien hizo la cuenta. Ojo: nombrar la UVB NO es hacer una
@@ -3901,6 +3918,27 @@ def _cifras_de(texto: str) -> set[str]:
     return {d for m in _RE_CIFRA_SUELTA.findall(texto or "") if (d := _solo_digitos(m))}
 
 
+# 09-10-2026 (batería 71cab92a): de la liquidación solo cuentan las cifras de la
+# cuenta —los pesos y las UVB o SMDLV—. El bloque del tarifario trae también el
+# año («Valor oficial 2026»), el código del servicio («código IPS 883101H») y el
+# número de las resoluciones («054», «124»), y con esas coincidencias el aviso
+# se apagaba: en N17-1 lo único en común era «2026» y en N22-1 era «871121»; el
+# escrito no traía la cuenta y al auditor nadie se lo dijo.
+_RE_CIFRA_DE_LA_CUENTA = re.compile(
+    r"\$\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:UVB|SMDLV)\b",
+    re.IGNORECASE,
+)
+
+
+def _cifras_de_la_cuenta(liquidacion: str) -> set[str]:
+    """Los pesos y las UVB/SMDLV de la liquidación; sin años, códigos ni resoluciones."""
+    return {
+        d
+        for m in _RE_CIFRA_DE_LA_CUENTA.finditer(liquidacion or "")
+        if (d := _solo_digitos(m.group(1) or m.group(2)))
+    }
+
+
 def _la_liquidacion_calculada_no_aparece(argumento: str, texto_glosa: str, codigo: str) -> str:
     """Motivo de bloqueo si el motor liquidó el CUPS y el escrito no lo muestra.
 
@@ -3922,7 +3960,7 @@ def _la_liquidacion_calculada_no_aparece(argumento: str, texto_glosa: str, codig
         return ""
     if len({m.group(0).replace(" ", "") for m in _RE_UN_MONTO.finditer(texto)}) >= 2:
         return ""
-    if _cifras_de(liquidacion) & _cifras_de(texto):
+    if _cifras_de_la_cuenta(liquidacion) & _cifras_de(texto):
         return ""
     return (
         "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA. El tarifario oficial "
