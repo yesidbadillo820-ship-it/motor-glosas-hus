@@ -56,6 +56,18 @@
   - «menciona» sin tildes;
   - «no_afirma_soportes» ve las 14 formas.
 
+**La revisión en contra** (un revisor por cada agente) encontró 6 cosas reales, todas corregidas con su prueba:
+- La cobertura también actuaba en otras causales: ahora solo en la de cobertura.
+- El freno de tarifa:
+  - tomaba «…TARIFA PACTADA TAMPOCO SE AJUSTA…» del dictamen directo como afirmación;
+  - cruzaba la coma («…EN TARIFA, DADO QUE EL ÍTEM FACTURADO CORRESPONDE A…»);
+  - caía sobre el texto fijo del match perfecto cuando no se pudo leer lo objetado.
+- La autocrítica, con el CUPS verificado, corría sobre más escritos: ahora solo si el escrito lo trae.
+- La marca «NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)» podía llegar al papel: ahora deja el escrito NO LISTO.
+- Los perfiles del Dispensario y la Policía ya no piden un contrato sin fecha.
+
+**Control local VERDE: 17.484 pruebas.** Para llegar ahí hubo que arreglar una prueba del #940 (otro chat, glosas aceptadas) que también salía ROJO en motor-glosas sin ningún cambio. La prueba buscaba la celda vacía como «<v />», y openpyxl 3.1.5 con lxml la escribe «<v></v>». Solo cambió el ayudante de la prueba; el bot quedó igual.
+
 **Visto y no tocado (es de otros chats):** la misma nota del silencio positivo sigue en `tools/responder_glosas_fomag.py`, `tools/consolidar_coosalud.py`, `tools/plantillas/subsanacion_HUS.txt` y los textos de Salud Total.
 
 #### PENDIENTE
