@@ -92,6 +92,25 @@ archivos sí.
   - las fechas del AP repartidas por código;
   - la fecha de 2026 con el RIPS en TXT (decisión de Cartera).
 
+**Otra factura del mismo paciente: HUS573286 (09-10, US573286.zip).** Yesid preguntó si «esto ya se corrigió». **No es la misma factura.** Es la HUS573286 del mismo paciente y también de Positiva ARL (contrato 000525-2017), por otra hospitalización: del 14/12/2024 al 24/01/2025. El Excel es `REVISION_RIPS_HUS573286.xlsx`.
+- **Está bien:**
+  - cuadra el valor ($108.238.884);
+  - el CT cuenta bien;
+  - las fechas están dentro del período y el AP va repartido por día;
+  - los códigos tienen su cero;
+  - el ámbito es hospitalario;
+  - el oxígeno ya cabe en el campo.
+- **Error nuevo, que el validador rechaza:** el AH dice la factura **HUS346538**, no HUS573286.
+- **Repite lo de la HUS573099:**
+  - el código 2415 de la entidad (el validador lo rechaza);
+  - el oxígeno con V03AN01, que no es CUM;
+  - la fecha de 2026 con el RIPS en TXT (decisión de Cartera).
+- **Para revisar:**
+  - la causa externa: «1» en el AC (el campo es de 2 caracteres) y 13 en el AH, aunque paga la ARL;
+  - los diagnósticos distintos: Z018, S069 y R104 (médico auditor);
+  - 33 consultas con la fecha del egreso;
+  - 42 días cobrados por 41 noches, con dos tarifas del 129A01.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
