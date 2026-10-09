@@ -1017,3 +1017,76 @@ def test_un_reintento_que_revento_no_se_resta_dos_veces():
     ]
     dice = pia.segundo_intento(llamadas, ["Retry IA por validación falló: 429"])
     assert "se pidió 2 veces: mejoró en 1, no mejoró en 0, falló en 1" in dice
+
+
+def _repo_con_un_commit(tmp_path):
+    import subprocess
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*a):
+        return subprocess.run(
+            ["git", "-C", str(repo), *a], check=True, capture_output=True, text=True
+        ).stdout
+
+    git("init", "-q")
+    (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
+    git("add", "a.py")
+    git("-c", "user.name=prueba", "-c", "user.email=prueba@ejemplo.invalid", "commit", "-qm", "a")
+    return repo, git("rev-parse", "HEAD").strip()
+
+
+def _medir():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "medir_bateria_sin_ia_sello2", RAIZ / "tools" / "medir_bateria_sin_ia.py"
+    )
+    medir = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(medir)
+    return medir
+
+
+def test_si_git_no_responde_el_commit_sale_de_la_carpeta_git(tmp_path, monkeypatch):
+    """09-10-2026: la batería del PC salió con «Código del motor: no se pudo
+    saber» sin decir por qué. Si git contesta con un error (aquí, el de un
+    repositorio a nombre de otra cuenta), el commit se lee de .git y se dice."""
+    import subprocess
+
+    repo, commit = _repo_con_un_commit(tmp_path)
+    medir = _medir()
+    error = "fatal: detected dubious ownership in repository at 'C:/motor-glosas/repo'"
+
+    def git_que_falla(*a, **k):
+        return subprocess.CompletedProcess(a, 128, stdout="", stderr=error + "\nmás detalle")
+
+    monkeypatch.setattr(subprocess, "run", git_que_falla)
+    sello = pia.sello_del_codigo(repo)
+    assert sello.startswith(commit[:8]) and "dubious ownership" in sello
+    assert medir._commit(repo) == sello
+    assert pia.etiqueta_del_codigo(sello) == commit[:8]
+
+
+def test_sin_git_instalado_tambien_se_lee_la_carpeta(tmp_path, monkeypatch):
+    import subprocess
+
+    repo, commit = _repo_con_un_commit(tmp_path)
+    medir = _medir()
+
+    def sin_git(*a, **k):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", sin_git)
+    assert pia.sello_del_codigo(repo).startswith(commit[:8])
+    assert medir._commit(repo) == pia.sello_del_codigo(repo)
+
+
+def test_sin_git_ni_carpeta_git_no_inventa_un_sello(tmp_path, monkeypatch):
+    import subprocess
+
+    def sin_git(*a, **k):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(subprocess, "run", sin_git)
+    assert pia.sello_del_codigo(tmp_path) == ""
