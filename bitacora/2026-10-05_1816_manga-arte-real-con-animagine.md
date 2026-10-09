@@ -910,6 +910,45 @@ cinco viñetas a reintento.**
     mismo grupo que ellos. Mientras dibuje, nada pesado en la terminal:
     ni la batería de pruebas, ni el navegador de prueba.
 
+**09-10-2026, 23:00 a 07:45: la tanda de Catalina, completa.**
+- **Escogidas (8 de 9), cada una con su globo colocado sobre la imagen
+  real:**
+  - 2.1 s2143: se levanta entre humo y resplandor.
+  - 2.2 s2152: evalúa la emboscada.
+  - 2.3 s2161: avanza pidiendo un arma.
+  - 7.2 s2302: la mirada fría.
+  - 7.3 s2311: se lanza contra los Cambiantes.
+  - 8.2 s2333: la ropera en alto frente al líder.
+  - 11.3 s2431: la calma helada.
+  - 13.3 s2492: limpia la ropera.
+  - La página 2 quedó completa. En las tres viñetas Catalina lleva el
+    mismo sombrero, el mismo jubón y las mismas botas.
+- **La 7.1 va a reintento.** La cara de referencia de Catalina se pegó a
+  todas las caras del fondo, y salió rodeada de copias de sí misma.
+  - **Lección:** con cara de referencia, las caras de alrededor tienen que
+    ir borrosas y sin rasgos («faceless background figures», «out of focus
+    background»). Si no, todas salen con la cara del personaje.
+  - **La 7.3 se corrigió antes de dibujarse**, en `gen_cap2.py` (cambio
+    anotado en `clave(...)`): tenía el mismo riesgo, por «identical smiling
+    figures, same face».
+  - Se comprobó que solo cambiara ese trabajo: la tanda a salió idéntica
+    byte por byte. Las tres versiones salieron sin copias de Catalina.
+- **Cuarta traba de memoria, a las 07:40, arreglada:**
+  - **Qué pasó:** al arrancar los reintentos, el primero con mapa de
+    composición (1.1r) se quedó esperando para cargar el ControlNet. Pedía
+    2,85 GB y había 2,8.
+  - **La causa:** lo que gasta de más el ControlNet al dibujar era un
+    estimado de 0,6 GB, nunca medido. Lo medido en c01_p1.1 (pico de
+    12,77 GB) da 0,22.
+  - **Arreglo:** en `gb_activaciones` de `cap1/gen/generador.py` quedó
+    0,35, con la medida anotada. Relanzado, el ControlNet cargó con 1,9 GB
+    libres y la 1.1r arrancó.
+- **El contenedor se reinició a las 03:00.** El generador no se enteró:
+  la 7.2 siguió dibujando. Solo se perdieron mi aviso y el relanzamiento
+  programado, y se volvieron a armar.
+- A las 07:41 arrancaron los 13 reintentos de la tanda c, todos en modo
+  rápido: unas 14,5 horas.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
