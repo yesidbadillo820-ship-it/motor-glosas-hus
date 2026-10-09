@@ -71,7 +71,7 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
    | CRNCXC | factura con ceros: `HUS0000496207` |
    | CROCLAOBJ | 0 · GENUSUARIO4: `999` |
    | CRNCONOBJ | código completo de la glosa del servicio. **Una glosa CL (médica) manda por encima de todo**: si el servicio tiene alguna CL, va la CL (la de mayor valor entre las CL); si no hay CL, va la de mayor valor (TA2901, …) |
-   | SLNSERPRO | Código DGH del servicio. Se cruza en varios niveles (todos dentro de la factura): **1)** código exacto · **2)** **nombre de medicamento inequívoco** — evita que dos medicamentos distintos que comparten base y un cero a la izquierda se lleven el mismo código (portal `20048691-1` KETAMINA vs `20048691-01` SALBUTAMOL; DGH los tiene como `20048691-1` y `20083667-1`, y el nombre los separa) · **3)** mismo código con el sufijo sin ceros (`19931216-05` = `19931216-5`) · **4)** misma base de medicamento, otra presentación (`20055559-1` → `20055559-14`) · **5)** por descripción (ej. *DERECHOS DE SALA PARA CURACIONES*). Si DGH **no tiene** ese servicio en la factura, se **completa con otro renglón de DGH de esa misma factura** (regla 3: el que tenga cupo, comparta más palabras de la descripción o tenga el mismo valor) y queda en la hoja `COMPLETADOS` del REVISAR para confirmarlo. Nunca se escribe un código que la factura no tiene: si la factura no está en la base DGH o no le queda cupo, la fila queda por fuera, en `NO_INCLUIDOS` |
+   | SLNSERPRO | Código DGH del servicio. Se cruza en varios niveles (todos dentro de la factura): **1)** código exacto · **2)** **nombre de medicamento inequívoco** — evita que dos medicamentos distintos que comparten base y un cero a la izquierda se lleven el mismo código (portal `20048691-1` KETAMINA vs `20048691-01` SALBUTAMOL; DGH los tiene como `20048691-1` y `20083667-1`, y el nombre los separa) · **3)** mismo código con el sufijo sin ceros (`19931216-05` = `19931216-5`) · **4)** misma base de medicamento, otra presentación (`20055559-1` → `20055559-14`) · **5)** por descripción (ej. *DERECHOS DE SALA PARA CURACIONES*). Si el renglón que dio el cruce **ya no tiene cupo** para la glosa completa, o no tiene ningún renglón de ese valor y otro del **mismo servicio** sí (mismo CUPS, o el mismo código con otro sufijo), la glosa pasa **entera** a ese otro renglón de la misma factura y queda en la hoja `REUBICADOS` del REVISAR. Si DGH **no tiene** ese servicio en la factura, se **completa con otro renglón de DGH de esa misma factura** (regla 3: el que tenga cupo, comparta más palabras de la descripción o tenga el mismo valor que **un renglón** de DGH) y queda en la hoja `COMPLETADOS` del REVISAR para confirmarlo. Nunca se escribe un código que la factura no tiene: si la factura no está en la base DGH o no le queda cupo en ningún renglón, la fila queda por fuera, en `NO_INCLUIDOS` |
    | CROVALOBJ | valor_glosado del servicio (número) |
    | CRDOBSERV | OBSERVACIÓN FINAL combinada |
    | CROTIPOBJ | **por factura completa**: 0=administrativa (sin CL) · 1=médica (solo CL) · 2=mixta — si la factura es mixta, TODAS sus filas llevan 2 |
@@ -116,18 +116,49 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      mejor»: hay pruebas que los fijan palabra por palabra.
 
    - El `OBJECIONES.xlsx` queda con **una sola hoja** (como la guía), ya limpio
-     para el cargue. Lo que DGH rechazaría se deja **FUERA** y se guarda en un
-     archivo aparte **`REVISAR (no van en el cargue).xlsx`**:
-     - `NO_INCLUIDOS`: servicios que DGH no tiene en la factura, o cuyo valor no
-       cabía (motivo explicado en cada fila).
+     para el cargue. **Con la base DGH, todo servicio glosado va en el
+     OBJECIONES** (regla 5), salvo lo que no tiene de dónde salir. Lo que hay
+     que mirar queda en un archivo aparte, **`REVISAR (no van en el
+     cargue).xlsx`**, que no se sube. Ojo: las hojas `COMPLETADOS`,
+     `REUBICADOS` y `VALOR_AJUSTADO` son renglones que **sí van** en el
+     OBJECIONES; se listan para confirmarlos antes de subir.
+     - `NO_INCLUIDOS`: lo único que queda **FUERA** del OBJECIONES, con el
+       motivo en cada fila: la factura no viene en la base DGH («no está en
+       DGH»), la factura tiene saldo $0, el copago cubre todo el servicio, o el
+       servicio ya quedó cubierto y ningún otro renglón del mismo servicio la
+       recibe completa («sin cupo»). La pantalla cuenta aparte los «no están
+       en DGH» y los «sin cupo».
+     - `COMPLETADOS`: servicios que DGH no tiene en la factura, completados con
+       otro renglón de DGH de esa misma factura (regla 3), con el renglón
+       elegido y el por qué.
+     - `REUBICADOS`: glosas que pasaron **enteras** a otro renglón del mismo
+       servicio en la factura, porque al renglón del cruce no le cabían o no
+       tenía ninguno de ese valor (caso real: la HUS358506 trae el 881437 y el
+       31126F, los dos con CUPS 881437). Una glosa nunca se parte en dos filas.
      - `VALOR_AJUSTADO`: objeciones que se **caparon** al máximo que DGH acepta
        (no se pierde la objeción, solo se ajusta el valor). Ej: se glosó 117.300
        pero el saldo era 112.300 → se objeta 112.300.
+     - `CODIGO_CON_ESPACIOS`: códigos que en la base DGH traen espacios o
+       caracteres raros (el `37915AV` + espacio duro del 09-10). El OBJECIONES
+       los escribe limpios; si DGH los tiene guardados con el espacio, hay que
+       corregir esas filas antes de subir. Lo decide el auditor mirando DGH.
 
    El cargue evita así los tres errores de DGH: *servicio no asociado a la
    cuenta*, *valor objeción mayor al del servicio* y *valor objetado mayor al
-   saldo*. Con `--incluir-no-cruzados` los no cruzados vuelven al OBJECIONES
-   (marcarían error).
+   saldo*. El copago se respeta también en lo completado y lo reubicado: DGH
+   trae el valor bruto del servicio y no deja objetar la cuota moderadora.
+   Con `--incluir-no-cruzados` lo de `NO_INCLUIDOS` vuelve al OBJECIONES con
+   el código del portal (marcaría error y rompe la regla 3).
+
+   - **Al final, el OBJECIONES terminado se verifica solo** con
+     `verificar_objeciones_dgh.py` (si se dio la base DGH): las 16 columnas y
+     el formato del modelo, CDCONSEC 1..N con uno por factura, reglas 1 a 4,
+     y que nada pase del valor del servicio ni del saldo en DGH. La pantalla
+     dice **VERDE** o **ROJO** por lote; con ROJO no se sube. A mano:
+
+     ```
+     py tools\verificar_objeciones_dgh.py "CONSOLIDADOS" --base "BASE_DGH.xlsx" --modelo "OBJECIONES.xlsx"
+     ```
 
 ## 3) Defensas incluidas (validadas con revisión adversarial)
 
@@ -147,7 +178,9 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
 ```
 1. ORGANIZAR CARGUE COOSALUD.bat  <- arrastrar el ZIP del portal
 2. py consolidar_coosalud.py --carpeta ... --fecha DD/MM/AAAA --servicios BASE_DGH.xlsx
-3. Revisar los archivos "REVISAR (no van en el cargue)" de cada lote
+3. Mirar en pantalla que cada lote diga VERIFICADO ... VERDE, y revisar los
+   archivos "REVISAR (no van en el cargue)" de cada lote: confirmar las hojas
+   COMPLETADOS y REUBICADOS (esos renglones SÍ van en el OBJECIONES)
 4. Subir a DGH el OBJECIONES de CADA lote, uno por uno
    (CONSOLIDADOS\LOTE 01\OBJECIONES LOTE 01.xlsx, luego LOTE 02, ...)
 5. Si DGH devuelve un Excel de errores: CORREGIR ERRORES DGH.bat

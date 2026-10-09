@@ -233,8 +233,10 @@ def main() -> int:
     print("   LISTO. Resultados en:")
     print(f"   {consolidados}")
     print("   Hay una carpeta por LOTE (max 300 facturas), cada una con su")
-    print("   OBJECIONES para subir a DGH por separado. Lo que DGH no acepta")
-    print('   queda aparte en "REVISAR (no van en el cargue)".')
+    print("   OBJECIONES para subir a DGH por separado. Antes de subir, mire que")
+    print("   cada lote diga VERIFICADO ... VERDE y confirme en el archivo")
+    print('   "REVISAR (no van en el cargue)" las hojas COMPLETADOS y REUBICADOS:')
+    print("   esos renglones SI van en el OBJECIONES. Lo de NO_INCLUIDOS no va.")
     print("=" * 72)
     try:
         os.startfile(consolidados)  # abre la carpeta en el Explorador (solo Windows)

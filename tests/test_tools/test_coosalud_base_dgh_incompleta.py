@@ -66,7 +66,11 @@ def test_nombra_la_factura_que_la_base_no_trae(coo, tmp_path, caplog):
         coo.cargar_base_dgh(base, {"HUS546717", "HUS550811"})
     assert "1 factura(s) del cargue NO están en la base DGH" in caplog.text
     assert "HUS550811" in caplog.text
-    assert "completarlos a mano" in caplog.text
+    # Dice lo que de verdad pasa (09-10-2026): esos servicios no salen «sin
+    # SLNSERPRO» para completarlos a mano; quedan FUERA, en NO_INCLUIDOS.
+    assert "quedan FUERA del OBJECIONES" in caplog.text
+    assert "NO_INCLUIDOS" in caplog.text
+    assert "saldrán sin SLNSERPRO" not in caplog.text
 
 
 def test_si_la_base_las_trae_todas_no_alarma(coo, tmp_path, caplog):

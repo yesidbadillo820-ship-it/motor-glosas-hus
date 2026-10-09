@@ -1,0 +1,575 @@
+"""Consolidado COOSALUD: lo que la revisión del 09-10-2026 encontró en el OBJECIONES.
+
+El paquete del 09-10 (399 facturas) salió con estos defectos, cada uno con su
+prueba aquí (los casos son los reales, anonimizados):
+
+- B. $3.697.166 sin objetar (31 renglones por fuera y 10 recortados) aunque la
+  misma factura tenía en DGH otro renglón del MISMO servicio con cupo: el
+  cruce amarra cada código del portal a un solo renglón de DGH. Incumplía la
+  regla 5 (el 100 % de los renglones). Ahora la glosa entera pasa a ese otro
+  renglón y queda en la hoja REUBICADOS del REVISAR.
+- C. El completado no veía el copago: podía llenar como «cupo» la cuota
+  moderadora que DGH no deja objetar.
+- D. Códigos que en la base DGH traen un espacio duro (carácter 160): el
+  OBJECIONES los escribe limpios y ahora se avisa, para que el auditor mire.
+- E. Pantalla: «585 sin cruce DGH» mezclaba 542 que no están con 43 sin cupo;
+  el resumen final no mostraba los COMPLETADOS; los avisos nombraban una hoja
+  NO_CRUZADOS que se llama NO_INCLUIDOS.
+- Menores: el uso de un renglón se contaba antes del guardián; con
+  --incluir-no-cruzados un completado sin cupo entraba sin rastro; el
+  consecutivo comparaba la factura sin normalizar; lo que quedaba por fuera
+  igual le restaba saldo a la factura.
+"""
+
+from __future__ import annotations
+
+import importlib
+import logging
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import openpyxl
+import pytest
+
+_TOOLS = Path(__file__).resolve().parents[2] / "tools"
+FACTURA = "HUS0000358506"
+FECHA = datetime(2026, 10, 9)
+
+
+@pytest.fixture(scope="module")
+def coo():
+    sys.path.insert(0, str(_TOOLS))
+    try:
+        yield importlib.import_module("consolidar_coosalud")
+    finally:
+        sys.path.remove(str(_TOOLS))
+
+
+def _base(coo, ruta: Path, renglones: list[dict], saldo: float = 99_999_999) -> Path:
+    """Base DGH mínima. Cada renglón: servicio, valor y, si hace falta, cups,
+    desc, cod_med, nom_med, factura y saldo."""
+    cols = list(coo.COLS_SERVICIOS)
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(cols)
+    for r in renglones:
+        fila = [None] * len(cols)
+        fila[cols.index("FACTURA")] = r.get("factura", FACTURA)
+        fila[cols.index("SLNSERPRO_SERVICIO")] = r.get("servicio")
+        fila[cols.index("SLNSERPRO_CUPS")] = r.get("cups")
+        fila[cols.index("DESCRIPCION INSTITUCIONAL")] = r.get("desc")
+        fila[cols.index("CODIGO_MEDICAMENTO")] = r.get("cod_med")
+        fila[cols.index("NOMBRE_MEDICAMENTO")] = r.get("nom_med")
+        fila[cols.index("Vr_SERVICIO")] = r["valor"]
+        fila[cols.index("SALDO_FACT")] = r.get("saldo", saldo)
+        ws.append(fila)
+    wb.save(ruta)
+    wb.close()
+    return ruta
+
+
+def _cruces(coo, tmp_path, renglones, saldo=99_999_999):
+    ruta = _base(coo, tmp_path / "DGReport.xlsx", renglones, saldo)
+    facturas = {coo.norm_factura(r.get("factura", FACTURA)) for r in renglones}
+    _filas, cruces = coo.cargar_base_dgh(ruta, facturas)
+    return cruces
+
+
+def _servicio(codigo, glosado, desc="", id_det=None, factura=FACTURA, vserv=None, copago=None):
+    return {
+        "factura": factura,
+        "id_detalle": id_det or f"det-{codigo}-{int(glosado)}",
+        "codigo_servicio": codigo,
+        "descripcion": desc,
+        "valor_glosado": glosado,
+        "valor_servicio": vserv,
+        "copago": copago,
+        "valor_unitario": None,
+        "observacion": "TA2901 MAYOR VALOR COBRADO",
+        "conceptos": ["TA"],
+        "codigo_mayor": "TA2901",
+    }
+
+
+def _por_codigo(filas):
+    return [(f[10], f[13]) for f in filas]
+
+
+# ─── B: la glosa pasa ENTERA a otro renglón del mismo servicio ───────────────
+
+
+def test_la_segunda_glosa_va_al_otro_renglon_con_el_mismo_cups(coo, tmp_path):
+    # HUS358506: DGH trae el 881437 y el 31126F, los dos con CUPS 881437. El
+    # portal glosó dos renglones de 881437. Antes el segundo quedaba «sin cupo»
+    # por fuera y el 31126F, del mismo valor, quedaba libre.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "881437", "cups": "881437", "desc": "ECOGRAFIA", "valor": 348684},
+            {"servicio": "31126F", "cups": "881437", "desc": "ECOGRAFIA", "valor": 348685},
+        ],
+    )
+    glosados = [_servicio("881437", 348684, id_det="a"), _servicio("881437", 348685, id_det="b")]
+
+    filas, no_incluidos, ajustados = coo.generar_objeciones(glosados, FECHA, cruces)
+
+    assert _por_codigo(filas) == [("881437", 348684), ("31126F", 348685)]
+    assert no_incluidos == [] and ajustados == []
+
+    # Y queda anotada en la hoja REUBICADOS, con el por qué.
+    reubicados: list = []
+    coo.generar_objeciones(glosados, FECHA, cruces, reubicados=reubicados)
+    assert len(reubicados) == 1
+    fila = reubicados[0]
+    assert fila[1] == "b" and fila[6] == "881437" and fila[8] == "31126F"
+    assert "881437" in fila[10]
+
+
+def test_cada_glosa_va_al_renglon_de_su_mismo_valor(coo, tmp_path):
+    # HUS377597: el potasio 903859 está en DGH en un renglón de $47.967, y el
+    # 19792G (mismo CUPS) en uno de $47.785. La glosa de $47.785 se comía el de
+    # $47.967 y la de $47.967 quedaba recortada a $182.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "903859", "cups": "903859", "desc": "POTASIO", "valor": 47967},
+            {"servicio": "19792G", "cups": "903859", "desc": "POTASIO", "valor": 47785},
+        ],
+    )
+
+    filas, _nc, ajustados = coo.generar_objeciones(
+        [_servicio("903859", 47785, id_det="a"), _servicio("903859", 47967, id_det="b")],
+        FECHA,
+        cruces,
+    )
+
+    assert _por_codigo(filas) == [("19792G", 47785), ("903859", 47967)]
+    assert ajustados == []
+
+
+def test_el_mismo_codigo_sin_el_cero_rescata_lo_que_el_nombre_cruzo_mal(coo, tmp_path):
+    # HUS423161: el portal glosó 19932754-03 «SODIO CLORURO» por $4.000. El
+    # cruce por nombre lo mandaba a 211361-6 (cloruro de sodio 2 mEq/mL, que
+    # solo tenía $1.800) y la glosa quedaba recortada, mientras 19932754-3
+    # (el mismo código, sin el cero) tenía 4 renglones de $4.000 libres.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {
+                "cod_med": "211361-6",
+                "nom_med": "SODIO CLORURO 2 MEQ/ML AMPOLLA X 10 ML",
+                "valor": 1800,
+            },
+            *[
+                {
+                    "cod_med": "19932754-3",
+                    "nom_med": "CLORURO DE SODIO 0.9% BOLSA X 500 ML",
+                    "valor": 4000,
+                }
+            ]
+            * 4,
+        ],
+    )
+
+    filas, _nc, ajustados = coo.generar_objeciones(
+        [_servicio("19932754-03", 4000, desc="SODIO CLORURO")], FECHA, cruces
+    )
+
+    assert _por_codigo(filas) == [("19932754-3", 4000)]
+    assert ajustados == []
+
+
+def test_una_glosa_nunca_se_parte_en_dos_filas(coo, tmp_path):
+    # Si el otro renglón no alcanza para la glosa COMPLETA, no se reubica:
+    # queda como antes (recortada a lo que cabe en el renglón del cruce).
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "903603", "cups": "903603", "valor": 30000},
+            {"servicio": "19177G", "cups": "903603", "valor": 20000},
+        ],
+    )
+    reubicados: list = []
+
+    filas, _nc, ajustados = coo.generar_objeciones(
+        [_servicio("903603", 33517)], FECHA, cruces, reubicados=reubicados
+    )
+
+    assert _por_codigo(filas) == [("903603", 30000)]
+    assert len(ajustados) == 1 and reubicados == []
+
+
+def test_el_reubicado_no_le_quita_el_cupo_al_servicio_que_es_de_ahi(coo, tmp_path):
+    # El 31126F también lo glosó el portal con su propio código, más abajo en
+    # la lista. La glosa del 881437 que no cabe no se lo puede comer.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "881437", "cups": "881437", "valor": 100000},
+            {"servicio": "31126F", "cups": "881437", "valor": 100000},
+        ],
+    )
+    reubicados: list = []
+
+    filas, no_incluidos, _aj = coo.generar_objeciones(
+        [
+            _servicio("881437", 100000, id_det="a"),
+            _servicio("881437", 100000, id_det="b"),
+            _servicio("31126F", 100000, id_det="c"),
+        ],
+        FECHA,
+        cruces,
+        reubicados=reubicados,
+    )
+
+    assert _por_codigo(filas) == [("881437", 100000), ("31126F", 100000)]
+    assert [n[1] for n in no_incluidos] == ["b"]
+    assert reubicados == []
+
+
+def test_lo_que_limita_el_copago_no_se_reubica(coo, tmp_path):
+    # El copago (lo paga el paciente) no se arregla moviendo la glosa.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "890602", "cups": "890602", "valor": 797216},
+            {"servicio": "39145H", "cups": "890602", "valor": 900000},
+        ],
+    )
+    reubicados: list = []
+
+    filas, _nc, ajustados = coo.generar_objeciones(
+        [_servicio("890602", 797216, vserv=797216, copago=91680)],
+        FECHA,
+        cruces,
+        reubicados=reubicados,
+    )
+
+    assert _por_codigo(filas) == [("890602", 705536)]
+    assert len(ajustados) == 1 and reubicados == []
+
+
+def test_lo_que_limita_el_saldo_no_se_reubica(coo, tmp_path):
+    # El 31126F tiene cupo, pero a la factura solo le quedan $50.000 de saldo:
+    # la glosa no cabe entera en ningún lado y no se mueve.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "881437", "cups": "881437", "valor": 100000},
+            {"servicio": "31126F", "cups": "881437", "valor": 100000},
+        ],
+        saldo=150000,
+    )
+    reubicados: list = []
+
+    filas, no_incluidos, ajustados = coo.generar_objeciones(
+        [_servicio("881437", 100000, id_det="a"), _servicio("881437", 100000, id_det="b")],
+        FECHA,
+        cruces,
+        reubicados=reubicados,
+    )
+
+    assert _por_codigo(filas) == [("881437", 100000)]
+    assert [n[1] for n in no_incluidos] == ["b"]
+    assert ajustados == [] and reubicados == []
+
+
+# ─── C: el completado ve el copago ya reservado ──────────────────────────────
+
+
+def test_el_completado_no_llena_el_copago_del_servicio(coo, tmp_path):
+    # HUS547358: el 890602 vale $797.216 en DGH (valor BRUTO) y $91.680 son
+    # copago. La glosa del 890602 se capa a $705.536; un servicio que DGH no
+    # tiene, glosado por $91.680, se completaba sobre el 890602 y lo llevaba a
+    # $797.216, justo lo que DGH rechaza.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "890602", "desc": "CONSULTA DE CONTROL", "valor": 797216},
+            {"servicio": "903864", "desc": "SODIO EN SUERO", "valor": 48587},
+        ],
+    )
+    completados: list = []
+
+    filas, _nc, _aj = coo.generar_objeciones(
+        [
+            _servicio("890602", 797216, vserv=797216, copago=91680, id_det="a"),
+            _servicio("999999", 91680, id_det="b"),
+        ],
+        FECHA,
+        cruces,
+        completados=completados,
+    )
+
+    sobre_890602 = sum(v for c, v in _por_codigo(filas) if c == "890602")
+    assert sobre_890602 <= 797216 - 91680
+    assert completados and completados[0][6] != "890602"
+
+
+# ─── D: el código que en la base trae un espacio duro ────────────────────────
+
+
+def test_el_codigo_con_espacio_duro_se_escribe_limpio_y_se_avisa(coo, tmp_path):
+    # HUS362378: la base trae '37915AV' + espacio duro (carácter 160).
+    cruces = _cruces(coo, tmp_path, [{"servicio": "37915AV\xa0", "valor": 1587222}])
+
+    filas, _nc, _aj = coo.generar_objeciones([_servicio("37915AV", 500000)], FECHA, cruces)
+    avisos = coo.codigos_con_caracteres_raros(filas, cruces)
+
+    assert _por_codigo(filas) == [("37915AV", 500000)]
+    assert len(avisos) == 1
+    assert avisos[0][1] == "37915AV"
+    assert "espacio duro (carácter 160) al final" in avisos[0][2]
+    assert avisos[0][3:] == [1, 500000.0]
+
+
+def test_un_codigo_limpio_no_se_avisa(coo, tmp_path):
+    cruces = _cruces(coo, tmp_path, [{"servicio": "890201", "valor": 9000}])
+    filas, _nc, _aj = coo.generar_objeciones([_servicio("890201", 9000)], FECHA, cruces)
+    assert coo.codigos_con_caracteres_raros(filas, cruces) == []
+
+
+# ─── E: motivos y conteos que cuadran ────────────────────────────────────────
+
+
+def test_la_factura_con_saldo_cero_dice_saldo_cero(coo, tmp_path):
+    # Las 8 facturas del 09-10 con saldo $0 salían «ya cubierto por otras
+    # glosas», que era falso: no había otras glosas.
+    cruces = _cruces(coo, tmp_path, [{"servicio": "890201", "valor": 9000}], saldo=0)
+
+    _f, no_incluidos, _aj = coo.generar_objeciones([_servicio("890201", 9000)], FECHA, cruces)
+
+    assert "SALDO $0" in no_incluidos[0][5]
+    assert "otras glosas" not in no_incluidos[0][5]
+
+
+def test_la_pantalla_separa_no_esta_de_sin_cupo(coo, tmp_path, caplog):
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "890201", "valor": 9000},
+            {"factura": "HUS0000349873", "servicio": "903883", "valor": 5000, "saldo": 0},
+        ],
+    )
+    glosados = [
+        _servicio("890201", 9000),
+        _servicio("903883", 5000, factura="HUS0000349873"),
+        _servicio("994811", 1000, factura="HUS0000356346"),  # factura sin base
+    ]
+    with caplog.at_level(logging.INFO):
+        coo.generar_objeciones(glosados, FECHA, cruces)
+
+    assert "1 no están en DGH · 1 sin cupo" in caplog.text
+    assert "NO_INCLUIDOS" in caplog.text
+    assert "NO_CRUZADOS" not in caplog.text
+
+
+# ─── Menores ─────────────────────────────────────────────────────────────────
+
+
+def test_el_uso_se_cuenta_solo_si_el_completado_entra(coo, tmp_path):
+    # X1 se completa en BBB, pero el copago se lo come y queda por fuera. Ese
+    # intento no puede alejar a X2 de BBB.
+    cruces = _cruces(
+        coo, tmp_path, [{"servicio": "AAA", "valor": 100000}, {"servicio": "BBB", "valor": 100000}]
+    )
+    completados: list = []
+
+    filas, _nc, _aj = coo.generar_objeciones(
+        [
+            _servicio("X1", 5000, vserv=5000, copago=5000, id_det="x1"),
+            _servicio("X2", 5000, id_det="x2"),
+        ],
+        FECHA,
+        cruces,
+        completados=completados,
+    )
+
+    assert _por_codigo(filas) == [("BBB", 5000)]
+    assert [(c[1], c[6]) for c in completados] == [("x2", "BBB")]
+
+
+def test_con_incluir_no_cruzados_el_completado_sin_cupo_va_con_su_codigo(coo, tmp_path):
+    # Antes entraba con el código del renglón elegido, sin aparecer en
+    # COMPLETADOS, mientras NO_INCLUIDOS lo mostraba con el código del portal.
+    cruces = _cruces(coo, tmp_path, [{"servicio": "39153H", "valor": 100000}])
+    completados: list = []
+
+    filas, no_incluidos, _aj = coo.generar_objeciones(
+        [_servicio("994811", 5000, vserv=5000, copago=5000)],
+        FECHA,
+        cruces,
+        excluir_no_cruzados=False,
+        completados=completados,
+    )
+
+    assert _por_codigo(filas) == [("994811", 5000)]
+    assert [n[2] for n in no_incluidos] == ["994811"]
+    assert completados == []
+
+
+def test_la_misma_factura_escrita_de_dos_formas_lleva_un_consecutivo(coo, tmp_path):
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"factura": "HUS0000347159", "servicio": "890201", "valor": 10000},
+            {"factura": "HUS0000347159", "servicio": "903895", "valor": 10000},
+        ],
+    )
+    glosados = [
+        _servicio("999999", 1000, factura="HUS0000347159", id_det="a"),
+        _servicio("890201", 1000, factura="HUS347159", id_det="b"),
+    ]
+
+    filas, _nc, _aj = coo.generar_objeciones(glosados, FECHA, cruces, completados=[])
+
+    assert [f[0] for f in filas] == ["1", "1"]
+
+
+def test_sin_base_la_factura_partida_sale_en_un_solo_bloque(coo):
+    glosados = [
+        _servicio("890201", 1000, factura="HUS1", id_det="a"),
+        _servicio("890201", 1000, factura="HUS2", id_det="b"),
+        _servicio("903895", 1000, factura="HUS1", id_det="c"),
+    ]
+
+    filas, _nc, _aj = coo.generar_objeciones(glosados, FECHA, None)
+
+    assert [(f[0], f[2]) for f in filas] == [
+        ("1", "HUS0000000001"),
+        ("1", "HUS0000000001"),
+        ("2", "HUS0000000002"),
+    ]
+
+
+def test_lo_que_queda_por_fuera_no_le_resta_saldo_a_la_factura(coo, tmp_path):
+    # La primera glosa queda fuera (el copago cubre todo el servicio). Antes
+    # igual se sumaba a lo objetado de la factura y la segunda salía recortada.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [{"servicio": "903883", "valor": 8000}, {"servicio": "890201", "valor": 5000}],
+        saldo=10000,
+    )
+
+    filas, no_incluidos, ajustados = coo.generar_objeciones(
+        [
+            _servicio("903883", 8000, vserv=8000, copago=8000, id_det="a"),
+            _servicio("890201", 5000, id_det="b"),
+        ],
+        FECHA,
+        cruces,
+    )
+
+    assert _por_codigo(filas) == [("890201", 5000)]
+    assert [n[1] for n in no_incluidos] == ["a"] and ajustados == []
+
+
+# ─── De punta a punta: el REVISAR, el resumen LISTO y la verificación ────────
+
+
+def _xlsx(ruta: Path, encabezados: list[str], filas: list[list]) -> None:
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(encabezados)
+    for f in filas:
+        ws.append(f)
+    wb.save(ruta)
+    wb.close()
+
+
+def test_de_punta_a_punta_revisar_resumen_y_verificacion(coo, tmp_path, caplog):
+    carpeta = tmp_path / "CARGUE MASIVO COOSALUD"
+    # Portal: 881437 glosado dos veces (una se reubica), un servicio que DGH no
+    # tiene (se completa) y el 37915AV que en la base trae espacio duro.
+    detalle = [
+        ["d1", "HUS358506", "881437", "ECOGRAFIA", 1, 348684, 0, 348684, 348684],
+        ["d2", "HUS358506", "881437", "ECOGRAFIA", 1, 348685, 0, 348685, 348685],
+        ["d3", "HUS358506", "994811", None, 1, 662374, 0, 662374, 662374],
+        ["d4", "HUS358506", "37915AV", "CIRUGIA", 1, 500000, 0, 500000, 500000],
+    ]
+    _xlsx(
+        carpeta / "DETALLES" / "LOTE 01" / "DETALLE HUS358506.xlsx",
+        [
+            "id_detalle",
+            "numero_factura",
+            "codigo_servicio",
+            "descripcion",
+            "cantidad",
+            "valor_unitario",
+            "valor_cuota_moderadora",
+            "valor_total",
+            "valor_glosado",
+        ],
+        detalle,
+    )
+    _xlsx(
+        carpeta / "GLOSAS" / "LOTE 01" / "GLOSAS HUS358506.xlsx",
+        [
+            "id_glosa",
+            "id_detalle",
+            "numero_factura",
+            "codigo_glosa",
+            "justificacion_glosa",
+            "valor_total_glosa",
+            "fecha_glosa",
+        ],
+        [
+            [f"g{i}", d[0], "HUS358506", "TA2901", "MAYOR VALOR", d[8], "2026-09-20"]
+            for i, d in enumerate(detalle)
+        ],
+    )
+    base = _base(
+        coo,
+        tmp_path / "BASE DGH.xlsx",
+        [
+            {"servicio": "881437", "cups": "881437", "desc": "ECOGRAFIA", "valor": 348684},
+            {"servicio": "31126F", "cups": "881437", "desc": "ECOGRAFIA", "valor": 348685},
+            {"servicio": "39153H", "desc": "ANESTESIA", "valor": 662374},
+            {"servicio": "37915AV\xa0", "desc": "CIRUGIA", "valor": 1587222},
+        ],
+    )
+    salida = tmp_path / "SALIDA"
+
+    with caplog.at_level(logging.INFO):
+        rc = coo.main(
+            [
+                "--carpeta",
+                str(carpeta),
+                "--fecha",
+                "09/10/2026",
+                "--servicios",
+                str(base),
+                "--salida",
+                str(salida),
+            ]
+        )
+
+    assert rc == 0
+    wb = openpyxl.load_workbook(salida / "LOTE 01" / "OBJECIONES LOTE 01.xlsx")
+    codigos = sorted(r[10] for r in wb.active.iter_rows(min_row=2, values_only=True))
+    assert codigos == ["31126F", "37915AV", "39153H", "881437"]
+    rev = openpyxl.load_workbook(salida / "LOTE 01" / "REVISAR (no van en el cargue) LOTE 01.xlsx")
+    assert {"COMPLETADOS", "REUBICADOS", "CODIGO_CON_ESPACIOS"} <= set(rev.sheetnames)
+    assert rev["REUBICADOS"].max_row == 2
+    assert rev["CODIGO_CON_ESPACIOS"]["C2"].value.startswith("'37915AV\\xa0'")
+    # El resumen final dice lo que hay que confirmar, por lote.
+    listo = caplog.text.split("===== LISTO =====")[1]
+    assert "1 COMPLETADOS (confirmar)" in listo
+    assert "1 REUBICADOS (confirmar)" in listo
+    assert "1 código(s) con espacios" in listo
+    assert "sin cruce DGH" not in listo
+    # Y el OBJECIONES terminado se verificó.
+    assert "VERIFICADO OBJECIONES LOTE 01.xlsx: VERDE" in caplog.text

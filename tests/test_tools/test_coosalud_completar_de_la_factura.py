@@ -101,25 +101,81 @@ def test_el_servicio_que_dgh_no_tiene_se_completa_con_uno_de_su_factura(coo, tmp
 
 
 def test_las_palabras_de_la_descripcion_escogen_el_renglon(coo, tmp_path):
+    # Con datos que el portal SÍ trae (HUS556505, 09-10-2026): COOSALUD glosa
+    # el 1B1020101001122 con la descripción «BISOPROLOL», un código que DGH no
+    # tiene. DGH trae dos bisoprolol (por eso el principio de la descripción
+    # no alcanza a cruzarlo) y un renglón que no se parece pero vale justo lo
+    # de la glosa: la palabra en común manda sobre el valor, y entre los dos
+    # bisoprolol, el que le cabe.
+    # (Esta prueba usaba el 20081872 con «SOLUCION SALINA 0.9%»: en el portal
+    # real ese código es el NEPRO y llega SIN descripción. Ese caso está en
+    # test_la_formula_sin_descripcion_va_al_renglon_de_su_mismo_valor.)
     cruces = _cruces(
         coo,
         tmp_path,
         [
-            (FACTURA, "107M01", "INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO", 500000),
-            (FACTURA, "29523-5", "SOLUCION SALINA NORMAL BOLSA X 500 ML", 500000),
+            (FACTURA, "107M01", "INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO", 694),
+            (FACTURA, "20094213-1", "BISOPROLOL FUMARATO 2.5 MG (CONCOR) TABLETAS", 692),
+            (FACTURA, "20132020-11", "BISOPROLOL FUMARATO TAB X 5 MG", 750),
         ],
     )
     completados: list = []
 
     filas, _nc, _aj = coo.generar_objeciones(
-        [_servicio("20081872", "SOLUCION SALINA 0.9%", 19600)],
+        [_servicio("1B1020101001122", "BISOPROLOL", 694)],
         FECHA,
         cruces,
         completados=completados,
     )
 
-    assert _slnserpro(filas) == ["29523-5"]
+    assert _slnserpro(filas) == ["20132020-11"]
     assert "palabra" in completados[0][8]
+
+
+def test_la_formula_sin_descripcion_va_al_renglon_de_su_mismo_valor(coo, tmp_path):
+    # El caso real del 09-10-2026 (HUS425350, anonimizado): el portal glosó 8
+    # veces el 20081872 por $20.600, sin descripción. DGH tiene el 141001
+    # (NEPRO) en 8 renglones de $20.600, uno por unidad, además de estancias,
+    # laboratorios y terapias. El «mismo valor» se comparaba contra la SUMA
+    # del código ($164.800) y nunca coincidía: las 8 glosas se repartieron
+    # entre 20152991-1, 939403, 937001, 903859, 902210, 903864, 903895 y 901221H.
+    renglones = [(FACTURA, "141001", "NEPRO BP LATA POR 237 ml", 20600)] * 8
+    renglones += [
+        (FACTURA, "107M01", "INTERNACION EN UNIDAD DE CUIDADO INTERMEDIO", 900000),
+        (FACTURA, "939403", "TERAPIA RESPIRATORIA", 60000),
+        (FACTURA, "903859", "POTASIO EN SUERO U OTROS FLUIDOS", 47967),
+        (FACTURA, "903895", "CREATININA EN SUERO U OTROS FLUIDOS", 19348),
+        (FACTURA, "20152991-1", "SOLUCION SALINA NORMAL BOLSA X 500 ML", 30000),
+    ]
+    cruces = _cruces(coo, tmp_path, renglones)
+    glosados = [_servicio("20081872", None, 20600, id_det=f"nepro-{i}") for i in range(8)]
+    completados: list = []
+
+    filas, no_cruzados, ajustados = coo.generar_objeciones(
+        glosados, FECHA, cruces, completados=completados
+    )
+
+    assert _slnserpro(filas) == ["141001"] * 8
+    assert [f[13] for f in filas] == [20600] * 8
+    assert no_cruzados == [] and ajustados == []
+    assert all("mismo valor que un renglón de DGH" in c[8] for c in completados)
+
+
+def test_la_glosa_de_varias_unidades_se_reconoce_por_el_valor_unitario(coo, tmp_path):
+    # Una glosa por 2 unidades ($39.200) contra un código que DGH trae en 3
+    # renglones de $19.600: ni la glosa es igual a un renglón ni a la suma,
+    # pero el valor unitario del portal sí es el de un renglón.
+    renglones = [(FACTURA, "141001", "NEPRO BP LATA", 19600)] * 3
+    renglones += [(FACTURA, "107M01", "INTERNACION", 900000)]
+    cruces = _cruces(coo, tmp_path, renglones)
+    srv = _servicio("20081872", None, 39200)
+    srv["valor_unitario"] = 19600
+    completados: list = []
+
+    filas, _nc, _aj = coo.generar_objeciones([srv], FECHA, cruces, completados=completados)
+
+    assert _slnserpro(filas) == ["141001"]
+    assert "mismo valor unitario" in completados[0][8]
 
 
 def test_el_completado_no_le_quita_cupo_a_lo_que_si_cruza(coo, tmp_path):
