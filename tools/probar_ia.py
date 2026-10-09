@@ -1057,6 +1057,7 @@ AVISOS_DEL_REINTENTO = (
     "Retry IA por validación falló",
     "Validación post-gen no aplicada",
     "[AUTO-CRITICA] el refinamiento metió",
+    "[AUTO-CRITICA] el refinamiento quitó",
     "[AUTO-CRITICA] refinamiento falló",
     "[AUTO-CRITICA] respuesta sin <argumento>",
 )
@@ -1131,8 +1132,22 @@ def _lo_de_la_autocritica(llamadas: list[dict], avisos: list[str]) -> str:
     autocritica = [ll for ll in llamadas if ll.get("autocritica")]
     if not autocritica:
         return ""
-    if any("el refinamiento metió" in a for a in avisos):
-        return "; la autocrítica lo reescribió con citas graves y se descartó"
+    # 09-10-2026 (batería 71cab92a, N10-1): la reescritura se descarta por
+    # varias razones, un aviso por cada una; antes toda se leía «con citas
+    # graves». Se dice cuál, con el dato que trae el aviso.
+    razones = []
+    for a in avisos:
+        m = re.search(
+            r"el refinamiento ((?:metió|quitó).*?)(?:: se queda el escrito anterior|$)", a
+        )
+        if not m:
+            continue
+        if m.group(1).startswith("metió hallazgos graves"):
+            razones.append("lo reescribió con citas graves")
+        else:
+            razones.append(m.group(1))
+    if razones:
+        return "; la autocrítica " + " y ".join(dict.fromkeys(razones)) + " y se descartó"
     if any("respuesta sin <argumento>" in a for a in avisos):
         return "; la autocrítica contestó sin un escrito utilizable y se descartó"
     if any("refinamiento falló" in a for a in avisos) or any(ll.get("error") for ll in autocritica):

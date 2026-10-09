@@ -1053,6 +1053,42 @@ def test_la_autocritica_sin_escrito_utilizable_se_dice():
     )
 
 
+def test_la_bateria_dice_por_que_se_descarto_la_reescritura_de_la_autocritica():
+    """09-10-2026 (batería 71cab92a, N10-1): la guarda descarta la reescritura
+    por varias razones, y la batería las decía todas «con citas graves»."""
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 3.0,
+        "modelo": "g",
+        "error": "",
+    }
+    sufijo = ": se queda el escrito anterior"
+    avisos = [
+        "[AUTO-CRITICA] el refinamiento metió el plan de las EPS a un régimen propio "
+        "(SUBSISTEMA DE SALUD POLICÍA NACIONAL)" + sufijo,
+        "[AUTO-CRITICA] el refinamiento quitó normas que el escrito citaba "
+        "(DECRETO 1795/2000)" + sufijo,
+        "[AUTO-CRITICA] el refinamiento quitó el CUPS 883101" + sufijo,
+    ]
+    dice = pia.segundo_intento([_PRIMERA, autocritica], avisos)
+    assert "citas graves" not in dice
+    assert dice == (
+        "no se pidió; la autocrítica metió el plan de las EPS a un régimen propio "
+        "(SUBSISTEMA DE SALUD POLICÍA NACIONAL) y quitó normas que el escrito citaba "
+        "(DECRETO 1795/2000) y quitó el CUPS 883101 y se descartó"
+    )
+    cifra = "[AUTO-CRITICA] el refinamiento quitó la cifra del valor objetado ($ 640.000)" + sufijo
+    assert pia.segundo_intento([_PRIMERA, autocritica], [cifra]) == (
+        "no se pidió; la autocrítica quitó la cifra del valor objetado ($ 640.000) y se descartó"
+    )
+    # El aviso de las citas graves se sigue diciendo como antes.
+    graves = "[AUTO-CRITICA] el refinamiento metió hallazgos graves de citas (0 → 1)" + sufijo
+    assert pia.segundo_intento([_PRIMERA, autocritica], [graves]) == (
+        "no se pidió; la autocrítica lo reescribió con citas graves y se descartó"
+    )
+
+
 def test_un_reintento_que_revento_no_se_resta_dos_veces():
     """Revisión del 08-10: el segundo intento se aceptó y el tercero reventó (un
     429). «Retry IA por validación falló» sale cuando la llamada misma falla, y

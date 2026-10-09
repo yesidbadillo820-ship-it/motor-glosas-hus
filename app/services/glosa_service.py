@@ -12085,6 +12085,130 @@ def _cuantas_citas_graves(texto: str, *, eps: str, evidencia, user_prompt: str) 
     )
 
 
+def _plan_de_las_eps_a_un_regimen_propio(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
+    """(régimen propio del pagador, primera oración de `texto` que razona con el
+    plan de beneficios de las EPS), o ("", "") si no hay nada que marcar.
+
+    09-10-2026 (batería 71cab92a, N10-1): una sola prueba para el freno del
+    final, el segundo intento y la guarda de la autocrítica. Vivía en línea en
+    el freno del final, y la autocrítica de N10-1 le metió el plan de las EPS a
+    la Policía sin que nada lo mirara. La ARL no entra: allí el contraste «no
+    está en el PBS, pero la ARL cubre todo» es el argumento correcto.
+    """
+    from app.services.glosa_ia_prompts import frase_del_regimen_de_salud, regimen_propio
+
+    regimen = regimen_propio(eps or "", texto_glosa or "")
+    if not regimen or "RIESGOS LABORALES" in regimen.upper():
+        return "", ""
+    frase = frase_del_regimen_de_salud(texto or "")
+    return (regimen, frase) if frase else ("", "")
+
+
+# 09-10-2026 (batería 71cab92a, C03): dos puntos de la calificación que la
+# autocrítica no le pide a la IA en la respuesta inicial; siguen contando en la
+# calificación. La invitación a conciliar contradice la REGLA DURA del prompt
+# («Nada de … invitaciones a conciliación»), y «anticipa la réplica» hacía que
+# la IA inventara objeciones que la entidad no hizo («ANTICIPAMOS QUE LA
+# ENTIDAD PODRÍA ARGUMENTAR…»). En la ratificación y la extemporánea se piden.
+_FALLAS_QUE_NO_SE_LE_PIDEN_A_LA_AUTOCRITICA = frozenset({"conciliacion", "anti_rebatimiento"})
+
+
+def _fallas_que_se_le_piden_a_la_autocritica(
+    fallas: list[dict], *, es_ratificacion: bool, es_extemporanea: bool
+) -> list[dict]:
+    """Las fallas de `evaluar_dictamen` que la autocrítica le devuelve a la IA."""
+    if es_ratificacion or es_extemporanea:
+        return list(fallas)
+    return [f for f in fallas if f.get("id") not in _FALLAS_QUE_NO_SE_LE_PIDEN_A_LA_AUTOCRITICA]
+
+
+def _trae_el_valor(texto: str, valor) -> bool:
+    """¿Alguna cifra de `texto` es `valor`, en pesos y sin importar el formato?"""
+    from app.utils.moneda import parse_valor_cop
+
+    try:
+        esperado = float(parse_valor_cop(valor) or 0)
+    except Exception:  # noqa: BLE001 — sin valor legible no hay con qué comparar
+        return False
+    if esperado <= 0:
+        return False
+    for crudo in _RE_CIFRA_SUELTA.findall(texto or ""):
+        try:
+            if abs(float(parse_valor_cop(crudo.rstrip(".,")) or 0) - esperado) <= 1:
+                return True
+        except Exception:  # noqa: BLE001 — una cifra rara no es el valor
+            continue
+    return False
+
+
+def _avisos_de_descarte_de_la_reescritura(
+    antes: str,
+    despues: str,
+    *,
+    eps: str,
+    texto_glosa: str,
+    evidencia,
+    user_prompt: str,
+    valor: str,
+    cups: str,
+) -> list[str]:
+    """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
+
+    Un aviso por cada razón; lista vacía si la reescritura se queda. Compara
+    datos de las dos versiones, no reescribe nada.
+
+    08-10-2026: más hallazgos graves de citas (batería 272c2759: deshacía el
+    segundo intento de las citas).
+    09-10-2026 (batería 71cab92a, N10-1 y C03): la autocrítica no recibe el
+    bloque de régimen, ni el valor, ni el CUPS, ni el texto de las normas, y se
+    le ordena «No cambies el fondo legal». En N10-1 cambió el Decreto 1795 por
+    la Ley 100, el Decreto 780 y la Res. 3100, le metió el plan de beneficios a
+    la Policía y borró el CUPS; de los nueve escritos que reescribió y el motor
+    conservó, seis tenían la cifra y el CUPS cambiados por frases neutras. Una
+    norma se da por conservada si su número sigue en la reescritura, con
+    cualquier formato.
+    """
+    from app.services.normativa import extraer_citas
+
+    avisos: list[str] = []
+    graves_antes, graves_despues = (
+        _cuantas_citas_graves(t, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
+        for t in (antes, despues)
+    )
+    if graves_despues > graves_antes:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento metió hallazgos graves "
+            f"de citas ({graves_antes} → {graves_despues}): se queda el escrito anterior"
+        )
+    regimen, frase = _plan_de_las_eps_a_un_regimen_propio(eps, texto_glosa, despues)
+    if frase and not _plan_de_las_eps_a_un_regimen_propio(eps, texto_glosa, antes)[1]:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento metió el plan de las EPS a un régimen propio "
+            f"({regimen}): se queda el escrito anterior"
+        )
+    quitadas = [
+        c
+        for c in extraer_citas(antes)
+        if not re.search(rf"(?<!\d){re.escape(c.split()[-1].split('/')[0])}(?!\d)", despues or "")
+    ]
+    if quitadas:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento quitó normas que el escrito citaba "
+            f"({', '.join(quitadas)}): se queda el escrito anterior"
+        )
+    if _trae_el_valor(antes, valor) and not _trae_el_valor(despues, valor):
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento quitó la cifra del valor objetado "
+            f"({valor}): se queda el escrito anterior"
+        )
+    cups = str(cups or "").strip().upper()
+    if cups and cups in (antes or "").upper() and cups not in (despues or "").upper():
+        avisos.append(
+            f"[AUTO-CRITICA] el refinamiento quitó el CUPS {cups}: se queda el escrito anterior"
+        )
+    return avisos
+
+
 def _es_falta_de_cuota(e: BaseException) -> bool:
     """¿El proveedor dijo «se le acabó el cupo» (429 / quota / rate limit)?
 
@@ -14669,6 +14793,31 @@ class GlosaService:
                                     ),
                                 }
                             )
+                        # 09-10-2026 (batería 71cab92a, N10-1-B): el freno del
+                        # régimen propio (05-10) solo actuaba al final y nadie se
+                        # lo pedía a la IA (B32, PPL). La misma función del freno.
+                        _regimen_rp, _frase_rp = _plan_de_las_eps_a_un_regimen_propio(
+                            str(data.eps or ""), texto_base or "", _arg
+                        )
+                        if _frase_rp:
+                            _bloq.append(
+                                {
+                                    "regla": "regimen_propio_con_plan_eps",
+                                    "mensaje": (
+                                        f"El pagador tiene régimen propio ({_regimen_rp}) y el "
+                                        "escrito razona con el plan de beneficios de las EPS: "
+                                        f"«{_frase_rp[:260]}»."
+                                    ),
+                                    # Sin nombrar normas: las del régimen las trae
+                                    # el bloque del prompt.
+                                    "sugerencia": (
+                                        "Contesta con las normas del régimen del pagador que "
+                                        "trae el bloque RÉGIMEN ESPECIAL, sin el plan de "
+                                        "beneficios de las EPS (PBS, POS, UPC, ADRES, BDUA) ni "
+                                        "sus resoluciones."
+                                    ),
+                                }
+                            )
                         if not es_extemporanea:
                             try:
                                 from app.services.lo_que_pide_la_entidad import (
@@ -14818,6 +14967,7 @@ class GlosaService:
                                 "tarifa_sin_cifra",
                                 "no_contesta_la_objecion",
                                 "hecho_clinico_sin_soporte",
+                                "regimen_propio_con_plan_eps",
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -15524,17 +15674,26 @@ class GlosaService:
                     from app.services.validador_dictamen import evaluar_dictamen
 
                     _texto_eval = arg_ia.replace("<br/>", " ").replace("*", "")
+                    # 09-10-2026 (batería 71cab92a, N10-1-D): con el CUPS de la
+                    # glosa. Sin él, el CUPS real salía «Posible CUPS inventado» y
+                    # se le pedía a la IA que lo quitara.
                     _resultado_val = evaluar_dictamen(
                         argumento_html=_texto_eval,
-                        cups_esperado=None,
+                        cups_esperado=cups_verificado or None,
                         valor_original=valor_raw,
                         codigo_respuesta=cod_res,
                         codigo_glosa=codigo_det,
                     )
                     _score_val = _resultado_val.get("score", 100)
-                    _defectos = [
-                        d for d in _resultado_val.get("checks", []) if not d.get("aprobado", True)
-                    ]
+                    _defectos = _fallas_que_se_le_piden_a_la_autocritica(
+                        [
+                            d
+                            for d in _resultado_val.get("checks", [])
+                            if not d.get("aprobado", True)
+                        ],
+                        es_ratificacion=es_ratificacion,
+                        es_extemporanea=es_extemporanea,
+                    )
 
                     # Solo refinar si score < 70 y hay defectos específicos
                     if _score_val < 70 and _defectos:
@@ -15634,28 +15793,27 @@ class GlosaService:
                                     valor=valor_raw,
                                 )
                                 # 08-10-2026: la versión reescrita no puede traer
-                                # más hallazgos graves de citas que la de antes
-                                # (batería 272c2759: la autocrítica deshacía el
-                                # segundo intento de las citas).
-                                # El pedido se lee aquí: dentro de una expresión
-                                # generadora, locals() es el de la expresión.
-                                _pedido_a_la_ia = str(locals().get("user_prompt") or "")
-                                _graves_antes, _graves_despues = (
-                                    _cuantas_citas_graves(
-                                        _t,
-                                        eps=str(data.eps or ""),
-                                        evidencia=_evidencia_leida,
-                                        user_prompt=_pedido_a_la_ia,
-                                    )
-                                    for _t in (_arg_antes_del_refinamiento, arg_ia)
+                                # más hallazgos graves de citas que la de antes.
+                                # 09-10-2026 (batería 71cab92a): ni meter el plan
+                                # de las EPS a un régimen propio, ni quitar normas,
+                                # la cifra o el CUPS (ver la función).
+                                # El pedido se lee aquí, en el cuerpo del método:
+                                # en una expresión generadora, locals() es el de
+                                # la expresión.
+                                _descartes = _avisos_de_descarte_de_la_reescritura(
+                                    _arg_antes_del_refinamiento,
+                                    arg_ia,
+                                    eps=str(data.eps or ""),
+                                    texto_glosa=texto_base or "",
+                                    evidencia=_evidencia_leida,
+                                    user_prompt=str(locals().get("user_prompt") or ""),
+                                    valor=str(valor_raw or ""),
+                                    cups=str(cups_verificado or ""),
                                 )
-                                if _graves_despues > _graves_antes:
+                                for _aviso_descarte in _descartes:
+                                    logger.warning(_aviso_descarte)
+                                if _descartes:
                                     arg_ia = _arg_antes_del_refinamiento
-                                    logger.warning(
-                                        "[AUTO-CRITICA] el refinamiento metió hallazgos graves "
-                                        f"de citas ({_graves_antes} → {_graves_despues}): se "
-                                        "queda el escrito anterior"
-                                    )
                                 else:
                                     logger.info(
                                         f"[AUTO-CRITICA] score={_score_val}→refinado "
@@ -18099,34 +18257,29 @@ class GlosaService:
         # plan de las EPS no le aplica. No se reescribe nada: queda NO LISTO y
         # se dice cuál frase. La ARL no entra: allí el contraste «no está en el
         # PBS, pero la ARL cubre todo» es el argumento correcto.
+        # 09-10-2026: la prueba es `_plan_de_las_eps_a_un_regimen_propio`, la
+        # misma del segundo intento y de la guarda de la autocrítica.
         try:
-            from app.services.glosa_ia_prompts import (
-                frase_del_regimen_de_salud,
-                regimen_propio,
+            _reg_propio, _frase_eps = _plan_de_las_eps_a_un_regimen_propio(
+                str(data.eps or ""), texto_base or "", _todo_el_escrito(dictamen)
             )
+            if _frase_eps:
+                from html import escape as html_escape
 
-            _reg_propio = regimen_propio(str(data.eps or ""), texto_base or "")
-            if _reg_propio and "RIESGOS LABORALES" not in _reg_propio.upper():
-                _frase_eps = frase_del_regimen_de_salud(_todo_el_escrito(dictamen))
-                if _frase_eps:
-                    from html import escape as html_escape
-
-                    dictamen = dictamen + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ LE CONTESTA A UN '
-                        "RÉGIMEN PROPIO CON EL PLAN DE LAS EPS</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"El pagador tiene régimen propio ({html_escape(_reg_propio)}) y el "
-                        "escrito razona con el plan de beneficios de las EPS: «"
-                        f"{html_escape(_frase_eps[:260])}». Ese plan no le aplica: se "
-                        "contesta con las normas de su régimen. Corrija esa parte antes de "
-                        "radicar."
-                        "</p></div>"
-                    )
-                    logger.warning(
-                        f"[REGIMEN-PROPIO] el escrito usa el plan de las EPS: {_reg_propio}"
-                    )
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ LE CONTESTA A UN '
+                    "RÉGIMEN PROPIO CON EL PLAN DE LAS EPS</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    f"El pagador tiene régimen propio ({html_escape(_reg_propio)}) y el "
+                    "escrito razona con el plan de beneficios de las EPS: «"
+                    f"{html_escape(_frase_eps[:260])}». Ese plan no le aplica: se "
+                    "contesta con las normas de su régimen. Corrija esa parte antes de "
+                    "radicar."
+                    "</p></div>"
+                )
+                logger.warning(f"[REGIMEN-PROPIO] el escrito usa el plan de las EPS: {_reg_propio}")
         except Exception as _e_rp:
             logger.debug(f"[REGIMEN-PROPIO] freno no aplicado: {_e_rp}")
 
