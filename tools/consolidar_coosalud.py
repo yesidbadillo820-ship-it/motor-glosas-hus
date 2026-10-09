@@ -50,7 +50,8 @@ Automatiza los pasos manuales que siguen después de organizar el ZIP con
                      otros no). TODAS las filas de la factura llevan el mismo tipo.
   6. CONSOLIDADO RESPUESTAS GLOSAS.xlsx  (respuestas predeterminadas del área)
        - Una fila por glosa con: numero_factura2 (HUS0000...), FECHA RADICACION
-         (de la cabecera de factura), FECHA GLOSA (= --fecha), FECHA DE
+         (de la cabecera de factura), FECHA GLOSA (la fecha_glosa que trae
+         cada glosa del portal; --fecha solo si la glosa no la trae), FECHA DE
          VENCIMIENTO (+15 días hábiles), DIA (días hábiles radicación->glosa,
          festivos de Colombia incluidos), EXTEMPORANEA (>20 días hábiles,
          art. 57 Ley 1438/2011), COD RESPUESTA GLOSA / COD (RE9502 extemporánea
@@ -791,11 +792,19 @@ def generar_respuestas_glosas(
     radicación de la factura (art. 57, Ley 1438/2011) va con RE9502 y el texto
     de extemporaneidad; si fue a tiempo, va con RE9901 y el texto del área
     según el tipo de glosa (TARIFAS, AUTORIZACION, FACTURACION, SOPORTES).
+
+    Los días se cuentan hasta la fecha de la glosa que trae el portal en cada
+    renglón (columna fecha_glosa). `fecha_masivo` (el --fecha) solo se usa
+    para la glosa que no trae esa fecha. Lección del paquete del 09-10-2026:
+    las glosas eran del 12-09 al 07-10 y se trabajaron el 09-10. Contando
+    hasta el --fecha salían 37.054 de 48.801 como extemporáneas, y con la
+    fecha de cada glosa no lo era ninguna.
     """
     mapa_g = {norm_header(h): i for i, h in enumerate(h_glosas)}
     idx_fact_g = mapa_g.get(norm_header("numero_factura"))
     idx_cod = mapa_g.get(norm_header("codigo_glosa"))
     idx_tipo = mapa_g.get(norm_header("tipo_glosa"))
+    idx_fecha_g = mapa_g.get(norm_header("fecha_glosa"))
     idx_obs_final = mapa_g.get(norm_header("OBSERVACION FINAL"))
 
     # radicación por factura (viene en la cabecera HUS*.xlsx del portal)
@@ -811,7 +820,12 @@ def generar_respuestas_glosas(
                 radicacion[f] = fec
 
     fecha_glosa_masivo = fecha_masivo.date() if hasattr(fecha_masivo, "date") else fecha_masivo
-    vencimiento = sumar_dias_habiles(fecha_glosa_masivo, DIAS_HABILES_RESPUESTA)
+    vencimientos: dict = {}
+
+    def vence(fecha_g):
+        if fecha_g not in vencimientos:
+            vencimientos[fecha_g] = sumar_dias_habiles(fecha_g, DIAS_HABILES_RESPUESTA)
+        return vencimientos[fecha_g]
 
     # encabezados: los del portal + numero_factura2 tras numero_factura,
     # sin OBSERVACION FINAL (esa es del archivo de OBJECIONES), + las nuevas.
@@ -829,11 +843,17 @@ def generar_respuestas_glosas(
     filas_sin_rad = 0
     sin_texto: dict[str, int] = {}
     n_ext = 0
+    sin_fecha_glosa = 0
     pos2 = headers.index("numero_factura2")
     for r in f_glosas:
         fact = r[idx_fact_g] if idx_fact_g is not None else ""
         fkey = norm_factura(fact)
         rad = radicacion.get(fkey)
+        fecha_g = a_fecha(r[idx_fecha_g]) if idx_fecha_g is not None else None
+        if fecha_g is None:
+            sin_fecha_glosa += 1
+            fecha_g = fecha_glosa_masivo
+        vencimiento = vence(fecha_g)
         codigo = norm_texto(r[idx_cod]) if idx_cod is not None else ""
         tipo = norm_texto(r[idx_tipo]).upper() if idx_tipo is not None else ""
         if not tipo:
@@ -846,10 +866,10 @@ def generar_respuestas_glosas(
         if rad is None:
             sin_radicacion.add(fkey)
             filas_sin_rad += 1
-            filas.append(base + [None, fecha_glosa_masivo, vencimiento, "NO", None, "", "", "", ""])
+            filas.append(base + [None, fecha_g, vencimiento, "NO", None, "", "", "", ""])
             continue
 
-        dia = dias_habiles_entre(rad, fecha_glosa_masivo)
+        dia = dias_habiles_entre(rad, fecha_g)
         extemporanea = dia > DIAS_HABILES_EPS
         if extemporanea:
             n_ext += 1
@@ -870,7 +890,7 @@ def generar_respuestas_glosas(
             base
             + [
                 rad,
-                fecha_glosa_masivo,
+                fecha_g,
                 vencimiento,
                 devol,
                 dia,
@@ -886,6 +906,7 @@ def generar_respuestas_glosas(
         "a_tiempo": len(filas) - n_ext - filas_sin_rad,
         "sin_radicacion": sin_radicacion,
         "sin_texto": sin_texto,
+        "sin_fecha_glosa": sin_fecha_glosa,
     }
     return headers, filas, resumen
 
@@ -1790,6 +1811,13 @@ def main(argv: list[str] | None = None) -> int:
                 res_rta["extemporaneas"],
                 COD_RTA_EXTEMPORANEA,
             )
+            if res_rta["sin_fecha_glosa"]:
+                logger.warning(
+                    "  OJO: %d glosa(s) sin fecha_glosa del portal: para esas se contó "
+                    "hasta el --fecha (%s). Revisar que esa sea la fecha de la glosa.",
+                    res_rta["sin_fecha_glosa"],
+                    fecha.strftime("%d/%m/%Y") if hasattr(fecha, "strftime") else fecha,
+                )
             if res_rta["sin_radicacion"]:
                 logger.warning(
                     "  OJO: %d factura(s) sin fecha de radicación (la respuesta queda "
