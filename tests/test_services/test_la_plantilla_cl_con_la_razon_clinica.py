@@ -144,6 +144,14 @@ PARRAFO_CLINICO = (
 CON_PARRAFO = CL0101_GL4653.replace(
     " SE SOLICITA EL LEVANTAMIENTO", PARRAFO_CLINICO + " SE SOLICITA EL LEVANTAMIENTO"
 )
+# 08-10-2026: el CL0101 de abajo objeta que era un «PROCEDIMIENTO AMBULATORIO», y
+# CON_PARRAFO no lo nombra (el freno «no contesta» lo marca, como en la GL-4653
+# real). Desde ese día el reintento le devuelve esa objeción a la IA: este es el
+# escrito que la contesta, para las pruebas que no son de ese freno.
+CON_PARRAFO_Y_LA_OBJECION = CL0101_GL4653.replace(
+    " SE SOLICITA EL LEVANTAMIENTO",
+    PARRAFO_CLINICO + " POR ESO NO FUE UN PROCEDIMIENTO AMBULATORIO. SE SOLICITA EL LEVANTAMIENTO",
+)
 
 
 class TestLaAperturaSobreviveALaLimpieza:
@@ -223,14 +231,20 @@ async def _motor_con_la_ia(monkeypatch, respuestas: list[str]):
 @pytest.mark.asyncio
 async def test_si_la_ia_copia_pura_se_pide_y_se_dice(monkeypatch):
     resultado, llamadas = await _motor_con_la_ia(monkeypatch, [CL0101_GL4653])
+    # 08-10-2026: el reintento pide también contestar «PROCEDIMIENTO
+    # AMBULATORIO», que deja el escrito NO LISTO. La IA repite lo mismo, y no
+    # hay tercero: sería el mismo pedido.
     assert len(llamadas) == 2, "el reintento no pidió la razón clínica"
     assert "Agrega ANTES del cierre un párrafo" in llamadas[1]
+    assert "AMBULATORIO" in llamadas[1].split("TU RESPUESTA ANTERIOR TUVO DEFECTOS CRÍTICOS")[-1]
     assert any("no trae la razón clínica" in c for c in (resultado.correcciones or []))
 
 
 @pytest.mark.asyncio
 async def test_si_en_el_reintento_la_pone_se_queda(monkeypatch):
-    resultado, llamadas = await _motor_con_la_ia(monkeypatch, [CL0101_GL4653, CON_PARRAFO])
+    resultado, llamadas = await _motor_con_la_ia(
+        monkeypatch, [CL0101_GL4653, CON_PARRAFO_Y_LA_OBJECION]
+    )
     assert len(llamadas) == 2
     assert "SEGÚN LA EPICRISIS" in resultado.dictamen
     assert not any("no trae la razón clínica" in c for c in (resultado.correcciones or []))
@@ -272,7 +286,7 @@ async def test_el_motor_completo_con_el_cl0101(monkeypatch):
     async def fake(self, system, user, eps="", codigo="", **k):
         if "PLANTILLA(S) JURÍDICA(S) BASE" in user:
             con_plantilla.append(user)
-        return f"<paciente>N/A</paciente><argumento>{CON_PARRAFO}</argumento>", "stub"
+        return f"<paciente>N/A</paciente><argumento>{CON_PARRAFO_Y_LA_OBJECION}</argumento>", "stub"
 
     monkeypatch.setattr(GlosaService, "_llamar_ia", fake)
     data = GlosaInput(

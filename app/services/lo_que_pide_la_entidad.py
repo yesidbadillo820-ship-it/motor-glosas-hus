@@ -148,6 +148,20 @@ _PALABRAS_DE_RELLENO = frozenset(
     OBJETA OBJETAN GLOSADO GLOSADA TANTO DENTRO MEDIO SIEMPRE PORCIENTO
     RECONOCE RECONOCEN RECONOCIDO UNITARIO UNITARIA""".split()
 )
+# 08-10-2026 (batería 55f35501, N02, las tres vueltas): la presentación del
+# medicamento. En «SERVICIO SIN COBERTURA DEXTROSA AL 10% (BXT) SOLUCION
+# INYECTABLE BOLSA…» la entidad vuelve a describir el producto del renglón, y
+# SOLUCIÓN e INYECTABLE eran las dos únicas palabras que no estaban en él: el
+# escrito que contestaba la cobertura de la dextrosa salía «responde a otra
+# cosa» por no decirlas. No van en el relleno de arriba: cuando la objeción es
+# justo la presentación («SE FACTURA TABLETA Y SE ADMINISTRÓ AMPOLLA») son lo
+# que hay que contestar (revisión del 08-10). Solo se apartan cuando la
+# observación nombra el producto del renglón (`_nombra_el_producto`).
+_PRESENTACION = frozenset(
+    """SOLUCION SOLUCIONES INYECTABLE INYECTABLES TABLETA TABLETAS CAPSULA CAPSULAS
+    AMPOLLA AMPOLLAS JARABE SUSPENSION CREMA UNGUENTO VIAL VIALES FRASCO POLVO
+    BOLSA RECUBIERTA EFERVESCENTE ORAL TOPICO TOPICA OFTALMICA""".split()
+)
 # 07-10-2026 (batería nueva del 06-10, N01): «UNITARIO» es del rótulo con que
 # FAMISANAR cierra cada renglón —«CÓDIGO VALOR UNITARIO FACTURADO POR IPS
 # $5900»—, no de lo que objeta. En «SERVICIO SIN COBERTURA FMQ0899-1 CANULA
@@ -209,6 +223,30 @@ def _formas_del_texto(texto: str) -> set[str]:
 
 
 _FORMAS_DE_RELLENO = frozenset(f for p in _PALABRAS_DE_RELLENO for f in _formas(p))
+_FORMAS_DE_PRESENTACION = frozenset(f for p in _PRESENTACION for f in _formas(p))
+# «… - CUPS 1982214-2 - DEXTROSA A.D. AL 10% BOLSA X 500ML - » (lo que va antes
+# del valor, como lo arma la pantalla).
+_SERVICIO_DEL_RENGLON = re.compile(r"\b(?:CUPS|CUM)\s+\S+\s+[-–—]\s+(?P<serv>.+?)\s+[-–—]\s*$")
+
+
+def _nombra_el_producto(observacion: str, cabeza: str) -> bool:
+    """¿La observación vuelve a nombrar el producto del renglón del servicio?
+
+    Por una palabra propia del producto (DEXTROSA), no por su presentación ni
+    por el relleno: «SOLUCIÓN INYECTABLE» la tienen cien medicamentos.
+    """
+    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
+    if not m:
+        return False
+    del_producto = (
+        {f for p in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, m.group("serv")) for f in _formas(p)}
+        - _FORMAS_DE_RELLENO
+        - _FORMAS_DE_PRESENTACION
+    )
+    return any(
+        _formas(p) & del_producto
+        for p in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(observacion))
+    )
 
 
 def _palabras_que_importan(frase: str) -> list[str]:
@@ -346,6 +384,14 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     claves = [
         p for p in _palabras_que_importan(observacion) if not _ya_estaba_antes(p, palabras_cabeza)
     ]
+    # Solo cuando la observación no dice nada más que el producto y su
+    # presentación (N02). «SE FACTURA DICLOFENACO TABLETA Y SE ADMINISTRÓ
+    # DICLOFENACO AMPOLLA» nombra el producto y discute la presentación: ahí se
+    # siguen exigiendo (revisión del 08-10).
+    if _nombra_el_producto(observacion, cabeza) and all(
+        _formas(p) & _FORMAS_DE_PRESENTACION for p in claves
+    ):
+        claves = []
     if not claves:
         return {}
     return {

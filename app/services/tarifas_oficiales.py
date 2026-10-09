@@ -646,12 +646,20 @@ def contexto_tarifa_oficial(cups: str) -> str:
     hus = buscar_tarifa_propia_hus(cups)
     if hus:
         _res = hus.get("resolucion") or "Res. 054/2026 + Res. 124/2026 ESE HUS"
+        # 08-10-2026 (batería 55f35501, N17 y N25): las tarifas del catálogo
+        # completo no traen factor y la IA leía «Factor: None SMDLV»; y el valor
+        # iba como «$662,400», que la IA copia así al escrito (ver `_pesos`).
+        _factor = hus.get("factor_smdlv")
+        _valor = _pesos(hus["valor_pesos_2026"])
         bloques.append(
             f"[TARIFA PROPIA HUS - {_res} · código IPS {hus['codigo_ips']}]\n"
             f"Descripción: {hus['descripcion']}\n"
-            f"Factor: {hus['factor_smdlv']} SMDLV → Valor oficial 2026: "
-            f"${hus['valor_pesos_2026']:,.0f}\n"
-            "Este es el valor exacto publicado en la resolución institucional. "
+            + (
+                f"Factor: {_factor} SMDLV → Valor oficial 2026: {_valor}\n"
+                if _factor is not None
+                else f"Valor oficial 2026: {_valor}\n"
+            )
+            + "Este es el valor exacto publicado en la resolución institucional. "
             "Si la EPS reconoce un valor menor sin soporte contractual, defender "
             f"la tarifa oficial citando la {_res}."
         )

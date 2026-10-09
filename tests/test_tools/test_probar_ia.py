@@ -1004,3 +1004,16 @@ def test_la_autocritica_sin_escrito_utilizable_se_dice():
     assert pia.segundo_intento([_PRIMERA, autocritica], [aviso]) == (
         "no se pidió; la autocrítica contestó sin un escrito utilizable y se descartó"
     )
+
+
+def test_un_reintento_que_revento_no_se_resta_dos_veces():
+    """Revisión del 08-10: el segundo intento se aceptó y el tercero reventó (un
+    429). «Retry IA por validación falló» sale cuando la llamada misma falla, y
+    esa ya no cuenta como contestada: la batería decía «mejoró en 0»."""
+    llamadas = [
+        {"reintento": False, "segundos": 9.0, "modelo": "groq/x"},
+        {"reintento": True, "segundos": 6.0, "modelo": "groq/x"},
+        {"reintento": True, "segundos": 1.0, "error": "429 Too Many Requests"},
+    ]
+    dice = pia.segundo_intento(llamadas, ["Retry IA por validación falló: 429"])
+    assert "se pidió 2 veces: mejoró en 1, no mejoró en 0, falló en 1" in dice

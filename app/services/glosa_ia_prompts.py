@@ -1460,10 +1460,10 @@ Verifica MENTALMENTE antes de cerrar el <argumento>:
 ☐ ¿Inicia con "ESE HUS NO ACEPTA..."?
 ☐ ¿Identifica entidad pagadora, código, valor y servicio?
 ☐ ¿Cita el contrato específico y su cláusula aplicable (si está disponible)?
-☐ ¿Invoca al menos 3 normas con número y artículo exacto?
+☐ ¿Cita a lo sumo 3 normas, con número y artículo exacto (ver REGLA DURA)?
 ☐ ¿Nombra al menos 1 principio doctrinal (Pacta Sunt Servanda / Lex Artis / etc.)?
 ☐ ¿Identifica vicios procedimentales si los hay?
-☐ ¿Cierra con petición de levantamiento (+ escalera procesal y contacto, SALVO que una PLANTILLA BASE del banco HUS ordene otro cierre — la plantilla manda)?
+☐ ¿Cierra con «SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.», sin plazos, correos ni escalera procesal (SALVO que una PLANTILLA BASE del banco HUS ordene otro cierre — la plantilla manda)?
 ☐ ¿NO inventa datos? ¿NO usa placeholders con corchetes?
 
 ═══════════════ PROHIBIDO ═══════════════
