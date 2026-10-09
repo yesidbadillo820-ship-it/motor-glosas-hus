@@ -11069,6 +11069,69 @@ def _niega_la_duplicidad(dictamen_html: str) -> bool:
     return bool(_RE_NIEGA_DUPLICIDAD.search(re.sub(r"<[^>]+>", " ", argumento)))
 
 
+# ── Diferencia de cantidades con cifras: lo decide el auditor (09-10-2026) ──
+# Batería 71cab92a, N19; decisión de Yesid: «REVISAR + NO LISTO» (era la D16
+# que quedó abierta el 01-10). La entidad precisa la diferencia contra un
+# documento —«SE FACTURAN 5 DIAS DE INTERNACION Y LA EPICRISIS REGISTRA EGRESO
+# AL TERCER DIA»— y la IA defendió el 100 % en 4 de 6 escritos, negando la
+# diferencia sin prueba. Es la regla del cobro doble (30-09) para las causales
+# de cantidades: el motor no lo decide; recomienda REVISAR, copia las cifras de
+# la glosa y, si el escrito niega la diferencia sin un registro leído, queda NO
+# LISTO. `_cobro_doble_concreto` no se toca (sigue siendo «sí o no», 30-09).
+_RE_SE_FACTURAN_CANTIDAD = re.compile(
+    r"\bSE\s+(?:FACTURA|COBRA)(?:N|RON)?\s+"
+    r"(?:\d+|DOS|TRES|CUATRO|CINCO|SEIS|SIETE|OCHO|NUEVE|DIEZ)\b[^.,;]{0,80}?"
+    r"(?=\s+Y\s+|\s*[.,;]|\s+-\s+|$)",
+    re.IGNORECASE,
+)
+_RE_NIEGA_LA_DIFERENCIA = re.compile(
+    r"\bNO\s+(?:PRESENTA|EXISTE|HAY|SE\s+(?:PRESENTA|EVIDENCIA|CONFIGURA))\s+"
+    r"(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
+    r"|\bSIN\s+(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
+    r"|\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b"
+    r"|\b(?:EPS|ENTIDAD|AUDITOR[IÍ]A)\s+(?:DEBE\s+PROBAR|NO\s+HA\s+(?:SUSTENTADO|PRESENTADO|"
+    r"PROBADO|DEMOSTRADO|APORTADO))"
+    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
+    re.IGNORECASE,
+)
+
+
+def diferencia_de_cantidades(texto_glosa: str, codigo: str) -> tuple[str, str] | None:
+    """(lo facturado, lo que dice la entidad), copiados de la glosa, o None.
+
+    Solo en las causales que el Manual Único define como «diferencia con las
+    cantidades facturadas» (FA0101, FA0201, FA0701…, según `catalogo_glosas`),
+    y solo si la glosa trae la cifra facturada y la que alega la entidad. El
+    cobro doble concreto tiene su propio aviso y no entra aquí.
+    """
+    from app.services.catalogo_glosas import CODIGOS_FA
+
+    definicion = CODIGOS_FA.get((codigo or "").strip().upper()[:6], "")
+    if "CANTIDADES FACTURADAS" not in definicion.upper():
+        return None
+    texto = texto_glosa or ""
+    if _cobro_doble_concreto(texto):
+        return None
+    m = _RE_SE_FACTURAN_CANTIDAD.search(texto)
+    if not m:
+        return None
+    resto = texto[m.end() :]
+    contra = re.split(r"\s+-\s+|\.\s", resto, maxsplit=1)[0]
+    contra = re.sub(r"^[\s,;]*(?:Y\s+)?", "", contra, flags=re.IGNORECASE).strip(" ,;")
+    if not re.search(r"\d|\b(?:PRIMER|SEGUND|TERCER|CUART|QUINT|UN[OA]?|DOS|TRES)", contra, re.I):
+        return None
+    return m.group(0).strip(), contra[:160]
+
+
+def _niega_la_diferencia(dictamen_html: str) -> bool:
+    """¿El escrito (la argumentación, no los avisos) niega la diferencia de
+    cantidades que precisa la entidad?"""
+    from app.services.dictamen_secciones import argumentacion_html
+
+    argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
+    return bool(_RE_NIEGA_LA_DIFERENCIA.search(re.sub(r"<[^>]+>", " ", argumento)))
+
+
 def _doble_glosa_sobre_el_mismo_item(texto_glosa: str) -> bool:
     """¿La entidad objeta dos veces el mismo renglón?"""
     if not texto_glosa:
@@ -18318,7 +18381,15 @@ class GlosaService:
         # No se reescribe el escrito: se recomienda REVISAR, se dice qué mirar
         # y, si el escrito lo niega sin un soporte leído, queda NO LISTO.
         try:
-            if _cobro_doble_concreto(texto_base or ""):
+            # 09-10-2026 (batería 71cab92a, N19-F): lo que escribió el auditor
+            # manda (regla del 06-10): con «Valor aceptado», con modo aceptar o
+            # con un texto fijo (extemporánea, ratificada) no se pisa la acción.
+            if (
+                _cobro_doble_concreto(texto_base or "")
+                and not _parcial
+                and modo_resp == "defender"
+                and not argumento_fijo
+            ):
                 accion_ia = "REVISAR"
                 valor_defender_ia = 0.0
                 valor_aceptar_ia = 0.0
@@ -18350,6 +18421,56 @@ class GlosaService:
                 logger.info("[COBRO-DOBLE] la entidad precisa un cobro doble — decide el auditor")
         except Exception as _e_cd:
             logger.debug(f"[COBRO-DOBLE] aviso no agregado: {_e_cd}")
+
+        # ── Diferencia de cantidades con cifras: lo decide el auditor (09-10-2026) ──
+        # Batería 71cab92a, N19; decisión de Yesid: «REVISAR + NO LISTO». Es la
+        # regla del cobro doble para las causales de cantidades (FA0101, FA0201,
+        # FA0701…): el motor no fija días ni montos. Recomienda REVISAR, copia
+        # las cifras de la glosa, dice qué mirar y, si el escrito niega la
+        # diferencia sin un registro leído, queda NO LISTO.
+        try:
+            _dif = diferencia_de_cantidades(texto_base or "", str(codigo_det or ""))
+            if _dif and not _parcial and modo_resp == "defender" and not argumento_fijo:
+                from html import escape as html_escape
+
+                _facturado_lit, _contra_lit = _dif
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ DIFERENCIA DE CANTIDADES '
+                    "SEÑALADA: LO DECIDE EL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    f"La entidad precisa: «{html_escape(_facturado_lit)}» frente a "
+                    f"«{html_escape(_contra_lit)}». Antes de radicar, mire el documento que "
+                    "ella nombra y los registros del servicio (epicrisis u orden de salida, "
+                    "censo de cama, notas de enfermería, hoja de administración). Si se "
+                    "prestó menos de lo facturado, escriba en «Valor aceptado» lo que "
+                    "corresponde aceptar y vuelva a analizar; si se prestó lo facturado, "
+                    "anexe el registro que lo prueba. El motor no recomienda defender el "
+                    "100 %."
+                    "</p></div>"
+                )
+                if not tiene_pdf and _niega_la_diferencia(dictamen):
+                    dictamen = dictamen + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UNA '
+                        "DIFERENCIA DE CANTIDADES SIN PRUEBA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito dice que no hay diferencia (o le pide a la entidad que la "
+                        "pruebe), y no se leyó ningún registro del servicio. Quite esa frase "
+                        "o anexe el registro antes de radicar."
+                        "</p></div>"
+                    )
+                logger.info(
+                    "[CANTIDADES] la entidad precisa una diferencia de cantidades — decide el "
+                    "auditor"
+                )
+        except Exception as _e_dc:
+            logger.debug(f"[CANTIDADES] aviso no agregado: {_e_dc}")
 
         # ── Régimen propio contestado con el plan de las EPS (05-10-2026) ──
         # Aprobado por Yesid después de la batería del 05-10: los tres escritos
