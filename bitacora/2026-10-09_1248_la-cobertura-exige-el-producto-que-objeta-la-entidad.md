@@ -21,6 +21,10 @@ palabras basta («la cánula», «la dextrosa»).
   párrafo corto que conteste la objeción.
 - No se agregó ninguna «red» sobre el texto, y no se tocó el texto de
   ninguna plantilla.
+- **Solo en la causal de cobertura** (o cuando la causal no trae fórmula).
+  La revisión en contra encontró que la primera versión también actuaba en
+  otras causales; en esas manda la fórmula de la causal, como antes. Hay una
+  prueba de control con una AU0101.
 
 **Comprobado:**
 - De las 58 glosas de las dos baterías, solo cambia lo que se exige en N01
@@ -35,8 +39,7 @@ palabras basta («la cánula», «la dextrosa»).
   no la reemplaza.
 
 #### PENDIENTE
-- **Para Yesid:** el NO LISTO de las glosas CO del formato FAMISANAR puede
-  subir. Cada vez que la IA copie la plantilla de cobertura sin el producto,
+- **Para Yesid:** el NO LISTO de las glosas de cobertura puede subir. Cada vez que la IA copie la plantilla de cobertura sin el producto,
   aun después del segundo intento, el caso va a quedar NO LISTO en vez de
   pasar callado.
 - Ponerle a la plantilla CO-G01 un espacio para el producto. Es el otro
