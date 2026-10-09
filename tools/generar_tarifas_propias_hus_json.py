@@ -48,7 +48,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _dinero import a_numero  # noqa: E402 — el único lector de pesos del repo
+from _dinero import a_numero, a_texto  # noqa: E402 — el único lector de pesos del repo
 
 _AQUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _OUT = os.path.join(_AQUI, "app", "data", "tarifas_propias_hus.json.gz")
@@ -167,14 +167,10 @@ def revisar(src_xlsx: str, cups_pedidos: list[str] | None = None) -> dict:
     }
 
 
-def _pesos_txt(valor) -> str:
-    return "$" + f"{int(valor):,}".replace(",", ".")
-
-
 def _imprimir_revision(rev: dict) -> None:
     def renglon(f) -> str:
         hoja, _c, desc, ips, valor = f
-        return f"    [{hoja}] {ips or '(sin código IPS)'} · {_pesos_txt(valor)} · {desc}"
+        return f"    [{hoja}] {ips or '(sin código IPS)'} · {a_texto(valor)} · {desc}"
 
     def de_hoy(c: str) -> str:
         fila = rev.get("hoy", {}).get(c)
@@ -182,7 +178,7 @@ def _imprimir_revision(rev: dict) -> None:
             return "    HOY en el catálogo: no está"
         return (
             f"    HOY en el catálogo: {fila.get('codigo_ips') or c} · "
-            f"{_pesos_txt(fila.get('valor', 0))} · {fila.get('descripcion', '')}"
+            f"{a_texto(fila.get('valor', 0))} · {fila.get('descripcion', '')}"
             + (f" ({fila['norma']})" if fila.get("norma") else "")
         )
 
