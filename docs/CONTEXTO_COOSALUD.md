@@ -145,9 +145,12 @@ Siempre en **variables de entorno**, nunca hardcodeadas en código ni en
 historial de comandos:
 
 ```cmd
-setx COOSALUD_USER 680010079201
-setx COOSALUD_PASSWORD <password>
+setx COOSALUD_USER <usuario del portal VCO>
+setx COOSALUD_PASSWORD <clave del portal VCO>
 ```
+
+(El usuario y la clave los escribe el auditor en su PC; no van en el
+repositorio. Hasta el 09-10-2026 aquí estaba escrito el usuario real.)
 
 Después cerrar y reabrir PowerShell para que las tome.
 
