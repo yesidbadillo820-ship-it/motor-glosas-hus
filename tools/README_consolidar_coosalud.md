@@ -87,13 +87,15 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
      era ninguna. Por eso:
      - si el archivo **no trae** la columna `fecha_glosa`, se cuenta hasta la
        `--fecha` y el consolidado lo avisa;
-     - si la trae pero **una celda viene vacía o no se puede leer**, esa glosa
-       queda **sin respuesta** (código y observación en blanco), para revisar.
-       No se supone ninguna fecha. El consolidado lo avisa con ejemplos de lo
-       que traía la celda.
+     - si la trae pero **una celda viene vacía o no se puede leer**, no se
+       supone ninguna fecha. Esa glosa se contesta **de fondo** (`RE9901` y el
+       texto de su tipo) y **nunca como extemporánea**: sin fecha no se puede
+       afirmar. En el consolidado va con `EXTEMPORANEA = SIN FECHA`, y el
+       aviso nombra las facturas. No se deja en blanco porque el bot de VCO
+       ignora la glosa sin respuesta, y la factura se perdería de la corrida.
      - se leen fechas con o sin hora (`2026-09-20 12:07:14`,
        `2026-09-20T12:07:14`, `20/09/2026 12:07 p. m.`, `2026/09/20`) y el
-       número de serie de Excel.
+       número de serie de Excel, entre los años 2000 y 2050.
    - **DIA**: días **hábiles** entre radicación y glosa (festivos colombianos
      incluidos) · **EXTEMPORANEA**: `SI` si pasó de 20 días hábiles
      (art. 57, Ley 1438 de 2011).

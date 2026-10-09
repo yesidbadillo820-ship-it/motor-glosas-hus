@@ -83,8 +83,17 @@ que intentó refutarlo. Fueron 9 agentes.
     PDF, salen PENDIENTE_PDX.
 - **Segundo arreglo del consolidado, en un PR aparte.** Si el portal trae la
   columna `fecha_glosa` y una celda viene vacía o no se puede leer, esa glosa
-  ya **no** cuenta hasta el `--fecha`: queda sin respuesta para revisar, y el
-  consolidado lo avisa con ejemplos. El lector de fechas acepta también
+  ya **no** cuenta hasta el `--fecha`.
+  - Se contesta de fondo (RE9901 y el texto de su tipo) y nunca como
+    extemporánea, porque sin fecha no se puede afirmar. Va con EXTEMPORANEA =
+    SIN FECHA, y el aviso nombra las facturas.
+  - La primera versión la dejaba en blanco «para revisar». Una revisión
+    aparte (5 agentes) demostró que así el bot de VCO la ignora:
+    - una factura con todas sus fechas ilegibles desaparecía de la corrida;
+    - una con calidad salía SOLO_CALIDAD, con su glosa de cartera sin
+      contestar.
+
+    Hay una prueba que pasa la planilla por el lector del bot. El lector de fechas acepta también
   `2026-09-20T12:07:14`, `20/09/2026 12:07 p. m.`, `2026/09/20` y el número
   de serie de Excel. En este paquete no hubo ninguna celda así: el paquete
   vuelto a consolidar sale idéntico a la planilla entregada.
@@ -133,14 +142,17 @@ armar los OBJECIONES de los 2 lotes y verificarlos contra las 7 reglas fijas.
   - `a_fecha` lee la fecha al comienzo del texto, con o sin hora («T»,
     «a. m.»/«p. m.», sin segundos, con barras), y el número de serie de
     Excel. Rechaza las fechas imposibles.
-  - En `generar_respuestas_glosas`, la glosa con la columna `fecha_glosa`
-    presente pero la celda vacía o ilegible queda sin respuesta, con
-    EXTEMPORANEA en blanco. El resumen trae `fecha_glosa_ilegible` y el log
-    avisa con ejemplos. El `--fecha` solo se usa cuando falta la columna.
+  - En `generar_respuestas_glosas`, el `--fecha` solo se usa cuando falta la
+    columna `fecha_glosa`.
   - La ayuda de `--fecha`, el docstring y `tools/README_consolidar_coosalud.md`
     lo explican.
-  - En la prueba: 12 casos nuevos (21 en total). Con el código del PR #939
-    fallan 10.
+  - La glosa de fecha ilegible se contesta de fondo, nunca como
+    extemporánea. Va con EXTEMPORANEA = SIN FECHA, y DEVOLUCIONES se sigue
+    calculando. El resumen trae la factura y el id de cada una, y el aviso
+    las nombra.
+  - El número de serie de Excel solo vale entre 2000 y 2050.
+  - La prueba quedó en 26 casos, entre ellos uno que pasa la planilla por el
+    lector del bot de VCO. Con la primera versión de este cambio fallan 10.
 
 - `tools/consolidar_coosalud.py`, en `generar_respuestas_glosas`:
   - la extemporaneidad (20 días hábiles de la EPS) y la FECHA DE VENCIMIENTO

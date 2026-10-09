@@ -52,8 +52,8 @@ Automatiza los pasos manuales que siguen después de organizar el ZIP con
        - Una fila por glosa con: numero_factura2 (HUS0000...), FECHA RADICACION
          (de la cabecera de factura), FECHA GLOSA (la fecha_glosa que trae
          cada glosa del portal; --fecha solo si el archivo no trae esa columna;
-         si la celda viene vacía o ilegible, la glosa queda sin respuesta para
-         revisar), FECHA DE
+         si la celda viene vacía o ilegible, la glosa se contesta de fondo y
+         nunca como extemporánea, con EXTEMPORANEA = SIN FECHA), FECHA DE
          VENCIMIENTO (+15 días hábiles), DIA (días hábiles radicación->glosa,
          festivos de Colombia incluidos), EXTEMPORANEA (>20 días hábiles,
          art. 57 Ley 1438/2011), COD RESPUESTA GLOSA / COD (RE9502 extemporánea
@@ -773,8 +773,9 @@ def a_fecha(v):
         return v.date()
     if isinstance(v, _date):
         return v
-    if isinstance(v, (int, float)) and not isinstance(v, bool) and 20000 <= v <= 80000:
-        # Número de serie de Excel (días desde el 30-12-1899): 46285 = 20-09-2026.
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and 36526 <= v <= 55153:
+        # Número de serie de Excel (días desde el 30-12-1899) entre el 01-01-2000
+        # y el 31-12-2050: 46285 = 20-09-2026. Fuera de ahí no es una fecha.
         from datetime import timedelta
 
         return _date(1899, 12, 30) + timedelta(days=int(v))
@@ -826,6 +827,7 @@ def generar_respuestas_glosas(
     idx_cod = mapa_g.get(norm_header("codigo_glosa"))
     idx_tipo = mapa_g.get(norm_header("tipo_glosa"))
     idx_fecha_g = mapa_g.get(norm_header("fecha_glosa"))
+    idx_id_g = mapa_g.get(norm_header("id_glosa"))
     idx_obs_final = mapa_g.get(norm_header("OBSERVACION FINAL"))
 
     # radicación por factura (viene en la cabecera HUS*.xlsx del portal)
@@ -894,14 +896,19 @@ def generar_respuestas_glosas(
         if fecha_g is None:
             # El portal trae la columna, pero esta celda viene vacía o no se pudo
             # leer. No se supone ninguna fecha: suponer el --fecha puede volver
-            # extemporánea (RE9502) una glosa que llegó a tiempo. Queda sin
-            # respuesta, para revisar.
-            fecha_ilegible.append(r[idx_fecha_g])
-            filas.append(base + [rad, None, None, "NO", None, "", "", "", ""])
-            continue
-
-        dia = dias_habiles_entre(rad, fecha_g)
-        extemporanea = dia > DIAS_HABILES_EPS
+            # extemporánea (RE9502) una glosa que llegó a tiempo. Sin fecha no se
+            # puede afirmar la extemporaneidad, así que se contesta de fondo
+            # (RE9901 y el texto de su tipo) y se avisa con la factura y la glosa.
+            # Dejarla en blanco no sirve: el bot de VCO ignora la glosa sin
+            # respuesta y la factura se perdería de la corrida sin aviso.
+            fecha_ilegible.append(
+                (fkey, r[idx_id_g] if idx_id_g is not None else None, r[idx_fecha_g])
+            )
+            dia = None
+            extemporanea = False
+        else:
+            dia = dias_habiles_entre(rad, fecha_g)
+            extemporanea = dia > DIAS_HABILES_EPS
         if extemporanea:
             n_ext += 1
             cod, desc = COD_RTA_EXTEMPORANEA, DESC_RTA_EXTEMPORANEA
@@ -925,7 +932,7 @@ def generar_respuestas_glosas(
                 vencimiento,
                 devol,
                 dia,
-                "SI" if extemporanea else "NO",
+                "SI" if extemporanea else ("NO" if fecha_g is not None else "SIN FECHA"),
                 desc,
                 cod,
                 obs,
@@ -934,7 +941,7 @@ def generar_respuestas_glosas(
 
     resumen = {
         "extemporaneas": n_ext,
-        "a_tiempo": len(filas) - n_ext - filas_sin_rad - len(fecha_ilegible),
+        "a_tiempo": len(filas) - n_ext - filas_sin_rad,
         "sin_radicacion": sin_radicacion,
         "sin_texto": sin_texto,
         "sin_fecha_glosa": sin_fecha_glosa,
@@ -1857,12 +1864,23 @@ def main(argv: list[str] | None = None) -> int:
                 )
             if res_rta["fecha_glosa_ilegible"]:
                 ilegibles = res_rta["fecha_glosa_ilegible"]
+                facts_ileg = list(dict.fromkeys(f for f, _i, _c in ilegibles))
+                celdas = list(
+                    dict.fromkeys(
+                        "(vacía)" if not norm_texto(c) else repr(c) for _f, _i, c in ilegibles
+                    )
+                )
                 logger.warning(
-                    "  OJO: %d glosa(s) con la fecha_glosa vacía o que no se pudo leer: "
-                    "quedan SIN respuesta en el consolidado de respuestas, para revisar "
-                    "(no se supone ninguna fecha). Ejemplos de lo que traía la celda: %s",
+                    "  OJO: %d glosa(s) con la fecha_glosa vacía o que no se pudo leer, en "
+                    "%d factura(s): %s. Se contestaron de fondo (%s y el texto de su tipo), "
+                    "NO como extemporáneas: sin fecha no se puede afirmar. En el consolidado "
+                    "de respuestas van con EXTEMPORANEA = SIN FECHA. Revisar si alguna lo era. "
+                    "Lo que traía la celda: %s",
                     len(ilegibles),
-                    ", ".join(repr(v) for v in list(dict.fromkeys(map(str, ilegibles)))[:5]),
+                    len(facts_ileg),
+                    ", ".join(facts_ileg[:10]) + (" …" if len(facts_ileg) > 10 else ""),
+                    COD_RTA_NORMAL,
+                    ", ".join(celdas[:5]),
                 )
             if res_rta["sin_radicacion"]:
                 logger.warning(
