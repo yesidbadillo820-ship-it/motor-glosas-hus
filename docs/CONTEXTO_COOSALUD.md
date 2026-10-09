@@ -23,10 +23,62 @@
 
 ## 3) Repositorio de scripts
 
-- **Path local en Windows:** `C:\temp-notas`
-- **Repo:** `motor-glosas-hus`
-- **Branch de trabajo:** `claude/excel-reconciliation-data-9Bnpj`
-- Para sincronizar antes de cada corrida: `cd C:\temp-notas; git pull`
+- **Path local en Windows:** `C:\motor-glosas\repo` (desde el 15-09-2026; la
+  vieja `C:\temp-notas` quedó vacía).
+- **Repo:** `motor-glosas-hus`, rama principal `motor-glosas`.
+- Para actualizar el PC: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
+  (sesión normal, con ningún bot corriendo). Nunca `git pull` a mano.
+
+## 3.1) PAQUETE NUEVO: lo que se entrega SIEMPRE, sin volver a preguntar
+
+Fijado el 09-10-2026, a pedido de Yesid: «que lleves una línea de todo el
+trabajo… y no tenga que perder el tiempo volviendo a pedir cosas que ya sabe
+cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»):
+
+1. **Organizar y consolidar** con `organizar_cargue_masivo_coosalud.py` (entra
+   solo en los zips anidados) y `consolidar_coosalud.py --fecha <día del
+   cargue>`. La extemporaneidad se cuenta con la `fecha_glosa` de cada glosa,
+   no con el `--fecha`.
+2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
+   glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
+   vencidas, vencen hoy, vencen en los próximos días.
+3. **Planilla única para VCO**: `RESPUESTAS GLOSAS COOSALUD <DD-MM-AAAA>.xlsx`
+   (los lotes juntos, hoja BASE). Verificarla glosa por glosa contra los
+   archivos del portal y con el lector del bot. Entregarla con:
+   - las listas por plazo, para correr 4 ventanas a la vez;
+   - el piloto, que es una factura pequeña sin calidad ni soportes;
+   - la lista de las facturas con SOPORTES;
+   - el Excel de CALIDAD para las médicas.
+4. **OBJECIONES de recepción para DGH, con todos los códigos de DGH**:
+   - Hace falta la base SERVICIOS FACTURADOS. Las que ya hay en el PC de
+     cartera (a 09-10-2026) son:
+     - `D:\USUARIO CARTERA\Downloads\DGReport2025coosalud.xlsx`: facturas
+       de 2025, de HUS347108 a HUS364813;
+     - `D:\USUARIO CARTERA\Documents\COOSALUD 15-09-2026\CARGUE MASIVO
+       COOSALUD 15SEP\DGReport.xlsx`: de HUS520760 a HUS558165;
+     - `D:\USUARIO CARTERA\Downloads\DGReport.xlsx`: 86 MB, va de HUS377248
+       a HUS558165, pero viene recortada por el tope de filas de Excel.
+
+     Se dan las RUTAS COMPLETAS en el comando de `filtrar_base_dgh.py
+     --lista`, nunca rutas de ejemplo. Lo que la base no cubra se pide bajar
+     de DGH por rango de fechas.
+   - Generar con `--servicios`. La regla 3 completa con un renglón de la
+     misma factura (hoja COMPLETADOS).
+   - **Verificar el archivo terminado** contra las 7 reglas fijas de CLAUDE.md
+     y contra el formato del modelo (16 columnas; CDCONSEC texto; fechas;
+     CROCLAOBJ, CROTIPOBJ y valores numéricos; GENUSUARIO4 = '999').
+   - Nombres: `OBJECIONES COOSALUD <DD-MM-AAAA> LOTE NN.xlsx` y `REVISAR …
+     (no se sube).xlsx`.
+   - CROFECOBJ = la fecha del cargue (decisión de Yesid, 09-10-2026).
+   - Las facturas con SALDO 0 en DGH no admiten objeción: se avisan.
+5. **LEEME** de cada entrega: qué es, cifras, comandos con rutas reales y
+   sesión normal, y lo que quedó por fuera con su motivo.
+6. **Bitácora** del frente en `bitacora/`.
+
+**Pendiente conocido:** el bot de trámites (`respuesta_tramites_dgh.py`) cuenta
+la extemporaneidad con la FechaObjecion de DGH, que es la fecha del cargue.
+Antes de usarlo con un paquete trabajado días después de llegar, hay que
+ajustarlo para que cuente con la fecha de cada glosa.
 
 ## 4) Credenciales
 

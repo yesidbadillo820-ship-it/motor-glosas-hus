@@ -123,6 +123,32 @@ que intentó refutarlo. Fueron 9 agentes.
   `tools/respuesta_tramites_dgh.py` para que cuente la extemporaneidad con la
   fecha real de las glosas de cada factura, y no con la FechaObjecion. Hasta
   que esté hecho, nada de trámites de DGH con este paquete.
+- **OBJECIONES de recepción ENTREGADOS (09-10, tarde).** Se armaron con la
+  base de DGH que mandó Yesid (`BASE_DGH_COOSALUD_09OCT.xlsx`, recortada con
+  `filtrar_base_dgh.py`; trae 387 de las 399 facturas).
+  - LOTE 01: 280 facturas, 24.443 renglones, $2.170.056.745.
+  - LOTE 02: 99 facturas, 17.995 renglones, $1.451.057.590.
+  - Fecha 09/10/2026.
+  - Se verificaron renglón por renglón: el formato del modelo OBJECIONES.xlsx
+    que mandó Yesid, las reglas 1 a 4, el consecutivo 1..N, y que ningún
+    valor pase del valor del servicio ni del saldo en DGH. Dieron **0
+    errores**.
+  - **Regla 3, puesta por primera vez en el consolidado de COOSALUD.** Los 50
+    servicios que DGH no tiene en su factura se completaron con otro renglón
+    de esa misma factura, y quedaron en la hoja COMPLETADOS para confirmarlos.
+    Antes quedaban por fuera.
+  - **Quedó por fuera:**
+    - 12 facturas que no están en ninguna base del PC. Son de marzo y abril
+      de 2025: 542 servicios, $76.680.863. Falta bajar esa base de DGH.
+    - 8 facturas con saldo $0 en DGH, que no admiten objeción: HUS349873
+      (la del piloto de VCO), 358726, 358730, 359780, 360053, 361778,
+      361796 y 364011.
+    - 31 objeciones de servicios que otra glosa ya cubre al 100 %.
+  - **Lo que pidió Yesid, con razón:** que el trabajo «como siempre» no lo
+    haga volver a pedir lo que ya se sabe hacer. La receta completa del
+    paquete nuevo quedó en `docs/CONTEXTO_COOSALUD.md`, sección 3.1. Ahí
+    están también las bases de DGH que ya hay en el PC, con sus rangos de
+    facturas.
 - **El OBJECIONES de recepción (pedido el 09-10): «todos los códigos
   completos».** Ya están armados los 2 lotes: LOTE 01 con 300 facturas,
   25.028 renglones y $2.259.305.609, y LOTE 02 con 99 facturas, 17.995
@@ -149,6 +175,18 @@ Con los reportes `vco_0910_*.csv`, revisar los estados. Con la base de DGH,
 armar los OBJECIONES de los 2 lotes y verificarlos contra las 7 reglas fijas.
 
 #### CHANGELOG
+
+- Tercer cambio (09-10, noche):
+  - `tools/consolidar_coosalud.py` cumple la regla 3:
+    - `_completar_de_la_factura` escoge un renglón de DGH de la misma
+      factura que tenga cupo;
+    - el cruce guarda las `lineas` de cada factura;
+    - dentro de cada factura primero va lo que cruza;
+    - hay hoja COMPLETADOS en el REVISAR, y aviso en pantalla.
+  - `tests/test_tools/test_coosalud_completar_de_la_factura.py`: 7 casos. Con
+    el código anterior fallan los 7.
+  - `tools/README_consolidar_coosalud.md`, la nota de la regla 3 en
+    `CLAUDE.md` y la receta del paquete nuevo en `docs/CONTEXTO_COOSALUD.md`.
 
 - Segundo cambio (09-10, tarde), en `tools/consolidar_coosalud.py`:
   - `a_fecha` lee la fecha al comienzo del texto, con o sin hora («T»,
