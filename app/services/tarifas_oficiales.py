@@ -410,6 +410,15 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
     # Catálogo institucional completo (TARIFAS_HUS.xlsx). Se busca por CUPS.
     catalogo = tarifas_propias_hus_completas()
     fila = catalogo.get(k) or catalogo.get(_cups_base(k))
+    if fila and _cups_base(k) in _DESCRIPCION_DE_OTRO_CUPS:
+        try:
+            from app.services.cups_soat_service import descripcion_cups
+
+            oficial = descripcion_cups(_cups_base(k))
+        except Exception:  # noqa: BLE001 — sin la tabla, la del catálogo
+            oficial = ""
+        if oficial:
+            fila = {**fila, "descripcion": oficial}
     if not fila:
         # Sin fila en el catálogo, la variante de subespecialidad escrita a mano.
         for var in (k + "H1", k + "H2", k + "H3"):
@@ -430,6 +439,30 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
             ),
         }
     return None
+
+
+# 09-10-2026: filas del catálogo que traen la descripción de OTRO CUPS. La del
+# 890302 (consulta de CONTROL o de seguimiento) es copia de la del 890202
+# («CONSULTA DE PRIMERA VEZ POR OTRAS ESPECIALIDADES MEDICAS»), y el texto fijo
+# que se radica decía que el hospital tarifa una consulta de control como de
+# primera vez. Mientras Cartera la corrige en TARIFAS_HUS.xlsx (ver el modo
+# --revisar del generador), el CUPS se nombra con su descripción oficial (la
+# tabla CUPS-SOAT del repositorio). El valor no se toca.
+_DESCRIPCION_DE_OTRO_CUPS = frozenset({"890302"})
+
+
+def valores_de_subespecialidad(cups: str) -> list[int]:
+    """Los valores de las variantes de subespecialidad (H1, H2…) de la tabla
+    escrita a mano para un CUPS. El RIPS trae el CUPS sin sufijo: con estos
+    valores la pre-auditoría no bloquea lo que pudo facturarse a una de ellas."""
+    base = _cups_base(cups)
+    return sorted(
+        {
+            v
+            for codigo, (_f, v, _d, _n) in TARIFAS_PROPIAS_HUS.items()
+            if _cups_base(codigo) == base and codigo not in (base, base + "H")
+        }
+    )
 
 
 # Cómo se cita cada resolución en el dictamen. La clave es lo que el generador

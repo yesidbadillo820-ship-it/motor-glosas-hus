@@ -150,3 +150,32 @@ class TestElCatalogoAntesQueLaSubespecialidad:
         monkeypatch.setattr(to, "tarifas_propias_hus_completas", lambda: {})
         r = buscar_tarifa_propia_hus("890202")
         assert r["codigo_ips"] == "890202H1"
+
+
+class TestLaDescripcionDelCatalogo:
+    """09-10-2026 (revisión): la fila del 890302 (consulta de CONTROL) trae la
+    descripción del 890202 («PRIMERA VEZ»), y el texto fijo que se radica decía
+    que el hospital tarifa una consulta de control como de primera vez."""
+
+    def test_el_890302_se_nombra_con_su_descripcion_oficial(self):
+        from app.services.tarifas_oficiales import frase_de_la_tarifa_institucional
+
+        r = buscar_tarifa_propia_hus("890302")
+        assert "CONTROL" in r["descripcion"] and "PRIMERA VEZ" not in r["descripcion"]
+        assert r["valor_pesos_2026"] == 254_500  # el valor no se toca
+        frase = frase_de_la_tarifa_institucional("CUPS 890302 - CONSULTA DE CONTROL")
+        assert "PRIMERA VEZ" not in frase and "$254.500" in frase
+
+    def test_ninguna_consulta_de_control_sale_como_de_primera_vez(self):
+        """La regla general detrás del caso: el tipo de consulta del CUPS
+        (primera vez / control) no puede contradecir la descripción oficial."""
+        from app.services.cups_soat_service import descripcion_cups
+        from app.services.tarifas_oficiales import tarifas_propias_hus_completas
+
+        mal = [
+            c
+            for c in tarifas_propias_hus_completas()
+            if "CONTROL" in (descripcion_cups(c[:6]) or "").upper()
+            and "PRIMERA VEZ" in buscar_tarifa_propia_hus(c)["descripcion"].upper()
+        ]
+        assert mal == []

@@ -143,30 +143,72 @@ def revisar(src_xlsx: str, cups_pedidos: list[str] | None = None) -> dict:
     por_cups: dict[str, list[tuple]] = {}
     for fila in _filas_de_las_hojas(src_xlsx):
         por_cups.setdefault(fila[1], []).append(fila)
+    # También los que solo cambian en la descripción: así salió el 890302.
     repetidos = {
-        c: filas for c, filas in por_cups.items() if len({(f[3], f[4]) for f in filas}) > 1
+        c: filas
+        for c, filas in por_cups.items()
+        if len({(f[3], f[4], f[2].upper()) for f in filas}) > 1
     }
     pedidos = {c.strip().upper(): por_cups.get(c.strip().upper(), []) for c in cups_pedidos or []}
-    return {"repetidos": dict(sorted(repetidos.items())), "pedidos": pedidos}
+    # Lo que hay HOY en el catálogo de esos CUPS: la Res. 283 pudo cambiarlos
+    # después de generar (solo se lee el archivo).
+    hoy: dict[str, dict] = {}
+    try:
+        with gzip.open(_OUT, "rt", encoding="utf-8") as f:
+            catalogo = json.load(f).get("tarifas", {}) or {}
+        hoy = {c: catalogo[c] for c in list(repetidos) + list(pedidos) if c in catalogo}
+    except (OSError, EOFError, ValueError):
+        pass
+    return {
+        "repetidos": dict(sorted(repetidos.items())),
+        "pedidos": pedidos,
+        "hoy": hoy,
+        "filas_leidas": sum(len(v) for v in por_cups.values()),
+    }
+
+
+def _pesos_txt(valor) -> str:
+    return "$" + f"{int(valor):,}".replace(",", ".")
 
 
 def _imprimir_revision(rev: dict) -> None:
     def renglon(f) -> str:
         hoja, _c, desc, ips, valor = f
-        return f"    [{hoja}] {ips or '(sin código IPS)'} · ${valor:,.0f} · {desc}".replace(
-            ",", "."
+        return f"    [{hoja}] {ips or '(sin código IPS)'} · {_pesos_txt(valor)} · {desc}"
+
+    def de_hoy(c: str) -> str:
+        fila = rev.get("hoy", {}).get(c)
+        if not fila:
+            return "    HOY en el catálogo: no está"
+        return (
+            f"    HOY en el catálogo: {fila.get('codigo_ips') or c} · "
+            f"{_pesos_txt(fila.get('valor', 0))} · {fila.get('descripcion', '')}"
+            + (f" ({fila['norma']})" if fila.get("norma") else "")
         )
 
-    print(f"CUPS que vienen más de una vez con código o valor distinto: {len(rev['repetidos'])}")
-    print("(el primero de cada lista es el que queda en el catálogo)")
+    if not rev.get("filas_leidas"):
+        print(
+            "No se leyó ninguna fila. ¿Es el Excel de TARIFAS_HUS, con sus hojas "
+            + ", ".join(f"«{n}»" for n, _t in _HOJAS)
+            + "?"
+        )
+        return
+    print(f"Filas leídas: {rev['filas_leidas']}")
+    print(
+        "CUPS que vienen más de una vez con código, valor o descripción distinta: "
+        f"{len(rev['repetidos'])}"
+    )
+    print("(el primero de cada lista es el que deja `generar` con este Excel)")
     for c, filas in rev["repetidos"].items():
         print(f"  {c}")
         for f in filas:
             print(renglon(f))
+        print(de_hoy(c))
     for c, filas in rev["pedidos"].items():
         print(f"\nFilas del CUPS {c}: {len(filas)}")
         for f in filas:
             print(renglon(f))
+        print(de_hoy(c))
 
 
 def generar(src_xlsx: str, out_path: str = _OUT, version: str = "") -> dict:
@@ -381,12 +423,19 @@ if __name__ == "__main__":
             "/ruta/TARIFAS_HUS.xlsx [CUPS ...]"
         )
         sys.exit(1)
-    if sys.argv[1] == "--revisar":
-        if len(sys.argv) < 3:
+    if "--revisar" in sys.argv[1:]:
+        # En cualquier posición: con «RUTA --revisar» el modo viejo tomaba
+        # «--revisar» por la versión y regeneraba el catálogo desde cero,
+        # borrando la Res. 283 (revisión del 09-10).
+        resto = [a for a in sys.argv[1:] if a != "--revisar"]
+        if not resto:
             print("Falta la ruta del Excel de TARIFAS_HUS.")
             sys.exit(1)
-        _imprimir_revision(revisar(sys.argv[2], sys.argv[3:]))
+        _imprimir_revision(revisar(resto[0], resto[1:]))
         sys.exit(0)
+    if sys.argv[1] != "--res283" and any(a.startswith("--") for a in sys.argv[1:]):
+        print("Opción desconocida; no se regeneró nada: " + " ".join(sys.argv[1:]))
+        sys.exit(1)
     if sys.argv[1] == "--res283":
         if len(sys.argv) < 3:
             print("Falta la ruta del Excel de la Res. 283.")
