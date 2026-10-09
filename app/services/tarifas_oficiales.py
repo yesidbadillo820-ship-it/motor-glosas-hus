@@ -379,34 +379,42 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
     """Busca en el catálogo de tarifas propias HUS (Res. 054/2026 + 124/2026).
 
     Acepta códigos IPS (con sufijo H/H1/…) y CUPS raw. Si el CUPS viene
-    sin sufijo pero existe la variante "H" básica, la devuelve."""
+    sin sufijo pero existe la variante "H" básica, la devuelve.
+
+    09-10-2026 (decisión de Yesid): con un CUPS sin sufijo, el catálogo
+    institucional va ANTES que las variantes de subespecialidad (H1, H2…) de la
+    tabla escrita a mano. Para el 890202 («consulta de primera vez por otras
+    especialidades») el motor entregaba la de electrofisiología, 890202H1,
+    $109.000, y el catálogo dice 890202H, $254.500. Pasaba igual en el 890302,
+    el 890402 y el 908859. El código exacto («890202H1») se sigue respetando."""
     if not cups_o_codigo_ips:
         return None
     k = cups_o_codigo_ips.strip().upper()
-    if k in TARIFAS_PROPIAS_HUS:
-        f, v, d, n = TARIFAS_PROPIAS_HUS[k]
+
+    def _de_la_tabla(codigo: str) -> dict:
+        f, v, d, n = TARIFAS_PROPIAS_HUS[codigo]
         return {
-            "codigo_ips": k,
+            "codigo_ips": codigo,
             "factor_smdlv": f,
             "valor_pesos_2026": v,
             "descripcion": d,
             "norma": n,
         }
-    # Fallback: intentar con sufijo H
-    variantes = [k + "H", k + "H1", k + "H2", k + "H3"]
-    for var in variantes:
-        if var in TARIFAS_PROPIAS_HUS:
-            f, v, d, n = TARIFAS_PROPIAS_HUS[var]
-            return {
-                "codigo_ips": var,
-                "factor_smdlv": f,
-                "valor_pesos_2026": v,
-                "descripcion": d,
-                "norma": n,
-            }
+
+    if k in TARIFAS_PROPIAS_HUS:
+        return _de_la_tabla(k)
+    # La variante "H" básica es la misma fila del catálogo (comprobado el
+    # 09-10: los 54 códigos que están en las dos fuentes tienen el mismo valor).
+    if k + "H" in TARIFAS_PROPIAS_HUS:
+        return _de_la_tabla(k + "H")
     # Catálogo institucional completo (TARIFAS_HUS.xlsx). Se busca por CUPS.
     catalogo = tarifas_propias_hus_completas()
     fila = catalogo.get(k) or catalogo.get(_cups_base(k))
+    if not fila:
+        # Sin fila en el catálogo, la variante de subespecialidad escrita a mano.
+        for var in (k + "H1", k + "H2", k + "H3"):
+            if var in TARIFAS_PROPIAS_HUS:
+                return _de_la_tabla(var)
     if fila:
         # 20-08-2026: el catálogo pasó a tener tarifas de varias resoluciones.
         # La ficha dice de cuál sale cada una para que el dictamen cite la que

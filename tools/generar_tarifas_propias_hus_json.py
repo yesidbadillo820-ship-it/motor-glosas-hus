@@ -13,6 +13,14 @@ colecistectomía ($6.296.900) para ninguna EPS.
 
 Uso:
     python tools/generar_tarifas_propias_hus_json.py /ruta/TARIFAS_HUS.xlsx
+    python tools/generar_tarifas_propias_hus_json.py --revisar /ruta/TARIFAS_HUS.xlsx [CUPS ...]
+
+El modo --revisar solo LEE el Excel, no cambia el catálogo (09-10-2026). Al
+generar, cada CUPS se queda con la PRIMERA fila que aparece y las demás se
+descartan sin aviso; este modo lista los CUPS que vienen más de una vez con
+código IPS o valor distinto, y las filas de los CUPS que se le pidan. Salió
+por el 890302: en el catálogo dice «CONSULTA DE PRIMERA VEZ…», cuando el CUPS
+es la consulta de control.
 
 Lee cuatro hojas de tarifas PROPIAS (no la hoja UVB, que son valores SOAT por
 grupo que el motor ya calcula de la Circular 047/2025):
@@ -94,6 +102,71 @@ def _indices(encabezado: list[str]) -> tuple[int, int, int, int]:
     if i_val < 0:
         i_val = 4
     return i_cups, i_desc, i_ips, i_val
+
+
+def _filas_de_las_hojas(src_xlsx: str):
+    """(hoja, CUPS, descripción, código IPS, valor) de cada fila con valor, en
+    el orden en que las lee `generar` (el mismo orden fija cuál se queda)."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(src_xlsx, read_only=True, data_only=True)
+    for nombre, _tipo in _HOJAS:
+        ws = _hoja_por_nombre(wb, nombre)
+        if ws is None:
+            continue
+        filas = list(ws.iter_rows(values_only=True))
+        if not filas:
+            continue
+        i_cups, i_desc, i_ips, i_val = _indices(list(filas[0]))
+        for fila in filas[1:]:
+            if not fila:
+                continue
+            cups = _norm(fila[i_cups]).upper() if i_cups < len(fila) else ""
+            if not cups or cups in ("CUPS", "NONE"):
+                continue
+            valor = _a_pesos(fila[i_val]) if i_val < len(fila) else None
+            if valor is None:
+                continue
+            yield (
+                nombre,
+                cups,
+                _norm(fila[i_desc]) if 0 <= i_desc < len(fila) else "",
+                _norm(fila[i_ips]) if 0 <= i_ips < len(fila) else "",
+                valor,
+            )
+
+
+def revisar(src_xlsx: str, cups_pedidos: list[str] | None = None) -> dict:
+    """Solo lee: los CUPS repetidos con código IPS o valor distinto, y las
+    filas de los CUPS pedidos. La primera fila de cada lista es la que
+    `generar` deja en el catálogo."""
+    por_cups: dict[str, list[tuple]] = {}
+    for fila in _filas_de_las_hojas(src_xlsx):
+        por_cups.setdefault(fila[1], []).append(fila)
+    repetidos = {
+        c: filas for c, filas in por_cups.items() if len({(f[3], f[4]) for f in filas}) > 1
+    }
+    pedidos = {c.strip().upper(): por_cups.get(c.strip().upper(), []) for c in cups_pedidos or []}
+    return {"repetidos": dict(sorted(repetidos.items())), "pedidos": pedidos}
+
+
+def _imprimir_revision(rev: dict) -> None:
+    def renglon(f) -> str:
+        hoja, _c, desc, ips, valor = f
+        return f"    [{hoja}] {ips or '(sin código IPS)'} · ${valor:,.0f} · {desc}".replace(
+            ",", "."
+        )
+
+    print(f"CUPS que vienen más de una vez con código o valor distinto: {len(rev['repetidos'])}")
+    print("(el primero de cada lista es el que queda en el catálogo)")
+    for c, filas in rev["repetidos"].items():
+        print(f"  {c}")
+        for f in filas:
+            print(renglon(f))
+    for c, filas in rev["pedidos"].items():
+        print(f"\nFilas del CUPS {c}: {len(filas)}")
+        for f in filas:
+            print(renglon(f))
 
 
 def generar(src_xlsx: str, out_path: str = _OUT, version: str = "") -> dict:
@@ -303,7 +376,17 @@ if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("Uso: python tools/generar_tarifas_propias_hus_json.py /ruta/TARIFAS_HUS.xlsx")
         print("     python tools/generar_tarifas_propias_hus_json.py --res283 /ruta/RES_283.xlsx")
+        print(
+            "     python tools/generar_tarifas_propias_hus_json.py --revisar "
+            "/ruta/TARIFAS_HUS.xlsx [CUPS ...]"
+        )
         sys.exit(1)
+    if sys.argv[1] == "--revisar":
+        if len(sys.argv) < 3:
+            print("Falta la ruta del Excel de TARIFAS_HUS.")
+            sys.exit(1)
+        _imprimir_revision(revisar(sys.argv[2], sys.argv[3:]))
+        sys.exit(0)
     if sys.argv[1] == "--res283":
         if len(sys.argv) < 3:
             print("Falta la ruta del Excel de la Res. 283.")
