@@ -781,6 +781,70 @@ async def _generar_seccion_codigo(
         )
         return None
 
+    # 09-10-2026 (batería 1775d4c6, N24-1 y N24-2) — EL SEGUNDO INTENTO, TAMBIÉN
+    # AQUÍ. Sin ningún soporte leído, la sección que dice que un documento está en
+    # el expediente deja todo el escrito NO LISTO (decisión de Yesid del 09-10), y
+    # el código principal se lo pide corregir a la IA pero las secciones no: en
+    # N24 la radiografía «INTEGRADA EN EL EXPEDIENTE INSTITUCIONAL» salió así en
+    # las tres vueltas con «Segundo intento: no se pidió». Se pide una vez, y solo
+    # se cambia si la nueva ya no lo afirma.
+    if not (contexto_pdf or "").strip():
+        from app.services.few_shot_gold import afirma_soportes
+        from app.services.validador_dictamen import construir_instruccion_retry
+
+        if afirma_soportes(resultado.dictamen_final):
+            logger.warning(
+                f"[MULTI-CODIGO] {codigo}: la sección afirma soportes sin ninguno a la "
+                "vista — se le pide corregirlo"
+            )
+            correccion = construir_instruccion_retry(
+                [
+                    {
+                        "regla": "afirma_soportes_sin_soportes",
+                        "mensaje": (
+                            "El escrito dice que un soporte está en el expediente o que se "
+                            "adjuntó, y a este análisis no se le adjuntó ningún soporte."
+                        ),
+                        "sugerencia": (
+                            "No digas que un documento está, reposa, consta o se adjuntó: "
+                            "nadie lo ha visto. Contesta con lo que sí está en el caso y pide "
+                            "a la entidad que precise qué soporte y qué folio echa de menos."
+                        ),
+                    }
+                ]
+            )
+            try:
+                segundo = await ejecutar_con_quality_gate(
+                    servicio=servicio,
+                    eps=eps,
+                    codigo_glosa=codigo,
+                    valor_objetado=_valor_sec,
+                    texto_glosa=texto_glosa,
+                    es_ratificacion=es_ratificacion,
+                    es_extemporanea=es_extemporanea,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt + correccion,
+                    glosa_id=None,
+                    proveedores_disponibles=proveedores_disponibles,
+                    clausulas_contrato=clausulas,
+                    modelo_override_forzado=_modelo_forzado,
+                    contexto_pdf=contexto_pdf or "",
+                )
+                if (
+                    segundo.estado != "RECHAZADO_PRE"
+                    and (segundo.dictamen_final or "").strip()
+                    and not afirma_soportes(segundo.dictamen_final)
+                ):
+                    resultado = segundo
+                    logger.info(f"[MULTI-CODIGO] {codigo}: el segundo intento quitó la afirmación")
+                else:
+                    logger.warning(
+                        f"[MULTI-CODIGO] {codigo}: el segundo intento no la quitó; se queda "
+                        "el primero"
+                    )
+            except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
+                logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
+
     texto = _sanitizar_argumento(
         resultado.dictamen_final,
         eps=eps,
