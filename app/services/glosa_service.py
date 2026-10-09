@@ -12708,10 +12708,19 @@ class GlosaService:
         # monto en el tramo de su código y, si hay total declarado, cuadrando),
         # el escrito del código principal lleva el suyo. El valor de la glosa
         # entera sigue como antes para el registro (`valor_objetado_glosa`).
+        #
+        # 09-10-2026 (batería 71cab92a, N24) — Y SU PROPIO TEXTO. Con el valor
+        # recortado y el texto entero, el bloque del SO0101 contestó también la
+        # radiografía del SO0801 y nombró sus $ 50.000: la misma plata reclamada
+        # dos veces en el papel. `tramo_del_principal` es lo que le toca a este
+        # código (vacío si el reparto no es seguro); la IA lo recibe en lugar de
+        # la glosa entera solo si los demás códigos van en su propia sección
+        # (ver `texto_ia`, al armar el prompt).
         valor_de_la_glosa = valor_raw
+        tramo_del_principal = ""
         if len(codigos_detectados) > 1:
             try:
-                from app.services.multi_codigo import valores_por_codigo
+                from app.services.multi_codigo import tramo_del_codigo, valores_por_codigo
 
                 _propio = valores_por_codigo(texto_base, codigos_detectados).get(codigo_det)
                 if _propio and _propio != valor_raw:
@@ -12720,6 +12729,7 @@ class GlosaService:
                         f"{valor_de_la_glosa})"
                     )
                     valor_raw = _propio
+                tramo_del_principal = tramo_del_codigo(texto_base, codigo_det, codigos_detectados)
             except Exception as _e_rep:
                 logger.debug(f"[VALOR-POR-CODIGO] no aplicado: {_e_rep}")
 
@@ -13421,6 +13431,40 @@ class GlosaService:
             # antes de abril), se dice acá: solo cuando de verdad escribe la IA.
             if _fijo_compra and _fijo_compra.get("nota"):
                 _correcciones_previas.append(_fijo_compra["nota"])
+            # 09-10-2026 (batería 71cab92a, N24) — EL CÓDIGO PRINCIPAL LEE SOLO
+            # SU PARTE DE LA GLOSA. Si los demás códigos van a salir en su propia
+            # sección y el reparto es seguro, todo lo que de aquí en adelante le
+            # muestra la glosa a la IA (el BLOQUE 3, los sub-conceptos, lo que
+            # reclama la entidad, el reintento) usa `texto_ia`, y el prompt lleva
+            # la misma instrucción multi-código que los adicionales. Con un solo
+            # código, sin reparto seguro o sin secciones, `texto_ia` es la glosa
+            # entera y nada cambia. Lo que se revisa después de la IA y la
+            # sección de cada adicional siguen con la glosa entera.
+            texto_ia = texto_base
+            _instruccion_principal = ""
+            if tramo_del_principal:
+                try:
+                    from app.services.multi_codigo import (
+                        cada_codigo_con_su_seccion,
+                        construir_bloque_instruccion_principal,
+                    )
+
+                    if cada_codigo_con_su_seccion(
+                        codigos_detectados,
+                        modo_resp=modo_resp,
+                        es_ratificacion=es_ratificacion,
+                        es_extemporanea=es_extemporanea,
+                    ):
+                        texto_ia = tramo_del_principal
+                        _instruccion_principal = construir_bloque_instruccion_principal(
+                            codigo_det, codigos_detectados, valor_raw
+                        )
+                        logger.info(
+                            f"[TRAMO-PRINCIPAL] {codigo_det}: la IA lee solo su parte de la "
+                            f"glosa ({len(texto_ia)} de {len(texto_base)} caracteres)"
+                        )
+                except Exception as _e_tramo:
+                    logger.debug(f"[TRAMO-PRINCIPAL] no aplicado: {_e_tramo}")
             # R59 P3: si el gestor pidió 'auditoria_previa', usamos el
             # prompt neutral que NO redacta dictamen sino diagnóstico.
             # No depende del prefijo — el flujo de auditoría es uniforme
@@ -13458,7 +13502,7 @@ class GlosaService:
                         contexto_de_los_cups_del_texto,
                     )
 
-                    ctx_oficial = contexto_de_los_cups_del_texto(texto_base)
+                    ctx_oficial = contexto_de_los_cups_del_texto(texto_ia)
                     if ctx_oficial:
                         # 15-09-2026 (tanda 5). Este bloque ya le llegaba a la
                         # IA con la liquidación completa de la cesárea y la IA
@@ -13498,7 +13542,7 @@ class GlosaService:
                     from app.services.anexos_soportes import contexto_para_la_ia
 
                     ctx_anexo = contexto_para_la_ia(
-                        texto_base, hay_soportes_adjuntos=bool((contexto_pdf or "").strip())
+                        texto_ia, hay_soportes_adjuntos=bool((contexto_pdf or "").strip())
                     )
                     if ctx_anexo:
                         system_prompt += (
@@ -13810,7 +13854,7 @@ class GlosaService:
                     lo_que_echa_de_menos,
                 )
 
-                _reclamo = lo_que_echa_de_menos(texto_base)
+                _reclamo = lo_que_echa_de_menos(texto_ia)
                 if _reclamo:
                     system_prompt = system_prompt + "\n\n" + instruccion_para_la_ia(_reclamo)
                     logger.info(f"[LO-QUE-PIDEN] la entidad reclama: «{_reclamo['objeto'][:80]}»")
@@ -13837,7 +13881,7 @@ class GlosaService:
                 logger.debug(f"[SOPORTE-CON-NOMBRE] no inyectado: {_e_sop}")
 
             user_prompt = build_user_prompt(
-                texto_glosa=texto_base,
+                texto_glosa=texto_ia,
                 contexto_pdf=contexto_pdf,
                 codigo=codigo_det,
                 eps=data.eps,
@@ -13855,12 +13899,15 @@ class GlosaService:
                 es_ratificacion=es_ratificacion,
                 sin_soportes=bool(_aviso_expediente_vacio),
             )
+            # 09-10-2026: la instrucción multi-código del principal (vacía si lee
+            # la glosa entera; ver `texto_ia`).
+            user_prompt = user_prompt + _instruccion_principal
             # 06-10-2026 (HUS0000538275; decisiones de Yesid) — dos datos que le
             # faltaban a la IA, no redes: cuánto aceptó el auditor, y qué es el
             # servicio glosado cuando es material quirúrgico.
             if _parcial:
                 user_prompt = bloque_aceptacion_parcial(codigo_det, _parcial) + user_prompt
-            _dato_material = bloque_dato_del_material(texto_base)
+            _dato_material = bloque_dato_del_material(texto_ia)
             if _dato_material:
                 user_prompt = user_prompt + _dato_material
 
@@ -13874,10 +13921,17 @@ class GlosaService:
             try:
                 from app.services.subconceptos_glosa import (
                     bloque_subconceptos_para_prompt,
+                    detectar_subconceptos,
                 )
 
-                # Ya detectados arriba, antes de elegir el camino.
-                _subconceptos = self._subconceptos_actuales
+                # Ya detectados arriba, antes de elegir el camino. Si el
+                # principal lee solo su tramo (09-10-2026), los de su tramo: los
+                # de las otras causales los contesta la sección de cada una.
+                _subconceptos = (
+                    self._subconceptos_actuales
+                    if texto_ia is texto_base
+                    else detectar_subconceptos(texto_ia)
+                )
                 if len(_subconceptos) >= 2:
                     _bloque_sc = bloque_subconceptos_para_prompt(_subconceptos)
                     if _bloque_sc:
@@ -13921,10 +13975,10 @@ class GlosaService:
                     detectar_defensa_clinica,
                 )
 
-                _def_clin = detectar_defensa_clinica(texto_base)
+                _def_clin = detectar_defensa_clinica(texto_ia)
                 if _def_clin:
                     self._defensa_clinica_actual = _def_clin
-                    _bloque_dc = bloque_defensa_clinica_para_prompt(texto_base)
+                    _bloque_dc = bloque_defensa_clinica_para_prompt(texto_ia)
                     if _bloque_dc:
                         user_prompt = user_prompt + _bloque_dc
                         logger.info(
@@ -14031,7 +14085,7 @@ class GlosaService:
             #  inicio del dictamen.
             # ═══════════════════════════════════════════════════════════
             try:
-                _citas_eps = _extraer_citas_inducidas_eps(texto_base)
+                _citas_eps = _extraer_citas_inducidas_eps(texto_ia)
                 if _citas_eps:
                     # Ronda 7 (16-jun-2026 — fix O): el bloque iba al FINAL
                     # del prompt y el modelo lo ignoraba (evidencia caso 12
@@ -14086,7 +14140,7 @@ class GlosaService:
 
                 if multi_agent_habilitado() and self.anthropic_key:
                     _audit_result = await ejecutar_auditor(
-                        texto_glosa=texto_base,
+                        texto_glosa=texto_ia,
                         eps=str(data.eps or ""),
                         codigo=codigo_det,
                         contexto_pdf=contexto_pdf,
@@ -14279,7 +14333,7 @@ class GlosaService:
                     valor_reconocido=_rec_agente,
                     # El mismo texto que recibe el prompt: decide si el art.
                     # 168 viene al caso (24-09-2026).
-                    texto_glosa=texto_base,
+                    texto_glosa=texto_ia,
                     fecha_hecho=_fecha_servicio,
                 )
                 if bloque_agentes:
@@ -14346,7 +14400,7 @@ class GlosaService:
                         _db_fs,
                         str(data.eps),
                         codigo_det,
-                        texto_glosa=texto_base,
+                        texto_glosa=texto_ia,
                         fecha_hecho=_fecha_servicio,
                         sin_soportes=bool(_aviso_expediente_vacio),
                         anio_del_servicio=getattr(_primera_del_rips, "year", None),
@@ -14375,7 +14429,7 @@ class GlosaService:
                     construir_bloque_motivo_eps,
                 )
 
-                bloque_motivo = construir_bloque_motivo_eps(texto_base)
+                bloque_motivo = construir_bloque_motivo_eps(texto_ia)
                 if bloque_motivo:
                     user_prompt = user_prompt + bloque_motivo
             except Exception as _e:
@@ -14718,7 +14772,7 @@ class GlosaService:
                                 eps=str(data.eps),
                                 codigo_glosa=codigo_det,
                                 valor_objetado=valor_raw,
-                                texto_glosa=texto_base,
+                                texto_glosa=texto_ia,
                                 es_ratificacion=es_ratificacion,
                                 es_extemporanea=es_extemporanea,
                                 system_prompt=system_prompt,
@@ -14815,7 +14869,7 @@ class GlosaService:
                         es_ratificacion=es_ratificacion,
                         es_extemporanea=es_extemporanea,
                         codigo_respuesta=cod_res,
-                        texto_glosa=texto_base,
+                        texto_glosa=texto_ia,
                         codigos_validos_extra=_codigos_extra_val,
                         evidencia=_evidencia_leida,
                     )
@@ -15194,7 +15248,7 @@ class GlosaService:
                                         es_ratificacion=es_ratificacion,
                                         es_extemporanea=es_extemporanea,
                                         codigo_respuesta=cod_res,
-                                        texto_glosa=texto_base,
+                                        texto_glosa=texto_ia,
                                         codigos_validos_extra=_codigos_extra_val,
                                         evidencia=_evidencia_leida,
                                     )
@@ -15367,6 +15421,7 @@ class GlosaService:
             # mandando como hasta hoy.
             _correcciones_previas: list[str] = list(locals().get("_correcciones_previas") or [])
             try:
+                from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
                 from app.services.glosa_ia_prompts import get_contrato as _get_ctr_v
 
                 _ficha_vig = _get_ctr_v(
@@ -15376,20 +15431,31 @@ class GlosaService:
                 if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
                     _num_ficha = str(_ficha_vig.get("numero") or "").strip()
                     _tar_ficha = str(_ficha_vig.get("tarifa") or "").strip()
+
+                    # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
+                    # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
+                    # devuelve en las casillas. Se pisan igual con la ficha, pero
+                    # no se anota que el dictamen afirmaba algo: no afirmó nada.
+                    def _no_afirmo(casilla: str) -> bool:
+                        return NO_AFIRMAR_SIN_FECHA in str(casilla or "").upper()
+
                     if _num_ficha and _num_ficha != contrato_ia:
+                        if not _no_afirmo(contrato_ia):
+                            _correcciones_previas.append(
+                                "El dictamen citaba el contrato como si estuviera "
+                                "vigente. Su vigencia ya terminó: se reemplazó por "
+                                "la advertencia y la fecha de vencimiento."
+                            )
                         contrato_ia = _num_ficha
-                        _correcciones_previas.append(
-                            "El dictamen citaba el contrato como si estuviera "
-                            "vigente. Su vigencia ya terminó: se reemplazó por "
-                            "la advertencia y la fecha de vencimiento."
-                        )
                     if _tar_ficha and _tar_ficha != tarifa_ia:
+                        _afirmo_tarifa = not _no_afirmo(tarifa_ia)
                         tarifa_ia = _tar_ficha
-                        _correcciones_previas.append(
-                            "El dictamen afirmaba una tarifa pactada que nadie "
-                            "puede sostener sin la fecha del servicio: se "
-                            "reemplazó por «TARIFA NO DETERMINADA»."
-                        )
+                        if _afirmo_tarifa:
+                            _correcciones_previas.append(
+                                "El dictamen afirmaba una tarifa pactada que nadie "
+                                "puede sostener sin la fecha del servicio: se "
+                                "reemplazó por «TARIFA NO DETERMINADA»."
+                            )
             except Exception as _e_vv:
                 logger.debug(f"[VIGENCIA-VENCIDA] guarda no aplicada: {_e_vv}")
             # 01-09-2026 — ROLLBACK DEL CAMINO JSON, decisión del auditor.
@@ -16412,12 +16478,14 @@ class GlosaService:
         try:
             from app.services import multi_codigo as _mc
 
-            _aplica_mc = (
-                len(codigos_detectados) > 1
-                and _mc.multi_codigo_habilitado()
-                and modo_resp == "defender"
-                and not es_ratificacion
-                and not es_extemporanea
+            # La misma regla con que el código principal decidió leer solo su
+            # tramo de la glosa (09-10-2026): si aquí no hay secciones, allá
+            # tampoco se recortó.
+            _aplica_mc = _mc.cada_codigo_con_su_seccion(
+                codigos_detectados,
+                modo_resp=modo_resp,
+                es_ratificacion=es_ratificacion,
+                es_extemporanea=es_extemporanea,
             )
         except Exception as _e_mc_imp:
             logger.warning(f"[MULTI-CODIGO] módulo no disponible: {_e_mc_imp}")
