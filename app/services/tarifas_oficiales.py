@@ -700,9 +700,11 @@ def contexto_tarifa_oficial(cups: str) -> str:
                 if _factor is not None
                 else f"Valor oficial 2026: {_valor}\n"
             )
-            + "Este es el valor exacto publicado en la resolución institucional. "
-            "Si la EPS reconoce un valor menor sin soporte contractual, defender "
-            f"la tarifa oficial citando la {_res}."
+            # 09-10-2026 (batería 71cab92a; decisión de Yesid: «Institucional, como
+            # referencia»): es la tarifa del HUS, no la pactada con la entidad.
+            + "Este es el valor publicado en la resolución institucional del HUS. "
+            "No está pactado con la entidad: úsalo como referencia citando la "
+            f"{_res}, sin llamarlo «tarifa pactada»."
         )
 
     # Tarifa publicada por niveles: se avisa, no se elige.

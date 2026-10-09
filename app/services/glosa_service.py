@@ -13873,51 +13873,89 @@ class GlosaService:
                     pact_txt = f"SOAT {signo}{factor_t:.0f}%"
                 else:
                     pact_txt = f"${val_pact:,.0f}"
-                bloque_tarifa = (
-                    "\n═══ BLOQUE EXTRA: TARIFA ESPECÍFICA DEL CUPS (autoritativa) ═══\n"
-                    "El catálogo contractual cargado en el sistema tiene el valor\n"
-                    f"pactado para este CUPS EXACTO. USA ESTOS DATOS, NO otros:\n"
-                    f"  • CUPS contractual : {cups_real}\n"
-                    f"  • Modalidad real   : {modalidad_real}\n"
-                    f"  • Tarifa pactada   : {pact_txt}\n"
-                    f"  • Contrato         : {contrato_real}\n"
-                    # Sin cifra no se escribe "$0": el 0 de este motor
-                    # significa "no se pudo leer", y ponerlo como dato hacia
-                    # que la IA concluyera sola que se facturo por debajo de lo
-                    # pactado (ver el dictamen GL-204). Si no hay cifra, se le
-                    # dice a la IA que no la hay.
-                    + (
-                        f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
-                        if val_fact > 0
-                        else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
+                # 09-10-2026 (batería 71cab92a, N16/N17/N25; decisión de Yesid:
+                # «Institucional, como referencia»). Cuando el anexo del contrato
+                # no tiene el CUPS (o el contrato venció), el respaldo es el
+                # catálogo oficial —la tarifa institucional del HUS o la SOAT—.
+                # Se le entregaba a la IA como «Tarifa pactada» con «Contrato:
+                # Resolución 054 de 2026», y N17-3 escribió en el mismo papel «la
+                # tarifa pactada… es $662.400» y «no existe tarifa pactada
+                # aplicable». Ahora va como referencia, sin contrato.
+                from app.services.generador.tarifas import _es_del_catalogo_oficial
+
+                if _es_del_catalogo_oficial(t):
+                    bloque_tarifa = (
+                        "\n═══ BLOQUE EXTRA: TARIFA DE REFERENCIA DEL CUPS ═══\n"
+                        "El anexo del contrato con esta entidad no tiene este CUPS (o el\n"
+                        "contrato no regía). El motor tiene la tarifa de su catálogo oficial,\n"
+                        "que NO está pactada con esta entidad: úsala solo como referencia.\n"
+                        f"  • CUPS             : {cups_real}\n"
+                        f"  • Tarifa de referencia: {pact_txt}\n"
+                        f"  • Fuente           : {t.get('fuente_archivo') or 'catálogo oficial'}"
+                        f" ({modalidad_real})\n"
+                        + (
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            if val_fact > 0
+                            else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
+                        )
+                        + (
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            if val_rec > 0
+                            else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
+                        )
+                        + "\nREGLAS OBLIGATORIAS:\n"
+                        "  1. NO la llames «tarifa pactada» ni nombres un contrato por ella:\n"
+                        "     es la tarifa institucional del HUS (o la SOAT), de referencia.\n"
+                        "  2. Si la comparas con lo facturado, escribe las dos cifras; no\n"
+                        "     afirmes que lo facturado «corresponde» o «coincide» sin ellas.\n"
+                        "  3. Usa el VALOR facturado y reconocido EXACTOS de arriba.\n"
                     )
-                    + (
-                        f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
-                        if val_rec > 0
-                        else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
+                else:
+                    bloque_tarifa = (
+                        "\n═══ BLOQUE EXTRA: TARIFA ESPECÍFICA DEL CUPS (autoritativa) ═══\n"
+                        "El catálogo contractual cargado en el sistema tiene el valor\n"
+                        f"pactado para este CUPS EXACTO. USA ESTOS DATOS, NO otros:\n"
+                        f"  • CUPS contractual : {cups_real}\n"
+                        f"  • Modalidad real   : {modalidad_real}\n"
+                        f"  • Tarifa pactada   : {pact_txt}\n"
+                        f"  • Contrato         : {contrato_real}\n"
+                        # Sin cifra no se escribe "$0": el 0 de este motor
+                        # significa "no se pudo leer", y ponerlo como dato hacia
+                        # que la IA concluyera sola que se facturo por debajo de lo
+                        # pactado (ver el dictamen GL-204). Si no hay cifra, se le
+                        # dice a la IA que no la hay.
+                        + (
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            if val_fact > 0
+                            else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
+                        )
+                        + (
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            if val_rec > 0
+                            else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
+                        )
+                        + f"  • Recomendación sistema: {rec.get('titulo', '')}\n\n"
+                        + "REGLAS OBLIGATORIAS:\n"
+                        "  1. Cita SIEMPRE el contrato y la modalidad REALES del catálogo,\n"
+                        "     NO los genéricos de la ficha EPS global.\n"
+                        "  2. Si la modalidad contiene 'PROPIA', 'PROPIAS', 'MANUAL HUS',\n"
+                        "     'INSTITUCIONAL' o no dice 'SOAT': la tarifa es PROPIA de la\n"
+                        "     ESE HUS (Res. 054/2026 + 124/2026 HUS, SMDLV × factor).\n"
+                        "     En este caso NO digas 'SOAT/SMLV -20%' ni menciones\n"
+                        "     descuento SOAT — es una tarifa propia institucional fija.\n"
+                        "  3. Si la modalidad contiene 'SOAT' o 'UVB': cita la Circular\n"
+                        "     047/2025 MinSalud + UVB 2026 $12.110.\n"
+                        "  4. Usa el VALOR facturado y reconocido EXACTOS de arriba.\n"
+                        + (
+                            "  5. Si tarifa pactada > valor facturado: la glosa es\n"
+                            "     IMPROCEDENTE (facturamos por DEBAJO de lo pactado).\n"
+                            if val_fact > 0
+                            else "  5. NO digas que se facturó por debajo de lo pactado: el\n"
+                            "     valor facturado NO quedó registrado en este caso, así\n"
+                            "     que no hay con qué compararlo. Pedí que se aporte la\n"
+                            "     cifra en vez de afirmar que la glosa es improcedente.\n"
+                        )
                     )
-                    + f"  • Recomendación sistema: {rec.get('titulo', '')}\n\n"
-                    + "REGLAS OBLIGATORIAS:\n"
-                    "  1. Cita SIEMPRE el contrato y la modalidad REALES del catálogo,\n"
-                    "     NO los genéricos de la ficha EPS global.\n"
-                    "  2. Si la modalidad contiene 'PROPIA', 'PROPIAS', 'MANUAL HUS',\n"
-                    "     'INSTITUCIONAL' o no dice 'SOAT': la tarifa es PROPIA de la\n"
-                    "     ESE HUS (Res. 054/2026 + 124/2026 HUS, SMDLV × factor).\n"
-                    "     En este caso NO digas 'SOAT/SMLV -20%' ni menciones\n"
-                    "     descuento SOAT — es una tarifa propia institucional fija.\n"
-                    "  3. Si la modalidad contiene 'SOAT' o 'UVB': cita la Circular\n"
-                    "     047/2025 MinSalud + UVB 2026 $12.110.\n"
-                    "  4. Usa el VALOR facturado y reconocido EXACTOS de arriba.\n"
-                    + (
-                        "  5. Si tarifa pactada > valor facturado: la glosa es\n"
-                        "     IMPROCEDENTE (facturamos por DEBAJO de lo pactado).\n"
-                        if val_fact > 0
-                        else "  5. NO digas que se facturó por debajo de lo pactado: el\n"
-                        "     valor facturado NO quedó registrado en este caso, así\n"
-                        "     que no hay con qué compararlo. Pedí que se aporte la\n"
-                        "     cifra en vez de afirmar que la glosa es improcedente.\n"
-                    )
-                )
                 user_prompt = user_prompt + bloque_tarifa
 
             # ── Homologador CUPS → SOAT (jun-2026) ──
@@ -18274,6 +18312,66 @@ class GlosaService:
                 )
         except Exception as _e_ct:
             logger.debug(f"[CUENTA-TARIFA] aviso no agregado: {_e_ct}")
+
+        # ── Lo objetado supera la tarifa de referencia: lo decide el auditor ──
+        # 09-10-2026 (batería 71cab92a, N17; decisión de Yesid: «Institucional,
+        # como referencia»). Sin el CUPS en el anexo (o sin contrato que rija),
+        # el motor tiene la tarifa de su catálogo oficial como referencia. En N17
+        # la entidad objetó $ 1.234.500 de una resonancia con tarifa institucional
+        # de $ 662.400, y el escrito pidió «EL PAGO ÍNTEGRO DE LO FACTURADO». Si lo
+        # objetado ya supera la referencia de una unidad, la cifra propia del
+        # hospital le da la razón a la entidad en parte: el motor no lo decide ni
+        # lo escribe en el papel; recomienda REVISAR y le muestra las dos cifras.
+        try:
+            from app.services.generador.tarifas import _es_del_catalogo_oficial, _pesos
+
+            from app.utils.moneda import parse_valor_cop
+
+            _t_ref = (info_tarifa or {}).get("tarifa") or {}
+            _ref = float((info_tarifa or {}).get("valor_pactado_calc") or 0.0)
+            # Lo objetado de ESTE concepto (el respaldo del catálogo trae 0).
+            _obj_ref = float(parse_valor_cop(str(locals().get("valor_raw") or "")) or 0) or float(
+                (info_tarifa or {}).get("valor_objetado") or 0.0
+            )
+            if (
+                (info_tarifa or {}).get("encontrada")
+                and _es_del_catalogo_oficial(_t_ref)
+                and str(_t_ref.get("tipo_tarifa") or "VALOR_FIJO").upper() == "VALOR_FIJO"
+                and _ref > 0
+                and _obj_ref > _ref
+                and modo_resp == "defender"
+                and not _parcial
+                and not argumento_fijo
+            ):
+                from html import escape as html_escape
+
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LO OBJETADO SUPERA LA '
+                    "TARIFA DE REFERENCIA: LO DECIDE EL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    f"La entidad objetó {html_escape(_pesos(_obj_ref))} y la tarifa de "
+                    f"referencia del motor para el CUPS "
+                    f"{html_escape(str(_t_ref.get('codigo_cups') or ''))} es "
+                    f"{html_escape(_pesos(_ref))} por unidad "
+                    f"({html_escape(str(_t_ref.get('fuente_archivo') or 'catálogo oficial'))}; "
+                    "no está pactada con esta entidad). Si la glosa es de una sola "
+                    "unidad, esa cifra le da la razón a la entidad en parte. Decida "
+                    "cuánto se defiende; si acepta una parte, escríbala en «Valor "
+                    "aceptado» y vuelva a analizar. El motor no recomienda defender "
+                    "el 100 %."
+                    "</p></div>"
+                )
+                logger.info(
+                    f"[TARIFA-REFERENCIA] objetado {_obj_ref:.0f} > referencia {_ref:.0f} "
+                    "— decide el auditor"
+                )
+        except Exception as _e_tr:
+            logger.debug(f"[TARIFA-REFERENCIA] aviso no agregado: {_e_tr}")
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
