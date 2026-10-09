@@ -194,9 +194,11 @@ incumplieron por vivir sólo en el chat. Los bots que las aplican son
 y `verificar_reglas()` las comprueba **sobre el archivo terminado** en cada
 corrida.
 
-> **Ojo con la regla 3 (ninguna celda vacía):** hoy la implementa
-> `organizar_objeciones_adres_base.py`. Los bots de las demás entidades todavía
-> entregan la celda en blanco cuando el cruce no resuelve. A cada uno se le pone
+> **Ojo con la regla 3 (ninguna celda vacía):** hoy la implementan
+> `organizar_objeciones_adres_base.py` y, desde el 09-10-2026, el consolidado de
+> COOSALUD (`consolidar_coosalud.py`, hoja COMPLETADOS del REVISAR). Los bots de
+> las demás entidades todavía entregan la celda en blanco cuando el cruce no
+> resuelve. A cada uno se le pone
 > cuando llegue su próximo lote, que es cuando hay datos reales contra los
 > cuales comprobarlo — no antes, y no a ciegas.
 
