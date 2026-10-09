@@ -114,3 +114,18 @@ def test_si_la_objecion_es_la_presentacion_se_sigue_exigiendo_la_presentacion(
         "ESE HUS NO ACEPTA LA GLOSA CO0701: LA DEXTROSA AL 10% ESTÁ EN EL PLAN DE BENEFICIOS.",
         reclamo,
     )
+
+
+def test_en_otra_causal_manda_su_formula_como_antes() -> None:
+    """Revisión del 09-10: el producto solo se exige en la causal de cobertura.
+    En una de autorización con la misma observación, la presentación no es lo
+    objetado (N02, 08-10) y manda la fórmula de la causal."""
+    glosa = (
+        "AU0101 - Falta la autorizacion previa del servicio - CUPS 1982214-2 - DEXTROSA A.D. AL "
+        "10% BOLSA X 500ML - Valor objetado: $ 5.100 - AU0101 DEXTROSA AL 10% SOLUCION "
+        "INYECTABLE BOLSA POR 500ML"
+    )
+    reclamo = lo_que_echa_de_menos(glosa)
+    assert reclamo.get("origen") != "observacion"
+    assert "SOLUCION" not in reclamo.get("claves", [])
+    assert "DEXTROSA" not in reclamo.get("claves", [])

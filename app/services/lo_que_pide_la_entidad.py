@@ -417,9 +417,17 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     # COBERTURA: la plantilla CO-G01 la trae por construcción («…POR RAZONES DE
     # COBERTURA») y, copiada sin la cánula ni la dextrosa, pasaba por contestada.
     # Con una palabra del producto basta («LA CÁNULA FACTURADA»).
+    #
+    # Solo si la causal es de cobertura (o no trae fórmula): con las claves
+    # vacías, en otra causal se sigue con su fórmula, como antes (revisión del
+    # mismo 09-10).
     del_producto = _nombra_el_producto(observacion, cabeza)
     if del_producto and all(_formas(p) & _FORMAS_DE_PRESENTACION for p in claves):
-        claves, minimo = del_producto, 1
+        causal = _por_formula(cabeza)
+        if not causal or causal.get("formula") == "no está en la cobertura":
+            claves, minimo = del_producto, 1
+        else:
+            claves = []
     if not claves:
         return {}
     return {
