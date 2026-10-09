@@ -54,8 +54,10 @@ import argparse
 import csv
 import io
 import logging
+import os
 import re
 import sys
+import time
 import unicodedata
 import zipfile
 from pathlib import Path
@@ -131,9 +133,18 @@ def _lote_nombre(indice: int, total_lotes: int) -> str:
     return f"LOTE {indice:0{ancho}d}"
 
 
+def _fecha_zip(entrada: zipfile.ZipInfo) -> float | None:
+    """La fecha que el ZIP guarda para el archivo, como marca de tiempo."""
+    try:
+        return time.mktime(entrada.date_time + (0, 0, -1))
+    except (OverflowError, ValueError):
+        return None
+
+
 def _iter_archivos_zip(zf: zipfile.ZipFile, _nivel: int = 0):
-    """Genera (nombre_base, bytes) de cada archivo del ZIP, ENTRANDO en los zips
-    anidados (el masivo de COOSALUD viene como un ZIP con 22 zips adentro).
+    """Genera (nombre_base, bytes, fecha) de cada archivo del ZIP, ENTRANDO en
+    los zips anidados (el masivo de COOSALUD viene como un ZIP con 22 zips
+    adentro). La fecha es la que el ZIP guarda para ese archivo.
     """
     if _nivel > 6:  # tope de seguridad contra anidamiento absurdo
         return
@@ -151,7 +162,7 @@ def _iter_archivos_zip(zf: zipfile.ZipFile, _nivel: int = 0):
             except zipfile.BadZipFile:
                 logger.warning("  ZIP interno ilegible, se salta: %s", nombre)
         else:
-            yield nombre, zf.read(entrada)
+            yield nombre, zf.read(entrada), _fecha_zip(entrada)
 
 
 def organizar_zip(
@@ -184,10 +195,10 @@ def organizar_zip(
         # 1) Leer todos los archivos (entrando en zips anidados) y clasificarlos.
         por_categoria: dict[str, list] = {}
         total = 0
-        for nombre, data in _iter_archivos_zip(zf):
+        for nombre, data, fecha in _iter_archivos_zip(zf):
             total += 1
             categoria = clasificar(nombre)
-            por_categoria.setdefault(categoria, []).append((nombre, data))
+            por_categoria.setdefault(categoria, []).append((nombre, data, fecha))
         logger.info("Archivos dentro del ZIP: %d\n", total)
 
     # 2) Por cada categoría: ordenar, dividir en lotes y escribir.
@@ -217,7 +228,7 @@ def organizar_zip(
             if not dry_run:
                 destino_dir.mkdir(parents=True, exist_ok=True)
 
-            for nombre, data in grupo:
+            for nombre, data, fecha in grupo:
                 destino_file = destino_dir / nombre
                 if destino_file.exists() and not sobrescribir:
                     estado = "YA_EXISTIA"
@@ -226,6 +237,14 @@ def organizar_zip(
                 else:
                     with open(destino_file, "wb") as salida:
                         salida.write(data)
+                    # El archivo conserva la fecha que trae el ZIP. Con la fecha
+                    # de hoy, una base DGH vieja que llegó en el ZIP parecería
+                    # la más nueva del PC (filtrar_base_dgh.py --buscar).
+                    if fecha is not None:
+                        try:
+                            os.utime(destino_file, (fecha, fecha))
+                        except OSError:
+                            pass
                     estado = "COPIADO"
 
                 if categoria == CARPETA_SIN_CLASIFICAR:

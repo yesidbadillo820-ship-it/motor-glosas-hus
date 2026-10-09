@@ -63,10 +63,22 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
      ```
 
      El script recorre Descargas, Escritorio y Documentos con sus
-     subcarpetas, y de cada factura toma la base más nueva que la trae
-     completa. Deja `BASE_DGH_<nombre de la lista>.xlsx` junto a la lista,
-     con la hoja ORIGEN, que dice de qué base salió cada factura. Lo único
-     que se le pide al auditor es subir ESE archivo.
+     subcarpetas. Cada factura sale de UNA sola base: la del archivo más
+     nuevo que la trae completa. Deja `BASE_DGH_<nombre de la lista>.xlsx`
+     junto a la lista, con la hoja ORIGEN, que dice de qué base salió cada
+     factura y qué otras bases la traen. Si una factura viene distinta en
+     dos bases, lo avisa en pantalla y la marca «NO: REVISAR». Eso se le
+     pasa al auditor tal cual, porque es decisión suya. Lo único que se le
+     pide al auditor es subir ESE archivo.
+
+     Nunca se juntan varias bases a mano en una sola. El 09-10-2026 se
+     juntaron el export del 15-09 y el del 22-09, y 54 servicios quedaron
+     dos veces: uno con el código viejo del insumo (FMQ0463) y otro con el
+     nuevo (FMQ3370-1). 25 renglones del OBJECIONES salieron con el viejo.
+
+     Este comando funciona en el PC cuando el cambio llega a la rama
+     principal y se corre `tools\autodeploy_motor_local.cmd YA`. Antes de
+     eso, el PC no tiene `--buscar`.
 
      La memoria de qué factura trae cada base queda en el PC, en
      `%LOCALAPPDATA%\MotorGlosas\catalogo_bases_dgh.json`. La primera vez

@@ -257,7 +257,20 @@ def test_con_bases_a_mano_tambien_se_acomodan_las_columnas(fb, tmp_path):
 
 def test_columnas_con_el_mismo_nombre_no_se_pisan(fb):
     headers = ["FACTURA", "VALOR", "VALOR"]
-    assert fb.alinear(headers, headers) == [0, 1, 2]
+    fila = ["HUS1", 10, 20, "dato sin encabezado"]
+    # Mismo encabezado: la fila pasa entera, incluso lo que no tiene título.
+    assert fb.acomodar(fila, fb.alinear(headers, headers)) == fila
+    # Otro orden: la primera VALOR va con la primera, la segunda con la segunda.
+    assert fb.acomodar([10, "HUS1", 20], fb.alinear(["VALOR", "FACTURA", "VALOR"], headers)) == [
+        "HUS1",
+        10,
+        20,
+    ]
+
+
+def test_la_columna_de_factura_puede_llamarse_distinto(fb):
+    mapa = fb.alinear(["NUMERO_FACTURA", "VR_SERVICIO"], ["FACTURA", "VR_SERVICIO"])
+    assert fb.acomodar(["HUS1", 5], mapa) == ["HUS1", 5]
 
 
 def test_dice_por_que_falta_cada_factura(fb, tmp_path, capsys):
@@ -270,7 +283,7 @@ def test_dice_por_que_falta_cada_factura(fb, tmp_path, capsys):
     assert _correr(fb, tmp_path, "HUS356346,HUS365100,HUS369979") == 1
 
     salida = capsys.readouterr().out
-    assert "HUS356346: dentro de DGReport2025coosalud.xlsx" in salida
+    assert "HUS356346: debería estar en DGReport2025coosalud.xlsx" in salida
     assert "Ninguna base del PC llega a estas 2 facturas" in salida
     assert "de HUS365100 a HUS369979" in salida
 
@@ -349,3 +362,201 @@ def test_con_lista_la_salida_queda_junto_a_la_lista(fb, tmp_path):
 
     assert codigo == 0
     assert (lista.parent / "BASE_DGH_FACTURAS_12_SIN_BASE_DGH.xlsx").is_file()
+
+
+# --- Lo que encontró la revisión del 09-10-2026 --------------------------------
+
+COLS_REALES = [
+    "NIT",
+    "FACTURA",
+    "CONS_ORDER",
+    "SLNSERPRO_SERVICIO",
+    "CODIGO_MEDICAMENTO",
+    "COD_MED_FACTURA",
+    "VR_SERVICIO",
+    "SALDO_FACT",
+]
+
+
+def test_a_mano_dos_exports_que_se_solapan_no_duplican_servicios(fb, tmp_path, capsys):
+    # El caso real del 09-10: el export del 15-09 y el del 22-09 traen la misma
+    # factura; DGH recodificó el insumo FMQ0463 a FMQ3370-1 entre uno y otro.
+    # Antes salían los dos renglones y el OBJECIONES cruzó contra el viejo.
+    viejo = [
+        ["900226715", "HUS548741", 5779788, "FMQ0463", "FMQ0463", "FMQ3370", 244400, 9000000],
+        ["900226715", "HUS548741", 5779790, "890201", None, None, 50000, 9000000],
+    ]
+    nuevo = [
+        ["900226715", "HUS548741", 5779788, "FMQ3370-1", "FMQ3370-1", "FMQ3370", 244400, 8000000],
+        ["900226715", "HUS548741", 5779790, "890201", None, None, 50000, 8000000],
+    ]
+    b15 = _base(tmp_path / "15SEP" / "DGReport.xlsx", viejo, COLS_REALES, mtime=1_757_900_000)
+    b22 = _base(tmp_path / "Downloads" / "DGReport.xlsx", nuevo, COLS_REALES, mtime=1_758_500_000)
+    salida = tmp_path / "salida.xlsx"
+
+    assert fb.main([str(b15), str(b22), "--facturas", "HUS548741", "--salida", str(salida)]) == 0
+
+    filas = _leer(salida)[1:]
+    assert [f[3] for f in filas] == ["FMQ3370-1", "890201"]
+    origen = _leer(salida, "ORIGEN")
+    assert origen[1][5].startswith("DGReport.xlsx del ")
+    assert origen[1][6] == "NO: REVISAR"
+    assert "vienen DISTINTAS" in capsys.readouterr().out
+
+
+def test_si_dos_bases_la_traen_igual_no_se_alarma(fb, tmp_path, capsys):
+    # Solo cambió el saldo: los servicios son los mismos.
+    pc = tmp_path / "PC"
+    fila = ["900226715", "HUS548741", 1, "890201", None, None, 50000]
+    _base(pc / "Downloads" / "DGReport.xlsx", [fila + [9000]], COLS_REALES, mtime=1_757_900_000)
+    _base(pc / "Desktop" / "DGReport.xlsx", [fila + [8000]], COLS_REALES, mtime=1_758_500_000)
+
+    assert _correr(fb, tmp_path, "HUS548741") == 0
+
+    assert _leer(tmp_path / "salida.xlsx", "ORIGEN")[1][6] == "SÍ"
+    assert "DISTINTAS" not in capsys.readouterr().out
+
+
+def test_un_error_de_lectura_se_reintenta_en_la_siguiente_corrida(fb, tmp_path, monkeypatch):
+    # Abierta en Excel, OneDrive sin conexión, .xlsb sin pyxlsb: no es para siempre.
+    _base(tmp_path / "PC" / "DGReport.xlsx", [["HUS365100", "890201", 1000, 5000]])
+    original = fb.leer_base
+
+    def bloqueada(base, objetivo):
+        raise PermissionError(13, "El proceso no tiene acceso al archivo")
+
+    monkeypatch.setattr(fb, "leer_base", bloqueada)
+    assert _correr(fb, tmp_path, "HUS365100") == 1
+
+    monkeypatch.setattr(fb, "leer_base", original)
+    assert _correr(fb, tmp_path, "HUS365100") == 0
+    assert _leer(tmp_path / "salida.xlsx")[1:] == [["HUS365100", "890201", 1000, 5000]]
+
+
+def test_la_memoria_no_olvida_lo_que_esta_vez_no_se_busco(fb, tmp_path, monkeypatch):
+    pc = tmp_path / "PC"
+    _base(pc / "Downloads" / "DGReport.xlsx", [["HUS365100", "890201", 1000, 5000]])
+    _base(pc / "Desktop" / "DGReport.xlsx", [["HUS520760", "890201", 1000, 5000]])
+    assert _correr(fb, tmp_path, "HUS365100") == 0
+
+    # Una corrida mirando solo Descargas (o con el disco D: sin conectar).
+    memoria = str(tmp_path / "memoria.json")
+    fb.main(["--ver-catalogo", "--raiz", str(pc / "Downloads"), "--catalogo", memoria])
+
+    leidas: list[str] = []
+    original = fb.leer_base
+    monkeypatch.setattr(
+        fb, "leer_base", lambda b, o: leidas.append(b.parent.name) or original(b, o)
+    )
+    fb.main(["--ver-catalogo", "--raiz", str(pc), "--catalogo", memoria])
+    assert leidas == []
+
+
+def test_solo_se_usan_las_bases_de_las_carpetas_revisadas(fb, tmp_path):
+    pc = tmp_path / "PC"
+    _base(
+        pc / "Downloads" / "DGReport.xlsx",
+        [["HUS365100", "890201", 1000, 5000]],
+        mtime=1_700_000_000,
+    )
+    _base(pc / "Desktop" / "DGReport.xlsx", [["HUS365100", "903895", 1, 1]], mtime=1_700_500_000)
+    assert _correr(fb, tmp_path, "HUS365100") == 0
+
+    codigo = fb.main(
+        [
+            "--buscar",
+            "--raiz",
+            str(pc / "Downloads"),
+            "--catalogo",
+            str(tmp_path / "memoria.json"),
+            "--facturas",
+            "HUS365100",
+            "--salida",
+            str(tmp_path / "solo_descargas.xlsx"),
+        ]
+    )
+
+    assert codigo == 0
+    assert _leer(tmp_path / "solo_descargas.xlsx")[1:] == [["HUS365100", "890201", 1000, 5000]]
+
+
+def test_si_el_archivo_de_salida_esta_abierto_lo_dice_y_no_lo_guarda_en_otro_lado(
+    fb, tmp_path, monkeypatch, capsys
+):
+    _base(tmp_path / "PC" / "DGReport.xlsx", [["HUS365100", "890201", 1000, 5000]])
+    monkeypatch.chdir(tmp_path)
+
+    def abierto(self, ruta):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(openpyxl.Workbook, "save", abierto)
+
+    assert _correr(fb, tmp_path, "HUS365100") == 2
+
+    assert "está abierto" in capsys.readouterr().err
+    assert not list(tmp_path.glob("*.xlsx"))
+
+
+def test_las_facturas_de_un_tramo_que_la_base_no_trae_no_salen_como_anuladas(fb, tmp_path, capsys):
+    # El caso real: la base salta de HUS364738 a HUS377597 (marzo y abril de
+    # 2025). Lo que cae ahí no está anulado: falta bajar ese tramo.
+    filas = [[f"HUS{n}", "890201", 1, 1] for n in range(364700, 364740)]
+    filas += [[f"HUS{n}", "890201", 1, 1] for n in range(377597, 377640)]
+    _base(tmp_path / "PC" / "DGReport.xlsx", filas)
+
+    assert _correr(fb, tmp_path, "HUS364701,HUS365100,HUS369979") == 0
+
+    salida = capsys.readouterr().out
+    assert "salta de HUS364739 a HUS377597" in salida
+    assert "debería estar" not in salida
+
+
+def test_una_base_de_otra_entidad_no_cuenta_para_el_diagnostico(fb, tmp_path, capsys):
+    pc = tmp_path / "PC"
+    coosalud = [["900226715", f"HUS{n}", 1, "890201", None, None, 1, 1] for n in (520760, 520761)]
+    otra = [
+        ["830003564", f"HUS{n}", 1, "890201", None, None, 1, 1] for n in range(530000, 546000, 10)
+    ]
+    _base(pc / "Downloads" / "DGReport.xlsx", coosalud, COLS_REALES)
+    _base(pc / "Desktop" / "DGReport (4).xlsx", otra, COLS_REALES)
+
+    assert _correr(fb, tmp_path, "HUS520760,HUS545005") == 0
+
+    salida = capsys.readouterr().out
+    assert "DGReport (4).xlsx" not in salida.split("NO están en ninguna base")[1]
+    assert "cubra de HUS545005 a HUS545005" in salida
+
+
+def test_lo_que_ninguna_base_cubre_sale_por_tramos(fb, tmp_path, capsys):
+    pc = tmp_path / "PC"
+    _base(
+        pc / "Downloads" / "DGReport.xlsx",
+        [[f"HUS{n}", "890201", 1, 1] for n in range(400000, 400050)],
+    )
+
+    assert _correr(fb, tmp_path, "HUS400001,HUS300100,HUS560200") == 0
+
+    salida = capsys.readouterr().out
+    assert "cubra de HUS300100 a HUS300100" in salida
+    assert "cubra de HUS560200 a HUS560200" in salida
+    assert "HUS300100 a HUS560200" not in salida
+
+
+def test_si_una_base_no_se_puede_releer_las_demas_igual_salen(fb, tmp_path, monkeypatch, capsys):
+    pc = tmp_path / "PC"
+    _base(pc / "Downloads" / "DGReport.xlsx", [["HUS365100", "890201", 1000, 5000]])
+    _base(pc / "Desktop" / "DGReport.xlsx", [["HUS520760", "903895", 500, 500]])
+    assert _correr(fb, tmp_path, "HUS365100,HUS520760") == 0
+
+    original = fb.leer_base
+
+    def falla_desktop(base, objetivo):
+        if base.parent.name == "Desktop":
+            raise PermissionError(13, "abierta en Excel")
+        return original(base, objetivo)
+
+    monkeypatch.setattr(fb, "leer_base", falla_desktop)
+    assert _correr(fb, tmp_path, "HUS365100,HUS520760") == 0
+
+    assert _leer(tmp_path / "salida.xlsx")[1:] == [["HUS365100", "890201", 1000, 5000]]
+    assert "no salieron porque su base no se pudo abrir" in capsys.readouterr().out
