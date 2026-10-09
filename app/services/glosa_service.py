@@ -11147,6 +11147,51 @@ def _niega_la_diferencia(dictamen_html: str) -> bool:
     return bool(_RE_NIEGA_LA_DIFERENCIA.search(re.sub(r"<[^>]+>", " ", argumento)))
 
 
+def regla_del_caso_que_decide_el_auditor(texto_glosa: str, codigo: str) -> str:
+    """La regla que recibe la IA cuando la entidad precisa un cobro doble o una
+    diferencia de cantidades, o "".
+
+    09-10-2026 (batería 1775d4c6). Con la decisión de Yesid del 09-10 («REVISAR
+    + NO LISTO», igual que el cobro doble del 30-09) el motor recomendaba REVISAR
+    y dejaba NO LISTO el escrito que negaba la diferencia, pero a la IA nadie se
+    lo decía: el encabezado de Groq le manda abrir con «LA AFIRMACIÓN DE LA
+    AUDITORÍA DE QUE… NO SE AJUSTA», y así negó la diferencia en N19-2 y N19-3.
+    La regla es un dato del caso —las palabras de la propia entidad— y la salida
+    es la fórmula aprobada el 30-09 para el cobro doble (regla 3 del módulo FA).
+    """
+    if _cobro_doble_concreto(texto_glosa or ""):
+        return (
+            "═══ LA ENTIDAD PRECISA UN COBRO DOBLE ═══\n"
+            "Señala el mismo servicio dos veces, el mismo día o a la misma hora, o con "
+            "un solo informe. Si es cierto, defenderlo es pedir plata que no se debe; si "
+            "no lo es, lo prueba el registro de cada estudio. Eso lo decide el auditor.\n"
+            "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
+            "1. Si no tienes a la vista el registro de cada estudio, no niegues la "
+            "duplicidad: no escribas «sin duplicidad», «eventos independientes» ni que lo "
+            "que afirma la entidad «no se ajusta».\n"
+            "2. Sin ese registro, escribe que el hospital verificará el registro de cada "
+            "estudio y que, si se confirma el doble cobro, reconoce ese valor. Si lo tienes "
+            "a la vista, nómbralo con su folio.\n"
+        )
+    dif = diferencia_de_cantidades(texto_glosa or "", codigo or "")
+    if not dif:
+        return ""
+    facturado, contra = dif
+    return (
+        "═══ LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES ═══\n"
+        f"La entidad precisa: «{facturado}» frente a «{contra}». Si es cierta, el "
+        "hospital cobró de más; si no lo es, lo prueba el registro del servicio. Eso lo "
+        "decide el auditor.\n"
+        "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
+        "1. Si no tienes a la vista el registro del servicio, no niegues la diferencia: "
+        "no escribas que no la hay, que la cantidad está correctamente facturada, que lo "
+        "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
+        "2. Sin ese registro, escribe que el hospital verificará el registro del servicio "
+        "y que, si se confirma la diferencia, reconoce ese valor. Si lo tienes a la vista, "
+        "nómbralo con su folio.\n"
+    )
+
+
 def _doble_glosa_sobre_el_mismo_item(texto_glosa: str) -> bool:
     """¿La entidad objeta dos veces el mismo renglón?"""
     if not texto_glosa:
@@ -12748,6 +12793,25 @@ class GlosaService:
             except Exception as _e_rep:
                 logger.debug(f"[VALOR-POR-CODIGO] no aplicado: {_e_rep}")
 
+        # 09-10-2026 (batería 1775d4c6, N24): con varias causales, el CUPS sale
+        # del pedazo de la glosa que le toca a este código. Con la glosa entera,
+        # el lector no reconoce «CUPS 129A02» (letra en medio) y se quedaba con
+        # el 871121 de la radiografía del SO0801: el bloque 1 le decía a la IA
+        # «CUPS: 871121 ← USA ESTE CÓDIGO» para la internación del SO0101, y los
+        # tres escritos salieron así. Solo si ese pedazo trae su propio renglón
+        # («CUPS x - servicio - Valor objetado»): en una tabla con el CUPS ANTES
+        # del código, el pedazo arranca en el código y termina con el CUPS del
+        # renglón siguiente (revisión del 09-10). Si no, la glosa entera, como antes.
+        _texto_del_cups = texto_base
+        if tramo_del_principal:
+            # Sin importarlo aquí: ya viene del módulo, y un import dentro de la
+            # función lo vuelve local en toda ella y apaga la red de CUPS del final.
+            try:
+                if _servicio_del_renglon_del_concepto(tramo_del_principal):
+                    _texto_del_cups = tramo_del_principal
+            except Exception as _e_tc:
+                logger.debug(f"[CUPS-TRAMO] no aplicado: {_e_tc}")
+
         # 06-10-2026 (HUS0000468334, GL-4373) — SIN GLOSA NO HAY DICTAMEN. Ver
         # `concepto_sin_glosa`: no se llama a la IA y no se guarda nada.
         if concepto_sin_glosa(texto_base, codigo_det, valor_raw):
@@ -12869,6 +12933,22 @@ class GlosaService:
             _etapa_procesal != "INICIAL" and not _ratif_extemporanea
         )
         tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
+        # 09-10-2026 (revisión de la batería 1775d4c6) — UN SOLO «SIN SOPORTES».
+        # Ni un soporte leído ni ninguno conocido en el servidor de radicación
+        # para esta factura. El freno del final (decisión de Yesid del 09-10), el
+        # segundo intento, el prompt y los ejemplos usan esta misma prueba. Con el
+        # archivo en el servidor y el texto sin leer (cargue masivo, respuesta
+        # automática) el motor sí sabe que está, y le pide a la IA nombrarlo.
+        _sin_soporte_alguno = not tiene_pdf
+        if _sin_soporte_alguno:
+            try:
+                from app.services.anexos_soportes import el_servidor_tiene_soportes
+
+                _sin_soporte_alguno = not el_servidor_tiene_soportes(
+                    getattr(data, "numero_factura", "")
+                )
+            except Exception as _e_ss:
+                logger.debug(f"[SIN-SOPORTES] servidor no consultado: {_e_ss}")
         es_urgencia = "URGENCIA" in texto_base or "URGENTE" in texto_base
         # Es tarifa SOLO si el prefijo del código es TA. FA=facturación,
         # SO=soportes, AU=autorización, CO=cobertura, etc. NO inferir
@@ -13030,7 +13110,8 @@ class GlosaService:
                 try:
                     from app.main import _extraer_cups_servicio as _extcups_dm
 
-                    _cups_dmbug = (_extcups_dm(texto_base, "") or ("", ""))[0] or ""
+                    # Con varias causales, el CUPS de este código (09-10, N24).
+                    _cups_dmbug = (_extcups_dm(_texto_del_cups, "") or ("", ""))[0] or ""
                 except Exception:
                     _cups_dmbug = ""
                 _item = _item_del_anexo_dmbug(_cups_dmbug or None)
@@ -13280,7 +13361,7 @@ class GlosaService:
         try:
             from app.main import _extraer_cups_servicio as _extcups_pre
 
-            _c_pre, _ = _extcups_pre(texto_base, "")
+            _c_pre, _ = _extcups_pre(_texto_del_cups, "")
             cups_verificado = _c_pre or ""
         except Exception as _e_cp:
             # Sin extractor no se bloquea nada: queda vacío y la rama de la IA
@@ -13700,7 +13781,9 @@ class GlosaService:
                     from app.services.anexos_soportes import aviso_de_expediente_vacio
                     from app.services.few_shot_gold import afirma_soportes
 
-                    if aviso_de_expediente_vacio(
+                    # 09-10-2026: también sin el aviso, si no hay ningún
+                    # soporte leído ni conocido (`_sin_soporte_alguno`).
+                    if _sin_soporte_alguno or aviso_de_expediente_vacio(
                         str(getattr(data, "numero_factura", "") or ""),
                         hay_documentos=bool((contexto_pdf or "").strip())
                         or bool(pdfs_raw_para_multimodal),
@@ -13740,7 +13823,7 @@ class GlosaService:
                 if not cups_verificado:
                     from app.main import _extraer_cups_servicio as _extcups
 
-                    _c, _ = _extcups(texto_base, "")
+                    _c, _ = _extcups(_texto_del_cups, "")
                     cups_verificado = _c or ""
             except Exception:
                 # Fallback al regex viejo (solo dígitos) — no bloquear si hay
@@ -13760,13 +13843,15 @@ class GlosaService:
 
                 for _m_cups in re.finditer(
                     r"(?:^|\s|[-·,])\s*([A-Z]{0,3}\d{4,8}[A-Z]?\d{0,2}(?:-\d{1,3})?)\s*(?:[-·,]|\s+[A-ZÁÉÍÓÚÑ])",
-                    texto_base,
+                    _texto_del_cups,
                 ):
                     if not _cups_desc(_m_cups.group(1), texto_base):
                         cups_verificado = _m_cups.group(1)
                         break
                 if not cups_verificado:
-                    for _m2 in re.finditer(r"\b(\d{5,6}[A-Z]?\d{0,2}(?:-\d{1,3})?)\b", texto_base):
+                    for _m2 in re.finditer(
+                        r"\b(\d{5,6}[A-Z]?\d{0,2}(?:-\d{1,3})?)\b", _texto_del_cups
+                    ):
                         if not _cups_desc(_m2.group(1), texto_base):
                             cups_verificado = _m2.group(1)
                             break
@@ -13853,6 +13938,21 @@ class GlosaService:
             except Exception as _e_vac:
                 logger.debug(f"[SIN-SOPORTES] aviso no inyectado: {_e_vac}")
 
+            # 09-10-2026 (batería 1775d4c6) — EL COBRO DOBLE Y LAS CANTIDADES, TAMBIÉN
+            # A LA IA. Las mismas condiciones del aviso «LO DECIDE EL AUDITOR» del
+            # final: en una defensa, sin lo que ya escribió el auditor.
+            if modo_resp == "defender" and not _parcial:
+                try:
+                    # Lo que le toca a este código (`texto_ia`): con varias causales,
+                    # el cobro doble de otra va en la sección de esa otra.
+                    _regla_auditor = regla_del_caso_que_decide_el_auditor(
+                        texto_ia or "", str(codigo_det or "")
+                    )
+                    if _regla_auditor:
+                        system_prompt = system_prompt + "\n\n" + _regla_auditor
+                except Exception as _e_ra:
+                    logger.debug(f"[COBRO-DOBLE/CANTIDADES] regla no inyectada: {_e_ra}")
+
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
             # «la resolución interna de tarifas» y el dictamen salió con 196
@@ -13913,6 +14013,7 @@ class GlosaService:
                 fecha_hecho=_fecha_hecho,
                 es_ratificacion=es_ratificacion,
                 sin_soportes=bool(_aviso_expediente_vacio),
+                soportes_en_el_servidor=not tiene_pdf and not _sin_soporte_alguno,
             )
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
@@ -14417,7 +14518,7 @@ class GlosaService:
                         codigo_det,
                         texto_glosa=texto_ia,
                         fecha_hecho=_fecha_servicio,
-                        sin_soportes=bool(_aviso_expediente_vacio),
+                        sin_soportes=bool(_aviso_expediente_vacio) or _sin_soporte_alguno,
                         anio_del_servicio=getattr(_primera_del_rips, "year", None),
                         el_motor_pone_la_cuenta=_motor_con_cuenta,
                     )
@@ -14426,7 +14527,7 @@ class GlosaService:
                 bloque_fs = bloque_few_shot_para_prompt(
                     _ejemplos_gold,
                     codigo=codigo_det,
-                    sin_soportes=bool(_aviso_expediente_vacio),
+                    sin_soportes=bool(_aviso_expediente_vacio) or _sin_soporte_alguno,
                 )
                 if bloque_fs:
                     user_prompt = user_prompt + bloque_fs
@@ -15029,7 +15130,7 @@ class GlosaService:
                         # LISTO»): con el expediente vacío, el escrito que dice
                         # que un soporte está ahí queda NO LISTO al final; se le
                         # pide a la IA antes. La misma prueba del freno del final.
-                        if not tiene_pdf:
+                        if _sin_soporte_alguno:
                             from app.services.few_shot_gold import afirma_soportes
 
                             if afirma_soportes(_arg):
@@ -15046,6 +15147,45 @@ class GlosaService:
                                             "se adjuntó: nadie lo ha visto. Contesta con lo que "
                                             "sí está en el caso y pide a la entidad que precise "
                                             "qué soporte y qué folio echa de menos."
+                                        ),
+                                    }
+                                )
+                        # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3): negar el
+                        # cobro doble o la diferencia de cantidades que precisa la
+                        # entidad deja el escrito NO LISTO al final (decisiones del
+                        # 30-09 y del 09-10), y nadie se lo pedía a la IA. Las mismas
+                        # pruebas del final, con la fórmula aprobada el 30-09.
+                        if not tiene_pdf and not _parcial:
+                            _niega_cd = _cobro_doble_concreto(
+                                texto_ia or ""
+                            ) and _niega_la_duplicidad(_arg)
+                            _niega_dif = (
+                                not _niega_cd
+                                and bool(
+                                    diferencia_de_cantidades(texto_ia or "", str(codigo_det or ""))
+                                )
+                                and _niega_la_diferencia(_arg)
+                            )
+                            if _niega_cd or _niega_dif:
+                                _lo_que = "el doble cobro" if _niega_cd else "la diferencia"
+                                _bloq.append(
+                                    {
+                                        "regla": "niega_lo_que_decide_el_auditor",
+                                        "mensaje": (
+                                            "El escrito niega "
+                                            + (
+                                                "el cobro doble"
+                                                if _niega_cd
+                                                else "la diferencia de cantidades"
+                                            )
+                                            + " que precisa la entidad, y no se leyó ningún "
+                                            "registro que lo pruebe."
+                                        ),
+                                        "sugerencia": (
+                                            "No lo niegues, no digas que lo que afirma la "
+                                            "entidad «no se ajusta» ni que ella debe probarlo: "
+                                            "escribe que el hospital verificará el registro y "
+                                            f"que, si se confirma {_lo_que}, reconoce ese valor."
                                         ),
                                     }
                                 )
@@ -15142,6 +15282,7 @@ class GlosaService:
                             if (
                                 str(codigo_det or "").upper().startswith("CL")
                                 and not _aviso_expediente_vacio
+                                and not _sin_soporte_alguno
                                 and _modo_plantilla(_ejemplos_gold)
                                 and not _razon_clinica(_texto or "")
                             ):
@@ -15200,6 +15341,7 @@ class GlosaService:
                                 "hecho_clinico_sin_soporte",
                                 "regimen_propio_con_plan_eps",
                                 "afirma_soportes_sin_soportes",
+                                "niega_lo_que_decide_el_auditor",
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -16533,6 +16675,10 @@ class GlosaService:
                     es_extemporanea=es_extemporanea,
                     es_ratificacion=es_ratificacion,
                     tono=getattr(data, "tono", "conciliador") or "conciliador",
+                    # Lo que escribió el auditor manda (regla del 06-10): con un
+                    # valor aceptado parcial, sin la regla del cobro doble ni de
+                    # cantidades en las secciones (09-10).
+                    con_regla_del_auditor=not _parcial,
                     proveedores_disponibles={
                         p
                         for p, k in [
@@ -16872,7 +17018,8 @@ class GlosaService:
                     and _modo_plantilla_f(locals().get("_ejemplos_gold") or [])
                     and not _razon_clinica_f(
                         _solo_texto_argumento(dictamen) or dictamen,
-                        sin_soportes=bool(locals().get("_aviso_expediente_vacio")),
+                        sin_soportes=bool(locals().get("_aviso_expediente_vacio"))
+                        or _sin_soporte_alguno,
                     )
                 ):
                     _correcciones.append(
@@ -17671,7 +17818,8 @@ class GlosaService:
                         getattr(data, "numero_factura", "") or ""
                     ).strip(),
                     # 09-10-2026: sin ningún soporte leído, en cualquier causal.
-                    sin_soportes=not tiene_pdf and modo_resp == "defender",
+                    # Revisión del 09-10: ni leído ni conocido en el servidor.
+                    sin_soportes=_sin_soporte_alguno and modo_resp == "defender",
                 )
             except Exception as _e_sf:
                 logger.debug(f"[SOPORTE-SIN-FOLIO] aviso no aplicado: {_e_sf}")
@@ -20660,7 +20808,11 @@ class GlosaService:
             "CONCEPTO DE [TIPO COMPLETO] SOBRE EL CODIGO [CODIGO REAL], INTERPUESTA POR "
             "[ENTIDAD], RESPECTO DEL [SERVICIO] FACTURADO POR [VALOR REAL]...'\n"
             "   P2 REFUTACION (60-100 palabras): inicia con 'LA AFIRMACION DE LA AUDITORIA DE "
-            "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas.\n"
+            "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas. "
+            # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3; antes N18): con este
+            # molde la IA negó la diferencia de cantidades y el cobro doble que la
+            # entidad precisaba, aunque el caso le dijera que no los negara.
+            "Si el caso trae una 'REGLA DE ESTE CASO', esa manda sobre este molde.\n"
             "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales con su numero exacto "
             "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
             "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "

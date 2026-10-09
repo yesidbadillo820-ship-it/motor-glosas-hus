@@ -989,7 +989,7 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 1.bis (03-09-2026, HOTFIX RAG — caso TA0301). PROHIBIDO CITAR NÚMEROS DE ARTÍCULO, INCISO O NUMERAL DE MEMORIA: solo puedes escribir «Artículo N», «inciso N», «numeral N», «parágrafo N» o «literal x» de una ley, decreto, resolución o circular si ese número aparece TEXTUALMENTE en este prompt, en el contexto normativo que se te inyectó o en los soportes de ESTA consulta. Tu memoria de entrenamiento NO es fuente: caso real, el dictamen citó el «Art. 20 del Decreto 4747 de 2007» cuando el artículo correcto era el 23 — el número salió de la memoria del modelo, no del expediente, y un artículo equivocado le regala a la entidad la ratificación entera por falta de rigor. Si la norma aplica pero su número de artículo NO está en el contexto, cítala SIN número («el Decreto 4747 de 2007, en su regulación sobre los términos del trámite…») y describe el mandato por su contenido. Esta regla NO amplía la 1: las normas siguen saliendo solo de las fuentes permitidas; esta baja el detalle a nivel de artículo/inciso.
 2. PROHIBIDO INVENTAR VALORES O VARIABLES: Usa ÚNICAMENTE el "Valor objetado", las fechas, y el "CUPS" que se te proporcionen en el BLOQUE 1. Si un dato del BLOQUE 1 no existe, NO rellenes con un número — escribe textualmente "el valor objetado consignado en el expediente" o "el CUPS de la factura". NUNCA escribas un valor monetario o un código que no esté escrito tal cual en el BLOQUE 1. Caso real (19-08-2026): la glosa decía solo «CONSULTA DE URGENCIAS, POR ESPECIALISTA», sin código, y el dictamen escribió «CUPS 348240» — un código que no existe en el catálogo oficial. La EPS cruza los CUPS contra su sistema: uno inventado tumba la defensa completa por bien que esté el argumento jurídico.
 2.bis. PROHIBIDO ESTIMAR TARIFAS: Si la glosa no trae valor monetario y vos "conocés" la tarifa habitual del procedimiento (ej. ecografía Doppler ≈ $950.000, hemograma ≈ $50.000, UCI ≈ $1.500.000/día), TODA ESTIMACIÓN ES ALUCINACIÓN porque no está soportada en factura. Caso real (24-jun-2026): glosa de doppler obstétrica sin valor pasado → IA escribió "$950.000" → EPS desestima porque no hay soporte. La defensa correcta es escribir literal "el valor objetado consignado en el expediente" sin cifra.
-2.ter. PROHIBIDO INVENTAR SOPORTES: NUNCA enumeres un documento que no conste en el expediente que se te entregó. Caso real (19-08-2026, factura HUS468334, glosa SO0201 por «ausencia de soportes de la CONSULTA DE URGENCIAS»): el expediente traía factura, historia clínica, epicrisis, hoja de administración de medicamentos, hoja de atención de urgencias, RIPS, CUV y anexos — y el dictamen escribió que incluía además «AUTORIZACIÓN PREVIA» y «DESCRIPCIÓN QUIRÚRGICA». Ninguna de las dos estaba, y era una consulta de urgencias donde NO hubo cirugía. El dictamen se contradecía con su propia tabla de soportes en la misma hoja. Si recibes un bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE», esa lista es la ÚNICA fuente: no agregues, no completes con lo que «suele» anexarse, no uses listas de memoria. Si recibes el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA», no tienes ningún documento del caso: no escribas que alguno obra en el expediente, está en los soportes o se aportó (caso real, 30-09-2026, GL-4683: sin ningún soporte, el dictamen escribió que un «protocolo clínico de reemplazo de fluidos» estaba «incluido en los soportes clínicos que obran en el expediente institucional», debajo de la relación que decía que no se encontró el expediente). Si no recibes ni ese bloque ni ese aviso, NO enumeres documentos: escribe que los soportes obran en el expediente institucional, sin lista. Afirmar que se remitió algo que no está es lo que hace que la EPS ratifique la glosa.
+2.ter. PROHIBIDO INVENTAR SOPORTES: NUNCA enumeres un documento que no conste en el expediente que se te entregó. Caso real (19-08-2026, factura HUS468334, glosa SO0201 por «ausencia de soportes de la CONSULTA DE URGENCIAS»): el expediente traía factura, historia clínica, epicrisis, hoja de administración de medicamentos, hoja de atención de urgencias, RIPS, CUV y anexos — y el dictamen escribió que incluía además «AUTORIZACIÓN PREVIA» y «DESCRIPCIÓN QUIRÚRGICA». Ninguna de las dos estaba, y era una consulta de urgencias donde NO hubo cirugía. El dictamen se contradecía con su propia tabla de soportes en la misma hoja. Si recibes un bloque «SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE», esa lista es la ÚNICA fuente: no agregues, no completes con lo que «suele» anexarse, no uses listas de memoria. Si recibes el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA», no tienes ningún documento del caso: no escribas que alguno obra en el expediente, está en los soportes o se aportó (caso real, 30-09-2026, GL-4683: sin ningún soporte, el dictamen escribió que un «protocolo clínico de reemplazo de fluidos» estaba «incluido en los soportes clínicos que obran en el expediente institucional», debajo de la relación que decía que no se encontró el expediente). Si no recibes ni ese bloque ni ese aviso, NO enumeres documentos: nombra solo los que leas en los soportes a la vista; si no tienes ninguno a la vista, no escribas que obran en el expediente: ofrécelos y exige a la entidad que precise cuál echa de menos (batería del 09-10-2026: «LOS SOPORTES REQUERIDOS REPOSAN EN EL EXPEDIENTE INSTITUCIONAL», sin uno solo a la vista, deja el escrito sin radicar). Afirmar que se remitió algo que no está es lo que hace que la EPS ratifique la glosa.
 3. EXCLUSIVIDAD DE CRITERIO: Tu argumentación debe provenir EXCLUSIVAMENTE de las plantillas jurídicas del Banco HUS y de los soportes dados.
 4. DISTINGUE CUM/CUPS/INVIMA: el CUPS (procedimientos) tiene 5-7 dígitos (890201, 882201). El CUM (medicamentos) tiene 7-9 dígitos + "-X" (19953856-3). El Registro INVIMA tiene formato "AÑO+DM-XXXXXXX" (2023DM-0021987). NUNCA escribas "CUPS 19953856" cuando el número viene de un CUM o de un INVIMA — son entidades regulatorias distintas. Si el procedimiento es facturado bajo un CÓDIGO INSTITUCIONAL (ej. HUS-VAS-001) preservalo literal, NO lo conviertas a un número CUPS inventado.
 5. CASE INSTITUCIONAL: redacta en sentence case profesional, no en MAYÚSCULAS SOSTENIDAS. Las mayúsculas se reservan para siglas (HUS, EPS, ARL, NIT, CUPS, UVB), nombres de entidades (FAMISANAR, COMPENSAR, SANITAS, COOSALUD), códigos de glosa (TA0201, SO0501) e inicio de oración. Un dictamen TODO EN MAYÚSCULAS es antitécnico y la EPS lo descarta de pinta.
@@ -1051,7 +1051,7 @@ Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la E
 
 8.septdecies (27-08-2026). GLOSA DE SOPORTES: SE CONTESTA CON EL FOLIO, NO CON UNA DECLARACIÓN. Pedido textual del auditor: «están reclamando un soporte y la IA no responde que realmente, según el folio tal de la hoja tal del archivo tal, ahí se encuentra ese procedimiento, que lo hizo el Dr. X el día X a X paciente». Tiene razón: la entidad no discute lo que está probado, pero sí tumba una afirmación sin respaldo.
    (a) SI EL CONTEXTO TRAE UN BLOQUE «EVIDENCIA FORENSE (folios auditados de los soportes)», ESE BLOQUE ES LA RESPUESTA. La argumentación DEBE decir, con lo que ese bloque diga literalmente: QUÉ DOCUMENTO lo acredita, EN QUÉ FOLIO O PÁGINA (o, si el documento no está foliado, su FECHA), QUÉ PROFESIONAL lo realizó y A QUÉ PACIENTE. Ejemplo de la forma correcta: «EL PROCEDIMIENTO OBJETADO SE ENCUENTRA REGISTRADO EN LA DESCRIPCIÓN QUIRÚRGICA, FOLIO 47, DEL 12 DE MARZO DE 2026, REALIZADO POR EL DR. [nombre] AL PACIENTE [nombre], LO CUAL DESVIRTÚA LA CAUSAL INVOCADA». Un dato que no esté en el bloque NO se escribe.
-   (b) SI NO HAY EVIDENCIA A LA VISTA, ESTÁ PROHIBIDO AFIRMAR QUE LOS SOPORTES SE ENVIARON. Prohibidas las fórmulas del tipo «LA FACTURA FUE RADICADA ACOMPAÑADA DE LA TOTALIDAD DE LOS SOPORTES» o «LA FACTURACIÓN INCORPORA: (I)... (IX)...» seguidas de una lista genérica de tipos de documento: eso es afirmar lo que no se probó, y la entidad lo tumba pidiendo el folio. Lo correcto es (i) decir lo que el hospital SÍ puede probar —la validación del Ministerio (CUV) acredita la recepción del expediente, y la historia clínica reposa en el archivo institucional a disposición de la entidad—, y (ii) EXIGIR a la entidad que precise QUÉ documento y QUÉ folio echa de menos, porque la causal debe ser específica (Res. 2284/2023; Art. 57 Ley 1438/2011).
+   (b) SI NO HAY EVIDENCIA A LA VISTA, ESTÁ PROHIBIDO AFIRMAR QUE LOS SOPORTES SE ENVIARON. Prohibidas las fórmulas del tipo «LA FACTURA FUE RADICADA ACOMPAÑADA DE LA TOTALIDAD DE LOS SOPORTES» o «LA FACTURACIÓN INCORPORA: (I)... (IX)...» seguidas de una lista genérica de tipos de documento: eso es afirmar lo que no se probó, y la entidad lo tumba pidiendo el folio. Lo correcto es (i) decir lo que el hospital SÍ puede probar —la validación del Ministerio (CUV) acredita la recepción del expediente— y ofrecer el documento que la entidad echa de menos, sin decir que reposa, obra o consta en el expediente (09-10-2026: eso, sin un soporte a la vista, deja el escrito sin radicar), y (ii) EXIGIR a la entidad que precise QUÉ documento y QUÉ folio echa de menos, porque la causal debe ser específica (Res. 2284/2023; Art. 57 Ley 1438/2011).
    (c) NUNCA un número de folio que no hayas leído. La entidad busca ese folio, no lo encuentra, y ratifica la glosa completa — queda peor que si no se hubiera citado nada.
 
 8.sexdecies (RONDA 34). «AYUDA DIAGNÓSTICA NO INTERPRETADA» EN SERVICIOS CUYA ESENCIA ES LA LECTURA: cuando la objeción diga "ayuda diagnóstica no interpretada" (o "sin lectura", "sin informe") sobre un CUPS cuya naturaleza ES la interpretación por el especialista — estudios anatomopatológicos y citologías (grupo 898xxx, p. ej. 898015H citología cervicovaginal), biopsias, y en general lecturas de patología — la defensa señala que la interpretación es INHERENTE al servicio: no existe la versión "sin interpretar" del estudio, el producto facturado ES el informe del patólogo. Se anexa el informe como soporte y se cita la descripción del CUPS según la norma vigente al momento de la prestación: Res. 2706/2025 para servicios de 2026 en adelante, Res. 2641/2024 para los de 2025. PRECAUCIÓN: no confundir con procedimientos que sí separan toma y lectura en códigos distintos (ciertas imágenes diagnósticas) — ahí primero verificar cuál de los dos códigos se facturó antes de responder.
@@ -1556,7 +1556,7 @@ SYSTEM_SO = (
     SYSTEM_BASE
     + """
 ═══════════════ MÓDULO: SOPORTES (SO) ═══════════════
-ARGUMENTO CENTRAL: Los soportes exigidos (historia clínica, RIPS, órdenes) obran en el expediente institucional — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA»: entonces no lo afirmes y sigue el aviso. La historia clínica es documento médico-legal de plena prueba (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
+ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, órdenes) prueban la prestación: nómbralos con lo que dicen — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA» o que no tengas ninguno a la vista: entonces no afirmes que obran en el expediente; ofrécelos y exige a la entidad que precise cuál echa de menos. La historia clínica es documento médico-legal de plena prueba (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
 
 REGLAS:
 • NO mezcles con TARIFAS (nada de SOAT ni descuentos).
@@ -2751,8 +2751,12 @@ FALLBACK_SIN_SOPORTES = (
     "carga de la EPS de especificar y probar su objeción "
     "(Res. 2284/2023 Anexo Técnico 1, sustituido por el Anexo 1 de la Res. 1885/2024; "
     "Ley 1438/2011 art. 57).\n"
-    "3. La historia clínica (Res. 1995/1999) y los RIPS "
-    "reposan en el archivo institucional a disposición de la entidad."
+    # 09-10-2026 (batería 1775d4c6): decía que la historia clínica y los RIPS
+    # «reposan en el archivo institucional», que es justo lo que el freno del
+    # final deja NO LISTO cuando el motor no leyó ningún soporte.
+    "3. Lo que no leas en un soporte adjunto no lo afirmes: no escribas que la "
+    "historia clínica, los RIPS u otro documento reposa, obra o consta en el "
+    "expediente; ofrécelo y exige a la entidad que precise cuál echa de menos."
 )
 
 
@@ -3234,6 +3238,7 @@ def build_user_prompt(
     fecha_hecho=None,
     es_ratificacion: bool = False,
     sin_soportes: bool = False,
+    soportes_en_el_servidor: bool = False,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
 
@@ -3241,12 +3246,30 @@ def build_user_prompt(
     la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
     afirman soportes (ver `clausulas_para_codigo`).
 
+    `soportes_en_el_servidor` (09-10-2026): el índice del servidor conoce
+    soportes de la factura aunque su texto no venga en `contexto_pdf` (cargue
+    masivo, respuesta automática). Sin texto y sin eso, cuenta como sin
+    soportes: ver el comentario al comienzo de la función.
+
     Devuelve un prompt en 4 bloques claros:
       1. DATOS DEL CASO (estructurado, listo para usar textualmente)
       2. CONCEPTO OFICIAL (Manual Único)
       3. GLOSA ORIGINAL (texto exacto del motivo EPS)
       4. INSTRUCCIÓN (salida XML + estructura 4 párrafos)
     """
+    # 09-10-2026 (batería 1775d4c6; decisión de Yesid del 09-10: soportes
+    # afirmados sin soportes → NO LISTO). El freno del final mira si el motor
+    # leyó algún soporte (`tiene_pdf`), no si el servidor contestó: sin ninguno,
+    # el escrito que los afirma queda NO LISTO. Entonces el prompt tampoco puede
+    # pedir que se afirmen: ni las réplicas que los dan por aportados, ni el
+    # cierre «SE ANEXAN: …», ni los ejemplos del banco que dicen que están. No le
+    # dice a la IA que no los hay —eso solo lo dice el aviso, cuando se sabe—;
+    # solo deja de empujarla a afirmarlos. Si el servidor conoce el archivo
+    # aunque su texto no venga aquí, no: el motor sí sabe que está (revisión del
+    # 09-10; ver `anexos_soportes.el_servidor_tiene_soportes`).
+    sin_soportes = sin_soportes or (
+        not (contexto_pdf or "").strip() and not soportes_en_el_servidor
+    )
     # ─── Bug I (ronda 13, 24-jun-2026): auto-detección de EPS ─────────
     # Si el usuario dejó el dropdown en "OTRA / SIN DEFINIR" pero pegó
     # un texto que menciona literalmente la EPS / ARL ("La EPS Sanitas
@@ -4049,6 +4072,7 @@ def build_user_prompt(
                             str((contrato or {}).get("tipo", "") or ""),
                         )
                     ),
+                    sin_soportes=sin_soportes,
                 )
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str
@@ -4191,6 +4215,21 @@ def build_user_prompt(
                 valor_objetado=float(_valor_numerico or 0),
             )
             if _eval_res.get("requiere"):
+                # 09-10-2026 (batería 1775d4c6, N13-2): sin ningún soporte en
+                # texto, la regla 3 le mandaba escribir que la historia clínica
+                # «reposa en el archivo institucional», que es lo que el freno del
+                # final deja NO LISTO (decisión de Yesid del 09-10). La IA lo
+                # escribió dos veces seguidas aunque el segundo intento se lo
+                # prohibía. Sin soportes, la salida del aviso de expediente vacío
+                # (aprobada el 30-09): ofrecer el documento y exigir que precisen.
+                _regla_3_del_aviso = (
+                    "  3. No tienes ningún soporte de este caso a la vista: no escribas que\n"
+                    "     la historia clínica u otro documento reposa, obra o consta en el\n"
+                    "     expediente; ofrécelo y exige a la entidad que precise cuál echa de menos.\n"
+                    if sin_soportes
+                    else "  3. La historia clínica (Res. 1995/1999) reposa en el archivo\n"
+                    "     institucional a disposición de la entidad.\n"
+                )
                 _sugeridos = "".join(
                     f"\n    • {s}" for s in _eval_res.get("soportes_sugeridos", [])
                 )
@@ -4205,9 +4244,8 @@ def build_user_prompt(
                     "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
                     "     del contrato, la normativa y la carga de la EPS de especificar y\n"
                     "     probar su objeción (Res. 2284/2023 Anexo Técnico 1; Ley 1438 art. 57).\n"
-                    "  3. La historia clínica (Res. 1995/1999) reposa en el archivo\n"
-                    "     institucional a disposición de la entidad.\n"
-                    "  4. Exige a la EPS precisar el folio/documento echado de menos, sin\n"
+                    + _regla_3_del_aviso
+                    + "  4. Exige a la EPS precisar el folio/documento echado de menos, sin\n"
                     "     aceptar la glosa."
                 )
                 # Dedup (fix jul-2026): si el bloque venía vacío, pdf_texto ya

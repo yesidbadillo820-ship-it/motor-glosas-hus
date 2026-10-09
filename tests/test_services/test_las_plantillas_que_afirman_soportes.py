@@ -64,8 +64,9 @@ def test_se_reconocen_las_catorce_y_las_que_dicen_lo_mismo():
 
     afirman = {c for c, texto in _BANCO.items() if afirma_soportes(texto)}
     # La SO-G10, desde el 01-10: lo insinúa («PUEDE ENCONTRARSE EN… OTRA SECCIÓN
-    # DEL EXPEDIENTE»).
-    assert afirman == CATORCE | {"SO-G09", "SO-G03", "SO-G10"}
+    # DEL EXPEDIENTE»). La CO-G08, desde el 09-10 (batería 1775d4c6): «EL
+    # TRASLADO FACTURADO CUENTA CON LA ORDEN MÉDICA, EL FORMATO DE REMISIÓN…».
+    assert afirman == CATORCE | {"SO-G09", "SO-G03", "SO-G10", "CO-G08"}
 
 
 def test_las_demas_no_se_tocan():

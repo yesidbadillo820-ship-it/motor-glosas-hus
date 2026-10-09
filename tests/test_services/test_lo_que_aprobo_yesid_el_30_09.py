@@ -88,7 +88,17 @@ async def _motor(monkeypatch, glosa: str, escrito: str, eps: str = "COMPENSAR"):
 
 
 # ── 1. «SE ANEXAN» con el expediente vacío ───────────────────────────────
-def _prompt(sin_soportes: bool) -> str:
+# Con soportes en el servidor, su inventario siempre entra en el texto de los
+# soportes (`analizar._inventario_de_soportes`): así llega «con soportes».
+_INVENTARIO = (
+    "═══ SOPORTES QUE DE VERDAD OBRAN EN EL EXPEDIENTE ═══\n"
+    "Verificado en el servidor de radicación para la factura HUS0000999918. "
+    "Son estos 1, ni uno más:\n  1. Historia clínica (HC_HUS0000999918.pdf)\n"
+    "═══ FIN DEL INVENTARIO ═══\n"
+)
+
+
+def _prompt(sin_soportes: bool, contexto_pdf: str = "") -> str:
     from app.services.glosa_ia_prompts import build_user_prompt
 
     return build_user_prompt(
@@ -96,7 +106,7 @@ def _prompt(sin_soportes: bool) -> str:
             "CO0801 - Servicio no incluido en el plan de beneficios - CUPS 871121 - "
             "RADIOGRAFIA DE TORAX - Valor objetado: $ 86.750"
         ),
-        contexto_pdf="",
+        contexto_pdf=contexto_pdf,
         codigo="CO0801",
         eps="FAMISANAR EPS",
         valor_objetado="$ 86.750",
@@ -111,9 +121,18 @@ def test_sin_soportes_no_se_ordena_cerrar_con_se_anexan():
 
 
 def test_con_soportes_la_lista_sigue_como_antes():
-    prompt = _prompt(sin_soportes=False)
+    prompt = _prompt(sin_soportes=False, contexto_pdf=_INVENTARIO)
     assert "SOPORTES QUE DEBES ANEXAR" in prompt
     assert "SE ANEXAN: ..." in prompt
+
+
+def test_sin_ningun_soporte_leido_tampoco():
+    """09-10-2026 (batería 1775d4c6): sin el aviso —el servidor todavía no
+    contestó— pero sin un solo soporte leído, el «SE ANEXAN: …» deja el escrito
+    NO LISTO al final (decisión de Yesid del 09-10). El prompt no lo pide."""
+    prompt = _prompt(sin_soportes=False, contexto_pdf="")
+    assert "SOPORTES QUE DEBES ANEXAR" not in prompt
+    assert "SE ANEXAN: ..." not in prompt
 
 
 # ── 2. El cobro doble ─────────────────────────────────────────────────────

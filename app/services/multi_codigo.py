@@ -638,6 +638,7 @@ async def _generar_seccion_codigo(
     es_ratificacion: bool,
     tono: str,
     proveedores_disponibles: set[str],
+    con_regla_del_auditor: bool = False,
 ) -> str | None:
     """Genera el HTML de la sección de UN código adicional.
 
@@ -685,6 +686,33 @@ async def _generar_seccion_codigo(
     except Exception as e:  # noqa: BLE001 — sin el aviso la sección sale como antes
         logger.debug(f"[MULTI-CODIGO] {codigo}: aviso de expediente vacío no inyectado: {e}")
 
+    # 09-10-2026 (revisión de la batería 1775d4c6): el mismo «sin soportes» del
+    # código principal: ni texto leído ni archivo conocido en el servidor.
+    _en_el_servidor = False
+    if not (contexto_pdf or "").strip():
+        try:
+            from app.services.anexos_soportes import el_servidor_tiene_soportes
+
+            _en_el_servidor = el_servidor_tiene_soportes(numero_factura)
+        except Exception as e:  # noqa: BLE001 — sin índice no se sabe de ninguno
+            logger.debug(f"[MULTI-CODIGO] {codigo}: servidor no consultado: {e}")
+    _sin_soporte_alguno = not (contexto_pdf or "").strip() and not _en_el_servidor
+
+    # 09-10-2026 (revisión de la batería 1775d4c6): el cobro doble o la
+    # diferencia de cantidades que precisa la entidad en ESTA causal va en su
+    # sección, con la misma regla que recibe el código principal.
+    if con_regla_del_auditor:
+        try:
+            from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
+
+            _regla = regla_del_caso_que_decide_el_auditor(
+                tramo_del_codigo(texto_glosa, codigo, todos_los_codigos) or texto_glosa, codigo
+            )
+            if _regla:
+                system_prompt = system_prompt + "\n\n" + _regla
+        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no inyectada: {e}")
+
     # Cláusulas literales del contrato filtradas por la familia del código
     # ADICIONAL (no la del principal) — el QG también las necesita para no
     # marcar como "fabricado" un contrato real citado.
@@ -713,6 +741,7 @@ async def _generar_seccion_codigo(
         tono=tono,
         clausulas_contrato=clausulas,
         sin_soportes=bool(_aviso_vacio),
+        soportes_en_el_servidor=_en_el_servidor,
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
@@ -781,6 +810,82 @@ async def _generar_seccion_codigo(
         )
         return None
 
+    # 09-10-2026 (batería 1775d4c6, N24-1 y N24-2) — EL SEGUNDO INTENTO, TAMBIÉN
+    # AQUÍ. Sin ningún soporte leído, la sección que dice que un documento está en
+    # el expediente deja todo el escrito NO LISTO (decisión de Yesid del 09-10), y
+    # el código principal se lo pide corregir a la IA pero las secciones no: en
+    # N24 la radiografía «INTEGRADA EN EL EXPEDIENTE INSTITUCIONAL» salió así en
+    # las tres vueltas con «Segundo intento: no se pidió». Se pide una vez, y solo
+    # se cambia si la nueva ya no lo afirma. Se mira el texto ya limpio, el que
+    # va al papel (revisión del 09-10): un «SE ANEXAN…» que la limpieza corta
+    # después de la petición no vale otra llamada a la IA.
+    def _limpio(dictamen_final: str) -> str:
+        return _sanitizar_argumento(
+            dictamen_final,
+            eps=eps,
+            es_ratificacion=es_ratificacion,
+            es_extemporanea=es_extemporanea,
+            codigo=codigo,
+            valor_objetado=_valor_sec,
+        )
+
+    if _sin_soporte_alguno:
+        from app.services.few_shot_gold import afirma_soportes
+        from app.services.validador_dictamen import construir_instruccion_retry
+
+        if afirma_soportes(_limpio(resultado.dictamen_final)):
+            logger.warning(
+                f"[MULTI-CODIGO] {codigo}: la sección afirma soportes sin ninguno a la "
+                "vista — se le pide corregirlo"
+            )
+            correccion = construir_instruccion_retry(
+                [
+                    {
+                        "regla": "afirma_soportes_sin_soportes",
+                        "mensaje": (
+                            "El escrito dice que un soporte está en el expediente o que se "
+                            "adjuntó, y a este análisis no se le adjuntó ningún soporte."
+                        ),
+                        "sugerencia": (
+                            "No digas que un documento está, reposa, consta o se adjuntó: "
+                            "nadie lo ha visto. Contesta con lo que sí está en el caso y pide "
+                            "a la entidad que precise qué soporte y qué folio echa de menos."
+                        ),
+                    }
+                ]
+            )
+            try:
+                segundo = await ejecutar_con_quality_gate(
+                    servicio=servicio,
+                    eps=eps,
+                    codigo_glosa=codigo,
+                    valor_objetado=_valor_sec,
+                    texto_glosa=texto_glosa,
+                    es_ratificacion=es_ratificacion,
+                    es_extemporanea=es_extemporanea,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt + correccion,
+                    glosa_id=None,
+                    proveedores_disponibles=proveedores_disponibles,
+                    clausulas_contrato=clausulas,
+                    modelo_override_forzado=_modelo_forzado,
+                    contexto_pdf=contexto_pdf or "",
+                )
+                if (
+                    segundo.estado != "RECHAZADO_PRE"
+                    and (segundo.dictamen_final or "").strip()
+                    and not afirma_soportes(_limpio(segundo.dictamen_final))
+                ):
+                    resultado = segundo
+                    logger.info(f"[MULTI-CODIGO] {codigo}: el segundo intento quitó la afirmación")
+                else:
+                    logger.warning(
+                        f"[MULTI-CODIGO] {codigo}: el segundo intento no la quitó; se queda "
+                        "el primero"
+                    )
+            except Exception as e:  # noqa: BLE001 — se queda la primera, como antes
+                logger.warning(f"[MULTI-CODIGO] {codigo}: segundo intento falló: {e}")
+
     texto = _sanitizar_argumento(
         resultado.dictamen_final,
         eps=eps,
@@ -822,6 +927,7 @@ async def generar_secciones_adicionales(
     es_ratificacion: bool = False,
     tono: str = "conciliador",
     proveedores_disponibles: set[str] | None = None,
+    con_regla_del_auditor: bool = False,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
 
@@ -851,6 +957,7 @@ async def generar_secciones_adicionales(
                 es_ratificacion=es_ratificacion,
                 tono=tono,
                 proveedores_disponibles=proveedores_disponibles or set(),
+                con_regla_del_auditor=con_regla_del_auditor,
             )
         except Exception as e:
             logger.warning(f"[MULTI-CODIGO] {codigo}: falló la sección adicional: {e}")
