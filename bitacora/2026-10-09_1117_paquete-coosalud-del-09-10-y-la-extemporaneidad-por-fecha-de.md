@@ -118,9 +118,21 @@ que intentó refutarlo. Fueron 9 agentes.
 
 - **Correr VCO**: primero el paso 0 (revisar los PDF de soportes) y el
   piloto, y después las 4 ventanas. Las que vencen hoy van primero.
-- **DGH, decisión del auditor:** cuál de los dos caminos de la fecha de
-  objeción (ver arriba). Hasta entonces, nada de trámites de DGH con este
-  paquete.
+- **DGH, decidido por Yesid el 09-10: CROFECOBJ va con la fecha del cargue,
+  como siempre.** Lo que falta es lo de este lado: ajustar
+  `tools/respuesta_tramites_dgh.py` para que cuente la extemporaneidad con la
+  fecha real de las glosas de cada factura, y no con la FechaObjecion. Hasta
+  que esté hecho, nada de trámites de DGH con este paquete.
+- **El OBJECIONES de recepción (pedido el 09-10): «todos los códigos
+  completos».** Ya están armados los 2 lotes: LOTE 01 con 300 facturas,
+  25.028 renglones y $2.259.305.609, y LOTE 02 con 99 facturas, 17.995
+  renglones y $1.451.057.590. Pero SLNSERPRO trae el código del portal y no
+  el de DGH. Para completarlo con los códigos de DGH hace falta la base de
+  SERVICIOS FACTURADOS. Se le pidió al auditor:
+  1. buscar las bases que ya tiene en el PC;
+  2. recortarlas a las 399 facturas con `filtrar_base_dgh.py`, que dice
+     cuántas cubre;
+  3. bajar de DGH las que falten.
 - **DGH**: falta la base de SERVICIOS FACTURADOS de estas 399 facturas,
   facturadas del 03-02-2025 al 31-08-2026. Sin esa base no se arman las
   OBJECIONES, porque el código de servicio no se inventa. Ya hay un
