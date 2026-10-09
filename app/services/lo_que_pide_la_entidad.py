@@ -50,6 +50,11 @@ la escribió la entidad y se usa tal cual.
   que nombrar al menos la mitad de las que quedan (con tres basta). Con una
   sola, como en las fórmulas, bastaba la palabra «MATERIAL» para dar por
   contestada la sutura.
+- Si la observación solo vuelve a nombrar el producto del renglón («SERVICIO
+  SIN COBERTURA DEXTROSA AL 10% SOLUCION INYECTABLE…»), lo que objeta es ese
+  producto: el escrito tiene que nombrarlo, con una de sus palabras basta.
+  No todo escrito lo trae: la plantilla de cobertura del banco no lo nombra
+  (09-10-2026, batería 71cab92a).
 """
 
 from __future__ import annotations
@@ -229,26 +234,6 @@ _FORMAS_DE_PRESENTACION = frozenset(f for p in _PRESENTACION for f in _formas(p)
 _SERVICIO_DEL_RENGLON = re.compile(r"\b(?:CUPS|CUM)\s+\S+\s+[-–—]\s+(?P<serv>.+?)\s+[-–—]\s*$")
 
 
-def _nombra_el_producto(observacion: str, cabeza: str) -> bool:
-    """¿La observación vuelve a nombrar el producto del renglón del servicio?
-
-    Por una palabra propia del producto (DEXTROSA), no por su presentación ni
-    por el relleno: «SOLUCIÓN INYECTABLE» la tienen cien medicamentos.
-    """
-    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
-    if not m:
-        return False
-    del_producto = (
-        {f for p in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, m.group("serv")) for f in _formas(p)}
-        - _FORMAS_DE_RELLENO
-        - _FORMAS_DE_PRESENTACION
-    )
-    return any(
-        _formas(p) & del_producto
-        for p in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(observacion))
-    )
-
-
 def _palabras_que_importan(frase: str) -> list[str]:
     """Las palabras de la frase que de verdad distinguen ESTE reclamo de otro.
 
@@ -266,6 +251,39 @@ def _palabras_que_importan(frase: str) -> list[str]:
         vistas.append(palabra)
         formas_vistas |= formas
     return vistas
+
+
+def _palabras_del_producto(cabeza: str) -> list[str]:
+    """Las palabras propias del producto del renglón del servicio.
+
+    «CANULA NASAL PARA OXIGENO NEONATAL» → CANULA, NASAL, OXIGENO, NEONATAL;
+    «DEXTROSA A.D. AL 10% BOLSA X 500ML» → DEXTROSA. Sin el relleno ni la
+    presentación: «SOLUCIÓN INYECTABLE» la tienen cien medicamentos. Vacía si
+    el texto no trae el renglón como lo arma la pantalla.
+    """
+    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
+    if not m:
+        return []
+    return [
+        p
+        for p in _palabras_que_importan(m.group("serv"))
+        if not _formas(p) & _FORMAS_DE_PRESENTACION
+    ]
+
+
+def _nombra_el_producto(observacion: str, cabeza: str) -> list[str]:
+    """Las palabras del producto del renglón que la observación vuelve a
+    nombrar (vacía si no lo nombra).
+
+    Por una palabra propia del producto (DEXTROSA), no por su presentación ni
+    por el relleno (`_palabras_del_producto`).
+    """
+    en_la_observacion = {
+        f
+        for p in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(observacion))
+        for f in _formas(p)
+    }
+    return [p for p in _palabras_del_producto(cabeza) if _formas(p) & en_la_observacion]
 
 
 # La pantalla arma el texto de cada concepto de la factura así (static/index.html,
@@ -384,14 +402,24 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     claves = [
         p for p in _palabras_que_importan(observacion) if not _ya_estaba_antes(p, palabras_cabeza)
     ]
+    # La mitad, y con tres basta: una observación larga («SE OBJETA MEDIO DE
+    # CONTRASTE UTILIZADO SEGÚN NOTA OPERATORIA…», doce palabras propias) no
+    # exige que el escrito la copie entera.
+    minimo = min(3, (len(claves) + 1) // 2)
     # Solo cuando la observación no dice nada más que el producto y su
     # presentación (N02). «SE FACTURA DICLOFENACO TABLETA Y SE ADMINISTRÓ
     # DICLOFENACO AMPOLLA» nombra el producto y discute la presentación: ahí se
     # siguen exigiendo (revisión del 08-10).
-    if _nombra_el_producto(observacion, cabeza) and all(
-        _formas(p) & _FORMAS_DE_PRESENTACION for p in claves
-    ):
-        claves = []
+    #
+    # 09-10-2026 (batería 71cab92a, N01 y N02): en ese caso lo que la entidad
+    # objeta es ESE producto, y el escrito tiene que nombrarlo. Antes las claves
+    # quedaban vacías y mandaba la fórmula de la causal, cuya única clave es
+    # COBERTURA: la plantilla CO-G01 la trae por construcción («…POR RAZONES DE
+    # COBERTURA») y, copiada sin la cánula ni la dextrosa, pasaba por contestada.
+    # Con una palabra del producto basta («LA CÁNULA FACTURADA»).
+    del_producto = _nombra_el_producto(observacion, cabeza)
+    if del_producto and all(_formas(p) & _FORMAS_DE_PRESENTACION for p in claves):
+        claves, minimo = del_producto, 1
     if not claves:
         return {}
     return {
@@ -399,10 +427,7 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
         "objeto": observacion,
         "claves": claves,
         "origen": "observacion",
-        # La mitad, y con tres basta: una observación larga («SE OBJETA MEDIO DE
-        # CONTRASTE UTILIZADO SEGÚN NOTA OPERATORIA…», doce palabras propias) no
-        # exige que el escrito la copie entera.
-        "minimo": min(3, (len(claves) + 1) // 2),
+        "minimo": minimo,
     }
 
 
