@@ -1499,6 +1499,11 @@ _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
 )
 
 
+# La casilla de letras de un esqueleto («CUPS YX», «CÓDIGO X», «CUPS N.»). La
+# «Y» y la «N» sueltas también son palabras del español («LOS CUPS Y SU…»): solo
+# cuentan como casilla si detrás viene un signo o el final del texto.
+_CASILLA_DE_LETRAS = r"(?:[XYZ][XYZN]|[XZ]|NN|[YN](?=\s*(?:[.,;:)\]]|$)))\b(?![A-Z0-9])"
+
 # ── Red final: placeholders del esqueleto del prompt (ronda 9, 17-jun-2026) ──
 # Evidencia ronda 8 (casos 14, 16): Llama 4 Scout copia LITERAL el
 # esqueleto del system reforzado en lugar de rellenarlo. Apareció en
@@ -1515,10 +1520,14 @@ _PATRONES_PLACEHOLDERS_TEMPLATE: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"\$\s*([A-Z]{1,2}|VALOR|VAL|MONTO|NUM|N)\b(?![A-Z0-9])"),
         "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
     ),
-    # "código YX" / "código X" / "código Y" — sin dígitos detrás
+    # "código YX" / "código X" / "código Y" — sin dígitos detrás.
+    # 09-10-2026 (batería 71cab92a, N10-1): una «Y» o una «N» sola solo es
+    # casilla si la sigue un signo o el final; si la sigue una palabra es la
+    # conjunción de una frase correcta. «LOS CUPS Y SU APLICABILIDAD» salía
+    # «LOS EL PROCEDIMIENTO FACTURADO SU APLICABILIDAD». Ver _CASILLA_DE_LETRAS.
     (
         re.compile(
-            r"\bC[ÓO]DIGO\s+(?:CUPS\s+)?(?:ES\s+)?([XYZ][XYZN]?|N|NN|YX|YN|XN)\b(?![A-Z0-9])",
+            r"\bC[ÓO]DIGO\s+(?:CUPS\s+)?(?:ES\s+)?" + _CASILLA_DE_LETRAS,
             re.IGNORECASE,
         ),
         "EL CÓDIGO DE LA GLOSA APLICADA",
@@ -1526,7 +1535,7 @@ _PATRONES_PLACEHOLDERS_TEMPLATE: tuple[tuple[re.Pattern[str], str], ...] = (
     # "CUPS YX" / "CUPS X" / "CUPS N" — sin dígitos válidos
     (
         re.compile(
-            r"\bCUPS\s+(?:ES\s+)?([XYZ][XYZN]?|N|NN|YX|YN|XN)\b(?![A-Z0-9])",
+            r"\bCUPS\s+(?:ES\s+)?" + _CASILLA_DE_LETRAS,
             re.IGNORECASE,
         ),
         "EL PROCEDIMIENTO FACTURADO",
@@ -7838,9 +7847,12 @@ def _linea_servicio_determinista(
 # cuando {servicio} viene vacío: queda la preposición sola contra la coma. En
 # español ninguna preposición va pegada a una coma o a un punto, así que
 # quitarla no puede romper una frase correcta.
+# 09-10-2026 (batería 71cab92a, N02): el punto de una abreviatura no cierra la
+# frase. «DEXTROSA A.D. AL 10%» salía «DEXTROSA.D. AL 10%» en el escrito y en
+# los papeles reales (c11, c12, c13, c15); igual habría pasado con «8 A.M.».
 _RE_PREPOSICION_COLGANDO = re.compile(
     r"\s+(?:SOBRE|BAJO|PARA|CON|ANTE|TRAS|DESDE|HACIA|MEDIANTE|DURANTE|SEG[ÚU]N|"
-    r"ENTRE|HASTA|DE|EN|POR|A)\s*(?=[,.;:])",
+    r"ENTRE|HASTA|DE|EN|POR|A)\s*(?=[,;:]|\.(?![A-ZÁÉÍÓÚÑ]\.))",
     re.IGNORECASE,
 )
 # Un renglón que se queda a medias: termina en separador («... MEDICOS -») o
@@ -9711,6 +9723,11 @@ def generar_texto_tarifa_match(
     pact_fmt = f"$ {int(pact):,}".replace(",", ".")
     fact_fmt = f"$ {int(val_fact):,}".replace(",", ".") if val_fact > 0 else pact_fmt
     contrato = t.get("contrato_numero") or "contrato vigente entre las partes"
+    # 09-10-2026 (batería 71cab92a, N05 y N07): el número solo («S-13-1-03-1-
+    # 04958», «02-01-06-00077-2017») dejaba «TARIFA PACTADA EN EL S-13-1-…». Si
+    # la primera palabra es un número, se le antepone «CONTRATO».
+    if re.match(r"\s*\S*\d", contrato):
+        contrato = f"CONTRATO {contrato.strip()}"
     eps = t.get("eps") or "LA ENTIDAD PAGADORA"
     cups = t.get("codigo_cups") or "—"
     desc = (t.get("descripcion") or "el servicio facturado").upper()
@@ -10944,9 +10961,17 @@ _RE_COBRO_DOBLE_CONCRETO = re.compile(
     r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b",
     re.IGNORECASE,
 )
+# 09-10-2026 (batería 71cab92a, N18 ×3): el encabezado de Groq le impone a la
+# IA abrir el segundo párrafo con «LA AFIRMACION DE LA AUDITORIA DE QUE [lo
+# que dice la entidad] NO SE AJUSTA…». Así negó los tres cobros dobles de N18
+# sin decir «sin duplicidad», y el freno aprobado el 30-09 no los veía. Es el
+# mismo detector: solo reconoce también esa forma de negar.
 _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|SE\s+CONFIGURA))\s+"
-    r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b",
+    r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
+    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
+    r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
+    r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
     re.IGNORECASE,
 )
 
