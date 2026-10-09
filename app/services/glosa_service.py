@@ -3792,11 +3792,19 @@ _VERBO_DE_CONFORMIDAD = (
     r"|COINCIDE(?:\s+\w+MENTE)?\s+CON)\b"
 )
 _RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
-    r"(?<!\bNO\s)(?:" + _VERBO_DE_CONFORMIDAD + r"|CONFORME\s+AL?\b"
+    # Revisión del 09-10: «NI», «TAMPOCO» y «NUNCA» también niegan. El dictamen
+    # directo escribe «LA AFIRMACIÓN DE QUE NO EXISTE TARIFA PACTADA TAMPOCO SE
+    # AJUSTA A LA REALIDAD», y eso no es afirmar conformidad.
+    r"(?<!\bNO\s)(?<!\bNI\s)(?<!TAMPOCO\s)(?<!NUNCA\s)(?:"
+    + _VERBO_DE_CONFORMIDAD
+    + r"|CONFORME\s+AL?\b"
     r"|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
     r"(?:\W+\w+){0,6}?\W*TARIFA"
-    # El sujeto primero, sin cruzar el punto y sin un «NO» en medio.
-    r"|\bTARIFAS?\b(?:[^\w.;:]+(?!NO\b)\w+){0,6}?[^\w.;:]+" + _VERBO_DE_CONFORMIDAD,
+    # El sujeto primero, sin cruzar el punto ni la coma, y sin una negación en
+    # medio. Con la coma llegaba de la causal a la frase siguiente: «…DIFERENCIA
+    # EN TARIFA, DADO QUE EL ÍTEM FACTURADO CORRESPONDE A LA RADIOGRAFÍA…».
+    r"|\bTARIFAS?\b(?:[^\w.,;:]+(?!(?:NO|NI|TAMPOCO|NUNCA)\b)\w+){0,6}?[^\w.,;:]+"
+    + _VERBO_DE_CONFORMIDAD,
     re.IGNORECASE,
 )
 # Rastro de que alguien hizo la cuenta. Ojo: nombrar la UVB NO es hacer una
@@ -9222,6 +9230,13 @@ def anotaciones_del_prompt(texto: str) -> list[str]:
     for m in _RE_CODIGO_SIN_LLENAR.finditer(texto or ""):
         if m.group(0) not in halladas:
             halladas.append(m.group(0))
+    # 09-10-2026 (revisión de C07): sin la fecha del servicio, el contrato, la
+    # vigencia y la tarifa le llegan a la IA como esta marca. Si la copia en el
+    # escrito, es una anotación del prompt como las de arriba.
+    from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
+
+    if NO_AFIRMAR_SIN_FECHA in (texto or "").upper() and NO_AFIRMAR_SIN_FECHA not in halladas:
+        halladas.append(NO_AFIRMAR_SIN_FECHA)
     return halladas
 
 
@@ -15906,9 +15921,17 @@ class GlosaService:
                     # 09-10-2026 (batería 71cab92a, N10-1-D): con el CUPS de la
                     # glosa. Sin él, el CUPS real salía «Posible CUPS inventado» y
                     # se le pedía a la IA que lo quitara.
+                    # Revisión del 09-10: solo si el escrito trae ese CUPS. Si no
+                    # lo trae, «No se encontró el CUPS» le restaba puntos y la
+                    # autocrítica corría sobre escritos que antes no tocaba.
                     _resultado_val = evaluar_dictamen(
                         argumento_html=_texto_eval,
-                        cups_esperado=cups_verificado or None,
+                        cups_esperado=(
+                            cups_verificado
+                            if cups_verificado
+                            and str(cups_verificado).upper() in _texto_eval.upper()
+                            else None
+                        ),
                         valor_original=valor_raw,
                         codigo_respuesta=cod_res,
                         codigo_glosa=codigo_det,
@@ -16962,6 +16985,12 @@ class GlosaService:
                     _solo_texto_argumento(dictamen) or "",
                     str(locals().get("codigo_det") or ""),
                 )
+                # 09-10-2026 (revisión del freno ampliado): el texto fijo del
+                # match perfecto lo escribe el motor con lo facturado y lo
+                # pactado comprobados a un peso. Cuando lo objetado es lo mismo,
+                # las tres cifras son una sola y el freno lo leía «sin cifra».
+                if str(locals().get("tipo_glosa") or "") == "TARIFA_MATCH_PERFECTO":
+                    _sin_cuenta = ""
                 if _sin_cuenta:
                     dictamen = dictamen.rstrip() + (
                         '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
