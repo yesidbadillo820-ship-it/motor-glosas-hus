@@ -30,12 +30,16 @@ def db_vacia():
     s.close()
 
 
+# 09-10-2026: el precedente decía «el valor facturado corresponde a la tarifa
+# pactada», sin una cifra. Desde ese día no se sirve un ejemplo de tarifa que el
+# freno de la tarifa sin cifras bloquearía (decisión de Yesid), y esta prueba es
+# del relleno por similitud, no de esa frase.
 _PRECEDENTES_FAKE = [
     {
         "extracto_dictamen": (
             "ESE HUS NO ACEPTA LA GLOSA POR CONCEPTO DE TARIFA. "
-            "El valor facturado corresponde a la tarifa pactada y el servicio "
-            "está debidamente soportado conforme a la normatividad vigente. " * 3
+            "La entidad no exhibe la liquidación con que calcula su objeción y el "
+            "servicio está debidamente soportado conforme a la normatividad vigente. " * 3
         ),
         "eps": "COMPENSAR",
         "codigo_glosa": "TA0201",

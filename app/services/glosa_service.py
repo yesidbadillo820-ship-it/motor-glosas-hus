@@ -13994,6 +13994,24 @@ class GlosaService:
                         _primera_del_rips = await asyncio.to_thread(_primera_fecha_del_rips, data)
                     except Exception as _e_pr:  # noqa: BLE001 — sin RIPS, las dos normas
                         logger.debug(f"[PLAN-DE-BENEFICIOS] RIPS no leído: {_e_pr}")
+                # 09-10-2026: ¿el párrafo de tarifa que el motor pega trae su
+                # propia cuenta? Sin ella no se sirve la plantilla TA que el
+                # freno de la tarifa sin cifras bloquearía (decisión de Yesid).
+                _motor_con_cuenta = False
+                if str(codigo_det or "").upper().startswith("TA"):
+                    try:
+                        _motor_con_cuenta = _trae_una_cuenta(
+                            _parrafo_de_tarifa_del_motor(
+                                texto_base,
+                                locals().get("info_tarifa"),
+                                str(codigo_det or ""),
+                                eps=str(data.eps or ""),
+                                fecha_servicio=_fecha_servicio,
+                                valor_objetado=str(locals().get("valor_raw") or ""),
+                            )[0]
+                        )
+                    except Exception as _e_mc:  # noqa: BLE001 — como si no la tuviera
+                        logger.debug(f"[FEW-SHOT-GOLD] cuenta del motor no prevista: {_e_mc}")
                 _db_fs = SessionLocal()
                 try:
                     _ejemplos_gold = obtener_ejemplos_gold(
@@ -14004,6 +14022,7 @@ class GlosaService:
                         fecha_hecho=_fecha_servicio,
                         sin_soportes=bool(_aviso_expediente_vacio),
                         anio_del_servicio=getattr(_primera_del_rips, "year", None),
+                        el_motor_pone_la_cuenta=_motor_con_cuenta,
                     )
                 finally:
                     _db_fs.close()

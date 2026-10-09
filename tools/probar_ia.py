@@ -474,8 +474,10 @@ def sello_del_codigo(repo: Path) -> str:
     que no traen esta función; una prueba vigila que digan lo mismo.
     """
 
+    errores: list[str] = []
+
     def _git(*a: str) -> str:
-        return subprocess.run(
+        r = subprocess.run(
             ["git", "-C", str(repo), *a],
             capture_output=True,
             # Git entrega UTF-8; en Windows, sin esto, una «Í» en los cambios sin
@@ -483,18 +485,61 @@ def sello_del_codigo(repo: Path) -> str:
             encoding="utf-8",
             errors="replace",
             timeout=60,
-        ).stdout
+        )
+        if r.stderr and r.stderr.strip():
+            errores.append(r.stderr.strip())
+        return r.stdout
 
     try:
         sello = _git("log", "-1", "--format=%h %ci").strip()
+    except Exception as e:  # noqa: BLE001 — sin git: se lee la carpeta .git
+        sello = ""
+        errores.append(str(e))
+    if not sello:
+        # 09-10-2026 (batería 20261009_b2): en el PC el Excel salió con «Código
+        # del motor: no se pudo saber» y sin decir por qué. Si git no responde
+        # (por ejemplo, «dubious ownership» con el repositorio a nombre de otra
+        # cuenta), el commit se lee de la carpeta .git y se dice qué contestó git.
+        commit = _commit_de_la_carpeta_git(repo)
+        if not commit:
+            return ""
+        motivo = errores[0].splitlines()[0][:150] if errores else "sin respuesta"
+        return f"{commit[:8]} (leído de .git; git no respondió: {motivo})"
+    try:
         if _git("status", "--porcelain", "--untracked-files=no").strip():
             import hashlib
 
             huella = hashlib.sha256(_git("diff", "HEAD").encode("utf-8", "replace")).hexdigest()
             sello += f" + cambios sin commitear (huella {huella[:10]})"
-        return sello
     except Exception:  # noqa: BLE001
-        return ""
+        pass
+    return sello
+
+
+def _commit_de_la_carpeta_git(repo: Path) -> str:
+    """El commit de HEAD leído de los archivos de .git, sin llamar a git."""
+    try:
+        git = repo / ".git"
+        if git.is_file():  # una copia de trabajo extra: «gitdir: …»
+            git = Path(git.read_text(encoding="utf-8").split(":", 1)[1].strip())
+        comun = git
+        if (git / "commondir").exists():
+            comun = (git / (git / "commondir").read_text(encoding="utf-8").strip()).resolve()
+        cabeza = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not cabeza.startswith("ref:"):
+            return cabeza
+        ref = cabeza.split(":", 1)[1].strip()
+        for base in (git, comun):
+            if (base / ref).is_file():
+                return (base / ref).read_text(encoding="utf-8").strip()
+        empacadas = comun / "packed-refs"
+        if empacadas.is_file():
+            for linea in empacadas.read_text(encoding="utf-8").splitlines():
+                if linea.endswith(" " + ref):
+                    return linea.split()[0]
+    except (OSError, IndexError):
+        pass
+    return ""
 
 
 def etiqueta_del_codigo(codigo: str) -> str:

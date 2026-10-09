@@ -230,6 +230,7 @@ def obtener_ejemplos_gold(
     fecha_hecho=None,
     sin_soportes: bool = False,
     anio_del_servicio: int | None = None,
+    el_motor_pone_la_cuenta: bool = False,
 ) -> list[dict]:
     """Devuelve hasta N dictámenes ganadores del par (eps, codigo).
 
@@ -251,6 +252,10 @@ def obtener_ejemplos_gold(
     `anio_del_servicio` (05-10-2026) es el año de la primera atención del RIPS:
     con él, las plantillas del banco nombran el plan de beneficios de ese año
     (`con_el_plan_de_beneficios_del_anio`). Sin él, nombran los dos.
+
+    `el_motor_pone_la_cuenta` (09-10-2026): si el párrafo de tarifa que el motor
+    pega trae su propia cuenta. Sin ella, no se sirve la plantilla TA que el
+    freno de la tarifa sin cifras bloquearía.
     """
     if not db or not eps or not codigo:
         return []
@@ -320,7 +325,31 @@ def obtener_ejemplos_gold(
         except Exception:  # noqa: BLE001 — sin el freno, como antes
             return False
 
+    def _bloqueada_por_la_tarifa_sin_cifras(arg: str) -> bool:
+        """09-10-2026 (batería 20261009_b2, decisión de Yesid «No servir esa
+        plantilla»). Los 5 NO LISTO de tarifa (N16, N17, N25) copiaban al pie de
+        la letra la TA-G02 («EL VALOR LIQUIDADO COINCIDE CON LA TARIFA SOAT
+        PLENO»), que no trae una cifra, y el freno la bloqueaba: el segundo
+        intento pedía quitar la afirmación y el prompt, copiar la plantilla
+        tal cual. Es la regla del 30-09 —no se sirve la plantilla que el
+        propio freno bloquearía— con el freno de la tarifa. Solo cuando el
+        motor no tiene una cuenta que pegarle al escrito."""
+        if not cod_norm.startswith("TA") or el_motor_pone_la_cuenta:
+            return False
+        try:
+            from app.services.glosa_service import _glosa_de_tarifa_sin_una_cifra
+
+            return bool(_glosa_de_tarifa_sin_una_cifra(arg, cod_norm))
+        except Exception:  # noqa: BLE001 — sin el freno, como antes
+            return False
+
     def _no_sirve_para_este_caso(arg: str) -> bool:
+        if _bloqueada_por_la_tarifa_sin_cifras(arg):
+            logger.info(
+                f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — afirma que el "
+                "valor coincide con la tarifa sin una cifra y el motor no tiene la cuenta"
+            )
+            return True
         if _contradice_el_contrato(arg):
             logger.info(
                 f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: ejemplo omitido — contradice el "
