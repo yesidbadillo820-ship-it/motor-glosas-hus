@@ -494,6 +494,27 @@ def el_soporte_que_piden_y_donde_esta(codigo_glosa: str, numero_factura: str) ->
 TITULO_SIN_SOPORTES = "ESTA FACTURA NO TIENE SOPORTES A LA VISTA"
 
 
+def el_servidor_tiene_soportes(numero_factura: str | None) -> bool:
+    """¿El índice del servidor de radicación conoce algún soporte de la factura?
+
+    09-10-2026 (revisión de la batería 1775d4c6). En el cargue masivo y en la
+    respuesta automática el motor no lee el texto de los soportes, pero el
+    índice sí sabe qué archivos tiene la factura, y el bloque «EL SOPORTE QUE LE
+    PIDEN YA ESTÁ EN EL EXPEDIENTE — NÓMBRELO» le pide a la IA nombrarlo. Ahí no
+    es cierto que «el motor no vio ningún soporte». Sin factura o sin índice,
+    False: no se sabe de ninguno.
+    """
+    factura = str(numero_factura or "").strip()
+    if not factura:
+        return False
+    try:
+        from app.services.soportes_autodiscovery_service import get_indexer
+
+        return bool(get_indexer().lookup(factura) or [])
+    except Exception:  # noqa: BLE001 — sin índice no se sabe de ninguno
+        return False
+
+
 def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
     """El aviso de que la IA no tiene ningún documento del caso, o "".
 

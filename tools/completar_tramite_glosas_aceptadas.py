@@ -13,6 +13,8 @@ del encabezado, nunca por posicion fija. Los meses vistos hasta hoy:
 
   jun-2026  hoja "BD"              encabezados fila 4   respuesta en col W
   jul-2026  hoja "BD VLR ACEPTADO" encabezados fila 3   respuesta en col X
+  sep-2026  hoja "BD A TRABAJAR SEPT 2026"  fila 5      respuesta en col U
+            (la observacion de la nota se llama "OBSREV NOTA")
 
 Reglas de resolucion, por fila a completar:
   1. Se busca la factura en GENERAL. Si la fila ya trae numero de acta, se usa
@@ -31,7 +33,16 @@ Reglas de resolucion, por fila a completar:
      dato que ya puso el auditor.
   5. Cuando lo aceptado en el acta no coincide con lo que acredito la nota, se
      escribe el aviso en una columna nueva al final ("NOVEDAD ACEPTADO VS NOTA
-     CREDITO") y tambien queda en el reporte CSV.
+     CREDITO") y tambien queda en el reporte CSV. Si la propia nota explica la
+     diferencia ("SE ACREDITA $X LA DIFERENCIA ESTA APLICADA COMO SANEAMIENTO")
+     y $X es lo que acredito, el aviso lo dice: sigue siendo novedad, pero
+     explicada.
+  6. Las celdas con formula se leen por el resultado que dejo Excel, nunca por
+     el texto de la formula. Si una formula no trae resultado guardado, la
+     corrida se detiene y pide abrir y guardar el archivo en Excel.
+  7. Al reporte CSV van tambien la fecha de la fila que no coincide con la de
+     la circularizacion (la fecha no se cambia) y el acta que no esta en la
+     hoja CONCILIACIONES REALIZADAS (queda sin gestor).
 
 Uso:
     python tools/completar_tramite_glosas_aceptadas.py ACEPTADAS.xlsx CIRCULARIZACION.xlsx SALIDA.xlsx [REPORTE.csv] [--rehacer]
@@ -63,7 +74,17 @@ from _dinero import a_entero, a_texto  # noqa: E402
 # aparezca en la fila de encabezados.
 COLUMNAS_BD = {
     "factura": ["FACTURA"],
-    "obs": ["OBSERVC NOTA CREDITO", "OBSERVC NTA", "OBSERVACION NOTA", "OBSERVC"],
+    # sep-2026 trajo "OBSREV NOTA" (letras cambiadas). Ninguno de estos alias
+    # puede caer en "OBSERV. GLOSA", que es el texto de la entidad, no el de
+    # la nota credito.
+    "obs": [
+        "OBSERVC NOTA CREDITO",
+        "OBSERVC NTA",
+        "OBSERVACION NOTA",
+        "OBSERVC",
+        "OBSREV NOTA",
+        "OBSERV NOTA",
+    ],
     "valor": ["VALOR ACEPTADO", "VLR NOTA", "VALOR NOTA"],
     "respuesta": ["RESPUESTA TRAMITE"],
     "num": ["NO DE TRAMITE", "N DE TRAMITE", "NRO DE TRAMITE"],
@@ -142,6 +163,48 @@ def cifra_encabezado(texto):
     if not m:
         return None
     return a_entero(m.group(1))
+
+
+def valor_calculado(crudo, calculado, donde):
+    """Lo que Excel muestra en la celda, no el texto de su formula.
+
+    El acta 869 (sep-2026) trae el VALOR ACEPTADO como =E9917: leido como
+    texto daba $9.917 en vez de $293.792. `crudo` es la celda leida tal cual y
+    `calculado` la misma celda leida con data_only. Si la formula no trae
+    resultado guardado (archivo armado por un programa y nunca abierto en
+    Excel) se detiene: un cero ahi se leeria como "la entidad levanto la glosa".
+    """
+    if isinstance(crudo, str) and crudo.startswith("="):
+        if calculado is None:
+            raise SystemExit(
+                f"{donde}: la celda tiene la formula {crudo} sin resultado guardado. "
+                "Abra el archivo en Excel, guardelo y vuelva a correr."
+            )
+        return calculado
+    return crudo
+
+
+# Cifra que sigue a "ACEPTA" en el texto de un renglon del acta ("ACEPTA GLOSA
+# PARCIAL POR VALOR DE $49.770"). "ACEPTO EN GLOSA INICIAL" no entra: es una
+# nota anterior, no lo conciliado en esta acta.
+RE_CIFRA_ACEPTADA = re.compile(r"\bACEPTA\b[^$]{0,80}?\$\s*(\d[\d.,]*\d|\d)", re.I)
+RE_SANEAMIENTO = re.compile(r"SE ACREDITA\s*\$\s*(\d[\d.,]*\d|\d)[^)]{0,60}?SANEAMIENTO", re.I)
+
+
+def cifras_aceptadas(texto):
+    """Las cifras que el texto del renglon dice que la ESE acepta."""
+    return [a_entero(c) for c in RE_CIFRA_ACEPTADA.findall(texto or "")]
+
+
+def acreditado_por_saneamiento(obs):
+    """Lo que la nota dice que acredita cuando el resto va como saneamiento.
+
+    Las notas de vigencia anterior del Departamento de Santander (sep-2026)
+    cierran con "(SE ACREDITA $540.900 LA DIFERENCIA ESTA APLICADA COMO
+    SANEAMIENTO)". Devuelve esa cifra, o None si la nota no lo dice.
+    """
+    m = RE_SANEAMIENTO.search(normalizar(obs))
+    return a_entero(m.group(1).rstrip(".,")) if m else None
 
 
 def numero_de_acta(v):
@@ -243,22 +306,35 @@ def cargar_gestores(ruta):
 
 
 def cargar_general(ruta):
+    # Se lee dos veces: tal cual, para saber que celdas son formula, y con
+    # data_only, para tomar el resultado que dejo Excel (ver valor_calculado).
     wb = openpyxl.load_workbook(ruta, read_only=True)
-    ws = wb["GENERAL"]
+    wb_calc = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+    filas = zip(
+        wb["GENERAL"].iter_rows(min_row=3, values_only=True),
+        wb_calc["GENERAL"].iter_rows(min_row=3, values_only=True),
+    )
     por_factura = defaultdict(list)
-    for fila in ws.iter_rows(min_row=3, values_only=True):
-        factura = limpiar(fila[GEN_FACTURA])
-        if not factura.upper().startswith("HUS"):
-            continue
-        por_factura[factura.upper()].append(
-            {
-                "val": a_numero(fila[GEN_VAL_ACEPTADO]),
-                "acta": numero_de_acta(fila[GEN_ACTA]),
-                "fecha": a_fecha(fila[GEN_FECHA]),
-                "concepto": limpiar(fila[GEN_CONCEPTO]),
-            }
-        )
-    wb.close()
+    try:
+        for nfila, (crudo, calc) in enumerate(filas, 3):
+            factura = limpiar(calc[GEN_FACTURA])
+            if not factura.upper().startswith("HUS"):
+                continue
+
+            def celda(j, nombre):
+                return valor_calculado(crudo[j], calc[j], f"GENERAL fila {nfila}, {nombre}")
+
+            por_factura[factura.upper()].append(
+                {
+                    "val": a_numero(celda(GEN_VAL_ACEPTADO, "VALOR ACEPTADO")),
+                    "acta": numero_de_acta(celda(GEN_ACTA, "N° ACTA")),
+                    "fecha": a_fecha(celda(GEN_FECHA, "FECHA DE FIRMA")),
+                    "concepto": limpiar(celda(GEN_CONCEPTO, "CONCEPTO")),
+                }
+            )
+    finally:
+        wb.close()
+        wb_calc.close()
     return por_factura
 
 
@@ -365,6 +441,12 @@ def resolver_fila(factura, valor, obs, acta_fila, general):
                 cifra = cifra_encabezado(c["concepto"])
                 if cifra is None or cifra == c["val"]:
                     continue
+                # Varias partidas aceptadas en el mismo renglon ($12.600 +
+                # $49.770 + $501.225), o una primera cifra que es de una nota
+                # anterior ("ACEPTO EN GLOSA INICIAL $857.830"): cuadra si lo
+                # que el texto dice que se acepta suma el valor del renglon.
+                if sum(cifras_aceptadas(c["concepto"])) == c["val"]:
+                    continue
                 if cifra == valor:
                     encabeza_total += 1
                 else:
@@ -395,10 +477,17 @@ def resolver_fila(factura, valor, obs, acta_fila, general):
                     if cuadra
                     else " (ningun grupo de renglones del acta da el valor de la nota)"
                 )
-                novedad = (
-                    f"El acta acepta {a_texto(total)} y la nota credito acredita "
-                    f"{a_texto(valor)}: diferencia {a_texto(abs(dif))} {sobra}.{pista}"
-                )
+                if dif > 0 and acreditado_por_saneamiento(obs) == valor:
+                    novedad = (
+                        f"El acta acepta {a_texto(total)} y la nota credito acredita "
+                        f"{a_texto(valor)}: la diferencia de {a_texto(dif)} esta aplicada "
+                        f"como saneamiento, segun la observacion de la propia nota."
+                    )
+                else:
+                    novedad = (
+                        f"El acta acepta {a_texto(total)} y la nota credito acredita "
+                        f"{a_texto(valor)}: diferencia {a_texto(abs(dif))} {sobra}.{pista}"
+                    )
                 notas.append(novedad)
             novedad = " · ".join([n for n in ([novedad] if novedad else []) + avisos])
             return "\n\n".join(conceptos), acta, fecha, novedad, notas
@@ -444,6 +533,17 @@ def main():
     gestores = cargar_gestores(ruta_circ)
     wb = openpyxl.load_workbook(ruta_bd)
     ws, fila_enc, col = localizar_hoja_y_encabezados(wb)
+    # El valor y el numero de acta se leen por su resultado, no por su formula
+    # (ver valor_calculado). El libro que se guarda sigue siendo el original,
+    # para no perder las formulas del auditor.
+    wb_calc = openpyxl.load_workbook(ruta_bd, read_only=True, data_only=True)
+    calculado = {
+        n: fila
+        for n, fila in enumerate(
+            wb_calc[ws.title].iter_rows(min_row=fila_enc + 1, values_only=True), fila_enc + 1
+        )
+    }
+    wb_calc.close()
     letra = openpyxl.utils.get_column_letter
     print(
         f"Hoja '{ws.title}', encabezados en la fila {fila_enc}. Columnas detectadas: "
@@ -487,11 +587,28 @@ def main():
         )
         if limpiar(fila[col["respuesta"]].value) and not (rehacer and es_acta):
             continue
-        valor = a_numero(fila[col["valor"]].value)
-        acta_fila = numero_de_acta(fila[col["num"]].value)
+        nfila = fila[0].row
+
+        def celda(campo, nombre):
+            j = col[campo]
+            calc = calculado.get(nfila, ())
+            return valor_calculado(
+                fila[j].value, calc[j] if j < len(calc) else None, f"fila {nfila}, {nombre}"
+            )
+
+        valor = a_numero(celda("valor", "VLR NOTA"))
+        acta_fila = numero_de_acta(celda("num", "NO DE TRAMITE Y/O ACTA"))
+        fecha_fila = a_fecha(fila[col["fecha"]].value)
         respuesta, acta, fecha, novedad, notas = resolver_fila(
             factura, valor, fila[col["obs"]].value, acta_fila, general
         )
+        # La fecha nunca se cambia, pero si no es la que registra la
+        # circularizacion se avisa: es la que despues se cita como respaldo.
+        if fecha and fecha_fila and fecha.date() != fecha_fila.date():
+            notas.append(
+                f"la fila trae fecha {fecha_fila:%d/%m/%Y} y la circularizacion registra el "
+                f"acta {acta} el {fecha:%d/%m/%Y}: confirmar la fecha real (no se cambio)"
+            )
         if respuesta:
             celda = fila[col["respuesta"]]
             celda.value = respuesta
@@ -505,6 +622,10 @@ def main():
             fila[col["fecha"]].number_format = "dd/mm/yyyy"
         if acta and gestores.get(acta):
             gestor_por_fila[fila[0].row] = gestores[acta]
+        elif acta and gestores:
+            notas.append(
+                f"el acta {acta} no esta en la hoja CONCILIACIONES REALIZADAS: queda sin gestor"
+            )
         llenas += 1
         if acta_fila and fila[col["fecha"]].value is not None:
             solo_respuesta += 1

@@ -262,7 +262,8 @@ class TestLaRatificacionConLaCuenta:
         assert texto.index("EN CUANTO A LA OBJECIÓN TARIFARIA") < texto.index(
             "SE SOLICITA LA PROGRAMACIÓN"
         )
-        assert texto.endswith("SE DARÁ POR LEVANTADA LA RESPECTIVA OBJECIÓN.")
+        # 09-10-2026: la NOTA del silencio positivo se quitó (aprobado por Yesid).
+        assert texto.endswith("CARRERA 33 NO. 28-126.")
 
     def test_el_freno_de_la_cuenta_ya_no_la_para(self):
         from app.services.glosa_service import (

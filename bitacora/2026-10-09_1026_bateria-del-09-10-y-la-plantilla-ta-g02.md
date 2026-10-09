@@ -76,8 +76,24 @@ ronda:**
 
 #### PENDIENTE
 
-- **Yesid, en sesión normal:** el comando de diagnóstico del share y de git
-  (en el chat del 09-10); pegar lo que salga.
+- **El diagnóstico del share ya volvió (09-10, tarde):**
+  - La ventana corrió con la cuenta `esehus\cpimiento`. Según la bitácora
+    del 21-08 y del 24-08, la cuenta del día a día del motor, la que entra
+    al servidor, es `cartera`.
+  - Con esa cuenta no se ve ni `\\Prime\servidor_cartera_glosas\…\0-INFORMACION
+    COORDINACION` ni `Z:`. El inventario de 0 archivos muy probablemente
+    corrió también con esa cuenta (sin comprobar).
+  - Ojo: `Test-Path` y `Get-ChildItem` de PowerShell 5.1 dicen «no existe»
+    también cuando el servidor no responde o la clave no sirve. Esa salida no
+    dice cuál de las dos es.
+  - En esa ventana git no existe. Muy probablemente por eso la batería dijo
+    «Código del motor: no se pudo saber». Desde el #938 el sello lee el
+    commit de la carpeta `.git` sin git; hay una prueba para el caso «git no
+    instalado».
+- **Yesid:** correr el inventario nuevo (chat del 09-10, tarde) con la cuenta
+  con la que abre `Z:` todos los días, en sesión normal. Ese comando dice
+  nivel por nivel hasta dónde llega y con qué código de Windows se cae, y
+  cuenta los errores en vez de callarlos.
 - **Yesid:** correr la batería cuando baje este cambio y mandar el Excel.
 - N24: la sección de la segunda causal no pasa por el segundo intento.
 - Lo de la bitácora de las 09:04 que sigue abierto:

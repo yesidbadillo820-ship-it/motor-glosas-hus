@@ -432,7 +432,10 @@ def familia_de_codigo(codigo: str) -> str:
 
 
 def bloque_banco_respuestas(
-    codigo: str, max_ejemplos: int = 2, sin_regimen_de_salud: bool = False
+    codigo: str,
+    max_ejemplos: int = 2,
+    sin_regimen_de_salud: bool = False,
+    sin_soportes: bool = False,
 ) -> str:
     """Bloque de few-shots para el user prompt según la familia del código.
 
@@ -449,9 +452,21 @@ def bloque_banco_respuestas(
     cobertura están escritas todas para las EPS (BDUA, pago global,
     portabilidad): no va ninguna. De las demás familias, solo las que no
     razonan con el plan de beneficios, la UPC, la BDUA o el ADRES.
+
+    `sin_soportes` (09-10-2026, batería 1775d4c6): la IA no tiene ningún
+    soporte a la vista. Las respuestas que afirman que un documento del caso
+    está (la SO: «EN EL EXPEDIENTE… SE ENCUENTRA LA TOTALIDAD DEL REGISTRO
+    CLÍNICO») no van: la IA las imitaba aunque el aviso de expediente vacío se lo
+    prohibiera, y el escrito quedaba NO LISTO (N13-2, dos veces seguidas). Es la
+    misma prueba (`few_shot_gold.afirma_soportes`) con que se apartan los
+    ejemplos del gestor desde el 30-09.
     """
     familia = familia_de_codigo(codigo)
     ejemplos = BANCO_HUS.get(familia)
+    if ejemplos and sin_soportes:
+        from app.services.few_shot_gold import afirma_soportes
+
+        ejemplos = tuple(e for e in ejemplos if not afirma_soportes(e))
     if ejemplos and sin_regimen_de_salud:
         from app.services.glosa_ia_prompts import habla_del_regimen_de_salud
 

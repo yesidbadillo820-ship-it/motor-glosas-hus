@@ -56,8 +56,20 @@ def _servidas(Sesion, *, con_cuenta: bool, eps: str = "NUEVA EPS") -> list[str]:
     return [e["argumento"][:80] for e in ejemplos]
 
 
-@pytest.mark.parametrize("codigo", ["TA-G02", "TA-G09", "TA-G10", "TA-G11"])
-def test_el_freno_bloquea_esas_cuatro_plantillas_tal_como_estan(codigo):
+# 09-10-2026 (batería 71cab92a): la lista es FIJA a propósito. Antes la prueba
+# de abajo comparaba lo que sirve el selector con lo que bloquea el freno, y como
+# el selector le pregunta a ese mismo freno, nunca podía encontrar un hueco de
+# vocabulario: la TA-G06 se servía sin una cifra (N22-2) y la prueba seguía
+# verde. Una plantilla que entre o salga de esta lista tiene que verse aquí.
+# La TA-G03 y la TA-G07 también dicen «CORRESPONDE EXACTAMENTE AL…» sin cifras,
+# pero no nombran la TARIFA cerca del verbo: quedan por fuera hasta que Yesid
+# marque en el banco cuáles afirman conformidad tarifaria.
+_LAS_QUE_EL_FRENO_BLOQUEA = ("TA-G01", "TA-G02", "TA-G06", "TA-G09", "TA-G10", "TA-G11")
+_LAS_QUE_EL_FRENO_DEJA = ("TA-G03", "TA-G04", "TA-G05", "TA-G07", "TA-G08")
+
+
+@pytest.mark.parametrize("codigo", _LAS_QUE_EL_FRENO_BLOQUEA)
+def test_el_freno_bloquea_esas_plantillas_tal_como_estan(codigo):
     """La razón de la regla, comprobada sobre el texto del banco."""
     from app.services.glosa_service import _glosa_de_tarifa_sin_una_cifra
 
@@ -75,26 +87,27 @@ def test_con_la_cuenta_del_motor_si_se_sirve(banco_hus):
     assert _BANCO["TA-G02"][:80] in _servidas(banco_hus, con_cuenta=True)
 
 
-def test_ninguna_servida_queda_bloqueada_por_el_freno(banco_hus):
+@pytest.mark.parametrize("codigo", _LAS_QUE_EL_FRENO_DEJA)
+def test_el_freno_no_bloquea_las_demas(codigo):
     from app.services.glosa_service import _glosa_de_tarifa_sin_una_cifra
 
-    db = banco_hus()
-    try:
-        from datetime import date
+    assert not _glosa_de_tarifa_sin_una_cifra(_BANCO[codigo], "TA0201")
 
-        from app.services.few_shot_gold import obtener_ejemplos_gold
 
-        ejemplos = obtener_ejemplos_gold(
-            db,
-            "NUEVA EPS",
-            "TA0201",
-            texto_glosa=N16,
-            fecha_hecho=date(2026, 9, 15),
-            max_ejemplos=20,
-        )
-    finally:
-        db.close()
-    assert not [e for e in ejemplos if _glosa_de_tarifa_sin_una_cifra(e["argumento"], "TA0201")]
+def test_las_listas_cubren_todo_el_grupo_ta():
+    """Una plantilla TA nueva en el banco tiene que quedar en una de las dos."""
+    assert sorted(_LAS_QUE_EL_FRENO_BLOQUEA + _LAS_QUE_EL_FRENO_DEJA) == sorted(
+        c for c in _BANCO if c.startswith("TA-")
+    )
+
+
+def test_sin_la_cuenta_del_motor_no_se_sirve_ninguna_de_la_lista(banco_hus):
+    """Con una entidad sin contrato en la malla, para que ningún otro filtro las
+    aparte: con la cuenta del motor se sirven todas; sin ella, ninguna."""
+    sin_cuenta = _servidas(banco_hus, con_cuenta=False, eps="OTRA / SIN DEFINIR")
+    con_cuenta = _servidas(banco_hus, con_cuenta=True, eps="OTRA / SIN DEFINIR")
+    assert [c for c in _LAS_QUE_EL_FRENO_BLOQUEA if _BANCO[c][:80] in sin_cuenta] == []
+    assert [c for c in _LAS_QUE_EL_FRENO_BLOQUEA if _BANCO[c][:80] not in con_cuenta] == []
 
 
 class _Indice:

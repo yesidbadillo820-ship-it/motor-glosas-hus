@@ -101,6 +101,52 @@ def test_lo_que_si_se_puede_decir_sin_soportes(frase):
     assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"] is None
 
 
+# 09-10-2026 (batería 71cab92a): las formas con que 14 escritos afirmaron los
+# soportes con el expediente vacío, y la lista los daba por buenos.
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "LOS SOPORTES REQUERIDOS HAN SIDO INTEGRADOS EN EL EXPEDIENTE INSTITUCIONAL.",
+        "LOS SOPORTES REQUERIDOS REPOSAN EN EL EXPEDIENTE INSTITUCIONAL.",
+        "LOS SOPORTES REQUERIDOS ESTÁN INTEGRADOS EN EL EXPEDIENTE INSTITUCIONAL.",
+        "EN EL EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS Y LA LECTURA.",
+        "LOS DOCUMENTOS DE APOYO DISPONIBLES EN EL EXPEDIENTE INSTITUCIONAL.",
+        "Y SE ADJUNTARON LOS DOCUMENTOS REQUERIDOS.",
+    ],
+)
+def test_los_soportes_afirmados_con_otras_palabras(frase):
+    arg = f"ESE HUS NO ACEPTA LA GLOSA SO0101. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"]
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "LOS SOPORTES NO SE ENCUENTRAN EN EL EXPEDIENTE QUE RECIBIÓ LA ENTIDAD.",
+        "LA ENTIDAD AFIRMA QUE FALTAN DOCUMENTOS EN EL EXPEDIENTE, SIN PRECISAR CUÁLES.",
+        "POR EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE.",
+    ],
+)
+def test_negar_o_nombrar_el_expediente_no_es_afirmar_soportes(frase):
+    arg = f"ESE HUS NO ACEPTA LA GLOSA SO0101. {frase} SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(CASO_SO, _corrida(arg))["no_afirma_soportes"] is None
+
+
+def test_la_etiqueta_vacia_no_es_lo_decide_el_auditor():
+    """09-10-2026 (N19): el reintento pide el XML sin <accion>; la etiqueta
+    vacía salía «ok» con un escrito que pedía el 100 %."""
+    caso = dict(CASO_SO, chequeos=["no_defiende_todo"])
+    arg = "ESE HUS NO ACEPTA. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA."
+    assert pia.revisar(caso, _corrida(arg, accion_ia=""))["no_defiende_todo"]
+    assert pia.revisar(caso, _corrida(arg, accion_ia="REVISAR"))["no_defiende_todo"] is None
+
+
+def test_menciona_no_depende_de_la_tilde():
+    caso = dict(CASO_SO, chequeos=["menciona"], menciona=["CÁNULA"])
+    arg = "ESE HUS NO ACEPTA. LA CANULA NASAL ESTÁ CUBIERTA. SE SOLICITA EL LEVANTAMIENTO."
+    assert pia.revisar(caso, _corrida(arg))["menciona"] is None
+
+
 def test_el_plan_de_beneficios_a_una_arl():
     caso = dict(CASO_SO, chequeos=["sin_normas_de_salud", "usa_riesgos_laborales"])
     mal = "ESE HUS NO ACEPTA. EL SERVICIO ESTÁ INCLUIDO EN EL PLAN DE BENEFICIOS (RESOLUCIÓN 2641 DE 2024)."
@@ -946,9 +992,10 @@ def test_el_detalle_trae_las_llamadas_al_final(tmp_path):
         "NO LISTO",
         "Error",
     )
-    assert encabezado[-2:] == ("Llamadas a la IA", "Segundo intento")
-    assert uno[-2] == 2 and uno[-1].endswith("el motor se quedó con la segunda")
-    assert dos[-1] == "sin registro"
+    # 09-10-2026: detrás va la recomendación de plata (accion_ia).
+    assert encabezado[-3:] == ("Llamadas a la IA", "Segundo intento", "Recomendación (accion_ia)")
+    assert uno[-3] == 2 and uno[-2].endswith("el motor se quedó con la segunda")
+    assert dos[-2] == "sin registro"
 
 
 def test_el_encabezado_trae_las_banderas_del_motor(tmp_path, monkeypatch):
@@ -1003,6 +1050,42 @@ def test_la_autocritica_sin_escrito_utilizable_se_dice():
     aviso = "[AUTO-CRITICA] respuesta sin <argumento> utilizable (2 caracteres): se queda el escrito anterior"
     assert pia.segundo_intento([_PRIMERA, autocritica], [aviso]) == (
         "no se pidió; la autocrítica contestó sin un escrito utilizable y se descartó"
+    )
+
+
+def test_la_bateria_dice_por_que_se_descarto_la_reescritura_de_la_autocritica():
+    """09-10-2026 (batería 71cab92a, N10-1): la guarda descarta la reescritura
+    por varias razones, y la batería las decía todas «con citas graves»."""
+    autocritica = {
+        "reintento": False,
+        "autocritica": True,
+        "segundos": 3.0,
+        "modelo": "g",
+        "error": "",
+    }
+    sufijo = ": se queda el escrito anterior"
+    avisos = [
+        "[AUTO-CRITICA] el refinamiento metió el plan de las EPS a un régimen propio "
+        "(SUBSISTEMA DE SALUD POLICÍA NACIONAL)" + sufijo,
+        "[AUTO-CRITICA] el refinamiento quitó normas que el escrito citaba "
+        "(DECRETO 1795/2000)" + sufijo,
+        "[AUTO-CRITICA] el refinamiento quitó el CUPS 883101" + sufijo,
+    ]
+    dice = pia.segundo_intento([_PRIMERA, autocritica], avisos)
+    assert "citas graves" not in dice
+    assert dice == (
+        "no se pidió; la autocrítica metió el plan de las EPS a un régimen propio "
+        "(SUBSISTEMA DE SALUD POLICÍA NACIONAL) y quitó normas que el escrito citaba "
+        "(DECRETO 1795/2000) y quitó el CUPS 883101 y se descartó"
+    )
+    cifra = "[AUTO-CRITICA] el refinamiento quitó la cifra del valor objetado ($ 640.000)" + sufijo
+    assert pia.segundo_intento([_PRIMERA, autocritica], [cifra]) == (
+        "no se pidió; la autocrítica quitó la cifra del valor objetado ($ 640.000) y se descartó"
+    )
+    # El aviso de las citas graves se sigue diciendo como antes.
+    graves = "[AUTO-CRITICA] el refinamiento metió hallazgos graves de citas (0 → 1)" + sufijo
+    assert pia.segundo_intento([_PRIMERA, autocritica], [graves]) == (
+        "no se pidió; la autocrítica lo reescribió con citas graves y se descartó"
     )
 
 

@@ -53,6 +53,11 @@ MARCAS_DE_BLOQUEO = (
         "NIEGA UN COBRO DOBLE SIN PRUEBA",
         "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe",
     ),
+    # 09-10-2026 (batería 71cab92a, N19; decisión de Yesid: «REVISAR + NO LISTO»).
+    (
+        "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
+        "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe",
+    ),
     (
         "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
         "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",

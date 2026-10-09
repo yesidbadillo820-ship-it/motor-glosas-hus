@@ -94,16 +94,59 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # La SO-G10 (01-10-2026, aprobado por Yesid): «EL PRESUNTO SOPORTE FALTANTE
     # PUEDE ENCONTRARSE EN FOLIO DISTINTO… O EN OTRA SECCIÓN DEL EXPEDIENTE».
     # Con el expediente vacío insinúa un documento que nadie ha visto.
-    r"|PUEDEN?\s+ENCONTRARSE\s+EN\s+[^.;]{0,40}?\b(?:FOLIOS?|SECCI[ÓO]N|EXPEDIENTE)\b)",
+    r"|PUEDEN?\s+ENCONTRARSE\s+EN\s+[^.;]{0,40}?\b(?:FOLIOS?|SECCI[ÓO]N|EXPEDIENTE)\b"
+    # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO LISTO»). Catorce
+    # escritos afirmaron los soportes con formas que esta lista no veía: «LOS
+    # SOPORTES … HAN SIDO INTEGRADOS / ESTÁN INTEGRADOS / SE ENCUENTRAN
+    # DISPONIBLES EN EL EXPEDIENTE», «FORMAN PARTE DEL EXPEDIENTE», «EN EL
+    # EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS…», «CUENTA CON LOS
+    # SOPORTES», «SE ADJUNTARON LOS DOCUMENTOS».
+    r"|INTEGRAD[OA]S?\s+(?:EN|AL)\s+(?:EL\s+)?EXPEDIENTE"
+    # 09-10-2026 (batería 1775d4c6): también sin «disponibles»: «LOS SOPORTES
+    # REQUERIDOS SE ENCUENTRAN EN EL EXPEDIENTE INSTITUCIONAL» (N08-3) y «…Y SE
+    # ENCUENTRA EN EL EXPEDIENTE INSTITUCIONAL» (N24-2) salieron LISTO.
+    r"|(?:SE\s+ENCUENTRAN?|EST[ÁA]N?)\s+(?:(?:COMPLETAMENTE|DEBIDAMENTE)\s+)?"
+    r"(?:(?:DISPONIBLES|PRESENTES)\s+)?EN\s+EL\s+EXPEDIENTE"
+    r"|DISPONIBLES\s+EN\s+EL\s+EXPEDIENTE"
+    r"|FORMAN?\s+PARTE\s+DEL\s+EXPEDIENTE"
+    r"|EN\s+EL\s+EXPEDIENTE(?:\s+INSTITUCIONAL)?\s+(?:SE\s+ENCUENTRAN?|OBRAN?|REPOSAN?|CONSTAN?)\b"
+    # 09-10-2026: con palabras en medio, como el ejemplo SO del banco del prompt:
+    # «EN EL EXPEDIENTE ENVIADO Y AVALADO MEDIANTE EL CÓDIGO ÚNICO DE VALIDACIÓN
+    # (CUV) SE ENCUENTRA LA TOTALIDAD DEL REGISTRO CLÍNICO». Un «NO» en medio lo
+    # vuelve una negación, y no cuenta.
+    r"|EN\s+EL\s+EXPEDIENTE\b(?:(?!\b(?:NO|SIN|NI|SI)\b)[^.;]){1,80}?"
+    rf"\b(?:SE\s+ENCUENTRAN?|OBRAN?|REPOSAN?|CONSTAN?)\s+(?:LA\s+TOTALIDAD|(?:EL|LA|LOS|LAS)\s+"
+    rf"{_DOC_DEL_CASO})"
+    r"|(?:COMPENDIO|CONJUNTO|ACERVO)\s+DOCUMENTAL\s+APORTAD[OA]"
+    r"|CUENTA\s+CON\s+(?:LOS|LA\s+TOTALIDAD\s+DE\s+LOS)\s+SOPORTES"
+    # «…CUENTA CON LA EPICRISIS Y EL CONJUNTO DE DOCUMENTOS REQUERIDOS EN EL
+    # EXPEDIENTE» (N24-1, sin segundo intento porque nada la veía).
+    # Solo documentos clínicos: «CUENTA CON EL REGISTRO SANITARIO INVIMA» o «CON
+    # EL SOPORTE CONTRACTUAL» no hablan de un soporte del caso (revisión del 09-10).
+    r"|CUENTA\s+CON\s+(?:EL|LA|LOS|LAS)\s+(?:HISTORIA\s+CL[ÍI]NICA|EPICRISIS|NOTAS?\s+DE"
+    r"|HOJA\s+DE|DESCRIPCI[ÓO]N\s+QUIR|INFORME|[ÓO]RDEN(?:ES)?\s+M[ÉE]DICA|RESULTADOS?\s+DE"
+    r"|LECTURA|RIPS|DOCUMENTOS?\s+(?:REQUERIDOS|SOPORTE|DEL\s+CASO))"
+    r"|SE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b)",
     re.IGNORECASE,
 )
+# Lo que niega o lo que pide la entidad no es afirmarlo: «LOS SOPORTES NO SE
+# ENCUENTRAN EN EL EXPEDIENTE», «FALTAN DOCUMENTOS…». Se mira solo dentro de la
+# misma frase (09-10-2026).
+_RE_NIEGA_EL_DOCUMENTO = re.compile(r"\b(?:NO|SIN|NI|FALTAN?|AUSENCIA)\b", re.IGNORECASE)
+# Lo que se pone como condición tampoco: «EL HOSPITAL VERIFICARÁ SI EL REGISTRO
+# DEL SERVICIO ESTÁ EN EL EXPEDIENTE», «SI LA EPICRISIS SE ENCUENTRA EN EL
+# EXPEDIENTE, LA REMITIRÁ» (revisión del 09-10: es la fórmula aprobada para el
+# cobro doble y las cantidades, y el freno la tomaba por afirmación).
+_RE_ES_UNA_CONDICION = re.compile(r"\b(?:SI|EN\s+CASO\s+DE\s+QUE)\b", re.IGNORECASE)
 # Lo que usa esas palabras sin hablar de un documento del caso: el paciente
 # remitido desde otra institución, o algo incorporado en un anexo tarifario,
 # una resolución o el contrato.
 _RE_NO_ES_UN_DOCUMENTO = re.compile(
     r"^(?:REMITID[OA]S?\s+(?:DESDE|DE|POR|A)\b"
     r"|(?:INCORPORAD|REGISTRAD|DOCUMENTAD)[OA]S?\s+EN\s+(?:EL|LA)\s+"
-    r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO))",
+    # 09-10-2026: «REGISTRADO EN LA FACTURA HUS…» es la factura glosada, no un
+    # soporte (N22-1 de la batería 71cab92a).
+    r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO|FACTURA))",
     re.IGNORECASE,
 )
 
@@ -113,6 +156,12 @@ def afirma_soportes(argumento: str | None) -> bool:
     texto = argumento or ""
     for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto):
         if _RE_NO_ES_UN_DOCUMENTO.match(texto[m.start() : m.start() + 60]):
+            continue
+        delante = texto[max(0, m.start() - 25) : m.start()].rsplit(".", 1)[-1]
+        if _RE_NIEGA_EL_DOCUMENTO.search(delante):
+            continue
+        condicion = re.split(r"[.;:]", texto[max(0, m.start() - 50) : m.start()])[-1]
+        if _RE_ES_UNA_CONDICION.search(condicion):
             continue
         return True
     return False

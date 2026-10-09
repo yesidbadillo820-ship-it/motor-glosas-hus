@@ -289,7 +289,10 @@ async def test_la_objecion_no_contestada_se_le_devuelve_a_la_ia(monkeypatch):
     resultado, reintentos = await _motor(
         monkeypatch, [otro, ESCRITO_N02], eps="NUEVA EPS", glosa=GLOSA_N02
     )
-    assert reintentos and "«la respectiva cobertura» y el escrito no lo nombra" in reintentos[0]
+    # 09-10-2026 (batería 71cab92a): lo que se le devuelve es el producto que la
+    # entidad objeta, no la causal. Antes decía «la respectiva cobertura… no lo
+    # nombra», y la plantilla CO-G01 pasaba con solo decir COBERTURA.
+    assert reintentos and "(faltan DEXTROSA)" in reintentos[0]
     assert "DEXTROSA" in (resultado.dictamen or "").upper()
 
 
@@ -509,7 +512,10 @@ async def test_en_la_auditoria_previa_no_se_pide_contestar_la_objecion(monkeypat
         modo_respuesta="auditoria_previa",
     )
     await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
-    assert not any("no lo nombra" in u for u in pedidos)
+    # 09-10-2026 (batería 71cab92a): el reclamo de N02 sale ahora de la
+    # observación (el producto), y su aviso dice «no lo contesta», no «no lo
+    # nombra». Se miran las dos formas para que la prueba no pase en vacío.
+    assert not any("no lo nombra" in u or "no lo contesta" in u for u in pedidos)
 
 
 @pytest.mark.asyncio

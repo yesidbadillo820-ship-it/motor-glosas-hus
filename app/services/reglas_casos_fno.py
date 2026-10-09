@@ -59,8 +59,17 @@ _RE_RUIDO_JUNK = re.compile(r"[#&*=~^]+")
 # escrito salía sin código. Se junta solo cuando va como código de la glosa:
 # seguido del guion o los dos puntos con que la entidad lo separa de la
 # descripción. «SE», «DE» o «IN» sueltos son palabras, y así no se tocan.
+#
+# 09-10-2026 (batería 1775d4c6, N13; también B13 y B15 desde el 30-09): «DE»
+# seguido de un AÑO sí se juntaba. «…RESOLUCION 3047 DE 2008: NO SE APORTA…»
+# quedaba «DE2008», el motor lo tomaba por una segunda causal, el papel decía
+# «CÓDIGOS GLOSA: SO0101, DE2008» y «responder manualmente», y la objeción que
+# venía después del año quedaba como «concepto SIN responder». Después de una
+# de esas cinco palabras, cuatro cifras que son un año (19xx, 20xx) son la
+# fecha de una norma; ninguna devolución del Manual Único lleva ese número.
 _RE_CODIGO_CON_ESPACIOS = re.compile(
-    r"\b(TA|SO|AU|CO|CL|PE|FA|IN|ME|SE|EX|DE)\s+(\d{2})\s*(\d{2})(?=\s*[-–:])"
+    r"\b(?:(TA|SO|AU|CO|CL|PE|FA)|(IN|ME|SE|EX|DE)(?!\s+(?:19|20)\d{2}\b))"
+    r"\s+(\d{2})\s*(\d{2})(?=\s*[-–:])"
 )
 
 
@@ -94,7 +103,7 @@ def limpiar_ruido_glosa(texto: str) -> str:
     # se queda y solo se le quitan los espacios de los lados.
     t = re.sub(r" *\t *", "\t", t)
     t = re.sub(r" {2,}", " ", t)
-    t = _RE_CODIGO_CON_ESPACIOS.sub(r"\1\2\3", t)
+    t = _RE_CODIGO_CON_ESPACIOS.sub(lambda m: (m[1] or m[2]) + m[3] + m[4], t)
     return t
 
 

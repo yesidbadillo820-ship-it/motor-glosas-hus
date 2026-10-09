@@ -1499,6 +1499,11 @@ _PATRONES_FRASES_ABSURDAS: tuple[re.Pattern[str], ...] = (
 )
 
 
+# La casilla de letras de un esqueleto («CUPS YX», «CÓDIGO X», «CUPS N.»). La
+# «Y» y la «N» sueltas también son palabras del español («LOS CUPS Y SU…»): solo
+# cuentan como casilla si detrás viene un signo o el final del texto.
+_CASILLA_DE_LETRAS = r"(?:[XYZ][XYZN]|[XZ]|NN|[YN](?=\s*(?:[.,;:)\]]|$)))\b(?![A-Z0-9])"
+
 # ── Red final: placeholders del esqueleto del prompt (ronda 9, 17-jun-2026) ──
 # Evidencia ronda 8 (casos 14, 16): Llama 4 Scout copia LITERAL el
 # esqueleto del system reforzado en lugar de rellenarlo. Apareció en
@@ -1515,10 +1520,14 @@ _PATRONES_PLACEHOLDERS_TEMPLATE: tuple[tuple[re.Pattern[str], str], ...] = (
         re.compile(r"\$\s*([A-Z]{1,2}|VALOR|VAL|MONTO|NUM|N)\b(?![A-Z0-9])"),
         "EL VALOR OBJETADO CONSIGNADO EN EL EXPEDIENTE",
     ),
-    # "código YX" / "código X" / "código Y" — sin dígitos detrás
+    # "código YX" / "código X" / "código Y" — sin dígitos detrás.
+    # 09-10-2026 (batería 71cab92a, N10-1): una «Y» o una «N» sola solo es
+    # casilla si la sigue un signo o el final; si la sigue una palabra es la
+    # conjunción de una frase correcta. «LOS CUPS Y SU APLICABILIDAD» salía
+    # «LOS EL PROCEDIMIENTO FACTURADO SU APLICABILIDAD». Ver _CASILLA_DE_LETRAS.
     (
         re.compile(
-            r"\bC[ÓO]DIGO\s+(?:CUPS\s+)?(?:ES\s+)?([XYZ][XYZN]?|N|NN|YX|YN|XN)\b(?![A-Z0-9])",
+            r"\bC[ÓO]DIGO\s+(?:CUPS\s+)?(?:ES\s+)?" + _CASILLA_DE_LETRAS,
             re.IGNORECASE,
         ),
         "EL CÓDIGO DE LA GLOSA APLICADA",
@@ -1526,7 +1535,7 @@ _PATRONES_PLACEHOLDERS_TEMPLATE: tuple[tuple[re.Pattern[str], str], ...] = (
     # "CUPS YX" / "CUPS X" / "CUPS N" — sin dígitos válidos
     (
         re.compile(
-            r"\bCUPS\s+(?:ES\s+)?([XYZ][XYZN]?|N|NN|YX|YN|XN)\b(?![A-Z0-9])",
+            r"\bCUPS\s+(?:ES\s+)?" + _CASILLA_DE_LETRAS,
             re.IGNORECASE,
         ),
         "EL PROCEDIMIENTO FACTURADO",
@@ -3767,10 +3776,35 @@ def _ejemplos_que_no_contradicen_el_contrato(
 #     ajusta», y no estaba en la lista.
 # Las dos formas afirman lo mismo: que el valor facturado es el de la tarifa.
 # Quien lo afirma tiene que exhibir la cuenta.
+# 09-10-2026 (batería 71cab92a): N22-2 copió la plantilla TA-G06 —«LA TARIFA
+# APLICADA AL ÍTEM FACTURADO CORRESPONDE EXACTAMENTE A LA VIGENTE…»— sin una
+# sola cifra, y el patrón no la vio por tres huecos:
+#   · el adverbio entre el verbo y la preposición («CORRESPONDE EXACTAMENTE A»);
+#   · la «L» de «AL» después de CORRESPONDE y de SE AJUSTA (el mismo hueco que
+#     el 16-09 se tapó para CONFORME);
+#   · el orden con el sujeto primero: «LA TARIFA … CORRESPONDE A».
+# El selector de plantillas le pregunta a este mismo patrón, así que con él
+# tampoco se sirven la TA-G01 ni la TA-G06 cuando el motor no tiene la cuenta.
+# Un «NO» delante del verbo es negar, no afirmar: «LA TARIFA PACTADA NO SE
+# AJUSTA A LA NORMATIVA» (b1009, N16-3) no se frena.
+_VERBO_DE_CONFORMIDAD = (
+    r"(?:SE\s+AJUSTA(?:\s+\w+MENTE)?\s+AL?|CORRESPONDE(?:\s+\w+MENTE)?\s+(?:AL?|CON)"
+    r"|COINCIDE(?:\s+\w+MENTE)?\s+CON)\b"
+)
 _RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
-    r"(?:SE\s+AJUSTA\s+A|CORRESPONDE\s+(?:A|CON)|COINCIDE\s+CON"
-    r"|CONFORME\s+AL?\b|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
-    r"(?:\W+\w+){0,6}?\W*TARIFA",
+    # Revisión del 09-10: «NI», «TAMPOCO» y «NUNCA» también niegan. El dictamen
+    # directo escribe «LA AFIRMACIÓN DE QUE NO EXISTE TARIFA PACTADA TAMPOCO SE
+    # AJUSTA A LA REALIDAD», y eso no es afirmar conformidad.
+    r"(?<!\bNO\s)(?<!\bNI\s)(?<!TAMPOCO\s)(?<!NUNCA\s)(?:"
+    + _VERBO_DE_CONFORMIDAD
+    + r"|CONFORME\s+AL?\b"
+    r"|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
+    r"(?:\W+\w+){0,6}?\W*TARIFA"
+    # El sujeto primero, sin cruzar el punto ni la coma, y sin una negación en
+    # medio. Con la coma llegaba de la causal a la frase siguiente: «…DIFERENCIA
+    # EN TARIFA, DADO QUE EL ÍTEM FACTURADO CORRESPONDE A LA RADIOGRAFÍA…».
+    r"|\bTARIFAS?\b(?:[^\w.,;:]+(?!(?:NO|NI|TAMPOCO|NUNCA)\b)\w+){0,6}?[^\w.,;:]+"
+    + _VERBO_DE_CONFORMIDAD,
     re.IGNORECASE,
 )
 # Rastro de que alguien hizo la cuenta. Ojo: nombrar la UVB NO es hacer una
@@ -3892,6 +3926,27 @@ def _cifras_de(texto: str) -> set[str]:
     return {d for m in _RE_CIFRA_SUELTA.findall(texto or "") if (d := _solo_digitos(m))}
 
 
+# 09-10-2026 (batería 71cab92a): de la liquidación solo cuentan las cifras de la
+# cuenta —los pesos y las UVB o SMDLV—. El bloque del tarifario trae también el
+# año («Valor oficial 2026»), el código del servicio («código IPS 883101H») y el
+# número de las resoluciones («054», «124»), y con esas coincidencias el aviso
+# se apagaba: en N17-1 lo único en común era «2026» y en N22-1 era «871121»; el
+# escrito no traía la cuenta y al auditor nadie se lo dijo.
+_RE_CIFRA_DE_LA_CUENTA = re.compile(
+    r"\$\s*(\d[\d.,]*)|(\d[\d.,]*)\s*(?:UVB|SMDLV)\b",
+    re.IGNORECASE,
+)
+
+
+def _cifras_de_la_cuenta(liquidacion: str) -> set[str]:
+    """Los pesos y las UVB/SMDLV de la liquidación; sin años, códigos ni resoluciones."""
+    return {
+        d
+        for m in _RE_CIFRA_DE_LA_CUENTA.finditer(liquidacion or "")
+        if (d := _solo_digitos(m.group(1) or m.group(2)))
+    }
+
+
 def _la_liquidacion_calculada_no_aparece(argumento: str, texto_glosa: str, codigo: str) -> str:
     """Motivo de bloqueo si el motor liquidó el CUPS y el escrito no lo muestra.
 
@@ -3913,7 +3968,7 @@ def _la_liquidacion_calculada_no_aparece(argumento: str, texto_glosa: str, codig
         return ""
     if len({m.group(0).replace(" ", "") for m in _RE_UN_MONTO.finditer(texto)}) >= 2:
         return ""
-    if _cifras_de(liquidacion) & _cifras_de(texto):
+    if _cifras_de_la_cuenta(liquidacion) & _cifras_de(texto):
         return ""
     return (
         "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA. El tarifario oficial "
@@ -7838,9 +7893,12 @@ def _linea_servicio_determinista(
 # cuando {servicio} viene vacío: queda la preposición sola contra la coma. En
 # español ninguna preposición va pegada a una coma o a un punto, así que
 # quitarla no puede romper una frase correcta.
+# 09-10-2026 (batería 71cab92a, N02): el punto de una abreviatura no cierra la
+# frase. «DEXTROSA A.D. AL 10%» salía «DEXTROSA.D. AL 10%» en el escrito y en
+# los papeles reales (c11, c12, c13, c15); igual habría pasado con «8 A.M.».
 _RE_PREPOSICION_COLGANDO = re.compile(
     r"\s+(?:SOBRE|BAJO|PARA|CON|ANTE|TRAS|DESDE|HACIA|MEDIANTE|DURANTE|SEG[ÚU]N|"
-    r"ENTRE|HASTA|DE|EN|POR|A)\s*(?=[,.;:])",
+    r"ENTRE|HASTA|DE|EN|POR|A)\s*(?=[,;:]|\.(?![A-ZÁÉÍÓÚÑ]\.))",
     re.IGNORECASE,
 )
 # Un renglón que se queda a medias: termina en separador («... MEDICOS -») o
@@ -9172,6 +9230,13 @@ def anotaciones_del_prompt(texto: str) -> list[str]:
     for m in _RE_CODIGO_SIN_LLENAR.finditer(texto or ""):
         if m.group(0) not in halladas:
             halladas.append(m.group(0))
+    # 09-10-2026 (revisión de C07): sin la fecha del servicio, el contrato, la
+    # vigencia y la tarifa le llegan a la IA como esta marca. Si la copia en el
+    # escrito, es una anotación del prompt como las de arriba.
+    from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
+
+    if NO_AFIRMAR_SIN_FECHA in (texto or "").upper() and NO_AFIRMAR_SIN_FECHA not in halladas:
+        halladas.append(NO_AFIRMAR_SIN_FECHA)
     return halladas
 
 
@@ -9711,6 +9776,11 @@ def generar_texto_tarifa_match(
     pact_fmt = f"$ {int(pact):,}".replace(",", ".")
     fact_fmt = f"$ {int(val_fact):,}".replace(",", ".") if val_fact > 0 else pact_fmt
     contrato = t.get("contrato_numero") or "contrato vigente entre las partes"
+    # 09-10-2026 (batería 71cab92a, N05 y N07): el número solo («S-13-1-03-1-
+    # 04958», «02-01-06-00077-2017») dejaba «TARIFA PACTADA EN EL S-13-1-…». Si
+    # la primera palabra es un número, se le antepone «CONTRATO».
+    if re.match(r"\s*\S*\d", contrato):
+        contrato = f"CONTRATO {contrato.strip()}"
     eps = t.get("eps") or "LA ENTIDAD PAGADORA"
     cups = t.get("codigo_cups") or "—"
     desc = (t.get("descripcion") or "el servicio facturado").upper()
@@ -9969,6 +10039,11 @@ def bloque_dato_del_material(texto_glosa: str) -> str:
     return "\n\n" + " ".join(lineas) + "\n"
 
 
+# 09-10-2026 (batería 71cab92a, N20; aprobado por Yesid: «Borrarla»). Se quitó
+# la NOTA final «…DE NO OBTENERSE RESPUESTA A LA GLOSA RATIFICADA EN LOS TÉRMINOS
+# ESTABLECIDOS, SE DARÁ POR LEVANTADA LA RESPECTIVA OBJECIÓN»: es el silencio
+# positivo que la regla 8.undecies del prompt prohíbe y que el 05-10 se quitó del
+# texto de tarifa. La conciliación y la Superintendencia siguen igual.
 TEXTO_RATIFICADA = (
     "ESE HUS NO ACEPTA GLOSA RATIFICADA; SE MANTIENE LA RESPUESTA DADA EN TRÁMITE "
     "DE LA GLOSA INICIAL Y SE DA CONTINUACIÓN AL PROCESO DE CONFORMIDAD CON EL ARTÍCULO "
@@ -9978,9 +10053,7 @@ TEXTO_RATIFICADA = (
     "SUPERINTENDENCIA NACIONAL DE SALUD SEGÚN LO DISPUESTO EN EL ART. 126 DE LA LEY "
     "1438/2011. CUALQUIER INFORMACIÓN AL CORREO ELECTRÓNICO INSTITUCIONAL: "
     "CARTERA@HUS.GOV.CO, GLOSASYDEVOLUCIONES@HUS.GOV.CO, VENTANILLA ÚNICA DE LA ESE HUS "
-    "CARRERA 33 NO. 28-126. NOTA: DE ACUERDO CON EL ARTÍCULO 57 DE LA LEY 1438 DE 2011, "
-    "DE NO OBTENERSE RESPUESTA A LA GLOSA RATIFICADA EN LOS TÉRMINOS ESTABLECIDOS, "
-    "SE DARÁ POR LEVANTADA LA RESPECTIVA OBJECIÓN."
+    "CARRERA 33 NO. 28-126."
 )
 
 
@@ -10254,12 +10327,27 @@ _COMO_VER_LOS_SOPORTES = (
 )
 
 
+def _el_escrito_afirma_soportes(dictamen: str) -> str:
+    """La frase del escrito (la argumentación, no los avisos) que afirma que un
+    soporte está en el expediente, o "" si no hay ninguna."""
+    from app.services.dictamen_secciones import argumentacion_html
+    from app.services.few_shot_gold import afirma_soportes
+
+    argumento = argumentacion_html(dictamen) or _sin_la_voz_del_motor(dictamen or "")
+    plano = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", argumento or "")).strip()
+    for frase in re.split(r"(?<=[.;])\s+", plano):
+        if afirma_soportes(frase):
+            return frase.strip()
+    return ""
+
+
 def _avisar_si_afirma_soportes_sin_probarlos(
     dictamen: str,
     codigo: str,
     texto_glosa: str,
     evidencia: str,
     sin_numero_de_factura: bool = False,
+    sin_soportes: bool = False,
 ) -> str:
     """Avisa cuando la respuesta a una glosa de soportes no señala el folio.
 
@@ -10270,8 +10358,30 @@ def _avisar_si_afirma_soportes_sin_probarlos(
         estaba ahí y no se citó. Es el caso que más duele.
       · NO hay evidencia y el dictamen igual afirma que se envió todo → eso
         es afirmar lo que no se probó.
+
+    09-10-2026 (batería 71cab92a; decisión de Yesid: «NO LISTO»). Con el
+    expediente vacío (`sin_soportes`), cualquier causal: 14 escritos LISTO
+    decían que los soportes «reposan» o «han sido integrados» en el expediente
+    cuando el motor no vio ninguno y él mismo anotaba «falta el soporte de la
+    causal». Mismo aviso, misma marca: queda NO LISTO.
     """
-    if not dictamen or not _glosa_es_de_soportes(codigo, texto_glosa):
+    if not dictamen:
+        return dictamen
+    if sin_soportes and not _PAT_CITA_UN_FOLIO.search(dictamen):
+        frase = _el_escrito_afirma_soportes(dictamen)
+        if frase:
+            logger.warning(
+                f"[SOPORTE-SIN-FOLIO] {codigo}: el escrito afirma un soporte y el motor no "
+                "vio ninguno."
+            )
+            return dictamen.rstrip() + (
+                "\n\n⚠ AFIRMA SIN PROBAR. El escrito dice que un soporte está en el "
+                f"expediente («{frase[:220]}») y el motor no vio ningún soporte de esta "
+                "factura. A la entidad le basta pedir el folio para ratificar la glosa. "
+                "Quite la afirmación o ubique el documento y nómbrelo con su folio antes "
+                "de radicar." + (_COMO_VER_LOS_SOPORTES if sin_numero_de_factura else "")
+            )
+    if not _glosa_es_de_soportes(codigo, texto_glosa):
         return dictamen
     if _PAT_CITA_UN_FOLIO.search(dictamen):
         return dictamen  # ya señala dónde está: nada que avisar
@@ -10944,9 +11054,17 @@ _RE_COBRO_DOBLE_CONCRETO = re.compile(
     r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b",
     re.IGNORECASE,
 )
+# 09-10-2026 (batería 71cab92a, N18 ×3): el encabezado de Groq le impone a la
+# IA abrir el segundo párrafo con «LA AFIRMACION DE LA AUDITORIA DE QUE [lo
+# que dice la entidad] NO SE AJUSTA…». Así negó los tres cobros dobles de N18
+# sin decir «sin duplicidad», y el freno aprobado el 30-09 no los veía. Es el
+# mismo detector: solo reconoce también esa forma de negar.
 _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|SE\s+CONFIGURA))\s+"
-    r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b",
+    r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
+    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
+    r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
+    r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
     re.IGNORECASE,
 )
 
@@ -10964,6 +11082,114 @@ def _niega_la_duplicidad(dictamen_html: str) -> bool:
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
     return bool(_RE_NIEGA_DUPLICIDAD.search(re.sub(r"<[^>]+>", " ", argumento)))
+
+
+# ── Diferencia de cantidades con cifras: lo decide el auditor (09-10-2026) ──
+# Batería 71cab92a, N19; decisión de Yesid: «REVISAR + NO LISTO» (era la D16
+# que quedó abierta el 01-10). La entidad precisa la diferencia contra un
+# documento —«SE FACTURAN 5 DIAS DE INTERNACION Y LA EPICRISIS REGISTRA EGRESO
+# AL TERCER DIA»— y la IA defendió el 100 % en 4 de 6 escritos, negando la
+# diferencia sin prueba. Es la regla del cobro doble (30-09) para las causales
+# de cantidades: el motor no lo decide; recomienda REVISAR, copia las cifras de
+# la glosa y, si el escrito niega la diferencia sin un registro leído, queda NO
+# LISTO. `_cobro_doble_concreto` no se toca (sigue siendo «sí o no», 30-09).
+_RE_SE_FACTURAN_CANTIDAD = re.compile(
+    r"\bSE\s+(?:FACTURA|COBRA)(?:N|RON)?\s+"
+    r"(?:\d+|DOS|TRES|CUATRO|CINCO|SEIS|SIETE|OCHO|NUEVE|DIEZ)\b[^.,;]{0,80}?"
+    r"(?=\s+Y\s+|\s*[.,;]|\s+-\s+|$)",
+    re.IGNORECASE,
+)
+_RE_NIEGA_LA_DIFERENCIA = re.compile(
+    r"\bNO\s+(?:PRESENTA|EXISTE|HAY|SE\s+(?:PRESENTA|EVIDENCIA|CONFIGURA))\s+"
+    r"(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
+    r"|\bSIN\s+(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
+    r"|\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b"
+    r"|\b(?:EPS|ENTIDAD|AUDITOR[IÍ]A)\s+(?:DEBE\s+PROBAR|NO\s+HA\s+(?:SUSTENTADO|PRESENTADO|"
+    r"PROBADO|DEMOSTRADO|APORTADO))"
+    r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
+    re.IGNORECASE,
+)
+
+
+def diferencia_de_cantidades(texto_glosa: str, codigo: str) -> tuple[str, str] | None:
+    """(lo facturado, lo que dice la entidad), copiados de la glosa, o None.
+
+    Solo en las causales que el Manual Único define como «diferencia con las
+    cantidades facturadas» (FA0101, FA0201, FA0701…, según `catalogo_glosas`),
+    y solo si la glosa trae la cifra facturada y la que alega la entidad. El
+    cobro doble concreto tiene su propio aviso y no entra aquí.
+    """
+    from app.services.catalogo_glosas import CODIGOS_FA
+
+    definicion = CODIGOS_FA.get((codigo or "").strip().upper()[:6], "")
+    if "CANTIDADES FACTURADAS" not in definicion.upper():
+        return None
+    texto = texto_glosa or ""
+    if _cobro_doble_concreto(texto):
+        return None
+    m = _RE_SE_FACTURAN_CANTIDAD.search(texto)
+    if not m:
+        return None
+    resto = texto[m.end() :]
+    contra = re.split(r"\s+-\s+|\.\s", resto, maxsplit=1)[0]
+    contra = re.sub(r"^[\s,;]*(?:Y\s+)?", "", contra, flags=re.IGNORECASE).strip(" ,;")
+    if not re.search(r"\d|\b(?:PRIMER|SEGUND|TERCER|CUART|QUINT|UN[OA]?|DOS|TRES)", contra, re.I):
+        return None
+    return m.group(0).strip(), contra[:160]
+
+
+def _niega_la_diferencia(dictamen_html: str) -> bool:
+    """¿El escrito (la argumentación, no los avisos) niega la diferencia de
+    cantidades que precisa la entidad?"""
+    from app.services.dictamen_secciones import argumentacion_html
+
+    argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
+    return bool(_RE_NIEGA_LA_DIFERENCIA.search(re.sub(r"<[^>]+>", " ", argumento)))
+
+
+def regla_del_caso_que_decide_el_auditor(texto_glosa: str, codigo: str) -> str:
+    """La regla que recibe la IA cuando la entidad precisa un cobro doble o una
+    diferencia de cantidades, o "".
+
+    09-10-2026 (batería 1775d4c6). Con la decisión de Yesid del 09-10 («REVISAR
+    + NO LISTO», igual que el cobro doble del 30-09) el motor recomendaba REVISAR
+    y dejaba NO LISTO el escrito que negaba la diferencia, pero a la IA nadie se
+    lo decía: el encabezado de Groq le manda abrir con «LA AFIRMACIÓN DE LA
+    AUDITORÍA DE QUE… NO SE AJUSTA», y así negó la diferencia en N19-2 y N19-3.
+    La regla es un dato del caso —las palabras de la propia entidad— y la salida
+    es la fórmula aprobada el 30-09 para el cobro doble (regla 3 del módulo FA).
+    """
+    if _cobro_doble_concreto(texto_glosa or ""):
+        return (
+            "═══ LA ENTIDAD PRECISA UN COBRO DOBLE ═══\n"
+            "Señala el mismo servicio dos veces, el mismo día o a la misma hora, o con "
+            "un solo informe. Si es cierto, defenderlo es pedir plata que no se debe; si "
+            "no lo es, lo prueba el registro de cada estudio. Eso lo decide el auditor.\n"
+            "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
+            "1. Si no tienes a la vista el registro de cada estudio, no niegues la "
+            "duplicidad: no escribas «sin duplicidad», «eventos independientes» ni que lo "
+            "que afirma la entidad «no se ajusta».\n"
+            "2. Sin ese registro, escribe que el hospital verificará el registro de cada "
+            "estudio y que, si se confirma el doble cobro, reconoce ese valor. Si lo tienes "
+            "a la vista, nómbralo con su folio.\n"
+        )
+    dif = diferencia_de_cantidades(texto_glosa or "", codigo or "")
+    if not dif:
+        return ""
+    facturado, contra = dif
+    return (
+        "═══ LA ENTIDAD PRECISA UNA DIFERENCIA DE CANTIDADES ═══\n"
+        f"La entidad precisa: «{facturado}» frente a «{contra}». Si es cierta, el "
+        "hospital cobró de más; si no lo es, lo prueba el registro del servicio. Eso lo "
+        "decide el auditor.\n"
+        "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
+        "1. Si no tienes a la vista el registro del servicio, no niegues la diferencia: "
+        "no escribas que no la hay, que la cantidad está correctamente facturada, que lo "
+        "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
+        "2. Sin ese registro, escribe que el hospital verificará el registro del servicio "
+        "y que, si se confirma la diferencia, reconoce ese valor. Si lo tienes a la vista, "
+        "nómbralo con su folio.\n"
+    )
 
 
 def _doble_glosa_sobre_el_mismo_item(texto_glosa: str) -> bool:
@@ -12057,6 +12283,130 @@ def _cuantas_citas_graves(texto: str, *, eps: str, evidencia, user_prompt: str) 
     )
 
 
+def _plan_de_las_eps_a_un_regimen_propio(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
+    """(régimen propio del pagador, primera oración de `texto` que razona con el
+    plan de beneficios de las EPS), o ("", "") si no hay nada que marcar.
+
+    09-10-2026 (batería 71cab92a, N10-1): una sola prueba para el freno del
+    final, el segundo intento y la guarda de la autocrítica. Vivía en línea en
+    el freno del final, y la autocrítica de N10-1 le metió el plan de las EPS a
+    la Policía sin que nada lo mirara. La ARL no entra: allí el contraste «no
+    está en el PBS, pero la ARL cubre todo» es el argumento correcto.
+    """
+    from app.services.glosa_ia_prompts import frase_del_regimen_de_salud, regimen_propio
+
+    regimen = regimen_propio(eps or "", texto_glosa or "")
+    if not regimen or "RIESGOS LABORALES" in regimen.upper():
+        return "", ""
+    frase = frase_del_regimen_de_salud(texto or "")
+    return (regimen, frase) if frase else ("", "")
+
+
+# 09-10-2026 (batería 71cab92a, C03): dos puntos de la calificación que la
+# autocrítica no le pide a la IA en la respuesta inicial; siguen contando en la
+# calificación. La invitación a conciliar contradice la REGLA DURA del prompt
+# («Nada de … invitaciones a conciliación»), y «anticipa la réplica» hacía que
+# la IA inventara objeciones que la entidad no hizo («ANTICIPAMOS QUE LA
+# ENTIDAD PODRÍA ARGUMENTAR…»). En la ratificación y la extemporánea se piden.
+_FALLAS_QUE_NO_SE_LE_PIDEN_A_LA_AUTOCRITICA = frozenset({"conciliacion", "anti_rebatimiento"})
+
+
+def _fallas_que_se_le_piden_a_la_autocritica(
+    fallas: list[dict], *, es_ratificacion: bool, es_extemporanea: bool
+) -> list[dict]:
+    """Las fallas de `evaluar_dictamen` que la autocrítica le devuelve a la IA."""
+    if es_ratificacion or es_extemporanea:
+        return list(fallas)
+    return [f for f in fallas if f.get("id") not in _FALLAS_QUE_NO_SE_LE_PIDEN_A_LA_AUTOCRITICA]
+
+
+def _trae_el_valor(texto: str, valor) -> bool:
+    """¿Alguna cifra de `texto` es `valor`, en pesos y sin importar el formato?"""
+    from app.utils.moneda import parse_valor_cop
+
+    try:
+        esperado = float(parse_valor_cop(valor) or 0)
+    except Exception:  # noqa: BLE001 — sin valor legible no hay con qué comparar
+        return False
+    if esperado <= 0:
+        return False
+    for crudo in _RE_CIFRA_SUELTA.findall(texto or ""):
+        try:
+            if abs(float(parse_valor_cop(crudo.rstrip(".,")) or 0) - esperado) <= 1:
+                return True
+        except Exception:  # noqa: BLE001 — una cifra rara no es el valor
+            continue
+    return False
+
+
+def _avisos_de_descarte_de_la_reescritura(
+    antes: str,
+    despues: str,
+    *,
+    eps: str,
+    texto_glosa: str,
+    evidencia,
+    user_prompt: str,
+    valor: str,
+    cups: str,
+) -> list[str]:
+    """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
+
+    Un aviso por cada razón; lista vacía si la reescritura se queda. Compara
+    datos de las dos versiones, no reescribe nada.
+
+    08-10-2026: más hallazgos graves de citas (batería 272c2759: deshacía el
+    segundo intento de las citas).
+    09-10-2026 (batería 71cab92a, N10-1 y C03): la autocrítica no recibe el
+    bloque de régimen, ni el valor, ni el CUPS, ni el texto de las normas, y se
+    le ordena «No cambies el fondo legal». En N10-1 cambió el Decreto 1795 por
+    la Ley 100, el Decreto 780 y la Res. 3100, le metió el plan de beneficios a
+    la Policía y borró el CUPS; de los nueve escritos que reescribió y el motor
+    conservó, seis tenían la cifra y el CUPS cambiados por frases neutras. Una
+    norma se da por conservada si su número sigue en la reescritura, con
+    cualquier formato.
+    """
+    from app.services.normativa import extraer_citas
+
+    avisos: list[str] = []
+    graves_antes, graves_despues = (
+        _cuantas_citas_graves(t, eps=eps, evidencia=evidencia, user_prompt=user_prompt)
+        for t in (antes, despues)
+    )
+    if graves_despues > graves_antes:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento metió hallazgos graves "
+            f"de citas ({graves_antes} → {graves_despues}): se queda el escrito anterior"
+        )
+    regimen, frase = _plan_de_las_eps_a_un_regimen_propio(eps, texto_glosa, despues)
+    if frase and not _plan_de_las_eps_a_un_regimen_propio(eps, texto_glosa, antes)[1]:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento metió el plan de las EPS a un régimen propio "
+            f"({regimen}): se queda el escrito anterior"
+        )
+    quitadas = [
+        c
+        for c in extraer_citas(antes)
+        if not re.search(rf"(?<!\d){re.escape(c.split()[-1].split('/')[0])}(?!\d)", despues or "")
+    ]
+    if quitadas:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento quitó normas que el escrito citaba "
+            f"({', '.join(quitadas)}): se queda el escrito anterior"
+        )
+    if _trae_el_valor(antes, valor) and not _trae_el_valor(despues, valor):
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento quitó la cifra del valor objetado "
+            f"({valor}): se queda el escrito anterior"
+        )
+    cups = str(cups or "").strip().upper()
+    if cups and cups in (antes or "").upper() and cups not in (despues or "").upper():
+        avisos.append(
+            f"[AUTO-CRITICA] el refinamiento quitó el CUPS {cups}: se queda el escrito anterior"
+        )
+    return avisos
+
+
 def _es_falta_de_cuota(e: BaseException) -> bool:
     """¿El proveedor dijo «se le acabó el cupo» (429 / quota / rate limit)?
 
@@ -12418,10 +12768,19 @@ class GlosaService:
         # monto en el tramo de su código y, si hay total declarado, cuadrando),
         # el escrito del código principal lleva el suyo. El valor de la glosa
         # entera sigue como antes para el registro (`valor_objetado_glosa`).
+        #
+        # 09-10-2026 (batería 71cab92a, N24) — Y SU PROPIO TEXTO. Con el valor
+        # recortado y el texto entero, el bloque del SO0101 contestó también la
+        # radiografía del SO0801 y nombró sus $ 50.000: la misma plata reclamada
+        # dos veces en el papel. `tramo_del_principal` es lo que le toca a este
+        # código (vacío si el reparto no es seguro); la IA lo recibe en lugar de
+        # la glosa entera solo si los demás códigos van en su propia sección
+        # (ver `texto_ia`, al armar el prompt).
         valor_de_la_glosa = valor_raw
+        tramo_del_principal = ""
         if len(codigos_detectados) > 1:
             try:
-                from app.services.multi_codigo import valores_por_codigo
+                from app.services.multi_codigo import tramo_del_codigo, valores_por_codigo
 
                 _propio = valores_por_codigo(texto_base, codigos_detectados).get(codigo_det)
                 if _propio and _propio != valor_raw:
@@ -12430,8 +12789,28 @@ class GlosaService:
                         f"{valor_de_la_glosa})"
                     )
                     valor_raw = _propio
+                tramo_del_principal = tramo_del_codigo(texto_base, codigo_det, codigos_detectados)
             except Exception as _e_rep:
                 logger.debug(f"[VALOR-POR-CODIGO] no aplicado: {_e_rep}")
+
+        # 09-10-2026 (batería 1775d4c6, N24): con varias causales, el CUPS sale
+        # del pedazo de la glosa que le toca a este código. Con la glosa entera,
+        # el lector no reconoce «CUPS 129A02» (letra en medio) y se quedaba con
+        # el 871121 de la radiografía del SO0801: el bloque 1 le decía a la IA
+        # «CUPS: 871121 ← USA ESTE CÓDIGO» para la internación del SO0101, y los
+        # tres escritos salieron así. Solo si ese pedazo trae su propio renglón
+        # («CUPS x - servicio - Valor objetado»): en una tabla con el CUPS ANTES
+        # del código, el pedazo arranca en el código y termina con el CUPS del
+        # renglón siguiente (revisión del 09-10). Si no, la glosa entera, como antes.
+        _texto_del_cups = texto_base
+        if tramo_del_principal:
+            # Sin importarlo aquí: ya viene del módulo, y un import dentro de la
+            # función lo vuelve local en toda ella y apaga la red de CUPS del final.
+            try:
+                if _servicio_del_renglon_del_concepto(tramo_del_principal):
+                    _texto_del_cups = tramo_del_principal
+            except Exception as _e_tc:
+                logger.debug(f"[CUPS-TRAMO] no aplicado: {_e_tc}")
 
         # 06-10-2026 (HUS0000468334, GL-4373) — SIN GLOSA NO HAY DICTAMEN. Ver
         # `concepto_sin_glosa`: no se llama a la IA y no se guarda nada.
@@ -12554,6 +12933,22 @@ class GlosaService:
             _etapa_procesal != "INICIAL" and not _ratif_extemporanea
         )
         tiene_pdf = bool(contexto_pdf and len(contexto_pdf.strip()) > 0)
+        # 09-10-2026 (revisión de la batería 1775d4c6) — UN SOLO «SIN SOPORTES».
+        # Ni un soporte leído ni ninguno conocido en el servidor de radicación
+        # para esta factura. El freno del final (decisión de Yesid del 09-10), el
+        # segundo intento, el prompt y los ejemplos usan esta misma prueba. Con el
+        # archivo en el servidor y el texto sin leer (cargue masivo, respuesta
+        # automática) el motor sí sabe que está, y le pide a la IA nombrarlo.
+        _sin_soporte_alguno = not tiene_pdf
+        if _sin_soporte_alguno:
+            try:
+                from app.services.anexos_soportes import el_servidor_tiene_soportes
+
+                _sin_soporte_alguno = not el_servidor_tiene_soportes(
+                    getattr(data, "numero_factura", "")
+                )
+            except Exception as _e_ss:
+                logger.debug(f"[SIN-SOPORTES] servidor no consultado: {_e_ss}")
         es_urgencia = "URGENCIA" in texto_base or "URGENTE" in texto_base
         # Es tarifa SOLO si el prefijo del código es TA. FA=facturación,
         # SO=soportes, AU=autorización, CO=cobertura, etc. NO inferir
@@ -12715,7 +13110,8 @@ class GlosaService:
                 try:
                     from app.main import _extraer_cups_servicio as _extcups_dm
 
-                    _cups_dmbug = (_extcups_dm(texto_base, "") or ("", ""))[0] or ""
+                    # Con varias causales, el CUPS de este código (09-10, N24).
+                    _cups_dmbug = (_extcups_dm(_texto_del_cups, "") or ("", ""))[0] or ""
                 except Exception:
                     _cups_dmbug = ""
                 _item = _item_del_anexo_dmbug(_cups_dmbug or None)
@@ -12965,7 +13361,7 @@ class GlosaService:
         try:
             from app.main import _extraer_cups_servicio as _extcups_pre
 
-            _c_pre, _ = _extcups_pre(texto_base, "")
+            _c_pre, _ = _extcups_pre(_texto_del_cups, "")
             cups_verificado = _c_pre or ""
         except Exception as _e_cp:
             # Sin extractor no se bloquea nada: queda vacío y la rama de la IA
@@ -13131,6 +13527,40 @@ class GlosaService:
             # antes de abril), se dice acá: solo cuando de verdad escribe la IA.
             if _fijo_compra and _fijo_compra.get("nota"):
                 _correcciones_previas.append(_fijo_compra["nota"])
+            # 09-10-2026 (batería 71cab92a, N24) — EL CÓDIGO PRINCIPAL LEE SOLO
+            # SU PARTE DE LA GLOSA. Si los demás códigos van a salir en su propia
+            # sección y el reparto es seguro, todo lo que de aquí en adelante le
+            # muestra la glosa a la IA (el BLOQUE 3, los sub-conceptos, lo que
+            # reclama la entidad, el reintento) usa `texto_ia`, y el prompt lleva
+            # la misma instrucción multi-código que los adicionales. Con un solo
+            # código, sin reparto seguro o sin secciones, `texto_ia` es la glosa
+            # entera y nada cambia. Lo que se revisa después de la IA y la
+            # sección de cada adicional siguen con la glosa entera.
+            texto_ia = texto_base
+            _instruccion_principal = ""
+            if tramo_del_principal:
+                try:
+                    from app.services.multi_codigo import (
+                        cada_codigo_con_su_seccion,
+                        construir_bloque_instruccion_principal,
+                    )
+
+                    if cada_codigo_con_su_seccion(
+                        codigos_detectados,
+                        modo_resp=modo_resp,
+                        es_ratificacion=es_ratificacion,
+                        es_extemporanea=es_extemporanea,
+                    ):
+                        texto_ia = tramo_del_principal
+                        _instruccion_principal = construir_bloque_instruccion_principal(
+                            codigo_det, codigos_detectados, valor_raw
+                        )
+                        logger.info(
+                            f"[TRAMO-PRINCIPAL] {codigo_det}: la IA lee solo su parte de la "
+                            f"glosa ({len(texto_ia)} de {len(texto_base)} caracteres)"
+                        )
+                except Exception as _e_tramo:
+                    logger.debug(f"[TRAMO-PRINCIPAL] no aplicado: {_e_tramo}")
             # R59 P3: si el gestor pidió 'auditoria_previa', usamos el
             # prompt neutral que NO redacta dictamen sino diagnóstico.
             # No depende del prefijo — el flujo de auditoría es uniforme
@@ -13168,7 +13598,7 @@ class GlosaService:
                         contexto_de_los_cups_del_texto,
                     )
 
-                    ctx_oficial = contexto_de_los_cups_del_texto(texto_base)
+                    ctx_oficial = contexto_de_los_cups_del_texto(texto_ia)
                     if ctx_oficial:
                         # 15-09-2026 (tanda 5). Este bloque ya le llegaba a la
                         # IA con la liquidación completa de la cesárea y la IA
@@ -13208,7 +13638,7 @@ class GlosaService:
                     from app.services.anexos_soportes import contexto_para_la_ia
 
                     ctx_anexo = contexto_para_la_ia(
-                        texto_base, hay_soportes_adjuntos=bool((contexto_pdf or "").strip())
+                        texto_ia, hay_soportes_adjuntos=bool((contexto_pdf or "").strip())
                     )
                     if ctx_anexo:
                         system_prompt += (
@@ -13351,7 +13781,9 @@ class GlosaService:
                     from app.services.anexos_soportes import aviso_de_expediente_vacio
                     from app.services.few_shot_gold import afirma_soportes
 
-                    if aviso_de_expediente_vacio(
+                    # 09-10-2026: también sin el aviso, si no hay ningún
+                    # soporte leído ni conocido (`_sin_soporte_alguno`).
+                    if _sin_soporte_alguno or aviso_de_expediente_vacio(
                         str(getattr(data, "numero_factura", "") or ""),
                         hay_documentos=bool((contexto_pdf or "").strip())
                         or bool(pdfs_raw_para_multimodal),
@@ -13391,7 +13823,7 @@ class GlosaService:
                 if not cups_verificado:
                     from app.main import _extraer_cups_servicio as _extcups
 
-                    _c, _ = _extcups(texto_base, "")
+                    _c, _ = _extcups(_texto_del_cups, "")
                     cups_verificado = _c or ""
             except Exception:
                 # Fallback al regex viejo (solo dígitos) — no bloquear si hay
@@ -13411,13 +13843,15 @@ class GlosaService:
 
                 for _m_cups in re.finditer(
                     r"(?:^|\s|[-·,])\s*([A-Z]{0,3}\d{4,8}[A-Z]?\d{0,2}(?:-\d{1,3})?)\s*(?:[-·,]|\s+[A-ZÁÉÍÓÚÑ])",
-                    texto_base,
+                    _texto_del_cups,
                 ):
                     if not _cups_desc(_m_cups.group(1), texto_base):
                         cups_verificado = _m_cups.group(1)
                         break
                 if not cups_verificado:
-                    for _m2 in re.finditer(r"\b(\d{5,6}[A-Z]?\d{0,2}(?:-\d{1,3})?)\b", texto_base):
+                    for _m2 in re.finditer(
+                        r"\b(\d{5,6}[A-Z]?\d{0,2}(?:-\d{1,3})?)\b", _texto_del_cups
+                    ):
                         if not _cups_desc(_m2.group(1), texto_base):
                             cups_verificado = _m2.group(1)
                             break
@@ -13504,6 +13938,21 @@ class GlosaService:
             except Exception as _e_vac:
                 logger.debug(f"[SIN-SOPORTES] aviso no inyectado: {_e_vac}")
 
+            # 09-10-2026 (batería 1775d4c6) — EL COBRO DOBLE Y LAS CANTIDADES, TAMBIÉN
+            # A LA IA. Las mismas condiciones del aviso «LO DECIDE EL AUDITOR» del
+            # final: en una defensa, sin lo que ya escribió el auditor.
+            if modo_resp == "defender" and not _parcial:
+                try:
+                    # Lo que le toca a este código (`texto_ia`): con varias causales,
+                    # el cobro doble de otra va en la sección de esa otra.
+                    _regla_auditor = regla_del_caso_que_decide_el_auditor(
+                        texto_ia or "", str(codigo_det or "")
+                    )
+                    if _regla_auditor:
+                        system_prompt = system_prompt + "\n\n" + _regla_auditor
+                except Exception as _e_ra:
+                    logger.debug(f"[COBRO-DOBLE/CANTIDADES] regla no inyectada: {_e_ra}")
+
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
             # «la resolución interna de tarifas» y el dictamen salió con 196
@@ -13520,7 +13969,7 @@ class GlosaService:
                     lo_que_echa_de_menos,
                 )
 
-                _reclamo = lo_que_echa_de_menos(texto_base)
+                _reclamo = lo_que_echa_de_menos(texto_ia)
                 if _reclamo:
                     system_prompt = system_prompt + "\n\n" + instruccion_para_la_ia(_reclamo)
                     logger.info(f"[LO-QUE-PIDEN] la entidad reclama: «{_reclamo['objeto'][:80]}»")
@@ -13547,7 +13996,7 @@ class GlosaService:
                 logger.debug(f"[SOPORTE-CON-NOMBRE] no inyectado: {_e_sop}")
 
             user_prompt = build_user_prompt(
-                texto_glosa=texto_base,
+                texto_glosa=texto_ia,
                 contexto_pdf=contexto_pdf,
                 codigo=codigo_det,
                 eps=data.eps,
@@ -13564,13 +14013,17 @@ class GlosaService:
                 fecha_hecho=_fecha_hecho,
                 es_ratificacion=es_ratificacion,
                 sin_soportes=bool(_aviso_expediente_vacio),
+                soportes_en_el_servidor=not tiene_pdf and not _sin_soporte_alguno,
             )
+            # 09-10-2026: la instrucción multi-código del principal (vacía si lee
+            # la glosa entera; ver `texto_ia`).
+            user_prompt = user_prompt + _instruccion_principal
             # 06-10-2026 (HUS0000538275; decisiones de Yesid) — dos datos que le
             # faltaban a la IA, no redes: cuánto aceptó el auditor, y qué es el
             # servicio glosado cuando es material quirúrgico.
             if _parcial:
                 user_prompt = bloque_aceptacion_parcial(codigo_det, _parcial) + user_prompt
-            _dato_material = bloque_dato_del_material(texto_base)
+            _dato_material = bloque_dato_del_material(texto_ia)
             if _dato_material:
                 user_prompt = user_prompt + _dato_material
 
@@ -13584,10 +14037,17 @@ class GlosaService:
             try:
                 from app.services.subconceptos_glosa import (
                     bloque_subconceptos_para_prompt,
+                    detectar_subconceptos,
                 )
 
-                # Ya detectados arriba, antes de elegir el camino.
-                _subconceptos = self._subconceptos_actuales
+                # Ya detectados arriba, antes de elegir el camino. Si el
+                # principal lee solo su tramo (09-10-2026), los de su tramo: los
+                # de las otras causales los contesta la sección de cada una.
+                _subconceptos = (
+                    self._subconceptos_actuales
+                    if texto_ia is texto_base
+                    else detectar_subconceptos(texto_ia)
+                )
                 if len(_subconceptos) >= 2:
                     _bloque_sc = bloque_subconceptos_para_prompt(_subconceptos)
                     if _bloque_sc:
@@ -13631,10 +14091,10 @@ class GlosaService:
                     detectar_defensa_clinica,
                 )
 
-                _def_clin = detectar_defensa_clinica(texto_base)
+                _def_clin = detectar_defensa_clinica(texto_ia)
                 if _def_clin:
                     self._defensa_clinica_actual = _def_clin
-                    _bloque_dc = bloque_defensa_clinica_para_prompt(texto_base)
+                    _bloque_dc = bloque_defensa_clinica_para_prompt(texto_ia)
                     if _bloque_dc:
                         user_prompt = user_prompt + _bloque_dc
                         logger.info(
@@ -13741,7 +14201,7 @@ class GlosaService:
             #  inicio del dictamen.
             # ═══════════════════════════════════════════════════════════
             try:
-                _citas_eps = _extraer_citas_inducidas_eps(texto_base)
+                _citas_eps = _extraer_citas_inducidas_eps(texto_ia)
                 if _citas_eps:
                     # Ronda 7 (16-jun-2026 — fix O): el bloque iba al FINAL
                     # del prompt y el modelo lo ignoraba (evidencia caso 12
@@ -13796,7 +14256,7 @@ class GlosaService:
 
                 if multi_agent_habilitado() and self.anthropic_key:
                     _audit_result = await ejecutar_auditor(
-                        texto_glosa=texto_base,
+                        texto_glosa=texto_ia,
                         eps=str(data.eps or ""),
                         codigo=codigo_det,
                         contexto_pdf=contexto_pdf,
@@ -13845,51 +14305,89 @@ class GlosaService:
                     pact_txt = f"SOAT {signo}{factor_t:.0f}%"
                 else:
                     pact_txt = f"${val_pact:,.0f}"
-                bloque_tarifa = (
-                    "\n═══ BLOQUE EXTRA: TARIFA ESPECÍFICA DEL CUPS (autoritativa) ═══\n"
-                    "El catálogo contractual cargado en el sistema tiene el valor\n"
-                    f"pactado para este CUPS EXACTO. USA ESTOS DATOS, NO otros:\n"
-                    f"  • CUPS contractual : {cups_real}\n"
-                    f"  • Modalidad real   : {modalidad_real}\n"
-                    f"  • Tarifa pactada   : {pact_txt}\n"
-                    f"  • Contrato         : {contrato_real}\n"
-                    # Sin cifra no se escribe "$0": el 0 de este motor
-                    # significa "no se pudo leer", y ponerlo como dato hacia
-                    # que la IA concluyera sola que se facturo por debajo de lo
-                    # pactado (ver el dictamen GL-204). Si no hay cifra, se le
-                    # dice a la IA que no la hay.
-                    + (
-                        f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
-                        if val_fact > 0
-                        else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
+                # 09-10-2026 (batería 71cab92a, N16/N17/N25; decisión de Yesid:
+                # «Institucional, como referencia»). Cuando el anexo del contrato
+                # no tiene el CUPS (o el contrato venció), el respaldo es el
+                # catálogo oficial —la tarifa institucional del HUS o la SOAT—.
+                # Se le entregaba a la IA como «Tarifa pactada» con «Contrato:
+                # Resolución 054 de 2026», y N17-3 escribió en el mismo papel «la
+                # tarifa pactada… es $662.400» y «no existe tarifa pactada
+                # aplicable». Ahora va como referencia, sin contrato.
+                from app.services.generador.tarifas import _es_del_catalogo_oficial
+
+                if _es_del_catalogo_oficial(t):
+                    bloque_tarifa = (
+                        "\n═══ BLOQUE EXTRA: TARIFA DE REFERENCIA DEL CUPS ═══\n"
+                        "El anexo del contrato con esta entidad no tiene este CUPS (o el\n"
+                        "contrato no regía). El motor tiene la tarifa de su catálogo oficial,\n"
+                        "que NO está pactada con esta entidad: úsala solo como referencia.\n"
+                        f"  • CUPS             : {cups_real}\n"
+                        f"  • Tarifa de referencia: {pact_txt}\n"
+                        f"  • Fuente           : {t.get('fuente_archivo') or 'catálogo oficial'}"
+                        f" ({modalidad_real})\n"
+                        + (
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            if val_fact > 0
+                            else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
+                        )
+                        + (
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            if val_rec > 0
+                            else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
+                        )
+                        + "\nREGLAS OBLIGATORIAS:\n"
+                        "  1. NO la llames «tarifa pactada» ni nombres un contrato por ella:\n"
+                        "     es la tarifa institucional del HUS (o la SOAT), de referencia.\n"
+                        "  2. Si la comparas con lo facturado, escribe las dos cifras; no\n"
+                        "     afirmes que lo facturado «corresponde» o «coincide» sin ellas.\n"
+                        "  3. Usa el VALOR facturado y reconocido EXACTOS de arriba.\n"
                     )
-                    + (
-                        f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
-                        if val_rec > 0
-                        else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
+                else:
+                    bloque_tarifa = (
+                        "\n═══ BLOQUE EXTRA: TARIFA ESPECÍFICA DEL CUPS (autoritativa) ═══\n"
+                        "El catálogo contractual cargado en el sistema tiene el valor\n"
+                        f"pactado para este CUPS EXACTO. USA ESTOS DATOS, NO otros:\n"
+                        f"  • CUPS contractual : {cups_real}\n"
+                        f"  • Modalidad real   : {modalidad_real}\n"
+                        f"  • Tarifa pactada   : {pact_txt}\n"
+                        f"  • Contrato         : {contrato_real}\n"
+                        # Sin cifra no se escribe "$0": el 0 de este motor
+                        # significa "no se pudo leer", y ponerlo como dato hacia
+                        # que la IA concluyera sola que se facturo por debajo de lo
+                        # pactado (ver el dictamen GL-204). Si no hay cifra, se le
+                        # dice a la IA que no la hay.
+                        + (
+                            f"  • Valor facturado HUS: ${val_fact:,.0f}\n"
+                            if val_fact > 0
+                            else "  • Valor facturado HUS: NO REGISTRADO en el caso\n"
+                        )
+                        + (
+                            f"  • Valor reconocido EPS: ${val_rec:,.0f}\n"
+                            if val_rec > 0
+                            else "  • Valor reconocido EPS: NO REGISTRADO en el caso\n"
+                        )
+                        + f"  • Recomendación sistema: {rec.get('titulo', '')}\n\n"
+                        + "REGLAS OBLIGATORIAS:\n"
+                        "  1. Cita SIEMPRE el contrato y la modalidad REALES del catálogo,\n"
+                        "     NO los genéricos de la ficha EPS global.\n"
+                        "  2. Si la modalidad contiene 'PROPIA', 'PROPIAS', 'MANUAL HUS',\n"
+                        "     'INSTITUCIONAL' o no dice 'SOAT': la tarifa es PROPIA de la\n"
+                        "     ESE HUS (Res. 054/2026 + 124/2026 HUS, SMDLV × factor).\n"
+                        "     En este caso NO digas 'SOAT/SMLV -20%' ni menciones\n"
+                        "     descuento SOAT — es una tarifa propia institucional fija.\n"
+                        "  3. Si la modalidad contiene 'SOAT' o 'UVB': cita la Circular\n"
+                        "     047/2025 MinSalud + UVB 2026 $12.110.\n"
+                        "  4. Usa el VALOR facturado y reconocido EXACTOS de arriba.\n"
+                        + (
+                            "  5. Si tarifa pactada > valor facturado: la glosa es\n"
+                            "     IMPROCEDENTE (facturamos por DEBAJO de lo pactado).\n"
+                            if val_fact > 0
+                            else "  5. NO digas que se facturó por debajo de lo pactado: el\n"
+                            "     valor facturado NO quedó registrado en este caso, así\n"
+                            "     que no hay con qué compararlo. Pedí que se aporte la\n"
+                            "     cifra en vez de afirmar que la glosa es improcedente.\n"
+                        )
                     )
-                    + f"  • Recomendación sistema: {rec.get('titulo', '')}\n\n"
-                    + "REGLAS OBLIGATORIAS:\n"
-                    "  1. Cita SIEMPRE el contrato y la modalidad REALES del catálogo,\n"
-                    "     NO los genéricos de la ficha EPS global.\n"
-                    "  2. Si la modalidad contiene 'PROPIA', 'PROPIAS', 'MANUAL HUS',\n"
-                    "     'INSTITUCIONAL' o no dice 'SOAT': la tarifa es PROPIA de la\n"
-                    "     ESE HUS (Res. 054/2026 + 124/2026 HUS, SMDLV × factor).\n"
-                    "     En este caso NO digas 'SOAT/SMLV -20%' ni menciones\n"
-                    "     descuento SOAT — es una tarifa propia institucional fija.\n"
-                    "  3. Si la modalidad contiene 'SOAT' o 'UVB': cita la Circular\n"
-                    "     047/2025 MinSalud + UVB 2026 $12.110.\n"
-                    "  4. Usa el VALOR facturado y reconocido EXACTOS de arriba.\n"
-                    + (
-                        "  5. Si tarifa pactada > valor facturado: la glosa es\n"
-                        "     IMPROCEDENTE (facturamos por DEBAJO de lo pactado).\n"
-                        if val_fact > 0
-                        else "  5. NO digas que se facturó por debajo de lo pactado: el\n"
-                        "     valor facturado NO quedó registrado en este caso, así\n"
-                        "     que no hay con qué compararlo. Pedí que se aporte la\n"
-                        "     cifra en vez de afirmar que la glosa es improcedente.\n"
-                    )
-                )
                 user_prompt = user_prompt + bloque_tarifa
 
             # ── Homologador CUPS → SOAT (jun-2026) ──
@@ -13951,7 +14449,7 @@ class GlosaService:
                     valor_reconocido=_rec_agente,
                     # El mismo texto que recibe el prompt: decide si el art.
                     # 168 viene al caso (24-09-2026).
-                    texto_glosa=texto_base,
+                    texto_glosa=texto_ia,
                     fecha_hecho=_fecha_servicio,
                 )
                 if bloque_agentes:
@@ -14018,9 +14516,9 @@ class GlosaService:
                         _db_fs,
                         str(data.eps),
                         codigo_det,
-                        texto_glosa=texto_base,
+                        texto_glosa=texto_ia,
                         fecha_hecho=_fecha_servicio,
-                        sin_soportes=bool(_aviso_expediente_vacio),
+                        sin_soportes=bool(_aviso_expediente_vacio) or _sin_soporte_alguno,
                         anio_del_servicio=getattr(_primera_del_rips, "year", None),
                         el_motor_pone_la_cuenta=_motor_con_cuenta,
                     )
@@ -14029,7 +14527,7 @@ class GlosaService:
                 bloque_fs = bloque_few_shot_para_prompt(
                     _ejemplos_gold,
                     codigo=codigo_det,
-                    sin_soportes=bool(_aviso_expediente_vacio),
+                    sin_soportes=bool(_aviso_expediente_vacio) or _sin_soporte_alguno,
                 )
                 if bloque_fs:
                     user_prompt = user_prompt + bloque_fs
@@ -14047,7 +14545,7 @@ class GlosaService:
                     construir_bloque_motivo_eps,
                 )
 
-                bloque_motivo = construir_bloque_motivo_eps(texto_base)
+                bloque_motivo = construir_bloque_motivo_eps(texto_ia)
                 if bloque_motivo:
                     user_prompt = user_prompt + bloque_motivo
             except Exception as _e:
@@ -14390,7 +14888,7 @@ class GlosaService:
                                 eps=str(data.eps),
                                 codigo_glosa=codigo_det,
                                 valor_objetado=valor_raw,
-                                texto_glosa=texto_base,
+                                texto_glosa=texto_ia,
                                 es_ratificacion=es_ratificacion,
                                 es_extemporanea=es_extemporanea,
                                 system_prompt=system_prompt,
@@ -14487,7 +14985,7 @@ class GlosaService:
                         es_ratificacion=es_ratificacion,
                         es_extemporanea=es_extemporanea,
                         codigo_respuesta=cod_res,
-                        texto_glosa=texto_base,
+                        texto_glosa=texto_ia,
                         codigos_validos_extra=_codigos_extra_val,
                         evidencia=_evidencia_leida,
                     )
@@ -14603,6 +15101,94 @@ class GlosaService:
                                     ),
                                 }
                             )
+                        # 09-10-2026 (batería 71cab92a, N10-1-B): el freno del
+                        # régimen propio (05-10) solo actuaba al final y nadie se
+                        # lo pedía a la IA (B32, PPL). La misma función del freno.
+                        _regimen_rp, _frase_rp = _plan_de_las_eps_a_un_regimen_propio(
+                            str(data.eps or ""), texto_base or "", _arg
+                        )
+                        if _frase_rp:
+                            _bloq.append(
+                                {
+                                    "regla": "regimen_propio_con_plan_eps",
+                                    "mensaje": (
+                                        f"El pagador tiene régimen propio ({_regimen_rp}) y el "
+                                        "escrito razona con el plan de beneficios de las EPS: "
+                                        f"«{_frase_rp[:260]}»."
+                                    ),
+                                    # Sin nombrar normas: las del régimen las trae
+                                    # el bloque del prompt.
+                                    "sugerencia": (
+                                        "Contesta con las normas del régimen del pagador que "
+                                        "trae el bloque RÉGIMEN ESPECIAL, sin el plan de "
+                                        "beneficios de las EPS (PBS, POS, UPC, ADRES, BDUA) ni "
+                                        "sus resoluciones."
+                                    ),
+                                }
+                            )
+                        # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO
+                        # LISTO»): con el expediente vacío, el escrito que dice
+                        # que un soporte está ahí queda NO LISTO al final; se le
+                        # pide a la IA antes. La misma prueba del freno del final.
+                        if _sin_soporte_alguno:
+                            from app.services.few_shot_gold import afirma_soportes
+
+                            if afirma_soportes(_arg):
+                                _bloq.append(
+                                    {
+                                        "regla": "afirma_soportes_sin_soportes",
+                                        "mensaje": (
+                                            "El escrito dice que un soporte está en el "
+                                            "expediente o que se adjuntó, y a este análisis no "
+                                            "se le adjuntó ningún soporte."
+                                        ),
+                                        "sugerencia": (
+                                            "No digas que un documento está, reposa, consta o "
+                                            "se adjuntó: nadie lo ha visto. Contesta con lo que "
+                                            "sí está en el caso y pide a la entidad que precise "
+                                            "qué soporte y qué folio echa de menos."
+                                        ),
+                                    }
+                                )
+                        # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3): negar el
+                        # cobro doble o la diferencia de cantidades que precisa la
+                        # entidad deja el escrito NO LISTO al final (decisiones del
+                        # 30-09 y del 09-10), y nadie se lo pedía a la IA. Las mismas
+                        # pruebas del final, con la fórmula aprobada el 30-09.
+                        if not tiene_pdf and not _parcial:
+                            _niega_cd = _cobro_doble_concreto(
+                                texto_ia or ""
+                            ) and _niega_la_duplicidad(_arg)
+                            _niega_dif = (
+                                not _niega_cd
+                                and bool(
+                                    diferencia_de_cantidades(texto_ia or "", str(codigo_det or ""))
+                                )
+                                and _niega_la_diferencia(_arg)
+                            )
+                            if _niega_cd or _niega_dif:
+                                _lo_que = "el doble cobro" if _niega_cd else "la diferencia"
+                                _bloq.append(
+                                    {
+                                        "regla": "niega_lo_que_decide_el_auditor",
+                                        "mensaje": (
+                                            "El escrito niega "
+                                            + (
+                                                "el cobro doble"
+                                                if _niega_cd
+                                                else "la diferencia de cantidades"
+                                            )
+                                            + " que precisa la entidad, y no se leyó ningún "
+                                            "registro que lo pruebe."
+                                        ),
+                                        "sugerencia": (
+                                            "No lo niegues, no digas que lo que afirma la "
+                                            "entidad «no se ajusta» ni que ella debe probarlo: "
+                                            "escribe que el hospital verificará el registro y "
+                                            f"que, si se confirma {_lo_que}, reconoce ese valor."
+                                        ),
+                                    }
+                                )
                         if not es_extemporanea:
                             try:
                                 from app.services.lo_que_pide_la_entidad import (
@@ -14696,6 +15282,7 @@ class GlosaService:
                             if (
                                 str(codigo_det or "").upper().startswith("CL")
                                 and not _aviso_expediente_vacio
+                                and not _sin_soporte_alguno
                                 and _modo_plantilla(_ejemplos_gold)
                                 and not _razon_clinica(_texto or "")
                             ):
@@ -14752,6 +15339,9 @@ class GlosaService:
                                 "tarifa_sin_cifra",
                                 "no_contesta_la_objecion",
                                 "hecho_clinico_sin_soporte",
+                                "regimen_propio_con_plan_eps",
+                                "afirma_soportes_sin_soportes",
+                                "niega_lo_que_decide_el_auditor",
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -14815,7 +15405,7 @@ class GlosaService:
                                         es_ratificacion=es_ratificacion,
                                         es_extemporanea=es_extemporanea,
                                         codigo_respuesta=cod_res,
-                                        texto_glosa=texto_base,
+                                        texto_glosa=texto_ia,
                                         codigos_validos_extra=_codigos_extra_val,
                                         evidencia=_evidencia_leida,
                                     )
@@ -14988,6 +15578,7 @@ class GlosaService:
             # mandando como hasta hoy.
             _correcciones_previas: list[str] = list(locals().get("_correcciones_previas") or [])
             try:
+                from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
                 from app.services.glosa_ia_prompts import get_contrato as _get_ctr_v
 
                 _ficha_vig = _get_ctr_v(
@@ -14997,20 +15588,31 @@ class GlosaService:
                 if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
                     _num_ficha = str(_ficha_vig.get("numero") or "").strip()
                     _tar_ficha = str(_ficha_vig.get("tarifa") or "").strip()
+
+                    # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
+                    # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
+                    # devuelve en las casillas. Se pisan igual con la ficha, pero
+                    # no se anota que el dictamen afirmaba algo: no afirmó nada.
+                    def _no_afirmo(casilla: str) -> bool:
+                        return NO_AFIRMAR_SIN_FECHA in str(casilla or "").upper()
+
                     if _num_ficha and _num_ficha != contrato_ia:
+                        if not _no_afirmo(contrato_ia):
+                            _correcciones_previas.append(
+                                "El dictamen citaba el contrato como si estuviera "
+                                "vigente. Su vigencia ya terminó: se reemplazó por "
+                                "la advertencia y la fecha de vencimiento."
+                            )
                         contrato_ia = _num_ficha
-                        _correcciones_previas.append(
-                            "El dictamen citaba el contrato como si estuviera "
-                            "vigente. Su vigencia ya terminó: se reemplazó por "
-                            "la advertencia y la fecha de vencimiento."
-                        )
                     if _tar_ficha and _tar_ficha != tarifa_ia:
+                        _afirmo_tarifa = not _no_afirmo(tarifa_ia)
                         tarifa_ia = _tar_ficha
-                        _correcciones_previas.append(
-                            "El dictamen afirmaba una tarifa pactada que nadie "
-                            "puede sostener sin la fecha del servicio: se "
-                            "reemplazó por «TARIFA NO DETERMINADA»."
-                        )
+                        if _afirmo_tarifa:
+                            _correcciones_previas.append(
+                                "El dictamen afirmaba una tarifa pactada que nadie "
+                                "puede sostener sin la fecha del servicio: se "
+                                "reemplazó por «TARIFA NO DETERMINADA»."
+                            )
             except Exception as _e_vv:
                 logger.debug(f"[VIGENCIA-VENCIDA] guarda no aplicada: {_e_vv}")
             # 01-09-2026 — ROLLBACK DEL CAMINO JSON, decisión del auditor.
@@ -15458,17 +16060,34 @@ class GlosaService:
                     from app.services.validador_dictamen import evaluar_dictamen
 
                     _texto_eval = arg_ia.replace("<br/>", " ").replace("*", "")
+                    # 09-10-2026 (batería 71cab92a, N10-1-D): con el CUPS de la
+                    # glosa. Sin él, el CUPS real salía «Posible CUPS inventado» y
+                    # se le pedía a la IA que lo quitara.
+                    # Revisión del 09-10: solo si el escrito trae ese CUPS. Si no
+                    # lo trae, «No se encontró el CUPS» le restaba puntos y la
+                    # autocrítica corría sobre escritos que antes no tocaba.
                     _resultado_val = evaluar_dictamen(
                         argumento_html=_texto_eval,
-                        cups_esperado=None,
+                        cups_esperado=(
+                            cups_verificado
+                            if cups_verificado
+                            and str(cups_verificado).upper() in _texto_eval.upper()
+                            else None
+                        ),
                         valor_original=valor_raw,
                         codigo_respuesta=cod_res,
                         codigo_glosa=codigo_det,
                     )
                     _score_val = _resultado_val.get("score", 100)
-                    _defectos = [
-                        d for d in _resultado_val.get("checks", []) if not d.get("aprobado", True)
-                    ]
+                    _defectos = _fallas_que_se_le_piden_a_la_autocritica(
+                        [
+                            d
+                            for d in _resultado_val.get("checks", [])
+                            if not d.get("aprobado", True)
+                        ],
+                        es_ratificacion=es_ratificacion,
+                        es_extemporanea=es_extemporanea,
+                    )
 
                     # Solo refinar si score < 70 y hay defectos específicos
                     if _score_val < 70 and _defectos:
@@ -15568,28 +16187,27 @@ class GlosaService:
                                     valor=valor_raw,
                                 )
                                 # 08-10-2026: la versión reescrita no puede traer
-                                # más hallazgos graves de citas que la de antes
-                                # (batería 272c2759: la autocrítica deshacía el
-                                # segundo intento de las citas).
-                                # El pedido se lee aquí: dentro de una expresión
-                                # generadora, locals() es el de la expresión.
-                                _pedido_a_la_ia = str(locals().get("user_prompt") or "")
-                                _graves_antes, _graves_despues = (
-                                    _cuantas_citas_graves(
-                                        _t,
-                                        eps=str(data.eps or ""),
-                                        evidencia=_evidencia_leida,
-                                        user_prompt=_pedido_a_la_ia,
-                                    )
-                                    for _t in (_arg_antes_del_refinamiento, arg_ia)
+                                # más hallazgos graves de citas que la de antes.
+                                # 09-10-2026 (batería 71cab92a): ni meter el plan
+                                # de las EPS a un régimen propio, ni quitar normas,
+                                # la cifra o el CUPS (ver la función).
+                                # El pedido se lee aquí, en el cuerpo del método:
+                                # en una expresión generadora, locals() es el de
+                                # la expresión.
+                                _descartes = _avisos_de_descarte_de_la_reescritura(
+                                    _arg_antes_del_refinamiento,
+                                    arg_ia,
+                                    eps=str(data.eps or ""),
+                                    texto_glosa=texto_base or "",
+                                    evidencia=_evidencia_leida,
+                                    user_prompt=str(locals().get("user_prompt") or ""),
+                                    valor=str(valor_raw or ""),
+                                    cups=str(cups_verificado or ""),
                                 )
-                                if _graves_despues > _graves_antes:
+                                for _aviso_descarte in _descartes:
+                                    logger.warning(_aviso_descarte)
+                                if _descartes:
                                     arg_ia = _arg_antes_del_refinamiento
-                                    logger.warning(
-                                        "[AUTO-CRITICA] el refinamiento metió hallazgos graves "
-                                        f"de citas ({_graves_antes} → {_graves_despues}): se "
-                                        "queda el escrito anterior"
-                                    )
                                 else:
                                     logger.info(
                                         f"[AUTO-CRITICA] score={_score_val}→refinado "
@@ -16025,12 +16643,14 @@ class GlosaService:
         try:
             from app.services import multi_codigo as _mc
 
-            _aplica_mc = (
-                len(codigos_detectados) > 1
-                and _mc.multi_codigo_habilitado()
-                and modo_resp == "defender"
-                and not es_ratificacion
-                and not es_extemporanea
+            # La misma regla con que el código principal decidió leer solo su
+            # tramo de la glosa (09-10-2026): si aquí no hay secciones, allá
+            # tampoco se recortó.
+            _aplica_mc = _mc.cada_codigo_con_su_seccion(
+                codigos_detectados,
+                modo_resp=modo_resp,
+                es_ratificacion=es_ratificacion,
+                es_extemporanea=es_extemporanea,
             )
         except Exception as _e_mc_imp:
             logger.warning(f"[MULTI-CODIGO] módulo no disponible: {_e_mc_imp}")
@@ -16055,6 +16675,10 @@ class GlosaService:
                     es_extemporanea=es_extemporanea,
                     es_ratificacion=es_ratificacion,
                     tono=getattr(data, "tono", "conciliador") or "conciliador",
+                    # Lo que escribió el auditor manda (regla del 06-10): con un
+                    # valor aceptado parcial, sin la regla del cobro doble ni de
+                    # cantidades en las secciones (09-10).
+                    con_regla_del_auditor=not _parcial,
                     proveedores_disponibles={
                         p
                         for p, k in [
@@ -16394,7 +17018,8 @@ class GlosaService:
                     and _modo_plantilla_f(locals().get("_ejemplos_gold") or [])
                     and not _razon_clinica_f(
                         _solo_texto_argumento(dictamen) or dictamen,
-                        sin_soportes=bool(locals().get("_aviso_expediente_vacio")),
+                        sin_soportes=bool(locals().get("_aviso_expediente_vacio"))
+                        or _sin_soporte_alguno,
                     )
                 ):
                     _correcciones.append(
@@ -16507,6 +17132,12 @@ class GlosaService:
                     _solo_texto_argumento(dictamen) or "",
                     str(locals().get("codigo_det") or ""),
                 )
+                # 09-10-2026 (revisión del freno ampliado): el texto fijo del
+                # match perfecto lo escribe el motor con lo facturado y lo
+                # pactado comprobados a un peso. Cuando lo objetado es lo mismo,
+                # las tres cifras son una sola y el freno lo leía «sin cifra».
+                if str(locals().get("tipo_glosa") or "") == "TARIFA_MATCH_PERFECTO":
+                    _sin_cuenta = ""
                 if _sin_cuenta:
                     dictamen = dictamen.rstrip() + (
                         '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
@@ -17186,6 +17817,9 @@ class GlosaService:
                     sin_numero_de_factura=not str(
                         getattr(data, "numero_factura", "") or ""
                     ).strip(),
+                    # 09-10-2026: sin ningún soporte leído, en cualquier causal.
+                    # Revisión del 09-10: ni leído ni conocido en el servidor.
+                    sin_soportes=_sin_soporte_alguno and modo_resp == "defender",
                 )
             except Exception as _e_sf:
                 logger.debug(f"[SOPORTE-SIN-FOLIO] aviso no aplicado: {_e_sf}")
@@ -17992,7 +18626,15 @@ class GlosaService:
         # No se reescribe el escrito: se recomienda REVISAR, se dice qué mirar
         # y, si el escrito lo niega sin un soporte leído, queda NO LISTO.
         try:
-            if _cobro_doble_concreto(texto_base or ""):
+            # 09-10-2026 (batería 71cab92a, N19-F): lo que escribió el auditor
+            # manda (regla del 06-10): con «Valor aceptado», con modo aceptar o
+            # con un texto fijo (extemporánea, ratificada) no se pisa la acción.
+            if (
+                _cobro_doble_concreto(texto_base or "")
+                and not _parcial
+                and modo_resp == "defender"
+                and not argumento_fijo
+            ):
                 accion_ia = "REVISAR"
                 valor_defender_ia = 0.0
                 valor_aceptar_ia = 0.0
@@ -18025,6 +18667,56 @@ class GlosaService:
         except Exception as _e_cd:
             logger.debug(f"[COBRO-DOBLE] aviso no agregado: {_e_cd}")
 
+        # ── Diferencia de cantidades con cifras: lo decide el auditor (09-10-2026) ──
+        # Batería 71cab92a, N19; decisión de Yesid: «REVISAR + NO LISTO». Es la
+        # regla del cobro doble para las causales de cantidades (FA0101, FA0201,
+        # FA0701…): el motor no fija días ni montos. Recomienda REVISAR, copia
+        # las cifras de la glosa, dice qué mirar y, si el escrito niega la
+        # diferencia sin un registro leído, queda NO LISTO.
+        try:
+            _dif = diferencia_de_cantidades(texto_base or "", str(codigo_det or ""))
+            if _dif and not _parcial and modo_resp == "defender" and not argumento_fijo:
+                from html import escape as html_escape
+
+                _facturado_lit, _contra_lit = _dif
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ DIFERENCIA DE CANTIDADES '
+                    "SEÑALADA: LO DECIDE EL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    f"La entidad precisa: «{html_escape(_facturado_lit)}» frente a "
+                    f"«{html_escape(_contra_lit)}». Antes de radicar, mire el documento que "
+                    "ella nombra y los registros del servicio (epicrisis u orden de salida, "
+                    "censo de cama, notas de enfermería, hoja de administración). Si se "
+                    "prestó menos de lo facturado, escriba en «Valor aceptado» lo que "
+                    "corresponde aceptar y vuelva a analizar; si se prestó lo facturado, "
+                    "anexe el registro que lo prueba. El motor no recomienda defender el "
+                    "100 %."
+                    "</p></div>"
+                )
+                if not tiene_pdf and _niega_la_diferencia(dictamen):
+                    dictamen = dictamen + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UNA '
+                        "DIFERENCIA DE CANTIDADES SIN PRUEBA</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        "El escrito dice que no hay diferencia (o le pide a la entidad que la "
+                        "pruebe), y no se leyó ningún registro del servicio. Quite esa frase "
+                        "o anexe el registro antes de radicar."
+                        "</p></div>"
+                    )
+                logger.info(
+                    "[CANTIDADES] la entidad precisa una diferencia de cantidades — decide el "
+                    "auditor"
+                )
+        except Exception as _e_dc:
+            logger.debug(f"[CANTIDADES] aviso no agregado: {_e_dc}")
+
         # ── Régimen propio contestado con el plan de las EPS (05-10-2026) ──
         # Aprobado por Yesid después de la batería del 05-10: los tres escritos
         # del PPL (B32) salieron «LISTO» razonando con «LEY 100 DE 1993, ART.
@@ -18033,34 +18725,29 @@ class GlosaService:
         # plan de las EPS no le aplica. No se reescribe nada: queda NO LISTO y
         # se dice cuál frase. La ARL no entra: allí el contraste «no está en el
         # PBS, pero la ARL cubre todo» es el argumento correcto.
+        # 09-10-2026: la prueba es `_plan_de_las_eps_a_un_regimen_propio`, la
+        # misma del segundo intento y de la guarda de la autocrítica.
         try:
-            from app.services.glosa_ia_prompts import (
-                frase_del_regimen_de_salud,
-                regimen_propio,
+            _reg_propio, _frase_eps = _plan_de_las_eps_a_un_regimen_propio(
+                str(data.eps or ""), texto_base or "", _todo_el_escrito(dictamen)
             )
+            if _frase_eps:
+                from html import escape as html_escape
 
-            _reg_propio = regimen_propio(str(data.eps or ""), texto_base or "")
-            if _reg_propio and "RIESGOS LABORALES" not in _reg_propio.upper():
-                _frase_eps = frase_del_regimen_de_salud(_todo_el_escrito(dictamen))
-                if _frase_eps:
-                    from html import escape as html_escape
-
-                    dictamen = dictamen + (
-                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
-                        'padding:16px;margin:15px 0;border-radius:8px;">'
-                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ LE CONTESTA A UN '
-                        "RÉGIMEN PROPIO CON EL PLAN DE LAS EPS</h4>"
-                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        f"El pagador tiene régimen propio ({html_escape(_reg_propio)}) y el "
-                        "escrito razona con el plan de beneficios de las EPS: «"
-                        f"{html_escape(_frase_eps[:260])}». Ese plan no le aplica: se "
-                        "contesta con las normas de su régimen. Corrija esa parte antes de "
-                        "radicar."
-                        "</p></div>"
-                    )
-                    logger.warning(
-                        f"[REGIMEN-PROPIO] el escrito usa el plan de las EPS: {_reg_propio}"
-                    )
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ LE CONTESTA A UN '
+                    "RÉGIMEN PROPIO CON EL PLAN DE LAS EPS</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    f"El pagador tiene régimen propio ({html_escape(_reg_propio)}) y el "
+                    "escrito razona con el plan de beneficios de las EPS: «"
+                    f"{html_escape(_frase_eps[:260])}». Ese plan no le aplica: se "
+                    "contesta con las normas de su régimen. Corrija esa parte antes de "
+                    "radicar."
+                    "</p></div>"
+                )
+                logger.warning(f"[REGIMEN-PROPIO] el escrito usa el plan de las EPS: {_reg_propio}")
         except Exception as _e_rp:
             logger.debug(f"[REGIMEN-PROPIO] freno no aplicado: {_e_rp}")
 
@@ -18246,6 +18933,66 @@ class GlosaService:
                 )
         except Exception as _e_ct:
             logger.debug(f"[CUENTA-TARIFA] aviso no agregado: {_e_ct}")
+
+        # ── Lo objetado supera la tarifa de referencia: lo decide el auditor ──
+        # 09-10-2026 (batería 71cab92a, N17; decisión de Yesid: «Institucional,
+        # como referencia»). Sin el CUPS en el anexo (o sin contrato que rija),
+        # el motor tiene la tarifa de su catálogo oficial como referencia. En N17
+        # la entidad objetó $ 1.234.500 de una resonancia con tarifa institucional
+        # de $ 662.400, y el escrito pidió «EL PAGO ÍNTEGRO DE LO FACTURADO». Si lo
+        # objetado ya supera la referencia de una unidad, la cifra propia del
+        # hospital le da la razón a la entidad en parte: el motor no lo decide ni
+        # lo escribe en el papel; recomienda REVISAR y le muestra las dos cifras.
+        try:
+            from app.services.generador.tarifas import _es_del_catalogo_oficial, _pesos
+
+            from app.utils.moneda import parse_valor_cop
+
+            _t_ref = (info_tarifa or {}).get("tarifa") or {}
+            _ref = float((info_tarifa or {}).get("valor_pactado_calc") or 0.0)
+            # Lo objetado de ESTE concepto (el respaldo del catálogo trae 0).
+            _obj_ref = float(parse_valor_cop(str(locals().get("valor_raw") or "")) or 0) or float(
+                (info_tarifa or {}).get("valor_objetado") or 0.0
+            )
+            if (
+                (info_tarifa or {}).get("encontrada")
+                and _es_del_catalogo_oficial(_t_ref)
+                and str(_t_ref.get("tipo_tarifa") or "VALOR_FIJO").upper() == "VALOR_FIJO"
+                and _ref > 0
+                and _obj_ref > _ref
+                and modo_resp == "defender"
+                and not _parcial
+                and not argumento_fijo
+            ):
+                from html import escape as html_escape
+
+                accion_ia = "REVISAR"
+                valor_defender_ia = 0.0
+                valor_aceptar_ia = 0.0
+                dictamen = dictamen + (
+                    '<div style="background:#fef3c7;border-left:4px solid #d97706;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#92400e;margin:0 0 8px 0;">⚠ LO OBJETADO SUPERA LA '
+                    "TARIFA DE REFERENCIA: LO DECIDE EL AUDITOR</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#78350f;margin:0;">'
+                    f"La entidad objetó {html_escape(_pesos(_obj_ref))} y la tarifa de "
+                    f"referencia del motor para el CUPS "
+                    f"{html_escape(str(_t_ref.get('codigo_cups') or ''))} es "
+                    f"{html_escape(_pesos(_ref))} por unidad "
+                    f"({html_escape(str(_t_ref.get('fuente_archivo') or 'catálogo oficial'))}; "
+                    "no está pactada con esta entidad). Si la glosa es de una sola "
+                    "unidad, esa cifra le da la razón a la entidad en parte. Decida "
+                    "cuánto se defiende; si acepta una parte, escríbala en «Valor "
+                    "aceptado» y vuelva a analizar. El motor no recomienda defender "
+                    "el 100 %."
+                    "</p></div>"
+                )
+                logger.info(
+                    f"[TARIFA-REFERENCIA] objetado {_obj_ref:.0f} > referencia {_ref:.0f} "
+                    "— decide el auditor"
+                )
+        except Exception as _e_tr:
+            logger.debug(f"[TARIFA-REFERENCIA] aviso no agregado: {_e_tr}")
 
         # ── Esto no es una glosa: es una DEVOLUCIÓN (05-08-2026) ─────────
         # «DE1601 FACTURA DEVUELTA POR NO CORRESPONDER A USUARIO» se
@@ -20061,7 +20808,11 @@ class GlosaService:
             "CONCEPTO DE [TIPO COMPLETO] SOBRE EL CODIGO [CODIGO REAL], INTERPUESTA POR "
             "[ENTIDAD], RESPECTO DEL [SERVICIO] FACTURADO POR [VALOR REAL]...'\n"
             "   P2 REFUTACION (60-100 palabras): inicia con 'LA AFIRMACION DE LA AUDITORIA DE "
-            "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas.\n"
+            "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas. "
+            # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3; antes N18): con este
+            # molde la IA negó la diferencia de cantidades y el cobro doble que la
+            # entidad precisaba, aunque el caso le dijera que no los negara.
+            "Si el caso trae una 'REGLA DE ESTE CASO', esa manda sobre este molde.\n"
             "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales con su numero exacto "
             "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
             "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "

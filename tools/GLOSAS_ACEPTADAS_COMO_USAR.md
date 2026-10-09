@@ -35,6 +35,14 @@ El número y la fecha del acta solo se escriben si la celda venía vacía. Nunca
 se pisa un dato que usted ya haya puesto. Las filas de tipo TRÁMITE no se
 tocan nunca.
 
+Pegada a la derecha de la respuesta se agrega la columna **GESTOR DEL ACTA**:
+quién llevó la conciliación de esa acta, según la hoja CONCILIACIONES
+REALIZADAS de la circularización. Si el acta no está en esa hoja, la celda
+queda vacía y el caso sale en el `REVISAR.csv`.
+
+Si la circularización trae alguna cifra escrita como **fórmula** (por ejemplo
+`=E9917`), se toma el resultado que muestra Excel, no el texto de la fórmula.
+
 ## La columna de novedades
 
 Al final del archivo se agrega la columna **NOVEDAD ACEPTADO VS NOTA CREDITO**,
@@ -46,14 +54,36 @@ que solo se llena cuando hay algo que mirar. Avisa dos cosas distintas:
   una cifra distinta a su propio valor aceptado. El valor registrado puede
   estar bien y el texto mal; esto lo detecta.
 
-Cuando el primer renglón de un acta encabeza con el total de la nota y después
-lo desglosa servicio por servicio, la herramienta lo reconoce y **no** lo
-reporta como diferencia: no lo es.
+Cuando la propia nota explica la diferencia —«SE ACREDITA $540.900 LA
+DIFERENCIA ESTÁ APLICADA COMO SANEAMIENTO»— y esa cifra es la que acreditó la
+nota, la novedad **lo dice**: sigue apareciendo, pero ya explicada, para que
+usted se concentre en las que no tienen explicación.
+
+No se reportan como diferencia (porque no lo son):
+
+- el primer renglón que encabeza con el total de la nota y después lo
+  desglosa servicio por servicio;
+- un renglón que acepta varias partidas que suman su valor («ACEPTA $12.600 …
+  ACEPTA $49.770 … ACEPTA $501.225»);
+- una primera cifra que es de una nota anterior («ACEPTÓ EN GLOSA INICIAL
+  $857.830 SEGÚN NOTA CRÉDITO …») cuando lo conciliado sí cuadra.
+
+## El reporte REVISAR.csv
+
+Además de las novedades, el reporte avisa:
+
+- la **fecha** de la fila que no coincide con la que registra la
+  circularización para esa acta (la fecha **no** se cambia: se avisa para que
+  usted confirme cuál es la real);
+- el **acta que no está** en la hoja CONCILIACIONES REALIZADAS (queda sin
+  gestor).
 
 ## Si algo falla
 
 - **"No se encontró Python"**: instálelo desde python.org y marque la casilla
   *Add Python to PATH* durante la instalación.
+- **"la celda tiene la fórmula … sin resultado guardado"**: abra el archivo en
+  Excel, guárdelo y vuelva a correr la herramienta.
 - **"No se hallaron las columnas"**: el formato del consolidado cambió. La
   herramienta ubica las columnas por el texto del encabezado; si un mes viene
   con otros nombres, hay que agregarlos en `COLUMNAS_BD` dentro del script.
