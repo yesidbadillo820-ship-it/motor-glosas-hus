@@ -1425,13 +1425,34 @@ aquí y pasa a su frente.
   - el FMQ0180, que DGH cambió de código;
   - 7 renglones con FMQ0463, de un export viejo que se había mezclado en la base.
 
-  Se arregló la causa (CO-24). En la entrega 3, el catéter quedó en el 030226B
-  (el único renglón con cupo completo) y la jeringa de la HUS548098 en el 903839;
-  los dos están en COMPLETADOS. *Mientras tanto:* queda el 030226B. Si él ve en
-  DGH el código real del catéter en esa cuenta, se pone ese y se entrega el
-  archivo COMPLETO (DGH-01). *(09-10-2026 · chat L4007: «ESTOS ERRORES ME
+  Se arregló la causa (CO-24). En la entrega 3, la jeringa de la HUS548098 quedó
+  en el 903839 y el catéter en el 030226B; los dos están en COMPLETADOS. El
+  catéter cabe completo en DOS renglones de la factura:
+  - el 030226B, que DGH ya aceptó en esa cuenta y tiene más cupo;
+  - el 110A01 (UCI adultos, $1.829.858), que nunca se le ha mandado a DGH.
+
+  Ninguno de los dos es el catéter. *Mientras tanto:* queda el 030226B. Él
+  escoge, y si ve en DGH el catéter con un código DISTINTO del 37915AV (ese es
+  el que DGH no acepta escrito normal), se pone ese y se entrega el archivo
+  COMPLETO (DGH-01). *(09-10-2026 · chat L4007: «ESTOS ERRORES ME
   SALIERON DEL PRIMER LOTE»; `bitacora/2026-10-09_1601_errores-…:9-20` y `:55-66` ·
   decide Yesid)*
+- **P-40 · LOTE 02 del 09-10: ¿se sube así o con un export nuevo de DGH?** Nunca
+  ha pasado por DGH. El 99,4 % de su valor sale del export del 15-09, el mismo
+  donde el FMQ0180 resultó viejo. Además trae 7 conceptos que DGH no ha visto en
+  este paquete (CO4601 x486 en una sola factura, por $55.181.070). *Mientras
+  tanto:* se recomienda subirlo así y, si DGH devuelve errores, correr con
+  `--rechazados` y entregar el archivo COMPLETO (CO-24). La otra opción es bajar
+  hoy de DGH un export nuevo de esas 99 facturas. *(09-10-2026 · revisión en
+  contra de la entrega 3; `bitacora/2026-10-09_1809_revision-…` · decide Yesid)*
+- **P-41 · Glosa que solo cabe recortada en otro renglón del mismo servicio.**
+  Cuando el renglón del cruce está lleno y un hermano tiene cupo, pero no para
+  toda la glosa, hoy la glosa queda ENTERA por fuera (NO_INCLUIDOS): «una glosa
+  nunca se parte». Si lo que limita es el copago o el saldo, sí entra recortada.
+  La regla 5 pediría que entrara recortada también en el primer caso. En el
+  paquete del 09-10 no hubo ningún caso así. *Mientras tanto:* como hoy. Se
+  pregunta cuando aparezca un caso real. *(09-10-2026 · revisión en contra de la
+  entrega 3 · decide Yesid)*
 
 ### OBJECIONES para DGH
 

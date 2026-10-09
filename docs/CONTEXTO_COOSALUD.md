@@ -112,9 +112,10 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    - **Verificar el archivo terminado.** El consolidado lo hace solo al
      final de cada lote, con `tools\verificar_objeciones_dgh.py`, y dice VERDE
      o ROJO. Revisa las reglas 1 a 4, el formato de 16 columnas, el CDCONSEC
-     y los topes de DGH. También se puede correr a mano con `--base` y
-     `--modelo` (el OBJECIONES.xlsx del auditor). No se escribe otro
-     verificador suelto. Con ROJO no se entrega.
+     y los topes de DGH. También se puede correr a mano con `--base`,
+     `--modelo` (el OBJECIONES.xlsx del auditor) y `--rechazados` (los
+     Excel de errores que ya devolvió DGH). No se escribe otro verificador
+     suelto. Con ROJO no se entrega.
    - **Si DGH devuelve errores** «la cuenta por cobrar no tiene asociado el
      servicio», se vuelve a correr el consolidado con `--rechazados
      "<el Excel de errores>"`. Esos códigos no se vuelven a escribir en su

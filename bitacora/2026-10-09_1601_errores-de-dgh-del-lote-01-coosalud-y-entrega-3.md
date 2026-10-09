@@ -52,9 +52,10 @@ Lo que dejó claro la respuesta de DGH (verificado con el archivo):
 - De las 9.743 combinaciones factura-código del LOTE 01, 9.720 ya las aceptó
   DGH. Las 23 nuevas (55 renglones) son los arreglos del día; 2 de ellas
   (HUS549037: 461301H y 869501H) salen del export del 15-09.
-- El catéter de la HUS362378 quedó en 030226B (único renglón con cupo
-  completo) y la jeringa de la HUS548098 en 903839 GASES ARTERIALES. Los dos
-  están en COMPLETADOS para que Yesid los confirme.
+- El catéter de la HUS362378 quedó en 030226B y la jeringa de la HUS548098
+  en 903839 GASES ARTERIALES; los dos están en COMPLETADOS para que Yesid
+  los confirme. (Corregido en la noche: el catéter también cabe completo en
+  el 110A01; ver la nota de la revisión de la entrega 3.)
 - Se le entregó con su LEEME. Lo revisa en contra un workflow aparte.
 
 #### PENDIENTE

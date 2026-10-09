@@ -174,11 +174,26 @@ def test_avisos_que_no_impiden_subir(ver, coo, tmp_path):
     filas[2][14] = "X" * 4848  # la CL0801 de HUS554153 del 09-10
     filas.append(_fila("2", F2, "37915AV", 1000, concepto="CL0801", tipo=1))
     ind = _indice(ver)
-    ind.raros[("HUS362378", "37915AV")] = "'37915AV\\xa0': espacio duro (carácter 160) al final"
+    # Un espacio común al final (el 862802B del 09-10) solo se avisa.
+    ind.raros[("HUS362378", "37915AV")] = "'37915AV ': espacio al final"
     res = _errores(ver, coo, tmp_path, filas, indice=ind)
     assert res.verde, res.lineas()
     assert any("4000 caracteres" in t for t in res.avisos)
-    assert any("espacios o caracteres raros" in t for t in res.avisos)
+    assert any("espacio en el borde" in t for t in res.avisos)
+
+
+def test_el_codigo_que_dgh_no_acepta_es_error(ver, coo, tmp_path):
+    # El LOTE 01 del 09-10: DGH rechazó el 37915AV de la HUS362378, que en la
+    # base trae espacio duro. Corrido a mano, el verificador lo dejaba en aviso
+    # y decía VERDE.
+    filas = _buenas()
+    filas.append(_fila("2", F2, "37915AV", 1000, concepto="CL0801", tipo=1))
+    ind = _indice(ver)
+    ind.codigos["HUS362378"].discard("37915AV")
+    ind.no_aceptados[("HUS362378", "37915AV")] = "espacio duro"
+    res = _errores(ver, coo, tmp_path, filas, indice=ind)
+    assert not res.verde
+    assert any("DGH no acepta" in t for t in res.errores)
 
 
 def test_la_misma_factura_en_dos_lotes(ver, coo, tmp_path):
@@ -222,9 +237,46 @@ def test_lee_la_base_por_su_cuenta(ver, coo, tmp_path):
 
     ind = ver.indice_desde_base(base)
 
-    assert ind.codigos["HUS362378"] == {"890454", "37915AV", "19932754-3"}
+    # El 37915AV con espacio duro no cuenta como código válido (DGH lo rechazó
+    # el 09-10): queda entre los que DGH no acepta.
+    assert ind.codigos["HUS362378"] == {"890454", "19932754-3"}
     assert ind.valor[("HUS358506", "31126F")] == 348685
-    assert ("HUS362378", "37915AV") in ind.raros
+    assert ("HUS362378", "37915AV") in ind.no_aceptados
+
+    # Con el archivo de errores de DGH, lo rechazado tampoco cuenta.
+    ind = ver.indice_desde_base(base, {("HUS362378", "890454")})
+    assert ind.codigos["HUS362378"] == {"19932754-3"}
+    assert ("HUS362378", "890454") in ind.no_aceptados
+
+
+def test_la_consola_lee_los_errores_de_dgh(ver, coo, tmp_path, capsys):
+    cols = list(coo.COLS_SERVICIOS)
+    wb = openpyxl.Workbook()
+    wb.active.append(cols)
+    for fact, srv, valor in ((F1, "881437", 348684), (F1, "31126F", 348685), (F2, "890454", 76988)):
+        fila = [None] * len(cols)
+        fila[cols.index("FACTURA")] = fact
+        fila[cols.index("SLNSERPRO_SERVICIO")] = srv
+        fila[cols.index("Vr_SERVICIO")] = valor
+        fila[cols.index("SALDO_FACT")] = 9_999_999
+        wb.active.append(fila)
+    base = tmp_path / "BASE.xlsx"
+    wb.save(base)
+    errores = tmp_path / "ERRORES_LOTE_1.xlsx"
+    wb = openpyxl.Workbook()
+    wb.active.append(["MensajeValidacion"])
+    wb.active.append(
+        [
+            f"Consecutivo (2), fila (4), cuenta por cobrar ({F2}), servicio (890454): la "
+            "cuenta por cobrar no tiene asociado el servicio."
+        ]
+    )
+    wb.save(errores)
+    archivo = _objeciones(coo, tmp_path / "OBJECIONES LOTE 01.xlsx", _buenas())
+
+    assert ver.main([str(archivo), "--base", str(base)]) == 0
+    assert ver.main([str(archivo), "--base", str(base), "--rechazados", str(errores)]) == 1
+    assert "DGH no acepta" in capsys.readouterr().out
 
 
 def test_la_consola_dice_verde_o_rojo(ver, coo, tmp_path, capsys):

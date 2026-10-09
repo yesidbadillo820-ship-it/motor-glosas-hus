@@ -677,7 +677,10 @@ def test_el_reubicado_que_llega_antes_no_se_come_el_copago(coo, tmp_path):
 
     filas, _nc, _aj = coo.generar_objeciones(glosados, FECHA, cruces)
 
-    assert sum(f[13] for f in filas if f[10] == "881437") <= 100000 - 30000
+    # La glosa del 31126F no le cabe a su renglón ($10.000), pero tampoco puede
+    # mudarse al 881437: allá el copago ya está reservado. Va recortada en su
+    # renglón y la del 881437 queda en lo que DGH acepta.
+    assert sorted(_por_codigo(filas)) == [("31126F", 10000), ("881437", 70000)]
 
 
 def test_el_copago_se_respeta_en_cualquier_orden(coo, tmp_path):
@@ -812,9 +815,10 @@ def test_una_interconsulta_no_pasa_a_otra_especialidad(coo, tmp_path):
         _servicio("39140H-29", 80000, "INTERCONSULTA NEFROLOGIA", id_det="b"),
     ]
 
-    filas, _nc, _aj = coo.generar_objeciones(glosados, FECHA, cruces)
+    filas, no_incluidos, _aj = coo.generar_objeciones(glosados, FECHA, cruces)
 
-    assert "39140H-12" not in [f[10] for f in filas]
+    assert _por_codigo(filas) == [("39140H-29", 80000)]
+    assert [n[1] for n in no_incluidos] == ["b"]
 
 
 def test_sin_el_verificador_al_lado_el_consolidado_avisa_y_termina(
@@ -844,3 +848,189 @@ def test_sin_el_verificador_al_lado_el_consolidado_avisa_y_termina(
     assert "NO SE VERIFICÓ el OBJECIONES" in caplog.text
     assert "===== LISTO =====" in caplog.text
     assert (tmp_path / "SALIDA" / "LOTE 01" / "OBJECIONES LOTE 01.xlsx").is_file()
+
+
+# ─── Segunda revisión del 09-10 (lo que las pruebas no cubrían) ──────────────
+
+
+def test_regla_6_el_cero_de_mas_en_el_sufijo_tambien_es_exacto(coo, tmp_path):
+    # Gemela de T2: el portal escribe 20055559-01 y DGH 20055559-1. Para el
+    # cruce son el mismo código; para la regla 6 también.
+    renglones = [{"cod_med": "20055559-1", "nom_med": "MEDICAMENTO A 5 MG", "valor": 1000}] * 10
+    renglones += [{"cod_med": "20055559-14", "nom_med": "MEDICAMENTO A 50 MG", "valor": 5000}]
+    cruces = _cruces(coo, tmp_path, renglones)
+
+    filas, _nc, _aj = coo.generar_objeciones([_servicio("20055559-01", 5000)], FECHA, cruces)
+
+    assert [f[10] for f in filas] == ["20055559-1"]
+
+
+def test_otra_presentacion_del_mismo_medicamento_si_recibe_la_glosa(coo, tmp_path):
+    # Lado positivo del filtro de medicamentos (caso D1): la presentación del
+    # cruce no tiene cupo y otra presentación del mismo medicamento sí.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"cod_med": "20055559-1", "nom_med": "MEDICAMENTO A 5 MG", "valor": 1000},
+            {"cod_med": "20055559-14", "nom_med": "MEDICAMENTO A 50 MG", "valor": 5000},
+        ],
+    )
+    reubicados: list = []
+
+    filas, _nc, _aj = coo.generar_objeciones(
+        [_servicio("20055559-1", 5000)], FECHA, cruces, reubicados=reubicados
+    )
+
+    assert _por_codigo(filas) == [("20055559-14", 5000)]
+    assert "otra presentación" in reubicados[0][10]
+
+
+def test_en_la_base_ya_arreglada_el_medicamento_sigue_siendo_medicamento(coo, tmp_path):
+    # Si la base ya trae el código del medicamento también en SERVICIO (como la
+    # deja el consolidado en SERVICIOS FACTURADOS), «otra presentación» sigue
+    # funcionando.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "20055559-1", "cod_med": "20055559-1", "valor": 1000},
+            {"servicio": "20055559-14", "cod_med": "20055559-14", "valor": 5000},
+        ],
+    )
+
+    filas, _nc, _aj = coo.generar_objeciones([_servicio("20055559-1", 5000)], FECHA, cruces)
+
+    assert _por_codigo(filas) == [("20055559-14", 5000)]
+
+
+def test_el_copago_se_muda_con_la_glosa_reubicada(coo, tmp_path):
+    # La glosa con copago se muda del 881437 (lleno) al 31126F. Su copago se va
+    # con ella: un completado que llega después no puede llenar el 31126F hasta
+    # el valor bruto. Sin mudar la reserva, el completado caía en el 31126F.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "881437", "cups": "881437", "desc": "ECO", "valor": 100000},
+            {"servicio": "31126F", "cups": "881437", "desc": "ECO", "valor": 100000},
+        ],
+    )
+    glosados = [
+        _servicio("881437", 100000, id_det="a"),
+        _servicio("881437", 70000, id_det="b", vserv=100000, copago=30000),
+        _servicio("999999", 30000, "NO ESTA EN DGH", id_det="c"),
+    ]
+
+    filas, no_incluidos, _aj = coo.generar_objeciones(glosados, FECHA, cruces)
+
+    assert _por_codigo(filas) == [("881437", 100000), ("31126F", 70000)]
+    assert [n[1] for n in no_incluidos] == ["c"]
+
+
+def test_la_glosa_reubicada_respeta_el_tope_del_copago(coo, tmp_path):
+    # El renglón nuevo es grande ($200.000), pero la glosa trae copago: DGH
+    # acepta $70.000, no los $100.000 glosados.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "881437", "cups": "881437", "desc": "ECO", "valor": 100000},
+            {"servicio": "31126F", "cups": "881437", "desc": "ECO", "valor": 200000},
+        ],
+    )
+    glosados = [
+        _servicio("881437", 100000, id_det="a"),
+        _servicio("881437", 100000, id_det="b", vserv=100000, copago=30000),
+    ]
+
+    filas, _nc, ajustados = coo.generar_objeciones(glosados, FECHA, cruces)
+
+    assert _por_codigo(filas) == [("881437", 100000), ("31126F", 70000)]
+    assert [a[1] for a in ajustados] == ["b"]
+
+
+def test_el_copago_propio_tambien_tiene_que_caber_en_el_renglon_nuevo(coo, tmp_path):
+    # Dos hermanos libres. El 31126F tiene un renglón del mismo valor de la
+    # glosa ($70.000) y en total $80.000: le caben los $70.000 objetables, pero
+    # no esos más los $30.000 de copago, que se mudan con la glosa. El 31127F
+    # ($100.000) sí. Sin contar el copago propio, ganaba el 31126F por el
+    # renglón del mismo valor y la glosa terminaba recortada a $50.000.
+    cruces = _cruces(
+        coo,
+        tmp_path,
+        [
+            {"servicio": "881437", "cups": "881437", "desc": "ECO", "valor": 100000},
+            {"servicio": "31126F", "cups": "881437", "desc": "ECO", "valor": 70000},
+            {"servicio": "31126F", "cups": "881437", "desc": "ECO", "valor": 10000},
+            {"servicio": "31127F", "cups": "881437", "desc": "ECO", "valor": 100000},
+        ],
+    )
+    glosados = [
+        _servicio("881437", 100000, id_det="a"),
+        _servicio("881437", 70000, id_det="b", vserv=100000, copago=30000),
+    ]
+
+    filas, _nc, ajustados = coo.generar_objeciones(glosados, FECHA, cruces)
+
+    assert _por_codigo(filas) == [("881437", 100000), ("31127F", 70000)]
+    assert ajustados == []
+
+
+def test_si_dgh_no_acepta_el_unico_servicio_de_la_factura_lo_dice(coo, tmp_path):
+    # La factura sí está en la base: no hay que salir a buscar otra base.
+    cruces = _cruces(coo, tmp_path, [{"servicio": "37915AV\xa0", "valor": 1587222}])
+
+    filas, no_incluidos, _aj = coo.generar_objeciones([_servicio("37915AV", 500000)], FECHA, cruces)
+
+    assert filas == []
+    assert no_incluidos[0][5] == coo.MOTIVO_SOLO_NO_ACEPTADOS
+    assert not coo.es_motivo_no_esta(no_incluidos[0][5])
+
+
+@pytest.mark.parametrize("limpio_primero", [True, False])
+def test_el_espacio_duro_se_decide_renglon_por_renglon(coo, tmp_path, limpio_primero):
+    # Si la factura trae el mismo código limpio y con espacio duro, el limpio
+    # se usa y el otro no cuenta, sin importar cuál venga primero.
+    limpio = {"servicio": "37915AV", "valor": 500000}
+    duro = {"servicio": "37915AV\xa0", "valor": 1587222}
+    cruces = _cruces(coo, tmp_path, [limpio, duro] if limpio_primero else [duro, limpio])
+
+    filas, _nc, _aj = coo.generar_objeciones([_servicio("37915AV", 500000)], FECHA, cruces)
+
+    assert _por_codigo(filas) == [("37915AV", 500000)]
+    assert cruces["valor"][(coo.norm_factura(FACTURA), "37915AV")] == 500000
+    assert cruces["no_aceptados"] == {}
+
+
+def test_el_archivo_de_errores_que_no_es_excel_dice_que_hacer(coo, tmp_path):
+    malo = tmp_path / "ERRORES.csv"
+    malo.write_text("no soy el excel de DGH")
+
+    with pytest.raises(ValueError, match="Excel"):
+        coo.leer_rechazados_dgh([malo])
+
+
+def test_los_otros_errores_de_dgh_se_avisan(coo, tmp_path):
+    errores = tmp_path / "ERRORES.xlsx"
+    wb = openpyxl.Workbook()
+    wb.active.append(["MensajeValidacion"])
+    wb.active.append(
+        [
+            "Consecutivo (59), fila (2564), cuenta por cobrar (HUS0000362378), servicio "
+            "(37915AV): la cuenta por cobrar no tiene asociado el servicio."
+        ]
+    )
+    wb.active.append(
+        [
+            "Consecutivo (3), fila (40), cuenta por cobrar (HUS0000547887): El VALOR OBJECION "
+            "no puede ser mayor al valor del servicio (1963269)"
+        ]
+    )
+    wb.save(errores)
+    otros: list = []
+
+    rechazados = coo.leer_rechazados_dgh([errores], otros)
+
+    assert rechazados == {("HUS362378", "37915AV")}
+    assert len(otros) == 1 and "VALOR OBJECION" in otros[0]
