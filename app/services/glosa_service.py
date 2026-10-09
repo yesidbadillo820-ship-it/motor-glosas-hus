@@ -12804,9 +12804,9 @@ class GlosaService:
         # renglón siguiente (revisión del 09-10). Si no, la glosa entera, como antes.
         _texto_del_cups = texto_base
         if tramo_del_principal:
+            # Sin importarlo aquí: ya viene del módulo, y un import dentro de la
+            # función lo vuelve local en toda ella y apaga la red de CUPS del final.
             try:
-                from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
-
                 if _servicio_del_renglon_del_concepto(tramo_del_principal):
                     _texto_del_cups = tramo_del_principal
             except Exception as _e_tc:
