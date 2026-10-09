@@ -250,7 +250,34 @@ class _SinExpediente:
         return {}
 
 
-def _motor(monkeypatch, glosa: str, respuestas: list[str], valor_aceptado: str = "0"):
+class _ConSoportes:
+    """El servidor de radicación conoce la epicrisis de la factura (su texto no se leyó)."""
+
+    def lookup(self, factura, auto_rebuild=True):
+        return [{"nombre_archivo": "EPICRISIS_HUS0000999916.pdf", "tipo": "epicrisis"}]
+
+    def stats(self):
+        return {}
+
+
+class _IndiceArmandose:
+    """El índice se está reconstruyendo: «todavía no sé», no hay aviso."""
+
+    def lookup(self, factura, auto_rebuild=True):
+        return []
+
+    def stats(self):
+        return {"construyendo": True}
+
+
+def _motor(
+    monkeypatch,
+    glosa: str,
+    respuestas: list[str],
+    valor_aceptado: str = "0",
+    indice=None,
+    gold: list[str] | None = None,
+):
     """El motor completo; la IA, falsa. Devuelve (resultado, [(system, user)])."""
     import app.services.dictamen_directo as dd
     import app.services.few_shot_gold as fsg
@@ -262,8 +289,14 @@ def _motor(monkeypatch, glosa: str, respuestas: list[str], valor_aceptado: str =
     for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
-    monkeypatch.setattr(fsg, "obtener_ejemplos_gold", lambda *a, **k: [])
-    monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
+    pedidos_gold: list[dict] = []
+
+    def _gold(*a, **k):
+        pedidos_gold.append(k)
+        return list(gold or [])
+
+    monkeypatch.setattr(fsg, "obtener_ejemplos_gold", _gold)
+    monkeypatch.setattr(sas, "get_indexer", lambda: indice or _SinExpediente())
     monkeypatch.setattr(gs, "_fechas_del_rips", lambda data: None)
     monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
     recibido: list[tuple[str, str]] = []
@@ -291,6 +324,7 @@ def _motor(monkeypatch, glosa: str, respuestas: list[str], valor_aceptado: str =
         numero_factura="HUS0000999916",
     )
     r = asyncio.run(gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={}))
+    _motor.pedidos_gold = pedidos_gold
     return r, recibido
 
 
@@ -433,3 +467,184 @@ def test_con_soportes_la_seccion_no_se_vuelve_a_pedir(monkeypatch):
         )
     )
     assert len(pedidos) == 1
+
+
+# ── 7. Lo que encontró la revisión en contra (09-10) ─────────────────────
+
+
+def test_cups_en_tabla_antes_del_codigo_sigue_como_antes(monkeypatch):
+    """El pedazo del SO0801 arranca en el código y termina con el CUPS del
+    renglón siguiente: sin un renglón propio, el CUPS sale de la glosa entera."""
+    glosa = (
+        "882298 ECOGRAFIA DE ABDOMEN VALOR FACTURADO $ 100.000 - SO0801 - NO SE ADJUNTA "
+        "LECTURA - Valor objetado: $ 50.000\n871121 RADIOGRAFIA DE TORAX VALOR FACTURADO "
+        "$ 40.000 - TA0801 - DIFERENCIA EN TARIFA - Valor objetado: $ 20.000\nTOTAL OBJETADO "
+        "$ 70.000"
+    )
+    _r, recibido = _motor(monkeypatch, glosa, [ESCRITO_SO])
+    _system, user = recibido[0]
+    assert "• CUPS              : 882298" in user
+
+
+def test_el_cobro_doble_de_otra_causal_va_en_la_seccion_de_esa_otra(monkeypatch):
+    """Con SO0101 y FA0201 en la misma glosa, el SO0101 no recibe la regla del
+    cobro doble: «reconoce ese valor» serían sus $ 200.000."""
+    glosa = (
+        "SO0101 - NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA - CUPS 129A02 - INTERNACION GENERAL "
+        "- Valor objetado: $ 200.000. FA0201 - SE FACTURAN DOS CONSULTAS DE CONTROL EL MISMO "
+        "DIA Y SOLO HAY UNA NOTA DE EVOLUCION - CUPS 890302 - Valor objetado: $ 52.000"
+    )
+    _r, recibido = _motor(monkeypatch, glosa, [ESCRITO_SO])
+    system, _user = recibido[0]
+    assert "LA ENTIDAD PRECISA UN COBRO DOBLE" not in system
+
+
+def test_la_seccion_del_cobro_doble_recibe_la_regla(monkeypatch):
+    import app.services.glosa_service as gs
+    import app.services.multi_codigo as mc
+    import app.services.soportes_autodiscovery_service as sas
+    from app.services.quality_gate.orchestrator import QualityGateResult
+
+    monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
+    monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
+    monkeypatch.setattr(mc, "registrar_estadistica_qg", lambda r: None)
+    systems: list[str] = []
+
+    async def fake_qg(**kwargs):
+        systems.append(kwargs["system_prompt"])
+        return QualityGateResult(estado="APROBADO", dictamen_final=NO_NIEGA_N19, score_final=90)
+
+    monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
+    glosa = (
+        "SO0101 - NO SE EVIDENCIA EPICRISIS - CUPS 129A02 - INTERNACION GENERAL - Valor "
+        "objetado: $ 200.000. FA0201 - SE FACTURAN DOS CONSULTAS DE CONTROL EL MISMO DIA Y SOLO "
+        "HAY UNA NOTA DE EVOLUCION - CUPS 890302 - Valor objetado: $ 52.000"
+    ).upper()
+    kwargs = dict(
+        servicio=None,
+        codigo="FA0201",
+        codigo_principal="SO0101",
+        todos_los_codigos=["SO0101", "FA0201"],
+        texto_glosa=glosa,
+        eps="NUEVA EPS",
+        valor_objetado="$ 252.000",
+        contexto_pdf="",
+        numero_factura="HUS0000999917",
+        numero_radicado=None,
+        dias_habiles=0,
+        es_extemporanea=False,
+        es_ratificacion=False,
+        tono="conciliador",
+        proveedores_disponibles={"groq"},
+    )
+    asyncio.run(mc._generar_seccion_codigo(**kwargs, con_regla_del_auditor=True))
+    assert "LA ENTIDAD PRECISA UN COBRO DOBLE" in systems[-1]
+    # Con «Valor aceptado» (lo que escribió el auditor), sin la regla.
+    asyncio.run(mc._generar_seccion_codigo(**kwargs))
+    assert "LA ENTIDAD PRECISA UN COBRO DOBLE" not in systems[-1]
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        # La fórmula aprobada, dicha con otras palabras: es una condición.
+        "EL HOSPITAL VERIFICARÁ SI EL REGISTRO DEL SERVICIO ESTÁ EN EL EXPEDIENTE Y, SI SE "
+        "CONFIRMA LA DIFERENCIA, RECONOCE ESE VALOR.",
+        "EL HOSPITAL VERIFICARÁ EN EL EXPEDIENTE SI CONSTA EL REGISTRO DEL SERVICIO.",
+        "SI LA EPICRISIS SE ENCUENTRA EN EL EXPEDIENTE, LA REMITIRÁ.",
+        # No son soportes del caso.
+        "EL MEDICAMENTO CUENTA CON EL REGISTRO SANITARIO INVIMA.",
+        "LA TARIFA CUENTA CON EL SOPORTE CONTRACTUAL DEL ANEXO.",
+        "EL CUPS CUENTA CON LA DESCRIPCIÓN DEL MANUAL.",
+        "LA OBJECIÓN CARECE DE SOPORTE DOCUMENTAL APORTADO POR LA ENTIDAD.",
+    ],
+)
+def test_lo_que_el_freno_no_debe_tomar_por_afirmacion(frase):
+    from app.services.few_shot_gold import afirma_soportes
+
+    assert not afirma_soportes(frase)
+
+
+def test_con_el_indice_armandose_tampoco_van_ejemplos_que_afirman(monkeypatch):
+    """Sin el aviso («todavía no sé») pero sin un solo soporte leído ni conocido,
+    los ejemplos del banco del gestor se piden sin los que afirman soportes."""
+    _motor(monkeypatch, GLOSA_N13, [ESCRITO_SO], indice=_IndiceArmandose())
+    assert _motor.pedidos_gold and all(k.get("sin_soportes") for k in _motor.pedidos_gold)
+
+
+def test_con_el_archivo_en_el_servidor_nombrarlo_no_es_afirmar_sin_probar(monkeypatch):
+    """Cargue masivo o respuesta automática: el texto no se leyó, pero el servidor
+    tiene la epicrisis y el motor le pide a la IA nombrarla. Ese escrito no queda
+    «AFIRMA SIN PROBAR», y el prompt no le dice que no tiene soportes."""
+    escrito = (
+        "ESE HUS NO ACEPTA LA GLOSA SO0101 POR CONCEPTO DE SOPORTES DE LA ESTANCIA. LA "
+        "EPICRISIS DE LA ESTANCIA SE ENCUENTRA EN EL EXPEDIENTE RADICADO, ARCHIVO "
+        "«EPICRISIS_HUS0000999916.PDF», Y LA ENTIDAD NO PRECISA QUÉ FOLIO ECHA DE MENOS. LA "
+        "CAUSAL DEBE SER ESPECÍFICA SEGÚN EL MANUAL ÚNICO DE GLOSAS. SE SOLICITA EL "
+        "LEVANTAMIENTO DE LA GLOSA."
+    )
+    glosa = (
+        "SO0101 - NO SE EVIDENCIA EPICRISIS DE LA ESTANCIA - CUPS 129A02 - INTERNACION GENERAL "
+        "- Valor objetado: $ 286.000"
+    )
+    r, recibido = _motor(monkeypatch, glosa, [escrito], indice=_ConSoportes())
+    _system, user = recibido[0]
+    assert "No tienes ningún soporte de este caso a la vista" not in user
+    assert "AFIRMA SIN PROBAR" not in r.dictamen
+    assert "Dice que aportó soportes pero no señala ninguno" not in (r.motivos_bloqueo or [])
+
+
+def test_la_seccion_no_pide_otra_vez_por_lo_que_la_limpieza_corta(monkeypatch):
+    """«SE ANEXAN…» después de la petición lo corta la limpieza: no vale otra
+    llamada a la IA."""
+    import app.services.glosa_service as gs
+    import app.services.multi_codigo as mc
+    import app.services.soportes_autodiscovery_service as sas
+    from app.services.quality_gate.orchestrator import QualityGateResult
+
+    monkeypatch.setattr(sas, "get_indexer", lambda: _SinExpediente())
+    monkeypatch.setattr(gs, "obtener_plantilla_por_codigo", lambda codigo: None)
+    monkeypatch.setattr(mc, "registrar_estadistica_qg", lambda r: None)
+    pedidos: list[str] = []
+
+    async def fake_qg(**kwargs):
+        pedidos.append(kwargs["user_prompt"])
+        return QualityGateResult(
+            estado="APROBADO",
+            dictamen_final=(
+                "ESE HUS NO ACEPTA LA GLOSA SO0801. LA ENTIDAD NO PRECISA QUÉ FOLIO ECHA DE "
+                "MENOS. SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA. SE ANEXAN: LECTURA DE LA "
+                "RADIOGRAFÍA."
+            ),
+            score_final=90,
+        )
+
+    monkeypatch.setattr(mc, "ejecutar_con_quality_gate", fake_qg)
+    asyncio.run(
+        mc._generar_seccion_codigo(
+            servicio=None,
+            codigo="SO0801",
+            codigo_principal="SO0101",
+            todos_los_codigos=["SO0101", "SO0801"],
+            texto_glosa=GLOSA_N24.upper(),
+            eps="FAMISANAR EPS",
+            valor_objetado="$ 200.000",
+            contexto_pdf="",
+            numero_factura="HUS0000999917",
+            numero_radicado=None,
+            dias_habiles=0,
+            es_extemporanea=False,
+            es_ratificacion=False,
+            tono="conciliador",
+            proveedores_disponibles={"groq"},
+        )
+    )
+    assert len(pedidos) == 1
+
+
+def test_la_regla_del_caso_deja_nombrar_el_registro_si_esta_a_la_vista():
+    from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
+
+    regla = regla_del_caso_que_decide_el_auditor(GLOSA_N19, "FA0101")
+    assert "2. Sin ese registro, escribe que" in regla
+    assert "Si lo tienes a la vista, nómbralo con su folio." in regla

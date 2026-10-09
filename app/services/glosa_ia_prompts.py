@@ -3238,12 +3238,18 @@ def build_user_prompt(
     fecha_hecho=None,
     es_ratificacion: bool = False,
     sin_soportes: bool = False,
+    soportes_en_el_servidor: bool = False,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
 
     `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
     la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
     afirman soportes (ver `clausulas_para_codigo`).
+
+    `soportes_en_el_servidor` (09-10-2026): el índice del servidor conoce
+    soportes de la factura aunque su texto no venga en `contexto_pdf` (cargue
+    masivo, respuesta automática). Sin texto y sin eso, cuenta como sin
+    soportes: ver el comentario al comienzo de la función.
 
     Devuelve un prompt en 4 bloques claros:
       1. DATOS DEL CASO (estructurado, listo para usar textualmente)
@@ -3258,8 +3264,12 @@ def build_user_prompt(
     # pedir que se afirmen: ni las réplicas que los dan por aportados, ni el
     # cierre «SE ANEXAN: …», ni los ejemplos del banco que dicen que están. No le
     # dice a la IA que no los hay —eso solo lo dice el aviso, cuando se sabe—;
-    # solo deja de empujarla a afirmarlos.
-    sin_soportes = sin_soportes or not (contexto_pdf or "").strip()
+    # solo deja de empujarla a afirmarlos. Si el servidor conoce el archivo
+    # aunque su texto no venga aquí, no: el motor sí sabe que está (revisión del
+    # 09-10; ver `anexos_soportes.el_servidor_tiene_soportes`).
+    sin_soportes = sin_soportes or (
+        not (contexto_pdf or "").strip() and not soportes_en_el_servidor
+    )
     # ─── Bug I (ronda 13, 24-jun-2026): auto-detección de EPS ─────────
     # Si el usuario dejó el dropdown en "OTRA / SIN DEFINIR" pero pegó
     # un texto que menciona literalmente la EPS / ARL ("La EPS Sanitas
