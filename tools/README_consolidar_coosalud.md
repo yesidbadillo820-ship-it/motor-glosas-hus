@@ -135,13 +135,21 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
        servicio en la factura, porque al renglón del cruce no le cabían o no
        tenía ninguno de ese valor (caso real: la HUS358506 trae el 881437 y el
        31126F, los dos con CUPS 881437). Una glosa nunca se parte en dos filas.
+       Una glosa que cruza con su código **exacto** se queda en él (regla 6),
+       salvo que ese renglón no alcance para todas las glosas que cruzan con
+       él. «Otra presentación» vale solo entre medicamentos.
      - `VALOR_AJUSTADO`: objeciones que se **caparon** al máximo que DGH acepta
        (no se pierde la objeción, solo se ajusta el valor). Ej: se glosó 117.300
        pero el saldo era 112.300 → se objeta 112.300.
-     - `CODIGO_CON_ESPACIOS`: códigos que en la base DGH traen espacios o
-       caracteres raros (el `37915AV` + espacio duro del 09-10). El OBJECIONES
-       los escribe limpios; si DGH los tiene guardados con el espacio, hay que
-       corregir esas filas antes de subir. Lo decide el auditor mirando DGH.
+     - `CODIGO_CON_ESPACIOS`: códigos que en la base DGH traen un espacio
+       común al final. El OBJECIONES los escribe limpios (a DGH no le molesta
+       el espacio de los bordes).
+     - `NO_ACEPTADOS_DGH`: renglones de la base que **no se usan**: los que
+       DGH ya contestó que la cuenta no tiene (`--rechazados`) y los que en la
+       base traen **espacio duro** (carácter 160). El 09-10-2026 el `37915AV`
+       con espacio duro se escribió limpio y DGH rechazó el LOTE 01 entero con
+       «la cuenta por cobrar no tiene asociado el servicio». Sus glosas se
+       completan con otro renglón de la factura (hoja `COMPLETADOS`).
 
    El cargue evita así los tres errores de DGH: *servicio no asociado a la
    cuenta*, *valor objeción mayor al del servicio* y *valor objetado mayor al
@@ -183,7 +191,13 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
    COMPLETADOS y REUBICADOS (esos renglones SÍ van en el OBJECIONES)
 4. Subir a DGH el OBJECIONES de CADA lote, uno por uno
    (CONSOLIDADOS\LOTE 01\OBJECIONES LOTE 01.xlsx, luego LOTE 02, ...)
-5. Si DGH devuelve un Excel de errores: CORREGIR ERRORES DGH.bat
+5. Si DGH contesta «la cuenta por cobrar no tiene asociado el servicio»:
+   vuelva a correr el consolidado con el Excel de errores y suba el archivo
+   COMPLETO que sale:
+   py consolidar_coosalud.py --carpeta ... --fecha DD/MM/AAAA --servicios BASE_DGH.xlsx --rechazados "ERRORES.xlsx"
+   Esos códigos no se vuelven a escribir en su factura; sus glosas pasan a
+   otro renglón de la misma factura (hojas COMPLETADOS y NO_ACEPTADOS_DGH).
+6. Para los demás errores de DGH: CORREGIR ERRORES DGH.bat
    - Quita las facturas que "ya se encuentran Objetadas" (normal si ya se
      subieron en un cargue anterior; no hay nada que hacer con ellas).
    - Capa los valores que DGH no acepta (tarifa pactada menor a la base) y

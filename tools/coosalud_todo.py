@@ -185,8 +185,8 @@ def main() -> int:
         import organizar_cargue_masivo_coosalud as org
     except ImportError as exc:
         print(f"\n  ERROR: falta un archivo junto a este script: {exc}")
-        print("  Deben estar los 3 juntos: coosalud_todo.py,")
-        print("  organizar_cargue_masivo_coosalud.py y consolidar_coosalud.py")
+        print("  Deben estar juntos: coosalud_todo.py, organizar_cargue_masivo_coosalud.py,")
+        print("  consolidar_coosalud.py, _dinero.py y verificar_objeciones_dgh.py")
         return 1
 
     zip_path = elegir_zip()

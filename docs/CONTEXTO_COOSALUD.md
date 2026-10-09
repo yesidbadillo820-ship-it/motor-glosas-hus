@@ -101,11 +101,31 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
 
      HUS356346 no está en ninguna de esas bases. Hay que buscarla en DGH
      por número.
-   - Generar con `--servicios`. La regla 3 completa con un renglón de la
-     misma factura (hoja COMPLETADOS).
-   - **Verificar el archivo terminado** contra las 7 reglas fijas de CLAUDE.md
-     y contra el formato del modelo (16 columnas; CDCONSEC texto; fechas;
-     CROCLAOBJ, CROTIPOBJ y valores numéricos; GENUSUARIO4 = '999').
+   - Generar con `consolidar_coosalud.py --servicios <la base que dejó el
+     buscador>`. Lo que hay que confirmar queda en el REVISAR de cada lote,
+     y esos renglones SÍ van en el cargue:
+     - COMPLETADOS: la regla 3 completa con un renglón de la misma factura;
+     - REUBICADOS: la glosa pasó entera a otro renglón del mismo servicio;
+     - VALOR_AJUSTADO: valores bajados por copago o saldo.
+
+     NO_ACEPTADOS_DGH lista los códigos de la base que no se usaron.
+   - **Verificar el archivo terminado.** El consolidado lo hace solo al
+     final de cada lote, con `tools\verificar_objeciones_dgh.py`, y dice VERDE
+     o ROJO. Revisa las reglas 1 a 4, el formato de 16 columnas, el CDCONSEC
+     y los topes de DGH. También se puede correr a mano con `--base` y
+     `--modelo` (el OBJECIONES.xlsx del auditor). No se escribe otro
+     verificador suelto. Con ROJO no se entrega.
+   - **Si DGH devuelve errores** «la cuenta por cobrar no tiene asociado el
+     servicio», se vuelve a correr el consolidado con `--rechazados
+     "<el Excel de errores>"`. Esos códigos no se vuelven a escribir en su
+     factura, y se entrega otra vez el archivo COMPLETO del lote. Así se
+     corrigió el LOTE 01 del 09-10. Los errores salieron de dos causas:
+     - la base mezclaba dos exports, y 7 renglones llevaban el FMQ0463 viejo;
+     - DGH no reconoce un código con espacio duro (el 37915AV) ni uno que
+       recodificó después del export (el FMQ0180).
+
+     Antes de entregar, se compara cada combinación factura-código con lo
+     que DGH ya validó y se avisa cuáles son nuevas.
    - Nombres: `OBJECIONES COOSALUD <DD-MM-AAAA> LOTE NN.xlsx` y `REVISAR …
      (no se sube).xlsx`.
    - CROFECOBJ = la fecha del cargue (decisión de Yesid, 09-10-2026).
