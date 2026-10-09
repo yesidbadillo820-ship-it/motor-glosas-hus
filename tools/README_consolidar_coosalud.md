@@ -32,7 +32,7 @@ py consolidar_coosalud.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO CO
 | Parámetro     | Para qué sirve                                                | Por defecto |
 |---------------|---------------------------------------------------------------|-------------|
 | `--carpeta`   | Carpeta organizada con GLOSAS/DETALLES/FACTURAS (**obligatorio**) | — |
-| `--fecha`     | Día de la carpeta que se revisa, `DD/MM/AAAA` (**obligatorio**). Va en CDFECDOC y CROFECOBJ | — |
+| `--fecha`     | Día de la carpeta que se revisa, `DD/MM/AAAA` (**obligatorio**). Va en CDFECDOC y CROFECOBJ. **No** decide la extemporaneidad: esa se cuenta con la fecha de cada glosa (ver el punto 6) | — |
 | `--servicios` | Base DGH de servicios facturados (xlsx/csv/txt), tal cual se descarga | (sin cruce) |
 | `--salida`    | Dónde dejar los resultados                                    | `<carpeta>\CONSOLIDADOS` |
 
@@ -79,7 +79,21 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
 6. **CONSOLIDADO RESPUESTAS GLOSAS.xlsx** — la respuesta predeterminada del
    área para **cada glosa** del lote (hoja `BASE` + hoja `FACTURAS`):
    - **FECHA RADICACION** (de la cabecera de la factura) · **FECHA GLOSA**
-     (la `--fecha`) · **FECHA DE VENCIMIENTO** (fecha glosa + 15 días hábiles).
+     (la `fecha_glosa` que trae cada glosa del portal) · **FECHA DE
+     VENCIMIENTO** (fecha glosa + 15 días hábiles).
+   - **La fecha que cuenta es la de cada glosa, no la `--fecha`.** El paquete
+     del 09-10-2026 traía glosas del 12-09 al 07-10. Contando hasta el día de
+     trabajo salían 37.054 extemporáneas, y con la fecha de cada glosa no lo
+     era ninguna. Por eso:
+     - si el archivo **no trae** la columna `fecha_glosa`, se cuenta hasta la
+       `--fecha` y el consolidado lo avisa;
+     - si la trae pero **una celda viene vacía o no se puede leer**, esa glosa
+       queda **sin respuesta** (código y observación en blanco), para revisar.
+       No se supone ninguna fecha. El consolidado lo avisa con ejemplos de lo
+       que traía la celda.
+     - se leen fechas con o sin hora (`2026-09-20 12:07:14`,
+       `2026-09-20T12:07:14`, `20/09/2026 12:07 p. m.`, `2026/09/20`) y el
+       número de serie de Excel.
    - **DIA**: días **hábiles** entre radicación y glosa (festivos colombianos
      incluidos) · **EXTEMPORANEA**: `SI` si pasó de 20 días hábiles
      (art. 57, Ley 1438 de 2011).

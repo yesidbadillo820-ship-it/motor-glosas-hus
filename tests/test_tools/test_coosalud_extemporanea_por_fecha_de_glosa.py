@@ -137,17 +137,53 @@ def test_sin_la_columna_fecha_glosa_se_cuenta_hasta_el_parametro(coo):
     assert resumen["sin_fecha_glosa"] == 1
 
 
-@pytest.mark.parametrize("vacia", [None, "", "sin fecha"])
-def test_glosa_con_la_fecha_vacia_o_ilegible_usa_el_parametro_y_se_cuenta(coo, vacia):
+@pytest.mark.parametrize("vacia", [None, "", "sin fecha", "2026-13-40", "31/02/2026"])
+def test_fecha_de_glosa_vacia_o_ilegible_queda_sin_respuesta_para_revisar(coo, vacia):
+    # El portal trae la columna, pero esta celda no se puede leer. Suponer el
+    # --fecha volvería extemporánea una glosa que quizá llegó a tiempo: queda
+    # sin respuesta y se avisa, igual que una factura sin radicación.
     glosas = [_glosa(1, "HUS560002", vacia)]
     facturas = [[1, "RAD-4", "2026-09-11", "HUS560002"]]
 
     h, filas, resumen = coo.generar_respuestas_glosas(
-        H_GLOSAS, glosas, H_FACT, facturas, datetime(2026, 9, 25)
+        H_GLOSAS, glosas, H_FACT, facturas, datetime(2026, 10, 30)
     )
 
-    assert _fila(h, filas[0], "FECHA GLOSA") == date(2026, 9, 25)
-    assert resumen["sin_fecha_glosa"] == 1
+    fila = filas[0]
+    assert _fila(h, fila, "FECHA GLOSA") is None
+    assert _fila(h, fila, "FECHA DE VENCIMIENTO") is None
+    assert _fila(h, fila, "EXTEMPORANEA") == "", "sin fecha no se decide"
+    assert _fila(h, fila, "COD") == ""
+    assert _fila(h, fila, "OBSERVACION RTA GLOSA") == ""
+    assert resumen["fecha_glosa_ilegible"] == [vacia]
+    assert resumen["sin_fecha_glosa"] == 0
+    assert resumen["extemporaneas"] == 0
+    assert resumen["a_tiempo"] == 0
+
+
+@pytest.mark.parametrize(
+    "celda",
+    ["2026-09-20T12:07:14", "2026/09/20", "20/09/2026 12:07 p. m.", "20-09-2026 12:07", 46285],
+)
+def test_otros_formatos_de_fecha_de_glosa_se_leen(coo, celda):
+    # Si el portal cambia el formato, la fecha se sigue leyendo en vez de
+    # quedar para revisar. 46285 es el número de serie de Excel del 20-09-2026.
+    glosas = [_glosa(1, "HUS347159", celda)]
+    facturas = [[1, "RAD-608435_20260911_171543", "2026-09-11", "HUS347159"]]
+
+    h, filas, resumen = coo.generar_respuestas_glosas(
+        H_GLOSAS, glosas, H_FACT, facturas, datetime(2026, 10, 9)
+    )
+
+    fila = filas[0]
+    assert _fila(h, fila, "FECHA GLOSA") == date(2026, 9, 20)
+    assert _fila(h, fila, "COD") == "RE9901"
+    assert resumen["fecha_glosa_ilegible"] == []
+
+
+@pytest.mark.parametrize("valor", [12, True, 3.5, "31/02/2026", "texto 2026"])
+def test_lo_que_no_es_una_fecha_no_se_vuelve_fecha(coo, valor):
+    assert coo.a_fecha(valor) is None
 
 
 def test_factura_sin_radicacion_igual_muestra_la_fecha_de_su_glosa(coo):

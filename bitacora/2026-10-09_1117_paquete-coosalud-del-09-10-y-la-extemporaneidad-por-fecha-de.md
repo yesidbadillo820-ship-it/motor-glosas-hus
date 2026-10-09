@@ -62,10 +62,56 @@ pacientes):
   DGH.
 - **Un LEEME** con los plazos, los comandos de cada ventana y qué esperar.
 
+**La revisión independiente (09-10, de 11:15 a 11:40).** La hicieron 4
+revisores por separado: el código, los plazos y festivos, los datos y las
+listas, y la compatibilidad con los bots. Cada hallazgo serio lo revisó otro
+que intentó refutarlo. Fueron 9 agentes.
+- **Lo que quedó confirmado:**
+  - la planilla, glosa por glosa: 0 diferencias;
+  - los 18 festivos de 2026, derivados aparte de la Ley 51 de 1983;
+  - los vencimientos de las 48.801 glosas;
+  - las listas: reparten las 399 facturas sin repetidas ni faltantes, con
+    las cifras del LEEME;
+  - que el lector del bot de VCO lee todo.
+- **Correcciones al LEEME, ya entregadas:**
+  - las listas 3a y 3b no están vencidas del todo. Tienen 33.409 glosas
+    vencidas ($2.498.505.453) y 3.637 todavía en plazo ($415.798.271, en 118
+    facturas; vencen del 13 al 21-10). Por eso se corren también hoy;
+  - 4 facturas de la lista 4 solo tienen calidad y salen SOLO_CALIDAD, no
+    OK_CALIDAD_ABIERTA: HUS349193, HUS543701, HUS547055 y HUS550287;
+  - 20 de las que tienen calidad tienen también soportes: si les falta el
+    PDF, salen PENDIENTE_PDX.
+- **Segundo arreglo del consolidado, en un PR aparte.** Si el portal trae la
+  columna `fecha_glosa` y una celda viene vacía o no se puede leer, esa glosa
+  ya **no** cuenta hasta el `--fecha`: queda sin respuesta para revisar, y el
+  consolidado lo avisa con ejemplos. El lector de fechas acepta también
+  `2026-09-20T12:07:14`, `20/09/2026 12:07 p. m.`, `2026/09/20` y el número
+  de serie de Excel. En este paquete no hubo ninguna celda así: el paquete
+  vuelto a consolidar sale idéntico a la planilla entregada.
+- **Lo que queda por decidir para DGH (alta).** Las OBJECIONES llevan el
+  `--fecha` en CROFECOBJ, y en DGH esa fecha queda como FechaObjecion.
+  - El bot de los trámites (`tools/respuesta_tramites_dgh.py`) cuenta la
+    extemporaneidad hasta esa FechaObjecion.
+  - Con los OBJECIONES de este paquete marcaría RE9502 en 33.164 de 43.023
+    conceptos (232 facturas). También marcaría 289 ítems de calidad, que
+    deberían esperar a las médicas.
+  - Se comprobó corriendo el bot sobre un export armado con esos OBJECIONES.
+    En el export real del 07-10, FechaObjecion es la fecha del cargue y no la
+    de la glosa.
+  - Hay dos caminos y los decide el auditor:
+    1. poner en CROFECOBJ la fecha de la glosa (cambia lo que se sube a DGH);
+    2. que el bot de los trámites tome la fecha de cada glosa del consolidado
+       de respuestas.
+
+  Mientras tanto, **no correr el bot de los trámites de DGH con este paquete**.
+
 #### PENDIENTE
 
 - **Correr VCO**: primero el paso 0 (revisar los PDF de soportes) y el
   piloto, y después las 4 ventanas. Las que vencen hoy van primero.
+- **DGH, decisión del auditor:** cuál de los dos caminos de la fecha de
+  objeción (ver arriba). Hasta entonces, nada de trámites de DGH con este
+  paquete.
 - **DGH**: falta la base de SERVICIOS FACTURADOS de estas 399 facturas,
   facturadas del 03-02-2025 al 31-08-2026. Sin esa base no se arman las
   OBJECIONES, porque el código de servicio no se inventa. Ya hay un
@@ -82,6 +128,19 @@ Con los reportes `vco_0910_*.csv`, revisar los estados. Con la base de DGH,
 armar los OBJECIONES de los 2 lotes y verificarlos contra las 7 reglas fijas.
 
 #### CHANGELOG
+
+- Segundo cambio (09-10, tarde), en `tools/consolidar_coosalud.py`:
+  - `a_fecha` lee la fecha al comienzo del texto, con o sin hora («T»,
+    «a. m.»/«p. m.», sin segundos, con barras), y el número de serie de
+    Excel. Rechaza las fechas imposibles.
+  - En `generar_respuestas_glosas`, la glosa con la columna `fecha_glosa`
+    presente pero la celda vacía o ilegible queda sin respuesta, con
+    EXTEMPORANEA en blanco. El resumen trae `fecha_glosa_ilegible` y el log
+    avisa con ejemplos. El `--fecha` solo se usa cuando falta la columna.
+  - La ayuda de `--fecha`, el docstring y `tools/README_consolidar_coosalud.md`
+    lo explican.
+  - En la prueba: 12 casos nuevos (21 en total). Con el código del PR #939
+    fallan 10.
 
 - `tools/consolidar_coosalud.py`, en `generar_respuestas_glosas`:
   - la extemporaneidad (20 días hábiles de la EPS) y la FECHA DE VENCIMIENTO
