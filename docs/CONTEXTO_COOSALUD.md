@@ -50,23 +50,45 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    - la lista de las facturas con SOPORTES;
    - el Excel de CALIDAD para las médicas.
 4. **OBJECIONES de recepción para DGH, con todos los códigos de DGH**:
-   - Hace falta la base SERVICIOS FACTURADOS. Las que ya hay en el PC de
-     cartera (a 09-10-2026) son:
+   - Hace falta la base SERVICIOS FACTURADOS. **No se le pregunta al
+     auditor cuál ni dónde está.** Las bases viven en el PC de cartera, y
+     los archivos que se suben a un chat no quedan para el siguiente. Se le
+     da SIEMPRE este comando, en PowerShell, sesión normal, sin
+     administrador. `$d` es la carpeta donde quedó el TXT con las facturas
+     del paquete, y se escribe con su ruta real:
+
+     ```
+     cd C:\motor-glosas\repo
+     py tools\filtrar_base_dgh.py --buscar --lista "$d\FACTURAS_399_PARA_BASE_DGH.txt"
+     ```
+
+     El script recorre Descargas, Escritorio y Documentos con sus
+     subcarpetas, y de cada factura toma la base más nueva que la trae
+     completa. Deja `BASE_DGH_<nombre de la lista>.xlsx` junto a la lista,
+     con la hoja ORIGEN, que dice de qué base salió cada factura. Lo único
+     que se le pide al auditor es subir ESE archivo.
+
+     La memoria de qué factura trae cada base queda en el PC, en
+     `%LOCALAPPDATA%\MotorGlosas\catalogo_bases_dgh.json`. La primera vez
+     tarda unos minutos por base; después solo lee las nuevas.
+     `--ver-catalogo` muestra qué bases hay y qué rango trae cada una. Para
+     las facturas que no encuentra, dice por qué faltan y qué rango hay que
+     bajar de DGH.
+   - Bases que había en el PC el 09-10-2026, como referencia (el comando de
+     arriba las halla solo):
      - `D:\USUARIO CARTERA\Downloads\DGReport2025coosalud.xlsx`: facturas
        de 2025, de HUS347108 a HUS364813;
+     - `D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD\SIN_CLASIFICAR\
+       SERVICIOS FACTURADOS COOSALUD DGH.xlsx`: 77 MB, de HUS355610 a
+       HUS533273, recortada (1.048.000 filas). De ahí salieron 11 de las 12
+       facturas que no estaban en la primera base del paquete del 09-10;
      - `D:\USUARIO CARTERA\Documents\COOSALUD 15-09-2026\CARGUE MASIVO
        COOSALUD 15SEP\DGReport.xlsx`: de HUS520760 a HUS558165;
      - `D:\USUARIO CARTERA\Downloads\DGReport.xlsx`: 86 MB, va de HUS377248
-       a HUS558165, pero viene recortada por el tope de filas de Excel.
+       a HUS558165, recortada.
 
-     **Hueco:** de HUS364814 a HUS377247 (marzo y abril de 2025) no hay base
-     en el PC. De ahí eran 11 de las 12 facturas del paquete del 09-10 que se
-     quedaron sin código. La 12.ª, HUS356346, cae dentro del rango de
-     `DGReport2025coosalud` pero no viene en ella.
-
-     Se dan las RUTAS COMPLETAS en el comando de `filtrar_base_dgh.py
-     --lista`, nunca rutas de ejemplo. Lo que la base no cubra se pide bajar
-     de DGH por rango de fechas.
+     HUS356346 no está en ninguna de esas bases. Hay que buscarla en DGH
+     por número.
    - Generar con `--servicios`. La regla 3 completa con un renglón de la
      misma factura (hoja COMPLETADOS).
    - **Verificar el archivo terminado** contra las 7 reglas fijas de CLAUDE.md
