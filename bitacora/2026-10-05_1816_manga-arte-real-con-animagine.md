@@ -1030,6 +1030,58 @@ la luna de la 9.1. Van 35 de 40.**
 - **Lo que sigue dibujándose:** 13.1r (ahora), 14.1r, 7.1r, 3.1r2 y
   11.1r2. Son unas 6 horas y terminan hacia la 1 de la mañana.
 
+**09 al 10-10-2026, 19:20 a 01:00: el capítulo 2 completo, 40 de 40, con su
+versión viva.**
+- **Las cinco que faltaban, escogidas y colocadas sobre la imagen real:**
+  - 13.1r s2474: Nerea anciana, preocupada, con Tobías al lado. Tiene el
+    mismo pelo y la misma bufanda que en la 1.2. Pega: la bufanda le tapa
+    media cara a Tobías. Los dos globos de Nerea van juntos en el claro
+    entre los dos, para que la unión entre ellos sea corta.
+  - 14.1r s2506: el sol sale sobre el muro del anillo y los
+    sobrevivientes lo miran sentados, entre las manchas de los Cambiantes
+    deshechos. Pega: se ven de espaldas y son unos siete, no veinte. La
+    cartela grande va arriba a la izquierda, para no tapar el sol.
+  - 7.1r s2296: Catalina quieta y fría, con siluetas borrosas detrás. El
+    fondo borroso funcionó: ya no salen copias de ella.
+  - 3.1r2 s2178: filas sin fin de calvos idénticos con la misma cara lisa.
+    El mapa más suave también funcionó: sin momias.
+  - 11.1r2 s2419: el líder solo, con las espadas de todos cerrándose
+    sobre él. Pega: los cinco no salen, solo sus armas.
+- **Las 14 páginas, con 0 avisos.** Las caras a no tapar están medidas
+  sobre cada imagen; quedaba una sola estimada (la 1.2), y se midió.
+- **Un error mío, corregido:** en las seis escogidas de la noche le pasé
+  a `decidir.py` la lista de versiones vistas en otro formato, y quedó
+  como un solo texto. Ahora `decisiones_vinetas.json` lista exactamente
+  las 165 versiones dibujadas, una por archivo, sin faltantes ni
+  sobrantes. El respaldo de antes del arreglo quedó en el taller.
+- **El contenedor se reinició a las 23:43, y esta vez sí mató al
+  generador**, a segundos de terminar una candidata de la 11.1r2.
+  - Se apartó la marca de caída, porque no era culpa de la viñeta, y se
+    relanzó la cola en calidad completa.
+  - Se perdieron unos 18 minutos.
+- **La versión viva del capítulo 2** se armó con
+  `construir.py --capitulo ../../cap2`. En la puesta en escena se
+  sumaron dos efectos:
+  - la multitud de la 3.1 que se acerca muy despacio;
+  - el sol de la 14.1 que respira, con arena baja.
+- **Pruebas** (las del capítulo 1, ya sin el generador corriendo):
+  - 0 errores en PC y en celular;
+  - ninguna pieza se aparta más de 2 px de la página impresa; la que
+    llega a 2 es la onomatopeya girada de la 12.2;
+  - 60 cuadros por segundo en el celular simulado;
+  - el archivo de un solo clic abre desde el disco sin internet.
+- **Exportado a `la-guerra-del-dios-creador/lector/cap2/`**, con su README
+  (qué es, cómo se hizo y cómo se rehace, más las pegas para el autor).
+  - Los programas del taller quedaron con el formato del repositorio.
+  - Se comprobó que los trabajos, las indicaciones, la maqueta y los
+    datos de la versión viva salieran idénticos byte por byte.
+- **El control de calidad (`scripts/verificar.sh`):**
+  - La primera corrida dio ROJO por una sola prueba, ajena al manga: tras
+    el reinicio, el contenedor quedó con LibreOffice a medias, solo el
+    ejecutable, sin Writer, Calc ni Draw.
+  - Con `bash scripts/preparar_entorno_pruebas.sh`, el arreglo que trae el
+    propio repositorio, quedó en VERDE: 17.606 pruebas pasan.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1046,6 +1098,14 @@ la luna de la 9.1. Van 35 de 40.**
   Si prefiere la versión anterior de alguna, está en `escogida_antes`.
 
 #### LO QUE SIGUE
+- **Que el autor revise el capítulo 2** (`lector/cap2/`, versión viva en
+  `cap2/viva/`). Las pegas que quedaron están en su README, y la razón de
+  cada escogida, en `decisiones_vinetas.json`. Puede cambiar cualquiera.
+- **Capítulo 3, «El Rey que No Pidió Corona»:** el autor pidió seguir con
+  los que faltan. Se arma igual que el 2: indicaciones con `gen_cap2.py`
+  como plantilla, mapas de composición desde el principio para las
+  multitudes y los grupos, y fondos borrosos donde haya cara de
+  referencia.
 - **Que el autor abra la versión viva desde el celular** y diga qué
   cambia. Con eso queda probada en un teléfono de verdad, que es lo único
   que faltó probar.
@@ -1167,4 +1227,27 @@ la luna de la 9.1. Van 35 de 40.**
 - 08-10, 14:05: `cap1-piloto/generador/cola.sh` guarda el código de
   salida del generador en `rc` antes de anotarlo. Antes anotaba el de
   `$(date)`, siempre 0. Si es 137, lo explica.
+- 10-10: el capítulo 2 completo, en `la-guerra-del-dios-creador/lector/cap2/`
+  (nuevo).
+  - `vinetas/` (40 webp), `paginas/` (14 y la hoja de miniaturas) y
+    `README.md`.
+  - `decisiones_vinetas.json` y `vinetas_cap2.json`.
+  - `maqueta/`: `maqueta.json`, `escogidas.json`, `sfx_cap2.json` y
+    `taller/` (`armar_maqueta_cap2.py`, `sfx_cap2.py`,
+    `sincronizar_escogidas.py` y `cuadricula.py`).
+  - `generador/`:
+    - `trabajos_cap2_{a,b,c}.json`;
+    - `gen_cap2.py`, `reintentos.py`, `decidir.py` y `catalina_ref.json`;
+    - `mapas/` (los `.py` y los mapas en webp);
+    - `acabado/tapar_luna.py`.
+  - `viva/`:
+    - `index.html`, `datos.json`, viñetas, fuentes, luces y sonidos;
+    - `puesta_en_escena.py`;
+    - dos capturas;
+    - `.gitignore` (el archivo autónomo no se guarda).
+  - `cap1-piloto/generador/generador.py` lleva los arreglos de memoria:
+    - `MARGEN_GB` a 0,10;
+    - el ControlNet medido en 0,35;
+    - `falta()` descuenta lo que el proceso ya retiene;
+    - el reinicio con `os.execv`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

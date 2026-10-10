@@ -143,7 +143,12 @@ GB_IP = {
     "bf16": 0.8,
 }  # medido el 06-10: pico con IP-Adapter 13,02 GB contra 11,45 sin él (+1,57). Con 1,7 mandaba a bf16 (3 veces más lento) las viñetas de 896x1152 y 1024x1024 por 0,02-0,04 GB
 GB_CN = {"fp32": 1.1, "bf16": 0.55}
-MARGEN_GB = 0.15
+# Margen sobre lo estimado. Era 0,15; desde el 08-10-2026 es 0,10: con el modelo y la cara de referencia
+# cargados en un proceso recién arrancado (12,1 GB de un tope de 13,36), una viñeta de 768x1344 pedía
+# 1,07 + 0,15 y había 1,22, y se quedaba esperando sin fin. Lo medido en la tanda a del capítulo 2
+# (c02_p10.2, mismo tamaño y con cara): pico de 13,21 GB al decodificar, tres veces sin cierre; es
+# decir, 0,15 GB de sobra con el mismo tope. Con 0,10 el chequeo sigue dejando al menos eso libre.
+MARGEN_GB = 0.10
 # Segundos por paso a 832x1216 con CFG, medidos el 06-10 en esta máquina sin AMX (README).
 SEG_PASO = {"fp32": 42.1, "bf16": 117.2}
 SEG_VAE = 50
@@ -157,9 +162,12 @@ def gb_activaciones(prec: str, w: int, h: int, cn: bool = False) -> float:
     r = w * h / (832 * 1216)
     act = (1.05 if prec == "fp32" else 0.8) * r
     if cn:
-        act += (
-            0.6 if prec == "fp32" else 0.3
-        ) * r  # estimado: el ControlNet también calcula a tamaño completo
+        # El ControlNet también calcula a tamaño completo. Era un estimado sin medir (0,6 GB en fp32);
+        # desde el 09-10-2026 sale de la medida: c01_p1.1 (832x1216, fp32, con ControlNet) llegó a
+        # 12,77 GB al dibujar = 10,4 cargado + 1,1 de la red + 1,05 de dibujo + 0,22 del ControlNet.
+        # Se deja 0,35 (lo medido más un respiro). Con 0,6, un proceso recién arrancado (2,8 GB libres)
+        # pedía 2,85 para cargarlo y se quedaba esperando sin fin.
+        act += (0.35 if prec == "fp32" else 0.3) * r
     return act
 
 
@@ -753,6 +761,9 @@ class Motor:
         self.ip_pesos = None  # nombre del archivo de pesos cargado, o None
         self.cn_pipe = None
         rss, libre, _ = memoria()
+        self.rss_cargado = (
+            rss  # RAM con todo lo cargado y sin dibujar: lo que pase de aquí es cálculo retenido
+        )
         log(
             f"modelo cargado en {self.t_carga:.0f} s · RAM proceso {rss:.1f} GB · libre {libre:.1f} GB"
         )
@@ -762,6 +773,34 @@ class Motor:
         self.pipe = None
         liberar()
 
+    def falta(self, gb: float) -> float:
+        """Lo que hace falta de RAM nueva para DIBUJAR: se descuenta la que el proceso ya retiene de la
+        candidata anterior (la soltó pero no la devolvió al sistema, y el cálculo la vuelve a usar: así
+        se comprobó el 08-10-2026, cuatro candidatas seguidas en fp32). Sin esto, en fp32 (máquina sin
+        AMX) esperaba su propia memoria para siempre (c02_p5.2, 28 min)."""
+        liberar()
+        retenida = max(0.0, memoria()[0] - self.rss_cargado)
+        return max(0.0, gb - retenida)
+
+    def cargar_o_reiniciar(self, gb: float, que: str) -> None:
+        """Antes de CARGAR pesos (IP-Adapter, ControlNet). Esos pesos van a memoria nueva y no reusan la
+        retenida, así que no se descuenta nada. Si no alcanza y el proceso ya dibujó (retiene memoria),
+        en vez de esperar se reinicia a sí mismo: el proceso nuevo carga el modelo en segundos y retoma
+        donde iba, porque salta las candidatas ya hechas (08-10-2026: c02_p9.1 esperaba 1,6 GB para
+        el IP-Adapter con 1,3 GB libres y 1 GB retenido de la viñeta anterior)."""
+        liberar()
+        _, libre, _ = memoria()
+        if libre >= gb + MARGEN_GB:
+            return
+        retenida = max(0.0, memoria()[0] - self.rss_cargado)
+        if retenida > 0.3:  # un proceso recién reiniciado no retiene nada: no se reinicia en bucle
+            log(
+                f"AVISO MEMORIA: para {que} hacen falta ~{gb:.1f} GB y hay {libre:.1f} GB libres; el proceso retiene {retenida:.1f} GB de dibujos anteriores. Me reinicio para empezar con la memoria limpia (retomo donde iba)."
+            )
+            sys.stdout.flush()
+            os.execv(sys.executable, [sys.executable] + sys.argv)
+        asegurar_memoria(gb, que, self.espera_min)
+
     # --- IP-Adapter
     def preparar_ip(self, t: dict, a: dict) -> list | None:
         if not a["ip_adapter"]:
@@ -769,14 +808,16 @@ class Motor:
                 log("soltando el IP-Adapter (este trabajo no lo usa)")
                 self.pipe.unload_ip_adapter()
                 self.ip_pesos = None
+                self.rss_cargado -= GB_IP[self.prec]
                 liberar()
             return None
         ip = a["ip_adapter"]
         if self.ip_pesos != ip["pesos"]:
             if self.ip_pesos:
                 self.pipe.unload_ip_adapter()
+                self.rss_cargado -= GB_IP[self.prec]
                 liberar()
-            asegurar_memoria(GB_IP[self.prec], "cargar el IP-Adapter", self.espera_min)
+            self.cargar_o_reiniciar(GB_IP[self.prec], "cargar el IP-Adapter")
             asegurar_descarga(IP_REPO, "sdxl_models/" + ip["pesos"], "≈850 MB")
             fase(f"cargando IP-Adapter {ip['pesos']}")
             self.pipe.load_ip_adapter(
@@ -788,6 +829,7 @@ class Motor:
             )
             self.ip_pesos = ip["pesos"]
             rss, libre, _ = memoria()
+            self.rss_cargado += GB_IP[self.prec]
             log(
                 f"IP-Adapter cargado: {ip['pesos']} · RAM proceso {rss:.1f} GB · libre {libre:.1f} GB"
             )
@@ -800,6 +842,7 @@ class Motor:
             if self.cn_pipe is not None:
                 log("soltando el ControlNet (este trabajo no lo usa)")
                 self.cn_pipe = None
+                self.rss_cargado -= GB_CN[self.prec]
                 liberar()
             return {}
         cn = a["controlnet"]
@@ -807,7 +850,7 @@ class Motor:
             junto = " junto con el IP-Adapter" if self.ip_pesos else ""
             necesita = GB_CN[self.prec] + gb_activaciones(self.prec, t["width"], t["height"], True)
             try:
-                asegurar_memoria(necesita, f"ControlNet{junto}", self.espera_min)
+                self.cargar_o_reiniciar(necesita, f"ControlNet{junto}")
             except FaltaMemoria as e:
                 if self.prec == "fp32":
                     raise FaltaMemoria(
@@ -827,6 +870,7 @@ class Motor:
             )  # fmt: skip
             self.cn_pipe.set_progress_bar_config(disable=True)
             rss, libre, _ = memoria()
+            self.rss_cargado += GB_CN[self.prec]
             log(
                 f"ControlNet depth cargado (comparte UNet y VAE) · RAM proceso {rss:.1f} GB · libre {libre:.1f} GB"
             )
@@ -869,7 +913,7 @@ class Motor:
                 log(f"{quien}: latentes guardados ilegibles ({e}); se dibuja de nuevo")
         if lat is None:
             asegurar_memoria(
-                gb_activaciones(self.prec, t["width"], t["height"], bool(cn_kwargs)),
+                self.falta(gb_activaciones(self.prec, t["width"], t["height"], bool(cn_kwargs))),
                 f"dibujar {t['id']}",
                 self.espera_min,
             )
