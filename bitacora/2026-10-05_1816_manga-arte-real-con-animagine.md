@@ -1130,6 +1130,51 @@ Corona».**
   `vinetas_cap3.json`, `gen/trabajos_cap3_a.json` y `gen/mapas/`). Pasa al
   repositorio al cerrar el capítulo, como el 2.
 
+**10-10-2026, 02:20 a 18:50: capítulo 3, primera mitad de la tanda a. Van
+16 de 39.**
+- **Presentaciones escogidas.** Cada una es la cara del personaje para el
+  resto del capítulo; las que se reusan quedaron anotadas en
+  `refs_cap3.json`.
+  - Gengis Kan (1.2, s3121): de pie, desde abajo, gorro de piel, trenzas.
+  - Espartaco (2.1, s3133): brazos cruzados, cicatrices, mirada de
+    desconfianza.
+  - Vlad III (3.2, s3171): gorro con joyas, bigote caído, mirada fría.
+  - Sargón (4.2, s3202).
+  - Artemisia (4.3, s3211): la única de las tres con la piel curtida.
+  - Yi Sun-sin (7.2, s3292). Pega: los rasgos se leen más europeos que
+    coreanos.
+- **Las demás escogidas:** 1.1 (la fogata con el mapa, s3113), 2.3, 3.1,
+  3.3, 5.1, 5.3 y 6.3.
+  - En la 1.1, la lección del capítulo 2 funcionó: con mapa y sin la
+    frase de la fortaleza, salió la gente.
+- **El diagrama de la 3.1, trazado encima.** La IA no sabe dibujar
+  esquemas.
+  - `cap3/acabado/diagrama_arena.py` le traza a Nerea, como surcos en la
+    arena y en perspectiva, el punto (Apeiron), las doce líneas (los
+    Hermanos) y los veinte puntos (los Generales).
+  - El dibujo de la IA no cambia; la original sigue en `_gris`.
+- **A reintento** (tanda c, `cap3/reintentos_cap3.py`):
+  - Ricardo (10.1): ojos tapados como con antifaz, o un monje calvo. Se
+    reintenta con la cara a la vista.
+  - Simo (7.1): nunca salió detrás de la gente. Su cara (s3282) ya es la
+    referencia, y se reintenta con un mapa de dos espaldas adelante y él
+    al fondo.
+  - Leónidas (4.1): casco de cuernos, como un vikingo, porque la IA no
+    conoce el «casco corintio». Se le describe el casco griego.
+  - La 6.1: siempre salen dos personas, no tres. Se reintenta con un mapa
+    de tres sentados y a cada uno con su lugar en el cuadro.
+- **Quinta traba de memoria del generador, arreglada de raíz a las 07:50.**
+  - **Qué pasó:** de la 1.1 (con mapa) a la 2.3 (con cara), el generador
+    cargaba la parte de la cara con la del mapa todavía en memoria. Las
+    dos juntas no caben, y se quedó esperando sin fin.
+  - **El arreglo:** en `cap1/gen/generador.py`, `soltar_lo_que_sobra()`
+    suelta primero lo que el trabajo nuevo no usa, antes de cargar nada.
+  - Se perdieron 5 minutos.
+- Se juntaron las colas en una sola, con las tandas a, c y b en orden,
+  para que la máquina no quede quieta.
+- Hubo dos reinicios del contenedor (a las 23:43, ya anotado, y a las
+  14:55). El segundo no afectó al generador.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
