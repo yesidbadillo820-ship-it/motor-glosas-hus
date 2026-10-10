@@ -1086,6 +1086,50 @@ versión viva.**
   - Con `bash scripts/preparar_entorno_pruebas.sh`, el arreglo que trae el
     propio repositorio, quedó en VERDE: 17.606 pruebas pasan.
 
+**10-10-2026, 02:00 a 02:20: arranca el capítulo 3, «El Rey que No Pidió
+Corona».**
+- **El PR #945 sigue abierto.** No hay comentarios ni conflictos. El
+  semáforo de GitHub está rojo por el bloqueo de facturación, y ya quedó
+  comentado. Se dejaron de programar revisiones: cualquier novedad del PR
+  avisa sola.
+- **Qué tiene el capítulo:** 14 páginas y 39 viñetas. Es de respiro: los
+  veinte alrededor de una fogata, discutiendo quién manda. **Se presentan
+  quince personajes**, cada uno con su viñeta.
+- **El plan, para no gastar en retratos aparte:** la presentación escogida
+  de cada uno es su cara.
+  - Cinco vuelven a salir en el mismo capítulo: Gengis Kan, Espartaco,
+    Vlad III, Ricardo I y Simo Häyhä.
+  - Esas seis viñetas van en una tanda b, con la cara de su presentación
+    como referencia.
+  - La tanda a (33 viñetas) empieza por esas cinco presentaciones, para
+    armar la b cuanto antes.
+- **Las lecciones del capítulo 2, aplicadas desde el principio:**
+  - es de día;
+  - sin la frase de la fortaleza en las viñetas de gente;
+  - fondos borrosos donde va una cara de referencia;
+  - mapas de composición para los grupos (la fogata en p1.1, el corro
+    sobre el mapa en p12.1 y la vista aérea de los cuatro grupos en
+    p14.1), con fuerza 0,4.
+  - Los mapas usan un módulo común nuevo, `cap3/gen/mapas/prim.py`.
+- **Comprobado antes de lanzar:**
+  - `contar.py`: en ninguna viñeta el negativo es más largo que la
+    indicación;
+  - `generador.py --revisar`: acepta los 33 trabajos.
+- **Costo (avisado antes):** la tanda a son 99 candidatas, unas 34 horas,
+  y la b unas 6 más. Con reintentos como los del capítulo 2, unos dos
+  días y medio en total. Se lanzó a las 02:13.
+- **Para el autor (anotado en cada viñeta):**
+  - a Aníbal el guion le da una cicatriz en medio rostro y la ficha lo
+    hace tuerto; van las dos;
+  - Artemisia lleva el arco del guion, que su ficha no tiene;
+  - Sargón va mesopotámico, según su ficha, aunque el guion dice
+    «asiático»;
+  - a Simo se le dejó la escarcha de su ficha, aunque esté en el
+    desierto; quitarla es decisión del autor.
+- **Dónde vive por ahora:** en el taller (`scratchpad/cap3/`: `gen_cap3.py`,
+  `vinetas_cap3.json`, `gen/trabajos_cap3_a.json` y `gen/mapas/`). Pasa al
+  repositorio al cerrar el capítulo, como el 2.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
