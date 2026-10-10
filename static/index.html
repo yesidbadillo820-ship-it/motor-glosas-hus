@@ -3744,7 +3744,7 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem">
             <div>
               <label for="obj-file-entidad" style="display:block;font-size:.82rem;font-weight:600;margin-bottom:.25rem">1. Glosas de la entidad</label>
-              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, ADRES o el acta del portal VCO). Se reconoce solo. De EMSSANAR son los PDF: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
+              <div style="font-size:.72rem;color:var(--text3);margin-bottom:.35rem">El Excel que mandó la entidad (FAMISANAR, Dispensario, SAVIA, SALUD TOTAL, SANITAS, MUTUAL SER, CAPITAL SALUD, CAJACOPI, UT NORSALUD, FAMILIAR, ADRES o el acta del portal VCO). Se reconoce solo. De EMSSANAR son los PDF: se pueden marcar varios. Del ADRES se puede agregar el homologador CUPS↔SOAT.</div>
               <input type="file" id="obj-file-entidad" accept=".xlsx,.xlsm,.pdf" multiple onchange="objArchivoElegido()" style="width:100%;font-size:.8rem">
               <div id="obj-cuantos" style="font-size:.72rem;color:var(--text3);margin-top:.3rem"></div>
             </div>
@@ -4387,6 +4387,13 @@ body.dark .land-causal-chip.t-MEDICAMENTOS{color:#fca5a5}
         <div class="rad-aviso">⚠ Mande al libro solo lo que <b>no</b> haya radicado ya a mano en el portal: radicar dos veces le hace daño al hospital ante la EPS. Si ya la radicó, ábrala y use «Marcar radicada».</div>
         <div id="rad-listas"><div class="auto-vacio">Cargando…</div></div>
         <div id="rad-resultado"></div>
+        <!-- 08-10-2026: lo radicado en el servidor de radicación (Y:), pedido
+             de Yesid. Sale del índice de soportes del motor, la radicación del
+             DGH y las glosas cargadas; el trabajo va en segundo plano porque
+             listar las carpetas tarda minutos. -->
+        <div class="exp-sec" id="rad-y-sec">📊 Lo radicado en el servidor (Y:)</div>
+        <div class="malla-sub" style="max-width:980px;margin:0 0 .4rem">Cuenta lo radicado por mes, entidad y quién lo radicó (según las carpetas de Y:), con el valor del DGH; revisa el nombre de cada soporte contra la Res. 2284 de 2023 (Anexo Técnico 2) y cruza lo glosado y lo devuelto que está cargado en el motor. Tarda unos minutos: lista la carpeta de cada factura.</div>
+        <div id="rad-y"><div class="auto-vacio">Cargando…</div></div>
       </div>
     </div>
 
@@ -9484,7 +9491,7 @@ function tab(btn,id){
   if(id==='alertas') loadAlertas();
   if(id==='vencimientos') vencCargar();
   if(id==='automatizacion'){ autoCargar(); botsCargar(); pdfCargar(); visorPintar(); autoSeccion(null); }
-  if(id==='radicar'){ radicarCargar(); }
+  if(id==='radicar'){ radicarCargar(); radYCargar(); }
   if(id==='malla') mallaCargar();
   if(id==='inteligencia') intelCargar();
   if(id==='gobierno-ia') gobCargar();
@@ -11974,6 +11981,12 @@ function confirmarDatosLoteYMarcar(glosaId, factura, btn){
   return marcarFacturaRespondida(glosaId, factura, btn);
 }
 
+// 08-10-2026: los datos pendientes del resultado que se está mirando (en el
+// lote, el del concepto donde se hizo clic).
+window._faltanDe = function _faltanDe(res){
+  window._faltanDatosActuales = ((res && res.faltan_datos) || []).filter(Boolean);
+};
+
 // 07-10-2026 (pedido de Yesid: que dejen de salir NO LISTO). Un escrito al que
 // solo le falta un dato (el soporte en la carpeta, la fecha, la cifra de la
 // tarifa) ya no queda NO LISTO; pero no se marca respondido sin que el auditor
@@ -12567,6 +12580,16 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     } else {
       out += '<h3 style="margin:0 0 8px 0;color:#0369a1;">✓ Lote completado — ' + resultadosHtml.length + ' dictámenes generados</h3>';
       out += '<p style="margin:0;font-size:.85rem;color:#334155;">Cada concepto abajo tiene su propio dictamen. Haga clic en la barra para expandir/colapsar. Todos quedaron guardados en Historial / Mis Glosas.</p>';
+      // 08-10-2026 (revisión del cambio del 07-10): los conceptos listos con un
+      // dato pendiente se nombran aquí, en la tarjeta que queda fija arriba. El
+      // PDF consolidado ya no lleva los avisos del motor, así que este es el
+      // único sitio de la tarjeta que lo recuerda antes de radicar.
+      if(window._faltanDatosLote.length){
+        out += '<div style="margin:.6rem 0 0 0;padding:.55rem .75rem;background:#fef3c7;border-left:4px solid #b45309;border-radius:6px;font-size:.82rem;color:#78350f;">'
+          + '<b>Antes de radicar, complete:</b><ul style="margin:.3rem 0 0 1.1rem;padding:0;">'
+          + window._faltanDatosLote.map(function(x){ return '<li>' + escHtml(x) + '</li>'; }).join('')
+          + '</ul></div>';
+      }
     }
     out += '<p style="margin:.5rem 0 0 0;font-size:.8rem;color:#0369a1;"><b>💡 Consejo:</b> desplácese con la rueda del mouse (o Av Pág) para ver todos los dictámenes.</p>';
     // Botones de acciones del lote
@@ -12590,7 +12613,10 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // conceptos que faltan (ver BITACORA, PENDIENTE); no se promete.
     out += '<span style="font-size:.75rem;color:var(--text3);flex:1;">PDF incluye los ' + resultadosHtml.length + ' dictámenes en páginas separadas'
       + (faltaron.length ? '; NO trae los conceptos de la lista roja.'
-        : (_noListos ? '; ' + _noListos + ' dicen «NO LISTO PARA RADICAR».' : ', listo para radicar ante la EPS.')) + '</span>';
+        : (_noListos ? '; ' + _noListos + ' dicen «NO LISTO PARA RADICAR».'
+          : (window._faltanDatosLote.length
+            ? '; antes de radicar, complete lo que falta en ' + window._faltanDatosLote.length + ' concepto(s).'
+            : ', listo para radicar ante la EPS.'))) + '</span>';
     out += '</div>';
     out += '</div>';
     if(faltaron.length) out += _cajaDeLoQueFalto(faltaron);
@@ -12642,13 +12668,16 @@ async function procesarConceptosSecuencial(conceptos, idx, total, previos){
     // del último, y así se podía radicar el de otro renglón. Antes de que
     // corra el botón (fase de captura), el resultado actual pasa a ser el del
     // concepto donde se hizo clic.
+    // 08-10-2026: y los datos pendientes de ESE concepto, que son los que
+    // «Marcar respondida» pide confirmar (`confirmarDatosYMarcar`). Sin esto
+    // quedaban los del último concepto del lote.
     var _envolturaLote = area.querySelector('.batch-results-wrap');
     if(_envolturaLote){
       _envolturaLote.addEventListener('click', function(ev){
         var d = ev.target && ev.target.closest ? ev.target.closest('details[data-lote-idx]') : null;
         if(!d) return;
         var item = (window._lote_resultados || [])[+d.getAttribute('data-lote-idx')];
-        if(item && item.completo) lastResult = item.completo;
+        if(item && item.completo){ lastResult = item.completo; window._faltanDe && _faltanDe(item.completo); }
       }, true);
     }
     // Capa de Vida (ronda 32): llenar los badges de confianza.
@@ -20217,9 +20246,11 @@ function renderResult(d){
   // (qgBloqueado, qgOk), dichos arriba y con los botones a la mano.
   var _motivosVer = (d.motivos_bloqueo || []).filter(function(m){ return m; });
   var _estadoVer = qgBloqueado ? 'bloqueado' : ((qgOk && !qgFaltan.length) ? 'listo' : 'revisar');
+  // 08-10-2026: «REVISE» manda sobre «LISTO». Un dato pendiente no puede
+  // volver «✓ LISTO» un escrito cuyas citas nadie revisó (regla del 19-08).
   var _selloVer = qgBloqueado ? '⛔ NO LISTO PARA RADICAR'
-    : (qgFaltan.length ? '✓ LISTO — ANTES DE RADICAR, COMPLETE'
-      : (qgOk ? '✓ VALIDADO POR EL CONTROL DE CALIDAD' : 'REVISE EL ESCRITO ANTES DE RADICAR'));
+    : (!qgOk ? 'REVISE EL ESCRITO ANTES DE RADICAR'
+      : (qgFaltan.length ? '✓ LISTO — ANTES DE RADICAR, COMPLETE' : '✓ VALIDADO POR EL CONTROL DE CALIDAD'));
   if(!qgBloqueado && !qgOk){
     _motivosVer = [(_vc && _vc.verificado === false)
       ? 'Las citas de este escrito no se revisaron.'
@@ -26989,6 +27020,107 @@ async function radicarSubirResto(k, id){
 }
 
 // Desde el Centro de Automatización: abre esta pantalla en el Excel.
+// ── Lo radicado en el servidor (Y:) — 08-10-2026 ──────────────────────────
+var RADY = {reloj: null, fallos: 0, ultimo: null};
+async function radYCargar(){
+  var cont = document.getElementById('rad-y');
+  if(!cont) return;
+  clearTimeout(RADY.reloj);
+  try{
+    var r = await fetch('/radicacion-y/estado', {headers: authH()});
+    if(r.status === 403){ cont.innerHTML = '<div class="auto-vacio">Este informe requiere perfil de auditor o superior.</div>'; return; }
+    if(!r.ok) throw new Error('el servidor respondió ' + r.status);
+    RADY.fallos = 0;
+    radYPintar(await r.json());
+  }catch(e){
+    // Si el motor se reinicia mientras se arma el informe, la consulta falla:
+    // se sigue preguntando (cada vez más espaciado) y el botón no desaparece.
+    RADY.fallos += 1;
+    cont.innerHTML = '<div class="rad-portales" style="display:block;padding:.6rem .8rem">'
+      + '<div>No se pudo consultar el informe: ' + escHtml(e.message) + '. Se vuelve a intentar solo.</div>'
+      + '<div style="margin-top:.5rem"><button class="btn btn-primary btn-sm" onclick="radYGenerar()">📊 Generar informe</button></div></div>';
+    if(RADY.ultimo === 'GENERANDO') RADY.reloj = setTimeout(radYCargar, Math.min(30000, 4000 * RADY.fallos));
+  }
+}
+function radYPintar(e){
+  var cont = document.getElementById('rad-y');
+  if(!cont) return;
+  var h = '<div class="rad-portales" style="display:block;padding:.6rem .8rem">';
+  var generando = e.estado === 'GENERANDO';
+  if(generando){
+    h += '<div>⏳ <b>Armando el informe…</b> ' + escHtml(e.avance || '') + '</div>';
+    h += '<div class="malla-sub">Lo pidió ' + escHtml(e.pedido_por || '') + '. Puede seguir trabajando: esta sección se actualiza sola.</div>';
+  }else if(e.estado === 'ERROR' || e.estado === 'INTERRUMPIDO'){
+    h += '<div style="color:var(--sds-danger,#b42318)">❌ ' + (e.estado === 'INTERRUMPIDO' ? '' : 'No se pudo armar: ') + escHtml(e.error || '') + '</div>';
+  }else if(e.estado === 'LISTO' && e.resumen){
+    var x = e.resumen;
+    var n = function(v){ return (Number(v) || 0).toLocaleString('es-CO'); };
+    h += '<div>✓ ' + escHtml(e.avance || 'Listo') + '</div>';
+    // El recorrido que pidió Yesid el 08-10-2026: de las radicadas, cuántas
+    // se glosaron, cuántas se ratificaron y cuántas se devolvieron.
+    var z = !!x.notificaciones_leidas;
+    var pasos = [
+      ['Radicadas', x.facturas, x.valor_radicado],
+      ['glosadas', z ? x.glosadas_notif : x.glosadas, z ? x.glosado_notif : x.glosado],
+      ['ratificadas', z ? x.ratificadas_notif : x.ratificadas, z ? x.ratificado_notif : x.ratificado],
+      ['devueltas', z ? x.devueltas_notif : x.devueltas, z ? x.valor_devuelto_notif : x.valor_devuelto]
+    ];
+    h += '<div style="margin-top:.35rem;font-size:1rem">' + pasos.map(function(p){
+      return escHtml(p[0]) + ' <b>' + n(p[1]) + '</b> <span class="malla-sub">(' + fmtCOP(p[2]) + ')</span>';
+    }).join(' → ') + '</div>';
+    h += '<div class="malla-sub">Cuáles son, en las hojas GLOSADAS, RATIFICADAS y DEVUELTAS del Excel · glosas según ' + (z ? 'las notificaciones de Z:' : 'lo cargado en el motor') + '.</div>';
+    if(!z){
+      h += '<div style="color:var(--sds-warning,#b54708)">⚠ No se leyeron las notificaciones de Z: ' + escHtml(x.notificaciones_motivo || '') + ' El glosado y devuelto que sale es solo lo cargado en el motor.</div>';
+    }
+    h += '<div class="malla-sub"><b>Además:</b> ' + n(x.sin_dgh) + ' sin dato en el DGH · ' + n(x.fuera_de_plazo) + ' radicadas después de 22 días hábiles · ' + n(x.con_nombres_malos) + ' con soportes mal nombrados'
+      + (x.fuera_del_periodo ? ' · ' + n(x.fuera_del_periodo) + ' fuera de las carpetas de mes (aparte, no se suman)' : '') + '</div>';
+  }
+  RADY.ultimo = e.estado;
+  if(e.archivo && !generando){
+    var fecha = e.archivo_fecha ? new Date(e.archivo_fecha).toLocaleString('es-CO') : '';
+    h += '<div style="margin-top:.4rem">Último Excel: <b>' + escHtml(e.archivo) + '</b> ' + (fecha ? '(' + escHtml(fecha) + ')' : '') + '</div>';
+  }else if(!generando){
+    h += '<div class="malla-sub">Todavía no se ha generado ningún informe.</div>';
+  }
+  h += '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.5rem">';
+  h += '<button class="btn btn-primary btn-sm" ' + (generando ? 'disabled' : '') + ' onclick="radYGenerar()">' + (generando ? 'Generando…' : '📊 Generar informe') + '</button>';
+  if(e.archivo && !generando) h += '<button class="btn btn-ghost btn-sm" onclick="radYDescargar()">⬇ Descargar el Excel</button>';
+  h += '</div></div>';
+  cont.innerHTML = h;
+  clearTimeout(RADY.reloj);
+  if(generando) RADY.reloj = setTimeout(radYCargar, 4000);
+}
+async function radYGenerar(){
+  try{
+    var r = await fetch('/radicacion-y/generar', {method: 'POST', headers: authH()});
+    if(!r.ok){
+      var d = await r.json().catch(function(){ return {}; });
+      throw new Error(d.detail || ('el servidor respondió ' + r.status));
+    }
+    radYPintar(await r.json());
+  }catch(e){
+    toast('No se pudo arrancar el informe', e.message, 'error');
+  }
+}
+async function radYDescargar(){
+  try{
+    var r = await fetch('/radicacion-y/descargar', {headers: authH()});
+    if(!r.ok){
+      var d = await r.json().catch(function(){ return {}; });
+      throw new Error(d.detail || ('el servidor respondió ' + r.status));
+    }
+    var blob = await r.blob();
+    var nombre = (r.headers.get('content-disposition') || '').match(/filename="?([^";]+)"?/);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nombre ? nombre[1] : 'INFORME_RADICACION_Y.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 5000);
+  }catch(e){
+    toast('No se pudo descargar el informe', e.message, 'error');
+  }
+}
+
 function radicarIrAlExcel(){
   navReporte('radicar');
   setTimeout(function(){
@@ -28045,63 +28177,17 @@ function cerrarModal(){
 // Ronda 50 · Bug #1: PDF visible desde el modal verDictamen
 // (Historial + Mis Glosas → click en glosa → modal abre con dictamen).
 // Reusa la misma plantilla institucional de imprimirDictamen().
+// 08-10-2026 (revisión del cambio del 07-10). El botón «📄 PDF» del detalle de
+// la glosa armaba el papel en el navegador con el dictamen crudo: salían el
+// «⛔ NO RADICAR TODAVÍA», «LÉALO COMO EL AUDITOR» y los demás avisos internos,
+// bajo el membrete del hospital y la firma de Cartera. Ahora pide el mismo PDF
+// radicable del servidor que el botón del resultado (un solo generador).
 function imprimirDictamenModal(){
-  var body = document.getElementById('modal-body');
-  if(!body){ return; }
-  var dictamenHtml = body.innerHTML || '';
-  var g = CURRENT_GLOSA_DATA || {};
-  var codigo = g.codigo_glosa || '—';
-  var eps = g.eps || '—';
-  var factura = g.factura || '—';
-  var cups = g.cups_servicio || '—';
-  var paciente = g.paciente || '—';
-  var valorObj = g.valor_objetado || 0;
-  var fechaDoc = new Date().toLocaleDateString('es-CO',{year:'numeric',month:'long',day:'numeric'});
-  var w = window.open('', '_blank');
-  if(!w){ toast('Bloqueado','Permite pop-ups para descargar el PDF','warning'); return; }
-  var html = '<!DOCTYPE html><html lang="es" translate="no"><head><meta charset="utf-8"><meta name="google" content="notranslate">'
-    + '<title>Dictamen Glosa #' + (CURRENT_GLOSA_ID||'') + ' · ESE HUS</title>'
-    + '<style>'
-    + '@page{size:letter;margin:20mm 18mm}'
-    + 'body{font-family:Georgia,"Times New Roman",serif;font-size:11pt;line-height:1.55;color:#111;margin:0;padding:0}'
-    + '.hdr{border-bottom:3px double #1e3a8a;padding-bottom:14px;margin-bottom:18px}'
-    + '.hdr h1{font-size:15pt;color:#1e3a8a;margin:0 0 4px}'
-    + '.hdr h2{font-size:11pt;color:#555;margin:0;font-weight:400}'
-    + '.meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;font-size:10pt;padding:10px 14px;background:#f1f5f9;border-left:4px solid #1e3a8a;margin-bottom:18px}'
-    + '.meta b{color:#334155}'
-    + '.dict{text-align:justify;font-size:11pt}'
-    + '.dict p{margin:0 0 10px}'
-    + '.dict h1,.dict h2,.dict h3,.dict h4{color:#1e3a8a;margin-top:14px}'
-    + '.firma{margin-top:60px;border-top:1px solid #333;width:300px;padding-top:6px;font-size:9.5pt}'
-    + '.pie{margin-top:24px;border-top:1px solid #ccc;padding-top:10px;font-size:8.5pt;color:#64748b;text-align:center}'
-    + '@media print{.no-print{display:none}}'
-    + '.no-print{position:fixed;top:10px;right:10px;background:#1e40af;color:#fff;padding:8px 14px;border-radius:6px;border:0;cursor:pointer;font-family:Arial;font-size:11pt}'
-    + '</style></head><body>'
-    + '<button class="no-print" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>'
-    + '<div class="hdr">'
-    +   '<h1>ESE HOSPITAL UNIVERSITARIO DE SANTANDER</h1>'
-    +   '<h2>Área de Cartera — Dictamen de Respuesta a Glosa</h2>'
-    + '</div>'
-    + '<div class="meta">'
-    +   '<div><b>Glosa #:</b> ' + (CURRENT_GLOSA_ID||'—') + '</div>'
-    +   '<div><b>Fecha dictamen:</b> ' + fechaDoc + '</div>'
-    +   '<div><b>Entidad pagadora:</b> ' + _h(eps) + '</div>'
-    +   '<div><b>Factura:</b> ' + _h(factura) + '</div>'
-    +   '<div><b>Código glosa:</b> ' + _h(codigo) + '</div>'
-    +   '<div><b>CUPS:</b> ' + _h(cups) + '</div>'
-    +   '<div><b>Paciente:</b> ' + _h(paciente) + '</div>'
-    +   '<div><b>Valor objetado:</b> ' + fmtCOP((valorObj||0)) + '</div>'
-    + '</div>'
-    + '<div class="dict">' + dictamenHtml + '</div>'
-    + '<div class="firma">Firma autorizada ESE HUS — Área de Cartera</div>'
-    + '<div class="pie">'
-    +   'Carrera 33 No. 28-126 · Bucaramanga, Santander · Tel. (607) 691 2010<br>'
-    +   'cartera@hus.gov.co · glosasydevoluciones@hus.gov.co · NIT 900.006.037-4'
-    + '</div>'
-    + '</body></html>';
-  w.document.write(html);
-  w.document.close();
-  setTimeout(function(){ try{ w.focus(); }catch(_){} }, 300);
+  if(!CURRENT_GLOSA_ID){
+    toast('No hay PDF', 'Abra la glosa desde Mis glosas para descargar su PDF radicable.', 'warning');
+    return;
+  }
+  return descargarPdfRespuesta(CURRENT_GLOSA_ID);
 }
 
 function copiarDictamenModal(){

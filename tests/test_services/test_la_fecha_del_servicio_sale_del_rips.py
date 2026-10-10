@@ -330,7 +330,13 @@ async def test_sin_rips_todo_sigue_como_antes(monkeypatch):
     # Desde el 07-10 la ficha nombra el contrato vencido sin darle una orden al
     # auditor dentro del papel («VERIFICAR LA FECHA DEL SERVICIO ANTES DE
     # RADICAR»); que falta la fecha lo avisa el motor aparte, en las de tarifa.
-    assert "VIGENCIA TERMINADA" in prompt
+    # 09-10-2026 (batería 71cab92a, C07): la ficha sigue en el recuadro del
+    # papel, pero a la IA ya no le llega como dato para afirmar: sin la fecha
+    # no se sabe qué contrato regía.
+    from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
+
+    assert "VIGENCIA TERMINADA" not in prompt
+    assert NO_AFIRMAR_SIN_FECHA in prompt
     assert "VIGENCIA TERMINADA" in _texto(r)
     assert "VERIFICAR LA FECHA DEL SERVICIO" not in _texto(r)
     assert "RIPS del expediente" not in _revisado(r)

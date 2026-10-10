@@ -185,8 +185,8 @@ def main() -> int:
         import organizar_cargue_masivo_coosalud as org
     except ImportError as exc:
         print(f"\n  ERROR: falta un archivo junto a este script: {exc}")
-        print("  Deben estar los 3 juntos: coosalud_todo.py,")
-        print("  organizar_cargue_masivo_coosalud.py y consolidar_coosalud.py")
+        print("  Deben estar juntos: coosalud_todo.py, organizar_cargue_masivo_coosalud.py,")
+        print("  consolidar_coosalud.py, _dinero.py y verificar_objeciones_dgh.py")
         return 1
 
     zip_path = elegir_zip()
@@ -233,8 +233,10 @@ def main() -> int:
     print("   LISTO. Resultados en:")
     print(f"   {consolidados}")
     print("   Hay una carpeta por LOTE (max 300 facturas), cada una con su")
-    print("   OBJECIONES para subir a DGH por separado. Lo que DGH no acepta")
-    print('   queda aparte en "REVISAR (no van en el cargue)".')
+    print("   OBJECIONES para subir a DGH por separado. Antes de subir, mire que")
+    print("   cada lote diga VERIFICADO ... VERDE y confirme en el archivo")
+    print('   "REVISAR (no van en el cargue)" las hojas COMPLETADOS y REUBICADOS:')
+    print("   esos renglones SI van en el OBJECIONES. Lo de NO_INCLUIDOS no va.")
     print("=" * 72)
     try:
         os.startfile(consolidados)  # abre la carpeta en el Explorador (solo Windows)

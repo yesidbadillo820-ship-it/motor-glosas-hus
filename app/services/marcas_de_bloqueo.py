@@ -53,6 +53,11 @@ MARCAS_DE_BLOQUEO = (
         "NIEGA UN COBRO DOBLE SIN PRUEBA",
         "Niega el cobro doble que precisa la entidad sin un registro que lo pruebe",
     ),
+    # 09-10-2026 (batería 71cab92a, N19; decisión de Yesid: «REVISAR + NO LISTO»).
+    (
+        "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
+        "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe",
+    ),
     (
         "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
         "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
@@ -69,11 +74,14 @@ MARCAS_DE_BLOQUEO = (
         "COMPLETE LA CUENTA DE TARIFA ANTES DE RADICAR",
         "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
     ),
-    # El título que tenía el mismo aviso hasta el 07-10: sigue en los dictámenes
-    # guardados en la base, y el lote y la confianza los vuelven a leer.
+    # 08-10-2026 (revisión del 07-10): el recuadro rojo de antes sigue para el
+    # caso en que el motor SÍ hizo la cuenta con el contrato vigente y le da la
+    # razón a la entidad. Ese escrito pide el 100 % contra la cuenta del motor:
+    # es un defecto, no un dato que falta. Es también el título de los
+    # dictámenes guardados antes del 07-10, que se siguen leyendo igual.
     (
         "EL MOTOR HIZO LA CUENTA Y EL ESCRITO NO LA MUESTRA",
-        "Falta la cuenta de tarifa: el motor no la pudo hacer con un contrato vigente",
+        "El motor liquidó el CUPS y el escrito no exhibe ninguna de esas cifras",
     ),
     # 15-09-2026 — LA MADRE DE TODAS. Un escrito puede tener las normas bien, las
     # citas verificadas y el sello verde, y perder la glosa igual porque no

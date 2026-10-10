@@ -237,7 +237,9 @@ class TestAutoCriticaReusaOverride:
         # 05-08-2026: al sumar el relleno de marcadores post-refinamiento,
         # la llamada quedó más lejos del log y la ventana de 2500 ya no la
         # alcanzaba. La prueba mide vecindad de código, no distancia exacta.
-        ventana = src[max(0, idx_refinado_log - 4000) : idx_refinado_log + 500]
+        # 08-10-2026: otra vez, la guarda que impide que la reescritura meta
+        # citas inventadas quedó entre la llamada y el log.
+        ventana = src[max(0, idx_refinado_log - 6000) : idx_refinado_log + 500]
         assert "modelo_override=_modelo_override" in ventana
 
 

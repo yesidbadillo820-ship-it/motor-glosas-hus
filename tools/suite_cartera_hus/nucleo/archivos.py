@@ -11,6 +11,7 @@ nucleo.archivos — Utilidades de archivos para la Suite Cartera HUS.
 import os
 import re
 import shutil
+import time
 import zipfile
 
 # ---------------------------------------------------------------- tipo real
@@ -113,6 +114,13 @@ def extraer_zip_recursivo(ruta_zip, carpeta_destino, log=print):
                         os.makedirs(os.path.dirname(destino), exist_ok=True)
                         with z.open(info) as origen, open(destino, "wb") as salida:
                             shutil.copyfileobj(origen, salida)
+                        # Conserva la fecha que trae el ZIP: con la de hoy, una
+                        # base DGH vieja parecería la más nueva del PC.
+                        try:
+                            ts = time.mktime(info.date_time + (0, 0, -1))
+                            os.utime(destino, (ts, ts))
+                        except (OverflowError, ValueError, OSError):
+                            pass
                         if tipo_real(destino) == "zip":
                             stem = os.path.splitext(os.path.basename(destino))[0]
                             siguientes.append(

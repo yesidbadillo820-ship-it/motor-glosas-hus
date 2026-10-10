@@ -305,15 +305,20 @@ _BLOQUEO_DE_CITAS = re.compile(r"hallazgo.{0,6}GRAVE", re.IGNORECASE)
 
 
 def _bloqueos(resultado: dict) -> list[str]:
-    from app.services.glosa_service import _bloqueos_para_radicar
+    """Los defectos que dejan el escrito NO LISTO, sin los datos que faltan.
 
-    return [
-        b
-        for b in _bloqueos_para_radicar(
-            resultado.get("dictamen") or "", resultado.get("verificacion_citas")
-        )
-        if not _BLOQUEO_DE_CITAS.search(b)
-    ]
+    08-10-2026: desde el 07-10 un dato que completa el auditor (el soporte, la
+    fecha, la cifra de la tarifa) no es NO LISTO (`marcas_de_bloqueo`). Contado
+    como bloqueo, un escrito que pasó de NO LISTO a «listo con un dato» salía
+    PEOR en la repetición.
+    """
+    from app.services.glosa_service import _bloqueos_para_radicar
+    from app.services.marcas_de_bloqueo import separar_datos_y_defectos
+
+    defectos, _datos = separar_datos_y_defectos(
+        _bloqueos_para_radicar(resultado.get("dictamen") or "", resultado.get("verificacion_citas"))
+    )
+    return [b for b in defectos if not _BLOQUEO_DE_CITAS.search(b)]
 
 
 def _issues(verificacion: Any) -> list[dict]:

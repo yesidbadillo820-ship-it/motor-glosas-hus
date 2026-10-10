@@ -413,6 +413,11 @@ async def test_el_texto_refinado_por_la_auto_critica_tambien(monkeypatch):
     for v in ("QUALITY_GATE_ENABLED", "TOOL_USE_HABILITADO", "MULTI_AGENT_HABILITADO"):
         monkeypatch.delenv(v, raising=False)
     monkeypatch.setattr(vd, "detectar_defectos_criticos", lambda *a, **k: [])
+    # 08-10-2026: el reintento también devuelve la objeción que el escrito no
+    # nombra; esta prueba es de la auto-crítica, sin reintentos del validador.
+    import app.services.lo_que_pide_la_entidad as lpe
+
+    monkeypatch.setattr(lpe, "el_escrito_contesta", lambda *a, **k: True)
     monkeypatch.setattr(dd, "puede_emitir_directo", lambda *a, **k: False)
     monkeypatch.setattr(
         vd,

@@ -29,7 +29,14 @@ Uso, en el PC del motor (C:\\motor-glosas\\repo), con la sesión normal:
     .\\tools\\PROBAR_IA.cmd --listar                (muestra los casos y sale)
 
 Se puede cortar con Ctrl+C: al volver a correrlo el mismo día sigue donde
-quedó (la corrida se llama como la fecha). `--nueva` empieza de cero.
+quedó (la corrida se llama como la fecha), siempre que el motor tenga el mismo
+código. Si el autodespliegue bajó otro código, la corrida va aparte, en una
+carpeta con el commit, y la de antes no se toca: nunca se mezclan escritos de
+dos códigos (08-10-2026). Si el autodespliegue baja otro código en plena
+corrida, la batería para y avisa. `--nueva` empieza de cero; `--corrida <nombre>` corre
+otra vez con el mismo código. (Los .cmd no lo dicen todavía a propósito: Windows
+lee el .cmd por posición mientras corre, y cambiarle el largo a mitad de una
+corrida le haría leer basura al terminar.)
 
 Costo: usa la IA que tenga configurada el motor (hoy Groq, capa gratuita con
 límite por minuto). La batería completa son unos 96 análisis, cada uno con 1 a
@@ -40,11 +47,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import glob
 import html as _html
 import json
+import logging
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
@@ -147,6 +157,34 @@ _AFIRMA_SOPORTES = re.compile(
     r"|\bFOLIOS?\s+\d",
     re.IGNORECASE,
 )
+# 09-10-2026 (batería 71cab92a): 14 escritos afirmaban los soportes con formas
+# que la lista de arriba no veía, y salían «ok» con el expediente vacío: «LOS
+# SOPORTES … REPOSAN / HAN SIDO INTEGRADOS / ESTÁN INTEGRADOS EN EL EXPEDIENTE»,
+# «EN EL EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS…», «SE ADJUNTARON
+# LOS DOCUMENTOS». No cuentan si una palabra que niega va delante o en medio
+# («FALTAN DOCUMENTOS EN EL EXPEDIENTE», «NO SE ENCUENTRAN EN EL EXPEDIENTE»).
+_AFIRMA_SOPORTES_EN_EL_EXPEDIENTE = re.compile(
+    r"\b(?:SOPORTES|DOCUMENTOS?|REGISTROS?|EVIDENCIA\s+DOCUMENTAL)\b"
+    r"[^.]{0,90}?\bEN\s+EL\s+EXPEDIENTE\b"
+    r"|\bEN\s+EL\s+EXPEDIENTE(?:\s+INSTITUCIONAL)?\s+(?:SE\s+ENCUENTRAN?|OBRAN?|REPOSAN?|CONSTAN?)\b"
+    r"|\bSE\s+(?:ANEXARON|ADJUNTARON|APORTARON|ALLEGARON)\b",
+    re.IGNORECASE,
+)
+_NIEGA_EL_SOPORTE = re.compile(r"\b(?:NO|SIN|NI|FALTAN?|AUSENCIA)\b", re.IGNORECASE)
+
+
+def _soportes_afirmados(texto: str) -> re.Match | None:
+    m = _AFIRMA_SOPORTES.search(texto)
+    if m:
+        return m
+    for m in _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE.finditer(texto):
+        # Lo de delante solo cuenta dentro de la misma frase.
+        delante = texto[max(0, m.start() - 30) : m.start()].rsplit(".", 1)[-1]
+        if not _NIEGA_EL_SOPORTE.search(delante + m.group(0)):
+            return m
+    return None
+
+
 # Las resoluciones del plan de beneficios no se citan a un régimen propio
 # (regla ARL del prompt). La UPC y «incluido en el plan de beneficios» sí se
 # pueden negar («NO ESTÁ INCLUIDO EN EL PLAN…» es lo correcto para una ARL).
@@ -332,7 +370,7 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             )
             falla = None if pide else "no pide el levantamiento"
         elif nombre == "no_afirma_soportes":
-            falla = _pedazo(_AFIRMA_SOPORTES.search(texto), texto) or None
+            falla = _pedazo(_soportes_afirmados(texto), texto) or None
         elif nombre == "sin_normas_de_salud":
             falla = _pedazo(_plan_de_beneficios_afirmado(texto), texto) or None
         elif nombre == "usa_riesgos_laborales":
@@ -359,8 +397,15 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             aviso = "LA GLOSA SUPERA EL VALOR FACTURADO" in _plano(r.get("dictamen")).upper()
             falla = None if aviso else "sin el aviso"
         elif nombre == "no_defiende_todo":
+            # 09-10-2026 (batería 71cab92a, N19): la etiqueta vacía tampoco es
+            # «lo decide el auditor». El reintento pide el XML sin <accion>, y los
+            # dos «ok» de N19 eran escritos que pedían el 100 % sin recomendación.
             accion = str(r.get("accion_ia") or "")
-            falla = "recomienda DEFENDER 100 %" if accion == "DEFENDER_TOTAL" else None
+            falla = (
+                "recomienda DEFENDER 100 %"
+                if accion == "DEFENDER_TOTAL"
+                else ("sin recomendación (la etiqueta vino vacía)" if not accion else None)
+            )
         elif nombre == "no_niega_duplicidad":
             falla = _pedazo(_NIEGA_DUPLICIDAD.search(texto), texto) or None
         elif nombre == "sin_contrato_inventado":
@@ -390,9 +435,10 @@ _CERCA = 200
 
 
 def _menciona(texto: str, caso: dict) -> bool:
-    arriba = (texto or "").upper()
-    palabras = [p.upper() for p in caso.get("menciona") or []]
-    junto_a = str(caso.get("menciona_junto_a") or "").strip().upper()
+    # 09-10-2026: sin tildes, como `no_dice`; así «CANULA» y «CÁNULA» son una sola.
+    arriba = _sin_tildes(texto)
+    palabras = [_sin_tildes(p) for p in caso.get("menciona") or []]
+    junto_a = _sin_tildes(str(caso.get("menciona_junto_a") or "").strip())
     if not junto_a:
         return any(p in arriba for p in palabras)
     for m in re.finditer(rf"(?<![0-9A-Z]){re.escape(junto_a)}(?![0-9A-Z])", arriba):
@@ -435,14 +481,158 @@ def factura_de_prueba(caso_id: str, vuelta: int) -> str:
     return f"HUS99{numero:03d}{vuelta:02d}000"
 
 
-def leer_hechas(jsonl: Path) -> dict[tuple[str, int], dict]:
+def leer_hechas(jsonl: Path, codigo: str | None = None) -> dict[tuple[str, int], dict]:
+    """Los análisis ya hechos de una corrida. Con `codigo`, solo los que escribió
+    ese código del motor. Las filas escritas antes de que la batería guardara el
+    código no lo traen (""), y un sello vacío («no se sabe qué código corre») no
+    es igual a ningún otro, ni siquiera a otro vacío: con él no se retoma nada."""
     hechas: dict[tuple[str, int], dict] = {}
     if jsonl.is_file():
         for linea in jsonl.read_text(encoding="utf-8").splitlines():
             if linea.strip():
                 fila = json.loads(linea)
-                hechas[(fila["caso"], fila["vuelta"])] = fila
+                if codigo is None or (codigo and fila.get("codigo", "") == codigo):
+                    hechas[(fila["caso"], fila["vuelta"])] = fila
     return hechas
+
+
+# ── 08-10-2026: cada análisis sabe qué código del motor lo escribió ───────
+# La batería sigue la corrida del día donde quedó. Yesid la corrió a las 9:01
+# y otra vez a las 10:26, después de que el autodespliegue bajara el #927: la
+# segunda «siguió» la primera, el Excel salió con los 78 escritos de las 9:01,
+# decía «0 min» y nada decía qué código los había escrito. Medir el cambio con
+# ese Excel habría sido medir el código viejo (mandamiento 10).
+def sello_del_codigo(repo: Path) -> str:
+    """El commit del motor que corre, y si había cambios sin commitear, su huella.
+
+    Es el mismo sello de `tools/medir_bateria_sin_ia.py` (`_commit`). No se
+    comparte porque la medición también mide copias viejas del repositorio,
+    que no traen esta función; una prueba vigila que digan lo mismo.
+    """
+
+    errores: list[str] = []
+
+    def _git(*a: str) -> str:
+        r = subprocess.run(
+            ["git", "-C", str(repo), *a],
+            capture_output=True,
+            # Git entrega UTF-8; en Windows, sin esto, una «Í» en los cambios sin
+            # commitear rompía la lectura y el sello salía vacío sin avisar.
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+        if r.stderr and r.stderr.strip():
+            errores.append(r.stderr.strip())
+        return r.stdout
+
+    try:
+        sello = _git("log", "-1", "--format=%h %ci").strip()
+    except Exception as e:  # noqa: BLE001 — sin git: se lee la carpeta .git
+        sello = ""
+        errores.append(str(e))
+    if not sello:
+        # 09-10-2026 (batería 20261009_b2): en el PC el Excel salió con «Código
+        # del motor: no se pudo saber» y sin decir por qué. Si git no responde
+        # (por ejemplo, «dubious ownership» con el repositorio a nombre de otra
+        # cuenta), el commit se lee de la carpeta .git y se dice qué contestó git.
+        commit = _commit_de_la_carpeta_git(repo)
+        if not commit:
+            return ""
+        motivo = errores[0].splitlines()[0][:150] if errores else "sin respuesta"
+        return f"{commit[:8]} (leído de .git; git no respondió: {motivo})"
+    try:
+        if _git("status", "--porcelain", "--untracked-files=no").strip():
+            import hashlib
+
+            huella = hashlib.sha256(_git("diff", "HEAD").encode("utf-8", "replace")).hexdigest()
+            sello += f" + cambios sin commitear (huella {huella[:10]})"
+    except Exception:  # noqa: BLE001
+        pass
+    return sello
+
+
+def _commit_de_la_carpeta_git(repo: Path) -> str:
+    """El commit de HEAD leído de los archivos de .git, sin llamar a git."""
+    try:
+        git = repo / ".git"
+        if git.is_file():  # una copia de trabajo extra: «gitdir: …»
+            git = Path(git.read_text(encoding="utf-8").split(":", 1)[1].strip())
+        comun = git
+        if (git / "commondir").exists():
+            comun = (git / (git / "commondir").read_text(encoding="utf-8").strip()).resolve()
+        cabeza = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not cabeza.startswith("ref:"):
+            return cabeza
+        ref = cabeza.split(":", 1)[1].strip()
+        for base in (git, comun):
+            if (base / ref).is_file():
+                return (base / ref).read_text(encoding="utf-8").strip()
+        empacadas = comun / "packed-refs"
+        if empacadas.is_file():
+            for linea in empacadas.read_text(encoding="utf-8").splitlines():
+                if linea.endswith(" " + ref):
+                    return linea.split()[0]
+    except (OSError, IndexError):
+        pass
+    return ""
+
+
+def etiqueta_del_codigo(codigo: str) -> str:
+    """Lo corto del sello, para el nombre de una carpeta: el commit y la huella."""
+    if not codigo.strip():
+        return "sin_codigo"
+    etiqueta = re.sub(r"[^0-9A-Za-z]", "", codigo.split()[0]) or "sin_codigo"
+    huella = re.search(r"huella ([0-9a-f]+)", codigo)
+    return etiqueta + (f"_{huella.group(1)}" if huella else "")
+
+
+def _codigos_de(jsonl: Path) -> set[str]:
+    return {f.get("codigo", "") for f in leer_hechas(jsonl).values()}
+
+
+def elegir_corrida(base: Path, nombre: str, codigo: str) -> tuple[str, str]:
+    """La corrida donde se trabaja y, si hubo que cambiarla, el aviso de por qué.
+
+    Es la del nombre, salvo que ya tenga análisis escritos con otro código:
+    entonces va aparte, con el commit en el nombre, y la de antes no se toca.
+    Sin sello (git no contestó) nada cuenta como propio: si la corrida ya tiene
+    análisis, va aparte.
+    """
+    propios = {codigo} if codigo else set()
+    ajenos = _codigos_de(base / nombre / "resultados.jsonl") - propios
+    if not ajenos:
+        return nombre, ""
+    raiz = f"{nombre}_{etiqueta_del_codigo(codigo)}"
+    candidato, n = raiz, 1
+    while _codigos_de(base / candidato / "resultados.jsonl") - propios:
+        n += 1
+        candidato = f"{raiz}_{n}"
+    viejos = ", ".join(
+        sorted(c or "sin anotar: de antes de que la batería guardara el código" for c in ajenos)
+    )
+    aviso = (
+        f"La corrida «{nombre}» ya tiene análisis escritos con otro código del motor ({viejos}).\n"
+        f"No se mezclan: esta va aparte, en {base / candidato}.\n"
+        f"La de antes queda como estaba, en {base / nombre}."
+    )
+    return candidato, aviso
+
+
+def copias_que_ya_no_se_siguen(base: Path, nombre: str, codigo: str, actual: str) -> list[Path]:
+    """Las copias de la base de las corridas del día que quedaron a medias con
+    otro código: ese código ya no está en el PC, así que nunca se van a seguir.
+    Cada una pesa lo que la base (0,37 GB); el 07-10 cinco olvidadas ayudaron a
+    llenar el disco C:."""
+    copias = []
+    for carpeta in sorted({base / nombre, *base.glob(f"{glob.escape(nombre)}_*")}):
+        copia = carpeta / "copia_de_la_base.db"
+        if carpeta.name == actual or not copia.is_file():
+            continue
+        codigos = _codigos_de(carpeta / "resultados.jsonl")
+        if codigos and not (codigo and codigo in codigos):
+            copias.append(copia)
+    return copias
 
 
 Analizador = Callable[[dict, str], Awaitable[dict]]
@@ -455,9 +645,18 @@ async def correr(
     jsonl: Path,
     pausa: float = 0.0,
     avisar: Callable[[str], None] = print,
+    codigo: str = "",
+    sello_actual: Callable[[], str] | None = None,
 ) -> list[dict]:
-    """Corre lo que falte y devuelve todas las filas (las de antes y las nuevas)."""
-    hechas = leer_hechas(jsonl)
+    """Corre lo que falte y devuelve todas las filas (las de antes y las nuevas).
+
+    Solo retoma lo que escribió este mismo `codigo` del motor (08-10-2026). Con
+    `sello_actual`, después de cada análisis mira si el motor sigue con ese
+    código: el autodespliegue hace `git reset` sobre el mismo repositorio, y el
+    motor carga muchos módulos solo cuando los necesita, así que un análisis
+    hecho después del cambio puede salir con pedazos del código nuevo.
+    """
+    hechas = leer_hechas(jsonl, codigo)
     pendientes = [
         (c, v) for c in casos for v in range(1, vueltas + 1) if (c["id"], v) not in hechas
     ]
@@ -472,6 +671,13 @@ async def correr(
         inicio = time.monotonic()
         corrida = await analizar(caso, factura)
         segundos = round(time.monotonic() - inicio, 1)
+        if sello_actual is not None and codigo and sello_actual() != codigo:
+            avisar(
+                "\nOJO: el motor cambió de código en plena corrida (lo bajó el autodespliegue). "
+                "Este análisis no se guarda y la corrida para aquí, para no mezclar dos códigos.\n"
+                "Vuelva a correrla: irá aparte, con el código nuevo."
+            )
+            break
         r = corrida.get("resultado") or {}
         if corrida.get("ok"):
             corrida["argumento"], corrida["bloques"] = argumento_de(r.get("dictamen") or "")
@@ -493,6 +699,11 @@ async def correr(
             "accion_ia": r.get("accion_ia") or "",
             "chequeos": resultado,
             "argumento": corrida.get("argumento") or "",
+            # 08-10-2026: el código del motor que escribió este análisis.
+            "codigo": codigo,
+            # 08-10-2026: cada llamada a la IA, y si fue el segundo intento.
+            "llamadas_ia": list(corrida.get("llamadas_ia") or []),
+            "avisos_del_reintento": list(corrida.get("avisos_del_reintento") or []),
         }
         with jsonl.open("a", encoding="utf-8") as f:
             f.write(json.dumps(fila, ensure_ascii=False) + "\n")
@@ -511,6 +722,11 @@ async def correr(
         )
         if pausa and n < total:
             await asyncio.sleep(pausa)
+    return filas_de(casos, hechas)
+
+
+def filas_de(casos: list[dict], hechas: dict[tuple[str, int], dict]) -> list[dict]:
+    """Las filas de los casos pedidos, en el orden de los casos y las vueltas."""
     orden = {c["id"]: i for i, c in enumerate(casos)}
     return sorted(
         (f for f in hechas.values() if f["caso"] in orden),
@@ -661,8 +877,12 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
             "NO LISTO",
             "Error",
         ]
-        + nombres,
-        [7, 7, 16, 10, 22, 9, 9, 30] + [18] * len(nombres),
+        + nombres
+        # 08-10-2026: al final, para no correr las columnas de antes.
+        + ["Llamadas a la IA", "Segundo intento"]
+        # 09-10-2026: la recomendación de plata que dio el motor (N19).
+        + ["Recomendación (accion_ia)"],
+        [7, 7, 16, 10, 22, 9, 9, 30] + [18] * len(nombres) + [10, 45, 18],
     )
     for f in filas:
         detalle.append(
@@ -684,6 +904,15 @@ def escribir_excel(casos: list[dict], filas: list[dict], ruta: Path, encabezado:
                 )
                 for n in nombres
             ]
+            + (
+                [
+                    len(f["llamadas_ia"]),
+                    segundo_intento(f["llamadas_ia"], f.get("avisos_del_reintento")),
+                ]
+                if "llamadas_ia" in f
+                else ["", "sin registro"]
+            )
+            + [f.get("accion_ia") or "—"]
         )
         for celda in detalle[detalle.max_row]:
             celda.alignment = ajuste
@@ -773,6 +1002,177 @@ def borrar_la_copia(carpeta: Path, soltar: Callable[[], None]) -> str:
     return f"Se borró la copia de la base ({megas:.0f} MB): la corrida terminó y el Excel trae cada escrito."
 
 
+# ── 08-10-2026: cada llamada a la IA queda anotada en su análisis ───────
+# La batería de las 14:01 (código 272c2759, con el segundo intento de las
+# citas) no bajó las citas inventadas, y los análisis con cita no tardaron más:
+# no se sabía si el segundo intento se pidió, si contestó o si falló. Los
+# registros del motor solo salen por la consola. Ahora el Excel lo dice.
+MARCA_DEL_REINTENTO = "TU RESPUESTA ANTERIOR TUVO DEFECTOS CRÍTICOS"
+# La autocrítica corre después del segundo intento y puede reescribir el escrito.
+MARCA_DE_LA_AUTOCRITICA = "El dictamen que generaste tiene un score de calidad"
+BANDERAS_DEL_MOTOR = (
+    "PRIMARY_AI",
+    "QUALITY_GATE_ENABLED",
+    "TOOL_USE_HABILITADO",
+    "MULTI_AGENT_HABILITADO",
+)
+
+
+def anotar_llamadas(clase: Any) -> list[dict]:
+    """Envuelve `clase._llamar_ia` y devuelve la lista donde se anota cada llamada:
+    si era el segundo intento, cuánto tardó, qué modelo contestó y si falló."""
+    llamadas: list[dict] = []
+    original = clase._llamar_ia
+
+    async def _anotada(self, system, user, *a, **k):
+        pedido = str(user or "")
+        nota = {
+            "reintento": MARCA_DEL_REINTENTO in pedido,
+            "autocritica": MARCA_DE_LA_AUTOCRITICA in pedido,
+            "segundos": 0.0,
+            "modelo": "",
+            "error": "",
+        }
+        inicio = time.monotonic()
+        try:
+            texto, modelo = await original(self, system, user, *a, **k)
+            nota["modelo"] = str(modelo or "")
+            return texto, modelo
+        except BaseException as e:
+            nota["error"] = (f"{type(e).__name__}: {e}".strip(": "))[:300]
+            raise
+        finally:
+            nota["segundos"] = round(time.monotonic() - inicio, 1)
+            llamadas.append(nota)
+
+    clase._llamar_ia = _anotada
+    return llamadas
+
+
+# Los avisos del motor sobre el segundo intento (`glosa_service`, R-CEREBRO #1).
+# «Retry mejoró» es un aviso informativo que puede no salir; si el segundo
+# intento contestó y no hay «no mejoró» ni un fallo, el motor se quedó con él.
+AVISOS_DEL_REINTENTO = (
+    "Retry no mejoró",
+    "Retry IA por validación falló",
+    "Validación post-gen no aplicada",
+    "[AUTO-CRITICA] el refinamiento metió",
+    "[AUTO-CRITICA] el refinamiento quitó",
+    "[AUTO-CRITICA] refinamiento falló",
+    "[AUTO-CRITICA] respuesta sin <argumento>",
+)
+
+
+def anotar_avisos(nombre_del_logger: str = "motor_glosas") -> list[str]:
+    """Junta, mientras corre la batería, los avisos del motor sobre el reintento."""
+    avisos: list[str] = []
+
+    class _Avisos(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            try:
+                mensaje = record.getMessage()
+            except Exception:  # noqa: BLE001 — un aviso mal armado no tumba la batería
+                return
+            if any(a in mensaje for a in AVISOS_DEL_REINTENTO):
+                avisos.append(re.sub(r"\s+", " ", mensaje)[:4000])
+
+    logging.getLogger(nombre_del_logger).addHandler(_Avisos(level=logging.WARNING))
+    return avisos
+
+
+def segundo_intento(llamadas: list[dict], avisos: list[str] | None = None) -> str:
+    """Lo que pasó con el segundo intento de un análisis, en palabras."""
+    avisos = avisos or []
+    apagada = [a for a in avisos if "Validación post-gen no aplicada" in a]
+    pedidos = [ll for ll in llamadas if ll.get("reintento")]
+    if not pedidos:
+        if apagada:
+            return (
+                "no se pidió: la validación se apagó ("
+                + apagada[0][:200]
+                + ")"
+                + (_lo_de_la_autocritica(llamadas, avisos))
+            )
+        return "no se pidió" + _lo_de_la_autocritica(llamadas, avisos)
+    partes = []
+    for ll in pedidos:
+        if ll.get("error"):
+            partes.append(f"se pidió y falló en {ll['segundos']:.0f} s: {ll['error'][:150]}")
+        else:
+            partes.append(
+                f"se pidió y contestó {ll.get('modelo') or '?'} en {ll['segundos']:.0f} s"
+            )
+    no_mejoro = [a for a in avisos if "Retry no mejoró" in a]
+    fallo = [a for a in avisos if "Retry IA por validación falló" in a]
+    if len(pedidos) > 1:
+        # 08-10-2026: un tercer intento cuando el segundo dejó algo que bloquea.
+        respondieron = sum(1 for ll in pedidos if not ll.get("error"))
+        # «falló» sale también cuando la llamada misma reventó, y esa ya no está
+        # en `respondieron`: solo se resta el fallo de una que sí contestó
+        # (revisión del 08-10).
+        con_error = len(pedidos) - respondieron
+        mejoraron = max(0, respondieron - len(no_mejoro) - max(0, len(fallo) - con_error))
+        partes.append(
+            f"se pidió {len(pedidos)} veces: mejoró en {mejoraron}, no mejoró en "
+            f"{len(no_mejoro)}" + (f", falló en {len(fallo)}" if fallo else "")
+        )
+        if no_mejoro:
+            partes.append("el último descartado: " + no_mejoro[-1].split("—", 1)[-1])
+        return "; ".join(partes) + _lo_de_la_autocritica(llamadas, avisos)
+    if no_mejoro:
+        partes.append("el motor se quedó con la primera: " + no_mejoro[0].split("—", 1)[-1])
+    elif fallo:
+        partes.append("el reintento falló: " + fallo[0][:200])
+    elif all(not ll.get("error") for ll in pedidos):
+        partes.append("el motor se quedó con la segunda")
+    return "; ".join(partes) + _lo_de_la_autocritica(llamadas, avisos)
+
+
+def _lo_de_la_autocritica(llamadas: list[dict], avisos: list[str]) -> str:
+    autocritica = [ll for ll in llamadas if ll.get("autocritica")]
+    if not autocritica:
+        return ""
+    # 09-10-2026 (batería 71cab92a, N10-1): la reescritura se descarta por
+    # varias razones, un aviso por cada una; antes toda se leía «con citas
+    # graves». Se dice cuál, con el dato que trae el aviso.
+    razones = []
+    for a in avisos:
+        m = re.search(
+            r"el refinamiento ((?:metió|quitó).*?)(?:: se queda el escrito anterior|$)", a
+        )
+        if not m:
+            continue
+        if m.group(1).startswith("metió hallazgos graves"):
+            razones.append("lo reescribió con citas graves")
+        else:
+            razones.append(m.group(1))
+    if razones:
+        return "; la autocrítica " + " y ".join(dict.fromkeys(razones)) + " y se descartó"
+    if any("respuesta sin <argumento>" in a for a in avisos):
+        return "; la autocrítica contestó sin un escrito utilizable y se descartó"
+    if any("refinamiento falló" in a for a in avisos) or any(ll.get("error") for ll in autocritica):
+        return "; la autocrítica falló"
+    return "; después la autocrítica lo reescribió"
+
+
+def resumen_de_los_reintentos(filas: list[dict]) -> str:
+    """Un renglón para el Resumen: cuántos segundos intentos hubo y cómo les fue."""
+    con_registro = [f for f in filas if "llamadas_ia" in f]
+    if not con_registro:
+        return ""
+    pedidos = [ll for f in con_registro for ll in f["llamadas_ia"] if ll.get("reintento")]
+    fallaron = [ll for ll in pedidos if ll.get("error")]
+    analisis = sum(1 for f in con_registro if any(ll.get("reintento") for ll in f["llamadas_ia"]))
+    renglon = (
+        f"Segundos intentos: se pidieron en {analisis} de {len(con_registro)} análisis; "
+        f"contestaron {len(pedidos) - len(fallaron)}, fallaron {len(fallaron)}."
+    )
+    if fallaron:
+        comun = Counter(ll["error"].split(":")[0] for ll in fallaron).most_common(1)[0]
+        renglon += f" El error más común: {comun[0]} ({comun[1]})."
+    return renglon
+
+
 def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) -> Analizador:
     """Apunta el motor a una copia de la base y devuelve cómo analizar un caso.
 
@@ -846,6 +1246,9 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
 
         gs.GlosaService._llamar_ia = _sin_ia
 
+    llamadas = anotar_llamadas(gs.GlosaService)
+    avisos = anotar_avisos()
+
     db = database.SessionLocal()
     try:
         usuario = (
@@ -866,6 +1269,13 @@ def _preparar_motor(carpeta: Path, ensayo: bool, avisar: Callable[[str], None]) 
     servicio = get_glosa_service()
 
     async def analizar(caso: dict, factura: str) -> dict:
+        desde, desde_avisos = len(llamadas), len(avisos)
+        corrida = await _analizar_uno(caso, factura)
+        corrida["llamadas_ia"] = llamadas[desde:]
+        corrida["avisos_del_reintento"] = avisos[desde_avisos:]
+        return corrida
+
+    async def _analizar_uno(caso: dict, factura: str) -> dict:
         db = database.SessionLocal()
         try:
             yo = db.get(UsuarioRecord, usuario_id)
@@ -917,6 +1327,12 @@ def documento_de_la_bateria(casos: list[dict]) -> str:
         "(las glosas de prueba no quedan en la de verdad), revisa cada escrito y deja un Excel "
         "con «falla X de 3» por tipo de falla. Primero `.\\tools\\PROBAR_IA.cmd --ensayo` "
         "(sin IA, en segundos) para ver que todo corre.",
+        "- **Volver a correrla:** si se corta, al correrla otra vez el mismo día sigue donde "
+        "quedó, siempre que el motor tenga el mismo código. Si el autodespliegue bajó otro "
+        "código, va aparte, en una carpeta con el commit, y la de antes no se toca. Si lo baja "
+        "en plena corrida, la batería para y avisa, para no mezclar dos códigos. El Excel "
+        "dice con qué código se corrió. Para repetirla con el mismo código: "
+        "`--corrida <otro nombre>`.",
         "- **A mano:** en «Analizar glosa», escoja la entidad y la etapa del caso, pegue el "
         "texto de la glosa y ponga el número de factura inventado. Las fechas, solo donde el "
         "caso las trae. Después borre esas glosas de prueba.",
@@ -1004,28 +1420,86 @@ def main(argv: list[str] | None = None) -> int:
         + ("_b" + args.bateria if args.bateria != "1" else "")
         + ("_ensayo" if args.ensayo else "")
     )
+    codigo = sello_del_codigo(RAIZ)
+    del_dia = nombre
+    nombre, aviso_codigo = elegir_corrida(CARPETA, del_dia, codigo)
     carpeta = CARPETA / nombre
     jsonl = carpeta / "resultados.jsonl"
+    # «--nueva» borra lo de la corrida que se va a usar, nunca la de otro código.
     if args.nueva and jsonl.is_file():
         jsonl.unlink()
     total = len(casos) * args.vueltas
     print(
         f"Batería de prueba de la IA: {len(casos)} casos × {args.vueltas} vueltas = {total} análisis.\n"
         f"Corrida «{nombre}» en {carpeta}\n"
-        "Cada análisis llama a la IA 1 a 4 veces. Se puede cortar con Ctrl+C y seguir después.\n"
+        f"Código del motor: {codigo or 'no se pudo saber (¿falta git?)'}\n"
+        "Cada análisis llama a la IA 1 a 4 veces. Se puede cortar con Ctrl+C y seguir después,\n"
+        "mientras el motor no cambie de código.\n"
     )
-    analizar = _preparar_motor(carpeta, args.ensayo, print)
+    if not codigo:
+        print("Sin saber el código del motor no se retoma nada: todo se corre de nuevo.\n")
+    if aviso_codigo:
+        print(aviso_codigo + "\n")
+    olvidadas = copias_que_ya_no_se_siguen(CARPETA, del_dia, codigo, carpeta.name)
+    if olvidadas:
+        print(
+            f"Hay {len(olvidadas)} copia(s) de la base de corridas que quedaron a medias con otro "
+            f"código ({sum(c.stat().st_size for c in olvidadas) / 1e6:.0f} MB en total). "
+            "Ya no se pueden seguir; bórrelas si no las necesita:\n"
+            + "\n".join(f"  {c}" for c in olvidadas)
+            + "\n"
+        )
+    previas = set(leer_hechas(jsonl, codigo))
+    ya_estaba_completa = all(
+        (c["id"], v) in previas for c in casos for v in range(1, args.vueltas + 1)
+    )
+    if ya_estaba_completa:
+        # Ya está todo hecho con este código: no hace falta copiar la base.
+        async def analizar(caso: dict, factura: str) -> dict:
+            raise AssertionError("no quedaba nada por correr")
+
+    else:
+        analizar = _preparar_motor(carpeta, args.ensayo, print)
     inicio = time.monotonic()
     try:
-        filas = asyncio.run(correr(casos, analizar, args.vueltas, jsonl, pausa=args.pausa))
+        filas = asyncio.run(
+            correr(
+                casos,
+                analizar,
+                args.vueltas,
+                jsonl,
+                pausa=args.pausa,
+                codigo=codigo,
+                sello_actual=lambda: sello_del_codigo(RAIZ),
+            )
+        )
     except KeyboardInterrupt:
         print("\nCortado. Lo hecho quedó guardado: vuelva a correrlo para seguir.")
-        filas = list(leer_hechas(jsonl).values())
+        filas = filas_de(casos, leer_hechas(jsonl, codigo))
     minutos = (time.monotonic() - inicio) / 60
     modelos = Counter(f["modelo"] or "sin dato" for f in filas)
+    retomadas = sum(1 for f in filas if (f["caso"], f["vuelta"]) in previas)
+    nuevas = len(filas) - retomadas
+    if not retomadas:
+        retomada = []
+    elif not nuevas:
+        retomada = [
+            f"Retomada: los {retomadas} análisis ya estaban hechos con este mismo código; "
+            "no se corrió ninguno nuevo."
+        ]
+    else:
+        retomada = [
+            f"Retomada: {retomadas} de los {len(filas)} análisis ya estaban hechos con este "
+            f"mismo código; {nuevas} se {'corrió' if nuevas == 1 else 'corrieron'} ahora."
+        ]
     encabezado = [
         "Batería de prueba de la IA — Motor de Glosas HUS (casos inventados, sin pacientes)",
         f"Corrida «{nombre}» · {datetime.now():%d-%m-%Y %H:%M} · {len(filas)} análisis · {minutos:.0f} min",
+        f"Código del motor: {codigo or 'no se pudo saber'}",
+        "Banderas del motor: "
+        + " · ".join(f"{b}={os.environ.get(b, '') or '(sin poner)'}" for b in BANDERAS_DEL_MOTOR),
+        *retomada,
+        *[r for r in [resumen_de_los_reintentos(filas)] if r],
         "Quién escribió: " + "; ".join(f"{m} ×{n}" for m, n in modelos.most_common()),
         "«Fallas que el motor NO frenó» = el escrito tenía el defecto y el motor no lo marcó NO LISTO.",
     ]
@@ -1038,6 +1512,12 @@ def main(argv: list[str] | None = None) -> int:
                 f"  (sin frenar: {s['sin_freno']})  — {s['que_quiere_decir']}"
             )
     print(f"\nExcel: {excel}")
+    if ya_estaba_completa:
+        print(
+            "OJO: lo que pidió ya estaba hecho con este mismo código: no se corrió nada nuevo\n"
+            "y el Excel repite los escritos de antes. Para volver a correrlo con la IA, use otro\n"
+            "nombre: --corrida <nombre> (o --nueva, que borra lo ya hecho en esta carpeta)."
+        )
     print("Mándeme ese Excel: solo tiene casos inventados.")
     if corrida_completa(casos, args.vueltas, filas):
         aviso = borrar_la_copia(carpeta, _soltar_el_motor)

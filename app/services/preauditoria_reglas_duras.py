@@ -236,6 +236,17 @@ def regla_topes_tarifarios(payload: PayloadFactura, ctx: Contexto) -> list[Alert
         techo = pactado * (1 + TOLERANCIA_TARIFA)
         if item.valor_unitario <= techo:
             continue
+        # 09-10-2026: con el catálogo del HUS (no con un contrato), un CUPS puede
+        # tener también tarifas de subespecialidad en la misma resolución (el
+        # 890402 a $103.900 y su variante de electrofisiología a $109.000). El
+        # RIPS no trae el sufijo para distinguirlas: no se bloquea lo que cabe
+        # dentro de esas tarifas oficiales, porque sería adivinar cuál aplica.
+        if tarifa.get("fuente") != "TARIFA_CONTRATADA":
+            from app.services.tarifas_oficiales import valores_de_subespecialidad
+
+            variantes = valores_de_subespecialidad(item.cups)
+            if variantes and item.valor_unitario <= max(variantes) * (1 + TOLERANCIA_TARIFA):
+                continue
         exceso = round((item.valor_unitario - pactado) * max(1.0, float(item.cantidad or 1.0)), 2)
         fuente = (
             "la tarifa pactada con la EPS"

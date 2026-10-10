@@ -50,6 +50,11 @@ la escribió la entidad y se usa tal cual.
   que nombrar al menos la mitad de las que quedan (con tres basta). Con una
   sola, como en las fórmulas, bastaba la palabra «MATERIAL» para dar por
   contestada la sutura.
+- Si la observación solo vuelve a nombrar el producto del renglón («SERVICIO
+  SIN COBERTURA DEXTROSA AL 10% SOLUCION INYECTABLE…»), lo que objeta es ese
+  producto: el escrito tiene que nombrarlo, con una de sus palabras basta.
+  No todo escrito lo trae: la plantilla de cobertura del banco no lo nombra
+  (09-10-2026, batería 71cab92a).
 """
 
 from __future__ import annotations
@@ -148,6 +153,20 @@ _PALABRAS_DE_RELLENO = frozenset(
     OBJETA OBJETAN GLOSADO GLOSADA TANTO DENTRO MEDIO SIEMPRE PORCIENTO
     RECONOCE RECONOCEN RECONOCIDO UNITARIO UNITARIA""".split()
 )
+# 08-10-2026 (batería 55f35501, N02, las tres vueltas): la presentación del
+# medicamento. En «SERVICIO SIN COBERTURA DEXTROSA AL 10% (BXT) SOLUCION
+# INYECTABLE BOLSA…» la entidad vuelve a describir el producto del renglón, y
+# SOLUCIÓN e INYECTABLE eran las dos únicas palabras que no estaban en él: el
+# escrito que contestaba la cobertura de la dextrosa salía «responde a otra
+# cosa» por no decirlas. No van en el relleno de arriba: cuando la objeción es
+# justo la presentación («SE FACTURA TABLETA Y SE ADMINISTRÓ AMPOLLA») son lo
+# que hay que contestar (revisión del 08-10). Solo se apartan cuando la
+# observación nombra el producto del renglón (`_nombra_el_producto`).
+_PRESENTACION = frozenset(
+    """SOLUCION SOLUCIONES INYECTABLE INYECTABLES TABLETA TABLETAS CAPSULA CAPSULAS
+    AMPOLLA AMPOLLAS JARABE SUSPENSION CREMA UNGUENTO VIAL VIALES FRASCO POLVO
+    BOLSA RECUBIERTA EFERVESCENTE ORAL TOPICO TOPICA OFTALMICA""".split()
+)
 # 07-10-2026 (batería nueva del 06-10, N01): «UNITARIO» es del rótulo con que
 # FAMISANAR cierra cada renglón —«CÓDIGO VALOR UNITARIO FACTURADO POR IPS
 # $5900»—, no de lo que objeta. En «SERVICIO SIN COBERTURA FMQ0899-1 CANULA
@@ -209,6 +228,10 @@ def _formas_del_texto(texto: str) -> set[str]:
 
 
 _FORMAS_DE_RELLENO = frozenset(f for p in _PALABRAS_DE_RELLENO for f in _formas(p))
+_FORMAS_DE_PRESENTACION = frozenset(f for p in _PRESENTACION for f in _formas(p))
+# «… - CUPS 1982214-2 - DEXTROSA A.D. AL 10% BOLSA X 500ML - » (lo que va antes
+# del valor, como lo arma la pantalla).
+_SERVICIO_DEL_RENGLON = re.compile(r"\b(?:CUPS|CUM)\s+\S+\s+[-–—]\s+(?P<serv>.+?)\s+[-–—]\s*$")
 
 
 def _palabras_que_importan(frase: str) -> list[str]:
@@ -228,6 +251,39 @@ def _palabras_que_importan(frase: str) -> list[str]:
         vistas.append(palabra)
         formas_vistas |= formas
     return vistas
+
+
+def _palabras_del_producto(cabeza: str) -> list[str]:
+    """Las palabras propias del producto del renglón del servicio.
+
+    «CANULA NASAL PARA OXIGENO NEONATAL» → CANULA, NASAL, OXIGENO, NEONATAL;
+    «DEXTROSA A.D. AL 10% BOLSA X 500ML» → DEXTROSA. Sin el relleno ni la
+    presentación: «SOLUCIÓN INYECTABLE» la tienen cien medicamentos. Vacía si
+    el texto no trae el renglón como lo arma la pantalla.
+    """
+    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
+    if not m:
+        return []
+    return [
+        p
+        for p in _palabras_que_importan(m.group("serv"))
+        if not _formas(p) & _FORMAS_DE_PRESENTACION
+    ]
+
+
+def _nombra_el_producto(observacion: str, cabeza: str) -> list[str]:
+    """Las palabras del producto del renglón que la observación vuelve a
+    nombrar (vacía si no lo nombra).
+
+    Por una palabra propia del producto (DEXTROSA), no por su presentación ni
+    por el relleno (`_palabras_del_producto`).
+    """
+    en_la_observacion = {
+        f
+        for p in re.findall(r"[A-ZÑ]{%d,}" % _MIN_LETRAS, _normalizar(observacion))
+        for f in _formas(p)
+    }
+    return [p for p in _palabras_del_producto(cabeza) if _formas(p) & en_la_observacion]
 
 
 # La pantalla arma el texto de cada concepto de la factura así (static/index.html,
@@ -346,6 +402,32 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     claves = [
         p for p in _palabras_que_importan(observacion) if not _ya_estaba_antes(p, palabras_cabeza)
     ]
+    # La mitad, y con tres basta: una observación larga («SE OBJETA MEDIO DE
+    # CONTRASTE UTILIZADO SEGÚN NOTA OPERATORIA…», doce palabras propias) no
+    # exige que el escrito la copie entera.
+    minimo = min(3, (len(claves) + 1) // 2)
+    # Solo cuando la observación no dice nada más que el producto y su
+    # presentación (N02). «SE FACTURA DICLOFENACO TABLETA Y SE ADMINISTRÓ
+    # DICLOFENACO AMPOLLA» nombra el producto y discute la presentación: ahí se
+    # siguen exigiendo (revisión del 08-10).
+    #
+    # 09-10-2026 (batería 71cab92a, N01 y N02): en ese caso lo que la entidad
+    # objeta es ESE producto, y el escrito tiene que nombrarlo. Antes las claves
+    # quedaban vacías y mandaba la fórmula de la causal, cuya única clave es
+    # COBERTURA: la plantilla CO-G01 la trae por construcción («…POR RAZONES DE
+    # COBERTURA») y, copiada sin la cánula ni la dextrosa, pasaba por contestada.
+    # Con una palabra del producto basta («LA CÁNULA FACTURADA»).
+    #
+    # Solo si la causal es de cobertura (o no trae fórmula): con las claves
+    # vacías, en otra causal se sigue con su fórmula, como antes (revisión del
+    # mismo 09-10).
+    del_producto = _nombra_el_producto(observacion, cabeza)
+    if del_producto and all(_formas(p) & _FORMAS_DE_PRESENTACION for p in claves):
+        causal = _por_formula(cabeza)
+        if not causal or causal.get("formula") == "no está en la cobertura":
+            claves, minimo = del_producto, 1
+        else:
+            claves = []
     if not claves:
         return {}
     return {
@@ -353,10 +435,7 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
         "objeto": observacion,
         "claves": claves,
         "origen": "observacion",
-        # La mitad, y con tres basta: una observación larga («SE OBJETA MEDIO DE
-        # CONTRASTE UTILIZADO SEGÚN NOTA OPERATORIA…», doce palabras propias) no
-        # exige que el escrito la copie entera.
-        "minimo": min(3, (len(claves) + 1) // 2),
+        "minimo": minimo,
     }
 
 

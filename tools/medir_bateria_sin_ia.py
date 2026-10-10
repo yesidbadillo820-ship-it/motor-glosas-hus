@@ -20,7 +20,7 @@ no lo que la IA escribe mal.
 
 LAS TRES IA FALSAS (--texto)
 ----------------------------
-  ensayo    el texto de `probar_ia.py --ensayo` (tools/probar_ia.py:809-818),
+  ensayo    el texto de `probar_ia.py --ensayo` (`_texto_de_ensayo` de tools/probar_ia.py),
             palabra por palabra. Comparable con las corridas --ensayo viejas.
             No nombra lo que objeta la entidad: dispara «Responde a otra cosa».
   minimo    «ESE HUS NO ACEPTA LA GLOSA <código>. … SE SOLICITA EL
@@ -100,7 +100,8 @@ from pathlib import Path  # noqa: E402
 SALIDA_POR_DEFECTO = Path(tempfile.gettempdir()) / "medicion_bateria_sin_ia"
 VARIANTES = ("ensayo", "minimo", "contesta")
 
-# El texto de `probar_ia.py --ensayo`, tal cual (tools/probar_ia.py:809-818).
+# El texto de `probar_ia.py --ensayo`, tal cual (`_texto_de_ensayo` de tools/probar_ia.py;
+# una prueba comprueba que sigan iguales).
 TEXTO_ENSAYO = (
     "ESE HUS NO ACEPTA LA GLOSA POR CUANTO LA OBJECIÓN NO PRECISA EL HECHO CONCRETO QUE "
     "LA SUSTENTA NI EL SOPORTE QUE ECHA DE MENOS, COMO LO EXIGE EL MANUAL ÚNICO DE "
@@ -123,6 +124,11 @@ _CODIGO = re.compile(r"\b[A-Z]{2}\d{4}\b")
 # ─────────────────────────────────────────────────────────────────────────
 # Modo «todos»: una variante por proceso (cada una con su base nueva)
 # ─────────────────────────────────────────────────────────────────────────
+def _dentro_de(ruta: Path, carpeta: Path) -> bool:
+    ruta, carpeta = ruta.resolve(), carpeta.resolve()
+    return ruta == carpeta or carpeta in ruta.parents
+
+
 def correr_todas(args: argparse.Namespace) -> int:
     resumenes = {}
     for v in VARIANTES:
@@ -144,7 +150,9 @@ def correr_todas(args: argparse.Namespace) -> int:
         ]
         if args.casos:
             cmd += ["--casos", args.casos]
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        # En UTF-8 aunque la salida vaya a un archivo o a Tee-Object: en
+        # Windows, desviada, Python escribe en cp1252 y «═» lo revienta.
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
         r = subprocess.run(cmd, cwd=str(args.repo), env=env)
         archivo = Path(args.salida) / v / "resumen.json"
         if r.returncode != 0 or not archivo.is_file():
@@ -152,6 +160,7 @@ def correr_todas(args: argparse.Namespace) -> int:
             continue
         resumenes[v] = json.loads(archivo.read_text(encoding="utf-8"))
     texto = informe(resumenes, args)
+    Path(args.salida).mkdir(parents=True, exist_ok=True)
     (Path(args.salida) / "resumen.txt").write_text(texto, encoding="utf-8")
     print("\n" + texto)
     print(f"\nResumen: {Path(args.salida) / 'resumen.txt'}")
@@ -176,6 +185,17 @@ def apagar_la_red(intentos: list[str]) -> None:
         raise ConnectionRefusedError("medir_bateria: la red está apagada a propósito")
 
     socket.create_connection = _no_create  # type: ignore[assignment]
+
+    # 08-10-2026: en Windows el bucle de asyncio por defecto (Proactor) conecta
+    # con ConnectEx y no pasa por socket.connect: una conexión asíncrona que se
+    # escapara llegaría a la red sin quedar anotada. Con el bucle de selector,
+    # conecta con sock.connect, que ya está cortado.
+    if sys.platform == "win32":
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", DeprecationWarning)
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
 def preparar_entorno(base: Path) -> None:
@@ -234,16 +254,38 @@ def texto_falso(variante: str, codigo: str, system: str, user: str, caso: dict) 
 
 
 def archivos_del_repo(repo: Path) -> dict[str, float]:
-    """Fotografía (ruta → fecha de cambio) del repositorio, sin .git ni node_modules."""
+    """Fotografía (ruta → fecha de cambio) de lo que versiona git, más lo nuevo.
+
+    08-10-2026: solo los archivos que git ve (los versionados y los nuevos que
+    no ignora). En el PC el motor publicado corre desde la misma carpeta y
+    escribe sin parar en data/motorglosas.db y data/servidor.log, que git
+    ignora: contarlos daba una alarma falsa de «la medición tocó el
+    repositorio». Tampoco se recorre el venv.
+    """
+    try:
+        salida = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(repo),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
+            capture_output=True,
+            timeout=60,
+        ).stdout.decode("utf-8", "replace")
+    except Exception:  # noqa: BLE001 — sin git no hay con qué comparar
+        return {}
     foto: dict[str, float] = {}
-    for raiz, dirs, archivos in os.walk(repo):
-        dirs[:] = [d for d in dirs if d not in (".git", "node_modules")]
-        for a in archivos:
-            p = os.path.join(raiz, a)
-            try:
-                foto[p] = os.stat(p).st_mtime
-            except OSError:
-                pass
+    for rel in filter(None, salida.split("\0")):
+        p = str(repo / rel)
+        try:
+            foto[p] = os.stat(p).st_mtime
+        except OSError:
+            pass
     return foto
 
 
@@ -251,9 +293,9 @@ def correr_una(args: argparse.Namespace) -> int:
     variante = args.texto
     repo = Path(args.repo).resolve()
     salida = Path(args.salida).resolve() / variante
-    salida.mkdir(parents=True, exist_ok=True)
-    if str(salida).startswith(str(repo) + os.sep):
+    if _dentro_de(salida, repo):
         raise SystemExit("La salida no puede quedar dentro del repositorio.")
+    salida.mkdir(parents=True, exist_ok=True)
     base = salida / "base_de_prueba.db"
     for sufijo in ("", "-wal", "-shm", "-journal"):
         Path(str(base) + sufijo).unlink(missing_ok=True)
@@ -493,15 +535,78 @@ def correr_una(args: argparse.Namespace) -> int:
 
 
 def _commit(repo: Path) -> str:
-    try:
-        return subprocess.run(
-            ["git", "-C", str(repo), "log", "-1", "--format=%h %ci"],
+    """El commit medido, y si había cambios sin commitear, con su huella.
+
+    08-10-2026: con solo el commit, la medición de un cambio sin commitear
+    llevaba el mismo sello que la del código de antes (mandamiento 10).
+    """
+
+    errores: list[str] = []
+
+    def _git(*a: str) -> str:
+        r = subprocess.run(
+            ["git", "-C", str(repo), *a],
             capture_output=True,
-            text=True,
-            timeout=20,
-        ).stdout.strip()
+            # Git entrega UTF-8; en Windows, sin esto, una «Í» en los cambios sin
+            # commitear rompía la lectura y el sello salía vacío sin avisar.
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+        )
+        if r.stderr and r.stderr.strip():
+            errores.append(r.stderr.strip())
+        return r.stdout
+
+    try:
+        sello = _git("log", "-1", "--format=%h %ci").strip()
+    except Exception as e:  # noqa: BLE001 — sin git: se lee la carpeta .git
+        sello = ""
+        errores.append(str(e))
+    if not sello:
+        # 09-10-2026 (batería 20261009_b2): en el PC el Excel salió con «Código
+        # del motor: no se pudo saber» y sin decir por qué. Si git no responde
+        # (por ejemplo, «dubious ownership» con el repositorio a nombre de otra
+        # cuenta), el commit se lee de la carpeta .git y se dice qué contestó git.
+        commit = _commit_de_la_carpeta_git(repo)
+        if not commit:
+            return ""
+        motivo = errores[0].splitlines()[0][:150] if errores else "sin respuesta"
+        return f"{commit[:8]} (leído de .git; git no respondió: {motivo})"
+    try:
+        if _git("status", "--porcelain", "--untracked-files=no").strip():
+            import hashlib
+
+            huella = hashlib.sha256(_git("diff", "HEAD").encode("utf-8", "replace")).hexdigest()
+            sello += f" + cambios sin commitear (huella {huella[:10]})"
     except Exception:  # noqa: BLE001
-        return ""
+        pass
+    return sello
+
+
+def _commit_de_la_carpeta_git(repo: Path) -> str:
+    """El commit de HEAD leído de los archivos de .git, sin llamar a git."""
+    try:
+        git = repo / ".git"
+        if git.is_file():  # una copia de trabajo extra: «gitdir: …»
+            git = Path(git.read_text(encoding="utf-8").split(":", 1)[1].strip())
+        comun = git
+        if (git / "commondir").exists():
+            comun = (git / (git / "commondir").read_text(encoding="utf-8").strip()).resolve()
+        cabeza = (git / "HEAD").read_text(encoding="utf-8").strip()
+        if not cabeza.startswith("ref:"):
+            return cabeza
+        ref = cabeza.split(":", 1)[1].strip()
+        for base in (git, comun):
+            if (base / ref).is_file():
+                return (base / ref).read_text(encoding="utf-8").strip()
+        empacadas = comun / "packed-refs"
+        if empacadas.is_file():
+            for linea in empacadas.read_text(encoding="utf-8").splitlines():
+                if linea.endswith(" " + ref):
+                    return linea.split()[0]
+    except (OSError, IndexError):
+        pass
+    return ""
 
 
 # ─────────────────────────────────────────────────────────────────────────
@@ -647,9 +752,21 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--repo", default=os.getcwd(), help="raíz del repositorio del motor")
     p.add_argument("--salida", default=str(SALIDA_POR_DEFECTO))
     args = p.parse_args(argv)
+    for flujo in (sys.stdout, sys.stderr):
+        try:
+            flujo.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:  # noqa: BLE001 — si no se puede, sigue como venía
+            pass
     args.repo = str(Path(args.repo).resolve())
     if not (Path(args.repo) / "app" / "services" / "glosa_service.py").is_file():
         raise SystemExit(f"{args.repo} no parece el repositorio del motor (falta app/).")
+    # Absoluta desde donde se escribió el comando: los hijos corren con la
+    # carpeta del repositorio como carpeta de trabajo.
+    args.salida = str(Path(args.salida).resolve())
+    if _dentro_de(Path(args.salida), Path(args.repo)):
+        raise SystemExit(
+            "La salida no puede quedar dentro del repositorio (use --salida en otra carpeta)."
+        )
     if args.texto == "todos":
         return correr_todas(args)
     return correr_una(args)

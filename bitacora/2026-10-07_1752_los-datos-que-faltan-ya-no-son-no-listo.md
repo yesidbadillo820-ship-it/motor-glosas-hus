@@ -7,8 +7,10 @@ inaceptable».
 **Lo que se encontró, medido sin IA y sin gastar un peso:**
 - Se corrieron los 58 casos de las dos baterías con una IA de prueba que
   contesta la objeción con las palabras de la entidad.
-- Con el código de antes (14adbe56) salían **51 de 58 NO LISTO**. Ninguno por
-  un defecto del escrito. Todos por cosas que el auditor completa:
+- Con el código de antes (14adbe56) salían **51 de 58 NO LISTO**. 49 por cosas
+  que el auditor completa y 2 (B28 y N26) por la entidad sin identificar, que
+  es un defecto y sigue NO LISTO (corregido el 08-10: decía «ninguno por un
+  defecto»). Los motivos, contados por caso (un caso puede tener varios):
   - 46 porque el soporte de la causal no está en la carpeta del servidor. En
     la batería el expediente va vacío a propósito.
   - 18 por «el documento le da instrucciones al auditor». Esa frase la ponía
@@ -21,7 +23,10 @@ inaceptable».
 - Con el código nuevo, la misma medición da **2 de 58 NO LISTO**: los dos casos
   armados a propósito sin entidad (B28 y N26). Los otros quedan así:
   - 44 salen «listos, con un dato por completar»;
-  - 11 salen listos sin pendientes.
+  - 11 salen listos sin pendientes;
+  - 1 (B24) el motor lo rechaza a propósito, por fechas al revés (error 422).
+  - (08-10: después de la revisión cambian estos números; ver
+    `2026-10-08_*_revision-del-no-listo*.md`.)
 - Con un escrito que **no** habla de lo que la entidad objeta siguen saliendo
   13 NO LISTO, como debe ser: los frenos de los defectos no se tocaron.
 - Se mide con `python tools/medir_bateria_sin_ia.py`, en el PC, sesión

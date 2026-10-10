@@ -736,12 +736,11 @@ def respuesta_para_el_motor(
       · `argumento` — el texto que se radica (vacío si no se puede usar);
       · `tipo` — la clasificación del 17-09;
       · `faltan` — un dato que el gestor completa antes de radicar (el acto
-        de Costos, un soporte del expediente, la fecha del servicio): el
-        dictamen sale «LISTO — antes de radicar, complete…» (07-10-2026,
-        `marcas_de_bloqueo`);
+        de Costos, un soporte del expediente): el dictamen sale «LISTO — antes
+        de radicar, complete…» (07-10-2026, `marcas_de_bloqueo`);
       · `confirmar` — algo que puede volver falso el escrito (lo que sobra en
-        la observación, una forma no vista, un valor que no cuadra): el
-        dictamen sale NO LISTO;
+        la observación, una forma no vista, un valor que no cuadra, la fecha
+        del servicio que no se sabe): el dictamen sale NO LISTO;
       · `no_contesta` — lo demás que la entidad echa de menos y el texto no
         contesta; también deja el dictamen NO LISTO;
       · `no_exigibles` — lo que la entidad pidió y el escrito contesta que no
@@ -804,10 +803,12 @@ def respuesta_para_el_motor(
             "en los lotes reales: confirme en su observación que de verdad la echa de "
             "menos. El escrito empieza diciendo eso, y si la factura está, es falso."
         )
-    # 07-10-2026: la fecha es un dato que falta, no algo que vuelva falso el
-    # escrito: con ella el auditor confirma que rigen la 1885 y la Resolución 100.
+    # 08-10-2026 (revisión del cambio del 07-10): la fecha sigue en `confirmar`.
+    # Sin ella no se sabe si regía el Anexo Técnico 1 de la 1885 (desde el
+    # 01-04-2026): si el servicio es de antes, el texto es falso y ni siquiera
+    # se usa (ver arriba). Completarla puede obligar a rehacer el escrito.
     if dia is None:
-        faltan.append(
+        confirmar.append(
             "No se sabe la fecha del servicio (el RIPS del expediente no la dio). El "
             "escrito cita el Anexo Técnico 1 de la Resolución 1885 de 2024, que rige para "
             "los servicios desde el 1 de abril de 2026"

@@ -311,29 +311,14 @@ def check_placeholders(texto: str) -> dict:
     }
 
 
-def check_cita_literal_normativa(texto: str) -> dict:
-    """NUEVO: verifica que haya al menos una cita textual entre comillas.
-
-    Las respuestas con cita literal («...») son más difíciles de ratificar
-    porque no dejan margen a interpretación.
-    """
-    nombre = "Cita literal de normativa entre comillas"
-    peso = 8
-    tiene_cita_literal = bool(re.search(r"[«\"][^«»\"]{30,}[»\"]", texto))
-    aprobado = tiene_cita_literal
-    msg = (
-        "Al menos 1 cita literal de normativa entre comillas ✓"
-        if aprobado
-        else "Ninguna cita textual detectada"
-    )
-    return {
-        "id": "cita_literal",
-        "nombre": nombre,
-        "peso": peso,
-        "aprobado": aprobado,
-        "mensaje": msg,
-        "sugerencia": "" if aprobado else "Cita 1 fragmento textual entre « » de la norma clave",
-    }
+# 08-10-2026 — se retiró `check_cita_literal_normativa` («Cita literal de
+# normativa entre comillas», peso 8). Pedía al menos una cita textual entre
+# comillas, y la autocrítica de `glosa_service` le mandaba a la IA «Ninguna
+# cita textual detectada»: la IA ponía una sin tener el texto de la norma, o
+# sea inventada (batería del 08-10, código 272c2759: 35 de 63 escritos con
+# citas inventadas). Contradecía el D7 de Yesid (08-10): entre comillas va
+# solo lo que el motor le entrega a la IA al pie de la letra, y si no está, se
+# nombra la norma sin comillas. Las citas las juzga el revisor de citas.
 
 
 def check_anti_rebatimiento(texto: str) -> dict:
@@ -400,14 +385,19 @@ def evaluar_dictamen(
         check_codigo_respuesta_coherente(texto, codigo_respuesta),
         check_contrato_mencionado(texto, eps),
         check_placeholders(texto),
-        # v2: checks adicionales de blindaje
-        check_cita_literal_normativa(texto),
+        # v2: checks adicionales de blindaje (la cita literal entre comillas se
+        # retiró el 08-10-2026: contradecía el D7; ver arriba).
         check_anti_rebatimiento(texto),
     ]
 
     peso_total = sum(c["peso"] for c in checks)
     peso_aprobado = sum(c["peso"] for c in checks if c["aprobado"])
     score = round(peso_aprobado / peso_total * 100, 1) if peso_total else 0
+    # 08-10-2026: sin texto no hay escrito. Varios puntos pasan solos con el
+    # texto vacío (no hay cifras ni marcas que revisar), y al retirar el de la
+    # cita literal un escrito vacío llegó a 53,3.
+    if not texto.strip():
+        score = 0
 
     if score >= 90:
         veredicto = "APROBADO"
@@ -635,8 +625,18 @@ def detectar_defectos_criticos(
             }
         )
 
-    # 3. Email institucional de contacto — obligatorio en todo dictamen.
-    requiere_email = True
+    # 3. Email institucional de contacto: solo en RATIFICADAS / EXTEMPORÁNEAS,
+    # como dice el encabezado de esta función (directiva de Yesid, mayo 2026).
+    # 08-10-2026 (batería 55f35501): aquí decía `True` para todo escrito, y el
+    # prompt prohíbe los correos y `limpiar_cierre_extemporanea_indebido` los
+    # borra en una defensa normal. El reintento le pedía a la IA un correo que
+    # el motor tiraba después: al repetir esa batería sin IA, salió en 43 de las
+    # 58 primeras respuestas con defectos, y en 24 era el único que hacía pedir
+    # otra llamada.
+    # Por las banderas y no por el código de respuesta: el RE9602 lo lleva
+    # también la defensa de tarifa sin contrato, que no es ratificada
+    # (revisión del 08-10).
+    requiere_email = es_ratificacion or es_extemporanea
     # Ronda 29: si el dictamen usa el cierre del BANCO HUS ("...PAGO ÍNTEGRO
     # DE LO FACTURADO."), la plantilla jurídica manda — no exigir email.
     _cierre_banco_hus = "PAGO ÍNTEGRO DE LO FACTURADO" in arg_up[-140:]
@@ -1094,6 +1094,91 @@ def detectar_defectos_criticos(
                 }
             )
 
+    return defectos
+
+
+# ── 08-10-2026: lo grave de la revisión de citas, para el reintento ───────
+# La batería de verdad del 08-10 (D7) dejó 42 NO LISTO de 78, 32 por citas que
+# la IA puso entre comillas como si fueran de una norma y no lo son («LA
+# HISTORIA CLÍNICA CONSTITUYE DOCUMENTO DE PLENA PRUEBA MÉDICO-LEGAL»). La orden
+# del prompt no alcanzó. Decisión de Yesid del 08-10: lo que el revisor de citas
+# encuentra grave se le devuelve a la IA una vez, con la lista, en el mismo
+# reintento de `detectar_defectos_criticos`. Si vuelve a inventar, el escrito
+# queda NO LISTO como hoy: el motor no vuelve paráfrasis la cita falsa
+# (decisión del 07-10).
+_QUITAR_LA_CITA = (
+    "Quita esa cita. No repitas ese texto, ni entre comillas ni sin ellas: no es "
+    "de la norma ni del contrato. Si necesitas esa norma, nómbrala y di con tus "
+    "palabras solo lo que de verdad dispone. Entre comillas va solo texto copiado "
+    "al pie de la letra del bloque NORMATIVA CON TEXTO LITERAL o del bloque "
+    "[CLÁUSULAS LITERALES DEL CONTRATO]."
+)
+_NO_AFIRMAR_EL_SOPORTE = (
+    "En este análisis no se leyó ese soporte. Quita la afirmación y redacta sin "
+    "afirmar lo que contiene: pide a la entidad que precise qué echa de menos."
+)
+
+
+def defectos_de_la_revision_de_citas(
+    respuesta_ia: str,
+    *,
+    eps: str = "",
+    evidencia: Optional[str] = None,
+    documentos_recibidos: Optional[set[str]] = None,
+) -> list[dict]:
+    """Los hallazgos graves (ALTA) del revisor de citas, como defectos del reintento.
+
+    Revisa solo el argumento que escribió la IA, con lo mismo que usa la
+    revisión final: la evidencia que la IA tuvo a la vista y los soportes que
+    de verdad recibió. Sin la fecha del servicio, la norma derogada sale como
+    aviso y no gasta un reintento. Si el revisor falla, no hay defectos: nunca
+    se inventa uno.
+    """
+    argumento = _extraer_argumento_xml(respuesta_ia or "") or (respuesta_ia or "")
+    if not argumento.strip():
+        return []
+    try:
+        from app.services.citation_verifier import verificar_citas
+
+        reporte = verificar_citas(
+            argumento,
+            eps=eps,
+            evidencia=evidencia,
+            documentos_recibidos=documentos_recibidos,
+        )
+    except Exception as e:  # noqa: BLE001 — sin revisión, el reintento sigue como antes
+        logger.debug(f"[REINTENTO-CITAS] revisión de citas no disponible: {e}")
+        return []
+    defectos: list[dict] = []
+    vistos: set[tuple[str, str]] = set()
+    for i in (reporte or {}).get("issues") or []:
+        if not isinstance(i, dict) or str(i.get("severidad", "")).upper() != "ALTA":
+            continue
+        tipo = str(i.get("tipo") or "HALLAZGO").upper()
+        cita = re.sub(r"\s+", " ", str(i.get("cita") or "")).strip()[:300]
+        if (tipo, cita) in vistos:
+            continue
+        vistos.add((tipo, cita))
+        if tipo == "CITA_LITERAL_FALSA":
+            mensaje = (
+                "Pusiste entre comillas un texto que no está en ninguna norma ni "
+                f"cláusula que se te entregó: {cita}"
+            )
+            sugerencia = _QUITAR_LA_CITA
+        elif tipo == "AFIRMACION_SIN_SOPORTE":
+            mensaje = f"Afirmas lo que dice un documento clínico que no recibiste: «{cita}»"
+            sugerencia = _NO_AFIRMAR_EL_SOPORTE
+        else:
+            detalle = re.sub(r"\s+", " ", str(i.get("detalle") or "")).strip()
+            mensaje = f"La revisión de citas encontró un error grave en «{cita}»: {detalle}"
+            sugerencia = str(i.get("sugerencia") or "Corrígelo o quítalo.")
+        defectos.append(
+            {
+                "regla": f"revision_de_citas_{tipo.lower()}",
+                "mensaje": mensaje,
+                "sugerencia": sugerencia,
+            }
+        )
     return defectos
 
 

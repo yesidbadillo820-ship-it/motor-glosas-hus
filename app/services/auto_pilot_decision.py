@@ -207,7 +207,7 @@ def decidir_auto_envio(
     }
 
 
-def frenar_por_bloqueo(auto_pilot: dict | None, motivos_bloqueo) -> dict | None:
+def frenar_por_bloqueo(auto_pilot: dict | None, motivos_bloqueo, datos=None) -> dict | None:
     """El auto-pilot de un dictamen que el propio motor no deja radicar.
 
     28-09-2026. `decidir_auto_envio` solo mira la confianza y el caso difícil,
@@ -215,20 +215,33 @@ def frenar_por_bloqueo(auto_pilot: dict | None, motivos_bloqueo) -> dict | None:
     RADICAR» con confianza de 90 % salía «AUTO-PILOT: enviable sin revisión».
     Si el motor lo bloquea, hay que intervenir, y cada motivo queda entre las
     razones en contra. Sin bloqueo no toca nada.
+
+    08-10-2026 — `datos`: lo que el auditor completa antes de radicar
+    (`marcas_de_bloqueo.MOTIVOS_QUE_SON_DATOS`). El escrito está LISTO, así que
+    no se dice «el motor no deja radicar» ni se sube a «intervenir»; pero el
+    piloto no lo envía solo: un dato pendiente lo completa una persona.
     """
-    if not auto_pilot or not motivos_bloqueo:
+    datos = [d for d in (datos or []) if d]
+    if not auto_pilot or not (motivos_bloqueo or datos):
         return auto_pilot
     frenado = dict(auto_pilot)
     contra = list(frenado.get("razones_contra_envio_auto") or [])
-    contra += [f"El motor no deja radicar el escrito: {m}" for m in motivos_bloqueo]
+    contra += [f"El motor no deja radicar el escrito: {m}" for m in (motivos_bloqueo or [])]
+    contra += [f"Antes de radicar, complete: {d}" for d in datos]
     frenado["razones_contra_envio_auto"] = contra
+    frenado["auto_enviable"] = False
+    if not motivos_bloqueo:
+        if frenado.get("estado") == "AUTO_ENVIABLE":
+            frenado["estado"] = "REVISAR_HUMANO"
+            frenado["color"] = "#d97706"
+            frenado["label"] = "PILOTO AUTOMÁTICO: requiere la revisión de una persona"
+        return frenado
     # La confianza de antes del bloqueo ya no vale: al lado dice 69 % REVISAR.
     frenado["razones_pro_envio_auto"] = [
         r
         for r in (frenado.get("razones_pro_envio_auto") or [])
         if not str(r).startswith("Confianza del dictamen")
     ]
-    frenado["auto_enviable"] = False
     frenado["estado"] = "INTERVENIR"
     frenado["color"] = "#dc2626"
     frenado["label"] = "PILOTO AUTOMÁTICO: intervenir antes de enviar"

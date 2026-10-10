@@ -54,6 +54,10 @@ os.environ["GLOSA_GRABAR_GLOSAS"] = "0"
 # disco para que un reinicio no los pierda (app/services/resultados_analisis.py).
 # Las pruebas de eso lo encienden con una carpeta temporal.
 os.environ["RESULTADOS_ANALISIS_EN_DISCO"] = "0"
+# 08-10-2026: el índice de soportes de Y: (data/soportes_indice.json) tampoco.
+# Varias pruebas reconstruyen un índice de juguete y lo guardaban ahí; en el PC
+# del motor eso pisaba el índice real y obligaba a recorrer Y: entero otra vez.
+os.environ["SOPORTES_INDICE_RUTA"] = str(Path(_CARPETA_DE_PRUEBA, "soportes_indice.json"))
 
 
 @pytest.fixture

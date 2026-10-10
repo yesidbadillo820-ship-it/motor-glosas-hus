@@ -157,10 +157,20 @@ def extraer_puntos_eps(texto_glosa: str) -> dict:
         descuento_aplicado = m.group(1).strip().upper()
 
     # CUPS alternativo
+    # 09-10-2026 (batería 71cab92a, N22 y N25): «SE RECONOCE TARIFA SOAT… -
+    # CUPS 871121 - RADIOGRAFIA… - Valor objetado» es el renglón glosado, no un
+    # CUPS que la EPS proponga. Si el capturado es el código de un renglón del
+    # concepto, no hay alternativo y no se le pide a la IA refutar algo que la
+    # entidad no dijo.
     cups_alternativo = None
     m = _PAT_CUPS_ALT.search(texto)
     if m:
         cups_alternativo = m.group(1).strip()
+        from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
+
+        renglon = _servicio_del_renglon_del_concepto(texto, cups_alternativo)
+        if renglon and renglon[0].upper() == cups_alternativo.upper():
+            cups_alternativo = None
 
     # Soportes faltantes (todos los matches)
     soportes_faltantes = []
@@ -295,8 +305,8 @@ def bloque_puntos_a_refutar(puntos: dict) -> str:
             f"  {n}. La EPS propone CUPS alternativo "
             f"({puntos['cups_alternativo']}) — sostén que el CUPS "
             "facturado por HUS es el que CORRESPONDE al servicio "
-            "prestado y consta en historia clínica; el alternativo "
-            "no refleja la complejidad real."
+            "prestado; el alternativo no refleja la complejidad real. "
+            "No afirmes que algo consta en un documento que no tienes."
         )
         n += 1
     if puntos.get("soportes_faltantes"):

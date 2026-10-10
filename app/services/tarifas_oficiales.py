@@ -379,34 +379,51 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
     """Busca en el catálogo de tarifas propias HUS (Res. 054/2026 + 124/2026).
 
     Acepta códigos IPS (con sufijo H/H1/…) y CUPS raw. Si el CUPS viene
-    sin sufijo pero existe la variante "H" básica, la devuelve."""
+    sin sufijo pero existe la variante "H" básica, la devuelve.
+
+    09-10-2026 (decisión de Yesid): con un CUPS sin sufijo, el catálogo
+    institucional va ANTES que las variantes de subespecialidad (H1, H2…) de la
+    tabla escrita a mano. Para el 890202 («consulta de primera vez por otras
+    especialidades») el motor entregaba la de electrofisiología, 890202H1,
+    $109.000, y el catálogo dice 890202H, $254.500. Pasaba igual en el 890302,
+    el 890402 y el 908859. El código exacto («890202H1») se sigue respetando."""
     if not cups_o_codigo_ips:
         return None
     k = cups_o_codigo_ips.strip().upper()
-    if k in TARIFAS_PROPIAS_HUS:
-        f, v, d, n = TARIFAS_PROPIAS_HUS[k]
+
+    def _de_la_tabla(codigo: str) -> dict:
+        f, v, d, n = TARIFAS_PROPIAS_HUS[codigo]
         return {
-            "codigo_ips": k,
+            "codigo_ips": codigo,
             "factor_smdlv": f,
             "valor_pesos_2026": v,
             "descripcion": d,
             "norma": n,
         }
-    # Fallback: intentar con sufijo H
-    variantes = [k + "H", k + "H1", k + "H2", k + "H3"]
-    for var in variantes:
-        if var in TARIFAS_PROPIAS_HUS:
-            f, v, d, n = TARIFAS_PROPIAS_HUS[var]
-            return {
-                "codigo_ips": var,
-                "factor_smdlv": f,
-                "valor_pesos_2026": v,
-                "descripcion": d,
-                "norma": n,
-            }
+
+    if k in TARIFAS_PROPIAS_HUS:
+        return _de_la_tabla(k)
+    # La variante "H" básica es la misma fila del catálogo (comprobado el
+    # 09-10: los 54 códigos que están en las dos fuentes tienen el mismo valor).
+    if k + "H" in TARIFAS_PROPIAS_HUS:
+        return _de_la_tabla(k + "H")
     # Catálogo institucional completo (TARIFAS_HUS.xlsx). Se busca por CUPS.
     catalogo = tarifas_propias_hus_completas()
     fila = catalogo.get(k) or catalogo.get(_cups_base(k))
+    if fila and _cups_base(k) in _DESCRIPCION_DE_OTRO_CUPS:
+        try:
+            from app.services.cups_soat_service import descripcion_cups
+
+            oficial = descripcion_cups(_cups_base(k))
+        except Exception:  # noqa: BLE001 — sin la tabla, la del catálogo
+            oficial = ""
+        if oficial:
+            fila = {**fila, "descripcion": oficial}
+    if not fila:
+        # Sin fila en el catálogo, la variante de subespecialidad escrita a mano.
+        for var in (k + "H1", k + "H2", k + "H3"):
+            if var in TARIFAS_PROPIAS_HUS:
+                return _de_la_tabla(var)
     if fila:
         # 20-08-2026: el catálogo pasó a tener tarifas de varias resoluciones.
         # La ficha dice de cuál sale cada una para que el dictamen cite la que
@@ -422,6 +439,30 @@ def buscar_tarifa_propia_hus(cups_o_codigo_ips: str) -> dict | None:
             ),
         }
     return None
+
+
+# 09-10-2026: filas del catálogo que traen la descripción de OTRO CUPS. La del
+# 890302 (consulta de CONTROL o de seguimiento) es copia de la del 890202
+# («CONSULTA DE PRIMERA VEZ POR OTRAS ESPECIALIDADES MEDICAS»), y el texto fijo
+# que se radica decía que el hospital tarifa una consulta de control como de
+# primera vez. Mientras Cartera la corrige en TARIFAS_HUS.xlsx (ver el modo
+# --revisar del generador), el CUPS se nombra con su descripción oficial (la
+# tabla CUPS-SOAT del repositorio). El valor no se toca.
+_DESCRIPCION_DE_OTRO_CUPS = frozenset({"890302"})
+
+
+def valores_de_subespecialidad(cups: str) -> list[int]:
+    """Los valores de las variantes de subespecialidad (H1, H2…) de la tabla
+    escrita a mano para un CUPS. El RIPS trae el CUPS sin sufijo: con estos
+    valores la pre-auditoría no bloquea lo que pudo facturarse a una de ellas."""
+    base = _cups_base(cups)
+    return sorted(
+        {
+            v
+            for codigo, (_f, v, _d, _n) in TARIFAS_PROPIAS_HUS.items()
+            if _cups_base(codigo) == base and codigo not in (base, base + "H")
+        }
+    )
 
 
 # Cómo se cita cada resolución en el dictamen. La clave es lo que el generador
@@ -646,14 +687,24 @@ def contexto_tarifa_oficial(cups: str) -> str:
     hus = buscar_tarifa_propia_hus(cups)
     if hus:
         _res = hus.get("resolucion") or "Res. 054/2026 + Res. 124/2026 ESE HUS"
+        # 08-10-2026 (batería 55f35501, N17 y N25): las tarifas del catálogo
+        # completo no traen factor y la IA leía «Factor: None SMDLV»; y el valor
+        # iba como «$662,400», que la IA copia así al escrito (ver `_pesos`).
+        _factor = hus.get("factor_smdlv")
+        _valor = _pesos(hus["valor_pesos_2026"])
         bloques.append(
             f"[TARIFA PROPIA HUS - {_res} · código IPS {hus['codigo_ips']}]\n"
             f"Descripción: {hus['descripcion']}\n"
-            f"Factor: {hus['factor_smdlv']} SMDLV → Valor oficial 2026: "
-            f"${hus['valor_pesos_2026']:,.0f}\n"
-            "Este es el valor exacto publicado en la resolución institucional. "
-            "Si la EPS reconoce un valor menor sin soporte contractual, defender "
-            f"la tarifa oficial citando la {_res}."
+            + (
+                f"Factor: {_factor} SMDLV → Valor oficial 2026: {_valor}\n"
+                if _factor is not None
+                else f"Valor oficial 2026: {_valor}\n"
+            )
+            # 09-10-2026 (batería 71cab92a; decisión de Yesid: «Institucional, como
+            # referencia»): es la tarifa del HUS, no la pactada con la entidad.
+            + "Este es el valor publicado en la resolución institucional del HUS. "
+            "No está pactado con la entidad: úsalo como referencia citando la "
+            f"{_res}, sin llamarlo «tarifa pactada»."
         )
 
     # Tarifa publicada por niveles: se avisa, no se elige.

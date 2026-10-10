@@ -23,10 +23,121 @@
 
 ## 3) Repositorio de scripts
 
-- **Path local en Windows:** `C:\temp-notas`
-- **Repo:** `motor-glosas-hus`
-- **Branch de trabajo:** `claude/excel-reconciliation-data-9Bnpj`
-- Para sincronizar antes de cada corrida: `cd C:\temp-notas; git pull`
+- **Path local en Windows:** `C:\motor-glosas\repo` (desde el 15-09-2026; la
+  vieja `C:\temp-notas` quedó vacía).
+- **Repo:** `motor-glosas-hus`, rama principal `motor-glosas`.
+- Para actualizar el PC: `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`
+  (sesión normal, con ningún bot corriendo). Nunca `git pull` a mano.
+
+## 3.1) PAQUETE NUEVO: lo que se entrega SIEMPRE, sin volver a preguntar
+
+Fijado el 09-10-2026, a pedido de Yesid: «que lleves una línea de todo el
+trabajo… y no tenga que perder el tiempo volviendo a pedir cosas que ya sabe
+cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»):
+
+1. **Organizar y consolidar** con `organizar_cargue_masivo_coosalud.py` (entra
+   solo en los zips anidados) y `consolidar_coosalud.py --fecha <día del
+   cargue>`. La extemporaneidad se cuenta con la `fecha_glosa` de cada glosa,
+   no con el `--fecha`.
+2. **Avisar de una vez los plazos** del hospital: 15 días hábiles desde cada
+   glosa, con festivos. Agrupar las facturas por su glosa que vence primero:
+   vencidas, vencen hoy, vencen en los próximos días.
+3. **Planilla única para VCO**: `RESPUESTAS GLOSAS COOSALUD <DD-MM-AAAA>.xlsx`
+   (los lotes juntos, hoja BASE). Verificarla glosa por glosa contra los
+   archivos del portal y con el lector del bot. Entregarla con:
+   - las listas por plazo, para correr 4 ventanas a la vez;
+   - el piloto, que es una factura pequeña sin calidad ni soportes;
+   - la lista de las facturas con SOPORTES;
+   - el Excel de CALIDAD para las médicas.
+4. **OBJECIONES de recepción para DGH, con todos los códigos de DGH**:
+   - Hace falta la base SERVICIOS FACTURADOS. **No se le pregunta al
+     auditor cuál ni dónde está.** Las bases viven en el PC de cartera, y
+     los archivos que se suben a un chat no quedan para el siguiente. Se le
+     da SIEMPRE este comando, en PowerShell, sesión normal, sin
+     administrador. `$d` es la carpeta donde quedó el TXT con las facturas
+     del paquete, y se escribe con su ruta real:
+
+     ```
+     cd C:\motor-glosas\repo
+     py tools\filtrar_base_dgh.py --buscar --lista "$d\FACTURAS_399_PARA_BASE_DGH.txt"
+     ```
+
+     El script recorre Descargas, Escritorio y Documentos con sus
+     subcarpetas. Cada factura sale de UNA sola base: la del archivo más
+     nuevo que la trae completa. Deja `BASE_DGH_<nombre de la lista>.xlsx`
+     junto a la lista, con la hoja ORIGEN, que dice de qué base salió cada
+     factura y qué otras bases la traen. Si una factura viene distinta en
+     dos bases, lo avisa en pantalla y la marca «NO: REVISAR». Eso se le
+     pasa al auditor tal cual, porque es decisión suya. Lo único que se le
+     pide al auditor es subir ESE archivo.
+
+     Nunca se juntan varias bases a mano en una sola. El 09-10-2026 se
+     juntaron el export del 15-09 y el del 22-09, y 54 servicios quedaron
+     dos veces: uno con el código viejo del insumo (FMQ0463) y otro con el
+     nuevo (FMQ3370-1). 25 renglones del OBJECIONES salieron con el viejo.
+
+     Este comando funciona en el PC cuando el cambio llega a la rama
+     principal y se corre `tools\autodeploy_motor_local.cmd YA`. Antes de
+     eso, el PC no tiene `--buscar`.
+
+     La memoria de qué factura trae cada base queda en el PC, en
+     `%LOCALAPPDATA%\MotorGlosas\catalogo_bases_dgh.json`. La primera vez
+     tarda unos minutos por base; después solo lee las nuevas.
+     `--ver-catalogo` muestra qué bases hay y qué rango trae cada una. Para
+     las facturas que no encuentra, dice por qué faltan y qué rango hay que
+     bajar de DGH.
+   - Bases que había en el PC el 09-10-2026, como referencia (el comando de
+     arriba las halla solo):
+     - `D:\USUARIO CARTERA\Downloads\DGReport2025coosalud.xlsx`: facturas
+       de 2025, de HUS347108 a HUS364813;
+     - `D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD\SIN_CLASIFICAR\
+       SERVICIOS FACTURADOS COOSALUD DGH.xlsx`: 77 MB, de HUS355610 a
+       HUS533273, recortada (1.048.000 filas). De ahí salieron 11 de las 12
+       facturas que no estaban en la primera base del paquete del 09-10;
+     - `D:\USUARIO CARTERA\Documents\COOSALUD 15-09-2026\CARGUE MASIVO
+       COOSALUD 15SEP\DGReport.xlsx`: de HUS520760 a HUS558165;
+     - `D:\USUARIO CARTERA\Downloads\DGReport.xlsx`: 86 MB, va de HUS377248
+       a HUS558165, recortada.
+
+     HUS356346 no está en ninguna de esas bases. Hay que buscarla en DGH
+     por número.
+   - Generar con `consolidar_coosalud.py --servicios <la base que dejó el
+     buscador>`. Lo que hay que confirmar queda en el REVISAR de cada lote,
+     y esos renglones SÍ van en el cargue:
+     - COMPLETADOS: la regla 3 completa con un renglón de la misma factura;
+     - REUBICADOS: la glosa pasó entera a otro renglón del mismo servicio;
+     - VALOR_AJUSTADO: valores bajados por copago o saldo.
+
+     NO_ACEPTADOS_DGH lista los códigos de la base que no se usaron.
+   - **Verificar el archivo terminado.** El consolidado lo hace solo al
+     final de cada lote, con `tools\verificar_objeciones_dgh.py`, y dice VERDE
+     o ROJO. Revisa las reglas 1 a 4, el formato de 16 columnas, el CDCONSEC
+     y los topes de DGH. También se puede correr a mano con `--base` y
+     `--modelo` (el OBJECIONES.xlsx del auditor). No se escribe otro
+     verificador suelto. Con ROJO no se entrega.
+   - **Si DGH devuelve errores** «la cuenta por cobrar no tiene asociado el
+     servicio», se vuelve a correr el consolidado con `--rechazados
+     "<el Excel de errores>"`. Esos códigos no se vuelven a escribir en su
+     factura, y se entrega otra vez el archivo COMPLETO del lote. Así se
+     corrigió el LOTE 01 del 09-10. Los errores salieron de dos causas:
+     - la base mezclaba dos exports, y 7 renglones llevaban el FMQ0463 viejo;
+     - DGH no reconoce un código con espacio duro (el 37915AV) ni uno que
+       recodificó después del export (el FMQ0180).
+
+     Antes de entregar, se compara cada combinación factura-código con lo
+     que DGH ya validó y se avisa cuáles son nuevas.
+   - Nombres: `OBJECIONES COOSALUD <DD-MM-AAAA> LOTE NN.xlsx` y `REVISAR …
+     (no se sube).xlsx`.
+   - CROFECOBJ = la fecha del cargue (decisión de Yesid, 09-10-2026).
+   - Las facturas con SALDO 0 en DGH no admiten objeción: se avisan.
+5. **LEEME** de cada entrega: qué es, cifras, comandos con rutas reales y
+   sesión normal, y lo que quedó por fuera con su motivo.
+6. **Bitácora** del frente en `bitacora/`.
+
+**Pendiente conocido:** el bot de trámites (`respuesta_tramites_dgh.py`) cuenta
+la extemporaneidad con la FechaObjecion de DGH, que es la fecha del cargue.
+Antes de usarlo con un paquete trabajado días después de llegar, hay que
+ajustarlo para que cuente con la fecha de cada glosa.
 
 ## 4) Credenciales
 

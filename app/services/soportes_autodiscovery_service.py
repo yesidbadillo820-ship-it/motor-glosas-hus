@@ -95,8 +95,13 @@ _MESES = (
 # Las carpetas reales del 2026 llevan un ordinal delante: "8. AGOSTO 2026 -
 # SOPORTES RADICACION". Sin tolerar ese "8. " (o "12. ") el mes, el año y —lo
 # que de verdad importa— la EPS de cada soporte salían vacíos. 18-08-2026.
+#
+# 08-10-2026 — La de septiembre se llama «9.SEPTIEMBRE - SOPORTES RADICACION»,
+# sin el año (listado real del servidor que corrió el auditor). Con el año
+# obligatorio, a todo septiembre se le perdían el mes y la EPS. Ahora el año
+# es opcional y, si no está, queda vacío: no se adivina.
 _RE_MES_RAIZ = re.compile(
-    r"^\s*(?:\d{1,2}\.?\s*)?(" + "|".join(_MESES) + r")\s+(\d{4})\s*-\s*SOPORTES",
+    r"^\s*(?:\d{1,2}\.?\s*)?(" + "|".join(_MESES) + r")(?:\s+(\d{4}))?\s*-\s*SOPORTES",
     re.IGNORECASE,
 )
 
@@ -203,6 +208,11 @@ def _clasificar_archivo(nombre: str) -> Optional[tuple[str, str]]:
 # Carpetas del servidor que NO son una EPS: son pasos del archivado.
 _CARPETAS_ESTRUCTURALES = {
     "DD FACTURACION",
+    # Desde mayo de 2026 la carpeta de Facturación se llama «1. COMPARTIDA
+    # FACTURACION» (y «1. COMPARTIDA» en octubre): sin esto la EPS de todo lo
+    # que hay adentro salía como «1. COMPARTIDA FACTURACION». 08-10-2026.
+    "COMPARTIDA FACTURACION",
+    "COMPARTIDA",
     "ESCANEO",
     "RIPS",
     "SOPORTES",
@@ -245,7 +255,7 @@ def _extraer_metadata_path(p: Path, raiz: Path) -> dict:
             meta["mes"] = m.group(1).upper()
             try:
                 meta["anio"] = int(m.group(2))
-            except ValueError:
+            except (TypeError, ValueError):
                 pass
             # La EPS es lo que viene DESPUÉS del mes, salvo que sea una
             # carpeta estructural (DD FACTURACION, ESCANEO, RIPS…).
@@ -275,6 +285,12 @@ def _extraer_metadata_path(p: Path, raiz: Path) -> dict:
             meta["env"] = parte
             break
     return meta
+
+
+# Súbase cuando cambie cómo se leen mes, año o EPS de la ruta: el índice
+# guardado se recalcula solo al cargarlo (ver _cargar_de_disco).
+#   2 — 08-10-2026: mes sin año («9.SEPTIEMBRE») y «COMPARTIDA FACTURACION».
+VERSION_METADATOS = 2
 
 
 def _raiz_configurada() -> Optional[str]:
@@ -405,6 +421,16 @@ class SoportesIndexer:
     # la reconstrucción salta las carpetas que no han cambiado.
 
     def _ruta_cache(self) -> Path:
+        # 08-10-2026 — SOPORTES_INDICE_RUTA la pone la batería de pruebas
+        # (tests/conftest.py). Sin ella, las pruebas que reconstruyen un índice
+        # de juguete lo guardaban en data/soportes_indice.json del repositorio:
+        # en el PC del motor ese es el índice REAL de Y:, y al siguiente
+        # reinicio el motor lo descartaba por ser «de otra carpeta» y volvía a
+        # recorrer el servidor entero (horas). Se vio en el contenedor: el
+        # archivo quedó con la raíz de una prueba.
+        otra = os.getenv("SOPORTES_INDICE_RUTA")
+        if otra:
+            return Path(otra)
         return Path(__file__).resolve().parents[2] / "data" / "soportes_indice.json"
 
     def _cargar_de_disco(self) -> None:
@@ -423,6 +449,16 @@ class SoportesIndexer:
             indice: dict[str, list[SoporteEntry]] = {}
             for factura, filas in (datos.get("indice") or {}).items():
                 indice[factura] = [SoporteEntry(**fila) for fila in filas]
+            # Si la regla que saca mes, año y EPS de la ruta cambió desde que
+            # se guardó el índice, se recalcula aquí: es solo texto, no viaja
+            # a la red. Sin esto, las carpetas que no cambian (la mayoría)
+            # seguían con la EPS o el mes viejos para siempre. 08-10-2026.
+            if datos.get("version_metadatos") != VERSION_METADATOS:
+                for filas in indice.values():
+                    for e in filas:
+                        meta = _extraer_metadata_path(Path(e.ruta), self.raiz)
+                        e.mes, e.anio, e.eps = meta.get("mes"), meta.get("anio"), meta.get("eps")
+                        e.env = meta.get("env", e.env)
             self._indice = indice
             _sacar_el_indice_del_camino_del_recolector()
             self._firmas = {k: (v[0], v[1]) for k, v in (datos.get("firmas") or {}).items()}
@@ -445,6 +481,7 @@ class SoportesIndexer:
             ruta.parent.mkdir(parents=True, exist_ok=True)
             datos = {
                 "raiz": str(self.raiz),
+                "version_metadatos": VERSION_METADATOS,
                 "construido_en": self._construido_en,
                 "archivos_indexados": self._archivos_indexados,
                 "firmas": {k: list(v) for k, v in self._firmas.items()},
@@ -775,6 +812,14 @@ class SoportesIndexer:
         }
         ordenados = sorted(entries, key=lambda e: (prioridad.get(e.tipo, 99), e.nombre_archivo))
         return [asdict(e) for e in ordenados]
+
+    def todas_las_entradas(self):
+        """Cada archivo del índice, una vez. Para el informe de lo radicado
+        (`informe_radicacion_y`), que cuenta sin volver a recorrer el servidor.
+        Se toma una copia de la lista: el índice puede cambiar de golpe si
+        termina una reconstrucción mientras tanto."""
+        for filas in list(self._indice.values()):
+            yield from filas
 
     def stats(self) -> dict:
         return {

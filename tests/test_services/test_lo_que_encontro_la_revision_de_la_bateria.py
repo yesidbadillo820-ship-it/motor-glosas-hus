@@ -275,12 +275,21 @@ class TestLasPlantillasQueNoSirven:
         from app.services.few_shot_gold import obtener_ejemplos_gold
 
         glosa = "TA0201 - DIFERENCIA ENTRE EL VALOR FACTURADO Y EL PACTADO" + VALOR
+        # 09-10-2026 (batería 71cab92a): se mide el filtro del contrato. La TA-G01
+        # afirma «CORRESPONDE EXACTAMENTE A LA TARIFA» sin cifra, y sin la cuenta
+        # del motor el freno de la tarifa también la aparta: aquí el motor la pone.
         db = banco_hus()
         try:
             dispensario = obtener_ejemplos_gold(
-                db, "DISPENSARIO MEDICO", "TA0201", texto_glosa=glosa
+                db,
+                "DISPENSARIO MEDICO",
+                "TA0201",
+                texto_glosa=glosa,
+                el_motor_pone_la_cuenta=True,
             )
-            sin_contrato = obtener_ejemplos_gold(db, "SANITAS", "TA0201", texto_glosa=glosa)
+            sin_contrato = obtener_ejemplos_gold(
+                db, "SANITAS", "TA0201", texto_glosa=glosa, el_motor_pone_la_cuenta=True
+            )
         finally:
             db.close()
         assert dispensario, "quedan las que no niegan el contrato"
