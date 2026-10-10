@@ -13,6 +13,9 @@ gráfica, con el mismo generador y el mismo armador de páginas del capítulo 1
 - Abra `paginas/hoja_miniaturas.webp`, con las 14 en miniatura, o cada
   `paginas/pagina_NN.webp`. Se leen de izquierda a derecha, como un libro occidental.
 - La versión viva tiene las mismas páginas con movimiento y sonido, sin voces.
+  - **Publicada** el 10-10-2026 para abrirla desde el celular:
+    <https://claude.ai/artifact/7KejAV1ZWE3LiTARaDH2Ya>. Es privada: solo la abre la cuenta del
+    autor, hasta que él la comparta desde el menú «Compartir» de la página.
   - `viva/index.html` necesita un servidor: dentro de `viva/`, `python3 -m http.server`.
   - El archivo de un solo clic es `viva/capitulo2-vivo.html`: lleva todo adentro y abre sin
     internet. No se guarda en el repositorio porque pesa 16 MB. Se arma con

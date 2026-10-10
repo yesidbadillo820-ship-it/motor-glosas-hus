@@ -1070,6 +1070,10 @@ versión viva.**
     llega a 2 es la onomatopeya girada de la 12.2;
   - 60 cuadros por segundo en el celular simulado;
   - el archivo de un solo clic abre desde el disco sin internet.
+- **Publicada para el celular** en <https://claude.ai/artifact/7KejAV1ZWE3LiTARaDH2Ya>
+  (privada). Se comprobó que están los 51 archivos: la página,
+  `datos.json`, las 40 viñetas, las 4 fuentes, las 4 luces y el viento.
+- **PR #945** (borrador), con el capítulo entero.
 - **Exportado a `la-guerra-del-dios-creador/lector/cap2/`**, con su README
   (qué es, cómo se hizo y cómo se rehace, más las pegas para el autor).
   - Los programas del taller quedaron con el formato del repositorio.
