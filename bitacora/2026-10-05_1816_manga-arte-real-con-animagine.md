@@ -1175,6 +1175,52 @@ Corona».**
 - Hubo dos reinicios del contenedor (a las 23:43, ya anotado, y a las
   14:55). El segundo no afectó al generador.
 
+**11-10-2026: capítulo 3, van 32 de 39; por qué se caía la cola.**
+- **La causa de dos caídas, comprobada.** A las 19:55 y a las 20:53 la
+  máquina se apagó y volvió a arrancar de cero: la de las 21:55 llevaba
+  81 segundos encendida.
+  - El servicio recoge el contenedor cuando queda sin actividad unos
+    minutos.
+  - Mientras corre una tarea en segundo plano (el vigilante que espera
+    cada hoja) eso no pasa. Por eso el generador aguantó días enteros.
+  - El vigilante tiene un tope de 2 horas. Cuando lo alcanzó y no lo volví
+    a armar, el contenedor se recogió a los ~5 minutos y mató al
+    generador. Se perdieron unas 2 horas de dibujo.
+  - **Arreglo:** el vigilante (`esperar_evento.sh`) ahora termina solo a
+    los 105 minutos con «sin novedad; la cola sigue viva», y se vuelve a
+    armar. Así siempre hay uno corriendo.
+  - **Lección:** en esta máquina, nunca dejar el generador corriendo sin
+    una tarea en segundo plano viva.
+- **Escogidas desde el último registro** (con su razón en
+  `decisiones_vinetas.json`):
+  - 7.3: Nakano con su escuadrón detrás, del reintento con mapa.
+  - 8.1: Aníbal tuerto, con la cicatriz de media cara. **Pega para el
+    autor:** sale de piel clara y su ficha lo hace de piel oscura.
+  - 6.1: los del fuego, del reintento con mapa.
+  - 8.2: Shaka Zulu.
+  - 8.3: Nerea señalando.
+  - 9.1: Subotai, con la media sonrisa. Traía un recuadro dibujado
+    adentro; se quitó con `acabado/quitar_recuadro.py`.
+  - 9.2: Khalid.
+  - 9.3: Pachacútec.
+  - 10.1: Ricardo, del reintento. Su cara completó la tanda b.
+  - 11.1 y 11.2: Alejandro. La 11.2 salió solo en el reintento, porque en
+    la primera su cara se le pegaba a Nerea.
+  - 11.3: el mapa de tela. Se le dibujaron encima, en tinta, montañas,
+    río, caminos y poblados, con `acabado/simbolos_mapa.py`.
+  - 12.1: el corro sobre el mapa, con el mapa de composición.
+  - 12.3: Musashi.
+  - 13.3: Catalina.
+- **Un retoque que se probó y se descartó:** quitar por código la
+  pincelada negra del centro de la 14.1. Dejaba manchones y aclaraba a las
+  figuras paradas encima, así que va a reintento.
+- **La 13.2 se corrigió antes de dibujarse.** Simo va solo; con Catalina
+  al lado, la cara de él se le pegaría a ella, como pasó en la 11.2.
+- **Siguen en cola:** la última candidata de Simo (7.1), Catalina (13.1),
+  la vista aérea (14.1), Leónidas (4.1, segundo reintento: «espartano» lo
+  volvía un soldado de videojuego) y la mano de Espartaco (12.2, segundo
+  reintento). Después, la tanda b, con las 6 viñetas que reusan caras.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
