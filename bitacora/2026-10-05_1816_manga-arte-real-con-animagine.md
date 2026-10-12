@@ -1175,7 +1175,8 @@ Corona».**
 - Hubo dos reinicios del contenedor (a las 23:43, ya anotado, y a las
   14:55). El segundo no afectó al generador.
 
-**11-10-2026: capítulo 3, van 32 de 39; por qué se caía la cola.**
+**11-10-2026: capítulo 3, van 28 de 39 (aquí decía 32, por un error de
+conteo; ver 12-10); por qué se caía la cola.**
 - **La causa de dos caídas, comprobada.** A las 19:55 y a las 20:53 la
   máquina se apagó y volvió a arrancar de cero: la de las 21:55 llevaba
   81 segundos encendida.
@@ -1221,6 +1222,60 @@ Corona».**
   volvía un soldado de videojuego) y la mano de Espartaco (12.2, segundo
   reintento). Después, la tanda b, con las 6 viñetas que reusan caras.
 
+**12-10-2026: capítulo 3, van 32 de 39 viñetas escogidas, y la maqueta de
+las 14 páginas armada.**
+- **Corrección de un número que di mal.** El 11-10 anoté «32 de 39» y eran
+  28: 22 de la tanda a y 6 reintentos. Conté de más al separar las de la
+  tanda a de los reintentos aprobados.
+- **Cuatro escogidas más** (con su razón en `decisiones_vinetas.json`):
+  - 14.1, la vista desde arriba: la gente quedó en cuatro grupos
+    separados, y del centro vacío salen grietas hacia cada uno. **Pegas
+    para el autor:** se ven unas diez figuras, no veinte, y el mapa no se
+    ve.
+  - 4.1, Leónidas, en el segundo reintento: viejo, con cicatrices, la
+    lanza y el casco de crin en la mano. Ya no tiene cuernos ni armadura
+    de videojuego. **Pega para el autor:** no lleva coraza ni capa roja,
+    sino el pecho descubierto con una hombrera. Después de tres tandas es
+    lo más cerca que llegó la IA.
+  - 12.2, la mano de Espartaco sobre el mapa con cuadrícula, con
+    cicatrices viejas y sin grillete. Traía un marco dibujado y se le
+    quitó con `acabado/quitar_recuadro.py`.
+  - 7.1, Simo, chico y medio escondido entre dos figuras grandes. Asoma
+    la cara, sin expresión. **Pegas para el autor:** el cielo es una
+    explosión de tinta, el horizonte parece mar y el entintado es más
+    negro (salió en el modo lento).
+- **Un fallo de raíz en el lector del guion, arreglado.** `componer.py`
+  no reconocía nombres con diéresis, así que las dos frases de «SIMO
+  HÄYHÄ» (p7.1 y p13.2) se perdían enteras: no habrían salido en las
+  páginas. Se agregaron Ä, Ë, Ï, Ö y Ü al patrón que reconoce quién
+  habla. Comprobado: los capítulos 1, 2 y 4 se leen exactamente igual que
+  antes, y el 3 gana las dos frases que faltaban.
+- **La maqueta del capítulo 3, armada** (`lector/cap3/maqueta/`), con el
+  mismo armador de los capítulos 1 y 2:
+  - Los 39 textos van letra por letra del guion. El programa se detiene
+    si un texto partido en dos globos no suma el original.
+  - Las caras a no tapar están medidas sobre cada imagen en grande. Las
+    primeras medidas, tomadas a ojo sobre miniaturas, estaban corridas
+    hasta un cuarto del ancho, y se rehicieron todas.
+  - El título va como portadilla, en el blanco de la página 1 junto a
+    Gengis: la primera viñeta no tiene cielo donde ponerlo.
+  - Las páginas 11 y 13 van en tres franjas a lo ancho. Las caras de
+    Alejandro (11.1 y 11.2) son tan de cerca que, una al lado de la otra,
+    no dejaban dónde poner sus globos sin taparlas.
+  - Cuando los dos globos de un mismo personaje quedarían lejos, cada uno
+    lleva su propia colita. Así la línea que los une nunca cruza una
+    cara.
+  - **La revisión automática da 0 avisos** en las 33 viñetas con imagen.
+    Los únicos avisos que quedan son de las 6 viñetas que todavía no
+    tienen dibujo (tanda b y la 13.1). Sus globos se acomodan cuando
+    salgan las imágenes.
+- **Guardado en el repositorio a medio camino**, por si el contenedor se
+  reinicia: programas, decisiones, mapas de composición y la maqueta, en
+  `lector/cap3/`. Las viñetas y las páginas se guardan al cerrar el
+  capítulo.
+- **Sigue en cola:** Catalina aparte (13.1, en el modo lento) y después la
+  tanda b, unas 17 horas.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1240,11 +1295,10 @@ Corona».**
 - **Que el autor revise el capítulo 2** (`lector/cap2/`, versión viva en
   `cap2/viva/`). Las pegas que quedaron están en su README, y la razón de
   cada escogida, en `decisiones_vinetas.json`. Puede cambiar cualquiera.
-- **Capítulo 3, «El Rey que No Pidió Corona»:** el autor pidió seguir con
-  los que faltan. Se arma igual que el 2: indicaciones con `gen_cap2.py`
-  como plantilla, mapas de composición desde el principio para las
-  multitudes y los grupos, y fondos borrosos donde haya cara de
-  referencia.
+- **Capítulo 3, «El Rey que No Pidió Corona»:** van 32 de 39 viñetas y la
+  maqueta armada. Falta: escoger las 7 que quedan (13.1 y la tanda b),
+  acomodar sus globos, componer las 14 páginas, la versión viva, las
+  pruebas y guardarlo todo en `lector/cap3/`.
 - **Que el autor abra la versión viva desde el celular** y diga qué
   cambia. Con eso queda probada en un teléfono de verdad, que es lo único
   que faltó probar.
@@ -1389,4 +1443,21 @@ Corona».**
     - el ControlNet medido en 0,35;
     - `falta()` descuenta lo que el proceso ya retiene;
     - el reinicio con `os.execv`.
+- 12-10: `cap1-piloto/maqueta/componer.py`, `RX_HABLA` con Ä, Ë, Ï, Ö y Ü
+  (antes «SIMO HÄYHÄ» no se reconocía como quien habla). Comprobado: los
+  guiones de los capítulos 1, 2 y 4 dan el mismo resultado.
+- 12-10: nuevo `la-guerra-del-dios-creador/lector/cap3/`, a medio camino.
+  - `README.md`, `decisiones_vinetas.json` y `vinetas_cap3.json`.
+  - `generador/`:
+    - `gen_cap3.py`, `reintentos_cap3.py`, `decidir.py` y
+      `refs_cap3.json`;
+    - `trabajos_cap3_{a,b,c}.json`;
+    - `mapas/` (`prim.py`, los `mapa_*.py` y los mapas en webp);
+    - `acabado/` (`diagrama_arena.py`, `quitar_recuadro.py` y
+      `simbolos_mapa.py`).
+  - `maqueta/`: `maqueta.json`, `escogidas.json` y `taller/`
+    (`armar_maqueta_cap3.py`, `sincronizar_escogidas.py` y
+    `cuadricula.py`). El armador busca `componer.py` en el taller o en
+    `cap1-piloto/maqueta/`, así que también corre desde el repositorio
+    (comprobado: da la misma maqueta).
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
