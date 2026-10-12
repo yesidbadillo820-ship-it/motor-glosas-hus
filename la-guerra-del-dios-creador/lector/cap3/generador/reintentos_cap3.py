@@ -383,6 +383,29 @@ reintento(
     + ", feather crown, helmet, tiara",
 )
 
+# p13.1 — tercer reintento (12-10-2026). El segundo (3467-3469, sin cara de referencia, en fp32) salió
+# peor: en 3467 y 3468 una corona de rey encima del sombrero, y en 3467 además una sombra gigante con
+# sombrero; en 3469 el sombrero sobre un pilar y un bosque detrás. La corona la pidió el propio texto:
+# «low round crown» quería decir la copa baja del sombrero, y la IA leyó «corona». Se describe el
+# sombrero sin esa palabra (ala ancha, copa baja y plana) y corona, tiara, sombra gigante,
+# árboles y bosque van al negativo. Mismo mapa. Sigue escogida de respaldo la r s3465.
+_r2 = next(t for t in R if t["id"] == "c03_p13.1r2")
+ORIG["c03_p13.1_r2"] = dict(_r2)
+reintento(
+    "p13.1_r2",
+    [3474, 3475, 3476],
+    "Tercer reintento de p13.1. El segundo (3467-3469) salió con una corona de rey encima del sombrero (3467, 3468), una sombra gigante con sombrero (3467) y el sombrero sobre un pilar con un bosque detrás (3469). La corona la pidió el propio texto: 'low round crown' quería decir la copa baja del sombrero. Ahora el sombrero sin esa palabra (ala ancha, copa baja y plana), y corona, tiara, sombra gigante, árboles y bosque al negativo. Sigue de respaldo la r s3465.",
+    cambiar=[
+        (
+            "(wide-brimmed spanish felt hat with a low round crown:1.3)",
+            "(wide-brimmed black felt hat, low flat top:1.3)",
+        )
+    ],
+    negativo_mas="crown, tiara, royal crown, giant shadow, trees, forest",
+    sufijo="",
+)
+R[-1]["id"] = "c03_p13.1r3"
+
 json.dump(
     R,
     open(os.path.join(AQUI, "gen", "trabajos_cap3_c.json"), "w", encoding="utf-8"),

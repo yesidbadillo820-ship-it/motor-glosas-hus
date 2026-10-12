@@ -34,11 +34,14 @@
   "vistas": [
    "s3141",
    "s3142",
-   "s3143"
+   "s3143",
+   "r s3144",
+   "r s3145",
+   "r s3146"
   ],
   "escogida": "s3142",
   "estado": "escogida",
-  "razon": "Tanda b (con su cara de p1.2): las tres salieron como un montaje de varias viñetas dentro de una, y la gente del fondo con cara y con su gorro (en 3141 y 3142, una mujer con el gorro en un recuadro aparte; en 3143, un recuadro con su cara sonriendo arriba y abajo otro que lee un libro). 3142 tiene a Gengis bien (gorro de piel, trenzas, bigote fino, la bata con piel, los párpados a media asta: tranquilo, «sin ofenderse»), pero sin el gesto de encogerse de hombros; se le quitó el recuadro de abajo (acabado/quitar_recuadro.py, por dentro del borde en y=972) y queda escogida DE RESPALDO. Va a reintento (p2.2r): él solo, sin gente al fondo, con las palmas arriba.",
+  "razon": "Tanda b (con su cara de p1.2): las tres salieron como un montaje de varias viñetas dentro de una, y la gente del fondo con cara y con su gorro (en 3141 y 3142, una mujer con el gorro en un recuadro aparte; en 3143, un recuadro con su cara sonriendo arriba y abajo otro que lee un libro). 3142 tiene a Gengis bien (gorro de piel, trenzas, bigote fino, la bata con piel, los párpados a media asta: tranquilo, «sin ofenderse»), pero sin el gesto de encogerse de hombros; se le quitó el recuadro de abajo (acabado/quitar_recuadro.py, por dentro del borde en y=972) y queda escogida DE RESPALDO. Va a reintento (p2.2r): él solo, sin gente al fondo, con las palmas arriba. | Reintento p2.2r (él solo, palmas arriba): 3145 tiene el gesto (la palma abierta hacia adelante, media sonrisa, «sin ofenderse»), pero perdió la cara de Gengis: sin bigote ni barba y mucho más joven que en su presentación (p1.2), así que no se reconoce que es él; 3144, igual de lampiño, sonriendo; 3146 tiene el bigote, pero mira hacia abajo, a algo en las manos, como leyendo. Queda DEFINITIVA la s3142 recortada: la cara y el bigote de su presentación pesan más que el gesto, porque en la página tiene que reconocerse. Pega para el autor: no se encoge de hombros. No se hace otro reintento.",
   "acabado": "retoque",
   "retoque": "acabado/quitar_recuadro.py c03_p2.2_s3142_gris.png c03_p2.2_s3142_retoque.png 40 0 760 966"
  },
@@ -301,11 +304,15 @@
   "vistas": [
    "s3381",
    "s3382",
-   "s3383"
+   "s3383",
+   "r s3384",
+   "r s3385",
+   "r s3386"
   ],
-  "escogida": "s3382",
+  "escogida": "r s3385",
   "estado": "escogida",
-  "razon": "Tanda b (con su cara de p3.2): ninguna tiene el bigote caído de su presentación ni la sonrisa que pide el guion («una sonrisa que no llega a los ojos»). s3382: pelo largo negro, la diadema con joyas como en p3.2, el cuello de piel y la mirada fría de reojo, boca cerrada; queda escogida DE RESPALDO. 3381 y 3383 le ponen un casco con plumas y cuernos. Va a reintento (p10.2r): el bigote y la sonrisa con más peso y 'beard' cambiado por 'full beard, chin beard' en el negativo (causa probable, sin comprobar: p3.2 tenía el mismo negativo y sí salió con bigote)."
+  "razon": "Tanda b (con su cara de p3.2): ninguna tiene el bigote caído de su presentación ni la sonrisa que pide el guion («una sonrisa que no llega a los ojos»). s3382: pelo largo negro, la diadema con joyas como en p3.2, el cuello de piel y la mirada fría de reojo, boca cerrada; queda escogida DE RESPALDO. 3381 y 3383 le ponen un casco con plumas y cuernos. Va a reintento (p10.2r): el bigote y la sonrisa con más peso y 'beard' cambiado por 'full beard, chin beard' en el negativo (causa probable, sin comprobar: p3.2 tenía el mismo negativo y sí salió con bigote). | Reintento p10.2r (más peso al bigote y a la sonrisa; 'beard' cambiado por 'full beard, chin beard' en el negativo): las tres salieron con el bigote caído (no se puede saber cuál de los dos cambios lo trajo). r s3385: Vlad de cerca, el gorro con joyas, el pelo largo negro, el bigote caído y la mirada fría de reojo: el de su presentación (p3.2). Reemplaza a la s3382 de respaldo. 3384 lo pone chico, hundido en la piel; 3386, de frente, con un gorro blanco doblado que no es el suyo. Pega: la sonrisa no se ve, el bigote tapa la boca; la frialdad queda en los ojos.",
+  "escogida_antes": "s3382"
  },
  "p10.3": {
   "vistas": [
@@ -400,11 +407,17 @@
    "s3463",
    "r s3464",
    "r s3465",
-   "r s3466"
+   "r s3466",
+   "r2 s3467",
+   "r2 s3468",
+   "r2 s3469",
+   "r3 s3474",
+   "r3 s3475",
+   "r3 s3476"
   ],
   "escogida": "r s3465",
   "estado": "escogida",
-  "razon": "Tanda a: ninguna sirve. Las tres salieron como un montaje: su cara enorme y, encima, ella entera en chico (3462, apoyada en el muro de brazos cruzados, es la pose justa), pero sin el grupo que observa; en 3463, las figuritas del fondo llevan su sombrero (la cara de referencia pegándose). Va a reintento (p13.1r) con mapa: ella apoyada en el muro a la izquierda y el corro, lejos y sin rasgos, a la derecha. | Reintento p13.1r (con su cara y el mapa; salió en bf16): r s3465: Catalina sentada sola en una piedra junto al muro, de brazos cruzados, con el sombrero de ala ancha; el grupo, lejos a la derecha, como siluetas borrosas sin rasgos: apartada, observando desde cierta distancia. 3464 y 3466 le ponen un sombrero cónico de paja (y en 3466, un sombrero flotando en el fondo y dos lunas). Pegas: el dibujo es más plano y aniñado que el resto del capítulo, y la copa del sombrero sale en punta, como de bruja. Queda escogida DE RESPALDO: va un segundo reintento (p13.1r2) sin la cara de referencia, para que salga en fp32 con el estilo de las demás; si sale mejor, la reemplaza."
+  "razon": "Tanda a: ninguna sirve. Las tres salieron como un montaje: su cara enorme y, encima, ella entera en chico (3462, apoyada en el muro de brazos cruzados, es la pose justa), pero sin el grupo que observa; en 3463, las figuritas del fondo llevan su sombrero (la cara de referencia pegándose). Va a reintento (p13.1r) con mapa: ella apoyada en el muro a la izquierda y el corro, lejos y sin rasgos, a la derecha. | Reintento p13.1r (con su cara y el mapa; salió en bf16): r s3465: Catalina sentada sola en una piedra junto al muro, de brazos cruzados, con el sombrero de ala ancha; el grupo, lejos a la derecha, como siluetas borrosas sin rasgos: apartada, observando desde cierta distancia. 3464 y 3466 le ponen un sombrero cónico de paja (y en 3466, un sombrero flotando en el fondo y dos lunas). Pegas: el dibujo es más plano y aniñado que el resto del capítulo, y la copa del sombrero sale en punta, como de bruja. Queda escogida DE RESPALDO: va un segundo reintento (p13.1r2) sin la cara de referencia, para que salga en fp32 con el estilo de las demás; si sale mejor, la reemplaza. | Segundo reintento (p13.1r2, sin cara de referencia, en fp32): ninguna sirve. 3467 y 3468, una corona de rey encima del sombrero (la pidió el propio texto: 'low round crown' quería decir la copa baja del sombrero); 3467, además, una sombra gigante con sombrero; 3469, el sombrero sobre un pilar y un bosque detrás. Sigue escogida la r s3465; va un tercer reintento (p13.1r3) sin la palabra 'crown'. | Tercer reintento (p13.1r3, sin la palabra 'crown'): sin coronas, pero ninguna mejora la de respaldo. 3474 la pone agachada en el centro de una celda, con otra figura de pie y una fila de siluetas encima del muro, como un dibujo de niño; 3475, una silueta negra con un sombrero enorme, como un platillo, sobre una roca; 3476, de pie junto al muro, pero sin cara (todo en sombra) y con un penacho de plumas. Queda DEFINITIVA la r s3465 (sentada sola en la piedra junto al muro, el grupo lejos como siluetas). Pegas para el autor: el dibujo es más plano que el resto del capítulo y la copa del sombrero sale en punta. Después de tres reintentos, no se hacen más."
  },
  "p13.2": {
   "vistas": [

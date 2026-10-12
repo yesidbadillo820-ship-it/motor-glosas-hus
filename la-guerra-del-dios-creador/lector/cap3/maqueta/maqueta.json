@@ -458,7 +458,7 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen s3142 recortada (de respaldo; va un reintento con el gesto de encogerse de hombros): Gengis de medio cuerpo, el gorro de piel y la cara arriba al centro, la bata con piel abajo. Un globo arriba a la izquierda, junto al gorro, y el otro abajo, sobre la bata.",
+     "nota_maqueta": "Imagen s3142 recortada (el reintento con el gesto perdió la cara de Gengis; ver decisiones_vinetas.json): Gengis de medio cuerpo, el gorro de piel y la cara arriba al centro, la bata con piel abajo. Un globo arriba a la izquierda, junto al gorro, y el otro abajo, sobre la bata.",
      "no_tapar": [
       {
        "que": "cara y gorro de Gengis",
@@ -2582,11 +2582,11 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen 3382 (de respaldo; va un reintento con el bigote y la sonrisa): Vlad con la diadema arriba y la cara al centro, el cuello de piel abajo. Un globo abajo a la izquierda, sobre la piel, y el corto abajo a la derecha.",
+     "nota_maqueta": "Imagen r s3385 (del reintento, con el bigote caído de su presentación): Vlad de cerca, el gorro con joyas arriba y la cara al centro, algo a la derecha; el pelo largo cae a los lados. Un globo abajo a la izquierda, sobre la piel, y el corto abajo a la derecha.",
      "no_tapar": [
       {
-       "que": "cara y diadema de Vlad",
-       "elipse": [0.55, 0.27, 0.19, 0.21],
+       "que": "cara de Vlad y el gorro",
+       "elipse": [0.62, 0.36, 0.18, 0.25],
        "estimada": false
       }
      ],
@@ -2601,16 +2601,16 @@
        "fuente_guion": "pág. 10, viñeta 2",
        "texto": "Algunos preferimos que el enemigo tenga miedo antes de que llegue el combate de frente.",
        "orden": 4,
-       "pos": [0.34, 0.65],
+       "pos": [0.27, 0.72],
        "parte": 1,
-       "cola": [0.5, 0.45],
+       "cola": [0.48, 0.55],
        "lineas": [
         "Algunos",
         "preferimos",
-        "que el enemigo",
-        "tenga miedo",
-        "antes de",
-        "que llegue",
+        "que el",
+        "enemigo tenga",
+        "miedo antes",
+        "de que llegue",
         "el combate",
         "de frente."
        ]
@@ -2625,7 +2625,7 @@
        "fuente_guion": "pág. 10, viñeta 2",
        "texto": "Ahorra vidas propias.",
        "orden": 5,
-       "pos": [0.68, 0.87],
+       "pos": [0.7, 0.88],
        "parte": 2,
        "enlace": "p10.2_vlad_iii_0_1",
        "lineas": [
@@ -3223,7 +3223,7 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen r s3465 (de respaldo; va un segundo reintento en fp32): Catalina sentada sola en una piedra junto al muro, abajo al centro; el grupo, lejos a la derecha, como siluetas. El foco baja (0,6) para que se vea entera; los dos globos de pensamiento van en el cielo, encima de ella y del grupo.",
+     "nota_maqueta": "Imagen r s3465 (los dos reintentos siguientes no la mejoraron; ver decisiones_vinetas.json): Catalina sentada sola en una piedra junto al muro, abajo al centro; el grupo, lejos a la derecha, como siluetas. El foco baja (0,6) para que se vea entera; los dos globos de pensamiento van en el cielo, encima de ella y del grupo.",
      "no_tapar": [
       {
        "que": "Catalina",

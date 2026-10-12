@@ -1308,6 +1308,28 @@ las 14 páginas armada.**
   los programas igual que en el taller. Se corrió `ruff format` con la configuración del
   repositorio, para que el taller y el repositorio no se peleen por el formato.
 
+**12-10-2026, 12:00 a 16:30: capítulo 3 cerrado, con la versión viva probada y publicada.**
+- **Los tres reintentos del final:**
+  - Vlad (10.2): el reintento trajo el bigote caído de su presentación y esa versión quedó.
+  - Gengis (2.2): el reintento tenía el gesto (la palma abierta) pero perdió su cara: sin bigote
+    ni barba y mucho más joven. Quedó la primera, recortada, que se reconoce pero no se encoge de
+    hombros. Pesó más que se reconozca al personaje.
+  - Catalina aparte (13.1): dos reintentos más no la mejoraron. **Un error mío, encontrado:** en
+    uno salió una corona de rey sobre el sombrero porque el texto que le escribí decía «crown» (en
+    inglés, la copa del sombrero, pero también «corona»). El tercero, sin esa palabra, ya no tuvo
+    corona, pero tampoco mejoró. Quedó la del primer reintento.
+- **Las 14 páginas, con 0 avisos.** De las 39 viñetas, 12 salieron de un reintento (la lista, en el
+  README del capítulo).
+- **Pruebas de la versión viva, todas bien:**
+  - recorrido en PC, en celular y sobre el archivo de un solo clic: 0 errores;
+  - cada página viva contra la impresa: ninguna pieza se aparta más de 1 px de 1654;
+  - celular simulado: 60 cuadros por segundo en las páginas con más vida, también con el
+    procesador frenado 4 veces; lupa, movimiento reducido y sin desborde.
+- **`verificar.sh`: VERDE** (17.606 pruebas pasan, 55 se saltan).
+- **Publicada:** <https://claude.ai/artifact/ChZk8HL6ehuY4kv5GC8y7A> (privada, 50 archivos). El
+  archivo de un solo clic (14 MB) se le mandó al autor.
+- **La cola quedó vacía a las 16:07.** No hay nada dibujándose.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1327,11 +1349,14 @@ las 14 páginas armada.**
 - **Que el autor revise el capítulo 2** (`lector/cap2/`, versión viva en
   `cap2/viva/`). Las pegas que quedaron están en su README, y la razón de
   cada escogida, en `decisiones_vinetas.json`. Puede cambiar cualquiera.
-- **Capítulo 3, «El Rey que No Pidió Corona»:** las 39 viñetas, las 14
-  páginas y la versión viva, en `lector/cap3/`. Falta: revisar los tres
-  reintentos (2.2, 10.2 y 13.1) y reemplazar el respaldo si salen mejor, las
-  pruebas de la versión viva en el navegador, `verificar.sh` y publicarla
-  para el autor.
+- **Que el autor revise el capítulo 3** (`lector/cap3/`; versión viva publicada en
+  <https://claude.ai/artifact/ChZk8HL6ehuY4kv5GC8y7A>). Las pegas están en su README y la razón de
+  cada escogida en `decisiones_vinetas.json`.
+- **Capítulo 4, «El Primer Frente»:** el autor pidió seguir con los que faltan. Se arma igual que
+  el 3 (indicaciones con `gen_cap3.py` como plantilla, `reintentos_cap3.py`, el armador de la
+  maqueta y el exportador). Lecciones del 3 para escribir las indicaciones: no usar «crown» para
+  la copa de un sombrero; «solo» y no «solo focus» cuando hay cara de referencia; nada de gente al
+  fondo con la cara de referencia.
 - **Que el autor abra la versión viva desde el celular** y diga qué
   cambia. Con eso queda probada en un teléfono de verdad, que es lo único
   que faltó probar.
@@ -1504,4 +1529,10 @@ las 14 páginas armada.**
     reintentos más: 13.1r2, 2.2r y 10.2r), `README.md`.
   - `cap1-piloto/generador/generador.py`: `soltar_lo_que_sobra()`, el
     arreglo de memoria del 10-10, que hasta hoy estaba solo en el taller.
+- 12-10, tarde: `lector/cap3/` cerrado.
+  - Cambian: `decisiones_vinetas.json` (decisión final de 2.2, 10.2 y 13.1), `maqueta/`
+    (`maqueta.json`, `escogidas.json`, `armar_maqueta_cap3.py`), `generador/reintentos_cap3.py`
+    y `trabajos_cap3_c.json` (p13.1r3), las viñetas y páginas de 10.2, `viva/datos.json` y
+    `README.md` (estado, pruebas y enlace publicado).
+  - Nuevo: `viva/capturas/` con dos capturas en webp.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
