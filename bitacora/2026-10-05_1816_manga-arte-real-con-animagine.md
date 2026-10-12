@@ -1330,6 +1330,29 @@ las 14 páginas armada.**
   archivo de un solo clic (14 MB) se le mandó al autor.
 - **La cola quedó vacía a las 16:07.** No hay nada dibujándose.
 
+**12-10-2026, 16:30: capítulo 4, «El Primer Frente», empieza el dibujo.**
+- **Indicaciones de las 42 viñetas**, con `cap4/gen_cap4.py` (de plantilla, el del capítulo 3).
+  Seis son viñetas clave.
+- **Caras de referencia:**
+  - Alejandro, Juana, Catalina, Nerea y Tobías llevan las de los capítulos 1 y 2.
+  - Espartaco y Leónidas llevan la de su presentación en el capítulo 3. La de Leónidas, recortada a
+    la cara de la p4.1 r2.
+  - Zeus es nuevo: su primer plano (14.2) va primero en la tanda a y su cara se usa en 14.1 y 14.3
+    (tanda b).
+- **Lecciones aplicadas desde el principio:**
+  - Leónidas sin casco corintio ni la palabra «spartan»; cuernos y vikingo al negativo.
+  - Los soldados de bronce, con el casco cerrado: no tienen cara que copiar.
+  - Donde hay dos personas y una lleva cara de referencia, la otra va de espaldas.
+  - Mapas de composición para cinco viñetas de grupo.
+  - En siete viñetas de paisaje el negativo ocupaba más que la indicación (`contar.py`); se
+    alargaron.
+- **Comprobado antes de lanzar:** `generador.py --revisar` acepta los 40 trabajos. Ninguno lleva
+  cara de referencia y mapa a la vez, así que todos van en el modo normal.
+- **Costo (avisado al lanzar):** la tanda a son 120 candidatas, unas 42 horas, más la tanda b y los
+  reintentos. En total, unos tres días. Se lanzó a las 16:40.
+- **En el repositorio desde ya:** `lector/cap4/` (`README.md`, `vinetas_cap4.json` y `generador/`
+  con `gen_cap4.py`, `decidir.py`, los trabajos y los mapas).
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1352,11 +1375,11 @@ las 14 páginas armada.**
 - **Que el autor revise el capítulo 3** (`lector/cap3/`; versión viva publicada en
   <https://claude.ai/artifact/ChZk8HL6ehuY4kv5GC8y7A>). Las pegas están en su README y la razón de
   cada escogida en `decisiones_vinetas.json`.
-- **Capítulo 4, «El Primer Frente»:** el autor pidió seguir con los que faltan. Se arma igual que
-  el 3 (indicaciones con `gen_cap3.py` como plantilla, `reintentos_cap3.py`, el armador de la
-  maqueta y el exportador). Lecciones del 3 para escribir las indicaciones: no usar «crown» para
-  la copa de un sombrero; «solo» y no «solo focus» cuando hay cara de referencia; nada de gente al
-  fondo con la cara de referencia.
+- **Capítulo 4, «El Primer Frente»:** dibujándose desde el 12-10 a las 16:40 (tanda a, unas 42
+  horas). Sigue: revisar cada hoja y escoger con `cap4/decidir.py`, la cara de Zeus a
+  `refs_cap4.json` para armar la tanda b, los reintentos (con `reintentos_cap3.py` de plantilla),
+  la maqueta (con `armar_maqueta_cap3.py`), la versión viva con sus onomatopeyas, las pruebas y
+  el exportador.
 - **Que el autor abra la versión viva desde el celular** y diga qué
   cambia. Con eso queda probada en un teléfono de verdad, que es lo único
   que faltó probar.
@@ -1535,4 +1558,6 @@ las 14 páginas armada.**
     y `trabajos_cap3_c.json` (p13.1r3), las viñetas y páginas de 10.2, `viva/datos.json` y
     `README.md` (estado, pruebas y enlace publicado).
   - Nuevo: `viva/capturas/` con dos capturas en webp.
+- 12-10, 16:40: nuevo `lector/cap4/` (`README.md`, `vinetas_cap4.json`, `generador/gen_cap4.py`,
+  `decidir.py`, `trabajos_cap4_a.json` y `mapas/` con `prim.py`, cinco `mapa_*.py` y sus webp).
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
