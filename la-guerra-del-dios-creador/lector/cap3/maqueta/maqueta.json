@@ -458,12 +458,12 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen pendiente (tanda b).",
+     "nota_maqueta": "Imagen s3142 recortada (de respaldo; va un reintento con el gesto de encogerse de hombros): Gengis de medio cuerpo, el gorro de piel y la cara arriba al centro, la bata con piel abajo. Un globo arriba a la izquierda, junto al gorro, y el otro abajo, sobre la bata.",
      "no_tapar": [
       {
-       "que": "cara de Gengis",
-       "elipse": [0.5, 0.3, 0.1, 0.075],
-       "estimada": true
+       "que": "cara y gorro de Gengis",
+       "elipse": [0.5, 0.2, 0.2, 0.18],
+       "estimada": false
       }
      ],
      "globos": [
@@ -477,13 +477,15 @@
        "fuente_guion": "pág. 2, viñeta 2",
        "texto": "No dije que quisiera mandar yo.",
        "orden": 4,
-       "pos": [0.3, 0.1],
+       "pos": [0.17, 0.42],
        "parte": 1,
-       "cola": [0.45, 0.3],
+       "cola": [0.36, 0.3],
        "lineas": [
         "No dije",
-        "que quisiera",
-        "mandar yo."
+        "que",
+        "quisiera",
+        "mandar",
+        "yo."
        ]
       },
       {
@@ -496,7 +498,7 @@
        "fuente_guion": "pág. 2, viñeta 2",
        "texto": "Dije que alguien lo hará, quiéranlo o no, en cuanto empiece el caos de verdad.",
        "orden": 5,
-       "pos": [0.42, 0.32],
+       "pos": [0.6, 0.8],
        "parte": 2,
        "enlace": "p2.2_gengis_kan_0_1",
        "lineas": [
@@ -1250,12 +1252,12 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen pendiente (tanda b).",
+     "nota_maqueta": "Imagen 3231: Espartaco de medio cuerpo, la cara entre el pelo, al centro y algo arriba; los brazos cruzados abajo. El globo va arriba, en el blanco del fondo, sobre el pelo.",
      "no_tapar": [
       {
        "que": "cara de Espartaco",
-       "elipse": [0.5, 0.3, 0.1, 0.075],
-       "estimada": true
+       "elipse": [0.48, 0.45, 0.15, 0.13],
+       "estimada": false
       }
      ],
      "globos": [
@@ -1269,11 +1271,11 @@
        "fuente_guion": "pág. 5, viñeta 2",
        "texto": "Habla como si ya diera por hecho que le vamos a hacer caso.",
        "orden": 2,
-       "pos": [0.32, 0.14],
-       "cola": [0.45, 0.3],
+       "pos": [0.42, 0.14],
+       "cola": [0.47, 0.32],
        "lineas": [
-        "Habla como si ya",
-        "diera por hecho",
+        "Habla como si",
+        "ya diera por hecho",
         "que le vamos",
         "a hacer caso."
        ]
@@ -1445,12 +1447,17 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen pendiente (tanda b).",
+     "nota_maqueta": "Imagen 3262: Espartaco de frente, la cara al centro, el puño cerrado delante del pecho. El primer globo va arriba, sobre el pelo; el segundo, abajo a la derecha, sobre el brazo.",
      "no_tapar": [
       {
        "que": "cara de Espartaco",
-       "elipse": [0.5, 0.3, 0.1, 0.075],
-       "estimada": true
+       "elipse": [0.5, 0.39, 0.15, 0.11],
+       "estimada": false
+      },
+      {
+       "que": "el puño cerrado",
+       "elipse": [0.36, 0.63, 0.13, 0.08],
+       "estimada": false
       }
      ],
      "globos": [
@@ -1464,15 +1471,13 @@
        "fuente_guion": "pág. 6, viñeta 2",
        "texto": "No tengo una idea mejor todavía. Pero quiero que quede claro desde ahora:",
        "orden": 1,
-       "pos": [0.36, 0.1],
+       "pos": [0.5, 0.12],
        "parte": 1,
-       "cola": [0.5, 0.3],
+       "cola": [0.5, 0.29],
        "lineas": [
-        "No tengo una idea",
-        "mejor todavía.",
-        "Pero quiero",
-        "que quede claro",
-        "desde ahora:"
+        "No tengo una idea mejor",
+        "todavía. Pero quiero que",
+        "quede claro desde ahora:"
        ]
       },
       {
@@ -1485,7 +1490,7 @@
        "fuente_guion": "pág. 6, viñeta 2",
        "texto": "no vine de vuelta de la muerte para servir a otro rey. Ni a ti, ni a nadie.",
        "orden": 2,
-       "pos": [0.66, 0.3],
+       "pos": [0.7, 0.86],
        "parte": 2,
        "enlace": "p6.2_espartaco_0_1",
        "lineas": [
@@ -2577,12 +2582,12 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen pendiente (tanda b).",
+     "nota_maqueta": "Imagen 3382 (de respaldo; va un reintento con el bigote y la sonrisa): Vlad con la diadema arriba y la cara al centro, el cuello de piel abajo. Un globo abajo a la izquierda, sobre la piel, y el corto abajo a la derecha.",
      "no_tapar": [
       {
-       "que": "cara de Vlad",
-       "elipse": [0.5, 0.3, 0.1, 0.075],
-       "estimada": true
+       "que": "cara y diadema de Vlad",
+       "elipse": [0.55, 0.27, 0.19, 0.21],
+       "estimada": false
       }
      ],
      "globos": [
@@ -2596,15 +2601,16 @@
        "fuente_guion": "pág. 10, viñeta 2",
        "texto": "Algunos preferimos que el enemigo tenga miedo antes de que llegue el combate de frente.",
        "orden": 4,
-       "pos": [0.32, 0.12],
+       "pos": [0.34, 0.65],
        "parte": 1,
-       "cola": [0.45, 0.3],
+       "cola": [0.5, 0.45],
        "lineas": [
         "Algunos",
-        "preferimos que",
-        "el enemigo tenga",
-        "miedo antes",
-        "de que llegue",
+        "preferimos",
+        "que el enemigo",
+        "tenga miedo",
+        "antes de",
+        "que llegue",
         "el combate",
         "de frente."
        ]
@@ -2619,7 +2625,7 @@
        "fuente_guion": "pág. 10, viñeta 2",
        "texto": "Ahorra vidas propias.",
        "orden": 5,
-       "pos": [0.42, 0.32],
+       "pos": [0.68, 0.87],
        "parte": 2,
        "enlace": "p10.2_vlad_iii_0_1",
        "lineas": [
@@ -2659,12 +2665,12 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen pendiente (tanda b).",
+     "nota_maqueta": "Imagen 3392: Ricardo de medio cuerpo, la cara al centro y algo a la derecha, la cruz en el pecho. El globo va abajo a la izquierda, sobre la cota de malla.",
      "no_tapar": [
       {
        "que": "cara de Ricardo",
-       "elipse": [0.5, 0.3, 0.1, 0.075],
-       "estimada": true
+       "elipse": [0.55, 0.37, 0.2, 0.15],
+       "estimada": false
       }
      ],
      "globos": [
@@ -2678,12 +2684,13 @@
        "fuente_guion": "pág. 10, viñeta 3",
        "texto": "Ahorra vidas propias a cambio de qué, exactamente.",
        "orden": 6,
-       "pos": [0.32, 0.12],
-       "cola": [0.45, 0.3],
+       "pos": [0.33, 0.74],
+       "cola": [0.52, 0.47],
        "lineas": [
         "Ahorra",
-        "vidas propias a",
-        "cambio de qué,",
+        "vidas propias",
+        "a cambio",
+        "de qué,",
         "exactamente."
        ]
       }
@@ -3202,7 +3209,7 @@
       "derecha"
      ],
      "capa": "normal",
-     "foco": [0.5, 0.5],
+     "foco": [0.5, 0.6],
      "zoom": 1.0,
      "vida": {
       "plano": "ancho",
@@ -3216,12 +3223,17 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen pendiente (reintento p13.1r).",
+     "nota_maqueta": "Imagen r s3465 (de respaldo; va un segundo reintento en fp32): Catalina sentada sola en una piedra junto al muro, abajo al centro; el grupo, lejos a la derecha, como siluetas. El foco baja (0,6) para que se vea entera; los dos globos de pensamiento van en el cielo, encima de ella y del grupo.",
      "no_tapar": [
       {
-       "que": "cara de Catalina",
-       "elipse": [0.25, 0.3, 0.06, 0.08],
-       "estimada": true
+       "que": "Catalina",
+       "elipse": [0.48, 0.77, 0.1, 0.19],
+       "estimada": false
+      },
+      {
+       "que": "el grupo a lo lejos",
+       "elipse": [0.68, 0.565, 0.17, 0.07],
+       "estimada": false
       }
      ],
      "globos": [
@@ -3235,15 +3247,14 @@
        "fuente_guion": "pág. 13, viñeta 1",
        "texto": "Veinte personas que murieron creyendo que ya habían terminado su historia. Ninguna de ellas pidió esto.",
        "orden": 1,
-       "pos": [0.62, 0.22],
+       "pos": [0.34, 0.235],
        "parte": 1,
-       "cola": [0.3, 0.3],
+       "cola": [0.47, 0.5],
        "lineas": [
         "Veinte personas",
-        "que murieron creyendo",
-        "que ya habían terminado",
-        "su historia. Ninguna",
-        "de ellas pidió esto."
+        "que murieron creyendo que ya",
+        "habían terminado su historia.",
+        "Ninguna de ellas pidió esto."
        ]
       },
       {
@@ -3256,7 +3267,7 @@
        "fuente_guion": "pág. 13, viñeta 1",
        "texto": "Y aun así, ya empiezan a pelearse por cómo va a terminar esta vez.",
        "orden": 2,
-       "pos": [0.66, 0.55],
+       "pos": [0.77, 0.21],
        "parte": 2,
        "enlace": "p13.1_catalina_0_1",
        "lineas": [
@@ -3285,7 +3296,7 @@
       "derecha"
      ],
      "capa": "normal",
-     "foco": [0.5, 0.5],
+     "foco": [0.5, 0.33],
      "zoom": 1.0,
      "vida": {
       "plano": "normal",
@@ -3299,12 +3310,13 @@
       ],
       "onomatopeya_direccion": null
      },
-     "nota_maqueta": "Imagen pendiente (tanda b).",
+     "recorte_minimo": 0.6,
+     "nota_maqueta": "Imagen 3472: Simo con la capucha puesta, la cara al centro, mirando de lado hacia Catalina (arriba, en p13.1). La franja ancha lo encuadra de la capucha al pecho (se ve el 64 % del alto); el globo va a la derecha, sobre las manchas del fondo.",
      "no_tapar": [
       {
        "que": "cara de Simo",
-       "elipse": [0.5, 0.4, 0.06, 0.1],
-       "estimada": true
+       "elipse": [0.5, 0.36, 0.11, 0.16],
+       "estimada": false
       }
      ],
      "globos": [
@@ -3318,8 +3330,8 @@
        "fuente_guion": "pág. 13, viñeta 2",
        "texto": "¿Cree que sobreviviremos los veinte?",
        "orden": 3,
-       "pos": [0.75, 0.3],
-       "cola": [0.55, 0.4],
+       "pos": [0.8, 0.42],
+       "cola": [0.6, 0.55],
        "lineas": [
         "¿Cree que",
         "sobreviviremos",

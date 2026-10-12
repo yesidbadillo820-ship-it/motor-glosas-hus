@@ -317,6 +317,72 @@ reintento(
 )
 R[-1]["id"] = "c03_p12.2r2"
 
+# p13.1 — segundo reintento (12-10-2026). El primero (3464-3466, con su cara y el mapa) salió en bf16 —con
+# cara de referencia y mapa juntos no cabe en fp32— y con un dibujo más plano y aniñado que el resto del
+# capítulo. 3465 sirve (sentada sola en una piedra, el grupo lejos como siluetas) y queda escogida de
+# respaldo, pero el sombrero sale con la copa en punta, como de bruja, y en 3464 y 3466 es un sombrero
+# cónico de paja. Como ella va chica y lejos, su cara casi no se ve: se quita la cara de referencia para
+# que vaya en fp32, con el mismo mapa; se describe el sombrero de fieltro de ala ancha y copa baja, y
+# sombrero de bruja, cónico, de paja, «chibi» y color plano van al negativo.
+_r1 = next(t for t in R if t["id"] == "c03_p13.1r")
+ORIG["c03_p13.1_r1"] = dict(_r1)
+reintento(
+    "p13.1_r1",
+    [3467, 3468, 3469],
+    "Segundo reintento de p13.1. El primero (3464-3466, con su cara de referencia y el mapa) salió en bf16 y con un dibujo más plano y aniñado que el resto del capítulo; 3465 sirve y queda de respaldo, pero el sombrero sale con la copa en punta, como de bruja (y cónico de paja en 3464 y 3466). Ella va chica y lejos, así que se quita la cara de referencia para que vaya en fp32, con el mismo mapa; se describe el sombrero de fieltro de ala ancha y copa baja, y sombrero de bruja, cónico, de paja, chibi y color plano al negativo.",
+    cambiar=[
+        (
+            "(wide-brimmed hat:1.2)",
+            "(wide-brimmed spanish felt hat with a low round crown:1.3)",
+        )
+    ],
+    negativo_mas="witch hat, pointed hat, conical hat, asian conical hat, straw hat, chibi, flat color",
+    sufijo="",
+    sin_ref=True,
+)
+R[-1]["id"] = "c03_p13.1r2"
+
+# p2.2 — Gengis se encoge de hombros (tanda b, con su cara de p1.2). Las tres (3141-3143) salieron como un
+# montaje de varias viñetas dentro de una, aunque «multiple views» ya está en el negativo; y la gente del
+# fondo, pedida sin rasgos, salió con cara y con su gorro (en 3141 y 3142, una mujer con el gorro en un
+# recuadro aparte). 3142 recortada queda de respaldo. Se le quita la gente del fondo (con cara de
+# referencia, los demás copian la cara: la lección de siempre), va «solo» y no «solo focus», y recuadros,
+# viñetas dentro de la viñeta y otras personas al negativo.
+reintento(
+    "p2.2",
+    [3144, 3145, 3146],
+    "Reintento de p2.2 (Gengis se encoge de hombros). Tanda b (3141-3143): las tres como un montaje de varias viñetas dentro de una, y la gente del fondo con cara y con su gorro (una mujer con el gorro en un recuadro aparte). 3142, recortada, queda de respaldo. Ahora él solo, sin gente al fondo ('solo' en vez de 'solo focus'), el gesto de encogerse de hombros con las palmas arriba, y recuadros, viñetas dentro de la viñeta y otras personas al negativo.",
+    cambiar=[
+        ("1boy, safe, solo focus,", "1boy, safe, solo,"),
+        (
+            "(faceless background figures:1.2), (blurry background:1.1), depth of field,",
+            "(blurry background:1.1),",
+        ),
+    ],
+    negativo_mas="inset, comic panels, panel border, split screen, border, 2boys, multiple boys, other people",
+)
+
+# p10.2 — Vlad, la sonrisa que no llega a los ojos (tanda b, con su cara de p3.2). Las tres (3381-3383) tienen
+# el pelo largo negro, la piel y la mirada fría, pero NINGUNA el bigote caído de su presentación, ni la
+# sonrisa. Causa probable, SIN comprobar: su ficha pone «beard» en el negativo (Vlad no lleva barba), y eso
+# empuja contra el bigote. Ojo: p3.2 tenía el mismo negativo y sí salió con bigote, así que pudo ser solo
+# la semilla. 3382 (la diadema con joyas, como en p3.2) queda de respaldo. Se cambia «beard» por «full
+# beard, chin beard» en el negativo, se le da más peso al bigote y a la sonrisa fina, y la corona de
+# plumas y el casco al negativo.
+_neg = ORIG["c03_p10.2"]["negative"]
+assert _neg.count(", beard,") == 1
+reintento(
+    "p10.2",
+    [3384, 3385, 3386],
+    "Reintento de p10.2 (Vlad, la sonrisa que no llega a los ojos). Tanda b (3381-3383): ninguna con el bigote caído de su presentación (p3.2) ni la sonrisa. Causa probable, sin comprobar: su ficha pone 'beard' en el negativo, que empuja contra el bigote (p3.2 tenía el mismo negativo y sí salió con bigote, así que pudo ser la semilla). 3382 queda de respaldo. Ahora 'full beard, chin beard' en vez de 'beard' en el negativo, el bigote y la sonrisa fina con más peso, y corona de plumas y casco al negativo.",
+    cambiar=[
+        ("long drooping mustache", "(long drooping black mustache:1.4)"),
+        ("(thin smile:1.2)", "(thin smile:1.3)"),
+    ],
+    negative=_neg.replace(", beard,", ", full beard, chin beard,")
+    + ", feather crown, helmet, tiara",
+)
+
 json.dump(
     R,
     open(os.path.join(AQUI, "gen", "trabajos_cap3_c.json"), "w", encoding="utf-8"),

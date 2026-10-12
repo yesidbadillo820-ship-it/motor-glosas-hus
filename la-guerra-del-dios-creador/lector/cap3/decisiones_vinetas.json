@@ -30,6 +30,18 @@
   "estado": "escogida",
   "razon": "Presentación de Espartaco. s3133: brazos cruzados, cicatrices en los antebrazos, la banda de cuero en la muñeca, pelo castaño revuelto y barba corta, mirando de lado con desconfianza: «lo mira con desconfianza inmediata». Es su cara para p5.2 y p6.2 (refs_cap3.json, recorte 180,200,640,660). 3131 lleva un grillete puesto con la cadena colgando (el guion habla de cicatrices de grilletes viejos, no de grilletes); 3132, muy buena, pero con los ojos en sombra (peor como cara de referencia)."
  },
+ "p2.2": {
+  "vistas": [
+   "s3141",
+   "s3142",
+   "s3143"
+  ],
+  "escogida": "s3142",
+  "estado": "escogida",
+  "razon": "Tanda b (con su cara de p1.2): las tres salieron como un montaje de varias viñetas dentro de una, y la gente del fondo con cara y con su gorro (en 3141 y 3142, una mujer con el gorro en un recuadro aparte; en 3143, un recuadro con su cara sonriendo arriba y abajo otro que lee un libro). 3142 tiene a Gengis bien (gorro de piel, trenzas, bigote fino, la bata con piel, los párpados a media asta: tranquilo, «sin ofenderse»), pero sin el gesto de encogerse de hombros; se le quitó el recuadro de abajo (acabado/quitar_recuadro.py, por dentro del borde en y=972) y queda escogida DE RESPALDO. Va a reintento (p2.2r): él solo, sin gente al fondo, con las palmas arriba.",
+  "acabado": "retoque",
+  "retoque": "acabado/quitar_recuadro.py c03_p2.2_s3142_gris.png c03_p2.2_s3142_retoque.png 40 0 760 966"
+ },
  "p2.3": {
   "vistas": [
    "s3151",
@@ -118,6 +130,16 @@
   "estado": "escogida",
   "razon": "s3221: el Alejandro de siempre (pelo castaño claro ondulado, armadura blanca, manto), de pie, sereno y serio, sin dramatismo: «el gesto natural de alguien acostumbrado a que su postura misma organice una conversación». 3222, con el ceño de enojo; 3223, con armadura de placas de caballero medieval (no la coraza de lino de su ficha), aunque con los sentados borrosos detrás. Pega: no se ven los que están sentados alrededor."
  },
+ "p5.2": {
+  "vistas": [
+   "s3231",
+   "s3232",
+   "s3233"
+  ],
+  "escogida": "s3231",
+  "estado": "escogida",
+  "razon": "Tanda b (con su cara de p2.1): s3231: Espartaco de medio cuerpo, el pelo revuelto y la barba corta de su presentación, cicatrices en el pecho y el brazo, la muñequera de gladiador; los ojos entrecerrados bajo el pelo, la boca apretada: la desconfianza de «habla como si ya diera por hecho que le vamos a hacer caso». 3232 es un montaje, con un poste en un recuadro a la izquierda; 3233 se tapa la cara con el brazo y se pierde entre las manchas. Pega: el pelo le tapa un ojo."
+ },
  "p5.3": {
   "vistas": [
    "s3241",
@@ -140,6 +162,16 @@
   "escogida": "r s3256",
   "estado": "escogida",
   "razon": "Tanda a: ninguna sirve; siempre dos personas, no tres. 3251, dos ancianos de turbante casi iguales junto al fuego; 3252, una muchacha con una cruz en el pecho (Ricardo convertido en mujer) y un anciano de turbante; 3253, dos encapuchados. Va a reintento (p6.1r) con un mapa de tres sentados y cada uno descrito con pocos rasgos distintos y su lugar en el cuadro. | Reintento p6.1r (mapa de tres sentados alrededor de una fogata baja): r s3256: cuatro hombres sentados alrededor de la fogata, entre muros de piedra, cada uno distinto (uno de pelo largo claro a la izquierda, uno joven al medio, otro en el banco del fondo y, a la derecha, un anciano de turbante con armadura, que es Khalid), callados, sin mirarse del todo: «un silencio incómodo; varios de los presentes intercambian miradas». 3254, cinco figuras sentadas sobre un muro, de espaldas, con la fogata delante; 3255, solo dos, y al de la derecha se le juntaron el moño de Yi y la cruz de Ricardo. Pega: Yi Sun-sin y Ricardo no se reconocen (sin el moño ni la cruz roja); se lee como «varios de los presentes», que es lo que dice el guion."
+ },
+ "p6.2": {
+  "vistas": [
+   "s3261",
+   "s3262",
+   "s3263"
+  ],
+  "escogida": "s3262",
+  "estado": "escogida",
+  "razon": "Tanda b (con su cara de p2.1): s3262: Espartaco de frente, los dientes apretados y la mirada dura, el puño cerrado delante del pecho y líneas de énfasis alrededor: «gruñe algo que no es del todo una rendición». 3261 viene partida por una raya vertical, como dos viñetas; 3263 tiene buen gesto, pero en la muñeca, junto al puño, cuelga una cadena: el guion habla de cicatrices de grilletes viejos (ya es libre). Pega: en la muñeca lleva una muñequera de metal ancha; se lee como la manica de gladiador de su ficha, no como grillete (no tiene cadena)."
  },
  "p6.3": {
   "vistas": [
@@ -265,6 +297,26 @@
   "estado": "escogida",
   "razon": "Tanda a: ninguna sirve. 3371 tiene su figura (altísimo, rubio, cota de malla, sobreveste blanca con la cruz, la sonrisa), pero los ojos tapados por una franja negra, como un antifaz; 3372 es un calvo con hábito de monje; 3373 se pierde entre el pelo y las líneas de movimiento. Su cara es la referencia de p10.3: va a reintento (p10.1r) sin el plano desde abajo y con la cara pedida a la vista. | Reintento p10.1r (la cara a la vista, sin el plano desde abajo): r s3374: muy alto y corpulento, pelo rubio largo, barba corta, la sonrisa sin miedo, la cruz en el pecho, la cota de malla, líneas de movimiento y el muro detrás: «poniéndose de pie con la energía física de alguien que no soporta estar sentado». Es su cara para p10.3 (refs_cap3.json, recorte 280,130,480,330). 3375, un montaje con una cara enorme de viejo canoso y él chico abajo; 3376, de espaldas sobre el muro, lejos. Pega: sin la capa roja ni la sobreveste blanca entera (sale un jubón oscuro con la cruz)."
  },
+ "p10.2": {
+  "vistas": [
+   "s3381",
+   "s3382",
+   "s3383"
+  ],
+  "escogida": "s3382",
+  "estado": "escogida",
+  "razon": "Tanda b (con su cara de p3.2): ninguna tiene el bigote caído de su presentación ni la sonrisa que pide el guion («una sonrisa que no llega a los ojos»). s3382: pelo largo negro, la diadema con joyas como en p3.2, el cuello de piel y la mirada fría de reojo, boca cerrada; queda escogida DE RESPALDO. 3381 y 3383 le ponen un casco con plumas y cuernos. Va a reintento (p10.2r): el bigote y la sonrisa con más peso y 'beard' cambiado por 'full beard, chin beard' en el negativo (causa probable, sin comprobar: p3.2 tenía el mismo negativo y sí salió con bigote)."
+ },
+ "p10.3": {
+  "vistas": [
+   "s3391",
+   "s3392",
+   "s3393"
+  ],
+  "escogida": "s3392",
+  "estado": "escogida",
+  "razon": "Tanda b (con su cara de p10.1r): s3392: Ricardo de medio cuerpo, el pelo rubio largo y la barba corta de su presentación, la cota de malla y la cruz en el pecho; el ceño fruncido y la boca entreabierta, de lado: incómodo con la filosofía de Vlad, a punto de preguntar «a cambio de qué». 3391 trae dos Ricardos, uno detrás del otro (la cara de referencia copiada); 3393 tiene buen gesto pero se pierde entre las manchas del fondo. Pega: sin la capa roja ni la sobreveste blanca entera, como en su presentación."
+ },
  "p11.1": {
   "vistas": [
    "s3401",
@@ -345,11 +397,24 @@
   "vistas": [
    "s3461",
    "s3462",
-   "s3463"
+   "s3463",
+   "r s3464",
+   "r s3465",
+   "r s3466"
   ],
-  "escogida": null,
-  "estado": "reintento",
-  "razon": "Tanda a: ninguna sirve. Las tres salieron como un montaje: su cara enorme y, encima, ella entera en chico (3462, apoyada en el muro de brazos cruzados, es la pose justa), pero sin el grupo que observa; en 3463, las figuritas del fondo llevan su sombrero (la cara de referencia pegándose). Va a reintento (p13.1r) con mapa: ella apoyada en el muro a la izquierda y el corro, lejos y sin rasgos, a la derecha."
+  "escogida": "r s3465",
+  "estado": "escogida",
+  "razon": "Tanda a: ninguna sirve. Las tres salieron como un montaje: su cara enorme y, encima, ella entera en chico (3462, apoyada en el muro de brazos cruzados, es la pose justa), pero sin el grupo que observa; en 3463, las figuritas del fondo llevan su sombrero (la cara de referencia pegándose). Va a reintento (p13.1r) con mapa: ella apoyada en el muro a la izquierda y el corro, lejos y sin rasgos, a la derecha. | Reintento p13.1r (con su cara y el mapa; salió en bf16): r s3465: Catalina sentada sola en una piedra junto al muro, de brazos cruzados, con el sombrero de ala ancha; el grupo, lejos a la derecha, como siluetas borrosas sin rasgos: apartada, observando desde cierta distancia. 3464 y 3466 le ponen un sombrero cónico de paja (y en 3466, un sombrero flotando en el fondo y dos lunas). Pegas: el dibujo es más plano y aniñado que el resto del capítulo, y la copa del sombrero sale en punta, como de bruja. Queda escogida DE RESPALDO: va un segundo reintento (p13.1r2) sin la cara de referencia, para que salga en fp32 con el estilo de las demás; si sale mejor, la reemplaza."
+ },
+ "p13.2": {
+  "vistas": [
+   "s3471",
+   "s3472",
+   "s3473"
+  ],
+  "escogida": "s3472",
+  "estado": "escogida",
+  "razon": "Tanda b (con su cara de p7.1, él solo; ver la nota de gen_cap3.py): s3472: Simo con la capucha blanca puesta, la cara sin expresión, mirando de lado a alguien fuera del cuadro (Catalina, en p13.1): «tan silencioso como ella, observando lo mismo». 3471 tiene la cara medio hundida en la capucha, en sombra; 3473 viene partida en dos recuadros. Pegas: se ve más alto y más apuesto que el «hombre pequeño, de rasgos comunes» de su ficha, y sin la escarcha de las cejas."
  },
  "p13.3": {
   "vistas": [

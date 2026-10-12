@@ -1276,6 +1276,38 @@ las 14 páginas armada.**
 - **Sigue en cola:** Catalina aparte (13.1, en el modo lento) y después la
   tanda b, unas 17 horas.
 
+**12-10-2026, 04:30 a 11:45: capítulo 3, las 39 viñetas, las 14 páginas y la versión viva.**
+- **Escogidas desde el último registro** (con su razón en `decisiones_vinetas.json`):
+  - 5.2 y 6.2, Espartaco (los ojos entrecerrados; el gruñido con el puño cerrado);
+  - 10.3, Ricardo, incómodo;
+  - 13.2, Simo, mirando de lado a Catalina.
+- **Tres van de respaldo** mientras se dibuja su reintento, en cola (unas 3 horas):
+  - 2.2, Gengis: las tres salieron como varias viñetas pegadas dentro de una y la gente del fondo
+    con su gorro. Va la mejor, recortada (`quitar_recuadro.py`), pero sin el gesto de encogerse de
+    hombros. El reintento va sin gente al fondo.
+  - 10.2, Vlad: ninguna tiene el bigote caído de su presentación ni la sonrisa. El reintento les da
+    más peso y cambia «beard» por «full beard, chin beard» en el negativo. **Causa probable, sin
+    comprobar:** su presentación tenía el mismo negativo y sí salió con bigote, así que pudo ser la
+    semilla.
+  - 13.1, Catalina aparte: salió en el modo lento, con un dibujo más plano y el sombrero en punta.
+    El reintento va sin la cara de referencia (a esa distancia casi no se ve), para que vaya en el
+    modo normal.
+- **Las 14 páginas, armadas con las 39.** La revisión automática da 0 avisos. Ningún globo se
+  sale de su viñeta (comprobado con un recorrido aparte).
+- **La versión viva, armada** (`cap3/viva/`, con `construir.py --capitulo ../../cap3`). Efectos
+  pocos y lentos, porque es un capítulo de conversación: la fogata y su humo (1.1 y 6.1), el sol
+  que respira (8.3 y 14.1) y arena baja (3.1, 12.1, 13.1 y 14.1). Se comprobó encima de cada
+  imagen que la luz cae en el fuego y en el sol. De fondo, el viento de los capítulos 1 y 2.
+  **Faltan sus pruebas en el navegador:** se corren cuando el generador termine, porque juntos no
+  caben en la memoria.
+- **Un reinicio de la sesión a las 10:50.** La máquina no se apagó (llevaba casi 13 horas
+  encendida) y el generador siguió dibujando: solo se cayó el vigilante, que se volvió a armar en
+  seguida.
+- **El exportador del capítulo** (`exportar_repo_cap3.py`, en el taller) copia al repositorio las
+  viñetas, las páginas, la maqueta, los programas y la puesta en escena. Se probó dos veces y deja
+  los programas igual que en el taller. Se corrió `ruff format` con la configuración del
+  repositorio, para que el taller y el repositorio no se peleen por el formato.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1295,10 +1327,11 @@ las 14 páginas armada.**
 - **Que el autor revise el capítulo 2** (`lector/cap2/`, versión viva en
   `cap2/viva/`). Las pegas que quedaron están en su README, y la razón de
   cada escogida, en `decisiones_vinetas.json`. Puede cambiar cualquiera.
-- **Capítulo 3, «El Rey que No Pidió Corona»:** van 32 de 39 viñetas y la
-  maqueta armada. Falta: escoger las 7 que quedan (13.1 y la tanda b),
-  acomodar sus globos, componer las 14 páginas, la versión viva, las
-  pruebas y guardarlo todo en `lector/cap3/`.
+- **Capítulo 3, «El Rey que No Pidió Corona»:** las 39 viñetas, las 14
+  páginas y la versión viva, en `lector/cap3/`. Falta: revisar los tres
+  reintentos (2.2, 10.2 y 13.1) y reemplazar el respaldo si salen mejor, las
+  pruebas de la versión viva en el navegador, `verificar.sh` y publicarla
+  para el autor.
 - **Que el autor abra la versión viva desde el celular** y diga qué
   cambia. Con eso queda probada en un teléfono de verdad, que es lo único
   que faltó probar.
@@ -1460,4 +1493,15 @@ las 14 páginas armada.**
     `cuadricula.py`). El armador busca `componer.py` en el taller o en
     `cap1-piloto/maqueta/`, así que también corre desde el repositorio
     (comprobado: da la misma maqueta).
+- 12-10, mediodía: `lector/cap3/` completo, salvo las pruebas de la versión viva.
+  - Nuevos: `vinetas/` (39 webp), `paginas/` (14 y la hoja de miniaturas) y
+    `viva/` (`index.html`, `datos.json`, viñetas, fuentes, luces,
+    `puesta_en_escena.py`, `sonidos/` con su `CREDITOS.md`, y un
+    `.gitignore` para el archivo autónomo de 14 MB).
+  - Cambian: `decisiones_vinetas.json`, `maqueta/` (`maqueta.json`,
+    `escogidas.json` con rutas a `../vinetas/`, `armar_maqueta_cap3.py`),
+    `generador/reintentos_cap3.py` y `trabajos_cap3_c.json` (tres
+    reintentos más: 13.1r2, 2.2r y 10.2r), `README.md`.
+  - `cap1-piloto/generador/generador.py`: `soltar_lo_que_sobra()`, el
+    arreglo de memoria del 10-10, que hasta hoy estaba solo en el taller.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

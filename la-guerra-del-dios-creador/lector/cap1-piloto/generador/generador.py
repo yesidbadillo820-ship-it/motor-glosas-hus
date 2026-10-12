@@ -801,6 +801,24 @@ class Motor:
             os.execv(sys.executable, [sys.executable] + sys.argv)
         asegurar_memoria(gb, que, self.espera_min)
 
+    def soltar_lo_que_sobra(self, a: dict) -> None:
+        """Antes de cargar nada para el trabajo nuevo, suelta lo que este no usa. Sin esto, al pasar de
+        un trabajo con ControlNet a uno con cara de referencia, el IP-Adapter se intentaba cargar con el
+        ControlNet todavía en memoria (se soltaba recién en preparar_cn, después), no cabían los dos y se
+        quedaba esperando una memoria que nunca se liberaba: así pasó el 10-10-2026, de c03_p1.1 a
+        c03_p2.3 (1,7 GB libres para 1,6 + 0,1 de margen)."""
+        if not a["controlnet"] and self.cn_pipe is not None:
+            log("soltando el ControlNet (este trabajo no lo usa)")
+            self.cn_pipe = None
+            self.rss_cargado -= GB_CN[self.prec]
+            liberar()
+        if not a["ip_adapter"] and self.ip_pesos:
+            log("soltando el IP-Adapter (este trabajo no lo usa)")
+            self.pipe.unload_ip_adapter()
+            self.ip_pesos = None
+            self.rss_cargado -= GB_IP[self.prec]
+            liberar()
+
     # --- IP-Adapter
     def preparar_ip(self, t: dict, a: dict) -> list | None:
         if not a["ip_adapter"]:
@@ -1252,6 +1270,7 @@ def main() -> None:
         if motor is None:
             motor = Motor(ruta, args.espera_memoria, prec)
         try:
+            motor.soltar_lo_que_sobra(a)
             ip_embeds = motor.preparar_ip(t, a)
             cn_kwargs = motor.preparar_cn(t, a)
             for n, s in enumerate(t["seeds"], 1):
