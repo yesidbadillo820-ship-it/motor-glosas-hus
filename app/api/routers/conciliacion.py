@@ -867,6 +867,11 @@ def _mesa_json(db, mesa) -> dict:
                 "pendiente": x.pendiente,
                 "valor_refacturar": x.valor_refacturar or 0.0,
                 "texto_conciliacion": x.texto_conciliacion or "",
+                "concepto_conciliacion": x.concepto_conciliacion or "",
+                **svc_mesa.estado_del_texto(x),
+                # La nota crédito que la factura ya tiene (13-10-2026).
+                "nota_credito_previa": x.nota_credito_previa or "",
+                "valor_nc_previa": x.valor_nc_previa or 0.0,
                 "centro_costo": x.centro_costo or "",
                 "cuenta_contable": x.cuenta_contable or "",
                 "concepto_nota": x.concepto_nota or "",
@@ -1111,6 +1116,42 @@ def mesa_guardar_linea(
         raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
     r["resumen"] = svc_mesa.resumen(db, mesa_id)
     return r
+
+
+@router.post("/mesa/{mesa_id}/completar-con-hoja")
+async def mesa_completar_con_hoja(
+    mesa_id: int,
+    archivo: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: UsuarioRecord = Depends(get_auditor_o_superior),
+):
+    """Completa una mesa ya abierta con la hoja de trabajo: lo aceptado en la
+    glosa inicial y la nota crédito que cada factura ya tiene. Lo decidido en
+    la mesa no se borra (ver `mesa_conciliacion.completar_con_hoja`)."""
+    from app.services import acta_conciliacion_armar as armador
+    from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)
+    crudo, _con_macros = await _leer_upload_acta(archivo)
+    try:
+        entrada = armador.preparar_un_archivo(crudo, armador.Encabezado())
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:  # noqa: BLE001 - un libro dañado: se dice cuál fue el motivo
+        raise HTTPException(400, f"No se pudo leer el archivo: {e}") from e
+    if entrada.forma != armador.FORMA_HOJA_DE_TRABAJO:
+        # El acta que descarga la mesa no trae la nota crédito de la factura:
+        # completar con ella la dejaría en blanco en toda la mesa.
+        raise HTTPException(
+            422,
+            f"Ese archivo es un acta (hoja «{entrada.hoja}»), no la hoja de trabajo de la "
+            "EPS. Para completar la mesa se sube la hoja de trabajo con la que se abrió.",
+        )
+    r = svc_mesa.completar_con_hoja(db, mesa_id, entrada.resultado.acta.lineas)
+    if r.get("estado") == "cerrada":
+        raise HTTPException(409, r.get("detalle", "La mesa está cerrada."))
+    r["hoja"] = entrada.hoja
+    return {**r, "mesa": _mesa_json(db, _mesa_o_404(db, mesa_id))}
 
 
 @router.post("/mesa/{mesa_id}/cerrar")

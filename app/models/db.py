@@ -1939,6 +1939,11 @@ COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
         ("valor_aceptado_tramite", "FLOAT DEFAULT 0"),
         ("abogado", "VARCHAR(200)"),
         ("valor_refacturar", "FLOAT DEFAULT 0"),
+        # 13-10-2026: la nota crédito que la factura ya tiene, y el concepto
+        # que el gestor escribe para armar el texto de la conciliación.
+        ("nota_credito_previa", "TEXT"),
+        ("valor_nc_previa", "FLOAT DEFAULT 0"),
+        ("concepto_conciliacion", "TEXT"),
     ],
 }
 
@@ -1986,6 +1991,12 @@ class MesaLineaRecord(Base):
     # del ingeniero lo trae): no vuelve a la mesa. Y el abogado asignado.
     valor_aceptado_tramite = Column(Float, default=0.0)
     abogado = Column(String(200))
+    # La nota crédito que la FACTURA ya tiene según la hoja de trabajo (texto
+    # y valor). La hoja la repite en cada renglón de la factura. Puede venir
+    # de la glosa inicial o de un acta anterior (13-10-2026): se muestra para
+    # que no se acepte dos veces lo mismo, y no va al acta.
+    nota_credito_previa = Column(Text)
+    valor_nc_previa = Column(Float, default=0.0)
 
     # ── Lo que se escribe EN la mesa ──
     acepta_ips = Column(Float, default=0.0)
@@ -1994,6 +2005,10 @@ class MesaLineaRecord(Base):
     # la mesa menos lo que acepta la IPS y lo que levanta la EPS.
     ratificado = Column(Float, default=0.0)
     texto_conciliacion = Column(Text)
+    # Lo que el gestor escribió como «por concepto de…». El texto de la
+    # conciliación se arma con él y con los valores (13-10-2026), y se vuelve
+    # a armar si los valores cambian: por eso se guarda aparte.
+    concepto_conciliacion = Column(Text)
     valor_refacturar = Column(Float, default=0.0)
 
     # ── Lo contable, para la nota crédito ──

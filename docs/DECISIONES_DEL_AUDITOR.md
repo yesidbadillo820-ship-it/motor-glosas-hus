@@ -207,9 +207,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   se guardan las 60 más recientes. Lo pidió así: «liberar espacio sin borrar
   cosas importantes», «pueden ser llevados al disco D». → *Sin preguntar:*
   proponer D: para lo pesado (es una práctica que se dedujo de eso) y, antes de
-  borrar o mover algo, dar un comando que solo mida. Falta comprobar que la copia
-  diaria ya escribe en D:. *(07-10-2026 · `bitacora/2026-10-07_0937_espacio-…:3-9`
-  y `:51-64`)*
+  borrar o mover algo, dar un comando que solo mida. Ya está comprobado que la
+  copia diaria escribe sola en D:: el 08-10 a las 9:00 la tarea dejó en el log
+  «BACKUP: motorglosas-20261008-030003.db copiado a D:\motor-glosas\copias».
+  Desde el 07-10 la paginación de Windows también está en D:, y C: queda con 4
+  GB fijos. *(07-10 y 08-10-2026 · `bitacora/2026-10-07_0937_espacio-…:3-9`,
+  `:51-64` y `:106-110`)*
 - **G-12 · Procesos colgados.** No se matan sin preguntar, salvo que él lo pida o
   que lleven más de 10 minutos colgados. → *Sin preguntar:* en esos casos, el
   `Stop-Process` de `docs/CONTEXTO_COOSALUD.md:317-322`. *(julio de 2026 ·
@@ -1394,6 +1397,50 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   así. *(08-10-2026 · `bitacora/2026-10-08_0910_…:137-142` y
   `bitacora/2026-10-08_1343_…:57-70`)*
 
+### 5.7 Mesa de conciliación y acta (todas las entidades)
+
+- **MC-01 · La frase del acta la arma el motor.** En TEXTO DE LA CONCILIACIÓN
+  el gestor escribe solo el concepto, y sale:
+  «EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
+  CONCEPTO DE, <CONCEPTO>.» Si acepta todo, dice TOTAL. Todo va en mayúsculas.
+  Sus palabras: «porque hay veces que aceptan y colocan valores sueltos o que
+  no son y la idea es que todo salga limpio». → *Sin preguntar:* armar así la
+  frase, con el valor de «Acepta IPS». *(13-10-2026 · chat de ese día;
+  `app/services/mesa_conciliacion.py`, `texto_de_la_conciliacion`)*
+- **MC-02 · TOTAL quiere decir todo lo que está POR CONCILIAR en la mesa.**
+  Vale aunque en la glosa inicial ya se hubiera aceptado una parte: glosa
+  $15.700, ya aceptado $600, se aceptan los $15.100 → TOTAL. Escogió «TOTAL
+  (Recomendado)». → *Sin preguntar:* TOTAL si acepta ≥ por conciliar; si no,
+  PARCIAL. *(13-10-2026 · respuesta a la pregunta «Total/parcial»)*
+- **MC-03 · Si el hospital no acepta nada y la EPS levanta,** la frase es fija
+  y la casilla no se deja escribir. Sus palabras: «SI LA EPS LEVANTA NO SE
+  DEJA COLOCAR OBSERVACION Y SALE UNA FRASE AUTOMATICA QUE DIGA, EN
+  CONCILIACION EPS LEVANTA GLOSA». → *Sin preguntar:* escribir exactamente
+  `EN CONCILIACION EPS LEVANTA GLOSA`. *(13-10-2026 · respuesta a la pregunta
+  «Si levanta»)*
+- **MC-04 · Mixto: van las dos frases.** Si acepta una parte y la EPS levanta
+  el resto: «… POR CONCEPTO DE, X. EPS LEVANTA LA DIFERENCIA POR EL VALOR DE
+  $1.000.» Escogió «Las dos frases (Recomendado)». Si además queda algo
+  ratificado, ya no es «la diferencia»: el motor escribe «EPS LEVANTA GLOSA
+  POR EL VALOR DE …». Esa variante la puso Claude y se le avisó.
+  → *Sin preguntar:* las dos frases. *(13-10-2026)*
+- **MC-05 · Lo ya aceptado se ve en la mesa** (lo pidió así: «eso nos puede
+  llevar a que el gestor acepte algo que ya había aceptado»).
+  - «Aceptado glosa inicial» va en su propia columna.
+  - La nota crédito que la factura ya tiene va en la columna Nota crédito, en
+    TODOS los renglones de esa factura. Escogió «En toda la factura
+    (Recomendado)». La nota no va al acta.
+
+  → *Sin preguntar:* leerlas de la hoja de trabajo, con estos títulos: «VALOR
+  ACEPTADO POR IPS EN RTA TRAMITE GLOSA INICIAL», «CONCEPTO DE NOTA
+  CREDITO» y «VALOR NC». *(13-10-2026)*
+- **MC-06 · El Excel del acta: todos los renglones en MAYÚSCULAS y Arial 10.**
+  Sus palabras: «todo esto debe salir en mayúsculas y en un formato de Arial
+  y tamaño de 10». Escogió «Todos los renglones (Recomendado)»: entran también
+  la fila TOTAL y todas las columnas de la tabla. El encabezado, los títulos de
+  las columnas y las firmas quedan como el modelo (Bookman). El PDF sigue con
+  la cara del acta 868. → *Sin preguntar:* así. *(13-10-2026)*
+
 ### Ya no se hace (cambiado después)
 
 - Las versiones viejas del código del ADRES: el código interno de DGH (21-08),
@@ -1879,3 +1926,14 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   aparta en ese caso? Y si sí, ¿se pone el de portabilidad o se deja sin
   ejemplo? *Mientras tanto:* se sirve como antes. *(13-10-2026 · revisión en
   contra, grupo de datos del prompt · decide Yesid)*
+
+### Mesa de conciliación
+
+- **P-57 · Mesa de conciliación: renglón sin decidir en el acta.** En el Excel,
+  el ratificado es una fórmula (por conciliar − acepta − levanta). Por eso un
+  renglón que nadie decidió sale como RATIFICADO completo; pasó en el acta 14,
+  con $426.500 en 5 renglones. Falta que decida si sale así, como en el modelo,
+  o como pendiente, con el ratificado en cero. *Mientras tanto:* como el
+  modelo. La mesa avisa al cerrar cuántos quedan sin decidir, y la hoja
+  REVISION los cuenta aparte. *(06-10-2026 ·
+  `bitacora/2026-10-06_1318_datos-del-acta-…:30-40` · decide Yesid)*
