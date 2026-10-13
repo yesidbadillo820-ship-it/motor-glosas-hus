@@ -611,6 +611,30 @@ def es_modo_plantilla(ejemplos: list[dict]) -> bool:
     return bool(ejemplos) and all(e.get("fuente") == "BANCO_HUS" for e in ejemplos)
 
 
+def _contesta_la_observacion(codigo: str, objecion: dict | None) -> bool:
+    """¿Va la regla ⑤ (fuera de CL, con la observación de la entidad)?"""
+    return (
+        not str(codigo or "").strip().upper().startswith("CL")
+        and (objecion or {}).get("origen") == "observacion"
+    )
+
+
+def pide_el_parrafo_frente_a_la_glosa(
+    ejemplos: list[dict], codigo: str = "", objecion: dict | None = None
+) -> bool:
+    """¿El bloque de la plantilla le pide a la IA el párrafo «FRENTE A LA GLOSA…»?
+
+    En CL siempre (regla ④); en las demás, cuando la entidad escribió una
+    observación (regla ⑤). Lo consulta el analizador del motivo para no pedir
+    un «párrafo 2» que la plantilla no tiene (13-10-2026, batería 9c39ebc3).
+    """
+    if not es_modo_plantilla(ejemplos):
+        return False
+    return str(codigo or "").strip().upper().startswith("CL") or _contesta_la_observacion(
+        codigo, objecion
+    )
+
+
 # 28-09-2026 (revisión de la sexta corrida): la regla ④ no se comprobaba. Si
 # la IA la ignoraba y copiaba la plantilla pura, salía lo mismo que el
 # GL-4653, sin aviso. Las 10 plantillas CL del banco nunca juntan un
@@ -653,7 +677,10 @@ def tiene_razon_clinica(argumento: str, sin_soportes: bool = False) -> bool:
 
 
 def bloque_few_shot_para_prompt(
-    ejemplos: list[dict], codigo: str = "", sin_soportes: bool = False
+    ejemplos: list[dict],
+    codigo: str = "",
+    sin_soportes: bool = False,
+    objecion: dict | None = None,
 ) -> str:
     """Construye el bloque de texto a anexar al user_prompt.
 
@@ -666,6 +693,11 @@ def bloque_few_shot_para_prompt(
     Con `sin_soportes` (la factura no tiene ningún soporte a la vista, ver
     `anexos_soportes.aviso_de_expediente_vacio`) ese párrafo no se pide: no
     hay de dónde sacarlo, y su salida de respaldo afirmaría soportes que no hay.
+
+    `objecion` es el reclamo de `lo_que_pide_la_entidad.lo_que_echa_de_menos`.
+    Fuera de CL, si sale de la observación de la entidad, la regla ⑤ pide un
+    párrafo corto antes del cierre que la contesta, con la misma forma de la ④
+    (13-10-2026, batería 9c39ebc3).
 
     Si hay ejemplos de GOLD/HISTORICO, usa instrucciones tradicionales de
     "inspírate, no copies".
@@ -681,6 +713,7 @@ def bloque_few_shot_para_prompt(
     # le prohibía decirlo. Decisión de Yesid: el cuerpo legal de la plantilla
     # se queda tal cual y se le agrega la razón clínica del caso.
     es_pertinencia = str(codigo or "").strip().upper().startswith("CL")
+    con_observacion = _contesta_la_observacion(codigo, objecion)
 
     if solo_hus:
         partes = [
@@ -803,6 +836,51 @@ def bloque_few_shot_para_prompt(
                     "clínica antes de radicar."
                 ),
             ]
+        elif con_observacion:
+            # 13-10-2026 (batería 9c39ebc3, N01-3, N02-2 y N02-3, NO LISTO): la
+            # «única excepción» del cierre no decía cómo escribir el párrafo ni
+            # qué nombrar, la CO-G01 no tiene hueco para el producto y la IA la
+            # copió sin la cánula ni la dextrosa. La misma forma de la regla ④,
+            # que además trae el código y el valor que la plantilla nunca trae
+            # (BA-21: segundos intentos que no servían).
+            _producto = (objecion or {}).get("producto")
+            partes += [
+                (
+                    "  ⑤ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO (el bloque «LO QUE LA "
+                    "ENTIDAD OBJETA EN ESTE SERVICIO»). La plantilla no trae lo objetado, y el "
+                    "motor exige que el escrito lo nombre:"
+                ),
+                (
+                    "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), escribe "
+                    "UN párrafo corto que lo contesta;"
+                ),
+                (
+                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                    "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
+                    "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
+                    "motor lo toma por el código del servicio y lo borra;"
+                ),
+                (
+                    "     • nombra lo que objeta con las palabras de la entidad"
+                    + (
+                        f": lo que objeta es el producto del renglón, «{_producto}»"
+                        if _producto
+                        else ""
+                    )
+                    + "; y di por qué no procede la glosa, con los hechos del caso;"
+                ),
+                "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
+            ]
+            if sin_soportes:
+                partes.append(
+                    "     • no escribas que un documento está, reposa o consta en el expediente: "
+                    "esta factura no tiene soportes a la vista;"
+                )
+            partes.append(
+                "     • el resto de la plantilla se copia tal cual: lo objetado va en ese "
+                "párrafo, no dentro de las frases de la plantilla."
+            )
         partes += [
             "",
             "ÚNICA PERSONALIZACIÓN PERMITIDA (los placeholders):",
@@ -817,6 +895,10 @@ def bloque_few_shot_para_prompt(
                 "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ④, sin razón clínica inventada"
                 if sin_soportes
                 else "  • Y el párrafo de la razón clínica del caso (regla ④)"
+            )
+        elif con_observacion:
+            partes.append(
+                "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ⑤, con lo que objeta la entidad"
             )
         partes.append("")
         for i, ej in enumerate(ejemplos, 1):
@@ -857,6 +939,10 @@ def bloque_few_shot_para_prompt(
                 + " (regla ④) y, si la glosa trae varias objeciones, lo que "
                 "pidan las demás reglas del caso."
                 if es_pertinencia
+                # 13-10-2026 — con la observación, la regla ⑤ dice cómo.
+                else " Lo único que va antes del cierre es el párrafo «FRENTE A LA GLOSA…» "
+                "de la regla ⑤."
+                if con_observacion
                 # 28-09-2026 — la única excepción fuera de CL: si el prompt trae la
                 # observación de la entidad, contestarla. Sin esto las dos órdenes
                 # se contradecían y la plantilla sola sale bloqueada por no

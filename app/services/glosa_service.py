@@ -14463,11 +14463,17 @@ class GlosaService:
             #  para que el LLM aprenda del estilo que funcionó antes.
             # ═══════════════════════════════════════════════════════════
             _ejemplos_gold: list[dict] = []  # disponibles para detector copia
+            # 13-10-2026 (batería 9c39ebc3): lo que objeta la entidad, para la
+            # regla ⑤ de la plantilla y para el analizador del motivo de abajo.
+            _objecion_entidad: dict = {}
             try:
                 from app.database import SessionLocal
                 from app.services.few_shot_gold import (
                     bloque_few_shot_para_prompt,
                     obtener_ejemplos_gold,
+                )
+                from app.services.lo_que_pide_la_entidad import (
+                    lo_que_echa_de_menos as _objecion_de_la_entidad,
                 )
 
                 # 05-10-2026 — el año del servicio para el plan de beneficios
@@ -14524,10 +14530,14 @@ class GlosaService:
                     )
                 finally:
                     _db_fs.close()
+                # El mismo reclamo que el bloque «LO QUE LA ENTIDAD OBJETA…» del
+                # system prompt (`instruccion_para_la_ia`).
+                _objecion_entidad = _objecion_de_la_entidad(texto_ia or "")
                 bloque_fs = bloque_few_shot_para_prompt(
                     _ejemplos_gold,
                     codigo=codigo_det,
                     sin_soportes=bool(_aviso_expediente_vacio) or _sin_soporte_alguno,
+                    objecion=_objecion_entidad,
                 )
                 if bloque_fs:
                     user_prompt = user_prompt + bloque_fs
@@ -14544,8 +14554,17 @@ class GlosaService:
                 from app.services.analizador_motivo_eps import (
                     construir_bloque_motivo_eps,
                 )
+                from app.services.few_shot_gold import (
+                    pide_el_parrafo_frente_a_la_glosa as _pide_frente,
+                )
 
-                bloque_motivo = construir_bloque_motivo_eps(texto_ia)
+                # 13-10-2026 (batería 9c39ebc3, MEN-4): con la plantilla del banco
+                # no hay «párrafo 2»; lo que la EPS objeta va en el párrafo
+                # «FRENTE A LA GLOSA…» que pide el bloque de la plantilla.
+                bloque_motivo = construir_bloque_motivo_eps(
+                    texto_ia,
+                    parrafo_frente=_pide_frente(_ejemplos_gold, codigo_det, _objecion_entidad),
+                )
                 if bloque_motivo:
                     user_prompt = user_prompt + bloque_motivo
             except Exception as _e:
@@ -15201,15 +15220,39 @@ class GlosaService:
                                     str(getattr(data, "tabla_excel", "") or "")
                                 )
                                 if _reclamo and not el_escrito_contesta(_arg, _reclamo):
+                                    from app.services.few_shot_gold import (
+                                        es_modo_plantilla as _es_plantilla_nc,
+                                    )
+
+                                    _sug_nc = (
+                                        "Contesta esa objeción: nómbrala con las palabras "
+                                        "de la entidad y di por qué no procede, con los "
+                                        "hechos del caso."
+                                    )
+                                    # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): con
+                                    # la plantilla del banco, el pedido de arriba no
+                                    # decía dónde, y la IA la volvía a copiar igual. La
+                                    # forma de la regla ④ (`falta_razon_clinica`).
+                                    if not str(codigo_det or "").upper().startswith(
+                                        "CL"
+                                    ) and _es_plantilla_nc(_ejemplos_gold):
+                                        _sug_nc = (
+                                            "La plantilla del banco HUS se copia sin cambiarla "
+                                            "y sin meter nada dentro de sus frases. Justo ANTES "
+                                            "del cierre («SE SOLICITA EL LEVANTAMIENTO…») va UN "
+                                            "párrafo corto que empieza «FRENTE A LA GLOSA "
+                                            "<código> POR <valor objetado>, …», con el código y "
+                                            "el valor del BLOQUE 1. No escribas «CÓDIGO» delante "
+                                            "del código de la glosa: el motor lo borra. Ese "
+                                            "párrafo nombra lo que objeta la entidad con sus "
+                                            "palabras (las de arriba) y dice por qué no procede, "
+                                            "sin normas nuevas."
+                                        )
                                     _bloq.append(
                                         {
                                             "regla": "no_contesta_la_objecion",
                                             "mensaje": por_que_no_contesta(_arg, _reclamo),
-                                            "sugerencia": (
-                                                "Contesta esa objeción: nómbrala con las palabras "
-                                                "de la entidad y di por qué no procede, con los "
-                                                "hechos del caso."
-                                            ),
+                                            "sugerencia": _sug_nc,
                                         }
                                     )
                             except Exception as _e_nc:
@@ -20792,7 +20835,14 @@ class GlosaService:
             "ATENCION CRITICA — INSTRUCCIONES OBLIGATORIAS PARA EL MODELO:\n\n"
             "1. PROHIBIDO copia-pega del prompt. NO uses frases de los ESQUELETOS, "
             "placeholders, listas, ejemplos. Cada frase DEBE redactarse desde cero "
-            "usando exclusivamente los DATOS DEL CASO concretos.\n\n"
+            "usando exclusivamente los DATOS DEL CASO concretos. "
+            # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): con plantilla del
+            # banco, el caso manda copiarla, y este punto y el molde del 5 lo
+            # contradecían; la IA lo leía primero.
+            "Si el caso trae una plantilla del banco HUS (el bloque 'PLANTILLA(S) "
+            "JURÍDICA(S) BASE — BANCO HUS'), la plantilla manda sobre este punto y sobre "
+            "el molde del punto 5: se copia como dice ese bloque, con el parrafo "
+            "'FRENTE A LA GLOSA...' cuando ese bloque lo pide.\n\n"
             "2. PROHIBIDAS estas frases (las usaron antes y sonaron a plantilla):\n"
             "   - 'siendo este el sustento normativo principal'\n"
             "   - 'queda en firme la presente glosa'\n"
@@ -20812,7 +20862,11 @@ class GlosaService:
             # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3; antes N18): con este
             # molde la IA negó la diferencia de cantidades y el cobro doble que la
             # entidad precisaba, aunque el caso le dijera que no los negara.
-            "Si el caso trae una 'REGLA DE ESTE CASO', esa manda sobre este molde.\n"
+            "Si el caso trae una 'REGLA DE ESTE CASO', esa manda sobre este molde. "
+            # 13-10-2026 (pedido del grupo de soportes de la batería 9c39ebc3).
+            "Si el caso trae el aviso 'ESTA FACTURA NO TIENE SOPORTES A LA VISTA', este "
+            "molde no autoriza a decir que un documento esta, reposa o consta en el "
+            "expediente.\n"
             "   P3 FUNDAMENTO (50-80 palabras): cita 2-3 normas reales con su numero exacto "
             "(Art. X Ley YYYY/AAAA). Entre comillas va SOLO texto copiado al pie de la letra "
             "del bloque NORMATIVA CON TEXTO LITERAL o del bloque [CLÁUSULAS LITERALES DEL "

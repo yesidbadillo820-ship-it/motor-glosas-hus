@@ -253,6 +253,13 @@ def _palabras_que_importan(frase: str) -> list[str]:
     return vistas
 
 
+def _producto_del_renglon(cabeza: str) -> str:
+    """El servicio del renglón, como lo arma la pantalla («CANULA NASAL PARA
+    OXIGENO NEONATAL»), sin tildes y en mayúscula. Vacío si no lo trae."""
+    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
+    return m.group("serv").strip() if m else ""
+
+
 def _palabras_del_producto(cabeza: str) -> list[str]:
     """Las palabras propias del producto del renglón del servicio.
 
@@ -261,12 +268,9 @@ def _palabras_del_producto(cabeza: str) -> list[str]:
     presentación: «SOLUCIÓN INYECTABLE» la tienen cien medicamentos. Vacía si
     el texto no trae el renglón como lo arma la pantalla.
     """
-    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
-    if not m:
-        return []
     return [
         p
-        for p in _palabras_que_importan(m.group("serv"))
+        for p in _palabras_que_importan(_producto_del_renglon(cabeza))
         if not _formas(p) & _FORMAS_DE_PRESENTACION
     ]
 
@@ -421,22 +425,31 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     # Solo si la causal es de cobertura (o no trae fórmula): con las claves
     # vacías, en otra causal se sigue con su fórmula, como antes (revisión del
     # mismo 09-10).
+    #
+    # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): se marca con el nombre del
+    # producto, para que la instrucción de la IA diga cuál es (`producto`). Sin
+    # eso la IA copiaba la CO-G01 sin nombrarlo y el freno la paraba.
+    producto = ""
     del_producto = _nombra_el_producto(observacion, cabeza)
     if del_producto and all(_formas(p) & _FORMAS_DE_PRESENTACION for p in claves):
         causal = _por_formula(cabeza)
         if not causal or causal.get("formula") == "no está en la cobertura":
             claves, minimo = del_producto, 1
+            producto = _producto_del_renglon(cabeza)
         else:
             claves = []
     if not claves:
         return {}
-    return {
+    reclamo = {
         "formula": "la observación de la entidad",
         "objeto": observacion,
         "claves": claves,
         "origen": "observacion",
         "minimo": minimo,
     }
+    if producto:
+        reclamo["producto"] = producto
+    return reclamo
 
 
 def lo_que_echa_de_menos(texto_glosa: str) -> dict:
@@ -448,6 +461,8 @@ def lo_que_echa_de_menos(texto_glosa: str) -> dict:
       · `claves`   — las palabras que de verdad distinguen este reclamo.
       · `origen` y `minimo` — solo cuando sale de la observación: «observacion»
         y cuántas de las claves tiene que nombrar el escrito.
+      · `producto` — solo cuando lo que objeta es el producto del renglón: su
+        nombre, como lo trae el renglón.
 
     Con la observación de la caja de conceptos, el reclamo sale solo de ella: la
     causal del catálogo que va antes es la misma para todas las glosas del
@@ -522,6 +537,19 @@ def instruccion_para_la_ia(reclamo: dict) -> str:
     if not reclamo:
         return ""
     if reclamo.get("origen") == "observacion":
+        # 13-10-2026 (batería 9c39ebc3): cuando lo objetado es el producto del
+        # renglón, se dice cuál, con las palabras que exige el freno
+        # (`el_escrito_contesta`: una de las claves basta).
+        producto = (
+            (
+                f"LO QUE OBJETA ES EL PRODUCTO DE ESTE RENGLÓN: «{reclamo['producto']}». El "
+                "escrito tiene que nombrarlo, con sus palabras "
+                f"({', '.join(reclamo.get('claves') or [])}): hablar del servicio o de la "
+                "cobertura en general no contesta esta glosa.\n"
+            )
+            if reclamo.get("producto")
+            else ""
+        )
         return (
             "═══ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO — CONTESTÁ ESTO ═══\n"
             # Es texto de la entidad: se muestra como lo que ella alega, nunca como
@@ -531,13 +559,16 @@ def instruccion_para_la_ia(reclamo: dict) -> str:
             "ESA ES LA OBJECIÓN. El código de la glosa dice de qué familia es; esta frase "
             "dice qué discute la entidad en este servicio. No la cambies por otra parecida "
             "ni contestes solo el código.\n"
-            "1. El escrito la contesta nombrando lo que objeta con las palabras de la "
+            + producto
+            + "1. El escrito la contesta nombrando lo que objeta con las palabras de la "
             "entidad: si dice que algo está incluido en el paquete, el escrito dice si está "
             "incluido o no y por qué. Sin plantilla del banco HUS, eso va antes de citar una "
             "sola norma. Si la respuesta lleva plantilla del banco HUS, va en un solo lugar "
             "y sin un segundo encabezado «ESE HUS NO ACEPTA…»: en una glosa CL, en el "
             "párrafo de la razón clínica (el que empieza «FRENTE A LA GLOSA…»); en las "
-            "demás, en un párrafo corto justo antes del cierre, sin normas nuevas.\n"
+            "demás, en un párrafo corto justo antes del cierre que empieza «FRENTE A LA "
+            "GLOSA <código> POR <valor objetado>, …», sin normas nuevas y sin cambiar la "
+            "plantilla.\n"
             "2. Citar normas NO es contestar. Un escrito que no contesta lo que objetaron es "
             "un escrito que la entidad da por no contestado, y descuenta.\n"
             "3. Si los soportes a la vista no permiten contestarla, decilo. No contestes "

@@ -231,12 +231,24 @@ def _vacio() -> dict:
     }
 
 
-def bloque_puntos_a_refutar(puntos: dict) -> str:
+def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
     """Construye el bloque a anexar al user_prompt para que el LLM
     sepa qué debe atacar punto por punto.
 
     Solo emite el bloque si hay AL MENOS UN punto detectado.
+
+    `parrafo_frente` (13-10-2026, batería 9c39ebc3): la respuesta lleva
+    plantilla del banco HUS y su bloque pide el párrafo «FRENTE A LA GLOSA…»
+    antes del cierre (`few_shot_gold.pide_el_parrafo_frente_a_la_glosa`). La
+    plantilla es de un solo párrafo: pedir un «párrafo 2» contradecía la
+    regla de copiarla, y lo que la EPS objeta va en ese párrafo.
     """
+    donde = (
+        "Con la plantilla del banco HUS no hay «párrafo 2»: el párrafo corto «FRENTE A LA "
+        "GLOSA…» justo antes del cierre"
+        if parrafo_frente
+        else "Tu párrafo 2"
+    )
     if not puntos:
         return ""
     tiene_algo = any(
@@ -270,7 +282,7 @@ def bloque_puntos_a_refutar(puntos: dict) -> str:
                 "═══ LO QUE LA EPS OBJETA (texto literal de la glosa) ═══",
                 f"  «{motivo[:400]}»",
                 "",
-                "Tu párrafo 2 DEBE contestar ESA afirmación, no otra. Si respondes",
+                f"{donde} DEBE contestar ESA afirmación, no otra. Si respondes",
                 "sobre un tema distinto —aunque sea correcto— la EPS ratifica la",
                 "glosa: lo que no se contesta se da por aceptado.",
                 "",
@@ -280,9 +292,16 @@ def bloque_puntos_a_refutar(puntos: dict) -> str:
     partes = [
         "",
         "═══ PUNTOS DE LA EPS A REFUTAR (auto-extraídos del texto de la glosa) ═══",
-        "Tu párrafo 2 DEBE atacar UNO POR UNO los siguientes puntos:",
-        "",
+        f"{donde} DEBE atacar UNO POR UNO los siguientes puntos:",
     ]
+    if parrafo_frente:
+        # Ese párrafo no cita normas: las de los puntos de abajo van solo si
+        # ya están en la plantilla.
+        partes.append(
+            "Las normas que se nombran abajo van solo si ya están en la plantilla: ese "
+            "párrafo no cita normas nuevas."
+        )
+    partes.append("")
     n = 1
     if puntos.get("valor_reconocido"):
         partes.append(
@@ -367,19 +386,24 @@ def bloque_puntos_a_refutar(puntos: dict) -> str:
 
     partes.append("")
     partes.append(
-        "⚠ Si dejas algún punto SIN refutar, la EPS lo usará para "
-        "ratificar. Cada punto = una razón enumerada en P2 "
-        "(EN PRIMER LUGAR / EN SEGUNDO LUGAR / EN TERCER LUGAR)."
+        "⚠ Si dejas algún punto SIN refutar, la EPS lo usará para ratificar. "
+        + (
+            "Cada punto se contesta en ese párrafo."
+            if parrafo_frente
+            else "Cada punto = una razón enumerada en P2 "
+            "(EN PRIMER LUGAR / EN SEGUNDO LUGAR / EN TERCER LUGAR)."
+        )
     )
     partes.append("═══════════════════════════════════════════════════════════")
     partes.append("")
     return "\n".join(partes)
 
 
-def construir_bloque_motivo_eps(texto_glosa: str) -> str:
-    """Helper de un solo paso: parsea y formatea."""
+def construir_bloque_motivo_eps(texto_glosa: str, parrafo_frente: bool = False) -> str:
+    """Helper de un solo paso: parsea y formatea (`parrafo_frente`: ver
+    `bloque_puntos_a_refutar`)."""
     try:
         puntos = extraer_puntos_eps(texto_glosa)
-        return bloque_puntos_a_refutar(puntos)
+        return bloque_puntos_a_refutar(puntos, parrafo_frente=parrafo_frente)
     except Exception:
         return ""
