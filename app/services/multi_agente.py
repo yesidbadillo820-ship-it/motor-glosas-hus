@@ -521,10 +521,15 @@ def orquestar_dictamen(
     valor_reconocido: float = 0.0,
     texto_glosa: str | None = None,
     fecha_hecho=None,
+    sin_soportes: bool = False,
 ) -> str:
     """Combina la salida de los 4 agentes en un bloque de contexto que se
     inyecta al user_prompt del LLM. El LLM recibe toda esta info curada
     antes de redactar el argumento final.
+
+    `sin_soportes` (13-10-2026, batería 9c39ebc3, N08): la factura no tiene
+    ningún soporte a la vista. La lista del agente clínico no se rotula
+    «Soportes esperados en el expediente», que la IA leía como «están».
 
     Retorna un string listo para concatenar al user_prompt.
     """
@@ -566,7 +571,11 @@ def orquestar_dictamen(
         bloque.append(
             "  → El servicio tiene justificación clínica inherente (no requiere autorización previa)"
         )
-    bloque.append("  Soportes esperados en el expediente:")
+    bloque.append(
+        "  Soportes que exige la norma — ninguno a la vista: ofrécelos, no digas que están:"
+        if sin_soportes
+        else "  Soportes esperados en el expediente:"
+    )
     for s in clin["soportes_esperados"]:
         bloque.append(f"    - {s}")
 

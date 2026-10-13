@@ -460,13 +460,14 @@ def bloque_banco_respuestas(
     prohibiera, y el escrito quedaba NO LISTO (N13-2, dos veces seguidas). Es la
     misma prueba (`few_shot_gold.afirma_soportes`) con que se apartan los
     ejemplos del gestor desde el 30-09.
+
+    13-10-2026 (batería 9c39ebc3): primero se eligen los ejemplos y después se
+    aparta el que afirma soportes, sin rellenar el hueco. Al revés, el hueco de
+    la «FALTA DE EPICRISIS» lo llenaba el ejemplo del PAGARÉ, de otro tema y con
+    «EL REGISTRO DE TRIAGE Y LAS NOTAS DE ENFERMERÍA CERTIFICAN…».
     """
     familia = familia_de_codigo(codigo)
     ejemplos = BANCO_HUS.get(familia)
-    if ejemplos and sin_soportes:
-        from app.services.few_shot_gold import afirma_soportes
-
-        ejemplos = tuple(e for e in ejemplos if not afirma_soportes(e))
     if ejemplos and sin_regimen_de_salud:
         from app.services.glosa_ia_prompts import habla_del_regimen_de_salud
 
@@ -475,10 +476,16 @@ def bloque_banco_respuestas(
             if familia == "CO"
             else tuple(e for e in ejemplos if not habla_del_regimen_de_salud(e))
         )
+    if ejemplos:
+        ejemplos = ejemplos[: max(1, max_ejemplos)]
+    if ejemplos and sin_soportes:
+        from app.services.few_shot_gold import afirma_soportes
+
+        ejemplos = tuple(e for e in ejemplos if not afirma_soportes(e))
     if not ejemplos:
         return ""
-    n = min(max(1, max_ejemplos), len(ejemplos))
-    seleccion = ejemplos[:n]
+    n = len(ejemplos)
+    seleccion = ejemplos
     nombre_familia = {
         "AU": "AUTORIZACIONES",
         "TA": "TARIFAS",

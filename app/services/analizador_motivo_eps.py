@@ -51,11 +51,14 @@ _PAT_CUPS_ALT = re.compile(
 )
 
 # Soportes que la EPS dice que faltan
+# 13-10-2026 (batería 9c39ebc3, N12 con AU2302): la AUTORIZACIÓN no va aquí. El
+# punto «faltan» manda refutar con la historia clínica y la norma de RIPS, y una
+# autorización no se refuta así: lo de la autorización lo contesta el módulo AU.
 _PAT_SOPORTES_FALT = re.compile(
     r"(?:FALTA|NO\s+(?:SE\s+)?(?:ANEX[OAÓ]|APORT[AÓO]|REMITI[ÓO])|"
     r"SIN|AUSENCIA\s+DE)\s+"
     r"(HISTORIA\s+CL[ÍI]NICA|EPICRISIS|RIPS|"
-    r"AUTORIZACI[ÓO]N|ORDEN\s+M[ÉE]DICA|"
+    r"ORDEN\s+M[ÉE]DICA|"
     r"F[ÓO]RMULA(?:\s+M[ÉE]DICA)?|"
     r"REPORTE\s+(?:DE\s+)?(?:LABORATORIO|RADIOLOG[ÍI]A|PATOLOG[ÍI]A)|"
     r"NOTA\s+M[ÉE]DICA|EVOLUCI[ÓO]N|"
@@ -330,11 +333,18 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
         n += 1
     if puntos.get("soportes_faltantes"):
         soportes = ", ".join(puntos["soportes_faltantes"][:3])
+        # 13-10-2026 (batería 9c39ebc3, N08 y N13): sin el documento a la vista,
+        # «refuta con la historia clínica» se volvía «LOS CUALES SE ENCUENTRAN EN
+        # EL EXPEDIENTE». La salida aprobada el 30-09: ofrecerlo y exigir que la
+        # entidad precise cuál echa de menos. Y la historia clínica no es «plena
+        # prueba» (regla 8.quaterdecies d): es prueba documental idónea.
         partes.append(
-            f"  {n}. La EPS dice que faltan: {soportes} — refuta con "
-            "Resolución 1995/1999 (historia clínica como plena prueba "
-            "médico-legal), la norma de RIPS vigente al momento de la "
-            "prestación (Res. 948/2026; Res. 2275/2023 si el servicio "
+            f"  {n}. La EPS dice que faltan: {soportes} — si no tienes ese "
+            "documento a la vista, no digas que está en el expediente: "
+            "ofrécelo y exige a la entidad que precise cuál echa de menos. "
+            "Fundamento: Resolución 1995/1999 (la historia clínica como "
+            "prueba documental idónea), la norma de RIPS vigente al momento "
+            "de la prestación (Res. 948/2026; Res. 2275/2023 si el servicio "
             "es anterior al 14-05-2026), y Circular "
             "030/2013 si son errores formales subsanables."
         )
@@ -385,13 +395,14 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
         )
 
     partes.append("")
+    # 13-10-2026 (batería 9c39ebc3, N12): sin pedir «EN PRIMER LUGAR / EN SEGUNDO
+    # LUGAR…», que el bloque de complejidad baja prohíbe en el mismo prompt.
     partes.append(
         "⚠ Si dejas algún punto SIN refutar, la EPS lo usará para ratificar. "
         + (
             "Cada punto se contesta en ese párrafo."
             if parrafo_frente
-            else "Cada punto = una razón enumerada en P2 "
-            "(EN PRIMER LUGAR / EN SEGUNDO LUGAR / EN TERCER LUGAR)."
+            else "Cada punto = una razón en P2."
         )
     )
     partes.append("═══════════════════════════════════════════════════════════")

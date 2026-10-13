@@ -7128,6 +7128,44 @@ _DOCS_VIGILADOS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("epicrisis", r"(?:LA\s+)?EPICRISIS", ("EPICRISIS",)),
     ("orden médica", r"(?:LA\s+)?ORDEN\s+M[EÉ]DICA", ("ORDEN_MEDICA", "ORDENMEDICA")),
 )
+# 13-10-2026 (batería 9c39ebc3, N08-1). Después de la coma tiene que venir OTRO
+# documento de la relación («…, EL KARDEX Y LA FACTURA»). Antes valía cualquier
+# «EL/LA/LOS/LAS»: «EL RIPS Y LA HISTORIA CLÍNICA, LOS CUALES SE ENCUENTRAN…»
+# quedó «EL RIPS Y LOS CUALES…», y «SEGÚN LA HISTORIA CLÍNICA, LA PACIENTE…»
+# quedó «SEGÚN LA PACIENTE…».
+_OTRO_DOCUMENTO_DE_LA_RELACION = (
+    r"(?:(?:EL|LA|LOS|LAS)\s+)?(?:FACTURAS?|RIPS|EPICRISIS|KARDEX|[ÓO]RDEN(?:ES)?|HOJAS?"
+    r"|NOTAS?|RESULTADOS?|DESCRIPCI[ÓO]N|CUV|HISTORIAS?|REGISTROS?|INFORMES?|REPORTES?"
+    r"|AUTORIZACI[ÓO]N|SOPORTES?|LECTURAS?|EVOLUCI[ÓO]N|FORMATOS?)\b"
+)
+# Y la relación tiene que ser la de lo que el escrito dice haber ENVIADO, como
+# pide el docstring: el último verbo antes del documento es de envío y no está
+# negado. La lista de la norma («LOS SOPORTES REQUERIDOS SON…»), el reclamo de
+# la entidad («EXIGE», «ECHA DE MENOS») y el ofrecimiento aprobado el 30-09
+# («EL HOSPITAL OFRECE LA HISTORIA CLÍNICA, LA ORDEN MÉDICA…») no se tocan.
+# «ANEXO» y «ADJUNTO» sin tilde son sustantivos («EL ANEXO TÉCNICO»): no cuentan.
+_VERBO_DE_LA_RELACION = re.compile(
+    r"\b(?:(?P<envio>(?:SE\s+)?(?:INCLUY(?:E|EN|[ÓO])|ANEX(?:A|AN|Ó|ARON|AMOS)"
+    r"|APORT(?:A|AN|[ÓO]|ARON|AMOS)|ADJUNT(?:A|AN|Ó|ARON|AMOS)|REMIT(?:E|EN|I[ÓO]|IERON|IMOS)"
+    r"|ALLEG(?:A|AN|[ÓO]|ARON|AMOS)|CONTIENEN?|OBRAN?|REPOSAN?|ENCUENTRAN?))"
+    r"|OFREC(?:E|EN|EMOS|I[ÓO])|PONE(?:N|MOS)?\s+A\s+DISPOSICI[ÓO]N|EXIG(?:E|EN|I[ÓO])"
+    r"|PIDEN?|SOLICIT(?:A|AN|[ÓO])|REQUIEREN?|RECLAM(?:A|AN|[ÓO])|ECHAN?\s+DE\s+MENOS"
+    r"|ESTABLECEN?|DISPONEN?|SON|SER[ÍI]AN|FALTAN?)\b",
+    re.IGNORECASE,
+)
+_NEGADO_DELANTE = re.compile(r"\b(?:NO|NI|SIN)\s*$", re.IGNORECASE)
+
+
+def _en_la_relacion_de_lo_enviado(texto: str, posicion: int) -> bool:
+    """¿El documento que empieza en `posicion` va en la relación de lo que el
+    escrito dice haber enviado («EL EXPEDIENTE INCLUYE …», «SE ANEXAN …»)?"""
+    frase = re.split(r"[.;]", texto[:posicion])[-1]
+    ultimo = None
+    for ultimo in _VERBO_DE_LA_RELACION.finditer(frase):
+        pass
+    return bool(
+        ultimo and ultimo.group("envio") and not _NEGADO_DELANTE.search(frase[: ultimo.start()])
+    )
 
 
 def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple[str, list[str]]":
@@ -7142,35 +7180,43 @@ def _borrar_documentos_no_aportados(argumento: str, contexto_pdf: str) -> "tuple
 
     Se mira el NOMBRE de los archivos adjuntos, no su contenido: un kardex
     menciona la historia clínica sin ser una historia clínica.
+
+    13-10-2026 (batería 9c39ebc3, N08-1). Solo actúa cuando se leyó algo: sin
+    ningún soporte no se sabe qué falta, y ahí responden el freno «AFIRMA SIN
+    PROBAR» y el segundo intento. Los soportes son los de los encabezados
+    «═══ DOCUMENTO: … ═══» y también «═══ SOPORTE AUTO (EPI): … ═══», los que el
+    motor lee solo del servidor: antes esos no contaban, y la red borraba la
+    epicrisis y la historia clínica que sí habían llegado.
     """
     if not argumento:
         return argumento, []
-    nombres = (
-        " ".join(
-            m.group(1) for m in re.finditer(r"═+\s*DOCUMENTO:\s*(.+?)\s*═+", contexto_pdf or "")
-        )
-        .upper()
-        .replace(" ", "")
-        .replace("-", "_")
-    )
+    from app.services import extractor_folios as _folios
+
+    leidos = list(_folios._ENCABEZADO_DE_SOPORTE.finditer(contexto_pdf or ""))
+    if not leidos:
+        return argumento, []
+    nombres = " ".join(m.group(2) for m in leidos).upper().replace(" ", "").replace("-", "_")
+    # Las clases que contienen cada documento, las mismas del freno de lo que
+    # se afirma de un documento no recibido (la epicrisis es parte de la
+    # historia clínica, y el HEV del servidor es la historia clínica).
+    clases = {_folios._clase_del_soporte(m.group(2)) for m in leidos}
+    contienen = {quien: c for quien, _doc, _sujeto, c in _folios._DOCUMENTOS_NOMBRABLES}
 
     borrados: list[str] = []
     limpio = argumento
     for etiqueta, patron, marcas in _DOCS_VIGILADOS:
-        if any(marca in nombres for marca in marcas):
+        if any(marca in nombres for marca in marcas) or clases & contienen.get(
+            f"la {etiqueta}", frozenset()
+        ):
             continue  # sí se aportó: no se toca
-        # Solo dentro de una enumeración: seguido de coma y otro documento, o
-        # precedido de «incluye/anexa/aporta/se remite».
+        # Solo dentro de la relación de lo enviado: seguido de coma y otro
+        # documento, con un verbo de envío delante.
         nuevo = re.sub(
-            rf"(?<=INCLUYE\s){patron}\s*,\s*",
-            "",
+            rf"{patron}\s*,\s*(?={_OTRO_DOCUMENTO_DE_LA_RELACION})",
+            lambda m, texto=limpio: (
+                "" if _en_la_relacion_de_lo_enviado(texto, m.start()) else m.group(0)
+            ),
             limpio,
-            flags=re.IGNORECASE,
-        )
-        nuevo = re.sub(
-            rf"{patron}\s*,\s*(?=(?:EL|LA|LOS|LAS)\s)",
-            "",
-            nuevo,
             flags=re.IGNORECASE,
         )
         if nuevo != limpio:
@@ -10329,15 +10375,34 @@ _COMO_VER_LOS_SOPORTES = (
 
 def _el_escrito_afirma_soportes(dictamen: str) -> str:
     """La frase del escrito (la argumentación, no los avisos) que afirma que un
-    soporte está en el expediente, o "" si no hay ninguna."""
+    soporte está en el expediente, o "" si no hay ninguna.
+
+    13-10-2026 (batería 9c39ebc3, N08-1): si la frase es larga, el pedazo de
+    alrededor de lo que afirma. El aviso mostraba los primeros 220 caracteres y
+    «SE ENCUENTRAN EN EL EXPEDIENTE» empezaba en el 265: el auditor no veía qué
+    era lo que se afirmaba.
+    """
     from app.services.dictamen_secciones import argumentacion_html
-    from app.services.few_shot_gold import afirma_soportes
+    from app.services.few_shot_gold import donde_afirma_soportes
 
     argumento = argumentacion_html(dictamen) or _sin_la_voz_del_motor(dictamen or "")
     plano = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", argumento or "")).strip()
     for frase in re.split(r"(?<=[.;])\s+", plano):
-        if afirma_soportes(frase):
+        m = donde_afirma_soportes(frase)
+        if not m:
+            continue
+        if len(frase) <= 220:
             return frase.strip()
+        inicio, fin = max(0, m.start() - 120), min(len(frase), m.end() + 80)
+        # Sin cortar palabras: se empieza y se termina en un espacio.
+        if inicio > 0:
+            espacio = frase.find(" ", inicio, m.start())
+            inicio = espacio + 1 if espacio >= 0 else inicio
+        if fin < len(frase):
+            espacio = frase.rfind(" ", m.end(), fin)
+            fin = espacio if espacio >= 0 else fin
+        pedazo = frase[inicio:fin].strip()
+        return ("…" if inicio > 0 else "") + pedazo + ("…" if fin < len(frase) else "")
     return ""
 
 
@@ -10376,7 +10441,7 @@ def _avisar_si_afirma_soportes_sin_probarlos(
             )
             return dictamen.rstrip() + (
                 "\n\n⚠ AFIRMA SIN PROBAR. El escrito dice que un soporte está en el "
-                f"expediente («{frase[:220]}») y el motor no vio ningún soporte de esta "
+                f"expediente («{frase}») y el motor no vio ningún soporte de esta "
                 "factura. A la entidad le basta pedir el folio para ratificar la glosa. "
                 "Quite la afirmación o ubique el documento y nómbrelo con su folio antes "
                 "de radicar." + (_COMO_VER_LOS_SOPORTES if sin_numero_de_factura else "")
@@ -14451,6 +14516,9 @@ class GlosaService:
                     # 168 viene al caso (24-09-2026).
                     texto_glosa=texto_ia,
                     fecha_hecho=_fecha_servicio,
+                    # 13-10-2026 (batería 9c39ebc3, N08): sin ningún soporte, la
+                    # lista del agente clínico se ofrece, no se da por aportada.
+                    sin_soportes=_sin_soporte_alguno,
                 )
                 if bloque_agentes:
                     user_prompt = user_prompt + bloque_agentes

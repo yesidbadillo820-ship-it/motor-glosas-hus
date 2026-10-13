@@ -348,7 +348,13 @@ _NEGACION = frozenset({"NO", "SIN", "NI"})
 # Lo copiado tiene que llegar hasta donde termina la frase o el inciso: «LA
 # EPICRISIS REGISTRA EGRESO EL DÍA 5» copia el comienzo de la glosa («…EL DÍA 3»)
 # y le cambia el dato (revisión del 08-10).
-_CIERRA_LA_FRASE = re.compile(r"\s*(?:$|[.,;:)»\"”\]]|(?:Y|E|O|U|NI)\b)", re.IGNORECASE)
+# 13-10-2026 (batería 9c39ebc3, SOP-5): también cierra el molde de Groq, «LA
+# AFIRMACIÓN DE LA AUDITORÍA DE QUE [lo copiado] NO SE AJUSTA…». El N19-2 de la
+# batería anterior quedó NO LISTO («afirma lo que dice un documento») por «LA
+# EPICRISIS REGISTRA EGRESO AL TERCER DÍA», que eran las palabras de la glosa.
+_CIERRA_LA_FRASE = re.compile(
+    r"\s*(?:$|[.,;:)»\"”\]]|(?:Y|E|O|U|NI)\b|NO\s+SE\s+AJUSTA\b)", re.IGNORECASE
+)
 
 
 def _sin_lo_que_dice_la_glosa(frase: str, glosa: str, minimo: int = 4) -> str:

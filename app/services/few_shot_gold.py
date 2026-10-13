@@ -75,6 +75,16 @@ _DOC_DEL_CASO = (
     r"(?:HISTORIA|EPICRISIS|EXPEDIENTE|SOPORTES?|FOLIO|NOTAS?|HOJA|DESCRIPCI[ÓO]N|INFORME|"
     r"REGISTRO|ORDEN|RESULTADOS?|RIPS|DOCUMENTOS?)"
 )
+# Lo mismo, con la palabra entera: «RESPALDADO EN EL ORDENAMIENTO JURÍDICO» no
+# habla de una orden médica, ni «…POR EL REGISTRO SANITARIO» de un registro
+# clínico, ni «…POR LOS DOCUMENTOS CONTRACTUALES» de un soporte del caso
+# (13-10-2026).
+_DOC_ENTERO_DEL_CASO = (
+    r"(?:HISTORIAS?|EPICRISIS|EXPEDIENTES?|FOLIOS?|NOTAS?|HOJAS?|DESCRIPCI[ÓO]N|INFORMES?"
+    r"|REGISTROS?(?!\s+SANITARIO)|[ÓO]RDEN(?:ES)?|RESULTADOS?|RIPS"
+    r"|(?:SOPORTES?|DOCUMENTOS?)(?!\s+(?:CONTRACTUAL|PRECONTRACTUAL|DEL\s+CONTRATO|NORMATIV"
+    r"|LEGAL|JUR[ÍI]DIC|TARIFARI)))\b"
+)
 _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"\b(?:REMITID[OA]S?"
     r"|INCORPORAD[OA]S?\s+EN"
@@ -101,7 +111,14 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # DISPONIBLES EN EL EXPEDIENTE», «FORMAN PARTE DEL EXPEDIENTE», «EN EL
     # EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS…», «CUENTA CON LOS
     # SOPORTES», «SE ADJUNTARON LOS DOCUMENTOS».
-    r"|INTEGRAD[OA]S?\s+(?:EN|AL)\s+(?:EL\s+)?EXPEDIENTE"
+    # 13-10-2026 (batería 9c39ebc3, N23-3 de la anterior): también dentro de otro
+    # documento: «LA EPICRISIS SE ENCUENTRA INTEGRADA EN LA HISTORIA CLÍNICA».
+    rf"|INTEGRAD[OA]S?\s+(?:EN|AL?)\s+(?:(?:EL|LA|LOS|LAS)\s+)?{_DOC_ENTERO_DEL_CASO}"
+    # 13-10-2026 (batería 9c39ebc3, N13-1; antes N13-3): «EL SERVICIO… SE ENCUENTRA
+    # RESPALDADO POR LOS DOCUMENTOS REQUERIDOS», «…RESPALDADO POR LA HISTORIA
+    # CLÍNICA INSTITUCIONAL». Solo documentos del caso: «RESPALDADAS POR LA
+    # NORMATIVA VIGENTE» (N04-2) no habla de un soporte.
+    rf"|(?:RESPALDAD|SOPORTAD)[OA]S?\s+(?:POR|CON|EN)\s+(?:EL|LA|LOS|LAS)\s+{_DOC_ENTERO_DEL_CASO}"
     # 09-10-2026 (batería 1775d4c6): también sin «disponibles»: «LOS SOPORTES
     # REQUERIDOS SE ENCUENTRAN EN EL EXPEDIENTE INSTITUCIONAL» (N08-3) y «…Y SE
     # ENCUENTRA EN EL EXPEDIENTE INSTITUCIONAL» (N24-2) salieron LISTO.
@@ -151,10 +168,16 @@ _RE_NO_ES_UN_DOCUMENTO = re.compile(
 )
 
 
-def afirma_soportes(argumento: str | None) -> bool:
-    """¿El texto afirma que un documento del caso está, se remitió o consta?"""
+def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[str] | None":
+    """Dónde afirma el texto que un documento del caso está, se remitió o consta.
+
+    La primera coincidencia a partir de `desde`, o None. 13-10-2026 (batería
+    9c39ebc3, N08-1): el aviso «AFIRMA SIN PROBAR» citaba el comienzo de la
+    frase, y lo que afirmaba iba al final; con la posición se cita ese pedazo.
+    Lo de delante (la negación, la condición) se mira en el texto entero.
+    """
     texto = argumento or ""
-    for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto):
+    for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto, desde):
         if _RE_NO_ES_UN_DOCUMENTO.match(texto[m.start() : m.start() + 60]):
             continue
         delante = texto[max(0, m.start() - 25) : m.start()].rsplit(".", 1)[-1]
@@ -163,8 +186,13 @@ def afirma_soportes(argumento: str | None) -> bool:
         condicion = re.split(r"[.;:]", texto[max(0, m.start() - 50) : m.start()])[-1]
         if _RE_ES_UNA_CONDICION.search(condicion):
             continue
-        return True
-    return False
+        return m
+    return None
+
+
+def afirma_soportes(argumento: str | None) -> bool:
+    """¿El texto afirma que un documento del caso está, se remitió o consta?"""
+    return donde_afirma_soportes(argumento) is not None
 
 
 # 30-09-2026 (aprobado por Yesid, «Plantilla FA según la objeción»). Las diez

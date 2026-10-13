@@ -1556,7 +1556,7 @@ SYSTEM_SO = (
     SYSTEM_BASE
     + """
 ═══════════════ MÓDULO: SOPORTES (SO) ═══════════════
-ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, órdenes) prueban la prestación: nómbralos con lo que dicen — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA» o que no tengas ninguno a la vista: entonces no afirmes que obran en el expediente; ofrécelos y exige a la entidad que precise cuál echa de menos. La historia clínica es documento médico-legal de plena prueba (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
+ARGUMENTO CENTRAL: Los soportes que tengas a la vista (historia clínica, RIPS, órdenes) prueban la prestación: nómbralos con lo que dicen — salvo que recibas el aviso «ESTA FACTURA NO TIENE SOPORTES A LA VISTA» o que no tengas ninguno a la vista: entonces no afirmes que obran en el expediente; ofrécelos y exige a la entidad que precise cuál echa de menos. La historia clínica es prueba documental idónea (Res. 1995/1999). Los errores formales son subsanables (Circular 030/2013).
 
 REGLAS:
 • NO mezcles con TARIFAS (nada de SOAT ni descuentos).
@@ -1567,8 +1567,10 @@ ESQUELETO (no copiar literal — apóyate en los soportes reales del PDF):
 P1 identifica el código y servicio reales del caso.
 P2 refuta enumerando 2-3 documentos REALES del expediente (historia
 clínica, RIPS, órdenes — los que efectivamente aparezcan en el PDF), no
-una lista genérica.
-P3 cita Resolución 1995/1999 (HC = plena prueba) + Circular 030/2013
+una lista genérica. Si no tienes ninguno a la vista o recibes el aviso
+«ESTA FACTURA NO TIENE SOPORTES A LA VISTA», P2 no enumera documentos como
+si obraran: los ofrece y exige a la entidad que precise cuál echa de menos.
+P3 cita Resolución 1995/1999 (HC = prueba documental idónea) + Circular 030/2013
 (errores formales subsanables) + Art. 177 Ley 100/1993.
 P4 pide levantamiento del código real y reconocimiento íntegro.
 Cuando el PDF aporte folios, fechas o nombres del médico tratante,

@@ -147,13 +147,19 @@ def evaluar(
         }
 
     # Regla 2: código SO* (Soportes) sin documentos
+    # 13-10-2026 (batería 9c39ebc3, N08): el motivo decía «los soportes que ya
+    # están en el expediente», y este texto también le llega a la IA en el aviso
+    # de expediente. Sin soportes legibles, lo aprobado el 30-09: se ofrecen y se
+    # le exige a la entidad precisar cuál echa de menos.
     if pref == "SO" and len(pdf) < 500:
         return {
             "requiere": True,
             "motivo": (
                 "Código SO (Soportes): la EPS objeta ausencia o "
-                "inconsistencia documental. Para refutar necesitamos "
-                "los soportes que ya están en el expediente."
+                "inconsistencia documental y no hay soportes legibles a "
+                "la vista. Un documento que no se ve no se da por "
+                "aportado: se ofrece a la entidad y se le exige precisar "
+                "cuál echa de menos."
             ),
             "soportes_sugeridos": [
                 "Historia clínica institucional del paciente",
