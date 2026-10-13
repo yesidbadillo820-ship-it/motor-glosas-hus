@@ -1452,6 +1452,41 @@ las 14 páginas armada.**
 - **Un reinicio de la sesión a las 12:46:** el generador siguió. Solo se cayó el vigilante, que se
   volvió a armar.
 
+**13-10-2026, 13:34 a 13:45: el autor fusionó el PR #945 y pidió parar el dibujo.**
+- **PR #945 fusionado** por el autor a las 13:34. Se comprobó que entró todo: el último commit del
+  capítulo 4 (`26db1d76`) está en `motor-glosas`. La rama se reinició desde `motor-glosas`, con el
+  mismo nombre; lo que sigue va en un PR nuevo.
+- **«Parar» (13:40):** se pararon las tres colas y el generador, en ese orden (primero las de atrás,
+  para que no arrancaran solas). El generador se detuvo limpio, sin marcar nada como cortado por
+  memoria. Se apagó la revisión programada de cada 4 horas, que si encuentra la cola muerta la
+  relanza.
+  - Iban 19 de las 40 viñetas de la tanda a. Se perdió la primera versión de 7.1, a mitad de camino.
+  - Faltan 21 viñetas de la tanda a, las dos de Zeus y los seis reintentos: unas 33 horas de dibujo.
+- **Lo hecho, guardado en el repositorio** para que no se pierda si se recoge el contenedor: las 16
+  escogidas (`lector/cap4/vinetas/`), la maqueta a medias y las páginas 1 a 6. Lo dibujado que no se
+  escogió queda solo en el taller de esta sesión.
+- **La verificación completa (`scripts/verificar.sh`) no se corrió** en los guardados de hoy: con el
+  generador ocupando la memoria podía tumbar la máquina, y al parar no se lanzó nada nuevo. Los
+  cambios son solo de `la-guerra-del-dios-creador/` y la bitácora; se pasaron formato y errores
+  (`ruff`) sobre los archivos tocados.
+
+**13-10-2026, 13:45 a 14:00: el autor cerró el proyecto del manga.**
+- **Pedido del autor:** «dame lo que tengas al momento y cierra este proyecto».
+- **Se le entregó:** `capitulo4-vivo.html`, la versión viva de las 6 páginas armadas del capítulo 4.
+  - Las viñetas 1.1, 1.2 y 3.1 salen como recuadros «pendiente», porque sus reintentos no se
+    alcanzaron a dibujar.
+  - Se probó con `humo.js` en PC y en celular: 0 errores. Pasa las páginas («Pág. 1 de 6») y la lupa
+    funciona.
+  - Se armó desde una copia de `lector/cap4/` con esos tres marcadores, porque `construir.py` se
+    detiene si una viñeta no tiene imagen. Un primer intento sobre la carpeta del repositorio falló
+    por eso; lo que alcanzó a escribir en `cap4/viva/` se borró.
+- **Quedó apagado:** el generador, las colas y el vigilante. La revisión programada
+  `trig_01MTDK41po6L2CnmtHLGR833` quedó desactivada, no borrada.
+- **Verificación completa (`scripts/verificar.sh`):** se corrió al cierre, ya con el generador
+  parado: **VERDE**. Pasaron 17.619 pruebas y 55 quedaron omitidas, en 6 min 50 s de pytest; el
+  juego dorado (297) y el formato y los errores de `ruff` pasaron también. Cubre los commits del
+  capítulo 4 de hoy, que se habían guardado sin la verificación completa.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1474,8 +1509,12 @@ las 14 páginas armada.**
 - **Que el autor revise el capítulo 3** (`lector/cap3/`; versión viva publicada en
   <https://claude.ai/artifact/ChZk8HL6ehuY4kv5GC8y7A>). Las pegas están en su README y la razón de
   cada escogida en `decisiones_vinetas.json`.
-- **Capítulo 4, «El Primer Frente»:** dibujándose desde el 12-10 a las 16:40 (tanda a, unas 42
-  horas; después la tanda b de Zeus y la c de reintentos). Sigue:
+- **Capítulo 4, «El Primer Frente»: CERRADO A MEDIAS por el autor** (13-10). Lo hecho está en
+  `lector/cap4/`: 16 viñetas escogidas, las páginas 1 a 6 y la versión viva entregada. Solo si el
+  autor lo pide de nuevo: hay que relanzar las tres colas (tanda a desde 7.1, después la b de Zeus y
+  la c de reintentos; unas 33 horas) y volver a encender la revisión programada
+  (`trig_01MTDK41po6L2CnmtHLGR833`, hoy desactivada). Si el taller de esta sesión ya no existe, hay
+  que volver a armar el generador y el modelo antes. Lo que faltaría después:
   - revisar cada hoja y escoger con `cap4/decidir.py`, o mandar a reintento
     (`reintentos_cap4.py`);
   - aplicar `acabado/mapa_piel.py` al reintento de 1.2;
@@ -1682,4 +1721,10 @@ las 14 páginas armada.**
   - Cambian `generador/reintentos_cap4.py` y `trabajos_cap4_c.json` (el reintento 5.3r).
   - Nuevos `generador/mapas/mapa_p5.3r.py` y su webp.
   - Cambia `README.md`.
+- 13-10, 13:45: `lector/cap4/`.
+  - Nuevos: `vinetas/` (16 webp), `paginas/` (páginas 1 a 6, webp), `maqueta/maqueta.json` (a
+    medias) y `maqueta/escogidas.json` (rutas a `../vinetas/`, con `_origen`).
+  - Cambia `README.md` (en pausa: qué falta y cómo se retoma).
+- 13-10, 14:00: `lector/cap4/README.md`, cierre: lo entregado y cómo se arma la versión viva con
+  marcadores.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
