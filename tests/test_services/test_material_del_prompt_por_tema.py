@@ -70,10 +70,23 @@ class TestLaGlosaQueSiPreguntaPorAutorizacion:
         assert _articulos_fuera_de_tema("AU0101", GLOSA_CON_AUTORIZACION) == set()
 
     def test_el_prompt_conserva_el_texto_de_urgencias(self):
+        """13-10-2026 (decisión de Yesid, «una sola regla» para el art. 168): el
+        filtro de OT-007 sigue sin quitarle nada a la glosa que pregunta por
+        autorización (las dos pruebas de arriba). Pero el texto del art. 168 ya
+        solo llega si la entidad nombra la urgencia: con «sin autorización» a
+        secas no viene al caso (`el_art_168_viene_al_caso`), y la red lo quitaba
+        igual del escrito."""
+        p = build_user_prompt(
+            texto_glosa="AU0101 - Servicio prestado en urgencias SIN AUTORIZACION previa de la EPS.",
+            codigo="AU0101",
+            contexto_pdf="",
+            eps="NUEVA EPS",
+        ).upper()
+        assert "NO REQUIERE CONTRATO NI ORDEN PREVIA" in p
         p = build_user_prompt(
             texto_glosa=GLOSA_CON_AUTORIZACION, codigo="AU0101", contexto_pdf="", eps="NUEVA EPS"
         ).upper()
-        assert "NO REQUIERE CONTRATO NI ORDEN PREVIA" in p
+        assert "NO REQUIERE CONTRATO NI ORDEN PREVIA" not in p
 
     def test_otras_formas_de_nombrar_la_autorizacion(self):
         for t in (

@@ -16,6 +16,22 @@ urgencias en ninguna forma ni reclama la FALTA de autorización —como el AU060
 y el AU0602, que discuten la diferencia con lo autorizado—. No se prohíbe
 nada, la red no cambia y la glosa «sin autorización previa» sigue igual
 (test_material_del_prompt_por_tema.py, OT-007, intacta).
+
+13-10-2026 — LA DECISIÓN CAMBIÓ: UNA SOLA REGLA (batería 9c39ebc3, CIT-3 y
+CIT-4). Lo de arriba («la red no reconoce URGENCIAS en plural» y «la red no
+cambia») ya no rige. Yesid, textual: «Una sola regla — Cuenta lo que escribe la
+entidad, en singular o plural, y no el nombre de la causal copiado del Manual.
+El prompt y la red deciden igual.» Ahora la red usa `el_art_168_viene_al_caso`
+y reconoce el plural. Dos cambios en estas pruebas, ninguna borrada:
+
+- «sin autorización previa» SIN nombrar la urgencia (SIN_AUTORIZACION) ya no
+  recibe el artículo. El 24-09 se ofrecía, pero la red lo quitaba igual, así que
+  el escrito final no lo traía. Con una sola regla, lo más prudente es no
+  ofrecerlo y que la red lo siga quitando: el papel queda como antes. Si Yesid
+  dice que en esas sí se cite, se cambia la regla y la red también lo dejará.
+  Las pruebas que lo pedían ahora exigen lo contrario, con la fecha.
+- La prueba de que «lo que la red deja, el prompt lo ofrece» mira ahora las dos
+  direcciones: lo que se ofrece es lo que la red deja.
 """
 
 from __future__ import annotations
@@ -55,17 +71,21 @@ def _prompt(texto: str, codigo: str, eps: str = "DISPENSARIO MEDICO") -> str:
 
 
 class TestLaRegla:
-    @pytest.mark.parametrize("fila", [AU0601, AU0602, TARIFA])
+    # 13-10-2026: SIN_AUTORIZACION pasó de «viene» a «no viene» (una sola
+    # regla con la red; ver el docstring del archivo).
+    @pytest.mark.parametrize("fila", [AU0601, AU0602, TARIFA, SIN_AUTORIZACION])
     def test_no_viene_al_caso(self, fila):
         assert not el_art_168_viene_al_caso(fila)
 
-    @pytest.mark.parametrize("fila", [URGENCIAS_EN_PLURAL, SOLO_URGENCIAS, SIN_AUTORIZACION])
+    @pytest.mark.parametrize("fila", [URGENCIAS_EN_PLURAL, SOLO_URGENCIAS])
     def test_viene_al_caso(self, fila):
         assert el_art_168_viene_al_caso(fila)
 
     def test_en_minusculas_tambien(self):
         assert el_art_168_viene_al_caso("au0201 - atendido por urgencias")
-        assert el_art_168_viene_al_caso("au0101 - servicio no autorizado por la eps")
+        assert el_art_168_viene_al_caso("au0101 - servicio no autorizado en urgencias")
+        # 13-10-2026: sin nombrar la urgencia, ya no (una sola regla con la red).
+        assert not el_art_168_viene_al_caso("au0101 - servicio no autorizado por la eps")
 
     def test_sin_texto_no(self):
         assert not el_art_168_viene_al_caso(None)
@@ -97,14 +117,16 @@ class TestLoQueLaRedDejaPasarSeSigueOfreciendo:
         + [AU0601, AU0602, URGENCIAS_EN_PLURAL, SOLO_URGENCIAS, SIN_AUTORIZACION, TARIFA],
     )
     def test_si_la_red_deja_la_cita_el_prompt_la_ofrece(self, fila):
-        """Una dirección basta: todo lo que la red dejaría pasar al papel se
-        le ofrece a la IA. (Al revés no: «sin autorización previa» se ofrece por
-        decisión del auditor aunque la red lo quite.)"""
+        """Todo lo que la red dejaría pasar al papel se le ofrece a la IA.
+
+        13-10-2026: y al revés también (una sola regla). Antes bastaba una
+        dirección, porque «sin autorización previa» se ofrecía aunque la red lo
+        quitara; desde el 13-10 ni se ofrece ni se deja."""
         from app.services.glosa_service import _neutralizar_art_168_fuera_de_contexto
 
         cita = "SEGÚN EL ARTÍCULO 168 DE LA LEY 100 DE 1993 EL PAGO PROCEDE."
-        if _neutralizar_art_168_fuera_de_contexto(cita, fila) == cita:
-            assert el_art_168_viene_al_caso(fila)
+        la_red_la_deja = _neutralizar_art_168_fuera_de_contexto(cita, fila) == cita
+        assert la_red_la_deja == el_art_168_viene_al_caso(fila)
 
 
 class TestElAgenteJuridico:
@@ -119,11 +141,17 @@ class TestElAgenteJuridico:
         r = agente_juridico("AU0602", "DISPENSARIO MEDICO", "Inicial", AU0602)
         assert not any("168" in e for e in r["evitar"])
 
-    @pytest.mark.parametrize("fila", [URGENCIAS_EN_PLURAL, SOLO_URGENCIAS, SIN_AUTORIZACION])
+    @pytest.mark.parametrize("fila", [URGENCIAS_EN_PLURAL, SOLO_URGENCIAS])
     def test_si_viene_al_caso_sigue_igual(self, fila):
         r = agente_juridico("AU0101", "SANITAS", "Inicial", fila)
         assert any("168" in n for n in r["normas_primarias"])
         assert any("168" in j for j in r["jurisprudencia"])
+
+    def test_sin_autorizacion_sin_urgencias_ya_no(self):
+        """13-10-2026: antes estaba en la prueba de arriba. Una sola regla con
+        la red: «sin autorización previa» sin nombrar la urgencia no lo recibe."""
+        r = agente_juridico("AU0101", "SANITAS", "Inicial", SIN_AUTORIZACION)
+        assert not any("168" in n for n in r["normas_primarias"] + r["jurisprudencia"])
 
     def test_sin_el_texto_de_la_glosa_queda_como_antes(self):
         r = agente_juridico("AU0101", "COMPENSAR", "Inicial")
@@ -141,10 +169,20 @@ class TestElPrompt:
         assert TEXTO_DEL_168 not in _prompt(fila, codigo)
 
     @pytest.mark.parametrize(
-        "fila,codigo", [(URGENCIAS_EN_PLURAL, "AU0102"), (SIN_AUTORIZACION, "AU0101")]
+        "fila,codigo",
+        [
+            (URGENCIAS_EN_PLURAL, "AU0102"),
+            # 13-10-2026: en lugar de SIN_AUTORIZACION, la misma objeción en urgencias.
+            ("AU0101 - PACIENTE ATENDIDO POR EL SERVICIO DE URGENCIAS SIN AUTORIZACION", "AU0101"),
+        ],
     )
     def test_las_que_lo_piden_lo_siguen_recibiendo(self, fila, codigo):
         assert TEXTO_DEL_168 in _prompt(fila, codigo, "SANITAS")
+
+    def test_sin_autorizacion_sin_urgencias_ya_no_lo_recibe(self):
+        """13-10-2026: antes estaba en la prueba de arriba (una sola regla con
+        la red; ver el docstring del archivo)."""
+        assert TEXTO_DEL_168 not in _prompt(SIN_AUTORIZACION, "AU0101", "SANITAS")
 
     def test_no_se_pone_otro_articulo_en_su_lugar(self):
         """Quitar el 168 no trae al prompt el 178, que antes no iba."""
@@ -169,10 +207,16 @@ class TestElPrompt:
         assert "AUTORIZACION=Art. 168" not in prompt
 
     def test_el_aviso_multiconcepto_lo_ofrece_si_viene_al_caso(self):
-        texto = SIN_AUTORIZACION + " ADEMÁS NO SE ANEXA LA HISTORIA CLÍNICA COMO SOPORTE."
-        prompt = _prompt(texto, "AU0101", "SANITAS")
+        # 13-10-2026: con «sin autorización» sola ya no viene al caso (una sola
+        # regla con la red); la misma glosa, nombrando la urgencia, sí.
+        adicional = " ADEMÁS NO SE ANEXA LA HISTORIA CLÍNICA COMO SOPORTE."
+        texto = "AU0101 - Paciente de urgencias, servicio prestado SIN AUTORIZACION previa."
+        prompt = _prompt(texto + adicional, "AU0101", "SANITAS")
         assert "GLOSA MULTI-CONCEPTO" in prompt
         assert "AUTORIZACION=Art. 168" in prompt
+        prompt = _prompt(SIN_AUTORIZACION + adicional, "AU0101", "SANITAS")
+        assert "GLOSA MULTI-CONCEPTO" in prompt
+        assert "AUTORIZACION=Art. 168" not in prompt
 
 
 # ── El motor completo: lo que de verdad recibe la IA ─────────────────────────

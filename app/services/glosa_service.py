@@ -228,7 +228,11 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
     )
 
 
-from app.services.glosa_ia_prompts import get_system_prompt, build_user_prompt
+from app.services.glosa_ia_prompts import (
+    build_user_prompt,
+    el_art_168_viene_al_caso,
+    get_system_prompt,
+)
 
 _CACHE_IA: TTLCache = TTLCache(maxsize=500, ttl=3600)
 
@@ -2459,8 +2463,11 @@ def _neutralizar_valores_inventados(
 # Si el debate evidente no es obligación EPS → quitar Art. 177.
 
 # Marcadores de URGENCIA REAL (debe estar al menos uno para conservar Art. 168)
+# 13-10-2026 (decisión de Yesid, «una sola regla»): en singular o plural. Con
+# «\bURGENCIA\b», «INGRESÓ POR URGENCIAS» no contaba como urgencia (CIT-4). Lo
+# decide `glosa_ia_prompts.el_art_168_viene_al_caso`, para el prompt y la red.
 _RE_URGENCIA_LEGITIMA = re.compile(
-    r"\bURGENCIA\b|\bURGENTE\b|\bEMERGENCIA\b|TRIAGE|TRIAJE|"
+    r"\bURGENCIAS?\b|\bURGENTES?\b|\bEMERGENCIAS?\b|TRIAGE|TRIAJE|"
     r"C[ÓO]DIGO\s+AZUL|REANIMACI[ÓO]N|\bRCP\b|"
     r"PARO\s+CARDIO|HEMORRAGI[AC]|\bSHOCK\b|"
     r"ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIA",
@@ -2473,9 +2480,12 @@ _RE_URGENCIA_LEGITIMA = re.compile(
 # da Vinci, prostatectomía radical, Norwood/Glenn/Fontan (electivas), TMS,
 # Cart-T (programada). En todos ellos la IA invocaba "atención inicial de
 # urgencias" como muletilla y el dictamen perdía credibilidad ante la EPS.
+# 13-10-2026: «TEA» con límite de palabra. Sin él se encontraba dentro de
+# «PLANTEA», y una glosa de urgencias que decía «LA EPS PLANTEA…» perdía la cita
+# (y, desde que el prompt usa esta misma regla, también el ofrecimiento).
 _RE_NO_ES_URGENCIA = re.compile(
     r"\bELECTIV|\bAMBULATORI|\bPROGRAMAD|"
-    r"\bABA\b|TEA\b|TRASTORNO\s+ESPECTRO\s+AUTISTA|"
+    r"\bABA\b|\bTEA\b|TRASTORNO\s+ESPECTRO\s+AUTISTA|"
     r"TERAPIA\s+ENZIM[ÁA]TIC|TRASPLANT|HEMODI[ÁA]LISIS\s+CR[ÓO]NIC|"
     r"\bDOPPLER\b|\bECOGRAF[ÍI]A\b|"
     r"\bRADIOCIRUG[ÍI]A\b|CRANEOT?OM[ÍI]A\s+TUMORAL|"
@@ -2588,13 +2598,16 @@ def _neutralizar_art_168_fuera_de_contexto(
     tiene marcadores de servicio crónico/electivo), reemplaza el bloque
     "Art. 168 Ley 100/1993" por la frase neutra. Conserva el sentido del
     párrafo pero quita la cita inaplicable.
+
+    13-10-2026 (decisión de Yesid, «una sola regla»): si la cita viene al caso
+    lo decide `el_art_168_viene_al_caso`, la misma función con que el prompt
+    decide si se la ofrece a la IA: lo que escribe la entidad, sin el nombre de
+    la causal copiado del Manual, y «URGENCIAS» en plural también cuenta. Cómo
+    se quita la cita no cambió.
     """
     if not dictamen:
         return dictamen
-    txt = texto_glosa or ""
-    es_urgencia_real = bool(_RE_URGENCIA_LEGITIMA.search(txt))
-    es_cronico_electivo = bool(_RE_NO_ES_URGENCIA.search(txt))
-    if es_urgencia_real and not es_cronico_electivo:
+    if el_art_168_viene_al_caso(texto_glosa):
         return dictamen  # cita es aplicable, no tocar
 
     # Patrón: cualquier mención de Art. 168 Ley 100 (variantes)
@@ -2814,8 +2827,7 @@ def _neutralizar_art_168_fuera_de_contexto(
     if n + n2:
         logger.warning(
             f"[ART-168-FUERA-CONTEXTO] {n + n2} cita(s) de Art. 168 Ley 100 "
-            f"neutralizada(s) en glosa que NO es de urgencias "
-            f"(urgencia_real={es_urgencia_real}, cronico={es_cronico_electivo})"
+            f"neutralizada(s): la glosa no viene al caso (ver el_art_168_viene_al_caso)"
         )
     return nuevo
 

@@ -3254,31 +3254,71 @@ def el_art_168_viene_al_caso(texto_glosa: Optional[str]) -> bool:
     texto literal, aunque fuera una cirugía programada que discutía la
     diferencia entre lo facturado y lo autorizado; la IA lo citaba y la red del
     art. 168 lo borraba a medias, dejando el texto de urgencias atribuido a
-    «las reglas generales del sistema».
+    «las reglas generales del sistema». Desde ese día se entregaba si la glosa
+    nombraba urgencias (plural incluido) o reclamaba la FALTA de autorización.
+    No se prohíbe nada: el módulo AU sigue diciendo cuándo aplica; solo se deja
+    de ofrecer.
 
-    Se entrega si la glosa nombra urgencias en cualquier forma, plural incluido
-    (la misma regla de las cláusulas anti-rebatimiento), si trae una de las
-    señales con que la red del art. 168 reconoce una urgencia (triaje, shock,
-    hemorragia, paro cardiorrespiratorio…: lo que la red deja pasar al papel se
-    sigue ofreciendo; lo cazó la revisión corta), o si reclama la FALTA de
-    autorización (la misma familia de objeción de este prompt). Si no, no se
-    empuja: no se prohíbe —el módulo AU sigue diciendo cuándo aplica—, solo se
-    deja de ofrecer. La red del art. 168 no cambia.
+    13-10-2026, UNA SOLA REGLA (decisión de Yesid, batería 9c39ebc3, CIT-3 y
+    CIT-4): «Cuenta lo que escribe la entidad, en singular o plural, y no el
+    nombre de la causal copiado del Manual. El prompt y la red deciden igual.»
+    Hasta ese día el prompt y la red del art. 168 tenían cada uno su regla. En
+    N19 («FA0101 - Estancia u observación de urgencias: el cargo… presenta
+    diferencia con las cantidades facturadas»), una glosa de cantidades, el
+    prompt lo ofrecía por el nombre de la causal y la red lo quitaba después,
+    dejando la oración sin verbo. Y en «PACIENTE ATENDIDO POR EL SERVICIO DE
+    URGENCIAS SIN AUTORIZACION» la red lo quitaba porque solo reconocía el
+    singular. Ahora esta función decide por los dos
+    (`_neutralizar_art_168_fuera_de_contexto` la llama):
+
+    - se lee lo que escribió la entidad, sin el nombre de la causal
+      (`_sin_el_nombre_de_la_causal`);
+    - viene al caso si ahí se nombra la urgencia (`_RE_URGENCIA_LEGITIMA`:
+      urgencia o urgencias, urgente, emergencia, triaje, shock, hemorragia,
+      paro cardiorrespiratorio…) y no se dice que el servicio fue ambulatorio,
+      programado, electivo ni ninguna otra de las marcas de servicio no urgente
+      de la red (`_RE_NO_ES_URGENCIA`).
+
+    La «falta de autorización» sin urgencia ya no basta. El 24-09 hacía que se
+    ofreciera, pero la red lo quitaba igual, así que el escrito final no lo
+    traía. Con una sola regla, lo prudente es no ofrecerlo. Si Yesid dice que
+    debe citarse, se agrega aquí, y entonces la red también lo dejará.
     """
-    from app.services.clausulas_anti_rebatimiento import _PAT_AU_URGENCIAS
-    from app.services.glosa_service import _RE_URGENCIA_LEGITIMA
+    from app.services.glosa_service import _RE_NO_ES_URGENCIA, _RE_URGENCIA_LEGITIMA
 
-    t = (texto_glosa or "").upper()
-    return bool(
-        _PAT_AU_URGENCIAS.search(t)
-        or _RE_URGENCIA_LEGITIMA.search(t)
-        or _FAMILIA_FALTA_DE_AUTORIZACION.search(t)
+    t = _sin_el_nombre_de_la_causal(texto_glosa or "")
+    return bool(_RE_URGENCIA_LEGITIMA.search(t)) and not _RE_NO_ES_URGENCIA.search(t)
+
+
+_FIN_DE_ORACION = re.compile(r"(?<=[.;])\s+")
+# Un texto del motor que cita el art. 168 («ART. 168 LEY 100/1993»).
+_CITA_EL_168 = re.compile(r"\bART(?:[ÍI]CULO|\.)?\s*168\b", re.IGNORECASE)
+
+
+def _sin_el_nombre_de_la_causal(texto_glosa: str) -> str:
+    """El texto de la glosa sin el nombre de la causal que la entidad copia del Manual.
+
+    13-10-2026. Los tramos que repiten la definición los encuentra
+    `catalogo_glosas.tramos_que_repiten_la_definicion`, pero ese tramo llega
+    hasta el siguiente « - », y a veces la entidad sigue escribiendo en él:
+    «CL0101 - ESTANCIA NO PERTINENTE. PACIENTE INGRESA POR URGENCIA, TRIAGE
+    II.». Por eso se quita solo la oración que repite la definición, y lo que la
+    entidad agrega en otra oración se queda.
+    """
+    from app.services.catalogo_glosas import (
+        repite_la_definicion,
+        tramos_que_repiten_la_definicion,
     )
 
+    texto = texto_glosa or ""
+    codigos = set(re.findall(r"\b[A-Z]{2}\d{4}\b", texto.upper()))
+    for tramo in tramos_que_repiten_la_definicion(texto):
+        for oracion in _FIN_DE_ORACION.split(tramo):
+            oracion = oracion.strip(" .,;:-–—")
+            if oracion and any(repite_la_definicion(c, oracion) for c in codigos):
+                texto = texto.replace(oracion, " ")
+    return texto
 
-_FAMILIA_FALTA_DE_AUTORIZACION = next(
-    patron for nombre, _, patron, _ in FAMILIAS_DE_OBJECION if nombre == "autorización"
-)
 
 # Con qué palabras encadena una entidad la segunda objeción. Sin alguna de
 # ellas no se afirma que haya dos: una glosa puede nombrar la tarifa de paso.
@@ -3672,9 +3712,17 @@ def build_user_prompt(
     bloque_segunda_objecion_str = ""
     _fams = familias_de_objecion_en(texto_glosa or "")
     if _fams:
+        # 13-10-2026: el fundamento de la falta de autorización es el art. 168
+        # (la urgencia no requiere autorización). Si no viene al caso, no se le
+        # ofrece a la IA (una sola regla con la red, ver el_art_168_viene_al_caso)
+        # y queda la remisión general de las familias sin fundamento propio.
+        _por_defecto = "la norma que le corresponde"
+        _fundamento = dict(FUNDAMENTO_POR_FAMILIA)
+        if not el_art_168_viene_al_caso(texto_glosa):
+            _fundamento["autorización"] = _por_defecto
         _lineas = "\n".join(
             f"  • ({chr(105) * (i + 1)}) EN CUANTO A {f[1].upper()}: "
-            f"resuélvala con {FUNDAMENTO_POR_FAMILIA.get(f[0], 'la norma que le corresponde')}."
+            f"resuélvala con {_fundamento.get(f[0], _por_defecto)}."
             for i, f in enumerate(_fams)
         )
         bloque_segunda_objecion_str = (
@@ -4176,6 +4224,12 @@ def build_user_prompt(
         # (30-09-2026, batería de prueba).
         if _regimen_propio_no_arl:
             cls = [c for c in cls if not habla_del_regimen_de_salud(c)]
+        # 13-10-2026: ni el argumento que cita el art. 168 si no viene al caso
+        # (una sola regla con la red). Las cláusulas AU deciden «urgencias» con
+        # su propia regla, que lee también el nombre de la causal: el AU3803 se
+        # llama «… (no aplica en urgencias)» y recibía el de urgencia vital.
+        if not el_art_168_viene_al_caso(texto_glosa):
+            cls = [c for c in cls if not _CITA_EL_168.search(c)]
         if cls:
             lineas_cl = [f"  • {c}" for c in cls]
             # 25-09-2026 (GL-4643): el rótulo decía «CLÁUSULAS ANTI-REBATIMIENTO»,
