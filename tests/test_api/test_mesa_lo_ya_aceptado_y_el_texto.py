@@ -734,7 +734,7 @@ class TestLaPantallaDeLaMesa:
     def test_el_resumen_de_completar_es_de_su_mesa(self):
         pintar = self.HTML[self.HTML.index("function mesaPintar()") :][:900]
         assert "getAttribute('data-mesa') !== String(MESA.id)" in pintar
-        cuerpo = self.HTML[self.HTML.index("async function mesaCompletarConHoja") :][:2500]
+        cuerpo = self.HTML[self.HTML.index("async function mesaCompletarConHoja") :][:5000]
         assert "caja.hidden = true" in cuerpo and "setAttribute('data-mesa', MESA.id)" in cuerpo
 
     def test_el_filtro_muestra_lo_que_ya_tiene_algo_aceptado(self):

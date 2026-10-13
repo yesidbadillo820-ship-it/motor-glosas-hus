@@ -28746,16 +28746,10 @@ function mesaPintar(){
       + '<td class="num">' + fmtCOP(l.glosa_inicial) + '</td>'
       // Lo ya aceptado en la glosa inicial (13-10-2026): en su propia
       // columna, para que el gestor no lo vuelva a aceptar.
-      + '<td class="num">' + ((l.valor_aceptado_tramite || 0) > 0
-          ? '<span class="mesa-previo" title="Ya se aceptó al responder la glosa inicial: no entra a la mesa">' + fmtCOP(l.valor_aceptado_tramite) + '</span>'
-          : '<span style="color:var(--text3)">$ 0</span>') + '</td>'
+      + '<td class="num" data-previo="' + l.id + '">' + mesaCeldaPrevio(l) + '</td>'
       // «Por conciliar» se escribe (13-10-2026), de $0 a lo glosado. Lo que
       // no entra a la mesa queda como aceptado en la glosa inicial.
-      + '<td class="num"><input type="text" inputmode="decimal" class="num mesa-porc" value="' + fmtNum(porConciliar) + '"'
-        + ' title="' + escHtml('Lo que entra a la mesa. Se puede cambiar, de $0 a lo glosado (' + fmtCOP(l.glosa_inicial) + '): lo que no entra queda como aceptado en la glosa inicial.') + '"'
-        + ' onchange="mesaGuardarPorConciliar(' + l.id + ', this)"' + ro + '>'
-        + (l.por_conciliar_a_mano ? '<span class="mesa-nota" title="Lo escribió una persona en la mesa: «Completar con la hoja» no lo cambia">escrito a mano</span>' : '')
-        + '</td>'
+      + '<td class="num" data-porc="' + l.id + '">' + mesaCeldaPorConciliar(l, cerrada) + '</td>'
       + '<td><select onchange="mesaGuardar(' + l.id + ', {tipo_glosa: this.value})"' + ro + '>'
         + tipos.map(function(t){
             return '<option value="' + escHtml(t) + '"' + (t === l.tipo_glosa ? ' selected' : '') + '>' + escHtml(t||'— definir —') + '</option>';
@@ -28799,6 +28793,26 @@ function mesaPintar(){
   mesaPintarFirmas();
   mesaTraerSoportes();
   mesaTraerSugerencias();
+}
+
+// Lo ya aceptado en la glosa inicial (13-10-2026), en ámbar.
+function mesaCeldaPrevio(l){
+  return (l.valor_aceptado_tramite || 0) > 0
+    ? '<span class="mesa-previo" title="Ya se aceptó al responder la glosa inicial: no entra a la mesa">' + fmtCOP(l.valor_aceptado_tramite) + '</span>'
+    : '<span style="color:var(--text3)">$ 0</span>';
+}
+
+// La casilla de «Por conciliar» (13-10-2026). Con centavos se muestran: si
+// se redondeara, la casilla diría más de lo glosado y no se dejaría guardar.
+function mesaCeldaPorConciliar(l, cerrada){
+  var v = mesaPorConciliar(l);
+  var texto = Math.abs(v - Math.round(v)) > 0.004
+    ? v.toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2})
+    : fmtNum(v);
+  return '<input type="text" inputmode="decimal" class="num mesa-porc" value="' + escHtml(texto) + '"'
+    + ' title="' + escHtml('Lo que entra a la mesa. Se puede cambiar, de $0 a lo glosado (' + fmtCOP(l.glosa_inicial) + '): lo que no entra queda como aceptado en la glosa inicial.') + '"'
+    + ' onchange="mesaGuardarPorConciliar(' + l.id + ', this)"' + (cerrada ? ' disabled' : '') + '>'
+    + (l.por_conciliar_a_mano ? '<span class="mesa-nota" title="Lo escribió una persona en la mesa: «Completar con la hoja» no lo cambia">escrito a mano</span>' : '');
 }
 
 // Lo que entra a la mesa: lo glosado menos lo aceptado en el trámite.
@@ -29537,16 +29551,24 @@ async function mesaGuardar(lineaId, cambios, casilla){
 }
 
 // «Por conciliar» escrito a mano (13-10-2026). El servidor no deja pasar de
-// lo glosado ni guardar un texto sin números; si no se guarda, la casilla
-// vuelve a lo que tenía. Si se guarda, se repinta la mesa: cambian el
-// aceptado en la glosa inicial, el ratificado, la frase y los botones.
+// lo glosado ni guardar lo que no se lea limpio en pesos; si no se guarda, la
+// casilla vuelve a lo que tenía. Si se guarda, se repinta SOLO ese renglón
+// (el ratificado y la frase ya los repinta mesaGuardar): repintar la tabla
+// entera borraría lo que el gestor ya esté escribiendo en otra casilla.
 async function mesaGuardarPorConciliar(lineaId, casilla){
   var l = MESA && MESA.lineas.filter(function(x){ return x.id === lineaId; })[0];
   if(!l) return;
-  var antes = mesaPorConciliar(l);
+  var antes = mesaCeldaPorConciliar(l, false);
   var ok = await mesaGuardar(lineaId, {por_conciliar: casilla.value});
-  if(!ok){ casilla.value = fmtNum(antes); return; }
-  mesaPintar();
+  if(!ok){
+    var previa = document.createElement('div'); previa.innerHTML = antes;
+    casilla.value = previa.querySelector('input').value;
+    return;
+  }
+  var previo = document.querySelector('[data-previo="' + lineaId + '"]');
+  if(previo) previo.innerHTML = mesaCeldaPrevio(l);
+  var celda = document.querySelector('[data-porc="' + lineaId + '"]');
+  if(celda && document.activeElement !== casilla) celda.innerHTML = mesaCeldaPorConciliar(l, false);
 }
 
 // Eliminar una mesa (Yesid, 13-10-2026: «quiero tener la opción para
@@ -29560,7 +29582,7 @@ async function mesaEliminar(){
     var r = await fetch('/conciliaciones/mesa/' + MESA.id, {method:'DELETE', headers: authH()});
     if(!r.ok){
       var e = await r.json().catch(function(){return {}});
-      mesaEstado('No se eliminó: ' + escHtml(e.detail || _respuestaSinExplicacion(r.status)), 'auto-error');
+      toast('No se eliminó', escHtml(e.detail || _respuestaSinExplicacion(r.status)), 'error');
       return;
     }
     MESA = null;
@@ -29570,7 +29592,7 @@ async function mesaEliminar(){
     document.getElementById('mesa-sub').textContent = 'Se eliminó la mesa ' + nombre + '. Se recupera en «Mesas eliminadas».';
     mesaListar();
     if(!document.getElementById('mesa-eliminadas').hidden) mesaVerEliminadas(true);
-  }catch(e){ mesaEstado('Error de conexión: ' + escHtml(e.message), 'auto-error'); }
+  }catch(e){ toast('Error de conexión', escHtml(e.message), 'error'); }
 }
 
 // Las mesas eliminadas, con el botón para recuperarlas.
@@ -29586,7 +29608,7 @@ async function mesaVerEliminadas(abrir){
     if(!ms.length){ caja.innerHTML = 'No hay mesas eliminadas.'; return; }
     caja.innerHTML = '<b>Mesas eliminadas</b> (no se borró nada; «Recuperar» la devuelve a la lista como estaba):<ul>'
       + ms.map(function(m){
-          var cuando = m.eliminada_en ? new Date(m.eliminada_en).toLocaleDateString('es-CO') : '';
+          var cuando = m.eliminada_en ? fmtFechaCorta(m.eliminada_en) : '';
           return '<li>' + escHtml('#' + m.id + ' · acta ' + (m.numero_acta || '—') + ' · ' + (m.razon_social || '')
               + ' · ' + m.resumen.lineas + ' renglones · eliminada ' + cuando + (m.eliminada_por ? ' por ' + m.eliminada_por : ''))
             + ' <button class="btn btn-ghost btn-sm" onclick="mesaRestaurar(' + m.id + ')">Recuperar</button></li>';
@@ -29638,6 +29660,13 @@ async function mesaCompletarConHoja(input){
         + d.revisar.map(function(x){
             return '<li>Ítem ' + escHtml(x.item) + ' · ' + escHtml(x.factura) + ' · ' + escHtml(x.cod_glosa)
               + ': ya aceptado en la glosa inicial ' + fmtCOP(x.aceptado_en_glosa_inicial) + ', reparte ' + fmtCOP(x.de_mas) + ' de más</li>';
+          }).join('') + '</ul>';
+    }
+    if(d.total_a_mano){
+      html += '<br>' + d.total_a_mano + ' renglón(es) tienen «Por conciliar» escrito a mano y la hoja dice otro aceptado en la glosa inicial: se dejó lo escrito en la mesa.<ul>'
+        + d.a_mano.map(function(x){
+            return '<li>Ítem ' + escHtml(x.item) + ' · ' + escHtml(x.factura) + ' · ' + escHtml(x.cod_glosa)
+              + ': la hoja dice aceptado ' + fmtCOP(x.aceptado_en_la_hoja) + '; en la mesa entra ' + fmtCOP(x.por_conciliar_en_la_mesa) + '</li>';
           }).join('') + '</ul>';
     }
     if(d.total_sin_pareja){

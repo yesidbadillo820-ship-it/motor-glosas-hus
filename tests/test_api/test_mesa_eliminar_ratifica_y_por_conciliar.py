@@ -65,7 +65,9 @@ class TestEliminarUnaMesa:
         assert m["id"] not in [x["id"] for x in cliente.get("/conciliaciones/mesa").json()]
         eliminadas = cliente.get("/conciliaciones/mesa?estado=ELIMINADA").json()
         assert [x["id"] for x in eliminadas] == [m["id"]]
-        assert eliminadas[0]["eliminada_por"] and eliminadas[0]["eliminada_en"]
+        assert eliminadas[0]["eliminada_por"]
+        # Con su zona: sin ella, el navegador mostraba otro día después de las 7 p. m.
+        assert eliminadas[0]["eliminada_en"].endswith("+00:00")
         # Los renglones y lo decidido siguen guardados.
         lineas = db.query(MesaLineaRecord).filter_by(mesa_id=m["id"]).all()
         assert len(lineas) == 6 and lineas[0].acepta_ips == 2000
@@ -75,7 +77,8 @@ class TestEliminarUnaMesa:
         cliente.delete(f"/conciliaciones/mesa/{m['id']}")
         r = cliente.get(f"/conciliaciones/mesa/{m['id']}")
         assert r.status_code == 404 and "se eliminó" in r.json()["detail"]
-        assert _patch(cliente, m, 0, {"acepta_ips": 1000}).status_code == 404
+        r = _patch(cliente, m, 0, {"acepta_ips": 1000})
+        assert r.status_code == 404 and "se eliminó" in r.json()["detail"]
         assert cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar").status_code == 404
         assert cliente.get(f"/conciliaciones/mesa/{m['id']}/acta.xlsx").status_code == 404
         assert (
@@ -96,12 +99,33 @@ class TestEliminarUnaMesa:
         linea = _linea(cliente, m, 0)
         assert linea["acepta_ips"] == 2000 and linea["texto_conciliacion"].endswith("MAYOR MVC.")
 
+    def test_queda_en_la_auditoria(self, cliente, db):  # noqa: F811
+        from app.models.db import AuditLogRecord
+
+        m = _mesa(cliente)
+        cliente.delete(f"/conciliaciones/mesa/{m['id']}")
+        cliente.post(f"/conciliaciones/mesa/{m['id']}/restaurar")
+        acciones = [
+            x.accion for x in db.query(AuditLogRecord).filter_by(tabla="mesas_conciliacion").all()
+        ]
+        assert acciones == ["MESA_ELIMINAR", "MESA_RESTAURAR"]
+
     def test_una_mesa_cerrada_vuelve_cerrada(self, cliente):  # noqa: F811
         m = _mesa(cliente)
         assert cliente.post(f"/conciliaciones/mesa/{m['id']}/cerrar").status_code == 200
         cliente.delete(f"/conciliaciones/mesa/{m['id']}")
         r = cliente.post(f"/conciliaciones/mesa/{m['id']}/restaurar")
         assert r.json()["estado"] == "CERRADA"
+
+    def test_una_mesa_eliminada_no_propone_firmantes(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        firma = {"nombre": "PERSONA DE PRUEBA", "cargo": "TECNICO", "correo": ""}
+        r = cliente.put(f"/conciliaciones/mesa/{m['id']}/firmas", json={"firmas": [firma]})
+        assert r.status_code == 200, r.text
+        nombres = lambda: str(cliente.get("/conciliaciones/mesa/firmantes").json())  # noqa: E731
+        assert "PERSONA DE PRUEBA" in nombres()
+        cliente.delete(f"/conciliaciones/mesa/{m['id']}")
+        assert "PERSONA DE PRUEBA" not in nombres()
 
     def test_recuperar_una_que_no_existe(self, cliente):  # noqa: F811
         assert cliente.post("/conciliaciones/mesa/99999/restaurar").status_code == 404
@@ -227,6 +251,16 @@ class TestPorConciliarAMano:
             ("-5", "no puede ser negativo"),
             ("abc", "Escriba el valor"),
             ("", "Escriba el valor"),
+            # Errores de tecleo con números: el lector general los perdona
+            # («1O0.000» → 10.000, «1e9» → 19) y movería plata al «aceptado».
+            ("1O0.000", "Escriba el valor"),
+            ("1e9", "Escriba el valor"),
+            ("150.000x", "Escriba el valor"),
+            ("15100.5", "Escriba el valor"),
+            # Los que el revisor vio pasar como $0 (13-10-2026).
+            ("189.945,00.", "Escriba el valor"),
+            ("25.100,5.0", "Escriba el valor"),
+            ("1.000,00,0", "Escriba el valor"),
         ],
     )
     def test_lo_que_no_se_deja(self, cliente, valor, dice):  # noqa: F811
@@ -237,6 +271,32 @@ class TestPorConciliarAMano:
         assert r.status_code == 422 and dice in r.json()["detail"]
         linea = _linea(cliente, m, 1)  # no quedó nada a medio guardar
         assert linea["por_conciliar"] == 189945 and linea["acepta_ips"] == 0
+
+    def test_true_no_es_un_peso(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        assert _patch(cliente, m, 1, {"por_conciliar": True}).status_code == 422
+        assert _linea(cliente, m, 1)["por_conciliar"] == 189945
+
+    def test_nan_no_pasa(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        r = cliente.patch(
+            f"/conciliaciones/mesa/{m['id']}/linea/{m['lineas'][1]['id']}",
+            content='{"por_conciliar": NaN}',
+            headers={"Content-Type": "application/json"},
+        )
+        assert r.status_code == 422
+        assert _linea(cliente, m, 1)["por_conciliar"] == 189945
+
+    @pytest.mark.parametrize("valor", ["$ 150.000", "150.000,50", "150000"])
+    def test_lo_que_si_se_lee(self, cliente, valor):  # noqa: F811
+        m = _mesa(cliente)
+        d = _guardar(cliente, m, 1, {"por_conciliar": valor})
+        assert 150000 <= d["por_conciliar"] <= 150000.5
+
+    def test_escribir_el_mismo_valor_no_lo_vuelve_a_mano(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        d = _guardar(cliente, m, 4, {"por_conciliar": "15.100"})  # lo mismo que trae la hoja
+        assert d["por_conciliar_a_mano"] is False and d["valor_aceptado_tramite"] == 600
 
     def test_un_renglon_decidido_se_recalcula(self, cliente):  # noqa: F811
         m = _mesa(cliente)
@@ -257,6 +317,9 @@ class TestPorConciliarAMano:
         )
         so = r.json()["mesa"]["lineas"][4]
         assert so["por_conciliar"] == 15700 and so["valor_aceptado_tramite"] == 0
+        # No se descarta en silencio lo que dice la hoja: se avisa.
+        assert r.json()["total_a_mano"] == 1
+        assert r.json()["a_mano"][0]["aceptado_en_la_hoja"] == 600
 
     @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
     def test_el_acta_sigue_cuadrando(self, cliente):  # noqa: F811
@@ -279,11 +342,17 @@ class TestLaPantalla:
 
     def test_por_conciliar_se_escribe(self):
         fila = self.HTML[self.HTML.index("function mesaPintar()") :][:9000]
-        assert 'class="num mesa-porc"' in fila
-        assert "mesaGuardarPorConciliar(' + l.id + ', this)" in fila
-        cuerpo = self.HTML[self.HTML.index("async function mesaGuardarPorConciliar") :][:700]
-        # Si no se guarda, la casilla vuelve a lo que tenía.
-        assert "if(!ok){ casilla.value = fmtNum(antes); return; }" in cuerpo
+        assert "mesaCeldaPorConciliar(l, cerrada)" in fila
+        celda = self.HTML[self.HTML.index("function mesaCeldaPorConciliar") :][:900]
+        assert 'class="num mesa-porc"' in celda
+        assert "mesaGuardarPorConciliar(' + l.id + ', this)" in celda
+        cuerpo = self.HTML[self.HTML.index("async function mesaGuardarPorConciliar") :][:1400]
+        # Si no se guarda, la casilla vuelve a lo que tenía; si se guarda, se
+        # repinta solo ese renglón (no la tabla: borraría lo que se escribe).
+        assert "if(!ok){" in cuerpo and "casilla.value = previa" in cuerpo
+        assert "mesaPintar()" not in cuerpo and "data-previo" in cuerpo
+        celda = self.HTML[self.HTML.index("function mesaCeldaPorConciliar") :][:900]
+        assert "minimumFractionDigits: 2" in celda  # los centavos se ven
         guardar = self.HTML[self.HTML.index("async function mesaGuardar(") :][:2600]
         assert "linea.por_conciliar = d.por_conciliar" in guardar and "return false" in guardar
 

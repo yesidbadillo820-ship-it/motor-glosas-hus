@@ -48,16 +48,27 @@ from app.services.acta_conciliacion_excel import Acta, LineaActa
 from app.utils.moneda import parse_valor_cop
 
 
+# Pesos escritos como en Colombia, y nada más: «25.100», «$ 25.100,50»,
+# «25100». El lector general de pesos perdona mucho («1O0.000» → 10.000,
+# «1e9» → 19); aquí un error de tecleo movería plata al «aceptado».
+_PESOS_ESCRITOS = re.compile(r"-?\$?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?")
+
+
 def _leer_por_conciliar(valor: Any, glosa: float) -> tuple[Optional[float], str]:
     """«Por conciliar» escrito en la mesa: `(valor, problema)`. Va de $0 a lo
-    glosado. Un texto sin números NO es cero: leído como $0, toda la glosa
+    glosado. Lo que no se lea limpio NO es cero: leído como $0, toda la glosa
     pasaría a «aceptado en la glosa inicial» por un error de digitación."""
-    if isinstance(valor, str) and not re.search(r"\d", valor):
-        return None, "Escriba el valor que entra a la mesa, en pesos."
-    try:
-        numero = parse_valor_cop(valor) if isinstance(valor, str) else float(valor)
-    except (TypeError, ValueError):
-        return None, "Escriba el valor que entra a la mesa, en pesos."
+    no_se_lee = "Escriba el valor que entra a la mesa en pesos, como 25.100 o 25.100,50."
+    if isinstance(valor, str):
+        if not _PESOS_ESCRITOS.fullmatch(valor.strip()):
+            return None, no_se_lee
+        numero = parse_valor_cop(valor.strip())
+    elif isinstance(valor, (int, float)) and not isinstance(valor, bool):
+        numero = float(valor)
+        if numero != numero or numero in (float("inf"), float("-inf")):
+            return None, no_se_lee
+    else:
+        return None, no_se_lee
     if numero < 0:
         return None, "«Por conciliar» no puede ser negativo."
     if numero > glosa + _TOL:
@@ -577,6 +588,7 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
     codigos = 0
     sin_pareja: list[dict] = []
     revisar: list[dict] = []
+    a_mano: list[dict] = []
     for linea in lineas_de(db, mesa_id):
         candidatos = de_la_hoja.get(clave(linea.factura, linea.glosa_inicial)) or []
         cod = (linea.cod_glosa or "").upper()
@@ -610,9 +622,23 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
         # Completar es llenar, nunca borrar: una hoja que no trae la columna
         # (otra versión, otro formato) no pone en cero lo que ya se sabía.
         aceptado = _dinero(min(hoja.valor_aceptado_tramite, hoja.glosa_inicial))
-        # Lo que una persona escribió en «Por conciliar» manda sobre la hoja.
+        # Lo que una persona escribió en «Por conciliar» manda sobre la hoja;
+        # si la hoja dice otra cosa, se avisa (no se descarta en silencio).
         if aceptado > _TOL and not linea.por_conciliar_a_mano:
             linea.valor_aceptado_tramite = aceptado
+        elif (
+            linea.por_conciliar_a_mano
+            and abs(aceptado - (linea.valor_aceptado_tramite or 0.0)) > _TOL
+        ):
+            a_mano.append(
+                {
+                    "item": linea.item,
+                    "factura": linea.factura,
+                    "cod_glosa": linea.cod_glosa,
+                    "aceptado_en_la_hoja": aceptado,
+                    "por_conciliar_en_la_mesa": linea.por_conciliar,
+                }
+            )
         if hoja.nota_credito_previa:
             linea.nota_credito_previa = hoja.nota_credito_previa[:4000]
         if (hoja.valor_nc_previa or 0) > _TOL:
@@ -676,6 +702,10 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
         "total_sin_pareja": len(sin_pareja),
         "revisar": revisar[:200],
         "total_revisar": len(revisar),
+        # «Por conciliar» escrito en la mesa que no se cambió, aunque la
+        # hoja diga otro aceptado (13-10-2026).
+        "a_mano": a_mano[:200],
+        "total_a_mano": len(a_mano),
     }
 
 
@@ -754,8 +784,10 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
     if por_conciliar_nuevo is not None:
         aceptado = round((linea.glosa_inicial or 0.0) - por_conciliar_nuevo, 2)
         cambia_lo_que_entra = abs(aceptado - (linea.valor_aceptado_tramite or 0.0)) > _TOL
-        linea.valor_aceptado_tramite = aceptado
-        linea.por_conciliar_a_mano = 1
+        # Escribir el mismo valor no lo vuelve «a mano»: la hoja sigue mandando.
+        if cambia_lo_que_entra:
+            linea.valor_aceptado_tramite = aceptado
+            linea.por_conciliar_a_mano = 1
 
     # El ratificado se calcula solo, como en el modelo 2026 (decisión de
     # Yesid, 06-10-2026): lo que entró a la mesa menos lo que acepta la IPS y
@@ -965,6 +997,8 @@ def firmantes_usados(db: Any, nit: str = "", limite: int = 200) -> dict:
     mesas = (
         db.query(MesaConciliacionRecord.nit, MesaConciliacionRecord.firmas)
         .filter(MesaConciliacionRecord.firmas.isnot(None))
+        # Una mesa eliminada (de prueba, repetida) no propone firmantes.
+        .filter(MesaConciliacionRecord.estado != MESA_ELIMINADA)
         .order_by(MesaConciliacionRecord.id.desc())
         .limit(limite)
         .all()

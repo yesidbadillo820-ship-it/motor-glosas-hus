@@ -1945,7 +1945,7 @@ COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
     "mesas_conciliacion": [
         ("firmas", "TEXT"),
         # 13-10-2026: eliminar una mesa sin borrarla.
-        ("eliminada_en", "TIMESTAMP"),
+        ("eliminada_en", "TIMESTAMP WITH TIME ZONE"),
         ("eliminada_por", "VARCHAR(200)"),
     ],
     "mesa_conciliacion_lineas": [

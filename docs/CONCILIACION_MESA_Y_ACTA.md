@@ -79,9 +79,11 @@ se aceptó antes».
   glosa inicial*, para que el acta siga cuadrando (glosa = aceptado en la
   glosa inicial + por conciliar; columnas M y T). Si el renglón ya estaba
   decidido, el ratificado y la frase se recalculan. La casilla queda marcada
-  «escrito a mano» y «Completar con la hoja» ya no la cambia. No se deja
-  pasar de lo glosado, ni un valor negativo, ni un texto sin números: leído
-  como $0, toda la glosa habría pasado a «aceptado».
+  «escrito a mano» y «Completar con la hoja» ya no la cambia; si la hoja
+  dice otro aceptado, «Completar» lo avisa en una lista. No se deja pasar
+  de lo glosado, ni un valor negativo, ni nada que no esté escrito limpio en
+  pesos («25.100», «$ 25.100,50»): «1O0.000» o «189.945,00.» se habrían leído
+  como otro valor, y la diferencia habría pasado a «aceptado».
 - **Completar una mesa ya abierta.** El botón «Completar con la hoja de
   trabajo» vuelve a leer la hoja y llena lo aceptado en la glosa inicial, la
   nota crédito, el abogado y el código de glosa que falten. Solo llena: no
@@ -134,9 +136,11 @@ se aceptó antes».
   motivo que escribió la EPS. El buscador también busca ahí.
 - **Eliminar una mesa** (13-10-2026). El botón «Eliminar esta mesa» la quita
   de la lista; no se borra nada. Queda guardada con quién la eliminó y
-  cuándo, y en «Mesas eliminadas» se recupera como estaba: abierta, o
-  cerrada si se había cerrado. Mientras está eliminada no se abre, no se
-  edita, no se descarga y no enseña a las mesas siguientes.
+  cuándo (también en la auditoría), y en «Mesas eliminadas» se recupera
+  como estaba: abierta, o cerrada si se había cerrado. Mientras está eliminada no se abre, no se
+  edita y no se descarga; no sirve de antecedente para la sugerencia del
+  motor ni propone sus firmantes. Lo que una mesa cerrada ya enseñó al
+  cerrarse (la tipificación que decidió una persona) se conserva.
 - **Los datos del acta** (NIT, razón social, número de acta, fecha y
   periodo) se escriben en la mesa, en «Datos del acta», también después de
   abrirla. Lo que falte sale en ámbar, y antes de descargar el Excel o el

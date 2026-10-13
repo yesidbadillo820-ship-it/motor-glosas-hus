@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictFloat, StrictInt, StrictStr
 from typing import Optional, Union
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from app.core.tz import a_utc, ahora_utc
 from app.models.schemas import ConciliacionesPagina
@@ -983,7 +983,13 @@ def mesa_listar(
             "razon_social": m.razon_social or "",
             "creado_en": m.creado_en.isoformat() if m.creado_en else None,
             "creado_por": m.creado_por or "",
-            "eliminada_en": m.eliminada_en.isoformat() if m.eliminada_en else None,
+            # En UTC y dicho: SQLite la devuelve sin zona, y el navegador la
+            # leería como hora de Colombia (después de las 7 p. m., otro día).
+            "eliminada_en": (
+                m.eliminada_en.replace(tzinfo=m.eliminada_en.tzinfo or timezone.utc).isoformat()
+                if m.eliminada_en
+                else None
+            ),
             "eliminada_por": m.eliminada_por or "",
             "resumen": svc_mesa.resumen(db, m.id),
         }
@@ -1027,6 +1033,8 @@ def mesa_guardar_firmas(
     """Quién firma el acta (06-10-2026). Salen en el Excel y en el PDF."""
     from app.services import mesa_conciliacion as svc_mesa
 
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
+
     r = svc_mesa.guardar_firmas(
         db,
         mesa_id,
@@ -1060,6 +1068,8 @@ def mesa_guardar_encabezado(
     acta 14 salió con todo el encabezado en blanco y no había dónde
     escribirlo después de abrir la mesa)."""
     from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
 
     r = svc_mesa.guardar_encabezado(
         db,
@@ -1101,8 +1111,9 @@ class LineaMesaIn(BaseModel):
     cuenta_contable: Optional[str] = None
     concepto_nota: Optional[str] = None
     valor_refacturar: Optional[Union[str, float]] = None
-    # Lo que entra a la mesa (13-10-2026): de $0 a lo glosado.
-    por_conciliar: Optional[Union[str, float]] = None
+    # Lo que entra a la mesa (13-10-2026): de $0 a lo glosado. Estricto: un
+    # `true` no se vuelve $1 (el servicio valida el resto).
+    por_conciliar: Optional[Union[StrictStr, StrictInt, StrictFloat]] = None
 
 
 @router.patch("/mesa/{mesa_id}/linea/{linea_id}")
@@ -1115,6 +1126,8 @@ def mesa_guardar_linea(
 ):
     """Guarda un renglón mientras se negocia. Se llama a cada cambio."""
     from app.services import mesa_conciliacion as svc_mesa
+
+    _mesa_o_404(db, mesa_id)  # una eliminada dice que se eliminó
 
     r = svc_mesa.guardar_linea(
         db,
@@ -1208,8 +1221,20 @@ def mesa_eliminar(
     `/restaurar` (ver `mesa_conciliacion.eliminar`)."""
     from app.services import mesa_conciliacion as svc_mesa
 
-    _mesa_o_404(db, mesa_id)
-    return svc_mesa.eliminar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+    mesa = _mesa_o_404(db, mesa_id)
+    acta = f"Acta {mesa.numero_acta or '—'} · {mesa.razon_social or ''} · estaba {mesa.estado}"
+    r = svc_mesa.eliminar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
+    # Queda en la auditoría, como quitar un soporte: un acta cerrada no sale
+    # de la lista sin rastro.
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="MESA_ELIMINAR",
+        tabla="mesas_conciliacion",
+        registro_id=mesa_id,
+        detalle=acta,
+    )
+    return r
 
 
 @router.post("/mesa/{mesa_id}/restaurar")
@@ -1224,6 +1249,14 @@ def mesa_restaurar(
     r = svc_mesa.restaurar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
     if r.get("estado") == "no_existe":
         raise HTTPException(404, "Esa mesa de conciliación no existe.")
+    AuditRepository(db).registrar(
+        usuario_email=current_user.email,
+        usuario_rol=current_user.rol,
+        accion="MESA_RESTAURAR",
+        tabla="mesas_conciliacion",
+        registro_id=mesa_id,
+        detalle=f"Volvió como {r.get('estado')}",
+    )
     return r
 
 

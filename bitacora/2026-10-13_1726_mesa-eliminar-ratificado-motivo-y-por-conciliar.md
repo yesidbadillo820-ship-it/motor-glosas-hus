@@ -16,8 +16,10 @@ y la de NUEVA EPS también, #15 y #17), pidió:
   - No se borra nada: queda guardada con quién y cuándo.
   - En «Mesas eliminadas» se recupera con «Recuperar», como estaba: abierta,
     o cerrada si se había cerrado.
-  - Mientras está eliminada no se abre, no se edita, no se descarga y no
-    enseña a las mesas siguientes.
+  - Mientras está eliminada no se abre, no se edita y no se descarga; no
+    sirve de antecedente para la sugerencia del motor ni propone sus
+    firmantes. Lo que una mesa cerrada ya enseñó al cerrarse (la
+    tipificación) se conserva.
 - **La frase del ratificado.** Si el hospital no acepta nada y la EPS no
   levanta nada, sale «EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE
   LAS PARTES» y la casilla no se escribe.
@@ -39,6 +41,27 @@ y la de NUEVA EPS también, #15 y #17), pidió:
   - No se deja pasar de lo glosado ni escribir un negativo. Un texto sin
     números tampoco se toma como $0: así, toda la glosa habría pasado a
     «aceptado».
+
+**La revisión en contra (agentes que buscan fallas) encontró, y se arregló:**
+- **«Por conciliar» con un error de tecleo** («189.945,00.», «1O0.000»,
+  «1e9») se leía como $0 o como otro valor, y pasaba la glosa a «aceptado».
+  Ahora solo se acepta un valor escrito limpio en pesos («25.100»,
+  «$ 25.100,50»); lo demás se rechaza y la casilla vuelve a lo que tenía.
+- **Escribir el mismo valor ya no marca «escrito a mano».** Y si «Completar
+  con la hoja» encuentra un renglón escrito a mano con otro aceptado en la
+  hoja, lo dice en una lista; no lo descarta en silencio.
+- **Guardar «Por conciliar» repintaba toda la tabla** y borraba lo que se
+  estuviera escribiendo en otra casilla. Ahora solo cambia ese renglón.
+- **Con centavos**, la casilla mostraba el valor redondeado (más de lo
+  glosado) y no dejaba guardarlo. Ahora muestra los centavos.
+- **Eliminar y recuperar quedan en la auditoría** (MESA_ELIMINAR,
+  MESA_RESTAURAR), como quitar un soporte.
+- **Quien seguía trabajando en una mesa ya eliminada** veía «Esa mesa no
+  existe». Ahora le dice que se eliminó y dónde se recupera.
+- **La fecha de «eliminada»** salía con un día de más después de las 7 p. m.
+- **Una mesa eliminada ya no propone sus firmantes.** Lo que una mesa
+  cerrada enseñó al cerrarse (la tipificación) se conserva, y la
+  documentación lo dice así.
 
 **Comprobado con la hoja real de NUEVA EPS** (1.299 renglones), que no se
 sube al repositorio:
@@ -87,19 +110,24 @@ ratificado.
 - **`mesa_conciliacion.py`:**
   - `_mesa_viva()`: una eliminada cuenta como inexistente;
   - `eliminar()` y `restaurar()`;
-  - `_leer_por_conciliar()`, y `guardar_linea` acepta `por_conciliar`
-    (responde «invalido» si no sirve);
+  - `_leer_por_conciliar()` con `_PESOS_ESCRITOS` (solo pesos escritos
+    limpios), y `guardar_linea` acepta `por_conciliar` (responde «invalido»
+    si no sirve);
+  - `firmantes_usados` sin las eliminadas;
   - `FRASE_RATIFICA`, `_FRASES_FIJAS` y `texto_del_acta()`, que usan `a_acta`
     y el JSON de la mesa;
-  - `completar_con_hoja` respeta `por_conciliar_a_mano`.
+  - `completar_con_hoja` respeta `por_conciliar_a_mano` y avisa en
+    `a_mano` / `total_a_mano`.
 - **Rutas:**
   - `DELETE /conciliaciones/mesa/{id}` y `POST /conciliaciones/mesa/{id}/restaurar`;
   - `GET /mesa` sin las eliminadas, salvo con `estado=ELIMINADA`;
   - `_mesa_o_404` da 404 para una eliminada;
-  - `LineaMesaIn.por_conciliar`, con 422 cuando no sirve.
+  - `LineaMesaIn.por_conciliar` (estricto: `true` no es $1), con 422
+    cuando no sirve;
+  - auditoría `MESA_ELIMINAR` y `MESA_RESTAURAR`.
 - **`static/index.html`:**
-  - `mesaEliminar`, `mesaVerEliminadas`, `mesaRestaurar` y
-    `mesaGuardarPorConciliar`;
+  - `mesaEliminar`, `mesaVerEliminadas`, `mesaRestaurar`,
+    `mesaGuardarPorConciliar`, `mesaCeldaPrevio` y `mesaCeldaPorConciliar`;
   - `mesaGuardar` devuelve si guardó;
   - la columna «Motivo de la glosa»;
   - `mesaFraseArmada` con la frase del ratificado;
