@@ -367,5 +367,10 @@ def test_el_encabezado_de_groq_cede_ante_la_plantilla_y_respeta_el_aviso(monkeyp
     assert "la plantilla manda sobre este punto y sobre el molde del punto 5" in system
     assert TITULO_SIN_SOPORTES in system
     assert "no autoriza a decir que un documento esta, reposa o consta en el expediente" in system
-    # Lo que ya cedía, sigue.
-    assert "Si el caso trae una 'REGLA DE ESTE CASO', esa manda sobre este molde." in system
+    # Lo que ya cedía, sigue. 13-10-2026 (revisión en contra, R1-16): con el
+    # rótulo entero de la regla del cobro doble o de las cantidades, porque
+    # «REGLA DE ESTE CASO» a secas es también el del aviso sin soportes.
+    assert (
+        "Si el caso trae la 'REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' "
+        "(cobro doble o diferencia de cantidades), esa manda sobre este molde." in system
+    )

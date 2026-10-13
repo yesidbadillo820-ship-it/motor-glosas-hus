@@ -350,7 +350,10 @@ class TestLasGenericasSiguenComoHoy:
         glosa = "SO0801 - NO SE ANEXA ORDEN MEDICA NI RESULTADO - CUPS 902210 - HEMOGRAMA IV"
         from app.services.few_shot_gold import la_plantilla_aplica_a_la_glosa
 
-        for codigo in (c for c in _BANCO if not c.startswith("TA")):
+        # 13-10-2026 (revisión en contra, R1-08 a): la que cita el art. 168 (la
+        # CO-G02) se aparta por otra regla, la del art. 168, que no es esta tabla
+        # (ver test_bateria_9c39ebc3_molde.py), y esta glosa no es de urgencias.
+        for codigo in (c for c in _BANCO if not c.startswith("TA") and "168" not in _BANCO[c]):
             assert la_plantilla_aplica_a_la_glosa(
                 codigo, "SO0801", glosa, "NUEVA EPS", _BANCO[codigo]
             )

@@ -21657,15 +21657,27 @@ class GlosaService:
             "   - Si falta medico: 'el medico tratante registrado en historia clinica'\n\n"
             "4. NUNCA inventes: cifras, codigos CUPS, nombres, fechas, numeros de contrato.\n\n"
             "5. ESTRUCTURA OBLIGATORIA (4 parrafos NO numerados):\n"
-            "   P1 IDENTIFICACION (40-60 palabras): 'ESE HUS NO ACEPTA LA GLOSA APLICADA POR "
-            "CONCEPTO DE [TIPO COMPLETO] SOBRE EL CODIGO [CODIGO REAL], INTERPUESTA POR "
-            "[ENTIDAD], RESPECTO DEL [SERVICIO] FACTURADO POR [VALOR REAL]...'\n"
+            # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-14). Pedía
+            # «…SOBRE EL CODIGO [CODIGO REAL]… FACTURADO POR [VALOR REAL]», contra
+            # el system («NO escribas "SOBRE EL CODIGO [X]"») y contra el BLOQUE 1,
+            # que sin valor facturado dice que no se escriba ni se iguale a lo
+            # objetado (20 de los 23 casos no lo traen). N10 siguiendo este molde:
+            # «FACTURADO POR $ 640.000», que es lo objetado, y el motor borraba el
+            # código CO0801 con su «SOBRE EL CODIGO».
+            "   P1 IDENTIFICACION (40-60 palabras): 'ESE HUS NO ACEPTA LA GLOSA [CODIGO REAL] "
+            "POR CONCEPTO DE [TIPO COMPLETO], INTERPUESTA POR [ENTIDAD], RESPECTO DEL "
+            "[SERVICIO], POR VALOR OBJETADO DE [VALOR REAL]...'. El valor facturado, solo si "
+            "el BLOQUE 1 lo trae; nunca lo iguales a lo objetado.\n"
             "   P2 REFUTACION (60-100 palabras): inicia con 'LA AFIRMACION DE LA AUDITORIA DE "
             "QUE [motivo literal EPS] NO SE AJUSTA A...' + 2-3 razones tecnicas. "
             # 09-10-2026 (batería 1775d4c6, N19-2 y N19-3; antes N18): con este
             # molde la IA negó la diferencia de cantidades y el cobro doble que la
             # entidad precisaba, aunque el caso le dijera que no los negara.
-            "Si el caso trae una 'REGLA DE ESTE CASO', esa manda sobre este molde. "
+            # 13-10-2026 (R1-16): con el rótulo entero. «REGLA DE ESTE CASO» a
+            # secas es también el del aviso sin soportes y el del inventario de
+            # soportes, y este punto se activaba en los 23 casos.
+            "Si el caso trae la 'REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' "
+            "(cobro doble o diferencia de cantidades), esa manda sobre este molde. "
             # 13-10-2026 (pedido del grupo de soportes de la batería 9c39ebc3).
             "Si el caso trae el aviso 'ESTA FACTURA NO TIENE SOPORTES A LA VISTA', este "
             "molde no autoriza a decir que un documento esta, reposa o consta en el "

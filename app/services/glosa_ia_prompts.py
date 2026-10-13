@@ -3552,6 +3552,75 @@ def _codigo_del_ejemplo(codigo: str | None) -> str:
     return cod if re.fullmatch(r"[A-Z]{2}\d{2,4}", cod) else "[CÓDIGO DE GLOSA]"
 
 
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-08 b). El módulo AU
+# del system prompt le deja a la IA decidir si la glosa «menciona URGENCIAS», y
+# así cuenta el nombre de la causal: el AU3803 se llama «… (no aplica en
+# urgencias)», la IA citaba el art. 168 y la red lo quitaba, dejando su texto
+# («SU PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA») atribuido a «LAS REGLAS
+# GENERALES…». La decisión de Yesid del 13-10 es una sola regla para el prompt y
+# la red (`el_art_168_viene_al_caso`), así que el caso se lo dice. Va en el
+# mensaje del caso: el system prompt es igual para todas las glosas.
+_RE_NOMBRA_LA_URGENCIA = re.compile(r"URGENCI|EMERGENCI", re.IGNORECASE)
+
+
+def dato_del_art_168(codigo: Optional[str], texto_glosa: Optional[str]) -> str:
+    """El renglón que le dice a la IA si el art. 168 de la Ley 100 viene al caso.
+
+    Solo cuando la IA podría creer que sí: en las glosas AU (el módulo AU lo
+    ofrece en su caso (A)) o si el texto de la glosa, con el nombre de la
+    causal, nombra la urgencia. Que viene al caso se dice solo en las AU; en las
+    demás el prompt ya lo ofrece cuando viene.
+    """
+    es_au = str(codigo or "").strip().upper().startswith("AU")
+    if not es_au and not _RE_NOMBRA_LA_URGENCIA.search(texto_glosa or ""):
+        return ""
+    if el_art_168_viene_al_caso(texto_glosa):
+        if not es_au:
+            return ""
+        return (
+            "\n[ART. 168 DE LA LEY 100 (URGENCIAS) — VIENE AL CASO EN ESTA GLOSA]\n"
+            "La entidad escribe que el servicio fue de urgencias (lo decide el motor con "
+            "lo que escribe la entidad, no con el nombre de la causal): puedes citarlo.\n"
+        )
+    return (
+        "\n[ART. 168 DE LA LEY 100 (URGENCIAS) — NO VIENE AL CASO EN ESTA GLOSA]\n"
+        "Según lo que escribe la entidad, esta glosa no es de una urgencia. Lo decide el "
+        "motor con lo que escribe la entidad, no con el nombre de la causal copiado del "
+        "Manual (decisión del auditor del 13-10-2026). No cites el art. 168 de la Ley 100 "
+        "ni copies su texto, aunque el system prompt lo ofrezca para las urgencias: el "
+        "motor lo quitaría del escrito.\n"
+    )
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-09). Para la capa 3
+# del aviso «GLOSA MULTI-CONCEPTO»: el documento que la entidad usa como PRUEBA
+# de lo que objeta no es una objeción de soportes. «El cargo relacionado en los
+# soportes» y «LA EPICRISIS REGISTRA EGRESO AL TERCER DIA» (N19, cantidades) o
+# «POR NO TENER INDICACION EN LA HISTORIA CLINICA» (N04, pertinencia) daban SO
+# como segunda objeción, y el aviso pedía un «(ii) En relación con SO» con norma
+# propia, contra la regla del cobro doble o de las cantidades («no niegues la
+# diferencia») y contra la regla ④ de la plantilla («ese párrafo NO cita
+# normas»). Solo cuenta lo que la entidad dice que falta o está mal: «NO SE
+# ANEXA EPICRISIS» sigue siendo de soportes.
+_DOCUMENTO_DE_SOPORTE = r"(?:SOPORTES?(?:\s+DE\s+COBRO)?|HISTORIA\s+CL[ÍI]NICA|EPICRISIS|RIPS)"
+_RE_EL_DOCUMENTO_COMO_PRUEBA = re.compile(
+    # «relacionado(s) o justificado(s) en los soportes (de cobro)»
+    r"\b(?:RELACIONAD|JUSTIFICAD)[OA]S?(?:\s+[OY]\s+(?:RELACIONAD|JUSTIFICAD)[OA]S?)?"
+    r"\s+EN\s+(?:LOS\s+|LAS\s+)?SOPORTES?(?:\s+DE\s+COBRO)?\b"
+    # «según la historia clínica», «de acuerdo con la epicrisis»
+    r"|\b(?:SEG[ÚU]N|DE\s+ACUERDO\s+(?:CON|A)|CONFORME\s+(?:A|CON))\s+(?:(?:LA|EL|LOS|LAS)\s+)?"
+    + _DOCUMENTO_DE_SOPORTE
+    # «la epicrisis registra…», sin negación: «no registra» puede ser la objeción
+    + r"|\b"
+    + _DOCUMENTO_DE_SOPORTE
+    + r"\s+(?:REGISTRA|REPORTA|DESCRIBE|CONSIGNA|DOCUMENTA|INDICA|SEÑALA|MUESTRA|REFIERE)N?\b"
+    # «indicación en la historia clínica», «justificación clínica en la epicrisis»
+    + r"|\b(?:INDICACI[ÓO]N|JUSTIFICACI[ÓO]N)(?:\s+CL[ÍI]NICA)?\s+(?:EN|DENTRO\s+DE)\s+"
+    r"(?:LA|EL|LOS|LAS)\s+" + _DOCUMENTO_DE_SOPORTE,
+    re.IGNORECASE,
+)
+
+
 # 09-10-2026 (batería 71cab92a): lo que la IA recibe en los renglones Contrato,
 # Vigencia y Tarifa cuando falta la fecha del servicio (ver `build_user_prompt`).
 # `analizar` lo reconoce en las casillas <contrato> y <tarifa> de la respuesta:
@@ -3743,8 +3812,29 @@ def build_user_prompt(
             texto_capa3 = texto_capa3.replace(_tramo_def.upper(), " ")
     except Exception:  # noqa: BLE001 — sin el catálogo, se busca en todo como antes
         texto_capa3 = texto_up
+    # 13-10-2026 (R1-09): ni el documento que la entidad usa como prueba.
+    texto_capa3 = _RE_EL_DOCUMENTO_COMO_PRUEBA.sub(" ", texto_capa3)
+    # 13-10-2026 (R1-09, N11): el medicamento o el insumo es lo que se facturó, no
+    # otra objeción, si la causal misma habla de él: «CO0701 - Medicamentos o APME
+    # no incluidos en la cobertura… MEDICAMENTO NO RELACIONADO CON EL ACCIDENTE»
+    # daba «(ii) En relación con ME (MEDICAMENTOS)».
+    _concepto_de_la_causal = ""
+    try:
+        from app.services.catalogo_glosas import obtener_concepto
+
+        _concepto_de_la_causal = " ".join(
+            obtener_concepto(c) or "" for c in {str(codigo or "").upper(), *codigos_completos} if c
+        )
+    except Exception:  # noqa: BLE001 — sin el catálogo, como antes
+        _concepto_de_la_causal = ""
     for fam, patrones in KEYWORDS_CONCEPTO:
         if any(re.search(p, texto_capa3) for p in patrones):
+            if (
+                fam in ("ME", "IN")
+                and fam not in familias
+                and any(re.search(p, _concepto_de_la_causal, re.IGNORECASE) for p in patrones)
+            ):
+                continue
             familias.add(fam)
 
     bloque_multicodigo_str = ""
@@ -4274,6 +4364,11 @@ def build_user_prompt(
             )
     except Exception:
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)
+    # 13-10-2026 (R1-08 b): si el art. 168 viene al caso, junto a la causal.
+    try:
+        bloque_taxativo_str += dato_del_art_168(codigo, texto_glosa)
+    except Exception:  # noqa: BLE001 — sin el dato, como antes
+        logger.debug("[ART-168] dato del caso no inyectado", exc_info=True)
 
     # Cláusulas anti-rebatimiento típicas por tipo de glosa (pre-anulan
     # contra-argumentos comunes de la EPS). Ronda 2 (12-jun-2026): se pasa
