@@ -1,4 +1,4 @@
-# Capítulo 4 «El Primer Frente» — con arte de verdad (en pausa)
+# Capítulo 4 «El Primer Frente» — con arte de verdad (cerrado a medias)
 
 **Qué es.** El capítulo 4 de *La Guerra del Dios Creador*, el que cierra el Arco 1. Se arma igual
 que los capítulos 2 y 3 (`../cap2/`, `../cap3/`): 14 páginas de manga con 42 viñetas dibujadas con
@@ -19,6 +19,13 @@ estrecho, y Zeus declara la guerra abierta.
 - **Mapas de composición** para las viñetas de grupo (`generador/mapas/`): la fortaleza con los
   cuatro racimos (1.1), los cuatro que parten (4.1), los soldados en fila india (9.2), la retirada
   (11.2) y los cuatro junto al mojón (13.3).
+- **Cerrado por el autor el 13-10-2026 («dame lo que tengas al momento y cierra este proyecto»).**
+  Se le entregó la versión viva de las 6 páginas armadas (`capitulo4-vivo.html`, un solo archivo de
+  5,9 MB que abre sin internet; probado en PC y en celular, sin errores). Las viñetas 1.1, 1.2 y 3.1
+  salen ahí como recuadros «pendiente». Ese archivo no se guarda en el repositorio, igual que en el
+  capítulo 3: se arma desde una copia de esta carpeta con esos tres marcadores, con
+  `python3 construir.py --capitulo <copia>` desde `../cap1-piloto/viva/` (sin los marcadores,
+  `construir.py` se detiene porque esas viñetas no tienen imagen).
 - **El dibujo empezó el 12-10-2026 a las 16:40 y se paró el 13-10-2026 a las 13:41, por orden del
   autor («parar»).** Iban 19 de las 40 viñetas de la tanda a; se cortó la primera versión de 7.1, a
   mitad de camino. Faltan:
