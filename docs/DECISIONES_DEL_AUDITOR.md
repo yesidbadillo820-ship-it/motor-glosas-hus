@@ -1860,3 +1860,14 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   del 13-10. ¿Se le da en esos casos, o solo cuando el motor sabe que el
   documento no está? *Mientras tanto:* como antes. *(13-10-2026 · revisión en
   contra, R5-04 · decide Yesid)*
+- **P-55 · El nombre en el Manual de las causales AU3803 y AU0102.** Para MG-05
+  (cuenta lo que escribe la entidad, no el nombre de la causal copiado del
+  Manual) hace falta el nombre oficial. El catálogo del motor solo tiene un
+  resumen («Traslado asistencial sin autorización (no aplica en urgencias)»,
+  «Servicio de internación no corresponde al autorizado»), que no es el texto del
+  Manual. Si el nombre oficial no trae «urgencia», en «TRASLADO ASISTENCIAL DE
+  URGENCIA SIN AUTORIZACION» la urgencia la escribió la entidad y el art. 168 se
+  deja; si lo trae, es copia y se quita. ¿Nos pasa el texto del Anexo 3 de la Res.
+  2284 de 2023 de esas dos (o el PDF), para dejarlo en el catálogo? *Mientras
+  tanto:* se cuenta como copia del Manual y el art. 168 no se ofrece. *(13-10-2026
+  · revisión en contra, R4-04 · lo consigue Yesid)*
