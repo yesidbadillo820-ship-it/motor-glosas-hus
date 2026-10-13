@@ -1379,6 +1379,25 @@ las 14 páginas armada.**
 - **Un reinicio de la sesión a las 23:50:** la máquina no se apagó y el generador siguió; solo se
   cayó el vigilante, que se volvió a armar.
 
+**13-10-2026, 01:00 a 01:20: capítulo 4, lo que se adelanta mientras se dibuja.**
+- **Las ocho onomatopeyas, dibujadas a pincel:** TRAM TRAM (7.3, en dos piezas), ¡TAC! (8.3),
+  BRUUUM (9.1), ¡HAAAAAH! (9.3), ZASS (10.1), FSHHH (10.2), ¡SHIIING! (10.3) y DOOOOOM (14.3). Salen
+  de la dirección, porque el guion no trae ninguna. Se usó el pincel de los capítulos 1 y 2, con dos
+  letras nuevas: la B y la D.
+- **El mapa de Tobías en la piel (1.2):** un retoque que dibuja a carbón lo que pide el guion, porque
+  la IA no sabe escribir una palabra. Son el anillo de Fortaleza Cero al centro, una línea ondulada
+  más allá y «VELO» en letras temblorosas. La palabra se lee siempre de izquierda a derecha y nunca
+  toca la línea. Se probó sobre una piel de prueba; se aplica cuando salga el reintento.
+- **La maqueta, empezada:** las páginas 1 y 2 están armadas, con 0 avisos de `componer.py`.
+  - Página 1: la fortaleza arriba, el mapa abajo a la izquierda con el título del capítulo debajo, y
+    Nerea en una columna alta.
+  - Página 2: Alejandro y Espartaco cara a cara arriba, y Alejandro de cerca en una franja ancha
+    abajo.
+  - Se cuidó que las líneas que unen los globos partidos no crucen ninguna cara: el último globo de
+    2.3 va suelto, con su propia cola.
+  - Las caras se midieron sobre las imágenes en grande, no en miniatura.
+- Todo quedó en `lector/cap4/` (ver el CHANGELOG).
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1402,10 +1421,13 @@ las 14 páginas armada.**
   <https://claude.ai/artifact/ChZk8HL6ehuY4kv5GC8y7A>). Las pegas están en su README y la razón de
   cada escogida en `decisiones_vinetas.json`.
 - **Capítulo 4, «El Primer Frente»:** dibujándose desde el 12-10 a las 16:40 (tanda a, unas 42
-  horas). Sigue: revisar cada hoja y escoger con `cap4/decidir.py`, la cara de Zeus a
-  `refs_cap4.json` para armar la tanda b, los reintentos (con `reintentos_cap3.py` de plantilla),
-  la maqueta (con `armar_maqueta_cap3.py`), la versión viva con sus onomatopeyas, las pruebas y
-  el exportador.
+  horas; después la tanda b de Zeus y la c de reintentos). Sigue:
+  - revisar cada hoja y escoger con `cap4/decidir.py`, o mandar a reintento
+    (`reintentos_cap4.py`);
+  - aplicar `acabado/mapa_piel.py` al reintento de 1.2;
+  - las páginas 3 a 14 en `armar_maqueta_cap4.py` (la 1 y la 2 ya están), con las onomatopeyas
+    puestas;
+  - la versión viva (`puesta_en_escena.py`), las pruebas y el exportador.
 - **Que el autor abra la versión viva desde el celular** y diga qué
   cambia. Con eso queda probada en un teléfono de verdad, que es lo único
   que faltó probar.
@@ -1591,4 +1613,9 @@ las 14 páginas armada.**
   - Cambia `trabajos_cap4_a.json`.
   - Nuevos: `generador/reintentos_cap4.py`, `refs_cap4.json`, `trabajos_cap4_b.json` y
     `trabajos_cap4_c.json`, `mapas/mapa_p1.1r.py` (con su webp) y `decisiones_vinetas.json`.
+- 13-10, 01:20: `lector/cap4/`.
+  - Nuevos: `maqueta/taller/` (`armar_maqueta_cap4.py` con las páginas 1 y 2, `sfx_cap4.py`,
+    `sincronizar_escogidas.py` y `cuadricula.py`), `maqueta/sfx_cap4.json` y
+    `generador/acabado/mapa_piel.py`.
+  - Cambia `README.md` (estado y qué hay en la carpeta).
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

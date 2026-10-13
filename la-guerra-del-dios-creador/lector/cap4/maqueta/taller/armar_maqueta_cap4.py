@@ -1,0 +1,603 @@
+"""Maqueta del capítulo 4: escribe ../maqueta.json a partir del guion, la dirección y las fichas.
+
+Es el mismo armador de los capítulos 1 a 3 (cap1-piloto/maqueta/taller/armar_maqueta.py,
+cap2/maqueta/taller/armar_maqueta_cap2.py y cap3/maqueta/taller/armar_maqueta_cap3.py), con las
+páginas del capítulo 4. maqueta.json es la FUENTE DE VERDAD de la maquetación: los ajustes finos
+(globos que tapan caras, caras a no tapar medidas en la imagen escogida) se hacen aquí y se vuelve
+a escribir.
+
+  python3 taller/armar_maqueta_cap4.py                 -> escribe ../maqueta.nueva.json
+  python3 taller/armar_maqueta_cap4.py --sobrescribir  -> escribe ../maqueta.json
+  python3 taller/armar_maqueta_cap4.py --parcial ...   -> deja pasar páginas que faltan (mientras se
+                                                          dibuja el capítulo)
+
+Qué sale de dónde:
+  textos         guion del capítulo 4, leído con el lector de componer.py; si un texto partido en
+                 dos globos no suma exactamente el del guion, este programa se detiene.
+  resolución, título, qué muestra   ../../vinetas_cap4.json (lo arma gen_cap4.py)
+  plano, intensidad, ánimo, onomatopeya   lector/datos/direccion.json, capítulo «4» (el guion no
+                                    trae onomatopeyas: las ocho son de la dirección)
+  trazos de las onomatopeyas       ../sfx_cap4.json (lo escribe taller/sfx_cap4.py, a pincel)
+  marcos, posiciones de globos, caras a no tapar   decisiones de maquetación (lista DECISIONES)
+"""
+
+import json
+import os
+import re
+import sys
+import unicodedata
+
+sys.dont_write_bytecode = True
+AQUI = os.path.dirname(os.path.abspath(__file__))
+PAGINAS = os.path.dirname(AQUI)
+CAP4 = os.path.dirname(PAGINAS)
+S = os.path.dirname(CAP4)
+# componer.py: en el taller está en ../cap1/paginas; en el repositorio, en ../cap1-piloto/maqueta
+for _d in (
+    os.path.join(S, "cap1", "paginas"),
+    os.path.join(S, "cap1-piloto", "maqueta"),
+):
+    if os.path.exists(os.path.join(_d, "componer.py")):
+        sys.path.insert(0, _d)
+        break
+import componer as C  # noqa: E402
+
+REPO = "/home/user/motor-glosas-hus/la-guerra-del-dios-creador"
+GUION = REPO + "/capitulos/arco-01-el-alzamiento-de-los-ecos/capitulo-04-el-primer-frente.md"
+DIRECCION = REPO + "/lector/datos/direccion.json"
+
+W, H = 1654, 2339
+MARGEN = {"arriba": 150, "abajo": 170, "lomo": 150, "exterior": 120}
+CF, CC = 48, 24
+ROT = {
+    "dialogo": {"fuente": "fuentes/kalam-700.woff2", "cuerpo": 32, "mayusculas": True},
+    "murmullo": {"fuente": "fuentes/kalam-400.woff2", "cuerpo": 32, "mayusculas": True},
+    "cartela": {"fuente": "fuentes/eb-garamond-italic.woff2", "cuerpo": 31},
+    "trazo_globo": 3.6,
+}
+PERSONAJE = {
+    "NEREA": "archivista_nerea",
+    "ALEJANDRO": "alejandro_magno",
+    "ESPARTACO": "espartaco",
+    "JUANA": "juana_de_arco",
+    "LEÓNIDAS": "leonidas_i",
+    "CATALINA": "catalina_de_erauso",
+    "OFICIAL OLÍMPICO": None,  # no tiene ficha: un soldado del ejército de bronce
+    "ZEUS": "zeus",
+}
+
+
+def area_viva(n):
+    if n % 2:
+        return [
+            MARGEN["lomo"],
+            MARGEN["arriba"],
+            W - MARGEN["exterior"],
+            H - MARGEN["abajo"],
+        ]
+    return [
+        MARGEN["exterior"],
+        MARGEN["arriba"],
+        W - MARGEN["lomo"],
+        H - MARGEN["abajo"],
+    ]
+
+
+def R(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+def fichas():
+    out = {}
+    for v in json.load(open(os.path.join(CAP4, "vinetas_cap4.json"), encoding="utf-8")):
+        w, h = (int(x) for x in v["resolucion"].split("x"))
+        out[v["id"]] = dict(
+            titulo=v["titulo_es"],
+            que_muestra=v["que_muestra_es"],
+            nota=v.get("nota_es", ""),
+            res=[w, h],
+            fuente_res="cap4/vinetas_cap4.json",
+        )
+    return out
+
+
+def formato(res):
+    r = res[0] / res[1]
+    return "cuadrada" if abs(r - 1) < 0.05 else "horizontal" if r > 1 else "vertical"
+
+
+def g(
+    tipo,
+    bloque,
+    pos,
+    texto=None,
+    cola=None,
+    fuera=False,
+    ancho=None,
+    parte=None,
+    enlace=False,
+    **extra,
+):
+    d = dict(
+        tipo=tipo,
+        bloque=bloque,
+        pos=pos,
+        texto=texto,
+        cola=cola,
+        cola_fuera=fuera,
+        ancho=ancho,
+        parte=parte,
+        _enlace=enlace,
+    )
+    d.update(extra)
+    return d
+
+
+def onom(trazo, texto, pos, ancho, rot, estilo, origen, sonido=None, impacto=None, nota=None):
+    d = dict(
+        trazo=trazo,
+        texto=texto,
+        pos=pos,
+        ancho=ancho,
+        rotacion=rot,
+        estilo=estilo,
+        origen=origen,
+        sonido=sonido,
+        impacto=impacto,
+    )
+    if nota:
+        d["nota"] = nota
+    return d
+
+
+def cara(que, cx, cy, rx, ry):
+    return {"que": que, "elipse": [cx, cy, rx, ry], "estimada": True}
+
+
+def cara_americano(que, x=0.5):
+    return cara(que, x, 0.17, 0.08, 0.05)
+
+
+def cara_medio(que, x=0.5):
+    return cara(que, x, 0.3, 0.1, 0.075)
+
+
+def cara_medio_h(que, x=0.5):
+    return cara(que, x, 0.34, 0.07, 0.1)
+
+
+def medida(que, cx, cy, rx, ry):
+    """Zona a no tapar medida a ojo sobre la imagen escogida, con taller/cuadricula.py."""
+    return {"que": que, "elipse": [cx, cy, rx, ry], "estimada": False}
+
+
+# Columnas y filas del área viva. Impares (derecha): x 150-1534. Pares (izquierda): x 120-1504.
+def cols(n):
+    x0 = 150 if n % 2 else 120
+    return x0, x0 + 680, x0 + 704, x0 + 1384  # izq: x0..x0+680 · der: x0+704..x0+1384
+
+
+def paginas():
+    P = {}
+    # PÁGINA 1 — la fortaleza habitada; el mapa en la piel; Nerea levanta la vista
+    x0, xm, xm2, x1 = cols(1)
+    P[1] = dict(
+        nota="Arriba, a lo ancho y a sangre por arriba y por fuera, la fortaleza con los cuatro racimos; abajo a la izquierda, el mapa en la piel, y debajo el título del capítulo como portadilla; a la derecha, a sangre por fuera y por abajo, Nerea en una columna alta.",
+        vinetas=[
+            dict(
+                id="p1.1",
+                marco=R(x0, 0, W, 800),
+                sangra=["arriba", "derecha"],
+                globos=[g("cartela", 0, [0.035, 0.94], ancla="abajo-izquierda", ancho=560)],
+                nota="Provisional: falta escoger la imagen (reintento p1.1r).",
+            ),
+            dict(
+                id="p1.2",
+                marco=R(x0, 848, x0 + 780, 1382),
+                globos=[g("dialogo", 0, [0.24, 0.24], cola=[0.4, 0.42], ancho=330)],
+                nota="Provisional: falta escoger la imagen (reintento p1.2r, con el mapa retocado encima). Nerea habla desde fuera del cuadro o al lado de la piel.",
+            ),
+            dict(
+                id="p1.3",
+                marco=R(x0 + 804, 848, W, H),
+                sangra=["derecha", "abajo"],
+                recorte_minimo=0.65,
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.33, 0.19],
+                        "Si esto va a ser una guerra de verdad, alguien tiene que plantarse más allá del anillo y no retroceder.",
+                        cola=[0.32, 0.42],
+                        ancho=330,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.6, 0.36],
+                        "En algún punto del Velo del Edén.",
+                        ancho=230,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5133: Nerea abajo a la izquierda, la cara entre 0,6 y 0,82 de alto; arriba, el blanco con remolinos de tinta. Los dos globos van arriba, en el blanco y los remolinos, y la cola baja hacia ella.",
+                no_tapar=[medida("cara de Nerea", 0.4, 0.71, 0.16, 0.12)],
+            ),
+        ],
+        rotulos=[
+            dict(
+                id="p1_titulo",
+                tipo="titulo",
+                vineta="p1.2",
+                pos=[0.5, 1.75],
+                ancla="centro",
+                origen="decision_maqueta",
+                nota="Título del capítulo, como portadilla en el blanco de abajo a la izquierda, debajo del mapa. No es texto de página del guion: sale de su encabezado. Se puede quitar.",
+                lineas_titulo=[
+                    {
+                        "texto": "LA GUERRA DEL DIOS CREADOR",
+                        "fuente": "fuentes/eb-garamond.woff2",
+                        "cuerpo": 28,
+                        "filete": 3,
+                        "interlinea": 1.6,
+                    },
+                    {
+                        "texto": "Capítulo 4",
+                        "fuente": "fuentes/eb-garamond-italic.woff2",
+                        "cuerpo": 40,
+                        "filete": 5,
+                        "interlinea": 1.5,
+                    },
+                    {
+                        "texto": "El primer",
+                        "fuente": "fuentes/eb-garamond-italic.woff2",
+                        "cuerpo": 92,
+                        "filete": 6,
+                        "interlinea": 1.05,
+                    },
+                    {
+                        "texto": "frente",
+                        "fuente": "fuentes/eb-garamond-italic.woff2",
+                        "cuerpo": 92,
+                        "filete": 6,
+                        "interlinea": 1.1,
+                    },
+                ],
+            )
+        ],
+    )
+    # PÁGINA 2 — Alejandro da un paso al frente; Espartaco sospecha; Alejandro no se ofende
+    x0, xm, xm2, x1 = cols(2)
+    P[2] = dict(
+        nota="Arriba, lado a lado y cara a cara, Alejandro (a sangre arriba y por fuera) y Espartaco; abajo, a lo ancho y a sangre por fuera, Alejandro de cerca con su respuesta larga.",
+        vinetas=[
+            dict(
+                id="p2.1",
+                marco=R(0, 0, xm, 1150),
+                sangra=["arriba", "izquierda"],
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.81, 0.2],
+                        "Las Llanuras del Horizonte son el punto más cercano a Fortaleza Cero en todo el mapa.",
+                        cola=[0.66, 0.32],
+                        ancho=260,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.77, 0.79],
+                        "Y ya sé exactamente contra quién dan la cara al otro lado del Velo.",
+                        ancho=280,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5142: Alejandro de medio cuerpo, la cara al centro y arriba, el muro de piedra detrás. Los dos globos van a la derecha, del lado del lomo: el primero arriba, sobre el muro, y el segundo abajo, sobre la hombrera y la capa (así el enlace no cruza la cara).",
+                no_tapar=[medida("cara de Alejandro", 0.47, 0.42, 0.16, 0.13)],
+            ),
+            dict(
+                id="p2.2",
+                marco=R(xm2, 150, x1, 1150),
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.2, 0.13],
+                        "Qué casualidad. El terreno más cercano resulta ser el suyo.",
+                        cola=[0.38, 0.26],
+                        ancho=230,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.5, 0.86],
+                        "¿Va a plantar una bandera para la coalición, Alejandro, o va a plantar una bandera para usted?",
+                        ancho=400,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5153: Espartaco con los brazos cruzados, la cara arriba y un poco a la derecha. El primer globo va arriba a la izquierda, sobre las rayas de tinta; el segundo, abajo, sobre los brazos.",
+                no_tapar=[medida("cara de Espartaco", 0.55, 0.36, 0.18, 0.14)],
+            ),
+            dict(
+                id="p2.3",
+                marco=R(0, 1198, x1, 2169),
+                sangra=["izquierda"],
+                foco=[0.5, 0.3],
+                recorte_minimo=0.4,
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.23, 0.2],
+                        "Las dos cosas pueden ser ciertas a la vez, Espartaco.",
+                        cola=[0.32, 0.36],
+                        ancho=290,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.23, 0.66],
+                        "Pero solo una de ellas importa si fallamos: que la coalición necesita demostrar que puede sostener tierra fuera de un círculo mágico.",
+                        ancho=320,
+                        parte=2,
+                        enlace=True,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.86, 0.8],
+                        "Eso lo pienso hacer, me acompañe alguien o no.",
+                        cola=[0.74, 0.66],
+                        ancho=280,
+                        parte=3,
+                    ),
+                ],
+                nota="Imagen 5162 en una franja ancha: Alejandro de cerca, de la frente al pecho. Dos globos enlazados a su derecha (a la izquierda de la viñeta), sobre el fondo oscuro; el último va suelto abajo a la derecha, con su propia cola, para que el enlace no cruce la barbilla.",
+                no_tapar=[medida("cara de Alejandro", 0.55, 0.33, 0.17, 0.13)],
+            ),
+        ],
+    )
+    return P
+
+
+DECISIONES = [
+    {
+        "donde": "todo",
+        "que": "El mismo formato, márgenes, calles y rotulación que los capítulos 1 a 3 (B5, impares a la derecha; Kalam en mayúsculas para el diálogo y EB Garamond itálica para las cartelas).",
+    },
+    {
+        "donde": "todo",
+        "que": "Los parlamentos largos se partieron en dos o tres globos. El texto es el del guion, letra por letra: solo se decidió dónde partir.",
+    },
+    {
+        "donde": "todo",
+        "que": "Las ocho onomatopeyas son las de la dirección (el guion no trae ninguna), dibujadas a pincel como las de los capítulos 1 y 2 (taller/sfx_cap4.py).",
+    },
+    {
+        "donde": "p1",
+        "que": "El título del capítulo («La Guerra del Dios Creador · Capítulo 4 · El primer frente») va como portadilla en el blanco de abajo a la izquierda, debajo del mapa. No es texto de página del guion. Se puede quitar.",
+    },
+    {
+        "donde": "p2.3",
+        "que": "Para que la página cierre, Alejandro de cerca va en una franja ancha: se ve de la frente al pecho.",
+    },
+]
+
+OBSERVACIONES = []
+
+
+def armar():
+    guion = C.leer_guion(GUION)
+    fi = fichas()
+    dire = json.load(open(DIRECCION, encoding="utf-8"))["4"]
+    pags = []
+    for n, Pg in sorted(paginas().items()):
+        pag = {
+            "numero": n,
+            "lado": "derecha" if n % 2 else "izquierda",
+            "area_viva": area_viva(n),
+            "nota": Pg["nota"],
+            "vinetas": [],
+            "rotulos": Pg.get("rotulos", []),
+        }
+        pag["folio"] = not any(v.get("marco") == R(0, 0, W, H) for v in Pg["vinetas"])
+        orden = 0
+        for spec in Pg["vinetas"]:
+            vid = spec["id"]
+            f = fi[vid]
+            d = dire.get(vid, {})
+            v = {
+                "id": vid,
+                "titulo": f["titulo"],
+                "que_muestra": f["que_muestra"],
+                "resolucion": f["res"],
+                "formato": formato(f["res"]),
+                "fuente_resolucion": f["fuente_res"],
+                "marco": spec["marco"],
+                "sangra": spec.get("sangra", []),
+                "capa": spec.get("capa", "normal"),
+                "foco": spec.get("foco", [0.5, 0.5]),
+                "zoom": spec.get("zoom", 1.0),
+                "vida": {
+                    "plano": d.get("shot"),
+                    "efecto": d.get("effect"),
+                    "clima": d.get("weather"),
+                    "intensidad": d.get("intensity"),
+                    "animo": d.get("mood"),
+                    "personajes": d.get("characters", []),
+                    "onomatopeya_direccion": d.get("sfx") or None,
+                },
+            }
+            if spec.get("recorte_minimo"):
+                v["recorte_minimo"] = spec["recorte_minimo"]
+            for k in ("nota", "decision"):
+                if spec.get(k):
+                    v["nota_maqueta" if k == "nota" else "decision"] = spec[k]
+            v["no_tapar"] = spec.get("no_tapar", [])
+            bloques = guion.get(vid, [])
+            globos, previo = [], {}
+            for gs in spec.get("globos", []):
+                b = gs["bloque"]
+                blq = (
+                    {"quien": None, "paren": None, "texto": guion["_final"]}
+                    if b == "_final"
+                    else bloques[b]
+                )
+                texto = gs["texto"] or blq["texto"]
+                quien = blq["quien"] if blq["quien"] not in ("CAPTION",) else None
+                orden += 1
+                parte = gs["parte"] or 1
+                etiqueta = (  # sin tildes ni diéresis: «SIMO HÄYHÄ» -> simo_hayha
+                    unicodedata.normalize(
+                        "NFKD",
+                        (quien or ("final" if b == "_final" else "cartela")).lower(),
+                    )
+                    .encode("ascii", "ignore")
+                    .decode()
+                    .replace(" ", "_")
+                )
+                gid = f"{vid}_{etiqueta}_{b if b != '_final' else 0}_{parte}"
+                out = {
+                    "id": gid,
+                    "tipo": gs["tipo"],
+                    "quien": quien,
+                    "personaje": PERSONAJE.get(quien),
+                    "acotacion": blq["paren"],
+                    "bloque": b,
+                    "fuente_guion": (
+                        f"pág. {vid[1:].split('.')[0]}, viñeta {vid.split('.')[1]}"
+                        if b != "_final"
+                        else "texto final de capítulo"
+                    ),
+                    "texto": texto,
+                    "orden": orden,
+                    "pos": gs["pos"],
+                }
+                if gs["parte"]:
+                    out["parte"] = parte
+                if gs["_enlace"]:
+                    out["enlace"] = previo[b]
+                if gs.get("cola"):
+                    out["cola"] = gs["cola"]
+                    if gs.get("cola_fuera"):
+                        out["cola_fuera"] = True
+                for k in ("ancla", "alinear", "cuerpo", "estilo", "romper"):
+                    if gs.get(k):
+                        out[k] = gs[k]
+                frases = gs.get("romper") == "frases"
+                if gs.get("lineas"):
+                    out["lineas"] = gs["lineas"]
+                elif gs["tipo"] == "cartela":
+                    est = ROT["cartela"]
+                    out["lineas"] = C.partir_lineas(
+                        texto,
+                        est["fuente"],
+                        gs.get("cuerpo") or est["cuerpo"],
+                        gs["ancho"] or 620,
+                        forma="parejo",
+                        mayusculas=False,
+                        solo_tras_punto=frases,
+                    )
+                else:
+                    est = ROT["murmullo" if gs["tipo"] == "murmullo" else "dialogo"]
+                    out["lineas"] = C.partir_lineas(
+                        texto,
+                        est["fuente"],
+                        est["cuerpo"] * (36 / 34 if gs["tipo"] == "grito" else 1),
+                        gs["ancho"] or 400,
+                        solo_tras_punto=frases,
+                    )
+                assert " ".join(out["lineas"]) == texto, (vid, out["lineas"], texto)
+                previo[b] = gid
+                globos.append(out)
+            for b in {x["bloque"] for x in globos}:
+                junto = " ".join(
+                    x["texto"]
+                    for x in sorted(
+                        [x for x in globos if x["bloque"] == b],
+                        key=lambda x: x.get("parte", 1),
+                    )
+                )
+                esperado = guion["_final"] if b == "_final" else bloques[b]["texto"]
+                if junto != esperado:
+                    raise SystemExit(
+                        f"{vid}: el texto partido no suma el del guion:\n  {junto}\n  {esperado}"
+                    )
+            usados = {x["bloque"] for x in globos}
+            faltan = [i for i in range(len(bloques)) if i not in usados]
+            if faltan:
+                raise SystemExit(f"{vid}: faltan en la maqueta los bloques del guion {faltan}")
+            v["globos"] = globos
+            v["onomatopeyas"] = [
+                dict(
+                    {"id": f"{vid}_sfx_{s['trazo']}"},
+                    **{kk: vv for kk, vv in s.items() if vv is not None},
+                )
+                for s in spec.get("onomatopeyas", [])
+            ]
+            pag["vinetas"].append(v)
+        pags.append(pag)
+    ids = [v["id"] for p in pags for v in p["vinetas"]]
+    if "--parcial" in sys.argv:
+        esperadas = [x for x in dire if x in ids]
+        if len(ids) < len(dire):
+            print(f"(parcial: {len(ids)} de {len(dire)} viñetas)")
+    else:
+        esperadas = list(dire.keys())
+    assert ids == esperadas, "las viñetas de la maqueta no son las de la dirección, en orden"
+    return {
+        "obra": "La Guerra del Dios Creador",
+        "capitulo": 4,
+        "titulo": "El primer frente",
+        "version": "borrador 1 (13-10-2026)",
+        "lectura": "izquierda_a_derecha",
+        "unidades": "marcos y tamaños en px de página (1654 de ancho); pos y cola de globos y onomatopeyas en fracciones (0..1) de la caja de su viñeta; no_tapar en fracciones de la IMAGEN; foco en fracciones de la imagen",
+        "fuentes": {
+            "guion": GUION,
+            "direccion": DIRECCION,
+            "vinetas": ["../vinetas_cap4.json"],
+            "arte": "../arte",
+            "trazos_sfx": "sfx_cap4.json",
+            "estilo_rotulacion": "el de los capítulos 1 a 3 (cap1-piloto/maqueta): mismas fuentes y formas de globo",
+        },
+        "pagina": {
+            "ancho": W,
+            "alto": H,
+            "formato": "B5 (ISO, 176 × 250 mm) a ~239 ppp; proporción 1:√2",
+            "margen": MARGEN,
+            "calle": {"entre_filas": CF, "entre_columnas": CC},
+            "borde_tinta": 6,
+            "zona_segura": 60,
+            "nota": "Impares a la derecha (lomo a la izquierda) y pares a la izquierda. Lo que sangra llega al borde de la hoja.",
+        },
+        "rotulacion": ROT,
+        "decisiones_de_puesta_en_escena": DECISIONES,
+        "observaciones": OBSERVACIONES,
+        "paginas": pags,
+    }
+
+
+if __name__ == "__main__":
+    m = armar()
+    destino = os.path.join(
+        PAGINAS,
+        "maqueta.json" if "--sobrescribir" in sys.argv else "maqueta.nueva.json",
+    )
+    texto = json.dumps(m, ensure_ascii=False, indent=1)
+    texto = re.sub(
+        r"\[\s+([-\d., \n]+?)\s+\]",
+        lambda x: "[" + re.sub(r"\s+", " ", x.group(1)).strip() + "]",
+        texto,
+    )
+    with open(destino, "w", encoding="utf-8") as f:
+        f.write(texto + "\n")
+    print(destino, sum(len(p["vinetas"]) for p in m["paginas"]), "viñetas")

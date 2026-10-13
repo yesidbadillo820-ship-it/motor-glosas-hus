@@ -9,7 +9,7 @@ Es el primer capítulo de acción fuera de Fortaleza Cero: Alejandro, Juana, Le�
 salen hasta el Velo del Edén, frenan a una patrulla del ejército de bronce de los dioses en un paso
 estrecho, y Zeus declara la guerra abierta.
 
-## Estado (12-10-2026)
+## Estado (13-10-2026)
 
 - **Indicaciones de las 42 viñetas, listas** (`vinetas_cap4.json`, escritas por
   `generador/gen_cap4.py`). Seis son viñetas clave de `biblia-visual/animagine/vinetas-clave.json`.
@@ -21,7 +21,15 @@ estrecho, y Zeus declara la guerra abierta.
   (11.2) y los cuatro junto al mojón (13.3).
 - **El dibujo empezó el 12-10-2026 a las 16:40:** la tanda a son 120 candidatas, unas 42 horas.
   Después vienen la tanda b (Zeus) y los reintentos.
-- **Falta:** escoger las viñetas, la maqueta, las páginas, la versión viva y sus pruebas.
+- **Escogidas hasta ahora** (13-10, 01:15): 14.2, 1.3, 2.1, 2.2 y 2.3. Van a reintento 1.1, 1.2 y
+  3.1. La razón de cada una está en `decisiones_vinetas.json`.
+- **Adelantado mientras se dibuja:**
+  - las ocho onomatopeyas, a pincel (`maqueta/sfx_cap4.json`, de `maqueta/taller/sfx_cap4.py`);
+  - el retoque del mapa de Tobías en la piel (`generador/acabado/mapa_piel.py`), probado sobre una
+    piel de prueba; se aplica cuando salga el reintento de 1.2;
+  - el armador de la maqueta (`maqueta/taller/armar_maqueta_cap4.py`), con las páginas 1 y 2. Con
+    `--parcial` deja pasar las páginas que faltan. Las dos dan 0 avisos en `componer.py --revisar`.
+- **Falta:** escoger el resto de las viñetas, las páginas 3 a 14, la versión viva y sus pruebas.
 
 ## Qué hay en esta carpeta
 
@@ -32,8 +40,16 @@ estrecho, y Zeus declara la guerra abierta.
     cosa y qué lecciones de los capítulos anteriores aplica;
   - `trabajos_cap4_a.json` es lo que se está dibujando;
   - `decidir.py` anota cada escogencia en `decisiones_vinetas.json`;
+  - `reintentos_cap4.py` escribe la tanda c, con los reintentos;
+  - `refs_cap4.json` guarda la cara de Zeus (de 14.2) para 14.1 y 14.3;
   - `mapas/` tiene los mapas de composición (`prim.py` es el módulo común; cada `mapa_*.py` arma
-    uno y el webp es el resultado).
+    uno y el webp es el resultado);
+  - `acabado/mapa_piel.py` dibuja a carbón el mapa de 1.2 sobre la piel.
+- `decisiones_vinetas.json`: por viñeta, qué versiones se vieron, cuál se escogió y por qué.
+- `maqueta/`:
+  - `taller/armar_maqueta_cap4.py` escribe `maqueta.json` (todavía a medias);
+  - `taller/sfx_cap4.py` dibuja las onomatopeyas a pincel en `sfx_cap4.json`;
+  - `taller/sincronizar_escogidas.py` y `taller/cuadricula.py`, como en el capítulo 3.
 
 Los programas apuntan a las carpetas del taller de la sesión de Claude: están aquí para que se vea
 cómo se hace cada viñeta, igual que en los capítulos 2 y 3.
