@@ -2880,6 +2880,26 @@ def _lo_que_se_le_atribuye(contenido: str) -> str:
     return despues_del_inciso or " ".join(p for p in partes[1:] if p).strip()
 
 
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-04). «LEY 1438 DE
+# 2011, ARTÍCULOS 56 Y 57, QUE REGULAN EL TRÁMITE DE LAS GLOSAS» le atribuye el
+# tema a los dos artículos juntos, y el 57 sí lo trata; la red acusaba al 56 solo
+# (con «ESTABLECEN» ya pasaba antes de los verbos del 13-10). Si entre el artículo
+# y el verbo se nombra otro artículo («Y 57», «Y EL ARTÍCULO 57»), el tema se
+# busca en todos los citados juntos. Si ese otro es de otra norma, no hay con qué
+# comparar y no se acusa. Solo marca: no reescribe nada.
+_RE_LISTA_DE_ARTICULOS = re.compile(r"^\s*((?:(?:,|\bY\b|\bE\b)\s*\d{1,4}\b\s*)+)", re.IGNORECASE)
+_RE_OTRO_ARTICULO = re.compile(r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\b", re.IGNORECASE)
+_RE_OTRA_NORMA = re.compile(r"\b(?:" + _NORMAS_CITABLES + r")\b", re.IGNORECASE)
+
+
+def _otros_articulos_citados(entre: str) -> list[str]:
+    """Los artículos que se citan junto con el primero, en lo que va de él (o de
+    la norma, si el artículo va primero) al verbo."""
+    lista = _RE_LISTA_DE_ARTICULOS.match(entre or "")
+    otros = re.findall(r"\d{1,4}", lista.group(1)) if lista else []
+    return otros + _RE_OTRO_ARTICULO.findall(entre or "")
+
+
 def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int:
     """Revisa que lo que el dictamen le atribuye a un artículo sea suyo.
 
@@ -2888,23 +2908,33 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
     """
     revisadas = 0
     vistas: set[str] = set()
-    candidatas: list[tuple[str, str, str, str, str]] = []
+    candidatas: list[tuple[str, str, str, str, str, str]] = []
+    # Lo que va del artículo (o del año de la norma, si el artículo va primero)
+    # al verbo: ahí se nombran los demás artículos citados juntos (R2-04).
     for m in PAT_ATRIBUCION_ART_PRIMERO.finditer(texto):
         art, tipo, numero, anio, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
     for m in PAT_ATRIBUCION_NORMA_PRIMERO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
     for m in PAT_ATRIBUCION_NORMA_ART_PEGADO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
 
-    for art, tipo, numero, anio, contenido in candidatas:
+    for art, tipo, numero, anio, contenido, entre in candidatas:
         if len(anio) == 2:
             anio = "20" + anio if int(anio) < 50 else "19" + anio
         real = _texto_real_del_articulo(tipo, numero, anio, art, normas)
         if real is None:
             continue  # sin texto real no hay con qué comparar: otras redes lo miran
+        otros = [a for a in _otros_articulos_citados(entre) if a != art]
+        if otros:
+            if _RE_OTRA_NORMA.search(entre):
+                continue  # citado junto con otra norma: no hay con qué comparar
+            reales = [_texto_real_del_articulo(tipo, numero, anio, a, normas) for a in otros]
+            if any(r is None for r in reales):
+                continue
+            real = " ".join([real, *reales])
         revisadas += 1
         real_norm = _normalizar(real)
         atribuido = _lo_que_se_le_atribuye(contenido)

@@ -118,7 +118,14 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # RESPALDADO POR LOS DOCUMENTOS REQUERIDOS», «…RESPALDADO POR LA HISTORIA
     # CLÍNICA INSTITUCIONAL». Solo documentos del caso: «RESPALDADAS POR LA
     # NORMATIVA VIGENTE» (N04-2) no habla de un soporte.
-    rf"|(?:RESPALDAD|SOPORTAD)[OA]S?\s+(?:POR|CON|EN)\s+(?:EL|LA|LOS|LAS)\s+{_DOC_ENTERO_DEL_CASO}"
+    # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-05): también
+    # «EL VALOR OBJETADO… SE ENCUENTRA FUNDAMENTADO EN LOS SOPORTES LEGÍTIMOS DEL
+    # EXPEDIENTE, INCLUYENDO LA HISTORIA CLÍNICA…» (b941 N14-2), que salía LISTO
+    # con el expediente vacío. «FUNDAMENTADO EN LA NORMATIVA / EN EL CONTRATO /
+    # EN LA TARIFA» no es un documento del caso y no cuenta. Lo que dice la norma
+    # o la entidad con estas palabras lo aparta `donde_afirma_soportes` (R2-02).
+    r"|(?P<participio>RESPALDAD|SOPORTAD|FUNDAMENTAD)[OA]S?\s+(?:POR|CON|EN)\s+(?:EL|LA|LOS|LAS)\s+"
+    rf"{_DOC_ENTERO_DEL_CASO}"
     # 09-10-2026 (batería 1775d4c6): también sin «disponibles»: «LOS SOPORTES
     # REQUERIDOS SE ENCUENTRAN EN EL EXPEDIENTE INSTITUCIONAL» (N08-3) y «…Y SE
     # ENCUENTRA EN EL EXPEDIENTE INSTITUCIONAL» (N24-2) salieron LISTO.
@@ -166,6 +173,58 @@ _RE_NO_ES_UN_DOCUMENTO = re.compile(
     r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO|FACTURA))",
     re.IGNORECASE,
 )
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-02). Con las palabras
+# del participio (RESPALDADO, SOPORTADO, FUNDAMENTADO) también se dice lo que exige
+# la norma y lo que alega la entidad, y eso no es afirmar que el documento está:
+# «TODA ESTANCIA FACTURADA DEBE ESTAR RESPALDADA POR LA EPICRISIS, Y EL HOSPITAL
+# OFRECE LA EPICRISIS…» (ofrecer el documento por su nombre es la salida aprobada
+# el 30-09), «LA ENTIDAD SOSTIENE QUE LA ESTANCIA, SOPORTADA EN LA EPICRISIS, SOLO
+# DURÓ TRES DÍAS», «LA OBJECIÓN DE LA ENTIDAD, SOPORTADA EN LA EPICRISIS, ALEGA…».
+# Solo se mira en esa forma: las demás se calibraron con el banco y las baterías
+# (30-09 y 09-10) y no se tocan.
+# Lo que exige la norma, pegado al participio: «DEBE ESTAR (DEBIDAMENTE) …».
+_RE_LO_EXIGE_LA_NORMA = re.compile(
+    r"\b(?:DEB(?:E|EN|ER[ÁA]N?|ER[ÍI]AN?)|TIENEN?\s+QUE|HAN?\s+DE)\s+(?:ESTAR|SER)"
+    r"(?:\s+\w+MENTE)?(?:\s+\w+\s+[YEO])?\s*$",
+    re.IGNORECASE,
+)
+_QUIEN_OBJETA = r"(?:ENTIDAD|EPS|ERP|AUDITOR[ÍI]A|ASEGURADORA)"
+# Lo que dice la entidad: «LA ENTIDAD SOSTIENE QUE…», «SEGÚN LA EPS…», «LA
+# AFIRMACIÓN DE LA AUDITORÍA DE QUE…» (el molde del encabezado de Groq).
+_RE_LO_DICE_LA_ENTIDAD = re.compile(
+    rf"\bSEG[ÚU]N\s+(?:LA\s+|EL\s+)?{_QUIEN_OBJETA}\b"
+    rf"|\b{_QUIEN_OBJETA}\b(?:\s+\w+){{0,3}}?\s+(?:SOSTIENE|AFIRMA|ALEGA|SE[ÑN]ALA|ARGUMENTA"
+    r"|MANIFIESTA|INDICA|CONSIDERA|ADUCE|PLANTEA|AFIRM[ÓO]|ALEG[ÓO]|SE[ÑN]AL[ÓO]|ARGUMENT[ÓO]"
+    r"|MANIFEST[ÓO]|INDIC[ÓO]|ADUJO|PLANTE[ÓO])\b"
+    rf"|\b(?:AFIRMACI[ÓO]N|OBJECI[ÓO]N|OBSERVACI[ÓO]N|GLOSA)\s+DE\s+LA\s+{_QUIEN_OBJETA}\s+DE\s+QUE\b",
+    re.IGNORECASE,
+)
+# La objeción misma es lo que va soportado: «LA OBJECIÓN DE LA ENTIDAD, SOPORTADA EN…».
+_RE_LA_OBJECION_PEGADA = re.compile(
+    rf"\b(?:OBJECI[ÓO]N|GLOSA|OBSERVACI[ÓO]N|AFIRMACI[ÓO]N)(?:\s+DE\s+LA\s+{_QUIEN_OBJETA})?"
+    r"\s*,?\s*(?:(?:QUE\s+)?(?:EST[ÁA]|ES|FUE|SE\s+ENCUENTRA)\s+)?$",
+    re.IGNORECASE,
+)
+# Desde aquí vuelve a hablar el hospital: «…, PERO / DADO QUE / YA QUE…», «…NO SE
+# AJUSTA…», «EL HOSPITAL…».
+_RE_VUELVE_EL_HOSPITAL = re.compile(
+    r"\b(?:PERO|SIN\s+EMBARGO|NO\s+OBSTANTE|EMPERO|EN\s+CAMBIO|MIENTRAS\s+QUE|DADO\s+QUE"
+    r"|PUESTO\s+QUE|YA\s+QUE|PORQUE|TODA\s+VEZ\s+QUE|PUES|NO\s+SE\s+AJUSTA|EL\s+HOSPITAL"
+    r"|ESE\s+HUS|EL\s+HUS)\b",
+    re.IGNORECASE,
+)
+
+
+def _lo_dice_la_norma_o_la_entidad(texto: str, inicio: int) -> bool:
+    """¿Lo que empieza en `inicio` es lo que exige la norma o lo que dice la
+    entidad, y no lo que afirma el hospital? Se mira la misma oración."""
+    oracion = re.split(r"[.;:](?=\s)", texto[:inicio])[-1]
+    if _RE_LO_EXIGE_LA_NORMA.search(oracion) or _RE_LA_OBJECION_PEGADA.search(oracion):
+        return True
+    tramo = oracion
+    for m in _RE_VUELVE_EL_HOSPITAL.finditer(oracion):
+        tramo = oracion[m.end() :]
+    return bool(_RE_LO_DICE_LA_ENTIDAD.search(tramo))
 
 
 def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[str] | None":
@@ -185,6 +244,10 @@ def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[st
             continue
         condicion = re.split(r"[.;:]", texto[max(0, m.start() - 50) : m.start()])[-1]
         if _RE_ES_UNA_CONDICION.search(condicion):
+            continue
+        # RESPALDADO / SOPORTADO / FUNDAMENTADO dicho de la norma o de la entidad
+        # (revisión en contra de la batería 9c39ebc3, 13-10-2026).
+        if m.group("participio") and _lo_dice_la_norma_o_la_entidad(texto, m.start()):
             continue
         return m
     return None

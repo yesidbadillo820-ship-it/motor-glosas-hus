@@ -330,19 +330,15 @@ def _niega_la_duplicidad(texto: str) -> re.Match | None:
     «ok» en los tres escritos que le pasaban a la EPS la carga de probar la
     duplicidad. Desde la decisión de Yesid de ese día, eso es negarla y el
     motor lo frena; el Excel tiene que decir lo mismo. Sin el motor, el patrón
-    de antes.
+    de antes. Desde la revisión en contra del 13-10 la carga de la prueba solo
+    cuenta si la oración habla del cobro doble: se le pregunta a la función del
+    motor, que ya trae esa regla, en vez de repetirla aquí.
     """
     try:
-        from app.services.glosa_service import (
-            _RE_CONDICIONAL_DELANTE,
-            _RE_NIEGA_DUPLICIDAD,
-        )
+        from app.services.glosa_service import donde_niega_la_duplicidad
     except Exception:  # noqa: BLE001 — sin el motor, el patrón propio
         return _NIEGA_DUPLICIDAD.search(texto)
-    for m in _RE_NIEGA_DUPLICIDAD.finditer(texto):
-        if not _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
-            return m
-    return None
+    return donde_niega_la_duplicidad(texto)
 
 
 _MARCAS_CRUDAS = re.compile(

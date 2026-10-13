@@ -3939,15 +3939,24 @@ _RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
     # Revisión del 09-10: «NI», «TAMPOCO» y «NUNCA» también niegan. El dictamen
     # directo escribe «LA AFIRMACIÓN DE QUE NO EXISTE TARIFA PACTADA TAMPOCO SE
     # AJUSTA A LA REALIDAD», y eso no es afirmar conformidad.
-    r"(?<!\bNO\s)(?<!\bNI\s)(?<!TAMPOCO\s)(?<!NUNCA\s)(?:"
+    r"(?<!\bNO\s)(?<!\bNI\s)(?<!TAMPOCO\s)(?<!NUNCA\s)(?:(?:"
     + _VERBO_DE_CONFORMIDAD
     + r"|CONFORME\s+AL?\b"
-    r"|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N)"
+    r"|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
+    r"(?:\W+\w+){0,6}?\W*TARIFA"
     # 13-10-2026 (batería 9c39ebc3, N22-3): el participio solo, sin «SE»:
     # «CUPS 871121, FACTURADO SEGÚN LA TARIFA SOAT UVB VIGENTE MENOS 5%». Afirma
     # lo mismo que «QUE SE FACTURÓ SEGÚN…», que el freno sí veía.
-    r"|(?:SE\s+)?(?:FACTURAD|LIQUIDAD)[OA]S?\s+(?:SEG[ÚU]N|CONFORME\s+AL?|BAJO|CON)\b)"
-    r"(?:\W+\w+){0,6}?\W*TARIFA"
+    # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-01): con las seis
+    # palabras de holgura de las formas de arriba, el participio enganchaba la
+    # TARIFA de otra frase y frenaba escritos sin una sola afirmación de
+    # conformidad: «EL SERVICIO FACTURADO CON CUPS 871121 SE RIGE POR LA TARIFA
+    # SOAT…» (justo lo que pide el segundo intento), «FACTURADO CON CUPS 871121,
+    # CUYA TARIFA OBJETA LA ENTIDAD», «EL SERVICIO LIQUIDADO CON UNA TARIFA
+    # DISTINTA». Aquí TARIFA va pegada a la preposición, con el artículo y nada
+    # más.
+    r"|(?:SE\s+)?(?:FACTURAD|LIQUIDAD)[OA]S?\s+"
+    r"(?:SEG[ÚU]N|CONFORME\s+AL?|BAJO|CON(?:\s+BASE\s+EN)?)\s+(?:(?:LA|EL|LAS|LOS)\s+)?TARIFA)"
     # El sujeto primero, sin cruzar el punto ni la coma, y sin una negación en
     # medio. Con la coma llegaba de la causal a la frase siguiente: «…DIFERENCIA
     # EN TARIFA, DADO QUE EL ÍTEM FACTURADO CORRESPONDE A LA RADIOGRAFÍA…».
@@ -11410,10 +11419,57 @@ _LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA = (
 # que la entidad debe probarla, y la b941 N19-2 lo dijo así sin que el freno de
 # cantidades lo viera (13-10-2026, batería 9c39ebc3).
 _LA_CARGA_RECAE_EN_QUIEN_GLOSA = (
-    r"\b(?:CARGA|DEBER)\s+(?:DE\s+(?:LA\s+)?PRUEBA|PROBATORI[OA]|DE\s+PROBAR)\b[^.;]{0,100}?"
+    r"\b(?:CARGA|DEBER)\s+(?:DE\s+(?:LA\s+)?PRUEBA|PROBATORI[OA]|DE\s+PROBAR)\b"
+    r"(?P<lo_que_se_prueba>[^.;]{0,100}?)"
     r"\b(?:RECAE|CORRESPONDE|INCUMBE|COMPETE)(?:\s+\w+MENTE)?\s+(?:EN|A|SOBRE)\s+"
     rf"(?:LA\s+|EL\s+)?{_QUIEN_GLOSA}"
 )
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R5-06). Las dos piezas
+# de arriba no dicen QUÉ no probó la entidad, y los frenos del cobro doble y de
+# las cantidades marcaban cualquier cosa: «LA EPS NO PRESENTÓ LA OBJECIÓN DENTRO
+# DEL TÉRMINO», «LA ENTIDAD NO HA PRESENTADO OBSERVACIÓN ALGUNA SOBRE LA
+# PERTINENCIA», «LA EPS DEBE PROBAR QUE EL PACIENTE NO ESTABA AFILIADO», y las
+# plantillas TA-G02 y TA-G07 del banco («LA ENTIDAD PAGADORA NO HA APORTADO…» una
+# tarifa o un paquete distinto). Lo que decidió Yesid (13-10 para el cobro doble,
+# 09-10 para las cantidades) es negar ESO sin el registro. Por eso esas piezas
+# solo cuentan si la misma oración habla del tema: la duplicidad, el cobro doble,
+# lo mismo dos veces o el mismo día, la diferencia o la discrepancia (no la de
+# tarifa o de valor), la cantidad, los días de estancia o las unidades. La carga
+# a secas, sin decir qué se prueba («LA CARGA DE LA PRUEBA RECAE EN LA EPS», la
+# frase de la decisión), sigue contando. Solo marca; no cambia el escrito.
+_RE_EL_COBRO_DOBLE_O_LA_CANTIDAD = re.compile(
+    r"\bDUPLICID|\bDUPLICAD|\bDOBLE\s+(?:COBRO|FACTURACI)|\bCOBRO\s+DOBLE\b|\bDOS\s+VECES\b"
+    r"|\bMISM[OA]\s+(?:D[ÍI]A|HORA|FECHA)\b"
+    r"|\b(?:DIFERENCIA|DISCREPANCIA)S?\b"
+    r"(?!\s+(?:TARIFARIA|(?:EN|DE)\s+(?:EL\s+|LA\s+)?(?:VALOR|TARIFA|PRECIO)))"
+    r"|\bCANTIDAD(?:ES)?\b|\bUNIDADES\b(?!\s+DE\s+VALOR)"
+    r"|\bD[ÍI]AS\s+(?:DE\s+(?:ESTANCIA|INTERNACI|HOSPITALIZACI|OBSERVACI)|FACTURADOS|COBRADOS)"
+    r"|\b(?:PRIMER|SEGUNDO|TERCER|CUARTO|QUINTO)\s+D[ÍI]A\b|\bEGRESO\b",
+    re.IGNORECASE,
+)
+# El fin de la oración: el punto y coma, o el punto seguido de espacio y algo que
+# no sea una cifra («ART. 57» y «$ 52.000» no cortan la oración).
+_RE_FIN_DE_ORACION = re.compile(r";|\.(?=\s+\D|\s*$)")
+
+
+def _la_carga_habla_del_tema(texto: str, m: "re.Match[str]") -> bool:
+    """¿La coincidencia de `_RE_NIEGA_DUPLICIDAD` o de `_RE_NIEGA_LA_DIFERENCIA`
+    cuenta? Las piezas de la carga de la prueba, solo si su oración habla del
+    cobro doble o de la cantidad (revisión del 13-10-2026, R5-06); las demás,
+    siempre."""
+    if m.group("recae") is not None:
+        if not re.search(r"\b(?:DEL?|QUE|EL|LA|LOS|LAS)\b", m.group("lo_que_se_prueba") or ""):
+            return True  # «LA CARGA DE LA PRUEBA RECAE EN LA EPS», a secas
+    elif m.group("carga") is None:
+        return True
+    desde = max(
+        (f.end() for f in _RE_FIN_DE_ORACION.finditer(texto) if f.end() <= m.start()), default=0
+    )
+    hasta = _RE_FIN_DE_ORACION.search(texto, m.end())
+    oracion = texto[desde : hasta.start() if hasta else len(texto)]
+    return bool(_RE_EL_COBRO_DOBLE_O_LA_CANTIDAD.search(oracion))
+
+
 # 09-10-2026 (batería 71cab92a, N18 ×3): el encabezado de Groq le impone a la
 # IA abrir el segundo párrafo con «LA AFIRMACION DE LA AUDITORIA DE QUE [lo
 # que dice la entidad] NO SE AJUSTA…». Así negó los tres cobros dobles de N18
@@ -11435,9 +11491,10 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
     r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
     # «LA ENTIDAD DEBE PROPORCIONAR PRUEBAS», «LA EPS NO PROBÓ», «NO HA PRESENTADO».
-    rf"|{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA}"
+    # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
+    rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
     # «LA CARGA DE LA PRUEBA (DE LA SUPUESTA DUPLICIDAD) RECAE EN LA EPS».
-    rf"|{_LA_CARGA_RECAE_EN_QUIEN_GLOSA}"
+    rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
     # «PERO NO PRESENTÓ NINGÚN SOPORTE QUE DEMUESTRE LA DUPLICIDAD» (sin sujeto).
     r"|\bNO\s+(?:HA\s+)?(?:PRESENT|APORT|ALLEG)(?:[OÓ]|ADO)\s+(?:NING[UÚ]N[AO]?\s+)?"
     r"(?:SOPORTE|PRUEBA|DOCUMENTO|EVIDENCIA)S?\b[^.;,]{0,60}?\bDUPLICIDAD"
@@ -11509,17 +11566,27 @@ def _lo_que_se_cobro_dos_veces(texto_glosa: str) -> str:
     return "servicio"
 
 
+def donde_niega_la_duplicidad(texto: str) -> "re.Match[str] | None":
+    """Dónde niega el texto (plano) la duplicidad, o le pasa a la entidad la
+    carga de probarla; o None. Lo condicionado no cuenta, y la carga solo si la
+    oración habla del cobro doble (13-10-2026). Lo usa también la batería
+    (`tools/probar_ia.py`), para que el Excel diga lo mismo que el freno."""
+    texto = texto or ""
+    for m in _RE_NIEGA_DUPLICIDAD.finditer(texto):
+        if _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
+            continue
+        if _la_carga_habla_del_tema(texto, m):
+            return m
+    return None
+
+
 def _niega_la_duplicidad(dictamen_html: str) -> bool:
     """¿El escrito del hospital (la argumentación, no los avisos) niega la
     duplicidad, o le pasa a la entidad la carga de probarla (13-10-2026)?"""
     from app.services.dictamen_secciones import argumentacion_html
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
-    plano = re.sub(r"<[^>]+>", " ", argumento)
-    return any(
-        not _RE_CONDICIONAL_DELANTE.search(plano[max(0, m.start() - 80) : m.start()])
-        for m in _RE_NIEGA_DUPLICIDAD.finditer(plano)
-    )
+    return donde_niega_la_duplicidad(re.sub(r"<[^>]+>", " ", argumento)) is not None
 
 
 # ── Diferencia de cantidades con cifras: lo decide el auditor (09-10-2026) ──
@@ -11550,8 +11617,9 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bSIN\s+(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b"
-    rf"|{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA}"
-    rf"|{_LA_CARGA_RECAE_EN_QUIEN_GLOSA}"
+    # Estas dos, solo si la oración habla del tema (`_la_carga_habla_del_tema`).
+    rf"|(?P<carga>{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA})"
+    rf"|(?P<recae>{_LA_CARGA_RECAE_EN_QUIEN_GLOSA})"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
     re.IGNORECASE,
 )
@@ -11590,7 +11658,9 @@ def _niega_la_diferencia(dictamen_html: str) -> bool:
     from app.services.dictamen_secciones import argumentacion_html
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
-    return bool(_RE_NIEGA_LA_DIFERENCIA.search(re.sub(r"<[^>]+>", " ", argumento)))
+    plano = re.sub(r"<[^>]+>", " ", argumento)
+    # La carga, solo si la oración habla de la cantidad (13-10-2026, R5-06).
+    return any(_la_carga_habla_del_tema(plano, m) for m in _RE_NIEGA_LA_DIFERENCIA.finditer(plano))
 
 
 def regla_del_caso_que_decide_el_auditor(texto_glosa: str, codigo: str) -> str:
