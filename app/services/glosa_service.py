@@ -17240,6 +17240,10 @@ class GlosaService:
                     # valor aceptado parcial, sin la regla del cobro doble ni de
                     # cantidades en las secciones (09-10).
                     con_regla_del_auditor=not _parcial,
+                    # 13-10-2026 (batería 9c39ebc3): la fecha del servicio del
+                    # código principal; sin ella la sección decidía el contrato
+                    # con la fecha de hoy.
+                    fecha_hecho=_fecha_servicio,
                     proveedores_disponibles={
                         p
                         for p, k in [

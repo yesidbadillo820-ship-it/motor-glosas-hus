@@ -402,7 +402,10 @@ class TestLaPantallaYElLote:
 
     def test_n22_sin_el_paquete(self, banco_hus):
         servidas = self._codigos(banco_hus, "FAMISANAR EPS", "TA0801", N22)
-        assert "TA-G07" not in servidas and "TA-G01" in servidas
+        # 13-10-2026 (grupo «contrato»): el control era la TA-G01, que niega el
+        # contrato que la malla tiene con FAMISANAR y ya no se sirve aquí (el
+        # mismo freno que `obtener_ejemplos_gold`). Queda la otra genérica.
+        assert "TA-G07" not in servidas and "TA-G02" in servidas
 
     def test_n16_sin_la_de_neurocirugia(self, banco_hus):
         assert "TA-G05" not in self._codigos(banco_hus, "NUEVA EPS", "TA0201", N16)

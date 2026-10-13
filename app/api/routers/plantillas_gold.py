@@ -225,6 +225,39 @@ def eliminar(
     return {"message": "Plantilla eliminada"}
 
 
+def _sin_las_que_niegan_el_contrato(
+    plantillas: list[PlantillaGoldRecord], eps: str, codigo: str, texto_glosa: str
+) -> list[PlantillaGoldRecord]:
+    """El freno del contrato, con los datos que tiene `obtener_few_shot`.
+
+    13-10-2026 (batería 9c39ebc3, informe del banco TA). `few_shot_gold.
+    obtener_ejemplos_gold` y `GlosaService.analizar` no sirven en una glosa de
+    tarifa el ejemplo que contradice el contrato (`glosa_service.
+    _ejemplos_que_no_contradicen_el_contrato`, aprobado por Yesid el 30-09). Aquí
+    no estaba, y a FAMISANAR le llegaba la TA-G01 («EN AUSENCIA DE CONTRATO»):
+    `analizar` la apartaba después, pero ya ocupaba uno de los dos puestos y
+    `marcar_usos` le sumaba un uso, que sube su puesto en el banco.
+
+    Esta función tiene el pagador y no la fecha del servicio. Lo que no depende
+    de la fecha se aplica: el ejemplo que niega un vínculo que la malla tiene con
+    el pagador (nunca se niega un contrato que existe, 16-09-2026). Lo que sí
+    depende (SOAT pleno frente a un pacto con descuento) queda como hoy: lo
+    aplica `analizar`, que tiene la fecha. Sin el texto de la glosa
+    (`/sugerencias`, la lista para el gestor), como antes.
+    """
+    if not texto_glosa or not codigo.startswith("TA") or not plantillas:
+        return plantillas
+    try:
+        from app.services.glosa_service import _ejemplos_que_no_contradicen_el_contrato
+    except Exception:  # noqa: BLE001 — sin el freno, como antes
+        return plantillas
+    return [
+        p
+        for p in plantillas
+        if _ejemplos_que_no_contradicen_el_contrato([p.argumento or ""], None, eps=eps)
+    ]
+
+
 def obtener_few_shot(
     db: Session, eps: str, codigo_glosa: str, limite: int = 2, texto_glosa: str = ""
 ) -> list[PlantillaGoldRecord]:
@@ -263,6 +296,7 @@ def obtener_few_shot(
         .limit(limite)
         .all()
     )
+    exactas = _sin_las_que_niegan_el_contrato(exactas, eps, codigo, texto_glosa)
     if len(exactas) >= limite:
         return exactas
 
@@ -288,6 +322,7 @@ def obtener_few_shot(
         .limit(faltan)
         .all()
     )
+    genericas = _sin_las_que_niegan_el_contrato(genericas, eps, codigo, texto_glosa)
     resultado = exactas + genericas
     if len(resultado) >= limite:
         return resultado
@@ -349,6 +384,8 @@ def obtener_few_shot(
                 p.codigo_glosa, codigo, texto_glosa, eps, p.argumento or ""
             )
         ]
+    # Y antes de cortar: la que se aparta deja su puesto a la siguiente.
+    familia = _sin_las_que_niegan_el_contrato(familia, eps, codigo, texto_glosa)
     return resultado + familia[:faltan]
 
 

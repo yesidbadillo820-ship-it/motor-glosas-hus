@@ -639,8 +639,14 @@ async def _generar_seccion_codigo(
     tono: str,
     proveedores_disponibles: set[str],
     con_regla_del_auditor: bool = False,
+    fecha_hecho=None,
 ) -> str | None:
     """Genera el HTML de la sección de UN código adicional.
+
+    `fecha_hecho` (13-10-2026, batería 9c39ebc3): la fecha del servicio con que
+    se armó el código principal. Decide qué contrato regía (`get_contrato`); sin
+    ella la sección tomaba la de hoy y podía decir «FALTA LA FECHA» o nombrar un
+    contrato distinto del de la sección principal, en el mismo escrito.
 
     Devuelve None si el bloque no pudo producirse (QG sin dictamen) —
     el caller lo anota como fallido. Las excepciones suben al caller,
@@ -720,7 +726,11 @@ async def _generar_seccion_codigo(
 
     prefijo = codigo[:2].upper()
     system_prompt = get_system_prompt(
-        prefijo=prefijo, eps=eps, regla_del_caso=bool(_regla), documento_que_precisa=_documento
+        prefijo=prefijo,
+        eps=eps,
+        fecha_hecho=fecha_hecho,
+        regla_del_caso=bool(_regla),
+        documento_que_precisa=_documento,
     )
     # 30-09-2026 (GL-4683) — si la factura no tiene ningún soporte a la vista,
     # este código también lo sabe (ver `anexos_soportes.aviso_de_expediente_vacio`).
@@ -788,6 +798,9 @@ async def _generar_seccion_codigo(
         cups_verificado=_cups_sec or None,
         regla_del_caso=bool(_regla),
         documento_que_precisa=_documento,
+        # La misma fecha del servicio del código principal: con ella, el mismo
+        # contrato (o la misma nota de que no regía) en las dos secciones.
+        fecha_hecho=fecha_hecho,
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
@@ -974,6 +987,7 @@ async def generar_secciones_adicionales(
     tono: str = "conciliador",
     proveedores_disponibles: set[str] | None = None,
     con_regla_del_auditor: bool = False,
+    fecha_hecho=None,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
 
@@ -1004,6 +1018,7 @@ async def generar_secciones_adicionales(
                 tono=tono,
                 proveedores_disponibles=proveedores_disponibles or set(),
                 con_regla_del_auditor=con_regla_del_auditor,
+                fecha_hecho=fecha_hecho,
             )
         except Exception as e:
             logger.warning(f"[MULTI-CODIGO] {codigo}: falló la sección adicional: {e}")

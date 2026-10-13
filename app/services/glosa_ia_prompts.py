@@ -761,6 +761,22 @@ def _contrato_que_no_regia(eps: str, fecha_hecho) -> dict | None:
 # Causales que no son de tarifa pero cuyo tema es lo pactado (paquetes, descuentos,
 # lista de precios, RIPS frente al contrato): ver `_la_glosa_toca_contrato_o_tarifa`.
 _TEMA_CONTRACTUAL = re.compile(r"PACTAD|CONTRAT|TARIF|LISTA DE PRECIOS|DESCUENTO")
+# 13-10-2026 (control del 44f12f37, GL-4646). Lo cobrado ya está INCLUIDO en otro
+# cobro: el procedimiento, el paquete, la estancia, los derechos de sala. Eso es
+# lo que cubre la tarifa o el contrato, aunque la causal sea de autorización:
+# «POLICLIOXANONA INCLUIDA DENTRO DE LOS MATERIALES DEL PROCEDIMIENTO LA SUTURA»
+# (AU0602 del Dispensario). Estrecho a propósito: lo incluido tiene que ser un
+# cobro, y no cruza «PLAN», «COBERTURA», «AUTORIZACIÓN», «RIPS» ni «SOPORTES»,
+# porque «NO INCLUIDO EN EL PLAN DE BENEFICIOS» es cobertura y no tarifa.
+_INCLUIDO_EN_OTRO_COBRO = re.compile(
+    r"\bPAQUETES?\b"
+    r"|\bMATERIALES\s+DEL\s+PROCEDIMIENTO\b"
+    r"|\b(?:INCLU[IÍ]D[OA]S?\s+(?:EN|DENTRO\s+DE)|HACEN?\s+PARTE\s+(?:INTEGRAL\s+)?DEL?)\b"
+    r"(?:\W+(?!(?:PLAN|COBERTURA|PBS|RIPS|SOPORTES?|AUTORIZACI\w*)\b)\w+){0,4}?\W+"
+    r"(?:PROCEDIMIENTO|CIRUG|QUIR[UÚ]RGIC|ESTANCIA|OBSERVACI[OÓ]N|INTERNACI|"
+    r"HOSPITALIZACI|DERECHOS?\s+DE\s+SALA|MATERIAL|HONORARIO|TARIFA|VALOR|"
+    r"ATENCI[OÓ]N\s+AGRUPADA|ACTO)"
+)
 
 
 def _la_glosa_toca_contrato_o_tarifa(
@@ -780,12 +796,22 @@ def _la_glosa_toca_contrato_o_tarifa(
     (FA1905 «descuentos… diferente a lo pactado»), o si la entidad nombra el
     contrato o la tarifa en su glosa. Equivocarse aquí hacia el «sí» solo deja
     el prompt como estaba.
+
+    También si la glosa o la causal dicen que lo cobrado ya está incluido en
+    otro cobro (`_INCLUIDO_EN_OTRO_COBRO`): el paquete, el procedimiento, la
+    estancia. Lo que incluye cada cobro lo fija la tarifa pactada.
     """
     if prefijo == "TA" or any(c.startswith("TA") for c in codigos):
         return True
     if _TEMA_CONTRACTUAL.search((concepto or "").upper()):
         return True
-    return bool(re.search(r"\bCONTRAT|\bPACTAD|\bTARIF", (texto_glosa or "").upper()))
+    texto_up = (texto_glosa or "").upper()
+    if re.search(r"\bCONTRAT|\bPACTAD|\bTARIF", texto_up):
+        return True
+    return bool(
+        _INCLUIDO_EN_OTRO_COBRO.search(texto_up)
+        or _INCLUIDO_EN_OTRO_COBRO.search((concepto or "").upper())
+    )
 
 
 # ── Catálogo contrato → EPS dueña (12-jun-2026, ronda 2) ──────────────
@@ -4268,8 +4294,30 @@ def build_user_prompt(
     # haciendo la defensa "inatacable" (la EPS firmo el documento).
     # Las clausulas vienen filtradas por (eps, tema) desde el call site
     # — solo se inyectan las relevantes al codigo de glosa actual.
+    #
+    # 13-10-2026 (batería 9c39ebc3, informe del bloque 1). ¿Rige el contrato de la
+    # ficha para esta glosa, y viene al caso? Las mismas condiciones del BLOQUE 1
+    # (abajo), calculadas una vez para que las cláusulas y el contexto contractual
+    # no digan lo contrario de lo que dice el BLOQUE 1:
+    #   · falta la fecha del servicio y el contrato de hoy venció: no se sabe cuál
+    #     regía (decisión del 09-10);
+    #   · ningún contrato cubría la fecha del servicio («SIN CONTRATO PACTADO»): el
+    #     vencido, el que aún no empezaba, o el Dispensario desde el 31-07-2026
+    #     (DS-09: el escrito no menciona el contrato);
+    #   · la causal no es de contrato ni de tarifa («NO APLICA A ESTA CAUSAL»).
+    # En los dos primeros las cláusulas son de un contrato que no regía, o que no
+    # se sabe si regía, y no se dan para citar. En el tercero sí: el BLOQUE 1 deja
+    # usar una cláusula nombrándola por su número.
+    _contrato_sin_fecha = bool(
+        contrato.get("_tarifa_indeterminada") or contrato.get("_vigencia_vencida")
+    )
+    _sin_contrato_ese_dia = numero_contrato == "SIN CONTRATO PACTADO"
+    _el_contrato_rige = not (_contrato_sin_fecha or _sin_contrato_ese_dia)
+    _la_causal_toca_el_contrato = _la_glosa_toca_contrato_o_tarifa(
+        prefijo, codigos_completos, concepto_oficial, texto_glosa
+    )
     bloque_clausulas_contrato_str = ""
-    if clausulas_contrato:
+    if clausulas_contrato and _el_contrato_rige:
         lineas_cc = []
         for cl in clausulas_contrato[:5]:  # Max 5 para no saturar el prompt
             num = (cl.get("numero_clausula") or "").strip() or "—"
@@ -4322,7 +4370,11 @@ def build_user_prompt(
             fecha_hecho=fecha_hecho,
         )
         if not _ctx.es_vacio():
-            bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt(sin_soportes=sin_soportes)
+            bloque_contexto_enriquecido_str = _ctx.a_bloque_prompt(
+                sin_soportes=sin_soportes,
+                sin_el_contrato=not (_el_contrato_rige and _la_causal_toca_el_contrato),
+                sin_las_clausulas=not _el_contrato_rige,
+            )
     except Exception as _e_cc:
         import logging as _lg
 
@@ -4795,7 +4847,7 @@ def build_user_prompt(
     # Instrucción explícita: sin contrato identificado NO se cita ninguno.
     _nota_contrato = ""
     _etiqueta_tarifa = "Tarifa pactada    "
-    if numero_contrato == "SIN CONTRATO PACTADO":
+    if _sin_contrato_ese_dia:
         # 13-10-2026 (batería 9c39ebc3, BB-2): sin contrato no hay nada pactado;
         # la tarifa de este renglón es la que rige a falta de pacto.
         _etiqueta_tarifa = "Tarifa supletoria "
@@ -4923,7 +4975,7 @@ def build_user_prompt(
     # Reemplaza la nota del 25-08 («Contrato (VENCIDO)», «nómbralo como el que
     # rigió la relación»): esa ficha solo se arma cuando falta la fecha, y sin
     # fecha no se sabe si el contrato regía o no.
-    if contrato.get("_tarifa_indeterminada") or contrato.get("_vigencia_vencida"):
+    if _contrato_sin_fecha:
         _etiqueta_contrato = "Contrato         "
         numero_contrato = tarifa = _vigencia_contrato = NO_AFIRMAR_SIN_FECHA
         _nota_contrato = (
@@ -4935,9 +4987,7 @@ def build_user_prompt(
             + _molde_sin_contrato
             + " Defiende la glosa con los hechos y las normas."
         )
-    elif not _la_glosa_toca_contrato_o_tarifa(
-        prefijo, codigos_completos, concepto_oficial, texto_glosa
-    ):
+    elif not _la_causal_toca_el_contrato:
         # 13-10-2026 (batería 9c39ebc3, BA-07 a). En soportes, autorización,
         # cobertura o pertinencia, sin que la glosa hable del contrato ni de la
         # tarifa, esos datos no vienen al caso y la IA los volvía argumento:

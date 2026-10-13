@@ -116,7 +116,12 @@ class ContextoContractual:
             or self.regimen_especial
         )
 
-    def a_bloque_prompt(self, sin_soportes: bool = False) -> str:
+    def a_bloque_prompt(
+        self,
+        sin_soportes: bool = False,
+        sin_el_contrato: bool = False,
+        sin_las_clausulas: bool = False,
+    ) -> str:
         """Renderiza el contexto como bloque listo para concatenar al user prompt.
 
         Formato: secciones marcadas con encabezados ASCII para que el modelo
@@ -128,6 +133,19 @@ class ContextoContractual:
         SOPORTES A LA VISTA» dice lo contrario, y el prompt se contradecía
         (comprobado en el prompt real del caso 5, que pedía anexar la historia
         clínica).
+
+        `sin_el_contrato` y `sin_las_clausulas` (13-10-2026, batería 9c39ebc3):
+        el BLOQUE 1 del prompt no presenta un contrato que rija para esta glosa
+        (ver `glosa_ia_prompts.build_user_prompt`). Este bloque ponía «[CONTRATO
+        VIGENTE — DATOS AUDITABLES]» y «USO OBLIGATORIO: cita el número de
+        contrato» siempre que la base tuviera el registro del contrato, sin mirar
+        la fecha ni la causal: en N13 (soportes, NUEVA EPS con el contrato vencido),
+        en N25 (Dispensario desde el 31-07-2026, DS-09: el escrito no menciona el
+        contrato) y en N12 (autorización). Con `sin_el_contrato` no van los datos
+        del contrato, ni las tarifas «pactadas en el contrato» (quedan los CUPS a
+        secas), ni la doctrina de agotamiento. Con `sin_las_clausulas` tampoco van
+        las cláusulas para citar: son de un contrato que no regía o que no se sabe
+        si regía. Si no queda nada, el bloque no sale.
         """
         if self.es_vacio():
             return ""
@@ -135,7 +153,7 @@ class ContextoContractual:
         partes: list[str] = ["\n═══════════ CONTEXTO CONTRACTUAL VERIFICABLE ═══════════"]
 
         # 1) Metadatos del contrato (NIT, fecha, SECOP, plazo, anexos)
-        md = self.contrato_metadata
+        md = {} if sin_el_contrato else self.contrato_metadata
         if md:
             lineas = ["\n[CONTRATO VIGENTE — DATOS AUDITABLES]"]
             if md.get("numero_contrato"):
@@ -184,9 +202,10 @@ class ContextoContractual:
             )
 
         # 2) CUPS detectados + tarifa pactada del catálogo del contrato
-        if self.tarifas_pactadas:
+        tarifas_pactadas = [] if sin_el_contrato else self.tarifas_pactadas
+        if tarifas_pactadas:
             lineas = ["\n[CUPS DEL CASO — TARIFAS PACTADAS EN EL CONTRATO]"]
-            for t in self.tarifas_pactadas[:10]:
+            for t in tarifas_pactadas[:10]:
                 cups = t.get("codigo_cups", "")
                 desc = (t.get("descripcion") or "")[:120]
                 mod = t.get("modalidad", "")
@@ -213,9 +232,10 @@ class ContextoContractual:
             partes.append("\n".join(lineas))
 
         # 3) Cláusulas del contrato POR FAMILIA con parágrafo y página
-        if self.clausulas:
+        clausulas = [] if sin_las_clausulas else self.clausulas
+        if clausulas:
             lineas = ["\n[CLÁUSULAS DEL CONTRATO PARA CITAR LITERALMENTE]"]
-            for cl in self.clausulas[:8]:
+            for cl in clausulas[:8]:
                 num = (cl.get("numero_clausula") or "—").strip()
                 titulo = (cl.get("titulo") or "").strip()
                 texto = (cl.get("texto_literal") or "").strip()
@@ -278,6 +298,8 @@ class ContextoContractual:
                 "enriquecimiento sin justa causa de la entidad que recibió y autorizó el servicio."
             )
 
+        if len(partes) == 1:  # sin el contrato no quedó nada que mostrar
+            return ""
         partes.append("\n═════════════════════════════════════════════════════════\n")
         return "\n".join(partes)
 

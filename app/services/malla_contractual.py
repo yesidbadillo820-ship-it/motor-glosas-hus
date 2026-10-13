@@ -641,6 +641,13 @@ def premisa_contractual(pagador: str, fecha_hecho: date | None) -> str:
                 f"{_como_se_llama_el_vinculo(vig)} A LA FECHA DE PRESTACIÓN DEL "
                 f"SERVICIO, QUE FIJA LA TARIFA APLICABLE ({vig.tarifa_texto}). "
             )
+    # 13-10-2026 (batería 9c39ebc3, informe del bloque 1). Fuera del plazo se
+    # habla de los contratos del pagador MÁS ESPECÍFICO, como hace `vigente`:
+    # entre todos, «POLICIA NACIONAL ONCOLOGIA» terminaba nombrando el contrato
+    # general de la Policía (068-5-200004-26, el de cierre más tardío o inicio
+    # más temprano) en vez del suyo de oncología (068-5-200006-26), y el BLOQUE 1
+    # del prompt nombraba el de oncología (`glosa_ia_prompts._contrato_que_no_regia`).
+    contratos = [x for x in contratos if x.pagador == contratos[0].pagador]
     # El contrato existe pero el servicio quedó fuera del plazo: se dice así,
     # que es lo cierto, y la tarifa se resuelve por el manual supletorio.
     c = max(contratos, key=lambda x: x.hasta or date.min)
