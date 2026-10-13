@@ -1381,6 +1381,11 @@ class FacturaPreauditoriaRecord(Base):
     # server_default="0": el DDL lleva DEFAULT 0, así los INSERT crudos que
     # omiten la columna (importador de consolidado, comparar acta) no fallan.
     devoluciones_extra = Column(Integer, default=0, server_default="0", nullable=False)
+    # Excepción a la regla «sin factura electrónica no se radica», autorizada
+    # por coordinación para ESTA factura: guarda el motivo (vacío = sin
+    # excepción). Quién y cuándo quedan en el historial. Caso 13-10-2026:
+    # Yesid pidió dejar pasar HUS0000400825 y HUS0000573099.
+    excepcion_fe = Column(Text, nullable=True)
     pendiente_subsanacion = Column(Integer, default=0, nullable=False)  # 0/1
 
     # Última auditoría

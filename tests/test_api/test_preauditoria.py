@@ -972,6 +972,90 @@ class TestExcepcionAlTope:
 # ------------------------------------------------------------------
 
 
+class TestExcepcionFacturaElectronica:
+    """Caso 13-10-2026: Yesid pidió que HUS0000400825 y HUS0000573099 pasaran
+    sin que Pre-auditoría les pidiera la factura electrónica.
+
+    La regla «sin F.E. no se radica» sigue firme para todas; coordinación
+    autoriza la excepción para UNA factura, con motivo, y queda el testigo en
+    el historial. La fuente no se toca: el Formato F.E. sigue diciendo NO.
+    """
+
+    def _sin_fe(self, client):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])  # SIN dgreport
+        o = _crear_oficio(client, f"FHUS-{ENV}", "2026-07-20T08:00")
+        _escribir(client, o["id"], ENV)
+        return _factura_id(client, F1)
+
+    def _autorizar(self, client, fid, motivo="Autorizado por Yesid: pasa sin F.E."):
+        return client.post(
+            f"/preauditoria/facturas/{fid}/autorizar-sin-fe", json={"motivo": motivo}
+        )
+
+    def test_sin_excepcion_sigue_bloqueada(self, client):
+        fid = self._sin_fe(client)
+        assert _radicar(client, fid).status_code == 409
+
+    def test_el_auditor_no_puede_autorizar(self, client):
+        fid = self._sin_fe(client)
+        # Cliente base = AUDITOR: get_coordinador_o_admin lo rechaza.
+        assert self._autorizar(client, fid).status_code == 403
+        assert _radicar(client, fid).status_code == 409
+
+    def test_coordinacion_autoriza_y_se_radica(self, client, db_session):
+        fid = self._sin_fe(client)
+        _autoriza_coordinacion(db_session)
+        r = self._autorizar(client, fid)
+        assert r.status_code == 200, r.text
+        assert r.json()["excepcion_fe"] == "Autorizado por Yesid: pasa sin F.E."
+        assert r.json()["correo_fe"] == "NO", "la fuente sigue diciendo la verdad"
+        d = _radicar(client, fid)
+        assert d.status_code == 200, d.text
+        assert d.json()["resultado"] == "RADICAR"
+
+    def test_la_autorizacion_exige_motivo(self, client, db_session):
+        fid = self._sin_fe(client)
+        _autoriza_coordinacion(db_session)
+        assert self._autorizar(client, fid, motivo="  ").status_code in (400, 422)
+        assert _radicar(client, fid).status_code == 409
+
+    def test_queda_el_testigo_en_el_historial(self, client, db_session):
+        fid = self._sin_fe(client)
+        _autoriza_coordinacion(db_session)
+        self._autorizar(client, fid, motivo="motivo que debe quedar grabado")
+        evento = (
+            db_session.query(FacturaEventoRecord)
+            .filter(
+                FacturaEventoRecord.factura_id == fid,
+                FacturaEventoRecord.tipo_evento == "EXCEPCION_FE_AUTORIZADA",
+            )
+            .first()
+        )
+        assert evento is not None
+        assert evento.motivo == "motivo que debe quedar grabado"
+
+    def test_no_aplica_a_otra_factura(self, client, db_session):
+        """La excepción es de UNA factura: la otra del mismo envío sigue
+        bloqueada."""
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700), _rad_fila(ENV, F2, 99000)])
+        o = _crear_oficio(client, f"FHUS-{ENV}", "2026-07-20T08:00")
+        _escribir(client, o["id"], ENV)
+        _autoriza_coordinacion(db_session)
+        assert self._autorizar(client, _factura_id(client, F1)).status_code == 200
+        assert _radicar(client, _factura_id(client, F1)).status_code == 200
+        assert _radicar(client, _factura_id(client, F2)).status_code == 409
+
+    def test_con_factura_electronica_no_hace_falta(self, client, db_session):
+        _subir_radicacion(client, [_rad_fila(ENV, F1, 250700)])
+        _subir_dgreport(client, [F1])
+        o = _crear_oficio(client, f"FHUS-{ENV}", "2026-07-20T08:00")
+        _escribir(client, o["id"], ENV)
+        _autoriza_coordinacion(db_session)
+        r = self._autorizar(client, _factura_id(client, F1))
+        assert r.status_code == 409
+        assert "no necesita excepción" in r.json()["detail"]
+
+
 class TestAutoSync:
     def test_corregir_valor_y_nit_se_refleja(self, client):
         _subir_radicacion(client, [_rad_fila(ENV, F1, 250700, nit="111")])
