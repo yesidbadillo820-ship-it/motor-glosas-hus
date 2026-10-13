@@ -429,8 +429,19 @@ def obtener_concepto(codigo: str) -> str:
 # « - » se toma por la definición cuando trae la mayoría de las palabras del
 # resumen de ESE código. Si además encadena otra objeción («Y ADEMÁS…»), no es
 # solo la definición y se deja como está.
+#
+# 13-10-2026 (revisión R4, R4-05). La entidad no siempre pone « - » después del
+# código: con un tabulador (la fila pegada del Excel), un salto de renglón o un
+# espacio («SO0101 Ausencia… de urgencias. NO SE EVIDENCIA…»), el nombre de la
+# causal no se reconocía, y su «URGENCIAS» contaba como si lo hubiera escrito
+# la entidad: el art. 168 se dejaba entero en una glosa de cantidades. Ahora
+# vale cualquiera de los tres. Una celda del Excel termina en el tabulador, y
+# después de un espacio solo el nombre llega hasta el primer punto: lo que
+# sigue lo escribió la entidad.
 _RE_CODIGO_Y_SU_TRAMO = re.compile(
-    r"\b([A-Z]{2}\d{4})\s*[-–—:]\s*((?:(?!\s[-–—]\s)[^\n])+)",
+    r"\b([A-Z]{2}\d{4})(?:"
+    r"(?:\s*[-–—:]\s*|[ \t]*[\t\n]\s*)((?:(?!\s[-–—]\s)[^\n\t])+)"
+    r"|[ ]+((?:(?!\s[-–—]\s)(?![.;]\s)[^\n\t])+))",
     re.IGNORECASE,
 )
 _RE_ENCADENA_OTRA_OBJECION = re.compile(
@@ -449,27 +460,109 @@ def _palabras_que_cuentan(texto: str) -> set[str]:
     return {re.sub(r"[AEO]?S?$", "", p) for p in re.findall(r"[A-Z]{5,}", t)}
 
 
-def repite_la_definicion(codigo: str, tramo: str) -> bool:
-    """¿Ese tramo es la definición del Manual para ese código, y nada más?"""
+def nombre_del_concepto(codigo: str) -> str:
+    """El nombre corto con que empieza el resumen del código, si lo tiene.
+
+    13-10-2026 (R4-05). Varios resúmenes empiezan con el nombre del concepto y
+    dos puntos: «Estancia u observación de urgencias: el cargo relacionado…»
+    (FA0101, TA0101), «Dispositivos médicos: el cargo…» (FA0601). La entidad a
+    veces pega solo ese nombre: «FA0101 - ESTANCIA U OBSERVACION DE URGENCIAS -
+    SE FACTURAN 5 DIAS Y SON 4». Sale de este mismo catálogo; si el resumen no
+    empieza así, no hay nombre corto (no se inventa uno).
+    """
+    resumen = CATALOGO_COMPLETO.get((codigo or "").strip().upper(), "")
+    primera = re.split(r"(?<=\.)\s", resumen, maxsplit=1)[0]
+    return primera.split(":", 1)[0] if ":" in primera else ""
+
+
+def _raiz(palabra: str) -> str:
+    """La palabra como la cuenta `_palabras_que_cuentan`, o "" si no cuenta."""
+    p = unicodedata.normalize("NFD", palabra.upper())
+    p = "".join(c for c in p if unicodedata.category(c) != "Mn")
+    return re.sub(r"[AEO]?S?$", "", p) if re.fullmatch(r"[A-Z]{5,}", p) else ""
+
+
+# 13-10-2026 (revisión R3, R3-02). Medir cuánto del resumen trae el tramo no
+# dice dónde termina la definición: «FA0101 - Estancia u observación de
+# urgencias: el cargo… facturadas, PACIENTE INGRESA POR URGENCIAS EN TRIAGE II»
+# se restaba entero, con la urgencia que escribió la entidad, y el art. 168 se
+# quitaba de una glosa de urgencias. Con «CO0601 - …respectiva cobertura, Y EL
+# VALOR UNITARIO SUPERA LA TARIFA PACTADA» se perdía la objeción de tarifa del
+# aviso multi-concepto. Ahora la definición llega hasta la última palabra del
+# resumen que aporta algo nuevo; si después vienen más de dos palabras ajenas
+# seguidas (una del resumen que ya salió, como la «URGENCIAS» de la entidad,
+# cuenta como ajena), lo que sigue lo escribió la entidad y se queda. Se
+# aceptan dos porque el texto del Manual trae palabras que el resumen no tiene:
+# «…INCLUIDOS EN LA RESPECTIVA COBERTURA».
+_AJENAS_SEGUIDAS_QUE_CABEN = 2
+
+
+def _donde_termina_la_definicion(claves: set[str], tramo: str) -> int:
+    """Hasta qué letra del tramo llega la definición; 0 si no trae la mayoría del resumen."""
+    vistas: set[str] = set()
+    fin = ajenas = 0
+    for m in re.finditer(r"[^\W\d_]+", tramo):
+        raiz = _raiz(m.group())
+        if not raiz:
+            continue
+        if raiz in claves and raiz not in vistas:
+            vistas.add(raiz)
+            fin, ajenas = m.end(), 0
+            if vistas == claves:
+                break
+        elif len(vistas) / len(claves) >= _PARTE_DEL_RESUMEN_QUE_BASTA:
+            ajenas += 1
+            if ajenas > _AJENAS_SEGUIDAS_QUE_CABEN:
+                break
+    return fin if len(vistas) / len(claves) >= _PARTE_DEL_RESUMEN_QUE_BASTA else 0
+
+
+def la_definicion_al_comienzo(codigo: str, tramo: str) -> str:
+    """El comienzo del tramo que repite la definición del código; "" si no la repite.
+
+    Lo que la entidad escribe después, en el mismo tramo, no hace parte de lo
+    que se devuelve (R3-02).
+    """
     resumen = CATALOGO_COMPLETO.get((codigo or "").strip().upper(), "")
     claves = _palabras_que_cuentan(resumen)
     if len(claves) < 2 or not tramo or _RE_ENCADENA_OTRA_OBJECION.search(tramo):
-        return False
-    presentes = len(claves & _palabras_que_cuentan(tramo))
-    return presentes / len(claves) >= _PARTE_DEL_RESUMEN_QUE_BASTA
+        return ""
+    fin = _donde_termina_la_definicion(claves, tramo)
+    if fin:
+        return tramo[:fin]
+    # O el nombre corto del concepto, solo, en la primera frase del tramo:
+    # todas sus palabras son del nombre (R4-05).
+    nombre = _palabras_que_cuentan(nombre_del_concepto(codigo))
+    primera = re.split(r"[,;.]", tramo, maxsplit=1)[0].strip()
+    palabras = _palabras_que_cuentan(primera)
+    if (
+        len(nombre) >= 2
+        and palabras
+        and palabras <= nombre
+        and len(palabras) / len(nombre) >= _PARTE_DEL_RESUMEN_QUE_BASTA
+    ):
+        return primera
+    return ""
+
+
+def repite_la_definicion(codigo: str, tramo: str) -> bool:
+    """¿Ese tramo empieza con la definición del Manual para ese código?"""
+    return bool(la_definicion_al_comienzo(codigo, tramo))
 
 
 def tramos_que_repiten_la_definicion(texto_glosa: str) -> list[str]:
     """Los tramos del texto que solo repiten la definición de su código.
 
     Tal como están escritos en el texto, para restarlos antes de buscar
-    objeciones en él. Lista vacía si no hay ninguno.
+    objeciones en él, y sin lo que la entidad escribe después de la
+    definición. Lista vacía si no hay ninguno.
     """
     tramos: list[str] = []
     for m in _RE_CODIGO_Y_SU_TRAMO.finditer(texto_glosa or ""):
-        tramo = m.group(2).strip(" .,;:-–—")
-        if repite_la_definicion(m.group(1), tramo):
-            tramos.append(tramo)
+        tramo = (m.group(2) or m.group(3) or "").strip(" .,;:-–—")
+        definicion = la_definicion_al_comienzo(m.group(1), tramo).strip(" .,;:-–—")
+        if definicion:
+            tramos.append(definicion)
     return list(dict.fromkeys(tramos))
 
 

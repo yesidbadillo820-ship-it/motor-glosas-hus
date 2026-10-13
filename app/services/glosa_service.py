@@ -2724,10 +2724,57 @@ def _neutralizar_art_168_fuera_de_contexto(
     # sigue («…», Y LA HISTORIA CLÍNICA LO SOPORTA), o la cita es un
     # complemento («DE ACUERDO CON EL ARTÍCULO 168…, QUE ESTABLECE…»), queda la
     # frase general con lo demás, como antes: ahí la oración tiene su verbo.
+    #
+    # 13-10-2026 (revisión R4 de la misma batería) — SOLO SI LA CITA ABRE LA
+    # ORACIÓN (O UN INTRODUCTOR SE LA ABRE). Borrar la oración entera se llevaba la oración principal cuando
+    # la cita iba detrás de ella: «ESE HUS NO ACEPTA LA GLOSA FA0101 POR LO
+    # SIGUIENTE: EL ARTÍCULO 168… ESTABLECE QUE «…».» quedaba en nada, y con
+    # «…TA0801 PORQUE EL ARTÍCULO 168…» el escrito era solo la petición, y salía
+    # LISTO. Ahora se va entera solo si delante de la cita no hay nada, o un
+    # introductor que termina en coma («ADEMÁS, », «EN APLICACIÓN DEL PRINCIPIO
+    # PACTA SUNT SERVANDA, », «SEGÚN LA RES. 2284 Y EL ART. 5, »). Si delante
+    # va la oración principal —detrás de «:», «;», QUE, PORQUE, PUES, «NO
+    # ACEPTA»—, queda la frase general, como antes: la oración tiene su verbo.
+    # Los dos puntos tampoco cortan la oración en dos: lo de antes es la
+    # principal, y sin lo de después quedaba «…POR LO SIGUIENTE:» apuntando a la
+    # oración que sigue, o a nada si la cita cerraba el párrafo.
+    #
+    # Y el punto dentro de la comilla solo cierra la oración si después no sigue
+    # ella misma: con «…CAPACIDAD DE PAGO.», POR LO QUE SE SOLICITA…» quedaba
+    # «…, POR LO QUE SE SOLICITA…» suelto, y con «…» Y LA HISTORIA CLÍNICA…»,
+    # una oración que empezaba con «Y».
     from app.services.dictamen_postprocesor import _RE_FIN_ORACION as _punto_final
 
     _limite_atras = re.compile(_punto_final.pattern + r"|[!?>\n]")
     _cierre = re.compile(r"[ \t]*(?:(?P<punto>\.(?!\w)(?!\s*\d))[ \t]*)?")
+    _la_oracion_sigue = re.compile(
+        r"[,;:]|(?:Y|E|O|U|NI|PERO|SINO|POR\s+LO\s+(?:QUE|CUAL)|LO\s+(?:QUE|CUAL))\b",
+        re.IGNORECASE,
+    )
+    # Cómo empieza un introductor: preposición o conector («EN VIRTUD DE…»,
+    # «SEGÚN…», «ADEMÁS», «POR OTRA PARTE», «NO OBSTANTE», «IGUALMENTE»…).
+    _abre_un_introductor = re.compile(
+        r"(?:A|AL|ANTE|BAJO|CON|CONFORME|CONTRA|DE|DEL|DESDE|DURANTE|EN|ENTRE|FRENTE|HASTA|"
+        r"MEDIANTE|PARA|POR|RESPECTO|SEG[ÚU]N|SIN|SOBRE|TRAS|ADEM[ÁA]S|AS[ÍI]|ASIMISMO|"
+        r"AHORA|LUEGO|ENTONCES|NO\s+OBSTANTE|\w+MENTE)\b",
+        re.IGNORECASE,
+    )
+    # Lo que delante de la cita delata la oración principal o una subordinada.
+    _delata_la_oracion_principal = re.compile(
+        r"[:;]|\b(?:QUE|PORQUE|PUES|POR\s+CUANTO|ACEPTA\w*|NO(?!\s+OBSTANTE))\b",
+        re.IGNORECASE,
+    )
+
+    def _lo_de_delante_es_un_introductor(delante: str) -> bool:
+        """¿Lo que va antes de la cita, en su oración, puede irse con ella?"""
+        delante = delante.strip()
+        if not delante:
+            return True
+        return (
+            delante.endswith(",")
+            and bool(_abre_un_introductor.match(delante))
+            and not _delata_la_oracion_principal.search(delante)
+        )
 
     def _inicio_de_la_oracion(texto: str, desde: int, hasta: int, desde_abre: bool) -> int | None:
         """Dónde empieza la oración de `hasta`, sin pasar de `desde` ni de 400 letras."""
@@ -2760,7 +2807,10 @@ def _neutralizar_art_168_fuera_de_contexto(
         if not (
             c.group("punto")
             or texto[c.end() : c.end() + 1] in ("", "<", "\n")
-            or re.search(r"[.!?]\s*[»”\"]$", m.group("texto"))
+            or (
+                re.search(r"[.!?]\s*[»”\"]$", m.group("texto"))
+                and not _la_oracion_sigue.match(texto, c.end())
+            )
         ):
             return None  # la oración sigue después del texto
         inicio = _inicio_de_la_oracion(texto, desde, m.start(), desde_abre)
@@ -2768,6 +2818,8 @@ def _neutralizar_art_168_fuera_de_contexto(
             return None
         if not m.group("verbo") and inicio != m.start():
             return None  # sin verbo propio, el de la oración es de otro
+        if not _lo_de_delante_es_un_introductor(texto[inicio : m.start()]):
+            return None  # delante va la oración principal: la cita es parte de ella
         if _LLEVA_LA_PETICION.search(texto, inicio, m.start()):
             return None
         return inicio, c.end()

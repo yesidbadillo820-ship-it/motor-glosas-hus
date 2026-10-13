@@ -3374,9 +3374,13 @@ def _sin_el_nombre_de_la_causal(texto_glosa: str) -> str:
     «CL0101 - ESTANCIA NO PERTINENTE. PACIENTE INGRESA POR URGENCIA, TRIAGE
     II.». Por eso se quita solo la oración que repite la definición, y lo que la
     entidad agrega en otra oración se queda.
+
+    Revisión R3 (R3-02), mismo día: y de esa oración, solo la definición. Lo que
+    la entidad escribe después en la misma oración («…CANTIDADES FACTURADAS,
+    PACIENTE INGRESA POR URGENCIAS EN TRIAGE II») también se queda.
     """
     from app.services.catalogo_glosas import (
-        repite_la_definicion,
+        la_definicion_al_comienzo,
         tramos_que_repiten_la_definicion,
     )
 
@@ -3385,8 +3389,10 @@ def _sin_el_nombre_de_la_causal(texto_glosa: str) -> str:
     for tramo in tramos_que_repiten_la_definicion(texto):
         for oracion in _FIN_DE_ORACION.split(tramo):
             oracion = oracion.strip(" .,;:-–—")
-            if oracion and any(repite_la_definicion(c, oracion) for c in codigos):
-                texto = texto.replace(oracion, " ")
+            definiciones = [la_definicion_al_comienzo(c, oracion) for c in sorted(codigos)]
+            definicion = max(definiciones, key=len, default="").strip(" .,;:-–—")
+            if oracion and definicion:
+                texto = texto.replace(definicion, " ")
     return texto
 
 
