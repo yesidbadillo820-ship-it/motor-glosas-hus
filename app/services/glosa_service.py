@@ -11394,6 +11394,15 @@ _LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA = (
     r"|NO\s+(?:SUSTENT|PRESENT|PROB|DEMOSTR|APORT)[OÓ]\b)"
     rf"|\bSIN\s+QUE\s+LA\s+{_QUIEN_GLOSA}\s+(?:PRESENTE|APORTE|DEMUESTRE|PRUEBE|SUSTENTE)\b"
 )
+# «LA CARGA DE LA PRUEBA (DE LA DISCREPANCIA / DE LA DUPLICIDAD) RECAE EN LA EPS».
+# La usan los dos frenos: en cantidades la regla del 09-10 ya prohibía decir
+# que la entidad debe probarla, y la b941 N19-2 lo dijo así sin que el freno de
+# cantidades lo viera (13-10-2026, batería 9c39ebc3).
+_LA_CARGA_RECAE_EN_QUIEN_GLOSA = (
+    r"\b(?:CARGA|DEBER)\s+(?:DE\s+(?:LA\s+)?PRUEBA|PROBATORI[OA]|DE\s+PROBAR)\b[^.;]{0,100}?"
+    r"\b(?:RECAE|CORRESPONDE|INCUMBE|COMPETE)(?:\s+\w+MENTE)?\s+(?:EN|A|SOBRE)\s+"
+    rf"(?:LA\s+|EL\s+)?{_QUIEN_GLOSA}"
+)
 # 09-10-2026 (batería 71cab92a, N18 ×3): el encabezado de Groq le impone a la
 # IA abrir el segundo párrafo con «LA AFIRMACION DE LA AUDITORIA DE QUE [lo
 # que dice la entidad] NO SE AJUSTA…». Así negó los tres cobros dobles de N18
@@ -11417,9 +11426,7 @@ _RE_NIEGA_DUPLICIDAD = re.compile(
     # «LA ENTIDAD DEBE PROPORCIONAR PRUEBAS», «LA EPS NO PROBÓ», «NO HA PRESENTADO».
     rf"|{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA}"
     # «LA CARGA DE LA PRUEBA (DE LA SUPUESTA DUPLICIDAD) RECAE EN LA EPS».
-    r"|\b(?:CARGA|DEBER)\s+(?:DE\s+(?:LA\s+)?PRUEBA|PROBATORI[OA]|DE\s+PROBAR)\b[^.;]{0,100}?"
-    r"\b(?:RECAE|CORRESPONDE|INCUMBE|COMPETE)(?:\s+\w+MENTE)?\s+(?:EN|A|SOBRE)\s+"
-    rf"(?:LA\s+|EL\s+)?{_QUIEN_GLOSA}"
+    rf"|{_LA_CARGA_RECAE_EN_QUIEN_GLOSA}"
     # «PERO NO PRESENTÓ NINGÚN SOPORTE QUE DEMUESTRE LA DUPLICIDAD» (sin sujeto).
     r"|\bNO\s+(?:HA\s+)?(?:PRESENT|APORT|ALLEG)(?:[OÓ]|ADO)\s+(?:NING[UÚ]N[AO]?\s+)?"
     r"(?:SOPORTE|PRUEBA|DOCUMENTO|EVIDENCIA)S?\b[^.;,]{0,60}?\bDUPLICIDAD"
@@ -11533,6 +11540,7 @@ _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"|\bSIN\s+(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b"
     rf"|{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA}"
+    rf"|{_LA_CARGA_RECAE_EN_QUIEN_GLOSA}"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
     re.IGNORECASE,
 )

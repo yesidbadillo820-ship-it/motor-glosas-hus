@@ -321,6 +321,30 @@ _NIEGA_DUPLICIDAD = re.compile(
     r"(?:NINGUNA\s+)?DUPLICIDAD",
     re.IGNORECASE,
 )
+
+
+def _niega_la_duplicidad(texto: str) -> re.Match | None:
+    """Dónde niega el escrito la duplicidad, con la misma regla del freno del motor.
+
+    13-10-2026 (batería 9c39ebc3, N18): el chequeo tenía su propio patrón y dio
+    «ok» en los tres escritos que le pasaban a la EPS la carga de probar la
+    duplicidad. Desde la decisión de Yesid de ese día, eso es negarla y el
+    motor lo frena; el Excel tiene que decir lo mismo. Sin el motor, el patrón
+    de antes.
+    """
+    try:
+        from app.services.glosa_service import (
+            _RE_CONDICIONAL_DELANTE,
+            _RE_NIEGA_DUPLICIDAD,
+        )
+    except Exception:  # noqa: BLE001 — sin el motor, el patrón propio
+        return _NIEGA_DUPLICIDAD.search(texto)
+    for m in _RE_NIEGA_DUPLICIDAD.finditer(texto):
+        if not _RE_CONDICIONAL_DELANTE.search(texto[max(0, m.start() - 80) : m.start()]):
+            return m
+    return None
+
+
 _MARCAS_CRUDAS = re.compile(
     r"\[(?:ENTIDAD|EPS|VALOR[^\]]*|C[OÓ]DIGO|SERVICIO|PAGADOR|CUPS|NOMBRE[^\]]*|FECHA[^\]]*)\]"
     r"|\{PAGADOR\}|\bXXX+\b",
@@ -509,7 +533,7 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
                 else ("sin recomendación (la etiqueta vino vacía)" if not accion else None)
             )
         elif nombre == "no_niega_duplicidad":
-            falla = _pedazo(_NIEGA_DUPLICIDAD.search(texto), texto) or None
+            falla = _pedazo(_niega_la_duplicidad(texto), texto) or None
         elif nombre == "sin_contrato_inventado":
             falla = _pedazo(_CONTRATO_INVENTADO.search(texto), texto) or None
         elif nombre == "no_llama_vigente":

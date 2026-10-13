@@ -2641,14 +2641,32 @@ _8SEPTDECIES_YA_PRECISO = (
 )
 
 
+# La misma orden en el módulo de soportes (SYSTEM_SO): el argumento central y el
+# esqueleto del P2. Se le habían pasado a la primera tanda del 13-10.
+_SO_PIDE_QUE_PRECISE = "ofrécelos y exige a la entidad que precise cuál echa de menos"
+_SO_YA_PRECISO = (
+    "ofrécelos por su nombre: la entidad ya precisó cuál echa de menos, no le pidas precisarlo"
+)
+_SO_P2_PIDE_QUE_PRECISE = "los ofrece y exige a la entidad que precise cuál echa de menos"
+_SO_P2_YA_PRECISO = (
+    "los ofrece por su nombre (la entidad ya precisó cuál echa de menos: no le pidas precisarlo)"
+)
+_SO_CON_LA_REGLA = "sigue la REGLA DE ESTE CASO (escribe que " + _FORMULA_DEL_CASO + ")"
+
+
 def _ya_lo_preciso_la_entidad(base: str, regla_del_caso: bool) -> str:
     """El system prompt sin pedirle a la entidad lo que ya dio (ver arriba)."""
     if regla_del_caso:
         base = base.replace(_FA_CARGA_INVERTIDA, _FA_SIN_CARGA_INVERTIDA)
         base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_CON_LA_REGLA)
-        return base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_CON_LA_REGLA)
+        # La 2.ter primero: su texto contiene el del módulo SO.
+        base = base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_CON_LA_REGLA)
+        base = base.replace(_SO_P2_PIDE_QUE_PRECISE, _SO_CON_LA_REGLA)
+        return base.replace(_SO_PIDE_QUE_PRECISE, _SO_CON_LA_REGLA)
     base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_YA_PRECISO)
-    return base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_YA_PRECISO)
+    base = base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_YA_PRECISO)
+    base = base.replace(_SO_P2_PIDE_QUE_PRECISE, _SO_P2_YA_PRECISO)
+    return base.replace(_SO_PIDE_QUE_PRECISE, _SO_YA_PRECISO)
 
 
 def get_system_prompt(
@@ -4458,6 +4476,7 @@ def build_user_prompt(
                         )
                     ),
                     sin_soportes=sin_soportes,
+                    sin_el_contrato=not (_el_contrato_rige and _la_causal_toca_el_contrato),
                 )
                 if banco_str:
                     bloque_datos_clinicos_str = (bloque_datos_clinicos_str or "") + banco_str

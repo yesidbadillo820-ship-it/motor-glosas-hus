@@ -35,6 +35,13 @@ SOPORTE_QUE_PIDE_LA_CAUSAL: dict[str, tuple[str, ...]] = {
     "SO01": ("epicrisis", "hoja_atencion_urgencias"),
     "SO21": ("historia_clinica", "epicrisis"),
     "SO41": ("historia_clinica",),
+    # 13-10-2026 (batería 9c39ebc3): la SO61 es «campo(s) de RIPS con
+    # inconsistencias». Caía en la regla de la familia (historia y epicrisis),
+    # así que la IA nunca recibía el RIPS aunque estuviera en el servidor, y
+    # desde la decisión de Yesid de ese día afirmar lo que dice un RIPS que no
+    # se leyó deja el escrito NO LISTO. Se compara contra la atención: el RIPS
+    # primero, después la historia.
+    "SO61": ("rips", "historia_clinica"),
     # AUTORIZACIÓN — se prueba con la autorización o con la historia que la
     # registra; en urgencias, con la hoja de atención.
     "AU": ("historia_clinica", "hoja_atencion_urgencias"),
