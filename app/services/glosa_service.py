@@ -14099,8 +14099,12 @@ class GlosaService:
                 try:
                     from app.services.anexos_soportes import contexto_para_la_ia
 
+                    # 13-10-2026 (batería 9c39ebc3): con el documento que la
+                    # glosa ya nombra, el bloque dice si figura en la lista.
                     ctx_anexo = contexto_para_la_ia(
-                        texto_ia, hay_soportes_adjuntos=bool((contexto_pdf or "").strip())
+                        texto_ia,
+                        hay_soportes_adjuntos=bool((contexto_pdf or "").strip()),
+                        documento_que_precisa=_documento_precisado,
                     )
                     if ctx_anexo:
                         system_prompt += (
@@ -15741,6 +15745,33 @@ class GlosaService:
                                     )
                             except Exception as _e_nc:
                                 logger.debug(f"[REINTENTO] objeción no revisada: {_e_nc}")
+                        # ── 13-10-2026 (batería 9c39ebc3, N08-2/N08-3/N23-3; decisión
+                        # de Yesid: «Quitar el empuje y frenar»). El soporte que pide
+                        # la entidad y que la lista del anexo de ese servicio SÍ trae
+                        # no se llama «no exigible», «adicional» ni «no previsto». La
+                        # misma prueba del freno del final, con la misma lista que vio
+                        # la IA (solo SO: es la glosa a la que se le da el bloque).
+                        if str(prefijo or "").upper() == "SO":
+                            try:
+                                from app.services.anexos_soportes import (
+                                    como_corregirlo as _como_corregir_ex,
+                                    frase_que_lo_llama_no_exigible as _no_exigible,
+                                    por_que_es_exigible as _por_que_ex,
+                                )
+
+                                _hallazgo_ex = _no_exigible(
+                                    _arg, texto_ia or "", _documento_precisado
+                                )
+                                if _hallazgo_ex:
+                                    _bloq.append(
+                                        {
+                                            "regla": "niega_un_soporte_exigible",
+                                            "mensaje": _por_que_ex(_hallazgo_ex),
+                                            "sugerencia": _como_corregir_ex(_hallazgo_ex),
+                                        }
+                                    )
+                            except Exception as _e_ex:
+                                logger.debug(f"[SOPORTE-EXIGIBLE] no revisado: {_e_ex}")
                         return _bloq
 
                     _defectos.extend(_defectos_que_bloquean(res_ia))
@@ -15869,6 +15900,9 @@ class GlosaService:
                                 "regimen_propio_con_plan_eps",
                                 "afirma_soportes_sin_soportes",
                                 "niega_lo_que_decide_el_auditor",
+                                # 13-10-2026 (batería 9c39ebc3): el soporte que el
+                                # anexo exige, llamado no exigible.
+                                "niega_un_soporte_exigible",
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -19299,6 +19333,52 @@ class GlosaService:
                 )
         except Exception as _e_dc:
             logger.debug(f"[CANTIDADES] aviso no agregado: {_e_dc}")
+
+        # ── El soporte que el anexo SÍ exige, llamado «no exigible» (13-10-2026) ──
+        # Batería 9c39ebc3 (N08-2, N08-3, N23-3); decisión de Yesid: «Quitar el
+        # empuje y frenar». Si el escrito llama «no exigible», «adicional», «no
+        # previsto» o «no imperativo» al documento que pide la entidad, y la
+        # lista del Anexo 1 de la Res. 1885 de 2024 para ese servicio lo trae sin
+        # condición, queda NO LISTO. No se reescribe nada. Es la misma prueba del
+        # segundo intento, con la misma lista y el mismo documento que vio la IA
+        # (`texto_ia`, `_documento_precisado`): solo cuando escribió la IA.
+        try:
+            if (
+                str(prefijo or "").upper() == "SO"
+                and modo_resp == "defender"
+                and not argumento_fijo
+                and locals().get("_documento_precisado")
+            ):
+                from html import escape as html_escape
+
+                from app.services.anexos_soportes import (
+                    frase_que_lo_llama_no_exigible,
+                    por_que_es_exigible,
+                )
+
+                _hallazgo_exigible = frase_que_lo_llama_no_exigible(
+                    _todo_el_escrito(dictamen),
+                    str(locals().get("texto_ia") or texto_base or ""),
+                    str(locals().get("_documento_precisado") or ""),
+                )
+                if _hallazgo_exigible:
+                    dictamen = dictamen + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ DICE QUE NO ES '
+                        "EXIGIBLE UN SOPORTE QUE EL ANEXO SÍ EXIGE</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        f"{html_escape(por_que_es_exigible(_hallazgo_exigible))} Quite esa "
+                        "frase antes de radicar: ofrezca el documento por su nombre, o "
+                        "nómbrelo con su folio si está en el expediente."
+                        "</p></div>"
+                    )
+                    logger.warning(
+                        "[SOPORTE-EXIGIBLE] el escrito llama no exigible lo que el anexo exige: "
+                        f"{_hallazgo_exigible['documento'][:80]}"
+                    )
+        except Exception as _e_ex:
+            logger.debug(f"[SOPORTE-EXIGIBLE] freno no aplicado: {_e_ex}")
 
         # ── Régimen propio contestado con el plan de las EPS (05-10-2026) ──
         # Aprobado por Yesid después de la batería del 05-10: los tres escritos

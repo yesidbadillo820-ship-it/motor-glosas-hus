@@ -640,8 +640,16 @@ def orquestar_dictamen(
         bloque.append(
             "  → El servicio tiene justificación clínica inherente (no requiere autorización previa)"
         )
+    # 13-10-2026 (batería 9c39ebc3, decisión de Yesid sobre lo exigible): esta
+    # lista NO es la de la norma. Lo exigible es el Anexo 1 de la Res. 1885 de
+    # 2024 (el bloque «QUÉ SOPORTES EXIGE LA NORMA»): para un hemograma trae la
+    # orden y el resultado, que esta lista no tiene, y no trae la historia
+    # clínica. Rotulada «que exige la norma» (primera tanda del 13-10), le decía
+    # a la IA que lo exigible es esto: la misma lista cerrada que escribió N08-2
+    # («EL RIPS Y LA FACTURA ELECTRÓNICA CONSTITUYEN LOS DOCUMENTOS EXIGIBLES»),
+    # y que ahora deja el escrito NO LISTO.
     bloque.append(
-        "  Soportes que exige la norma — ninguno a la vista: ofrécelos, no digas que están:"
+        "  Soportes que respaldarían el caso — ninguno a la vista: ofrécelos, no digas que están:"
         if sin_soportes
         else "  Soportes esperados en el expediente:"
     )

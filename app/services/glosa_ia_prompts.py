@@ -4213,11 +4213,28 @@ def build_user_prompt(
         # beneficios: en riesgos laborales la cobertura es integral y ajena
         # al PBS, así que darle esas frases es empujarlo al régimen errado.
         _es_arl_prompt = "RIESGOS LABORALES" in (bloque_regimen or "").upper()
+        # 13-10-2026 (batería 9c39ebc3; decisión de Yesid: «Quitar el empuje»):
+        # si lo que pide la entidad está en la lista del anexo de ese servicio
+        # —la misma que ve la IA—, sin el argumento del soporte adicional.
+        _pide_lo_exigible = False
+        if (codigo or "").upper().startswith("SO") and documento_que_precisa:
+            try:
+                from app.services.anexos_soportes import lo_que_pide_es_exigible
+
+                _pide_lo_exigible = lo_que_pide_es_exigible(
+                    texto_glosa or "", documento_que_precisa
+                )
+            except Exception:  # noqa: BLE001 — sin el anexo, como antes
+                logger.debug("[ANEXO-SOPORTES] exigibilidad no calculada", exc_info=True)
         cls = (
             []
             if _es_arl_prompt
             else clausulas_para_codigo(
-                codigo, max_clausulas=2, texto_glosa=texto_glosa or "", sin_soportes=sin_soportes
+                codigo,
+                max_clausulas=2,
+                texto_glosa=texto_glosa or "",
+                sin_soportes=sin_soportes,
+                lo_que_pide_es_exigible=_pide_lo_exigible,
             )
         )
         # A un régimen propio, tampoco las que razonan con el PBS y el ADRES

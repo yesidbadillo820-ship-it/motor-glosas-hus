@@ -58,6 +58,14 @@ MARCAS_DE_BLOQUEO = (
         "NIEGA UNA DIFERENCIA DE CANTIDADES SIN PRUEBA",
         "Niega la diferencia de cantidades que precisa la entidad sin un registro que lo pruebe",
     ),
+    # 13-10-2026 (batería 9c39ebc3, N08 y N23; decisión de Yesid: «Quitar el
+    # empuje y frenar»). El documento que pide la entidad está en la lista del
+    # Anexo 1 de la Res. 1885 de 2024 para ese servicio y el escrito dice que
+    # no es exigible, que es adicional o que no está previsto.
+    (
+        "DICE QUE NO ES EXIGIBLE UN SOPORTE QUE EL ANEXO SÍ EXIGE",
+        "Dice que no es exigible un soporte que el Anexo 1 sí exige",
+    ),
     (
         "LA RESPUESTA DE TARIFA NO TRAE UNA SOLA CIFRA",
         "Afirma que el valor se ajusta a la tarifa sin exhibir la liquidación",
