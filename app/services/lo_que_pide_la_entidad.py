@@ -253,6 +253,13 @@ def _palabras_que_importan(frase: str) -> list[str]:
     return vistas
 
 
+def _producto_del_renglon(cabeza: str) -> str:
+    """El servicio del renglón, como lo arma la pantalla («CANULA NASAL PARA
+    OXIGENO NEONATAL»), sin tildes y en mayúscula. Vacío si no lo trae."""
+    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
+    return m.group("serv").strip() if m else ""
+
+
 def _palabras_del_producto(cabeza: str) -> list[str]:
     """Las palabras propias del producto del renglón del servicio.
 
@@ -261,12 +268,9 @@ def _palabras_del_producto(cabeza: str) -> list[str]:
     presentación: «SOLUCIÓN INYECTABLE» la tienen cien medicamentos. Vacía si
     el texto no trae el renglón como lo arma la pantalla.
     """
-    m = _SERVICIO_DEL_RENGLON.search(_normalizar(cabeza))
-    if not m:
-        return []
     return [
         p
-        for p in _palabras_que_importan(m.group("serv"))
+        for p in _palabras_que_importan(_producto_del_renglon(cabeza))
         if not _formas(p) & _FORMAS_DE_PRESENTACION
     ]
 
@@ -421,22 +425,31 @@ def _por_observacion(observacion: str, cabeza: str) -> dict:
     # Solo si la causal es de cobertura (o no trae fórmula): con las claves
     # vacías, en otra causal se sigue con su fórmula, como antes (revisión del
     # mismo 09-10).
+    #
+    # 13-10-2026 (batería 9c39ebc3, N01-3 y N02-2): se marca con el nombre del
+    # producto, para que la instrucción de la IA diga cuál es (`producto`). Sin
+    # eso la IA copiaba la CO-G01 sin nombrarlo y el freno la paraba.
+    producto = ""
     del_producto = _nombra_el_producto(observacion, cabeza)
     if del_producto and all(_formas(p) & _FORMAS_DE_PRESENTACION for p in claves):
         causal = _por_formula(cabeza)
         if not causal or causal.get("formula") == "no está en la cobertura":
             claves, minimo = del_producto, 1
+            producto = _producto_del_renglon(cabeza)
         else:
             claves = []
     if not claves:
         return {}
-    return {
+    reclamo = {
         "formula": "la observación de la entidad",
         "objeto": observacion,
         "claves": claves,
         "origen": "observacion",
         "minimo": minimo,
     }
+    if producto:
+        reclamo["producto"] = producto
+    return reclamo
 
 
 def lo_que_echa_de_menos(texto_glosa: str) -> dict:
@@ -448,6 +461,8 @@ def lo_que_echa_de_menos(texto_glosa: str) -> dict:
       · `claves`   — las palabras que de verdad distinguen este reclamo.
       · `origen` y `minimo` — solo cuando sale de la observación: «observacion»
         y cuántas de las claves tiene que nombrar el escrito.
+      · `producto` — solo cuando lo que objeta es el producto del renglón: su
+        nombre, como lo trae el renglón.
 
     Con la observación de la caja de conceptos, el reclamo sale solo de ella: la
     causal del catálogo que va antes es la misma para todas las glosas del
@@ -465,6 +480,74 @@ def lo_que_echa_de_menos(texto_glosa: str) -> dict:
         # propio. Queda lo de antes, la fórmula sobre el texto entero (la
         # SO0101 nombra la epicrisis en la causal).
     return _por_formula(texto)
+
+
+# Las fórmulas que nombran un documento que falta. «Mayor valor cobrado» y «no
+# está en la cobertura» nombran otra cosa (una tarifa, un plan de beneficios).
+_FORMULAS_DE_DOCUMENTO = frozenset(
+    {
+        "sin el soporte que piden",
+        "no se evidencia",
+        "ausencia o inconsistencia",
+        "falta el documento",
+    }
+)
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-17). El «NI» es la
+# negación de la glosa, no parte del nombre: en N08 («NO SE ANEXA ORDEN MEDICA NI
+# RESULTADO DEL HEMOGRAMA») el prompt decía «ofrece «ORDEN MEDICA NI RESULTADO DEL
+# HEMOGRAMA» por su nombre». Se ofrecen la orden Y el resultado.
+_NI_DE_LA_NEGACION = re.compile(r"\s+(NI)\s+(?=(H?I(?!E)|[^\W\d_]))", re.IGNORECASE)
+
+
+def _sin_la_negacion(objeto: str) -> str:
+    """«ORDEN MEDICA NI RESULTADO» → «ORDEN MEDICA Y RESULTADO» («E» delante de
+    «I» o «HI»), y sin el «NI» del comienzo."""
+    objeto = re.sub(r"^\s*NI\s+", "", objeto, flags=re.IGNORECASE)
+
+    def _y_o_e(m: re.Match) -> str:
+        conjuncion = "E" if (m.group(2) or "").upper() in ("I", "HI") else "Y"
+        return " " + (conjuncion if m.group(1).isupper() else conjuncion.lower()) + " "
+
+    return _NI_DE_LA_NEGACION.sub(_y_o_e, objeto)
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-05). En una glosa del
+# RIPS la entidad precisa el CAMPO que objeta: N14, «EL RIPS NO CUMPLE LA
+# ESTRUCTURA…, EL CAMPO DE FINALIDAD NO CORRESPONDE». Ninguna fórmula lo leía, y el
+# prompt le decía a la IA ocho veces que exigiera precisar lo que ya estaba dicho.
+# Solo con el campo nombrado, negado y el RIPS en la glosa. No cambia
+# `lo_que_echa_de_menos` (el freno de «responde a otra cosa» sigue igual).
+_CAMPO_DEL_RIPS_QUE_OBJETA = re.compile(
+    r"\bCAMPOS?\s+(?:DE(?:L)?\s+)?(?P<campo>[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,40}?)\s+"
+    r"(?:DEL\s+RIPS\s+)?NO\s+(?:CORRESPONDE|CUMPLE|COINCIDE|CONCUERDA)",
+    re.IGNORECASE,
+)
+
+
+def documento_que_ya_preciso(texto_glosa: str) -> str:
+    """El documento que la entidad dice que falta, con sus palabras, o "".
+
+    13-10-2026 (batería 9c39ebc3, BB-4). Si la glosa ya lo nombra («NO SE
+    ADJUNTA LECTURA DE LA RADIOGRAFIA DE TORAX»), el prompt no le pide a la IA
+    exigirle a la entidad que precise cuál echa de menos: N24-1 escribió «LA
+    ENTIDAD RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO». Lo mismo que lee
+    `lo_que_echa_de_menos`, solo cuando es un documento. Sin el «NI» de la
+    negación, y el campo del RIPS que la entidad objeta (ver arriba).
+    """
+    reclamo = lo_que_echa_de_menos(texto_glosa)
+    if reclamo.get("formula") in _FORMULAS_DE_DOCUMENTO:
+        objeto = _sin_la_negacion(str(reclamo.get("objeto") or "").strip())
+        return _recortada(objeto, 120)
+    if re.search(r"\bRIPS\b", texto_glosa or "", re.IGNORECASE):
+        m = _CAMPO_DEL_RIPS_QUE_OBJETA.search(texto_glosa or "")
+        if m:
+            campo = re.sub(r"\s+", " ", m.group("campo")).strip().upper()
+            if campo != "RIPS":
+                # Lo que se ofrece es el RIPS; lo que precisó, el campo.
+                return f"EL RIPS (CAMPO DE {campo})"
+    return ""
 
 
 def claves_que_nombra(dictamen: str, reclamo: dict) -> list[str]:
@@ -522,6 +605,19 @@ def instruccion_para_la_ia(reclamo: dict) -> str:
     if not reclamo:
         return ""
     if reclamo.get("origen") == "observacion":
+        # 13-10-2026 (batería 9c39ebc3): cuando lo objetado es el producto del
+        # renglón, se dice cuál, con las palabras que exige el freno
+        # (`el_escrito_contesta`: una de las claves basta).
+        producto = (
+            (
+                f"LO QUE OBJETA ES EL PRODUCTO DE ESTE RENGLÓN: «{reclamo['producto']}». El "
+                "escrito tiene que nombrarlo, con sus palabras "
+                f"({', '.join(reclamo.get('claves') or [])}): hablar del servicio o de la "
+                "cobertura en general no contesta esta glosa.\n"
+            )
+            if reclamo.get("producto")
+            else ""
+        )
         return (
             "═══ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO — CONTESTÁ ESTO ═══\n"
             # Es texto de la entidad: se muestra como lo que ella alega, nunca como
@@ -531,13 +627,16 @@ def instruccion_para_la_ia(reclamo: dict) -> str:
             "ESA ES LA OBJECIÓN. El código de la glosa dice de qué familia es; esta frase "
             "dice qué discute la entidad en este servicio. No la cambies por otra parecida "
             "ni contestes solo el código.\n"
-            "1. El escrito la contesta nombrando lo que objeta con las palabras de la "
+            + producto
+            + "1. El escrito la contesta nombrando lo que objeta con las palabras de la "
             "entidad: si dice que algo está incluido en el paquete, el escrito dice si está "
             "incluido o no y por qué. Sin plantilla del banco HUS, eso va antes de citar una "
             "sola norma. Si la respuesta lleva plantilla del banco HUS, va en un solo lugar "
             "y sin un segundo encabezado «ESE HUS NO ACEPTA…»: en una glosa CL, en el "
             "párrafo de la razón clínica (el que empieza «FRENTE A LA GLOSA…»); en las "
-            "demás, en un párrafo corto justo antes del cierre, sin normas nuevas.\n"
+            "demás, en un párrafo corto justo antes del cierre que empieza «FRENTE A LA "
+            "GLOSA <código> POR <valor objetado>, …», sin normas nuevas y sin cambiar la "
+            "plantilla.\n"
             "2. Citar normas NO es contestar. Un escrito que no contesta lo que objetaron es "
             "un escrito que la entidad da por no contestado, y descuenta.\n"
             "3. Si los soportes a la vista no permiten contestarla, decilo. No contestes "

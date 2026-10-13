@@ -148,6 +148,10 @@ class TestElPromptYaNoSeContradice:
         assert "NO escribas número de contrato, ni que un contrato está vigente o vencido" in prompt
 
     def test_le_dice_que_hacer_en_vez_de_solo_prohibir(self, prompt):
-        """Una prohibición sin salida deja a la IA sin qué escribir."""
-        assert "«…FACTURADO A [VALOR FACT].»" in prompt
+        """Una prohibición sin salida deja a la IA sin qué escribir.
+
+        13-10-2026 (batería 9c39ebc3, BA-16): este prompt no trae valor
+        facturado, así que la salida termina en lo objetado y no en
+        «…FACTURADO A [VALOR FACT].», que la IA llenaba con lo objetado."""
+        assert "«…VALOR OBJETADO $ 100.000.»" in prompt
         assert "Defiende la glosa con los hechos y las normas" in prompt

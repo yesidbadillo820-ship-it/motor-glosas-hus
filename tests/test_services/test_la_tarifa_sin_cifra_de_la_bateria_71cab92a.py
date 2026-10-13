@@ -207,7 +207,7 @@ class TestElFrenoVeLaAfirmacionSinCifra:
         )
 
 
-def _servidas(Sesion, *, con_cuenta: bool) -> list[str]:
+def _servidas(Sesion, *, con_cuenta: bool, glosa: str = GLOSA_N26) -> list[str]:
     """Una entidad sin contrato en la malla: así ningún otro filtro aparta la
     TA-G01 ni la TA-G06, y lo único que decide es el freno de la tarifa."""
     from app.services.few_shot_gold import obtener_ejemplos_gold
@@ -218,7 +218,7 @@ def _servidas(Sesion, *, con_cuenta: bool) -> list[str]:
             db,
             "OTRA / SIN DEFINIR",
             "TA0801",
-            texto_glosa=GLOSA_N26,
+            texto_glosa=glosa,
             fecha_hecho=date(2026, 9, 15),
             max_ejemplos=20,
             el_motor_pone_la_cuenta=con_cuenta,
@@ -228,14 +228,29 @@ def _servidas(Sesion, *, con_cuenta: bool) -> list[str]:
     return [e["argumento"][:80] for e in ejemplos]
 
 
+# 13-10-2026 (batería 9c39ebc3, BB-1): la TA-G06 contesta una tarifa
+# «DESACTUALIZADA» y solo se sirve si la glosa habla de eso; N26 no. Para que lo
+# único que decida siga siendo el freno, la TA-G06 se mide con N26 hablando de
+# la vigencia.
+_GLOSA_PARA = {
+    "TA-G01": GLOSA_N26,
+    "TA-G06": GLOSA_N26.replace(
+        "SE APLICA LA TARIFA PACTADA",
+        "LA TARIFA FACTURADA ESTA DESACTUALIZADA, SE APLICA LA PACTADA",
+    ),
+}
+
+
 class TestElSelectorNoSirveLaPlantillaQueElFrenoBloquearia:
     @pytest.mark.parametrize("codigo", ["TA-G01", "TA-G06"])
     def test_sin_la_cuenta_del_motor_no_se_sirve(self, banco_hus, codigo):
-        assert _BANCO[codigo][:80] not in _servidas(banco_hus, con_cuenta=False)
+        glosa = _GLOSA_PARA[codigo]
+        assert _BANCO[codigo][:80] not in _servidas(banco_hus, con_cuenta=False, glosa=glosa)
 
     @pytest.mark.parametrize("codigo", ["TA-G01", "TA-G06"])
     def test_con_la_cuenta_del_motor_si_se_sirve(self, banco_hus, codigo):
-        assert _BANCO[codigo][:80] in _servidas(banco_hus, con_cuenta=True)
+        glosa = _GLOSA_PARA[codigo]
+        assert _BANCO[codigo][:80] in _servidas(banco_hus, con_cuenta=True, glosa=glosa)
 
 
 class TestElAvisoDeLaCuentaSoloCuentaCifrasDeLaCuenta:

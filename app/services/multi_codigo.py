@@ -639,8 +639,14 @@ async def _generar_seccion_codigo(
     tono: str,
     proveedores_disponibles: set[str],
     con_regla_del_auditor: bool = False,
+    fecha_hecho=None,
 ) -> str | None:
     """Genera el HTML de la sección de UN código adicional.
+
+    `fecha_hecho` (13-10-2026, batería 9c39ebc3): la fecha del servicio con que
+    se armó el código principal. Decide qué contrato regía (`get_contrato`); sin
+    ella la sección tomaba la de hoy y podía decir «FALTA LA FECHA» o nombrar un
+    contrato distinto del de la sección principal, en el mismo escrito.
 
     Devuelve None si el bloque no pudo producirse (QG sin dictamen) —
     el caller lo anota como fallido. Las excepciones suben al caller,
@@ -657,7 +663,11 @@ async def _generar_seccion_codigo(
         logger.info(f"[MULTI-CODIGO] {codigo}: plantilla curada usada (0 tokens)")
         return _wrap_seccion_html(codigo, texto)
 
-    from app.services.glosa_ia_prompts import build_user_prompt, get_system_prompt
+    from app.services.glosa_ia_prompts import (
+        build_user_prompt,
+        como_ofrecer_el_soporte,
+        get_system_prompt,
+    )
 
     # El valor de ESTE código, si el texto lo dice sin ambigüedad. Si no, se
     # queda el de siempre (el de toda la glosa): no se inventa un reparto.
@@ -669,8 +679,63 @@ async def _generar_seccion_codigo(
             f"(el valor global de la glosa es {valor_objetado})"
         )
 
+    # El pedazo de la glosa que le toca a ESTE código ("" si no se sabe dónde
+    # termina): de ahí salen su regla, su documento y su CUPS.
+    _tramo = ""
+    try:
+        _tramo = tramo_del_codigo(texto_glosa, codigo, todos_los_codigos)
+    except Exception as e:  # noqa: BLE001 — sin pedazo, la glosa entera, como antes
+        logger.debug(f"[MULTI-CODIGO] {codigo}: pedazo de la glosa no leído: {e}")
+
+    # 09-10-2026 (revisión de la batería 1775d4c6): el cobro doble o la
+    # diferencia de cantidades que precisa la entidad en ESTA causal va en su
+    # sección, con la misma regla que recibe el código principal. 13-10-2026
+    # (batería 9c39ebc3, EF-5): se calcula antes del system prompt, que con ella
+    # deja de pedir que se le cargue la prueba a la entidad.
+    _regla = ""
+    if con_regla_del_auditor:
+        try:
+            from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
+
+            _regla = regla_del_caso_que_decide_el_auditor(_tramo or texto_glosa, codigo)
+        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no calculada: {e}")
+    # 13-10-2026 (batería 9c39ebc3, BB-4, N24-1): el documento que la entidad ya
+    # nombró en ESTA causal. Solo de su pedazo: el de otra causal es otro.
+    _documento = ""
+    if _tramo:
+        try:
+            from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
+
+            _documento = documento_que_ya_preciso(_tramo)
+        except Exception as e:  # noqa: BLE001 — sin el documento, como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: documento no leído: {e}")
+    # 13-10-2026 (batería 9c39ebc3, EF-14): el CUPS de ESTA causal. El #942 lo
+    # arregló solo en la principal, y el SO0801 de N24 recibía «NO hay CUPS
+    # confiable». Con la misma guarda: el pedazo manda solo si trae su propio
+    # renglón («CUPS x - servicio - Valor objetado»); en una tabla con el CUPS
+    # antes del código, termina con el CUPS del renglón siguiente.
+    _cups_sec = ""
+    if _tramo:
+        try:
+            from app.utils.parsers_glosa import (
+                _extraer_cups_servicio as _cups_del_pedazo,
+                _servicio_del_renglon_del_concepto as _renglon_del_pedazo,
+            )
+
+            if _renglon_del_pedazo(_tramo):
+                _cups_sec = (_cups_del_pedazo(_tramo, "") or ("", ""))[0] or ""
+        except Exception as e:  # noqa: BLE001 — sin CUPS, como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: CUPS del pedazo no leído: {e}")
+
     prefijo = codigo[:2].upper()
-    system_prompt = get_system_prompt(prefijo=prefijo, eps=eps)
+    system_prompt = get_system_prompt(
+        prefijo=prefijo,
+        eps=eps,
+        fecha_hecho=fecha_hecho,
+        regla_del_caso=bool(_regla),
+        documento_que_precisa=_documento,
+    )
     # 30-09-2026 (GL-4683) — si la factura no tiene ningún soporte a la vista,
     # este código también lo sabe (ver `anexos_soportes.aviso_de_expediente_vacio`).
     # Esta sección no lleva PDF para lectura directa: solo cuenta el texto.
@@ -679,7 +744,10 @@ async def _generar_seccion_codigo(
         from app.services.anexos_soportes import aviso_de_expediente_vacio
 
         _aviso_vacio = aviso_de_expediente_vacio(
-            str(numero_factura or ""), hay_documentos=bool((contexto_pdf or "").strip())
+            str(numero_factura or ""),
+            hay_documentos=bool((contexto_pdf or "").strip()),
+            regla_del_caso=bool(_regla),
+            documento_que_precisa=_documento,
         )
         if _aviso_vacio:
             system_prompt = system_prompt + "\n\n" + _aviso_vacio
@@ -698,20 +766,9 @@ async def _generar_seccion_codigo(
             logger.debug(f"[MULTI-CODIGO] {codigo}: servidor no consultado: {e}")
     _sin_soporte_alguno = not (contexto_pdf or "").strip() and not _en_el_servidor
 
-    # 09-10-2026 (revisión de la batería 1775d4c6): el cobro doble o la
-    # diferencia de cantidades que precisa la entidad en ESTA causal va en su
-    # sección, con la misma regla que recibe el código principal.
-    if con_regla_del_auditor:
-        try:
-            from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
-
-            _regla = regla_del_caso_que_decide_el_auditor(
-                tramo_del_codigo(texto_glosa, codigo, todos_los_codigos) or texto_glosa, codigo
-            )
-            if _regla:
-                system_prompt = system_prompt + "\n\n" + _regla
-        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
-            logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no inyectada: {e}")
+    # La regla del caso (calculada arriba), en el mismo lugar de siempre.
+    if _regla:
+        system_prompt = system_prompt + "\n\n" + _regla
 
     # Cláusulas literales del contrato filtradas por la familia del código
     # ADICIONAL (no la del principal) — el QG también las necesita para no
@@ -742,6 +799,12 @@ async def _generar_seccion_codigo(
         clausulas_contrato=clausulas,
         sin_soportes=bool(_aviso_vacio),
         soportes_en_el_servidor=_en_el_servidor,
+        cups_verificado=_cups_sec or None,
+        regla_del_caso=bool(_regla),
+        documento_que_precisa=_documento,
+        # La misma fecha del servicio del código principal: con ella, el mismo
+        # contrato (o la misma nota de que no regía) en las dos secciones.
+        fecha_hecho=fecha_hecho,
     ) + construir_bloque_instruccion_adicional(
         codigo=codigo,
         codigo_principal=codigo_principal,
@@ -848,8 +911,9 @@ async def _generar_seccion_codigo(
                         ),
                         "sugerencia": (
                             "No digas que un documento está, reposa, consta o se adjuntó: "
-                            "nadie lo ha visto. Contesta con lo que sí está en el caso y pide "
-                            "a la entidad que precise qué soporte y qué folio echa de menos."
+                            "nadie lo ha visto. Contesta con lo que sí está en el caso y "
+                            + como_ofrecer_el_soporte(bool(_regla), _documento)
+                            + "."
                         ),
                     }
                 ]
@@ -928,6 +992,7 @@ async def generar_secciones_adicionales(
     tono: str = "conciliador",
     proveedores_disponibles: set[str] | None = None,
     con_regla_del_auditor: bool = False,
+    fecha_hecho=None,
 ) -> tuple[str, list[str]]:
     """Genera las secciones HTML de todos los códigos adicionales.
 
@@ -958,6 +1023,7 @@ async def generar_secciones_adicionales(
                 tono=tono,
                 proveedores_disponibles=proveedores_disponibles or set(),
                 con_regla_del_auditor=con_regla_del_auditor,
+                fecha_hecho=fecha_hecho,
             )
         except Exception as e:
             logger.warning(f"[MULTI-CODIGO] {codigo}: falló la sección adicional: {e}")

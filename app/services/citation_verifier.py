@@ -601,6 +601,49 @@ def _como_fecha(valor):
     return None
 
 
+# 13-10-2026 (batería 9c39ebc3, DER-3) — LA NORMA DEROGADA SE MIRA EN EL
+# ESCRITO, NO EN LO QUE ESCRIBE EL MOTOR.
+#
+# La tabla «📎 RELACIÓN DE SOPORTES» la arma el motor: sus filas nombran la
+# Res. 948/2026 (RIPS) y la Res. 2335/2023 (estancia, diagnóstico,
+# procedimientos), y no llega a DGH (`exportar_dgh` corta ahí). Daban por
+# explicada la Res. 2275 o la 3047 que el escrito citaba pelada; y como la
+# tabla siempre está cuando hay fecha del RIPS (el RIPS sale del mismo índice),
+# con la atención en junio el escrito salía LISTO. Es la misma marca con que la
+# red de la norma derogada separa el escrito de la tabla desde el 29-09
+# (`glosa_service._MARCA_DE_LA_TABLA_DE_SOPORTES`). La tabla termina donde
+# empieza la sección de otro código (`multi_codigo._wrap_seccion_html`), que sí
+# es escrito.
+_MARCA_DE_LA_TABLA_DE_SOPORTES = "📎 RELACIÓN DE SOPORTES"
+_FIN_DE_LA_TABLA_DE_SOPORTES = re.compile(r"═══|ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA", re.IGNORECASE)
+# El paréntesis que dice hasta cuándo rigió la norma: el que le pone la red
+# (`glosa_service._NORMAS_DEROGADAS_SIN_REGLA`) o uno igual escrito por la IA.
+# Con la atención desde la derogatoria no explica nada: dice que la norma no
+# rige para este servicio, y el escrito se apoya en ella.
+_REGLA_DE_LA_FECHA = re.compile(
+    r"\(\s*VIGENTE\s+PARA\s+SERVICIOS\s+ANTERIORES\s+AL\b[^()]*\)", re.IGNORECASE
+)
+
+
+def _en_blanco(texto: str, tramos) -> str:
+    """El texto con esos tramos en blanco: las posiciones no se corren."""
+    for ini, fin in tramos:
+        texto = texto[:ini] + " " * (fin - ini) + texto[fin:]
+    return texto
+
+
+def _tramos_de_la_tabla_de_soportes(texto: str) -> list[tuple[int, int]]:
+    """Dónde va la tabla de soportes del motor en el texto sin HTML."""
+    tramos: list[tuple[int, int]] = []
+    ini = texto.find(_MARCA_DE_LA_TABLA_DE_SOPORTES)
+    while ini != -1:
+        fin_m = _FIN_DE_LA_TABLA_DE_SOPORTES.search(texto, ini)
+        fin = fin_m.start() if fin_m else len(texto)
+        tramos.append((ini, fin))
+        ini = texto.find(_MARCA_DE_LA_TABLA_DE_SOPORTES, fin)
+    return tramos
+
+
 def _quitar_html(s: str) -> str:
     """El texto del escrito, un renglón de pantalla por renglón.
 
@@ -2111,7 +2154,7 @@ _FORMA_CUM = re.compile(r"^\d{4,9}-\d{1,3}$")
 _FORMA_CUPS = re.compile(r"^[0-9A-Z]{6}(?:[A-Z]\d{0,2}|-\d{2})?$", re.IGNORECASE)
 
 
-def _verificar_cups(texto: str, issues: list[dict]) -> None:
+def _verificar_cups(texto: str, issues: list[dict], evidencia: Optional[str] = None) -> None:
     """Marca los CUPS que el dictamen cita y no existen en el catálogo.
 
     Caso real 19-08-2026, factura HUS468334: el dictamen decía «Servicio
@@ -2123,17 +2166,30 @@ def _verificar_cups(texto: str, issues: list[dict]) -> None:
     Un CUPS es de lo primero que la EPS cruza contra su sistema. Uno inventado
     en un documento radicado tumba la defensa entera, aunque el argumento
     jurídico sea correcto.
+
+    13-10-2026 (batería 9c39ebc3, N12-2): el CUPS que la entidad escribió en
+    el renglón de su propia glosa existe para ella, aunque la tabla del motor
+    no lo traiga (el 895100). `evidencia` trae el texto de la glosa; de ahí sale
+    ese código, y solo ese (`cups_que_escribio_la_entidad`).
     """
     try:
         from app.services.cups_soat_service import buscar_cups, descripcion_cups
     except Exception:  # pragma: no cover - sin catálogo no se inventa un fallo
         return
+    try:
+        from app.utils.parsers_glosa import cups_que_escribio_la_entidad
+
+        del_renglon = cups_que_escribio_la_entidad(evidencia or "")
+    except Exception:  # pragma: no cover - sin el renglón, se revisa como siempre
+        del_renglon = ""
 
     revisados: set[str] = set()
     for cups in PAT_CUPS.findall(texto or ""):
         if cups in revisados:
             continue
         revisados.add(cups)
+        if del_renglon and cups.upper() == del_renglon:
+            continue
         try:
             existe = bool(descripcion_cups(cups)) or bool(buscar_cups(cups, limite=1))
         except Exception:  # pragma: no cover
@@ -2438,6 +2494,19 @@ def _verificar_afirmaciones_documentales(
     except Exception:  # pragma: no cover - sin el extractor no se inventa un fallo
         return
 
+    # 13-10-2026 (batería 9c39ebc3, BB-4): si la glosa ya nombra el documento que
+    # falta, la sugerencia no pide que la entidad lo precise. Va al segundo
+    # intento de la IA, y la orden no puede volver a entrar por aquí. Sin soporte
+    # leído, lo que se tuvo a la vista (`evidencia`) es el texto de la glosa.
+    # Solo se pregunta cuando hay hallazgo: con soportes leídos no lo hay.
+    def _ya_lo_preciso() -> bool:
+        try:
+            from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
+
+            return bool(documento_que_ya_preciso(evidencia or ""))
+        except Exception:  # noqa: BLE001 — sin saberlo, la sugerencia de siempre
+            return False
+
     # 01-10-2026 (aprobado por Yesid): la lista de documentos que la factura
     # «incorpora» (la plantilla SO-G02), sin un solo soporte leído. Antes solo
     # salía de casualidad, por la palabra «REGISTRO» del renglón (VII).
@@ -2456,8 +2525,14 @@ def _verificar_afirmaciones_documentales(
                 ),
                 "sugerencia": (
                     "Diga lo que el hospital sí puede probar —la validación del Ministerio "
-                    "(CUV) acredita la recepción del expediente— y exija a la entidad que "
-                    "precise qué documento y qué folio echa de menos."
+                    "(CUV) acredita la recepción del expediente— y "
+                    + (
+                        "ofrezca por su nombre el documento que la entidad echa de menos: "
+                        "ella ya lo precisó."
+                        if _ya_lo_preciso()
+                        else "exija a la entidad que precise qué documento y qué folio echa "
+                        "de menos."
+                    )
                 ),
             }
         )
@@ -2467,6 +2542,38 @@ def _verificar_afirmaciones_documentales(
         return
 
     plural = len(afirmaciones) > 1
+    # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+    # RIPS»). Si lo que se afirma es lo que dice el RIPS, el aviso lo nombra a él
+    # y no a la historia clínica, y la salida es la aprobada el 30-09: ofrecerlo
+    # sin decir qué contiene. `documento` le dice lo mismo al segundo intento.
+    try:
+        from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+
+        del_rips = solo_afirma_lo_que_dice_el_rips(texto or "", evidencia)
+    except Exception:  # noqa: BLE001 — sin saberlo, el aviso de siempre
+        del_rips = False
+    if del_rips:
+        issues.append(
+            {
+                "tipo": "AFIRMACION_SIN_SOPORTE",
+                "severidad": "ALTA",
+                "cita": afirmaciones[0][:160],
+                "documento": "rips",
+                "detalle": (
+                    "El dictamen afirma lo que dice el RIPS —su estructura, sus campos o lo "
+                    "que registra—, pero en este análisis NO se leyó ningún soporte: el RIPS no "
+                    "le llegó a la IA. El hospital estaría certificando ante la entidad el "
+                    "contenido de un archivo que nadie abrió"
+                    + (f" ({len(afirmaciones)} frases)." if plural else ".")
+                ),
+                "sugerencia": (
+                    "Adjunte el RIPS y vuelva a analizar —así la afirmación queda "
+                    "respaldada—, o redacte sin afirmar su contenido: ofrezca el RIPS de la "
+                    "factura para que la entidad lo verifique, sin decir qué dice."
+                ),
+            }
+        )
+        return
     issues.append(
         {
             "tipo": "AFIRMACION_SIN_SOPORTE",
@@ -2480,8 +2587,14 @@ def _verificar_afirmaciones_documentales(
             ),
             "sugerencia": (
                 "Adjunte el soporte y vuelva a analizar —así la afirmación queda "
-                "respaldada—, o redacte sin afirmar contenido: pida a la EPS que "
-                "precise qué echa de menos y ofrezca el documento, sin decir qué dice."
+                "respaldada—, o redacte sin afirmar contenido: "
+                + (
+                    "ofrezca por su nombre el documento que la entidad echa de menos (ella "
+                    "ya lo precisó), sin decir qué dice."
+                    if _ya_lo_preciso()
+                    else "pida a la EPS que precise qué echa de menos y ofrezca el documento, "
+                    "sin decir qué dice."
+                )
             ),
         }
     )
@@ -2552,9 +2665,12 @@ def _verificar_documentos_no_recibidos(
 #
 # (nombre para el auditor, cómo se nombra en el dictamen, huella en el texto real)
 DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
+    # 13-10-2026 (batería 9c39ebc3, N18-2): «ARTÍCULO 57 DE LA LEY 1438 DE 2011,
+    # QUE REGULA EL TRÁMITE DE GLOSAS Y LA CARGA PROBATORIA» es lo mismo dicho
+    # con otra palabra.
     (
         "la carga de la prueba",
-        r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA",
+        r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA|CARGA\s+PROBATORIA",
         r"carga de la prueba|probatori|onus probandi",
     ),
     (
@@ -2618,11 +2734,14 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
     # paso no es decir que el artículo las regula: «no exigir documentos no
     # previstos en el manual único de glosas» (#2694) ya tiene su tema, y «los
     # soportes de las facturas para evitar glosas» no le atribuye eso.
+    #
+    # 13-10-2026 (batería 9c39ebc3): también «LOS TRÁMITES DE GLOSA» (N08-2) y
+    # «LOS PLAZOS … EN GLOSAS» (N12-1). Las dos le atribuían el trámite al 56.
     (
         "el trámite de las glosas",
-        r"^\s*(?:(?:EL|LA|LOS|LAS)\s+)?(?:TR[ÁA]MITE|PROCEDIMIENTOS?|PRESENTACI[ÓO]N|"
+        r"^\s*(?:(?:EL|LA|LOS|LAS)\s+)?(?:TR[ÁA]MITES?|PROCEDIMIENTOS?|PRESENTACI[ÓO]N|"
         r"FORMULACI[ÓO]N|RESPUESTAS?|PLAZOS?|T[ÉE]RMINOS?|MANUAL|CAUSALES?|LEVANTAMIENTO|"
-        r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A)\s+(?:LAS?\s+)?GLOSAS?\b",
+        r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A|EN)\s+(?:LAS?\s+)?GLOSAS?\b",
         r"glosa",
     ),
 )
@@ -2634,12 +2753,19 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
 # Mismo tipo de agujero que el del conector comido: la defensa existía y una
 # palabra de menos la dejaba pasar. Se agregan los verbos que aparecieron en
 # los dictámenes reales (IMPONE, FIJA, OTORGA, EXIGE, OBLIGA...).
+#
+# 13-10-2026 (batería 9c39ebc3): el mismo agujero, con otros verbos. N19-3
+# escribió «DECRETO 4747 DE 2007 ARTÍCULO 22, QUE PROHÍBE… EXIGIR SOPORTES
+# ADICIONALES» (eso lo dice el 21), N18-2 «ARTÍCULO 57…, QUE REGULA… LA CARGA
+# PROBATORIA», N08-2 y N13-2 «ARTÍCULO 56, QUE REGLAMENTA EL TRÁMITE DE GLOSAS».
+# Ninguno tuvo aviso. Solo marca: no reescribe nada.
 _VERBOS_DE_ATRIBUCION = (
     r"ESTABLECE|ESTABLECEN|DISPONE|DISPONEN|SEÑALA|SENALA|CONSAGRA|INDICA|"
     r"IMPONE|IMPONEN|FIJA|FIJAN|OTORGA|OTORGAN|EXIGE|EXIGEN|OBLIGA|OBLIGAN|"
     r"GARANTIZA|GARANTIZAN|FACULTA|AUTORIZA|RECONOCE|ATRIBUYE|CONFIERE|"
     r"PRECEPT[ÚU]A|PREV[ÉE]|CONTEMPLA|ORDENA|DETERMINA|ESTIPULA|REZA|"
-    r"PRESCRIBE|CONFORME\s+AL\s+CUAL|SEG[ÚU]N\s+EL\s+CUAL"
+    r"PRESCRIBE|CONFORME\s+AL\s+CUAL|SEG[ÚU]N\s+EL\s+CUAL|"
+    r"PROH[ÍI]BEN?|REGLAMENTAN?|REGULAN?|REAFIRMAN?"
 )
 
 _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"
@@ -2754,6 +2880,26 @@ def _lo_que_se_le_atribuye(contenido: str) -> str:
     return despues_del_inciso or " ".join(p for p in partes[1:] if p).strip()
 
 
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-04). «LEY 1438 DE
+# 2011, ARTÍCULOS 56 Y 57, QUE REGULAN EL TRÁMITE DE LAS GLOSAS» le atribuye el
+# tema a los dos artículos juntos, y el 57 sí lo trata; la red acusaba al 56 solo
+# (con «ESTABLECEN» ya pasaba antes de los verbos del 13-10). Si entre el artículo
+# y el verbo se nombra otro artículo («Y 57», «Y EL ARTÍCULO 57»), el tema se
+# busca en todos los citados juntos. Si ese otro es de otra norma, no hay con qué
+# comparar y no se acusa. Solo marca: no reescribe nada.
+_RE_LISTA_DE_ARTICULOS = re.compile(r"^\s*((?:(?:,|\bY\b|\bE\b)\s*\d{1,4}\b\s*)+)", re.IGNORECASE)
+_RE_OTRO_ARTICULO = re.compile(r"\b(?:ART[ÍI]?CULOS?|ARTS?)\.?\s*(\d{1,4})\b", re.IGNORECASE)
+_RE_OTRA_NORMA = re.compile(r"\b(?:" + _NORMAS_CITABLES + r")\b", re.IGNORECASE)
+
+
+def _otros_articulos_citados(entre: str) -> list[str]:
+    """Los artículos que se citan junto con el primero, en lo que va de él (o de
+    la norma, si el artículo va primero) al verbo."""
+    lista = _RE_LISTA_DE_ARTICULOS.match(entre or "")
+    otros = re.findall(r"\d{1,4}", lista.group(1)) if lista else []
+    return otros + _RE_OTRO_ARTICULO.findall(entre or "")
+
+
 def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int:
     """Revisa que lo que el dictamen le atribuye a un artículo sea suyo.
 
@@ -2762,23 +2908,33 @@ def _verificar_atribuciones(texto: str, issues: list[dict], normas: dict) -> int
     """
     revisadas = 0
     vistas: set[str] = set()
-    candidatas: list[tuple[str, str, str, str, str]] = []
+    candidatas: list[tuple[str, str, str, str, str, str]] = []
+    # Lo que va del artículo (o del año de la norma, si el artículo va primero)
+    # al verbo: ahí se nombran los demás artículos citados juntos (R2-04).
     for m in PAT_ATRIBUCION_ART_PRIMERO.finditer(texto):
         art, tipo, numero, anio, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
     for m in PAT_ATRIBUCION_NORMA_PRIMERO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
     for m in PAT_ATRIBUCION_NORMA_ART_PEGADO.finditer(texto):
         tipo, numero, anio, art, contenido = m.groups()
-        candidatas.append((art, tipo, numero, anio, contenido))
+        candidatas.append((art, tipo, numero, anio, contenido, texto[m.end(4) : m.start(5)]))
 
-    for art, tipo, numero, anio, contenido in candidatas:
+    for art, tipo, numero, anio, contenido, entre in candidatas:
         if len(anio) == 2:
             anio = "20" + anio if int(anio) < 50 else "19" + anio
         real = _texto_real_del_articulo(tipo, numero, anio, art, normas)
         if real is None:
             continue  # sin texto real no hay con qué comparar: otras redes lo miran
+        otros = [a for a in _otros_articulos_citados(entre) if a != art]
+        if otros:
+            if _RE_OTRA_NORMA.search(entre):
+                continue  # citado junto con otra norma: no hay con qué comparar
+            reales = [_texto_real_del_articulo(tipo, numero, anio, a, normas) for a in otros]
+            if any(r is None for r in reales):
+                continue
+            real = " ".join([real, *reales])
         revisadas += 1
         real_norm = _normalizar(real)
         atribuido = _lo_que_se_le_atribuye(contenido)
@@ -2896,6 +3052,14 @@ def verificar_citas(
         }
 
     texto = _quitar_html(dictamen_html)
+    # La norma derogada se mira en el escrito, sin la tabla de soportes del
+    # motor (13-10-2026, DER-3: ver `_MARCA_DE_LA_TABLA_DE_SOPORTES`). Los
+    # tramos quedan en blanco, así las posiciones siguen siendo las de `texto`.
+    _tabla_de_soportes = _tramos_de_la_tabla_de_soportes(texto)
+    _escrito = _en_blanco(texto, _tabla_de_soportes)
+    _escrito_sin_la_regla = _en_blanco(
+        _escrito, [r.span() for r in _REGLA_DE_LA_FECHA.finditer(_escrito)]
+    )
 
     # 1. Verificar Resoluciones / Decretos / Leyes / Acuerdos / Circulares
     for pat, tipo_label in (
@@ -2951,15 +3115,11 @@ def verificar_citas(
                     # se prestó mientras la norma regía, citarla puede ser lo
                     # correcto. Quien sabe la fecha del servicio es el gestor,
                     # así que se le avisa y él decide.
-                    _nota = (normas[clave].get("derogada_por") or "").strip()
-                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
-                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
-                    # recepción del día salieron 21 avisos por la Res. 2275 de
-                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
-                    # ya explica deja de leerlos todos. Se exige que el
-                    # dictamen nombre la sucesora, no solo que hable de fechas.
-                    if _nota and _norma_sucesora_ya_nombrada(_nota, texto):
+                    # 13-10-2026 (DER-3): la que nombra la tabla de soportes la
+                    # escribió el motor, con su regla de fecha al lado.
+                    if any(a <= m.start() < b for a, b in _tabla_de_soportes):
                         continue
+                    _nota = (normas[clave].get("derogada_por") or "").strip()
                     # 05-10-2026 (GL-4917 y GL-4918, HUS0000549506; aprobado
                     # por Yesid: «NO LISTO para radicar»). El escrito fundó la
                     # cobertura en la Res. 2641 de 2024, derogada desde el
@@ -2970,10 +3130,25 @@ def verificar_citas(
                     # hay duda que dejarle al gestor.
                     _desde = _como_fecha(normas[clave].get("derogada_desde"))
                     _primer_dia = _como_fecha(primer_dia_del_servicio)
+                    _ya_no_regia = bool(_desde and _primer_dia and _primer_dia >= _desde)
+                    # 13-10-2026 (DER-3): con la atención desde la derogatoria,
+                    # el paréntesis «(VIGENTE PARA SERVICIOS ANTERIORES AL …)»
+                    # no explica la cita ni la rebate: dice que la norma no rige
+                    # para este servicio. Sin fecha, o con una anterior, sí la
+                    # explica, como antes.
+                    _leido = _escrito_sin_la_regla if _ya_no_regia else _escrito
+                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
+                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
+                    # recepción del día salieron 21 avisos por la Res. 2275 de
+                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
+                    # ya explica deja de leerlos todos. Se exige que el
+                    # dictamen nombre la sucesora, no solo que hable de fechas.
+                    if _nota and _norma_sucesora_ya_nombrada(_nota, _leido):
+                        continue
                     _la_rebate = bool(
-                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(texto, m.start(), m.end()))
+                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(_leido, m.start(), m.end()))
                     )
-                    if _desde and _primer_dia and _primer_dia >= _desde and not _la_rebate:
+                    if _ya_no_regia and not _la_rebate:
                         issues.append(
                             {
                                 "tipo": "NORMA_DEROGADA",
@@ -3457,7 +3632,7 @@ def verificar_citas(
             )
 
     # 6. Códigos CUPS que no existen en el catálogo oficial.
-    _verificar_cups(texto, issues)
+    _verificar_cups(texto, issues, evidencia)
     total_citas += len(PAT_CUPS.findall(texto))
 
     # 7. Folios que el dictamen afirma y que no están en el expediente leído.

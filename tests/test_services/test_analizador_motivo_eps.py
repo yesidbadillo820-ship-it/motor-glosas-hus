@@ -35,7 +35,10 @@ class TestExtraerPuntos:
         t = "FALTA HISTORIA CLINICA Y NO SE ANEXÓ AUTORIZACION"
         d = extraer_puntos_eps(t)
         assert any("HISTORIA" in s for s in d["soportes_faltantes"])
-        assert any("AUTORIZ" in s for s in d["soportes_faltantes"])
+        # 13-10-2026 (batería 9c39ebc3, N12): la autorización ya no va como
+        # soporte faltante: ese punto manda refutar con la historia clínica, y
+        # una autorización no se refuta así.
+        assert not any("AUTORIZ" in s for s in d["soportes_faltantes"])
 
     def test_devolucion(self):
         t = "SE EXIGE LA DEVOLUCION DEL VALOR PAGADO"

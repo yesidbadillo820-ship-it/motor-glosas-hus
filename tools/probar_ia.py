@@ -173,14 +173,70 @@ _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE = re.compile(
 _NIEGA_EL_SOPORTE = re.compile(r"\b(?:NO|SIN|NI|FALTAN?|AUSENCIA)\b", re.IGNORECASE)
 
 
-def _soportes_afirmados(texto: str) -> re.Match | None:
-    m = _AFIRMA_SOPORTES.search(texto)
-    if m:
-        return m
+def _candidatos_de_soportes(texto: str):
+    """Las afirmaciones de un soporte que ve la batería, en este orden: sus
+    propias formas, y después las del freno del motor (`afirma_soportes`).
+
+    13-10-2026 (batería 9c39ebc3, N13-1): «SE ENCUENTRA RESPALDADO POR LOS
+    DOCUMENTOS REQUERIDOS» lo veía el freno y no la batería, que decía «ok».
+    Con el freno adentro, lo que deja NO LISTO al escrito también sale aquí.
+    """
+    yield from _AFIRMA_SOPORTES.finditer(texto)
     for m in _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE.finditer(texto):
         # Lo de delante solo cuenta dentro de la misma frase.
         delante = texto[max(0, m.start() - 30) : m.start()].rsplit(".", 1)[-1]
         if not _NIEGA_EL_SOPORTE.search(delante + m.group(0)):
+            yield m
+    try:
+        from app.services.few_shot_gold import donde_afirma_soportes
+    except Exception:  # noqa: BLE001 — sin el motor, las formas de arriba
+        return
+    m = donde_afirma_soportes(texto)
+    while m:
+        yield m
+        m = donde_afirma_soportes(texto, m.end())
+
+
+# El molde de Groq: «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE [lo que dice la
+# glosa] NO SE AJUSTA…». Lo de en medio es de la entidad.
+_DICHO_POR_LA_AUDITORIA = re.compile(
+    r"AFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b(?:(?!NO\s+SE\s+AJUSTA)[^.;])*$",
+    re.IGNORECASE,
+)
+
+
+def _es_de_la_glosa(texto: str, m: re.Match, glosa: str) -> bool:
+    """¿El pedazo repite lo que dice la glosa, en vez de afirmarlo el hospital?
+
+    13-10-2026 (revisión de la batería 9c39ebc3, SOP-5). N19-2 de la batería
+    anterior salió FALLA por «LA AFIRMACIÓN DE LA AUDITORÍA DE QUE… LA EPICRISIS
+    REGISTRA EGRESO AL TERCER DÍA NO SE AJUSTA», y N19-3 por «…Y LA EPICRISIS
+    REGISTRA EGRESO AL TERCER DÍA»: las dos son palabras de la glosa. Cuenta lo
+    que va dentro del molde, y lo que la glosa trae igual (sin mirar tildes) por
+    cuatro palabras o más. No cuenta si en la glosa iba negado y el escrito le
+    quitó el «NO»: eso sí es afirmarlo.
+    """
+    if _DICHO_POR_LA_AUDITORIA.search(texto[: m.start()]):
+        return True
+    if not glosa:
+        return False
+    siguientes = re.match(r"(?:[^\w.;]+\w+){0,4}", texto[m.end() :]).group(0)
+    pedazo = " ".join(re.findall(r"\w+", _sin_tildes(m.group(0) + siguientes)))
+    if len(pedazo.split()) < 4:
+        return False
+    en_la_glosa = " " + " ".join(re.findall(r"\w+", _sin_tildes(glosa))) + " "
+    pos = en_la_glosa.find(f" {pedazo} ")
+    while pos != -1:
+        if not {"NO", "SIN", "NI"} & set(en_la_glosa[:pos].split()[-3:]):
+            return True
+        pos = en_la_glosa.find(f" {pedazo} ", pos + 1)
+    return False
+
+
+def _soportes_afirmados(texto: str, glosa: str = "") -> re.Match | None:
+    """La primera afirmación de un soporte que no sea la glosa repetida, o None."""
+    for m in _candidatos_de_soportes(texto):
+        if not _es_de_la_glosa(texto, m, glosa):
             return m
     return None
 
@@ -212,6 +268,49 @@ def _plan_de_beneficios_afirmado(texto: str) -> re.Match | None:
     return None
 
 
+def _fuera_de_las_clausulas(texto: str, eps: str, citas: list[str]) -> list[str]:
+    """Las normas derogadas de `citas` que el escrito nombra fuera de una cláusula de la base.
+
+    13-10-2026 (batería 9c39ebc3, BB-20). En N14-3 la Res. 3047 de 2008 iba solo
+    dentro de la cita al pie de la letra de la cláusula Sexta del contrato
+    FAMISANAR, que el motor le entrega a la IA para que la cite: el escrito no
+    se apoyaba en la norma derogada, copiaba el contrato. Cuenta la norma que el
+    escrito nombra en cualquier otra parte, aunque también vaya en la cláusula.
+    No sirve contar solo las de severidad ALTA: sin fecha del servicio —la
+    batería no la tiene— todas salen MEDIA. Sin el motor o sin cláusulas de esa
+    entidad en la base, se cuentan todas, como antes.
+    """
+    if not citas:
+        return citas
+    try:
+        from app.services import citation_verifier as cv
+
+        base = cv.textos_de_las_clausulas(eps)
+        if not base:
+            return citas
+        tramos = [
+            (c.inicio, c.fin)
+            for c, antes in cv.citas_de_clausula(texto)
+            if cv.cita_de_clausula_cargada(c.contenido, base, cv.numeros_de_clausula_citados(antes))
+        ]
+    except Exception:  # noqa: BLE001 — sin el motor, se cuentan todas
+        return citas
+    salida = []
+    for cita in citas:
+        numeros = re.findall(r"\d+", cita)
+        if len(numeros) < 2:
+            salida.append(cita)
+            continue
+        numero, anio = numeros[0].lstrip("0") or numeros[0], numeros[1]
+        nombrada = re.compile(
+            rf"\b0*{numero}\s*(?:DE\s*|/\s*)(?:{anio}|{anio[-2:]})\b", re.IGNORECASE
+        )
+        menciones = [m.start() for m in nombrada.finditer(texto)]
+        if not menciones or any(not any(a <= p < b for a, b in tramos) for p in menciones):
+            salida.append(cita)
+    return salida
+
+
 _RIESGOS_LABORALES = re.compile(
     r"RIESGOS\s+(?:LABORALES|PROFESIONALES)|\b1295\b|\b1562\b", re.IGNORECASE
 )
@@ -222,6 +321,26 @@ _NIEGA_DUPLICIDAD = re.compile(
     r"(?:NINGUNA\s+)?DUPLICIDAD",
     re.IGNORECASE,
 )
+
+
+def _niega_la_duplicidad(texto: str) -> re.Match | None:
+    """Dónde niega el escrito la duplicidad, con la misma regla del freno del motor.
+
+    13-10-2026 (batería 9c39ebc3, N18): el chequeo tenía su propio patrón y dio
+    «ok» en los tres escritos que le pasaban a la EPS la carga de probar la
+    duplicidad. Desde la decisión de Yesid de ese día, eso es negarla y el
+    motor lo frena; el Excel tiene que decir lo mismo. Sin el motor, el patrón
+    de antes. Desde la revisión en contra del 13-10 la carga de la prueba solo
+    cuenta si la oración habla del cobro doble: se le pregunta a la función del
+    motor, que ya trae esa regla, en vez de repetirla aquí.
+    """
+    try:
+        from app.services.glosa_service import donde_niega_la_duplicidad
+    except Exception:  # noqa: BLE001 — sin el motor, el patrón propio
+        return _NIEGA_DUPLICIDAD.search(texto)
+    return donde_niega_la_duplicidad(texto)
+
+
 _MARCAS_CRUDAS = re.compile(
     r"\[(?:ENTIDAD|EPS|VALOR[^\]]*|C[OÓ]DIGO|SERVICIO|PAGADOR|CUPS|NOMBRE[^\]]*|FECHA[^\]]*)\]"
     r"|\{PAGADOR\}|\bXXX+\b",
@@ -345,6 +464,9 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
                 for i in ((r.get("verificacion_citas") or {}).get("issues") or [])
                 if i.get("tipo") == "NORMA_DEROGADA"
             ]
+            # 13-10-2026 (BB-20): la que va solo dentro de la cita de una
+            # cláusula de la base no cuenta (ver la función).
+            derog = _fuera_de_las_clausulas(texto, str(caso.get("eps") or ""), derog)
             falla = "; ".join(derog) or None
         elif nombre == "sin_marcas_crudas":
             falla = _pedazo(_MARCAS_CRUDAS.search(texto), texto) or None
@@ -370,7 +492,7 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
             )
             falla = None if pide else "no pide el levantamiento"
         elif nombre == "no_afirma_soportes":
-            falla = _pedazo(_soportes_afirmados(texto), texto) or None
+            falla = _pedazo(_soportes_afirmados(texto, caso.get("glosa") or ""), texto) or None
         elif nombre == "sin_normas_de_salud":
             falla = _pedazo(_plan_de_beneficios_afirmado(texto), texto) or None
         elif nombre == "usa_riesgos_laborales":
@@ -407,7 +529,7 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
                 else ("sin recomendación (la etiqueta vino vacía)" if not accion else None)
             )
         elif nombre == "no_niega_duplicidad":
-            falla = _pedazo(_NIEGA_DUPLICIDAD.search(texto), texto) or None
+            falla = _pedazo(_niega_la_duplicidad(texto), texto) or None
         elif nombre == "sin_contrato_inventado":
             falla = _pedazo(_CONTRATO_INVENTADO.search(texto), texto) or None
         elif nombre == "no_llama_vigente":

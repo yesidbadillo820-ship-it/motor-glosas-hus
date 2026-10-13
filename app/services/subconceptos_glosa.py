@@ -168,6 +168,63 @@ def _resumen_concepto(texto: str) -> str:
     return t[:corte].rstrip(".,;: ") + "…"
 
 
+# 13-10-2026 (batería 9c39ebc3, N23). La glosa trae la misma objeción tres
+# veces y una cuarta en el renglón: «NO SE EVIDENCIA EPICRISIS - CUPS 129A02 -
+# INTERNACION GENERAL - Valor objetado: $ 90.000 - SO0101 NO SE EVIDENCIA
+# EPICRISIS DE LA ESTANCIA $90000 SO0101 NO SE EVIDENCIA…». La huella de los
+# primeros 60 caracteres no las juntaba (una lleva «SO0101» y otra no), y el
+# prompt le pidió a la IA refutar 4 conceptos: la IA enumeró el CUPS y el valor
+# como si fueran reclamos. La huella es la frase de la objeción, sin el código
+# de la glosa, sin el CUPS y el servicio que lo sigue, sin «Valor objetado» y
+# sin cifras; y una objeción que cabe entera dentro de otra es la misma.
+_RE_CODIGO_DE_GLOSA = re.compile(r"\b[A-Z]{2}\d{4}\b", re.IGNORECASE)
+_RE_DESDE_EL_CUPS = re.compile(r"\s[-–—]\s+CUPS\b.*$", re.IGNORECASE | re.DOTALL)
+_RE_VALOR_OBJETADO = re.compile(r"\bVALOR\s+OBJETADO\b", re.IGNORECASE)
+_RE_CIFRA = re.compile(r"\$?\s*\d[\d.,]*")
+
+
+def _huella_de_la_objecion(frag: str) -> str:
+    """La frase de la objeción, sin lo que la repite con otra forma."""
+    t = _RE_DESDE_EL_CUPS.sub("", frag or "")
+    t = _RE_CODIGO_DE_GLOSA.sub(" ", t)
+    t = _RE_VALOR_OBJETADO.sub(" ", t)
+    t = _RE_CIFRA.sub(" ", t)
+    return re.sub(r"\W+", "", t).upper()
+
+
+# Una huella muy corta («NOSEADJUNTA») cabe dentro de casi cualquier otra: por
+# debajo de este largo solo cuenta si es idéntica.
+_MIN_HUELLA_PARA_CONTENER = 12
+
+
+def _es_la_misma_objecion(a: str, b: str) -> bool:
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    corta, larga = sorted((a, b), key=len)
+    return len(corta) >= _MIN_HUELLA_PARA_CONTENER and corta in larga
+
+
+def _solo_repite_la_definicion(frag: str) -> bool:
+    """¿El fragmento es solo el código y su definición del Manual?
+
+    «SO0101 - Ausencia o inconsistencia en la epicrisis que soporta la
+    estancia -»: es el nombre de la causal, no una objeción que refutar.
+    """
+    try:
+        from app.services.catalogo_glosas import tramos_que_repiten_la_definicion
+    except Exception:  # pragma: no cover — sin el catálogo, se cuenta como antes
+        return False
+    resto = frag or ""
+    for tramo in tramos_que_repiten_la_definicion(resto):
+        resto = resto.replace(tramo, " ")
+    if resto == (frag or ""):
+        return False
+    resto = _RE_CODIGO_DE_GLOSA.sub(" ", resto)
+    return len(re.sub(r"\W+", "", resto)) < 3
+
+
 def detectar_subconceptos(texto_glosa: str | None) -> list[dict]:
     """Devuelve los sub-conceptos detectados en el texto de la glosa.
 
@@ -231,6 +288,7 @@ def detectar_subconceptos(texto_glosa: str | None) -> list[dict]:
     # siguiente marca.
     subconceptos: list[dict] = []
     ids_vistos: set[str] = set()
+    huellas_obj: list[str] = []
     for i, (_pos, fin_marca, ident) in enumerate(marcas_filtradas):
         ini = fin_marca
         fin = marcas_filtradas[i + 1][0] if i + 1 < len(marcas_filtradas) else len(txt)
@@ -254,7 +312,23 @@ def detectar_subconceptos(texto_glosa: str | None) -> list[dict]:
         huella = re.sub(r"\W+", "", resumen).upper()[:60]
         if huella in ids_vistos:
             continue
+        # 13-10-2026 (N23): la misma objeción con otra forma —con o sin el
+        # código, el CUPS o la cifra— tampoco es otra. Y el tramo que solo
+        # repite la definición del código no es una objeción.
+        if _solo_repite_la_definicion(frag):
+            continue
+        huella_obj = _huella_de_la_objecion(frag)
+        igual = next(
+            (k for k, h in enumerate(huellas_obj) if _es_la_misma_objecion(huella_obj, h)), None
+        )
         ids_vistos.add(huella)
+        if igual is not None:
+            # Se queda la forma más completa, para no perder lo que agrega.
+            if len(huella_obj) > len(huellas_obj[igual]):
+                huellas_obj[igual] = huella_obj
+                subconceptos[igual].update(resumen=resumen, texto=frag)
+            continue
+        huellas_obj.append(huella_obj)
         subconceptos.append({"id": ident, "resumen": resumen, "texto": frag})
 
     return subconceptos

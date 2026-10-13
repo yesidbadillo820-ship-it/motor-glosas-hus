@@ -137,7 +137,10 @@ class TestNuncaNiegaUnContratoQueExiste:
     def test_contrato_con_el_plazo_vencido(self, eps):
         p = _parrafo(TOPE, eps, date(2026, 9, 15))
         assert "NO EXISTE ACUERDO DE VOLUNTADES" not in p
-        assert "EXISTE EL CONTRATO" in p and "NO SE NIEGA EL VÍNCULO" in p
+        assert "NO SE NIEGA EL VÍNCULO" in p
+        # El Dispensario, desde el 31-07-2026, sin nombrar el contrato (DS-09,
+        # revisión en contra del 13-10); los demás lo nombran.
+        assert ("EXISTE EL CONTRATO" in p) is (eps != "DISPENSARIO MEDICO")
 
     def test_sin_ningun_contrato_en_la_malla_sigue_como_antes(self):
         p = _parrafo(TOPE, "SANITAS", date(2026, 9, 15))
@@ -325,9 +328,17 @@ class TestLasPlantillasDeTarifa:
     @pytest.mark.parametrize("eps", ["FAMISANAR EPS", "COOSALUD"])
     def test_con_contrato_no_van_las_que_lo_niegan(self, banco_hus, eps):
         ejemplos = _ejemplos(banco_hus, eps, B25)
-        assert ejemplos, "quedan las que no contradicen el contrato"
         assert _BANCO["TA-G01"][:80] not in [e[:80] for e in ejemplos]
         assert _BANCO["TA-G02"][:80] not in [e[:80] for e in ejemplos]
+        # 13-10-2026 (batería 9c39ebc3, BB-1): a B25, una consulta, ya no le
+        # queda ninguna. Las que quedaban (osteosíntesis, medicamentos, SOAT de
+        # alta complejidad, paquete) contestaban otra cosa. Lo que se mide aquí
+        # es que el filtro del contrato no las aparte todas: en una glosa del
+        # paquete, la TA-G07 sigue.
+        paquete = _ejemplos(banco_hus, eps, B25.replace("LA TARIFA PACTADA", "EL PAQUETE PACTADO"))
+        assert _BANCO["TA-G07"][:80] in [e[:80] for e in paquete], (
+            "quedan las que no contradicen el contrato"
+        )
 
     def test_sin_contrato_siguen(self, banco_hus):
         """Lo que se mide es el filtro del contrato. 09-10-2026 (batería

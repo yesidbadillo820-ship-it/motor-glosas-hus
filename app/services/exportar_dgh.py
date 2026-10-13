@@ -52,6 +52,7 @@ from sqlalchemy.orm import Session
 
 from app.models.db import ConceptoGlosaRecord, GlosaRecord
 from app.utils.excel_seguro import sanear_celda_excel
+from app.utils.html_a_texto import quitar_cuadros_de_trabajo
 
 try:
     from openpyxl import Workbook
@@ -113,7 +114,7 @@ _HTML_TAG_RE = re.compile(r"<[^>]+>")
 # Marcadores donde empieza el ARGUMENTO jurídico real (ignorar todo lo anterior)
 _INICIO_ARGUMENTO = re.compile(r"ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA\s*", re.IGNORECASE)
 
-# Marcadores donde termina el argumento (todo lo siguiente es decoración/footer)
+# Marcadores donde termina el argumento (lo siguiente es decoración/footer)...
 _FIN_ARGUMENTO = re.compile(
     r"(RELACI[ÓO]N\s+DE\s+SOPORTES\s+APORTADOS|"
     r"#\s*Documento\s+Marco\s+legal|"
@@ -121,6 +122,44 @@ _FIN_ARGUMENTO = re.compile(
     r"Generado\s+con\s+asistencia\s+de\s+IA)",
     re.IGNORECASE,
 )
+# ...hasta donde empieza la sección de otro código (13-10-2026, batería
+# 9c39ebc3, N24). En un dictamen de varios códigos, `analizar` pega las
+# secciones de las demás causales DESPUÉS de la tabla de soportes y de la nota
+# del pie del principal (`multi_codigo._wrap_seccion_html`: «═══ RESPUESTA AL
+# CÓDIGO …» y «ARGUMENTACIÓN JURÍDICA — CÓDIGO …»). Cortar todo lo que seguía
+# dejaba esas causales sin respuesta en DGH. Es el mismo límite de la tabla que
+# usa el revisor de citas (`citation_verifier._FIN_DE_LA_TABLA_DE_SOPORTES`).
+_INICIO_DE_OTRA_SECCION = re.compile(r"═══|ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA", re.IGNORECASE)
+
+
+# El rótulo de la sección de otro código («═══ RESPUESTA AL CÓDIGO SO0801 —
+# SOPORTES ═══ ARGUMENTACIÓN JURÍDICA — CÓDIGO SO0801») es para la pantalla: a
+# DGH llegaba tal cual, con los «═», desde que esas secciones dejaron de
+# perderse (revisión en contra del 13-10, R4-06). Queda «CÓDIGO SO0801:», para
+# que se sepa a qué causal contesta lo que sigue.
+_ROTULO_DE_OTRA_SECCION = re.compile(
+    r"═+\s*RESPUESTA\s+AL\s+C[ÓO]DIGO\s+(?P<codigo>[A-Z]{2}\d{2,4})[^═]*═+\s*"
+    r"(?:ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA\s*(?:[—–-]\s*C[ÓO]DIGO\s+[A-Z]{2}\d{2,4})?\s*)?",
+    re.IGNORECASE,
+)
+
+
+def _sin_la_tabla_ni_el_pie(txt: str) -> str:
+    """Quita la relación de soportes y la nota del pie, sin las secciones de otro código."""
+    partes: list[str] = []
+    i = 0
+    while True:
+        m = _FIN_ARGUMENTO.search(txt, i)
+        if not m:
+            partes.append(txt[i:])
+            break
+        partes.append(txt[i : m.start()])
+        siguiente = _INICIO_DE_OTRA_SECCION.search(txt, m.end())
+        if not siguiente:
+            break
+        i = siguiente.start()
+    return " ".join(partes)
+
 
 # Headers que debemos ELIMINAR del inicio del dictamen (no son argumento)
 _HEADERS_BASURA = (
@@ -157,11 +196,10 @@ _HEADERS_BASURA = (
         re.IGNORECASE,
     ),
     # Meta "N° Factura: HUS000... [EPS] RATIFICADA"
+    # (La nota del pie y la relación de soportes se quitaban aquí con un «.*»
+    # hasta el final del texto, que se llevaba las secciones de las demás
+    # causales; ahora las quita `_sin_la_tabla_ni_el_pie`. 13-10-2026.)
     re.compile(r"N[°º]\s*Factura:\s*\S+\s+.*?\s+RATIFICADA", re.IGNORECASE),
-    # Nota pie "Generado con asistencia de IA. Verificar antes de radicar..."
-    re.compile(r"Nota:\s*Generado\s+con\s+asistencia\s+de\s+IA.*", re.IGNORECASE | re.DOTALL),
-    # Sección "RELACIÓN DE SOPORTES APORTADOS ... tabla ... Res. XXX/XXXX"
-    re.compile(r"RELACI[ÓO]N\s+DE\s+SOPORTES\s+APORTADOS.*", re.IGNORECASE | re.DOTALL),
     # Título "ARGUMENTACIÓN JURÍDICA" suelto
     re.compile(r"ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA\s*(?=[A-Z])", re.IGNORECASE),
 )
@@ -228,18 +266,24 @@ def limpiar_dictamen_para_dgh(dictamen_html: str, glosa: GlosaRecord) -> str:
         except Exception:
             pass
 
-    # Caso general: HTML → texto + quitar emojis + quitar headers de debug
-    txt = _strip_html(dictamen_html)
+    # Caso general: HTML → texto + quitar emojis + quitar headers de debug.
+    # 13-10-2026: primero se quitan los recuadros que son para el auditor, como
+    # en el PDF y el Excel radicables. Sin expediente llegaba a DGH «RELACIÓN
+    # DE SOPORTES — POR VERIFICAR… Antes de radicarlo, anexe la relación real
+    # de lo aportado», y con las secciones de otro código ya no cortadas,
+    # también llegarían «REVISAR ESTE BLOQUE — escalado por Quality Gate» y
+    # «Los códigos … no pudieron procesarse automáticamente».
+    txt = _strip_html(quitar_cuadros_de_trabajo(dictamen_html))
     txt = _EMOJI_RE.sub("", txt)
 
     # Estrategia 1: si existe marcador 'ARGUMENTACIÓN JURÍDICA', cortar desde ahí
     m_inicio = _INICIO_ARGUMENTO.search(txt)
     if m_inicio:
         txt = txt[m_inicio.end() :]
-    # Estrategia 2: cortar antes de 'RELACIÓN DE SOPORTES APORTADOS' o 'Nota: Generado...'
-    m_fin = _FIN_ARGUMENTO.search(txt)
-    if m_fin:
-        txt = txt[: m_fin.start()]
+    # Estrategia 2: quitar 'RELACIÓN DE SOPORTES APORTADOS' y 'Nota: Generado...',
+    # cada una hasta la sección del código siguiente (si hay).
+    txt = _sin_la_tabla_ni_el_pie(txt)
+    txt = _ROTULO_DE_OTRA_SECCION.sub(lambda m: f" CÓDIGO {m.group('codigo').upper()}: ", txt)
 
     # Remover headers sueltos residuales
     for rx in _HEADERS_BASURA:

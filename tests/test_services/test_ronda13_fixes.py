@@ -179,9 +179,14 @@ class TestBugDArt168FueraContexto:
         )
         resultado = _neutralizar_art_168_fuera_de_contexto(dictamen, texto_glosa)
         assert "168" not in resultado
-        assert "SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD" in resultado.upper(), (
-            "la frase debe seguir siendo legible, no un hueco"
-        )
+        # 13-10-2026 (batería 9c39ebc3, N19-1). Aquí se exigía que quedara la
+        # frase general, y lo que quedaba era «LAS REGLAS GENERALES DEL SISTEMA
+        # GENERAL DE SEGURIDAD SOCIAL EN SALUD establece que »: un pedazo sin
+        # sentido. La oración no decía nada más que el art. 168, así que se va
+        # entera. Que la frase general se quede cuando la oración sigue con
+        # otra cosa lo prueba test_la_cita_de_urgencias_se_va_con_su_articulo.
+        assert "ESTABLECE QUE" not in resultado.upper(), resultado
+        assert resultado.strip() == "", "no queda ningún pedazo de la oración"
         assert "NORMATIVA DE CONTINUIDAD Y COBERTURA" not in resultado.upper(), (
             "esa frase se leía como el título de una norma que no existe (2.ª auditoría 25-08)"
         )

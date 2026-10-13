@@ -210,7 +210,13 @@ class TestElPromptSinSoportes:
         inicio = fuente.index("_ANTI_COPIA_PREFIX = (")
         prefijo = fuente[inicio : fuente.index("system_reforzado =", inicio)]
         prefijo = re.sub(r'"\s*\n\s*(?:#[^\n]*\n\s*)*f?"', "", prefijo)
-        assert "Si el caso trae una 'REGLA DE ESTE CASO', esa manda sobre este molde." in prefijo
+        # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-16): con el
+        # rótulo entero; «REGLA DE ESTE CASO» a secas es también el del aviso sin
+        # soportes y el del inventario de soportes.
+        assert (
+            "Si el caso trae la 'REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' "
+            "(cobro doble o diferencia de cantidades), esa manda sobre este molde." in prefijo
+        )
 
 
 # ── 4. La regla del caso: cobro doble y cantidades ───────────────────────
@@ -230,7 +236,8 @@ class TestLaReglaDelCaso:
         from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
 
         regla = regla_del_caso_que_decide_el_auditor(GLOSA_COBRO_DOBLE, "FA0201")
-        assert "verificará el registro de cada estudio" in regla
+        # 13-10-2026 (batería 9c39ebc3, EF-7): son dos consultas, no dos estudios.
+        assert "verificará el registro de cada consulta" in regla
         assert "si se confirma el doble cobro, reconoce ese valor" in regla
 
     def test_las_demas_glosas_no_la_llevan(self):

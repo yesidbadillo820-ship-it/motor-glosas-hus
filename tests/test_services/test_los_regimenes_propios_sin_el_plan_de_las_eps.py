@@ -146,8 +146,16 @@ def test_las_demas_familias_siguen_con_el_banco(banco_hus):
 
     db = banco_hus()
     try:
+        # 13-10-2026 (batería 9c39ebc3, BB-1): sin la cuenta del motor solo
+        # quedaban las de osteosíntesis, medicamentos, SOAT y paquete, que a
+        # «TARIFA SUPERIOR» no le contestan nada y ya no se sirven. Con la cuenta
+        # entra la TA-G02, que es genérica: el banco TA sigue para el Dispensario.
         ejemplos = obtener_ejemplos_gold(
-            db, "DISPENSARIO MEDICO", "TA0201", texto_glosa="TA0201 - TARIFA SUPERIOR"
+            db,
+            "DISPENSARIO MEDICO",
+            "TA0201",
+            texto_glosa="TA0201 - TARIFA SUPERIOR",
+            el_motor_pone_la_cuenta=True,
         )
     finally:
         db.close()

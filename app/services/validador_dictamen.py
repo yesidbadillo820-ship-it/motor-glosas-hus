@@ -552,8 +552,15 @@ def detectar_defectos_criticos(
     texto_glosa: str = "",
     codigos_validos_extra: Optional[list] = None,
     evidencia: Optional[str] = None,
+    documento_que_precisa: str = "",
+    regla_del_caso: bool = False,
 ) -> list[dict]:
     """Detecta defectos CRÍTICOS que justifican retry de la IA.
+
+    `documento_que_precisa` y `regla_del_caso` (revisión en contra del 13-10):
+    lo que la entidad ya precisó. Con eso, el pedido de los soportes no
+    afirmados dice lo mismo que el system prompt del caso
+    (`glosa_ia_prompts.como_ofrecer_el_soporte`).
 
     Cada defecto retorna un dict con:
       regla: id corto
@@ -1024,9 +1031,12 @@ def detectar_defectos_criticos(
                         else (
                             "NO cites números de folio NI afirmes qué dice la "
                             "historia clínica: en este caso no se leyó ningún "
-                            "soporte. Fundamenta en el "
-                            "contrato, la normativa y la carga de la prueba, y exige a "
-                            "la EPS que precise qué documento echa de menos."
+                            "soporte. "
+                            + _fundamenta_y_ofrece(
+                                regla_del_caso,
+                                documento_que_precisa,
+                                "exige a la EPS que precise qué documento echa de menos",
+                            )
                         )
                     ),
                 }
@@ -1071,11 +1081,38 @@ def detectar_defectos_criticos(
                         "NO enumeres los documentos que trae la factura ni digas que se "
                         "radicó con la totalidad de los soportes: no se leyó ninguno. Di "
                         "lo que el hospital sí puede probar (la validación del CUV) y "
-                        "exige a la EPS que precise qué documento y qué folio echa de menos."
+                        + _como_ofrecer(
+                            regla_del_caso,
+                            documento_que_precisa,
+                            "exige a la EPS que precise qué documento y qué folio echa de menos",
+                        )
+                        + "."
                     ),
                 }
             )
+        # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+        # RIPS»). Si lo afirmado es lo que dice el RIPS, se le pide a la IA la
+        # salida aprobada el 30-09: ofrecer el RIPS sin decir qué contiene.
+        _del_rips = False
         if _sin_respaldo:
+            try:
+                from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+
+                _del_rips = solo_afirma_lo_que_dice_el_rips(arg, evidencia)
+            except Exception:  # noqa: BLE001 — sin saberlo, el pedido de siempre
+                _del_rips = False
+        if _del_rips:
+            defectos.append(
+                {
+                    "regla": "afirmacion_sin_soporte",
+                    "mensaje": (
+                        "El dictamen afirma qué dice el RIPS, pero en este caso NO se leyó "
+                        f"ningún soporte. Frase: «{_sin_respaldo[0][:160]}»"
+                    ),
+                    "sugerencia": _NO_AFIRMAR_EL_RIPS,
+                }
+            )
+        elif _sin_respaldo:
             defectos.append(
                 {
                     "regla": "afirmacion_sin_soporte",
@@ -1086,10 +1123,13 @@ def detectar_defectos_criticos(
                     ),
                     "sugerencia": (
                         "NO afirmes qué dice la historia clínica, la epicrisis ni "
-                        "ningún otro documento: no se leyó ninguno. Fundamenta en el "
-                        "contrato, la normativa y la carga de la prueba; ofrece el "
-                        "soporte y exige a la EPS que precise qué echa de menos, "
-                        "pero sin decir qué contiene."
+                        "ningún otro documento: no se leyó ninguno. "
+                        + _fundamenta_y_ofrece(
+                            regla_del_caso,
+                            documento_que_precisa,
+                            "ofrece el soporte y exige a la EPS que precise qué echa de menos",
+                        )[:-1]
+                        + ", pero sin decir qué contiene."
                     ),
                 }
             )
@@ -1113,9 +1153,57 @@ _QUITAR_LA_CITA = (
     "al pie de la letra del bloque NORMATIVA CON TEXTO LITERAL o del bloque "
     "[CLÁUSULAS LITERALES DEL CONTRATO]."
 )
+# 13-10-2026 (batería 9c39ebc3, N19-1). Cuando la cita SÍ empieza con el texto
+# literal que el motor le dio y se aparta más adelante, decirle que «no está en
+# ninguna norma» es falso, y la IA no sabía qué arreglar: la cita del aviso va
+# cortada a 140 letras y lo que se apartaba estaba al final. A esas se les dice
+# dónde se aparta (el `detalle` del revisor) y que copie exacto o quite las
+# comillas, como manda la regla D7 del 08-10.
+_COPIAR_EXACTO_O_SIN_COMILLAS = (
+    "Copia ese texto exacto, palabra por palabra, del bloque NORMATIVA CON TEXTO "
+    "LITERAL o del bloque [CLÁUSULAS LITERALES DEL CONTRATO], y cierra las "
+    "comillas donde termina lo copiado (puedes recortarlo con «…»). Lo que no "
+    "está en esos bloques no va entre comillas: si no lo puedes copiar exacto, "
+    "quita las comillas y di con tus palabras solo lo que de verdad dispone."
+)
 _NO_AFIRMAR_EL_SOPORTE = (
     "En este análisis no se leyó ese soporte. Quita la afirmación y redacta sin "
-    "afirmar lo que contiene: pide a la entidad que precise qué echa de menos."
+    "afirmar lo que contiene: "
+)
+
+
+def _como_ofrecer(regla_del_caso: bool, documento_que_precisa: str, sin_precisar: str) -> str:
+    """El final del pedido, igual que el system prompt del caso (revisión en contra
+    del 13-10, R1-04: el segundo intento pedía «que precise» y «la carga de la
+    prueba» donde el prompt dice «no le pidas precisarlo» o trae la REGLA DE ESTE
+    CASO)."""
+    from app.services.glosa_ia_prompts import como_ofrecer_el_soporte
+
+    return como_ofrecer_el_soporte(regla_del_caso, documento_que_precisa, sin_precisar)
+
+
+def _fundamenta_y_ofrece(
+    regla_del_caso: bool, documento_que_precisa: str, sin_precisar: str
+) -> str:
+    """«Fundamenta en…» y cómo se ofrece el soporte. Con la REGLA DE ESTE CASO (el
+    cobro doble o las cantidades) sin la carga de la prueba: la regla lo prohíbe
+    (MG-01). En lo demás la carga se queda (P-53, sin decidir)."""
+    carga = "" if regla_del_caso else " y la carga de la prueba"
+    return (
+        f"Fundamenta en el contrato, la normativa{carga}; "
+        + _como_ofrecer(regla_del_caso, documento_que_precisa, sin_precisar)
+        + "."
+    )
+
+
+# 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el RIPS»).
+# La glosa del RIPS ya dice qué campo objeta: pedirle que precise no le dice a la
+# IA qué escribir. La salida aprobada el 30-09 es ofrecer el documento sin
+# afirmar su contenido.
+_NO_AFIRMAR_EL_RIPS = (
+    "En este análisis no se leyó el RIPS. Quita esa afirmación: no digas qué dice el "
+    "RIPS (ni su estructura, ni sus campos, ni lo que registra). Ofrece el RIPS de la "
+    "factura para que la entidad lo verifique, sin decir qué contiene."
 )
 
 
@@ -1125,8 +1213,12 @@ def defectos_de_la_revision_de_citas(
     eps: str = "",
     evidencia: Optional[str] = None,
     documentos_recibidos: Optional[set[str]] = None,
+    documento_que_precisa: str = "",
+    regla_del_caso: bool = False,
 ) -> list[dict]:
     """Los hallazgos graves (ALTA) del revisor de citas, como defectos del reintento.
+
+    `documento_que_precisa` y `regla_del_caso`: ver `detectar_defectos_criticos`.
 
     Revisa solo el argumento que escribió la IA, con lo mismo que usa la
     revisión final: la evidencia que la IA tuvo a la vista y los soportes que
@@ -1159,17 +1251,39 @@ def defectos_de_la_revision_de_citas(
         if (tipo, cita) in vistos:
             continue
         vistos.add((tipo, cita))
-        if tipo == "CITA_LITERAL_FALSA":
+        detalle = re.sub(r"\s+", " ", str(i.get("detalle") or "")).strip()
+        if tipo == "CITA_LITERAL_FALSA" and (
+            # La cita copia una norma o una cláusula y se aparta en algún punto:
+            # el revisor lo marca con esta forma, o explica dónde («La cita
+            # copia…», «La cita coincide con… hasta…», «La cita no sigue igual…»).
+            i.get("forma") == "final_que_no_esta_en_la_norma" or detalle.startswith("La cita ")
+        ):
+            mensaje = (
+                "Pusiste entre comillas un texto que no copia al pie de la letra la "
+                f"norma o la cláusula que se te entregó: {cita}. {detalle}"
+            )
+            sugerencia = _COPIAR_EXACTO_O_SIN_COMILLAS
+        elif tipo == "CITA_LITERAL_FALSA":
             mensaje = (
                 "Pusiste entre comillas un texto que no está en ninguna norma ni "
                 f"cláusula que se te entregó: {cita}"
             )
             sugerencia = _QUITAR_LA_CITA
+        elif tipo == "AFIRMACION_SIN_SOPORTE" and i.get("documento") == "rips":
+            mensaje = f"Afirmas lo que dice el RIPS, que no recibiste: «{cita}»"
+            sugerencia = _NO_AFIRMAR_EL_RIPS
         elif tipo == "AFIRMACION_SIN_SOPORTE":
             mensaje = f"Afirmas lo que dice un documento clínico que no recibiste: «{cita}»"
-            sugerencia = _NO_AFIRMAR_EL_SOPORTE
+            sugerencia = (
+                _NO_AFIRMAR_EL_SOPORTE
+                + _como_ofrecer(
+                    regla_del_caso,
+                    documento_que_precisa,
+                    "pide a la entidad que precise qué echa de menos",
+                )
+                + "."
+            )
         else:
-            detalle = re.sub(r"\s+", " ", str(i.get("detalle") or "")).strip()
             mensaje = f"La revisión de citas encontró un error grave en «{cita}»: {detalle}"
             sugerencia = str(i.get("sugerencia") or "Corrígelo o quítalo.")
         defectos.append(

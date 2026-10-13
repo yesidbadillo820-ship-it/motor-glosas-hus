@@ -257,7 +257,10 @@ def _concepto_glosa(codigo_glosa: str) -> str:
 _ETIQUETAS_DE_CIFRA = re.compile(
     r"\bPACTAD[OA]S?\b|\bCONTRATAD[OA]S?\b|\bRECONOCID[OA]S?\b|"
     r"\bOBJETAD[OA]S?\b|\bGLOSAD[OA]S?\b|\bACEPTA(?:D[OA]S?|MOS|N)?\b|"
-    r"\bTARIFA\s+(?:PACTADA|CONTRATADA|VIGENTE)\b|\bDIFERENCIA\b",
+    r"\bTARIFA\s+(?:PACTADA|CONTRATADA|VIGENTE)\b|\bDIFERENCIA\b|"
+    # 13-10-2026 (batería 9c39ebc3, N16): «SE FACTURAN $ 57.300, SE RECONOCEN
+    # $ 45.000» también le pone nombre a cada cifra.
+    r"\bFACTURAN\b|\bSE\s+FACTURA\b|\bRECONOCEN?\b",
     re.IGNORECASE,
 )
 
@@ -476,6 +479,11 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # Ronda 30: '$' OBLIGATORIO — sin él "FACTURA 90228637" capturaba el
         # NÚMERO de factura como valor facturado ($90.228.637).
         r"FACTURA[:\s]+\$\s*([\d][\d\.,]{3,})",
+        # 13-10-2026 (batería 9c39ebc3, N16): en presente, «SE FACTURAN
+        # $ 57.300». Sin esto el prompt decía «Valor facturado: —» y la IA
+        # escribió que lo facturado era la tarifa institucional de $254.500.
+        # El «$» es obligatorio: «SE FACTURAN DOS CONSULTAS» (N18) no es plata.
+        r"\bSE\s+FACTURA(?:N)?\s+\$\s*([\d][\d\.,]{3,})",
     ]
     patrones_rec = [
         # Patrón Famisanar/similar: "VALOR UNITARIO CONTRATADO PARA LA FECHA
@@ -501,6 +509,8 @@ def _extraer_valores_glosa(texto: str, cups: Optional[str] = None) -> dict:
         # así que esa frase daba cero. El «$» es obligatorio a propósito.
         r"RECONOCI(?:Ó|O)\s+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
         r"ACEPT(?:Ó|O)\s+(?:SOLO\s+)?(?:POR\s+|EN\s+)?\$\s*([\d][\d\.,]{3,})",
+        # 13-10-2026 (N16): en presente, «SE RECONOCEN $ 45.000». Con «$».
+        r"\bSE\s+RECONOCE(?:N)?\s+(?:SOLO\s+)?\$\s*([\d][\d\.,]{3,})",
     ]
     patrones_obj = [
         r"OBJET[ÁA]NDOSE\s+(?:UNA\s+DIFERENCIA\s+DE\s+)?\$?\s*([\d][\d\.,]{3,})",
@@ -814,6 +824,37 @@ def _servicio_del_renglon_del_concepto(texto_glosa: str, cups: str = "") -> tupl
         if conocido and codigo.upper() == conocido:
             return codigo, descripcion
     return None
+
+
+# Un CUPS tiene seis caracteres: seis dígitos (895100) o tres dígitos, una
+# letra y dos dígitos (129A02, las estancias). Los códigos de material y de
+# medicamento del renglón (FMQ0899-1, 1982214-2) no tienen esa forma: esos se
+# siguen escribiendo como «código», no como CUPS (GL-4681, GL-4917).
+_FORMA_DE_CUPS_DEL_RENGLON = re.compile(r"\d{6}|\d{3}[A-Z]\d{2}")
+
+
+def tiene_forma_de_cups(codigo: str) -> bool:
+    """¿El código tiene la forma de un CUPS (895100, 129A02)?"""
+    return bool(_FORMA_DE_CUPS_DEL_RENGLON.fullmatch((codigo or "").strip().upper()))
+
+
+def cups_que_escribio_la_entidad(texto_glosa: str) -> str:
+    """El CUPS que la entidad puso en el renglón de su glosa, o «».
+
+    13-10-2026 (batería 9c39ebc3, N12-2). El «catálogo CUPS» con que el motor
+    verifica es la tabla de homologación CUPS-SOAT, y no trae el 895100
+    (electrocardiograma), que la FOMAG glosó con ese código. El revisor de
+    citas lo daba por inexistente y gastaba un segundo intento de la IA; la
+    red de los CUPS le quitaba el rótulo con un aviso falso, y la del código
+    de la glosa lo borraba si la IA escribía «CÓDIGO 895100».
+
+    Es el código del renglón del concepto («CUPS X - servicio - Valor
+    objetado…») y solo ese, no cualquier número del texto; y solo si tiene la
+    forma de un CUPS. Si la glosa trae varios renglones no se adivina cuál.
+    """
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa or "")
+    codigo = (renglon[0] if renglon else "").strip().upper()
+    return codigo if tiene_forma_de_cups(codigo) else ""
 
 
 def _extraer_cups_servicio(

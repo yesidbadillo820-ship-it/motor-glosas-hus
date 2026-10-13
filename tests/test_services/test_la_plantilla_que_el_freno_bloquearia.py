@@ -35,7 +35,7 @@ N16 = (
 )
 
 
-def _servidas(Sesion, *, con_cuenta: bool, eps: str = "NUEVA EPS") -> list[str]:
+def _servidas(Sesion, *, con_cuenta: bool, eps: str = "NUEVA EPS", glosa: str = N16) -> list[str]:
     from datetime import date
 
     from app.services.few_shot_gold import obtener_ejemplos_gold
@@ -46,7 +46,7 @@ def _servidas(Sesion, *, con_cuenta: bool, eps: str = "NUEVA EPS") -> list[str]:
             db,
             eps,
             "TA0201",
-            texto_glosa=N16,
+            texto_glosa=glosa,
             fecha_hecho=date(2026, 9, 15),
             max_ejemplos=20,
             el_motor_pone_la_cuenta=con_cuenta,
@@ -79,7 +79,15 @@ def test_el_freno_bloquea_esas_plantillas_tal_como_estan(codigo):
 def test_sin_la_cuenta_del_motor_no_se_sirve_la_ta_g02(banco_hus):
     servidas = _servidas(banco_hus, con_cuenta=False)
     assert _BANCO["TA-G02"][:80] not in servidas
-    assert servidas, "las plantillas que el freno no bloquea siguen"
+    # 13-10-2026 (batería 9c39ebc3, BB-1): a N16, una consulta, ya no le queda
+    # ninguna. Las que quedaban eran la TA-G03 (osteosíntesis), la G04
+    # (medicamentos), la G05 (SOAT y neurocirugía) y la G07 (paquete), y los
+    # escritos las copiaban. Lo que se mide aquí es que el freno no bloquee las
+    # demás: en una glosa del paquete, la TA-G07 sigue.
+    paquete = _servidas(
+        banco_hus, con_cuenta=False, glosa=N16.replace("VALOR PACTADO", "VALOR DEL PAQUETE PACTADO")
+    )
+    assert _BANCO["TA-G07"][:80] in paquete, "las plantillas que el freno no bloquea siguen"
 
 
 def test_con_la_cuenta_del_motor_si_se_sirve(banco_hus):
@@ -104,10 +112,20 @@ def test_las_listas_cubren_todo_el_grupo_ta():
 def test_sin_la_cuenta_del_motor_no_se_sirve_ninguna_de_la_lista(banco_hus):
     """Con una entidad sin contrato en la malla, para que ningún otro filtro las
     aparte: con la cuenta del motor se sirven todas; sin ella, ninguna."""
+    from app.services.few_shot_gold import la_plantilla_aplica_a_la_glosa
+
     sin_cuenta = _servidas(banco_hus, con_cuenta=False, eps="OTRA / SIN DEFINIR")
     con_cuenta = _servidas(banco_hus, con_cuenta=True, eps="OTRA / SIN DEFINIR")
     assert [c for c in _LAS_QUE_EL_FRENO_BLOQUEA if _BANCO[c][:80] in sin_cuenta] == []
-    assert [c for c in _LAS_QUE_EL_FRENO_BLOQUEA if _BANCO[c][:80] not in con_cuenta] == []
+    # 13-10-2026 (batería 9c39ebc3, BB-1): «todas» son las que contestan lo que
+    # objeta N16. La TA-G06 (vigencia), la G09 (estancia), la G10 (derechos de
+    # sala) y la G11 (sin acuerdo) contestan otra cosa y ya no van, con cuenta o
+    # sin ella; la TA-G01 y la TA-G02 son genéricas y siguen.
+    para_n16 = [
+        c for c in _LAS_QUE_EL_FRENO_BLOQUEA if la_plantilla_aplica_a_la_glosa(c, "TA0201", N16)
+    ]
+    assert para_n16 == ["TA-G01", "TA-G02"]
+    assert [c for c in para_n16 if _BANCO[c][:80] not in con_cuenta] == []
 
 
 class _Indice:

@@ -91,10 +91,17 @@ _PATRONES = (
         "Amplía el detalle técnico y normativo.",
         "detallado",
     ),
+    # 13-10-2026 (batería 9c39ebc3): aquí la pista decía «Menciona el silencio
+    # favorable al prestador (Art. 57 Ley 1438/2011)», y salía también cuando
+    # el auditor había pedido QUITAR el silencio (el patrón no distingue). El
+    # silencio de la entidad no es aceptación (regla 8.undecies; Yesid, 09-10:
+    # el silencio positivo se borra) y la frase aprobada el 05-10 es esta.
     (
         r"silenci[oa]\s+(administrativo|positivo|favorable)",
-        "Menciona el silencio favorable al prestador (Art. 57 Ley 1438/2011).",
-        "silencio favorable",
+        "Si el escrito dice qué pasa cuando la entidad no responde, la frase es: de no "
+        "hacerlo, se acudirá a la conciliación y, de ser necesario, a la Superintendencia "
+        "Nacional de Salud (el silencio de la entidad no es aceptación).",
+        "silencio de la entidad",
     ),
     (
         r"supersalud|sns|art[íi]?culo\s+126",

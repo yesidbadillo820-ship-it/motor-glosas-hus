@@ -70,13 +70,18 @@ class TestLaAlertaLlegaAlPrompt:
     alerta y la instrucción de NO citar el contrato muerto."""
 
     def test_el_user_prompt_trae_la_alerta_cuando_no_hay_vigencia(self):
+        # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-03): la alerta
+        # solo va cuando el BLOQUE 1 da el contrato. Con la fecha del servicio
+        # fuera de todo contrato, el BLOQUE 1 ya lo dice y la alerta no va (ver
+        # test_bateria_9c39ebc3_prompt_datos.py); aquí el contrato rige el día
+        # de la ficha y el soporte trae otra fecha, fuera de su vigencia.
         prompt = build_user_prompt(
             texto_glosa="Se glosa por tarifas la factura",
             contexto_pdf="Fecha de atención: 29/07/2026 en urgencias",
             codigo="TA0201",
             eps="COMPENSAR",
             numero_factura="HUS0000443697",
-            fecha_hecho=dt.date(2026, 7, 29),
+            fecha_hecho=dt.date(2025, 9, 15),
         )
         assert "ALERTA DE VIGENCIA" in prompt
         assert "NO cites ese contrato" in prompt

@@ -82,6 +82,11 @@ def _corrida(argumento: str, **resultado) -> dict:
         "SE ANEXA LA EPICRISIS DEL EGRESO.",
         "LA EPICRISIS OBRA EN EL EXPEDIENTE DE LA FACTURA.",
         "COMO CONSTA EN EL FOLIO 12 DE LOS SOPORTES.",
+        # 13-10-2026: antes la batería la daba por buena, pero sin soportes el
+        # freno del motor la deja NO LISTO desde el 09-10 (N13-2 de la batería
+        # 1775d4c6; la regla 3 del aviso ya no la pide). La batería ahora ve lo
+        # mismo que el freno (`few_shot_gold.afirma_soportes`).
+        "LA HISTORIA CLÍNICA REPOSA EN EL ARCHIVO INSTITUCIONAL A DISPOSICIÓN DE LA ENTIDAD.",
     ],
 )
 def test_afirmar_soportes_es_falla(frase):
@@ -92,7 +97,7 @@ def test_afirmar_soportes_es_falla(frase):
 @pytest.mark.parametrize(
     "frase",
     [
-        "LA HISTORIA CLÍNICA REPOSA EN EL ARCHIVO INSTITUCIONAL A DISPOSICIÓN DE LA ENTIDAD.",
+        "EL HOSPITAL OFRECE LA HISTORIA CLÍNICA Y EXIGE A LA ENTIDAD QUE PRECISE CUÁL ECHA DE MENOS.",
         "LA ENTIDAD AFIRMA QUE NO SE APORTA EPICRISIS, SIN PRECISAR EL FOLIO QUE ECHA DE MENOS.",
     ],
 )

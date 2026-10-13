@@ -21,7 +21,8 @@ al auditor. El auditor también lo lee y lo corrige: lo que él corrija manda.
 **(lo repitió)** marca lo que el auditor tuvo que repetir o por lo que se
 molestó: son las decisiones más importantes. Al arrancar se leen la sección 1, la
 del frente del trabajo (más la 3 si el trabajo toca OBJECIONES para DGH) y los
-pendientes de ese frente en la sección 7. «Ya no se hace» guarda lo que otra
+pendientes de ese frente en la sección 7. El Motor de Glosas (lo que escribe la
+IA) está en la 5.6. «Ya no se hace» guarda lo que otra
 decisión reemplazó, para que nadie lo reviva leyendo un documento viejo.
 
 **Fuentes.**
@@ -1293,6 +1294,106 @@ fue precisando. Lo propio de cada entidad está en su frente.
   queda sin memoria. Estas reglas las escribió Claude. → *Sin preguntar:* hacerlo
   así. *(06-10-2026 · `bitacora/2026-10-06_1328_…:126-128` y `:150-162`)*
 
+### 5.6 Motor de Glosas: lo que escribe la IA (todas las entidades)
+
+Lo que el motor le pide a la IA, lo que frena y cuándo deja un escrito NO LISTO.
+Se comprueba con la batería de prueba (`tools\PROBAR_IA_NUEVA.cmd`, sesión
+normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
+
+- **MG-01 · El cobro doble y la diferencia de cantidades no se niegan sin el
+  registro.** Vale cuando la entidad precisa el cobro doble o la diferencia de
+  cantidades y el auditor no puso «Valor aceptado». Sin el registro a la vista, el
+  escrito no puede decir que no hubo cobro doble ni que la diferencia no existe.
+  Tampoco que la EPS no lo probó o que la carga de la prueba recae en ella: eso
+  también es negarlo (13-10). Va la fórmula que aprobó Yesid el 30-09: «el
+  hospital verificará el registro de cada [servicio] y, si se confirma, reconoce
+  ese valor». El motor recomienda REVISAR. Si la IA lo niega, hay un segundo
+  intento con la fórmula, y si insiste, queda NO LISTO. No cuenta lo dicho en
+  condicional («si no hay duplicidad, anexará el registro»). Una «duplicidad» sin
+  datos no entra aquí: ahí la carga sigue siendo de la entidad (30-09). → *Sin
+  preguntar:* así en toda entidad. *(30-09-2026 · `BITACORA.md:1253-1264`;
+  09-10-2026, cantidades: «REVISAR + NO LISTO» · `bitacora/2026-10-09_1336_…:24-26`;
+  13-10-2026, cobro doble: «Sí, NO LISTO», batería 9c39ebc3)*
+- **MG-02 · Un soporte que la IA no recibió no se afirma.** El escrito no dice que
+  un documento obra, reposa, consta, «se encuentra en el expediente» o respalda
+  algo, ni cierra con «SE ANEXAN», si la IA no lo recibió. Si lo hace, queda NO
+  LISTO. La salida aprobada es ofrecer el documento y exigirle a la entidad que
+  precise cuál echa de menos. Si la entidad ya lo precisó, se ofrece por su
+  nombre: pedirle que precise lo que ya precisó no tiene sentido (esto lo escribió
+  Claude el 13-10). → *Sin preguntar:* así en toda entidad. *(30-09-2026 ·
+  `BITACORA.md:1806-1810`; 09-10-2026: «NO LISTO» ·
+  `bitacora/2026-10-09_1336_…:24-27`)*
+- **MG-03 · El RIPS es un soporte como los demás.** Si la IA no recibió el RIPS,
+  el escrito no puede afirmar lo que dice: su estructura, sus campos (la
+  finalidad, la causa externa) o lo que registra. Si lo afirma, queda NO LISTO,
+  igual que con la historia clínica. Antes hay un segundo intento que le pide
+  ofrecer el RIPS sin decir qué contiene. «Recibido» quiere decir que le llegó el
+  JSON del servidor («SOPORTE AUTO (RIPS)») o un archivo subido a mano. Que el
+  motor lea solo las fechas del RIPS no cuenta. No cuentan: lo que repite la
+  glosa, lo negado, el ofrecimiento sin decir qué prueba, lo que dice la norma
+  del RIPS. En la causal SO61 (campos del RIPS) el motor le pasa a la IA el RIPS
+  primero, y después la historia clínica. → *Sin preguntar:* así. *(13-10-2026 ·
+  «Sí, también el RIPS», batería 9c39ebc3, N14 y N23)*
+- **MG-04 · Un soporte que el Anexo 1 sí exige no se llama «no exigible».**
+  Yesid: «Quitar el empuje y frenar». El argumento «los soportes exigibles son
+  taxativos; no se puede exigir documentación adicional» solo se le da a la IA
+  cuando el documento que pide la entidad NO está en la lista del Anexo 1 de la
+  Res. 1885 de 2024 para ese servicio (la misma lista que ve la IA). Hay escritos
+  que, sobre un documento que esa lista trae sin condición, dicen que «no es
+  exigible», que «es adicional», que «no está previsto» o que no hay fundamento
+  para pedirlo. A esos se les pide un segundo intento: ofrecer el documento por su
+  nombre o, si está a la vista, nombrarlo. Si insiste, queda NO LISTO con el
+  aviso «DICE QUE NO ES EXIGIBLE UN SOPORTE QUE EL ANEXO SÍ EXIGE». No se frena lo
+  que figura «si aplica» o con otra condición, ni lo que no se puede emparejar con
+  seguridad. → *Sin preguntar:* así. *(13-10-2026 · batería 9c39ebc3, N24)*
+- **MG-05 · Art. 168 de la Ley 100: una sola regla.** Yesid: «Cuenta lo que
+  escribe la entidad, en singular o plural, y no el nombre de la causal copiado
+  del Manual. El prompt y la red deciden igual.» El artículo viene al caso si lo
+  que escribió la entidad nombra la urgencia («urgencia» o «urgencias»,
+  «urgente», «emergencia», triaje, shock, hemorragia, paro cardiorrespiratorio y
+  similares). Para eso no cuenta la oración que solo repite el nombre de la causal
+  del Manual. Tampoco viene si la glosa dice que el servicio fue ambulatorio,
+  programado o electivo, o trae otra marca de servicio no urgente que la red ya
+  tenía (ABA, TEA, trasplante, ecografía, rehabilitación…). Con esa misma regla se
+  decide si la IA recibe el artículo y si la red lo deja en el escrito. La glosa
+  que solo dice «sin autorización», sin nombrar la urgencia, quedó pendiente
+  (P-42): mientras tanto, ni se ofrece ni se deja. → *Sin preguntar:* así.
+  *(13-10-2026 · batería 9c39ebc3, N01 y N02; reemplaza la del 24-09, ver «Ya no
+  se hace»)*
+- **MG-06 · Sin contrato que cubra el servicio, la tarifa del hospital es la
+  institucional, como referencia.** Con el contrato vencido o sin el CUPS en el
+  anexo, nunca se llama «pactada». El Manual SOAT rige supletoriamente: el 07-10
+  decidió «SOAT: dejar los dos», y el texto fijo de tarifa sigue diciendo
+  «tarifas propias» y también «el manual SOAT rige supletoriamente»; ese texto
+  no se toca. El motor rotula la institucional «Tarifa de referencia
+  (institucional HUS, no pactada)», también en el bloque del excedente, y
+  recomienda REVISAR. Lo que la IA recibe del contrato fuera del BLOQUE 1 (las cláusulas,
+  el banco de respuestas, las causales adicionales) sigue las mismas condiciones
+  del BLOQUE 1: sin la fecha del servicio, sin un contrato que cubra esa fecha
+  (el Dispensario desde el 31-07-2026, DS-09), o en una causal que no es de
+  contrato ni de tarifa, no se le da el contrato como vigente. Que la glosa diga
+  que lo cobrado está incluido en otro cobro (procedimiento, paquete, estancia,
+  derechos de sala) cuenta como tema de tarifa. Estas dos últimas reglas las
+  escribió Claude el 13-10, a partir de esta decisión y de la DS-09. → *Sin
+  preguntar:* así. *(07-10-2026: «SOAT: dejar los dos» ·
+  `bitacora/2026-10-07_0927_…:60-62`; 09-10-2026: «Institucional, como
+  referencia» · `bitacora/2026-10-09_1336_…:27`; 13-10-2026, batería 9c39ebc3,
+  N16, N17 y N25)*
+- **MG-07 · El silencio de la entidad no es aceptación.** Si el escrito dice qué
+  pasa cuando la entidad no responde, la frase es: «DE NO HACERLO, SE ACUDIRÁ A
+  LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD».
+  Nunca «operará el silencio a favor del prestador» ni «levantamiento tácito». En
+  la ratificación, la nota del silencio positivo se borra. Desde el 13-10 el
+  chat del gestor y las pistas del motor dicen lo mismo. → *Sin preguntar:* así.
+  *(05-10-2026 · `BITACORA.md:1040-1048`; 09-10-2026: «Borrarla» ·
+  `bitacora/2026-10-09_1336_…:28`)*
+- **MG-08 · Entre comillas, solo lo que el motor le entrega a la IA (D7).** La
+  IA no pone entre comillas una norma, una cláusula o una sentencia cuyo texto no
+  recibió al pie de la letra. Una cita inventada recibe un segundo intento con la
+  lista de lo que sí puede citar, y si sigue, queda NO LISTO. → *Sin preguntar:*
+  así. *(08-10-2026 · `bitacora/2026-10-08_0910_…:137-142` y
+  `bitacora/2026-10-08_1343_…:57-70`)*
+
 ### Ya no se hace (cambiado después)
 
 - Las versiones viejas del código del ADRES: el código interno de DGH (21-08),
@@ -1304,6 +1405,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
 - «El sobrante nunca se mueve entre servicios distintos» (14-09): vale AD-08.
 - Entregar un bot solo por el chat cuando su código no lleva datos (05-10): se
   perdió. Desde el 08-10 va al repositorio, falta confirmarlo (P-02).
+- La regla del art. 168 del 24-09 («no empujarlo si no aplica»): se le daba a la
+  IA si la glosa nombraba urgencias o reclamaba la falta de autorización, y la
+  red decidía con otro criterio. Desde el 13-10 vale MG-05; la falta de
+  autorización sin urgencias quedó en P-42. *(`BITACORA.md:4062-4072`)*
 
 ---
 
@@ -1605,3 +1710,172 @@ aquí y pasa a su frente.
   sin preguntar. *Mientras tanto:* no hacer ninguna de las dos cosas sin su
   palabra, y avisar el costo. *(06-10-2026 · `bitacora/2026-10-06_1328_…:198-207` ·
   decide Yesid)*
+
+### Motor de Glosas
+
+Salieron de la batería 9c39ebc3 (13-10-2026); el detalle está en
+`bitacora/2026-10-13_1519_bateria-9c39ebc3-…`. Las cuatro respuestas de Yesid de
+ese día ya están en MG-01, MG-03, MG-04 y MG-05.
+
+- **P-42 · Art. 168 cuando la glosa no nombra la urgencia.** (a) Una glosa que
+  solo dice «sin autorización»: ¿el escrito puede citar el art. 168? (b) El aviso
+  de glosa multi-concepto: ¿ofrece el art. 168 solo si la glosa trae una objeción
+  de autorización, o basta con que nombre urgencias? Hasta el 13-10, a la glosa
+  que solo decía «sin autorización» se le ofrecía el artículo a la IA (y al
+  agente jurídico, como norma primaria, por lo decidido el 05-08), y la red lo
+  quitaba del escrito; desde la regla única, ni se ofrece ni se deja. El papel
+  no cambió. *Mientras tanto:* MG-05 sin más. *(13-10-2026 · batería 9c39ebc3 y
+  revisión en contra · decide Yesid)*
+- **P-43 · Cuando lo facturado supera la tarifa institucional de referencia.** Es
+  plata. Qué tarifa rige ya está decidido (MG-06: la institucional como
+  referencia y el Manual SOAT supletorio), pero queda:
+  - el bloque «EXCEDENTE FACTURADO» del prompt, que le sugiere a la IA ACEPTAR
+    lo que supera la referencia (ACEPTAR_TOTAL o ACEPTAR_PARCIAL). ¿Sigue
+    sugiriendo aceptar, o pasa a REVISAR como el aviso [TARIFA-REFERENCIA]?
+  - el escrito que reconoce que lo facturado supera la tarifa de referencia y aun
+    así pide el pago íntegro: hoy sale LISTO (N17). ¿Se frena?
+
+  *Mientras tanto:* el bloque sugiere lo mismo que antes, pero ya dice
+  «Referencia» y no «Pactado»; el agente tarifario recomienda REVISAR. *(13-10-2026
+  · batería 9c39ebc3, BB-16 · decide Yesid)*
+- **P-44 · Contratos en fechas de borde.** Lo confirma Contratación:
+  - FOMAG: ¿SOAT −15 % (la malla) o −20 % (el catálogo y el Acta 012)?
+  - Policía, oncología, del 01-08 al 15-08-2026: el contrato de oncología ya había
+    vencido y el general seguía. ¿Se defiende con el general o como sin contrato
+    de oncología? Hoy el motor da el general.
+  - COOSALUD subsidiado después del 30-04-2026: hoy el motor le da el contrato
+    contributivo.
+  - Dispensario antes del 30-12-2025. La DS-26 dice que hasta el 30-11-2025 regía
+    el contrato 287 (SOAT −15 %) y que desde diciembre rige el 440, pero la malla
+    solo tiene el 440, desde el 30-12-2025. Para un servicio de, por ejemplo,
+    octubre de 2025, el motor dice que el 440 empezó después y que «no existía
+    tarifa pactada aplicable». ¿Cuál es el número completo del 287 y su fecha de
+    inicio? ¿Del 1 al 29 de diciembre de 2025 rige el 440, como dice DS-26?
+
+  *Mientras tanto:* lo que da la malla. (El 13-10 se le había aplicado a ese
+  Dispensario el trato de DS-09; la revisión en contra lo devolvió, porque DS-09
+  solo habla de desde el 31-07-2026.) *(13-10-2026 · batería 9c39ebc3 y revisión
+  en contra · decide Yesid con Contratación)*
+- **P-45 · La fecha de radicación como fecha del servicio.** Hoy vale para el
+  contrato y no para la Res. 2275, y el escrito puede afirmar la vigencia del
+  contrato «a la fecha de prestación» con una fecha que no es la del servicio
+  (N06, N14). Hace falta una sola regla: o con esa fecha se toma el servicio como
+  posterior, o sin fecha del servicio no se afirma la vigencia. *Mientras tanto:*
+  como está. *(13-10-2026 · batería 9c39ebc3, BA-08 y BB-17 · decide Yesid)*
+- **P-46 · Norma derogada: sin fecha, y dentro de una cláusula del contrato.**
+  (a) Sin la fecha del servicio, la Res. 3047 sale como aviso MEDIA y el escrito
+  LISTO (N14-3). ¿Se queda así, se avisa en «antes de radicar» como dato que
+  falta, o NO LISTO? (b) La cláusula Sexta del contrato de FAMISANAR nombra la Res.
+  3047, y el motor manda citarla. Si el escrito la copia al pie de la letra y la
+  atención es posterior a la derogatoria, ¿NO LISTO como cualquier otra cita, o
+  solo aviso, porque la cláusula remite a las normas que la reemplacen?
+  *Mientras tanto:* (a) aviso MEDIA; (b) NO LISTO, como cualquier cita. Ojo:
+  con el RIPS en el servidor van a subir los NO LISTO por norma derogada.
+  *(13-10-2026 · batería 9c39ebc3, DER-1 y DER-2 · decide Yesid)*
+- **P-47 · Las plantillas del banco del HUS.**
+  - La TA-G05 recorta el art. 87 del Decreto 2423 y le cambia el sentido. ¿Se deja
+    de servir en todas las entidades cuando el CUPS tiene homologación SOAT, como
+    ya se hace en el Dispensario (DS-11)?
+  - Dos plantillas citan artículos que, de memoria y sin comprobarlo, no dicen
+    eso: el art. 17 de la Ley 23 de 1981 (CL) y el art. 17 del Código Civil
+    (TA). Que Jurídica las revise.
+  - La CO-G01: ¿se le deja un hueco para el producto, que el motor llena con el
+    servicio del renglón?
+  - Con plantilla y sin observación de la entidad (N03, N06, N22): ¿se agrega el
+    párrafo corto «FRENTE A LA GLOSA <código> POR <valor>», o se deja la plantilla
+    pura y el motor deja de pedir un segundo intento por el código y el valor?
+
+  *Mientras tanto:* las plantillas siguen como están. *(13-10-2026 · batería
+  9c39ebc3, BB-15, BA-18, MEN-3 y BA-21 · decide Yesid; las citas, Jurídica)*
+- **P-48 · Textos fijos y cierres.**
+  - Extemporánea: el texto cuenta bien los días, pero se contradice sobre la
+    notificación (N21). Propuesta: «SIN QUE DENTRO DE ESE PLAZO NUESTRA
+    INSTITUCIÓN RECIBIERA NOTIFICACIÓN FORMAL…».
+  - La ratificación cierra con «la ESE HUS se reserva el derecho de acudir ante
+    las autoridades competentes». ¿Se cambia por la frase de MG-07?
+  - En una glosa inmotivada, ¿se sigue citando el art. 57 de la Ley 1438, o solo
+    el Decreto 4747 y el CPACA?
+  - Salud Total: las notas de TARIFA y de SOPORTE, que el código llama «texto
+    real que radica el HUS», terminan con «SE DARÁ POR LEVANTADA LA… OBJECIÓN».
+    ¿Se cambian por la frase de MG-07? (En la ratificación de Salud Total se
+    borró el 13-10 el «levantamiento tácito», por MG-07.)
+  - El texto fijo de tarifa del Dispensario desde el 31-07-2026 dice «EL MANUAL
+    TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE CONTRATO». Con DS-09, ¿se
+    quita «a falta de contrato»? (El texto fijo no se toca sin su palabra: 07-10.)
+
+  *Mientras tanto:* como están. *(13-10-2026 · batería 9c39ebc3 y revisión en
+  contra, BB-21 · decide Yesid)*
+- **P-49 · Fuentes jurídicas sin contrastar.** El motor describe la Circular 030
+  de 2013 como «errores formales subsanables» sin tener su texto oficial. La
+  sentencia del Consejo de Estado 2018-00154 trae en el corpus una frase literal
+  sobre el «levantamiento tácito de la glosa» sin verificar, y el revisor de citas
+  la da por buena (también la T-313 de 2007 sobre la autorización tácita).
+  ¿Alguien tiene esos textos? ¿Se les quita la frase literal hasta verificarlos?
+  *Mientras tanto:* siguen como están. *(13-10-2026 · batería 9c39ebc3 · decide
+  Yesid o Jurídica)*
+- **P-50 · El Formato DGH de una glosa con varios conceptos.** Cada fila lleva el
+  escrito completo, con todas las causales; el Excel radicable, desde el 12-06, le
+  da a cada concepto solo su sección. Y cada fila repite el valor aceptado de toda
+  la glosa. ¿Cada concepto lleva solo su respuesta? ¿Cómo se reparte el valor
+  aceptado entre los conceptos? Es plata. *Mientras tanto:* el escrito completo en
+  cada fila (desde el 13-10 ya no pierde las causales de los demás códigos; cada
+  sección empieza con «CÓDIGO SO0801:», sin el rótulo «═══» de la pantalla) y el
+  valor aceptado como está. *(13-10-2026 · batería 9c39ebc3 · decide Yesid)*
+- **P-51 · Qué cuenta como afirmar un soporte o un dato clínico.**
+  - «El hospital puede aportar el RIPS y la factura que atestiguan la estancia»
+    (N23-3): hoy queda NO LISTO, porque ofrece el RIPS diciendo lo que prueba.
+  - Si el motor solo leyó las fechas del RIPS, afirmar su finalidad o su
+    estructura queda NO LISTO (MG-03). ¿Así?
+  - «Sin fundamento que justifique dicha exigencia» (N24-1) cuenta como llamar
+    «no exigible» a la epicrisis (MG-04). ¿Así?
+  - En urgencias, la hoja de atención está en el anexo con la condición «en caso
+    de haber estado en observación», y por eso no se frena. ¿Se frena?
+  - Con una consulta de primera vez o de control por especialista, el motor no
+    sabe qué servicio es (N21). ¿Se le da la lista del anexo de consultas?
+  - Si el escrito repite el triage que trae la propia glosa (N12), ¿se sigue
+    avisando como dato clínico sin respaldo?
+  - Autorización de un estudio distinto (N09): ¿se le dice a la IA que no niegue
+    lo que no puede desmentir con los soportes, y que discuta su consecuencia?
+  - ARL que dice que el servicio no se relaciona con el accidente (N11): ¿la
+    causal pide la historia clínica o la epicrisis?
+
+  *Mientras tanto:* como se dice en cada punto. *(13-10-2026 · batería 9c39ebc3 ·
+  decide Yesid)*
+- **P-52 · El código 1982214-2 de N02.** El motor se lo presenta a la IA como CUM.
+  Hay que mirar en el maestro de medicamentos del DGH si es el CUM de la dextrosa
+  o un código interno del HUS. *Mientras tanto:* como está. *(13-10-2026 · batería
+  9c39ebc3, MEN-7 · lo mira Yesid o Facturación)*
+- **P-53 · La carga de la prueba en una glosa de soportes que ya nombra el
+  documento.** Sin soportes a la vista, el escrito ofrece el documento por su
+  nombre (MG-02). ¿Sigue diciendo además que a la entidad le toca probar su
+  objeción (Res. 2284 de 2023), o solo lo ofrece? Un cambio del 13-10 la había
+  quitado sin preguntar; la revisión en contra la devolvió. *Mientras tanto:* la
+  carga se queda (sin el «especificar», porque ya especificó, y sin el art. 57,
+  que no trata de la carga). *(13-10-2026 · revisión en contra, R5-05 · decide
+  Yesid)*
+- **P-54 · El argumento de «no es exigible» cuando el motor no sabe.** Por MG-04,
+  la IA lo recibe solo si el documento que pide la entidad NO está en el Anexo 1
+  para ese servicio. Cuando el motor no sabe de qué servicio se trata (N21), o no
+  reconoce el documento que pide la entidad, hoy lo sigue recibiendo, como antes
+  del 13-10. ¿Se le da en esos casos, o solo cuando el motor sabe que el
+  documento no está? *Mientras tanto:* como antes. *(13-10-2026 · revisión en
+  contra, R5-04 · decide Yesid)*
+- **P-55 · El nombre en el Manual de las causales AU3803 y AU0102.** Para MG-05
+  (cuenta lo que escribe la entidad, no el nombre de la causal copiado del
+  Manual) hace falta el nombre oficial. El catálogo del motor solo tiene un
+  resumen («Traslado asistencial sin autorización (no aplica en urgencias)»,
+  «Servicio de internación no corresponde al autorizado»), que no es el texto del
+  Manual. Si el nombre oficial no trae «urgencia», en «TRASLADO ASISTENCIAL DE
+  URGENCIA SIN AUTORIZACION» la urgencia la escribió la entidad y el art. 168 se
+  deja; si lo trae, es copia y se quita. ¿Nos pasa el texto del Anexo 3 de la Res.
+  2284 de 2023 de esas dos (o el PDF), para dejarlo en el catálogo? *Mientras
+  tanto:* se cuenta como copia del Manual y el art. 168 no se ofrece. *(13-10-2026
+  · revisión en contra, R4-04 · lo consigue Yesid)*
+- **P-56 · El ejemplo de cobertura del banco que habla de la «obligación
+  contractual».** El ejemplo CO del banco de respuestas sobre la BDUA dice «LA
+  EPS ESTÁ EN LA OBLIGACIÓN CONTRACTUAL Y LEGAL DE PAGAR», y le llega a la IA
+  también cuando el BLOQUE 1 dice que el contrato no aplica a la causal. Si se
+  aparta, ninguna glosa de cobertura de una EPS recibe ejemplos del banco. ¿Se
+  aparta en ese caso? Y si sí, ¿se pone el de portabilidad o se deja sin
+  ejemplo? *Mientras tanto:* se sirve como antes. *(13-10-2026 · revisión en
+  contra, grupo de datos del prompt · decide Yesid)*

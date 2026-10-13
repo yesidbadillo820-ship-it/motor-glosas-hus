@@ -405,7 +405,12 @@ async def test_el_reintento_del_hecho_clinico_pide_el_soporte_sin_nombrar_el_doc
     _, reintentos = await _motor(monkeypatch, [con_hecho], eps="NUEVA EPS", glosa=glosa)
     assert reintentos
     pedido = reintentos[0].split(MARCA_REINTENTO)[-1]
-    assert "qué soporte echa de menos" in pedido
+    # Revisión en contra del 13-10: la SO0101 ya dice cuál es (la epicrisis), y
+    # el prompt del caso dice «no le pidas precisarlo». El pedido dice lo mismo:
+    # ofrecerla por su nombre, sin un verbo clínico al lado.
+    assert "«epicrisis» por su nombre" in pedido.lower()
+    assert "precise qué" not in pedido
+    assert "exige a la EPS que precise" not in pedido
     assert "qué documento y qué folio" not in pedido
 
 

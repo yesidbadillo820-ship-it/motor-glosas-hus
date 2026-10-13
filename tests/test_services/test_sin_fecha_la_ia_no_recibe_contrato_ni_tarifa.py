@@ -79,7 +79,12 @@ class TestSinFechaLaIANoRecibeQueAfirmar:
     def test_el_molde_pierde_los_huecos_del_contrato_y_la_tarifa(self, eps_sin_fecha):
         eps, _ = eps_sin_fecha
         prompt = build_user_prompt(GLOSA, "", "TA0201", eps, valor_objetado="$ 100.000")
-        assert "«…FACTURADO A [VALOR FACT].»" in prompt
+        # 13-10-2026 (batería 9c39ebc3, BA-16): sin valor facturado ya no pide
+        # «…FACTURADO A [VALOR FACT].» —la IA ponía lo objetado—; termina en lo
+        # objetado. Con valor facturado, sigue igual (ver
+        # `test_bateria_9c39ebc3_bloque1.py`).
+        assert "«…VALOR OBJETADO $ 100.000.»" in prompt
+        assert "FACTURADO A [VALOR FACT]" not in prompt
         assert "POR LO EXPUESTO Y CON BASE EN [norma1, norma2 si aplica], SE SOLICITA" in prompt
         # La orden no repite las palabras que no se quieren en el escrito.
         assert "VIGENTE ENTRE" not in prompt

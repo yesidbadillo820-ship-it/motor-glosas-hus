@@ -75,6 +75,16 @@ _DOC_DEL_CASO = (
     r"(?:HISTORIA|EPICRISIS|EXPEDIENTE|SOPORTES?|FOLIO|NOTAS?|HOJA|DESCRIPCI[ÓO]N|INFORME|"
     r"REGISTRO|ORDEN|RESULTADOS?|RIPS|DOCUMENTOS?)"
 )
+# Lo mismo, con la palabra entera: «RESPALDADO EN EL ORDENAMIENTO JURÍDICO» no
+# habla de una orden médica, ni «…POR EL REGISTRO SANITARIO» de un registro
+# clínico, ni «…POR LOS DOCUMENTOS CONTRACTUALES» de un soporte del caso
+# (13-10-2026).
+_DOC_ENTERO_DEL_CASO = (
+    r"(?:HISTORIAS?|EPICRISIS|EXPEDIENTES?|FOLIOS?|NOTAS?|HOJAS?|DESCRIPCI[ÓO]N|INFORMES?"
+    r"|REGISTROS?(?!\s+SANITARIO)|[ÓO]RDEN(?:ES)?|RESULTADOS?|RIPS"
+    r"|(?:SOPORTES?|DOCUMENTOS?)(?!\s+(?:CONTRACTUAL|PRECONTRACTUAL|DEL\s+CONTRATO|NORMATIV"
+    r"|LEGAL|JUR[ÍI]DIC|TARIFARI)))\b"
+)
 _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     r"\b(?:REMITID[OA]S?"
     r"|INCORPORAD[OA]S?\s+EN"
@@ -101,7 +111,21 @@ _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA = re.compile(
     # DISPONIBLES EN EL EXPEDIENTE», «FORMAN PARTE DEL EXPEDIENTE», «EN EL
     # EXPEDIENTE INSTITUCIONAL SE ENCUENTRAN LA EPICRISIS…», «CUENTA CON LOS
     # SOPORTES», «SE ADJUNTARON LOS DOCUMENTOS».
-    r"|INTEGRAD[OA]S?\s+(?:EN|AL)\s+(?:EL\s+)?EXPEDIENTE"
+    # 13-10-2026 (batería 9c39ebc3, N23-3 de la anterior): también dentro de otro
+    # documento: «LA EPICRISIS SE ENCUENTRA INTEGRADA EN LA HISTORIA CLÍNICA».
+    rf"|INTEGRAD[OA]S?\s+(?:EN|AL?)\s+(?:(?:EL|LA|LOS|LAS)\s+)?{_DOC_ENTERO_DEL_CASO}"
+    # 13-10-2026 (batería 9c39ebc3, N13-1; antes N13-3): «EL SERVICIO… SE ENCUENTRA
+    # RESPALDADO POR LOS DOCUMENTOS REQUERIDOS», «…RESPALDADO POR LA HISTORIA
+    # CLÍNICA INSTITUCIONAL». Solo documentos del caso: «RESPALDADAS POR LA
+    # NORMATIVA VIGENTE» (N04-2) no habla de un soporte.
+    # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-05): también
+    # «EL VALOR OBJETADO… SE ENCUENTRA FUNDAMENTADO EN LOS SOPORTES LEGÍTIMOS DEL
+    # EXPEDIENTE, INCLUYENDO LA HISTORIA CLÍNICA…» (b941 N14-2), que salía LISTO
+    # con el expediente vacío. «FUNDAMENTADO EN LA NORMATIVA / EN EL CONTRATO /
+    # EN LA TARIFA» no es un documento del caso y no cuenta. Lo que dice la norma
+    # o la entidad con estas palabras lo aparta `donde_afirma_soportes` (R2-02).
+    r"|(?P<participio>RESPALDAD|SOPORTAD|FUNDAMENTAD)[OA]S?\s+(?:POR|CON|EN)\s+(?:EL|LA|LOS|LAS)\s+"
+    rf"{_DOC_ENTERO_DEL_CASO}"
     # 09-10-2026 (batería 1775d4c6): también sin «disponibles»: «LOS SOPORTES
     # REQUERIDOS SE ENCUENTRAN EN EL EXPEDIENTE INSTITUCIONAL» (N08-3) y «…Y SE
     # ENCUENTRA EN EL EXPEDIENTE INSTITUCIONAL» (N24-2) salieron LISTO.
@@ -149,12 +173,70 @@ _RE_NO_ES_UN_DOCUMENTO = re.compile(
     r"(?:ANEXO|RESOLUCI|CONTRATO|MANUAL|TARIFARIO|CAT[ÁA]LOGO|FACTURA))",
     re.IGNORECASE,
 )
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R2-02). Con las palabras
+# del participio (RESPALDADO, SOPORTADO, FUNDAMENTADO) también se dice lo que exige
+# la norma y lo que alega la entidad, y eso no es afirmar que el documento está:
+# «TODA ESTANCIA FACTURADA DEBE ESTAR RESPALDADA POR LA EPICRISIS, Y EL HOSPITAL
+# OFRECE LA EPICRISIS…» (ofrecer el documento por su nombre es la salida aprobada
+# el 30-09), «LA ENTIDAD SOSTIENE QUE LA ESTANCIA, SOPORTADA EN LA EPICRISIS, SOLO
+# DURÓ TRES DÍAS», «LA OBJECIÓN DE LA ENTIDAD, SOPORTADA EN LA EPICRISIS, ALEGA…».
+# Solo se mira en esa forma: las demás se calibraron con el banco y las baterías
+# (30-09 y 09-10) y no se tocan.
+# Lo que exige la norma, pegado al participio: «DEBE ESTAR (DEBIDAMENTE) …».
+_RE_LO_EXIGE_LA_NORMA = re.compile(
+    r"\b(?:DEB(?:E|EN|ER[ÁA]N?|ER[ÍI]AN?)|TIENEN?\s+QUE|HAN?\s+DE)\s+(?:ESTAR|SER)"
+    r"(?:\s+\w+MENTE)?(?:\s+\w+\s+[YEO])?\s*$",
+    re.IGNORECASE,
+)
+_QUIEN_OBJETA = r"(?:ENTIDAD|EPS|ERP|AUDITOR[ÍI]A|ASEGURADORA)"
+# Lo que dice la entidad: «LA ENTIDAD SOSTIENE QUE…», «SEGÚN LA EPS…», «LA
+# AFIRMACIÓN DE LA AUDITORÍA DE QUE…» (el molde del encabezado de Groq).
+_RE_LO_DICE_LA_ENTIDAD = re.compile(
+    rf"\bSEG[ÚU]N\s+(?:LA\s+|EL\s+)?{_QUIEN_OBJETA}\b"
+    rf"|\b{_QUIEN_OBJETA}\b(?:\s+\w+){{0,3}}?\s+(?:SOSTIENE|AFIRMA|ALEGA|SE[ÑN]ALA|ARGUMENTA"
+    r"|MANIFIESTA|INDICA|CONSIDERA|ADUCE|PLANTEA|AFIRM[ÓO]|ALEG[ÓO]|SE[ÑN]AL[ÓO]|ARGUMENT[ÓO]"
+    r"|MANIFEST[ÓO]|INDIC[ÓO]|ADUJO|PLANTE[ÓO])\b"
+    rf"|\b(?:AFIRMACI[ÓO]N|OBJECI[ÓO]N|OBSERVACI[ÓO]N|GLOSA)\s+DE\s+LA\s+{_QUIEN_OBJETA}\s+DE\s+QUE\b",
+    re.IGNORECASE,
+)
+# La objeción misma es lo que va soportado: «LA OBJECIÓN DE LA ENTIDAD, SOPORTADA EN…».
+_RE_LA_OBJECION_PEGADA = re.compile(
+    rf"\b(?:OBJECI[ÓO]N|GLOSA|OBSERVACI[ÓO]N|AFIRMACI[ÓO]N)(?:\s+DE\s+LA\s+{_QUIEN_OBJETA})?"
+    r"\s*,?\s*(?:(?:QUE\s+)?(?:EST[ÁA]|ES|FUE|SE\s+ENCUENTRA)\s+)?$",
+    re.IGNORECASE,
+)
+# Desde aquí vuelve a hablar el hospital: «…, PERO / DADO QUE / YA QUE…», «…NO SE
+# AJUSTA…», «EL HOSPITAL…».
+_RE_VUELVE_EL_HOSPITAL = re.compile(
+    r"\b(?:PERO|SIN\s+EMBARGO|NO\s+OBSTANTE|EMPERO|EN\s+CAMBIO|MIENTRAS\s+QUE|DADO\s+QUE"
+    r"|PUESTO\s+QUE|YA\s+QUE|PORQUE|TODA\s+VEZ\s+QUE|PUES|NO\s+SE\s+AJUSTA|EL\s+HOSPITAL"
+    r"|ESE\s+HUS|EL\s+HUS)\b",
+    re.IGNORECASE,
+)
 
 
-def afirma_soportes(argumento: str | None) -> bool:
-    """¿El texto afirma que un documento del caso está, se remitió o consta?"""
+def _lo_dice_la_norma_o_la_entidad(texto: str, inicio: int) -> bool:
+    """¿Lo que empieza en `inicio` es lo que exige la norma o lo que dice la
+    entidad, y no lo que afirma el hospital? Se mira la misma oración."""
+    oracion = re.split(r"[.;:](?=\s)", texto[:inicio])[-1]
+    if _RE_LO_EXIGE_LA_NORMA.search(oracion) or _RE_LA_OBJECION_PEGADA.search(oracion):
+        return True
+    tramo = oracion
+    for m in _RE_VUELVE_EL_HOSPITAL.finditer(oracion):
+        tramo = oracion[m.end() :]
+    return bool(_RE_LO_DICE_LA_ENTIDAD.search(tramo))
+
+
+def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[str] | None":
+    """Dónde afirma el texto que un documento del caso está, se remitió o consta.
+
+    La primera coincidencia a partir de `desde`, o None. 13-10-2026 (batería
+    9c39ebc3, N08-1): el aviso «AFIRMA SIN PROBAR» citaba el comienzo de la
+    frase, y lo que afirmaba iba al final; con la posición se cita ese pedazo.
+    Lo de delante (la negación, la condición) se mira en el texto entero.
+    """
     texto = argumento or ""
-    for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto):
+    for m in _RE_AFIRMA_QUE_EL_DOCUMENTO_ESTA.finditer(texto, desde):
         if _RE_NO_ES_UN_DOCUMENTO.match(texto[m.start() : m.start() + 60]):
             continue
         delante = texto[max(0, m.start() - 25) : m.start()].rsplit(".", 1)[-1]
@@ -163,8 +245,17 @@ def afirma_soportes(argumento: str | None) -> bool:
         condicion = re.split(r"[.;:]", texto[max(0, m.start() - 50) : m.start()])[-1]
         if _RE_ES_UNA_CONDICION.search(condicion):
             continue
-        return True
-    return False
+        # RESPALDADO / SOPORTADO / FUNDAMENTADO dicho de la norma o de la entidad
+        # (revisión en contra de la batería 9c39ebc3, 13-10-2026).
+        if m.group("participio") and _lo_dice_la_norma_o_la_entidad(texto, m.start()):
+            continue
+        return m
+    return None
+
+
+def afirma_soportes(argumento: str | None) -> bool:
+    """¿El texto afirma que un documento del caso está, se remitió o consta?"""
+    return donde_afirma_soportes(argumento) is not None
 
 
 # 30-09-2026 (aprobado por Yesid, «Plantilla FA según la objeción»). Las diez
@@ -225,6 +316,180 @@ def objecion_fa_que_no_es_de_forma(codigo: str | None, texto_glosa: str | None) 
             concepto,
             re.IGNORECASE,
         )
+    )
+
+
+# 13-10-2026 (batería 9c39ebc3, hallazgo BB-1). El banco TA se servía por familia
+# y nada más, y en modo plantilla la IA lo copia palabra por palabra: a una
+# radiografía (N22) le llegó la TA-G07, «DIFERENCIA EN VALOR DE PAQUETE
+# QUIRÚRGICO»; a una consulta y a una resonancia (N16, N17), la TA-G05,
+# «PRETENSIÓN DE APLICAR ESQUEMA SOAT… ALTA COMPLEJIDAD, NEUROCIRUGÍA», cuando la
+# entidad ni nombra el SOAT; y a un mayor valor cobrado (N06), la TA-G06,
+# «VIGENCIA TARIFARIA… IRRETROACTIVIDAD». Las plantillas de esta tabla contestan
+# algo concreto y solo se sirven si la glosa habla de eso: su texto o la
+# subcausal del Manual Único (`catalogo_glosas`), y cada expresión de la tupla
+# tiene que estar. Cada condición sale de lo que la plantilla misma dice (título,
+# texto o notas, citados al lado); una prueba lo comprueba. La TA-G01 y la TA-G02
+# no están: sirven para cualquier diferencia de tarifa, y las siguen cuidando los
+# frenos del contrato y de la tarifa sin cifras. Va aquí y no en el JSON del banco
+# porque la base del PC no tiene esa columna y la siembra solo crea las filas que
+# faltan.
+_NO_HAY_ACUERDO = (
+    r"\bSIN\s+(?:ACUERDO|CONTRATO|PACTO)\b"
+    r"|\b(?:AUSENCIA|FALTA|INEXISTENCIA)\s+DE\s+(?:UN\s+)?(?:ACUERDO|CONTRATO|PACTO)\b"
+    r"|\bNO\s+(?:HAY|EXISTE|TIENE|CUENTA\s+CON)\s+(?:UN\s+)?(?:ACUERDO|CONTRATO|PACTO)\b"
+)
+_LA_PLANTILLA_APLICA_SI: dict[str, tuple[str, ...]] = {
+    # «…DIFERENCIA EN VALOR DE MATERIAL DE OSTEOSÍNTESIS, ÓRTESIS O PRÓTESIS»; título
+    # «…MATERIAL DE OSTEOSÍNTESIS (MAOS)». FMO: los códigos de osteosíntesis del
+    # hospital (DS-10 y DS-12 de docs/DECISIONES_DEL_AUDITOR.md).
+    "TA-G03": (r"OSTEOS[ÍI]NTESIS|\bMAOS\b|\b[ÓO]RTESIS\b|\bPR[ÓO]TESIS\b|\bFMO",),
+    # «…DIFERENCIA EN VALOR DE MEDICAMENTOS, DISPOSITIVOS MÉDICOS O INSUMOS
+    # REGULADOS… CNPMD… SISMED». Subcausales TA0601 y TA0701. FMQ: los códigos de
+    # insumos del hospital (DS-10).
+    "TA-G04": (
+        r"MEDICAMENT|DISPOSITIVOS?\s+M[ÉE]DICOS?|\bINSUMOS?\b|\bAPME\b|\bCNPMD\b|\bSISMED\b|\bFMQ",
+    ),
+    # «…POR CONCEPTO DE PRETENSIÓN DE APLICAR ESQUEMA SOAT A ÍTEM QUE CUENTA CON
+    # TARIFA INSTITUCIONAL HUS»: la entidad tiene que estar aplicando el SOAT. Lo
+    # del art. 87 en el Dispensario va aparte (`_el_articulo_87_no_va`).
+    "TA-G05": (r"\bSOAT",),
+    # «…PRESUNTA APLICACIÓN DE TARIFA INDEBIDA O DESACTUALIZADA… CUALQUIER
+    # MODIFICACIÓN POSTERIOR DEL TARIFARIO NO PUEDE APLICARSE RETROACTIVAMENTE»;
+    # título «VIGENCIA TARIFARIA… PRECEDE AJUSTE». «PARA LA FECHA DE PRESTACIÓN»
+    # no cuenta: lo dice todo mayor valor cobrado de FAMISANAR (N05 a N07).
+    "TA-G06": (
+        r"DESACTUALIZAD|RETROACTIV|\bVIGENCIA\s+(?:TARIFARIA|ANTERIOR|DE\s+LA\s+TARIFA)"
+        r"|\bTARIFAS?\s+(?:NO\s+VIGENTES?|VENCIDAS?|ANTERIOR(?:ES)?|DEL\s+A[ÑN]O\s+ANTERIOR)"
+        r"|\b(?:AJUSTES?|INCREMENTOS?|REAJUSTES?|ACTUALIZACI[ÓO]N|MODIFICACI[ÓO]N)\s+"
+        r"(?:DE\s+(?:LAS?\s+|LOS\s+)?|DEL\s+)?TARIF",
+    ),
+    # «…DIFERENCIA EN VALOR DE PAQUETE QUIRÚRGICO O DESCONOCIMIENTO DE LA INCLUSIÓN
+    # DE CUPS DENTRO DEL PAQUETE». Subcausal TA0901 («…paquete/capitación/global»).
+    "TA-G07": (r"\bPAQUETES?\b",),
+    # «…PRESUNTA AUSENCIA DE PACTO TARIFARIO ENTRE LAS PARTES».
+    "TA-G08": (_NO_HAY_ACUERDO,),
+    # «…PRESUNTA DOBLE FACTURACIÓN ENTRE ESTANCIA HOSPITALARIA Y SERVICIOS
+    # COMPLEMENTARIOS»: la estancia y el cobro doble o lo incluido, las dos.
+    "TA-G09": (
+        r"\bESTANCIA|HOSPITALIZACI|INTERNACI",
+        r"\bDOBLE\b|DUPLIC|INCLUID|INCLUY|COMPLEMENTARI|\bYA\s+(?:COBRAD|FACTURAD|PAGAD)",
+    ),
+    # «…PRESUNTO COBRO INDEBIDO DE DERECHOS DE SALA, HONORARIOS MÉDICOS O
+    # MATERIALES DE CIRCULANTE QUIRÚRGICO». Subcausales TA03, TA04 y TA05.
+    "TA-G10": (r"DERECHOS?\s+DE\s+SALA|HONORARIO|CIRCULANTE",),
+    # Notas de la plantilla: «Aplica al patrón "SE RECONOCE SOAT UVB" + "SIN
+    # ACUERDO DE VOLUNTADES"». No le sirve a N22: FAMISANAR tiene contrato a
+    # SOAT −5 %, que es justo lo que la glosa reconoce.
+    "TA-G11": (r"\bSOAT|\bUVB\b", _NO_HAY_ACUERDO),
+}
+
+# DS-11 (docs/DECISIONES_DEL_AUDITOR.md, Dispensario): no se cita «el Decreto 2423
+# de 1996, art. 87, para ítems que SÍ tienen tarifa SOAT». La TA-G05 se lo citaba
+# a una radiografía con SOAT 21201 (N25); la TA-G01 y la TA-G04 también lo citan.
+# Que el ítem tiene tarifa SOAT lo dice la tabla oficial de homologación
+# (`cups_soat_service`), con el CUPS que la glosa nombra. Lo del art. 87 en
+# osteosíntesis no se toca: está en P-23 y lo decide Yesid. En las demás
+# entidades, qué hacer con la TA-G05 también lo decide él (BB-15).
+_RE_CITA_EL_ART_87_DEL_2423 = re.compile(
+    r"ART[ÍI]CULO\s+87\s+DEL\s+DECRETO\s+2423|ART\.\s*87\s+(?:DEL\s+)?DECRETO\s+2423",
+    re.IGNORECASE,
+)
+_RE_CUPS_DE_LA_GLOSA = re.compile(r"\bCUPS\s*:?\s*(\d[0-9A-Z]{3,7}(?:-\d{1,3})?)\b", re.IGNORECASE)
+
+
+def _el_articulo_87_no_va(argumento: str, texto_glosa: str, eps: str) -> bool:
+    """¿La plantilla cita el art. 87 del Decreto 2423 a un ítem del Dispensario
+    que sí tiene tarifa SOAT? Sin CUPS en la glosa, o con uno que la tabla no
+    homologa, no se sabe: como antes."""
+    if not _RE_CITA_EL_ART_87_DEL_2423.search(argumento or ""):
+        return False
+    if re.search(r"OSTEOS[ÍI]NTESIS", argumento or "", re.IGNORECASE):
+        return False  # P-23
+    try:
+        from app.services.glosa_service import _es_dispensario_medico
+
+        if not _es_dispensario_medico(eps or ""):
+            return False
+        from app.services.cups_soat_service import homologar_cups_a_soat
+
+        cups = _RE_CUPS_DE_LA_GLOSA.findall(texto_glosa or "")
+        return bool(cups) and all(homologar_cups_a_soat(c) for c in cups)
+    except Exception:  # noqa: BLE001 — sin la tabla, como antes
+        return False
+
+
+def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str) -> bool:
+    """¿La plantilla cita el art. 168 de la Ley 100 y la glosa no es de urgencias?
+
+    13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-08 a). La decisión
+    de Yesid del 13-10 es «una sola regla»: el art. 168 se le da a la IA solo si
+    viene al caso según lo que escribe la entidad (`el_art_168_viene_al_caso`),
+    y la red lo quita con la misma regla. La CO-G02 («…CONFORME AL ARTÍCULO 168
+    DE LA LEY 100…») les llegaba en modo plantilla a N01, N02 y N03, que no son
+    de urgencias, con la orden de copiar el cuerpo legal palabra por palabra; la
+    red quitaba la cita y el escrito de N01 salía LISTO con «CONFORME A LAS
+    REGLAS GENERALES DEL SISTEMA…». Es la regla del 30-09: no se sirve la
+    plantilla que el propio motor corregiría.
+    """
+    try:
+        from app.services.glosa_ia_prompts import _CITA_EL_168, el_art_168_viene_al_caso
+
+        return bool(_CITA_EL_168.search(argumento or "")) and not el_art_168_viene_al_caso(
+            texto_glosa
+        )
+    except Exception:  # noqa: BLE001 — sin la regla, como antes
+        return False
+
+
+def por_que_la_plantilla_no_aplica(
+    codigo_plantilla: str | None,
+    codigo_glosa: str | None,
+    texto_glosa: str | None,
+    eps: str = "",
+    argumento: str = "",
+) -> str:
+    """Por qué esta plantilla del banco no contesta la glosa; vacío si la contesta.
+
+    Las de `_LA_PLANTILLA_APLICA_SI`, solo si la glosa (su texto o la subcausal
+    del Manual Único) habla de lo suyo; las demás, siempre. Y en el Dispensario,
+    ninguna que le cite el art. 87 del Decreto 2423 a un ítem con tarifa SOAT
+    (DS-11). Tampoco la que cita el art. 168 de la Ley 100 si no viene al caso
+    (13-10-2026, `_cita_el_168_sin_venir_al_caso`). Sin el texto de la glosa no
+    se sabe qué objeta la entidad: como antes, todas.
+    """
+    texto = str(texto_glosa or "")
+    if not texto.strip():
+        return ""
+    condiciones = _LA_PLANTILLA_APLICA_SI.get(str(codigo_plantilla or "").strip().upper())
+    if condiciones:
+        try:
+            from app.services.catalogo_glosas import obtener_concepto
+
+            concepto = obtener_concepto(str(codigo_glosa or "")) or ""
+        except Exception:  # noqa: BLE001 — sin catálogo, solo el texto
+            concepto = ""
+        donde = f"{texto}\n{concepto}"
+        if not all(re.search(c, donde, re.IGNORECASE) for c in condiciones):
+            return "contesta algo de lo que la glosa no habla"
+    if _el_articulo_87_no_va(argumento, texto, eps):
+        return "cita el art. 87 del Decreto 2423 y el CUPS tiene tarifa SOAT (DS-11, Dispensario)"
+    if _cita_el_168_sin_venir_al_caso(argumento, texto):
+        return "cita el art. 168 de la Ley 100 y la glosa no es de urgencias (una sola regla)"
+    return ""
+
+
+def la_plantilla_aplica_a_la_glosa(
+    codigo_plantilla: str | None,
+    codigo_glosa: str | None,
+    texto_glosa: str | None,
+    eps: str = "",
+    argumento: str = "",
+) -> bool:
+    """¿Esta plantilla del banco contesta lo que objeta la glosa? (ver
+    `por_que_la_plantilla_no_aplica`)."""
+    return not por_que_la_plantilla_no_aplica(
+        codigo_plantilla, codigo_glosa, texto_glosa, eps, argumento
     )
 
 
@@ -445,6 +710,18 @@ def obtener_ejemplos_gold(
             arg = con_el_plan_de_beneficios_del_anio((h.argumento or "").strip(), anio_del_servicio)
             if len(arg) < 200 or _no_sirve_para_este_caso(arg):
                 continue
+            # 13-10-2026 (BB-1): la plantilla que contesta otra cosa, fuera. Si
+            # no queda ninguna, no hay modo plantilla: lo mismo que cuando los
+            # frenos de arriba las apartan todas.
+            no_aplica = por_que_la_plantilla_no_aplica(
+                h.codigo_glosa, cod_norm, texto_glosa, eps_norm, arg
+            )
+            if no_aplica:
+                logger.info(
+                    f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: plantilla {h.codigo_glosa} "
+                    f"omitida — {no_aplica}"
+                )
+                continue
             # Ronda 2 12-jun-2026: plantilla genérica con contrato de OTRA
             # EPS (la IA lo copia verbatim) — no inyectar.
             if _contiene_contrato_ajeno(arg, eps_norm):
@@ -611,6 +888,30 @@ def es_modo_plantilla(ejemplos: list[dict]) -> bool:
     return bool(ejemplos) and all(e.get("fuente") == "BANCO_HUS" for e in ejemplos)
 
 
+def _contesta_la_observacion(codigo: str, objecion: dict | None) -> bool:
+    """¿Va la regla ⑤ (fuera de CL, con la observación de la entidad)?"""
+    return (
+        not str(codigo or "").strip().upper().startswith("CL")
+        and (objecion or {}).get("origen") == "observacion"
+    )
+
+
+def pide_el_parrafo_frente_a_la_glosa(
+    ejemplos: list[dict], codigo: str = "", objecion: dict | None = None
+) -> bool:
+    """¿El bloque de la plantilla le pide a la IA el párrafo «FRENTE A LA GLOSA…»?
+
+    En CL siempre (regla ④); en las demás, cuando la entidad escribió una
+    observación (regla ⑤). Lo consulta el analizador del motivo para no pedir
+    un «párrafo 2» que la plantilla no tiene (13-10-2026, batería 9c39ebc3).
+    """
+    if not es_modo_plantilla(ejemplos):
+        return False
+    return str(codigo or "").strip().upper().startswith("CL") or _contesta_la_observacion(
+        codigo, objecion
+    )
+
+
 # 28-09-2026 (revisión de la sexta corrida): la regla ④ no se comprobaba. Si
 # la IA la ignoraba y copiaba la plantilla pura, salía lo mismo que el
 # GL-4653, sin aviso. Las 10 plantillas CL del banco nunca juntan un
@@ -653,7 +954,10 @@ def tiene_razon_clinica(argumento: str, sin_soportes: bool = False) -> bool:
 
 
 def bloque_few_shot_para_prompt(
-    ejemplos: list[dict], codigo: str = "", sin_soportes: bool = False
+    ejemplos: list[dict],
+    codigo: str = "",
+    sin_soportes: bool = False,
+    objecion: dict | None = None,
 ) -> str:
     """Construye el bloque de texto a anexar al user_prompt.
 
@@ -666,6 +970,11 @@ def bloque_few_shot_para_prompt(
     Con `sin_soportes` (la factura no tiene ningún soporte a la vista, ver
     `anexos_soportes.aviso_de_expediente_vacio`) ese párrafo no se pide: no
     hay de dónde sacarlo, y su salida de respaldo afirmaría soportes que no hay.
+
+    `objecion` es el reclamo de `lo_que_pide_la_entidad.lo_que_echa_de_menos`.
+    Fuera de CL, si sale de la observación de la entidad, la regla ⑤ pide un
+    párrafo corto antes del cierre que la contesta, con la misma forma de la ④
+    (13-10-2026, batería 9c39ebc3).
 
     Si hay ejemplos de GOLD/HISTORICO, usa instrucciones tradicionales de
     "inspírate, no copies".
@@ -681,6 +990,7 @@ def bloque_few_shot_para_prompt(
     # le prohibía decirlo. Decisión de Yesid: el cuerpo legal de la plantilla
     # se queda tal cual y se le agrega la razón clínica del caso.
     es_pertinencia = str(codigo or "").strip().upper().startswith("CL")
+    con_observacion = _contesta_la_observacion(codigo, objecion)
 
     if solo_hus:
         partes = [
@@ -704,6 +1014,19 @@ def bloque_few_shot_para_prompt(
                 "ANULAN TAMBIÉN el bloque «COMPLEJIDAD DETECTADA» de más arriba: "
                 "su número de párrafos, su longitud y su P1 «ESE HUS NO ACEPTA LA "
                 "GLOSA…» no valen cuando hay plantilla."
+            ),
+            # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-06). El
+            # BLOQUE 1 trae, sin contrato que citar, su propio molde: un párrafo
+            # de identificación que termina en lo objetado y la petición «POR LO
+            # EXPUESTO Y CON BASE EN…». Lo mismo que el de complejidad: si la IA
+            # sigue los dos (N01), el escrito sale con dos cierres y el motor
+            # corta el párrafo «FRENTE A LA GLOSA…». Solo se anula el molde: los
+            # datos del BLOQUE 1 siguen valiendo.
+            (
+                "ANULAN TAMBIÉN el molde del BLOQUE 1 para el párrafo de identificación "
+                "y la petición final («POR LO EXPUESTO Y CON BASE EN…, SE SOLICITA EL "
+                "LEVANTAMIENTO DE LA GLOSA.»): el encabezado y el cierre son los de la "
+                "plantilla. Los datos del BLOQUE 1 siguen valiendo."
             ),
             "",
             "CÓMO USAR LA PLANTILLA (regla EXACTA):",
@@ -803,6 +1126,51 @@ def bloque_few_shot_para_prompt(
                     "clínica antes de radicar."
                 ),
             ]
+        elif con_observacion:
+            # 13-10-2026 (batería 9c39ebc3, N01-3, N02-2 y N02-3, NO LISTO): la
+            # «única excepción» del cierre no decía cómo escribir el párrafo ni
+            # qué nombrar, la CO-G01 no tiene hueco para el producto y la IA la
+            # copió sin la cánula ni la dextrosa. La misma forma de la regla ④,
+            # que además trae el código y el valor que la plantilla nunca trae
+            # (BA-21: segundos intentos que no servían).
+            _producto = (objecion or {}).get("producto")
+            partes += [
+                (
+                    "  ⑤ LO QUE LA ENTIDAD OBJETA EN ESTE SERVICIO (el bloque «LO QUE LA "
+                    "ENTIDAD OBJETA EN ESTE SERVICIO»). La plantilla no trae lo objetado, y el "
+                    "motor exige que el escrito lo nombre:"
+                ),
+                (
+                    "     • justo ANTES del cierre ('SE SOLICITA EL LEVANTAMIENTO…'), escribe "
+                    "UN párrafo corto que lo contesta;"
+                ),
+                (
+                    "     • empiézalo exactamente así: «FRENTE A LA GLOSA <código de la glosa> "
+                    "POR <valor objetado>, …», con el código y el valor del BLOQUE 1 (si el "
+                    "BLOQUE 1 no trae la cifra, sin el valor). La plantilla no los trae y el "
+                    "motor los exige. No escribas «CÓDIGO» delante del código de la glosa: el "
+                    "motor lo toma por el código del servicio y lo borra;"
+                ),
+                (
+                    "     • nombra lo que objeta con las palabras de la entidad"
+                    + (
+                        f": lo que objeta es el producto del renglón, «{_producto}»"
+                        if _producto
+                        else ""
+                    )
+                    + "; y di por qué no procede la glosa, con los hechos del caso;"
+                ),
+                "     • ese párrafo NO cita normas: las normas son las de la plantilla;",
+            ]
+            if sin_soportes:
+                partes.append(
+                    "     • no escribas que un documento está, reposa o consta en el expediente: "
+                    "esta factura no tiene soportes a la vista;"
+                )
+            partes.append(
+                "     • el resto de la plantilla se copia tal cual: lo objetado va en ese "
+                "párrafo, no dentro de las frases de la plantilla."
+            )
         partes += [
             "",
             "ÚNICA PERSONALIZACIÓN PERMITIDA (los placeholders):",
@@ -817,6 +1185,10 @@ def bloque_few_shot_para_prompt(
                 "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ④, sin razón clínica inventada"
                 if sin_soportes
                 else "  • Y el párrafo de la razón clínica del caso (regla ④)"
+            )
+        elif con_observacion:
+            partes.append(
+                "  • Y el párrafo «FRENTE A LA GLOSA…» de la regla ⑤, con lo que objeta la entidad"
             )
         partes.append("")
         for i, ej in enumerate(ejemplos, 1):
@@ -857,6 +1229,10 @@ def bloque_few_shot_para_prompt(
                 + " (regla ④) y, si la glosa trae varias objeciones, lo que "
                 "pidan las demás reglas del caso."
                 if es_pertinencia
+                # 13-10-2026 — con la observación, la regla ⑤ dice cómo.
+                else " Lo único que va antes del cierre es el párrafo «FRENTE A LA GLOSA…» "
+                "de la regla ⑤."
+                if con_observacion
                 # 28-09-2026 — la única excepción fuera de CL: si el prompt trae la
                 # observación de la entidad, contestarla. Sin esto las dos órdenes
                 # se contradecían y la plantilla sola sale bloqueada por no
