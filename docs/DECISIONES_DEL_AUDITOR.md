@@ -575,10 +575,16 @@ decida (mandamiento 9 de `CLAUDE.md`).
     vuelven a escribir en esa factura: la glosa se completa en otro renglón y
     queda anotada en la hoja NO_ACEPTADOS_DGH. Luego se entrega el lote COMPLETO
     (DGH-01).
+  - Si DGH contesta «El VALOR OBJECION no puede ser mayor al valor del
+    servicio», el renglón de destino recibió más de lo que paga la entidad. El
+    consolidado ya no completa ni reubica por encima de lo que el portal dice
+    que se le cobró a la EPS (valor_total del DETALLE): se corre otra vez y se
+    entrega el lote COMPLETO.
 
   → *Sin preguntar:* decir que dio VERDE, con cifras. *(09-10-2026 ·
   `docs/CONTEXTO_COOSALUD.md:112-128`; `bitacora/2026-10-09_1514_…:37-42` y
-  `:68`; `bitacora/2026-10-09_1601_errores-…:29-34`)*
+  `:68`; `bitacora/2026-10-09_1601_errores-…:29-34`; 13-10-2026 ·
+  `bitacora/2026-10-13_1012_valor-que-paga-…`)*
 - **CO-25 · El bot de trámites no se corre con paquetes trabajados días después
   de llegar.** `respuesta_tramites_dgh.py` cuenta la extemporaneidad con la fecha
   del cargue, y marcaría RE9502 que no son (33.164 en el paquete del 09-10). →
@@ -784,7 +790,10 @@ fue precisando. Lo propio de cada entidad está en su frente.
     cambió después, o con uno que la base trae con un espacio especial pegado
     (CO-24).
   - «El VALOR OBJECION no puede ser mayor…» y «El TOTAL de conceptos
-    objetados…»: hay que ponerle tope al valor.
+    objetados…»: hay que ponerle tope al valor. DGH mide contra lo que paga la
+    entidad (columna VR ENT de la factura), no contra el valor unitario, y la
+    base de DGH solo trae el unitario. En COOSALUD el tope sale del portal
+    (valor_total del DETALLE) desde el 13-10 (CO-24).
   - «Glosa_Total / Objetada»: ya se cargó antes; sale del archivo.
   - «Debe suministrar un tipo de objeción»: la columna CROTIPOBJ quedó vacía.
   - «no se encontraron servicios seleccionables»: se hace a mano en DGH.
@@ -1431,12 +1440,17 @@ aquí y pasa a su frente.
   - el 030226B, que DGH ya aceptó en esa cuenta y tiene más cupo;
   - el 110A01 (UCI adultos, $1.829.858), que nunca se le ha mandado a DGH.
 
-  Ninguno de los dos es el catéter. *Mientras tanto:* queda el 030226B. Él
-  escoge, y si ve en DGH el catéter con un código DISTINTO del 37915AV (ese es
-  el que DGH no acepta escrito normal), se pone ese y se entrega el archivo
-  COMPLETO (DGH-01). *(09-10-2026 · chat L4007: «ESTOS ERRORES ME
-  SALIERON DEL PRIMER LOTE»; `bitacora/2026-10-09_1601_errores-…:9-20` y `:55-66` ·
-  decide Yesid)*
+  Ninguno de los dos es el catéter. **El 13-10 lo resolvió DGH:** rechazó el
+  030226B («El VALOR OBJECION no puede ser mayor al valor del servicio
+  (1.533.442,00)»), porque a COOSALUD solo se le cobran $1.533.442 de ese
+  renglón y su propia glosa ya los objeta completos (DGH-14). En la entrega 4
+  el catéter va en el 110A01, el único renglón de la factura donde cabe. *Queda
+  abierto solo esto:* si Yesid ve en DGH el catéter con un código DISTINTO del
+  37915AV (ese es el que DGH no acepta escrito normal), se pone ese y se
+  entrega el archivo COMPLETO (DGH-01). *(09-10-2026 · chat L4007: «ESTOS
+  ERRORES ME SALIERON DEL PRIMER LOTE»; `bitacora/2026-10-09_1601_errores-…:9-20`
+  y `:55-66`; 13-10-2026 · «me salio este error»,
+  `bitacora/2026-10-13_1012_valor-que-paga-…` · decide Yesid)*
 - **P-40 · LOTE 02 del 09-10: ¿se sube así o con un export nuevo de DGH?** Nunca
   ha pasado por DGH. El 99,4 % de su valor sale del export del 15-09, el mismo
   donde el FMQ0180 resultó viejo. Además trae 7 conceptos que DGH no ha visto en

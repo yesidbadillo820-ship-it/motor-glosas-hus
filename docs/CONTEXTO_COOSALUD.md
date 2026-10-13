@@ -127,6 +127,13 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
 
      Antes de entregar, se compara cada combinación factura-código con lo
      que DGH ya validó y se avisa cuáles son nuevas.
+   - **Si DGH devuelve «El VALOR OBJECION no puede ser mayor al valor del
+     servicio»** en un renglón completado o reubicado, es que DGH midió contra
+     lo que paga la entidad (VR ENT), que es menor que el valor unitario de la
+     base. Desde el 13-10 el consolidado ya no pasa de lo que el portal dice
+     que se le cobró a la EPS (`valor_total` del DETALLE); se vuelve a correr
+     y se entrega el lote COMPLETO. Así se corrigió el documento 59
+     (HUS0000362378) del LOTE 01 del 09-10.
    - Nombres: `OBJECIONES COOSALUD <DD-MM-AAAA> LOTE NN.xlsx` y `REVISAR …
      (no se sube).xlsx`.
    - CROFECOBJ = la fecha del cargue (decisión de Yesid, 09-10-2026).

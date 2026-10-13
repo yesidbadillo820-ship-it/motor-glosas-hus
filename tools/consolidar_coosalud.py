@@ -1586,6 +1586,73 @@ def _mismo_valor(cruces: dict, fkey: str, cod: str, valobj: float, vunit: float 
     return ""
 
 
+def _valor_renglon(
+    cruces: dict, fkey: str, cod: str, valor_entidad: dict[tuple[str, str], float] | None
+) -> float | None:
+    """Lo que DGH deja objetar en ese código: el valor de la base, pero nunca
+    más de lo que la factura le cobró a la EPS por esos servicios.
+
+    La base de DGH trae el valor UNITARIO (Vr_SERVICIO) y DGH valida la
+    objeción contra lo que paga la entidad (VR ENT de la factura). Casi siempre
+    son iguales, pero no siempre: en la HUS362378 el 030226B vale $4.613.232 en
+    la base y a COOSALUD se le cobraron $1.533.442. El catéter se completó ahí
+    creyendo que quedaban $3.079.790 libres, y DGH contestó «El VALOR OBJECION
+    no puede ser mayor al valor del servicio (1.533.442,00)» (13-10-2026). Lo
+    cobrado sale del valor_total del DETALLE del portal (`valor_entidad`).
+    """
+    v = cruces["valor"].get((fkey, cod))
+    e = (valor_entidad or {}).get((fkey, cod))
+    if v is None:
+        return e
+    return v if e is None else min(v, e)
+
+
+def valor_cobrado_a_la_eps(cruces: dict, servicios: list[dict]) -> dict[tuple[str, str], float]:
+    """(factura, código DGH) -> suma del valor_total que el portal trae para los
+    servicios que cruzan con ese código. Si a alguno le falta el valor, ese
+    código no se topa (mejor no topar que topar con una suma incompleta)."""
+    total: dict[tuple[str, str], float] = {}
+    incompletos: set[tuple[str, str]] = set()
+    for srv in servicios:
+        fkey = norm_factura(srv["factura"])
+        cod = _codigo_dgh(cruces, fkey, srv)
+        if not cod:
+            continue
+        v = a_numero(srv.get("valor_servicio"))
+        if v is None:
+            incompletos.add((fkey, cod))
+            continue
+        total[(fkey, cod)] = total.get((fkey, cod), 0.0) + v
+    for k in incompletos:
+        total.pop(k, None)
+    return total
+
+
+def servicios_del_portal(headers: list, filas: list[list]) -> list[dict]:
+    """Todos los servicios del DETALLE del portal (glosados o no), con lo que
+    se le cobró a la EPS: insumo de `valor_cobrado_a_la_eps`."""
+    mapa = {norm_header(h): i for i, h in enumerate(headers or [])}
+    i_f = mapa.get(norm_header("numero_factura"))
+    i_c = mapa.get(norm_header("codigo_servicio"))
+    i_d = mapa.get(norm_header("descripcion"))
+    i_v = mapa.get(norm_header("valor_total"))
+    if i_f is None or i_c is None:
+        return []
+
+    def celda(fila: list, i: int | None) -> object:
+        return fila[i] if i is not None and i < len(fila) else None
+
+    return [
+        {
+            "factura": norm_texto(celda(f, i_f)),
+            "codigo_servicio": norm_texto(celda(f, i_c)),
+            "descripcion": norm_texto(celda(f, i_d)),
+            "valor_servicio": celda(f, i_v),
+        }
+        for f in filas
+    ]
+
+
 def _completar_de_la_factura(
     cruces: dict,
     fkey: str,
@@ -1594,6 +1661,7 @@ def _completar_de_la_factura(
     acum_fac: dict[str, float],
     usos: dict[tuple[str, str], int],
     reserva: dict[tuple[str, str], float] | None = None,
+    valor_entidad: dict[tuple[str, str], float] | None = None,
 ) -> tuple[str, str, str] | None:
     """Regla 3 del área (CLAUDE.md): el servicio que DGH no tiene en la factura
     no se deja por fuera ni con un código inventado. Se completa con un
@@ -1623,7 +1691,7 @@ def _completar_de_la_factura(
     palabras = {w for w in norm_desc(srv.get("descripcion", "")).split() if len(w) >= 4}
     mejor = None
     for cod, desc in lineas.items():
-        vlin = cruces["valor"].get((fkey, cod))
+        vlin = _valor_renglon(cruces, fkey, cod, valor_entidad)
         cupo = (
             float("inf")
             if vlin is None
@@ -1669,6 +1737,7 @@ def _reubicar_en_la_factura(
     pendiente: dict[tuple[str, str], float],
     exige_mismo_valor: bool = False,
     propio: float = 0.0,
+    valor_entidad: dict[tuple[str, str], float] | None = None,
 ) -> tuple[str, str] | None:
     """¿Hay otro renglón del MISMO servicio en esa factura que reciba la glosa
     completa? Se pregunta en dos casos:
@@ -1720,7 +1789,7 @@ def _reubicar_en_la_factura(
     candidatos.pop(cod_dgh, None)
     mejor = None
     for c, (nivel, porque) in candidatos.items():
-        vlin = cruces["valor"].get((fkey, c))
+        vlin = _valor_renglon(cruces, fkey, c, valor_entidad)
         if vlin is None:
             continue
         cupo = (
@@ -1775,6 +1844,7 @@ def generar_objeciones(
     excluir_no_cruzados: bool = True,
     completados: list | None = None,
     reubicados: list | None = None,
+    portal: list[dict] | None = None,
 ) -> tuple[list[list], list[list], list[list]]:
     """Arma las filas del archivo de OBJECIONES (una por servicio glosado).
 
@@ -1877,6 +1947,14 @@ def generar_objeciones(
                     min(_c, _v) if _v is not None else _c
                 )
     usos_completar: dict[tuple[str, str], int] = {}
+    # Lo que la factura le cobró a la EPS por cada código DGH (DETALLE del
+    # portal, todos sus servicios): el completado y el reubicado no pueden
+    # pasar de eso aunque la base diga un valor mayor (`_valor_renglon`).
+    valor_entidad = (
+        valor_cobrado_a_la_eps(cruces, portal if portal is not None else glosados)
+        if cruces is not None
+        else {}
+    )
 
     for srv, del_dgh in items:
         fact = srv["factura"]
@@ -1903,7 +1981,14 @@ def generar_objeciones(
                 slnserpro = del_dgh
             else:
                 completado = _completar_de_la_factura(
-                    cruces, fkey, srv, acum_cod, acum_fac, usos_completar, reserva_copago
+                    cruces,
+                    fkey,
+                    srv,
+                    acum_cod,
+                    acum_fac,
+                    usos_completar,
+                    reserva_copago,
+                    valor_entidad,
                 )
                 if completado:
                     slnserpro = completado[0]
@@ -1937,7 +2022,13 @@ def generar_objeciones(
                 def _cupos(cod: str | None, ve_reserva: bool) -> tuple[float, float]:
                     """(cupo del código, cupo del saldo de la factura)."""
                     if cruces is not None:
-                        lim_cod = cruces["valor"].get((fkey, cod))
+                        # El completado y el reubicado ven además el tope de lo
+                        # cobrado a la EPS; lo que cruza directo, como siempre.
+                        lim_cod = (
+                            _valor_renglon(cruces, fkey, cod, valor_entidad)
+                            if ve_reserva
+                            else cruces["valor"].get((fkey, cod))
+                        )
                         lim_sal = cruces["saldo"].get(fkey)
                     else:
                         lim_cod = topes_portal.get((fkey, cod_portal))
@@ -2003,6 +2094,7 @@ def generar_objeciones(
                             pendiente,
                             exige_mismo_valor=True,
                             propio=copago_propio,
+                            valor_entidad=valor_entidad,
                         )
                     if not otro and no_cabe:
                         otro = _reubicar_en_la_factura(
@@ -2015,6 +2107,7 @@ def generar_objeciones(
                             reserva_copago,
                             pendiente,
                             propio=copago_propio,
+                            valor_entidad=valor_entidad,
                         )
                     if otro:
                         if no_cabe and sin_valor:
@@ -2513,6 +2606,7 @@ def main(argv: list[str] | None = None) -> int:
                 excluir_no_cruzados=not args.incluir_no_cruzados,
                 completados=completados,
                 reubicados=reubicados,
+                portal=servicios_del_portal(d["h_det"], d["f_det"]),
             )
             if completados:
                 logger.warning(

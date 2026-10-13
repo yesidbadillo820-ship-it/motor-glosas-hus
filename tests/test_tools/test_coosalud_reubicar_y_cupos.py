@@ -1034,3 +1034,108 @@ def test_los_otros_errores_de_dgh_se_avisan(coo, tmp_path):
 
     assert rechazados == {("HUS362378", "37915AV")}
     assert len(otros) == 1 and "VALOR OBJECION" in otros[0]
+
+
+# ─── Lo que paga la entidad (13-10-2026) ──────────────────────────────────────
+
+
+def _hus362378(coo, tmp_path):
+    # La HUS362378 real: en la base el 030226B vale $4.613.232 (valor
+    # unitario), pero a COOSALUD se le cobraron $1.533.442 (VR ENT de la
+    # factura). El 37915AV del catéter trae espacio duro y no se usa.
+    return _cruces(
+        coo,
+        tmp_path,
+        [
+            {
+                "servicio": "030226B",
+                "cups": "030226",
+                "desc": "EXPLORACION Y DESCOMPRESION",
+                "valor": 4613232,
+            },
+            {
+                "servicio": "110A01",
+                "desc": "INTERNACION EN UNIDAD DE CUIDADO INTENSIVO ADULTOS",
+                "valor": 1829858,
+            },
+            {
+                "servicio": "37915AV\xa0",
+                "cups": "389105",
+                "desc": "INSERCION DE CATETER",
+                "valor": 1587222,
+            },
+        ],
+    )
+
+
+def test_el_completado_no_pasa_de_lo_que_se_le_cobro_a_la_eps(coo, tmp_path):
+    # El 13-10 DGH contestó «El VALOR OBJECION no puede ser mayor al valor del
+    # servicio (1.533.442,00)»: el catéter se había completado en el 030226B
+    # creyendo que le quedaban $3.079.790 libres.
+    cruces = _hus362378(coo, tmp_path)
+    glosados = [
+        _servicio("030226", 1533442, "EXPLORACION Y DESCOMPRESION", id_det="a", vserv=1533442),
+        _servicio("389105", 1587222, "INSERCION DE CATETER CENTRAL", id_det="b", vserv=1587222),
+    ]
+    completados: list = []
+
+    filas, no_incluidos, ajustados = coo.generar_objeciones(
+        glosados, FECHA, cruces, completados=completados
+    )
+
+    assert _por_codigo(filas) == [("030226B", 1533442), ("110A01", 1587222)]
+    assert [c[6] for c in completados] == ["110A01"]
+    assert no_incluidos == [] and ajustados == []
+
+
+def test_lo_cobrado_se_toma_de_todo_el_detalle_no_solo_de_lo_glosado(coo, tmp_path):
+    # Si el portal trae otro servicio del mismo código que no fue glosado,
+    # también se le cobró a la EPS: cuenta para el tope.
+    cruces = _hus362378(coo, tmp_path)
+    glosados = [
+        _servicio("030226", 1533442, "EXPLORACION Y DESCOMPRESION", id_det="a", vserv=1533442),
+        _servicio("389105", 1587222, "INSERCION DE CATETER CENTRAL", id_det="b", vserv=1587222),
+    ]
+    portal = [dict(g) for g in glosados] + [
+        {
+            "factura": FACTURA,
+            "codigo_servicio": "030226",
+            "descripcion": "EXPLORACION Y DESCOMPRESION",
+            "valor_servicio": 3079790,
+        }
+    ]
+
+    filas, _nc, _aj = coo.generar_objeciones(glosados, FECHA, cruces, portal=portal)
+
+    # Con los $3.079.790 que el portal sí le cobró, al 030226B le cabe el
+    # catéter y gana por tener más cupo.
+    assert _por_codigo(filas) == [("030226B", 1533442), ("030226B", 1587222)]
+
+
+def test_sin_valor_en_el_portal_no_se_topa(coo, tmp_path):
+    cruces = _hus362378(coo, tmp_path)
+    glosados = [
+        _servicio("030226", 1533442, "EXPLORACION Y DESCOMPRESION", id_det="a", vserv=None),
+        _servicio("389105", 1587222, "INSERCION DE CATETER CENTRAL", id_det="b"),
+    ]
+
+    filas, _nc, _aj = coo.generar_objeciones(glosados, FECHA, cruces)
+
+    # Sin el valor cobrado no hay de dónde topar: manda la base, como antes.
+    assert _por_codigo(filas) == [("030226B", 1533442), ("030226B", 1587222)]
+
+
+def test_servicios_del_portal_lee_todo_el_detalle(coo):
+    headers = ["id_detalle", "numero_factura", "codigo_servicio", "descripcion", "valor_total"]
+    filas = [
+        ["1", "HUS362378", "030226", "EXPLORACION", 1533442],
+        ["2", "HUS362378", "890208", "CONSULTA", 30184],
+    ]
+
+    servicios = coo.servicios_del_portal(headers, filas)
+
+    assert [(s["codigo_servicio"], s["valor_servicio"]) for s in servicios] == [
+        ("030226", 1533442),
+        ("890208", 30184),
+    ]
+    assert coo.servicios_del_portal(["otra"], [["x"]]) == []
