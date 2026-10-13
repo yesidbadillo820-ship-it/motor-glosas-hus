@@ -275,7 +275,9 @@ class TestLaFraseDelActa:
         )
 
     def test_sin_decidir_queda_lo_escrito_en_mayuscula(self):
-        assert mesa.texto_de_la_conciliacion("se ratifica", 0, 0, 3000, 3000) == "SE RATIFICA"
+        # Sin valores en el renglón. Si queda ratificado, la frase es fija
+        # (ver test_mesa_eliminar_ratifica_y_por_conciliar.py).
+        assert mesa.texto_de_la_conciliacion("en revision", 0, 0, 0, 3000) == "EN REVISION"
         assert mesa.texto_de_la_conciliacion(None, 0, 0, 0, 3000) == ""
 
     def test_el_concepto_no_repite_por_concepto_de_ni_el_punto(self):

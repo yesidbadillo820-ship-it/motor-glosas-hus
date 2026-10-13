@@ -74,6 +74,14 @@ se aceptó antes».
     anterior, no de la glosa inicial.
 
   El filtro «Solo los que ya tienen algo aceptado o nota crédito» los junta.
+- **«Por conciliar» se puede escribir** (13-10-2026), de $0 a lo glosado.
+  Lo glosado no cambia: lo que no entra a la mesa queda como *aceptado en la
+  glosa inicial*, para que el acta siga cuadrando (glosa = aceptado en la
+  glosa inicial + por conciliar; columnas M y T). Si el renglón ya estaba
+  decidido, el ratificado y la frase se recalculan. La casilla queda marcada
+  «escrito a mano» y «Completar con la hoja» ya no la cambia. No se deja
+  pasar de lo glosado, ni un valor negativo, ni un texto sin números: leído
+  como $0, toda la glosa habría pasado a «aceptado».
 - **Completar una mesa ya abierta.** El botón «Completar con la hoja de
   trabajo» vuelve a leer la hoja y llena lo aceptado en la glosa inicial, la
   nota crédito, el abogado y el código de glosa que falten. Solo llena: no
@@ -98,7 +106,8 @@ se aceptó antes».
   | Acepta una parte y la EPS levanta el resto | la de arriba y `EPS LEVANTA LA DIFERENCIA POR EL VALOR DE $1.000.` |
   | Acepta, la EPS levanta una parte y queda algo ratificado | la de arriba con `EPS LEVANTA GLOSA POR EL VALOR DE …` |
   | El hospital no acepta nada y la EPS levanta | `EN CONCILIACION EPS LEVANTA GLOSA` (la casilla no se deja escribir) |
-  | Nada aceptado ni levantado | lo escrito, en mayúsculas |
+  | El hospital no acepta nada, la EPS no levanta nada: todo ratificado | `EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES` (la casilla no se deja escribir) |
+  | Nada aceptado, levantado ni ratificado | lo escrito, en mayúsculas |
 
   Las reglas son estas:
   - **TOTAL** quiere decir todo lo que está por conciliar, aunque en la
@@ -121,6 +130,13 @@ se aceptó antes».
   En la hoja de NUEVA EPS (13-10-2026), eso bajó los renglones en ámbar de
   1.135 a 160.
 
+- **La columna «Motivo de la glosa»** (antes decía «Servicio») muestra el
+  motivo que escribió la EPS. El buscador también busca ahí.
+- **Eliminar una mesa** (13-10-2026). El botón «Eliminar esta mesa» la quita
+  de la lista; no se borra nada. Queda guardada con quién la eliminó y
+  cuándo, y en «Mesas eliminadas» se recupera como estaba: abierta, o
+  cerrada si se había cerrado. Mientras está eliminada no se abre, no se
+  edita, no se descarga y no enseña a las mesas siguientes.
 - **Los datos del acta** (NIT, razón social, número de acta, fecha y
   periodo) se escriben en la mesa, en «Datos del acta», también después de
   abrirla. Lo que falte sale en ámbar, y antes de descargar el Excel o el
@@ -208,9 +224,12 @@ una, y un renglón más alto que una hoja se parte en dos. Sale de la mesa
 - `app/services/acta_conciliacion_excel.py`: lee un acta, la revisa y la
   optimiza.
 - `app/services/mesa_conciliacion.py`: la mesa (guardar, ratificado
-  automático, firmas, `a_pdf`).
+  automático, la frase del acta —`texto_de_la_conciliacion`,
+  `texto_del_acta`—, «Por conciliar» a mano —`_leer_por_conciliar`—,
+  eliminar y restaurar, firmas, `a_pdf`).
 - `app/services/acta_conciliacion_pdf.py`: el PDF con la cara del acta 868.
-- `app/api/routers/conciliacion.py`: las rutas `/conciliaciones/mesa/…` y
+- `app/api/routers/conciliacion.py`: las rutas `/conciliaciones/mesa/…`
+  (entre ellas `DELETE /mesa/{id}` y `POST /mesa/{id}/restaurar`) y
   `/conciliaciones/acta-excel/…`.
 - `static/index.html`: la pantalla (busque `mesaPintar` y `mesaVisorMostrar`).
 
