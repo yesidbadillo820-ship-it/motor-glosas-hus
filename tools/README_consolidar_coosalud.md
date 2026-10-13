@@ -155,6 +155,12 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
    cuenta*, *valor objeción mayor al del servicio* y *valor objetado mayor al
    saldo*. El copago se respeta también en lo completado y lo reubicado: DGH
    trae el valor bruto del servicio y no deja objetar la cuota moderadora.
+   Lo completado y lo reubicado tampoco pasa de **lo que se le cobró a la
+   EPS** por ese servicio (suma del `valor_total` del DETALLE del portal por
+   código). DGH valida contra eso (columna VR ENT de su factura), y la base
+   de DGH solo trae el valor unitario, que puede ser mayor: así se cayó el
+   documento 59 (HUS0000362378) del LOTE 01 del 09-10. El verificador no ve
+   ese tope, porque solo tiene la base.
    Con `--incluir-no-cruzados` lo de `NO_INCLUIDOS` vuelve al OBJECIONES con
    el código del portal (marcaría error y rompe la regla 3).
 
