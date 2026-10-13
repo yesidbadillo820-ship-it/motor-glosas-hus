@@ -37,6 +37,11 @@ LO APRENDIDO EN LOS CAPÍTULOS 1 A 3 QUE SE APLICA AQUÍ (ver la bitácora del f
      ciencia ficción al negativo (capítulo 3, p4.1).
   9. No escribir «crown» para otra cosa que una corona: «low round crown» (la copa de un sombrero)
      dibujó una corona de rey (capítulo 3, p13.1r2). La corona de laurel de Zeus sí es una corona.
+  11. MONTAJES (13-10-2026, 01:00): en la tanda a salieron partidas en recuadros, como varias viñetas en
+      una, dos de las tres de p2.1 y las tres de p3.1, aunque «multiple views» está en el negativo; en el
+      capítulo 3 pasó lo mismo con p2.2 y p13.1. Todas tenían «solo focus» y «faceless background
+      figures». Desde entonces, en las que faltaban por dibujar, el negativo suma MONTAJE (recuadros, borde de viñeta, pantalla
+      partida), y p3.3 y p8.2 van con «solo» y el fondo borroso, sin figuras. Lo ya dibujado no cambia.
   10. Amanecer de la página 1 a la 4.1; de día en el camino y en el Velo; el salón de Zeus es interior
       y el final, de noche y con tormenta (la dirección lo marca así).
 
@@ -68,6 +73,9 @@ STARS = "stars, starry sky"
 CUBRIR = "cleavage, revealing clothes, large breasts, bikini armor, midriff"
 BORROSO = ("blurry", "out of focus")  # se quitan del negativo donde el fondo va borroso a propósito
 CASCO_MAL = "horns, horned helmet, viking, power armor, sci-fi, mecha"  # capítulo 3, p4.1
+MONTAJE = "comic panels, panel border, split screen, inset, multiple panels, border"
+# lección 11: las ya dibujadas cuando se agregó no lo llevan (su trabajo queda como se dibujó)
+YA_DIBUJADAS = {"p1.1", "p1.2", "p1.3", "p2.1", "p2.2", "p2.3", "p3.1", "p3.2", "p14.2"}
 NEG_HOMBRE = "1girl, female, feminine, androgynous, bishounen, genderswap, breasts, long eyelashes, makeup, lipstick"
 
 # La primera etiqueta de ropa de cada ficha: el bloque de identidad llega hasta ahí.
@@ -220,7 +228,11 @@ def add(
             "que_muestra_es": muestra,
             "personajes": personajes,
             "prompt": prompt,
-            "negativo": negativo(foco, neg_propio, sin_negativo_de_ficha, quitar_neg),
+            "negativo": (
+                dedupe([negativo(foco, neg_propio, sin_negativo_de_ficha, quitar_neg), MONTAJE])
+                if pid not in YA_DIBUJADAS
+                else negativo(foco, neg_propio, sin_negativo_de_ficha, quitar_neg)
+            ),
             "resolucion": res,
             "semilla": 5100 + 10 * n + 1,
             "ref": ref or None,
@@ -241,6 +253,8 @@ def clave(n, pid, res=None, nota_extra="", ref=None, cambiar=(), neg_mas="", con
         k["prompt"] = k["prompt"].replace(viejo, nuevo)
     if neg_mas:
         k["negativo"] = dedupe([k["negativo"], neg_mas])
+    if pid not in YA_DIBUJADAS:
+        k["negativo"] = dedupe([k["negativo"], MONTAJE])
     r = res or k["resolucion"]
     nota = k["nota_es"] + (" " + nota_extra if nota_extra else "")
     if res and res != k["resolucion"]:
@@ -455,9 +469,7 @@ add(
     ["catalina_de_erauso"],
     "catalina_de_erauso",
     CAT_ROPA
-    + ", standing, (adjusting her sword belt:1.3), hands on belt, smirk, talking, "
-    + FONDO_GENTE
-    + ", "
+    + ", standing, (adjusting her sword belt:1.3), hands on belt, smirk, talking, (blurry background:1.1), "
     + AMANECER
     + ", "
     + FONDO
@@ -469,8 +481,7 @@ add(
         "Catalina de siempre (su cara de referencia): pelo corto, cicatriz en la ceja, sombrero de ala ancha.",
         "Ajustándose el cinto, con media sonrisa.",
     ],
-    "Lleva la cara de referencia de Catalina.",
-    solo_focus=True,
+    "Lleva la cara de referencia de Catalina. Sola y con el fondo borroso, sin figuras (lección 11).",
     quitar_neg=BORROSO,
 )
 
@@ -717,8 +728,14 @@ add(
 clave(
     21,
     "p7.3",
+    cambiar=[
+        (
+            "cold disciplined march,",
+            "cold disciplined march, rows behind rows, spear tips glinting, horsehair crests on some helmets, dust rising from their feet, ominous, vast,",
+        )
+    ],
     neg_mas=CASCO_MAL,
-    nota_extra="CAMBIO en el capítulo 4: cuernos y vikingo al negativo (con 'bronze helmets', en el capítulo 3 salieron cascos de cuernos). La resolución de la clave (1344x768) se deja: es un panel ancho.",
+    nota_extra="CAMBIOS en el capítulo 4: más detalle de la marcha (con el negativo de los montajes, el negativo ocupaba más que la indicación); cuernos y vikingo al negativo (con 'bronze helmets', en el capítulo 3 salieron cascos de cuernos). La resolución de la clave (1344x768) se deja: es un panel ancho.",
 )
 
 # =============================================================== PÁGINA 8
@@ -754,7 +771,7 @@ add(
     ["juana_de_arco", "alejandro_magno"],
     "juana_de_arco",
     JUA_ROPA_CUERPO
-    + ", standing firm, looking to the side at someone, asking, determined, talking, (blurry bronze soldiers far in the background:1.1), (blurry background:1.1), "
+    + ", standing firm, looking to the side at someone, asking, determined, talking, (blurry background:1.1), "
     + DIA
     + ", cowboy shot",
     CUBRIR,
@@ -762,10 +779,9 @@ add(
     "facil",
     [
         "Juana firme, preguntándole a alguien de lado (Alejandro, fuera de cuadro).",
-        "Al fondo, borrosos, los soldados de bronce.",
+        "El fondo borroso, sin figuras.",
     ],
-    "Lleva la cara de referencia de Juana. Alejandro contesta desde fuera del cuadro.",
-    solo_focus=True,
+    "Lleva la cara de referencia de Juana. Alejandro contesta desde fuera del cuadro. Sola y con el fondo borroso, sin los soldados (lección 11).",
     quitar_neg=BORROSO,
 )
 add(

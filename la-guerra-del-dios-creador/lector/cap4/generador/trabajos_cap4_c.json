@@ -1,0 +1,67 @@
+[
+ {
+  "id": "c04_p1.1r",
+  "prompt": "multiple boys, multiple girls, safe, scenery, very wide shot, (inside a low ring of stone walls:1.1), flat sandy ground, cracked desert outside the ring, dawn, sunrise, morning, (four small separate camps of canvas tents and lean-to shelters:1.3), (wide empty sandy ground between the camps:1.2), one cluster orderly and quiet, one cluster crowded and lively around a campfire, one cluster scattered near the edge of the ring, one cluster built like a small wall, campfire smoke, tiny figures, (monochrome:1.2), (greyscale:1.2), manga, comic, screentones, hatching \\(texture\\), crosshatching, ink \\(medium\\), traditional media, dark fantasy manga style, seinen illustration, dramatic chiaroscuro lighting, heavy ink shading, detailed linework, cinematic composition, high contrast",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry, extra fingers, fused fingers, extra limbs, deformed face, mutated, jpeg artifacts, out of focus, 3d render, photorealistic, chibi, moe, cute, bright saturated colors, modern clothing, modern background, nsfw, explicit, child, aged down, speech bubble, multiple views, logo, color, colorful, partially colored, spot color, stars, starry sky, looking at viewer, close-up, city, town, buildings, houses, wooden huts, castle, tower, spires, rocky plateau, cliffs, mountains, light beam",
+  "width": 1344,
+  "height": 768,
+  "seeds": [
+   5114,
+   5115,
+   5116
+  ],
+  "out_dir": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/arte/c04_p1.1",
+  "nota": "Reintento de p1.1 (la fortaleza habitada). Tanda a (5111-5113): la IA llenó el anillo de construcciones (una ciudad de chozas, una meseta de roca con un rayo de luz, un castillo con torre), sin los cuatro campamentos. Ahora: cuatro campamentos chicos de carpas y refugios, con arena vacía entre ellos, dentro de un anillo bajo de piedra; mapa con el muro más bajo y las carpas más grandes (gen/mapas/mapa_p1.1r.py); ciudad, casas, chozas, castillo, torre, meseta, acantilados y rayo de luz al negativo.",
+  "control_image": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/gen/mapas/mapa_p1.1r_depth.png",
+  "control_scale": 0.4,
+  "control_end": 0.45
+ },
+ {
+  "id": "c04_p1.2r",
+  "prompt": "1girl, safe, solo, old woman, elderly, wrinkles, short stature, small frail build, grey hair, hair tied back, hair bun, tired eyes, sharp eyes, bags under eyes, heavily patched civilian robes, kneeling at the left, (a large pale blank animal skin spread flat on the ground in the center:1.4), rough fur edges, pegs at the corners, pointing at the skin, looking down, talking, (a young man's hand holding a piece of charcoal at the edge of the skin:1.2), dawn, early morning light, long shadows, campfire smoke, stone walls in the background, from above, horizontal composition, cowboy shot, (monochrome:1.2), (greyscale:1.2), manga, comic, screentones, hatching \\(texture\\), crosshatching, ink \\(medium\\), traditional media, dark fantasy manga style, seinen illustration, dramatic chiaroscuro lighting, heavy ink shading, detailed linework, cinematic composition, high contrast",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry, extra fingers, fused fingers, extra limbs, deformed face, mutated, jpeg artifacts, out of focus, 3d render, photorealistic, chibi, moe, cute, bright saturated colors, modern clothing, modern background, nsfw, explicit, child, aged down, speech bubble, multiple views, logo, cleavage, revealing clothes, large breasts, bikini armor, midriff, thighhighs, loli, makeup, lipstick, young, witch, witch hat, wizard, magic staff, armor, weapon, glasses, book, holding book, color, colorful, partially colored, spot color, stars, starry sky, tiles, well, writing, symbols, drawing on the skin",
+  "width": 1216,
+  "height": 832,
+  "seeds": [
+   5124,
+   5125,
+   5126
+  ],
+  "out_dir": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/arte/c04_p1.2",
+  "nota": "Reintento de p1.2 (el mapa en la piel). Tanda a (5121-5123): Nerea bien, pero sin piel, sin mapa y sin Tobías (un pozo de baldosas, un suelo con manchas, un piso de piedra). Ahora la piel grande, clara y lisa en el centro, Nerea arrodillada a un lado señalándola y la mano de Tobías con un carbón en el borde; el mapa (círculo, línea ondulada y la palabra VELO) se dibuja después encima, con un retoque.",
+  "ref_image": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap1/arte/personajes/archivista_nerea/hoja_archivista_nerea_s4103.png",
+  "ref_crop": [
+   250,
+   100,
+   770,
+   620
+  ],
+  "ref_gray": true,
+  "ref_scale": 0.4,
+  "ref_weights": "plus-face"
+ },
+ {
+  "id": "c04_p3.1r",
+  "prompt": "1girl, safe, solo, young woman, adult, tomboy, very short hair, boyish haircut, black hair, messy hair, singed hair ends, brown eyes, thick eyebrows, plain peasant face, short stature, slender, narrow shoulders, burn scars on forearms, (white plate armor:1.3), breastplate, pauldrons, gambeson, gauntlets, rolled-up white banner on back, standing, calm, composed, steady gaze, talking, (blurry background:1.1), dawn, early morning light, long shadows, campfire smoke, stone walls in the background, cowboy shot, (monochrome:1.2), (greyscale:1.2), manga, comic, screentones, hatching \\(texture\\), crosshatching, ink \\(medium\\), traditional media, dark fantasy manga style, seinen illustration, dramatic chiaroscuro lighting, heavy ink shading, detailed linework, cinematic composition, high contrast",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, extra fingers, fused fingers, extra limbs, deformed face, mutated, jpeg artifacts, 3d render, photorealistic, chibi, moe, cute, bright saturated colors, modern clothing, modern background, nsfw, explicit, child, aged down, speech bubble, multiple views, logo, cleavage, revealing clothes, large breasts, bikini armor, midriff, thighhighs, loli, makeup, lipstick, long hair, medium hair, bob cut, blunt bangs, hime cut, hair ornament, long eyelashes, heraldry, fleur-de-lis, tabard, skirt, color, colorful, partially colored, spot color, stars, starry sky, comic panels, panel border, split screen, inset, multiple panels, border",
+  "width": 832,
+  "height": 1216,
+  "seeds": [
+   5174,
+   5175,
+   5176
+  ],
+  "out_dir": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/arte/c04_p3.1",
+  "nota": "Reintento de p3.1 (Juana lo acompaña). Tanda a (5171-5173): las tres como montajes (su cara enorme detrás de ella entera, o partidas en recuadros), con 'solo focus' y figuras de fondo. Ahora con 'solo', el fondo borroso sin figuras, y recuadros, bordes de viñeta y pantalla partida al negativo.",
+  "ref_image": "/home/user/motor-glosas-hus/la-guerra-del-dios-creador/lector/assets/art/juana_portrait.webp",
+  "ref_crop": [
+   155,
+   15,
+   455,
+   315
+  ],
+  "ref_gray": true,
+  "ref_scale": 0.4,
+  "ref_weights": "plus-face"
+ }
+]

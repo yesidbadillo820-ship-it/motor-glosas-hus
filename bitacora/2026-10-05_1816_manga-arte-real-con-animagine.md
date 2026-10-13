@@ -1353,6 +1353,32 @@ las 14 páginas armada.**
 - **En el repositorio desde ya:** `lector/cap4/` (`README.md`, `vinetas_cap4.json` y `generador/`
   con `gen_cap4.py`, `decidir.py`, los trabajos y los mapas).
 
+**12 y 13-10-2026, 16:40 a 01:00: capítulo 4, primeras hojas; un defecto que se repetía, atajado.**
+- **Escogidas:** Zeus (14.2, s5511: ojos de luz blanca, laurel, mármol agrietado; su cara pasó a
+  `refs_cap4.json` y la tanda b quedó armada), Nerea mirando a los veinte (1.3), Alejandro tomando la
+  palabra (2.1), Espartaco con sospecha (2.2) y Alejandro sin ofenderse (2.3).
+- **A reintento:**
+  - 1.1: la IA llenó el anillo de construcciones (una ciudad de chozas, un castillo). Va con un mapa
+    de muro más bajo y «cuatro campamentos de carpas».
+  - 1.2: no salen ni la piel ni el mapa. Va la piel lisa, y el mapa con la palabra «VELO» se dibujará
+    encima con un retoque, como el diagrama de la arena del capítulo 3.
+  - 3.1: montaje.
+- **Un defecto de raíz, atajado para lo que faltaba.**
+  - Las tres de Juana (3.1) y dos de Alejandro (2.1) salieron como montajes: varias viñetas
+    pegadas en una, aunque «multiple views» está en el negativo.
+  - En el capítulo 3 pasó lo mismo con Gengis (2.2) y Catalina (13.1).
+  - Todas tenían lo mismo: «solo focus» con figuras de fondo.
+  - El 13-10 a la 01:00 se pararon las colas (se perdieron 2 minutos de dibujo). Todas las viñetas
+    que faltaban recibieron en el negativo «comic panels, panel border, split screen, inset»; p3.3 y
+    p8.2 van solas, con el fondo borroso. Después se relanzaron.
+  - Lo ya dibujado no cambia: `gen_cap4.py` lo deja fuera por nombre (`YA_DIBUJADAS`).
+  - Se comprobó que los trabajos ya dibujados quedan idénticos y que ningún negativo ocupa más que
+    su indicación.
+- **Un descuido mío, sin consecuencias:** al encadenar la tanda b lancé dos colas iguales. Se paró
+  una antes de que dibujara.
+- **Un reinicio de la sesión a las 23:50:** la máquina no se apagó y el generador siguió; solo se
+  cayó el vigilante, que se volvió a armar.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1560,4 +1586,9 @@ las 14 páginas armada.**
   - Nuevo: `viva/capturas/` con dos capturas en webp.
 - 12-10, 16:40: nuevo `lector/cap4/` (`README.md`, `vinetas_cap4.json`, `generador/gen_cap4.py`,
   `decidir.py`, `trabajos_cap4_a.json` y `mapas/` con `prim.py`, cinco `mapa_*.py` y sus webp).
+- 13-10, 01:00: `lector/cap4/`.
+  - Cambia `generador/gen_cap4.py`: `MONTAJE` y `YA_DIBUJADAS`, y p3.3, p8.2 y p7.3 retocadas.
+  - Cambia `trabajos_cap4_a.json`.
+  - Nuevos: `generador/reintentos_cap4.py`, `refs_cap4.json`, `trabajos_cap4_b.json` y
+    `trabajos_cap4_c.json`, `mapas/mapa_p1.1r.py` (con su webp) y `decisiones_vinetas.json`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

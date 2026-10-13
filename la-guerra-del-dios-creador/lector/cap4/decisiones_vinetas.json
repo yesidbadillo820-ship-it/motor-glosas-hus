@@ -1,0 +1,83 @@
+{
+ "_nota": "Por cada viñeta del capítulo 4: qué versiones se vieron, cuál se escogió y por qué. Las escogió Claude con la delegación del autor (06-10-2026: «confío en ti y que escogerás las mejores»); el autor puede cambiar cualquiera.",
+ "p1.1": {
+  "vistas": [
+   "s5111",
+   "s5112",
+   "s5113"
+  ],
+  "escogida": null,
+  "estado": "reintento",
+  "razon": "Tanda a (clave, con mapa): ninguna sirve. Con el muro de 4 m del mapa, la IA llenó el anillo de construcciones: 5111, una ciudad apretada de chozas de madera; 5112, una meseta de roca con picos y un rayo de luz; 5113, un castillo con torre. Ninguna tiene los cuatro campamentos separados que pide el guion. Va a reintento (p1.1r): cuatro campamentos chicos de carpas con arena vacía entre ellos, un mapa con el muro más bajo, y ciudad, chozas, castillo y meseta al negativo."
+ },
+ "p1.2": {
+  "vistas": [
+   "s5121",
+   "s5122",
+   "s5123"
+  ],
+  "escogida": null,
+  "estado": "reintento",
+  "razon": "Tanda a: Nerea sale bien (su cara de referencia), pero en ninguna hay piel de animal, mapa ni Tobías: 5121, de cerca en un pozo de baldosas; 5122, gateando sobre un suelo con manchas; 5123, apoyada en un piso de piedra. La IA no entiende «una piel estirada con un mapa dibujado». Va a reintento (p1.2r): la piel lisa en el centro y la mano de Tobías con el carbón; el mapa (círculo, línea ondulada y VELO) se dibujará encima con un retoque."
+ },
+ "p1.3": {
+  "vistas": [
+   "s5131",
+   "s5132",
+   "s5133"
+  ],
+  "escogida": "s5133",
+  "estado": "escogida",
+  "razon": "Tanda a (con su cara de referencia): s5133: Nerea vista desde arriba, el moño gris, los ojos levantados hacia quien la mira desde lo alto, seria: «levanta la vista hacia los veinte»; arriba, una silueta de pie. 5131 y 5132 se llevan la mano a la cabeza, en pose de acción, como si algo le doliera. Pegas: el fondo es un remolino de tinta, no la gente reunida alrededor (solo una silueta), y se ve algo más joven que en su retrato."
+ },
+ "p2.1": {
+  "vistas": [
+   "s5141",
+   "s5142",
+   "s5143"
+  ],
+  "escogida": "s5142",
+  "estado": "escogida",
+  "razon": "Tanda a (con su cara de referencia): s5142: Alejandro de medio cuerpo, la melena castaña clara, la coraza blanca y la capa, el muro de piedra detrás; serio y decidido, el que habla primero. 5141 trae una franja de siluetas en un recuadro arriba (montaje); 5143 viene partida en tres recuadros. Pega: es de medio cuerpo y no se ve el paso al frente; se lee por la mirada y por el texto."
+ },
+ "p2.2": {
+  "vistas": [
+   "s5151",
+   "s5152",
+   "s5153"
+  ],
+  "escogida": "s5153",
+  "estado": "escogida",
+  "razon": "Tanda a (con su cara de la presentación del capítulo 3): s5153: Espartaco de brazos cruzados, el pelo revuelto y la barba corta, cicatrices en los brazos, los ojos entrecerrados mirando de reojo hacia un lado (hacia Alejandro, fuera de cuadro): la sospecha sin disimulo. 5151 tiene el muro detrás, pero mira de frente; 5152, los ojos en sombra. Las tres sirven; esta es la que mejor lee la desconfianza."
+ },
+ "p2.3": {
+  "vistas": [
+   "s5161",
+   "s5162",
+   "s5163"
+  ],
+  "escogida": "s5162",
+  "estado": "escogida",
+  "razon": "Tanda a (con su cara de referencia): s5162: Alejandro de cerca, la coraza y la capa, una media sonrisa tranquila y la mirada de reojo hacia Espartaco: no se ofende ni lo niega del todo. 5161 tiene la sonrisa, pero una gran mancha de tinta le cruza el pecho; 5163, bien, pero más serio y con un acantilado de fondo. Las tres sirven."
+ },
+ "p3.1": {
+  "vistas": [
+   "s5171",
+   "s5172",
+   "s5173"
+  ],
+  "escogida": null,
+  "estado": "reintento",
+  "razon": "Tanda a (con su cara de referencia): las tres salieron como montajes, varias viñetas en una: 5171, su cara enorme detrás de ella de cuerpo entero; 5172 y 5173, partidas en recuadros. Pasó también en p2.1 y, en el capítulo 3, en p2.2 y p13.1: todas con 'solo focus' y figuras de fondo. Va a reintento (p3.1r) con 'solo', el fondo borroso sin figuras y los recuadros al negativo; desde p3.3, las viñetas que faltaban llevan ese negativo (lección 11 de gen_cap4.py)."
+ },
+ "p14.2": {
+  "vistas": [
+   "s5511",
+   "s5512",
+   "s5513"
+  ],
+  "escogida": "s5511",
+  "estado": "escogida",
+  "razon": "Presentación de Zeus: s5511: anciano de melena y barba blancas al viento, corona de laurel, ojos de luz blanca sin pupila (los de su ficha), grietas de mármol en el pecho y el borde con la greca griega; mira de frente, frío, sin furia: «la decisión tranquila de alguien que acaba de terminar de decidir algo». Es su cara para p14.1 y p14.3 (refs_cap4.json, recorte 300,280,620,600). 5512 tiene el mármol agrietado y el laurel, pero ojos normales y mirada de reojo; 5513 es un montaje con dos figuras. Pega: no se ve el trono."
+ }
+}
