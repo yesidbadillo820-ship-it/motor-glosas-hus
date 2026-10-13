@@ -1871,3 +1871,11 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   2284 de 2023 de esas dos (o el PDF), para dejarlo en el catálogo? *Mientras
   tanto:* se cuenta como copia del Manual y el art. 168 no se ofrece. *(13-10-2026
   · revisión en contra, R4-04 · lo consigue Yesid)*
+- **P-56 · El ejemplo de cobertura del banco que habla de la «obligación
+  contractual».** El ejemplo CO del banco de respuestas sobre la BDUA dice «LA
+  EPS ESTÁ EN LA OBLIGACIÓN CONTRACTUAL Y LEGAL DE PAGAR», y le llega a la IA
+  también cuando el BLOQUE 1 dice que el contrato no aplica a la causal. Si se
+  aparta, ninguna glosa de cobertura de una EPS recibe ejemplos del banco. ¿Se
+  aparta en ese caso? Y si sí, ¿se pone el de portabilidad o se deja sin
+  ejemplo? *Mientras tanto:* se sirve como antes. *(13-10-2026 · revisión en
+  contra, grupo de datos del prompt · decide Yesid)*
