@@ -13985,6 +13985,11 @@ class GlosaService:
             # con el patrón "OBJETA $X" sin mencionar facturado.
             _val_fact_str: Optional[str] = None
             _val_pact_str: Optional[str] = None
+            # 13-10-2026 (batería 9c39ebc3, BB-2; decisión del 09-10: «institucional,
+            # como referencia»). Si el valor es del catálogo oficial y no del anexo
+            # del contrato, el BLOQUE 1 no lo llama «Valor pactado». La cifra sigue
+            # en `_val_pact_str`: los revisores de cifras la cuentan como legítima.
+            _ref_no_pactada: Optional[str] = None
             try:
                 if info_tarifa and info_tarifa.get("encontrada"):
                     _vf = float(info_tarifa.get("valor_facturado") or 0.0)
@@ -13993,6 +13998,13 @@ class GlosaService:
                         _val_fact_str = f"${_vf:,.0f}".replace(",", ".")
                     if _vp > 0:
                         _val_pact_str = f"${_vp:,.0f}".replace(",", ".")
+                    from app.services.generador.tarifas import (
+                        _es_del_catalogo_oficial as _es_ofic_vp,
+                    )
+
+                    _t_vp = info_tarifa.get("tarifa") or {}
+                    if _es_ofic_vp(_t_vp):
+                        _ref_no_pactada = str(_t_vp.get("fuente_archivo") or "catálogo oficial")
             except Exception:
                 pass
 
@@ -14110,6 +14122,7 @@ class GlosaService:
                 valor_objetado=valor_raw,
                 valor_facturado=_val_fact_str,
                 valor_pactado=_val_pact_str,
+                referencia_no_pactada=_ref_no_pactada,
                 tono=getattr(data, "tono", "conciliador") or "conciliador",
                 clausulas_contrato=_clausulas_contrato,
                 fecha_hecho=_fecha_hecho,
@@ -14536,6 +14549,16 @@ class GlosaService:
                     _fac_agente = float(_t.get("factor_ajuste") or 0.0)
                     _pact_agente = float(info_tarifa.get("valor_pactado_calc") or 0.0)
                     _tipo_t_agente = _t.get("tipo_tarifa", "VALOR_FIJO")
+                    # 13-10-2026 (batería 9c39ebc3, BB-2): la del catálogo oficial
+                    # va como referencia —el agente tiene su rama y recomienda
+                    # REVISAR—, no como «Valor pactado fijo». La cifra no se pone
+                    # en 0: así el agente escribía «$0» y recomendaba DEFENDER.
+                    from app.services.generador.tarifas import (
+                        _es_del_catalogo_oficial as _es_ofic_agente,
+                    )
+
+                    if _es_ofic_agente(_t):
+                        _tipo_t_agente = "REFERENCIA"
                     _fact_agente = float(info_tarifa.get("valor_facturado") or 0.0)
                     _rec_agente = float(info_tarifa.get("valor_reconocido") or 0.0)
                 bloque_agentes = orquestar_dictamen(

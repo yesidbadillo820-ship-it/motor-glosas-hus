@@ -303,6 +303,9 @@ def agente_tarifario(
     """Calcula SOAT/SMDLV/factor con precisión matemática. Produce un texto
     listo para inyectar en el prompt de la IA con los números correctos.
 
+    `tipo_tarifa="REFERENCIA"` (13-10-2026): `valor_pactado` es la tarifa del
+    catálogo oficial del hospital, no la de un contrato.
+
     Devuelve:
       - resumen: string técnico para el prompt
       - interpretacion_hus: valor SOAT base implícito según HUS
@@ -318,7 +321,48 @@ def agente_tarifario(
         abs(valor_facturado - valor_reconocido) if valor_facturado and valor_reconocido else 0.0
     )
 
+    # 13-10-2026 (batería 9c39ebc3, BA-07). Sin ningún dato de tarifa —las
+    # glosas de soportes, autorización o cobertura— el bloque decía «MODALIDAD:
+    # NO ESPECIFICADA / Valor pactado contractual: $0»: una tarifa en una causal
+    # que no es de tarifa, y un cero que en este motor quiere decir «no se
+    # sabe». Sin datos no hay nada que decir, y el bloque no va.
+    if not (
+        (modalidad or "").strip()
+        or factor_ajuste
+        or valor_pactado
+        or valor_facturado
+        or valor_reconocido
+        or tipo_tarifa == "SOAT_PORCENTAJE"
+    ):
+        return {
+            "resumen": "",
+            "interpretacion_hus": 0.0,
+            "interpretacion_eps": 0.0,
+            "diferencia_pesos": 0.0,
+            "recomendacion": "REVISAR",
+        }
+
     resumen = f"MODALIDAD: {modalidad or 'NO ESPECIFICADA'}\n"
+
+    if tipo_tarifa == "REFERENCIA":
+        # 13-10-2026 (batería 9c39ebc3, BB-2; decisión de Yesid del 09-10:
+        # «institucional, como referencia»). Sin el CUPS en el anexo del
+        # contrato, `glosa_service` trae la tarifa del catálogo oficial del
+        # hospital, y aquí entraba como «Valor pactado fijo» con DEFENDER si lo
+        # facturado coincidía. Coincidir con la propia tarifa del hospital no
+        # prueba nada frente a la entidad: lo revisa el auditor.
+        resumen += (
+            f"Tarifa de referencia (no pactada): ${valor_pactado:,.0f}\n"
+            "Es la del catálogo oficial del hospital, no la de un contrato: no la "
+            "llames «pactada».\n"
+        )
+        return {
+            "resumen": resumen.strip(),
+            "interpretacion_hus": round(valor_facturado, 2),
+            "interpretacion_eps": round(valor_reconocido, 2),
+            "diferencia_pesos": round(diferencia, 2),
+            "recomendacion": "REVISAR",
+        }
 
     if "SOAT" in modalidad_up or tipo_tarifa == "SOAT_PORCENTAJE":
         mult = 1 + float(factor_ajuste or 0.0) / 100.0

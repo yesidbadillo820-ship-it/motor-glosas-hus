@@ -701,6 +701,93 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
     return _contrato_sin_pacto()
 
 
+def _contrato_que_no_regia(eps: str, fecha_hecho) -> dict | None:
+    """El contrato de la malla que existe pero no regía el día del servicio.
+
+    13-10-2026 (batería 9c39ebc3, BB-3 y BA-07). Con la fecha conocida y ningún
+    contrato que la cubra, la ficha dice «SIN CONTRATO PACTADO» —a propósito,
+    ver `get_contrato`—, y el prompt le agregaba «la entidad no tiene contrato
+    identificado en el sistema». Con NUEVA EPS (contrato hasta el 31-03-2026),
+    COMPENSAR y el Dispensario eso es falso, y el párrafo del propio motor dice
+    lo contrario («EXISTE EL CONTRATO… NO SE NIEGA EL VÍNCULO»). N16-2 salió
+    «EN AUSENCIA DE CONTRATO PACTADO».
+
+    Devuelve el contrato y la fecha que lo deja por fuera —la de cierre si ya
+    había terminado, la de inicio si todavía no empezaba—, como lo dice
+    `malla_contractual.premisa_contractual`. None si no hay fecha, si un
+    contrato la cubría o si la malla no conoce al pagador: ahí sí es cierto que
+    no hay contrato identificado.
+    """
+    if fecha_hecho is None:
+        return None
+    try:
+        import datetime as _dt
+
+        from app.services import malla_contractual as _malla
+
+        dia = fecha_hecho
+        if isinstance(dia, str):
+            dia = _dt.datetime.strptime(dia.strip()[:10], "%Y-%m-%d").date()
+        elif isinstance(dia, _dt.datetime):
+            dia = dia.date()
+        contratos = _malla.contratos_de(eps or "")
+        if not contratos or _malla.vigente(eps or "", dia) is not None:
+            return None
+        # Los del pagador más específico, como `malla_contractual.vigente`: la
+        # Policía tiene el contrato general y el de oncología.
+        mas_especifico = contratos[0].pagador
+        contratos = [c for c in contratos if c.pagador == mas_especifico]
+        terminados = [c for c in contratos if c.hasta and c.hasta < dia]
+        por_empezar = [c for c in contratos if c.desde > dia]
+        if terminados:
+            c = max(terminados, key=lambda x: x.hasta)
+            fecha, termino = c.hasta, True
+        elif por_empezar:
+            c = min(por_empezar, key=lambda x: x.desde)
+            fecha, termino = c.desde, False
+        else:
+            return None
+        numero = (c.numero or "").strip()
+        return {
+            "vinculo": f"el contrato {numero}" if numero else "un vínculo contractual",
+            "fecha": fecha.strftime("%d/%m/%Y"),
+            "termino": termino,
+            "pagador": c.pagador,
+        }
+    except Exception:  # la malla nunca puede tumbar un dictamen
+        return None
+
+
+# Causales que no son de tarifa pero cuyo tema es lo pactado (paquetes, descuentos,
+# lista de precios, RIPS frente al contrato): ver `_la_glosa_toca_contrato_o_tarifa`.
+_TEMA_CONTRACTUAL = re.compile(r"PACTAD|CONTRAT|TARIF|LISTA DE PRECIOS|DESCUENTO")
+
+
+def _la_glosa_toca_contrato_o_tarifa(
+    prefijo: str, codigos: list[str], concepto: str, texto_glosa: str
+) -> bool:
+    """¿El contrato y la tarifa vienen al caso en esta glosa?
+
+    13-10-2026 (batería 9c39ebc3, BA-07). El BLOQUE 1 ponía el contrato y la
+    tarifa en cualquier causal, y en soportes, autorización y cobertura la IA
+    los volvió argumento: «CUBIERTO POR LA TARIFA SOAT PLENO Y NO REQUIERE
+    CONTRATO PACTADO» (N13-2, SO0101), «SEGÚN LA TARIFA SOAT PLENO ESTE
+    PROCEDIMIENTO NO REQUIERE AUTORIZACIÓN» (N09-1, AU0802).
+
+    Vienen al caso si la causal es de tarifa —el prefijo TA, como decide el
+    motor (`glosa_service`, «es tarifa SOLO si el prefijo es TA»), o un código
+    TA escrito en la glosa—, si la causal trata de lo pactado según el catálogo
+    (FA1905 «descuentos… diferente a lo pactado»), o si la entidad nombra el
+    contrato o la tarifa en su glosa. Equivocarse aquí hacia el «sí» solo deja
+    el prompt como estaba.
+    """
+    if prefijo == "TA" or any(c.startswith("TA") for c in codigos):
+        return True
+    if _TEMA_CONTRACTUAL.search((concepto or "").upper()):
+        return True
+    return bool(re.search(r"\bCONTRAT|\bPACTAD|\bTARIF", (texto_glosa or "").upper()))
+
+
 # ── Catálogo contrato → EPS dueña (12-jun-2026, ronda 2) ──────────────
 # Para el check `check_contrato_de_otra_eps` del post_validator y el filtro
 # de few-shots: 3 casos de producción citaron contratos de OTRA entidad
@@ -3378,8 +3465,14 @@ def build_user_prompt(
     soportes_en_el_servidor: bool = False,
     regla_del_caso: bool = False,
     documento_que_precisa: str = "",
+    referencia_no_pactada: Optional[str] = None,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `referencia_no_pactada` (13-10-2026, batería 9c39ebc3, BB-2): `valor_pactado`
+    no está pactado con la entidad; es del catálogo oficial del hospital. Trae
+    su fuente («Catálogo oficial HUS», «Catálogo oficial SOAT 2026») y el
+    renglón se llama «Tarifa de referencia (…, no pactada)».
 
     `sin_soportes` (30-09-2026, GL-4683): la factura no tiene ningún soporte a
     la vista. Solo cambia qué argumentos de réplica se ofrecen: no los que
@@ -4613,12 +4706,87 @@ def build_user_prompt(
     # arrastraba números de contrato de OTRAS EPS desde ejemplos/históricos.
     # Instrucción explícita: sin contrato identificado NO se cita ninguno.
     _nota_contrato = ""
+    _etiqueta_tarifa = "Tarifa pactada    "
     if numero_contrato == "SIN CONTRATO PACTADO":
-        _nota_contrato = (
-            "\n  ⚠ NO cites números de contrato: la entidad no tiene contrato "
-            "identificado en el sistema. Cualquier número de contrato que recuerdes "
-            "de otros casos pertenece a OTRA entidad y citarlo invalida el dictamen."
+        # 13-10-2026 (batería 9c39ebc3, BB-2): sin contrato no hay nada pactado;
+        # la tarifa de este renglón es la que rige a falta de pacto.
+        _etiqueta_tarifa = "Tarifa supletoria "
+        _no_regia = _contrato_que_no_regia(eps, fecha_hecho)
+        if _no_regia is None:
+            _nota_contrato = (
+                "\n  ⚠ NO cites números de contrato: la entidad no tiene contrato "
+                "identificado en el sistema. Cualquier número de contrato que recuerdes "
+                "de otros casos pertenece a OTRA entidad y citarlo invalida el dictamen."
+            )
+        else:
+            # 13-10-2026 (batería 9c39ebc3, BA-07 b y BB-3). La malla conoce al
+            # pagador y ningún contrato suyo cubría la fecha: la etiqueta «SIN
+            # CONTRATO PACTADO» se queda (ver `get_contrato`), pero la nota de
+            # arriba era falsa. Ahora dice lo que dice el párrafo del motor.
+            _tarifa_sin_pacto = (
+                " Tarifa: ese día no regía una tarifa pactada; la del hospital es la "
+                "institucional, como referencia y nunca como «pactada» (decisión del "
+                "09-10-2026), y no escribas «SOAT PLENO» a secas."
+            )
+            if _no_regia["pagador"] == "DISPENSARIO MEDICO":
+                # DS-09 (docs/DECISIONES_DEL_AUDITOR.md, aprobado el 05-10): desde
+                # el 31-07-2026 el escrito no menciona el contrato del Dispensario,
+                # porque decir que venció le da el argumento a la entidad.
+                _nota_contrato = (
+                    "\n  ⚠ NO NIEGUES EL VÍNCULO Y NO NOMBRES EL CONTRATO: con esta entidad "
+                    "hay un vínculo contractual que no regía en la fecha del servicio. En el "
+                    "<argumento> no escribas su número ni sus fechas, ni que venció, ni que no "
+                    "hay contrato o «en ausencia de contrato»." + _tarifa_sin_pacto
+                )
+            else:
+                _por_que = (
+                    f"existió {_no_regia['vinculo']} y su plazo terminó el "
+                    f"{_no_regia['fecha']}, antes de la fecha del servicio"
+                    if _no_regia["termino"]
+                    else f"existe {_no_regia['vinculo']}, pero su plazo empezó el "
+                    f"{_no_regia['fecha']}, después de la fecha del servicio"
+                )
+                _nota_contrato = (
+                    f"\n  ⚠ NO NIEGUES EL CONTRATO: con esta entidad {_por_que}. No "
+                    "escribas que no hay o que no hubo contrato, ni «en ausencia de "
+                    "contrato», ni que regía ese día; tampoco cites contratos de otras "
+                    "entidades." + _tarifa_sin_pacto
+                )
+
+    # 13-10-2026 (batería 9c39ebc3, BB-2; decisión de Yesid del 09-10:
+    # «institucional, como referencia»). Sin el CUPS en el anexo del contrato, el
+    # valor viene del catálogo oficial del hospital, y este renglón lo llamaba
+    # «Valor pactado»: N17-1 escribió «Y EL VALOR PACTADO ES $662.400», y en N22
+    # quedaba al lado del contrato vigente a SOAT −5 %. Ya se corrigió en el
+    # BLOQUE EXTRA de `glosa_service`; faltaba aquí.
+    _renglon_valor_pactado = f"• Valor pactado     : {valor_pactado or '—'}"
+    if valor_pactado and referencia_no_pactada:
+        _f_ref = referencia_no_pactada.upper()
+        _de_ref = (
+            "institucional HUS"
+            if "HUS" in _f_ref
+            else ("SOAT pleno 2026" if "SOAT" in _f_ref else "catálogo oficial")
         )
+        _renglon_valor_pactado = f"• Tarifa de referencia ({_de_ref}, no pactada): {valor_pactado}"
+
+    # 13-10-2026 (batería 9c39ebc3, BA-16). El molde del párrafo 1 sin la frase
+    # de la tarifa ni la del contrato. Pedía siempre «…FACTURADO A [VALOR FACT].»,
+    # también sin valor facturado, y la IA puso lo objetado: N10-1 «VALOR
+    # OBJETADO DE $ 640.000, FACTURADO A $ 640.000». Lo facturado puede ser más.
+    if _vf > 0:
+        _fin_parrafo_1 = "termina en el valor facturado («…FACTURADO A [VALOR FACT].»)"
+    else:
+        _obj_p1 = valor_fmt if valor_fmt != "EL VALOR INDICADO EN EL EXPEDIENTE" else "[VALOR]"
+        _fin_parrafo_1 = (
+            "no lleva valor facturado (no está en los datos: no lo iguales a lo "
+            f"objetado) y termina en lo objetado («…VALOR OBJETADO {_obj_p1}.»)"
+        )
+    _molde_sin_contrato = (
+        f"  En este caso el párrafo de identificación {_fin_parrafo_1}, sin la frase de "
+        "la tarifa ni la del contrato, y la petición final es «POR LO EXPUESTO Y CON "
+        "BASE EN [norma1, norma2 si aplica], SE SOLICITA EL LEVANTAMIENTO DE LA "
+        "GLOSA.», sin nombrar contrato."
+    )
 
     # NO LE ENTREGUES UNA CONTRADICCIÓN A LA IA (25-08-2026).
     #
@@ -4667,11 +4835,27 @@ def build_user_prompt(
             "contrato está vigente o vencido, ni que no lo hay, ni qué tarifa se pactó o "
             "si está determinada: el recuadro del papel lleva la ficha contractual. En "
             f"<contrato> y <tarifa> escribe «{NO_AFIRMAR_SIN_FECHA}».\n"
-            "  En este caso el párrafo de identificación termina en el valor facturado "
-            "(«…FACTURADO A [VALOR FACT].»), sin la frase de la tarifa ni la del "
-            "contrato, y la petición final es «POR LO EXPUESTO Y CON BASE EN [norma1, "
-            "norma2 si aplica], SE SOLICITA EL LEVANTAMIENTO DE LA GLOSA.», sin nombrar "
-            "contrato. Defiende la glosa con los hechos y las normas."
+            + _molde_sin_contrato
+            + " Defiende la glosa con los hechos y las normas."
+        )
+    elif not _la_glosa_toca_contrato_o_tarifa(
+        prefijo, codigos_completos, concepto_oficial, texto_glosa
+    ):
+        # 13-10-2026 (batería 9c39ebc3, BA-07 a). En soportes, autorización,
+        # cobertura o pertinencia, sin que la glosa hable del contrato ni de la
+        # tarifa, esos datos no vienen al caso y la IA los volvía argumento:
+        # «CUBIERTO POR LA TARIFA SOAT PLENO Y NO REQUIERE CONTRATO PACTADO»
+        # (N13-2), «FACTURADO CONFORME A LA TARIFA SOAT -15% Y AL CONTRATO NO.
+        # 12076-359-2025» (N12-2). Tampoco se le da para que lo niegue.
+        _etiqueta_contrato = "Contrato         "
+        _etiqueta_tarifa = "Tarifa            "
+        numero_contrato = tarifa = _vigencia_contrato = f"NO APLICA A ESTA CAUSAL ({nombre_tipo})"
+        _nota_contrato = (
+            "\n  ⚠ Esta glosa no es de tarifa ni de contrato: en el <argumento> no "
+            "escribas número de contrato, ni que hay o que no hay contrato, ni que se "
+            "facturó conforme a un contrato o a una tarifa, ni el manual tarifario. Si "
+            "usas una cláusula del bloque de cláusulas literales, nómbrala por su número. "
+            "Deja vacíos <contrato> y <tarifa>.\n" + _molde_sin_contrato
         )
 
     # Regla de oro para la IA: los datos del BLOQUE 1 son AUTORITATIVOS.
@@ -4686,7 +4870,7 @@ def build_user_prompt(
 • Entidad pagadora  : {eps}
 • {_etiqueta_contrato} : {numero_contrato}{_nota_contrato}
 • Vigencia contrato : {_vigencia_contrato}
-• Tarifa pactada    : {tarifa}
+• {_etiqueta_tarifa}: {tarifa}
 • {_etiqueta_codigo:<18}: {cups}  ← USA ESTE CÓDIGO, no el que la EPS mencione como alternativa{_nota_cups}
   ⚠ DOS LETRAS + 4 DÍGITOS (TA, SO, FA, CO, CL, PE, AU, IN, ME, SE, EX, SA, RE
     y DE de devoluciones — Res. 2284/2023) es SIEMPRE un código de glosa o de
@@ -4694,7 +4878,7 @@ def build_user_prompt(
     ni como nombre del servicio, ni inventes qué procedimiento sería.
 • Valor objetado    : {valor_fmt}  ← USA ESTE VALOR; si no es "EL VALOR INDICADO EN…", úsalo TEXTUALMENTE
 • Valor facturado   : {valor_facturado or "—"}
-• Valor pactado     : {valor_pactado or "—"}
+{_renglon_valor_pactado}
 • Trazabilidad      : {trazabilidad}
 • Tiempo transcurrido: {contexto_tiempo}{_alerta_vigencia_block}
 
