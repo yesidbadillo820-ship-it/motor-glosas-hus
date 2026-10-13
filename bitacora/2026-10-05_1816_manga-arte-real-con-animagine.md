@@ -1483,7 +1483,9 @@ las 14 páginas armada.**
 - **Quedó apagado:** el generador, las colas y el vigilante. La revisión programada
   `trig_01MTDK41po6L2CnmtHLGR833` quedó desactivada, no borrada.
 - **Verificación completa (`scripts/verificar.sh`):** se corrió al cierre, ya con el generador
-  parado. Tarda unos 25 minutos en esta máquina; su resultado se anota aquí en cuanto termine.
+  parado: **VERDE**. Pasaron 17.619 pruebas y 55 quedaron omitidas, en 6 min 50 s de pytest; el
+  juego dorado (297) y el formato y los errores de `ruff` pasaron también. Cubre los commits del
+  capítulo 4 de hoy, que se habían guardado sin la verificación completa.
 
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
