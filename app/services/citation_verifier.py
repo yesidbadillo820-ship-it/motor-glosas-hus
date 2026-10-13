@@ -2542,6 +2542,38 @@ def _verificar_afirmaciones_documentales(
         return
 
     plural = len(afirmaciones) > 1
+    # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+    # RIPS»). Si lo que se afirma es lo que dice el RIPS, el aviso lo nombra a él
+    # y no a la historia clínica, y la salida es la aprobada el 30-09: ofrecerlo
+    # sin decir qué contiene. `documento` le dice lo mismo al segundo intento.
+    try:
+        from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+
+        del_rips = solo_afirma_lo_que_dice_el_rips(texto or "", evidencia)
+    except Exception:  # noqa: BLE001 — sin saberlo, el aviso de siempre
+        del_rips = False
+    if del_rips:
+        issues.append(
+            {
+                "tipo": "AFIRMACION_SIN_SOPORTE",
+                "severidad": "ALTA",
+                "cita": afirmaciones[0][:160],
+                "documento": "rips",
+                "detalle": (
+                    "El dictamen afirma lo que dice el RIPS —su estructura, sus campos o lo "
+                    "que registra—, pero en este análisis NO se leyó ningún soporte: el RIPS no "
+                    "le llegó a la IA. El hospital estaría certificando ante la entidad el "
+                    "contenido de un archivo que nadie abrió"
+                    + (f" ({len(afirmaciones)} frases)." if plural else ".")
+                ),
+                "sugerencia": (
+                    "Adjunte el RIPS y vuelva a analizar —así la afirmación queda "
+                    "respaldada—, o redacte sin afirmar su contenido: ofrezca el RIPS de la "
+                    "factura para que la entidad lo verifique, sin decir qué dice."
+                ),
+            }
+        )
+        return
     issues.append(
         {
             "tipo": "AFIRMACION_SIN_SOPORTE",

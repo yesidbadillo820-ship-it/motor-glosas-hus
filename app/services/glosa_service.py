@@ -4265,7 +4265,7 @@ def _avisos_de_soportes_no_leidos(
     escrito = argumentacion_html(dictamen) or _sin_la_voz_del_motor(dictamen or "")
     if not tiene_soportes:
         return _afirma_hechos_clinicos_sin_soporte(escrito, False, texto_glosa), []
-    return False, _familias_afirmadas_sin_respaldo(escrito, texto_soportes or "")
+    return False, _familias_afirmadas_sin_respaldo(escrito, texto_soportes or "", texto_glosa)
 
 
 # ── Ronda 14 (Bug L): normalizar dictamen "TODO EN MAYÚSCULAS" ──
@@ -11152,7 +11152,9 @@ def _sin_la_definicion_legal_del_documento(texto: str) -> str:
     return _RE_DEFINICION_LEGAL_DEL_DOCUMENTO.sub(" ", texto or "")
 
 
-def _familias_afirmadas_sin_respaldo(dictamen: str, texto_soportes: str) -> list[str]:
+def _familias_afirmadas_sin_respaldo(
+    dictamen: str, texto_soportes: str, texto_glosa: str = ""
+) -> list[str]:
     """Documentos cuyo CONTENIDO afirma el dictamen sin que estén adjuntos.
 
     Devuelve los nombres de las familias afirmadas y no respaldadas. Lista
@@ -11162,6 +11164,14 @@ def _familias_afirmadas_sin_respaldo(dictamen: str, texto_soportes: str) -> list
     que se dice sacarlo llegó al motor. Es la diferencia entre «la historia
     clínica es prueba» —afirmación jurídica, legítima sin documento— y «la
     historia clínica registra dolor abdominal», que exige haberla leído.
+
+    13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+    RIPS»). Del RIPS cuenta también lo que el freno sin soportes ve
+    (`extractor_folios.afirmaciones_del_rips`: «EL RIPS PRESENTADO CUMPLE CON LA
+    ESTRUCTURA», «EL CAMPO DE FINALIDAD CORRESPONDE…»), sin las palabras de la
+    glosa (`texto_glosa`). En una glosa SO61 el motor le lee a la IA la historia
+    y la epicrisis, no el RIPS: sin esto, la regla solo valía con el expediente
+    vacío.
     """
     if not dictamen:
         return []
@@ -11175,6 +11185,10 @@ def _familias_afirmadas_sin_respaldo(dictamen: str, texto_soportes: str) -> list
             dictamen,
             re.IGNORECASE,
         )
+        if not afirma and nombre == "RIPS":
+            from app.services.extractor_folios import afirmaciones_del_rips as _del_rips
+
+            afirma = bool(_del_rips(dictamen, texto_glosa))
         if not afirma:
             continue
         if not any(h in soportes_up for h in huellas):

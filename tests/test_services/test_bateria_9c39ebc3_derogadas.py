@@ -390,12 +390,19 @@ class TestDePuntaAPunta:
             dia=ANTES,
             tipos=("rips", "historia_clinica"),
         )
-        assert not [
-            i
-            for i in (r.verificacion_citas or {}).get("issues") or []
-            if i["tipo"] == "NORMA_DEROGADA"
-        ]
+        issues = (r.verificacion_citas or {}).get("issues") or []
+        assert not [i for i in issues if i["tipo"] == "NORMA_DEROGADA"]
         assert coletilla.strip() in (r.dictamen or "")
+        if caso == "N14-1":
+            # 13-10-2026 (decisión de Yesid, «Sí, también el RIPS»): N14-1 dice
+            # «EL RIPS PRESENTADO CUMPLE CON LA ESTRUCTURA… EL CAMPO DE FINALIDAD
+            # CORRESPONDE…», y la IA no recibió el RIPS (el motor solo leyó sus
+            # fechas). Queda NO LISTO por eso, no por la norma derogada.
+            graves = [i for i in issues if i["severidad"] == "ALTA"]
+            assert [(i["tipo"], i.get("documento")) for i in graves] == [
+                ("AFIRMACION_SIN_SOPORTE", "rips")
+            ]
+            return
         assert r.bloqueado_para_radicar is False, r.motivos_bloqueo
 
 

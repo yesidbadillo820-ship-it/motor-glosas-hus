@@ -257,6 +257,8 @@ _VERBO_AFIRMA = (
     r"|evidenci(?:a|an|[óo]|aron)"
     r"|describ(?:e|en|i[óo])"
     r"|demuestra[n]?|reflej(?:a|an)|const(?:a|an|[óo])"
+    # 13-10-2026 (batería 9c39ebc3, SOP-4): «…QUE ATESTIGUAN LA ESTANCIA».
+    r"|atestigu(?:a|an|ó)"
     r"|da\s+cuenta|dan\s+cuenta|deja\s+constancia"
     r"|cumpl(?:e|en|i[óo])|contien(?:e|en)|inclu(?:ye|yen)"
     r"|(?:indicad|consignad|registrad|documentad|descrit|acreditad|evidenciad"
@@ -281,6 +283,150 @@ _AFIRMACION_DOCUMENTAL = re.compile(
     rf"\b(?:en|de|por)\s+(?:la|el|las|los)\s+{_DOC_CLINICO})",
     re.IGNORECASE,
 )
+
+# ─────────────────────────────────────────────────────────────────────────
+#  LO QUE DICE EL RIPS — 13-10-2026 (batería 9c39ebc3, N14). Decisión de Yesid
+#  del 13-10, respuesta 2: «Sí, también el RIPS».
+#
+#  Sin un solo soporte a la vista, N14-1 dijo «EL RIPS PRESENTADO CUMPLE CON LA
+#  ESTRUCTURA… Y EL CAMPO DE FINALIDAD CORRESPONDE AL SERVICIO DE CONSULTA DE
+#  CONTROL», y N14-2 «EL CAMPO DE FINALIDAD REFLEJA CORRECTAMENTE…». Nadie abrió
+#  ese RIPS. Lo que el escrito afirma del RIPS (estructura, campos, finalidad)
+#  sin haberlo leído queda NO LISTO, igual que con la historia clínica.
+#
+#  Va aparte de `_DOC_CLINICO` y es más estrecho: «CORRESPONDE» es verbo de
+#  todos los días, y en N14-3 («…LOS CAMPOS DE RIPS, DADO QUE EL PROCEDIMIENTO…
+#  CORRESPONDE») lo que corresponde es el procedimiento. Entre el RIPS y su verbo
+#  no puede haber coma ni otra oración. No cuenta lo negado («EL RIPS NO CUMPLE…»,
+#  que es lo que dice la entidad), lo que dice la norma («LA RESOLUCIÓN…
+#  ESTABLECE QUE EL RIPS CONTIENE…»), lo que se le pide a la entidad que precise
+#  («CUÁL DE LOS CAMPOS DEL RIPS CONTIENE EL ERROR») ni el ofrecimiento («EL
+#  HOSPITAL PONE A DISPOSICIÓN EL RIPS…», aprobado el 30-09).
+# ─────────────────────────────────────────────────────────────────────────
+
+_EL_ARCHIVO_RIPS = r"(?:(?:archivos?|registros?)\s+(?:del?\s+)?)?rips\b"
+_CAMPO_DEL_RIPS = (
+    r"(?:finalidad|causa\s+externa|diagn[óo]stico(?:\s+(?:principal|relacionado))?"
+    r"|tipo\s+de\s+diagn[óo]stico|modalidad|grupo\s+de\s+servicios?|v[íi]a\s+de\s+ingreso"
+    r"|tipo\s+de\s+usuario|c[óo]digo\s+de\s+(?:la\s+)?(?:consulta|procedimiento|servicio))\b"
+)
+# El RIPS, sus campos o su estructura como SUJETO de la frase.
+_EL_RIPS_COMO_SUJETO = (
+    rf"(?:\b(?:el|los|este|estos|dicho|dichos|su|sus)\s+{_EL_ARCHIVO_RIPS}"
+    r"|\bregistros?\s+individual(?:es)?\s+de\s+prestaci[óo]n\s+de\s+servicios"
+    r"(?:\s+de\s+salud)?(?:\s*\(\s*rips\s*\))?"
+    rf"|\b(?:el|los)\s+campos?\s+(?:(?:del?\s+)?(?:los\s+)?rips\b|(?:del?\s+)?{_CAMPO_DEL_RIPS}"
+    r"(?:\s+del?\s+(?:los\s+)?rips\b)?)"
+    r"|\bla\s+estructura\s+del?\s+(?:los\s+)?rips\b"
+    r"|\bla\s+(?:finalidad|causa\s+externa)\b"
+    r"(?:\s+(?:registrad|reportad|consignad|informad)[oa]\s+en\s+(?:el|los)\s+rips\b)?"
+    r"|\b(?:el|la|los|las)(?:\s+[\wáéíóúñ]+){1,3}\s+(?:registrad|reportad|consignad|informad)[oa]s?"
+    rf"\s+en\s+(?:el|los)\s+{_EL_ARCHIVO_RIPS})"
+)
+# Los verbos con que se dice qué trae el RIPS o cómo está. Solo formas conjugadas
+# (el infinitivo es lo que la norma pide: «DEBE CUMPLIR»), y el pasado con tilde:
+# «REGISTRO», «REPORTE» y «DOCUMENTO» son sustantivos.
+_VERBO_DEL_RIPS = (
+    r"(?:cumpl(?:e|en|i[óo])|correspond(?:e|en|i[óo])|coincid(?:e|en|i[óo])|concuerd(?:a|an)"
+    r"|reflej(?:a|an|ó)|contien(?:e|en)|inclu(?:ye|yen|y[óo])|registr(?:a|an|ó)"
+    r"|consign(?:a|an|ó)|report(?:a|an|ó)|acredit(?:a|an|ó)|certific(?:a|an|ó)"
+    r"|demuestra[n]?|demostr[óo]|document(?:a|an|ó)|describ(?:e|en|i[óo])|indic(?:a|an|ó)"
+    r"|se[ñn]al(?:a|an|ó)|atestigu(?:a|an|ó)|evidenci(?:an|ó)|se\s+evidencia"
+    r"|dan?\s+cuenta|dejan?\s+constancia|se\s+ajustan?"
+    r"|(?:est[áa]n?|se\s+encuentran?)\s+(?:correcta|debida|adecuada)mente"
+    r"|(?:es|son)\s+(?:consistentes?|coherentes?|congruentes?|correct[oa]s?))\b"
+)
+# Lo que el RIPS y otro documento «atestiguan»: el verbo va en plural.
+_VERBO_DEL_RIPS_EN_PLURAL = (
+    r"(?:cumplen|corresponden|coinciden|concuerdan|reflejan|contienen|incluyen|registran"
+    r"|consignan|reportan|acreditan|certifican|demuestran|documentan|describen|indican"
+    r"|se[ñn]alan|atestiguan|evidencian|dan\s+cuenta|dejan\s+constancia|se\s+ajustan)\b"
+)
+# Entre el sujeto y el verbo, hasta cinco palabras de la misma oración: sin
+# signos y sin palabras que abren otra («QUE», «DADO», «Y»…) ni el «NO» de la
+# negación. Tampoco «ES» o «CONSTITUYE»: en «EL RIPS ES EL SOPORTE QUE ACREDITA
+# LA ATENCIÓN» lo que acredita es el soporte en general, no lo que trae este RIPS.
+_HUECO_DE_LA_MISMA_ORACION = (
+    r"(?:\s+(?!(?:que|dado|ya|pues|porque|puesto|y|e|o|u|ni|no|sin|pero|sino|cual|cuales"
+    r"|donde|mientras|aunque|si|es|son|fue|fueron|ser[áa]n?|constituyen?)\b)"
+    r"[^\s,;:.()«»\"“”<>]+){0,5}?"
+)
+_AFIRMACION_DEL_RIPS = re.compile(
+    rf"{_EL_RIPS_COMO_SUJETO}{_HUECO_DE_LA_MISMA_ORACION}(?:\s+que)?\s+{_VERBO_DEL_RIPS}"
+    # «EL RIPS Y LA FACTURA ELECTRÓNICA QUE ATESTIGUAN LA ESTANCIA» (N23-3).
+    rf"|{_EL_RIPS_COMO_SUJETO}\s*(?:,|\by\b)\s*(?:el|la|los|las)(?:\s+[^\s,;:.]+){{1,3}}?"
+    rf"\s+que\s+{_VERBO_DEL_RIPS_EN_PLURAL}"
+    # «TAL COMO CONSTA EN EL RIPS», «EN EL RIPS SE REGISTRA…», «SEGÚN EL RIPS…».
+    r"|\b(?:const(?:a|an)|figuran?|aparecen?|se\s+(?:registra|reporta|consigna)n?)\s+en\s+"
+    rf"(?:el|los)\s+{_EL_ARCHIVO_RIPS}"
+    rf"|\ben\s+(?:el|los)\s+{_EL_ARCHIVO_RIPS}\s+(?:se\s+(?:registra|reporta|consigna)n?"
+    r"|const(?:a|an)|figuran?|aparecen?)\b"
+    rf"|\b(?:seg[úu]n|de\s+acuerdo\s+con|conforme\s+a)\s+(?:el|los)\s+{_EL_ARCHIVO_RIPS}"
+    rf"|\bconforme\s+al\s+{_EL_ARCHIVO_RIPS}",
+    re.IGNORECASE,
+)
+# Lo que va justo antes y dice que no es el hospital afirmando lo que trae este
+# RIPS: la norma («ESTABLECE QUE…»), la entidad («LA EPS ALEGA QUE…»), una
+# condición o una pregunta («SI…», «CUÁL DE…»), un pedido a la entidad («…QUE
+# PRECISE…», «INDICAR…») o la invitación a verificarlo («…PARA QUE VERIFIQUE QUE…»).
+# Y la negación pegada («NO CONSTA EN EL RIPS»), y la preposición que dice que el
+# RIPS no es el sujeto («LAS INCONSISTENCIAS EN EL RIPS CORRESPONDEN…», «LA NORMA
+# DE LOS RIPS INCLUYE…»).
+_LA_NORMA_O_LA_ENTIDAD_ANTES = re.compile(
+    r"(?:\b(?:establec|dispon|exig|prev|orden|requier|determin|regul|consagr|defin)\w*\s+que\s*$"
+    r"|\b(?:entidad|eps|auditor\w*|aseguradora|pagador|glosa)\b[^,;.]*\b"
+    r"(?:aleg|afirm|sostien|argument|manifiest|aduc|reclam|objet|glos|plante|pretend|se[ñn]al"
+    r"|indic|consider)\w*\s+(?:de\s+)?que\s*$"
+    r"|\b(?:si|cu[áa]l(?:es)?\s+de|qué)\s*$"
+    r"|\b(?:indicar|precisar|especificar|se[ñn]alar|identificar|determinar|demostrar|probar"
+    r"|acreditar|verificar|comprobar|constatar|revisar|validar|indique|precise|especifique"
+    r"|se[ñn]ale|identifique|demuestre|pruebe|acredite|verifique|compruebe|constate|revise"
+    r"|valide)\b[^,;.]*$"
+    r"|\bno\s+(?:se\s+)?$"
+    r"|\b(?:de|del|en|por|con|sobre|para|ante|entre|contra|desde|hasta)\s+$)",
+    re.IGNORECASE,
+)
+# La definición legal del RIPS (Res. 3374 de 2000) no habla de este RIPS.
+_DEFINICION_DEL_RIPS = re.compile(r"\bconjunto\s+de\s+datos\b|\bdatos\s+m[íi]nimos\b", re.I)
+
+
+def _afirmacion_del_rips(frase: str) -> re.Match | None:
+    """Dónde dice la frase qué trae este RIPS o cómo está (sin mirar si se leyó)."""
+    if not frase or _DEFINICION_DEL_RIPS.search(frase):
+        return None
+    for m in _AFIRMACION_DEL_RIPS.finditer(frase):
+        if not _LA_NORMA_O_LA_ENTIDAD_ANTES.search(frase[max(0, m.start() - 120) : m.start()]):
+            return m
+    return None
+
+
+def afirmaciones_del_rips(texto: str, glosa: str = "") -> list[str]:
+    """Frases de `texto` que afirman lo que dice el RIPS, sin las palabras de la glosa.
+
+    No mira si el RIPS se leyó: eso lo decide quien la llama (sin soportes,
+    `afirmaciones_documentales_sin_respaldo`; con otros soportes y sin el RIPS,
+    `glosa_service._familias_afirmadas_sin_respaldo`).
+    """
+    hallazgos: list[str] = []
+    for frase in re.split(r"(?<=[.;])\s+", texto or ""):
+        m = _afirmacion_del_rips(_sin_lo_que_dice_la_glosa(frase, glosa))
+        if m:
+            limpia = _la_frase_hasta_lo_que_afirma(frase, m.start())
+            if limpia and limpia not in hallazgos:
+                hallazgos.append(limpia)
+    return hallazgos
+
+
+def _la_frase_hasta_lo_que_afirma(frase: str, inicio: int) -> str:
+    """La frase en 300 letras, como siempre; si lo que afirma queda después del
+    corte, desde un poco antes de eso (13-10-2026, N14-1: el encabezado del
+    cuadro queda pegado a la primera oración y el aviso no mostraba el RIPS)."""
+    limpia = re.sub(r"\s+", " ", frase).strip()
+    if len(re.sub(r"\s+", " ", frase[:inicio]).lstrip()) + 60 <= 300:
+        return limpia[:300]
+    desde = frase.rfind(" ", 0, max(0, inicio - 80)) + 1
+    return ("…" + re.sub(r"\s+", " ", frase[desde:]).strip())[:300]
+
 
 # Señales de que SÍ se leyó un expediente. Si el texto que tuvo la IA a la
 # vista trae cualquiera de estas, hubo documento y esta verificación se
@@ -341,8 +487,11 @@ def _normal(palabra: str) -> str:
 
 # Los verbos con que se afirma lo que dice un documento: los de arriba y los
 # del freno de hechos clínicos (`glosa_service._PAT_AFIRMACION_CLINICA`).
+# 13-10-2026 (batería 9c39ebc3, N14): y los del RIPS («EL CAMPO DE FINALIDAD
+# CORRESPONDE…»), para que la glosa repetida tampoco cuente como del hospital.
 _VERBO_EN_LO_COPIADO = re.compile(
-    rf"\b{_VERBO_AFIRMA}|\b(?:detallan?|reportan?|indican?)\b", re.IGNORECASE
+    rf"\b{_VERBO_AFIRMA}|\b(?:detallan?|reportan?|indican?)\b|\b{_VERBO_DEL_RIPS}",
+    re.IGNORECASE,
 )
 _NEGACION = frozenset({"NO", "SIN", "NI"})
 # Lo copiado tiene que llegar hasta donde termina la frase o el inciso: «LA
@@ -431,14 +580,38 @@ def afirmaciones_documentales_sin_respaldo(dictamen: str, evidencia: str) -> lis
     auditor vea en pantalla exactamente qué se está diciendo de más. Lista
     vacía cuando sí se leyó expediente: ahí esta verificación se abstiene.
     """
+    return [frase for frase, _del_rips in _frases_sin_respaldo(dictamen, evidencia)]
+
+
+def solo_afirma_lo_que_dice_el_rips(dictamen: str, evidencia: str) -> bool:
+    """¿Todo lo que marca `afirmaciones_documentales_sin_respaldo` es lo que dice
+    el RIPS, y nada de un documento clínico?
+
+    Para que el aviso y el segundo intento nombren el RIPS y no la historia
+    clínica (13-10-2026). Se decide sobre la frase entera, sin las palabras de la
+    glosa, no sobre el recorte de 300 letras.
+    """
+    hallazgos = _frases_sin_respaldo(dictamen, evidencia)
+    return bool(hallazgos) and all(del_rips for _frase, del_rips in hallazgos)
+
+
+def _frases_sin_respaldo(dictamen: str, evidencia: str) -> list[tuple[str, bool]]:
+    """(frase recortada, si es solo del RIPS) de cada afirmación sin respaldo."""
     if not dictamen or se_leyo_expediente(evidencia):
         return []
-    hallazgos: list[str] = []
+    hallazgos: list[tuple[str, bool]] = []
+    vistas: set[str] = set()
     for frase in re.split(r"(?<=[.;])\s+", dictamen):
-        if _AFIRMACION_DOCUMENTAL.search(_sin_lo_que_dice_la_glosa(frase, evidencia)):
-            limpia = re.sub(r"\s+", " ", frase).strip()
-            if limpia and limpia not in hallazgos:
-                hallazgos.append(limpia[:300])
+        tapada = _sin_lo_que_dice_la_glosa(frase, evidencia)
+        clinica = _AFIRMACION_DOCUMENTAL.search(tapada)
+        # 13-10-2026 (decisión de Yesid): también lo que se afirma del RIPS.
+        del_rips = None if clinica else _afirmacion_del_rips(tapada)
+        if not (clinica or del_rips):
+            continue
+        limpia = _la_frase_hasta_lo_que_afirma(frase, (clinica or del_rips).start())
+        if limpia and limpia not in vistas:
+            vistas.add(limpia)
+            hallazgos.append((limpia, clinica is None))
     return hallazgos
 
 

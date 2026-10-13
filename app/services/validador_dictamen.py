@@ -1075,7 +1075,29 @@ def detectar_defectos_criticos(
                     ),
                 }
             )
+        # 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el
+        # RIPS»). Si lo afirmado es lo que dice el RIPS, se le pide a la IA la
+        # salida aprobada el 30-09: ofrecer el RIPS sin decir qué contiene.
+        _del_rips = False
         if _sin_respaldo:
+            try:
+                from app.services.extractor_folios import solo_afirma_lo_que_dice_el_rips
+
+                _del_rips = solo_afirma_lo_que_dice_el_rips(arg, evidencia)
+            except Exception:  # noqa: BLE001 — sin saberlo, el pedido de siempre
+                _del_rips = False
+        if _del_rips:
+            defectos.append(
+                {
+                    "regla": "afirmacion_sin_soporte",
+                    "mensaje": (
+                        "El dictamen afirma qué dice el RIPS, pero en este caso NO se leyó "
+                        f"ningún soporte. Frase: «{_sin_respaldo[0][:160]}»"
+                    ),
+                    "sugerencia": _NO_AFIRMAR_EL_RIPS,
+                }
+            )
+        elif _sin_respaldo:
             defectos.append(
                 {
                     "regla": "afirmacion_sin_soporte",
@@ -1129,6 +1151,15 @@ _COPIAR_EXACTO_O_SIN_COMILLAS = (
 _NO_AFIRMAR_EL_SOPORTE = (
     "En este análisis no se leyó ese soporte. Quita la afirmación y redacta sin "
     "afirmar lo que contiene: pide a la entidad que precise qué echa de menos."
+)
+# 13-10-2026 (batería 9c39ebc3, N14; decisión de Yesid: «Sí, también el RIPS»).
+# La glosa del RIPS ya dice qué campo objeta: pedirle que precise no le dice a la
+# IA qué escribir. La salida aprobada el 30-09 es ofrecer el documento sin
+# afirmar su contenido.
+_NO_AFIRMAR_EL_RIPS = (
+    "En este análisis no se leyó el RIPS. Quita esa afirmación: no digas qué dice el "
+    "RIPS (ni su estructura, ni sus campos, ni lo que registra). Ofrece el RIPS de la "
+    "factura para que la entidad lo verifique, sin decir qué contiene."
 )
 
 
@@ -1190,6 +1221,9 @@ def defectos_de_la_revision_de_citas(
                 f"cláusula que se te entregó: {cita}"
             )
             sugerencia = _QUITAR_LA_CITA
+        elif tipo == "AFIRMACION_SIN_SOPORTE" and i.get("documento") == "rips":
+            mensaje = f"Afirmas lo que dice el RIPS, que no recibiste: «{cita}»"
+            sugerencia = _NO_AFIRMAR_EL_RIPS
         elif tipo == "AFIRMACION_SIN_SOPORTE":
             mensaje = f"Afirmas lo que dice un documento clínico que no recibiste: «{cita}»"
             sugerencia = _NO_AFIRMAR_EL_SOPORTE
