@@ -256,6 +256,154 @@ def objecion_fa_que_no_es_de_forma(codigo: str | None, texto_glosa: str | None) 
     )
 
 
+# 13-10-2026 (batería 9c39ebc3, hallazgo BB-1). El banco TA se servía por familia
+# y nada más, y en modo plantilla la IA lo copia palabra por palabra: a una
+# radiografía (N22) le llegó la TA-G07, «DIFERENCIA EN VALOR DE PAQUETE
+# QUIRÚRGICO»; a una consulta y a una resonancia (N16, N17), la TA-G05,
+# «PRETENSIÓN DE APLICAR ESQUEMA SOAT… ALTA COMPLEJIDAD, NEUROCIRUGÍA», cuando la
+# entidad ni nombra el SOAT; y a un mayor valor cobrado (N06), la TA-G06,
+# «VIGENCIA TARIFARIA… IRRETROACTIVIDAD». Las plantillas de esta tabla contestan
+# algo concreto y solo se sirven si la glosa habla de eso: su texto o la
+# subcausal del Manual Único (`catalogo_glosas`), y cada expresión de la tupla
+# tiene que estar. Cada condición sale de lo que la plantilla misma dice (título,
+# texto o notas, citados al lado); una prueba lo comprueba. La TA-G01 y la TA-G02
+# no están: sirven para cualquier diferencia de tarifa, y las siguen cuidando los
+# frenos del contrato y de la tarifa sin cifras. Va aquí y no en el JSON del banco
+# porque la base del PC no tiene esa columna y la siembra solo crea las filas que
+# faltan.
+_NO_HAY_ACUERDO = (
+    r"\bSIN\s+(?:ACUERDO|CONTRATO|PACTO)\b"
+    r"|\b(?:AUSENCIA|FALTA|INEXISTENCIA)\s+DE\s+(?:UN\s+)?(?:ACUERDO|CONTRATO|PACTO)\b"
+    r"|\bNO\s+(?:HAY|EXISTE|TIENE|CUENTA\s+CON)\s+(?:UN\s+)?(?:ACUERDO|CONTRATO|PACTO)\b"
+)
+_LA_PLANTILLA_APLICA_SI: dict[str, tuple[str, ...]] = {
+    # «…DIFERENCIA EN VALOR DE MATERIAL DE OSTEOSÍNTESIS, ÓRTESIS O PRÓTESIS»; título
+    # «…MATERIAL DE OSTEOSÍNTESIS (MAOS)». FMO: los códigos de osteosíntesis del
+    # hospital (DS-10 y DS-12 de docs/DECISIONES_DEL_AUDITOR.md).
+    "TA-G03": (r"OSTEOS[ÍI]NTESIS|\bMAOS\b|\b[ÓO]RTESIS\b|\bPR[ÓO]TESIS\b|\bFMO",),
+    # «…DIFERENCIA EN VALOR DE MEDICAMENTOS, DISPOSITIVOS MÉDICOS O INSUMOS
+    # REGULADOS… CNPMD… SISMED». Subcausales TA0601 y TA0701. FMQ: los códigos de
+    # insumos del hospital (DS-10).
+    "TA-G04": (
+        r"MEDICAMENT|DISPOSITIVOS?\s+M[ÉE]DICOS?|\bINSUMOS?\b|\bAPME\b|\bCNPMD\b|\bSISMED\b|\bFMQ",
+    ),
+    # «…POR CONCEPTO DE PRETENSIÓN DE APLICAR ESQUEMA SOAT A ÍTEM QUE CUENTA CON
+    # TARIFA INSTITUCIONAL HUS»: la entidad tiene que estar aplicando el SOAT. Lo
+    # del art. 87 en el Dispensario va aparte (`_el_articulo_87_no_va`).
+    "TA-G05": (r"\bSOAT",),
+    # «…PRESUNTA APLICACIÓN DE TARIFA INDEBIDA O DESACTUALIZADA… CUALQUIER
+    # MODIFICACIÓN POSTERIOR DEL TARIFARIO NO PUEDE APLICARSE RETROACTIVAMENTE»;
+    # título «VIGENCIA TARIFARIA… PRECEDE AJUSTE». «PARA LA FECHA DE PRESTACIÓN»
+    # no cuenta: lo dice todo mayor valor cobrado de FAMISANAR (N05 a N07).
+    "TA-G06": (
+        r"DESACTUALIZAD|RETROACTIV|\bVIGENCIA\s+(?:TARIFARIA|ANTERIOR|DE\s+LA\s+TARIFA)"
+        r"|\bTARIFAS?\s+(?:NO\s+VIGENTES?|VENCIDAS?|ANTERIOR(?:ES)?|DEL\s+A[ÑN]O\s+ANTERIOR)"
+        r"|\b(?:AJUSTES?|INCREMENTOS?|REAJUSTES?|ACTUALIZACI[ÓO]N|MODIFICACI[ÓO]N)\s+"
+        r"(?:DE\s+(?:LAS?\s+|LOS\s+)?|DEL\s+)?TARIF",
+    ),
+    # «…DIFERENCIA EN VALOR DE PAQUETE QUIRÚRGICO O DESCONOCIMIENTO DE LA INCLUSIÓN
+    # DE CUPS DENTRO DEL PAQUETE». Subcausal TA0901 («…paquete/capitación/global»).
+    "TA-G07": (r"\bPAQUETES?\b",),
+    # «…PRESUNTA AUSENCIA DE PACTO TARIFARIO ENTRE LAS PARTES».
+    "TA-G08": (_NO_HAY_ACUERDO,),
+    # «…PRESUNTA DOBLE FACTURACIÓN ENTRE ESTANCIA HOSPITALARIA Y SERVICIOS
+    # COMPLEMENTARIOS»: la estancia y el cobro doble o lo incluido, las dos.
+    "TA-G09": (
+        r"\bESTANCIA|HOSPITALIZACI|INTERNACI",
+        r"\bDOBLE\b|DUPLIC|INCLUID|INCLUY|COMPLEMENTARI|\bYA\s+(?:COBRAD|FACTURAD|PAGAD)",
+    ),
+    # «…PRESUNTO COBRO INDEBIDO DE DERECHOS DE SALA, HONORARIOS MÉDICOS O
+    # MATERIALES DE CIRCULANTE QUIRÚRGICO». Subcausales TA03, TA04 y TA05.
+    "TA-G10": (r"DERECHOS?\s+DE\s+SALA|HONORARIO|CIRCULANTE",),
+    # Notas de la plantilla: «Aplica al patrón "SE RECONOCE SOAT UVB" + "SIN
+    # ACUERDO DE VOLUNTADES"». No le sirve a N22: FAMISANAR tiene contrato a
+    # SOAT −5 %, que es justo lo que la glosa reconoce.
+    "TA-G11": (r"\bSOAT|\bUVB\b", _NO_HAY_ACUERDO),
+}
+
+# DS-11 (docs/DECISIONES_DEL_AUDITOR.md, Dispensario): no se cita «el Decreto 2423
+# de 1996, art. 87, para ítems que SÍ tienen tarifa SOAT». La TA-G05 se lo citaba
+# a una radiografía con SOAT 21201 (N25); la TA-G01 y la TA-G04 también lo citan.
+# Que el ítem tiene tarifa SOAT lo dice la tabla oficial de homologación
+# (`cups_soat_service`), con el CUPS que la glosa nombra. Lo del art. 87 en
+# osteosíntesis no se toca: está en P-23 y lo decide Yesid. En las demás
+# entidades, qué hacer con la TA-G05 también lo decide él (BB-15).
+_RE_CITA_EL_ART_87_DEL_2423 = re.compile(
+    r"ART[ÍI]CULO\s+87\s+DEL\s+DECRETO\s+2423|ART\.\s*87\s+(?:DEL\s+)?DECRETO\s+2423",
+    re.IGNORECASE,
+)
+_RE_CUPS_DE_LA_GLOSA = re.compile(r"\bCUPS\s*:?\s*(\d[0-9A-Z]{3,7}(?:-\d{1,3})?)\b", re.IGNORECASE)
+
+
+def _el_articulo_87_no_va(argumento: str, texto_glosa: str, eps: str) -> bool:
+    """¿La plantilla cita el art. 87 del Decreto 2423 a un ítem del Dispensario
+    que sí tiene tarifa SOAT? Sin CUPS en la glosa, o con uno que la tabla no
+    homologa, no se sabe: como antes."""
+    if not _RE_CITA_EL_ART_87_DEL_2423.search(argumento or ""):
+        return False
+    if re.search(r"OSTEOS[ÍI]NTESIS", argumento or "", re.IGNORECASE):
+        return False  # P-23
+    try:
+        from app.services.glosa_service import _es_dispensario_medico
+
+        if not _es_dispensario_medico(eps or ""):
+            return False
+        from app.services.cups_soat_service import homologar_cups_a_soat
+
+        cups = _RE_CUPS_DE_LA_GLOSA.findall(texto_glosa or "")
+        return bool(cups) and all(homologar_cups_a_soat(c) for c in cups)
+    except Exception:  # noqa: BLE001 — sin la tabla, como antes
+        return False
+
+
+def por_que_la_plantilla_no_aplica(
+    codigo_plantilla: str | None,
+    codigo_glosa: str | None,
+    texto_glosa: str | None,
+    eps: str = "",
+    argumento: str = "",
+) -> str:
+    """Por qué esta plantilla del banco no contesta la glosa; vacío si la contesta.
+
+    Las de `_LA_PLANTILLA_APLICA_SI`, solo si la glosa (su texto o la subcausal
+    del Manual Único) habla de lo suyo; las demás, siempre. Y en el Dispensario,
+    ninguna que le cite el art. 87 del Decreto 2423 a un ítem con tarifa SOAT
+    (DS-11). Sin el texto de la glosa no se sabe qué objeta la entidad: como
+    antes, todas.
+    """
+    texto = str(texto_glosa or "")
+    if not texto.strip():
+        return ""
+    condiciones = _LA_PLANTILLA_APLICA_SI.get(str(codigo_plantilla or "").strip().upper())
+    if condiciones:
+        try:
+            from app.services.catalogo_glosas import obtener_concepto
+
+            concepto = obtener_concepto(str(codigo_glosa or "")) or ""
+        except Exception:  # noqa: BLE001 — sin catálogo, solo el texto
+            concepto = ""
+        donde = f"{texto}\n{concepto}"
+        if not all(re.search(c, donde, re.IGNORECASE) for c in condiciones):
+            return "contesta algo de lo que la glosa no habla"
+    if _el_articulo_87_no_va(argumento, texto, eps):
+        return "cita el art. 87 del Decreto 2423 y el CUPS tiene tarifa SOAT (DS-11, Dispensario)"
+    return ""
+
+
+def la_plantilla_aplica_a_la_glosa(
+    codigo_plantilla: str | None,
+    codigo_glosa: str | None,
+    texto_glosa: str | None,
+    eps: str = "",
+    argumento: str = "",
+) -> bool:
+    """¿Esta plantilla del banco contesta lo que objeta la glosa? (ver
+    `por_que_la_plantilla_no_aplica`)."""
+    return not por_que_la_plantilla_no_aplica(
+        codigo_plantilla, codigo_glosa, texto_glosa, eps, argumento
+    )
+
+
 # 05-10-2026 (GL-4917 y GL-4918, factura HUS0000549506; aprobado por Yesid:
 # «Sí, según el año del servicio») — EL PLAN DE BENEFICIOS DEL AÑO DEL
 # SERVICIO. Tres plantillas del banco (CO-G01, CO-G09 y CL-G05) fundaban la
@@ -472,6 +620,18 @@ def obtener_ejemplos_gold(
         for h in hus:
             arg = con_el_plan_de_beneficios_del_anio((h.argumento or "").strip(), anio_del_servicio)
             if len(arg) < 200 or _no_sirve_para_este_caso(arg):
+                continue
+            # 13-10-2026 (BB-1): la plantilla que contesta otra cosa, fuera. Si
+            # no queda ninguna, no hay modo plantilla: lo mismo que cuando los
+            # frenos de arriba las apartan todas.
+            no_aplica = por_que_la_plantilla_no_aplica(
+                h.codigo_glosa, cod_norm, texto_glosa, eps_norm, arg
+            )
+            if no_aplica:
+                logger.info(
+                    f"[FEW-SHOT-GOLD] {eps_norm}/{cod_norm}: plantilla {h.codigo_glosa} "
+                    f"omitida — {no_aplica}"
+                )
                 continue
             # Ronda 2 12-jun-2026: plantilla genérica con contrato de OTRA
             # EPS (la IA lo copia verbatim) — no inyectar.

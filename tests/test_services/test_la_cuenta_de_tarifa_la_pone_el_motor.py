@@ -325,9 +325,17 @@ class TestLasPlantillasDeTarifa:
     @pytest.mark.parametrize("eps", ["FAMISANAR EPS", "COOSALUD"])
     def test_con_contrato_no_van_las_que_lo_niegan(self, banco_hus, eps):
         ejemplos = _ejemplos(banco_hus, eps, B25)
-        assert ejemplos, "quedan las que no contradicen el contrato"
         assert _BANCO["TA-G01"][:80] not in [e[:80] for e in ejemplos]
         assert _BANCO["TA-G02"][:80] not in [e[:80] for e in ejemplos]
+        # 13-10-2026 (batería 9c39ebc3, BB-1): a B25, una consulta, ya no le
+        # queda ninguna. Las que quedaban (osteosíntesis, medicamentos, SOAT de
+        # alta complejidad, paquete) contestaban otra cosa. Lo que se mide aquí
+        # es que el filtro del contrato no las aparte todas: en una glosa del
+        # paquete, la TA-G07 sigue.
+        paquete = _ejemplos(banco_hus, eps, B25.replace("LA TARIFA PACTADA", "EL PAQUETE PACTADO"))
+        assert _BANCO["TA-G07"][:80] in [e[:80] for e in paquete], (
+            "quedan las que no contradicen el contrato"
+        )
 
     def test_sin_contrato_siguen(self, banco_hus):
         """Lo que se mide es el filtro del contrato. 09-10-2026 (batería

@@ -333,10 +333,23 @@ def obtener_few_shot(
             PlantillaGoldRecord.valor_recuperado.desc(),
             PlantillaGoldRecord.usos.desc(),
         )
-        .limit(faltan)
         .all()
     )
-    return resultado + familia
+    # 13-10-2026 (batería 9c39ebc3, BB-1): la plantilla que contesta otra cosa
+    # (paquete para una radiografía, la pretensión de SOAT para una consulta)
+    # no se sirve: lo mismo que `few_shot_gold.obtener_ejemplos_gold`. Sin el
+    # texto de la glosa, como antes.
+    if texto_glosa:
+        from app.services.few_shot_gold import la_plantilla_aplica_a_la_glosa
+
+        familia = [
+            p
+            for p in familia
+            if la_plantilla_aplica_a_la_glosa(
+                p.codigo_glosa, codigo, texto_glosa, eps, p.argumento or ""
+            )
+        ]
+    return resultado + familia[:faltan]
 
 
 def marcar_usos(db: Session, plantilla_ids: list[int]):
