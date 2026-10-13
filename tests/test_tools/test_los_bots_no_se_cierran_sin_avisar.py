@@ -95,13 +95,24 @@ class TestElErrorInesperadoSeVeYLaVentanaEspera:
         assert r.returncode == 1
 
     def test_respuesta_tramites_dgh(self, tmp_path, excel_danado):
-        # Las radicaciones van bien (un CONSOLIDADO FACTURAS de verdad); lo que
-        # viene dañado es el export de trámites de DGH.
+        # Las radicaciones y las glosas van bien (la hoja BASE de un CONSOLIDADO
+        # RESPUESTAS trae las dos); lo que viene dañado es el export de DGH.
         import openpyxl
 
         wb = openpyxl.Workbook()
-        wb.active.append(["FACTURA", "FECHA RADICACION"])
-        wb.active.append(["HUS0000550094", "01/09/2026"])
+        wb.active.append(
+            [
+                "numero_factura",
+                "FECHA RADICACION",
+                "codigo_glosa",
+                "justificacion_glosa",
+                "valor_total_glosa",
+                "fecha_glosa",
+            ]
+        )
+        wb.active.append(
+            ["HUS0000550094", "01/09/2026", "TA2901", "MAYOR VALOR", 1000, "12/09/2026"]
+        )
         radicaciones = tmp_path / "CONSOLIDADO FACTURAS.xlsx"
         wb.save(radicaciones)
         r = _correr(

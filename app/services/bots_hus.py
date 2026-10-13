@@ -481,7 +481,7 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
         id="dgh-tramites",
         nombre="Trámites masivos en DGH",
         sistema="DGH",
-        que_hace="Registra el trámite de glosas aceptadas en DGH desde el Excel de cargue.",
+        que_hace="Arma el MASIVO de trámites de DGH (la respuesta de cada concepto) desde el export de SEGUIMIENTO.",
         donde_corre="pc_hus",
         disparo="cola",
         archivo="tools/respuesta_tramites_dgh.py",
@@ -511,6 +511,14 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 ayuda="Excel o carpetas, uno por renglón.",
             ),
             _c(
+                "glosas_y_devoluciones",
+                "Hoja de Cartera GLOSAS_Y_DEVOLUCIONES (radicación y días a la recepción)",
+                "archivo",
+                "--glosas-y-devoluciones",
+                ayuda="Su cuenta manda en la extemporaneidad (CO-04). Sin ella se cuenta "
+                "con la radicación del portal VCO.",
+            ),
+            _c(
                 "fecha_cargue",
                 "Fecha del cargue",
                 "fecha",
@@ -519,6 +527,13 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 ayuda="Si se deja vacía, la de hoy.",
             ),
             _c("salida", "Archivo final", "archivo", "--salida"),
+            _c(
+                "texto_calidad",
+                "TXT con la respuesta de CALIDAD a tiempo",
+                "archivo",
+                "--texto-calidad",
+                ayuda="Sin él, la calidad a tiempo queda en blanco y en el REVISAR (P-10).",
+            ),
             _c(
                 "omitir_facturas",
                 "TXT con facturas que YA se subieron (se dejan fuera)",
@@ -530,7 +545,7 @@ CATALOGO_BOTS: tuple[BotHUS, ...] = (
                 "Máximo de facturas por archivo",
                 "numero",
                 "--max-facturas-lote",
-                sugerido="499",
+                sugerido="400",
             ),
         ),
         al_menos_uno=(("carpeta", "radicaciones"),),

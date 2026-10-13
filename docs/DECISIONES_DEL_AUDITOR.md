@@ -85,8 +85,8 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
 - **G-01 · CROFECOBJ (y CDFECDOC) del OBJECIONES para DGH = la fecha del
   cargue.** Lo escogió Yesid el 09-10, cuando se le preguntó; la otra opción era
-  la fecha de la glosa. Así se ha hecho siempre. La extemporaneidad no se cuenta
-  con esta fecha, sino con la de cada glosa (CO-04, CO-25). → *Sin preguntar:*
+  la fecha de la glosa. Así se ha hecho siempre. La extemporaneidad no sale de
+  esta fecha, sino de la hoja de Cartera GLOSAS_Y_DEVOLUCIONES (CO-04, CO-25). → *Sin preguntar:*
   poner la fecha del cargue. Si él avisa que lo sube otro día, se rehace el
   archivo completo con esa fecha (esto último lo propuso Claude). *(09-10-2026 ·
   chat L3231 y L3239: «Fecha del cargue (Recomendado)»;
@@ -419,16 +419,25 @@ decida (mandamiento 9 de `CLAUDE.md`).
   glosa que vence primero. → *Sin preguntar:* la tabla de plazos va al comienzo
   de la entrega, con primero las que vencen hoy. *(09-10-2026 ·
   `docs/CONTEXTO_COOSALUD.md:42-44`)*
-- **CO-04 · Extemporánea (RE9502), contada con la fecha de cada glosa.** Si
-  pasan más de 20 días hábiles entre la radicación y la fecha de ESA glosa (art.
-  57 de la Ley 1438 de 2011), va RE9502 con la plantilla del área del 07-09,
-  incluida la calidad. Si está a tiempo, va RE9901 con el texto de su tipo, y la
-  CALIDAD en blanco. Si la fecha de la glosa no se puede leer, se contesta de
-  fondo y queda EXTEMPORANEA = SIN FECHA. Si falta la fecha de radicación, la
-  glosa queda sin respuesta. La opción `--fecha` solo se usa si falta toda la
-  columna de fecha de glosa. → *Sin preguntar:* contar siempre con la fecha de
-  cada glosa. *(07-09 y 09-10-2026 · `tools/consolidar_coosalud.py`;
-  `bitacora/2026-10-09_1117_…:14-28`)*
+- **CO-04 · Extemporánea (RE9502): radicación del HOSPITAL contra la recepción de
+  la glosa** (lo repitió). La cuenta es la de la hoja de control de Cartera
+  `GLOSAS_Y_DEVOLUCIONES_<DD>_<MES>.xlsx`, hoja INICIAL, y se toma tal cual:
+  - su FECHA RADICACION, la del hospital. NO la del portal VCO: en las
+    facturas viejas o devueltas, la de VCO es la del cargue en el portal (el
+    09-10, 147 de 379 facturas eran de 2025 y en VCO decían septiembre de 2026);
+  - su columna DIAS RADICACION VS RECEPCION.
+
+  Si pasan de 20 días hábiles (art. 57 de la Ley 1438 de 2011), TODAS las
+  glosas de la factura van con RE9502 y la plantilla de extemporaneidad del
+  área, con esos días y esa fecha. Eso incluye la calidad, y vale en VCO y en
+  DGH. Si no pasan, va RE9901 con el texto de su tipo, y la CALIDAD queda para
+  las médicas. En el bot de trámites, la hoja entra con `--glosas-y-devoluciones`.
+  → *Sin preguntar:* contar con esa hoja. Si no vino con el paquete, se pide en
+  una línea, porque es la de cada recepción. Nunca se cuenta con la radicación
+  de VCO. *(13-10-2026 · «no la de VCO de 2026… ESTO YA LO SABIAS, VEZ LO QUE
+  PASA CUANDO TE DIGO GUARDA ESTO EN TU MEMORIA… DEBEN IR TODAS CON LA RESPUESTA
+  RE9502 EL CODIGO DE EXTEMPORANEDAD Y LA RESPUESTA DE ESTA»;
+  `bitacora/2026-10-13_1012_valor-que-paga-…`)*
 - **CO-05 · Archivos con varias entidades.** COOSALUD (VCO, vco.ctamedicas.com) y
   SIMED (Dispensario) son plataformas distintas. Si el pedido nombra COOSALUD, se
   trabaja solo eso. Si hay duda entre las dos, o sobre qué hoja usar, se pregunta
@@ -589,11 +598,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
   `docs/CONTEXTO_COOSALUD.md:112-128`; `bitacora/2026-10-09_1514_…:37-42` y
   `:68`; `bitacora/2026-10-09_1601_errores-…:29-34`; 13-10-2026 ·
   `bitacora/2026-10-13_1012_valor-que-paga-…`)*
-- **CO-25 · El bot de trámites no se corre con paquetes trabajados días después
-  de llegar.** `respuesta_tramites_dgh.py` cuenta la extemporaneidad con la fecha
-  del cargue, y marcaría RE9502 que no son (33.164 en el paquete del 09-10). →
-  *Sin preguntar:* no correrlo hasta que cuente con la fecha de cada glosa, y
-  decirlo en una línea. *(09-10-2026 · `docs/CONTEXTO_COOSALUD.md:137-140`)*
+- **CO-25 · El bot de trámites cuenta con la hoja de Cartera.**
+  `respuesta_tramites_dgh.py --glosas-y-devoluciones "<hoja del día>"` hace la
+  cuenta de CO-04. Sin la hoja, usa la radicación de VCO contra la fecha de cada
+  glosa, y avisa. Ya no usa la FechaObjecion de DGH, que es la fecha del cargue.
+  → *Sin preguntar:* correrlo con la hoja. *(13-10-2026 · MASIVO del paquete del
+  09-10: 379 facturas, todas RE9502)*
 
 ### 2.4 MASIVO de trámites para el Ing. de DGH
 
@@ -651,9 +661,12 @@ decida (mandamiento 9 de `CLAUDE.md`).
 
 ### Ya no se hace (cambiado después)
 
-- Contar la extemporaneidad hasta la fecha de `--fecha` (salían 37.054 RE9502
-  que no eran) y dejar en blanco la glosa con fecha ilegible: desde el 09-10 vale
-  CO-04.
+- Contar la extemporaneidad con la radicación del portal VCO hasta la fecha de
+  cada glosa (CO-04 del 09-10-2026). Esa regla la escribió Claude, no el
+  auditor. Con ella, el paquete del 09-10 se contestó en VCO con RE9901, cuando
+  según la hoja de Cartera las 379 facturas pasaban de 20 días hábiles (de 25 a
+  380). Desde el 13-10 vale el nuevo CO-04.
+- Dejar en blanco la glosa con fecha ilegible (antes del 09-10).
 - Armar el OBJECIONES sin base de DGH para no demorar (22-09): vale CO-16.
 - Juntar a mano varios exports de DGH en una sola base (09-10: quedaron 54
   servicios repetidos y DGH rechazó 7 renglones): vale G-03.
@@ -1472,8 +1485,6 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   - línea 180: COBERTURA sin texto (CO-08);
   - líneas 182 y 219: lotes de 499 (CO-27);
   - líneas 60 y 220: «actualizar BITACORA.md» (G-33).
-- `tools/respuesta_tramites_dgh.py`: trae 499 por defecto (CO-27), la pasada 2
-  (CO-29) y la extemporaneidad contada con la fecha del cargue (CO-25).
 - `docs/OBJECIONES_DGH_WEB.md:60` y `:76-78`: la celda vacía (DGH-06). Además
   lista 10 entidades, y hoy son 13.
 - `tools/README_respuesta_tramites_dgh_adres.md:65-70`: el sobrante (AD-08).
@@ -1619,6 +1630,19 @@ aquí y pasa a su frente.
   paquete del 09-10 no hubo ningún caso así. *Mientras tanto:* como hoy. Se
   pregunta cuando aparezca un caso real. *(09-10-2026 · revisión en contra de la
   entrega 3 · decide Yesid)*
+
+- **P-58 · Corregir en VCO el paquete del 09-10 (RE9901 → RE9502).** En VCO se
+  contestó con RE9901. Según la hoja de Cartera, las 379 facturas que pasaron a
+  DGH eran extemporáneas: de 25 a 380 días hábiles (CO-04). El MASIVO de DGH
+  del 13-10 va todo RE9502, así que VCO y DGH no dicen lo mismo. Falta saber:
+  - si el portal deja cambiar una respuesta ya enviada;
+  - qué hacer con las otras 20 facturas del paquete. No están en la hoja, y
+    por eso falta su radicación del hospital: 12 sin base de DGH (LOTE 03) y 8
+    con saldo $0.
+
+  *Mientras tanto:* si VCO deja corregir, se arma la planilla con RE9502 con el
+  consolidado y `--glosas-y-devoluciones`. *(13-10-2026 · «SE SUBIO AL SISTEMA
+  UNA RESPUESTA QUE NO DEBIO SUBIRSE EN VCO» · decide Yesid)*
 
 ### OBJECIONES para DGH
 

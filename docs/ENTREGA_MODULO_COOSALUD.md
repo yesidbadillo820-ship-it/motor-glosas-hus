@@ -176,14 +176,45 @@ TODO-EN-UNO interactivo sin argumentos (doble clic en `HACER TODO COOSALUD.bat`)
 
 ### 3.5 `tools/respuesta_tramites_dgh.py`
 
-- **`cargar_radicaciones(carpeta)`** — factura → fecha_radicacion desde las cabeceras `HUS*.xlsx` de la carpeta FACTURAS del masivo.
-- **`procesar(plantilla, carpeta, fecha_cargue, salida, max_facturas=499, omitir=None)`** — dos pasadas:
-  - **PASADA 1**: por cada fila del export calcula la respuesta. `dias_habiles_entre(radicación, FechaObjecion) > 20` → RE9502 + OBS extemporánea para TODOS los ítems (incluidos CL). A tiempo → RE9901 + `OBS_POR_TIPO[tipo]`; si el tipo no tiene texto (CALIDAD/COBERTURA) o no hay radicación → la factura se marca **incompleta**. `omitir` (ya subidas) se salta contando.
-  - **PASADA 2 — REGLA DE FACTURA COMPLETA**: las facturas incompletas se quitan **ENTERAS** del archivo (no solo el concepto CL) — "se suben después, cuando las doctoras respondan"; su lista queda en TXT `... - FACTURAS PENDIENTES AUDITORIA MEDICA.txt`.
-  - **Partición en LOTES de máx. 499 facturas** (límite del cargue de trámites de DGH ~500), sin partir jamás una factura entre lotes; 1 solo lote → sin sufijo, varios → `LOTE 01, 02…`.
-- Columnas agregadas **exactamente** (`COLS_NUEVAS`): `"FECHA DE CARGUE "`, `"CODIGO RESPUESTA "` (⚠️ **con espacio final**, así lo trae el ejemplo real del área), `"VALOR ACEPTADO"` (=0 siempre: el HUS no acepta), `"OBSERVACION"`. Si la plantilla ya las trae (re-corrida) no se duplican. Formato fecha `DD/MM/YYYY`.
-- Conserva TODAS las columnas base y el **nombre de hoja** del export.
-- CLI: `--plantilla --carpeta --fecha-cargue --salida --omitir-facturas --max-facturas-lote`; sin argumentos pregunta todo (acepta rutas arrastradas). `RESPUESTA TRAMITES DGH.bat`.
+Rehecho el 13-10-2026 (CO-04, CO-25, CO-27, CO-29 del registro de decisiones).
+
+- **Fuentes**:
+  - `cargar_radicaciones_fuentes` y `cargar_glosas_fuentes`: las cabeceras y
+    las glosas del portal, de `--carpeta` (FACTURAS/GLOSAS) y de
+    `--radicaciones` (CONSOLIDADO FACTURAS / RESPUESTAS / GLOSAS).
+  - `consolidar_coosalud.leer_hoja_control`: la hoja de Cartera de
+    `--glosas-y-devoluciones` (FECHA RADICACION y DIAS RADICACION VS
+    RECEPCION), que **manda**.
+- **`respuestas_por_factura`**: calcula la respuesta de cada glosa con
+  `consolidar_coosalud.generar_respuestas_glosas`, la misma función que arma la
+  planilla de VCO, con la hoja de Cartera si la hay.
+- **`respuesta_concepto`**:
+  - cada concepto del export se amarra a sus glosas por la línea
+    «CÓDIGO justificación$valor» de `ListadoConceptos.Observaciones`;
+  - lo que no amarra no es del paquete (`SIN_AMARRE`) y va a
+    NO_VAN_EN_EL_MASIVO;
+  - todas extemporáneas: RE9502 con `obs_extemporanea(días, radicación)`;
+  - extemporáneas mezcladas con a tiempo: en blanco y al REVISAR;
+  - a tiempo: RE9901 con `OBS_POR_TIPO` del tipo del concepto;
+  - CL a tiempo: el texto de `--texto-calidad`, o en blanco y al REVISAR
+    (P-10);
+  - glosa sin fecha: de fondo y al REVISAR.
+- **La factura nunca se saca del archivo** (la «pasada 2» se quitó, CO-29).
+  Las anuladas en DGH, las de `--omitir-facturas` y las que no son del paquete
+  van a la hoja NO_VAN_EN_EL_MASIVO de `… - REVISAR (no se sube).xlsx`.
+- **Lotes de máx. 400 facturas** (`MAX_FACTURAS_LOTE`, CO-27), sin partir una
+  factura.
+- **Columnas agregadas** exactamente (`COLS_NUEVAS`): `"FECHA DE CARGUE "`,
+  `"CODIGO RESPUESTA "` (⚠️ **con espacio final**), `"VALOR ACEPTADO"` (=0) y
+  `"OBSERVACION"`. En una re-corrida se comparan sin el espacio, así que no
+  se duplican. La hoja conserva el nombre del export y las 34 columnas.
+- **Observaciones de más de 32.767 caracteres** (el tope de Excel; el 13-10
+  fueron 1.387): quedan cortadas y se avisa. DGH pega por
+  `ListadoConceptos.Oid`.
+- **CLI**: `--plantilla --carpeta --radicaciones --glosas-y-devoluciones
+  --fecha-cargue --salida --omitir-facturas --max-facturas-lote
+  --texto-calidad`. `RESPUESTA TRAMITES DGH.bat`.
+- **Pruebas**: `tests/test_tools/test_respuesta_tramites_fecha_de_cada_glosa.py`.
 
 ### 3.6 `tools/responder_glosas_coosalud.py` (previo — conocimiento operativo generado aquí)
 
@@ -217,7 +248,7 @@ TODO-EN-UNO interactivo sin argumentos (doble clic en `HACER TODO COOSALUD.bat`)
 4. **Respuesta en portal VCO**: `responder_glosas_coosalud.py` con el CONSOLIDADO RESPUESTAS (masivo unificado si son varios lotes) — en paralelo con listas si el volumen lo pide. Reanudación con `--saltar-csv`. Las que salgan NO_EN_BOLSA se reintentan después (la plataforma da la lista de pendientes).
 5. **Evidencias**: lista de `HUS*_cierre.png` → Word (`CARGUE PLATAFORMA GI-33-XXXX-2026.docx`) → PDF (`GI-33-XXXX-2026.pdf`) → carpeta `GI-33-XXXX-2026` en Z: con subcarpeta `EVIDENCIAS SUBIDAS`.
 6. **Export de trámites de DGH**: pantalla de **SEGUIMIENTO** (hoja `CRRPSEGUIMIENTORECEPCIONOBJECIO`, 34 columnas, con `Oid` de trámite y **`ListadoConceptos.Oid`** por concepto). ⚠️ La cuadrícula **solo exporta lo cargado en pantalla**: bajar el scroll hasta el final o exportar por tandas.
-7. **`RESPUESTA TRAMITES DGH.bat`** → `MASIVO COOSALUD <ddmmaaaa> LOTE 01..NN.xlsx` (≤499/archivo, 34+4 columnas) + TXT de facturas apartadas (CL/CO a tiempo). Se envía por correo al Ing. de sistemas DGH indicando **facturas e ítems totales y por archivo** (plantilla de correo documentada en la conversación).
+7. **`RESPUESTA TRAMITES DGH.bat`** → `MASIVO COOSALUD <ddmmaaaa> LOTE 01..NN.xlsx` (≤400/archivo, 34+4 columnas) + `… - REVISAR (no se sube).xlsx`. Desde el 13-10-2026 lleva la hoja de Cartera GLOSAS_Y_DEVOLUCIONES (`--glosas-y-devoluciones`) para la extemporaneidad. Se envía por correo al Ing. de sistemas DGH indicando **facturas e ítems totales y por archivo** (plantilla de correo documentada en la conversación).
 8. **Bitácora**: actualizar `BITACORA.md` (hecho/pendiente/mañana con fecha).
 
 ### Conocimiento crítico de los formatos DGH (descubierto y validado aquí)
@@ -270,7 +301,7 @@ No se modificó nada de `static/` de la app web.
 | HACER TODO COOSALUD.bat | organiza ZIP + consolida + OBJECIONES por lote | manual, doble clic, interactivo |
 | ORGANIZAR / CONSOLIDAR .bat | cada paso por separado | manual |
 | CORREGIR ERRORES DGH.bat | reintento completo desde el Excel de errores | manual, tras rechazo de DGH |
-| RESPUESTA TRAMITES DGH.bat | archivo de trámites en lotes de 499 | manual, tras export de seguimiento |
+| RESPUESTA TRAMITES DGH.bat | archivo de trámites en lotes de 400 (CO-27) | manual, tras export de seguimiento |
 | responder_glosas_coosalud.py | respuesta masiva en portal + evidencias + reporte | manual; paralelizable en N ventanas con listas disjuntas |
 | evidencias_a_word/pdf | unificación de pantallazos | manual, fin de jornada |
 | auto-instalación openpyxl | pip install si falta | dentro de coosalud_todo.py |
@@ -317,7 +348,7 @@ Ninguna librería nueva en `requirements.txt` del repo. En el equipo del analist
 - **Variables de entorno** (equipo del analista, vía `setx`, nunca en código): `COOSALUD_USER`, `COOSALUD_PASSWORD`.
 - **Sin tokens ni secretos en el repo** (regla de docs/CONTEXTO_COOSALUD.md).
 - **Rutas operativas** (equipo/red del analista): `D:\USUARIO CARTERA\Desktop\CARGUE MASIVO COOSALUD\` (masivo), `D:\USUARIO CARTERA\Desktop\RESPUESTA COOSALUD 1600\{R1..R4}\` (paralelo, EVIDENCIA, reportes), `D:\USUARIO CARTERA\Desktop\BUSCADOR_HUS\indice_facturas_HUS.txt` (índice factura→carpeta de soportes), `C:\temp-notas\tools\` (bot portal), `Z:\SERVIDOR GLOSAS\...\GI-33-XXXX-2026\` (evidencias oficiales).
-- **Parámetros clave**: 300 (objeciones/lote), 499 (trámites/lote), 20 y 15 días hábiles, fecha de cargue `DD/MM/AAAA`, radicado GI del mes (ej. GI-33-5181-2026 para julio/COOSALUD).
+- **Parámetros clave**: 300 (objeciones/lote), 400 (trámites/lote, CO-27), 20 y 15 días hábiles, fecha de cargue `DD/MM/AAAA`, radicado GI del mes (ej. GI-33-5181-2026 para julio/COOSALUD).
 - CI del repo: `SECRET_KEY` y `DATABASE_URL=sqlite:///./test_ci.db` de prueba, `DISABLE_SCHEDULERS=1`.
 
 ---

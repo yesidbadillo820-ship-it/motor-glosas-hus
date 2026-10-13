@@ -34,6 +34,7 @@ py consolidar_coosalud.py --carpeta "D:\USUARIO CARTERA\Desktop\CARGUE MASIVO CO
 | `--carpeta`   | Carpeta organizada con GLOSAS/DETALLES/FACTURAS (**obligatorio**) | — |
 | `--fecha`     | Día de la carpeta que se revisa, `DD/MM/AAAA` (**obligatorio**). Va en CDFECDOC y CROFECOBJ. **No** decide la extemporaneidad: esa se cuenta con la fecha de cada glosa (ver el punto 6) | — |
 | `--servicios` | Base DGH de servicios facturados (xlsx/csv/txt), tal cual se descarga | (sin cruce) |
+| `--glosas-y-devoluciones` | La hoja de control de Cartera del día (`GLOSAS_Y_DEVOLUCIONES_<fecha>.xlsx`). Su FECHA RADICACION y sus DIAS RADICACION VS RECEPCION **mandan** en la extemporaneidad (CO-04, 13-10-2026) | (radicación de VCO, con aviso) |
 | `--salida`    | Dónde dejar los resultados                                    | `<carpeta>\CONSOLIDADOS` |
 
 Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
@@ -81,10 +82,15 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
    - **FECHA RADICACION** (de la cabecera de la factura) · **FECHA GLOSA**
      (la `fecha_glosa` que trae cada glosa del portal) · **FECHA DE
      VENCIMIENTO** (fecha glosa + 15 días hábiles).
-   - **La fecha que cuenta es la de cada glosa, no la `--fecha`.** El paquete
-     del 09-10-2026 traía glosas del 12-09 al 07-10. Contando hasta el día de
-     trabajo salían 37.054 extemporáneas, y con la fecha de cada glosa no lo
-     era ninguna. Por eso:
+   - **Con `--glosas-y-devoluciones` manda la hoja de Cartera** (CO-04,
+     13-10-2026): radicación del hospital y días a la recepción, tal cual.
+     Si pasan de 20, todas las glosas de la factura van RE9502, incluida la
+     calidad. La radicación del portal VCO no sirve para esto: en las
+     facturas viejas o devueltas es la del cargue en VCO, y así el paquete
+     del 09-10 quedó en VCO con RE9901 cuando era RE9502. Lo que sigue es lo
+     que se hace con una factura que no está en la hoja.
+   - **Sin la hoja, la fecha que cuenta es la de cada glosa, no la `--fecha`**
+     (el consolidado avisa que falta la hoja). Por eso:
      - si el archivo **no trae** la columna `fecha_glosa`, se cuenta hasta la
        `--fecha` y el consolidado lo avisa;
      - si la trae pero **una celda viene vacía o no se puede leer**, no se
