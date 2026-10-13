@@ -1113,6 +1113,19 @@ _QUITAR_LA_CITA = (
     "al pie de la letra del bloque NORMATIVA CON TEXTO LITERAL o del bloque "
     "[CLÁUSULAS LITERALES DEL CONTRATO]."
 )
+# 13-10-2026 (batería 9c39ebc3, N19-1). Cuando la cita SÍ empieza con el texto
+# literal que el motor le dio y se aparta más adelante, decirle que «no está en
+# ninguna norma» es falso, y la IA no sabía qué arreglar: la cita del aviso va
+# cortada a 140 letras y lo que se apartaba estaba al final. A esas se les dice
+# dónde se aparta (el `detalle` del revisor) y que copie exacto o quite las
+# comillas, como manda la regla D7 del 08-10.
+_COPIAR_EXACTO_O_SIN_COMILLAS = (
+    "Copia ese texto exacto, palabra por palabra, del bloque NORMATIVA CON TEXTO "
+    "LITERAL o del bloque [CLÁUSULAS LITERALES DEL CONTRATO], y cierra las "
+    "comillas donde termina lo copiado (puedes recortarlo con «…»). Lo que no "
+    "está en esos bloques no va entre comillas: si no lo puedes copiar exacto, "
+    "quita las comillas y di con tus palabras solo lo que de verdad dispone."
+)
 _NO_AFIRMAR_EL_SOPORTE = (
     "En este análisis no se leyó ese soporte. Quita la afirmación y redacta sin "
     "afirmar lo que contiene: pide a la entidad que precise qué echa de menos."
@@ -1159,7 +1172,19 @@ def defectos_de_la_revision_de_citas(
         if (tipo, cita) in vistos:
             continue
         vistos.add((tipo, cita))
-        if tipo == "CITA_LITERAL_FALSA":
+        detalle = re.sub(r"\s+", " ", str(i.get("detalle") or "")).strip()
+        if tipo == "CITA_LITERAL_FALSA" and (
+            # La cita copia una norma o una cláusula y se aparta en algún punto:
+            # el revisor lo marca con esta forma, o explica dónde («La cita
+            # copia…», «La cita coincide con… hasta…», «La cita no sigue igual…»).
+            i.get("forma") == "final_que_no_esta_en_la_norma" or detalle.startswith("La cita ")
+        ):
+            mensaje = (
+                "Pusiste entre comillas un texto que no copia al pie de la letra la "
+                f"norma o la cláusula que se te entregó: {cita}. {detalle}"
+            )
+            sugerencia = _COPIAR_EXACTO_O_SIN_COMILLAS
+        elif tipo == "CITA_LITERAL_FALSA":
             mensaje = (
                 "Pusiste entre comillas un texto que no está en ninguna norma ni "
                 f"cláusula que se te entregó: {cita}"
@@ -1169,7 +1194,6 @@ def defectos_de_la_revision_de_citas(
             mensaje = f"Afirmas lo que dice un documento clínico que no recibiste: «{cita}»"
             sugerencia = _NO_AFIRMAR_EL_SOPORTE
         else:
-            detalle = re.sub(r"\s+", " ", str(i.get("detalle") or "")).strip()
             mensaje = f"La revisión de citas encontró un error grave en «{cita}»: {detalle}"
             sugerencia = str(i.get("sugerencia") or "Corrígelo o quítalo.")
         defectos.append(

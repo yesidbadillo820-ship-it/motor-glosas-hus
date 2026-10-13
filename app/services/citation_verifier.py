@@ -2577,9 +2577,12 @@ def _verificar_documentos_no_recibidos(
 #
 # (nombre para el auditor, cómo se nombra en el dictamen, huella en el texto real)
 DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
+    # 13-10-2026 (batería 9c39ebc3, N18-2): «ARTÍCULO 57 DE LA LEY 1438 DE 2011,
+    # QUE REGULA EL TRÁMITE DE GLOSAS Y LA CARGA PROBATORIA» es lo mismo dicho
+    # con otra palabra.
     (
         "la carga de la prueba",
-        r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA",
+        r"CARGA\s+DE\s+LA\s+PRUEBA|INVERSI[ÓO]N\s+DE\s+LA\s+CARGA|CARGA\s+PROBATORIA",
         r"carga de la prueba|probatori|onus probandi",
     ),
     (
@@ -2643,11 +2646,14 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
     # paso no es decir que el artículo las regula: «no exigir documentos no
     # previstos en el manual único de glosas» (#2694) ya tiene su tema, y «los
     # soportes de las facturas para evitar glosas» no le atribuye eso.
+    #
+    # 13-10-2026 (batería 9c39ebc3): también «LOS TRÁMITES DE GLOSA» (N08-2) y
+    # «LOS PLAZOS … EN GLOSAS» (N12-1). Las dos le atribuían el trámite al 56.
     (
         "el trámite de las glosas",
-        r"^\s*(?:(?:EL|LA|LOS|LAS)\s+)?(?:TR[ÁA]MITE|PROCEDIMIENTOS?|PRESENTACI[ÓO]N|"
+        r"^\s*(?:(?:EL|LA|LOS|LAS)\s+)?(?:TR[ÁA]MITES?|PROCEDIMIENTOS?|PRESENTACI[ÓO]N|"
         r"FORMULACI[ÓO]N|RESPUESTAS?|PLAZOS?|T[ÉE]RMINOS?|MANUAL|CAUSALES?|LEVANTAMIENTO|"
-        r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A)\s+(?:LAS?\s+)?GLOSAS?\b",
+        r"RATIFICACI[ÓO]N)\b[^,;]{0,80}?\b(?:DE|PARA|A|EN)\s+(?:LAS?\s+)?GLOSAS?\b",
         r"glosa",
     ),
 )
@@ -2659,12 +2665,19 @@ DOCTRINAS_CON_NOMBRE: tuple[tuple[str, str, str], ...] = (
 # Mismo tipo de agujero que el del conector comido: la defensa existía y una
 # palabra de menos la dejaba pasar. Se agregan los verbos que aparecieron en
 # los dictámenes reales (IMPONE, FIJA, OTORGA, EXIGE, OBLIGA...).
+#
+# 13-10-2026 (batería 9c39ebc3): el mismo agujero, con otros verbos. N19-3
+# escribió «DECRETO 4747 DE 2007 ARTÍCULO 22, QUE PROHÍBE… EXIGIR SOPORTES
+# ADICIONALES» (eso lo dice el 21), N18-2 «ARTÍCULO 57…, QUE REGULA… LA CARGA
+# PROBATORIA», N08-2 y N13-2 «ARTÍCULO 56, QUE REGLAMENTA EL TRÁMITE DE GLOSAS».
+# Ninguno tuvo aviso. Solo marca: no reescribe nada.
 _VERBOS_DE_ATRIBUCION = (
     r"ESTABLECE|ESTABLECEN|DISPONE|DISPONEN|SEÑALA|SENALA|CONSAGRA|INDICA|"
     r"IMPONE|IMPONEN|FIJA|FIJAN|OTORGA|OTORGAN|EXIGE|EXIGEN|OBLIGA|OBLIGAN|"
     r"GARANTIZA|GARANTIZAN|FACULTA|AUTORIZA|RECONOCE|ATRIBUYE|CONFIERE|"
     r"PRECEPT[ÚU]A|PREV[ÉE]|CONTEMPLA|ORDENA|DETERMINA|ESTIPULA|REZA|"
-    r"PRESCRIBE|CONFORME\s+AL\s+CUAL|SEG[ÚU]N\s+EL\s+CUAL"
+    r"PRESCRIBE|CONFORME\s+AL\s+CUAL|SEG[ÚU]N\s+EL\s+CUAL|"
+    r"PROH[ÍI]BEN?|REGLAMENTAN?|REGULAN?|REAFIRMAN?"
 )
 
 _NORMAS_CITABLES = r"LEY|DECRETO|RESOLUCI[ÓO]N|CIRCULAR|ACUERDO"

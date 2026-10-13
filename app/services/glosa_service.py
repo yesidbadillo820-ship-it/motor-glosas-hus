@@ -2584,10 +2584,18 @@ def _neutralizar_art_168_fuera_de_contexto(
     # ARTÍCULO 168…» casaba desde la «EL» de «DEL» y salía «EN VIRTUD DLAS
     # REGLAS…». Y la preposición se conserva: «DEL» → «DE LAS REGLAS», «AL» →
     # «A LAS REGLAS».
+    #
+    # 13-10-2026 (N19-3 de la batería b941): también al revés, «LA LEY
+    # 100/1993, ARTÍCULO 168». Sin esa forma la cita se quedaba, y como el
+    # texto de urgencias sí se iba solo, el escrito decía «…LA LEY 100/1993,
+    # ARTÍCULO 168, DISPONE.». No se lleva «ARTÍCULO 168, 169» ni «168 Y 177»:
+    # partir una lista de artículos deja peor el escrito que dejarla.
     pat_art168 = re.compile(
         r"(?:\b(?P<pre>EL|AL|DEL|SEGÚN\s+EL|CONFORME\s+AL?)\s+)?"
-        r"\b(?:ART[ÍI]?CULOS?|ARTS?\.?)\s*168"
-        r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*|\s+DE\s+)?\s*(?:1993)?",
+        r"(?:\b(?:ART[ÍI]?CULOS?|ARTS?\.?)\s*168"
+        r"\s*(?:DE\s+)?(?:LA\s+)?LEY\s+100(?:\s*[/\-]\s*|\s+DE\s+)?\s*(?:1993)?"
+        r"|\b(?:LA\s+)?LEY\s+100(?:\s*(?:[/\-]|\s+DE\s+)\s*1993)?\s*,?\s*(?:EN\s+SU\s+)?"
+        r"(?:ART[ÍI]?CULO|ART\.?)\s*168\b(?!\s*(?:,|Y\b|E\b)\s*\d))",
         re.IGNORECASE,
     )
     # 25-08-2026 (2.ª auditoría). El reemplazo decía «LA NORMATIVA DE
@@ -2637,21 +2645,114 @@ def _neutralizar_art_168_fuera_de_contexto(
 
     pat_art168_con_su_texto = re.compile(
         r"(?P<cita>" + pat_art168.pattern + r")"
-        r"(?P<conector>(?:\s*,?\s*(?:QUE\s+)?(?:ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|REZA|CONSAGRA)"
+        r"(?P<conector>(?:\s*,?\s*(?P<que>QUE\s+)?"
+        r"(?P<verbo>ESTABLECE|DISPONE|SE[ÑN]ALA|INDICA|REZA|CONSAGRA)"
         r"(?:\s+QUE)?)?\s*:?\s*)"
-        r"(?P<texto>[«“\"][^«»“”\"<>\n]{0,600}[»”\"])",
+        r"(?P<texto>[«“\"][^«»“”\"<>\n]{0,600}[»”\"]"
+        # 13-10-2026: o sin comillas, la misma frase que `pat_atencion_inicial`
+        # quita más abajo. Sola, esa red dejaba el verbo de la cita colgando:
+        # «LAS REGLAS GENERALES… ESTABLECE QUE  ADEMÁS…».
+        r"|LA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\s+DEBE\s+SER\s+PRESTADA"
+        r"[^.«»“”\"<>\n]{0,200}(?=\.(?!\w)(?!\s*\d)))",
         re.IGNORECASE,
     )
 
+    def _el_texto_se_va(m: "re.Match[str]") -> bool:
+        texto = m.group("texto")
+        return "URGENCIA" in texto.upper() and not _LA_PETICION.search(texto)
+
     def _cita_con_su_texto(m: "re.Match[str]") -> str:
         general = _por_la_frase_general(m)
-        texto = m.group("texto")
-        if "URGENCIA" in texto.upper() and not _LA_PETICION.search(texto):
+        if _el_texto_se_va(m):
             return general
-        return general + m.group("conector") + texto
+        return general + m.group("conector") + m.group("texto")
+
+    # 13-10-2026 (N19-1 de la batería 9c39ebc3) — LA ORACIÓN NO SE QUEDA SIN
+    # VERBO. «EL ARTÍCULO 168 DE LA LEY 100 DE 1993 ESTABLECE QUE «LA ATENCIÓN
+    # INICIAL DE URGENCIAS…».» quedaba «LAS REGLAS GENERALES DEL SISTEMA GENERAL
+    # DE SEGURIDAD SOCIAL EN SALUD.»: el verbo era de la cita y se fue con su
+    # texto. Cuando la cita es el sujeto de la oración (o la abre sin verbo) y
+    # la oración termina con el texto de urgencias, no queda nada que decir: se
+    # va la oración entera, con lo que la introducía («EN APLICACIÓN DEL
+    # PRINCIPIO…, LA LEY 100/1993, ARTÍCULO 168, DISPONE: «…».», N19-3 de la
+    # b941). Nunca si en ella va la petición (lección del 24-09: cortar hasta el
+    # punto se la llevaba en 109 de 600 casos). Si después del texto la oración
+    # sigue («…», Y LA HISTORIA CLÍNICA LO SOPORTA), o la cita es un
+    # complemento («DE ACUERDO CON EL ARTÍCULO 168…, QUE ESTABLECE…»), queda la
+    # frase general con lo demás, como antes: ahí la oración tiene su verbo.
+    from app.services.dictamen_postprocesor import _RE_FIN_ORACION as _punto_final
+
+    _limite_atras = re.compile(_punto_final.pattern + r"|[!?>\n]")
+    _cierre = re.compile(r"[ \t]*(?:(?P<punto>\.(?!\w)(?!\s*\d))[ \t]*)?")
+
+    def _inicio_de_la_oracion(texto: str, desde: int, hasta: int, desde_abre: bool) -> int | None:
+        """Dónde empieza la oración de `hasta`, sin pasar de `desde` ni de 400 letras."""
+        ventana = max(desde, hasta - 400)
+        inicio = None
+        for f in _limite_atras.finditer(texto, ventana, hasta):
+            inicio = f.end()
+        if inicio is None:
+            if not (ventana == desde and desde_abre):
+                return None  # la oración empieza más atrás: no se toca
+            inicio = ventana
+        # La comilla que cierra la oración anterior («…DE BUENA FE.»», «…FE."»)
+        # no es de esta: se queda con su cita.
+        if texto[inicio - 1 : inicio] in (".", "!", "?"):
+            while inicio < hasta and texto[inicio] in '»”’"':
+                inicio += 1
+        while inicio < hasta and texto[inicio] in " \t":
+            inicio += 1
+        return inicio
+
+    def _la_oracion_que_queda_sin_verbo(
+        texto: str, m: "re.Match[str]", desde: int, desde_abre: bool
+    ) -> tuple[int, int] | None:
+        """(inicio, fin) de la oración que se va entera, o None si no se va."""
+        if re.sub(r"\s+", " ", (m.group("pre") or "").upper()) not in ("", "EL"):
+            return None  # «AL…», «DEL…», «CONFORME AL…»: la cita es un complemento
+        if m.group("que"):
+            return None  # «…, QUE ESTABLECE…»: una aclaración, la oración tiene su verbo
+        c = _cierre.match(texto, m.end())
+        if not (
+            c.group("punto")
+            or texto[c.end() : c.end() + 1] in ("", "<", "\n")
+            or re.search(r"[.!?]\s*[»”\"]$", m.group("texto"))
+        ):
+            return None  # la oración sigue después del texto
+        inicio = _inicio_de_la_oracion(texto, desde, m.start(), desde_abre)
+        if inicio is None:
+            return None
+        if not m.group("verbo") and inicio != m.start():
+            return None  # sin verbo propio, el de la oración es de otro
+        if _LLEVA_LA_PETICION.search(texto, inicio, m.start()):
+            return None
+        return inicio, c.end()
+
+    def _quitar_las_citas_con_su_texto(texto: str) -> tuple[str, int]:
+        partes: list[str] = []
+        desde, desde_abre, n_citas = 0, True, 0
+        for m in pat_art168_con_su_texto.finditer(texto):
+            n_citas += 1
+            oracion = (
+                _la_oracion_que_queda_sin_verbo(texto, m, desde, desde_abre)
+                if _el_texto_se_va(m)
+                else None
+            )
+            if oracion is None:
+                partes.append(texto[desde : m.start()] + _cita_con_su_texto(m))
+                desde, desde_abre = m.end(), False
+                continue
+            inicio, fin = oracion
+            antes = texto[desde:inicio]
+            if texto[fin : fin + 1] in ("", "<", "\n"):
+                antes = antes.rstrip(" \t")
+            partes.append(antes)
+            desde, desde_abre = fin, True
+        partes.append(texto[desde:])
+        return "".join(partes), n_citas
 
     nuevo, n0 = _sin_el_art_168_en_el_fundamento(dictamen, pat_art168)
-    nuevo, n1 = pat_art168_con_su_texto.subn(_cita_con_su_texto, nuevo)
+    nuevo, n1 = _quitar_las_citas_con_su_texto(nuevo)
     nuevo, n = pat_art168.subn(_por_la_frase_general, nuevo)
     pat_cita_de_urgencias = re.compile(
         r"\s*[,:]?\s*[«“\"]\s*LA\s+ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIAS\b"
@@ -4961,10 +5062,28 @@ def _sin_la_voz_del_motor(html: str) -> str:
             break
         limpio = nuevo
     # Los avisos que todavía viajan como texto plano (antes de resaltarlos).
-    limpio = "\n".join(
-        r for r in limpio.split("\n") if not r.lstrip().startswith(("⛔", "⚠", "🚨"))
-    )
-    return limpio
+    # 13-10-2026: con sus viñetas. El aviso «⚠ ANTES DE RADICAR, LÉALO COMO EL
+    # AUDITOR DE LA ENTIDAD» trae debajo renglones «   · …» que son suyos («Si
+    # el dictamen dice que la historia clínica registra algo…»). Ninguna
+    # revisión lo leía porque se pega después de la última; ahora que la
+    # revisión se repite sobre el texto final, el revisor los tomaba por el
+    # escrito y marcaba «afirmación sin soporte» sobre la voz del motor. Si en
+    # el renglón de la viñeta empieza una etiqueta, desde ahí ya no es del aviso.
+    quedan: list[str] = []
+    en_un_aviso = False
+    for r in limpio.split("\n"):
+        suelto = r.lstrip()
+        if suelto.startswith(("⛔", "⚠", "🚨")):
+            en_un_aviso = True
+            continue
+        if en_un_aviso and suelto.startswith("·") and r[:1].isspace():
+            if "<" in r:
+                quedan.append(r[r.index("<") :])
+                en_un_aviso = False
+            continue
+        en_un_aviso = False
+        quedan.append(r)
+    return "\n".join(quedan)
 
 
 def _resaltar_avisos(html: str) -> str:
@@ -16907,6 +17026,10 @@ class GlosaService:
         # inexistentes, artículos fuera de norma y citas literales falsas.
         # No bloquea el envío; sirve para que el gestor revise antes.
         verif_citas = None
+        # 13-10-2026 — el texto que leyó la última revisión de citas. Si el
+        # escrito cambia después, la revisión se repite (ver más abajo, «EL
+        # SELLO TIENE QUE HABLAR DEL TEXTO FINAL», 3.ª y 4.ª vez).
+        _texto_revisado = None
         # 28-09-2026 — los soportes que de verdad le llegaron a la IA, sacados
         # del prompt que se envió: lo que el tope cortó no aparece ahí (ver
         # `documentos_a_la_vista`). Solo si el escrito lo redactó la IA; una
@@ -16946,8 +17069,9 @@ class GlosaService:
                 else (locals().get("_primera_soat") or locals().get("_primera_del_rips"))
             )
             # El revisor lee el escrito del hospital, no los avisos del motor.
+            _texto_revisado = _sin_la_voz_del_motor(dictamen)
             verif_citas = _vc(
-                _sin_la_voz_del_motor(dictamen),
+                _texto_revisado,
                 eps=str(data.eps or ""),
                 evidencia=_evidencia_leida,
                 documentos_recibidos=_recibidos,
@@ -16966,8 +17090,9 @@ class GlosaService:
                 except Exception as _e_pd:  # noqa: BLE001 — sin RIPS, el aviso queda como estaba
                     logger.debug(f"[NORMA-DEROGADA] RIPS no leído: {_e_pd}")
                 if _primer_dia:
+                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
                     verif_citas = _vc(
-                        _sin_la_voz_del_motor(dictamen),
+                        _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
                         documentos_recibidos=_recibidos,
@@ -17637,8 +17762,9 @@ class GlosaService:
                     # no está — y de ahí a no creerle al sello hay un paso.
                     # Se vuelve a revisar, como ya se hacía tras descomillar.
                     try:
+                        _texto_revisado = _sin_la_voz_del_motor(dictamen)
                         verif_citas = _vc(
-                            _sin_la_voz_del_motor(dictamen),
+                            _texto_revisado,
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
                             documentos_recibidos=_recibidos,
@@ -17816,8 +17942,9 @@ class GlosaService:
             # explica. Una sola revisión al final cubre las tres.
             try:
                 if dictamen != _dictamen_antes_de_las_redes_de_normas:
+                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
                     verif_citas = _vc(
-                        _sin_la_voz_del_motor(dictamen),
+                        _texto_revisado,
                         eps=str(data.eps or ""),
                         evidencia=_evidencia_leida,
                         documentos_recibidos=_recibidos,
@@ -18281,6 +18408,30 @@ class GlosaService:
                     dictamen = _dictamen_cerrado
             except Exception as _e_tr:
                 logger.debug(f"[TRUNCAMIENTO] red final no aplicada: {_e_tr}")
+
+            # 13-10-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL (3.ª vez).
+            # Batería 9c39ebc3, N19-1: la red del art. 168 de arriba quitó una
+            # cita que se apartaba de la norma, y el escrito salió NO LISTO por
+            # «un hallazgo GRAVE en la revisión de citas» de una cita que ya no
+            # estaba. Las redes de muletillas, la de la EPS genérica, la de
+            # mayúsculas, la del código y la del truncamiento corren después de
+            # la última revisión. Se repite aquí, si el texto cambió, para que la
+            # confianza y el porcentaje de abajo lean el reporte al día.
+            try:
+                if (
+                    _texto_revisado is not None
+                    and _sin_la_voz_del_motor(dictamen) != _texto_revisado
+                ):
+                    _texto_revisado = _sin_la_voz_del_motor(dictamen)
+                    verif_citas = _vc(
+                        _texto_revisado,
+                        eps=str(data.eps or ""),
+                        evidencia=_evidencia_leida,
+                        documentos_recibidos=_recibidos,
+                        primer_dia_del_servicio=locals().get("_primer_dia"),
+                    )
+            except Exception as _e_rf:
+                logger.debug(f"[REDES-FINALES] no se pudo re-revisar: {_e_rf}")
 
         except Exception as _e:
             logger.debug(f"[CONFIDENCE] citation_verifier falló: {_e}")
@@ -19213,6 +19364,27 @@ class GlosaService:
                 logger.warning("[COMILLA-SIN-CERRAR] comilla sin pareja retirada del escrito")
         except Exception as _e_cs:
             logger.debug(f"[COMILLA-SIN-CERRAR] limpieza no aplicada: {_e_cs}")
+        # (4) 13-10-2026 — EL SELLO TIENE QUE HABLAR DEL TEXTO FINAL (4.ª vez).
+        #     Los dos retoques de arriba todavía cambian el escrito (la comilla
+        #     sin pareja puede ser la de una cita), y el NO LISTO de abajo se
+        #     decide con el reporte de citas: si el texto cambió desde la última
+        #     revisión, se revisa otra vez. Si no cambió, no cuesta nada.
+        try:
+            if (
+                isinstance(locals().get("verif_citas"), dict)
+                and locals().get("_texto_revisado") is not None
+                and _sin_la_voz_del_motor(dictamen) != _texto_revisado
+            ):
+                _texto_revisado = _sin_la_voz_del_motor(dictamen)
+                verif_citas = _vc(
+                    _texto_revisado,
+                    eps=str(data.eps or ""),
+                    evidencia=_evidencia_leida,
+                    documentos_recibidos=locals().get("_recibidos"),
+                    primer_dia_del_servicio=locals().get("_primer_dia"),
+                )
+        except Exception as _e_rc:
+            logger.debug(f"[COMILLA-SIN-CERRAR] no se pudo re-revisar las citas: {_e_rc}")
         # `verif_citas` va también: un hallazgo de severidad ALTA es un
         # bloqueo aunque no haya dejado marca en el texto (caso 2).
         #
