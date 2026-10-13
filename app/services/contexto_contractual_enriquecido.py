@@ -233,8 +233,18 @@ class ContextoContractual:
 
         # 3) Cláusulas del contrato POR FAMILIA con parágrafo y página
         clausulas = [] if sin_las_clausulas else self.clausulas
+        # 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-13): con el
+        # contrato que rige pero una causal que no es de contrato ni de tarifa
+        # (`sin_el_contrato` sin `sin_las_clausulas`), el BLOQUE 1 dice «no
+        # escribas número de contrato» y deja nombrar una cláusula por su número.
+        # Van, pero sin el «USO OBLIGATORIO» de citarlas literalmente.
+        solo_de_consulta = sin_el_contrato
         if clausulas:
-            lineas = ["\n[CLÁUSULAS DEL CONTRATO PARA CITAR LITERALMENTE]"]
+            lineas = [
+                "\n[CLÁUSULAS DEL CONTRATO — SOLO DE CONSULTA]"
+                if solo_de_consulta
+                else "\n[CLÁUSULAS DEL CONTRATO PARA CITAR LITERALMENTE]"
+            ]
             for cl in clausulas[:8]:
                 num = (cl.get("numero_clausula") or "—").strip()
                 titulo = (cl.get("titulo") or "").strip()
@@ -251,7 +261,11 @@ class ContextoContractual:
                 lineas.append(f"      «{texto}»")
             partes.append("\n".join(lineas))
             partes.append(
-                "\n⚠ USO OBLIGATORIO: cita LITERALMENTE entre comillas la cláusula y/o parágrafo "
+                "\n⚠ No es obligatorio citarlas: esta glosa no es de tarifa ni de contrato. Si una "
+                "viene al caso, nómbrala por su número, sin escribir el número del contrato. NO "
+                "inventes cláusulas que no aparezcan arriba."
+                if solo_de_consulta
+                else "\n⚠ USO OBLIGATORIO: cita LITERALMENTE entre comillas la cláusula y/o parágrafo "
                 "aplicable. NO inventes cláusulas que no aparezcan arriba — el Quality Gate las cazará "
                 "como CITA_LITERAL_FALSA y la respuesta se regenerará."
             )

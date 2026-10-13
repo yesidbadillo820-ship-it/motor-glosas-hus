@@ -494,6 +494,38 @@ _FORMULAS_DE_DOCUMENTO = frozenset(
 )
 
 
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-17). El «NI» es la
+# negación de la glosa, no parte del nombre: en N08 («NO SE ANEXA ORDEN MEDICA NI
+# RESULTADO DEL HEMOGRAMA») el prompt decía «ofrece «ORDEN MEDICA NI RESULTADO DEL
+# HEMOGRAMA» por su nombre». Se ofrecen la orden Y el resultado.
+_NI_DE_LA_NEGACION = re.compile(r"\s+(NI)\s+(?=(H?I(?!E)|[^\W\d_]))", re.IGNORECASE)
+
+
+def _sin_la_negacion(objeto: str) -> str:
+    """«ORDEN MEDICA NI RESULTADO» → «ORDEN MEDICA Y RESULTADO» («E» delante de
+    «I» o «HI»), y sin el «NI» del comienzo."""
+    objeto = re.sub(r"^\s*NI\s+", "", objeto, flags=re.IGNORECASE)
+
+    def _y_o_e(m: re.Match) -> str:
+        conjuncion = "E" if (m.group(2) or "").upper() in ("I", "HI") else "Y"
+        return " " + (conjuncion if m.group(1).isupper() else conjuncion.lower()) + " "
+
+    return _NI_DE_LA_NEGACION.sub(_y_o_e, objeto)
+
+
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-05). En una glosa del
+# RIPS la entidad precisa el CAMPO que objeta: N14, «EL RIPS NO CUMPLE LA
+# ESTRUCTURA…, EL CAMPO DE FINALIDAD NO CORRESPONDE». Ninguna fórmula lo leía, y el
+# prompt le decía a la IA ocho veces que exigiera precisar lo que ya estaba dicho.
+# Solo con el campo nombrado, negado y el RIPS en la glosa. No cambia
+# `lo_que_echa_de_menos` (el freno de «responde a otra cosa» sigue igual).
+_CAMPO_DEL_RIPS_QUE_OBJETA = re.compile(
+    r"\bCAMPOS?\s+(?:DE(?:L)?\s+)?(?P<campo>[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]{2,40}?)\s+"
+    r"(?:DEL\s+RIPS\s+)?NO\s+(?:CORRESPONDE|CUMPLE|COINCIDE|CONCUERDA)",
+    re.IGNORECASE,
+)
+
+
 def documento_que_ya_preciso(texto_glosa: str) -> str:
     """El documento que la entidad dice que falta, con sus palabras, o "".
 
@@ -501,12 +533,21 @@ def documento_que_ya_preciso(texto_glosa: str) -> str:
     ADJUNTA LECTURA DE LA RADIOGRAFIA DE TORAX»), el prompt no le pide a la IA
     exigirle a la entidad que precise cuál echa de menos: N24-1 escribió «LA
     ENTIDAD RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO». Lo mismo que lee
-    `lo_que_echa_de_menos`, solo cuando es un documento.
+    `lo_que_echa_de_menos`, solo cuando es un documento. Sin el «NI» de la
+    negación, y el campo del RIPS que la entidad objeta (ver arriba).
     """
     reclamo = lo_que_echa_de_menos(texto_glosa)
-    if reclamo.get("formula") not in _FORMULAS_DE_DOCUMENTO:
-        return ""
-    return _recortada(str(reclamo.get("objeto") or "").strip(), 120)
+    if reclamo.get("formula") in _FORMULAS_DE_DOCUMENTO:
+        objeto = _sin_la_negacion(str(reclamo.get("objeto") or "").strip())
+        return _recortada(objeto, 120)
+    if re.search(r"\bRIPS\b", texto_glosa or "", re.IGNORECASE):
+        m = _CAMPO_DEL_RIPS_QUE_OBJETA.search(texto_glosa or "")
+        if m:
+            campo = re.sub(r"\s+", " ", m.group("campo")).strip().upper()
+            if campo != "RIPS":
+                # Lo que se ofrece es el RIPS; lo que precisó, el campo.
+                return f"EL RIPS (CAMPO DE {campo})"
+    return ""
 
 
 def claves_que_nombra(dictamen: str, reclamo: dict) -> list[str]:

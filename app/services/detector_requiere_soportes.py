@@ -86,6 +86,8 @@ def evaluar(
     cups: Optional[str] = None,
     numero_autorizacion: Optional[str] = None,
     soportes_servidor_count: int = 0,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
 ) -> dict:
     """Evalúa si la glosa requiere soportes adicionales antes de procesarla.
 
@@ -94,6 +96,10 @@ def evaluar(
             servidor de archivos del HUS (vía soportes_autodiscovery).
             Si > 0, las reglas de SO* / AU* se relajan porque ya
             tenemos los archivos disponibles en el expediente físico.
+        regla_del_caso, documento_que_precisa: lo que la entidad ya precisó
+            (13-10-2026, ver `glosa_ia_prompts._ya_lo_preciso_la_entidad`). El
+            motivo de la regla SO le llega a la IA en el aviso de expediente, y no
+            puede pedirle que exija precisar lo que la entidad ya precisó.
 
     Retorna:
       {
@@ -151,6 +157,18 @@ def evaluar(
     # están en el expediente», y este texto también le llega a la IA en el aviso
     # de expediente. Sin soportes legibles, lo aprobado el 30-09: se ofrecen y se
     # le exige a la entidad precisar cuál echa de menos.
+    # Revisión en contra del 13-10 (R1-05): con la entidad que ya precisó el
+    # documento (o el cobro doble de la «REGLA DE ESTE CASO»), el final es el
+    # mismo que el resto del prompt (`glosa_ia_prompts.como_ofrecer_el_soporte`).
+    # En N08 decía «se le exige precisar cuál echa de menos» y, más abajo, «la
+    # entidad ya precisó…: no le exijas precisarlo».
+    como_ofrecerlo = "se ofrece a la entidad y se le exige precisar cuál echa de menos"
+    if regla_del_caso or documento_que_precisa:
+        from app.services.glosa_ia_prompts import como_ofrecer_el_soporte
+
+        como_ofrecerlo = como_ofrecer_el_soporte(
+            regla_del_caso, documento_que_precisa, sin_precisar=como_ofrecerlo
+        )
     if pref == "SO" and len(pdf) < 500:
         return {
             "requiere": True,
@@ -158,8 +176,7 @@ def evaluar(
                 "Código SO (Soportes): la EPS objeta ausencia o "
                 "inconsistencia documental y no hay soportes legibles a "
                 "la vista. Un documento que no se ve no se da por "
-                "aportado: se ofrece a la entidad y se le exige precisar "
-                "cuál echa de menos."
+                f"aportado: {como_ofrecerlo}."
             ),
             "soportes_sugeridos": [
                 "Historia clínica institucional del paciente",

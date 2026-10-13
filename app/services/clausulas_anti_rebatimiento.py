@@ -11,7 +11,10 @@ Uso:
 
 import re
 
-# Contra-argumentos típicos EPS y cláusula de pre-anulación por tipo de glosa
+# Contra-argumentos típicos EPS y cláusula de pre-anulación por tipo de glosa.
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-15): la historia
+# clínica ya no se llama «PLENA PRUEBA» (SO y CL), sino «PRUEBA DOCUMENTAL
+# IDÓNEA», como manda la regla 8.quaterdecies (d) del system prompt.
 CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "TA": [
         {
@@ -30,7 +33,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
     "SO": [
         {
             "contra": "La EPS alega que los soportes 'no son legibles' o 'no son suficientes'.",
-            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA CONSTITUYE DOCUMENTO MÉDICO-LEGAL DE PLENA PRUEBA (RES. 1995/1999) Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
+            "preanulacion": "SIN QUE SEA ADMISIBLE RECHAZAR SOPORTES QUE OBRAN EN EL EXPEDIENTE INSTITUCIONAL BAJO ARGUMENTOS DE LEGIBILIDAD O FORMATO, PUES LA HISTORIA CLÍNICA CONSTITUYE DOCUMENTO MÉDICO-LEGAL Y PRUEBA DOCUMENTAL IDÓNEA (RES. 1995/1999) Y LOS ERRORES FORMALES SON SUBSANABLES (CIRCULAR 030/2013).",
             "afirma_soportes": True,
         },
         {
@@ -69,7 +72,7 @@ CLAUSULAS_POR_TIPO: dict[str, list[dict]] = {
         },
         {
             "contra": "La EPS alega 'falta de indicación clínica' pese a la historia clínica.",
-            "preanulacion": "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, DOCUMENTA LA INDICACIÓN CLÍNICA CON VALOR DE PLENA PRUEBA, NO SIENDO ADMISIBLE DESCONOCERLA POR REVISIÓN DOCUMENTAL ADMINISTRATIVA.",
+            "preanulacion": "LA HISTORIA CLÍNICA, CON EL VALOR PROBATORIO QUE LE CONFIERE LA RESOLUCIÓN 1995 DE 1999, DOCUMENTA LA INDICACIÓN CLÍNICA CON VALOR DE PRUEBA DOCUMENTAL IDÓNEA, NO SIENDO ADMISIBLE DESCONOCERLA POR REVISIÓN DOCUMENTAL ADMINISTRATIVA.",
             "afirma_soportes": True,
         },
     ],

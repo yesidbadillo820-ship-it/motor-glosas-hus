@@ -347,13 +347,29 @@ _VERBO_DEL_RIPS_EN_PLURAL = (
 # signos y sin palabras que abren otra («QUE», «DADO», «Y»…) ni el «NO» de la
 # negación. Tampoco «ES» o «CONSTITUYE»: en «EL RIPS ES EL SOPORTE QUE ACREDITA
 # LA ATENCIÓN» lo que acredita es el soporte en general, no lo que trae este RIPS.
-_HUECO_DE_LA_MISMA_ORACION = (
-    r"(?:\s+(?!(?:que|dado|ya|pues|porque|puesto|y|e|o|u|ni|no|sin|pero|sino|cual|cuales"
+_PALABRA_DE_LA_MISMA_ORACION = (
+    r"\s+(?!(?:que|dado|ya|pues|porque|puesto|y|e|o|u|ni|no|sin|pero|sino|cual|cuales"
     r"|donde|mientras|aunque|si|es|son|fue|fueron|ser[áa]n?|constituyen?)\b)"
-    r"[^\s,;:.()«»\"“”<>]+){0,5}?"
+    r"[^\s,;:.()«»\"“”<>]+"
+)
+_HUECO_DE_LA_MISMA_ORACION = rf"(?:{_PALABRA_DE_LA_MISMA_ORACION}){{0,5}}?"
+# 13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-01). El ANCLAJE
+# PROBATORIO del system prompt ofrecía la frase «LOS RIPS RADICADOS CONFORME A LA
+# NORMA VIGENTE AL MOMENTO DE LA PRESTACIÓN (RES. 948/2026…) CON CUV EXPEDIDO POR
+# ADRES CONSIGNAN…», y el hueco de cinco palabras sin signos no la alcanzaba: con
+# la historia clínica leída y el RIPS no, ese escrito salía LISTO. Entre el sujeto
+# y el verbo caben también esos complementos: «CONFORME A…» (hasta diez palabras
+# de la misma oración), un paréntesis y «CON (EL) CUV…».
+_COMPLEMENTO_DEL_RIPS = (
+    rf"(?:\s+conforme\s+al?(?:{_PALABRA_DE_LA_MISMA_ORACION}){{1,10}}?"
+    r"|\s*\([^()]{1,200}\)"
+    r"|\s+con\s+(?:el\s+)?(?:cuv|c[óo]digo\s+[úu]nico\s+de\s+validaci[óo]n)\b"
+    rf"(?:\s*\(\s*cuv\s*\))?(?:{_PALABRA_DE_LA_MISMA_ORACION}){{0,4}}?)"
 )
 _AFIRMACION_DEL_RIPS = re.compile(
-    rf"{_EL_RIPS_COMO_SUJETO}{_HUECO_DE_LA_MISMA_ORACION}(?:\s+que)?\s+{_VERBO_DEL_RIPS}"
+    rf"{_EL_RIPS_COMO_SUJETO}{_HUECO_DE_LA_MISMA_ORACION}"
+    rf"(?:{_COMPLEMENTO_DEL_RIPS}{_HUECO_DE_LA_MISMA_ORACION}){{0,3}}"
+    rf"(?:\s+que)?\s+{_VERBO_DEL_RIPS}"
     # «EL RIPS Y LA FACTURA ELECTRÓNICA QUE ATESTIGUAN LA ESTANCIA» (N23-3).
     rf"|{_EL_RIPS_COMO_SUJETO}\s*(?:,|\by\b)\s*(?:el|la|los|las)(?:\s+[^\s,;:.]+){{1,3}}?"
     rf"\s+que\s+{_VERBO_DEL_RIPS_EN_PLURAL}"
@@ -401,6 +417,31 @@ def _afirmacion_del_rips(frase: str) -> re.Match | None:
     return None
 
 
+# Un paréntesis corto y cerrado. El punto de la abreviatura en «(RES. 948/2026…)»
+# no termina la frase: partida ahí, la del ANCLAJE PROBATORIO dejaba el RIPS en un
+# pedazo y su verbo en el otro (13-10-2026, revisión en contra de la batería
+# 9c39ebc3, R1-01). El punto y coma de adentro sí parte, como siempre: en N14-1
+# separa «(VIGENTE PARA… DE 2026; DESDE ESA FECHA RIGE…)» y el aviso muestra las
+# dos afirmaciones.
+_PARENTESIS_CORTO = re.compile(r"\([^()]{1,200}\)")
+
+
+def _partir_en_frases(texto: str) -> list[str]:
+    """Las frases de `texto`, partidas en el punto o el punto y coma, como
+    siempre, salvo en el punto que queda dentro de un paréntesis corto y cerrado."""
+    texto = texto or ""
+    dentro = [(m.start(), m.end()) for m in _PARENTESIS_CORTO.finditer(texto)]
+    frases: list[str] = []
+    inicio = 0
+    for m in re.finditer(r"(?<=[.;])\s+", texto):
+        if texto[m.start() - 1] == "." and any(a < m.start() < b for a, b in dentro):
+            continue
+        frases.append(texto[inicio : m.start()])
+        inicio = m.end()
+    frases.append(texto[inicio:])
+    return frases
+
+
 def afirmaciones_del_rips(texto: str, glosa: str = "") -> list[str]:
     """Frases de `texto` que afirman lo que dice el RIPS, sin las palabras de la glosa.
 
@@ -409,7 +450,7 @@ def afirmaciones_del_rips(texto: str, glosa: str = "") -> list[str]:
     `glosa_service._familias_afirmadas_sin_respaldo`).
     """
     hallazgos: list[str] = []
-    for frase in re.split(r"(?<=[.;])\s+", texto or ""):
+    for frase in _partir_en_frases(texto):
         m = _afirmacion_del_rips(_sin_lo_que_dice_la_glosa(frase, glosa))
         if m:
             limpia = _la_frase_hasta_lo_que_afirma(frase, m.start())
@@ -609,7 +650,7 @@ def _frases_sin_respaldo(dictamen: str, evidencia: str) -> tuple[tuple[str, bool
         return ()
     hallazgos: list[tuple[str, bool]] = []
     vistas: set[str] = set()
-    for frase in re.split(r"(?<=[.;])\s+", dictamen):
+    for frase in _partir_en_frases(dictamen):
         tapada = _sin_lo_que_dice_la_glosa(frase, evidencia)
         clinica = _AFIRMACION_DOCUMENTAL.search(tapada)
         # 13-10-2026 (decisión de Yesid): también lo que se afirma del RIPS.

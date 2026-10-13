@@ -457,7 +457,8 @@ def test_n08_3_si_insiste_queda_no_listo(monkeypatch):
     assert r.bloqueado_para_radicar
     assert MOTIVO in (r.motivos_bloqueo or [])
     # El aviso del final le dice al auditor qué documento y que el anexo lo exige.
-    assert "ORDEN MEDICA NI RESULTADO DEL HEMOGRAMA" in r.dictamen
+    # Sin el «NI» de la negación de la glosa (revisión en contra del 13-10, R1-17).
+    assert "ORDEN MEDICA Y RESULTADO DEL HEMOGRAMA" in r.dictamen
     assert "Copia de la orden o prescripción facultativa" in r.dictamen
     # Y hubo segundo intento, con la salida aprobada: ofrecerlo por su nombre.
     assert len(recibido) >= 2

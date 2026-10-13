@@ -433,8 +433,21 @@ def familia_de_codigo(codigo: str) -> str:
     return _ALIAS_FAMILIA.get(prefijo, prefijo)
 
 
-# Ver `bloque_banco_respuestas` (13-10-2026, batería 9c39ebc3).
-_RE_HABLA_DEL_CONTRATO = re.compile(r"\bCONTRATO\s+VIGENTE\b|\bPACTAD[OA]S?\b", re.IGNORECASE)
+# Ver `bloque_banco_respuestas` (13-10-2026, batería 9c39ebc3). Revisión en contra
+# del mismo día (R1-07): no bastaba «CONTRATO VIGENTE» y «PACTADO». N01 a N03
+# recibían «EL CONTRATO ES CLARO…», «TARIFAS ESTIPULADAS» y «EQUILIBRIO ECONÓMICO
+# DEL CONTRATO», y N04 «…DE CONFORMIDAD CON LOS ACUERDOS CONTRACTUALES VIGENTES»,
+# donde el BLOQUE 1 dice que no se escriba que hay contrato. Son las formas del
+# contrato que traen los ejemplos del banco. «BUENA FE CONTRACTUAL» no: es el
+# principio que el system prompt usa en cualquier glosa. «OBLIGACIÓN CONTRACTUAL Y
+# LEGAL DE PAGAR» (CO, la de la BDUA) tampoco, por ahora: con ella fuera, ninguna
+# glosa de cobertura de una EPS recibiría el banco, y con qué se completa es una
+# decisión pendiente.
+_RE_HABLA_DEL_CONTRATO = re.compile(
+    r"\bCONTRATOS?\b|\bPACTAD[OA]S?\b|\bCONTRACTUAL(?:ES)?\s+VIGENTES?\b"
+    r"|\bTARIFAS?\s+ESTIPULAD[OA]S?\b",
+    re.IGNORECASE,
+)
 _RE_SILENCIO_QUE_AUTORIZA = re.compile(
     r"\bSILENCIO\s+ADMINISTRATIVO\b[^.]{0,200}?\bT[ÁA]CITAMENTE\s+APROBAD", re.IGNORECASE
 )
@@ -446,6 +459,7 @@ def bloque_banco_respuestas(
     sin_regimen_de_salud: bool = False,
     sin_soportes: bool = False,
     sin_el_contrato: bool = False,
+    sin_valor_facturado: bool = False,
 ) -> str:
     """Bloque de few-shots para el user prompt según la familia del código.
 
@@ -477,6 +491,14 @@ def bloque_banco_respuestas(
     respuestas que hablan del «CONTRATO VIGENTE» o de la tarifa «PACTADA» no
     van, y el cierre no pide adaptar el ejemplo «al contrato vigente»: en N16,
     N17 y N25 el banco decía lo contrario del BLOQUE 1 (en N25, contra DS-09).
+    Revisión en contra del mismo día (R1-07): tampoco las otras formas del
+    contrato de los ejemplos («EL CONTRATO ES CLARO», «ACUERDOS CONTRACTUALES
+    VIGENTES»…, ver `_RE_HABLA_DEL_CONTRATO`), ni «contrato» en la lista de datos
+    del encabezado.
+
+    `sin_valor_facturado` (13-10-2026, R1-07): el BLOQUE 1 dice «no escribas un
+    valor facturado» (no está en los datos). El cierre no pide adaptar el ejemplo
+    al «valor facturado».
 
     Tampoco va la respuesta que da la autorización por «TÁCITAMENTE APROBADA»
     ante el silencio administrativo de la EPS. Si esa figura existe para las
@@ -537,7 +559,8 @@ def bloque_banco_respuestas(
         "Y TONO — NO LAS COPIES LITERALMENTE. Son respuestas GENÉRICAS que "
         "sirven de PUNTO DE PARTIDA: tu dictamen debe ser una versión más "
         "TÉCNICA y PULIDA que integre los datos reales del caso concreto "
-        "(EPS, contrato, valor, fechas, datos clínicos, CUPS, etc.).\n\n"
+        + ("(EPS, " if sin_el_contrato else "(EPS, contrato, ")
+        + "valor, fechas, datos clínicos, CUPS, etc.).\n\n"
         "OBSERVA Y REPLICA:\n"
         "  • Apertura: 'ESE HUS NO ACEPTA GLOSA POR CONCEPTO DE…'\n"
         "  • Citas normativas con número EXACTO (Ley NNN de YYYY, "
@@ -553,7 +576,8 @@ def bloque_banco_respuestas(
         "\nAHORA REDACTA tu propio dictamen siguiendo este patrón pero "
         "adaptado al caso concreto (EPS específica, "
         + ("" if sin_el_contrato else "contrato vigente, ")
-        + f"valor facturado, datos clínicos, código {codigo}). No menciones que "
+        + ("" if sin_valor_facturado else "valor facturado, ")
+        + f"datos clínicos, código {codigo}). No menciones que "
         "existe un 'banco de respuestas'.\n"
         "═══════════════════════════════════════════════════════════════════"
         "════════════════\n"
