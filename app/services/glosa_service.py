@@ -8840,11 +8840,42 @@ def _tramos_entre_comillas(texto: str) -> list[tuple[int, int]]:
     return [m.span() for m in _RE_ENTRE_COMILLAS.finditer(visible)]
 
 
-def _completar_norma_derogada(dictamen: str) -> str:
+def _derogada_antes_del_servicio(cita: str, primer_dia) -> bool:
+    """¿La norma de la cita ya estaba derogada el primer día de la atención?
+
+    La fecha de la derogatoria es la del corpus (`derogada_desde` en
+    `normativa_completa`). Sin la fecha del servicio, o sin la de la
+    derogatoria, no se sabe: False.
+    """
+    if primer_dia is None:
+        return False
+    numeros = re.findall(r"\d+", cita or "")
+    if len(numeros) < 2:
+        return False
+    from app.services.citation_verifier import _buscar_clave_norma as _clave_cv
+    from app.services.citation_verifier import _como_fecha as _fecha_cv
+    from app.services.normativa_completa import _TODAS_LAS_NORMAS as _normas_nc
+
+    clave = _clave_cv("res", numeros[0], numeros[1], _normas_nc)
+    desde = _fecha_cv((_normas_nc.get(clave) or {}).get("derogada_desde")) if clave else None
+    dia = _fecha_cv(primer_dia)
+    return bool(desde and dia and dia >= desde)
+
+
+def _completar_norma_derogada(dictamen: str, primer_dia=None) -> str:
     """Añade la regla de fecha a una norma derogada que el escrito cita.
 
     No la reemplaza: para un servicio anterior a la derogatoria la norma
     citada es la correcta y cambiarla sería el error contrario.
+
+    `primer_dia` es el de la primera atención del RIPS. 13-10-2026 (batería
+    9c39ebc3, DER-3): si la norma ya estaba derogada ese día, no se le pone la
+    aclaración. Con una atención de junio, «(VIGENTE PARA SERVICIOS ANTERIORES
+    AL 14 DE MAYO DE 2026…)» le dice a la entidad que la norma no rige para
+    este servicio, y además le apagaba al revisor de citas el aviso GRAVE que
+    deja el escrito NO LISTO (decisión de Yesid del 05-10, GL-4917). La cita
+    queda como la escribió la IA y el revisor la marca. Sin fecha, o con una
+    anterior, todo como antes.
     """
     if not dictamen:
         return dictamen
@@ -8864,6 +8895,12 @@ def _completar_norma_derogada(dictamen: str) -> str:
             None,
         )
         if not m:
+            continue
+        if _derogada_antes_del_servicio(m.group(0), primer_dia):
+            logger.warning(
+                f"[NORMA-DEROGADA] «{m.group(0)}» ya no regía el primer día de la atención "
+                f"({primer_dia}): no se le pone la regla de fecha; el revisor de citas la marca."
+            )
             continue
         texto = coletilla if m.group(0).isupper() else coletilla.lower()
         # Si la cita ya trae su propio paréntesis explicativo —«RESOLUCIÓN
@@ -17814,8 +17851,12 @@ class GlosaService:
             # 25-08-2026 — RED FINAL: norma derogada citada sin decir desde
             # cuándo (Res. 2275/2023, derogada por la 948/2026 el 14-05-2026).
             # No se reemplaza: se completa con la regla de la fecha.
+            # 13-10-2026 (DER-3): con el primer día de la atención, la que ya
+            # no regía ese día se queda sin la regla (ver la función).
             try:
-                _dictamen_derogada_ok = _completar_norma_derogada(dictamen)
+                _dictamen_derogada_ok = _completar_norma_derogada(
+                    dictamen, primer_dia=locals().get("_primer_dia")
+                )
                 if _dictamen_derogada_ok != dictamen:
                     dictamen = _dictamen_derogada_ok
                     _correcciones.append(

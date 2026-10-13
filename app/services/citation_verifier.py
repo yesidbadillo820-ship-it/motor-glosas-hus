@@ -601,6 +601,49 @@ def _como_fecha(valor):
     return None
 
 
+# 13-10-2026 (batería 9c39ebc3, DER-3) — LA NORMA DEROGADA SE MIRA EN EL
+# ESCRITO, NO EN LO QUE ESCRIBE EL MOTOR.
+#
+# La tabla «📎 RELACIÓN DE SOPORTES» la arma el motor: sus filas nombran la
+# Res. 948/2026 (RIPS) y la Res. 2335/2023 (estancia, diagnóstico,
+# procedimientos), y no llega a DGH (`exportar_dgh` corta ahí). Daban por
+# explicada la Res. 2275 o la 3047 que el escrito citaba pelada; y como la
+# tabla siempre está cuando hay fecha del RIPS (el RIPS sale del mismo índice),
+# con la atención en junio el escrito salía LISTO. Es la misma marca con que la
+# red de la norma derogada separa el escrito de la tabla desde el 29-09
+# (`glosa_service._MARCA_DE_LA_TABLA_DE_SOPORTES`). La tabla termina donde
+# empieza la sección de otro código (`multi_codigo._wrap_seccion_html`), que sí
+# es escrito.
+_MARCA_DE_LA_TABLA_DE_SOPORTES = "📎 RELACIÓN DE SOPORTES"
+_FIN_DE_LA_TABLA_DE_SOPORTES = re.compile(r"═══|ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA", re.IGNORECASE)
+# El paréntesis que dice hasta cuándo rigió la norma: el que le pone la red
+# (`glosa_service._NORMAS_DEROGADAS_SIN_REGLA`) o uno igual escrito por la IA.
+# Con la atención desde la derogatoria no explica nada: dice que la norma no
+# rige para este servicio, y el escrito se apoya en ella.
+_REGLA_DE_LA_FECHA = re.compile(
+    r"\(\s*VIGENTE\s+PARA\s+SERVICIOS\s+ANTERIORES\s+AL\b[^()]*\)", re.IGNORECASE
+)
+
+
+def _en_blanco(texto: str, tramos) -> str:
+    """El texto con esos tramos en blanco: las posiciones no se corren."""
+    for ini, fin in tramos:
+        texto = texto[:ini] + " " * (fin - ini) + texto[fin:]
+    return texto
+
+
+def _tramos_de_la_tabla_de_soportes(texto: str) -> list[tuple[int, int]]:
+    """Dónde va la tabla de soportes del motor en el texto sin HTML."""
+    tramos: list[tuple[int, int]] = []
+    ini = texto.find(_MARCA_DE_LA_TABLA_DE_SOPORTES)
+    while ini != -1:
+        fin_m = _FIN_DE_LA_TABLA_DE_SOPORTES.search(texto, ini)
+        fin = fin_m.start() if fin_m else len(texto)
+        tramos.append((ini, fin))
+        ini = texto.find(_MARCA_DE_LA_TABLA_DE_SOPORTES, fin)
+    return tramos
+
+
 def _quitar_html(s: str) -> str:
     """El texto del escrito, un renglón de pantalla por renglón.
 
@@ -2934,6 +2977,14 @@ def verificar_citas(
         }
 
     texto = _quitar_html(dictamen_html)
+    # La norma derogada se mira en el escrito, sin la tabla de soportes del
+    # motor (13-10-2026, DER-3: ver `_MARCA_DE_LA_TABLA_DE_SOPORTES`). Los
+    # tramos quedan en blanco, así las posiciones siguen siendo las de `texto`.
+    _tabla_de_soportes = _tramos_de_la_tabla_de_soportes(texto)
+    _escrito = _en_blanco(texto, _tabla_de_soportes)
+    _escrito_sin_la_regla = _en_blanco(
+        _escrito, [r.span() for r in _REGLA_DE_LA_FECHA.finditer(_escrito)]
+    )
 
     # 1. Verificar Resoluciones / Decretos / Leyes / Acuerdos / Circulares
     for pat, tipo_label in (
@@ -2989,15 +3040,11 @@ def verificar_citas(
                     # se prestó mientras la norma regía, citarla puede ser lo
                     # correcto. Quien sabe la fecha del servicio es el gestor,
                     # así que se le avisa y él decide.
-                    _nota = (normas[clave].get("derogada_por") or "").strip()
-                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
-                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
-                    # recepción del día salieron 21 avisos por la Res. 2275 de
-                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
-                    # ya explica deja de leerlos todos. Se exige que el
-                    # dictamen nombre la sucesora, no solo que hable de fechas.
-                    if _nota and _norma_sucesora_ya_nombrada(_nota, texto):
+                    # 13-10-2026 (DER-3): la que nombra la tabla de soportes la
+                    # escribió el motor, con su regla de fecha al lado.
+                    if any(a <= m.start() < b for a, b in _tabla_de_soportes):
                         continue
+                    _nota = (normas[clave].get("derogada_por") or "").strip()
                     # 05-10-2026 (GL-4917 y GL-4918, HUS0000549506; aprobado
                     # por Yesid: «NO LISTO para radicar»). El escrito fundó la
                     # cobertura en la Res. 2641 de 2024, derogada desde el
@@ -3008,10 +3055,25 @@ def verificar_citas(
                     # hay duda que dejarle al gestor.
                     _desde = _como_fecha(normas[clave].get("derogada_desde"))
                     _primer_dia = _como_fecha(primer_dia_del_servicio)
+                    _ya_no_regia = bool(_desde and _primer_dia and _primer_dia >= _desde)
+                    # 13-10-2026 (DER-3): con la atención desde la derogatoria,
+                    # el paréntesis «(VIGENTE PARA SERVICIOS ANTERIORES AL …)»
+                    # no explica la cita ni la rebate: dice que la norma no rige
+                    # para este servicio. Sin fecha, o con una anterior, sí la
+                    # explica, como antes.
+                    _leido = _escrito_sin_la_regla if _ya_no_regia else _escrito
+                    # 25-08-2026: si el propio dictamen ya dice cuál norma la
+                    # reemplazó y desde cuándo, el aviso sobra. En el lote de
+                    # recepción del día salieron 21 avisos por la Res. 2275 de
+                    # 2023 — y el gestor que ve 21 avisos de algo que el texto
+                    # ya explica deja de leerlos todos. Se exige que el
+                    # dictamen nombre la sucesora, no solo que hable de fechas.
+                    if _nota and _norma_sucesora_ya_nombrada(_nota, _leido):
+                        continue
                     _la_rebate = bool(
-                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(texto, m.start(), m.end()))
+                        _LA_DA_POR_NO_VIGENTE.search(_oracion_de(_leido, m.start(), m.end()))
                     )
-                    if _desde and _primer_dia and _primer_dia >= _desde and not _la_rebate:
+                    if _ya_no_regia and not _la_rebate:
                         issues.append(
                             {
                                 "tipo": "NORMA_DEROGADA",

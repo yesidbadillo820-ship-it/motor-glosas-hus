@@ -268,6 +268,49 @@ def _plan_de_beneficios_afirmado(texto: str) -> re.Match | None:
     return None
 
 
+def _fuera_de_las_clausulas(texto: str, eps: str, citas: list[str]) -> list[str]:
+    """Las normas derogadas de `citas` que el escrito nombra fuera de una cláusula de la base.
+
+    13-10-2026 (batería 9c39ebc3, BB-20). En N14-3 la Res. 3047 de 2008 iba solo
+    dentro de la cita al pie de la letra de la cláusula Sexta del contrato
+    FAMISANAR, que el motor le entrega a la IA para que la cite: el escrito no
+    se apoyaba en la norma derogada, copiaba el contrato. Cuenta la norma que el
+    escrito nombra en cualquier otra parte, aunque también vaya en la cláusula.
+    No sirve contar solo las de severidad ALTA: sin fecha del servicio —la
+    batería no la tiene— todas salen MEDIA. Sin el motor o sin cláusulas de esa
+    entidad en la base, se cuentan todas, como antes.
+    """
+    if not citas:
+        return citas
+    try:
+        from app.services import citation_verifier as cv
+
+        base = cv.textos_de_las_clausulas(eps)
+        if not base:
+            return citas
+        tramos = [
+            (c.inicio, c.fin)
+            for c, antes in cv.citas_de_clausula(texto)
+            if cv.cita_de_clausula_cargada(c.contenido, base, cv.numeros_de_clausula_citados(antes))
+        ]
+    except Exception:  # noqa: BLE001 — sin el motor, se cuentan todas
+        return citas
+    salida = []
+    for cita in citas:
+        numeros = re.findall(r"\d+", cita)
+        if len(numeros) < 2:
+            salida.append(cita)
+            continue
+        numero, anio = numeros[0].lstrip("0") or numeros[0], numeros[1]
+        nombrada = re.compile(
+            rf"\b0*{numero}\s*(?:DE\s*|/\s*)(?:{anio}|{anio[-2:]})\b", re.IGNORECASE
+        )
+        menciones = [m.start() for m in nombrada.finditer(texto)]
+        if not menciones or any(not any(a <= p < b for a, b in tramos) for p in menciones):
+            salida.append(cita)
+    return salida
+
+
 _RIESGOS_LABORALES = re.compile(
     r"RIESGOS\s+(?:LABORALES|PROFESIONALES)|\b1295\b|\b1562\b", re.IGNORECASE
 )
@@ -401,6 +444,9 @@ def revisar(caso: dict, corrida: dict) -> dict[str, str | None]:
                 for i in ((r.get("verificacion_citas") or {}).get("issues") or [])
                 if i.get("tipo") == "NORMA_DEROGADA"
             ]
+            # 13-10-2026 (BB-20): la que va solo dentro de la cita de una
+            # cláusula de la base no cuenta (ver la función).
+            derog = _fuera_de_las_clausulas(texto, str(caso.get("eps") or ""), derog)
             falla = "; ".join(derog) or None
         elif nombre == "sin_marcas_crudas":
             falla = _pedazo(_MARCAS_CRUDAS.search(texto), texto) or None
