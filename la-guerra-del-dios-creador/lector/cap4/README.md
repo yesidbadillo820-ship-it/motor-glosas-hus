@@ -1,4 +1,4 @@
-# Capítulo 4 «El Primer Frente» — con arte de verdad (en curso)
+# Capítulo 4 «El Primer Frente» — con arte de verdad (en pausa)
 
 **Qué es.** El capítulo 4 de *La Guerra del Dios Creador*, el que cierra el Arco 1. Se arma igual
 que los capítulos 2 y 3 (`../cap2/`, `../cap3/`): 14 páginas de manga con 42 viñetas dibujadas con
@@ -19,8 +19,18 @@ estrecho, y Zeus declara la guerra abierta.
 - **Mapas de composición** para las viñetas de grupo (`generador/mapas/`): la fortaleza con los
   cuatro racimos (1.1), los cuatro que parten (4.1), los soldados en fila india (9.2), la retirada
   (11.2) y los cuatro junto al mojón (13.3).
-- **El dibujo empezó el 12-10-2026 a las 16:40:** la tanda a son 120 candidatas, unas 42 horas.
-  Después vienen la tanda b (Zeus) y los reintentos.
+- **El dibujo empezó el 12-10-2026 a las 16:40 y se paró el 13-10-2026 a las 13:41, por orden del
+  autor («parar»).** Iban 19 de las 40 viñetas de la tanda a; se cortó la primera versión de 7.1, a
+  mitad de camino. Faltan:
+  - 21 viñetas de la tanda a (de 7.1 a 13.3), unas 23 horas;
+  - la tanda b, con las dos de Zeus (14.1 y 14.3), unas 2 horas y media;
+  - la tanda c, con los seis reintentos, unas 7 u 8 horas.
+- **Para retomar:** se relanzan las tres colas en el taller de una sesión de Claude (el generador
+  salta las versiones ya dibujadas y sigue por 7.1). Lo dibujado que no se escogió vive solo en ese
+  taller: si la sesión se cierra, se pierde, y para cambiar una escogida habría que volver a
+  dibujar esa viñeta (las semillas están en `generador/trabajos_cap4_*.json`). Si el taller ya no
+  existe, una sesión nueva tiene que volver a armarlo antes (el generador y el modelo, como en el
+  capítulo 1), y relanzar con los mismos trabajos: con las mismas semillas salen los mismos dibujos.
 - **Escogidas hasta ahora** (13-10, 13:30): 16 de 42, de 1.3 a 6.3 y 14.2. Las de 4.1, 4.2 y 5.3 son
   provisionales: tienen reintento. Van a reintento 1.1, 1.2, 3.1, 4.1, 4.2 y 5.3
   (`generador/reintentos_cap4.py`, tanda c, que se dibuja al final). La razón de cada una está en
@@ -34,7 +44,11 @@ estrecho, y Zeus declara la guerra abierta.
     `componer.py --revisar`; en la 1 y la 3 quedan recuadros grises donde falta la imagen;
   - la puesta en escena de la versión viva (`viva/puesta_en_escena.py`): qué golpes sacuden fuerte,
     los sonidos y el viento de fondo; los efectos de cada viñeta se agregan a medida que se escogen.
-- **Falta:** escoger el resto de las viñetas, las páginas 7 a 14, la versión viva y sus pruebas.
+- **Guardado aquí para que no se pierda:** las 16 viñetas escogidas (`vinetas/`, webp), la maqueta a
+  medias (`maqueta/maqueta.json` y `escogidas.json`, con las rutas a `../vinetas/`) y las páginas 1
+  a 6 (`paginas/`). En las páginas 1 y 3 quedan recuadros grises donde falta la imagen.
+- **Falta:** dibujar y escoger el resto de las viñetas, las páginas 7 a 14, la versión viva y sus
+  pruebas.
 
 ## Qué hay en esta carpeta
 
@@ -51,9 +65,12 @@ estrecho, y Zeus declara la guerra abierta.
     uno y el webp es el resultado);
   - `acabado/mapa_piel.py` dibuja a carbón el mapa de 1.2 sobre la piel.
 - `decisiones_vinetas.json`: por viñeta, qué versiones se vieron, cuál se escogió y por qué.
+- `vinetas/`: la versión escogida de cada viñeta (webp, en gris).
+- `paginas/`: las páginas ya armadas (por ahora, de la 1 a la 6).
 - `viva/`: `puesta_en_escena.py` (lo propio de la versión viva de este capítulo) y `sonidos/`.
 - `maqueta/`:
-  - `taller/armar_maqueta_cap4.py` escribe `maqueta.json` (todavía a medias);
+  - `maqueta.json` (a medias) y `escogidas.json`; `taller/armar_maqueta_cap4.py` escribe
+    `maqueta.json`;
   - `taller/sfx_cap4.py` dibuja las onomatopeyas a pincel en `sfx_cap4.json`;
   - `taller/sincronizar_escogidas.py` y `taller/cuadricula.py`, como en el capítulo 3.
 
