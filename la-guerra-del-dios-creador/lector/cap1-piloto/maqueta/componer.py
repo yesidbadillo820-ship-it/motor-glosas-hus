@@ -101,7 +101,8 @@ def mayus(s):
 # ---------------------------------------------------------------------------- guion
 RX_PAG = re.compile(r"^###\s+P[ÁA]GINA\s+(\d+)")
 RX_PAN = re.compile(r"^\*\*PANEL\s+(\d+)\*\*")
-RX_HABLA = re.compile(r"^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ ]*?)(?:\s*\(([^)]*)\))?:\s*(.*)$")
+# Con diéresis también: «SIMO HÄYHÄ» (capítulo 3) se perdía entero sin la Ä (12-10-2026).
+RX_HABLA = re.compile(r"^([A-ZÁÉÍÓÚÑÄËÏÖÜ][A-ZÁÉÍÓÚÑÄËÏÖÜ ]*?)(?:\s*\(([^)]*)\))?:\s*(.*)$")
 RX_FINAL = re.compile(r"^\*\*TEXTO FINAL DE CAP[ÍI]TULO:\*\*\s*(.*)$")
 
 

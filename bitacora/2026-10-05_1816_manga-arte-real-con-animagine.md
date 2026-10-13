@@ -818,6 +818,640 @@ y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
       sigue con la copia vieja: se cambió el archivo con `mv`, sin
       editarlo encima mientras corre.
 
+**08-10-2026, 14:05 a 16:10: página 10 completa, versión viva del
+capítulo 2 probada, y la 11.1 a reintento.**
+- **10.3 escogida:** la 2401, Boudica gira contra el Cambiante que le
+  llegaba por la espalda. Es la única que lo muestra: las otras dos
+  repetían el puñetazo de la 4.2.
+  - Colocación: su pregunta arriba, sobre el pelo; ¡PAM! junto al golpe;
+    Alejandro responde desde fuera del cuadro.
+  - Con esto la página 10 queda completa y sin avisos.
+- **La versión viva del capítulo 2 ya se arma**
+  (`construir.py --capitulo`), probada en una carpeta aparte con las 17
+  viñetas escogidas y marcadores grises en las demás.
+  - Título, número de capítulo y «Páginas 6 y 7 de 14» salen bien, y el
+    navegador no da errores.
+  - El armador supone que todas las viñetas tienen imagen. No se cambió,
+    porque el capítulo terminado las tendrá.
+- **Puesta en escena del capítulo 2, borrador**
+  (`cap2/viva/puesta_en_escena.py`):
+  - la luz de la mano de Juana (6.2), que se enciende con SHIIING;
+  - el haz de la 6.3;
+  - el destello de la katana con los ZAS (9.3);
+  - el aire que tiembla detrás de Alejandro (10.1);
+  - el mismo viento grabado del capítulo 1, con sus créditos.
+  - Las onomatopeyas suenan con el motor hasta que se escojan
+    grabaciones.
+- **11.1 a reintento** (tanda c, `p11.1r`). Las tres versiones salieron
+  como bloques y rocas vistos desde arriba, sin el grupo.
+  - La causa: «wide shot, from above» junto a «ancient ring-shaped stone
+    fortress».
+  - El reintento va con un mapa nuevo (`cap2/gen/mapas/mapa_p11.1.py`):
+    los cinco de espaldas en media luna sobre el líder, cada uno con su
+    silueta (capa, moño, sombrero).
+  - En la indicación: «from behind» en vez de «from above» y el piso en
+    vez de la fortaleza; rocas y vista aérea, al negativo.
+- **Error mío, corregido antes de que hiciera daño:**
+  `sincronizar_escogidas.py` buscaba las imágenes de los reintentos en una
+  carpeta `c02_pX.Yr`. En realidad van en la carpeta de la viñeta
+  original, con «r» en el nombre del archivo.
+
+**08-10-2026, 16:10 a 23:00: termina la tanda a; dos escogidas más y
+cinco viñetas a reintento.**
+- **Escogidas:**
+  - 12.1 s2443: el líder con los ojos en blanco y la sonrisa vacía.
+    Trae una marca negra en la frente, como una grieta; el globo y su
+    cola la tapan casi toda.
+  - 13.2 s2482: Alejandro pensando, con la armadura y la capa a la vista.
+    Sus dos pensamientos van abajo, sobre la armadura.
+- **A reintento** (la tanda c ya tiene 12):
+  - 11.2: el líder salía de espaldas o sin cara, y en esa viñeta habla.
+  - 12.2: torres y caminos de piedra; ahora va el líder deshaciéndose en
+    humo.
+  - 12.3: el sombrero de Catalina se adueñó de la viñeta. Va con mapa.
+  - 13.1: Nerea salió joven en dos de tres. La tercera (2473) la trae
+    bien, pero Tobías sale como un bruto. Esa queda de respaldo.
+  - 14.1: tres paisajes, sin el grupo. Va con mapa.
+- **Lección del capítulo: la frase de la fortaleza** («ancient
+  ring-shaped stone fortress») hace que la IA dibuje arquitectura o
+  paisaje en vez de gente. Pasó en la 11.1, la 12.2, la 12.3 y la 14.1.
+  - En los reintentos se cambió por «flat stone floor» o «low stone wall
+    in the background».
+  - Para los capítulos que vienen: en las viñetas de gente, no nombrar la
+    fortaleza.
+- **Lección de las viñetas de grupo:** sin mapa de composición no salió
+  ninguna (11.1, 12.3, 14.1). Los mapas nuevos están en
+  `cap2/gen/mapas/`: `mapa_p11.1.py`, `mapa_p12.3.py` y `mapa_p14.1.py`
+  (el anillo con su muro, gente sentada y de pie).
+- **El arreglo del reinicio por memoria, en caso real:** la cara de la
+  13.1 cargó en 3 segundos, sin esperar ni reiniciarse. El reinicio no
+  hizo falta, así que sigue sin probarse de verdad.
+- A las 22:52 terminó la tanda a y arrancó la de Catalina: 9 viñetas en
+  modo rápido, unas 9,3 horas.
+- **Tercera traba de memoria, a las 22:57, arreglada a las 23:01:**
+  - **Qué pasó:** con la tanda nueva, el generador arrancó en limpio. El
+    modelo y la cara de referencia ya ocupaban 12,1 GB de un tope de
+    13,36. Para dibujar la 2.1 (768x1344) pedía 1,07 GB más un margen de
+    0,15, y había 1,22: se quedó esperando sin fin.
+  - **Por qué antes no pasaba:** en la tanda a el proceso venía usado, y
+    la memoria que ya tenía contaba como disponible.
+  - **Qué dicen las medidas:** el cálculo no exagera. La 10.2, del mismo
+    tamaño y con cara, llegó a 13,21 GB al decodificar la imagen y pasó
+    tres veces con 0,15 GB de sobra. Si no se arreglaba, cada viñeta con
+    cara iba a esperar 30 minutos y quedar pendiente: la tanda entera,
+    unas 4,5 horas perdidas.
+  - **Arreglo en `cap1/gen/generador.py`:** `MARGEN_GB` pasa de 0,15 a
+    0,10, con la medida anotada en el código. No se achicaron los
+    mosaicos de la decodificación: habrían cambiado un poco las imágenes
+    respecto de la tanda a. Se relanzaron las tandas b y c, y la 2.1
+    arrancó con 1,4 GB libres.
+  - **Ojo desde ahora:** tras el reinicio de la sesión, mis comandos
+    corren en otro grupo de memoria. El generador relanzado quedó en el
+    mismo grupo que ellos. Mientras dibuje, nada pesado en la terminal:
+    ni la batería de pruebas, ni el navegador de prueba.
+
+**08 al 09-10-2026, 23:00 a 07:45: la tanda de Catalina, completa.**
+- **Escogidas (8 de 9), cada una con su globo colocado sobre la imagen
+  real:**
+  - 2.1 s2143: se levanta entre humo y resplandor.
+  - 2.2 s2152: evalúa la emboscada.
+  - 2.3 s2161: avanza pidiendo un arma.
+  - 7.2 s2302: la mirada fría.
+  - 7.3 s2311: se lanza contra los Cambiantes.
+  - 8.2 s2333: la ropera en alto frente al líder.
+  - 11.3 s2431: la calma helada.
+  - 13.3 s2492: limpia la ropera.
+  - La página 2 quedó completa. En las tres viñetas Catalina lleva el
+    mismo sombrero, el mismo jubón y las mismas botas.
+- **La 7.1 va a reintento.** La cara de referencia de Catalina se pegó a
+  todas las caras del fondo, y salió rodeada de copias de sí misma.
+  - **Lección:** con cara de referencia, las caras de alrededor tienen que
+    ir borrosas y sin rasgos («faceless background figures», «out of focus
+    background»). Si no, todas salen con la cara del personaje.
+  - **La 7.3 se corrigió antes de dibujarse**, en `gen_cap2.py` (cambio
+    anotado en `clave(...)`): tenía el mismo riesgo, por «identical smiling
+    figures, same face».
+  - Se comprobó que solo cambiara ese trabajo: la tanda a salió idéntica
+    byte por byte. Las tres versiones salieron sin copias de Catalina.
+- **Cuarta traba de memoria, a las 07:40, arreglada:**
+  - **Qué pasó:** al arrancar los reintentos, el primero con mapa de
+    composición (1.1r) se quedó esperando para cargar el ControlNet. Pedía
+    2,85 GB y había 2,8.
+  - **La causa:** lo que gasta de más el ControlNet al dibujar era un
+    estimado de 0,6 GB, nunca medido. Lo medido en c01_p1.1 (pico de
+    12,77 GB) da 0,22.
+  - **Arreglo:** en `gb_activaciones` de `cap1/gen/generador.py` quedó
+    0,35, con la medida anotada. Relanzado, el ControlNet cargó con 1,9 GB
+    libres y la 1.1r arrancó.
+- **El contenedor se reinició a las 03:00.** El generador no se enteró:
+  la 7.2 siguió dibujando. Solo se perdieron mi aviso y el relanzamiento
+  programado, y se volvieron a armar.
+- A las 07:41 arrancaron los 13 reintentos de la tanda c, todos en modo
+  rápido: unas 14,5 horas.
+
+**09-10-2026, 07:45 a 19:20: los reintentos de la tanda c; las «momias» y
+la luna de la 9.1. Van 35 de 40.**
+- **Escogidas (8 reintentos), cada una con su globo colocado sobre la
+  imagen real:**
+  - 1.1r s2115: la multitud de figuras calvas en filas que avanzan.
+    Venía de día y va con el acabado de noche del capítulo 1.
+  - 1.3r s2134: el aro de piedra con una luz que apenas se enciende. Va
+    de noche, pero con el resplandor bajo (fuerza 0,35 en vez de 0,9),
+    para que la luz siga débil, como pide el guion.
+  - 5.1r s2235: filas de Cambiantes con la cara de otros (se repiten la
+    anciana Nerea, un hombre de cara dura, mujeres de melena).
+  - 8.1r s2325: el líder retrocede entre humo negro. Esta vez sin el
+    sombrero de Catalina.
+  - 9.1r s2354: Musashi entre los Cambiantes, de noche (ver la luna,
+    abajo).
+  - 11.2r s2424: el líder de frente, contra el pretil del borde del
+    anillo, con los ojos encendidos.
+  - 12.2r s2454: el líder se deshace en un remolino de humo negro.
+  - 12.3r s2465: los guerreros de distintas épocas se miran sobre la
+    piedra agrietada, con la multitud detrás. Nadie se distingue como
+    Alejandro, Juana o Musashi: se lee como el grupo, que es lo que pide
+    la viñeta.
+  - Páginas completas: 1, 2, 4, 5, 6, 8, 9, 10 y 12. Faltan 3.1, 7.1,
+    11.1, 13.1 y 14.1.
+- **Las «momias»:** con mapa de composición, la 3.1r salió con maniquíes
+  sin cara y el cuerpo a rayas, como vendas de momia.
+  - **La causa:** el mapa se imponía. Tenía bordes escalonados y se
+    seguía con fuerza 0,5 hasta el 60 % del dibujo. Además, «envueltos en
+    tela gris» empujaba hacia las vendas.
+  - **El arreglo:** se aplicó a los reintentos con mapa que aún no se
+    dibujaban (5.1r, 9.1r, 11.1r, 12.3r y 14.1r). El mapa se suaviza y la
+    fuerza baja a 0,4 hasta el 45 %. «Momia, vendas, rayas, maniquí, sin
+    cara» pasan al negativo. Los mapas viejos quedaron respaldados.
+  - **Resultado comprobado:** la 5.1r, la 9.1r y la 12.3r salieron sin
+    momias.
+- **La 3.1 y la 11.1 van a un segundo reintento (r2):**
+  - 3.1r2: filas de calvos idénticos con la misma sonrisa en todas las
+    cabezas. Lleva el mapa más suave, con la primera fila más lejos, y la
+    fuerza en 0,35.
+  - 11.1r2: la 11.1r salió con cilindros blancos y el sombrero de
+    Catalina encima de uno. Cinco personajes en una viñeta son demasiado
+    para la IA, así que ahora se cuenta solo con el líder: acorralado,
+    visto desde arriba, con las hojas de todos apuntándole desde los
+    bordes. Va sin mapa.
+  - **Lección:** quitar «multiple views» del negativo parte la viñeta en
+    franjas. Ese término se queda siempre.
+- **La luna de la 9.1:** la imagen buena traía una luna en el cielo, y el
+  guion no la tiene.
+  - Ampliar la imagen para sacarla cortaba los Cambiantes de los lados.
+  - Se escribió `cap2/acabado/tapar_luna.py`. Tapa el disco con el tono
+    del mismo cielo, calculado columna por columna entre arriba y abajo
+    de la luna, y le copia la textura de rayado de un pedazo de cielo
+    vecino.
+  - Las dos primeras versiones dejaban el disco a la vista; la tercera ya
+    no.
+  - La original sigue intacta (`..._gris.png`) y la retocada es
+    `..._retoque.png`. `decisiones_vinetas.json` lo dice con
+    `"acabado": "retoque"`.
+- **Herramientas nuevas del capítulo 2:**
+  - `paginas/taller/sincronizar_escogidas.py` pasa lo escogido en
+    `decisiones_vinetas.json` a `escogidas.json`, con los reintentos (r,
+    r2) y los acabados. Primero buscaba los reintentos en una carpeta
+    aparte; se arregló, porque viven en la misma carpeta con «r» en el
+    nombre.
+  - `paginas/taller/cuadricula.py` pone una cuadrícula sobre la imagen
+    escogida para medir a ojo dónde están las caras y dónde va el globo.
+  - En `armar_maqueta_cap2.py`, `medida(...)` marca las zonas medidas
+    sobre la imagen real. El armador ya no las avisa como «estimadas».
+  - La puesta en escena de la versión viva del capítulo 2 está en
+    `cap2/viva/puesta_en_escena.py`. Lleva:
+    - en la 1.1, la marcha que avanza con arena;
+    - en la 1.3, la luz débil y lenta;
+    - en la 6.2 y la 6.3, la luz que respira;
+    - en la 9.3, el destello de la katana;
+    - en la 10.1, el aire caliente;
+    - de fondo, el viento del capítulo 1.
+- La revisión del armador da 1 aviso: el globo de la 7.1, que todavía no
+  tiene imagen.
+- **Lo que sigue dibujándose:** 13.1r (ahora), 14.1r, 7.1r, 3.1r2 y
+  11.1r2. Son unas 6 horas y terminan hacia la 1 de la mañana.
+
+**09 al 10-10-2026, 19:20 a 01:00: el capítulo 2 completo, 40 de 40, con su
+versión viva.**
+- **Las cinco que faltaban, escogidas y colocadas sobre la imagen real:**
+  - 13.1r s2474: Nerea anciana, preocupada, con Tobías al lado. Tiene el
+    mismo pelo y la misma bufanda que en la 1.2. Pega: la bufanda le tapa
+    media cara a Tobías. Los dos globos de Nerea van juntos en el claro
+    entre los dos, para que la unión entre ellos sea corta.
+  - 14.1r s2506: el sol sale sobre el muro del anillo y los
+    sobrevivientes lo miran sentados, entre las manchas de los Cambiantes
+    deshechos. Pega: se ven de espaldas y son unos siete, no veinte. La
+    cartela grande va arriba a la izquierda, para no tapar el sol.
+  - 7.1r s2296: Catalina quieta y fría, con siluetas borrosas detrás. El
+    fondo borroso funcionó: ya no salen copias de ella.
+  - 3.1r2 s2178: filas sin fin de calvos idénticos con la misma cara lisa.
+    El mapa más suave también funcionó: sin momias.
+  - 11.1r2 s2419: el líder solo, con las espadas de todos cerrándose
+    sobre él. Pega: los cinco no salen, solo sus armas.
+- **Las 14 páginas, con 0 avisos.** Las caras a no tapar están medidas
+  sobre cada imagen; quedaba una sola estimada (la 1.2), y se midió.
+- **Un error mío, corregido:** en las seis escogidas de la noche le pasé
+  a `decidir.py` la lista de versiones vistas en otro formato, y quedó
+  como un solo texto. Ahora `decisiones_vinetas.json` lista exactamente
+  las 165 versiones dibujadas, una por archivo, sin faltantes ni
+  sobrantes. El respaldo de antes del arreglo quedó en el taller.
+- **El contenedor se reinició a las 23:43, y esta vez sí mató al
+  generador**, a segundos de terminar una candidata de la 11.1r2.
+  - Se apartó la marca de caída, porque no era culpa de la viñeta, y se
+    relanzó la cola en calidad completa.
+  - Se perdieron unos 18 minutos.
+- **La versión viva del capítulo 2** se armó con
+  `construir.py --capitulo ../../cap2`. En la puesta en escena se
+  sumaron dos efectos:
+  - la multitud de la 3.1 que se acerca muy despacio;
+  - el sol de la 14.1 que respira, con arena baja.
+- **Pruebas** (las del capítulo 1, ya sin el generador corriendo):
+  - 0 errores en PC y en celular;
+  - ninguna pieza se aparta más de 2 px de la página impresa; la que
+    llega a 2 es la onomatopeya girada de la 12.2;
+  - 60 cuadros por segundo en el celular simulado;
+  - el archivo de un solo clic abre desde el disco sin internet.
+- **Publicada para el celular** en <https://claude.ai/artifact/7KejAV1ZWE3LiTARaDH2Ya>
+  (privada). Se comprobó que están los 51 archivos: la página,
+  `datos.json`, las 40 viñetas, las 4 fuentes, las 4 luces y el viento.
+- **PR #945** (borrador), con el capítulo entero.
+- **Exportado a `la-guerra-del-dios-creador/lector/cap2/`**, con su README
+  (qué es, cómo se hizo y cómo se rehace, más las pegas para el autor).
+  - Los programas del taller quedaron con el formato del repositorio.
+  - Se comprobó que los trabajos, las indicaciones, la maqueta y los
+    datos de la versión viva salieran idénticos byte por byte.
+- **El control de calidad (`scripts/verificar.sh`):**
+  - La primera corrida dio ROJO por una sola prueba, ajena al manga: tras
+    el reinicio, el contenedor quedó con LibreOffice a medias, solo el
+    ejecutable, sin Writer, Calc ni Draw.
+  - Con `bash scripts/preparar_entorno_pruebas.sh`, el arreglo que trae el
+    propio repositorio, quedó en VERDE: 17.606 pruebas pasan.
+
+**10-10-2026, 02:00 a 02:20: arranca el capítulo 3, «El Rey que No Pidió
+Corona».**
+- **El PR #945 sigue abierto.** No hay comentarios ni conflictos. El
+  semáforo de GitHub está rojo por el bloqueo de facturación, y ya quedó
+  comentado. Se dejaron de programar revisiones: cualquier novedad del PR
+  avisa sola.
+- **Qué tiene el capítulo:** 14 páginas y 39 viñetas. Es de respiro: los
+  veinte alrededor de una fogata, discutiendo quién manda. **Se presentan
+  quince personajes**, cada uno con su viñeta.
+- **El plan, para no gastar en retratos aparte:** la presentación escogida
+  de cada uno es su cara.
+  - Cinco vuelven a salir en el mismo capítulo: Gengis Kan, Espartaco,
+    Vlad III, Ricardo I y Simo Häyhä.
+  - Esas seis viñetas van en una tanda b, con la cara de su presentación
+    como referencia.
+  - La tanda a (33 viñetas) empieza por esas cinco presentaciones, para
+    armar la b cuanto antes.
+- **Las lecciones del capítulo 2, aplicadas desde el principio:**
+  - es de día;
+  - sin la frase de la fortaleza en las viñetas de gente;
+  - fondos borrosos donde va una cara de referencia;
+  - mapas de composición para los grupos (la fogata en p1.1, el corro
+    sobre el mapa en p12.1 y la vista aérea de los cuatro grupos en
+    p14.1), con fuerza 0,4.
+  - Los mapas usan un módulo común nuevo, `cap3/gen/mapas/prim.py`.
+- **Comprobado antes de lanzar:**
+  - `contar.py`: en ninguna viñeta el negativo es más largo que la
+    indicación;
+  - `generador.py --revisar`: acepta los 33 trabajos.
+- **Costo (avisado antes):** la tanda a son 99 candidatas, unas 34 horas,
+  y la b unas 6 más. Con reintentos como los del capítulo 2, unos dos
+  días y medio en total. Se lanzó a las 02:13.
+- **Para el autor (anotado en cada viñeta):**
+  - a Aníbal el guion le da una cicatriz en medio rostro y la ficha lo
+    hace tuerto; van las dos;
+  - Artemisia lleva el arco del guion, que su ficha no tiene;
+  - Sargón va mesopotámico, según su ficha, aunque el guion dice
+    «asiático»;
+  - a Simo se le dejó la escarcha de su ficha, aunque esté en el
+    desierto; quitarla es decisión del autor.
+- **Dónde vive por ahora:** en el taller (`scratchpad/cap3/`: `gen_cap3.py`,
+  `vinetas_cap3.json`, `gen/trabajos_cap3_a.json` y `gen/mapas/`). Pasa al
+  repositorio al cerrar el capítulo, como el 2.
+
+**10-10-2026, 02:20 a 18:50: capítulo 3, primera mitad de la tanda a. Van
+16 de 39.**
+- **Presentaciones escogidas.** Cada una es la cara del personaje para el
+  resto del capítulo; las que se reusan quedaron anotadas en
+  `refs_cap3.json`.
+  - Gengis Kan (1.2, s3121): de pie, desde abajo, gorro de piel, trenzas.
+  - Espartaco (2.1, s3133): brazos cruzados, cicatrices, mirada de
+    desconfianza.
+  - Vlad III (3.2, s3171): gorro con joyas, bigote caído, mirada fría.
+  - Sargón (4.2, s3202).
+  - Artemisia (4.3, s3211): la única de las tres con la piel curtida.
+  - Yi Sun-sin (7.2, s3292). Pega: los rasgos se leen más europeos que
+    coreanos.
+- **Las demás escogidas:** 1.1 (la fogata con el mapa, s3113), 2.3, 3.1,
+  3.3, 5.1, 5.3 y 6.3.
+  - En la 1.1, la lección del capítulo 2 funcionó: con mapa y sin la
+    frase de la fortaleza, salió la gente.
+- **El diagrama de la 3.1, trazado encima.** La IA no sabe dibujar
+  esquemas.
+  - `cap3/acabado/diagrama_arena.py` le traza a Nerea, como surcos en la
+    arena y en perspectiva, el punto (Apeiron), las doce líneas (los
+    Hermanos) y los veinte puntos (los Generales).
+  - El dibujo de la IA no cambia; la original sigue en `_gris`.
+- **A reintento** (tanda c, `cap3/reintentos_cap3.py`):
+  - Ricardo (10.1): ojos tapados como con antifaz, o un monje calvo. Se
+    reintenta con la cara a la vista.
+  - Simo (7.1): nunca salió detrás de la gente. Su cara (s3282) ya es la
+    referencia, y se reintenta con un mapa de dos espaldas adelante y él
+    al fondo.
+  - Leónidas (4.1): casco de cuernos, como un vikingo, porque la IA no
+    conoce el «casco corintio». Se le describe el casco griego.
+  - La 6.1: siempre salen dos personas, no tres. Se reintenta con un mapa
+    de tres sentados y a cada uno con su lugar en el cuadro.
+- **Quinta traba de memoria del generador, arreglada de raíz a las 07:50.**
+  - **Qué pasó:** de la 1.1 (con mapa) a la 2.3 (con cara), el generador
+    cargaba la parte de la cara con la del mapa todavía en memoria. Las
+    dos juntas no caben, y se quedó esperando sin fin.
+  - **El arreglo:** en `cap1/gen/generador.py`, `soltar_lo_que_sobra()`
+    suelta primero lo que el trabajo nuevo no usa, antes de cargar nada.
+  - Se perdieron 5 minutos.
+- Se juntaron las colas en una sola, con las tandas a, c y b en orden,
+  para que la máquina no quede quieta.
+- Hubo dos reinicios del contenedor (a las 23:43, ya anotado, y a las
+  14:55). El segundo no afectó al generador.
+
+**11-10-2026: capítulo 3, van 28 de 39 (aquí decía 32, por un error de
+conteo; ver 12-10); por qué se caía la cola.**
+- **La causa de dos caídas, comprobada.** A las 19:55 y a las 20:53 la
+  máquina se apagó y volvió a arrancar de cero: la de las 21:55 llevaba
+  81 segundos encendida.
+  - El servicio recoge el contenedor cuando queda sin actividad unos
+    minutos.
+  - Mientras corre una tarea en segundo plano (el vigilante que espera
+    cada hoja) eso no pasa. Por eso el generador aguantó días enteros.
+  - El vigilante tiene un tope de 2 horas. Cuando lo alcanzó y no lo volví
+    a armar, el contenedor se recogió a los ~5 minutos y mató al
+    generador. Se perdieron unas 2 horas de dibujo.
+  - **Arreglo:** el vigilante (`esperar_evento.sh`) ahora termina solo a
+    los 105 minutos con «sin novedad; la cola sigue viva», y se vuelve a
+    armar. Así siempre hay uno corriendo.
+  - **Lección:** en esta máquina, nunca dejar el generador corriendo sin
+    una tarea en segundo plano viva.
+- **Escogidas desde el último registro** (con su razón en
+  `decisiones_vinetas.json`):
+  - 7.3: Nakano con su escuadrón detrás, del reintento con mapa.
+  - 8.1: Aníbal tuerto, con la cicatriz de media cara. **Pega para el
+    autor:** sale de piel clara y su ficha lo hace de piel oscura.
+  - 6.1: los del fuego, del reintento con mapa.
+  - 8.2: Shaka Zulu.
+  - 8.3: Nerea señalando.
+  - 9.1: Subotai, con la media sonrisa. Traía un recuadro dibujado
+    adentro; se quitó con `acabado/quitar_recuadro.py`.
+  - 9.2: Khalid.
+  - 9.3: Pachacútec.
+  - 10.1: Ricardo, del reintento. Su cara completó la tanda b.
+  - 11.1 y 11.2: Alejandro. La 11.2 salió solo en el reintento, porque en
+    la primera su cara se le pegaba a Nerea.
+  - 11.3: el mapa de tela. Se le dibujaron encima, en tinta, montañas,
+    río, caminos y poblados, con `acabado/simbolos_mapa.py`.
+  - 12.1: el corro sobre el mapa, con el mapa de composición.
+  - 12.3: Musashi.
+  - 13.3: Catalina.
+- **Un retoque que se probó y se descartó:** quitar por código la
+  pincelada negra del centro de la 14.1. Dejaba manchones y aclaraba a las
+  figuras paradas encima, así que va a reintento.
+- **La 13.2 se corrigió antes de dibujarse.** Simo va solo; con Catalina
+  al lado, la cara de él se le pegaría a ella, como pasó en la 11.2.
+- **Siguen en cola:** la última candidata de Simo (7.1), Catalina (13.1),
+  la vista aérea (14.1), Leónidas (4.1, segundo reintento: «espartano» lo
+  volvía un soldado de videojuego) y la mano de Espartaco (12.2, segundo
+  reintento). Después, la tanda b, con las 6 viñetas que reusan caras.
+
+**12-10-2026: capítulo 3, van 32 de 39 viñetas escogidas, y la maqueta de
+las 14 páginas armada.**
+- **Corrección de un número que di mal.** El 11-10 anoté «32 de 39» y eran
+  28: 22 de la tanda a y 6 reintentos. Conté de más al separar las de la
+  tanda a de los reintentos aprobados.
+- **Cuatro escogidas más** (con su razón en `decisiones_vinetas.json`):
+  - 14.1, la vista desde arriba: la gente quedó en cuatro grupos
+    separados, y del centro vacío salen grietas hacia cada uno. **Pegas
+    para el autor:** se ven unas diez figuras, no veinte, y el mapa no se
+    ve.
+  - 4.1, Leónidas, en el segundo reintento: viejo, con cicatrices, la
+    lanza y el casco de crin en la mano. Ya no tiene cuernos ni armadura
+    de videojuego. **Pega para el autor:** no lleva coraza ni capa roja,
+    sino el pecho descubierto con una hombrera. Después de tres tandas es
+    lo más cerca que llegó la IA.
+  - 12.2, la mano de Espartaco sobre el mapa con cuadrícula, con
+    cicatrices viejas y sin grillete. Traía un marco dibujado y se le
+    quitó con `acabado/quitar_recuadro.py`.
+  - 7.1, Simo, chico y medio escondido entre dos figuras grandes. Asoma
+    la cara, sin expresión. **Pegas para el autor:** el cielo es una
+    explosión de tinta, el horizonte parece mar y el entintado es más
+    negro (salió en el modo lento).
+- **Un fallo de raíz en el lector del guion, arreglado.** `componer.py`
+  no reconocía nombres con diéresis, así que las dos frases de «SIMO
+  HÄYHÄ» (p7.1 y p13.2) se perdían enteras: no habrían salido en las
+  páginas. Se agregaron Ä, Ë, Ï, Ö y Ü al patrón que reconoce quién
+  habla. Comprobado: los capítulos 1, 2 y 4 se leen exactamente igual que
+  antes, y el 3 gana las dos frases que faltaban.
+- **La maqueta del capítulo 3, armada** (`lector/cap3/maqueta/`), con el
+  mismo armador de los capítulos 1 y 2:
+  - Los 39 textos van letra por letra del guion. El programa se detiene
+    si un texto partido en dos globos no suma el original.
+  - Las caras a no tapar están medidas sobre cada imagen en grande. Las
+    primeras medidas, tomadas a ojo sobre miniaturas, estaban corridas
+    hasta un cuarto del ancho, y se rehicieron todas.
+  - El título va como portadilla, en el blanco de la página 1 junto a
+    Gengis: la primera viñeta no tiene cielo donde ponerlo.
+  - Las páginas 11 y 13 van en tres franjas a lo ancho. Las caras de
+    Alejandro (11.1 y 11.2) son tan de cerca que, una al lado de la otra,
+    no dejaban dónde poner sus globos sin taparlas.
+  - Cuando los dos globos de un mismo personaje quedarían lejos, cada uno
+    lleva su propia colita. Así la línea que los une nunca cruza una
+    cara.
+  - **La revisión automática da 0 avisos** en las 33 viñetas con imagen.
+    Los únicos avisos que quedan son de las 6 viñetas que todavía no
+    tienen dibujo (tanda b y la 13.1). Sus globos se acomodan cuando
+    salgan las imágenes.
+- **Guardado en el repositorio a medio camino**, por si el contenedor se
+  reinicia: programas, decisiones, mapas de composición y la maqueta, en
+  `lector/cap3/`. Las viñetas y las páginas se guardan al cerrar el
+  capítulo.
+- **Sigue en cola:** Catalina aparte (13.1, en el modo lento) y después la
+  tanda b, unas 17 horas.
+
+**12-10-2026, 04:30 a 11:45: capítulo 3, las 39 viñetas, las 14 páginas y la versión viva.**
+- **Escogidas desde el último registro** (con su razón en `decisiones_vinetas.json`):
+  - 5.2 y 6.2, Espartaco (los ojos entrecerrados; el gruñido con el puño cerrado);
+  - 10.3, Ricardo, incómodo;
+  - 13.2, Simo, mirando de lado a Catalina.
+- **Tres van de respaldo** mientras se dibuja su reintento, en cola (unas 3 horas):
+  - 2.2, Gengis: las tres salieron como varias viñetas pegadas dentro de una y la gente del fondo
+    con su gorro. Va la mejor, recortada (`quitar_recuadro.py`), pero sin el gesto de encogerse de
+    hombros. El reintento va sin gente al fondo.
+  - 10.2, Vlad: ninguna tiene el bigote caído de su presentación ni la sonrisa. El reintento les da
+    más peso y cambia «beard» por «full beard, chin beard» en el negativo. **Causa probable, sin
+    comprobar:** su presentación tenía el mismo negativo y sí salió con bigote, así que pudo ser la
+    semilla.
+  - 13.1, Catalina aparte: salió en el modo lento, con un dibujo más plano y el sombrero en punta.
+    El reintento va sin la cara de referencia (a esa distancia casi no se ve), para que vaya en el
+    modo normal.
+- **Las 14 páginas, armadas con las 39.** La revisión automática da 0 avisos. Ningún globo se
+  sale de su viñeta (comprobado con un recorrido aparte).
+- **La versión viva, armada** (`cap3/viva/`, con `construir.py --capitulo ../../cap3`). Efectos
+  pocos y lentos, porque es un capítulo de conversación: la fogata y su humo (1.1 y 6.1), el sol
+  que respira (8.3 y 14.1) y arena baja (3.1, 12.1, 13.1 y 14.1). Se comprobó encima de cada
+  imagen que la luz cae en el fuego y en el sol. De fondo, el viento de los capítulos 1 y 2.
+  **Faltan sus pruebas en el navegador:** se corren cuando el generador termine, porque juntos no
+  caben en la memoria.
+- **Un reinicio de la sesión a las 10:50.** La máquina no se apagó (llevaba casi 13 horas
+  encendida) y el generador siguió dibujando: solo se cayó el vigilante, que se volvió a armar en
+  seguida.
+- **El exportador del capítulo** (`exportar_repo_cap3.py`, en el taller) copia al repositorio las
+  viñetas, las páginas, la maqueta, los programas y la puesta en escena. Se probó dos veces y deja
+  los programas igual que en el taller. Se corrió `ruff format` con la configuración del
+  repositorio, para que el taller y el repositorio no se peleen por el formato.
+
+**12-10-2026, 12:00 a 16:30: capítulo 3 cerrado, con la versión viva probada y publicada.**
+- **Los tres reintentos del final:**
+  - Vlad (10.2): el reintento trajo el bigote caído de su presentación y esa versión quedó.
+  - Gengis (2.2): el reintento tenía el gesto (la palma abierta) pero perdió su cara: sin bigote
+    ni barba y mucho más joven. Quedó la primera, recortada, que se reconoce pero no se encoge de
+    hombros. Pesó más que se reconozca al personaje.
+  - Catalina aparte (13.1): dos reintentos más no la mejoraron. **Un error mío, encontrado:** en
+    uno salió una corona de rey sobre el sombrero porque el texto que le escribí decía «crown» (en
+    inglés, la copa del sombrero, pero también «corona»). El tercero, sin esa palabra, ya no tuvo
+    corona, pero tampoco mejoró. Quedó la del primer reintento.
+- **Las 14 páginas, con 0 avisos.** De las 39 viñetas, 12 salieron de un reintento (la lista, en el
+  README del capítulo).
+- **Pruebas de la versión viva, todas bien:**
+  - recorrido en PC, en celular y sobre el archivo de un solo clic: 0 errores;
+  - cada página viva contra la impresa: ninguna pieza se aparta más de 1 px de 1654;
+  - celular simulado: 60 cuadros por segundo en las páginas con más vida, también con el
+    procesador frenado 4 veces; lupa, movimiento reducido y sin desborde.
+- **`verificar.sh`: VERDE** (17.606 pruebas pasan, 55 se saltan).
+- **Publicada:** <https://claude.ai/artifact/ChZk8HL6ehuY4kv5GC8y7A> (privada, 50 archivos). El
+  archivo de un solo clic (14 MB) se le mandó al autor.
+- **La cola quedó vacía a las 16:07.** No hay nada dibujándose.
+
+**12-10-2026, 16:30: capítulo 4, «El Primer Frente», empieza el dibujo.**
+- **Indicaciones de las 42 viñetas**, con `cap4/gen_cap4.py` (de plantilla, el del capítulo 3).
+  Seis son viñetas clave.
+- **Caras de referencia:**
+  - Alejandro, Juana, Catalina, Nerea y Tobías llevan las de los capítulos 1 y 2.
+  - Espartaco y Leónidas llevan la de su presentación en el capítulo 3. La de Leónidas, recortada a
+    la cara de la p4.1 r2.
+  - Zeus es nuevo: su primer plano (14.2) va primero en la tanda a y su cara se usa en 14.1 y 14.3
+    (tanda b).
+- **Lecciones aplicadas desde el principio:**
+  - Leónidas sin casco corintio ni la palabra «spartan»; cuernos y vikingo al negativo.
+  - Los soldados de bronce, con el casco cerrado: no tienen cara que copiar.
+  - Donde hay dos personas y una lleva cara de referencia, la otra va de espaldas.
+  - Mapas de composición para cinco viñetas de grupo.
+  - En siete viñetas de paisaje el negativo ocupaba más que la indicación (`contar.py`); se
+    alargaron.
+- **Comprobado antes de lanzar:** `generador.py --revisar` acepta los 40 trabajos. Ninguno lleva
+  cara de referencia y mapa a la vez, así que todos van en el modo normal.
+- **Costo (avisado al lanzar):** la tanda a son 120 candidatas, unas 42 horas, más la tanda b y los
+  reintentos. En total, unos tres días. Se lanzó a las 16:40.
+- **En el repositorio desde ya:** `lector/cap4/` (`README.md`, `vinetas_cap4.json` y `generador/`
+  con `gen_cap4.py`, `decidir.py`, los trabajos y los mapas).
+
+**12 y 13-10-2026, 16:40 a 01:00: capítulo 4, primeras hojas; un defecto que se repetía, atajado.**
+- **Escogidas:** Zeus (14.2, s5511: ojos de luz blanca, laurel, mármol agrietado; su cara pasó a
+  `refs_cap4.json` y la tanda b quedó armada), Nerea mirando a los veinte (1.3), Alejandro tomando la
+  palabra (2.1), Espartaco con sospecha (2.2) y Alejandro sin ofenderse (2.3).
+- **A reintento:**
+  - 1.1: la IA llenó el anillo de construcciones (una ciudad de chozas, un castillo). Va con un mapa
+    de muro más bajo y «cuatro campamentos de carpas».
+  - 1.2: no salen ni la piel ni el mapa. Va la piel lisa, y el mapa con la palabra «VELO» se dibujará
+    encima con un retoque, como el diagrama de la arena del capítulo 3.
+  - 3.1: montaje.
+- **Un defecto de raíz, atajado para lo que faltaba.**
+  - Las tres de Juana (3.1) y dos de Alejandro (2.1) salieron como montajes: varias viñetas
+    pegadas en una, aunque «multiple views» está en el negativo.
+  - En el capítulo 3 pasó lo mismo con Gengis (2.2) y Catalina (13.1).
+  - Todas tenían lo mismo: «solo focus» con figuras de fondo.
+  - El 13-10 a la 01:00 se pararon las colas (se perdieron 2 minutos de dibujo). Todas las viñetas
+    que faltaban recibieron en el negativo «comic panels, panel border, split screen, inset»; p3.3 y
+    p8.2 van solas, con el fondo borroso. Después se relanzaron.
+  - Lo ya dibujado no cambia: `gen_cap4.py` lo deja fuera por nombre (`YA_DIBUJADAS`).
+  - Se comprobó que los trabajos ya dibujados quedan idénticos y que ningún negativo ocupa más que
+    su indicación.
+- **Un descuido mío, sin consecuencias:** al encadenar la tanda b lancé dos colas iguales. Se paró
+  una antes de que dibujara.
+- **Un reinicio de la sesión a las 23:50:** la máquina no se apagó y el generador siguió; solo se
+  cayó el vigilante, que se volvió a armar.
+
+**13-10-2026, 01:00 a 01:20: capítulo 4, lo que se adelanta mientras se dibuja.**
+- **Las ocho onomatopeyas, dibujadas a pincel:** TRAM TRAM (7.3, en dos piezas), ¡TAC! (8.3),
+  BRUUUM (9.1), ¡HAAAAAH! (9.3), ZASS (10.1), FSHHH (10.2), ¡SHIIING! (10.3) y DOOOOOM (14.3). Salen
+  de la dirección, porque el guion no trae ninguna. Se usó el pincel de los capítulos 1 y 2, con dos
+  letras nuevas: la B y la D.
+- **El mapa de Tobías en la piel (1.2):** un retoque que dibuja a carbón lo que pide el guion, porque
+  la IA no sabe escribir una palabra. Son el anillo de Fortaleza Cero al centro, una línea ondulada
+  más allá y «VELO» en letras temblorosas. La palabra se lee siempre de izquierda a derecha y nunca
+  toca la línea. Se probó sobre una piel de prueba; se aplica cuando salga el reintento.
+- **La maqueta, empezada:** las páginas 1 y 2 están armadas, con 0 avisos de `componer.py`.
+  - Página 1: la fortaleza arriba, el mapa abajo a la izquierda con el título del capítulo debajo, y
+    Nerea en una columna alta.
+  - Página 2: Alejandro y Espartaco cara a cara arriba, y Alejandro de cerca en una franja ancha
+    abajo.
+  - Se cuidó que las líneas que unen los globos partidos no crucen ninguna cara: el último globo de
+    2.3 va suelto, con su propia cola.
+  - Las caras se midieron sobre las imágenes en grande, no en miniatura.
+- Todo quedó en `lector/cap4/` (ver el CHANGELOG).
+
+**13-10-2026, 01:20 a 06:50: capítulo 4, páginas 3 y 4.**
+- **Escogidas:**
+  - Leónidas apoyado en su lanza (3.2, s5181): la única con la media sonrisa seca que pide su frase.
+    Va sin coraza, igual que en el capítulo 3.
+  - Catalina se apunta (3.3, s5193) y Catalina al frente (4.3, s5222). En las dos lleva el mismo
+    sombrero negro y el jubón oscuro. En 3.3 se descartó la que se ajustaba el cinto porque sacó un
+    sombrero de paja, y Catalina sale en ocho viñetas más.
+- **Provisionales, con reintento:**
+  - 4.1, la viñeta grande de los cuatro que parten. Los que miran partir desde el muro salieron
+    como pilares y jarrones. Quedó la 5203 (los cuatro en una loma, más allá del muro). El
+    reintento lleva un mapa nuevo: dos de los que miran cerca, de cabeza y hombros, y los cuatro más
+    grandes.
+  - 4.2, la tierra cansada. La tierra salió bien, pero la IA no cuenta: dos figuras, un adulto con
+    un niño, ocho. El reintento lleva un mapa con los cuatro en fila.
+  - Los dos reintentos suman unas dos horas y media de dibujo, al final de la cola.
+- **El montaje no se fue del todo:** una de las tres de 4.3 salió otra vez con la cara grande arriba
+  y ella entera abajo, aunque ya llevaba el arreglo en el negativo y no tenía «solo focus». El
+  arreglo bajó el defecto (de tres de tres a una de tres), pero no lo eliminó. Por ahora alcanza con
+  escoger otra versión.
+- **Maqueta:** páginas 3 y 4 armadas, con 0 avisos.
+  - En la 3, Leónidas quedó dentro del área de la página, sin sangrar: con sangre, sus globos se
+    salían de la zona segura o le tapaban la cara.
+  - La 4 lleva la viñeta grande arriba, en dos tercios de la página.
+- **Versión viva, empezada:** `puesta_en_escena.py`.
+  - Sacuden fuerte BRUUUM, ¡HAAAAAH! y DOOOOOM.
+  - Los sonidos los arma el lector hasta que el autor escoja grabaciones de oído.
+  - De fondo, el viento de siempre.
+
+**13-10-2026, 06:50 a 13:30: capítulo 4, páginas 5 y 6.**
+- **Escogidas:**
+  - Alejandro rompe el silencio (5.1, s5233).
+  - Juana pregunta por la otra parte (5.2, s5241): mira de lado, sin juzgar, y deja libre la mitad
+    izquierda para la respuesta larga de Alejandro.
+  - El Olimpo Suspendido (6.1, s5263): una roca flotante entre columnas griegas.
+  - Leónidas en voz baja (6.2, s5272): mira hacia arriba con la mano en la lanza.
+  - Alejandro y el trono del cielo (6.3, s5283).
+- **Provisional, con reintento: el Velo del Edén (5.3).** La IA leyó «cortina vertical de energía»
+  como un rayo de luz que baja del cielo, o dibujó un planeta. El reintento lleva un mapa con una
+  pared altísima que cruza todo el fondo y la cortina descrita de otra manera. Importa porque el Velo
+  vuelve en seis viñetas más.
+  - En 6.2 el Velo de fondo salió bien, como luz ondulante. Por eso no se tocaron las demás viñetas
+    con el Velo (7.3, 8.1, 11.3, 12.1, 13.3), que van como algo que se cruza o que está detrás. La
+    13.3 repite la frase «de lado a lado del horizonte»: hay que mirarla con cuidado cuando salga.
+- **El montaje aparece también en los paisajes:** una de las tres de 6.1 salió en cuatro recuadros, y
+  una de 5.1 con una cara fantasmal grande, aunque las dos llevaban el arreglo en el negativo. Van dos
+  de cada tres sanas, así que por ahora alcanza con escoger otra.
+- **Maqueta:**
+  - La página 5 son tres franjas a lo ancho: Alejandro, Juana de cerca y el Velo.
+  - En la 6, el Olimpo va en una columna alta a la izquierda; Leónidas (en globo de murmullo) y
+    Alejandro (en nubes de pensamiento) van a la derecha.
+  - Las seis primeras páginas dan 0 avisos.
+- **Un reinicio de la sesión a las 12:46:** el generador siguió. Solo se cayó el vigilante, que se
+  volvió a armar.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -834,6 +1468,20 @@ y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
   Si prefiere la versión anterior de alguna, está en `escogida_antes`.
 
 #### LO QUE SIGUE
+- **Que el autor revise el capítulo 2** (`lector/cap2/`, versión viva en
+  `cap2/viva/`). Las pegas que quedaron están en su README, y la razón de
+  cada escogida, en `decisiones_vinetas.json`. Puede cambiar cualquiera.
+- **Que el autor revise el capítulo 3** (`lector/cap3/`; versión viva publicada en
+  <https://claude.ai/artifact/ChZk8HL6ehuY4kv5GC8y7A>). Las pegas están en su README y la razón de
+  cada escogida en `decisiones_vinetas.json`.
+- **Capítulo 4, «El Primer Frente»:** dibujándose desde el 12-10 a las 16:40 (tanda a, unas 42
+  horas; después la tanda b de Zeus y la c de reintentos). Sigue:
+  - revisar cada hoja y escoger con `cap4/decidir.py`, o mandar a reintento
+    (`reintentos_cap4.py`);
+  - aplicar `acabado/mapa_piel.py` al reintento de 1.2;
+  - las páginas 3 a 14 en `armar_maqueta_cap4.py` (la 1 y la 2 ya están), con las onomatopeyas
+    puestas;
+  - la versión viva (`puesta_en_escena.py`), las pruebas y el exportador.
 - **Que el autor abra la versión viva desde el celular** y diga qué
   cambia. Con eso queda probada en un teléfono de verdad, que es lo único
   que faltó probar.
@@ -955,4 +1603,83 @@ y la maqueta del capítulo 2 ya tiene puestas las viñetas escogidas.**
 - 08-10, 14:05: `cap1-piloto/generador/cola.sh` guarda el código de
   salida del generador en `rc` antes de anotarlo. Antes anotaba el de
   `$(date)`, siempre 0. Si es 137, lo explica.
+- 10-10: el capítulo 2 completo, en `la-guerra-del-dios-creador/lector/cap2/`
+  (nuevo).
+  - `vinetas/` (40 webp), `paginas/` (14 y la hoja de miniaturas) y
+    `README.md`.
+  - `decisiones_vinetas.json` y `vinetas_cap2.json`.
+  - `maqueta/`: `maqueta.json`, `escogidas.json`, `sfx_cap2.json` y
+    `taller/` (`armar_maqueta_cap2.py`, `sfx_cap2.py`,
+    `sincronizar_escogidas.py` y `cuadricula.py`).
+  - `generador/`:
+    - `trabajos_cap2_{a,b,c}.json`;
+    - `gen_cap2.py`, `reintentos.py`, `decidir.py` y `catalina_ref.json`;
+    - `mapas/` (los `.py` y los mapas en webp);
+    - `acabado/tapar_luna.py`.
+  - `viva/`:
+    - `index.html`, `datos.json`, viñetas, fuentes, luces y sonidos;
+    - `puesta_en_escena.py`;
+    - dos capturas;
+    - `.gitignore` (el archivo autónomo no se guarda).
+  - `cap1-piloto/generador/generador.py` lleva los arreglos de memoria:
+    - `MARGEN_GB` a 0,10;
+    - el ControlNet medido en 0,35;
+    - `falta()` descuenta lo que el proceso ya retiene;
+    - el reinicio con `os.execv`.
+- 12-10: `cap1-piloto/maqueta/componer.py`, `RX_HABLA` con Ä, Ë, Ï, Ö y Ü
+  (antes «SIMO HÄYHÄ» no se reconocía como quien habla). Comprobado: los
+  guiones de los capítulos 1, 2 y 4 dan el mismo resultado.
+- 12-10: nuevo `la-guerra-del-dios-creador/lector/cap3/`, a medio camino.
+  - `README.md`, `decisiones_vinetas.json` y `vinetas_cap3.json`.
+  - `generador/`:
+    - `gen_cap3.py`, `reintentos_cap3.py`, `decidir.py` y
+      `refs_cap3.json`;
+    - `trabajos_cap3_{a,b,c}.json`;
+    - `mapas/` (`prim.py`, los `mapa_*.py` y los mapas en webp);
+    - `acabado/` (`diagrama_arena.py`, `quitar_recuadro.py` y
+      `simbolos_mapa.py`).
+  - `maqueta/`: `maqueta.json`, `escogidas.json` y `taller/`
+    (`armar_maqueta_cap3.py`, `sincronizar_escogidas.py` y
+    `cuadricula.py`). El armador busca `componer.py` en el taller o en
+    `cap1-piloto/maqueta/`, así que también corre desde el repositorio
+    (comprobado: da la misma maqueta).
+- 12-10, mediodía: `lector/cap3/` completo, salvo las pruebas de la versión viva.
+  - Nuevos: `vinetas/` (39 webp), `paginas/` (14 y la hoja de miniaturas) y
+    `viva/` (`index.html`, `datos.json`, viñetas, fuentes, luces,
+    `puesta_en_escena.py`, `sonidos/` con su `CREDITOS.md`, y un
+    `.gitignore` para el archivo autónomo de 14 MB).
+  - Cambian: `decisiones_vinetas.json`, `maqueta/` (`maqueta.json`,
+    `escogidas.json` con rutas a `../vinetas/`, `armar_maqueta_cap3.py`),
+    `generador/reintentos_cap3.py` y `trabajos_cap3_c.json` (tres
+    reintentos más: 13.1r2, 2.2r y 10.2r), `README.md`.
+  - `cap1-piloto/generador/generador.py`: `soltar_lo_que_sobra()`, el
+    arreglo de memoria del 10-10, que hasta hoy estaba solo en el taller.
+- 12-10, tarde: `lector/cap3/` cerrado.
+  - Cambian: `decisiones_vinetas.json` (decisión final de 2.2, 10.2 y 13.1), `maqueta/`
+    (`maqueta.json`, `escogidas.json`, `armar_maqueta_cap3.py`), `generador/reintentos_cap3.py`
+    y `trabajos_cap3_c.json` (p13.1r3), las viñetas y páginas de 10.2, `viva/datos.json` y
+    `README.md` (estado, pruebas y enlace publicado).
+  - Nuevo: `viva/capturas/` con dos capturas en webp.
+- 12-10, 16:40: nuevo `lector/cap4/` (`README.md`, `vinetas_cap4.json`, `generador/gen_cap4.py`,
+  `decidir.py`, `trabajos_cap4_a.json` y `mapas/` con `prim.py`, cinco `mapa_*.py` y sus webp).
+- 13-10, 01:00: `lector/cap4/`.
+  - Cambia `generador/gen_cap4.py`: `MONTAJE` y `YA_DIBUJADAS`, y p3.3, p8.2 y p7.3 retocadas.
+  - Cambia `trabajos_cap4_a.json`.
+  - Nuevos: `generador/reintentos_cap4.py`, `refs_cap4.json`, `trabajos_cap4_b.json` y
+    `trabajos_cap4_c.json`, `mapas/mapa_p1.1r.py` (con su webp) y `decisiones_vinetas.json`.
+- 13-10, 01:20: `lector/cap4/`.
+  - Nuevos: `maqueta/taller/` (`armar_maqueta_cap4.py` con las páginas 1 y 2, `sfx_cap4.py`,
+    `sincronizar_escogidas.py` y `cuadricula.py`), `maqueta/sfx_cap4.json` y
+    `generador/acabado/mapa_piel.py`.
+  - Cambia `README.md` (estado y qué hay en la carpeta).
+- 13-10, 06:50: `lector/cap4/`.
+  - Cambian: `maqueta/taller/armar_maqueta_cap4.py` (páginas 3 y 4), `decisiones_vinetas.json`,
+    `generador/reintentos_cap4.py` y `trabajos_cap4_c.json` (reintentos 4.1r y 4.2r), `README.md`.
+  - Nuevos: `generador/mapas/mapa_p4.1r.py` y `mapa_p4.2r.py` (con sus webp), y `viva/`
+    (`puesta_en_escena.py` y `sonidos/` con el viento y sus créditos).
+- 13-10, 13:30: `lector/cap4/`.
+  - Cambian `maqueta/taller/armar_maqueta_cap4.py` (páginas 5 y 6) y `decisiones_vinetas.json`.
+  - Cambian `generador/reintentos_cap4.py` y `trabajos_cap4_c.json` (el reintento 5.3r).
+  - Nuevos `generador/mapas/mapa_p5.3r.py` y su webp.
+  - Cambia `README.md`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.
