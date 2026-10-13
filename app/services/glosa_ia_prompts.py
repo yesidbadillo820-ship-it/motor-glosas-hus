@@ -4787,6 +4787,15 @@ def build_user_prompt(
         "BASE EN [norma1, norma2 si aplica], SE SOLICITA EL LEVANTAMIENTO DE LA "
         "GLOSA.», sin nombrar contrato."
     )
+    # El mismo defecto fuera de ese molde: el de SYSTEM_BASE también pide
+    # «FACTURADO A [VALOR FACT]», y N17-3 escribió «FACTURADO DE $1.234.500», que
+    # es lo objetado. El dato vacío lo dice.
+    _renglon_valor_facturado = (
+        f"• Valor facturado   : {valor_facturado}"
+        if valor_facturado
+        else "• Valor facturado   : — (no está en los datos: no escribas un valor "
+        "facturado ni lo iguales a lo objetado)"
+    )
 
     # NO LE ENTREGUES UNA CONTRADICCIÓN A LA IA (25-08-2026).
     #
@@ -4877,7 +4886,7 @@ def build_user_prompt(
     devolución, NUNCA un CUPS. Si aparece en el texto, no lo escribas como CUPS
     ni como nombre del servicio, ni inventes qué procedimiento sería.
 • Valor objetado    : {valor_fmt}  ← USA ESTE VALOR; si no es "EL VALOR INDICADO EN…", úsalo TEXTUALMENTE
-• Valor facturado   : {valor_facturado or "—"}
+{_renglon_valor_facturado}
 {_renglon_valor_pactado}
 • Trazabilidad      : {trazabilidad}
 • Tiempo transcurrido: {contexto_tiempo}{_alerta_vigencia_block}

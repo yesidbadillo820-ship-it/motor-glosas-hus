@@ -400,3 +400,15 @@ class TestSinValorFacturado:
     def test_con_valor_facturado_sigue_igual(self):
         p = _prompt(N10, "CO0801", "POLICIA NACIONAL", fecha=None, valor_facturado="$ 700.000")
         assert "«…FACTURADO A [VALOR FACT].»" in p
+
+    def test_el_renglon_vacio_dice_que_no_se_iguale_a_lo_objetado(self):
+        """Fuera del molde de cuando falta la fecha, el de SYSTEM_BASE también pide
+        «FACTURADO A [VALOR FACT]»: N17-3 escribió «FACTURADO DE $1.234.500», que
+        es lo objetado. El renglón vacío lo dice."""
+        b1 = _bloque_1(_prompt(N17, "TA0801", "COMPENSAR"))
+        assert "• Valor facturado   : — (no está en los datos" in b1
+        assert "ni lo iguales a lo objetado" in b1
+
+    def test_el_renglon_con_valor_sigue_igual(self):
+        b1 = _bloque_1(_prompt(N17, "TA0801", "COMPENSAR", valor_facturado="$1.300.000"))
+        assert "• Valor facturado   : $1.300.000\n" in b1
