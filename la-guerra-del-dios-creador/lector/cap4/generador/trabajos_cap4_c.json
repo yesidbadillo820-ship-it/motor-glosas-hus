@@ -97,5 +97,22 @@
   "control_image": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/gen/mapas/mapa_p4.2r_depth.png",
   "control_scale": 0.4,
   "control_end": 0.45
+ },
+ {
+  "id": "c04_p5.3r",
+  "prompt": "2boys, 2girls, safe, scenery, (a colossal translucent wall of rippling light rising from the ground and stretching across the entire horizon from left to right:1.4), like a sheer silk curtain, wavy folds, shimmering, glowing, the land faintly visible through it, faint light reflected on the ground, dust drifting in the air, distant low hills on both sides, eerie, silent, vast, (four tiny figures standing before it, seen from behind:1.1), pale barren land, bleached cracked earth, flat plain, dusky sky, day, pale daylight, very wide shot, (monochrome:1.2), (greyscale:1.2), manga, comic, screentones, hatching \\(texture\\), crosshatching, ink \\(medium\\), traditional media, dark fantasy manga style, seinen illustration, dramatic chiaroscuro lighting, heavy ink shading, detailed linework, cinematic composition, high contrast",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry, extra fingers, fused fingers, extra limbs, deformed face, mutated, jpeg artifacts, out of focus, 3d render, photorealistic, chibi, moe, cute, bright saturated colors, modern clothing, modern background, nsfw, explicit, child, aged down, speech bubble, multiple views, logo, close-up, detailed face, looking at viewer, aurora, horns, horned helmet, viking, power armor, sci-fi, mecha, color, colorful, partially colored, spot color, stars, starry sky, comic panels, panel border, split screen, inset, multiple panels, border, light beam, pillar of light, planet, moon, sphere, dome",
+  "width": 1216,
+  "height": 832,
+  "seeds": [
+   5254,
+   5255,
+   5256
+  ],
+  "out_dir": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/arte/c04_p5.3",
+  "nota": "Reintento de p5.3 (el Velo del Edén). Tanda a (5251-5253): la cortina salió como un rayo de luz que baja del cielo o como un planeta; ninguna la tiene de lado a lado del horizonte. Ahora con un mapa (gen/mapas/mapa_p5.3r.py: una pared altísima que cruza todo el fondo y los cuatro delante), la cortina descrita como una pared de luz translúcida que sube del suelo, y rayo, columna de luz, planeta, luna, esfera y cúpula al negativo. Provisional: 5251.",
+  "control_image": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/gen/mapas/mapa_p5.3r_depth.png",
+  "control_scale": 0.4,
+  "control_end": 0.45
  }
 ]

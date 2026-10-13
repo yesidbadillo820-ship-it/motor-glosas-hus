@@ -161,6 +161,28 @@ reintento(
     control_end=0.45,
 )
 
+# p5.3 — el Velo del Edén (paisaje; el Velo aparece aquí por primera vez y vuelve en seis viñetas).
+# Tanda a (5251-5253): «vertical curtain of energy» salió como un rayo de luz que baja del cielo (5251,
+# 5252) o como un planeta enorme (5253); ninguna tiene la cortina de lado a lado del horizonte. Va con
+# un mapa (mapa_p5.3r.py: una pared altísima a 40 m que cruza todo el fondo, con una franja de cielo
+# arriba, y los cuatro delante), la cortina descrita como una pared de luz que sube del suelo y se ve a
+# través, y rayo de luz, columna de luz, planeta, luna, esfera y cúpula al negativo. Provisional: 5251.
+reintento(
+    "p5.3",
+    [5254, 5255, 5256],
+    "Reintento de p5.3 (el Velo del Edén). Tanda a (5251-5253): la cortina salió como un rayo de luz que baja del cielo o como un planeta; ninguna la tiene de lado a lado del horizonte. Ahora con un mapa (gen/mapas/mapa_p5.3r.py: una pared altísima que cruza todo el fondo y los cuatro delante), la cortina descrita como una pared de luz translúcida que sube del suelo, y rayo, columna de luz, planeta, luna, esfera y cúpula al negativo. Provisional: 5251.",
+    cambiar=[
+        (
+            "(a vertical curtain of translucent energy stretching across the whole horizon:1.4), rippling, wavy, shimmering, glowing,",
+            "(a colossal translucent wall of rippling light rising from the ground and stretching across the entire horizon from left to right:1.4), like a sheer silk curtain, wavy folds, shimmering, glowing, the land faintly visible through it,",
+        ),
+    ],
+    negativo_mas="light beam, pillar of light, planet, moon, sphere, dome",
+    control_image=os.path.join(AQUI, "gen", "mapas", "mapa_p5.3r_depth.png"),
+    control_scale=0.4,
+    control_end=0.45,
+)
+
 json.dump(
     R,
     open(os.path.join(AQUI, "gen", "trabajos_cap4_c.json"), "w", encoding="utf-8"),

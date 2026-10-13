@@ -1426,6 +1426,32 @@ las 14 páginas armada.**
   - Los sonidos los arma el lector hasta que el autor escoja grabaciones de oído.
   - De fondo, el viento de siempre.
 
+**13-10-2026, 06:50 a 13:30: capítulo 4, páginas 5 y 6.**
+- **Escogidas:**
+  - Alejandro rompe el silencio (5.1, s5233).
+  - Juana pregunta por la otra parte (5.2, s5241): mira de lado, sin juzgar, y deja libre la mitad
+    izquierda para la respuesta larga de Alejandro.
+  - El Olimpo Suspendido (6.1, s5263): una roca flotante entre columnas griegas.
+  - Leónidas en voz baja (6.2, s5272): mira hacia arriba con la mano en la lanza.
+  - Alejandro y el trono del cielo (6.3, s5283).
+- **Provisional, con reintento: el Velo del Edén (5.3).** La IA leyó «cortina vertical de energía»
+  como un rayo de luz que baja del cielo, o dibujó un planeta. El reintento lleva un mapa con una
+  pared altísima que cruza todo el fondo y la cortina descrita de otra manera. Importa porque el Velo
+  vuelve en seis viñetas más.
+  - En 6.2 el Velo de fondo salió bien, como luz ondulante. Por eso no se tocaron las demás viñetas
+    con el Velo (7.3, 8.1, 11.3, 12.1, 13.3), que van como algo que se cruza o que está detrás. La
+    13.3 repite la frase «de lado a lado del horizonte»: hay que mirarla con cuidado cuando salga.
+- **El montaje aparece también en los paisajes:** una de las tres de 6.1 salió en cuatro recuadros, y
+  una de 5.1 con una cara fantasmal grande, aunque las dos llevaban el arreglo en el negativo. Van dos
+  de cada tres sanas, así que por ahora alcanza con escoger otra.
+- **Maqueta:**
+  - La página 5 son tres franjas a lo ancho: Alejandro, Juana de cerca y el Velo.
+  - En la 6, el Olimpo va en una columna alta a la izquierda; Leónidas (en globo de murmullo) y
+    Alejandro (en nubes de pensamiento) van a la derecha.
+  - Las seis primeras páginas dan 0 avisos.
+- **Un reinicio de la sesión a las 12:46:** el generador siguió. Solo se cayó el vigilante, que se
+  volvió a armar.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1651,4 +1677,9 @@ las 14 páginas armada.**
     `generador/reintentos_cap4.py` y `trabajos_cap4_c.json` (reintentos 4.1r y 4.2r), `README.md`.
   - Nuevos: `generador/mapas/mapa_p4.1r.py` y `mapa_p4.2r.py` (con sus webp), y `viva/`
     (`puesta_en_escena.py` y `sonidos/` con el viento y sus créditos).
+- 13-10, 13:30: `lector/cap4/`.
+  - Cambian `maqueta/taller/armar_maqueta_cap4.py` (páginas 5 y 6) y `decisiones_vinetas.json`.
+  - Cambian `generador/reintentos_cap4.py` y `trabajos_cap4_c.json` (el reintento 5.3r).
+  - Nuevos `generador/mapas/mapa_p5.3r.py` y su webp.
+  - Cambia `README.md`.
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

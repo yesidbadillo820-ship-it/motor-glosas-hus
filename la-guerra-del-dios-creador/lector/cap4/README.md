@@ -21,20 +21,20 @@ estrecho, y Zeus declara la guerra abierta.
   (11.2) y los cuatro junto al mojón (13.3).
 - **El dibujo empezó el 12-10-2026 a las 16:40:** la tanda a son 120 candidatas, unas 42 horas.
   Después vienen la tanda b (Zeus) y los reintentos.
-- **Escogidas hasta ahora** (13-10, 06:50): 1.3, 2.1, 2.2, 2.3, 3.2, 3.3, 4.1, 4.2, 4.3 y 14.2. Las
-  de 4.1 y 4.2 son provisionales: tienen reintento. Van a reintento 1.1, 1.2, 3.1, 4.1 y 4.2
+- **Escogidas hasta ahora** (13-10, 13:30): 16 de 42, de 1.3 a 6.3 y 14.2. Las de 4.1, 4.2 y 5.3 son
+  provisionales: tienen reintento. Van a reintento 1.1, 1.2, 3.1, 4.1, 4.2 y 5.3
   (`generador/reintentos_cap4.py`, tanda c, que se dibuja al final). La razón de cada una está en
   `decisiones_vinetas.json`.
 - **Adelantado mientras se dibuja:**
   - las ocho onomatopeyas, a pincel (`maqueta/sfx_cap4.json`, de `maqueta/taller/sfx_cap4.py`);
   - el retoque del mapa de Tobías en la piel (`generador/acabado/mapa_piel.py`), probado sobre una
     piel de prueba; se aplica cuando salga el reintento de 1.2;
-  - el armador de la maqueta (`maqueta/taller/armar_maqueta_cap4.py`), con las páginas 1 a 4. Con
-    `--parcial` deja pasar las páginas que faltan. Las cuatro dan 0 avisos en
+  - el armador de la maqueta (`maqueta/taller/armar_maqueta_cap4.py`), con las páginas 1 a 6. Con
+    `--parcial` deja pasar las páginas que faltan. Las seis dan 0 avisos en
     `componer.py --revisar`; en la 1 y la 3 quedan recuadros grises donde falta la imagen;
   - la puesta en escena de la versión viva (`viva/puesta_en_escena.py`): qué golpes sacuden fuerte,
     los sonidos y el viento de fondo; los efectos de cada viñeta se agregan a medida que se escogen.
-- **Falta:** escoger el resto de las viñetas, las páginas 5 a 14, la versión viva y sus pruebas.
+- **Falta:** escoger el resto de las viñetas, las páginas 7 a 14, la versión viva y sus pruebas.
 
 ## Qué hay en esta carpeta
 

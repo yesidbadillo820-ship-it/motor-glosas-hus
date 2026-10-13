@@ -487,6 +487,132 @@ def paginas():
             ),
         ],
     )
+    # PÁGINA 5 — Alejandro rompe el silencio; Juana pregunta por la otra parte; el Velo del Edén
+    x0, xm, xm2, x1 = cols(5)
+    P[5] = dict(
+        nota="Tres franjas a lo ancho, a sangre por fuera: Alejandro caminando (arriba, también a sangre por arriba), Juana de cerca con la respuesta larga de Alejandro, y el Velo del Edén (abajo, también a sangre por abajo).",
+        vinetas=[
+            dict(
+                id="p5.1",
+                marco=R(x0, 0, W, 700),
+                sangra=["arriba", "derecha"],
+                foco=[0.5, 0.38],
+                recorte_minimo=0.65,
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.66, 0.36],
+                        "Espartaco no se equivoca del todo, ¿sabe? Esas llanuras las reclamé en vida, en un imperio que ya no existe.",
+                        cola=[0.47, 0.5],
+                        ancho=400,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.79, 0.72],
+                        "Una parte de mí quiere volver a pisarlas como algo suyo.",
+                        ancho=300,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5233: Alejandro a la izquierda, la cara entre 0,22 y 0,48 de alto; a la derecha, el fondo claro y una figura borrosa que camina a su lado. Los dos globos van a la derecha, sobre el fondo.",
+                no_tapar=[medida("cara de Alejandro", 0.33, 0.36, 0.13, 0.15)],
+            ),
+            dict(
+                id="p5.2",
+                marco=R(x0, 748, W, 1500),
+                sangra=["derecha"],
+                foco=[0.5, 0.4],
+                recorte_minimo=0.33,
+                globos=[
+                    g("dialogo", 0, [0.86, 0.17], cola=[0.66, 0.5], ancho=200),
+                    g(
+                        "dialogo",
+                        1,
+                        [0.2, 0.36],
+                        "La otra parte sabe que si no las sostenemos, los diecinueve que se quedaron atrás no tienen ni un solo palmo de tierra fuera de un círculo de tiza.",
+                        cola=[0.0, 0.3],
+                        fuera=True,
+                        ancho=380,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        1,
+                        [0.2, 0.8],
+                        "Con eso me basta para caminar hacia allá aunque las dos partes de mí nunca se pongan de acuerdo.",
+                        ancho=380,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5241 en una franja ancha: Juana de cerca, la cara a la derecha del centro; a la izquierda, el blanco con rayas de tinta. Su pregunta va arriba a la derecha; la respuesta de Alejandro, que está fuera del cuadro, va a la izquierda en dos globos, con la cola hacia el borde.",
+                no_tapar=[medida("cara de Juana", 0.57, 0.41, 0.15, 0.1)],
+            ),
+            dict(
+                id="p5.3",
+                marco=R(x0, 1548, W, H),
+                sangra=["derecha", "abajo"],
+                foco=[0.5, 0.55],
+                globos=[g("cartela", 0, [0.05, 0.1], ancla="arriba-izquierda", ancho=400)],
+                nota="Imagen 5251 (provisional: hay reintento, p5.3r): la llanura enorme bajo un cielo que se curva, un rayo de luz en el centro y dos figuras de espaldas abajo a la izquierda. La cartela va arriba a la izquierda, en el cielo.",
+                no_tapar=[medida("las figuras", 0.3, 0.8, 0.12, 0.12)],
+            ),
+        ],
+    )
+    # PÁGINA 6 — el Olimpo Suspendido; Leónidas, en voz baja; un trono en el cielo
+    x0, xm, xm2, x1 = cols(6)
+    P[6] = dict(
+        nota="A la izquierda, en una columna alta a sangre por arriba, por fuera y por abajo, el Olimpo Suspendido visto desde abajo; a la derecha, uno sobre otro, Leónidas y Alejandro mirándolo.",
+        vinetas=[
+            dict(
+                id="p6.1",
+                marco=R(0, 0, 920, H),
+                sangra=["arriba", "izquierda", "abajo"],
+                foco=[0.66, 0.5],
+                recorte_minimo=0.65,
+                globos=[g("cartela", 0, [0.2, 0.08], ancla="arriba-izquierda", ancho=420)],
+                nota="Imagen 5263 en una columna alta: se ve la parte derecha, con la roca flotante y las columnas griegas; quedan fuera las figuras chicas del saliente de abajo a la izquierda (Leónidas y Alejandro mirando hacia arriba están en las dos viñetas de al lado). La cartela va arriba, en el cielo entre las columnas.",
+                no_tapar=[medida("la roca flotante", 0.7, 0.41, 0.2, 0.19)],
+            ),
+            dict(
+                id="p6.2",
+                marco=R(944, 150, x1, 1130),
+                foco=[0.42, 0.5],
+                globos=[g("murmullo", 0, [0.33, 0.67], cola=[0.42, 0.4], ancho=230)],
+                nota="Imagen 5272: Leónidas de perfil mirando hacia arriba, la mano en la lanza a la izquierda. Habla en voz baja: globo de murmullo (línea cortada), abajo a la izquierda, en el blanco entre la lanza y el cuerpo.",
+                no_tapar=[medida("cara de Leónidas", 0.42, 0.25, 0.1, 0.11)],
+            ),
+            dict(
+                id="p6.3",
+                marco=R(944, 1178, x1, 2169),
+                foco=[0.55, 0.5],
+                globos=[
+                    g(
+                        "pensamiento",
+                        0,
+                        [0.3, 0.1],
+                        "Un trono en el cielo.",
+                        ancho=200,
+                        parte=1,
+                    ),
+                    g(
+                        "pensamiento",
+                        0,
+                        [0.5, 0.82],
+                        "Nunca me molesté en construir uno tan alto. Debería haberlo hecho.",
+                        ancho=300,
+                        parte=2,
+                    ),
+                ],
+                nota="Imagen 5283: Alejandro de cerca, visto desde abajo, mirando hacia arriba con la luz en la cara. Lo que piensa va en dos nubes de pensamiento: una arriba a la izquierda, sobre el borde oscuro, y otra abajo, sobre la armadura.",
+                no_tapar=[medida("cara de Alejandro", 0.62, 0.38, 0.2, 0.17)],
+            ),
+        ],
+    )
     return P
 
 
@@ -508,8 +634,8 @@ DECISIONES = [
         "que": "El título del capítulo («La Guerra del Dios Creador · Capítulo 4 · El primer frente») va como portadilla en el blanco de abajo a la izquierda, debajo del mapa. No es texto de página del guion. Se puede quitar.",
     },
     {
-        "donde": "p2.3, p3.3",
-        "que": "Para que la página cierre, Alejandro de cerca (p2.3) y Catalina (p3.3) van en una franja ancha: se ve de la frente al pecho y del sombrero a la cintura.",
+        "donde": "p2.3, p3.3, p5.2",
+        "que": "Para que la página cierre, Alejandro de cerca (p2.3), Catalina (p3.3) y Juana de cerca (p5.2) van en una franja ancha: se ve de la frente al pecho, del sombrero a la cintura y de la frente al hombro.",
     },
 ]
 
