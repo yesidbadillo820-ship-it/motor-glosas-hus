@@ -482,6 +482,33 @@ def lo_que_echa_de_menos(texto_glosa: str) -> dict:
     return _por_formula(texto)
 
 
+# Las fórmulas que nombran un documento que falta. «Mayor valor cobrado» y «no
+# está en la cobertura» nombran otra cosa (una tarifa, un plan de beneficios).
+_FORMULAS_DE_DOCUMENTO = frozenset(
+    {
+        "sin el soporte que piden",
+        "no se evidencia",
+        "ausencia o inconsistencia",
+        "falta el documento",
+    }
+)
+
+
+def documento_que_ya_preciso(texto_glosa: str) -> str:
+    """El documento que la entidad dice que falta, con sus palabras, o "".
+
+    13-10-2026 (batería 9c39ebc3, BB-4). Si la glosa ya lo nombra («NO SE
+    ADJUNTA LECTURA DE LA RADIOGRAFIA DE TORAX»), el prompt no le pide a la IA
+    exigirle a la entidad que precise cuál echa de menos: N24-1 escribió «LA
+    ENTIDAD RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO». Lo mismo que lee
+    `lo_que_echa_de_menos`, solo cuando es un documento.
+    """
+    reclamo = lo_que_echa_de_menos(texto_glosa)
+    if reclamo.get("formula") not in _FORMULAS_DE_DOCUMENTO:
+        return ""
+    return _recortada(str(reclamo.get("objeto") or "").strip(), 120)
+
+
 def claves_que_nombra(dictamen: str, reclamo: dict) -> list[str]:
     """Las claves del reclamo que el escrito nombra, por palabra y no por
     pedazo: «INTERNA» no está dentro de «INTERNACIÓN»."""

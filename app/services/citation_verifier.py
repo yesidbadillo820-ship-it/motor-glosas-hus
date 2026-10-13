@@ -2438,6 +2438,19 @@ def _verificar_afirmaciones_documentales(
     except Exception:  # pragma: no cover - sin el extractor no se inventa un fallo
         return
 
+    # 13-10-2026 (batería 9c39ebc3, BB-4): si la glosa ya nombra el documento que
+    # falta, la sugerencia no pide que la entidad lo precise. Va al segundo
+    # intento de la IA, y la orden no puede volver a entrar por aquí. Sin soporte
+    # leído, lo que se tuvo a la vista (`evidencia`) es el texto de la glosa.
+    # Solo se pregunta cuando hay hallazgo: con soportes leídos no lo hay.
+    def _ya_lo_preciso() -> bool:
+        try:
+            from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
+
+            return bool(documento_que_ya_preciso(evidencia or ""))
+        except Exception:  # noqa: BLE001 — sin saberlo, la sugerencia de siempre
+            return False
+
     # 01-10-2026 (aprobado por Yesid): la lista de documentos que la factura
     # «incorpora» (la plantilla SO-G02), sin un solo soporte leído. Antes solo
     # salía de casualidad, por la palabra «REGISTRO» del renglón (VII).
@@ -2456,8 +2469,14 @@ def _verificar_afirmaciones_documentales(
                 ),
                 "sugerencia": (
                     "Diga lo que el hospital sí puede probar —la validación del Ministerio "
-                    "(CUV) acredita la recepción del expediente— y exija a la entidad que "
-                    "precise qué documento y qué folio echa de menos."
+                    "(CUV) acredita la recepción del expediente— y "
+                    + (
+                        "ofrezca por su nombre el documento que la entidad echa de menos: "
+                        "ella ya lo precisó."
+                        if _ya_lo_preciso()
+                        else "exija a la entidad que precise qué documento y qué folio echa "
+                        "de menos."
+                    )
                 ),
             }
         )
@@ -2480,8 +2499,14 @@ def _verificar_afirmaciones_documentales(
             ),
             "sugerencia": (
                 "Adjunte el soporte y vuelva a analizar —así la afirmación queda "
-                "respaldada—, o redacte sin afirmar contenido: pida a la EPS que "
-                "precise qué echa de menos y ofrezca el documento, sin decir qué dice."
+                "respaldada—, o redacte sin afirmar contenido: "
+                + (
+                    "ofrezca por su nombre el documento que la entidad echa de menos (ella "
+                    "ya lo precisó), sin decir qué dice."
+                    if _ya_lo_preciso()
+                    else "pida a la EPS que precise qué echa de menos y ofrezca el documento, "
+                    "sin decir qué dice."
+                )
             ),
         }
     )

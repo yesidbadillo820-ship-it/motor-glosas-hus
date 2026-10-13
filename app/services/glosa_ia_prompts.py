@@ -1653,6 +1653,22 @@ REGLAS:
 """
 )
 
+# 13-10-2026 (batería 9c39ebc3, EF-5): el molde de la carga invertida va
+# aparte para que `get_system_prompt` lo pueda quitar cuando el caso trae la
+# «REGLA DE ESTE CASO»: la entidad ya precisó el cobro doble o la diferencia, y
+# N18-2 lo copió («LA CARGA DE LA PRUEBA DE LA SUPUESTA DUPLICIDAD RECAE EN LA
+# EPS») debajo de la regla que pide verificar el registro.
+_FA_CARGA_INVERTIDA = """3. CARGA DE LA PRUEBA INVERTIDA (cuando la glosa sea por duplicidad y la
+   entidad NO precisa el CUPS, la fecha ni el soporte de la duplicidad):
+   "UNA GLOSA POR FRAGMENTACIÓN/DUPLICIDAD REQUIERE DEMOSTRAR QUE DOS
+   CÓDIGOS FACTURADOS CORRESPONDEN AL MISMO ACTO CLÍNICO — CARGA QUE RECAE
+   EN [PAGADOR] Y QUE NO FUE SATISFECHA EN LA PRESENTE OBJECIÓN".
+"""
+_FA_SIN_CARGA_INVERTIDA = """3. LA ENTIDAD YA PRECISÓ LO QUE OBJETA (este caso trae una «REGLA DE ESTE
+   CASO»): no escribas que la carga de la prueba recae en ella ni que no la
+   satisfizo.
+"""
+
 SYSTEM_FA = (
     SYSTEM_BASE
     + """
@@ -1676,12 +1692,9 @@ ESTRUCTURA OBLIGATORIA (8 movimientos):
    CON INDICACIÓN MÉDICA PROPIA DOCUMENTADA EN LOS INFORMES DE PROCEDIMIENTO".
    Sin esos registros a la vista, no lo escribas.
 
-3. CARGA DE LA PRUEBA INVERTIDA (cuando la glosa sea por duplicidad y la
-   entidad NO precisa el CUPS, la fecha ni el soporte de la duplicidad):
-   "UNA GLOSA POR FRAGMENTACIÓN/DUPLICIDAD REQUIERE DEMOSTRAR QUE DOS
-   CÓDIGOS FACTURADOS CORRESPONDEN AL MISMO ACTO CLÍNICO — CARGA QUE RECAE
-   EN [PAGADOR] Y QUE NO FUE SATISFECHA EN LA PRESENTE OBJECIÓN".
-   SI LA ENTIDAD SÍ LO PRECISA (el mismo CUPS dos veces, el mismo día o la
+"""
+    + _FA_CARGA_INVERTIDA
+    + """   SI LA ENTIDAD SÍ LO PRECISA (el mismo CUPS dos veces, el mismo día o la
    misma hora, un solo informe o lectura) y no tienes los registros de cada
    uno, NO niegues la duplicidad ni escribas «sin duplicidad»: escribe que el
    hospital verificará el registro de cada estudio y que, si se confirma el
@@ -2461,7 +2474,64 @@ def habla_del_regimen_de_salud(texto: str | None) -> bool:
     return bool(frase_del_regimen_de_salud(texto))
 
 
-def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
+# 13-10-2026 (batería 9c39ebc3, EF-5 y BB-4) — LO QUE LA ENTIDAD YA PRECISÓ.
+# La salida aprobada el 30-09 para los soportes («ofrécelo y exige a la entidad
+# que precise cuál echa de menos») va en el aviso de expediente, en el respaldo
+# sin soportes y en la regla 2.ter. No sirve cuando la entidad ya lo precisó:
+# - el cobro doble o la diferencia de cantidades de la «REGLA DE ESTE CASO»
+#   (decisión del 09-10): ahí la salida es la fórmula aprobada, y pedirle que lo
+#   pruebe es justo lo que la regla prohíbe (N18 y N19-3 lo escribieron así);
+# - el documento que la glosa ya nombra («NO SE ADJUNTA LECTURA DE LA
+#   RADIOGRAFIA DE TORAX»): se ofrece por su nombre (N24-1 escribió «LA ENTIDAD
+#   RECLAMA UN SOPORTE QUE NO HA ESPECIFICADO»).
+# En los demás casos el texto queda como estaba.
+_FORMULA_DEL_CASO = "el hospital verificará el registro y que, si se confirma, reconoce ese valor"
+_2TER_PIDE_QUE_PRECISE = (
+    "no escribas que obran en el expediente: ofrécelos y exige a la entidad que precise "
+    "cuál echa de menos"
+)
+_2TER_CON_LA_REGLA = (
+    "no escribas que obran en el expediente: sigue la REGLA DE ESTE CASO (escribe que "
+    + _FORMULA_DEL_CASO
+    + ")"
+)
+_2TER_YA_PRECISO = (
+    "no escribas que obran en el expediente: la entidad ya precisó el documento que echa de "
+    "menos; no le pidas precisarlo ni le pases la carga: ofrécelo por su nombre"
+)
+# La misma orden en la regla 8.septdecies (b), con el art. 57 que N18-2 citó
+# como «CARGA PROBATORIA».
+_8SEPTDECIES_PIDE_QUE_PRECISE = (
+    "(ii) EXIGIR a la entidad que precise QUÉ documento y QUÉ folio echa de menos, porque la "
+    "causal debe ser específica (Res. 2284/2023; Art. 57 Ley 1438/2011)"
+)
+_8SEPTDECIES_CON_LA_REGLA = (
+    "(ii) seguir la REGLA DE ESTE CASO: la entidad ya precisó lo que objeta; no le exijas "
+    "precisarlo ni probarlo"
+)
+_8SEPTDECIES_YA_PRECISO = (
+    "(ii) nombrarlo como lo nombró la entidad: ya precisó el documento que echa de menos, no "
+    "le exijas precisarlo"
+)
+
+
+def _ya_lo_preciso_la_entidad(base: str, regla_del_caso: bool) -> str:
+    """El system prompt sin pedirle a la entidad lo que ya dio (ver arriba)."""
+    if regla_del_caso:
+        base = base.replace(_FA_CARGA_INVERTIDA, _FA_SIN_CARGA_INVERTIDA)
+        base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_CON_LA_REGLA)
+        return base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_CON_LA_REGLA)
+    base = base.replace(_8SEPTDECIES_PIDE_QUE_PRECISE, _8SEPTDECIES_YA_PRECISO)
+    return base.replace(_2TER_PIDE_QUE_PRECISE, _2TER_YA_PRECISO)
+
+
+def get_system_prompt(
+    prefijo: str,
+    eps: str,
+    fecha_hecho=None,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+) -> str:
     """Retorna el system prompt especializado + régimen especial.
 
     **Optimización #2 (token saving)**: este prompt ahora es ESTABLE por
@@ -2473,8 +2543,14 @@ def get_system_prompt(prefijo: str, eps: str, fecha_hecho=None) -> str:
 
     Antes: ~3400 tokens por llamada, cache hit 0% (EPS cambiante).
     Después: ~3000 tokens por llamada, cache hit ≥90% después del warm-up.
+
+    `regla_del_caso` y `documento_que_precisa` (13-10-2026): lo que la entidad
+    ya precisó (ver `_ya_lo_preciso_la_entidad`). El documento no se escribe
+    aquí, para que el prompt siga siendo estable: lo nombra el user prompt.
     """
     base = SYSTEM_MAP.get(prefijo.upper(), SYSTEM_FA)
+    if regla_del_caso or documento_que_precisa:
+        base = _ya_lo_preciso_la_entidad(base, regla_del_caso)
     # La fecha del hecho decide QUÉ contrato aplica (la malla resuelve por
     # vigencia). Sin fecha se asume hoy, que era el comportamiento anterior.
     contrato = get_contrato(eps, fecha_hecho)
@@ -2743,23 +2819,45 @@ def build_contrato_context(eps: str, fecha_factura: str = "") -> str:
 # PDFs sí van adjuntos por vía multimodal en la misma llamada. Esta versión
 # es CONDICIONAL y siempre verdadera: cita solo lo que REALMENTE aparezca,
 # no inventes; sirva o no haya PDFs adjuntos.
+_FALLBACK_CON_LA_CARGA = (
+    ", la normativa y la "
+    "carga de la EPS de especificar y probar su objeción "
+    "(Res. 2284/2023 Anexo Técnico 1, sustituido por el Anexo 1 de la Res. 1885/2024; "
+    "Ley 1438/2011 art. 57)."
+)
+_FALLBACK_PIDE_QUE_PRECISE = "; ofrécelo y exige a la entidad que precise cuál echa de menos."
 FALLBACK_SIN_SOPORTES = (
     "SIN TEXTO OCR DE SOPORTES EN ESTE BLOQUE.\n"
     "⚠ REGLA ANTI-INVENCIÓN (aplica SIEMPRE):\n"
     "1. Si hay PDFs de soportes adjuntos, léelos y cita ÚNICAMENTE folios, "
     "fechas, hallazgos o médicos que APAREZCAN literalmente en ellos.\n"
     "2. Si no hay evidencia clínica a la vista, NO inventes folios ni "
-    "hallazgos: fundamenta en las cláusulas del contrato, la normativa y la "
-    "carga de la EPS de especificar y probar su objeción "
-    "(Res. 2284/2023 Anexo Técnico 1, sustituido por el Anexo 1 de la Res. 1885/2024; "
-    "Ley 1438/2011 art. 57).\n"
+    "hallazgos: fundamenta en las cláusulas del contrato" + _FALLBACK_CON_LA_CARGA + "\n"
     # 09-10-2026 (batería 1775d4c6): decía que la historia clínica y los RIPS
     # «reposan en el archivo institucional», que es justo lo que el freno del
     # final deja NO LISTO cuando el motor no leyó ningún soporte.
     "3. Lo que no leas en un soporte adjunto no lo afirmes: no escribas que la "
     "historia clínica, los RIPS u otro documento reposa, obra o consta en el "
-    "expediente; ofrécelo y exige a la entidad que precise cuál echa de menos."
+    "expediente" + _FALLBACK_PIDE_QUE_PRECISE
 )
+
+
+def fallback_sin_soportes(regla_del_caso: bool = False, documento_que_precisa: str = "") -> str:
+    """El respaldo sin soportes, sin pedirle a la entidad lo que ya precisó
+    (13-10-2026, ver `_ya_lo_preciso_la_entidad`). Sin nada de eso, el de siempre."""
+    if regla_del_caso:
+        return FALLBACK_SIN_SOPORTES.replace(
+            _FALLBACK_CON_LA_CARGA,
+            " y la normativa. No escribas que la entidad debe probar lo que precisa: sigue "
+            "la REGLA DE ESTE CASO.",
+        ).replace(_FALLBACK_PIDE_QUE_PRECISE, f"; escribe que {_FORMULA_DEL_CASO}.")
+    if documento_que_precisa:
+        return FALLBACK_SIN_SOPORTES.replace(_FALLBACK_CON_LA_CARGA, " y la normativa.").replace(
+            _FALLBACK_PIDE_QUE_PRECISE,
+            f". La entidad ya precisó «{documento_que_precisa}»: no le pidas precisarlo ni le "
+            "pases la carga; ofrécelo por su nombre.",
+        )
+    return FALLBACK_SIN_SOPORTES
 
 
 _NOMBRE_TIPO = {
@@ -3241,6 +3339,8 @@ def build_user_prompt(
     es_ratificacion: bool = False,
     sin_soportes: bool = False,
     soportes_en_el_servidor: bool = False,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
 ) -> str:
     """Construye el user prompt estructurado para la IA.
 
@@ -3252,6 +3352,12 @@ def build_user_prompt(
     soportes de la factura aunque su texto no venga en `contexto_pdf` (cargue
     masivo, respuesta automática). Sin texto y sin eso, cuenta como sin
     soportes: ver el comentario al comienzo de la función.
+
+    `regla_del_caso` y `documento_que_precisa` (13-10-2026, batería 9c39ebc3):
+    el caso trae la «REGLA DE ESTE CASO» (cobro doble o diferencia de
+    cantidades), o la glosa ya nombra el documento que falta. El aviso de
+    expediente y el respaldo sin soportes no le piden a la entidad precisar ni
+    probar lo que ya precisó (ver `_ya_lo_preciso_la_entidad`).
 
     Devuelve un prompt en 4 bloques claros:
       1. DATOS DEL CASO (estructurado, listo para usar textualmente)
@@ -4193,7 +4299,11 @@ def build_user_prompt(
         _max_pdf_chars = _env_int("GLOSA_SOPORTES_MAX_CHARS_COMPLEJO", 40000)
     else:
         _max_pdf_chars = _env_int("GLOSA_SOPORTES_MAX_CHARS_SIMPLE", 12000)
-    pdf_texto = contexto_pdf[:_max_pdf_chars].strip() if contexto_pdf else FALLBACK_SIN_SOPORTES
+    pdf_texto = (
+        contexto_pdf[:_max_pdf_chars].strip()
+        if contexto_pdf
+        else fallback_sin_soportes(regla_del_caso, documento_que_precisa)
+    )
 
     # ─── Fase 2 Soportes (jul-2026): gate interactivo de expediente ───
     # El mismo detector determinista del auto-responder avisa DENTRO del
@@ -4224,10 +4334,51 @@ def build_user_prompt(
                 # escribió dos veces seguidas aunque el segundo intento se lo
                 # prohibía. Sin soportes, la salida del aviso de expediente vacío
                 # (aprobada el 30-09): ofrecer el documento y exigir que precisen.
+                # 13-10-2026 (batería 9c39ebc3, EF-5 y BB-4): sin pedirle a la
+                # entidad lo que ya precisó (ver `_ya_lo_preciso_la_entidad`).
+                _regla_2_del_aviso = (
+                    "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
+                    "     del contrato, la normativa y la carga de la EPS de especificar y\n"
+                    "     probar su objeción (Res. 2284/2023 Anexo Técnico 1; Ley 1438 art. 57).\n"
+                )
+                _cierre_de_la_regla_3 = (
+                    "; ofrécelo y exige a la entidad que precise cuál echa de menos.\n"
+                )
+                _regla_4_del_aviso = (
+                    "  4. Exige a la EPS precisar el folio/documento echado de menos, sin\n"
+                    "     aceptar la glosa."
+                )
+                if regla_del_caso:
+                    _regla_2_del_aviso = (
+                        "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
+                        "     del contrato y la normativa. No escribas que la entidad debe probar\n"
+                        "     lo que precisa: sigue la REGLA DE ESTE CASO.\n"
+                    )
+                    _cierre_de_la_regla_3 = (
+                        "; escribe que el hospital\n"
+                        "     verificará el registro y que, si se confirma, reconoce ese valor.\n"
+                    )
+                    _regla_4_del_aviso = (
+                        "  4. La entidad ya precisó lo que objeta: no le exijas precisarlo ni\n"
+                        "     probarlo."
+                    )
+                elif documento_que_precisa:
+                    _regla_2_del_aviso = (
+                        "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
+                        "     del contrato y la normativa.\n"
+                    )
+                    _cierre_de_la_regla_3 = (
+                        f". La entidad ya precisó\n     «{documento_que_precisa}»: no le pidas "
+                        "precisarlo ni le pases la carga;\n     ofrécelo por su nombre.\n"
+                    )
+                    _regla_4_del_aviso = (
+                        f"  4. La entidad ya precisó «{documento_que_precisa}»: no le exijas\n"
+                        "     precisarlo; ofrécelo por su nombre, sin aceptar la glosa."
+                    )
                 _regla_3_del_aviso = (
                     "  3. No tienes ningún soporte de este caso a la vista: no escribas que\n"
                     "     la historia clínica u otro documento reposa, obra o consta en el\n"
-                    "     expediente; ofrécelo y exige a la entidad que precise cuál echa de menos.\n"
+                    "     expediente" + _cierre_de_la_regla_3
                     if sin_soportes
                     else "  3. La historia clínica (Res. 1995/1999) reposa en el archivo\n"
                     "     institucional a disposición de la entidad.\n"
@@ -4243,12 +4394,9 @@ def build_user_prompt(
                     "  1. Cita ÚNICAMENTE folios, fechas, hallazgos o médicos que APAREZCAN\n"
                     "     literalmente en los soportes a la vista (texto OCR o PDF adjunto).\n"
                     "     NO inventes evidencia clínica que no puedas verificar.\n"
-                    "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
-                    "     del contrato, la normativa y la carga de la EPS de especificar y\n"
-                    "     probar su objeción (Res. 2284/2023 Anexo Técnico 1; Ley 1438 art. 57).\n"
+                    + _regla_2_del_aviso
                     + _regla_3_del_aviso
-                    + "  4. Exige a la EPS precisar el folio/documento echado de menos, sin\n"
-                    "     aceptar la glosa."
+                    + _regla_4_del_aviso
                 )
                 # Dedup (fix jul-2026): si el bloque venía vacío, pdf_texto ya
                 # es el FALLBACK — reemplazar, no apilar. Si trae OCR real

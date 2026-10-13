@@ -515,7 +515,12 @@ def el_servidor_tiene_soportes(numero_factura: str | None) -> bool:
         return False
 
 
-def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
+def aviso_de_expediente_vacio(
+    numero_factura: str,
+    hay_documentos: bool,
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+) -> str:
     """El aviso de que la IA no tiene ningún documento del caso, o "".
 
     Solo cuando se sabe: el índice del servidor contestó que la factura no
@@ -524,6 +529,11 @@ def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
     la lectura directa). «Todavía no sé» no es «no hay» (ver
     `GlosaService._soportes_reales`): sin factura, sin índice o con el índice
     a medio armar, no se dice nada.
+
+    `regla_del_caso` y `documento_que_precisa` (13-10-2026, batería 9c39ebc3):
+    lo que la entidad ya precisó —el cobro doble o la diferencia de la «REGLA
+    DE ESTE CASO», o el documento que la glosa nombra— no se le pide precisar
+    (ver `glosa_ia_prompts._ya_lo_preciso_la_entidad`).
     """
     factura = str(numero_factura or "").strip()
     if hay_documentos or not factura:
@@ -541,6 +551,17 @@ def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
             pass
     except Exception:  # noqa: BLE001 — sin índice no se sabe, y no se afirma nada
         return ""
+    ofrecer = "ofrecer el documento y exigirle a la entidad que precise cuál echa de menos"
+    if regla_del_caso:
+        ofrecer = (
+            "escribir que el hospital verificará el registro y que, si se confirma, "
+            "reconoce ese valor"
+        )
+    elif documento_que_precisa:
+        ofrecer = (
+            f"ofrecer «{documento_que_precisa}» por su nombre: la entidad ya lo precisó, así "
+            "que no le pidas precisarlo ni le pases la carga"
+        )
     return (
         f"═══ {TITULO_SIN_SOPORTES} ═══\n"
         f"El motor buscó la factura {factura} en el servidor de radicación y no "
@@ -556,8 +577,7 @@ def aviso_de_expediente_vacio(numero_factura: str, hay_documentos: bool) -> str:
         "la entidad ratifica la glosa.\n"
         "2. Tampoco cierres con «SE ANEXAN: …» nombrando documentos.\n"
         "3. Lo que sí puedes hacer: argumentar con el texto de la glosa, los datos del "
-        "caso y la norma; decir qué exige la norma; ofrecer el documento y exigirle a la "
-        "entidad que precise cuál echa de menos. El motor le avisa al auditor qué "
-        "soporte debe anexar antes de radicar.\n"
+        f"caso y la norma; decir qué exige la norma; {ofrecer}. El motor le avisa al "
+        "auditor qué soporte debe anexar antes de radicar.\n"
         "═══ FIN DEL AVISO ═══\n"
     )

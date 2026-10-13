@@ -11164,13 +11164,23 @@ _RE_SE_FACTURAN_CANTIDAD = re.compile(
     r"(?=\s+Y\s+|\s*[.,;]|\s+-\s+|$)",
     re.IGNORECASE,
 )
+# 13-10-2026 (batería 9c39ebc3, N19-3): cargarle la prueba a la entidad también
+# es negar la diferencia (lo prohíbe el punto 1 de la regla del caso). El freno
+# pedía «ENTIDAD» pegada al verbo, y «LA ENTIDAD PAGADORA NO HA SUSTENTADO CON
+# DOCUMENTOS VÁLIDOS LA ALEGADA DISCREPANCIA» salió LISTO. Ahora ve también
+# «ENTIDAD PAGADORA / RESPONSABLE DEL PAGO», «DEBE PROPORCIONAR PRUEBAS», el
+# pretérito («NO SUSTENTÓ») y «SIN QUE LA ENTIDAD PRESENTE…» (b941 N19-1). Solo
+# marca; no cambia el escrito.
+_QUIEN_GLOSA = r"(?:EPS|ENTIDAD(?:\s+PAGADORA|\s+RESPONSABLE\s+DEL?\s+PAGO)?|AUDITOR[IÍ]A)"
 _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"\bNO\s+(?:PRESENTA|EXISTE|HAY|SE\s+(?:PRESENTA|EVIDENCIA|CONFIGURA))\s+"
     r"(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bSIN\s+(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b"
-    r"|\b(?:EPS|ENTIDAD|AUDITOR[IÍ]A)\s+(?:DEBE\s+PROBAR|NO\s+HA\s+(?:SUSTENTADO|PRESENTADO|"
-    r"PROBADO|DEMOSTRADO|APORTADO))"
+    rf"|\b{_QUIEN_GLOSA}\s+(?:DEBE\s+(?:PROBAR|DEMOSTRAR|(?:PROPORCIONAR|APORTAR)\s+PRUEBAS?)"
+    r"|NO\s+HA\s+(?:SUSTENTADO|PRESENTADO|PROBADO|DEMOSTRADO|APORTADO)"
+    r"|NO\s+(?:SUSTENT|PRESENT|PROB|DEMOSTR|APORT)[OÓ]\b)"
+    rf"|\bSIN\s+QUE\s+LA\s+{_QUIEN_GLOSA}\s+(?:PRESENTE|APORTE|DEMUESTRE|PRUEBE|SUSTENTE)\b"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
     re.IGNORECASE,
 )
@@ -11231,9 +11241,11 @@ def regla_del_caso_que_decide_el_auditor(texto_glosa: str, codigo: str) -> str:
             "un solo informe. Si es cierto, defenderlo es pedir plata que no se debe; si "
             "no lo es, lo prueba el registro de cada estudio. Eso lo decide el auditor.\n"
             "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
+            # 13-10-2026 (batería 9c39ebc3, N18): «ni que la entidad debe probarla»,
+            # como en la de cantidades; los tres escritos le cargaron la prueba.
             "1. Si no tienes a la vista el registro de cada estudio, no niegues la "
-            "duplicidad: no escribas «sin duplicidad», «eventos independientes» ni que lo "
-            "que afirma la entidad «no se ajusta».\n"
+            "duplicidad: no escribas «sin duplicidad», «eventos independientes», que lo "
+            "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
             "2. Sin ese registro, escribe que el hospital verificará el registro de cada "
             "estudio y que, si se confirma el doble cobro, reconoce ese valor. Si lo tienes "
             "a la vista, nómbralo con su folio.\n"
@@ -13638,13 +13650,44 @@ class GlosaService:
             # La nota de «Revisado» cuando salió del RIPS se agrega al armar el
             # resultado, para que salga por todos los caminos.
             _fecha_hecho = _fecha_servicio
+            # 13-10-2026 (batería 9c39ebc3, EF-5 y BB-4) — LO QUE LA ENTIDAD YA
+            # PRECISÓ, ANTES DE ARMAR EL PROMPT. Con la regla del caso (cobro doble
+            # o diferencia de cantidades) el prompt dejaba de pedir que se negara,
+            # pero seguía mandando «la carga de la EPS de especificar y probar su
+            # objeción» y «sin aceptar la glosa», y N18 y N19-3 lo escribieron. Y
+            # con el documento que la glosa ya nombra, le pedía exigirle a la
+            # entidad que precisara cuál echa de menos. Son datos del caso, que
+            # reciben el system prompt, el aviso de expediente vacío y el user
+            # prompt. La regla, en las mismas condiciones del aviso «LO DECIDE EL
+            # AUDITOR» del final: en una defensa, sin lo que ya escribió el auditor.
+            _regla_auditor = ""
+            if modo_resp == "defender" and not _parcial:
+                try:
+                    # Lo que le toca a este código (`texto_ia`): con varias causales,
+                    # el cobro doble de otra va en la sección de esa otra.
+                    _regla_auditor = regla_del_caso_que_decide_el_auditor(
+                        texto_ia or "", str(codigo_det or "")
+                    )
+                except Exception as _e_ra:
+                    logger.debug(f"[COBRO-DOBLE/CANTIDADES] regla no calculada: {_e_ra}")
+            _documento_precisado = ""
+            try:
+                from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
+
+                _documento_precisado = documento_que_ya_preciso(texto_ia or "")
+            except Exception as _e_dp:
+                logger.debug(f"[LO-QUE-PIDEN] documento no leído: {_e_dp}")
             if modo_resp == "auditoria_previa":
                 from app.services.glosa_ia_prompts import get_system_prompt_auditoria
 
                 system_prompt = get_system_prompt_auditoria(eps=data.eps, fecha_hecho=_fecha_hecho)
             else:
                 system_prompt = get_system_prompt(
-                    prefijo=prefijo, eps=data.eps, fecha_hecho=_fecha_hecho
+                    prefijo=prefijo,
+                    eps=data.eps,
+                    fecha_hecho=_fecha_hecho,
+                    regla_del_caso=bool(_regla_auditor),
+                    documento_que_precisa=_documento_precisado,
                 )
             # Fase 3: inyectar contexto de tarifa oficial si es TA con CUPS
             # conocido. Le da a la IA el valor EXACTO publicado (Res. 124/2026
@@ -13993,6 +14036,8 @@ class GlosaService:
                     str(getattr(data, "numero_factura", "") or ""),
                     hay_documentos=bool((contexto_pdf or "").strip())
                     or bool(pdfs_raw_para_multimodal),
+                    regla_del_caso=bool(_regla_auditor),
+                    documento_que_precisa=_documento_precisado,
                 )
                 if _aviso_expediente_vacio:
                     system_prompt = system_prompt + "\n\n" + _aviso_expediente_vacio
@@ -14005,18 +14050,10 @@ class GlosaService:
 
             # 09-10-2026 (batería 1775d4c6) — EL COBRO DOBLE Y LAS CANTIDADES, TAMBIÉN
             # A LA IA. Las mismas condiciones del aviso «LO DECIDE EL AUDITOR» del
-            # final: en una defensa, sin lo que ya escribió el auditor.
-            if modo_resp == "defender" and not _parcial:
-                try:
-                    # Lo que le toca a este código (`texto_ia`): con varias causales,
-                    # el cobro doble de otra va en la sección de esa otra.
-                    _regla_auditor = regla_del_caso_que_decide_el_auditor(
-                        texto_ia or "", str(codigo_det or "")
-                    )
-                    if _regla_auditor:
-                        system_prompt = system_prompt + "\n\n" + _regla_auditor
-                except Exception as _e_ra:
-                    logger.debug(f"[COBRO-DOBLE/CANTIDADES] regla no inyectada: {_e_ra}")
+            # final: en una defensa, sin lo que ya escribió el auditor (se calcula
+            # arriba, antes del system prompt).
+            if _regla_auditor:
+                system_prompt = system_prompt + "\n\n" + _regla_auditor
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
@@ -14079,6 +14116,8 @@ class GlosaService:
                 es_ratificacion=es_ratificacion,
                 sin_soportes=bool(_aviso_expediente_vacio),
                 soportes_en_el_servidor=not tiene_pdf and not _sin_soporte_alguno,
+                regla_del_caso=bool(_regla_auditor),
+                documento_que_precisa=_documento_precisado,
             )
             # 09-10-2026: la instrucción multi-código del principal (vacía si lee
             # la glosa entera; ver `texto_ia`).
