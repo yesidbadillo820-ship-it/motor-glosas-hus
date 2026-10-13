@@ -156,7 +156,15 @@ class TestElPrompt:
         assert TEXTO_DEL_168 not in _prompt(TARIFA, "TA0801", "FAMISANAR EPS")
 
     def test_el_aviso_multiconcepto_no_lo_ofrece_sin_urgencia(self):
-        prompt = _prompt(AU0602, "AU0602")
+        # 13-10-2026 (batería 9c39ebc3, MEN-6): el renglón del AU0602 solo ya
+        # no saca el aviso multi-concepto. Su «SOPORTES» era de la definición
+        # del Manual que la entidad pega después del código, no una segunda
+        # objeción. Para seguir probando lo mismo —el aviso sin urgencias no
+        # ofrece el 168— se le pone una segunda objeción de verdad.
+        assert "GLOSA MULTI-CONCEPTO" not in _prompt(AU0602, "AU0602")
+        texto = AU0602 + " ADEMÁS NO SE ANEXA LA HISTORIA CLÍNICA COMO SOPORTE."
+        assert not el_art_168_viene_al_caso(texto)
+        prompt = _prompt(texto, "AU0602")
         assert "GLOSA MULTI-CONCEPTO" in prompt  # autorizados + soportes
         assert "AUTORIZACION=Art. 168" not in prompt
 

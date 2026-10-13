@@ -2154,7 +2154,7 @@ _FORMA_CUM = re.compile(r"^\d{4,9}-\d{1,3}$")
 _FORMA_CUPS = re.compile(r"^[0-9A-Z]{6}(?:[A-Z]\d{0,2}|-\d{2})?$", re.IGNORECASE)
 
 
-def _verificar_cups(texto: str, issues: list[dict]) -> None:
+def _verificar_cups(texto: str, issues: list[dict], evidencia: Optional[str] = None) -> None:
     """Marca los CUPS que el dictamen cita y no existen en el catálogo.
 
     Caso real 19-08-2026, factura HUS468334: el dictamen decía «Servicio
@@ -2166,17 +2166,30 @@ def _verificar_cups(texto: str, issues: list[dict]) -> None:
     Un CUPS es de lo primero que la EPS cruza contra su sistema. Uno inventado
     en un documento radicado tumba la defensa entera, aunque el argumento
     jurídico sea correcto.
+
+    13-10-2026 (batería 9c39ebc3, N12-2): el CUPS que la entidad escribió en
+    el renglón de su propia glosa existe para ella, aunque la tabla del motor
+    no lo traiga (el 895100). `evidencia` trae el texto de la glosa; de ahí sale
+    ese código, y solo ese (`cups_que_escribio_la_entidad`).
     """
     try:
         from app.services.cups_soat_service import buscar_cups, descripcion_cups
     except Exception:  # pragma: no cover - sin catálogo no se inventa un fallo
         return
+    try:
+        from app.utils.parsers_glosa import cups_que_escribio_la_entidad
+
+        del_renglon = cups_que_escribio_la_entidad(evidencia or "")
+    except Exception:  # pragma: no cover - sin el renglón, se revisa como siempre
+        del_renglon = ""
 
     revisados: set[str] = set()
     for cups in PAT_CUPS.findall(texto or ""):
         if cups in revisados:
             continue
         revisados.add(cups)
+        if del_renglon and cups.upper() == del_renglon:
+            continue
         try:
             existe = bool(descripcion_cups(cups)) or bool(buscar_cups(cups, limite=1))
         except Exception:  # pragma: no cover
@@ -3557,7 +3570,7 @@ def verificar_citas(
             )
 
     # 6. Códigos CUPS que no existen en el catálogo oficial.
-    _verificar_cups(texto, issues)
+    _verificar_cups(texto, issues, evidencia)
     total_citas += len(PAT_CUPS.findall(texto))
 
     # 7. Folios que el dictamen afirma y que no están en el expediente leído.

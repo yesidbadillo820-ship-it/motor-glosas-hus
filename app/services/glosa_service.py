@@ -22,7 +22,7 @@ from app.services.citation_verifier import CITA_DE_CLAUSULA
 from app.services import grabadora_glosas as _grab
 from app.models.schemas import GlosaInput, GlosaResult
 from app.core.logging_utils import logger
-from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto
+from app.utils.parsers_glosa import _servicio_del_renglon_del_concepto, tiene_forma_de_cups
 
 
 class IANoDisponibleError(RuntimeError):
@@ -890,6 +890,31 @@ _EPS_PALABRAS_NO_NOMBRE: frozenset[str] = frozenset(
         "RECONOCERÁN",
         "RECONOZCAN",
         "RECONOZCA",
+        # 13-10-2026 (batería 9c39ebc3, N16-3): «LA EPS RECONOCE SOLO $45.000»
+        # salía «LA ENTIDAD PAGADORA SOLO $45.000», sin verbo. «SOLO» no es
+        # artículo ni preposición, así que la guarda del 07-10 no lo salvaba.
+        "RECONOCE",
+        "RECONOCEN",
+        "RECONOCIÓ",
+        "RECONOCIO",
+        "RECONOCIERON",
+        "PAGA",
+        "PAGAN",
+        "PAGÓ",
+        "PAGO",
+        "PAGARON",
+        "ACEPTA",
+        "ACEPTAN",
+        "ACEPTÓ",
+        "ACEPTO",
+        "GLOSA",
+        "GLOSAN",
+        "GLOSÓ",
+        "GLOSO",
+        "LIQUIDA",
+        "LIQUIDAN",
+        "LIQUIDÓ",
+        "LIQUIDO",
         "PAGAR",
         "PAGARA",
         "PAGARÁ",
@@ -972,6 +997,11 @@ _EPS_PALABRAS_NO_NOMBRE: frozenset[str] = frozenset(
         "LEGALMENTE",
         "UNILATERALMENTE",
         "EXPRESAMENTE",
+        # «LA EPS SOLO RECONOCE $45.000» perdía el «SOLO» (13-10-2026).
+        "SOLO",
+        "SÓLO",
+        "UNICAMENTE",
+        "ÚNICAMENTE",
         "OBLIGADAS",
         "OBLIGADA",
         "OBLIGADOS",
@@ -3899,7 +3929,11 @@ _RE_AFIRMA_CONFORMIDAD_TARIFARIA = re.compile(
     r"(?<!\bNO\s)(?<!\bNI\s)(?<!TAMPOCO\s)(?<!NUNCA\s)(?:"
     + _VERBO_DE_CONFORMIDAD
     + r"|CONFORME\s+AL?\b"
-    r"|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N))"
+    r"|SE\s+(?:REALIZ|FACTUR|LIQUID)\S*\s+(?:BAJO|AL?|CON|SEG[ÚU]N)"
+    # 13-10-2026 (batería 9c39ebc3, N22-3): el participio solo, sin «SE»:
+    # «CUPS 871121, FACTURADO SEGÚN LA TARIFA SOAT UVB VIGENTE MENOS 5%». Afirma
+    # lo mismo que «QUE SE FACTURÓ SEGÚN…», que el freno sí veía.
+    r"|(?:SE\s+)?(?:FACTURAD|LIQUIDAD)[OA]S?\s+(?:SEG[ÚU]N|CONFORME\s+AL?|BAJO|CON)\b)"
     r"(?:\W+\w+){0,6}?\W*TARIFA"
     # El sujeto primero, sin cruzar el punto ni la coma, y sin una negación en
     # medio. Con la coma llegaba de la causal a la frase siguiente: «…DIFERENCIA
@@ -5531,6 +5565,7 @@ def _normalizar_codigo_dictamen(
     codigo_real: str,
     codigos_validos: "Optional[list[str]]" = None,
     rotulados: "Optional[list[str]]" = None,
+    codigo_del_renglon: "Optional[str]" = None,
 ) -> str:
     """Si el dictamen menciona un código distinto del real, corrige.
 
@@ -5546,6 +5581,11 @@ def _normalizar_codigo_dictamen(
     dejó escritos como «código» porque nombran el servicio. Se respetan ahí;
     si la IA los puso como código DE LA GLOSA («LA GLOSA CÓDIGO 2230»), se
     corrigen como siempre.
+
+    `codigo_del_renglon`: el código del renglón de la glosa. Si tiene forma de
+    CUPS, nombra el servicio igual que los rotulados (13-10-2026, N12-2: «CON
+    CÓDIGO 895100» se cambiaba por la causal y la última milla lo borraba,
+    porque la tabla del motor no trae ese CUPS).
     """
     if not texto or not codigo_real or codigo_real.strip().upper() in {"N/A", ""}:
         return texto
@@ -5555,6 +5595,8 @@ def _normalizar_codigo_dictamen(
         if c:
             aceptados.add(c.strip().upper())
     del_servicio = {c.strip().upper() for c in rotulados or [] if c}
+    if tiene_forma_de_cups(codigo_del_renglon or ""):
+        del_servicio.add(str(codigo_del_renglon).strip().upper())
     n_sub = 0
 
     def _sub(m: "re.Match[str]") -> str:
@@ -6660,7 +6702,12 @@ def _afirmacion_financiera_del_modelo(argumento: str, respaldo: str = "") -> lis
 
     def _esta_en(fragmento: str, texto: str) -> bool:
         # «SOAT -1» no está en «SOAT -15 %»: si termina en número, ahí se acaba.
-        return bool(re.search(re.escape(fragmento) + r"(?![\d.,])", texto))
+        # 13-10-2026 (batería 9c39ebc3, N12-2): la coma o el punto que cierran
+        # la frase sí lo dejan pasar. La ficha dice «SOAT -15%, TARIFAS
+        # INSTITUCIONALES…», y el aviso acusaba a la IA de inventar el dato del
+        # propio motor. Solo corta si después de la coma viene otro dígito
+        # («SOAT -1» frente a «SOAT -1,5%»).
+        return bool(re.search(re.escape(fragmento) + r"(?!\d|[.,]\d)", texto))
 
     resp_up = (respaldo or "").upper()
     resp_compacto = _sin_espacios(respaldo or "")
@@ -6694,16 +6741,25 @@ _RE_CIE10 = re.compile(r"\b([A-TV-Z]\d{2}(?:\.\d{1,2})?)\b")
 _RE_FECHA_DMY = re.compile(r"\b(\d{1,2}/\d{1,2}/\d{4})\b")
 
 
-def _hechos_clinicos_sin_respaldo(argumento: str, contexto_pdf: str) -> list[str]:
+def _hechos_clinicos_sin_respaldo(
+    argumento: str, contexto_pdf: str, lo_que_puso_el_motor: str = ""
+) -> list[str]:
     """Triage, CIE-10 y fechas que el escrito afirma y ningún PDF trae.
 
     Devuelve los datos sin respaldo, para nombrárselos al gestor. No borra:
     quitar una oración clínica a ciegas puede dejar la defensa sin sentido, y
     el gestor sí puede ir a la historia y comprobarlo.
+
+    13-10-2026 (batería 9c39ebc3, N17): `lo_que_puso_el_motor` es el texto que
+    el escrito repite sin haber leído un PDF porque lo escribió el motor —el
+    párrafo de tarifa, la ficha y las fechas de la malla del contrato—. El
+    aviso le decía al auditor que comprobara en la historia clínica el
+    «03/04/2026», que es el fin del contrato CSS009-2024 que el motor escribió
+    en su propio párrafo.
     """
     if not argumento:
         return []
-    ctx = (contexto_pdf or "").upper()
+    ctx = ((contexto_pdf or "") + "\n" + (lo_que_puso_el_motor or "")).upper()
     sin_respaldo: list[str] = []
 
     def _norm_triage(t: str) -> str:
@@ -6728,6 +6784,26 @@ def _hechos_clinicos_sin_respaldo(argumento: str, contexto_pdf: str) -> list[str
         if not any(v in ctx for v in variantes):
             sin_respaldo.append(f"fecha {f}")
     return list(dict.fromkeys(sin_respaldo))[:6]
+
+
+def _fechas_de_la_malla(pagador: str) -> str:
+    """Las fechas de inicio y fin de los contratos del pagador en la malla.
+
+    Son fechas que el motor escribe en su premisa del contrato («CUYO PLAZO
+    CORRIÓ HASTA EL 03/04/2026»), no datos clínicos: no se piden en la
+    historia (13-10-2026, N17). Cadena vacía si la malla no carga.
+    """
+    try:
+        from app.services.malla_contractual import contratos_de
+
+        return " ".join(
+            d.strftime("%d/%m/%Y")
+            for c in contratos_de(pagador or "")
+            for d in (c.desde, c.hasta)
+            if d is not None
+        )
+    except Exception:  # la malla nunca puede tumbar un dictamen
+        return ""
 
 
 def _objecion_de_dinero_sin_resolver(texto_glosa: str, argumento: str) -> bool:
@@ -8385,6 +8461,11 @@ def _neutralizar_cups_sin_respaldo(
         _renglon = _servicio_del_renglon_del_concepto(evidencia or "")
         codigo_del_renglon = _renglon[0] if _renglon else ""
     _codigo_renglon = (codigo_del_renglon or "").upper()
+    # 13-10-2026 (batería 9c39ebc3, N12-2): si ese código tiene forma de CUPS
+    # (895100), es el CUPS con que la entidad glosó, aunque la tabla del motor
+    # no lo traiga: se deja como CUPS y sin aviso. El material y el medicamento
+    # (FMQ0178-5, 1982214-2) siguen como «código», como abajo.
+    _cups_de_la_entidad = _codigo_renglon if tiene_forma_de_cups(_codigo_renglon) else ""
 
     def _llano(codigo: str) -> str:
         return re.sub(r"[\s\-]", "", (codigo or "").upper())
@@ -8411,6 +8492,8 @@ def _neutralizar_cups_sin_respaldo(
             return ""
         if _cups_esta_en_catalogo(codigo):
             return m.group(0)  # es un CUPS de verdad: no se toca
+        if _cups_de_la_entidad and _llano(codigo) == _cups_de_la_entidad:
+            return m.group(0)  # el CUPS que la entidad glosó en su renglón
         # 02-09-2026 — un CUPS tiene 6 dígitos (a veces una letra). Un token con
         # sufijo «-N», o con 7 dígitos o más, no es un CUPS por su sola forma:
         # es una póliza, un radicado o una factura. Se retira la mención entera
@@ -17754,9 +17837,20 @@ class GlosaService:
                 logger.debug(f"[VALOR-DUDOSO] red no aplicada: {_e_vd}")
 
             # 02-09-2026 — TRIAGE, CIE-10 O FECHAS QUE NINGÚN PDF TRAE.
+            # 13-10-2026 (N17): lo que escribió el motor —su párrafo de tarifa,
+            # la ficha y las fechas de la malla— no se le pide al auditor en la
+            # historia clínica.
             try:
+                _ficha_cl = locals().get("_ficha_vig") or {}
+                _lo_del_motor = " ".join(
+                    [
+                        str(locals().get("_parr_tar") or ""),
+                        " ".join(str(v or "") for v in _ficha_cl.values()),
+                        _fechas_de_la_malla(str(getattr(data, "eps", "") or "")),
+                    ]
+                )
                 _clinico = _hechos_clinicos_sin_respaldo(
-                    _solo_texto_argumento(dictamen) or "", contexto_pdf or ""
+                    _solo_texto_argumento(dictamen) or "", contexto_pdf or "", _lo_del_motor
                 )
                 if _clinico:
                     _correcciones.append(
@@ -18429,8 +18523,13 @@ class GlosaService:
                 _codigos_validos = list(codigos_detectados) if codigos_detectados else None
                 # Los códigos que la red de los CUPS dejó como «código» nombran
                 # el servicio: no son la causal mal escrita (24-09-2026, GL-4639).
+                # El CUPS del renglón de la glosa tampoco (13-10-2026, N12-2).
                 _dictamen_cod_ok = _normalizar_codigo_dictamen(
-                    dictamen, codigo_det or "", _codigos_validos, _codigos_rotulados
+                    dictamen,
+                    codigo_det or "",
+                    _codigos_validos,
+                    _codigos_rotulados,
+                    codigo_del_renglon=str(locals().get("_codigo_del_renglon") or ""),
                 )
                 if _dictamen_cod_ok != dictamen:
                     dictamen = _dictamen_cod_ok

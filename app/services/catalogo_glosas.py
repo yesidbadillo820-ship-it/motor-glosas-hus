@@ -13,6 +13,9 @@ TÉRMINOS DE DISPOSITIVOS MÉDICOS NO CORRESPONDEN A LOS AUTORIZADOS».
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 # ─── QUÉ SOPORTE PIDE CADA CAUSAL ────────────────────────────────────────
 # 26-08-2026. Nueve de cada diez dictámenes del lote del 25 afirmaban cosas de
 # la historia clínica sin que hubiera un solo soporte adjunto. El motor avisaba,
@@ -403,6 +406,64 @@ def obtener_concepto(codigo: str) -> str:
         if tipo in CATALOGO_COMPLETO:
             return CATALOGO_COMPLETO[tipo]
     return ""
+
+
+# ─── EL TRAMO DE LA GLOSA QUE SOLO REPITE LA DEFINICIÓN DEL CÓDIGO ──────
+# 13-10-2026 (batería 9c39ebc3, N01, N02, N23). La entidad pega después del
+# código la definición del Manual: «CO0601 - Los dispositivos médicos que vienen
+# relacionados o justificados en los soportes de cobro no están incluidos en la
+# respectiva cobertura - CUPS …». Ese tramo no es una objeción más: es el
+# nombre de la causal. El aviso de glosa multi-concepto leía ahí DISPOSITIVOS y
+# SOPORTES como dos objeciones distintas, y el detector de sub-conceptos lo
+# contaba como un concepto aparte que la IA tenía que refutar.
+#
+# Este catálogo es un RESUMEN, no el texto literal (ver el encabezado), así que
+# no se busca la frase exacta: el tramo que va entre el código y el siguiente
+# « - » se toma por la definición cuando trae la mayoría de las palabras del
+# resumen de ESE código. Si además encadena otra objeción («Y ADEMÁS…»), no es
+# solo la definición y se deja como está.
+_RE_CODIGO_Y_SU_TRAMO = re.compile(
+    r"\b([A-Z]{2}\d{4})\s*[-–—:]\s*((?:(?!\s[-–—]\s)[^\n])+)",
+    re.IGNORECASE,
+)
+_RE_ENCADENA_OTRA_OBJECION = re.compile(
+    r"\b(?:ADEM[ÁA]S|ADICIONALMENTE|ASIMISMO|AS[ÍI]\s+MISMO|TAMBI[ÉE]N|IGUALMENTE|"
+    r"POR\s+OTRA\s+PARTE)\b",
+    re.IGNORECASE,
+)
+_PARTE_DEL_RESUMEN_QUE_BASTA = 0.6
+
+
+def _palabras_que_cuentan(texto: str) -> set[str]:
+    """Las palabras de cinco letras o más, sin tildes y sin la terminación de
+    género y número («PACTADOS» y «PACTADA» quedan en «PACTAD»)."""
+    t = unicodedata.normalize("NFD", (texto or "").upper())
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return {re.sub(r"[AEO]?S?$", "", p) for p in re.findall(r"[A-Z]{5,}", t)}
+
+
+def repite_la_definicion(codigo: str, tramo: str) -> bool:
+    """¿Ese tramo es la definición del Manual para ese código, y nada más?"""
+    resumen = CATALOGO_COMPLETO.get((codigo or "").strip().upper(), "")
+    claves = _palabras_que_cuentan(resumen)
+    if len(claves) < 2 or not tramo or _RE_ENCADENA_OTRA_OBJECION.search(tramo):
+        return False
+    presentes = len(claves & _palabras_que_cuentan(tramo))
+    return presentes / len(claves) >= _PARTE_DEL_RESUMEN_QUE_BASTA
+
+
+def tramos_que_repiten_la_definicion(texto_glosa: str) -> list[str]:
+    """Los tramos del texto que solo repiten la definición de su código.
+
+    Tal como están escritos en el texto, para restarlos antes de buscar
+    objeciones en él. Lista vacía si no hay ninguno.
+    """
+    tramos: list[str] = []
+    for m in _RE_CODIGO_Y_SU_TRAMO.finditer(texto_glosa or ""):
+        tramo = m.group(2).strip(" .,;:-–—")
+        if repite_la_definicion(m.group(1), tramo):
+            tramos.append(tramo)
+    return list(dict.fromkeys(tramos))
 
 
 def pertenece_a_tipo(codigo: str) -> str:

@@ -3615,15 +3615,32 @@ def build_user_prompt(
         ("IN", [r"\bINSUMOS?\b", r"\bDISPOSITIVOS?\b"]),
         ("ME", [r"\bMEDICAMENTOS?\b", r"\bF[ÁA]RMACO(S)?\b"]),
     ]
+    # 13-10-2026 (batería 9c39ebc3, N01 y N02): las palabras no se buscan en la
+    # definición del Manual que la entidad pega después del código. «CO0601 -
+    # Los dispositivos médicos… en los soportes de cobro…» daba DISPOSITIVOS y
+    # SOPORTES como dos objeciones más, y el aviso salía con un solo código.
+    texto_capa3 = texto_up
+    try:
+        from app.services.catalogo_glosas import tramos_que_repiten_la_definicion
+
+        for _tramo_def in tramos_que_repiten_la_definicion(texto_glosa or ""):
+            texto_capa3 = texto_capa3.replace(_tramo_def.upper(), " ")
+    except Exception:  # noqa: BLE001 — sin el catálogo, se busca en todo como antes
+        texto_capa3 = texto_up
     for fam, patrones in KEYWORDS_CONCEPTO:
-        if any(re.search(p, texto_up) for p in patrones):
+        if any(re.search(p, texto_capa3) for p in patrones):
             familias.add(fam)
 
     bloque_multicodigo_str = ""
     if len(familias) >= 2:
         # Mostrar codigos completos si los hubo; si no, los prefijos detectados
-        if codigos_completos:
+        if len(codigos_completos) >= 2:
             etiquetas = codigos_completos
+        elif codigos_completos:
+            # Un solo código y otra objeción en el texto: el (ii) nombra la
+            # familia que se detectó, no «—» (13-10-2026, N01).
+            _fam_del_codigo = {c[:2] for c in codigos_completos}
+            etiquetas = codigos_completos + sorted(familias - _fam_del_codigo)
         else:
             etiquetas = sorted(familias)
         # Etiquetas legibles con el tipo (TARIFAS, SOPORTES, ...)
