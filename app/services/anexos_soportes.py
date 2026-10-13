@@ -622,7 +622,8 @@ def contexto_para_la_ia(
             regla = regla.replace(
                 _PIDE_QUE_PRECISE,
                 f"ofrece «{documento_que_precisa}» por su nombre: la entidad ya lo precisó, "
-                "así que no le pidas precisarlo ni le pases la carga.",
+                # La carga se queda: quitarla es la pregunta P-53, sin decidir.
+                "así que no le pidas precisarlo — probar la ausencia le toca a ella.",
             )
         bloque += regla + "\n"
     return bloque
@@ -878,7 +879,7 @@ def como_corregirlo(hallazgo: dict) -> str:
         f"documentos exigibles» otros que lo dejen por fuera: el {meta['anexo']} de la "
         f"{meta['norma']} lo exige para este servicio. Si está entre los soportes a la vista, "
         "nómbralo; si no, ofrécelo por su nombre: la entidad ya lo precisó, así que no le "
-        "pidas precisarlo ni le pases la carga."
+        "pidas precisarlo."
     )
 
 
@@ -1072,7 +1073,7 @@ def aviso_de_expediente_vacio(
     elif documento_que_precisa:
         ofrecer = (
             f"ofrecer «{documento_que_precisa}» por su nombre: la entidad ya lo precisó, así "
-            "que no le pidas precisarlo ni le pases la carga"
+            "que no le pidas precisarlo"
         )
     return (
         f"═══ {TITULO_SIN_SOPORTES} ═══\n"

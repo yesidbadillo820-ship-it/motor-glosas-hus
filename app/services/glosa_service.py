@@ -230,6 +230,7 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
 
 from app.services.glosa_ia_prompts import (
     build_user_prompt,
+    como_ofrecer_el_soporte,
     el_art_168_viene_al_caso,
     get_system_prompt,
 )
@@ -5083,6 +5084,16 @@ _RE_DIV_SIN_ANIDAR = re.compile(
     r"<div\b[^>]*>(?:(?!<div\b|</div>).)*?</div>",
     re.DOTALL | re.IGNORECASE,
 )
+
+
+def _cambio_el_texto(antes: str, ahora: str) -> bool:
+    """¿El escrito cambió en algo más que espacios o saltos de renglón?
+
+    Revisión en contra del 13-10 (R3-03): la 3.ª revisión de citas corría en 83
+    de 83 escritos, y en 79 lo único distinto eran espacios o la sangría. Eso no
+    cambia ninguna cita. Un espacio que aparece entre dos palabras sí cuenta: el
+    renglón «168DE» y el «168 DE» no son el mismo texto."""
+    return re.sub(r"\s+", " ", antes or "").strip() != re.sub(r"\s+", " ", ahora or "").strip()
 
 
 def _sin_la_voz_del_motor(html: str) -> str:
@@ -15503,6 +15514,8 @@ class GlosaService:
                         texto_glosa=texto_ia,
                         codigos_validos_extra=_codigos_extra_val,
                         evidencia=_evidencia_leida,
+                        documento_que_precisa=_documento_precisado,
+                        regla_del_caso=bool(_regla_auditor),
                     )
                     # 08-10-2026 (decisión de Yesid, «segundo intento con la
                     # lista») — lo grave de la revisión de citas también va al
@@ -15524,6 +15537,8 @@ class GlosaService:
                             eps=str(data.eps or ""),
                             evidencia=_evidencia_leida,
                             documentos_recibidos=_recibidos_ia,
+                            documento_que_precisa=_documento_precisado,
+                            regla_del_caso=bool(_regla_auditor),
                         )
 
                     _defectos.extend(_defectos_de_citas(res_ia))
@@ -15611,8 +15626,15 @@ class GlosaService:
                                         "clínica, la epicrisis o un informe «indica», "
                                         "«registra», «evidencia», «describe», «reporta» o "
                                         "«demuestra» algo. Contesta con lo que sí está en el "
-                                        "caso y pide a la entidad que precise qué soporte echa "
-                                        "de menos."
+                                        "caso y "
+                                        + como_ofrecer_el_soporte(
+                                            bool(_regla_auditor),
+                                            _documento_precisado,
+                                            # Sin «documento y folio»: ver arriba.
+                                            "pide a la entidad que precise qué soporte "
+                                            "echa de menos",
+                                        )
+                                        + "."
                                     ),
                                 }
                             )
@@ -15660,8 +15682,13 @@ class GlosaService:
                                         "sugerencia": (
                                             "No digas que un documento está, reposa, consta o "
                                             "se adjuntó: nadie lo ha visto. Contesta con lo que "
-                                            "sí está en el caso y pide a la entidad que precise "
-                                            "qué soporte y qué folio echa de menos."
+                                            "sí está en el caso y "
+                                            # Lo mismo que el system prompt del caso
+                                            # (revisión en contra del 13-10, N08-1).
+                                            + como_ofrecer_el_soporte(
+                                                bool(_regla_auditor), _documento_precisado
+                                            )
+                                            + "."
                                         ),
                                     }
                                 )
@@ -15977,6 +16004,8 @@ class GlosaService:
                                         texto_glosa=texto_ia,
                                         codigos_validos_extra=_codigos_extra_val,
                                         evidencia=_evidencia_leida,
+                                        documento_que_precisa=_documento_precisado,
+                                        regla_del_caso=bool(_regla_auditor),
                                     )
                                     + _defectos_de_citas(res_retry)
                                     + _defectos_que_bloquean(res_retry)
@@ -18719,9 +18748,8 @@ class GlosaService:
             # la última revisión. Se repite aquí, si el texto cambió, para que la
             # confianza y el porcentaje de abajo lean el reporte al día.
             try:
-                if (
-                    _texto_revisado is not None
-                    and _sin_la_voz_del_motor(dictamen) != _texto_revisado
+                if _texto_revisado is not None and _cambio_el_texto(
+                    _texto_revisado, _sin_la_voz_del_motor(dictamen)
                 ):
                     _texto_revisado = _sin_la_voz_del_motor(dictamen)
                     verif_citas = _vc(
@@ -19724,7 +19752,7 @@ class GlosaService:
             if (
                 isinstance(locals().get("verif_citas"), dict)
                 and locals().get("_texto_revisado") is not None
-                and _sin_la_voz_del_motor(dictamen) != _texto_revisado
+                and _cambio_el_texto(_texto_revisado, _sin_la_voz_del_motor(dictamen))
             ):
                 _texto_revisado = _sin_la_voz_del_motor(dictamen)
                 verif_citas = _vc(

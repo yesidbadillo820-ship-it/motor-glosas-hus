@@ -192,7 +192,9 @@ class TestElPromptSinSoportes:
 
         b = construir_bloque_motivo_eps(GLOSA_N08.upper())
         assert "La EPS dice que faltan" in b
-        assert "ofrécelo" in b and "precise cuál echa de menos" in b
+        # La EPS nombró la orden médica: se ofrece por su nombre, como dice el
+        # system prompt del caso (revisión en contra del 13-10).
+        assert "ofrécelo por su nombre" in b and "precise cuál echa de menos" not in b
         assert "plena prueba" not in b.lower()
         assert "prueba documental idónea" in b
         assert "EN PRIMER LUGAR" not in b

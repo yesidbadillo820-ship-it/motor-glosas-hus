@@ -338,11 +338,25 @@ def bloque_puntos_a_refutar(puntos: dict, parrafo_frente: bool = False) -> str:
         # EL EXPEDIENTE». La salida aprobada el 30-09: ofrecerlo y exigir que la
         # entidad precise cuál echa de menos. Y la historia clínica no es «plena
         # prueba» (regla 8.quaterdecies d): es prueba documental idónea.
+        # Revisión en contra del 13-10: si la EPS ya nombró el documento (no
+        # solo «soportes» o «documentos»), se ofrece por su nombre, como dice el
+        # system prompt del mismo caso; pedirle que precise contradecía al prompt.
+        _nombrados = [
+            doc
+            for doc in puntos["soportes_faltantes"]
+            if not re.match(r"(?:SOPORTE|DOCUMENTO)", doc)
+        ]
+        _ofrecer = (
+            "ofrécelo por su nombre: la entidad ya dijo cuál echa de menos, no le "
+            "pidas precisarlo. "
+            if _nombrados
+            else "ofrécelo y exige a la entidad que precise cuál echa de menos. "
+        )
         partes.append(
             f"  {n}. La EPS dice que faltan: {soportes} — si no tienes ese "
             "documento a la vista, no digas que está en el expediente: "
-            "ofrécelo y exige a la entidad que precise cuál echa de menos. "
-            "Fundamento: Resolución 1995/1999 (la historia clínica como "
+            + _ofrecer
+            + "Fundamento: Resolución 1995/1999 (la historia clínica como "
             "prueba documental idónea), la norma de RIPS vigente al momento "
             "de la prestación (Res. 948/2026; Res. 2275/2023 si el servicio "
             "es anterior al 14-05-2026), y Circular "

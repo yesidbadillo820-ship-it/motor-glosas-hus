@@ -101,14 +101,22 @@ class TestElEscritoNoConfiesaLaGlosa:
 
 
 class TestLaVerdadDelDispensario:
-    def test_nombra_el_contrato_y_su_numero(self):
-        assert "440-DIGSA/DMBUG-2025" in _texto("DISPENSARIO MEDICO")
+    """Desde el 05-10 rige DS-09 (docs/DECISIONES_DEL_AUDITOR.md): en un servicio
+    desde el 31-07-2026 el escrito NO nombra el contrato 440 ni dice hasta cuándo
+    corrió, porque decir que venció le da el argumento a la entidad. Hasta el
+    13-10 estas pruebas pedían lo contrario (el número, «hasta agotar el
+    recurso» y el 30/07/2026), que era la regla del 16-09."""
 
-    def test_dice_que_opera_hasta_agotar_el_recurso(self):
-        assert "HASTA AGOTAR EL RECURSO" in _texto("DISPENSARIO MEDICO")
+    def test_despues_del_plazo_no_nombra_el_contrato(self):
+        assert "440-DIGSA/DMBUG-2025" not in _texto("DISPENSARIO MEDICO")
 
-    def test_dice_hasta_cuando_corrio_el_plazo(self):
-        assert "30/07/2026" in _texto("DISPENSARIO MEDICO")
+    def test_despues_del_plazo_no_dice_hasta_cuando_corrio(self):
+        t = _texto("DISPENSARIO MEDICO")
+        assert "30/07/2026" not in t
+        assert "HASTA AGOTAR EL RECURSO" not in t
+
+    def test_el_eje_es_que_el_pagador_se_contradice(self):
+        assert "NO EXISTE ENTONCES TÍTULO QUE LA HABILITE" in _texto("DISPENSARIO MEDICO")
 
     def test_dice_expresamente_que_no_niega_el_vinculo(self):
         assert "NO SE NIEGA EL VÍNCULO CONTRACTUAL" in _texto("DISPENSARIO MEDICO")

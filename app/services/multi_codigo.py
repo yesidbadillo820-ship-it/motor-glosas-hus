@@ -663,7 +663,11 @@ async def _generar_seccion_codigo(
         logger.info(f"[MULTI-CODIGO] {codigo}: plantilla curada usada (0 tokens)")
         return _wrap_seccion_html(codigo, texto)
 
-    from app.services.glosa_ia_prompts import build_user_prompt, get_system_prompt
+    from app.services.glosa_ia_prompts import (
+        build_user_prompt,
+        como_ofrecer_el_soporte,
+        get_system_prompt,
+    )
 
     # El valor de ESTE código, si el texto lo dice sin ambigüedad. Si no, se
     # queda el de siempre (el de toda la glosa): no se inventa un reparto.
@@ -907,8 +911,9 @@ async def _generar_seccion_codigo(
                         ),
                         "sugerencia": (
                             "No digas que un documento está, reposa, consta o se adjuntó: "
-                            "nadie lo ha visto. Contesta con lo que sí está en el caso y pide "
-                            "a la entidad que precise qué soporte y qué folio echa de menos."
+                            "nadie lo ha visto. Contesta con lo que sí está en el caso y "
+                            + como_ofrecer_el_soporte(bool(_regla), _documento)
+                            + "."
                         ),
                     }
                 ]

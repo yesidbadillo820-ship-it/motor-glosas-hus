@@ -132,6 +132,18 @@ _FIN_ARGUMENTO = re.compile(
 _INICIO_DE_OTRA_SECCION = re.compile(r"═══|ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA", re.IGNORECASE)
 
 
+# El rótulo de la sección de otro código («═══ RESPUESTA AL CÓDIGO SO0801 —
+# SOPORTES ═══ ARGUMENTACIÓN JURÍDICA — CÓDIGO SO0801») es para la pantalla: a
+# DGH llegaba tal cual, con los «═», desde que esas secciones dejaron de
+# perderse (revisión en contra del 13-10, R4-06). Queda «CÓDIGO SO0801:», para
+# que se sepa a qué causal contesta lo que sigue.
+_ROTULO_DE_OTRA_SECCION = re.compile(
+    r"═+\s*RESPUESTA\s+AL\s+C[ÓO]DIGO\s+(?P<codigo>[A-Z]{2}\d{2,4})[^═]*═+\s*"
+    r"(?:ARGUMENTACI[ÓO]N\s+JUR[ÍI]DICA\s*(?:[—–-]\s*C[ÓO]DIGO\s+[A-Z]{2}\d{2,4})?\s*)?",
+    re.IGNORECASE,
+)
+
+
 def _sin_la_tabla_ni_el_pie(txt: str) -> str:
     """Quita la relación de soportes y la nota del pie, sin las secciones de otro código."""
     partes: list[str] = []
@@ -271,6 +283,7 @@ def limpiar_dictamen_para_dgh(dictamen_html: str, glosa: GlosaRecord) -> str:
     # Estrategia 2: quitar 'RELACIÓN DE SOPORTES APORTADOS' y 'Nota: Generado...',
     # cada una hasta la sección del código siguiente (si hay).
     txt = _sin_la_tabla_ni_el_pie(txt)
+    txt = _ROTULO_DE_OTRA_SECCION.sub(lambda m: f" CÓDIGO {m.group('codigo').upper()}: ", txt)
 
     # Remover headers sueltos residuales
     for rx in _HEADERS_BASURA:

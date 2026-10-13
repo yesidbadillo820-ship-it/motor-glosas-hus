@@ -1362,9 +1362,12 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   se hace»)*
 - **MG-06 · Sin contrato que cubra el servicio, la tarifa del hospital es la
   institucional, como referencia.** Con el contrato vencido o sin el CUPS en el
-  anexo, nunca se llama «pactada», ni se escribe «SOAT PLENO» a secas. El motor
-  la rotula «Tarifa de referencia (institucional HUS, no pactada)» y recomienda
-  REVISAR. Lo que la IA recibe del contrato fuera del BLOQUE 1 (las cláusulas,
+  anexo, nunca se llama «pactada». El Manual SOAT rige supletoriamente: el 07-10
+  decidió «SOAT: dejar los dos», y el texto fijo de tarifa sigue diciendo
+  «tarifas propias» y también «el manual SOAT rige supletoriamente»; ese texto
+  no se toca. El motor rotula la institucional «Tarifa de referencia
+  (institucional HUS, no pactada)», también en el bloque del excedente, y
+  recomienda REVISAR. Lo que la IA recibe del contrato fuera del BLOQUE 1 (las cláusulas,
   el banco de respuestas, las causales adicionales) sigue las mismas condiciones
   del BLOQUE 1: sin la fecha del servicio, sin un contrato que cubra esa fecha
   (el Dispensario desde el 31-07-2026, DS-09), o en una causal que no es de
@@ -1372,8 +1375,10 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   que lo cobrado está incluido en otro cobro (procedimiento, paquete, estancia,
   derechos de sala) cuenta como tema de tarifa. Estas dos últimas reglas las
   escribió Claude el 13-10, a partir de esta decisión y de la DS-09. → *Sin
-  preguntar:* así. *(09-10-2026: «Institucional, como referencia» ·
-  `bitacora/2026-10-09_1336_…:27`; 13-10-2026, batería 9c39ebc3, N16, N17 y N25)*
+  preguntar:* así. *(07-10-2026: «SOAT: dejar los dos» ·
+  `bitacora/2026-10-07_0927_…:60-62`; 09-10-2026: «Institucional, como
+  referencia» · `bitacora/2026-10-09_1336_…:27`; 13-10-2026, batería 9c39ebc3,
+  N16, N17 y N25)*
 - **MG-07 · El silencio de la entidad no es aceptación.** Si el escrito dice qué
   pasa cuando la entidad no responde, la frase es: «DE NO HACERLO, SE ACUDIRÁ A
   LA CONCILIACIÓN Y, DE SER NECESARIO, A LA SUPERINTENDENCIA NACIONAL DE SALUD».
@@ -1715,25 +1720,24 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
 - **P-42 · Art. 168 cuando la glosa no nombra la urgencia.** (a) Una glosa que
   solo dice «sin autorización»: ¿el escrito puede citar el art. 168? (b) El aviso
   de glosa multi-concepto: ¿ofrece el art. 168 solo si la glosa trae una objeción
-  de autorización, o basta con que nombre urgencias? *Mientras tanto:* MG-05 sin
-  más; la glosa sin urgencias no lo recibe y la red no lo deja. *(13-10-2026 ·
-  batería 9c39ebc3 · decide Yesid)*
-- **P-43 · La tarifa que rige a falta de pacto: ¿SOAT pleno o la institucional?**
-  Es plata. De la respuesta dependen:
-  - la ficha y la calculadora del prompt, que dicen «Tarifa supletoria: SOAT
-    PLENO»;
-  - la «doctrina de agotamiento» del contexto del contrato, que dice «aún sin
-    contrato vigente… SOAT pleno»;
-  - el bloque «EXCEDENTE FACTURADO» del prompt, que toma la tarifa de referencia
-    como «Pactado» y le sugiere a la IA ACEPTAR lo que la supera;
-  - el texto fijo de tarifa sin contrato, que dice que se facturó con tarifa
-    propia y pide el pago conforme al Manual SOAT (N26);
+  de autorización, o basta con que nombre urgencias? Hasta el 13-10, a la glosa
+  que solo decía «sin autorización» se le ofrecía el artículo a la IA (y al
+  agente jurídico, como norma primaria, por lo decidido el 05-08), y la red lo
+  quitaba del escrito; desde la regla única, ni se ofrece ni se deja. El papel
+  no cambió. *Mientras tanto:* MG-05 sin más. *(13-10-2026 · batería 9c39ebc3 y
+  revisión en contra · decide Yesid)*
+- **P-43 · Cuando lo facturado supera la tarifa institucional de referencia.** Es
+  plata. Qué tarifa rige ya está decidido (MG-06: la institucional como
+  referencia y el Manual SOAT supletorio), pero queda:
+  - el bloque «EXCEDENTE FACTURADO» del prompt, que le sugiere a la IA ACEPTAR
+    lo que supera la referencia (ACEPTAR_TOTAL o ACEPTAR_PARCIAL). ¿Sigue
+    sugiriendo aceptar, o pasa a REVISAR como el aviso [TARIFA-REFERENCIA]?
   - el escrito que reconoce que lo facturado supera la tarifa de referencia y aun
     así pide el pago íntegro: hoy sale LISTO (N17). ¿Se frena?
 
-  *Mientras tanto:* MG-06 en el BLOQUE 1 y el aviso [TARIFA-REFERENCIA]; lo demás
-  sigue como está. *(13-10-2026 · batería 9c39ebc3, BB-14, BB-16 y BA-07 ·
-  decide Yesid)*
+  *Mientras tanto:* el bloque sugiere lo mismo que antes, pero ya dice
+  «Referencia» y no «Pactado»; el agente tarifario recomienda REVISAR. *(13-10-2026
+  · batería 9c39ebc3, BB-16 · decide Yesid)*
 - **P-44 · Contratos en fechas de borde.** Lo confirma Contratación:
   - FOMAG: ¿SOAT −15 % (la malla) o −20 % (el catálogo y el Acta 012)?
   - Policía, oncología, del 01-08 al 15-08-2026: el contrato de oncología ya había
@@ -1741,11 +1745,17 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     de oncología? Hoy el motor da el general.
   - COOSALUD subsidiado después del 30-04-2026: hoy el motor le da el contrato
     contributivo.
-  - Dispensario antes del 30-12-2025, cuando el contrato no había empezado: se le
-    aplicó el mismo trato de DS-09, sin nombrar el contrato. Esto lo supuso Claude.
+  - Dispensario antes del 30-12-2025. La DS-26 dice que hasta el 30-11-2025 regía
+    el contrato 287 (SOAT −15 %) y que desde diciembre rige el 440, pero la malla
+    solo tiene el 440, desde el 30-12-2025. Para un servicio de, por ejemplo,
+    octubre de 2025, el motor dice que el 440 empezó después y que «no existía
+    tarifa pactada aplicable». ¿Cuál es el número completo del 287 y su fecha de
+    inicio? ¿Del 1 al 29 de diciembre de 2025 rige el 440, como dice DS-26?
 
-  *Mientras tanto:* lo que da la malla, salvo el Dispensario antes del
-  30-12-2025. *(13-10-2026 · batería 9c39ebc3 · decide Yesid con Contratación)*
+  *Mientras tanto:* lo que da la malla. (El 13-10 se le había aplicado a ese
+  Dispensario el trato de DS-09; la revisión en contra lo devolvió, porque DS-09
+  solo habla de desde el 31-07-2026.) *(13-10-2026 · batería 9c39ebc3 y revisión
+  en contra · decide Yesid con Contratación)*
 - **P-45 · La fecha de radicación como fecha del servicio.** Hoy vale para el
   contrato y no para la Res. 2275, y el escrito puede afirmar la vigencia del
   contrato «a la fecha de prestación» con una fecha que no es la del servicio
@@ -1785,9 +1795,16 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
     las autoridades competentes». ¿Se cambia por la frase de MG-07?
   - En una glosa inmotivada, ¿se sigue citando el art. 57 de la Ley 1438, o solo
     el Decreto 4747 y el CPACA?
+  - Salud Total: las notas de TARIFA y de SOPORTE, que el código llama «texto
+    real que radica el HUS», terminan con «SE DARÁ POR LEVANTADA LA… OBJECIÓN».
+    ¿Se cambian por la frase de MG-07? (En la ratificación de Salud Total se
+    borró el 13-10 el «levantamiento tácito», por MG-07.)
+  - El texto fijo de tarifa del Dispensario desde el 31-07-2026 dice «EL MANUAL
+    TARIFARIO SOAT RIGE SUPLETORIAMENTE A FALTA DE CONTRATO». Con DS-09, ¿se
+    quita «a falta de contrato»? (El texto fijo no se toca sin su palabra: 07-10.)
 
-  *Mientras tanto:* como están. *(13-10-2026 · batería 9c39ebc3, BB-21 · decide
-  Yesid)*
+  *Mientras tanto:* como están. *(13-10-2026 · batería 9c39ebc3 y revisión en
+  contra, BB-21 · decide Yesid)*
 - **P-49 · Fuentes jurídicas sin contrastar.** El motor describe la Circular 030
   de 2013 como «errores formales subsanables» sin tener su texto oficial. La
   sentencia del Consejo de Estado 2018-00154 trae en el corpus una frase literal
@@ -1801,7 +1818,8 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   da a cada concepto solo su sección. Y cada fila repite el valor aceptado de toda
   la glosa. ¿Cada concepto lleva solo su respuesta? ¿Cómo se reparte el valor
   aceptado entre los conceptos? Es plata. *Mientras tanto:* el escrito completo en
-  cada fila (desde el 13-10 ya no pierde las causales de los demás códigos) y el
+  cada fila (desde el 13-10 ya no pierde las causales de los demás códigos; cada
+  sección empieza con «CÓDIGO SO0801:», sin el rótulo «═══» de la pantalla) y el
   valor aceptado como está. *(13-10-2026 · batería 9c39ebc3 · decide Yesid)*
 - **P-51 · Qué cuenta como afirmar un soporte o un dato clínico.**
   - «El hospital puede aportar el RIPS y la factura que atestiguan la estancia»
@@ -1827,3 +1845,18 @@ ese día ya están en MG-01, MG-03, MG-04 y MG-05.
   Hay que mirar en el maestro de medicamentos del DGH si es el CUM de la dextrosa
   o un código interno del HUS. *Mientras tanto:* como está. *(13-10-2026 · batería
   9c39ebc3, MEN-7 · lo mira Yesid o Facturación)*
+- **P-53 · La carga de la prueba en una glosa de soportes que ya nombra el
+  documento.** Sin soportes a la vista, el escrito ofrece el documento por su
+  nombre (MG-02). ¿Sigue diciendo además que a la entidad le toca probar su
+  objeción (Res. 2284 de 2023), o solo lo ofrece? Un cambio del 13-10 la había
+  quitado sin preguntar; la revisión en contra la devolvió. *Mientras tanto:* la
+  carga se queda (sin el «especificar», porque ya especificó, y sin el art. 57,
+  que no trata de la carga). *(13-10-2026 · revisión en contra, R5-05 · decide
+  Yesid)*
+- **P-54 · El argumento de «no es exigible» cuando el motor no sabe.** Por MG-04,
+  la IA lo recibe solo si el documento que pide la entidad NO está en el Anexo 1
+  para ese servicio. Cuando el motor no sabe de qué servicio se trata (N21), o no
+  reconoce el documento que pide la entidad, hoy lo sigue recibiendo, como antes
+  del 13-10. ¿Se le da en esos casos, o solo cuando el motor sabe que el
+  documento no está? *Mientras tanto:* como antes. *(13-10-2026 · revisión en
+  contra, R5-04 · decide Yesid)*

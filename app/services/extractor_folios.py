@@ -13,6 +13,7 @@ respuesta casi imposible de ratificar por la EPS.
 """
 
 from __future__ import annotations
+import functools
 import re
 import unicodedata
 from collections import Counter
@@ -595,10 +596,17 @@ def solo_afirma_lo_que_dice_el_rips(dictamen: str, evidencia: str) -> bool:
     return bool(hallazgos) and all(del_rips for _frase, del_rips in hallazgos)
 
 
-def _frases_sin_respaldo(dictamen: str, evidencia: str) -> list[tuple[str, bool]]:
-    """(frase recortada, si es solo del RIPS) de cada afirmación sin respaldo."""
+@functools.lru_cache(maxsize=64)
+def _frases_sin_respaldo(dictamen: str, evidencia: str) -> tuple[tuple[str, bool], ...]:
+    """(frase recortada, si es solo del RIPS) de cada afirmación sin respaldo.
+
+    Revisión en contra del 13-10 (R3-04): `afirmaciones_documentales_sin_respaldo`
+    y `solo_afirma_lo_que_dice_el_rips` la piden una tras otra con los mismos
+    datos, y es lo más caro del revisor (con un escrito y una glosa de 20.000
+    letras pasó de 8 a 13 segundos). Se calcula una vez: por eso devuelve una
+    tupla, que nadie puede cambiar después."""
     if not dictamen or se_leyo_expediente(evidencia):
-        return []
+        return ()
     hallazgos: list[tuple[str, bool]] = []
     vistas: set[str] = set()
     for frase in re.split(r"(?<=[.;])\s+", dictamen):
@@ -612,7 +620,7 @@ def _frases_sin_respaldo(dictamen: str, evidencia: str) -> list[tuple[str, bool]
         if limpia and limpia not in vistas:
             vistas.add(limpia)
             hallazgos.append((limpia, clinica is None))
-    return hallazgos
+    return tuple(hallazgos)
 
 
 # ─────────────────────────────────────────────────────────────────────────

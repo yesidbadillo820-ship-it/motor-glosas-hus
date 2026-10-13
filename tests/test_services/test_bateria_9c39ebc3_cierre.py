@@ -24,7 +24,8 @@ cabos sueltos que salieron de sus propios informes:
    TARIFA ACORDADA EN EL CONTRATO VIGENTE», también donde el BLOQUE 1 dice que
    no regía ningún contrato (N16, N17 y N25, este contra DS-09). Y a las de
    autorización, la de la «autorización tácita» por silencio administrativo,
-   que la limpieza del motor borra siempre.
+   que es una pregunta jurídica abierta y solo se permite con los datos de la
+   solicitud.
 """
 
 from __future__ import annotations

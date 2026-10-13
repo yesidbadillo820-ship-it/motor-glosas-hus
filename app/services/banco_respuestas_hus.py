@@ -478,10 +478,15 @@ def bloque_banco_respuestas(
     van, y el cierre no pide adaptar el ejemplo «al contrato vigente»: en N16,
     N17 y N25 el banco decía lo contrario del BLOQUE 1 (en N25, contra DS-09).
 
-    Tampoco va nunca la respuesta que da la autorización por «TÁCITAMENTE
-    APROBADA» ante el silencio administrativo de la EPS: el motor borra esa
-    afirmación de todo escrito desde el 25-08 (es la pregunta jurídica abierta
-    sobre esa figura), y ofrecerla como ejemplo solo dejaba la frase a medias.
+    Tampoco va la respuesta que da la autorización por «TÁCITAMENTE APROBADA»
+    ante el silencio administrativo de la EPS. Si esa figura existe para las
+    autorizaciones es una pregunta jurídica abierta desde el 25-08
+    (`BITACORA.md`, «¿existe la autorización por silencio administrativo?»), y
+    el módulo AU del prompt la permite solo con los datos de la solicitud. Un
+    ejemplo sin esos datos la empujaba. (La red del silencio borra la
+    «AUTORIZACIÓN POR SILENCIO», no esta forma: lo encontró la revisión en
+    contra del 13-10.) Con dos ejemplos por familia, que es lo de siempre, esa
+    respuesta no llegaba nunca; solo pidiendo tres.
 
     13-10-2026 (batería 9c39ebc3): primero se eligen los ejemplos y después se
     aparta el que afirma soportes, sin rellenar el hueco. Al revés, el hueco de

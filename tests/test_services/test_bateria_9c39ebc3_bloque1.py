@@ -195,7 +195,8 @@ class TestElContratoVencidoNoSeNiega:
     def test_la_tarifa_es_la_institucional_como_referencia(self):
         b1 = _bloque_1(_prompt(N16, "TA0201", "NUEVA EPS"))
         assert "institucional" in b1 and "referencia" in b1
-        assert "«SOAT PLENO» a secas" in b1
+        # Revisión en contra del 13-10: con las dos decisiones (07-10 y 09-10).
+        assert "el Manual SOAT rige supletoriamente" in b1
         assert "• Tarifa pactada" not in b1
         assert "• Tarifa supletoria" in b1
 

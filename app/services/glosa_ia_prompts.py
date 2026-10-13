@@ -2623,7 +2623,7 @@ _2TER_CON_LA_REGLA = (
 )
 _2TER_YA_PRECISO = (
     "no escribas que obran en el expediente: la entidad ya precisó el documento que echa de "
-    "menos; no le pidas precisarlo ni le pases la carga: ofrécelo por su nombre"
+    "menos; no le pidas precisarlo: ofrécelo por su nombre"
 )
 # La misma orden en la regla 8.septdecies (b), con el art. 57 que N18-2 citó
 # como «CARGA PROBATORIA».
@@ -2652,6 +2652,26 @@ _SO_P2_YA_PRECISO = (
     "los ofrece por su nombre (la entidad ya precisó cuál echa de menos: no le pidas precisarlo)"
 )
 _SO_CON_LA_REGLA = "sigue la REGLA DE ESTE CASO (escribe que " + _FORMULA_DEL_CASO + ")"
+
+
+def como_ofrecer_el_soporte(
+    regla_del_caso: bool = False,
+    documento_que_precisa: str = "",
+    sin_precisar: str = "pide a la entidad que precise qué soporte y qué folio echa de menos",
+) -> str:
+    """El final del pedido del segundo intento cuando el escrito afirmó un soporte
+    que nadie vio: lo mismo que ya dice el system prompt del caso (revisión en
+    contra de la batería 9c39ebc3, 13-10-2026). En N08-1 el pedido decía «pide a
+    la entidad que precise qué soporte echa de menos» y, en el punto siguiente,
+    «la entidad ya lo precisó, así que no le pidas precisarlo»."""
+    if regla_del_caso:
+        return f"escribe que {_FORMULA_DEL_CASO}"
+    if documento_que_precisa:
+        return (
+            f"ofrece «{documento_que_precisa}» por su nombre: la entidad ya precisó lo que "
+            "echa de menos, no le pidas precisarlo"
+        )
+    return sin_precisar
 
 
 def _ya_lo_preciso_la_entidad(base: str, regla_del_caso: bool) -> str:
@@ -2996,10 +3016,16 @@ def fallback_sin_soportes(regla_del_caso: bool = False, documento_que_precisa: s
             "la REGLA DE ESTE CASO.",
         ).replace(_FALLBACK_PIDE_QUE_PRECISE, f"; escribe que {_FORMULA_DEL_CASO}.")
     if documento_que_precisa:
-        return FALLBACK_SIN_SOPORTES.replace(_FALLBACK_CON_LA_CARGA, " y la normativa.").replace(
+        # La carga de probar la objeción se queda: quitarla es la pregunta P-53,
+        # que no se ha decidido (revisión en contra del 13-10). Solo se va
+        # «especificar», porque ya especificó.
+        return FALLBACK_SIN_SOPORTES.replace(
+            _FALLBACK_CON_LA_CARGA,
+            _FALLBACK_CON_LA_CARGA.replace("de especificar y probar", "de probar"),
+        ).replace(
             _FALLBACK_PIDE_QUE_PRECISE,
-            f". La entidad ya precisó «{documento_que_precisa}»: no le pidas precisarlo ni le "
-            "pases la carga; ofrécelo por su nombre.",
+            f". La entidad ya precisó «{documento_que_precisa}»: no le pidas precisarlo; "
+            "ofrécelo por su nombre.",
         )
     return FALLBACK_SIN_SOPORTES
 
@@ -4659,13 +4685,16 @@ def build_user_prompt(
                         "     probarlo."
                     )
                 elif documento_que_precisa:
+                    # La carga de probar la objeción se queda (P-53, sin decidir);
+                    # solo se va «especificar», porque ya especificó.
                     _regla_2_del_aviso = (
                         "  2. Si no hay evidencia clínica a la vista, fundamenta en las cláusulas\n"
-                        "     del contrato y la normativa.\n"
+                        "     del contrato, la normativa y la carga de la EPS de probar su\n"
+                        "     objeción (Res. 2284/2023 Anexo Técnico 1; Ley 1438 art. 57).\n"
                     )
                     _cierre_de_la_regla_3 = (
                         f". La entidad ya precisó\n     «{documento_que_precisa}»: no le pidas "
-                        "precisarlo ni le pases la carga;\n     ofrécelo por su nombre.\n"
+                        "precisarlo;\n     ofrécelo por su nombre.\n"
                     )
                     _regla_4_del_aviso = (
                         f"  4. La entidad ya precisó «{documento_que_precisa}»: no le exijas\n"
@@ -4822,6 +4851,11 @@ def build_user_prompt(
         pass
 
     bloque_excedente_str = ""
+    # Revisión en contra del 13-10 (decisión de Yesid del 09-10: la institucional,
+    # «como referencia»): con la tarifa del catálogo y no del contrato, este
+    # bloque también la llamaba «Pactado», al lado del BLOQUE 1 que dice «no
+    # pactada». La acción que sugiere sigue igual: es la pregunta P-43.
+    _rotulo_pactado = "Referencia " if referencia_no_pactada else "Pactado    "
     _vf = _parsear_valor_cop(valor_facturado)
     _vp = _parsear_valor_cop(valor_pactado)
     _vo = _parsear_valor_cop(valor_objetado)
@@ -4835,7 +4869,7 @@ def build_user_prompt(
                 bloque_excedente_str = (
                     f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
                     f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  Pactado    : {_fmt_cop(_vp)}\n"
+                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
                     f"  Excedente  : {_fmt_cop(_excedente)}  (> objetado {_fmt_cop(_vo)})\n"
                     f"  DECISIÓN: ACEPTAR_TOTAL — el excedente real supera el monto objetado.\n"
                     f"  Acepta íntegramente {_fmt_cop(_vo)} (ACEPTACIÓN TOTAL).\n"
@@ -4849,7 +4883,7 @@ def build_user_prompt(
                 bloque_excedente_str = (
                     f"\n⚠ EXCEDENTE FACTURADO DETECTADO\n"
                     f"  Facturado  : {_fmt_cop(_vf)}\n"
-                    f"  Pactado    : {_fmt_cop(_vp)}\n"
+                    f"  {_rotulo_pactado}: {_fmt_cop(_vp)}\n"
                     f"  Excedente  : {_fmt_cop(_excedente)}  (< objetado {_fmt_cop(_vo)})\n"
                     f"  DECISIÓN: ACEPTAR_PARCIAL\n"
                     f"  Acepta      : {_fmt_cop(_excedente)}  (solo el excedente real)\n"
@@ -4882,15 +4916,24 @@ def build_user_prompt(
             # pagador y ningún contrato suyo cubría la fecha: la etiqueta «SIN
             # CONTRATO PACTADO» se queda (ver `get_contrato`), pero la nota de
             # arriba era falsa. Ahora dice lo que dice el párrafo del motor.
+            # Revisión en contra del 13-10: con las dos decisiones que ya hay
+            # (MG-06): el 07-10, «SOAT: dejar los dos» (tarifas propias y el
+            # Manual SOAT supletorio), y el 09-10, la institucional «como
+            # referencia». Decía «no escribas SOAT PLENO a secas» al lado de un
+            # renglón «Tarifa supletoria: SOAT PLENO».
             _tarifa_sin_pacto = (
-                " Tarifa: ese día no regía una tarifa pactada; la del hospital es la "
-                "institucional, como referencia y nunca como «pactada» (decisión del "
-                "09-10-2026), y no escribas «SOAT PLENO» a secas."
+                " Tarifa: ese día no regía una tarifa pactada. La del hospital es la "
+                "institucional, como referencia y nunca como «pactada», y el Manual SOAT "
+                "rige supletoriamente (decisiones del 07-10 y del 09-10-2026): no presentes "
+                "el SOAT pleno como si fuera lo pactado."
             )
-            if _no_regia["pagador"] == "DISPENSARIO MEDICO":
+            if _no_regia["pagador"] == "DISPENSARIO MEDICO" and _no_regia["termino"]:
                 # DS-09 (docs/DECISIONES_DEL_AUDITOR.md, aprobado el 05-10): desde
                 # el 31-07-2026 el escrito no menciona el contrato del Dispensario,
-                # porque decir que venció le da el argumento a la entidad.
+                # porque decir que venció le da el argumento a la entidad. Solo
+                # después de que terminó: antes de que empezara (30-12-2025) regía
+                # otro contrato que la malla no tiene (DS-26, pregunta P-44), y
+                # DS-09 no habla de eso (revisión en contra del 13-10).
                 _nota_contrato = (
                     "\n  ⚠ NO NIEGUES EL VÍNCULO Y NO NOMBRES EL CONTRATO: con esta entidad "
                     "hay un vínculo contractual que no regía en la fecha del servicio. En el "

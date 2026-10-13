@@ -287,8 +287,9 @@ class TestLaListaQueVeLaIA:
         sin = an.contexto_para_la_ia(glosa)
         assert "SÍ FIGURA" not in con and "figura con una condición" not in con
         nueva = (
+            # Revisión en contra del 13-10: la carga se queda (P-53).
             f"ofrece «{documento}» por su nombre: la entidad ya lo precisó, así que no le "
-            "pidas precisarlo ni le pases la carga."
+            "pidas precisarlo — probar la ausencia le toca a ella."
         )
         assert nueva in con
         assert con.replace(nueva, an._PIDE_QUE_PRECISE) == sin

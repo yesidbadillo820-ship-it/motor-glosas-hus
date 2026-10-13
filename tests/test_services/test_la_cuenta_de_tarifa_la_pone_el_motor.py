@@ -137,7 +137,10 @@ class TestNuncaNiegaUnContratoQueExiste:
     def test_contrato_con_el_plazo_vencido(self, eps):
         p = _parrafo(TOPE, eps, date(2026, 9, 15))
         assert "NO EXISTE ACUERDO DE VOLUNTADES" not in p
-        assert "EXISTE EL CONTRATO" in p and "NO SE NIEGA EL VÍNCULO" in p
+        assert "NO SE NIEGA EL VÍNCULO" in p
+        # El Dispensario, desde el 31-07-2026, sin nombrar el contrato (DS-09,
+        # revisión en contra del 13-10); los demás lo nombran.
+        assert ("EXISTE EL CONTRATO" in p) is (eps != "DISPENSARIO MEDICO")
 
     def test_sin_ningun_contrato_en_la_malla_sigue_como_antes(self):
         p = _parrafo(TOPE, "SANITAS", date(2026, 9, 15))

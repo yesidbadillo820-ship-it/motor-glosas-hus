@@ -473,7 +473,8 @@ class TestLaPremisaDelPagadorMasEspecifico:
         [
             ("POLICIA NACIONAL", dt.date(2026, 8, 20), GENERAL),
             ("NUEVA EPS", DIA_DE_LA_BATERIA, "02-01-06-00077-2017"),
-            ("DISPENSARIO MEDICO", DIA_DE_LA_BATERIA, "440-DIGSA/DMBUG-2025"),
+            # Dentro del plazo. Después del 30-07-2026 rige DS-09 (abajo).
+            ("DISPENSARIO MEDICO", dt.date(2026, 3, 1), "440-DIGSA/DMBUG-2025"),
             ("FAMISANAR", dt.date(2026, 3, 1), "S13103104958"),
         ],
     )
@@ -481,6 +482,15 @@ class TestLaPremisaDelPagadorMasEspecifico:
         from app.services.malla_contractual import premisa_contractual
 
         assert esperado in premisa_contractual(pagador, fecha)
+
+    def test_el_dispensario_despues_del_plazo_no_nombra_el_contrato(self):
+        """DS-09 (revisión en contra del 13-10): desde el 31-07-2026, ni el número
+        ni el vencimiento, en el párrafo que pega el motor igual que en el BLOQUE 1."""
+        from app.services.malla_contractual import premisa_contractual
+
+        premisa = premisa_contractual("DISPENSARIO MEDICO", DIA_DE_LA_BATERIA)
+        assert "440-DIGSA" not in premisa
+        assert "NO SE NIEGA EL VÍNCULO CONTRACTUAL" in premisa
 
 
 # ═══════════════════════════════════════════════════════════════════════

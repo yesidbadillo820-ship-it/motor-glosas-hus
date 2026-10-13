@@ -226,7 +226,10 @@ class TestElDocumentoQueYaPrecisoLaEntidad:
     def test_el_aviso_no_le_pide_precisarlo(self):
         user = _plano(_user(GLOSA_N23, "SO0101", documento_que_precisa="EPICRISIS DE LA ESTANCIA"))
         assert "La entidad ya precisó «EPICRISIS DE LA ESTANCIA»" in user
-        assert "no le pidas precisarlo ni le pases la carga" in user
+        # Revisión en contra del 13-10: la carga se queda (P-53); solo se va
+        # «especificar», porque ya especificó.
+        assert "no le pidas precisarlo;" in user
+        assert "pases la carga" not in user
         assert _PRECISE not in user
         assert "Exige a la EPS precisar" not in user
         assert _CARGA_DE_LA_EPS not in user
