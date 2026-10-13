@@ -566,7 +566,10 @@ class TestCompletarLaMesaConLaHoja:
         d = self._completar(cliente, m).json()
         linea = d["mesa"]["lineas"][0]
         assert linea["nota_credito_previa"] == NC_DE_LA_FACTURA
-        assert linea["texto_conciliacion"] == "se acepta $2.000 por mayor valor"
+        # Lo guardado no se tocó; en la pantalla y en el acta va en mayúscula.
+        db.refresh(renglon)
+        assert renglon.texto_conciliacion == "se acepta $2.000 por mayor valor"
+        assert linea["texto_conciliacion"] == "SE ACEPTA $2.000 POR MAYOR VALOR"
 
     def test_un_renglon_que_la_hoja_no_trae_queda_como_estaba(self, cliente):  # noqa: F811
         m = self._mesa_vieja(cliente)

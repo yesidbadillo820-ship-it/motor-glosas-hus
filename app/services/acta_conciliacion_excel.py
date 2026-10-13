@@ -478,6 +478,17 @@ def _acepta_sin_concepto(texto: str) -> bool:
     return plano.startswith("EN CONCILIACION ESE HUS ACEPTA") and "POR CONCEPTO DE" not in plano
 
 
+def _frase_contradice(texto: str, acepta: float) -> bool:
+    """La frase de la mesa dice que el hospital no acepta nada («SE RATIFICA»,
+    «EPS LEVANTA GLOSA») y el renglón acepta algo, o al revés."""
+    plano = _norm(texto).replace("Ó", "O")
+    no_acepta = plano.startswith(
+        ("EN CONCILIACION SE RATIFICA GLOSA", "EN CONCILIACION EPS LEVANTA GLOSA")
+    )
+    si_acepta = plano.startswith("EN CONCILIACION ESE HUS ACEPTA")
+    return (no_acepta and acepta > _TOL) or (si_acepta and acepta <= _TOL)
+
+
 def revisar(acta: Acta) -> dict[str, Any]:
     """Cuadra el acta y devuelve el resumen con hallazgos concretos.
 
@@ -557,6 +568,14 @@ def revisar(acta: Acta) -> dict[str, Any]:
             continue
         if ln.repartido > _TOL and not ln.texto_conciliacion.strip():
             h(ln, "conciliada sin texto", "tiene valores de mesa pero no dice qué se acordó")
+        elif _frase_contradice(ln.texto_conciliacion, ln.acepta_ips):
+            # Un acta que se cambió en Excel: la frase de la mesa quedó con
+            # los valores de antes (13-10-2026).
+            h(
+                ln,
+                "la frase no cuadra con los valores",
+                f"la frase dice otra cosa de lo que acepta la IPS (${ln.acepta_ips:,.0f})",
+            )
         elif ln.acepta_ips > _TOL and _acepta_sin_concepto(ln.texto_conciliacion):
             # Desde el 13-10-2026 la mesa arma la frase sola: un renglón
             # aceptado sin concepto ya no queda vacío, pero tampoco dice por qué.

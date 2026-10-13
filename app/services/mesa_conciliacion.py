@@ -161,6 +161,14 @@ _TOL = 0.009
 FRASE_EPS_LEVANTA = "EN CONCILIACION EPS LEVANTA GLOSA"
 FRASE_RATIFICA = "EN CONCILIACION SE RATIFICA GLOSA, SIN ACUERDO ENTRE LAS PARTES"
 _FRASES_FIJAS = (FRASE_EPS_LEVANTA, FRASE_RATIFICA)
+
+
+def _sin_puntuacion(texto: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[.,;:]", " ", texto)).strip()
+
+
+# Las frases fijas se reconocen aunque les falte la coma o les sobre el punto.
+_FIJAS_SIN_PUNTUACION = {_sin_puntuacion(f) for f in _FRASES_FIJAS}
 # La frase armada, leída sin tildes. Admite lo que se le escapa a quien la
 # copia o la retoca a mano (el punto final, la coma, «ACEPTA LA GLOSA»):
 # si no la reconociera, la frase quedaría congelada con un valor viejo.
@@ -211,7 +219,7 @@ def leer_lo_escrito(texto: Any) -> tuple[Optional[str], Optional[str]]:
     if not escrito:
         return None, None
     plano = _sin_tildes(escrito)
-    if plano.rstrip(".") in _FRASES_FIJAS:
+    if _sin_puntuacion(plano) in _FIJAS_SIN_PUNTUACION:
         return None, None
     hallado = _PATRON_ACEPTA.match(plano)
     if hallado:
@@ -224,7 +232,7 @@ def leer_lo_escrito(texto: Any) -> tuple[Optional[str], Optional[str]]:
 def es_frase_armada(texto: Any) -> bool:
     """El texto es una frase que arma el motor (con o sin concepto)."""
     plano = _sin_tildes(_en_mayuscula(texto))
-    return bool(_PATRON_ACEPTA.match(plano)) or plano.rstrip(".") in _FRASES_FIJAS
+    return bool(_PATRON_ACEPTA.match(plano)) or _sin_puntuacion(plano) in _FIJAS_SIN_PUNTUACION
 
 
 def _lo_guardado(linea: Any) -> tuple[Optional[str], Optional[str]]:
@@ -273,9 +281,23 @@ def texto_de_la_conciliacion(
         return frase
     if levanta > _TOL:
         return FRASE_EPS_LEVANTA
-    if ratificado > _TOL:
+    if _todo_ratificado(acepta, levanta, ratificado, por_conciliar):
         return FRASE_RATIFICA
     return concepto or (libre or "")
+
+
+def _todo_ratificado(
+    acepta: float, levanta: float, ratificado: float, por_conciliar: float
+) -> bool:
+    """Ni acepta ni levanta, y lo ratificado cubre todo lo por conciliar. Un
+    ratificado parcial (de un acta empezada) deja plata por decidir: ahí no
+    va la frase fija de «sin acuerdo»."""
+    return (
+        (acepta or 0.0) <= _TOL
+        and (levanta or 0.0) <= _TOL
+        and (ratificado or 0.0) > _TOL
+        and (ratificado or 0.0) >= (por_conciliar or 0.0) - _TOL
+    )
 
 
 def estado_del_texto(linea: Any) -> dict:
@@ -287,7 +309,8 @@ def estado_del_texto(linea: Any) -> dict:
     return {
         # Si el hospital no acepta nada y la EPS levanta, o queda todo
         # ratificado, la frase es fija.
-        "texto_bloqueado": acepta <= _TOL and (levanta > _TOL or ratificado > _TOL),
+        "texto_bloqueado": acepta <= _TOL
+        and (levanta > _TOL or _todo_ratificado(acepta, levanta, ratificado, linea.por_conciliar)),
         "falta_concepto": acepta > _TOL and not concepto and not libre,
         # Un texto que no armó el motor: no lleva solo el valor aceptado.
         "texto_a_mano": acepta > _TOL and bool(libre) and not concepto,
@@ -306,19 +329,26 @@ def _rehacer_texto(linea: Any) -> None:
         linea.por_conciliar,
         libre=libre,
     )
+    if libre and not concepto and texto in _FRASES_FIJAS:
+        # La frase fija tapa lo escrito a mano, pero no lo borra: si el
+        # renglón deja de estar levantado o ratificado, lo escrito vuelve.
+        # Lo que se ve y lo que sale en el acta lo da `texto_del_acta`.
+        return
     linea.texto_conciliacion = texto[:2000] or None
 
 
 def texto_del_acta(linea: Any) -> str:
-    """Lo que sale en el acta como texto de la conciliación.
+    """Lo que sale en el acta como texto de la conciliación: SIEMPRE la frase
+    que toca a los valores de hoy, con el concepto guardado.
 
-    Un renglón que se decidió antes de que la frase se armara sola («Ratifica
-    todo» o «Levanta todo» sin escribir nada) tiene el texto vacío: le toca
-    la frase de sus valores, la misma que tendría si se tocara hoy. Uno sin
-    decidir sigue en blanco (P-57).
+    Lo guardado es solo de dónde sale el concepto. Así una frase del motor
+    nunca contradice las cifras: un renglón decidido antes de que la frase
+    se armara sola (vacío, o con el concepto suelto), o un acta que se
+    cambió en Excel y se volvió a subir («SE RATIFICA…» con $1.000
+    aceptados), sale con la frase de sus valores. Un texto escrito a mano se
+    respeta cuando el hospital acepta algo (ver `_lo_guardado`). Un renglón
+    sin decidir sigue en blanco (P-57).
     """
-    if (linea.texto_conciliacion or "").strip():
-        return linea.texto_conciliacion
     if not _decidido(linea):
         return ""
     concepto, libre = _lo_guardado(linea)
@@ -628,6 +658,8 @@ def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> d
             linea.valor_aceptado_tramite = aceptado
         elif (
             linea.por_conciliar_a_mano
+            # Una hoja sin la columna (aceptado en cero) no dice nada.
+            and aceptado > _TOL
             and abs(aceptado - (linea.valor_aceptado_tramite or 0.0)) > _TOL
         ):
             a_mano.append(
@@ -829,8 +861,8 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
         "repartido": round(
             (linea.acepta_ips or 0) + (linea.levanta_entidad or 0) + (linea.ratificado or 0), 2
         ),
-        # La frase como quedó: la pantalla la muestra en la casilla.
-        "texto_conciliacion": linea.texto_conciliacion or "",
+        # La frase como sale en el acta, igual que en el JSON de la mesa.
+        "texto_conciliacion": texto_del_acta(linea),
         "concepto_conciliacion": linea.concepto_conciliacion or "",
         **estado_del_texto(linea),
     }
@@ -1113,13 +1145,13 @@ def restaurar(db: Any, mesa_id: int, usuario: str = "") -> dict:
     if mesa is None:
         return {"estado": "no_existe"}
     if mesa.estado != MESA_ELIMINADA:
-        return {"estado": mesa.estado}
+        return {"estado": mesa.estado, "restaurada": False}
     mesa.estado = MESA_CERRADA if mesa.cerrado_en else MESA_ABIERTA
     mesa.eliminada_en = None
     mesa.eliminada_por = None
     db.commit()
     logger.info(f"[MESA] restaurada id={mesa_id} por={usuario}")
-    return {"estado": mesa.estado}
+    return {"estado": mesa.estado, "restaurada": True}
 
 
 def a_excel(db: Any, mesa: MesaConciliacionRecord, modelo: bytes) -> bytes:

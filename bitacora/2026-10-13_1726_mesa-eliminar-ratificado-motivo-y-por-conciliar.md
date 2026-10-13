@@ -63,6 +63,34 @@ y la de NUEVA EPS también, #15 y #17), pidió:
   cerrada enseñó al cerrarse (la tipificación) se conserva, y la
   documentación lo dice así.
 
+**Segunda tanda de la revisión, también arreglada:**
+- **La frase podía contradecir las cifras.**
+  - Un acta ratificada, cambiada en Excel a «acepta $1.000» y vuelta a
+    subir, seguía diciendo «SE RATIFICA… SIN ACUERDO» en el texto y en la
+    observación de la nota crédito.
+  - Un renglón de esta mañana con el concepto suelto y todo ratificado
+    imprimía el concepto.
+  - Ahora la frase que se ve y la que sale en el acta se arma siempre con
+    los valores; lo guardado solo da el concepto.
+  - La revisión del acta marca «la frase no cuadra con los valores».
+- **Guardar otra casilla** (Tipo, Refacturar) borraba de la pantalla la
+  frase de un renglón ratificado antes. Ya no.
+- **Un ratificado parcial** (de un acta empezada) ya no recibe «sin
+  acuerdo» ni bloquea la casilla.
+- **Lo escrito a mano no se pierde** debajo de la frase fija: si después se
+  acepta algo, vuelve.
+- **La frase sin la coma** se reconoce igual en el servidor y en la
+  pantalla.
+- **El botón «Eliminar esta mesa»** se veía aunque no hubiera mesa abierta
+  (el estilo de los botones le ganaba a «escondido»).
+- **«Recuperar» una mesa que no estaba eliminada** ya no deja un registro
+  falso en la auditoría.
+- **Una hoja sin la columna de lo aceptado** ya no avisa de más en
+  «Completar».
+- **Los centavos de «Por conciliar»** usan el formato único de la pantalla.
+- **Los botones «… todo»** dicen el valor nuevo después de cambiar «Por
+  conciliar».
+
 **Comprobado con la hoja real de NUEVA EPS** (1.299 renglones), que no se
 sube al repositorio:
 - **TA0801 de la HUS0000363784** (glosa $189.945):

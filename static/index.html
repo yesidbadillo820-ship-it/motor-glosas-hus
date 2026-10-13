@@ -1197,6 +1197,8 @@ input::placeholder,textarea::placeholder{color:var(--text4);font-weight:400}
 /* «Por conciliar» se escribe (13-10-2026): en negrilla, como antes. */
 .mesa-tabla input.mesa-porc{font-weight:700;min-width:7.5rem}
 .mesa-eliminadas{margin-top:.6rem;font-size:.78rem}
+/* .btn trae display:inline-flex, que le gana al atributo hidden. */
+#mesa-eliminar[hidden]{display:none}
 .mesa-eliminadas li{margin:.2rem 0}
 .mesa-tabla .txt input[disabled]{background:var(--bg);color:var(--text3)}
 /* Limpieza de la tabla: filas alternas y menos peso visual en las líneas.
@@ -7815,6 +7817,7 @@ var fmt = new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',minimum
 function cop(v){return (window.SDS_FMT ? window.SDS_FMT.cop(v) : fmt.format(v||0))}
 function fmtCOP(v){return (window.SDS_FMT ? window.SDS_FMT.cop(v) : (v?fmt.format(v):'$0'))}
 function fmtNum(v){return (window.SDS_FMT ? window.SDS_FMT.num(v) : String(v==null?0:v))}
+function fmtNumCentavos(v){return (window.SDS_FMT && window.SDS_FMT.numCentavos ? window.SDS_FMT.numCentavos(v) : fmtNum(v))}
 // El respaldo NO puede volver a llamarse a sí mismo: si sinac-ux.js no cargó,
 // la recursión tumba la pantalla entera en vez de degradarse.
 function fmtFecha(v){if(window.SDS_FMT) return window.SDS_FMT.fecha(v); if(!v) return '—'; var d=new Date(v); return isNaN(d.getTime())?'—':d.toLocaleString('es-CO');}
@@ -28805,11 +28808,7 @@ function mesaCeldaPrevio(l){
 // La casilla de «Por conciliar» (13-10-2026). Con centavos se muestran: si
 // se redondeara, la casilla diría más de lo glosado y no se dejaría guardar.
 function mesaCeldaPorConciliar(l, cerrada){
-  var v = mesaPorConciliar(l);
-  var texto = Math.abs(v - Math.round(v)) > 0.004
-    ? v.toLocaleString('es-CO', {minimumFractionDigits: 2, maximumFractionDigits: 2})
-    : fmtNum(v);
-  return '<input type="text" inputmode="decimal" class="num mesa-porc" value="' + escHtml(texto) + '"'
+  return '<input type="text" inputmode="decimal" class="num mesa-porc" value="' + escHtml(fmtNumCentavos(mesaPorConciliar(l))) + '"'
     + ' title="' + escHtml('Lo que entra a la mesa. Se puede cambiar, de $0 a lo glosado (' + fmtCOP(l.glosa_inicial) + '): lo que no entra queda como aceptado en la glosa inicial.') + '"'
     + ' onchange="mesaGuardarPorConciliar(' + l.id + ', this)"' + (cerrada ? ' disabled' : '') + '>'
     + (l.por_conciliar_a_mano ? '<span class="mesa-nota" title="Lo escribió una persona en la mesa: «Completar con la hoja» no lo cambia">escrito a mano</span>' : '');
@@ -28854,9 +28853,13 @@ function mesaCeldaTexto(l, cerrada){
     + '<span data-txt-info>' + mesaInfoTexto(l, cerrada) + '</span>';
 }
 
-// La frase que armó el motor (13-10-2026), con o sin tilde.
+// La frase que armó el motor (13-10-2026), con o sin tilde. Las fijas, enteras
+// (como las reconoce el servidor): un texto a mano que solo empiece igual no
+// es la frase fija y se deja en la casilla.
 function mesaFraseArmada(frase){
-  return /^EN CONCILIACI[OÓ]N (ESE HUS ACEPTA (LA )?GLOSA|EPS LEVANTA GLOSA|SE RATIFICA GLOSA)/i.test(frase || '');
+  var f = (frase || '').trim();
+  return /^EN CONCILIACI[OÓ]N ESE HUS ACEPTA (LA )?GLOSA/i.test(f)
+    || /^EN CONCILIACI[OÓ]N (EPS LEVANTA GLOSA|SE RATIFICA GLOSA,? SIN ACUERDO ENTRE LAS PARTES)\.?$/i.test(f);
 }
 
 // Lo que va debajo de la casilla: la frase como sale en el acta y los avisos.
@@ -29567,6 +29570,13 @@ async function mesaGuardarPorConciliar(lineaId, casilla){
   }
   var previo = document.querySelector('[data-previo="' + lineaId + '"]');
   if(previo) previo.innerHTML = mesaCeldaPrevio(l);
+  // Los botones «… todo» dicen cuánto ponen: lo nuevo por conciliar.
+  var fila = document.querySelector('tr[data-id="' + lineaId + '"]');
+  if(fila) fila.querySelectorAll('.mesa-todo button').forEach(function(b){
+    b.title = b.title.replace(/pone .+? (en esta casilla|como ratificado)/, function(_, cola){
+      return 'pone ' + fmtCOP(mesaPorConciliar(l)) + ' ' + cola;  // función: un «$1» en la plata no es un grupo
+    });
+  });
   var celda = document.querySelector('[data-porc="' + lineaId + '"]');
   if(celda && document.activeElement !== casilla) celda.innerHTML = mesaCeldaPorConciliar(l, false);
 }

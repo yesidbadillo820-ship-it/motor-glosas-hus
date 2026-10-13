@@ -1249,6 +1249,8 @@ def mesa_restaurar(
     r = svc_mesa.restaurar(db, mesa_id, usuario=str(getattr(current_user, "email", "") or ""))
     if r.get("estado") == "no_existe":
         raise HTTPException(404, "Esa mesa de conciliación no existe.")
+    if not r.get("restaurada"):
+        return r  # no estaba eliminada: nada cambió, nada que auditar
     AuditRepository(db).registrar(
         usuario_email=current_user.email,
         usuario_rol=current_user.rol,

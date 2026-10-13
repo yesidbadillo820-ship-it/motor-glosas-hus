@@ -130,10 +130,14 @@ class TestEliminarUnaMesa:
     def test_recuperar_una_que_no_existe(self, cliente):  # noqa: F811
         assert cliente.post("/conciliaciones/mesa/99999/restaurar").status_code == 404
 
-    def test_recuperar_una_que_no_se_elimino_no_la_cambia(self, cliente):  # noqa: F811
+    def test_recuperar_una_que_no_se_elimino_no_la_cambia(self, cliente, db):  # noqa: F811
+        from app.models.db import AuditLogRecord
+
         m = _mesa(cliente)
         r = cliente.post(f"/conciliaciones/mesa/{m['id']}/restaurar")
         assert r.status_code == 200 and r.json()["estado"] == "ABIERTA"
+        # Nada cambió: no queda un «restaurada» falso en la auditoría.
+        assert db.query(AuditLogRecord).filter_by(tabla="mesas_conciliacion").count() == 0
 
 
 # ══ 2. La frase del ratificado ════════════════════════════════════════════
@@ -194,6 +198,100 @@ class TestLaFraseDelRatificado:
         assert linea["texto_conciliacion"] == FRASE_RATIFICA and linea["texto_bloqueado"] is True
         # Uno sin decidir sigue en blanco.
         assert _linea(cliente, m, 2)["texto_conciliacion"] == ""
+
+    def test_un_ratificado_parcial_no_es_sin_acuerdo(self, cliente):  # noqa: F811
+        """Un ratificado que no cubre todo deja plata por decidir: no va la
+        frase de «sin acuerdo» y la casilla no se bloquea."""
+        m = _mesa(cliente)
+        d = _guardar(cliente, m, 1, {"ratificado": 1000})
+        assert d["texto_conciliacion"] != FRASE_RATIFICA and d["texto_bloqueado"] is False
+        assert mesa.texto_de_la_conciliacion(None, 0, 0, 1000, 189945) == ""
+
+    def test_la_frase_sin_la_coma_tambien_es_la_fija(self):
+        sin_coma = "EN CONCILIACION SE RATIFICA GLOSA SIN ACUERDO ENTRE LAS PARTES."
+        assert mesa.leer_lo_escrito(sin_coma) == (None, None)
+        assert mesa.es_frase_armada(sin_coma)
+
+    def test_lo_escrito_a_mano_no_se_pierde_bajo_la_frase_fija(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        d = _guardar(cliente, m, 1, {"texto_conciliacion": "en conciliacion se acuerda revisar"})
+        assert d["texto_conciliacion"] == FRASE_RATIFICA  # sin valores: todo ratificado
+        d = _guardar(cliente, m, 1, {"acepta_ips": 1000})
+        assert d["texto_conciliacion"] == "EN CONCILIACION SE ACUERDA REVISAR"
+        assert d["texto_a_mano"] is True
+
+
+class TestLaFraseSaleDeLosValores:
+    """Revisión del 13-10: lo guardado podía contradecir las cifras. Ahora lo
+    que se ve y lo que sale en el acta se arma siempre con los valores."""
+
+    def _renglon(self, db, m, n, **campos):  # noqa: F811
+        from app.models.db import MesaLineaRecord
+
+        renglon = db.query(MesaLineaRecord).filter_by(id=m["lineas"][n]["id"]).first()
+        for k, v in campos.items():
+            setattr(renglon, k, v)
+        db.commit()
+
+    def test_un_acta_cambiada_en_excel_no_dice_ratifica_si_acepta(self, cliente, db):  # noqa: F811
+        m = _mesa(cliente)
+        self._renglon(
+            db, m, 1, acepta_ips=1000, ratificado=188945, texto_conciliacion=FRASE_RATIFICA
+        )
+        linea = _linea(cliente, m, 1)
+        assert linea["texto_conciliacion"] == (
+            "EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $1.000."
+        )
+        assert linea["falta_concepto"] is True
+
+    def test_un_ratificado_con_concepto_de_la_version_anterior(self, cliente, db):  # noqa: F811
+        """Con el PR #950, escribir solo el concepto sin valores dejaba el
+        concepto suelto como texto, con todo ratificado."""
+        m = _mesa(cliente)
+        self._renglon(
+            db,
+            m,
+            1,
+            ratificado=189945,
+            concepto_conciliacion="NO ANEXA AUTORIZACION",
+            texto_conciliacion="NO ANEXA AUTORIZACION",
+        )
+        assert _linea(cliente, m, 1)["texto_conciliacion"] == FRASE_RATIFICA
+
+    def test_guardar_otra_casilla_devuelve_lo_mismo_que_la_mesa(self, cliente, db):  # noqa: F811
+        m = _mesa(cliente)
+        self._renglon(db, m, 1, ratificado=189945, texto_conciliacion=None)
+        d = _guardar(cliente, m, 1, {"tipo_glosa": "MEDICO"})
+        assert (
+            d["texto_conciliacion"] == FRASE_RATIFICA == _linea(cliente, m, 1)["texto_conciliacion"]
+        )
+
+    def test_la_revision_marca_la_frase_que_no_cuadra(self):
+        from app.services.acta_conciliacion_excel import Acta, LineaActa, revisar
+
+        def linea(fila, acepta, texto):
+            return LineaActa(
+                fila_excel=fila,
+                item=str(fila),
+                factura=f"HUS{fila}",
+                glosa_inicial=3000,
+                pendiente=3000,
+                acepta_ips=acepta,
+                ratificado=3000 - acepta,
+                texto_conciliacion=texto,
+            )
+
+        acta = Acta(
+            lineas=[
+                linea(12, 1000, FRASE_RATIFICA),
+                linea(13, 0, "EN CONCILIACION ESE HUS ACEPTA GLOSA TOTAL POR EL VALOR DE $3.000."),
+                linea(14, 0, FRASE_RATIFICA),
+            ]
+        )
+        problemas = [(x["fila_excel"], x["problema"]) for x in revisar(acta)["hallazgos"]]
+        assert (12, "la frase no cuadra con los valores") in problemas
+        assert (13, "la frase no cuadra con los valores") in problemas
+        assert (14, "la frase no cuadra con los valores") not in problemas
 
     @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
     def test_la_frase_va_al_acta(self, cliente, db):  # noqa: F811
@@ -321,6 +419,17 @@ class TestPorConciliarAMano:
         assert r.json()["total_a_mano"] == 1
         assert r.json()["a_mano"][0]["aceptado_en_la_hoja"] == 600
 
+    def test_una_hoja_sin_la_columna_no_avisa_de_mas(self, cliente):  # noqa: F811
+        m = _mesa(cliente)
+        _guardar(cliente, m, 1, {"por_conciliar": "100.000"})
+        sin_columna = _hoja_nueva_eps(*_la_factura_del_pantallazo(True), sin_aceptado=True)
+        r = cliente.post(
+            f"/conciliaciones/mesa/{m['id']}/completar-con-hoja",
+            files={"archivo": ("hoja.xlsx", sin_columna)},
+        )
+        assert r.json()["total_a_mano"] == 0
+        assert r.json()["mesa"]["lineas"][1]["por_conciliar"] == 100000
+
     @pytest.mark.skipif(not MODELO.is_file(), reason="falta el modelo del acta")
     def test_el_acta_sigue_cuadrando(self, cliente):  # noqa: F811
         from app.services.acta_conciliacion_excel import leer_acta, revisar
@@ -352,12 +461,20 @@ class TestLaPantalla:
         assert "if(!ok){" in cuerpo and "casilla.value = previa" in cuerpo
         assert "mesaPintar()" not in cuerpo and "data-previo" in cuerpo
         celda = self.HTML[self.HTML.index("function mesaCeldaPorConciliar") :][:900]
-        assert "minimumFractionDigits: 2" in celda  # los centavos se ven
+        assert "fmtNumCentavos(" in celda  # los centavos se ven, con el formato único
+        ux = (Path(__file__).resolve().parents[2] / "static" / "sinac-ux.js").read_text(
+            encoding="utf-8"
+        )
+        assert "numCentavos: formatoNumeroCentavos" in ux
+        # Los botones «… todo» dicen el nuevo valor.
+        assert "querySelectorAll('.mesa-todo button')" in cuerpo
         guardar = self.HTML[self.HTML.index("async function mesaGuardar(") :][:2600]
         assert "linea.por_conciliar = d.por_conciliar" in guardar and "return false" in guardar
 
     def test_eliminar_y_recuperar(self):
         assert 'id="mesa-eliminar" onclick="mesaEliminar()"' in self.HTML
+        # .btn trae display:inline-flex: sin esta regla, hidden no lo esconde.
+        assert "#mesa-eliminar[hidden]{display:none}" in self.HTML
         assert 'onclick="mesaVerEliminadas()"' in self.HTML
         eliminar = self.HTML[self.HTML.index("async function mesaEliminar") :][:1500]
         assert "confirm(" in eliminar and "method:'DELETE'" in eliminar
@@ -367,7 +484,7 @@ class TestLaPantalla:
         assert "/restaurar'" in restaurar
 
     def test_la_frase_del_ratificado_se_muestra(self):
-        armada = self.HTML[self.HTML.index("function mesaFraseArmada") :][:300]
-        assert "SE RATIFICA GLOSA" in armada
+        armada = self.HTML[self.HTML.index("function mesaFraseArmada") :][:500]
+        assert "SE RATIFICA GLOSA,? SIN ACUERDO ENTRE LAS PARTES" in armada
         guia = self.HTML[self.HTML.index('class="mesa-guia"') :][:7000]
         assert FRASE_RATIFICA in guia and "de $0 a lo glosado" in guia

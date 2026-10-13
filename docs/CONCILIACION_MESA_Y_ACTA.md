@@ -125,7 +125,17 @@ se aceptó antes».
     dos valores. La casilla avisa «texto escrito a mano: revise el valor»;
     al escribir el concepto, la frase sale sola.
   - La revisión del acta marca «aceptada sin concepto» el renglón aceptado
-    cuya frase no dice por qué.
+    cuya frase no dice por qué, y «la frase no cuadra con los valores»
+    cuando dice que no se acepta nada y el renglón acepta (o al revés), como
+    pasa con un acta cambiada en Excel.
+  - **La frase que se ve y la que sale en el acta se arma siempre con los
+    valores de hoy**; lo guardado solo da el concepto. Así un renglón
+    decidido antes, o un acta cambiada en Excel y vuelta a subir, nunca sale
+    con una frase que contradiga las cifras. Un texto escrito a mano se
+    respeta cuando el hospital acepta algo; si el renglón queda levantado o
+    ratificado, la frase fija lo tapa pero no lo borra.
+  - La frase de «SE RATIFICA» va solo cuando lo ratificado cubre todo lo por
+    conciliar; un ratificado parcial deja plata por decidir.
 - **Los códigos del manual anterior** (208, 545…), que la hoja trae en tres
   números, se escriben tal cual. Si el renglón no trae tipificación, el aviso
   dice que el código es del manual anterior y que hay que escribirla a mano.
