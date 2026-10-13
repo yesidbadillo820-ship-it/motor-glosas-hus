@@ -28,6 +28,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -86,6 +87,173 @@ def _dinero(valor: Any) -> float:
         return round(max(0.0, numero), 2)
     except (TypeError, ValueError):
         return 0.0
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  El texto de la conciliación se arma solo (13-10-2026)
+# ═══════════════════════════════════════════════════════════════════════
+#
+# Pedido de Yesid, con la mesa de NUEVA EPS: «en esa celda yo solo
+# colocaría el concepto del porqué acepté y ella me debería traer…
+# EN CONCILIACION ESE HUS ACEPTA GLOSA PARCIAL POR EL VALOR DE $2.000 POR
+# CONCEPTO DE, MAYOR MVC SEGUN CONTRACTO XXXX.» — «porque hay veces que
+# aceptan y colocan valores sueltos o que no son, y la idea es que todo salga
+# limpio». Lo que decidió él mismo ese día:
+#   · TOTAL cuando se acepta todo lo que está por conciliar en la mesa
+#     (aunque en la glosa inicial ya se hubiera aceptado una parte);
+#     PARCIAL cuando se acepta menos;
+#   · si el hospital no acepta nada y la EPS levanta, «no se deja colocar
+#     observación y sale una frase automática que diga, EN CONCILIACION EPS
+#     LEVANTA GLOSA»;
+#   · si acepta una parte y la EPS levanta el resto, van las dos frases;
+#   · todo en mayúsculas.
+# El valor de la frase sale de la casilla «Acepta IPS»: si esa casilla
+# cambia, la frase se vuelve a armar con el mismo concepto.
+
+_TOL = 0.009
+FRASE_EPS_LEVANTA = "EN CONCILIACION EPS LEVANTA GLOSA"
+# La frase armada, leída sin tildes. Admite lo que se le escapa a quien la
+# copia o la retoca a mano (el punto final, la coma, «ACEPTA LA GLOSA»):
+# si no la reconociera, la frase quedaría congelada con un valor viejo.
+_PATRON_ACEPTA = re.compile(
+    r"^EN CONCILIACION ESE HUS ACEPTA (?:LA )?GLOSA (?:TOTAL|PARCIAL) POR (?:EL )?VALOR DE "
+    r"\$ ?[\d.,]+(?:,? POR CONCEPTO DE ?[,:]? ?(?P<concepto>.*?))?\.?"
+    r"(?: EPS LEVANTA (?:LA DIFERENCIA|GLOSA) POR (?:EL )?VALOR DE \$ ?[\d.,]+\.?)?$"
+)
+
+
+def pesos_del_texto(valor: float) -> str:
+    """«$2.000», como lo escribe el área en el texto del acta."""
+    redondo = round(valor or 0.0)
+    if abs((valor or 0.0) - redondo) < 0.005:
+        return "$" + f"{redondo:,}".replace(",", ".")
+    con_centavos = f"{valor:,.2f}".replace(",", "#").replace(".", ",").replace("#", ".")
+    return "$" + con_centavos
+
+
+def _en_mayuscula(texto: Any) -> str:
+    return re.sub(r"\s+", " ", str(texto or "")).strip().upper()
+
+
+def _sin_tildes(texto: str) -> str:
+    return armador._sin_tildes(texto)
+
+
+def _concepto_limpio(texto: str) -> str:
+    """El concepto, sin lo que la frase ya pone: «por concepto de» al
+    comienzo y el punto final."""
+    # «POR CONCEPTO DEL MAYOR VALOR» → «MAYOR VALOR» (antes salía «L MAYOR
+    # VALOR»: se comía la letra), y «POR CONCEPTO DEPORTIVO» no se toca.
+    concepto = re.sub(r"^POR CONCEPTO DEL?\b\s*[,:]?\s*", "", _en_mayuscula(texto))
+    return concepto.rstrip(" .").strip()
+
+
+def leer_lo_escrito(texto: Any) -> tuple[Optional[str], Optional[str]]:
+    """Lo que el gestor escribió en la casilla: `(concepto, texto_libre)`.
+
+    · nada, o la frase de «EPS LEVANTA» → no hay concepto;
+    · una frase que armó el motor → su concepto (así, si cambia el valor,
+      la frase se rehace con el mismo concepto);
+    · un texto que ya empieza por «EN CONCILIACION» → se respeta tal cual
+      (un acta de antes o un caso que el gestor quiso redactar entero);
+    · cualquier otra cosa es el concepto.
+    """
+    escrito = _en_mayuscula(texto)
+    if not escrito:
+        return None, None
+    plano = _sin_tildes(escrito)
+    if plano.rstrip(".") == FRASE_EPS_LEVANTA:
+        return None, None
+    hallado = _PATRON_ACEPTA.match(plano)
+    if hallado:
+        return (_concepto_limpio(hallado.group("concepto") or "") or None), None
+    if plano.startswith("EN CONCILIACION"):
+        return None, escrito
+    return (_concepto_limpio(escrito) or None), None
+
+
+def es_frase_armada(texto: Any) -> bool:
+    """El texto es una frase que arma el motor (con o sin concepto)."""
+    plano = _sin_tildes(_en_mayuscula(texto))
+    return bool(_PATRON_ACEPTA.match(plano)) or plano.rstrip(".") == FRASE_EPS_LEVANTA
+
+
+def _lo_guardado(linea: Any) -> tuple[Optional[str], Optional[str]]:
+    """`(concepto, texto_libre)` de lo que el renglón ya tiene guardado.
+
+    Un texto que NO armó el motor —escrito en una mesa abierta antes del
+    13-10-2026, o traído de un acta empezada— se respeta tal cual y no se
+    vuelve el concepto de una frase nueva: si decía «SE ACEPTA $2.000 POR
+    MAYOR VALOR», la frase saldría con dos valores. La pantalla lo marca
+    («texto escrito a mano») para que el gestor escriba el concepto.
+    """
+    if linea.concepto_conciliacion:
+        return linea.concepto_conciliacion, None
+    if es_frase_armada(linea.texto_conciliacion):
+        return leer_lo_escrito(linea.texto_conciliacion)
+    return None, (_en_mayuscula(linea.texto_conciliacion) or None)
+
+
+def texto_de_la_conciliacion(
+    concepto: Optional[str],
+    acepta: float,
+    levanta: float,
+    ratificado: float,
+    por_conciliar: float,
+    libre: Optional[str] = None,
+) -> str:
+    """La frase del acta para un renglón, con las reglas de arriba."""
+    concepto = _concepto_limpio(concepto or "")
+    acepta, levanta, ratificado = acepta or 0.0, levanta or 0.0, ratificado or 0.0
+    if acepta > _TOL:
+        if libre and not concepto:
+            return libre
+        alcance = "TOTAL" if acepta >= (por_conciliar or 0.0) - _TOL else "PARCIAL"
+        frase = (
+            f"EN CONCILIACION ESE HUS ACEPTA GLOSA {alcance} POR EL VALOR DE "
+            + pesos_del_texto(acepta)
+        )
+        if concepto:
+            frase += f" POR CONCEPTO DE, {concepto}"
+        frase += "."
+        if levanta > _TOL:
+            # «La diferencia» es lo que queda después de lo aceptado. Si
+            # además queda algo ratificado, ya no es toda la diferencia.
+            lo_que_levanta = "GLOSA" if ratificado > _TOL else "LA DIFERENCIA"
+            frase += f" EPS LEVANTA {lo_que_levanta} POR EL VALOR DE {pesos_del_texto(levanta)}."
+        return frase
+    if levanta > _TOL:
+        return FRASE_EPS_LEVANTA
+    return concepto or (libre or "")
+
+
+def estado_del_texto(linea: Any) -> dict:
+    """Lo que la pantalla necesita saber de la casilla del texto."""
+    acepta = linea.acepta_ips or 0.0
+    levanta = linea.levanta_entidad or 0.0
+    concepto, libre = _lo_guardado(linea)
+    return {
+        # Si la EPS levanta y el hospital no acepta nada, la frase es fija.
+        "texto_bloqueado": acepta <= _TOL and levanta > _TOL,
+        "falta_concepto": acepta > _TOL and not concepto and not libre,
+        # Un texto que no armó el motor: no lleva solo el valor aceptado.
+        "texto_a_mano": acepta > _TOL and bool(libre) and not concepto,
+    }
+
+
+def _rehacer_texto(linea: Any) -> None:
+    """Vuelve a armar la frase con lo que tiene ahora el renglón."""
+    concepto, libre = _lo_guardado(linea)
+    linea.concepto_conciliacion = (concepto or "")[:1000] or None
+    texto = texto_de_la_conciliacion(
+        concepto,
+        linea.acepta_ips,
+        linea.levanta_entidad,
+        linea.ratificado,
+        linea.por_conciliar,
+        libre=libre,
+    )
+    linea.texto_conciliacion = texto[:2000] or None
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -268,8 +436,19 @@ def abrir_con(
                 acepta_ips=_dinero(linea.acepta_ips),
                 levanta_entidad=_dinero(linea.levanta_entidad),
                 ratificado=_dinero(linea.ratificado),
-                texto_conciliacion=(linea.texto_conciliacion or "")[:1000] or None,
+                texto_conciliacion=(linea.texto_conciliacion or "")[:2000] or None,
+                # Si el texto lo armó el motor, se le saca el concepto: así,
+                # si después cambia el valor, la frase se rehace con él. Un
+                # texto escrito a mano se deja como está (ver `_lo_guardado`).
+                concepto_conciliacion=(
+                    (leer_lo_escrito(linea.texto_conciliacion)[0] or "")[:1000]
+                    if es_frase_armada(linea.texto_conciliacion)
+                    else ""
+                )
+                or None,
                 valor_refacturar=_dinero(linea.valor_refacturar),
+                nota_credito_previa=(linea.nota_credito_previa or "")[:4000] or None,
+                valor_nc_previa=_dinero(linea.valor_nc_previa),
                 aviso=_aviso_del_renglon(linea, avisos),
                 # Lo que traiga el acta empezada manda; si no, lo del DGH.
                 centro_costo=((_sabido(linea.centro_costo) or centro)[:200]) or None,
@@ -284,6 +463,154 @@ def abrir_con(
         f"lineas={len(resultado.acta.lineas)} por={usuario}"
     )
     return mesa
+
+
+def _decidido(linea: Any) -> bool:
+    """El renglón ya tiene algo decidido en la mesa."""
+    return bool(
+        (linea.acepta_ips or 0) > _TOL
+        or (linea.levanta_entidad or 0) > _TOL
+        or (linea.ratificado or 0) > _TOL
+        or (linea.texto_conciliacion or "").strip()
+    )
+
+
+def completar_con_hoja(db: Any, mesa_id: int, lineas_hoja: list[LineaActa]) -> dict:
+    """Completa una mesa YA abierta con lo que la hoja de trabajo trae y la
+    mesa no tenía: lo aceptado en la glosa inicial y la nota crédito que la
+    factura ya tiene. Lo decidido en la mesa no se borra.
+
+    Caso real (13-10-2026): la mesa de NUEVA EPS, de 1.299 renglones, se
+    abrió antes de que el motor reconociera la columna «VALOR ACEPTADO POR
+    IPS EN RTA TRAMITE GLOSA INICIAL», y quedó con lo aceptado en cero. Volver
+    a abrirla habría obligado a repetir lo que ya se había trabajado.
+
+    Cada renglón de la hoja se empareja con el de la mesa por factura, código
+    y valor glosado (y en orden, si hay dos iguales). Solo se llena: un valor
+    que la hoja trae en cero o en blanco no borra lo que la mesa ya tenía. Si
+    cambia lo aceptado en la glosa inicial de un renglón que ya se decidió,
+    el ratificado se vuelve a calcular como siempre (lo por conciliar menos
+    lo aceptado y lo levantado) y la frase se rehace. Lo
+    aceptado y lo levantado NO se tocan: si ahora suman más de lo que queda
+    por conciliar, el renglón se devuelve en `revisar` para que una persona
+    decida, porque puede ser una glosa que se iba a aceptar dos veces.
+    """
+    mesa = db.query(MesaConciliacionRecord).filter(MesaConciliacionRecord.id == mesa_id).first()
+    if mesa is None:
+        return {"estado": "no_existe"}
+    if mesa.estado == MESA_CERRADA:
+        return {"estado": "cerrada", "detalle": "Esta mesa ya se cerró: no admite cambios."}
+
+    def clave(factura: str, glosa: float) -> tuple:
+        return (armador.clave_factura(factura), round(glosa or 0.0))
+
+    de_la_hoja: dict[tuple, list[LineaActa]] = {}
+    for x in lineas_hoja:
+        de_la_hoja.setdefault(clave(x.factura, x.glosa_inicial), []).append(x)
+
+    actualizados = 0
+    codigos = 0
+    sin_pareja: list[dict] = []
+    revisar: list[dict] = []
+    for linea in lineas_de(db, mesa_id):
+        candidatos = de_la_hoja.get(clave(linea.factura, linea.glosa_inicial)) or []
+        cod = (linea.cod_glosa or "").upper()
+        hoja = next((x for x in candidatos if (x.cod_glosa or "").upper() == cod), None)
+        if hoja is None and not cod:
+            # La mesa se abrió sin el código (los del manual anterior, «208»,
+            # no se leían): se empareja por factura y valor, en orden.
+            hoja = next(iter(candidatos), None)
+        if hoja is None:
+            sin_pareja.append(
+                {"item": linea.item, "factura": linea.factura, "cod_glosa": linea.cod_glosa}
+            )
+            continue
+        candidatos.remove(hoja)
+        antes = (
+            round(linea.valor_aceptado_tramite or 0.0, 2),
+            linea.nota_credito_previa or "",
+            round(linea.valor_nc_previa or 0.0, 2),
+            linea.abogado or "",
+            linea.cod_glosa or "",
+        )
+        if not cod and hoja.cod_glosa:
+            linea.cod_glosa = hoja.cod_glosa[:12]
+            if not linea.tipificacion and hoja.tipificacion:
+                linea.tipificacion = hoja.tipificacion[:30]
+            if not linea.tipo_glosa and hoja.tipo_glosa:
+                linea.tipo_glosa = hoja.tipo_glosa[:30]
+            if linea.tipo_glosa and armador._MARCA_FALTA_HUMANO not in linea.tipo_glosa:
+                linea.aviso = None
+            codigos += 1
+        # Completar es llenar, nunca borrar: una hoja que no trae la columna
+        # (otra versión, otro formato) no pone en cero lo que ya se sabía.
+        aceptado = _dinero(min(hoja.valor_aceptado_tramite, hoja.glosa_inicial))
+        if aceptado > _TOL:
+            linea.valor_aceptado_tramite = aceptado
+        if hoja.nota_credito_previa:
+            linea.nota_credito_previa = hoja.nota_credito_previa[:4000]
+        if (hoja.valor_nc_previa or 0) > _TOL:
+            linea.valor_nc_previa = _dinero(hoja.valor_nc_previa)
+        if not linea.abogado and hoja.abogado:
+            linea.abogado = hoja.abogado[:200]
+        despues = (
+            round(linea.valor_aceptado_tramite or 0.0, 2),
+            linea.nota_credito_previa or "",
+            round(linea.valor_nc_previa or 0.0, 2),
+            linea.abogado or "",
+            linea.cod_glosa or "",
+        )
+        if despues == antes:
+            continue
+        actualizados += 1
+        # Solo lo aceptado en la glosa inicial cambia lo que entra a la mesa:
+        # la nota crédito, el abogado o el código no tocan lo decidido.
+        if despues[0] != antes[0] and _decidido(linea):
+            linea.ratificado = round(
+                max(
+                    0.0,
+                    linea.por_conciliar
+                    - (linea.acepta_ips or 0.0)
+                    - (linea.levanta_entidad or 0.0),
+                ),
+                2,
+            )
+            _rehacer_texto(linea)
+            if linea.pendiente < -_TOL:
+                revisar.append(
+                    {
+                        "item": linea.item,
+                        "factura": linea.factura,
+                        "cod_glosa": linea.cod_glosa,
+                        "aceptado_en_glosa_inicial": linea.valor_aceptado_tramite,
+                        "acepta_ips": linea.acepta_ips or 0.0,
+                        "levanta_entidad": linea.levanta_entidad or 0.0,
+                        "de_mas": round(-linea.pendiente, 2),
+                    }
+                )
+    db.commit()
+    lineas = lineas_de(db, mesa_id)
+    logger.info(
+        f"[MESA] completada con la hoja id={mesa_id} actualizados={actualizados} "
+        f"sin_pareja={len(sin_pareja)} revisar={len(revisar)}"
+    )
+    return {
+        "estado": "completada",
+        "renglones": len(lineas),
+        "actualizados": actualizados,
+        "con_aceptado_en_glosa_inicial": sum(
+            1 for x in lineas if (x.valor_aceptado_tramite or 0) > _TOL
+        ),
+        "aceptado_en_glosa_inicial": round(sum(x.valor_aceptado_tramite or 0.0 for x in lineas), 2),
+        "facturas_con_nota_credito": len(
+            {x.factura_clave for x in lineas if x.nota_credito_previa}
+        ),
+        "codigos_completados": codigos,
+        "sin_pareja": sin_pareja[:200],
+        "total_sin_pareja": len(sin_pareja),
+        "revisar": revisar[:200],
+        "total_revisar": len(revisar),
+    }
 
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -333,11 +660,15 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
         valor = cambios[campo]
         if campo in _CAMPOS_DINERO:
             setattr(linea, campo, _dinero(valor))
+        elif campo == "texto_conciliacion":
+            # Lo escrito es el concepto (o un texto entero que ya empieza por
+            # «EN CONCILIACION»): la frase del acta se arma abajo.
+            concepto, libre = leer_lo_escrito(valor)
+            linea.concepto_conciliacion = (concepto or "")[:1000] or None
+            linea.texto_conciliacion = (libre or "")[:2000] or None
         else:
             texto = str(valor or "").strip()
-            setattr(
-                linea, campo, texto[:1000] if campo == "texto_conciliacion" else texto[:200] or None
-            )
+            setattr(linea, campo, texto[:200] or None)
 
     # El ratificado se calcula solo, como en el modelo 2026 (decisión de
     # Yesid, 06-10-2026): lo que entró a la mesa menos lo que acepta la IPS y
@@ -354,6 +685,11 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
             2,
         )
 
+    # La frase del acta se vuelve a armar cada vez que cambia lo decidido
+    # o lo escrito (13-10-2026): el valor de la frase es el de «Acepta IPS».
+    if any(c in cambios for c in decide + ("ratificado",)):
+        _rehacer_texto(linea)
+
     # Si el auditor resolvió lo que faltaba, el aviso ya no aplica.
     if linea.tipo_glosa and armador._MARCA_FALTA_HUMANO not in (linea.tipo_glosa or ""):
         linea.aviso = None
@@ -369,6 +705,10 @@ def guardar_linea(db: Any, mesa_id: int, linea_id: int, cambios: dict, usuario: 
         "repartido": round(
             (linea.acepta_ips or 0) + (linea.levanta_entidad or 0) + (linea.ratificado or 0), 2
         ),
+        # La frase como quedó: la pantalla la muestra en la casilla.
+        "texto_conciliacion": linea.texto_conciliacion or "",
+        "concepto_conciliacion": linea.concepto_conciliacion or "",
+        **estado_del_texto(linea),
     }
 
 
@@ -390,6 +730,9 @@ def resumen(db: Any, mesa_id: int) -> dict:
         "sin_repartir": sum(1 for x in lineas if x.pendiente > 0.009),
         "con_aviso": sum(1 for x in lineas if x.aviso),
         "sin_contables": sum(1 for x in lineas if not x.cuenta_contable),
+        "facturas_con_nota_credito": len(
+            {x.factura_clave for x in lineas if x.nota_credito_previa}
+        ),
     }
 
 
