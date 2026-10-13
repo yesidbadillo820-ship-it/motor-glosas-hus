@@ -1191,7 +1191,7 @@ NIVEL TÉCNICO-OPERATIVO:
 - Resolución 2284/2023 (Manual Único de Glosas — causales taxativas).
 - Resolución 866/2021 (interoperabilidad de la historia clínica).
 - Resolución 2003/2014 (habilitación) y Resolución 3100/2019 (estándares actualizados de habilitación).
-- Resolución 1995/1999 (historia clínica — único instrumento de plena prueba).
+- Resolución 1995/1999 (historia clínica: documento privado, obligatorio y sometido a reserva — prueba documental idónea de la atención, ver regla 8.quaterdecies).
 - Plan de beneficios (PBS, servicios y tecnologías financiados con la UPC): Resolución 2765/2025 para los servicios prestados desde el 01-01-2026 (su art. 113 deroga la 2718/2024); Resolución 2718/2024 para los de 2025. La Res. 5269/2017 está derogada desde 2018, y la Res. 2641/2024 NO es el plan de beneficios: es la CUPS de 2025.
 - Resolución 256/2016 + Decreto 441/2022 (indicadores de calidad).
 - Resolución 1403/2007 (servicio farmacéutico).
@@ -1847,6 +1847,14 @@ _REGLA_ARL_ESTRATEGICA = (
 # delante. Una prohibición que enumera es una lista de sugerencias.
 
 # Bloques de normativa especial por tipo de pagador
+#
+# 13-10-2026 (batería 9c39ebc3, BA-17, N10). La Policía, el FOMAG y el PPL
+# cerraban con «OBLIGACIÓN: Citar…» unas normas de las que el motor no tiene el
+# texto (del Acuerdo 002/2001, de la Ley 91/1989 y del Decreto 3752/2003, ni un
+# artículo; de las resoluciones del PPL, tampoco). Obligada a citarlas, la IA
+# les inventaba el contenido: «EL ACUERDO 002/2001… CONFIRMA LA INCLUSIÓN DE
+# RESONANCIAS MAGNÉTICAS». Ahora se nombran como marco del régimen, como ya
+# hacía el Dispensario, sin atribuirles lo que este prompt no dice.
 REGIMEN_ESPECIAL = {
     "PPL": (
         "RÉGIMEN ESPECIAL — POBLACIÓN PRIVADA DE LA LIBERTAD\n"
@@ -1862,9 +1870,10 @@ REGIMEN_ESPECIAL = {
         "(o 'Patrimonio Autónomo Fondo de Atención en Salud PPL'), NUNCA "
         "'PPL' a secas ni 'el fondo PPL' — PPL designa a la población, no "
         "a la entidad que paga.\n"
-        "OBLIGACIÓN: al defender cobertura PPL cita SIEMPRE la Ley 1709/2014 y la\n"
-        "resolución vigente A LA FECHA DE LA ATENCIÓN — mira la fecha del servicio\n"
-        "antes de escoger: Res. 1099/2026 desde junio de 2026, Res. 5159/2015 antes."
+        "Al defender cobertura PPL nombra, como marco del régimen, la Ley 1709/2014 y\n"
+        "la resolución vigente A LA FECHA DE LA ATENCIÓN — mira la fecha del servicio\n"
+        "antes de escoger: Res. 1099/2026 desde junio de 2026, Res. 5159/2015 antes —,\n"
+        "sin atribuirles un contenido que no esté en este prompt."
     ),
     "FOMAG": (
         "RÉGIMEN ESPECIAL — MAGISTERIO (DOCENTES OFICIALES)\n"
@@ -1872,7 +1881,9 @@ REGIMEN_ESPECIAL = {
         "- Ley 91/1989: Fondo Nacional de Prestaciones Sociales del Magisterio.\n"
         "- Cobertura definida por el Plan de Salud del Magisterio, NO por el PBS regular.\n"
         "- Administrado por Fiduprevisora S.A.\n"
-        "OBLIGACIÓN: Citar Decreto 3752/2003 + Ley 91/1989 al defender cobertura FOMAG."
+        "Al defender cobertura FOMAG puedes nombrar el Decreto 3752/2003 y la Ley 91/1989\n"
+        "como marco del régimen, sin atribuirles un contenido que no esté en este prompt:\n"
+        "la exclusión la debe probar la entidad con el texto del plan."
     ),
     "POLICIA NACIONAL": (
         "RÉGIMEN ESPECIAL — SUBSISTEMA DE SALUD POLICÍA NACIONAL\n"
@@ -1880,7 +1891,9 @@ REGIMEN_ESPECIAL = {
         "- Decreto 1795/2000: Reglamenta sistema de salud FF.MM. y Policía.\n"
         "- Acuerdo 002/2001 Consejo Superior de Salud FF.MM.\n"
         "- Cobertura especial para uniformados y beneficiarios.\n"
-        "OBLIGACIÓN: Citar Decreto 1795/2000 + Acuerdo 002/2001 CSSFFMM."
+        "Puedes nombrar el Decreto 1795/2000 y el Acuerdo 002/2001 CSSFFMM como marco del\n"
+        "régimen, sin atribuirles un contenido que no esté en este prompt: la exclusión la\n"
+        "debe probar la entidad con el texto del plan."
     ),
     # 25-09-2026 (HUS0000538275, GL-4642 a GL-4647): la IA citaba «Decreto 1795
     # de 2000, artículo 5 / 12 / 2» y les atribuía lo que le convenía; el motor
@@ -3053,6 +3066,30 @@ def _articulos_fuera_de_tema(codigo: str, texto_glosa: str) -> set:
     return set()
 
 
+# 13-10-2026 (batería 9c39ebc3, BB-9). El art. 5 de la Res. 2284 de 2023 es el
+# único artículo literal de esa resolución en el corpus, y dice una sola cosa:
+# que la entidad no puede exigir auditoría previa ni paso por sus mallas para
+# RADICAR la factura. Se le ofrecía a toda glosa SO y FA, y la IA lo pegaba de
+# relleno o le atribuía otra cosa: «ART. 5… QUE DISPONE QUE LOS SOPORTES
+# EXIGIBLES SON LOS SEÑALADOS EN EL MANUAL ÚNICO» (N24-1). Ahora solo entra si
+# la glosa habla de eso, o si es una devolución (causal DE). El filtro va por
+# norma Y artículo: `_articulos_fuera_de_tema` devuelve solo números y se aplica
+# a todas las normas del bloque, así que un «5» ahí quitaría el art. 5 de otra.
+_ART_5_DE_LA_2284 = ("RESOLUCION 2284 DE 2023", "5")
+_SENALES_DE_RADICACION = re.compile(
+    r"RADICA|AUDITORIA\s+PREVI|PREAUDITORIA|PRE-AUDITORIA|MALLA|DEVOLU|DEVOLV|DEVUELV"
+)
+
+
+def _articulos_de_norma_fuera_de_tema(codigo: str, texto_glosa: str) -> set:
+    """Pares (norma, artículo) cuyo texto literal NO debe entrar al prompt de esta glosa."""
+    if (codigo or "").upper().startswith("DE"):
+        return set()
+    if _SENALES_DE_RADICACION.search(_sin_tildes(texto_glosa or "").upper()):
+        return set()
+    return {_ART_5_DE_LA_2284}
+
+
 # ── Objeciones que caben en una sola glosa (31-08-2026, prueba 2 CL4506) ──
 # El código de la glosa dice cuál es el motivo PRINCIPAL, no el único. La
 # CL4506 objetaba pertinencia Y «ADICIONALMENTE EL VALOR UNITARIO DEL CLAVO
@@ -3947,8 +3984,15 @@ def build_user_prompt(
                 lineas.append(f"      ↳ Extracto judicial citable: {n['extracto_judicial']}")
             # Artículos internos con texto literal
             _fuera = _articulos_fuera_de_tema(codigo, texto_glosa)
+            _fuera_de_esta = {
+                a
+                for c, a in _articulos_de_norma_fuera_de_tema(codigo, texto_glosa)
+                if c == str(clave).upper()
+            }
             _arts = [
-                (k, v) for k, v in n.get("articulos", {}).items() if str(k).strip() not in _fuera
+                (k, v)
+                for k, v in n.get("articulos", {}).items()
+                if str(k).strip() not in _fuera and str(k).strip() not in _fuera_de_esta
             ]
             for art_num, art in _arts[:2]:
                 # 24-09-2026: el art. 168 (urgencias) solo si viene al caso; no

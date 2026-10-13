@@ -78,10 +78,14 @@ def agente_juridico(
         "evitar": [],
     }
 
-    # Base común para toda glosa: Ley 1438 Art. 56/57 + Manual Único
-    resultado["normas_primarias"].append(
-        "Ley 1438/2011 Art. 56 y 57 (plazos EPS/IPS para glosas y conciliación)"
-    )
+    # Base común para toda glosa: el Manual Único.
+    # 13-10-2026 (batería 9c39ebc3, BA-01 y CIT-10): aquí iba también «Ley
+    # 1438/2011 Art. 56 y 57 (plazos EPS/IPS para glosas y conciliación)» en
+    # TODA glosa, y la IA lo copiaba: «ARTÍCULOS 56 Y 57, QUE ESTABLECEN LOS
+    # PLAZOS… PARA LA RESPUESTA A GLOSAS». El art. 56 es de pagos y el 57 se
+    # cita solo si el plazo es el argumento (regla 8.quaterdecies del system
+    # prompt, que ya los describe bien). En una ratificada el plazo lo pide el
+    # agente conciliador.
     resultado["normas_primarias"].append(
         "Resolución 2284/2023 MinSalud (Manual Único de Glosas — códigos taxativos)"
     )
@@ -104,8 +108,14 @@ def agente_juridico(
         )
         resultado["evitar"].append("jurisprudencia de autonomía médica — NO aplica a tarifas")
     elif prefijo == "SO":  # Soportes
+        # 13-10-2026 (batería 9c39ebc3, BA-12 y BB-10): decía «Art. 3 (historia
+        # clínica como documento de plena prueba médico-legal)» y la IA lo
+        # copiaba. El art. 3 es el de las características, y ninguno de los
+        # dos dice «plena prueba»; la regla 8.quaterdecies lo prohíbe. Ahora,
+        # lo que dice el art. 1, que llega literal en el prompt.
         resultado["normas_primarias"].append(
-            "Resolución 1995 de 1999 Art. 3 (historia clínica como documento de plena prueba médico-legal)"
+            "Resolución 1995 de 1999 Art. 1 (la historia clínica es un documento privado, "
+            "obligatorio y sometido a reserva: prueba documental idónea de la atención)"
         )
         resultado["normas_primarias"].append(
             "Res. 948/2026 (RIPS como soporte de la factura electrónica; "
@@ -496,9 +506,24 @@ def agente_conciliador(tono: str, etapa: str) -> dict:
             "MAYOR SUSTENTO'. Evita imperativos duros."
         )
 
-    resultado["lineamientos"].append(
-        "Cerrar con el párrafo estándar de plazo Art. 57 Ley 1438 + silencio favorable."
-    )
+    # 13-10-2026 (batería 9c39ebc3, CIT-10 y BA-12): aquí se pedía en TODA
+    # glosa «el párrafo estándar de plazo Art. 57 Ley 1438 + silencio
+    # favorable», con los correos de Cartera. Chocaba con el resto del prompt:
+    # el silencio de la entidad no es aceptación (regla 8.undecies; Yesid, 05-10
+    # y 09-10: el silencio positivo se borra), y el P4 del encabezado de Groq
+    # pide «sin plazos, sin correos» salvo en una glosa ratificada o
+    # extemporánea. Ahora va con esa misma condición. Si la glosa llegó tarde
+    # no lo sabe este agente: lo dice el caso («EXTEMPORÁNEA» en DATOS DEL CASO).
+    if es_ratif:
+        resultado["lineamientos"].append(
+            "Justo antes de la petición, escribe los correos del cierre."
+        )
+    else:
+        resultado["lineamientos"].append(
+            "Sin plazos, sin correos y sin escalera procesal en el cierre. Solo si el caso es "
+            "una glosa EXTEMPORÁNEA, escribe el párrafo del plazo del Art. 57 Ley 1438/2011 y, "
+            "justo antes de la petición, los correos del cierre."
+        )
     return resultado
 
 
@@ -590,7 +615,9 @@ def orquestar_dictamen(
     bloque.append("\n[AGENTE CONCILIADOR]")
     for l in conc["lineamientos"]:
         bloque.append(f"  • {l}")
-    bloque.append(f"  Cierre: {conc['cierre_sugerido']}")
+    bloque.append(
+        f"  Correos del cierre (solo en glosa RATIFICADA o EXTEMPORÁNEA): {conc['cierre_sugerido']}"
+    )
 
     bloque.append("═══════════════════════════════════════════")
     return "\n".join(bloque)
