@@ -111,6 +111,22 @@ archivos sí.
   - 33 consultas con la fecha del egreso;
   - 42 días cobrados por 41 noches, con dos tarifas del 129A01.
 
+**Segunda revisión de la HUS573286 (13-10, versión corregida del 09-10 a las 10:49).** El Excel es `REVISION_2_RIPS_HUS573286.xlsx`. Solo cambiaron el AC, el AH y el AP.
+- **Quedó bien:**
+  - el AH ya dice HUS573286;
+  - la causa externa de las consultas ya es «01»;
+  - las 33 consultas con la fecha del egreso se repartieron;
+  - los 8 procedimientos con Z018 pasaron a S069;
+  - sigue cuadrando: $108.238.884.
+- **Error nuevo:** al repartir las fechas, la consulta del renglón 9 del AC (890602, $95.316) quedó el **10/12/2024**: 4 días antes del ingreso y fuera del período del AF.
+- **Sigue igual:**
+  - el código 2415, que el validador rechaza;
+  - el oxígeno con V03AN01;
+  - la causa externa 13 del AH frente a 01 del AC;
+  - los diagnósticos distintos: Z018, S069 y R104;
+  - 42 días cobrados por 41 noches;
+  - la fecha de 2026 con el RIPS en TXT.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
