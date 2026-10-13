@@ -9,6 +9,17 @@ todas las sesiones y todos los chats de Claude Code.
   los archivos de la carpeta **`bitacora/`**, del más nuevo al más viejo. Ahí
   está el resumen de todo lo trabajado, lo que quedó pendiente y lo que sigue.
   En la carpeta está lo más reciente, que todavía no se pasó a `BITACORA.md`.
+- **Antes de preguntarle algo al auditor, lee
+  `docs/DECISIONES_DEL_AUDITOR.md`**: la sección 1 completa, la sección del
+  frente en el que se va a trabajar, la 3 si se tocan OBJECIONES para DGH y
+  los pendientes de ese frente en la sección 7. Ahí están las decisiones que
+  Yesid ya tomó: fechas, rutas reales del PC, nombres de archivo, textos y
+  qué se entrega siempre. **Lo que está ahí no se vuelve a preguntar: se
+  hace.** Si los datos sugieren otra cosa, se avisa en una línea y se aplica
+  lo del registro. Lo pidió Yesid el 09-10-2026: «para que no me ande
+  preguntando la misma chingadera cada vez que suba un trabajo». Claude no
+  guarda memoria de un chat a otro, y lo que se sube a un chat se pierde; lo
+  que debe recordarse va a ese registro.
 - **Al TERMINAR la sesión (y al cerrar cada frente):** anota en **TU propio
   archivo** de `bitacora/`, uno por cada tema que se cierre (nunca en el de
   otro chat). Se crea con
@@ -21,6 +32,10 @@ todas las sesiones y todos los chats de Claude Code.
   para ya mismo, no para mañana»—. Lo que se anote ahí es trabajo
   pendiente de hacer, no trabajo aplazado.
   Incluye ese archivo en el commit final (y push).
+  Si en la sesión el auditor tomó una decisión permanente (un valor por
+  defecto, un formato, una ruta, algo que no quiere que se le vuelva a
+  preguntar), anótala también en `docs/DECISIONES_DEL_AUDITOR.md`, en el
+  mismo commit, con fecha y fuente.
 - **No escribas a mano en `BITACORA.md` ni en `CHANGELOG.md`.** Cuando dos
   chats escribían ahí a la vez, en el mismo renglón, GitHub marcaba el PR
   con «Esta rama tiene conflictos». La regla `merge=union` de `.gitattributes`

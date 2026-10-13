@@ -161,11 +161,13 @@ Requiere Python 3 con `openpyxl` (`py -m pip install openpyxl`).
    - **Al final, el OBJECIONES terminado se verifica solo** con
      `verificar_objeciones_dgh.py` (si se dio la base DGH): las 16 columnas y
      el formato del modelo, CDCONSEC 1..N con uno por factura, reglas 1 a 4,
-     y que nada pase del valor del servicio ni del saldo en DGH. La pantalla
-     dice **VERDE** o **ROJO** por lote; con ROJO no se sube. A mano:
+     y que nada pase del valor del servicio ni del saldo en DGH. Un código
+     que DGH no acepta (espacio duro, o en el Excel de errores con
+     `--rechazados`) es ERROR. La pantalla dice **VERDE** o **ROJO** por lote;
+     con ROJO no se sube. A mano:
 
      ```
-     py tools\verificar_objeciones_dgh.py "CONSOLIDADOS" --base "BASE_DGH.xlsx" --modelo "OBJECIONES.xlsx"
+     py tools\verificar_objeciones_dgh.py "CONSOLIDADOS" --base "BASE_DGH.xlsx" --modelo "OBJECIONES.xlsx" --rechazados "ERRORES.xlsx"
      ```
 
 ## 3) Defensas incluidas (validadas con revisión adversarial)

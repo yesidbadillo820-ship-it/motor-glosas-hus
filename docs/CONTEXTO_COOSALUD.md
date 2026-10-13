@@ -112,9 +112,10 @@ cómo se hacen». Cuando llega un ZIP del portal («hacerle todo como siempre»)
    - **Verificar el archivo terminado.** El consolidado lo hace solo al
      final de cada lote, con `tools\verificar_objeciones_dgh.py`, y dice VERDE
      o ROJO. Revisa las reglas 1 a 4, el formato de 16 columnas, el CDCONSEC
-     y los topes de DGH. También se puede correr a mano con `--base` y
-     `--modelo` (el OBJECIONES.xlsx del auditor). No se escribe otro
-     verificador suelto. Con ROJO no se entrega.
+     y los topes de DGH. También se puede correr a mano con `--base`,
+     `--modelo` (el OBJECIONES.xlsx del auditor) y `--rechazados` (los
+     Excel de errores que ya devolvió DGH). No se escribe otro verificador
+     suelto. Con ROJO no se entrega.
    - **Si DGH devuelve errores** «la cuenta por cobrar no tiene asociado el
      servicio», se vuelve a correr el consolidado con `--rechazados
      "<el Excel de errores>"`. Esos códigos no se vuelven a escribir en su
@@ -145,9 +146,12 @@ Siempre en **variables de entorno**, nunca hardcodeadas en código ni en
 historial de comandos:
 
 ```cmd
-setx COOSALUD_USER 680010079201
-setx COOSALUD_PASSWORD <password>
+setx COOSALUD_USER <usuario del portal VCO>
+setx COOSALUD_PASSWORD <clave del portal VCO>
 ```
+
+(El usuario y la clave los escribe el auditor en su PC; no van en el
+repositorio. Hasta el 09-10-2026 aquí estaba escrito el usuario real.)
 
 Después cerrar y reabrir PowerShell para que las tome.
 

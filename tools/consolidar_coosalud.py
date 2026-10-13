@@ -478,7 +478,7 @@ NO_ACEPTADO_ESPACIO_DURO = (
 )
 
 
-def leer_rechazados_dgh(rutas: list[Path]) -> set[tuple[str, str]]:
+def leer_rechazados_dgh(rutas: list[Path], otros: list[str] | None = None) -> set[tuple[str, str]]:
     """(factura, código) que DGH dijo que la cuenta no tiene, leídos de los
     archivos de errores que devuelve el cargue del OBJECIONES.
 
@@ -486,16 +486,28 @@ def leer_rechazados_dgh(rutas: list[Path]) -> set[tuple[str, str]]:
     no se vuelve a escribir en esa factura. La glosa se completa con otro
     servicio de la misma factura (regla 3) y queda en el REVISAR. Se busca el
     mensaje en cualquier celda de cualquier hoja, venga el archivo en el
-    formato que venga.
+    formato que venga. Los demás errores de DGH que traiga el archivo (valor
+    mayor al del servicio, factura ya objetada...) se devuelven en `otros`,
+    para avisarlos: esos no los arregla esta opción.
     """
     hallados: set[tuple[str, str]] = set()
     for ruta in rutas:
-        wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+        try:
+            wb = openpyxl.load_workbook(ruta, read_only=True, data_only=True)
+        except Exception as exc:  # .xls, .csv, archivo dañado o abierto
+            raise ValueError(
+                f"no se pudo leer el archivo de errores de DGH '{Path(ruta).name}': {exc}. "
+                "Tiene que ser el Excel (.xlsx) que devuelve DGH al cargar el OBJECIONES."
+            ) from exc
         try:
             for ws in wb.worksheets:
                 for fila in ws.iter_rows(values_only=True):
                     for celda in fila:
-                        if not isinstance(celda, str) or "asociado" not in celda.lower():
+                        if not isinstance(celda, str):
+                            continue
+                        if "asociado" not in celda.lower():
+                            if otros is not None and "consecutivo (" in celda.lower():
+                                otros.append(celda.strip())
                             continue
                         for m in RE_NO_ASOCIADO.finditer(celda):
                             fact = norm_factura(m.group(1))
@@ -1352,6 +1364,7 @@ def cargar_base_dgh(
     raros: dict[tuple[str, str], str] = {}
     meds: set[tuple[str, str]] = set()
     no_aceptados: dict[tuple[str, str], str] = {}
+    con_espacio_duro: set[tuple[str, str]] = set()
     rechazados = rechazados or set()
     saldo: dict[str, float] = {}
     lineas: dict[str, dict[str, str]] = {}  # factura -> {código DGH: descripción}
@@ -1393,14 +1406,18 @@ def cargar_base_dgh(
             rareza = _rareza_codigo(crudo)
             if rareza and (fact, slnserpro) not in raros:
                 raros[(fact, slnserpro)] = rareza
+            # El renglón queda en la base (SERVICIOS FACTURADOS), pero fuera
+            # del cruce. Lo que DGH rechazó sale con todos sus renglones; el
+            # espacio duro se decide renglón por renglón (si la factura trae
+            # el mismo código también limpio, ese sí se usa).
             if (fact, slnserpro) in rechazados:
                 no_aceptados.setdefault((fact, slnserpro), NO_ACEPTADO_RECHAZO)
+                slnserpro = ""
             elif isinstance(crudo, str) and ESPACIO_DURO in crudo:
-                no_aceptados.setdefault((fact, slnserpro), NO_ACEPTADO_ESPACIO_DURO)
-            if (fact, slnserpro) in no_aceptados:
-                slnserpro = ""  # el renglón queda en la base, pero fuera del cruce
+                con_espacio_duro.add((fact, slnserpro))
+                slnserpro = ""
         if slnserpro:
-            if not servicio and cod_med:
+            if cod_med and (not servicio or servicio == cod_med):
                 meds.add((fact, slnserpro))
             cruce_srv_exact.setdefault((fact, slnserpro), slnserpro)
             codigos_de_esta = codigos_fila.setdefault((fact, slnserpro), set())
@@ -1438,6 +1455,10 @@ def cargar_base_dgh(
         if s is not None:
             saldo[fact] = s
 
+    for fact_ed, cod_ed in con_espacio_duro:
+        if cod_ed not in lineas.get(fact_ed, {}):
+            no_aceptados.setdefault((fact_ed, cod_ed), NO_ACEPTADO_ESPACIO_DURO)
+
     # La descripción solo sirve de cruce si es inequívoca (un único código DGH).
     cruce_desc = {k: next(iter(v)) for k, v in desc_a_cod.items() if len(v) == 1}
     # Índice por factura para el respaldo por PRINCIPIO de la descripción (ver
@@ -1462,6 +1483,7 @@ def cargar_base_dgh(
         "no_aceptados": no_aceptados,
         "saldo": saldo,
         "lineas": lineas,
+        "facturas": facturas_en_base,
     }
     if no_aceptados:
         logger.warning(
@@ -1512,6 +1534,10 @@ MOTIVO_COPAGO = (
     "— esa parte la paga el paciente, no la EPS"
 )
 MOTIVO_SALDO_CERO = "sin cupo: la factura tiene SALDO $0 en DGH (¿ya pagada u objetada?)"
+MOTIVO_SOLO_NO_ACEPTADOS = (
+    "sin código que DGH acepte: la factura sí está en la base DGH, pero DGH no acepta "
+    "ninguno de sus servicios (hoja NO_ACEPTADOS_DGH)"
+)
 MOTIVO_SALDO = "sin cupo: el SALDO de la factura en DGH ya quedó cubierto por otras glosas"
 MOTIVO_SERVICIO = (
     "sin cupo en DGH: servicio ya cubierto por otras glosas (y ningún otro renglón "
@@ -1883,6 +1909,8 @@ def generar_objeciones(
                     slnserpro = completado[0]
                 elif (cruces.get("lineas") or {}).get(fkey):
                     motivo = MOTIVO_NO_ESTA_SIN_CUPO
+                elif fkey in (cruces.get("facturas") or ()):
+                    motivo = MOTIVO_SOLO_NO_ACEPTADOS
                 else:
                     motivo = MOTIVO_NO_ESTA
 
@@ -1951,7 +1979,9 @@ def generar_objeciones(
                 if cruces is not None and del_dgh and objetable > 0.5:
                     no_cabe = objetable > cupo_cod + 0.5
                     sin_valor = not _tiene_renglon_de(cruces, fkey, slnserpro, valobj)
-                    exacto = del_dgh == cod_portal
+                    # 20055559-01 y 20055559-1 son el mismo código (sufijo
+                    # sin ceros), igual que en el cruce.
+                    exacto = _cod_sufijo_norm(del_dgh) == _cod_sufijo_norm(cod_portal)
                     disputado = cupo_cod + 0.5 < objetable + max(
                         pendiente.get((fkey, slnserpro), 0.0), 0.0
                     )
@@ -2416,12 +2446,27 @@ def main(argv: list[str] | None = None) -> int:
                 p_err = Path(r_err.strip().strip('"'))
                 if not p_err.is_file():
                     raise ValueError(f"No existe el archivo de errores de DGH: {p_err}")
-                de_este = leer_rechazados_dgh([p_err])
+                otros_errores: list[str] = []
+                de_este = leer_rechazados_dgh([p_err], otros_errores)
                 logger.info(
                     "Errores de DGH (%s): %d servicio(s) que la cuenta no tiene.",
                     p_err.name,
                     len(de_este),
                 )
+                if not de_este:
+                    logger.warning(
+                        "  OJO: %s no trae ningún «la cuenta por cobrar no tiene asociado el "
+                        "servicio». ¿Es el archivo de errores que devolvió DGH?",
+                        p_err.name,
+                    )
+                if otros_errores:
+                    logger.warning(
+                        "  OJO: %s trae además %d error(es) de DGH de otro tipo, que esta "
+                        "opción no corrige (valor, factura ya objetada...). Ejemplo: %s",
+                        p_err.name,
+                        len(otros_errores),
+                        otros_errores[0][:200],
+                    )
                 rechazados |= de_este
             try:
                 f_serv, cruces = cargar_base_dgh(
@@ -2502,14 +2547,18 @@ def main(argv: list[str] | None = None) -> int:
             n_facturas_obj = int(f_obj[-1][0]) if f_obj else 0
             logger.info("  %d filas de objeciones · %d facturas", len(f_obj), n_facturas_obj)
             n_no_esta = sum(1 for r in no_cruzados if es_motivo_no_esta(r[5]))
-            n_sin_cupo = len(no_cruzados) - n_no_esta
+            n_no_aceptados = sum(1 for r in no_cruzados if r[5] == MOTIVO_SOLO_NO_ACEPTADOS)
+            n_sin_cupo = len(no_cruzados) - n_no_esta - n_no_aceptados
             if no_cruzados:
                 logger.warning(
                     "  %d servicios en la hoja NO_INCLUIDOS del archivo REVISAR: %d no están "
-                    "en DGH · %d sin cupo (saldo $0, copago o servicio ya cubierto)%s",
+                    "en DGH · %d sin cupo (saldo $0, copago o servicio ya cubierto)%s%s",
                     len(no_cruzados),
                     n_no_esta,
                     n_sin_cupo,
+                    f" · {n_no_aceptados} de facturas cuyos servicios DGH no acepta"
+                    if n_no_aceptados
+                    else "",
                     "" if args.incluir_no_cruzados else ". NO van en el OBJECIONES.",
                 )
 
@@ -2783,6 +2832,7 @@ def main(argv: list[str] | None = None) -> int:
                     "glosas": len(d["f_glosas"]),
                     "no_esta": n_no_esta,
                     "sin_cupo": n_sin_cupo,
+                    "solo_no_aceptados": n_no_aceptados,
                     "completados": len(completados),
                     "reubicados": len(reubicados),
                     "ajustados": len(ajustados),
@@ -2814,6 +2864,10 @@ def main(argv: list[str] | None = None) -> int:
             detalle.append(f"{r['no_esta']} fuera porque no están en DGH")
         if r["sin_cupo"]:
             detalle.append(f"{r['sin_cupo']} fuera por falta de cupo")
+        if r.get("solo_no_aceptados"):
+            detalle.append(
+                f"{r['solo_no_aceptados']} fuera porque DGH no acepta ningún servicio de su factura"
+            )
         if r["completados"]:
             detalle.append(f"{r['completados']} COMPLETADOS (confirmar)")
         if r["reubicados"]:
@@ -2828,6 +2882,10 @@ def main(argv: list[str] | None = None) -> int:
             logger.info("  %-38s %s", "", " · ".join(detalle))
         if r["verificacion"] is not None:
             logger.info("  %-38s %s", "", r["verificacion"].veredicto())
+        elif base_ok:
+            logger.error(
+                "  %-38s NO SE VERIFICÓ: falta verificar_objeciones_dgh.py junto al bot", ""
+            )
     total_obj = sum(r["filas"] for r in resumen)
     total_fact = sum(r["facturas"] for r in resumen)
     if len(resumen) > 1:

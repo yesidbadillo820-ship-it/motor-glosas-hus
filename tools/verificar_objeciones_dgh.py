@@ -24,14 +24,17 @@ QUÉ REVISA (cada punto que falla es un ERROR: el archivo NO se sube)
   - Regla 1: CTNCENCOS vacía.
   - Regla 2: CROTIPOBJ uno solo por factura y de acuerdo con su CRNCONOBJ
     (0 = ninguno CL · 1 = todos CL · 2 = mezcla).
-  - Regla 3: SLNSERPRO lleno y existente en la base DGH de ESA factura.
+  - Regla 3: SLNSERPRO lleno y existente en la base DGH de ESA factura. No
+    cuentan como existentes los que DGH no acepta: el código que en la base
+    trae espacio duro (carácter 160; así cayó el LOTE 01 del 09-10-2026 con el
+    37915AV) y los que DGH ya contestó que la cuenta no tiene (--rechazados).
   - Regla 4: CRNCONOBJ limpio (dos letras y cuatro números: TA0801).
   - Topes de DGH: por (factura, código), lo objetado no pasa de la suma de
     Vr_SERVICIO; por factura, no pasa del SALDO_FACT.
   - Con varios archivos (un lote por archivo): ninguna factura en dos
     archivos (DGH rechaza la segunda vez que llega).
   AVISOS (no impiden subir, pero hay que mirarlos):
-  - SLNSERPRO que en la base DGH viene con espacios o caracteres raros.
+  - SLNSERPRO que en la base DGH viene con un espacio común en el borde.
   - CRDOBSERV de más de 4.000 caracteres (no está comprobado cuánto acepta DGH).
 
 LO QUE NO REVISA (y por qué)
@@ -43,7 +46,8 @@ LO QUE NO REVISA (y por qué)
 USO (consola normal, sin permisos de administrador)
     py tools\\verificar_objeciones_dgh.py "OBJECIONES LOTE 01.xlsx" "OBJECIONES LOTE 02.xlsx" ^
         --base "D:\\...\\BASE_DGH_COOSALUD_09OCT.xlsx" ^
-        --modelo "D:\\...\\OBJECIONES.xlsx"
+        --modelo "D:\\...\\OBJECIONES.xlsx" ^
+        --rechazados "D:\\...\\ERRORES_LOTE_1.xlsx"
 
     También acepta una carpeta: revisa todos los OBJECIONES*.xlsx que tenga
     adentro. Sin --base revisa todo menos la regla 3 y los topes. Termina
@@ -74,7 +78,15 @@ except ImportError:  # pragma: no cover
 
 # El formato de las 16 columnas y los lectores de la base y de los pesos son los
 # del consolidado (una sola definición); la revisión de las reglas es propia.
-from consolidar_coosalud import COLS_OBJECIONES, _iterar_base, a_numero  # noqa: E402
+from consolidar_coosalud import (  # noqa: E402
+    COLS_OBJECIONES,
+    ESPACIO_DURO,
+    NO_ACEPTADO_ESPACIO_DURO,
+    NO_ACEPTADO_RECHAZO,
+    _iterar_base,
+    a_numero,
+    leer_rechazados_dgh,
+)
 
 COLUMNAS = [c for c, _ in COLS_OBJECIONES]
 FORMATOS = dict(COLS_OBJECIONES)
@@ -127,6 +139,9 @@ class IndiceBase:
     valor: dict[tuple[str, str], float]  # (factura, código) -> suma de Vr_SERVICIO
     saldo: dict[str, float]  # factura -> SALDO_FACT
     raros: dict[tuple[str, str], str] = field(default_factory=dict)  # código con espacios
+    # (factura, código) que DGH no acepta, con el porqué: espacio duro en la
+    # base o rechazado por DGH en un cargue anterior.
+    no_aceptados: dict[tuple[str, str], str] = field(default_factory=dict)
 
 
 def indice_desde_cruces(cruces: dict) -> IndiceBase:
@@ -137,15 +152,21 @@ def indice_desde_cruces(cruces: dict) -> IndiceBase:
         valor=dict(cruces.get("valor") or {}),
         saldo=dict(cruces.get("saldo") or {}),
         raros=dict(cruces.get("raros") or {}),
+        no_aceptados=dict(cruces.get("no_aceptados") or {}),
     )
 
 
-def indice_desde_base(path: Path) -> IndiceBase:
+def indice_desde_base(path: Path, rechazados: set[tuple[str, str]] | None = None) -> IndiceBase:
     """El índice, leyendo la base DGH por su cuenta (para correrlo a mano).
 
     El código de cada renglón es SLNSERPRO_SERVICIO o, si viene vacío (los
     medicamentos), CODIGO_MEDICAMENTO: el mismo que va en el OBJECIONES.
+    Igual que el consolidado (`cargar_base_dgh`), no cuenta como existente el
+    renglón cuyo código trae espacio duro ni el (factura, código) que DGH ya
+    rechazó (`rechazados`, con la factura como la da `clave_factura`).
     """
+    rechazados = rechazados or set()
+    con_espacio_duro: set[tuple[str, str]] = set()
     it = _iterar_base(Path(path))
     enc = [str(h or "").strip().upper() for h in next(it, [])]
     pos = {h: i for i, h in enumerate(enc)}
@@ -166,7 +187,11 @@ def indice_desde_base(path: Path) -> IndiceBase:
         if not _codigo_limpio(crudo):
             crudo = celda(row, "CODIGO_MEDICAMENTO")
         cod = _codigo_limpio(crudo)
-        if cod:
+        if cod and (fact, cod) in rechazados:
+            ind.no_aceptados.setdefault((fact, cod), NO_ACEPTADO_RECHAZO)
+        elif cod and isinstance(crudo, str) and ESPACIO_DURO in crudo:
+            con_espacio_duro.add((fact, cod))
+        elif cod:
             ind.codigos[fact].add(cod)
             ind.valor[(fact, cod)] += a_numero(celda(row, "VR_SERVICIO")) or 0.0
             if isinstance(crudo, str) and crudo != crudo.strip():
@@ -174,6 +199,9 @@ def indice_desde_base(path: Path) -> IndiceBase:
         s = a_numero(celda(row, "SALDO_FACT"))
         if s is not None:
             ind.saldo[fact] = s
+    for fact, cod in con_espacio_duro:
+        if cod not in ind.codigos.get(fact, ()):
+            ind.no_aceptados.setdefault((fact, cod), NO_ACEPTADO_ESPACIO_DURO)
     return ind
 
 
@@ -350,7 +378,12 @@ def verificar(
             continue
         if indice is None:
             continue
-        if fact not in indice.codigos:
+        if (fact, cod) in indice.no_aceptados and cod not in indice.codigos.get(fact, ()):
+            res.error(
+                "regla 3: SLNSERPRO que DGH no acepta en esa factura",
+                f"{donde}: {crncxc} {slnserpro!r} ({indice.no_aceptados[(fact, cod)]})",
+            )
+        elif fact not in indice.codigos:
             res.error("regla 3: la factura no está en la base DGH", f"{donde}: {crncxc}")
         elif cod not in indice.codigos[fact]:
             res.error(
@@ -359,7 +392,7 @@ def verificar(
             )
         elif (fact, cod) in indice.raros:
             res.aviso(
-                "SLNSERPRO que en la base DGH trae espacios o caracteres raros (mirar en DGH)",
+                "SLNSERPRO que en la base DGH trae un espacio en el borde (mirar en DGH)",
                 f"{donde}: {crncxc} escrito {slnserpro!r}, en la base {indice.raros[(fact, cod)]}",
             )
         usado[(fact, cod)] += num
@@ -433,6 +466,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("archivos", nargs="+", help="OBJECIONES .xlsx o carpetas que los tengan.")
     ap.add_argument("--base", default=None, help="Base DGH de SERVICIOS FACTURADOS (xlsx/csv).")
     ap.add_argument("--modelo", default=None, help="OBJECIONES.xlsx modelo del auditor.")
+    ap.add_argument(
+        "--rechazados",
+        action="append",
+        default=None,
+        metavar="ERRORES.xlsx",
+        help="Archivo de errores que devolvió DGH (repetible): sus «no tiene asociado el "
+        "servicio» cuentan como error de la regla 3.",
+    )
     args = ap.parse_args(argv)
 
     rutas = _archivos(args.archivos)
@@ -440,10 +481,23 @@ def main(argv: list[str] | None = None) -> int:
     if not rutas or faltan:
         print(f"ERROR: no encontré los archivos: {', '.join(faltan) or args.archivos}")
         return 1
+    rechazados: set[tuple[str, str]] = set()
+    for r_err in args.rechazados or []:
+        try:
+            rechazados |= {
+                (clave_factura(f), _codigo_limpio(c))
+                for f, c in leer_rechazados_dgh([Path(r_err.strip().strip('"'))])
+            }
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: no pude leer el archivo de errores de DGH {r_err}: {exc}")
+            return 1
+    if rechazados and not args.base:
+        print("ERROR: --rechazados necesita --base (la base DGH de esas facturas).")
+        return 1
     indice = None
     if args.base:
         print(f"Leyendo la base DGH: {args.base} (puede tardar si pesa mucho)...")
-        indice = indice_desde_base(Path(args.base))
+        indice = indice_desde_base(Path(args.base), rechazados)
     resultados = verificar_varios(rutas, indice, Path(args.modelo) if args.modelo else None)
     for res in resultados:
         print()
