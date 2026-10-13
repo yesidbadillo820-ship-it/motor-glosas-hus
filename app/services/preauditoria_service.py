@@ -1646,8 +1646,9 @@ def auditar_factura(
     # --- Validaciones del proceso (antes de tocar nada) ---
     if resultado == RESULTADO_RADICAR:
         # Regla del proceso: sin soporte de facturación electrónica (CORREO
-        # F.E. = NO) la factura no se puede radicar — solo devolverse.
-        if (fuente.get("correo_fe") or "NO") != "SI":
+        # F.E. = NO) la factura no se puede radicar — solo devolverse. Salvo
+        # que coordinación haya autorizado la excepción para ESTA factura.
+        if (fuente.get("correo_fe") or "NO") != "SI" and not tiene_excepcion_fe(canon):
             return {
                 "ok": False,
                 "codigo": 409,
@@ -1870,6 +1871,92 @@ def autorizar_devolucion_extra(
 
 
 # ==================================================================
+# Excepción a «sin factura electrónica no se radica» (coordinación)
+# ==================================================================
+
+
+def tiene_excepcion_fe(canon: "FacturaPreauditoriaRecord") -> bool:
+    """¿Coordinación autorizó radicar esta factura sin factura electrónica?"""
+    return bool((getattr(canon, "excepcion_fe", None) or "").strip())
+
+
+def _excepcion_fe_segun_historial(db: Session, canon: FacturaPreauditoriaRecord) -> None:
+    """Deja la excepción F.E. igual a lo que dice el historial.
+
+    Deshacer un reingreso borra los eventos de ese oficio. Si la excepción se
+    autorizó allí, su testigo se va con ellos, y la excepción también: nunca
+    una factura que se pueda radicar sin F.E. sin decir quién lo autorizó. Si
+    se autorizó en un oficio anterior, ese testigo sigue y la excepción vale.
+    """
+    if not tiene_excepcion_fe(canon):
+        return  # lo de casi siempre: no hay nada que revisar
+    testigo = (
+        db.query(FacturaEventoRecord)
+        .filter(
+            FacturaEventoRecord.factura_id == canon.id,
+            FacturaEventoRecord.tipo_evento == "EXCEPCION_FE_AUTORIZADA",
+        )
+        .order_by(FacturaEventoRecord.creado_en.desc(), FacturaEventoRecord.id.desc())
+        .first()
+    )
+    canon.excepcion_fe = testigo.motivo if testigo else None
+
+
+def autorizar_radicar_sin_fe(
+    db: Session,
+    canon: FacturaPreauditoriaRecord,
+    usuario: str,
+    motivo: str = None,
+    usuario_codigo: Optional[str] = None,
+) -> dict:
+    """Coordinación autoriza radicar UNA factura que no tiene soporte de
+    facturación electrónica (CORREO F.E. = NO).
+
+    POR QUÉ EXISTE (caso real 13-10-2026): Yesid pidió que HUS0000400825 y
+    HUS0000573099 pasaran sin que Pre-auditoría les pidiera la factura
+    electrónica. La regla sigue firme para todas las demás; esto es una
+    EXCEPCIÓN puntual, por factura y con testigo, igual que la devolución
+    extra: queda grabado en el historial quién la autorizó y por qué, y la
+    pantalla la muestra en la ficha. No se toca la fuente: el Formato de
+    Facturación Electrónica sigue diciendo la verdad (NO).
+    """
+    if not (motivo or "").strip():
+        return {
+            "ok": False,
+            "codigo": 400,
+            "mensaje": "Escriba por qué se autoriza radicar sin factura electrónica: "
+            "queda en el historial.",
+        }
+    fuente = datos_fuente(db, canon.factura)
+    if (fuente.get("correo_fe") or "NO") == "SI":
+        return {
+            "ok": False,
+            "codigo": 409,
+            "mensaje": f"La factura {canon.factura} ya tiene factura electrónica "
+            "(CORREO F.E. = SI): no necesita excepción.",
+        }
+    oficio = (
+        db.get(OficioRecepcionRecord, canon.oficio_actual_id) if canon.oficio_actual_id else None
+    )
+    canon.excepcion_fe = motivo.strip()
+    db.flush()
+    db.add(
+        _nuevo_evento(
+            canon,
+            "EXCEPCION_FE_AUTORIZADA",
+            oficio=oficio,
+            fuente=fuente,
+            usuario=usuario,
+            usuario_codigo=usuario_codigo,
+            motivo=motivo.strip(),
+        )
+    )
+    db.commit()
+    db.refresh(canon)
+    return {"ok": True, "factura": canon.factura, "excepcion_fe": canon.excepcion_fe}
+
+
+# ==================================================================
 # Anotar la observación de una factura YA auditada (sin revertirla)
 # ==================================================================
 
@@ -2018,6 +2105,7 @@ def _deshacer_facturas(db: Session, facturas: list, oficio_id: int) -> tuple[int
                 FacturaEventoRecord.factura_id == f.id,
                 FacturaEventoRecord.oficio_id == oficio_id,
             ).delete(synchronize_session=False)
+            _excepcion_fe_segun_historial(db, f)
             f.ronda_actual -= 1
             f.num_subsanacion = max(0, f.ronda_actual - 1)
             if venia_radicada:

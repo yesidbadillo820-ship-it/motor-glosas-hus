@@ -468,6 +468,9 @@ async def lifespan(app: FastAPI):
         # Pre-auditoría (07-09-2026): devoluciones extra autorizadas por
         # coordinación por encima del tope de 3 (excepción con testigo).
         ("preaud_facturas", "devoluciones_extra", "INTEGER DEFAULT 0"),
+        # Pre-auditoría (13-10-2026): radicar sin factura electrónica,
+        # autorizado por coordinación para una factura puntual (con testigo).
+        ("preaud_facturas", "excepcion_fe", "TEXT"),
     ]
     for tabla, col_name, col_ddl in _ADRES_MISSING_COLUMNS:
         try:
