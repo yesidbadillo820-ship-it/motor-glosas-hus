@@ -21,15 +21,20 @@ estrecho, y Zeus declara la guerra abierta.
   (11.2) y los cuatro junto al mojón (13.3).
 - **El dibujo empezó el 12-10-2026 a las 16:40:** la tanda a son 120 candidatas, unas 42 horas.
   Después vienen la tanda b (Zeus) y los reintentos.
-- **Escogidas hasta ahora** (13-10, 01:15): 14.2, 1.3, 2.1, 2.2 y 2.3. Van a reintento 1.1, 1.2 y
-  3.1. La razón de cada una está en `decisiones_vinetas.json`.
+- **Escogidas hasta ahora** (13-10, 06:50): 1.3, 2.1, 2.2, 2.3, 3.2, 3.3, 4.1, 4.2, 4.3 y 14.2. Las
+  de 4.1 y 4.2 son provisionales: tienen reintento. Van a reintento 1.1, 1.2, 3.1, 4.1 y 4.2
+  (`generador/reintentos_cap4.py`, tanda c, que se dibuja al final). La razón de cada una está en
+  `decisiones_vinetas.json`.
 - **Adelantado mientras se dibuja:**
   - las ocho onomatopeyas, a pincel (`maqueta/sfx_cap4.json`, de `maqueta/taller/sfx_cap4.py`);
   - el retoque del mapa de Tobías en la piel (`generador/acabado/mapa_piel.py`), probado sobre una
     piel de prueba; se aplica cuando salga el reintento de 1.2;
-  - el armador de la maqueta (`maqueta/taller/armar_maqueta_cap4.py`), con las páginas 1 y 2. Con
-    `--parcial` deja pasar las páginas que faltan. Las dos dan 0 avisos en `componer.py --revisar`.
-- **Falta:** escoger el resto de las viñetas, las páginas 3 a 14, la versión viva y sus pruebas.
+  - el armador de la maqueta (`maqueta/taller/armar_maqueta_cap4.py`), con las páginas 1 a 4. Con
+    `--parcial` deja pasar las páginas que faltan. Las cuatro dan 0 avisos en
+    `componer.py --revisar`; en la 1 y la 3 quedan recuadros grises donde falta la imagen;
+  - la puesta en escena de la versión viva (`viva/puesta_en_escena.py`): qué golpes sacuden fuerte,
+    los sonidos y el viento de fondo; los efectos de cada viñeta se agregan a medida que se escogen.
+- **Falta:** escoger el resto de las viñetas, las páginas 5 a 14, la versión viva y sus pruebas.
 
 ## Qué hay en esta carpeta
 
@@ -46,6 +51,7 @@ estrecho, y Zeus declara la guerra abierta.
     uno y el webp es el resultado);
   - `acabado/mapa_piel.py` dibuja a carbón el mapa de 1.2 sobre la piel.
 - `decisiones_vinetas.json`: por viñeta, qué versiones se vieron, cuál se escogió y por qué.
+- `viva/`: `puesta_en_escena.py` (lo propio de la versión viva de este capítulo) y `sonidos/`.
 - `maqueta/`:
   - `taller/armar_maqueta_cap4.py` escribe `maqueta.json` (todavía a medias);
   - `taller/sfx_cap4.py` dibuja las onomatopeyas a pincel en `sfx_cap4.json`;

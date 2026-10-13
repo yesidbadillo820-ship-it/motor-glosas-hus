@@ -115,6 +115,52 @@ reintento(
     negativo_mas="comic panels, panel border, split screen, inset, multiple panels, border",
 )
 
+# p4.1 — los cuatro parten (clave, splash, con mapa). Tanda a (5201-5203): los cinco que miran partir,
+# de pie junto al parapeto a unos 4 m en el mapa, salieron como pilares y jarrones (a esa distancia la
+# silueta de una persona de pie se lee como un poste), y los cuatro, a 11-12 m, quedaron diminutos;
+# 5202 además tiene una figura volando delante del sol. Va con un mapa nuevo (mapa_p4.1r.py: dos de los
+# que miran, cerca y a los lados de abajo, de cabeza y hombros; los cuatro a 7-9 m, más grandes), el
+# sol bajo del amanecer y pilares, columnas, jarrones, estatuas, volar y saltar al negativo. La
+# escogida provisional es 5203 (los cuatro en una loma, más allá del muro).
+reintento(
+    "p4.1",
+    [5204, 5205, 5206],
+    "Reintento de p4.1 (los cuatro parten, splash). Tanda a (5201-5203): los que miran partir salieron como pilares y jarrones, y los cuatro diminutos; en 5202 una figura vuela delante del sol. Ahora con un mapa nuevo (gen/mapas/mapa_p4.1r.py: dos de los que miran cerca y a los lados de abajo, de cabeza y hombros, de espaldas; los cuatro más cerca y más grandes), el sol bajo del amanecer, y pilares, columnas, jarrones, estatuas, volar y saltar al negativo. Provisional: 5203.",
+    cambiar=[
+        (
+            "four figures walking away toward the horizon,",
+            "(four travelers seen from behind walking away toward the horizon:1.2),",
+        ),
+        (
+            "(other warriors standing at the low stone parapet in the foreground watching them leave, seen from behind:1.1),",
+            "(two people in the foreground at the bottom corners seen from behind, heads and shoulders, watching them leave:1.2), low stone parapet,",
+        ),
+        ("dawn, long shadows,", "dawn, (rising sun low on the horizon:1.1), long shadows,"),
+    ],
+    negativo_mas="pillars, columns, vases, urns, statues, flying, jumping, light beam",
+    control_image=os.path.join(AQUI, "gen", "mapas", "mapa_p4.1r_depth.png"),
+)
+
+# p4.2 — la tierra cansada (paisaje). Tanda a (5211-5213): la tierra sale bien (5211: árboles muertos,
+# dunas pálidas y huellas), pero la IA no cuenta a los cuatro: 5211 trae dos figuras (se leen como una
+# pareja), 5212 un adulto con un niño y 5213 unas ocho. Va con un mapa (mapa_p4.2r.py: los cuatro de
+# espaldas en fila, separados, a 11-16 m) y niño, multitud y pareja al negativo. Provisional: 5211.
+reintento(
+    "p4.2",
+    [5214, 5215, 5216],
+    "Reintento de p4.2 (la tierra cansada). Tanda a (5211-5213): la tierra bien, pero la IA no cuenta a los cuatro (dos figuras que se leen como una pareja, un adulto con un niño, unas ocho). Ahora con un mapa de composición (gen/mapas/mapa_p4.2r.py: los cuatro de espaldas en fila, bien separados) y niño, multitud y pareja al negativo. Provisional: 5211.",
+    cambiar=[
+        (
+            "(four tiny figures walking in a line:1.1),",
+            "(four small travelers walking in a line, seen from behind, well apart from each other:1.2),",
+        ),
+    ],
+    negativo_mas="child, crowd, couple, holding hands",
+    control_image=os.path.join(AQUI, "gen", "mapas", "mapa_p4.2r_depth.png"),
+    control_scale=0.4,
+    control_end=0.45,
+)
+
 json.dump(
     R,
     open(os.path.join(AQUI, "gen", "trabajos_cap4_c.json"), "w", encoding="utf-8"),

@@ -63,5 +63,39 @@
   "ref_gray": true,
   "ref_scale": 0.4,
   "ref_weights": "plus-face"
+ },
+ {
+  "id": "c04_p4.1r",
+  "prompt": "2boys, 2girls, safe, from behind, (four travelers seen from behind walking away toward the horizon:1.2), walking away from a low stone parapet, a man with wavy shoulder-length light brown hair in white linothorax and torn purple cloak, a short young woman with very short black hair in white plate armor with rolled-up white banner on back, an old man with long grey hair in bronze muscle cuirass with bronze helmet pushed back and round shield and long spear, a slender figure in dark doublet and short cape and wide-brimmed hat with rapier at hip, (two people in the foreground at the bottom corners seen from behind, heads and shoulders, watching them leave:1.2), low stone parapet, pale cracked desert, dawn, (rising sun low on the horizon:1.1), long shadows, wide shot, full body, (monochrome:1.2), (greyscale:1.2), manga, comic, screentones, hatching \\(texture\\), crosshatching, ink \\(medium\\), traditional media, dark fantasy manga style, seinen illustration, dramatic chiaroscuro lighting, heavy ink shading, detailed linework, cinematic composition, high contrast",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry, extra fingers, fused fingers, extra limbs, deformed face, mutated, jpeg artifacts, out of focus, 3d render, photorealistic, chibi, moe, cute, bright saturated colors, modern clothing, modern background, nsfw, explicit, child, aged down, speech bubble, multiple views, logo, color, colorful, partially colored, spot color, stars, starry sky, heraldry, fleur-de-lis, cleavage, revealing clothes, large breasts, bikini armor, midriff, looking at viewer, facing viewer, horns, horned helmet, viking, power armor, sci-fi, mecha, comic panels, panel border, split screen, inset, multiple panels, border, pillars, columns, vases, urns, statues, flying, jumping, light beam",
+  "width": 832,
+  "height": 1216,
+  "seeds": [
+   5204,
+   5205,
+   5206
+  ],
+  "out_dir": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/arte/c04_p4.1",
+  "nota": "Reintento de p4.1 (los cuatro parten, splash). Tanda a (5201-5203): los que miran partir salieron como pilares y jarrones, y los cuatro diminutos; en 5202 una figura vuela delante del sol. Ahora con un mapa nuevo (gen/mapas/mapa_p4.1r.py: dos de los que miran cerca y a los lados de abajo, de cabeza y hombros, de espaldas; los cuatro más cerca y más grandes), el sol bajo del amanecer, y pilares, columnas, jarrones, estatuas, volar y saltar al negativo. Provisional: 5203.",
+  "control_image": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/gen/mapas/mapa_p4.1r_depth.png",
+  "control_scale": 0.4,
+  "control_end": 0.45
+ },
+ {
+  "id": "c04_p4.2r",
+  "prompt": "2boys, 2girls, safe, scenery, (the cracked desert giving way to pale washed-out land:1.3), bleached earth, dead grass, cracks fading into pale dust, a few dead leafless trees, distant low hills, wind blowing dust, footprints in the dust, desolate, silent, (four small travelers walking in a line, seen from behind, well apart from each other:1.2), long shadows, from behind, far away, endless flat plain, day, pale daylight, overcast sky, very wide shot, (monochrome:1.2), (greyscale:1.2), manga, comic, screentones, hatching \\(texture\\), crosshatching, ink \\(medium\\), traditional media, dark fantasy manga style, seinen illustration, dramatic chiaroscuro lighting, heavy ink shading, detailed linework, cinematic composition, high contrast",
+  "negative": "lowres, bad anatomy, bad hands, text, error, missing finger, extra digits, fewer digits, cropped, worst quality, low quality, low score, bad score, average score, signature, watermark, username, blurry, extra fingers, fused fingers, extra limbs, deformed face, mutated, jpeg artifacts, out of focus, 3d render, photorealistic, chibi, moe, cute, bright saturated colors, modern clothing, modern background, nsfw, explicit, child, aged down, speech bubble, multiple views, logo, close-up, detailed face, looking at viewer, horns, horned helmet, viking, power armor, sci-fi, mecha, color, colorful, partially colored, spot color, stars, starry sky, comic panels, panel border, split screen, inset, multiple panels, border, child, crowd, couple, holding hands",
+  "width": 1216,
+  "height": 832,
+  "seeds": [
+   5214,
+   5215,
+   5216
+  ],
+  "out_dir": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/arte/c04_p4.2",
+  "nota": "Reintento de p4.2 (la tierra cansada). Tanda a (5211-5213): la tierra bien, pero la IA no cuenta a los cuatro (dos figuras que se leen como una pareja, un adulto con un niño, unas ocho). Ahora con un mapa de composición (gen/mapas/mapa_p4.2r.py: los cuatro de espaldas en fila, bien separados) y niño, multitud y pareja al negativo. Provisional: 5211.",
+  "control_image": "/tmp/claude-0/-home-user-motor-glosas-hus/64a57675-2b28-559c-bf8e-8b3336ce43f0/scratchpad/cap4/gen/mapas/mapa_p4.2r_depth.png",
+  "control_scale": 0.4,
+  "control_end": 0.45
  }
 ]

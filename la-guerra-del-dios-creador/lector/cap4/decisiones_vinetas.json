@@ -70,6 +70,56 @@
   "estado": "reintento",
   "razon": "Tanda a (con su cara de referencia): las tres salieron como montajes, varias viñetas en una: 5171, su cara enorme detrás de ella de cuerpo entero; 5172 y 5173, partidas en recuadros. Pasó también en p2.1 y, en el capítulo 3, en p2.2 y p13.1: todas con 'solo focus' y figuras de fondo. Va a reintento (p3.1r) con 'solo', el fondo borroso sin figuras y los recuadros al negativo; desde p3.3, las viñetas que faltaban llevan ese negativo (lección 11 de gen_cap4.py)."
  },
+ "p3.2": {
+  "vistas": [
+   "s5181",
+   "s5182",
+   "s5183"
+  ],
+  "escogida": "s5181",
+  "estado": "escogida",
+  "razon": "La única con la media sonrisa seca que pide la frase (la ironía de que le pidan a él sostener una línea), de perfil y con la lanza a la vista. Es el Leónidas de su presentación del capítulo 3: viejo, pelo y barba largos y blancos, cicatrices, el pecho descubierto. Las otras: 5182 tiene el mar de fondo (no hay mar en Fortaleza Cero) y una mueca con los dientes; 5183 es la más parecida y tiene el muro de piedra, pero frunce el ceño, contra el tono de la frase. Pegas: no lleva coraza (igual que en el capítulo 3), no se apoya en la lanza y el fondo son trazos de tinta, no el muro."
+ },
+ "p3.3": {
+  "vistas": [
+   "s5191",
+   "s5192",
+   "s5193"
+  ],
+  "escogida": "s5193",
+  "estado": "escogida",
+  "razon": "Catalina de siempre: pelo corto castaño, el sombrero negro de ala ancha de sus capítulos anteriores, jubón oscuro con bandolera y capa corta, media sonrisa, y detrás las ruinas de piedra del anillo. Las otras: 5191 lleva debajo del ala una copa blanca, como de casco colonial; 5192 es la que se ajusta el cinto, como pide la indicación, y se le ve la cicatriz, pero el sombrero sale de paja y rompe la continuidad del vestuario, que se repite en ocho viñetas más. Pegas: no se ajusta el cinto sino que lleva la ropera desenvainada, baja; la cicatriz de la ceja no se ve."
+ },
+ "p4.1": {
+  "vistas": [
+   "s5201",
+   "s5202",
+   "s5203"
+  ],
+  "escogida": "s5203",
+  "estado": "escogida",
+  "razon": "PROVISIONAL, con reintento en la tanda c (p4.1r, 5204-5206). Tanda a (clave, splash, con mapa): los cinco que miran partir, de pie junto al parapeto, salieron como pilares y jarrones (a 4 m la silueta de una persona de pie se lee como un poste), y los cuatro quedaron diminutos. 5203 es la única donde se ven los cuatro de espaldas en una loma, más allá del muro, con montañas al fondo; tiene un rayo de luz del cielo en vez del sol del amanecer y no se ve a nadie mirándolos partir. 5201 pone a uno de pie sobre un pilar; 5202 tiene una figura volando delante del sol. El reintento lleva un mapa nuevo (mapa_p4.1r.py: dos de los que miran cerca, de cabeza y hombros, y los cuatro más grandes) y pilares, jarrones y volar al negativo."
+ },
+ "p4.2": {
+  "vistas": [
+   "s5211",
+   "s5212",
+   "s5213"
+  ],
+  "escogida": "s5211",
+  "estado": "escogida",
+  "razon": "PROVISIONAL, con reintento en la tanda c (p4.2r, 5214-5216). 5211 es la que mejor muestra la tierra cansada: árboles muertos, dunas pálidas, un sendero con huellas. Pero la IA no contó a los cuatro: en 5211 van dos figuras, y se leen como una pareja; 5212 trae un adulto con un niño en una llanura enorme, y 5213 unas ocho figuras. El reintento lleva un mapa de composición con los cuatro en fila y bien separados."
+ },
+ "p4.3": {
+  "vistas": [
+   "s5221",
+   "s5222",
+   "s5223"
+  ],
+  "escogida": "s5222",
+  "estado": "escogida",
+  "razon": "Catalina caminando de perfil, con la mirada puesta a lo lejos (la indicación pide que escanee el horizonte), el sombrero negro de ala ancha, el jubón oscuro, la capa corta al viento y la ropera: el mismo vestuario de 3.3. Las otras: 5221 viene de frente hacia quien mira, con un jubón claro y el sombrero en forma de plato; 5223 es un montaje (su cara grande arriba y ella entera abajo, con otro sombrero). Pega: el fondo son rayas de tinta, como viento sobre una ladera; la tierra pálida casi no se ve."
+ },
  "p14.2": {
   "vistas": [
    "s5511",

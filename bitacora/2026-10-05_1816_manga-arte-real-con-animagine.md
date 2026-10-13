@@ -1398,6 +1398,34 @@ las 14 páginas armada.**
   - Las caras se midieron sobre las imágenes en grande, no en miniatura.
 - Todo quedó en `lector/cap4/` (ver el CHANGELOG).
 
+**13-10-2026, 01:20 a 06:50: capítulo 4, páginas 3 y 4.**
+- **Escogidas:**
+  - Leónidas apoyado en su lanza (3.2, s5181): la única con la media sonrisa seca que pide su frase.
+    Va sin coraza, igual que en el capítulo 3.
+  - Catalina se apunta (3.3, s5193) y Catalina al frente (4.3, s5222). En las dos lleva el mismo
+    sombrero negro y el jubón oscuro. En 3.3 se descartó la que se ajustaba el cinto porque sacó un
+    sombrero de paja, y Catalina sale en ocho viñetas más.
+- **Provisionales, con reintento:**
+  - 4.1, la viñeta grande de los cuatro que parten. Los que miran partir desde el muro salieron
+    como pilares y jarrones. Quedó la 5203 (los cuatro en una loma, más allá del muro). El
+    reintento lleva un mapa nuevo: dos de los que miran cerca, de cabeza y hombros, y los cuatro más
+    grandes.
+  - 4.2, la tierra cansada. La tierra salió bien, pero la IA no cuenta: dos figuras, un adulto con
+    un niño, ocho. El reintento lleva un mapa con los cuatro en fila.
+  - Los dos reintentos suman unas dos horas y media de dibujo, al final de la cola.
+- **El montaje no se fue del todo:** una de las tres de 4.3 salió otra vez con la cara grande arriba
+  y ella entera abajo, aunque ya llevaba el arreglo en el negativo y no tenía «solo focus». El
+  arreglo bajó el defecto (de tres de tres a una de tres), pero no lo eliminó. Por ahora alcanza con
+  escoger otra versión.
+- **Maqueta:** páginas 3 y 4 armadas, con 0 avisos.
+  - En la 3, Leónidas quedó dentro del área de la página, sin sangrar: con sangre, sus globos se
+    salían de la zona segura o le tapaban la cara.
+  - La 4 lleva la viñeta grande arriba, en dos tercios de la página.
+- **Versión viva, empezada:** `puesta_en_escena.py`.
+  - Sacuden fuerte BRUUUM, ¡HAAAAAH! y DOOOOOM.
+  - Los sonidos los arma el lector hasta que el autor escoja grabaciones de oído.
+  - De fondo, el viento de siempre.
+
 #### PENDIENTE
 - **Morphos y Kyklos** (y probablemente Echos, Gestalt y Ananke) necesitan
   un esquema de composición (ControlNet) para salir bien. El entorno ya
@@ -1618,4 +1646,9 @@ las 14 páginas armada.**
     `sincronizar_escogidas.py` y `cuadricula.py`), `maqueta/sfx_cap4.json` y
     `generador/acabado/mapa_piel.py`.
   - Cambia `README.md` (estado y qué hay en la carpeta).
+- 13-10, 06:50: `lector/cap4/`.
+  - Cambian: `maqueta/taller/armar_maqueta_cap4.py` (páginas 3 y 4), `decisiones_vinetas.json`,
+    `generador/reintentos_cap4.py` y `trabajos_cap4_c.json` (reintentos 4.1r y 4.2r), `README.md`.
+  - Nuevos: `generador/mapas/mapa_p4.1r.py` y `mapa_p4.2r.py` (con sus webp), y `viva/`
+    (`puesta_en_escena.py` y `sonidos/` con el viento y sus créditos).
 - Sin cambios en `app/`, `tools/` ni pruebas del motor.

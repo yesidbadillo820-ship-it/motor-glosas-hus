@@ -366,6 +366,127 @@ def paginas():
             ),
         ],
     )
+    # PÁGINA 3 — Juana lo acompaña; Leónidas, apoyado en su lanza; Catalina se apunta
+    x0, xm, xm2, x1 = cols(3)
+    P[3] = dict(
+        nota="Arriba, lado a lado, Juana y Leónidas; abajo, a lo ancho y a sangre por fuera y por abajo, Catalina de la cabeza a la cintura.",
+        vinetas=[
+            dict(
+                id="p3.1",
+                marco=R(x0, 150, xm, 1150),
+                globos=[g("dialogo", 0, [0.5, 0.13], cola=[0.5, 0.3], ancho=330)],
+                nota="Provisional: falta escoger la imagen (reintento p3.1r).",
+            ),
+            dict(
+                id="p3.2",
+                marco=R(xm2, 150, x1, 1150),
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.71, 0.14],
+                        "Y no estaría de más alguien que sepa sostener una línea sin moverse de ella.",
+                        cola=[0.56, 0.3],
+                        ancho=240,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.77, 0.5],
+                        "Aunque reconozco la ironía de que me pidan precisamente a mí para eso.",
+                        ancho=240,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5181: Leónidas de perfil, mirando a la izquierda, la cara arriba a la izquierda del centro y la lanza junto al borde izquierdo. Los dos globos van a la derecha, uno sobre otro: el primero en el blanco de arriba, el segundo sobre el pelo.",
+                no_tapar=[medida("cara de Leónidas", 0.4, 0.33, 0.11, 0.1)],
+            ),
+            dict(
+                id="p3.3",
+                marco=R(x0, 1198, W, H),
+                sangra=["derecha", "abajo"],
+                foco=[0.5, 0.25],
+                recorte_minimo=0.5,
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.17, 0.42],
+                        "Los Lobos Solitarios vamos donde se nos da la gana, y a mí se me ha dado la gana de ver cómo es el borde del mundo.",
+                        cola=[0.36, 0.42],
+                        ancho=330,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.17, 0.84],
+                        "Cuéntenme dentro.",
+                        ancho=200,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5193 en una franja ancha: Catalina del sombrero a la cintura, la cara un poco a la derecha del centro y las ruinas de piedra borrosas a los lados. Los dos globos van a su derecha (a la izquierda de la viñeta), uno sobre otro, sobre las piedras.",
+                no_tapar=[medida("cara de Catalina", 0.56, 0.18, 0.1, 0.1)],
+            ),
+        ],
+    )
+    # PÁGINA 4 — los cuatro parten (splash); la tierra cansada; Catalina, al frente
+    x0, xm, xm2, x1 = cols(4)
+    P[4] = dict(
+        nota="Arriba, en dos tercios de la página y a sangre por arriba y por fuera, los cuatro parten (la viñeta grande del capítulo); abajo, a sangre por fuera y por abajo, la tierra cansada y, a su lado, Catalina al frente.",
+        vinetas=[
+            dict(
+                id="p4.1",
+                marco=R(0, 0, x1, 1500),
+                sangra=["arriba", "izquierda"],
+                foco=[0.5, 0.42],
+                recorte_minimo=0.65,
+                globos=[g("cartela", 0, [0.07, 0.12], ancla="arriba-izquierda", ancho=600)],
+                nota="Imagen 5203 (provisional: hay reintento, p4.1r): los cuatro de espaldas en una loma, más allá del muro, entre 0,35 y 0,45 de alto; arriba, el cielo con un rayo de luz. Se ve la franja del medio: el cielo de abajo, los cuatro y la parte de arriba del muro. La cartela va arriba a la izquierda, en el cielo.",
+                no_tapar=[medida("los cuatro", 0.52, 0.41, 0.3, 0.06)],
+            ),
+            dict(
+                id="p4.2",
+                marco=R(0, 1548, 900, H),
+                sangra=["izquierda", "abajo"],
+                foco=[0.33, 0.6],
+                globos=[g("dialogo", 0, [0.68, 0.48], cola=[0.46, 0.64], ancho=260)],
+                nota="Imagen 5211 (provisional: hay reintento, p4.2r): un sendero pálido entre dunas y árboles muertos, con dos figuras de espaldas abajo a la izquierda del centro. El globo va a su derecha, sobre las dunas.",
+                no_tapar=[medida("las figuras en el sendero", 0.33, 0.71, 0.06, 0.08)],
+            ),
+            dict(
+                id="p4.3",
+                marco=R(924, 1548, x1, H),
+                sangra=["abajo"],
+                globos=[
+                    g(
+                        "dialogo",
+                        0,
+                        [0.75, 0.5],
+                        "Yo he visto tierras cansadas.",
+                        cola=[0.56, 0.3],
+                        ancho=190,
+                        parte=1,
+                    ),
+                    g(
+                        "dialogo",
+                        0,
+                        [0.68, 0.76],
+                        "Ninguna se rendía tan completamente como esta.",
+                        ancho=270,
+                        parte=2,
+                        enlace=True,
+                    ),
+                ],
+                nota="Imagen 5222: Catalina caminando de perfil hacia la derecha, la cara arriba un poco a la izquierda del centro; detrás, rayas de tinta como viento. Los dos globos van abajo a la derecha, uno sobre otro, sobre la capa y las rayas, y la cola sube hasta su boca.",
+                no_tapar=[medida("cara de Catalina", 0.43, 0.24, 0.09, 0.08)],
+            ),
+        ],
+    )
     return P
 
 
@@ -387,8 +508,8 @@ DECISIONES = [
         "que": "El título del capítulo («La Guerra del Dios Creador · Capítulo 4 · El primer frente») va como portadilla en el blanco de abajo a la izquierda, debajo del mapa. No es texto de página del guion. Se puede quitar.",
     },
     {
-        "donde": "p2.3",
-        "que": "Para que la página cierre, Alejandro de cerca va en una franja ancha: se ve de la frente al pecho.",
+        "donde": "p2.3, p3.3",
+        "que": "Para que la página cierre, Alejandro de cerca (p2.3) y Catalina (p3.3) van en una franja ancha: se ve de la frente al pecho y del sombrero a la cintura.",
     },
 ]
 
