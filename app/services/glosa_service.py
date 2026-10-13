@@ -11358,18 +11358,63 @@ _RE_COBRO_DOBLE_CONCRETO = re.compile(
     r"|\b(?:FACTURAD|COBRAD)[OA]S?\s+DOS\s+VECES\b",
     re.IGNORECASE,
 )
+# Quien glosa, y pasarle a él la carga de la prueba. Lo usan el freno del cobro
+# doble y el de la diferencia de cantidades (`_RE_NIEGA_LA_DIFERENCIA`, que lo
+# trae desde el 13-10-2026, batería 9c39ebc3, N19-3).
+_QUIEN_GLOSA = r"(?:EPS|ENTIDAD(?:\s+PAGADORA|\s+RESPONSABLE\s+DEL?\s+PAGO)?|AUDITOR[IÍ]A)"
+_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA = (
+    rf"\b{_QUIEN_GLOSA}\s+(?:DEBE\s+(?:PROBAR|DEMOSTRAR|(?:PROPORCIONAR|APORTAR)\s+PRUEBAS?)"
+    r"|NO\s+HA\s+(?:SUSTENTADO|PRESENTADO|PROBADO|DEMOSTRADO|APORTADO)"
+    r"|NO\s+(?:SUSTENT|PRESENT|PROB|DEMOSTR|APORT)[OÓ]\b)"
+    rf"|\bSIN\s+QUE\s+LA\s+{_QUIEN_GLOSA}\s+(?:PRESENTE|APORTE|DEMUESTRE|PRUEBE|SUSTENTE)\b"
+)
 # 09-10-2026 (batería 71cab92a, N18 ×3): el encabezado de Groq le impone a la
 # IA abrir el segundo párrafo con «LA AFIRMACION DE LA AUDITORIA DE QUE [lo
 # que dice la entidad] NO SE AJUSTA…». Así negó los tres cobros dobles de N18
 # sin decir «sin duplicidad», y el freno aprobado el 30-09 no los veía. Es el
 # mismo detector: solo reconoce también esa forma de negar.
+#
+# 13-10-2026 (batería 9c39ebc3, N18 ×3; decisión de Yesid del 13-10, respuesta
+# 1): en el cobro doble que la entidad precisa, decir que la EPS no probó la
+# duplicidad o que la carga de la prueba es suya también es negarlo sin el
+# registro. Los tres escritos de N18 salieron LISTO con «NO PRESENTÓ NINGÚN
+# SOPORTE QUE DEMUESTRE LA DUPLICIDAD», «LA CARGA DE LA PRUEBA DE LA SUPUESTA
+# DUPLICIDAD RECAE EN LA EPS» y «LA SUPUESTA DUPLICIDAD NO SE CORROBORA…
+# INEXISTENCIA DE PRUEBA DE DUPLICIDAD». Solo marca; no cambia el escrito.
+_DUPLICIDAD_NOMBRADA = r"(?:LA\s+)?(?:(?:SUPUESTA|ALEGADA|PRESUNTA|PRETENDIDA)\s+)?DUPLICIDAD"
 _RE_NIEGA_DUPLICIDAD = re.compile(
     r"\b(?:SIN|NO\s+(?:EXISTE|HAY|SE\s+PRESENTA|SE\s+EVIDENCIA|SE\s+CONFIGURA))\s+"
     r"(?:NINGUNA\s+)?DUPLICIDAD|\bEVENTOS\s+INDEPENDIENTES\b"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?"
     r"(?:DUPLICIDAD|DOS\s+(?:CONSULTAS|ATENCIONES|ESTUDIOS|VECES)|SE\s+FACTURARON\s+DOS)"
-    r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
+    r"[^.]{0,200}?\bNO\s+SE\s+AJUSTA"
+    # «LA ENTIDAD DEBE PROPORCIONAR PRUEBAS», «LA EPS NO PROBÓ», «NO HA PRESENTADO».
+    rf"|{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA}"
+    # «LA CARGA DE LA PRUEBA (DE LA SUPUESTA DUPLICIDAD) RECAE EN LA EPS».
+    r"|\b(?:CARGA|DEBER)\s+(?:DE\s+(?:LA\s+)?PRUEBA|PROBATORI[OA]|DE\s+PROBAR)\b[^.;]{0,100}?"
+    r"\b(?:RECAE|CORRESPONDE|INCUMBE|COMPETE)(?:\s+\w+MENTE)?\s+(?:EN|A|SOBRE)\s+"
+    rf"(?:LA\s+|EL\s+)?{_QUIEN_GLOSA}"
+    # «PERO NO PRESENTÓ NINGÚN SOPORTE QUE DEMUESTRE LA DUPLICIDAD» (sin sujeto).
+    r"|\bNO\s+(?:HA\s+)?(?:PRESENT|APORT|ALLEG)(?:[OÓ]|ADO)\s+(?:NING[UÚ]N[AO]?\s+)?"
+    r"(?:SOPORTE|PRUEBA|DOCUMENTO|EVIDENCIA)S?\b[^.;,]{0,60}?\bDUPLICIDAD"
+    # «NO HA PROBADO / NO SE HA DEMOSTRADO LA DUPLICIDAD».
+    r"|\bNO\s+(?:SE\s+)?(?:HA\s+)?(?:PROB|DEMOSTR|ACREDIT|CORROBOR|SUSTENT)(?:[OÓ]|ADO)\s+"
+    rf"{_DUPLICIDAD_NOMBRADA}"
+    # «LA SUPUESTA DUPLICIDAD NO SE CORROBORA / NO ESTÁ PROBADA».
+    r"|\bDUPLICIDAD(?:\s+(?:ALEGADA|RECLAMADA|SE[NÑ]ALADA|INVOCADA|OBJETADA))?\s+NO\s+"
+    r"(?:SE\s+(?:CORROBORA|DEMUESTRA|PRUEBA|ACREDITA|EVIDENCIA|SUSTENTA)"
+    r"|(?:EST[AÁ]|FUE|HA\s+SIDO|QUED[OÓ])\s+(?:PROBADA|DEMOSTRADA|ACREDITADA|CORROBORADA))\b"
+    # «INEXISTENCIA DE PRUEBA DE DUPLICIDAD», «AUSENCIA DE SOPORTE QUE DEMUESTRE LA…».
+    r"|\b(?:INEXISTENCIA|AUSENCIA|FALTA|CARENCIA)\s+DE\s+(?:PRUEBA|SOPORTE|EVIDENCIA)S?\s+"
+    r"(?:QUE\s+(?:DEMUESTRE|PRUEBE|ACREDITE)\s+|DE\s+)"
+    rf"{_DUPLICIDAD_NOMBRADA}"
+    rf"|\bINEXISTENCIA\s+DE\s+{_DUPLICIDAD_NOMBRADA}",
     re.IGNORECASE,
+)
+# Lo condicionado no niega: «SI NO HAY DUPLICIDAD, ANEXARÁ EL REGISTRO» es la
+# otra mitad de la fórmula del 30-09. Solo cuenta el «si» de la misma oración.
+_RE_CONDICIONAL_DELANTE = re.compile(
+    r"\b(?:SI(?!\s+BIEN\b)|EN\s+CASO\s+DE(?:\s+QUE)?)\b[^.;:,]*$", re.IGNORECASE
 )
 
 
@@ -11379,13 +11424,58 @@ def _cobro_doble_concreto(texto_glosa: str) -> bool:
     return bool(_RE_COBRO_DOBLE_CONCRETO.search(texto_glosa or ""))
 
 
+# 13-10-2026 (batería 9c39ebc3, EF-7): la regla del cobro doble pedía «el
+# registro de cada estudio» en N18, que son dos consultas. El sustantivo sale de
+# la glosa —la descripción del renglón o lo que la entidad dice que se facturó
+# dos veces— y solo si es uno de estos; si no, «servicio».
+_SUSTANTIVOS_DEL_SERVICIO = (
+    ("INTERCONSULTA", "interconsulta"),
+    ("CONSULTA", "consulta"),
+    ("VALORACION", "valoración"),
+    ("ESTUDIO", "estudio"),
+    ("EXAMEN", "examen"),
+    ("RADIOGRAFIA", "radiografía"),
+    ("ECOGRAFIA", "ecografía"),
+    ("TOMOGRAFIA", "tomografía"),
+    ("RESONANCIA", "resonancia"),
+    ("ELECTROCARDIOGRAMA", "electrocardiograma"),
+    ("PROCEDIMIENTO", "procedimiento"),
+    ("SESION", "sesión"),
+    ("TERAPIA", "terapia"),
+    ("CURACION", "curación"),
+    ("ATENCION", "atención"),
+)
+_RE_LO_FACTURADO_DOS_VECES = re.compile(
+    r"\bSE\s+(?:FACTURA|COBRA)(?:N|RON)?\s+(?:DOS|2)\s+([A-ZÁÉÍÓÚÑ]+)", re.IGNORECASE
+)
+
+
+def _lo_que_se_cobro_dos_veces(texto_glosa: str) -> str:
+    """El sustantivo del servicio del cobro doble («consulta», «radiografía»…),
+    o «servicio» si la glosa no lo dice con una palabra conocida."""
+    import unicodedata as _ud
+
+    renglon = _servicio_del_renglon_del_concepto(texto_glosa or "")
+    m = _RE_LO_FACTURADO_DOS_VECES.search(texto_glosa or "")
+    for palabra in ((renglon[1].split() or [""])[0] if renglon else "", m.group(1) if m else ""):
+        llana = "".join(c for c in _ud.normalize("NFKD", palabra.upper()) if not _ud.combining(c))
+        for raiz, sustantivo in _SUSTANTIVOS_DEL_SERVICIO:
+            if llana.startswith(raiz):
+                return sustantivo
+    return "servicio"
+
+
 def _niega_la_duplicidad(dictamen_html: str) -> bool:
     """¿El escrito del hospital (la argumentación, no los avisos) niega la
-    duplicidad?"""
+    duplicidad, o le pasa a la entidad la carga de probarla (13-10-2026)?"""
     from app.services.dictamen_secciones import argumentacion_html
 
     argumento = argumentacion_html(dictamen_html) or _sin_la_voz_del_motor(dictamen_html or "")
-    return bool(_RE_NIEGA_DUPLICIDAD.search(re.sub(r"<[^>]+>", " ", argumento)))
+    plano = re.sub(r"<[^>]+>", " ", argumento)
+    return any(
+        not _RE_CONDICIONAL_DELANTE.search(plano[max(0, m.start() - 80) : m.start()])
+        for m in _RE_NIEGA_DUPLICIDAD.finditer(plano)
+    )
 
 
 # ── Diferencia de cantidades con cifras: lo decide el auditor (09-10-2026) ──
@@ -11409,17 +11499,14 @@ _RE_SE_FACTURAN_CANTIDAD = re.compile(
 # DOCUMENTOS VÁLIDOS LA ALEGADA DISCREPANCIA» salió LISTO. Ahora ve también
 # «ENTIDAD PAGADORA / RESPONSABLE DEL PAGO», «DEBE PROPORCIONAR PRUEBAS», el
 # pretérito («NO SUSTENTÓ») y «SIN QUE LA ENTIDAD PRESENTE…» (b941 N19-1). Solo
-# marca; no cambia el escrito.
-_QUIEN_GLOSA = r"(?:EPS|ENTIDAD(?:\s+PAGADORA|\s+RESPONSABLE\s+DEL?\s+PAGO)?|AUDITOR[IÍ]A)"
+# marca; no cambia el escrito. Esa pieza (`_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA`)
+# la comparte con el freno del cobro doble.
 _RE_NIEGA_LA_DIFERENCIA = re.compile(
     r"\bNO\s+(?:PRESENTA|EXISTE|HAY|SE\s+(?:PRESENTA|EVIDENCIA|CONFIGURA))\s+"
     r"(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bSIN\s+(?:NINGUNA\s+)?(?:DIFERENCIA|DISCREPANCIA)"
     r"|\bCORRECTAMENTE\s+(?:REFLEJAD|REGISTRAD|FACTURAD|SOPORTAD)[OA]S?\b"
-    rf"|\b{_QUIEN_GLOSA}\s+(?:DEBE\s+(?:PROBAR|DEMOSTRAR|(?:PROPORCIONAR|APORTAR)\s+PRUEBAS?)"
-    r"|NO\s+HA\s+(?:SUSTENTADO|PRESENTADO|PROBADO|DEMOSTRADO|APORTADO)"
-    r"|NO\s+(?:SUSTENT|PRESENT|PROB|DEMOSTR|APORT)[OÓ]\b)"
-    rf"|\bSIN\s+QUE\s+LA\s+{_QUIEN_GLOSA}\s+(?:PRESENTE|APORTE|DEMUESTRE|PRUEBE|SUSTENTE)\b"
+    rf"|{_LE_CARGA_LA_PRUEBA_A_QUIEN_GLOSA}"
     r"|\bAFIRMACI[OÓ]N\s+DE\s+LA\s+AUDITOR[IÍ]A\s+DE\s+QUE\b[^.]{0,200}?\bNO\s+SE\s+AJUSTA",
     re.IGNORECASE,
 )
@@ -11474,19 +11561,21 @@ def regla_del_caso_que_decide_el_auditor(texto_glosa: str, codigo: str) -> str:
     es la fórmula aprobada el 30-09 para el cobro doble (regla 3 del módulo FA).
     """
     if _cobro_doble_concreto(texto_glosa or ""):
+        # 13-10-2026 (EF-7): el sustantivo del renglón, no «estudio» fijo.
+        cada = "cada " + _lo_que_se_cobro_dos_veces(texto_glosa or "")
         return (
             "═══ LA ENTIDAD PRECISA UN COBRO DOBLE ═══\n"
             "Señala el mismo servicio dos veces, el mismo día o a la misma hora, o con "
             "un solo informe. Si es cierto, defenderlo es pedir plata que no se debe; si "
-            "no lo es, lo prueba el registro de cada estudio. Eso lo decide el auditor.\n"
+            f"no lo es, lo prueba el registro de {cada}. Eso lo decide el auditor.\n"
             "REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN:\n"
             # 13-10-2026 (batería 9c39ebc3, N18): «ni que la entidad debe probarla»,
             # como en la de cantidades; los tres escritos le cargaron la prueba.
-            "1. Si no tienes a la vista el registro de cada estudio, no niegues la "
+            f"1. Si no tienes a la vista el registro de {cada}, no niegues la "
             "duplicidad: no escribas «sin duplicidad», «eventos independientes», que lo "
             "que afirma la entidad «no se ajusta», ni que la entidad debe probarla.\n"
-            "2. Sin ese registro, escribe que el hospital verificará el registro de cada "
-            "estudio y que, si se confirma el doble cobro, reconoce ese valor. Si lo tienes "
+            f"2. Sin ese registro, escribe que el hospital verificará el registro de {cada} "
+            "y que, si se confirma el doble cobro, reconoce ese valor. Si lo tienes "
             "a la vista, nómbralo con su folio.\n"
         )
     dif = diferencia_de_cantidades(texto_glosa or "", codigo or "")
@@ -19122,9 +19211,13 @@ class GlosaService:
                         '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ EL ESCRITO NIEGA UN '
                         "COBRO DOBLE SIN PRUEBA</h4>"
                         '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
-                        "El escrito dice que no hay duplicidad, y no se leyó ningún registro "
-                        "que lo pruebe. Quite esa frase o anexe el registro de cada estudio "
-                        "antes de radicar."
+                        # 13-10-2026 (decisión de Yesid): pasarle la carga a la
+                        # entidad también es negarlo. Y el sustantivo del renglón.
+                        "El escrito dice que no hay duplicidad (o le pide a la entidad que "
+                        "la pruebe), y no se leyó ningún registro que lo pruebe. Quite esa "
+                        "frase o anexe el registro de cada "
+                        + _lo_que_se_cobro_dos_veces(texto_base or "")
+                        + " antes de radicar."
                         "</p></div>"
                     )
                 logger.info("[COBRO-DOBLE] la entidad precisa un cobro doble — decide el auditor")

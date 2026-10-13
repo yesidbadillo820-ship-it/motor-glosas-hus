@@ -230,7 +230,8 @@ class TestLaReglaDelCaso:
         from app.services.glosa_service import regla_del_caso_que_decide_el_auditor
 
         regla = regla_del_caso_que_decide_el_auditor(GLOSA_COBRO_DOBLE, "FA0201")
-        assert "verificará el registro de cada estudio" in regla
+        # 13-10-2026 (batería 9c39ebc3, EF-7): son dos consultas, no dos estudios.
+        assert "verificará el registro de cada consulta" in regla
         assert "si se confirma el doble cobro, reconoce ese valor" in regla
 
     def test_las_demas_glosas_no_la_llevan(self):
