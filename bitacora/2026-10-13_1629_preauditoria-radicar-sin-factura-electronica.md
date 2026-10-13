@@ -23,6 +23,20 @@ existía:
   autorizó radicarla (excepción)» con el motivo, y el botón «radicar» se
   habilita.
 
+**La revisión independiente (el mismo día)** encontró dos cosas, que se
+corrigieron antes del PR:
+
+- **Deshacer un reingreso dejaba la excepción viva sin testigo.** Si la
+  factura reingresa en un oficio, se autoriza allí la excepción y después se
+  elimina ese oficio (o se quita la factura de él), el sistema borra los
+  eventos de ese oficio, incluido el de la autorización. La excepción seguía
+  puesta, así que la factura se podía radicar sin F.E. sin que el historial
+  dijera quién lo autorizó. Ahora la excepción sigue al historial: si su
+  testigo se borra, la excepción se quita; si se autorizó en un oficio
+  anterior, se conserva.
+- **El evento no guardaba la cuenta** de quien autorizaba (solo el nombre),
+  contra la regla del 23-09-2026. Ahora guarda las dos cosas.
+
 #### PENDIENTE
 
 - **Yesid tiene que autorizar las dos facturas en la pantalla**, cuando el
@@ -30,9 +44,20 @@ existía:
   clic en «🔓 Autorizar radicar sin F.E.», escribir el motivo y luego
   radicarla. El código no puede hacerlo por él, porque no tiene acceso a la
   base del hospital.
+- **Quién ve el botón:** Yesid (SUPER_ADMIN) sí. La cuenta de coordinación de
+  cartera (`coordinacioncartera@hus.gov.co`) está como AUDITOR, así que no lo
+  ve.
 - La excepción no se puede quitar desde la pantalla. Si se autoriza por
   error, la factura igual se puede devolver o dejar pendiente. Y si después
   llega el soporte de F.E., la excepción deja de importar.
+
+- **El mismo defecto ya existía en la «devolución extra»** (07-09-2026): al
+  deshacer un reingreso se borra el evento de la autorización pero el cupo
+  extra queda. Y ese evento tampoco guarda la cuenta. No se tocó, porque no
+  era parte del pedido. Se arregla igual que este, si Yesid lo autoriza.
+- El consolidado en Excel muestra la factura RADICADA con CORREO F.E. = NO,
+  sin decir que hubo excepción. Solo la hoja HISTORIAL del informe trae el
+  evento con el motivo.
 
 #### LO QUE SIGUE
 
@@ -48,7 +73,10 @@ existía:
   - `tiene_excepcion_fe()`.
   - `auditar_factura()` deja radicar con CORREO F.E. = NO si hay excepción.
   - `autorizar_radicar_sin_fe()` exige el motivo, rechaza con 409 si la
-    factura ya tiene F.E. y deja el evento en el historial.
+    factura ya tiene F.E. y deja el evento en el historial, con
+    `usuario_codigo`.
+  - `_excepcion_fe_segun_historial()`: `_deshacer_facturas()` la llama al
+    revertir un reingreso, después de borrar los eventos del oficio.
 - **`app/api/routers/preauditoria.py`**: `POST
   /preauditoria/facturas/{id}/autorizar-sin-fe` (con
   `get_coordinador_o_admin`, cuerpo `AutorizarSinFeIn`), y `excepcion_fe` en
@@ -57,7 +85,10 @@ existía:
   la condición `bloqueadaFE && ES_ADMIN`) y el aviso de excepción autorizada.
 - **Pruebas**:
   - `TestExcepcionFacturaElectronica` en `tests/test_api/test_preauditoria.py`
-    (7 pruebas): el auditor no puede autorizar, sin motivo no se autoriza, con
-    excepción sí se radica, queda el testigo, no se extiende a otra factura y
-    no hace falta si ya hay F.E.
-  - `tests/test_frontend/test_excepcion_factura_electronica.py` (7 pruebas).
+    (11 pruebas): el auditor no puede autorizar, sin motivo no se autoriza, con
+    excepción sí se radica, queda el testigo con la cuenta, no se extiende a
+    otra factura, no hace falta si ya hay F.E., y deshacer el reingreso
+    (eliminar el oficio o quitar la factura) quita la excepción autorizada
+    allí y conserva la de un oficio anterior.
+  - `tests/test_frontend/test_excepcion_factura_electronica.py` (8 pruebas),
+    incluida una que compila el JavaScript de `preauditoria.html` con node.

@@ -1055,6 +1055,68 @@ class TestExcepcionFacturaElectronica:
         assert r.status_code == 409
         assert "no necesita excepción" in r.json()["detail"]
 
+    def test_el_testigo_lleva_el_codigo_de_la_cuenta(self, client, db_session):
+        """Regla del 23-09-2026: cada evento guarda la cuenta que actúa."""
+        fid = self._sin_fe(client)
+        _autoriza_coordinacion(db_session)
+        assert self._autorizar(client, fid).status_code == 200
+        evento = (
+            db_session.query(FacturaEventoRecord)
+            .filter(
+                FacturaEventoRecord.factura_id == fid,
+                FacturaEventoRecord.tipo_evento == "EXCEPCION_FE_AUTORIZADA",
+            )
+            .one()
+        )
+        assert evento.auditor_codigo == "coord"
+
+    # Deshacer el reingreso borra los eventos de ese oficio. Si la excepción
+    # se autorizó allí, también se va: nunca una excepción viva sin testigo.
+
+    def _reingresa_y_autoriza(self, client, db_session):
+        fid = self._sin_fe(client)
+        assert _devolver(client, fid).status_code == 200
+        _subir_radicacion(client, [_rad_fila("300001", F1, 250700)])
+        ob = _crear_oficio(client, "FHUS-300001", "2026-07-25T08:00")
+        assert _escribir(client, ob["id"], "300001").json()["reingresos"] == 1
+        _autoriza_coordinacion(db_session)
+        assert self._autorizar(client, fid).status_code == 200
+        return fid, ob["id"]
+
+    def _sigue_sin_excepcion(self, client, db_session, fid):
+        f = db_session.get(FacturaPreauditoriaRecord, fid)
+        db_session.refresh(f)
+        assert f.excepcion_fe is None, "la excepción quedó viva sin su testigo"
+        oc = _crear_oficio(client, "FHUS-300001-BIS", "2026-07-28T08:00")
+        _escribir(client, oc["id"], "300001")
+        assert _radicar(client, fid).status_code == 409
+
+    def test_eliminar_el_oficio_del_reingreso_quita_la_excepcion(self, client, db_session):
+        fid, oficio_b = self._reingresa_y_autoriza(client, db_session)
+        assert client.delete(f"/preauditoria/oficios/{oficio_b}").status_code == 200
+        self._sigue_sin_excepcion(client, db_session, fid)
+
+    def test_quitar_la_factura_del_reingreso_quita_la_excepcion(self, client, db_session):
+        fid, oficio_b = self._reingresa_y_autoriza(client, db_session)
+        r = client.delete(f"/preauditoria/oficios/{oficio_b}/facturas/{fid}")
+        assert r.status_code == 200 and r.json()["reingreso_revertido"], r.text
+        self._sigue_sin_excepcion(client, db_session, fid)
+
+    def test_la_autorizada_en_un_oficio_anterior_se_conserva(self, client, db_session):
+        """Si la excepción se autorizó en el oficio anterior, deshacer el
+        reingreso no la toca: su testigo sigue en el historial."""
+        fid = self._sin_fe(client)
+        _autoriza_coordinacion(db_session)
+        assert self._autorizar(client, fid, motivo="autorizada en A").status_code == 200
+        assert _devolver(client, fid).status_code == 200
+        _subir_radicacion(client, [_rad_fila("300001", F1, 250700)])
+        ob = _crear_oficio(client, "FHUS-300001", "2026-07-25T08:00")
+        _escribir(client, ob["id"], "300001")
+        assert client.delete(f"/preauditoria/oficios/{ob['id']}").status_code == 200
+        f = db_session.get(FacturaPreauditoriaRecord, fid)
+        db_session.refresh(f)
+        assert f.excepcion_fe == "autorizada en A"
+
 
 class TestAutoSync:
     def test_corregir_valor_y_nit_se_refleja(self, client):

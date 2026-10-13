@@ -952,7 +952,13 @@ def autorizar_radicar_sin_fe(
     f = db.get(FacturaPreauditoriaRecord, factura_id)
     if not f:
         raise HTTPException(404, "Factura no encontrada")
-    res = svc.autorizar_radicar_sin_fe(db, f, _nombre_auditor(current_user), motivo=body.motivo)
+    res = svc.autorizar_radicar_sin_fe(
+        db,
+        f,
+        _nombre_auditor(current_user),
+        motivo=body.motivo,
+        usuario_codigo=codigo_de_usuario(current_user),
+    )
     if not res.get("ok"):
         raise HTTPException(res.get("codigo", 400), res.get("mensaje", "No se pudo autorizar"))
     db.refresh(f)

@@ -13,7 +13,11 @@ excepción con testigo; esta prueba fija que la PANTALLA:
 from __future__ import annotations
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 RAIZ = Path(__file__).resolve().parents[2]
 PAGINA = RAIZ / "static" / "preauditoria.html"
@@ -63,3 +67,26 @@ class TestLaFicha:
         js = _script()
         assert "autorizó radicarla" in js
         assert "esc(f.excepcion_fe)" in js, "el motivo se escapa antes de pintarlo"
+
+
+class TestElJavascriptCompila:
+    """Buscar textos no basta: un error de sintaxis deja la página entera sin
+    JavaScript (lección del 20-08-2026 en index.html). La prueba que compila
+    los scripts solo mira index.html; esta compila el de Pre-auditoría."""
+
+    def test_el_script_de_la_pagina_compila(self, tmp_path):
+        if not shutil.which("node"):  # pragma: no cover
+            pytest.skip("node no está instalado en este entorno")
+        archivo = tmp_path / "preauditoria.js"
+        archivo.write_text(_script(), encoding="utf-8")
+        r = subprocess.run(
+            ["node", "--check", str(archivo)],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            encoding="utf-8",
+            errors="replace",
+        )
+        assert r.returncode == 0, (
+            f"el JavaScript de preauditoria.html NO compila:\n{r.stderr[:700]}"
+        )
