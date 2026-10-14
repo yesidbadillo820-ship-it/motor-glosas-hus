@@ -97,9 +97,27 @@ exactamente en qué paso está el problema, sin bajar nada.
 ### Ir a la carpeta del repo
 
 ```powershell
-cd C:\temp-notas
-git pull
+cd C:\motor-glosas\repo
 ```
+
+Desde el 14-10-2026 se corre desde la copia del Motor de Glosas. El
+autodespliegue (`tools/autodeploy_motor_local.cmd`) la pone al día sola:
+revisa cada 5 minutos y, si alguien está usando la página del motor, espera
+hasta una hora. Por eso ahí **no** se hace `git pull` ni `git switch`. Además,
+el autodespliegue hace `git reset --hard`, así que lo que se guarde dentro de
+esa carpeta se puede perder: los informes y cargues van siempre a
+`D:\USUARIO CARTERA\Documents\SIIFA\…`.
+
+Para saber si ya llegó un arreglo recién subido:
+
+```powershell
+git -C C:\motor-glosas\repo log -1 --format="%cd %h %s" --date=short
+```
+
+Antes esta guía decía `cd C:\temp-notas` y `git pull`. Las copias que se
+encontraron el 14-10 en `D:\temp-notas` y en `D:\USUARIO CARTERA\Downloads`
+son de julio a septiembre. No traen los arreglos del 30-09: con ellas, una
+descarga cortada se guardaría como completa.
 
 ---
 
