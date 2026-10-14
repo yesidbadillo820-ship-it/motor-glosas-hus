@@ -700,6 +700,20 @@ async def _generar_seccion_codigo(
             _regla = regla_del_caso_que_decide_el_auditor(_tramo or texto_glosa, codigo)
         except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
             logger.debug(f"[MULTI-CODIGO] {codigo}: regla del caso no calculada: {e}")
+    # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y N09-B): el
+    # hecho que la entidad afirma en ESTA causal y que no se puede desmentir sin
+    # la historia clínica, con la misma regla del código principal. Esta sección
+    # solo lee el texto de los soportes: sin texto, no tiene la historia clínica.
+    _hechos: list[str] = []
+    _regla_hecho = ""
+    if con_regla_del_auditor and not (contexto_pdf or "").strip():
+        try:
+            from app.services.hecho_sin_historia_clinica import hechos_del_caso, regla_para_la_ia
+
+            _hechos = hechos_del_caso(_tramo or texto_glosa, [codigo], eps)
+            _regla_hecho = regla_para_la_ia(_tramo or texto_glosa, _hechos, eps) if _hechos else ""
+        except Exception as e:  # noqa: BLE001 — sin la regla la sección sale como antes
+            logger.debug(f"[MULTI-CODIGO] {codigo}: hecho sin historia clínica no leído: {e}")
     # 13-10-2026 (batería 9c39ebc3, BB-4, N24-1): el documento que la entidad ya
     # nombró en ESTA causal. Solo de su pedazo: el de otra causal es otro.
     _documento = ""
@@ -769,6 +783,8 @@ async def _generar_seccion_codigo(
     # La regla del caso (calculada arriba), en el mismo lugar de siempre.
     if _regla:
         system_prompt = system_prompt + "\n\n" + _regla
+    if _regla_hecho:
+        system_prompt = system_prompt + "\n\n" + _regla_hecho
 
     # Cláusulas literales del contrato filtradas por la familia del código
     # ADICIONAL (no la del principal) — el QG también las necesita para no
@@ -802,6 +818,7 @@ async def _generar_seccion_codigo(
         cups_verificado=_cups_sec or None,
         regla_del_caso=bool(_regla),
         documento_que_precisa=_documento,
+        hecho_sin_historia=bool(_regla_hecho),
         # La misma fecha del servicio del código principal: con ella, el mismo
         # contrato (o la misma nota de que no regía) en las dos secciones.
         fecha_hecho=fecha_hecho,

@@ -4228,8 +4228,16 @@ def build_user_prompt(
     referencia_no_pactada: Optional[str] = None,
     facturado_es_unitario: bool = False,
     unidades: int = 0,
+    hecho_sin_historia: bool = False,
 ) -> str:
     """Construye el user prompt estructurado para la IA.
+
+    `hecho_sin_historia` (14-10-2026, decisión de Yesid, batería b5dd0fd1, H08 y
+    N09-B): el caso trae la «REGLA DE ESTE CASO» de un hecho que la entidad
+    afirma y que no se puede desmentir sin la historia clínica
+    (`hecho_sin_historia_clinica`). Solo cambian las dos órdenes que acompañan
+    al resumen de la causal: dejan de pedir que se explique por qué el supuesto
+    de la causal no concurre o si el hecho se configura, que es negar el hecho.
 
     `facturado_es_unitario` y `unidades` (14-10-2026, batería b5dd0fd1, N06-C):
     la glosa dice que `valor_facturado` es de una unidad y, si la cuenta cierra,
@@ -4978,15 +4986,28 @@ def build_user_prompt(
         # 14-10-2026 (decisión de Yesid, H09; R279-03): el mismo resumen de arriba.
         concepto = sin_el_168_entre_parentesis(obtener_concepto(codigo) or "", _regimen_279)
         if concepto:
+            # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y
+            # N09-B): con la «REGLA DE ESTE CASO» de un hecho que no se puede
+            # desmentir sin la historia clínica, pedir que se explique por qué el
+            # supuesto de la causal no concurre es pedir que se niegue el hecho.
+            # En N09 y N11, cinco de los seis escritos lo negaron. Ahí se pide la
+            # consecuencia, como dice la regla.
+            orden_del_parrafo_2 = (
+                "En el párrafo 2 no niegues el hecho que afirma la entidad: no tienes la "
+                "historia clínica a la vista. Sigue la REGLA DE ESTE CASO: ofrece la historia "
+                "clínica y discute la consecuencia."
+                if hecho_sin_historia
+                else "Tu refutación en el párrafo 2 DEBE explicar por qué el supuesto fáctico "
+                "de la causal NO concurre en el caso (o sí concurre parcialmente), punto por "
+                "punto."
+            )
             bloque_taxativo_str = (
                 f"\n[DE QUÉ TRATA LA CAUSAL {codigo} — resumen del motor, NO es el texto "
                 f"literal del Manual Único (Res. 2284/2023)]\n"
                 f"{concepto}\n"
                 f"⚠ NO cites este resumen entre comillas ni lo presentes como texto de la "
                 f"norma: nombra la causal por su código ({codigo}) o dila con tus palabras, "
-                f"sin comillas. Tu refutación en el párrafo 2 DEBE explicar por qué el "
-                f"supuesto fáctico de la causal NO concurre en el caso (o sí concurre "
-                f"parcialmente), punto por punto.\n"
+                f"sin comillas. {orden_del_parrafo_2}\n"
             )
             # 14-10-2026 (batería b5dd0fd1, H12): N14-2 contestó una SO6101 con
             # «INEXISTENCIA DE VÍNCULO CON EL MANUAL» y «NO SE FUNDAMENTA EN
@@ -5009,7 +5030,13 @@ def build_user_prompt(
                     f"Esta causal SÍ está en el Manual Único (Res. 2284/2023), que está "
                     f"vigente: no digas que {codigo} es atípica, que no está tipificada, que "
                     f"no tiene vínculo con el Manual ni que la objeción carece de norma "
-                    f"vigente; discute si el hecho que alega la entidad se configura.\n"
+                    f"vigente; "
+                    # 14-10-2026 (decisión de Yesid, H08 y N09-B): ver arriba.
+                    + (
+                        "discute la consecuencia del hecho que alega la entidad, sin negarlo.\n"
+                        if hecho_sin_historia
+                        else "discute si el hecho que alega la entidad se configura.\n"
+                    )
                 )
     except Exception:
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)

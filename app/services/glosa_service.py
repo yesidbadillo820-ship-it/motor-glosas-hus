@@ -4410,6 +4410,12 @@ from app.services.marcas_de_bloqueo import (  # noqa: E402
     separar_datos_y_defectos,
 )
 
+# 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y N09-B): el
+# hecho que afirma la entidad y que el escrito no puede desmentir sin la
+# historia clínica (la ARL que dice que el servicio no se relaciona con el
+# accidente; la autorización que es de otro estudio). Como MG-01.
+from app.services import hecho_sin_historia_clinica as _hecho_sin_hc  # noqa: E402
+
 _RE_FACTURA_HUS = re.compile(r"\bHUS\d{4,12}\b", re.IGNORECASE)
 
 
@@ -13670,6 +13676,7 @@ def _avisos_de_descarte_de_la_reescritura(
     cups: str,
     system_prompt: str = "",
     sin_soportes: bool = False,
+    hechos_sin_hc: Optional[list[str]] = None,
 ) -> list[str]:
     """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
 
@@ -13689,10 +13696,22 @@ def _avisos_de_descarte_de_la_reescritura(
     14-10-2026 (batería b5dd0fd1, SM-02): sin soportes, tampoco se queda la
     reescritura que afirma un soporte o lo que dice un documento, si el escrito
     anterior no lo hacía (las pruebas de los frenos del final).
+    14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): tampoco la que niega
+    el hecho que afirma la entidad y que solo prueba la historia clínica
+    (`hechos_sin_hc`), si el escrito anterior no lo negaba. En N11-1 la
+    autocrítica reescribió el escrito.
     """
     from app.services.normativa import extraer_citas
 
     avisos: list[str] = []
+    if hechos_sin_hc:
+        if _hecho_sin_hc.donde_niega_el_hecho(
+            despues or "", hechos_sin_hc, texto_glosa
+        ) and not _hecho_sin_hc.donde_niega_el_hecho(antes or "", hechos_sin_hc, texto_glosa):
+            avisos.append(
+                "[AUTO-CRITICA] el refinamiento niega el hecho que afirma la entidad sin la "
+                "historia clínica: se queda el escrito anterior"
+            )
     if sin_soportes:
         from app.services.few_shot_gold import afirma_soportes
 
@@ -15082,6 +15101,24 @@ class GlosaService:
                     )
                 except Exception as _e_ra:
                     logger.debug(f"[COBRO-DOBLE/CANTIDADES] regla no calculada: {_e_ra}")
+            # 14-10-2026 (decisión de Yesid del 14-10, batería b5dd0fd1, H08 y
+            # N09-B): «Como el cobro doble — No niega el hecho: ofrece la historia
+            # clínica y discute la consecuencia». En las mismas condiciones de la
+            # regla de arriba, y solo sin la historia clínica a la vista: el motor
+            # no leyó ningún soporte, ni en texto ni en PDF directo.
+            _hechos_sin_hc: list[str] = []
+            if (
+                modo_resp == "defender"
+                and not _parcial
+                and not tiene_pdf
+                and not pdfs_raw_para_multimodal
+            ):
+                try:
+                    _hechos_sin_hc = _hecho_sin_hc.hechos_del_caso(
+                        texto_ia or "", [str(codigo_det or "")], str(data.eps or "")
+                    )
+                except Exception as _e_hc:
+                    logger.debug(f"[HECHO-SIN-HC] hechos no leídos: {_e_hc}")
             _documento_precisado = ""
             try:
                 from app.services.lo_que_pide_la_entidad import documento_que_ya_preciso
@@ -15562,6 +15599,17 @@ class GlosaService:
             # arriba, antes del system prompt).
             if _regla_auditor:
                 system_prompt = system_prompt + "\n\n" + _regla_auditor
+            # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): el hecho que la
+            # IA no puede negar sin la historia clínica, en el mismo lugar.
+            if _hechos_sin_hc:
+                system_prompt = (
+                    system_prompt
+                    + "\n\n"
+                    + _hecho_sin_hc.regla_para_la_ia(
+                        texto_ia or "", _hechos_sin_hc, str(data.eps or "")
+                    )
+                )
+                logger.info(f"[HECHO-SIN-HC] {codigo_det}: regla del caso {_hechos_sin_hc}")
 
             # 15-09-2026 — LO ÚLTIMO QUE LEE LA IA ES LA PREGUNTA. Señalado por el
             # auditor sobre la glosa del traslado en ambulancia: la entidad pedía
@@ -15627,6 +15675,7 @@ class GlosaService:
                 soportes_en_el_servidor=not tiene_pdf and not _sin_soporte_alguno,
                 regla_del_caso=bool(_regla_auditor),
                 documento_que_precisa=_documento_precisado,
+                hecho_sin_historia=bool(_hechos_sin_hc),
                 # 14-10-2026 (batería b5dd0fd1, N06-C): ver `_con_las_unidades`.
                 facturado_es_unitario=bool((info_tarifa or {}).get("facturado_es_unitario")),
                 unidades=int((info_tarifa or {}).get("unidades") or 0),
@@ -16925,6 +16974,23 @@ class GlosaService:
                                         ),
                                     }
                                 )
+                        # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B):
+                        # negar el hecho que afirma la entidad sin la historia
+                        # clínica a la vista. La misma prueba del freno del final,
+                        # con la fórmula de la regla del caso.
+                        if _hechos_sin_hc:
+                            _m_hecho = _hecho_sin_hc.niega_el_hecho(
+                                _arg, _hechos_sin_hc, texto_ia or ""
+                            )
+                            if _m_hecho:
+                                _bloq.append(
+                                    _hecho_sin_hc.defecto_del_segundo_intento(
+                                        _hechos_sin_hc,
+                                        _m_hecho,
+                                        texto_ia or "",
+                                        str(data.eps or ""),
+                                    )
+                                )
                         if not es_extemporanea:
                             try:
                                 from app.services.lo_que_pide_la_entidad import (
@@ -17139,6 +17205,8 @@ class GlosaService:
                                 # 13-10-2026 (batería 9c39ebc3): el soporte que el
                                 # anexo exige, llamado no exigible.
                                 "niega_un_soporte_exigible",
+                                # 14-10-2026 (decisión de Yesid, H08 y N09-B).
+                                _hecho_sin_hc.REGLA_DEL_SEGUNDO_INTENTO,
                             )
 
                         # Revisión del 08-10: una respuesta sin escrito pesaba (0, 1)
@@ -18062,6 +18130,7 @@ class GlosaService:
                                     cups=str(cups_verificado or ""),
                                     system_prompt=str(locals().get("system_prompt") or ""),
                                     sin_soportes=not tiene_pdf,
+                                    hechos_sin_hc=list(locals().get("_hechos_sin_hc") or []),
                                 )
                                 for _aviso_descarte in _descartes:
                                     logger.warning(_aviso_descarte)
@@ -20646,6 +20715,39 @@ class GlosaService:
         except Exception as _e_dc:
             logger.debug(f"[CANTIDADES] aviso no agregado: {_e_dc}")
 
+        # ── El hecho que solo prueba la historia clínica (14-10-2026) ──
+        # Decisión de Yesid del 14-10 (batería b5dd0fd1, H08 y N09-B): «Si lo
+        # niega, segundo intento y NO LISTO, como en MG-01». Si después del
+        # segundo intento el escrito sigue negando el hecho que afirma la entidad
+        # (la relación con el accidente, la autorización de otro estudio) y no se
+        # leyó la historia clínica, queda NO LISTO. Solo cuando escribió la IA y
+        # en las condiciones de la regla del caso. No se reescribe nada.
+        try:
+            if (
+                modo_resp == "defender"
+                and not _parcial
+                and not argumento_fijo
+                and not tiene_pdf
+                and not pdfs_raw_para_multimodal
+            ):
+                _hechos_fin = _hecho_sin_hc.hechos_del_caso(
+                    texto_base or "", codigos_detectados or [codigo_det], str(data.eps or "")
+                )
+                _m_hecho_fin = (
+                    _hecho_sin_hc.niega_el_hecho(dictamen, _hechos_fin, texto_base or "")
+                    if _hechos_fin
+                    else None
+                )
+                if _m_hecho_fin:
+                    dictamen = dictamen + _hecho_sin_hc.recuadro_no_listo(
+                        _hechos_fin, _m_hecho_fin, texto_base or "", str(data.eps or "")
+                    )
+                    logger.info(
+                        f"[HECHO-SIN-HC] el escrito niega {_hechos_fin} sin la historia clínica"
+                    )
+        except Exception as _e_hf:
+            logger.debug(f"[HECHO-SIN-HC] freno no aplicado: {_e_hf}")
+
         # ── El soporte que el anexo SÍ exige, llamado «no exigible» (13-10-2026) ──
         # Batería 9c39ebc3 (N08-2, N08-3, N23-3); decisión de Yesid: «Quitar el
         # empuje y frenar». Si el escrito llama «no exigible», «adicional», «no
@@ -22993,6 +23095,10 @@ class GlosaService:
             # soportes, y este punto se activaba en los 23 casos.
             "Si el caso trae la 'REGLA DE ESTE CASO, POR ENCIMA DEL MOLDE DE REFUTACIÓN' "
             "(cobro doble o diferencia de cantidades), esa manda sobre este molde. "
+            # 14-10-2026 (decisión de Yesid del 14-10, H08 y N09-B): la misma regla,
+            # para el hecho que no se puede desmentir sin la historia clínica.
+            "Lo mismo si la regla es la de un hecho que afirma la entidad y que no se "
+            "puede desmentir sin la historia clinica: ese hecho no se niega. "
             # 13-10-2026 (pedido del grupo de soportes de la batería 9c39ebc3).
             "Si el caso trae el aviso 'ESTA FACTURA NO TIENE SOPORTES A LA VISTA', este "
             "molde no autoriza a decir que un documento esta, reposa o consta en el "
