@@ -77,6 +77,7 @@ import os
 import re
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 try:
@@ -132,7 +133,7 @@ PANTALLAS: dict[str, dict[str, str]] = {
 # todavía (no hay volcado del DOM de esa pantalla): por eso se busca primero
 # por la etiqueta que se ve, y después por el patrón de id del de conciliación.
 _RE_ETIQUETA_RTA = re.compile(r"^\s*Nota\s*Cr[eé]dito\s*Rta\.?\s*Glosa\s*$", re.IGNORECASE)
-_SEL_CAMPO_RTA_POR_ID = "input[id*='NOTCRE' i]:not([id*='CONGLO' i]):visible"
+_SEL_CAMPO_RTA_POR_ID = "input[type='text'][id*='NOTCRE' i]:not([id*='CONGLO' i]):visible"
 
 logger = logging.getLogger("cargar_simed")
 
@@ -317,9 +318,14 @@ def valor_nota_xml(ruta: Path | None) -> float | None:
         texto,
         re.DOTALL | re.IGNORECASE,
     )
-    if not m or not any(c.isdigit() for c in m.group(1)):
+    if not m:
         return None
-    return a_numero(m.group(1))
+    # En el XML de la DIAN el punto SIEMPRE es decimal («115365.000»): no se lee
+    # con la regla de los pesos, que tomaría tres cifras detrás como miles.
+    try:
+        return float(m.group(1))
+    except ValueError:
+        return None
 
 
 # «Valor Aceptado Resp. Glosa  83,00» en «Información General». El valor tiene
@@ -423,7 +429,7 @@ def campo_nota_de(page: Page, pantalla: str):
         .last
     )
     grupos = [
-        etiqueta.locator("xpath=following::input[not(@type='hidden')][position()<=3]"),
+        etiqueta.locator("xpath=following::input[not(@type) or @type='text'][position()<=3]"),
         page.locator(_SEL_CAMPO_RTA_POR_ID),
     ]
     for grupo in grupos:
@@ -739,9 +745,14 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
         )
     iframe = page.frame_locator("iframe[src*='wcargarsoportesrtaips'], iframe[src*='soportes']")
 
+    file_input = iframe.locator("input[type='file']").first
+    if pantalla == "rta-glosa":
+        subir_y_esperar_los_tres(page, iframe, file_input, info)
+        _confirmar_modal_soportes(page, iframe, nota)
+        return "soportes_subidos"
+
     # Subir los 3 archivos en un solo set (Playwright maneja el batch)
     archivos = [str(info["pdf"]), str(info["xml"]), str(info["json"])]
-    file_input = iframe.locator("input[type='file']").first
     file_input.set_input_files(archivos)
 
     # Esperar a que los 3 archivos aparezcan listados o el mensaje OK.
@@ -763,8 +774,15 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
     else:
         logger.info("  (subida tardó >25s, continuando igual)")
 
-    # Click "Confirmar" (botón verde) DENTRO del modal de soportes.
-    # Esto sube los archivos al servidor (pero NO persiste la NC del form).
+    _confirmar_modal_soportes(page, iframe, nota)
+    return "soportes_subidos"
+
+
+def _confirmar_modal_soportes(page: Page, iframe, nota: str) -> None:
+    """Click "Confirmar" (botón verde) DENTRO del modal de soportes.
+
+    Esto sube los archivos al servidor (pero NO persiste la NC del form).
+    """
     try:
         iframe.locator("button:has-text('Confirmar'), input[value='Confirmar']").first.click(
             timeout=5000
@@ -774,7 +792,53 @@ def ingresar_nota_y_subir(page: Page, info: dict, pantalla: str = "conciliadas")
         _screenshot_debug(page, f"sin_confirmar_modal_{nota}")
         raise
 
-    return "soportes_subidos"
+
+def _texto_iframe(iframe) -> str:
+    try:
+        return iframe.locator("body").inner_text(timeout=2000) or ""
+    except Exception:
+        return ""
+
+
+def soportes_que_faltan(texto_lista: str, archivos: list[Path]) -> list[Path]:
+    """Los soportes cuyo nombre (sin extensión) no aparece en la lista del modal."""
+    t = (texto_lista or "").upper()
+    return [a for a in archivos if a.stem.upper() not in t]
+
+
+def subir_y_esperar_los_tres(
+    page: Page, iframe, file_input, info: dict, segundos: int = 60
+) -> None:
+    """Sube lo que falte de NC, XML y CUV y espera a verlos los tres en la lista.
+
+    14-10-2026, nota 336292: el robot vio el PDF en la lista al segundo, pulsó
+    Confirmar y el CUV no alcanzó a subir; al botón verde el portal dijo
+    «pendiente por cargar soportes obligatorios correspondientes a la NC. CUV
+    de nota 336292». Ahora se espera a los tres nombres. Si al volver a correr
+    ya hay alguno en la lista, solo se sube el que falta (sin duplicar).
+    """
+    archivos = [Path(info["pdf"]), Path(info["xml"]), Path(info["json"])]
+    faltan = soportes_que_faltan(_texto_iframe(iframe), archivos)
+    ya = [a.name for a in archivos if a not in faltan]
+    if ya:
+        logger.info(f"  Ya estaban en la lista del modal: {', '.join(ya)}")
+    if not faltan:
+        return
+    file_input.set_input_files([str(a) for a in faltan])
+    logger.info(f"  Subiendo: {', '.join(a.name for a in faltan)}")
+    for espera in range(1, segundos + 1):
+        page.wait_for_timeout(1000)
+        faltan = soportes_que_faltan(_texto_iframe(iframe), archivos)
+        if not faltan:
+            page.wait_for_timeout(2000)  # que termine de asentarse la última
+            logger.info(f"  Subida lista: los 3 en la lista (después de {espera}s)")
+            return
+    texto = " ".join(_texto_iframe(iframe).split())
+    logger.warning(
+        f"  Tras {segundos}s no veo en la lista del modal: "
+        f"{', '.join(a.name for a in faltan)}. Sigo; si el portal dice «pendiente», "
+        f"vuelva a correr esta nota. Lista del modal: {texto[:300]!r}"
+    )
 
 
 def guardar_nc_segunda_pasada(page: Page, info: dict, pantalla: str = "conciliadas") -> None:
@@ -928,12 +992,12 @@ def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "concilia
         except PlaywrightTimeout:
             return "SIN_CONFIRMACION"
 
-    # 5. Leer el contenido del popup para distinguir éxito vs error
+    # 5. Leer el contenido del popup para distinguir éxito vs error. El portal
+    # pinta primero el título («Información») y después el mensaje: se espera
+    # a que haya algo más que el título y deje de cambiar.
     iframe_msj = page.frame_locator("iframe[src*='mensajes']")
-    try:
-        msg_txt = iframe_msj.locator("body").inner_text(timeout=2000)
-    except PlaywrightTimeout:
-        msg_txt = ""
+    msg_txt = leer_mensaje_completo(page, iframe_msj)
+    logger.info(f"  Mensaje del portal: {' '.join(msg_txt.split())[:200] or '(vacío)'}")
     msg_lower = msg_txt.lower()
     # «pendiente» también es rechazo: «glosas pendientes por contestar» o
     # «pendiente por cargar soportes obligatorios» quieren decir que la factura
@@ -955,6 +1019,18 @@ def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "concilia
         except PlaywrightTimeout:
             pass
         return f"RECHAZADA: {msg_txt[:120]}"
+
+    # En «Glosas Factura» de la respuesta (pantalla nueva) solo es éxito lo que
+    # el portal dice que lo es; cualquier otro mensaje se reporta tal cual.
+    if pantalla == "rta-glosa" and not mensaje_de_exito(msg_txt):
+        _screenshot_debug(page, f"mensaje_sin_confirmar_{factura_corta}")
+        try:
+            iframe_msj.locator(
+                "button:has-text('Confirmar'), input[value='Confirmar']"
+            ).first.click(timeout=3000)
+        except PlaywrightTimeout:
+            pass
+        return f"SIN_CONFIRMAR: {' '.join(msg_txt.split())[:120]}"
 
     # 6. Es el popup de éxito — click en Confirmar (con retries)
     cerrado = False
@@ -987,6 +1063,40 @@ def enviar_y_confirmar(page: Page, factura_corta: str, pantalla: str = "concilia
     logger.warning("  Popup quedó abierto")
     _screenshot_debug(page, "popup_no_cerrado")
     return "OK_POPUP_ABIERTO"
+
+
+_TITULOS = {"INFORMACION", "MENSAJE", "MENSAJES", "ADVERTENCIA", "AVISO"}
+
+
+def _solo_titulo(texto: str) -> bool:
+    t = unicodedata.normalize("NFKD", texto or "")
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return " ".join(t.upper().replace(":", " ").split()) in _TITULOS
+
+
+def leer_mensaje_completo(page: Page, iframe_msj, segundos: float = 12) -> str:
+    """Texto del diálogo de mensajes cuando ya trae más que el título y no cambia."""
+    deadline = time.time() + segundos
+    anterior = ""
+    while time.time() < deadline:
+        try:
+            texto = (iframe_msj.locator("body").inner_text(timeout=1500) or "").strip()
+        except Exception:
+            texto = ""
+        if texto and texto == anterior and not _solo_titulo(texto):
+            return texto
+        if texto:
+            anterior = texto
+        page.wait_for_timeout(300)
+    return anterior
+
+
+def mensaje_de_exito(texto: str) -> bool:
+    """«Registro completado» y sus variantes; «incompleto» no cuenta."""
+    up = unicodedata.normalize("NFKD", texto or "").upper()
+    return "INCOMPLET" not in up and any(
+        k in up for k in ("COMPLET", "EXITOS", "CARGAD", "GUARDAD")
+    )
 
 
 # ─── Orquestación ───────────────────────────────────────────────────────────

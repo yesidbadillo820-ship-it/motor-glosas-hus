@@ -1066,6 +1066,21 @@ def escribir_valor_aceptado(campo, page: Page, aceptado: int) -> str:
     Devuelve lo que quedó escrito.
     """
     texto = str(int(aceptado))
+    try:
+        editable = campo.is_editable()
+    except Exception:
+        editable = True
+    if not editable:
+        # Un campo bloqueado no se deja escribir (y esperar a que se deje
+        # costaría 30 s por manera): vale solo si ya tiene el valor.
+        leido = _leer_campo(campo)
+        if valor_del_campo_coincide(leido, aceptado):
+            return leido
+        _screenshot_debug(page, f"aceptado_bloqueado_{texto}")
+        raise ValorAceptadoMalEscrito(
+            f"El campo 'Aceptado' está bloqueado y dice {leido!r}, no {texto}. "
+            "No confirmo esta objeción."
+        )
 
     def _de_una_vez() -> None:
         campo.fill(texto)
@@ -1080,6 +1095,10 @@ def escribir_valor_aceptado(campo, page: Page, aceptado: int) -> str:
         campo.type(texto, delay=150)
 
     def _por_js() -> None:
+        # Por JS se puede escribir hasta en un campo bloqueado, y eso no se
+        # guarda: solo se usa si el campo se deja editar.
+        if not campo.is_editable():
+            raise RuntimeError("campo bloqueado")
         campo.evaluate(_JS_PONER_VALOR, texto)
 
     maneras = (
@@ -1163,13 +1182,28 @@ def verificar_aceptado_guardado(
     """
     deadline = time.time() + segundos
     visto: float | None = None
+    recargada = False
     while True:
         visto = aceptado_en_grilla(page, num_objecion)
         if visto is not None and abs(visto - esperado) < 0.005:
             logger.info(f"  ✓ grilla: objecion #{num_objecion} quedó con aceptado {esperado}")
             return
         if time.time() >= deadline:
-            break
+            if recargada or visto is None:
+                break
+            # 14-10-2026, HUS552402 con --rehacer: el valor SÍ quedó en
+            # 115.365, pero al editar una objeción ya contestada el portal no
+            # refresca la grilla y seguía mostrando el 1 de antes. Antes de
+            # acusar, se recarga la pantalla y se mira otra vez.
+            recargada = True
+            try:
+                page.reload(wait_until="networkidle")
+                page.wait_for_selector("text=Respuesta Glosa Ips", timeout=10000)
+            except Exception as e:
+                logger.warning(f"  No pude recargar la pantalla para comprobar ({e}).")
+                break
+            deadline = time.time() + 3
+            continue
         page.wait_for_timeout(500)
     if visto is None:
         logger.warning(
@@ -1715,6 +1749,16 @@ def procesar_factura(
             )
             logger.info(
                 f"  {factura_larga}: respondidas=0, omitidas={omitidas}, fallidas={len(fallidas)}."
+            )
+            return reg
+
+        if rehacer and fallidas:
+            # Con --rehacer, una objeción que no se pudo reescribir conserva su
+            # respuesta vieja, y el botón verde la mandaría así.
+            reg["estado"] = "ERROR"
+            reg["detalle"] = (
+                f"no se envió: con --rehacer no se pudieron reescribir {fallidas[:10]}; "
+                f"{respondidas} respondidas"
             )
             return reg
 
