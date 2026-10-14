@@ -21,11 +21,18 @@ Los moldes viven en SYSTEM_BASE, un texto fijo que se arma igual para todas las
 glosas (así se aprovecha la memoria del proveedor de IA). No se tocó: la orden
 de quitar esos huecos va en los datos del caso, que es lo que cambia de glosa a
 glosa. El recuadro del papel sigue saliendo con la ficha.
+
+14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H17): «El recuadro
+dice "no determinado (falta la fecha del servicio)", sin liquidación.» Desde ese
+día el recuadro ya no sale con la ficha: dice «NO DETERMINADO (FALTA LA FECHA DEL
+SERVICIO)». La ficha (el contrato que terminó) la sigue nombrando el aviso del
+auditor, que no se radica. Ver `test_sin_fecha_no_se_afirma_el_contrato.py`.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 import pytest
 
@@ -222,7 +229,17 @@ async def test_el_recuadro_del_papel_sigue_con_la_ficha(monkeypatch):
     resultado = await gs.GlosaService(groq_api_key=None).analizar(data, contratos_db={})
     assert prompts and NO_AFIRMAR_SIN_FECHA in prompts[0]
     papel = resultado.dictamen or ""
-    # El recuadro: la ficha, como siempre.
-    assert "VIGENCIA TERMINADA" in papel
-    assert "02-01-06-00077-2017" in papel
+    # 14-10-2026 (decisión de Yesid del 14-10, H17): esta prueba fijaba que el
+    # recuadro salía con la ficha («CONTRATO CON VIGENCIA TERMINADA…», «…SE LIQUIDA A
+    # SOAT PLENO…»), y pasaba también porque el aviso del auditor nombra el
+    # contrato. Eso es justo lo que la decisión cambió: el recuadro dice «NO
+    # DETERMINADO (FALTA LA FECHA DEL SERVICIO)», sin liquidación. El contrato que
+    # terminó lo sigue nombrando el aviso del auditor («FALTA LA FECHA DEL
+    # SERVICIO…»), que no se radica.
+    from app.services.glosa_ia_prompts import CONTRATO_SIN_FECHA, TARIFA_SIN_FECHA
+
+    contrato = re.findall(r"<div><b>Contrato:</b>\s*([^<]*)</div>", papel)
+    tarifa = re.findall(r"<div><b>Tarifa [a-z]+:</b>\s*([^<]*)</div>", papel)
+    assert contrato == [CONTRATO_SIN_FECHA] and tarifa == [TARIFA_SIN_FECHA]
+    assert "VIGENCIA TERMINADA" in papel and "02-01-06-00077-2017" in papel  # el aviso
     assert NO_AFIRMAR_SIN_FECHA not in papel, "la marca para la IA llegó al papel"

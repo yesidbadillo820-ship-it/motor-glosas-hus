@@ -333,6 +333,9 @@ async def test_sin_rips_todo_sigue_como_antes(monkeypatch):
     # 09-10-2026 (batería 71cab92a, C07): la ficha sigue en el recuadro del
     # papel, pero a la IA ya no le llega como dato para afirmar: sin la fecha
     # no se sabe qué contrato regía.
+    # 14-10-2026 (decisión de Yesid del 14-10, H17): el recuadro ya no lleva la
+    # ficha, dice «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)»; «VIGENCIA
+    # TERMINADA» lo sigue diciendo el aviso del auditor, que no se radica.
     from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
 
     assert "VIGENCIA TERMINADA" not in prompt

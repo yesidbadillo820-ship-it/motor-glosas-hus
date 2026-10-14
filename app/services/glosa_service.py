@@ -2999,7 +2999,7 @@ def _solo_normas_citables(normas_clave: str | None, argumento: str = "") -> str:
     return " | ".join(citables)
 
 
-def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "") -> str:
+def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "", fecha_servicio=None) -> str:
     """Quita del dictamen la afirmación de que un contrato vencido sigue vigente.
 
     POR QUÉ (25-08-2026). Los dictámenes GL-118 y GL-119 salieron diciendo que
@@ -3015,8 +3015,21 @@ def _no_afirmar_contrato_vencido(dictamen: str, eps: str = "") -> str:
 
     NO se borra la mención del contrato: nombrarlo es correcto y muchas veces
     necesario. Lo que se quita es el «sigue vigente».
+
+    14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07): «Si el
+    escrito afirma la vigencia o la tarifa del contrato, segundo intento y NO
+    LISTO.» `fecha_servicio` es la del análisis (`_fecha_servicio` en `analizar`;
+    antes esta red no la recibía y medía siempre contra hoy). Sin ella, esta red
+    ya no reescribe nada: lo que ponía («EL CONTRATO QUE RIGIÓ LA RELACIÓN ENTRE
+    LAS PARTES») también afirma que el contrato rigió, y de ahí salió la frase de
+    N15-2. Sin la fecha, lo que afirme el escrito del contrato lo frena
+    `contrato_sin_fecha` (segundo intento y NO LISTO), y el escrito queda como lo
+    escribió la IA para que el auditor vea qué corregir. Con la fecha, todo sigue
+    como antes.
     """
     if not dictamen:
+        return dictamen
+    if fecha_servicio is None:
         return dictamen
     try:
         from app.services.glosa_ia_prompts import get_contrato
@@ -13707,6 +13720,7 @@ def _avisos_de_descarte_de_la_reescritura(
     hechos_sin_hc: Optional[list[str]] = None,
     glosa_sin_hc: str = "",
     codigos_sin_hc: Optional[list[str]] = None,
+    ficha_contrato=None,
 ) -> list[str]:
     """Por qué la reescritura de la autocrítica no reemplaza el escrito anterior.
 
@@ -13732,6 +13746,10 @@ def _avisos_de_descarte_de_la_reescritura(
     autocrítica reescribió el escrito. Revisión en contra del 14-10 (R-01): con la
     parte de la glosa y la causal del código principal (`glosa_sin_hc`,
     `codigos_sin_hc`), como el segundo intento.
+    14-10-2026 (decisión de Yesid del 14-10, H07): sin la fecha del servicio
+    (`ficha_contrato`, la del recuadro), tampoco se queda la que afirma la
+    vigencia o la tarifa del contrato si el escrito anterior no lo hacía. N15-2
+    pasó por la autocrítica; el segundo intento limpio no se pierde por ella.
     """
     from app.services.normativa import extraer_citas
 
@@ -13747,6 +13765,15 @@ def _avisos_de_descarte_de_la_reescritura(
                 "[AUTO-CRITICA] el refinamiento niega el hecho que afirma la entidad sin la "
                 "historia clínica: se queda el escrito anterior"
             )
+    from app.services.contrato_sin_fecha import afirmaciones_del_contrato, es_ficha_sin_fecha
+
+    if es_ficha_sin_fecha(ficha_contrato) and (
+        afirmaciones_del_contrato(despues) and not afirmaciones_del_contrato(antes)
+    ):
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento afirma la vigencia o la tarifa del contrato "
+            "sin la fecha del servicio: se queda el escrito anterior"
+        )
     if sin_soportes:
         from app.services.few_shot_gold import afirma_soportes
 
@@ -16803,6 +16830,17 @@ class GlosaService:
                                 _previsto.append("")
                         return _previsto[0]
 
+                    # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
+                    # H07): sin la fecha del servicio, la ficha del contrato, para el
+                    # freno de abajo. Es la misma que lee el recuadro del papel.
+                    try:
+                        from app.services.glosa_ia_prompts import get_contrato as _get_ctr_sf
+
+                        _ficha_sf_ia = _get_ctr_sf(str(data.eps or ""), _fecha_servicio)
+                    except Exception as _e_sf:  # noqa: BLE001 — sin la ficha, sin el freno
+                        logger.debug(f"[CONTRATO-SIN-FECHA] ficha no leída: {_e_sf}")
+                        _ficha_sf_ia = None
+
                     def _defectos_que_bloquean(_texto: str) -> list[dict]:
                         # Solo en una defensa, como los frenos del final: en la
                         # auditoría previa la IA no contesta una objeción.
@@ -17144,6 +17182,43 @@ class GlosaService:
                                     )
                             except Exception as _e_ex:
                                 logger.debug(f"[SOPORTE-EXIGIBLE] no revisado: {_e_ex}")
+                        # ── 14-10-2026 — decisión de Yesid del 14-10 (batería
+                        # b5dd0fd1, H07, N15-2): «Si el escrito afirma la vigencia o
+                        # la tarifa del contrato, segundo intento y NO LISTO.» Sin la
+                        # fecha del servicio no se sabe qué contrato ni qué tarifa
+                        # regían, y el BLOQUE 1 ya se lo dice a la IA; N15-2 salió
+                        # LISTO con «EL VALOR TARIFADO POR EL CONTRATO QUE RIGIÓ LA
+                        # RELACIÓN ENTRE LAS PARTES». La misma prueba del freno del
+                        # final (`contrato_sin_fecha.afirmaciones_del_contrato`).
+                        try:
+                            from app.services.contrato_sin_fecha import (
+                                afirmaciones_del_contrato as _afirma_ctr_sf,
+                                es_ficha_sin_fecha as _es_ficha_sf,
+                            )
+
+                            if _es_ficha_sf(_ficha_sf_ia):
+                                _frases_sf = _afirma_ctr_sf(re.sub(r"<[^>]+>", " ", _arg))
+                                if _frases_sf:
+                                    _bloq.append(
+                                        {
+                                            "regla": "afirma_el_contrato_sin_fecha",
+                                            "mensaje": (
+                                                "Falta la fecha del servicio y sin ella no se "
+                                                "sabe qué contrato ni qué tarifa regían, pero "
+                                                "el escrito afirma la vigencia o la tarifa del "
+                                                "contrato: «" + " / ".join(_frases_sf)[:400] + "»."
+                                            ),
+                                            "sugerencia": (
+                                                "Quita esas frases. No digas que un contrato "
+                                                "está vigente, que rige o rigió la atención, ni "
+                                                "que la cubre o la ampara, ni cuál es su tarifa "
+                                                "o su valor pactado. Defiende la glosa con los "
+                                                "hechos y las normas."
+                                            ),
+                                        }
+                                    )
+                        except Exception as _e_sf2:  # noqa: BLE001 — sin el freno, como antes
+                            logger.debug(f"[CONTRATO-SIN-FECHA] no revisado: {_e_sf2}")
                         return _bloq
 
                     _defectos.extend(_defectos_que_bloquean(res_ia))
@@ -17535,7 +17610,11 @@ class GlosaService:
             # mandando como hasta hoy.
             _correcciones_previas: list[str] = list(locals().get("_correcciones_previas") or [])
             try:
-                from app.services.glosa_ia_prompts import NO_AFIRMAR_SIN_FECHA
+                from app.services.glosa_ia_prompts import (
+                    CONTRATO_SIN_FECHA,
+                    NO_AFIRMAR_SIN_FECHA,
+                    TARIFA_SIN_FECHA,
+                )
                 from app.services.glosa_ia_prompts import get_contrato as _get_ctr_v
 
                 from app.services.glosa_ia_prompts import (
@@ -17547,15 +17626,34 @@ class GlosaService:
                     _fecha_servicio,
                 )
                 if _ficha_vig and _ficha_vig.get("_vigencia_vencida"):
-                    _num_ficha = str(_ficha_vig.get("numero") or "").strip()
-                    _tar_ficha = str(_ficha_vig.get("tarifa") or "").strip()
+                    # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1,
+                    # H17): «El recuadro dice "no determinado (falta la fecha del
+                    # servicio)", sin liquidación.» Esta ficha solo se arma sin la
+                    # fecha del servicio, y su texto («CONTRATO CON VIGENCIA
+                    # TERMINADA: …», «TARIFA NO DETERMINADA — … SE LIQUIDA A SOAT
+                    # PLENO…») ya no va al papel que se radica: las dos casillas
+                    # dicen que no están determinadas. Lo que la ficha nombra (el
+                    # contrato que terminó y lo que pactaba) lo sigue diciendo el
+                    # aviso del auditor, «FALTA LA FECHA DEL SERVICIO…», que no se
+                    # radica. Qué tarifa rige y la cuenta no cambian (MG-06, P-43).
+                    _num_ficha = CONTRATO_SIN_FECHA
+                    _tar_ficha = TARIFA_SIN_FECHA
 
                     # 09-10-2026 (batería 71cab92a, C07): sin fecha, la IA ya no
                     # recibe la ficha sino «NO AFIRMAR (FALTA LA FECHA…)», y eso
-                    # devuelve en las casillas. Se pisan igual con la ficha, pero
-                    # no se anota que el dictamen afirmaba algo: no afirmó nada.
+                    # devuelve en las casillas. Se pisan igual, pero no se anota
+                    # que el dictamen afirmaba algo: no afirmó nada. Tampoco si
+                    # devolvió lo mismo que va al papel.
                     def _no_afirmo(casilla: str) -> bool:
-                        return NO_AFIRMAR_SIN_FECHA in str(casilla or "").upper()
+                        _c = str(casilla or "").upper()
+                        return any(
+                            marca in _c
+                            for marca in (
+                                NO_AFIRMAR_SIN_FECHA,
+                                CONTRATO_SIN_FECHA,
+                                TARIFA_SIN_FECHA,
+                            )
+                        )
 
                     # 14-10-2026 (batería b5dd0fd1, H17 a). En una causal que no
                     # toca el contrato ni la tarifa (N15, FA0201 de COMPENSAR, sin
@@ -17564,8 +17662,9 @@ class GlosaService:
                     # glosa sale sin esos renglones, porque el BLOQUE 1 pide dejarlos
                     # vacíos. Ahora sale igual sin fecha (MG-06): no se pisan con la
                     # ficha, y la marca para la IA, si la devolvió, no llega al
-                    # papel. En las causales de tarifa sin fecha la ficha sigue
-                    # pisando: qué dice ahí el papel es pregunta para Yesid (P-45).
+                    # papel. En las causales de tarifa sin fecha las casillas dicen
+                    # «NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)» (decisión de
+                    # Yesid del 14-10, arriba).
                     #
                     # 14-10-2026 (R-05 de la revisión en contra): las dos casillas
                     # se vacían SIEMPRE, no solo cuando traen la marca. Si la IA
@@ -17592,21 +17691,21 @@ class GlosaService:
                         contrato_ia = tarifa_ia = ""
 
                     if _num_ficha and _num_ficha != contrato_ia:
-                        if not _no_afirmo(contrato_ia):
+                        if contrato_ia and not _no_afirmo(contrato_ia):
                             _correcciones_previas.append(
-                                "El dictamen citaba el contrato como si estuviera "
-                                "vigente. Su vigencia ya terminó: se reemplazó por "
-                                "la advertencia y la fecha de vencimiento."
+                                "El recuadro citaba un contrato sin la fecha del "
+                                "servicio, y sin ella no se sabe cuál regía: la casilla "
+                                f"dice «{CONTRATO_SIN_FECHA}»."
                             )
                         contrato_ia = _num_ficha
                     if _tar_ficha and _tar_ficha != tarifa_ia:
-                        _afirmo_tarifa = not _no_afirmo(tarifa_ia)
+                        _afirmo_tarifa = bool(tarifa_ia) and not _no_afirmo(tarifa_ia)
                         tarifa_ia = _tar_ficha
                         if _afirmo_tarifa:
                             _correcciones_previas.append(
-                                "El dictamen afirmaba una tarifa pactada que nadie "
-                                "puede sostener sin la fecha del servicio: se "
-                                "reemplazó por «TARIFA NO DETERMINADA»."
+                                "El recuadro afirmaba una tarifa que nadie puede "
+                                "sostener sin la fecha del servicio: la casilla dice "
+                                f"«{TARIFA_SIN_FECHA}»."
                             )
             except Exception as _e_vv:
                 logger.debug(f"[VIGENCIA-VENCIDA] guarda no aplicada: {_e_vv}")
@@ -18208,6 +18307,7 @@ class GlosaService:
                                     hechos_sin_hc=list(locals().get("_hechos_sin_hc") or []),
                                     glosa_sin_hc=str(locals().get("texto_ia") or ""),
                                     codigos_sin_hc=[str(codigo_det or "")],
+                                    ficha_contrato=locals().get("_ficha_vig"),
                                 )
                                 for _aviso_descarte in _descartes:
                                     logger.warning(_aviso_descarte)
@@ -19143,6 +19243,58 @@ class GlosaService:
             except Exception as _e_cf3:
                 logger.debug(f"[CONTRADICE-FICHA] red no aplicada: {_e_cf3}")
 
+            # ── Sin la fecha del servicio no se afirma el contrato (14-10-2026) ──
+            # Decisión de Yesid del 14-10 (batería b5dd0fd1, H07 y H17): «No
+            # determinado, y NO LISTO — El recuadro dice "no determinado (falta la
+            # fecha del servicio)", sin liquidación. Si el escrito afirma la vigencia
+            # o la tarifa del contrato, segundo intento y NO LISTO.» El segundo
+            # intento ya se pidió (`_defectos_que_bloquean`); si el escrito sigue
+            # afirmándolo, esto lo deja NO LISTO. Solo lo que escribió la IA: el
+            # texto fijo y la plantilla no tienen segundo intento. No reescribe nada.
+            try:
+                from app.services.contrato_sin_fecha import (
+                    afirmaciones_del_contrato as _afirma_ctr_fin,
+                    es_ficha_sin_fecha as _es_ficha_fin,
+                )
+
+                _de_la_ia_sf = str(locals().get("modelo_usado") or "") not in (
+                    "texto_fijo",
+                    "abstencion",
+                    "plantilla",
+                )
+                _frases_ctr = (
+                    _afirma_ctr_fin(_todo_el_escrito(dictamen))
+                    if _de_la_ia_sf and _es_ficha_fin(locals().get("_ficha_vig"))
+                    else []
+                )
+                if _frases_ctr:
+                    from html import escape as _esc_sf
+
+                    _detalle_sf = " / ".join(f"«{f}»" for f in _frases_ctr)
+                    dictamen = dictamen.rstrip() + (
+                        '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                        'padding:16px;margin:15px 0;border-radius:8px;">'
+                        '<h4 style="color:#991b1b;margin:0 0 8px 0;">EL ESCRITO AFIRMA EL '
+                        "CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO</h4>"
+                        '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                        # Sin la palabra «argumentación»: con ella el papel que se
+                        # radica (`quitar_cuadros_de_trabajo`) toma el recuadro por
+                        # el escrito y no lo quita.
+                        "Sin la fecha del servicio no se sabe qué contrato ni qué tarifa "
+                        "regían, y el escrito afirma la vigencia o la tarifa del "
+                        f"contrato: {_esc_sf(_detalle_sf)}. <b>Quite esas frases, o escriba "
+                        "la fecha del servicio en el formulario y vuelva a analizar.</b>"
+                        "</p></div>"
+                    )
+                    _correcciones.append(
+                        "OJO: falta la fecha del servicio y el escrito afirma la "
+                        "vigencia o la tarifa del contrato. El dictamen quedó marcado como "
+                        "NO listo para radicar."
+                    )
+                    logger.warning(f"[CONTRATO-SIN-FECHA] {_detalle_sf[:300]}")
+            except Exception as _e_sf3:
+                logger.debug(f"[CONTRATO-SIN-FECHA] freno no aplicado: {_e_sf3}")
+
             # 15-09-2026 (mesa de pruebas, tanda 2) — UNA GLOSA DE TARIFA SIN
             # UNA SOLA CIFRA. Los cinco dictámenes de tarifa se ratificaron y
             # el defecto era el mismo: afirmaban que el valor «se ajusta» o
@@ -20074,7 +20226,13 @@ class GlosaService:
                 _dict_y = _reescribir_negacion_contrato(_dict_u, texto_glosa=_texto_glosa_input_md)
                 # 25-08-2026: un contrato vencido no «permanece vigente». Ver
                 # _no_afirmar_contrato_vencido — GL-118 y GL-119.
-                _dict_y = _no_afirmar_contrato_vencido(_dict_y, eps=str(data.eps or ""))
+                # 14-10-2026 (decisión de Yesid del 14-10, H07): con la fecha del
+                # servicio, para que sin ella la red no reescriba (ver la función).
+                _dict_y = _no_afirmar_contrato_vencido(
+                    _dict_y,
+                    eps=str(data.eps or ""),
+                    fecha_servicio=locals().get("_fecha_servicio"),
+                )
                 # Ronda 18 (Bug Z): audita cláusulas evadidas (no modifica;
                 # registra warning para que el gestor revise).
                 try:

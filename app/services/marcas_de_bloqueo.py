@@ -44,6 +44,14 @@ MARCAS_DE_BLOQUEO = (
         "CONTRADICE LA TARIFA PACTADA QUE TIENE EL MOTOR",
         "El escrito contradice el contrato que el motor tiene cargado",
     ),
+    # 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H07): «Si el
+    # escrito afirma la vigencia o la tarifa del contrato, segundo intento y NO
+    # LISTO.» Es un defecto del texto, no la fecha que falta: aunque el auditor
+    # complete la fecha, la frase hay que quitarla o volver a analizar.
+    (
+        "EL ESCRITO AFIRMA EL CONTRATO O SU TARIFA SIN LA FECHA DEL SERVICIO",
+        "Afirma la vigencia o la tarifa del contrato sin la fecha del servicio",
+    ),
     # 08-09-2026 (caso 2). El escrito enumeraba los nueve soportes con los
     # que «se radicó» la factura sin señalar un folio y sin un solo PDF
     # adjunto. El aviso ya salía; lo que faltaba era que impidiera radicar.

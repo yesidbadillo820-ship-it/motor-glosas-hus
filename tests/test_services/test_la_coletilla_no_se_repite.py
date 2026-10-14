@@ -42,7 +42,10 @@ def contrato_vencido(monkeypatch):
 def _limpiar(texto: str) -> str:
     from app.services.glosa_service import _no_afirmar_contrato_vencido
 
-    return _no_afirmar_contrato_vencido(texto, eps="DMBUG")
+    # 14-10-2026 (decisión de Yesid del 14-10, H07): sin la fecha del servicio la
+    # red ya no reescribe (lo frena `contrato_sin_fecha`); la coletilla se prueba
+    # con fecha, que es donde la red sigue actuando.
+    return _no_afirmar_contrato_vencido(texto, eps="DMBUG", fecha_servicio="2026-09-15")
 
 
 class TestLaColetillaSaleUnaSolaVez:

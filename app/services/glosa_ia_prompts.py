@@ -614,6 +614,14 @@ def get_contrato(eps: str, fecha_hecho=None) -> dict:
             # Que falta la fecha lo dice ahora el motor como dato pendiente, en
             # su propio aviso (`analizar`, «FALTA LA FECHA DEL SERVICIO PARA
             # SABER QUÉ CONTRATO RIGE»).
+            #
+            # 14-10-2026 (decisión de Yesid del 14-10, H17): este número y la
+            # tarifa de abajo ya NO van al recuadro del papel. Ahí `analizar`
+            # escribe CONTRATO_SIN_FECHA y TARIFA_SIN_FECHA («NO DETERMINADO
+            # (FALTA LA FECHA DEL SERVICIO)»), sin «vigencia terminada» ni «se
+            # liquida a SOAT pleno». La ficha queda para el aviso del auditor (que
+            # nombra el contrato que terminó) y para el motor: qué tarifa rige y
+            # la cuenta no cambian (MG-06, P-43).
             ficha["numero"] = f"CONTRATO CON VIGENCIA TERMINADA: {_vencidos}."
             # 31-08-2026 — «TARIFA PACTADA: SOAT PLENO» ERA UNA AFIRMACIÓN QUE
             # NADIE PODÍA HACER.
@@ -4715,6 +4723,15 @@ _RE_EL_DOCUMENTO_COMO_PRUEBA = re.compile(
 # ahí la IA no afirmó nada, solo devolvió lo que se le dio.
 NO_AFIRMAR_SIN_FECHA = "NO AFIRMAR (FALTA LA FECHA DEL SERVICIO)"
 
+# 14-10-2026 — decisión de Yesid del 14-10 (batería b5dd0fd1, H17): «El recuadro
+# dice "no determinado (falta la fecha del servicio)", sin liquidación.» Es lo que
+# `analizar` escribe en los renglones Contrato y Tarifa del recuadro del papel
+# cuando falta la fecha del servicio y la causal toca el contrato o la tarifa. La
+# ficha (`get_contrato`) no cambia: el aviso del auditor y el motor la siguen
+# leyendo.
+CONTRATO_SIN_FECHA = "NO DETERMINADO (FALTA LA FECHA DEL SERVICIO)"
+TARIFA_SIN_FECHA = "NO DETERMINADA (FALTA LA FECHA DEL SERVICIO)"
+
 
 def build_user_prompt(
     texto_glosa: str,
@@ -6459,10 +6476,12 @@ def build_user_prompt(
     # Los moldes viven en SYSTEM_BASE, que es igual para todas las glosas (así se
     # aprovecha la memoria del proveedor) y con fecha siguen haciendo falta: no
     # se tocan. La orden de quitar esos huecos va aquí, con los datos del caso,
-    # y sin repetir las palabras que no se quieren en el escrito. El recuadro
-    # del papel sigue con la ficha (`analizar` pisa con ella <contrato> y
-    # <tarifa>) y el aviso «FALTA LA FECHA DEL SERVICIO» le dice al auditor qué
-    # completar.
+    # y sin repetir las palabras que no se quieren en el escrito. El aviso
+    # «FALTA LA FECHA DEL SERVICIO» le dice al auditor qué completar. 14-10-2026
+    # (decisión de Yesid del 14-10, H17): el recuadro del papel ya no lleva la
+    # ficha; `analizar` escribe en <contrato> y <tarifa> «NO DETERMINADO (FALTA
+    # LA FECHA DEL SERVICIO)», y si el escrito afirma la vigencia o la tarifa del
+    # contrato hay segundo intento y, si insiste, NO LISTO (`contrato_sin_fecha`).
     #
     # Reemplaza la nota del 25-08 («Contrato (VENCIDO)», «nómbralo como el que
     # rigió la relación»): esa ficha solo se arma cuando falta la fecha, y sin
@@ -6479,7 +6498,7 @@ def build_user_prompt(
             "\n  ⚠ FALTA LA FECHA DEL SERVICIO: sin ella no se sabe qué contrato ni qué "
             "tarifa regían. En el <argumento> NO escribas número de contrato, ni que un "
             "contrato está vigente o vencido, ni que no lo hay, ni qué tarifa se pactó o "
-            "si está determinada: el recuadro del papel lleva la ficha contractual. En "
+            "si está determinada: el recuadro del papel dirá que no están determinados. En "
             f"<contrato> y <tarifa> escribe «{NO_AFIRMAR_SIN_FECHA}».\n"
             + _molde_sin_contrato
             + " Defiende la glosa con los hechos y las normas."
