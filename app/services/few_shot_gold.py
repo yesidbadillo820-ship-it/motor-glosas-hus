@@ -207,13 +207,37 @@ _RE_LA_OBJECION_PEGADA = re.compile(
 )
 # Desde aquí vuelve a hablar el hospital: «…, PERO / DADO QUE / YA QUE…», «…NO SE
 # AJUSTA…», «EL HOSPITAL…».
-# 14-10-2026 (batería b5dd0fd1, SM-10): y «CUANDO» y «SIENDO QUE»: «LA EPS SEÑALA
+# 14-10-2026 (batería b5dd0fd1, SM-10): y «, CUANDO» y «SIENDO QUE»: «LA EPS SEÑALA
 # QUE FALTA LA EPICRISIS, CUANDO EL SERVICIO ESTÁ RESPALDADO POR LA HISTORIA
 # CLÍNICA» es el hospital afirmando, y salía libre como si lo dijera la entidad.
+# Revisión en contra (R-07): «CUANDO» solo después de coma, que es cuando el
+# hospital le contesta a la entidad. Sin coma es la condición que pone la
+# entidad: «LA EPS ALEGA QUE LA ESTANCIA SOLO SE RECONOCE CUANDO ESTÁ RESPALDADA
+# POR LA EPICRISIS» es lo que dice ella, y quedaba NO LISTO.
 _RE_VUELVE_EL_HOSPITAL = re.compile(
     r"\b(?:PERO|SIN\s+EMBARGO|NO\s+OBSTANTE|EMPERO|EN\s+CAMBIO|MIENTRAS\s+QUE|DADO\s+QUE"
     r"|PUESTO\s+QUE|YA\s+QUE|PORQUE|TODA\s+VEZ\s+QUE|PUES|NO\s+SE\s+AJUSTA|EL\s+HOSPITAL"
-    r"|ESE\s+HUS|EL\s+HUS|CUANDO|SIENDO\s+QUE)\b",
+    r"|ESE\s+HUS|EL\s+HUS|SIENDO\s+QUE)\b"
+    r"|,\s*CUANDO\b",
+    re.IGNORECASE,
+)
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-03). Lo que dice la
+# entidad cuando el escrito repite su objeción con el porqué: «LA AUDITORÍA OBJETA
+# DOS DÍAS PORQUE, SEGÚN LA EPICRISIS, EL EGRESO FUE AL TERCER DÍA», «LA EPS GLOSA
+# LA ESTANCIA PORQUE…», «LA GLOSA SE FUNDA EN QUE…». Ese «PORQUE» es de la
+# entidad, no el hospital que vuelve a hablar (MG-03: lo que repite la glosa no
+# cuenta). «QUE» solo pegado al verbo («ALEGA QUE», «SE FUNDA EN QUE»): en «LA EPS
+# OBJETA EL SERVICIO QUE ESTÁ RESPALDADO POR…» el que habla es el hospital.
+_RE_LA_ENTIDAD_OBJETA_PORQUE = re.compile(
+    rf"\b(?:{_QUIEN_OBJETA}|GLOSA|OBJECI[ÓO]N)\b(?:\s+[^\s,;:.]+){{0,3}}?\s+"
+    r"(?:OBJETA|OBJET[ÓO]|GLOSA|GLOS[ÓO]|SE\s+FUNDA(?:MENTA)?|SE\s+BASA|SE\s+SUSTENTA"
+    r"|ARGUMENTA|ALEGA|ADUCE|DEVUELVE|DESCUENTA|ALEGANDO|ARGUMENTANDO|ADUCIENDO|SOSTENIENDO"
+    r"|SE[ÑN]ALANDO|INDICANDO)\b"
+    # Entre el verbo y el porqué, lo objetado: palabras sueltas, y la cifra con
+    # sus puntos de miles («OBJETA $ 52.000, DADO QUE…»).
+    r"(?:\s*,?\s*(?:EN\s+)?QUE\b"
+    r"|(?:\s+(?:[^\s,;:.]|\.(?=\d))+){0,6}?\s*,?\s*(?:PORQUE|YA\s+QUE|DADO\s+QUE"
+    r"|PUESTO\s+QUE|TODA\s+VEZ\s+QUE)\b)",
     re.IGNORECASE,
 )
 
@@ -227,7 +251,14 @@ def _lo_dice_la_norma_o_la_entidad(texto: str, inicio: int) -> bool:
     tramo = oracion
     for m in _RE_VUELVE_EL_HOSPITAL.finditer(oracion):
         tramo = oracion[m.end() :]
-    return bool(_RE_LO_DICE_LA_ENTIDAD.search(tramo))
+    if _RE_LO_DICE_LA_ENTIDAD.search(tramo):
+        return True
+    # La objeción repetida con su porqué (R-03): de la entidad, si después del
+    # «PORQUE» no vuelve a hablar el hospital.
+    ultima = None
+    for ultima in _RE_LA_ENTIDAD_OBJETA_PORQUE.finditer(oracion):
+        pass
+    return bool(ultima) and not _RE_VUELVE_EL_HOSPITAL.search(oracion[ultima.end() :])
 
 
 def donde_afirma_soportes(argumento: str | None, desde: int = 0) -> "re.Match[str] | None":

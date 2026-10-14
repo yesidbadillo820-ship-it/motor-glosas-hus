@@ -2764,11 +2764,32 @@ def _verificar_afirmaciones_documentales(
             return ""
 
     def _ofrezcalo() -> str:
-        from app.services.glosa_ia_prompts import oracion_que_lo_ofrece
+        from app.services.glosa_ia_prompts import _OFRECELO_SIN_LA_ORACION, oracion_que_lo_ofrece
 
+        # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-01): sin un
+        # nombre limpio, la orden que no se copia.
+        oracion = oracion_que_lo_ofrece(_lo_que_precisa())
+        if not oracion:
+            return (
+                _OFRECELO_SIN_LA_ORACION.replace("ofrece ", "ofrezca ", 1) + ". Ella ya lo precisó."
+            )
         return (
             "ofrezca el documento que la entidad echa de menos con esta oración, sin "
-            f"comillas: {oracion_que_lo_ofrece(_lo_que_precisa())}. Ella ya lo precisó."
+            f"comillas: {oracion}. Ella ya lo precisó."
+        )
+
+    # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-08): la sugerencia
+    # de AFIRMACION_SIN_SOPORTE la lee el auditor (`validador_dictamen` la cambia
+    # antes del segundo intento). Iba recortada de la de arriba («…Ella ya lo
+    # precisó, sin decir qué dice») y con «con esta oración, sin comillas», que es
+    # una orden para la IA. Se arma entera para este sitio.
+    def _ofrezcalo_sin_decir_que_dice() -> str:
+        from app.services.glosa_ia_prompts import oracion_que_lo_ofrece
+
+        oracion = oracion_que_lo_ofrece(_lo_que_precisa())
+        return (
+            "ofrezca el documento que la entidad echa de menos, sin decir qué dice (ella ya lo precisó)"
+            + (f"; por ejemplo: {oracion}." if oracion else ".")
         )
 
     # 01-10-2026 (aprobado por Yesid): la lista de documentos que la factura
@@ -2852,7 +2873,7 @@ def _verificar_afirmaciones_documentales(
                 "Adjunte el soporte y vuelva a analizar —así la afirmación queda "
                 "respaldada—, o redacte sin afirmar contenido: "
                 + (
-                    _ofrezcalo()[:-1] + ", sin decir qué dice."
+                    _ofrezcalo_sin_decir_que_dice()
                     if _ya_lo_preciso()
                     else "pida a la EPS que precise qué echa de menos y ofrezca el documento, "
                     "sin decir qué dice."

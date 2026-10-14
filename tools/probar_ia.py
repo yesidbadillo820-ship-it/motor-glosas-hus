@@ -188,11 +188,29 @@ def _candidatos_de_soportes(texto: str):
     DOCUMENTOS REQUERIDOS» lo veía el freno y no la batería, que decía «ok».
     Con el freno adentro, lo que deja NO LISTO al escrito también sale aquí.
     """
-    yield from _AFIRMA_SOPORTES.finditer(texto)
+    # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-09): las formas
+    # propias de la batería no cuentan lo que el motor tampoco cuenta: la
+    # condición, lo que dice la entidad o la norma (`glosa_service.
+    # no_lo_dice_el_hospital`). Desde que el chequeo corre en todos los casos,
+    # marcaba FALLA en b938 N18-2 («…LA EPS PODRÁ SOSTENER QUE LA ÚNICA NOTA DE
+    # EVOLUCIÓN INDICA…») y en N18-3 («LA ENTIDAD… OBJETA $ 52.000, DADO QUE… SOLO
+    # SE ADJUNTA UNA NOTA DE EVOLUCIÓN»), que el motor deja libres.
+    try:
+        from app.services.glosa_service import no_lo_dice_el_hospital
+    except Exception:  # noqa: BLE001 — sin el motor, las formas sin filtro
+
+        def no_lo_dice_el_hospital(_texto: str, _inicio: int) -> bool:
+            return False
+
+    for m in _AFIRMA_SOPORTES.finditer(texto):
+        if not no_lo_dice_el_hospital(texto, m.start()):
+            yield m
     for m in _AFIRMA_SOPORTES_EN_EL_EXPEDIENTE.finditer(texto):
         # Lo de delante solo cuenta dentro de la misma frase.
         delante = texto[max(0, m.start() - 30) : m.start()].rsplit(".", 1)[-1]
-        if not _NIEGA_EL_SOPORTE.search(delante + m.group(0)):
+        if not _NIEGA_EL_SOPORTE.search(delante + m.group(0)) and not no_lo_dice_el_hospital(
+            texto, m.start()
+        ):
             yield m
     try:
         from app.services.few_shot_gold import donde_afirma_soportes

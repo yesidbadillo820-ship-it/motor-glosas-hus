@@ -329,10 +329,14 @@ _EL_RIPS_COMO_SUJETO = (
 # «REGISTRO», «REPORTE» y «DOCUMENTO» son sustantivos.
 # 14-10-2026 (batería b5dd0fd1, H01): «EL RIPS PRESENTA LA ESTRUCTURA ESTABLECIDA»
 # (N14-3). Solo «presenta(n)» sin «SE» delante: «EL RIPS SE PRESENTÓ CON LA
-# CUENTA» habla de la radicación, no de lo que trae.
+# CUENTA» habla de la radicación, no de lo que trae. Revisión en contra (R-06):
+# tampoco «PRESENTA UN ERROR / INCONSISTENCIAS / DIFERENCIAS»: así describe la
+# entidad lo que objeta, y el escrito que lo repite no afirma lo que trae el RIPS.
 _VERBO_DEL_RIPS = (
     r"(?:cumpl(?:e|en|i[óo])|correspond(?:e|en|i[óo])|coincid(?:e|en|i[óo])|concuerd(?:a|an)"
-    r"|(?<!\bse\s)present(?:a|an)"
+    r"|(?<!\bse\s)present(?:a|an)(?!\s+(?:(?:un|una|unos|unas|alg[úu]n|alguna|algunos|algunas"
+    r"|varios|varias|el|la|los|las)\s+)?(?:errore?s?|inconsistencias?|diferencias?|fallas?"
+    r"|defectos?|novedad(?:es)?|glosas?|observaci[óo]n(?:es)?|incongruencias?)\b)"
     r"|reflej(?:a|an|ó)|contien(?:e|en)|inclu(?:ye|yen|y[óo])|registr(?:a|an|ó)"
     r"|consign(?:a|an|ó)|report(?:a|an|ó)|acredit(?:a|an|ó)|certific(?:a|an|ó)"
     r"|demuestra[n]?|demostr[óo]|document(?:a|an|ó)|describ(?:e|en|i[óo])|indic(?:a|an|ó)"
@@ -408,6 +412,14 @@ _LA_NORMA_O_LA_ENTIDAD_ANTES = re.compile(
     r"|\b(?:entidad|eps|auditor\w*|aseguradora|pagador|glosa)\b[^,;.]*\b"
     r"(?:aleg|afirm|sostien|argument|manifiest|aduc|reclam|objet|glos|plante|pretend|se[ñn]al"
     r"|indic|consider)\w*\s+(?:de\s+)?que\s*$"
+    # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-06): la objeción
+    # repetida con su porqué, «LA ENTIDAD OBJETA PORQUE EL RIPS PRESENTA UNA
+    # FINALIDAD…», «LA GLOSA SE FUNDA EN QUE EL RIPS…» (MG-03: lo que repite la
+    # glosa no cuenta).
+    r"|\b(?:entidad|eps|auditor\w*|aseguradora|pagador|glosa)\b[^,;.]*\b"
+    r"(?:objet|glos|aleg|argument|aduc|devuelv|descuent|se\s+fund|se\s+bas|se\s+sustent)\w*"
+    r"(?:\s+(?!(?:hospital|hus|pero|sin|no)\b)[^\s,;.]+){0,4}?\s*,?\s*"
+    r"(?:(?:en\s+)?que|porque|ya\s+que|dado\s+que|puesto\s+que)\s*$"
     r"|\b(?:si|cu[áa]l(?:es)?\s+de|qué)\s*$"
     r"|\b(?:indicar|precisar|especificar|se[ñn]alar|identificar|determinar|demostrar|probar"
     r"|acreditar|verificar|comprobar|constatar|revisar|validar|indique|precise|especifique"

@@ -2762,33 +2762,126 @@ _ARTICULO_DEL_DOCUMENTO = {
     ),
     "LOS": ("RESULTADOS", "REGISTROS", "REPORTES", "INFORMES", "SOPORTES", "DOCUMENTOS", "RIPS"),
 }
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-01). La oración se le
+# dicta a la IA para que la copie tal cual, y lo que precisó la entidad no
+# siempre es un nombre de documento: en la glosa de Mutual Ser del juego dorado
+# (mutual_ser_so0201_cuatro_objeciones) es «EPICRISIS, NO SE APORTA HOJA DE
+# ADMINISTRACION DE MEDICAMENTOS, LA ORDEN MEDICA NO TIENE FIRMA LEGIBLE Y EL…»,
+# y en B03 «…OSTEOSINTESIS - CAUSAL 4405 - PLACA BLOQUEADA 3». Dictada así, la
+# oración salía rota y repetía la objeción de la entidad. Solo se arma con un
+# nombre limpio; si no, la IA recibe una orden que no se copia
+# (`_OFRECELO_SIN_LA_ORACION`). Lo que va después del primer « - » es otra
+# columna de la glosa (la causal, el ítem), no el nombre del documento.
+_NO_ES_UN_NOMBRE_LIMPIO = re.compile(
+    r"…|\.\.\.|[;:]"
+    r"|\b(?:NO|NI|SE|TIENEN?|EST[AÁ]N?|FALTAN?|CARECEN?|APORTAN?|ADJUNTAN?|ANEXAN?"
+    r"|EVIDENCIAN?|ALLEGAN?|ENCUENTRAN?|INCOMPLET[OA]S?|ILEGIBLES?|LEGIBLES?|CAUSAL)\b"
+)
+_LARGO_DEL_NOMBRE = 90
+# Las tildes de las palabras que más salen en lo que precisa la entidad (las
+# glosas llegan sin tildes): la oración va al escrito que se radica.
+_CON_TILDE = {
+    "ADMINISTRACION": "ADMINISTRACIÓN",
+    "ANALISIS": "ANÁLISIS",
+    "ANESTESICO": "ANESTÉSICO",
+    "ATENCION": "ATENCIÓN",
+    "AUTORIZACION": "AUTORIZACIÓN",
+    "CERTIFICACION": "CERTIFICACIÓN",
+    "CIRUGIA": "CIRUGÍA",
+    "CITOLOGIA": "CITOLOGÍA",
+    "CLINICA": "CLÍNICA",
+    "CLINICAS": "CLÍNICAS",
+    "CLINICO": "CLÍNICO",
+    "CLINICOS": "CLÍNICOS",
+    "CRANEO": "CRÁNEO",
+    "DESCRIPCION": "DESCRIPCIÓN",
+    "DIAGNOSTICA": "DIAGNÓSTICA",
+    "DIAGNOSTICO": "DIAGNÓSTICO",
+    "ECOGRAFIA": "ECOGRAFÍA",
+    "ELECTRONICA": "ELECTRÓNICA",
+    "ENFERMERIA": "ENFERMERÍA",
+    "EVOLUCION": "EVOLUCIÓN",
+    "FORMULA": "FÓRMULA",
+    "HOSPITALIZACION": "HOSPITALIZACIÓN",
+    "IMAGENES": "IMÁGENES",
+    "INTERNACION": "INTERNACIÓN",
+    "INTERPRETACION": "INTERPRETACIÓN",
+    "MAGNETICA": "MAGNÉTICA",
+    "MAMOGRAFIA": "MAMOGRAFÍA",
+    "MEDICA": "MÉDICA",
+    "MEDICAS": "MÉDICAS",
+    "MEDICO": "MÉDICO",
+    "MEDICOS": "MÉDICOS",
+    "OBSERVACION": "OBSERVACIÓN",
+    "ORDENES": "ÓRDENES",
+    "OSTEOSINTESIS": "OSTEOSÍNTESIS",
+    "PATOLOGIA": "PATOLOGÍA",
+    "PRESCRIPCION": "PRESCRIPCIÓN",
+    "QUIRURGICA": "QUIRÚRGICA",
+    "QUIRURGICO": "QUIRÚRGICO",
+    "RADIOGRAFIA": "RADIOGRAFÍA",
+    "RADIOLOGIA": "RADIOLOGÍA",
+    "RADIOLOGO": "RADIÓLOGO",
+    "REMISION": "REMISIÓN",
+    "TOMOGRAFIA": "TOMOGRAFÍA",
+    "TORAX": "TÓRAX",
+    "VALORACION": "VALORACIÓN",
+}
+_OFRECELO_SIN_LA_ORACION = (
+    "ofrece cada documento que la entidad echa de menos con una oración que empiece con "
+    + _PONE_A_DISPOSICION
+    + " y siga con el nombre del documento, sin repetir lo que la entidad dice que falta o "
+    "que está incompleto"
+)
+
+
+def _con_su_articulo(pedazo: str) -> str:
+    """El pedazo con el artículo que le corresponde a su primera palabra, si no lo trae."""
+    primera = pedazo.split(" ", 1)[0]
+    if primera in ("EL", "LA", "LOS", "LAS", "UN", "UNA", "SU", "SUS"):
+        return pedazo
+    for articulo, palabras in _ARTICULO_DEL_DOCUMENTO.items():
+        if primera in palabras:
+            return f"{articulo} {pedazo}"
+    return pedazo
+
+
+def nombre_para_ofrecerlo(documento_que_precisa: str) -> str:
+    """El documento que precisó la entidad, listo para ir en el escrito, o "".
+
+    14-10-2026 (revisión en contra de la batería b5dd0fd1, R-01): vacío si no es
+    un nombre limpio (`_NO_ES_UN_NOMBRE_LIMPIO`, `_LARGO_DEL_NOMBRE`). Si lo es,
+    con tildes y con el artículo de cada documento: «LA ORDEN MÉDICA Y EL
+    RESULTADO DEL HEMOGRAMA», no «LA ORDEN MEDICA Y RESULTADO DEL HEMOGRAMA»."""
+    doc = re.sub(r"\s+", " ", str(documento_que_precisa or "")).strip()
+    doc = doc.strip('«»"“” ').upper()
+    doc = re.split(r"\s+-\s+", doc, maxsplit=1)[0].rstrip(" .,;:")
+    if not doc or len(doc) > _LARGO_DEL_NOMBRE or _NO_ES_UN_NOMBRE_LIMPIO.search(doc):
+        return ""
+    doc = re.sub(r"[A-ZÑ]+", lambda m: _CON_TILDE.get(m.group(0), m.group(0)), doc)
+    partes = re.split(r"(\s*,\s*|\s+[YE]\s+)", doc)
+    return "".join(p if i % 2 else _con_su_articulo(p) for i, p in enumerate(partes))
 
 
 def oracion_que_lo_ofrece(documento_que_precisa: str) -> str:
     """La oración con que el escrito ofrece el documento que la entidad ya precisó.
 
     14-10-2026 (batería b5dd0fd1, SM-05): «EL HOSPITAL PONE A DISPOSICIÓN DE LA
-    ENTIDAD LA HOJA DE ATENCION DE URGENCIAS». El documento va con las palabras
-    de la entidad; si su primera palabra es un sustantivo conocido y no trae
-    artículo, se le pone el que corresponde."""
-    doc = re.sub(r"\s+", " ", str(documento_que_precisa or "")).strip().rstrip(" .,;:")
-    doc = doc.strip('«»"“” ').upper()
-    if not doc:
-        return _PONE_A_DISPOSICION + " EL DOCUMENTO QUE ECHA DE MENOS"
-    primera = doc.split(" ", 1)[0]
-    if primera not in ("EL", "LA", "LOS", "LAS", "UN", "UNA", "SU", "SUS"):
-        for articulo, palabras in _ARTICULO_DEL_DOCUMENTO.items():
-            if primera in palabras:
-                doc = f"{articulo} {doc}"
-                break
-    return f"{_PONE_A_DISPOSICION} {doc}"
+    ENTIDAD LA HOJA DE ATENCIÓN DE URGENCIAS». El documento va con las palabras
+    de la entidad; si la primera palabra de cada documento es un sustantivo
+    conocido y no trae artículo, se le pone el que corresponde.
+    Vacía si lo que precisó no es un nombre limpio (R-01, `nombre_para_ofrecerlo`)."""
+    nombre = nombre_para_ofrecerlo(documento_que_precisa)
+    return f"{_PONE_A_DISPOSICION} {nombre}" if nombre else ""
 
 
 def ofrecelo_con_la_oracion(documento_que_precisa: str) -> str:
-    """La orden para la IA: la oración que va en el escrito, sin comillas (SM-05)."""
-    return "ofrécelo con esta oración, sin comillas: " + oracion_que_lo_ofrece(
-        documento_que_precisa
-    )
+    """La orden para la IA: la oración que va en el escrito, sin comillas (SM-05).
+    Sin un nombre limpio, la orden que no se copia (R-01)."""
+    oracion = oracion_que_lo_ofrece(documento_que_precisa)
+    if not oracion:
+        return _OFRECELO_SIN_LA_ORACION
+    return "ofrécelo con esta oración, sin comillas: " + oracion
 
 
 def _2ter_ya_preciso(documento_que_precisa: str) -> str:
@@ -2830,11 +2923,18 @@ def _so_ya_preciso(documento_que_precisa: str) -> str:
 
 
 def _so_p2_ya_preciso(documento_que_precisa: str) -> str:
-    return (
-        "lo ofrece con esta oración, sin comillas: "
-        + oracion_que_lo_ofrece(documento_que_precisa)
-        + " (la entidad ya precisó cuál echa de menos: no le pidas precisarlo)"
+    oracion = oracion_que_lo_ofrece(documento_que_precisa)
+    # 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-01): sin un nombre
+    # limpio, la orden que no se copia (ver `_NO_ES_UN_NOMBRE_LIMPIO`).
+    como = (
+        "lo ofrece con esta oración, sin comillas: " + oracion
+        if oracion
+        else "lo ofrece con una oración que empieza con "
+        + _PONE_A_DISPOSICION
+        + " y sigue con el nombre de cada documento que la entidad echa de menos, sin "
+        "repetir su objeción"
     )
+    return como + " (la entidad ya precisó cuál echa de menos: no le pidas precisarlo)"
 
 
 def como_ofrecer_el_soporte(

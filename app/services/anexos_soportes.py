@@ -810,10 +810,20 @@ _LA_FALTA_DE_ANTES = re.compile(
     r"\b(?:AUSENCIA|FALTA|CARENCIA|OMISION|NO\s+PRESENTACION|NO\s+APORTE)\s+"
     r"(?:DE\s+(?:LA|EL|LOS|LAS)\s+|DEL\s+|DE\s+)$"
 )
+# 14-10-2026 (revisión en contra de la batería b5dd0fd1, R-05): como lo pidió el
+# AJUSTE de N08-A, y no más ancho. CAUSA(L), «DE GLOSA» (u «OBJECIÓN») y el
+# adjetivo VÁLIDA, LEGÍTIMA o PROCEDENTE, antes o después, los tres. Sin
+# «MOTIVO», «SUFICIENTE» ni «JUSTIFICADO»: «LA AUSENCIA DE LA ORDEN MÉDICA NO ES
+# MOTIVO SUFICIENTE PARA DESCONOCER UN SERVICIO QUE SÍ SE PRESTÓ» no dice que el
+# documento no sea exigible, y si se frena o no está en la pregunta P-51. Y nada
+# que siga con «DE DEVOLUCIÓN» o «SINO»: «…NO ES CAUSAL DE DEVOLUCIÓN DE LA
+# FACTURA, SINO A LO SUMO DE GLOSA» dice que sí es causal de glosa.
+_ADJETIVO_DE_LA_CAUSAL = r"(?:VALID[OA]S?|LEGITIM[OA]S?|PROCEDENTES?)"
+_DE_GLOSA = r"(?:DE|PARA)\s+(?:LA\s+|UNA\s+)?(?:GLOSA|OBJECION)\b"
 _NO_ES_CAUSAL = re.compile(
-    r"\bNO\s+(?:CONFIGURAN?|CONSTITUYEN?|ES|SON)\s+(?:UNA?\s+)?(?:CAUSAL?|MOTIVO)\b"
-    r"(?:\s+(?:VALID|LEGITIM|PROCEDENT|SUFICIENT|JUSTIFICAD)\w*)?"
-    r"(?:\s+(?:DE|PARA)\s+(?:LA\s+|UNA\s+)?(?:GLOSA|OBJECION)\b)?"
+    r"\bNO\s+(?:CONFIGURAN?|CONSTITUYEN?|ES|SON)\s+(?:UNA?\s+)?CAUSAL?(?:ES)?\s+"
+    rf"(?:{_ADJETIVO_DE_LA_CAUSAL}\s+{_DE_GLOSA}|{_DE_GLOSA}\s+{_ADJETIVO_DE_LA_CAUSAL}\b)"
+    r"(?!\s*,?\s*(?:SINO|DE\s+DEVOLUCION)\b)"
 )
 # Entre el documento y «NO CONFIGURA»: sus palabras («DEL HEMOGRAMA») y otro
 # documento de la misma lista («Y DEL RESULTADO…»), sin cortar la oración.
@@ -1288,15 +1298,18 @@ def aviso_de_expediente_vacio(
             "reconoce ese valor"
         )
     elif documento_que_precisa:
-        from app.services.glosa_ia_prompts import oracion_que_lo_ofrece
+        from app.services.glosa_ia_prompts import ofrecelo_con_la_oracion, oracion_que_lo_ofrece
 
         # 14-10-2026 (batería b5dd0fd1, SM-05): la oración que lo ofrece, no
-        # «por su nombre», que la IA copiaba en el escrito.
+        # «por su nombre», que la IA copiaba en el escrito. Sin un nombre limpio
+        # (revisión en contra, R-01), la orden que no se copia.
+        _oracion = oracion_que_lo_ofrece(documento_que_precisa)
         ofrecer = (
-            f"ofrecer «{documento_que_precisa}» con esta oración, sin comillas: "
-            + oracion_que_lo_ofrece(documento_que_precisa)
-            + " (la entidad ya lo precisó, así que no le pidas precisarlo)"
-        )
+            f"ofrecer «{documento_que_precisa}» con esta oración, sin comillas: " + _oracion
+            if _oracion
+            else "ofrecer lo que la entidad echa de menos: "
+            + ofrecelo_con_la_oracion(documento_que_precisa)
+        ) + " (la entidad ya lo precisó, así que no le pidas precisarlo)"
     return (
         f"═══ {TITULO_SIN_SOPORTES} ═══\n"
         f"El motor buscó la factura {factura} en el servidor de radicación y no "

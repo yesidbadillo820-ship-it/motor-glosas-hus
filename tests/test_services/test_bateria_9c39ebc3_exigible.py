@@ -262,7 +262,13 @@ class TestLaListaQueVeLaIA:
         # 14-10-2026 (batería b5dd0fd1, SM-05): esta prueba fijaba «ofrece … por su
         # nombre», y la IA copiaba esas palabras en el escrito. Ahora va la oración
         # que lo ofrece.
-        assert f"EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA {DOC_N08}" in ctx
+        # 14-10-2026 (revisión en contra, R-01): este documento trae el «NI» de la
+        # negación, y la oración ya no se dicta así («…LA ORDEN MEDICA NI
+        # RESULTADO…» salía en el escrito): va la orden que no se copia.
+        from app.services.glosa_ia_prompts import _OFRECELO_SIN_LA_ORACION
+
+        assert _OFRECELO_SIN_LA_ORACION in ctx
+        assert f"EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA {DOC_N08}" not in ctx
         assert "por su nombre" not in ctx
 
     def test_lo_condicional_se_dice_condicional(self):

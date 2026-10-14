@@ -14,7 +14,9 @@ pacientes reales):
    aprobada el 30-09 («EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD…») con el
    documento que nombró la entidad, de una sola función. La carga de la prueba
    se queda donde estaba (P-53). Y si la IA vuelve a copiar «POR (SU) NOMBRE»,
-   queda NO LISTO como las demás anotaciones del prompt (aprobado el 05-10).
+   el motor avisa (la revisión en contra del mismo día, R-02, lo bajó de NO
+   LISTO a aviso mientras Yesid contesta la pregunta de H11; ver
+   `test_bateria_b5dd_soportes_revision.py`).
 2. SM-03, H02 y H08 (MG-02). «EL REGISTRO DE ATENCIÓN INDICA…» y «LA
    DOCUMENTACIÓN DE SOPORTE QUE RESPALDA LA PRESTACIÓN» (N15-2), y «SEGÚN LA
    NORMATIVA VIGENTE Y LA DOCUMENTACIÓN CLÍNICA» (N11-2), con el expediente vacío.
@@ -246,13 +248,15 @@ class TestLaOracionQueLoOfrece:
     @pytest.mark.parametrize(
         "documento, oracion",
         [
+            # Revisión en contra (R-01, 14-10-2026): con tildes y con el artículo
+            # de cada documento; antes «ATENCION», «LA ORDEN MEDICA Y RESULTADO».
             (
                 DOC_N13,
-                "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCION DE URGENCIAS",
+                "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCIÓN DE URGENCIAS",
             ),
             (
                 DOC_N08,
-                "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA ORDEN MEDICA Y RESULTADO DEL "
+                "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA ORDEN MÉDICA Y EL RESULTADO DEL "
                 "HEMOGRAMA",
             ),
             (
@@ -346,7 +350,8 @@ class TestLaOracionQueLoOfrece:
         ]
         assert sugerencias
         assert not _ORDEN_POR_SU_NOMBRE.search(sugerencias[0])
-        assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCION" in sugerencias[0]
+        # Con tilde desde la revisión en contra (R-01).
+        assert "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCIÓN" in sugerencias[0]
 
     def test_sin_documento_precisado_queda_como_antes(self):
         """Control: sin lo que precisó la entidad, el respaldo y el aviso del anexo
@@ -379,9 +384,10 @@ class TestLaOrdenCopiadaEnElEscrito:
         ids=["N13-1", "N13-2", "N08-2", "N08-3"],
     )
     def test_los_cuatro_escritos_reales(self, escrito, pedazo):
-        from app.services.glosa_service import anotaciones_del_prompt
+        # Revisión en contra (R-02): la orden copiada se busca aparte, como aviso.
+        from app.services.glosa_service import orden_de_ofrecerlo_por_nombre
 
-        halladas = anotaciones_del_prompt(escrito)
+        halladas = orden_de_ofrecerlo_por_nombre(escrito)
         assert halladas and halladas[0].endswith(pedazo)
 
     @pytest.mark.parametrize(
@@ -394,14 +400,17 @@ class TestLaOrdenCopiadaEnElEscrito:
         ],
     )
     def test_lo_que_no_es_la_orden(self, escrito):
-        from app.services.glosa_service import anotaciones_del_prompt
+        from app.services.glosa_service import orden_de_ofrecerlo_por_nombre
 
-        assert anotaciones_del_prompt(escrito) == []
+        assert orden_de_ofrecerlo_por_nombre(escrito) == []
 
-    def test_n13_2_queda_no_listo(self, monkeypatch):
+    def test_n13_2_trae_el_aviso(self, monkeypatch):
+        """Revisión en contra (R-02, 14-10-2026): antes fijaba NO LISTO por
+        anotaciones del prompt; ahora el motor avisa y no lo cuenta como NO LISTO
+        hasta que Yesid conteste la pregunta de H11."""
         r, _ = _motor(monkeypatch, GLOSA_N13, [N13_2])
-        assert r.bloqueado_para_radicar
-        assert ANOTACIONES in (r.motivos_bloqueo or [])
+        assert ANOTACIONES not in (r.motivos_bloqueo or [])
+        assert "EL ESCRITO REPITE UNA ORDEN DEL MOTOR" in r.dictamen
         assert "OFRECIDA POR NOMBRE" in r.dictamen
 
     def test_n13_lo_que_lee_la_ia_no_trae_la_orden(self, monkeypatch):
@@ -412,7 +421,8 @@ class TestLaOrdenCopiadaEnElEscrito:
             assert not _ORDEN_POR_SU_NOMBRE.search(system)
             assert not _ORDEN_POR_SU_NOMBRE.search(user)
         system, user = recibido[0]
-        oracion = "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCION DE URGENCIAS"
+        # Con tilde desde la revisión en contra (R-01).
+        oracion = "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCIÓN DE URGENCIAS"
         assert oracion in system and oracion in user
 
 
@@ -636,8 +646,9 @@ class TestElSoporteExigible:
         assert "ya lo precisó" not in aviso
         # El segundo intento sigue ofreciendo lo que precisó la entidad.
         pedido = como_corregirlo(h)
+        # Con tilde desde la revisión en contra (R-01).
         assert (
-            "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCION DE URGENCIAS"
+            "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA HOJA DE ATENCIÓN DE URGENCIAS"
             in pedido
         )
 

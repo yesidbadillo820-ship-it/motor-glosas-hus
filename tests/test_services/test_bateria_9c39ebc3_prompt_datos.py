@@ -530,9 +530,10 @@ class TestLoQueYaPreciso:
         assert "se le exige precisar" not in r["motivo"]
         # 14-10-2026 (batería b5dd0fd1, SM-05): esta prueba fijaba «ofrece … por su
         # nombre», y la IA copiaba esas palabras en el escrito. Ahora va la oración
-        # que lo ofrece.
+        # que lo ofrece (con tildes y el artículo de cada documento desde la
+        # revisión en contra, R-01).
         assert (
-            "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA ORDEN MEDICA Y RESULTADO DEL "
+            "EL HOSPITAL PONE A DISPOSICIÓN DE LA ENTIDAD LA ORDEN MÉDICA Y EL RESULTADO DEL "
             "HEMOGRAMA" in r["motivo"]
         )
         assert "por su nombre" not in r["motivo"]
