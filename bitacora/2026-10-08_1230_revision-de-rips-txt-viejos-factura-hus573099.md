@@ -160,6 +160,29 @@ archivos sí.
 - **El megaplano tiene 716 renglones.** Lo único que no pasa la validación es la cantidad del oxígeno (358.560 en un campo de 5 dígitos). Así viene en la propia factura, así que cambiarla lo decide Facturación o Cartera.
 - **No cuadra la hora de ingreso:** el AH de los RIPS dice 11:08 y la factura dice 07:27.
 
+**Megaplano limpio, en .txt y .zip (14-10).** Yesid pidió «cuadrar los errores y entregar el archivo limpio en Excel, en TXT y cómo nombrar el zip». Se entregó `ENTREGA_MEGAPLANO_HUS573099.zip`, en la máquina de trabajo, con:
+- el Excel;
+- el CONTROL;
+- un LEAME;
+- dos .txt, cada uno con su .zip `HUS573099.zip`.
+
+Lo que se corrigió:
+- **El oxígeno** (358.560 × $20) va en 4 renglones de 89.640. La cantidad total, el valor y el código son los de la factura.
+- **Los 3 componentes de cirugía en $0** se quitaron.
+- **La fecha y hora de entrada** son las de la FEV (17/10/2024 07:27).
+- **Los textos** van en mayúscula, sin tildes ni comas.
+
+Cómo se comprobó, en los dos .txt:
+- 716 renglones de 60 campos;
+- la suma da $131.291.212;
+- ninguna falla de largo, de campo requerido ni de cantidad × unitario.
+
+Lo que no se pudo confirmar en el instructivo ni en la web de Positiva:
+- **El separador.** Por eso van dos .txt, uno por coma y otro por pipe; se carga primero el de coma.
+- **La regional** 28 (Oriente).
+
+El portal no exige un nombre para el .zip: el instructivo usa «INST - 1». Se nombró con el número de la factura.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
