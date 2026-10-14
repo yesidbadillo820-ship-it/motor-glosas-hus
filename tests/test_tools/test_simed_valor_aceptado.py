@@ -129,11 +129,49 @@ def test_el_excel_lee_los_valores_como_pesos(tmp_path):
     assert [o["aceptado"] for o in objeciones] == [822030, 1072489, 822030, 0, 0, 115365]
 
 
-@pytest.mark.parametrize("malo", ["N/A", "#N/D", "-"])
+@pytest.mark.parametrize(
+    "malo",
+    [
+        "N/A",
+        "#N/D",
+        "-",
+        # Con algún dígito, pero sin forma de monto (antes: 9702, 2, 0, 15…).
+        "RE9702",
+        "ver nota 2",
+        "100%",
+        "#DIV/0!",
+        "1.072.489,00,00",
+        "1e5",
+        "5.000 mil",
+        "822.030 (NC 336132)",
+    ],
+)
 def test_un_valor_aceptado_ilegible_detiene_el_cargue(tmp_path, malo):
     ruta = _excel(tmp_path / "r.xlsx", [0, malo])
     with pytest.raises(ValueError, match="objeción 2"):
         bot.leer_excel_respuestas(ruta)
+
+
+def test_una_fecha_en_el_valor_aceptado_detiene_el_cargue(tmp_path):
+    """822030 en una celda con formato de fecha llega como datetime(4150, 8, 21)."""
+    from datetime import datetime
+
+    ruta = _excel(tmp_path / "r.xlsx", [datetime(2026, 10, 14)])
+    with pytest.raises(ValueError, match="no es un número"):
+        bot.leer_excel_respuestas(ruta)
+
+
+@pytest.mark.parametrize("con_centavos", [115365.7, "115.365,70"])
+def test_unos_centavos_detienen_el_cargue(tmp_path, con_centavos):
+    """La nota crédito cuadra al peso: truncar en silencio la dejaría sin cuadrar."""
+    ruta = _excel(tmp_path / "r.xlsx", [con_centavos])
+    with pytest.raises(ValueError, match="centavos"):
+        bot.leer_excel_respuestas(ruta)
+
+
+def test_el_residuo_de_una_formula_no_cuenta_como_centavos(tmp_path):
+    ruta = _excel(tmp_path / "r.xlsx", [350000 * 0.7, 100000 * 0.29])
+    assert [o["aceptado"] for o in bot.leer_excel_respuestas(ruta)["557907"]] == [245000, 29000]
 
 
 def test_un_valor_aceptado_negativo_detiene_el_cargue(tmp_path):
@@ -212,6 +250,24 @@ def test_por_js_no_se_escribe_en_un_campo_bloqueado(pagina_real):
     with pytest.raises(bot.ValorAceptadoMalEscrito):
         bot.escribir_valor_aceptado(pagina_real.locator("#vACEPTADO"), pagina_real, 115365)
     assert pagina_real.locator("#vACEPTADO").input_value() == "1,00"
+
+
+_MODAL = "<textarea></textarea>"
+
+
+def test_llenar_la_objecion_escribe_el_valor_completo(pagina_real):
+    """La pieza que falló el 14-10, completa: el modal con su campo y su texto."""
+    pagina_real.set_content(_CAMPO_QUE_TRAGA.replace("<body>", "<body>" + _MODAL))
+    bot.llenar_informacion_glosa(pagina_real, pagina_real, 822030, "TEXTO")
+    assert bot.valor_del_campo_coincide(pagina_real.locator("#vACEPTADO").input_value(), 822030)
+    assert pagina_real.locator("textarea").input_value() == "TEXTO"
+
+
+def test_llenar_la_objecion_no_se_traga_un_valor_mal_escrito(pagina_real):
+    """Si vuelve el «No pude escribir 'Aceptado'; sigo» de antes, esto falla."""
+    pagina_real.set_content(_CAMPO_TERCO.replace("<body>", "<body>" + _MODAL))
+    with pytest.raises(bot.ValorAceptadoMalEscrito):
+        bot.llenar_informacion_glosa(pagina_real, pagina_real, 822030, "TEXTO")
 
 
 def test_llenar_la_objecion_sin_campo_aceptado_no_sigue_si_acepta_valor(pagina_real):

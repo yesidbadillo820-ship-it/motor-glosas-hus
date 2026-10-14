@@ -35,9 +35,13 @@ def exige_extract_msg():
     _exigir_o_saltar(falta_extract_msg(), "extract-msg")
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def navegador_real():
     """Un Chromium de verdad, para probar un robot contra una página armada.
+
+    Uno por prueba: mientras el motor sync de Playwright está vivo deja el
+    bucle de asyncio marcado como «corriendo», y una prueba async posterior en
+    el mismo módulo reventaría.
 
     Se salta si no hay playwright o Chromium. Si el Chromium que trae
     playwright no está pero sí uno en `PLAYWRIGHT_BROWSERS_PATH/chromium`

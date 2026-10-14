@@ -94,6 +94,30 @@ buenas salieron como «MENSAJE: Información».
   igual que en el cargue de la tarde: falta ver el pantallazo
   `145330_modal_no_cierra.png` para saber por qué.
 
+**Segundo intento de la nota 336292 (15:05) y lo que mostró el portal.** El
+robot subió solo el CUV y dijo «los 3 en la lista», pero el portal siguió
+pidiendo el CUV. El pantallazo de Yesid del modal «Cargar Soportes Rta IPS»
+lo explicó: ahí solo están el XML y el PDF, con «Radicación de Factura»,
+fecha 14/10/26 14:48 y «Activo». El CUV nunca quedó subido. La lista también
+muestra lo que está **en cola**, y el robot tomó el nombre en cola por un
+archivo subido. Ahora solo cuenta lo que sale «Activo», pulsa «Iniciar
+subida» y, si el portal pone un error junto al archivo, lo dice tal cual.
+Todavía no se sabe por qué el CUV no sube en esta pantalla, cuando en
+«Facturas Conciliadas» sí subió (acta 858, 21 de 21): el próximo intento lo
+dirá.
+
+**La revisión adversarial** (cuatro revisores y cuatro escépticos) confirmó
+lo siguiente, y quedó corregido:
+- una prueba que fallaba en un equipo sin playwright;
+- pruebas que no probaban lo que decían (la pieza que falló el 14-10, el
+  ACEPTADO_NO_CUADRA, el «pendiente» como rechazo, el campo por id);
+- en el Excel, un texto como «RE9702» o «1.072.489,00,00», o una celda con
+  formato de fecha, se volvía un valor aceptado; ahora detiene el cargue;
+- los centavos se truncaban sin aviso; ahora detienen el cargue, porque la
+  nota tiene que cuadrar al peso;
+- la pasada 2 de la nota decía «NC guardada» aunque el portal no hubiera
+  vuelto a la grilla.
+
 #### PENDIENTE
 
 - **Terminar la HUS557907 y la HUS552402.** En cada una hay que corregir el
@@ -110,6 +134,12 @@ buenas salieron como «MENSAJE: Información».
   pantallazos `*_modal_no_cierra.png` del PC.
 - **La 557404, «SUTURAS MENISCALES» ($5.369.500):** confirmar con el cirujano
   que es el anclaje Corkscrew de la factura de compra adjunta.
+- **Por qué el CUV no sube en «Nota Credito Rta Glosa»:** correr otra vez la
+  nota 336292 con el robot nuevo y leer lo que dice junto al CUV.
+- **Las pruebas con navegador se saltan en el CI de GitHub** (no tiene
+  playwright ni Chromium). Para que corran ahí habría que agregarlos a
+  `requirements-dev.txt` y a `scripts/preparar_entorno_pruebas.sh`. Lo
+  señaló la revisión y está sin decidir.
 - **La clave del SIMED sigue sin cambiarse** (DS-17).
 
 #### LO QUE SIGUE

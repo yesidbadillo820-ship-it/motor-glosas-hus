@@ -85,7 +85,7 @@ except ImportError:
     sync_playwright = None  # type: ignore[assignment]
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _dinero import a_entero, a_numero, a_texto  # noqa: E402  (lector único de pesos)
+from _dinero import a_numero, a_texto  # noqa: E402  (lector único de pesos)
 
 
 def _exigir_playwright() -> None:
@@ -162,6 +162,48 @@ def normalizar_factura(s: str) -> str:
     return m.group(1) if m else s.lstrip("0") or s
 
 
+# Un monto escrito como texto: «822.030», «1.072.489,00», «115365», «$ 822.030».
+_RE_MONTO_TEXTO = re.compile(r"^(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?$")
+
+
+def valor_aceptado_de_celda(crudo: object, factura: str, num: int) -> int:
+    """El Valor Aceptado de una celda, en pesos enteros, o ValueError.
+
+    Hasta el 14-10-2026 un texto como «1.072.489» se leía 0 en silencio (y
+    «822.030» como 822): el robot habría respondido sin aceptar nada. Ahora lo
+    que no tiene forma de monto detiene el cargue: un código pegado («RE9702»),
+    un porcentaje, un error de Excel («#DIV/0!»), una fecha, un negativo. Y
+    como el aceptado tiene que cuadrar al peso con la nota crédito, unos
+    centavos también lo detienen (antes se truncaban sin aviso).
+    """
+    donde = f"Factura {factura}, objeción {num}"
+    if crudo is None:
+        return 0
+    if isinstance(crudo, bool) or not isinstance(crudo, (int, float, str)):
+        raise ValueError(
+            f"{donde}: el Valor Aceptado no es un número ({crudo!r}; ¿celda con "
+            "formato de fecha?). Corríjalo en el Excel y vuelva a correr."
+        )
+    if isinstance(crudo, str):
+        texto = re.sub(r"[\s$]", "", crudo)
+        if not texto:
+            return 0
+        if not _RE_MONTO_TEXTO.match(texto):
+            raise ValueError(
+                f"{donde}: no entiendo el Valor Aceptado {crudo!r}. Corríjalo en el "
+                "Excel (solo el número) y vuelva a correr."
+            )
+    pesos = a_numero(crudo)
+    if pesos < 0:
+        raise ValueError(f"{donde}: el Valor Aceptado es negativo ({crudo!r}). Corríjalo.")
+    if abs(pesos - round(pesos)) > 0.005:
+        raise ValueError(
+            f"{donde}: el Valor Aceptado tiene centavos ({crudo!r}); la nota crédito "
+            "tiene que ser por el mismo valor, al peso. Corríjalo en el Excel."
+        )
+    return int(round(pesos))
+
+
 def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
     """Devuelve {factura_corta: [{factura, factura_corta, num, aceptado, detalle}, ...]},
     agrupado por factura y ordenado por # de objeción (así lo consumen tanto el
@@ -220,22 +262,7 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
             continue
         if num <= 0:
             continue
-        aceptado_raw = row[idx["aceptado"]]
-        # Hasta el 14-10-2026 un texto como «1.072.489» se leía 0 en silencio
-        # (y «822.030» como 822): el robot habría respondido sin aceptar nada.
-        # Un valor que no se entiende detiene el cargue en vez de volverse 0.
-        if isinstance(aceptado_raw, str) and aceptado_raw.strip():
-            if not any(c.isdigit() for c in aceptado_raw):
-                raise ValueError(
-                    f"Factura {factura}, objeción {num}: no entiendo el Valor Aceptado "
-                    f"{aceptado_raw!r}. Corríjalo en el Excel (solo el número) y vuelva a correr."
-                )
-        aceptado = a_entero(aceptado_raw)  # pesos enteros, como siempre (trunca)
-        if aceptado < 0:
-            raise ValueError(
-                f"Factura {factura}, objeción {num}: el Valor Aceptado es negativo "
-                f"({aceptado_raw!r}). Corríjalo en el Excel."
-            )
+        aceptado = valor_aceptado_de_celda(row[idx["aceptado"]], factura, num)
         detalle = sanitizar(str(row[idx["detalle"]] or ""))
         filas.append(
             {
