@@ -183,6 +183,14 @@ Lo que no se pudo confirmar en el instructivo ni en la web de Positiva:
 
 El portal no exige un nombre para el .zip: el instructivo usa «INST - 1». Se nombró con el número de la factura.
 
+**Primer cargue en el portal: lote 7264197 (14-10).** El portal de Positiva devolvió 1.000 errores (el reporte se corta en 1.000) de dos clases, en todas las líneas:
+- «Prefijo de la factura con tipo de dato incorrecto», en la columna 1;
+- «Fecha De Salida Es Requerido», en la columna 55.
+
+En el archivo la columna 55 sí tiene la fecha (07/11/2024). Que el portal la vea vacía, y que además tome el campo 1 como mal tipeado, quiere decir que **no partió el renglón en campos: el separador no es el que espera**. Muy probable, sin confirmar con Positiva.
+
+Se agregó una tercera versión separada por punto y coma, el separador que usa el propio reporte de Positiva. El orden para probar es pipe y después punto y coma. Los datos no cambian.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
