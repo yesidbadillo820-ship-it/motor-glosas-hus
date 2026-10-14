@@ -44,7 +44,12 @@ from app.models.db import (
 )
 from app.services import acta_conciliacion_armar as armador
 from app.services import conceptos_nota_hus as conceptos
-from app.services.acta_conciliacion_excel import Acta, LineaActa
+from app.services.acta_conciliacion_excel import (
+    Acta,
+    LineaActa,
+    numero_de_acta_limpio,
+    sin_retornos_de_excel,
+)
 from app.utils.moneda import parse_valor_cop
 
 
@@ -502,7 +507,8 @@ def abrir_con(
     mesa = MesaConciliacionRecord(
         nit=encabezado.nit[:30],
         razon_social=encabezado.razon_social[:300],
-        numero_acta=encabezado.numero_acta[:60],
+        # «N° 899» → «899»: el «Nº» lo pone el acta (gestión documental SINAC).
+        numero_acta=numero_de_acta_limpio(encabezado.numero_acta)[:60],
         periodo=encabezado.periodo[:60],
         fecha_conciliacion=(
             datetime.combine(encabezado.fecha_conciliacion, datetime.min.time())
@@ -992,6 +998,49 @@ _DATOS_DEL_ACTA: tuple[tuple[str, str, int], ...] = (
 )
 
 
+# ── El nombre del archivo del acta (14-10-2026) ──
+# La gestión documental de SINAC fija cómo se nombran las actas: «ACTA Nº 859
+# ESE HUS - PREVISORA.pdf», con el símbolo «Nº» y ningún otro («Queda
+# prohibido el uso de variantes como Nª, N, NUMERO, #, N.»). Yesid lo pidió
+# para lo que se descarga de la mesa, «tanto el PDF como el Excel».
+_FORMAS_LEGALES = re.compile(r"(?<![\w.])(S\.?\s?A\.?\s?S\.?|S\.?\s?A\.?|LTDA\.?)(?![\w.])", re.I)
+_PROHIBIDO_EN_ARCHIVOS = re.compile(r'[\\/:*?"<>|\x00-\x1f]')
+
+
+def nombre_corto_sugerido(razon_social: str) -> str:
+    """La razón social sin la forma legal: «CLINICA CHICAMOCHA S.A.» →
+    «CLINICA CHICAMOCHA». Lo demás no se adivina: el nombre corto que usa el
+    área («CHICAMOCHA», «PREVISORA») se escribe en «Datos del acta»."""
+    limpio = _FORMAS_LEGALES.sub(" ", _en_mayuscula(razon_social))
+    return re.sub(r"\s+", " ", limpio).strip(" .,-")
+
+
+def nombre_de_archivo_del_acta(
+    numero_acta: str, razon_social: str, nombre_corto: str = "", sufijo: str = ""
+) -> str:
+    """«ACTA Nº 899 ESE HUS - CHICAMOCHA», sin la extensión. Lo usan la mesa
+    y «Armar y descargar acta»."""
+    from app.services.acta_conciliacion_excel import numero_de_acta_limpio
+
+    def limpio(texto: str) -> str:
+        return re.sub(r"\s+", " ", _PROHIBIDO_EN_ARCHIVOS.sub(" ", texto)).strip(" .-")
+
+    numero = limpio(numero_de_acta_limpio(numero_acta)) or "SIN NUMERO"
+    entidad = (nombre_corto or "").strip() or nombre_corto_sugerido(razon_social)
+    cola = f" - {limpio(sufijo)}" if sufijo else ""
+    inicio = f"ACTA Nº {numero} ESE HUS - "
+    # Se recorta la entidad, no el final: «- OPTIMIZADA» no se pierde.
+    entidad = limpio(limpio(entidad.upper())[: max(10, 150 - len(inicio) - len(cola))])
+    return inicio + (entidad or "ENTIDAD") + cola
+
+
+def nombre_del_archivo(mesa: MesaConciliacionRecord, sufijo: str = "") -> str:
+    """El nombre de los archivos del acta de esta mesa (sin la extensión)."""
+    return nombre_de_archivo_del_acta(
+        mesa.numero_acta or "", mesa.razon_social or "", mesa.nombre_corto or "", sufijo
+    )
+
+
 def faltan_en_el_acta(mesa: MesaConciliacionRecord) -> list[str]:
     """Los datos del encabezado que siguen en blanco, dichos en palabras."""
     return [rotulo for campo, rotulo, _ in _DATOS_DEL_ACTA if not getattr(mesa, campo)]
@@ -1012,11 +1061,22 @@ def guardar_encabezado(db: Any, mesa_id: int, datos: dict, usuario: str = "") ->
             mesa.fecha_conciliacion = (
                 datetime.combine(valor, datetime.min.time()) if valor else None
             )
+        elif campo == "numero_acta":
+            # «N° 899» → «899»: el «Nº» lo pone el acta (gestión documental SINAC).
+            mesa.numero_acta = numero_de_acta_limpio(valor)[:largo] or None
         else:
             setattr(mesa, campo, str(valor or "").strip()[:largo] or None)
+    if "nombre_corto" in datos:
+        mesa.nombre_corto = _en_mayuscula(datos["nombre_corto"])[:80] or None
     db.commit()
     logger.info(f"[MESA] datos del acta de la mesa {mesa_id} por={usuario}")
-    return {"estado": "guardado", "faltan": faltan_en_el_acta(mesa)}
+    return {
+        "estado": "guardado",
+        "faltan": faltan_en_el_acta(mesa),
+        "nombre_del_archivo": nombre_del_archivo(mesa),
+        "nombre_corto": mesa.nombre_corto or "",
+        "nombre_corto_sugerido": nombre_corto_sugerido(mesa.razon_social or ""),
+    }
 
 
 def firmantes_usados(db: Any, nit: str = "", limite: int = 200) -> dict:
@@ -1228,7 +1288,7 @@ def detalle_linea(db: Any, mesa_id: int, linea_id: int) -> dict:
         "linea_id": linea.id,
         "factura": linea.factura or "",
         "cod_glosa": linea.cod_glosa or "",
-        "descripcion": linea.descripcion or "",
+        "descripcion": sin_retornos_de_excel(linea.descripcion or ""),
         "glosa_id": linea.glosa_id,
         "soportes": _soportes_de(linea.factura or ""),
         "glosa": None,

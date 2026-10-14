@@ -813,6 +813,17 @@ def _lista_y_eps(crudo_facturas: bytes, crudo_eps: bytes) -> tuple[list[str], li
 # ══ La mesa: el acta vive en el motor mientras se trabaja ═══════════════
 
 
+def _descarga(nombre: str) -> str:
+    """La cabecera de descarga con el nombre tal cual («ACTA Nº 899 …»), y uno
+    en ASCII para el navegador que no lea `filename*`."""
+    import unicodedata
+    from urllib.parse import quote as _urlquote
+
+    ascii_ = unicodedata.normalize("NFKD", nombre).encode("ascii", "ignore").decode()
+    ascii_ = ascii_.replace('"', "").replace("\\", "") or "acta"
+    return f"attachment; filename=\"{ascii_}\"; filename*=UTF-8''{_urlquote(nombre)}"
+
+
 def _mesa_o_404(db, mesa_id: int):
     from app.models.db import MESA_ELIMINADA, MesaConciliacionRecord
 
@@ -828,6 +839,7 @@ def _mesa_o_404(db, mesa_id: int):
 
 def _mesa_json(db, mesa) -> dict:
     from app.services import mesa_conciliacion as svc_mesa
+    from app.services.acta_conciliacion_excel import sin_retornos_de_excel
 
     lineas = svc_mesa.lineas_de(db, mesa.id)
     return {
@@ -837,6 +849,9 @@ def _mesa_json(db, mesa) -> dict:
         "razon_social": mesa.razon_social or "",
         "numero_acta": mesa.numero_acta or "",
         "periodo": mesa.periodo or "",
+        "nombre_corto": mesa.nombre_corto or "",
+        "nombre_corto_sugerido": svc_mesa.nombre_corto_sugerido(mesa.razon_social or ""),
+        "nombre_del_archivo": svc_mesa.nombre_del_archivo(mesa),
         "fecha_conciliacion": (
             mesa.fecha_conciliacion.date().isoformat() if mesa.fecha_conciliacion else None
         ),
@@ -856,7 +871,8 @@ def _mesa_json(db, mesa) -> dict:
                 "factura": x.factura or "",
                 "fecha_factura": x.fecha_factura or "",
                 "cod_glosa": x.cod_glosa or "",
-                "descripcion": x.descripcion or "",
+                # Sin el «_x000D_» de Excel (mesas abiertas antes del 14-10-2026).
+                "descripcion": sin_retornos_de_excel(x.descripcion or ""),
                 "tipificacion": x.tipificacion or "",
                 "tipo_glosa": x.tipo_glosa or "",
                 "aviso": x.aviso or "",
@@ -1055,6 +1071,8 @@ class EncabezadoMesaIn(BaseModel):
     numero_acta: Optional[str] = Field(default=None, max_length=60)
     periodo: Optional[str] = Field(default=None, max_length=60)
     fecha_conciliacion: Optional[date] = None
+    # La entidad en el nombre del archivo (14-10-2026).
+    nombre_corto: Optional[str] = Field(default=None, max_length=80)
 
 
 @router.put("/mesa/{mesa_id}/encabezado")
@@ -1543,11 +1561,10 @@ def mesa_descargar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el acta: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}.xlsx".replace(" ", "_")
     return StreamingResponse(
         _io.BytesIO(libro),
         media_type=_XLSX,
-        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+        headers={"Content-Disposition": _descarga(svc_mesa.nombre_del_archivo(mesa) + ".xlsx")},
     )
 
 
@@ -1579,11 +1596,10 @@ def mesa_descargar_pdf(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el PDF del acta: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}.pdf".replace(" ", "_")
     return StreamingResponse(
         _io.BytesIO(pdf),
         media_type=_PDF,
-        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+        headers={"Content-Disposition": _descarga(svc_mesa.nombre_del_archivo(mesa) + ".pdf")},
     )
 
 
@@ -1619,12 +1635,12 @@ def mesa_descargar_optimizada(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo generar el acta optimizada: {e}") from e
 
-    nombre = f"ACTA_SINAC_{(mesa.numero_acta or mesa.id)}_OPTIMIZADA.xlsx".replace(" ", "_")
+    nombre = svc_mesa.nombre_del_archivo(mesa, sufijo="OPTIMIZADA") + ".xlsx"
     return StreamingResponse(
         _io.BytesIO(optimizado),
         media_type=_XLSX,
         headers={
-            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "Content-Disposition": _descarga(nombre),
             "X-Hallazgos": str(len(resumen["hallazgos"])),
             "X-Lista-Para-Firmar": "1" if resumen["lista_para_firmar"] else "0",
             # «Lista para firmar» quiere decir que el acta CUADRA, no que
@@ -1707,14 +1723,22 @@ async def acta_excel_armar(
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"No se pudo escribir el acta sobre el modelo: {e}") from e
 
-    nombre = f"ACTA_SINAC_{encabezado.numero_acta or 'NUEVA'}.xlsx".replace(" ", "_")
+    from app.services import mesa_conciliacion as svc_mesa
+
+    # El nombre de la gestión documental de SINAC, como en la mesa (14-10-2026).
+    nombre = (
+        svc_mesa.nombre_de_archivo_del_acta(
+            encabezado.numero_acta or "", encabezado.razon_social or ""
+        )
+        + ".xlsx"
+    )
     import json as _json
 
     return StreamingResponse(
         _io.BytesIO(libro),
         media_type=_XLSX,
         headers={
-            "Content-Disposition": f'attachment; filename="{nombre}"',
+            "Content-Disposition": _descarga(nombre),
             "X-Acta-Parte": _json.dumps(
                 {k: parte[k] for k in ("lineas", "facturas_con_glosa", "total_avisos")}
             ),

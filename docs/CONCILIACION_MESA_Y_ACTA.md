@@ -192,13 +192,40 @@ se aceptó antes».
 
 - Tiene el tamaño exacto del acta, sin filas vacías, con la fila TOTAL y las
   sumas en el encabezado.
-- **Se abre al 75 %.** El modelo traía 40 % y todo se veía diminuto (acta 11,
-  06-10-2026).
+- **Se abre al 100 %.** El modelo traía 40 % y todo se veía diminuto (acta
+  11, 06-10-2026); se pasó a 75 %, que servía con la letra 17 del modelo.
+  Con los renglones en Arial 10, al 75 % quedaban en 7,5 puntos: desde el
+  14-10-2026 se abre al 100 %.
 - Quedan fijas las filas de los títulos y las columnas hasta la factura, y
   la fecha va como día/mes/año.
 - **Los renglones van en MAYÚSCULAS y Arial 10** (Yesid, 13-10-2026),
   incluida la fila TOTAL. El encabezado, los títulos de las columnas y las
   firmas quedan con la letra del modelo (Bookman).
+- **El encabezado y el pie, a la escala de los renglones** (14-10-2026, acta
+  899 de CHICAMOCHA: «la parte del encabezado sale demasiado grande
+  impidiendo que sea legible su lectura»). El modelo se dibujó para
+  renglones en 17: título en 34, rótulos en 16 y 17, 470 puntos hasta la
+  tabla, que quedan fijos al bajar. Todo se achica en la proporción 10/17:
+  - el título queda en 20 y los rótulos y los títulos de la tabla en 10;
+  - el alto hasta la tabla baja de 470 a unos 235 puntos, y la fila de los
+    títulos de la tabla toma el alto justo para que se lean;
+  - los logos se achican sin deformarse;
+  - en el pie, «Esta acta presta mérito…» queda en 14, y los rótulos y los
+    datos de las firmas en 10, todos en la misma letra (antes el nombre
+    salía en Bookman 16 y el cargo y el correo en Calibri 11).
+- **Sin «_X000D_».** Es el retorno de carro que Excel deja en los textos que
+  traen salto de línea. Excel lo esconde, pero en MAYÚSCULAS ya no lo
+  reconoce y lo mostraba («…DE LA UNIDAD DE_X000D_» en el acta 899). Se
+  quita al leer la hoja o el acta, al escribir el acta y en la pantalla de
+  la mesa.
+- **El nombre del archivo** (14-10-2026), como manda la gestión documental
+  de SINAC: «ACTA Nº 899 ESE HUS - CHICAMOCHA.xlsx», y igual el PDF; el
+  optimizado termina en «- OPTIMIZADA». Solo el símbolo «Nº». La entidad se
+  escribe en «Datos del acta» → «Entidad en el nombre del archivo»; si se
+  deja en blanco, va la razón social sin «S.A.», «S.A.S.» ni «LTDA». La
+  mesa muestra cómo saldrá el nombre. «Armar y descargar acta» usa el mismo
+  nombre. Lo que se escriba delante del número («N° 899», «# 899») se quita
+  al guardarlo: el «Nº» lo pone el acta.
 - **Cada renglón tiene el alto que pide su texto** («que todo se pueda ver
   bien», 06-10-2026). Si un texto no cabe ni en el renglón más alto que
   permite Excel (409 puntos), la letra de ESA celda baja, hasta un mínimo
@@ -213,7 +240,8 @@ se aceptó antes».
 
 ## El PDF para firmar
 
-Tiene la cara del acta N° 868:
+Tiene la cara del acta N° 868 (el pie de cada hoja dice «Acta Nº …», con el
+símbolo de SINAC):
 - los dos logos del modelo;
 - el título en la franja azul;
 - el encabezado con NIT, razón social, fecha, número de acta, periodo,

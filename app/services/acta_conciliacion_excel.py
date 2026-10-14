@@ -204,12 +204,46 @@ def _dinero(valor: Any) -> float:
         return 0.0
 
 
+def sin_retornos_de_excel(texto: str) -> str:
+    """Quita el «_x000D_» que deja Excel donde había un retorno de carro.
+
+    openpyxl lo lee literal, y Excel lo vuelve invisible al abrir; pero en
+    MAYÚSCULAS («_X000D_») Excel ya no lo reconoce y lo muestra. Así salió en
+    la descripción de la glosa del acta 899 de CHICAMOCHA (14-10-2026). El
+    salto de línea que lo acompaña se conserva. Igual con los demás códigos
+    de control: el salto («_x000A_»), el tabulador («_x0009_»), el salto que
+    se pega desde Word («_x000B_», «_x000C_») y los otros, que Excel no deja
+    guardar como letra y se cambian por un espacio."""
+    texto = re.sub(r"_x000d_", "", texto, flags=re.IGNORECASE)
+    texto = re.sub(r"_x000[abc]_", "\n", texto, flags=re.IGNORECASE)
+    texto = re.sub(r"_x0009_", "\t", texto, flags=re.IGNORECASE)
+    texto = re.sub(r"_x00[01][0-9a-f]_", " ", texto, flags=re.IGNORECASE)
+    return texto.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def en_mayuscula_para_excel(texto: str) -> str:
+    """El texto en MAYÚSCULAS, sin romper los códigos «_xHHHH_» que Excel
+    lee con la x en minúscula (en mayúscula los muestra tal cual)."""
+    texto = sin_retornos_de_excel(texto).upper()
+    return re.sub(r"_X([0-9A-F]{4})_", r"_x\1_", texto)
+
+
+# Lo que se escribe delante del número del acta («N° 899», «# 899»). SINAC
+# usa solo «Nº» y lo pone el motor: lo escrito sobra.
+_PREFIJO_DEL_NUMERO = re.compile(r"^\s*(?:N\s*[º°ª.o]?|NO\.?|NUMERO|NÚMERO|#)\s*(?=\d)", re.I)
+
+
+def numero_de_acta_limpio(numero: Any) -> str:
+    """«N° 899» → «899». Lo demás queda como venía."""
+    return _PREFIJO_DEL_NUMERO.sub("", str(numero or "").strip())
+
+
 def _texto(valor: Any) -> str:
     if valor is None:
         return ""
     if isinstance(valor, float) and valor == int(valor):
         return str(int(valor))
-    s = str(valor).strip()
+    s = sin_retornos_de_excel(str(valor)).strip()
     return "" if s in ("0", "-", "None") else s
 
 

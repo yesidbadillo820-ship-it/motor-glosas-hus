@@ -317,9 +317,10 @@ class TestLasColumnasQueDebenIrLlenas:
 
     def test_se_abre_con_letra_que_se_lee(self):
         """Yesid, con el acta 11 (06-10-2026): «siento que todo está muy
-        pequeño, que no se ve nada». El modelo se abría al 40 %."""
+        pequeño, que no se ve nada». El modelo se abría al 40 %; con los
+        renglones en Arial 10, al 75 % quedaban en 7,5 puntos (14-10-2026)."""
         ws = _hoja(_acta_de_la_mesa()[0])
-        assert ws.sheet_view.zoomScale == armador.ZOOM_DEL_ACTA == 75
+        assert ws.sheet_view.zoomScale == armador.ZOOM_DEL_ACTA == 100
 
     def test_la_factura_no_se_pierde_al_correrse_a_la_derecha(self):
         """21 columnas: quedan fijos los títulos y las columnas hasta la

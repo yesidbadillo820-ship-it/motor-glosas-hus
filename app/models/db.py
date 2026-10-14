@@ -1935,6 +1935,11 @@ class MesaConciliacionRecord(Base):
     eliminada_en = Column(DateTime(timezone=True))
     eliminada_por = Column(String(200))
 
+    # La entidad como va en el nombre del archivo, según la gestión
+    # documental de SINAC: «ACTA Nº 859 ESE HUS - PREVISORA.pdf» (14-10-2026).
+    # Vacío: la razón social sin «S.A.», «S.A.S.» ni «LTDA».
+    nombre_corto = Column(String(80))
+
 
 # Las columnas que se agregaron a la mesa después de creada la tabla
 # (06-10-2026, modelo de acta 2026). `create_all()` no agrega columnas a una
@@ -1947,6 +1952,8 @@ COLUMNAS_NUEVAS_MESA: dict[str, list[tuple[str, str]]] = {
         # 13-10-2026: eliminar una mesa sin borrarla.
         ("eliminada_en", "TIMESTAMP WITH TIME ZONE"),
         ("eliminada_por", "VARCHAR(200)"),
+        # 14-10-2026: la entidad en el nombre del archivo del acta.
+        ("nombre_corto", "VARCHAR(80)"),
     ],
     "mesa_conciliacion_lineas": [
         ("valor_aceptado_tramite", "FLOAT DEFAULT 0"),

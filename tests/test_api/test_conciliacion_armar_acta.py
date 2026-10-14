@@ -196,7 +196,11 @@ class TestElArchivoQueSeDescarga:
         """Pedido de Yesid (06-10-2026): «es mejor que salga en .xlsx»."""
         r = _armar(cliente, _lista("542497"), _eps(("542497", "TA0201", 6685)))
         assert r.status_code == 200
-        assert 'filename="ACTA_SINAC_710.xlsx"' in r.headers["content-disposition"]
+        # El nombre de la gestión documental de SINAC (14-10-2026).
+        assert (
+            "filename*=UTF-8''ACTA%20N%C2%BA%20710%20ESE%20HUS%20-%20"
+            in r.headers["content-disposition"]
+        )
         assert r.headers["content-type"].startswith(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         )

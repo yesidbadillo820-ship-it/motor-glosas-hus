@@ -614,9 +614,11 @@ class TestLosRenglonesDelActaEnArial10:
         assert ws["Q12"].value == frase and ws["R12"].value == frase
         assert ws["T16"].value == 600  # VALOR ACEPTADO EN GLOSA INICIAL
 
-    def test_el_encabezado_y_los_titulos_quedan_como_el_modelo(self, cliente):  # noqa: F811
+    def test_el_encabezado_y_los_titulos_quedan_con_la_letra_del_modelo(self, cliente):  # noqa: F811
+        """La letra del modelo (Bookman), achicada a la escala de los
+        renglones desde el 14-10-2026 (ver test_mesa_encabezado_y_nombre)."""
         ws = self._acta(cliente)
-        assert ws["C11"].font.name == "Bookman Old Style" and ws["C11"].font.sz == 17
+        assert ws["C11"].font.name == "Bookman Old Style" and ws["C11"].font.sz == 10
         assert ws["D7"].font.name == "Bookman Old Style"
 
     def test_la_fila_de_totales_tambien_y_conserva_su_alto(self, cliente):  # noqa: F811
