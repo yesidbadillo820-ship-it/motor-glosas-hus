@@ -10,14 +10,28 @@ revisado por vos), recorre las objeciones una por una en el portal SIMED:
    - Click en el lápiz → abre "Glosas Factura".
    - PARA CADA OBJECIÓN (1..N) del Excel:
      a) Click en el ícono gris de la fila → abre modal "Respuesta Glosa Ips Web".
-     b) Tab "Información Glosa": escribe Aceptado, deja NC vacío, escribe
-        el Detalle Respuesta sanitizado (sin tildes/ñ).
+     b) Tab "Información Glosa": escribe Aceptado DE UNA VEZ y lee lo que
+        quedó (si no es el valor del Excel, no confirma), deja vacío el
+        campo NC del modal, escribe el Detalle Respuesta sanitizado (sin
+        tildes/ñ).
      c) Tab "Soportes": sube el Trámite + todos los archivos de la carpeta
         de soportes de la factura (las dos fuentes que pasaste).
-     d) Click "Confirmar" del modal.
+     d) Click "Confirmar" del modal. Si la objeción acepta valor, comprueba
+        en la grilla que quedó guardado ese valor (si no: VALOR_ERRADO y la
+        factura no se envía).
    - Click "Confirmar" del form principal (debajo de la grilla).
    - Click botón verde de la grilla (Enviar/Finalizar) y espera el OK.
 3. Reporte CSV con el estado de cada factura.
+
+FACTURAS QUE ACEPTAN VALOR (14-10-2026): el portal no las deja enviar sin la
+nota crédito, y esa nota NO va en «Facturas Conciliadas»: va en esta misma
+pantalla «Glosas Factura», en «Nota Credito Rta Glosa» con «Soportes NC».
+Este robot responde las objeciones y el botón verde contesta «El valor
+reportado por el CUV … 0.00, no corresponde al valor aceptado …»: el reporte
+lo deja como FALTA_NC. Después se carga la nota con
+
+    py tools\\cargar_soportes_simed.py --destino <carpeta NOTAS> --solo <NE> ^
+        --pantalla rta-glosa --con-cabeza
 
 CREDENCIALES (en variables de entorno):
     setx SIMED_USER 900006037
@@ -69,6 +83,9 @@ except ImportError:
     Page = object  # type: ignore[assignment,misc]
     PlaywrightTimeout = Exception  # type: ignore[assignment,misc]
     sync_playwright = None  # type: ignore[assignment]
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _dinero import a_numero, a_texto  # noqa: E402  (lector único de pesos)
 
 
 def _exigir_playwright() -> None:
@@ -145,6 +162,48 @@ def normalizar_factura(s: str) -> str:
     return m.group(1) if m else s.lstrip("0") or s
 
 
+# Un monto escrito como texto: «822.030», «1.072.489,00», «115365», «$ 822.030».
+_RE_MONTO_TEXTO = re.compile(r"^(?:\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,]\d{1,2})?$")
+
+
+def valor_aceptado_de_celda(crudo: object, factura: str, num: int) -> int:
+    """El Valor Aceptado de una celda, en pesos enteros, o ValueError.
+
+    Hasta el 14-10-2026 un texto como «1.072.489» se leía 0 en silencio (y
+    «822.030» como 822): el robot habría respondido sin aceptar nada. Ahora lo
+    que no tiene forma de monto detiene el cargue: un código pegado («RE9702»),
+    un porcentaje, un error de Excel («#DIV/0!»), una fecha, un negativo. Y
+    como el aceptado tiene que cuadrar al peso con la nota crédito, unos
+    centavos también lo detienen (antes se truncaban sin aviso).
+    """
+    donde = f"Factura {factura}, objeción {num}"
+    if crudo is None:
+        return 0
+    if isinstance(crudo, bool) or not isinstance(crudo, (int, float, str)):
+        raise ValueError(
+            f"{donde}: el Valor Aceptado no es un número ({crudo!r}; ¿celda con "
+            "formato de fecha?). Corríjalo en el Excel y vuelva a correr."
+        )
+    if isinstance(crudo, str):
+        texto = re.sub(r"[\s$]", "", crudo)
+        if not texto:
+            return 0
+        if not _RE_MONTO_TEXTO.match(texto):
+            raise ValueError(
+                f"{donde}: no entiendo el Valor Aceptado {crudo!r}. Corríjalo en el "
+                "Excel (solo el número) y vuelva a correr."
+            )
+    pesos = a_numero(crudo)
+    if pesos < 0:
+        raise ValueError(f"{donde}: el Valor Aceptado es negativo ({crudo!r}). Corríjalo.")
+    if abs(pesos - round(pesos)) > 0.005:
+        raise ValueError(
+            f"{donde}: el Valor Aceptado tiene centavos ({crudo!r}); la nota crédito "
+            "tiene que ser por el mismo valor, al peso. Corríjalo en el Excel."
+        )
+    return int(round(pesos))
+
+
 def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
     """Devuelve {factura_corta: [{factura, factura_corta, num, aceptado, detalle}, ...]},
     agrupado por factura y ordenado por # de objeción (así lo consumen tanto el
@@ -203,11 +262,7 @@ def leer_excel_respuestas(ruta: Path) -> dict[str, list[dict]]:
             continue
         if num <= 0:
             continue
-        aceptado_raw = row[idx["aceptado"]]
-        try:
-            aceptado = int(float(str(aceptado_raw).replace(",", ".") or 0))
-        except (TypeError, ValueError):
-            aceptado = 0
+        aceptado = valor_aceptado_de_celda(row[idx["aceptado"]], factura, num)
         detalle = sanitizar(str(row[idx["detalle"]] or ""))
         filas.append(
             {
@@ -991,6 +1046,205 @@ def _setear_fecha_respuesta(ctx, page: Page) -> None:
         logger.warning(f"  No pude setear 'Fecha Respuesta' ({e}); sigo.")
 
 
+class ValorAceptadoMalEscrito(RuntimeError):
+    """El campo 'Aceptado' del modal no quedó con el valor del Excel: no se confirma."""
+
+
+class ValorGuardadoErrado(RuntimeError):
+    """La objeción se guardó y la grilla muestra otro valor aceptado: no se envía."""
+
+
+# El 14-10-2026 el robot tecleaba el valor dígito por dígito y el campo del
+# portal, que le pone los decimales apenas entra el primero, se tragaba el
+# resto: 822.030 quedó en 82, y 1.072.489 y 115.365 quedaron en 1. Con 0 —un
+# solo dígito, lo único que se había subido hasta entonces— nunca se notó.
+# Ahora se escribe de una vez y SIEMPRE se lee lo que quedó.
+_JS_PONER_VALOR = (
+    "(el, v) => { el.value = v; "
+    "el.dispatchEvent(new Event('input', {bubbles: true})); "
+    "el.dispatchEvent(new Event('change', {bubbles: true})); }"
+)
+
+
+def _leer_campo(campo) -> str:
+    try:
+        return campo.input_value(timeout=1500) or ""
+    except Exception:
+        return ""
+
+
+def valor_del_campo_coincide(leido: str, esperado: int) -> bool:
+    """¿Lo que muestra el campo ('822.030,00', '82,00', '0', '') es `esperado`?
+
+    Un campo vacío solo vale como 0. Lo lee el lector único de pesos.
+    """
+    texto = (leido or "").strip().strip(".,")
+    if not any(c.isdigit() for c in texto):
+        return esperado == 0
+    return abs(a_numero(texto) - esperado) < 0.005
+
+
+def escribir_valor_aceptado(campo, page: Page, aceptado: int) -> str:
+    """Escribe el Valor Aceptado y comprueba lo que quedó en el campo.
+
+    Prueba cuatro maneras, en orden, y se queda con la primera cuyo resultado
+    se lee igual al valor del Excel. Si ninguna, lanza ValorAceptadoMalEscrito
+    y la objeción NO se confirma: nunca se guarda un valor distinto del Excel.
+    Devuelve lo que quedó escrito.
+    """
+    texto = str(int(aceptado))
+    try:
+        editable = campo.is_editable()
+    except Exception:
+        editable = True
+    if not editable:
+        # Un campo bloqueado no se deja escribir (y esperar a que se deje
+        # costaría 30 s por manera): vale solo si ya tiene el valor.
+        leido = _leer_campo(campo)
+        if valor_del_campo_coincide(leido, aceptado):
+            return leido
+        _screenshot_debug(page, f"aceptado_bloqueado_{texto}")
+        raise ValorAceptadoMalEscrito(
+            f"El campo 'Aceptado' está bloqueado y dice {leido!r}, no {texto}. "
+            "No confirmo esta objeción."
+        )
+
+    def _de_una_vez() -> None:
+        campo.fill(texto)
+
+    def _pegado() -> None:
+        campo.press("Control+a")
+        page.keyboard.insert_text(texto)
+
+    def _tecleado_lento() -> None:
+        campo.press("Control+a")
+        campo.press("Delete")
+        campo.type(texto, delay=150)
+
+    def _por_js() -> None:
+        # Por JS se puede escribir hasta en un campo bloqueado, y eso no se
+        # guarda: solo se usa si el campo se deja editar.
+        if not campo.is_editable():
+            raise RuntimeError("campo bloqueado")
+        campo.evaluate(_JS_PONER_VALOR, texto)
+
+    maneras = (
+        ("de una vez", _de_una_vez),
+        ("pegado", _pegado),
+        ("tecleado lento", _tecleado_lento),
+        ("por JS", _por_js),
+    )
+    intentos: list[str] = []
+    for nombre, escribir in maneras:
+        try:
+            campo.click()
+            escribir()
+            campo.press("Tab")
+        except Exception as e:
+            intentos.append(f"{nombre}: no se pudo ({type(e).__name__})")
+            continue
+        leido = ""
+        for espera in (250, 700):  # el portal puede tardar en darle formato
+            page.wait_for_timeout(espera)
+            leido = _leer_campo(campo)
+            if valor_del_campo_coincide(leido, aceptado):
+                if nombre != "de una vez":
+                    logger.info(f"  Aceptado escrito {nombre}: {leido!r}")
+                return leido
+        intentos.append(f"{nombre}: quedó {leido!r}")
+    leido = _leer_campo(campo)
+    if valor_del_campo_coincide(leido, aceptado):
+        return leido  # el campo no se dejó tocar, pero ya tenía el valor
+    _screenshot_debug(page, f"aceptado_mal_escrito_{texto}")
+    raise ValorAceptadoMalEscrito(
+        f"El campo 'Aceptado' no quedó en {texto} ({'; '.join(intentos)}). "
+        "No confirmo esta objeción."
+    )
+
+
+def _sin_tildes_mayus(texto: str) -> str:
+    t = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in t if not unicodedata.combining(c)).upper()
+
+
+def aceptado_en_grilla(page: Page, num_objecion: int) -> float | None:
+    """Lo que la grilla muestra en 'Vl Aceptado' para la objeción N.
+
+    None si no se puede leer con certeza: fila no visible, títulos y celdas que
+    no cuadran en cantidad, o ninguna/más de una columna 'Aceptado'. Con None
+    no se acusa nada: solo se compara lo que se leyó de verdad.
+    """
+    fila = _localizar_fila_objecion(page, num_objecion)
+    if fila is None:
+        return None
+    try:
+        titulos = fila.locator("xpath=ancestor::table[1]//th")
+        celdas = fila.locator("xpath=./td")
+        n = titulos.count()
+        if n == 0 or n != celdas.count():
+            return None
+        cols = [
+            i
+            for i in range(n)
+            if "ACEPTADO" in _sin_tildes_mayus(titulos.nth(i).text_content() or "")
+        ]
+        if len(cols) != 1:
+            return None
+        texto = (celdas.nth(cols[0]).text_content() or "").strip().strip(".,")
+    except Exception:
+        return None
+    if not any(c.isdigit() for c in texto):
+        return None
+    return a_numero(texto)
+
+
+def verificar_aceptado_guardado(
+    page: Page, num_objecion: int, esperado: int, segundos: float = 6
+) -> None:
+    """Tras confirmar, compara el 'Vl Aceptado' de la grilla con el Excel.
+
+    Espera a que la grilla se refresque (puede mostrar un rato el valor
+    anterior). Si al final se lee un valor distinto, lanza ValorGuardadoErrado.
+    Si no se puede leer, lo dice y sigue: no inventa un error.
+    """
+    deadline = time.time() + segundos
+    visto: float | None = None
+    recargada = False
+    while True:
+        visto = aceptado_en_grilla(page, num_objecion)
+        if visto is not None and abs(visto - esperado) < 0.005:
+            logger.info(f"  ✓ grilla: objecion #{num_objecion} quedó con aceptado {esperado}")
+            return
+        if time.time() >= deadline:
+            if recargada or visto is None:
+                break
+            # 14-10-2026, HUS552402 con --rehacer: el valor SÍ quedó en
+            # 115.365, pero al editar una objeción ya contestada el portal no
+            # refresca la grilla y seguía mostrando el 1 de antes. Antes de
+            # acusar, se recarga la pantalla y se mira otra vez.
+            recargada = True
+            try:
+                page.reload(wait_until="networkidle")
+                page.wait_for_selector("text=Respuesta Glosa Ips", timeout=10000)
+            except Exception as e:
+                logger.warning(f"  No pude recargar la pantalla para comprobar ({e}).")
+                break
+            deadline = time.time() + 3
+            continue
+        page.wait_for_timeout(500)
+    if visto is None:
+        logger.warning(
+            f"  No pude leer en la grilla el aceptado de la objecion #{num_objecion}; "
+            "revíselo en el portal antes del botón verde."
+        )
+        return
+    _screenshot_debug(page, f"aceptado_guardado_errado_{num_objecion}")
+    raise ValorGuardadoErrado(
+        f"La objeción #{num_objecion} quedó guardada con aceptado {a_texto(visto)} y el Excel "
+        f"dice {a_texto(esperado)}. No envío la factura: corríjala (a mano o con --rehacer)."
+    )
+
+
 def llenar_informacion_glosa(ctx, page: Page, aceptado: int, detalle: str) -> None:
     """Tab 'Información Glosa' del modal: Aceptado, NC (vacío), Detalle Respuesta.
 
@@ -1000,19 +1254,25 @@ def llenar_informacion_glosa(ctx, page: Page, aceptado: int, detalle: str) -> No
     # es el tab inicial del modal, la espera resuelve al instante.
     _clic_tab(ctx, page, "Información Glosa", marcador="textarea")
 
-    # Campo Aceptado.
+    # Campo Aceptado: se escribe de una vez y se comprueba lo que quedó.
     aceptado_input = _primer_visible(ctx, "input[name*='ACEPTADO' i], input[id*='ACEPTADO' i]")
     if aceptado_input is None:
         aceptado_input = ctx.locator(
             "xpath=//label[contains(., 'Aceptado')]/following::input[1]"
         ).first
     try:
-        aceptado_input.click()
-        aceptado_input.fill("")
-        aceptado_input.type(str(aceptado), delay=20)
-        aceptado_input.press("Tab")
-    except Exception as e:
-        logger.warning(f"  No pude escribir 'Aceptado' ({e}); sigo.")
+        hay_campo = aceptado_input.count() > 0
+    except Exception:
+        hay_campo = False
+    if hay_campo:
+        escribir_valor_aceptado(aceptado_input, page, aceptado)
+    elif aceptado:
+        _screenshot_debug(page, "sin_campo_aceptado")
+        raise ValorAceptadoMalEscrito(
+            f"No encontré el campo 'Aceptado' y esta objeción acepta {aceptado}: no la confirmo."
+        )
+    else:
+        logger.warning("  No encontré el campo 'Aceptado' (la objeción va en 0); sigo.")
 
     # Campo Nota Credito: dejar vacío (ya no van NCs).
     nc_input = ctx.locator("xpath=//label[contains(., 'Nota Credito')]/following::input[1]").first
@@ -1338,20 +1598,18 @@ def enviar_finalizar(
         _screenshot_evidencia(page, factura_corta, evidencias_dir, sufijo="sin_dialogo")
         return "OK_SIN_DIALOGO"
 
-    up = texto_msg.upper()
-    # Éxito = "Registro completado/completo", "respuesta cargada", "exitoso",
-    # "guardado". Aceptamos la raíz COMPLET* (cubre completo/completado/
-    # completada) pero excluimos INCOMPLET* para no clasificar un error de
-    # "datos incompletos" como OK. Así la evidencia se dispara con cualquier
-    # variante de la redacción de éxito del portal.
-    es_ok = "INCOMPLET" not in up and any(
-        k in up for k in ("CARGAD", "COMPLET", "EXITOS", "GUARDAD", "REGISTRO COMPLET")
-    )
+    estado = clasificar_mensaje_final(texto_msg)
 
     # Pantallazo de evidencia ANTES de cerrar el diálogo: así el mensaje del
     # portal ("Registro completado") queda capturado dentro de la imagen.
-    if es_ok:
+    if estado == "OK":
         _screenshot_evidencia(page, factura_corta, evidencias_dir)
+    elif estado.startswith(("FALTA_NC", "NC_NO_CUADRA")):
+        logger.warning(
+            "  Esta factura acepta valor: la nota crédito va en la misma pantalla, en "
+            "«Nota Credito Rta Glosa» con «Soportes NC». Cárguela con "
+            "cargar_soportes_simed.py --pantalla rta-glosa."
+        )
 
     # Confirmar/cerrar el diálogo de mensaje.
     for fr in page.frames:
@@ -1367,8 +1625,40 @@ def enviar_finalizar(
         except Exception:
             continue
 
+    return estado
+
+
+# «El valor reportado por el CUV ante el Ministerio de Salud 0.00, no
+# corresponde al valor aceptado 1.00»: lo dijo el portal el 14-10-2026 a las
+# dos facturas que aceptaban valor y no tenían la nota crédito cargada.
+_RE_CUV_VS_ACEPTADO = re.compile(
+    r"VALOR REPORTADO POR EL CUV\D*?(\d[\d.,]*).*?VALOR ACEPTADO\D*?(\d[\d.,]*)", re.S
+)
+
+
+def clasificar_mensaje_final(texto_msg: str) -> str:
+    """El estado del reporte según lo que contestó el portal al botón verde."""
+    up = (texto_msg or "").upper()
+    # Éxito = "Registro completado/completo", "respuesta cargada", "exitoso",
+    # "guardado". Aceptamos la raíz COMPLET* (cubre completo/completado/
+    # completada) pero excluimos INCOMPLET* para no clasificar un error de
+    # "datos incompletos" como OK. Así la evidencia se dispara con cualquier
+    # variante de la redacción de éxito del portal.
+    es_ok = "INCOMPLET" not in up and any(
+        k in up for k in ("CARGAD", "COMPLET", "EXITOS", "GUARDAD", "REGISTRO COMPLET")
+    )
     if es_ok:
         return "OK"
+    resumen = " ".join((texto_msg or "").split())
+    m = _RE_CUV_VS_ACEPTADO.search(up)
+    if m:
+        cuv = a_numero(m.group(1).strip(".,"))
+        aceptado = a_numero(m.group(2).strip(".,"))
+        if cuv == 0:
+            return f"FALTA_NC: el portal no ve la nota crédito (aceptado {a_texto(aceptado)}). {resumen[:140]}"
+        return (
+            f"NC_NO_CUADRA: nota por {a_texto(cuv)} y aceptado {a_texto(aceptado)}. {resumen[:140]}"
+        )
     if "PENDIENTE" in up:
         return f"PENDIENTES: {texto_msg[:140]}"
     return f"MENSAJE: {texto_msg[:160]}"
@@ -1394,6 +1684,7 @@ def procesar_factura(
     respondidas = 0
     omitidas = 0
     fallidas: list[int] = []
+    valor_errado: list[int] = []
     try:
         ir_a_respuesta_glosa_web(page)
         filtrar_por_factura(page, factura_corta)
@@ -1424,10 +1715,19 @@ def procesar_factura(
                     if subir_soportes:
                         subir_soportes_modal(ctx, page, archivos_soportes)
                     confirmar_modal(ctx, page)
+                    if ob["aceptado"]:
+                        verificar_aceptado_guardado(page, ob["num"], ob["aceptado"])
                     respondidas += 1
                     ok = True
                     # Sin sleep extra: confirmar_modal ya hace el settle del
                     # refresh de la grilla (_settle_post_confirmacion).
+                    break
+                except ValorGuardadoErrado as e:
+                    # Ya quedó guardada: un reintento la vería «ya contestada»
+                    # y la daría por buena. Se marca y la factura no se envía.
+                    logger.error(f"  ✗ {e}")
+                    valor_errado.append(ob["num"])
+                    ok = True  # no reintentar; se cuenta abajo como errada
                     break
                 except ObjecionNoEnGrilla as e:
                     # No existe en el portal: no tiene sentido reintentar.
@@ -1459,6 +1759,16 @@ def procesar_factura(
                     )
                 break
 
+        if valor_errado:
+            # Una objeción guardada con otro valor aceptado: el botón verde la
+            # mandaría así. Se para aquí y el reporte dice cuáles corregir.
+            reg["estado"] = "VALOR_ERRADO"
+            reg["detalle"] = (
+                f"objeciones {valor_errado} quedaron con otro valor aceptado en el portal "
+                f"(corregirlas a mano o con --rehacer); {respondidas} respondidas bien"
+            )
+            return reg
+
         if respondidas == 0:
             reg["estado"] = "SIN_PENDIENTES" if not fallidas else "ERROR"
             reg["detalle"] = f"{omitidas} ya contestadas" + (
@@ -1466,6 +1776,16 @@ def procesar_factura(
             )
             logger.info(
                 f"  {factura_larga}: respondidas=0, omitidas={omitidas}, fallidas={len(fallidas)}."
+            )
+            return reg
+
+        if rehacer and fallidas:
+            # Con --rehacer, una objeción que no se pudo reescribir conserva su
+            # respuesta vieja, y el botón verde la mandaría así.
+            reg["estado"] = "ERROR"
+            reg["detalle"] = (
+                f"no se envió: con --rehacer no se pudieron reescribir {fallidas[:10]}; "
+                f"{respondidas} respondidas"
             )
             return reg
 

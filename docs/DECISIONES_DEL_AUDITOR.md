@@ -1108,8 +1108,20 @@ fue precisando. Lo propio de cada entidad está en su frente.
      `--solo <NE> --con-cabeza`.
 
   La `--lista` lleva solo las notas aprobadas, y solo las del acta. Nunca se usa
-  `--todas` si hay notas rechazadas en la carpeta. → *Sin preguntar:* seguir ese
-  orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
+  `--todas` si hay notas rechazadas en la carpeta.
+
+  **Nota de aceptación de un trámite de objeción (no de acta):** no aparece en
+  «Facturas Conciliadas». Va en la misma pantalla de la respuesta («Glosas
+  Factura»), en «Nota Credito Rta Glosa» con «Soportes NC», después de dejar
+  el valor aceptado exacto en cada objeción. Lo mostró Yesid el 14-10-2026 con
+  el pantallazo de la HUS557907: «EN ESA MISMA PARTE ES DONDE SE CARGARIAN
+  ESTAS NOTAS CON LOS SOPORTES». El robot lo hace con `--pantalla rta-glosa`.
+  En esa pantalla el número va **completo, como en el XML («NCDGH336292»)**:
+  con «336292» el portal rechazó el CUV («3690 – El Numero de la NC no
+  corresponde con el reportado ante el Ministerio»). Con el número completo
+  y los soportes nombrados igual, el portal dijo «Archivos cargados
+  correctamente» (prueba de Yesid en la HUS552402, 14-10-2026, 15:28).
+  → *Sin preguntar:* seguir ese orden. *(junio a septiembre de 2026 · `CLAUDE.md:165-167`;
   `docs/CONTEXTO_DISPENSARIO_NOTAS.md:45-66` y `:196-206`)*
 - **DS-24 · Rechazos del CUV.**
   - RVG01 por «Execution Timeout Expired», y TOT003: son fallas del validador.
@@ -1138,6 +1150,25 @@ fue precisando. Lo propio de cada entidad está en su frente.
 
   → *Sin preguntar:* aplicarlas siempre. *(julio y agosto de 2026 ·
   `docs/MODULO_CONCILIACION_DISPENSARIO.md:319-323`, `:924` y `:1068`)*
+
+### 4.6 Lote que llega ya confirmado en el DGH
+
+- **DS-27 · El lote del 14-10 (`DISPENSARIO_RTA_A_GLOSA.xlsx`, 44 renglones y 2
+  notas de aceptación).** Las respuestas ya venían confirmadas en el DGH. Se le
+  preguntaron tres cosas y contestó:
+  - HUS0000557404, cuyas 7 respuestas dicen «SE SOPORTA CON FACTURA DE
+    COMPRA» y el paquete no traía esa factura: «Tengo la factura de compra».
+    Se sube aparte, con ese PDF como soporte.
+  - Textos del contrato 440 que no cumplen DS-09 (la aceptación de la 552402
+    dice que «venció», y 30 renglones de tarifas dicen «vigente a la fecha de
+    prestación» en servicios de agosto): «Igual que en el DGH».
+  - 4 objeciones CL de glosas médicas cuyo texto escribió la médica y ya está
+    confirmado en el DGH: «Que las suba el robot». No choca con DS-04: allí el
+    bot no las redacta; aquí solo sube lo que ya escribió la médica.
+
+  Que esto valga para los lotes siguientes **lo propuso Claude**; está en P-59.
+  *(14-10-2026 · respuestas de Yesid en el chat ·
+  `bitacora/2026-10-14_1400_dispensario-rta-14-10-cargue-en-el-simed.md`)*
 
 ### Ya no se hace (cambiado después)
 
@@ -1913,6 +1944,13 @@ aquí y pasa a su frente.
 
   *Mientras tanto:* presentarle las evidencias para que decida. *(julio y agosto
   de 2026 · `BITACORA.md:25648-25663` y `:19845-19897` · decide Yesid)*
+- **P-59 · ¿Lo del 14-10 vale para todo lote que llegue ya confirmado en el
+  DGH?** El 14-10 decidió subir al SIMED el mismo texto del DGH, aunque choque
+  con DS-09, y que el robot suba las CL médicas ya escritas por la médica
+  (DS-27). No dijo si es para siempre. *Mientras tanto:* en el próximo lote así,
+  hacer lo mismo y avisarle en una línea que se aplicó DS-27; si lo confirma,
+  DS-27 pasa a regla y este punto sale de aquí. *(14-10-2026 · lo propuso
+  Claude · decide Yesid)*
 
 ### ADRES y demás
 
