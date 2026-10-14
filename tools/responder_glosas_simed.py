@@ -1270,6 +1270,46 @@ def confirmar_form_principal(page: Page) -> None:
     page.wait_for_load_state("networkidle")
 
 
+# Lo que el diálogo de mensajes muestra ANTES de pintar el mensaje: solo el
+# título de la ventana. Leerlo y cortar ahí dejó el piloto del 14-10-2026
+# reportado como «MENSAJE: Información», sin saber si el portal había dicho
+# «Registro completado» o «glosas pendientes».
+_SOLO_TITULO = {"INFORMACION", "MENSAJE", "MENSAJES", "ADVERTENCIA", "AVISO"}
+
+
+def _es_solo_titulo(texto: str) -> bool:
+    t = unicodedata.normalize("NFKD", texto or "")
+    t = "".join(c for c in t if not unicodedata.combining(c))
+    return " ".join(t.upper().replace(":", " ").split()) in _SOLO_TITULO
+
+
+def leer_mensaje_portal(page: Page, segundos: float = 14) -> str:
+    """Texto del diálogo de mensajes del portal tras el botón verde.
+
+    Espera a que el texto tenga algo más que el título de la ventana y deje de
+    cambiar (dos lecturas iguales seguidas), porque el portal pinta primero el
+    título y después el mensaje. Si al vencer el plazo solo se vio el título,
+    devuelve ese título (así el estado sigue siendo MENSAJE y no un falso OK).
+    El chequeo de URL sobre page.frames es local (sin roundtrip): el poll es
+    barato y arranca de inmediato.
+    """
+    deadline = time.time() + segundos
+    anterior = ""
+    while time.time() < deadline:
+        fr = next((f for f in page.frames if "mensaje" in (f.url or "")), None)
+        if fr is not None:
+            try:
+                texto = (fr.locator("body").inner_text(timeout=1500) or "").strip()
+            except Exception:
+                texto = ""
+            if texto and texto == anterior and not _es_solo_titulo(texto):
+                return texto
+            if texto:
+                anterior = texto
+        page.wait_for_timeout(250)
+    return anterior
+
+
 def enviar_finalizar(
     page: Page,
     factura_corta: str,
@@ -1288,21 +1328,8 @@ def enviar_finalizar(
     boton_verde.wait_for(state="visible", timeout=5000)
     boton_verde.click()
 
-    # Esperar el diálogo de mensajes del portal y leer su texto. El chequeo de
-    # URL sobre page.frames es local (sin roundtrip), así que el poll es barato
-    # y arranca de inmediato (antes: 2500ms de sleep fijo + poll de 500ms).
-    texto_msg = ""
-    deadline = time.time() + 14
-    while time.time() < deadline:
-        fr = next((f for f in page.frames if "mensaje" in (f.url or "")), None)
-        if fr is not None:
-            try:
-                texto_msg = (fr.locator("body").inner_text(timeout=1500) or "").strip()
-            except Exception:
-                texto_msg = ""
-            if texto_msg:
-                break
-        page.wait_for_timeout(250)
+    texto_msg = leer_mensaje_portal(page)
+    logger.info(f"  Mensaje del portal: {' '.join(texto_msg.split())[:200] or '(ninguno)'}")
 
     if not texto_msg:
         _screenshot_debug(page, f"sin_dialogo_final_{factura_corta}")
