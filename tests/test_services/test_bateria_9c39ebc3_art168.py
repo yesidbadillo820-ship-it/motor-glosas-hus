@@ -225,9 +225,17 @@ class TestLaUrgenciaQueEscribeLaEntidad:
         assert _red_deja(glosa)
 
     def test_n12_sigue_igual(self):
-        """N12 (FOMAG, triage II): ya recibía el artículo y la red lo dejaba."""
+        """N12 (triage II): la entidad escribe la urgencia, y a una EPS le llega el
+        artículo y la red lo deja.
+
+        14-10-2026: esta prueba usaba la entidad del caso, el FOMAG. Desde la
+        decisión de Yesid de ese día (H09: «El art. 168 de la Ley 100 deja de
+        citarse en FOMAG y en los demás regímenes del art. 279») al FOMAG no le
+        llega; eso lo prueba test_la_urgencia_en_los_regimenes_del_279.py. Aquí
+        se sigue probando la regla de MG-05 con la misma glosa y una EPS."""
         assert el_art_168_viene_al_caso(GLOSA_N12)
-        assert TEXTO_LITERAL_DEL_168 in _prompt(GLOSA_N12, "AU2302", "FOMAG")
+        assert TEXTO_LITERAL_DEL_168 in _prompt(GLOSA_N12, "AU2302", "SANITAS")
+        assert TEXTO_LITERAL_DEL_168 not in _prompt(GLOSA_N12, "AU2302", "FOMAG")
         assert _red_deja(GLOSA_N12)
 
     def test_plantea_no_es_autismo(self):

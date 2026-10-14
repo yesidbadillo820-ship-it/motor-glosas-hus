@@ -475,7 +475,7 @@ def _el_articulo_87_no_va(argumento: str, texto_glosa: str, eps: str) -> bool:
         return False
 
 
-def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str) -> bool:
+def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str, eps: str = "") -> bool:
     """¿La plantilla cita el art. 168 de la Ley 100 y la glosa no es de urgencias?
 
     13-10-2026 (revisión en contra de la batería 9c39ebc3, R1-08 a). La decisión
@@ -487,13 +487,22 @@ def _cita_el_168_sin_venir_al_caso(argumento: str, texto_glosa: str) -> bool:
     red quitaba la cita y el escrito de N01 salía LISTO con «CONFORME A LAS
     REGLAS GENERALES DEL SISTEMA…». Es la regla del 30-09: no se sirve la
     plantilla que el propio motor corregiría.
+
+    14-10-2026 (decisión de Yesid, H09): tampoco si el pagador (`eps`) es de un
+    régimen del art. 279 de la Ley 100, aunque la glosa sea de una urgencia: ahí
+    el art. 168 no se cita y el freno lo dejaría NO LISTO.
     """
     try:
-        from app.services.glosa_ia_prompts import _CITA_EL_168, el_art_168_viene_al_caso
-
-        return bool(_CITA_EL_168.search(argumento or "")) and not el_art_168_viene_al_caso(
-            texto_glosa
+        from app.services.glosa_ia_prompts import (
+            _CITA_EL_168,
+            el_art_168_viene_al_caso,
+            regimen_del_art_279,
         )
+
+        if not _CITA_EL_168.search(argumento or ""):
+            return False
+        regimen = regimen_del_art_279(eps, texto_glosa) if eps else ""
+        return not el_art_168_viene_al_caso(texto_glosa, regimen)
     except Exception:  # noqa: BLE001 — sin la regla, como antes
         return False
 
@@ -530,8 +539,11 @@ def por_que_la_plantilla_no_aplica(
             return "contesta algo de lo que la glosa no habla"
     if _el_articulo_87_no_va(argumento, texto, eps):
         return "cita el art. 87 del Decreto 2423 y el CUPS tiene tarifa SOAT (DS-11, Dispensario)"
-    if _cita_el_168_sin_venir_al_caso(argumento, texto):
-        return "cita el art. 168 de la Ley 100 y la glosa no es de urgencias (una sola regla)"
+    if _cita_el_168_sin_venir_al_caso(argumento, texto, eps):
+        return (
+            "cita el art. 168 de la Ley 100 y la glosa no es de urgencias, o el pagador es de "
+            "un régimen del art. 279 (una sola regla)"
+        )
     return ""
 
 

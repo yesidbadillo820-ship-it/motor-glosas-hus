@@ -79,8 +79,12 @@ AVISO_MULTI = "GLOSA MULTI-CONCEPTO DETECTADA"
 _CITA_168 = re.compile(r"\bART(?:[ÍI]CULO|\.)?\s*168\b", re.IGNORECASE)
 
 
-def _prompt(caso: str, glosa: str | None = None, codigo: str | None = None, **k) -> str:
-    """El mensaje del caso tal como lo arma `build_user_prompt` para la batería."""
+def _prompt(
+    caso: str, glosa: str | None = None, codigo: str | None = None, eps: str | None = None, **k
+) -> str:
+    """El mensaje del caso tal como lo arma `build_user_prompt` para la batería.
+
+    `eps` (14-10-2026): otra entidad para la misma glosa (ver la prueba de N12)."""
     from app.services.glosa_ia_prompts import build_user_prompt
 
     c = CASOS[caso]
@@ -90,7 +94,7 @@ def _prompt(caso: str, glosa: str | None = None, codigo: str | None = None, **k)
         texto,
         "",
         codigo or c["codigos"][0],
-        c["eps"],
+        eps or c["eps"],
         valor_objetado=m.group(1) if m else None,
         fecha_hecho=DIA_DE_LA_BATERIA,
         **k,
@@ -269,10 +273,19 @@ class TestElCasoLeDiceSiElArt168VieneAlCaso:
         assert self.NO in _prompt("N19")
 
     def test_n12_la_entidad_escribe_la_urgencia(self):
-        """«PACIENTE INGRESA POR URGENCIAS CON TRIAGE II»: viene al caso."""
-        prompt = _prompt("N12")
+        """«PACIENTE INGRESA POR URGENCIAS CON TRIAGE II»: viene al caso.
+
+        14-10-2026: N12 es del FOMAG, y desde la decisión de Yesid de ese día (H09)
+        en los regímenes del art. 279 de la Ley 100 el art. 168 no se cita: el
+        renglón le dice a la IA que la urgencia va con el art. 14 de la Ley 1751.
+        La regla de MG-05 (la entidad escribe la urgencia) se sigue probando con
+        la misma glosa y una EPS."""
+        prompt = _prompt("N12", eps="SANITAS")
         assert self.SI in prompt
         assert self.NO not in prompt
+        del_fomag = _prompt("N12")
+        assert self.SI not in del_fomag and self.NO not in del_fomag
+        assert "art. 14 de la Ley Estatutaria 1751 de 2015" in del_fomag
 
     def test_control_la_misma_regla_que_la_red(self):
         from app.services.glosa_ia_prompts import dato_del_art_168, el_art_168_viene_al_caso

@@ -141,6 +141,12 @@ MARCAS_DE_BLOQUEO = (
         "LE CONTESTA A UN RÉGIMEN PROPIO CON EL PLAN DE LAS EPS",
         "Le contesta a un régimen propio con el plan de beneficios de las EPS",
     ),
+    # 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1): «El art. 168 de
+    # la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
+    (
+        "CITA EL ART. 168 DE LA LEY 100 A UN RÉGIMEN DEL ART. 279",
+        "Cita el art. 168 de la Ley 100 a un régimen que el art. 279 deja por fuera de esa ley",
+    ),
     # 05-10-2026 (batería del 05-10, aprobado por Yesid). B05-3 salió «LISTO» con
     # «(≈55 PALABRAS)» adentro: instrucciones del prompt que la IA copió.
     (

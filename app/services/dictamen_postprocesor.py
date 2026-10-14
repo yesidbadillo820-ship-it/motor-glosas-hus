@@ -147,7 +147,13 @@ _CITAS_INVENTADAS_FRECUENTES = (
     "ART. 14 DE LA LEY 1438",
     "ART. 14 LEY 1438",
     "ARTÍCULO 14 DE LA LEY 1438",
-    "ART. 14 DE LA LEY 1751",
+    # 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1): salió de la
+    # lista «ART. 14 DE LA LEY 1751». Ese artículo existe y es el fundamento de la
+    # urgencia sin autorización en FOMAG y en los demás regímenes del art. 279 de
+    # la Ley 100 («La Ley Estatutaria 1751 rige para todos: su art. 14 dice que la
+    # urgencia no requiere autorización»). Esta lista borraba sin aviso la oración
+    # que lo cita con «ART.» (con «ARTÍCULO» no). Ahora la revisa el revisor de
+    # citas, como a las demás normas.
     # 14-10-2026 (batería b5dd0fd1, SM-01): salió de la lista «ART. 30 DE LA LEY
     # 1751». Ese artículo de verdad no existe (la ley termina en el 26), y por eso
     # la oración que lo nombra casi siempre es la respuesta correcta: «la entidad

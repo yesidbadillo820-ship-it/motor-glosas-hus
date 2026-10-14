@@ -230,10 +230,12 @@ def _mensaje_ia_caida(error, fallos=None) -> str:
 
 
 from app.services.glosa_ia_prompts import (
+    _CITA_EL_168,
     build_user_prompt,
     como_ofrecer_el_soporte,
     el_art_168_viene_al_caso,
     get_system_prompt,
+    regimen_del_art_279,
 )
 
 _CACHE_IA: TTLCache = TTLCache(maxsize=500, ttl=3600)
@@ -2594,6 +2596,7 @@ def _sin_el_art_168_en_el_fundamento(html: str, pat_art168: "re.Pattern[str]") -
 def _neutralizar_art_168_fuera_de_contexto(
     dictamen: str,
     texto_glosa: str | None = None,
+    eps: str | None = None,
 ) -> str:
     """Bug D (ronda 13): si el dictamen cita Art. 168 Ley 100 pero el texto
     de la glosa NO tiene marcadores de urgencia (o sí los tiene PERO también
@@ -2606,10 +2609,23 @@ def _neutralizar_art_168_fuera_de_contexto(
     decide si se la ofrece a la IA: lo que escribe la entidad, sin el nombre de
     la causal copiado del Manual, y «URGENCIAS» en plural también cuenta. Cómo
     se quita la cita no cambió.
+
+    14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1): con `eps` de un
+    régimen del art. 279 de la Ley 100 (`regimen_del_art_279`: FOMAG,
+    Dispensario, Policía), el art. 168 no viene al caso nunca, como dice el
+    prompt. Pero esta red no lo reescribe en el escrito: su frase de reemplazo
+    («LAS REGLAS GENERALES DEL SISTEMA GENERAL DE SEGURIDAD SOCIAL EN SALUD»)
+    es justo el sistema del que el art. 279 deja por fuera a esos regímenes, y
+    quitar la cita sin poner el art. 14 de la Ley 1751 dejaba la urgencia sin
+    fundamento sin que nadie se enterara. Ahí la cita la marca el freno
+    (`_el_168_a_un_regimen_del_279`: segundo intento y, si la IA insiste, NO
+    LISTO). Esta red solo quita el renglón del FUNDAMENTO NORMATIVO, que no es
+    texto del escrito. Sin `eps`, como antes.
     """
     if not dictamen:
         return dictamen
-    if el_art_168_viene_al_caso(texto_glosa):
+    regimen_279 = regimen_del_art_279(eps, texto_glosa) if eps else ""
+    if not regimen_279 and el_art_168_viene_al_caso(texto_glosa):
         return dictamen  # cita es aplicable, no tocar
 
     # Patrón: cualquier mención de Art. 168 Ley 100 (variantes)
@@ -2643,6 +2659,14 @@ def _neutralizar_art_168_fuera_de_contexto(
         r"(?:ART[ÍI]?CULO|ART\.?)\s*168\b(?!\s*(?:,|Y\b|E\b)\s*\d))",
         re.IGNORECASE,
     )
+    if regimen_279:
+        nuevo, n0 = _sin_el_art_168_en_el_fundamento(dictamen, pat_art168)
+        if n0:
+            logger.warning(
+                f"[ART-168-REGIMEN-279] {n0} renglón(es) del art. 168 fuera del fundamento "
+                f"({regimen_279}); el escrito lo revisa el freno"
+            )
+        return nuevo
     # 25-08-2026 (2.ª auditoría). El reemplazo decía «LA NORMATIVA DE
     # CONTINUIDAD Y COBERTURA DEL SISTEMA GENERAL DE SALUD» — y eso se lee
     # como el TÍTULO de una norma concreta que nadie puede ir a buscar: no
@@ -13358,6 +13382,53 @@ def _plan_de_las_eps_a_un_regimen_propio(eps: str, texto_glosa: str, texto: str)
     return (regimen, frase) if frase else ("", "")
 
 
+# 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1). La oración que
+# explica que el art. 168 NO le aplica al régimen («EL ART. 168 DE LA LEY 100 NO
+# RIGE PARA EL MAGISTERIO», o la que nombra el art. 279) no lo usa como
+# fundamento: no se marca.
+_RE_LEY_100 = re.compile(r"\bLEY\s+100\b", re.IGNORECASE)
+# El «NO APLICA» tiene que ser del artículo, pegado a su cita: en «CONFORME AL
+# ART. 168 DE LA LEY 100, LA AUTORIZACIÓN NO APLICA EN URGENCIAS» lo que no
+# aplica es la autorización, y el 168 es el fundamento.
+_RE_EL_168_NO_LE_APLICA = re.compile(
+    r"\b168\s*(?:DE\s+)?(?:LA\s+)?(?:LEY\s+100(?:\s*(?:DE\s+|/\s*)1993)?)?\s*,?\s*"
+    r"NO\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|RIGEN?|ES\s+APLICABLE)\b"
+    r"|\bART(?:[ÍI]CULO|\.)?\s*279\b",
+    re.IGNORECASE,
+)
+
+
+def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
+    """(régimen del art. 279 del pagador, primera oración de `texto` que cita el art.
+    168 de la Ley 100), o ("", "") si no hay nada que marcar.
+
+    14-10-2026, decisión de Yesid (H09): «Art. 14 de la Ley 1751 — La Ley
+    Estatutaria 1751 rige para todos: su art. 14 dice que la urgencia no requiere
+    autorización. El art. 168 de la Ley 100 deja de citarse en FOMAG y en los
+    demás regímenes del art. 279.» El prompt ya no se lo ofrece a la IA en esos
+    regímenes (`glosa_ia_prompts.el_art_168_viene_al_caso` con el régimen). Si la
+    IA lo cita de todos modos (lo tiene en el system prompt para las demás
+    entidades), es la misma prueba para el segundo intento, la guarda de la
+    autocrítica y el freno del final, como `_plan_de_las_eps_a_un_regimen_propio`.
+    No reescribe nada. El PPL y las ARL no son del art. 279: no entran.
+    """
+    regimen = regimen_del_art_279(eps or "", texto_glosa or "")
+    if not regimen or not texto:
+        return "", ""
+    from app.services.dictamen_postprocesor import partir_en_oraciones
+
+    for oracion in partir_en_oraciones(texto):
+        oracion = oracion.strip()
+        cita = _CITA_EL_168.search(oracion)
+        if cita and _RE_LEY_100.search(oracion) and not _RE_EL_168_NO_LE_APLICA.search(oracion):
+            # Una oración larga se muestra desde un poco antes de la cita, para que
+            # el aviso (que recorta en 260 letras) deje ver el art. 168.
+            if len(oracion) > 260 and cita.start() > 100:
+                oracion = "…" + oracion[cita.start() - 100 :].lstrip()
+            return regimen, oracion
+    return "", ""
+
+
 # 09-10-2026 (batería 71cab92a, C03): dos puntos de la calificación que la
 # autocrítica no le pide a la IA en la respuesta inicial; siguen contando en la
 # calificación. La invitación a conciliar contradice la REGLA DURA del prompt
@@ -13489,6 +13560,14 @@ def _avisos_de_descarte_de_la_reescritura(
         avisos.append(
             "[AUTO-CRITICA] el refinamiento metió el plan de las EPS a un régimen propio "
             f"({regimen}): se queda el escrito anterior"
+        )
+    # 14-10-2026 (decisión de Yesid, H09): ni el art. 168 de la Ley 100 a un
+    # régimen del art. 279, si el escrito anterior no lo citaba.
+    regimen_279, frase_168 = _el_168_a_un_regimen_del_279(eps, texto_glosa, despues)
+    if frase_168 and not _el_168_a_un_regimen_del_279(eps, texto_glosa, antes)[1]:
+        avisos.append(
+            "[AUTO-CRITICA] el refinamiento le citó el art. 168 de la Ley 100 a un régimen "
+            f"del art. 279 ({regimen_279}): se queda el escrito anterior"
         )
     quitadas = [
         c
@@ -13922,6 +14001,23 @@ class GlosaService:
                         f"[FEW-SHOT] régimen propio: {_antes_fs - len(few_shots)} ejemplo(s) "
                         "del plan de beneficios de las EPS no se usan"
                     )
+                # 14-10-2026 (decisión de Yesid, H09): en un régimen del art. 279 de
+                # la Ley 100, tampoco los que citan su art. 168: el freno dejaría
+                # el escrito NO LISTO. La pista del gestor se queda.
+                if regimen_del_art_279(
+                    str(data.eps or ""), texto_base, fecha_hecho=_fecha_servicio
+                ):
+                    _antes_fs = len(few_shots)
+                    few_shots = [
+                        f
+                        for f in few_shots
+                        if (hint_gestor and f == hint_gestor) or not _CITA_EL_168.search(f)
+                    ]
+                    if len(few_shots) != _antes_fs:
+                        logger.info(
+                            f"[FEW-SHOT] régimen del art. 279: {_antes_fs - len(few_shots)} "
+                            "ejemplo(s) que citan el art. 168 de la Ley 100 no se usan"
+                        )
 
         # Mejora #3: flag de salida estructurada, leído una vez. Gobierna
         # tanto la inyección al prompt (abajo) como el parseo/validación
@@ -16562,6 +16658,35 @@ class GlosaService:
                                     ),
                                 }
                             )
+                        # 14-10-2026 (decisión de Yesid, H09): el art. 168 de la
+                        # Ley 100 no se cita en un régimen del art. 279; la
+                        # urgencia, con el art. 14 de la Ley 1751. La misma
+                        # prueba del freno del final.
+                        _regimen_279, _frase_168 = _el_168_a_un_regimen_del_279(
+                            str(data.eps or ""), texto_base or "", _arg
+                        )
+                        if _frase_168:
+                            _bloq.append(
+                                {
+                                    "regla": "art_168_en_regimen_del_279",
+                                    "mensaje": (
+                                        f"El pagador es del régimen {_regimen_279}, que el "
+                                        "art. 279 de la Ley 100 deja por fuera de esa ley, y "
+                                        "el escrito cita su art. 168: "
+                                        f"«{_frase_168[:260]}»."
+                                    ),
+                                    # Sin comillas para el art. 14: el motor no
+                                    # tiene su texto literal (MG-08).
+                                    "sugerencia": (
+                                        "No cites el art. 168 de la Ley 100 ni copies su "
+                                        "texto. Si defiendes que la urgencia no requería "
+                                        "autorización, fúndalo en el art. 14 de la Ley "
+                                        "Estatutaria 1751 de 2015, que rige para todos los "
+                                        "regímenes: la atención de urgencia no requiere "
+                                        "autorización. Nómbralo sin comillas."
+                                    ),
+                                }
+                            )
                         # 09-10-2026 (batería 71cab92a; decisión de Yesid: «NO
                         # LISTO»): con el expediente vacío, el escrito que dice
                         # que un soporte está ahí queda NO LISTO al final; se le
@@ -16837,6 +16962,8 @@ class GlosaService:
                                 "no_contesta_la_objecion",
                                 "hecho_clinico_sin_soporte",
                                 "regimen_propio_con_plan_eps",
+                                # 14-10-2026 (decisión de Yesid, H09).
+                                "art_168_en_regimen_del_279",
                                 "afirma_soportes_sin_soportes",
                                 "niega_lo_que_decide_el_auditor",
                                 # 13-10-2026 (batería 9c39ebc3): el soporte que el
@@ -19605,8 +19732,11 @@ class GlosaService:
             # ═══════════════════════════════════════════════════════════
             try:
                 _texto_glosa_input_md = str(getattr(data, "tabla_excel", "") or "")
+                # 14-10-2026 (decisión de Yesid, H09): con la entidad, para que en
+                # un régimen del art. 279 la red no reescriba el art. 168 (lo marca
+                # el freno `_el_168_a_un_regimen_del_279`).
                 _dict_d = _neutralizar_art_168_fuera_de_contexto(
-                    dictamen, texto_glosa=_texto_glosa_input_md
+                    dictamen, texto_glosa=_texto_glosa_input_md, eps=str(data.eps or "")
                 )
                 _dict_f = _refutar_evento_adverso_prevenible(
                     _dict_d, texto_glosa=_texto_glosa_input_md
@@ -20432,6 +20562,38 @@ class GlosaService:
                 logger.warning(f"[REGIMEN-PROPIO] el escrito usa el plan de las EPS: {_reg_propio}")
         except Exception as _e_rp:
             logger.debug(f"[REGIMEN-PROPIO] freno no aplicado: {_e_rp}")
+
+        # ── El art. 168 de la Ley 100 a un régimen del art. 279 (14-10-2026) ──
+        # Decisión de Yesid (H09 de la batería b5dd0fd1): «Art. 14 de la Ley 1751
+        # — La Ley Estatutaria 1751 rige para todos: su art. 14 dice que la
+        # urgencia no requiere autorización. El art. 168 de la Ley 100 deja de
+        # citarse en FOMAG y en los demás regímenes del art. 279.» No se reescribe
+        # nada: queda NO LISTO y se dice cuál frase. La prueba es
+        # `_el_168_a_un_regimen_del_279`, la misma del segundo intento.
+        try:
+            _reg_279, _frase_168 = _el_168_a_un_regimen_del_279(
+                str(data.eps or ""), texto_base or "", _todo_el_escrito(dictamen)
+            )
+            if _frase_168:
+                from html import escape as html_escape
+
+                dictamen = dictamen + (
+                    '<div style="background:#fee2e2;border-left:4px solid #dc2626;'
+                    'padding:16px;margin:15px 0;border-radius:8px;">'
+                    '<h4 style="color:#991b1b;margin:0 0 8px 0;">⛔ CITA EL ART. 168 DE LA '
+                    "LEY 100 A UN RÉGIMEN DEL ART. 279</h4>"
+                    '<p style="font-size:13px;line-height:1.7;color:#7f1d1d;margin:0;">'
+                    f"El pagador es del régimen {html_escape(_reg_279)}, que el art. 279 de "
+                    "la Ley 100 deja por fuera de esa ley, y el escrito cita su art. 168: «"
+                    f"{html_escape(_frase_168[:260])}». En una urgencia sin autorización, "
+                    "el fundamento es el art. 14 de la Ley Estatutaria 1751 de 2015 "
+                    "(decisión del auditor del 14-10-2026). Corrija esa parte antes de "
+                    "radicar."
+                    "</p></div>"
+                )
+                logger.warning(f"[ART-168-REGIMEN-279] el escrito cita el art. 168: {_reg_279}")
+        except Exception as _e_279:
+            logger.debug(f"[ART-168-REGIMEN-279] freno no aplicado: {_e_279}")
 
         # ── Instrucciones del motor copiadas en el escrito (05-10-2026) ──
         # Aprobado por Yesid después de la batería del 05-10: B05-3 salió

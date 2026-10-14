@@ -1941,6 +1941,13 @@ PROHIBICIONES DURAS:
 """
 )
 
+# 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1): la regla de FF.MM.
+# decía «El anclaje de urgencias es el Art. 168 Ley 100/1993» (desde el PR #711,
+# 11-09). Yesid: «El art. 168 de la Ley 100 deja de citarse en FOMAG y en los
+# demás regímenes del art. 279», y la urgencia se defiende con el art. 14 de la
+# Ley 1751. El caso concreto se lo dice a la IA `dato_del_art_168`; aquí, la regla.
+# Si un día se carga el texto literal del art. 14 al corpus, se quita «no tienes
+# su texto literal».
 SYSTEM_AU = (
     SYSTEM_BASE
     + """
@@ -1950,9 +1957,10 @@ PRIMERO DETERMINA EL SUPUESTO FÁCTICO — NO LO INVENTES:
 (A) SI la glosa, el CUPS o los soportes mencionan URGENCIAS/emergencia/
     triage/código azul → ARGUMENTO: la atención de URGENCIAS no requiere
     autorización previa (Art. 168 Ley 100/1993: «su prestación no requiere
-    contrato ni orden previa»). El Art. 11 del Decreto 4747/2007 agrega que la
-    verificación de derechos es POSTERIOR al triage y no puede ser causa para
-    negar la urgencia.
+    contrato ni orden previa»; en FF.MM., Dispensario, Policía y FOMAG, el
+    Art. 14 de la Ley 1751/2015 en su lugar: ver REGLAS). El Art. 11 del
+    Decreto 4747/2007 agrega que la verificación de derechos es POSTERIOR al
+    triage y no puede ser causa para negar la urgencia.
 
 (B) SI NO CONSTA que fue urgencias (servicio electivo/ambulatorio/
     hospitalario programado o supuesto desconocido) → PROHIBIDO afirmar
@@ -1970,7 +1978,7 @@ PRIMERO DETERMINA EL SUPUESTO FÁCTICO — NO LO INVENTES:
 
 REGLAS:
 • Si los soportes traen Glasgow ≤8, hipotensión, shock, RCP, dolor torácico, hemorragia → estás en (A): cita el dato clínico como evidencia.
-• Para FF.MM./Dispensario: T-760/2008 NO aplica. El anclaje de urgencias es el Art. 168 Ley 100/1993 («su prestación no requiere contrato ni orden previa»).
+• Para FF.MM., Dispensario, Policía y FOMAG (regímenes que el Art. 279 de la Ley 100/1993 deja por fuera de esa ley): T-760/2008 NO aplica y el Art. 168 Ley 100/1993 NO se cita. La urgencia sin autorización se defiende con el Art. 14 de la Ley Estatutaria 1751 de 2015, que rige para todos: la atención de urgencia no requiere autorización. Nómbralo sin comillas: no tienes su texto literal.
 • NO digas "FACTURACIÓN" ni "SOPORTES". Es AUTORIZACIÓN.
 • NUNCA describas el servicio como "atención de urgencias" si ese dato no viene en el caso — inventar el supuesto fáctico destruye la defensa en conciliación.
 """
@@ -2647,11 +2655,57 @@ def regimen_propio(
     return regimen
 
 
+# 14-10-2026 — LOS REGÍMENES QUE EL ART. 279 DE LA LEY 100 DEJA POR FUERA DE ESA
+# LEY (decisión de Yesid del 14-10, hallazgo H09 de la batería b5dd0fd1).
+# Pregunta: «FOMAG (y los demás regímenes que el art. 279 de la Ley 100 deja por
+# fuera de esa ley): en una urgencia sin autorización, hoy el escrito se defiende
+# con el art. 168 de la Ley 100. ¿Con qué se defiende?». Respuesta: «Art. 14 de la
+# Ley 1751 — La Ley Estatutaria 1751 rige para todos: su art. 14 dice que la
+# urgencia no requiere autorización. El art. 168 de la Ley 100 deja de citarse en
+# FOMAG y en los demás regímenes del art. 279.»
+#
+# De los regímenes propios que distingue el motor, son del art. 279 el Magisterio
+# (FOMAG) y las Fuerzas Militares y la Policía (el Dispensario y la Policía, Ley
+# 352 de 1997 y Decreto 1795 de 2000). El PPL y las ARL no lo son: con ellos no
+# cambia nada. Ecopetrol y las universidades públicas también son del art. 279,
+# pero el motor no los distingue como régimen. Se lee en el nombre del régimen
+# que da `regimen_propio` (el mismo del bloque de régimen del prompt).
+_REGIMENES_DEL_ART_279 = ("MAGISTERIO", "DISPENSARIO", "MILITAR", "POLICIA")
+
+
+def es_regimen_del_art_279(regimen: str | None) -> bool:
+    """¿El régimen (el nombre que da `regimen_propio`) es de los del art. 279?"""
+    nombre = _sin_tildes(str(regimen or "")).upper()
+    if not nombre or "RIESGOS LABORALES" in nombre:
+        return False
+    return any(clave in nombre for clave in _REGIMENES_DEL_ART_279)
+
+
+def regimen_del_art_279(
+    eps: str | None,
+    texto_glosa: str | None,
+    contrato_tipo: str | None = None,
+    fecha_hecho=None,
+) -> str:
+    """El régimen del pagador si es de los que el art. 279 de la Ley 100 exceptúa, o "".
+
+    Lo decide `regimen_propio`, como el bloque de régimen del prompt: el prompt,
+    el agente jurídico, la red del art. 168 y el freno usan esta misma función
+    (decisión de Yesid del 14-10-2026, H09; MG-05: «el prompt y la red deciden
+    igual»).
+    """
+    regimen = regimen_propio(eps, texto_glosa, contrato_tipo, fecha_hecho)
+    return regimen if es_regimen_del_art_279(regimen) else ""
+
+
 # Lo que es del régimen de salud de las EPS y no de un régimen propio: el plan
 # de beneficios y sus resoluciones, la UPC, y la BDUA y el ADRES. Con esto se
 # decide si un ejemplo o un argumento preparado le sirve a un pagador con
-# régimen propio. No se incluye la Ley 100: su art. 168 es el anclaje de
-# urgencias que el módulo AU manda usar también en FF.MM.
+# régimen propio. No se incluye la Ley 100. Hasta el 14-10-2026 la razón era que
+# su art. 168 era el anclaje de urgencias también en FF.MM.; desde la decisión
+# de Yesid de ese día (H09), en los regímenes del art. 279 el art. 168 no se cita
+# (`regimen_del_art_279`). Aquí sigue sin entrar porque esta lista también vale
+# para el PPL, que no es del art. 279 y con el que la decisión no cambia nada.
 _RE_PROPIO_DEL_REGIMEN_DE_SALUD = re.compile(
     r"PLAN\s+DE\s+BENEFICIOS|\bPBS\b|\bUPC\b|\bBDUA\b|\bADRES\b|\bT\s*-?\s*760\b"
     r"|\bRES(?:OLUCI[ÓO]N|\.)?\s*(?:N[°O.]*\s*)?(?:2641|5269|2718|2765)\b"
@@ -3743,8 +3797,16 @@ FAMILIAS_DE_OBJECION: tuple[tuple[str, str, "re.Pattern[str]", tuple[str, ...]],
 )
 
 
-def el_art_168_viene_al_caso(texto_glosa: Optional[str]) -> bool:
+def el_art_168_viene_al_caso(texto_glosa: Optional[str], regimen: Optional[str] = None) -> bool:
     """¿Se le entrega a la IA el art. 168 de la Ley 100 (atención de urgencias)?
+
+    14-10-2026, decisión de Yesid (H09 de la batería b5dd0fd1): «El art. 168 de
+    la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
+    Con `regimen` (el que da `regimen_propio`) y si es de esos
+    (`es_regimen_del_art_279`), no viene al caso nunca, aunque la glosa sea de
+    una urgencia: ahí el fundamento es el art. 14 de la Ley 1751 de 2015 (ver
+    `dato_del_art_168`). Sin `regimen`, como antes. Que la glosa sea de una
+    urgencia lo sigue diciendo `la_urgencia_viene_al_caso`.
 
     24-09-2026, decisión de Yesid tras el AU0602 de la HUS0000538275 (GL-4637 y
     GL-4640). Toda glosa AU recibía el artículo como norma PRIMARIA y con su
@@ -3780,6 +3842,20 @@ def el_art_168_viene_al_caso(texto_glosa: Optional[str]) -> bool:
     ofreciera, pero la red lo quitaba igual, así que el escrito final no lo
     traía. Con una sola regla, lo prudente es no ofrecerlo. Si Yesid dice que
     debe citarse, se agrega aquí, y entonces la red también lo dejará.
+    """
+    if regimen and es_regimen_del_art_279(regimen):
+        return False
+    return la_urgencia_viene_al_caso(texto_glosa)
+
+
+def la_urgencia_viene_al_caso(texto_glosa: Optional[str]) -> bool:
+    """¿La entidad escribe que el servicio fue de una urgencia? (MG-05, 13-10-2026)
+
+    Lo que escribe la entidad, sin el nombre de la causal copiado del Manual
+    (ver `el_art_168_viene_al_caso`). 14-10-2026: aparte, porque en los
+    regímenes del art. 279 la urgencia sí viene al caso aunque el art. 168 no
+    (decisión de Yesid del 14-10, H09): ahí se defiende con el art. 14 de la Ley
+    1751 de 2015.
     """
     from app.services.glosa_service import _RE_NO_ES_URGENCIA, _RE_URGENCIA_LEGITIMA
 
@@ -3860,6 +3936,15 @@ FUNDAMENTO_POR_FAMILIA: dict[str, str] = {
         "el Art. 17 Ley 1751/2015 solo como cierre"
     ),
 }
+# 14-10-2026 (decisión de Yesid, H09): la autorización de una urgencia en un
+# régimen del art. 279 de la Ley 100. El mismo de arriba, sin el art. 168 y con
+# el art. 14 de la Ley 1751 en su lugar; el art. 67 de la Ley 715 no es de la Ley
+# 100 y la decisión no lo nombra: se queda como estaba.
+_FUNDAMENTO_DE_LA_URGENCIA_EN_EL_279 = (
+    "Art. 67 Ley 715/2001 y Art. 14 Ley 1751/2015 (sin comillas: no tienes su texto) "
+    "— la urgencia está exceptuada de autorización previa; el Art. 168 Ley 100/1993 no "
+    "se cita en este régimen"
+)
 
 
 # ── Accidente de tránsito: cobertura SOAT/ADRES (02-09-2026, caso CO4601) ──
@@ -3990,17 +4075,47 @@ def _codigo_del_ejemplo(codigo: str | None) -> str:
 _RE_NOMBRA_LA_URGENCIA = re.compile(r"URGENCI|EMERGENCI", re.IGNORECASE)
 
 
-def dato_del_art_168(codigo: Optional[str], texto_glosa: Optional[str]) -> str:
+def dato_del_art_168(
+    codigo: Optional[str], texto_glosa: Optional[str], regimen: Optional[str] = None
+) -> str:
     """El renglón que le dice a la IA si el art. 168 de la Ley 100 viene al caso.
 
     Solo cuando la IA podría creer que sí: en las glosas AU (el módulo AU lo
     ofrece en su caso (A)) o si el texto de la glosa, con el nombre de la
     causal, nombra la urgencia. Que viene al caso se dice solo en las AU; en las
     demás el prompt ya lo ofrece cuando viene.
+
+    14-10-2026 (decisión de Yesid, H09): con `regimen` de los del art. 279 de la
+    Ley 100 (`es_regimen_del_art_279`), el art. 168 no se cita, y en una urgencia
+    el fundamento es el art. 14 de la Ley 1751 de 2015. De ese artículo el motor
+    no tiene el texto literal (en el corpus solo están los arts. 1, 2, 15 y 17
+    de esa ley, y en el repositorio no hay una fuente de la que cargarlo): se
+    nombra sin comillas (MG-08).
     """
     es_au = str(codigo or "").strip().upper().startswith("AU")
     if not es_au and not _RE_NOMBRA_LA_URGENCIA.search(texto_glosa or ""):
         return ""
+    if regimen and es_regimen_del_art_279(regimen):
+        if la_urgencia_viene_al_caso(texto_glosa):
+            return (
+                "\n[URGENCIA EN UN RÉGIMEN DEL ART. 279 DE LA LEY 100 — EL ART. 168 NO SE "
+                "CITA]\n"
+                f"El pagador es del régimen {regimen}, que el art. 279 de la Ley 100 deja "
+                "por fuera de esa ley: no cites el art. 168 de la Ley 100 ni copies su texto. "
+                "Si defiendes que la urgencia no requería autorización, el fundamento es el "
+                "art. 14 de la Ley Estatutaria 1751 de 2015, que rige para todos los "
+                "regímenes: la atención de urgencia no requiere autorización. Nómbralo por su "
+                "número y di eso con tus palabras, sin comillas: el motor no tiene su texto "
+                "literal (decisión del auditor del 14-10-2026).\n"
+            )
+        return (
+            "\n[ART. 168 DE LA LEY 100 (URGENCIAS) — NO VIENE AL CASO EN ESTA GLOSA]\n"
+            "Según lo que escribe la entidad, esta glosa no es de una urgencia, y además el "
+            f"pagador es del régimen {regimen}, que el art. 279 de la Ley 100 deja por fuera "
+            "de esa ley. No cites el art. 168 de la Ley 100 ni copies su texto, aunque el "
+            "system prompt lo ofrezca para las urgencias (decisiones del auditor del 13-10 y "
+            "del 14-10-2026).\n"
+        )
     if el_art_168_viene_al_caso(texto_glosa):
         if not es_au:
             return ""
@@ -4187,6 +4302,16 @@ def build_user_prompt(
                 pass
             eps = eps_detectada
 
+    # 14-10-2026 (decisión de Yesid, H09): en los regímenes del art. 279 de la Ley
+    # 100 (FOMAG, Dispensario, Policía) el art. 168 de esa ley no se le ofrece a
+    # la IA en ninguna parte del prompt, y en una urgencia se le da el art. 14 de
+    # la Ley 1751 de 2015. Se decide una vez, con la entidad ya corregida.
+    try:
+        _regimen_279 = regimen_del_art_279(eps, texto_glosa, fecha_hecho=fecha_hecho)
+    except Exception:  # noqa: BLE001 — sin el régimen, como antes
+        _regimen_279 = ""
+    _viene_el_168 = el_art_168_viene_al_caso(texto_glosa, _regimen_279)
+
     prefijo = codigo[:2].upper() if codigo and len(codigo) >= 2 else "FA"
     if prefijo not in _NOMBRE_TIPO:
         prefijo = "FA"
@@ -4304,7 +4429,17 @@ def build_user_prompt(
             "SOPORTES=Res. 1995/1999 + Decreto 4747/2007 Art. 21; "
             # 24-09-2026: el art. 168 solo si viene al caso (urgencias o falta
             # de autorización); ver el_art_168_viene_al_caso.
-            + ("AUTORIZACION=Art. 168 Ley 100; " if el_art_168_viene_al_caso(texto_glosa) else "")
+            # 14-10-2026 (decisión de Yesid, H09): en un régimen del art. 279,
+            # la urgencia con el art. 14 de la Ley 1751.
+            + (
+                "AUTORIZACION=Art. 168 Ley 100; "
+                if _viene_el_168
+                else (
+                    "AUTORIZACION=Art. 14 Ley 1751/2015 (sin comillas); "
+                    if _regimen_279 and la_urgencia_viene_al_caso(texto_glosa)
+                    else ""
+                )
+            )
             + "COBERTURA=Ley 1751/2015. NO mezcles las defensas en un solo parrafo generico.\n"
             "En la TABLA CODIGOS DE LA RESPUESTA debe aparecer una FILA por cada concepto, "
             "no una sola fila combinada.\n"
@@ -4322,7 +4457,10 @@ def build_user_prompt(
         # y queda la remisión general de las familias sin fundamento propio.
         _por_defecto = "la norma que le corresponde"
         _fundamento = dict(FUNDAMENTO_POR_FAMILIA)
-        if not el_art_168_viene_al_caso(texto_glosa):
+        if _regimen_279 and la_urgencia_viene_al_caso(texto_glosa):
+            # 14-10-2026 (decisión de Yesid, H09): sin el art. 168.
+            _fundamento["autorización"] = _FUNDAMENTO_DE_LA_URGENCIA_EN_EL_279
+        elif not _viene_el_168:
             _fundamento["autorización"] = _por_defecto
         _lineas = "\n".join(
             f"  • ({chr(105) * (i + 1)}) EN CUANTO A {f[1].upper()}: "
@@ -4768,7 +4906,9 @@ def build_user_prompt(
             for art_num, art in _arts[:2]:
                 # 24-09-2026: el art. 168 (urgencias) solo si viene al caso; no
                 # se pone otro artículo en su lugar (ver el_art_168_viene_al_caso).
-                if str(art_num).strip() == "168" and not el_art_168_viene_al_caso(texto_glosa):
+                # 14-10-2026 (decisión de Yesid, H09): en un régimen del art. 279
+                # de la Ley 100, nunca.
+                if str(art_num).strip() == "168" and not _viene_el_168:
                     continue
                 if str(art_num).strip() in _no_vienen:
                     continue
@@ -4838,7 +4978,7 @@ def build_user_prompt(
         logger.warning("[TAXATIVA] definición taxativa del código no inyectada", exc_info=True)
     # 13-10-2026 (R1-08 b): si el art. 168 viene al caso, junto a la causal.
     try:
-        bloque_taxativo_str += dato_del_art_168(codigo, texto_glosa)
+        bloque_taxativo_str += dato_del_art_168(codigo, texto_glosa, _regimen_279)
     except Exception:  # noqa: BLE001 — sin el dato, como antes
         logger.debug("[ART-168] dato del caso no inyectado", exc_info=True)
 
@@ -4888,7 +5028,8 @@ def build_user_prompt(
         # (una sola regla con la red). Las cláusulas AU deciden «urgencias» con
         # su propia regla, que lee también el nombre de la causal: el AU3803 se
         # llama «… (no aplica en urgencias)» y recibía el de urgencia vital.
-        if not el_art_168_viene_al_caso(texto_glosa):
+        # 14-10-2026 (decisión de Yesid, H09): ni en un régimen del art. 279.
+        if not _viene_el_168:
             cls = [c for c in cls if not _CITA_EL_168.search(c)]
         if cls:
             lineas_cl = [f"  • {c}" for c in cls]
@@ -5384,8 +5525,17 @@ def build_user_prompt(
                     else "  3. La historia clínica (Res. 1995/1999) reposa en el archivo\n"
                     "     institucional a disposición de la entidad.\n"
                 )
+                # 14-10-2026 (decisión de Yesid, H09): «Constancia de urgencia si
+                # aplica (Art. 168 Ley 100)» sin la referencia al art. 168 en un
+                # régimen del art. 279. El documento se sigue sugiriendo.
                 _sugeridos = "".join(
-                    f"\n    • {s}" for s in _eval_res.get("soportes_sugeridos", [])
+                    "\n    • "
+                    + (
+                        re.sub(r"\s*\(\s*ART\.?\s*168\s+LEY\s+100\s*\)", "", s, flags=re.I)
+                        if _regimen_279
+                        else s
+                    )
+                    for s in _eval_res.get("soportes_sugeridos", [])
                 )
                 _alerta = (
                     "⚠ AVISO DE EXPEDIENTE (detector determinista del motor):\n"

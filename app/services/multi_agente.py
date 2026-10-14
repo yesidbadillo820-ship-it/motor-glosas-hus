@@ -157,9 +157,25 @@ def agente_juridico(
         # discutía la diferencia con lo autorizado. Solo si viene al caso, con la
         # regla del prompt; sin el texto de la glosa, queda como antes. A una
         # ARL, nunca: la regla ARL prohíbe el art. 168 como fundamento.
-        from app.services.glosa_ia_prompts import el_art_168_viene_al_caso
+        #
+        # 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1): «El art.
+        # 168 de la Ley 100 deja de citarse en FOMAG y en los demás regímenes del
+        # art. 279.» Ahí, en una urgencia, va el art. 14 de la Ley 1751 de 2015
+        # («la urgencia no requiere autorización»), sin comillas: el motor no
+        # tiene su texto literal. Lo decide la misma función que el prompt.
+        from app.services.glosa_ia_prompts import (
+            el_art_168_viene_al_caso,
+            es_regimen_del_art_279,
+            la_urgencia_viene_al_caso,
+        )
 
-        if not es_arl and (texto_glosa is None or el_art_168_viene_al_caso(texto_glosa)):
+        if es_regimen_del_art_279(regimen):
+            if texto_glosa is not None and la_urgencia_viene_al_caso(texto_glosa):
+                resultado["normas_primarias"].append(
+                    "Art. 14 Ley 1751 de 2015 (Estatutaria: la atención de urgencia no "
+                    "requiere autorización; nómbralo sin comillas)"
+                )
+        elif not es_arl and (texto_glosa is None or el_art_168_viene_al_caso(texto_glosa)):
             resultado["normas_primarias"].append(
                 "Art. 168 Ley 100 de 1993 (atención inicial de urgencias sin autorización previa)"
             )

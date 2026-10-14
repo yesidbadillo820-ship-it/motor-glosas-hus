@@ -424,7 +424,13 @@ class TestLoQueElAgenteJuridicoMandaCitar:
         for n in normas:
             assert n not in citar and n in marco, (n, citar, marco)
         # Control: el art. 168, que sí tiene texto literal, se sigue mandando citar.
-        assert "Art. 168 Ley 100" in citar
+        # 14-10-2026: salvo en los regímenes del art. 279 de la Ley 100 (FOMAG y
+        # Dispensario aquí), donde por decisión de Yesid de ese día (H09) va el
+        # art. 14 de la Ley 1751 (test_la_urgencia_en_los_regimenes_del_279.py).
+        if eps == "PPL":
+            assert "Art. 168 Ley 100" in citar
+        else:
+            assert "Art. 168" not in citar and "Art. 14 Ley 1751 de 2015" in citar
 
     def test_el_perfil_del_fomag_ya_no_dice_citar(self):
         from app.services.perfil_eps import perfil_para_eps

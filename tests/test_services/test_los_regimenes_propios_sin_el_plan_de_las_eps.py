@@ -83,7 +83,11 @@ def test_que_cuenta_como_plan_de_las_eps():
         "SERVICIO INCLUIDO EN EL PLAN DE BENEFICIOS CON CARGO A LA UPC"
     )
     assert habla_del_regimen_de_salud("VERIFICACIÓN EN LA BDUA Y EL PORTAL ADRES")
-    # La Ley 100 no: su art. 168 es el anclaje de urgencias también en FF.MM.
+    # La Ley 100 no. 14-10-2026: la razón ya no es que el art. 168 sea el anclaje
+    # de urgencias en FF.MM. (decisión de Yesid de ese día, H09: en los regímenes
+    # del art. 279 no se cita, ver test_la_urgencia_en_los_regimenes_del_279.py),
+    # sino que esta prueba también vale para el PPL, que no es del art. 279. El
+    # art. 168 en FOMAG, el Dispensario y la Policía lo frena otra prueba.
     assert not habla_del_regimen_de_salud("ART. 168 LEY 100 DE 1993: LA URGENCIA NO REQUIERE")
     assert not habla_del_regimen_de_salud("")
 
