@@ -100,7 +100,9 @@ exactamente en qué paso está el problema, sin bajar nada.
 cd C:\motor-glosas\repo
 ```
 
-Desde el 14-10-2026 se corre desde la copia del Motor de Glosas. El
+Se corre desde la copia del Motor de Glosas (G-09 de
+`docs/DECISIONES_DEL_AUDITOR.md`: así desde el 15-09, y el auditor lo repitió
+el 14-10-2026). El
 autodespliegue (`tools/autodeploy_motor_local.cmd`) la pone al día sola:
 revisa cada 5 minutos y, si alguien está usando la página del motor, espera
 hasta una hora. Por eso ahí **no** se hace `git pull` ni `git switch`. Además,
@@ -112,6 +114,13 @@ Para saber si ya llegó un arreglo recién subido:
 
 ```powershell
 git -C C:\motor-glosas\repo log -1 --format="%cd %h %s" --date=short
+```
+
+Si hace falta ya y todavía no llegó, se fuerza la actualización, con la sesión
+normal y sin bots corriendo (G-09 de `docs/DECISIONES_DEL_AUDITOR.md`):
+
+```powershell
+C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA
 ```
 
 Antes esta guía decía `cd C:\temp-notas` y `git pull`. Las copias que se

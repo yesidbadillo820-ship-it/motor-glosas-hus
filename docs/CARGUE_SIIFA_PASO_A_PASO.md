@@ -25,9 +25,12 @@ Cerrar y volver a abrir PowerShell para que tome el usuario y la clave. La
 clave nunca se escribe en un archivo del proyecto.
 
 `C:\motor-glosas\repo` es la copia del Motor de Glosas, y el autodespliegue la
-deja al día sola: ahí **no** se hace `git pull`. Lo que bajen o armen los
+deja al día sola: ahí **no** se hace `git pull`. Si hace falta ya un arreglo
+recién fusionado, se corre `C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`,
+con la sesión normal y sin bots corriendo. Lo que bajen o armen los
 bots se guarda fuera de esa carpeta, en `D:\USUARIO CARTERA\Documents\SIIFA`.
-(Así desde el 14-10-2026. Esta guía decía antes `cd C:\temp-notas`, y el
+(Así desde el 15-09-2026, G-09 de `docs/DECISIONES_DEL_AUDITOR.md`; el
+auditor lo repitió el 14-10. Esta guía decía antes `cd C:\temp-notas`, y el
 14-10 desapareció `D:\USUARIO CARTERA\Documents\motor-glosas-hus`. Las copias
 que se encontraron en `D:\temp-notas` y en `D:\USUARIO CARTERA\Downloads` son
 de julio a septiembre y no sirven para correr los bots.)

@@ -49,13 +49,18 @@ carpeta `D:\USUARIO CARTERA\Documents\motor-glosas-hus` ya no existía. El
 30-09 estaba y el 13-10 todavía se usó. Se buscaron otras copias en D: y en
 `C:\Users\cartera`. Aparecieron cinco, en `D:\temp-notas` y en
 `D:\USUARIO CARTERA\Downloads`, todas de julio a principios de septiembre y
-ninguna con los arreglos del 30-09. **El auditor decidió trabajar desde
+ninguna con los arreglos del 30-09. **El auditor dijo que se trabaja desde
 `C:\motor-glosas`**: los comandos se corren desde `C:\motor-glosas\repo`, la
 copia del Motor, que el autodespliegue pone al día solo. Ahí no se hace
 `git pull`, y los informes se siguen guardando en
-`D:\USUARIO CARTERA\Documents\SIIFA`. Quedó escrito en `CLAUDE.md`, para los
-demás chats, y en las dos guías de SIIFA, que todavía mandaban a
-`cd C:\temp-notas` con `git pull`.
+`D:\USUARIO CARTERA\Documents\SIIFA`. Eso ya estaba decidido desde el 15-09
+(G-09 de `docs/DECISIONES_DEL_AUDITOR.md`). Este chat lo pasó por alto y siguió
+dando los comandos desde la carpeta de `Documents`, así que el auditor tuvo que
+repetirlo. Quedó anotado en G-09 como «lo repitió» y en `CLAUDE.md`, con el
+comando para forzar la actualización
+(`C:\motor-glosas\repo\tools\autodeploy_motor_local.cmd YA`). También se
+corrigieron las dos guías de SIIFA, que todavía mandaban a `cd C:\temp-notas`
+con `git pull`.
 
 #### PENDIENTE
 - Hay unas 40 guías y avisos de uso de otros frentes (COOSALUD, ADRES,
