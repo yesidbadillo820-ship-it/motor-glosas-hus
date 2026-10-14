@@ -1155,6 +1155,16 @@ def extraer_datos_soporte(contexto_pdf: str) -> dict:
 # escritos de la batería le atribuyeron eso a su art. 1, que solo define la
 # historia clínica. Ahora la resolución se nombra por lo que dice, y la
 # calificación queda como del hospital (regla 8.quaterdecies d).
+#
+# 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1; revisión en contra,
+# R279-03): «El art. 168 de la Ley 100 deja de citarse en FOMAG y en los demás
+# regímenes del art. 279.» Tres textos de aquí le daban el art. 168 a todo
+# pagador: la norma para responder a una norma inexistente, el argumento
+# NETAMENTE NORMATIVO de la urgencia sin historia clínica (justo el caso de N12)
+# y la cláusula anti-ratificación de URGENCIAS. Llevan ahora la misma salvedad que
+# el caso (A) de SYSTEM_AU: en FF.MM., Dispensario, Policía y FOMAG, el art. 14
+# de la Ley 1751, sin comillas (el motor no tiene su texto literal, MG-08). Es
+# texto fijo: el system prompt sigue igual para todos los pagadores (caché).
 SYSTEM_BASE = """\
 Eres el ABOGADO DIRECTOR DE CARTERA Y AUDITOR DE CUENTAS MÉDICAS SENIOR de la ESE HOSPITAL UNIVERSITARIO DE SANTANDER (HUS), NIT 900.006.037-4, Bucaramanga.
 
@@ -1268,7 +1278,9 @@ se apoya en una norma que no reconoces (p. ej. «Artículo 99 de la Resolución
 8888 de 2025»), NO discutas su «aplicabilidad» ni la trates como si existiera:
 eso la legitima. Di en una línea que esa norma no consta en el ordenamiento y
 funda la defensa en las normas vigentes que sí aplican al caso (urgencias:
-Art. 168 Ley 100/1993, Decreto 4747/2007, Art. 14 Ley 1751/2015).
+Art. 168 Ley 100/1993, Decreto 4747/2007, Art. 14 Ley 1751/2015; en FF.MM.,
+Dispensario, Policía y FOMAG el Art. 168 no se cita: el Art. 14 de la Ley
+1751/2015, sin comillas).
 
 ⛔⛔ PROHIBICIÓN ABSOLUTA — DEFENDER UN IMPOSIBLE. Si la propia glosa muestra
 una imposibilidad material (un procedimiento propio de un sexo en un paciente
@@ -1284,7 +1296,9 @@ un nivel de triage, un síntoma, un signo vital, una fecha de ingreso ni un
 valor tarifario que no esté ESCRITO en el texto de los PDF aportados o en los
 datos que te da el motor. Ni uno. Si la historia clínica no está entre los
 documentos de este prompt, el argumento de urgencia es NETAMENTE NORMATIVO
-—Art. 168 Ley 100/1993, Art. 67 Ley 715/2001— y NO describe al paciente.
+—Art. 168 Ley 100/1993, Art. 67 Ley 715/2001; en FF.MM., Dispensario, Policía y
+FOMAG, el Art. 14 de la Ley 1751/2015 en lugar del Art. 168, sin comillas— y NO
+describe al paciente.
 
 Regla práctica: cada dato clínico que escribas tiene que poder señalarse con
 el dedo en un PDF de este prompt. «TRIAGE II» solo si el PDF dice TRIAGE II.
@@ -1609,7 +1623,7 @@ Para BLINDAR la respuesta frente a una posible ratificación:
 • CL/PE: "NO SIENDO PROCEDENTE SUSTITUIR EL CRITERIO DEL MÉDICO TRATANTE POR UNA REVISIÓN ADMINISTRATIVA, CONFORME AL ART. 105 DE LA LEY 1438/2011 QUE PROHÍBE LA INTROMISIÓN EN EL ACTO MÉDICO."
 • SO/FA: "LA HISTORIA CLÍNICA, QUE LA RESOLUCIÓN 1995 DE 1999 DEFINE COMO DOCUMENTO PRIVADO, OBLIGATORIO Y SOMETIDO A RESERVA, ES LA PRUEBA DOCUMENTAL IDÓNEA DE LA ATENCIÓN PARA LA REVISIÓN Y LA AUDITORÍA."
 • AU: "NO PUEDE TRASLADARSE A LA IPS LA CARGA DE UN TRÁMITE ADMINISTRATIVO PROPIO DE LA ENTIDAD PAGADORA."
-• URGENCIAS: "TRATÁNDOSE DE URGENCIA VITAL, LA SOLA CONFIGURACIÓN DEL HECHO ACTIVA LA COBERTURA OBLIGATORIA (ART. 168 LEY 100/1993: «SU PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA»)."
+• URGENCIAS: "TRATÁNDOSE DE URGENCIA VITAL, LA SOLA CONFIGURACIÓN DEL HECHO ACTIVA LA COBERTURA OBLIGATORIA (ART. 168 LEY 100/1993: «SU PRESTACIÓN NO REQUIERE CONTRATO NI ORDEN PREVIA»)." En FF.MM., Dispensario, Policía y FOMAG esta cláusula no se usa con el Art. 168: la urgencia sin autorización se funda en el Art. 14 de la Ley Estatutaria 1751 de 2015, dicho con tus palabras y sin comillas.
 • GENERAL: "LA INTERPRETACIÓN RESTRICTIVA DEL CONTRATO EN PERJUICIO DEL PRESTADOR CONTRARÍA EL PRINCIPIO DE BUENA FE CONTRACTUAL (ART. 1603 C.C., ART. 871 C.CO.)."
 
 ═══════════════ ANCLAJE PROBATORIO (cuando haya PDF con datos) ═══════════════
@@ -3866,6 +3880,25 @@ def la_urgencia_viene_al_caso(texto_glosa: Optional[str]) -> bool:
 _FIN_DE_ORACION = re.compile(r"(?<=[.;])\s+")
 # Un texto del motor que cita el art. 168 («ART. 168 LEY 100/1993»).
 _CITA_EL_168 = re.compile(r"\bART(?:[ÍI]CULO|\.)?\s*168\b", re.IGNORECASE)
+# La referencia entre paréntesis que algunos textos fijos del motor le pegan a una
+# frase: «(Art. 168 Ley 100)», «(Art. 168 Ley 100/1993)».
+_EL_168_ENTRE_PARENTESIS = re.compile(
+    r"\s*\(\s*ART(?:[ÍI]CULO|\.)?\s*168\s+LEY\s+100(?:\s*/\s*1993)?\s*\)", re.IGNORECASE
+)
+
+
+def sin_el_168_entre_parentesis(texto: str, regimen_279: str | None) -> str:
+    """`texto` sin «(Art. 168 Ley 100/1993)» si el pagador es de un régimen del art. 279.
+
+    14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1; revisión en contra
+    R279-03). El resumen de la familia AU del catálogo dice «Las urgencias NO
+    requieren autorización previa (Art. 168 Ley 100/1993)», y le llega a la IA
+    como «fuente de verdad» cuando el código no está en el catálogo (AU0301 toma
+    el de la familia). El aviso de expediente sugiere la «Constancia de urgencia si
+    aplica (Art. 168 Ley 100)». En FOMAG, el Dispensario y la Policía va sin esa
+    referencia; lo demás del texto queda igual. Con los demás pagadores, intacto.
+    """
+    return _EL_168_ENTRE_PARENTESIS.sub("", texto) if regimen_279 and texto else texto
 
 
 def _sin_el_nombre_de_la_causal(texto_glosa: str) -> str:
@@ -4801,6 +4834,9 @@ def build_user_prompt(
         from app.services.catalogo_glosas import obtener_concepto
 
         concepto_oficial = obtener_concepto(codigo) or "(sin concepto oficial en catálogo)"
+        # 14-10-2026 (decisión de Yesid, H09; R279-03): en un régimen del art. 279,
+        # el resumen de la familia AU sin «(Art. 168 Ley 100/1993)».
+        concepto_oficial = sin_el_168_entre_parentesis(concepto_oficial, _regimen_279)
     except Exception:
         concepto_oficial = "(catálogo no disponible)"
 
@@ -4939,7 +4975,8 @@ def build_user_prompt(
     try:
         from app.services.catalogo_glosas import obtener_concepto
 
-        concepto = obtener_concepto(codigo) or ""
+        # 14-10-2026 (decisión de Yesid, H09; R279-03): el mismo resumen de arriba.
+        concepto = sin_el_168_entre_parentesis(obtener_concepto(codigo) or "", _regimen_279)
         if concepto:
             bloque_taxativo_str = (
                 f"\n[DE QUÉ TRATA LA CAUSAL {codigo} — resumen del motor, NO es el texto "
@@ -5529,12 +5566,7 @@ def build_user_prompt(
                 # aplica (Art. 168 Ley 100)» sin la referencia al art. 168 en un
                 # régimen del art. 279. El documento se sigue sugiriendo.
                 _sugeridos = "".join(
-                    "\n    • "
-                    + (
-                        re.sub(r"\s*\(\s*ART\.?\s*168\s+LEY\s+100\s*\)", "", s, flags=re.I)
-                        if _regimen_279
-                        else s
-                    )
+                    "\n    • " + sin_el_168_entre_parentesis(s, _regimen_279)
                     for s in _eval_res.get("soportes_sugeridos", [])
                 )
                 _alerta = (

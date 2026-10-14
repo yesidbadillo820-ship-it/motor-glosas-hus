@@ -15,12 +15,19 @@ Lo que se prueba aquí:
 - Qué regímenes son del art. 279 para el motor: el Magisterio (FOMAG), y las
   Fuerzas Militares y la Policía (el Dispensario y la Policía). El PPL y las ARL
   no lo son, y con ellos no cambia nada.
-- El prompt (MG-05: «el prompt y la red deciden igual»): en esos regímenes la IA
-  no recibe el art. 168 por ningún lado (texto literal, renglón del caso,
-  argumento preparado, aviso de expediente, agente jurídico), y en una urgencia
-  recibe el art. 14 de la Ley 1751, sin comillas: el motor no tiene su texto
+- El prompt (MG-05: «el prompt y la red deciden igual»): en esos regímenes el user
+  prompt ya no le ofrece el art. 168 (texto literal, renglón del caso, argumento
+  preparado, aviso de expediente, agente jurídico; desde la revisión en contra del
+  14-10, R279-03, tampoco el resumen de la familia AU del catálogo), y en una
+  urgencia le da el art. 14 de la Ley 1751, sin comillas: el motor no tiene su texto
   literal (en el corpus solo están los arts. 1, 2, 15 y 17 de esa ley, y en el
-  repositorio no hay una fuente de la que cargarlo).
+  repositorio no hay una fuente de la que cargarlo). El system prompt es el mismo
+  para todos los pagadores y sí nombra el art. 168: en la regla de FF.MM. del módulo
+  AU, para decir que en esos regímenes no se cita; en el caso (A) del módulo AU y en
+  tres textos comunes (norma inexistente, urgencia sin historia clínica, cláusula
+  anti-ratificación de urgencias), con la salvedad de esos regímenes, y en la regla
+  de los migrantes no afiliados, que es otro tema. Eso se prueba en
+  `test_la_urgencia_en_los_regimenes_del_279_revision.py`.
 - La red del art. 168: en esos regímenes no reescribe la cita. Su frase de
   reemplazo («las reglas generales del Sistema General de Seguridad Social en
   Salud») es justo el sistema del que el art. 279 los deja por fuera.

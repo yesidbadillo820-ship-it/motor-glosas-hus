@@ -235,6 +235,7 @@ from app.services.glosa_ia_prompts import (
     como_ofrecer_el_soporte,
     el_art_168_viene_al_caso,
     get_system_prompt,
+    la_urgencia_viene_al_caso,
     regimen_del_art_279,
 )
 
@@ -13382,51 +13383,210 @@ def _plan_de_las_eps_a_un_regimen_propio(eps: str, texto_glosa: str, texto: str)
     return (regimen, frase) if frase else ("", "")
 
 
-# 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1). La oración que
-# explica que el art. 168 NO le aplica al régimen («EL ART. 168 DE LA LEY 100 NO
-# RIGE PARA EL MAGISTERIO», o la que nombra el art. 279) no lo usa como
-# fundamento: no se marca.
-_RE_LEY_100 = re.compile(r"\bLEY\s+100\b", re.IGNORECASE)
-# El «NO APLICA» tiene que ser del artículo, pegado a su cita: en «CONFORME AL
-# ART. 168 DE LA LEY 100, LA AUTORIZACIÓN NO APLICA EN URGENCIAS» lo que no
-# aplica es la autorización, y el 168 es el fundamento.
-_RE_EL_168_NO_LE_APLICA = re.compile(
-    r"\b168\s*(?:DE\s+)?(?:LA\s+)?(?:LEY\s+100(?:\s*(?:DE\s+|/\s*)1993)?)?\s*,?\s*"
-    r"NO\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|RIGEN?|ES\s+APLICABLE)\b"
-    r"|\bART(?:[ÍI]CULO|\.)?\s*279\b",
+# 14-10-2026 (decisión de Yesid, H09 de la batería b5dd0fd1; revisión en contra
+# R279-01 y R279-02). Cómo reconoce el freno que el escrito usa el art. 168 de la
+# Ley 100, y cuándo lo nombra sin usarlo.
+#
+# LA CITA. El 168 pegado a la Ley 100, en cualquier orden: «ART. 168 DE LA LEY
+# 100», «ARTÍCULOS 168 Y 177 DE LA LEY 100», «ARTÍCULO 168º», «(ART. 168 LEY
+# 100/1993)», «LA LEY 100 DE 1993, EN SU ARTÍCULO 168», «LEY 100 DE 1993.
+# ARTÍCULO 168:» (la cita partida en dos oraciones). También el «ART. 168» suelto
+# cuando la última norma nombrada antes es la Ley 100 («SU ARTÍCULO 168», «EL ART.
+# 168 DE LA MISMA LEY»), o cuando la oración trae su texto («ATENCIÓN INICIAL DE
+# URGENCIAS», «CONTRATO NI ORDEN PREVIA»). El 168 de otra norma no cuenta («DEL
+# CÓDIGO GENERAL DEL PROCESO», «DEL CPACA»), aunque la oración nombre la Ley 100
+# en otra parte. Antes bastaba con que la oración nombrara la Ley 100.
+_RE_ART_168 = re.compile(
+    r"\bART(?:[ÍI]CULOS?|S?\.)?\s*168(?:\s*[º°])?(?!\d)"
+    r"|\bART(?:[ÍI]CULOS|S\.?)\s*\d{1,3}(?:\s*[º°])?(?:\s*(?:,|\bY\b|\bE\b)\s*\d{1,3}(?:\s*[º°])?)*"
+    r"\s*(?:,|\bY\b|\bE\b)\s*168(?:\s*[º°])?(?!\d)",
+    re.IGNORECASE,
+)
+_LEY_100 = r"LEY\s+100\b(?:\s*(?:DE\s+|/\s*|-\s*)(?:19)?93\b)?"
+_RE_LEY_100_DETRAS = re.compile(
+    r"(?:\s*(?:,|\bY\b|\bE\b)\s*\d{1,3}(?:\s*[º°])?(?!\d))*\s*\)?\s*,?\s*(?:DE\s+)?(?:LA\s+)?"
+    + _LEY_100,
+    re.IGNORECASE,
+)
+_RE_LEY_100_DELANTE = re.compile(
+    r"\b" + _LEY_100 + r"\s*[,.:;]?\s*\(?\s*(?:EN\s+SU\s+|SU\s+|EL\s+)?$", re.IGNORECASE
+)
+_RE_LA_MISMA_LEY_DETRAS = re.compile(
+    r"\s*,?\s*(?:(?:DE\s+)?(?:LA\s+)?(?:MISMA|DICHA|ESA|ESTA|CITADA|REFERIDA|MENCIONADA|"
+    r"PRECITADA)\s+LEY\b|IB[ÍI]DEM\b)",
+    re.IGNORECASE,
+)
+_RE_OTRA_NORMA_DETRAS = re.compile(
+    r"\s*,?\s*(?:DEL?\s+)?(?:LA\s+|EL\s+|LOS\s+)?(?:C[ÓO]DIGO|DECRETO|RESOLUCI[ÓO]N|"
+    r"CONSTITUCI[ÓO]N|CPACA|C\.?\s*G\.?\s*P\b|ESTATUTO|ACUERDO|CIRCULAR|ACTO\s+LEGISLATIVO|"
+    r"LEY\s+(?:ESTATUTARIA\s+)?(?!100\b)\d+)",
+    re.IGNORECASE,
+)
+_RE_NORMA_NOMBRADA = re.compile(
+    r"\bLEY\s+(?:ESTATUTARIA\s+)?(\d+)|\b(?:DECRETO|RESOLUCI[ÓO]N|C[ÓO]DIGO|CIRCULAR|"
+    r"ACUERDO|CONSTITUCI[ÓO]N|CPACA)\b",
+    re.IGNORECASE,
+)
+_RE_TEXTO_DEL_168 = re.compile(
+    r"ATENCI[ÓO]N\s+INICIAL\s+DE\s+URGENCIA|CONTRATO\s+NI\s+ORDEN\s+PREVIA", re.IGNORECASE
+)
+# CUÁNDO LA NOMBRA SIN USARLA. Se mira cada cita, no la oración entera.
+# - Lo que la vuelve fundamento, justo delante («CONFORME AL», «SEGÚN EL», «EN
+#   VIRTUD DEL», «DE ACUERDO CON EL», «CON BASE EN EL», «SIN PERJUICIO DEL»…):
+#   ahí siempre se marca. En «CONFORME AL ART. 168 DE LA LEY 100, NO APLICA LA
+#   EXIGENCIA DE AUTORIZACIÓN» lo que no aplica es la autorización (R279-01).
+_RE_168_FUNDAMENTO_DELANTE = re.compile(
+    r"(?:\bCONFORME\s+(?:AL?|CON)|\bDE\s+CONFORMIDAD\s+CON|\bSEG[ÚU]N|\bEN\s+VIRTUD\s+DEL?"
+    r"|\bDE\s+ACUERDO\s+(?:CON|AL?)|\bCON\s+(?:BASE|FUNDAMENTO|SUSTENTO|APOYO)\s+EN"
+    r"|\bAL\s+TENOR\s+DEL?|\bA\s+LA\s+LUZ\s+DEL?|\bEN\s+APLICACI[ÓO]N\s+DEL?"
+    r"|\bEN\s+LOS\s+T[ÉE]RMINOS\s+DEL?|\bPOR\s+MANDATO\s+DEL?|\bSIN\s+PERJUICIO\s+DEL?"
+    r"|\b(?:AMPARAD|FUNDAD|SUSTENTAD|RESPALDAD)[OA]S?\s+EN"
+    r"|\b(?:COMO|AS[ÍI])\s+LO\s+(?:DISPONE|ESTABLECE|SE[ÑN]ALA|PREV[ÉE]|INDICA|ORDENA|"
+    r"CONSAGRA|EXIGE|MANDA))"
+    r"\s+(?:LO\s+(?:DISPUESTO|ESTABLECIDO|PREVISTO|SE[ÑN]ALADO|ORDENADO|CONSAGRADO)\s+"
+    r"(?:EN|POR)\s+)?(?:(?:EL|LOS|LA|SU)\s+)?\(?\s*$",
+    re.IGNORECASE,
+)
+# - Lo que dice, justo delante, que no se usa: «NO SE INVOCA EL», «NO LE APLICA
+#   EL», «NO ES EL», «SIN QUE LE SEA APLICABLE EL», «EN LUGAR DEL», «Y NO EL»; lo
+#   que se le atribuye a la entidad («LA ENTIDAD SE APOYA EN EL», «LA EPS
+#   INVOCA EL»), y el contraste con el régimen general («A DIFERENCIA DEL
+#   RÉGIMEN GENERAL (ART. 168 LEY 100)») (R279-02).
+_RE_168_NEGADO_DELANTE = re.compile(
+    r"(?:\bNO\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|RIGEN?|INVOCA(?:MOS)?|CITA(?:MOS)?|USA|"
+    r"UTILIZA|EMPLEA|ACUDE|RECURRE|FUNDA(?:MENTA)?|DEFIENDE|APOYA|AMPARA|ES|SON|RESULTA|"
+    r"SER[ÍI]A)(?:\s+(?:APLICABLES?|EL\s+FUNDAMENTO))?"
+    r"|\bSIN\s+QUE\s+(?:LE\s+|LES\s+|SE\s+)?(?:SEA\s+APLICABLE|APLIQUE|RIJA|INVOQUE|CITE)"
+    r"|\bNI\s+SE\s+(?:INVOCA|CITA|APLICA)|\bEN\s+(?:LUGAR|VEZ)\s+DEL?|\bY\s+NO|\bNO\s+AS[ÍI]"
+    r"|\bA\s+DIFERENCIA\s+DEL?\s+(?:LO\s+QUE\s+(?:OCURRE|SUCEDE|PASA)\s+EN\s+)?"
+    r"(?:EL\s+|LAS\s+|LOS\s+)?(?:R[ÉE]GIMEN\s+(?:GENERAL|CONTRIBUTIVO|SUBSIDIADO)|SISTEMA\s+"
+    r"GENERAL(?:\s+DE\s+SEGURIDAD\s+SOCIAL(?:\s+EN\s+SALUD)?)?|SGSSS|EPS)\s*,?"
+    r"(?:\s*(?:DONDE|EN\s+EL\s+(?:QUE|CUAL)|REGIDO\s+POR|QUE\s+SE\s+RIGE\s+POR)\b)?"
+    r"|(?:\bLA\s+ENTIDAD|\bLA\s+EPS|\bLA\s+AUDITOR[ÍI]A|\bEL\s+AUDITOR|\bEL\s+PAGADOR|"
+    r"\bLA\s+GLOSA|\bEL\s+FOMAG|\bLA\s+FIDUPREVISORA|\bEL\s+DISPENSARIO|\bLA\s+POLIC[ÍI]A)"
+    r"[^.;]{0,40}?\b(?:INVOC[AÓ]|CIT[AÓ]|MENCION[AÓ]|ALEG[AÓ]|ADUC[EI]|ADUJO|SE\s+APOY[AÓ]|"
+    r"SE\s+FUND(?:AMENT)?[AÓ]|SE\s+AMPAR[AÓ]|SE\s+REMIT[EI]Ó?|ACUD[EI]Ó?|RECURR[EI]Ó?|"
+    r"TRAE\s+A\s+COLACI[ÓO]N))"
+    r"(?:\s+(?:EN|CON|A|AL|POR|EL|LA|LOS|LAS))*\s*\(?\s*$",
+    re.IGNORECASE,
+)
+# - Lo que dice, justo detrás, que el artículo no rige o no se usa: «NO RIGE PARA
+#   EL MAGISTERIO», «NO LE APLICA A ESTE RÉGIMEN», «, QUE NO RIGE», «NO SE
+#   INVOCA», «NO ES EL FUNDAMENTO», «NO LE SEA APLICABLE», «ES INAPLICABLE», «(ART.
+#   168) NO RIGE», «TAMPOCO». Con un inciso en el medio solo si nombra el art. 279
+#   («…, POR EXPRESA EXCLUSIÓN DEL ART. 279, NO RIGE…»); nombrar el art. 279 ya no
+#   basta por sí solo (R279-01). No cuenta si el «NO APLICA» tiene detrás la
+#   autorización («NO APLICA LA EXIGENCIA DE AUTORIZACIÓN») ni si dice que no aplica
+#   solo en parte («NO APLICA DIRECTAMENTE»).
+_RE_168_NEGADO_DETRAS = re.compile(
+    r"\s*\)?\s*,?\s*(?:[^,.;]{0,100}\b279\b[^,.;]{0,60},\s*)?"
+    r"(?:(?:QUE|EL\s+CUAL|LA\s+CUAL)\s+)?"
+    r"(?:(?:TAMBI[ÉE]N|AQU[ÍI]|EN\s+ESTE\s+(?:CASO|R[ÉE]GIMEN)|EN\s+EL\s+MAGISTERIO|"
+    r"PARA\s+ESTE\s+R[ÉE]GIMEN)\s*,?\s*)?"
+    r"(?:NO\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|APLIQUEN?|RIGEN?|RIJAN?|INVOCA|CITA|USA|"
+    r"UTILIZA|EMPLEA|OPERA|COBIJA|CUBRE)\b"
+    r"|NO\s+(?:LE\s+|LES\s+)?(?:ES|SON|SEA|SEAN|RESULTA|RESULTAN|SER[ÍI]A)\s+(?:APLICABLES?|"
+    r"OPONIBLES?|(?:EL\s+)?(?:FUNDAMENTO|SUSTENTO|ANCLAJE))\b"
+    r"|NO\s+CONSTITUYE\s+(?:EL\s+)?(?:FUNDAMENTO|SUSTENTO)\b"
+    r"|NO\s+(?:PUEDE|DEBE|PROCEDE|CABE)\s+(?:SER\s+)?(?:INVOCA|CITA|APLICA)\w*"
+    r"|(?:ES|SON|RESULTA|RESULTAN|SER[ÍI]A|DEVIENE)\s+INAPLICABLES?\b"
+    r"|TAMPOCO(?:\s+(?:LE\s+|LES\s+|SE\s+)?(?:APLICAN?|RIGEN?|ES\s+APLICABLE)\b|\s*(?:[.,;)]|$)))"
+    r"(?!\s+(?:LA|EL|LOS|LAS|NINGUNA?|NING[ÚU]N)\s+(?:EXIGENCIA|REQUISITO|AUTORIZACI|ORDEN|"
+    r"TR[ÁA]MITE|CONTRATO|SOLICITUD|PERMISO|APROBACI))"
+    r"(?!\s+(?:DIRECTAMENTE|PLENAMENTE|EN\s+SU\s+TOTALIDAD|DE\s+(?:MANERA|FORMA)\s+"
+    r"(?:DIRECTA|PLENA|EXCLUSIVA)|EN\s+FORMA\s+DIRECTA|S[ÓO]LO|[ÚU]NICAMENTE|EXCLUSIVAMENTE))",
+    re.IGNORECASE,
+)
+# - Y aunque lo niegue, si en la misma oración lo aplica por analogía o por su
+#   principio, se marca.
+_RE_168_LO_USA_DE_TODOS_MODOS = re.compile(
+    r"ANALOG|POR\s+EXTENSI[ÓO]N|ORIENTADOR|POR\s+REMISI[ÓO]N|SU\s+ESP[ÍI]RITU|SU\s+PRINCIPIO|"
+    r"MISMO\s+PRINCIPIO|MISMA\s+REGLA",
     re.IGNORECASE,
 )
 
 
+def _oracion_que_usa_el_168(texto: str) -> str:
+    """La primera oración de `texto` que usa el art. 168 de la Ley 100, o "".
+
+    14-10-2026 (decisión de Yesid, H09; revisión en contra R279-01 y R279-02).
+    Usarlo es citarlo como fundamento, o como apoyo («SIN PERJUICIO DEL…»); no lo
+    es decir que no rige o no se invoca en el régimen, atribuírselo a la entidad
+    o contrastarlo con el régimen general. Ver los patrones de arriba.
+    """
+    from app.services.dictamen_postprocesor import partir_en_oraciones
+
+    # Dónde empieza y termina cada oración (partidas como en el resto del motor).
+    tramos: list[tuple[int, int]] = []
+    pos = 0
+    for o in partir_en_oraciones(texto):
+        i = texto.find(o, pos)
+        i = pos if i < 0 else i
+        tramos.append((i, i + len(o)))
+        pos = i + len(o)
+
+    def _oracion_de(p: int) -> tuple[int, int]:
+        for a, b in tramos:
+            if a <= p < b:
+                return a, b
+        return 0, len(texto)
+
+    for m in _RE_ART_168.finditer(texto):
+        ini, fin = m.start(), m.end()
+        o_ini, o_fin = _oracion_de(ini)
+        detras = _RE_LEY_100_DETRAS.match(texto, fin)
+        ventana = texto[max(0, ini - 60) : ini]
+        delante = _RE_LEY_100_DELANTE.search(ventana)
+        if detras:
+            fin = detras.end()
+        elif _RE_OTRA_NORMA_DETRAS.match(texto, fin):
+            continue  # «…LEY 100 DE 1993. EL ARTÍCULO 168 DEL CÓDIGO…»: es de otra norma
+        elif delante:
+            ini -= len(ventana) - delante.start()
+        else:
+            normas = list(_RE_NORMA_NOMBRADA.finditer(texto[max(0, ini - 400) : ini]))
+            de_la_100 = bool(normas) and normas[-1].group(1) == "100"
+            misma = _RE_LA_MISMA_LEY_DETRAS.match(texto, fin)
+            if misma and de_la_100:
+                fin = misma.end()
+            elif not de_la_100 and not _RE_TEXTO_DEL_168.search(texto[o_ini:o_fin]):
+                continue
+        o_ini = _oracion_de(ini)[0]
+        antes, resto = texto[o_ini:ini], texto[fin:o_fin]
+        if not _RE_168_FUNDAMENTO_DELANTE.search(antes):
+            negado = _RE_168_NEGADO_DELANTE.search(antes) or _RE_168_NEGADO_DETRAS.match(resto)
+            if negado and not _RE_168_LO_USA_DE_TODOS_MODOS.search(resto):
+                continue
+        oracion = texto[o_ini:o_fin].strip()
+        # Una oración larga se muestra desde un poco antes de la cita, para que el
+        # aviso (que recorta en 260 letras) deje ver el art. 168.
+        if len(oracion) > 260 and m.start() - o_ini > 100:
+            oracion = "…" + texto[m.start() - 100 : o_fin].strip()
+        return oracion
+    return ""
+
+
 def _el_168_a_un_regimen_del_279(eps: str, texto_glosa: str, texto: str) -> tuple[str, str]:
-    """(régimen del art. 279 del pagador, primera oración de `texto` que cita el art.
+    """(régimen del art. 279 del pagador, primera oración de `texto` que usa el art.
     168 de la Ley 100), o ("", "") si no hay nada que marcar.
 
     14-10-2026, decisión de Yesid (H09): «Art. 14 de la Ley 1751 — La Ley
     Estatutaria 1751 rige para todos: su art. 14 dice que la urgencia no requiere
     autorización. El art. 168 de la Ley 100 deja de citarse en FOMAG y en los
-    demás regímenes del art. 279.» El prompt ya no se lo ofrece a la IA en esos
-    regímenes (`glosa_ia_prompts.el_art_168_viene_al_caso` con el régimen). Si la
-    IA lo cita de todos modos (lo tiene en el system prompt para las demás
-    entidades), es la misma prueba para el segundo intento, la guarda de la
-    autocrítica y el freno del final, como `_plan_de_las_eps_a_un_regimen_propio`.
-    No reescribe nada. El PPL y las ARL no son del art. 279: no entran.
+    demás regímenes del art. 279.» El prompt ya no se lo ofrece a la IA en el
+    caso concreto (`glosa_ia_prompts.el_art_168_viene_al_caso` con el régimen), y
+    los textos comunes del system prompt dicen que en esos regímenes no se cita.
+    Si la IA lo cita de todos modos, es la misma prueba para el segundo intento,
+    la guarda de la autocrítica y el freno del final, como
+    `_plan_de_las_eps_a_un_regimen_propio`. No reescribe nada. El PPL y las ARL no
+    son del art. 279: no entran. Qué cuenta como usarlo lo dice
+    `_oracion_que_usa_el_168` (revisión en contra del 14-10, R279-01 y R279-02).
     """
     regimen = regimen_del_art_279(eps or "", texto_glosa or "")
     if not regimen or not texto:
         return "", ""
-    from app.services.dictamen_postprocesor import partir_en_oraciones
-
-    for oracion in partir_en_oraciones(texto):
-        oracion = oracion.strip()
-        cita = _CITA_EL_168.search(oracion)
-        if cita and _RE_LEY_100.search(oracion) and not _RE_EL_168_NO_LE_APLICA.search(oracion):
-            # Una oración larga se muestra desde un poco antes de la cita, para que
-            # el aviso (que recorta en 260 letras) deje ver el art. 168.
-            if len(oracion) > 260 and cita.start() > 100:
-                oracion = "…" + oracion[cita.start() - 100 :].lstrip()
-            return regimen, oracion
-    return "", ""
+    oracion = _oracion_que_usa_el_168(texto)
+    return (regimen, oracion) if oracion else ("", "")
 
 
 # 09-10-2026 (batería 71cab92a, C03): dos puntos de la calificación que la
@@ -16676,7 +16836,12 @@ class GlosaService:
                                         f"«{_frase_168[:260]}»."
                                     ),
                                     # Sin comillas para el art. 14: el motor no
-                                    # tiene su texto literal (MG-08).
+                                    # tiene su texto literal (MG-08). 14-10-2026
+                                    # (revisión en contra, R279-04): el art. 14 solo
+                                    # si la entidad escribe que fue una urgencia
+                                    # (MG-05), como el renglón del caso
+                                    # (`dato_del_art_168`); si no, se le ofrecía el
+                                    # art. 14 en una glosa de cobertura (N10).
                                     "sugerencia": (
                                         "No cites el art. 168 de la Ley 100 ni copies su "
                                         "texto. Si defiendes que la urgencia no requería "
@@ -16684,6 +16849,11 @@ class GlosaService:
                                         "Estatutaria 1751 de 2015, que rige para todos los "
                                         "regímenes: la atención de urgencia no requiere "
                                         "autorización. Nómbralo sin comillas."
+                                        if la_urgencia_viene_al_caso(texto_base)
+                                        else "No cites el art. 168 de la Ley 100 ni copies su "
+                                        "texto: según lo que escribe la entidad, esta glosa "
+                                        "no es de una urgencia. Defiende con lo que la glosa "
+                                        "discute, sin esa norma."
                                     ),
                                 }
                             )
