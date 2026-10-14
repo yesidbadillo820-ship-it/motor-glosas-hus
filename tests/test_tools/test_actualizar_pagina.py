@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parents[2]
 AUTO = RAIZ / "tools" / "autodeploy_motor_local.cmd"
 MANUAL = RAIZ / "tools" / "ACTUALIZAR_PAGINA.cmd"
@@ -174,3 +176,56 @@ class TestAlDiaEnDiscoNoEsAlDiaEnMemoria:
         d = r.json()
         assert "proceso_lleva_segundos" in d
         assert "commit" in d
+
+
+class TestSinGitHubIgualRevisaElMotor:
+    """14-10-2026. Yesid: «LA PAGINA SE ME ESTA CAYENDO A CADA RATO». El motor
+    estaba trabado (502 de Cloudflare) y GitHub no contestaba: el bot decía
+    «No se pudo consultar GitHub» y se despedía sin mirar el motor. Justo el
+    bot que debía revivir la página no hacía nada."""
+
+    RESET = b"git reset --hard origin/motor-glosas\r\n"
+    BYTE_DE_RETOMA = 5970  # el del bot que corre hoy en el PC (2b9e4688)
+
+    def _retoma(self, b: bytes) -> int:
+        assert b.count(self.RESET) == 1
+        return b.index(self.RESET) + len(self.RESET)
+
+    def test_sin_github_va_a_revisar_el_motor(self):
+        t = _texto(MANUAL)
+        falla = t[t.index("[X] No se pudo consultar GitHub") :]
+        assert falla[: falla.index("\n)")].rstrip().endswith("goto :nogit")
+        bloque = t[t.index("\n:nogit") : t.index("\n:reiniciar")]
+        assert "127.0.0.1:8080/health" in bloque
+        assert "goto :final" in bloque  # si atiende, no se toca
+        assert 'set "SIN_GITHUB=1"' in bloque  # si no, cae al reinicio
+
+    def test_al_volver_no_dice_que_es_la_version_nueva(self):
+        t = _texto(MANUAL)
+        arriba = t[t.index("\n:arriba") :]
+        assert arriba.index("if defined SIN_GITHUB") < arriba.index(
+            "La pagina ya esta con la version nueva"
+        )
+
+    def test_la_regla_del_byte(self):
+        """Este bot también hace `git reset --hard` mientras corre, y cmd.exe
+        sigue leyendo el archivo NUEVO por el byte donde iba el viejo. Todo lo
+        nuevo va debajo del reset: lo de arriba mide lo mismo que en el PC."""
+        b = MANUAL.read_bytes()
+        assert self._retoma(b) == self.BYTE_DE_RETOMA
+        assert b[self.BYTE_DE_RETOMA :].startswith(b"if errorlevel 1 (\r\n")
+        assert b.index(b"\r\n:nogit\r\n") > self.BYTE_DE_RETOMA
+
+    def test_el_bot_del_pc_retoma_bien_en_el_archivo_nuevo(self):
+        import subprocess
+
+        viejo = subprocess.run(
+            ["git", "show", "2b9e4688:tools/ACTUALIZAR_PAGINA.cmd"],
+            cwd=RAIZ,
+            capture_output=True,
+            check=False,
+        )
+        if viejo.returncode != 0:
+            pytest.skip("no está el historial de git (2b9e4688) en este equipo")
+        crlf = viejo.stdout.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        assert self._retoma(crlf) == self.BYTE_DE_RETOMA

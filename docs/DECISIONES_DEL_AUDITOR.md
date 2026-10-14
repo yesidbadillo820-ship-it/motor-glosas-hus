@@ -1479,6 +1479,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   de la Ley 1751, no el art. 168.** Yesid: «La Ley Estatutaria 1751 rige para
   todos: su art. 14 dice que la urgencia no requiere autorización. El art. 168 de
   la Ley 100 deja de citarse en FOMAG y en los demás regímenes del art. 279.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
   - Vale para el Magisterio (FOMAG), el Dispensario y la Policía. No vale para el
     PPL ni para las ARL. Ecopetrol y las universidades públicas: P-68.
   - En esos regímenes la IA no recibe el art. 168 por ningún lado del caso
@@ -1500,6 +1501,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   la consecuencia ("si se confirma, se reconoce"; la falta de autorización no
   exime del pago de lo prestado). Si lo niega, segundo intento y NO LISTO, como en
   MG-01.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
   - Vale sin «Valor aceptado» y sin historia clínica a la vista (no se leyó ningún
     soporte, o todo lo leído es de facturación: factura, comprobante, RIPS, CUV).
   - Dos hechos: (a) la entidad dice que el servicio no se relaciona con el
@@ -1522,6 +1524,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   integral)" y el escrito no afirma qué incluye el plan de la Policía mientras no
   tengamos su texto. Se defiende con la norma del régimen y la carga de la entidad
   de probar la exclusión.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
   - El «(cobertura integral)» se quitó para la Policía y las Fuerzas Militares,
     porque era el mismo renglón. A la Policía se le dice además que no tiene el
     texto del plan y que la exclusión la prueba la entidad (eso no sale en el Excel
@@ -1541,6 +1544,7 @@ normal) y con las pruebas `tests/test_services/test_bateria_*.py`.
   determinado, y NO LISTO — El recuadro dice "no determinado (falta la fecha del
   servicio)", sin liquidación. Si el escrito afirma la vigencia o la tarifa del
   contrato, segundo intento y NO LISTO.»
+  - *Lo que sigue es cómo la aplicó Claude el 14-10: lo propuso Claude, Yesid no lo ha revisado.*
   - Vale cuando falta la fecha del servicio y el contrato de la entidad ya terminó
     a hoy. En las causales de contrato o de tarifa, el recuadro dice «Contrato: NO
     DETERMINADO (FALTA LA FECHA DEL SERVICIO)» y «Tarifa: NO DETERMINADA (FALTA LA

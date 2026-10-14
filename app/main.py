@@ -1707,7 +1707,25 @@ async def lifespan(app: FastAPI):
     # (motor_vencimientos.evaluar → vencimiento_dinamico), cruzando la fecha
     # de radicación contra hoy con días hábiles y festivos colombianos.
 
+    # 14-10-2026 — vigía del bucle: si el motor se traba 90 s, deja dicho
+    # dónde (data/bucle_trabado.log) y se cierra para que el vigilante lo
+    # levante. La página se caía «a cada rato» y quedaba caída hasta que
+    # alguien la reiniciaba a mano. Ver app/services/vigia_del_bucle.py.
+    try:
+        from app.services import vigia_del_bucle
+
+        vigia_del_bucle.arrancar()
+    except Exception as _e:
+        logger.warning(f"No se pudo encender el vigía del bucle: {_e}")
+
     yield
+
+    try:
+        from app.services import vigia_del_bucle as _vigia
+
+        _vigia.detener()
+    except Exception:
+        pass
 
     # Shutdown: detener schedulers limpiamente
     try:
