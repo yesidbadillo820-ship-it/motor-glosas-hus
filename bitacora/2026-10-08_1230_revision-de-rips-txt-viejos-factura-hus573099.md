@@ -227,6 +227,12 @@ Lo que se encontró:
   - el motivo de consulta es una herida por arma de fuego causada por un tercero, y se cobra como accidente de trabajo: no viene el reporte del accidente;
   - los nombres de los PDF deben coincidir con los del módulo «Configuración» del portal.
 
+**El portal rechazó el nombre del zip de los RIPS (14-10).** Al cargar `US237022.zip`, el portal de Positiva respondió «El formato del nombre del archivo no es válido» (error de validación de archivo, 1 error). Es un error del nombre, no del contenido.
+- **Qué se sabe:** ni el instructivo de Positiva ni una búsqueda en la web dicen cómo debe llamarse el zip.
+- **El único nombre que ya pasó esa revisión en el mismo portal** es el del megaplano, `HUS573099.zip`: el número de la factura. `US237022` es solo el nombre del primer archivo que se seleccionó al comprimir en Windows.
+- **Lo que se entregó:** el mismo contenido con tres nombres, para probar en orden: `HUS573286.zip`, `CT237022.zip` y `237022.zip`.
+- **Falta anotar cuál acepta el portal**, para dejarlo como regla fija.
+
 #### PENDIENTE
 
 - **Del hospital (Cartera / Facturación):**
